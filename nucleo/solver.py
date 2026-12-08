@@ -1,0 +1,245 @@
+"""Solver de pórtico espacial — 1ª ordem elástica, com a mesma convenção do MASTAN2.
+
+Serve para (1) conferir os modelos gerados para o MASTAN2 e (2) validar a conversão SAP2000 → MASTAN2.
+Elemento: viga 3D de Euler-Bernoulli (+ deformação por cortante quando Ayy/Azz finitos), rótulas nas pontas
+(kz/ky = 0) por condensação estática, carga uniforme local (wx, wy, wz).
+Saída no formato do MASTAN2: deslocamentos e reações globais (n,6); esforços locais nas pontas (m,12),
+'forças sobre o elemento' (ele_for do MASTAN2: P_i>0 = compressão).
+
+Eixos locais (regra do MASTAN2, conferida nos Benchmark Problems): y' = projeção do eixo global Y
+perpendicular a x' (para barra vertical ao longo de +Y, y' = −X; ao longo de −Y, y' = +X), girado de β em torno de x'.
+"""
+from __future__ import annotations
+
+import numpy as np
+
+from .modelo import Barra, Modelo, Resultados
+
+
+def eixos_locais(xi: np.ndarray, xj: np.ndarray, beta: float = 0.0) -> np.ndarray:
+    """Matriz 3x3 com linhas x', y', z' (cossenos diretores)."""
+    ex = (xj - xi) / np.linalg.norm(xj - xi)
+    Y = np.array([0.0, 1.0, 0.0])
+    proj = Y - (Y @ ex) * ex
+    if np.linalg.norm(proj) < 1e-9:
+        # barra vertical: o MASTAN2 usa y' = −X SEMPRE (subindo ou descendo) e depois gira por β — conferido no
+        # .mat que ele regrava (WK-00269, 03/dez: barras descendo tinham sido gravadas com +X → esforços com sinal trocado)
+        ey = np.array([-1.0, 0.0, 0.0])
+    else:
+        ey = proj / np.linalg.norm(proj)
+    ez = np.cross(ex, ey)
+    if beta:
+        c, s = np.cos(beta), np.sin(beta)
+        ey, ez = c * ey + s * ez, -s * ey + c * ez
+    return np.vstack([ex, ey, ez])
+
+
+def _k_local(E, G, A, Iz, Iy, J, L, Ay=np.inf, Az=np.inf) -> np.ndarray:
+    """Rigidez local 12x12 (ordem u v w θx θy θz em i, depois em j)."""
+    phy = 12 * E * Iz / (G * Ay * L**2) if np.isfinite(Ay) and Ay > 0 else 0.0   # flexão no plano x'y' (cortante Vy)
+    phz = 12 * E * Iy / (G * Az * L**2) if np.isfinite(Az) and Az > 0 else 0.0
+    k = np.zeros((12, 12))
+    ea, gj = E * A / L, G * J / L
+    k[0, 0] = k[6, 6] = ea
+    k[0, 6] = k[6, 0] = -ea
+    k[3, 3] = k[9, 9] = gj
+    k[3, 9] = k[9, 3] = -gj
+    # plano x'y' (v, θz) — Iz
+    a = E * Iz / ((1 + phy) * L**3)
+    idx = [1, 5, 7, 11]
+    sub = a * np.array([[12, 6 * L, -12, 6 * L],
+                        [6 * L, (4 + phy) * L**2, -6 * L, (2 - phy) * L**2],
+                        [-12, -6 * L, 12, -6 * L],
+                        [6 * L, (2 - phy) * L**2, -6 * L, (4 + phy) * L**2]])
+    k[np.ix_(idx, idx)] += sub
+    # plano x'z' (w, θy) — Iy (sinais trocados nos termos de acoplamento)
+    b = E * Iy / ((1 + phz) * L**3)
+    idx = [2, 4, 8, 10]
+    sub = b * np.array([[12, -6 * L, -12, -6 * L],
+                        [-6 * L, (4 + phz) * L**2, 6 * L, (2 - phz) * L**2],
+                        [-12, 6 * L, 12, 6 * L],
+                        [-6 * L, (2 - phz) * L**2, 6 * L, (4 + phz) * L**2]])
+    k[np.ix_(idx, idx)] += sub
+    return k
+
+
+def _fef_uniforme(wx, wy, wz, L) -> np.ndarray:
+    """Forças de engastamento perfeito (sobre o elemento, sentido oposto às cargas equivalentes) — ordem local."""
+    f = np.zeros(12)
+    f[0] = f[6] = -wx * L / 2
+    f[1] = f[7] = -wy * L / 2
+    f[5], f[11] = -wy * L**2 / 12, wy * L**2 / 12
+    f[2] = f[8] = -wz * L / 2
+    f[4], f[10] = wz * L**2 / 12, -wz * L**2 / 12
+    return f
+
+
+def _liberados(b: Barra) -> list[int]:
+    rel = []
+    for base, lig in ((0, b.lig_i), (6, b.lig_j)):
+        for gdl, k in ((5, lig.kz), (4, lig.ky)):
+            if k == 0:
+                rel.append(base + gdl)
+            elif np.isfinite(k):
+                raise NotImplementedError(f"barra {b.id}: ligação semirrígida (k={k}) ainda não suportada")
+    return rel
+
+
+def _condensa(k: np.ndarray, f: np.ndarray, rel: list[int]):
+    if not rel:
+        return k, f
+    c = [i for i in range(12) if i not in rel]
+    kcc = k[np.ix_(c, c)]
+    kcr = k[np.ix_(c, rel)]
+    krr = k[np.ix_(rel, rel)]
+    krr_inv = np.linalg.inv(krr)
+    kk = np.zeros_like(k)
+    ff = np.zeros_like(f)
+    kk[np.ix_(c, c)] = kcc - kcr @ krr_inv @ kcr.T
+    ff[c] = f[c] - kcr @ krr_inv @ f[rel]
+    return kk, ff
+
+
+def dados_barra(mod: Modelo, b: Barra):
+    s = mod.secoes[b.secao - 1]
+    m = mod.materiais[b.material - 1]
+    xi = np.array([mod.no(b.ni).x, mod.no(b.ni).y, mod.no(b.ni).z])
+    xj = np.array([mod.no(b.nj).x, mod.no(b.nj).y, mod.no(b.nj).z])
+    L = float(np.linalg.norm(xj - xi))
+    R = eixos_locais(xi, xj, b.beta)
+    T = np.kron(np.eye(4), R)
+    k = _k_local(m.E, m.G, s.A, s.Izz, s.Iyy, s.J, L, s.Ayy, s.Azz)
+    f = _fef_uniforme(*b.carga_unif, L)
+    k, f = _condensa(k, f, _liberados(b))
+    return k, f, T, L
+
+
+def resolver_1a_ordem(mod: Modelo, tipo: str = "1a-elastica") -> Resultados:
+    n = len(mod.nos)
+    ndof = 6 * n
+    K = np.zeros((ndof, ndof))
+    F = np.array([c for no in mod.nos for c in no.carga], dtype=float)
+    cache = []
+    for b in mod.barras:
+        k, f, T, L = dados_barra(mod, b)
+        dofs = np.r_[6 * (b.ni - 1):6 * b.ni, 6 * (b.nj - 1):6 * b.nj]
+        K[np.ix_(dofs, dofs)] += T.T @ k @ T
+        F[dofs] -= T.T @ f
+        cache.append((k, f, T, dofs))
+    restr = np.array([r for no in mod.nos for r in no.restricao])
+    if all(no.z == 0 for no in mod.nos) and not any(no.carga[g] for no in mod.nos for g in (2, 3, 4)):
+        restr = restr.copy()          # pórtico plano XY (como o MASTAN2): trava UZ, RX, RY
+        for g in (2, 3, 4):
+            restr[g::6] = True
+    pres = np.array([v for no in mod.nos for v in no.recalque])
+    livre = ~restr
+    # GDL sem rigidez (ex.: rotação de nó só com barras rotuladas) → trava para não ficar singular
+    diag = np.abs(np.diag(K))
+    sem_rig = livre & (diag < 1e-12 * max(diag.max(), 1.0))
+    livre &= ~sem_rig
+    d = np.zeros(ndof)
+    d[restr] = pres[restr]
+    Kff = K[np.ix_(livre, livre)]
+    d[livre] = np.linalg.solve(Kff, F[livre] - K[np.ix_(livre, restr)] @ d[restr])
+    R = K @ d - F
+    R[livre] = 0.0
+    R[sem_rig] = 0.0
+    esf = np.zeros((len(mod.barras), 12))
+    for e, (k, f, T, dofs) in enumerate(cache):
+        esf[e] = k @ (T @ d[dofs]) + f
+    return Resultados(tipo=tipo, fator_carga=1.0, desloc=d.reshape(n, 6), reacoes=R.reshape(n, 6), esforcos=esf)
+
+
+# ---------------------------------------------------------------- 2ª ordem elástica e flambagem elástica
+
+def _kg_local(P: float, L: float, A: float, Iz: float, Iy: float) -> np.ndarray:
+    """Rigidez geométrica 12x12 (McGuire, Gallagher & Ziemian, eq. 9.18 simplificada: só força normal; P>0 = tração)."""
+    k = np.zeros((12, 12))
+    c = P / L
+    # translações transversais e rotações de flexão (plano x'y': v, θz; plano x'z': w, θy)
+    for (v, t, sg) in ((1, 5, 1.0), (2, 4, -1.0)):
+        idx = [v, t, v + 6, t + 6]
+        sub = c * np.array([[6 / 5, sg * L / 10, -6 / 5, sg * L / 10],
+                            [sg * L / 10, 2 * L**2 / 15, -sg * L / 10, -L**2 / 30],
+                            [-6 / 5, -sg * L / 10, 6 / 5, -sg * L / 10],
+                            [sg * L / 10, -L**2 / 30, -sg * L / 10, 2 * L**2 / 15]])
+        k[np.ix_(idx, idx)] += sub
+    # torção (Wagner, seção duplamente simétrica: r0² = (Iy+Iz)/A)
+    r2 = (Iy + Iz) / A
+    k[3, 3] = k[9, 9] = c * r2
+    k[3, 9] = k[9, 3] = -c * r2
+    return k
+
+
+def _montar(mod: Modelo, forcas_normais: np.ndarray | None):
+    n = len(mod.nos)
+    K = np.zeros((6 * n, 6 * n))
+    KG = np.zeros((6 * n, 6 * n))
+    F = np.array([c for no in mod.nos for c in no.carga], dtype=float)
+    cache = []
+    for e, b in enumerate(mod.barras):
+        k, f, T, L = dados_barra(mod, b)
+        dofs = np.r_[6 * (b.ni - 1):6 * b.ni, 6 * (b.nj - 1):6 * b.nj]
+        K[np.ix_(dofs, dofs)] += T.T @ k @ T
+        F[dofs] -= T.T @ f
+        kg = np.zeros((12, 12))
+        if forcas_normais is not None:
+            s = mod.secoes[b.secao - 1]
+            kg = _kg_local(forcas_normais[e], L, s.A, s.Izz, s.Iyy)
+            kg, _ = _condensa(kg, np.zeros(12), _liberados(b))
+            KG[np.ix_(dofs, dofs)] += T.T @ kg @ T
+        cache.append((k, kg, f, T, dofs))
+    return K, KG, F, cache
+
+
+def _gdl_livres(mod: Modelo, K: np.ndarray):
+    restr = np.array([r for no in mod.nos for r in no.restricao])
+    if all(no.z == 0 for no in mod.nos) and not any(no.carga[g] for no in mod.nos for g in (2, 3, 4)):
+        restr = restr.copy()
+        for g in (2, 3, 4):
+            restr[g::6] = True
+    livre = ~restr
+    diag = np.abs(np.diag(K))
+    livre &= ~(diag < 1e-12 * max(diag.max(), 1.0))
+    return livre
+
+
+def resolver_2a_ordem(mod: Modelo, tol: float = 1e-6, max_iter: int = 50) -> Resultados:
+    """2ª ordem elástica por iteração de P-Δ/P-δ (K + KG(N)) até convergir as forças normais. Sem recalques."""
+    r1 = resolver_1a_ordem(mod)
+    N = -r1.esforcos[:, 0]                       # tração positiva
+    for it in range(max_iter):
+        K, KG, F, cache = _montar(mod, N)
+        Kt = K + KG
+        livre = _gdl_livres(mod, K)
+        d = np.zeros(len(F))
+        d[livre] = np.linalg.solve(Kt[np.ix_(livre, livre)], F[livre])
+        esf = np.array([(k + kg) @ (T @ d[dofs]) + f for k, kg, f, T, dofs in cache])
+        N_novo = -esf[:, 0]
+        if np.abs(N_novo - N).max() <= tol * max(np.abs(N_novo).max(), 1.0):
+            N = N_novo
+            break
+        N = N_novo
+    R = Kt @ d - F
+    R[livre] = 0.0
+    n = len(mod.nos)
+    return Resultados(tipo="2a-elastica", fator_carga=1.0, desloc=d.reshape(n, 6), reacoes=R.reshape(n, 6), esforcos=esf)
+
+
+def flambagem_elastica(mod: Modelo, n_modos: int = 5) -> tuple[np.ndarray, np.ndarray]:
+    """Fatores de carga crítica elástica (autovalores de K φ = −λ KG(N₁) φ, N₁ da 1ª ordem) e modos (n_gdl, n_modos)."""
+    import scipy.linalg as sla
+    r1 = resolver_1a_ordem(mod)
+    N = -r1.esforcos[:, 0]
+    K, KG, F, _ = _montar(mod, N)
+    livre = _gdl_livres(mod, K)
+    Kf, Gf = K[np.ix_(livre, livre)], KG[np.ix_(livre, livre)]
+    # K⁻¹ KG φ = μ φ, λ = −1/μ; só os λ > 0
+    mu, vec = sla.eig(np.linalg.solve(Kf, Gf))
+    mu = mu.real
+    ok = mu < -1e-12
+    lam = -1.0 / mu[ok]
+    ordem = np.argsort(lam)[:n_modos]
+    modos = np.zeros((len(F), len(ordem)))
+    modos[livre] = vec[:, ok][:, ordem].real
+    return lam[ordem], modos

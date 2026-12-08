@@ -1,0 +1,232 @@
+"""Verificação AISC 360-16 (ASD/LRFD) reproduzindo o Steel Frame Design do SAP2000 (manual SFD-AISC-360-16).
+
+Padrões do SAP2000 sem sobrescritas (Direct Analysis): K = 1, comprimentos destravados = comprimento da barra (objeto
+frame, entre juntas), Cb pela eq. F1-1 com os momentos M3 a 1/4, 1/2 e 3/4 da barra (≤ 3,0), interação H1-1;
+seção circular: SRSS de M2 e M3 antes da interação. Esforços de entrada na convenção do SAP2000 (P > 0 tração),
+unidades N e mm.
+
+Seções: "I/Wide Flange", "Channel", "Pipe". Classes: compacta/não compacta/esbelta (Tab. B4.1a/b); E7 para alma esbelta
+em compressão; F2/F3 (I e U, eixo forte), F6 (eixo fraco), F8 (tubo circular).
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+
+OMEGA = {"t": 1.67, "c": 1.67, "b": 1.67, "v": 1.67, "v_laminado_I": 1.50}
+PHI = {"t": 0.90, "c": 0.90, "b": 0.90, "v": 0.90, "v_laminado_I": 1.00}
+
+
+@dataclass
+class Secao:
+    nome: str
+    forma: str                 # "I/Wide Flange" | "Channel" | "Pipe"
+    d: float                   # altura (t3) ou Ø externo
+    bf: float = 0.0            # largura da mesa (t2)
+    tf: float = 0.0
+    tw: float = 0.0            # alma; no tubo, parede
+    A: float = 0.0
+    Ix: float = 0.0            # eixo forte (I33)
+    Iy: float = 0.0            # eixo fraco (I22)
+    J: float = 0.0
+    Cw: float = 0.0
+    Sx: float = 0.0
+    Sy: float = 0.0
+    Zx: float = 0.0
+    Zy: float = 0.0
+    xo: float = 0.0            # U: distância centroide–centro de cisalhamento (ao longo do eixo de simetria? não: perpendicular)
+    Aw2: float = 0.0           # área de cisalhamento (eixo 2)
+    Aw3: float = 0.0
+
+    @property
+    def rx(self):
+        return math.sqrt(self.Ix / self.A)
+
+    @property
+    def ry(self):
+        return math.sqrt(self.Iy / self.A)
+
+    @classmethod
+    def do_sap(cls, s: dict) -> "Secao":
+        forma = s["Shape"]
+        sy = min(s.get("S22Left") or 0, s.get("S22Right") or 0) or s.get("S22Left") or s.get("S22") or 0
+        sx = min(s["S33Top"], s["S33Bot"]) if "S33Top" in s else s["S33"]     # versões do SAP sem Top/Bot
+        sec = cls(nome=s["SectionName"], forma=forma, d=s["t3"], bf=s.get("t2", 0.0), tf=s.get("tf", 0.0),
+                  tw=s.get("tw", 0.0), A=s["Area"], Ix=s["I33"], Iy=s["I22"], J=s["TorsConst"], Cw=s.get("Cw", 0.0) or 0.0,
+                  Sx=sx, Sy=sy, Zx=s["Z33"], Zy=s["Z22"],
+                  Aw2=s.get("AS2", 0.0), Aw3=s.get("AS3", 0.0))
+        if not sec.Cw and forma == "I/Wide Flange":
+            sec.Cw = sec.Iy * (sec.d - sec.tf) ** 2 / 4          # .$2k sem Cw: perfil I duplamente simétrico
+        if forma == "Channel":
+            # x̄ (centroide a partir das costas da alma) e eo (centro de cisalhamento a partir do eixo da alma)
+            b, tf, tw, d = sec.bf, sec.tf, sec.tw, sec.d
+            h = d - tf
+            bp = b - tw / 2
+            eo = 3 * bp**2 * tf / (6 * bp * tf + h * tw)
+            xbar = (2 * b * tf * b / 2 + (d - 2 * tf) * tw * tw / 2) / (2 * b * tf + (d - 2 * tf) * tw)
+            sec.xo = eo + (xbar - tw / 2)
+        return sec
+
+
+@dataclass
+class Resultado:
+    razao: float = 0.0
+    tipo: str = ""            # equação que governou
+    estacao: float = 0.0
+    combo: str = ""
+    detalhes: dict = field(default_factory=dict)
+
+
+def _fcr_flexao(Fy, Fe):
+    return Fy * 0.658 ** (Fy / Fe) if Fy / Fe <= 2.25 else 0.877 * Fe
+
+
+def _area_efetiva_alma(sec: Secao, E, Fy, Fcr):
+    """E7.1: largura efetiva da alma esbelta (elemento enrijecido), c1 = 0,18, c2 = 1,31."""
+    if sec.forma not in ("I/Wide Flange", "Channel"):
+        return sec.A
+    h = sec.d - 2 * sec.tf
+    lam = h / sec.tw
+    lr = 1.49 * math.sqrt(E / Fy)
+    if lam <= lr * math.sqrt(Fy / Fcr):
+        return sec.A
+    Fel = (1.31 * lr / lam) ** 2 * Fy
+    be = h * (1 - 0.18 * math.sqrt(Fel / Fcr)) * math.sqrt(Fel / Fcr)
+    return sec.A - (h - be) * sec.tw
+
+
+def compressao(sec: Secao, E, G, Fy, L) -> tuple[float, dict]:
+    """Pn (cap. E), K = 1, Lcx = Lcy = Lcz = L."""
+    Fex = math.pi**2 * E / (L / sec.rx) ** 2
+    Fey = math.pi**2 * E / (L / sec.ry) ** 2
+    Fe = min(Fex, Fey)
+    modo = "E3"
+    if sec.forma == "I/Wide Flange" and sec.Cw > 0:
+        Fet = (math.pi**2 * E * sec.Cw / L**2 + G * sec.J) / (sec.Ix + sec.Iy)
+        if Fet < Fe:
+            Fe, modo = Fet, "E4 (torção)"
+    elif sec.forma == "Channel":
+        ro2 = sec.xo**2 + (sec.Ix + sec.Iy) / sec.A
+        H = 1 - sec.xo**2 / ro2
+        Fez = (math.pi**2 * E * sec.Cw / L**2 + G * sec.J) / (sec.A * ro2)
+        # U: eixo de simetria = eixo forte (x) → acoplamento flexão em x + torção (E4-3 com x no lugar de y)
+        Fexz = (Fex + Fez) / (2 * H) * (1 - math.sqrt(1 - 4 * Fex * Fez * H / (Fex + Fez) ** 2))
+        if Fexz < Fe:
+            Fe, modo = Fexz, "E4 (flexo-torção)"
+    Fcr = _fcr_flexao(Fy, Fe)
+    if sec.forma == "Pipe":
+        dt = sec.d / sec.tw
+        if dt > 0.11 * E / Fy:      # E7.2: tubo esbelto
+            Ae = sec.A * (0.038 * E / (Fy * dt) + 2 / 3)
+        else:
+            Ae = sec.A
+    else:
+        Ae = _area_efetiva_alma(sec, E, Fy, Fcr)
+    return Fcr * Ae, {"Fe": Fe, "Fcr": Fcr, "Ae": Ae, "modo": modo}
+
+
+def flexao_forte(sec: Secao, E, G, Fy, Lb, Cb) -> tuple[float, dict]:
+    """Mnx: F2 (I e U compactos), F3 (mesa não compacta), F8 (tubo)."""
+    Mp = Fy * sec.Zx
+    if sec.forma == "Pipe":
+        dt = sec.d / sec.tw
+        if dt <= 0.07 * E / Fy:
+            return Mp, {"eq": "F8-1"}
+        if dt <= 0.31 * E / Fy:
+            return (0.021 * E / dt + Fy) * sec.Sx, {"eq": "F8-2"}
+        return 0.33 * E / dt * sec.Sx, {"eq": "F8-3"}
+    h0 = sec.d - sec.tf
+    if sec.forma == "Channel":
+        c = h0 / 2 * math.sqrt(sec.Iy / sec.Cw)
+        lam_f = sec.bf / sec.tf
+    else:
+        c = 1.0
+        lam_f = sec.bf / (2 * sec.tf)
+    rts = math.sqrt(math.sqrt(sec.Iy * sec.Cw) / sec.Sx)
+    Lp = 1.76 * sec.ry * math.sqrt(E / Fy)
+    jc = sec.J * c / (sec.Sx * h0)
+    Lr = 1.95 * rts * E / (0.7 * Fy) * math.sqrt(jc + math.sqrt(jc**2 + 6.76 * (0.7 * Fy / E) ** 2))
+    if Lb <= Lp:
+        Mltb, eq = Mp, "F2-1"
+    elif Lb <= Lr:
+        Mltb, eq = min(Mp, Cb * (Mp - (Mp - 0.7 * Fy * sec.Sx) * (Lb - Lp) / (Lr - Lp))), "F2-2"
+    else:
+        Fcr = Cb * math.pi**2 * E / (Lb / rts) ** 2 * math.sqrt(1 + 0.078 * jc * (Lb / rts) ** 2)
+        Mltb, eq = min(Mp, Fcr * sec.Sx), "F2-3"
+    # flambagem local da mesa (F3)
+    lp, lr = 0.38 * math.sqrt(E / Fy), 1.0 * math.sqrt(E / Fy)
+    Mflb = Mp
+    if lam_f > lp:
+        if lam_f <= lr:
+            Mflb = Mp - (Mp - 0.7 * Fy * sec.Sx) * (lam_f - lp) / (lr - lp)
+        else:
+            h = sec.d - 2 * sec.tf
+            kc = min(max(4 / math.sqrt(h / sec.tw), 0.35), 0.76)
+            Mflb = 0.9 * E * kc * sec.Sx / lam_f**2
+    Mn = min(Mltb, Mflb)
+    return Mn, {"eq": eq if Mltb <= Mflb else "F3", "Lp": Lp, "Lr": Lr, "Cb": Cb, "Mp": Mp}
+
+
+def flexao_fraca(sec: Secao, E, Fy) -> tuple[float, dict]:
+    if sec.forma == "Pipe":
+        return flexao_forte(sec, E, 0, Fy, 0, 1)
+    lam = sec.bf / sec.tf if sec.forma == "Channel" else sec.bf / (2 * sec.tf)
+    lp, lr = 0.38 * math.sqrt(E / Fy), 1.0 * math.sqrt(E / Fy)
+    Mp = min(Fy * sec.Zy, 1.6 * Fy * sec.Sy)
+    if lam <= lp:
+        return Mp, {"eq": "F6-1"}
+    if lam <= lr:
+        return Mp - (Mp - 0.7 * Fy * sec.Sy) * (lam - lp) / (lr - lp), {"eq": "F6-2"}
+    return 0.69 * E / lam**2 * sec.Sy, {"eq": "F6-3"}
+
+
+def cb(momentos: list[tuple[float, float]], L: float) -> float:
+    """Eq. F1-1 com M3 interpolado a 1/4, 1/2, 3/4 de [0, L]; momentos = [(x, M)]."""
+    xs = [x for x, _ in momentos]
+    ms = [m for _, m in momentos]
+
+    def m_em(x):
+        for k in range(len(xs) - 1):
+            if xs[k] <= x <= xs[k + 1]:
+                t = 0 if xs[k + 1] == xs[k] else (x - xs[k]) / (xs[k + 1] - xs[k])
+                return ms[k] + t * (ms[k + 1] - ms[k])
+        return ms[-1]
+    Mmax = max(abs(m) for m in ms)
+    if Mmax < 1e-9:
+        return 1.0
+    MA, MB, MC = (abs(m_em(L * f)) for f in (0.25, 0.5, 0.75))
+    return min(12.5 * Mmax / (2.5 * Mmax + 3 * MA + 4 * MB + 3 * MC), 3.0)
+
+
+def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estacoes: dict[str, list[dict]],
+                    metodo: str = "ASD") -> Resultado:
+    """estacoes = {combo: [{"x", "P", "V2", "V3", "T", "M2", "M3"} em N, N·mm]} → razão PMM máxima (H1-1)."""
+    G = E / (2 * (1 + nu))
+    fator = (lambda k: 1 / OMEGA[k]) if metodo == "ASD" else (lambda k: PHI[k])
+    Pnc, dc = compressao(sec, E, G, Fy, L)
+    Pnt = Fy * sec.A
+    Mny, dy = flexao_fraca(sec, E, Fy)
+    Pc_c, Pc_t, Mcy = fator("c") * Pnc, fator("t") * Pnt, fator("b") * Mny
+    melhor = Resultado()
+    for combo, pts in estacoes.items():
+        Cb = cb([(p["x"], p["M3"]) for p in pts], L)
+        Mnx, dx = flexao_forte(sec, E, G, Fy, L, Cb)
+        Mcx = fator("b") * Mnx
+        for p in pts:
+            P = p["P"]
+            Pr, Pc = (-P, Pc_c) if P < 0 else (P, Pc_t)
+            if sec.forma == "Pipe":
+                Mrx, Mry = math.hypot(p["M2"], p["M3"]), 0.0
+            else:
+                Mrx, Mry = abs(p["M3"]), abs(p["M2"])
+            a = Pr / Pc
+            mx, my = Mrx / Mcx, (Mry / Mcy if Mcy else 0.0)
+            if a >= 0.2:
+                r, eq = a + 8 / 9 * (mx + my), "H1-1a"
+            else:
+                r, eq = a / 2 + mx + my, "H1-1b"
+            if r > melhor.razao:
+                melhor = Resultado(r, eq, p["x"], combo, {
+                    "Pr": P, "Pc": Pc * (-1 if P < 0 else 1), "Mrx": Mrx, "Mcx": Mcx, "Mry": Mry, "Mcy": Mcy, "Cb": Cb,
+                    "compressao": dc, "flexao_x": dx, "flexao_y": dy})
+    return melhor
