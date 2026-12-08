@@ -147,6 +147,7 @@ class EditorModelo(QWidget):
         w = QWidget()
         v = QVBoxLayout(w)
         self.t_nos = Tabela(["Nó", "X (mm)", "Y (mm)", "Z (mm)", "Apoio"], so_leitura=(0,))
+        self.t_nos.horizontalHeader().setStretchLastSection(False)
         self.t_nos.cellChanged.connect(self._nos_editados)
         v.addWidget(self.t_nos)
         g = QHBoxLayout()
@@ -163,8 +164,10 @@ class EditorModelo(QWidget):
         linhas = []
         for j, p in sorted(self.m.juntas.items()):
             r = self.m.restricoes.get(j, (False,) * 6)
-            nome = next((k for k, v in M.APOIOS.items() if v == tuple(r)), "Outro")
-            c = combo(list(M.APOIOS) + (["Outro"] if nome == "Outro" else []), nome)
+            nome = next((k for k, v in M.APOIOS.items() if v == tuple(r)), None)
+            if nome is None:                                # restrição própria (ex.: garfo): mostra os graus presos
+                nome = "Restrito: " + " ".join(g for g, x in zip(("U1", "U2", "U3", "R1", "R2", "R3"), r) if x)
+            c = combo(list(M.APOIOS) + ([nome] if nome not in M.APOIOS else []), nome)
             c.currentTextChanged.connect(lambda t, j=j: self._apoio(j, t))
             linhas.append([j, fmt(p[0], 1), fmt(p[1], 1), fmt(p[2], 1), c])
         self.t_nos.preencher(linhas)

@@ -84,3 +84,9 @@ def test_modelar_na_tela_e_analisar(app, tmp_path):
     assert Projeto.abrir(salvo).sap.combos["C1"]["casos"] == [("DEAD", 1.2), ("LIVE", 1.6)]
     j.modificado = False
     j.close()
+
+
+def test_visual_windows11(app):
+    from interface.app import aplicar_estilo
+    assert aplicar_estilo(app) == "windows11"          # PySide6 ≥ 6.7 no Windows
+    assert app.style().name().lower() == "windows11"

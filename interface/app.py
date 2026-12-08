@@ -119,6 +119,16 @@ class Janela(QMainWindow):
             self._acao(m, nome, lambda c=cam: self.camera(c))
 
     def _barra_ferramentas(self):
+        from PySide6.QtWidgets import QStyle
+        ta = QToolBar("Arquivo")
+        ta.setObjectName("arquivo")
+        self.addToolBar(ta)
+        for nome, func, ic in [("Novo", self.novo, QStyle.SP_FileIcon), ("Abrir", self._pedir_arquivo,
+                                QStyle.SP_DialogOpenButton), ("Salvar", self.salvar, QStyle.SP_DialogSaveButton),
+                               ("Importar IGES", self.importar_iges, QStyle.SP_ArrowDown)]:
+            a = self._acao(ta, nome, func)
+            a.setIcon(self.style().standardIcon(ic))
+        ta.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         tb = QToolBar("Principal")
         tb.setObjectName("principal")
         self.addToolBar(tb)
@@ -133,8 +143,11 @@ class Janela(QMainWindow):
         for rot, w in [("Combinação / padrão", self.cb_combo), ("Análise", self.cb_analise), ("Motor", self.cb_motor)]:
             tb.addWidget(QLabel(f" {rot}: "))
             tb.addWidget(w)
-        self.ac_rodar = self._acao(tb, "▶ Rodar", self.rodar, "F5")
+        self.ac_rodar = self._acao(tb, "Rodar", self.rodar, "F5")
+        self.ac_rodar.setIcon(self.style().standardIcon(QStyle.SP_MediaPlay))
         self.ac_aisc = self._acao(tb, "Verificar AISC 360-16", self.verificar, "F6")
+        self.ac_aisc.setIcon(self.style().standardIcon(QStyle.SP_DialogApplyButton))
+        tb.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         tb.addSeparator()
         for nome, cam in CAMERAS.items():
             self._acao(tb, nome, lambda c=cam: self.camera(c))
@@ -210,7 +223,7 @@ class Janela(QMainWindow):
         self.txt_log.setMaximumBlockCount(5000)
         d_log = self._dock("Mensagens", self.txt_log, Qt.BottomDockWidgetArea)
         self.vista.interactor.setMinimumSize(500, 350)       # a vista 3D nunca some atrás dos painéis
-        self._tamanhos_docks = lambda: (self.resizeDocks([self._docks["Exibição"], d_mod], [250, 520], Qt.Horizontal),
+        self._tamanhos_docks = lambda: (self.resizeDocks([self._docks["Exibição"], d_mod], [240, 400], Qt.Horizontal),
                                         self.resizeDocks([d_log], [110], Qt.Vertical))
         self._tamanhos_docks()
 
@@ -864,10 +877,55 @@ class Janela(QMainWindow):
             ev.ignore()
 
 
+def aplicar_estilo(app: QApplication) -> str:
+    """Visual do Windows 11 (estilo nativo do Qt ≥ 6.7: cantos arredondados, Segoe UI Variable, claro/escuro do
+    sistema); em versões antigas do Qt cai no 'windowsvista'."""
+    from PySide6.QtGui import QFont, QFontDatabase
+    from PySide6.QtWidgets import QStyleFactory
+    chaves = [k.lower() for k in QStyleFactory.keys()]
+    estilo = next((k for k in ("windows11", "windowsvista", "fusion") if k in chaves), "fusion")
+    app.setStyle(estilo)
+    familia = next((f for f in ("Segoe UI Variable Text", "Segoe UI") if f in QFontDatabase.families()), None)
+    if familia:
+        app.setFont(QFont(familia, 9))
+    return estilo
+
+
 def main():
     app = QApplication.instance() or QApplication(sys.argv)
     app.setApplicationName("opensees-interface")
-    j = Janela(sys.argv[1] if len(sys.argv) > 1 else None)
+    aplicar_estilo(app)
+    args = sys.argv[1:]
+    saida = None
+    if "--print" in args:              # sem abrir janela: modelo [--vista V] [--combo C] [--aisc] --print saída.png
+        k = args.index("--print")
+        saida = args[k + 1]
+        del args[k:k + 2]
+    opc = {}
+    for chave in ("--vista", "--combo", "--motor"):
+        if chave in args:
+            k = args.index(chave)
+            opc[chave] = args[k + 1]
+            del args[k:k + 2]
+    aisc = "--aisc" in args
+    args = [a for a in args if a != "--aisc"]
+    j = Janela(args[0] if args else None)
+    if saida:
+        j.resize(1600, 950)
+        j._tamanhos_docks()
+        if "--motor" in opc:
+            j.cb_motor.setCurrentIndex(0 if opc["--motor"] == "opensees" else 1)
+        if "--combo" in opc:
+            j.cb_combo.setCurrentText(opc["--combo"])
+        if aisc and j.proj:
+            j._verificou(j.proj.verificar_aisc("1a", motor=j.cb_motor.currentData()))
+        if "--vista" in opc:
+            if opc["--vista"] not in ("Modelo (seções)", "Cargas", "Razão AISC") and j.proj:
+                j._rodou(j.proj.rodar(j.cb_combo.currentText(), "1a", j.cb_motor.currentData()))
+            j.cb_vista.setCurrentText(opc["--vista"])
+        j.print_janela(saida)
+        j.modificado = False
+        sys.exit(0)
     j.show()
     sys.exit(app.exec())
 
