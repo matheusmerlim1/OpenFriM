@@ -228,7 +228,7 @@ class EditorModelo(QWidget):
         h = QHBoxLayout()
         self.sp_partes = QSpinBox()
         self.sp_partes.setRange(2, 50)
-        h.addWidget(botao("Aplicar perfil às selecionadas", self.aplicar_perfil))
+        h.addWidget(botao("Aplicar perfil às selecionadas", lambda: self.aplicar_perfil()))
         h.addWidget(botao("Remover selecionadas", self._remover_barras))
         h.addWidget(botao("Dividir selecionadas em", self._dividir))
         h.addWidget(self.sp_partes)

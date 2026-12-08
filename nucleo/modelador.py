@@ -185,7 +185,25 @@ def importar_linhas(m: ModeloSAP, linhas, secao: str, tol: float = 1.0) -> list[
     if secao not in m.secoes:
         raise ValueError(f"seção '{secao}' não definida")
     antigas = set(m.barras)
-    pontos = [np.asarray(p, float) for ln in linhas for p in ln] + list(m.juntas.values())
+    linhas = [[np.asarray(p, float) for p in ln] for ln in linhas]
+    # ponta que cai a menos de tol do VÃO de outra linha (ou de barra existente) vai para o eixo dela: no SOLIDWORKS
+    # a viga secundária costuma parar na face da principal, não no eixo
+    eixos = [(k, a, b) for k, (a, b) in enumerate(linhas)] +         [(-1, m.juntas[b["i"]], m.juntas[b["j"]]) for b in m.barras.values()]
+    for k, ln in enumerate(linhas):
+        for e in (0, 1):
+            p = ln[e]
+            if any(np.linalg.norm(p - q) <= tol for q in m.juntas.values()):
+                continue
+            for kk, a, b in eixos:
+                L = np.linalg.norm(b - a)
+                if kk == k or L <= tol:
+                    continue
+                u = (b - a) / L
+                s = float((p - a) @ u)
+                if tol < s < L - tol and np.linalg.norm(np.cross(p - a, u)) <= tol:
+                    ln[e] = a + u * s
+                    break
+    pontos = [p for ln in linhas for p in ln] + list(m.juntas.values())
     novas = []
     for a, b in linhas:
         a, b = np.asarray(a, float), np.asarray(b, float)

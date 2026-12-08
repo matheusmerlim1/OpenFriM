@@ -83,3 +83,35 @@ def test_grupos_de_esboco(tmp_path):
     linhas, info = ler_linhas(arq)
     assert [g["linhas"] for g in info["grupos"]] == [[0, 1], [2]]
     assert info["grupos"][0]["nome"].startswith("Esboço 1 — 2 linha(s), Z = 0")
+
+
+def test_viga_que_para_na_face_vai_para_o_eixo():
+    """Regressão (08/dez, WK-00269 do SOLIDWORKS): a U transversal do esboço para na face da W 150 (77,5 mm antes do
+    eixo). Com tolerância 80 mm a ponta da U tem de ir para o eixo da W 150, que continua reta."""
+    m = M.novo_modelo()
+    m.secoes["W"] = M.secao_catalogo("W150X29.8", "A36")
+    linhas = [((18506.5, 2540, 0), (18506.5, 5335, 0)), ((18953.5, 2540, 0), (18953.5, 5335, 0)),
+              ((18584, 3800, 0), (18876, 3800, 0))]
+    M.importar_linhas(m, linhas, "W", tol=80)
+    assert len(m.barras) == 5
+    xs = sorted({round(p[0], 1) for p in m.juntas.values()})
+    assert xs == [18506.5, 18953.5]
+
+
+def test_aplicar_perfil_pelo_botao():
+    """Regressão (08/dez): o clicked do botão passava checked=False como lista de barras (TypeError)."""
+    import os
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication, QPushButton
+    from interface.editor import EditorModelo
+    app = QApplication.instance() or QApplication([])
+    m = M.novo_modelo()
+    m.secoes["W"] = M.secao_catalogo("W150X29.8", "A36")
+    M.importar_linhas(m, [((0, 0, 0), (1000, 0, 0))], "W")
+    ed = EditorModelo()
+    ed.definir_modelo(m)
+    ed.recarregar()
+    ed.t_barras.selectRow(0)
+    ed.cb_secao_nova.setCurrentText("W200X15")
+    [b for b in ed.findChildren(QPushButton) if b.text() == "Aplicar perfil às selecionadas"][0].click()
+    assert m.barras[1]["secao"] == "W200X15"
