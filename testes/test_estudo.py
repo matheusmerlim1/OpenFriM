@@ -136,3 +136,19 @@ def test_pm_sem_selecao_avisa(app, tmp_path, monkeypatch):
     j.fechar_pm()
     j.modificado = False
     j.close()
+
+
+def test_padroes_de_carga_legiveis_no_tema_escuro(app, tmp_path):
+    """Regressão (08/dez): o nome do padrão de carga era forçado em preto — ilegível no tema escuro. O texto usa a
+    cor do tema; a cor da carga fica só no quadradinho."""
+    from PySide6.QtCore import Qt
+    from interface.app import Janela
+    j = Janela(fora_da_tela=True)
+    m = _portico(j, tmp_path)
+    assert m.padroes
+    j._modelo_mudou()
+    itens = [it for it in j.arvore._todos() if (it.data(0, Qt.UserRole) or ("",))[0] == "padrao"]
+    assert itens
+    for it in itens:
+        assert it.data(0, Qt.ForegroundRole) is None
+        assert not it.icon(0).isNull()

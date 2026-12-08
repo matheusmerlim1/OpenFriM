@@ -108,7 +108,6 @@ class ArvoreEstudo(QTreeWidget):
                             ("padrao", p))
             ip.setFlags(ip.flags() | Qt.ItemIsUserCheckable)
             ip.setCheckState(0, Qt.Unchecked if p in self.ocultos else Qt.Checked)
-            ip.setForeground(0, Qt.GlobalColor.black)
             from PySide6.QtGui import QColor, QIcon, QPixmap
             px = QPixmap(12, 12)
             px.fill(QColor(cor_padrao(m, p)))
