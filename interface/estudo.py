@@ -1,0 +1,516 @@
+"""Estudo no estilo do SOLIDWORKS Simulation.
+
+- ArvoreEstudo: árvore do estudo (Peças por perfil, Acessórios de fixação, Cargas externas por padrão, Combinações).
+  Clique = mostra/destaca na vista 3D; duplo clique ou botão direito › Editar = abre o PropertyManager;
+  caixa de cada padrão = mostra ou esconde as cargas dele na vista "Cargas (todas)".
+- PainelPM: PropertyManager com ✓ / ✗ no topo. Seleção feita clicando nos nós/barras da vista 3D (clicar de novo
+  tira da lista), tipo de fixação, força/momento nos nós (componentes), carga distribuída nas barras (direção, valor,
+  trecho, "por item" ou "total" repartido).
+"""
+from __future__ import annotations
+
+import numpy as np
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout,
+                               QGridLayout, QGroupBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMenu,
+                               QPushButton, QRadioButton, QStyle, QToolButton, QTreeWidget, QTreeWidgetItem,
+                               QVBoxLayout, QWidget)
+
+from nucleo import modelador as M
+from nucleo.conversor_sap import CargaBarra, Padrao
+
+CORES_PADRAO = ["#d81b60", "#1e88e5", "#43a047", "#fb8c00", "#8e24aa", "#00897b", "#f4511e", "#3949ab", "#7cb342",
+                "#6d4c41", "#00acc1", "#5e35b1"]
+DIRECOES_TELA = {"Gravidade (−Z)": "Gravity", "X global": "X", "Y global": "Y", "Z global": "Z"}
+GDL = ("U1", "U2", "U3", "R1", "R2", "R3")
+
+
+def fmt(v, c=2) -> str:
+    return f"{v:.{c}f}".rstrip("0").rstrip(".").replace(".", ",") if abs(v) >= 10 ** -c / 2 else "0"
+
+
+def cor_padrao(m, p) -> str:
+    return CORES_PADRAO[list(m.padroes).index(p) % len(CORES_PADRAO)] if p in m.padroes else "#d81b60"
+
+
+def nome_apoio(r) -> str:
+    r = tuple(bool(x) for x in r)
+    for k, v in M.APOIOS.items():
+        if v == r:
+            return k
+    return "Restrito: " + " ".join(g for g, x in zip(GDL, r) if x)
+
+
+def texto_nodal(j, F) -> str:
+    f = ", ".join(f"{e} = {fmt(v / 1e3)}" for e, v in zip(("Fx", "Fy", "Fz"), F[:3]) if abs(v) > 1e-9)
+    mo = ", ".join(f"{e} = {fmt(v / 1e6)}" for e, v in zip(("Mx", "My", "Mz"), F[3:]) if abs(v) > 1e-9)
+    return f"Nó {j}: " + "; ".join(x for x in (f and f + " kN", mo and mo + " kN·m") if x)
+
+
+def texto_dist(m, c: CargaBarra) -> str:
+    a, b, qa, qb = c.trechos[0]
+    q = fmt(qa) if abs(qa - qb) < 1e-9 else f"{fmt(qa)} a {fmt(qb)}"
+    bb = m.barras.get(c.barra)
+    L = float(np.linalg.norm(m.juntas[bb["j"]] - m.juntas[bb["i"]])) if bb else 0.0
+    trecho = "" if a < 0.5 and abs(b - L) < 0.5 else f", de {a:.0f} a {b:.0f} mm"
+    extra = f" (+{len(c.trechos) - 1} trecho(s))" if len(c.trechos) > 1 else ""
+    return f"Barra {c.barra}: {q} kN/m, {M.direcao_nome(c.direcao)}{trecho}{extra}"
+
+
+# ---------------------------------------------------------------------------------------------------------------
+class ArvoreEstudo(QTreeWidget):
+    escolheu = Signal(object)          # chave do item clicado
+    editar = Signal(object)            # duplo clique / menu Editar
+    excluir = Signal(object)
+    acao = Signal(str, object)         # ("fixacao" | "nodal" | "dist" | "novo_padrao" | "peso_proprio", chave)
+    marcou = Signal()                  # padrões visíveis mudaram
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setHeaderHidden(True)
+        self.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.customContextMenuRequested.connect(self._menu)
+        self.itemClicked.connect(lambda it, _c: self.escolheu.emit(it.data(0, Qt.UserRole)))
+        self.itemDoubleClicked.connect(self._duplo)
+        self.itemChanged.connect(self._mudou)
+        self.ocultos: set[str] = set()
+        self._carregando = False
+        self.m = None
+
+    def _item(self, pai, texto, chave, icone=None) -> QTreeWidgetItem:
+        it = QTreeWidgetItem(pai, [texto])
+        it.setData(0, Qt.UserRole, chave)
+        if icone is not None:
+            it.setIcon(0, self.style().standardIcon(icone))
+        return it
+
+    def carregar(self, m):
+        self.m = m
+        abertos = {it.data(0, Qt.UserRole) for it in self._todos() if it.isExpanded()}
+        primeira = not self.topLevelItemCount()
+        self._carregando = True
+        self.clear()
+        S = QStyle
+        pecas = self._item(self, f"Peças — {len(m.barras)} barra(s)", ("grupo_pecas",), S.SP_DirIcon)
+        por = {}
+        for f, b in m.barras.items():
+            por.setdefault(b["secao"], []).append(f)
+        for s, fs in sorted(por.items()):
+            mat = m.secoes.get(s, {}).get("Material", "")
+            self._item(pecas, f"{s} ({mat}) — {len(fs)} barra(s)", ("secao", s))
+        fix = self._item(self, f"Acessórios de fixação — {len(m.restricoes)}", ("grupo_fix",), S.SP_DirIcon)
+        for j, r in sorted(m.restricoes.items()):
+            if any(r):
+                self._item(fix, f"{nome_apoio(r)} — nó {j}", ("fixacao", j))
+        cargas = self._item(self, f"Cargas externas — {len(m.padroes)} padrão(ões)", ("grupo_cargas",), S.SP_DirIcon)
+        for p, pad in m.padroes.items():
+            ip = self._item(cargas, f"{p}  ({len(pad.nos)} nodal(is), {len(pad.barras)} distribuída(s))",
+                            ("padrao", p))
+            ip.setFlags(ip.flags() | Qt.ItemIsUserCheckable)
+            ip.setCheckState(0, Qt.Unchecked if p in self.ocultos else Qt.Checked)
+            ip.setForeground(0, Qt.GlobalColor.black)
+            from PySide6.QtGui import QColor, QIcon, QPixmap
+            px = QPixmap(12, 12)
+            px.fill(QColor(cor_padrao(m, p)))
+            ip.setIcon(0, QIcon(px))
+            if pad.peso_proprio:
+                self._item(ip, f"Gravidade (peso próprio × {fmt(pad.peso_proprio)})", ("peso_proprio", p))
+            if pad.nos:
+                g = self._item(ip, f"Forças nos nós — {len(pad.nos)}", ("grupo_nodal", p))
+                for k, (j, F) in enumerate(pad.nos):
+                    self._item(g, texto_nodal(j, F), ("nodal", p, k))
+            if pad.barras:
+                g = self._item(ip, f"Distribuídas nas barras — {len(pad.barras)}", ("grupo_dist", p))
+                for k, c in enumerate(pad.barras):
+                    self._item(g, texto_dist(m, c), ("dist", p, k))
+        comb = self._item(self, f"Combinações — {len(m.combos)}", ("grupo_combos",), S.SP_DirIcon)
+        for c, d in m.combos.items():
+            fat = " + ".join(f"{fmt(f)}·{p}" for p, f in d["casos"])
+            self._item(comb, f"{c} = {fat}", ("combo", c))
+        for it in self._todos():
+            ch = it.data(0, Qt.UserRole)
+            if ch in abertos or (primeira and ch[0] in ("grupo_pecas", "grupo_fix", "grupo_cargas", "grupo_combos")):
+                it.setExpanded(True)
+        self._carregando = False
+
+    def _todos(self):
+        pilha = [self.topLevelItem(k) for k in range(self.topLevelItemCount())]
+        while pilha:
+            it = pilha.pop()
+            yield it
+            pilha.extend(it.child(k) for k in range(it.childCount()))
+
+    def item_de(self, chave):
+        return next((it for it in self._todos() if it.data(0, Qt.UserRole) == chave), None)
+
+    def padroes_visiveis(self) -> list[str]:
+        return [p for p in (self.m.padroes if self.m else []) if p not in self.ocultos]
+
+    def _mudou(self, it, _col):
+        if self._carregando:
+            return
+        ch = it.data(0, Qt.UserRole)
+        if ch and ch[0] == "padrao":
+            (self.ocultos.discard if it.checkState(0) == Qt.Checked else self.ocultos.add)(ch[1])
+            self.marcou.emit()
+
+    def _duplo(self, it, _c):
+        ch = it.data(0, Qt.UserRole)
+        if ch and ch[0] in ("fixacao", "nodal", "dist", "peso_proprio"):
+            self.editar.emit(ch)
+
+    def _menu(self, pos):
+        it = self.itemAt(pos)
+        ch = it.data(0, Qt.UserRole) if it else ("grupo_cargas",)
+        mn = QMenu(self)
+        p = ch[1] if len(ch) > 1 and ch[0] not in ("fixacao", "secao", "combo") else None
+        if ch[0] in ("grupo_fix", "fixacao"):
+            mn.addAction("Nova fixação…", lambda: self.acao.emit("fixacao", None))
+        if ch[0] in ("grupo_cargas", "padrao", "grupo_nodal", "grupo_dist", "nodal", "dist", "peso_proprio"):
+            mn.addAction("Força / momento nos nós…", lambda: self.acao.emit("nodal", p))
+            mn.addAction("Carga distribuída nas barras…", lambda: self.acao.emit("dist", p))
+            mn.addAction("Novo padrão de carga…", lambda: self.acao.emit("novo_padrao", None))
+        if ch[0] == "padrao":
+            mn.addAction("Gravidade (peso próprio)…", lambda: self.acao.emit("peso_proprio", p))
+            mn.addAction("Mostrar só este padrão", lambda: self.acao.emit("so_este", p))
+        if ch[0] in ("fixacao", "nodal", "dist", "peso_proprio"):
+            mn.addSeparator()
+            mn.addAction("Editar…", lambda: self.editar.emit(ch))
+            mn.addAction("Excluir", lambda: self.excluir.emit(ch))
+        if ch[0] == "padrao":
+            mn.addSeparator()
+            mn.addAction("Excluir padrão (e suas cargas)", lambda: self.excluir.emit(ch))
+        if not mn.isEmpty():
+            mn.exec(self.viewport().mapToGlobal(pos))
+
+
+# ---------------------------------------------------------------------------------------------------------------
+def _spin(unid="", lo=-1e9, hi=1e9, dec=3):
+    s = QDoubleSpinBox()
+    s.setRange(lo, hi)
+    s.setDecimals(dec)
+    s.setSuffix(f" {unid}" if unid else "")
+    s.setGroupSeparatorShown(False)
+    return s
+
+
+class PainelPM(QWidget):
+    """PropertyManager: um painel por comando (fixação, força nos nós, distribuída nas barras)."""
+    ok = Signal()
+    cancelar = Signal()
+    selecao_mudou = Signal()
+
+    TITULOS = {"fixacao": "Acessório de fixação", "nodal": "Força / momento nos nós",
+               "dist": "Carga distribuída nas barras"}
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.modo, self.m, self.editando, self.sel = None, None, None, []
+        v = QVBoxLayout(self)
+        v.setContentsMargins(4, 4, 4, 4)
+        topo = QHBoxLayout()
+        self.lb_titulo = QLabel()
+        self.lb_titulo.setStyleSheet("font-size: 12pt; font-weight: 600;")
+        topo.addWidget(self.lb_titulo, 1)
+        self.bt_ok = QToolButton()
+        self.bt_ok.setIcon(self.style().standardIcon(QStyle.SP_DialogApplyButton))
+        self.bt_ok.setToolTip("OK — aplicar (Enter)")
+        self.bt_ok.clicked.connect(lambda: self.ok.emit())
+        self.bt_x = QToolButton()
+        self.bt_x.setIcon(self.style().standardIcon(QStyle.SP_DialogCancelButton))
+        self.bt_x.setToolTip("Cancelar (Esc)")
+        self.bt_x.clicked.connect(lambda: self.cancelar.emit())
+        topo.addWidget(self.bt_ok)
+        topo.addWidget(self.bt_x)
+        v.addLayout(topo)
+        self.lb_ajuda = QLabel()
+        self.lb_ajuda.setWordWrap(True)
+        self.lb_ajuda.setStyleSheet("color: #555;")
+        v.addWidget(self.lb_ajuda)
+
+        g = QGroupBox("Seleção")
+        gv = QVBoxLayout(g)
+        self.lista = QListWidget()
+        self.lista.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        self.lista.setMaximumHeight(130)
+        gv.addWidget(self.lista)
+        h = QHBoxLayout()
+        b1 = QPushButton("Tirar da lista")
+        b1.clicked.connect(self._tirar)
+        b2 = QPushButton("Limpar")
+        b2.clicked.connect(lambda: self.definir_selecao([]))
+        h.addWidget(b1)
+        h.addWidget(b2)
+        gv.addLayout(h)
+        v.addWidget(g)
+
+        # fixação
+        self.g_fix = QGroupBox("Tipo")
+        fl = QVBoxLayout(self.g_fix)
+        self.cb_apoio = QComboBox()
+        self.cb_apoio.addItems([k for k in M.APOIOS if k != "Livre"] + ["Livre (tirar fixação)", "Personalizado"])
+        fl.addWidget(self.cb_apoio)
+        grade = QGridLayout()
+        self.ck_gdl = []
+        for k, nm in enumerate(GDL):
+            ck = QCheckBox(nm + (" (transl.)" if k < 3 else " (rot.)"))
+            ck.toggled.connect(self._gdl_mudou)
+            self.ck_gdl.append(ck)
+            grade.addWidget(ck, k % 3, k // 3)
+        fl.addLayout(grade)
+        self.cb_apoio.currentTextChanged.connect(self._apoio_mudou)
+        v.addWidget(self.g_fix)
+
+        # padrão (cargas)
+        self.g_pad = QGroupBox("Padrão de carga")
+        pl = QFormLayout(self.g_pad)
+        self.cb_padrao = QComboBox()
+        self.cb_padrao.setEditable(True)
+        self.cb_padrao.setToolTip("Escolha um padrão ou digite um nome novo (é criado ao aplicar)")
+        pl.addRow("Padrão", self.cb_padrao)
+        v.addWidget(self.g_pad)
+
+        # nodal
+        self.g_nod = QGroupBox("Força e momento (eixos globais)")
+        nl = QFormLayout(self.g_nod)
+        self.sp_F = [_spin("kN") for _ in range(3)]
+        self.sp_M = [_spin("kN·m") for _ in range(3)]
+        for nm, s in zip(("Fx", "Fy", "Fz"), self.sp_F):
+            nl.addRow(nm, s)
+        for nm, s in zip(("Mx", "My", "Mz"), self.sp_M):
+            nl.addRow(nm, s)
+        v.addWidget(self.g_nod)
+
+        # distribuída
+        self.g_dist = QGroupBox("Carga distribuída")
+        dl = QFormLayout(self.g_dist)
+        self.cb_dir = QComboBox()
+        self.cb_dir.addItems(DIRECOES_TELA)
+        self.sp_q = _spin("kN/m")
+        self.ck_var = QCheckBox("Variável (trapézio)")
+        self.sp_qb = _spin("kN/m")
+        self.ck_inteira = QCheckBox("Barra inteira")
+        self.ck_inteira.setChecked(True)
+        self.sp_a = _spin("mm", 0, 1e7, 1)
+        self.sp_b = _spin("mm", 0, 1e7, 1)
+        dl.addRow("Direção", self.cb_dir)
+        dl.addRow("Valor (início)", self.sp_q)
+        dl.addRow(self.ck_var)
+        dl.addRow("Valor no fim", self.sp_qb)
+        dl.addRow(self.ck_inteira)
+        dl.addRow("De (a partir do nó I)", self.sp_a)
+        dl.addRow("Até", self.sp_b)
+        self.ck_var.toggled.connect(self._habilitar)
+        self.ck_inteira.toggled.connect(self._habilitar)
+        v.addWidget(self.g_dist)
+
+        self.g_rep = QGroupBox("Aplicar")
+        rl = QVBoxLayout(self.g_rep)
+        self.rb_item = QRadioButton("Por item (cada nó / cada barra recebe o valor)")
+        self.rb_total = QRadioButton("Total (valor repartido entre os selecionados)")
+        self.rb_item.setChecked(True)
+        grp = QButtonGroup(self)
+        grp.addButton(self.rb_item)
+        grp.addButton(self.rb_total)
+        self.rb_total.setToolTip("Força total ÷ nº de nós; distribuída: força total (kN) ÷ soma dos comprimentos")
+        self.rb_item.toggled.connect(self._habilitar)
+        rl.addWidget(self.rb_item)
+        rl.addWidget(self.rb_total)
+        v.addWidget(self.g_rep)
+        v.addStretch(1)
+
+    # ---- estado ----------------------------------------------------------------------------------------------
+    @property
+    def alvo(self) -> str:
+        return "barras" if self.modo == "dist" else "nos"
+
+    def abrir(self, modo: str, m, padrao: str | None = None, editando=None):
+        self.modo, self.m, self.editando = modo, m, editando
+        self.lb_titulo.setText(self.TITULOS[modo] + (" — editar" if editando else ""))
+        ajuda = {"nos": "Clique nos NÓS na vista 3D (clicar de novo tira).",
+                 "barras": "Clique nas BARRAS na vista 3D (clicar de novo tira)."}[self.alvo]
+        self.lb_ajuda.setText(ajuda + " ✓ aplica, ✗ cancela.")
+        self.g_fix.setVisible(modo == "fixacao")
+        self.g_pad.setVisible(modo != "fixacao")
+        self.g_nod.setVisible(modo == "nodal")
+        self.g_dist.setVisible(modo == "dist")
+        self.g_rep.setVisible(modo != "fixacao" and not editando)
+        self.cb_padrao.clear()
+        self.cb_padrao.addItems(list(m.padroes))
+        if padrao:
+            self.cb_padrao.setCurrentText(padrao)
+        for s in self.sp_F + self.sp_M + [self.sp_q, self.sp_qb, self.sp_a, self.sp_b]:
+            s.setValue(0)
+        self.ck_var.setChecked(False)
+        self.ck_inteira.setChecked(True)
+        self.rb_item.setChecked(True)
+        self.cb_dir.setCurrentIndex(0)
+        self.cb_apoio.setCurrentText("Engaste")
+        self._apoio_mudou("Engaste")
+        sel = []
+        if editando:
+            tipo = editando[0]
+            if tipo == "fixacao":
+                j = editando[1]
+                sel = [j]
+                nm = nome_apoio(m.restricoes[j])
+                self.cb_apoio.setCurrentText(nm if nm in M.APOIOS else "Personalizado")
+                for ck, x in zip(self.ck_gdl, m.restricoes[j]):
+                    ck.setChecked(bool(x))
+            elif tipo == "nodal":
+                p, k = editando[1], editando[2]
+                j, F = m.padroes[p].nos[k]
+                sel = [j]
+                self.cb_padrao.setCurrentText(p)
+                for s, x in zip(self.sp_F, F[:3]):
+                    s.setValue(x / 1e3)
+                for s, x in zip(self.sp_M, F[3:]):
+                    s.setValue(x / 1e6)
+            elif tipo == "dist":
+                p, k = editando[1], editando[2]
+                c = m.padroes[p].barras[k]
+                sel = [c.barra]
+                self.cb_padrao.setCurrentText(p)
+                self.cb_dir.setCurrentText(next(t for t, d in DIRECOES_TELA.items()
+                                                if d == M.direcao_nome(c.direcao)))
+                a, b, qa, qb = c.trechos[0]
+                self.sp_q.setValue(qa)
+                self.ck_var.setChecked(abs(qa - qb) > 1e-12)
+                self.sp_qb.setValue(qb)
+                L = self._comprimento(c.barra)
+                self.ck_inteira.setChecked(a < 0.5 and abs(b - L) < 0.5)
+                self.sp_a.setValue(a)
+                self.sp_b.setValue(b)
+        self.definir_selecao(sel)
+        self._habilitar()
+
+    def _comprimento(self, f) -> float:
+        b = self.m.barras[f]
+        return float(np.linalg.norm(self.m.juntas[b["j"]] - self.m.juntas[b["i"]]))
+
+    def definir_selecao(self, ents):
+        self.sel = list(dict.fromkeys(ents))
+        self.lista.clear()
+        for e in self.sel:
+            if self.alvo == "nos":
+                x, y, z = self.m.juntas[e]
+                txt = f"Nó {e}  ({x:.0f}; {y:.0f}; {z:.0f})"
+            else:
+                b = self.m.barras[e]
+                txt = f"Barra {e}  {b['secao']}, L = {self._comprimento(e):.0f} mm"
+            QListWidgetItem(txt, self.lista)
+        self.selecao_mudou.emit()
+
+    def alternar(self, ent):
+        """Clique na vista 3D: entra na lista; se já estava, sai."""
+        if ent is None:
+            return
+        self.definir_selecao([e for e in self.sel if e != ent] if ent in self.sel else self.sel + [ent])
+
+    def _tirar(self):
+        fora = {self.sel[i.row()] for i in self.lista.selectedIndexes()}
+        self.definir_selecao([e for e in self.sel if e not in fora])
+
+    def _apoio_mudou(self, nm):
+        r = M.APOIOS.get(nm.replace(" (tirar fixação)", ""))
+        if r is not None:
+            for ck, x in zip(self.ck_gdl, r):
+                ck.blockSignals(True)
+                ck.setChecked(x)
+                ck.blockSignals(False)
+
+    def _gdl_mudou(self, _):
+        r = tuple(ck.isChecked() for ck in self.ck_gdl)
+        nm = next((k for k, v in M.APOIOS.items() if v == r), None)
+        self.cb_apoio.blockSignals(True)
+        self.cb_apoio.setCurrentText("Livre (tirar fixação)" if nm == "Livre" else (nm or "Personalizado"))
+        self.cb_apoio.blockSignals(False)
+
+    def _habilitar(self, *_):
+        self.sp_qb.setEnabled(self.ck_var.isChecked())
+        self.sp_a.setEnabled(not self.ck_inteira.isChecked())
+        self.sp_b.setEnabled(not self.ck_inteira.isChecked())
+        total = self.rb_total.isChecked() and not self.editando
+        self.sp_q.setSuffix(" kN (total)" if total else " kN/m")
+        self.ck_var.setEnabled(not total)
+        for s in self.sp_F:
+            s.setSuffix(" kN (total)" if total else " kN")
+
+    # ---- aplicar ---------------------------------------------------------------------------------------------
+    def aplicar(self) -> str:
+        """Grava no modelo o que está no painel. Devolve a mensagem para o log; ValueError se faltar algo."""
+        m = self.m
+        if not self.sel:
+            raise ValueError("Nada selecionado: clique nos " + ("nós" if self.alvo == "nos" else "barras") +
+                             " na vista 3D.")
+        if self.modo == "fixacao":
+            r = tuple(ck.isChecked() for ck in self.ck_gdl)
+            if self.editando and self.editando[1] not in self.sel:
+                M.definir_apoio(m, self.editando[1], M.APOIOS["Livre"])
+            for j in self.sel:
+                M.definir_apoio(m, j, r)
+            return f"Fixação {nome_apoio(r)} em {len(self.sel)} nó(s): {', '.join(map(str, self.sel))}"
+        p = self.cb_padrao.currentText().strip()
+        if not p:
+            raise ValueError("Escolha ou digite o padrão de carga.")
+        novo = p not in m.padroes
+        if novo:
+            p = p.replace(" ", "_")
+            m.padroes[p] = Padrao(p)
+        if self.editando:                               # editar = tira a antiga e grava a nova (pode trocar padrão)
+            tipo, pe, k = self.editando
+            if tipo == "nodal":
+                del m.padroes[pe].nos[k]
+            else:
+                velha = m.padroes[pe].barras.pop(k)
+                for t in velha.trechos[1:]:             # os outros trechos da mesma carga ficam como estavam
+                    m.padroes[pe].barras.append(CargaBarra(velha.barra, velha.direcao, [t]))
+        n = len(self.sel)
+        if self.modo == "nodal":
+            div = n if self.rb_total.isChecked() and not self.editando else 1
+            F = np.r_[[s.value() * 1e3 / div for s in self.sp_F], [s.value() * 1e6 / div for s in self.sp_M]]
+            if not np.any(F):
+                raise ValueError("Todos os componentes são zero.")
+            for j in self.sel:
+                M.carga_nodal(m, p, j, F)
+            return f"{p}: força/momento em {n} nó(s) — {texto_nodal('', F)[4:]}"
+        d = DIRECOES_TELA[self.cb_dir.currentText()]
+        qa = self.sp_q.value()
+        if self.rb_total.isChecked() and not self.editando:
+            Ltot = sum(self._comprimento(f) for f in self.sel)
+            qa = qa * 1e3 / Ltot                         # kN ÷ mm → kN/mm → ×1000 = kN/m
+            qb = qa
+        else:
+            qb = self.sp_qb.value() if self.ck_var.isChecked() else qa
+        if qa == 0 and qb == 0:
+            raise ValueError("Valor zero.")
+        for f in self.sel:
+            if self.ck_inteira.isChecked():
+                M.carga_distribuida(m, p, f, d, qa, qb)
+            else:
+                M.carga_distribuida(m, p, f, d, qa, qb, self.sp_a.value(), self.sp_b.value())
+        return (f"{p}: {fmt(qa)}" + (f" a {fmt(qb)}" if qb != qa else "") +
+                f" kN/m ({self.cb_dir.currentText()}) em {n} barra(s)" + (" — padrão novo" if novo else ""))
+
+
+def excluir(m, chave) -> str:
+    tipo = chave[0]
+    if tipo == "fixacao":
+        M.definir_apoio(m, chave[1], M.APOIOS["Livre"])
+        return f"Fixação do nó {chave[1]} excluída"
+    if tipo == "nodal":
+        m.padroes[chave[1]].nos.pop(chave[2])
+        return f"Carga nodal excluída ({chave[1]})"
+    if tipo == "dist":
+        m.padroes[chave[1]].barras.pop(chave[2])
+        return f"Carga distribuída excluída ({chave[1]})"
+    if tipo == "peso_proprio":
+        m.padroes[chave[1]].peso_proprio = 0.0
+        return f"Peso próprio tirado de {chave[1]}"
+    if tipo == "padrao":
+        p = chave[1]
+        del m.padroes[p]
+        for c in m.combos.values():
+            c["casos"] = [(q, f) for q, f in c["casos"] if q != p]
+        return f"Padrão {p} excluído (e tirado das combinações)"
+    raise ValueError(chave)

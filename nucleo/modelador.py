@@ -144,8 +144,12 @@ def carga_distribuida(m: ModeloSAP, padrao: str, f: int, direcao: str, qa: float
     bb = m.barras[f]
     L = float(np.linalg.norm(m.juntas[bb["j"]] - m.juntas[bb["i"]]))
     b = L if b is None else b
-    if not 0 <= a < b <= L + 1e-6:
-        raise ValueError("trecho da carga fora da barra")
+    if -1.0 <= a < 0:              # arredondamento de planilha (até 1 mm) é cortado na ponta da barra
+        a = 0.0
+    if L < b <= L + 1.0:
+        b = L
+    if not 0 <= a < b <= L:
+        raise ValueError(f"trecho da carga fora da barra {f} (a = {a:g}, b = {b:g}, L = {L:g} mm)")
     m.padroes[padrao].barras.append(CargaBarra(f, DIRECOES[direcao], [(a, b, qa, qa if qb is None else qb)]))
 
 

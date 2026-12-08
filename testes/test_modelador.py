@@ -142,3 +142,16 @@ def test_torcao_e_empenamento_como_o_sap(forma, d, bf, tf, tw, J, Cw):
     s = M.secao_parametrica("x", forma, "A36", d, bf, tf, tw)
     assert s["TorsConst"] == pytest.approx(J, rel=1e-6)
     assert s["Cw"] == pytest.approx(Cw, rel=1e-6 if forma == "I" else 5e-3)
+
+
+def test_trecho_arredondado_passa_da_ponta():
+    """Regressão (08/dez, teste B): b colado do Excel com 2 casas passava 0,004 mm do fim da barra e a colagem
+    inteira era recusada. Até 1 mm é cortado na ponta; além disso continua erro."""
+    import pytest
+    m = M.novo_modelo()
+    m.secoes["W"] = M.secao_catalogo("W150X29.8", "A36")
+    f = M.adicionar_barra(m, M.adicionar_no(m, 0, 0, 0), M.adicionar_no(m, 1000.004, 0, 0), "W")
+    M.carga_distribuida(m, "DEAD", f, "Gravity", 1.0, a=-0.3, b=1000.01)
+    assert m.padroes["DEAD"].barras[-1].trechos[0][:2] == (0.0, pytest.approx(1000.004))
+    with pytest.raises(ValueError):
+        M.carga_distribuida(m, "DEAD", f, "Gravity", 1.0, a=0, b=1002)

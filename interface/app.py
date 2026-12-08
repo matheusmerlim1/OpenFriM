@@ -20,21 +20,29 @@ from PySide6.QtCore import QObject, QSettings, Qt, QThread, Signal
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDockWidget,
                                QDoubleSpinBox, QFileDialog, QFormLayout, QHeaderView, QLabel, QListWidget,
-                               QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit, QSlider, QStyle,
+                               QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit, QSlider, QStyle, QStackedWidget, QInputDialog,
                                QTableWidget, QTableWidgetItem, QToolBar, QVBoxLayout, QWidget)
 
 from interface.editor import EditorModelo, fmt
+from interface.estudo import ArvoreEstudo, PainelPM, cor_padrao, excluir as excluir_item
 from nucleo import memoria
 from nucleo.modelador import validar
 from nucleo.projeto import ANALISES, Projeto, definir_opensees, opensees_disponivel
 
-VERSAO = "0.2.0"
-VISTAS = ["Modelo (seções)", "Cargas", "Deformada", "Esforço P", "Esforço V2", "Esforço V3", "Esforço T", "Esforço M2",
+VERSAO = "0.3.0"
+VISTAS = ["Modelo (seções)", "Cargas (todas)", "Cargas", "Deformada", "Esforço P", "Esforço V2", "Esforço V3", "Esforço T", "Esforço M2",
           "Esforço M3", "Razão AISC", "Modo de flambagem"]
 # faixas de cor da razão como no SAP2000 (0–0,5 / 0,5–0,7 / 0,7–0,9 / 0,9–1,0 / > 1,0)
 FAIXAS_AISC = [(0.5, "#5ab4e6", "0,00–0,50"), (0.7, "#3cb44b", "0,50–0,70"), (0.9, "#f0e130", "0,70–0,90"),
                (1.0, "#f58231", "0,90–1,00"), (np.inf, "#e6194b", "> 1,00")]
 CAMERAS = {"3D": "iso", "Planta XY": "xy", "Elevação XZ": "xz", "Elevação YZ": "yz"}
+
+
+class _PadraoVazio:
+    nos, barras = (), ()
+
+
+Padrao_vazio = _PadraoVazio()
 
 
 class DialogoIGES(QDialog):
@@ -118,6 +126,8 @@ class Janela(QMainWindow):
         self._lim_camera = None
         self.desenhando = False
         self._ponto_ini = None
+        self.pm_ativo = False                              # PropertyManager aberto (seleção por clique)
+        self.destaque = None                               # item da árvore do estudo realçado na vista
 
         self.vista = QtInteractor(self, off_screen=fora_da_tela)
         self.setCentralWidget(self.vista.interactor)
@@ -162,6 +172,12 @@ class Janela(QMainWindow):
         self._acao(m, "Print da janela…", self.print_janela, "F12")
         self._acao(m, "Imagem da vista 3D (alta resolução)…", lambda: self.salvar_figura(perguntar=True), "Ctrl+P")
         self._acao(m, "Gerar memória (.docx)…", self.gerar_memoria)
+        m = mb.addMenu("&Estudo")
+        self._acao(m, "Acessório de fixação…", lambda: self.abrir_pm("fixacao"), "Ctrl+Shift+F")
+        self._acao(m, "Força / momento nos nós…", lambda: self.abrir_pm("nodal"), "Ctrl+Shift+N")
+        self._acao(m, "Carga distribuída nas barras…", lambda: self.abrir_pm("dist"), "Ctrl+Shift+D")
+        self._acao(m, "Gravidade (peso próprio)…", lambda: self._arvore_acao("peso_proprio", None))
+        self._acao(m, "Novo padrão de carga…", lambda: self._arvore_acao("novo_padrao", None))
         self.menu_vista = mb.addMenu("&Vista")
         for nome, cam in CAMERAS.items():
             self._acao(self.menu_vista, nome, lambda c=cam: self.camera(c))
@@ -225,6 +241,19 @@ class Janela(QMainWindow):
         self.ac_max_tb.setCheckable(True)
         self.ac_max_tb.toggled.connect(lambda v: self.maximizar_vista(v))
         self._acao(tb, "Print da janela", self.print_janela)
+        te = QToolBar("Estudo")
+        te.setObjectName("estudo")
+        self.addToolBarBreak()
+        self.addToolBar(te)
+        for nome, modo, ic in [("Fixação", "fixacao", QStyle.SP_DialogNoButton),
+                               ("Força nos nós", "nodal", QStyle.SP_ArrowDown),
+                               ("Carga distribuída", "dist", QStyle.SP_ToolBarVerticalExtensionButton)]:
+            a = self._acao(te, nome, lambda md=modo: self.abrir_pm(md))
+            a.setIcon(self.style().standardIcon(ic))
+        a = self._acao(te, "Gravidade", lambda: self._arvore_acao("peso_proprio", None))
+        a.setIcon(self.style().standardIcon(QStyle.SP_ArrowDown))
+        self._acao(te, "Ver todas as cargas", lambda: self.cb_vista.setCurrentText("Cargas (todas)"))
+        te.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         self.cb_combo.currentIndexChanged.connect(lambda _: self._rodada_mudou())
         self.cb_analise.currentIndexChanged.connect(lambda _: self._rodada_mudou())
 
@@ -267,7 +296,24 @@ class Janela(QMainWindow):
             ck.toggled.connect(lambda _: self.desenhar())
         self.sp_escala.editingFinished.connect(self.desenhar)
         self.sp_fonte.editingFinished.connect(self.desenhar)
-        self._dock("Exibição", w, Qt.LeftDockWidgetArea)
+        d_exib = self._dock("Exibição", w, Qt.LeftDockWidgetArea)
+        self.arvore = ArvoreEstudo()
+        self.pm = PainelPM()
+        self.pilha = QStackedWidget()
+        self.pilha.addWidget(self.arvore)
+        self.pilha.addWidget(self.pm)
+        d_est = self._dock("Estudo", self.pilha, Qt.LeftDockWidgetArea)
+        self.tabifyDockWidget(d_exib, d_est)
+        d_est.raise_()
+        self.arvore.escolheu.connect(self._arvore_escolheu)
+        self.arvore.editar.connect(self._arvore_editar)
+        self.arvore.excluir.connect(self._arvore_excluir)
+        self.arvore.acao.connect(self._arvore_acao)
+        self.arvore.marcou.connect(self.desenhar)
+        self.pm.ok.connect(self._pm_ok)
+        self.pm.cancelar.connect(self.fechar_pm)
+        self.pm.selecao_mudou.connect(self.desenhar)
+        self.pm.cb_padrao.currentTextChanged.connect(self._pm_padrao)
 
         # modelo (edição)
         self.editor = EditorModelo()
@@ -295,7 +341,7 @@ class Janela(QMainWindow):
         self.txt_log.setMaximumBlockCount(5000)
         d_log = self._dock("Mensagens", self.txt_log, Qt.BottomDockWidgetArea)
         self.vista.interactor.setMinimumSize(500, 350)       # a vista 3D nunca some atrás dos painéis
-        self._tamanhos_docks = lambda: (self.resizeDocks([self._docks["Exibição"], d_mod], [240, 400], Qt.Horizontal),
+        self._tamanhos_docks = lambda: (self.resizeDocks([self._docks["Exibição"], d_mod], [360, 380], Qt.Horizontal),
                                         self.resizeDocks([d_log], [110], Qt.Vertical))
         self._tamanhos_docks()
 
@@ -408,6 +454,9 @@ class Janela(QMainWindow):
         self.proj = proj
         self.aisc, self.figuras, self.barra_sel, self.modificado = {}, [], None, False
         self.editor.definir_modelo(proj.sap)
+        self.destaque = None
+        self.fechar_pm(redesenhar=False)
+        self.arvore.carregar(proj.sap)
         self._lim_camera = self._limites()
         self._lista_combos()
         self._info()
@@ -450,6 +499,7 @@ class Janela(QMainWindow):
 
     def _modelo_mudou(self):
         self.proj.atualizar()
+        self.arvore.carregar(self.proj.sap)
         self.aisc = {}
         self.modificado = True
         self._lista_combos()
@@ -641,21 +691,34 @@ class Janela(QMainWindow):
         if len(fs):
             self._rotulos(pl, pts[elem].mean(axis=1), [str(f) for f in fs], cor="#1b5e20", tam=self._fonte() - 2)
 
-    def _desenhar_cargas(self, pl, nome):
-        """Setas das cargas nodais e distribuídas do padrão (ou da combinação, já multiplicadas pelos fatores)."""
+    def _desenhar_cargas(self, pl, nome, padroes: list[str] | None = None):
+        """Setas das cargas nodais e distribuídas: de um padrão, de uma combinação (já multiplicadas pelos fatores)
+        ou, com padroes, de vários padrões ao mesmo tempo, cada um com sua cor (legenda). O item escolhido na
+        árvore do estudo sai em ciano e mais grosso."""
         m, tam = self.proj.sap, self._tam()
-        casos = m.combos[nome]["casos"] if nome in m.combos else [(nome, 1.0)]
-        casos = [(p, f) for p, f in casos if p in m.padroes]
+        if padroes is not None:
+            casos = [(p, 1.0) for p in padroes if p in m.padroes]
+        else:
+            casos = m.combos[nome]["casos"] if nome in m.combos else [(nome, 1.0)]
+            casos = [(p, f) for p, f in casos if p in m.padroes]
+        cor_de = (lambda p: cor_padrao(m, p)) if padroes is not None else (lambda p: "#d81b60")
         pp = [f"{fmt(f * m.padroes[p].peso_proprio)} × peso próprio ({p})" for p, f in casos
               if m.padroes[p].peso_proprio]
         qmax = max([abs(q * f) for p, f in casos for c in m.padroes[p].barras for t in c.trechos for q in t[2:]]
                    + [1e-9])
-        caudas, vetores, rot_p, rot_t, linhas = [], [], [], [], []
+        dst = self.destaque if self.destaque and self.destaque[0] in ("nodal", "dist") else None
+        grupos = {}                                          # cor → (caudas, vetores, linhas, largura)
+        rot_p, rot_t, rot_c = [], [], []
+
+        def g(cor):
+            return grupos.setdefault(cor, ([], [], []))
         for p, fc in casos:
-            for c in m.padroes[p].barras:
+            for k, c in enumerate(m.padroes[p].barras):
                 b = m.barras.get(c.barra)
                 if b is None:
                     continue
+                cor = "#00b8d4" if dst == ("dist", p, k) else cor_de(p)
+                caudas, vetores, linhas = g(cor)
                 pi, pj = m.juntas[b["i"]], m.juntas[b["j"]]
                 L = float(np.linalg.norm(pj - pi))
                 u = (pj - pi) / L
@@ -674,9 +737,12 @@ class Janela(QMainWindow):
                     val = fmt(qa * fc, 2) if abs(qa - qb) < 1e-9 else f"{fmt(qa * fc, 2)} a {fmt(qb * fc, 2)}"
                     rot_p.append(lin[len(lin) // 2])
                     rot_t.append(f"{val} kN/m")
-            for j, F in m.padroes[p].nos:
+                    rot_c.append(cor)
+            for k, (j, F) in enumerate(m.padroes[p].nos):
                 if j not in m.juntas:
                     continue
+                cor = "#00b8d4" if dst == ("nodal", p, k) else cor_de(p)
+                caudas, vetores, _ = g(cor)
                 Fv = np.asarray(F[:3], float) * fc
                 if np.linalg.norm(Fv) > 0:
                     d = Fv / np.linalg.norm(Fv)
@@ -686,19 +752,35 @@ class Janela(QMainWindow):
                     rot_p.append(m.juntas[j] - d * comp)
                     rot_t.append(", ".join(f"{e} = {fmt(v / 1e3, 2)}" for e, v in zip(("Fx", "Fy", "Fz"), Fv)
                                            if abs(v) > 1e-9) + " kN")
+                    rot_c.append(cor)
                 Mv = np.asarray(F[3:], float) * fc
                 if np.linalg.norm(Mv) > 0:
                     rot_p.append(m.juntas[j])
                     rot_t.append(", ".join(f"{e} = {fmt(v / 1e6, 2)}" for e, v in zip(("Mx", "My", "Mz"), Mv)
                                            if abs(v) > 1e-9) + " kN·m")
-        if caudas:
-            self._setas(pl, np.array(caudas), np.array(vetores), "#d81b60", 0.014 * tam)
-        for lin in linhas:
-            pl.add_mesh(pv.lines_from_points(lin), color="#d81b60", line_width=2, pickable=False)
+                    rot_c.append(cor)
+        for cor, (caudas, vetores, linhas) in grupos.items():
+            if caudas:
+                self._setas(pl, np.array(caudas), np.array(vetores), cor, 0.014 * tam)
+            for lin in linhas:
+                pl.add_mesh(pv.lines_from_points(lin), color=cor, line_width=5 if cor == "#00b8d4" else 2,
+                            pickable=False)
         if self.ck_valores.isChecked() and rot_p:
             P = np.array(rot_p)
             ordem = self._espalhar(P, [len(x) for x in rot_t], 0.05 * tam)
-            self._rotulos(pl, P[ordem], [rot_t[k] for k in ordem], cor="#ad1457")
+            if dst:                                          # o rótulo do item realçado sempre aparece
+                ordem = [k for k in range(len(rot_c)) if rot_c[k] == "#00b8d4"] + \
+                    [k for k in ordem if rot_c[k] != "#00b8d4"]
+            for cor in dict.fromkeys(rot_c[k] for k in ordem):
+                ks = [k for k in ordem if rot_c[k] == cor]
+                self._rotulos(pl, P[ks], [rot_t[k] for k in ks], cor="#006064" if cor == "#00b8d4" else
+                              ("#ad1457" if padroes is None else cor))
+        if padroes is not None:
+            if casos:
+                pl.add_legend([[p, cor_padrao(m, p)] for p, _ in casos][:14], bcolor="white", face="rectangle",
+                              size=(0.18, min(0.04 * len(casos), 0.5)), loc="lower right")
+            return ("Cargas — " + (", ".join(p for p, _ in casos) if casos else "nenhum padrão marcado na árvore") +
+                    (f" (+ {'; '.join(pp)})" if pp else ""))
         return f"Cargas — {nome}" + (f" (+ {'; '.join(pp)})" if pp else "")
 
     def desenhar(self, resetar_camera: bool = False, pl=None):
@@ -716,6 +798,10 @@ class Janela(QMainWindow):
             pts, elem, _, _ = self._geo_sap()
             if len(elem):
                 pl.add_mesh(self._linhas(pts, elem), color="gray", line_width=3)
+        try:
+            self._realces(pl)
+        except Exception:  # noqa: BLE001 — realce é só visual
+            pass
         pl.add_text(cab, font_size=max(8, self._fonte() - 4), color="black", position="upper_left")
         pl.add_axes(color="black")
         if resetar_camera or self._sem_camera:
@@ -737,12 +823,15 @@ class Janela(QMainWindow):
         self.lb_passo.setText("–")
 
         sem_resultado = (rod is None and vista not in ("Razão AISC",)) or (vista == "Razão AISC" and not self.aisc)
-        if vista in ("Modelo (seções)", "Cargas") or sem_resultado:
+        if vista in ("Modelo (seções)", "Cargas", "Cargas (todas)") or sem_resultado:
             malha = self._linhas(pts_s, elem_s)
             malha.cell_data["barra"] = fs
             if vista == "Cargas":
                 pl.add_mesh(malha, color="#455a64", line_width=3, pickable=True)
                 cab = self._desenhar_cargas(pl, combo)
+            elif vista == "Cargas (todas)":
+                pl.add_mesh(malha, color="#455a64", line_width=3, pickable=True)
+                cab = self._desenhar_cargas(pl, None, self.arvore.padroes_visiveis())
             else:
                 nomes = sorted({self.proj.sap.barras[f]["secao"] for f in fs})
                 malha.cell_data["seção"] = np.array([nomes.index(self.proj.sap.barras[f]["secao"]) % 10 for f in fs])
@@ -940,6 +1029,10 @@ class Janela(QMainWindow):
         return nova
 
     def _clique_tela(self, obj, ev):
+        if self.pm_ativo and self.proj:
+            x, y = obj.GetEventPosition()
+            self.pm.alternar(self.entidade_na_tela(x, y, self.pm.alvo))
+            return
         if self.desenhando and self.proj:
             x, y = obj.GetEventPosition()
             self.clique_desenho(x, y)
@@ -950,13 +1043,19 @@ class Janela(QMainWindow):
             self.log("Sequência de barras terminada (clique para começar outra; D sai do modo).")
 
     def keyPressEvent(self, ev):
+        if ev.key() == Qt.Key_Escape and self.pm_ativo:
+            self.fechar_pm()
+            return
+        if ev.key() in (Qt.Key_Return, Qt.Key_Enter) and self.pm_ativo:
+            self._pm_ok()
+            return
         if ev.key() == Qt.Key_Escape and self.desenhando:
             self._fim_sequencia()
             return
         super().keyPressEvent(ev)
 
     def _clicou(self, cel):
-        if self.desenhando:
+        if self.desenhando or self.pm_ativo:
             return
         if cel is None or "barra" not in cel.cell_data or not cel.n_cells:
             return
@@ -986,6 +1085,177 @@ class Janela(QMainWindow):
                     self.tb_est.setItem(i, j, QTableWidgetItem(f"{r[k]:.0f}" if j == 0 else f"{r[k]:.3f}"))
         self.lb_barra.setText(txt)
         self.desenhar()
+
+    # ---- estudo (estilo SOLIDWORKS Simulation) --------------------------------------------------------------
+    def abrir_pm(self, modo: str, padrao: str | None = None, editando=None):
+        if not self.proj:
+            self.novo()
+        if self.desenhando:
+            self.alternar_desenho(False)
+        m = self.proj.sap
+        if modo != "fixacao" and padrao is None and not editando:
+            atual = self.cb_combo.currentText()
+            padrao = atual if atual in m.padroes else next(iter(m.padroes), "DEAD")
+        self.pm.abrir(modo, m, padrao, editando)
+        self.pilha.setCurrentIndex(1)
+        self._docks["Estudo"].show()
+        self._docks["Estudo"].raise_()
+        self.pm_ativo = True
+        if modo != "fixacao":
+            self._pm_padrao(self.pm.cb_padrao.currentText())
+        self.desenhar()
+
+    def _pm_padrao(self, p):
+        """Padrão escolhido no PropertyManager → a vista mostra as cargas que já existem nele."""
+        if self.pm_ativo and self.proj and p in self.proj.sap.padroes:
+            self.cb_combo.setCurrentText(p)
+            self.cb_vista.setCurrentText("Cargas")
+
+    def fechar_pm(self, redesenhar=True):
+        self.pm_ativo = False
+        if hasattr(self, "pilha"):
+            self.pilha.setCurrentIndex(0)
+        if redesenhar:
+            self.desenhar()
+
+    def _pm_ok(self):
+        try:
+            msg = self.pm.aplicar()
+        except ValueError as e:
+            QMessageBox.warning(self, self.pm.lb_titulo.text(), str(e))
+            return False
+        self.log(msg)
+        self.destaque = None
+        self.fechar_pm(redesenhar=False)
+        self.editor.recarregar()
+        self._modelo_mudou()
+        return True
+
+    def _arvore_escolheu(self, ch):
+        if not ch or not self.proj:
+            return
+        self.destaque = ch
+        tipo = ch[0]
+        if tipo in ("padrao", "grupo_nodal", "grupo_dist", "peso_proprio", "nodal", "dist"):
+            self.cb_combo.setCurrentText(ch[1])
+            self.cb_vista.setCurrentText("Cargas")
+        elif tipo == "combo":
+            self.cb_combo.setCurrentText(ch[1])
+            self.cb_vista.setCurrentText("Cargas")
+        elif tipo == "grupo_cargas":
+            self.cb_vista.setCurrentText("Cargas (todas)")
+        self.desenhar()
+
+    def _arvore_editar(self, ch):
+        if ch[0] == "peso_proprio":
+            self._arvore_acao("peso_proprio", ch[1])
+            return
+        self.abrir_pm(ch[0], editando=ch)
+
+    def _arvore_excluir(self, ch):
+        if ch[0] == "padrao" and QMessageBox.question(self, "Excluir padrão", f"Excluir o padrão {ch[1]} e todas as "
+                                                      "cargas dele?") != QMessageBox.Yes:
+            return
+        self.log(excluir_item(self.proj.sap, ch))
+        self.destaque = None
+        self.editor.recarregar()
+        self._modelo_mudou()
+
+    def _arvore_acao(self, acao, p):
+        if acao in ("fixacao", "nodal", "dist"):
+            self.abrir_pm(acao, p)
+            return
+        if not self.proj:
+            self.novo()
+        m = self.proj.sap
+        if acao == "novo_padrao":
+            nm, ok = QInputDialog.getText(self, "Novo padrão de carga", "Nome (ex.: LIVE, VENTO_X):")
+            nm = nm.strip().replace(" ", "_")
+            if ok and nm and nm not in m.padroes:
+                from nucleo.conversor_sap import Padrao
+                m.padroes[nm] = Padrao(nm)
+                self.log(f"Padrão {nm} criado")
+        elif acao == "peso_proprio":
+            if p is None:
+                p, ok = QInputDialog.getItem(self, "Gravidade", "Padrão de carga:", list(m.padroes), 0, False)
+                if not ok:
+                    return
+            f, ok = QInputDialog.getDouble(self, "Gravidade (peso próprio)", f"Multiplicador do peso próprio em {p} "
+                                           "(1 = peso da estrutura; 0 = sem):", m.padroes[p].peso_proprio, 0, 10, 3)
+            if not ok:
+                return
+            m.padroes[p].peso_proprio = f
+            self.log(f"{p}: peso próprio × {f:g}")
+        elif acao == "so_este":
+            self.arvore.ocultos = set(m.padroes) - {p}
+            self.arvore.carregar(m)
+            self.cb_vista.setCurrentText("Cargas (todas)")
+            self.desenhar()
+            return
+        self.editor.recarregar()
+        self._modelo_mudou()
+
+    def entidade_na_tela(self, x, y, alvo: str, tol_px: float = 12.0):
+        """Nó (alvo "nos") ou barra (alvo "barras") mais perto do clique, em pixels da vista; None se longe."""
+        m, ren = self.proj.sap, self.vista.renderer
+        tela = {}
+        for j, p in m.juntas.items():
+            ren.SetWorldPoint(*p, 1.0)
+            ren.WorldToDisplay()
+            tela[j] = np.array(ren.GetDisplayPoint()[:2])
+        c = np.array([x, y], float)
+        melhor, dmin = None, tol_px
+        if alvo == "nos":
+            for j, q in tela.items():
+                d = float(np.linalg.norm(q - c))
+                if d < dmin:
+                    melhor, dmin = j, d
+            return melhor
+        for f, b in m.barras.items():
+            a, bb = tela[b["i"]], tela[b["j"]]
+            v = bb - a
+            s = float(np.clip((c - a) @ v / max(v @ v, 1e-12), 0, 1))
+            d = float(np.linalg.norm(a + v * s - c))
+            if d < dmin:
+                melhor, dmin = f, d
+        return melhor
+
+    def _realces(self, pl):
+        """Seleção do PropertyManager (laranja) e item escolhido na árvore (ciano)."""
+        if not self.proj:
+            return
+        m, s = self.proj.sap, 0.012 * self._tam()
+        nos, barras, cor = [], [], "#ff6d00"
+        if self.pm_ativo:
+            (nos if self.pm.alvo == "nos" else barras).extend(self.pm.sel)
+        elif self.destaque:
+            cor = "#00b8d4"
+            if self.destaque[0] == "secao":
+                barras = [f for f, b in m.barras.items() if b["secao"] == self.destaque[1]]
+            elif self.destaque[0] == "fixacao":
+                nos = [self.destaque[1]]
+            elif self.destaque[0] == "nodal" and self.cb_vista.currentText().startswith("Cargas"):
+                p, k = self.destaque[1:]
+                if k < len(m.padroes.get(p, Padrao_vazio).nos):
+                    nos = [m.padroes[p].nos[k][0]]
+            elif self.destaque[0] == "dist" and self.cb_vista.currentText().startswith("Cargas"):
+                p, k = self.destaque[1:]
+                if k < len(m.padroes.get(p, Padrao_vazio).barras):
+                    barras = [m.padroes[p].barras[k].barra]
+        barras = [f for f in barras if f in m.barras]
+        nos = [j for j in nos if j in m.juntas]
+        if barras:
+            pts = np.array([[m.juntas[m.barras[f][k]] for k in ("i", "j")] for f in barras]).reshape(-1, 3)
+            el = np.arange(len(pts)).reshape(-1, 2)
+            pl.add_mesh(self._linhas(pts, el), color=cor, line_width=8, pickable=False)
+        if nos:
+            pl.add_mesh(pv.PolyData(np.array([m.juntas[j] for j in nos])), color=cor, point_size=16,
+                        render_points_as_spheres=True, pickable=False)
+        if self.pm_ativo:
+            pl.add_text(f"{self.pm.lb_titulo.text()}: {len(self.pm.sel)} "
+                        f"{'nó(s)' if self.pm.alvo == 'nos' else 'barra(s)'} selecionado(s) — clique na vista para "
+                        "pôr/tirar; Enter = OK, Esc = cancelar", position="lower_left", font_size=max(8, self._fonte() - 5),
+                        color="#e65100")
 
     # ---- imagens -----------------------------------------------------------------------------------------------
     def _pasta_figuras(self) -> Path:

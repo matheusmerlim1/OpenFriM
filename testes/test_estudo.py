@@ -1,0 +1,138 @@
+"""Estudo no estilo do SOLIDWORKS Simulation, usado como o usuário usaria: comandos Fixação / Força nos nós / Carga
+distribuída, seleção clicando na vista 3D, ✓ (OK), árvore do estudo (editar, excluir, mostrar padrões) e análise."""
+import os
+
+import numpy as np
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+pytest.importorskip("pyvistaqt")
+
+from nucleo.projeto import Projeto  # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def app():
+    return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+
+
+class _Clique:
+    def __init__(self, x, y):
+        self.xy = (int(round(x)), int(round(y)))
+
+    def GetEventPosition(self):
+        return self.xy
+
+
+def _clicar(j, p):
+    """Clique do mouse na vista 3D sobre o ponto p (mundo)."""
+    ren = j.vista.renderer
+    ren.SetWorldPoint(*p, 1.0)
+    ren.WorldToDisplay()
+    j._clique_tela(_Clique(*ren.GetDisplayPoint()[:2]), None)
+
+
+def _portico(j, tmp_path):
+    j._carregar(Projeto.novo(tmp_path))
+    ed = j.editor
+    for p1, p2 in [((0, 0, 0), (0, 0, 3000)), ((6000, 0, 0), (6000, 0, 3000)), ((0, 0, 3000), (6000, 0, 3000))]:
+        for e, v in zip(ed.e_p1 + ed.e_p2, list(p1) + list(p2)):
+            e.setText(str(v))
+        ed.cb_secao_nova.setCurrentText("W250X32.7")
+        ed._nova_barra()
+    j.vista.ren_win.SetSize(900, 600)                 # sem tela a vista nasce com 0 × 0 px
+    j.camera("xz")
+    j.vista.render()
+    return j.proj.sap
+
+
+def test_estudo_como_no_simulation(app, tmp_path):
+    from interface.app import Janela
+    j = Janela(fora_da_tela=True)
+    m = _portico(j, tmp_path)
+    no = {tuple(np.round(p).astype(int)): k for k, p in m.juntas.items()}
+
+    # 1) Fixação: engaste nas duas bases, escolhidas clicando nos nós
+    j.abrir_pm("fixacao")
+    assert j.pm_ativo and j.pilha.currentIndex() == 1
+    _clicar(j, (0, 0, 0))
+    _clicar(j, (6000, 0, 0))
+    _clicar(j, (6000, 0, 3000))                       # clicou errado…
+    _clicar(j, (6000, 0, 3000))                       # …clicar de novo tira da seleção
+    assert j.pm.sel == [no[(0, 0, 0)], no[(6000, 0, 0)]]
+    j.pm.cb_apoio.setCurrentText("Engaste")
+    assert j._pm_ok() and not j.pm_ativo
+    assert m.restricoes[no[(0, 0, 0)]] == (True,) * 6
+
+    # 2) Força nos nós, padrão NOVO digitado, valor TOTAL repartido pelos dois nós do topo
+    j.abrir_pm("nodal")
+    j.pm.cb_padrao.setCurrentText("LIVE")
+    _clicar(j, (0, 0, 3000))
+    _clicar(j, (6000, 0, 3000))
+    j.pm.rb_total.setChecked(True)
+    j.pm.sp_F[2].setValue(-10)
+    assert j._pm_ok()
+    assert [F[2] for _, F in m.padroes["LIVE"].nos] == [-5000, -5000]
+
+    # 3) Carga distribuída na viga (clique no meio da barra), padrão DEAD, 2 kN/m para baixo
+    j.abrir_pm("dist", "DEAD")
+    assert j.pm.alvo == "barras"
+    assert j.cb_vista.currentText() == "Cargas" and j.cb_combo.currentText() == "DEAD"   # mostra o padrão escolhido
+    j.pm.cb_padrao.setCurrentText("LIVE")
+    assert j.cb_combo.currentText() == "LIVE"
+    j.pm.cb_padrao.setCurrentText("DEAD")
+    _clicar(j, (3000, 0, 3000))
+    viga = j.pm.sel[0]
+    assert m.barras[viga]["i"] == no[(0, 0, 3000)] and m.barras[viga]["j"] == no[(6000, 0, 3000)]
+    j.pm.sp_q.setValue(2)
+    assert j._pm_ok()
+
+    # 4) Árvore do estudo mostra tudo; editar a distribuída pela árvore (PropertyManager vem preenchido)
+    arv = j.arvore
+    assert arv.item_de(("fixacao", no[(0, 0, 0)])) is not None
+    assert arv.item_de(("nodal", "LIVE", 1)) is not None
+    it = arv.item_de(("dist", "DEAD", 0))
+    assert "2 kN/m" in it.text(0)
+    arv.itemDoubleClicked.emit(it, 0)
+    assert j.pm_ativo and j.pm.editando == ("dist", "DEAD", 0) and j.pm.sp_q.value() == 2 and j.pm.sel == [viga]
+    j.pm.sp_q.setValue(3)
+    assert j._pm_ok()
+    assert len(m.padroes["DEAD"].barras) == 1 and m.padroes["DEAD"].barras[0].trechos[0][2] == 3
+
+    # 5) Vista com todas as cargas (cada padrão com sua cor) e esconder um padrão pela caixa da árvore
+    j.cb_vista.setCurrentText("Cargas (todas)")
+    assert set(arv.padroes_visiveis()) == {"DEAD", "LIVE"}
+    arv.item_de(("padrao", "LIVE")).setCheckState(0, __import__("PySide6.QtCore").QtCore.Qt.Unchecked)
+    assert arv.padroes_visiveis() == ["DEAD"]
+    png = j.salvar_figura(str(tmp_path / "cargas.png"), legenda="Cargas")
+    assert os.path.getsize(png) > 10_000
+
+    # 6) Combinação e análise: soma das reações = cargas aplicadas + peso próprio
+    j.editor.e_comb.setText("C1")
+    [b for b in j.editor.findChildren(QtWidgets.QPushButton) if b.text() == "Nova (todos os padrões × 1)"][0].click()
+    rod = j.proj.rodar("C1", "1a", "interno")
+    F3 = sum(r["F3"] for r in j.proj.reacoes(rod))
+    s = m.secoes["W250X32.7"]
+    peso = s["Area"] * (3000 + 3000 + 6000) * m.materiais[s["Material"]]["gama"] / 1e3
+    assert F3 == pytest.approx(10 + 3 * 6 + peso, rel=1e-3)
+
+    # 7) Excluir pela árvore
+    j._arvore_excluir(("nodal", "LIVE", 0))
+    assert len(m.padroes["LIVE"].nos) == 1 and arv.item_de(("nodal", "LIVE", 1)) is None
+    j.modificado = False
+    j.close()
+
+
+def test_pm_sem_selecao_avisa(app, tmp_path, monkeypatch):
+    from interface.app import Janela
+    avisos = []
+    monkeypatch.setattr(QtWidgets.QMessageBox, "warning", lambda *a: avisos.append(a[2]))
+    j = Janela(fora_da_tela=True)
+    _portico(j, tmp_path)
+    j.abrir_pm("nodal", "DEAD")
+    j.pm.sp_F[2].setValue(-1)
+    assert not j._pm_ok() and j.pm_ativo and "Nada selecionado" in avisos[0]
+    j.fechar_pm()
+    j.modificado = False
+    j.close()
