@@ -136,6 +136,28 @@ def planos_do_modelo(m) -> list[Plano]:
     return [plano_base("XY"), plano_base("XZ"), plano_base("YZ")] + list(esboco_do_modelo(m)["planos"])
 
 
+def plano_sugerido(m, tol: float = 1.0) -> Plano | None:
+    """Plano base (XY/XZ/YZ numa cota) que contém mais linhas do esboço — é onde o esboço abre. Se não for um dos
+    planos que já existem, entra na lista de planos do modelo."""
+    votos: dict = {}
+    for ln in esboco_do_modelo(m)["linhas"]:
+        d = np.abs(ln["a"] - ln["b"])
+        for eixo, base in ((2, "XY"), (1, "XZ"), (0, "YZ")):
+            if d[eixo] < tol:
+                chave = (base, round(float(ln["a"][eixo]), 0))
+                votos[chave] = votos.get(chave, 0) + 1
+    if not votos:
+        return None
+    base, cota = max(votos, key=lambda k: (votos[k], k[0] == "XY"))
+    p = plano_base(base, cota)
+    existente = next((q for q in planos_do_modelo(m) if np.allclose(q.origem, p.origem) and
+                      np.allclose(q.normal, p.normal)), None)
+    if existente is not None:
+        return existente
+    esboco_do_modelo(m)["planos"].append(p)
+    return p
+
+
 def adicionar_linha(m, a, b, plano: str = "", tol: float = 0.5) -> int | None:
     """Linha de esboço nova (sem perfil). Devolve o índice; None se for repetida ou de comprimento zero."""
     a, b = np.asarray(a, float), np.asarray(b, float)

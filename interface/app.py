@@ -149,6 +149,8 @@ class Janela(QMainWindow):
             it.AddObserver("MouseMoveEvent", self._mouse_moveu, 10.0)
             self._tag_soltar = it.AddObserver("LeftButtonReleaseEvent", self._soltou, 10.0)
         self.esb = ControleEsboco(self)
+        from interface.navegacao import Navegacao
+        self.nav = Navegacao(self)                           # mouse e atalhos do SOLIDWORKS na vista 3D
         self.vista.interactor.installEventFilter(self)      # Esc/Del/Enter com o foco na vista 3D
         self._menus()
         self._barra_ferramentas()
@@ -187,19 +189,47 @@ class Janela(QMainWindow):
         self._acao(m, "Print da janela…", self.print_janela, "F12")
         self._acao(m, "Imagem da vista 3D (alta resolução)…", lambda: self.salvar_figura(perguntar=True), "Ctrl+P")
         self._acao(m, "Gerar memória (.docx)…", self.gerar_memoria)
+        ma = mb.addMenu("Aj&uda")
+        self._acao(ma, "Atalhos (mouse e teclado)…", self.mostrar_atalhos, "F1")
         m = mb.addMenu("&Estudo")
         self._acao(m, "Acessório de fixação…", lambda: self.abrir_pm("fixacao"), "Ctrl+Shift+F")
         self._acao(m, "Força / momento nos nós…", lambda: self.abrir_pm("nodal"), "Ctrl+Shift+N")
         self._acao(m, "Carga distribuída nas barras…", lambda: self.abrir_pm("dist"), "Ctrl+Shift+D")
         self._acao(m, "Gravidade (peso próprio)…", lambda: self._arvore_acao("peso_proprio", None))
         self._acao(m, "Novo padrão de carga…", lambda: self._arvore_acao("novo_padrao", None))
+        m = mb.addMenu("E&ditar")
+        self._acao(m, "Desfazer", lambda: self.esb.desfazer(), "Ctrl+Z")
+        self._acao(m, "Refazer", lambda: self.esb.refazer_(), "Ctrl+Y")
         self.menu_vista = mb.addMenu("&Vista")
+        from interface.navegacao import TECLA_VISTA
+        mo = self.menu_vista.addMenu("Orientação (como no SOLIDWORKS)")
+        for k, nome in TECLA_VISTA.items():
+            self._acao(mo, nome, lambda n=nome: self.nav.vista(n) if self.proj else None, f"Ctrl+{int(k) - int(Qt.Key_0)}")
+        self._acao(mo, "Enquadrar (F na vista)", lambda: self.nav.enquadrar() if self.proj else None)
+        self.menu_vista.addSeparator()
         for nome, cam in CAMERAS.items():
             self._acao(self.menu_vista, nome, lambda c=cam: self.camera(c))
         self.menu_vista.addSeparator()
         self.ac_max = self._acao(self.menu_vista, "Maximizar a vista 3D (recolher painéis)", self.maximizar_vista, "F11")
         self.ac_max.setCheckable(True)
         self.menu_vista.addSeparator()
+
+    def mostrar_atalhos(self):
+        from interface.navegacao import ATALHOS
+        d = QDialog(self)
+        d.setWindowTitle("Atalhos (como no SOLIDWORKS)")
+        v = QVBoxLayout(d)
+        t = QTableWidget(len(ATALHOS), 3)
+        t.setHorizontalHeaderLabels(["Grupo", "Atalho", "O que faz"])
+        for r, linha in enumerate(ATALHOS):
+            for c, txt in enumerate(linha):
+                t.setItem(r, c, QTableWidgetItem(txt))
+        t.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        t.verticalHeader().hide()
+        v.addWidget(t)
+        d.resize(620, 640)
+        d.show()
+        return d
 
     def _barra_ferramentas(self):
         from PySide6.QtWidgets import QStyle
@@ -507,6 +537,8 @@ class Janela(QMainWindow):
         self._carregar(proj)
 
     def _carregar(self, proj: Projeto):
+        self.esb.historico.clear()
+        self.esb.refazer.clear()
         if self.esb.ativo or self.esb.membro:              # outro modelo: fecha o esboço sem mexer no novo
             self.esb.ativo = self.esb.membro = False
             self.esb.sel, self.esb.ini, self.esb.plano = [], None, None
@@ -1155,6 +1187,9 @@ class Janela(QMainWindow):
                 (self.esb.ativo or self.esb.membro or self.pm_ativo) and \
                 ev.key() in (Qt.Key_Escape, Qt.Key_Delete, Qt.Key_Return, Qt.Key_Enter):
             self.keyPressEvent(ev)                      # a vista 3D (VTK) engolia essas teclas
+            return True
+        if obj is self.vista.interactor and getattr(self, "nav", None) is not None and self.proj and \
+                self.nav.filtro(obj, ev):
             return True
         return super().eventFilter(obj, ev)
 

@@ -59,3 +59,14 @@ def test_membro_estrutural_liga_troca_perfil_e_grava(tmp_path):
     assert len(m2.esboco["linhas"]) == 5 and m2.esboco["planos"][0].nome == "Topo"
     assert sorted(ln["perfil"] for ln in m2.esboco["linhas"]) == sorted(ln["perfil"] for ln in ls)
     assert np.allclose(m2.esboco["planos"][0].origem, [0, 0, 3000])
+
+
+def test_plano_sugerido_e_o_que_tem_mais_linhas():
+    """Regressão (08/dez, WK-00269 no exe): o esboço abria em Z = 0 com o deck em Z = 36000."""
+    m = M.novo_modelo()
+    for a, b in S.retangulo(S.plano_base("XY", 36000), (0, 0), (8000, 5000)):
+        S.adicionar_linha(m, a, b)
+    S.adicionar_linha(m, [0, 0, 36000], [0, 0, 38000])
+    p = S.plano_sugerido(m)
+    assert p.nome == "Plano XY (Z = 36000)" and p in m.esboco["planos"]
+    assert S.plano_sugerido(m) is p and len(m.esboco["planos"]) == 1        # não duplica

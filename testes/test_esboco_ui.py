@@ -240,3 +240,62 @@ def test_arrastar_ponto_e_esc_na_vista(janela):
     assert e.sel == []
     e.sair(False)                                                      # ✗ devolve o nó
     assert np.allclose(m.juntas[b], [0, 0, 3000])
+
+
+def _tecla(j, k, mod=None):
+    from PySide6.QtCore import QEvent, Qt
+    from PySide6.QtGui import QKeyEvent
+    from PySide6.QtWidgets import QApplication
+    QApplication.sendEvent(j.vista.interactor, QKeyEvent(QEvent.KeyPress, k, mod or Qt.NoModifier))
+
+
+def test_atalhos_solidworks_vistas_e_desfazer(janela):
+    """Pedido (08/dez): atalhos usuais do SOLIDWORKS — vistas Ctrl+1…8, setas giram, F enquadra, Z zoom, duplo
+    clique termina a linha, Ctrl+Z / Ctrl+Y desfazem e refazem."""
+    from PySide6.QtCore import QEvent, QPointF, Qt
+    from PySide6.QtGui import QMouseEvent
+    from PySide6.QtWidgets import QApplication
+    from nucleo import modelador as M
+    j = janela
+    m = j.proj.sap
+    m.secoes["W250X32.7"] = M.secao_catalogo("W250X32.7", "A36")
+    M.adicionar_barra(m, M.adicionar_no(m, 0, 0, 0), M.adicionar_no(m, 0, 0, 3000), "W250X32.7")
+    cam = j.vista.camera
+
+    def olhando():
+        d = np.subtract(cam.focal_point, cam.position)
+        return d / np.linalg.norm(d)
+    _tecla(j, Qt.Key_5, Qt.ControlModifier)                            # Ctrl+5 superior: olha para -Z
+    assert np.allclose(olhando(), [0, 0, -1], atol=1e-6)
+    _tecla(j, Qt.Key_1, Qt.ControlModifier)                            # Ctrl+1 frontal: olha para +Y
+    assert np.allclose(olhando(), [0, 1, 0], atol=1e-6)
+    _tecla(j, Qt.Key_Right, Qt.ShiftModifier)                          # Shift+→ gira 90°
+    assert abs(olhando()[1]) < 1e-6
+    _tecla(j, Qt.Key_7, Qt.ControlModifier)
+    assert not cam.parallel_projection                                 # isométrica em perspectiva
+    esc = cam.parallel_scale if cam.parallel_projection else cam.view_angle
+    _tecla(j, Qt.Key_F)
+    _tecla(j, Qt.Key_Z, Qt.ShiftModifier)                              # aproxima
+    assert cam.view_angle < esc
+    # esboço: duplo clique termina a linha; Ctrl+Z / Ctrl+Y
+    e = j.esb
+    e.entrar(plano="Plano XZ (Y = 0)")
+    n0 = len(m.esboco["linhas"])
+    e.clique(*_tela(j, (0, 0, 3000)))
+    e.clique(*_tela(j, (4000, 0, 3000)))
+    QApplication.sendEvent(j.vista.interactor, QMouseEvent(QEvent.MouseButtonDblClick, QPointF(10, 10),
+                                                           QPointF(10, 10), Qt.LeftButton, Qt.LeftButton,
+                                                           Qt.NoModifier))
+    assert e.ini is None and len(m.esboco["linhas"]) == n0 + 1
+    assert e.desfazer() and len(m.esboco["linhas"]) == n0
+    assert e.refazer_() and len(m.esboco["linhas"]) == n0 + 1
+    e.usar("selecionar")
+    e.clique(*_tela(j, (0, 0, 1500)))                                  # o pilar (barra do modelo)
+    e.apagar_selecionadas()
+    assert not m.barras
+    e.desfazer()
+    assert len(m.barras) == 1                                          # Ctrl+Z devolve a barra
+    e.sair(True)
+    d = j.mostrar_atalhos()
+    assert d.findChild(QtWidgets.QTableWidget).rowCount() > 20
+    d.close()

@@ -520,6 +520,8 @@ class ControleEsboco(QObject):
         self.plano: S.Plano | None = None
         self.ini = None               # último ponto (uv) da cadeia de linhas / 1º canto do retângulo
         self.arrasto = None           # ponto sendo arrastado (ferramenta Selecionar)
+        self.historico: list = []     # Ctrl+Z: estados do modelo antes de cada operação do esboço/membro
+        self.refazer: list = []       # Ctrl+Y
         self.sel: list[int] = []      # linhas selecionadas (índices em m.esboco["linhas"])
         self._copia = None
         self._docs_direita = []
@@ -545,6 +547,36 @@ class ControleEsboco(QObject):
         self.pmb.bt_todas.clicked.connect(lambda *_: self._membro_sel([k for k, ln in enumerate(self.linhas)
                                                                         if not ln["perfil"]]))
         self.pmb.bt_limpar.clicked.connect(lambda *_: self._membro_sel([]))
+
+    # ---- desfazer / refazer -------------------------------------------------------------------------------------
+    def marco(self):
+        """Guarda o estado do modelo antes de uma operação (Ctrl+Z volta para ele)."""
+        self.historico.append(copy.deepcopy(vars(self.m)))
+        del self.historico[:-40]
+        self.refazer.clear()
+
+    def _trocar_estado(self, de: list, para: list, nome: str):
+        if not de or not self.j.proj:
+            return False
+        para.append(copy.deepcopy(vars(self.m)))
+        vars(self.m).update(de.pop())
+        self.sel, self.ini, self.arrasto, self.cursor = [], None, None, None
+        if self.ativo:
+            self._recarregar_planos(self.plano.nome if self.plano else None)
+            self._lista()
+        if self.membro:
+            self._membro_sel([])
+        self.j.editor.recarregar()
+        self.j._modelo_mudou()
+        self.j.desenhar()
+        self.j.log(f"{nome} ({len(self.historico)} para desfazer, {len(self.refazer)} para refazer)")
+        return True
+
+    def desfazer(self):
+        return self._trocar_estado(self.historico, self.refazer, "Desfeito")
+
+    def refazer_(self):
+        return self._trocar_estado(self.refazer, self.historico, "Refeito")
 
     # ---- acesso ao modelo --------------------------------------------------------------------------------------
     @property
@@ -585,6 +617,9 @@ class ControleEsboco(QObject):
         n = S.linhas_das_barras(self.m)                       # barras do modelo viram linhas selecionáveis
         if n:
             j.log(f"Esboço: {n} barra(s) do modelo entraram como linhas (com o perfil de cada uma).")
+        if plano is None and self.plano is None:            # 1ª vez: abre no plano com mais linhas do modelo
+            sug = S.plano_sugerido(self.m)
+            plano = sug.nome if sug is not None else None
         self._copia = copy.deepcopy(S.esboco_do_modelo(self.m))
         self._copia_modelo = copy.deepcopy({k: v for k, v in vars(self.m).items() if k != "esboco"})
         self._barras_mudaram = False
@@ -665,6 +700,7 @@ class ControleEsboco(QObject):
             except ValueError as e:
                 QMessageBox.warning(self.j, "Plano", str(e))
                 return None
+        self.marco()
         nomes = {p.nome for p in self._planos()}
         base, k = plano.nome, 2
         while plano.nome in nomes:
@@ -806,6 +842,7 @@ class ControleEsboco(QObject):
         if self.ferramenta == "selecionar":
             q = self.ponta_na_tela(x, y)
             if q is not None:                                         # botão apertado numa ponta: arrastar
+                self.marco()
                 self.arrasto = {"atual": q.copy(), "inicio": q.copy(), "xy": (x, y)}
                 return
             k = self.linha_na_tela(x, y)
@@ -860,6 +897,8 @@ class ControleEsboco(QObject):
         if a is None:
             return None
         if np.linalg.norm(a["atual"] - a["inicio"]) < 1e-6:
+            if self.historico:
+                self.historico.pop()                                  # não mexeu: não conta para o Ctrl+Z
             k = self.linha_na_tela(*a["xy"])
             if k is not None:
                 self.selecionar([i for i in self.sel if i != k] if k in self.sel else self.sel + [k])
@@ -886,6 +925,7 @@ class ControleEsboco(QObject):
             self.ini = uv
             self.j.desenhar()
             return None
+        self.marco()
         novas = []
         if self.ferramenta == "retangulo":
             try:
@@ -939,6 +979,7 @@ class ControleEsboco(QObject):
                                     f"A linha L{k + 1} já é membro ({ln['perfil']}): as barras não acompanham a cota. "
                                     "Apague o membro (aba Barras) ou desenhe outra linha.")
             return False
+        self.marco()
         a, b = ln["a"], ln["b"].copy()
         u = (b - a) / np.linalg.norm(b - a)
         nb = a + u * L
@@ -982,6 +1023,7 @@ class ControleEsboco(QObject):
     def apagar_selecionadas(self):
         if not self.sel:
             return 0
+        self.marco()
         r = S.remover_linhas(self.m, self.sel, apagar_barras=True)
         n = r["linhas"]
         self.j.log(f"Esboço: {n} linha(s) apagada(s)" + (f" e {len(r['barras'])} barra(s) do modelo"
@@ -1034,6 +1076,7 @@ class ControleEsboco(QObject):
             QMessageBox.information(self.j, "Membro estrutural", "Clique nas linhas do esboço que viram barra.")
             return None
         perfil = self.pmb.cb_perfil.currentText().strip()
+        self.marco()
         try:
             r = S.membro_estrutural(self.m, self.sel, perfil)
         except ValueError as e:
