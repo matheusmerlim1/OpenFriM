@@ -131,8 +131,8 @@ class Projeto:
                 passos = [resolver_2a_ordem(mod)]
             else:
                 raise ValueError("o solver interno só faz 1ª e 2ª ordem elástica — use o OpenSees. (A flambagem dele deu "
-                                 "λ1 = 20,2 no C7 do WK-00269 contra 15,5 do OpenSees e 9,4 do MASTAN2, com modos "
-                                 "repetidos espúrios: não validada, 08/dez)")
+                                 "λ1 = 133 num pórtico de teste cuja carga crítica à mão, no eixo fraco, dá 43,6 — o OpenSees dá 43,7; "
+                                 "a coincidência no C7 do WK-00269 foi acaso, 08/dez)")
         else:
             raise ValueError(motor)
         rod = Rodada(combo, analise, motor, passos, time.time() - t, log)

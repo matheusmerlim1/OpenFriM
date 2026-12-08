@@ -227,7 +227,10 @@ def resolver_2a_ordem(mod: Modelo, tol: float = 1e-6, max_iter: int = 50) -> Res
 
 
 def flambagem_elastica(mod: Modelo, n_modos: int = 5) -> tuple[np.ndarray, np.ndarray]:
-    """Fatores de carga crítica elástica (autovalores de K φ = −λ KG(N₁) φ, N₁ da 1ª ordem) e modos (n_gdl, n_modos)."""
+    """Fatores de carga crítica elástica (autovalores de K φ = −λ KG(N₁) φ, N₁ da 1ª ordem) e modos (n_gdl, n_modos).
+
+    ATENÇÃO (08/dez): ERRADA — num pilar engastado-livre dá λ = 133 contra 43,6 à mão (eixo fraco); parece faltar a
+    rigidez geométrica de um dos eixos. Não usar em relatório; a flambagem vem do OpenSees ou do MASTAN2."""
     import scipy.linalg as sla
     r1 = resolver_1a_ordem(mod)
     N = -r1.esforcos[:, 0]
