@@ -54,7 +54,19 @@ def texto_dist(m, c: CargaBarra) -> str:
     L = float(np.linalg.norm(m.juntas[bb["j"]] - m.juntas[bb["i"]])) if bb else 0.0
     trecho = "" if a < 0.5 and abs(b - L) < 0.5 else f", de {a:.0f} a {b:.0f} mm"
     extra = f" (+{len(c.trechos) - 1} trecho(s))" if len(c.trechos) > 1 else ""
-    return f"Barra {c.barra}: {q} kN/m, {M.direcao_nome(c.direcao)}{trecho}{extra}"
+    return f"Barra {m.nome_barra(c.barra)}: {q} kN/m, {nome_direcao(c.direcao)}{trecho}{extra}"
+
+
+def nome_direcao(v) -> str:
+    """Nome da direção global (X, Y, Z, Gravity) ou o vetor, para cargas que vieram em eixo local do SAP2000."""
+    try:
+        return M.direcao_nome(v)
+    except ValueError:
+        return "(" + ", ".join(f"{x:.2f}" for x in v) + ")"
+
+
+def texto_ponto(m, c) -> str:
+    return f"Barra {m.nome_barra(c.barra)}: {fmt(c.P / 1e3)} kN a {c.dist:.0f} mm do nó I, {nome_direcao(c.direcao)}"
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -104,7 +116,8 @@ class ArvoreEstudo(QTreeWidget):
                 self._item(fix, f"{nome_apoio(r)} — nó {j}", ("fixacao", j))
         cargas = self._item(self, f"Cargas externas — {len(m.padroes)} padrão(ões)", ("grupo_cargas",), S.SP_DirIcon)
         for p, pad in m.padroes.items():
-            ip = self._item(cargas, f"{p}  ({len(pad.nos)} nodal(is), {len(pad.barras)} distribuída(s))",
+            npt = f", {len(pad.pontos)} pontual(is)" if pad.pontos else ""
+            ip = self._item(cargas, f"{p}  ({len(pad.nos)} nodal(is), {len(pad.barras)} distribuída(s){npt})",
                             ("padrao", p))
             ip.setFlags(ip.flags() | Qt.ItemIsUserCheckable)
             ip.setCheckState(0, Qt.Unchecked if p in self.ocultos else Qt.Checked)
@@ -122,6 +135,10 @@ class ArvoreEstudo(QTreeWidget):
                 g = self._item(ip, f"Distribuídas nas barras — {len(pad.barras)}", ("grupo_dist", p))
                 for k, c in enumerate(pad.barras):
                     self._item(g, texto_dist(m, c), ("dist", p, k))
+            if pad.pontos:
+                g = self._item(ip, f"Pontuais nas barras — {len(pad.pontos)}", ("grupo_pontual", p))
+                for k, c in enumerate(pad.pontos):
+                    self._item(g, texto_ponto(m, c), ("pontual", p, k))
         comb = self._item(self, f"Combinações — {len(m.combos)}", ("grupo_combos",), S.SP_DirIcon)
         for c, d in m.combos.items():
             fat = " + ".join(f"{fmt(f)}·{p}" for p, f in d["casos"])

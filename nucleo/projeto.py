@@ -95,10 +95,11 @@ class Projeto:
     # ---- modelo ------------------------------------------------------------------------------------------------
     @property
     def combos(self) -> list[str]:
-        return list(self.sap.combos) or list(self.sap.padroes)
+        from .conversor_sap import combos_analisaveis
+        return combos_analisaveis(self.sap) or list(self.sap.padroes)
 
     def combos_aco(self) -> list[str]:
-        c = [k for k, d in self.sap.combos.items() if d.get("aco") == "Strength"]
+        c = [k for k, d in self.sap.combos.items() if d.get("aco") == "Strength" and k in self.combos]
         return c or self.combos
 
     def malha(self, combo: str) -> tuple[Modelo, dict]:

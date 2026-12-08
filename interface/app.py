@@ -177,10 +177,11 @@ class Janela(QMainWindow):
         mb = self.menuBar()
         m = mb.addMenu("&Arquivo")
         self._acao(m, "Novo modelo", self.novo, "Ctrl+N")
-        self._acao(m, "Abrir .$2k…", self._pedir_arquivo, "Ctrl+O")
+        self._acao(m, "Abrir modelo (.$2k, .s2k ou .sdb do SAP2000)…", self._pedir_arquivo, "Ctrl+O")
         self._acao(m, "Importar linhas IGES (SOLIDWORKS)…", self.importar_iges, "Ctrl+I")
         self._acao(m, "Salvar", self.salvar, "Ctrl+S")
         self._acao(m, "Salvar como…", lambda: self.salvar(como=True), "Ctrl+Shift+S")
+        self._acao(m, "Exportar para o SAP2000 (.sdb ou .$2k)…", self.exportar_sap, "Ctrl+E")
         m.addSeparator()
         self._acao(m, "Configurar OpenSees…", self._pedir_exe)
         m.addSeparator()
@@ -466,8 +467,10 @@ class Janela(QMainWindow):
     def _pedir_arquivo(self):
         if not self._descartar_ok():
             return
-        arq, _ = QFileDialog.getOpenFileName(self, "Modelo (.$2k do SAP2000 ou do opensees-interface)",
-                                             self.cfg.value("pasta", ""), "SAP2000 texto (*.$2k *.s2k)")
+        arq, _ = QFileDialog.getOpenFileName(self, "Modelo do SAP2000 ou do opensees-interface",
+                                             self.cfg.value("pasta", ""),
+                                             "Modelos do SAP2000 (*.$2k *.s2k *.sdb);;SAP2000 texto (*.$2k *.s2k);;"
+                                             "SAP2000 binário — precisa do SAP2000 instalado (*.sdb)")
         if arq:
             self.abrir(arq)
 
@@ -528,13 +531,78 @@ class Janela(QMainWindow):
             self.log(f"OpenSees: {arq}")
 
     def abrir(self, arquivo: str):
+        from PySide6.QtWidgets import QApplication
+        sdb = str(arquivo).lower().endswith(".sdb")
+        if sdb:
+            self.log("Abrindo o .sdb numa instância própria e oculta do SAP2000 (a sua não é tocada)…")
+            QApplication.setOverrideCursor(Qt.WaitCursor)
+            QApplication.processEvents()
         try:
             proj = Projeto.abrir(arquivo)
         except Exception as e:  # noqa: BLE001
             QMessageBox.critical(self, "Erro ao ler o modelo", str(e))
             return
+        finally:
+            if sdb:
+                QApplication.restoreOverrideCursor()
         self.cfg.setValue("pasta", str(Path(arquivo).parent))
+        if sdb:                                            # o projeto é gravado em texto ao lado do .sdb
+            proj.arquivo = Path(arquivo).with_suffix(".$2k")
+            proj.pasta_trabalho = proj.arquivo.parent / f"{proj.arquivo.stem} - opensees"
         self._carregar(proj)
+        m = proj.sap
+        rot = len(m.rotulos.get("juntas", {})) + len(m.rotulos.get("barras", {}))
+        self.log(f"Lido do SAP2000: {len(m.juntas)} nós, {len(m.barras)} barras, {len(m.secoes)} seções, "
+                 f"{len(m.padroes)} padrões, {len(m.casos)} casos, {len(m.combos)} combinações "
+                 f"(unidades do arquivo: {m.unidades_origem}; convertidas para N, mm"
+                 + (f"; {rot} nome(s) de nó/barra em texto mantidos" if rot else "") + ").")
+        if sdb:
+            self.modificado = True
+            self._titulo()
+            self.log(f"Salvar (Ctrl+S) grava {proj.arquivo.name}; o .sdb original não é alterado.")
+        for a in m.avisos:
+            self.log("Aviso da importação: " + a)
+        if m.avisos:
+            cx = QMessageBox(QMessageBox.Information, "Importação do SAP2000",
+                             "O modelo foi lido. O que o programa não representa:\n\n• " + "\n• ".join(m.avisos),
+                             QMessageBox.Ok, self)
+            cx.setModal(False)
+            cx.show()
+            self._aviso_importacao = cx
+
+    def exportar_sap(self, arq: str | None = None) -> Path | None:
+        """Arquivo para o SAP2000 com perfis, padrões, casos, cargas e combinações: .sdb (gerado pelo SAP2000
+        instalado, numa instância própria e oculta) ou .$2k (texto; File › Open no SAP2000)."""
+        from PySide6.QtWidgets import QApplication
+        from nucleo.modelador import exportar_sap
+        from nucleo.sap_api import disponivel
+        if not self.proj:
+            return None
+        if arq is None:
+            sug = str(self.proj.arquivo.with_suffix(".sdb" if disponivel() else ".$2k"))
+            filtros = ("SAP2000 binário (*.sdb);;SAP2000 texto (*.$2k *.s2k)" if disponivel()
+                       else "SAP2000 texto (*.$2k *.s2k)")
+            arq, _ = QFileDialog.getSaveFileName(self, "Exportar para o SAP2000", sug, filtros)
+            if not arq:
+                return None
+        sdb = str(arq).lower().endswith(".sdb")
+        if sdb:
+            self.log("Gerando o .sdb numa instância própria e oculta do SAP2000…")
+            QApplication.setOverrideCursor(Qt.WaitCursor)
+            QApplication.processEvents()
+        try:
+            p = exportar_sap(self.proj.sap, arq) if sdb else exportar_sap(__import__("copy").deepcopy(self.proj.sap), arq)
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.critical(self, "Erro ao exportar", str(e))
+            return None
+        finally:
+            if sdb:
+                QApplication.restoreOverrideCursor()
+        m = self.proj.sap
+        self.log(f"Exportado para o SAP2000: {p} — {len(m.juntas)} nós, {len(m.barras)} barras, {len(m.secoes)} "
+                 f"seções (AISC pela biblioteca AISC16M; demais com modificadores que reproduzem o catálogo), "
+                 f"{len(m.padroes)} padrões, {len(m.combos)} combinações.")
+        return p
 
     def _carregar(self, proj: Projeto):
         self.esb.historico.clear()
@@ -573,7 +641,8 @@ class Janela(QMainWindow):
 
     def _lista_combos(self):
         atual = self.cb_combo.currentText()
-        nomes = list(self.proj.sap.combos) + [p for p in self.proj.sap.padroes if p not in self.proj.sap.combos]
+        from nucleo.conversor_sap import combos_analisaveis
+        nomes = combos_analisaveis(self.proj.sap) + [p for p in self.proj.sap.padroes if p not in self.proj.sap.combos]
         self.cb_combo.blockSignals(True)
         self.cb_combo.clear()
         self.cb_combo.addItems(nomes)
@@ -797,7 +866,11 @@ class Janela(QMainWindow):
         if padroes is not None:
             casos = [(p, 1.0) for p in padroes if p in m.padroes]
         else:
-            casos = m.combos[nome]["casos"] if nome in m.combos else [(nome, 1.0)]
+            from nucleo.conversor_sap import expandir
+            try:
+                casos = expandir(m, nome)
+            except ValueError:
+                casos = []
             casos = [(p, f) for p, f in casos if p in m.padroes]
         cor_de = (lambda p: cor_padrao(m, p)) if padroes is not None else (lambda p: "#d81b60")
         pp = [f"{fmt(f * m.padroes[p].peso_proprio)} × peso próprio ({p})" for p, f in casos

@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .conversor_sap import DIRECOES, CargaBarra, ModeloSAP, Padrao
+from .conversor_sap import DIRECOES, MODS, CargaBarra, CargaPonto, ModeloSAP, Padrao
 
 FORMAS = {"I": "I/Wide Flange", "C": "Channel", "Pipe": "Pipe"}
 REL_I = ("PI", "V2I", "V3I", "TI", "M2I", "M3I")
@@ -83,9 +83,12 @@ def dividir_barra(m: ModeloSAP, f: int, partes: int) -> list[int]:
     rel_j, b["rel_j"] = b["rel_j"], ()
     for k in range(1, partes):
         novas[k] = adicionar_barra(m, nos[k], nos[k + 1], b["secao"])
-        m.barras[novas[k]]["cardinal"] = b["cardinal"]
+        _herdar(m.barras[novas[k]], b)
     m.barras[novas[-1]]["rel_j"] = rel_j
     for p in m.padroes.values():
+        for c in [c for c in p.pontos if c.barra == f]:
+            k = min(int(c.dist / (L / partes)), partes - 1)
+            c.barra, c.dist = novas[k], c.dist - L * k / partes
         velhas = [c for c in p.barras if c.barra == f]
         p.barras = [c for c in p.barras if c.barra != f]
         for c in velhas:
@@ -102,10 +105,20 @@ def dividir_barra(m: ModeloSAP, f: int, partes: int) -> list[int]:
     return novas
 
 
+def _herdar(nova: dict, b: dict):
+    """Barra criada ao partir outra: mesmo ponto de inserção, ângulo de eixos locais e modificadores."""
+    nova["cardinal"] = b["cardinal"]
+    for k in ("ang", "mod", "malha_nos"):
+        if k in b:
+            nova[k] = dict(b[k]) if k == "mod" else b[k]
+
+
 def remover_barra(m: ModeloSAP, f: int):
     m.barras.pop(f)
+    m.rotulos.get("barras", {}).pop(f, None)
     for p in m.padroes.values():
         p.barras = [c for c in p.barras if c.barra != f]
+        p.pontos = [c for c in p.pontos if c.barra != f]
     for g in m.grupos.values():
         if f in g:
             g.remove(f)
@@ -115,6 +128,7 @@ def remover_no(m: ModeloSAP, j: int):
     for f in [f for f, b in m.barras.items() if j in (b["i"], b["j"])]:
         remover_barra(m, f)
     m.juntas.pop(j)
+    m.rotulos.get("juntas", {}).pop(j, None)
     m.restricoes.pop(j, None)
     for p in m.padroes.values():
         p.nos = [(k, F) for k, F in p.nos if k != j]
@@ -163,8 +177,11 @@ def partir_barra(m: ModeloSAP, f: int, no: int) -> int:
     j_velho, rel_j = b["j"], b["rel_j"]
     b["j"], b["rel_j"] = no, ()
     nova = adicionar_barra(m, no, j_velho, b["secao"])
-    m.barras[nova].update(rel_j=rel_j, cardinal=b["cardinal"])
+    m.barras[nova]["rel_j"] = rel_j
+    _herdar(m.barras[nova], b)
     for p in m.padroes.values():
+        for c in [c for c in p.pontos if c.barra == f and c.dist > s]:
+            c.barra, c.dist = nova, c.dist - s
         velhas = [c for c in p.barras if c.barra == f]
         p.barras = [c for c in p.barras if c.barra != f]
         for c in velhas:
@@ -369,12 +386,12 @@ def validar(m: ModeloSAP) -> list[str]:
         for j, _ in p.nos:
             if j not in m.juntas:
                 err.append(f"padrão {p.nome}: carga no nó inexistente {j}")
-        for c in p.barras:
+        for c in list(p.barras) + list(p.pontos):
             if c.barra not in usados:
                 err.append(f"padrão {p.nome}: carga na barra inexistente {c.barra}")
     for c, d in m.combos.items():
         for caso, _ in d["casos"]:
-            if caso not in m.padroes and caso not in m.combos:
+            if caso not in m.padroes and caso not in m.combos and caso not in m.casos:
                 err.append(f"combinação {c}: caso '{caso}' não existe")
     if not m.padroes:
         err.append("nenhum padrão de carga")
@@ -398,9 +415,66 @@ def _linha(**kw) -> str:
     return "   " + "   ".join(f"{k}={_v(v)}" for k, v in kw.items())
 
 
+@lru_cache(maxsize=1)
+def biblioteca_sap() -> dict:
+    """Perfis da biblioteca AISC16M do SAP2000 instalado: nome → arquivo (vazio se o SAP2000 não estiver aqui)."""
+    from .sap_api import pasta_sap
+    d = pasta_sap()
+    if not d:
+        return {}
+    arq = Path(d) / "Property Libraries" / "Sections" / "AISC16M.xml"
+    if not arq.exists():
+        return {}
+    import re
+    return {n: str(arq) for n in re.findall(r"<LABEL>([^<]+)</LABEL>", arq.read_text(encoding="utf-8", errors="replace"))}
+
+
+def secao_para_sap(nm: str, s: dict) -> dict:
+    """Linha da seção como o SAP2000 deve recebê-la. O SAP2000 RECALCULA as propriedades de I/U/tubo pelas dimensões
+    (sem raio de concordância), então: perfil AISC da biblioteca → FromFile (propriedades da AISC16M); demais
+    perfis de catálogo → dimensões + modificadores de propriedade (AMod, I2Mod, I3Mod, JMod, WMod) que levam a
+    análise do SAP2000 às propriedades tabeladas."""
+    s = dict(s)
+    if _sim_txt(s.get("FromFile")):
+        return s
+    cat = catalogo().get(nm)
+    if cat and str(cat.get("familia", "")).endswith("(AISC)"):
+        lib = biblioteca_sap()
+        if nm in lib or not lib:
+            s.update(FromFile=True, SectInFile=nm, FileName=lib.get(nm, "AISC16M.xml"))
+            return s
+    forma = {v: k for k, v in FORMAS.items()}.get(s.get("Shape"))
+    if forma is None or not s.get("t3"):
+        return s
+    try:
+        par = secao_parametrica(nm, forma, s["Material"], s["t3"], s.get("t2", 0.0), s.get("tf", 0.0), s.get("tw", 0.0))
+    except ValueError:
+        return s
+    pares = {"AMod": "Area", "I3Mod": "I33", "I2Mod": "I22", "JMod": "TorsConst", "WMod": "Area"}
+    for mod, prop in pares.items():
+        if par.get(prop) and s.get(prop):
+            r = float(s.get(mod, 1.0) or 1.0) * s[prop] / par[prop]
+            if abs(r - 1) > 1e-6:
+                s[mod] = r
+    if "AMod" in s:
+        s["MMod"] = s["AMod"]
+    for k in ("Area", "I33", "I22", "TorsConst", "AS2", "AS3", "S33Top", "S33Bot", "S22Left", "S22Right", "Z33", "Z22",
+              "Cw", "S33", "S22"):
+        if k in par:
+            s[k] = par[k]
+    return s
+
+
+def _sim_txt(v) -> bool:
+    return v is True or str(v).strip().lower() == "yes"
+
+
 def escrever_s2k(m: ModeloSAP, caminho: str | Path) -> Path:
-    """Grava o modelo no formato de texto do SAP2000 (N, mm). ler_sap() do arquivo devolve o mesmo modelo."""
+    """Grava o modelo no formato de texto do SAP2000 (N, mm) — abre no SAP2000 (File › Import ou Open) com perfis,
+    padrões, casos, cargas e combinações; ler_sap() do arquivo devolve o mesmo modelo. Nós e barras voltam com o nome
+    original do SAP2000; as propriedades exatas das seções ficam também na tabela própria OPENSEES INTERFACE - SECOES."""
     T: list[tuple[str, list[str]]] = []
+    J, F = m.nome_junta, m.nome_barra
 
     def tab(nome, linhas):
         if linhas:
@@ -408,59 +482,94 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path) -> Path:
 
     tab("PROGRAM CONTROL", [_linha(ProgramName="SAP2000", Version="24.0.0", CurrUnits="N, mm, C",
                                    SteelCode="AISC 360-16")])
-    tab("JOINT COORDINATES", [_linha(Joint=j, CoordSys="GLOBAL", CoordType="Cartesian", XorR=p[0], Y=p[1], Z=p[2])
-                              for j, p in sorted(m.juntas.items())])
-    tab("JOINT RESTRAINT ASSIGNMENTS", [_linha(Joint=j, **dict(zip(("U1", "U2", "U3", "R1", "R2", "R3"), r)))
+    tab("JOINT COORDINATES", [_linha(Joint=J(j), CoordSys="GLOBAL", CoordType="Cartesian", XorR=p[0], Y=p[1], Z=p[2],
+                                     SpecialJt=True) for j, p in sorted(m.juntas.items())])
+    tab("JOINT RESTRAINT ASSIGNMENTS", [_linha(Joint=J(j), **dict(zip(("U1", "U2", "U3", "R1", "R2", "R3"), r)))
                                         for j, r in sorted(m.restricoes.items()) if any(r)])
-    tab("MATERIAL PROPERTIES 01 - GENERAL", [_linha(Material=k, Type="Steel", SymType="Isotropic")
-                                             for k in m.materiais])
+    tab("MATERIAL PROPERTIES 01 - GENERAL", [_linha(Material=k, Type="Steel" if "Fy" in d else "Other",
+                                                    SymType="Isotropic") for k, d in m.materiais.items()])
     tab("MATERIAL PROPERTIES 02 - BASIC MECHANICAL PROPERTIES",
-        [_linha(Material=k, UnitWeight=d.get("gama", 0.0), UnitMass=d.get("gama", 0.0) / 9806.65, E1=d["E"],
+        [_linha(Material=k, UnitWeight=d.get("gama", 0.0), UnitMass=d.get("massa", d.get("gama", 0.0) / 9806.65), E1=d["E"],
                 G12=d["E"] / (2 * (1 + d["nu"])), U12=d["nu"], A1=1.17e-5) for k, d in m.materiais.items()])
     tab("MATERIAL PROPERTIES 03A - STEEL DATA",
         [_linha(Material=k, Fy=d["Fy"], Fu=d["Fu"], EffFy=1.1 * d["Fy"], EffFu=1.1 * d["Fu"])
          for k, d in m.materiais.items() if "Fy" in d])
-    tab("FRAME SECTION PROPERTIES 01 - GENERAL", [_linha(**s) for s in m.secoes.values()])
-    tab("CONNECTIVITY - FRAME", [_linha(Frame=f, JointI=b["i"], JointJ=b["j"], IsCurved=False)
+    tab("FRAME SECTION PROPERTIES 01 - GENERAL", [_linha(**secao_para_sap(nm, s)) for nm, s in m.secoes.items()])
+    tab("CONNECTIVITY - FRAME", [_linha(Frame=F(f), JointI=J(b["i"]), JointJ=J(b["j"]), IsCurved=False)
                                  for f, b in sorted(m.barras.items())])
-    tab("FRAME SECTION ASSIGNMENTS", [_linha(Frame=f, AutoSelect="N.A.", AnalSect=b["secao"], MatProp="Default")
+    tab("FRAME SECTION ASSIGNMENTS", [_linha(Frame=F(f), AutoSelect="N.A.", AnalSect=b["secao"], MatProp="Default")
                                       for f, b in sorted(m.barras.items())])
     tab("FRAME RELEASE ASSIGNMENTS 1 - GENERAL",
-        [_linha(Frame=f, **{k: k in b["rel_i"] for k in REL_I}, **{k: k in b["rel_j"] for k in REL_J})
+        [_linha(Frame=F(f), **{k: k in b["rel_i"] for k in REL_I}, **{k: k in b["rel_j"] for k in REL_J})
          for f, b in sorted(m.barras.items()) if b["rel_i"] or b["rel_j"]])
     tab("FRAME INSERTION POINT ASSIGNMENTS",
-        [_linha(Frame=f, CardinalPt=b["cardinal"], Mirror2=False, Mirror3=False, StiffTransform=True, Transform=True)
-         for f, b in sorted(m.barras.items()) if b.get("cardinal", 10) != 10])
+        [_linha(Frame=F(f), CardinalPt=b["cardinal"], Mirror2=False, Mirror3=False, StiffTransform=True,
+                Transform=True) for f, b in sorted(m.barras.items()) if b.get("cardinal", 10) != 10])
+    tab("FRAME LOCAL AXES ASSIGNMENTS 1 - TYPICAL",
+        [_linha(Frame=F(f), Angle=float(b["ang"]), AdvanceAxes=False) for f, b in sorted(m.barras.items())
+         if b.get("ang")])
+    tab("FRAME AUTO MESH ASSIGNMENTS",
+        [_linha(Frame=F(f), AutoMesh=b.get("malha_nos", True), AtJoints=b.get("malha_nos", True), AtFrames=False,
+                NumSegments=0, MaxLength=0, MaxDegrees=0) for f, b in sorted(m.barras.items())])
+    tab("FRAME PROPERTY MODIFIERS",
+        [_linha(Frame=F(f), **{k: b["mod"].get(k, 1.0) for k in MODS}) for f, b in sorted(m.barras.items())
+         if b.get("mod")])
     tab("GROUPS 1 - DEFINITIONS", [_linha(GroupName=g, Selection=True) for g in m.grupos])
-    tab("GROUPS 2 - ASSIGNMENTS", [_linha(GroupName=g, ObjectType="Frame", ObjectLabel=f)
-                                   for g, fs in m.grupos.items() for f in fs])
+    tab("GROUPS 2 - ASSIGNMENTS", [_linha(GroupName=g, ObjectType="Frame", ObjectLabel=F(f))
+                                   for g, fs in m.grupos.items() for f in fs if f in m.barras])
     tab("LOAD PATTERN DEFINITIONS", [_linha(LoadPat=p.nome, DesignType="Dead" if p.peso_proprio else "Other",
                                             SelfWtMult=p.peso_proprio) for p in m.padroes.values()])
-    tab("LOAD CASE DEFINITIONS", [_linha(Case=p.nome, Type="LinStatic", InitialCond="Zero", DesTypeOpt="Prog Det",
-                                         DesignType="Dead" if p.peso_proprio else "Other", RunCase=True)
-                                  for p in m.padroes.values()])
-    tab("CASE - STATIC 1 - LOAD ASSIGNMENTS", [_linha(Case=p.nome, LoadType="Load pattern", LoadName=p.nome,
-                                                      LoadSF=1.0) for p in m.padroes.values()])
-    tab("JOINT LOADS - FORCE", [_linha(Joint=j, LoadPat=p.nome, CoordSys="GLOBAL",
-                                       **dict(zip(("F1", "F2", "F3", "M1", "M2", "M3"), map(float, F))))
-                                for p in m.padroes.values() for j, F in p.nos])
-    dist = []
+    casos = {c: d for c, d in m.casos.items() if d.get("cargas")}
+    for p in m.padroes.values():                     # todo padrão tem o seu caso linear (como o SAP2000 cria)
+        if p.nome not in m.casos:
+            casos[p.nome] = {"tipo": "LinStatic", "cargas": [(p.nome, 1.0)]}
+    tipo_caso = {}
+    for c, d in casos.items():
+        t = d.get("tipo") or "LinStatic"
+        tipo_caso[c] = t if t in ("LinStatic", "NonStatic") else "LinStatic"
+    tab("LOAD CASE DEFINITIONS", [_linha(Case=c, Type=tipo_caso[c], InitialCond="Zero", DesTypeOpt="Prog Det",
+                                         DesignType="Dead" if any(m.padroes[p].peso_proprio for p, _ in d["cargas"]
+                                                                  if p in m.padroes) else "Other", RunCase=True)
+                                  for c, d in casos.items()])
+    from .conversor_sap import ACEL
+    tab("CASE - STATIC 1 - LOAD ASSIGNMENTS",
+        [_linha(Case=c, LoadType="Accel", LoadName="Accel " + p[len(ACEL):], TransAccSF=fc) if p.startswith(ACEL) else
+         _linha(Case=c, LoadType="Load pattern", LoadName=p, LoadSF=fc) for c, d in casos.items() for p, fc in d["cargas"]])
+    ms = getattr(m, "massa", None) or {"elementos": True, "cargas": []}
+    regs = [dict(LoadPat=p, Multiplier=k) for p, k in ms["cargas"] if p in m.padroes] or [{}]
+    tab("MASS SOURCE", [_linha(MassSource="MSSSRC1", **({"Elements": ms["elementos"], "Masses": False,
+                                                         "Loads": bool(ms["cargas"]), "IsDefault": True} if k == 0 else {}),
+                               **r) for k, r in enumerate(regs)])
+    tab("JOINT LOADS - FORCE", [_linha(Joint=J(j), LoadPat=p.nome, CoordSys="GLOBAL",
+                                       **dict(zip(("F1", "F2", "F3", "M1", "M2", "M3"), map(float, F_))))
+                                for p in m.padroes.values() for j, F_ in p.nos])
+    dist, pont = [], []
     for p in m.padroes.values():
         for c in p.barras:
             b = m.barras[c.barra]
             L = float(np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]]))
-            for a, bb, qa, qb in c.trechos:
-                dist.append(_linha(Frame=c.barra, LoadPat=p.nome, CoordSys="GLOBAL", Type="Force",
-                                   Dir=direcao_nome(c.direcao), DistType="AbsDist", RelDistA=a / L, RelDistB=bb / L,
-                                   AbsDistA=float(a), AbsDistB=float(bb), FOverLA=float(qa), FOverLB=float(qb)))
+            for nome_d, fat in _componentes(c.direcao):
+                for a, bb, qa, qb in c.trechos:
+                    dist.append(_linha(Frame=F(c.barra), LoadPat=p.nome, CoordSys="GLOBAL", Type="Force", Dir=nome_d,
+                                       DistType="AbsDist", RelDistA=a / L, RelDistB=bb / L, AbsDistA=float(a),
+                                       AbsDistB=float(bb), FOverLA=float(qa) * fat, FOverLB=float(qb) * fat))
+        for c in p.pontos:
+            b = m.barras[c.barra]
+            L = float(np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]]))
+            for nome_d, fat in _componentes(c.direcao):
+                pont.append(_linha(Frame=F(c.barra), LoadPat=p.nome, CoordSys="GLOBAL", Type="Force", Dir=nome_d,
+                                   DistType="AbsDist", RelDist=c.dist / L, AbsDist=float(c.dist), Force=c.P * fat))
     tab("FRAME LOADS - DISTRIBUTED", dist)
+    tab("FRAME LOADS - POINT", pont)
     comb = []
     for c, d in m.combos.items():
         for k, (caso, fc) in enumerate(d["casos"]):
             extra = {"ComboType": d.get("tipo") or "Linear Add", "AutoDesign": False} if k == 0 else {}
             if k == 0 and d.get("aco"):
                 extra["SteelDesign"] = d["aco"]
-            comb.append(_linha(ComboName=c, **extra, CaseType="Linear Static", CaseName=caso, ScaleFactor=fc))
+            tipo = "Response Combo" if caso in m.combos else \
+                ("Nonlinear Static" if tipo_caso.get(caso) == "NonStatic" else "Linear Static")
+            comb.append(_linha(ComboName=c, **extra, CaseType=tipo, CaseName=caso, ScaleFactor=fc))
     tab("COMBINATION DEFINITIONS", comb)
     tab("PREFERENCES - STEEL DESIGN - AISC 360-16", [_linha(**m.preferencias_aco)] if m.preferencias_aco else [])
     from .esboco import tabelas_s2k
@@ -469,6 +578,8 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path) -> Path:
             tab(nome, [_linha(**d) for d in linhas])
     if getattr(m, "verificacao", None):
         tab("OPENSEES INTERFACE - VERIFICACAO", [_linha(**{k: v for k, v in m.verificacao.items() if v != ""})])
+    tab("OPENSEES INTERFACE - SECOES", [_linha(**s) for s in m.secoes.values()
+                                         if secao_para_sap(s["SectionName"], s) != s])
 
     caminho = Path(caminho)
     txt = [f"File {caminho.name} gravado pelo opensees-interface (N, mm)", ""]
@@ -477,4 +588,28 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path) -> Path:
     txt.append("END TABLE DATA")
     caminho.write_text("\n".join(txt) + "\n", encoding="utf-8")
     m.arquivo = str(caminho)
+    return caminho
+
+
+def _componentes(v) -> list[tuple[str, float]]:
+    """Direção global → [(Dir do SAP2000, fator)]: nome único quando dá; senão componentes X, Y, Z."""
+    try:
+        return [(direcao_nome(v), 1.0)]
+    except ValueError:
+        return [(k, float(c)) for k, c in zip(("X", "Y", "Z"), v) if abs(c) > 1e-12]
+
+
+def exportar_sap(m: ModeloSAP, caminho: str | Path) -> Path:
+    """Arquivo para o SAP2000: .$2k / .s2k (texto) ou .sdb (o SAP2000 instalado abre o texto numa instância própria
+    e oculta e salva o .sdb)."""
+    caminho = Path(caminho)
+    if caminho.suffix.lower() != ".sdb":
+        return escrever_s2k(m, caminho)
+    import copy
+    import tempfile
+    from .sap_api import gravar_sdb
+    with tempfile.TemporaryDirectory() as tmp:
+        txt = Path(tmp) / (caminho.stem + ".$2k")
+        escrever_s2k(copy.deepcopy(m), txt)
+        gravar_sdb(txt, caminho)
     return caminho

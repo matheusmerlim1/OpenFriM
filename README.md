@@ -1,11 +1,25 @@
 # opensees-interface
 
 Interface gráfica de código aberto (MIT) para análise de pórticos espaciais de aço com o **OpenSees**, a partir de
-modelos do **SAP2000** (arquivo de texto `.$2k`), com verificação pela **AISC 360-16** e memória de cálculo em Word.
+modelos do **SAP2000** (`.$2k`/`.s2k` e, com o SAP2000 instalado, `.sdb`), com verificação pela **AISC 360-16** e
+memória de cálculo em Word. O modelo volta para o SAP2000 com perfis, cargas e combinações.
 
 ## O que faz
-- Abre o `.$2k` do SAP2000: juntas, barras, seções, materiais, liberações, pontos de inserção, cargas nodais,
-  distribuídas e de área, padrões e combinações.
+- Abre o `.$2k` / `.s2k` do SAP2000 (e o `.sdb`, pelo SAP2000 instalado, numa instância própria e oculta):
+  - unidades do arquivo (N, kN, kgf, tf, lb, kip × mm, cm, m, in, ft) convertidas para N, mm;
+  - nós e barras com nome de texto ("N1", "CP-1"), mantidos na gravação;
+  - seções e materiais;
+  - liberações, pontos de inserção, ângulo de eixos locais, modificadores de propriedade;
+  - malha automática nos nós intermediários (barra ligada a um nó que cai no meio dela, como no SAP2000);
+  - cargas nodais, distribuídas (globais, projetadas e em eixo local) e pontuais;
+  - cargas de área One way e Two way (regras conferidas no SAP2000 26);
+  - cargas de aceleração (Accel UX/UY/UZ) com a Mass Source;
+  - peso próprio das áreas com seção (chapa Shell/Membrane): γ·t × SelfWtMult, distribuído às barras das bordas;
+  - casos com vários padrões e combinações de combinações.
+  O que o programa não representa (molas, links, constraints, trechos rígidos de extremidade) aparece num aviso.
+- Exporta para o SAP2000 (Arquivo › Exportar, Ctrl+E): `.sdb` (gerado pelo SAP2000 instalado) ou `.$2k`. Perfis AISC
+  vão como perfis da biblioteca AISC16M; os demais (Gerdau, DIN, ArcelorMittal) levam modificadores que dão as
+  propriedades do catálogo. O SAP2000 recalcula I/U/tubo pelas dimensões sem raio de concordância.
 - Roda no OpenSees, por combinação:
   - 1ª ordem elástica;
   - 2ª ordem elástica (corrotacional);
@@ -47,7 +61,10 @@ Caso de teste: passarelas de acesso a baleeiras, 44 barras, 11 combinações, co
 - 2ª ordem: amplificação 1/(1 − P/Pcr) a menos de 3 % (`testes/`).
 
 ## Limitações
-- Ângulo de eixos locais e carga em sistema local ainda não são lidos do `.$2k`.
+- Combinações Envelope / Abs / SRSS (e as lineares que as usam) são lidas e gravadas, mas não analisadas.
+- Molas, links, constraints, trechos rígidos de extremidade e a rigidez das cascas não entram na análise (aviso ao abrir).
+- Cargas automáticas do SAP2000 (vento API 4F, ASCE…, sismo) não são geradas: o padrão fica só com as cargas
+  atribuídas à mão (aviso ao abrir). A massa própria das chapas não entra nas cargas de aceleração.
 - Só perfis I, U (Channel) e tubo (Pipe) na verificação e nas fibras.
 - O comprimento destravado na verificação é o comprimento da barra no SAP2000.
 - A verificação é uma ferramenta de apoio: o engenheiro responsável confere os resultados.
