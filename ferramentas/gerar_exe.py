@@ -5,7 +5,8 @@ import sys
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-cmd = [sys.executable, "-P", "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed", "--onedir",
+DIST = sys.argv[1] if len(sys.argv) > 1 else str(RAIZ / "dist")
+cmd = [sys.executable, "-P", "-m", "PyInstaller", "--noconfirm", "--clean", "--distpath", DIST, "--windowed", "--onedir",
        "--name", "opensees-interface", "--add-data", f"{RAIZ / 'nucleo' / 'dados'};nucleo/dados",
        "--collect-submodules", "vtkmodules", "--collect-data", "pyvista",
        "--exclude-module", "tkinter", "--exclude-module", "IPython", "--exclude-module", "jupyter",

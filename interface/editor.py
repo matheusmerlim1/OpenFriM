@@ -218,6 +218,9 @@ class EditorModelo(QWidget):
             g.addWidget(self.e_p1[c], 1, c + 1)
             g.addWidget(self.e_p2[c], 2, c + 1)
         self.cb_secao_nova = QComboBox()
+        self.cb_secao_nova.setEditable(True)               # digitar parte do nome filtra (ex. "W200")
+        self.cb_secao_nova.completer().setFilterMode(Qt.MatchContains)
+        self.cb_secao_nova.completer().setCompletionMode(QCompleter.PopupCompletion)
         g.addWidget(QLabel("Seção"), 3, 0)
         g.addWidget(self.cb_secao_nova, 3, 1, 1, 2)
         g.addWidget(botao("Adicionar barra", self._nova_barra), 3, 3)
@@ -246,9 +249,11 @@ class EditorModelo(QWidget):
         self.t_barras.preencher(linhas)
         atual = self.cb_secao_nova.currentText()
         self.cb_secao_nova.clear()
-        self.cb_secao_nova.addItems(secoes)
-        if atual in secoes:
-            self.cb_secao_nova.setCurrentText(atual)
+        self.cb_secao_nova.addItems(secoes)               # primeiro as do modelo, depois o catálogo AISC inteiro
+        if secoes:
+            self.cb_secao_nova.insertSeparator(len(secoes))
+        self.cb_secao_nova.addItems([p for p in sorted(M.catalogo(), key=self._ordem_perfil) if p not in secoes])
+        self.cb_secao_nova.setCurrentText(atual if atual else (secoes[0] if secoes else "W150X29.8"))
 
     def _barra_campo(self, f, campo, valor):
         b = self.m.barras[f]
@@ -286,11 +291,18 @@ class EditorModelo(QWidget):
 
     def _nova_barra(self):
         try:
-            if not self.m.secoes:
-                raise ValueError("defina uma seção antes (aba Seções)")
+            sec = self.cb_secao_nova.currentText().strip()
+            if sec not in self.m.secoes:
+                cat = {k.upper(): k for k in M.catalogo()}
+                if sec.upper() not in cat:
+                    raise ValueError(f"perfil '{sec}' não existe no modelo nem no catálogo AISC")
+                sec = cat[sec.upper()]
+                mat = "A36" if "A36" in self.m.materiais else next(iter(self.m.materiais))
+                self.m.secoes[sec] = M.secao_catalogo(sec, mat)
+                self.cb_secao_nova.setCurrentText(sec)
             i = M.adicionar_no(self.m, *(num(e.text()) for e in self.e_p1))
             j = M.adicionar_no(self.m, *(num(e.text()) for e in self.e_p2))
-            M.adicionar_barra(self.m, i, j, self.cb_secao_nova.currentText())
+            M.adicionar_barra(self.m, i, j, sec)
             for a, b in zip(self.e_p1, self.e_p2):      # próxima barra começa onde esta acabou
                 a.setText(b.text())
             self._editou(True)

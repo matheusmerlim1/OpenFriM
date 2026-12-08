@@ -72,6 +72,7 @@ class Janela(QMainWindow):
         self._threads = []
         self._sem_camera = True
         self._camera = "iso"
+        self._lim_camera = None
 
         self.vista = QtInteractor(self, off_screen=fora_da_tela)
         self.setCentralWidget(self.vista.interactor)
@@ -324,6 +325,7 @@ class Janela(QMainWindow):
         self.proj = proj
         self.aisc, self.figuras, self.barra_sel, self.modificado = {}, [], None, False
         self.editor.definir_modelo(proj.sap)
+        self._lim_camera = self._limites()
         self._lista_combos()
         self._info()
         self._titulo()
@@ -370,7 +372,17 @@ class Janela(QMainWindow):
         self._lista_combos()
         self._info()
         self._titulo()
+        lim = self._limites()
+        if lim != self._lim_camera:                       # modelo cresceu/mudou de extensão: reenquadra
+            self._lim_camera = lim
+            self._sem_camera = True
         self._rodada_mudou()
+
+    def _limites(self):
+        if not self.proj or not self.proj.sap.juntas:
+            return None
+        P = np.array(list(self.proj.sap.juntas.values()))
+        return tuple(np.round(np.r_[P.min(axis=0), P.max(axis=0)], 1))
 
     # ---- análise -----------------------------------------------------------------------------------------------
     def _em_segundo_plano(self, func, ao_terminar, *args, **kw):

@@ -1,6 +1,8 @@
 """Janela fora da tela (QT_QPA_PLATFORM=offscreen): abrir, rodar, verificar, selecionar barra, salvar figura, memória."""
 import os
 
+import numpy as np
+
 import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -90,3 +92,24 @@ def test_visual_windows11(app):
     from interface.app import aplicar_estilo
     assert aplicar_estilo(app) == "windows11"          # PySide6 ≥ 6.7 no Windows
     assert app.style().name().lower() == "windows11"
+
+
+def test_modelo_novo_barra_direto_do_catalogo_e_camera(app, tmp_path):
+    """Regressão (08/dez, usuário: "não aparece nada"): modelo novo → nós fora da câmera e barra exigindo seção
+    definida antes. Agora a câmera reenquadra quando o modelo cresce e a aba Barras aceita perfil do catálogo."""
+    from interface.app import Janela
+    j = Janela(fora_da_tela=True)
+    j._carregar(Projeto.novo(tmp_path))
+    ed = j.editor
+    for e, v in zip(ed.e_p1 + ed.e_p2, ["0", "0", "0", "6000", "0", "4000"]):
+        e.setText(v)
+    ed.cb_secao_nova.setCurrentText("w200x46.1")
+    ed._nova_barra()
+    assert list(j.proj.sap.secoes) == ["W200X46.1"] and len(j.proj.sap.barras) == 1
+    assert j._lim_camera == (0.0, 0.0, 0.0, 6000.0, 0.0, 4000.0)
+    j.vista.render()
+    x0, x1, y0, y1, z0, z1 = j.vista.bounds
+    assert x1 - x0 >= 6000 and z1 - z0 >= 4000                   # a barra está na cena
+    cam = np.array(j.vista.camera.focal_point)
+    assert np.allclose(cam, [3000, 0, 2000], atol=600)           # e a câmera olha para ela
+    j.close()
