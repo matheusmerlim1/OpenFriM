@@ -1359,6 +1359,26 @@ def aplicar_estilo(app: QApplication) -> str:
     return estilo
 
 
+def _imprimir(args, opc, aisc, saida):
+    j = Janela(fora_da_tela=True)
+    if args:
+        j._carregar(Projeto.abrir(args[0]))           # erro de leitura sobe (sem caixa de diálogo)
+    j.resize(1600, 950)
+    j._tamanhos_docks()
+    if "--motor" in opc:
+        j.cb_motor.setCurrentIndex(0 if opc["--motor"] == "opensees" else 1)
+    if "--combo" in opc:
+        j.cb_combo.setCurrentText(opc["--combo"])
+    if aisc and j.proj:
+        j._verificou(j.proj.verificar_aisc("1a", motor=j.cb_motor.currentData()))
+    if "--vista" in opc:
+        if opc["--vista"] not in ("Modelo (seções)", "Cargas", "Cargas (todas)", "Razão AISC") and j.proj:
+            j._rodou(j.proj.rodar(j.cb_combo.currentText(), "1a", j.cb_motor.currentData()))
+        j.cb_vista.setCurrentText(opc["--vista"])
+    j.print_janela(saida)
+    j.modificado = False
+
+
 def main():
     app = QApplication.instance() or QApplication(sys.argv)
     app.setApplicationName("opensees-interface")
@@ -1377,23 +1397,14 @@ def main():
             del args[k:k + 2]
     aisc = "--aisc" in args
     args = [a for a in args if a != "--aisc"]
-    j = Janela(args[0] if args else None)
-    if saida:
-        j.resize(1600, 950)
-        j._tamanhos_docks()
-        if "--motor" in opc:
-            j.cb_motor.setCurrentIndex(0 if opc["--motor"] == "opensees" else 1)
-        if "--combo" in opc:
-            j.cb_combo.setCurrentText(opc["--combo"])
-        if aisc and j.proj:
-            j._verificou(j.proj.verificar_aisc("1a", motor=j.cb_motor.currentData()))
-        if "--vista" in opc:
-            if opc["--vista"] not in ("Modelo (seções)", "Cargas", "Razão AISC") and j.proj:
-                j._rodou(j.proj.rodar(j.cb_combo.currentText(), "1a", j.cb_motor.currentData()))
-            j.cb_vista.setCurrentText(opc["--vista"])
-        j.print_janela(saida)
-        j.modificado = False
+    if saida:                          # modo lote: erro vai para <saída>.erro.txt, nunca para uma janela
+        try:
+            _imprimir(args, opc, aisc, saida)
+        except Exception:  # noqa: BLE001
+            Path(saida).with_suffix(".erro.txt").write_text(traceback.format_exc(), encoding="utf-8")
+            sys.exit(1)
         sys.exit(0)
+    j = Janela(args[0] if args else None)
     j.show()
     sys.exit(app.exec())
 

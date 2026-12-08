@@ -127,3 +127,13 @@ def test_flambagem_solver_interno_pilar(proj):
     lam, _ = flambagem_elastica(proj.malha("C1")[0])
     pcr = np.pi ** 2 * 200000.0 * 5560000.0 / (2 * 3000.0) ** 2
     assert lam[0] == pytest.approx(pcr / 7000.0, rel=0.02)
+
+
+def test_caminho_relativo_vira_absoluto(tmp_path, monkeypatch):
+    """Regressão (08/dez): exe chamado com caminho relativo → o .tcl gravava a saída num caminho relativo à pasta de
+    trabalho do OpenSees ('couldn't open ... .out'). Arquivo e pasta de trabalho têm de ser absolutos."""
+    (tmp_path / "m.$2k").write_text(S2K, encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    p = Projeto.abrir("m.$2k", "trab")
+    assert p.arquivo.is_absolute() and p.pasta_trabalho.is_absolute()
+    assert p.pasta_trabalho == tmp_path / "trab"
