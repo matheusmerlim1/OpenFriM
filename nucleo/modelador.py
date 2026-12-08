@@ -1,0 +1,378 @@
+"""Edição do modelo sem linha de comando: nós, barras, seções (catálogo AISC ou paramétricas), materiais, apoios,
+rótulas, padrões de carga, cargas nodais e distribuídas, combinações e norma — e gravação em .$2k (texto do SAP2000),
+que é o próprio formato de projeto da interface (o mesmo arquivo abre no SAP2000).
+
+Unidades internas: N, mm (iguais às do leitor). A tela converte kN, kN/m e kN·m.
+"""
+from __future__ import annotations
+
+import json
+import math
+from functools import lru_cache
+from pathlib import Path
+
+import numpy as np
+
+from .conversor_sap import DIRECOES, CargaBarra, ModeloSAP, Padrao
+
+FORMAS = {"I": "I/Wide Flange", "C": "Channel", "Pipe": "Pipe"}
+REL_I = ("PI", "V2I", "V3I", "TI", "M2I", "M3I")
+REL_J = ("PJ", "V2J", "V3J", "TJ", "M2J", "M3J")
+APOIOS = {"Livre": (False,) * 6, "Engaste": (True,) * 6, "Rótula (fixo)": (True, True, True, False, False, False),
+          "Rolete Z": (False, False, True, False, False, False)}
+MATERIAIS_PADRAO = {
+    "A36": dict(E=200000.0, nu=0.3, gama=7.849e-5, Fy=250.0, Fu=400.0),
+    "A572Gr50": dict(E=200000.0, nu=0.3, gama=7.849e-5, Fy=345.0, Fu=450.0),
+    "A992Fy50": dict(E=200000.0, nu=0.3, gama=7.849e-5, Fy=345.0, Fu=450.0),
+    "A53GrB": dict(E=200000.0, nu=0.3, gama=7.849e-5, Fy=240.0, Fu=415.0),
+    "A500GrB": dict(E=200000.0, nu=0.3, gama=7.849e-5, Fy=290.0, Fu=400.0),
+}
+
+
+@lru_cache(maxsize=1)
+def catalogo() -> dict:
+    arq = Path(__file__).parent / "dados" / "perfis_aisc.json"
+    return json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else {}
+
+
+# ---------------------------------------------------------------- modelo novo e edição
+
+def novo_modelo() -> ModeloSAP:
+    m = ModeloSAP(juntas={}, restricoes={}, barras={}, secoes={}, materiais={}, padroes={}, combos={}, grupos={},
+                  preferencias_aco={"Provision": "ASD", "AnalMethod": "Direct Analysis"})
+    m.materiais["A36"] = dict(MATERIAIS_PADRAO["A36"])
+    m.padroes["DEAD"] = Padrao("DEAD", 1.0)
+    return m
+
+
+def _proximo(d: dict) -> int:
+    return max(d, default=0) + 1
+
+
+def adicionar_no(m: ModeloSAP, x: float, y: float, z: float, tol: float = 0.5) -> int:
+    """Nó novo (ou o existente na mesma posição, a menos de tol mm)."""
+    p = np.array([x, y, z], float)
+    for j, q in m.juntas.items():
+        if np.linalg.norm(q - p) <= tol:
+            return j
+    j = _proximo(m.juntas)
+    m.juntas[j] = p
+    return j
+
+
+def adicionar_barra(m: ModeloSAP, i: int, j: int, secao: str) -> int:
+    if i == j or i not in m.juntas or j not in m.juntas:
+        raise ValueError("barra precisa de dois nós diferentes e existentes")
+    if secao not in m.secoes:
+        raise ValueError(f"seção '{secao}' não definida")
+    f = _proximo(m.barras)
+    m.barras[f] = dict(i=i, j=j, rel_i=(), rel_j=(), cardinal=10, secao=secao)
+    return f
+
+
+def dividir_barra(m: ModeloSAP, f: int, partes: int) -> list[int]:
+    """Divide a barra em partes iguais (cargas distribuídas são repartidas pelos trechos)."""
+    b = m.barras[f]
+    pi, pj = m.juntas[b["i"]], m.juntas[b["j"]]
+    L = float(np.linalg.norm(pj - pi))
+    nos = [b["i"]] + [adicionar_no(m, *(pi + (pj - pi) * k / partes)) for k in range(1, partes)] + [b["j"]]
+    novas = [f] + [None] * (partes - 1)
+    b["j"] = nos[1]
+    rel_j, b["rel_j"] = b["rel_j"], ()
+    for k in range(1, partes):
+        novas[k] = adicionar_barra(m, nos[k], nos[k + 1], b["secao"])
+        m.barras[novas[k]]["cardinal"] = b["cardinal"]
+    m.barras[novas[-1]]["rel_j"] = rel_j
+    for p in m.padroes.values():
+        velhas = [c for c in p.barras if c.barra == f]
+        p.barras = [c for c in p.barras if c.barra != f]
+        for c in velhas:
+            for a, bb, qa, qb in c.trechos:
+                q = lambda s: qa + (qb - qa) * (s - a) / (bb - a) if bb > a else qa  # noqa: E731
+                for k, fk in enumerate(novas):
+                    s0, s1 = L * k / partes, L * (k + 1) / partes
+                    lo, hi = max(a, s0), min(bb, s1)
+                    if hi > lo + 1e-9:
+                        p.barras.append(CargaBarra(fk, c.direcao, [(lo - s0, hi - s0, q(lo), q(hi))]))
+    for g in m.grupos.values():
+        if f in g:
+            g.extend(novas[1:])
+    return novas
+
+
+def remover_barra(m: ModeloSAP, f: int):
+    m.barras.pop(f)
+    for p in m.padroes.values():
+        p.barras = [c for c in p.barras if c.barra != f]
+    for g in m.grupos.values():
+        if f in g:
+            g.remove(f)
+
+
+def remover_no(m: ModeloSAP, j: int):
+    for f in [f for f, b in m.barras.items() if j in (b["i"], b["j"])]:
+        remover_barra(m, f)
+    m.juntas.pop(j)
+    m.restricoes.pop(j, None)
+    for p in m.padroes.values():
+        p.nos = [(k, F) for k, F in p.nos if k != j]
+
+
+def definir_apoio(m: ModeloSAP, j: int, restricao: tuple):
+    if any(restricao):
+        m.restricoes[j] = tuple(bool(x) for x in restricao)
+    else:
+        m.restricoes.pop(j, None)
+
+
+def definir_rotulas(m: ModeloSAP, f: int, inicio: tuple = (), fim: tuple = ()):
+    """inicio/fim com nomes do SAP2000: ("M2I", "M3I") / ("M2J", "M3J"), etc."""
+    b = m.barras[f]
+    b["rel_i"] = tuple(k for k in REL_I if k in inicio)
+    b["rel_j"] = tuple(k for k in REL_J if k in fim)
+
+
+def carga_nodal(m: ModeloSAP, padrao: str, j: int, F) -> None:
+    m.padroes[padrao].nos.append((j, np.asarray(F, float).reshape(6)))
+
+
+def carga_distribuida(m: ModeloSAP, padrao: str, f: int, direcao: str, qa: float, qb: float | None = None,
+                      a: float = 0.0, b: float | None = None) -> None:
+    """q em N/mm (= kN/m) na direção global ("Gravity", "X", "Y", "Z"); a, b em mm a partir do nó I."""
+    bb = m.barras[f]
+    L = float(np.linalg.norm(m.juntas[bb["j"]] - m.juntas[bb["i"]]))
+    b = L if b is None else b
+    if not 0 <= a < b <= L + 1e-6:
+        raise ValueError("trecho da carga fora da barra")
+    m.padroes[padrao].barras.append(CargaBarra(f, DIRECOES[direcao], [(a, b, qa, qa if qb is None else qb)]))
+
+
+def direcao_nome(v) -> str:
+    for k, d in DIRECOES.items():
+        if np.allclose(d, v):
+            return k
+    raise ValueError(f"direção {v} sem nome no SAP2000")
+
+
+# ---------------------------------------------------------------- seções
+
+def _ret_props(rets):
+    """rets = [(y0, y1, z0, z1)] (y = eixo 2 / altura, z = eixo 3 / largura) → A, yc, zc, I33 (em torno de z),
+    I22 (em torno de y), Z33, Z22 (plásticos)."""
+    A = sum((y1 - y0) * (z1 - z0) for y0, y1, z0, z1 in rets)
+    yc = sum((y1 - y0) * (z1 - z0) * (y0 + y1) / 2 for y0, y1, z0, z1 in rets) / A
+    zc = sum((y1 - y0) * (z1 - z0) * (z0 + z1) / 2 for y0, y1, z0, z1 in rets) / A
+    I33 = sum((z1 - z0) * ((y1 - yc) ** 3 - (y0 - yc) ** 3) / 3 for y0, y1, z0, z1 in rets)
+    I22 = sum((y1 - y0) * ((z1 - zc) ** 3 - (z0 - zc) ** 3) / 3 for y0, y1, z0, z1 in rets)
+
+    def plastico(eixo):
+        k = 0 if eixo == "y" else 2
+        lim = (min(r[k] for r in rets), max(r[k + 1] for r in rets))
+
+        def area_abaixo(c):
+            return sum(max(0.0, min(r[k + 1], c) - r[k]) * (r[3 - k] - r[2 - k] if k == 0 else r[1] - r[0])
+                       for r in rets)
+        lo, hi = lim
+        for _ in range(80):
+            c = (lo + hi) / 2
+            lo, hi = (c, hi) if area_abaixo(c) < A / 2 else (lo, c)
+        c = (lo + hi) / 2
+        Z = 0.0
+        for r in rets:
+            a0, a1 = r[k], r[k + 1]
+            w = r[3] - r[2] if k == 0 else r[1] - r[0]
+            for s0, s1 in ((a0, min(a1, c)), (max(a0, c), a1)):
+                if s1 > s0:
+                    Z += w * (s1 - s0) * abs((s0 + s1) / 2 - c)
+        return Z
+    return A, yc, zc, I33, I22, plastico("y"), plastico("z")
+
+
+def secao_parametrica(nome: str, forma: str, material: str, d: float, bf: float = 0.0, tf: float = 0.0,
+                      tw: float = 0.0) -> dict:
+    """Propriedades de seção (campos do SAP2000) a partir das dimensões, sem raios de concordância.
+    forma: "I" (d, bf, tf, tw), "C" (d, bf, tf, tw; abas para +3) ou "Pipe" (d = Ø externo, tw = parede)."""
+    s = {"SectionName": nome, "Material": material, "Shape": FORMAS[forma], "t3": d}
+    if forma == "Pipe":
+        D, t = d, tw
+        di = D - 2 * t
+        if t <= 0 or di < 0:
+            raise ValueError("tubo: parede inválida")
+        A = math.pi / 4 * (D ** 2 - di ** 2)
+        I = math.pi / 64 * (D ** 4 - di ** 4)
+        s.update(t2=D, tw=t, Area=A, I33=I, I22=I, TorsConst=2 * I, AS2=A / 2, AS3=A / 2, S33=2 * I / D, S22=2 * I / D,
+                 Z33=(D ** 3 - di ** 3) / 6, Z22=(D ** 3 - di ** 3) / 6, Cw=0.0)
+        return s
+    if min(d, bf, tf, tw) <= 0 or 2 * tf >= d or tw >= bf:
+        raise ValueError("dimensões inválidas")
+    h = d - 2 * tf
+    if forma == "I":
+        rets = [(d / 2 - tf, d / 2, -bf / 2, bf / 2), (-d / 2, -d / 2 + tf, -bf / 2, bf / 2),
+                (-h / 2, h / 2, -tw / 2, tw / 2)]
+    else:
+        rets = [(d / 2 - tf, d / 2, 0, bf), (-d / 2, -d / 2 + tf, 0, bf), (-h / 2, h / 2, 0, tw)]
+    A, _, zc, I33, I22, Z33, Z22 = _ret_props(rets)
+    J = (2 * bf * tf ** 3 + (d - tf) * tw ** 3) / 3
+    s.update(t2=bf, tf=tf, tw=tw, t2b=bf, tfb=tf, Area=A, I33=I33, I22=I22, TorsConst=J, AS2=d * tw,
+             AS3=5 / 3 * bf * tf, S33Top=2 * I33 / d, S33Bot=2 * I33 / d, Z33=Z33, Z22=Z22)
+    if forma == "I":
+        s.update(S22Left=2 * I22 / bf, S22Right=2 * I22 / bf, Cw=I22 * (d - tf) ** 2 / 4)
+    else:
+        bp, hp = bf - tw / 2, d - tf
+        s.update(S22Left=I22 / zc, S22Right=I22 / (bf - zc),
+                 Cw=tf * bp ** 3 * hp ** 2 / 12 * (3 * bp * tf + 2 * hp * tw) / (6 * bp * tf + hp * tw))
+    return s
+
+
+def secao_catalogo(perfil: str, material: str) -> dict:
+    """Seção com as propriedades tabeladas pela AISC (com raios de concordância)."""
+    p = catalogo()[perfil]
+    s = {"SectionName": perfil, "Material": material, "Shape": FORMAS[p["forma"]]}
+    if p["forma"] == "Pipe":
+        s.update(t3=p["D"], t2=p["D"], tw=p["t"], Area=p["A"], I33=p["I"], I22=p["I"], TorsConst=p["J"],
+                 AS2=p["A"] / 2, AS3=p["A"] / 2, S33=p["S"], S22=p["S"], Z33=p["Z"], Z22=p["Z"], Cw=0.0)
+        return s
+    s.update(t3=p["d"], t2=p["bf"], tf=p["tf"], tw=p["tw"], t2b=p["bf"], tfb=p["tf"], Area=p["A"], I33=p["Ix"],
+             I22=p["Iy"], TorsConst=p["J"], AS2=p["d"] * p["tw"], AS3=5 / 3 * p["bf"] * p["tf"], S33Top=p["Sx"],
+             S33Bot=p["Sx"], Z33=p["Zx"], Z22=p["Zy"], Cw=p["Cw"])
+    if p["forma"] == "C":
+        s.update(S22Left=p["Iy"] / p["x"], S22Right=p["Iy"] / (p["bf"] - p["x"]))
+    else:
+        s.update(S22Left=p["Sy"], S22Right=p["Sy"])
+    return s
+
+
+# ---------------------------------------------------------------- validação
+
+def validar(m: ModeloSAP) -> list[str]:
+    """Erros que impedem a análise (lista vazia = pode rodar)."""
+    err = []
+    if not m.barras:
+        err.append("modelo sem barras")
+    if not m.restricoes:
+        err.append("nenhum apoio definido")
+    for f, b in m.barras.items():
+        if b.get("secao") not in m.secoes:
+            err.append(f"barra {f}: seção '{b.get('secao')}' não definida")
+        if b["i"] not in m.juntas or b["j"] not in m.juntas:
+            err.append(f"barra {f}: nó inexistente")
+        elif np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]]) < 1e-6:
+            err.append(f"barra {f}: comprimento nulo")
+    for nm, s in m.secoes.items():
+        if s.get("Material") not in m.materiais:
+            err.append(f"seção {nm}: material '{s.get('Material')}' não definido")
+    for nm, mt in m.materiais.items():
+        if "Fy" not in mt:
+            err.append(f"material {nm}: sem Fy")
+    usados = set(m.barras)
+    ligados = {b[k] for b in m.barras.values() for k in ("i", "j")}
+    for j in m.restricoes:
+        if j not in ligados:
+            err.append(f"apoio no nó {j}, que não tem barra")
+    for p in m.padroes.values():
+        for j, _ in p.nos:
+            if j not in m.juntas:
+                err.append(f"padrão {p.nome}: carga no nó inexistente {j}")
+        for c in p.barras:
+            if c.barra not in usados:
+                err.append(f"padrão {p.nome}: carga na barra inexistente {c.barra}")
+    for c, d in m.combos.items():
+        for caso, _ in d["casos"]:
+            if caso not in m.padroes and caso not in m.combos:
+                err.append(f"combinação {c}: caso '{caso}' não existe")
+    if not m.padroes:
+        err.append("nenhum padrão de carga")
+    return err
+
+
+# ---------------------------------------------------------------- gravação .$2k
+
+def _v(x) -> str:
+    if isinstance(x, bool):
+        return "Yes" if x else "No"
+    if isinstance(x, (int, np.integer)):
+        return str(int(x))
+    if isinstance(x, (float, np.floating)):
+        return f"{float(x):.10g}"
+    s = str(x)
+    return f'"{s}"' if (" " in s or not s) else s
+
+
+def _linha(**kw) -> str:
+    return "   " + "   ".join(f"{k}={_v(v)}" for k, v in kw.items())
+
+
+def escrever_s2k(m: ModeloSAP, caminho: str | Path) -> Path:
+    """Grava o modelo no formato de texto do SAP2000 (N, mm). ler_sap() do arquivo devolve o mesmo modelo."""
+    T: list[tuple[str, list[str]]] = []
+
+    def tab(nome, linhas):
+        if linhas:
+            T.append((nome, linhas))
+
+    tab("PROGRAM CONTROL", [_linha(ProgramName="SAP2000", Version="24.0.0", CurrUnits="N, mm, C",
+                                   SteelCode="AISC 360-16")])
+    tab("JOINT COORDINATES", [_linha(Joint=j, CoordSys="GLOBAL", CoordType="Cartesian", XorR=p[0], Y=p[1], Z=p[2])
+                              for j, p in sorted(m.juntas.items())])
+    tab("JOINT RESTRAINT ASSIGNMENTS", [_linha(Joint=j, **dict(zip(("U1", "U2", "U3", "R1", "R2", "R3"), r)))
+                                        for j, r in sorted(m.restricoes.items()) if any(r)])
+    tab("MATERIAL PROPERTIES 01 - GENERAL", [_linha(Material=k, Type="Steel", SymType="Isotropic")
+                                             for k in m.materiais])
+    tab("MATERIAL PROPERTIES 02 - BASIC MECHANICAL PROPERTIES",
+        [_linha(Material=k, UnitWeight=d.get("gama", 0.0), UnitMass=d.get("gama", 0.0) / 9806.65, E1=d["E"],
+                G12=d["E"] / (2 * (1 + d["nu"])), U12=d["nu"], A1=1.17e-5) for k, d in m.materiais.items()])
+    tab("MATERIAL PROPERTIES 03A - STEEL DATA",
+        [_linha(Material=k, Fy=d["Fy"], Fu=d["Fu"], EffFy=1.1 * d["Fy"], EffFu=1.1 * d["Fu"])
+         for k, d in m.materiais.items() if "Fy" in d])
+    tab("FRAME SECTION PROPERTIES 01 - GENERAL", [_linha(**s) for s in m.secoes.values()])
+    tab("CONNECTIVITY - FRAME", [_linha(Frame=f, JointI=b["i"], JointJ=b["j"], IsCurved=False)
+                                 for f, b in sorted(m.barras.items())])
+    tab("FRAME SECTION ASSIGNMENTS", [_linha(Frame=f, AutoSelect="N.A.", AnalSect=b["secao"], MatProp="Default")
+                                      for f, b in sorted(m.barras.items())])
+    tab("FRAME RELEASE ASSIGNMENTS 1 - GENERAL",
+        [_linha(Frame=f, **{k: k in b["rel_i"] for k in REL_I}, **{k: k in b["rel_j"] for k in REL_J})
+         for f, b in sorted(m.barras.items()) if b["rel_i"] or b["rel_j"]])
+    tab("FRAME INSERTION POINT ASSIGNMENTS",
+        [_linha(Frame=f, CardinalPt=b["cardinal"], Mirror2=False, Mirror3=False, StiffTransform=True, Transform=True)
+         for f, b in sorted(m.barras.items()) if b.get("cardinal", 10) != 10])
+    tab("GROUPS 1 - DEFINITIONS", [_linha(GroupName=g, Selection=True) for g in m.grupos])
+    tab("GROUPS 2 - ASSIGNMENTS", [_linha(GroupName=g, ObjectType="Frame", ObjectLabel=f)
+                                   for g, fs in m.grupos.items() for f in fs])
+    tab("LOAD PATTERN DEFINITIONS", [_linha(LoadPat=p.nome, DesignType="Dead" if p.peso_proprio else "Other",
+                                            SelfWtMult=p.peso_proprio) for p in m.padroes.values()])
+    tab("LOAD CASE DEFINITIONS", [_linha(Case=p.nome, Type="LinStatic", InitialCond="Zero", DesTypeOpt="Prog Det",
+                                         DesignType="Dead" if p.peso_proprio else "Other", RunCase=True)
+                                  for p in m.padroes.values()])
+    tab("CASE - STATIC 1 - LOAD ASSIGNMENTS", [_linha(Case=p.nome, LoadType="Load pattern", LoadName=p.nome,
+                                                      LoadSF=1.0) for p in m.padroes.values()])
+    tab("JOINT LOADS - FORCE", [_linha(Joint=j, LoadPat=p.nome, CoordSys="GLOBAL",
+                                       **dict(zip(("F1", "F2", "F3", "M1", "M2", "M3"), map(float, F))))
+                                for p in m.padroes.values() for j, F in p.nos])
+    dist = []
+    for p in m.padroes.values():
+        for c in p.barras:
+            b = m.barras[c.barra]
+            L = float(np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]]))
+            for a, bb, qa, qb in c.trechos:
+                dist.append(_linha(Frame=c.barra, LoadPat=p.nome, CoordSys="GLOBAL", Type="Force",
+                                   Dir=direcao_nome(c.direcao), DistType="AbsDist", RelDistA=a / L, RelDistB=bb / L,
+                                   AbsDistA=float(a), AbsDistB=float(bb), FOverLA=float(qa), FOverLB=float(qb)))
+    tab("FRAME LOADS - DISTRIBUTED", dist)
+    comb = []
+    for c, d in m.combos.items():
+        for k, (caso, fc) in enumerate(d["casos"]):
+            extra = {"ComboType": d.get("tipo") or "Linear Add", "AutoDesign": False} if k == 0 else {}
+            if k == 0 and d.get("aco"):
+                extra["SteelDesign"] = d["aco"]
+            comb.append(_linha(ComboName=c, **extra, CaseType="Linear Static", CaseName=caso, ScaleFactor=fc))
+    tab("COMBINATION DEFINITIONS", comb)
+    tab("PREFERENCES - STEEL DESIGN - AISC 360-16", [_linha(**m.preferencias_aco)] if m.preferencias_aco else [])
+
+    caminho = Path(caminho)
+    txt = [f"File {caminho.name} gravado pelo opensees-interface (N, mm)", ""]
+    for nome, linhas in T:
+        txt += [f'TABLE:  "{nome}"', *linhas, ""]
+    txt.append("END TABLE DATA")
+    caminho.write_text("\n".join(txt) + "\n", encoding="utf-8")
+    m.arquivo = str(caminho)
+    return caminho

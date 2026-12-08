@@ -1,0 +1,122 @@
+"""Modelador: modelo feito na interface (sem linha de comando) → .$2k → leitura igual → análise e AISC."""
+import numpy as np
+import pytest
+
+from nucleo import modelador as M
+from nucleo.conversor_sap import ler_sap
+from nucleo.projeto import Projeto
+from testes.test_projeto import S2K
+
+
+def _iguais(a, b):
+    assert a.juntas.keys() == b.juntas.keys()
+    for j in a.juntas:
+        assert np.allclose(a.juntas[j], b.juntas[j])
+    assert a.restricoes == b.restricoes
+    assert a.barras == b.barras
+    assert a.secoes.keys() == b.secoes.keys()
+    for s in a.secoes:
+        for k, v in a.secoes[s].items():
+            assert b.secoes[s][k] == pytest.approx(v) if isinstance(v, float) else b.secoes[s][k] == v, (s, k)
+    for k in a.materiais:
+        assert b.materiais[k] == pytest.approx(a.materiais[k])
+    assert a.padroes.keys() == b.padroes.keys()
+    for p in a.padroes:
+        pa, pb = a.padroes[p], b.padroes[p]
+        assert pa.peso_proprio == pb.peso_proprio
+        assert [(j, list(F)) for j, F in pa.nos] == [(j, list(F)) for j, F in pb.nos]
+        assert [(c.barra, list(c.direcao), c.trechos) for c in pa.barras] == \
+               [(c.barra, list(c.direcao), [tuple(t) for t in c.trechos]) for c in pb.barras]
+    assert a.combos == b.combos
+    assert a.grupos == b.grupos
+    assert a.preferencias_aco == b.preferencias_aco
+
+
+def test_ida_e_volta_do_s2k_do_sap(tmp_path):
+    arq = tmp_path / "portico.$2k"
+    arq.write_text(S2K, encoding="utf-8")
+    a = ler_sap(arq)
+    b = ler_sap(M.escrever_s2k(a, tmp_path / "copia.$2k"))
+    _iguais(a, b)
+
+
+def _portico():
+    m = M.novo_modelo()
+    m.secoes["W150X29.8"] = M.secao_catalogo("W150X29.8", "A36")
+    m.secoes["U"] = M.secao_parametrica("U", "C", "A36", 152, 48.8, 8.7, 5.1)
+    m.secoes["Tubo"] = M.secao_parametrica("Tubo", "Pipe", "A36", 114.3, tw=6.02)
+    n = [M.adicionar_no(m, *p) for p in [(0, 0, 0), (0, 0, 3000), (4000, 0, 3000), (4000, 0, 0)]]
+    f1 = M.adicionar_barra(m, n[0], n[1], "Tubo")
+    f2 = M.adicionar_barra(m, n[1], n[2], "W150X29.8")
+    f3 = M.adicionar_barra(m, n[2], n[3], "U")
+    M.definir_apoio(m, n[0], M.APOIOS["Engaste"])
+    M.definir_apoio(m, n[3], M.APOIOS["Rótula (fixo)"])
+    M.definir_rotulas(m, f2, fim=("M2J", "M3J"))
+    m.padroes["LIVE"] = M.Padrao("LIVE")
+    M.carga_distribuida(m, "LIVE", f2, "Gravity", 2.0)                 # 2 kN/m
+    M.carga_distribuida(m, "LIVE", f2, "X", 0.5, 1.0, 1000, 3000)
+    M.carga_nodal(m, "LIVE", n[1], [3000, 0, 0, 0, 0, 0])
+    m.combos["C1"] = {"tipo": "Linear Add", "aco": "Strength", "casos": [("DEAD", 1.0), ("LIVE", 1.0)]}
+    m.grupos["Pilares"] = [f1, f3]
+    return m, f2
+
+
+def test_modelo_novo_ida_e_volta_e_validacao(tmp_path):
+    m, _ = _portico()
+    assert M.validar(m) == []
+    _iguais(m, ler_sap(M.escrever_s2k(m, tmp_path / "novo.$2k")))
+    m.restricoes.clear()
+    assert "nenhum apoio definido" in M.validar(m)
+
+
+def test_adicionar_no_reaproveita_posicao():
+    m = M.novo_modelo()
+    assert M.adicionar_no(m, 0, 0, 0) == M.adicionar_no(m, 0.2, 0, 0) == 1
+    assert M.adicionar_no(m, 10, 0, 0) == 2
+
+
+@pytest.mark.parametrize("perfil", ["W150X29.8", "W310X38.7", "C150X12.2"])
+def test_parametrica_perto_do_catalogo(perfil):
+    """Sem raios de concordância a seção fica um pouco menor que a tabelada — diferença pequena."""
+    c = M.catalogo()[perfil]
+    s = M.secao_parametrica("x", c["forma"], "A36", c["d"], c["bf"], c["tf"], c["tw"])
+    assert s["Area"] == pytest.approx(c["A"], rel=0.05)
+    assert s["I33"] == pytest.approx(c["Ix"], rel=0.05)
+    assert s["Z33"] == pytest.approx(c["Zx"], rel=0.05)
+    if c["forma"] == "I":            # U americano tem aba cônica (tf = média): eixo fraco não compara com aba reta
+        assert s["I22"] == pytest.approx(c["Iy"], rel=0.08)
+        assert s["Z22"] == pytest.approx(c["Zy"], rel=0.08)
+
+
+def test_tubo_parametrico_bate_com_formula():
+    s = M.secao_parametrica("t", "Pipe", "A36", 100, tw=10)
+    assert s["Area"] == pytest.approx(np.pi / 4 * (100 ** 2 - 80 ** 2))
+    assert s["Z33"] == pytest.approx((100 ** 3 - 80 ** 3) / 6)
+
+
+def test_dividir_barra_reparte_carga():
+    m, f2 = _portico()
+    novas = M.dividir_barra(m, f2, 4)
+    assert len(novas) == 4 and m.barras[novas[-1]]["rel_j"] == ("M2J", "M3J") and m.barras[f2]["rel_j"] == ()
+    tot = 0.0
+    for c in m.padroes["LIVE"].barras:
+        for a, b, qa, qb in c.trechos:
+            if np.allclose(c.direcao, [1, 0, 0]):
+                tot += (b - a) * (qa + qb) / 2
+    assert tot == pytest.approx(2000 * 0.75)                           # resultante da carga trapezoidal em X
+
+
+def test_modelo_novo_roda_e_verifica(tmp_path):
+    m, _ = _portico()
+    p = Projeto.novo(tmp_path)
+    p.sap = m
+    p.salvar(tmp_path / "portico novo.$2k")
+    p2 = Projeto.abrir(tmp_path / "portico novo.$2k", tmp_path / "trab")
+    rod = p2.rodar("C1", "1a", "interno")
+    reac = p2.reacoes(rod)
+    soma_z = sum(r["F3"] for r in reac)
+    peso = sum(m.materiais["A36"]["gama"] * m.secoes[b["secao"]]["Area"] *
+               np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]]) for b in m.barras.values())
+    assert soma_z * 1e3 == pytest.approx(peso + 2.0 * 4000, rel=1e-3)   # reações em kN
+    aisc = p2.verificar_aisc("1a", motor="interno")
+    assert set(aisc) == set(m.barras) and all(0 < r["razao"] < 5 for r in aisc.values())

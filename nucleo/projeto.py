@@ -70,6 +70,27 @@ class Projeto:
         pasta = Path(pasta_trabalho) if pasta_trabalho else arquivo.parent / f"{arquivo.stem} - opensees"
         return cls(arquivo, pasta, ler_sap(arquivo))
 
+    @classmethod
+    def novo(cls, pasta_trabalho: str | Path | None = None) -> "Projeto":
+        from .modelador import novo_modelo
+        pasta = Path(pasta_trabalho) if pasta_trabalho else Path.home() / "Documents" / "opensees-interface"
+        return cls(pasta / "sem título.$2k", pasta, novo_modelo())
+
+    def salvar(self, arquivo: str | Path | None = None) -> Path:
+        from .modelador import escrever_s2k
+        if arquivo:
+            arquivo = Path(arquivo)
+            if arquivo != self.arquivo:
+                self.pasta_trabalho = arquivo.parent / f"{arquivo.stem} - opensees"
+            self.arquivo = arquivo
+        self.arquivo.parent.mkdir(parents=True, exist_ok=True)
+        return escrever_s2k(self.sap, self.arquivo)
+
+    def atualizar(self):
+        """Depois de editar o modelo: descarta malhas e resultados (ficaram velhos)."""
+        self._malhas.clear()
+        self.rodadas.clear()
+
     # ---- modelo ------------------------------------------------------------------------------------------------
     @property
     def combos(self) -> list[str]:
