@@ -19,7 +19,9 @@ FORMAS = {"I": "I/Wide Flange", "C": "Channel", "Pipe": "Pipe"}
 REL_I = ("PI", "V2I", "V3I", "TI", "M2I", "M3I")
 REL_J = ("PJ", "V2J", "V3J", "TJ", "M2J", "M3J")
 APOIOS = {"Livre": (False,) * 6, "Engaste": (True,) * 6, "Rótula (fixo)": (True, True, True, False, False, False),
+          "Garfo (U1 U2 U3 R1)": (True, True, True, True, False, False),
           "Rolete Z": (False, False, True, False, False, False)}
+INSERCAO = {"Centroide": 10, "Topo (meio)": 8, "Base (meio)": 2}
 MATERIAIS_PADRAO = {
     "A36": dict(E=200000.0, nu=0.3, gama=7.849e-5, Fy=250.0, Fu=400.0),
     "A572Gr50": dict(E=200000.0, nu=0.3, gama=7.849e-5, Fy=345.0, Fu=450.0),

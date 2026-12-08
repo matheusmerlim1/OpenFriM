@@ -73,6 +73,8 @@ class Janela(QMainWindow):
         self._sem_camera = True
         self._camera = "iso"
         self._lim_camera = None
+        self.desenhando = False
+        self._ponto_ini = None
 
         self.vista = QtInteractor(self, off_screen=fora_da_tela)
         self.setCentralWidget(self.vista.interactor)
@@ -80,6 +82,8 @@ class Janela(QMainWindow):
         if self.vista.iren is not None:                     # fora da tela (testes) não há interator
             self.vista.enable_element_picking(callback=self._clicou, mode="cell", show=False, show_message=False,
                                               left_clicking=True)
+            self.vista.iren.interactor.AddObserver("LeftButtonPressEvent", self._clique_tela, 10.0)
+            self.vista.iren.interactor.AddObserver("RightButtonPressEvent", self._fim_sequencia, 10.0)
         self._menus()
         self._barra_ferramentas()
         self._paineis()
@@ -115,9 +119,13 @@ class Janela(QMainWindow):
         self._acao(m, "Print da janela…", self.print_janela, "F12")
         self._acao(m, "Imagem da vista 3D (alta resolução)…", lambda: self.salvar_figura(perguntar=True), "Ctrl+P")
         self._acao(m, "Gerar memória (.docx)…", self.gerar_memoria)
-        m = mb.addMenu("&Vista")
+        self.menu_vista = mb.addMenu("&Vista")
         for nome, cam in CAMERAS.items():
-            self._acao(m, nome, lambda c=cam: self.camera(c))
+            self._acao(self.menu_vista, nome, lambda c=cam: self.camera(c))
+        self.menu_vista.addSeparator()
+        self.ac_max = self._acao(self.menu_vista, "Maximizar a vista 3D (recolher painéis)", self.maximizar_vista, "F11")
+        self.ac_max.setCheckable(True)
+        self.menu_vista.addSeparator()
 
     def _barra_ferramentas(self):
         from PySide6.QtWidgets import QStyle
@@ -153,6 +161,26 @@ class Janela(QMainWindow):
         for nome, cam in CAMERAS.items():
             self._acao(tb, nome, lambda c=cam: self.camera(c))
         tb.addSeparator()
+        self.ac_desenhar = self._acao(tb, "Desenhar barra (clique)", self.alternar_desenho, "D")
+        self.ac_desenhar.setCheckable(True)
+        tb.addWidget(QLabel(" plano Z = "))
+        self.sp_plano = QDoubleSpinBox()
+        self.sp_plano.setRange(-1e6, 1e6)
+        self.sp_plano.setDecimals(0)
+        self.sp_plano.setSuffix(" mm")
+        self.sp_plano.setToolTip("Clique fora de um nó: o ponto cai neste plano horizontal, arredondado na grade")
+        tb.addWidget(self.sp_plano)
+        tb.addWidget(QLabel(" grade "))
+        self.sp_grade = QDoubleSpinBox()
+        self.sp_grade.setRange(1, 1e5)
+        self.sp_grade.setDecimals(0)
+        self.sp_grade.setValue(100)
+        self.sp_grade.setSuffix(" mm")
+        tb.addWidget(self.sp_grade)
+        tb.addSeparator()
+        self.ac_max_tb = tb.addAction("Maximizar vista")
+        self.ac_max_tb.setCheckable(True)
+        self.ac_max_tb.toggled.connect(lambda v: self.maximizar_vista(v))
         self._acao(tb, "Print da janela", self.print_janela)
         self.cb_combo.currentIndexChanged.connect(lambda _: self._rodada_mudou())
         self.cb_analise.currentIndexChanged.connect(lambda _: self._rodada_mudou())
@@ -230,6 +258,8 @@ class Janela(QMainWindow):
 
     def _dock(self, titulo, w, area):
         d = QDockWidget(titulo, self)
+        if hasattr(self, "menu_vista"):
+            self.menu_vista.addAction(d.toggleViewAction())
         d.setObjectName(titulo)
         self.__dict__.setdefault("_docks", {})[titulo] = d
         d.setWidget(w)
@@ -771,7 +801,110 @@ class Janela(QMainWindow):
         return pv.PolyData(np.asarray(pts, float), lines=linhas)
 
     # ---- seleção -----------------------------------------------------------------------------------------------
+    # ---- painéis e desenho por clique -------------------------------------------------------------------------
+    def maximizar_vista(self, sim=None):
+        """Recolhe / mostra os painéis (Exibição, Modelo, Barra selecionada, Mensagens)."""
+        sim = (not getattr(self, "_maximizada", False)) if sim is None else bool(sim)
+        self._maximizada = sim
+        if sim:
+            self._docks_visiveis = [d for d in self._docks.values() if d.isVisible()]
+            for d in self._docks.values():
+                d.hide()
+        else:
+            for d in getattr(self, "_docks_visiveis", None) or self._docks.values():
+                d.show()
+        for a in (self.ac_max, self.ac_max_tb):
+            a.blockSignals(True)
+            a.setChecked(sim)
+            a.blockSignals(False)
+
+    def alternar_desenho(self, sim=None):
+        if not self.proj:
+            self._carregar(Projeto.novo())
+        self.desenhando = (not self.desenhando) if sim is None else bool(sim)
+        self.ac_desenhar.setChecked(self.desenhando)
+        self._ponto_ini = None
+        if self.desenhando:
+            sec = self.editor.cb_secao_nova.currentText()
+            self.log(f"Desenhar barra: clique no início e no fim (perfil {sec}; troque na aba Barras). Perto de um nó "
+                     f"o clique gruda nele; fora, cai no plano Z = {self.sp_plano.value():.0f} mm, grade de "
+                     f"{self.sp_grade.value():.0f} mm. Botão direito ou Esc termina a sequência; D sai do modo.")
+        self.desenhar()
+
+    def ponto_da_tela(self, x, y, tol_px=12.0):
+        """Clique (pixels da vista, origem embaixo à esquerda) → (nó existente, xyz) ou (None, ponto no plano)."""
+        ren = self.vista.renderer
+        m = self.proj.sap
+        melhor, dmin = None, tol_px
+        for j, p in m.juntas.items():
+            ren.SetWorldPoint(*p, 1.0)
+            ren.WorldToDisplay()
+            dx, dy, _ = ren.GetDisplayPoint()
+            d = float(np.hypot(dx - x, dy - y))
+            if d < dmin:
+                melhor, dmin = j, d
+        if melhor is not None:
+            return melhor, m.juntas[melhor]
+        raio = []
+        for z in (0.0, 1.0):
+            ren.SetDisplayPoint(x, y, z)
+            ren.DisplayToWorld()
+            w = ren.GetWorldPoint()
+            raio.append(np.array(w[:3]) / w[3])
+        a, b = raio
+        zp = self.sp_plano.value()
+        if abs(b[2] - a[2]) < 1e-9:                         # olhando paralelo ao plano: não dá para achar o ponto
+            return None, None
+        s = (zp - a[2]) / (b[2] - a[2])
+        p = a + s * (b - a)
+        g = self.sp_grade.value()
+        p[:2] = np.round(p[:2] / g) * g
+        p[2] = zp
+        return None, p
+
+    def clique_desenho(self, x, y):
+        """Um clique no modo desenho: o 1º marca o início; cada clique seguinte cria uma barra até o ponto clicado."""
+        from nucleo.modelador import adicionar_barra, adicionar_no, catalogo, secao_catalogo
+        j, p = self.ponto_da_tela(x, y)
+        if p is None:
+            return None
+        m = self.proj.sap
+        if j is None:
+            j = adicionar_no(m, *p)
+        nova = None
+        if self._ponto_ini is not None and self._ponto_ini != j:
+            sec = self.editor.cb_secao_nova.currentText().strip()
+            if sec not in m.secoes:
+                if sec not in catalogo():
+                    QMessageBox.warning(self, "Perfil", f"Escolha um perfil válido na aba Barras ({sec}).")
+                    return None
+                m.secoes[sec] = secao_catalogo(sec, "A36" if "A36" in m.materiais else next(iter(m.materiais)))
+            nova = adicionar_barra(m, self._ponto_ini, j, sec)
+            self.log(f"Barra {nova}: nós {self._ponto_ini} > {j} ({sec})")
+        self._ponto_ini = j
+        self.editor.recarregar()
+        self._modelo_mudou()
+        return nova
+
+    def _clique_tela(self, obj, ev):
+        if self.desenhando and self.proj:
+            x, y = obj.GetEventPosition()
+            self.clique_desenho(x, y)
+
+    def _fim_sequencia(self, obj=None, ev=None):
+        if self.desenhando:
+            self._ponto_ini = None
+            self.log("Sequência de barras terminada (clique para começar outra; D sai do modo).")
+
+    def keyPressEvent(self, ev):
+        if ev.key() == Qt.Key_Escape and self.desenhando:
+            self._fim_sequencia()
+            return
+        super().keyPressEvent(ev)
+
     def _clicou(self, cel):
+        if self.desenhando:
+            return
         if cel is None or "barra" not in cel.cell_data or not cel.n_cells:
             return
         self.selecionar(int(cel.cell_data["barra"][0]))

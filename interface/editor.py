@@ -201,8 +201,8 @@ class EditorModelo(QWidget):
     def _aba_barras(self):
         w = QWidget()
         v = QVBoxLayout(w)
-        self.t_barras = Tabela(["Barra", "Nó I", "Nó J", "Seção", "Rótula início", "Rótula fim", "L (mm)"],
-                               so_leitura=(0, 6))
+        self.t_barras = Tabela(["Barra", "Nó I", "Nó J", "Seção", "Rótula início", "Rótula fim", "Inserção",
+                                "L (mm)"], so_leitura=(0, 7))
         self.t_barras.cellChanged.connect(self._barras_editadas)
         self.t_barras.itemSelectionChanged.connect(self._barra_sel)
         v.addWidget(self.t_barras)
@@ -245,7 +245,10 @@ class EditorModelo(QWidget):
             cs = combo(secoes, b["secao"], lambda t, f=f: self._barra_campo(f, "secao", t))
             ci = combo(ROTULAS, ri, lambda t, f=f: self._barra_campo(f, "rel_i", t))
             cj = combo(ROTULAS, rj, lambda t, f=f: self._barra_campo(f, "rel_j", t))
-            linhas.append([f, b["i"], b["j"], cs, ci, cj, fmt(L, 0)])
+            ins = next((k for k, v in M.INSERCAO.items() if v == b.get("cardinal", 10)), str(b.get("cardinal")))
+            cins = combo(list(M.INSERCAO) + ([ins] if ins not in M.INSERCAO else []), ins,
+                         lambda t, f=f: self._barra_campo(f, "cardinal", t))
+            linhas.append([f, b["i"], b["j"], cs, ci, cj, cins, fmt(L, 0)])
         self.t_barras.preencher(linhas)
         atual = self.cb_secao_nova.currentText()
         self.cb_secao_nova.clear()
@@ -259,6 +262,10 @@ class EditorModelo(QWidget):
         b = self.m.barras[f]
         if campo == "secao":
             b["secao"] = valor
+        elif campo == "cardinal":
+            if valor not in M.INSERCAO:
+                return
+            b["cardinal"] = M.INSERCAO[valor]
         elif campo == "rel_i":
             M.definir_rotulas(self.m, f, tuple(x + "I" for x in ROTULAS[valor]), b["rel_j"])
         else:
@@ -477,6 +484,7 @@ class EditorModelo(QWidget):
         v.addWidget(self.t_cn)
         h = QHBoxLayout()
         h.addWidget(botao("Nova carga nodal", lambda: self._nova_linha_carga(self.t_cn)))
+        h.addWidget(botao("Colar do Excel", lambda: self.colar(self.t_cn)))
         h.addWidget(botao("Remover", lambda: self._remover_linhas(self.t_cn)))
         v.addLayout(h)
         v.addWidget(QLabel("Cargas distribuídas nas barras (Gravity = para baixo; a/b a partir do nó I; b vazio = L)"))
@@ -485,6 +493,7 @@ class EditorModelo(QWidget):
         v.addWidget(self.t_cd)
         h = QHBoxLayout()
         h.addWidget(botao("Nova carga distribuída", lambda: self._nova_linha_carga(self.t_cd)))
+        h.addWidget(botao("Colar do Excel", lambda: self.colar(self.t_cd)))
         h.addWidget(botao("Remover", lambda: self._remover_linhas(self.t_cd)))
         v.addLayout(h)
         self.abas.addTab(w, "Cargas")
@@ -553,6 +562,47 @@ class EditorModelo(QWidget):
                 return self._erro("crie uma barra antes")
             M.carga_distribuida(self.m, pad, f, "Gravity", 0.0)
         self._editou(True)
+
+    def colar(self, t, texto: str | None = None) -> int:
+        """Linhas copiadas do Excel (colunas na ordem da tabela, separadas por tabulação ou ';') → cargas novas."""
+        from PySide6.QtWidgets import QApplication
+        texto = QApplication.clipboard().text() if texto is None else texto
+        novas = []
+        try:
+            for n, ln in enumerate(l for l in texto.splitlines() if l.strip()):
+                c = [x.strip() for x in re.split(r"	|;", ln)]
+                if c[0] not in self.m.padroes:
+                    if n == 0:                                 # cabeçalho copiado junto
+                        continue
+                    raise ValueError(f"linha {n + 1}: padrão '{c[0]}' não existe (crie na tabela de padrões)")
+                if t is self.t_cn:
+                    j = int(num(c[1]))
+                    if j not in self.m.juntas:
+                        raise ValueError(f"linha {n + 1}: nó {j} não existe")
+                    F = [num(x) for x in (c[2:8] + [""] * 6)[:6]]
+                    novas.append(lambda c0=c[0], j=j, F=F: self.m.padroes[c0].nos.append(
+                        (j, np.array([v * 1e3 for v in F[:3]] + [v * 1e6 for v in F[3:]]))))
+                else:
+                    f = int(num(c[1]))
+                    if f not in self.m.barras:
+                        raise ValueError(f"linha {n + 1}: barra {f} não existe")
+                    d = c[2] if c[2] in DIRS else "Gravity"
+                    qa = num(c[3])
+                    qb = num(c[4]) if len(c) > 4 and c[4] else qa
+                    a = num(c[5]) if len(c) > 5 and c[5] else 0.0
+                    b = num(c[6]) if len(c) > 6 and c[6] else None
+                    novas.append(lambda c0=c[0], f=f, d=d, qa=qa, qb=qb, a=a, b=b:
+                                 M.carga_distribuida(self.m, c0, f, d, qa, qb, a, b))
+        except Exception as e:  # noqa: BLE001
+            self._erro(e)
+            return 0
+        try:
+            for fn in novas:
+                fn()
+        except Exception as e:  # noqa: BLE001
+            self._erro(e)
+        self._editou(True)
+        return len(novas)
 
     def _remover_linhas(self, t):
         for i in reversed(t.linhas_selecionadas()):
