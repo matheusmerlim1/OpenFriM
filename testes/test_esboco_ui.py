@@ -42,7 +42,7 @@ def test_portico_por_cliques_e_membro(janela):
     e.entrar(plano="Plano XZ (Y = 0)")
     assert e.ativo and not j._docks["Modelo"].isVisibleTo(j)
     assert not j.ac_direita.isChecked()                                      # painel direito escondido no esboço
-    assert j.pilha.currentWidget() is e.pe and j.canto.modo == "esboco"
+    assert j.pilha.currentWidget() is e.area_pe and j.canto.modo == "esboco"
     cam = j.vista.camera
     assert np.allclose(np.cross(np.subtract(cam.position, cam.focal_point), [0, -1, 0]), 0, atol=1e-6)  # normal a XZ
     e.pe.sp_grade.setValue(500)
@@ -60,39 +60,54 @@ def test_portico_por_cliques_e_membro(janela):
     e.pe.sp_comp.setValue(6000)
     e.pe.sp_ang.setValue(0)
     e.inserir_digitado()                                                     # início = (u0, v0) do painel
-    assert np.allclose(ls[3]["a"], [0, 0, 1500]) and np.allclose(ls[3]["b"], [6000, 0, 1500])
-    # encaixe na interseção (travessa × montante desenhado agora)
+    ls = j.proj.sap.esboco["linhas"]
+
+    def tem(a, b):
+        return any((np.allclose(ln["a"], a) and np.allclose(ln["b"], b)) or
+                   (np.allclose(ln["a"], b) and np.allclose(ln["b"], a)) for ln in j.proj.sap.esboco["linhas"])
+    assert tem([0, 0, 1500], [6000, 0, 1500])
+    # ligação: a travessa começa e termina no meio dos pilares → os pilares foram divididos ali
+    assert tem([0, 0, 0], [0, 0, 1500]) and tem([0, 0, 1500], [0, 0, 3000])
+    assert tem([6000, 0, 3000], [6000, 0, 1500]) and tem([6000, 0, 1500], [6000, 0, 0]) and len(ls) == 6
+    # montante saindo do meio da viga (encaixe "meio"), ponta livre na grade
     e.fim_cadeia()
     e.usar("linha")
-    e.clique(*_tela(j, (3000, 0, 3000)))                                     # meio da viga
-    e.clique(*_tela(j, (3004, 0, 1497)))                                     # na travessa (sobre a linha)
-    assert np.allclose(ls[4]["a"], [3000, 0, 3000]) and np.allclose(ls[4]["b"], [3000, 0, 1500])
-    # cota inteligente: montante passa a 1000 mm
-    assert e.cotar(4, 1000.0)
-    assert np.allclose(ls[4]["b"], [3000, 0, 2000])
-    # selecionar + apagar
+    e.clique(*_tela(j, (3000, 0, 3000)))
+    e.clique(*_tela(j, (3004, 0, 2010)))
+    ls = j.proj.sap.esboco["linhas"]
+    k = next(i for i, ln in enumerate(ls) if np.allclose(ln["a"], [3000, 0, 3000]) and ln["b"][0] == 3000)
+    assert np.allclose(ls[k]["b"], [3000, 0, 2000]) and tem([0, 0, 3000], [3000, 0, 3000])   # viga dividida
+    # cota inteligente: montante passa a 800 mm
+    assert e.cotar(k, 800.0)
+    assert np.allclose(ls[k]["b"], [3000, 0, 2200])
+    # selecionar + Esc tira a seleção + apagar
+    e.fim_cadeia()
     e.usar("selecionar")
-    e.clique(*_tela(j, (3000, 0, 2500)))
-    assert e.sel == [4]
-    assert e.apagar_selecionadas() == 1 and len(j.proj.sap.esboco["linhas"]) == 4
+    e.clique(*_tela(j, (3000, 0, 2600)))
+    assert e.sel == [k]
+    e.limpar_selecao()
+    assert e.sel == []
+    e.clique(*_tela(j, (3000, 0, 2600)))
+    assert e.apagar_selecionadas() == 1 and len(j.proj.sap.esboco["linhas"]) == 7
     e.sair(True)
     assert not e.ativo and j.ac_direita.isChecked() and j.canto.modo is None
-    assert len(j.proj.sap.esboco["linhas"]) == 4 and not j.proj.sap.barras
-    # Membro estrutural: pilares e viga W250, travessa W150
+    assert len(j.proj.sap.esboco["linhas"]) == 7 and not j.proj.sap.barras
+    # Membro estrutural: pilares e viga W250 (clique na vista), travessa W150
     e.abrir_membro("W250X32.7")
-    assert j.pilha.currentWidget() is e.pmb
-    for p in [(0, 0, 700), (3000, 0, 3000), (6000, 0, 700)]:
+    assert j.pilha.currentWidget() is e.area_pmb
+    assert (e.pmb.cb_norma.currentText(), e.pmb.cb_tipo.currentText()) == ("AISC", "W")   # grupos do SOLIDWORKS
+    for p in [(0, 0, 700), (0, 0, 2300), (1500, 0, 3000), (4500, 0, 3000), (6000, 0, 700), (6000, 0, 2300)]:
         j._clique_tela(type("C", (), {"GetEventPosition": lambda s, q=_tela(j, p): q})(), None)
-    assert len(e.sel) == 3
+    assert len(e.sel) == 6
     r = e.aplicar_membro()
-    assert len(r["novas"]) == 3 and not e.membro
+    assert len(r["novas"]) == 6 and not e.membro
     e.abrir_membro("W150X22.5")
     e._membro_sel([k for k, ln in enumerate(j.proj.sap.esboco["linhas"]) if not ln["perfil"]])
     e.aplicar_membro()
     m = j.proj.sap
-    assert len(m.barras) == 6                                                # travessa partiu os 2 pilares
+    assert len(m.barras) == 7
     assert sorted({b["secao"] for b in m.barras.values()}) == ["W150X22.5", "W250X32.7"]
-    # trocar o perfil da viga depois
+    # trocar o perfil de meia viga depois
     viga = next(k for k, ln in enumerate(m.esboco["linhas"]) if ln["a"][2] == 3000 == ln["b"][2])
     e.abrir_membro("W310X38.7")
     e._membro_sel([viga])
@@ -131,3 +146,97 @@ def test_painel_modelo_pode_ficar_estreito(app):
     """Regressão (08/dez): a aba Combinações travava o painel da direita em ~700 px."""
     from interface.editor import EditorModelo
     assert EditorModelo().minimumSizeHint().width() < 300
+
+
+def test_painel_esboco_nao_invade_mensagens(janela):
+    """Regressão (08/dez, exe na tela): o painel do esboço era mais alto que o dock e invadia o de Mensagens."""
+    j = janela
+    assert j.pilha.minimumSizeHint().height() < 300
+    j.esb.entrar()
+    assert not j._docks["Mensagens"].isVisibleTo(j)
+    j.esb.sair(True)
+    assert j._docks["Mensagens"].isVisibleTo(j)
+
+
+def test_paineis_cabem_no_dock_estreito():
+    """Regressão (08/dez, exe na tela): o painel do esboço era mais largo que o dock (cortava ✓ ✗ e botões).
+    Medido num processo com a plataforma do Windows e o estilo do programa (fora da tela as fontes mudam)."""
+    import subprocess
+    import sys
+    from pathlib import Path
+    if sys.platform != "win32":
+        pytest.skip("medida com as fontes do Windows")
+    cod = ("from PySide6.QtWidgets import QApplication; a = QApplication([]);"
+           "from interface.app import aplicar_estilo; aplicar_estilo(a);"
+           "from interface.esboco_ui import PainelEsboco, PainelMembro;"
+           "print(PainelEsboco().minimumSizeHint().width(), PainelMembro().minimumSizeHint().width())")
+    env = {k: v for k, v in os.environ.items() if k != "QT_QPA_PLATFORM"}
+    r = subprocess.run([sys.executable, "-c", cod], capture_output=True, text=True, env=env,
+                       cwd=Path(__file__).resolve().parents[1], timeout=120)
+    w1, w2 = map(int, r.stdout.split()[-2:])
+    assert w1 <= 330 and w2 <= 330, (w1, w2)
+
+
+def test_selecionar_barras_do_modelo_no_esboco(janela):
+    """Pedido (08/dez, WK-00269 aberto do SAP): no esboço, Selecionar tem de pegar as barras que já existiam (viram
+    linhas com o perfil). Apagar a linha apaga as barras; ✗ desfaz tudo."""
+    from nucleo import modelador as M
+    j = janela
+    m = j.proj.sap
+    m.secoes["W250X32.7"] = M.secao_catalogo("W250X32.7", "A36")
+    n = [M.adicionar_no(m, *p) for p in ((0, 0, 0), (0, 0, 3000), (6000, 0, 3000), (6000, 0, 0))]
+    for a, b in zip(n[:-1], n[1:]):
+        M.adicionar_barra(m, a, b, "W250X32.7")
+    M.definir_apoio(m, n[0], M.APOIOS["Engaste"])
+    M.definir_apoio(m, n[3], M.APOIOS["Engaste"])
+    e = j.esb
+    e.entrar(plano="Plano XZ (Y = 0)", ferramenta="selecionar")
+    assert len(m.esboco["linhas"]) == 3 and all(ln["perfil"] == "W250X32.7" for ln in m.esboco["linhas"])
+    e.clique(*_tela(j, (3000, 0, 3000)))                              # clique na viga
+    assert len(e.sel) == 1 and m.esboco["linhas"][e.sel[0]]["a"][2] == 3000
+    assert e.apagar_selecionadas() == 1
+    assert len(m.barras) == 2 and len(m.esboco["linhas"]) == 2
+    e.sair(False)                                                      # ✗: a viga volta
+    assert len(m.barras) == 3 and len(m.esboco["linhas"]) == 3
+    e.entrar(plano="Plano XZ (Y = 0)", ferramenta="selecionar")        # não duplica as linhas
+    assert len(m.esboco["linhas"]) == 3
+    e.clique(*_tela(j, (0, 0, 1500)))
+    e.abrir_membro("W310X38.7")                                        # seleção vai para o Membro estrutural
+    assert len(e.sel) == 1 and len(e.aplicar_membro()["trocadas"]) == 1
+
+
+def test_arrastar_ponto_e_esc_na_vista(janela):
+    """Pedido (08/dez): clicar num ponto e arrastar (linhas ligadas e nó do modelo vão junto); Esc com o foco na
+    vista 3D tira a seleção (antes o VTK engolia a tecla)."""
+    from PySide6.QtCore import QEvent, Qt
+    from PySide6.QtGui import QKeyEvent
+    from PySide6.QtWidgets import QApplication
+    from nucleo import modelador as M
+    j = janela
+    m = j.proj.sap
+    m.secoes["W250X32.7"] = M.secao_catalogo("W250X32.7", "A36")
+    a, b = M.adicionar_no(m, 0, 0, 0), M.adicionar_no(m, 0, 0, 3000)
+    M.adicionar_barra(m, a, b, "W250X32.7")
+    e = j.esb
+    e.entrar(plano="Plano XZ (Y = 0)")
+    e.pe.sp_grade.setValue(500)
+    e.clique(*_tela(j, (0, 0, 3000)))                                  # viga saindo do topo do pilar
+    e.clique(*_tela(j, (4000, 0, 3000)))
+    e.fim_cadeia()
+    e.usar("selecionar")
+    e.clique(*_tela(j, (0, 0, 3000)))                                  # aperta no ponto do topo…
+    assert e.arrasto is not None
+    e.mover(*_tela(j, (0, 0, 3400)))                                   # …arrasta…
+    novo = e.soltar(*_tela(j, (0, 0, 3400)))                           # …e solta (grade 500 → Z 3500)
+    assert np.allclose(novo, [0, 0, 3500])
+    assert np.allclose(m.juntas[b], [0, 0, 3500])                       # o nó do pilar foi junto
+    ls = m.esboco["linhas"]
+    assert sum(np.allclose(ln[k], [0, 0, 3500]) for ln in ls for k in "ab") == 2   # pilar e viga ligados
+    # clique numa ponta sem arrastar = seleciona a linha
+    e.clique(*_tela(j, (4000, 0, 3000)))
+    e.soltar(*_tela(j, (4000, 0, 3000)))
+    assert len(e.sel) == 1
+    QApplication.sendEvent(j.vista.interactor, QKeyEvent(QEvent.KeyPress, Qt.Key_Escape, Qt.NoModifier))
+    assert e.sel == []
+    e.sair(False)                                                      # ✗ devolve o nó
+    assert np.allclose(m.juntas[b], [0, 0, 3000])

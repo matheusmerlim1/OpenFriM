@@ -226,11 +226,90 @@ def registrar_importadas(m, linhas, grupos: list[dict], membros: set[int], perfi
     return n
 
 
-def remover_linhas(m, indices) -> int:
+def ligar_ponto(m, p, tol: float = 0.5) -> int:
+    """Ligação: a ponta de uma linha nova que cai no meio de outra linha de esboço divide essa linha ali (as duas
+    passam a ter um ponto em comum, como a relação 'coincidente' do SOLIDWORKS; virando membro, as barras já saem
+    ligadas). Linha que já é membro não é dividida aqui — a barra dela é partida quando a nova vira membro."""
+    p = np.asarray(p, float)
+    ls = esboco_do_modelo(m)["linhas"]
+    n = 0
+    for k in range(len(ls)):
+        ln = ls[k]
+        if ln["perfil"] or np.linalg.norm(ln["a"] - p) <= tol or np.linalg.norm(ln["b"] - p) <= tol:
+            continue
+        if _no_segmento(p, ln["a"], ln["b"], tol):
+            ls.append({"a": p.copy(), "b": ln["b"].copy(), "plano": ln["plano"], "perfil": ""})
+            ln["b"] = p.copy()
+            n += 1
+    return n
+
+
+def mover_ponto(m, antigo, novo, tol: float = 0.5) -> dict:
+    """Arrasta um ponto do esboço: as pontas de todas as linhas ligadas nele vão junto; se houver um nó do modelo
+    ali, o nó também se move (as barras acompanham). Devolve {"pontas": n, "no": id do nó ou None}."""
+    antigo, novo = np.asarray(antigo, float), np.asarray(novo, float)
+    n = 0
+    for ln in esboco_do_modelo(m)["linhas"]:
+        for e in ("a", "b"):
+            if np.linalg.norm(ln[e] - antigo) <= tol:
+                ln[e] = novo.copy()
+                n += 1
+    no = next((j for j, q in m.juntas.items() if np.linalg.norm(q - antigo) <= tol), None)
+    if no is not None:
+        m.juntas[no] = novo.copy()
+    return {"pontas": n, "no": no}
+
+
+def barras_da_linha(m, ln, tol: float = 1.0) -> list[int]:
+    return [f for f, b in m.barras.items()
+            if _no_segmento(m.juntas[b["i"]], ln["a"], ln["b"], tol) and _no_segmento(m.juntas[b["j"]], ln["a"], ln["b"], tol)]
+
+
+def linhas_das_barras(m, tol: float = 1.0) -> int:
+    """Toda barra do modelo (aberta do SAP2000, criada na aba Barras, importada) passa a ter uma linha de esboço
+    com o perfil dela — assim dá para selecionar, trocar o perfil ou apagar pelo esboço. Devolve quantas entraram."""
+    ls = esboco_do_modelo(m)["linhas"]
+    com = [ln for ln in ls if ln["perfil"]]
+    n = 0
+    for f, b in m.barras.items():
+        a, c = m.juntas[b["i"]], m.juntas[b["j"]]
+        if np.linalg.norm(c - a) <= tol:
+            continue
+        if any(_no_segmento(a, ln["a"], ln["b"], tol) and _no_segmento(c, ln["a"], ln["b"], tol) for ln in com):
+            continue
+        sem = next((ln for ln in ls if not ln["perfil"] and _no_segmento(a, ln["a"], ln["b"], tol)
+                    and _no_segmento(c, ln["a"], ln["b"], tol)), None)
+        if sem is not None and np.linalg.norm(sem["b"] - sem["a"]) - np.linalg.norm(c - a) <= tol:
+            sem["perfil"] = b["secao"]                 # a linha sem perfil era exatamente esta barra
+            com.append(sem)
+            continue
+        ls.append({"a": a.copy(), "b": c.copy(), "plano": "Modelo", "perfil": b["secao"]})
+        com.append(ls[-1])
+        n += 1
+    return n
+
+
+def remover_linhas(m, indices, apagar_barras: bool = False, tol: float = 1.0) -> dict:
+    """Apaga linhas do esboço; com apagar_barras, também as barras que estão sobre as linhas que eram membro (e os
+    nós que ficarem soltos, sem apoio nem carga). Devolve {"linhas": n, "barras": [...]}."""
+    from .modelador import remover_barra, remover_no
     ls = esboco_do_modelo(m)["linhas"]
     fora = set(indices)
+    barras = []
+    if apagar_barras:
+        for k in sorted(fora):
+            if ls[k]["perfil"]:
+                barras += [f for f in barras_da_linha(m, ls[k], tol) if f not in barras]
+        nos = {m.barras[f][e] for f in barras for e in ("i", "j")}
+        for f in barras:
+            remover_barra(m, f)
+        usados = {b[e] for b in m.barras.values() for e in ("i", "j")}
+        carregados = {j for p in m.padroes.values() for j, _ in p.nos}
+        for j in nos - usados:
+            if j not in m.restricoes and j not in carregados:
+                remover_no(m, j)
     m.esboco["linhas"] = [ln for k, ln in enumerate(ls) if k not in fora]
-    return len(fora)
+    return {"linhas": len(fora), "barras": barras}
 
 
 # ---- .$2k ----------------------------------------------------------------------------------------------------

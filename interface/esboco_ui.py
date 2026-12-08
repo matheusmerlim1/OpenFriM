@@ -171,7 +171,8 @@ class DialogoPlano(QDialog):
         f.addRow("Nome", self.e_nome)
         v.addLayout(f)
         self.rb[0].setChecked(True)
-        bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        from interface.pt import botoes
+        bb = botoes(QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel))
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)
         v.addWidget(bb)
@@ -223,112 +224,150 @@ def _spin(minimo=-1e7, maximo=1e7, sufixo=" mm", dec=1, valor=0.0):
     s.setSuffix(sufixo)
     s.setValue(valor)
     s.setKeyboardTracking(False)
+    s.setButtonSymbols(QDoubleSpinBox.NoButtons)            # campo enxuto (como o PropertyManager do SOLIDWORKS)
+    s.setMinimumWidth(50)
+    from PySide6.QtWidgets import QSizePolicy
+    s.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)  # a largura vem do painel, não do maior valor possível
     return s
 
 
+def _grupo(titulo, layout_cls=QGridLayout):
+    g = QGroupBox(titulo)
+    lay = layout_cls(g)
+    lay.setContentsMargins(6, 4, 6, 4)
+    lay.setSpacing(4)
+    return g, lay
+
+
+def rolagem(w: QWidget) -> QWidget:
+    """Painel com rolagem: nunca empurra a altura mínima da janela nem invade o painel de baixo."""
+    from PySide6.QtWidgets import QFrame, QScrollArea
+    sa = QScrollArea()
+    sa.setWidget(w)
+    sa.setWidgetResizable(True)
+    sa.setFrameShape(QFrame.NoFrame)
+    sa.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+    return sa
+
+
 class PainelEsboco(QWidget):
-    """PropertyManager do esboço (à esquerda, como no SOLIDWORKS)."""
+    """PropertyManager do esboço (à esquerda, como no SOLIDWORKS) — compacto."""
     ok = Signal()
     cancelar = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
         v = QVBoxLayout(self)
-        v.setContentsMargins(4, 4, 4, 4)
+        v.setContentsMargins(4, 2, 4, 4)
+        v.setSpacing(4)
         h, self.lb_titulo = _cabecalho("Esboço", self.ok, self.cancelar)
         v.addLayout(h)
         self.lb_ajuda = QLabel()
         self.lb_ajuda.setWordWrap(True)
-        self.lb_ajuda.setStyleSheet("color: #555;")
+        self.lb_ajuda.setStyleSheet("color: #9aa5ad; font-size: 8pt;")
         v.addWidget(self.lb_ajuda)
 
-        g = QGroupBox("Plano do esboço")
-        gl = QGridLayout(g)
+        g, gl = _grupo("Plano e ferramenta")
         self.cb_plano = QComboBox()
-        self.bt_novo_plano = QPushButton(icone("plano", 20), "Novo plano…")
-        self.bt_normal = QPushButton(icone("normal", 20), "Normal a")
-        gl.addWidget(self.cb_plano, 0, 0, 1, 2)
-        gl.addWidget(self.bt_novo_plano, 1, 0)
-        gl.addWidget(self.bt_normal, 1, 1)
-        v.addWidget(g)
-
-        g = QGroupBox("Ferramenta")
-        gl = QHBoxLayout(g)
+        self.cb_plano.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.cb_plano.setMinimumContentsLength(8)
+        self.bt_novo_plano = QToolButton()
+        self.bt_novo_plano.setIcon(icone("plano", 22))
+        self.bt_novo_plano.setToolTip("Novo plano… (paralelo a XY/XZ/YZ numa cota, deslocado, por 3 nós)")
+        self.bt_normal = QToolButton()
+        self.bt_normal.setIcon(icone("normal", 22))
+        self.bt_normal.setToolTip("Normal a (vista de frente para o plano)")
+        gl.addWidget(self.cb_plano, 0, 0)
+        gl.addWidget(self.bt_novo_plano, 0, 1)
+        gl.addWidget(self.bt_normal, 0, 2)
+        gl.setColumnStretch(0, 1)
+        hf = QHBoxLayout()
+        hf.setSpacing(2)
         self.grupo_ferr = QButtonGroup(self)
         self.bt_ferr = {}
         for k, (chave, nome) in enumerate(FERRAMENTAS.items()):
             b = QToolButton()
-            b.setIcon(icone(chave, 28))
+            b.setIcon(icone(chave, 26))
             b.setToolTip(nome)
             b.setCheckable(True)
             b.setAutoRaise(True)
             self.grupo_ferr.addButton(b, k)
             self.bt_ferr[chave] = b
-            gl.addWidget(b)
-        gl.addStretch(1)
+            hf.addWidget(b)
+        hf.addStretch(1)
+        gl.addLayout(hf, 1, 0, 1, 3)
         v.addWidget(g)
 
-        g = QGroupBox("Parâmetros (valores exatos)")
-        f = QFormLayout(g)
+        g, gl = _grupo("Valores exatos")
         self.sp_u0, self.sp_v0 = _spin(), _spin()
-        h0 = QHBoxLayout()
-        h0.addWidget(self.sp_u0)
-        h0.addWidget(self.sp_v0)
-        self.bt_inicio = QPushButton("Começar neste ponto")
-        f.addRow("Início (u, v)", h0)
-        f.addRow("", self.bt_inicio)
+        self.bt_inicio = QToolButton()
+        self.bt_inicio.setText("▶")
+        self.bt_inicio.setToolTip("Começar a linha neste ponto (u, v)")
+        gl.addWidget(QLabel("Início u, v"), 0, 0)
+        gl.addWidget(self.sp_u0, 0, 1)
+        gl.addWidget(self.sp_v0, 0, 2)
+        gl.addWidget(self.bt_inicio, 0, 3)
         self.rb_delta = QRadioButton("Δu, Δv")
-        self.rb_polar = QRadioButton("Comprimento e ângulo")
+        self.rb_polar = QRadioButton("L, ângulo")
         self.rb_delta.setChecked(True)
-        hr = QHBoxLayout()
-        hr.addWidget(self.rb_delta)
-        hr.addWidget(self.rb_polar)
-        f.addRow(hr)
+        gl.addWidget(self.rb_delta, 1, 1)
+        gl.addWidget(self.rb_polar, 1, 2)
         self.sp_du, self.sp_dv = _spin(), _spin()
-        hd = QHBoxLayout()
-        hd.addWidget(self.sp_du)
-        hd.addWidget(self.sp_dv)
-        f.addRow("Δu, Δv", hd)
         self.sp_comp = _spin(0, 1e7)
         self.sp_ang = _spin(-360, 360, "°", 2)
-        hp = QHBoxLayout()
-        hp.addWidget(self.sp_comp)
-        hp.addWidget(self.sp_ang)
-        f.addRow("L, ângulo", hp)
-        self.bt_inserir = QPushButton("Inserir (Enter)")
-        f.addRow("", self.bt_inserir)
+        self.lb_par = QLabel("Δu, Δv")
+        gl.addWidget(self.lb_par, 2, 0)
+        for c, w in ((1, self.sp_du), (2, self.sp_dv), (1, self.sp_comp), (2, self.sp_ang)):
+            gl.addWidget(w, 2, c)
+        self.bt_inserir = QToolButton()
+        self.bt_inserir.setText("↵")
+        self.bt_inserir.setToolTip("Inserir o ponto (Enter)")
+        gl.addWidget(self.bt_inserir, 2, 3)
+        gl.setColumnStretch(1, 1)
+        gl.setColumnStretch(2, 1)
+        self.rb_delta.toggled.connect(lambda _: self._modo_param())
+        self._modo_param()
         v.addWidget(g)
 
-        g = QGroupBox("Opções")
-        f = QFormLayout(g)
+        g, gl = _grupo("Encaixes")
         self.sp_grade = _spin(1, 1e5, " mm", 0, 100)
-        self.ck_grade = QCheckBox("Encaixar na grade")
+        self.ck_grade = QCheckBox("Grade")
         self.ck_grade.setChecked(True)
-        self.ck_pontos = QCheckBox("Encaixar em pontas, meios e nós")
+        self.ck_pontos = QCheckBox("Pontas, meios, nós")
+        self.ck_pontos.setToolTip("Encaixar em pontas, meios, interseções, nós e sobre as linhas")
         self.ck_pontos.setChecked(True)
-        self.ck_hv = QCheckBox("Horizontal / vertical automática")
+        self.ck_hv = QCheckBox("H/V automática")
         self.ck_hv.setChecked(True)
-        f.addRow("Grade", self.sp_grade)
-        f.addRow(self.ck_grade)
-        f.addRow(self.ck_pontos)
-        f.addRow(self.ck_hv)
+        gl.addWidget(self.ck_grade, 0, 0)
+        gl.addWidget(self.sp_grade, 0, 1)
+        gl.addWidget(self.ck_pontos, 1, 0, 1, 2)
+        gl.addWidget(self.ck_hv, 2, 0, 1, 2)
         v.addWidget(g)
 
-        g = QGroupBox("Linhas do esboço")
-        gv = QVBoxLayout(g)
+        g, gv = _grupo("Linhas do esboço", QVBoxLayout)
         self.lista = QListWidget()
         self.lista.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        self.lista.setMinimumHeight(70)
         gv.addWidget(self.lista, 1)
         hb = QHBoxLayout()
-        self.bt_apagar = QPushButton(icone("apagar", 18), "Apagar (Del)")
-        self.bt_membro = QPushButton(icone("membro", 18), "Membro estrutural…")
+        self.bt_apagar = QPushButton(icone("apagar", 16), "Apagar")
+        self.bt_apagar.setToolTip("Apagar as linhas selecionadas (Del)")
+        self.bt_membro = QPushButton(icone("membro", 16), "Membro…")
+        self.bt_membro.setToolTip("Membro estrutural: dar perfil às linhas selecionadas")
         hb.addWidget(self.bt_apagar)
-        hb.addWidget(self.bt_membro)
+        hb.addWidget(self.bt_membro, 1)
         gv.addLayout(hb)
         v.addWidget(g, 1)
-        spins = (self.sp_du, self.sp_dv, self.sp_comp, self.sp_ang)
-        for s in spins:
+        for s in (self.sp_du, self.sp_dv, self.sp_comp, self.sp_ang):
             s.lineEdit().returnPressed.connect(self.bt_inserir.click)
+
+    def _modo_param(self):
+        delta = self.rb_delta.isChecked()
+        for w in (self.sp_du, self.sp_dv):
+            w.setVisible(delta)
+        for w in (self.sp_comp, self.sp_ang):
+            w.setVisible(not delta)
+        self.lb_par.setText("Δu, Δv" if delta else "L, ângulo")
 
 
 class PainelMembro(QWidget):
@@ -347,13 +386,26 @@ class PainelMembro(QWidget):
         lb.setWordWrap(True)
         lb.setStyleSheet("color: #555;")
         v.addWidget(lb)
-        g = QGroupBox("Seleção")
+        g = QGroupBox("Seleção (como no SOLIDWORKS: norma › tipo › tamanho)")
         f = QFormLayout(g)
-        self.cb_perfil = QComboBox()
-        self.cb_perfil.setEditable(True)
-        self.cb_perfil.setMaxVisibleItems(25)
-        f.addRow("Perfil", self.cb_perfil)
+        self.cb_norma, self.cb_tipo, self.cb_perfil = QComboBox(), QComboBox(), QComboBox()
+        for cb in (self.cb_norma, self.cb_tipo, self.cb_perfil):
+            cb.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+            cb.setMinimumContentsLength(8)
+            cb.setMaxVisibleItems(25)
+        self.cb_perfil.setEditable(True)                       # dá para digitar o nome direto (ex. W250X32.7)
+        f.addRow("Norma", self.cb_norma)
+        f.addRow("Tipo", self.cb_tipo)
+        f.addRow("Tamanho", self.cb_perfil)
+        self.lb_perfil = QLabel()
+        self.lb_perfil.setWordWrap(True)
+        self.lb_perfil.setStyleSheet("color: #9aa5ad; font-size: 8pt;")
+        f.addRow(self.lb_perfil)
         v.addWidget(g)
+        self.grupos: dict = {}
+        self.cb_norma.currentTextChanged.connect(self._norma_mudou)
+        self.cb_tipo.currentTextChanged.connect(self._tipo_mudou)
+        self.cb_perfil.currentTextChanged.connect(self._perfil_mudou)
         g = QGroupBox("Linhas (grupo)")
         gv = QVBoxLayout(g)
         self.lista = QListWidget()
@@ -365,6 +417,90 @@ class PainelMembro(QWidget):
         hb.addWidget(self.bt_limpar)
         gv.addLayout(hb)
         v.addWidget(g, 1)
+
+
+    # ---- perfil em grupos --------------------------------------------------------------------------------------
+    def carregar_perfis(self, m, atual: str = ""):
+        self.grupos = grupos_perfis(m)
+        self._sec_modelo = dict(m.secoes)
+        self.cb_norma.blockSignals(True)
+        self.cb_norma.clear()
+        self.cb_norma.addItems(list(self.grupos))
+        self.cb_norma.blockSignals(False)
+        self.definir_perfil(atual or next(iter(m.secoes), ""))
+
+    def definir_perfil(self, nome: str):
+        """Posiciona norma/tipo/tamanho no perfil dado (prefere o grupo do catálogo ao "No modelo")."""
+        alvo = None
+        for norma, tipos in self.grupos.items():
+            for tipo, nomes in tipos.items():
+                if nome in nomes and (alvo is None or alvo[0] == NO_MODELO):
+                    alvo = (norma, tipo)
+        if alvo is None:
+            alvo = (self.cb_norma.itemText(0), None)
+        self.cb_norma.setCurrentText(alvo[0])
+        self._norma_mudou(alvo[0])
+        if alvo[1]:
+            self.cb_tipo.setCurrentText(alvo[1])
+            self._tipo_mudou(alvo[1])
+        self.cb_perfil.setCurrentText(nome)
+
+    def _norma_mudou(self, norma):
+        self.cb_tipo.blockSignals(True)
+        self.cb_tipo.clear()
+        self.cb_tipo.addItems(list(self.grupos.get(norma, {})))
+        self.cb_tipo.blockSignals(False)
+        self._tipo_mudou(self.cb_tipo.currentText())
+
+    def _tipo_mudou(self, tipo):
+        nomes = self.grupos.get(self.cb_norma.currentText(), {}).get(tipo, [])
+        atual = self.cb_perfil.currentText()
+        self.cb_perfil.blockSignals(True)
+        self.cb_perfil.clear()
+        self.cb_perfil.addItems(nomes)
+        if atual in nomes:
+            self.cb_perfil.setCurrentText(atual)
+        self.cb_perfil.blockSignals(False)
+        self._perfil_mudou(self.cb_perfil.currentText())
+
+    def _perfil_mudou(self, nome):
+        from nucleo.modelador import catalogo
+        c = catalogo().get(nome)
+        if c:
+            self.lb_perfil.setText(f"{c.get('familia', '')}: d = {c['d']:.0f} mm, bf = {c.get('bf', 0):.0f} mm, "
+                                   f"A = {c['A'] / 100:.1f} cm², massa ≈ {c['A'] * 7.85e-3:.1f} kg/m")
+        elif nome in getattr(self, "_sec_modelo", {}):
+            self.lb_perfil.setText("Seção definida no modelo (aba Seções).")
+        else:
+            self.lb_perfil.setText("")
+
+
+NO_MODELO = "No modelo"
+
+
+def grupos_perfis(m=None) -> dict:
+    """{norma: {tipo: [perfis]}} — norma e tipo saem da família do catálogo ("W (AISC)" → AISC › W); os perfis em
+    ordem de massa. Primeiro grupo: as seções que já estão no modelo."""
+    import re
+
+    from nucleo.modelador import catalogo
+    g: dict = {}
+    if m is not None and m.secoes:
+        tipos: dict = {}
+        for nome in m.secoes:
+            t = re.match(r"[A-Za-z]+", nome)
+            tipos.setdefault(t.group(0) if t else "Outros", []).append(nome)
+        g[NO_MODELO] = dict(sorted(tipos.items()))
+    por = {}
+    for nome, c in catalogo().items():
+        fam = c.get("familia", "Outros (catálogo)")
+        mm = re.match(r"(.+?)\s*\((.+)\)", fam)
+        tipo, norma = (mm.group(1), mm.group(2)) if mm else (fam, "Catálogo")
+        por.setdefault(norma, {}).setdefault(tipo, []).append(((c.get("d", 0), c.get("A", 0)), nome))
+    ordem = ["AISC", "Gerdau", "ArcelorMittal", "DIN 1025"]
+    for norma in sorted(por, key=lambda n: (ordem.index(n) if n in ordem else 99, n)):
+        g[norma] = {t: [n for _, n in sorted(v)] for t, v in sorted(por[norma].items())}
+    return g
 
 
 # ---- controle -------------------------------------------------------------------------------------------------------
@@ -383,12 +519,14 @@ class ControleEsboco(QObject):
         self.ferramenta = "linha"
         self.plano: S.Plano | None = None
         self.ini = None               # último ponto (uv) da cadeia de linhas / 1º canto do retângulo
+        self.arrasto = None           # ponto sendo arrastado (ferramenta Selecionar)
         self.sel: list[int] = []      # linhas selecionadas (índices em m.esboco["linhas"])
         self._copia = None
         self._docs_direita = []
         self.cursor = None            # (uv, relação, encaixe) do último movimento do mouse
         self.pe = PainelEsboco()
         self.pmb = PainelMembro()
+        self.area_pe, self.area_pmb = rolagem(self.pe), rolagem(self.pmb)
         self.pe.ok.connect(lambda: self.sair(True))
         self.pe.cancelar.connect(lambda: self.sair(False))
         self.pmb.ok.connect(self.aplicar_membro)
@@ -444,14 +582,20 @@ class ControleEsboco(QObject):
             j.fechar_pm(redesenhar=False)
         if j.desenhando:
             j.alternar_desenho(False)
+        n = S.linhas_das_barras(self.m)                       # barras do modelo viram linhas selecionáveis
+        if n:
+            j.log(f"Esboço: {n} barra(s) do modelo entraram como linhas (com o perfil de cada uma).")
         self._copia = copy.deepcopy(S.esboco_do_modelo(self.m))
+        self._copia_modelo = copy.deepcopy({k: v for k, v in vars(self.m).items() if k != "esboco"})
+        self._barras_mudaram = False
         self.ativo = True
         self._recarregar_planos(plano or (self.plano.nome if self.plano else None))
         self.sel, self.ini = [], None
-        j.pilha.setCurrentWidget(self.pe)
+        j.pilha.setCurrentWidget(self.area_pe)
         j._docks["Estudo"].show()
         j._docks["Estudo"].raise_()
         self._docs_direita = j.esconder_direita(True)            # SOLIDWORKS: o esboço ocupa a tela
+        j.modo_tela_cheia_esboco(True)
         j.canto.mostrar("esboco")
         self.usar(ferramenta, redesenhar=False)
         self._lista()
@@ -464,7 +608,11 @@ class ControleEsboco(QObject):
             mudou = len(self._copia["linhas"]) != len(self.linhas) or len(self._copia["planos"]) != \
                 len(S.esboco_do_modelo(self.m)["planos"])
             self.m.esboco = self._copia
-            if mudou:
+            if self._barras_mudaram:                          # ✗ também desfaz as barras apagadas no esboço
+                vars(self.m).update(self._copia_modelo)
+                self.j.editor.recarregar()
+                self.j._modelo_mudou()
+            if mudou or self._barras_mudaram:
                 self.j.log("Esboço: alterações descartadas.")
         elif self._copia is not None and (len(self._copia["linhas"]) != len(self.linhas)):
             self.j.modificado = True
@@ -474,6 +622,7 @@ class ControleEsboco(QObject):
         self.j.pilha.setCurrentIndex(0)
         self.j.canto.mostrar(None)
         self.j.esconder_direita(False, self._docs_direita)
+        self.j.modo_tela_cheia_esboco(False)
         self.j._camera, self.j._sem_camera = "iso", True       # volta para a vista 3D enquadrada
         n = len(self.linhas)
         sem = sum(not ln["perfil"] for ln in self.linhas)
@@ -581,7 +730,7 @@ class ControleEsboco(QObject):
             r.append(np.array(w[:3]) / w[3])
         return r
 
-    def ponto(self, x, y, tol_px: float = 12.0):
+    def ponto(self, x, y, tol_px: float = 12.0, ignorar=None):
         """Clique/cursor (pixels) → (uv, relação "H"/"V"/"", encaixe "ponta"/"meio"/"nó"/"grade"/"")."""
         p = self.plano
         q = p.raio(*self._raio(x, y))
@@ -602,6 +751,10 @@ class ControleEsboco(QObject):
                     if q is not None:
                         cand.append((p.para_3d(q), "interseção"))
             cand += [(c, "nó") for c in self.m.juntas.values() if abs(p.distancia(c)) < 1]
+            if ignorar is not None:                                   # arrastando: não gruda nele mesmo
+                cand = [(c, t) for c, t in cand if np.linalg.norm(np.asarray(c) - ignorar) > 0.5]
+                no_pl = [ln for ln in no_pl if np.linalg.norm(ln["a"] - ignorar) > 0.5
+                         and np.linalg.norm(ln["b"] - ignorar) > 0.5]
             prio = {"ponta": 0, "meio": 1, "interseção": 2, "nó": 3}
             if cand:
                 T = self._tela([c for c, _ in cand])
@@ -651,6 +804,10 @@ class ControleEsboco(QObject):
                 self._membro_sel([i for i in self.sel if i != k] if k in self.sel else self.sel + [k])
             return
         if self.ferramenta == "selecionar":
+            q = self.ponta_na_tela(x, y)
+            if q is not None:                                         # botão apertado numa ponta: arrastar
+                self.arrasto = {"atual": q.copy(), "inicio": q.copy(), "xy": (x, y)}
+                return
             k = self.linha_na_tela(x, y)
             if k is not None:
                 self.selecionar([i for i in self.sel if i != k] if k in self.sel else self.sel + [k])
@@ -670,6 +827,57 @@ class ControleEsboco(QObject):
         if r is None:
             return
         self.colocar(r[0])
+
+    def ponta_na_tela(self, x, y, tol_px: float = 9.0):
+        """Ponta de linha do plano do esboço sob o cursor (3D) ou None."""
+        p = self.plano
+        pts = [ln[e] for ln in self.linhas for e in ("a", "b")
+               if abs(p.distancia(ln["a"])) < 1 and abs(p.distancia(ln["b"])) < 1]
+        if not pts:
+            return None
+        d = np.linalg.norm(self._tela(pts) - np.array([x, y], float), axis=1)
+        k = int(np.argmin(d))
+        return np.asarray(pts[k], float) if d[k] < tol_px else None
+
+    def arrastar(self, x, y):
+        """Mouse com o botão apertado numa ponta: o ponto (e as linhas e o nó ligados nele) acompanha o cursor."""
+        r = self.ponto(x, y, ignorar=self.arrasto["atual"])
+        if r is None:
+            return
+        novo = self.plano.para_3d(r[0])
+        if np.linalg.norm(novo - self.arrasto["atual"]) < 1e-6:
+            return
+        res = S.mover_ponto(self.m, self.arrasto["atual"], novo)
+        self.arrasto["atual"] = novo
+        if res["no"] is not None:
+            self.arrasto["no"] = res["no"]
+        self.cursor = r
+        self.j.desenhar()
+
+    def soltar(self, x, y):
+        """Fim do arrasto. Sem movimento = clique: seleciona a linha."""
+        a, self.arrasto = self.arrasto, None
+        if a is None:
+            return None
+        if np.linalg.norm(a["atual"] - a["inicio"]) < 1e-6:
+            k = self.linha_na_tela(*a["xy"])
+            if k is not None:
+                self.selecionar([i for i in self.sel if i != k] if k in self.sel else self.sel + [k])
+            return None
+        self.j.modificado = True
+        self.j.log(f"Ponto movido: {_txt_ponto(a['inicio'])} → {_txt_ponto(a['atual'])}"
+                   + (f" (nó {a['no']} e as barras ligadas a ele)" if a.get("no") is not None else ""))
+        if a.get("no") is not None:
+            self._barras_mudaram = True
+            self.j.editor.recarregar()
+            self.j._modelo_mudou()
+        self._lista()
+        self.cursor = None
+        self.j.desenhar()
+        return a["atual"]
+
+    def limpar_selecao(self):
+        self.selecionar([])
 
     def colocar(self, uv):
         """Ponto do esboço (clicado ou digitado) para a ferramenta ativa."""
@@ -694,6 +902,10 @@ class ControleEsboco(QObject):
                 novas.append(k)
             self.ini = uv
         if novas:
+            pontas = {tuple(self.linhas[k][e]) for k in novas for e in ("a", "b")}
+            lig = sum(S.ligar_ponto(self.m, q) for q in pontas)
+            if lig:
+                self.j.log(f"Esboço: linha ligada no meio de {lig} outra(s) (a outra foi dividida no ponto).")
             self.j.modificado = True
             self._lista()
         self.j.desenhar()
@@ -770,12 +982,16 @@ class ControleEsboco(QObject):
     def apagar_selecionadas(self):
         if not self.sel:
             return 0
-        com = [k for k in self.sel if self.linhas[k]["perfil"]]
-        n = S.remover_linhas(self.m, self.sel)
-        self.j.log(f"Esboço: {n} linha(s) apagada(s)" + (f" ({len(com)} já eram membro: as barras continuam no "
-                                                          "modelo — apague-as na aba Barras se quiser)" if com else ""))
+        r = S.remover_linhas(self.m, self.sel, apagar_barras=True)
+        n = r["linhas"]
+        self.j.log(f"Esboço: {n} linha(s) apagada(s)" + (f" e {len(r['barras'])} barra(s) do modelo"
+                                                          if r["barras"] else ""))
         self.sel = []
         self.j.modificado = True
+        if r["barras"]:
+            self._barras_mudaram = True
+            self.j.editor.recarregar()
+            self.j._modelo_mudou()
         self._lista()
         self.j.desenhar()
         return n
@@ -788,21 +1004,18 @@ class ControleEsboco(QObject):
         pre = list(self.sel)
         if self.ativo:
             self.sair(True)
+        S.linhas_das_barras(self.m)
         if j.pm_ativo:
             j.fechar_pm(redesenhar=False)
-        cb = self.pmb.cb_perfil
-        atual = perfil or cb.currentText() or j.editor.cb_secao_nova.currentText()
-        cb.blockSignals(True)
-        cb.clear()
-        cb.addItems(j._perfis_disponiveis())
-        cb.setCurrentText(atual)
-        cb.blockSignals(False)
+        atual = perfil or self.pmb.cb_perfil.currentText() or j.editor.cb_secao_nova.currentText()
+        self.pmb.carregar_perfis(self.m, atual)
         self.membro = True
-        j.pilha.setCurrentWidget(self.pmb)
+        j.pilha.setCurrentWidget(self.area_pmb)
         j._docks["Estudo"].show()
         j._docks["Estudo"].raise_()
         j.canto.mostrar("membro")
         self._docs_direita_membro = j.esconder_direita(True)
+        j.modo_tela_cheia_esboco(True)
         self._membro_sel(pre)
         if not self.linhas:
             j.log("Membro estrutural: não há linhas de esboço — desenhe primeiro (Esboço › Linha) ou importe um IGES.")
@@ -837,6 +1050,7 @@ class ControleEsboco(QObject):
     def fechar_membro(self, redesenhar: bool = True):
         if self.membro:
             self.j.esconder_direita(False, getattr(self, "_docs_direita_membro", None))
+            self.j.modo_tela_cheia_esboco(False)
         self.membro, self.sel = False, []
         self.j.pilha.setCurrentIndex(0)
         self.j.canto.mostrar(None)
@@ -906,6 +1120,9 @@ class ControleEsboco(QObject):
 
     def mover(self, x, y):
         """Movimento do mouse: linha/retângulo "elástico" até o cursor, com comprimento e H/V."""
+        if self.ativo and self.arrasto:
+            self.arrastar(x, y)
+            return
         if not self.ativo or self.ferramenta not in ("linha", "retangulo"):
             return
         r = self.ponto(x, y)
@@ -961,7 +1178,7 @@ class CantoConfirmacao(QWidget):
         h = QHBoxLayout(self)
         h.setContentsMargins(6, 6, 6, 6)
         self.lb = QLabel()
-        self.lb.setStyleSheet("color: #37474f; font-weight: 600;")
+        self.lb.setStyleSheet("color: #ffffff; font-weight: 600;")
         h.addWidget(self.lb)
         self.bt_ok = QToolButton()
         self.bt_x = QToolButton()
@@ -972,7 +1189,7 @@ class CantoConfirmacao(QWidget):
             h.addWidget(b)
         self.bt_ok.clicked.connect(lambda *_: self._ok())
         self.bt_x.clicked.connect(lambda *_: self._x())
-        self.setStyleSheet("CantoConfirmacao { background: rgba(255,255,255,220); border: 1px solid #b0bec5; }")
+        self.setStyleSheet("CantoConfirmacao { background: #2b2b2b; border: 1px solid #5f6b73; }")
         self.setAutoFillBackground(True)
         self.modo = None
         self.hide()

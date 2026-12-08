@@ -79,7 +79,8 @@ class DialogoIGES(QDialog):
         f.addRow("Perfil das barras", self.cb_perfil)
         f.addRow("Tolerância de ligação", self.sp_tol)
         v.addLayout(f)
-        bt = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        from interface.pt import botoes
+        bt = botoes(QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel))
         bt.accepted.connect(self.accept)
         bt.rejected.connect(self.reject)
         v.addWidget(bt)
@@ -146,7 +147,9 @@ class Janela(QMainWindow):
             self._tag_clique = it.AddObserver("LeftButtonPressEvent", self._clique_tela, 10.0)
             self._tag_direito = it.AddObserver("RightButtonPressEvent", self._fim_sequencia, 10.0)
             it.AddObserver("MouseMoveEvent", self._mouse_moveu, 10.0)
+            self._tag_soltar = it.AddObserver("LeftButtonReleaseEvent", self._soltou, 10.0)
         self.esb = ControleEsboco(self)
+        self.vista.interactor.installEventFilter(self)      # Esc/Del/Enter com o foco na vista 3D
         self._menus()
         self._barra_ferramentas()
         self._paineis()
@@ -347,9 +350,10 @@ class Janela(QMainWindow):
         self.pm = PainelPM()
         self.pilha = QStackedWidget()
         self.pilha.addWidget(self.arvore)
-        self.pilha.addWidget(self.pm)
-        self.pilha.addWidget(self.esb.pe)
-        self.pilha.addWidget(self.esb.pmb)
+        from interface.esboco_ui import rolagem
+        self.pilha.addWidget(rolagem(self.pm))
+        self.pilha.addWidget(self.esb.area_pe)
+        self.pilha.addWidget(self.esb.area_pmb)
         d_est = self._dock("Estudo", self.pilha, Qt.LeftDockWidgetArea)
         self.tabifyDockWidget(d_exib, d_est)
         d_est.raise_()
@@ -390,7 +394,7 @@ class Janela(QMainWindow):
         d_log = self._dock("Mensagens", self.txt_log, Qt.BottomDockWidgetArea)
         self.vista.interactor.setMinimumSize(500, 350)       # a vista 3D nunca some atrás dos painéis
         self._tamanhos_docks = lambda: (self.resizeDocks([self._docks["Exibição"], d_mod], [360, 380], Qt.Horizontal),
-                                        self.resizeDocks([d_log], [110], Qt.Vertical))
+                                        self.resizeDocks([d_log], [80], Qt.Vertical))
         self._tamanhos_docks()
 
     def _dock(self, titulo, w, area):
@@ -405,6 +409,7 @@ class Janela(QMainWindow):
 
     def log(self, txt: str):
         self.txt_log.appendPlainText(txt)
+        self.statusBar().showMessage(txt.splitlines()[0] if txt else "", 30000)   # última mensagem numa linha
 
     def _titulo(self):
         nome = self.proj.arquivo.name if self.proj else "sem modelo"
@@ -414,8 +419,9 @@ class Janela(QMainWindow):
     def _descartar_ok(self) -> bool:
         if not self.modificado or self.vista.iren is None:
             return True
-        r = QMessageBox.question(self, "Modelo alterado", "Salvar as alterações antes?",
-                                 QMessageBox.Save | QMessageBox.Discard | QMessageBox.Cancel)
+        from interface.pt import perguntar
+        r = perguntar(self, "Modelo alterado", "Salvar as alterações antes?",
+                      QMessageBox.Save | QMessageBox.Discard | QMessageBox.Cancel, QMessageBox.Save)
         if r == QMessageBox.Save:
             return self.salvar() is not None
         return r == QMessageBox.Discard
@@ -1024,10 +1030,19 @@ class Janela(QMainWindow):
             a.setChecked(sim)
             a.blockSignals(False)
 
+    def modo_tela_cheia_esboco(self, sim: bool):
+        """Esboço / membro: só o painel do comando à esquerda e a vista (Mensagens viram a barra de status)."""
+        d = self._docks["Mensagens"]
+        if sim:
+            self._msg_visivel = not d.isHidden()
+            d.hide()
+        elif getattr(self, "_msg_visivel", True):
+            d.show()
+
     def esconder_direita(self, sim: bool, quais=None):
         """Esconde (sim) ou mostra o painel da direita (Modelo, Barra selecionada). Devolve os que estavam visíveis."""
         docs = [self._docks[n] for n in ("Modelo", "Barra selecionada")]
-        vis = [d for d in docs if d.isVisible()]
+        vis = [d for d in docs if not d.isHidden()]
         if sim:
             for d in docs:
                 d.hide()
@@ -1129,6 +1144,20 @@ class Janela(QMainWindow):
             x, y = obj.GetEventPosition()
             self.clique_desenho(x, y)
 
+    def _soltou(self, obj, ev):
+        if self.proj and self.esb.ativo and self.esb.arrasto is not None:
+            obj.GetCommand(self._tag_soltar).SetAbortFlag(1)
+            self.esb.soltar(*obj.GetEventPosition())
+
+    def eventFilter(self, obj, ev):
+        from PySide6.QtCore import QEvent
+        if ev.type() == QEvent.KeyPress and getattr(self, "esb", None) is not None and \
+                (self.esb.ativo or self.esb.membro or self.pm_ativo) and \
+                ev.key() in (Qt.Key_Escape, Qt.Key_Delete, Qt.Key_Return, Qt.Key_Enter):
+            self.keyPressEvent(ev)                      # a vista 3D (VTK) engolia essas teclas
+            return True
+        return super().eventFilter(obj, ev)
+
     def _mouse_moveu(self, obj, ev):
         if self.proj and self.esb.ativo:
             try:
@@ -1156,8 +1185,12 @@ class Janela(QMainWindow):
                 return
         if self.esb.ativo:
             if ev.key() == Qt.Key_Escape:
-                if self.esb.ini is not None:
+                if self.esb.arrasto is not None:
+                    self.esb.arrasto = None
+                elif self.esb.ini is not None:
                     self.esb.fim_cadeia()
+                elif self.esb.sel:
+                    self.esb.limpar_selecao()          # Esc tira a seleção (como no SOLIDWORKS)
                 elif self.esb.ferramenta != "selecionar":
                     self.esb.usar("selecionar")
                 return
@@ -1281,7 +1314,8 @@ class Janela(QMainWindow):
         self.abrir_pm(ch[0], editando=ch)
 
     def _arvore_excluir(self, ch):
-        if ch[0] == "padrao" and QMessageBox.question(self, "Excluir padrão", f"Excluir o padrão {ch[1]} e todas as "
+        from interface.pt import perguntar
+        if ch[0] == "padrao" and perguntar(self, "Excluir padrão", f"Excluir o padrão {ch[1]} e todas as "
                                                       "cargas dele?") != QMessageBox.Yes:
             return
         self.log(excluir_item(self.proj.sap, ch))
@@ -1489,6 +1523,11 @@ def aplicar_estilo(app: QApplication) -> str:
     familia = next((f for f in ("Segoe UI Variable Text", "Segoe UI") if f in QFontDatabase.families()), None)
     if familia:
         app.setFont(QFont(familia, 9))
+    from PySide6.QtCore import QLibraryInfo, QTranslator
+    tr = QTranslator(app)                                 # botões padrão do Qt em português (Salvar, Descartar…)
+    if tr.load("qtbase_pt_BR", QLibraryInfo.path(QLibraryInfo.TranslationsPath)):
+        app.installTranslator(tr)
+        app._tradutor = tr
     return estilo
 
 
