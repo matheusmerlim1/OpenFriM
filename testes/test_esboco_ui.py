@@ -246,7 +246,11 @@ def _tecla(j, k, mod=None):
     from PySide6.QtCore import QEvent, Qt
     from PySide6.QtGui import QKeyEvent
     from PySide6.QtWidgets import QApplication
+    from PySide6.QtTest import QTest
     QApplication.sendEvent(j.vista.interactor, QKeyEvent(QEvent.KeyPress, k, mod or Qt.NoModifier))
+    # sendEvent deixa Ctrl/Shift "apertados" no estado global do Qt (o teste seguinte selecionava com Shift);
+    # o QTest passa pela fila do sistema e zera os modificadores
+    QTest.keyRelease(j.vista.interactor, k)
 
 
 def test_atalhos_solidworks_vistas_e_desfazer(janela):
