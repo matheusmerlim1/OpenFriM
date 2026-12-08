@@ -147,6 +147,29 @@ def carga_distribuida(m: ModeloSAP, padrao: str, f: int, direcao: str, qa: float
     m.padroes[padrao].barras.append(CargaBarra(f, DIRECOES[direcao], [(a, b, qa, qa if qb is None else qb)]))
 
 
+def importar_linhas(m: ModeloSAP, linhas, secao: str, tol: float = 1.0) -> list[int]:
+    """Linhas (p1, p2) em mm → barras com a seção dada. Pontas a menos de tol mm viram o mesmo nó; uma linha que
+    recebe a ponta de outra no meio do vão (ligação em T) é dividida ali, para as barras ficarem ligadas."""
+    if secao not in m.secoes:
+        raise ValueError(f"seção '{secao}' não definida")
+    pontos = [np.asarray(p, float) for ln in linhas for p in ln]
+    novas = []
+    for a, b in linhas:
+        a, b = np.asarray(a, float), np.asarray(b, float)
+        L = np.linalg.norm(b - a)
+        if L <= tol:
+            continue
+        u = (b - a) / L
+        cortes = sorted({float((p - a) @ u) for p in pontos
+                         if tol < (p - a) @ u < L - tol and np.linalg.norm(np.cross(p - a, u)) <= tol})
+        ss = [0.0] + cortes + [L]
+        for s0, s1 in zip(ss[:-1], ss[1:]):
+            i, j = adicionar_no(m, *(a + u * s0), tol=tol), adicionar_no(m, *(a + u * s1), tol=tol)
+            if i != j and not any({b_["i"], b_["j"]} == {i, j} for b_ in m.barras.values()):
+                novas.append(adicionar_barra(m, i, j, secao))
+    return novas
+
+
 def direcao_nome(v) -> str:
     for k, d in DIRECOES.items():
         if np.allclose(d, v):
@@ -261,8 +284,9 @@ def validar(m: ModeloSAP) -> list[str]:
     for nm, s in m.secoes.items():
         if s.get("Material") not in m.materiais:
             err.append(f"seção {nm}: material '{s.get('Material')}' não definido")
-    for nm, mt in m.materiais.items():
-        if "Fy" not in mt:
+    em_uso = {m.secoes[b["secao"]].get("Material") for b in m.barras.values() if b.get("secao") in m.secoes}
+    for nm in sorted(em_uso & set(m.materiais)):      # materiais não usados (concreto, cabo…) não importam
+        if "Fy" not in m.materiais[nm]:
             err.append(f"material {nm}: sem Fy")
     usados = set(m.barras)
     ligados = {b[k] for b in m.barras.values() for k in ("i", "j")}

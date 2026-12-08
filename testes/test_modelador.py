@@ -120,3 +120,13 @@ def test_modelo_novo_roda_e_verifica(tmp_path):
     assert soma_z * 1e3 == pytest.approx(peso + 2.0 * 4000, rel=1e-3)   # reações em kN
     aisc = p2.verificar_aisc("1a", motor="interno")
     assert set(aisc) == set(m.barras) and all(0 < r["razao"] < 5 for r in aisc.values())
+
+
+def test_material_sem_fy_nao_usado_nao_bloqueia():
+    """Regressão (08/dez): o .$2k do WK-00269 tem concreto 4000Psi e cabo A416Gr270 sem dados de aço, sem barra
+    nenhuma — validar() acusava 'sem Fy' e a janela não deixava rodar."""
+    m, _ = _portico()
+    m.materiais["4000Psi"] = dict(E=24855.6, nu=0.2, gama=2.356e-5)
+    assert M.validar(m) == []
+    m.secoes["W150X29.8"]["Material"] = "4000Psi"
+    assert "material 4000Psi: sem Fy" in M.validar(m)

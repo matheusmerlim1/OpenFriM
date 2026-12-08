@@ -35,3 +35,52 @@ def test_fluxo_completo(app, tmp_path):
     j.gerar_memoria(str(tmp_path / "m.docx"))
     assert (tmp_path / "m.docx").stat().st_size > 30_000
     j.close()
+
+
+def test_modelar_na_tela_e_analisar(app, tmp_path):
+    """Mesmo programa para modelar e analisar: tudo pelos widgets, sem linha de comando."""
+    from interface.app import VISTAS, Janela
+    from testes.test_iges import _iges
+    j = Janela(fora_da_tela=True)
+    j._carregar(Projeto.novo(tmp_path / "trab"))
+    ed = j.editor
+    ed.cb_perfil.setCurrentText("W150X29.8")
+    ed._secao_catalogo()
+    igs = tmp_path / "estrutura.igs"
+    igs.write_text(_iges([(110, 0, [0, 0, 0, 0, 0, 3000], 0), (110, 0, [0, 0, 3000, 4000, 0, 3000], 0),
+                          (110, 0, [4000, 0, 3000, 4000, 0, 0], 0)]), encoding="latin-1")
+    assert len(j.importar_iges(str(igs), "W150X29.8")) == 3
+    for i in range(ed.t_nos.rowCount()):                                  # apoios nos nós de cota 0
+        if ed.t_nos.texto(i, 3) == "0":
+            ed.t_nos.cellWidget(i, 4).setCurrentText("Engaste")
+    assert len(j.proj.sap.restricoes) == 2
+    ed.e_pad.setText("LIVE")
+    ed._novo_padrao()
+    ed._nova_linha_carga(ed.t_cd)                                        # carga distribuída na barra 1 …
+    linha = ed.t_cd.rowCount() - 1
+    ed.t_cd.cellWidget(linha, 0).setCurrentText("LIVE")
+    ed.t_cd.setItem(linha, 1, QtWidgets.QTableWidgetItem("2"))           # … trocada para a viga, 3 kN/m
+    ed.t_cd.setItem(linha, 3, QtWidgets.QTableWidgetItem("3"))
+    c = j.proj.sap.padroes["LIVE"].barras
+    assert len(c) == 1 and c[0].barra == 2 and c[0].trechos[0][2] == 3.0
+    ed.e_comb.setText("C1")
+    ed._nova_combo()
+    ed.t_comb.setItem(0, 2, QtWidgets.QTableWidgetItem("1,2 DEAD + 1,6 LIVE"))
+    assert j.proj.sap.combos["C1"]["casos"] == [("DEAD", 1.2), ("LIVE", 1.6)]
+    ed.cb_metodo.setCurrentText("LRFD")
+    assert j.proj.sap.preferencias_aco["Provision"] == "LRFD"
+    j.cb_combo.setCurrentText("C1")
+    j.cb_motor.setCurrentIndex(1)
+    j._rodou(j.proj.rodar("C1", "1a", "interno"))
+    j._verificou(j.proj.verificar_aisc("1a", motor="interno"))
+    assert set(j.aisc) == {1, 2, 3}
+    j.ck_rotulos.setChecked(True)
+    for v in VISTAS[:-1]:
+        j.cb_vista.setCurrentText(v)
+        png = j.salvar_figura(str(tmp_path / f"{v}.png"), tamanho=(800, 500))
+        assert os.path.getsize(png) > 5_000, v
+    assert os.path.getsize(j.print_janela(str(tmp_path / "janela.png"))) > 5_000
+    salvo = j.proj.salvar(tmp_path / "portico.$2k")
+    assert Projeto.abrir(salvo).sap.combos["C1"]["casos"] == [("DEAD", 1.2), ("LIVE", 1.6)]
+    j.modificado = False
+    j.close()

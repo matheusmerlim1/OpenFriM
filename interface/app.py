@@ -1,14 +1,14 @@
 """opensees-interface — janela principal.
 
-Abrir um modelo do SAP2000 (.$2k) → escolher combinação e análise → rodar no OpenSees (ou no solver interno) →
-ver na vista 3D (deformada, esforços, razão AISC, modos de flambagem, rótulas plásticas) → clicar numa barra para
-ver esforços por estação e a verificação → gerar a memória de cálculo (.docx).
+Modelar na tela (nós, barras, seções, materiais, apoios, rótulas, cargas, combinações, norma) ou abrir um modelo do
+SAP2000 (.$2k) → rodar no OpenSees (ou no solver interno) → ver na vista 3D no estilo do SAP2000 (modelo com apoios,
+cargas com setas e valores, deformada com deslocamentos, esforços, razão AISC por barra, modos de flambagem, rótulas
+plásticas) → print da janela / imagem da vista → memória de cálculo (.docx).
 
-uso: python -P -m interface.app [arquivo.$2k]
+uso: python -P -m interface.app [arquivo.$2k]      (ou o executável opensees-interface.exe)
 """
 from __future__ import annotations
 
-import os
 import sys
 import traceback
 from pathlib import Path
@@ -17,24 +17,33 @@ import numpy as np
 import pyvista as pv
 from pyvistaqt import QtInteractor
 from PySide6.QtCore import QObject, QSettings, Qt, QThread, Signal
-from PySide6.QtGui import QAction
-from PySide6.QtWidgets import (QApplication, QComboBox, QDockWidget, QDoubleSpinBox, QFileDialog, QFormLayout,
-                               QHeaderView, QLabel, QMainWindow, QMessageBox, QPlainTextEdit, QSlider, QTableWidget,
-                               QTableWidgetItem, QToolBar, QVBoxLayout, QWidget)
+from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDockWidget, QDoubleSpinBox, QFileDialog,
+                               QFormLayout, QHeaderView, QLabel, QMainWindow, QMessageBox, QPlainTextEdit, QSlider,
+                               QTableWidget, QTableWidgetItem, QToolBar, QVBoxLayout, QWidget)
 
+from interface.editor import EditorModelo, fmt
 from nucleo import memoria
+from nucleo.modelador import validar
 from nucleo.projeto import ANALISES, Projeto, definir_opensees, opensees_disponivel
 
-VERSAO = "0.1.0"
-VISTAS = ["Modelo (seções)", "Deformada", "Esforço P", "Esforço V2", "Esforço V3", "Esforço T", "Esforço M2",
+VERSAO = "0.2.0"
+VISTAS = ["Modelo (seções)", "Cargas", "Deformada", "Esforço P", "Esforço V2", "Esforço V3", "Esforço T", "Esforço M2",
           "Esforço M3", "Razão AISC", "Modo de flambagem"]
+# faixas de cor da razão como no SAP2000 (0–0,5 / 0,5–0,7 / 0,7–0,9 / 0,9–1,0 / > 1,0)
+FAIXAS_AISC = [(0.5, "#5ab4e6", "0,00–0,50"), (0.7, "#3cb44b", "0,50–0,70"), (0.9, "#f0e130", "0,70–0,90"),
+               (1.0, "#f58231", "0,90–1,00"), (np.inf, "#e6194b", "> 1,00")]
+CAMERAS = {"3D": "iso", "Planta XY": "xy", "Elevação XZ": "xz", "Elevação YZ": "yz"}
+
+
+def faixa_aisc(r: float) -> str:
+    return next(c for lim, c, _ in FAIXAS_AISC if r <= lim)
 
 
 class Trabalho(QObject):
     """Roda uma função fora da tela (a janela não trava durante o OpenSees)."""
     terminou = Signal(object)
     falhou = Signal(str)
-    progresso = Signal(str)
 
     def __init__(self, func, *args, **kw):
         super().__init__()
@@ -50,8 +59,7 @@ class Trabalho(QObject):
 class Janela(QMainWindow):
     def __init__(self, arquivo: str | None = None, fora_da_tela: bool = False):
         super().__init__()
-        self.setWindowTitle(f"opensees-interface {VERSAO}")
-        self.resize(1400, 860)
+        self.resize(1500, 900)
         self.cfg = QSettings("opensees-interface", "opensees-interface")
         exe = self.cfg.value("opensees_exe", "")
         if exe and Path(exe).exists():
@@ -60,8 +68,10 @@ class Janela(QMainWindow):
         self.aisc: dict = {}
         self.figuras: list[tuple[str, str]] = []
         self.barra_sel: int | None = None
+        self.modificado = False
         self._threads = []
         self._sem_camera = True
+        self._camera = "iso"
 
         self.vista = QtInteractor(self, off_screen=fora_da_tela)
         self.setCentralWidget(self.vista.interactor)
@@ -69,45 +79,68 @@ class Janela(QMainWindow):
         if self.vista.iren is not None:                     # fora da tela (testes) não há interator
             self.vista.enable_element_picking(callback=self._clicou, mode="cell", show=False, show_message=False,
                                               left_clicking=True)
+        self._menus()
         self._barra_ferramentas()
         self._paineis()
+        self._titulo()
         if arquivo:
             self.abrir(arquivo)
         if not opensees_disponivel():
-            self.log("OpenSees.exe não encontrado — use 'Configurar OpenSees' (o programa não é distribuído junto; "
-                     "baixe em opensees.berkeley.edu). Até lá dá para usar o solver interno (1ª/2ª ordem e flambagem).")
+            self.log("OpenSees.exe não encontrado — use Arquivo › Configurar OpenSees (o programa não é distribuído "
+                     "junto; baixe em opensees.berkeley.edu). Até lá dá para usar o solver interno (1ª/2ª ordem).")
 
     # ---- montagem da tela --------------------------------------------------------------------------------------
+    def _acao(self, menu, nome, func, atalho=None):
+        a = QAction(nome, self)
+        a.triggered.connect(lambda *_: func())
+        if atalho:
+            a.setShortcut(QKeySequence(atalho))
+        menu.addAction(a)
+        return a
+
+    def _menus(self):
+        mb = self.menuBar()
+        m = mb.addMenu("&Arquivo")
+        self._acao(m, "Novo modelo", self.novo, "Ctrl+N")
+        self._acao(m, "Abrir .$2k…", self._pedir_arquivo, "Ctrl+O")
+        self._acao(m, "Importar linhas IGES (SOLIDWORKS)…", self.importar_iges, "Ctrl+I")
+        self._acao(m, "Salvar", self.salvar, "Ctrl+S")
+        self._acao(m, "Salvar como…", lambda: self.salvar(como=True), "Ctrl+Shift+S")
+        m.addSeparator()
+        self._acao(m, "Configurar OpenSees…", self._pedir_exe)
+        m.addSeparator()
+        self._acao(m, "Sair", self.close)
+        m = mb.addMenu("&Imagens")
+        self._acao(m, "Print da janela…", self.print_janela, "F12")
+        self._acao(m, "Imagem da vista 3D (alta resolução)…", lambda: self.salvar_figura(perguntar=True), "Ctrl+P")
+        self._acao(m, "Gerar memória (.docx)…", self.gerar_memoria)
+        m = mb.addMenu("&Vista")
+        for nome, cam in CAMERAS.items():
+            self._acao(m, nome, lambda c=cam: self.camera(c))
+
     def _barra_ferramentas(self):
         tb = QToolBar("Principal")
+        tb.setObjectName("principal")
         self.addToolBar(tb)
-        for nome, func in [("Abrir .$2k", self._pedir_arquivo), ("Configurar OpenSees", self._pedir_exe)]:
-            a = QAction(nome, self)
-            a.triggered.connect(func)
-            tb.addAction(a)
-        tb.addSeparator()
         self.cb_combo = QComboBox()
+        self.cb_combo.setMinimumContentsLength(10)
         self.cb_analise = QComboBox()
         for k, v in ANALISES.items():
             self.cb_analise.addItem(v, k)
         self.cb_motor = QComboBox()
         self.cb_motor.addItem("OpenSees", "opensees")
         self.cb_motor.addItem("Solver interno", "interno")
-        for rot, w in [("Combinação", self.cb_combo), ("Análise", self.cb_analise), ("Motor", self.cb_motor)]:
+        for rot, w in [("Combinação / padrão", self.cb_combo), ("Análise", self.cb_analise), ("Motor", self.cb_motor)]:
             tb.addWidget(QLabel(f" {rot}: "))
             tb.addWidget(w)
-        self.ac_rodar = QAction("▶ Rodar", self)
-        self.ac_rodar.triggered.connect(self.rodar)
-        tb.addAction(self.ac_rodar)
-        self.ac_aisc = QAction("Verificar AISC 360-16", self)
-        self.ac_aisc.triggered.connect(self.verificar)
-        tb.addAction(self.ac_aisc)
+        self.ac_rodar = self._acao(tb, "▶ Rodar", self.rodar, "F5")
+        self.ac_aisc = self._acao(tb, "Verificar AISC 360-16", self.verificar, "F6")
         tb.addSeparator()
-        for nome, func in [("Salvar figura", self.salvar_figura), ("Gerar memória (.docx)", self.gerar_memoria)]:
-            a = QAction(nome, self)
-            a.triggered.connect(func)
-            tb.addAction(a)
-        self.cb_combo.currentIndexChanged.connect(lambda _: self.desenhar())
+        for nome, cam in CAMERAS.items():
+            self._acao(tb, nome, lambda c=cam: self.camera(c))
+        tb.addSeparator()
+        self._acao(tb, "Print da janela", self.print_janela)
+        self.cb_combo.currentIndexChanged.connect(lambda _: self._rodada_mudou())
         self.cb_analise.currentIndexChanged.connect(lambda _: self._rodada_mudou())
 
     def _paineis(self):
@@ -119,21 +152,43 @@ class Janela(QMainWindow):
         self.sp_escala = QDoubleSpinBox()
         self.sp_escala.setRange(0, 1e5)
         self.sp_escala.setValue(50)
+        self.ck_valores = QCheckBox("Mostrar valores")
+        self.ck_valores.setChecked(True)
+        self.ck_rotulos = QCheckBox("Números de nós e barras")
+        self.ck_apoios = QCheckBox("Símbolos de apoio")
+        self.ck_apoios.setChecked(True)
+        self.sp_fonte = QDoubleSpinBox()
+        self.sp_fonte.setRange(6, 40)
+        self.sp_fonte.setDecimals(0)
+        self.sp_fonte.setValue(14)
         self.cb_modo = QComboBox()
         self.sl_passo = QSlider(Qt.Horizontal)
         self.lb_passo = QLabel("–")
         f.addRow("Vista", self.cb_vista)
+        f.addRow(self.ck_valores)
+        f.addRow(self.ck_rotulos)
+        f.addRow(self.ck_apoios)
+        f.addRow("Tamanho do texto", self.sp_fonte)
         f.addRow("Escala da deformada", self.sp_escala)
         f.addRow("Modo", self.cb_modo)
         f.addRow("Passo", self.sl_passo)
         f.addRow("", self.lb_passo)
-        self.lb_info = QLabel("Abra um modelo .$2k do SAP2000.")
+        self.lb_info = QLabel("Arquivo › Novo modelo, ou abra um modelo .$2k do SAP2000.")
         self.lb_info.setWordWrap(True)
         f.addRow(self.lb_info)
         for s in (self.cb_vista.currentIndexChanged, self.cb_modo.currentIndexChanged, self.sl_passo.valueChanged):
             s.connect(lambda _: self.desenhar())
+        for ck in (self.ck_valores, self.ck_rotulos, self.ck_apoios):
+            ck.toggled.connect(lambda _: self.desenhar())
         self.sp_escala.editingFinished.connect(self.desenhar)
+        self.sp_fonte.editingFinished.connect(self.desenhar)
         self._dock("Exibição", w, Qt.LeftDockWidgetArea)
+
+        # modelo (edição)
+        self.editor = EditorModelo()
+        self.editor.mudou.connect(self._modelo_mudou)
+        self.editor.barra_escolhida.connect(self.selecionar)
+        d_mod = self._dock("Modelo", self.editor, Qt.RightDockWidgetArea)
 
         # barra selecionada
         w2 = QWidget()
@@ -146,14 +201,23 @@ class Janela(QMainWindow):
         self.tb_est.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         v.addWidget(self.lb_barra)
         v.addWidget(self.tb_est)
-        self._dock("Barra selecionada", w2, Qt.RightDockWidgetArea)
+        d_bar = self._dock("Barra selecionada", w2, Qt.RightDockWidgetArea)
+        self.tabifyDockWidget(d_mod, d_bar)
+        d_mod.raise_()
 
         self.txt_log = QPlainTextEdit()
         self.txt_log.setReadOnly(True)
-        self._dock("Mensagens", self.txt_log, Qt.BottomDockWidgetArea)
+        self.txt_log.setMaximumBlockCount(5000)
+        d_log = self._dock("Mensagens", self.txt_log, Qt.BottomDockWidgetArea)
+        self.vista.interactor.setMinimumSize(500, 350)       # a vista 3D nunca some atrás dos painéis
+        self._tamanhos_docks = lambda: (self.resizeDocks([self._docks["Exibição"], d_mod], [250, 520], Qt.Horizontal),
+                                        self.resizeDocks([d_log], [110], Qt.Vertical))
+        self._tamanhos_docks()
 
     def _dock(self, titulo, w, area):
         d = QDockWidget(titulo, self)
+        d.setObjectName(titulo)
+        self.__dict__.setdefault("_docks", {})[titulo] = d
         d.setWidget(w)
         self.addDockWidget(area, d)
         return d
@@ -161,12 +225,71 @@ class Janela(QMainWindow):
     def log(self, txt: str):
         self.txt_log.appendPlainText(txt)
 
+    def _titulo(self):
+        nome = self.proj.arquivo.name if self.proj else "sem modelo"
+        self.setWindowTitle(f"{'*' if self.modificado else ''}{nome} — opensees-interface {VERSAO}")
+
     # ---- arquivo -----------------------------------------------------------------------------------------------
+    def _descartar_ok(self) -> bool:
+        if not self.modificado or self.vista.iren is None:
+            return True
+        r = QMessageBox.question(self, "Modelo alterado", "Salvar as alterações antes?",
+                                 QMessageBox.Save | QMessageBox.Discard | QMessageBox.Cancel)
+        if r == QMessageBox.Save:
+            return self.salvar() is not None
+        return r == QMessageBox.Discard
+
+    def novo(self):
+        if not self._descartar_ok():
+            return
+        self._carregar(Projeto.novo())
+        self.editor.abas.setCurrentIndex(2)                # começa pelas seções
+        self.log("Modelo novo: defina seções, depois barras (por coordenadas), apoios, cargas e combinações.")
+
     def _pedir_arquivo(self):
-        arq, _ = QFileDialog.getOpenFileName(self, "Modelo do SAP2000", self.cfg.value("pasta", ""),
-                                             "SAP2000 texto (*.$2k *.s2k)")
+        if not self._descartar_ok():
+            return
+        arq, _ = QFileDialog.getOpenFileName(self, "Modelo (.$2k do SAP2000 ou do opensees-interface)",
+                                             self.cfg.value("pasta", ""), "SAP2000 texto (*.$2k *.s2k)")
         if arq:
             self.abrir(arq)
+
+    def importar_iges(self, arq: str | None = None, secao: str | None = None) -> list[int]:
+        """Linhas de um IGES (esboço 3D / linhas de centro exportados do SOLIDWORKS) → barras com o perfil escolhido."""
+        from PySide6.QtWidgets import QInputDialog
+        from nucleo.iges import ler_linhas
+        from nucleo.modelador import importar_linhas
+        if not self.proj:
+            self._carregar(Projeto.novo())
+        if arq is None:
+            arq, _ = QFileDialog.getOpenFileName(self, "Linhas IGES", self.cfg.value("pasta", ""), "IGES (*.igs *.iges)")
+            if not arq:
+                return []
+        linhas, info = ler_linhas(arq)
+        if not linhas:
+            QMessageBox.warning(self, "IGES sem linhas",
+                                "Nenhuma linha no arquivo (só superfícies/sólidos?). No SOLIDWORKS: faça um esboço 3D "
+                                "com as linhas de centro dos perfis (ou use o esboço da estrutura soldada), Salvar "
+                                "como › IGES › Opções › marque 'Exportar entidades de esboço' / curvas 3D.")
+            return []
+        if secao is None:
+            if not self.proj.sap.secoes:
+                QMessageBox.information(self, "Perfil", "Defina antes um perfil na aba Seções (catálogo AISC).")
+                self.editor.abas.setCurrentIndex(2)
+                return []
+            secao, ok = QInputDialog.getItem(self, "Perfil das barras importadas",
+                                             f"{len(linhas)} linhas lidas. Perfil:", list(self.proj.sap.secoes), 0,
+                                             False)
+            if not ok:
+                return []
+        novas = importar_linhas(self.proj.sap, linhas, secao)
+        ign = ", ".join(f"{n}× tipo {k}" for k, n in info["ignoradas"].items())
+        self.log(f"IGES {Path(arq).name}: {len(linhas)} linhas → {len(novas)} barras ({secao})"
+                 + (f"; ignoradas: {ign}" if ign else "") + ". Troque o perfil de cada barra na aba Barras.")
+        self.editor.recarregar()
+        self._modelo_mudou()
+        self.desenhar(resetar_camera=True)
+        return novas
 
     def _pedir_exe(self):
         arq, _ = QFileDialog.getOpenFileName(self, "OpenSees.exe", "", "OpenSees (OpenSees*.exe)")
@@ -177,19 +300,64 @@ class Janela(QMainWindow):
 
     def abrir(self, arquivo: str):
         try:
-            self.proj = Projeto.abrir(arquivo)
+            proj = Projeto.abrir(arquivo)
         except Exception as e:  # noqa: BLE001
             QMessageBox.critical(self, "Erro ao ler o modelo", str(e))
             return
         self.cfg.setValue("pasta", str(Path(arquivo).parent))
-        self.aisc, self.figuras, self.barra_sel = {}, [], None
+        self._carregar(proj)
+
+    def _carregar(self, proj: Projeto):
+        self.proj = proj
+        self.aisc, self.figuras, self.barra_sel, self.modificado = {}, [], None, False
+        self.editor.definir_modelo(proj.sap)
+        self._lista_combos()
+        self._info()
+        self._titulo()
+        self.desenhar(resetar_camera=True)
+
+    def salvar(self, como: bool = False) -> Path | None:
+        if not self.proj:
+            return None
+        arq = None
+        if como or (not self.proj.arquivo.exists() and self.proj.arquivo.name == "sem título.$2k"):
+            arq, _ = QFileDialog.getSaveFileName(self, "Salvar modelo", str(self.proj.arquivo),
+                                                 "SAP2000 texto (*.$2k)")
+            if not arq:
+                return None
+        p = self.proj.salvar(arq)
+        self.modificado = False
+        self._titulo()
+        self.log(f"Modelo salvo: {p}  (o mesmo arquivo abre no SAP2000: File › Import › SAP2000 .s2k)")
+        return p
+
+    def _lista_combos(self):
+        atual = self.cb_combo.currentText()
+        nomes = list(self.proj.sap.combos) + [p for p in self.proj.sap.padroes if p not in self.proj.sap.combos]
         self.cb_combo.blockSignals(True)
         self.cb_combo.clear()
-        self.cb_combo.addItems(self.proj.combos)
+        self.cb_combo.addItems(nomes)
+        if atual in nomes:
+            self.cb_combo.setCurrentText(atual)
         self.cb_combo.blockSignals(False)
-        self.lb_info.setText(self.proj.resumo())
-        self.log(self.proj.resumo())
-        self.desenhar(resetar_camera=True)
+
+    def _info(self):
+        m = self.proj.sap
+        err = validar(m)
+        txt = (f"{len(m.juntas)} nós, {len(m.barras)} barras, {len(m.secoes)} seções, {len(m.padroes)} padrões, "
+               f"{len(m.combos)} combinações.")
+        if err:
+            txt += "<br><span style='color:#c62828'>Falta para rodar: " + "; ".join(err[:4]) + "</span>"
+        self.lb_info.setText(txt)
+
+    def _modelo_mudou(self):
+        self.proj.atualizar()
+        self.aisc = {}
+        self.modificado = True
+        self._lista_combos()
+        self._info()
+        self._titulo()
+        self._rodada_mudou()
 
     # ---- análise -----------------------------------------------------------------------------------------------
     def _em_segundo_plano(self, func, ao_terminar, *args, **kw):
@@ -209,9 +377,19 @@ class Janela(QMainWindow):
     def _liberar(self, sim: bool):
         self.ac_rodar.setEnabled(sim)
         self.ac_aisc.setEnabled(sim)
+        self.editor.setEnabled(sim and self.proj is not None)
+
+    def _pode_rodar(self) -> bool:
+        if not self.proj:
+            return False
+        err = validar(self.proj.sap)
+        if err:
+            QMessageBox.warning(self, "Modelo incompleto", "\n".join(err))
+            return False
+        return True
 
     def rodar(self):
-        if not self.proj:
+        if not self._pode_rodar():
             return
         c, a, m = self.cb_combo.currentText(), self.cb_analise.currentData(), self.cb_motor.currentData()
         self.log(f"Rodando {c} — {ANALISES[a]} ({self.cb_motor.currentText()})…")
@@ -230,7 +408,7 @@ class Janela(QMainWindow):
         self.desenhar()
 
     def verificar(self):
-        if not self.proj:
+        if not self._pode_rodar():
             return
         m = self.cb_motor.currentData()
         self.log(f"Verificação AISC 360-16 — 1ª ordem em {len(self.proj.combos_aco())} combinações de resistência…")
@@ -268,89 +446,304 @@ class Janela(QMainWindow):
         self.sl_passo.blockSignals(False)
         self.desenhar()
 
+    # ---- câmera ------------------------------------------------------------------------------------------------
+    def camera(self, qual: str, pl=None):
+        pl = pl if pl is not None else self.vista
+        self._camera = qual
+        {"iso": pl.view_isometric, "xy": pl.view_xy, "xz": pl.view_xz, "yz": pl.view_yz}[qual]()
+        if qual != "iso":
+            pl.enable_parallel_projection()
+        else:
+            pl.disable_parallel_projection()
+        if self.proj and self.proj.sap.juntas:          # enquadra o modelo (rótulos e setas não contam)
+            P = np.array(list(self.proj.sap.juntas.values()))
+            folga = 0.08 * self._tam()
+            lo, hi = P.min(axis=0) - folga, P.max(axis=0) + folga
+            pl.reset_camera(bounds=(lo[0], hi[0], lo[1], hi[1], lo[2], hi[2]))
+        else:
+            pl.reset_camera()
+        pl.camera.zoom(1.15 if qual == "iso" else 1.0)
+        pl.render()
+
     # ---- desenho -----------------------------------------------------------------------------------------------
+    def _tam(self) -> float:
+        P = np.array(list(self.proj.sap.juntas.values())) if self.proj.sap.juntas else np.zeros((1, 3))
+        return float(max(np.ptp(P, axis=0).max(), 1000.0))
+
+    def _fonte(self) -> int:
+        return int(self.sp_fonte.value())
+
+    def _rotulos(self, pl, pts, textos, cor="black", fundo="white", tam=None):
+        if len(pts):
+            pl.add_point_labels(np.asarray(pts, float), list(textos), font_size=tam or self._fonte(), text_color=cor,
+                                shape_color=fundo, shape_opacity=0.75, point_size=0, show_points=False,
+                                always_visible=True, margin=2, pickable=False)
+
+    @staticmethod
+    def _espalhar(pts, valores, dist):
+        """Índices em ordem de |valor| decrescente, sem dois rótulos mais perto que dist (evita texto encavalado)."""
+        esc = []
+        for k in np.argsort(-np.abs(np.asarray(valores))):
+            if all(np.linalg.norm(pts[k] - pts[e]) >= dist for e in esc):
+                esc.append(k)
+        return esc
+
+    def _geo_sap(self):
+        """Barras do SAP (sem subdivisão): pontos, pares de índices, ids das barras, ids dos nós."""
+        m = self.proj.sap
+        ids = sorted(m.juntas)
+        idx = {j: k for k, j in enumerate(ids)}
+        pts = np.array([m.juntas[j] for j in ids]) if ids else np.zeros((0, 3))
+        fs = sorted(m.barras)
+        elem = np.array([[idx[m.barras[f]["i"]], idx[m.barras[f]["j"]]] for f in fs], int).reshape(-1, 2)
+        return pts, elem, np.array(fs, int), ids
+
+    def _apoios(self, pl):
+        m, s = self.proj.sap, 0.015 * self._tam()
+        for j, r in m.restricoes.items():
+            p = m.juntas[j]
+            if all(r):                                       # engaste
+                pl.add_mesh(pv.Cube(center=p - [0, 0, s / 2], x_length=s * 1.4, y_length=s * 1.4, z_length=s),
+                            color="#1f4e9c", pickable=False)
+            elif all(r[:3]):                                 # rótula (fixo)
+                pl.add_mesh(pv.Cone(center=p - [0, 0, s / 2], direction=(0, 0, 1), height=s, radius=s * 0.7,
+                                    resolution=4), color="#1f4e9c", pickable=False)
+            elif r[2]:                                       # rolete
+                pl.add_mesh(pv.Sphere(center=p - [0, 0, s / 2], radius=s / 2), color="#1f4e9c", pickable=False)
+            else:
+                pl.add_mesh(pv.Cube(center=p, x_length=s / 2, y_length=s / 2, z_length=s / 2), color="#1f4e9c",
+                            pickable=False)
+
+    @staticmethod
+    def _setas(pl, caudas, vetores, cor, cabeca):
+        """Setas finas como no SAP2000: haste em linha + ponta cônica de tamanho fixo."""
+        n = len(caudas)
+        pontas = caudas + vetores
+        hastes = pv.PolyData(np.vstack([caudas, pontas]), lines=np.column_stack(
+            [np.full(n, 2), np.arange(n), np.arange(n) + n]).ravel())
+        pl.add_mesh(hastes, color=cor, line_width=2, pickable=False)
+        u = vetores / np.linalg.norm(vetores, axis=1)[:, None]
+        nuvem = pv.PolyData(pontas - u * cabeca / 2)
+        nuvem["u"] = u
+        cone = pv.Cone(height=cabeca, radius=cabeca * 0.35, resolution=12)
+        pl.add_mesh(nuvem.glyph(orient="u", scale=False, geom=cone), color=cor, pickable=False)
+
+    def _numeros(self, pl, pts, elem, fs, ids):
+        self._rotulos(pl, pts, [str(j) for j in ids], cor="#6a1b9a", tam=self._fonte() - 2)
+        if len(fs):
+            self._rotulos(pl, pts[elem].mean(axis=1), [str(f) for f in fs], cor="#1b5e20", tam=self._fonte() - 2)
+
+    def _desenhar_cargas(self, pl, nome):
+        """Setas das cargas nodais e distribuídas do padrão (ou da combinação, já multiplicadas pelos fatores)."""
+        m, tam = self.proj.sap, self._tam()
+        casos = m.combos[nome]["casos"] if nome in m.combos else [(nome, 1.0)]
+        casos = [(p, f) for p, f in casos if p in m.padroes]
+        pp = [f"{fmt(f * m.padroes[p].peso_proprio)} × peso próprio ({p})" for p, f in casos
+              if m.padroes[p].peso_proprio]
+        qmax = max([abs(q * f) for p, f in casos for c in m.padroes[p].barras for t in c.trechos for q in t[2:]]
+                   + [1e-9])
+        caudas, vetores, rot_p, rot_t, linhas = [], [], [], [], []
+        for p, fc in casos:
+            for c in m.padroes[p].barras:
+                b = m.barras.get(c.barra)
+                if b is None:
+                    continue
+                pi, pj = m.juntas[b["i"]], m.juntas[b["j"]]
+                L = float(np.linalg.norm(pj - pi))
+                u = (pj - pi) / L
+                for a, bb, qa, qb in c.trechos:
+                    n = max(2, int(round((bb - a) / (tam / 45))) + 1)
+                    lin = []
+                    for s in np.linspace(a, bb, n):
+                        q = (qa + (qb - qa) * (s - a) / (bb - a)) * fc
+                        comp = (0.04 + 0.06 * abs(q) / qmax) * tam
+                        d = c.direcao * (np.sign(q) or 1.0)
+                        ponta = pi + u * s
+                        caudas.append(ponta - d * comp)
+                        vetores.append(d * comp)
+                        lin.append(ponta - d * comp)
+                    linhas.append(np.array(lin))
+                    val = fmt(qa * fc, 2) if abs(qa - qb) < 1e-9 else f"{fmt(qa * fc, 2)} a {fmt(qb * fc, 2)}"
+                    rot_p.append(lin[len(lin) // 2])
+                    rot_t.append(f"{val} kN/m")
+            for j, F in m.padroes[p].nos:
+                if j not in m.juntas:
+                    continue
+                Fv = np.asarray(F[:3], float) * fc
+                if np.linalg.norm(Fv) > 0:
+                    d = Fv / np.linalg.norm(Fv)
+                    comp = 0.12 * tam
+                    caudas.append(m.juntas[j] - d * comp)
+                    vetores.append(d * comp)
+                    rot_p.append(m.juntas[j] - d * comp)
+                    rot_t.append(", ".join(f"{e} = {fmt(v / 1e3, 2)}" for e, v in zip(("Fx", "Fy", "Fz"), Fv)
+                                           if abs(v) > 1e-9) + " kN")
+                Mv = np.asarray(F[3:], float) * fc
+                if np.linalg.norm(Mv) > 0:
+                    rot_p.append(m.juntas[j])
+                    rot_t.append(", ".join(f"{e} = {fmt(v / 1e6, 2)}" for e, v in zip(("Mx", "My", "Mz"), Mv)
+                                           if abs(v) > 1e-9) + " kN·m")
+        if caudas:
+            self._setas(pl, np.array(caudas), np.array(vetores), "#d81b60", 0.014 * tam)
+        for lin in linhas:
+            pl.add_mesh(pv.lines_from_points(lin), color="#d81b60", line_width=2, pickable=False)
+        if self.ck_valores.isChecked() and rot_p:
+            P = np.array(rot_p)
+            ordem = self._espalhar(P, [len(x) for x in rot_t], 0.05 * tam)
+            self._rotulos(pl, P[ordem], [rot_t[k] for k in ordem], cor="#ad1457")
+        return f"Cargas — {nome}" + (f" (+ {'; '.join(pp)})" if pp else "")
+
     def desenhar(self, resetar_camera: bool = False, pl=None):
         if not self.proj:
             return
         pl = pl if pl is not None else self.vista
         cam = self.vista.camera_position
         pl.clear()
-        combo = self.cb_combo.currentText() or self.proj.combos[0]
-        g = self.proj.geometria(combo)
-        pts = g["pontos"].copy()
-        vista = self.cb_vista.currentText()
         rod = self.rodada()
         passo = self.sl_passo.value() if rod else -1
-        escalares, titulo, cmap = None, "", "jet"
+        try:
+            cab = self._desenhar(pl, self.cb_vista.currentText(), self.cb_combo.currentText(), rod, passo)
+        except Exception as e:  # noqa: BLE001 — modelo incompleto durante a edição: mostra só o que der
+            cab = f"(vista indisponível: {e})"
+            pts, elem, _, _ = self._geo_sap()
+            if len(elem):
+                pl.add_mesh(self._linhas(pts, elem), color="gray", line_width=3)
+        pl.add_text(cab, font_size=max(8, self._fonte() - 4), color="black", position="upper_left")
+        pl.add_axes(color="black")
+        if resetar_camera or self._sem_camera:
+            self.camera(self._camera, pl)
+            self._sem_camera = False
+        else:
+            pl.camera_position = cam
+
+    def _desenhar(self, pl, vista, combo, rod, passo) -> str:
+        pts_s, elem_s, fs, ids = self._geo_sap()
+        if not len(elem_s):
+            if len(pts_s):
+                pl.add_mesh(pv.PolyData(pts_s), color="black", point_size=8, render_points_as_spheres=True)
+                self._rotulos(pl, pts_s, [str(j) for j in ids], cor="#6a1b9a")
+            return "Modelo sem barras — crie barras na aba Barras"
+        if self.ck_apoios.isChecked():
+            self._apoios(pl)
+        sel = self.barra_sel if self.barra_sel in self.proj.sap.barras else None
+        self.lb_passo.setText("–")
+
+        sem_resultado = (rod is None and vista not in ("Razão AISC",)) or (vista == "Razão AISC" and not self.aisc)
+        if vista in ("Modelo (seções)", "Cargas") or sem_resultado:
+            malha = self._linhas(pts_s, elem_s)
+            malha.cell_data["barra"] = fs
+            if vista == "Cargas":
+                pl.add_mesh(malha, color="#455a64", line_width=3, pickable=True)
+                cab = self._desenhar_cargas(pl, combo)
+            else:
+                nomes = sorted({self.proj.sap.barras[f]["secao"] for f in fs})
+                malha.cell_data["seção"] = np.array([nomes.index(self.proj.sap.barras[f]["secao"]) % 10 for f in fs])
+                pl.add_mesh(malha, scalars="seção", cmap="tab10", clim=(0, 9), line_width=4, show_scalar_bar=False,
+                            pickable=True)
+                lut = pv.LookupTable("tab10")
+                lut.scalar_range = (0, 9)
+                pl.add_legend([[s, lut.map_value(k % 10)[:3]] for k, s in enumerate(nomes)][:12], bcolor="white",
+                              face="line", size=(0.2, min(0.045 * len(nomes), 0.5)), loc="lower right")
+                cab = "Modelo — seções" + ("" if vista == "Modelo (seções)" else
+                                           f" ({vista}: rode a análise / a verificação primeiro)")
+            if self.ck_rotulos.isChecked():
+                self._numeros(pl, pts_s, elem_s, fs, ids)
+            if sel is not None:
+                k = int(np.where(fs == sel)[0][0])
+                pl.add_mesh(self._linhas(pts_s, elem_s[[k]]), color="magenta", line_width=9, pickable=False)
+            return cab
+
+        # ---- resultados (malha de cálculo) ---------------------------------------------------------------------
+        g = self.proj.geometria(combo)
+        pts = g["pontos"].copy()
+        tam = self._tam()
+        escalares, titulo, cab = None, "", ""
         if rod and len(rod.passos) > 1:
             self.lb_passo.setText(f"passo {passo + 1}/{len(rod.passos)} — fator {rod.passos[passo].fator_carga:.3f}")
-        else:
-            self.lb_passo.setText("–")
+        rot_p, rot_t = [], []
 
-        if vista == "Modo de flambagem" and rod and rod.modos:
+        if vista == "Razão AISC":
+            malha = self._linhas(pts, g["elementos"])
+            malha.cell_data["barra"] = g["barra"]
+            malha.cell_data["cor"] = np.array([pv.Color(faixa_aisc(self.aisc.get(f, {}).get("razao", 0.0))).int_rgb
+                                               for f in g["barra"]], np.uint8)
+            pl.add_mesh(malha, scalars="cor", rgb=True, line_width=6, pickable=True)
+            pl.add_legend([[t, c] for _, c, t in FAIXAS_AISC], bcolor="white", face="rectangle", size=(0.14, 0.2),
+                          loc="lower right")
+            if self.ck_valores.isChecked():
+                meio = pts_s[elem_s].mean(axis=1)
+                raz = np.array([self.aisc.get(f, {}).get("razao", 0.0) for f in fs])
+                for k in self._espalhar(meio, raz, 0.035 * tam):
+                    rot_p.append(meio[k])
+                    rot_t.append(fmt(raz[k], 2) if raz[k] >= 0.005 else "0")
+            f_pior, pior = max(self.aisc.items(), key=lambda kv: kv[1]["razao"])
+            cab = (f"Razão AISC 360-16 ({pior['metodo']}) — envoltória de {len(self.proj.combos_aco())} "
+                   f"combinação(ões); máxima {fmt(pior['razao'], 2)} na barra {f_pior}")
+        elif vista == "Modo de flambagem" and rod and rod.modos:
             k = max(self.cb_modo.currentIndex(), 0)
             lam, phi = rod.modos[k]
             d = np.array([np.r_[v[0], -v[2], v[1]] for v in phi])          # MASTAN → SAP (translações)
-            tam = np.ptp(pts, axis=0).max()
             pl.add_mesh(self._linhas(pts, g["elementos"]), color="lightgray", line_width=1)
-            pts = pts + d * 0.1 * tam
-            titulo = f"Modo {k + 1}: fator de carga crítica = {lam:.2f}"   # a fonte do VTK não tem λ
-        elif vista != "Modelo (seções)" and rod and rod.final.desloc is not None and vista != "Razão AISC":
+            pts = pts + d / max(np.abs(d).max(), 1e-12) * 0.1 * tam
+            cab = f"{combo} — modo {k + 1} de flambagem: fator de carga crítica = {fmt(lam, 2)}"
+        elif rod and rod.final.desloc is not None:
             d = self.proj.deslocamentos_sap(rod, passo)[:, :3]
             pl.add_mesh(self._linhas(pts, g["elementos"]), color="lightgray", line_width=1)
             pts = pts + d * self.sp_escala.value()
             if vista.startswith("Esforço"):
                 comp = vista.split()[-1]
                 escalares = self.proj.momento_elementos(rod, comp, passo)
-                titulo = f"|{comp}| ({'kN·m' if comp in ('T', 'M2', 'M3') else 'kN'})"
+                un = "kN·m" if comp in ("T", "M2", "M3") else "kN"
+                titulo = f"|{comp}| ({un})"
+                cab = f"{combo} — {ANALISES[rod.analise]} — esforço {comp} ({un})"
+                if self.ck_valores.isChecked():
+                    meio = pts[g["elementos"]].mean(axis=1)
+                    for k in self._espalhar(meio, escalares, 0.05 * tam)[:30]:
+                        if escalares[k] > 0.05 * escalares.max():
+                            rot_p.append(meio[k])
+                            rot_t.append(fmt(escalares[k], 2))
             else:
                 escalares = np.linalg.norm(d[g["elementos"]].mean(axis=1), axis=1)
                 titulo = "|δ| (mm)"
-        if vista == "Razão AISC" and self.aisc:
-            escalares = np.array([self.aisc.get(f, {}).get("razao", 0.0) for f in g["barra"]])
-            titulo, cmap = "Razão AISC", ["#2e7d32", "#9ccc65", "#fdd835", "#fb8c00", "#c62828"]
-
-        malha = self._linhas(pts, g["elementos"])
-        malha.cell_data["barra"] = g["barra"]
-        if vista == "Modelo (seções)" or escalares is None:
-            nomes = sorted(set(g["secao"]))
-            malha.cell_data["seção"] = np.array([nomes.index(s) for s in g["secao"]])
-            pl.add_mesh(malha, scalars="seção", cmap="tab10", line_width=4, show_scalar_bar=False, pickable=True)
-            pl.add_legend([[s, pv.LookupTable("tab10").map_value(nomes.index(s) / max(len(nomes) - 1, 1))[:3]]
-                           for s in nomes][:12], bcolor="white", face="line", size=(0.18, 0.04 * len(nomes)))
-        else:
-            malha.cell_data[titulo] = escalares
-            clim = (0, max(1.0, escalares.max())) if vista == "Razão AISC" else None
-            pl.add_mesh(malha, scalars=titulo, cmap=cmap, line_width=5, clim=clim, pickable=True,
-                        scalar_bar_args={"title": titulo, "vertical": True, "color": "black"})
-        if g["apoios"]:
-            pl.add_mesh(pv.PolyData(g["pontos"][g["apoios"]]), color="black", point_size=12,
-                        render_points_as_spheres=True, pickable=False)
+                cab = (f"{combo} — {ANALISES[rod.analise]} — deformada (escala {fmt(self.sp_escala.value(), 0)}×); "
+                       f"deslocamento máximo {fmt(np.linalg.norm(d, axis=1).max(), 1)} mm")
+                if self.ck_valores.isChecked():
+                    jn = [g["juntas"][j] for j in ids]
+                    dj = d[jn]
+                    tot = np.linalg.norm(dj, axis=1)
+                    for k in self._espalhar(pts[jn], tot, 0.06 * tam)[:12]:
+                        rot_p.append(pts[jn[k]])
+                        rot_t.append(f"{fmt(tot[k], 1)} mm (Uz {fmt(dj[k, 2], 1)})")
+        if vista != "Razão AISC":
+            malha = self._linhas(pts, g["elementos"])
+            malha.cell_data["barra"] = g["barra"]
+            if escalares is None:
+                pl.add_mesh(malha, color="#1565c0", line_width=4, pickable=True)
+            else:
+                malha.cell_data[titulo] = escalares
+                pl.add_mesh(malha, scalars=titulo, cmap="jet", line_width=5, pickable=True,
+                            scalar_bar_args={"title": titulo, "vertical": True, "color": "black",
+                                             "title_font_size": self._fonte(), "label_font_size": self._fonte() - 2,
+                                             "fmt": "%.2f"})
         if rod and rod.analise == "inel2" and rod.passos[passo].escoou is not None and vista != "Razão AISC":
             esc = rod.passos[passo].escoou
             locais = [pts[g["elementos"][e, k]] for e in range(len(esc)) for k in (0, 1) if esc[e, k]]
             if locais:
                 pl.add_mesh(pv.PolyData(np.array(locais)), color="yellow", point_size=14,
                             render_points_as_spheres=True, pickable=False)
-                titulo += f" — {len(locais)} seção(ões) escoada(s)"
-        if self.barra_sel is not None:
-            sel = np.where(g["barra"] == self.barra_sel)[0]
-            pl.add_mesh(self._linhas(pts, g["elementos"][sel]), color="magenta", line_width=9, pickable=False)
-        cab = (f"AISC 360-16 — envoltória das {len(self.proj.combos_aco())} combinações de resistência"
-               if vista == "Razão AISC" and self.aisc else f"{combo} — {titulo or vista}")
-        pl.add_text(cab, font_size=10, color="black")
-        pl.add_axes()
-        if resetar_camera or self._sem_camera:
-            pl.view_isometric()
-            pl.camera.zoom(1.4)
-            self._sem_camera = False
-        else:
-            pl.camera_position = cam
+                cab += f" — {len(locais)} seção(ões) escoada(s)"
+        self._rotulos(pl, rot_p, rot_t)
+        if self.ck_rotulos.isChecked():
+            self._numeros(pl, pts_s, elem_s, fs, ids)
+        if sel is not None:
+            s = np.where(g["barra"] == sel)[0]
+            pl.add_mesh(self._linhas(pts, g["elementos"][s]), color="magenta", line_width=9, pickable=False)
+        return cab
 
     @staticmethod
     def _linhas(pts, elem) -> pv.PolyData:
         linhas = np.hstack([np.full((len(elem), 1), 2), elem]).ravel()
-        return pv.PolyData(pts, lines=linhas)
+        return pv.PolyData(np.asarray(pts, float), lines=linhas)
 
     # ---- seleção -----------------------------------------------------------------------------------------------
     def _clicou(self, cel):
@@ -359,10 +752,13 @@ class Janela(QMainWindow):
         self.selecionar(int(cel.cell_data["barra"][0]))
 
     def selecionar(self, frame: int):
+        if not self.proj or frame not in self.proj.sap.barras:
+            return
         self.barra_sel = frame
+        self.editor.selecionar_barra(frame)
         b = self.proj.sap.barras[frame]
         L = float(np.linalg.norm(self.proj.sap.juntas[b["j"]] - self.proj.sap.juntas[b["i"]]))
-        txt = f"<b>Barra {frame}</b> — {b['secao']}, L = {L:.0f} mm, juntas {b['i']}→{b['j']}"
+        txt = f"<b>Barra {frame}</b> — {b['secao']}, L = {L:.0f} mm, nós {b['i']}→{b['j']}"
         if frame in self.aisc:
             r = self.aisc[frame]
             cor = "#c62828" if r["razao"] > 1 else "#2e7d32"
@@ -380,25 +776,70 @@ class Janela(QMainWindow):
         self.lb_barra.setText(txt)
         self.desenhar()
 
-    # ---- saída -------------------------------------------------------------------------------------------------
-    def salvar_figura(self, arq: str | None = None, legenda: str | None = None) -> str | None:
-        if not self.proj:
-            return None
+    # ---- imagens -----------------------------------------------------------------------------------------------
+    def _pasta_figuras(self) -> Path:
         pasta = self.proj.pasta_trabalho / "figuras"
         pasta.mkdir(parents=True, exist_ok=True)
-        arq = arq or str(pasta / f"figura_{len(self.figuras) + 1:02d}.png")
-        off = pv.Plotter(off_screen=True, window_size=(1600, 1000))
+        return pasta
+
+    def print_janela(self, arq: str | None = None) -> str | None:
+        """Print da janela inteira (painéis + vista 3D), como aparece na tela."""
+        if arq is None:
+            sug = str(self._pasta_figuras() / "janela.png") if self.proj else "janela.png"
+            arq, _ = QFileDialog.getSaveFileName(self, "Print da janela", sug, "PNG (*.png)")
+            if not arq:
+                return None
+        from PySide6.QtGui import QImage, QPainter
+        QApplication.processEvents()
+        img = self.grab().toImage()
+        if self.proj:                                     # a vista OpenGL não sai no grab(): renderiza e cola no lugar
+            cw = self.centralWidget()
+            r = cw.geometry()
+            esc = img.width() / max(self.width(), 1)
+            tmp = str(self._pasta_figuras() / "_vista_tmp.png")
+            off = pv.Plotter(off_screen=True, window_size=(int(r.width() * esc), int(r.height() * esc)))
+            off.set_background("white")
+            self.desenhar(pl=off)
+            self._mesma_camera(off)
+            off.screenshot(tmp)
+            off.close()
+            pin = QPainter(img)
+            pin.drawImage(int(r.x() * esc), int(r.y() * esc), QImage(tmp))
+            pin.end()
+            Path(tmp).unlink(missing_ok=True)
+        img.save(arq)
+        self.log(f"Print da janela: {arq}")
+        return arq
+
+    def salvar_figura(self, arq: str | None = None, legenda: str | None = None, perguntar: bool = False,
+                      tamanho=(2000, 1250)) -> str | None:
+        """Só a vista 3D, renderizada de novo em alta resolução (mesma câmera, mesmos rótulos)."""
+        if not self.proj:
+            return None
+        if perguntar:
+            arq, _ = QFileDialog.getSaveFileName(self, "Imagem da vista", str(self._pasta_figuras() /
+                                                 f"figura_{len(self.figuras) + 1:02d}.png"), "PNG (*.png)")
+            if not arq:
+                return None
+        arq = arq or str(self._pasta_figuras() / f"figura_{len(self.figuras) + 1:02d}.png")
+        off = pv.Plotter(off_screen=True, window_size=tamanho)
         off.set_background("white")
         self.desenhar(pl=off)
-        if self.vista.iren is None:
-            off.view_isometric()
-            off.camera.zoom(1.4)
+        self._mesma_camera(off)
         off.screenshot(arq)
         off.close()
         legenda = legenda or f"{self.cb_combo.currentText()} — {self.cb_vista.currentText()}"
         self.figuras.append((arq, legenda))
         self.log(f"Figura salva: {arq}")
         return arq
+
+    def _mesma_camera(self, off):
+        if self.vista.iren is None:
+            self.camera(self._camera, off)
+        else:
+            off.camera_position = self.vista.camera_position
+            off.camera.parallel_projection = self.vista.camera.parallel_projection
+            off.camera.parallel_scale = self.vista.camera.parallel_scale
 
     def gerar_memoria(self, saida: str | None = None):
         if not self.proj:
@@ -410,9 +851,22 @@ class Janela(QMainWindow):
             memoria.gerar(self.proj, saida, self.aisc, self.figuras)
             self.log(f"Memória gravada: {saida}")
 
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        if not getattr(self, "_mostrada", False):         # larguras dos painéis só valem com a janela na tela
+            self._mostrada = True
+            self._tamanhos_docks()
+
+    def closeEvent(self, ev):
+        if self._descartar_ok():
+            ev.accept()
+        else:
+            ev.ignore()
+
 
 def main():
     app = QApplication.instance() or QApplication(sys.argv)
+    app.setApplicationName("opensees-interface")
     j = Janela(sys.argv[1] if len(sys.argv) > 1 else None)
     j.show()
     sys.exit(app.exec())
