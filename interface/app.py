@@ -27,11 +27,12 @@ from interface.editor import EditorModelo, fmt
 from interface.estudo import ArvoreEstudo, PainelPM, cor_padrao, excluir as excluir_item
 from nucleo import memoria
 from nucleo.modelador import validar
+from nucleo.normas import norma_do_modelo
 from nucleo.projeto import ANALISES, Projeto, definir_opensees, opensees_disponivel
 
 VERSAO = "0.3.0"
 VISTAS = ["Modelo (seções)", "Cargas (todas)", "Cargas", "Deformada", "Esforço P", "Esforço V2", "Esforço V3", "Esforço T", "Esforço M2",
-          "Esforço M3", "Razão AISC", "Modo de flambagem"]
+          "Esforço M3", "Razão (norma)", "Modo de flambagem"]
 # faixas de cor da razão como no SAP2000 (0–0,5 / 0,5–0,7 / 0,7–0,9 / 0,9–1,0 / > 1,0)
 FAIXAS_AISC = [(0.5, "#5ab4e6", "0,00–0,50"), (0.7, "#3cb44b", "0,50–0,70"), (0.9, "#f0e130", "0,70–0,90"),
                (1.0, "#f58231", "0,90–1,00"), (np.inf, "#e6194b", "> 1,00")]
@@ -213,7 +214,7 @@ class Janela(QMainWindow):
             tb.addWidget(w)
         self.ac_rodar = self._acao(tb, "Rodar", self.rodar, "F5")
         self.ac_rodar.setIcon(self.style().standardIcon(QStyle.SP_MediaPlay))
-        self.ac_aisc = self._acao(tb, "Verificar AISC 360-16", self.verificar, "F6")
+        self.ac_aisc = self._acao(tb, "Verificar norma", self.verificar, "F6")
         self.ac_aisc.setIcon(self.style().standardIcon(QStyle.SP_DialogApplyButton))
         tb.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         tb.addSeparator()
@@ -569,16 +570,16 @@ class Janela(QMainWindow):
         if not self._pode_rodar():
             return
         m = self.cb_motor.currentData()
-        self.log(f"Verificação AISC 360-16 — 1ª ordem em {len(self.proj.combos_aco())} combinações de resistência…")
+        self.log(f"Verificação {norma_do_modelo(self.proj.sap)} — 1ª ordem em {len(self.proj.combos_aco())} combinações de resistência…")
         self._em_segundo_plano(self.proj.verificar_aisc, self._verificou, "1a", True, m)
 
     def _verificou(self, aisc):
         self.aisc = aisc
         pior = max(aisc.items(), key=lambda kv: kv[1]["razao"])
         n_falha = sum(r["razao"] > 1 for r in aisc.values())
-        self.log(f"AISC: maior razão {pior[1]['razao']:.3f} na barra {pior[0]} ({pior[1]['secao']}, "
+        self.log(f"{norma_do_modelo(self.proj.sap)}: maior razão {pior[1]['razao']:.3f} na barra {pior[0]} ({pior[1]['secao']}, "
                  f"{pior[1]['combo']}, {pior[1]['eq']}); {n_falha} barra(s) acima de 1,0")
-        self.cb_vista.setCurrentText("Razão AISC")
+        self.cb_vista.setCurrentText("Razão (norma)")
         self.desenhar()
 
     def rodada(self):
@@ -822,7 +823,7 @@ class Janela(QMainWindow):
         sel = self.barra_sel if self.barra_sel in self.proj.sap.barras else None
         self.lb_passo.setText("–")
 
-        sem_resultado = (rod is None and vista not in ("Razão AISC",)) or (vista == "Razão AISC" and not self.aisc)
+        sem_resultado = (rod is None and vista not in ("Razão (norma)",)) or (vista == "Razão (norma)" and not self.aisc)
         if vista in ("Modelo (seções)", "Cargas", "Cargas (todas)") or sem_resultado:
             malha = self._linhas(pts_s, elem_s)
             malha.cell_data["barra"] = fs
@@ -859,7 +860,7 @@ class Janela(QMainWindow):
             self.lb_passo.setText(f"passo {passo + 1}/{len(rod.passos)} — fator {rod.passos[passo].fator_carga:.3f}")
         rot_p, rot_t = [], []
 
-        if vista == "Razão AISC":
+        if vista == "Razão (norma)":
             malha = self._linhas(pts, g["elementos"])
             malha.cell_data["barra"] = g["barra"]
             malha.cell_data["cor"] = np.array([pv.Color(faixa_aisc(self.aisc.get(f, {}).get("razao", 0.0))).int_rgb
@@ -874,7 +875,7 @@ class Janela(QMainWindow):
                     rot_p.append(meio[k])
                     rot_t.append(fmt(raz[k], 2) if raz[k] >= 0.005 else "0")
             f_pior, pior = max(self.aisc.items(), key=lambda kv: kv[1]["razao"])
-            cab = (f"Razão AISC 360-16 ({pior['metodo']}) — envoltória de {len(self.proj.combos_aco())} "
+            cab = (f"Razão {pior.get('norma', 'AISC 360-16')} ({pior['metodo']}) — envoltória de {len(self.proj.combos_aco())} "
                    f"combinação(ões); máxima {fmt(pior['razao'], 2)} na barra {f_pior}")
         elif vista == "Modo de flambagem" and rod and rod.modos:
             k = max(self.cb_modo.currentIndex(), 0)
@@ -911,7 +912,7 @@ class Janela(QMainWindow):
                     for k in self._espalhar(pts[jn], tot, 0.06 * tam)[:12]:
                         rot_p.append(pts[jn[k]])
                         rot_t.append(f"{fmt(tot[k], 1)} mm (Uz {fmt(dj[k, 2], 1)})")
-        if vista != "Razão AISC":
+        if vista != "Razão (norma)":
             malha = self._linhas(pts, g["elementos"])
             malha.cell_data["barra"] = g["barra"]
             if escalares is None:
@@ -922,7 +923,7 @@ class Janela(QMainWindow):
                             scalar_bar_args={"title": titulo, "vertical": True, "color": "black",
                                              "title_font_size": self._fonte(), "label_font_size": self._fonte() - 2,
                                              "fmt": "%.2f"})
-        if rod and rod.analise == "inel2" and rod.passos[passo].escoou is not None and vista != "Razão AISC":
+        if rod and rod.analise == "inel2" and rod.passos[passo].escoou is not None and vista != "Razão (norma)":
             esc = rod.passos[passo].escoou
             locais = [pts[g["elementos"][e, k]] for e in range(len(esc)) for k in (0, 1) if esc[e, k]]
             if locais:
@@ -1072,7 +1073,7 @@ class Janela(QMainWindow):
         if frame in self.aisc:
             r = self.aisc[frame]
             cor = "#c62828" if r["razao"] > 1 else "#2e7d32"
-            txt += (f"<br>AISC 360-16 ({r['metodo']}): <b style='color:{cor}'>razão {r['razao']:.3f}</b> — "
+            txt += (f"<br>{r.get('norma', 'AISC 360-16')} ({r['metodo']}): <b style='color:{cor}'>razão {r['razao']:.3f}</b> — "
                     f"{r['eq']}, {r['combo']}, x = {r['estacao']:.0f} mm")
         rod = self.rodada()
         self.tb_est.setRowCount(0)
@@ -1371,8 +1372,10 @@ def _imprimir(args, opc, aisc, saida):
         j.cb_combo.setCurrentText(opc["--combo"])
     if aisc and j.proj:
         j._verificou(j.proj.verificar_aisc("1a", motor=j.cb_motor.currentData()))
+    if opc.get("--vista") == "Razão AISC":
+        opc["--vista"] = "Razão (norma)"
     if "--vista" in opc:
-        if opc["--vista"] not in ("Modelo (seções)", "Cargas", "Cargas (todas)", "Razão AISC") and j.proj:
+        if opc["--vista"] not in ("Modelo (seções)", "Cargas", "Cargas (todas)", "Razão (norma)") and j.proj:
             j._rodou(j.proj.rodar(j.cb_combo.currentText(), "1a", j.cb_motor.currentData()))
         j.cb_vista.setCurrentText(opc["--vista"])
     j.print_janela(saida)

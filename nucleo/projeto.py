@@ -16,7 +16,8 @@ import numpy as np
 from . import opensees as O
 from .conversor_sap import ler_sap, montar_mastan
 from .modelo import Modelo, Resultados
-from .normas.aisc360_16 import Secao, verificar_barra
+from .normas import NORMAS, metodo_do_modelo, norma_do_modelo, opcoes_do_modelo
+from .normas.aisc360_16 import Secao
 from .saida_sap import mastan_para_sap6, tabela_deslocamentos, tabela_esforcos, tabela_reacoes
 from .solver import resolver_1a_ordem, resolver_2a_ordem
 
@@ -196,10 +197,13 @@ class Projeto:
     # ---- norma -------------------------------------------------------------------------------------------------
     def verificar_aisc(self, analise: str = "1a", rodar_faltantes: bool = True, motor: str = "opensees",
                        progresso=None) -> dict:
-        """Razão AISC 360-16 (ASD/LRFD conforme as preferências do .$2k) de cada barra, com as combinações de
-        resistência do SAP2000."""
+        """Razão de cada barra pela norma escolhida no modelo (aba Norma: AISC 360-16/-22, NBR 8800, AISC ASD 89,
+        API RP 2A-WSD), com as combinações marcadas para verificação do aço."""
         combos = self.combos_aco()
-        metodo = self.sap.preferencias_aco.get("Provision", "ASD")
+        norma = norma_do_modelo(self.sap)
+        metodo = metodo_do_modelo(self.sap)
+        opc = opcoes_do_modelo(self.sap)
+        func = NORMAS[norma]["func"]
         por_barra: dict[int, dict] = {f: {} for f in self.sap.barras}
         for k, c in enumerate(combos):
             rod = self.rodadas.get((c, analise))
@@ -220,9 +224,12 @@ class Projeto:
             s = self.sap.secoes[b["secao"]]
             mat = self.sap.materiais[s["Material"]]
             L = float(np.linalg.norm(self.sap.juntas[b["j"]] - self.sap.juntas[b["i"]]))
-            r = verificar_barra(Secao.do_sap(s), mat["E"], mat["nu"], mat["Fy"], L, por_barra[f], metodo)
+            if norma.startswith("AISC 360"):
+                r = func(Secao.do_sap(s), mat["E"], mat["nu"], mat["Fy"], L, por_barra[f], metodo)
+            else:
+                r = func(Secao.do_sap(s), mat["E"], mat["nu"], mat["Fy"], L, por_barra[f], metodo, **opc)
             saida[f] = {"secao": b["secao"], "L": L, "razao": r.razao, "eq": r.tipo, "combo": r.combo,
-                        "estacao": r.estacao, "detalhes": r.detalhes, "metodo": metodo}
+                        "estacao": r.estacao, "detalhes": r.detalhes, "metodo": metodo, "norma": norma}
         return saida
 
     def limpar_trabalho(self):

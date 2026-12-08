@@ -185,7 +185,7 @@ class ArvoreEstudo(QTreeWidget):
 
 
 # ---------------------------------------------------------------------------------------------------------------
-def _spin(unid="", lo=-1e9, hi=1e9, dec=3):
+def _spin(unid="", lo=-1e9, hi=1e9, dec=4):
     s = QDoubleSpinBox()
     s.setRange(lo, hi)
     s.setDecimals(dec)

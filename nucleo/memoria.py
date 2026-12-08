@@ -76,7 +76,7 @@ def gerar(proj: Projeto, saida: str | Path, aisc: dict | None = None, figuras: l
                     [[r["Joint"]] + [br(r[k]) for k in ("F1", "F2", "F3", "M1", "M2", "M3")] for r in rr])
 
     if aisc:
-        d.add_heading("3. Verificação AISC 360-16", 1)
+        d.add_heading(f"3. Verificação {next(iter(aisc.values())).get('norma', 'AISC 360-16')}", 1)
         metodo = next(iter(aisc.values()))["metodo"]
         d.add_paragraph(f"Método {metodo}; interação força normal + flexão pelo Capítulo H (H1-1a/b), compressão pelo "
                         "Capítulo E, flexão pelo Capítulo F; comprimento destravado = comprimento da barra no SAP2000.")

@@ -30,7 +30,7 @@ def test_fluxo_completo(app, tmp_path):
     j._verificou(j.proj.verificar_aisc("1a", motor="interno"))
     j.selecionar(1)
     assert "razão" in j.lb_barra.text() and j.tb_est.rowCount() >= 2
-    for v in ("Deformada", "Esforço M3", "Razão AISC"):
+    for v in ("Deformada", "Esforço M3", "Razão (norma)"):
         j.cb_vista.setCurrentText(v)
         png = j.salvar_figura(legenda=v)
         assert os.path.getsize(png) > 10_000

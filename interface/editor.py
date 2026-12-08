@@ -703,27 +703,70 @@ class EditorModelo(QWidget):
 
     # ---- norma -------------------------------------------------------------------------------------------------
     def _aba_norma(self):
+        from nucleo.normas import NORMAS
         w = QWidget()
         f = QFormLayout(w)
-        self.cb_norma = combo(["ANSI/AISC 360-16"])
+        self.cb_norma = combo(list(NORMAS), ao_mudar=self._norma_mudou)
+        self.cb_norma.setToolTip("Norma usada em 'Verificar' (F6) para todas as barras")
         f.addRow("Norma de aço", self.cb_norma)
         self.cb_metodo = combo(["ASD", "LRFD"], ao_mudar=self._metodo)
-        f.addRow("Método", self.cb_metodo)
+        f.addRow("Método / coeficientes", self.cb_metodo)
         self.cb_anal = combo(["Direct Analysis", "Effective Length", "Limited 1st Order"], ao_mudar=self._metodo)
         f.addRow("Método de análise (registro)", self.cb_anal)
-        nota = QLabel("Verificação de barras de perfil I, U e tubo pelos capítulos E, F, G e H (tração, compressão, "
-                      "flexão, cortante e interação). As combinações marcadas 'Verificar aço' são as usadas.")
+        self.e_combos13 = QLineEdit()
+        self.e_combos13.setPlaceholderText("ex.: C5; C6  (combinações com vento/onda de projeto)")
+        self.e_combos13.setToolTip("Tensões admissíveis × 4/3 nessas combinações — AISC ASD 89 A5.2 / API RP 2A 6.1.2")
+        self.e_combos13.editingFinished.connect(self._metodo)
+        f.addRow("Acréscimo de 1/3 em", self.e_combos13)
+        self.e_cm = QLineEdit("0,85")
+        self.e_cm.setToolTip("Cm das equações H1-1 (ASD 89) e 6.20 (API): 0,85 = caso a)")
+        self.e_cm.editingFinished.connect(self._metodo)
+        f.addRow("Cm (ASD / API)", self.e_cm)
+        self.lb_nota_norma = QLabel()
+        self.lb_nota_norma.setWordWrap(True)
+        f.addRow(self.lb_nota_norma)
+        nota = QLabel("Barras de perfil I, U e tubo circular; K = 1 e comprimento destravado = comprimento da barra. "
+                      "São usadas as combinações marcadas 'Verificar aço' na aba Combinações.")
         nota.setWordWrap(True)
         f.addRow(nota)
         self.abas.addTab(w, "Norma")
 
     def _carregar_norma(self):
-        for cb, k, pad in ((self.cb_metodo, "Provision", "ASD"), (self.cb_anal, "AnalMethod", "Direct Analysis")):
-            cb.blockSignals(True)
-            cb.setCurrentText(str(self.m.preferencias_aco.get(k, pad)))
-            cb.blockSignals(False)
+        from nucleo.normas import NORMAS, metodo_do_modelo, norma_do_modelo
+        n = norma_do_modelo(self.m)
+        v = self.m.verificacao
+        for w in (self.cb_norma, self.cb_metodo, self.cb_anal, self.e_combos13, self.e_cm):
+            w.blockSignals(True)
+        self.cb_norma.setCurrentText(n)
+        self.cb_metodo.clear()
+        self.cb_metodo.addItems(NORMAS[n]["metodos"])
+        self.cb_metodo.setCurrentText(metodo_do_modelo(self.m))
+        self.cb_anal.setCurrentText(str(self.m.preferencias_aco.get("AnalMethod", "Direct Analysis")))
+        self.e_combos13.setText(str(v.get("Combos13", "")))
+        self.e_cm.setText(str(v.get("Cm", "0,85")).replace(".", ","))
+        for w in (self.cb_norma, self.cb_metodo, self.cb_anal, self.e_combos13, self.e_cm):
+            w.blockSignals(False)
+        aisc = n.startswith("AISC 360")
+        self.cb_anal.setEnabled(aisc)
+        tensoes = n in ("AISC ASD 1989", "API RP 2A-WSD")
+        self.e_combos13.setEnabled(tensoes)
+        self.e_cm.setEnabled(tensoes)
+        self.lb_nota_norma.setText(f"<b>{NORMAS[n]['titulo']}</b> — {NORMAS[n]['nota']}")
+
+    def _norma_mudou(self, nome):
+        self.m.verificacao["Norma"] = nome
+        self.m.verificacao.pop("Metodo", None)
+        self._carregar_norma()
+        self._metodo()
 
     def _metodo(self, _=None):
-        self.m.preferencias_aco["Provision"] = self.cb_metodo.currentText()
-        self.m.preferencias_aco["AnalMethod"] = self.cb_anal.currentText()
+        n = self.cb_norma.currentText()
+        if n.startswith("AISC 360"):
+            self.m.preferencias_aco["Provision"] = self.cb_metodo.currentText()
+            self.m.preferencias_aco["AnalMethod"] = self.cb_anal.currentText()
+        else:
+            self.m.verificacao["Metodo"] = self.cb_metodo.currentText()
+        self.m.verificacao["Norma"] = n
+        self.m.verificacao["Combos13"] = self.e_combos13.text().strip()
+        self.m.verificacao["Cm"] = self.e_cm.text().strip().replace(",", ".") or "0.85"
         self._editou()

@@ -1,0 +1,174 @@
+"""Verificação por tensões admissíveis — AISC Specification for Structural Steel Buildings, ASD (1989), e
+API RP 2A-WSD 22ª ed. (2014), seção 6, para tubos circulares (a API manda usar a AISC 335-89 nos demais perfis).
+Unidades N e mm; as expressões empíricas da AISC 89 (em ksi e polegadas) são avaliadas com Fy convertido para ksi.
+
+AISC ASD 1989 (texto no acervo do Projeto Uva):
+- D1: Ft = 0,60·Fy (seção bruta).  E2: Cc = √(2π²E/Fy); Fa (E2-1) para Kl/r < Cc, Fa = 12π²E/(23(Kl/r)²) (E2-2);
+  K = 1, l = comprimento da barra, r = menor raio de giração.
+- B5.1 (Tabela B5.1): mesa compacta b/t ≤ 65/√Fy (b = bf/2 no I, bf na U), não compacta ≤ 95/√Fy; alma d/tw ≤ 640/√Fy.
+- F1.1: Fb = 0,66·Fy (F1-1) se compacto e Lb ≤ Lc = menor de 76·bf/√Fy e 20 000/((d/Af)·Fy) (F1-2).
+  F1.2: mesa não compacta Fb = Fy·(0,79 − 0,002·(bf/2tf)·√Fy) (F1-3); demais 0,60·Fy (F1-5).
+  F1.3 (Lb > Lc): maior de F1-6/F1-7 e F1-8, ≤ 0,60·Fy; U: só F1-8.  Cb = 1,75 + 1,05(M1/M2) + 0,3(M1/M2)² ≤ 2,3
+  (1,0 quando o momento no vão é maior que nas duas pontas).
+- F2: eixo menor do I compacto 0,75·Fy (F2-1), mesa não compacta Fy·(1,075 − 0,005·(bf/2tf)·√Fy) (F2-3), demais
+  0,60·Fy (F2-2; U).  F3: tubo circular compacto (D/t ≤ 3 300/Fy) 0,66·Fy, senão 0,60·Fy.
+- H1: fa/Fa > 0,15 → (H1-1) fa/Fa + Cmx·fbx/((1 − fa/F'ex)·Fbx) + Cmy·fby/((1 − fa/F'ey)·Fby) ≤ 1 e
+  (H1-2) fa/(0,60·Fy) + fbx/Fbx + fby/Fby ≤ 1;  fa/Fa ≤ 0,15 → (H1-3) fa/Fa + fbx/Fbx + fby/Fby ≤ 1.
+  F'e = 12π²E/(23·(K·lb/rb)²).  H2: tração + flexão fa/Ft + fbx/Fbx + fby/Fby ≤ 1.
+- A5.2 / API 6.1.2: combinações com carga ambiental de projeto → tensões admissíveis × 4/3.
+
+API RP 2A-WSD (tubos): 6.2.1 Ft = 0,6·Fy; 6.2.2 Fa (AISC E2) com Fy trocado por min(Fxe, Fxc) se D/t > 60
+(Fxe = 2·C·E·t/D, C = 0,3; Fxc = Fy·(1,64 − 0,23·(D/t)^¼) ≤ Fxe); 6.2.3 Fb = 0,75·Fy (D/t ≤ 10 340/Fy, MPa),
+[0,84 − 1,74·Fy·D/(E·t)]·Fy (≤ 20 680/Fy), [0,72 − 0,58·Fy·D/(E·t)]·Fy (≤ 300); 6.3.2.1 (6.20) fa/Fa +
+Cm·√(fbx² + fby²)/((1 − fa/F'e)·Fb) ≤ 1, (6.21) fa/(0,6·Fy) + √(fbx² + fby²)/Fb ≤ 1, (6.22) se fa/Fa ≤ 0,15;
+6.3.3 tração + flexão pela (6.21).  Cm: 6.3.2.5 a) 0,85 (padrão; ajustável).
+"""
+from __future__ import annotations
+
+import math
+
+from .aisc360_16 import Resultado, Secao
+
+KSI = 6.894757          # MPa por ksi
+POL = 25.4              # mm por polegada
+
+
+def fa_aisc(E, Fy, klr):
+    Cc = math.sqrt(2 * math.pi**2 * E / Fy)
+    if klr < Cc:
+        return (1 - klr**2 / (2 * Cc**2)) * Fy / (5 / 3 + 3 / 8 * klr / Cc - klr**3 / (8 * Cc**3)), "E2-1"
+    return 12 * math.pi**2 * E / (23 * klr**2), "E2-2"
+
+
+def _fe(E, klr):
+    return 12 * math.pi**2 * E / (23 * klr**2)
+
+
+def _cb_asd(pts):
+    """F1.3: Cb pelas pontas; 1,0 se algum momento no vão supera as duas pontas."""
+    ms = [p["M3"] for p in sorted(pts, key=lambda p: p["x"])]
+    a, b = ms[0], ms[-1]
+    if max(abs(m) for m in ms) > max(abs(a), abs(b)) + 1e-6 or max(abs(a), abs(b)) < 1e-9:
+        return 1.0
+    M1, M2 = (a, b) if abs(a) <= abs(b) else (b, a)
+    r = -M1 / M2                                     # pontas com sinais opostos no diagrama = curvatura reversa (+)
+    return min(1.75 + 1.05 * r + 0.3 * r**2, 2.3)
+
+
+def fb_x_asd(sec: Secao, E, Fy, Lb, Cb):
+    fk = Fy / KSI
+    if sec.forma == "Pipe":
+        return (0.66 if sec.d / sec.tw <= 3300 / fk else 0.60) * Fy, "F3"
+    lam = sec.bf / sec.tf if sec.forma == "Channel" else sec.bf / (2 * sec.tf)
+    compacta = lam <= 65 / math.sqrt(fk) and sec.d / sec.tw <= 640 / math.sqrt(fk)
+    Af = sec.bf * sec.tf
+    Lc = min(76 * sec.bf / POL / math.sqrt(fk), 20000 / ((sec.d / Af * POL) * fk)) * POL
+    if Lb <= Lc:
+        if sec.forma == "Channel":
+            return 0.60 * Fy, "F1-5"
+        if compacta:
+            return 0.66 * Fy, "F1-1"
+        if lam <= 95 / math.sqrt(fk):
+            return Fy * (0.79 - 0.002 * lam * math.sqrt(fk)), "F1-3"
+        return 0.60 * Fy, "F1-5"
+    f18 = 12e3 * Cb / (Lb * sec.d / Af) * KSI
+    if sec.forma == "Channel":
+        return min(f18, 0.60 * Fy), "F1-8"
+    h = sec.d - 2 * sec.tf
+    rT = math.sqrt((sec.tf * sec.bf**3 / 12) / (sec.bf * sec.tf + h * sec.tw / 6))
+    lr = Lb / rT
+    if lr < math.sqrt(102e3 * Cb / fk):
+        f67 = 0.60 * Fy
+    elif lr <= math.sqrt(510e3 * Cb / fk):
+        f67 = (2 / 3 - fk * lr**2 / (1530e3 * Cb)) * Fy
+    else:
+        f67 = 170e3 * Cb / lr**2 * KSI
+    if f67 >= f18:
+        return min(f67, 0.60 * Fy), "F1-6/F1-7"
+    return min(f18, 0.60 * Fy), "F1-8"
+
+
+def fb_y_asd(sec: Secao, Fy):
+    fk = Fy / KSI
+    if sec.forma == "Pipe":
+        return (0.66 if sec.d / sec.tw <= 3300 / fk else 0.60) * Fy, "F3"
+    if sec.forma == "Channel":
+        return 0.60 * Fy, "F2-2"
+    lam = sec.bf / (2 * sec.tf)
+    if lam <= 65 / math.sqrt(fk):
+        return 0.75 * Fy, "F2-1"
+    if lam <= 95 / math.sqrt(fk):
+        return Fy * (1.075 - 0.005 * lam * math.sqrt(fk)), "F2-3"
+    return 0.60 * Fy, "F2-2"
+
+
+def tubo_api(sec: Secao, E, Fy):
+    """API RP 2A 6.2.2 e 6.2.3: (Fy efetivo para Fa, Fb, equação)."""
+    dt = sec.d / sec.tw
+    fy_ef = Fy
+    if dt > 60:
+        Fxe = 2 * 0.3 * E / dt
+        Fxc = min(Fy * (1.64 - 0.23 * dt**0.25), Fxe, Fy)
+        fy_ef = min(Fxe, Fxc)
+    if dt <= 10340 / Fy:
+        Fb, eq = 0.75 * Fy, "6.6"
+    elif dt <= 20680 / Fy:
+        Fb, eq = (0.84 - 1.74 * Fy * dt / E) * Fy, "6.7"
+    else:
+        Fb, eq = (0.72 - 0.58 * Fy * dt / E) * Fy, "6.8"
+    return fy_ef, Fb, eq
+
+
+def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estacoes: dict[str, list[dict]],
+                    metodo: str = "", combos_13=(), cm: float = 0.85, api: bool = False, **_) -> Resultado:
+    rx, ry = sec.rx, sec.ry
+    tubo_api_ = api and sec.forma == "Pipe"
+    fy_fa = Fy
+    if tubo_api_:
+        fy_fa, Fb_tubo, eq_tubo = tubo_api(sec, E, Fy)
+    Fa, eq_a = fa_aisc(E, fy_fa, L / min(rx, ry))
+    Fex, Fey = _fe(E, L / rx), _fe(E, L / ry)
+    if tubo_api_:
+        Fby, eq_y = Fb_tubo, eq_tubo
+    else:
+        Fby, eq_y = fb_y_asd(sec, Fy)
+    melhor = Resultado()
+    for combo, pts in estacoes.items():
+        k = 4 / 3 if combo in combos_13 else 1.0
+        if tubo_api_:
+            Fbx, eq_x, Cb = Fb_tubo, eq_tubo, 1.0
+        else:
+            Cb = _cb_asd(pts)
+            Fbx, eq_x = fb_x_asd(sec, E, Fy, L, Cb)
+        for p in pts:
+            P = p["P"]
+            fa = abs(P) / sec.A
+            if sec.forma == "Pipe":
+                fbx, fby = math.hypot(p["M2"], p["M3"]) / sec.Sx, 0.0
+            else:
+                fbx, fby = abs(p["M3"]) / sec.Sx, abs(p["M2"]) / (sec.Sy or 1e-9)
+            Fa_, Fbx_, Fby_, F06 = Fa * k, Fbx * k, Fby * k, 0.60 * Fy * k
+            if P < 0:                                    # compressão
+                if fa / Fa_ <= 0.15:
+                    r, eq = fa / Fa_ + fbx / Fbx_ + fby / Fby_, ("6.22" if tubo_api_ else "H1-3")
+                else:
+                    if tubo_api_:
+                        Fe = Fex * k
+                        r1 = fa / Fa_ + cm * fbx / ((1 - fa / Fe) * Fbx_) if fa < Fe else 9.99
+                        r2 = fa / F06 + fbx / Fbx_
+                        r, eq = (r1, "6.20") if r1 >= r2 else (r2, "6.21")
+                    else:
+                        Fex_, Fey_ = Fex * k, Fey * k
+                        r1 = (fa / Fa_ + cm * fbx / ((1 - fa / Fex_) * Fbx_) + cm * fby / ((1 - fa / Fey_) * Fby_)
+                              if fa < min(Fex_, Fey_) else 9.99)
+                        r2 = fa / F06 + fbx / Fbx_ + fby / Fby_
+                        r, eq = (r1, "H1-1") if r1 >= r2 else (r2, "H1-2")
+            else:                                        # tração
+                r = fa / F06 + fbx / Fbx_ + fby / Fby_
+                eq = "6.21 (tração)" if tubo_api_ else "H2-1"
+            if r > melhor.razao:
+                melhor = Resultado(r, eq, p["x"], combo, {
+                    "fa": fa * (-1 if P < 0 else 1), "Fa": Fa_, "fbx": fbx, "Fbx": Fbx_, "fby": fby, "Fby": Fby_,
+                    "Cb": Cb, "Cm": cm, "acrescimo_1_3": k > 1, "eq_Fa": eq_a, "eq_Fbx": eq_x, "eq_Fby": eq_y,
+                    "Fy_local": fy_fa})
+    return melhor
