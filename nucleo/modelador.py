@@ -463,6 +463,10 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path) -> Path:
             comb.append(_linha(ComboName=c, **extra, CaseType="Linear Static", CaseName=caso, ScaleFactor=fc))
     tab("COMBINATION DEFINITIONS", comb)
     tab("PREFERENCES - STEEL DESIGN - AISC 360-16", [_linha(**m.preferencias_aco)] if m.preferencias_aco else [])
+    from .esboco import tabelas_s2k
+    for nome, linhas in tabelas_s2k(m):
+        if linhas:
+            tab(nome, [_linha(**d) for d in linhas])
     if getattr(m, "verificacao", None):
         tab("OPENSEES INTERFACE - VERIFICACAO", [_linha(**{k: v for k, v in m.verificacao.items() if v != ""})])
 

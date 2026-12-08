@@ -20,10 +20,11 @@ from PySide6.QtCore import QObject, QSettings, Qt, QThread, Signal
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDockWidget,
                                QDoubleSpinBox, QFileDialog, QFormLayout, QHeaderView, QLabel, QListWidget,
-                               QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit, QSlider, QStyle, QStackedWidget, QInputDialog,
+                               QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit, QSlider, QStyle, QStackedWidget, QInputDialog, QGridLayout,
                                QTableWidget, QTableWidgetItem, QToolBar, QVBoxLayout, QWidget)
 
 from interface.editor import EditorModelo, fmt
+from interface.esboco_ui import CantoConfirmacao, ControleEsboco, icone
 from interface.estudo import ArvoreEstudo, PainelPM, cor_padrao, excluir as excluir_item
 from nucleo import memoria
 from nucleo.modelador import validar
@@ -131,16 +132,26 @@ class Janela(QMainWindow):
         self.destaque = None                               # item da árvore do estudo realçado na vista
 
         self.vista = QtInteractor(self, off_screen=fora_da_tela)
-        self.setCentralWidget(self.vista.interactor)
+        centro = QWidget()
+        self._grade_centro = QGridLayout(centro)
+        self._grade_centro.setContentsMargins(0, 0, 0, 0)
+        self._grade_centro.addWidget(self.vista.interactor, 0, 0)
+        self.setCentralWidget(centro)
         self.vista.set_background("white")
+        self._tag_clique = self._tag_direito = None
         if self.vista.iren is not None:                     # fora da tela (testes) não há interator
             self.vista.enable_element_picking(callback=self._clicou, mode="cell", show=False, show_message=False,
                                               left_clicking=True)
-            self.vista.iren.interactor.AddObserver("LeftButtonPressEvent", self._clique_tela, 10.0)
-            self.vista.iren.interactor.AddObserver("RightButtonPressEvent", self._fim_sequencia, 10.0)
+            it = self.vista.iren.interactor
+            self._tag_clique = it.AddObserver("LeftButtonPressEvent", self._clique_tela, 10.0)
+            self._tag_direito = it.AddObserver("RightButtonPressEvent", self._fim_sequencia, 10.0)
+            it.AddObserver("MouseMoveEvent", self._mouse_moveu, 10.0)
+        self.esb = ControleEsboco(self)
         self._menus()
         self._barra_ferramentas()
         self._paineis()
+        self.canto = CantoConfirmacao(centro, self.esb)     # canto de confirmação (✓ ✗) sobre a vista
+        self._grade_centro.addWidget(self.canto, 0, 0, Qt.AlignTop | Qt.AlignRight)
         self._titulo()
         if arquivo:
             self.abrir(arquivo)
@@ -221,31 +232,66 @@ class Janela(QMainWindow):
         for nome, cam in CAMERAS.items():
             self._acao(tb, nome, lambda c=cam: self.camera(c))
         tb.addSeparator()
-        self.ac_desenhar = self._acao(tb, "Desenhar barra (clique)", self.alternar_desenho, "D")
+        self.ac_desenhar = QAction("Desenhar barra (clique)", self)   # modo antigo (sem esboço); fora da barra
         self.ac_desenhar.setCheckable(True)
-        tb.addWidget(QLabel(" plano Z = "))
-        self.sp_plano = QDoubleSpinBox()
+        self.ac_desenhar.triggered.connect(lambda *_: self.alternar_desenho())
+        self.sp_plano = QDoubleSpinBox(self)
         self.sp_plano.setRange(-1e6, 1e6)
         self.sp_plano.setDecimals(0)
         self.sp_plano.setSuffix(" mm")
         self.sp_plano.setToolTip("Clique fora de um nó: o ponto cai neste plano horizontal, arredondado na grade")
-        tb.addWidget(self.sp_plano)
-        tb.addWidget(QLabel(" grade "))
-        self.sp_grade = QDoubleSpinBox()
+        self.sp_plano.hide()
+        self.sp_grade = QDoubleSpinBox(self)
         self.sp_grade.setRange(1, 1e5)
         self.sp_grade.setDecimals(0)
         self.sp_grade.setValue(100)
         self.sp_grade.setSuffix(" mm")
-        tb.addWidget(self.sp_grade)
-        tb.addSeparator()
+        self.sp_grade.hide()
         self.ac_max_tb = tb.addAction("Maximizar vista")
         self.ac_max_tb.setCheckable(True)
         self.ac_max_tb.toggled.connect(lambda v: self.maximizar_vista(v))
         self._acao(tb, "Print da janela", self.print_janela)
+        self.ac_direita = QAction(icone("painel_direito"), "Painel direito", self)
+        self.ac_direita.setCheckable(True)
+        self.ac_direita.setChecked(True)
+        self.ac_direita.setToolTip("Mostrar / esconder o painel da direita (Modelo, Barra selecionada) — Ctrl+Shift+R")
+        self.ac_direita.setShortcut(QKeySequence("Ctrl+Shift+R"))
+        self.ac_direita.toggled.connect(lambda v: self.esconder_direita(not v))
+        # CommandManager "Esboço" (como a aba Esboço do SOLIDWORKS)
+        tk = QToolBar("Esboço")
+        tk.setObjectName("esboco")
+        tk.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
+        self.ac_esboco = tk.addAction(icone("esboco"), "Esboço")
+        self.ac_esboco.setToolTip("Editar esboço: escolha o plano, desenhe linhas e retângulos (S)")
+        self.ac_esboco.setShortcut(QKeySequence("S"))
+        self.ac_esboco.triggered.connect(lambda *_: self.esb.sair(True) if self.esb.ativo else self.esb.entrar())
+        for chave, nome, atalho in (("linha", "Linha", "L"), ("retangulo", "Retângulo", "R"),
+                                    ("selecionar", "Selecionar", None), ("cota", "Cota inteligente", "D")):
+            a = tk.addAction(icone(chave), nome)
+            if atalho:
+                a.setShortcut(QKeySequence(atalho))
+            a.triggered.connect(lambda *_, c=chave: self.esb.usar(c) if self.esb.ativo
+                                else self.esb.entrar(ferramenta=c))
+        a = tk.addAction(icone("apagar"), "Apagar")
+        a.triggered.connect(lambda *_: self.esb.apagar_selecionadas())
+        tk.addSeparator()
+        a = tk.addAction(icone("plano"), "Plano")
+        a.setToolTip("Plano de referência novo (paralelo a XY/XZ/YZ, deslocado, por 3 nós)")
+        a.triggered.connect(lambda *_: (None if self.esb.ativo else self.esb.entrar(), self.esb.novo_plano()))
+        a = tk.addAction(icone("normal"), "Normal a")
+        a.triggered.connect(lambda *_: self.esb.normal_a() if self.esb.ativo else None)
+        tk.addSeparator()
+        a = tk.addAction(icone("membro"), "Membro estrutural")
+        a.setToolTip("Linhas do esboço → barras com o perfil escolhido (ou troca o perfil)")
+        a.triggered.connect(lambda *_: self.esb.abrir_membro())
+        tk.addSeparator()
+        tk.addAction(self.ac_direita)
         te = QToolBar("Estudo")
         te.setObjectName("estudo")
         self.addToolBarBreak()
+        self.addToolBar(tk)
         self.addToolBar(te)
+        te.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
         for nome, modo, ic in [("Fixação", "fixacao", QStyle.SP_DialogNoButton),
                                ("Força nos nós", "nodal", QStyle.SP_ArrowDown),
                                ("Carga distribuída", "dist", QStyle.SP_ToolBarVerticalExtensionButton)]:
@@ -254,7 +300,6 @@ class Janela(QMainWindow):
         a = self._acao(te, "Gravidade", lambda: self._arvore_acao("peso_proprio", None))
         a.setIcon(self.style().standardIcon(QStyle.SP_ArrowDown))
         self._acao(te, "Ver todas as cargas", lambda: self.cb_vista.setCurrentText("Cargas (todas)"))
-        te.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         self.cb_combo.currentIndexChanged.connect(lambda _: self._rodada_mudou())
         self.cb_analise.currentIndexChanged.connect(lambda _: self._rodada_mudou())
 
@@ -303,6 +348,8 @@ class Janela(QMainWindow):
         self.pilha = QStackedWidget()
         self.pilha.addWidget(self.arvore)
         self.pilha.addWidget(self.pm)
+        self.pilha.addWidget(self.esb.pe)
+        self.pilha.addWidget(self.esb.pmb)
         d_est = self._dock("Estudo", self.pilha, Qt.LeftDockWidgetArea)
         self.tabifyDockWidget(d_exib, d_est)
         d_est.raise_()
@@ -422,9 +469,11 @@ class Janela(QMainWindow):
                 return []
             m.secoes[secao] = secao_catalogo(secao, "A36" if "A36" in m.materiais else next(iter(m.materiais)))
         novas = importar_linhas(m, [linhas[i] for i in sel], secao, tol=tol)
+        from nucleo.esboco import registrar_importadas
+        n_esb = registrar_importadas(m, linhas, info["grupos"], set(sel), secao, tol, f"IGES {Path(arq).stem}")
         self.log(f"IGES {Path(arq).name}: {len(sel)} linha(s) de {len(grupos or [])} esboço(s) → {len(novas)} barras "
-                 f"({secao}, tolerância {tol:g} mm). Troque o perfil na aba Barras: selecione as linhas › "
-                 f"Aplicar perfil às selecionadas.")
+                 f"({secao}, tolerância {tol:g} mm). {n_esb} linha(s) entraram no esboço: em Esboço › Membro "
+                 f"estrutural dá para trocar o perfil de cada linha ou transformar as outras em barra.")
         self.editor.recarregar()
         self._modelo_mudou()
         self.desenhar(resetar_camera=True)
@@ -452,6 +501,11 @@ class Janela(QMainWindow):
         self._carregar(proj)
 
     def _carregar(self, proj: Projeto):
+        if self.esb.ativo or self.esb.membro:              # outro modelo: fecha o esboço sem mexer no novo
+            self.esb.ativo = self.esb.membro = False
+            self.esb.sel, self.esb.ini, self.esb.plano = [], None, None
+            self.canto.mostrar(None)
+            self.pilha.setCurrentIndex(0)
         self.proj = proj
         self.aisc, self.figuras, self.barra_sel, self.modificado = {}, [], None, False
         self.editor.definir_modelo(proj.sap)
@@ -608,6 +662,11 @@ class Janela(QMainWindow):
     # ---- câmera ------------------------------------------------------------------------------------------------
     def camera(self, qual: str, pl=None):
         pl = pl if pl is not None else self.vista
+        if qual == "esboco":                              # normal ao plano do esboço (ou 3D se saiu do esboço)
+            if self.esb.ativo and self.esb.plano is not None:
+                self.esb.camera_normal(pl)
+                return
+            qual = "iso"
         self._camera = qual
         {"iso": pl.view_isometric, "xy": pl.view_xy, "xz": pl.view_xz, "yz": pl.view_yz}[qual]()
         if qual != "iso":
@@ -803,6 +862,10 @@ class Janela(QMainWindow):
             self._realces(pl)
         except Exception:  # noqa: BLE001 — realce é só visual
             pass
+        try:
+            self.esb.desenhar(pl)
+        except Exception as e:  # noqa: BLE001 — esboço é só visual
+            self.log(f"(esboço não desenhado: {e})")
         pl.add_text(cab, font_size=max(8, self._fonte() - 4), color="black", position="upper_left")
         pl.add_axes(color="black")
         if resetar_camera or self._sem_camera:
@@ -817,7 +880,7 @@ class Janela(QMainWindow):
             if len(pts_s):
                 pl.add_mesh(pv.PolyData(pts_s), color="black", point_size=8, render_points_as_spheres=True)
                 self._rotulos(pl, pts_s, [str(j) for j in ids], cor="#6a1b9a")
-            return "Modelo sem barras — crie barras na aba Barras"
+            return "Modelo sem barras — desenhe no Esboço (S) e use Membro estrutural, ou crie na aba Barras"
         if self.ck_apoios.isChecked():
             self._apoios(pl)
         sel = self.barra_sel if self.barra_sel in self.proj.sap.barras else None
@@ -961,6 +1024,28 @@ class Janela(QMainWindow):
             a.setChecked(sim)
             a.blockSignals(False)
 
+    def esconder_direita(self, sim: bool, quais=None):
+        """Esconde (sim) ou mostra o painel da direita (Modelo, Barra selecionada). Devolve os que estavam visíveis."""
+        docs = [self._docks[n] for n in ("Modelo", "Barra selecionada")]
+        vis = [d for d in docs if d.isVisible()]
+        if sim:
+            for d in docs:
+                d.hide()
+        else:
+            for d in (quais or docs):
+                d.show()
+            if docs[0].isVisible():
+                docs[0].raise_()
+            if hasattr(self, "_tamanhos_docks"):
+                self._tamanhos_docks()
+                from PySide6.QtCore import QTimer
+                QTimer.singleShot(0, self._tamanhos_docks)        # de novo depois que o layout refaz os painéis
+        if hasattr(self, "ac_direita"):
+            self.ac_direita.blockSignals(True)
+            self.ac_direita.setChecked(not sim)
+            self.ac_direita.blockSignals(False)
+        return vis
+
     def alternar_desenho(self, sim=None):
         if not self.proj:
             self._carregar(Projeto.novo())
@@ -1030,6 +1115,12 @@ class Janela(QMainWindow):
         return nova
 
     def _clique_tela(self, obj, ev):
+        if self.proj and (self.esb.ativo or self.esb.membro):
+            if self._tag_clique is not None and hasattr(obj, "GetCommand"):
+                obj.GetCommand(self._tag_clique).SetAbortFlag(1)   # no esboço o botão esquerdo não gira a vista
+            x, y = obj.GetEventPosition()
+            self.esb.clique(x, y)
+            return
         if self.pm_ativo and self.proj:
             x, y = obj.GetEventPosition()
             self.pm.alternar(self.entidade_na_tela(x, y, self.pm.alvo))
@@ -1038,12 +1129,44 @@ class Janela(QMainWindow):
             x, y = obj.GetEventPosition()
             self.clique_desenho(x, y)
 
+    def _mouse_moveu(self, obj, ev):
+        if self.proj and self.esb.ativo:
+            try:
+                self.esb.mover(*obj.GetEventPosition())
+            except Exception:  # noqa: BLE001 — prévia é só visual
+                pass
+
     def _fim_sequencia(self, obj=None, ev=None):
+        if self.esb.ativo and self.esb.ini is not None:
+            if self._tag_direito is not None and hasattr(obj, "GetCommand"):
+                obj.GetCommand(self._tag_direito).SetAbortFlag(1)
+            self.esb.fim_cadeia()
+            return
         if self.desenhando:
             self._ponto_ini = None
             self.log("Sequência de barras terminada (clique para começar outra; D sai do modo).")
 
     def keyPressEvent(self, ev):
+        if self.esb.membro:
+            if ev.key() == Qt.Key_Escape:
+                self.esb.fechar_membro()
+                return
+            if ev.key() in (Qt.Key_Return, Qt.Key_Enter):
+                self.esb.aplicar_membro()
+                return
+        if self.esb.ativo:
+            if ev.key() == Qt.Key_Escape:
+                if self.esb.ini is not None:
+                    self.esb.fim_cadeia()
+                elif self.esb.ferramenta != "selecionar":
+                    self.esb.usar("selecionar")
+                return
+            if ev.key() == Qt.Key_Delete:
+                self.esb.apagar_selecionadas()
+                return
+            if ev.key() in (Qt.Key_Return, Qt.Key_Enter):
+                self.esb.inserir_digitado()
+                return
         if ev.key() == Qt.Key_Escape and self.pm_ativo:
             self.fechar_pm()
             return
@@ -1056,7 +1179,7 @@ class Janela(QMainWindow):
         super().keyPressEvent(ev)
 
     def _clicou(self, cel):
-        if self.desenhando or self.pm_ativo:
+        if self.desenhando or self.pm_ativo or self.esb.ativo or self.esb.membro:
             return
         if cel is None or "barra" not in cel.cell_data or not cel.n_cells:
             return
@@ -1093,6 +1216,10 @@ class Janela(QMainWindow):
             self.novo()
         if self.desenhando:
             self.alternar_desenho(False)
+        if self.esb.ativo:
+            self.esb.sair(True)
+        if self.esb.membro:
+            self.esb.fechar_membro(redesenhar=False)
         m = self.proj.sap
         if modo != "fixacao" and padrao is None and not editando:
             atual = self.cb_combo.currentText()
@@ -1287,6 +1414,11 @@ class Janela(QMainWindow):
             off.close()
             pin = QPainter(img)
             pin.drawImage(int(r.x() * esc), int(r.y() * esc), QImage(tmp))
+            if self.canto.modo:                           # canto ✓ ✗ (janela nativa) por cima da vista
+                self.canto.adjustSize()
+                c = self.canto.grab().toImage()
+                pin.drawImage(int((r.right() - c.width() - 4) * esc), int((r.y() + 4) * esc),
+                              c.scaled(int(c.width() * esc), int(c.height() * esc)))
             pin.end()
             Path(tmp).unlink(missing_ok=True)
         img.save(arq)
@@ -1316,7 +1448,7 @@ class Janela(QMainWindow):
         return arq
 
     def _mesma_camera(self, off):
-        if self.vista.iren is None:
+        if self.vista.iren is None and self._camera != "esboco":
             self.camera(self._camera, off)
         else:
             off.camera_position = self.vista.camera_position

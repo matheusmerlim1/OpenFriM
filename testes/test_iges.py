@@ -115,3 +115,36 @@ def test_aplicar_perfil_pelo_botao():
     ed.cb_secao_nova.setCurrentText("W200X15")
     [b for b in ed.findChildren(QPushButton) if b.text() == "Aplicar perfil às selecionadas"][0].click()
     assert m.barras[1]["secao"] == "W200X15"
+
+
+def test_iges_vira_linhas_do_esboco_editaveis(tmp_path):
+    """Pedido (08/dez): o que vem do SOLIDWORKS fica como linha de esboço — dá para trocar o perfil de uma linha ou
+    transformar em barra uma linha que não foi marcada. Arestas de sólido (fora de esboço) não entram."""
+    import os
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+    from interface.app import Janela
+    from nucleo import esboco as S
+    QApplication.instance() or QApplication([])
+    ents = [(110, 0, [0, 0, 0, 0, 0, 3000], 0), (110, 0, [0, 0, 3000, 5960, 0, 3000], 0),   # viga 40 mm curta
+            (110, 0, [6000, 0, 0, 6000, 0, 3000], 0),
+            (110, 0, [0, 0, 1500, 5980, 0, 1500], 0),                                           # esboço 2: travessa
+            (110, 0, [0, 500, 0, 100, 500, 0], 0),                                              # aresta de sólido
+            (402, 16, [3, 1, 3, 5], 0), (402, 16, [1, 7], 0)]
+    arq = tmp_path / "portico.igs"
+    arq.write_text(_iges(ents), encoding="latin-1")
+    w = Janela(fora_da_tela=True)
+    w.importar_iges(str(arq), "W250X32.7", [0], 80.0)
+    m = w.proj.sap
+    ls = m.esboco["linhas"]
+    assert len(m.barras) == 3 and len(ls) == 4                     # 3 membros + travessa sem perfil (aresta fora)
+    assert sorted(ln["perfil"] for ln in ls) == ["", "W250X32.7", "W250X32.7", "W250X32.7"]
+    viga = next(k for k, ln in enumerate(ls) if ln["a"][2] == 3000 == ln["b"][2])
+    pontas = {tuple(ln[e]) for k, ln in enumerate(ls) if k != viga for e in "ab"}
+    assert all(tuple(ls[viga][e]) in pontas for e in "ab")          # pontas da viga = nós dos pilares (tol 80)
+    r = S.membro_estrutural(m, [viga], "W310X38.7")                 # trocar o perfil depois
+    assert r["trocadas"] and all(m.barras[f]["secao"] == "W310X38.7" for f in r["trocadas"])
+    trav = next(k for k, ln in enumerate(ls) if not ln["perfil"])
+    S.membro_estrutural(m, [trav], "W150X22.5")                     # a outra linha vira barra (parte os pilares)
+    assert len(m.barras) == 6
+    w.close()

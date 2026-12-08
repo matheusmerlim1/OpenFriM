@@ -1,0 +1,61 @@
+"""Esboço (planos, linha, retângulo, cotas digitadas, membro estrutural) e gravação no .$2k."""
+import numpy as np
+import pytest
+
+from nucleo import esboco as S
+from nucleo import modelador as M
+from nucleo.conversor_sap import ler_sap
+
+
+def test_planos_base_deslocado_e_3_pontos():
+    p = S.plano_base("XZ", 500)
+    assert np.allclose(p.para_3d((100, 200)), [100, 500, 200]) and np.allclose(p.normal, [0, -1, 0])
+    assert np.allclose(p.para_2d([100, 500, 200]), [100, 200])
+    q = S.plano_deslocado(S.plano_base("XY"), 3000)
+    assert np.allclose(q.para_3d((0, 0)), [0, 0, 3000])
+    t = S.plano_3_pontos([0, 0, 0], [1000, 0, 0], [0, 1000, 1000])
+    assert abs(t.distancia([500, 300, 300])) < 1e-9 and abs(t.distancia([0, 0, 1])) > 0.5
+    with pytest.raises(ValueError):
+        S.plano_3_pontos([0, 0, 0], [1, 0, 0], [2, 0, 0])
+    assert np.allclose(S.plano_base("XY").raio([10, 20, 100], [10, 20, 50]), [10, 20, 0])
+
+
+def test_retangulo_trava_hv_e_ponto_digitado():
+    ls = S.retangulo(S.plano_base("XY", 3000), (0, 0), (6000, 4000))
+    assert len(ls) == 4 and np.allclose(ls[1][1], [6000, 4000, 3000])
+    uv, rel = S.travar_hv((0, 0), (1000, 40))
+    assert rel == "H" and uv[1] == 0
+    uv, rel = S.travar_hv((0, 0), (30, 1000))
+    assert rel == "V" and uv[0] == 0
+    assert np.allclose(S.ponto_digitado((100, 0), comprimento=2000, angulo=90), [100, 2000])
+    assert np.allclose(S.ponto_digitado((100, 0), du=-50, dv=10), [50, 10])
+
+
+def test_membro_estrutural_liga_troca_perfil_e_grava(tmp_path):
+    m = M.novo_modelo()
+    pl = S.plano_base("XZ", 0)
+    for a, b in S.retangulo(pl, (0, 0), (6000, 3000)):          # pórtico: 2 pilares, viga e "linha de base"
+        S.adicionar_linha(m, a, b, pl.nome)
+    assert S.adicionar_linha(m, [0, 0, 0], [6000, 0, 0]) is None   # repetida
+    S.adicionar_linha(m, [3000, 0, 3000], [3000, 0, 0], pl.nome)   # montante no meio da viga (T)
+    ls = m.esboco["linhas"]
+    pilares = [k for k, ln in enumerate(ls) if abs(ln["a"][0] - ln["b"][0]) < 1 and ln["a"][0] in (0, 6000)]
+    viga = next(k for k, ln in enumerate(ls) if ln["a"][2] == 3000 and ln["b"][2] == 3000)
+    r = S.membro_estrutural(m, pilares, "W250X32.7")
+    assert len(r["novas"]) == 2
+    r = S.membro_estrutural(m, [viga], "W310X38.7")
+    assert len(m.barras) == 3
+    meio = [k for k, ln in enumerate(ls) if ln["a"][0] == 3000 == ln["b"][0]]
+    S.membro_estrutural(m, meio, "W150X22.5")                    # T no meio da viga: a viga é partida
+    assert len(m.barras) == 5
+    r = S.membro_estrutural(m, [viga], "W360X44")                # troca o perfil da viga (as duas metades)
+    assert len(r["trocadas"]) == 2 and not r["novas"]
+    assert sum(b["secao"] == "W360X44" for b in m.barras.values()) == 2
+    sem = [ln for ln in ls if not ln["perfil"]]
+    assert len(sem) == 1                                           # a linha de base continua só esboço
+    m.esboco["planos"].append(S.plano_deslocado(S.plano_base("XY"), 3000, "Topo"))
+    arq = M.escrever_s2k(m, tmp_path / "e.$2k")
+    m2 = ler_sap(arq)
+    assert len(m2.esboco["linhas"]) == 5 and m2.esboco["planos"][0].nome == "Topo"
+    assert sorted(ln["perfil"] for ln in m2.esboco["linhas"]) == sorted(ln["perfil"] for ln in ls)
+    assert np.allclose(m2.esboco["planos"][0].origem, [0, 0, 3000])

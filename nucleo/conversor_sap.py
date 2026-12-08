@@ -61,6 +61,7 @@ class ModeloSAP:
     preferencias_aco: dict
     arquivo: str = ""
     verificacao: dict = field(default_factory=dict)   # norma escolhida na interface (tabela própria no .$2k)
+    esboco: dict = field(default_factory=lambda: {"planos": [], "linhas": []})   # nucleo/esboco.py
 
     def local2(self, f: int) -> np.ndarray:
         """Eixo local 2 do SAP2000 (sem ângulo de eixos locais): vertical → +X; demais → projeção de +Z."""
@@ -118,6 +119,8 @@ def ler_sap(caminho: str | Path, distribuicao_borda_livre: str = "canto") -> Mod
     m = ModeloSAP(juntas, restr, barras, secoes, mats, padroes, {}, grupos,
                   (T.get("PREFERENCES - STEEL DESIGN - AISC 360-16") or [{}])[0], str(caminho))
     m.verificacao = dict((T.get("OPENSEES INTERFACE - VERIFICACAO") or [{}])[0])
+    from .esboco import ler_s2k as _ler_esboco
+    m.esboco = _ler_esboco(T)
     _cargas_de_area(m, T, distribuicao_borda_livre)
 
     combos = {}

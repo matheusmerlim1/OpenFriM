@@ -1,0 +1,257 @@
+"""Esboço no estilo do SOLIDWORKS: planos (XY/XZ/YZ com cota, deslocado, por 3 pontos), linhas desenhadas no plano
+(linha, retângulo) e "membro estrutural" (linhas escolhidas → barras com o perfil escolhido).
+
+As linhas ficam no modelo (m.esboco) e são gravadas no .$2k em tabelas próprias (o SAP2000 ignora):
+  OPENSEES INTERFACE - ESBOCO PLANOS   Nome Ox Oy Oz Ux Uy Uz Vx Vy Vz
+  OPENSEES INTERFACE - ESBOCO LINHAS   Linha Plano X1 Y1 Z1 X2 Y2 Z2 Perfil
+Unidades: mm."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+
+T_PLANOS = "OPENSEES INTERFACE - ESBOCO PLANOS"
+T_LINHAS = "OPENSEES INTERFACE - ESBOCO LINHAS"
+
+
+@dataclass
+class Plano:
+    nome: str
+    origem: np.ndarray
+    u: np.ndarray            # eixo horizontal do esboço (unitário)
+    v: np.ndarray            # eixo vertical do esboço (unitário, ⟂ u)
+
+    @property
+    def normal(self) -> np.ndarray:
+        return np.cross(self.u, self.v)
+
+    def para_3d(self, uv) -> np.ndarray:
+        return self.origem + self.u * uv[0] + self.v * uv[1]
+
+    def para_2d(self, p) -> np.ndarray:
+        d = np.asarray(p, float) - self.origem
+        return np.array([d @ self.u, d @ self.v])
+
+    def distancia(self, p) -> float:
+        return float((np.asarray(p, float) - self.origem) @ self.normal)
+
+    def raio(self, a, b):
+        """Interseção da reta a→b (mundo) com o plano; None se paralela."""
+        a, b = np.asarray(a, float), np.asarray(b, float)
+        den = (b - a) @ self.normal
+        if abs(den) < 1e-12:
+            return None
+        return a + (b - a) * (((self.origem - a) @ self.normal) / den)
+
+
+_X, _Y, _Z = np.eye(3)
+
+
+def plano_base(base: str, cota: float = 0.0) -> Plano:
+    """Planos como os do SOLIDWORKS com Z para cima: XY (planta, Z = cota), XZ (elevação, Y = cota),
+    YZ (elevação lateral, X = cota)."""
+    if base == "XY":
+        return Plano(f"Plano XY (Z = {cota:g})", _Z * cota, _X.copy(), _Y.copy())
+    if base == "XZ":
+        return Plano(f"Plano XZ (Y = {cota:g})", _Y * cota, _X.copy(), _Z.copy())
+    if base == "YZ":
+        return Plano(f"Plano YZ (X = {cota:g})", _X * cota, _Y.copy(), _Z.copy())
+    raise ValueError(base)
+
+
+def plano_deslocado(p: Plano, d: float, nome: str | None = None) -> Plano:
+    return Plano(nome or f"{p.nome} + {d:g}", p.origem + p.normal * d, p.u.copy(), p.v.copy())
+
+
+def plano_3_pontos(a, b, c, nome: str = "Plano por 3 pontos") -> Plano:
+    a, b, c = (np.asarray(x, float) for x in (a, b, c))
+    u = b - a
+    if np.linalg.norm(u) < 1e-9:
+        raise ValueError("os dois primeiros pontos coincidem")
+    u /= np.linalg.norm(u)
+    n = np.cross(u, c - a)
+    if np.linalg.norm(n) < 1e-9:
+        raise ValueError("os 3 pontos estão alinhados")
+    n /= np.linalg.norm(n)
+    return Plano(nome, a, u, np.cross(n, u))
+
+
+def retangulo(p: Plano, uv1, uv2) -> list[tuple[np.ndarray, np.ndarray]]:
+    (u1, v1), (u2, v2) = uv1, uv2
+    if abs(u2 - u1) < 1e-9 or abs(v2 - v1) < 1e-9:
+        raise ValueError("retângulo sem área")
+    cantos = [p.para_3d(c) for c in ((u1, v1), (u2, v1), (u2, v2), (u1, v2))]
+    return [(cantos[k], cantos[(k + 1) % 4]) for k in range(4)]
+
+
+def travar_hv(uv_ant, uv, graus: float = 5.0):
+    """Relação horizontal/vertical automática (como o SOLIDWORKS): perto de 0°/90° no plano, alinha."""
+    d = np.asarray(uv, float) - np.asarray(uv_ant, float)
+    if np.linalg.norm(d) < 1e-9:
+        return np.asarray(uv, float), ""
+    ang = abs(np.degrees(np.arctan2(d[1], d[0]))) % 180
+    if ang < graus or ang > 180 - graus:
+        return np.array([uv[0], uv_ant[1]]), "H"
+    if abs(ang - 90) < graus:
+        return np.array([uv_ant[0], uv[1]]), "V"
+    return np.asarray(uv, float), ""
+
+
+def intersecao_2d(a1, b1, a2, b2, tol: float = 1e-6):
+    """Ponto onde dois segmentos (no plano) se cruzam; None se paralelos ou se o cruzamento cai fora de algum."""
+    a1, b1, a2, b2 = (np.asarray(x, float) for x in (a1, b1, a2, b2))
+    d1, d2 = b1 - a1, b2 - a2
+    den = d1[0] * d2[1] - d1[1] * d2[0]
+    if abs(den) < 1e-12:
+        return None
+    w = a2 - a1
+    s = (w[0] * d2[1] - w[1] * d2[0]) / den
+    t = (w[0] * d1[1] - w[1] * d1[0]) / den
+    if -tol <= s <= 1 + tol and -tol <= t <= 1 + tol:
+        return a1 + d1 * s
+    return None
+
+
+def ponto_digitado(uv_ant, du=None, dv=None, comprimento=None, angulo=None):
+    """Próximo ponto por Δu/Δv ou por comprimento e ângulo (graus a partir do eixo u do plano)."""
+    if comprimento is not None:
+        a = np.radians(angulo or 0.0)
+        return np.asarray(uv_ant, float) + comprimento * np.array([np.cos(a), np.sin(a)])
+    return np.asarray(uv_ant, float) + np.array([du or 0.0, dv or 0.0])
+
+
+# ---- esboço guardado no modelo -------------------------------------------------------------------------------
+def esboco_vazio() -> dict:
+    return {"planos": [], "linhas": []}
+
+
+def esboco_do_modelo(m) -> dict:
+    if not hasattr(m, "esboco") or m.esboco is None:
+        m.esboco = esboco_vazio()
+    return m.esboco
+
+
+def planos_do_modelo(m) -> list[Plano]:
+    return [plano_base("XY"), plano_base("XZ"), plano_base("YZ")] + list(esboco_do_modelo(m)["planos"])
+
+
+def adicionar_linha(m, a, b, plano: str = "", tol: float = 0.5) -> int | None:
+    """Linha de esboço nova (sem perfil). Devolve o índice; None se for repetida ou de comprimento zero."""
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    if np.linalg.norm(b - a) <= tol:
+        return None
+    ls = esboco_do_modelo(m)["linhas"]
+    for ln in ls:
+        if (np.linalg.norm(ln["a"] - a) <= tol and np.linalg.norm(ln["b"] - b) <= tol) or \
+           (np.linalg.norm(ln["a"] - b) <= tol and np.linalg.norm(ln["b"] - a) <= tol):
+            return None
+    ls.append({"a": a, "b": b, "plano": plano, "perfil": ""})
+    return len(ls) - 1
+
+
+def pontos_do_esboco(m) -> list[np.ndarray]:
+    return [p for ln in esboco_do_modelo(m)["linhas"] for p in (ln["a"], ln["b"])]
+
+
+def _no_segmento(p, a, b, tol):
+    L = np.linalg.norm(b - a)
+    u = (b - a) / L
+    s = (p - a) @ u
+    return -tol <= s <= L + tol and np.linalg.norm(np.cross(p - a, u)) <= tol
+
+
+def membro_estrutural(m, indices: list[int], perfil: str, tol: float = 1.0) -> dict:
+    """Linhas do esboço → barras com o perfil (ligando nas pontas/meios como a importação IGES). Linha que já era
+    membro troca o perfil das barras dela. Devolve {"novas": [...], "trocadas": [...]}."""
+    from .modelador import catalogo, importar_linhas, secao_catalogo
+    if perfil not in m.secoes:
+        if perfil not in catalogo():
+            raise ValueError(f"perfil '{perfil}' não existe no modelo nem no catálogo")
+        m.secoes[perfil] = secao_catalogo(perfil, "A36" if "A36" in m.materiais else next(iter(m.materiais)))
+    ls = esboco_do_modelo(m)["linhas"]
+    novas_l, trocadas = [], []
+    for k in indices:
+        ln = ls[k]
+        if ln["perfil"]:
+            for f, b in m.barras.items():
+                if _no_segmento(m.juntas[b["i"]], ln["a"], ln["b"], tol) and \
+                   _no_segmento(m.juntas[b["j"]], ln["a"], ln["b"], tol):
+                    b["secao"] = perfil
+                    trocadas.append(f)
+        else:
+            novas_l.append(k)
+        ln["perfil"] = perfil
+    novas = importar_linhas(m, [(ls[k]["a"], ls[k]["b"]) for k in novas_l], perfil, tol=tol) if novas_l else []
+    return {"novas": novas, "trocadas": trocadas}
+
+
+def registrar_importadas(m, linhas, grupos: list[dict], membros: set[int], perfil: str, tol: float,
+                         origem: str = "IGES") -> int:
+    """Linhas importadas (IGES do SOLIDWORKS) também ficam no esboço, para poder trocar o perfil, transformar em
+    membro ou apagar depois. As que viraram barra levam o perfil; as demais linhas de ESBOÇO entram sem perfil
+    (as "fora de esboço" — arestas de sólidos — só se foram escolhidas). Pontas a menos de tol de um nó vão para o
+    nó (a importação as ligou ali). Devolve quantas linhas entraram."""
+    nos = np.array(list(m.juntas.values())) if m.juntas else np.zeros((0, 3))
+
+    def gruda(p):
+        p = np.asarray(p, float)
+        if len(nos):
+            d = np.linalg.norm(nos - p, axis=1)
+            k = int(np.argmin(d))
+            if d[k] <= tol:
+                return nos[k].copy()
+        return p
+
+    de_grupo = {}
+    for g in grupos:
+        solta = g["nome"].startswith("Linhas fora de esboço")
+        for i in g["linhas"]:
+            if not solta or i in membros:
+                de_grupo.setdefault(i, f"{origem}: {g['nome'].split(' — ')[0]}")
+    if not grupos:
+        de_grupo = {i: origem for i in range(len(linhas))}
+    n = 0
+    ls = esboco_do_modelo(m)["linhas"]
+    for i, plano in sorted(de_grupo.items()):
+        a, b = gruda(linhas[i][0]), gruda(linhas[i][1])
+        k = adicionar_linha(m, a, b, plano)
+        if k is None:                                     # já estava no esboço: só atualiza o perfil
+            k = next((j for j, ln in enumerate(ls) if {tuple(np.round(ln["a"], 3)), tuple(np.round(ln["b"], 3))} ==
+                      {tuple(np.round(a, 3)), tuple(np.round(b, 3))}), None)
+        else:
+            n += 1
+        if k is not None and i in membros:
+            ls[k]["perfil"] = perfil
+    return n
+
+
+def remover_linhas(m, indices) -> int:
+    ls = esboco_do_modelo(m)["linhas"]
+    fora = set(indices)
+    m.esboco["linhas"] = [ln for k, ln in enumerate(ls) if k not in fora]
+    return len(fora)
+
+
+# ---- .$2k ----------------------------------------------------------------------------------------------------
+def tabelas_s2k(m) -> list[tuple[str, list[dict]]]:
+    e = esboco_do_modelo(m)
+    pl = [dict(Nome=p.nome, Ox=p.origem[0], Oy=p.origem[1], Oz=p.origem[2], Ux=p.u[0], Uy=p.u[1], Uz=p.u[2],
+               Vx=p.v[0], Vy=p.v[1], Vz=p.v[2]) for p in e["planos"]]
+    li = [dict(Linha=k + 1, Plano=ln["plano"] or "-", X1=ln["a"][0], Y1=ln["a"][1], Z1=ln["a"][2], X2=ln["b"][0],
+               Y2=ln["b"][1], Z2=ln["b"][2], Perfil=ln["perfil"] or "-") for k, ln in enumerate(e["linhas"])]
+    return [(T_PLANOS, pl), (T_LINHAS, li)]
+
+
+def ler_s2k(T: dict) -> dict:
+    e = esboco_vazio()
+    for r in T.get(T_PLANOS, []):
+        e["planos"].append(Plano(str(r["Nome"]), np.array([r["Ox"], r["Oy"], r["Oz"]], float),
+                                 np.array([r["Ux"], r["Uy"], r["Uz"]], float),
+                                 np.array([r["Vx"], r["Vy"], r["Vz"]], float)))
+    for r in T.get(T_LINHAS, []):
+        e["linhas"].append({"a": np.array([r["X1"], r["Y1"], r["Z1"]], float),
+                            "b": np.array([r["X2"], r["Y2"], r["Z2"]], float),
+                            "plano": "" if str(r.get("Plano", "-")) == "-" else str(r["Plano"]),
+                            "perfil": "" if str(r.get("Perfil", "-")) == "-" else str(r["Perfil"])})
+    return e

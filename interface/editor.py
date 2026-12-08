@@ -110,6 +110,7 @@ class EditorModelo(QWidget):
         v = QVBoxLayout(self)
         v.setContentsMargins(2, 2, 2, 2)
         self.abas = QTabWidget()
+        self.abas.tabBar().setUsesScrollButtons(True)
         v.addWidget(self.abas)
         self._aba_nos()
         self._aba_barras()
@@ -143,6 +144,15 @@ class EditorModelo(QWidget):
         self.recarregar()
 
     # ---- nós ---------------------------------------------------------------------------------------------------
+    def _aba(self, w, titulo):
+        """Aba com rolagem: o painel pode ficar estreito (antes a aba Combinações travava o painel em ~700 px)."""
+        from PySide6.QtWidgets import QFrame, QScrollArea
+        sa = QScrollArea()
+        sa.setWidget(w)
+        sa.setWidgetResizable(True)
+        sa.setFrameShape(QFrame.NoFrame)
+        self.abas.addTab(sa, titulo)
+
     def _aba_nos(self):
         w = QWidget()
         v = QVBoxLayout(w)
@@ -158,7 +168,7 @@ class EditorModelo(QWidget):
         g.addWidget(botao("Adicionar nó", self._novo_no))
         v.addLayout(g)
         v.addWidget(botao("Remover nós selecionados (e as barras ligadas)", self._remover_nos))
-        self.abas.addTab(w, "Nós")
+        self._aba(w, "Nós")
 
     def _carregar_nos(self):
         linhas = []
@@ -234,7 +244,7 @@ class EditorModelo(QWidget):
         h.addWidget(self.sp_partes)
         h.addWidget(QLabel("partes"))
         v.addLayout(h)
-        self.abas.addTab(w, "Barras")
+        self._aba(w, "Barras")
 
     def _carregar_barras(self):
         secoes = list(self.m.secoes)
@@ -383,7 +393,7 @@ class EditorModelo(QWidget):
         g.addWidget(botao("Adicionar", self._secao_parametrica), 2, 5)
         v.addWidget(c2)
         v.addWidget(botao("Remover seções selecionadas (só as sem barra)", self._remover_secoes))
-        self.abas.addTab(w, "Seções")
+        self._aba(w, "Seções")
 
     @staticmethod
     def _ordem_perfil(nome):
@@ -455,7 +465,7 @@ class EditorModelo(QWidget):
         h.addWidget(self.e_mat_nome)
         h.addWidget(botao("Novo (cópia do A36)", self._mat_novo))
         v.addLayout(h)
-        self.abas.addTab(w, "Materiais")
+        self._aba(w, "Materiais")
 
     def _carregar_materiais(self):
         self.t_mat.preencher([[k] + [fmt(d.get(c, 0.0) / f, 4 if c in ("nu",) else 2) for c, f in self.CAMPOS_MAT]
@@ -513,7 +523,7 @@ class EditorModelo(QWidget):
         h.addWidget(botao("Colar do Excel", lambda: self.colar(self.t_cd)))
         h.addWidget(botao("Remover", lambda: self._remover_linhas(self.t_cd)))
         v.addLayout(h)
-        self.abas.addTab(w, "Cargas")
+        self._aba(w, "Cargas")
 
     def _combo_pad(self, atual):
         return combo(self.m.padroes, atual, lambda _: self._cargas_editadas())
@@ -665,7 +675,7 @@ class EditorModelo(QWidget):
         h.addWidget(botao("Nova (todos os padrões × 1)", self._nova_combo))
         h.addWidget(botao("Remover selecionadas", self._remover_combos))
         v.addLayout(h)
-        self.abas.addTab(w, "Combinações")
+        self._aba(w, "Combinações")
 
     def _carregar_combos(self):
         self.t_comb.preencher([[c, combo(["Sim", "Não"], "Sim" if d.get("aco") == "Strength" else "Não",
@@ -729,7 +739,7 @@ class EditorModelo(QWidget):
                       "São usadas as combinações marcadas 'Verificar aço' na aba Combinações.")
         nota.setWordWrap(True)
         f.addRow(nota)
-        self.abas.addTab(w, "Norma")
+        self._aba(w, "Norma")
 
     def _carregar_norma(self):
         from nucleo.normas import NORMAS, metodo_do_modelo, norma_do_modelo
