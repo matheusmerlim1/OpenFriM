@@ -149,12 +149,43 @@ def carga_distribuida(m: ModeloSAP, padrao: str, f: int, direcao: str, qa: float
     m.padroes[padrao].barras.append(CargaBarra(f, DIRECOES[direcao], [(a, b, qa, qa if qb is None else qb)]))
 
 
+def partir_barra(m: ModeloSAP, f: int, no: int) -> int:
+    """Parte a barra f no nó dado (que está sobre ela, a menos de uma tolerância): f vai até o nó e uma barra nova
+    segue do nó ao fim. Rótula do fim, grupos e cargas acompanham. Devolve a barra nova."""
+    b = m.barras[f]
+    pi, pj = m.juntas[b["i"]], m.juntas[b["j"]]
+    L = float(np.linalg.norm(pj - pi))
+    s = float((m.juntas[no] - pi) @ ((pj - pi) / L))
+    j_velho, rel_j = b["j"], b["rel_j"]
+    b["j"], b["rel_j"] = no, ()
+    nova = adicionar_barra(m, no, j_velho, b["secao"])
+    m.barras[nova].update(rel_j=rel_j, cardinal=b["cardinal"])
+    for p in m.padroes.values():
+        velhas = [c for c in p.barras if c.barra == f]
+        p.barras = [c for c in p.barras if c.barra != f]
+        for c in velhas:
+            for a, bb, qa, qb in c.trechos:
+                q = lambda x: qa + (qb - qa) * (x - a) / (bb - a) if bb > a else qa  # noqa: E731
+                if a < s:
+                    p.barras.append(CargaBarra(f, c.direcao, [(a, min(bb, s), qa, q(min(bb, s)))]))
+                if bb > s:
+                    p.barras.append(CargaBarra(nova, c.direcao, [(max(a, s) - s, bb - s, q(max(a, s)), qb)]))
+    for g in m.grupos.values():
+        if f in g:
+            g.append(nova)
+    return nova
+
+
 def importar_linhas(m: ModeloSAP, linhas, secao: str, tol: float = 1.0) -> list[int]:
-    """Linhas (p1, p2) em mm → barras com a seção dada. Pontas a menos de tol mm viram o mesmo nó; uma linha que
-    recebe a ponta de outra no meio do vão (ligação em T) é dividida ali, para as barras ficarem ligadas."""
+    """Linhas (p1, p2) em mm → barras com a seção dada.
+    - pontas a menos de tol mm viram o mesmo nó (desenhos do SOLIDWORKS raramente fecham no milímetro);
+    - linha que recebe no vão a ponta de outra, ou passa por um nó existente, é dividida ali (ligação em T);
+    - ponta nova que cai no vão de uma barra que JÁ estava no modelo parte essa barra (ex.: viga nova chegando na
+      alma de uma viga existente importada de outro arquivo)."""
     if secao not in m.secoes:
         raise ValueError(f"seção '{secao}' não definida")
-    pontos = [np.asarray(p, float) for ln in linhas for p in ln]
+    antigas = set(m.barras)
+    pontos = [np.asarray(p, float) for ln in linhas for p in ln] + list(m.juntas.values())
     novas = []
     for a, b in linhas:
         a, b = np.asarray(a, float), np.asarray(b, float)
@@ -162,13 +193,28 @@ def importar_linhas(m: ModeloSAP, linhas, secao: str, tol: float = 1.0) -> list[
         if L <= tol:
             continue
         u = (b - a) / L
-        cortes = sorted({float((p - a) @ u) for p in pontos
-                         if tol < (p - a) @ u < L - tol and np.linalg.norm(np.cross(p - a, u)) <= tol})
+        cortes = []
+        for s in sorted(float((p - a) @ u) for p in pontos
+                        if tol < (p - a) @ u < L - tol and np.linalg.norm(np.cross(p - a, u)) <= tol):
+            if not cortes or s - cortes[-1] > tol:
+                cortes.append(s)
         ss = [0.0] + cortes + [L]
         for s0, s1 in zip(ss[:-1], ss[1:]):
             i, j = adicionar_no(m, *(a + u * s0), tol=tol), adicionar_no(m, *(a + u * s1), tol=tol)
             if i != j and not any({b_["i"], b_["j"]} == {i, j} for b_ in m.barras.values()):
                 novas.append(adicionar_barra(m, i, j, secao))
+    for no in {m.barras[f][k] for f in novas for k in ("i", "j")}:
+        p = m.juntas[no]
+        for f in [f for f in m.barras if f in antigas]:
+            b = m.barras[f]
+            if no in (b["i"], b["j"]):
+                continue
+            pi, pj = m.juntas[b["i"]], m.juntas[b["j"]]
+            L = float(np.linalg.norm(pj - pi))
+            s = float((p - pi) @ ((pj - pi) / L))
+            if tol < s < L - tol and np.linalg.norm(np.cross(p - pi, (pj - pi) / L)) <= tol:
+                antigas.add(partir_barra(m, f, no))
+                break
     return novas
 
 
@@ -237,11 +283,13 @@ def secao_parametrica(nome: str, forma: str, material: str, d: float, bf: float 
     else:
         rets = [(d / 2 - tf, d / 2, 0, bf), (-d / 2, -d / 2 + tf, 0, bf), (-h / 2, h / 2, 0, tw)]
     A, _, zc, I33, I22, Z33, Z22 = _ret_props(rets)
-    J = (2 * bf * tf ** 3 + (d - tf) * tw ** 3) / 3
+    # torção e empenamento pelas fórmulas do SAP2000 (placas: Σ b·t³/3·(1 − 0,63 t/b); Cw do I só com as mesas) —
+    # conferidas contra as seções W150X29.8, W410X38.8 e C150X75X6.5 do WK-00269 (08/dez)
+    J = 2 * bf * tf ** 3 / 3 * (1 - 0.63 * tf / bf) + h * tw ** 3 / 3 * (1 - 0.63 * tw / h)
     s.update(t2=bf, tf=tf, tw=tw, t2b=bf, tfb=tf, Area=A, I33=I33, I22=I22, TorsConst=J, AS2=d * tw,
              AS3=5 / 3 * bf * tf, S33Top=2 * I33 / d, S33Bot=2 * I33 / d, Z33=Z33, Z22=Z22)
     if forma == "I":
-        s.update(S22Left=2 * I22 / bf, S22Right=2 * I22 / bf, Cw=I22 * (d - tf) ** 2 / 4)
+        s.update(S22Left=2 * I22 / bf, S22Right=2 * I22 / bf, Cw=tf * bf ** 3 * (d - tf) ** 2 / 24)
     else:
         bp, hp = bf - tw / 2, d - tf
         s.update(S22Left=I22 / zc, S22Right=I22 / (bf - zc),

@@ -36,6 +36,11 @@ def _campos(txt: str, delim: str, fim: str) -> list[str]:
     return out
 
 
+def _int(s: str) -> int:
+    """Campo inteiro do IGES; em branco = 0 (o SOLIDWORKS deixa campos do diretório vazios)."""
+    return int(s.strip() or 0)
+
+
 def _num(s: str) -> float:
     return float(s.replace("D", "E").replace("d", "e")) if s else 0.0
 
@@ -59,11 +64,11 @@ def ler_linhas(caminho: str | Path) -> tuple[list[tuple[np.ndarray, np.ndarray]]
     for k in range(0, len(D) - 1, 2):
         a, b = D[k], D[k + 1]
         de = k + 1
-        ents[de] = {"tipo": int(a[0:8]), "par": int(a[8:16]), "matriz": int(a[48:56] or 0),
-                    "status": a[64:72], "forma": int(b[32:40] or 0)}
+        ents[de] = {"tipo": _int(a[0:8]), "par": _int(a[8:16]), "matriz": _int(a[48:56]),
+                    "status": a[64:72], "forma": _int(b[32:40])}
     pdados: dict[int, str] = {}
     for ln in sec["P"]:
-        de = int(ln[64:72])
+        de = _int(ln[64:72])
         pdados[de] = pdados.get(de, "") + ln[:64]
 
     def par(de):
@@ -78,7 +83,7 @@ def ler_linhas(caminho: str | Path) -> tuple[list[tuple[np.ndarray, np.ndarray]]
             de = e["matriz"]
         return pts
 
-    linhas, ignoradas = [], {}
+    linhas, ignoradas, de_linhas = [], {}, {}
     for de, e in ents.items():
         t = e["tipo"]
         if t == 110:
@@ -107,5 +112,20 @@ def ler_linhas(caminho: str | Path) -> tuple[list[tuple[np.ndarray, np.ndarray]]
         pts = transf(e["matriz"], pts) * fator
         for a, b in zip(pts[:-1], pts[1:]):
             if np.linalg.norm(b - a) > 1e-6:
+                de_linhas.setdefault(de, []).append(len(linhas))
                 linhas.append((a, b))
-    return linhas, {"unidade": unidade, "fator_mm": fator, "ignoradas": ignoradas}
+    # esboços: o SOLIDWORKS grava cada esboço como um grupo (entidade 402) com as entidades dele, sem o nome
+    grupos, usados = [], set()
+    for de, e in ents.items():
+        if e["tipo"] != 402:
+            continue
+        idx = sorted({i for x in par(de)[1:] for i in de_linhas.get(_int(x.split(".")[0]) if x.strip() else 0, [])})
+        if idx:
+            P = np.array([p for i in idx for p in linhas[i]])
+            plano = next((f"{eixo} = {P[0, k]:.0f}" for k, eixo in enumerate("XYZ") if np.ptp(P[:, k]) < 1e-3), "3D")
+            grupos.append({"nome": f"Esboço {len(grupos) + 1} — {len(idx)} linha(s), {plano}", "linhas": idx})
+            usados.update(idx)
+    soltas = [i for i in range(len(linhas)) if i not in usados]
+    if soltas and grupos:
+        grupos.append({"nome": f"Linhas fora de esboço (arestas de sólidos etc.) — {len(soltas)}", "linhas": soltas})
+    return linhas, {"unidade": unidade, "fator_mm": fator, "ignoradas": ignoradas, "grupos": grupos}

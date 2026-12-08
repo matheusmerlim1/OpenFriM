@@ -94,7 +94,7 @@ def ler_sap(caminho: str | Path, distribuicao_borda_livre: str = "canto") -> Mod
         b["rel_i"] = tuple(k for k in ("PI", "V2I", "V3I", "TI", "M2I", "M3I") if _sim(r[k]))
         b["rel_j"] = tuple(k for k in ("PJ", "V2J", "V3J", "TJ", "M2J", "M3J") if _sim(r[k]))
     for r in T.get("FRAME INSERTION POINT ASSIGNMENTS", []):
-        barras[int(r["Frame"])]["cardinal"] = int(str(r["CardinalPt"]).split()[0])
+        barras[int(r["Frame"])]["cardinal"] = int(float(str(r["CardinalPt"]).split()[0]))   # "8 (Top Center)" ou 8
         if not _sim(r.get("Transform", "Yes")):
             raise NotImplementedError("ponto de inserção sem 'Transform' não suportado")
     if T.get("FRAME LOCAL AXES ASSIGNMENTS 1 - TYPICAL"):

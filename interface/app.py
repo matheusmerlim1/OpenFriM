@@ -18,8 +18,9 @@ import pyvista as pv
 from pyvistaqt import QtInteractor
 from PySide6.QtCore import QObject, QSettings, Qt, QThread, Signal
 from PySide6.QtGui import QAction, QKeySequence
-from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDockWidget, QDoubleSpinBox, QFileDialog,
-                               QFormLayout, QHeaderView, QLabel, QMainWindow, QMessageBox, QPlainTextEdit, QSlider,
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDockWidget,
+                               QDoubleSpinBox, QFileDialog, QFormLayout, QHeaderView, QLabel, QListWidget,
+                               QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit, QSlider, QStyle,
                                QTableWidget, QTableWidgetItem, QToolBar, QVBoxLayout, QWidget)
 
 from interface.editor import EditorModelo, fmt
@@ -34,6 +35,48 @@ VISTAS = ["Modelo (seções)", "Cargas", "Deformada", "Esforço P", "Esforço V2
 FAIXAS_AISC = [(0.5, "#5ab4e6", "0,00–0,50"), (0.7, "#3cb44b", "0,50–0,70"), (0.9, "#f0e130", "0,70–0,90"),
                (1.0, "#f58231", "0,90–1,00"), (np.inf, "#e6194b", "> 1,00")]
 CAMERAS = {"3D": "iso", "Planta XY": "xy", "Elevação XZ": "xz", "Elevação YZ": "yz"}
+
+
+class DialogoIGES(QDialog):
+    """Esboços do IGES (marcar os membros estruturais), perfil e tolerância de ligação."""
+
+    def __init__(self, pai, nome, grupos, linhas, perfis, perfil_atual):
+        super().__init__(pai)
+        self.setWindowTitle(f"Importar linhas — {nome}")
+        self.resize(560, 520)
+        v = QVBoxLayout(self)
+        v.addWidget(QLabel("Esboços do arquivo, na ordem da árvore do SOLIDWORKS. Marque os que são eixos de "
+                           "barras (membros estruturais); guarda-corpo, gradeado, chapas e arestas ficam de fora."))
+        self.lista = QListWidget()
+        for k, g in enumerate(grupos or [{"nome": f"Todas as linhas — {len(linhas)}", "linhas": []}]):
+            it = QListWidgetItem(g["nome"])
+            it.setFlags(it.flags() | Qt.ItemIsUserCheckable)
+            it.setCheckState(Qt.Checked if (k == 0 or not grupos) else Qt.Unchecked)
+            self.lista.addItem(it)
+        v.addWidget(self.lista)
+        f = QFormLayout()
+        self.cb_perfil = QComboBox()
+        self.cb_perfil.setEditable(True)
+        self.cb_perfil.addItems(perfis)
+        self.cb_perfil.completer().setFilterMode(Qt.MatchContains)
+        self.cb_perfil.setCurrentText(perfil_atual or "W150X29.8")
+        self.sp_tol = QDoubleSpinBox()
+        self.sp_tol.setRange(0.1, 500)
+        self.sp_tol.setValue(30)
+        self.sp_tol.setSuffix(" mm")
+        self.sp_tol.setToolTip("Pontas mais próximas que isto viram o mesmo nó; ponta a esta distância do vão de outra "
+                               "barra a parte (ligação em T). Desenhos com perfis por face/topo precisam de mais.")
+        f.addRow("Perfil das barras", self.cb_perfil)
+        f.addRow("Tolerância de ligação", self.sp_tol)
+        v.addLayout(f)
+        bt = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        bt.accepted.connect(self.accept)
+        bt.rejected.connect(self.reject)
+        v.addWidget(bt)
+
+    def resultado(self):
+        marcados = [k for k in range(self.lista.count()) if self.lista.item(k).checkState() == Qt.Checked]
+        return marcados, self.cb_perfil.currentText().strip(), self.sp_tol.value()
 
 
 def faixa_aisc(r: float) -> str:
@@ -298,42 +341,52 @@ class Janela(QMainWindow):
         if arq:
             self.abrir(arq)
 
-    def importar_iges(self, arq: str | None = None, secao: str | None = None) -> list[int]:
-        """Linhas de um IGES (esboço 3D / linhas de centro exportados do SOLIDWORKS) → barras com o perfil escolhido."""
-        from PySide6.QtWidgets import QInputDialog
+    def importar_iges(self, arq: str | None = None, secao: str | None = None, grupos: list[int] | None = None,
+                      tol: float | None = None) -> list[int]:
+        """Linhas de um IGES exportado do SOLIDWORKS → barras. Um diálogo mostra os esboços do arquivo (o usuário
+        marca quais são membros estruturais), o perfil e a tolerância de ligação das pontas."""
         from nucleo.iges import ler_linhas
-        from nucleo.modelador import importar_linhas
+        from nucleo.modelador import catalogo, importar_linhas, secao_catalogo
         if not self.proj:
             self._carregar(Projeto.novo())
         if arq is None:
-            arq, _ = QFileDialog.getOpenFileName(self, "Linhas IGES", self.cfg.value("pasta", ""), "IGES (*.igs *.iges)")
+            arq, _ = QFileDialog.getOpenFileName(self, "Linhas IGES (SOLIDWORKS: Salvar como › IGES, com esboços)",
+                                                 self.cfg.value("pasta", ""), "IGES (*.igs *.iges)")
             if not arq:
                 return []
         linhas, info = ler_linhas(arq)
         if not linhas:
             QMessageBox.warning(self, "IGES sem linhas",
-                                "Nenhuma linha no arquivo (só superfícies/sólidos?). No SOLIDWORKS: faça um esboço 3D "
-                                "com as linhas de centro dos perfis (ou use o esboço da estrutura soldada), Salvar "
-                                "como › IGES › Opções › marque 'Exportar entidades de esboço' / curvas 3D.")
+                                "Nenhuma linha no arquivo. No SOLIDWORKS: Salvar como › IGES › Opções › marque "
+                                "'Exportar entidades de esboço' (os esboços dos membros estruturais viram linhas).")
             return []
-        if secao is None:
-            if not self.proj.sap.secoes:
-                QMessageBox.information(self, "Perfil", "Defina antes um perfil na aba Seções (catálogo AISC).")
-                self.editor.abas.setCurrentIndex(2)
+        if secao is None or grupos is None or tol is None:
+            esc = DialogoIGES(self, Path(arq).name, info["grupos"], linhas, self._perfis_disponiveis(),
+                              self.editor.cb_secao_nova.currentText())
+            if not esc.exec():
                 return []
-            secao, ok = QInputDialog.getItem(self, "Perfil das barras importadas",
-                                             f"{len(linhas)} linhas lidas. Perfil:", list(self.proj.sap.secoes), 0,
-                                             False)
-            if not ok:
+            grupos, secao, tol = esc.resultado()
+        sel = sorted({i for g in grupos for i in info["grupos"][g]["linhas"]}) if info["grupos"] else \
+            list(range(len(linhas)))
+        m = self.proj.sap
+        if secao not in m.secoes:
+            if secao not in catalogo():
+                QMessageBox.warning(self, "Perfil", f"Perfil '{secao}' não existe no modelo nem no catálogo.")
                 return []
-        novas = importar_linhas(self.proj.sap, linhas, secao)
-        ign = ", ".join(f"{n}× tipo {k}" for k, n in info["ignoradas"].items())
-        self.log(f"IGES {Path(arq).name}: {len(linhas)} linhas → {len(novas)} barras ({secao})"
-                 + (f"; ignoradas: {ign}" if ign else "") + ". Troque o perfil de cada barra na aba Barras.")
+            m.secoes[secao] = secao_catalogo(secao, "A36" if "A36" in m.materiais else next(iter(m.materiais)))
+        novas = importar_linhas(m, [linhas[i] for i in sel], secao, tol=tol)
+        self.log(f"IGES {Path(arq).name}: {len(sel)} linha(s) de {len(grupos or [])} esboço(s) → {len(novas)} barras "
+                 f"({secao}, tolerância {tol:g} mm). Troque o perfil na aba Barras: selecione as linhas › "
+                 f"Aplicar perfil às selecionadas.")
         self.editor.recarregar()
         self._modelo_mudou()
         self.desenhar(resetar_camera=True)
         return novas
+
+    def _perfis_disponiveis(self) -> list[str]:
+        from nucleo.modelador import catalogo
+        do_modelo = list(self.proj.sap.secoes) if self.proj else []
+        return do_modelo + [p for p in sorted(catalogo(), key=EditorModelo._ordem_perfil) if p not in do_modelo]
 
     def _pedir_exe(self):
         arq, _ = QFileDialog.getOpenFileName(self, "OpenSees.exe", "", "OpenSees (OpenSees*.exe)")

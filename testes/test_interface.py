@@ -51,7 +51,7 @@ def test_modelar_na_tela_e_analisar(app, tmp_path):
     igs = tmp_path / "estrutura.igs"
     igs.write_text(_iges([(110, 0, [0, 0, 0, 0, 0, 3000], 0), (110, 0, [0, 0, 3000, 4000, 0, 3000], 0),
                           (110, 0, [4000, 0, 3000, 4000, 0, 0], 0)]), encoding="latin-1")
-    assert len(j.importar_iges(str(igs), "W150X29.8")) == 3
+    assert len(j.importar_iges(str(igs), "W150X29.8", grupos=[], tol=1.0)) == 3
     for i in range(ed.t_nos.rowCount()):                                  # apoios nos nós de cota 0
         if ed.t_nos.texto(i, 3) == "0":
             ed.t_nos.cellWidget(i, 4).setCurrentText("Engaste")
@@ -112,4 +112,51 @@ def test_modelo_novo_barra_direto_do_catalogo_e_camera(app, tmp_path):
     assert x1 - x0 >= 6000 and z1 - z0 >= 4000                   # a barra está na cena
     cam = np.array(j.vista.camera.focal_point)
     assert np.allclose(cam, [3000, 0, 2000], atol=600)           # e a câmera olha para ela
+    j.close()
+
+
+def _tela(j, p):
+    ren = j.vista.renderer
+    ren.SetWorldPoint(*p, 1.0)
+    ren.WorldToDisplay()
+    return ren.GetDisplayPoint()[:2]
+
+
+def test_desenhar_barras_clicando(app, tmp_path):
+    """Clique perto de nó gruda nele; clique no vazio cai no plano Z, na grade; cliques seguidos encadeiam barras."""
+    from interface.app import Janela
+    j = Janela(fora_da_tela=True)
+    j._carregar(Projeto.novo(tmp_path))
+    ed = j.editor
+    for e, v in zip(ed.e_p1 + ed.e_p2, ["0", "0", "0", "6000", "0", "0"]):
+        e.setText(v)
+    ed.cb_secao_nova.setCurrentText("IPE200")
+    ed._nova_barra()
+    j.vista.ren_win.SetSize(900, 600)                 # sem tela a vista nasce com 0 × 0 px
+    j.camera("xy")                                    # planta: clique no vazio cai no plano Z = 0
+    j.vista.render()
+    j.alternar_desenho(True)
+    assert j.clique_desenho(*_tela(j, (0, 0, 0))) is None             # 1º clique: início no nó 1
+    alvo = _tela(j, (3010, 2960, 0))                                     # ponto solto → grade de 100 mm
+    f = j.clique_desenho(*alvo)
+    m = j.proj.sap
+    assert f is not None and np.allclose(m.juntas[m.barras[f]["j"]], [3000, 3000, 0])
+    f2 = j.clique_desenho(*_tela(j, (6000, 0, 0)))                      # continua do último ponto até o nó 2
+    assert m.barras[f2]["i"] == m.barras[f]["j"] and m.barras[f2]["j"] == 2
+    j._fim_sequencia()
+    assert j._ponto_ini is None and len(m.barras) == 3
+    j.alternar_desenho(False)
+    j.modificado = False
+    j.close()
+
+
+def test_maximizar_vista_recolhe_paineis(app):
+    from interface.app import Janela
+    j = Janela(fora_da_tela=True)
+    j.show()
+    assert all(d.isVisible() for d in j._docks.values())
+    j.maximizar_vista(True)
+    assert not any(d.isVisible() for d in j._docks.values()) and j.ac_max_tb.isChecked()
+    j.maximizar_vista(False)
+    assert all(d.isVisible() for d in j._docks.values())
     j.close()

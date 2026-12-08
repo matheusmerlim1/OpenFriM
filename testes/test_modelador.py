@@ -52,6 +52,7 @@ def _portico():
     M.definir_apoio(m, n[0], M.APOIOS["Engaste"])
     M.definir_apoio(m, n[3], M.APOIOS["Rótula (fixo)"])
     M.definir_rotulas(m, f2, fim=("M2J", "M3J"))
+    m.barras[f2]["cardinal"] = 8                                       # viga pendurada no topo (regressão 08/dez)
     m.padroes["LIVE"] = M.Padrao("LIVE")
     M.carga_distribuida(m, "LIVE", f2, "Gravity", 2.0)                 # 2 kN/m
     M.carga_distribuida(m, "LIVE", f2, "X", 0.5, 1.0, 1000, 3000)
@@ -130,3 +131,14 @@ def test_material_sem_fy_nao_usado_nao_bloqueia():
     assert M.validar(m) == []
     m.secoes["W150X29.8"]["Material"] = "4000Psi"
     assert "material 4000Psi: sem Fy" in M.validar(m)
+
+
+@pytest.mark.parametrize("forma,d,bf,tf,tw,J,Cw", [
+    ("I", 157, 153, 9.3, 6.6, 91767.27490200002, 30276592103.527874),          # W150X29.8 do SAP2000
+    ("I", 399, 140, 8.8, 6.4, 94060.25181866669, 153189877045.3333),           # W410X38.8 do SAP2000
+    ("C", 152.4, 54.8, 8.7, 11.1, 80006.58677699999, 1929571512.7172246)])     # C150X75X6.5 do SAP2000
+def test_torcao_e_empenamento_como_o_sap(forma, d, bf, tf, tw, J, Cw):
+    """Regressão (08/dez, WK-00269 modelado na tela): J saía 4–12 % acima do SAP2000 e Cw do I 0,2 % acima."""
+    s = M.secao_parametrica("x", forma, "A36", d, bf, tf, tw)
+    assert s["TorsConst"] == pytest.approx(J, rel=1e-6)
+    assert s["Cw"] == pytest.approx(Cw, rel=1e-6 if forma == "I" else 5e-3)

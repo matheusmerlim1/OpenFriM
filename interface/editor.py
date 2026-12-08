@@ -228,6 +228,7 @@ class EditorModelo(QWidget):
         h = QHBoxLayout()
         self.sp_partes = QSpinBox()
         self.sp_partes.setRange(2, 50)
+        h.addWidget(botao("Aplicar perfil às selecionadas", self.aplicar_perfil))
         h.addWidget(botao("Remover selecionadas", self._remover_barras))
         h.addWidget(botao("Dividir selecionadas em", self._dividir))
         h.addWidget(self.sp_partes)
@@ -316,6 +317,22 @@ class EditorModelo(QWidget):
         except Exception as e:  # noqa: BLE001
             self._erro(e)
 
+    def aplicar_perfil(self, barras=None, secao: str | None = None) -> int:
+        """Perfil escolhido em "Seção" (do modelo ou do catálogo) → todas as barras selecionadas na tabela."""
+        sec = (secao or self.cb_secao_nova.currentText()).strip()
+        if sec not in self.m.secoes:
+            cat = {k.upper(): k for k in M.catalogo()}
+            if sec.upper() not in cat:
+                self._erro(f"perfil '{sec}' não existe no modelo nem no catálogo")
+                return 0
+            sec = cat[sec.upper()]
+            self.m.secoes[sec] = M.secao_catalogo(sec, "A36" if "A36" in self.m.materiais else next(iter(self.m.materiais)))
+        fs = barras if barras is not None else [int(self.t_barras.texto(i, 0)) for i in self.t_barras.linhas_selecionadas()]
+        for f in fs:
+            self.m.barras[f]["secao"] = sec
+        self._editou(True)
+        return len(fs)
+
     def _remover_barras(self):
         for i in self.t_barras.linhas_selecionadas():
             M.remover_barra(self.m, int(self.t_barras.texto(i, 0)))
@@ -333,7 +350,7 @@ class EditorModelo(QWidget):
         self.t_secoes = Tabela(["Seção", "Forma", "Material", "d (mm)", "bf (mm)", "tf (mm)", "tw (mm)", "A (mm²)",
                                 "I33 (mm⁴)", "I22 (mm⁴)"], so_leitura=(0, 1, 3, 4, 5, 6, 7, 8, 9))
         v.addWidget(self.t_secoes)
-        c1 = QGroupBox("Do catálogo AISC (W, HP, S, M, C, MC, Pipe, HSS redondo)")
+        c1 = QGroupBox("Do catálogo (AISC, Gerdau, DIN 1025, ArcelorMittal — perfis I, U e tubo redondo)")
         f1 = QHBoxLayout(c1)
         self.cb_perfil = QComboBox()
         self.cb_perfil.setEditable(True)

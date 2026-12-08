@@ -56,3 +56,30 @@ def test_importar_divide_ligacao_em_t():
     assert len(novas) == 3 and len(m.juntas) == 4
     meio = M.adicionar_no(m, 2000, 0, 3000)
     assert sum(meio in (b["i"], b["j"]) for b in m.barras.values()) == 3
+
+
+def test_importar_liga_em_barra_existente_com_tolerancia():
+    """Regressão (08/dez, WK-00269 do SOLIDWORKS): a passarela (esboço em EL 35 978, W 150 começando em Y 2 540)
+    chega na língua (esboço em EL 36 000, W 410 em Y 2 535) importada de OUTRO arquivo: com tolerância de 30 mm
+    a ponta da W 150 tem de partir a W 410 e ficar ligada a ela."""
+    m = M.novo_modelo()
+    m.secoes["W410"] = M.secao_parametrica("W410", "I", "A36", 399, 140, 8.8, 6.4)
+    m.secoes["W150"] = M.secao_parametrica("W150", "I", "A36", 157, 153, 9.3, 6.6)
+    M.importar_linhas(m, [((17840, 2535, 36000), (19107, 2535, 36000))], "W410", tol=30)
+    M.carga_distribuida(m, "DEAD", 1, "Gravity", 2.0)
+    novas = M.importar_linhas(m, [((18506.5, 2540, 35978), (18506.5, 5335, 35978))], "W150", tol=30)
+    assert len(novas) == 1 and len(m.barras) == 3                       # a W 410 foi partida em duas
+    pe = m.barras[novas[0]]["i"]
+    assert sum(pe in (b["i"], b["j"]) for b in m.barras.values()) == 3
+    tot = sum((b - a) * (qa + qb) / 2 for c in m.padroes["DEAD"].barras for a, b, qa, qb in c.trechos)
+    assert tot == pytest.approx(2.0 * 1267, rel=1e-3)                     # carga da W 410 continua inteira
+
+
+def test_grupos_de_esboco(tmp_path):
+    ents = [(110, 0, [0, 0, 0, 1000, 0, 0], 0), (110, 0, [1000, 0, 0, 1000, 1000, 0], 0),
+            (110, 0, [0, 0, 0, 0, 0, 500], 0), (402, 16, [1, 2, 1, 3], 0)]   # grupo = esboço com as 2 primeiras
+    arq = tmp_path / "g.igs"
+    arq.write_text(_iges(ents), encoding="latin-1")
+    linhas, info = ler_linhas(arq)
+    assert [g["linhas"] for g in info["grupos"]] == [[0, 1], [2]]
+    assert info["grupos"][0]["nome"].startswith("Esboço 1 — 2 linha(s), Z = 0")
