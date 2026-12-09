@@ -23,8 +23,8 @@ def test_fluxo_completo(app, tmp_path):
     arq = tmp_path / "portico.$2k"
     arq.write_text(S2K, encoding="utf-8")
     j = Janela(fora_da_tela=True)
-    j.proj = Projeto.abrir(arq, tmp_path / "trab")
-    j.cb_combo.addItems(j.proj.combos)
+    j._carregar(Projeto.abrir(arq, tmp_path / "trab"))   # a janela já abre com peça nova; carrega como o Abrir
+    j.cb_combo.setCurrentText("C1")
     j.cb_motor.setCurrentIndex(1)                         # solver interno: não depende do OpenSees.exe
     j._rodou(j.proj.rodar("C1", "1a", "interno"))
     j._verificou(j.proj.verificar_aisc("1a", motor="interno"))

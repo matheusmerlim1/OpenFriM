@@ -136,7 +136,10 @@ class Janela(QMainWindow):
         centro = QWidget()
         self._grade_centro = QGridLayout(centro)
         self._grade_centro.setContentsMargins(0, 0, 0, 0)
-        self._grade_centro.addWidget(self.vista.interactor, 0, 0)
+        self._grade_centro.setSpacing(0)
+        self.alca = self._alca_painel()                     # alça na borda do painel (esconde/mostra, como no SW)
+        self._grade_centro.addWidget(self.alca, 0, 0)
+        self._grade_centro.addWidget(self.vista.interactor, 0, 1)
         self.setCentralWidget(centro)
         self.vista.set_background("white")
         self._tag_clique = self._tag_direito = None
@@ -161,6 +164,9 @@ class Janela(QMainWindow):
         self._titulo()
         if arquivo:
             self.abrir(arquivo)
+        else:                                               # como o SW ao abrir uma peça nova: planos já na árvore
+            self._carregar(Projeto.novo())
+            self.modificado = False
         if not opensees_disponivel():
             self.log("OpenSees.exe não encontrado — use Arquivo › Configurar OpenSees (o programa não é distribuído "
                      "junto; baixe em opensees.berkeley.edu). Até lá dá para usar o solver interno (1ª/2ª ordem).")
@@ -1287,6 +1293,40 @@ class Janela(QMainWindow):
         elif getattr(self, "_msg_visivel", True):
             d.show()
 
+    def _alca_painel(self):
+        """Faixa fina entre o painel da esquerda e a vista com a alça do SOLIDWORKS (clique esconde/mostra o painel)."""
+        from PySide6.QtWidgets import QToolButton, QVBoxLayout
+        w = QWidget()
+        w.setObjectName("alca_painel")
+        w.setFixedWidth(10)
+        v = QVBoxLayout(w)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.addStretch(1)
+        b = QToolButton(w)
+        b.setObjectName("bt_alca")
+        b.setFixedSize(10, 34)
+        b.setText("◂")
+        b.setToolTip("Esconder / mostrar o painel da esquerda (árvore do modelo)")
+        b.setStyleSheet("QToolButton{border:1px solid #8a8a8a;border-left:none;border-radius:0 4px 4px 0;"
+                        "font-size:9px;padding:0;background:#e9e9e9;color:#333}QToolButton:hover{background:#cfe3f7}")
+        b.clicked.connect(lambda: self.esconder_esquerda(not self.esquerda_escondida()))
+        v.addWidget(b)
+        v.addStretch(1)
+        self.bt_alca = b
+        return w
+
+    def esquerda_escondida(self) -> bool:
+        return all(self._docks[n].isHidden() for n in ("Exibição", "Estudo"))
+
+    def esconder_esquerda(self, sim: bool):
+        """Esconde (sim) ou mostra o painel da esquerda (Árvore do modelo, Exibição), como a alça do SOLIDWORKS."""
+        d_exib, d_est = self._docks["Exibição"], self._docks["Estudo"]
+        for d in (d_exib, d_est):
+            d.setHidden(sim)
+        if not sim:
+            d_est.raise_()
+        self.bt_alca.setText("▸" if sim else "◂")
+
     def esconder_direita(self, sim: bool, quais=None):
         """Esconde (sim) ou mostra o painel da direita (Modelo, Barra selecionada). Devolve os que estavam visíveis."""
         docs = [self._docks[n] for n in ("Modelo", "Barra selecionada")]
@@ -1825,8 +1865,9 @@ class Janela(QMainWindow):
         QApplication.processEvents()
         img = self.grab().toImage()
         if self.proj:                                     # a vista OpenGL não sai no grab(): renderiza e cola no lugar
-            cw = self.centralWidget()
-            r = cw.geometry()
+            from PySide6.QtCore import QPoint, QRect
+            vi = self.vista.interactor                    # só o retângulo da vista (a alça do painel fica à vista)
+            r = QRect(vi.mapTo(self, QPoint(0, 0)), vi.size())
             esc = img.width() / max(self.width(), 1)
             tmp = str(self._pasta_figuras() / "_vista_tmp.png")
             off = pv.Plotter(off_screen=True, window_size=(int(r.width() * esc), int(r.height() * esc)))
@@ -1946,6 +1987,10 @@ class Janela(QMainWindow):
     def closeEvent(self, ev):
         if self._descartar_ok():
             ev.accept()
+            try:
+                self.vista.close()                  # libera a janela de render do VTK (senão cai ao sair do Python)
+            except Exception:  # noqa: BLE001
+                pass
         else:
             ev.ignore()
 

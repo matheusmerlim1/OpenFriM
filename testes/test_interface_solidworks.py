@@ -240,3 +240,41 @@ def test_barra_de_vista_heads_up_no_alto_da_vista(j):
     textos = [a.GetInput() for a in j.vista.renderer.actors.values() if hasattr(a, "GetInput")]
     assert not any(t and "Modelo sem barras" in t for t in textos)
     j.esb.sair(True)
+
+
+def test_comeca_com_peca_nova_e_planos_na_arvore(app):
+    """Regressão (09/dez, print do usuário): sem arquivo a árvore ficava vazia. Como o SW, abre uma peça nova com os
+    planos principais prontos para escolher, sem marcar como modificado."""
+    from interface.app import Janela
+    j = Janela(fora_da_tela=True)
+    try:
+        assert j.proj is not None and not j.modificado
+        textos = [j.arvore.topLevelItem(i).text(0) for i in range(j.arvore.topLevelItemCount())]
+        for p in ("Plano XY", "Plano XZ", "Plano YZ"):
+            assert any(p in t for t in textos), textos
+    finally:
+        j.close()
+
+
+def test_alca_esconde_e_mostra_o_painel_da_esquerda(j):
+    """Alça na borda da árvore (como a do SW): clique esconde, clique de novo mostra."""
+    assert not j.esquerda_escondida()
+    j.bt_alca.click()
+    assert j.esquerda_escondida() and j.bt_alca.text() == "▸"
+    j.bt_alca.click()
+    assert not j.esquerda_escondida() and j.bt_alca.text() == "◂"
+
+
+def test_print_da_janela_nao_cobre_a_alca(j, tmp_path):
+    """Regressão (09/dez): o print colava a vista 3D sobre o widget central inteiro e apagava a alça do painel."""
+    from PySide6.QtCore import QPoint
+    from PySide6.QtGui import QImage
+    j.show()
+    QtWidgets.QApplication.processEvents()
+    arq = j.print_janela(str(tmp_path / "p.png"))
+    img = QImage(arq)
+    esc = img.width() / j.width()
+    b = j.bt_alca
+    c = b.mapTo(j, QPoint(b.width() // 2, b.height() // 2))
+    cor = img.pixelColor(int(c.x() * esc), int(c.y() * esc))
+    assert (cor.red(), cor.green(), cor.blue()) != (255, 255, 255)           # o botão da alça, não o fundo da vista
