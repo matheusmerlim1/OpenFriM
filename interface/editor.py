@@ -117,6 +117,9 @@ class EditorModelo(QWidget):
         self._aba_secoes()
         self._aba_materiais()
         self._aba_cargas()
+        from interface.areas_ui import AbaAreas
+        self.aba_areas = AbaAreas(self)
+        self._aba(self.aba_areas, "Áreas")
         self._aba_combos()
         self._aba_norma()
         self.setEnabled(False)
@@ -131,7 +134,7 @@ class EditorModelo(QWidget):
         if self.m is None:
             return
         for f in (self._carregar_nos, self._carregar_barras, self._carregar_secoes, self._carregar_materiais,
-                  self._carregar_cargas, self._carregar_combos, self._carregar_norma):
+                  self._carregar_cargas, self.aba_areas.carregar, self._carregar_combos, self._carregar_norma):
             f()
 
     def _editou(self, recarregar=False):

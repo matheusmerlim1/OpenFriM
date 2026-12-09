@@ -129,6 +129,27 @@ class Projeto:
         return {"pontos": pts, "elementos": elem, "barra": barra_de, "secao": secao, "apoios": apoios,
                 "juntas": {j: mapa["juntas"][j] - 1 for j in self.sap.juntas}}
 
+    def cascas(self, combo: str, rod: Rodada | None = None, passo: int = -1) -> dict | None:
+        """Elementos de casca da malha (nucleo/areas.py): quads (índices 0-based nos pontos de geometria()), área de
+        origem e, com rodada, tensões no centro (MPa): von Mises máx. (topo/fundo), normal máx., σ11, σ22, σ12 de
+        membrana e momentos (N·mm/mm). None = modelo sem casca."""
+        mod, mapa = self.malha(combo)
+        cs = getattr(mod, "cascas", None)
+        if not cs:
+            return None
+        from . import areas as AR
+        out = {"quads": np.array([[n - 1 for n in c["nos"]] for c in cs], int),
+               "area": np.array([c["area"] for c in cs], int), "tipo": [c["tipo"] for c in cs]}
+        if rod is not None and rod.passos[passo].desloc is not None:
+            d = rod.passos[passo].desloc
+            res = []
+            for c in cs:
+                xyz = np.array([[mod.no(n).x, mod.no(n).y, mod.no(n).z] for n in c["nos"]])
+                res.append(AR.tensoes(xyz, d[[n - 1 for n in c["nos"]]], c["E"], c["nu"], c["t"], c["tipo"]))
+            for k in ("vm", "normal", "s11", "s22", "s12", "m11", "m22", "m12", "vm_topo", "vm_fundo"):
+                out[k] = np.array([r[k] for r in res])
+        return out
+
     def resumo(self) -> str:
         m = self.sap
         mod, _ = self.malha(self.combos[0])

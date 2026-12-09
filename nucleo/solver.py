@@ -137,6 +137,39 @@ def _vinculos(mod: Modelo, K: np.ndarray, fator: float = 1e5) -> None:
                 K[ib, ia] -= kp
 
 
+def _areas(mod: Modelo, K: np.ndarray) -> None:
+    """Cascas (elemento plano de 4 nós) e restrições de diafragma/corpo (penalidade) — nucleo/areas.py."""
+    cascas, restr = getattr(mod, "cascas", None), getattr(mod, "restricoes_lin", None)
+    if not cascas and not restr:
+        return
+    from . import areas as AR
+    for c in cascas or []:
+        xyz = np.array([[mod.no(n).x, mod.no(n).y, mod.no(n).z] for n in c["nos"]])
+        k = AR.k_casca(xyz, c["E"], c["nu"], c["t"], c["tipo"])
+        dofs = np.r_[[6 * (n - 1) + g for n in c["nos"] for g in range(6)]]
+        np.add.at(K, (dofs[:, None], dofs[None, :]), k)        # nó repetido (triângulo) soma
+    for nos, eqs in restr or []:
+        AR.penalizar(K, nos, eqs)
+
+
+def _sem_rigidez(mod: Modelo, K: np.ndarray, livre: np.ndarray) -> np.ndarray:
+    """GDL livres sem rigidez (travados para não ficar singular). A referência é o maior termo da diagonal FORA dos
+    GDL com penalidade (diafragma/corpo/vínculo): com ela a referência subia a ~1e17 e a translação das colunas
+    (~1e3) era travada como 'sem rigidez' — a carga lateral sumia nas reações (teste do diafragma, 09/dez)."""
+    diag = np.abs(np.diag(K))
+    pen = np.zeros(len(diag), bool)
+    for nos, eqs in getattr(mod, "restricoes_lin", None) or []:
+        for e in eqs:
+            for i, g, _ in e:
+                pen[6 * (nos[i] - 1) + g] = True
+    for a, b, gdl in getattr(mod, "vinculos", None) or []:
+        for g, v in enumerate(gdl):
+            if v:
+                pen[6 * (a - 1) + g] = pen[6 * (b - 1) + g] = True
+    ref = diag[~pen].max() if (~pen).any() else diag.max()
+    return livre & (diag < 1e-12 * max(ref, 1.0))
+
+
 def resolver_1a_ordem(mod: Modelo, tipo: str = "1a-elastica") -> Resultados:
     n = len(mod.nos)
     ndof = 6 * n
@@ -149,9 +182,11 @@ def resolver_1a_ordem(mod: Modelo, tipo: str = "1a-elastica") -> Resultados:
         K[np.ix_(dofs, dofs)] += T.T @ k @ T
         F[dofs] -= T.T @ f
         cache.append((k, f, T, dofs))
+    _areas(mod, K)
     _vinculos(mod, K)
     restr = np.array([r for no in mod.nos for r in no.restricao])
-    if (all(no.z == 0 for no in mod.nos) and not any(no.carga[g] or no.recalque[g] for no in mod.nos for g in (2, 3, 4))
+    if (not getattr(mod, "cascas", None) and not getattr(mod, "restricoes_lin", None)
+            and all(no.z == 0 for no in mod.nos) and not any(no.carga[g] or no.recalque[g] for no in mod.nos for g in (2, 3, 4))
             and all(abs(np.sin(2 * b.beta)) < 1e-9 for b in mod.barras)):   # eixo principal fora do plano (cantoneira): 3D
         restr = restr.copy()          # pórtico plano XY (como o MASTAN2): trava UZ, RX, RY
         for g in (2, 3, 4):
@@ -159,8 +194,7 @@ def resolver_1a_ordem(mod: Modelo, tipo: str = "1a-elastica") -> Resultados:
     pres = np.array([v for no in mod.nos for v in no.recalque])
     livre = ~restr
     # GDL sem rigidez (ex.: rotação de nó só com barras rotuladas) → trava para não ficar singular
-    diag = np.abs(np.diag(K))
-    sem_rig = livre & (diag < 1e-12 * max(diag.max(), 1.0))
+    sem_rig = _sem_rigidez(mod, K, livre)
     livre &= ~sem_rig
     d = np.zeros(ndof)
     d[restr] = pres[restr]
@@ -214,20 +248,21 @@ def _montar(mod: Modelo, forcas_normais: np.ndarray | None):
             kg, _ = _condensa(kg, np.zeros(12), _liberados(b))
             KG[np.ix_(dofs, dofs)] += T.T @ kg @ T
         cache.append((k, kg, f, T, dofs))
+    _areas(mod, K)
     _vinculos(mod, K)
     return K, KG, F, cache
 
 
 def _gdl_livres(mod: Modelo, K: np.ndarray):
     restr = np.array([r for no in mod.nos for r in no.restricao])
-    if (all(no.z == 0 for no in mod.nos) and not any(no.carga[g] or no.recalque[g] for no in mod.nos for g in (2, 3, 4))
+    if (not getattr(mod, "cascas", None) and not getattr(mod, "restricoes_lin", None)
+            and all(no.z == 0 for no in mod.nos) and not any(no.carga[g] or no.recalque[g] for no in mod.nos for g in (2, 3, 4))
             and all(abs(np.sin(2 * b.beta)) < 1e-9 for b in mod.barras)):   # eixo principal fora do plano (cantoneira): 3D
         restr = restr.copy()
         for g in (2, 3, 4):
             restr[g::6] = True
     livre = ~restr
-    diag = np.abs(np.diag(K))
-    livre &= ~(diag < 1e-12 * max(diag.max(), 1.0))
+    livre &= ~_sem_rigidez(mod, K, livre)
     return livre
 
 

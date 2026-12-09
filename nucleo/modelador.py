@@ -148,12 +148,118 @@ def remover_no(m: ModeloSAP, j: int):
         remover_barra(m, f)
     for k in [k for k, lk in m.links.items() if j in (lk["i"], lk["j"])]:
         remover_link(m, k)
+    for k in [k for k, a in m.areas.items() if j in a["nos"]]:
+        remover_area(m, k)
     m.juntas.pop(j)
     m.rotulos.get("juntas", {}).pop(j, None)
     m.restricoes.pop(j, None)
     for p in m.padroes.values():
         p.nos = [(k, F) for k, F in p.nos if k != j]
         p.recalques = [(k, U) for k, U in p.recalques if k != j]
+
+
+# ---------------------------------------------------------------- áreas (como as do SAP2000; nucleo/areas.py)
+
+def definir_secao_area(m: ModeloSAP, nome: str, tipo: str = "carga", material: str = "", espessura: float = 0.0,
+                       distribuicao: str = "Two way") -> str:
+    """Seção de área: tipo em areas.TIPOS (carga, diafragma, corpo, membrana, placa, casca)."""
+    from . import areas as AR
+    s = AR.secao_area_padrao(tipo, material or (material_padrao(m) if tipo in AR.COM_RIGIDEZ else ""),
+                             espessura, distribuicao)
+    AR.validar_secao(nome, s, m.materiais)
+    m.secoes_area[nome] = s
+    return nome
+
+
+def adicionar_area(m: ModeloSAP, nos, secao: str) -> int:
+    """Área de 3 ou 4 nós (na ordem do contorno) com a seção de área dada."""
+    from . import areas as AR
+    nos = [int(j) for j in nos]
+    if len(nos) not in (3, 4) or len(set(nos)) != len(nos):
+        raise ValueError("área precisa de 3 ou 4 nós diferentes, na ordem do contorno")
+    if any(j not in m.juntas for j in nos):
+        raise ValueError("área com nó inexistente")
+    if secao not in m.secoes_area:
+        raise ValueError(f"seção de área '{secao}' não definida")
+    AR.plano(np.array([m.juntas[j] for j in nos]))          # erro se não tiver superfície
+    k = _proximo(m.areas)
+    m.areas[k] = {"nos": nos, "secao": secao}
+    return k
+
+
+def remover_area(m: ModeloSAP, k: int):
+    m.areas.pop(k, None)
+    m.rotulos.get("areas", {}).pop(k, None)
+    for p in m.padroes.values():
+        p.areas = [c for c in getattr(p, "areas", []) if c.area != k]
+
+
+def carga_area(m: ModeloSAP, padrao: str, area: int, direcao, q: float) -> None:
+    """Carga uniforme q (N/mm²; 1 kN/m² = 0,001) na área; direcao = nome de areas.DIRECOES ou vetor global."""
+    from . import areas as AR
+    if area not in m.areas:
+        raise ValueError(f"área {area} não existe")
+    v = np.asarray(AR.DIRECOES[direcao] if isinstance(direcao, str) else direcao, float)
+    v = v / np.linalg.norm(v)
+    m.padroes[padrao].areas.append(AR.CargaArea(area, v, float(q)))
+
+
+def paineis_fechados(m: ModeloSAP, barras=None, tol_plano: float = 1.0, normal=None) -> list[list[int]]:
+    """Contornos fechados de 3 ou 4 barras (painéis de piso entre vigas, por ex.), planos e sem barra/nó por
+    dentro — candidatos a área. barras = só entre essas (None = todas); normal = só painéis perpendiculares a ela
+    (ex. (0, 0, 1) = pisos). Já cobertos por área ficam de fora."""
+    fs = set(m.barras if barras is None else barras)
+    viz: dict[int, set] = {}
+    for f in fs:
+        b = m.barras[f]
+        viz.setdefault(b["i"], set()).add(b["j"])
+        viz.setdefault(b["j"], set()).add(b["i"])
+    existentes = {frozenset(a["nos"]) for a in m.areas.values()}
+    achados, vistos = [], set()
+
+    def plano_ok(ciclo):
+        P = np.array([m.juntas[j] for j in ciclo])
+        try:
+            from . import areas as AR
+            c, e1, e2, e3 = AR.plano(P)
+        except ValueError:
+            return False
+        if np.max(np.abs((P - c) @ e3)) > tol_plano:
+            return False
+        if normal is not None and abs(e3 @ (np.asarray(normal, float) / np.linalg.norm(normal))) < 0.99:
+            return False
+        uv = (P - c) @ np.array([e1, e2]).T            # convexo e sem nó por dentro
+        n = len(uv)
+
+        def x2(a, b):
+            return float(a[0] * b[1] - a[1] * b[0])
+        sinais = {np.sign(x2(uv[(k + 1) % n] - uv[k], uv[(k + 2) % n] - uv[(k + 1) % n])) for k in range(n)}
+        if len(sinais - {0}) > 1:
+            return False
+        for j, q in m.juntas.items():
+            if j in ciclo or abs((q - c) @ e3) > tol_plano:
+                continue
+            w = (q - c) @ np.array([e1, e2]).T
+            dentro = all(x2(uv[(k + 1) % n] - uv[k], w - uv[k]) * next(iter(sinais - {0})) > 1e-6
+                         for k in range(n))
+            if dentro:
+                return False
+        return True
+    for a in sorted(viz):
+        for b in sorted(viz[a]):
+            for c in sorted(viz[b] - {a}):
+                if a in viz[c]:                                     # triângulo a-b-c
+                    ch = frozenset((a, b, c))
+                    if ch not in vistos and ch not in existentes and plano_ok([a, b, c]):
+                        vistos.add(ch)
+                        achados.append([a, b, c])
+                for d in sorted(viz[c] - {a, b}):
+                    if a in viz[d] and b not in viz[d] and c not in viz[a]:   # quadrilátero sem diagonal
+                        ch = frozenset((a, b, c, d))
+                        if ch not in vistos and ch not in existentes and plano_ok([a, b, c, d]):
+                            vistos.add(ch)
+                            achados.append([a, b, c, d])
+    return achados
 
 
 # ---------------------------------------------------------------- links (ligam dois nós sem barra, como no SAP2000)
@@ -562,7 +668,8 @@ def secao_de_entrada(p: dict, perfil: str, material: str) -> dict:
 def validar(m: ModeloSAP) -> list[str]:
     """Erros que impedem a análise (lista vazia = pode rodar)."""
     err = []
-    if not m.barras:
+    if not m.barras and not any((m.secoes_area.get(a["secao"]) or {}).get("tipo") in ("membrana", "placa", "casca")
+                                for a in m.areas.values()):
         err.append("modelo sem barras")
     if not m.restricoes:
         err.append("nenhum apoio definido")
@@ -582,6 +689,8 @@ def validar(m: ModeloSAP) -> list[str]:
             err.append(f"material {nm}: sem Fy")
     usados = set(m.barras)
     ligados = {b[k] for b in m.barras.values() for k in ("i", "j")} | nos_com_link(m)
+    ligados |= {j for a in m.areas.values() for j in a["nos"]
+                if (m.secoes_area.get(a["secao"]) or {}).get("tipo") in ("membrana", "placa", "casca")}
     for j in m.restricoes:
         if j not in ligados:
             err.append(f"apoio no nó {j}, que não tem barra")
@@ -597,6 +706,20 @@ def validar(m: ModeloSAP) -> list[str]:
         for c in list(p.barras) + list(p.pontos):
             if c.barra not in usados:
                 err.append(f"padrão {p.nome}: carga na barra inexistente {c.barra}")
+        for c in getattr(p, "areas", []):
+            if c.area not in m.areas:
+                err.append(f"padrão {p.nome}: carga na área inexistente {c.area}")
+    from . import areas as AR
+    for nm, s in m.secoes_area.items():
+        try:
+            AR.validar_secao(nm, s, m.materiais)
+        except ValueError as e:
+            err.append(str(e))
+    for k, a in m.areas.items():
+        if a.get("secao") not in m.secoes_area:
+            err.append(f"área {k}: seção de área '{a.get('secao')}' não definida")
+        if any(j not in m.juntas for j in a["nos"]):
+            err.append(f"área {k}: nó inexistente")
     for c, d in m.combos.items():
         for caso, _ in d["casos"]:
             if caso not in m.padroes and caso not in m.combos and caso not in m.casos:
@@ -811,6 +934,8 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path) -> Path:
         tab("OPENSEES INTERFACE - VERIFICACAO", [_linha(**{k: v for k, v in m.verificacao.items() if v != ""})])
     tab("OPENSEES INTERFACE - SECOES", [_linha(**s) for s in m.secoes.values()
                                          if secao_para_sap(s["SectionName"], s) != s])
+    for nome, linhas in tabelas_area(m):
+        tab(nome, linhas)
 
     caminho = Path(caminho)
     txt = [f"File {caminho.name} gravado pelo opensees-interface (N, mm)", ""]
@@ -820,6 +945,72 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path) -> Path:
     caminho.write_text("\n".join(txt) + "\n", encoding="utf-8")
     m.arquivo = str(caminho)
     return caminho
+
+
+def _dir_area(v) -> list[tuple[str, float]]:
+    """Vetor unitário → [(Dir do SAP2000, fator)]: −Z = Gravity; senão componentes X, Y, Z."""
+    v = np.asarray(v, float)
+    if np.allclose(v, [0, 0, -1]):
+        return [("Gravity", 1.0)]
+    return [(e, float(c)) for e, c in zip("XYZ", v) if abs(c) > 1e-12]
+
+
+def tabelas_area(m: ModeloSAP) -> list[tuple[str, list[str]]]:
+    """Áreas no formato do SAP2000 (N, mm): conectividade, seções de casca (Shell/Membrane/Plate), atribuição
+    (None nas de carga/diafragma/corpo), cargas (Uniform to Frame nas None, Uniform nas cascas), diafragma e corpo
+    como constraints dos nós; o tipo de cada seção na tabela própria OPENSEES INTERFACE - SECOES DE AREA."""
+    from . import areas as AR
+    if not m.areas and not m.secoes_area:
+        return []
+    A = lambda k: str(m.rotulos.get("areas", {}).get(k, k))     # noqa: E731
+    J = m.nome_junta
+    T = [("CONNECTIVITY - AREA", [_linha(Area=A(k), NumJoints=len(a["nos"]),
+                                        **{f"Joint{i + 1}": J(j) for i, j in enumerate(a["nos"])})
+                                  for k, a in sorted(m.areas.items())])]
+    T.append(("AREA SECTION PROPERTIES", [_linha(Section=nm, Material=s["Material"], MatAngle=0, AreaType="Shell",
+                                                 Type=AR.SAP_TIPO[s["tipo"]], DrillDOF="Yes",
+                                                 Thickness=s["espessura"], BendThick=s["espessura"])
+                                          for nm, s in m.secoes_area.items() if s["tipo"] in AR.COM_RIGIDEZ]))
+    T.append(("AREA SECTION ASSIGNMENTS", [_linha(Area=A(k), Section=a["secao"] if (m.secoes_area.get(a["secao"]) or {})
+                                                  .get("tipo") in AR.COM_RIGIDEZ else "None", MatProp="Default")
+                                           for k, a in sorted(m.areas.items())]))
+    frame, unif = [], []
+    for p in m.padroes.values():
+        for c in getattr(p, "areas", []):
+            a = m.areas.get(c.area)
+            if a is None:
+                continue
+            s = m.secoes_area.get(a["secao"]) or {}
+            for d, f in _dir_area(c.direcao):
+                if s.get("tipo") in AR.COM_RIGIDEZ:
+                    unif.append(_linha(Area=A(c.area), LoadPat=p.nome, CoordSys="GLOBAL", Dir=d, UnifLoad=c.q * f))
+                else:
+                    frame.append(_linha(Area=A(c.area), LoadPat=p.nome, CoordSys="GLOBAL", Dir=d, UnifLoad=c.q * f,
+                                        DistType=s.get("distribuicao", "Two way")))
+    T.append(("AREA LOADS - UNIFORM TO FRAME", frame))
+    T.append(("AREA LOADS - UNIFORM", unif))
+    diaf, corpo, atrib = [], [], []
+    for k, a in sorted(m.areas.items()):
+        tipo = (m.secoes_area.get(a["secao"]) or {}).get("tipo")
+        if tipo not in AR.RESTRICAO:
+            continue
+        nome = f"{'DIAPH' if tipo == 'diafragma' else 'BODY'}{A(k)}"
+        if tipo == "diafragma":
+            diaf.append(_linha(Name=nome, CoordSys="GLOBAL", Axis="Auto", MultiLevel="No"))
+        else:
+            corpo.append(_linha(Name=nome, CoordSys="GLOBAL", **{g: "Yes" for g in ("UX", "UY", "UZ", "RX", "RY", "RZ")}))
+        atrib += [_linha(Joint=J(j), Constraint=nome, Type="Diaphragm" if tipo == "diafragma" else "Body")
+                  for j in a["nos"]]
+    T.append(("CONSTRAINT DEFINITIONS - DIAPHRAGM", diaf))
+    T.append(("CONSTRAINT DEFINITIONS - BODY", corpo))
+    T.append(("JOINT CONSTRAINT ASSIGNMENTS", atrib))
+    T.append(("OPENSEES INTERFACE - SECOES DE AREA", [_linha(Secao=nm, Tipo=s["tipo"], Material=s.get("Material") or "-",
+                                                             Espessura=s.get("espessura", 0.0),
+                                                             Distribuicao=s.get("distribuicao", "Two way"))
+                                                      for nm, s in m.secoes_area.items()]))
+    T.append(("OPENSEES INTERFACE - AREAS", [_linha(Area=A(k), Secao=a["secao"]) for k, a in sorted(m.areas.items())]
+              + [_linha(Area="_malha", Secao=str(m.malha_area))]))
+    return [(n, ls) for n, ls in T if ls]
 
 
 def tabelas_link(m: ModeloSAP) -> list[tuple[str, list[str]]]:

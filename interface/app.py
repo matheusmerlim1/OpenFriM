@@ -16,6 +16,7 @@ from pathlib import Path
 
 import numpy as np
 import pyvista as pv
+pv.global_theme.allow_empty_mesh = True          # modelo só de cascas: malha de barras vazia
 from pyvistaqt import QtInteractor
 from PySide6.QtCore import QObject, QSettings, Qt, QThread, Signal
 from PySide6.QtGui import QAction, QKeySequence
@@ -442,6 +443,9 @@ class Janela(QMainWindow):
         p.grande(c("material", "Materiais", lambda: self.mostrar_aba("Materiais"), "Aço e outros materiais"))
         p.grande(c("tabela", "Barras", lambda: self.mostrar_aba("Barras"),
                    "Tabela das barras (perfil, ponto de inserção, liberações)"))
+        p.grande(c("area", "Áreas", lambda: self.mostrar_aba("Áreas"),
+                   "Áreas como no SAP2000: só carga (None), diafragma rígido, corpo rígido, membrana, placa ou casca "
+                   "— por nós ou nos painéis fechados entre vigas"))
         p.separador()
         p.grande(c("normal", "Perfis em 3D", lambda: self.ck_perfis.toggle(),
                    "Mostrar/esconder a forma real dos perfis na vista"))
@@ -454,6 +458,8 @@ class Janela(QMainWindow):
         p.separador()
         p.grande(c("forca", "Força nos nós", lambda: self.abrir_pm("nodal"), "Força / momento nos nós"))
         p.grande(c("distribuida", "Carga distribuída", lambda: self.abrir_pm("dist"), "Carga distribuída nas barras"))
+        p.grande(c("carga_area", "Carga de área", lambda: self.mostrar_aba("Áreas"),
+                   "Carga uniforme nas áreas (kN/m²): vai às vigas (só carga / diafragma) ou à malha da casca"))
         p.grande(c("vento", "Vento NBR 6123", self.abrir_vento,
                    "Vento pela NBR 6123 como força nas barras: direção, plano e perfis atingidos"))
         p.grande(c("gravidade", "Gravidade", lambda: self._arvore_acao("peso_proprio", None),
@@ -1696,7 +1702,7 @@ class Janela(QMainWindow):
 
     def _desenhar(self, pl, vista, combo, rod, passo) -> str:
         pts_s, elem_s, fs, ids = self._geo_sap()
-        if not len(elem_s):
+        if not len(elem_s) and not self.proj.sap.areas:
             if len(pts_s):
                 pl.add_mesh(pv.PolyData(pts_s), color=self._cores()["texto"], point_size=8, render_points_as_spheres=True)
                 self._rotulos(pl, pts_s, [str(j) for j in ids], cor="#6a1b9a")
@@ -1734,6 +1740,8 @@ class Janela(QMainWindow):
                                            f" ({vista}: rode a análise / a verificação primeiro)")
             if self.ck_rotulos.isChecked():
                 self._numeros(pl, pts_s, elem_s, fs, ids)
+            self._desenhar_areas_modelo(pl, combo if vista == "Cargas" else None,
+                                        self.arvore.padroes_visiveis() if vista == "Cargas (todas)" else None)
             if sel is not None and not (self.ck_perfis.isChecked() and vista == "Modelo (seções)"):
                 k = int(np.where(fs == sel)[0][0])                 # com os perfis em 3D o realce é o sólido azul
                 pl.add_mesh(self._linhas(pts_s, elem_s[[k]]), color="magenta", line_width=9, pickable=False)
@@ -1820,6 +1828,9 @@ class Janela(QMainWindow):
                         rot_p.append(pts[jn[k]])
                         rot_t.append(f"{og.texto(tot[k])} {un} (Uz {og.texto(dj[k, 2])})")
         solidos = None
+        cas = self.proj.cascas(combo, rod, passo) if rod is not None and vista != "Razão (norma)" else None
+        sv = self._valores_casca(vista, cas, rod, passo)
+        todos = escalares if sv is None else (sv if escalares is None or not len(escalares) else np.r_[escalares, sv])
         if vista != "Razão (norma)" and self.ck_perfis.isChecked():   # resultado no perfil 3D (não só na linha)
             solidos = self.solidos_deformados(combo, pts, escalares)
         if vista != "Razão (norma)":
@@ -1839,15 +1850,17 @@ class Janela(QMainWindow):
                 est = og.estilo(vista)
                 from nucleo.grafico import limite_resultado
                 lim, txt_lim = limite_resultado(self.proj.sap, vista, escalares, g["barra"], og)
+                if lim is None and sv is not None and vista.startswith("Tensão"):
+                    lim, txt_lim = self._fy_casca(cas, sv, og)
                 self._txt_limite[vista] = (f"{est.pct:g} % de {txt_lim}" if lim else txt_lim)
                 if est.modo == "limite":
                     cab += f" — escala até {est.pct:g} % do limite ({txt_lim})"
                 else:
                     lim = None
-                lo, hi = og.faixa_resultado(vista, escalares, lim)
+                lo, hi = og.faixa_resultado(vista, todos, lim)
                 if hi <= lo:                                   # resultado constante (ex.: tudo zero)
                     hi = lo + max(abs(lo), 1.0) * 1e-6
-                self._faixa_atual = (float(np.min(escalares)), float(np.max(escalares)), titulo)
+                self._faixa_atual = (float(np.min(todos)), float(np.max(todos)), titulo)
                 from nucleo.grafico import LEGENDA
                 larg, alt = LEGENDA.get(est.legenda, LEGENDA["Média"])
                 fs_leg = int(est.tam_fonte) or self._fonte()
@@ -1889,7 +1902,15 @@ class Janela(QMainWindow):
                                           if solidos is not None else {}))
                     lim_tot = limite_resultado(self.proj.sap, vista, escalares, g["barra"], og)[0]
                     self._legenda(pl, ator, vista, titulo, est, (larg, alt), fs_leg, lo, hi, lim_tot,
-                                  (float(np.min(escalares)), float(np.max(escalares))))
+                                  (float(np.min(todos)), float(np.max(todos))))
+                if cas is not None:
+                    at_c = self._desenhar_cascas(pl, pts, cas, sv, titulo, (lo, hi), est, rot_p, rot_t)
+                    if alvo is None and at_c is not None:      # só cascas: a legenda vem delas
+                        lim_c = lim if lim else (self._fy_casca(cas, sv, og)[0] if vista.startswith("Tensão") else None)
+                        self._legenda(pl, at_c, vista, titulo, est, (larg, alt), fs_leg, lo, hi, lim_c,
+                                      (float(np.min(todos)), float(np.max(todos))))
+            if cas is not None and escalares is None:
+                self._desenhar_cascas(pl, pts, cas, None, "", (0, 1), None, rot_p, rot_t)
         if rod and rod.analise == "inel2" and rod.passos[passo].escoou is not None and vista != "Razão (norma)":
             esc = rod.passos[passo].escoou
             locais = [pts[g["elementos"][e, k]] for e in range(len(esc)) for k in (0, 1) if esc[e, k]]
@@ -1905,6 +1926,96 @@ class Janela(QMainWindow):
             s = np.where(g["barra"] == sel)[0]
             pl.add_mesh(self._linhas(pts, g["elementos"][s]), color="magenta", line_width=9, pickable=False)
         return cab
+
+    # ---- áreas (cascas, diafragma, corpo, só carga) ----------------------------------------------------------------
+    COR_AREA = {"carga": "#b0bec5", "diafragma": "#4fc3f7", "corpo": "#ffb74d", "membrana": "#81c784",
+                "placa": "#aed581", "casca": "#66bb6a"}
+
+    def _valores_casca(self, vista, cas, rod, passo):
+        """Valor por elemento de casca na unidade da vista (tensão: von Mises ou normal; deformada: |δ|)."""
+        if cas is None or "vm" not in cas:
+            return None
+        og = self.grafico
+        if vista in TENSAO_VISTA:
+            return og.converter(cas["vm" if TENSAO_VISTA[vista] == "von_mises" else "normal"], "tensao")
+        if vista == "Deformada":
+            d = self.proj.deslocamentos_sap(rod, passo)[:, :3]
+            return og.converter(np.linalg.norm(d[cas["quads"]].mean(axis=1), axis=1), "desloc")
+        return None
+
+    def _fy_casca(self, cas, sv, og):
+        m = self.proj.sap
+        k = int(np.argmax(sv))
+        a = m.areas.get(int(cas["area"][k]), {})
+        fy = m.materiais.get((m.secoes_area.get(a.get("secao")) or {}).get("Material"), {}).get("Fy", 0.0)
+        if not fy:
+            return None, "sem fy no material da casca"
+        lim = float(og.converter(fy, "tensao"))
+        return lim, f"fy = {og.texto(lim)} {og.unidade('tensao')} (área {cas['area'][k]})"
+
+    @staticmethod
+    def _faces(quads) -> np.ndarray:
+        out = []
+        for q in quads:
+            u = list(dict.fromkeys(int(i) for i in q))
+            out += [len(u), *u]
+        return np.array(out, int)
+
+    def _desenhar_cascas(self, pl, pts, cas, sv, titulo, faixa, est, rot_p, rot_t):
+        """Malha das cascas na vista de resultado (com as cores do resultado quando houver)."""
+        malha = pv.PolyData(np.asarray(pts, float), self._faces(cas["quads"]))
+        if sv is None:
+            pl.add_mesh(malha, color="#90a4ae", opacity=0.45, show_edges=True, edge_color="#607d8b", pickable=False)
+            return None
+        malha.cell_data[titulo] = sv
+        ator = pl.add_mesh(malha, scalars=titulo, cmap="jet", clim=faixa, n_colors=(est.n_cores or 256),
+                           show_scalar_bar=False, show_edges=True, edge_color="#455a64", pickable=False)
+        if self.ck_valores.isChecked() and len(sv):
+            k = int(np.argmax(sv))
+            rot_p.append(np.asarray(pts, float)[cas["quads"][k]].mean(axis=0))
+            rot_t.append(f"{self.grafico.texto(sv[k])} (máx. casca)")
+        return ator
+
+    def _desenhar_areas_modelo(self, pl, combo=None, so_padroes=None):
+        """Áreas do modelo (antes da análise): polígonos transparentes na cor do tipo; nas vistas de cargas, o q."""
+        m = self.proj.sap
+        if not m.areas:
+            return
+        from nucleo import areas as AR
+        por_tipo: dict[str, list] = {}
+        for k, a in m.areas.items():
+            tipo = (m.secoes_area.get(a["secao"]) or {}).get("tipo", "carga")
+            por_tipo.setdefault(tipo, []).append(k)
+        for tipo, ks in por_tipo.items():
+            pts, faces = [], []
+            for k in ks:
+                P = AR.cantos(m, k)
+                faces += [len(P), *range(len(pts), len(pts) + len(P))]
+                pts += list(P)
+            pl.add_mesh(pv.PolyData(np.array(pts), np.array(faces)), color=self.COR_AREA.get(tipo, "#b0bec5"),
+                        opacity=0.35, show_edges=True, edge_color=self.COR_AREA.get(tipo, "#b0bec5"), line_width=1,
+                        pickable=False, name=f"areas_{tipo}")
+        rp, rt = [], []
+        if self.ck_rotulos.isChecked():
+            for k in m.areas:
+                rp.append(AR.cantos(m, k).mean(axis=0))
+                rt.append(f"A{m.rotulos.get('areas', {}).get(k, k)}")
+        if combo is not None or so_padroes is not None:
+            from nucleo.conversor_sap import expandir
+            try:
+                casos = expandir(m, combo) if combo is not None else [(p, 1.0) for p in so_padroes]
+            except (ValueError, KeyError):
+                casos = [(combo, 1.0)] if combo in m.padroes else []
+            soma: dict[int, float] = {}
+            for nome, f in casos:
+                for c in getattr(m.padroes.get(nome), "areas", []) or []:
+                    soma[c.area] = soma.get(c.area, 0.0) + f * c.q
+            for k, q in soma.items():
+                if k in m.areas and abs(q) > 0:
+                    rp.append(AR.cantos(m, k).mean(axis=0))
+                    rt.append(f"{q * 1e3:.2f} kN/m²".replace(".", ","))
+        if rp:
+            self._rotulos(pl, rp, rt, cor="#00695c")
 
     # ---- legenda (escala de cores) arrastável, como a do SOLIDWORKS Simulation --------------------------------
     NOME_LIMITE = {"Deformada": "δ adm", "Razão (norma)": "razão 1,0"}

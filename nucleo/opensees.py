@@ -90,6 +90,8 @@ def _fibras_contorno(mat: int, s_sap: dict, n: int = 32) -> list[str]:
 def tcl(mod: Modelo, analise: str, saida: Path, secoes_sap: dict | None = None, passos: tuple = (1.0, 1, 1.0),
         transf: str | None = None) -> str:
     """Script Tcl. passos = (incremento, nº máx. de incrementos, razão máx.)."""
+    if getattr(mod, "cascas", None) or getattr(mod, "restricoes_lin", None):
+        raise ValueError("áreas de casca / diafragma / corpo rígido: rode com o motor interno")
     transf = transf or {"1a": "Linear", "2a": "Corotational", "flamb": "PDelta", "inel2": "Corotational"}[analise]
     sec = {s.id: s for s in mod.secoes}
     mat = {m.id: m for m in mod.materiais}

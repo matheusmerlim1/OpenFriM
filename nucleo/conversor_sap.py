@@ -28,6 +28,7 @@ from pathlib import Path
 import numpy as np
 
 from .leitor_s2k import ler_tabelas
+from . import areas as AR
 from .modelo import Barra, Ligacao, Material, Modelo, No, Secao
 
 SAP_PARA_MASTAN = np.array([[1.0, 0, 0], [0, 0, 1.0], [0, -1.0, 0]])
@@ -83,6 +84,7 @@ class Padrao:
     tipo: str = ""                                 # DesignType do SAP2000 (Dead, Live, Wind, Wave…); '' = não informado
     recalques: list = field(default_factory=list)  # [(junta, np.array(6))] deslocamento imposto no apoio (mm, rad)
     deformacoes: list = field(default_factory=list)  # [(barra, ε axial)] deformação imposta (Strain11)
+    areas: list = field(default_factory=list)      # [areas.CargaArea] carga uniforme em área (N/mm²)
 
 
 GDL = ("U1", "U2", "U3", "R1", "R2", "R3")
@@ -113,6 +115,11 @@ class ModeloSAP:
     # "gdl": [U1 U2 U3 R1 R2 R3] com True = fixo (rígido), número = rigidez (N/mm, N·mm/rad), None = livre}
     links: dict = field(default_factory=dict)
     props_link: dict = field(default_factory=dict)
+    # áreas (nucleo/areas.py): nº → {"nos": [juntas], "secao": nome}; seções de área: nome → {"tipo", "Material",
+    # "espessura", "distribuicao"}; tamanho máximo do elemento de casca na malha automática (mm)
+    areas: dict = field(default_factory=dict)
+    secoes_area: dict = field(default_factory=dict)
+    malha_area: float = 500.0
 
     def eixos(self, f: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Eixos locais 1, 2, 3 da barra (SAP2000): 2 padrão girado de b["ang"] graus em torno de 1."""
@@ -363,7 +370,7 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
         aviso("eixos locais de nó ignorados: apoios e cargas nodais lidos nos eixos globais")
     if T.get("JOINT SPRING ASSIGNMENTS 1 - UNCOUPLED"):
         aviso(f"{len(T['JOINT SPRING ASSIGNMENTS 1 - UNCOUPLED'])} mola(s) de nó ignorada(s) — dar apoio equivalente")
-    if T.get("JOINT CONSTRAINT ASSIGNMENTS"):
+    if T.get("JOINT CONSTRAINT ASSIGNMENTS") and not T.get("OPENSEES INTERFACE - SECOES DE AREA"):
         aviso(f"{len(T['JOINT CONSTRAINT ASSIGNMENTS'])} nó(s) com constraint (body/diaphragm) ignorado(s)")
     links, props_link, rotulos_link = _ler_links(T, rj, fF, fL, aviso)
 
@@ -522,7 +529,10 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
         L = float(np.linalg.norm(juntas[barras[f]["j"]] - juntas[barras[f]["i"]]))
         m.padroes[r["LoadPat"]].pontos.append(
             CargaPonto(f, d[0], _distancias(r, L, fL, "AbsDist", "RelDist"), r["Force"] * fF))
-    _cargas_de_area(m, T, distribuicao_borda_livre, rj, fF / fL ** 2, aviso, fL)
+    if T.get("OPENSEES INTERFACE - SECOES DE AREA") is not None or T.get("OPENSEES INTERFACE - AREAS"):
+        _areas_nativas(m, T, rj, fF, fL)                 # gravado por este programa: áreas como objetos
+    else:
+        _cargas_de_area(m, T, distribuicao_borda_livre, rj, fF / fL ** 2, aviso, fL)
     _cargas_geradas(m, T, rj, rf)
 
     # casos e combinações
@@ -914,6 +924,153 @@ def _cargas_de_area(m: ModeloSAP, T: dict, modo: str, rj=None, f_area: float = 1
 
 # ---------------------------------------------------------------- montagem do modelo do MASTAN2
 
+def _areas_nativas(m: ModeloSAP, T: dict, rj, fF: float = 1.0, fL: float = 1.0) -> None:
+    """Áreas gravadas por escrever_s2k: seções (tipo do programa), conectividade, seção de cada área e cargas."""
+    for r in T.get("OPENSEES INTERFACE - SECOES DE AREA", []):
+        mat = str(r.get("Material", "-"))
+        m.secoes_area[str(r["Secao"])] = AR.secao_area_padrao(str(r["Tipo"]), "" if mat == "-" else mat,
+                                                              float(r.get("Espessura", 0.0) or 0.0) * fL,
+                                                              str(r.get("Distribuicao", "Two way")))
+    secao = {}
+    for r in T.get("OPENSEES INTERFACE - AREAS", []):
+        if str(r["Area"]) == "_malha":
+            m.malha_area = float(r["Secao"]) * fL
+        else:
+            secao[str(r["Area"])] = str(r["Secao"])
+    ra = {}
+    for r in T.get("CONNECTIVITY - AREA", []):
+        n = int(float(r.get("NumJoints", 4)))
+        nome = str(r["Area"])
+        try:
+            k = int(float(nome))
+        except ValueError:
+            k = max(m.areas, default=0) + 1
+            m.rotulos.setdefault("areas", {})[k] = nome
+        ra[nome] = k
+        m.areas[k] = {"nos": [rj(r[f"Joint{i}"]) for i in range(1, n + 1)], "secao": secao.get(nome, "")}
+    for tab in ("AREA LOADS - UNIFORM TO FRAME", "AREA LOADS - UNIFORM"):
+        for r in T.get(tab, []):
+            k = ra.get(str(r["Area"]))
+            if k is None or r["LoadPat"] not in m.padroes:
+                continue
+            d = str(r.get("Dir", "Gravity"))
+            v = GRAVIDADE if d == "Gravity" else DIRECOES.get(d)
+            if v is None:
+                continue
+            m.padroes[r["LoadPat"]].areas.append(AR.CargaArea(k, np.array(v, float), float(r["UnifLoad"]) * fF / fL ** 2))
+
+
+def _tipo_area(m: ModeloSAP, a: dict) -> str:
+    return (m.secoes_area.get(a.get("secao")) or {}).get("tipo", "carga")
+
+
+def _cargas_area_analise(m: ModeloSAP, casos, cargas_barra: dict, nodais: dict, peso_padrao) -> dict:
+    """Cargas de área da combinação: áreas sem rigidez (carga, diafragma, corpo) → barras das bordas (uma ou duas
+    direções, como o "Uniform to Frame" do SAP2000); áreas de casca → {área: vetor N/mm²} (vão aos nós da malha),
+    com o peso próprio γ·t da casca nos padrões com peso próprio."""
+    casca: dict = {}
+    if not m.areas:
+        return casca
+    geo = None
+    for caso, fc in casos:
+        p = peso_padrao(caso)
+        for ca in getattr(p, "areas", []):
+            a = m.areas.get(ca.area)
+            if a is None:
+                continue
+            tipo = _tipo_area(m, a)
+            w = np.asarray(ca.direcao, float) * ca.q * fc
+            if tipo in AR.COM_RIGIDEZ:
+                casca[ca.area] = casca.get(ca.area, np.zeros(3)) + w
+                continue
+            if geo is None:
+                geo = (*_geometria_barras(m), {})
+            P = AR.cantos(m, ca.area)
+            _, e1, e2, e3 = AR.plano(P)
+            q = float(np.linalg.norm(w))
+            if q < 1e-15:
+                continue
+            dirg = w / q
+            if (m.secoes_area.get(a["secao"]) or {}).get("distribuicao", "Two way") == "One way":
+                perfis = _um_sentido(list(P), e1, e2, q)
+            elif _retangulo(list(P)):
+                perfis = _dois_sentidos_retangulo(np.array(P), q)
+            else:
+                p1, p2 = _um_sentido(list(P), e1, e2, q / 2), _um_sentido(list(P), e2, e1, q / 2)
+                perfis = {k: p1[k] + p2[k] for k in p1}
+            tmp = Padrao("_area")
+            nos = a["nos"]
+            for k, perfil in perfis.items():
+                if perfil:
+                    _aplicar_borda(m, tmp, dirg, P[k], P[(k + 1) % len(P)], perfil, (nos[k], nos[(k + 1) % len(nos)]),
+                                   "canto", lambda t: None, geo)
+            for cb in tmp.barras:
+                cargas_barra.setdefault(cb.barra, []).append((cb.direcao, cb.trechos))
+            for j, F in tmp.nos:
+                nodais[j] = nodais.get(j, np.zeros(6)) + F
+        if p.peso_proprio:
+            for k, a in m.areas.items():
+                s = m.secoes_area.get(a["secao"]) or {}
+                if s.get("tipo") in AR.COM_RIGIDEZ:
+                    gama = m.materiais.get(s.get("Material"), {}).get("gama", 0.0)
+                    w = GRAVIDADE * gama * float(s["espessura"]) * p.peso_proprio * fc
+                    casca[k] = casca.get(k, np.zeros(3)) + w
+    return casca
+
+
+def _areas_na_malha(m: ModeloSAP, mod: Modelo, mapa: dict, novo_no, mat_id: dict, cargas_casca: dict,
+                    tamanho: float) -> None:
+    """Cascas → malha de elementos de 4 nós (mod.cascas); diafragma/corpo → equações (mod.restricoes_lin).
+    Nós da malha que coincidem com nós já criados (cantos, cortes das barras) são reaproveitados."""
+    mod.cascas, mod.restricoes_lin = [], []
+    mapa["cascas"] = {}
+    if not m.areas:
+        return
+    por_pos = {}
+    for n in mod.nos:
+        por_pos[tuple(np.round([n.x, n.y, n.z], 3))] = n.id
+
+    def no_em(p_sap):
+        pm = SAP_PARA_MASTAN @ p_sap
+        k = tuple(np.round(pm, 3))
+        if k not in por_pos:
+            por_pos[k] = novo_no(p_sap)
+        return por_pos[k]
+    inativos = set(mapa.get("inativos", []))
+    tam = float(getattr(m, "malha_area", 0) or tamanho)
+    for k, a in sorted(m.areas.items()):
+        s = m.secoes_area.get(a["secao"]) or {}
+        tipo = s.get("tipo", "carga")
+        P = AR.cantos(m, k)
+        if tipo in AR.RESTRICAO:
+            nos = [mapa["juntas"][j] for j in a["nos"] if j not in inativos]
+            nos = list(dict.fromkeys(nos))
+            if len(nos) >= 2:
+                pts = np.array([[mod.no(n).x, mod.no(n).y, mod.no(n).z] for n in nos])
+                mod.restricoes_lin.append((nos, AR.equacoes(pts, tipo)))
+            continue
+        if tipo not in AR.COM_RIGIDEZ:
+            continue
+        mt = m.materiais[s["Material"]]
+        pts, elem = AR.malha(P, tam)
+        ids = []
+        for p in pts:
+            canto = next((i for i, c in enumerate(P) if np.linalg.norm(p - c) < 1e-6), None)
+            ids.append(mapa["juntas"][a["nos"][canto]] if canto is not None else no_em(p))
+        F = AR.nodais_uniforme(pts, elem, cargas_casca.get(k, np.zeros(3))) if k in cargas_casca else None
+        if F is not None:
+            for i, f3 in enumerate(F):
+                n = mod.no(ids[i])
+                fm = SAP_PARA_MASTAN @ f3
+                n.carga = tuple(np.add(n.carga, [fm[0], fm[1], fm[2], 0.0, 0.0, 0.0]))
+        lista = []
+        for e in elem:
+            mod.cascas.append({"nos": [ids[i] for i in e], "E": mt["E"], "nu": mt["nu"], "t": float(s["espessura"]),
+                               "tipo": tipo, "area": k})
+            lista.append(len(mod.cascas) - 1)
+        mapa["cascas"][k] = lista
+
+
 def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool = False,
                   rigido_fator: float = 30.0, transladar: bool = True) -> tuple[Modelo, dict]:
     """Modelo do MASTAN2 (coordenadas MASTAN2) para uma combinação. Retorna (modelo, mapa) — mapa liga juntas/barras do
@@ -959,7 +1116,7 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
 
     for nm in m.secoes:
         secao_de(nm)
-    maior = max(mod.secoes, key=lambda s: s.Izz)
+    maior = max(mod.secoes, key=lambda s: s.Izz, default=Secao(0, "_", 1.0, 1.0, 1.0, 1.0, 0.0, 1.0, 1.0))  # só cascas
     mod.secoes.append(Secao(len(mod.secoes) + 1, "RIGIDO", maior.A * rigido_fator, maior.Izz * rigido_fator,
                             maior.Izz * rigido_fator, maior.Izz * rigido_fator, 0.0,
                             maior.Zzz * rigido_fator, maior.Zzz * rigido_fator))   # Z grande: nunca plastifica
@@ -981,6 +1138,7 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
     links_barra, links_vinc, unir, mapa["avisos"] = _links_para_analise(m)
     ligados |= {m.links[k][c] for k, _ in links_barra + links_vinc for c in ("i", "j")}
     ligados |= {j for par in unir for j in par}
+    ligados |= {j for a in m.areas.values() if _tipo_area(m, a) in AR.COM_RIGIDEZ for j in a["nos"]}
     rep = {j: j for j in m.juntas}                   # link rígido de comprimento nulo: os dois nós viram um só
 
     def raiz(j):
@@ -1033,6 +1191,7 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
             recalques[j] = recalques.get(j, np.zeros(6)) + fc * U
         for f, e in getattr(p, "deformacoes", []):
             deformacoes[f] = deformacoes.get(f, 0.0) + fc * e
+    cargas_casca = _cargas_area_analise(m, casos, cargas_barra, nodais, peso_padrao=lambda c: padrao(m, c))
     for f, b in m.barras.items():
         if peso:
             s, mt = m.secoes[b["secao"]], m.materiais[m.secoes[b["secao"]]["Material"]]
@@ -1143,6 +1302,7 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
         mod.barras.append(Barra(len(mod.barras) + 1, mapa["juntas"][lk["i"]], mapa["juntas"][lk["j"]], sec_link, 1,
                                 beta=beta, lig_j=lig_j))
         mapa["links"][k] = len(mod.barras)
+    _areas_na_malha(m, mod, mapa, novo_no, mat_id, cargas_casca, trecho_max)
     # Translada para perto da origem (canto mínimo → 0): o MASTAN2 enquadra a vista isométrica incluindo a origem
     # global (onde desenha o triedro) — com coordenadas de planta (X 18 m, EL 36 m) o modelo saía minúsculo nos
     # prints (03/dez). Não muda a análise; coordenada MASTAN2 + mapa["origem"] = coordenada original.

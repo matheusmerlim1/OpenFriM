@@ -357,6 +357,21 @@ def _icone_extra(nome, p, pen, ponto, azul, cinza, laranja):
         for x in (6, 13, 20, 27):
             p.drawLine(QPointF(x, 8), QPointF(x, 22))
             p.drawPolyline(QPolygonF([QPointF(x - 2.5, 19), QPointF(x, 23), QPointF(x + 2.5, 19)]))
+    elif nome in ("area", "carga_area"):                  # painel em perspectiva (laje) entre vigas
+        p.setBrush(QColor(102, 187, 106, 110))
+        pen(QColor("#2e7d32"), 1.6)
+        p.drawPolygon(QPolygonF([QPointF(4, 22), QPointF(14, 26), QPointF(28, 18), QPointF(18, 14)]))
+        p.setBrush(Qt.NoBrush)
+        if nome == "carga_area":
+            pen(QColor("#c62828"), 1.5)
+            for x, y in ((9, 4), (16, 2), (23, 4)):
+                p.drawLine(QPointF(x, y), QPointF(x, y + 12))
+                p.drawPolyline(QPolygonF([QPointF(x - 2, y + 9), QPointF(x, y + 12), QPointF(x + 2, y + 9)]))
+        else:
+            pen(cinza, 2.2)
+            p.drawLine(QPointF(4, 22), QPointF(4, 8))
+            p.drawLine(QPointF(28, 18), QPointF(28, 4))
+            p.drawLine(QPointF(14, 26), QPointF(14, 12))
     elif nome == "vento":                                 # rajadas batendo numa coluna
         pen(cinza, 2.4)
         p.drawLine(QPointF(26, 4), QPointF(26, 28))

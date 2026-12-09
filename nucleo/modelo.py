@@ -111,6 +111,8 @@ class Modelo:
     # GDL iguais entre dois nós no mesmo lugar (link de comprimento nulo que não prende tudo):
     # [(nó retido, nó vinculado, 6 bool nos eixos globais X Y Z RX RY RZ)]
     vinculos: list = field(default_factory=list)
+    cascas: list = field(default_factory=list)        # [{"nos": [4], "E", "nu", "t", "tipo", "area"}] (nucleo/areas.py)
+    restricoes_lin: list = field(default_factory=list)  # [(nós, equações)] diafragma / corpo rígido
 
     def no(self, i: int) -> No:
         return self.nos[i - 1]
