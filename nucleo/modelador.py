@@ -355,13 +355,45 @@ def material_padrao(m) -> str:
     return "A36" if "A36" in m.materiais else next(iter(m.materiais), "A36")
 
 
-def garantir_material(m, material: str) -> str:
-    """Põe no modelo um material da lista padrão (A36, A572Gr50…) se ainda não existir."""
+def garantir_material(m, material: str, props: dict | None = None) -> str:
+    """Põe o material no modelo se ainda não existir: props dados (diálogo Material), lista padrão (A36,
+    A572Gr50…) ou a biblioteca (nucleo.materiais)."""
     if material not in m.materiais:
-        if material not in MATERIAIS_PADRAO:
-            raise ValueError(f"material '{material}' não existe no modelo nem na lista padrão")
-        m.materiais[material] = dict(MATERIAIS_PADRAO[material])
+        if props is None and material in MATERIAIS_PADRAO:
+            props = dict(MATERIAIS_PADRAO[material])
+        if props is None:
+            from .materiais import procurar
+            mt = procurar(material)
+            if mt is not None and mt.estrutural:
+                props = mt.props()
+        if props is None:
+            raise ValueError(f"material '{material}' não existe no modelo nem na biblioteca")
+        m.materiais[material] = dict(props)
     return material
+
+
+def perfil_base(m, secao: str) -> str:
+    """Perfil de uma seção (W250X32.7-A572Gr50 → W250X32.7), também depois de reabrir o .$2k (sufixo = material)."""
+    sec = m.secoes.get(secao) or {}
+    if "Perfil" in sec:
+        return sec["Perfil"]
+    mat = sec.get("Material", "")
+    if mat and secao.endswith("-" + mat) and secao[:-len(mat) - 1]:
+        return secao[:-len(mat) - 1]
+    return secao
+
+
+def aplicar_material(m, barras, material: str, props: dict | None = None) -> dict:
+    """Troca o material das barras (Editar material do SW): cada barra vai para a seção "perfil + material".
+    Devolve {barra: seção nova}."""
+    garantir_material(m, material, props)
+    out = {}
+    for f in barras:
+        b = m.barras[f]
+        nova = secao_para(m, perfil_base(m, b["secao"]), material)
+        b["secao"] = nova
+        out[f] = nova
+    return out
 
 
 def secao_para(m, perfil: str, material: str | None = None) -> str:
@@ -384,6 +416,8 @@ def secao_para(m, perfil: str, material: str | None = None) -> str:
             m.secoes[nome]["SectionName"] = nome
         else:
             m.secoes[nome] = dict(base, SectionName=nome, Material=material)
+        if nome != perfil:
+            m.secoes[nome]["Perfil"] = perfil
     elif m.secoes[nome].get("Material") != material:
         raise ValueError(f"já existe a seção '{nome}' com outro material")
     return nome
@@ -488,13 +522,14 @@ def secao_para_sap(nm: str, s: dict) -> dict:
     perfis de catálogo → dimensões + modificadores de propriedade (AMod, I2Mod, I3Mod, JMod, WMod) que levam a
     análise do SAP2000 às propriedades tabeladas."""
     s = dict(s)
+    base = s.pop("Perfil", nm)                       # W250X32.7-A572Gr50 → perfil W250X32.7 (não vai para o arquivo)
     if _sim_txt(s.get("FromFile")):
         return s
-    cat = catalogo().get(nm)
+    cat = catalogo().get(base)
     if cat and str(cat.get("familia", "")).endswith("(AISC)"):
         lib = biblioteca_sap()
-        if nm in lib or not lib:
-            s.update(FromFile=True, SectInFile=nm, FileName=lib.get(nm, "AISC16M.xml"))
+        if base in lib or not lib:
+            s.update(FromFile=True, SectInFile=base, FileName=lib.get(base, "AISC16M.xml"))
             return s
     forma = {v: k for k, v in FORMAS.items()}.get(s.get("Shape"))
     if forma is None or not s.get("t3"):

@@ -227,6 +227,8 @@ class ArvoreEstudo(QTreeWidget):
             mn.addAction("Editar esboço neste plano", lambda: self.editar.emit(("plano", ch[1])))
         if ch[0] == "membro":
             mn.addAction("Editar membro estrutural…", lambda: self.editar.emit(ch))
+        if ch[0] in ("membro", "grupo_pecas"):                   # como o "Editar material" do SW
+            mn.addAction("Editar material…", lambda: self.acao.emit("material", ch))
         if ch[0] in ("grupo_pecas", "plano"):
             mn.addAction("Novo membro estrutural…", lambda: self.acao.emit("membro", None))
         if ch[0] in ("grupo_fix", "fixacao"):

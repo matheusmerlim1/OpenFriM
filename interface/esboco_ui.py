@@ -749,12 +749,18 @@ class PainelMembro(QWidget):
         f.addRow("Norma", self.cb_norma)
         f.addRow("Tipo", self.cb_tipo)
         f.addRow("Tamanho", self.cb_perfil)
-        self.cb_material = QComboBox()                         # aço do perfil (a seção leva o material, como no SAP)
-        self.cb_material.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
-        self.cb_material.setMinimumContentsLength(8)
-        self.cb_material.setToolTip("Material do perfil. O mesmo perfil em outro material vira a seção "
+        hm = QHBoxLayout()                                     # material: como no SW, abre o diálogo Material
+        self.lb_material = QLabel("A36")
+        self.lb_material.setWordWrap(True)
+        self.bt_material = QPushButton("Material…")
+        self.bt_material.setToolTip("Escolher o material do perfil na biblioteca (aços das normas e as bibliotecas "
+                                    "do SOLIDWORKS instalado). O mesmo perfil em outro material vira a seção "
                                     "<perfil>-<material>.")
-        f.addRow("Material", self.cb_material)
+        self.bt_material.clicked.connect(lambda: self.escolher_material())
+        hm.addWidget(self.lb_material, 1)
+        hm.addWidget(self.bt_material)
+        f.addRow("Material", hm)
+        self._material, self._mat_props, self._m = "A36", None, None
         self.lb_perfil = QLabel()
         self.lb_perfil.setWordWrap(True)
         self.lb_perfil.setStyleSheet("color: #9aa5ad; font-size: 8pt;")
@@ -802,22 +808,36 @@ class PainelMembro(QWidget):
 
     # ---- perfil em grupos --------------------------------------------------------------------------------------
     def carregar_materiais(self, m, atual: str | None = None):
-        """Materiais do modelo + os da lista padrão (A36, A572 Gr 50, A992, A53 Gr B, A500 Gr B), com o Fy."""
-        from nucleo.modelador import MATERIAIS_PADRAO, material_padrao
-        atual = atual or self.material() or material_padrao(m)
-        nomes = list(m.materiais) + [k for k in MATERIAIS_PADRAO if k not in m.materiais]
-        self.cb_material.blockSignals(True)
-        self.cb_material.clear()
-        for n in nomes:
-            d = m.materiais.get(n) or MATERIAIS_PADRAO.get(n, {})
-            fy = d.get("Fy")
-            self.cb_material.addItem(f"{n}  (Fy {fy:g} MPa)" if fy else n, n)
-        k = self.cb_material.findData(atual)
-        self.cb_material.setCurrentIndex(max(k, 0))
-        self.cb_material.blockSignals(False)
+        from nucleo.modelador import material_padrao
+        self._m = m
+        self.definir_material(atual or self._material or material_padrao(m))
+
+    def definir_material(self, nome: str, props: dict | None = None):
+        """Material do membro: nome no modelo (+ propriedades, se veio da biblioteca e ainda não está no modelo)."""
+        from nucleo.materiais import procurar
+        from nucleo.modelador import MATERIAIS_PADRAO
+        self._material, self._mat_props = nome, props
+        d = props or (self._m.materiais.get(nome) if self._m is not None else None) or MATERIAIS_PADRAO.get(nome)
+        if d is None:
+            mt = procurar(nome)
+            d = mt.props() if mt is not None and mt.estrutural else {}
+        fy = d.get("Fy")
+        self.lb_material.setText(f"<b>{nome}</b>" + (f"  (Fy {fy:g} MPa)" if fy else ""))
+        self.lb_material.setToolTip(d.get("origem", ""))
 
     def material(self) -> str | None:
-        return self.cb_material.currentData() if hasattr(self, "cb_material") else None
+        return self._material
+
+    def material_props(self) -> dict | None:
+        return self._mat_props
+
+    def escolher_material(self, escolher=None):
+        """Botão Material…: diálogo Material (biblioteca › classe › material); OK aplica ao membro."""
+        from interface.material_ui import escolher_material
+        mt = (escolher or escolher_material)(self, self._material, "Material do perfil")
+        if mt is not None:
+            self.definir_material(mt.nome_modelo, mt.props())
+        return mt
 
     def carregar_perfis(self, m, atual: str = ""):
         self.grupos = grupos_perfis(m)
@@ -867,10 +887,8 @@ class PainelMembro(QWidget):
         from nucleo.modelador import catalogo
         c = catalogo().get(nome)
         sec = getattr(self, "_sec_modelo", {}).get(nome)
-        if sec is not None and hasattr(self, "cb_material"):     # seção do modelo: mostra o material dela
-            k = self.cb_material.findData(sec.get("Material"))
-            if k >= 0:
-                self.cb_material.setCurrentIndex(k)
+        if sec is not None and sec.get("Material") and hasattr(self, "lb_material"):   # seção do modelo
+            self.definir_material(sec["Material"])
         if sec is None and c:
             from nucleo.modelador import secao_catalogo
             try:
@@ -2291,6 +2309,8 @@ class ControleEsboco(QObject):
         try:
             card, ang = self.pmb.seletor.cardinal, self.pmb.sp_ang.value()
             mat = self.pmb.material()
+            from nucleo.modelador import garantir_material
+            garantir_material(self.m, mat, self.pmb.material_props())
             r = S.membro_estrutural(self.m, self.sel, perfil, cardinal=card, ang=ang, material=mat) if self.sel                 else {"novas": [], "trocadas": []}
             if arcos:
                 r["novas"] = list(r["novas"]) + list(G.membro_arcos(self.m, arcos, perfil, cardinal=card, ang=ang,

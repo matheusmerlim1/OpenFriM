@@ -331,19 +331,35 @@ def test_perfil_3d_com_arestas_e_selecao_em_contraste(j, tmp_path):
 
 
 def test_membro_estrutural_com_material_escolhido(j):
-    """Pedido (09/dez): opção de escolher o material do perfil no Membro estrutural."""
+    """Pedido (09/dez): material como no SW — botão Material… abre a biblioteca, escolhe, OK."""
+    from nucleo import materiais as MT
     m = _portico(j)
     j.esb.abrir_membro("W250X32.7")
     pmb = j.esb.pmb
-    mats = [pmb.cb_material.itemData(i) for i in range(pmb.cb_material.count())]
-    assert {"A36", "A572Gr50", "A992Fy50"} <= set(mats) and pmb.material() == "A36"
-    assert "Fy 345 MPa" in pmb.cb_material.itemText(mats.index("A572Gr50"))
-    pmb.cb_material.setCurrentIndex(mats.index("A572Gr50"))
+    assert pmb.material() == "A36" and "Fy 250" in pmb.lb_material.text()
+    a572 = next(x for x in MT.PROPRIOS if x.nome == "ASTM A572 Gr 50")
+    vistos = []
+    assert pmb.escolher_material(lambda pai, atual, tit: (vistos.append(atual), a572)[1]) is a572
+    assert vistos == ["A36"] and pmb.material() == "A572Gr50" and "Fy 345" in pmb.lb_material.text()
     j.esb._membro_sel([0, 1, 2])
     r = j.esb.aplicar_membro()
     assert r["secao"] == "W250X32.7" and m.secoes["W250X32.7"]["Material"] == "A572Gr50"
-    assert {b["secao"] for b in m.barras.values()} == {"W250X32.7"}
-    # reabrindo com o perfil do modelo, o material dele aparece
-    j.esb.abrir_membro("W250X32.7")
+    j.esb.abrir_membro("W250X32.7")                                            # reabrindo: o material dele
     assert j.esb.pmb.material() == "A572Gr50"
     j.esb.fechar_membro()
+
+
+def test_editar_material_pela_arvore(j):
+    """Botão direito no membro › Editar material… → diálogo → OK troca o material das barras dele."""
+    from nucleo import materiais as MT
+    m = _portico(j)
+    S.membro_estrutural(m, [0, 1, 2], "W250X32.7")
+    j._modelo_mudou()
+    ch = next(j.arvore.topLevelItem(i).child(0).data(0, Qt.UserRole) for i in range(j.arvore.topLevelItemCount())
+              if j.arvore.topLevelItem(i).data(0, Qt.UserRole) == ("grupo_pecas",))
+    assert ch[0] == "membro"
+    s355 = next(x for x in MT.PROPRIOS if x.nome_modelo == "S355")
+    novas = j.editar_material(ch, escolher=lambda pai, atual, tit: s355 if atual == "A36" else None)
+    assert set(novas.values()) == {"W250X32.7-S355"} and m.materiais["S355"]["Fy"] == 355
+    assert {b["secao"] for b in m.barras.values()} == {"W250X32.7-S355"}
+    assert j.editar_material(("grupo_pecas",), escolher=lambda *a: None) is None   # Cancelar: nada muda

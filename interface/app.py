@@ -1737,9 +1737,40 @@ class Janela(QMainWindow):
                 return True
         return False
 
+    def editar_material(self, chave, escolher=None):
+        """Editar material (SW): diálogo Material para as barras do membro (ou de todos os membros); OK troca."""
+        from interface.material_ui import escolher_material
+        from nucleo import modelador as M
+        if not self.proj:
+            return None
+        m = self.proj.sap
+        if chave and chave[0] == "membro":
+            from nucleo.arvore_modelo import grupos_membros
+            barras = list(grupos_membros(m).get(tuple(chave[1:]), []))
+        else:
+            barras = list(m.barras)
+        if not barras:
+            return None
+        mats = {m.secoes.get(m.barras[f]["secao"], {}).get("Material") for f in barras}
+        atual = next(iter(mats)) if len(mats) == 1 else None
+        mt = (escolher or escolher_material)(self, atual, f"Editar material — {len(barras)} barra(s)")
+        if mt is None:
+            return None
+        novas = M.aplicar_material(m, barras, mt.nome_modelo, mt.props())
+        self.modificado = True
+        self.log(f"Material {mt.nome_modelo} ({mt.biblioteca} › {mt.nome}) em {len(barras)} barra(s): "
+                 + ", ".join(sorted(set(novas.values()))))
+        self.editor.recarregar()
+        self._modelo_mudou()
+        self.desenhar()
+        return novas
+
     def _arvore_acao(self, acao, p):
         if acao == "membro":
             self.esb.abrir_membro()
+            return
+        if acao == "material":
+            self.editar_material(p)
             return
         if acao in ("fixacao", "nodal", "dist"):
             self.abrir_pm(acao, p)
