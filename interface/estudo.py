@@ -114,6 +114,36 @@ class ArvoreEstudo(QTreeWidget):
             it.setIcon(0, self.style().standardIcon(icone))
         return it
 
+    def resultados(self, titulo: str | None, grupos: list, atual: str = "") -> QTreeWidgetItem | None:
+        """Pasta "Resultados" (como a do SOLIDWORKS Simulation): grupos = [(nome, [(texto, vista)])]; clique num item
+        = mostrar aquele resultado. titulo None = sem análise (a pasta some)."""
+        for k in range(self.topLevelItemCount()):
+            if self.topLevelItem(k).data(0, Qt.UserRole) == ("grupo_resultados",):
+                self.takeTopLevelItem(k)
+                break
+        if titulo is None:
+            return None
+        self._carregando = True
+        from PySide6.QtGui import QFont
+        from interface.esboco_ui import icone
+        raiz = self._item(self, titulo, ("grupo_resultados",))
+        raiz.setIcon(0, icone("res_tensao", 16))
+        raiz.setToolTip(0, "Clique num resultado para mostrá-lo na vista (o mesmo que a aba 5 Resultados)")
+        for nome, itens in grupos:
+            pai = raiz
+            if nome:
+                pai = self._item(raiz, nome, ("grupo_res", nome))
+            for texto, vista in itens:
+                it = self._item(pai, texto, ("resultado", vista))
+                if vista == atual:
+                    f = QFont(it.font(0))
+                    f.setBold(True)
+                    it.setFont(0, f)
+            pai.setExpanded(True)
+        raiz.setExpanded(True)
+        self._carregando = False
+        return raiz
+
     def carregar(self, m):
         self.m = m
         abertos = {it.data(0, Qt.UserRole) for it in self._todos() if it.isExpanded()}

@@ -497,6 +497,43 @@ class Janela(QMainWindow):
                   c("tabela", "Opções do gráfico", self.opcoes_grafico,
                     "Unidades, casas decimais, faixa e tamanho da legenda, escala da deformada (como o SOLIDWORKS "
                     "Simulation)")])
+        # 5) RESULTADOS (como a pasta Resultados do SOLIDWORKS Simulation): o que mostrar na vista
+        p = cm.aba("5 Resultados", "Escolher o resultado mostrado: deslocamentos, esforços, tensões, razão da norma")
+        self.cb_combo_res = QComboBox()
+        self.cb_combo_res.setToolTip("Combinação / caso cujo resultado aparece na vista")
+        self.cb_combo_res.setSizeAdjustPolicy(QComboBox.AdjustToContents)
+        self.cb_combo_res.setModel(self.cb_combo.model())      # mesma lista da aba 4 (sempre igual)
+        self.cb_combo.currentIndexChanged.connect(
+            lambda k: self.cb_combo_res.setCurrentIndex(k) if self.cb_combo_res.currentIndex() != k else None)
+        self.cb_combo_res.currentIndexChanged.connect(
+            lambda k: self.cb_combo.setCurrentIndex(k) if self.cb_combo.currentIndex() != k else None)
+        p.widget(self.cb_combo_res, "Combinação")
+        p.separador()
+        self.ac_res = {}
+
+        def res(chave, icone_, nome, vista, dica, variantes=()):
+            a = c(icone_, nome, lambda v=vista: self.mostrar_resultado(v), dica)
+            a.setCheckable(True)
+            self.ac_res[chave] = a
+            p.grande(a, [c(icone_, t, lambda v=v: self.mostrar_resultado(v), f"Mostrar: {v}") for t, v in variantes])
+        res("desloc", "res_desloc", "Deslocamentos", "Deformada", "Deformada colorida pelo deslocamento |δ| (mm)")
+        res("esforco", "res_esforco", "Esforços", "Esforço M3",
+            "Força normal, cortantes, torção e momentos nas barras (seta: escolher qual)",
+            [(t, f"Esforço {k}") for t, k in (("P — força normal", "P"), ("V2 — cortante", "V2"),
+                                               ("V3 — cortante", "V3"), ("T — torção", "T"),
+                                               ("M2 — momento (eixo 2)", "M2"), ("M3 — momento (eixo 3)", "M3"))])
+        res("tensao", "res_tensao", "Tensões", "Tensão de von Mises",
+            "Tensões nas barras (seta: normal, axial, flexão, von Mises)",
+            [(v, v) for v in TENSAO_VISTA])
+        res("razao", "norma", "Razão (norma)", "Razão (norma)", "Utilização de cada barra pela norma (rode Verificar norma)")
+        res("modelo", "tabela", "Sem resultado", "Modelo (seções)", "Volta a mostrar só o modelo")
+        p.separador()
+        p.coluna([c("tabela", "Filtro do resultado…", self.abrir_filtro,
+                    "Colorir só acima/abaixo de um valor ou numa região (o resto fica cinza), como no SOLIDWORKS"),
+                  c("tabela", "Opções do gráfico…", self.opcoes_grafico, "Unidades, casas decimais, legenda, escala"),
+                  c("tabela", "Dividir a tela", lambda: self.dividir_tela("1" if self.vista2 is not None else "h"),
+                    "Duas vistas do mesmo modelo, cada uma com o seu resultado (como no SAP2000)")])
+        p.grande(c("relatorio", "Relatório", lambda: self.relatorio(), "Word, SMath e PowerPoint da análise"))
         tr = QToolBar("CommandManager")
         tr.setObjectName("command_manager")
         tr.setMovable(False)
@@ -529,7 +566,9 @@ class Janela(QMainWindow):
         self.cb_modo = QComboBox()
         self.sl_passo = QSlider(Qt.Horizontal)
         self.lb_passo = QLabel("–")
-        f.addRow("Vista", self.cb_vista)
+        self.cb_vista.setToolTip("O que a vista mostra: modelo, cargas, deslocamentos, esforços (P, V, T, M), tensões, razão "
+                                 "— o mesmo que os botões da aba 5 Resultados")
+        f.addRow("Mostrar (resultado)", self.cb_vista)
         f.addRow(self.ck_valores)
         f.addRow(self.ck_rotulos)
         f.addRow(self.ck_apoios)
@@ -546,6 +585,7 @@ class Janela(QMainWindow):
         self.lb_info = QLabel("Arquivo › Novo modelo, ou abra um modelo .$2k do SAP2000.")
         self.lb_info.setWordWrap(True)
         f.addRow(self.lb_info)
+        self.cb_vista.currentTextChanged.connect(lambda _: self._resultado_mudou())
         from interface.filtro_resultado import PainelFiltro
         self.filtro = PainelFiltro(self.barras_realcadas)    # Iso Clipping / região, como no SW Simulation
         self.filtro.mudou.connect(self.desenhar)
@@ -854,6 +894,7 @@ class Janela(QMainWindow):
         self.destaque = None
         self.fechar_pm(redesenhar=False)
         self.arvore.carregar(proj.sap)
+        self._arvore_resultados()
         self._lim_camera = self._limites()
         self._lista_combos()
         self._info()
@@ -898,6 +939,7 @@ class Janela(QMainWindow):
     def _modelo_mudou(self):
         self.proj.atualizar()
         self.arvore.carregar(self.proj.sap)
+        self._arvore_resultados()
         self.aisc = {}
         self.modificado = True
         self._lista_combos()
@@ -992,7 +1034,68 @@ class Janela(QMainWindow):
         if len(rods) > 1:
             self.log(f"{len(boas)} de {len(rods)} combinação(ões) rodada(s) — troque a combinação na barra para ver "
                      "cada resultado")
+        if boas:
+            self._ir_para_resultados()
         self.desenhar()
+
+    # ---- escolher o resultado (aba 5 Resultados, pasta Resultados da árvore, lista Mostrar da Exibição) --------
+    CATEGORIA = {"Deformada": "desloc", "Razão (norma)": "razao", "Modelo (seções)": "modelo"}
+
+    def categoria(self, vista: str) -> str:
+        if vista.startswith("Esforço"):
+            return "esforco"
+        if vista in TENSAO_VISTA:
+            return "tensao"
+        return self.CATEGORIA.get(vista, "")
+
+    def mostrar_resultado(self, vista: str) -> None:
+        """Botões da aba 5 / pasta Resultados: troca o que a vista mostra (sem análise: avisa)."""
+        if not self.proj:
+            return
+        precisa = vista not in ("Modelo (seções)", "Razão (norma)")
+        if precisa and self.rodada() is None:
+            self.log("Sem resultado para esta combinação — rode a análise (aba 4, Rodar / F5).")
+            self.barra_estado("Rode a análise (F5) para ver deslocamentos, esforços e tensões", cor="#c62828")
+        self.cb_vista.setCurrentText(vista)
+        self._resultado_mudou()
+
+    def _resultado_mudou(self):
+        v = self.cb_vista.currentText()
+        cat = self.categoria(v)
+        for k, a in getattr(self, "ac_res", {}).items():
+            a.setChecked(k == cat)
+        self._arvore_resultados()
+
+    def _arvore_resultados(self):
+        if not self.proj or not hasattr(self, "arvore"):
+            return
+        combos = self.combos_rodados() if hasattr(self, "cb_analise") else []
+        if not combos:
+            self.arvore.resultados(None, [])
+            return
+        rod = self.rodada()
+        tit = f"Resultados — {self.cb_combo.currentText()}" + (f" ({ANALISES[rod.analise]})" if rod else " (sem análise)")
+        grupos = [("", [("Deslocamentos (deformada)", "Deformada")]),
+                  ("Esforços", [(v.replace("Esforço ", ""), v) for v in VISTAS if v.startswith("Esforço")]),
+                  ("Tensões", [(v.replace("Tensão de ", "").replace("Tensão ", "").capitalize(), v) for v in TENSAO_VISTA])]
+        if getattr(self, "aisc", None):
+            grupos.append(("", [("Razão (norma)", "Razão (norma)")]))
+        self.arvore.resultados(tit, grupos, self.cb_vista.currentText())
+
+    def _ir_para_resultados(self):
+        """Depois de rodar: aba 5 Resultados à vista e a dica de onde trocar o resultado."""
+        if getattr(self, "cm", None) is not None and "5 Resultados" in self.cm.paginas:
+            self.cm.mostrar("5 Resultados")
+        self._resultado_mudou()
+        self.log("Resultados: troque entre Deslocamentos, Esforços (P, V, T, M) e Tensões na aba 5 Resultados "
+                 "(ou na pasta Resultados da árvore).")
+
+    def abrir_filtro(self):
+        d = self._docks.get("Exibição")
+        if d is not None:
+            d.show()
+            d.raise_()
+        self.filtro.setChecked(True)
 
     def _rodou(self, rod, redesenhar: bool = True):
         txt = f"{rod.combo} — {ANALISES[rod.analise]}: {len(rod.passos)} passo(s), {rod.segundos:.1f} s"
@@ -1008,6 +1111,7 @@ class Janela(QMainWindow):
         vista = {"flamb": "Modo de flambagem", "inel2": "Deformada"}.get(rod.analise, "Deformada")
         self._rodada_mudou()
         self.cb_vista.setCurrentText(vista)
+        self._ir_para_resultados()
         self.desenhar()
 
     def verificar(self, escolher=None):
@@ -1081,6 +1185,7 @@ class Janela(QMainWindow):
         return self.proj.rodadas.get((self.cb_combo.currentText(), self.cb_analise.currentData()))
 
     def _rodada_mudou(self):
+        self._arvore_resultados()
         rod = self.rodada()
         self.cb_modo.blockSignals(True)
         self.cb_modo.clear()
@@ -2255,6 +2360,9 @@ class Janela(QMainWindow):
         if tipo in ("padrao", "grupo_nodal", "grupo_dist", "peso_proprio", "nodal", "dist"):
             self.cb_combo.setCurrentText(ch[1])
             self.cb_vista.setCurrentText("Cargas")
+        elif tipo == "resultado":
+            self.mostrar_resultado(ch[1])
+            return
         elif tipo == "combo":
             self.cb_combo.setCurrentText(ch[1])
             self.cb_vista.setCurrentText("Cargas")
@@ -2444,6 +2552,7 @@ class Janela(QMainWindow):
         elif acao == "so_este":
             self.arvore.ocultos = set(m.padroes) - {p}
             self.arvore.carregar(m)
+            self._arvore_resultados()
             self.cb_vista.setCurrentText("Cargas (todas)")
             self.desenhar()
             return
