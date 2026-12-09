@@ -301,7 +301,9 @@ class Janela(QMainWindow):
         self.ac_esboco.setToolTip("Editar esboço: escolha o plano, desenhe linhas e retângulos (S)")
         self.ac_esboco.setShortcut(QKeySequence("S"))
         self.ac_esboco.triggered.connect(lambda *_: self.esb.sair(True) if self.esb.ativo else self.esb.entrar())
-        for chave, nome, atalho in (("linha", "Linha", "L"), ("retangulo", "Retângulo", "R"),
+        for chave, nome, atalho in (("linha", "Linha", "L"), ("linha_centro", "Linha de centro", None),
+                                    ("retangulo", "Retângulo", "R"), ("circulo", "Círculo", None),
+                                    ("arco_3p", "Arco", None), ("aparar", "Aparar", "T"),
                                     ("selecionar", "Selecionar", None), ("cota", "Cota inteligente", "D")):
             a = tk.addAction(icone(chave), nome)
             if atalho:
@@ -1336,9 +1338,9 @@ class Janela(QMainWindow):
             if ev.key() == Qt.Key_Escape:
                 if self.esb.arrasto is not None:
                     self.esb.arrasto = None
-                elif self.esb.ini is not None:
+                elif self.esb.ini is not None or self.esb.pts or self.esb._cota_pend:
                     self.esb.fim_cadeia()
-                elif self.esb.sel:
+                elif self.esb.sel or self.esb.sel_ext:
                     self.esb.limpar_selecao()          # Esc tira a seleção (como no SOLIDWORKS)
                 elif self.esb.ferramenta != "selecionar":
                     self.esb.usar("selecionar")

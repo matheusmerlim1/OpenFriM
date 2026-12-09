@@ -232,12 +232,17 @@ def test_arrastar_ponto_e_esc_na_vista(janela):
     assert np.allclose(m.juntas[b], [0, 0, 3500])                       # o nó do pilar foi junto
     ls = m.esboco["linhas"]
     assert sum(np.allclose(ln[k], [0, 0, 3500]) for ln in ls for k in "ab") == 2   # pilar e viga ligados
-    # clique numa ponta sem arrastar = seleciona a linha
-    e.clique(*_tela(j, (4000, 0, 3000)))
-    e.soltar(*_tela(j, (4000, 0, 3000)))
+    # a viga foi desenhada horizontal → relação Horizontal automática: a outra ponta subiu junto
+    assert any(r["tipo"] == "horizontal" for r in m.esboco["relacoes"])
+    assert any(np.allclose(ln[k], [4000, 0, 3500]) for ln in ls for k in "ab")
+    # clique numa ponta sem arrastar = seleciona o PONTO (como no SOLIDWORKS); no meio da linha = a linha
+    e.clique(*_tela(j, (4000, 0, 3500)))
+    e.soltar(*_tela(j, (4000, 0, 3500)))
+    assert len(e.sel_ext) == 1 and e.sel_ext[0].endswith(".b") and e.sel == []
+    e.clique(*_tela(j, (2000, 0, 3500)))
     assert len(e.sel) == 1
     QApplication.sendEvent(j.vista.interactor, QKeyEvent(QEvent.KeyPress, Qt.Key_Escape, Qt.NoModifier))
-    assert e.sel == []
+    assert e.sel == [] and e.sel_ext == []
     e.sair(False)                                                      # ✗ devolve o nó
     assert np.allclose(m.juntas[b], [0, 0, 3000])
 

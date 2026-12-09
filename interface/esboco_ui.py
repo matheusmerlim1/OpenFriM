@@ -21,13 +21,26 @@ from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QCheckBox, QComb
                                QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QPushButton, QRadioButton,
                                QStyle, QToolButton, QVBoxLayout, QWidget)
 
+from interface.esboco_dialogos import (COR_ESTADO, DialogoCotaSel, DialogoDeslocar, DialogoPadraoCircular,
+                                       DialogoPadraoLinear, PainelRelacoes)
 from nucleo import esboco as S
+from nucleo import esboco_cliques as C
+from nucleo import esboco_geo as G
+from nucleo import esboco_rel as R
 
 COR_LINHA = "#1565c0"          # linha de esboço sem perfil (azul, como esboço sub-definido no SOLIDWORKS)
 COR_MEMBRO = "#37474f"         # linha que já é membro estrutural
 COR_SEL = "#ff6d00"            # selecionada
 COR_PREVIA = "#00897b"
-FERRAMENTAS = {"selecionar": "Selecionar", "linha": "Linha", "retangulo": "Retângulo", "cota": "Cota inteligente"}
+FERRAMENTAS = {"selecionar": "Selecionar", "linha": "Linha", "retangulo": "Retângulo", "cota": "Cota inteligente",
+               **{k: v[0] for k, v in C.FERRAMENTAS.items()}, "aparar": "Aparar entidades",
+               "estender": "Estender entidades"}
+# ações sobre a seleção (botões, não modos)
+ACOES = {"construcao": "Geometria de construção (liga/desliga nas selecionadas)", "deslocar": "Deslocar entidades…",
+         "espelhar": "Espelhar entidades (eixo = linha de centro selecionada)", "padrao_linear": "Padrão linear…",
+         "padrao_circular": "Padrão circular…", "converter": "Converter entidades (linhas/barras de outro plano → "
+                                                             "projetadas neste)"}
+LINHA_TIPO = ("linha", "linha_centro")            # ferramentas de linha encadeada
 
 
 # ---- ícones desenhados (no estilo dos ícones do SOLIDWORKS: traço simples, ponto nas extremidades) --------------
@@ -137,8 +150,116 @@ def icone(nome: str, tam: int = 32) -> QIcon:
         p.drawRect(QRectF(4, 6, 24, 20))
         p.setBrush(QColor("#90caf9"))
         p.drawRect(QRectF(19, 6, 9, 20))
+    else:
+        _icone_extra(nome, p, pen, ponto, azul, cinza, laranja)
     p.end()
     return QIcon(px)
+
+
+def _icone_extra(nome, p, pen, ponto, azul, cinza, laranja):
+    """Ícones das ferramentas novas (linha de centro, arcos, aparar, deslocar, espelhar, padrões…)."""
+    tracejado = Qt.DashDotLine
+    if nome == "linha_centro":
+        pen(azul, 2.0, tracejado)
+        p.drawLine(QPointF(5, 27), QPointF(27, 5))
+    elif nome == "linha_meio":
+        pen(azul, 2.4)
+        p.drawLine(QPointF(5, 27), QPointF(27, 5))
+        ponto(16, 16)
+    elif nome == "ret_centro":
+        pen(azul, 2.0)
+        p.drawRect(QRectF(5, 8, 22, 16))
+        pen(cinza, 1.0, Qt.DashLine)
+        p.drawLine(QPointF(5, 8), QPointF(27, 24))
+        p.drawLine(QPointF(27, 8), QPointF(5, 24))
+        ponto(16, 16)
+    elif nome == "ret_3p":
+        pen(azul, 2.0)
+        p.drawPolygon(QPolygonF([QPointF(4, 20), QPointF(18, 6), QPointF(28, 16), QPointF(14, 30)]))
+        for x, y in ((4, 20), (18, 6), (28, 16)):
+            ponto(x, y)
+    elif nome == "ponto":
+        ponto(16, 16)
+        pen(azul, 1.4)
+        p.drawLine(QPointF(16, 6), QPointF(16, 11))
+        p.drawLine(QPointF(16, 21), QPointF(16, 26))
+        p.drawLine(QPointF(6, 16), QPointF(11, 16))
+        p.drawLine(QPointF(21, 16), QPointF(26, 16))
+    elif nome == "circulo":
+        pen(azul, 2.2)
+        p.drawEllipse(QPointF(16, 16), 11, 11)
+        ponto(16, 16)
+    elif nome in ("arco_centro", "arco_3p", "arco_tangente"):
+        pen(azul, 2.2)
+        p.drawArc(QRectF(5, 7, 22, 22), 0 * 16, 180 * 16)
+        if nome == "arco_centro":
+            ponto(16, 18)
+            ponto(5, 18)
+            ponto(27, 18)
+        elif nome == "arco_3p":
+            for x, y in ((5, 18), (27, 18), (16, 7)):
+                ponto(x, y)
+        else:
+            pen(cinza, 2.0)
+            p.drawLine(QPointF(27, 18), QPointF(27, 30))
+            ponto(27, 18)
+    elif nome == "aparar":
+        pen(azul, 2.0)
+        p.drawLine(QPointF(4, 16), QPointF(28, 16))
+        p.drawLine(QPointF(10, 4), QPointF(10, 28))
+        pen(QColor("#c62828"), 2.2)
+        p.drawLine(QPointF(16, 10), QPointF(26, 22))
+        p.drawLine(QPointF(26, 10), QPointF(16, 22))
+    elif nome == "estender":
+        pen(azul, 2.0)
+        p.drawLine(QPointF(4, 16), QPointF(15, 16))
+        p.drawLine(QPointF(27, 4), QPointF(27, 28))
+        pen(laranja, 1.8, Qt.DashLine)
+        p.drawLine(QPointF(15, 16), QPointF(26, 16))
+    elif nome == "deslocar":
+        pen(azul, 2.0)
+        p.drawPolyline(QPolygonF([QPointF(4, 26), QPointF(4, 12), QPointF(20, 12)]))
+        pen(laranja, 2.0)
+        p.drawPolyline(QPolygonF([QPointF(10, 26), QPointF(10, 18), QPointF(20, 18)]))
+    elif nome == "espelhar":
+        pen(cinza, 1.6, tracejado)
+        p.drawLine(QPointF(16, 3), QPointF(16, 29))
+        pen(azul, 2.0)
+        p.drawPolyline(QPolygonF([QPointF(13, 8), QPointF(5, 14), QPointF(12, 24)]))
+        pen(laranja, 2.0)
+        p.drawPolyline(QPolygonF([QPointF(19, 8), QPointF(27, 14), QPointF(20, 24)]))
+    elif nome == "padrao_linear":
+        for k, x in enumerate((5, 14, 23)):
+            pen(azul if k == 0 else laranja, 2.0)
+            p.drawRect(QRectF(x, 12, 5, 8))
+    elif nome == "padrao_circular":
+        import math as _m
+        for k in range(6):
+            t = k * _m.pi / 3
+            pen(azul if k == 0 else laranja, 2.0)
+            p.drawEllipse(QPointF(16 + 10 * _m.cos(t), 16 + 10 * _m.sin(t)), 2.5, 2.5)
+        ponto(16, 16, cinza)
+    elif nome == "converter":
+        p.setBrush(QColor("#cfd8dc"))
+        pen(cinza, 1.2)
+        p.drawPolygon(QPolygonF([QPointF(6, 10), QPointF(18, 4), QPointF(28, 10), QPointF(16, 16)]))
+        p.setBrush(Qt.NoBrush)
+        pen(azul, 2.4)
+        p.drawLine(QPointF(6, 24), QPointF(26, 24))
+        pen(laranja, 1.4, Qt.DashLine)
+        p.drawLine(QPointF(16, 17), QPointF(16, 23))
+    elif nome == "construcao":
+        pen(laranja, 2.2, Qt.DashLine)
+        p.drawLine(QPointF(5, 27), QPointF(27, 5))
+    elif nome == "relacao":
+        pen(azul, 2.0)
+        p.drawLine(QPointF(4, 22), QPointF(20, 22))
+        f = p.font()
+        f.setPixelSize(13)
+        f.setBold(True)
+        p.setFont(f)
+        pen(laranja)
+        p.drawText(QRectF(14, 2, 18, 16), Qt.AlignCenter, "⊥")
 
 
 # ---- diálogos e painéis -------------------------------------------------------------------------------------------
@@ -332,21 +453,34 @@ class PainelEsboco(QWidget):
         gl.addWidget(self.bt_novo_plano, 0, 1)
         gl.addWidget(self.bt_normal, 0, 2)
         gl.setColumnStretch(0, 1)
-        hf = QHBoxLayout()
-        hf.setSpacing(2)
+        hf = QGridLayout()
+        hf.setSpacing(1)
         self.grupo_ferr = QButtonGroup(self)
         self.bt_ferr = {}
+        por_linha = 8
         for k, (chave, nome) in enumerate(FERRAMENTAS.items()):
             b = QToolButton()
-            b.setIcon(icone(chave, 26))
+            b.setIcon(icone(chave, 24))
             b.setToolTip(nome)
             b.setCheckable(True)
             b.setAutoRaise(True)
             self.grupo_ferr.addButton(b, k)
             self.bt_ferr[chave] = b
-            hf.addWidget(b)
-        hf.addStretch(1)
+            hf.addWidget(b, k // por_linha, k % por_linha)
+        n0 = len(FERRAMENTAS)
+        self.bt_acao = {}
+        for i, (chave, nome) in enumerate(ACOES.items()):
+            k = (n0 // por_linha + 1) * por_linha + i
+            b = QToolButton()
+            b.setIcon(icone(chave, 24))
+            b.setToolTip(nome)
+            b.setAutoRaise(True)
+            self.bt_acao[chave] = b
+            hf.addWidget(b, k // por_linha, k % por_linha)
         gl.addLayout(hf, 1, 0, 1, 3)
+        self.ck_construcao = QCheckBox("Para construção (o que for desenhado agora)")
+        self.ck_construcao.setToolTip("Como no SOLIDWORKS: geometria de construção é tracejada e não vira membro")
+        gl.addWidget(self.ck_construcao, 2, 0, 1, 3)
         v.addWidget(g)
 
         g, gl = _grupo("Valores exatos")
@@ -394,6 +528,11 @@ class PainelEsboco(QWidget):
         gl.addWidget(self.ck_pontos, 1, 0, 1, 2)
         gl.addWidget(self.ck_hv, 2, 0, 1, 2)
         v.addWidget(g)
+
+        g, gv = _grupo("Relações e cotas", QVBoxLayout)
+        self.rel = PainelRelacoes()
+        gv.addWidget(self.rel)
+        v.addWidget(g, 1)
 
         g, gv = _grupo("Linhas do esboço", QVBoxLayout)
         self.lista = QListWidget()
@@ -558,6 +697,24 @@ def grupos_perfis(m=None) -> dict:
 
 
 # ---- controle -------------------------------------------------------------------------------------------------------
+def _tracejar(a, b, centro=False, n: int = 24) -> list:
+    """Segmentos de uma linha tracejada (construção) ou traço-ponto (linha de centro)."""
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    out = []
+    padrao = (0.6, 0.15, 0.08, 0.17) if centro else (0.6, 0.4)      # frações de cada período: traço, vão, (ponto, vão)
+    t = 0.0
+    passo = 1.0 / n
+    while t < 1.0 - 1e-9:
+        s = t
+        for i, f in enumerate(padrao):
+            e = min(s + f * passo, 1.0)
+            if i % 2 == 0 and e > s:
+                out.append((a + (b - a) * s, a + (b - a) * e))
+            s = e
+        t += passo
+    return out
+
+
 def _txt_ponto(p):
     return "(" + ", ".join(f"{x:.0f}" for x in p) + ")"
 
@@ -584,6 +741,13 @@ class ControleEsboco(QObject):
         self.base3d = "XY"            # XY / XZ / YZ / livre
         self.ini3d = None             # último ponto (3D) da cadeia no esboço 3D
         self._snap3d = None           # ponto 3D existente onde o cursor grudou (pode estar fora do plano ativo)
+        self._snap_ref = None         # entidade onde o cursor grudou (meio/sobre a linha) → relação automática
+        self._ini_info = None         # (encaixe, ref) do 1º clique da linha
+        self.pts: list = []           # cliques já dados na ferramenta de vários cliques (círculo, arco, retângulos…)
+        self.tang = None              # (direção uv, ref) do Arco tangente
+        self.sel_ext: list[str] = []  # pontos/arcos selecionados (refs "L5.a", "P3", "A2", "A2.c", "O")
+        self._est = (None, None)      # (assinatura, estado) — cache do estado de definição
+        self._cota_pend: list[str] = []  # Cota inteligente: entidades já clicadas
         self.pe = PainelEsboco()
         self.pmb = PainelMembro()
         self.area_pe, self.area_pmb = rolagem(self.pe), rolagem(self.pmb)
@@ -604,6 +768,12 @@ class ControleEsboco(QObject):
                                         QMessageBox.information(self.j, "Cota inteligente",
                                                                 "Selecione uma linha (clique nela ou na lista)."))
         self.pe.lista.itemSelectionChanged.connect(self._lista_mudou)
+        self.pe.rel.relacao.connect(self.adicionar_relacao)
+        self.pe.rel.cotar.connect(self.cotar_selecao)
+        self.pe.rel.apagar.connect(self.apagar_relacao)
+        self.pe.rel.editar_cota.connect(self.editar_cota)
+        for chave, b in self.pe.bt_acao.items():
+            b.clicked.connect(lambda *_, c=chave: getattr(self, "acao_" + c)())
         self.pe.sp_grade.valueChanged.connect(lambda _: self.j.desenhar() if self.ativo else None)
         self.pmb.bt_todas.clicked.connect(lambda *_: self._membro_sel([k for k, ln in enumerate(self.linhas)
                                                                         if not ln["perfil"]]))
@@ -622,6 +792,7 @@ class ControleEsboco(QObject):
         para.append(copy.deepcopy(vars(self.m)))
         vars(self.m).update(de.pop())
         self.sel, self.ini, self.arrasto, self.cursor = [], None, None, None
+        self.sel_ext, self.pts, self._cota_pend = [], [], []
         if self.ativo:
             self._recarregar_planos(self.plano.nome if self.plano else None)
             self._lista()
@@ -723,6 +894,7 @@ class ControleEsboco(QObject):
             self.j.modificado = True
             self.j._titulo()
         self.ativo, self.ini, self.sel, self.cursor = False, None, [], None
+        self.sel_ext, self.pts, self.tang, self._cota_pend = [], [], None, []
         self._copia = None
         self.j.pilha.setCurrentIndex(0)
         self.j.canto.mostrar(None)
@@ -737,6 +909,9 @@ class ControleEsboco(QObject):
 
     def usar(self, ferramenta: str, redesenhar: bool = True, manter_cadeia: bool = False):
         self.ferramenta = ferramenta
+        self.pts, self.tang = [], None
+        if ferramenta != "cota":
+            self._cota_pend = []
         if not manter_cadeia:
             self.ini = self.ini3d = None
             if self.modo3d:
@@ -750,8 +925,12 @@ class ControleEsboco(QObject):
             "retangulo": "Retângulo: clique em dois cantos opostos (ou digite Δu/Δv a partir do início e Enter).",
             "selecionar": "Selecionar: clique nas linhas (clique de novo tira); duplo clique dá a cota. Del apaga; "
                           "Membro estrutural dá perfil às selecionadas.",
-            "cota": "Cota inteligente: clique numa linha e dê o comprimento e o ângulo (a partir do eixo u ou de "
-                    "outra linha). A ponta ligada a outras linhas fica parada; a outra anda e leva as linhas presas nela.",
+            "cota": "Cota inteligente: clique numa entidade e num lugar vazio (comprimento, raio) ou em duas entidades "
+                    "(distância entre pontos, entre linhas paralelas, ponto–linha, ângulo). Duplo clique numa linha: "
+                    "comprimento e ângulo.",
+            "aparar": "Aparar: clique no trecho que sai (entre cruzamentos). Trecho sem cruzamento é apagado.",
+            "estender": "Estender: clique perto da ponta da linha; ela vai até a próxima entidade.",
+            **{k: v[2] for k, v in C.FERRAMENTAS.items()},
         }[ferramenta]
         nome = (f"Esboço 3D, {self._txt_base()}" if self.modo3d else (self.plano.nome if self.plano else "–"))
         self.pe.lb_ajuda.setText(f"Plano: {nome}. {ajuda}")
@@ -886,6 +1065,7 @@ class ControleEsboco(QObject):
         """Clique/cursor (pixels) → (uv, relação "H"/"V"/"", encaixe "ponta"/"meio"/"nó"/"grade"/"")."""
         p = self.plano
         self._snap3d = None
+        self._snap_ref = None
         q_cursor = p.raio(*self._raio(x, y))
         if q_cursor is None and not self.modo3d:
             return None
@@ -898,30 +1078,39 @@ class ControleEsboco(QObject):
             cand = []
             if self.modo3d:                    # esboço 3D: gruda em pontas, meios e nós de qualquer plano
                 for ln in self.linhas:
-                    cand += [(ln["a"], "ponta"), (ln["b"], "ponta"), ((ln["a"] + ln["b"]) / 2, "meio")]
-                cand += [(c, "nó") for c in self.m.juntas.values()]
+                    cand += [(ln["a"], "ponta", None), (ln["b"], "ponta", None),
+                             ((ln["a"] + ln["b"]) / 2, "meio", f"L{ln['id']}")]
+                cand += [(c, "nó", None) for c in self.m.juntas.values()]
             for ln in no_pl:
-                cand += [(ln["a"], "ponta"), (ln["b"], "ponta"), ((ln["a"] + ln["b"]) / 2, "meio")]
+                cand += [(ln["a"], "ponta", None), (ln["b"], "ponta", None),
+                         ((ln["a"] + ln["b"]) / 2, "meio", f"L{ln['id']}")]
+            e = S.esboco_do_modelo(self.m)
+            arcos_pl = [o for o in e["arcos"] if abs(p.distancia(o["c"])) < 1]
+            for o in arcos_pl:                                      # arcos: centro e pontas
+                cand.append((o["c"], "centro", f"A{o['id']}"))
+                if not o.get("circulo"):
+                    cand += [(o["a"], "ponta", None), (o["b"], "ponta", None)]
+            cand += [(o["p"], "ponta", None) for o in e["pontos"] if abs(p.distancia(o["p"])) < 1]
             seg = [(p.para_2d(ln["a"]), p.para_2d(ln["b"])) for ln in no_pl[:300]]
             for i in range(len(seg)):
                 for k in range(i + 1, len(seg)):
                     q = S.intersecao_2d(*seg[i], *seg[k])
                     if q is not None:
-                        cand.append((p.para_3d(q), "interseção"))
+                        cand.append((p.para_3d(q), "interseção", None))
             if not self.modo3d:
-                cand += [(c, "nó") for c in self.m.juntas.values() if abs(p.distancia(c)) < 1]
+                cand += [(c, "nó", None) for c in self.m.juntas.values() if abs(p.distancia(c)) < 1]
             if ignorar is not None:                                   # arrastando: não gruda nele mesmo
-                cand = [(c, t) for c, t in cand if np.linalg.norm(np.asarray(c) - ignorar) > 0.5]
+                cand = [c for c in cand if np.linalg.norm(np.asarray(c[0]) - ignorar) > 0.5]
                 no_pl = [ln for ln in no_pl if np.linalg.norm(ln["a"] - ignorar) > 0.5
                          and np.linalg.norm(ln["b"] - ignorar) > 0.5]
-            prio = {"ponta": 0, "meio": 1, "interseção": 2, "nó": 3}
+            prio = {"ponta": 0, "meio": 1, "centro": 1, "interseção": 2, "nó": 3}
             if cand:
-                T = self._tela([c for c, _ in cand])
+                T = self._tela([c[0] for c in cand])
                 d = np.linalg.norm(T - np.array([x, y]), axis=1)
                 perto = [k for k in range(len(cand)) if d[k] < tol_px]
                 if perto:
                     k = min(perto, key=lambda i: (prio[cand[i][1]], d[i]))
-                    uv, enc = p.para_2d(cand[k][0]), cand[k][1]
+                    uv, enc, self._snap_ref = p.para_2d(cand[k][0]), cand[k][1], cand[k][2]
                     if self.modo3d:
                         self._snap3d = np.asarray(cand[k][0], float)
             if not enc and no_pl:                                    # "mais próximo": cai sobre a linha
@@ -935,6 +1124,7 @@ class ControleEsboco(QObject):
                     a2, b2 = p.para_2d(no_pl[k]["a"]), p.para_2d(no_pl[k]["b"])
                     uv = a2 + (b2 - a2) * float(np.clip((uv - a2) @ (b2 - a2) / ((b2 - a2) @ (b2 - a2)), 0, 1))
                     enc = "sobre a linha"
+                    self._snap_ref = f"L{no_pl[k]['id']}"
         if livre and not enc:
             return None                        # plano livre: só pontos existentes
         if q_cursor is None and not enc:
@@ -945,7 +1135,7 @@ class ControleEsboco(QObject):
             enc = "grade"
         rel = ""
         if self.ini is not None and self.pe.ck_hv.isChecked() and enc in ("grade", "") and \
-                self.ferramenta == "linha":
+                self.ferramenta in LINHA_TIPO:
             uv, rel = S.travar_hv(self.ini, uv)
         return np.asarray(uv, float), rel, enc
 
@@ -987,6 +1177,11 @@ class ControleEsboco(QObject):
             k = self.linha_na_tela(x, y)
             if k is not None:
                 self._membro_sel([i for i in self.sel if i != k] if k in self.sel else self.sel + [k])
+                return
+            ref = self.entidade_na_tela(x, y) if self.plano is not None else None
+            if ref and ref[0] == "A" and "." not in ref:                 # arco: membro curvo (trechos retos)
+                self.sel_ext = [r for r in self.sel_ext if r != ref] if ref in self.sel_ext else self.sel_ext + [ref]
+                self._membro_sel(self.sel)
             return
         if self.ferramenta == "selecionar":
             q = self.ponta_na_tela(x, y)
@@ -994,18 +1189,22 @@ class ControleEsboco(QObject):
                 self.marco()
                 self.arrasto = {"atual": q.copy(), "inicio": q.copy(), "xy": (x, y)}
                 return
-            k = self.linha_na_tela(x, y)
-            if k is not None:
-                self.selecionar([i for i in self.sel if i != k] if k in self.sel else self.sel + [k])
+            ref = self.entidade_na_tela(x, y)
+            if ref is not None:
+                self.alternar_ref(ref)
             return
         if self.ferramenta == "cota":
-            k = self.linha_na_tela(x, y)
-            if k is not None:
-                self.dialogo_cota(k)
-            return
+            return self._clique_cota(x, y)
+        if self.ferramenta in ("aparar", "estender"):
+            return self._aparar_estender(x, y)
         r = self.ponto(x, y)
         if r is None:
             return
+        if self.ferramenta in C.CLIQUES and self.ferramenta != "linha_centro":
+            return self._clique_multiplo(r)
+        self._ult = (r[1], r[2], self._snap_ref)
+        if self.ini is None and not self.modo3d:
+            self._ini_info = (r[2], self._snap_ref)
         self.colocar(r[0])
 
     def ponta_na_tela(self, x, y, tol_px: float = 9.0):
@@ -1013,6 +1212,10 @@ class ControleEsboco(QObject):
         p = self.plano
         pts = [ln[e] for ln in self.linhas for e in ("a", "b")
                if abs(p.distancia(ln["a"])) < 1 and abs(p.distancia(ln["b"])) < 1]
+        esb = S.esboco_do_modelo(self.m)
+        pts += [o["p"] for o in esb["pontos"] if abs(p.distancia(o["p"])) < 1]
+        pts += [o[k] for o in esb["arcos"] if abs(p.distancia(o["c"])) < 1
+                for k in (("c",) if o.get("circulo") else ("c", "a", "b"))]
         if not pts:
             return None
         d = np.linalg.norm(self._tela(pts) - np.array([x, y], float), axis=1)
@@ -1027,9 +1230,12 @@ class ControleEsboco(QObject):
         novo = self.plano.para_3d(r[0])
         if np.linalg.norm(novo - self.arrasto["atual"]) < 1e-6:
             return
-        res = S.mover_ponto(self.m, self.arrasto["atual"], novo)
+        try:
+            res = R.arrastar(self.m, self.arrasto["atual"], novo)   # respeita relações e cotas
+        except ValueError:
+            return                                                   # preso por relação/cota: não anda
         self.arrasto["atual"] = novo
-        if res["no"] is not None:
+        if res.get("no") is not None:
             self.arrasto["no"] = res["no"]
         self.cursor = r
         self.j.desenhar()
@@ -1042,9 +1248,9 @@ class ControleEsboco(QObject):
         if np.linalg.norm(a["atual"] - a["inicio"]) < 1e-6:
             if self.historico:
                 self.historico.pop()                                  # não mexeu: não conta para o Ctrl+Z
-            k = self.linha_na_tela(*a["xy"])
-            if k is not None:
-                self.selecionar([i for i in self.sel if i != k] if k in self.sel else self.sel + [k])
+            ref = self.entidade_na_tela(*a["xy"])                     # como no SOLIDWORKS: seleciona o ponto
+            if ref is not None:
+                self.alternar_ref(ref)
             return None
         self.j.modificado = True
         self.j.log(f"Ponto movido: {_txt_ponto(a['inicio'])} → {_txt_ponto(a['atual'])}"
@@ -1072,23 +1278,34 @@ class ControleEsboco(QObject):
             return None
         self.marco()
         novas = []
+        cons = self.pe.ck_construcao.isChecked()
+        auto = []
         if self.ferramenta == "retangulo":
             try:
-                for a, b in S.retangulo(self.plano, self.ini, uv):
-                    k = S.adicionar_linha(self.m, a, b, self.plano.nome)
-                    if k is not None:
-                        novas.append(k)
+                ls = G.retangulo_canto(self.m, self.plano, self.ini, uv, construcao=cons)
             except ValueError:
+                self.historico.pop()
                 return None
+            novas = [self.linhas.index(o) for o in ls]
             self.ini = None
         else:
-            k = S.adicionar_linha(self.m, self.plano.para_3d(self.ini), self.plano.para_3d(uv), self.plano.nome)
+            centro = self.ferramenta == "linha_centro"
+            k = S.adicionar_linha(self.m, self.plano.para_3d(self.ini), self.plano.para_3d(uv), self.plano.nome,
+                                  construcao=cons or centro, centro=centro)
             if k is not None:
                 novas.append(k)
+                ref = f"L{self.linhas[k]['id']}"
+                rel, enc, sref = getattr(self, "_ult", ("", "", None))
+                auto = C.relacoes_automaticas(enc, rel, "b", ref, sref)
+                if self._ini_info is not None:
+                    auto += [a for a in C.relacoes_automaticas(self._ini_info[0], "", "a", ref, self._ini_info[1])]
+            self._ini_info = None
+            self._ult = ("", "", None)
             self.ini = uv
         if novas:
+            self._relacoes_auto(auto)
             pontas = {tuple(self.linhas[k][e]) for k in novas for e in ("a", "b")}
-            lig = sum(S.ligar_ponto(self.m, q) for q in pontas)
+            lig = sum(S.ligar_ponto(self.m, q) for q in pontas if not self.linhas[novas[0]].get("construcao"))
             if lig:
                 self.j.log(f"Esboço: linha ligada no meio de {lig} outra(s) (a outra foi dividida no ponto).")
             self.j.modificado = True
@@ -1145,6 +1362,7 @@ class ControleEsboco(QObject):
 
     def fim_cadeia(self):
         self.ini = self.ini3d = None
+        self.pts, self.tang, self._cota_pend = [], None, []
         self.j.desenhar()
 
     def cotar(self, k: int, comprimento: float | None = None, angulo: float | None = None, ref: int | None = None):
@@ -1170,17 +1388,23 @@ class ControleEsboco(QObject):
         self.j.desenhar()
         return True
 
-    def selecionar(self, idx):
+    def selecionar(self, idx, ext: list[str] | None = None):
         self.sel = sorted(set(idx))
+        if ext is not None:
+            self.sel_ext = list(ext)
+        elif not idx:
+            self.sel_ext = []
         lst = self.pe.lista
         lst.blockSignals(True)
         for r in range(lst.count()):
             lst.item(r).setSelected(lst.item(r).data(Qt.UserRole) in self.sel)
         lst.blockSignals(False)
+        self._painel_rel()
         self.j.desenhar()
 
     def _lista_mudou(self):
         self.sel = sorted(it.data(Qt.UserRole) for it in self.pe.lista.selectedItems())
+        self._painel_rel()
         self.j.desenhar()
 
     def _lista(self):
@@ -1196,13 +1420,22 @@ class ControleEsboco(QObject):
             lst.addItem(it)
             it.setSelected(k in self.sel)
         lst.blockSignals(False)
+        self._painel_rel()
 
     def apagar_selecionadas(self):
-        if not self.sel:
+        ext = [x for x in self.sel_ext if x[0] in "AP" and "." not in x]
+        if not self.sel and not ext:
             return 0
         self.marco()
-        r = S.remover_linhas(self.m, self.sel, apagar_barras=True)
-        n = r["linhas"]
+        e = S.esboco_do_modelo(self.m)
+        for x in ext:
+            o = R.entidade(e, x)
+            if o is not None:
+                e["arcos" if x[0] == "A" else "pontos"].remove(o)
+        R.limpar_referencias(e)
+        self.sel_ext = []
+        r = S.remover_linhas(self.m, self.sel, apagar_barras=True) if self.sel else {"linhas": 0, "barras": []}
+        n = r["linhas"] + len(ext)
         self.j.log(f"Esboço: {n} linha(s) apagada(s)" + (f" e {len(r['barras'])} barra(s) do modelo"
                                                           if r["barras"] else ""))
         self.sel = []
@@ -1214,6 +1447,325 @@ class ControleEsboco(QObject):
         self._lista()
         self.j.desenhar()
         return n
+
+    # ---- entidades, relações e cotas (como o PropertyManager Adicionar relações do SOLIDWORKS) ----------------------
+    def _no_plano(self, *P) -> bool:
+        return self.plano is not None and all(abs(self.plano.distancia(q)) < 1 for q in P)
+
+    def entidade_na_tela(self, x, y, tol_px: float = 9.0) -> str | None:
+        """Ref da entidade sob o cursor: ponto (ponta de linha/arco, centro, ponto de esboço, origem) > linha > arco."""
+        e = S.esboco_do_modelo(self.m)
+        pts = [(np.zeros(3), "O")]
+        for ln in e["linhas"]:
+            if self._no_plano(ln["a"], ln["b"]):
+                pts += [(ln["a"], f"L{ln['id']}.a"), (ln["b"], f"L{ln['id']}.b")]
+        for o in e["arcos"]:
+            if self._no_plano(o["c"]):
+                pts.append((o["c"], f"A{o['id']}.c"))
+                if not o.get("circulo"):
+                    pts += [(o["a"], f"A{o['id']}.a"), (o["b"], f"A{o['id']}.b")]
+        pts += [(o["p"], f"P{o['id']}") for o in e["pontos"] if self._no_plano(o["p"])]
+        c = np.array([x, y], float)
+        d = np.linalg.norm(self._tela([q for q, _ in pts]) - c, axis=1)
+        k = int(np.argmin(d))
+        if d[k] < tol_px:
+            return pts[k][1]
+        k = self.linha_na_tela(x, y)
+        if k is not None:
+            return f"L{self.linhas[k]['id']}"
+        melhor = None
+        for o in e["arcos"]:
+            if not self._no_plano(o["c"]):
+                continue
+            T = self._tela(G.pontos_arco(o, 4.0))
+            A, B = T[:-1], T[1:]
+            V = B - A
+            t = np.clip(np.einsum("ij,ij->i", c - A, V) / np.maximum(np.einsum("ij,ij->i", V, V), 1e-12), 0, 1)
+            dd = float(np.min(np.linalg.norm(A + V * t[:, None] - c, axis=1)))
+            if dd < tol_px and (melhor is None or dd < melhor[0]):
+                melhor = (dd, f"A{o['id']}")
+        return melhor[1] if melhor else None
+
+    def alternar_ref(self, ref: str):
+        """Clique de seleção: liga/desliga a entidade (linhas em self.sel; pontos e arcos em self.sel_ext)."""
+        if ref[0] == "L" and "." not in ref:
+            k = next(i for i, ln in enumerate(self.linhas) if f"L{ln['id']}" == ref)
+            self.selecionar([i for i in self.sel if i != k] if k in self.sel else self.sel + [k], self.sel_ext)
+        else:
+            ext = [x for x in self.sel_ext if x != ref] if ref in self.sel_ext else self.sel_ext + [ref]
+            self.selecionar(self.sel, ext)
+
+    def refs_sel(self) -> list[str]:
+        """Seleção em refs, na ordem que as relações esperam: pontos, linhas, arcos."""
+        pts = [x for x in self.sel_ext if "." in x or x[0] in "PO"]
+        arcos = [x for x in self.sel_ext if x[0] == "A" and "." not in x]
+        return pts + [f"L{self.linhas[k]['id']}" for k in self.sel if k < len(self.linhas)] + arcos
+
+    def estado(self):
+        """Estado de definição (cache: só recalcula quando o esboço muda)."""
+        e = S.esboco_do_modelo(self.m)
+        if not (e["linhas"] or e["arcos"] or e["pontos"]):
+            return None
+        P = [ln[k] for ln in e["linhas"] for k in "ab"] + [o[k] for o in e["arcos"] for k in "cab"] + \
+            [o["p"] for o in e["pontos"]]
+        ass = (len(e["linhas"]), len(e["arcos"]), len(e["pontos"]), len(e["relacoes"]), len(e["cotas"]),
+               round(float(np.sum(np.abs(P))), 4), len(self.m.juntas),
+               tuple(bool(ln.get("perfil")) for ln in e["linhas"]))
+        if self._est[0] != ass:
+            try:
+                self._est = (ass, R.estado(self.m))
+            except Exception:                                       # nunca derruba o desenho
+                self._est = (ass, None)
+        return self._est[1]
+
+    def _painel_rel(self):
+        if not self.j.proj:
+            return
+        refs = self.refs_sel()
+        try:
+            tipos = R.relacoes_possiveis(self.m, refs)
+        except Exception:
+            tipos = []
+        self.pe.rel.mostrar_possiveis(tipos, refs)
+        self.pe.rel.carregar(S.esboco_do_modelo(self.m))
+        self.pe.rel.mostrar_estado(self.estado())
+
+    def _aviso(self, titulo, msg):
+        """Mensagem sem janela modal (não trava o desenho nem os testes): vai para o log e para o painel."""
+        self.j.log(f"{titulo}: {msg}")
+        self.pe.rel.lb_sel.setText(f"⚠ {titulo}: {msg}")
+
+    def _depois_de_mudar(self, texto: str | None = None):
+        self.j.modificado = True
+        if texto:
+            self.j.log(texto)
+        self._lista()
+        self.j.desenhar()
+
+    def _base_pl(self):
+        p = self.plano
+        return None if (p is None or self.modo3d) else (p.origem, p.u, p.v)
+
+    def _relacoes_auto(self, auto):
+        """Relações que o SOLIDWORKS põe sozinho ao desenhar (H/V, ponto médio, coincidente). Redundante/conflito:
+        simplesmente não entra. Encaixe que virou ponta (linha dividida) não precisa de relação."""
+        e = S.esboco_do_modelo(self.m)
+        for tipo, refs in auto:
+            alvo = R.entidade(e, refs[-1])
+            if tipo in ("ponto_medio", "coincidente") and alvo is not None and refs[-1][0] == "L":
+                q = R.coord(e, refs[0])
+                if min(np.linalg.norm(q - alvo["a"]), np.linalg.norm(q - alvo["b"])) <= R.TOL:
+                    continue
+            try:
+                R.adicionar_relacao(self.m, tipo, refs)
+            except ValueError:
+                pass
+
+    def adicionar_relacao(self, tipo: str):
+        refs = self.refs_sel()
+        self.marco()
+        try:
+            R.adicionar_relacao(self.m, tipo, refs)
+        except ValueError as ex:
+            self.historico.pop()
+            self._aviso(R.RELACOES.get(tipo, tipo), str(ex))
+            return False
+        self._depois_de_mudar(f"Relação {R.RELACOES[tipo]}: {', '.join(refs)}")
+        return True
+
+    def apagar_relacao(self):
+        x = self.pe.rel.escolhido()
+        if x is None:
+            return False
+        self.marco()
+        (R.remover_relacao if x[0] == "rel" else R.remover_cota)(self.m, x[1])
+        self._depois_de_mudar("Relação/cota apagada.")
+        return True
+
+    def editar_cota(self, k: int, valor: float | None = None):
+        c = S.esboco_do_modelo(self.m)["cotas"][k]
+        if valor is None:
+            valor, ok = QInputDialog.getDouble(self.j, "Cota", R.descricao_cota(c), c["valor"], -1e7, 1e7, 2)
+            if not ok:
+                return False
+        return self._cotar(c["tipo"], c["refs"], valor, c.get("base"))
+
+    def _cotar(self, tipo, refs, valor, base=None):
+        base = base if base is not None else self._base_pl()
+        self.marco()
+        try:
+            alvo = R.alvo_angulo(self.m, refs, valor, base) if tipo == "angulo" else None
+            R.adicionar_cota(self.m, tipo, refs, valor, base=base, alvo=alvo)
+        except ValueError as ex:
+            self.historico.pop()
+            self._aviso("Cota", str(ex))
+            return False
+        self._depois_de_mudar(f"Cota: {R.COTAS[tipo]} {', '.join(refs)} = {valor:g}")
+        return True
+
+    def cotar_selecao(self, refs: list[str] | None = None, tipo: str | None = None, valor: float | None = None):
+        """Cota inteligente de 1 ou 2 entidades. Linha sozinha: diálogo de comprimento e ângulo."""
+        refs = self.refs_sel() if refs is None else refs
+        if not 1 <= len(refs) <= 2:
+            self._aviso("Cota inteligente", "selecione 1 ou 2 entidades")
+            return False
+        if len(refs) == 1 and refs[0][0] == "L" and "." not in refs[0] and tipo is None:
+            k = next(i for i, ln in enumerate(self.linhas) if f"L{ln['id']}" == refs[0])
+            return self.dialogo_cota(k)
+        if not R.cotas_possiveis(self.m, refs):
+            self._aviso("Cota inteligente", f"não há cota entre {', '.join(refs)}")
+            return False
+        if tipo is None or valor is None:
+            d = DialogoCotaSel(self.j, self.m, refs, self._base_pl())
+            if d.exec() != QDialog.Accepted:
+                return False
+            tipo, valor = d.tipo(), d.valor()
+        return self._cotar(tipo, refs, valor)
+
+    def _clique_cota(self, x, y):
+        """Cota inteligente: 1ª entidade; 2ª entidade (cota entre as duas) ou lugar vazio (cota só da 1ª)."""
+        ref = self.entidade_na_tela(x, y)
+        if ref is None:
+            if self._cota_pend:
+                refs, self._cota_pend = self._cota_pend, []
+                return self.cotar_selecao(refs)
+            return None
+        if self._cota_pend and ref == self._cota_pend[0]:
+            refs, self._cota_pend = self._cota_pend, []
+            return self.cotar_selecao(refs)
+        self._cota_pend.append(ref)
+        if len(self._cota_pend) == 2:
+            refs, self._cota_pend = self._cota_pend, []
+            pts = [r for r in refs if "." in r or r[0] in "PO"]
+            return self.cotar_selecao(pts + [r for r in refs if r not in pts])
+        self.pe.rel.lb_sel.setText(f"Cota: {ref} — clique noutra entidade (cota entre as duas) ou num lugar vazio")
+        self.j.desenhar()
+        return None
+
+    def _clique_multiplo(self, r):
+        """Ferramentas de vários cliques (retângulos, círculo, arcos, ponto, linha pelo meio)."""
+        uv = r[0]
+        if self.modo3d:
+            self._aviso(FERRAMENTAS[self.ferramenta], "use um plano (no esboço 3D só Linha e Retângulo)")
+            return None
+        if self.ferramenta == "arco_tangente" and not self.pts:
+            self.tang = C.tangente_em(self.m, self.plano, uv)
+            if self.tang is None:
+                self._aviso("Arco tangente", "comece na ponta de uma linha ou de um arco")
+                return None
+        self.pts.append(np.asarray(uv, float))
+        if len(self.pts) < C.CLIQUES[self.ferramenta]:
+            self.j.desenhar()
+            return None
+        pts, self.pts = self.pts, []
+        self.marco()
+        try:
+            novas = C.criar(self.m, self.plano, self.ferramenta, pts, self.pe.ck_construcao.isChecked(), self.tang)
+        except ValueError as ex:
+            self.historico.pop()
+            self._aviso(FERRAMENTAS[self.ferramenta], str(ex))
+            return None
+        self.tang = None
+        self._depois_de_mudar(f"{FERRAMENTAS[self.ferramenta]}: {', '.join(novas)}")
+        return novas
+
+    def _aparar_estender(self, x, y):
+        ref = self.entidade_na_tela(x, y)
+        q = self.plano.raio(*self._raio(x, y)) if self.plano is not None else None
+        if ref is None or q is None or ref == "O" or ref[0] == "P":
+            return None
+        ref = ref.split(".")[0]
+        self.marco()
+        try:
+            if self.ferramenta == "aparar":
+                txt = G.aparar(self.m, self.plano, ref, q)
+            else:
+                txt = "estendida" if G.estender(self.m, self.plano, ref, q) else ""
+        except ValueError as ex:
+            self.historico.pop()
+            self._aviso(FERRAMENTAS[self.ferramenta], str(ex))
+            return None
+        if not txt:
+            self.historico.pop()
+            self._aviso("Estender", "não há entidade na direção da linha")
+            return None
+        self.sel, self.sel_ext = [], []
+        self._depois_de_mudar(f"{FERRAMENTAS[self.ferramenta]}: {ref} {txt}")
+        return txt
+
+    # ---- ações sobre a seleção ----------------------------------------------------------------------------------
+    def _refs_entidades(self):
+        return [r for r in self.refs_sel() if "." not in r and r[0] in "LA"]
+
+    def _acao(self, nome, f):
+        self.marco()
+        try:
+            novas = f()
+        except ValueError as ex:
+            self.historico.pop()
+            self._aviso(nome, str(ex))
+            return None
+        self.sel, self.sel_ext = [], []
+        self._depois_de_mudar(f"{nome}: {len(novas) if isinstance(novas, list) else novas} entidade(s)")
+        return novas
+
+    def acao_construcao(self):
+        refs = self._refs_entidades()
+        if not refs:
+            return self._aviso("Construção", "selecione linhas ou arcos")
+        return self._acao("Construção", lambda: G.alternar_construcao(self.m, refs))
+
+    def acao_deslocar(self, valores: dict | None = None):
+        refs = self._refs_entidades()
+        if not refs:
+            return self._aviso("Deslocar", "selecione as linhas/arcos (contorno)")
+        if valores is None:
+            d = DialogoDeslocar(self.j, len(refs))
+            if d.exec() != QDialog.Accepted:
+                return None
+            valores = d.valores()
+        return self._acao("Deslocar", lambda: G.deslocar(self.m, self.plano, refs, **valores))
+
+    def acao_espelhar(self, eixo: str | None = None):
+        refs = self._refs_entidades()
+        if eixo is None:
+            centros = [r for r in refs if r[0] == "L" and R.entidade(S.esboco_do_modelo(self.m), r).get("centro")]
+            eixo = centros[0] if len(centros) == 1 else (refs[-1] if refs and refs[-1][0] == "L" and not centros
+                                                          else None)
+        if eixo is None or len([r for r in refs if r != eixo]) == 0:
+            return self._aviso("Espelhar", "selecione as entidades e UMA linha de centro (o eixo)")
+        return self._acao("Espelhar", lambda: G.espelhar(self.m, self.plano, [r for r in refs if r != eixo], eixo))
+
+    def acao_padrao_linear(self, valores: dict | None = None):
+        refs = self._refs_entidades()
+        if not refs:
+            return self._aviso("Padrão linear", "selecione as entidades")
+        if valores is None:
+            d = DialogoPadraoLinear(self.j, len(refs))
+            if d.exec() != QDialog.Accepted:
+                return None
+            valores = d.valores()
+        return self._acao("Padrão linear", lambda: G.padrao_linear(self.m, self.plano, refs, **valores))
+
+    def acao_padrao_circular(self, valores: dict | None = None):
+        refs = self._refs_entidades()
+        if not refs:
+            return self._aviso("Padrão circular", "selecione as entidades (e, se quiser, um ponto = centro)")
+        if valores is None:
+            pts = [r for r in self.refs_sel() if "." in r or r[0] in "PO"]
+            c = self.plano.para_2d(R.coord(S.esboco_do_modelo(self.m), pts[0])) if pts else (0.0, 0.0)
+            d = DialogoPadraoCircular(self.j, len(refs), c)
+            if d.exec() != QDialog.Accepted:
+                return None
+            valores = d.valores()
+        return self._acao("Padrão circular", lambda: G.padrao_circular(self.m, self.plano, refs, **valores))
+
+    def acao_converter(self):
+        fora = [k for k in self.sel if not self._no_plano(self.linhas[k]["a"], self.linhas[k]["b"])]
+        if not fora:
+            return self._aviso("Converter entidades", "selecione linhas/barras de OUTRO plano (vista 3D) para "
+                                                       "projetar neste plano")
+        return self._acao("Converter entidades", lambda: G.converter_entidades(self.m, self.plano, linhas=fora))
 
     # ---- membro estrutural ---------------------------------------------------------------------------------------
     def abrir_membro(self, perfil: str | None = None):
@@ -1246,19 +1798,28 @@ class ControleEsboco(QObject):
         for k in self.sel:
             ln = self.linhas[k]
             lst.addItem(f"L{k + 1}  {np.linalg.norm(ln['b'] - ln['a']):.0f} mm  {ln['perfil'] or '(sem perfil)'}")
+        for ref in self.sel_ext:
+            if ref[0] == "A" and "." not in ref:
+                lst.addItem(f"{ref}  arco (vira barras retas de até 10°)")
         self.j.desenhar()
 
     def aplicar_membro(self):
-        if not self.sel:
+        esb = S.esboco_do_modelo(self.m)
+        arcos = [k for k, o in enumerate(esb["arcos"]) if f"A{o['id']}" in self.sel_ext]
+        if not self.sel and not arcos:
             QMessageBox.information(self.j, "Membro estrutural", "Clique nas linhas do esboço que viram barra.")
             return None
         perfil = self.pmb.cb_perfil.currentText().strip()
         self.marco()
         try:
-            r = S.membro_estrutural(self.m, self.sel, perfil)
+            r = S.membro_estrutural(self.m, self.sel, perfil) if self.sel else {"novas": [], "trocadas": []}
+            if arcos:
+                r["novas"] = list(r["novas"]) + list(G.membro_arcos(self.m, arcos, perfil))
         except ValueError as e:
+            self.historico.pop()
             QMessageBox.warning(self.j, "Membro estrutural", str(e))
             return None
+        self.sel_ext = []
         self.j.log(f"Membro estrutural {perfil}: {len(self.sel)} linha(s) → {len(r['novas'])} barra(s) nova(s), "
                    f"{len(r['trocadas'])} trocada(s) de perfil.")
         self.fechar_membro(redesenhar=False)
@@ -1271,7 +1832,7 @@ class ControleEsboco(QObject):
         if self.membro:
             self.j.esconder_direita(False, getattr(self, "_docs_direita_membro", None))
             self.j.modo_tela_cheia_esboco(False)
-        self.membro, self.sel = False, []
+        self.membro, self.sel, self.sel_ext = False, [], []
         self.j.pilha.setCurrentIndex(0)
         self.j.canto.mostrar(None)
         if redesenhar:
@@ -1301,15 +1862,32 @@ class ControleEsboco(QObject):
                         color="#d32f2f", line_width=3, pickable=False)
             pl.add_mesh(pv.line_segments_from_points(np.array([p.origem, p.para_3d((0, tam))]) + atras),
                         color="#388e3c", line_width=3, pickable=False)
+        st = self.estado() if self.ativo else None
+        esb = S.esboco_do_modelo(self.m)
         if ls:
-            sem = [k for k, ln in enumerate(ls) if not ln["perfil"]]
+            cons = [k for k, ln in enumerate(ls) if ln.get("construcao") and not ln["perfil"]]
+            sem = [k for k, ln in enumerate(ls) if not ln["perfil"] and not ln.get("construcao")]
             com = [k for k, ln in enumerate(ls) if ln["perfil"]]
-            for idx, cor, w in ((sem, COR_LINHA, 3), (com if (self.ativo or self.membro) else [], COR_MEMBRO, 2),
-                                (self.sel, COR_SEL, 7)):
+            grupos = []
+            if st is not None:                             # cores do SOLIDWORKS: azul sub, preto definido, vermelho conflito
+                for chave in ("sub", "def", "conf"):
+                    grupos.append(([k for k in sem if st["linhas"].get(k, "sub") == chave], COR_ESTADO[chave], 3))
+            else:
+                grupos.append((sem, COR_LINHA, 3))
+            grupos += [(com if (self.ativo or self.membro) else [], COR_MEMBRO, 2)]
+            for idx, cor, w in grupos + [(self.sel, COR_SEL, 7)]:
                 idx = [k for k in idx if k < len(ls)]
                 if idx:
                     P = np.array([[ls[k]["a"], ls[k]["b"]] for k in idx]).reshape(-1, 3)
                     pl.add_mesh(pv.line_segments_from_points(P), color=cor, line_width=w, pickable=False)
+            if cons and (self.ativo or self.membro):       # construção tracejada; linha de centro traço-ponto
+                P = []
+                for k in cons:
+                    P += _tracejar(ls[k]["a"], ls[k]["b"], ls[k].get("centro"))
+                if P:
+                    pl.add_mesh(pv.line_segments_from_points(np.array(P).reshape(-1, 3)), color="#78909c",
+                                line_width=2, pickable=False)
+        self._desenhar_arcos_pontos(pl, esb, st)
         if p is None:
             if self.membro:
                 pl.add_text(f"Membro estrutural ({self.pmb.cb_perfil.currentText()}): {len(self.sel)} linha(s) — "
@@ -1333,19 +1911,79 @@ class ControleEsboco(QObject):
                                                                    else f"  {ang:.1f}°"))
             pl.add_point_labels(np.array(rot_pts), txt, font_size=fs, text_color=COR_LINHA, shape_opacity=0.0,
                                 show_points=False, always_visible=True, pickable=False, justification_horizontal="center")
-        if self.ini is not None:
-            pl.add_mesh(pv.PolyData(np.array([p.para_3d(self.ini)])), color=COR_PREVIA, point_size=12,
+        if self.ini is not None or self.pts:
+            Q = [p.para_3d(q) for q in ([self.ini] if self.ini is not None else []) + list(self.pts)]
+            pl.add_mesh(pv.PolyData(np.array(Q)), color=COR_PREVIA, point_size=12,
                         render_points_as_spheres=True, pickable=False)
-        pl.add_text(f"Esboço — {p.nome} · {FERRAMENTAS[self.ferramenta]}  (eixo u: vermelho; eixo v: verde)",
-                    position="lower_left", font_size=fs, color="#0d47a1")
+        self._desenhar_relacoes_cotas(pl, esb, fs, tam_pl)
+        txt_est = f"  ·  {st['texto']}" if st is not None else ""
+        pl.add_text(f"Esboço — {p.nome} · {FERRAMENTAS[self.ferramenta]}{txt_est}  (eixo u: vermelho; eixo v: verde)",
+                    position="lower_left", font_size=fs,
+                    color=COR_ESTADO["conf"] if st is not None and st["conflitos"] else "#0d47a1")
         self._previa(pl)
+
+    def _desenhar_arcos_pontos(self, pl, esb, st):
+        """Arcos/círculos (cor do estado; construção tracejada) e pontos de esboço."""
+        sel_arcos = {x for x in self.sel_ext if x[0] == "A" and "." not in x}
+        for k, o in enumerate(esb["arcos"]):
+            Pa = G.pontos_arco(o, 4.0)
+            ref = f"A{o['id']}"
+            if ref in sel_arcos:
+                cor, w = COR_SEL, 6
+            elif o.get("perfil"):
+                cor, w = COR_MEMBRO, 2
+            elif o.get("construcao"):
+                cor, w = "#78909c", 2
+            else:
+                cor, w = (COR_ESTADO[st["arcos"].get(k, "sub")] if st is not None else COR_LINHA), 3
+            if o.get("construcao") and ref not in sel_arcos:
+                segs = [(Pa[i], Pa[i + 1]) for i in range(0, len(Pa) - 1, 2)]
+            else:
+                segs = [(Pa[i], Pa[i + 1]) for i in range(len(Pa) - 1)]
+            if segs:
+                pl.add_mesh(pv.line_segments_from_points(np.array(segs).reshape(-1, 3)), color=cor, line_width=w,
+                            pickable=False)
+        if (self.ativo or self.membro) and esb["pontos"]:
+            cores = [COR_ESTADO[st["pontos"].get(k, "sub")] if st is not None else COR_LINHA
+                     for k in range(len(esb["pontos"]))]
+            for cor in set(cores):
+                Q = np.array([o["p"] for o, c in zip(esb["pontos"], cores) if c == cor])
+                pl.add_mesh(pv.PolyData(Q), color=cor, point_size=9, render_points_as_spheres=True, pickable=False)
+        if self.ativo:
+            e = esb
+            Q = [R.coord(e, x) for x in self.sel_ext + self._cota_pend if "." in x or x[0] in "PO"]
+            if Q:
+                pl.add_mesh(pv.PolyData(np.array(Q)), color=COR_SEL, point_size=14, render_points_as_spheres=True,
+                            pickable=False)
+
+    def _desenhar_relacoes_cotas(self, pl, esb, fs, tam_pl):
+        """Glifos das relações (ao lado da entidade) e cotas de comando (valor em caixa), como no SOLIDWORKS."""
+        p = self.plano
+        gl = R.glifos(self.m)
+        if gl:
+            desl = p.v * 0.012 * tam_pl + p.u * 0.012 * tam_pl
+            pl.add_point_labels(np.array([q + desl for q, _ in gl]), [t for _, t in gl], font_size=max(8, fs - 1),
+                                text_color="#2e7d32", shape_color="#e8f5e9", shape_opacity=0.8, show_points=False,
+                                always_visible=True, pickable=False)
+        cs = esb.get("cotas", [])
+        if cs:
+            pos, txt = [], []
+            for c in cs:
+                P = [R.coord(esb, r + (".m" if r[0] == "L" and "." not in r else ".c" if r[0] == "A" and "." not in r
+                                       else "")) for r in c["refs"]]
+                pos.append(np.mean(P, axis=0) - p.v * 0.03 * tam_pl)
+                un = "°" if c["tipo"] in ("angulo", "angulo_eixo") else ""
+                pre = "R" if c["tipo"] == "raio" else "Ø" if c["tipo"] == "diametro" else ""
+                txt.append(f"{pre}{c['valor']:g}{un}")
+            pl.add_point_labels(np.array(pos), txt, font_size=fs, text_color="#000000", shape_color="#fff8e1",
+                                shape_opacity=0.9, show_points=False, always_visible=True, pickable=False, bold=True)
 
     def mover(self, x, y):
         """Movimento do mouse: linha/retângulo "elástico" até o cursor, com comprimento e H/V."""
         if self.ativo and self.arrasto:
             self.arrastar(x, y)
             return
-        if not self.ativo or self.ferramenta not in ("linha", "retangulo"):
+        if not self.ativo or self.ferramenta not in ("linha", "retangulo", *C.CLIQUES):
             return
         r = self.ponto(x, y)
         if r is None:
@@ -1363,10 +2001,19 @@ class ControleEsboco(QObject):
         p = self.plano
         uv, rel, enc = self.cursor
         c3 = self._snap3d if (self.modo3d and self._snap3d is not None) else p.para_3d(uv)
-        pl.add_mesh(pv.PolyData(np.array([c3])), color=COR_SEL if enc in ("ponta", "meio", "nó", "interseção", "sobre a linha") else COR_PREVIA,
+        pl.add_mesh(pv.PolyData(np.array([c3])), color=COR_SEL if enc in ("ponta", "meio", "centro", "nó", "interseção", "sobre a linha") else COR_PREVIA,
                     point_size=11, render_points_as_spheres=True, pickable=False, name="esb_cursor")
         rot = f"({uv[0]:.0f}, {uv[1]:.0f})"
-        if self.ini is not None:
+        if self.ferramenta in C.CLIQUES and self.ferramenta != "linha_centro":
+            linhas = C.previa(p, self.ferramenta, self.pts, uv, self.tang) if self.pts else []
+            if linhas:
+                segs = [(L[i], L[i + 1]) for L in linhas for i in range(len(L) - 1)]
+                pl.add_mesh(pv.line_segments_from_points(np.array(segs).reshape(-1, 3)), color=COR_PREVIA,
+                            line_width=3, pickable=False, name="esb_prev")
+            else:
+                pl.remove_actor("esb_prev")
+            rot = C.rotulo(p, self.ferramenta, self.pts, uv) or rot
+        elif self.ini is not None:
             if self.ferramenta == "retangulo":
                 try:
                     segs = S.retangulo(p, self.ini, uv)
@@ -1388,7 +2035,7 @@ class ControleEsboco(QObject):
                         pickable=False, name="esb_prev")
         else:
             pl.remove_actor("esb_prev")
-        if enc in ("ponta", "meio", "nó", "interseção", "sobre a linha"):
+        if enc in ("ponta", "meio", "centro", "nó", "interseção", "sobre a linha"):
             rot += f"  ⟵ {enc}"
         pl.add_point_labels(np.array([c3]), [rot], font_size=max(8, self.j._fonte() - 3), text_color="#004d40",
                             shape_color="#e0f2f1", shape_opacity=0.85, show_points=False, always_visible=True,
