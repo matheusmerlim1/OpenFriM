@@ -427,3 +427,55 @@ def test_fixacao_mostra_previa_do_apoio(j):
     j.abrir_pm("fixacao", editando=("fixacao", no))                            # editando: só a prévia no nó
     assert "previa_apoio" in j.vista.renderer.actors and "apoios" not in j.vista.renderer.actors
     j.fechar_pm()
+
+
+def test_membro_previa_3d_acompanha_tipo_e_tamanho(j):
+    """Pedido (09/dez): no Membro estrutural, trocar o tipo ou o tamanho do perfil muda a imagem 3D na hora."""
+    _portico(j)
+    j.esb.abrir_membro("W250X32.7")
+    pmb = j.esb.pmb
+    j.esb._membro_sel([1])                                                       # a viga
+
+    def caixa():
+        a = j.vista.renderer.actors.get("previa_perfil")
+        assert a is not None
+        b = a.GetBounds()
+        return round(b[1] - b[0], 1), round(b[3] - b[2], 1), round(b[5] - b[4], 1)
+    c0 = caixa()
+    pmb.cb_perfil.setCurrentText("W610X101")                                     # tamanho
+    c1 = caixa()
+    assert c1 != c0 and max(c1) >= max(c0)
+    tipos = [pmb.cb_tipo.itemText(i) for i in range(pmb.cb_tipo.count())]
+    outro = next(t for t in tipos if t != pmb.cb_tipo.currentText())
+    pmb.cb_tipo.setCurrentText(outro)                                            # tipo
+    assert caixa() != c1
+    normas = [pmb.cb_norma.itemText(i) for i in range(pmb.cb_norma.count())]
+    n2 = next(n for n in normas if n not in (pmb.cb_norma.currentText(), "No modelo"))
+    c2 = caixa()
+    pmb.cb_norma.setCurrentText(n2)                                              # norma
+    assert pmb.seletor.secao.get("SectionName") == pmb.cb_perfil.currentText() or caixa() != c2
+    j.esb.fechar_membro()
+
+
+def test_membro_previa_nao_fica_escondida_pelo_perfil_antigo(j):
+    """Linha que já é membro, perfil trocado por um menor: o sólido antigo some enquanto a prévia está à mostra."""
+    m = _portico(j)
+    j.esb.abrir_membro("W610X101")
+    j.esb._membro_sel([1])
+    j.esb.aplicar_membro()
+    j.cb_vista.setCurrentText("Modelo (seções)")
+    viga = set(j.esb.barras_em_previa()) if j.esb.membro else set()
+    j.esb.abrir_membro("W610X101")
+    j.esb._membro_sel([1])
+    viga = j.esb.barras_em_previa()
+    assert viga and all(m.barras[f]["secao"] == "W610X101" for f in viga)
+    j.esb.pmb.cb_perfil.setCurrentText("W150X13")
+    at = j.vista.renderer.actors
+    prev = at["previa_perfil"].GetBounds()
+    assert prev[5] - prev[4] < 200                                             # W150 na prévia
+    for k, a in at.items():                                                    # nenhum sólido do modelo na viga
+        if k.startswith("perfil_") and not k.endswith("_arestas"):
+            b = a.GetBounds()
+            assert not (b[4] > 2600 and b[5] < 3400 and b[1] - b[0] > 3000), k
+    j.esb.fechar_membro()
+    assert j.esb.barras_em_previa() == set()

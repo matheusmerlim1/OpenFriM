@@ -1901,8 +1901,11 @@ class Janela(QMainWindow):
         lut = pv.LookupTable("tab10")
         lut.scalar_range = (0, 9)
         sel = self.barras_realcadas()
+        trocando = self.esb.barras_em_previa()                     # Membro estrutural: a prévia toma o lugar delas
+        sel -= trocando
         for k, s in enumerate(nomes):
-            malha = malha_modelo(m, [f for f, b in m.barras.items() if b["secao"] == s and f not in sel])
+            malha = malha_modelo(m, [f for f, b in m.barras.items() if b["secao"] == s and f not in sel
+                                     and f not in trocando])
             desenhar_solido(pl, malha, lut.map_value(k % 10)[:3], nome=f"perfil_{k}",
                             opacidade=self.OPACO_NAO_SEL if sel else 1.0)      # com seleção, o resto esmaece
         if sel:                                                    # selecionados: azul claro com arestas azuis

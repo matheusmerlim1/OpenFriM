@@ -726,6 +726,7 @@ class PainelMembro(QWidget):
     """PropertyManager do Membro estrutural: perfil + linhas do esboço."""
     ok = Signal()
     cancelar = Signal()
+    perfil_mudou = Signal()          # norma / tipo / tamanho trocou: a prévia 3D acompanha
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -930,6 +931,7 @@ class PainelMembro(QWidget):
                 sec = None
         if sec and hasattr(self, "seletor"):
             self.seletor.definir(secao=sec)
+            self.perfil_mudou.emit()
         if c:
             self.lb_perfil.setText(f"{c.get('familia', '')}: d = {c['d']:.0f} mm, bf = {c.get('bf', 0):.0f} mm, "
                                    f"A = {c['A'] / 100:.1f} cm², massa ≈ {c['A'] * 7.85e-3:.1f} kg/m")
@@ -1069,6 +1071,7 @@ class ControleEsboco(QObject):
         self.pmb.seletor.mudou.connect(lambda _: self.j.desenhar() if self.membro else None)
         self.pmb.sp_ang.valueChanged.connect(lambda _: self.j.desenhar() if self.membro else None)
         self.pmb.ck_ver3d.toggled.connect(lambda _: self.j.desenhar() if self.membro else None)
+        self.pmb.perfil_mudou.connect(lambda: self.j.desenhar() if self.membro else None)
 
     # ---- desfazer / refazer -------------------------------------------------------------------------------------
     def marco(self):
@@ -2463,17 +2466,41 @@ class ControleEsboco(QObject):
         pl.add_mesh(pv.PolyData(np.array([p.para_3d((0.0, 0.0))])), color="#d32f2f", point_size=7,
                     render_points_as_spheres=True, pickable=False)
 
+    def _segs_previa(self) -> list:
+        segs = [(self.linhas[k]["a"], self.linhas[k]["b"]) for k in self.sel if k < len(self.linhas)]
+        esb = S.esboco_do_modelo(self.m)
+        for o in esb["arcos"]:
+            if f"A{o['id']}" in self.sel_ext:
+                segs += G.segmentos_arco_membro(o)
+        return segs
+
+    def barras_em_previa(self, tol: float = 1.0) -> set:
+        """Barras do modelo que estão sobre as linhas selecionadas no Membro estrutural (vão trocar de perfil): a vista
+        não as desenha enquanto a prévia está à mostra — senão o perfil antigo esconde o novo."""
+        if not (self.membro and self.pmb.ck_ver3d.isChecked()):
+            return set()
+        segs = [(np.asarray(a, float), np.asarray(b, float)) for a, b in self._segs_previa()]
+
+        def sobre(p):
+            for a, b in segs:
+                ab = b - a
+                L2 = float(ab @ ab)
+                if L2 < 1e-12:
+                    continue
+                u = min(max(float((p - a) @ ab) / L2, 0.0), 1.0)
+                if np.linalg.norm(a + u * ab - p) <= tol:
+                    return True
+            return False
+        return {f for f, br in self.m.barras.items()
+                if sobre(self.m.juntas[br["i"]]) and sobre(self.m.juntas[br["j"]])}
+
     def _previa_perfil(self, pl):
         """Membro estrutural: o perfil escolhido aparece nas linhas selecionadas, já no alinhamento e rotação."""
         from interface.perfil_ui import desenhar_solido, malha_perfis
         from nucleo import perfil_3d as P
         sec = self.pmb.seletor.secao
         card, ang = self.pmb.seletor.cardinal, self.pmb.sp_ang.value()
-        segs = [(self.linhas[k]["a"], self.linhas[k]["b"]) for k in self.sel if k < len(self.linhas)]
-        esb = S.esboco_do_modelo(self.m)
-        for o in esb["arcos"]:
-            if f"A{o['id']}" in self.sel_ext:
-                segs += G.segmentos_arco_membro(o)
+        segs = self._segs_previa()
         itens = [(P.aneis_3d(a, b, sec, card, ang), np.asarray(b) - np.asarray(a)) for a, b in segs
                  if np.linalg.norm(np.asarray(b) - np.asarray(a)) > 1e-6]
         desenhar_solido(pl, malha_perfis(itens), "#ffb74d", arestas="#4e342e", largura=1.6, nome="previa_perfil")
