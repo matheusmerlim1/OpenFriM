@@ -10,7 +10,7 @@ Análises (mesmos nomes do MASTAN2 / ponte/rodar_lote.py):
          Corotational, incrementos de 0,01 até 10 (como o MASTAN2), passo reduzido na falta de convergência; o
          último fator convergido = carga limite. Plasticidade distribuída (fibras) ≠ rótula plástica do MASTAN2
          (superfície de Orbison) — é justamente a comparação.
-Barras com liberação de momento (4 no WK-00269): elasticBeamColumn -releasez/-releasey (sem cortante, elásticas na
+Barras com liberação de momento (4 no caso de validação): elasticBeamColumn -releasez/-releasey (sem cortante, elásticas na
 inelástica).
 Saída: list[Resultados] (um por passo gravado) na convenção do MASTAN2 → serve a saida_sap, verificar_aisc, relatório.
 """
@@ -203,7 +203,7 @@ def _tem_passo(arq: Path) -> bool:
 
 
 def _ler(arq: Path, mod: Modelo, tipo: str) -> list[Resultados]:
-    # lido linha a linha: a inelástica grava ~0,5 GB de texto (C7 do WK-00269); read_text() estourava o teto de RAM
+    # lido linha a linha: a inelástica grava ~0,5 GB de texto (C7 do caso de validação); read_text() estourava o teto de RAM
     # de 1/6 (MemoryError, 08/dez)
     idx_no = {n.id: k for k, n in enumerate(mod.nos)}
     idx_el = {b.id: k for k, b in enumerate(mod.barras)}
@@ -292,7 +292,7 @@ def _flambagem(arq: Path, mod: Modelo, nmodos: int = 5) -> list[tuple[float, np.
 def fator_limite(fatores, desloc_max, perda: float = 0.20) -> float:
     """Carga limite pelo mesmo critério nos dois programas: primeiro fator em que a rigidez tangente da curva
     fator × deslocamento máximo cai abaixo de `perda` (20 %) da rigidez inicial (1º joelho da curva). 5 % e 10 % ficavam em cima da inclinação
-    pós-escoamento (C4/S2 do WK-00269: um programa marcava o joelho e o outro não → +86 %/+144 %); com 20 % os 11
+    pós-escoamento (C4/S2 do caso de validação: um programa marcava o joelho e o outro não → +86 %/+144 %); com 20 % os 11
     pares OpenSees × MASTAN2 ficam entre +1 % e +13 % (08/dez). Sem queda
     → último fator atingido."""
     f, d = np.asarray(fatores, float), np.asarray(desloc_max, float)

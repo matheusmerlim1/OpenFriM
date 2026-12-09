@@ -124,7 +124,7 @@ def test_modelo_novo_roda_e_verifica(tmp_path):
 
 
 def test_material_sem_fy_nao_usado_nao_bloqueia():
-    """Regressão (08/dez): o .$2k do WK-00269 tem concreto 4000Psi e cabo A416Gr270 sem dados de aço, sem barra
+    """Regressão (08/dez): o .$2k do caso de validação tem concreto 4000Psi e cabo A416Gr270 sem dados de aço, sem barra
     nenhuma — validar() acusava 'sem Fy' e a janela não deixava rodar."""
     m, _ = _portico()
     m.materiais["4000Psi"] = dict(E=24855.6, nu=0.2, gama=2.356e-5)
@@ -138,7 +138,7 @@ def test_material_sem_fy_nao_usado_nao_bloqueia():
     ("I", 399, 140, 8.8, 6.4, 94060.25181866669, 153189877045.3333),           # W410X38.8 do SAP2000
     ("C", 152.4, 54.8, 8.7, 11.1, 80006.58677699999, 1929571512.7172246)])     # C150X75X6.5 do SAP2000
 def test_torcao_e_empenamento_como_o_sap(forma, d, bf, tf, tw, J, Cw):
-    """Regressão (08/dez, WK-00269 modelado na tela): J saía 4–12 % acima do SAP2000 e Cw do I 0,2 % acima."""
+    """Regressão (08/dez, caso de validação modelado na tela): J saía 4–12 % acima do SAP2000 e Cw do I 0,2 % acima."""
     s = M.secao_parametrica("x", forma, "A36", d, bf, tf, tw)
     assert s["TorsConst"] == pytest.approx(J, rel=1e-6)
     assert s["Cw"] == pytest.approx(Cw, rel=1e-6 if forma == "I" else 5e-3)

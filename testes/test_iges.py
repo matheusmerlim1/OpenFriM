@@ -59,7 +59,7 @@ def test_importar_divide_ligacao_em_t():
 
 
 def test_importar_liga_em_barra_existente_com_tolerancia():
-    """Regressão (08/dez, WK-00269 do SOLIDWORKS): a passarela (esboço em EL 35 978, W 150 começando em Y 2 540)
+    """Regressão (08/dez, caso de validação do SOLIDWORKS): a passarela (esboço em EL 35 978, W 150 começando em Y 2 540)
     chega na língua (esboço em EL 36 000, W 410 em Y 2 535) importada de OUTRO arquivo: com tolerância de 30 mm
     a ponta da W 150 tem de partir a W 410 e ficar ligada a ela."""
     m = M.novo_modelo()
@@ -86,7 +86,7 @@ def test_grupos_de_esboco(tmp_path):
 
 
 def test_viga_que_para_na_face_vai_para_o_eixo():
-    """Regressão (08/dez, WK-00269 do SOLIDWORKS): a U transversal do esboço para na face da W 150 (77,5 mm antes do
+    """Regressão (08/dez, caso de validação do SOLIDWORKS): a U transversal do esboço para na face da W 150 (77,5 mm antes do
     eixo). Com tolerância 80 mm a ponta da U tem de ir para o eixo da W 150, que continua reta."""
     m = M.novo_modelo()
     m.secoes["W"] = M.secao_catalogo("W150X29.8", "A36")

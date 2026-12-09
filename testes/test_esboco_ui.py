@@ -180,7 +180,7 @@ def test_paineis_cabem_no_dock_estreito():
 
 
 def test_selecionar_barras_do_modelo_no_esboco(janela):
-    """Pedido (08/dez, WK-00269 aberto do SAP): no esboço, Selecionar tem de pegar as barras que já existiam (viram
+    """Pedido (08/dez, caso de validação aberto do SAP): no esboço, Selecionar tem de pegar as barras que já existiam (viram
     linhas com o perfil). Apagar a linha apaga as barras; ✗ desfaz tudo."""
     from nucleo import modelador as M
     j = janela

@@ -278,3 +278,20 @@ def test_print_da_janela_nao_cobre_a_alca(j, tmp_path):
     c = b.mapTo(j, QPoint(b.width() // 2, b.height() // 2))
     cor = img.pixelColor(int(c.x() * esc), int(c.y() * esc))
     assert (cor.red(), cor.green(), cor.blue()) != (255, 255, 255)           # o botão da alça, não o fundo da vista
+
+
+def test_cabecalho_fica_abaixo_da_barra_de_vista(j):
+    """Regressão (09/dez, print da análise): o texto do alto ("Razão AISC…") ficava por cima da barra de vista."""
+    _portico(j)
+    j._modelo_mudou()
+    j.desenhar()
+    from interface import barra_vista as B
+    at = j.vista.renderer.actors["cabecalho"]
+    assert at.GetInput().strip()
+    w, h = j.vista.renderer.GetSize()
+    topo_px = at.GetPositionCoordinate().GetValue()[1] * h                     # topo do texto (justificado no alto)
+    assert topo_px <= h - B.TOPO - B.TAM                                       # abaixo dos ícones da barra
+    j.esb.entrar(plano=XZ)
+    j.desenhar()
+    assert "cabecalho" not in j.vista.renderer.actors                          # no esboço não há texto no alto
+    j.esb.sair(True)

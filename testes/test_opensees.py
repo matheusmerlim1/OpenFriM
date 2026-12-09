@@ -42,7 +42,7 @@ def test_flambagem_euler_balanco(tmp_path):
 
 def test_inelastica_nao_para_na_plastificacao_total(tmp_path):
     """ElasticPP puro deixava a flexibilidade singular quando a seção plastificava inteira (parada falsa em 3,04 no
-    C7 do WK-00269); com Steel01 (b = 0,0005) a análise passa do momento plástico."""
+    C7 do caso de validação); com Steel01 (b = 0,0005) a análise passa do momento plástico."""
     mod = _balanco(carga=(0, -1000.0, 0, 0, 0, 0))
     Mp = 250.0 * 2 * (153.0 * 9.3 * (157.0 - 9.3) / 2 + 6.6 * (157.0 / 2 - 9.3) ** 2 / 2)
     res = O.rodar(mod, "inel2", tmp_path, secoes_sap={"W150X29.8": SEC_W}, passos=(1.0, 200, 200.0))
@@ -57,7 +57,7 @@ def test_fator_limite_criterio_5pc():
 
 
 def test_carregar_le_cada_array_uma_vez(tmp_path, monkeypatch):
-    """carregar() relia (descomprimia) o array inteiro a cada passo → 19 GB no WK-00269 (08/dez)."""
+    """carregar() relia (descomprimia) o array inteiro a cada passo → 19 GB no caso de validação (08/dez)."""
     from nucleo.modelo import Resultados
     n = 300
     res = [Resultados(tipo="x", fator_carga=0.01 * k, desloc=np.zeros((50, 6)), reacoes=np.zeros((50, 6)),

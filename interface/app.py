@@ -1144,7 +1144,7 @@ class Janela(QMainWindow):
             self.hud.desenhar(pl)
         if self.esb.ativo or self.esb.escolhendo or self.esb.membro:
             cab = ""                                      # no esboço o SW não escreve nada no alto da vista
-        pl.add_text(cab, font_size=max(8, self._fonte() - 4), color="black", position="upper_left")
+        self._cabecalho(pl, cab)
         pl.add_axes(color="black")
         pl.add_text(self.nome_vista(), font_size=max(8, self._fonte() - 3), color="black", position=(6, 4),
                     name="nome_vista")                    # como o "*Isometric" do SOLIDWORKS, embaixo à esquerda
@@ -1314,6 +1314,25 @@ class Janela(QMainWindow):
             d.hide()
         elif getattr(self, "_msg_visivel", True):
             d.show()
+
+    def _cabecalho(self, pl, cab: str):
+        """Texto do alto à esquerda, logo abaixo da barra de vista (que ocupa o alto, no centro)."""
+        from vtkmodules.vtkRenderingCore import vtkTextActor
+        from interface import barra_vista as B
+        if not cab:
+            pl.remove_actor("cabecalho")
+            return
+        w, h = pl.renderer.GetSize() if pl.renderer.GetSize()[1] else pl.window_size
+        tx = vtkTextActor()
+        tx.SetInput(cab)
+        tp = tx.GetTextProperty()
+        tp.SetFontSize(int(max(8, self._fonte() - 4) * 1.6))
+        tp.SetColor(0, 0, 0)
+        tp.SetVerticalJustificationToTop()
+        c = tx.GetPositionCoordinate()
+        c.SetCoordinateSystemToNormalizedViewport()       # sem coordenada de referência (essa derrubava o VTK)
+        c.SetValue(6 / max(w, 1), 1.0 - (B.TOPO + B.TAM + 6) / max(h, 1))
+        pl.add_actor(tx, name="cabecalho", reset_camera=False, pickable=False)
 
     # ---- atualização -------------------------------------------------------------------------------------------
     def procurar_atualizacao(self, manual: bool = False, procurar=None):

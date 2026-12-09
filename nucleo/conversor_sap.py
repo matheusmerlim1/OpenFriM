@@ -32,7 +32,7 @@ from .modelo import Barra, Ligacao, Material, Modelo, No, Secao
 
 SAP_PARA_MASTAN = np.array([[1.0, 0, 0], [0, 0, 1.0], [0, -1.0, 0]])
 GRAVIDADE = np.array([0.0, 0.0, -1.0])
-SINAL_ABAS_U = 1.0   # abas do U para +3 (dorso em −3): conferido contra as reações do SAP2000 (WK-00269)
+SINAL_ABAS_U = 1.0   # abas do U para +3 (dorso em −3): conferido contra as reações do SAP2000 (caso de validação)
 DIRECOES = {"Gravity": GRAVIDADE, "X": np.array([1.0, 0, 0]), "Y": np.array([0, 1.0, 0]), "Z": np.array([0, 0, 1.0])}
 FORCA = {"N": 1.0, "KN": 1e3, "KGF": 9.80665, "TONF": 9806.65, "LB": 4.4482216152605, "KIP": 4448.2216152605}
 COMPRIMENTO = {"MM": 1.0, "CM": 10.0, "M": 1000.0, "IN": 25.4, "FT": 304.8, "MICRON": 1e-3}

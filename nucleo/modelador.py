@@ -338,7 +338,7 @@ def secao_parametrica(nome: str, forma: str, material: str, d: float, bf: float 
         rets = [(d / 2 - tf, d / 2, 0, bf), (-d / 2, -d / 2 + tf, 0, bf), (-h / 2, h / 2, 0, tw)]
     A, _, zc, I33, I22, Z33, Z22 = _ret_props(rets)
     # torção e empenamento pelas fórmulas do SAP2000 (placas: Σ b·t³/3·(1 − 0,63 t/b); Cw do I só com as mesas) —
-    # conferidas contra as seções W150X29.8, W410X38.8 e C150X75X6.5 do WK-00269 (08/dez)
+    # conferidas contra as seções W150X29.8, W410X38.8 e C150X75X6.5 do caso de validação (08/dez)
     J = 2 * bf * tf ** 3 / 3 * (1 - 0.63 * tf / bf) + h * tw ** 3 / 3 * (1 - 0.63 * tw / h)
     s.update(t2=bf, tf=tf, tw=tw, t2b=bf, tfb=tf, Area=A, I33=I33, I22=I22, TorsConst=J, AS2=d * tw,
              AS3=5 / 3 * bf * tf, S33Top=2 * I33 / d, S33Bot=2 * I33 / d, Z33=Z33, Z22=Z22)

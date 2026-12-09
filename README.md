@@ -1,7 +1,9 @@
-# opensees-interface
+# OpenFriM
 
-Interface gráfica de código aberto (MIT) para análise de pórticos espaciais de aço com o **OpenSees**, a partir de
-modelos do **SAP2000** (`.$2k`/`.s2k` e, com o SAP2000 instalado, `.sdb`), com verificação pela **AISC 360-16** e
+**Página do projeto: <https://matheusmerlim1.github.io/OpenFriM/>**
+
+Interface gráfica de código aberto (MIT) para modelar e analisar pórticos espaciais de aço com o **OpenSees**:
+esboço no estilo do SOLIDWORKS (planos, relações, cotas inteligentes, membros estruturais) ou modelos do **SAP2000** (`.$2k`/`.s2k` e, com o SAP2000 instalado, `.sdb`), com verificação pela **AISC 360-16** e
 memória de cálculo em Word. O modelo volta para o SAP2000 com perfis, cargas e combinações.
 
 ## O que faz
@@ -38,10 +40,24 @@ Sem o OpenSees, um solver interno faz 1ª e 2ª ordem elástica.
 
 ## Instalar e rodar
 ```
+git clone https://github.com/matheusmerlim1/OpenFriM.git
+cd OpenFriM
 pip install -r requirements.txt
-python -m interface.app [modelo.$2k]
+python -P opensees_interface.py [modelo.$2k]
 ```
 Na primeira vez, use **Configurar OpenSees** e aponte o `OpenSees.exe`, ou defina a variável `OPENSEES_EXE`.
+
+## Atualizações
+Ao abrir, o programa pergunta ao GitHub (em segundo plano) se há commits novos no `main`. Se houver, mostra a lista
+de todas as alterações desde a versão instalada e pergunta se deve atualizar: **Atualizar agora** (`git pull` no
+clone e reiniciar), **Agora não** ou **Ignorar esta versão**. À mão: *Ajuda › Procurar atualizações*. O executável
+gerado por `ferramentas/gerar_exe.py` grava o commit em `versao.json` e, havendo versão nova, abre a página de
+download. `OPENFRIM_SEM_ATUALIZACAO=1` desliga a consulta.
+
+## Atalhos
+Mouse e teclado como no SOLIDWORKS (*Ajuda › Atalhos*, F1); roda do mouse dá zoom no ponto do cursor. Qualquer
+comando dos menus e do CommandManager pode ganhar atalho em *Ajuda › Personalizar atalhos de teclado* (avisa quando
+o atalho já é de outro comando; fica salvo nas configurações).
 
 ## OpenSees — licença (importante)
 O OpenSees **não é distribuído** com este programa. Cada usuário baixa o executável em

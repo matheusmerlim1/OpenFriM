@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenFriM: modelagem e análise de estruturas de aço com o OpenSees</title>
+<meta name="description" content="OpenFriM: programa de código aberto para modelar pórticos de aço com esboço no estilo SOLIDWORKS, analisar no OpenSees e verificar pela AISC 360-16.">
+<style>
+  :root {
+    --fundo: #ffffff; --texto: #1d232a; --suave: #5b6670; --linha: #e3e7eb; --cartao: #f6f8fa;
+    --acento: #1565c0; --acento2: #0d47a1; --codigo: #0f1720;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --fundo: #14181c; --texto: #e6eaee; --suave: #9aa5ad; --linha: #2a3138; --cartao: #1b2026;
+            --acento: #64a8f0; --acento2: #8cc0f6; --codigo: #0b0f13; }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font: 16px/1.6 "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+         background: var(--fundo); color: var(--texto); }
+  a { color: var(--acento); }
+  header.topo { position: sticky; top: 0; z-index: 5; background: var(--fundo); border-bottom: 1px solid var(--linha); }
+  header.topo .in { max-width: 1080px; margin: 0 auto; padding: 10px 20px; display: flex; gap: 22px; align-items: center; }
+  header.topo .marca { font-weight: 700; font-size: 18px; color: var(--texto); text-decoration: none; }
+  header.topo nav { display: flex; gap: 16px; flex-wrap: wrap; font-size: 14px; }
+  header.topo nav a { color: var(--suave); text-decoration: none; }
+  header.topo nav a:hover { color: var(--acento); }
+  main { max-width: 1080px; margin: 0 auto; padding: 0 20px 60px; }
+  .heroi { padding: 48px 0 28px; }
+  .heroi h1 { font-size: 40px; line-height: 1.15; margin: 0 0 12px; }
+  .heroi p.sub { font-size: 19px; color: var(--suave); max-width: 760px; margin: 0 0 22px; }
+  .botoes { display: flex; gap: 12px; flex-wrap: wrap; }
+  .bt { display: inline-block; padding: 10px 18px; border-radius: 6px; text-decoration: none; font-weight: 600;
+        border: 1px solid var(--acento); }
+  .bt.cheio { background: var(--acento); color: #fff; }
+  .bt.cheio:hover { background: var(--acento2); }
+  .bt.vazio { color: var(--acento); }
+  figure { margin: 22px 0; }
+  figure img { width: 100%; border: 1px solid var(--linha); border-radius: 6px; display: block; }
+  figcaption { color: var(--suave); font-size: 14px; margin-top: 6px; }
+  h2 { font-size: 26px; margin: 46px 0 10px; padding-top: 8px; }
+  h3 { font-size: 18px; margin: 22px 0 6px; }
+  .grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 14px; }
+  .cartao { background: var(--cartao); border: 1px solid var(--linha); border-radius: 8px; padding: 14px 16px; }
+  .cartao h3 { margin-top: 0; }
+  .cartao p, .cartao ul { margin: 6px 0 0; }
+  ul { padding-left: 22px; }
+  li { margin: 3px 0; }
+  .passos { counter-reset: p; list-style: none; padding: 0; display: grid; gap: 12px;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  .passos li { counter-increment: p; background: var(--cartao); border: 1px solid var(--linha); border-radius: 8px;
+               padding: 14px 16px 14px 56px; position: relative; margin: 0; }
+  .passos li::before { content: counter(p); position: absolute; left: 14px; top: 12px; width: 30px; height: 30px;
+                       border-radius: 50%; background: var(--acento); color: #fff; font-weight: 700;
+                       display: flex; align-items: center; justify-content: center; }
+  .passos b { display: block; }
+  pre { background: var(--codigo); color: #e6eaee; padding: 14px 16px; border-radius: 6px; overflow-x: auto;
+        font: 14px/1.5 Consolas, "Cascadia Mono", monospace; }
+  code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 0.93em; }
+  p code, li code { background: var(--cartao); border: 1px solid var(--linha); padding: 0 4px; border-radius: 4px; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; margin-top: 10px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--linha); vertical-align: top; }
+  th { color: var(--suave); font-weight: 600; }
+  .aviso { border-left: 4px solid #e0a000; background: var(--cartao); padding: 12px 16px; border-radius: 4px; }
+  .duas { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+  @media (max-width: 760px) { .duas { grid-template-columns: 1fr; } .heroi h1 { font-size: 30px; } }
+  footer { border-top: 1px solid var(--linha); color: var(--suave); font-size: 14px; }
+  footer .in { max-width: 1080px; margin: 0 auto; padding: 18px 20px; }
+</style>
+</head>
+<body>
+<header class="topo"><div class="in">
+  <a class="marca" href="#">OpenFriM</a>
+  <nav>
+    <a href="#como-funciona">Como funciona</a>
+    <a href="#recursos">Recursos</a>
+    <a href="#analises">Análises</a>
+    <a href="#instalar">Instalar</a>
+    <a href="#atualizacoes">Atualizações</a>
+    <a href="#validacao">Validação</a>
+    <a href="https://github.com/matheusmerlim1/OpenFriM">GitHub</a>
+  </nav>
+</div></header>
+
+<main>
+<section class="heroi">
+  <h1>OpenFriM</h1>
+  <p class="sub">Programa de código aberto para modelar pórticos espaciais de aço desenhando como no SOLIDWORKS,
+    analisar no <b>OpenSees</b> (1ª e 2ª ordem, flambagem e análise inelástica) e verificar as barras pela
+    <b>AISC 360-16</b>, com memória de cálculo em Word. Lê e grava modelos do SAP2000.</p>
+  <div class="botoes">
+    <a class="bt cheio" href="#instalar">Instalar</a>
+    <a class="bt vazio" href="https://github.com/matheusmerlim1/OpenFriM">Código no GitHub</a>
+  </div>
+  <figure>
+    <img src="img/analise_razao.png" alt="Janela do OpenFriM com um pórtico colorido pela razão de utilização da AISC 360-16">
+    <figcaption>Pórtico verificado pela AISC 360-16 (ASD): cada barra com a razão de utilização, árvore do modelo à
+      esquerda e tabela de nós à direita.</figcaption>
+  </figure>
+</section>
+
+<section id="como-funciona">
+  <h2>Como funciona</h2>
+  <p>O trabalho segue as abas do CommandManager, da esquerda para a direita, na ordem de um projeto:</p>
+  <ol class="passos">
+    <li><b>Esboço</b>Escolha um plano (XY, XZ, YZ ou um plano novo) e desenhe linhas, retângulos e arcos. Relações
+      (horizontal, coincidente, paralela…) e cotas inteligentes definem a geometria; o esboço fica preto quando
+      está totalmente definido.</li>
+    <li><b>Perfil</b>Transforme as linhas em membros estruturais: perfil do catálogo (AISC, Gerdau, DIN,
+      ArcelorMittal), ponto de inserção e rotação. Os perfis aparecem em 3D.</li>
+    <li><b>Fixações e cargas</b>Apoios, forças e momentos nos nós, cargas distribuídas, peso próprio, padrões de
+      carga e combinações.</li>
+    <li><b>Análise e ajustes</b>Rode no OpenSees (ou no solver interno), veja deformada, esforços e razões; troque
+      perfis e rode de novo. Gere a figura de utilização e a memória de cálculo.</li>
+  </ol>
+  <p>Quem já tem o modelo no SAP2000 pode abrir o <code>.$2k</code>/<code>.s2k</code> (ou o <code>.sdb</code>, com o
+    SAP2000 instalado) direto na etapa 4. Linhas de esboço do SOLIDWORKS também entram por arquivo IGES.</p>
+</section>
+
+<section id="recursos">
+  <h2>Recursos</h2>
+  <div class="duas">
+    <figure>
+      <img src="img/escolher_plano.png" alt="Escolha do plano do esboço com os três planos principais destacados">
+      <figcaption>Ao iniciar um esboço, o programa pede o plano, na vista ou na árvore, como o SOLIDWORKS.</figcaption>
+    </figure>
+    <figure>
+      <img src="img/esboco_relacoes.png" alt="Esboço com cotas e o painel Propriedades com Adicionar relações">
+      <figcaption>Linha e ponto selecionados: entidades, relações existentes, estado e as relações que se
+        aplicam.</figcaption>
+    </figure>
+  </div>
+  <div class="grade">
+    <div class="cartao"><h3>Esboço no estilo SOLIDWORKS</h3>
+      <ul><li>Linha, retângulo (3 tipos), círculo, arco, ponto e linha de centro</li>
+        <li>Aparar, estender, deslocar, espelhar, padrões linear e circular</li>
+        <li>Relações e cotas inteligentes com setas e linhas de chamada</li>
+        <li>Cores de definição: azul subdefinido, preto definido, vermelho em conflito</li>
+        <li>Esboço 3D e planos novos (paralelo, deslocado, por 3 nós)</li></ul></div>
+    <div class="cartao"><h3>Interface</h3>
+      <ul><li>CommandManager, árvore do modelo, PropertyManager e ✓ ✗ no canto</li>
+        <li>Barra de vista no alto da área gráfica e menu de orientações (Espaço)</li>
+        <li>Mouse do SOLIDWORKS: botão do meio gira, Ctrl move; zoom no ponto do cursor</li>
+        <li>Atalhos de teclado personalizáveis (Ajuda › Personalizar atalhos)</li></ul></div>
+    <div class="cartao"><h3>SAP2000 nos dois sentidos</h3>
+      <ul><li>Lê unidades, seções, materiais, liberações, eixos locais, modificadores</li>
+        <li>Cargas nodais, distribuídas, pontuais, de área e de aceleração</li>
+        <li>Exporta para <code>.sdb</code> ou <code>.$2k</code> com perfis, cargas e combinações</li></ul></div>
+    <div class="cartao"><h3>Saídas</h3>
+      <ul><li>Esforços por estação (eixos 1-2-3 do SAP2000)</li>
+        <li>Razão AISC por barra, com equação, combinação e estação que governam</li>
+        <li>Figura de utilização com faixas de cor e detalhes escolhidos</li>
+        <li>Memória de cálculo em <code>.docx</code></li></ul></div>
+  </div>
+</section>
+
+<section id="analises">
+  <h2>Análises</h2>
+  <table>
+    <tr><th>Análise</th><th>Como</th></tr>
+    <tr><td>1ª ordem elástica</td><td>OpenSees ou solver interno</td></tr>
+    <tr><td>2ª ordem elástica</td><td>Transformação corrotacional (OpenSees) ou solver interno</td></tr>
+    <tr><td>Flambagem elástica</td><td>Autovalores de K₀ e K<sub>G</sub> tirados do OpenSees; modos na vista 3D</td></tr>
+    <tr><td>2ª ordem inelástica</td><td>Seções de fibras com aço Steel01; carga limite pelo critério de perda de 80 % da
+      rigidez; seções escoadas passo a passo</td></tr>
+  </table>
+  <h3>Verificação pela AISC 360-16</h3>
+  <p>ASD ou LRFD, conforme as preferências do modelo. Perfis I, U e tubo. A verificação é uma ferramenta de apoio:
+    o engenheiro responsável confere os resultados.</p>
+  <figure style="max-width:720px">
+    <img src="img/figura_utilizacao.png" alt="Figura de utilização com barras coloridas por faixa de razão e escala de cores">
+    <figcaption>Figura de utilização: valor máximo de cada barra na envoltória das combinações, com faixas
+      0,5 / 0,7 / 0,9 / 1,0.</figcaption>
+  </figure>
+</section>
+
+<section id="instalar">
+  <h2>Instalar</h2>
+  <p>Feito e testado no Windows, com Python 3.11.</p>
+  <pre>git clone https://github.com/matheusmerlim1/OpenFriM.git
+cd OpenFriM
+pip install -r requirements.txt
+python -P opensees_interface.py</pre>
+  <p>Na primeira vez, use <b>Arquivo › Configurar OpenSees</b> e aponte o <code>OpenSees.exe</code> (ou defina a
+    variável <code>OPENSEES_EXE</code>). Sem o OpenSees, o solver interno faz 1ª e 2ª ordem elástica.</p>
+  <p class="aviso"><b>Licença do OpenSees.</b> O OpenSees não é distribuído com o OpenFriM: cada usuário baixa o
+    executável em <a href="https://opensees.berkeley.edu">opensees.berkeley.edu</a> e aceita a licença dele. Ele é
+    livre para ensino, pesquisa e uso interno; para uso comercial, a UC Berkeley pede licença própria. A licença MIT
+    deste repositório cobre só o código do OpenFriM.</p>
+</section>
+
+<section id="atualizacoes">
+  <h2>Atualizações</h2>
+  <p>Ao abrir, o OpenFriM pergunta ao GitHub, em segundo plano, se há versão nova no ramo <code>main</code>. Se
+    houver, mostra uma janela com a <b>lista de todas as alterações</b> desde a versão instalada (data, código e
+    descrição de cada uma) e pergunta se você quer atualizar:</p>
+  <ul>
+    <li><b>Atualizar agora</b>: no clone do git, roda <code>git pull</code> e oferece reiniciar o programa;</li>
+    <li><b>Agora não</b>: pergunta de novo na próxima abertura;</li>
+    <li><b>Ignorar esta versão</b>: só avisa quando sair outra.</li>
+  </ul>
+  <p>Também dá para procurar à mão em <b>Ajuda › Procurar atualizações</b>. Sem internet, o programa abre normalmente.</p>
+</section>
+
+<section id="atalhos">
+  <h2>Atalhos</h2>
+  <table>
+    <tr><th>Tecla</th><th>Comando</th></tr>
+    <tr><td>S / L / R / D</td><td>Esboço / Linha / Retângulo / Cota inteligente</td></tr>
+    <tr><td>Botão do meio · Ctrl + meio · roda</td><td>Girar · mover · zoom no ponto do cursor</td></tr>
+    <tr><td>Ctrl+1 … Ctrl+8 · F</td><td>Vistas padrão, isométrica, normal a · enquadrar</td></tr>
+    <tr><td>F5 / F6</td><td>Rodar a análise / verificar pela norma</td></tr>
+  </table>
+  <p>Todos os comandos dos menus e das ferramentas podem ganhar atalho novo em <b>Ajuda › Personalizar atalhos de
+    teclado</b>. O programa avisa quando um atalho já é usado por outro comando.</p>
+</section>
+
+<section id="validacao">
+  <h2>Validação</h2>
+  <p>Caso de referência: passarelas de acesso, 44 barras e 11 combinações, comparadas com o SAP2000 e o MASTAN2:</p>
+  <ul>
+    <li>1ª ordem: deslocamentos iguais até 0,001 mm; razões AISC iguais às do MASTAN2 até a 3ª casa e a até 0,031
+      das do SAP2000;</li>
+    <li>flambagem: coluna de Euler a menos de 2 %;</li>
+    <li>2ª ordem: amplificação 1/(1 − P/P<sub>cr</sub>) a menos de 3 %.</li>
+  </ul>
+  <p>O código tem testes automáticos por módulo (pytest, mais de 280), rodados a cada mudança:</p>
+  <pre>pip install pytest
+python -P -m pytest testes</pre>
+  <h3>Limitações</h3>
+  <ul>
+    <li>Combinações Envelope / Abs / SRSS são lidas e gravadas, mas não analisadas.</li>
+    <li>Molas, links, constraints, trechos rígidos e a rigidez das cascas não entram na análise (aviso ao abrir).</li>
+    <li>Cargas automáticas do SAP2000 (vento, sismo) não são geradas.</li>
+    <li>Verificação só de perfis I, U e tubo; comprimento destravado = comprimento da barra.</li>
+  </ul>
+</section>
+</main>
+
+<footer><div class="in">
+  OpenFriM, licença MIT · <a href="https://github.com/matheusmerlim1/OpenFriM">github.com/matheusmerlim1/OpenFriM</a>
+  · OpenSees é da UC Berkeley e tem licença própria. SOLIDWORKS e SAP2000 são marcas dos seus donos; o OpenFriM
+  não tem relação com eles.
+</div></footer>
+</body>
+</html>

@@ -23,7 +23,7 @@ def eixos_locais(xi: np.ndarray, xj: np.ndarray, beta: float = 0.0) -> np.ndarra
     proj = Y - (Y @ ex) * ex
     if np.linalg.norm(proj) < 1e-9:
         # barra vertical: o MASTAN2 usa y' = −X SEMPRE (subindo ou descendo) e depois gira por β — conferido no
-        # .mat que ele regrava (WK-00269, 03/dez: barras descendo tinham sido gravadas com +X → esforços com sinal trocado)
+        # .mat que ele regrava (caso de validação, 03/dez: barras descendo tinham sido gravadas com +X → esforços com sinal trocado)
         ey = np.array([-1.0, 0.0, 0.0])
     else:
         ey = proj / np.linalg.norm(proj)

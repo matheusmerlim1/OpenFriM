@@ -8,3 +8,5 @@ dist/
 *.out
 *.out.K
 referencia_sw/
+dist_novo/
+versao.json

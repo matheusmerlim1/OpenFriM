@@ -62,7 +62,7 @@ def test_membro_estrutural_liga_troca_perfil_e_grava(tmp_path):
 
 
 def test_plano_sugerido_e_o_que_tem_mais_linhas():
-    """Regressão (08/dez, WK-00269 no exe): o esboço abria em Z = 0 com o deck em Z = 36000."""
+    """Regressão (08/dez, caso de validação no exe): o esboço abria em Z = 0 com o deck em Z = 36000."""
     m = M.novo_modelo()
     for a, b in S.retangulo(S.plano_base("XY", 36000), (0, 0), (8000, 5000)):
         S.adicionar_linha(m, a, b)
