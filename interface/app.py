@@ -155,8 +155,7 @@ class Janela(QMainWindow):
         self._menus()
         self._barra_ferramentas()
         self._paineis()
-        self.canto = CantoConfirmacao(centro, self.esb)     # canto de confirmação (✓ ✗) sobre a vista
-        self._grade_centro.addWidget(self.canto, 0, 0, Qt.AlignTop | Qt.AlignRight)
+        self.canto = CantoConfirmacao(centro, self.esb)     # canto de confirmação (✓ ✗) sobre a vista (posição própria)
         self._titulo()
         if arquivo:
             self.abrir(arquivo)
@@ -243,7 +242,7 @@ class Janela(QMainWindow):
             a = self._acao(ta, nome, func)
             a.setIcon(self.style().standardIcon(ic))
         ta.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
-        tb = QToolBar("Principal")
+        tb = QToolBar("Vista")
         tb.setObjectName("principal")
         self.addToolBar(tb)
         self.cb_combo = QComboBox()
@@ -254,17 +253,7 @@ class Janela(QMainWindow):
         self.cb_motor = QComboBox()
         self.cb_motor.addItem("OpenSees", "opensees")
         self.cb_motor.addItem("Solver interno", "interno")
-        for rot, w in [("Combinação / padrão", self.cb_combo), ("Análise", self.cb_analise), ("Motor", self.cb_motor)]:
-            tb.addWidget(QLabel(f" {rot}: "))
-            tb.addWidget(w)
-        self.ac_rodar = self._acao(tb, "Rodar", self.rodar, "F5")
-        self.ac_rodar.setIcon(self.style().standardIcon(QStyle.SP_MediaPlay))
-        self.ac_aisc = self._acao(tb, "Verificar norma", self.verificar, "F6")
-        self.ac_aisc.setIcon(self.style().standardIcon(QStyle.SP_DialogApplyButton))
-        self.ac_comparar = self._acao(tb, "Comparar normas…", self.comparar_normas, "Shift+F6")
-        self.ac_comparar.setToolTip("Verificar por várias normas e ver o parecer comparando os resultados")
         tb.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
-        tb.addSeparator()
         for nome, cam in CAMERAS.items():
             self._acao(tb, nome, lambda c=cam: self.camera(c))
         tb.addSeparator()
@@ -293,53 +282,135 @@ class Janela(QMainWindow):
         self.ac_direita.setToolTip("Mostrar / esconder o painel da direita (Modelo, Barra selecionada) — Ctrl+Shift+R")
         self.ac_direita.setShortcut(QKeySequence("Ctrl+Shift+R"))
         self.ac_direita.toggled.connect(lambda v: self.esconder_direita(not v))
-        # CommandManager "Esboço" (como a aba Esboço do SOLIDWORKS)
-        tk = QToolBar("Esboço")
-        tk.setObjectName("esboco")
-        tk.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
-        self.ac_esboco = tk.addAction(icone("esboco"), "Esboço")
-        self.ac_esboco.setToolTip("Editar esboço: escolha o plano, desenhe linhas e retângulos (S)")
-        self.ac_esboco.setShortcut(QKeySequence("S"))
-        self.ac_esboco.triggered.connect(lambda *_: self.esb.sair(True) if self.esb.ativo else self.esb.entrar())
-        for chave, nome, atalho in (("linha", "Linha", "L"), ("linha_centro", "Linha de centro", None),
-                                    ("retangulo", "Retângulo", "R"), ("circulo", "Círculo", None),
-                                    ("arco_3p", "Arco", None), ("aparar", "Aparar", "T"),
-                                    ("selecionar", "Selecionar", None), ("cota", "Cota inteligente", "D")):
-            a = tk.addAction(icone(chave), nome)
-            if atalho:
-                a.setShortcut(QKeySequence(atalho))
-            a.triggered.connect(lambda *_, c=chave: self.esb.usar(c) if self.esb.ativo
-                                else self.esb.entrar(ferramenta=c))
-        a = tk.addAction(icone("apagar"), "Apagar")
-        a.triggered.connect(lambda *_: self.esb.apagar_selecionadas())
-        tk.addSeparator()
-        a = tk.addAction(icone("plano"), "Plano")
-        a.setToolTip("Plano de referência novo (paralelo a XY/XZ/YZ, deslocado, por 3 nós)")
-        a.triggered.connect(lambda *_: (None if self.esb.ativo else self.esb.entrar(), self.esb.novo_plano()))
-        a = tk.addAction(icone("normal"), "Normal a")
-        a.triggered.connect(lambda *_: self.esb.normal_a() if self.esb.ativo else None)
-        tk.addSeparator()
-        a = tk.addAction(icone("membro"), "Membro estrutural")
-        a.setToolTip("Linhas do esboço → barras com o perfil escolhido (ou troca o perfil)")
-        a.triggered.connect(lambda *_: self.esb.abrir_membro())
-        tk.addSeparator()
-        tk.addAction(self.ac_direita)
-        te = QToolBar("Estudo")
-        te.setObjectName("estudo")
-        self.addToolBarBreak()
-        self.addToolBar(tk)
-        self.addToolBar(te)
-        te.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
-        for nome, modo, ic in [("Fixação", "fixacao", QStyle.SP_DialogNoButton),
-                               ("Força nos nós", "nodal", QStyle.SP_ArrowDown),
-                               ("Carga distribuída", "dist", QStyle.SP_ToolBarVerticalExtensionButton)]:
-            a = self._acao(te, nome, lambda md=modo: self.abrir_pm(md))
-            a.setIcon(self.style().standardIcon(ic))
-        a = self._acao(te, "Gravidade", lambda: self._arvore_acao("peso_proprio", None))
-        a.setIcon(self.style().standardIcon(QStyle.SP_ArrowDown))
-        self._acao(te, "Ver todas as cargas", lambda: self.cb_vista.setCurrentText("Cargas (todas)"))
+        tb.addAction(self.ac_direita)
+        self._command_manager()
         self.cb_combo.currentIndexChanged.connect(lambda _: self._rodada_mudou())
         self.cb_analise.currentIndexChanged.connect(lambda _: self._rodada_mudou())
+
+    def _cmd(self, ic: str, nome: str, func, dica: str = "", atalho: str | None = None) -> QAction:
+        """Ação do CommandManager (também na janela, para o atalho valer com qualquer aba aberta)."""
+        a = QAction(icone(ic), nome, self)
+        a.triggered.connect(lambda *_: func())
+        if dica:
+            a.setToolTip(dica + (f" ({atalho})" if atalho else ""))
+        if atalho:
+            a.setShortcut(QKeySequence(atalho))
+        self.addAction(a)
+        self._acoes_cm[nome] = a
+        return a
+
+    def _ferr(self, chave):
+        """Ferramenta de esboço: entra no esboço se preciso e já deixa a ferramenta ativa."""
+        if self.esb.ativo:
+            self.esb.usar(chave)
+        else:
+            self.esb.entrar(ferramenta=chave)
+
+    def _acao_esboco(self, nome):
+        if not self.esb.ativo:
+            self.esb.entrar(ferramenta="selecionar")
+        getattr(self.esb, "acao_" + nome)()
+
+    def _command_manager(self):
+        """CommandManager do SOLIDWORKS: abas embaixo, na ordem do trabalho; em cada aba, da esquerda p/ a direita."""
+        from interface.command_manager import CommandManager
+        from interface.esboco_ui import FERRAMENTAS
+        self._acoes_cm: dict[str, QAction] = {}
+        cm = self.cm = CommandManager()
+        c = self._cmd
+        f = self._ferr
+        # 1) ESBOÇO
+        p = cm.aba("1 Esboço", "Planos e linhas: o desenho que depois vira membro estrutural")
+        self.ac_esboco = c("esboco", "Esboço", lambda: self.esb.sair(True) if self.esb.ativo else self.esb.entrar(),
+                           "Editar esboço: escolha o plano (ou o esboço 3D) e desenhe", "S")
+        p.grande(self.ac_esboco)
+        p.grande(c("plano", "Plano", lambda: (None if self.esb.ativo else self.esb.entrar(), self.esb.novo_plano()),
+                   "Plano de referência novo (paralelo a XY/XZ/YZ numa cota, deslocado, por 3 nós)"))
+        p.separador()
+        lin = [c(k, FERRAMENTAS[k], lambda k=k: f(k), FERRAMENTAS[k], at)
+               for k, at in (("linha", "L"), ("linha_centro", None), ("linha_meio", None))]
+        p.grande(lin[0], lin)
+        ret = [c(k, FERRAMENTAS[k], lambda k=k: f(k), FERRAMENTAS[k], at)
+               for k, at in (("retangulo", "R"), ("ret_centro", None), ("ret_3p", None))]
+        p.grande(ret[0], ret)
+        arc = [c(k, FERRAMENTAS[k], lambda k=k: f(k), FERRAMENTAS[k])
+               for k in ("circulo", "arco_centro", "arco_3p", "arco_tangente")]
+        p.grande(arc[0], arc)
+        p.grande(c("ponto", "Ponto", lambda: f("ponto"), "Ponto de esboço (para cotas e relações)"))
+        p.separador()
+        p.coluna([c("aparar", "Aparar", lambda: f("aparar"), "Aparar: clique no trecho que sai", "T"),
+                  c("estender", "Estender", lambda: f("estender"), "Estender até a próxima entidade"),
+                  c("deslocar", "Deslocar…", lambda: self._acao_esboco("deslocar"), "Deslocar (offset) as selecionadas")])
+        p.coluna([c("espelhar", "Espelhar", lambda: self._acao_esboco("espelhar"),
+                    "Espelhar as selecionadas na linha de centro selecionada"),
+                  c("padrao_linear", "Padrão linear…", lambda: self._acao_esboco("padrao_linear"), "Cópias em linha"),
+                  c("padrao_circular", "Padrão circular…", lambda: self._acao_esboco("padrao_circular"),
+                    "Cópias em volta de um centro")])
+        p.coluna([c("converter", "Converter", lambda: self._acao_esboco("converter"),
+                    "Converter entidades: linhas/barras de outro plano projetadas neste"),
+                  c("construcao", "Construção", lambda: self._acao_esboco("construcao"),
+                    "Geometria de construção (liga/desliga nas selecionadas)"),
+                  c("apagar", "Apagar", lambda: self.esb.apagar_selecionadas(), "Apagar as selecionadas", None)])
+        p.separador()
+        p.grande(c("cota", "Cota inteligente", lambda: f("cota"),
+                   "Cota: comprimento, raio, distância entre pontos/linhas paralelas, ângulo", "D"))
+        p.grande(c("relacao", "Relações", lambda: f("selecionar"),
+                   "Selecione entidades: o painel mostra as relações que cabem (horizontal, paralela, tangente…)"))
+        p.grande(c("selecionar", "Selecionar", lambda: f("selecionar"), "Selecionar / arrastar pontos"))
+        p.separador()
+        p.grande(c("normal", "Normal a", lambda: self.esb.normal_a() if self.esb.ativo else None,
+                   "Vista de frente para o plano do esboço"))
+        # 2) PERFIL
+        p = cm.aba("2 Perfil", "Membro estrutural: perfil, ponto de inserção e rotação nas linhas do esboço")
+        p.grande(c("membro", "Membro estrutural", lambda: self.esb.abrir_membro(),
+                   "Linhas do esboço → barras: escolha o perfil, onde ele se alinha (topo, centro…) e a rotação", "M"))
+        p.separador()
+        p.grande(c("secao", "Seções", lambda: self.mostrar_aba("Seções"), "Seções do modelo e catálogo de perfis"))
+        p.grande(c("material", "Materiais", lambda: self.mostrar_aba("Materiais"), "Aço e outros materiais"))
+        p.grande(c("tabela", "Barras", lambda: self.mostrar_aba("Barras"),
+                   "Tabela das barras (perfil, ponto de inserção, liberações)"))
+        p.separador()
+        p.grande(c("normal", "Perfis em 3D", lambda: self.ck_perfis.toggle(),
+                   "Mostrar/esconder a forma real dos perfis na vista"))
+        # 3) FIXAÇÕES E CARGAS
+        p = cm.aba("3 Fixações e cargas", "Apoios, cargas e combinações")
+        p.grande(c("fixacao", "Fixação", lambda: self.abrir_pm("fixacao"), "Apoios: engaste, rótula, rolete…"))
+        p.separador()
+        p.grande(c("forca", "Força nos nós", lambda: self.abrir_pm("nodal"), "Força / momento nos nós"))
+        p.grande(c("distribuida", "Carga distribuída", lambda: self.abrir_pm("dist"), "Carga distribuída nas barras"))
+        p.grande(c("gravidade", "Gravidade", lambda: self._arvore_acao("peso_proprio", None),
+                   "Peso próprio num padrão de carga"))
+        p.separador()
+        p.coluna([c("padrao", "Padrões de carga", lambda: self.mostrar_aba("Cargas"), "Padrões e tipos de carga"),
+                  c("combinacao", "Combinações", lambda: self.mostrar_aba("Combinações"), "Combinações de carga"),
+                  c("tabela", "Ver todas as cargas", lambda: self.cb_vista.setCurrentText("Cargas (todas)"),
+                    "Mostrar todas as cargas na vista")])
+        # 4) ANÁLISE E AJUSTES
+        p = cm.aba("4 Análise e ajustes", "Rodar a análise, verificar pela norma e ajustar parâmetros")
+        p.widget(self.cb_combo, "Combinação / padrão")
+        p.widget(self.cb_analise, "Análise")
+        p.widget(self.cb_motor, "Motor")
+        p.separador()
+        self.ac_rodar = c("rodar", "Rodar", self.rodar, "Rodar a análise", "F5")
+        p.grande(self.ac_rodar)
+        p.separador()
+        self.ac_aisc = c("norma", "Verificar norma", self.verificar, "Verificar as barras pela norma escolhida", "F6")
+        p.grande(self.ac_aisc)
+        self.ac_comparar = c("comparar", "Comparar normas…", self.comparar_normas,
+                             "Verificar por várias normas e ver o parecer comparando os resultados", "Shift+F6")
+        p.grande(self.ac_comparar)
+        p.separador()
+        p.coluna([c("norma", "Norma e parâmetros", lambda: self.mostrar_aba("Norma"),
+                    "Norma, método, parâmetros (presets) e geração de combinações"),
+                  c("tabela", "Nós", lambda: self.mostrar_aba("Nós"), "Tabela de nós"),
+                  c("tabela", "Exibição", lambda: (self._docks["Exibição"].show(), self._docks["Exibição"].raise_()),
+                    "Vista, escala da deformada, textos")])
+        tr = QToolBar("CommandManager")
+        tr.setObjectName("command_manager")
+        tr.setMovable(False)
+        tr.addWidget(cm)
+        self.addToolBarBreak()
+        self.addToolBar(tr)
 
     def _paineis(self):
         # exibição
@@ -355,6 +426,8 @@ class Janela(QMainWindow):
         self.ck_rotulos = QCheckBox("Números de nós e barras")
         self.ck_apoios = QCheckBox("Símbolos de apoio")
         self.ck_apoios.setChecked(True)
+        self.ck_perfis = QCheckBox("Perfis em 3D (forma real, alinhamento e rotação)")
+        self.ck_perfis.setChecked(True)
         self.sp_fonte = QDoubleSpinBox()
         self.sp_fonte.setRange(6, 40)
         self.sp_fonte.setDecimals(0)
@@ -366,6 +439,7 @@ class Janela(QMainWindow):
         f.addRow(self.ck_valores)
         f.addRow(self.ck_rotulos)
         f.addRow(self.ck_apoios)
+        f.addRow(self.ck_perfis)
         f.addRow("Tamanho do texto", self.sp_fonte)
         f.addRow("Escala da deformada", self.sp_escala)
         f.addRow("Modo", self.cb_modo)
@@ -376,7 +450,7 @@ class Janela(QMainWindow):
         f.addRow(self.lb_info)
         for s in (self.cb_vista.currentIndexChanged, self.cb_modo.currentIndexChanged, self.sl_passo.valueChanged):
             s.connect(lambda _: self.desenhar())
-        for ck in (self.ck_valores, self.ck_rotulos, self.ck_apoios):
+        for ck in (self.ck_valores, self.ck_rotulos, self.ck_apoios, self.ck_perfis):
             ck.toggled.connect(lambda _: self.desenhar())
         self.sp_escala.editingFinished.connect(self.desenhar)
         self.sp_fonte.editingFinished.connect(self.desenhar)
@@ -390,6 +464,7 @@ class Janela(QMainWindow):
         self.pilha.addWidget(self.esb.area_pe)
         self.pilha.addWidget(self.esb.area_pmb)
         d_est = self._dock("Estudo", self.pilha, Qt.LeftDockWidgetArea)
+        d_est.setWindowTitle("Árvore do modelo")                   # FeatureManager: tudo o que foi modelado
         self.tabifyDockWidget(d_exib, d_est)
         d_est.raise_()
         self.arvore.escolheu.connect(self._arvore_escolheu)
@@ -1048,6 +1123,8 @@ class Janela(QMainWindow):
                 malha.cell_data["seção"] = np.array([nomes.index(self.proj.sap.barras[f]["secao"]) % 10 for f in fs])
                 pl.add_mesh(malha, scalars="seção", cmap="tab10", clim=(0, 9), line_width=4, show_scalar_bar=False,
                             pickable=True)
+                if self.ck_perfis.isChecked():
+                    self._perfis_3d(pl, nomes)
                 lut = pv.LookupTable("tab10")
                 lut.scalar_range = (0, 9)
                 pl.add_legend([[s, lut.map_value(k % 10)[:3]] for k, s in enumerate(nomes)][:12], bcolor="white",
@@ -1459,6 +1536,25 @@ class Janela(QMainWindow):
         self.desenhar()
 
     def _arvore_editar(self, ch):
+        """Duplo clique na árvore (como no FeatureManager): abre o comando que edita o item."""
+        if ch[0] in ("plano", "linha", "arco"):
+            self.esb.entrar(plano=ch[1], ferramenta="selecionar")
+            if ch[0] == "linha":
+                k = next((i for i, ln in enumerate(self.esb.linhas) if ln["id"] == ch[2]), None)
+                if k is not None:
+                    self.esb.selecionar([k])
+            elif ch[0] == "arco":
+                self.esb.selecionar([], [f"A{ch[2]}"])
+            return
+        if ch[0] == "membro":
+            self.esb.editar_membro(ch[1], ch[2], ch[3])
+            return
+        if ch[0] in ("grupo_pecas", "secao"):
+            self.esb.abrir_membro()
+            return
+        if ch[0] == "material":
+            self.mostrar_aba("Materiais")
+            return
         if ch[0] == "peso_proprio":
             self._arvore_acao("peso_proprio", ch[1])
             return
@@ -1474,7 +1570,23 @@ class Janela(QMainWindow):
         self.editor.recarregar()
         self._modelo_mudou()
 
+    def mostrar_aba(self, titulo: str):
+        """Aba do painel Modelo (Nós, Barras, Seções, Materiais, Cargas, Combinações, Norma)."""
+        self.esconder_direita(False)
+        d = self._docks["Modelo"]
+        d.show()
+        d.raise_()
+        ab = self.editor.abas
+        for k in range(ab.count()):
+            if ab.tabText(k) == titulo:
+                ab.setCurrentIndex(k)
+                return True
+        return False
+
     def _arvore_acao(self, acao, p):
+        if acao == "membro":
+            self.esb.abrir_membro()
+            return
         if acao in ("fixacao", "nodal", "dist"):
             self.abrir_pm(acao, p)
             return
@@ -1533,6 +1645,56 @@ class Janela(QMainWindow):
                 melhor, dmin = f, d
         return melhor
 
+    def _perfis_3d(self, pl, nomes):
+        """Forma real dos perfis (mesma cor da seção na legenda), no ponto de inserção e na rotação de cada barra."""
+        from interface.perfil_ui import malha_modelo
+        m = self.proj.sap
+        if len(m.barras) > 3000:                                   # modelo enorme: só as linhas
+            return
+        lut = pv.LookupTable("tab10")
+        lut.scalar_range = (0, 9)
+        for k, s in enumerate(nomes):
+            malha = malha_modelo(m, [f for f, b in m.barras.items() if b["secao"] == s])
+            if malha is not None:
+                pl.add_mesh(malha, color=lut.map_value(k % 10)[:3], opacity=0.55, pickable=False)
+
+    def _realce_plano(self, pl, m, cor):
+        """Plano escolhido na árvore: retângulo translúcido + as linhas do esboço dele (ou a linha/arco escolhido)."""
+        from nucleo import arvore_modelo as A
+        from nucleo import esboco as S
+        from nucleo import esboco_geo as G
+        e = S.esboco_do_modelo(m)
+        ch = self.destaque
+        plano = next((p for p in S.planos_do_modelo(m) if p.nome == ch[1]), None)
+        if ch[0] == "linha":
+            ls = [ln for ln in e["linhas"] if ln["id"] == ch[2]]
+            arcs = []
+        elif ch[0] == "arco":
+            ls, arcs = [], [o for o in e["arcos"] if o["id"] == ch[2]]
+        elif plano is None:                                       # esboço 3D
+            ls, arcs = [e["linhas"][k] for k in A.linhas_3d(m)], []
+        else:
+            ents = A.entidades_do_plano(m, plano)
+            ls, arcs = [e["linhas"][k] for k in ents["linhas"]], [e["arcos"][k] for k in ents["arcos"]]
+        if plano is not None:
+            P = [plano.para_2d(q) for q in list(m.juntas.values()) + S.pontos_do_esboco(m)] or [np.zeros(2)]
+            P = np.array(P)
+            lo, hi = P.min(axis=0), P.max(axis=0)
+            f = max(0.1 * float((hi - lo).max()), 500.0)
+            cs = [plano.para_3d(c) for c in ((lo[0] - f, lo[1] - f), (hi[0] + f, lo[1] - f), (hi[0] + f, hi[1] + f),
+                                              (lo[0] - f, hi[1] + f))]
+            ret = pv.PolyData(np.array(cs), faces=[4, 0, 1, 2, 3])
+            pl.add_mesh(ret, color="#4fc3f7", opacity=0.15, pickable=False)
+            pl.add_mesh(ret.extract_feature_edges(boundary_edges=True, feature_edges=False, manifold_edges=False),
+                        color="#0288d1", line_width=2, pickable=False)
+        segs = [(ln["a"], ln["b"]) for ln in ls]
+        for o in arcs:
+            Q = G.pontos_arco(o, 4.0)
+            segs += [(Q[i], Q[i + 1]) for i in range(len(Q) - 1)]
+        if segs:
+            pl.add_mesh(pv.line_segments_from_points(np.array(segs).reshape(-1, 3)), color=cor, line_width=6,
+                        pickable=False)
+
     def _realces(self, pl):
         """Seleção do PropertyManager (laranja) e item escolhido na árvore (ciano)."""
         if not self.proj:
@@ -1545,6 +1707,11 @@ class Janela(QMainWindow):
             cor = "#00b8d4"
             if self.destaque[0] == "secao":
                 barras = [f for f, b in m.barras.items() if b["secao"] == self.destaque[1]]
+            elif self.destaque[0] == "membro":
+                from nucleo.arvore_modelo import grupos_membros
+                barras = grupos_membros(m).get(tuple(self.destaque[1:]), [])
+            elif self.destaque[0] in ("plano", "linha", "arco") and not self.esb.ativo:
+                self._realce_plano(pl, m, cor)
             elif self.destaque[0] == "fixacao":
                 nos = [self.destaque[1]]
             elif self.destaque[0] == "nodal" and self.cb_vista.currentText().startswith("Cargas"):

@@ -251,6 +251,77 @@ def _icone_extra(nome, p, pen, ponto, azul, cinza, laranja):
     elif nome == "construcao":
         pen(laranja, 2.2, Qt.DashLine)
         p.drawLine(QPointF(5, 27), QPointF(27, 5))
+    elif nome == "fixacao":                                   # engaste: base hachurada
+        pen(cinza, 2.2)
+        p.drawLine(QPointF(16, 4), QPointF(16, 20))
+        p.setBrush(QColor("#2e7d32"))
+        p.drawPolygon(QPolygonF([QPointF(16, 20), QPointF(8, 27), QPointF(24, 27)]))
+        p.setBrush(Qt.NoBrush)
+        pen(QColor("#2e7d32"), 1.4)
+        for x in (6, 12, 18, 24):
+            p.drawLine(QPointF(x, 30), QPointF(x + 4, 27))
+    elif nome in ("forca", "gravidade"):
+        cor = QColor("#c62828") if nome == "forca" else QColor("#6a1b9a")
+        pen(cor, 2.4)
+        p.drawLine(QPointF(16, 4), QPointF(16, 22))
+        p.setBrush(cor)
+        p.drawPolygon(QPolygonF([QPointF(16, 28), QPointF(11, 20), QPointF(21, 20)]))
+        p.setBrush(Qt.NoBrush)
+        if nome == "gravidade":
+            f = p.font()
+            f.setPixelSize(10)
+            f.setBold(True)
+            p.setFont(f)
+            p.drawText(QRectF(18, 2, 14, 12), Qt.AlignLeft, "g")
+    elif nome == "distribuida":
+        pen(cinza, 2.0)
+        p.drawLine(QPointF(4, 27), QPointF(28, 27))
+        pen(QColor("#c62828"), 1.6)
+        p.drawLine(QPointF(4, 8), QPointF(28, 8))
+        for x in (6, 13, 20, 27):
+            p.drawLine(QPointF(x, 8), QPointF(x, 22))
+            p.drawPolyline(QPolygonF([QPointF(x - 2.5, 19), QPointF(x, 23), QPointF(x + 2.5, 19)]))
+    elif nome == "rodar":
+        p.setBrush(QColor("#2e7d32"))
+        pen(QColor("#1b5e20"), 1.2)
+        p.drawPolygon(QPolygonF([QPointF(9, 5), QPointF(27, 16), QPointF(9, 27)]))
+        p.setBrush(Qt.NoBrush)
+    elif nome in ("norma", "comparar"):
+        p.setBrush(QColor("#fff8e1"))
+        pen(cinza, 1.4)
+        p.drawRect(QRectF(6, 3, 17, 24) if nome == "norma" else QRectF(3, 6, 15, 22))
+        if nome == "comparar":
+            p.drawRect(QRectF(14, 3, 15, 22))
+        p.setBrush(Qt.NoBrush)
+        pen(QColor("#2e7d32"), 2.6)
+        p.drawPolyline(QPolygonF([QPointF(10, 17), QPointF(14, 22), QPointF(23, 10)]))
+    elif nome == "secao":
+        p.setBrush(QColor("#90a4ae"))
+        pen(cinza, 1.2)
+        p.drawPolygon(QPolygonF([QPointF(6, 5), QPointF(26, 5), QPointF(26, 9), QPointF(18, 9), QPointF(18, 23),
+                                 QPointF(26, 23), QPointF(26, 27), QPointF(6, 27), QPointF(6, 23), QPointF(14, 23),
+                                 QPointF(14, 9), QPointF(6, 9)]))
+        p.setBrush(Qt.NoBrush)
+        ponto(16, 5)
+    elif nome == "material":
+        p.setBrush(QColor("#b0bec5"))
+        pen(cinza, 1.2)
+        p.drawPolygon(QPolygonF([QPointF(4, 22), QPointF(12, 14), QPointF(28, 14), QPointF(20, 22)]))
+        p.drawPolygon(QPolygonF([QPointF(4, 22), QPointF(20, 22), QPointF(20, 27), QPointF(4, 27)]))
+        p.setBrush(Qt.NoBrush)
+    elif nome in ("combinacao", "padrao"):
+        f = p.font()
+        f.setPixelSize(12 if nome == "combinacao" else 14)
+        f.setBold(True)
+        p.setFont(f)
+        pen(azul)
+        p.drawText(QRectF(1, 4, 30, 24), Qt.AlignCenter, "Σγ" if nome == "combinacao" else "P")
+    elif nome == "tabela":
+        pen(cinza, 1.2)
+        p.drawRect(QRectF(4, 6, 24, 20))
+        for y in (11, 16, 21):
+            p.drawLine(QPointF(4, y), QPointF(28, y))
+        p.drawLine(QPointF(12, 6), QPointF(12, 26))
     elif nome == "relacao":
         pen(azul, 2.0)
         p.drawLine(QPointF(4, 22), QPointF(20, 22))
@@ -439,7 +510,7 @@ class PainelEsboco(QWidget):
         self.lb_ajuda.setStyleSheet("color: #9aa5ad; font-size: 8pt;")
         v.addWidget(self.lb_ajuda)
 
-        g, gl = _grupo("Plano e ferramenta")
+        g, gl = _grupo("Plano")
         self.cb_plano = QComboBox()
         self.cb_plano.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
         self.cb_plano.setMinimumContentsLength(8)
@@ -477,7 +548,10 @@ class PainelEsboco(QWidget):
             b.setAutoRaise(True)
             self.bt_acao[chave] = b
             hf.addWidget(b, k // por_linha, k % por_linha)
-        gl.addLayout(hf, 1, 0, 1, 3)
+        self.grade_ferr = QWidget()                             # as ferramentas estão no CommandManager (aba Esboço);
+        self.grade_ferr.setLayout(hf)                           # aqui ficam só as opções, como no PropertyManager
+        self.grade_ferr.hide()
+        gl.addWidget(self.grade_ferr, 1, 0, 1, 3)
         self.ck_construcao = QCheckBox("Para construção (o que for desenhado agora)")
         self.ck_construcao.setToolTip("Como no SOLIDWORKS: geometria de construção é tracejada e não vira membro")
         gl.addWidget(self.ck_construcao, 2, 0, 1, 3)
@@ -599,6 +673,29 @@ class PainelMembro(QWidget):
         self.cb_norma.currentTextChanged.connect(self._norma_mudou)
         self.cb_tipo.currentTextChanged.connect(self._tipo_mudou)
         self.cb_perfil.currentTextChanged.connect(self._perfil_mudou)
+        # Localizar perfil (SOLIDWORKS): ponto da seção por onde passa a linha + ângulo de rotação
+        from interface.perfil_ui import SeletorInsercao
+        g = QGroupBox("Alinhamento do perfil")
+        gv = QVBoxLayout(g)
+        self.seletor = SeletorInsercao()
+        gv.addWidget(self.seletor)
+        h = QHBoxLayout()
+        h.addWidget(QLabel("Rotação"))
+        self.sp_ang = _spin(-360, 360, "°", 1, 0.0)
+        self.sp_ang.setButtonSymbols(QDoubleSpinBox.UpDownArrows)
+        self.sp_ang.setSingleStep(90)
+        h.addWidget(self.sp_ang, 1)
+        for a in (0, 90, 180, 270):
+            b = QToolButton()
+            b.setText(f"{a}°")
+            b.clicked.connect(lambda *_, a=a: self.sp_ang.setValue(a))
+            h.addWidget(b)
+        gv.addLayout(h)
+        self.ck_ver3d = QCheckBox("Mostrar o perfil em 3D (forma real)")
+        self.ck_ver3d.setChecked(True)
+        gv.addWidget(self.ck_ver3d)
+        v.addWidget(g)
+        self.sp_ang.valueChanged.connect(lambda a: self.seletor.definir(ang=a))
         g = QGroupBox("Linhas (grupo)")
         gv = QVBoxLayout(g)
         self.lista = QListWidget()
@@ -659,6 +756,15 @@ class PainelMembro(QWidget):
     def _perfil_mudou(self, nome):
         from nucleo.modelador import catalogo
         c = catalogo().get(nome)
+        sec = getattr(self, "_sec_modelo", {}).get(nome)
+        if sec is None and c:
+            from nucleo.modelador import secao_catalogo
+            try:
+                sec = secao_catalogo(nome, "A36")
+            except Exception:
+                sec = None
+        if sec and hasattr(self, "seletor"):
+            self.seletor.definir(secao=sec)
         if c:
             self.lb_perfil.setText(f"{c.get('familia', '')}: d = {c['d']:.0f} mm, bf = {c.get('bf', 0):.0f} mm, "
                                    f"A = {c['A'] / 100:.1f} cm², massa ≈ {c['A'] * 7.85e-3:.1f} kg/m")
@@ -778,6 +884,9 @@ class ControleEsboco(QObject):
         self.pmb.bt_todas.clicked.connect(lambda *_: self._membro_sel([k for k, ln in enumerate(self.linhas)
                                                                         if not ln["perfil"]]))
         self.pmb.bt_limpar.clicked.connect(lambda *_: self._membro_sel([]))
+        self.pmb.seletor.mudou.connect(lambda _: self.j.desenhar() if self.membro else None)
+        self.pmb.sp_ang.valueChanged.connect(lambda _: self.j.desenhar() if self.membro else None)
+        self.pmb.ck_ver3d.toggled.connect(lambda _: self.j.desenhar() if self.membro else None)
 
     # ---- desfazer / refazer -------------------------------------------------------------------------------------
     def marco(self):
@@ -873,6 +982,8 @@ class ControleEsboco(QObject):
         self._docs_direita = j.esconder_direita(True)            # SOLIDWORKS: o esboço ocupa a tela
         j.modo_tela_cheia_esboco(True)
         j.canto.mostrar("esboco")
+        if getattr(j, "cm", None) is not None:
+            j.cm.mostrar("1 Esboço")                          # o CommandManager acompanha o comando
         self.usar(ferramenta, redesenhar=False)
         self._lista()
         self.normal_a()
@@ -905,6 +1016,7 @@ class ControleEsboco(QObject):
         sem = sum(not ln["perfil"] for ln in self.linhas)
         if manter:
             self.j.log(f"Esboço fechado: {n} linha(s), {sem} sem perfil (use Membro estrutural para virar barra).")
+        self.j.arvore.carregar(self.m)                         # FeatureManager mostra o que mudou
         self.j.desenhar()
 
     def usar(self, ferramenta: str, redesenhar: bool = True, manter_cadeia: bool = False):
@@ -1773,6 +1885,7 @@ class ControleEsboco(QObject):
         if not j.proj:
             j.novo()
         pre = list(self.sel)
+        self.pmb.lb_titulo.setText("Membro estrutural")
         if self.ativo:
             self.sair(True)
         S.linhas_das_barras(self.m)
@@ -1785,11 +1898,28 @@ class ControleEsboco(QObject):
         j._docks["Estudo"].show()
         j._docks["Estudo"].raise_()
         j.canto.mostrar("membro")
+        if getattr(j, "cm", None) is not None:
+            j.cm.mostrar("2 Perfil")
         self._docs_direita_membro = j.esconder_direita(True)
         j.modo_tela_cheia_esboco(True)
         self._membro_sel(pre)
         if not self.linhas:
             j.log("Membro estrutural: não há linhas de esboço — desenhe primeiro (Esboço › Linha) ou importe um IGES.")
+
+    def editar_membro(self, secao: str, cardinal: int = 10, ang: float = 0.0):
+        """Editar um membro estrutural da árvore: abre o PropertyManager com as linhas dele já escolhidas, o perfil e
+        o alinhamento atuais (como Editar recurso no SOLIDWORKS)."""
+        from nucleo.arvore_modelo import grupos_membros
+        S.linhas_das_barras(self.m)
+        alvo = set(grupos_membros(self.m).get((secao, int(cardinal), round(float(ang), 3)), []))
+        ks = [k for k, ln in enumerate(self.linhas) if ln.get("perfil") and alvo & set(S.barras_das_linhas(self.m, [k]))]
+        self.sel = ks
+        self.abrir_membro(secao)
+        self._membro_sel(ks)
+        self.pmb.seletor.definir(cardinal=cardinal)
+        self.pmb.sp_ang.setValue(float(ang))
+        self.pmb.lb_titulo.setText(f"Membro estrutural — editar {secao}")
+        return ks
 
     def _membro_sel(self, idx):
         self.sel = sorted(set(idx))
@@ -1812,9 +1942,10 @@ class ControleEsboco(QObject):
         perfil = self.pmb.cb_perfil.currentText().strip()
         self.marco()
         try:
-            r = S.membro_estrutural(self.m, self.sel, perfil) if self.sel else {"novas": [], "trocadas": []}
+            card, ang = self.pmb.seletor.cardinal, self.pmb.sp_ang.value()
+            r = S.membro_estrutural(self.m, self.sel, perfil, cardinal=card, ang=ang) if self.sel else                 {"novas": [], "trocadas": []}
             if arcos:
-                r["novas"] = list(r["novas"]) + list(G.membro_arcos(self.m, arcos, perfil))
+                r["novas"] = list(r["novas"]) + list(G.membro_arcos(self.m, arcos, perfil, cardinal=card, ang=ang))
         except ValueError as e:
             self.historico.pop()
             QMessageBox.warning(self.j, "Membro estrutural", str(e))
@@ -1888,6 +2019,8 @@ class ControleEsboco(QObject):
                     pl.add_mesh(pv.line_segments_from_points(np.array(P).reshape(-1, 3)), color="#78909c",
                                 line_width=2, pickable=False)
         self._desenhar_arcos_pontos(pl, esb, st)
+        if self.membro and self.pmb.ck_ver3d.isChecked():
+            self._previa_perfil(pl)
         if p is None:
             if self.membro:
                 pl.add_text(f"Membro estrutural ({self.pmb.cb_perfil.currentText()}): {len(self.sel)} linha(s) — "
@@ -1921,6 +2054,23 @@ class ControleEsboco(QObject):
                     position="lower_left", font_size=fs,
                     color=COR_ESTADO["conf"] if st is not None and st["conflitos"] else "#0d47a1")
         self._previa(pl)
+
+    def _previa_perfil(self, pl):
+        """Membro estrutural: o perfil escolhido aparece nas linhas selecionadas, já no alinhamento e rotação."""
+        from interface.perfil_ui import malha_perfis
+        from nucleo import perfil_3d as P
+        sec = self.pmb.seletor.secao
+        card, ang = self.pmb.seletor.cardinal, self.pmb.sp_ang.value()
+        segs = [(self.linhas[k]["a"], self.linhas[k]["b"]) for k in self.sel if k < len(self.linhas)]
+        esb = S.esboco_do_modelo(self.m)
+        for o in esb["arcos"]:
+            if f"A{o['id']}" in self.sel_ext:
+                segs += G.segmentos_arco_membro(o)
+        itens = [(P.aneis_3d(a, b, sec, card, ang), np.asarray(b) - np.asarray(a)) for a, b in segs
+                 if np.linalg.norm(np.asarray(b) - np.asarray(a)) > 1e-6]
+        malha = malha_perfis(itens)
+        if malha is not None:
+            pl.add_mesh(malha, color="#ffb74d", opacity=0.85, smooth_shading=False, pickable=False)
 
     def _desenhar_arcos_pontos(self, pl, esb, st):
         """Arcos/círculos (cor do estado; construção tracejada) e pontos de esboço."""
@@ -2050,20 +2200,25 @@ class CantoConfirmacao(QWidget):
         self.esb = esb
         self.setAttribute(Qt.WA_NativeWindow)                      # fica por cima da janela nativa do VTK
         h = QHBoxLayout(self)
-        h.setContentsMargins(6, 6, 6, 6)
+        h.setContentsMargins(10, 6, 6, 6)
+        h.setSpacing(4)
         self.lb = QLabel()
-        self.lb.setStyleSheet("color: #ffffff; font-weight: 600;")
+        self.lb.setStyleSheet("color: #263238; font-weight: 600; font-size: 10pt;")
         h.addWidget(self.lb)
         self.bt_ok = QToolButton()
         self.bt_x = QToolButton()
+        from PySide6.QtCore import QSize
         for b, nome in ((self.bt_ok, "ok"), (self.bt_x, "cancelar")):
-            b.setIcon(icone(nome, 30))
-            b.setIconSize(b.iconSize() * 1.6)
+            b.setIcon(icone(nome, 40))
+            b.setIconSize(QSize(34, 34))
+            b.setFixedSize(QSize(44, 44))
             b.setAutoRaise(True)
             h.addWidget(b)
+        if pai is not None:
+            pai.installEventFilter(self)                           # acompanha o tamanho da vista
         self.bt_ok.clicked.connect(lambda *_: self._ok())
         self.bt_x.clicked.connect(lambda *_: self._x())
-        self.setStyleSheet("CantoConfirmacao { background: #2b2b2b; border: 1px solid #5f6b73; }")
+        self.setStyleSheet("CantoConfirmacao { background: #eceff1; border: 1px solid #90a4ae; }")
         self.setAutoFillBackground(True)
         self.modo = None
         self.hide()
@@ -2077,7 +2232,27 @@ class CantoConfirmacao(QWidget):
         self.bt_ok.setToolTip("Sair do esboço (manter)" if modo == "esboco" else "OK — criar as barras")
         self.bt_x.setToolTip("Descartar as alterações do esboço" if modo == "esboco" else "Cancelar")
         self.show()
+        self.posicionar()
+
+    def posicionar(self):
+        """Canto superior direito da vista, com folga (antes encostava na borda e parecia cortado)."""
+        pai = self.parentWidget()
+        if pai is None:
+            return
+        self.adjustSize()
+        self.resize(self.sizeHint())
+        self.move(max(0, pai.width() - self.width() - 14), 12)
         self.raise_()
+
+    def eventFilter(self, obj, ev):
+        from PySide6.QtCore import QEvent
+        if ev.type() in (QEvent.Resize, QEvent.Show) and self.modo is not None:
+            self.posicionar()
+        return False
+
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        self.posicionar()
 
     def _ok(self):
         if self.modo == "esboco":

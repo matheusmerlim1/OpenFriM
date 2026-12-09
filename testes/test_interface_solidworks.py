@@ -1,0 +1,151 @@
+"""Interface como o SOLIDWORKS (pedido de 09/dez): CommandManager com abas na ordem do trabalho (Esboço → Perfil →
+Fixações e cargas → Análise e ajustes), árvore do modelo (planos com as linhas do esboço, membros estruturais com
+perfil/alinhamento — clique realça, duplo clique edita), alinhamento do perfil e canto ✓ ✗ sem ficar cortado."""
+import os
+
+import numpy as np
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+pytest.importorskip("pyvistaqt")
+
+from PySide6.QtCore import Qt  # noqa: E402
+
+from nucleo import esboco as S  # noqa: E402
+from nucleo import esboco_geo as G  # noqa: E402
+from nucleo.projeto import Projeto  # noqa: E402
+
+XZ = "Plano XZ (Y = 0)"
+
+
+@pytest.fixture(scope="module")
+def app():
+    return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+
+
+@pytest.fixture()
+def j(app, tmp_path):
+    from interface.app import Janela
+    j = Janela(fora_da_tela=True)
+    j._carregar(Projeto.novo(tmp_path))
+    j.vista.ren_win.SetSize(1000, 700)
+    j.resize(1400, 900)
+    yield j
+    j.modificado = False
+    j.close()
+
+
+def _portico(j):
+    m = j.proj.sap
+    pl = S.plano_base("XZ")
+    for a, b in (((0, 0), (0, 3000)), ((0, 3000), (4000, 3000)), ((4000, 3000), (4000, 0))):
+        G.linha(m, pl, a, b)
+    return m
+
+
+def test_command_manager_abas_na_ordem_do_trabalho(j):
+    assert list(j.cm.paginas) == ["1 Esboço", "2 Perfil", "3 Fixações e cargas", "4 Análise e ajustes"]
+    assert j.cm.abas.shape() == QtWidgets.QTabBar.RoundedSouth                 # abas embaixo, como no SOLIDWORKS
+    esb = j.cm.paginas["1 Esboço"].botoes
+    assert {"Esboço", "Linha", "Retângulo", "Círculo", "Aparar", "Cota inteligente", "Relações"} <= set(esb)
+    assert esb["Retângulo"].menu() is not None                                 # variantes no ▾
+    assert [a.text() for a in esb["Retângulo"].menu().actions()] == ["Retângulo", "Retângulo pelo centro",
+                                                                      "Retângulo por 3 pontos"]
+    # atalhos valem com qualquer aba aberta (as ações estão na janela)
+    atalhos = {a.shortcut().toString() for a in j.actions()}
+    assert {"S", "L", "R", "D", "T", "M", "F5", "F6"} <= atalhos
+    j.cm.mostrar("4 Análise e ajustes")
+    j._acoes_cm["Linha de centro"].trigger()                                   # clicou na ferramenta: entra no esboço
+    assert j.esb.ativo and j.esb.ferramenta == "linha_centro" and j.cm.atual() == "1 Esboço"
+    j.esb.sair(True)
+    j._acoes_cm["Membro estrutural"].trigger()
+    assert j.esb.membro and j.cm.atual() == "2 Perfil"
+
+
+def test_canto_confirmacao_nao_fica_cortado(j):
+    j.show()
+    QtWidgets.QApplication.processEvents()
+    j.esb.entrar(plano=XZ)
+    QtWidgets.QApplication.processEvents()
+    c, pai = j.canto, j.canto.parentWidget()
+    assert c.isVisible() and c.y() >= 10 and c.x() + c.width() <= pai.width() - 10
+    assert c.width() >= c.sizeHint().width() and c.height() >= c.sizeHint().height()
+    pai.resize(pai.width() - 200, pai.height())                                # acompanha o tamanho da vista
+    QtWidgets.QApplication.processEvents()
+    assert c.x() + c.width() <= pai.width() - 10
+    j.esb.sair(True)
+    assert not c.isVisible()
+
+
+def test_arvore_mostra_planos_com_as_linhas_e_edita_no_duplo_clique(j):
+    m = _portico(j)
+    j.arvore.carregar(m)
+    it = j.arvore.item_de(("plano", XZ))
+    assert it is not None and "3 linha(s)" in it.text(0) and it.childCount() == 3
+    for nome in ("Plano XY (Z = 0)", "Plano YZ (X = 0)"):                       # os 3 planos sempre, como Top/Front/Right
+        assert j.arvore.item_de(("plano", nome)) is not None
+    j.arvore.escolheu.emit(("plano", XZ))                                       # clique: realça plano e linhas
+    assert j.destaque == ("plano", XZ)
+    j.arvore.editar.emit(("plano", XZ))                                         # duplo clique: edita o esboço
+    assert j.esb.ativo and j.esb.plano.nome == XZ
+    j.esb.sair(True)
+    lid = m.esboco["linhas"][1]["id"]
+    j.arvore.editar.emit(("linha", XZ, lid))                                    # duplo clique numa linha: já selecionada
+    assert j.esb.ativo and j.esb.sel == [1]
+    j.esb.sair(True)
+
+
+def test_membro_com_alinhamento_aparece_na_arvore_e_reabre_para_editar(j):
+    m = _portico(j)
+    e = j.esb
+    e.selecionar([1])
+    e.abrir_membro("W250X32.7")
+    e._membro_sel([1])
+    e.pmb.seletor.escolher(8)                                                   # topo da mesa na linha
+    e.pmb.sp_ang.setValue(90)
+    j.desenhar()                                                                # prévia 3D do perfil sem erro
+    r = e.aplicar_membro()
+    assert r["novas"] and all(m.barras[f]["cardinal"] == 8 and m.barras[f]["ang"] == 90 for f in r["novas"])
+    j.arvore.carregar(m)
+    ch = ("membro", "W250X32.7", 8, 90.0)
+    it = j.arvore.item_de(ch)
+    assert it is not None and "Topo (meio)" in it.text(0) and "90°" in it.text(0)
+    j.arvore.escolheu.emit(ch)
+    j.arvore.editar.emit(ch)                                                    # editar: abre com as linhas e o alinhamento
+    assert e.membro and e.pmb.seletor.cardinal == 8 and e.pmb.sp_ang.value() == 90
+    assert len(e.sel) == 1 and np.allclose(e.linhas[e.sel[0]]["a"][2], 3000)
+    e.pmb.seletor.escolher(2)
+    e.aplicar_membro()
+    assert all(b["cardinal"] == 2 for b in m.barras.values())
+
+
+def test_perfis_3d_na_vista(j):
+    m = _portico(j)
+    S.membro_estrutural(m, [0, 1, 2], "W250X32.7", cardinal=8)
+    j.cb_vista.setCurrentText("Modelo (seções)")
+    n0 = len(j.vista.renderer.actors)
+    j.ck_perfis.setChecked(False)
+    j.desenhar()
+    sem = len(j.vista.renderer.actors)
+    j.ck_perfis.setChecked(True)
+    j.desenhar()
+    assert len(j.vista.renderer.actors) == sem + 1 and n0 >= 0                 # 1 malha por perfil
+
+
+def test_seletor_de_insercao_clicavel(app):
+    from PySide6.QtCore import QPointF
+    from interface.perfil_ui import SeletorInsercao
+    s = SeletorInsercao()
+    s.resize(200, 200)
+    vistos = []
+    s.mudou.connect(vistos.append)
+    _, pts, tela = s._geo()
+    alvo = tela(pts[9])
+    assert s._mais_perto(QPointF(alvo.x() + 2, alvo.y())) == 9
+    s.escolher(9)
+    assert vistos == [9] and s.cardinal == 9
+    s.definir(ang=90)
+    _, pts, tela = s._geo()
+    assert abs(tela(pts[8]).x() - 100) > 30                                      # girou: o "topo" foi para o lado
+    s.grab()                                                                     # pinta sem erro

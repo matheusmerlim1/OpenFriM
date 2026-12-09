@@ -681,7 +681,8 @@ def segmentos_arco_membro(o, passo_graus: float = 10.0) -> list[tuple[np.ndarray
     return [(P[k], P[k + 1]) for k in range(len(P) - 1)]
 
 
-def membro_arcos(m, indices: list[int], perfil: str, passo_graus: float = 10.0) -> list[int]:
+def membro_arcos(m, indices: list[int], perfil: str, passo_graus: float = 10.0, cardinal: int | None = None,
+                 ang: float | None = None) -> list[int]:
     """Arcos/círculos do esboço → barras retas (segmentos de no máximo passo_graus) com o perfil."""
     from .modelador import catalogo, importar_linhas, secao_catalogo
     e = esboco_do_modelo(m)
@@ -696,4 +697,7 @@ def membro_arcos(m, indices: list[int], perfil: str, passo_graus: float = 10.0) 
             raise ValueError(f"A{o['id']} é de construção — não vira membro")
         segs += segmentos_arco_membro(o, passo_graus)
         o["perfil"] = perfil
-    return importar_linhas(m, segs, perfil, tol=1.0) if segs else []
+    novas = importar_linhas(m, segs, perfil, tol=1.0) if segs else []
+    from .esboco import alinhar_barras
+    alinhar_barras(m, novas, cardinal, ang)
+    return novas

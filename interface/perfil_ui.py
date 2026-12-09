@@ -1,0 +1,145 @@
+"""Perfil na tela: seletor do ponto de inserção desenhado na própria seção (clica no ponto — como o "Localizar
+perfil" do Membro estrutural do SOLIDWORKS) e a malha 3D dos perfis (forma real, alinhada e girada)."""
+from __future__ import annotations
+
+import numpy as np
+import pyvista as pv
+from PySide6.QtCore import QPointF, QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QPolygonF
+from PySide6.QtWidgets import QWidget
+
+from nucleo import perfil_3d as P
+from nucleo.modelador import NOME_INSERCAO
+
+COR_PERFIL = "#b0bec5"
+
+
+class SeletorInsercao(QWidget):
+    """Seção do perfil escolhido com os 9 pontos da caixa + centroide. Clique escolhe; o ponto escolhido fica laranja
+    (é por onde passa a linha do esboço). A rotação gira o desenho."""
+    mudou = Signal(int)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setMinimumSize(170, 170)
+        self.secao: dict = {"Shape": "I/Wide Flange", "t3": 250, "t2": 150, "tf": 12, "tw": 8}
+        self.cardinal = 10
+        self.ang = 0.0
+        self.setMouseTracking(True)
+        self._sob = None
+        self.setToolTip("Clique no ponto da seção por onde passa a linha do esboço")
+
+    def definir(self, secao: dict | None = None, cardinal: int | None = None, ang: float | None = None):
+        if secao:
+            self.secao = secao
+        if cardinal is not None:
+            self.cardinal = int(cardinal)
+        if ang is not None:
+            self.ang = float(ang)
+        self.update()
+
+    def _geo(self):
+        """Anéis e pontos de escolha na tela (já girados e escalados)."""
+        rs = P.aneis(self.secao)
+        todos = np.vstack(rs)
+        w, h = (todos.max(axis=0) - todos.min(axis=0)) / 2
+        pts = {k: np.array([f3 * w, f2 * h]) for k, (f3, f2) in P.CAIXA.items()}
+        pts[10] = P.centroide_secao(rs)
+        a = np.radians(self.ang)
+        R = np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
+        raio = max(float(np.hypot(w, h)), 1e-9)
+        esc = 0.40 * min(self.width(), self.height()) / raio
+        c = np.array([self.width() / 2, self.height() / 2])
+
+        def tela(p):
+            q = R @ np.asarray(p, float) * esc
+            return QPointF(c[0] + q[0], c[1] - q[1])          # a2 para cima na tela
+        return rs, pts, tela
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.fillRect(self.rect(), QColor("#fafafa"))
+        rs, pts, tela = self._geo()
+        path = QPainterPath()
+        path.setFillRule(Qt.OddEvenFill)
+        for r in rs:
+            path.addPolygon(QPolygonF([tela(q) for q in r] + [tela(r[0])]))
+        p.setPen(QPen(QColor("#455a64"), 1.5))
+        p.setBrush(QColor("#cfd8dc"))
+        p.drawPath(path)
+        caixa = [tela(pts[k]) for k in (1, 3, 9, 7)]
+        p.setPen(QPen(QColor("#90a4ae"), 1, Qt.DashLine))
+        p.setBrush(Qt.NoBrush)
+        p.drawPolygon(QPolygonF(caixa))
+        for k, q in pts.items():
+            t = tela(q)
+            sel = k == self.cardinal or (k == 10 and self.cardinal == 11)
+            cor = QColor("#ef6c00") if sel else (QColor("#1565c0") if k == self._sob else QColor("#607d8b"))
+            p.setPen(QPen(cor, 1.5))
+            p.setBrush(cor if sel else QColor("white"))
+            r = 6.5 if sel else 4.5
+            if k == 10:
+                p.drawEllipse(t, r, r)
+                p.drawLine(QPointF(t.x() - r - 3, t.y()), QPointF(t.x() + r + 3, t.y()))
+                p.drawLine(QPointF(t.x(), t.y() - r - 3), QPointF(t.x(), t.y() + r + 3))
+            else:
+                p.drawRect(QRectF(t.x() - r, t.y() - r, 2 * r, 2 * r))
+        p.setPen(QColor("#37474f"))
+        p.drawText(QRectF(4, self.height() - 18, self.width() - 8, 16), Qt.AlignCenter,
+                   f"{NOME_INSERCAO.get(self.cardinal, self.cardinal)}" + (f" · {self.ang:g}°" if self.ang else ""))
+        p.end()
+
+    def _mais_perto(self, pos):
+        _, pts, tela = self._geo()
+        d = {k: np.hypot(tela(q).x() - pos.x(), tela(q).y() - pos.y()) for k, q in pts.items()}
+        k = min(d, key=d.get)
+        return k if d[k] < 18 else None
+
+    def mouseMoveEvent(self, ev):
+        k = self._mais_perto(ev.position())
+        if k != self._sob:
+            self._sob = k
+            self.update()
+
+    def mousePressEvent(self, ev):
+        k = self._mais_perto(ev.position())
+        if k is not None:
+            self.escolher(k)
+
+    def escolher(self, k: int):
+        self.cardinal = int(k)
+        self.update()
+        self.mudou.emit(self.cardinal)
+
+
+def malha_perfis(itens) -> pv.PolyData | None:
+    """itens = [(anéis 3D na ponta i, vetor do eixo)] → superfície dos perfis (paredes laterais + tampas)."""
+    pts, faces = [], []
+    n0 = 0
+    for aneis3d, vet in itens:
+        vet = np.asarray(vet, float)
+        for k, r in enumerate(aneis3d):
+            n = len(r)
+            pts.append(r)
+            pts.append(r + vet)
+            for i in range(n):                                       # paredes
+                a, b = n0 + i, n0 + (i + 1) % n
+                faces += [4, a, b, b + n, a + n]
+            if k == 0 and len(aneis3d) == 1:                         # tampas (seção cheia)
+                faces += [n] + list(range(n0, n0 + n)) + [n] + list(range(n0 + n, n0 + 2 * n))
+            n0 += 2 * n
+    if not pts:
+        return None
+    return pv.PolyData(np.vstack(pts), faces=np.array(faces)).triangulate()
+
+
+def malha_modelo(m, barras=None) -> pv.PolyData | None:
+    barras = list(m.barras) if barras is None else barras
+    itens = []
+    for f in barras:
+        try:
+            itens.append(P.solido(m, f))
+        except (KeyError, ZeroDivisionError, ValueError, FloatingPointError):
+            continue
+    return malha_perfis(itens)

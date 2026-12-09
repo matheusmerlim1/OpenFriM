@@ -103,13 +103,45 @@ class ArvoreEstudo(QTreeWidget):
         self._carregando = True
         self.clear()
         S = QStyle
-        pecas = self._item(self, f"Peças — {len(m.barras)} barra(s)", ("grupo_pecas",), S.SP_DirIcon)
-        por = {}
-        for f, b in m.barras.items():
-            por.setdefault(b["secao"], []).append(f)
-        for s, fs in sorted(por.items()):
-            mat = m.secoes.get(s, {}).get("Material", "")
-            self._item(pecas, f"{s} ({mat}) — {len(fs)} barra(s)", ("secao", s))
+        from nucleo import arvore_modelo as A
+        from nucleo.esboco import ESBOCO_3D, esboco_do_modelo
+        from interface.esboco_ui import icone
+        e = esboco_do_modelo(m)
+        # FeatureManager do SOLIDWORKS: origem, planos (clique = mostra as linhas do esboço; duplo = editar esboço)
+        it = self._item(self, "Origem", ("origem",))
+        it.setIcon(0, icone("normal", 16))
+        for pl, ents in A.planos_com_esboco(m):
+            n = sum(len(v) for v in ents.values())
+            ip = self._item(self, pl.nome + (f"  — esboço: {A.resumo(ents)}" if n else ""), ("plano", pl.nome))
+            ip.setIcon(0, icone("plano", 16))
+            ip.setToolTip(0, "Clique: mostra o plano e as linhas dele. Duplo clique: editar o esboço neste plano.")
+            for k in ents["linhas"][:300]:
+                il = self._item(ip, A.texto_linha(e["linhas"][k]), ("linha", pl.nome, e["linhas"][k]["id"]))
+                il.setIcon(0, icone("linha_centro" if e["linhas"][k].get("centro") else
+                                    "construcao" if e["linhas"][k].get("construcao") else "linha", 14))
+            for k in ents["arcos"]:
+                o = e["arcos"][k]
+                ia = self._item(ip, f"A{o['id']}  {'círculo' if o.get('circulo') else 'arco'}"
+                                    f"{' — ' + o['perfil'] if o.get('perfil') else ''}", ("arco", pl.nome, o["id"]))
+                ia.setIcon(0, icone("circulo" if o.get("circulo") else "arco_3p", 14))
+            if len(ents["linhas"]) > 300:
+                self._item(ip, f"… mais {len(ents['linhas']) - 300} linha(s)", ("plano", pl.nome))
+        l3 = A.linhas_3d(m)
+        if l3:
+            i3 = self._item(self, f"{ESBOCO_3D} — {len(l3)} linha(s)", ("plano", ESBOCO_3D))
+            i3.setIcon(0, icone("esboco", 16))
+            for k in l3[:300]:
+                self._item(i3, A.texto_linha(e["linhas"][k]), ("linha", ESBOCO_3D, e["linhas"][k]["id"]))
+        gm = A.grupos_membros(m)
+        pecas = self._item(self, f"Membros estruturais — {len(m.barras)} barra(s)", ("grupo_pecas",))
+        pecas.setIcon(0, icone("membro", 16))
+        for ch, fs in gm.items():
+            im = self._item(pecas, A.texto_membro(m, ch, fs), ("membro",) + ch)
+            im.setIcon(0, icone("membro", 14))
+            im.setToolTip(0, "Clique: realça as barras. Duplo clique: editar (perfil, ponto de inserção, rotação).")
+        mats = self._item(self, f"Materiais — {len(m.materiais)}", ("grupo_mat",), S.SP_DirIcon)
+        for nm in m.materiais:
+            self._item(mats, nm, ("material", nm))
         fix = self._item(self, f"Acessórios de fixação — {len(m.restricoes)}", ("grupo_fix",), S.SP_DirIcon)
         for j, r in sorted(m.restricoes.items()):
             if any(r):
@@ -172,7 +204,8 @@ class ArvoreEstudo(QTreeWidget):
 
     def _duplo(self, it, _c):
         ch = it.data(0, Qt.UserRole)
-        if ch and ch[0] in ("fixacao", "nodal", "dist", "peso_proprio"):
+        if ch and ch[0] in ("fixacao", "nodal", "dist", "peso_proprio", "plano", "linha", "arco", "membro",
+                            "material", "grupo_pecas", "secao"):
             self.editar.emit(ch)
 
     def _menu(self, pos):
@@ -180,6 +213,12 @@ class ArvoreEstudo(QTreeWidget):
         ch = it.data(0, Qt.UserRole) if it else ("grupo_cargas",)
         mn = QMenu(self)
         p = ch[1] if len(ch) > 1 and ch[0] not in ("fixacao", "secao", "combo") else None
+        if ch[0] in ("plano", "linha", "arco"):
+            mn.addAction("Editar esboço neste plano", lambda: self.editar.emit(("plano", ch[1])))
+        if ch[0] == "membro":
+            mn.addAction("Editar membro estrutural…", lambda: self.editar.emit(ch))
+        if ch[0] in ("grupo_pecas", "plano"):
+            mn.addAction("Novo membro estrutural…", lambda: self.acao.emit("membro", None))
         if ch[0] in ("grupo_fix", "fixacao"):
             mn.addAction("Nova fixação…", lambda: self.acao.emit("fixacao", None))
         if ch[0] in ("grupo_cargas", "padrao", "grupo_nodal", "grupo_dist", "nodal", "dist", "peso_proprio"):

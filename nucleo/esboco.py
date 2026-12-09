@@ -326,9 +326,23 @@ def _no_segmento(p, a, b, tol):
     return -tol <= s <= L + tol and np.linalg.norm(np.cross(p - a, u)) <= tol
 
 
-def membro_estrutural(m, indices: list[int], perfil: str, tol: float = 1.0) -> dict:
+def barras_das_linhas(m, indices: list[int], tol: float = 1.0) -> list[int]:
+    """Barras do modelo que ficam sobre as linhas do esboço dadas (para editar o membro estrutural)."""
+    ls = esboco_do_modelo(m)["linhas"]
+    out = []
+    for f, b in m.barras.items():
+        if any(_no_segmento(m.juntas[b["i"]], ls[k]["a"], ls[k]["b"], tol) and
+               _no_segmento(m.juntas[b["j"]], ls[k]["a"], ls[k]["b"], tol) for k in indices):
+            out.append(f)
+    return out
+
+
+def membro_estrutural(m, indices: list[int], perfil: str, tol: float = 1.0, cardinal: int | None = None,
+                      ang: float | None = None) -> dict:
     """Linhas do esboço → barras com o perfil (ligando nas pontas/meios como a importação IGES). Linha que já era
-    membro troca o perfil das barras dela. Devolve {"novas": [...], "trocadas": [...]}."""
+    membro troca o perfil das barras dela. cardinal (ponto de inserção do SAP2000, 1–11) e ang (rotação do perfil em
+    torno do eixo, graus) valem para as barras novas e as trocadas — como "Localizar perfil" e "Ângulo de rotação"
+    do SOLIDWORKS. Devolve {"novas": [...], "trocadas": [...]}."""
     from .modelador import catalogo, importar_linhas, secao_catalogo
     if perfil not in m.secoes:
         if perfil not in catalogo():
@@ -351,7 +365,20 @@ def membro_estrutural(m, indices: list[int], perfil: str, tol: float = 1.0) -> d
             novas_l.append(k)
         ln["perfil"] = perfil
     novas = importar_linhas(m, [(ls[k]["a"], ls[k]["b"]) for k in novas_l], perfil, tol=tol) if novas_l else []
+    alinhar_barras(m, list(novas) + trocadas, cardinal, ang)
     return {"novas": novas, "trocadas": trocadas}
+
+
+def alinhar_barras(m, barras, cardinal: int | None = None, ang: float | None = None):
+    """Ponto de inserção e rotação do perfil nas barras (None = não muda)."""
+    from .modelador import INSERCAO
+    if cardinal is not None and cardinal not in INSERCAO.values():
+        raise ValueError(f"ponto de inserção inválido: {cardinal}")
+    for f in barras:
+        if cardinal is not None:
+            m.barras[f]["cardinal"] = int(cardinal)
+        if ang is not None:
+            m.barras[f]["ang"] = float(ang) % 360.0
 
 
 def registrar_importadas(m, linhas, grupos: list[dict], membros: set[int], perfil: str, tol: float,

@@ -1,0 +1,78 @@
+"""Conteúdo da árvore do modelo (FeatureManager do SOLIDWORKS) sem Qt: planos e as linhas de esboço de cada um,
+membros estruturais agrupados por perfil + alinhamento, materiais. A interface (interface/estudo.py) só desenha."""
+from __future__ import annotations
+
+import numpy as np
+
+from .esboco import ESBOCO_3D, Plano, esboco_do_modelo, planos_do_modelo
+from .modelador import NOME_INSERCAO
+
+TOL = 1.0
+
+
+def no_plano(plano: Plano, *pts, tol: float = TOL) -> bool:
+    return all(abs(plano.distancia(np.asarray(q, float))) < tol for q in pts)
+
+
+def _do_plano(m, plano: Plano, o: dict, *pts) -> bool:
+    """A entidade é do esboço desse plano: pelo nome do plano dela (como no SOLIDWORKS, cada esboço tem o seu
+    plano); sem nome conhecido (vinda das barras / IGES), pela geometria."""
+    nome = o.get("plano", "")
+    if nome == ESBOCO_3D:
+        return False
+    if nome and nome in {p.nome for p in planos_do_modelo(m)}:
+        return nome == plano.nome
+    return no_plano(plano, *pts)
+
+
+def entidades_do_plano(m, plano: Plano) -> dict:
+    """Índices das linhas, arcos e pontos do esboço que ficam no plano."""
+    e = esboco_do_modelo(m)
+    return {"linhas": [k for k, ln in enumerate(e["linhas"]) if _do_plano(m, plano, ln, ln["a"], ln["b"])],
+            "arcos": [k for k, o in enumerate(e["arcos"]) if _do_plano(m, plano, o, o["c"], o["a"])],
+            "pontos": [k for k, o in enumerate(e["pontos"]) if _do_plano(m, plano, o, o["p"])]}
+
+
+def linhas_3d(m) -> list[int]:
+    return [k for k, ln in enumerate(esboco_do_modelo(m)["linhas"]) if ln.get("plano") == ESBOCO_3D]
+
+
+def resumo(ents: dict) -> str:
+    partes = [f"{len(ents['linhas'])} linha(s)"]
+    if ents.get("arcos"):
+        partes.append(f"{len(ents['arcos'])} arco(s)")
+    if ents.get("pontos"):
+        partes.append(f"{len(ents['pontos'])} ponto(s)")
+    return ", ".join(partes)
+
+
+def texto_linha(ln: dict) -> str:
+    L = float(np.linalg.norm(ln["b"] - ln["a"]))
+    tipo = ("linha de centro" if ln.get("centro") else "construção" if ln.get("construcao")
+            else ln.get("perfil") or "sem perfil")
+    return f"L{ln['id']}  {L:.0f} mm — {tipo}"
+
+
+def planos_com_esboco(m) -> list[tuple[Plano, dict]]:
+    """Todos os planos (os 3 principais sempre, como Top/Front/Right do SOLIDWORKS) com o que há neles."""
+    return [(p, entidades_do_plano(m, p)) for p in planos_do_modelo(m)]
+
+
+def grupos_membros(m) -> dict:
+    """{(perfil, ponto de inserção, ângulo): [barras]} — um 'Membro estrutural' por perfil e alinhamento."""
+    out: dict = {}
+    for f, b in sorted(m.barras.items()):
+        ch = (b.get("secao", ""), int(b.get("cardinal", 10) or 10), round(float(b.get("ang", 0.0) or 0.0), 3))
+        out.setdefault(ch, []).append(f)
+    return out
+
+
+def texto_membro(m, chave, barras) -> str:
+    s, card, ang = chave
+    mat = m.secoes.get(s, {}).get("Material", "")
+    L = sum(float(np.linalg.norm(m.juntas[m.barras[f]["j"]] - m.juntas[m.barras[f]["i"]])) for f in barras)
+    txt = f"{s}" + (f" ({mat})" if mat else "") + f" — {len(barras)} barra(s), {L / 1000:.2f} m"
+    txt += f" · {NOME_INSERCAO.get(card, f'ponto {card}')}"
+    if ang:
+        txt += f" · {ang:g}°"
+    return txt
