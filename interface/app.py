@@ -141,6 +141,8 @@ class Janela(QMainWindow):
         self.alca = self._alca_painel()                     # alça na borda do painel (esconde/mostra, como no SW)
         self._grade_centro.addWidget(self.alca, 0, 0)
         self._grade_centro.addWidget(self.vista.interactor, 0, 1)
+        self.alca_direita = self._alca_painel("direita")       # e a do painel da direita
+        self._grade_centro.addWidget(self.alca_direita, 0, 2)
         self.setCentralWidget(centro)
         self.vista.set_background("white")
         self._tag_clique = self._tag_direito = None
@@ -1401,27 +1403,37 @@ class Janela(QMainWindow):
         from nucleo.atualizacao import PAGINA
         QDesktopServices.openUrl(QUrl(PAGINA))
 
-    def _alca_painel(self):
-        """Faixa fina entre o painel da esquerda e a vista com a alça do SOLIDWORKS (clique esconde/mostra o painel)."""
+    def _alca_painel(self, lado: str = "esquerda"):
+        """Faixa fina entre um painel e a vista com a alça do SOLIDWORKS (clique esconde/mostra o painel)."""
         from PySide6.QtWidgets import QToolButton, QVBoxLayout
+        dir_ = lado == "direita"
         w = QWidget()
-        w.setObjectName("alca_painel")
+        w.setObjectName("alca_painel_direita" if dir_ else "alca_painel")
         w.setFixedWidth(10)
         v = QVBoxLayout(w)
         v.setContentsMargins(0, 0, 0, 0)
         v.addStretch(1)
         b = QToolButton(w)
-        b.setObjectName("bt_alca")
+        b.setObjectName("bt_alca_direita" if dir_ else "bt_alca")
         b.setFixedSize(10, 34)
-        b.setText("◂")
-        b.setToolTip("Esconder / mostrar o painel da esquerda (árvore do modelo)")
-        b.setStyleSheet("QToolButton{border:1px solid #8a8a8a;border-left:none;border-radius:0 4px 4px 0;"
+        b.setText("▸" if dir_ else "◂")
+        borda = ("border-right:none;border-radius:4px 0 0 4px" if dir_ else "border-left:none;border-radius:0 4px 4px 0")
+        b.setToolTip("Esconder / mostrar o painel da direita (Modelo, Barra selecionada)" if dir_ else
+                     "Esconder / mostrar o painel da esquerda (árvore do modelo)")
+        b.setStyleSheet(f"QToolButton{{border:1px solid #8a8a8a;{borda};"
                         "font-size:9px;padding:0;background:#e9e9e9;color:#333}QToolButton:hover{background:#cfe3f7}")
-        b.clicked.connect(lambda: self.esconder_esquerda(not self.esquerda_escondida()))
+        if dir_:
+            b.clicked.connect(lambda: self.esconder_direita(not self.direita_escondida()))
+            self.bt_alca_direita = b
+        else:
+            b.clicked.connect(lambda: self.esconder_esquerda(not self.esquerda_escondida()))
+            self.bt_alca = b
         v.addWidget(b)
         v.addStretch(1)
-        self.bt_alca = b
         return w
+
+    def direita_escondida(self) -> bool:
+        return all(self._docks[n].isHidden() for n in ("Modelo", "Barra selecionada"))
 
     def esquerda_escondida(self) -> bool:
         return all(self._docks[n].isHidden() for n in ("Exibição", "Estudo"))
@@ -1451,6 +1463,8 @@ class Janela(QMainWindow):
                 self._tamanhos_docks()
                 from PySide6.QtCore import QTimer
                 QTimer.singleShot(0, self, self._tamanhos_docks)  # (preso à janela) de novo depois que o layout refaz os painéis
+        if hasattr(self, "bt_alca_direita"):
+            self.bt_alca_direita.setText("◂" if sim else "▸")
         if hasattr(self, "ac_direita"):
             self.ac_direita.blockSignals(True)
             self.ac_direita.setChecked(not sim)

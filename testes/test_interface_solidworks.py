@@ -521,3 +521,20 @@ def test_fixacao_realca_o_que_esta_sob_o_cursor(j):
     assert {"sob_cursor", "sob_cursor_pontas"} <= set(j.vista.renderer.actors)
     j.fechar_pm()
     assert j._pm_sob is None and "sob_cursor" not in j.vista.renderer.actors
+
+
+def test_alca_esconde_e_mostra_o_painel_da_direita(j):
+    """Pedido (09/dez): a alça também do lado direito (entre a vista e o painel Modelo)."""
+    j.show()
+    QtWidgets.QApplication.processEvents()
+    b = j.bt_alca_direita
+    assert not j.direita_escondida() and b.text() == "▸"
+    vi = j.vista.interactor
+    assert b.mapTo(j, b.rect().center()).x() > vi.mapTo(j, vi.rect().topRight()).x()      # à direita da vista
+    b.click()
+    assert j.direita_escondida() and b.text() == "◂" and not j.ac_direita.isChecked()
+    b.click()
+    assert not j.direita_escondida() and b.text() == "▸" and j.ac_direita.isChecked()
+    j.ac_direita.setChecked(False)                                              # Ctrl+Shift+R: a alça acompanha
+    assert b.text() == "◂"
+    j.ac_direita.setChecked(True)
