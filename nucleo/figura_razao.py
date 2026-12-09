@@ -155,3 +155,34 @@ def figura_utilizacao(m, razoes: dict, arquivo, vistas: list[dict] | None = None
     fig.savefig(arquivo, dpi=dpi, facecolor="white")
     plt.close(fig)
     return arquivo
+
+
+def barras_na_caixa(m, plano: str, u0: float, u1: float, v0: float, v1: float) -> list:
+    """Barras com as duas pontas dentro do retângulo (coordenadas do plano da figura: XY → x, y; XZ → x, z…)."""
+    a, c = EIXOS[plano]
+    lo_u, hi_u, lo_v, hi_v = min(u0, u1), max(u0, u1), min(v0, v1), max(v0, v1)
+
+    def dentro(q):
+        return lo_u - 1e-6 <= q[a] <= hi_u + 1e-6 and lo_v - 1e-6 <= q[c] <= hi_v + 1e-6
+    return [f for f, b in m.barras.items() if dentro(m.juntas[b["i"]]) and dentro(m.juntas[b["j"]])]
+
+
+def barras_do_grupo(m, grupo: str) -> list:
+    return [f for f in m.grupos.get(grupo, []) if f in m.barras]
+
+
+def vista_detalhe(m, razoes: dict, fonte: dict) -> dict | None:
+    """Detalhe escolhido pelo usuário → {'titulo', 'barras'}. fonte = {'tipo': 'grupo'|'caixa'|'barras'|'maior_u',
+    'titulo', ...}. None se não sobrar barra."""
+    t = fonte["tipo"]
+    if t == "grupo":
+        fs = barras_do_grupo(m, fonte["grupo"])
+    elif t == "caixa":
+        fs = barras_na_caixa(m, fonte.get("plano", "XY"), *fonte["caixa"])
+    elif t == "barras":
+        fs = [f for f in fonte["barras"] if f in m.barras]
+    elif t == "maior_u":
+        fs = regiao_mais_solicitada(m, razoes, fonte.get("fracao", 0.18), minimo=1) or []
+    else:
+        raise ValueError(f"detalhe desconhecido: {t}")
+    return {"titulo": fonte.get("titulo") or "Detalhe", "barras": fs} if fs else None

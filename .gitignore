@@ -7,3 +7,4 @@ dist/
 *- opensees/
 *.out
 *.out.K
+referencia_sw/

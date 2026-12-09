@@ -184,3 +184,30 @@ def test_figura_de_utilizacao_na_aba_analise(j, tmp_path, monkeypatch):
     j.figura_utilizacao(str(tmp_path / "u.png"))                               # de novo: não duplica no relatório
     assert sum(f[0] == arq for f in j.figuras) == 1
     j._dlg_fig.close()
+
+
+def test_dialogo_da_figura_escolhe_os_detalhes(j, tmp_path):
+    from interface.figura_ui import DialogoFigura
+    m = _portico(j)
+    S.membro_estrutural(m, [0, 1, 2], "W250X32.7")
+    fs = list(m.barras)
+    m.grupos["Topo"] = [fs[1]]
+    U = dict(zip(fs, (0.41, 0.95, 1.2)))
+    j._modelo_mudou()
+    j._sem_camera = True
+    j.desenhar()
+    d = DialogoFigura(j, m, U, None, j.barras_na_tela, fs[0])
+    assert d.add_grupo("Topo") and d.add_caixa((-1, 1, -1, 3001), "XZ") and d.add_tela()
+    assert not d.add_caixa((9e5, 9e5 + 1, 0, 1), "XZ") and "Nenhuma" in d.lb_aviso.text()
+    d.bt_sel.click()
+    vs = d.vistas()
+    assert [v["titulo"] for v in vs] == ["Planta geral", "Detalhe – Topo", "Detalhe", "Detalhe – região da vista",
+                                         f"Detalhe – barra {fs[0]}"]
+    assert vs[1]["barras"] == [fs[1]] and vs[2]["barras"] == [fs[0]] and set(vs[3]["barras"]) == set(fs)
+    d.cb_plano.setCurrentIndex(2)                                               # Elevação XZ para todas
+    d.ck_geral.setChecked(False)
+    assert all(v["plano"] == "XZ" for v in d.vistas()) and len(d.vistas()) == 4
+    j.aisc = {f: {"razao": u, "metodo": "ASD", "norma": "AISC 360-16"} for f, u in U.items()}
+    arq = j.figura_utilizacao(str(tmp_path / "u.png"), vistas=d.vistas())
+    from pathlib import Path
+    assert Path(arq).exists()

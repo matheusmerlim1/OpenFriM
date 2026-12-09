@@ -399,7 +399,7 @@ class Janela(QMainWindow):
         self.ac_comparar = c("comparar", "Comparar normas…", self.comparar_normas,
                              "Verificar por várias normas e ver o parecer comparando os resultados", "Shift+F6")
         p.grande(self.ac_comparar)
-        self.ac_fig_u = c("figura_u", "Figura de utilização", lambda: self.figura_utilizacao(mostrar=True),
+        self.ac_fig_u = c("figura_u", "Figura de utilização", lambda: self.figura_utilizacao(mostrar=True, escolher=True),
                           "Planta com o índice de utilização de cada barra (faixas de cor, apoios, pilares) — "
                           "PNG para a memória de cálculo")
         p.grande(self.ac_fig_u)
@@ -1833,14 +1833,39 @@ class Janela(QMainWindow):
         self.log(f"Figura salva: {arq}")
         return arq
 
-    def figura_utilizacao(self, arq: str | None = None, mostrar: bool = False, vistas=None) -> str | None:
-        """Saída dos resultados como nas memórias: planta com U por barra (nucleo.figura_razao); vai para o relatório."""
+    def barras_na_tela(self) -> list:
+        """Barras cujo meio aparece na vista 3D agora (para escolher o detalhe: aproxima a vista e pega a região)."""
+        m = self.proj.sap
+        ren = self.vista.renderer
+        w, h = ren.GetSize()
+        out = []
+        for f, b in m.barras.items():
+            q = (m.juntas[b["i"]] + m.juntas[b["j"]]) / 2
+            ren.SetWorldPoint(*q, 1.0)
+            ren.WorldToDisplay()
+            x, y, _ = ren.GetDisplayPoint()
+            if 0 <= x <= w and 0 <= y <= h:
+                out.append(f)
+        return out
+
+    def figura_utilizacao(self, arq: str | None = None, mostrar: bool = False, vistas=None,
+                          escolher: bool = False) -> str | None:
+        """Saída dos resultados como nas memórias: planta com U por barra (nucleo.figura_razao); vai para o relatório.
+        escolher: abre o diálogo das vistas (geral + detalhes escolhidos: grupo, região da tela, retângulo…)."""
         from nucleo.figura_razao import figura_utilizacao
         if not self.proj:
             return None
         if not self.aisc:
             QMessageBox.information(self, "Figura de utilização", "Verifique pela norma primeiro (F6).")
             return None
+        if escolher and vistas is None:
+            from interface.figura_ui import DialogoFigura
+            d = DialogoFigura(self, self.proj.sap, {f: r["razao"] for f, r in self.aisc.items()},
+                              getattr(self, "_fontes_fig", None), self.barras_na_tela, self.barra_sel)
+            if not d.exec():
+                return None
+            self._fontes_fig = d.fontes()                     # lembra os detalhes para a próxima figura
+            vistas = d.vistas()
         pior = next(iter(self.aisc.values()))
         norma = pior.get("norma") or norma_do_modelo(self.proj.sap)
         arq = arq or str(self._pasta_figuras() / "utilizacao.png")

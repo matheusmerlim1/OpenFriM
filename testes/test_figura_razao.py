@@ -81,3 +81,18 @@ def test_regiao_mais_solicitada():
     det = F.regiao_mais_solicitada(m, U, fracao=0.4, minimo=1)
     f_max = max(U, key=U.get)
     assert det is not None and f_max in det and len(det) < len(m.barras)
+
+
+def test_detalhe_por_caixa_grupo_barras_e_maior_u():
+    m, U, vigas, pil = _plataforma()
+    assert set(F.barras_na_caixa(m, "XY", -1, 3001, -1, 1)) == {vigas[0], pil[0]}   # o pilar em planta é um ponto
+    assert set(F.barras_na_caixa(m, "XZ", -1, 6001, -3001, 1)) >= set(pil)       # elevação pega os pilares
+    m.grupos["Bombordo"] = [vigas[1], vigas[2], 999]
+    assert F.barras_do_grupo(m, "Bombordo") == [vigas[1], vigas[2]]               # barra que não existe sai
+    d = F.vista_detalhe(m, U, {"tipo": "grupo", "grupo": "Bombordo", "titulo": "Detalhe – plataforma de bombordo"})
+    assert d == {"titulo": "Detalhe – plataforma de bombordo", "barras": [vigas[1], vigas[2]]}
+    assert F.vista_detalhe(m, U, {"tipo": "caixa", "caixa": [9e5, 9e5 + 1, 0, 1], "plano": "XY"}) is None
+    assert F.vista_detalhe(m, U, {"tipo": "barras", "barras": [vigas[3]]})["barras"] == [vigas[3]]
+    assert max(U, key=U.get) in F.vista_detalhe(m, U, {"tipo": "maior_u", "fracao": 0.4})["barras"]
+    with pytest.raises(ValueError):
+        F.vista_detalhe(m, U, {"tipo": "?"})
