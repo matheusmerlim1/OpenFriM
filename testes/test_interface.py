@@ -201,5 +201,8 @@ def test_aba_norma_preenche_e_gera_combinacoes_e_compara(app, tmp_path):
     assert j.aisc[1]["norma"] in ("NBR 8800:2008", "DNV-OS-C101 (LRFD)")
     dp = DialogoParecer(j, res)
     assert dp.tabela.rowCount() == 1 and "PARECER" in dp.texto.toPlainText()
+    assert dp.resumo.rowCount() == 2 and dp.texto.isHidden()                    # detalhes só no botão
+    dp.bt_detalhes.click()
+    assert not dp.texto.isHidden() and "Esconder" in dp.bt_detalhes.text()
     j.modificado = False
     j.close()

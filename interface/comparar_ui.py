@@ -105,40 +105,129 @@ class DialogoNormas(QDialog):
 
 
 class DialogoParecer(QDialog):
-    """Tabela barra × norma (vermelho > 1,0) e o parecer em texto."""
+    """Comparação entre normas, simples: o resultado numa faixa colorida, um resumo por norma e a razão de cada barra
+    (cor = passa / não passa). O texto completo (bases, médias, avisos) fica no botão Mostrar detalhes."""
+
+    VERDE, VERMELHO, LARANJA = "#2e7d32", "#c62828", "#e65100"
+    FUNDO_OK, FUNDO_FALHA = "#e8f5e9", "#ffebee"
 
     def __init__(self, pai, resultado: dict):
         super().__init__(pai)
-        self.setWindowTitle("Comparação entre normas — parecer")
-        self.resize(1000, 650)
+        self.setWindowTitle("Comparação entre normas")
         normas = list(resultado["normas"])
-        v = QVBoxLayout(self)
-        sp = QSplitter(Qt.Vertical)
-        self.texto = QTextEdit()
-        self.texto.setReadOnly(True)
-        self.texto.setPlainText("\n".join(resultado["parecer"]))
-        sp.addWidget(self.texto)
-        cab = ["Barra", "Seção"] + normas + ["Governa", "Situação"]
         tab = resultado["tabela"]
+        v = QVBoxLayout(self)
+        # 1) resultado em uma frase
+        rp = [x for x in tab if x["situacao"] == "reprovada"]
+        dv = [x for x in tab if x["situacao"] == "diverge"]
+        if rp:
+            cor, txt = self.VERMELHO, f"✖  REPROVADA — {len(rp)} barra(s) não passam em nenhuma norma"
+        elif dv:
+            cor, txt = self.LARANJA, f"⚠  DEPENDE DA NORMA — {len(dv)} barra(s) passam numa norma e não em outra"
+        else:
+            cor, txt = self.VERDE, "✔  APROVADA por todas as normas comparadas"
+        self.lb_resultado = QLabel(txt)
+        self.lb_resultado.setStyleSheet(f"background:{cor};color:white;font-size:13pt;font-weight:bold;"
+                                        "padding:10px;border-radius:4px")
+        v.addWidget(self.lb_resultado)
+        maior = {n: max(resultado["normas"][n]["barras"].items(), key=lambda kv: kv[1]["razao"], default=None)
+                 for n in normas}
+        maior = {n: x for n, x in maior.items() if x}
+        if maior:
+            n_gov = max(maior, key=lambda n: maior[n][1]["razao"])
+            lb = QLabel(f"Norma mais restritiva: <b>{n_gov}</b> — maior razão "
+                        f"<b>{self._num(maior[n_gov][1]['razao'])}</b> na barra {maior[n_gov][0]}")
+            v.addWidget(lb)
+        # 2) resumo por norma
+        v.addWidget(self._titulo("Resumo por norma"))
+        cab = ["Norma", "Maior razão", "Na barra", "Barras acima de 1,0"]
+        self.resumo = QTableWidget(len(normas), len(cab))
+        self.resumo.setHorizontalHeaderLabels(cab)
+        self.resumo.verticalHeader().hide()
+        for i, n in enumerate(normas):
+            r = resultado["normas"][n]
+            falhas = sum(1 for b in r["barras"].values() if b["razao"] > 1.0)
+            mx = maior.get(n)
+            vals = [n + (f" ({r.get('metodo')})" if r.get("metodo") else ""),
+                    self._num(mx[1]["razao"]) if mx else "–", str(mx[0]) if mx else "–", str(falhas)]
+            for k, x in enumerate(vals):
+                it = self._item(x)
+                if k == 1 and mx:
+                    self._colorir(it, mx[1]["razao"])
+                    it.setToolTip(f"{mx[1].get('combo', '')}, {mx[1].get('eq', '')}")
+                if k == 3 and falhas:
+                    it.setForeground(QColor(self.VERMELHO))
+                self.resumo.setItem(i, k, it)
+        self._ajustar(self.resumo)
+        v.addWidget(self.resumo)
+        # 3) por barra
+        v.addWidget(self._titulo("Razão por barra (verde passa, vermelho não passa; negrito = a que governa)"))
+        cab = ["Barra", "Seção"] + normas
         self.tabela = QTableWidget(len(tab), len(cab))
         self.tabela.setHorizontalHeaderLabels(cab)
-        for i, t in enumerate(sorted(tab, key=lambda t: -max(t["razoes"].values()))):
-            vals = [str(t["barra"]), t["secao"]] + [f"{t['razoes'][n]:.3f}".replace(".", ",") if n in t["razoes"]
-                                                    else "–" for n in normas] + [t["governa"], t["situacao"]]
-            for k, x in enumerate(vals):
-                it = QTableWidgetItem(x)
-                it.setFlags(it.flags() & ~Qt.ItemIsEditable)
-                if 2 <= k < 2 + len(normas) and normas[k - 2] in t["razoes"]:
-                    n = normas[k - 2]
-                    it.setToolTip(f"{t['combo'][n]}, {t['eq'][n]}")
-                    if t["razoes"][n] > 1.0:
-                        it.setForeground(QColor("#c62828"))
-                if k == len(vals) - 1 and x == "diverge":
-                    it.setForeground(QColor("#e65100"))
-                self.tabela.setItem(i, k, it)
+        self.tabela.verticalHeader().hide()
+        for i, x in enumerate(sorted(tab, key=lambda x: -max(x["razoes"].values()))):
+            self.tabela.setItem(i, 0, self._item(str(x["barra"])))
+            self.tabela.setItem(i, 1, self._item(x["secao"]))
+            for k, n in enumerate(normas):
+                if n not in x["razoes"]:
+                    self.tabela.setItem(i, 2 + k, self._item("–"))
+                    continue
+                it = self._item(self._num(x["razoes"][n]))
+                self._colorir(it, x["razoes"][n])
+                it.setToolTip(f"{x['combo'][n]}, {x['eq'][n]}")
+                if n == x["governa"]:
+                    fo = it.font()
+                    fo.setBold(True)
+                    it.setFont(fo)
+                self.tabela.setItem(i, 2 + k, it)
         self.tabela.resizeColumnsToContents()
-        sp.addWidget(self.tabela)
-        v.addWidget(sp)
+        v.addWidget(self.tabela, 1)
+        # 4) detalhes (texto completo) só no botão
+        self.texto = QTextEdit()
+        self.texto.setReadOnly(True)
+        self.texto.setPlainText(chr(10).join(resultado["parecer"]))
+        self.texto.setVisible(False)
+        v.addWidget(self.texto, 1)
         bb = QDialogButtonBox(QDialogButtonBox.Close)
+        self.bt_detalhes = bb.addButton("Mostrar detalhes ▸", QDialogButtonBox.ActionRole)
+        self.bt_detalhes.setToolTip("Texto completo: combinações de cada norma, médias entre normas, bases e avisos")
+        self.bt_detalhes.clicked.connect(lambda: self.mostrar_detalhes(not self.texto.isVisible()))
         bb.rejected.connect(self.reject)
         v.addWidget(bb)
+        self.resize(760, 520)
+
+    def mostrar_detalhes(self, sim: bool):
+        self.texto.setVisible(sim)
+        self.bt_detalhes.setText("Esconder detalhes ▾" if sim else "Mostrar detalhes ▸")
+        if sim and self.height() < 760:
+            self.resize(max(self.width(), 900), 760)
+
+    @staticmethod
+    def _num(x) -> str:
+        return f"{x:.3f}".replace(".", ",")
+
+    @staticmethod
+    def _item(txt) -> QTableWidgetItem:
+        it = QTableWidgetItem(txt)
+        it.setFlags(it.flags() & ~Qt.ItemIsEditable)
+        it.setTextAlignment(Qt.AlignCenter)
+        return it
+
+    def _colorir(self, it, razao):
+        ok = razao <= 1.0
+        it.setBackground(QColor(self.FUNDO_OK if ok else self.FUNDO_FALHA))
+        it.setForeground(QColor(self.VERDE if ok else self.VERMELHO))
+
+    @staticmethod
+    def _titulo(txt) -> QLabel:
+        lb = QLabel(txt)
+        lb.setStyleSheet("font-weight:bold;margin-top:6px")
+        return lb
+
+    @staticmethod
+    def _ajustar(t: QTableWidget):
+        t.resizeColumnsToContents()
+        t.horizontalHeader().setStretchLastSection(True)
+        h = t.horizontalHeader().height() + sum(t.rowHeight(i) for i in range(t.rowCount())) + 4
+        t.setFixedHeight(min(h, 220))
