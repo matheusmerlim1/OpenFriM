@@ -1,0 +1,186 @@
+"""Aba "Resultados" do painel lateral Modelo: dados dos nós (deslocamentos, reações, cargas nodais) e das barras
+(perfil, cargas aplicadas na combinação, esforços máximos e razão da norma) da análise mostrada na vista."""
+from __future__ import annotations
+
+import numpy as np
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import QAbstractItemView, QCheckBox, QHBoxLayout, QHeaderView, QLabel, QTableWidget, \
+    QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget
+
+from nucleo.conversor_sap import expandir
+from nucleo.saida_sap import envoltoria_barras
+
+COL_NOS = ["Nó", "U1 (mm)", "U2 (mm)", "U3 (mm)", "|U| (mm)", "R1 (rad)", "R2 (rad)", "R3 (rad)",
+           "F1 (kN)", "F2 (kN)", "F3 (kN)", "M1 (kN·m)", "M2 (kN·m)", "M3 (kN·m)", "Carga no nó (kN)"]
+COL_BARRAS = ["Barra", "Perfil", "L (mm)", "Carga distribuída (kN)", "Carga pontual (kN)", "P (kN)", "V2 (kN)",
+              "V3 (kN)", "T (kN·m)", "M2 (kN·m)", "M3 (kN·m)", "Razão"]
+
+
+def _vetor(v) -> str:
+    """Resultante (N) → 'X 1,20 / Z −3,40' em kN, só componentes não nulas."""
+    v = np.asarray(v, float) / 1e3
+    if not np.any(np.abs(v) > 1e-6):
+        return ""
+    return " / ".join(f"{e} {c:.2f}".replace(".", ",").replace("-", "−")
+                      for e, c in zip("XYZ", v) if abs(c) > 1e-6)
+
+
+def cargas_combinacao(m, combo: str) -> tuple[dict, dict, dict, list[str]]:
+    """Cargas aplicadas da combinação (padrões × fatores), resultantes globais em N:
+    (distribuídas por barra, pontuais por barra, nodais por nó (6), padrões com peso próprio)."""
+    dist, pont, nos, pp = {}, {}, {}, []
+    try:
+        casos = expandir(m, combo)
+    except (ValueError, KeyError):
+        casos = []
+    for nome, f in casos:
+        p = m.padroes.get(nome)
+        if p is None:
+            continue
+        if p.peso_proprio:
+            pp.append(f"{nome} × {f:g}")
+        for c in p.barras:
+            tot = sum((qa + qb) / 2 * (b - a) for a, b, qa, qb in c.trechos)
+            dist[c.barra] = dist.get(c.barra, np.zeros(3)) + f * tot * np.asarray(c.direcao, float)
+        for c in p.pontos:
+            pont[c.barra] = pont.get(c.barra, np.zeros(3)) + f * c.P * np.asarray(c.direcao, float)
+        for j, v in p.nos:
+            nos[j] = nos.get(j, np.zeros(6)) + f * np.asarray(v, float)
+    return dist, pont, nos, pp
+
+
+class _Tab(QTableWidget):
+    def __init__(self, colunas):
+        super().__init__(0, len(colunas))
+        self.setHorizontalHeaderLabels(colunas)
+        self.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        self.verticalHeader().setVisible(False)
+        self.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.setSelectionMode(QAbstractItemView.SingleSelection)
+        self.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.setSortingEnabled(True)
+
+    def preencher(self, linhas, destaque=None):
+        self.setSortingEnabled(False)
+        self.setRowCount(len(linhas))
+        for i, ln in enumerate(linhas):
+            for j, v in enumerate(ln):
+                it = QTableWidgetItem()
+                if isinstance(v, (int, float, np.floating)) and not isinstance(v, bool):
+                    it.setData(Qt.DisplayRole, v if isinstance(v, int) else round(float(v), 4))
+                else:
+                    it.setText(str(v))
+                if destaque and destaque(i, j):
+                    it.setForeground(Qt.red)
+                self.setItem(i, j, it)
+        self.setSortingEnabled(True)
+
+
+class PainelResultados(QWidget):
+    """Tabelas de nós e barras da rodada atual. Clique numa linha → seleciona a barra/nó na vista."""
+    barra_escolhida = Signal(int)
+    no_escolhido = Signal(int)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        v = QVBoxLayout(self)
+        v.setContentsMargins(2, 2, 2, 2)
+        self.lb = QLabel("Rode a análise (F5) para ver os resultados por nó e por barra.")
+        self.lb.setWordWrap(True)
+        v.addWidget(self.lb)
+        h = QHBoxLayout()
+        self.ck_carregadas = QCheckBox("Só barras/nós com carga ou apoio")
+        self.ck_carregadas.toggled.connect(lambda _: self.atualizar(*self._ult) if self._ult else None)
+        h.addWidget(self.ck_carregadas)
+        h.addStretch(1)
+        v.addLayout(h)
+        self.sub = QTabWidget()
+        self.t_nos = _Tab(COL_NOS)
+        self.t_barras = _Tab(COL_BARRAS)
+        self.sub.addTab(self.t_barras, "Barras (perfis)")
+        self.sub.addTab(self.t_nos, "Nós (pontos)")
+        v.addWidget(self.sub, 1)
+        self.t_barras.cellClicked.connect(lambda i, _: self._clicou(self.t_barras, i, self.barra_escolhida))
+        self.t_nos.cellClicked.connect(lambda i, _: self._clicou(self.t_nos, i, self.no_escolhido))
+        self._ult = None
+
+    @staticmethod
+    def _clicou(t, i, sinal):
+        it = t.item(i, 0)
+        if it is not None:
+            try:
+                sinal.emit(int(it.data(Qt.DisplayRole)))
+            except (TypeError, ValueError):
+                pass
+
+    def limpar(self, msg: str = "Rode a análise (F5) para ver os resultados por nó e por barra."):
+        self._ult = None
+        self.lb.setText(msg)
+        self.t_nos.setRowCount(0)
+        self.t_barras.setRowCount(0)
+
+    def atualizar(self, proj, rod, passo: int = -1, aisc: dict | None = None, titulo: str = ""):
+        """Preenche as duas tabelas com a rodada (None → limpa)."""
+        if proj is None or rod is None or rod.final.esforcos is None:
+            self.limpar()
+            return
+        self._ult = (proj, rod, passo, aisc, titulo)
+        m = proj.sap
+        dist, pont, cnos, pp = cargas_combinacao(m, rod.combo)
+        so = self.ck_carregadas.isChecked()
+
+        des = {r["Joint"]: r for r in proj.deslocamentos_juntas(rod, passo)}
+        rea = {r["Joint"]: r for r in proj.reacoes(rod, passo)}
+        lin = []
+        for j in sorted(m.juntas):
+            d = des.get(j)
+            if d is None:
+                continue
+            r = rea.get(j)
+            carga = _vetor(cnos[j][:3]) if j in cnos else ""
+            if so and r is None and not carga:
+                continue
+            u = [d["U1"], d["U2"], d["U3"]]
+            reac = [r[k] for k in ("F1", "F2", "F3", "M1", "M2", "M3")] if r else [""] * 6
+            lin.append([j, *u, float(np.linalg.norm(u)), d["R1"], d["R2"], d["R3"], *reac, carga])
+        self.t_nos.preencher(lin)
+
+        env = {f: e for (f, _), e in envoltoria_barras(proj.esforcos(rod, passo)).items()}
+        aisc = aisc or {}
+        lin = []
+        for f in sorted(m.barras):
+            b = m.barras[f]
+            qd, qp = _vetor(dist.get(f, 0)), _vetor(pont.get(f, 0))
+            if so and not qd and not qp:
+                continue
+            L = float(np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]]))
+            e = env.get(f, {})
+            raz = aisc[f]["razao"] if f in aisc else ""
+            lin.append([f, b["secao"], round(L), qd, qp, *[e.get(k, 0.0) for k in ("P", "V2", "V3", "T", "M2", "M3")],
+                        raz])
+        ir = COL_BARRAS.index("Razão")
+        self.t_barras.preencher(lin, destaque=lambda i, j: j == ir and isinstance(lin[i][ir], float)
+                                and lin[i][ir] > 1)
+        txt = titulo or f"<b>{rod.combo}</b>"
+        txt += (f" — {self.t_barras.rowCount()} barra(s), {self.t_nos.rowCount()} nó(s). Esforços = máximo absoluto "
+                "ao longo da barra; cargas = resultante global da combinação (X/Y/Z, kN).")
+        if pp:
+            txt += " Peso próprio incluído: " + ", ".join(pp) + "."
+        self.lb.setText(txt)
+
+    def selecionar_barra(self, f: int):
+        self._sel(self.t_barras, f)
+
+    def selecionar_no(self, j: int):
+        self._sel(self.t_nos, j)
+
+    @staticmethod
+    def _sel(t, valor):
+        for i in range(t.rowCount()):
+            it = t.item(i, 0)
+            if it is not None and it.data(Qt.DisplayRole) == valor:
+                t.blockSignals(True)
+                t.selectRow(i)
+                t.blockSignals(False)
+                t.scrollToItem(it)
+                return

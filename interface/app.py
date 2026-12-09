@@ -595,6 +595,7 @@ class Janela(QMainWindow):
         f.addRow(self.filtro)
         for s in (self.cb_vista.currentIndexChanged, self.cb_modo.currentIndexChanged, self.sl_passo.valueChanged):
             s.connect(lambda _: self.desenhar())
+        self.sl_passo.valueChanged.connect(lambda _: self._atualizar_painel_resultados())
         for ck in (self.ck_valores, self.ck_rotulos, self.ck_apoios, self.ck_perfis):
             ck.toggled.connect(lambda _: self.desenhar())
         self.sp_escala.editingFinished.connect(self._escala_mudou)
@@ -629,6 +630,11 @@ class Janela(QMainWindow):
         self.editor = EditorModelo()
         self.editor.mudou.connect(self._modelo_mudou)
         self.editor.barra_escolhida.connect(self.selecionar)
+        from interface.resultados_painel import PainelResultados
+        self.res_painel = PainelResultados()            # aba Resultados: nós e barras com carga da análise mostrada
+        self.res_painel.barra_escolhida.connect(self.selecionar)
+        self.res_painel.no_escolhido.connect(self._no_escolhido)
+        self.editor._aba(self.res_painel, "Resultados")
         d_mod = self._dock("Modelo", self.editor, Qt.RightDockWidgetArea)
 
         # barra selecionada
@@ -969,6 +975,7 @@ class Janela(QMainWindow):
         self.arvore.carregar(self.proj.sap)
         self._arvore_resultados()
         self.aisc = {}
+        self._atualizar_painel_resultados()
         self.modificado = True
         self._lista_combos()
         self._info()
@@ -1115,6 +1122,8 @@ class Janela(QMainWindow):
         if getattr(self, "cm", None) is not None and "5 Resultados" in self.cm.paginas:
             self.cm.mostrar("5 Resultados")
         self._resultado_mudou()
+        self._atualizar_painel_resultados()
+        self.mostrar_aba("Resultados")
         self.log("Resultados: troque entre Deslocamentos, Esforços (P, V, T, M) e Tensões na aba 5 Resultados "
                  "(ou na pasta Resultados da árvore).")
 
@@ -1200,6 +1209,7 @@ class Janela(QMainWindow):
 
     def _verificou(self, aisc):
         self.aisc = aisc
+        self._atualizar_painel_resultados()
         pior = max(aisc.items(), key=lambda kv: kv[1]["razao"])
         n_falha = sum(r["razao"] > 1 for r in aisc.values())
         self.log(f"{pior[1].get('norma') or norma_do_modelo(self.proj.sap)}: maior razão {pior[1]['razao']:.3f} na barra {pior[0]} ({pior[1]['secao']}, "
@@ -1229,7 +1239,31 @@ class Janela(QMainWindow):
             ini = int(np.argmin([abs(r.fator_carga - lim) for r in rod.passos]))
         self.sl_passo.setValue(ini)
         self.sl_passo.blockSignals(False)
+        self._atualizar_painel_resultados()
         self.desenhar()
+
+    def _atualizar_painel_resultados(self):
+        """Aba Resultados do painel Modelo: nós (deslocamento, reação) e barras (cargas, esforços, razão)."""
+        if not hasattr(self, "res_painel"):
+            return
+        rod = self.rodada() if self.proj else None
+        if rod is None:
+            self.res_painel.limpar("Sem resultado para esta combinação — rode a análise (F5) para ver os dados "
+                                   "dos nós e das barras.")
+            return
+        try:
+            self.res_painel.atualizar(self.proj, rod, self.sl_passo.value(), getattr(self, "aisc", None),
+                                      f"<b>{rod.combo}</b> — {ANALISES[rod.analise]}")
+        except Exception as e:                                   # painel auxiliar nunca derruba a vista
+            self.res_painel.limpar(f"Não foi possível montar a tabela: {e}")
+        if getattr(self, "barra_sel", None) is not None:
+            self.res_painel.selecionar_barra(self.barra_sel)
+
+    def _no_escolhido(self, j: int):
+        if not self.proj or j not in self.proj.sap.juntas:
+            return
+        x, y, z = self.proj.sap.juntas[j]
+        self.statusBar().showMessage(f"Nó {self.proj.sap.nome_junta(j)}: X = {x:.0f}, Y = {y:.0f}, Z = {z:.0f} mm", 8000)
 
     # ---- câmera ------------------------------------------------------------------------------------------------
     NOMES_VISTA = {"iso": "*Isométrica", "xy": "*Superior", "xz": "*Frontal", "yz": "*Direita", "esboco": "*Normal a"}
@@ -2305,6 +2339,8 @@ class Janela(QMainWindow):
             return
         self.barra_sel = frame
         self.editor.selecionar_barra(frame)
+        if hasattr(self, "res_painel"):
+            self.res_painel.selecionar_barra(frame)
         b = self.proj.sap.barras[frame]
         L = float(np.linalg.norm(self.proj.sap.juntas[b["j"]] - self.proj.sap.juntas[b["i"]]))
         txt = f"<b>Barra {frame}</b> — {b['secao']}, L = {L:.0f} mm, nós {b['i']}→{b['j']}"
