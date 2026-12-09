@@ -562,3 +562,51 @@ def test_verificar_norma_pergunta_a_norma_antes(j, monkeypatch):
     assert j.editor.cb_norma.currentText() == "DNV-OS-C101 (LRFD)"               # a aba Norma acompanha
     j.verificar(escolher=lambda pai, sap: ("AISC 360-16", "LRFD"))
     assert norma_do_modelo(m) == "AISC 360-16" and m.preferencias_aco["Provision"] == "LRFD" and len(rodou) == 2
+
+
+def _rodado(j, tmp_path):
+    from testes.test_projeto import S2K
+    arq = tmp_path / "p.$2k"
+    arq.write_text(S2K, encoding="utf-8")
+    j._carregar(Projeto.abrir(arq, tmp_path / "trab"))
+    S.linhas_das_barras(j.proj.sap)
+    j.cb_combo.setCurrentText("C1")
+    j.cb_motor.setCurrentIndex(1)
+    j._rodou(j.proj.rodar("C1", "1a", "interno"))
+    assert j.mostrando_resultado() and j.esb.linhas
+
+
+def test_resultado_na_tela_esconde_o_esboco(j, tmp_path):
+    """Pedido de 09/dez: com o resultado na tela só aparece o que foi modelado, sem as linhas do esboço."""
+    import pyvista as pv
+    _rodado(j, tmp_path)
+    chamadas = []
+    orig = pv.line_segments_from_points
+    pv.line_segments_from_points = lambda P: (chamadas.append(len(P)), orig(P))[1]
+    try:
+        j.esb.desenhar(j.vista)
+    finally:
+        pv.line_segments_from_points = orig
+    assert not chamadas
+    j.cb_vista.setCurrentText("Modelo (seções)")                               # no modelo o esboço volta
+    assert not j.mostrando_resultado()
+
+
+def test_membro_estrutural_depois_da_analise(j, tmp_path):
+    """Bug de 09/dez: depois de rodar, Membro estrutural abria por baixo da deformada — volta à vista do modelo
+    e o clique nas linhas escolhe a linha."""
+    _rodado(j, tmp_path)
+    j.esb.abrir_membro()
+    assert j.esb.membro and j.cb_vista.currentText() == "Modelo (seções)" and not j.mostrando_resultado()
+    ln = j.esb.linhas[0]
+    r = j.vista.renderer
+    r.SetWorldPoint(*((ln["a"] + ln["b"]) / 2), 1)
+    r.WorldToDisplay()
+    x, y, _ = r.GetDisplayPoint()
+    j.esb.clique(x, y)
+    assert j.esb.sel == [0]
+    j.esb.fechar_membro()
+    j.cb_vista.setCurrentText("Deformada")
+    j.abrir_pm("fixacao")                                                       # fixações também voltam ao modelo
+    assert j.cb_vista.currentText() == "Modelo (seções)"
+    j.fechar_pm()

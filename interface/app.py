@@ -1377,10 +1377,28 @@ class Janela(QMainWindow):
             a.setChecked(sim)
             a.blockSignals(False)
 
+    def mostrando_resultado(self) -> bool:
+        """A vista mostra um resultado (deformada, esforço, flambagem, razão da norma) e não o modelo."""
+        if not self.proj:
+            return False
+        vista = self.cb_vista.currentText()
+        if vista in ("Modelo (seções)", "Cargas", "Cargas (todas)"):
+            return False
+        if vista == "Razão (norma)":
+            return bool(self.aisc)
+        return self.rodada() is not None
+
+    def voltar_ao_modelo(self):
+        """Editar o modelo (esboço, membro, fixações/cargas) com um resultado na tela: volta à vista do modelo, como o
+        SOLIDWORKS, senão o que se edita fica escondido sob a deformada."""
+        if self.mostrando_resultado():
+            self.cb_vista.setCurrentText("Modelo (seções)")
+
     def modo_tela_cheia_esboco(self, sim: bool):
         """Esboço / membro: só o painel do comando à esquerda e a vista (Mensagens viram a barra de status)."""
         d = self._docks["Mensagens"]
         if sim:
+            self.voltar_ao_modelo()
             self._msg_visivel = not d.isHidden()
             d.hide()
         elif getattr(self, "_msg_visivel", True):
@@ -1723,6 +1741,7 @@ class Janela(QMainWindow):
             self.esb.sair(True)
         if self.esb.membro:
             self.esb.fechar_membro(redesenhar=False)
+        self.voltar_ao_modelo()
         m = self.proj.sap
         if modo != "fixacao" and padrao is None and not editando:
             atual = self.cb_combo.currentText()

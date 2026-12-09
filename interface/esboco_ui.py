@@ -1156,6 +1156,7 @@ class ControleEsboco(QObject):
             self.fechar_membro()
         if j.pm_ativo:
             j.fechar_pm(redesenhar=False)
+        j.voltar_ao_modelo()
         self.escolhendo, self.plano_sob = ferramenta, None
         self.pep.carregar([p.nome for p in self._planos()] + [S.ESBOCO_3D])
         if j.pilha.indexOf(self.pep) < 0:
@@ -2379,6 +2380,8 @@ class ControleEsboco(QObject):
         """Linhas do esboço (sempre: sem perfil em azul) e, editando, grade do plano, pontas e cotas."""
         if not self.j.proj:
             return
+        if not (self.ativo or self.membro or self.escolhendo) and self.j.mostrando_resultado():
+            return                                    # resultado na tela: só o que foi modelado, sem o esboço
         ls = self.linhas
         fs = max(8, self.j._fonte() - 4)
         if self.escolhendo:
