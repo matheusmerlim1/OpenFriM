@@ -14,23 +14,66 @@ from nucleo.modelador import catalogo
 
 
 class Previa(QWidget):
-    """Desenho do modelo em perspectiva isométrica simples (barras em azul, apoios em vermelho)."""
+    """Prévia 3D do modelo (barras em azul, apoios em vermelho) que gira com o mouse: arrastar = girar, roda =
+    zoom, duplo clique = vista inicial. O ângulo fica ao mudar os valores do formulário."""
+    GIRO0, INCL0 = -35.0, 25.0                                  # graus: giro em torno de Z e inclinação da câmera
 
     def __init__(self):
         super().__init__()
         self.setMinimumSize(340, 260)
+        self.setCursor(Qt.OpenHandCursor)
+        self.setToolTip("Arraste para girar · roda do mouse = zoom · duplo clique = vista inicial")
         self.m = None
         self.texto = ""
+        self._ult = None
+        self.vista_inicial()
+
+    def vista_inicial(self):
+        self.giro, self.incl, self.zoom = self.GIRO0, self.INCL0, 1.0
+        self.update()
 
     def mostrar(self, m, texto=""):
         self.m, self.texto = m, texto
         self.update()
 
-    @staticmethod
-    def _proj(p):
-        x, y, z = p
-        return np.array([x - 0.55 * y, -z + 0.3 * y])          # oblíqua: Y entra na tela
+    def _proj(self, p):
+        """Ponto 3D → 2D (y da tela para baixo): gira em Z, depois inclina em torno do eixo horizontal da tela."""
+        g, t = np.radians(self.giro), np.radians(self.incl)
+        x, y, z = np.asarray(p, float)
+        xr = x * np.cos(g) - y * np.sin(g)
+        prof = x * np.sin(g) + y * np.cos(g)                    # profundidade (para dentro da tela)
+        return np.array([xr, -(z * np.cos(t) + prof * np.sin(t))])
 
+    # ---- mouse
+    def mousePressEvent(self, ev):
+        if ev.button() == Qt.LeftButton:
+            self._ult = ev.position()
+            self.setCursor(Qt.ClosedHandCursor)
+
+    def mouseMoveEvent(self, ev):
+        if self._ult is None:
+            return
+        d = ev.position() - self._ult
+        self._ult = ev.position()
+        self.girar(d.x() * 0.5, d.y() * 0.5)
+
+    def mouseReleaseEvent(self, ev):
+        self._ult = None
+        self.setCursor(Qt.OpenHandCursor)
+
+    def mouseDoubleClickEvent(self, ev):
+        self.vista_inicial()
+
+    def wheelEvent(self, ev):
+        self.zoom = float(np.clip(self.zoom * (1.15 if ev.angleDelta().y() > 0 else 1 / 1.15), 0.2, 8.0))
+        self.update()
+
+    def girar(self, dgiro: float, dincl: float):
+        self.giro = (self.giro + dgiro) % 360
+        self.incl = float(np.clip(self.incl + dincl, -89.0, 89.0))
+        self.update()
+
+    # ---- desenho
     def paintEvent(self, ev):
         g = QPainter(self)
         g.setRenderHint(QPainter.Antialiasing)
@@ -39,27 +82,39 @@ class Previa(QWidget):
         if self.m is None or not self.m.barras:
             g.drawText(self.rect(), Qt.AlignCenter, self.texto or "Modelo em branco")
             return
-        seg = [(self._proj(a), self._proj(b)) for a, b in MP.linhas_previa(self.m)]
-        pts = np.array([p for s in seg for p in s])
-        lo, hi = pts.min(0), pts.max(0)
-        esc = min((self.width() - 40) / max(hi[0] - lo[0], 1), (self.height() - 50) / max(hi[1] - lo[1], 1))
-        off = np.array([(self.width() - esc * (hi[0] - lo[0])) / 2, (self.height() - 20 - esc * (hi[1] - lo[1])) / 2])
+        P = np.array(list(self.m.juntas.values()))
+        centro = (P.min(0) + P.max(0)) / 2
+        raio = max(float(np.linalg.norm(P - centro, axis=1).max()), 1.0)
+        esc = min(self.width(), self.height() - 30) / (2.1 * raio) * self.zoom      # não muda ao girar
+        meio = np.array([self.width() / 2, (self.height() - 20) / 2])
+        c0 = self._proj(centro)
 
         def q(p):
-            v = (p - lo) * esc + off
+            v = (self._proj(p) - c0) * esc + meio
             return QPointF(float(v[0]), float(v[1]))
 
         g.setPen(QPen(QColor("#1f5fa8"), 2))
-        for a, b in seg:
+        for a, b in MP.linhas_previa(self.m):
             g.drawLine(q(a), q(b))
         g.setPen(QPen(QColor("#c62828"), 1))
         g.setBrush(QColor("#c62828"))
         for j, r in self.m.restricoes.items():
             if r[2]:                                          # apoio vertical (os travamentos fora do plano não)
-                c = q(self._proj(self.m.juntas[j]))
+                c = q(self.m.juntas[j])
                 g.drawPolygon([c, c + QPointF(-6, 10), c + QPointF(6, 10)])
+        g.setBrush(Qt.NoBrush)
+        o = np.array([34.0, self.height() - 46.0])            # eixos X, Y, Z no canto
+        for eixo, cor, nome in (((1, 0, 0), "#d32f2f", "X"), ((0, 1, 0), "#388e3c", "Y"), ((0, 0, 1), "#1976d2", "Z")):
+            v = self._proj(eixo)
+            n = np.linalg.norm(v)
+            ponta = o + (v / n * 22 if n > 1e-6 else 0)
+            g.setPen(QPen(QColor(cor), 2))
+            g.drawLine(QPointF(*o), QPointF(*ponta))
+            g.drawText(QPointF(*(ponta + (v / n * 8 if n > 1e-6 else 0) + (-3, 4))), nome)
         g.setPen(QColor("#333"))
         g.drawText(8, self.height() - 6, self.texto)
+        g.setPen(QColor("#999"))
+        g.drawText(self.rect().adjusted(0, 4, -6, 0), Qt.AlignRight | Qt.AlignTop, "arraste para girar")
 
 
 class DialogoNovo(QDialog):
@@ -145,7 +200,18 @@ class DialogoNovo(QDialog):
                 w.textChanged.connect(self._atualizar)
             self.campos[p.chave] = w
             self.form.addRow(p.rotulo + ":", w)
+        if "norma" in self.campos:
+            self.campos["norma"].currentTextChanged.connect(self._manual)
+        self._manual()
         self._atualizar()
+
+    def _manual(self, *_):
+        """Os campos de carga manual (q, P) só valem com a opção "Manual" da norma."""
+        cb = self.campos.get("norma")
+        livre = cb is None or cb.currentText() == MP.MANUAL
+        for k in ("q", "P"):
+            if k in self.campos:
+                self.campos[k].setEnabled(livre)
 
     def valores(self) -> dict:
         out = {}

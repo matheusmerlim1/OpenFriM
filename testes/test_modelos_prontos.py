@@ -187,3 +187,32 @@ def test_verificacao_pula_secao_sem_norma(j):
     j.novo("piperack")
     r = j.proj.verificar_aisc("1a", True, "interno")
     assert set(r) == set(j.proj.sap.barras) and max(x["razao"] for x in r.values()) > 0
+
+
+def test_previa_gira_com_o_mouse(j):
+    """Pedido de 09/dez: a prévia do Novo gira (arrastar), aproxima (roda) e volta à vista inicial (duplo clique);
+    o ângulo fica quando os valores mudam."""
+    from PySide6.QtCore import QPoint, QPointF, Qt
+    from PySide6.QtGui import QMouseEvent
+    from interface.novo_modelo_ui import DialogoNovo
+    d = DialogoNovo(j, "plataforma")
+    pv = d.previa
+    antes = pv._proj((1000.0, 0, 0)).copy()
+    ev = lambda t, x, y, b: QMouseEvent(t, QPointF(x, y), QPointF(x, y), b, b, Qt.NoModifier)  # noqa: E731
+    from PySide6.QtCore import QEvent
+    pv.mousePressEvent(ev(QEvent.MouseButtonPress, 100, 100, Qt.LeftButton))
+    pv.mouseMoveEvent(ev(QEvent.MouseMove, 160, 120, Qt.LeftButton))
+    pv.mouseReleaseEvent(ev(QEvent.MouseButtonRelease, 160, 120, Qt.LeftButton))
+    assert (pv.giro - pv.GIRO0 - 30) % 360 == pytest.approx(0) and pv.incl == pytest.approx(pv.INCL0 + 10)
+    assert not np.allclose(pv._proj((1000.0, 0, 0)), antes)
+    pv.girar(0, 500)
+    assert pv.incl == 89.0                                               # não vira de cabeça para baixo
+    d.campos["comprimento"].setValue(8)                                   # mudar valor mantém o ângulo
+    assert pv.incl == 89.0
+    pv.grab()
+    pv.mouseDoubleClickEvent(None)
+    assert (pv.giro, pv.incl, pv.zoom) == (pv.GIRO0, pv.INCL0, 1.0)
+    # carga manual só vale com a opção "Manual"
+    assert not d.campos["q"].isEnabled()
+    d.campos["norma"].setCurrentText(MP.MANUAL)
+    assert d.campos["q"].isEnabled()
