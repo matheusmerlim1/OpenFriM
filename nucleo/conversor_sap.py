@@ -86,7 +86,8 @@ class Padrao:
 
 
 GDL = ("U1", "U2", "U3", "R1", "R2", "R3")
-LINK_NULO = 1e-3          # mm: link mais curto que isso = comprimento nulo (dois nós no mesmo lugar)
+LINK_NULO = 1e-3
+LINK_FATOR = 1000.0             # link com comprimento = barra rigido_fator × LINK_FATOR mais rígida que a maior          # mm: link mais curto que isso = comprimento nulo (dois nós no mesmo lugar)
 
 
 @dataclass
@@ -963,6 +964,12 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
                             maior.Izz * rigido_fator, maior.Izz * rigido_fator, 0.0,
                             maior.Zzz * rigido_fator, maior.Zzz * rigido_fator))   # Z grande: nunca plastifica
     sec_rigida = len(mod.secoes)
+    # links com comprimento: bem mais rígidos que o trecho rígido de barra (o SAP2000 trata o link rígido como
+    # vínculo perfeito; com 30× a maior barra a torção do link ainda girava 2 % — teste de simulação, 09/dez)
+    f_link = rigido_fator * LINK_FATOR
+    mod.secoes.append(Secao(len(mod.secoes) + 1, "RIGIDO_LINK", maior.A * f_link, maior.Izz * f_link,
+                            maior.Izz * f_link, maior.Izz * f_link, 0.0, maior.Zzz * f_link, maior.Zzz * f_link))
+    sec_link = len(mod.secoes)
 
     def novo_no(p_sap: np.ndarray) -> int:
         x, y, z = SAP_PARA_MASTAN @ p_sap
@@ -1133,7 +1140,7 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
         y_alvo = SAP_PARA_MASTAN @ e2
         beta = math.atan2(y_alvo @ R0[2], y_alvo @ R0[1])
         lig_j = Ligacao(kz=np.inf if g[5] else 0.0, ky=np.inf if g[4] else 0.0)
-        mod.barras.append(Barra(len(mod.barras) + 1, mapa["juntas"][lk["i"]], mapa["juntas"][lk["j"]], sec_rigida, 1,
+        mod.barras.append(Barra(len(mod.barras) + 1, mapa["juntas"][lk["i"]], mapa["juntas"][lk["j"]], sec_link, 1,
                                 beta=beta, lig_j=lig_j))
         mapa["links"][k] = len(mod.barras)
     # Translada para perto da origem (canto mínimo → 0): o MASTAN2 enquadra a vista isométrica incluindo a origem

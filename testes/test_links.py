@@ -133,7 +133,10 @@ def test_link_rotulado_com_comprimento_vira_rotula_na_ponta_j():
     mod, mapa = C.montar_mastan(m, "C1")
     b = mod.barras[mapa["links"][1] - 1]
     assert b.lig_j.kz == 0 and b.lig_j.ky == 0 and math.isinf(b.lig_i.kz)
-    assert mod.secoes[b.secao - 1].nome == "RIGIDO"
+    sl = mod.secoes[b.secao - 1]
+    assert sl.nome == "RIGIDO_LINK"                           # mais rígido que o trecho rígido de barra
+    sr = next(s for s in mod.secoes if s.nome == "RIGIDO")
+    assert sl.Izz == pytest.approx(sr.Izz * C.LINK_FATOR) and sl.J == pytest.approx(sr.J * C.LINK_FATOR)
 
 
 def test_mola_e_gap_viram_rigidos_com_aviso():
