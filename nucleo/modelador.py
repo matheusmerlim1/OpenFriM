@@ -737,3 +737,61 @@ def exportar_sap(m: ModeloSAP, caminho: str | Path) -> Path:
         escrever_s2k(copy.deepcopy(m), txt)
         gravar_sdb(txt, caminho)
     return caminho
+
+
+# ---------------------------------------------------------------- combinações
+
+TIPOS_COMBO = {"Linear Add": "Soma linear", "Envelope": "Envoltória", "Absolute Add": "Soma dos absolutos",
+               "SRSS": "SRSS (raiz da soma dos quadrados)"}
+
+
+def definir_combinacao(m, nome: str, casos, tipo: str = "Linear Add", aco: bool = True,
+                       antigo: str | None = None) -> str:
+    """Cria ou edita a combinação (como Define › Load Combinations do SAP2000). casos = [(padrão ou combinação,
+    fator)]; antigo = nome anterior (renomear: as combinações que a usam passam a usar o nome novo). Devolve o nome."""
+    from .conversor_sap import expandir
+    nome = (nome or "").strip()
+    if not nome:
+        raise ValueError("dê um nome à combinação")
+    if any(c in nome for c in ' "'):
+        raise ValueError("o nome da combinação não pode ter espaço nem aspas (SAP2000)")
+    if nome in m.padroes:
+        raise ValueError(f"já existe um padrão de carga chamado '{nome}'")
+    if nome != antigo and nome in m.combos:
+        raise ValueError(f"já existe a combinação '{nome}'")
+    if tipo not in TIPOS_COMBO:
+        raise ValueError(f"tipo de combinação inválido: {tipo}")
+    casos = [(str(p), float(f)) for p, f in casos if float(f) != 0.0]
+    if not casos:
+        raise ValueError("escolha ao menos uma carga com fator diferente de zero")
+    for p, _ in casos:
+        if p not in m.padroes and p not in m.combos and p not in m.casos:
+            raise ValueError(f"'{p}' não é padrão de carga nem combinação")
+        if p in (nome, antigo):
+            raise ValueError("a combinação não pode conter ela mesma")
+    velho = m.combos.pop(antigo, None) if antigo else None
+    novo = {"tipo": tipo, "aco": "Strength" if aco else None, "casos": casos}
+    m.combos[nome] = novo
+    try:
+        if tipo == "Linear Add":
+            expandir(m, nome)                         # circular (A contém B que contém A)?
+    except ValueError as e:
+        if "circular" in str(e):                      # outros motivos (caso não linear dentro): fica só gravada
+            del m.combos[nome]
+            if antigo:
+                m.combos[antigo] = velho
+            raise ValueError(str(e)) from None
+    if antigo and antigo != nome:
+        for c in m.combos.values():
+            c["casos"] = [(nome if p == antigo else p, f) for p, f in c["casos"]]
+    return nome
+
+
+def formula_combinacao(casos) -> str:
+    """'1,2·DEAD + 1,6·LIVE − 0,5·VENTO'."""
+    out = []
+    for k, (p, f) in enumerate(casos):
+        s = f"{abs(f):g}".replace(".", ",")
+        sinal = ("− " if f < 0 else "+ ") if k else ("−" if f < 0 else "")
+        out.append(f"{sinal}{s}·{p}")
+    return " ".join(out) or "—"

@@ -432,6 +432,10 @@ class Janela(QMainWindow):
         # 4) ANÁLISE E AJUSTES
         p = cm.aba("4 Análise e ajustes", "Rodar a análise, verificar pela norma e ajustar parâmetros")
         p.widget(self.cb_combo, "Combinação / padrão")
+        p.coluna([c("tabela", "Nova combinação…", lambda: self.nova_combinacao(),
+                    "Criar combinação de cargas: escolher os padrões e o fator de cada um"),
+                  c("tabela", "Editar combinação…", lambda: self.nova_combinacao(self.cb_combo.currentText()),
+                    "Editar a combinação escolhida em Combinação / padrão")])
         p.widget(self.cb_analise, "Análise")
         p.widget(self.cb_motor, "Motor")
         p.separador()
@@ -1913,8 +1917,38 @@ class Janela(QMainWindow):
             self.cb_vista.setCurrentText("Cargas (todas)")
         self.desenhar()
 
+    def nova_combinacao(self, editando: str | None = None, preencher=None):
+        """Nova combinação (ou editar a existente): diálogo com os padrões, o fator de cada um, o tipo e se entra na
+        verificação. preencher(diálogo) → True/False: testes (sem exec)."""
+        from interface.combinacao_ui import DialogoCombinacao
+        if not self.proj:
+            self.novo()
+        m = self.proj.sap
+        if editando is not None and editando not in m.combos:
+            editando = None                                # escolhido é um padrão: cria nova
+        if not m.padroes:
+            QMessageBox.information(self, "Combinação", "Crie antes os padrões de carga (Cargas externas).")
+            return None
+        d = DialogoCombinacao(self, m, editando)
+        ok = preencher(d) if preencher is not None else d.exec() == QDialog.Accepted
+        if not ok or d.nome is None:
+            return None
+        self.log(f"Combinação {d.nome} = {self._formula(d.nome)}" + (" (editada)" if editando else ""))
+        self.editor.recarregar()
+        self._modelo_mudou()
+        self.cb_combo.setCurrentText(d.nome)
+        self.desenhar()
+        return d.nome
+
+    def _formula(self, nome):
+        from nucleo.modelador import formula_combinacao
+        return formula_combinacao(self.proj.sap.combos[nome]["casos"])
+
     def _arvore_editar(self, ch):
         """Duplo clique na árvore (como no FeatureManager): abre o comando que edita o item."""
+        if ch[0] in ("combo", "grupo_combos"):
+            self.nova_combinacao(ch[1] if ch[0] == "combo" else None)
+            return
         if ch[0] in ("plano", "linha", "arco"):
             self.esb.entrar(plano=ch[1], ferramenta="selecionar")
             if ch[0] == "linha":
@@ -2028,6 +2062,8 @@ class Janela(QMainWindow):
         return novo
 
     def _arvore_acao(self, acao, p):
+        if acao == "nova_combo":
+            return self.nova_combinacao(p)
         if acao == "membro":
             self.esb.abrir_membro()
             return

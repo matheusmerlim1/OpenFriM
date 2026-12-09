@@ -248,6 +248,12 @@ class ArvoreEstudo(QTreeWidget):
         if ch[0] == "padrao":
             mn.addSeparator()
             mn.addAction("Excluir padrão (e suas cargas)", lambda: self.excluir.emit(ch))
+        if ch[0] in ("grupo_combos", "combo"):
+            mn.addAction("Nova combinação…", lambda: self.acao.emit("nova_combo", None))
+        if ch[0] == "combo":
+            mn.addAction("Editar combinação…", lambda: self.acao.emit("nova_combo", ch[1]))
+            mn.addSeparator()
+            mn.addAction("Excluir combinação", lambda: self.excluir.emit(ch))
         if not mn.isEmpty():
             mn.exec(self.viewport().mapToGlobal(pos))
 
@@ -600,6 +606,12 @@ def excluir(m, chave) -> str:
     if tipo == "peso_proprio":
         m.padroes[chave[1]].peso_proprio = 0.0
         return f"Peso próprio tirado de {chave[1]}"
+    if tipo == "combo":
+        c = chave[1]
+        del m.combos[c]
+        for d in m.combos.values():
+            d["casos"] = [(q, f) for q, f in d["casos"] if q != c]
+        return f"Combinação {c} excluída"
     if tipo == "padrao":
         p = chave[1]
         del m.padroes[p]

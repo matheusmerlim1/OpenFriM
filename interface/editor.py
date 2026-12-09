@@ -681,6 +681,9 @@ class EditorModelo(QWidget):
         h = QHBoxLayout()
         self.e_comb = QLineEdit("C1")
         h.addWidget(self.e_comb)
+        bt = botao("Nova combinação… (escolher cargas e fatores)",
+                   lambda: getattr(self.window(), "nova_combinacao", lambda *a: None)())
+        h.addWidget(bt)
         h.addWidget(botao("Nova (todos os padrões × 1)", self._nova_combo))
         h.addWidget(botao("Remover selecionadas", self._remover_combos))
         v.addLayout(h)
