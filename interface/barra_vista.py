@@ -24,6 +24,12 @@ COR = (0.22, 0.25, 0.28)
 COR_SOB = (0.10, 0.45, 0.85)
 
 
+def cor_tema(janela) -> tuple:
+    """Cor dos ícones: escura no tema claro, clara no escuro."""
+    c = janela._cores() if hasattr(janela, "_cores") else None
+    return COR if not c or c["texto"] == "black" else (0.85, 0.88, 0.9)
+
+
 def centros() -> dict:
     """Centro de cada botão em pixels relativos ao meio da borda de cima (y para cima, como no VTK)."""
     n = len(BOTOES)
@@ -87,6 +93,9 @@ class BarraVista:
         self.j = j
         self.sob = None
 
+    def _cor(self) -> tuple:
+        return cor_tema(self.j)
+
     def desenhar(self, pl):
         from vtkmodules.vtkRenderingCore import vtkActor2D, vtkPolyDataMapper2D, vtkTextActor
         import pyvista as pv
@@ -103,7 +112,7 @@ class BarraVista:
             at.GetPositionCoordinate().SetCoordinateSystemToNormalizedViewport()
             at.GetPositionCoordinate().SetValue(0.5, 1.0)          # ancorado no meio da borda de cima
             pr = at.GetProperty()
-            pr.SetColor(*(COR_SOB if self.sob == ch else COR))
+            pr.SetColor(*(COR_SOB if self.sob == ch else self._cor()))
             pr.SetLineWidth(2.0 if self.sob == ch else 1.4)
             pl.add_actor(at, name=f"hud_{ch}", reset_camera=False, pickable=False)
         if self.sob is not None:
@@ -111,7 +120,7 @@ class BarraVista:
             tx.SetInput(dict((c, d) for c, d, _ in BOTOES)[self.sob])
             tp = tx.GetTextProperty()
             tp.SetFontSize(12)
-            tp.SetColor(0.15, 0.2, 0.22)
+            tp.SetColor(*self._cor())
             tp.SetJustificationToCentered()
             tp.SetVerticalJustificationToTop()
             w, h = pl.renderer.GetSize()                   # posição absoluta: a dica só existe com o mouse em cima

@@ -151,11 +151,22 @@ class Janela(QMainWindow):
         self._grade_centro.setSpacing(0)
         self.alca = self._alca_painel()                     # alça na borda do painel (esconde/mostra, como no SW)
         self._grade_centro.addWidget(self.alca, 0, 0)
-        self._grade_centro.addWidget(self.vista.interactor, 0, 1)
+        from PySide6.QtWidgets import QSplitter
+        self.divisor = QSplitter(Qt.Horizontal)              # tela dividida (2ª vista, como no SAP2000)
+        self.divisor.setChildrenCollapsible(False)
+        self.divisor.addWidget(self.vista.interactor)
+        self._grade_centro.addWidget(self.divisor, 0, 1)
+        self.vista2 = None
+        self._fora_da_tela = fora_da_tela
         self.alca_direita = self._alca_painel("direita")       # e a do painel da direita
         self._grade_centro.addWidget(self.alca_direita, 0, 2)
         self.setCentralWidget(centro)
-        self.vista.set_background("white")
+        from interface import tema as T
+        self.tema = T.valido(self.cfg.value("tema", T.PADRAO))
+        self._tema_render = None                            # figuras exportadas: sempre no claro
+        if self.tema != T.PADRAO:
+            T.aplicar_qt(QApplication.instance(), self.tema)
+        T.fundo_vista(self.vista, self.tema)
         self._tag_clique = self._tag_direito = None
         if self.vista.iren is not None:                     # fora da tela (testes) não há interator
             self.vista.enable_element_picking(callback=self._clicou, mode="cell", show=False, show_message=False,
@@ -248,6 +259,19 @@ class Janela(QMainWindow):
         self._acao(self.menu_vista, "Opções do gráfico (unidades, decimais, legenda)…", self.opcoes_grafico)
         self.ac_max = self._acao(self.menu_vista, "Maximizar a vista 3D (recolher painéis)", self.maximizar_vista, "F11")
         self.ac_max.setCheckable(True)
+        self.ac_escuro = self._acao(self.menu_vista, "Tema escuro", lambda: self.definir_tema(
+            "escuro" if self.ac_escuro.isChecked() else "claro"), "Ctrl+Shift+T")
+        self.ac_escuro.setCheckable(True)
+        self.ac_escuro.setChecked(self.tema == "escuro")
+        from interface.vista_dupla import MODOS
+        md = self.menu_vista.addMenu("Dividir a tela (como no SAP2000)")
+        self.ac_tela = {}
+        for k, nome in MODOS.items():
+            a = self._acao(md, nome, lambda m=k: self.dividir_tela(m), {"1": "Ctrl+Alt+1", "h": "Ctrl+Alt+2",
+                                                                         "v": "Ctrl+Alt+3"}[k])
+            a.setCheckable(True)
+            a.setChecked(k == "1")
+            self.ac_tela[k] = a
         self.menu_vista.addSeparator()
 
     def mostrar_atalhos(self):
@@ -1108,7 +1132,32 @@ class Janela(QMainWindow):
     def _fonte(self) -> int:
         return int(self.sp_fonte.value())
 
-    def _rotulos(self, pl, pts, textos, cor="black", fundo="white", tam=None):
+    def _cores(self) -> dict:
+        from interface import tema as T
+        return T.cores(self._tema_render or getattr(self, "tema", None))
+
+    def definir_tema(self, nome: str) -> None:
+        """Tema claro/escuro: janelas, vista 3D e textos; fica salvo para a próxima vez."""
+        from interface import tema as T
+        self.tema = T.valido(nome)
+        self.cfg.setValue("tema", self.tema)
+        T.aplicar_qt(QApplication.instance(), self.tema)
+        if getattr(self, "ac_escuro", None) is not None:
+            self.ac_escuro.blockSignals(True)
+            self.ac_escuro.setChecked(self.tema == "escuro")
+            self.ac_escuro.blockSignals(False)
+        for pl in self._vistas():
+            T.fundo_vista(pl, self.tema)
+        if self.proj:
+            self.desenhar()
+        self.log(f"Tema {T.cores(self.tema)['nome'].lower()}.")
+
+    def _vistas(self) -> list:
+        return [self.vista] + ([self.vista2.pl] if getattr(self, "vista2", None) is not None else [])
+
+    def _rotulos(self, pl, pts, textos, cor=None, fundo=None, tam=None):
+        c = self._cores()
+        cor, fundo = cor or c["texto"], fundo or c["rotulo_fundo"]
         if len(pts):
             pl.add_point_labels(np.asarray(pts, float), list(textos), font_size=tam or self._fonte(), text_color=cor,
                                 shape_color=fundo, shape_opacity=0.75, point_size=0, show_points=False,
@@ -1409,20 +1458,49 @@ class Janela(QMainWindow):
         if self.esb.ativo or self.esb.escolhendo or self.esb.membro:
             cab = ""                                      # no esboço o SW não escreve nada no alto da vista
         self._cabecalho(pl, cab)
-        pl.add_axes(color="black")
-        pl.add_text(self.nome_vista(), font_size=max(8, self._fonte() - 3), color="black", position=(6, 4),
+        pl.add_axes(color=self._cores()["texto"])
+        pl.add_text(self.nome_vista(), font_size=max(8, self._fonte() - 3), color=self._cores()["texto"], position=(6, 4),
                     name="nome_vista")                    # como o "*Isometric" do SOLIDWORKS, embaixo à esquerda
         if resetar_camera or self._sem_camera:
             self.camera(self._camera, pl)
             self._sem_camera = False
         else:
             pl.camera_position = cam
+        if pl is self.vista and self.vista2 is not None:   # a 2ª vista acompanha (modelo, resultados, tema)
+            try:
+                self.vista2.desenhar()
+            except Exception as e:  # noqa: BLE001 — a 2ª vista é só visual
+                self.log(f"(2ª vista não desenhada: {e})")
+
+    def dividir_tela(self, modo: str = "h") -> None:
+        """Como o Options › Windows do SAP2000: "1" = uma vista; "h" = duas lado a lado; "v" = uma sobre a outra.
+        A 2ª vista tem o que mostrar, a combinação e a câmera próprios."""
+        from interface.vista_dupla import MODOS, VistaSecundaria
+        if modo not in MODOS:
+            raise ValueError(f"modo de tela inválido: {modo}")
+        if modo == "1":
+            if self.vista2 is not None:
+                v, self.vista2 = self.vista2, None
+                v.fechar()
+                v.setParent(None)
+                v.deleteLater()
+        else:
+            self.divisor.setOrientation(Qt.Horizontal if modo == "h" else Qt.Vertical)
+            if self.vista2 is None:
+                self.vista2 = VistaSecundaria(self, fora_da_tela=self._fora_da_tela)
+                self.divisor.addWidget(self.vista2)
+            tot = max(self.divisor.width() if modo == "h" else self.divisor.height(), 2)
+            self.divisor.setSizes([tot // 2, tot - tot // 2])
+            self.vista2.desenhar()
+        for k, a in getattr(self, "ac_tela", {}).items():
+            a.setChecked(k == modo)
+        self.log(f"Tela: {MODOS[modo].lower()}.")
 
     def _desenhar(self, pl, vista, combo, rod, passo) -> str:
         pts_s, elem_s, fs, ids = self._geo_sap()
         if not len(elem_s):
             if len(pts_s):
-                pl.add_mesh(pv.PolyData(pts_s), color="black", point_size=8, render_points_as_spheres=True)
+                pl.add_mesh(pv.PolyData(pts_s), color=self._cores()["texto"], point_size=8, render_points_as_spheres=True)
                 self._rotulos(pl, pts_s, [str(j) for j in ids], cor="#6a1b9a")
             return "Modelo sem barras — desenhe no Esboço (S) e use Membro estrutural, ou crie na aba Barras"
         if self.ck_apoios.isChecked():
@@ -1573,7 +1651,7 @@ class Janela(QMainWindow):
                 pl.add_mesh(alvo, scalars=titulo, cmap="jet", line_width=5, pickable=solidos is None, clim=(lo, hi),
                             n_colors=og.n_cores or 256, **({"smooth_shading": True, "ambient": 0.3, "diffuse": 0.7}
                                                            if solidos is not None else {}),
-                            scalar_bar_args={"title": titulo, "vertical": True, "color": "black",
+                            scalar_bar_args={"title": titulo, "vertical": True, "color": self._cores()["texto"],
                                              "title_font_size": self._fonte(), "label_font_size": self._fonte() - 2,
                                              "fmt": og.fmt_printf(), "width": larg, "height": alt,
                                              "position_x": 1 - larg - 0.03, "position_y": 0.5 - alt / 2,
@@ -1735,7 +1813,7 @@ class Janela(QMainWindow):
         tx.SetInput(cab)
         tp = tx.GetTextProperty()
         tp.SetFontSize(int(max(8, self._fonte() - 4) * 1.6))
-        tp.SetColor(0, 0, 0)
+        tp.SetColor(*self._cores()["texto_rgb"])
         tp.SetVerticalJustificationToTop()
         c = tx.GetPositionCoordinate()
         c.SetCoordinateSystemToNormalizedViewport()       # sem coordenada de referência (essa derrubava o VTK)
@@ -2517,7 +2595,8 @@ class Janela(QMainWindow):
             esc = img.width() / max(self.width(), 1)
             tmp = str(self._pasta_figuras() / "_vista_tmp.png")
             off = pv.Plotter(off_screen=True, window_size=(int(r.width() * esc), int(r.height() * esc)))
-            off.set_background("white")
+            from interface import tema as T
+            T.fundo_vista(off, self.tema)
             self.desenhar(pl=off)
             self._mesma_camera(off)
             off.screenshot(tmp)
@@ -2543,7 +2622,11 @@ class Janela(QMainWindow):
         arq = arq or str(self._pasta_figuras() / f"figura_{len(self.figuras) + 1:02d}.png")
         off = pv.Plotter(off_screen=True, window_size=tamanho)
         off.set_background("white")
-        self.desenhar(pl=off)
+        self._tema_render = "claro"                       # figura de relatório: sempre fundo branco e texto preto
+        try:
+            self.desenhar(pl=off)
+        finally:
+            self._tema_render = None
         self._mesma_camera(off)
         off.screenshot(arq)
         off.close()
@@ -2634,6 +2717,8 @@ class Janela(QMainWindow):
         if self._descartar_ok():
             ev.accept()
             try:
+                if self.vista2 is not None:
+                    self.vista2.fechar()
                 self.vista.close()                  # libera a janela de render do VTK (senão cai ao sair do Python)
             except Exception:  # noqa: BLE001
                 pass
