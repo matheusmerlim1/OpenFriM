@@ -167,6 +167,60 @@ def test_cota_inteligente_entre_dois_pontos_por_cliques(esb, monkeypatch):
     assert e.m.esboco["cotas"][-1]["tipo"] == "distancia_v" and pedidos[-1] == ("Distância vertical", 1000.0)
 
 
+def _mover(e, p):
+    e.mover(*_tela(e.j, (p[0], 0, p[1])))
+
+
+def test_cota_de_linha_segue_o_mouse_e_muda_de_tipo(esb, monkeypatch):
+    """09/dez: "dependendo de para onde se desloca o mouse a cota mede uma altura, comprimento ou largura … essa
+    alteração ocorre só movimentando o mouse e a cota segue o mouse". Abaixo da linha → largura (horizontal), ao lado →
+    altura (vertical), junto da linha → comprimento (alinhada). A ferramenta continua ativa até o Esc."""
+    from PySide6.QtCore import QEvent, Qt
+    from PySide6.QtGui import QKeyEvent
+    e = esb
+    e.usar("linha")
+    _cliques(e, (0, 3000), (3000, 1000))
+    e.fim_cadeia()
+    L = f"L{e.linhas[-1]['id']}"
+    pedidos = []
+    monkeypatch.setattr(e, "_pedir_valor", lambda t, v, un=" mm": (pedidos.append((t, round(v, 3))), (v, True))[1])
+    e.usar("cota")
+    _cliques(e, (1500, 2000))                                         # clica na linha
+    assert e._cota_pend == [L] and not pedidos
+    nomes = lambda: set(e.j.vista.actors)                             # noqa: E731
+    _mover(e, (1500, 300))                                            # abaixo: largura
+    assert e.tipo_previa_cota == "distancia_h" and set(e.PREVIA_COTA) <= nomes()
+    _mover(e, (-800, 2000))                                           # ao lado: altura
+    assert e.tipo_previa_cota == "distancia_v"
+    _mover(e, (1800, 2300))                                           # junto da linha: comprimento
+    assert e.tipo_previa_cota == "comprimento"
+    assert not pedidos and not e.m.esboco["cotas"]                    # só movendo: nada criado
+    _mover(e, (-800, 2000))
+    _cliques(e, (-800, 2000))                                         # coloca a altura
+    c = e.m.esboco["cotas"][-1]
+    assert c["tipo"] == "distancia_v" and c["refs"] == [L + ".a", L + ".b"] and pedidos[-1][1] == 2000.0
+    assert e.ferramenta == "cota" and not e._cota_pend                # continua ativa
+    assert not set(e.PREVIA_COTA) & nomes()
+    _cliques(e, (1500, 2000), (1500, 300))                            # outra: a largura
+    assert e.m.esboco["cotas"][-1]["tipo"] == "distancia_h" and pedidos[-1][1] == 3000.0
+    assert e.ferramenta == "cota"
+    _cliques(e, (1500, 2000))
+    e.j.keyPressEvent(QKeyEvent(QEvent.KeyPress, Qt.Key_Escape, Qt.NoModifier))
+    assert e.ferramenta == "selecionar" and not e._cota_pend           # Esc encerra de uma vez
+
+
+def test_cota_de_linha_horizontal_e_sempre_comprimento(esb):
+    e = esb
+    e.usar("linha")
+    _cliques(e, (0, 1000), (3000, 1000))
+    e.fim_cadeia()
+    e.usar("cota")
+    _cliques(e, (1500, 1000))
+    for p in ((1500, 2500), (-1000, 1000), (5000, 3000)):
+        _mover(e, p)
+        assert e.tipo_previa_cota == "comprimento"
+
+
 def test_aparar_por_clique(esb):
     e = esb
     e.usar("linha")

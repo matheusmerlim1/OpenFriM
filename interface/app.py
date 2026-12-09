@@ -1866,6 +1866,8 @@ class Janela(QMainWindow):
             if ev.key() == Qt.Key_Escape:
                 if self.esb.arrasto is not None:
                     self.esb.arrasto = None
+                elif self.esb.ferramenta == "cota":        # Cota inteligente fica ativa até o Esc (SOLIDWORKS)
+                    self.esb.usar("selecionar")
                 elif self.esb.ini is not None or self.esb.pts or self.esb._cota_pend:
                     self.esb.fim_cadeia()
                 elif self.esb.sel or self.esb.sel_ext:

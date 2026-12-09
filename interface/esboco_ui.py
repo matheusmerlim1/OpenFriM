@@ -1030,6 +1030,7 @@ class ControleEsboco(QObject):
         self.sel_ext: list[str] = []  # pontos/arcos selecionados (refs "L5.a", "P3", "A2", "A2.c", "O")
         self._est = (None, None)      # (assinatura, estado) — cache do estado de definição
         self._cota_pend: list[str] = []  # Cota inteligente: entidades já clicadas
+        self.tipo_previa_cota = None     # tipo da cota que acompanha o cursor (prévia)
         self.cota_sel = None          # cota selecionada (clique no valor; Del apaga, arrastar move)
         self._cotas_tela = []         # [(k, posição 3D do texto, texto)] da última pintura — clique/duplo clique
         self.escolhendo = None        # ferramenta à espera do plano (SOLIDWORKS: Esboço → clique num plano)
@@ -2136,17 +2137,11 @@ class ControleEsboco(QObject):
 
     def cotar_em(self, refs: list[str], uv, valor: float | None = None):
         """Cria a cota das entidades `refs` colocada em `uv` (plano). Valor: caixa Modificar com o valor atual."""
-        e = S.esboco_do_modelo(self.m)
-        if len(refs) == 1 and refs[0][0] == "A" and "." not in refs[0]:
-            tipo = "diametro" if R.entidade(e, refs[0]).get("circulo") else "raio"
-        elif len(refs) == 1 and refs[0][0] == "L" and "." not in refs[0]:
-            tipo = "comprimento"
-        else:
-            try:
-                tipo = CG.tipo_pela_posicao(self.m, refs, self.plano, uv, R.cotas_possiveis(self.m, refs))
-            except ValueError:
-                self._aviso("Cota inteligente", f"não há cota entre {', '.join(refs)}")
-                return False
+        try:
+            tipo, refs = CG.tipo_e_refs(self.m, refs, self.plano, uv)   # o lugar do cursor escolhe (SOLIDWORKS)
+        except ValueError:
+            self._aviso("Cota inteligente", f"não há cota entre {', '.join(refs)}")
+            return False
         base = self._base_pl()
         try:
             atual = R.valor_atual(self.m, tipo, refs, base)
@@ -2614,6 +2609,57 @@ class ControleEsboco(QObject):
                 F = np.hstack([[3, 3 * i, 3 * i + 1, 3 * i + 2] for i in range(len(tris))])
                 pl.add_mesh(pv.PolyData(V, faces=F), color=cor, pickable=False, lighting=False)
 
+    PREVIA_COTA = ("cota_prev_seg", "cota_prev_tri", "cota_prev_txt")
+
+    def previa_cota(self, pl, uv):
+        """Cota inteligente com a(s) entidade(s) já clicada(s): a cota acompanha o cursor e muda de tipo conforme o
+        lugar (acima/abaixo = largura, ao lado = altura, na diagonal = comprimento), como no SOLIDWORKS. Devolve o
+        tipo mostrado (ou None)."""
+        from vtkmodules.vtkRenderingCore import vtkTextActor
+        for n in self.PREVIA_COTA:
+            pl.remove_actor(n)
+        self.tipo_previa_cota = None
+        p = self.plano
+        if not (self.ativo and self.ferramenta == "cota" and self._cota_pend and p is not None and uv is not None):
+            return None
+        try:
+            tipo, refs = CG.tipo_e_refs(self.m, list(self._cota_pend), p, uv)
+            base = self._base_pl()
+            v = R.valor_atual(self.m, tipo, refs, base)
+            c = {"tipo": tipo, "refs": refs, "valor": v if tipo in ("angulo", "angulo_eixo") else abs(v),
+                 "pos": p.para_3d(uv), "base": base}
+            px = self._px(pl)
+            g = CG.geometria(self.m, c, p, px)
+        except Exception:  # noqa: BLE001 — prévia é só visual
+            return None
+        if g is None:
+            return None
+        if g["segs"]:
+            pl.add_mesh(pv.line_segments_from_points(np.array([(p.para_3d(a), p.para_3d(b)) for a, b in g["segs"]])
+                                                     .reshape(-1, 3)), color=COR_PREVIA, line_width=1.6,
+                        pickable=False, name=self.PREVIA_COTA[0])
+        if g["setas"]:
+            V = np.array([[p.para_3d(q) for q in CG.triangulo_seta(a, d, px)] for a, d in g["setas"]]).reshape(-1, 3)
+            F = np.hstack([[3, 3 * i, 3 * i + 1, 3 * i + 2] for i in range(len(V) // 3)])
+            pl.add_mesh(pv.PolyData(V, faces=F), color=COR_PREVIA, pickable=False, lighting=False,
+                        name=self.PREVIA_COTA[1])
+        tx = vtkTextActor()
+        tx.SetInput(g["texto"])
+        tp = tx.GetTextProperty()
+        tp.SetFontFamilyToArial()
+        tp.SetFontSize(max(8, self.j._fonte() - 3) + 3)
+        tp.SetColor(*[int(COR_PREVIA[i:i + 2], 16) / 255 for i in (1, 3, 5)])
+        tp.SetJustificationToCentered()
+        tp.SetVerticalJustificationToCentered()
+        tp.SetOrientation(g["ang"])
+        tx.GetPositionCoordinate().SetCoordinateSystemToWorld()
+        tx.GetPositionCoordinate().SetValue(*p.para_3d(g["pos"]))
+        pl.add_actor(tx, reset_camera=False, pickable=False, name=self.PREVIA_COTA[2])
+        self.tipo_previa_cota = tipo
+        self.pe.rel.lb_sel.setText(f"Cota: {', '.join(self._cota_pend)} — {R.COTAS[tipo]} {g['texto']}: clique onde a "
+                                   "cota fica (Esc encerra a Cota inteligente)")
+        return tipo
+
     def cota_na_tela(self, x, y) -> int | None:
         """Índice da cota cujo valor está sob o cursor (como clicar no número da cota no SOLIDWORKS)."""
         if not self._cotas_tela:
@@ -2641,6 +2687,11 @@ class ControleEsboco(QObject):
             return
         if self.ativo and self.arrasto:
             self.arrastar(x, y)
+            return
+        if self.ativo and self.ferramenta == "cota" and self._cota_pend and self.plano is not None:
+            q = self.plano.raio(*self._raio(x, y))
+            self.previa_cota(self.j.vista, None if q is None else self.plano.para_2d(q))
+            self.j.vista.render()
             return
         if not self.ativo or self.ferramenta not in ("linha", "retangulo", *C.CLIQUES):
             return

@@ -254,3 +254,22 @@ def tipo_pela_posicao(m, refs: list[str], plano, pos_uv, possiveis: list[str]) -
     if "distancia" in possiveis:
         return "distancia"
     return possiveis[0]
+
+
+def tipo_e_refs(m, refs: list[str], plano, pos_uv) -> tuple[str, list[str]]:
+    """Cota inteligente: (tipo, referências) conforme o lugar do cursor, como no SOLIDWORKS. Linha sozinha: cursor
+    acima/abaixo da linha → horizontal (largura), ao lado → vertical (altura), perto dela/na diagonal → comprimento
+    (alinhada); linha já horizontal ou vertical → sempre comprimento. Arco: raio ou diâmetro. Dois pontos: idem pela
+    posição. Demais pares: a cota possível."""
+    e = m.esboco
+    if len(refs) == 1 and refs[0][0] == "A" and "." not in refs[0]:
+        return ("diametro" if R.entidade(e, refs[0]).get("circulo") else "raio"), list(refs)
+    if len(refs) == 1 and refs[0][0] == "L" and "." not in refs[0]:
+        pts = [refs[0] + ".a", refs[0] + ".b"]
+        a, b = _p2(plano, e, pts[0]), _p2(plano, e, pts[1])
+        d = b - a
+        if min(abs(d[0]), abs(d[1])) <= 1e-6 * max(1.0, float(np.linalg.norm(d))):
+            return "comprimento", list(refs)
+        t = tipo_pela_posicao(m, pts, plano, pos_uv, ["distancia", "distancia_h", "distancia_v"])
+        return ("comprimento", list(refs)) if t == "distancia" else (t, pts)
+    return tipo_pela_posicao(m, refs, plano, pos_uv, R.cotas_possiveis(m, refs)), list(refs)
