@@ -454,6 +454,8 @@ class Janela(QMainWindow):
         p.separador()
         p.grande(c("forca", "Força nos nós", lambda: self.abrir_pm("nodal"), "Força / momento nos nós"))
         p.grande(c("distribuida", "Carga distribuída", lambda: self.abrir_pm("dist"), "Carga distribuída nas barras"))
+        p.grande(c("vento", "Vento NBR 6123", self.abrir_vento,
+                   "Vento pela NBR 6123 como força nas barras: direção, plano e perfis atingidos"))
         p.grande(c("gravidade", "Gravidade", lambda: self._arvore_acao("peso_proprio", None),
                    "Peso próprio num padrão de carga"))
         p.separador()
@@ -2346,6 +2348,39 @@ class Janela(QMainWindow):
         if modo not in ("fixacao", "link"):
             self._pm_padrao(self.pm.cb_padrao.currentText())
         self.desenhar()
+
+    def abrir_vento(self, preencher=None):
+        """Vento NBR 6123 (aba 3): escolhe velocidade, fatores, direção, plano e perfis; cria o padrão
+        VENTO_NBR6123_<direção> com as forças de arrasto nas barras. preencher(diálogo) → bool: testes (sem exec)."""
+        from interface.vento_ui import DialogoVento
+        if not self.proj:
+            self.novo()
+        m = self.proj.sap
+        if not m.barras:
+            QMessageBox.information(self, "Vento", "Desenhe as barras antes de aplicar o vento.")
+            return None
+        d = DialogoVento(self, m, self._dados_vento())
+        ok = preencher(d) if preencher is not None else d.exec() == QDialog.Accepted
+        if not ok:
+            return None
+        res = d.aplicar()
+        self.cfg.setValue("vento/param", json.dumps(d.dados(), ensure_ascii=False))
+        p = d.padrao()
+        tot = sum(sum((b - a) * (qa + qb) / 2 for a, b, qa, qb in c.trechos) for c in m.padroes[p].barras) / 1e3
+        self.log(f"{p}: vento em {len(res)} barra(s) — q no topo {max((r.q for r in res), default=0):.0f} N/m², "
+                 f"resultante {tot:.2f} kN ({d.descricao()})")
+        self.editor.recarregar()
+        self._modelo_mudou()
+        self.cb_combo.setCurrentText(p)
+        self.cb_vista.setCurrentText("Cargas")
+        self.desenhar()
+        return res
+
+    def _dados_vento(self) -> dict:
+        try:
+            return json.loads(self.cfg.value("vento/param", "") or "{}")
+        except (TypeError, ValueError):
+            return {}
 
     def _pm_padrao(self, p):
         """Padrão escolhido no PropertyManager → a vista mostra as cargas que já existem nele."""

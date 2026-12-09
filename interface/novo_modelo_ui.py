@@ -127,6 +127,8 @@ class DialogoNovo(QDialog):
                 w.valueChanged.connect(self._atualizar)
             elif p.tipo == "escolha":
                 w = QComboBox()
+                w.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+                w.setMinimumContentsLength(22)
                 w.addItems(p.opcoes)
                 w.setCurrentText(str(p.padrao))
                 w.currentTextChanged.connect(self._atualizar)

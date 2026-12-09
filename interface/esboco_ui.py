@@ -357,6 +357,14 @@ def _icone_extra(nome, p, pen, ponto, azul, cinza, laranja):
         for x in (6, 13, 20, 27):
             p.drawLine(QPointF(x, 8), QPointF(x, 22))
             p.drawPolyline(QPolygonF([QPointF(x - 2.5, 19), QPointF(x, 23), QPointF(x + 2.5, 19)]))
+    elif nome == "vento":                                 # rajadas batendo numa coluna
+        pen(cinza, 2.4)
+        p.drawLine(QPointF(26, 4), QPointF(26, 28))
+        pen(QColor("#1565c0"), 1.8)
+        for y, x1 in ((9, 20), (16, 22), (23, 18)):
+            p.drawLine(QPointF(3, y), QPointF(x1, y))
+            p.drawPolyline(QPolygonF([QPointF(x1 - 3, y - 2.5), QPointF(x1, y), QPointF(x1 - 3, y + 2.5)]))
+        p.drawArc(QRectF(2, 4, 6, 5), 90 * 16, 180 * 16)
     elif nome == "rodar":
         p.setBrush(QColor("#2e7d32"))
         pen(QColor("#1b5e20"), 1.2)
