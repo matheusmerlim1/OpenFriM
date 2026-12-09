@@ -7,7 +7,7 @@ Unidades internas da vista: deslocamento em mm, força em kN, momento em kN·m, 
 from __future__ import annotations
 
 import json
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, field, fields
 
 import numpy as np
 
@@ -24,6 +24,44 @@ UNIDADES = {
 NOME_GRANDEZA = {"desloc": "Deslocamento", "forca": "Força (P, V2, V3)", "momento": "Momento (T, M2, M3)",
                  "tensao": "Tensão"}
 LEGENDA = {"Pequena": (0.06, 0.35), "Média": (0.08, 0.5), "Grande": (0.1, 0.7)}   # (largura, altura) da tela
+FONTES = ("Arial", "Courier", "Times")          # as do VTK (texto da vista 3D)
+MODOS_FAIXA = {"auto": "Automática (menor → maior valor)", "definida": "Definida (de / até)",
+               "limite": "Pelo limite (% do escoamento / flecha admissível)"}
+# deformada (como o SOLIDWORKS Simulation): escala 0 = sem deformação; 1 = escala real
+ESCALAS_DEFORMADA = (("Sem deformação", 0.0), ("Escala real (1×)", 1.0), ("2×", 2.0), ("5×", 5.0), ("10×", 10.0),
+                     ("20×", 20.0), ("50×", 50.0), ("100×", 100.0), ("200×", 200.0), ("500×", 500.0))
+# o que "aplicar a todos" copia (a faixa definida de/até não: cada resultado tem a sua unidade)
+CAMPOS_COPIAVEIS = ("modo", "pct", "fonte", "tam_fonte", "cor_texto", "n_cores", "legenda")
+
+
+@dataclass
+class EstiloResultado:
+    """Propriedades do gráfico de UM resultado (Deformada, Tensão de von Mises, Esforço M3…): escala de cores e
+    texto. modo "limite": a escala vai até pct % do limite da grandeza (fy, flecha admissível, esforço de
+    escoamento da seção, razão 1,0)."""
+    modo: str = "auto"
+    vmin: float = 0.0
+    vmax: float = 1.0
+    pct: float = 80.0
+    fonte: str = "Arial"
+    tam_fonte: int = 0                # 0 = o tamanho do painel Exibição
+    cor_texto: str = ""               # "" = a do tema
+    n_cores: int = 0
+    legenda: str = "Média"
+
+    def validar(self):
+        if self.modo not in MODOS_FAIXA:
+            raise ValueError(f"escala de cores {self.modo!r} inválida")
+        if self.modo == "definida" and not self.vmax > self.vmin:
+            raise ValueError("a faixa da legenda precisa de máximo > mínimo")
+        if not 0 < float(self.pct) <= 1000:
+            raise ValueError("porcentagem do limite: maior que 0 e até 1000 %")
+        if self.fonte not in FONTES:
+            raise ValueError(f"fonte {self.fonte!r}: use {', '.join(FONTES)}")
+        if not 0 <= int(self.tam_fonte) <= 72:
+            raise ValueError("tamanho do texto: 0 (automático) a 72")
+        if self.n_cores and not 2 <= self.n_cores <= 64:
+            raise ValueError("faixas de cor: 2 a 64 (ou 0 = contínuo)")
 
 
 @dataclass
@@ -41,6 +79,53 @@ class OpcoesGrafico:
     legenda: str = "Média"
     escala_auto: bool = False         # deformada: maior deslocamento ≈ 5 % do tamanho do modelo
     escala: float = 50.0
+    estilos: dict = field(default_factory=dict)      # vista → EstiloResultado (dict na gravação)
+    flecha_div: float = 250.0         # flecha admissível = L / flecha_div (escala "pelo limite" da deformada)
+    flecha_L: float = 0.0             # vão de referência (mm); 0 = barra mais longa do modelo
+
+    def estilo(self, vista: str) -> EstiloResultado:
+        """Estilo do resultado; sem estilo próprio, o das opções gerais (faixa e cores do diálogo)."""
+        e = self.estilos.get(vista)
+        if isinstance(e, EstiloResultado):
+            return e
+        if isinstance(e, dict):
+            ok = {f.name for f in fields(EstiloResultado)}
+            return EstiloResultado(**{k: v for k, v in e.items() if k in ok})
+        return EstiloResultado(modo="auto" if self.auto else "definida", vmin=self.vmin, vmax=self.vmax,
+                               n_cores=self.n_cores, legenda=self.legenda)
+
+    def com_estilo(self, vista: str, est: EstiloResultado) -> "OpcoesGrafico":
+        from dataclasses import replace as _r
+        est.validar()
+        d = dict(self.estilos)
+        d[vista] = est
+        return _r(self, estilos=d)
+
+    def aplicar_a_todos(self, vista: str, vistas) -> "OpcoesGrafico":
+        """Copia escala (modo e %), texto e cores do resultado vista para todos os outros (não a faixa de/até)."""
+        from dataclasses import replace as _r
+        base = self.estilo(vista)
+        d = dict(self.estilos)
+        d[vista] = base
+        for v in vistas:
+            if v == vista:
+                continue
+            e = _r(self.estilo(v), **{k: getattr(base, k) for k in CAMPOS_COPIAVEIS if k != "modo"})
+            if base.modo != "definida":                  # de/até é de cada resultado (unidades diferentes)
+                e.modo = base.modo
+            d[v] = e
+        return _r(self, estilos=d)
+
+    def faixa_resultado(self, vista: str, valores, limite: float | None) -> tuple[float, float]:
+        """Faixa da legenda do resultado: auto, definida ou pct % do limite (com valores negativos, ±)."""
+        e = self.estilo(vista)
+        v = np.asarray(valores, float)
+        if e.modo == "definida":
+            return float(e.vmin), float(e.vmax)
+        if e.modo == "limite" and limite and limite > 0:
+            hi = float(e.pct) / 100.0 * float(limite)
+            return (-hi if v.size and v.min() < 0 else 0.0), hi
+        return (float(v.min()), float(v.max())) if v.size else (0.0, 1.0)
 
     def unidade(self, grandeza: str) -> str:
         return {"desloc": self.un_desloc, "forca": self.un_forca, "momento": self.un_momento,
@@ -80,10 +165,16 @@ class OpcoesGrafico:
             raise ValueError("a faixa da legenda precisa de máximo > mínimo")
         if self.n_cores and not 2 <= self.n_cores <= 64:
             raise ValueError("faixas de cor: 2 a 64 (ou 0 = contínuo)")
+        if not self.flecha_div > 0 or self.flecha_L < 0:
+            raise ValueError("flecha admissível: L / n com n > 0")
+        for v in self.estilos:
+            self.estilo(v).validar()
 
     # ---- gravação nas configurações ----
     def para_texto(self) -> str:
-        return json.dumps(asdict(self), ensure_ascii=False)
+        d = asdict(self)
+        d["estilos"] = {k: asdict(self.estilo(k)) for k in self.estilos}
+        return json.dumps(d, ensure_ascii=False)
 
     @classmethod
     def de_texto(cls, txt) -> "OpcoesGrafico":
@@ -102,3 +193,62 @@ class OpcoesGrafico:
 
 def grandeza_do_componente(comp: str) -> str:
     return "momento" if comp in ("T", "M2", "M3") else "forca"
+
+
+# ---- limites para a escala "pelo limite" (unidades internas: N, mm, MPa) ----------------------------------------------
+def capacidade_secao(s: dict, fy: float, comp: str) -> float:
+    """Esforço de escoamento da seção (N ou N·mm): P = fy·A; V = 0,6·fy·Av; T = 0,6·fy·J/t; M = fy·Z (sem Z, S)."""
+    from nucleo.projeto import _props_tensao
+    A, S33, S22, av2, av3, J, t = _props_tensao(s)
+    z33 = float(s.get("Z33", 0.0) or 0.0) or S33
+    z22 = float(s.get("Z22", 0.0) or 0.0) or S22
+    return {"P": fy * A, "V2": 0.6 * fy * av2, "V3": 0.6 * fy * av3, "T": 0.6 * fy * J / t if t else 0.0,
+            "M2": fy * z22, "M3": fy * z33}[comp]
+
+
+def fy_barra(m, f) -> float:
+    b = m.barras.get(int(f))
+    if b is None:
+        return 0.0
+    s = m.secoes.get(b["secao"], {})
+    return float(m.materiais.get(s.get("Material"), {}).get("Fy", 0.0) or 0.0)
+
+
+def flecha_admissivel(m, div: float, L: float = 0.0) -> tuple[float, float]:
+    """(δ adm em mm, L usado): L / div; L = 0 → a barra mais longa."""
+    if not L:
+        L = max((float(np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]])) for b in m.barras.values()), default=0.0)
+    return (L / div if div else 0.0), L
+
+
+def limite_resultado(m, vista: str, valores, barra_elem, opc: "OpcoesGrafico") -> tuple[float | None, str]:
+    """Limite (na unidade da vista) e texto explicando de onde vem. Tensão e esforço: o da barra com o maior valor
+    (fy dela, esforço de escoamento do perfil dela); deformada: flecha admissível; razão: 1,0."""
+    v = np.abs(np.asarray(valores, float))
+    k = int(np.argmax(v)) if v.size else -1
+    f = int(barra_elem[k]) if k >= 0 and k < len(barra_elem) else None
+    if vista == "Razão (norma)":
+        return 1.0, "razão = 1,0"
+    if vista.startswith("Tensão"):
+        fy = fy_barra(m, f) if f is not None else 0.0
+        if not fy:
+            return None, "sem fy no material"
+        lim = float(opc.converter(fy, "tensao"))
+        return lim, f"fy = {opc.texto(lim)} {opc.unidade('tensao')} (barra {f})"
+    if vista.startswith("Esforço"):
+        comp = vista.split()[-1]
+        if f is None or int(f) not in m.barras:
+            return None, "sem barra"
+        fy = fy_barra(m, f)
+        cap = capacidade_secao(m.secoes[m.barras[int(f)]["secao"]], fy, comp)
+        gr = grandeza_do_componente(comp)
+        cap = cap / (1e3 if gr == "forca" else 1e6)              # N → kN, N·mm → kN·m (unidades internas da vista)
+        lim = float(opc.converter(cap, gr))
+        nome = {"P": "fy·A", "V2": "0,6·fy·Av2", "V3": "0,6·fy·Av3", "T": "0,6·fy·J/t", "M2": "fy·Z22", "M3": "fy·Z33"}
+        return (lim or None), f"{comp} de escoamento = {nome[comp]} = {opc.texto(lim)} {opc.unidade(gr)} " \
+                              f"({m.barras[int(f)]['secao']}, barra {f})"
+    if vista == "Deformada":
+        d, L = flecha_admissivel(m, opc.flecha_div, opc.flecha_L)
+        lim = float(opc.converter(d, "desloc"))
+        return (lim or None), f"δ adm = L/{opc.flecha_div:g} = {opc.texto(lim)} {opc.unidade('desloc')} (L = {L:.0f} mm)"
+    return None, "sem limite para este resultado"

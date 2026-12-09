@@ -616,6 +616,16 @@ class Janela(QMainWindow):
         self.pilha.addWidget(rolagem(self.pm))
         self.pilha.addWidget(self.esb.area_pe)
         self.pilha.addWidget(self.esb.area_pmb)
+        from interface.grafico_prop import PainelGrafico
+        self.pg = PainelGrafico()                                   # propriedades do gráfico (clique no resultado)
+        self.pilha.addWidget(rolagem(self.pg))
+        self._i_pg = self.pilha.count() - 1
+        self.pg.ref_limite = lambda vista, est: self._txt_limite.get(vista, "")
+        self.pg.mudou.connect(self._grafico_previa)
+        self.pg.ok.connect(self._grafico_ok)
+        self.pg.cancelar.connect(self._grafico_cancelar)
+        self.pg.resultado_mudou.connect(self.mostrar_resultado)
+        self._txt_limite = {}
         d_est = self._dock("Estudo", self.pilha, Qt.LeftDockWidgetArea)
         d_est.setWindowTitle("Árvore do modelo")                   # FeatureManager: tudo o que foi modelado
         self.tabifyDockWidget(d_exib, d_est)
@@ -1339,11 +1349,12 @@ class Janela(QMainWindow):
     def _vistas(self) -> list:
         return [self.vista] + ([self.vista2.pl] if getattr(self, "vista2", None) is not None else [])
 
-    def _rotulos(self, pl, pts, textos, cor=None, fundo=None, tam=None):
+    def _rotulos(self, pl, pts, textos, cor=None, fundo=None, tam=None, fonte="Arial"):
         c = self._cores()
         cor, fundo = cor or c["texto"], fundo or c["rotulo_fundo"]
         if len(pts):
             pl.add_point_labels(np.asarray(pts, float), list(textos), font_size=tam or self._fonte(), text_color=cor,
+                                font_family=fonte.lower(),
                                 shape_color=fundo, shape_opacity=0.75, point_size=0, show_points=False,
                                 always_visible=True, margin=2, pickable=False)
 
@@ -1796,7 +1807,7 @@ class Janela(QMainWindow):
                 un = og.unidade("desloc")
                 escalares = og.converter(np.linalg.norm(d[g["elementos"]].mean(axis=1), axis=1), "desloc")
                 titulo = f"|δ| ({un})"
-                cab = (f"{combo} — {ANALISES[rod.analise]} — deformada (escala {fmt(fator, 0)}×); "
+                cab = (f"{combo} — {ANALISES[rod.analise]} — {'sem deformação' if fator == 0 else 'deformada (escala ' + fmt(fator, 1 if fator < 10 else 0) + '×)'}; "
                        f"deslocamento máximo {og.texto(og.converter(np.linalg.norm(d, axis=1).max(), 'desloc'))} {un}")
                 if self.ck_valores.isChecked():
                     jn = [g["juntas"][j] for j in ids]
@@ -1822,11 +1833,21 @@ class Janela(QMainWindow):
             else:
                 og = self.grafico
                 malha.cell_data[titulo] = escalares
-                lo, hi = og.faixa(escalares)
+                est = og.estilo(vista)
+                from nucleo.grafico import limite_resultado
+                lim, txt_lim = limite_resultado(self.proj.sap, vista, escalares, g["barra"], og)
+                self._txt_limite[vista] = (f"{est.pct:g} % de {txt_lim}" if lim else txt_lim)
+                if est.modo == "limite":
+                    cab += f" — escala até {est.pct:g} % do limite ({txt_lim})"
+                else:
+                    lim = None
+                lo, hi = og.faixa_resultado(vista, escalares, lim)
                 if hi <= lo:                                   # resultado constante (ex.: tudo zero)
                     hi = lo + max(abs(lo), 1.0) * 1e-6
                 self._faixa_atual = (float(np.min(escalares)), float(np.max(escalares)), titulo)
-                larg, alt = og.tamanho_legenda()
+                from nucleo.grafico import LEGENDA
+                larg, alt = LEGENDA.get(est.legenda, LEGENDA["Média"])
+                fs_leg = int(est.tam_fonte) or self._fonte()
                 alvo = malha
                 if solidos is not None:
                     alvo = solidos.compute_normals(split_vertices=True, feature_angle=30.0, auto_orient_normals=False,
@@ -1860,13 +1881,15 @@ class Janela(QMainWindow):
                     alvo = None
                 if alvo is not None:
                     pl.add_mesh(alvo, scalars=titulo, cmap="jet", line_width=5, pickable=solidos is None, clim=(lo, hi),
-                                n_colors=og.n_cores or 256, **({"smooth_shading": True, "ambient": 0.3, "diffuse": 0.7}
+                                n_colors=est.n_cores or 256, **({"smooth_shading": True, "ambient": 0.3, "diffuse": 0.7}
                                                                if solidos is not None else {}),
-                                scalar_bar_args={"title": titulo, "vertical": True, "color": self._cores()["texto"],
-                                                 "title_font_size": self._fonte(), "label_font_size": self._fonte() - 2,
+                                scalar_bar_args={"title": titulo, "vertical": True,
+                                                 "color": est.cor_texto or self._cores()["texto"],
+                                                 "font_family": est.fonte.lower(),
+                                                 "title_font_size": fs_leg, "label_font_size": max(fs_leg - 2, 4),
                                                  "fmt": og.fmt_printf(), "width": larg, "height": alt,
                                                  "position_x": 1 - larg - 0.03, "position_y": 0.5 - alt / 2,
-                                                 "n_labels": (min(og.n_cores + 1, 11) if og.n_cores else 5)})
+                                                 "n_labels": (min(est.n_cores + 1, 11) if est.n_cores else 5)})
         if rod and rod.analise == "inel2" and rod.passos[passo].escoou is not None and vista != "Razão (norma)":
             esc = rod.passos[passo].escoou
             locais = [pts[g["elementos"][e, k]] for e in range(len(esc)) for k in (0, 1) if esc[e, k]]
@@ -1874,7 +1897,8 @@ class Janela(QMainWindow):
                 pl.add_mesh(pv.PolyData(np.array(locais)), color="yellow", point_size=14,
                             render_points_as_spheres=True, pickable=False)
                 cab += f" — {len(locais)} seção(ões) escoada(s)"
-        self._rotulos(pl, rot_p, rot_t)
+        est = self.grafico.estilo(vista)                 # propriedades do gráfico deste resultado (texto)
+        self._rotulos(pl, rot_p, rot_t, cor=est.cor_texto or None, tam=int(est.tam_fonte) or None, fonte=est.fonte)
         if self.ck_rotulos.isChecked():
             self._numeros(pl, pts_s, elem_s, fs, ids)
         if sel is not None:
@@ -1901,6 +1925,42 @@ class Janela(QMainWindow):
         self.sp_escala.blockSignals(False)
         self.desenhar()
         return opc
+
+    def vistas_resultado(self) -> list[str]:
+        """Resultados com gráfico de cores (os da pasta Resultados da árvore)."""
+        out = ["Deformada"] + [v for v in VISTAS if v.startswith("Esforço")] + list(TENSAO_VISTA)
+        return out + (["Razão (norma)"] if getattr(self, "aisc", None) else [])
+
+    def abrir_propriedades(self, vista: str | None = None):
+        """Clique num resultado (árvore): painel de propriedades no lugar da árvore, como o SOLIDWORKS Simulation."""
+        if not self.proj:
+            return
+        vista = vista or self.cb_vista.currentText()
+        self.pg.abrir(self.grafico, vista, self.vistas_resultado())
+        self.pilha.setCurrentIndex(self._i_pg)
+        self._docks["Estudo"].show()
+        self._docks["Estudo"].raise_()
+
+    def _sincronizar_escala(self):
+        self.sp_escala.blockSignals(True)
+        self.sp_escala.setValue(self.grafico.escala)
+        self.sp_escala.setEnabled(not self.grafico.escala_auto)
+        self.sp_escala.blockSignals(False)
+
+    def _grafico_previa(self, opc):
+        self.grafico = opc
+        self._sincronizar_escala()
+        self.desenhar()
+
+    def _grafico_ok(self, opc):
+        self.pilha.setCurrentIndex(0)
+        self.opcoes_grafico(opc)
+
+    def _grafico_cancelar(self, original):
+        self.grafico = original
+        self._sincronizar_escala()
+        self.pilha.setCurrentIndex(0)
+        self.desenhar()
 
     def _escala_mudou(self):
         from dataclasses import replace
@@ -2466,6 +2526,7 @@ class Janela(QMainWindow):
             self.cb_vista.setCurrentText("Cargas")
         elif tipo == "resultado":
             self.mostrar_resultado(ch[1])
+            self.abrir_propriedades(ch[1])
             return
         elif tipo == "combo":
             self.cb_combo.setCurrentText(ch[1])
