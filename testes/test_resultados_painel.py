@@ -85,3 +85,16 @@ def test_modelo_alterado_limpa_o_painel(j):
     assert j.res_painel.t_barras.rowCount() > 0
     j.editor.mudou.emit()
     assert j.res_painel.t_barras.rowCount() == 0
+
+
+def test_botao_combinacoes_ao_lado_da_caixa(j):
+    """09/dez: ao lado de Combinação / padrão, botão Combinações com menu (nova, editar, gerar pela norma, tabela)."""
+    j.novo("plataforma")
+    textos = [a.text() for a in j.bt_combos.menu().actions()]
+    assert textos == ["Nova combinação…", "Editar a combinação escolhida…", "Gerar combinações pela norma",
+                      "Tabela de combinações"]
+    j.editor.cb_norma.setCurrentText("NBR 8800:2008")
+    nomes = j.gerar_combinacoes_norma()
+    assert nomes and all(n in j.proj.sap.combos for n in nomes)
+    assert j.cb_combo.currentText() == nomes[0]
+    assert j.cb_combo.findText(nomes[-1]) >= 0

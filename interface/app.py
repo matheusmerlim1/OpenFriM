@@ -466,10 +466,17 @@ class Janela(QMainWindow):
         # 4) ANÁLISE E AJUSTES
         p = cm.aba("4 Análise e ajustes", "Rodar a análise, verificar pela norma e ajustar parâmetros")
         p.widget(self.cb_combo, "Combinação / padrão")
-        p.coluna([c("tabela", "Nova combinação…", lambda: self.nova_combinacao(),
-                    "Criar combinação de cargas: escolher os padrões e o fator de cada um"),
-                  c("tabela", "Editar combinação…", lambda: self.nova_combinacao(self.cb_combo.currentText()),
-                    "Editar a combinação escolhida em Combinação / padrão")])
+        self.ac_nova_combo = c("combinacao", "Combinações", lambda: self.nova_combinacao(),
+                               "Criar combinação de cargas (padrões × fatores); a seta abre editar / gerar pela norma")
+        self.bt_combos = p.grande(self.ac_nova_combo, [
+            c("tabela", "Nova combinação…", lambda: self.nova_combinacao(),
+              "Criar combinação de cargas: escolher os padrões e o fator de cada um"),
+            c("tabela", "Editar a combinação escolhida…", lambda: self.nova_combinacao(self.cb_combo.currentText()),
+              "Editar a combinação escolhida em Combinação / padrão"),
+            c("norma", "Gerar combinações pela norma", self.gerar_combinacoes_norma,
+              "Criar todas as combinações da norma do modelo (aba Norma) a partir do tipo de cada padrão"),
+            c("tabela", "Tabela de combinações", lambda: self.mostrar_aba("Combinações"),
+              "Ver / editar todas as combinações no painel Modelo")])
         p.widget(self.cb_analise, "Análise")
         p.widget(self.cb_motor, "Motor")
         p.separador()
@@ -2489,6 +2496,22 @@ class Janela(QMainWindow):
         self.cb_combo.setCurrentText(d.nome)
         self.desenhar()
         return d.nome
+
+    def gerar_combinacoes_norma(self) -> list[str]:
+        """Combinações da norma do modelo (como o botão da aba Norma) e já escolhe a 1ª na caixa."""
+        if not self.proj:
+            return []
+        if not self.proj.sap.padroes:
+            QMessageBox.information(self, "Combinações", "Crie antes os padrões de carga (Cargas externas).")
+            return []
+        nomes = self.editor._gerar_combos()
+        if nomes:
+            self._lista_combos()
+            self.cb_combo.setCurrentText(nomes[0])
+            self.log(f"{len(nomes)} combinação(ões) da norma criadas: {', '.join(nomes[:8])}" +
+                     ("…" if len(nomes) > 8 else ""))
+            self.desenhar()
+        return nomes
 
     def _formula(self, nome):
         from nucleo.modelador import formula_combinacao
