@@ -168,3 +168,19 @@ def test_seletor_de_insercao_clicavel(app):
     _, pts, tela = s._geo()
     assert abs(tela(pts[8]).x() - 100) > 30                                      # girou: o "topo" foi para o lado
     s.grab()                                                                     # pinta sem erro
+
+
+def test_figura_de_utilizacao_na_aba_analise(j, tmp_path, monkeypatch):
+    m = _portico(j)
+    S.membro_estrutural(m, [0, 1, 2], "W250X32.7")
+    assert "Figura de utilização" in j.cm.paginas["4 Análise e ajustes"].botoes
+    monkeypatch.setattr("interface.app.QMessageBox.information", lambda *a, **k: None)
+    assert j.figura_utilizacao() is None                                       # sem verificação: avisa e não faz
+    j.aisc = {f: {"razao": u, "metodo": "ASD", "norma": "AISC 360-16", "secao": "W250X32.7", "combo": "C1",
+                  "eq": "H1-1a"} for f, u in zip(m.barras, (0.41, 0.95, 1.2))}
+    arq = j.figura_utilizacao(str(tmp_path / "u.png"), mostrar=True)
+    from pathlib import Path
+    assert Path(arq).exists() and j.figuras[-1][0] == arq and "AISC 360-16" in j.figuras[-1][1]
+    j.figura_utilizacao(str(tmp_path / "u.png"))                               # de novo: não duplica no relatório
+    assert sum(f[0] == arq for f in j.figuras) == 1
+    j._dlg_fig.close()

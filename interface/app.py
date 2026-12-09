@@ -399,6 +399,10 @@ class Janela(QMainWindow):
         self.ac_comparar = c("comparar", "Comparar normas…", self.comparar_normas,
                              "Verificar por várias normas e ver o parecer comparando os resultados", "Shift+F6")
         p.grande(self.ac_comparar)
+        self.ac_fig_u = c("figura_u", "Figura de utilização", lambda: self.figura_utilizacao(mostrar=True),
+                          "Planta com o índice de utilização de cada barra (faixas de cor, apoios, pilares) — "
+                          "PNG para a memória de cálculo")
+        p.grande(self.ac_fig_u)
         p.separador()
         p.coluna([c("norma", "Norma e parâmetros", lambda: self.mostrar_aba("Norma"),
                     "Norma, método, parâmetros (presets) e geração de combinações"),
@@ -1827,6 +1831,35 @@ class Janela(QMainWindow):
         legenda = legenda or f"{self.cb_combo.currentText()} — {self.cb_vista.currentText()}"
         self.figuras.append((arq, legenda))
         self.log(f"Figura salva: {arq}")
+        return arq
+
+    def figura_utilizacao(self, arq: str | None = None, mostrar: bool = False, vistas=None) -> str | None:
+        """Saída dos resultados como nas memórias: planta com U por barra (nucleo.figura_razao); vai para o relatório."""
+        from nucleo.figura_razao import figura_utilizacao
+        if not self.proj:
+            return None
+        if not self.aisc:
+            QMessageBox.information(self, "Figura de utilização", "Verifique pela norma primeiro (F6).")
+            return None
+        pior = next(iter(self.aisc.values()))
+        norma = pior.get("norma") or norma_do_modelo(self.proj.sap)
+        arq = arq or str(self._pasta_figuras() / "utilizacao.png")
+        figura_utilizacao(self.proj.sap, {f: r["razao"] for f, r in self.aisc.items()}, arq, vistas=vistas,
+                          norma=norma, metodo=pior.get("metodo", "ASD"), combos=self.proj.combos_aco())
+        leg = f"Índice de utilização por barra ({norma}, {pior.get('metodo', 'ASD')}) — envoltória das combinações."
+        self.figuras = [f for f in self.figuras if f[0] != arq] + [(arq, leg)]
+        self.log(f"Figura de utilização: {arq}")
+        if mostrar:
+            from PySide6.QtGui import QPixmap
+            d = QDialog(self)
+            d.setWindowTitle("Figura de utilização")
+            v = QVBoxLayout(d)
+            lb = QLabel()
+            lb.setPixmap(QPixmap(arq).scaledToWidth(min(1400, self.width() - 80), Qt.SmoothTransformation))
+            v.addWidget(lb)
+            v.addWidget(QLabel(f"Salva em {arq} (entra no relatório)."))
+            d.show()
+            self._dlg_fig = d
         return arq
 
     def _mesma_camera(self, off):
