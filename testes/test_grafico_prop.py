@@ -220,3 +220,33 @@ def test_fator_0_a_1_como_o_sap(j):
     # o painel de propriedades oferece o modo
     j.abrir_propriedades("Tensão normal")
     assert j.pg._modo() == "fator"
+
+
+def test_imagem_com_titulo_e_legenda_editados(j, tmp_path, monkeypatch):
+    """Pedido (09/dez): ao gerar a imagem da tensão, editar o título e o da legenda e escolher se a deformação entra."""
+    from interface.titulo_figura import DialogoTituloFigura
+    j.novo("viga")
+    analisar(j, [next(iter(j.proj.sap.combos))])
+    j.mostrar_resultado("Tensão de von Mises")
+    j.desenhar()
+    tit, dfm, leg = j.titulos_figura()
+    assert dfm.startswith("deformada (escala") and dfm not in tit and "\n" not in leg and "MPa" in leg
+    d = DialogoTituloFigura(j, tit, dfm, leg)
+    d.ed_titulo.setText("Viga — tensões")
+    d.ed_legenda.setText("σ von Mises | (MPa)")
+    assert d.titulos() == ("Viga — tensões", "σ von Mises\n(MPa)")
+    d.ck_def.setChecked(True)
+    assert d.titulo() == f"Viga — tensões — {dfm}"
+    cabs = []
+    orig = j._cabecalho
+    monkeypatch.setattr(j, "_cabecalho", lambda pl, cab: (cabs.append((pl is j.vista, cab)), orig(pl, cab)))
+    arq = j.salvar_figura(str(tmp_path / "f.png"), titulos=d.titulos(), tamanho=(400, 300))
+    assert (False, f"Viga — tensões — {dfm}") in cabs
+    assert j._legenda_info[1].GetTitle() == "σ von Mises\n(MPa)"
+    assert open(arq, "rb").read(4) == b"\x89PNG"
+    # a tela não muda: o título editado vale só para a imagem
+    j.desenhar()
+    assert cabs[-1][0] and cabs[-1][1] != f"Viga — tensões — {dfm}" and j._titulo_fig is None
+    # resultado sem deformada: a opção fica desligada
+    d2 = DialogoTituloFigura(j, "x", "", "y")
+    assert not d2.ck_def.isEnabled() and d2.titulo() == "x"

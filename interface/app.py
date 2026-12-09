@@ -1653,6 +1653,7 @@ class Janela(QMainWindow):
         self._limpar_camada_sobre(pl)
         rod = self.rodada()
         passo = self.sl_passo.value() if rod else -1
+        self._txt_deformacao = ""
         try:
             cab = self._desenhar(pl, self.cb_vista.currentText(), self.cb_combo.currentText(), rod, passo)
         except Exception as e:  # noqa: BLE001 — modelo incompleto durante a edição: mostra só o que der
@@ -1674,6 +1675,10 @@ class Janela(QMainWindow):
             self.hud.desenhar(pl)
         if self.esb.ativo or self.esb.escolhendo or self.esb.membro:
             cab = ""                                      # no esboço o SW não escreve nada no alto da vista
+        if pl is self.vista:
+            self._cab_atual = cab
+        elif getattr(self, "_titulo_fig", None) is not None:  # imagem gerada: título editado pelo usuário
+            cab = self._titulo_fig
         self._cabecalho(pl, cab)
         pl.add_axes(color=self._cores()["texto"])
         pl.add_text(self.nome_vista(), font_size=max(8, self._fonte() - 3), color=self._cores()["texto"], position=(6, 4),
@@ -1800,6 +1805,8 @@ class Janela(QMainWindow):
             fator = og.fator_deformada(float(np.linalg.norm(d, axis=1).max()), tam) if og.escala_auto else \
                 self.sp_escala.value()
             pts = pts + d * fator
+            self._txt_deformacao = ("sem deformação" if fator == 0 else
+                                    "deformada (escala " + fmt(fator, 1 if fator < 10 else 0) + "×)")
             if vista in TENSAO_VISTA:
                 tp = TENSAO_VISTA[vista]
                 escalares = og.converter(self.proj.tensao_elementos(rod, tp, passo), "tensao")
@@ -2101,7 +2108,12 @@ class Janela(QMainWindow):
         larg, alt = tam
         pos = self._pos_legenda()
         x, y, w, h = pos if pos else (1 - larg - 0.12, 0.5 - alt / 2, larg + 0.06, alt)
-        barra = pl.add_scalar_bar(title=nome + "\n(" + un + ")" if un else nome, mapper=ator.mapper, vertical=True,
+        tit_leg = nome + "\n(" + un + ")" if un else nome
+        if pl is self.vista:
+            self._titulo_legenda_atual = tit_leg
+        elif getattr(self, "_titulo_legenda_fig", None) is not None:   # imagem gerada: título da legenda editado
+            tit_leg = self._titulo_legenda_fig
+        barra = pl.add_scalar_bar(title=tit_leg, mapper=ator.mapper, vertical=True,
                                   interactive=False, color=cor, font_family=est.fonte.lower(), title_font_size=fs,
                                   label_font_size=max(fs - 2, 4), width=w, height=h, position_x=x, position_y=y,
                                   n_labels=0, outline=False, fill=False, fmt=og.fmt_printf())
@@ -3266,12 +3278,29 @@ class Janela(QMainWindow):
         self.log(f"Print da janela: {arq}")
         return arq
 
+    def titulos_figura(self) -> tuple[str, str, str]:
+        """(título da vista sem a deformação, texto da deformação, título da legenda) — o que a imagem levaria."""
+        cab = getattr(self, "_cab_atual", "") or ""
+        dfm = getattr(self, "_txt_deformacao", "") or ""
+        if dfm and f" — {dfm}; " in cab:
+            cab = cab.replace(f" — {dfm}; ", " — ", 1)
+        elif dfm and f" — {dfm}" in cab:
+            cab = cab.replace(f" — {dfm}", "", 1)
+        return cab, dfm, (getattr(self, "_titulo_legenda_atual", "") or "").replace("\n", " ")
+
     def salvar_figura(self, arq: str | None = None, legenda: str | None = None, perguntar: bool = False,
-                      tamanho=(2000, 1250)) -> str | None:
-        """Só a vista 3D, renderizada de novo em alta resolução (mesma câmera, mesmos rótulos)."""
+                      tamanho=(2000, 1250), titulos: tuple | None = None) -> str | None:
+        """Só a vista 3D, renderizada de novo em alta resolução (mesma câmera, mesmos rótulos). titulos = (título da
+        imagem, título da legenda) — None = os da tela; perguntar abre o diálogo para editá-los."""
         if not self.proj:
             return None
         if perguntar:
+            if titulos is None:                           # título da imagem e da legenda, editáveis (09/dez)
+                from interface.titulo_figura import DialogoTituloFigura
+                d = DialogoTituloFigura(self, *self.titulos_figura())
+                if d.exec() != QDialog.Accepted:
+                    return None
+                titulos = d.titulos()
             arq, _ = QFileDialog.getSaveFileName(self, "Imagem da vista", str(self._pasta_figuras() /
                                                  f"figura_{len(self.figuras) + 1:02d}.png"), "PNG (*.png)")
             if not arq:
@@ -3280,10 +3309,12 @@ class Janela(QMainWindow):
         off = pv.Plotter(off_screen=True, window_size=tamanho)
         off.set_background("white")
         self._tema_render = "claro"                       # figura de relatório: sempre fundo branco e texto preto
+        self._titulo_fig, self._titulo_legenda_fig = titulos if titulos else (None, None)
         try:
             self.desenhar(pl=off)
         finally:
             self._tema_render = None
+            self._titulo_fig = self._titulo_legenda_fig = None
         self._mesma_camera(off)
         off.screenshot(arq)
         off.close()
