@@ -9,6 +9,7 @@ uso: python -P -m interface.app [arquivo.$2k]      (ou o executável opensees-in
 """
 from __future__ import annotations
 
+import json
 import sys
 import traceback
 from pathlib import Path
@@ -2888,50 +2889,112 @@ class Janela(QMainWindow):
             return None
         nome = Path(str(self.proj.arquivo)).stem if getattr(self.proj, "arquivo", None) else "relatorio"
         d = DialogoRelatorio(self, combos, VISTAS[3:], self.proj.pasta_trabalho / "relatorio", f"{nome} - relatório",
-                             formatos or ("word", "smath", "pptx"))
+                             formatos or ("word", "smath", "pptx"), self._dados_relatorio())
         if d.exec() != QDialog.Accepted:
             return None
-        return self.gerar_relatorio(d.saidas(), d.combos(), d.vistas())
+        self.cfg.setValue("relatorio/dados", json.dumps(d.dados(), ensure_ascii=False))
+        return self.gerar_relatorio(d.saidas(), d.combos(), d.vistas(), d.dados())
 
-    def imagem_analise(self, arq, combo: str, vista: str, tamanho=(1600, 1000)) -> str:
-        """PNG da vista 3D (câmera atual, tema claro) mostrando `vista` da combinação `combo`, sem mexer na tela."""
+    def _dados_relatorio(self) -> dict:
+        """Capa da última memória (QSettings), para não redigitar nº, cliente, autores…"""
+        try:
+            return json.loads(self.cfg.value("relatorio/dados", "") or "{}")
+        except (TypeError, ValueError):
+            return {}
+
+    def imagem_analise(self, arq, combo: str, vista: str, tamanho=(1600, 1000), camera: str | None = None,
+                       marcar: dict | None = None) -> str:
+        """PNG da vista 3D (tema claro) mostrando `vista` da combinação `combo`, sem mexer na tela. camera = "iso" |
+        "xy" | "xz" | "yz" (None = a da tela); marcar = {"rotulos"|"apoios"|"perfis"|"valores": bool} só nesta imagem."""
         antes = (self.cb_combo.currentText(), self.cb_vista.currentText())
+        cks = {k: getattr(self, f"ck_{k}") for k in (marcar or {})}
+        ck_antes = {k: ck.isChecked() for k, ck in cks.items()}
         for cb, t in ((self.cb_combo, combo), (self.cb_vista, vista)):
             cb.blockSignals(True)
             cb.setCurrentText(t)
+        for k, ck in cks.items():
+            ck.blockSignals(True)
+            ck.setChecked(bool(marcar[k]))
         off = pv.Plotter(off_screen=True, window_size=tamanho)
         off.set_background("white")
         self._tema_render = "claro"
+        cam_antes = self._camera
         try:
             self.desenhar(pl=off)
-            self._mesma_camera(off)
+            if camera:
+                self.camera(camera, off)
+            else:
+                self._mesma_camera(off)
             off.screenshot(str(arq))
         finally:
+            self._camera = cam_antes
             self._tema_render = None
             off.close()
             for cb, t in zip((self.cb_combo, self.cb_vista), antes):
                 cb.setCurrentText(t)
                 cb.blockSignals(False)
+            for k, ck in cks.items():
+                ck.setChecked(ck_antes[k])
+                ck.blockSignals(False)
         return str(arq)
 
-    def gerar_relatorio(self, saidas: dict, combos: list[str], vistas: list[str]) -> dict:
-        """saidas = {"word"|"smath"|"pptx": caminho}. Devolve {formato: arquivo gerado}."""
+    def imagens_memoria(self, pasta, combos: list[str], vistas: list[str]) -> dict:
+        """Figuras da memória de cálculo (nucleo/memoria_mc): modelo em 3 vistas, apoios, numeração, cargas de cada
+        padrão, razão pela norma e cada vista escolhida em cada combinação. {chave: arquivo}."""
+        pasta = Path(pasta)
+        pasta.mkdir(parents=True, exist_ok=True)
+        fig = {}
+        base = combos[0] if combos else self.cb_combo.currentText()
+
+        def img(chave, combo, vista, **kw):
+            arq = pasta / f"{self.proj._seguro(chave.replace(':', ' - '))}.png"
+            fig[chave] = self.imagem_analise(arq, combo, vista, **kw)
+
+        img("iso", base, "Modelo (seções)", camera="iso")
+        img("planta", base, "Modelo (seções)", camera="xy")
+        img("elevacao", base, "Modelo (seções)", camera="xz")
+        img("secoes", base, "Modelo (seções)", camera="iso", marcar={"perfis": True})
+        img("apoios", base, "Modelo (seções)", camera="iso", marcar={"apoios": True})
+        img("numeracao", base, "Modelo (seções)", camera="iso", marcar={"rotulos": True})
+        nomes = {self.cb_combo.itemText(k) for k in range(self.cb_combo.count())}
+        for p, pad in self.proj.sap.padroes.items():
+            if p in nomes and (pad.nos or pad.barras or pad.pontos or pad.peso_proprio):
+                img(f"cargas:{p}", p, "Cargas", camera="iso", marcar={"valores": True})
+        if getattr(self, "aisc", None):
+            img("razao", base, "Razão (norma)", camera="iso")
+        for c in combos:
+            for v in vistas:
+                img(f"{v}:{c}", c, v, camera="iso")
+        return fig
+
+    def gerar_relatorio(self, saidas: dict, combos: list[str], vistas: list[str], dados: dict | None = None) -> dict:
+        """saidas = {"word"|"smath"|"pptx": caminho}; dados = capa da memória (nucleo/memoria_mc.PADRAO_DADOS) e
+        "verificar" (rodar a verificação pela norma se ainda não rodou). Devolve {formato: arquivo gerado}."""
+        from nucleo import memoria_mc
         from nucleo import relatorio_analise as R
-        res = R.resumos(self.proj, combos, self.cb_analise.currentData())
-        imagens = []
-        if vistas and ("word" in saidas or "pptx" in saidas):
-            pasta = Path(next(iter(saidas.values()))).parent / "imagens"
-            pasta.mkdir(parents=True, exist_ok=True)
-            for c in combos:
-                for v in vistas:
-                    arq = pasta / f"{self.proj._seguro(c)} - {self.proj._seguro(v)}.png"
-                    imagens.append((self.imagem_analise(arq, c, v), f"{c} — {v}"))
-        feitos = {}
+        analise = self.cb_analise.currentData()
+        dados = dict(dados or {})
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
+            if "word" in saidas and dados.pop("verificar", False) and not getattr(self, "aisc", None):
+                self.aisc = self.proj.verificar_aisc("1a", True, self.cb_motor.currentData())
+            res = R.resumos(self.proj, combos, analise)
+            imagens, figuras = [], {}
+            if "word" in saidas or "pptx" in saidas:
+                pasta = Path(next(iter(saidas.values()))).parent / "imagens"
+                pasta.mkdir(parents=True, exist_ok=True)
+                if "word" in saidas:
+                    figuras = self.imagens_memoria(pasta, combos, vistas)
+                    imagens = [(figuras[f"{v}:{c}"], f"{c} — {v}") for c in combos for v in vistas]
+                else:
+                    for c in combos:
+                        for v in vistas:
+                            arq = pasta / f"{self.proj._seguro(c)} - {self.proj._seguro(v)}.png"
+                            imagens.append((self.imagem_analise(arq, c, v), f"{c} — {v}"))
+            feitos = {}
             if "word" in saidas:
-                feitos["word"] = R.gerar_word(self.proj, saidas["word"], res, self.figuras + imagens,
-                                              getattr(self, "aisc", None) or None)
+                feitos["word"] = memoria_mc.gerar(self.proj, saidas["word"], res, figuras,
+                                                  getattr(self, "aisc", None) or None, dados, analise)
             if "smath" in saidas:
                 feitos["smath"] = R.gerar_smath(self.proj, saidas["smath"], res)
             if "pptx" in saidas:

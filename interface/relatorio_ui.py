@@ -4,10 +4,15 @@ from __future__ import annotations
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFileDialog, QGroupBox, QHBoxLayout, QLabel,
-                               QLineEdit, QListWidget, QListWidgetItem, QPushButton, QVBoxLayout)
+from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog, QFormLayout,
+                               QGroupBox, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit,
+                               QPushButton, QVBoxLayout)
 
+from nucleo.memoria_mc import PADRAO_DADOS
 from nucleo.relatorio_analise import FORMATOS
+
+CAMPOS_CAPA = [("numero", "Nº do documento"), ("titulo", "Título"), ("cliente", "Cliente"), ("projeto", "Projeto"),
+               ("elaborado", "Elaborado"), ("verificado", "Verificado"), ("aprovado", "Aprovado"), ("revisao", "Revisão")]
 
 VISTAS_PADRAO = ["Deformada", "Esforço M3", "Tensão normal", "Tensão de von Mises"]
 
@@ -28,7 +33,7 @@ def _marcados(w: QListWidget) -> list[str]:
 
 class DialogoRelatorio(QDialog):
     def __init__(self, pai, combos: list[str], vistas: list[str], pasta: Path, nome: str,
-                 formatos=("word", "smath", "pptx")):
+                 formatos=("word", "smath", "pptx"), dados: dict | None = None):
         super().__init__(pai)
         self.setWindowTitle("Relatório da análise")
         v = QVBoxLayout(self)
@@ -63,6 +68,35 @@ class DialogoRelatorio(QDialog):
         self.ed_nome = QLineEdit(nome)
         hp.addWidget(self.ed_nome)
         v.addLayout(hp)
+        # memória de cálculo (Word): capa, documentos de referência, limite de flecha e verificação pela norma
+        dados = {**PADRAO_DADOS, "verificar": True, **(dados or {})}
+        self.gb_mc = QGroupBox("Memória de cálculo (Word) — capa e critérios")
+        fm = QFormLayout(self.gb_mc)
+        self.ed = {}
+        for k, t in CAMPOS_CAPA:
+            self.ed[k] = QLineEdit(str(dados.get(k, "")))
+            fm.addRow(t + ":", self.ed[k])
+        self.sp_flecha = QDoubleSpinBox()
+        self.sp_flecha.setRange(50, 2000)
+        self.sp_flecha.setDecimals(0)
+        self.sp_flecha.setPrefix("L / ")
+        self.sp_flecha.setValue(float(dados.get("limite_flecha") or 360))
+        fm.addRow("Flecha admissível:", self.sp_flecha)
+        self.ed_docs = QPlainTextEdit(str(dados.get("documentos", "")))
+        self.ed_docs.setPlaceholderText("Documentos de referência (um por linha): desenhos, especificações…")
+        self.ed_docs.setFixedHeight(60)
+        fm.addRow("Documentos:", self.ed_docs)
+        self.ed_intro = QPlainTextEdit(str(dados.get("introducao", "")))
+        self.ed_intro.setPlaceholderText("Objetivo da memória (vazio = texto automático)")
+        self.ed_intro.setFixedHeight(50)
+        fm.addRow("Introdução:", self.ed_intro)
+        self.ck_verificar = QCheckBox("Verificar as barras pela norma do modelo, se ainda não verificou (fórmulas "
+                                      "desenvolvidas da barra mais solicitada de cada seção)")
+        self.ck_verificar.setChecked(bool(dados.get("verificar", True)))
+        fm.addRow(self.ck_verificar)
+        v.addWidget(self.gb_mc)
+        self.ck["word"].toggled.connect(self.gb_mc.setEnabled)
+        self.gb_mc.setEnabled(self.ck["word"].isChecked())
         self.lb_erro = QLabel("")
         self.lb_erro.setStyleSheet("color: #c62828;")
         v.addWidget(self.lb_erro)
@@ -85,6 +119,12 @@ class DialogoRelatorio(QDialog):
 
     def vistas(self) -> list[str]:
         return _marcados(self.lst_vistas)
+
+    def dados(self) -> dict:
+        d = {k: e.text().strip() for k, e in self.ed.items()}
+        d.update(limite_flecha=self.sp_flecha.value(), documentos=self.ed_docs.toPlainText().strip(),
+                 introducao=self.ed_intro.toPlainText().strip(), verificar=self.ck_verificar.isChecked())
+        return d
 
     def saidas(self) -> dict:
         base = Path(self.ed_pasta.text()) / (self.ed_nome.text().strip() or "relatorio")

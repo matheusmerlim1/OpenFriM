@@ -76,7 +76,8 @@ def test_botao_relatorio_gera_os_tres_com_imagens(j, tmp_path):
     feitos = j.gerar_relatorio(saidas, ["C1"], ["Esforço M3", "Tensão de von Mises"])
     assert set(feitos) == {"word", "smath", "pptx"} and all(os.path.exists(a) for a in feitos.values())
     imgs = sorted(os.listdir(tmp_path / "imagens"))
-    assert imgs == ["C1 - Esforço M3.png", "C1 - Tensão de von Mises.png"]
+    assert {"Esforço M3 - C1.png", "Tensão de von Mises - C1.png", "iso.png", "planta.png", "elevacao.png",
+            "numeracao.png", "apoios.png"} <= set(imgs)                # figuras da memória de cálculo (memoria_mc)
     assert j.cb_vista.currentText() == "Deformada" and j.cb_combo.currentText() == "C1"   # tela não mudou
     import pptx
     assert len(pptx.Presentation(str(feitos["pptx"])).slides) == 4
