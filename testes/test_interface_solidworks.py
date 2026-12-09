@@ -45,7 +45,8 @@ def _portico(j):
 
 
 def test_command_manager_abas_na_ordem_do_trabalho(j):
-    assert list(j.cm.paginas) == ["1 Esboço", "2 Perfil", "3 Fixações e cargas", "4 Análise e ajustes"]
+    assert list(j.cm.paginas) == ["1 Esboço", "2 Perfil", "3 Fixações e cargas", "4 Análise e ajustes",
+                                  "5 Resultados"]
     assert j.cm.abas.shape() == QtWidgets.QTabBar.RoundedSouth                 # abas embaixo, como no SOLIDWORKS
     esb = j.cm.paginas["1 Esboço"].botoes
     assert {"Esboço", "Linha", "Retângulo", "Círculo", "Aparar", "Cota inteligente", "Relações"} <= set(esb)
