@@ -6,7 +6,7 @@ from __future__ import annotations
 import math
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout,
+from PySide6.QtWidgets import (QSizePolicy, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout,
                                QGridLayout, QGroupBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton,
                                QSpinBox, QToolButton, QVBoxLayout, QWidget)
 
@@ -255,6 +255,29 @@ class DialogoPadraoCircular(QDialog):
                 "angulo_total": self.sp_ang.value()}
 
 
+def botoes_relacao(layout, emitir) -> dict:
+    """Botões "Adicionar relações" do SW (glifo + nome, alinhados à esquerda), todos escondidos; mostra-se os que
+    cabem na seleção."""
+    from PySide6.QtWidgets import QSizePolicy
+    out = {}
+    for tipo, nome in R.RELACOES.items():
+        b = QPushButton(f"{R.GLIFO.get(tipo, ''):>2}    {nome}")
+        b.setToolTip(f"Adicionar relação: {nome}")
+        b.setFlat(True)
+        b.setCursor(Qt.PointingHandCursor)
+        b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        b.setStyleSheet("QPushButton { text-align: left; padding: 3px 6px; border: none; }"
+                        "QPushButton:hover { background: rgba(77,166,255,0.25); }")
+        b.clicked.connect(lambda *_, t=tipo: emitir(t))
+        b.hide()
+        layout.addWidget(b)
+        out[tipo] = b
+    return out
+
+
+LARG_CAMPO = 56     # px mínimos dos campos numéricos: o padrão do Qt vinha da faixa (±1e7) e alargava o painel
+
+
 class PainelPropriedades(QWidget):
     """PropertyManager "Propriedades da linha/arco/ponto" do SOLIDWORKS: aparece ao clicar numa entidade —
     relações existentes, estado (preta = totalmente definida), opções e parâmetros editáveis."""
@@ -262,6 +285,7 @@ class PainelPropriedades(QWidget):
     parametros = Signal(dict)        # {'comprimento','angulo','a','b'} — só o que mudou
     apagar_rel = Signal(str, int)    # ('rel'|'cota', índice)
     editar_cota = Signal(int)
+    relacao = Signal(str)            # Adicionar relações (Horizontal, Vertical, Fixa…)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -278,15 +302,21 @@ class PainelPropriedades(QWidget):
         self.lista.setToolTip("Relações e cotas desta entidade. Duplo clique numa cota muda o valor; Del apaga.")
         self.lista.itemDoubleClicked.connect(self._duplo)
         v.addWidget(self.lista)
-        h = QHBoxLayout()
+        self.bt_apagar = QPushButton("Apagar relação")
+        self.bt_apagar.clicked.connect(self._apagar)
+        v.addWidget(self.bt_apagar)
         self.lb_estado = QLabel("—")
         self.lb_estado.setStyleSheet("font-weight: 600;")
-        h.addWidget(self.lb_estado, 1)
-        self.bt_apagar = QToolButton()
-        self.bt_apagar.setText("Apagar relação")
-        self.bt_apagar.clicked.connect(self._apagar)
-        h.addWidget(self.bt_apagar)
-        v.addLayout(h)
+        self.lb_estado.setWordWrap(True)
+        v.addWidget(self.lb_estado)
+        self.lb_add = QLabel("Adicionar relações")
+        self.lb_add.setStyleSheet("font-weight: 600; margin-top: 4px;")
+        v.addWidget(self.lb_add)
+        caixa = QVBoxLayout()
+        caixa.setSpacing(1)
+        v.addLayout(caixa)
+        self.bt_add = botoes_relacao(caixa, self.relacao.emit)
+        self.lb_add.hide()
         self.ck_construcao = QCheckBox("Para construção")
         self.ck_construcao.toggled.connect(lambda s: None if self._carregando else self.construcao.emit(s))
         v.addWidget(self.ck_construcao)
@@ -319,6 +349,14 @@ class PainelPropriedades(QWidget):
         self.p = None
         for s in (self.sp_comp, self.sp_ang, self.sp_au, self.sp_av, self.sp_bu, self.sp_bv):
             s.editingFinished.connect(self._editou)
+            s.setMinimumWidth(LARG_CAMPO)
+            s.setSizePolicy(QSizePolicy.Ignored, s.sizePolicy().verticalPolicy())   # encolhe com o painel
+
+    def mostrar_relacoes(self, possiveis: list[str]):
+        """Adicionar relações: só as que cabem na entidade (linha: Horizontal, Vertical, Fixa…)."""
+        for t, b in self.bt_add.items():
+            b.setVisible(t in possiveis)
+        self.lb_add.setVisible(bool(possiveis))
 
     def _duplo(self, it):
         tipo, k = it.data(Qt.UserRole)
@@ -509,19 +547,7 @@ class PainelMultiplo(QWidget):
         self.lb_nenhuma = QLabel("(nenhuma relação se aplica a esta seleção)")
         self.lb_nenhuma.setStyleSheet("color: #9aa5ad; font-size: 8pt;")
         v.addWidget(self.lb_nenhuma)
-        self.bt_add = {}
-        for tipo, nome in R.RELACOES.items():
-            b = QPushButton(f"{R.GLIFO.get(tipo, ''):>2}    {nome}")      # alinhado à esquerda, como no SW
-            b.setToolTip(f"Adicionar relação: {nome}")
-            b.setFlat(True)
-            b.setCursor(Qt.PointingHandCursor)
-            b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-            b.setStyleSheet("QPushButton { text-align: left; padding: 3px 6px; border: none; }"
-                            "QPushButton:hover { background: rgba(77,166,255,0.25); }")
-            b.clicked.connect(lambda *_, t=tipo: self.relacao.emit(t))
-            b.hide()
-            self.caixa_add.addWidget(b)
-            self.bt_add[tipo] = b
+        self.bt_add = botoes_relacao(self.caixa_add, self.relacao.emit)
         titulo("Opções")
         self.ck_construcao = QCheckBox("Para construção")
         self.ck_construcao.clicked.connect(lambda v_: self.construcao.emit(bool(v_)))

@@ -1191,8 +1191,8 @@ class Janela(QMainWindow):
                                            f" ({vista}: rode a análise / a verificação primeiro)")
             if self.ck_rotulos.isChecked():
                 self._numeros(pl, pts_s, elem_s, fs, ids)
-            if sel is not None:
-                k = int(np.where(fs == sel)[0][0])
+            if sel is not None and not (self.ck_perfis.isChecked() and vista == "Modelo (seções)"):
+                k = int(np.where(fs == sel)[0][0])                 # com os perfis em 3D o realce é o sólido azul
                 pl.add_mesh(self._linhas(pts_s, elem_s[[k]]), color="magenta", line_width=9, pickable=False)
             return cab
 
@@ -1801,16 +1801,37 @@ class Janela(QMainWindow):
 
     def _perfis_3d(self, pl, nomes):
         """Forma real dos perfis (mesma cor da seção na legenda), no ponto de inserção e na rotação de cada barra."""
-        from interface.perfil_ui import malha_modelo
+        from interface.perfil_ui import COR_SEL_ARESTA, COR_SEL_SOLIDO, desenhar_solido, malha_modelo
         m = self.proj.sap
         if len(m.barras) > 3000:                                   # modelo enorme: só as linhas
             return
         lut = pv.LookupTable("tab10")
         lut.scalar_range = (0, 9)
+        sel = self.barras_realcadas()
         for k, s in enumerate(nomes):
-            malha = malha_modelo(m, [f for f, b in m.barras.items() if b["secao"] == s])
-            if malha is not None:
-                pl.add_mesh(malha, color=lut.map_value(k % 10)[:3], opacity=0.55, pickable=False)
+            malha = malha_modelo(m, [f for f, b in m.barras.items() if b["secao"] == s and f not in sel])
+            desenhar_solido(pl, malha, lut.map_value(k % 10)[:3], nome=f"perfil_{k}",
+                            opacidade=self.OPACO_NAO_SEL if sel else 1.0)      # com seleção, o resto esmaece
+        if sel:                                                    # selecionados: azul claro com arestas azuis
+            desenhar_solido(pl, malha_modelo(m, [f for f in sel if f in m.barras]), COR_SEL_SOLIDO,
+                            arestas=COR_SEL_ARESTA, largura=2.0, nome="perfil_sel")
+
+    OPACO_NAO_SEL = 0.3
+
+    def barras_realcadas(self) -> set:
+        """Barras selecionadas: a clicada na vista, a seleção do PropertyManager e o membro/seção escolhido na árvore."""
+        if not self.proj:
+            return set()
+        m = self.proj.sap
+        out = {self.barra_sel} if self.barra_sel in m.barras else set()
+        if self.pm_ativo and self.pm.alvo != "nos":
+            out |= set(self.pm.sel)
+        elif self.destaque and self.destaque[0] == "secao":
+            out |= {f for f, b in m.barras.items() if b["secao"] == self.destaque[1]}
+        elif self.destaque and self.destaque[0] == "membro":
+            from nucleo.arvore_modelo import grupos_membros
+            out |= set(grupos_membros(m).get(tuple(self.destaque[1:]), []))
+        return {f for f in out if f in m.barras}
 
     def _realce_plano(self, pl, m, cor):
         """Plano escolhido na árvore: retângulo translúcido + as linhas do esboço dele (ou a linha/arco escolhido)."""

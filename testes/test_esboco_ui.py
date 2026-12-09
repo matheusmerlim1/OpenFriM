@@ -169,14 +169,18 @@ def test_paineis_cabem_no_dock_estreito():
     cod = ("from PySide6.QtWidgets import QApplication; a = QApplication([]);"
            "from interface.app import aplicar_estilo; aplicar_estilo(a);"
            "from interface.esboco_ui import PainelEsboco, PainelMembro;"
-           "print(PainelEsboco().minimumSizeHint().width(), PainelMembro().minimumSizeHint().width(), flush=True)")
+           "p = PainelEsboco(); p.g_prop.show(); p.prop.mostrar_relacoes(['horizontal', 'vertical', 'fixa']);"
+           "p.multi.show(); p.multi.carregar(['Ponto (L12 início)', 'Linha3'], [], 'sub', ['coincidente'], False);"
+           "print(PainelEsboco().minimumSizeHint().width(), PainelMembro().minimumSizeHint().width(),"
+           " p.minimumSizeHint().width(), flush=True)")
     env = {k: v for k, v in os.environ.items() if k != "QT_QPA_PLATFORM"}
     r = subprocess.run([sys.executable, "-c", cod], capture_output=True, text=True, env=env,
                        cwd=Path(__file__).resolve().parents[1], timeout=120)
     # flush=True: sem ele a saída às vezes se perdia no fechamento do Qt e o teste falhava ao acaso (09/dez)
-    assert len(r.stdout.split()) >= 2, (r.returncode, r.stdout, r.stderr[-800:])
-    w1, w2 = map(int, r.stdout.split()[-2:])
-    assert w1 <= 330 and w2 <= 330, (w1, w2)
+    assert len(r.stdout.split()) >= 3, (r.returncode, r.stdout, r.stderr[-800:])
+    w1, w2, w3 = map(int, r.stdout.split()[-3:])
+    # w3: com "Propriedades" aberto (regressão 09/dez: os campos ±1e7 mm alargavam o painel e cortavam o texto)
+    assert w1 <= 330 and w2 <= 330 and w3 <= 330, (w1, w2, w3)
 
 
 def test_selecionar_barras_do_modelo_no_esboco(janela):

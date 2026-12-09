@@ -149,7 +149,7 @@ def test_perfis_3d_na_vista(j):
     sem = len(j.vista.renderer.actors)
     j.ck_perfis.setChecked(True)
     j.desenhar()
-    assert len(j.vista.renderer.actors) == sem + 1 and n0 >= 0                 # 1 malha por perfil
+    assert len(j.vista.renderer.actors) == sem + 2 and n0 >= 0                 # sólido + arestas por perfil
 
 
 def test_seletor_de_insercao_clicavel(app):
@@ -295,3 +295,36 @@ def test_cabecalho_fica_abaixo_da_barra_de_vista(j):
     j.desenhar()
     assert "cabecalho" not in j.vista.renderer.actors                          # no esboço não há texto no alto
     j.esb.sair(True)
+
+
+def test_perfil_3d_com_arestas_e_selecao_em_contraste(j, tmp_path):
+    """Pedido (09/dez): "não dá pra ver as dimensões do perfil" e "contraste ao selecionar um perfil". Faces com
+    normais separadas nas quinas + arestas escuras; a barra selecionada vira sólido azul claro e o resto esmaece."""
+    from interface.perfil_ui import COR_SEL_SOLIDO, desenhar_solido, malha_modelo
+    from nucleo import modelador as M
+    m = j.proj.sap
+    m.secoes["W"] = M.secao_catalogo("W150X29.8", "A36")
+    n = [M.adicionar_no(m, *p) for p in ((0, 0, 0), (0, 0, 3000), (4000, 0, 3000))]
+    f1 = M.adicionar_barra(m, n[0], n[1], "W")
+    f2 = M.adicionar_barra(m, n[1], n[2], "W")
+    malha = malha_modelo(m, [f1])
+    import pyvista as pv
+    pl = pv.Plotter(off_screen=True)
+    desenhar_solido(pl, malha, "orange", nome="t")
+    assert {"t", "t_arestas"} <= set(pl.renderer.actors)
+    ar = pl.renderer.actors["t_arestas"].GetMapper().GetInput()
+    assert ar.GetNumberOfCells() >= 12                                          # contorno do I nas pontas + quinas
+    sol = pl.renderer.actors["t"].GetMapper().GetInput()
+    assert sol.GetNumberOfPoints() > malha.n_points                             # normais separadas nas quinas
+    pl.close()
+    j._modelo_mudou()
+    j.ck_perfis.setChecked(True)
+    j.cb_vista.setCurrentText("Modelo (seções)")
+    j.selecionar(f2)
+    assert j.barras_realcadas() == {f2}
+    j.desenhar()
+    at = j.vista.renderer.actors
+    assert "perfil_sel" in at and "perfil_sel_arestas" in at
+    cor = at["perfil_sel"].GetProperty().GetColor()
+    assert np.allclose(cor, pv.Color(COR_SEL_SOLIDO).float_rgb, atol=0.01)
+    assert at["perfil_0"].GetProperty().GetOpacity() == pytest.approx(j.OPACO_NAO_SEL)

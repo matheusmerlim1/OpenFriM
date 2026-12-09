@@ -979,6 +979,7 @@ class ControleEsboco(QObject):
         self.pe.prop.parametros.connect(self.mudar_parametros)
         self.pe.prop.apagar_rel.connect(self._apagar_rel_prop)
         self.pe.multi.relacao.connect(self.adicionar_relacao)
+        self.pe.prop.relacao.connect(self.adicionar_relacao)
         self.pe.multi.apagar_rel.connect(self._apagar_rel_prop)
         self.pe.multi.construcao.connect(lambda _: self.acao_construcao())
         self.pe.prop.editar_cota.connect(self.editar_cota)
@@ -1888,6 +1889,7 @@ class ControleEsboco(QObject):
             except Exception:                                       # nunca derruba a seleção
                 pr = None
         self.pe.prop.carregar(pr)
+        self.pe.prop.mostrar_relacoes(tipos if pr is not None else [])
         self.pe.prop.setVisible(pr is not None)
         multi = pr is None and bool(refs)                            # 2+ entidades, ou uma ponta / a origem
         if multi:
@@ -2379,7 +2381,7 @@ class ControleEsboco(QObject):
 
     def _previa_perfil(self, pl):
         """Membro estrutural: o perfil escolhido aparece nas linhas selecionadas, já no alinhamento e rotação."""
-        from interface.perfil_ui import malha_perfis
+        from interface.perfil_ui import desenhar_solido, malha_perfis
         from nucleo import perfil_3d as P
         sec = self.pmb.seletor.secao
         card, ang = self.pmb.seletor.cardinal, self.pmb.sp_ang.value()
@@ -2390,9 +2392,7 @@ class ControleEsboco(QObject):
                 segs += G.segmentos_arco_membro(o)
         itens = [(P.aneis_3d(a, b, sec, card, ang), np.asarray(b) - np.asarray(a)) for a, b in segs
                  if np.linalg.norm(np.asarray(b) - np.asarray(a)) > 1e-6]
-        malha = malha_perfis(itens)
-        if malha is not None:
-            pl.add_mesh(malha, color="#ffb74d", opacity=0.85, smooth_shading=False, pickable=False)
+        desenhar_solido(pl, malha_perfis(itens), "#ffb74d", arestas="#4e342e", largura=1.6, nome="previa_perfil")
 
     def _desenhar_arcos_pontos(self, pl, esb, st):
         """Arcos/círculos (cor do estado; construção tracejada) e pontos de esboço."""

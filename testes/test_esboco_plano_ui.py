@@ -168,6 +168,14 @@ def test_clicar_na_linha_mostra_as_propriedades(j):
     assert not e.pe.g_prop.isHidden() and pp.lb_titulo.text().startswith("Propriedades da linha")
     assert pp.sp_comp.value() == pytest.approx(1500) and pp.sp_ang.value() == pytest.approx(0)
     assert "Subdefinida" in pp.lb_estado.text() and pp.lista.item(0).text() == "(nenhuma)"
+    # Adicionar relações da linha (como no SW): Horizontal / Vertical / Fixa…; clicar adiciona e a lista mostra
+    assert not pp.lb_add.isHidden() and not pp.bt_add["horizontal"].isHidden() and not pp.bt_add["vertical"].isHidden()
+    assert pp.bt_add["coincidente"].isHidden()
+    pp.bt_add["horizontal"].click()
+    assert [r["tipo"] for r in S.esboco_do_modelo(m)["relacoes"]] == ["horizontal"]
+    assert "Horizontal" in pp.lista.item(0).text() and not e.pe.prop.isHidden()
+    R.remover_relacao(m, 0)
+    e._painel_rel()
     # relação + cota → totalmente definida (preta), parâmetros só leitura
     ref = f"L{e.linhas[0]['id']}"
     R.adicionar_relacao(m, "horizontal", [ref])
