@@ -114,7 +114,15 @@ class Janela(QMainWindow):
     def __init__(self, arquivo: str | None = None, fora_da_tela: bool = False):
         super().__init__()
         self.resize(1500, 900)
-        self.cfg = QSettings("opensees-interface", "opensees-interface")
+        import os
+        # OPENFRIM_CONFIG = arquivo .ini próprio (os testes usam um temporário: não mexem nas configurações do usuário)
+        if os.environ.get("OPENFRIM_CONFIG"):
+            self.cfg = QSettings(os.environ["OPENFRIM_CONFIG"], QSettings.IniFormat)
+        else:
+            self.cfg = QSettings("opensees-interface", "opensees-interface")
+        from nucleo.grafico import OpcoesGrafico
+        self.grafico = OpcoesGrafico.de_texto(self.cfg.value("grafico/opcoes", ""))
+        self._faixa_atual = None                  # (mín, máx, unidade) do resultado na tela — diálogo de opções
         exe = self.cfg.value("opensees_exe", "")
         if exe and Path(exe).exists():
             definir_opensees(exe)
@@ -233,6 +241,7 @@ class Janela(QMainWindow):
         for nome, cam in CAMERAS.items():
             self._acao(self.menu_vista, nome, lambda c=cam: self.camera(c))
         self.menu_vista.addSeparator()
+        self._acao(self.menu_vista, "Opções do gráfico (unidades, decimais, legenda)…", self.opcoes_grafico)
         self.ac_max = self._acao(self.menu_vista, "Maximizar a vista 3D (recolher painéis)", self.maximizar_vista, "F11")
         self.ac_max.setCheckable(True)
         self.menu_vista.addSeparator()
@@ -443,7 +452,10 @@ class Janela(QMainWindow):
                     "Norma, método, parâmetros (presets) e geração de combinações"),
                   c("tabela", "Nós", lambda: self.mostrar_aba("Nós"), "Tabela de nós"),
                   c("tabela", "Exibição", lambda: (self._docks["Exibição"].show(), self._docks["Exibição"].raise_()),
-                    "Vista, escala da deformada, textos")])
+                    "Vista, escala da deformada, textos"),
+                  c("tabela", "Opções do gráfico", self.opcoes_grafico,
+                    "Unidades, casas decimais, faixa e tamanho da legenda, escala da deformada (como o SOLIDWORKS "
+                    "Simulation)")])
         tr = QToolBar("CommandManager")
         tr.setObjectName("command_manager")
         tr.setMovable(False)
@@ -461,7 +473,7 @@ class Janela(QMainWindow):
         self.cb_vista.addItems(VISTAS)
         self.sp_escala = QDoubleSpinBox()
         self.sp_escala.setRange(0, 1e5)
-        self.sp_escala.setValue(50)
+        self.sp_escala.setValue(self.grafico.escala)
         self.ck_valores = QCheckBox("Mostrar valores")
         self.ck_valores.setChecked(True)
         self.ck_rotulos = QCheckBox("Números de nós e barras")
@@ -483,6 +495,10 @@ class Janela(QMainWindow):
         f.addRow(self.ck_perfis)
         f.addRow("Tamanho do texto", self.sp_fonte)
         f.addRow("Escala da deformada", self.sp_escala)
+        self.bt_grafico = QPushButton("Opções do gráfico…")
+        self.bt_grafico.setToolTip("Unidades, casas decimais, faixa da legenda (de/até), cores e tamanho da legenda")
+        self.bt_grafico.clicked.connect(lambda: self.opcoes_grafico())
+        f.addRow(self.bt_grafico)
         f.addRow("Modo", self.cb_modo)
         f.addRow("Passo", self.sl_passo)
         f.addRow("", self.lb_passo)
@@ -493,7 +509,7 @@ class Janela(QMainWindow):
             s.connect(lambda _: self.desenhar())
         for ck in (self.ck_valores, self.ck_rotulos, self.ck_apoios, self.ck_perfis):
             ck.toggled.connect(lambda _: self.desenhar())
-        self.sp_escala.editingFinished.connect(self.desenhar)
+        self.sp_escala.editingFinished.connect(self._escala_mudou)
         self.sp_fonte.editingFinished.connect(self.desenhar)
         d_exib = self._dock("Exibição", w, Qt.LeftDockWidgetArea)
         self.arvore = ArvoreEstudo()
@@ -1357,11 +1373,16 @@ class Janela(QMainWindow):
         elif rod and rod.final.desloc is not None:
             d = self.proj.deslocamentos_sap(rod, passo)[:, :3]
             pl.add_mesh(self._linhas(pts, g["elementos"]), color="lightgray", line_width=1)
-            pts = pts + d * self.sp_escala.value()
+            og = self.grafico
+            fator = og.fator_deformada(float(np.linalg.norm(d, axis=1).max()), tam) if og.escala_auto else \
+                self.sp_escala.value()
+            pts = pts + d * fator
             if vista.startswith("Esforço"):
                 comp = vista.split()[-1]
-                escalares = self.proj.momento_elementos(rod, comp, passo)
-                un = "kN·m" if comp in ("T", "M2", "M3") else "kN"
+                from nucleo.grafico import grandeza_do_componente
+                gr = grandeza_do_componente(comp)
+                escalares = og.converter(self.proj.momento_elementos(rod, comp, passo), gr)
+                un = og.unidade(gr)
                 titulo = f"|{comp}| ({un})"
                 cab = f"{combo} — {ANALISES[rod.analise]} — esforço {comp} ({un})"
                 if self.ck_valores.isChecked():
@@ -1369,30 +1390,40 @@ class Janela(QMainWindow):
                     for k in self._espalhar(meio, escalares, 0.05 * tam)[:30]:
                         if escalares[k] > 0.05 * escalares.max():
                             rot_p.append(meio[k])
-                            rot_t.append(fmt(escalares[k], 2))
+                            rot_t.append(og.texto(escalares[k]))
             else:
-                escalares = np.linalg.norm(d[g["elementos"]].mean(axis=1), axis=1)
-                titulo = "|δ| (mm)"
-                cab = (f"{combo} — {ANALISES[rod.analise]} — deformada (escala {fmt(self.sp_escala.value(), 0)}×); "
-                       f"deslocamento máximo {fmt(np.linalg.norm(d, axis=1).max(), 1)} mm")
+                un = og.unidade("desloc")
+                escalares = og.converter(np.linalg.norm(d[g["elementos"]].mean(axis=1), axis=1), "desloc")
+                titulo = f"|δ| ({un})"
+                cab = (f"{combo} — {ANALISES[rod.analise]} — deformada (escala {fmt(fator, 0)}×); "
+                       f"deslocamento máximo {og.texto(og.converter(np.linalg.norm(d, axis=1).max(), 'desloc'))} {un}")
                 if self.ck_valores.isChecked():
                     jn = [g["juntas"][j] for j in ids]
-                    dj = d[jn]
+                    dj = og.converter(d[jn], "desloc")
                     tot = np.linalg.norm(dj, axis=1)
                     for k in self._espalhar(pts[jn], tot, 0.06 * tam)[:12]:
                         rot_p.append(pts[jn[k]])
-                        rot_t.append(f"{fmt(tot[k], 1)} mm (Uz {fmt(dj[k, 2], 1)})")
+                        rot_t.append(f"{og.texto(tot[k])} {un} (Uz {og.texto(dj[k, 2])})")
         if vista != "Razão (norma)":
             malha = self._linhas(pts, g["elementos"])
             malha.cell_data["barra"] = g["barra"]
             if escalares is None:
                 pl.add_mesh(malha, color="#1565c0", line_width=4, pickable=True)
             else:
+                og = self.grafico
                 malha.cell_data[titulo] = escalares
-                pl.add_mesh(malha, scalars=titulo, cmap="jet", line_width=5, pickable=True,
+                lo, hi = og.faixa(escalares)
+                if hi <= lo:                                   # resultado constante (ex.: tudo zero)
+                    hi = lo + max(abs(lo), 1.0) * 1e-6
+                self._faixa_atual = (float(np.min(escalares)), float(np.max(escalares)), titulo)
+                larg, alt = og.tamanho_legenda()
+                pl.add_mesh(malha, scalars=titulo, cmap="jet", line_width=5, pickable=True, clim=(lo, hi),
+                            n_colors=og.n_cores or 256,
                             scalar_bar_args={"title": titulo, "vertical": True, "color": "black",
                                              "title_font_size": self._fonte(), "label_font_size": self._fonte() - 2,
-                                             "fmt": "%.2f"})
+                                             "fmt": og.fmt_printf(), "width": larg, "height": alt,
+                                             "position_x": 1 - larg - 0.03, "position_y": 0.5 - alt / 2,
+                                             "n_labels": (min(og.n_cores + 1, 11) if og.n_cores else 5)})
         if rod and rod.analise == "inel2" and rod.passos[passo].escoou is not None and vista != "Razão (norma)":
             esc = rod.passos[passo].escoou
             locais = [pts[g["elementos"][e, k]] for e in range(len(esc)) for k in (0, 1) if esc[e, k]]
@@ -1407,6 +1438,33 @@ class Janela(QMainWindow):
             s = np.where(g["barra"] == sel)[0]
             pl.add_mesh(self._linhas(pts, g["elementos"][s]), color="magenta", line_width=9, pickable=False)
         return cab
+
+    def opcoes_grafico(self, opc=None):
+        """Opções do gráfico (como o SOLIDWORKS Simulation): unidades, casas decimais, faixa e tamanho da legenda,
+        escala da deformada. opc: já escolhidas (testes, sem diálogo). Gravadas nas configurações."""
+        if opc is None:
+            from interface.grafico_ui import DialogoGrafico
+            fx = self._faixa_atual if self.mostrando_resultado() else None
+            d = DialogoGrafico(self, self.grafico, fx[:2] if fx else None, fx[2] if fx else "")
+            if d.exec() != QDialog.Accepted:
+                return None
+            opc = d.opc
+        opc.validar()
+        self.grafico = opc
+        self.cfg.setValue("grafico/opcoes", opc.para_texto())
+        self.sp_escala.blockSignals(True)
+        self.sp_escala.setValue(opc.escala)
+        self.sp_escala.setEnabled(not opc.escala_auto)
+        self.sp_escala.blockSignals(False)
+        self.desenhar()
+        return opc
+
+    def _escala_mudou(self):
+        from dataclasses import replace
+        if self.sp_escala.value() != self.grafico.escala:
+            self.grafico = replace(self.grafico, escala=self.sp_escala.value())
+            self.cfg.setValue("grafico/opcoes", self.grafico.para_texto())
+        self.desenhar()
 
     @staticmethod
     def _linhas(pts, elem) -> pv.PolyData:

@@ -6,6 +6,9 @@ if os.environ.get("TESTE_SAP2000") != "1":
     os.environ["OPENSEES_SEM_SAP"] = "1"
 # a biblioteca de perfis do SOLIDWORKS importada nesta máquina não entra nos testes (resultado igual em toda máquina)
 os.environ["OPENFRIM_PERFIS_SW"] = os.path.join(os.path.dirname(__file__), "_sem_perfis_sw")
+# configurações da janela (QSettings) num .ini temporário — os testes não gravam no registro do usuário
+import tempfile  # noqa: E402
+os.environ["OPENFRIM_CONFIG"] = os.path.join(tempfile.mkdtemp(prefix="openfrim_teste_"), "config.ini")
 
 
 import pytest  # noqa: E402
