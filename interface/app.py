@@ -261,6 +261,8 @@ class Janela(QMainWindow):
         self.ac_rodar.setIcon(self.style().standardIcon(QStyle.SP_MediaPlay))
         self.ac_aisc = self._acao(tb, "Verificar norma", self.verificar, "F6")
         self.ac_aisc.setIcon(self.style().standardIcon(QStyle.SP_DialogApplyButton))
+        self.ac_comparar = self._acao(tb, "Comparar normas…", self.comparar_normas, "Shift+F6")
+        self.ac_comparar.setToolTip("Verificar por várias normas e ver o parecer comparando os resultados")
         tb.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         tb.addSeparator()
         for nome, cam in CAMERAS.items():
@@ -697,6 +699,7 @@ class Janela(QMainWindow):
     def _liberar(self, sim: bool):
         self.ac_rodar.setEnabled(sim)
         self.ac_aisc.setEnabled(sim)
+        self.ac_comparar.setEnabled(sim)
         self.editor.setEnabled(sim and self.proj is not None)
 
     def _pode_rodar(self) -> bool:
@@ -734,11 +737,42 @@ class Janela(QMainWindow):
         self.log(f"Verificação {norma_do_modelo(self.proj.sap)} — 1ª ordem em {len(self.proj.combos_aco())} combinações de resistência…")
         self._em_segundo_plano(self.proj.verificar_aisc, self._verificou, "1a", True, m)
 
+    def comparar_normas(self, normas: list[str] | None = None, fonte: str = "norma", mostrar: bool = True):
+        """Verifica por cada norma escolhida e mostra o parecer comparativo (Shift+F6)."""
+        from interface.comparar_ui import DialogoNormas
+        from nucleo.comparacao import verificar_normas
+        if not self._pode_rodar():
+            return
+        if normas is None:
+            d = DialogoNormas(self, self.proj.sap)
+            if d.exec() != QDialog.Accepted:
+                return
+            normas, fonte = d.normas(), d.fonte()
+        if not normas:
+            return
+        self._mostrar_parecer = mostrar
+        self.log(f"Comparando {len(normas)} norma(s): {', '.join(normas)}…")
+        self._em_segundo_plano(verificar_normas, self._comparou, self.proj, normas, "1a",
+                               self.cb_motor.currentData(), fonte)
+
+    def _comparou(self, res):
+        from interface.comparar_ui import DialogoParecer
+        self.comparacao = res
+        # vista colorida pela norma que governa em cada barra
+        gov = {t["barra"]: res["normas"][t["governa"]]["barras"][t["barra"]] for t in res["tabela"]}
+        if gov:
+            self._verificou(gov)
+        for lin in res["parecer"]:
+            self.log(lin)
+        self.editor.recarregar()                                     # combinações geradas aparecem na aba
+        if getattr(self, "_mostrar_parecer", True):
+            DialogoParecer(self, res).exec()
+
     def _verificou(self, aisc):
         self.aisc = aisc
         pior = max(aisc.items(), key=lambda kv: kv[1]["razao"])
         n_falha = sum(r["razao"] > 1 for r in aisc.values())
-        self.log(f"{norma_do_modelo(self.proj.sap)}: maior razão {pior[1]['razao']:.3f} na barra {pior[0]} ({pior[1]['secao']}, "
+        self.log(f"{pior[1].get('norma') or norma_do_modelo(self.proj.sap)}: maior razão {pior[1]['razao']:.3f} na barra {pior[0]} ({pior[1]['secao']}, "
                  f"{pior[1]['combo']}, {pior[1]['eq']}); {n_falha} barra(s) acima de 1,0")
         self.cb_vista.setCurrentText("Razão (norma)")
         self.desenhar()
@@ -1262,6 +1296,11 @@ class Janela(QMainWindow):
                 (self.esb.ativo or self.esb.membro or self.pm_ativo) and \
                 ev.key() in (Qt.Key_Escape, Qt.Key_Delete, Qt.Key_Return, Qt.Key_Enter):
             self.keyPressEvent(ev)                      # a vista 3D (VTK) engolia essas teclas
+            return True
+        if ev.type() in (QEvent.KeyPress, QEvent.ShortcutOverride) and ev.key() == Qt.Key_Tab and                 getattr(self, "esb", None) is not None and self.esb.ativo and self.esb.modo3d:
+            if ev.type() == QEvent.KeyPress:            # Tab do esboço 3D (o Qt usaria para trocar o foco)
+                self.esb.tab_3d()
+            ev.accept()
             return True
         if obj is self.vista.interactor and getattr(self, "nav", None) is not None and self.proj and \
                 self.nav.filtro(obj, ev):

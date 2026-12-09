@@ -199,10 +199,14 @@ def cb(momentos: list[tuple[float, float]], L: float) -> float:
 
 
 def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estacoes: dict[str, list[dict]],
-                    metodo: str = "ASD") -> Resultado:
-    """estacoes = {combo: [{"x", "P", "V2", "V3", "T", "M2", "M3"} em N, N·mm]} → razão PMM máxima (H1-1)."""
+                    metodo: str = "ASD", gama_m: float | None = None, **_) -> Resultado:
+    """estacoes = {combo: [{"x", "P", "V2", "V3", "T", "M2", "M3"} em N, N·mm]} → razão PMM máxima (H1-1).
+    gama_m: resistência nominal ÷ γm em todos os estados-limites (DNV-OS-C101 Tab. 2), no lugar de φ/Ω."""
     G = E / (2 * (1 + nu))
-    fator = (lambda k: 1 / OMEGA[k]) if metodo == "ASD" else (lambda k: PHI[k])
+    if gama_m:
+        fator = lambda k: 1 / gama_m  # noqa: E731
+    else:
+        fator = (lambda k: 1 / OMEGA[k]) if metodo == "ASD" else (lambda k: PHI[k])
     Pnc, dc = compressao(sec, E, G, Fy, L)
     Pnt = Fy * sec.A
     Mny, dy = flexao_fraca(sec, E, Fy)

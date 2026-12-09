@@ -110,6 +110,11 @@ def dados_barra(mod: Modelo, b: Barra):
     T = np.kron(np.eye(4), R)
     k = _k_local(m.E, m.G, s.A, s.Izz, s.Iyy, s.J, L, s.Ayy, s.Azz)
     f = _fef_uniforme(*b.carga_unif, L)
+    e0 = b.temperatura[0] * b.temperatura[3]       # deformação axial imposta (Strain11 do SAP2000 = α·ΔT)
+    if e0:                                         # engastada: comprime se alonga (força do apoio sobre a barra)
+        f = f.copy()
+        f[0] += m.E * s.A * e0
+        f[6] -= m.E * s.A * e0
     k, f = _condensa(k, f, _liberados(b))
     return k, f, T, L
 
@@ -127,7 +132,7 @@ def resolver_1a_ordem(mod: Modelo, tipo: str = "1a-elastica") -> Resultados:
         F[dofs] -= T.T @ f
         cache.append((k, f, T, dofs))
     restr = np.array([r for no in mod.nos for r in no.restricao])
-    if (all(no.z == 0 for no in mod.nos) and not any(no.carga[g] for no in mod.nos for g in (2, 3, 4))
+    if (all(no.z == 0 for no in mod.nos) and not any(no.carga[g] or no.recalque[g] for no in mod.nos for g in (2, 3, 4))
             and all(abs(np.sin(2 * b.beta)) < 1e-9 for b in mod.barras)):   # eixo principal fora do plano (cantoneira): 3D
         restr = restr.copy()          # pórtico plano XY (como o MASTAN2): trava UZ, RX, RY
         for g in (2, 3, 4):
@@ -195,7 +200,7 @@ def _montar(mod: Modelo, forcas_normais: np.ndarray | None):
 
 def _gdl_livres(mod: Modelo, K: np.ndarray):
     restr = np.array([r for no in mod.nos for r in no.restricao])
-    if (all(no.z == 0 for no in mod.nos) and not any(no.carga[g] for no in mod.nos for g in (2, 3, 4))
+    if (all(no.z == 0 for no in mod.nos) and not any(no.carga[g] or no.recalque[g] for no in mod.nos for g in (2, 3, 4))
             and all(abs(np.sin(2 * b.beta)) < 1e-9 for b in mod.barras)):   # eixo principal fora do plano (cantoneira): 3D
         restr = restr.copy()
         for g in (2, 3, 4):
@@ -207,15 +212,17 @@ def _gdl_livres(mod: Modelo, K: np.ndarray):
 
 
 def resolver_2a_ordem(mod: Modelo, tol: float = 1e-6, max_iter: int = 50) -> Resultados:
-    """2ª ordem elástica por iteração de P-Δ/P-δ (K + KG(N)) até convergir as forças normais. Sem recalques."""
+    """2ª ordem elástica por iteração de P-Δ/P-δ (K + KG(N)) até convergir as forças normais (com recalques)."""
     r1 = resolver_1a_ordem(mod)
+    pres = np.array([v for no in mod.nos for v in no.recalque], float)
     N = -r1.esforcos[:, 0]                       # tração positiva
     for it in range(max_iter):
         K, KG, F, cache = _montar(mod, N)
         Kt = K + KG
         livre = _gdl_livres(mod, K)
         d = np.zeros(len(F))
-        d[livre] = np.linalg.solve(Kt[np.ix_(livre, livre)], F[livre])
+        d[~livre] = pres[~livre]                 # recalques de apoio (zero nos demais GDL presos)
+        d[livre] = np.linalg.solve(Kt[np.ix_(livre, livre)], F[livre] - Kt[np.ix_(livre, ~livre)] @ d[~livre])
         esf = np.array([(k + kg) @ (T @ d[dofs]) + f for k, kg, f, T, dofs in cache])
         N_novo = -esf[:, 0]
         if np.abs(N_novo - N).max() <= tol * max(np.abs(N_novo).max(), 1.0):

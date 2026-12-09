@@ -78,7 +78,8 @@ def tcl(mod: Modelo, analise: str, saida: Path, secoes_sap: dict | None = None, 
     for n in mod.nos:
         o.append(f"node {n.id} {_num(n.x)} {_num(n.y)} {_num(n.z)}")
         if any(n.restricao):
-            o.append(f"fix {n.id} " + " ".join("1" if r else "0" for r in n.restricao))
+            o.append(f"fix {n.id} " + " ".join("1" if r and not n.recalque[g] else "0"
+                                               for g, r in enumerate(n.restricao)))   # recalque: sp no padrão
     fibra = {}
     if analise == "inel2":
         nome_sec = {s.id: s.nome for s in mod.secoes}
@@ -132,6 +133,12 @@ def tcl(mod: Modelo, analise: str, saida: Path, secoes_sap: dict | None = None, 
     for n in mod.nos:
         if any(n.carga):
             o.append(f"  load {n.id} " + " ".join(_num(v) for v in n.carga))
+    for n in mod.nos:
+        for g, (r, v) in enumerate(zip(n.restricao, n.recalque)):
+            if r and v:
+                o.append(f"  sp {n.id} {g + 1} {_num(v)}")
+    if any(b.temperatura[0] * b.temperatura[3] for b in mod.barras):
+        raise ValueError("deformação imposta nas barras (Strain do SAP2000): use o solver interno (1ª/2ª ordem)")
     for b in mod.barras:
         wx, wy, wz = b.carga_unif
         if wx or wy or wz:
@@ -150,7 +157,9 @@ def tcl(mod: Modelo, analise: str, saida: Path, secoes_sap: dict | None = None, 
           '  foreach e $ELS { puts $F "E $e [eleResponse $e localForce]" }',
           '  foreach e $FIB { puts $F "P $e [eleResponse $e plasticDeformation]" }',
           "}",
-          "system UmfPack", "numberer RCM", "constraints Plain", "test NormDispIncr 1.0e-8 50"]
+          "system UmfPack", "numberer RCM", "constraints " + ("Transformation" if any(r and v for n in mod.nos
+                                                   for r, v in zip(n.restricao, n.recalque)) else "Plain"),
+          "test NormDispIncr 1.0e-8 50"]
     inc, nmax, rmax = passos
     if analise == "1a":
         o += ["integrator LoadControl 1.0", "algorithm Linear", "analysis Static", "analyze 1", "gravar"]

@@ -197,13 +197,15 @@ class Projeto:
 
     # ---- norma -------------------------------------------------------------------------------------------------
     def verificar_aisc(self, analise: str = "1a", rodar_faltantes: bool = True, motor: str = "opensees",
-                       progresso=None) -> dict:
+                       progresso=None, norma: str | None = None, metodo: str | None = None,
+                       combos: list[str] | None = None, opcoes: dict | None = None) -> dict:
         """Razão de cada barra pela norma escolhida no modelo (aba Norma: AISC 360-16/-22, NBR 8800, AISC ASD 89,
-        API RP 2A-WSD), com as combinações marcadas para verificação do aço."""
-        combos = self.combos_aco()
-        norma = norma_do_modelo(self.sap)
-        metodo = metodo_do_modelo(self.sap)
-        opc = opcoes_do_modelo(self.sap)
+        API RP 2A-WSD, DNV-OS-C101), com as combinações marcadas para verificação do aço. norma/metodo/combos/opcoes
+        explícitos = outra norma sem mexer no modelo (comparação entre normas)."""
+        combos = self.combos_aco() if combos is None else combos
+        norma = norma or norma_do_modelo(self.sap)
+        metodo = metodo or (metodo_do_modelo(self.sap) if norma == norma_do_modelo(self.sap) else NORMAS[norma]["metodos"][0])
+        opc = opcoes_do_modelo(self.sap) if opcoes is None else opcoes
         func = NORMAS[norma]["func"]
         por_barra: dict[int, dict] = {f: {} for f in self.sap.barras}
         for k, c in enumerate(combos):
@@ -225,10 +227,7 @@ class Projeto:
             s = self.sap.secoes[b["secao"]]
             mat = self.sap.materiais[s["Material"]]
             L = float(np.linalg.norm(self.sap.juntas[b["j"]] - self.sap.juntas[b["i"]]))
-            if norma.startswith("AISC 360"):
-                r = func(Secao.do_sap(s), mat["E"], mat["nu"], mat["Fy"], L, por_barra[f], metodo)
-            else:
-                r = func(Secao.do_sap(s), mat["E"], mat["nu"], mat["Fy"], L, por_barra[f], metodo, **opc)
+            r = func(Secao.do_sap(s), mat["E"], mat["nu"], mat["Fy"], L, por_barra[f], metodo, **opc)
             saida[f] = {"secao": b["secao"], "L": L, "razao": r.razao, "eq": r.tipo, "combo": r.combo,
                         "estacao": r.estacao, "detalhes": r.detalhes, "metodo": metodo, "norma": norma}
         return saida

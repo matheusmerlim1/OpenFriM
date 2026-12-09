@@ -494,8 +494,10 @@ class EditorModelo(QWidget):
     def _aba_cargas(self):
         w = QWidget()
         v = QVBoxLayout(w)
-        v.addWidget(QLabel("Padrões de carga (multiplicador do peso próprio: 1 no padrão de carga permanente)"))
-        self.t_pad = Tabela(["Padrão", "Peso próprio ×"], so_leitura=(0,))
+        v.addWidget(QLabel("Padrões de carga (multiplicador do peso próprio: 1 no padrão de carga permanente). "
+                           "Tipo = Design Type do SAP2000 (Dead, Live, Wind…): é com ele que a aba Norma gera as "
+                           "combinações de cada norma."))
+        self.t_pad = Tabela(["Padrão", "Peso próprio ×", "Tipo"], so_leitura=(0,))
         self.t_pad.cellChanged.connect(self._pad_editado)
         self.t_pad.setMaximumHeight(120)
         v.addWidget(self.t_pad)
@@ -529,7 +531,10 @@ class EditorModelo(QWidget):
         return combo(self.m.padroes, atual, lambda _: self._cargas_editadas())
 
     def _carregar_cargas(self):
-        self.t_pad.preencher([[p.nome, fmt(p.peso_proprio)] for p in self.m.padroes.values()])
+        from nucleo.normas.combinacoes import TIPOS_SAP
+        self.t_pad.preencher([[p.nome, fmt(p.peso_proprio),
+                               combo(TIPOS_SAP, M.tipo_padrao(p), lambda t, nm=p.nome: self._tipo_padrao(nm, t))]
+                              for p in self.m.padroes.values()])
         cn, cd = [], []
         for p in self.m.padroes.values():
             for j, F in p.nos:
@@ -644,6 +649,10 @@ class EditorModelo(QWidget):
         except Exception as e:  # noqa: BLE001
             self._erro(e)
 
+    def _tipo_padrao(self, nm, tipo):
+        self.m.padroes[nm].tipo = tipo
+        self._editou()
+
     def _novo_padrao(self):
         nm = self.e_pad.text().strip().replace(" ", "_")
         if nm and nm not in self.m.padroes:
@@ -735,6 +744,20 @@ class EditorModelo(QWidget):
         self.lb_nota_norma = QLabel()
         self.lb_nota_norma.setWordWrap(True)
         f.addRow(self.lb_nota_norma)
+        # parâmetros do gerador de combinações (mudam com a norma) + botão
+        self.w_par = QWidget()
+        self.f_par = QFormLayout(self.w_par)
+        self.f_par.setContentsMargins(0, 0, 0, 0)
+        self.cb_par: dict = {}
+        f.addRow(self.w_par)
+        self.bt_gerar = botao("Gerar combinações da norma", self._gerar_combos)
+        self.bt_gerar.setToolTip("Cria as combinações da norma a partir do Tipo de cada padrão (aba Cargas) e deixa "
+                                 "só elas marcadas para 'Verificar aço'")
+        f.addRow(self.bt_gerar)
+        self.lb_preset = QLabel()
+        self.lb_preset.setWordWrap(True)
+        self.lb_preset.setStyleSheet("color: #555")
+        f.addRow(self.lb_preset)
         nota = QLabel("Barras de perfil I, U e tubo circular; K = 1 e comprimento destravado = comprimento da barra. "
                       "São usadas as combinações marcadas 'Verificar aço' na aba Combinações.")
         nota.setWordWrap(True)
@@ -762,12 +785,69 @@ class EditorModelo(QWidget):
         self.e_combos13.setEnabled(tensoes)
         self.e_cm.setEnabled(tensoes)
         self.lb_nota_norma.setText(f"<b>{NORMAS[n]['titulo']}</b> — {NORMAS[n]['nota']}")
+        self._montar_parametros(n)
+
+    def _montar_parametros(self, n):
+        from nucleo.normas import NORMAS, PARAMETROS_ROTULO, parametros_do_modelo
+        while self.f_par.rowCount():
+            self.f_par.removeRow(0)
+        self.cb_par = {}
+        atuais = parametros_do_modelo(self.m, n)
+        for k, ops in NORMAS[n]["parametros"].items():
+            cb = QComboBox()
+            for rot, val in ops.items():
+                cb.addItem(rot, val)
+            cb.setCurrentIndex(list(ops.values()).index(atuais[k]))
+            cb.currentIndexChanged.connect(lambda _, k=k, cb=cb: self._parametro(k, cb.currentData()))
+            self.cb_par[k] = cb
+            self.f_par.addRow(PARAMETROS_ROTULO.get(k, k), cb)
+        tem = NORMAS[n]["gerar"](self.m.padroes if self.m else {}).combos if self.m else []
+        self.bt_gerar.setEnabled(bool(tem))
+
+    def _parametro(self, k, valor):
+        self.m.verificacao["P_" + k] = valor
+        self._editou()
 
     def _norma_mudou(self, nome):
-        self.m.verificacao["Norma"] = nome
-        self.m.verificacao.pop("Metodo", None)
+        """Escolher a norma já preenche o que ela define: método, Cm, acréscimo de 1/3 nas combinações com carga
+        ambiental (ASD 89 / API), método de análise (AISC 360: análise direta, cap. C)."""
+        from nucleo.normas import NORMAS, combos_13_automaticas
+        e = NORMAS[nome]
+        v = self.m.verificacao
+        v["Norma"] = nome
+        v.pop("Metodo", None)
+        feito = [f"método {e['metodos'][0]}"]
+        if e["tensoes"]:
+            v["Cm"] = v.get("Cm") or "0.85"
+            v["Combos13"] = combos_13_automaticas(self.m)
+            feito.append(f"Cm {str(v['Cm']).replace('.', ',')}")
+            feito.append("1/3 em: " + (v["Combos13"] or "nenhuma combinação com vento/onda/sismo"))
+        if e["analise"]:
+            self.m.preferencias_aco["AnalMethod"] = e["analise"]
+            feito.append(f"análise {e['analise']}")
         self._carregar_norma()
         self._metodo()
+        g = e["gerar"](self.m.padroes)
+        feito.append(f"{len(g.combos)} combinações prontas para gerar" if g.combos else "sem gerador de combinações")
+        self.lb_preset.setText("Preenchido pela norma: " + "; ".join(feito) + "." +
+                               ("<br>" + "<br>".join(g.avisos) if g.avisos else ""))
+
+    def _gerar_combos(self):
+        from nucleo.comparacao import aplicar_combinacoes
+        from nucleo.normas import gerar_combinacoes, norma_do_modelo, parametros_do_modelo
+        n = norma_do_modelo(self.m)
+        g = gerar_combinacoes(n, self.m.padroes, **parametros_do_modelo(self.m, n))
+        if not g.combos:
+            QMessageBox.information(self, "Combinações", chr(10).join(g.avisos) or "Nada a gerar.")
+            return []
+        nomes = aplicar_combinacoes(self.m, g, marcar=True)
+        self._editou(True)
+        linhas = [f"{c.nome}: {escrever_fatores(c.casos)}" + ("  (+1/3)" if c.mais_um_terco else "") +
+                  (f" — {c.descricao}" if c.descricao else "") for c in g.combos]
+        self.lb_preset.setText(f"{len(nomes)} combinações {n} criadas e marcadas para verificação (as outras foram "
+                               "desmarcadas):<br>" + "<br>".join(linhas[:20]) + ("<br>…" if len(linhas) > 20 else "") +
+                               ("<br>" + "<br>".join(g.avisos) if g.avisos else ""))
+        return nomes
 
     def _metodo(self, _=None):
         n = self.cb_norma.currentText()

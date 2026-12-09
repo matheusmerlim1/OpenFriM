@@ -334,3 +334,38 @@ def test_linha_a_mao_depois_cota_e_angulo(janela, monkeypatch):
     assert np.degrees(np.arctan2(*(b2 - a2)[::-1])) == pytest.approx(30)
     e.desfazer()                                         # Ctrl+Z volta a linha desenhada à mão
     assert np.linalg.norm(j.proj.sap.esboco["linhas"][0]["b"] - j.proj.sap.esboco["linhas"][0]["a"]) != pytest.approx(3000)
+
+
+def test_esboco_3d_tab_troca_o_plano_seguido(janela):
+    """Pedido (09/dez): como no SOLIDWORKS — esboço num dos 3 planos principais OU esboço 3D, em que Tab troca o
+    plano de coordenadas que o cursor segue (XY → XZ → YZ) ou nenhum (livre: só pontos existentes)."""
+    from PySide6.QtCore import QEvent, Qt
+    from PySide6.QtGui import QKeyEvent
+    j = janela
+    e = j.esb
+    e.entrar(plano=S.ESBOCO_3D)
+    assert e.modo3d and e.pe.cb_plano.currentText() == S.ESBOCO_3D and "XY" in e.pe.lb_ajuda.text()
+    e.pe.sp_grade.setValue(500)
+    e.usar("linha")
+    e.clique(*_tela(j, (0, 0, 0)))
+    e.clique(*_tela(j, (1000, 0, 0)))                     # no plano XY
+    j.eventFilter(j.vista.interactor, QKeyEvent(QEvent.KeyPress, Qt.Key_Tab, Qt.NoModifier))   # Tab de verdade
+    assert e.base3d == "XZ" and e.plano.distancia((0, 0, 0)) == pytest.approx(0)
+    e.clique(*_tela(j, (1000, 0, 2000)))                  # sobe no plano XZ que passa pelo último ponto
+    e.tab_3d()
+    assert e.base3d == "YZ" and e.plano.distancia((1000, 0, 0)) == pytest.approx(0)   # YZ por X = 1000
+    e.clique(*_tela(j, (1000, 1500, 2000)))               # anda em Y no plano YZ
+    e.tab_3d()
+    assert e.base3d == "livre" and "LIVRE" in e.pe.lb_ajuda.text()
+    assert e.ponto(5, 5) is None                          # livre: longe de tudo não cria ponto
+    e.clique(*_tela(j, (0, 0, 0)))                        # gruda na ponta inicial (fora de qualquer plano ativo)
+    ls = j.proj.sap.esboco["linhas"]
+    pts = [(tuple(np.round(ln["a"])), tuple(np.round(ln["b"]))) for ln in ls]
+    assert pts == [((0, 0, 0), (1000, 0, 0)), ((1000, 0, 0), (1000, 0, 2000)), ((1000, 0, 2000), (1000, 1500, 2000)),
+                   ((1000, 1500, 2000), (0, 0, 0))]
+    e.tab_3d()
+    assert e.base3d == "XY"                               # volta ao começo
+    e.desfazer()
+    assert len(j.proj.sap.esboco["linhas"]) == 3
+    e.pe.cb_plano.setCurrentIndex(0)                      # de volta a um plano principal: sai do 3D
+    assert not e.modo3d

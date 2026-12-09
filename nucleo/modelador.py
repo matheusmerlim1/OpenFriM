@@ -86,6 +86,7 @@ def dividir_barra(m: ModeloSAP, f: int, partes: int) -> list[int]:
         _herdar(m.barras[novas[k]], b)
     m.barras[novas[-1]]["rel_j"] = rel_j
     for p in m.padroes.values():
+        p.deformacoes += [(n, e) for k, e in p.deformacoes if k == f for n in novas[1:]]
         for c in [c for c in p.pontos if c.barra == f]:
             k = min(int(c.dist / (L / partes)), partes - 1)
             c.barra, c.dist = novas[k], c.dist - L * k / partes
@@ -121,6 +122,7 @@ def remover_barra(m: ModeloSAP, f: int):
     for p in m.padroes.values():
         p.barras = [c for c in p.barras if c.barra != f]
         p.pontos = [c for c in p.pontos if c.barra != f]
+        p.deformacoes = [(k, e) for k, e in p.deformacoes if k != f]
     for g in m.grupos.values():
         if f in g:
             g.remove(f)
@@ -134,6 +136,7 @@ def remover_no(m: ModeloSAP, j: int):
     m.restricoes.pop(j, None)
     for p in m.padroes.values():
         p.nos = [(k, F) for k, F in p.nos if k != j]
+        p.recalques = [(k, U) for k, U in p.recalques if k != j]
 
 
 def definir_apoio(m: ModeloSAP, j: int, restricao: tuple):
@@ -148,6 +151,11 @@ def definir_rotulas(m: ModeloSAP, f: int, inicio: tuple = (), fim: tuple = ()):
     b = m.barras[f]
     b["rel_i"] = tuple(k for k in REL_I if k in inicio)
     b["rel_j"] = tuple(k for k in REL_J if k in fim)
+
+
+def tipo_padrao(p) -> str:
+    """DesignType do padrão no SAP2000; sem tipo informado: Dead se tem peso próprio, senão Other."""
+    return getattr(p, "tipo", "") or ("Dead" if p.peso_proprio else "Other")
 
 
 def carga_nodal(m: ModeloSAP, padrao: str, j: int, F) -> None:
@@ -182,6 +190,7 @@ def partir_barra(m: ModeloSAP, f: int, no: int) -> int:
     m.barras[nova]["rel_j"] = rel_j
     _herdar(m.barras[nova], b)
     for p in m.padroes.values():
+        p.deformacoes += [(nova, e) for k, e in p.deformacoes if k == f]
         for c in [c for c in p.pontos if c.barra == f and c.dist > s]:
             c.barra, c.dist = nova, c.dist - s
         velhas = [c for c in p.barras if c.barra == f]
@@ -525,7 +534,7 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path) -> Path:
     tab("GROUPS 1 - DEFINITIONS", [_linha(GroupName=g, Selection=True) for g in m.grupos])
     tab("GROUPS 2 - ASSIGNMENTS", [_linha(GroupName=g, ObjectType="Frame", ObjectLabel=F(f))
                                    for g, fs in m.grupos.items() for f in fs if f in m.barras])
-    tab("LOAD PATTERN DEFINITIONS", [_linha(LoadPat=p.nome, DesignType="Dead" if p.peso_proprio else "Other",
+    tab("LOAD PATTERN DEFINITIONS", [_linha(LoadPat=p.nome, DesignType=tipo_padrao(p),
                                             SelfWtMult=p.peso_proprio) for p in m.padroes.values()])
     casos = {c: d for c, d in m.casos.items() if d.get("cargas")}
     for p in m.padroes.values():                     # todo padrão tem o seu caso linear (como o SAP2000 cria)
@@ -569,6 +578,12 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path) -> Path:
                                    DistType="AbsDist", RelDist=c.dist / L, AbsDist=float(c.dist), Force=c.P * fat))
     tab("FRAME LOADS - DISTRIBUTED", dist)
     tab("FRAME LOADS - POINT", pont)
+    tab("JOINT LOADS - GROUND DISPLACEMENT",
+        [_linha(Joint=J(j), LoadPat=p.nome, CoordSys="GLOBAL", **dict(zip(("U1", "U2", "U3", "R1", "R2", "R3"),
+                                                                       map(float, U))))
+         for p in m.padroes.values() for j, U in p.recalques])
+    tab("FRAME LOADS - STRAIN", [_linha(Frame=F(f), LoadPat=p.nome, Component="Strain11", Strain=float(e), JtPattern="None")
+                                 for p in m.padroes.values() for f, e in p.deformacoes])
     comb = []
     for c, d in m.combos.items():
         for k, (caso, fc) in enumerate(d["casos"]):

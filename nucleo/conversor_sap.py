@@ -68,6 +68,9 @@ class Padrao:
     barras: list = field(default_factory=list)     # [CargaBarra]
     pontos: list = field(default_factory=list)     # [CargaPonto]
     gerado: bool = False                           # cargas geradas pelo SAP2000 (vento/sismo automáticos)
+    tipo: str = ""                                 # DesignType do SAP2000 (Dead, Live, Wind, Wave…); '' = não informado
+    recalques: list = field(default_factory=list)  # [(junta, np.array(6))] deslocamento imposto no apoio (mm, rad)
+    deformacoes: list = field(default_factory=list)  # [(barra, ε axial)] deformação imposta (Strain11)
 
 
 @dataclass
@@ -291,6 +294,10 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
 
     for r in T.get("@AVISO", []):
         aviso(r["texto"])
+    # modelo vazio (projeto novo gravado sem nada) não tem essas tabelas
+    T = {**{k: [] for k in ("JOINT COORDINATES", "MATERIAL PROPERTIES 02 - BASIC MECHANICAL PROPERTIES",
+                            "FRAME SECTION PROPERTIES 01 - GENERAL", "CONNECTIVITY - FRAME", "FRAME SECTION ASSIGNMENTS",
+                            "LOAD PATTERN DEFINITIONS")}, **T}
     # nós
     rj = _Rotulos([r["Joint"] for r in T["JOINT COORDINATES"]])
     juntas = {}
@@ -346,14 +353,24 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
                 s[k] *= fL ** e
         secoes[r["SectionName"]] = s
 
-    # barras
+    # barras — seção "None" no SAP2000 = objeto sem propriedade, fora da análise: sai do modelo (com cargas, rótulas…)
+    nulas = {str(r["Frame"]) for r in T.get("FRAME SECTION ASSIGNMENTS", []) if str(r.get("AnalSect")) == "None"}
+    if nulas:
+        T = {k: [r for r in v if str(r.get("Frame", r.get("ObjectLabel") if r.get("ObjectType") == "Frame" else None))
+                 not in nulas] for k, v in T.items()}
+        aviso(f"{len(nulas)} barra(s) com seção None (o SAP2000 não as analisa) descartada(s): {', '.join(sorted(nulas)[:6])}")
     rf = _Rotulos([r["Frame"] for r in T["CONNECTIVITY - FRAME"]])
     barras = {}
     for r in T["CONNECTIVITY - FRAME"]:
-        barras[rf(r["Frame"])] = dict(i=rj(r["JointI"]), j=rj(r["JointJ"]), rel_i=(), rel_j=(), cardinal=10)
+        try:
+            barras[rf(r["Frame"])] = dict(i=rj(r["JointI"]), j=rj(r["JointJ"]), rel_i=(), rel_j=(), cardinal=10)
+        except KeyError as e:
+            raise ValueError(f"barra {r['Frame']}: nó {e.args[0]} não existe em JOINT COORDINATES") from None
         if _sim(r.get("IsCurved", "No")):
             aviso("barras curvas lidas como retas")
     for r in T["FRAME SECTION ASSIGNMENTS"]:
+        if r["AnalSect"] not in secoes:
+            raise ValueError(f"barra {r['Frame']}: seção '{r['AnalSect']}' não existe em FRAME SECTION PROPERTIES")
         barras[rf(r["Frame"])]["secao"] = r["AnalSect"]
     for r in T.get("FRAME RELEASE ASSIGNMENTS 1 - GENERAL", []):
         b = barras[rf(r["Frame"])]
@@ -397,7 +414,8 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
     m.avisos = avisos
 
     # padrões e cargas
-    m.padroes = {r["LoadPat"]: Padrao(r["LoadPat"], r.get("SelfWtMult", 0.0)) for r in T["LOAD PATTERN DEFINITIONS"]}
+    m.padroes = {r["LoadPat"]: Padrao(r["LoadPat"], r.get("SelfWtMult", 0.0), tipo=str(r.get("DesignType", "") or ""))
+                 for r in T["LOAD PATTERN DEFINITIONS"]}
     auto = [r["LoadPat"] for r in T["LOAD PATTERN DEFINITIONS"] if str(r.get("AutoLoad", "None") or "None") not in ("None", "")]
     geradas = {r["LoadPat"] for r in T.get("@CARGAS GERADAS - BARRAS", []) + T.get("@CARGAS GERADAS - NOS", [])}
     auto = [p for p in auto if p not in geradas]
@@ -423,6 +441,28 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
         vet, fator = d
         m.padroes[r["LoadPat"]].barras.append(
             CargaBarra(f, vet, [(a, b, r["FOverLA"] * fF / fL * fator, r["FOverLB"] * fF / fL * fator)]))
+    for r in T.get("JOINT LOADS - GROUND DISPLACEMENT", []):
+        if str(r.get("CoordSys", "GLOBAL")).upper() != "GLOBAL":
+            aviso(f"recalque em sistema {r.get('CoordSys')} lido como global")
+        j = rj(r["Joint"])
+        U = np.array([float(r.get(k, 0.0) or 0.0) for k in ("U1", "U2", "U3", "R1", "R2", "R3")])
+        U[:3] *= fL
+        livres = [k for k in range(6) if abs(U[k]) > 0 and not restr.get(j, (False,) * 6)[k]]
+        if livres:
+            aviso("recalque em grau de liberdade sem apoio ignorado (no SAP2000 ele só age em apoio ou mola)")
+            U[livres] = 0.0
+        if np.any(U):
+            m.padroes[r["LoadPat"]].recalques.append((j, U))
+    for r in T.get("FRAME LOADS - STRAIN", []):
+        comp = str(r.get("Component", "Strain11"))
+        if comp != "Strain11" or str(r.get("JtPattern", "None")) not in ("None", ""):
+            aviso(f"deformação imposta '{comp}'{' com joint pattern' if comp == 'Strain11' else ''} ignorada "
+                  "(só a axial uniforme, Strain11, é lida)")
+            continue
+        m.padroes[r["LoadPat"]].deformacoes.append((rf(r["Frame"]), float(r.get("Strain", 0.0) or 0.0)))
+    if T.get("FRAME TENSION AND COMPRESSION LIMITS"):
+        aviso("limites de tração/compressão de barra só valem em caso não linear no SAP2000 — nos casos lineares "
+              "o resultado é o mesmo; aqui as barras trabalham nos dois sentidos")
     for r in T.get("FRAME LOADS - POINT", []):
         f = rf(r["Frame"])
         d = _direcao(m, f, r, aviso)
@@ -477,6 +517,7 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
         aviso(f"{len(fora)} combinação(ões) não linear(es) ou com caso não estático ficam só para gravar "
               f"(não analisadas): {', '.join(fora[:8])}{'…' if len(fora) > 8 else ''}")
 
+    _conferir_modelo(m, aviso)
     m.verificacao = dict((T.get("OPENSEES INTERFACE - VERIFICACAO") or [{}])[0])
     from .esboco import ler_s2k as _ler_esboco
     m.esboco = _ler_esboco(T)
@@ -512,6 +553,47 @@ def _direcao(m: ModeloSAP, f: int, r: dict, aviso):
 
 
 
+FORMAS_VERIFICADAS = ("I/Wide Flange", "Channel", "Pipe")
+
+
+def _conferir_modelo(m: ModeloSAP, aviso, tol: float = 0.5):
+    """Verificações de consistência na leitura (avisos; o que impede a análise vira erro em modelador.validar)."""
+    sem = [f for f, b in m.barras.items() if "secao" not in b]
+    if sem:
+        aviso(f"{len(sem)} barra(s) sem seção atribuída: {', '.join(m.nome_barra(f) for f in sem[:6])}")
+    nulas = [f for f, b in m.barras.items() if np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]]) < 1e-6]
+    if nulas:
+        aviso(f"{len(nulas)} barra(s) de comprimento zero: {', '.join(m.nome_barra(f) for f in nulas[:6])}")
+    # nós coincidentes (não são o mesmo nó: as barras de um não se ligam às do outro, como no SAP2000)
+    if m.juntas:
+        ids = list(m.juntas)
+        P = np.array([m.juntas[j] for j in ids])
+        chave = {}
+        pares = []
+        for j, q in zip(ids, np.round(P / tol).astype(np.int64)):
+            k = tuple(q)
+            if k in chave:
+                pares.append((chave[k], j))
+            else:
+                chave[k] = j
+        if pares:
+            aviso(f"{len(pares)} par(es) de nós coincidentes (não ligados entre si): "
+                  + ", ".join(f"{m.nome_junta(a)}={m.nome_junta(b)}" for a, b in pares[:6]))
+    formas = {}
+    for f, b in m.barras.items():
+        sh = str(m.secoes.get(b.get("secao"), {}).get("Shape", ""))
+        if sh and sh not in FORMAS_VERIFICADAS:
+            formas[sh] = formas.get(sh, 0) + 1
+    if formas:
+        aviso("barras analisadas mas SEM verificação de norma (só I, U e tubo): "
+              + ", ".join(f"{k} ({n})" for k, n in sorted(formas.items(), key=lambda x: -x[1])))
+    for nome, p in m.padroes.items():
+        for j, _ in p.recalques:
+            if j not in m.restricoes:
+                aviso(f"padrão {nome}: recalque em nó sem apoio")
+                break
+
+
 def _cargas_geradas(m: ModeloSAP, T: dict, rj, rf):
     """Padrões cujas cargas o SAP2000 gerou na análise (vento/sismo/onda automáticos) — tabelas sintéticas de
     sap_api.cargas_aplicadas, em N e mm: substituem TODAS as cargas do padrão (inclusive peso próprio, que já está
@@ -519,7 +601,7 @@ def _cargas_geradas(m: ModeloSAP, T: dict, rj, rf):
     rb, rn = T.get("@CARGAS GERADAS - BARRAS", []), T.get("@CARGAS GERADAS - NOS", [])
     for p in {r["LoadPat"] for r in rb + rn}:
         if p in m.padroes:
-            m.padroes[p] = Padrao(p, 0.0, gerado=True)
+            m.padroes[p] = Padrao(p, 0.0, gerado=True, tipo=m.padroes[p].tipo)
     for r in rb:
         f = rf(r["Frame"])
         e = dict(zip(("P", "V2", "V3"), m.eixos(f)))[r["Comp"]]
@@ -806,6 +888,8 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
     cargas_barra: dict[int, list] = {}
     pontuais: dict[int, list] = {}
     nodais: dict[int, np.ndarray] = {}
+    recalques: dict[int, np.ndarray] = {}
+    deformacoes: dict[int, float] = {}
     peso = 0.0
     for caso, fc in casos:
         p = padrao(m, caso)
@@ -816,6 +900,10 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
             cargas_barra.setdefault(cb.barra, []).append((fc * cb.direcao, cb.trechos))
         for cp in getattr(p, "pontos", []):
             pontuais.setdefault(cp.barra, []).append((cp.dist, fc * cp.P * cp.direcao))
+        for j, U in getattr(p, "recalques", []):
+            recalques[j] = recalques.get(j, np.zeros(6)) + fc * U
+        for f, e in getattr(p, "deformacoes", []):
+            deformacoes[f] = deformacoes.get(f, 0.0) + fc * e
     for f, b in m.barras.items():
         if peso:
             s, mt = m.secoes[b["secao"]], m.materiais[m.secoes[b["secao"]]["Material"]]
@@ -831,6 +919,10 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
         n = mod.no(mapa["juntas"][j])
         Fx, Fy, Fz, Mx, My, Mz = F
         n.carga = (Fx, Fz, -Fy, Mx, Mz, -My)
+    for j, U in recalques.items():                 # deslocamento imposto no apoio (eixos MASTAN2)
+        n = mod.no(mapa["juntas"][j])
+        n.recalque = (U[0], U[2], -U[1], U[3], U[5], -U[4])
+    mapa["recalques"] = len(recalques)
 
     # barras
     for f, b in m.barras.items():
@@ -898,7 +990,9 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
             lig_j = _ligacao(b["rel_j"]) if k == len(cortes) - 2 else Ligacao()
             mod.barras.append(Barra(len(mod.barras) + 1, nos_b[k], nos_b[k + 1], secao_de(b["secao"], b.get("mod")),
                                     mat_id[s["Material"]], beta=beta, lig_i=lig_i, lig_j=lig_j,
-                                    carga_unif=tuple(float(v) for v in wloc)))
+                                    carga_unif=tuple(float(v) for v in wloc),
+                                    temperatura=(deformacoes.get(f, 0.0), 0.0, 0.0, 1.0) if deformacoes.get(f) else
+                                    (0.0, 0.0, 0.0, 0.0)))
             ids.append(len(mod.barras))
         mapa["barras"][f] = {"elementos": ids, "estacoes": cortes, "theta": theta}
         for x, F in pontuais.get(f, []):           # força pontual → nó do corte (eixos MASTAN2)

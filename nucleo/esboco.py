@@ -60,6 +60,25 @@ def plano_base(base: str, cota: float = 0.0) -> Plano:
     raise ValueError(base)
 
 
+ESBOCO_3D = "Esboço 3D"
+BASES_3D = ("XY", "XZ", "YZ", "livre")      # ordem do Tab no esboço 3D (como o SOLIDWORKS: XY → YZ → ZX)
+
+
+def plano_3d(base: str, ponto=None) -> Plano:
+    """Plano que o cursor segue no esboço 3D: o plano base passando pelo ponto (o último clicado). 'livre' usa XY
+    só para o desenho da grade — o ponto tem de cair numa ponta/nó existente."""
+    q = np.zeros(3) if ponto is None else np.asarray(ponto, float)
+    b = "XY" if base == "livre" else base
+    cota = {"XY": q[2], "XZ": q[1], "YZ": q[0]}[b]
+    p = plano_base(b, float(cota))
+    p.nome = ESBOCO_3D
+    return p
+
+
+def proxima_base_3d(base: str) -> str:
+    return BASES_3D[(BASES_3D.index(base) + 1) % len(BASES_3D)] if base in BASES_3D else BASES_3D[0]
+
+
 def plano_deslocado(p: Plano, d: float, nome: str | None = None) -> Plano:
     return Plano(nome or f"{p.nome} + {d:g}", p.origem + p.normal * d, p.u.copy(), p.v.copy())
 

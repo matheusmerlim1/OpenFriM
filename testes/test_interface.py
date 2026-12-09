@@ -160,3 +160,46 @@ def test_maximizar_vista_recolhe_paineis(app):
     j.maximizar_vista(False)
     assert all(d.isVisible() for d in j._docks.values())
     j.close()
+
+
+def test_aba_norma_preenche_e_gera_combinacoes_e_compara(app, tmp_path):
+    """Pedidos (09/dez): escolher a norma já preenche os parâmetros dela (método, 1/3, Cm, análise) e gera as
+    combinações a partir do Tipo dos padrões; 'Comparar normas' verifica por várias e mostra o parecer."""
+    from interface.app import Janela
+    from interface.comparar_ui import DialogoNormas, DialogoParecer
+    from nucleo.comparacao import verificar_normas
+    from nucleo import modelador as M
+    from nucleo.conversor_sap import Padrao
+    m = M.novo_modelo()
+    m.secoes["W250X32.7"] = M.secao_catalogo("W250X32.7", "A36")
+    a, b = M.adicionar_no(m, 0, 0, 0), M.adicionar_no(m, 6000, 0, 0)
+    M.adicionar_barra(m, a, b, "W250X32.7")
+    M.definir_apoio(m, a, M.APOIOS["Rótula (fixo)"])
+    M.definir_apoio(m, b, M.APOIOS["Garfo (U1 U2 U3 R1)"])
+    m.padroes["WX"] = Padrao("WX", tipo="Wind")
+    M.carga_distribuida(m, "DEAD", 1, "Gravity", 4.0)
+    M.carga_distribuida(m, "WX", 1, "Gravity", 1.0)
+    m.combos["C1"] = {"tipo": "Linear Add", "casos": [("DEAD", 1.0), ("WX", 1.0)], "aco": "Strength"}
+    j = Janela(fora_da_tela=True)
+    j._carregar(Projeto.abrir(M.escrever_s2k(m, tmp_path / "v.$2k"), tmp_path / "t"))
+    ed = j.editor
+    assert ed.t_pad.cellWidget(1, 2).currentText() == "Wind"                    # coluna Tipo na aba Cargas
+    ed.cb_norma.setCurrentText("API RP 2A-WSD")
+    assert ed.e_combos13.text() == "C1" and "1/3 em: C1" in ed.lb_preset.text()  # preenchido pela norma
+    ed.cb_norma.setCurrentText("NBR 8800:2008")
+    assert set(ed.cb_par) == {"psi0_uso"} and ed.bt_gerar.isEnabled()
+    nomes = ed._gerar_combos()
+    m2 = j.proj.sap
+    assert nomes and all(m2.combos[n]["aco"] == "Strength" for n in nomes) and m2.combos["C1"]["aco"] is None
+    ed.cb_norma.setCurrentText("AISC 360-16")
+    assert not ed.bt_gerar.isEnabled() and m2.preferencias_aco["AnalMethod"] == "Direct Analysis"
+    d = DialogoNormas(j, m2)
+    assert d.normas() == ["AISC 360-16"]
+    res = verificar_normas(j.proj, ["NBR 8800:2008", "DNV-OS-C101 (LRFD)"], motor="interno")
+    j._mostrar_parecer = False
+    j._comparou(res)
+    assert j.aisc[1]["norma"] in ("NBR 8800:2008", "DNV-OS-C101 (LRFD)")
+    dp = DialogoParecer(j, res)
+    assert dp.tabela.rowCount() == 1 and "PARECER" in dp.texto.toPlainText()
+    j.modificado = False
+    j.close()

@@ -580,6 +580,10 @@ class ControleEsboco(QObject):
         self._copia = None
         self._docs_direita = []
         self.cursor = None            # (uv, relação, encaixe) do último movimento do mouse
+        self.modo3d = False           # Esboço 3D (SOLIDWORKS 3D Sketch): Tab troca o plano que o cursor segue
+        self.base3d = "XY"            # XY / XZ / YZ / livre
+        self.ini3d = None             # último ponto (3D) da cadeia no esboço 3D
+        self._snap3d = None           # ponto 3D existente onde o cursor grudou (pode estar fora do plano ativo)
         self.pe = PainelEsboco()
         self.pmb = PainelMembro()
         self.area_pe, self.area_pmb = rolagem(self.pe), rolagem(self.pmb)
@@ -654,9 +658,18 @@ class ControleEsboco(QObject):
         ps = self._planos()
         for p in ps:
             cb.addItem(p.nome)
+        cb.addItem(S.ESBOCO_3D)
+        cb.setItemData(len(ps), "Esboço 3D: desenha no espaço; Tab troca o plano seguido (XY → XZ → YZ → livre)",
+                       Qt.ToolTipRole)
+        if nome == S.ESBOCO_3D:
+            cb.setCurrentIndex(len(ps))
+            cb.blockSignals(False)
+            self._ativar_3d(True)
+            return
         k = next((i for i, p in enumerate(ps) if p.nome == nome), 0)
         cb.setCurrentIndex(k)
         cb.blockSignals(False)
+        self.modo3d = False
         self.plano = ps[k]
 
     # ---- entrar / sair -------------------------------------------------------------------------------------------
@@ -722,9 +735,13 @@ class ControleEsboco(QObject):
             self.j.log(f"Esboço fechado: {n} linha(s), {sem} sem perfil (use Membro estrutural para virar barra).")
         self.j.desenhar()
 
-    def usar(self, ferramenta: str, redesenhar: bool = True):
+    def usar(self, ferramenta: str, redesenhar: bool = True, manter_cadeia: bool = False):
         self.ferramenta = ferramenta
-        self.ini = self.cursor = None
+        if not manter_cadeia:
+            self.ini = self.ini3d = None
+            if self.modo3d:
+                self._ancorar(None)
+        self.cursor = None
         self.pe.bt_ferr[ferramenta].setChecked(True)
         ajuda = {
             "linha": "Linha: clique no início e nos pontos seguintes (a linha continua do último ponto). Botão "
@@ -736,17 +753,54 @@ class ControleEsboco(QObject):
             "cota": "Cota inteligente: clique numa linha e dê o comprimento e o ângulo (a partir do eixo u ou de "
                     "outra linha). A ponta ligada a outras linhas fica parada; a outra anda e leva as linhas presas nela.",
         }[ferramenta]
-        self.pe.lb_ajuda.setText(f"Plano: {self.plano.nome if self.plano else '–'}. {ajuda}")
+        nome = (f"Esboço 3D, {self._txt_base()}" if self.modo3d else (self.plano.nome if self.plano else "–"))
+        self.pe.lb_ajuda.setText(f"Plano: {nome}. {ajuda}")
         if redesenhar:
             self.j.desenhar()
 
     def _plano_escolhido(self, k):
         ps = self._planos()
+        if k == len(ps):
+            self._ativar_3d(True)
+            self.usar(self.ferramenta, redesenhar=False)
+            self.normal_a()
+            return
         if 0 <= k < len(ps):
+            self.modo3d = False
             self.plano = ps[k]
             self.ini = None
             self.usar(self.ferramenta, redesenhar=False)
             self.normal_a()
+
+    # ---- esboço 3D ----------------------------------------------------------------------------------------------
+    def _ativar_3d(self, sim: bool = True):
+        self.modo3d = sim
+        self.ini = self.ini3d = self._snap3d = None
+        if sim:
+            self.plano = S.plano_3d(self.base3d)
+
+    def _ancorar(self, q3=None):
+        """Plano base do esboço 3D passando pelo ponto (o último da cadeia); a cadeia continua dele."""
+        if q3 is None:
+            q3 = self.ini3d
+        self.plano = S.plano_3d(self.base3d, q3)
+        self.ini = None if self.ini3d is None else self.plano.para_2d(self.ini3d)
+
+    def tab_3d(self):
+        """Tab no esboço 3D: XY → XZ → YZ → livre (só pontos existentes) → XY…"""
+        if not (self.ativo and self.modo3d):
+            return False
+        self.base3d = S.proxima_base_3d(self.base3d)
+        self._ancorar()
+        self.usar(self.ferramenta, redesenhar=False, manter_cadeia=True)
+        self.j.log(f"Esboço 3D: {self._txt_base()}")
+        self.j.desenhar()
+        return True
+
+    def _txt_base(self) -> str:
+        if self.base3d == "livre":
+            return "plano LIVRE — o ponto só gruda em pontas, meios e nós existentes (Tab: volta a XY)"
+        return f"seguindo o plano {self.base3d} pelo último ponto (Tab troca: XY → XZ → YZ → livre)"
 
     def novo_plano(self, plano: S.Plano | None = None):
         if plano is None:
@@ -774,6 +828,10 @@ class ControleEsboco(QObject):
     def normal_a(self):
         """Câmera olhando de frente para o plano (eixo u para a direita, v para cima)."""
         if self.plano is None:
+            return
+        if self.modo3d:                                  # esboço 3D: vista isométrica, como o SOLIDWORKS
+            self.j._camera, self.j._sem_camera = "iso", True
+            self.j.desenhar()
             return
         self.j._sem_camera = False
         self.j._camera = "esboco"
@@ -827,15 +885,21 @@ class ControleEsboco(QObject):
     def ponto(self, x, y, tol_px: float = 12.0, ignorar=None):
         """Clique/cursor (pixels) → (uv, relação "H"/"V"/"", encaixe "ponta"/"meio"/"nó"/"grade"/"")."""
         p = self.plano
-        q = p.raio(*self._raio(x, y))
-        if q is None:
+        self._snap3d = None
+        q_cursor = p.raio(*self._raio(x, y))
+        if q_cursor is None and not self.modo3d:
             return None
-        uv = p.para_2d(q)
+        uv = p.para_2d(q_cursor) if q_cursor is not None else np.zeros(2)
         enc = ""
-        if self.pe.ck_pontos.isChecked():
+        livre = self.modo3d and self.base3d == "livre"
+        if self.pe.ck_pontos.isChecked() or livre:
             # encaixes como o OSNAP do CADCraft/AutoCAD: ponta > meio > interseção > nó > sobre a linha
             no_pl = [ln for ln in self.linhas if abs(p.distancia(ln["a"])) < 1 and abs(p.distancia(ln["b"])) < 1]
             cand = []
+            if self.modo3d:                    # esboço 3D: gruda em pontas, meios e nós de qualquer plano
+                for ln in self.linhas:
+                    cand += [(ln["a"], "ponta"), (ln["b"], "ponta"), ((ln["a"] + ln["b"]) / 2, "meio")]
+                cand += [(c, "nó") for c in self.m.juntas.values()]
             for ln in no_pl:
                 cand += [(ln["a"], "ponta"), (ln["b"], "ponta"), ((ln["a"] + ln["b"]) / 2, "meio")]
             seg = [(p.para_2d(ln["a"]), p.para_2d(ln["b"])) for ln in no_pl[:300]]
@@ -844,7 +908,8 @@ class ControleEsboco(QObject):
                     q = S.intersecao_2d(*seg[i], *seg[k])
                     if q is not None:
                         cand.append((p.para_3d(q), "interseção"))
-            cand += [(c, "nó") for c in self.m.juntas.values() if abs(p.distancia(c)) < 1]
+            if not self.modo3d:
+                cand += [(c, "nó") for c in self.m.juntas.values() if abs(p.distancia(c)) < 1]
             if ignorar is not None:                                   # arrastando: não gruda nele mesmo
                 cand = [(c, t) for c, t in cand if np.linalg.norm(np.asarray(c) - ignorar) > 0.5]
                 no_pl = [ln for ln in no_pl if np.linalg.norm(ln["a"] - ignorar) > 0.5
@@ -857,6 +922,8 @@ class ControleEsboco(QObject):
                 if perto:
                     k = min(perto, key=lambda i: (prio[cand[i][1]], d[i]))
                     uv, enc = p.para_2d(cand[k][0]), cand[k][1]
+                    if self.modo3d:
+                        self._snap3d = np.asarray(cand[k][0], float)
             if not enc and no_pl:                                    # "mais próximo": cai sobre a linha
                 A, B = self._tela([ln["a"] for ln in no_pl]), self._tela([ln["b"] for ln in no_pl])
                 c = np.array([x, y], float)
@@ -868,6 +935,10 @@ class ControleEsboco(QObject):
                     a2, b2 = p.para_2d(no_pl[k]["a"]), p.para_2d(no_pl[k]["b"])
                     uv = a2 + (b2 - a2) * float(np.clip((uv - a2) @ (b2 - a2) / ((b2 - a2) @ (b2 - a2)), 0, 1))
                     enc = "sobre a linha"
+        if livre and not enc:
+            return None                        # plano livre: só pontos existentes
+        if q_cursor is None and not enc:
+            return None
         if not enc and self.pe.ck_grade.isChecked():
             g = self.pe.sp_grade.value()
             uv = np.round(uv / g) * g
@@ -993,6 +1064,8 @@ class ControleEsboco(QObject):
     def colocar(self, uv):
         """Ponto do esboço (clicado ou digitado) para a ferramenta ativa."""
         uv = np.asarray(uv, float)
+        if self.modo3d:
+            return self._colocar_3d(uv)
         if self.ini is None:
             self.ini = uv
             self.j.desenhar()
@@ -1023,6 +1096,38 @@ class ControleEsboco(QObject):
         self.j.desenhar()
         return novas
 
+    def _colocar_3d(self, uv):
+        q3 = self._snap3d if self._snap3d is not None else self.plano.para_3d(uv)
+        self._snap3d = None
+        if self.ini3d is None:
+            self.ini3d = np.asarray(q3, float)
+            self._ancorar()
+            self.j.desenhar()
+            return None
+        self.marco()
+        novas = []
+        if self.ferramenta == "retangulo":
+            try:
+                pares = S.retangulo(self.plano, self.ini, self.plano.para_2d(q3))
+            except ValueError:
+                return None
+            self.ini3d = None
+        else:
+            pares = [(self.ini3d, q3)]
+            self.ini3d = np.asarray(q3, float)
+        for a, b in pares:
+            k = S.adicionar_linha(self.m, a, b, S.ESBOCO_3D)
+            if k is not None:
+                novas.append(k)
+        self._ancorar()
+        if novas:
+            for q in {tuple(self.linhas[k][e]) for k in novas for e in ("a", "b")}:
+                S.ligar_ponto(self.m, q)
+            self.j.modificado = True
+            self._lista()
+        self.j.desenhar()
+        return novas
+
     def comecar_em(self, uv):
         self.ini = np.asarray(uv, float)
         self.j.desenhar()
@@ -1039,7 +1144,7 @@ class ControleEsboco(QObject):
         return self.colocar(uv)
 
     def fim_cadeia(self):
-        self.ini = None
+        self.ini = self.ini3d = None
         self.j.desenhar()
 
     def cotar(self, k: int, comprimento: float | None = None, angulo: float | None = None, ref: int | None = None):
@@ -1257,7 +1362,7 @@ class ControleEsboco(QObject):
             return
         p = self.plano
         uv, rel, enc = self.cursor
-        c3 = p.para_3d(uv)
+        c3 = self._snap3d if (self.modo3d and self._snap3d is not None) else p.para_3d(uv)
         pl.add_mesh(pv.PolyData(np.array([c3])), color=COR_SEL if enc in ("ponta", "meio", "nó", "interseção", "sobre a linha") else COR_PREVIA,
                     point_size=11, render_points_as_spheres=True, pickable=False, name="esb_cursor")
         rot = f"({uv[0]:.0f}, {uv[1]:.0f})"
@@ -1269,6 +1374,11 @@ class ControleEsboco(QObject):
                     segs = [(p.para_3d(self.ini), c3)]
                 d = np.abs(uv - self.ini)
                 rot = f"{d[0]:.0f} × {d[1]:.0f}"
+            elif self.modo3d and self.ini3d is not None:
+                segs = [(self.ini3d, c3)]
+                dd = c3 - self.ini3d
+                L = float(np.linalg.norm(dd))
+                rot = f"L = {L:.0f}  Δ = ({dd[0]:.0f}, {dd[1]:.0f}, {dd[2]:.0f})" + (f"  [{rel}]" if rel else "")
             else:
                 segs = [(p.para_3d(self.ini), c3)]
                 L = float(np.linalg.norm(uv - self.ini))
