@@ -76,6 +76,7 @@ class ArvoreEstudo(QTreeWidget):
     excluir = Signal(object)
     acao = Signal(str, object)         # ("fixacao" | "nodal" | "dist" | "novo_padrao" | "peso_proprio", chave)
     marcou = Signal()                  # padrões visíveis mudaram
+    passou = Signal(object)            # chave do item sob o mouse (None ao sair) — realça o plano na vista
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -84,10 +85,16 @@ class ArvoreEstudo(QTreeWidget):
         self.customContextMenuRequested.connect(self._menu)
         self.itemClicked.connect(lambda it, _c: self.escolheu.emit(it.data(0, Qt.UserRole)))
         self.itemDoubleClicked.connect(self._duplo)
+        self.setMouseTracking(True)
+        self.itemEntered.connect(lambda it, _c: self.passou.emit(it.data(0, Qt.UserRole)))
         self.itemChanged.connect(self._mudou)
         self.ocultos: set[str] = set()
         self._carregando = False
         self.m = None
+
+    def leaveEvent(self, ev):
+        self.passou.emit(None)
+        super().leaveEvent(ev)
 
     def _item(self, pai, texto, chave, icone=None) -> QTreeWidgetItem:
         it = QTreeWidgetItem(pai, [texto])

@@ -21,8 +21,10 @@ from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QCheckBox, QComb
                                QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QPushButton, QRadioButton,
                                QStyle, QToolButton, QVBoxLayout, QWidget)
 
+from nucleo import esboco_prop as PR
 from interface.esboco_dialogos import (COR_ESTADO, DialogoCotaSel, DialogoDeslocar, DialogoPadraoCircular,
-                                       DialogoPadraoLinear, PainelRelacoes)
+                                       DialogoPadraoLinear, PainelPropriedades, PainelRelacoes)
+from nucleo import arvore_modelo as A
 from nucleo import esboco as S
 from nucleo import esboco_cliques as C
 from nucleo import esboco_geo as G
@@ -78,6 +80,17 @@ def icone(nome: str, tam: int = 32) -> QIcon:
         p.setBrush(QColor("#ffca28"))
         p.drawPolygon(QPolygonF([QPointF(24, 3), QPointF(28, 7), QPointF(26, 9), QPointF(22, 5)]))
         ponto(12, 21)
+    elif nome == "esboco3d":                                  # três eixos + linha no espaço
+        pen(QColor("#d32f2f"), 2.0)
+        p.drawLine(QPointF(8, 24), QPointF(22, 24))
+        pen(QColor("#388e3c"), 2.0)
+        p.drawLine(QPointF(8, 24), QPointF(8, 10))
+        pen(azul, 2.0)
+        p.drawLine(QPointF(8, 24), QPointF(2, 30))
+        pen(cinza, 2.4)
+        p.drawLine(QPointF(12, 18), QPointF(28, 5))
+        ponto(12, 18)
+        ponto(28, 5)
     elif nome == "linha":
         pen(azul, 2.4)
         p.drawLine(QPointF(6, 26), QPointF(26, 6))
@@ -510,6 +523,12 @@ class PainelEsboco(QWidget):
         self.lb_ajuda.setStyleSheet("color: #9aa5ad; font-size: 8pt;")
         v.addWidget(self.lb_ajuda)
 
+        self.g_prop, gv = _grupo("Propriedades", QVBoxLayout)        # clicou numa entidade: Propriedades da linha
+        self.prop = PainelPropriedades()
+        gv.addWidget(self.prop)
+        self.g_prop.hide()
+        v.addWidget(self.g_prop)
+
         g, gl = _grupo("Plano")
         self.cb_plano = QComboBox()
         self.cb_plano.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
@@ -590,8 +609,11 @@ class PainelEsboco(QWidget):
 
         g, gl = _grupo("Encaixes")
         self.sp_grade = _spin(1, 1e5, " mm", 0, 100)
-        self.ck_grade = QCheckBox("Grade")
+        self.ck_grade = QCheckBox("Encaixar na grade")
         self.ck_grade.setChecked(True)
+        self.ck_ver_grade = QCheckBox("Mostrar grade")
+        self.ck_ver_grade.setToolTip("Liga/desliga o desenho da grade (o SOLIDWORKS mostra só a origem)")
+        self.ck_ver_grade.setChecked(False)
         self.ck_pontos = QCheckBox("Pontas, meios, nós")
         self.ck_pontos.setToolTip("Encaixar em pontas, meios, interseções, nós e sobre as linhas")
         self.ck_pontos.setChecked(True)
@@ -601,6 +623,7 @@ class PainelEsboco(QWidget):
         gl.addWidget(self.sp_grade, 0, 1)
         gl.addWidget(self.ck_pontos, 1, 0, 1, 2)
         gl.addWidget(self.ck_hv, 2, 0, 1, 2)
+        gl.addWidget(self.ck_ver_grade, 3, 0, 1, 2)
         v.addWidget(g)
 
         g, gv = _grupo("Relações e cotas", QVBoxLayout)
@@ -854,6 +877,8 @@ class ControleEsboco(QObject):
         self.sel_ext: list[str] = []  # pontos/arcos selecionados (refs "L5.a", "P3", "A2", "A2.c", "O")
         self._est = (None, None)      # (assinatura, estado) — cache do estado de definição
         self._cota_pend: list[str] = []  # Cota inteligente: entidades já clicadas
+        self.escolhendo = None        # ferramenta à espera do plano (SOLIDWORKS: Esboço → clique num plano)
+        self.plano_sob = None         # plano sob o cursor (vista ou árvore) enquanto escolhe
         self.pe = PainelEsboco()
         self.pmb = PainelMembro()
         self.area_pe, self.area_pmb = rolagem(self.pe), rolagem(self.pmb)
@@ -881,6 +906,11 @@ class ControleEsboco(QObject):
         for chave, b in self.pe.bt_acao.items():
             b.clicked.connect(lambda *_, c=chave: getattr(self, "acao_" + c)())
         self.pe.sp_grade.valueChanged.connect(lambda _: self.j.desenhar() if self.ativo else None)
+        self.pe.ck_ver_grade.toggled.connect(lambda _: self.j.desenhar() if self.ativo else None)
+        self.pe.prop.construcao.connect(lambda _: self.acao_construcao())
+        self.pe.prop.parametros.connect(self.mudar_parametros)
+        self.pe.prop.apagar_rel.connect(self._apagar_rel_prop)
+        self.pe.prop.editar_cota.connect(self.editar_cota)
         self.pmb.bt_todas.clicked.connect(lambda *_: self._membro_sel([k for k, ln in enumerate(self.linhas)
                                                                         if not ln["perfil"]]))
         self.pmb.bt_limpar.clicked.connect(lambda *_: self._membro_sel([]))
@@ -952,12 +982,92 @@ class ControleEsboco(QObject):
         self.modo3d = False
         self.plano = ps[k]
 
+    # ---- escolher o plano (SOLIDWORKS: Esboço → "selecione um plano") ---------------------------------------------
+    def iniciar(self, ferramenta: str = "linha"):
+        """Botão Esboço / ferramenta fora do esboço: pede o plano (clique num plano da vista ou da árvore). Se um
+        plano já está destacado na árvore, entra direto nele."""
+        j = self.j
+        if self.ativo:
+            self.usar(ferramenta)
+            return True
+        if not j.proj:
+            j.novo()
+        dest = getattr(j, "destaque", None)
+        if isinstance(dest, tuple) and len(dest) >= 2 and dest[0] == "plano":
+            self.entrar(plano=dest[1], ferramenta=ferramenta)
+            return True
+        if self.membro:
+            self.fechar_membro()
+        if j.pm_ativo:
+            j.fechar_pm(redesenhar=False)
+        self.escolhendo, self.plano_sob = ferramenta, None
+        j.pilha.setCurrentIndex(0)
+        if getattr(j, "cm", None) is not None:
+            j.cm.mostrar("1 Esboço")
+        j._docks["Estudo"].show()
+        j._docks["Estudo"].raise_()
+        j.canto.mostrar("plano")
+        j.log("Esboço: selecione o plano — clique num plano da vista ou na árvore (Planos XY, XZ, YZ…). "
+              "Esc cancela.")
+        j.desenhar()
+        return False
+
+    def escolher_plano(self, nome: str | None):
+        if not self.escolhendo or not nome:
+            return False
+        f = self.escolhendo
+        self.escolhendo, self.plano_sob = None, None
+        self.j.canto.mostrar(None)
+        self.entrar(plano=nome, ferramenta=f)
+        return True
+
+    def cancelar_escolha(self):
+        if not self.escolhendo:
+            return False
+        self.escolhendo, self.plano_sob = None, None
+        self.j.canto.mostrar(None)
+        self.j.log("Esboço cancelado.")
+        self.j.desenhar()
+        return True
+
+    def passar_plano(self, nome: str | None):
+        """Cursor sobre um plano (vista ou árvore): o plano fica realçado, como no SOLIDWORKS."""
+        if not self.escolhendo or nome == self.plano_sob:
+            return
+        self.plano_sob = nome
+        self.j.desenhar()
+
+    def plano_na_tela(self, x, y) -> str | None:
+        return A.plano_no_raio(self.m, *self._raio(x, y), self._planos())
+
+    def _desenhar_planos(self, pl):
+        """Planos como no SOLIDWORKS: contorno azul com alças nos cantos e o nome na borda; o sob o cursor realçado."""
+        fs = max(8, self.j._fonte() - 3)
+        for p in self._planos():
+            C4 = A.retangulo_plano(self.m, p)
+            sob = p.nome == self.plano_sob
+            cor = "#1e88e5" if sob else "#90caf9"
+            segs = np.array([(C4[i], C4[(i + 1) % 4]) for i in range(4)]).reshape(-1, 3)
+            pl.add_mesh(pv.line_segments_from_points(segs), color=cor, line_width=3 if sob else 1.5, pickable=False)
+            if sob:
+                pl.add_mesh(pv.PolyData(C4, faces=[4, 0, 1, 2, 3]), color="#bbdefb", opacity=0.25, pickable=False)
+            pl.add_mesh(pv.PolyData(C4), color=cor, point_size=8, pickable=False)        # alças
+            pl.add_point_labels(np.array([C4[3] + (C4[2] - C4[3]) * 0.04]), [p.nome], font_size=fs,
+                                text_color="#0d47a1" if sob else "#5c8fbf", shape_opacity=0.0, show_points=False,
+                                always_visible=True, pickable=False, bold=sob)
+        o = np.zeros(3)
+        pl.add_mesh(pv.PolyData(np.array([o])), color="#d32f2f", point_size=9, render_points_as_spheres=True,
+                    pickable=False)
+        pl.add_text("Esboço: selecione um plano (vista ou árvore) — Esc cancela", position="lower_left",
+                    font_size=max(8, self.j._fonte() - 4), color="#0d47a1")
+
     # ---- entrar / sair -------------------------------------------------------------------------------------------
     def entrar(self, plano: str | None = None, ferramenta: str = "linha"):
         """Editar esboço no plano dado (nome; padrão: o último usado ou XY)."""
         j = self.j
         if not j.proj:
             j.novo()
+        self.escolhendo, self.plano_sob = None, None
         if self.membro:
             self.fechar_membro()
         if j.pm_ativo:
@@ -1203,6 +1313,16 @@ class ControleEsboco(QObject):
                 if not o.get("circulo"):
                     cand += [(o["a"], "ponta", None), (o["b"], "ponta", None)]
             cand += [(o["p"], "ponta", None) for o in e["pontos"] if abs(p.distancia(o["p"])) < 1]
+            if not self.modo3d:                    # outros esboços (outros planos): pontas que tocam este plano
+                ids_pl = {ln["id"] for ln in no_pl}
+                for ln in self.linhas:
+                    if ln["id"] not in ids_pl:
+                        cand += [(ln[k], "ponta", None) for k in ("a", "b") if abs(p.distancia(ln[k])) < 1]
+                for o in e["arcos"]:
+                    if abs(p.distancia(o["c"])) >= 1 and not o.get("circulo"):
+                        cand += [(o[k], "ponta", None) for k in ("a", "b") if abs(p.distancia(o[k])) < 1]
+            if abs(p.distancia(np.zeros(3))) < 1:  # origem (coincidente com a origem, como no SOLIDWORKS)
+                cand.append((np.zeros(3), "origem", "O"))
             seg = [(p.para_2d(ln["a"]), p.para_2d(ln["b"])) for ln in no_pl[:300]]
             for i in range(len(seg)):
                 for k in range(i + 1, len(seg)):
@@ -1215,7 +1335,7 @@ class ControleEsboco(QObject):
                 cand = [c for c in cand if np.linalg.norm(np.asarray(c[0]) - ignorar) > 0.5]
                 no_pl = [ln for ln in no_pl if np.linalg.norm(ln["a"] - ignorar) > 0.5
                          and np.linalg.norm(ln["b"] - ignorar) > 0.5]
-            prio = {"ponta": 0, "meio": 1, "centro": 1, "interseção": 2, "nó": 3}
+            prio = {"origem": 0, "ponta": 0, "meio": 1, "centro": 1, "interseção": 2, "nó": 3}
             if cand:
                 T = self._tela([c[0] for c in cand])
                 d = np.linalg.norm(T - np.array([x, y]), axis=1)
@@ -1285,6 +1405,8 @@ class ControleEsboco(QObject):
         return False
 
     def clique(self, x, y):
+        if self.escolhendo:
+            return self.escolher_plano(self.plano_na_tela(x, y))
         if self.membro:
             k = self.linha_na_tela(x, y)
             if k is not None:
@@ -1640,7 +1762,42 @@ class ControleEsboco(QObject):
             tipos = []
         self.pe.rel.mostrar_possiveis(tipos, refs)
         self.pe.rel.carregar(S.esboco_do_modelo(self.m))
-        self.pe.rel.mostrar_estado(self.estado())
+        st = self.estado()
+        self.pe.rel.mostrar_estado(st)
+        ents = [r for r in refs if "." not in r and r != "O"]
+        if len(ents) == 1 and len(refs) == 1:
+            try:
+                pr = PR.propriedades(self.m, None if self.modo3d else self.plano, ents[0], st)
+            except Exception:                                       # nunca derruba a seleção
+                pr = None
+            self.pe.prop.carregar(pr)
+            self.pe.g_prop.setVisible(pr is not None)
+        else:
+            self.pe.prop.carregar(None)
+            self.pe.g_prop.hide()
+
+    def mudar_parametros(self, d: dict):
+        """Propriedades da linha: comprimento/ângulo/pontas digitados → a linha muda respeitando as relações."""
+        refs = [r for r in self.refs_sel() if r[0] == "L" and "." not in r]
+        if len(refs) != 1 or self.plano is None or self.modo3d:
+            return False
+        self.marco()
+        try:
+            PR.mudar_linha(self.m, self.plano, refs[0], **d)
+        except ValueError as ex:
+            vars(self.m).update(self.historico.pop())
+            self._painel_rel()                                   # volta os campos ao valor de antes
+            self._aviso("Propriedades", str(ex))
+            self.pe.prop.lb_info.setText(f"⚠ {ex}")
+            self.j.desenhar()
+            return False
+        self._depois_de_mudar(f"{refs[0]}: " + ", ".join(f"{k} = {v}" for k, v in d.items()))
+        return True
+
+    def _apagar_rel_prop(self, tipo: str, k: int):
+        self.marco()
+        (R.remover_relacao if tipo == "rel" else R.remover_cota)(self.m, k)
+        self._depois_de_mudar("Relação/cota apagada.")
 
     def _aviso(self, titulo, msg):
         """Mensagem sem janela modal (não trava o desenho nem os testes): vai para o log e para o painel."""
@@ -1976,23 +2133,23 @@ class ControleEsboco(QObject):
             return
         ls = self.linhas
         fs = max(8, self.j._fonte() - 4)
+        if self.escolhendo:
+            self._desenhar_planos(pl)
         p = self.plano if self.ativo else None
-        if p is not None:                                  # grade primeiro (e um pouco atrás): as linhas ficam por cima
+        if p is not None:
             u0, u1, v0, v1 = self._extensao()
             tam_pl = max(u1 - u0, v1 - v0)
             atras = -p.normal * 0.002 * tam_pl
-            g = self.pe.sp_grade.value()
-            passo = g * max(1, int(np.ceil(tam_pl / (40 * g))))
-            us = np.arange(np.floor(u0 / passo) * passo, u1 + passo / 2, passo)
-            vs = np.arange(np.floor(v0 / passo) * passo, v1 + passo / 2, passo)
-            G = [(p.para_3d((u, vs[0])), p.para_3d((u, vs[-1]))) for u in us] +                 [(p.para_3d((us[0], v)), p.para_3d((us[-1], v))) for v in vs]
-            pl.add_mesh(pv.line_segments_from_points(np.array(G).reshape(-1, 3) + atras), color="#d5dde5",
-                        line_width=1, pickable=False)
-            tam = 0.06 * tam_pl
-            pl.add_mesh(pv.line_segments_from_points(np.array([p.origem, p.para_3d((tam, 0))]) + atras),
-                        color="#d32f2f", line_width=3, pickable=False)
-            pl.add_mesh(pv.line_segments_from_points(np.array([p.origem, p.para_3d((0, tam))]) + atras),
-                        color="#388e3c", line_width=3, pickable=False)
+            if self.pe.ck_ver_grade.isChecked():           # grade só se pedida (um pouco atrás: linhas por cima)
+                g = self.pe.sp_grade.value()
+                passo = g * max(1, int(np.ceil(tam_pl / (40 * g))))
+                us = np.arange(np.floor(u0 / passo) * passo, u1 + passo / 2, passo)
+                vs = np.arange(np.floor(v0 / passo) * passo, v1 + passo / 2, passo)
+                G = [(p.para_3d((u, vs[0])), p.para_3d((u, vs[-1]))) for u in us] + \
+                    [(p.para_3d((us[0], v)), p.para_3d((us[-1], v))) for v in vs]
+                pl.add_mesh(pv.line_segments_from_points(np.array(G).reshape(-1, 3) + atras), color="#d5dde5",
+                            line_width=1, pickable=False)
+            self._desenhar_origem(pl, p, 0.035 * tam_pl)
         st = self.estado() if self.ativo else None
         esb = S.esboco_do_modelo(self.m)
         if ls:
@@ -2050,10 +2207,23 @@ class ControleEsboco(QObject):
                         render_points_as_spheres=True, pickable=False)
         self._desenhar_relacoes_cotas(pl, esb, fs, tam_pl)
         txt_est = f"  ·  {st['texto']}" if st is not None else ""
-        pl.add_text(f"Esboço — {p.nome} · {FERRAMENTAS[self.ferramenta]}{txt_est}  (eixo u: vermelho; eixo v: verde)",
+        pl.add_text(f"Esboço — {p.nome} · {FERRAMENTAS[self.ferramenta]}{txt_est}  (origem: setas vermelhas)",
                     position="lower_left", font_size=fs,
                     color=COR_ESTADO["conf"] if st is not None and st["conflitos"] else "#0d47a1")
         self._previa(pl)
+
+    def _desenhar_origem(self, pl, p, tam):
+        """Origem do esboço como no SOLIDWORKS: só duas setas vermelhas (u e v) saindo do 0,0 e um ponto."""
+        segs = []
+        for d, n in ((np.array([1.0, 0.0]), np.array([0.0, 1.0])), (np.array([0.0, 1.0]), np.array([1.0, 0.0]))):
+            ponta = d * tam
+            segs += [(p.para_3d((0.0, 0.0)), p.para_3d(ponta)),
+                     (p.para_3d(ponta), p.para_3d(ponta - d * 0.3 * tam + n * 0.15 * tam)),
+                     (p.para_3d(ponta), p.para_3d(ponta - d * 0.3 * tam - n * 0.15 * tam))]
+        pl.add_mesh(pv.line_segments_from_points(np.array(segs).reshape(-1, 3)), color="#d32f2f", line_width=2.5,
+                    pickable=False)
+        pl.add_mesh(pv.PolyData(np.array([p.para_3d((0.0, 0.0))])), color="#d32f2f", point_size=7,
+                    render_points_as_spheres=True, pickable=False)
 
     def _previa_perfil(self, pl):
         """Membro estrutural: o perfil escolhido aparece nas linhas selecionadas, já no alinhamento e rotação."""
@@ -2130,6 +2300,9 @@ class ControleEsboco(QObject):
 
     def mover(self, x, y):
         """Movimento do mouse: linha/retângulo "elástico" até o cursor, com comprimento e H/V."""
+        if self.escolhendo:
+            self.passar_plano(self.plano_na_tela(x, y))
+            return
         if self.ativo and self.arrasto:
             self.arrastar(x, y)
             return
@@ -2151,7 +2324,7 @@ class ControleEsboco(QObject):
         p = self.plano
         uv, rel, enc = self.cursor
         c3 = self._snap3d if (self.modo3d and self._snap3d is not None) else p.para_3d(uv)
-        pl.add_mesh(pv.PolyData(np.array([c3])), color=COR_SEL if enc in ("ponta", "meio", "centro", "nó", "interseção", "sobre a linha") else COR_PREVIA,
+        pl.add_mesh(pv.PolyData(np.array([c3])), color=COR_SEL if enc in ("origem", "ponta", "meio", "centro", "nó", "interseção", "sobre a linha") else COR_PREVIA,
                     point_size=11, render_points_as_spheres=True, pickable=False, name="esb_cursor")
         rot = f"({uv[0]:.0f}, {uv[1]:.0f})"
         if self.ferramenta in C.CLIQUES and self.ferramenta != "linha_centro":
@@ -2185,74 +2358,142 @@ class ControleEsboco(QObject):
                         pickable=False, name="esb_prev")
         else:
             pl.remove_actor("esb_prev")
-        if enc in ("ponta", "meio", "centro", "nó", "interseção", "sobre a linha"):
+        if enc in ("origem", "ponta", "meio", "centro", "nó", "interseção", "sobre a linha"):
             rot += f"  ⟵ {enc}"
         pl.add_point_labels(np.array([c3]), [rot], font_size=max(8, self.j._fonte() - 3), text_color="#004d40",
                             shape_color="#e0f2f1", shape_opacity=0.85, show_points=False, always_visible=True,
                             pickable=False, name="esb_rot")
 
 
-class CantoConfirmacao(QWidget):
-    """Canto de confirmação do SOLIDWORKS (canto superior direito da vista): ✓ sai mantendo, ✗ cancela."""
+class CantoConfirmacao(QObject):
+    """Canto de confirmação do SOLIDWORKS: ✓ e ✗ grandes e esmaecidos desenhados na própria vista (sem caixa nem
+    fundo), no canto superior direito; ficam fortes com o mouse em cima. Atores 2D do VTK ancorados no canto, então
+    acompanham o tamanho da janela sozinhos."""
+    TAM = 34          # px de cada ícone
+    MARGEM = 18       # px da borda
+    ESPACO = 14       # px entre os ícones
+    OPACO = 0.45      # esmaecido (sem o mouse)
 
     def __init__(self, pai, esb: ControleEsboco):
         super().__init__(pai)
         self.esb = esb
-        self.setAttribute(Qt.WA_NativeWindow)                      # fica por cima da janela nativa do VTK
-        h = QHBoxLayout(self)
-        h.setContentsMargins(10, 6, 6, 6)
-        h.setSpacing(4)
-        self.lb = QLabel()
-        self.lb.setStyleSheet("color: #263238; font-weight: 600; font-size: 10pt;")
-        h.addWidget(self.lb)
-        self.bt_ok = QToolButton()
-        self.bt_x = QToolButton()
-        from PySide6.QtCore import QSize
-        for b, nome in ((self.bt_ok, "ok"), (self.bt_x, "cancelar")):
-            b.setIcon(icone(nome, 40))
-            b.setIconSize(QSize(34, 34))
-            b.setFixedSize(QSize(44, 44))
-            b.setAutoRaise(True)
-            h.addWidget(b)
-        if pai is not None:
-            pai.installEventFilter(self)                           # acompanha o tamanho da vista
-        self.bt_ok.clicked.connect(lambda *_: self._ok())
-        self.bt_x.clicked.connect(lambda *_: self._x())
-        self.setStyleSheet("CantoConfirmacao { background: #eceff1; border: 1px solid #90a4ae; }")
-        self.setAutoFillBackground(True)
         self.modo = None
-        self.hide()
+        self.sob = None                # "ok" | "x" | None — ícone sob o mouse
+        self._atores = {}
+
+    # geometria (pixels, origem no canto superior direito da vista; y para cima como no VTK)
+    def _centros(self) -> dict:
+        t, mg, es = self.TAM, self.MARGEM, self.ESPACO
+        cx_x = -mg - t / 2
+        c = {"x": (cx_x, -mg - t / 2)}
+        if self.modo in ("esboco", "membro"):
+            c["ok"] = (cx_x - t - es, -mg - t / 2)
+        return c
+
+    def _tracos(self, nome) -> list:
+        t = self.TAM / 2
+        cx, cy = self._centros()[nome]
+        if nome == "ok":
+            P = [(-0.8, 0.05), (-0.3, -0.5), (0.85, 0.7)]
+            return [[(cx + a * t, cy + b * t) for a, b in P]]
+        return [[(cx - 0.7 * t, cy + 0.7 * t), (cx + 0.7 * t, cy - 0.7 * t)],
+                [(cx - 0.7 * t, cy - 0.7 * t), (cx + 0.7 * t, cy + 0.7 * t)]]
+
+    def dicas(self) -> dict:
+        if self.modo == "esboco":
+            return {"ok": "Sair do esboço (manter)", "x": "Descartar as alterações do esboço"}
+        if self.modo == "membro":
+            return {"ok": "OK — criar as barras", "x": "Cancelar"}
+        return {"x": "Cancelar a escolha do plano"}
 
     def mostrar(self, modo):
-        self.modo = modo
-        if modo is None:
-            self.hide()
+        self.modo, self.sob = modo, None
+        v = getattr(self.esb.j, "vista", None)
+        if v is not None:
+            if modo is None:
+                for n in ("canto_ok", "canto_x", "canto_dica"):
+                    v.remove_actor(n)
+            else:
+                self.desenhar(v)
+            v.render()
+
+    def isVisible(self) -> bool:           # compatibilidade com quem perguntava se o canto estava na tela
+        return self.modo is not None
+
+    def desenhar(self, pl):
+        """Acrescenta os ícones à vista (chamado no fim de cada desenho)."""
+        from vtkmodules.vtkRenderingCore import vtkActor2D, vtkCoordinate, vtkPolyDataMapper2D, vtkTextActor
+        if self.modo is None:
             return
-        self.lb.setText({"esboco": "Sair do esboço", "membro": "Membro estrutural"}[modo])
-        self.bt_ok.setToolTip("Sair do esboço (manter)" if modo == "esboco" else "OK — criar as barras")
-        self.bt_x.setToolTip("Descartar as alterações do esboço" if modo == "esboco" else "Cancelar")
-        self.show()
-        self.posicionar()
+        cores = {"ok": (0.26, 0.63, 0.28), "x": (0.90, 0.30, 0.30)}
+        for nome in self._centros():
+            pts, linhas = [], []
+            for tr in self._tracos(nome):
+                linhas.append([len(tr)] + list(range(len(pts), len(pts) + len(tr))))
+                pts += [(a, b, 0.0) for a, b in tr]
+            pd = pv.PolyData(np.array(pts, float), lines=np.hstack(linhas))
+            mp = vtkPolyDataMapper2D()
+            mp.SetInputData(pd)
+            at = vtkActor2D()
+            at.SetMapper(mp)
+            at.GetPositionCoordinate().SetCoordinateSystemToNormalizedViewport()
+            at.GetPositionCoordinate().SetValue(1.0, 1.0)              # ancorado no canto superior direito
+            pr = at.GetProperty()
+            pr.SetColor(*cores[nome])
+            pr.SetLineWidth(6 if nome == "ok" else 5)
+            pr.SetOpacity(1.0 if self.sob == nome else self.OPACO)
+            pl.add_actor(at, name=f"canto_{nome}", reset_camera=False, pickable=False)
+            self._atores[nome] = at
+        if self.sob is not None:
+            tx = vtkTextActor()
+            tx.SetInput(self.dicas()[self.sob])
+            tp = tx.GetTextProperty()
+            tp.SetFontSize(13)
+            tp.SetColor(0.15, 0.2, 0.22)
+            tp.SetJustificationToRight()
+            tp.SetVerticalJustificationToTop()
+            ref = vtkCoordinate()                                       # posição relativa ao canto superior direito
+            ref.SetCoordinateSystemToNormalizedViewport()
+            ref.SetValue(1.0, 1.0)
+            c = tx.GetPositionCoordinate()
+            c.SetCoordinateSystemToViewport()
+            c.SetReferenceCoordinate(ref)
+            c.SetValue(-self.MARGEM, -self.MARGEM - self.TAM - 8)
+            pl.add_actor(tx, name="canto_dica", reset_camera=False, pickable=False)
+        else:
+            pl.remove_actor("canto_dica")
 
-    def posicionar(self):
-        """Canto superior direito da vista, com folga (antes encostava na borda e parecia cortado)."""
-        pai = self.parentWidget()
-        if pai is None:
-            return
-        self.adjustSize()
-        self.resize(self.sizeHint())
-        self.move(max(0, pai.width() - self.width() - 14), 12)
-        self.raise_()
+    def icone_em(self, x, y, tamanho) -> str | None:
+        """Ícone sob o ponto (pixels do VTK, y para cima) numa vista de `tamanho` (w, h)."""
+        if self.modo is None:
+            return None
+        w, h = tamanho
+        r = self.TAM / 2 + 6
+        for nome, (cx, cy) in self._centros().items():
+            if abs(x - (w + cx)) <= r and abs(y - (h + cy)) <= r:
+                return nome
+        return None
 
-    def eventFilter(self, obj, ev):
-        from PySide6.QtCore import QEvent
-        if ev.type() in (QEvent.Resize, QEvent.Show) and self.modo is not None:
-            self.posicionar()
-        return False
+    def _tamanho(self):
+        return tuple(self.esb.j.vista.renderer.GetSize())
 
-    def showEvent(self, ev):
-        super().showEvent(ev)
-        self.posicionar()
+    def passar(self, x, y) -> bool:
+        """Mouse andou: realça o ícone sob ele. True se está sobre um ícone."""
+        nome = self.icone_em(x, y, self._tamanho())
+        if nome != self.sob:
+            self.sob = nome
+            v = self.esb.j.vista
+            self.desenhar(v)
+            v.render()
+        return nome is not None
+
+    def clicar(self, x, y) -> bool:
+        nome = self.icone_em(x, y, self._tamanho())
+        if nome == "ok":
+            self._ok()
+        elif nome == "x":
+            self._x()
+        return nome is not None
 
     def _ok(self):
         if self.modo == "esboco":
@@ -2265,3 +2506,5 @@ class CantoConfirmacao(QWidget):
             self.esb.sair(False)
         elif self.modo == "membro":
             self.esb.fechar_membro()
+        elif self.modo == "plano":
+            self.esb.cancelar_escolha()

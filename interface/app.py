@@ -301,10 +301,7 @@ class Janela(QMainWindow):
 
     def _ferr(self, chave):
         """Ferramenta de esboço: entra no esboço se preciso e já deixa a ferramenta ativa."""
-        if self.esb.ativo:
-            self.esb.usar(chave)
-        else:
-            self.esb.entrar(ferramenta=chave)
+        self.esb.iniciar(chave)                   # fora do esboço: pede o plano antes (como no SOLIDWORKS)
 
     def _acao_esboco(self, nome):
         if not self.esb.ativo:
@@ -315,15 +312,18 @@ class Janela(QMainWindow):
         """CommandManager do SOLIDWORKS: abas embaixo, na ordem do trabalho; em cada aba, da esquerda p/ a direita."""
         from interface.command_manager import CommandManager
         from interface.esboco_ui import FERRAMENTAS
+        from nucleo.esboco import ESBOCO_3D
         self._acoes_cm: dict[str, QAction] = {}
         cm = self.cm = CommandManager()
         c = self._cmd
         f = self._ferr
         # 1) ESBOÇO
         p = cm.aba("1 Esboço", "Planos e linhas: o desenho que depois vira membro estrutural")
-        self.ac_esboco = c("esboco", "Esboço", lambda: self.esb.sair(True) if self.esb.ativo else self.esb.entrar(),
+        self.ac_esboco = c("esboco", "Esboço", lambda: self.esb.sair(True) if self.esb.ativo else self.esb.iniciar(),
                            "Editar esboço: escolha o plano (ou o esboço 3D) e desenhe", "S")
-        p.grande(self.ac_esboco)
+        e3 = c("esboco3d", "Esboço 3D", lambda: self.esb.entrar(plano=ESBOCO_3D),
+               "Esboço 3D: desenha no espaço, ligando pontos de planos diferentes (Tab troca o plano seguido)")
+        p.grande(self.ac_esboco, [self.ac_esboco, e3])
         p.grande(c("plano", "Plano", lambda: (None if self.esb.ativo else self.esb.entrar(), self.esb.novo_plano()),
                    "Plano de referência novo (paralelo a XY/XZ/YZ numa cota, deslocado, por 3 nós)"))
         p.separador()
@@ -468,6 +468,8 @@ class Janela(QMainWindow):
         self.tabifyDockWidget(d_exib, d_est)
         d_est.raise_()
         self.arvore.escolheu.connect(self._arvore_escolheu)
+        self.arvore.passou.connect(lambda ch: self.esb.passar_plano(ch[1] if isinstance(ch, tuple) and len(ch) >= 2
+                                                                    and ch[0] == "plano" else None))
         self.arvore.editar.connect(self._arvore_editar)
         self.arvore.excluir.connect(self._arvore_excluir)
         self.arvore.acao.connect(self._arvore_acao)
@@ -1088,6 +1090,8 @@ class Janela(QMainWindow):
             self.esb.desenhar(pl)
         except Exception as e:  # noqa: BLE001 — esboço é só visual
             self.log(f"(esboço não desenhado: {e})")
+        if getattr(self, "canto", None) is not None:
+            self.canto.desenhar(pl)                       # ✓ ✗ do SOLIDWORKS, na própria vista (sem caixa)
         pl.add_text(cab, font_size=max(8, self._fonte() - 4), color="black", position="upper_left")
         pl.add_axes(color="black")
         if resetar_camera or self._sem_camera:
@@ -1348,7 +1352,11 @@ class Janela(QMainWindow):
         return nova
 
     def _clique_tela(self, obj, ev):
-        if self.proj and (self.esb.ativo or self.esb.membro):
+        if self.proj and self.canto.modo is not None and self.canto.clicar(*obj.GetEventPosition()):
+            if self._tag_clique is not None and hasattr(obj, "GetCommand"):
+                obj.GetCommand(self._tag_clique).SetAbortFlag(1)
+            return
+        if self.proj and (self.esb.ativo or self.esb.membro or self.esb.escolhendo):
             if self._tag_clique is not None and hasattr(obj, "GetCommand"):
                 obj.GetCommand(self._tag_clique).SetAbortFlag(1)   # no esboço o botão esquerdo não gira a vista
             x, y = obj.GetEventPosition()
@@ -1372,7 +1380,7 @@ class Janela(QMainWindow):
     def eventFilter(self, obj, ev):
         from PySide6.QtCore import QEvent
         if ev.type() == QEvent.KeyPress and getattr(self, "esb", None) is not None and \
-                (self.esb.ativo or self.esb.membro or self.pm_ativo) and \
+                (self.esb.ativo or self.esb.membro or self.pm_ativo or self.esb.escolhendo) and \
                 ev.key() in (Qt.Key_Escape, Qt.Key_Delete, Qt.Key_Return, Qt.Key_Enter):
             self.keyPressEvent(ev)                      # a vista 3D (VTK) engolia essas teclas
             return True
@@ -1387,7 +1395,13 @@ class Janela(QMainWindow):
         return super().eventFilter(obj, ev)
 
     def _mouse_moveu(self, obj, ev):
-        if self.proj and self.esb.ativo:
+        if self.proj and self.canto.modo is not None:
+            try:
+                if self.canto.passar(*obj.GetEventPosition()):
+                    return
+            except Exception:  # noqa: BLE001 — realce é só visual
+                pass
+        if self.proj and (self.esb.ativo or self.esb.escolhendo):
             try:
                 self.esb.mover(*obj.GetEventPosition())
             except Exception:  # noqa: BLE001 — prévia é só visual
@@ -1404,6 +1418,9 @@ class Janela(QMainWindow):
             self.log("Sequência de barras terminada (clique para começar outra; D sai do modo).")
 
     def keyPressEvent(self, ev):
+        if self.esb.escolhendo and ev.key() == Qt.Key_Escape:
+            self.esb.cancelar_escolha()
+            return
         if self.esb.membro:
             if ev.key() == Qt.Key_Escape:
                 self.esb.fechar_membro()
@@ -1440,7 +1457,7 @@ class Janela(QMainWindow):
         super().keyPressEvent(ev)
 
     def _clicou(self, cel):
-        if self.desenhando or self.pm_ativo or self.esb.ativo or self.esb.membro:
+        if self.desenhando or self.pm_ativo or self.esb.ativo or self.esb.membro or self.esb.escolhendo:
             return
         if cel is None or "barra" not in cel.cell_data or not cel.n_cells:
             return
@@ -1522,6 +1539,10 @@ class Janela(QMainWindow):
 
     def _arvore_escolheu(self, ch):
         if not ch or not self.proj:
+            return
+        if self.esb.escolhendo:                            # escolhendo o plano do esboço: clique no plano da árvore
+            if ch[0] in ("plano", "linha", "arco"):
+                self.esb.escolher_plano(ch[1])
             return
         self.destaque = ch
         tipo = ch[0]
@@ -1766,11 +1787,6 @@ class Janela(QMainWindow):
             off.close()
             pin = QPainter(img)
             pin.drawImage(int(r.x() * esc), int(r.y() * esc), QImage(tmp))
-            if self.canto.modo:                           # canto ✓ ✗ (janela nativa) por cima da vista
-                self.canto.adjustSize()
-                c = self.canto.grab().toImage()
-                pin.drawImage(int((r.right() - c.width() - 4) * esc), int((r.y() + 4) * esc),
-                              c.scaled(int(c.width() * esc), int(c.height() * esc)))
             pin.end()
             Path(tmp).unlink(missing_ok=True)
         img.save(arq)

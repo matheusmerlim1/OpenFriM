@@ -76,3 +76,33 @@ def texto_membro(m, chave, barras) -> str:
     if ang:
         txt += f" · {ang:g}°"
     return txt
+
+
+def retangulo_plano(m, plano: Plano, folga: float = 0.15, minimo: float = 1000.0) -> np.ndarray:
+    """4 cantos 3D do retângulo que representa o plano na vista (como os planos Top/Front/Right do SOLIDWORKS):
+    centrado na origem do plano, cobrindo o modelo e o esboço projetados nele, com folga."""
+    from .esboco import pontos_do_esboco
+    P = [plano.para_2d(q) for q in list(m.juntas.values()) + pontos_do_esboco(m)]
+    P = np.array(P + [np.zeros(2)])
+    meia = max(float(np.abs(P).max()) * (1 + folga), minimo)
+    return np.array([plano.para_3d(c) for c in ((-meia, -meia), (meia, -meia), (meia, meia), (-meia, meia))])
+
+
+def plano_no_raio(m, r0, r1, planos=None) -> str | None:
+    """Nome do plano (retângulo da vista) que o raio do cursor acerta primeiro; None se não acertar nenhum."""
+    r0, r1 = np.asarray(r0, float), np.asarray(r1, float)
+    d = r1 - r0
+    melhor = None
+    for p in (planos if planos is not None else planos_do_modelo(m)):
+        den = float(d @ p.normal)
+        if abs(den) < 1e-12:
+            continue
+        t = float((p.origem - r0) @ p.normal) / den
+        if t < 0:
+            continue
+        q2 = p.para_2d(r0 + t * d)
+        cs = np.array([p.para_2d(c) for c in retangulo_plano(m, p)])
+        lo, hi = cs.min(axis=0), cs.max(axis=0)
+        if np.all(q2 >= lo - 1e-6) and np.all(q2 <= hi + 1e-6) and (melhor is None or t < melhor[0]):
+            melhor = (t, p.nome)
+    return melhor[1] if melhor else None

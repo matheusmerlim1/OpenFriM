@@ -1,6 +1,6 @@
 """Interface como o SOLIDWORKS (pedido de 09/dez): CommandManager com abas na ordem do trabalho (Esboço → Perfil →
 Fixações e cargas → Análise e ajustes), árvore do modelo (planos com as linhas do esboço, membros estruturais com
-perfil/alinhamento — clique realça, duplo clique edita), alinhamento do perfil e canto ✓ ✗ sem ficar cortado."""
+perfil/alinhamento — clique realça, duplo clique edita), alinhamento do perfil e canto ✓ ✗ sem caixa (ícones na vista)."""
 import os
 
 import numpy as np
@@ -56,26 +56,45 @@ def test_command_manager_abas_na_ordem_do_trabalho(j):
     atalhos = {a.shortcut().toString() for a in j.actions()}
     assert {"S", "L", "R", "D", "T", "M", "F5", "F6"} <= atalhos
     j.cm.mostrar("4 Análise e ajustes")
-    j._acoes_cm["Linha de centro"].trigger()                                   # clicou na ferramenta: entra no esboço
-    assert j.esb.ativo and j.esb.ferramenta == "linha_centro" and j.cm.atual() == "1 Esboço"
+    j._acoes_cm["Linha de centro"].trigger()                                   # clicou na ferramenta: pede o plano
+    assert not j.esb.ativo and j.esb.escolhendo == "linha_centro" and j.cm.atual() == "1 Esboço"
+    j.arvore.escolheu.emit(("plano", XZ))                                       # clicou no plano da árvore: entra
+    assert j.esb.ativo and j.esb.ferramenta == "linha_centro" and j.esb.plano.nome == XZ
     j.esb.sair(True)
     j._acoes_cm["Membro estrutural"].trigger()
     assert j.esb.membro and j.cm.atual() == "2 Perfil"
 
 
-def test_canto_confirmacao_nao_fica_cortado(j):
-    j.show()
-    QtWidgets.QApplication.processEvents()
+def _atores_canto(j):
+    return {n for n in ("canto_ok", "canto_x", "canto_dica") if n in j.vista.renderer.actors}
+
+
+def test_canto_confirmacao_sem_caixa_desenhado_na_vista(j):
+    """Regressão (09/dez): o ✓ ✗ era um QWidget nativo sobre o VTK → caixa preta. Agora são ícones 2D da própria vista,
+    esmaecidos e sem fundo, ancorados no canto superior direito; com o mouse em cima ficam fortes e clicáveis."""
+    from interface.esboco_ui import CantoConfirmacao
+    c = j.canto
+    assert not isinstance(c, QtWidgets.QWidget)                                # nada de janela por cima da vista
     j.esb.entrar(plano=XZ)
-    QtWidgets.QApplication.processEvents()
-    c, pai = j.canto, j.canto.parentWidget()
-    assert c.isVisible() and c.y() >= 10 and c.x() + c.width() <= pai.width() - 10
-    assert c.width() >= c.sizeHint().width() and c.height() >= c.sizeHint().height()
-    pai.resize(pai.width() - 200, pai.height())                                # acompanha o tamanho da vista
-    QtWidgets.QApplication.processEvents()
-    assert c.x() + c.width() <= pai.width() - 10
-    j.esb.sair(True)
-    assert not c.isVisible()
+    assert c.modo == "esboco" and _atores_canto(j) == {"canto_ok", "canto_x"}
+    at = j.vista.renderer.actors["canto_x"]
+    assert at.GetProperty().GetOpacity() == pytest.approx(CantoConfirmacao.OPACO)
+    pos = at.GetPositionCoordinate()
+    assert pos.GetCoordinateSystemAsString() == "Normalized Viewport" and pos.GetValue()[:2] == (1.0, 1.0)
+    for tam in ((1000, 700), (600, 400)):                                      # acompanha o tamanho da vista
+        w, h = tam
+        assert c.icone_em(w - c.MARGEM - c.TAM / 2, h - c.MARGEM - c.TAM / 2, tam) == "x"
+        xo = w - c.MARGEM - c.TAM - c.ESPACO - c.TAM / 2
+        assert c.icone_em(xo, h - c.MARGEM - c.TAM / 2, tam) == "ok"
+        assert c.icone_em(w / 2, h / 2, tam) is None
+    w, h = j.vista.renderer.GetSize()
+    assert c.passar(w - c.MARGEM - c.TAM / 2, h - c.MARGEM - c.TAM / 2)         # hover: forte e com dica
+    assert j.vista.renderer.actors["canto_x"].GetProperty().GetOpacity() == 1.0 and "canto_dica" in _atores_canto(j)
+    j.desenhar()                                                               # redesenho mantém os ícones
+    assert {"canto_ok", "canto_x"} <= _atores_canto(j)
+    xo = w - c.MARGEM - c.TAM - c.ESPACO - c.TAM / 2
+    assert c.clicar(xo, h - c.MARGEM - c.TAM / 2)                              # ✓ sai do esboço
+    assert not j.esb.ativo and c.modo is None and not _atores_canto(j)
 
 
 def test_arvore_mostra_planos_com_as_linhas_e_edita_no_duplo_clique(j):

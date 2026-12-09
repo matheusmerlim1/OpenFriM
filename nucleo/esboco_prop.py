@@ -1,0 +1,110 @@
+"""Propriedades de uma entidade do esboço (como o PropertyManager "Propriedades da linha" do SOLIDWORKS): relações
+existentes, estado de definição (preta = totalmente definida), opções e parâmetros (comprimento, ângulo, pontas;
+raio e centro do arco; coordenadas do ponto). Os parâmetros podem ser mudados: a ponta anda respeitando as relações
+(esboco_rel.arrastar) — se a entidade já está totalmente definida, só as cotas mudam a geometria."""
+from __future__ import annotations
+
+import numpy as np
+
+from . import esboco_rel as R
+from .esboco import Plano, esboco_do_modelo
+
+ESTADO_TXT = {"sub": "Subdefinida", "def": "Totalmente definida", "conf": "Superdefinida (conflito)"}
+
+
+def _base(ref: str) -> str:
+    return ref.split(".")[0]
+
+
+def relacoes_de(m, ref: str) -> list[tuple[str, int, str]]:
+    """[('rel'|'cota', índice, texto)] das relações e cotas que envolvem a entidade (ou as pontas dela)."""
+    e = R.garantir(esboco_do_modelo(m))
+    b = _base(ref)
+    out = []
+    for k, r in enumerate(e["relacoes"]):
+        if any(_base(x) == b for x in r["refs"]):
+            out.append(("rel", k, f"{R.GLIFO.get(r['tipo'], '?')}  {R.descricao(r)}"))
+    for k, c in enumerate(e["cotas"]):
+        if any(_base(x) == b for x in c["refs"]):
+            out.append(("cota", k, f"⟷  {R.descricao_cota(c)}"))
+    return out
+
+
+def estado_de(m, ref: str, st: dict | None = None) -> str | None:
+    """'sub' | 'def' | 'conf' da entidade (None se o esboço está vazio)."""
+    e = esboco_do_modelo(m)
+    if st is None:
+        if not (e["linhas"] or e["arcos"] or e["pontos"]):
+            return None
+        st = R.estado(m)
+    k, i, _ = R.separar(_base(ref))
+    lista = {"L": "linhas", "A": "arcos", "P": "pontos"}.get(k)
+    if lista is None:
+        return "def"                                                   # origem
+    idx = next((n for n, o in enumerate(e[lista]) if o["id"] == i), None)
+    return None if idx is None else st[lista].get(idx, "sub")
+
+
+def angulo_no_plano(plano: Plano, a, b) -> float:
+    """Ângulo da linha a→b com o eixo u do plano, em graus (0–360)."""
+    d = plano.para_2d(np.asarray(b, float)) - plano.para_2d(np.asarray(a, float))
+    return float(np.degrees(np.arctan2(d[1], d[0]))) % 360.0
+
+
+def propriedades(m, plano: Plano | None, ref: str, st: dict | None = None) -> dict | None:
+    """Dicionário com tudo o que o painel mostra da entidade `ref` ("L5", "A2", "P3")."""
+    e = esboco_do_modelo(m)
+    o = R.entidade(e, _base(ref))
+    if o is None:
+        return None
+    k = _base(ref)[0]
+    out = {"ref": _base(ref), "relacoes": relacoes_de(m, ref), "estado": estado_de(m, ref, st)}
+    out["estado_txt"] = ESTADO_TXT.get(out["estado"], "—")
+    para2 = (lambda q: plano.para_2d(np.asarray(q, float))) if plano is not None else (lambda q: np.asarray(q)[:2])
+    if k == "L":
+        a, b = np.asarray(o["a"], float), np.asarray(o["b"], float)
+        out.update(tipo="linha", titulo="Propriedades da linha", comprimento=float(np.linalg.norm(b - a)),
+                   angulo=angulo_no_plano(plano, a, b) if plano is not None else None,
+                   a=para2(a), b=para2(b), a3=a, b3=b, construcao=bool(o.get("construcao")),
+                   centro=bool(o.get("centro")), perfil=o.get("perfil") or "", plano=o.get("plano") or "")
+    elif k == "A":
+        out.update(tipo="arco", titulo="Propriedades do círculo" if o.get("circulo") else "Propriedades do arco",
+                   raio=R.raio(o), c=para2(o["c"]), a=para2(o["a"]), b=para2(o["b"]),
+                   circulo=bool(o.get("circulo")), construcao=bool(o.get("construcao")),
+                   perfil=o.get("perfil") or "", plano=o.get("plano") or "")
+    else:
+        out.update(tipo="ponto", titulo="Propriedades do ponto", p=para2(o["p"]), plano=o.get("plano") or "")
+    return out
+
+
+def mudar_linha(m, plano: Plano, ref: str, comprimento: float | None = None, angulo: float | None = None,
+                a=None, b=None) -> dict:
+    """Muda comprimento/ângulo (a ponta b anda; a fica) ou as pontas (uv) de uma linha, respeitando as relações.
+    ValueError se as relações/cotas não deixam."""
+    e = esboco_do_modelo(m)
+    o = R.entidade(e, _base(ref))
+    if o is None:
+        raise ValueError(f"{ref} não existe")
+    if o.get("perfil"):
+        raise ValueError(f"{ref} já é membro ({o['perfil']}): mude a barra, não a linha")
+    A2, B2 = plano.para_2d(o["a"]), plano.para_2d(o["b"])
+    feitos = 0
+    if a is not None and np.linalg.norm(np.asarray(a, float) - A2) > 1e-6:
+        R.arrastar(m, o["a"].copy(), plano.para_3d(np.asarray(a, float)))
+        feitos += 1
+        o = R.entidade(esboco_do_modelo(m), _base(ref))
+        A2, B2 = plano.para_2d(o["a"]), plano.para_2d(o["b"])
+    if b is not None:
+        B_novo = np.asarray(b, float)
+    elif comprimento is not None or angulo is not None:
+        L = float(np.linalg.norm(B2 - A2)) if comprimento is None else float(comprimento)
+        if L <= 0.5:
+            raise ValueError("comprimento tem de ser positivo")
+        t = np.radians(angulo) if angulo is not None else np.arctan2(*(B2 - A2)[::-1])
+        B_novo = A2 + L * np.array([np.cos(t), np.sin(t)])
+    else:
+        B_novo = B2
+    if np.linalg.norm(B_novo - B2) > 1e-6:
+        R.arrastar(m, o["b"].copy(), plano.para_3d(B_novo))
+        feitos += 1
+    return {"mudou": feitos}
