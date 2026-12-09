@@ -216,7 +216,7 @@ class Janela(QMainWindow):
     def _menus(self):
         mb = self.menuBar()
         m = mb.addMenu("&Arquivo")
-        self._acao(m, "Novo modelo", self.novo, "Ctrl+N")
+        self._acao(m, "Novo modelo…", self.novo_assistente, "Ctrl+N")
         self._acao(m, "Abrir modelo (.$2k, .s2k ou .sdb do SAP2000)…", self._pedir_arquivo, "Ctrl+O")
         self._acao(m, "Importar linhas IGES (SOLIDWORKS)…", self.importar_iges, "Ctrl+I")
         self._acao(m, "Importar peça soldada do SOLIDWORKS (.sldprt)…", self.importar_sw, "Ctrl+Shift+I")
@@ -308,7 +308,7 @@ class Janela(QMainWindow):
         ta = QToolBar("Arquivo")
         ta.setObjectName("arquivo")
         self.addToolBar(ta)
-        for nome, func, ic in [("Novo", self.novo, QStyle.SP_FileIcon), ("Abrir", self._pedir_arquivo,
+        for nome, func, ic in [("Novo", self.novo_assistente, QStyle.SP_FileIcon), ("Abrir", self._pedir_arquivo,
                                 QStyle.SP_DialogOpenButton), ("Salvar", self.salvar, QStyle.SP_DialogSaveButton),
                                ("Importar IGES", self.importar_iges, QStyle.SP_ArrowDown),
                                ("Importar SOLIDWORKS", self.importar_sw, QStyle.SP_ArrowDown)]:
@@ -682,12 +682,37 @@ class Janela(QMainWindow):
             return self.salvar() is not None
         return r == QMessageBox.Discard
 
-    def novo(self):
+    def novo(self, modelo: str = "branco", valores: dict | None = None):
+        """Modelo novo em branco ou pronto (nucleo/modelos_prontos: viga, treliça, pórtico, prédio, galpão)."""
         if not self._descartar_ok():
             return
-        self._carregar(Projeto.novo())
-        self.editor.abas.setCurrentIndex(2)                # começa pelas seções
-        self.log("Modelo novo: defina seções, depois barras (por coordenadas), apoios, cargas e combinações.")
+        from nucleo import modelos_prontos as MP
+        m = MP.gerar(modelo, valores)
+        if m is None:
+            self._carregar(Projeto.novo())
+            self.editor.abas.setCurrentIndex(2)                # começa pelas seções
+            self.log("Modelo novo: defina seções, depois barras (por coordenadas), apoios, cargas e combinações.")
+            return
+        base = Projeto.novo()
+        self._carregar(Projeto(base.arquivo, base.pasta_trabalho, m))
+        self.modificado = True
+        self._titulo()
+        self.log(f"Modelo pronto — {MP.POR_CHAVE[modelo].nome}: {len(m.juntas)} nós, {len(m.barras)} barras, "
+                 f"{len(m.restricoes)} apoios, padrões {', '.join(m.padroes)} e combinação COMB1. Rode a análise (F5) "
+                 "ou ajuste o que quiser.")
+
+    def novo_assistente(self):
+        """Arquivo › Novo (Ctrl+N): escolher em branco ou um modelo pronto, como o New Model do SAP2000."""
+        from interface.novo_modelo_ui import DialogoNovo
+        if not self._descartar_ok():
+            return
+        d = DialogoNovo(self, self.cfg.value("novo/ultimo", "branco") or "branco")
+        if d.exec() != QDialog.Accepted:
+            return
+        chave = d.modelo().chave
+        self.cfg.setValue("novo/ultimo", chave)
+        self.modificado = False                                # já confirmou o descarte acima
+        self.novo(chave, d.valores())
 
     def _pedir_arquivo(self):
         if not self._descartar_ok():
