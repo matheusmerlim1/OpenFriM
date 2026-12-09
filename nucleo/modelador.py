@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .conversor_sap import DIRECOES, MODS, CargaBarra, CargaPonto, ModeloSAP, Padrao
+from .conversor_sap import DIRECOES, GDL, LINK_NULO, MODS, CargaBarra, CargaPonto, ModeloSAP, Padrao
 
 FORMAS = {"I": "I/Wide Flange", "C": "Channel", "Pipe": "Pipe"}
 REL_I = ("PI", "V2I", "V3I", "TI", "M2I", "M3I")
@@ -145,12 +145,111 @@ def remover_barra(m: ModeloSAP, f: int):
 def remover_no(m: ModeloSAP, j: int):
     for f in [f for f, b in m.barras.items() if j in (b["i"], b["j"])]:
         remover_barra(m, f)
+    for k in [k for k, lk in m.links.items() if j in (lk["i"], lk["j"])]:
+        remover_link(m, k)
     m.juntas.pop(j)
     m.rotulos.get("juntas", {}).pop(j, None)
     m.restricoes.pop(j, None)
     for p in m.padroes.values():
         p.nos = [(k, F) for k, F in p.nos if k != j]
         p.recalques = [(k, U) for k, U in p.recalques if k != j]
+
+
+# ---------------------------------------------------------------- links (ligam dois nós sem barra, como no SAP2000)
+
+TIPOS_LINK = {"Rígido": [True] * 6,                                       # peça presa: transmite forças e momentos
+              "Rotulado": [True, True, True, True, None, None]}           # transmite forças e torção; gira livre (R2, R3)
+NOMES_PROP_LINK = {"Rígido": "LINK_RIGIDO", "Rotulado": "LINK_ROTULADO"}
+
+
+def tipo_link(gdl) -> str:
+    """Nome do tipo (Rígido / Rotulado) ou "Personalizado"."""
+    g = [True if v is True else v for v in gdl]
+    for nome, ref in TIPOS_LINK.items():
+        if g == ref:
+            return nome
+    return "Personalizado"
+
+
+def definir_prop_link(m: ModeloSAP, nome: str, gdl, tipo: str = "Linear") -> str:
+    """Cria/altera a propriedade de link. gdl = 6 valores (U1 U2 U3 R1 R2 R3): True = fixo, número > 0 = rigidez
+    (N/mm, N·mm/rad), None = livre."""
+    nome = str(nome).strip()
+    if not nome or any(c in nome for c in " \"'"):
+        raise ValueError("nome da propriedade de link vazio ou com espaço/aspas")
+    gdl = list(gdl)
+    if len(gdl) != 6:
+        raise ValueError("a propriedade de link precisa dos 6 graus de liberdade (U1 U2 U3 R1 R2 R3)")
+    out = []
+    for v in gdl:
+        if v is True or v is None:
+            out.append(v)
+        elif v is False:
+            out.append(None)
+        else:
+            k = float(v)
+            if not k > 0:
+                raise ValueError("rigidez de link tem de ser positiva")
+            out.append(k)
+    if not any(v is not None for v in out):
+        raise ValueError("link sem nenhum grau de liberdade ligado não transmite nada")
+    if tipo not in ("Linear", "Gap"):
+        raise ValueError(f"tipo de link '{tipo}' não suportado")
+    m.props_link[nome] = {**m.props_link.get(nome, {}), "tipo": tipo, "gdl": out}
+    return nome
+
+
+def prop_link_para(m: ModeloSAP, gdl) -> str:
+    """Propriedade existente com esses GDL (Linear) ou uma nova (LINK_RIGIDO, LINK_ROTULADO, LINK1, LINK2…)."""
+    g = [None if v is False else v for v in gdl]
+    for nome, pr in m.props_link.items():
+        if pr.get("tipo", "Linear") == "Linear" and list(pr["gdl"]) == g:
+            return nome
+    nome = NOMES_PROP_LINK.get(tipo_link(g))
+    k = 1
+    while nome is None or nome in m.props_link:
+        nome, k = f"LINK{k}", k + 1
+    return definir_prop_link(m, nome, g)
+
+
+def adicionar_link(m: ModeloSAP, i: int, j: int, prop: str, ang: float = 0.0) -> int:
+    """Link entre os nós i e j (podem estar no mesmo lugar). Devolve o nº; o par já ligado não ganha outro."""
+    if i == j:
+        raise ValueError("o link liga dois nós diferentes")
+    if i not in m.juntas or j not in m.juntas:
+        raise ValueError("nó do link não existe")
+    if prop not in m.props_link:
+        raise ValueError(f"propriedade de link '{prop}' não definida")
+    for k, lk in m.links.items():
+        if {lk["i"], lk["j"]} == {i, j}:
+            lk["prop"], lk["ang"] = prop, float(ang)
+            return k
+    k = _proximo(m.links)
+    m.links[k] = {"i": int(i), "j": int(j), "prop": prop, "ang": float(ang)}
+    return k
+
+
+def ligar_nos(m: ModeloSAP, nos, prop: str, modo: str = "pares") -> list[int]:
+    """Links entre os nós escolhidos: "pares" = 1º–2º, 3º–4º…; "ao primeiro" = todos ao 1º nó (peça presa a um ponto)."""
+    nos = list(dict.fromkeys(nos))
+    if len(nos) < 2:
+        raise ValueError("escolha pelo menos dois nós")
+    if modo == "pares":
+        if len(nos) % 2:
+            raise ValueError("em pares: número par de nós (1º com 2º, 3º com 4º…)")
+        pares = list(zip(nos[0::2], nos[1::2]))
+    else:
+        pares = [(nos[0], n) for n in nos[1:]]
+    return [adicionar_link(m, a, b, prop) for a, b in pares]
+
+
+def remover_link(m: ModeloSAP, k: int):
+    m.links.pop(k, None)
+    m.rotulos.get("links", {}).pop(k, None)
+
+
+def nos_com_link(m: ModeloSAP) -> set:
+    return {lk[c] for lk in m.links.values() for c in ("i", "j")}
 
 
 def definir_apoio(m: ModeloSAP, j: int, restricao: tuple):
@@ -481,10 +580,15 @@ def validar(m: ModeloSAP) -> list[str]:
         if "Fy" not in m.materiais[nm]:
             err.append(f"material {nm}: sem Fy")
     usados = set(m.barras)
-    ligados = {b[k] for b in m.barras.values() for k in ("i", "j")}
+    ligados = {b[k] for b in m.barras.values() for k in ("i", "j")} | nos_com_link(m)
     for j in m.restricoes:
         if j not in ligados:
             err.append(f"apoio no nó {j}, que não tem barra")
+    for k, lk in m.links.items():
+        if lk["i"] not in m.juntas or lk["j"] not in m.juntas:
+            err.append(f"link {m.nome_link(k)}: nó inexistente")
+        if lk.get("prop") not in m.props_link:
+            err.append(f"link {m.nome_link(k)}: propriedade '{lk.get('prop')}' não definida")
     for p in m.padroes.values():
         for j, _ in p.nos:
             if j not in m.juntas:
@@ -632,6 +736,8 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path) -> Path:
     tab("FRAME PROPERTY MODIFIERS",
         [_linha(Frame=F(f), **{k: b["mod"].get(k, 1.0) for k in MODS}) for f, b in sorted(m.barras.items())
          if b.get("mod")])
+    for nome, linhas in tabelas_link(m):
+        tab(nome, linhas)
     tab("GROUPS 1 - DEFINITIONS", [_linha(GroupName=g, Selection=True) for g in m.grupos])
     tab("GROUPS 2 - ASSIGNMENTS", [_linha(GroupName=g, ObjectType="Frame", ObjectLabel=F(f))
                                    for g, fs in m.grupos.items() for f in fs if f in m.barras])
@@ -713,6 +819,41 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path) -> Path:
     caminho.write_text("\n".join(txt) + "\n", encoding="utf-8")
     m.arquivo = str(caminho)
     return caminho
+
+
+def tabelas_link(m: ModeloSAP) -> list[tuple[str, list[str]]]:
+    """Tabelas do SAP2000 dos links (N, mm): conectividade, propriedades (01 GENERAL, 02 LINEAR, 05 GAP), atribuição
+    e eixos locais."""
+    if not m.links:
+        return []
+    L, J = m.nome_link, m.nome_junta
+    usadas = [p for p in m.props_link if any(lk["prop"] == p for lk in m.links.values())]
+    lin, gap = [], []
+    for p in usadas:
+        pr = m.props_link[p]
+        for k, v in enumerate(pr["gdl"]):
+            if v is None:
+                continue                                   # GDL inativo (livre): sem linha, como no SAP2000
+            kk = 0.0 if v is True else float(v)
+            rig = {"TransKE": kk, "TransCE": 0.0} if k < 3 else {"RotKE": kk, "RotCE": 0.0}
+            if pr.get("tipo") == "Gap" and v is not True:
+                gap.append(_linha(Link=p, DOF=GDL[k], Fixed=False, NonLinear=True, TransKE=kk, TransCE=0.0, TransK=kk,
+                                  TransOpen=float((pr.get("abertura") or [0.0] * 6)[k])))
+            else:
+                lin.append(_linha(Link=p, DOF=GDL[k], Fixed=v is True, **({} if v is True else rig)))
+    return [
+        ("CONNECTIVITY - LINK", [_linha(Link=L(k), JointI=J(lk["i"]), JointJ=J(lk["j"]))
+                                 for k, lk in sorted(m.links.items())]),
+        ("LINK PROPERTY DEFINITIONS 01 - GENERAL",
+         [_linha(Link=p, LinkType=m.props_link[p].get("tipo", "Linear"), Mass=0.0, Weight=0.0, RotInert1=0.0,
+                 RotInert2=0.0, RotInert3=0.0, DefLength=1.0, DefArea=1.0) for p in usadas]),
+        ("LINK PROPERTY DEFINITIONS 02 - LINEAR", lin),
+        ("LINK PROPERTY DEFINITIONS 05 - GAP", gap),
+        ("LINK PROPERTY ASSIGNMENTS", [_linha(Link=L(k), LinkProp=lk["prop"], LinkFDProp="None")
+                                       for k, lk in sorted(m.links.items())]),
+        ("LINK LOCAL AXES ASSIGNMENTS 1 - TYPICAL", [_linha(Link=L(k), Angle=float(lk["ang"]), AdvanceAxes=False)
+                                                     for k, lk in sorted(m.links.items()) if lk.get("ang")]),
+    ]
 
 
 def _componentes(v) -> list[tuple[str, float]]:

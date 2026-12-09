@@ -119,6 +119,24 @@ def dados_barra(mod: Modelo, b: Barra):
     return k, f, T, L
 
 
+def _vinculos(mod: Modelo, K: np.ndarray, fator: float = 1e5) -> None:
+    """GDL iguais entre dois nós (link de comprimento nulo) por penalidade: mola de rigidez fator × o maior termo da
+    diagonal DESSE GDL nos dois nós (erro relativo ~1/fator). Com o maior termo da matriz toda (rotação, ~1e10) a
+    translação ficava mal condicionada: 0,07 % de carga perdida no teste dos balanços rotulados (09/dez)."""
+    if not getattr(mod, "vinculos", None):
+        return
+    d = np.abs(np.diag(K)).copy()
+    for a, b, gdl in mod.vinculos:
+        for g, v in enumerate(gdl):
+            if v:
+                ia, ib = 6 * (a - 1) + g, 6 * (b - 1) + g
+                kp = fator * max(d[ia], d[ib], 1.0)
+                K[ia, ia] += kp
+                K[ib, ib] += kp
+                K[ia, ib] -= kp
+                K[ib, ia] -= kp
+
+
 def resolver_1a_ordem(mod: Modelo, tipo: str = "1a-elastica") -> Resultados:
     n = len(mod.nos)
     ndof = 6 * n
@@ -131,6 +149,7 @@ def resolver_1a_ordem(mod: Modelo, tipo: str = "1a-elastica") -> Resultados:
         K[np.ix_(dofs, dofs)] += T.T @ k @ T
         F[dofs] -= T.T @ f
         cache.append((k, f, T, dofs))
+    _vinculos(mod, K)
     restr = np.array([r for no in mod.nos for r in no.restricao])
     if (all(no.z == 0 for no in mod.nos) and not any(no.carga[g] or no.recalque[g] for no in mod.nos for g in (2, 3, 4))
             and all(abs(np.sin(2 * b.beta)) < 1e-9 for b in mod.barras)):   # eixo principal fora do plano (cantoneira): 3D
@@ -195,6 +214,7 @@ def _montar(mod: Modelo, forcas_normais: np.ndarray | None):
             kg, _ = _condensa(kg, np.zeros(12), _liberados(b))
             KG[np.ix_(dofs, dofs)] += T.T @ kg @ T
         cache.append((k, kg, f, T, dofs))
+    _vinculos(mod, K)
     return K, KG, F, cache
 
 

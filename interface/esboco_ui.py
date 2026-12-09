@@ -45,6 +45,7 @@ ACOES = {"construcao": "Geometria de construção (liga/desliga nas selecionadas
          "padrao_circular": "Padrão circular…", "converter": "Converter entidades (linhas/barras de outro plano → "
                                                              "projetadas neste)"}
 LINHA_TIPO = ("linha", "linha_centro")            # ferramentas de linha encadeada
+COR_LINK = "#8e24aa"                              # links (nós presos sem barra): roxo, tracejado
 
 
 # ---- ícones desenhados (no estilo dos ícones do SOLIDWORKS: traço simples, ponto nas extremidades) --------------
@@ -284,6 +285,14 @@ def _icone_extra(nome, p, pen, ponto, azul, cinza, laranja):
         pen(QColor("#2e7d32"), 1.4)
         for x in (6, 12, 18, 24):
             p.drawLine(QPointF(x, 30), QPointF(x + 4, 27))
+    elif nome == "link":                                      # duas peças soltas presas por um link tracejado
+        pen(cinza, 2.4)
+        p.drawLine(QPointF(3, 25), QPointF(14, 25))
+        p.drawLine(QPointF(18, 7), QPointF(29, 7))
+        pen(QColor(COR_LINK), 2.2, Qt.DashLine)
+        p.drawLine(QPointF(13, 24), QPointF(19, 8))
+        ponto(13, 24, QColor(COR_LINK))
+        ponto(19, 8, QColor(COR_LINK))
     elif nome in ("forca", "gravidade"):
         cor = QColor("#c62828") if nome == "forca" else QColor("#6a1b9a")
         pen(cor, 2.4)

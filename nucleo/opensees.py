@@ -148,6 +148,8 @@ def tcl(mod: Modelo, analise: str, saida: Path, secoes_sap: dict | None = None, 
         else:
             o.append(f"element elasticBeamColumn {b.id} {b.ni} {b.nj} {_num(s.A)} {_num(m.E)} {_num(m.G)} {_num(s.J)} "
                      f"{_num(s.Iyy)} {_num(s.Izz)} {b.id}")
+    for a, c, gdl in getattr(mod, "vinculos", []):         # link de comprimento nulo: GDL iguais
+        o.append(f"equalDOF {a} {c} " + " ".join(str(g + 1) for g, v in enumerate(gdl) if v))
     o += ["timeSeries Linear 1", "pattern Plain 1 1 {"]
     for n in mod.nos:
         if any(n.carga):
@@ -176,8 +178,9 @@ def tcl(mod: Modelo, analise: str, saida: Path, secoes_sap: dict | None = None, 
           '  foreach e $ELS { puts $F "E $e [eleResponse $e localForce]" }',
           '  foreach e $FIB { puts $F "P $e [eleResponse $e plasticDeformation]" }',
           "}",
-          "system UmfPack", "numberer RCM", "constraints " + ("Transformation" if any(r and v for n in mod.nos
-                                                   for r, v in zip(n.restricao, n.recalque)) else "Plain"),
+          "system UmfPack", "numberer RCM", "constraints " + ("Transformation" if getattr(mod, "vinculos", None) or any(
+                                                   r and v for n in mod.nos for r, v in zip(n.restricao, n.recalque))
+                                                   else "Plain"),
           "test NormDispIncr 1.0e-8 50"]
     inc, nmax, rmax = passos
     if analise == "1a":

@@ -41,6 +41,17 @@ def nome_apoio(r) -> str:
     return "Restrito: " + " ".join(g for g, x in zip(GDL, r) if x)
 
 
+def texto_link(m, k) -> str:
+    """Rígido — nós 29–30 (163 mm)."""
+    lk = m.links[k]
+    gdl = m.props_link.get(lk["prop"], {}).get("gdl", [True] * 6)
+    L = float(np.linalg.norm(m.juntas[lk["j"]] - m.juntas[lk["i"]])) if lk["i"] in m.juntas and lk["j"] in m.juntas else 0
+    tipo = M.tipo_link(gdl)
+    tipo = f"{tipo} ({lk['prop']})" if tipo == "Personalizado" else tipo
+    gap = " gap" if m.props_link.get(lk["prop"], {}).get("tipo") == "Gap" else ""
+    return f"{tipo}{gap} — nós {m.nome_junta(lk['i'])}–{m.nome_junta(lk['j'])} " +         (f"({L:.0f} mm)" if L >= 0.5 else "(mesmo lugar)")
+
+
 def texto_nodal(j, F) -> str:
     f = ", ".join(f"{e} = {fmt(v / 1e3)}" for e, v in zip(("Fx", "Fy", "Fz"), F[:3]) if abs(v) > 1e-9)
     mo = ", ".join(f"{e} = {fmt(v / 1e6)}" for e, v in zip(("Mx", "My", "Mz"), F[3:]) if abs(v) > 1e-9)
@@ -156,6 +167,12 @@ class ArvoreEstudo(QTreeWidget):
         for j, r in sorted(m.restricoes.items()):
             if any(r):
                 self._item(fix, f"{nome_apoio(r)} — nó {j}", ("fixacao", j))
+        if m.links:
+            lks = self._item(self, f"Links — {len(m.links)}", ("grupo_links",))
+            lks.setIcon(0, icone("link", 16))
+            for k, lk in sorted(m.links.items()):
+                lks_i = self._item(lks, texto_link(m, k), ("link", k))
+                lks_i.setToolTip(0, "Duplo clique: editar o link (tipo, nós). Botão direito: excluir.")
         cargas = self._item(self, f"Cargas externas — {len(m.padroes)} padrão(ões)", ("grupo_cargas",), S.SP_DirIcon)
         for p, pad in m.padroes.items():
             npt = f", {len(pad.pontos)} pontual(is)" if pad.pontos else ""
@@ -214,7 +231,7 @@ class ArvoreEstudo(QTreeWidget):
 
     def _duplo(self, it, _c):
         ch = it.data(0, Qt.UserRole)
-        if ch and ch[0] in ("fixacao", "nodal", "dist", "peso_proprio", "plano", "linha", "arco", "membro",
+        if ch and ch[0] in ("fixacao", "link", "nodal", "dist", "peso_proprio", "plano", "linha", "arco", "membro",
                             "material", "grupo_pecas", "secao"):
             self.editar.emit(ch)
 
@@ -222,7 +239,7 @@ class ArvoreEstudo(QTreeWidget):
         it = self.itemAt(pos)
         ch = it.data(0, Qt.UserRole) if it else ("grupo_cargas",)
         mn = QMenu(self)
-        p = ch[1] if len(ch) > 1 and ch[0] not in ("fixacao", "secao", "combo") else None
+        p = ch[1] if len(ch) > 1 and ch[0] not in ("fixacao", "link", "secao", "combo") else None
         if ch[0] in ("plano", "linha", "arco"):
             mn.addAction("Editar esboço neste plano", lambda: self.editar.emit(("plano", ch[1])))
         if ch[0] == "membro":
@@ -234,6 +251,8 @@ class ArvoreEstudo(QTreeWidget):
             mn.addAction("Novo membro estrutural…", lambda: self.acao.emit("membro", None))
         if ch[0] in ("grupo_fix", "fixacao"):
             mn.addAction("Nova fixação…", lambda: self.acao.emit("fixacao", None))
+        if ch[0] in ("grupo_fix", "grupo_links", "link", "grupo_pecas"):
+            mn.addAction("Novo link (prender nós sem barra)…", lambda: self.acao.emit("link", None))
         if ch[0] in ("grupo_cargas", "padrao", "grupo_nodal", "grupo_dist", "nodal", "dist", "peso_proprio"):
             mn.addAction("Força / momento nos nós…", lambda: self.acao.emit("nodal", p))
             mn.addAction("Carga distribuída nas barras…", lambda: self.acao.emit("dist", p))
@@ -241,7 +260,7 @@ class ArvoreEstudo(QTreeWidget):
         if ch[0] == "padrao":
             mn.addAction("Gravidade (peso próprio)…", lambda: self.acao.emit("peso_proprio", p))
             mn.addAction("Mostrar só este padrão", lambda: self.acao.emit("so_este", p))
-        if ch[0] in ("fixacao", "nodal", "dist", "peso_proprio"):
+        if ch[0] in ("fixacao", "link", "nodal", "dist", "peso_proprio"):
             mn.addSeparator()
             mn.addAction("Editar…", lambda: self.editar.emit(ch))
             mn.addAction("Excluir", lambda: self.excluir.emit(ch))
@@ -276,7 +295,8 @@ class PainelPM(QWidget):
     apoio_mudou = Signal()            # tipo/graus de liberdade da fixação mudaram (prévia na vista)
 
     TITULOS = {"fixacao": "Acessório de fixação", "nodal": "Força / momento nos nós",
-               "dist": "Carga distribuída nas barras"}
+               "dist": "Carga distribuída nas barras", "link": "Link (prender nós sem barra)"}
+    GDL_LINK = ("U1 (axial)", "U2 (corte)", "U3 (corte)", "R1 (torção)", "R2 (flexão)", "R3 (flexão)")
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -335,6 +355,38 @@ class PainelPM(QWidget):
         fl.addLayout(grade)
         self.cb_apoio.currentTextChanged.connect(self._apoio_mudou)
         v.addWidget(self.g_fix)
+
+        # link (como o Link do SAP2000: prende uma peça a outra por nós que não se tocam)
+        self.g_link = QGroupBox("Tipo de link")
+        kl = QVBoxLayout(self.g_link)
+        self.cb_link = QComboBox()
+        self.cb_link.addItems(list(M.TIPOS_LINK) + ["Personalizado"])
+        self.cb_link.setToolTip("Rígido: a peça fica presa (forças e momentos). Rotulado: transmite forças e torção, "
+                                "gira livre em R2/R3. Personalizado: escolha os graus de liberdade presos.")
+        kl.addWidget(self.cb_link)
+        grade = QGridLayout()
+        self.ck_link = []
+        for k, nm in enumerate(self.GDL_LINK):
+            ck = QCheckBox(nm)
+            ck.toggled.connect(self._link_gdl_mudou)
+            self.ck_link.append(ck)
+            grade.addWidget(ck, k % 3, k // 3)
+        kl.addLayout(grade)
+        lb = QLabel("Marcado = preso (rígido); desmarcado = livre. Eixo 1 = do 1º ao 2º nó.")
+        lb.setWordWrap(True)
+        lb.setStyleSheet("color: #555;")
+        kl.addWidget(lb)
+        self.rb_pares = QRadioButton("Em pares (1º com 2º, 3º com 4º…)")
+        self.rb_primeiro = QRadioButton("Todos ao 1º nó escolhido")
+        self.rb_pares.setChecked(True)
+        grp_l = QButtonGroup(self)
+        grp_l.addButton(self.rb_pares)
+        grp_l.addButton(self.rb_primeiro)
+        self.rb_pares.toggled.connect(lambda _: self.selecao_mudou.emit())
+        kl.addWidget(self.rb_pares)
+        kl.addWidget(self.rb_primeiro)
+        self.cb_link.currentTextChanged.connect(self._link_tipo_mudou)
+        v.addWidget(self.g_link)
 
         # padrão (cargas)
         self.g_pad = QGroupBox("Padrão de carga")
@@ -403,14 +455,19 @@ class PainelPM(QWidget):
         self.modo, self.m, self.editando = modo, m, editando
         self.lb_titulo.setText(self.TITULOS[modo] + (" — editar" if editando else ""))
         ajuda = {"nos": ("Clique nos NÓS ou nas LINHAS (fixa a linha inteira) na vista 3D — clicar de novo tira."
-                         if modo == "fixacao" else "Clique nos NÓS na vista 3D (clicar de novo tira)."),
+                         if modo == "fixacao" else
+                         "Clique nos NÓS a ligar na vista 3D (podem estar soltos ou no mesmo lugar) — clicar de novo "
+                         "tira." if modo == "link" else "Clique nos NÓS na vista 3D (clicar de novo tira)."),
                  "barras": "Clique nas BARRAS na vista 3D (clicar de novo tira)."}[self.alvo]
         self.lb_ajuda.setText(ajuda + " ✓ aplica, ✗ cancela.")
         self.g_fix.setVisible(modo == "fixacao")
-        self.g_pad.setVisible(modo != "fixacao")
+        self.g_link.setVisible(modo == "link")
+        self.g_pad.setVisible(modo not in ("fixacao", "link"))
         self.g_nod.setVisible(modo == "nodal")
         self.g_dist.setVisible(modo == "dist")
-        self.g_rep.setVisible(modo != "fixacao" and not editando)
+        self.g_rep.setVisible(modo not in ("fixacao", "link") and not editando)
+        self.rb_pares.setEnabled(not editando)
+        self.rb_primeiro.setEnabled(not editando)
         self.cb_padrao.clear()
         self.cb_padrao.addItems(list(m.padroes))
         if padrao:
@@ -423,10 +480,22 @@ class PainelPM(QWidget):
         self.cb_dir.setCurrentIndex(0)
         self.cb_apoio.setCurrentText("Engaste")
         self._apoio_mudou("Engaste")
+        self.cb_link.setCurrentText("Rígido")
+        self._link_tipo_mudou("Rígido")
+        self.rb_pares.setChecked(True)
         sel = []
         if editando:
             tipo = editando[0]
-            if tipo == "fixacao":
+            if tipo == "link":
+                lk = m.links[editando[1]]
+                sel = [lk["i"], lk["j"]]
+                gdl = m.props_link.get(lk["prop"], {}).get("gdl", [True] * 6)
+                self.cb_link.setCurrentText(M.tipo_link(gdl))
+                for ck, x in zip(self.ck_link, gdl):
+                    ck.blockSignals(True)
+                    ck.setChecked(x is not None)
+                    ck.blockSignals(False)
+            elif tipo == "fixacao":
                 j = editando[1]
                 sel = [j]
                 nm = nome_apoio(m.restricoes[j])
@@ -519,6 +588,32 @@ class PainelPM(QWidget):
         self.cb_apoio.blockSignals(False)
         self.apoio_mudou.emit()
 
+    def _link_tipo_mudou(self, nm):
+        g = M.TIPOS_LINK.get(nm)
+        if g is not None:
+            for ck, x in zip(self.ck_link, g):
+                ck.blockSignals(True)
+                ck.setChecked(x is not None)
+                ck.blockSignals(False)
+        self.apoio_mudou.emit()
+
+    def _link_gdl_mudou(self, _):
+        self.cb_link.blockSignals(True)
+        self.cb_link.setCurrentText(M.tipo_link(self.gdl_link()))
+        self.cb_link.blockSignals(False)
+        self.apoio_mudou.emit()
+
+    def gdl_link(self) -> list:
+        """GDL do link no painel: True = preso, None = livre."""
+        return [True if ck.isChecked() else None for ck in self.ck_link]
+
+    def pares_link(self) -> list[tuple]:
+        """Pares de nós que o link vai ligar com a seleção atual (prévia na vista)."""
+        nos = [e for e in self.sel if not isinstance(e, tuple)]
+        if self.editando or self.rb_pares.isChecked():
+            return list(zip(nos[0::2], nos[1::2]))
+        return [(nos[0], n) for n in nos[1:]]
+
     def restricao(self) -> tuple:
         return tuple(ck.isChecked() for ck in self.ck_gdl)
 
@@ -539,6 +634,18 @@ class PainelPM(QWidget):
         if not self.sel:
             raise ValueError("Nada selecionado: clique nos " + ("nós" if self.alvo == "nos" else "barras") +
                              " na vista 3D.")
+        if self.modo == "link":
+            gdl = self.gdl_link()
+            if not any(gdl):
+                raise ValueError("Marque pelo menos um grau de liberdade preso.")
+            if self.editando and len(self.sel) != 2:
+                raise ValueError("Um link liga exatamente dois nós.")
+            prop = M.prop_link_para(m, gdl)
+            if self.editando:
+                M.remover_link(m, self.editando[1])
+            ks = M.ligar_nos(m, self.sel, prop, "pares" if self.editando or self.rb_pares.isChecked() else "ao primeiro")
+            return f"Link {M.tipo_link(gdl)} ({prop}): {len(ks)} — " + ", ".join(
+                f"nós {m.links[k]['i']}–{m.links[k]['j']}" for k in ks)
         if self.modo == "fixacao":
             r = tuple(ck.isChecked() for ck in self.ck_gdl)
             if self.editando and self.editando[1] not in self.sel:
@@ -594,6 +701,10 @@ class PainelPM(QWidget):
 
 def excluir(m, chave) -> str:
     tipo = chave[0]
+    if tipo == "link":
+        lk = m.links.get(chave[1], {})
+        M.remover_link(m, chave[1])
+        return f"Link {m.nome_link(chave[1])} excluído (nós {lk.get('i')}–{lk.get('j')})"
     if tipo == "fixacao":
         M.definir_apoio(m, chave[1], M.APOIOS["Livre"])
         return f"Fixação do nó {chave[1]} excluída"

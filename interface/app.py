@@ -224,6 +224,7 @@ class Janela(QMainWindow):
         self._acao(ma, "Página do OpenFriM", self._abrir_pagina)
         m = mb.addMenu("&Estudo")
         self._acao(m, "Acessório de fixação…", lambda: self.abrir_pm("fixacao"), "Ctrl+Shift+F")
+        self._acao(m, "Link (prender nós sem barra)…", lambda: self.abrir_pm("link"), "Ctrl+Shift+L")
         self._acao(m, "Força / momento nos nós…", lambda: self.abrir_pm("nodal"), "Ctrl+Shift+N")
         self._acao(m, "Carga distribuída nas barras…", lambda: self.abrir_pm("dist"), "Ctrl+Shift+D")
         self._acao(m, "Gravidade (peso próprio)…", lambda: self._arvore_acao("peso_proprio", None))
@@ -419,6 +420,9 @@ class Janela(QMainWindow):
         # 3) FIXAÇÕES E CARGAS
         p = cm.aba("3 Fixações e cargas", "Apoios, cargas e combinações")
         p.grande(c("fixacao", "Fixação", lambda: self.abrir_pm("fixacao"), "Apoios: engaste, rótula, rolete…"))
+        p.grande(c("link", "Link", lambda: self.abrir_pm("link"),
+                   "Prender uma peça a outra por nós que não se tocam (Link do SAP2000): rígido, rotulado ou "
+                   "personalizado"))
         p.separador()
         p.grande(c("forca", "Força nos nós", lambda: self.abrir_pm("nodal"), "Força / momento nos nós"))
         p.grande(c("distribuida", "Carga distribuída", lambda: self.abrir_pm("dist"), "Carga distribuída nas barras"))
@@ -918,6 +922,8 @@ class Janela(QMainWindow):
         if rod.analise == "inel2":
             txt += f"; fator final {rod.final.fator_carga:.2f}; carga limite (20 %) {rod.fator_limite():.2f}"
         self.log(txt)
+        for a in getattr(rod, "avisos", []):
+            self.log("  atenção: " + a)
         vista = {"flamb": "Modo de flambagem", "inel2": "Deformada"}.get(rod.analise, "Deformada")
         self._rodada_mudou()
         self.cb_vista.setCurrentText(vista)
@@ -1132,6 +1138,71 @@ class Janela(QMainWindow):
             pl.add_mesh(pv.PolyData(np.array([m.juntas[e]])), color=cor, point_size=tam + 12,
                         render_points_as_spheres=True, pickable=False, name="sob_cursor")
 
+    def _desenhar_links(self, pl, pares, cor=None, nome="links", largura=3):
+        """Links (nós presos sem barra) em traço-tracejado roxo, como no SAP2000; nós no mesmo lugar: anel no nó."""
+        from interface.esboco_ui import COR_LINK
+        m = self.proj.sap
+        cor = cor or COR_LINK
+        segs, nulos, n_links = [], [], 0
+        for a, b in pares:
+            if a not in m.juntas or b not in m.juntas:
+                continue
+            n_links += 1
+            pa, pb = m.juntas[a], m.juntas[b]
+            L = float(np.linalg.norm(pb - pa))
+            if L < 0.5:
+                nulos.append(pa)
+                continue
+            n = max(3, min(40, int(L / (0.012 * self._tam())) | 1))      # nº ímpar de trechos: começa e acaba cheio
+            t = np.linspace(0, 1, n + 1)
+            for k in range(0, n, 2):
+                segs += [pa + (pb - pa) * t[k], pa + (pb - pa) * t[k + 1]]
+        if segs:
+            ator = pl.add_mesh(pv.line_segments_from_points(np.array(segs)), color=cor, line_width=largura,
+                               pickable=False, name=nome)
+            pontas = np.array([m.juntas[x] for a, b in pares if a in m.juntas and b in m.juntas for x in (a, b)])
+            ator_p = pl.add_mesh(pv.PolyData(pontas), color=cor, point_size=6 + largura, pickable=False,
+                                 render_points_as_spheres=True, name=nome + "_pontas")
+            for at in (ator, ator_p):          # por cima dos perfis 3D: link curto fica dentro da alma/mesa
+                self._por_cima(pl, at)
+        if nulos:
+            pl.add_mesh(pv.PolyData(np.array(nulos)), color=cor, point_size=14 + largura, render_points_as_spheres=False,
+                        style="points", pickable=False, name=nome + "_nulos")
+        return n_links
+
+    @staticmethod
+    def _camada_sobre(pl):
+        """Renderer da camada de cima (mesma câmera): o que vai nele aparece sempre, mesmo dentro de um perfil 3D."""
+        import vtk
+        ov = getattr(pl, "_ofm_sobre", None)
+        cam = pl.renderer.GetActiveCamera()
+        if ov is None:
+            ov = vtk.vtkRenderer()
+            ov.SetLayer(1)
+            ov.InteractiveOff()
+            ov.SetPreserveDepthBuffer(False)
+            rw = pl.ren_win
+            rw.SetNumberOfLayers(max(2, rw.GetNumberOfLayers()))
+            rw.AddRenderer(ov)
+            pl._ofm_sobre = ov
+        if ov.GetActiveCamera() is not cam:
+            ov.SetActiveCamera(cam)
+        ov.SetViewport(*pl.renderer.GetViewport())
+        return ov
+
+    def _por_cima(self, pl, ator):
+        try:
+            self._camada_sobre(pl).AddActor(ator)
+            pl.renderer.RemoveActor(ator)
+        except Exception:  # noqa: BLE001 — só visual: fica na camada normal
+            pass
+
+    @staticmethod
+    def _limpar_camada_sobre(pl):
+        ov = getattr(pl, "_ofm_sobre", None)
+        if ov is not None:
+            ov.RemoveAllViewProps()
+
     def _previa_apoio(self, pl):
         """Acessório de fixação aberto: o símbolo do apoio escolhido em verde nos nós selecionados (muda com o tipo)."""
         from interface.simbolos_apoio import COR_PREVIA
@@ -1266,6 +1337,7 @@ class Janela(QMainWindow):
         pl = pl if pl is not None else self.vista
         cam = self.vista.camera_position
         pl.clear()
+        self._limpar_camada_sobre(pl)
         rod = self.rodada()
         passo = self.sl_passo.value() if rod else -1
         try:
@@ -1308,6 +1380,9 @@ class Janela(QMainWindow):
             return "Modelo sem barras — desenhe no Esboço (S) e use Membro estrutural, ou crie na aba Barras"
         if self.ck_apoios.isChecked():
             self._apoios(pl)
+        m_ = self.proj.sap
+        if m_.links:
+            self._desenhar_links(pl, [(lk["i"], lk["j"]) for lk in m_.links.values()])
         sel = self.barra_sel if self.barra_sel in self.proj.sap.barras else None
         self.lb_passo.setText("–")
 
@@ -1751,7 +1826,7 @@ class Janela(QMainWindow):
                     return
             except Exception:  # noqa: BLE001 — realce é só visual
                 pass
-        if self.proj and self.pm_ativo and self.pm.modo == "fixacao":   # realça o nó/linha sob o cursor
+        if self.proj and self.pm_ativo and self.pm.modo in ("fixacao", "link"):   # realça o nó/linha sob o cursor
             try:
                 e = self.entidade_pm(*obj.GetEventPosition())
             except Exception:  # noqa: BLE001 — realce é só visual
@@ -1859,7 +1934,7 @@ class Janela(QMainWindow):
             self.esb.fechar_membro(redesenhar=False)
         self.voltar_ao_modelo()
         m = self.proj.sap
-        if modo != "fixacao" and padrao is None and not editando:
+        if modo not in ("fixacao", "link") and padrao is None and not editando:
             atual = self.cb_combo.currentText()
             padrao = atual if atual in m.padroes else next(iter(m.padroes), "DEAD")
         self.pm.abrir(modo, m, padrao, editando)
@@ -1867,7 +1942,7 @@ class Janela(QMainWindow):
         self._docks["Estudo"].show()
         self._docks["Estudo"].raise_()
         self.pm_ativo = True
-        if modo != "fixacao":
+        if modo not in ("fixacao", "link"):
             self._pm_padrao(self.pm.cb_padrao.currentText())
         self.desenhar()
 
@@ -2072,7 +2147,7 @@ class Janela(QMainWindow):
         if acao == "material":
             self.editar_material(p)
             return
-        if acao in ("fixacao", "nodal", "dist"):
+        if acao in ("fixacao", "link", "nodal", "dist"):
             self.abrir_pm(acao, p)
             return
         if not self.proj:
@@ -2227,6 +2302,10 @@ class Janela(QMainWindow):
                 barras.extend(e[1] for e in self.pm.sel if isinstance(e, tuple))
                 nos.extend(e for e in self.pm.sel if not isinstance(e, tuple))
                 self._previa_apoio(pl)
+            elif self.pm.modo == "link":                         # nós (soltos também) + prévia dos links em verde
+                self._pontos_fixacao(pl)
+                nos.extend(self.pm.sel)
+                self._desenhar_links(pl, self.pm.pares_link(), cor="#43a047", nome="previa_link", largura=5)
             else:
                 (nos if self.pm.alvo == "nos" else barras).extend(self.pm.sel)
         elif self.destaque:
@@ -2240,6 +2319,13 @@ class Janela(QMainWindow):
                 self._realce_plano(pl, m, cor)
             elif self.destaque[0] == "fixacao":
                 nos = [self.destaque[1]]
+            elif self.destaque[0] == "link" and self.destaque[1] in m.links:
+                lk = m.links[self.destaque[1]]
+                nos = [lk["i"], lk["j"]]
+                self._desenhar_links(pl, [(lk["i"], lk["j"])], cor=cor, nome="link_destaque", largura=6)
+            elif self.destaque[0] == "grupo_links":
+                self._desenhar_links(pl, [(lk["i"], lk["j"]) for lk in m.links.values()], cor=cor,
+                                     nome="link_destaque", largura=6)
             elif self.destaque[0] == "nodal" and self.cb_vista.currentText().startswith("Cargas"):
                 p, k = self.destaque[1:]
                 if k < len(m.padroes.get(p, Padrao_vazio).nos):

@@ -85,6 +85,10 @@ class Padrao:
     deformacoes: list = field(default_factory=list)  # [(barra, ε axial)] deformação imposta (Strain11)
 
 
+GDL = ("U1", "U2", "U3", "R1", "R2", "R3")
+LINK_NULO = 1e-3          # mm: link mais curto que isso = comprimento nulo (dois nós no mesmo lugar)
+
+
 @dataclass
 class ModeloSAP:
     juntas: dict
@@ -104,6 +108,10 @@ class ModeloSAP:
     avisos: list = field(default_factory=list)        # o que veio do SAP2000 e o programa não representa
     unidades_origem: str = "N, mm, C"
     massa: dict = field(default_factory=lambda: {"elementos": True, "cargas": []})   # MASS SOURCE do SAP2000
+    # links do SAP2000 (ligam dois nós sem barra): nº → {"i", "j", "prop", "ang"}; propriedade → {"tipo": Linear|Gap,
+    # "gdl": [U1 U2 U3 R1 R2 R3] com True = fixo (rígido), número = rigidez (N/mm, N·mm/rad), None = livre}
+    links: dict = field(default_factory=dict)
+    props_link: dict = field(default_factory=dict)
 
     def eixos(self, f: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Eixos locais 1, 2, 3 da barra (SAP2000): 2 padrão girado de b["ang"] graus em torno de 1."""
@@ -131,6 +139,31 @@ class ModeloSAP:
 
     def nome_barra(self, f) -> str:
         return str(self.rotulos.get("barras", {}).get(f, f))
+
+    def nome_link(self, k) -> str:
+        return str(self.rotulos.get("links", {}).get(k, k))
+
+    def eixos_link(self, k: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Eixos locais 1, 2, 3 do link (SAP2000): com comprimento, como barra (1 = I→J); comprimento nulo: 1 = +Z,
+        2 = +X, 3 = +Y; girados de "ang" graus em torno de 1."""
+        lk = self.links[k]
+        d = self.juntas[lk["j"]] - self.juntas[lk["i"]]
+        L = float(np.linalg.norm(d))
+        if L < LINK_NULO:
+            x1, e2 = np.array([0, 0, 1.0]), np.array([1.0, 0, 0])
+        else:
+            x1 = d / L
+            if abs(x1[2]) > 1 - 1e-6:
+                e2 = np.array([1.0, 0, 0])
+            else:
+                z = np.array([0, 0, 1.0])
+                e2 = z - (z @ x1) * x1
+                e2 /= np.linalg.norm(e2)
+        e3 = np.cross(x1, e2)
+        a = math.radians(lk.get("ang", 0.0) or 0.0)
+        if a:
+            e2, e3 = math.cos(a) * e2 + math.sin(a) * e3, -math.sin(a) * e2 + math.cos(a) * e3
+        return x1, e2, e3
 
 
 def expandir(m: ModeloSAP, nome: str, fator: float = 1.0, _pilha=(), _memo=None) -> list[tuple[str, float]]:
@@ -331,8 +364,7 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
         aviso(f"{len(T['JOINT SPRING ASSIGNMENTS 1 - UNCOUPLED'])} mola(s) de nó ignorada(s) — dar apoio equivalente")
     if T.get("JOINT CONSTRAINT ASSIGNMENTS"):
         aviso(f"{len(T['JOINT CONSTRAINT ASSIGNMENTS'])} nó(s) com constraint (body/diaphragm) ignorado(s)")
-    if T.get("CONNECTIVITY - LINK"):
-        aviso(f"{len(T['CONNECTIVITY - LINK'])} link(s) ignorado(s)")
+    links, props_link, rotulos_link = _ler_links(T, rj, fF, fL, aviso)
 
     # materiais e seções
     mats = {}
@@ -426,7 +458,8 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
 
     m = ModeloSAP(juntas, restr, barras, secoes, mats, {}, {}, grupos,
                   (T.get("PREFERENCES - STEEL DESIGN - AISC 360-16") or [{}])[0], str(caminho))
-    m.rotulos = {"juntas": rj.nomes, "barras": rf.nomes}
+    m.rotulos = {"juntas": rj.nomes, "barras": rf.nomes, "links": rotulos_link}
+    m.links, m.props_link = links, props_link
     m.unidades_origem = unid
     m.avisos = avisos
 
@@ -539,6 +572,52 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
     from .esboco import ler_s2k as _ler_esboco
     m.esboco = _ler_esboco(T)
     return m
+
+
+def _ler_links(T: dict, rj, fF: float, fL: float, aviso):
+    """Links do SAP2000 (CONNECTIVITY - LINK + LINK PROPERTY …) → (links, props_link, rótulos). Tipos Linear e Gap;
+    os demais (MultiLinear, Damper, Rubber…) entram pela rigidez efetiva (TransKE/RotKE) do 02 - LINEAR, com aviso."""
+    con = T.get("CONNECTIVITY - LINK", [])
+    if not con:
+        return {}, {}, {}
+    rl = _Rotulos([r["Link"] for r in con])
+    geral = {str(r["Link"]): r for r in T.get("LINK PROPERTY DEFINITIONS 01 - GENERAL", [])}
+    props = {}
+    for nome, g in geral.items():
+        tipo = str(g.get("LinkType", "Linear"))
+        if tipo not in ("Linear", "Gap"):
+            aviso(f"link {nome} ({tipo}): só a rigidez efetiva linear é considerada")
+        props[nome] = {"tipo": "Gap" if tipo == "Gap" else "Linear", "gdl": [None] * 6}
+    for tab in ("LINK PROPERTY DEFINITIONS 02 - LINEAR", "LINK PROPERTY DEFINITIONS 05 - GAP"):
+        for r in T.get(tab, []):
+            nome, dof = str(r["Link"]), str(r.get("DOF", ""))
+            if dof not in GDL:
+                continue
+            pr = props.setdefault(nome, {"tipo": "Gap" if "GAP" in tab else "Linear", "gdl": [None] * 6})
+            k = GDL.index(dof)
+            if "GAP" in tab and pr["tipo"] == "Gap":
+                kk = r.get("TransK", r.get("TransKE"))
+                if kk is not None:
+                    pr["gdl"][k] = float(kk) * fF / fL
+                pr.setdefault("abertura", [0.0] * 6)[k] = float(r.get("TransOpen", 0.0) or 0.0) * fL
+            elif _sim(r.get("Fixed", "No")):
+                pr["gdl"][k] = True
+            elif "GAP" not in tab or pr["gdl"][k] is None:
+                kk = r.get("TransKE") if k < 3 else r.get("RotKE")
+                pr["gdl"][k] = float(kk or 0.0) * (fF / fL if k < 3 else fF * fL) or None
+    atrib = {str(r["Link"]): str(r.get("LinkProp", "")) for r in T.get("LINK PROPERTY ASSIGNMENTS", [])}
+    ang = {str(r["Link"]): float(r.get("Angle", 0.0) or 0.0) for r in T.get("LINK LOCAL AXES ASSIGNMENTS 1 - TYPICAL", [])}
+    links = {}
+    for r in con:
+        n = str(r["Link"]).strip()
+        prop = atrib.get(n) or atrib.get(str(r["Link"]))
+        if prop not in props:
+            aviso(f"link {n}: propriedade '{prop}' não definida — tratado como rígido")
+            prop = "RIGIDO"
+            props.setdefault(prop, {"tipo": "Linear", "gdl": [True] * 6})
+        links[rl(r["Link"])] = {"i": rj(r["JointI"]), "j": rj(r["JointJ"]), "prop": prop,
+                                "ang": ang.get(n, ang.get(str(r["Link"]), 0.0))}
+    return links, props, rl.nomes
 
 
 def _distancias(r, L, fL, abs_, rel):
@@ -892,14 +971,40 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
 
     internos = nos_no_meio(m)
     ligados = {b[k] for b in m.barras.values() for k in ("i", "j")} | {j for v in internos.values() for _, j in v}
+    links_barra, links_vinc, unir, mapa["avisos"] = _links_para_analise(m)
+    ligados |= {m.links[k][c] for k, _ in links_barra + links_vinc for c in ("i", "j")}
+    ligados |= {j for par in unir for j in par}
+    rep = {j: j for j in m.juntas}                   # link rígido de comprimento nulo: os dois nós viram um só
+
+    def raiz(j):
+        while rep[j] != j:
+            rep[j] = rep[rep[j]]
+            j = rep[j]
+        return j
+    for a, c in unir:
+        ra, rc = raiz(a), raiz(c)
+        if ra != rc:
+            rep[max(ra, rc)] = min(ra, rc)
+    grupo: dict[int, list] = {}
+    for j in m.juntas:
+        grupo.setdefault(raiz(j), []).append(j)
+    criado = {}
     for j, p in m.juntas.items():
-        mapa["juntas"][j] = novo_no(p)
-        r = m.restricoes.get(j)
-        if r:   # GDL SAP (U1 U2 U3 R1 R2 R3) → MASTAN (X, Y=Zs, Z=−Ys)
+        r0 = raiz(j)
+        if r0 in criado:
+            mapa["juntas"][j] = criado[r0]
+            continue
+        criado[r0] = mapa["juntas"][j] = novo_no(p)
+        rs = [m.restricoes[x] for x in grupo[r0] if m.restricoes.get(x)]
+        if rs:  # GDL SAP (U1 U2 U3 R1 R2 R3) → MASTAN (X, Y=Zs, Z=−Ys)
+            r = tuple(any(t[g] for t in rs) for g in range(6))
             mod.nos[-1].restricao = (r[0], r[2], r[1], r[3], r[5], r[4])
-        if j not in ligados:      # nó sem barra (canto de área, ponto solto): inativo, como no SAP2000
+        if not any(x in ligados for x in grupo[r0]):   # nó sem barra (canto de área, ponto solto): inativo
             mod.nos[-1].restricao = (True,) * 6
-    mapa["inativos"] = sorted(j for j in m.juntas if j not in ligados)
+    mapa["inativos"] = sorted(j for j in m.juntas if not any(x in ligados for x in grupo[raiz(j)]))
+    for k, gdl in links_vinc:                        # link de comprimento nulo que não prende tudo: GDL iguais
+        lk = m.links[k]
+        mod.vinculos.append((mapa["juntas"][lk["i"]], mapa["juntas"][lk["j"]], gdl))
 
     # cargas por barra e nodais, já multiplicadas pelos fatores da combinação
     cargas_barra: dict[int, list] = {}
@@ -1017,6 +1122,20 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
             n = mod.no(nos_b[k])
             Fm = SAP_PARA_MASTAN @ F
             n.carga = tuple(np.add(n.carga, [Fm[0], Fm[1], Fm[2], 0.0, 0.0, 0.0]))
+    # links com comprimento: barra rígida entre os dois nós; rotação livre (R2/R3) = rótula na ponta J
+    mapa["links"] = {}
+    from .solver import eixos_locais
+    for k, g in links_barra:
+        lk = m.links[k]
+        e1, e2, _ = m.eixos_link(k)
+        xm = SAP_PARA_MASTAN @ e1
+        R0 = eixos_locais(np.zeros(3), xm, 0.0)
+        y_alvo = SAP_PARA_MASTAN @ e2
+        beta = math.atan2(y_alvo @ R0[2], y_alvo @ R0[1])
+        lig_j = Ligacao(kz=np.inf if g[5] else 0.0, ky=np.inf if g[4] else 0.0)
+        mod.barras.append(Barra(len(mod.barras) + 1, mapa["juntas"][lk["i"]], mapa["juntas"][lk["j"]], sec_rigida, 1,
+                                beta=beta, lig_j=lig_j))
+        mapa["links"][k] = len(mod.barras)
     # Translada para perto da origem (canto mínimo → 0): o MASTAN2 enquadra a vista isométrica incluindo a origem
     # global (onde desenha o triedro) — com coordenadas de planta (X 18 m, EL 36 m) o modelo saía minúsculo nos
     # prints (03/dez). Não muda a análise; coordenada MASTAN2 + mapa["origem"] = coordenada original.
@@ -1028,6 +1147,51 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
     mapa["origem"] = o.tolist()
     mapa["carga_perdida"] = perdida.tolist()
     return mod, mapa
+
+
+# GDL do link de comprimento nulo (eixos locais padrão do SAP2000: 1 = +Z, 2 = +X, 3 = +Y) → GDL MASTAN2
+# (X, Y = Z do SAP, Z = −Y do SAP; RX, RY = RZ do SAP, RZ = −RY do SAP)
+_GDL_NULO_MASTAN = (1, 0, 2, 4, 3, 5)
+
+
+def _links_para_analise(m: ModeloSAP):
+    """Links → (com comprimento [(nº, 6 bool)], comprimento nulo parcial [(nº, 6 bool MASTAN2)], pares a unir,
+    avisos). Ligado = fixo ou com rigidez (o solver não tem mola: rigidez finita vira rígida)."""
+    barra, vinc, unir, avisos = [], [], [], []
+
+    def aviso(t):
+        if t not in avisos:
+            avisos.append(t)
+    for k, lk in sorted(m.links.items()):
+        if lk["i"] not in m.juntas or lk["j"] not in m.juntas:
+            continue
+        pr = m.props_link.get(lk.get("prop")) or {"tipo": "Linear", "gdl": [True] * 6}
+        nome = m.nome_link(k)
+        if any(v is not None and v is not True for v in pr["gdl"]):
+            aviso(f"link {nome} ({lk.get('prop')}): rigidez finita tratada como rígida (o solver não tem mola)")
+        if pr.get("tipo") == "Gap":
+            aviso(f"link {nome} ({lk.get('prop')}): gap tratado como fechado (link linear)")
+        g = [v is not None for v in pr["gdl"]]
+        if not any(g):
+            aviso(f"link {nome}: nenhum grau de liberdade ligado — ignorado")
+            continue
+        L = float(np.linalg.norm(m.juntas[lk["j"]] - m.juntas[lk["i"]]))
+        if L < LINK_NULO:
+            if all(g):
+                unir.append((lk["i"], lk["j"]))
+                continue
+            if lk.get("ang") and (len(set(g[:3])) > 1 or len(set(g[3:])) > 1):
+                aviso(f"link {nome}: ângulo dos eixos locais ignorado no link de comprimento nulo")
+            vm = [False] * 6
+            for gs, gm in enumerate(_GDL_NULO_MASTAN):
+                vm[gm] = g[gs]
+            vinc.append((k, tuple(vm)))
+        else:
+            if not all(g[:4]):
+                aviso(f"link {nome}: translação/torção livre num link com comprimento não é representada — "
+                      "tratado como fixo (só R2/R3 livres viram rótula)")
+            barra.append((k, g))
+    return barra, vinc, unir, avisos
 
 
 def nos_no_meio(m: ModeloSAP, tol: float = 1.0) -> dict[int, list[tuple[float, int]]]:

@@ -41,6 +41,7 @@ class Rodada:
     passos: list[Resultados]
     segundos: float
     log: str = ""
+    avisos: list = field(default_factory=list)      # o que a malha de cálculo aproximou (links com mola, gap…)
 
     @property
     def final(self) -> Resultados:
@@ -137,7 +138,7 @@ class Projeto:
     # ---- análise -----------------------------------------------------------------------------------------------
     def rodar(self, combo: str, analise: str, motor: str = "opensees") -> Rodada:
         """motor = "opensees" (OpenSees.exe instalado pelo usuário) ou "interno" (solver próprio: só 1a e 2a)."""
-        mod, _ = self.malha(combo)
+        mod, mapa = self.malha(combo)
         t = time.time()
         log = ""
         if motor == "opensees":
@@ -158,7 +159,7 @@ class Projeto:
                                  "a coincidência no C7 do caso de validação foi acaso, 08/dez)")
         else:
             raise ValueError(motor)
-        rod = Rodada(combo, analise, motor, passos, time.time() - t, log)
+        rod = Rodada(combo, analise, motor, passos, time.time() - t, log, list(mapa.get("avisos", [])))
         self.rodadas[(combo, analise)] = rod
         return rod
 

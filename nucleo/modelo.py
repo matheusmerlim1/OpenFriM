@@ -108,6 +108,9 @@ class Modelo:
     materiais: list[Material] = field(default_factory=list)
     resultados: list[Resultados] = field(default_factory=list)
     origem: str = ""
+    # GDL iguais entre dois nós no mesmo lugar (link de comprimento nulo que não prende tudo):
+    # [(nó retido, nó vinculado, 6 bool nos eixos globais X Y Z RX RY RZ)]
+    vinculos: list = field(default_factory=list)
 
     def no(self, i: int) -> No:
         return self.nos[i - 1]
