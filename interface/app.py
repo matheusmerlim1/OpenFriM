@@ -849,9 +849,27 @@ class Janela(QMainWindow):
         self.cb_vista.setCurrentText(vista)
         self.desenhar()
 
-    def verificar(self):
+    def verificar(self, escolher=None):
+        """Verificar norma (F6): diálogo para escolher a norma e o método; Verificar grava a escolha no modelo (como a
+        aba Norma, que preenche o que a norma define) e roda. escolher(janela, modelo) → (norma, método) | None."""
         if not self._pode_rodar():
             return
+        if escolher is None:
+            from interface.comparar_ui import DialogoVerificar
+
+            def escolher(pai, sap):
+                d = DialogoVerificar(pai, sap)
+                return (d.norma(), d.metodo()) if d.exec() == QDialog.Accepted else None
+        r = escolher(self, self.proj.sap)
+        if not r:
+            return
+        norma, metodo = r
+        ed = self.editor
+        if norma != norma_do_modelo(self.proj.sap):
+            ed.cb_norma.setCurrentText(norma)                      # dispara o preenchimento da aba Norma
+        if metodo and ed.cb_metodo.currentText() != metodo:
+            ed.cb_metodo.setCurrentText(metodo)
+        ed._metodo()
         m = self.cb_motor.currentData()
         self.log(f"Verificação {norma_do_modelo(self.proj.sap)} — 1ª ordem em {len(self.proj.combos_aco())} combinações de resistência…")
         self._em_segundo_plano(self.proj.verificar_aisc, self._verificou, "1a", True, m)

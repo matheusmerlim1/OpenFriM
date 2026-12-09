@@ -538,3 +538,27 @@ def test_alca_esconde_e_mostra_o_painel_da_direita(j):
     j.ac_direita.setChecked(False)                                              # Ctrl+Shift+R: a alça acompanha
     assert b.text() == "◂"
     j.ac_direita.setChecked(True)
+
+
+def test_verificar_norma_pergunta_a_norma_antes(j, monkeypatch):
+    """Pedido (09/dez): ao clicar em Verificar norma, escolhe primeiro a norma e depois verifica."""
+    from interface.comparar_ui import DialogoVerificar
+    from nucleo.normas import metodo_do_modelo, norma_do_modelo
+    m = j.proj.sap
+    d = DialogoVerificar(j, m)
+    assert d.norma() == norma_do_modelo(m) and d.metodo() == metodo_do_modelo(m)
+    d.escolher("NBR 8800:2008")
+    assert d.norma() == "NBR 8800:2008" and "NBR 8800" in d.lb_nota.text()
+    assert [d.cb_metodo.itemText(i) for i in range(d.cb_metodo.count())] != ["ASD", "LRFD"]
+    d.escolher("AISC 360-16", "LRFD")
+    assert (d.norma(), d.metodo()) == ("AISC 360-16", "LRFD")
+    rodou = []
+    monkeypatch.setattr(j, "_pode_rodar", lambda: True)
+    monkeypatch.setattr(j, "_em_segundo_plano", lambda *a: rodou.append(a))
+    j.verificar(escolher=lambda pai, sap: None)                                  # Cancelar: não verifica
+    assert not rodou
+    j.verificar(escolher=lambda pai, sap: ("DNV-OS-C101 (LRFD)", None))
+    assert norma_do_modelo(m) == "DNV-OS-C101 (LRFD)" and len(rodou) == 1
+    assert j.editor.cb_norma.currentText() == "DNV-OS-C101 (LRFD)"               # a aba Norma acompanha
+    j.verificar(escolher=lambda pai, sap: ("AISC 360-16", "LRFD"))
+    assert norma_do_modelo(m) == "AISC 360-16" and m.preferencias_aco["Provision"] == "LRFD" and len(rodou) == 2
