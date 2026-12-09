@@ -127,3 +127,10 @@ def test_plano_no_raio():
     # o mais perto da câmera ganha: raio inclinado que atravessa XY e YZ
     assert A.plano_no_raio(m, (1500, 300, 1000), (-1500, 300, -2000), planos) == XY.nome
     assert A.plano_no_raio(m, (-1500, 300, -2000), (1500, 300, 1000), planos) == "Plano YZ (X = 0)"
+
+
+def test_nomes_e_estado_da_selecao_multipla():
+    from nucleo import esboco_prop as PR
+    assert PR.nome_ref("L3") == "Linha3" and PR.nome_ref("L3.b") == "Ponto (L3 fim)"
+    assert PR.nome_ref("A2") == "Arco2" and PR.nome_ref("P4") == "Ponto4" and PR.nome_ref("O") == "Origem"
+    assert PR.nome_ref("A2.c") == "Ponto (A2 centro)"

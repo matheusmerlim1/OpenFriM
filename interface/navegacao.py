@@ -45,6 +45,12 @@ ATALHOS = [
 ]
 
 
+def deslocamento_zoom(fp, P, fator) -> np.ndarray:
+    """Quanto mover câmera e ponto focal para que, ao ampliar `fator` vezes em torno do centro, o ponto P (no plano
+    focal) continue no mesmo lugar da tela: o centro anda (P − fp)·(1 − 1/fator) em direção a P."""
+    return (np.asarray(P, float) - np.asarray(fp, float)) * (1.0 - 1.0 / fator)
+
+
 class Navegacao:
     """Liga o mouse e o teclado da vista 3D da janela j ao estilo do SOLIDWORKS."""
 
@@ -55,6 +61,8 @@ class Navegacao:
         if it is not None:
             self._tag_meio = it.AddObserver("MiddleButtonPressEvent", self._meio_aperta, 20.0)
             self._tag_meio_solta = it.AddObserver("MiddleButtonReleaseEvent", self._meio_solta, 20.0)
+            self._tag_roda_f = it.AddObserver("MouseWheelForwardEvent", self._roda, 20.0)
+            self._tag_roda_t = it.AddObserver("MouseWheelBackwardEvent", self._roda, 20.0)
 
     # ---- mouse ---------------------------------------------------------------------------------------------------
     def _estilo(self):
@@ -80,6 +88,42 @@ class Navegacao:
         st = self._estilo()
         {"pan": st.EndPan, "zoom": st.EndDolly, "girar": st.EndRotate}.get(self.modo_meio, lambda: None)()
         self.modo_meio = None
+
+    PASSO_RODA = 1.2          # fator de zoom por "clique" da roda
+
+    def _roda(self, obj, ev):
+        """Roda do mouse: zoom no ponto sob o cursor (como no SW), não no centro da vista."""
+        frente = ev == "MouseWheelForwardEvent"
+        obj.GetCommand(self._tag_roda_f if frente else self._tag_roda_t).SetAbortFlag(1)
+        x, y = obj.GetEventPosition()
+        self.zoom_no_ponto(x, y, self.PASSO_RODA if frente else 1 / self.PASSO_RODA)
+
+    def ponto_na_tela(self, x, y) -> np.ndarray:
+        """Ponto do mundo sob o pixel (x, y) (VTK, y para cima), na profundidade do ponto focal."""
+        ren = self.j.vista.renderer
+        fp = self.j.vista.camera.focal_point
+        ren.SetWorldPoint(*fp, 1.0)
+        ren.WorldToDisplay()
+        z = ren.GetDisplayPoint()[2]
+        ren.SetDisplayPoint(float(x), float(y), z)
+        ren.DisplayToWorld()
+        w = ren.GetWorldPoint()
+        return np.array(w[:3]) / (w[3] if w[3] else 1.0)
+
+    def zoom_no_ponto(self, x, y, fator):
+        """Aproxima (fator > 1) ou afasta mantendo fixo o ponto sob o cursor."""
+        cam = self.j.vista.camera
+        P = self.ponto_na_tela(x, y)
+        fp, pos = np.array(cam.focal_point), np.array(cam.position)
+        desl = deslocamento_zoom(fp, P, fator)
+        cam.focal_point = tuple(fp + desl)
+        cam.position = tuple(pos + desl)
+        if cam.parallel_projection:
+            cam.parallel_scale = cam.parallel_scale / fator
+        else:
+            cam.Dolly(fator)
+        self.j.vista.renderer.ResetCameraClippingRange()
+        self.j.vista.render()
 
     # ---- câmera --------------------------------------------------------------------------------------------------
     def vista(self, nome: str):

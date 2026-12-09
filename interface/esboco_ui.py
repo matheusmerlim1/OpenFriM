@@ -24,7 +24,8 @@ from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QCheckBox, QComb
 from nucleo import cota_geo as CG
 from nucleo import esboco_prop as PR
 from interface.esboco_dialogos import (COR_ESTADO, DialogoCotaSel, DialogoDeslocar, DialogoPadraoCircular,
-                                       DialogoPadraoLinear, DialogoModificar, PainelPropriedades, PainelRelacoes)
+                                       DialogoPadraoLinear, DialogoModificar, PainelMultiplo, PainelPropriedades,
+                                       PainelRelacoes)
 from nucleo import arvore_modelo as A
 from nucleo import esboco as S
 from nucleo import esboco_cliques as C
@@ -536,6 +537,9 @@ class PainelEsboco(QWidget):
         self.g_prop, gv = _grupo("Propriedades", QVBoxLayout)        # clicou numa entidade: Propriedades da linha
         self.prop = PainelPropriedades()
         gv.addWidget(self.prop)
+        self.multi = PainelMultiplo()                                  # várias entidades / um ponto (como no SW)
+        self.multi.hide()
+        gv.addWidget(self.multi)
         self.g_prop.hide()
         v.addWidget(self.g_prop)
 
@@ -974,6 +978,9 @@ class ControleEsboco(QObject):
         self.pe.prop.construcao.connect(lambda _: self.acao_construcao())
         self.pe.prop.parametros.connect(self.mudar_parametros)
         self.pe.prop.apagar_rel.connect(self._apagar_rel_prop)
+        self.pe.multi.relacao.connect(self.adicionar_relacao)
+        self.pe.multi.apagar_rel.connect(self._apagar_rel_prop)
+        self.pe.multi.construcao.connect(lambda _: self.acao_construcao())
         self.pe.prop.editar_cota.connect(self.editar_cota)
         self.pmb.bt_todas.clicked.connect(lambda *_: self._membro_sel([k for k, ln in enumerate(self.linhas)
                                                                         if not ln["perfil"]]))
@@ -1874,16 +1881,26 @@ class ControleEsboco(QObject):
         st = self.estado()
         self.pe.rel.mostrar_estado(st)
         ents = [r for r in refs if "." not in r and r != "O"]
+        pr = None
         if len(ents) == 1 and len(refs) == 1:
             try:
                 pr = PR.propriedades(self.m, None if self.modo3d else self.plano, ents[0], st)
             except Exception:                                       # nunca derruba a seleção
                 pr = None
-            self.pe.prop.carregar(pr)
-            self.pe.g_prop.setVisible(pr is not None)
-        else:
-            self.pe.prop.carregar(None)
-            self.pe.g_prop.hide()
+        self.pe.prop.carregar(pr)
+        self.pe.prop.setVisible(pr is not None)
+        multi = pr is None and bool(refs)                            # 2+ entidades, ou uma ponta / a origem
+        if multi:
+            try:
+                e = S.esboco_do_modelo(self.m)
+                linarc = [r for r in refs if "." not in r and r[0] in "LA"]
+                cons = (all(R.entidade(e, r).get("construcao") for r in linarc) if linarc else None)
+                self.pe.multi.carregar([PR.nome_ref(r) for r in refs], PR.relacoes_da_selecao(self.m, refs),
+                                       PR.estado_da_selecao(self.m, refs, st), tipos, cons)
+            except Exception:  # noqa: BLE001 — painel é só informação
+                multi = False
+        self.pe.multi.setVisible(multi)
+        self.pe.g_prop.setVisible(pr is not None or multi)
 
     def mudar_parametros(self, d: dict):
         """Propriedades da linha: comprimento/ângulo/pontas digitados → a linha muda respeitando as relações."""
@@ -1949,6 +1966,7 @@ class ControleEsboco(QObject):
             self._aviso(R.RELACOES.get(tipo, tipo), str(ex))
             return False
         self._depois_de_mudar(f"Relação {R.RELACOES[tipo]}: {', '.join(refs)}")
+        self._painel_rel()                       # como no SW: a seleção fica e a relação aparece em "existentes"
         return True
 
     def apagar_relacao(self):

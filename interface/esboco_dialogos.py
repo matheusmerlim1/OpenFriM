@@ -407,6 +407,20 @@ class PainelPropriedades(QWidget):
             self.parametros.emit(d)
 
 
+ESTILO_MODIFICAR = """
+#modificar { background: #f2f2f2; border: 1px solid #8c8c8c; }
+#modificar QLabel#titulo { color: #1a1a1a; font-weight: 600; background: transparent; }
+#modificar QToolButton { background: transparent; border: 1px solid transparent; border-radius: 3px;
+                         min-width: 22px; min-height: 20px; font-weight: 700; font-size: 12pt; }
+#modificar QToolButton:hover { background: #dcebf8; border-color: #9cc3e6; }
+#modificar QToolButton#ok { color: #2e7d32; }
+#modificar QToolButton#x { color: #c62828; }
+#modificar QToolButton#volta { color: #37474f; }
+#modificar QDoubleSpinBox { background: #ffffff; color: #000000; border: 1px solid #8c8c8c; padding: 2px 4px;
+                            selection-background-color: #3399ff; selection-color: #ffffff; }
+"""
+
+
 class DialogoModificar(QDialog):
     """Caixa "Modificar" do SOLIDWORKS: aparece junto da cota, com o valor já selecionado; ✓ (Enter) aplica,
     ✗ (Esc) cancela, ↺ volta ao valor de antes."""
@@ -416,13 +430,14 @@ class DialogoModificar(QDialog):
         from PySide6.QtGui import QCursor
         super().__init__(pai, Qt.Tool | Qt.FramelessWindowHint)
         self.setObjectName("modificar")
-        self.setStyleSheet("#modificar { background: #f5f7f9; border: 1px solid #7b8d99; }")
+        self.setAttribute(Qt.WA_StyledBackground, True)
+        self.setStyleSheet(ESTILO_MODIFICAR)            # caixa clara do SW, texto escuro (não herda o tema escuro)
         self.v0 = float(valor)
         v = QVBoxLayout(self)
         v.setContentsMargins(6, 4, 6, 6)
         v.setSpacing(3)
         lb = QLabel(f"Modificar — {titulo}")
-        lb.setStyleSheet("font-weight: 600;")
+        lb.setObjectName("titulo")
         v.addWidget(lb)
         h = QHBoxLayout()
         h.setSpacing(2)
@@ -433,8 +448,9 @@ class DialogoModificar(QDialog):
             b.setToolTip(dica)
             b.setAutoRaise(True)
             h.addWidget(b)
-        self.bt_ok.setStyleSheet("color: #2e7d32; font-weight: 700; font-size: 12pt;")
-        self.bt_x.setStyleSheet("color: #c62828; font-weight: 700; font-size: 12pt;")
+        self.bt_ok.setObjectName("ok")
+        self.bt_x.setObjectName("x")
+        self.bt_volta.setObjectName("volta")
         h.addStretch(1)
         v.addLayout(h)
         self.sp = _sp(-1e7, 1e7, self.v0, sufixo, 3)
@@ -451,3 +467,88 @@ class DialogoModificar(QDialog):
 
     def valor(self) -> float:
         return float(self.sp.value())
+
+
+class PainelMultiplo(QWidget):
+    """PropertyManager "Propriedades" do SW com várias entidades (ou um ponto) selecionadas: Entidades selecionadas,
+    Relações existentes + estado, Adicionar relações (só as que cabem) e Opções › Para construção."""
+    relacao = Signal(str)
+    construcao = Signal(bool)
+    apagar_rel = Signal(str, int)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        from PySide6.QtWidgets import QSizePolicy
+        v = QVBoxLayout(self)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(3)
+
+        def titulo(txt):
+            lb = QLabel(txt)
+            lb.setStyleSheet("font-weight: 600; margin-top: 4px;")
+            v.addWidget(lb)
+            return lb
+        titulo("Entidades selecionadas")
+        self.lista_sel = QListWidget()
+        self.lista_sel.setMaximumHeight(70)
+        v.addWidget(self.lista_sel)
+        titulo("Relações existentes")
+        self.lista_rel = QListWidget()
+        self.lista_rel.setMaximumHeight(80)
+        self.lista_rel.setToolTip("Del ou o botão abaixo apaga a relação/cota marcada")
+        v.addWidget(self.lista_rel)
+        self.bt_apagar = QPushButton("Apagar relação")
+        self.bt_apagar.clicked.connect(self._apagar)
+        v.addWidget(self.bt_apagar)
+        self.lb_estado = QLabel("—")
+        v.addWidget(self.lb_estado)
+        titulo("Adicionar relações")
+        self.caixa_add = QVBoxLayout()
+        self.caixa_add.setSpacing(1)
+        v.addLayout(self.caixa_add)
+        self.lb_nenhuma = QLabel("(nenhuma relação se aplica a esta seleção)")
+        self.lb_nenhuma.setStyleSheet("color: #9aa5ad; font-size: 8pt;")
+        v.addWidget(self.lb_nenhuma)
+        self.bt_add = {}
+        for tipo, nome in R.RELACOES.items():
+            b = QPushButton(f"{R.GLIFO.get(tipo, ''):>2}    {nome}")      # alinhado à esquerda, como no SW
+            b.setToolTip(f"Adicionar relação: {nome}")
+            b.setFlat(True)
+            b.setCursor(Qt.PointingHandCursor)
+            b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+            b.setStyleSheet("QPushButton { text-align: left; padding: 3px 6px; border: none; }"
+                            "QPushButton:hover { background: rgba(77,166,255,0.25); }")
+            b.clicked.connect(lambda *_, t=tipo: self.relacao.emit(t))
+            b.hide()
+            self.caixa_add.addWidget(b)
+            self.bt_add[tipo] = b
+        titulo("Opções")
+        self.ck_construcao = QCheckBox("Para construção")
+        self.ck_construcao.clicked.connect(lambda v_: self.construcao.emit(bool(v_)))
+        v.addWidget(self.ck_construcao)
+
+    def _apagar(self):
+        it = self.lista_rel.currentItem()
+        if it is not None and it.data(Qt.UserRole):
+            self.apagar_rel.emit(*it.data(Qt.UserRole))
+
+    def carregar(self, nomes: list[str], rels: list[tuple[str, int, str]], estado: str | None,
+                 possiveis: list[str], construcao: bool | None):
+        """construcao: None = não se aplica (só pontos); True/False = todas as linhas/arcos são de construção."""
+        from nucleo.esboco_prop import ESTADO_TXT
+        self.lista_sel.clear()
+        self.lista_sel.addItems(nomes)
+        self.lista_rel.clear()
+        for t, k, txt in rels:
+            it = QListWidgetItem(txt)
+            it.setData(Qt.UserRole, (t, k))
+            self.lista_rel.addItem(it)
+        self.bt_apagar.setEnabled(bool(rels))
+        cor = COR_ESTADO.get(estado or "", "#9aa5ad")
+        self.lb_estado.setText(f"ⓘ  {ESTADO_TXT.get(estado, '—') if estado else '—'}")
+        self.lb_estado.setStyleSheet(f"font-weight: 600; color: {cor if cor != '#111111' else '#e0e0e0'};")
+        for t, b in self.bt_add.items():
+            b.setVisible(t in possiveis)
+        self.lb_nenhuma.setVisible(not possiveis)
+        self.ck_construcao.setEnabled(construcao is not None)
+        self.ck_construcao.setChecked(bool(construcao))

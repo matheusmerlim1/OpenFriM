@@ -108,3 +108,41 @@ def mudar_linha(m, plano: Plano, ref: str, comprimento: float | None = None, ang
         R.arrastar(m, o["b"].copy(), plano.para_3d(B_novo))
         feitos += 1
     return {"mudou": feitos}
+
+
+# ---------------------------------------------------------------- várias entidades (PropertyManager "Propriedades")
+
+PONTA = {"a": "início", "b": "fim", "c": "centro"}
+
+
+def nome_ref(ref: str) -> str:
+    """Nome como na lista "Entidades selecionadas" do SW: Linha3, Ponto4, Arco2, Ponto (L3 fim), Origem."""
+    if ref == "O":
+        return "Origem"
+    base, _, ponta = ref.partition(".")
+    k, i, _ = R.separar(base)
+    if ponta:
+        return f"Ponto ({base} {PONTA.get(ponta, ponta)})"
+    return {"L": "Linha", "A": "Arco", "P": "Ponto"}.get(k, k) + str(i)
+
+
+def relacoes_da_selecao(m, refs: list[str]) -> list[tuple[str, int, str]]:
+    """Relações e cotas que envolvem qualquer entidade selecionada (sem repetir)."""
+    out, vistos = [], set()
+    for r in refs:
+        if r == "O":
+            continue
+        for t, k, txt in relacoes_de(m, r):
+            if (t, k) not in vistos:
+                vistos.add((t, k))
+                out.append((t, k, txt))
+    return out
+
+
+def estado_da_selecao(m, refs: list[str], st: dict | None = None) -> str | None:
+    """Pior estado entre as entidades: conflito > subdefinida > definida (None com esboço vazio)."""
+    est = [estado_de(m, r, st) for r in refs if r != "O"]
+    est = [e for e in est if e is not None]
+    if not est:
+        return None
+    return "conf" if "conf" in est else ("sub" if "sub" in est else "def")

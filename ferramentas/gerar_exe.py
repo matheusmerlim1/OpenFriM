@@ -12,4 +12,11 @@ cmd = [sys.executable, "-P", "-m", "PyInstaller", "--noconfirm", "--clean", "--d
        "--exclude-module", "tkinter", "--exclude-module", "IPython", "--exclude-module", "jupyter",
        "--exclude-module", "PyQt5", "--exclude-module", "PyQt6",
        str(RAIZ / "opensees_interface.py")]
-sys.exit(subprocess.call(cmd, cwd=RAIZ))
+cod = subprocess.call(cmd, cwd=RAIZ)
+if cod == 0:                                   # commit de onde o exe saiu → o programa sabe se há versão nova no GitHub
+    sys.path.insert(0, str(RAIZ))
+    from nucleo.atualizacao import gravar_versao
+    sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=RAIZ, capture_output=True, text=True).stdout.strip()
+    data = subprocess.run(["git", "log", "-1", "--format=%cs"], cwd=RAIZ, capture_output=True, text=True).stdout.strip()
+    print("versão:", gravar_versao(Path(DIST) / "opensees-interface", sha, data))
+sys.exit(cod)

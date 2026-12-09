@@ -1,4 +1,4 @@
-"""opensees-interface — janela principal.
+"""OpenFriM (opensees-interface) — janela principal.
 
 Modelar na tela (nós, barras, seções, materiais, apoios, rótulas, cargas, combinações, norma) ou abrir um modelo do
 SAP2000 (.$2k) → rodar no OpenSees (ou no solver interno) → ver na vista 3D no estilo do SAP2000 (modelo com apoios,
@@ -20,7 +20,7 @@ from PySide6.QtCore import QObject, QSettings, Qt, QThread, Signal
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDockWidget,
                                QDoubleSpinBox, QFileDialog, QFormLayout, QHeaderView, QLabel, QListWidget,
-                               QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit, QSlider, QStyle, QStackedWidget, QInputDialog, QGridLayout,
+                               QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit, QPushButton, QSlider, QStyle, QStackedWidget, QInputDialog, QGridLayout,
                                QTableWidget, QTableWidgetItem, QToolBar, QVBoxLayout, QWidget)
 
 from interface.editor import EditorModelo, fmt
@@ -167,6 +167,13 @@ class Janela(QMainWindow):
         else:                                               # como o SW ao abrir uma peça nova: planos já na árvore
             self._carregar(Projeto.novo())
             self.modificado = False
+        self._procurador = None
+        from interface.atalhos import aplicar_salvos
+        aplicar_salvos(self, self.cfg)                           # atalhos personalizados pelo usuário
+        from nucleo import atualizacao as _atu
+        if not fora_da_tela and not _atu.desligada():          # ao abrir: procura versão nova no GitHub (2º plano)
+            from PySide6.QtCore import QTimer
+            QTimer.singleShot(2500, lambda: self.procurar_atualizacao(manual=False))
         if not opensees_disponivel():
             self.log("OpenSees.exe não encontrado — use Arquivo › Configurar OpenSees (o programa não é distribuído "
                      "junto; baixe em opensees.berkeley.edu). Até lá dá para usar o solver interno (1ª/2ª ordem).")
@@ -199,6 +206,10 @@ class Janela(QMainWindow):
         self._acao(m, "Gerar memória (.docx)…", self.gerar_memoria)
         ma = mb.addMenu("Aj&uda")
         self._acao(ma, "Atalhos (mouse e teclado)…", self.mostrar_atalhos, "F1")
+        self._acao(ma, "Personalizar atalhos de teclado…", self.personalizar_atalhos)
+        ma.addSeparator()
+        self._acao(ma, "Procurar atualizações…", lambda: self.procurar_atualizacao(manual=True))
+        self._acao(ma, "Página do OpenFriM", self._abrir_pagina)
         m = mb.addMenu("&Estudo")
         self._acao(m, "Acessório de fixação…", lambda: self.abrir_pm("fixacao"), "Ctrl+Shift+F")
         self._acao(m, "Força / momento nos nós…", lambda: self.abrir_pm("nodal"), "Ctrl+Shift+N")
@@ -235,8 +246,19 @@ class Janela(QMainWindow):
         t.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         t.verticalHeader().hide()
         v.addWidget(t)
+        bt = QPushButton("Personalizar atalhos de teclado…")
+        bt.clicked.connect(lambda: (d.close(), self.personalizar_atalhos()))
+        v.addWidget(bt)
         d.resize(620, 640)
         d.show()
+        return d
+
+    def personalizar_atalhos(self, exec_=True):
+        """Criar / trocar / remover atalhos de qualquer comando (Ferramentas › Personalizar › Teclado do SW)."""
+        from interface.atalhos import DialogoAtalhos
+        d = DialogoAtalhos(self, self.cfg)
+        if exec_:
+            d.exec()
         return d
 
     def _barra_ferramentas(self):
@@ -539,7 +561,7 @@ class Janela(QMainWindow):
 
     def _titulo(self):
         nome = self.proj.arquivo.name if self.proj else "sem modelo"
-        self.setWindowTitle(f"{'*' if self.modificado else ''}{nome} — opensees-interface {VERSAO}")
+        self.setWindowTitle(f"{'*' if self.modificado else ''}{nome} — OpenFriM {VERSAO}")
 
     # ---- arquivo -----------------------------------------------------------------------------------------------
     def _descartar_ok(self) -> bool:
@@ -562,7 +584,7 @@ class Janela(QMainWindow):
     def _pedir_arquivo(self):
         if not self._descartar_ok():
             return
-        arq, _ = QFileDialog.getOpenFileName(self, "Modelo do SAP2000 ou do opensees-interface",
+        arq, _ = QFileDialog.getOpenFileName(self, "Modelo do SAP2000 ou do OpenFriM",
                                              self.cfg.value("pasta", ""),
                                              "Modelos do SAP2000 (*.$2k *.s2k *.sdb);;SAP2000 texto (*.$2k *.s2k);;"
                                              "SAP2000 binário — precisa do SAP2000 instalado (*.sdb)")
@@ -1292,6 +1314,22 @@ class Janela(QMainWindow):
             d.hide()
         elif getattr(self, "_msg_visivel", True):
             d.show()
+
+    # ---- atualização -------------------------------------------------------------------------------------------
+    def procurar_atualizacao(self, manual: bool = False, procurar=None):
+        """Pergunta ao GitHub se há versão nova; se houver, mostra o diálogo com o log das alterações."""
+        from interface.atualizacao_ui import Procurador, mostrar_resultado
+        self._procurador = Procurador(self)
+        self._procurador.achou.connect(lambda res: mostrar_resultado(self, res, self.cfg, manual=manual))
+        if manual:
+            self.log("Procurando atualizações no GitHub…")
+        self._procurador.iniciar(procurar)
+
+    def _abrir_pagina(self):
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+        from nucleo.atualizacao import PAGINA
+        QDesktopServices.openUrl(QUrl(PAGINA))
 
     def _alca_painel(self):
         """Faixa fina entre o painel da esquerda e a vista com a alça do SOLIDWORKS (clique esconde/mostra o painel)."""

@@ -188,9 +188,37 @@ def test_clicar_na_linha_mostra_as_propriedades(j):
     # construção pelo painel
     pp.ck_construcao.setChecked(True)
     assert e.linhas[0].get("construcao")
-    # dois itens selecionados: painel some
+    # dois itens selecionados: vira o "Propriedades" de várias entidades (como no SW)
     e.alternar_ref("O")
-    assert e.pe.g_prop.isHidden()
+    assert not e.pe.g_prop.isHidden() and e.pe.prop.isHidden() and not e.pe.multi.isHidden()
+    e.sair(True)
+
+
+def test_linha_e_ponto_selecionados_mostram_propriedades_e_adicionar_relacoes(j):
+    """Pedido (09/dez, print do SW): Linha1 + Point4 → Entidades selecionadas, Relações existentes, estado,
+    Adicionar relações (Ponto médio, Coincidente) e Opções › Para construção."""
+    m = j.proj.sap
+    e = j.esb
+    pxz = S.plano_base("XZ")
+    S.adicionar_linha(m, pxz.para_3d((0, 0)), pxz.para_3d((0, 2000)), plano=XZ)
+    S.adicionar_linha(m, pxz.para_3d((700, 1200)), pxz.para_3d((2000, 1000)), plano=XZ)
+    e.entrar(plano=XZ, ferramenta="selecionar")
+    l1, l2 = (f"L{o['id']}" for o in e.linhas)
+    e.sel = [0]
+    e.sel_ext = []
+    e.alternar_ref(f"{l2}.a")
+    mp = e.pe.multi
+    assert not e.pe.g_prop.isHidden() and not mp.isHidden() and e.pe.prop.isHidden()
+    assert [mp.lista_sel.item(i).text() for i in range(mp.lista_sel.count())] == [f"Ponto ({l2} início)",
+                                                                                  f"Linha{l1[1:]}"]
+    visiveis = [t for t, b in mp.bt_add.items() if not b.isHidden()]
+    assert set(visiveis) == {"coincidente", "ponto_medio"} and mp.lista_rel.count() == 0
+    assert "Subdefinida" in mp.lb_estado.text() and mp.ck_construcao.isEnabled()
+    mp.bt_add["coincidente"].click()                                             # adicionar relação pelo painel
+    rels = S.esboco_do_modelo(m)["relacoes"]
+    assert [r["tipo"] for r in rels] == ["coincidente"]
+    assert not mp.isHidden() and mp.lista_rel.count() == 1                     # seleção mantida, relação listada
+    assert "Coincidente" in mp.lista_rel.item(0).text()
     e.sair(True)
 
 
@@ -315,3 +343,26 @@ def test_detalhes_como_nos_prints_do_solidworks(j):
     j.esb.iniciar()
     pep.cancelar.emit()
     assert not j.esb.escolhendo and j.pilha.currentIndex() == 0
+
+
+def test_caixa_modificar_legivel_no_tema_escuro(app, tmp_path):
+    """Regressão (09/dez, print do usuário): no tema escuro o título e o "mm" saíam brancos sobre o fundo claro."""
+    from PySide6.QtGui import QColor
+    from interface.app import aplicar_estilo
+    from interface.esboco_dialogos import DialogoModificar
+    aplicar_estilo(app)
+    d = DialogoModificar(None, "Comprimento", 4800.0)
+    d.show()
+    QtWidgets.QApplication.processEvents()
+    img = d.grab().toImage()
+    d.close()
+
+    def lum(c: QColor):
+        return 0.299 * c.red() + 0.587 * c.green() + 0.114 * c.blue()
+    fundo = lum(img.pixelColor(2, img.height() // 2))
+    lb = d.findChild(QtWidgets.QLabel, "titulo")
+    r = lb.geometry()
+    escuros = [lum(img.pixelColor(x, y)) for x in range(r.left(), r.right()) for y in range(r.top(), r.bottom())]
+    assert fundo > 200 and min(escuros) < 90                                 # texto escuro sobre a caixa clara
+    sp = d.sp
+    assert lum(sp.palette().color(sp.foregroundRole())) < 90 or "color: #000000" in d.styleSheet()
