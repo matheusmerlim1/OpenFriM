@@ -267,6 +267,7 @@ class PainelPM(QWidget):
     ok = Signal()
     cancelar = Signal()
     selecao_mudou = Signal()
+    apoio_mudou = Signal()            # tipo/graus de liberdade da fixação mudaram (prévia na vista)
 
     TITULOS = {"fixacao": "Acessório de fixação", "nodal": "Força / momento nos nós",
                "dist": "Carga distribuída nas barras"}
@@ -486,6 +487,7 @@ class PainelPM(QWidget):
                 ck.blockSignals(True)
                 ck.setChecked(x)
                 ck.blockSignals(False)
+        self.apoio_mudou.emit()
 
     def _gdl_mudou(self, _):
         r = tuple(ck.isChecked() for ck in self.ck_gdl)
@@ -493,6 +495,10 @@ class PainelPM(QWidget):
         self.cb_apoio.blockSignals(True)
         self.cb_apoio.setCurrentText("Livre (tirar fixação)" if nm == "Livre" else (nm or "Personalizado"))
         self.cb_apoio.blockSignals(False)
+        self.apoio_mudou.emit()
+
+    def restricao(self) -> tuple:
+        return tuple(ck.isChecked() for ck in self.ck_gdl)
 
     def _habilitar(self, *_):
         self.sp_qb.setEnabled(self.ck_var.isChecked())

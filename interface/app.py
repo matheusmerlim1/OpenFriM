@@ -513,6 +513,7 @@ class Janela(QMainWindow):
         self.pm.ok.connect(self._pm_ok)
         self.pm.cancelar.connect(self.fechar_pm)
         self.pm.selecao_mudou.connect(self.desenhar)
+        self.pm.apoio_mudou.connect(lambda: self.desenhar() if self.pm_ativo else None)
         self.pm.cb_padrao.currentTextChanged.connect(self._pm_padrao)
 
         # modelo (edição)
@@ -984,21 +985,42 @@ class Janela(QMainWindow):
         elem = np.array([[idx[m.barras[f]["i"]], idx[m.barras[f]["j"]]] for f in fs], int).reshape(-1, 2)
         return pts, elem, np.array(fs, int), ids
 
+    def _tam_apoio(self, nos) -> tuple[float, float]:
+        """(altura do símbolo, quanto descer a ponta): visível ao lado do modelo e, com os perfis em 3D, maior que o
+        perfil e começando abaixo dele (o nó fica no eixo da barra)."""
+        m = self.proj.sap
+        s = 0.055 * self._tam()
+        desce = 0.0
+        if self.ck_perfis.isChecked():
+            alt = [float(m.secoes.get(b["secao"], {}).get("t3", 0) or 0) for b in m.barras.values()
+                   if b["i"] in nos or b["j"] in nos]
+            if alt:
+                s = max(s, 1.3 * max(alt))
+                desce = max(alt) / 2
+        return s, desce
+
     def _apoios(self, pl):
-        m, s = self.proj.sap, 0.015 * self._tam()
-        for j, r in m.restricoes.items():
-            p = m.juntas[j]
-            if all(r):                                       # engaste
-                pl.add_mesh(pv.Cube(center=p - [0, 0, s / 2], x_length=s * 1.4, y_length=s * 1.4, z_length=s),
-                            color="#1f4e9c", pickable=False)
-            elif all(r[:3]):                                 # rótula (fixo)
-                pl.add_mesh(pv.Cone(center=p - [0, 0, s / 2], direction=(0, 0, 1), height=s, radius=s * 0.7,
-                                    resolution=4), color="#1f4e9c", pickable=False)
-            elif r[2]:                                       # rolete
-                pl.add_mesh(pv.Sphere(center=p - [0, 0, s / 2], radius=s / 2), color="#1f4e9c", pickable=False)
-            else:
-                pl.add_mesh(pv.Cube(center=p, x_length=s / 2, y_length=s / 2, z_length=s / 2), color="#1f4e9c",
-                            pickable=False)
+        from interface.simbolos_apoio import desenhar as desenhar_apoios
+        m = self.proj.sap
+        if not m.restricoes:
+            return 0
+        s, desce = self._tam_apoio(set(m.restricoes))
+        em_previa = set(self.pm.sel) if self.pm_ativo and self.pm.modo == "fixacao" else set()
+        return desenhar_apoios(pl, [(r, m.juntas[j] - [0, 0, desce]) for j, r in m.restricoes.items()
+                                    if j in m.juntas and j not in em_previa], s, nome="apoios")
+
+    def _previa_apoio(self, pl):
+        """Acessório de fixação aberto: o símbolo do apoio escolhido em verde nos nós selecionados (muda com o tipo)."""
+        from interface.simbolos_apoio import COR_PREVIA
+        from interface.simbolos_apoio import desenhar as desenhar_apoios
+        m = self.proj.sap
+        nos = [j for j in self.pm.sel if j in m.juntas]
+        r = self.pm.restricao()
+        if not nos or not any(r):
+            return 0
+        s, desce = self._tam_apoio(set(nos))
+        return desenhar_apoios(pl, [(r, m.juntas[j] - [0, 0, desce]) for j in nos], s, cor=COR_PREVIA,
+                               hachura="#1b5e20", nome="previa_apoio")
 
     @staticmethod
     def _setas(pl, caudas, vetores, cor, cabeca):
@@ -1949,6 +1971,8 @@ class Janela(QMainWindow):
         nos, barras, cor = [], [], "#ff6d00"
         if self.pm_ativo:
             (nos if self.pm.alvo == "nos" else barras).extend(self.pm.sel)
+            if self.pm.modo == "fixacao":
+                self._previa_apoio(pl)
         elif self.destaque:
             cor = "#00b8d4"
             if self.destaque[0] == "secao":

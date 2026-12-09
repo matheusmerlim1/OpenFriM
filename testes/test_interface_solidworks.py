@@ -400,3 +400,30 @@ def test_editar_perfil_pela_arvore(j):
     assert {b["secao"] for b in m.barras.values()} == {"W250X32.7-ED"}
     assert m.secoes[novo]["t2"] == 200 and m.secoes[novo]["I22"] > m.secoes["W250X32.7"]["I22"]
     assert j.editar_perfil(ch, editar=lambda *a: None) is None                    # Cancelar: nada muda
+
+
+def test_fixacao_mostra_previa_do_apoio(j):
+    """Pedido (09/dez): ao fixar o ponto, a vista mostra como fica a fixação (o "pezinho"), mudando com o tipo."""
+    import pyvista as pv
+    from interface.simbolos_apoio import COR_PREVIA
+    m = _portico(j)
+    S.membro_estrutural(m, [0, 1, 2], "W250X32.7")
+    j._modelo_mudou()
+    no = min(m.juntas, key=lambda k: (m.juntas[k][2], m.juntas[k][0]))         # pé do pilar
+    j.abrir_pm("fixacao")
+    j.pm.definir_selecao([no])
+    at = j.vista.renderer.actors
+    assert "previa_apoio" in at and "previa_apoio_hachura" in at               # engaste: base hachurada
+    assert np.allclose(at["previa_apoio"].GetProperty().GetColor(), pv.Color(COR_PREVIA).float_rgb, atol=0.01)
+    n_eng = at["previa_apoio"].GetMapper().GetInput().GetNumberOfPoints()
+    j.pm.cb_apoio.setCurrentText("Rolete Z")                                    # troca o tipo: a prévia muda
+    at = j.vista.renderer.actors
+    assert at["previa_apoio"].GetMapper().GetInput().GetNumberOfPoints() != n_eng
+    assert "previa_apoio_hachura" not in at
+    z = at["previa_apoio"].GetBounds()
+    assert z[5] <= m.juntas[no][2] + 1e-6                                       # todo embaixo do nó
+    assert j._pm_ok()
+    assert "previa_apoio" not in j.vista.renderer.actors and "apoios" in j.vista.renderer.actors
+    j.abrir_pm("fixacao", editando=("fixacao", no))                            # editando: só a prévia no nó
+    assert "previa_apoio" in j.vista.renderer.actors and "apoios" not in j.vista.renderer.actors
+    j.fechar_pm()
