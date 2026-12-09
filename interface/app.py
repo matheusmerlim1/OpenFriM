@@ -546,6 +546,10 @@ class Janela(QMainWindow):
         self.lb_info = QLabel("Arquivo › Novo modelo, ou abra um modelo .$2k do SAP2000.")
         self.lb_info.setWordWrap(True)
         f.addRow(self.lb_info)
+        from interface.filtro_resultado import PainelFiltro
+        self.filtro = PainelFiltro(self.barras_realcadas)    # Iso Clipping / região, como no SW Simulation
+        self.filtro.mudou.connect(self.desenhar)
+        f.addRow(self.filtro)
         for s in (self.cb_vista.currentIndexChanged, self.cb_modo.currentIndexChanged, self.sl_passo.valueChanged):
             s.connect(lambda _: self.desenhar())
         for ck in (self.ck_valores, self.ck_rotulos, self.ck_apoios, self.ck_perfis):
@@ -1654,14 +1658,41 @@ class Janela(QMainWindow):
                     alvo = solidos.compute_normals(split_vertices=True, feature_angle=30.0, auto_orient_normals=False,
                                                    consistent_normals=False)
                     alvo.point_data[titulo] = alvo.point_data["resultado"]
-                pl.add_mesh(alvo, scalars=titulo, cmap="jet", line_width=5, pickable=solidos is None, clim=(lo, hi),
-                            n_colors=og.n_cores or 256, **({"smooth_shading": True, "ambient": 0.3, "diffuse": 0.7}
-                                                           if solidos is not None else {}),
-                            scalar_bar_args={"title": titulo, "vertical": True, "color": self._cores()["texto"],
-                                             "title_font_size": self._fonte(), "label_font_size": self._fonte() - 2,
-                                             "fmt": og.fmt_printf(), "width": larg, "height": alt,
-                                             "position_x": 1 - larg - 0.03, "position_y": 0.5 - alt / 2,
-                                             "n_labels": (min(og.n_cores + 1, 11) if og.n_cores else 5)})
+                msk = self._mascara_filtro(escalares, g)
+                if msk is not None:                           # filtro: fora dele, cinza (como o SW Simulation)
+                    from interface.filtro_resultado import COR_FORA
+                    un = titulo[titulo.rfind("(") + 1:-1] if titulo.endswith(")") and "(" in titulo else ""
+                    cab += " — " + self.filtro.descricao(un)
+                    if solidos is None:
+                        dentro, fora = np.where(msk)[0], np.where(~msk)[0]
+                        if len(fora):
+                            pl.add_mesh(malha.extract_cells(fora), color=COR_FORA, line_width=3, pickable=True,
+                                        name="filtro_fora")
+                        alvo = malha.extract_cells(dentro)
+                    else:
+                        ativo = msk[np.asarray(alvo.cell_data["elem"], int)]
+                        fora = alvo.extract_cells(np.where(~ativo)[0])
+                        if fora.n_cells:
+                            pl.add_mesh(fora, color=COR_FORA, smooth_shading=True, ambient=0.3, diffuse=0.7,
+                                        pickable=False, name="filtro_fora")
+                        alvo = alvo.extract_cells(np.where(ativo)[0])
+                    if not alvo.n_cells:
+                        cab += " (nenhum trecho passa no filtro)"
+                    self._filtro_msk = msk
+                    keep = self._rotulos_no_filtro(pts, g, rot_p, msk)
+                    rot_p[:] = [rot_p[k] for k in keep]
+                    rot_t[:] = [rot_t[k] for k in keep]
+                if not alvo.n_cells:
+                    alvo = None
+                if alvo is not None:
+                    pl.add_mesh(alvo, scalars=titulo, cmap="jet", line_width=5, pickable=solidos is None, clim=(lo, hi),
+                                n_colors=og.n_cores or 256, **({"smooth_shading": True, "ambient": 0.3, "diffuse": 0.7}
+                                                               if solidos is not None else {}),
+                                scalar_bar_args={"title": titulo, "vertical": True, "color": self._cores()["texto"],
+                                                 "title_font_size": self._fonte(), "label_font_size": self._fonte() - 2,
+                                                 "fmt": og.fmt_printf(), "width": larg, "height": alt,
+                                                 "position_x": 1 - larg - 0.03, "position_y": 0.5 - alt / 2,
+                                                 "n_labels": (min(og.n_cores + 1, 11) if og.n_cores else 5)})
         if rod and rod.analise == "inel2" and rod.passos[passo].escoou is not None and vista != "Razão (norma)":
             esc = rod.passos[passo].escoou
             locais = [pts[g["elementos"][e, k]] for e in range(len(esc)) for k in (0, 1) if esc[e, k]]
@@ -1703,6 +1734,30 @@ class Janela(QMainWindow):
             self.grafico = replace(self.grafico, escala=self.sp_escala.value())
             self.cfg.setValue("grafico/opcoes", self.grafico.para_texto())
         self.desenhar()
+
+    def _mascara_filtro(self, escalares, g):
+        """Elementos coloridos pelo filtro do resultado (None = sem filtro). Região pela geometria indeformada."""
+        self._filtro_msk = None
+        f = getattr(self, "filtro", None)
+        pf = f.parametros() if f is not None else None
+        if pf is None or escalares is None:
+            return None
+        from interface.filtro_resultado import mascara
+        meios = np.asarray(g["pontos"], float)[g["elementos"]].mean(axis=1)
+        return mascara(escalares, g["barra"], meios, **pf)
+
+    @staticmethod
+    def _rotulos_no_filtro(pts, g, rot_p, msk) -> list[int]:
+        """Índices dos rótulos de valor que ficam (o do elemento mais perto tem de estar no filtro)."""
+        if not rot_p:
+            return []
+        meios = np.asarray(pts, float)[g["elementos"]].mean(axis=1)
+        out = []
+        for k, q in enumerate(rot_p):
+            e = int(np.argmin(np.linalg.norm(meios - np.asarray(q, float), axis=1)))
+            if msk[e]:
+                out.append(k)
+        return out
 
     def solidos_deformados(self, combo, pts_def, escalares=None) -> pv.PolyData | None:
         """Perfis 3D de todas as barras levados pela deformada da malha de cálculo (cada ponto do sólido anda como o
@@ -1751,6 +1806,7 @@ class Janela(QMainWindow):
                 ni, nj = g["elementos"][e - 1]
                 sol.points = V + D[ni] * (1 - t) + D[nj] * t
                 sol.point_data["resultado"] = np.full(len(V), float(escalares[e - 1]) if escalares is not None else 0.0)
+                sol.cell_data["elem"] = np.full(sol.n_cells, e - 1)      # filtro do resultado (por elemento)
                 partes.append(sol)
         if not partes:
             return None
