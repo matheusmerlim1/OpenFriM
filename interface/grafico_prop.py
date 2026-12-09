@@ -8,11 +8,11 @@ from dataclasses import replace
 
 from PySide6.QtCore import Signal
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import (QButtonGroup, QColorDialog, QComboBox, QDoubleSpinBox, QFormLayout, QGroupBox,
-                               QHBoxLayout, QLabel, QPushButton, QRadioButton, QSpinBox, QToolButton, QVBoxLayout,
-                               QWidget)
+from PySide6.QtWidgets import (QAbstractSpinBox, QButtonGroup, QColorDialog, QComboBox, QDoubleSpinBox, QFormLayout,
+                               QGroupBox, QHBoxLayout, QLabel, QPushButton, QRadioButton, QSizePolicy, QSpinBox,
+                               QToolButton, QVBoxLayout, QWidget)
 
-from nucleo.grafico import ESCALAS_DEFORMADA, FONTES, LEGENDA, MODOS_FAIXA, OpcoesGrafico
+from nucleo.grafico import ESCALAS_DEFORMADA, FONTES, LEGENDA, MAPAS, MODOS_FAIXA, OpcoesGrafico
 
 AUTO, DEFINIDA = "Automática (5 % do modelo)", "Definida pelo usuário"
 
@@ -114,9 +114,14 @@ class PainelGrafico(QWidget):
             self.cb_cores.addItem(f"{n} faixas", n)
         self.cb_leg = QComboBox()
         self.cb_leg.addItems(list(LEGENDA))
-        fl.addRow("Cores", self.cb_cores)
-        fl.addRow("Legenda", self.cb_leg)
-        self.bt_leg = QPushButton("Legenda na posição padrão")
+        self.cb_mapa = QComboBox()
+        for nome, k in MAPAS.items():
+            self.cb_mapa.addItem(nome, k)
+        self.cb_mapa.setToolTip("Cores da escala, do menor ao maior valor")
+        fl.addRow("Mapa de cores", self.cb_mapa)
+        fl.addRow("Faixas", self.cb_cores)
+        fl.addRow("Tamanho", self.cb_leg)
+        self.bt_leg = QPushButton("Legenda: posição padrão")
         self.bt_leg.setToolTip("A legenda pode ser arrastada na vista (clique nela e arraste; a borda redimensiona). "
                                "Este botão a devolve para a direita.")
         self.bt_leg.clicked.connect(self.legenda_padrao.emit)
@@ -125,28 +130,34 @@ class PainelGrafico(QWidget):
         v.addWidget(g)
 
         # texto
-        g = QGroupBox("Texto (legenda e valores)")
+        g = QGroupBox("Texto")
         f = QFormLayout(g)
         self.cb_fonte = QComboBox()
         self.cb_fonte.addItems(list(FONTES))
         self.sp_tam = QSpinBox()
         self.sp_tam.setRange(0, 72)
         self.sp_tam.setSpecialValueText("o da Exibição")
-        h = QHBoxLayout()
-        self.bt_cor = QPushButton()
-        self.bt_cor.setToolTip("Cor do texto")
-        self.bt_cor.clicked.connect(self._escolher_cor)
-        self.bt_tema = QPushButton("Tema")
-        self.bt_tema.setToolTip("Cor do tema (claro/escuro)")
-        self.bt_tema.clicked.connect(lambda: self._cor(""))
-        h.addWidget(self.bt_cor, 1)
-        h.addWidget(self.bt_tema)
         f.addRow("Fonte", self.cb_fonte)
         f.addRow("Tamanho", self.sp_tam)
-        f.addRow("Cor", h)
+        self._cores_sel = {"texto": "", "legenda": ""}
+        self.bt_cor, self.bt_tema = {}, {}
+        for k, rot, dica in (("texto", "Valores", "Cor dos valores escritos nas barras e nós"),
+                             ("legenda", "Legenda", "Cor do título e dos números da escala de cores")):
+            h = QHBoxLayout()
+            b = QPushButton()
+            b.setToolTip(dica)
+            b.clicked.connect(lambda _=False, k=k: self._escolher_cor(k))
+            t = QToolButton()
+            t.setText("↺")
+            t.setToolTip("Voltar à cor do tema (claro/escuro)")
+            t.clicked.connect(lambda _=False, k=k: self._cor(k, ""))
+            h.addWidget(b, 1)
+            h.addWidget(t)
+            self.bt_cor[k], self.bt_tema[k] = b, t
+            f.addRow(f"Cor — {rot.lower()}", h)
         v.addWidget(g)
 
-        self.bt_todos = QPushButton("Aplicar a todos os resultados")
+        self.bt_todos = QPushButton("Aplicar a todos")
         self.bt_todos.setToolTip("Leva a escala (automática ou % do limite), as cores, a legenda e o texto deste "
                                  "resultado para todos os outros (deslocamento, esforços, tensões, razão). "
                                  "A faixa de/até não: cada resultado tem a sua unidade.")
@@ -157,7 +168,7 @@ class PainelGrafico(QWidget):
         self.lb_erro.setWordWrap(True)
         v.addWidget(self.lb_erro)
         v.addStretch(1)
-        self._cor_texto = ""
+        self._compactar()
 
         self.bt_ok.clicked.connect(lambda: self.ok.emit(self.opc))
         self.bt_x.clicked.connect(lambda: self.cancelar.emit(self.original))
@@ -165,7 +176,7 @@ class PainelGrafico(QWidget):
         for w in (self.sp_min, self.sp_max, self.sp_pct, self.sp_div, self.sp_L, self.sp_def):
             w.valueChanged.connect(self._editou)
         self.sp_tam.valueChanged.connect(self._editou)
-        for w in (self.cb_cores, self.cb_leg, self.cb_fonte):
+        for w in (self.cb_cores, self.cb_leg, self.cb_fonte, self.cb_mapa):
             w.currentIndexChanged.connect(self._editou)
         self.cb_def.currentIndexChanged.connect(self._def_escolhida)
         self.grupo.buttonToggled.connect(lambda *_: self._editou())
@@ -203,7 +214,9 @@ class PainelGrafico(QWidget):
         self.cb_leg.setCurrentText(e.legenda)
         self.cb_fonte.setCurrentText(e.fonte)
         self.sp_tam.setValue(int(e.tam_fonte))
-        self._cor(e.cor_texto, emitir=False)
+        self.cb_mapa.setCurrentIndex(max(self.cb_mapa.findData(e.mapa), 0))
+        self._cor("texto", e.cor_texto, emitir=False)
+        self._cor("legenda", e.cor_legenda, emitir=False)
         self._carregando = False
         self._habilitar()
 
@@ -231,29 +244,57 @@ class PainelGrafico(QWidget):
             s.setEnabled(m == "definida")
         self.sp_pct.setEnabled(m == "limite")
         defo = self.vista == "Deformada"
-        self.sp_div.setEnabled(m == "limite" and defo)
-        self.sp_L.setEnabled(m == "limite" and defo)
+        self.sp_div.setEnabled(m in ("limite", "fator") and defo)
+        self.sp_L.setEnabled(m in ("limite", "fator") and defo)
         self.sp_def.setEnabled(self.cb_def.currentData() == "def")
-        self.lb_limite.setText(self.ref_limite(self.vista, self.opc.estilo(self.vista)) if m == "limite" else "")
+        self.lb_limite.setText(self.ref_limite(self.vista, self.opc.estilo(self.vista)) if m in ("limite", "fator") else "")
 
-    def _cor(self, cor: str, emitir=True):
-        self._cor_texto = cor
-        self.bt_cor.setText(cor or "(tema)")
-        self.bt_cor.setStyleSheet(f"background:{cor}; color:{'white' if cor and QColor(cor).lightness() < 128 else 'black'}"
-                                  if cor else "")
+    def _compactar(self):
+        """Painel estreito (como o PropertyManager): nada força largura — antes o texto da direita ficava cortado."""
+        from PySide6.QtWidgets import QComboBox as _C
+        for w in self.findChildren(_C):
+            w.setSizeAdjustPolicy(_C.AdjustToMinimumContentsLengthWithIcon)
+            w.setMinimumContentsLength(6)
+            w.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        for w in self.findChildren(QAbstractSpinBox):      # faixa ±1e12 dava 250 px de largura mínima
+            w.setMinimumWidth(50)
+            w.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+        for w in self.findChildren(QLabel):
+            if w is not self.lb_titulo:
+                w.setWordWrap(True)
+        for w in self.findChildren(QPushButton):
+            w.setMinimumWidth(40)
+            w.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+        for r in self.rb.values():
+            r.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+        for f in self.findChildren(QFormLayout):
+            f.setRowWrapPolicy(QFormLayout.WrapAllRows)        # rótulo em cima do campo (PropertyManager)
+            f.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
+        self.lb_titulo.setWordWrap(True)
+        self.lb_titulo.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.setMinimumWidth(0)
+
+    def _cor(self, qual: str, cor: str, emitir=True):
+        self._cores_sel[qual] = cor
+        b = self.bt_cor[qual]
+        b.setText(cor or "(tema)")
+        b.setStyleSheet(f"background:{cor}; color:{'white' if cor and QColor(cor).lightness() < 128 else 'black'}"
+                        if cor else "")
         if emitir:
             self._editou()
 
-    def _escolher_cor(self):
-        c = QColorDialog.getColor(QColor(self._cor_texto or "#000000"), self, "Cor do texto")
+    def _escolher_cor(self, qual: str = "texto"):
+        c = QColorDialog.getColor(QColor(self._cores_sel[qual] or "#000000"), self,
+                                  "Cor dos valores" if qual == "texto" else "Cor da legenda")
         if c.isValid():
-            self._cor(c.name())
+            self._cor(qual, c.name())
 
     def estilo_tela(self):
         e = self.opc.estilo(self.vista)
         return replace(e, modo=self._modo(), vmin=self.sp_min.value(), vmax=self.sp_max.value(),
                        pct=self.sp_pct.value(), fonte=self.cb_fonte.currentText(), tam_fonte=self.sp_tam.value(),
-                       cor_texto=self._cor_texto, n_cores=int(self.cb_cores.currentData()),
+                       cor_texto=self._cores_sel["texto"], cor_legenda=self._cores_sel["legenda"],
+                       mapa=self.cb_mapa.currentData(), n_cores=int(self.cb_cores.currentData()),
                        legenda=self.cb_leg.currentText())
 
     def _editou(self, *_):

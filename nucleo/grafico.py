@@ -25,13 +25,19 @@ NOME_GRANDEZA = {"desloc": "Deslocamento", "forca": "Força (P, V2, V3)", "momen
                  "tensao": "Tensão"}
 LEGENDA = {"Pequena": (0.06, 0.35), "Média": (0.08, 0.5), "Grande": (0.1, 0.7)}   # (largura, altura) da tela
 FONTES = ("Arial", "Courier", "Times")          # as do VTK (texto da vista 3D)
-MODOS_FAIXA = {"auto": "Automática (menor → maior valor)", "definida": "Definida (de / até)",
-               "limite": "Pelo limite (% do escoamento / flecha admissível)"}
+MODOS_FAIXA = {"auto": "Automática", "definida": "Definida (de / até)", "limite": "% do limite (fy, flecha…)",
+               "fator": "Fator 0 a 1 (÷ limite, SAP)"}
+# escala do fator (como a razão do SAP2000: 0; 0,5; 0,7; 0,9; 1,0 — acima de 1 em cor própria)
+MARCAS_FATOR = (0.0, 0.5, 0.7, 0.9, 1.0)
+COR_ACIMA_FATOR = "magenta"
+# mapa de cores da escala (nome na tela → colormap do matplotlib/pyvista)
+MAPAS = {"Arco-íris (SOLIDWORKS)": "jet", "Turbo": "turbo", "Viridis": "viridis", "Azul → vermelho": "coolwarm",
+         "Calor (amarelo → vermelho)": "YlOrRd", "Plasma": "plasma", "Cinza": "gray_r"}
 # deformada (como o SOLIDWORKS Simulation): escala 0 = sem deformação; 1 = escala real
 ESCALAS_DEFORMADA = (("Sem deformação", 0.0), ("Escala real (1×)", 1.0), ("2×", 2.0), ("5×", 5.0), ("10×", 10.0),
                      ("20×", 20.0), ("50×", 50.0), ("100×", 100.0), ("200×", 200.0), ("500×", 500.0))
 # o que "aplicar a todos" copia (a faixa definida de/até não: cada resultado tem a sua unidade)
-CAMPOS_COPIAVEIS = ("modo", "pct", "fonte", "tam_fonte", "cor_texto", "n_cores", "legenda")
+CAMPOS_COPIAVEIS = ("modo", "pct", "fonte", "tam_fonte", "cor_texto", "cor_legenda", "mapa", "n_cores", "legenda")
 
 
 @dataclass
@@ -45,7 +51,9 @@ class EstiloResultado:
     pct: float = 80.0
     fonte: str = "Arial"
     tam_fonte: int = 0                # 0 = o tamanho do painel Exibição
-    cor_texto: str = ""               # "" = a do tema
+    cor_texto: str = ""               # valores escritos no modelo; "" = a do tema
+    cor_legenda: str = ""             # título e números da legenda; "" = a do tema
+    mapa: str = "jet"                 # cores da escala (MAPAS)
     n_cores: int = 0
     legenda: str = "Média"
 
@@ -60,6 +68,8 @@ class EstiloResultado:
             raise ValueError(f"fonte {self.fonte!r}: use {', '.join(FONTES)}")
         if not 0 <= int(self.tam_fonte) <= 72:
             raise ValueError("tamanho do texto: 0 (automático) a 72")
+        if self.mapa not in MAPAS.values():
+            raise ValueError(f"mapa de cores {self.mapa!r} inválido")
         if self.n_cores and not 2 <= self.n_cores <= 64:
             raise ValueError("faixas de cor: 2 a 64 (ou 0 = contínuo)")
 
@@ -122,6 +132,8 @@ class OpcoesGrafico:
         v = np.asarray(valores, float)
         if e.modo == "definida":
             return float(e.vmin), float(e.vmax)
+        if e.modo == "fator":
+            return 0.0, 1.0
         if e.modo == "limite" and limite and limite > 0:
             hi = float(e.pct) / 100.0 * float(limite)
             return (-hi if v.size and v.min() < 0 else 0.0), hi
@@ -252,3 +264,38 @@ def limite_resultado(m, vista: str, valores, barra_elem, opc: "OpcoesGrafico") -
         lim = float(opc.converter(d, "desloc"))
         return (lim or None), f"δ adm = L/{opc.flecha_div:g} = {opc.texto(lim)} {opc.unidade('desloc')} (L = {L:.0f} mm)"
     return None, "sem limite para este resultado"
+
+
+def limites_por_elemento(m, vista: str, barra_elem, opc: "OpcoesGrafico") -> np.ndarray:
+    """Limite de CADA elemento (na unidade da vista) para o fator 0 a 1 do SAP: tensão → fy da barra; esforço →
+    esforço de escoamento do perfil da barra; deformada → flecha admissível. Sem limite: nan."""
+    barras = np.asarray(barra_elem, int)
+    out = np.full(len(barras), np.nan)
+    cache: dict[int, float] = {}
+    for k, f in enumerate(barras):
+        f = int(f)
+        if f not in cache:
+            lim = 0.0
+            if vista.startswith("Tensão"):
+                lim = float(opc.converter(fy_barra(m, f), "tensao"))
+            elif vista.startswith("Esforço") and f in m.barras:
+                comp = vista.split()[-1]
+                gr = grandeza_do_componente(comp)
+                cap = capacidade_secao(m.secoes[m.barras[f]["secao"]], fy_barra(m, f), comp)
+                lim = float(opc.converter(cap / (1e3 if gr == "forca" else 1e6), gr))
+            elif vista == "Deformada":
+                lim = float(opc.converter(flecha_admissivel(m, opc.flecha_div, opc.flecha_L)[0], "desloc"))
+            elif vista == "Razão (norma)":
+                lim = 1.0
+            cache[f] = lim if lim > 0 else np.nan
+        out[k] = cache[f]
+    return out
+
+
+def fatores(valores, limites) -> np.ndarray:
+    """|valor| ÷ limite elemento a elemento; sem limite → 0."""
+    v = np.abs(np.asarray(valores, float))
+    lim = np.asarray(limites, float)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        f = v / lim
+    return np.where(np.isfinite(f), f, 0.0)

@@ -32,6 +32,7 @@ from nucleo import memoria
 from nucleo.modelador import validar
 from nucleo.normas import norma_do_modelo
 from nucleo.projeto import ANALISES, Projeto, definir_opensees, opensees_disponivel
+from nucleo.grafico import COR_ACIMA_FATOR, MARCAS_FATOR
 
 VERSAO = "0.3.0"
 VISTAS = ["Modelo (seções)", "Cargas (todas)", "Cargas", "Deformada", "Esforço P", "Esforço V2", "Esforço V3", "Esforço T", "Esforço M2",
@@ -470,7 +471,7 @@ class Janela(QMainWindow):
                   c("tabela", "Ver todas as cargas", lambda: self.cb_vista.setCurrentText("Cargas (todas)"),
                     "Mostrar todas as cargas na vista")])
         # 4) ANÁLISE E AJUSTES
-        p = cm.aba("4 Análise e ajustes", "Rodar a análise, verificar pela norma e ajustar parâmetros")
+        p = cm.aba("4 Análise e ajustes", "Rodar a análise e ajustar parâmetros")
         p.widget(self.cb_combo, "Combinação / padrão")
         self.ac_nova_combo = c("combinacao", "Combinações", lambda: self.nova_combinacao(),
                                "Criar combinação de cargas (padrões × fatores); a seta abre editar / gerar pela norma")
@@ -489,16 +490,6 @@ class Janela(QMainWindow):
         self.ac_rodar = c("rodar", "Rodar", self.rodar, "Rodar a análise", "F5")
         p.grande(self.ac_rodar)
         p.separador()
-        self.ac_aisc = c("norma", "Verificar norma", self.verificar, "Verificar as barras pela norma escolhida", "F6")
-        p.grande(self.ac_aisc)
-        self.ac_comparar = c("comparar", "Comparar normas…", self.comparar_normas,
-                             "Verificar por várias normas e ver o parecer comparando os resultados", "Shift+F6")
-        p.grande(self.ac_comparar)
-        self.ac_fig_u = c("figura_u", "Figura de utilização", lambda: self.figura_utilizacao(mostrar=True, escolher=True),
-                          "Planta com o índice de utilização de cada barra (faixas de cor, apoios, pilares) — "
-                          "PNG para a memória de cálculo")
-        p.grande(self.ac_fig_u)
-        p.separador()
         self.ac_relatorio = c("relatorio", "Relatório", lambda: self.relatorio(),
                               "Relatório da análise: Word, SMath Studio e PowerPoint com imagens")
         p.grande(self.ac_relatorio, [c("relatorio", f, lambda k=k: self.relatorio([k]), f"Só o {f}")
@@ -514,7 +505,7 @@ class Janela(QMainWindow):
                     "Unidades, casas decimais, faixa e tamanho da legenda, escala da deformada (como o SOLIDWORKS "
                     "Simulation)")])
         # 5) RESULTADOS (como a pasta Resultados do SOLIDWORKS Simulation): o que mostrar na vista
-        p = cm.aba("5 Resultados", "Escolher o resultado mostrado: deslocamentos, esforços, tensões, razão da norma")
+        p = cm.aba("5 Resultados", "Resultado mostrado (deslocamentos, esforços, tensões, razão da norma) e verificação pela norma")
         self.cb_combo_res = QComboBox()
         self.cb_combo_res.setToolTip("Combinação / caso cujo resultado aparece na vista")
         self.cb_combo_res.setSizeAdjustPolicy(QComboBox.AdjustToContents)
@@ -543,6 +534,17 @@ class Janela(QMainWindow):
             [(v, v) for v in TENSAO_VISTA])
         res("razao", "norma", "Razão (norma)", "Razão (norma)", "Utilização de cada barra pela norma (rode Verificar norma)")
         res("modelo", "tabela", "Sem resultado", "Modelo (seções)", "Volta a mostrar só o modelo")
+        # verificação e comparação pela norma: com o resultado (pedido 09/dez)
+        p.separador()
+        self.ac_aisc = c("norma", "Verificar norma", self.verificar, "Verificar as barras pela norma escolhida", "F6")
+        p.grande(self.ac_aisc)
+        self.ac_comparar = c("comparar", "Comparar normas…", self.comparar_normas,
+                             "Verificar por várias normas e ver o parecer comparando os resultados", "Shift+F6")
+        p.grande(self.ac_comparar)
+        self.ac_fig_u = c("figura_u", "Figura de utilização", lambda: self.figura_utilizacao(mostrar=True, escolher=True),
+                          "Planta com o índice de utilização de cada barra (faixas de cor, apoios, pilares) — "
+                          "PNG para a memória de cálculo")
+        p.grande(self.ac_fig_u)
         p.separador()
         p.coluna([c("tabela", "Filtro do resultado…", self.abrir_filtro,
                     "Colorir só acima/abaixo de um valor ou numa região (o resto fica cinza), como no SOLIDWORKS"),
@@ -550,6 +552,17 @@ class Janela(QMainWindow):
                   c("tabela", "Dividir a tela", lambda: self.dividir_tela("1" if self.vista2 is not None else "h"),
                     "Duas vistas do mesmo modelo, cada uma com o seu resultado (como no SAP2000)")])
         p.grande(c("relatorio", "Relatório", lambda: self.relatorio(), "Word, SMath e PowerPoint da análise"))
+        # 6) REFERÊNCIA: cada norma (equações, fatores de carga, passo a passo das contas) — pedido 09/dez
+        p = cm.aba("6 Referência", "Normas usadas: a matemática, os fatores de carga e o passo a passo das contas")
+        from nucleo.normas import NORMAS as _NORMAS
+        p.grande(c("tabela", "Como o programa calcula", lambda: self.abrir_referencia("Como o programa calcula"),
+                   "Análise, tensões e o fator 0 a 1 da escala de cores"))
+        p.grande(c("combinacao", "Fatores de carga", lambda: self.abrir_referencia("Combinações e fatores de carga"),
+                   "γ, ψ0 e combinações de cada norma; as combinações do modelo em padrão × fator"))
+        p.separador()
+        for _n in _NORMAS:
+            p.grande(c("norma", _n, lambda n=_n: self.abrir_referencia(n),
+                       f"{_NORMAS[_n]['titulo']}: fatores, equações e o passo a passo da barra mais solicitada"))
         tr = QToolBar("CommandManager")
         tr.setObjectName("command_manager")
         tr.setMovable(False)
@@ -1830,7 +1843,10 @@ class Janela(QMainWindow):
         solidos = None
         cas = self.proj.cascas(combo, rod, passo) if rod is not None and vista != "Razão (norma)" else None
         sv = self._valores_casca(vista, cas, rod, passo)
-        todos = escalares if sv is None else (sv if escalares is None or not len(escalares) else np.r_[escalares, sv])
+        if (escalares is not None and vista != "Razão (norma)"
+                and self.grafico.estilo(vista).modo == "fator"):        # como o SAP: valor ÷ limite, de 0 a 1
+            escalares, sv, titulo, cab = self._para_fator(vista, escalares, sv, cas, g, pts, tam, rot_p, rot_t, cab)
+        todos =escalares if sv is None else (sv if escalares is None or not len(escalares) else np.r_[escalares, sv])
         if vista != "Razão (norma)" and self.ck_perfis.isChecked():   # resultado no perfil 3D (não só na linha)
             solidos = self.solidos_deformados(combo, pts, escalares)
         if vista != "Razão (norma)":
@@ -1896,11 +1912,13 @@ class Janela(QMainWindow):
                 if not alvo.n_cells:
                     alvo = None
                 if alvo is not None:
-                    ator = pl.add_mesh(alvo, scalars=titulo, cmap="jet", line_width=5, pickable=solidos is None,
+                    ator = pl.add_mesh(alvo, scalars=titulo, cmap=est.mapa, line_width=5, pickable=solidos is None,
                                        clim=(lo, hi), n_colors=est.n_cores or 256, show_scalar_bar=False,
+                                       **({"above_color": COR_ACIMA_FATOR} if est.modo == "fator" else {}),
                                        **({"smooth_shading": True, "ambient": 0.3, "diffuse": 0.7}
                                           if solidos is not None else {}))
-                    lim_tot = limite_resultado(self.proj.sap, vista, escalares, g["barra"], og)[0]
+                    lim_tot = (None if est.modo == "fator" else
+                               limite_resultado(self.proj.sap, vista, escalares, g["barra"], og)[0])
                     self._legenda(pl, ator, vista, titulo, est, (larg, alt), fs_leg, lo, hi, lim_tot,
                                   (float(np.min(todos)), float(np.max(todos))))
                 if cas is not None:
@@ -1928,7 +1946,41 @@ class Janela(QMainWindow):
         return cab
 
     # ---- áreas (cascas, diafragma, corpo, só carga) ----------------------------------------------------------------
-    COR_AREA = {"carga": "#b0bec5", "diafragma": "#4fc3f7", "corpo": "#ffb74d", "membrana": "#81c784",
+    def _para_fator(self, vista, escalares, sv, cas, g, pts, tam, rot_p, rot_t, cab):
+        """Troca o resultado pelo fator valor ÷ limite de cada barra (fy, esforço de escoamento, flecha admissível),
+        como a razão do SAP2000; os números escritos no modelo passam a ser o fator."""
+        from nucleo.grafico import fatores, flecha_admissivel, limites_por_elemento
+        og = self.grafico
+        m = self.proj.sap
+        f = fatores(escalares, limites_por_elemento(m, vista, g["barra"], og))
+        if sv is not None:
+            if vista.startswith("Tensão"):
+                lims = []
+                for a in cas["area"]:
+                    ar = m.areas.get(int(a), {})
+                    fy = m.materiais.get((m.secoes_area.get(ar.get("secao")) or {}).get("Material"), {}).get("Fy", 0)
+                    lims.append(float(og.converter(fy, "tensao")) if fy else np.nan)
+                sv = fatores(sv, lims)
+            elif vista == "Deformada":
+                adm = float(og.converter(flecha_admissivel(m, og.flecha_div, og.flecha_L)[0], "desloc"))
+                sv = fatores(sv, [adm] * len(sv))
+            else:
+                sv = None
+        if self.ck_valores.isChecked():
+            rot_p.clear()
+            rot_t.clear()
+            meio = pts[g["elementos"]].mean(axis=1)
+            for k in self._espalhar(meio, f, 0.05 * tam)[:30]:
+                if f[k] > 0.05 * max(f.max(), 1e-12):
+                    rot_p.append(meio[k])
+                    rot_t.append(og.texto(f[k]))
+        n_acima = int((f > 1.0).sum()) + (int((sv > 1.0).sum()) if sv is not None else 0)
+        tudo = f if sv is None else np.r_[f, sv]
+        cab += (f" — fator = valor ÷ limite (0 a 1, como o SAP): máx. {og.texto(tudo.max() if tudo.size else 0)}"
+                + (f"; {n_acima} trecho(s) acima de 1" if n_acima else ""))
+        return f, sv, "Fator (valor ÷ limite)", cab
+
+    COR_AREA = {"carga":"#b0bec5", "diafragma": "#4fc3f7", "corpo": "#ffb74d", "membrana": "#81c784",
                 "placa": "#aed581", "casca": "#66bb6a"}
 
     def _valores_casca(self, vista, cas, rod, passo):
@@ -1968,7 +2020,8 @@ class Janela(QMainWindow):
             pl.add_mesh(malha, color="#90a4ae", opacity=0.45, show_edges=True, edge_color="#607d8b", pickable=False)
             return None
         malha.cell_data[titulo] = sv
-        ator = pl.add_mesh(malha, scalars=titulo, cmap="jet", clim=faixa, n_colors=(est.n_cores or 256),
+        ator = pl.add_mesh(malha, scalars=titulo, cmap=est.mapa, clim=faixa, n_colors=(est.n_cores or 256),
+                           **({"above_color": COR_ACIMA_FATOR} if est.modo == "fator" else {}),
                            show_scalar_bar=False, show_edges=True, edge_color="#455a64", pickable=False)
         if self.ck_valores.isChecked() and len(sv):
             k = int(np.argmax(sv))
@@ -2025,11 +2078,14 @@ class Janela(QMainWindow):
         o limite (fy, esforço de escoamento, flecha admissível) marcado na barra quando cai dentro da escala.
         Na vista principal pode ser arrastada e redimensionada com o mouse; a posição fica salva."""
         og = self.grafico
-        cor = est.cor_texto or self._cores()["texto"]
+        cor = est.cor_legenda or self._cores()["texto"]          # legenda: cor própria (os valores no modelo: cor_texto)
         lut = ator.mapper.lookup_table
         # rótulos com vírgula (o printf do VTK só faz ponto): as marcas são anotações da tabela de cores
         n = (min(est.n_cores, 10) if est.n_cores else 6)
         notas = {float(v): og.texto(v) for v in np.linspace(lo, hi, n + 1)}
+        if est.modo == "fator":                                  # marcas do SAP: 0; 0,5; 0,7; 0,9; 1,0
+            notas = {float(v): og.texto(v) for v in MARCAS_FATOR}
+            limite = None
         if limite and lo <= limite <= hi:
             nl = self.NOME_LIMITE.get(vista, "fy" if vista.startswith("Tensão") else "escoamento")
             perto = min(notas, key=lambda v: abs(v - limite))
@@ -2051,6 +2107,12 @@ class Janela(QMainWindow):
                                   n_labels=0, outline=False, fill=False, fmt=og.fmt_printf())
         if barra is None:
             return
+        if est.modo == "fator":
+            try:
+                barra.SetDrawAboveRangeSwatch(True)             # > 1: acima do limite (cor própria)
+                barra.SetAboveRangeAnnotation("> 1")
+            except Exception:  # noqa: BLE001
+                pass
         try:
             barra.SetDrawAnnotations(True)
             barra.SetAnnotationTextScaling(False)
@@ -2113,7 +2175,7 @@ class Janela(QMainWindow):
             p1, p2 = rep.GetPosition(), rep.GetPosition2()
             self.mover_legenda(p1[0], p1[1], p2[0], p2[1], redesenhar=False)
             from PySide6.QtCore import QTimer
-            QTimer.singleShot(0, self.desenhar)          # fora do callback do widget (ele é desligado no redesenho)
+            QTimer.singleShot(0, self, self.desenhar)         # fora do callback do widget (ele é desligado no redesenho)
 
         w.AddObserver("EndInteractionEvent", soltou)
         w.On()
@@ -2138,6 +2200,16 @@ class Janela(QMainWindow):
             self.cfg.setValue("grafico/legenda_pos", f"{x:.4f};{y:.4f};{w:.4f};{h:.4f}")
         if redesenhar:
             self.desenhar()
+
+    def abrir_referencia(self, topico: str = "Como o programa calcula"):
+        """Janela Referência (aba 6) aberta no tópico; uma só janela, reaproveitada."""
+        from interface.referencia_ui import JanelaReferencia
+        if getattr(self, "janela_ref", None) is None:
+            self.janela_ref = JanelaReferencia(self, lambda: (self.proj, self.aisc))
+        self.janela_ref.mostrar(topico)
+        self.janela_ref.show()
+        self.janela_ref.raise_()
+        return self.janela_ref
 
     def opcoes_grafico(self, opc=None):
         """Opções do gráfico (como o SOLIDWORKS Simulation): unidades, casas decimais, faixa e tamanho da legenda,

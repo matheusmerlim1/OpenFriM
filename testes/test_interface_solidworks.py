@@ -46,7 +46,7 @@ def _portico(j):
 
 def test_command_manager_abas_na_ordem_do_trabalho(j):
     assert list(j.cm.paginas) == ["1 Esboço", "2 Perfil", "3 Fixações e cargas", "4 Análise e ajustes",
-                                  "5 Resultados"]
+                                  "5 Resultados", "6 Referência"]
     assert j.cm.abas.shape() == QtWidgets.QTabBar.RoundedSouth                 # abas embaixo, como no SOLIDWORKS
     esb = j.cm.paginas["1 Esboço"].botoes
     assert {"Esboço", "Linha", "Retângulo", "Círculo", "Aparar", "Cota inteligente", "Relações"} <= set(esb)
@@ -174,7 +174,11 @@ def test_seletor_de_insercao_clicavel(app):
 def test_figura_de_utilizacao_na_aba_analise(j, tmp_path, monkeypatch):
     m = _portico(j)
     S.membro_estrutural(m, [0, 1, 2], "W250X32.7")
-    assert "Figura de utilização" in j.cm.paginas["4 Análise e ajustes"].botoes
+    assert "Figura de utilização" in j.cm.paginas["5 Resultados"].botoes
+    # regressão (09/dez): verificar / comparar normas ficam com o resultado (aba 5), não na aba 4
+    assert {"Verificar norma", "Comparar normas…"} <= set(j.cm.paginas["5 Resultados"].botoes)
+    assert not {"Verificar norma", "Comparar normas…", "Figura de utilização"} & set(
+        j.cm.paginas["4 Análise e ajustes"].botoes)
     monkeypatch.setattr("interface.app.QMessageBox.information", lambda *a, **k: None)
     assert j.figura_utilizacao() is None                                       # sem verificação: avisa e não faz
     j.aisc = {f: {"razao": u, "metodo": "ASD", "norma": "AISC 360-16", "secao": "W250X32.7", "combo": "C1",

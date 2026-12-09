@@ -159,3 +159,64 @@ def test_limite_marcado_na_legenda(j):
     assert any(t.startswith("fy = ") for t in textos)                     # fy marcado na barra
     assert all("." not in t for t in textos)                              # números com vírgula
     assert barra.GetDrawAnnotations()
+
+
+def test_painel_cabe_estreito(j):
+    """Regressão (09/dez): no painel lateral o texto da direita ficava cortado (campos forçavam largura)."""
+    j.novo("viga")
+    analisar(j, [next(iter(j.proj.sap.combos))])
+    j.abrir_propriedades("Tensão normal")
+    assert j.pg.minimumSizeHint().width() <= 260
+
+
+def test_cor_da_legenda_separada_e_mapa_de_cores(j):
+    """Cor dos valores ≠ cor da legenda; mapa de cores da escala escolhido no painel."""
+    j.novo("viga")
+    analisar(j, [next(iter(j.proj.sap.combos))])
+    j.abrir_propriedades("Tensão normal")
+    pg = j.pg
+    pg._cor("texto", "#ff0000")
+    pg._cor("legenda", "#00aa00")
+    pg.cb_mapa.setCurrentIndex(pg.cb_mapa.findData("viridis"))
+    e = j.grafico.estilo("Tensão normal")
+    assert (e.cor_texto, e.cor_legenda, e.mapa) == ("#ff0000", "#00aa00", "viridis")
+    j.mostrar_resultado("Tensão normal")
+    j.desenhar()
+    barra = j._legenda_info[1]
+    import pyvista as pv
+    assert barra.GetTitleTextProperty().GetColor() == pytest.approx(pv.Color("#00aa00").float_rgb, abs=0.01)
+    lut = barra.GetLookupTable()
+    assert lut.GetTableValue(0)[:3] == pytest.approx(pv.LookupTable("viridis").GetTableValue(0)[:3], abs=0.02)
+    pg.aplicar_a_todos()
+    assert j.grafico.estilo("Deformada").mapa == "viridis" and j.grafico.estilo("Deformada").cor_legenda == "#00aa00"
+
+
+def test_fator_0_a_1_como_o_sap(j):
+    """Pedido (09/dez): mostrar como o SAP, fator 0 a 1 = valor ÷ limite de cada barra (fy, esforço de escoamento,
+    flecha admissível); legenda com as marcas 0; 0,5; 0,7; 0,9; 1,0 e acima de 1 em cor própria."""
+    from nucleo.grafico import fatores, limites_por_elemento
+    j.novo("viga")
+    analisar(j, [next(iter(j.proj.sap.combos))])
+    m = j.proj.sap
+    f = next(iter(m.barras))
+    fy = m.materiais[m.secoes[m.barras[f]["secao"]]["Material"]]["Fy"]
+    o = OpcoesGrafico()
+    lim = limites_por_elemento(m, "Tensão normal", [f, f], o)
+    assert lim == pytest.approx([fy, fy])
+    assert fatores([-fy / 2, 2 * fy], lim) == pytest.approx([0.5, 2.0])
+    assert fatores([1.0], [np.nan]) == pytest.approx([0.0])                    # sem limite: 0
+    j.grafico = j.grafico.com_estilo("Tensão normal", EstiloResultado(modo="fator"))
+    assert j.grafico.faixa_resultado("Tensão normal", [5.0, 900.0], None) == (0.0, 1.0)
+    j.mostrar_resultado("Tensão normal")
+    j.desenhar()
+    cab = j.vista.renderer.actors["cabecalho"].GetInput()
+    barra = j._legenda_info[1]
+    lut = barra.GetLookupTable()
+    textos = {lut.GetAnnotation(k) for k in range(lut.GetNumberOfAnnotatedValues())}
+    assert {"0", "0,50", "0,70", "0,90", "1,00"} <= textos
+    assert "fator = valor ÷ limite" in cab
+    assert barra.GetDrawAboveRangeSwatch()
+    assert lut.GetRange() == pytest.approx((0.0, 1.0))
+    # o painel de propriedades oferece o modo
+    j.abrir_propriedades("Tensão normal")
+    assert j.pg._modo() == "fator"

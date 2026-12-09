@@ -1,0 +1,256 @@
+"""Referência (aba 6): o que cada norma usada no programa diz e como o programa faz as contas — fatores de carga e
+combinações, resistências e interação, o fator 0 a 1 da escala de cores — com o passo a passo da barra mais solicitada
+do modelo aberto (as mesmas contas da memória de cálculo, memoria_mc.detalhe_barra, aqui em HTML).
+
+Os valores (γ, ψ0, Ω, φ, γm) vêm dos módulos das normas (nucleo/normas), que citam o item de cada um — nada é
+repetido aqui à mão."""
+from __future__ import annotations
+
+import html
+import re
+
+from .normas import NORMAS, combinacoes as C
+from .normas import aisc360_16, dnv_c101, nbr8800
+
+TOPICOS_GERAIS = ("Como o programa calcula", "Combinações e fatores de carga")
+
+
+def topicos() -> list[str]:
+    return list(TOPICOS_GERAIS) + list(NORMAS)
+
+
+def _br(v, casas=2) -> str:
+    s = f"{float(v):.{casas}f}".replace(".", ",")
+    return s
+
+
+# ---- equações no formato da memória (SMath: F.y, sqrt, pi, 'MPa) → HTML -----------------------------------------
+_GREGO = {"gamma": "γ", "lambda": "λ", "chi": "χ", "pi": "π", "phi": "φ", "Omega": "Ω", "psi": "ψ", "delta": "δ",
+          "sigma": "σ", "tau": "τ"}
+
+
+def eq_html(expr: str) -> str:
+    """'F.cr = 0.658^(F.y/F.e)*F.y' → F<sub>cr</sub> = 0,658<sup>(F<sub>y</sub>/F<sub>e</sub>)</sup>·F<sub>y</sub>."""
+    s = html.escape(expr)
+    s = s.replace("&#x27;kN*&#x27;m", " kN·m").replace("&#x27;", " ")
+    s = s.replace("sqrt(", "√(").replace("&lt;=", "≤").replace("&gt;=", "≥")
+    for k, g in _GREGO.items():
+        s = re.sub(rf"\b{k}\b", g, s)
+    s = re.sub(r"(?<![\w.])([A-Za-zγλχπφΩψδσ]+)\.([A-Za-z0-9]+)", r"\1<sub>\2</sub>", s)   # F.y → Fy
+    s = re.sub(r"\^\(([^()]*(?:\([^()]*\)[^()]*)*)\)", r"<sup>(\1)</sup>", s)                 # ^(...) → expoente
+    s = re.sub(r"\^([\w.]+)", r"<sup>\1</sup>", s)
+    s = s.replace("*", "·")
+    s = re.sub(r"(?<=\d)\.(?=\d)", ",", s)                                                     # 0.658 → 0,658
+    return s
+
+
+class DocHtml:
+    """Mesma interface de memoria_mc._Doc (par, eq, item, titulo, tabela) gravando HTML."""
+
+    def __init__(self):
+        self.partes: list[str] = []
+
+    def titulo(self, texto, nivel=1):
+        self.partes.append(f"<h{nivel + 1}>{html.escape(texto)}</h{nivel + 1}>")
+
+    def par(self, texto="", negrito=False, italico=False):
+        t = html.escape(texto)
+        if negrito:
+            t = f"<b>{t}</b>"
+        if italico:
+            t = f"<i>{t}</i>"
+        self.partes.append(f"<p>{t}</p>")
+
+    def item(self, texto):
+        self.partes.append(f"<ul><li>{html.escape(texto)}</li></ul>")
+
+    def eq(self, expr, sufixo=""):
+        self.partes.append(f'<p class="eq">{eq_html(expr)}<span class="item">{html.escape(sufixo)}</span></p>')
+
+    def tabela(self, titulo, cab, linhas, larg=None, fonte=8):
+        h = [f"<p><b>{html.escape(titulo)}</b></p><table><tr>"]
+        h += [f"<th>{html.escape(str(c))}</th>" for c in cab]
+        h.append("</tr>")
+        for lin in linhas:
+            h.append("<tr>" + "".join(f"<td>{html.escape(str(v))}</td>" for v in lin) + "</tr>")
+        h.append("</table>")
+        self.partes.append("".join(h))
+
+    def html(self, titulo: str) -> str:
+        return (f"<html><head><style>{CSS}</style></head><body><h1>{html.escape(titulo)}</h1>"
+                + "\n".join(self.partes) + "</body></html>")
+
+
+CSS = ("body{font-family:Segoe UI,Arial;font-size:10pt} h1{font-size:15pt} h2{font-size:12.5pt;margin-top:14px} "
+       "h3{font-size:11pt} p.eq{font-family:Cambria Math,Times New Roman,serif;font-size:11pt;margin-left:18px} "
+       "span.item{color:#607d8b;font-family:Segoe UI,Arial;font-size:9pt} table{border-collapse:collapse} "
+       "th,td{border:1px solid #90a4ae;padding:2px 6px} th{background:#eceff1}")
+
+
+# ---- conteúdo ---------------------------------------------------------------------------------------------------
+def _padroes_exemplo():
+    class P:
+        def __init__(self, tipo, pp=0.0):
+            self.tipo, self.peso_proprio = tipo, pp
+    return {"PP": P("Dead", 1.0), "SOBRECARGA": P("Live"), "VENTO": P("Wind")}
+
+
+def _combos_texto(ger) -> list[list[str]]:
+    return [[c.nome, " + ".join(f"{_br(f)}·{p}" for p, f in c.casos), c.descricao,
+             "sim" if c.mais_um_terco else ""] for c in ger.combos]
+
+
+def _fatores_norma(doc: DocHtml, norma: str, padroes: dict | None):
+    """Fatores de carga (γ, ψ0) da norma, a regra de combinação e as combinações geradas para os padrões do modelo
+    (ou de um exemplo PP + SOBRECARGA + VENTO), com a conta de cada fator."""
+    doc.titulo("Fatores de carga e combinações")
+    if norma == "NBR 8800:2008":
+        doc.par("Combinações últimas normais (4.7.7.2.1): cada ação variável é a principal uma vez; as demais entram "
+                "reduzidas por ψ0.")
+        doc.eq("F.d = Σ(gamma.g*F.G) + gamma.q1*F.Q1 + Σ(gamma.qj*psi.0j*F.Qj)")
+        doc.tabela("Tabela 1 e Tabela 2 da NBR 8800 (como o programa usa)", ["Ação (tipo do padrão)", "γ", "ψ0"], [
+            ["Peso próprio de estrutura metálica (Dead)", _br(C.NBR_GAMA_G["dead"]), "–"],
+            ["Peso próprio de elementos construtivos / equipamentos (Super Dead e outros G)",
+             _br(C.NBR_GAMA_G["super dead"]), "–"],
+            ["Permanente favorável (combinações com vento)", _br(C.NBR_GAMA_G_FAVORAVEL), "–"],
+            ["Vento (Wind)", _br(C.NBR_Q["wind"][0]), _br(C.NBR_Q["wind"][1], 1)],
+            ["Temperatura", _br(C.NBR_Q["temperature"][0]), _br(C.NBR_Q["temperature"][1], 1)],
+            ["Uso e ocupação e demais variáveis", _br(C.NBR_Q_USO), "0,5 / 0,7 / 0,8 (aba Norma)"]])
+        doc.par("Conta do fator de uma variável secundária (exemplo: vento com sobrecarga principal):")
+        y, psi = C.NBR_Q["wind"]
+        doc.eq(f"gamma.q*psi.0 = {y}*{psi} = {round(y * psi, 4)}")
+        doc.par("Resistência: γa1 = 1,10 (normais) ou 1,00 (excepcionais) — 4.8.2, Tabela 3.")
+    elif norma.startswith("DNV"):
+        doc.par("Estado-limite último (Sec.2 1.3.3.2, Tabela 1): duas combinações; a) predomina carga funcional, "
+                "b) predomina carga ambiental. Nota 2: em a) também com G e Q = 1,0 se der efeito maior.")
+        doc.tabela("Tabela 1 (fatores γf)", ["Combinação", "G", "Q", "E (ambiental)", "D (deformação)"], [
+            ["ULS a)", _br(C.DNV_A["G"]), _br(C.DNV_A["Q"]), _br(C.DNV_A["E"]), _br(C.DNV_A["T"])],
+            ["ULS b)", _br(C.DNV_B["G"]), _br(C.DNV_B["Q"]), _br(C.DNV_B["E"]), _br(C.DNV_B["T"])]])
+        doc.eq("F.d = gamma.fG*G + gamma.fQ*Q + gamma.fE*E + gamma.fD*D")
+        doc.par("Resistência de cálculo (Sec.2 1.3.3.3, Tabela 2): resistência nominal da AISC 360 ÷ γm.")
+        doc.tabela("Tabela 2 (γm)", ["Estado-limite", "γm"], [[k, _br(v)] for k, v in dnv_c101.GAMA_M.items()])
+        doc.eq("R.d = R.k/gamma.M")
+    elif norma in ("AISC ASD 1989", "API RP 2A-WSD"):
+        doc.par("Tensões admissíveis: as cargas entram SEM fator (1,0). Com carga ambiental de projeto as tensões "
+                "admissíveis sobem 1/3 (AISC ASD A5.2; API 6.1.2).")
+        doc.eq("F.adm' = 4/3*F.adm")
+        if norma == "API RP 2A-WSD":
+            doc.par("API 5.2.2, Tabela 5.1: ambiental com a sobrecarga máxima (condições 1 e 3) e com a mínima "
+                    "(2 e 4).")
+    else:
+        doc.par("AISC 360 B2: as combinações são as do código de obras aplicável ou da ASCE/SEI 7 (fora do acervo) — "
+                "o programa não gera; monte-as na aba Combinações. A resistência disponível usa Ω (ASD) ou φ (LRFD):")
+        doc.tabela("Fatores de resistência (capítulos D, E, F, G)", ["Estado-limite", "Ω (ASD)", "φ (LRFD)"], [
+            [n, _br(aisc360_16.OMEGA[k]), _br(aisc360_16.PHI[k])] for k, n in
+            (("t", "Tração (D2)"), ("c", "Compressão (E1)"), ("b", "Flexão (F1)"), ("v", "Cortante (G1)"),
+             ("v_laminado_I", "Cortante, alma de perfil I laminado (G2.1a)"))])
+        doc.eq("R.a = R.n/Omega")
+        doc.eq("R.u = phi*R.n")
+    exemplo = not padroes
+    pads = padroes or _padroes_exemplo()
+    from .normas import gerar_combinacoes, NORMAS as N
+    try:
+        ger = gerar_combinacoes(norma, pads, **{k: next(iter(o.values())) for k, o in N[norma]["parametros"].items()})
+    except Exception as e:  # noqa: BLE001 — referência: nunca quebra
+        doc.par(f"(não foi possível gerar as combinações: {e})", italico=True)
+        return
+    if ger.combos:
+        doc.tabela("Combinações geradas " + ("para o exemplo PP (Dead) + SOBRECARGA (Live) + VENTO (Wind)" if exemplo
+                                             else "com os padrões do modelo"),
+                   ["Nome", "Fatores × padrões", "Descrição", "+1/3"], _combos_texto(ger))
+    for a in ger.avisos:
+        doc.par("Aviso: " + a, italico=True)
+
+
+def _equacoes(doc: DocHtml, norma: str):
+    from .memoria_mc import EQ_GERAIS
+    doc.titulo("Resistência e interação — as equações que o programa usa")
+    doc.par(NORMAS[norma]["nota"])
+    for nome, expr in EQ_GERAIS.get(norma, []):
+        if nome:
+            doc.par(nome, negrito=True)
+        doc.eq(expr)
+    if norma == "NBR 8800:2008":
+        doc.tabela("γa1 (4.8.2, Tabela 3)", ["Combinação", "γa1"], [[k, _br(v)] for k, v in nbr8800.GAMA_A1.items()])
+
+
+def _combos_do_modelo(doc: DocHtml, m):
+    """As combinações do modelo expandidas em padrão × fator (soma linear, como o SAP2000)."""
+    from .conversor_sap import expandir
+    linhas = []
+    for c in m.combos:
+        try:
+            linhas.append([c, " + ".join(f"{_br(f)}·{p}" for p, f in expandir(m, c) if f)])
+        except Exception:  # noqa: BLE001 — combinação não linear (envoltória…)
+            linhas.append([c, "(não linear: envoltória / máximo)"])
+    if linhas:
+        doc.titulo("Combinações do modelo — cargas aplicadas")
+        doc.par("Cada combinação é a soma dos padrões multiplicados pelo fator (superposição linear). Os esforços da "
+                "combinação são os dos padrões × fator, somados:")
+        doc.eq("S.comb = Σ(f.i*S.i)")
+        doc.tabela("Combinações (padrão × fator)", ["Combinação", "Fatores × padrões"], linhas)
+
+
+def _passo_a_passo(doc: DocHtml, proj, norma: str, aisc: dict | None):
+    from .memoria_mc import detalhe_barra
+    doc.titulo("Passo a passo no modelo aberto — barra mais solicitada")
+    res = {f: r for f, r in (aisc or {}).items() if r.get("norma") == norma}
+    if not res:
+        doc.par("Verifique pela norma (F6, aba 5 Resultados) com esta norma para ver aqui as contas da barra mais "
+                "solicitada, com os números do modelo.", italico=True)
+        return
+    f = max(res, key=lambda k: res[k]["razao"])
+    try:
+        detalhe_barra(doc, proj, f, res[f])
+    except Exception as e:  # noqa: BLE001
+        doc.par(f"(passo a passo indisponível para a barra {f}: {e})", italico=True)
+
+
+def _como_calcula(doc: DocHtml):
+    doc.titulo("Análise")
+    doc.par("Pórtico espacial por elementos finitos (barras com 6 graus de liberdade por nó; áreas como casca Q4). "
+            "1ª ordem: um sistema linear por combinação; 2ª ordem (P-Δ) e inelástica pelo OpenSees.")
+    doc.eq("K*u = F")
+    doc.par("Esforços de cada barra a partir dos deslocamentos dos nós, nas estações ao longo dela.")
+    doc.titulo("Tensões")
+    doc.eq("sigma = P/A ± M.3/S.33 ± M.2/S.22")
+    doc.eq("sigma.vm = sqrt(sigma^2 + 3*tau^2)")
+    doc.titulo("Fator 0 a 1 da escala de cores (como a razão do SAP2000)")
+    doc.par("Em Propriedades do gráfico → Faixa → Fator 0 a 1: cada barra é dividida pelo seu próprio limite. "
+            "Marcas 0; 0,5; 0,7; 0,9; 1,0; acima de 1 aparece em magenta.")
+    doc.eq("f = |sigma|/f.y")
+    doc.par("Tensões: fy do material da barra.", italico=True)
+    doc.eq("f = |P|/(f.y*A)")
+    doc.eq("f = |V|/(0.6*f.y*A.v)")
+    doc.eq("f = |M|/(f.y*Z)")
+    doc.par("Esforços: esforço de escoamento do perfil (sem Z, usa S).", italico=True)
+    doc.eq("f = |delta|/(L/n)")
+    doc.par("Deslocamento: flecha admissível L/n (n e L em Propriedades do gráfico; L = 0 → a barra mais longa).",
+            italico=True)
+    doc.par("Razão (norma): a razão da verificação (F6), já de 0 a 1 — é a que vale para o projeto; o fator 0 a 1 "
+            "das tensões e esforços é só a comparação com o escoamento, sem flambagem nem coeficientes.", negrito=True)
+
+
+def html_topico(topico: str, proj=None, aisc: dict | None = None) -> str:
+    doc = DocHtml()
+    m = getattr(proj, "sap", None)
+    if topico == "Como o programa calcula":
+        _como_calcula(doc)
+        return doc.html(topico)
+    if topico == "Combinações e fatores de carga":
+        doc.par("Fatores de carga de cada norma e como o programa gera as combinações a partir do tipo de cada "
+                "padrão (Dead, Live, Wind… — aba Cargas). G permanente, Q variável, E ambiental, T temperatura.")
+        for n in NORMAS:
+            doc.partes.append(f"<h2>{html.escape(n)}</h2>")
+            _fatores_norma(doc, n, getattr(m, "padroes", None) or None)
+        if m is not None:
+            _combos_do_modelo(doc, m)
+        return doc.html(topico)
+    e = NORMAS[topico]
+    doc.par(f"{e['titulo']} — métodos: {', '.join(e['metodos'])}.", negrito=True)
+    _fatores_norma(doc, topico, getattr(m, "padroes", None) or None)
+    _equacoes(doc, topico)
+    if m is not None:
+        _combos_do_modelo(doc, m)
+        _passo_a_passo(doc, proj, topico, aisc)
+    return doc.html(topico)
