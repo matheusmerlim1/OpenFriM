@@ -108,6 +108,8 @@ def dividir_barra(m: ModeloSAP, f: int, partes: int) -> list[int]:
 def _herdar(nova: dict, b: dict):
     """Barra criada ao partir outra: mesmo ponto de inserção, ângulo de eixos locais e modificadores."""
     nova["cardinal"] = b["cardinal"]
+    if b.get("jt_off"):
+        nova["jt_off"] = b["jt_off"]
     for k in ("ang", "mod", "malha_nos"):
         if k in b:
             nova[k] = dict(b[k]) if k == "mod" else b[k]
@@ -502,9 +504,15 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path) -> Path:
     tab("FRAME RELEASE ASSIGNMENTS 1 - GENERAL",
         [_linha(Frame=F(f), **{k: k in b["rel_i"] for k in REL_I}, **{k: k in b["rel_j"] for k in REL_J})
          for f, b in sorted(m.barras.items()) if b["rel_i"] or b["rel_j"]])
+    def _jt(b):
+        o = b.get("jt_off")
+        if not o:
+            return {}
+        return dict(CoordSys=o["sis"], **{f"JtOffset{k}I": v for k, v in zip("XYZ", o["i"])},
+                    **{f"JtOffset{k}J": v for k, v in zip("XYZ", o["j"])})
     tab("FRAME INSERTION POINT ASSIGNMENTS",
-        [_linha(Frame=F(f), CardinalPt=b["cardinal"], Mirror2=False, Mirror3=False, StiffTransform=True,
-                Transform=True) for f, b in sorted(m.barras.items()) if b.get("cardinal", 10) != 10])
+        [_linha(Frame=F(f), CardinalPt=b["cardinal"], **_jt(b), Mirror2=False, Mirror3=False, StiffTransform=True,
+                Transform=True) for f, b in sorted(m.barras.items()) if b.get("cardinal", 10) != 10 or b.get("jt_off")])
     tab("FRAME LOCAL AXES ASSIGNMENTS 1 - TYPICAL",
         [_linha(Frame=F(f), Angle=float(b["ang"]), AdvanceAxes=False) for f, b in sorted(m.barras.items())
          if b.get("ang")])

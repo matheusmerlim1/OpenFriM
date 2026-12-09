@@ -36,8 +36,13 @@ def tabela_esforcos(msap, mapa, res, caso: str) -> list[dict]:
     for f in sorted(msap.barras):
         info = mapa["barras"][f]
         est = info["estacoes"]
+        th = info.get("theta", 0.0)
+        c, sn = np.cos(th), np.sin(th)
         for k, e in enumerate(info["elementos"]):
-            F = res.esforcos[e - 1]
+            F = np.array(res.esforcos[e - 1], float)
+            if th:                                 # eixos principais do elemento → eixos 2, 3 do SAP2000
+                for a, b in ((1, 2), (4, 5), (7, 8), (10, 11)):
+                    F[a], F[b] = c * F[a] - sn * F[b], sn * F[a] + c * F[b]
             pontos = [(est[k], -F[0], -F[1], -F[2], -F[3], F[4], -F[5])]
             if k == len(info["elementos"]) - 1 or True:
                 pontos.append((est[k + 1], F[6], F[7], F[8], F[9], -F[10], F[11]))

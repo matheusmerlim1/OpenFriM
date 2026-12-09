@@ -303,3 +303,34 @@ def test_atalhos_solidworks_vistas_e_desfazer(janela):
     d = j.mostrar_atalhos()
     assert d.findChild(QtWidgets.QTableWidget).rowCount() > 20
     d.close()
+
+
+def test_linha_a_mao_depois_cota_e_angulo(janela, monkeypatch):
+    """Pedido (09/dez): criar a linha à mão e depois pôr a dimensão/ângulo (como no SOLIDWORKS), sem digitar
+    coordenadas: duplo clique na linha (Selecionar) abre a cota com comprimento e ângulo."""
+    from interface import esboco_ui as U
+    j = janela
+    e = j.esb
+    e.entrar(plano="Plano XZ (Y = 0)")
+    e.usar("linha")
+    e.clique(*_tela(j, (0, 0, 0)))
+    e.clique(*_tela(j, (2980, 0, 1420)))                 # "mais ou menos" — o encaixe vai para a grade
+    e.fim_cadeia()
+    ls = j.proj.sap.esboco["linhas"]
+    assert len(ls) == 1
+    # o diálogo de verdade, com os valores trocados pelo usuário
+    d = U.DialogoCota(j, j.proj.sap, e.plano, 0, [])
+    assert d.sp_L.value() == pytest.approx(float(np.linalg.norm(ls[0]["b"] - ls[0]["a"])), abs=0.05)
+    d.sp_L.setValue(3000)
+    d.sp_ang.setValue(30)                                # mexer no ângulo marca "Ângulo"
+    assert d.valores() == {"comprimento": 3000, "angulo": 30, "ref": None}
+    monkeypatch.setattr(U.DialogoCota, "exec", lambda self: U.QDialog.Accepted)
+    monkeypatch.setattr(U.DialogoCota, "valores", lambda self: {"comprimento": 3000, "angulo": 30, "ref": None})
+    e.usar("selecionar")
+    meio = (ls[0]["a"] + ls[0]["b"]) / 2
+    assert e.duplo_clique(*_tela(j, meio))
+    a2, b2 = e.plano.para_2d(ls[0]["a"]), e.plano.para_2d(ls[0]["b"])
+    assert np.linalg.norm(b2 - a2) == pytest.approx(3000)
+    assert np.degrees(np.arctan2(*(b2 - a2)[::-1])) == pytest.approx(30)
+    e.desfazer()                                         # Ctrl+Z volta a linha desenhada à mão
+    assert np.linalg.norm(j.proj.sap.esboco["linhas"][0]["b"] - j.proj.sap.esboco["linhas"][0]["a"]) != pytest.approx(3000)

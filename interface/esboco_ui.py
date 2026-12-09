@@ -4,8 +4,8 @@ confirmação ✓ ✗) e Membro estrutural (linhas do esboço → barras com o p
 Fluxo: Esboço (escolhe o plano; a vista fica normal a ele e mostra a grade) → Linha: clique no início e nos pontos
 seguintes (encadeia; botão direito ou Esc termina a cadeia); a linha "puxa" do último ponto até o cursor com o
 comprimento e a relação H/V; o clique gruda nas pontas/meios das linhas e nos nós que estão no plano, senão na grade.
-Valores exatos: digite Δu/Δv ou comprimento/ângulo no painel e Enter. Cota inteligente: clique numa linha e digite o
-comprimento. ✓ sai do esboço mantendo as linhas; ✗ descarta o que foi feito nesta edição.
+Valores exatos: digite Δu/Δv ou comprimento/ângulo no painel e Enter. Cota inteligente (ou duplo clique / botão
+Cota…): desenhe a linha à mão e depois dê o comprimento e o ângulo, como no SOLIDWORKS. ✓ sai do esboço mantendo as linhas; ✗ descarta o que foi feito nesta edição.
 Membro estrutural: escolha o perfil, clique nas linhas (ou use as selecionadas no esboço) → ✓ cria/troca as barras.
 """
 from __future__ import annotations
@@ -203,6 +203,57 @@ class DialogoPlano(QDialog):
         return S.plano_3_pontos(*(m.juntas[i] for i in ids), nome=nome or f"Plano pelos nós {ids[0]}-{ids[1]}-{ids[2]}")
 
 
+class DialogoCota(QDialog):
+    """Cota inteligente de uma linha: comprimento e ângulo (a partir do eixo u do plano ou em relação a outra linha).
+    Desenha-se a linha à mão e depois se dá a medida, como no SOLIDWORKS."""
+
+    def __init__(self, pai, m, plano: S.Plano, k: int, outras: list[int]):
+        super().__init__(pai)
+        self.m, self.plano, self.k = m, plano, k
+        self.setWindowTitle(f"Cota inteligente — L{k + 1}")
+        ln = S.esboco_do_modelo(m)["linhas"][k]
+        fixa = S.ponta_fixa(m, k)
+        livre = "b" if fixa == "a" else "a"
+        self._abs = S.angulo_linha(plano, ln[fixa], ln[livre])
+        v = QVBoxLayout(self)
+        f = QFormLayout()
+        self.sp_L = _spin(1.0, 1e7, " mm", 1, float(np.linalg.norm(ln["b"] - ln["a"])))
+        self.ck_ang = QCheckBox("Ângulo")
+        self.sp_ang = _spin(-360, 360, "°", 2, self._abs)
+        self.cb_ref = QComboBox()
+        self.cb_ref.addItem("eixo u do plano (horizontal do esboço)", None)
+        for i in outras:
+            self.cb_ref.addItem(f"linha L{i + 1}", i)
+        f.addRow("Comprimento", self.sp_L)
+        f.addRow(self.ck_ang, self.sp_ang)
+        f.addRow("   medido a partir de", self.cb_ref)
+        v.addLayout(f)
+        dica = QLabel(f"A ponta ligada a outras linhas fica parada ({'início' if fixa == 'a' else 'fim'} da linha); "
+                      "a outra anda e leva junto as linhas presas nela.")
+        dica.setWordWrap(True)
+        dica.setStyleSheet("color: #9aa5ad; font-size: 8pt;")
+        v.addWidget(dica)
+        self.sp_ang.valueChanged.connect(lambda _: self.ck_ang.setChecked(True))
+        self.cb_ref.currentIndexChanged.connect(self._ref_mudou)
+        from interface.pt import botoes
+        bb = botoes(QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel))
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        v.addWidget(bb)
+        self.sp_L.setFocus()
+        self.sp_L.selectAll()
+
+    def _ref_mudou(self, _):
+        r = self.cb_ref.currentData()
+        self.sp_ang.blockSignals(True)
+        self.sp_ang.setValue(self._abs if r is None else S.angulo_entre(self.m, self.plano, self.k, r))
+        self.sp_ang.blockSignals(False)
+
+    def valores(self) -> dict:
+        return {"comprimento": self.sp_L.value(), "angulo": self.sp_ang.value() if self.ck_ang.isChecked() else None,
+                "ref": self.cb_ref.currentData() if self.ck_ang.isChecked() else None}
+
+
 def _cabecalho(titulo: str, ok, cancelar) -> tuple[QHBoxLayout, QLabel]:
     h = QHBoxLayout()
     lb = QLabel(titulo)
@@ -354,7 +405,10 @@ class PainelEsboco(QWidget):
         self.bt_apagar.setToolTip("Apagar as linhas selecionadas (Del)")
         self.bt_membro = QPushButton(icone("membro", 16), "Membro…")
         self.bt_membro.setToolTip("Membro estrutural: dar perfil às linhas selecionadas")
+        self.bt_cota = QPushButton(icone("cota", 16), "Cota…")
+        self.bt_cota.setToolTip("Cota inteligente da linha selecionada: comprimento e ângulo (ou duplo clique na linha)")
         hb.addWidget(self.bt_apagar)
+        hb.addWidget(self.bt_cota)
         hb.addWidget(self.bt_membro, 1)
         gv.addLayout(hb)
         v.addWidget(g, 1)
@@ -542,6 +596,9 @@ class ControleEsboco(QObject):
         self.pe.bt_inserir.clicked.connect(lambda *_: self.inserir_digitado())
         self.pe.bt_apagar.clicked.connect(lambda *_: self.apagar_selecionadas())
         self.pe.bt_membro.clicked.connect(lambda *_: self.abrir_membro())
+        self.pe.bt_cota.clicked.connect(lambda *_: self.dialogo_cota(self.sel[0]) if self.sel else
+                                        QMessageBox.information(self.j, "Cota inteligente",
+                                                                "Selecione uma linha (clique nela ou na lista)."))
         self.pe.lista.itemSelectionChanged.connect(self._lista_mudou)
         self.pe.sp_grade.valueChanged.connect(lambda _: self.j.desenhar() if self.ativo else None)
         self.pmb.bt_todas.clicked.connect(lambda *_: self._membro_sel([k for k, ln in enumerate(self.linhas)
@@ -671,12 +728,13 @@ class ControleEsboco(QObject):
         self.pe.bt_ferr[ferramenta].setChecked(True)
         ajuda = {
             "linha": "Linha: clique no início e nos pontos seguintes (a linha continua do último ponto). Botão "
-                     "direito ou Esc termina a cadeia. Pontos exatos: digite Δu/Δv ou L/ângulo e Enter.",
+                     "direito ou Esc termina a cadeia. Desenhe à mão e depois dê a medida com a Cota inteligente "
+                     "(ou digite Δu/Δv ou L/ângulo e Enter).",
             "retangulo": "Retângulo: clique em dois cantos opostos (ou digite Δu/Δv a partir do início e Enter).",
-            "selecionar": "Selecionar: clique nas linhas (clique de novo tira). Del apaga; Membro estrutural dá "
-                          "perfil às selecionadas.",
-            "cota": "Cota inteligente: clique numa linha e digite o comprimento (a ponta final se move junto com "
-                    "as linhas ligadas a ela).",
+            "selecionar": "Selecionar: clique nas linhas (clique de novo tira); duplo clique dá a cota. Del apaga; "
+                          "Membro estrutural dá perfil às selecionadas.",
+            "cota": "Cota inteligente: clique numa linha e dê o comprimento e o ângulo (a partir do eixo u ou de "
+                    "outra linha). A ponta ligada a outras linhas fica parada; a outra anda e leva as linhas presas nela.",
         }[ferramenta]
         self.pe.lb_ajuda.setText(f"Plano: {self.plano.nome if self.plano else '–'}. {ajuda}")
         if redesenhar:
@@ -833,6 +891,26 @@ class ControleEsboco(QObject):
         return k if d[k] < tol_px else None
 
     # ---- ações ---------------------------------------------------------------------------------------------------
+    def duplo_clique(self, x, y) -> bool:
+        """Duplo clique numa linha (fora da ferramenta Linha/Retângulo): cota inteligente, como no SOLIDWORKS."""
+        if not self.ativo or self.membro or self.ferramenta in ("linha", "retangulo"):
+            return False
+        k = self.linha_na_tela(x, y)
+        if k is None:
+            return False
+        self.arrasto = None
+        self.dialogo_cota(k)
+        return True
+
+    def dialogo_cota(self, k: int):
+        p = self.plano
+        outras = [i for i, ln in enumerate(self.linhas) if i != k and abs(p.distancia(ln["a"])) < 1
+                  and abs(p.distancia(ln["b"])) < 1]
+        d = DialogoCota(self.j, self.m, p, k, outras)
+        if d.exec() == QDialog.Accepted:
+            return self.cotar(k, **d.valores())
+        return False
+
     def clique(self, x, y):
         if self.membro:
             k = self.linha_na_tela(x, y)
@@ -851,14 +929,8 @@ class ControleEsboco(QObject):
             return
         if self.ferramenta == "cota":
             k = self.linha_na_tela(x, y)
-            if k is None:
-                return
-            ln = self.linhas[k]
-            L0 = float(np.linalg.norm(ln["b"] - ln["a"]))
-            L, ok = QInputDialog.getDouble(self.j, "Cota inteligente", f"Comprimento da linha L{k + 1} (mm):", L0,
-                                           1.0, 1e7, 1)
-            if ok:
-                self.cotar(k, L)
+            if k is not None:
+                self.dialogo_cota(k)
             return
         r = self.ponto(x, y)
         if r is None:
@@ -970,9 +1042,8 @@ class ControleEsboco(QObject):
         self.ini = None
         self.j.desenhar()
 
-    def cotar(self, k: int, L: float):
-        """Cota inteligente: a linha k passa a medir L (a ponta b anda na direção da linha; pontas de outras linhas
-        que estavam nela andam junto, como a relação 'coincidente' do SOLIDWORKS)."""
+    def cotar(self, k: int, comprimento: float | None = None, angulo: float | None = None, ref: int | None = None):
+        """Cota inteligente: a linha k passa a ter o comprimento e/ou o ângulo dados (nucleo.esboco.cotar_linha)."""
         ln = self.linhas[k]
         if ln["perfil"]:
             QMessageBox.information(self.j, "Cota inteligente",
@@ -980,14 +1051,15 @@ class ControleEsboco(QObject):
                                     "Apague o membro (aba Barras) ou desenhe outra linha.")
             return False
         self.marco()
-        a, b = ln["a"], ln["b"].copy()
-        u = (b - a) / np.linalg.norm(b - a)
-        nb = a + u * L
-        for i, o in enumerate(self.linhas):
-            for e in ("a", "b"):
-                if (i != k or e == "b") and np.linalg.norm(o[e] - b) < 0.5 and not o["perfil"]:
-                    o[e] = nb.copy()
-        self.j.log(f"Cota: L{k + 1} = {L:g} mm")
+        try:
+            S.cotar_linha(self.m, self.plano, k, comprimento, angulo, ref)
+        except ValueError as e:
+            self.historico.pop()
+            QMessageBox.information(self.j, "Cota inteligente", str(e))
+            return False
+        partes = ([f"{comprimento:g} mm"] if comprimento is not None else []) + \
+                 ([f"{angulo:g}°" + (f" com L{ref + 1}" if ref is not None else "")] if angulo is not None else [])
+        self.j.log(f"Cota: L{k + 1} = {', '.join(partes)}")
         self.j.modificado = True
         self._lista()
         self.j.desenhar()
@@ -1151,7 +1223,9 @@ class ControleEsboco(QObject):
                 if n2[1] < -1e-9 or (abs(n2[1]) < 1e-9 and n2[0] > 0):
                     n2 = -n2                               # acima da horizontal, à esquerda da vertical
                 rot_pts.append(p.para_3d((a2 + b2) / 2 + n2 * 0.025 * tam_pl))
-                txt.append(f"{np.linalg.norm(b2 - a2):.0f}")
+                ang = float(np.degrees(np.arctan2(d[1], d[0]))) % 180.0
+                txt.append(f"{np.linalg.norm(b2 - a2):.0f}" + ("" if min(ang % 90.0, 90.0 - ang % 90.0) < 0.05
+                                                                   else f"  {ang:.1f}°"))
             pl.add_point_labels(np.array(rot_pts), txt, font_size=fs, text_color=COR_LINHA, shape_opacity=0.0,
                                 show_points=False, always_visible=True, pickable=False, justification_horizontal="center")
         if self.ini is not None:

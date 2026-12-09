@@ -70,3 +70,34 @@ def test_plano_sugerido_e_o_que_tem_mais_linhas():
     p = S.plano_sugerido(m)
     assert p.nome == "Plano XY (Z = 36000)" and p in m.esboco["planos"]
     assert S.plano_sugerido(m) is p and len(m.esboco["planos"]) == 1        # não duplica
+
+
+def test_cota_inteligente_comprimento_e_angulo():
+    """Pedido (09/dez): desenhar a linha à mão e depois dar a dimensão e o ângulo, como no SOLIDWORKS."""
+    from nucleo.conversor_sap import ModeloSAP
+    m = ModeloSAP(*[{} for _ in range(9)])
+    p = S.plano_base("XZ", 0.0)
+    S.esboco_do_modelo(m)
+    # viga em dois trechos e uma diagonal desenhada "à mão" saindo do meio; outra linha presa na ponta livre
+    S.adicionar_linha(m, p.para_3d((0, 0)), p.para_3d((2000, 0)))
+    viga2 = S.adicionar_linha(m, p.para_3d((2000, 0)), p.para_3d((4000, 0)))
+    k = S.adicionar_linha(m, p.para_3d((2000, 0)), p.para_3d((2950, 1020)))
+    j = S.adicionar_linha(m, p.para_3d((2950, 1020)), p.para_3d((2950, 3000)))
+    ls = m.esboco["linhas"]
+    assert S.ponta_fixa(m, k) == "a"                                  # presa à viga (2 linhas) × 1 linha
+    S.cotar_linha(m, p, k, comprimento=1500, angulo=45)
+    assert np.allclose(p.para_2d(ls[k]["b"]), (2000 + 1500 / 2 ** 0.5, 1500 / 2 ** 0.5))
+    assert np.allclose(ls[j]["a"], ls[k]["b"])                       # a linha presa foi junto (coincidente)
+    assert S.angulo_linha(p, ls[k]["a"], ls[k]["b"]) == pytest.approx(45)
+    # ângulo em relação à viga: 30°, mesmo lado (para cima)
+    S.cotar_linha(m, p, k, angulo=30, ref=viga2)
+    assert S.angulo_entre(m, p, k, viga2) == pytest.approx(30)
+    assert p.para_2d(ls[k]["b"])[1] > 0 and np.linalg.norm(ls[k]["b"] - ls[k]["a"]) == pytest.approx(1500)
+    # só comprimento mantém a direção
+    d0 = (ls[k]["b"] - ls[k]["a"]) / 1500
+    S.cotar_linha(m, p, k, comprimento=1000)
+    assert np.allclose((ls[k]["b"] - ls[k]["a"]) / 1000, d0) and np.allclose(ls[j]["a"], ls[k]["b"])
+    # ponta que anda presa a um membro: não deixa
+    ls[j]["perfil"] = "W250X32.7"
+    with pytest.raises(ValueError):
+        S.cotar_linha(m, p, k, comprimento=800)

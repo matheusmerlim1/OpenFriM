@@ -1239,6 +1239,8 @@ class Janela(QMainWindow):
             if self._tag_clique is not None and hasattr(obj, "GetCommand"):
                 obj.GetCommand(self._tag_clique).SetAbortFlag(1)   # no esboço o botão esquerdo não gira a vista
             x, y = obj.GetEventPosition()
+            if getattr(obj, "GetRepeatCount", lambda: 0)() and self.esb.duplo_clique(x, y):
+                return
             self.esb.clique(x, y)
             return
         if self.pm_ativo and self.proj:

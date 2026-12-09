@@ -172,6 +172,90 @@ def adicionar_linha(m, a, b, plano: str = "", tol: float = 0.5) -> int | None:
     return len(ls) - 1
 
 
+def _ligadas(ls, k, q, tol):
+    return [i for i, o in enumerate(ls) if i != k and any(np.linalg.norm(o[e] - q) <= tol for e in ("a", "b"))]
+
+
+def ponta_fixa(m, k: int, tol: float = 0.5) -> str:
+    """Ponta que fica parada na cota: a que está ligada a outras linhas (ou a um nó); empate → a."""
+    ls = esboco_do_modelo(m)["linhas"]
+    ln = ls[k]
+    nos = [np.asarray(p, float) for p in getattr(m, "juntas", {}).values()]
+
+    def peso(q):
+        return len(_ligadas(ls, k, q, tol)) + sum(np.linalg.norm(n - q) <= tol for n in nos)
+    return "b" if peso(ln["b"]) > peso(ln["a"]) else "a"
+
+
+def angulo_linha(plano: Plano, a, b) -> float:
+    """Ângulo (graus, 0–360) da direção a→b no plano, a partir do eixo u, sentido u→v."""
+    d = plano.para_2d(b) - plano.para_2d(a)
+    return float(np.degrees(np.arctan2(d[1], d[0])) % 360.0)
+
+
+def direcao_ref(m, plano: Plano, k: int, ref: int, fixa: str, tol: float = 0.5) -> np.ndarray:
+    """Direção (2D, unitária) da linha de referência, saindo do ponto em comum com a linha k (se houver)."""
+    ls = esboco_do_modelo(m)["linhas"]
+    r = ls[ref]
+    a2, b2 = plano.para_2d(r["a"]), plano.para_2d(r["b"])
+    F = ls[k][fixa]
+    if np.linalg.norm(r["b"] - F) <= tol:
+        a2, b2 = b2, a2
+    d = b2 - a2
+    return d / np.linalg.norm(d)
+
+
+def angulo_entre(m, plano: Plano, k: int, ref: int, tol: float = 0.5) -> float:
+    """Ângulo (graus, 0–180) entre a linha k (saindo da ponta fixa) e a linha ref."""
+    ls = esboco_do_modelo(m)["linhas"]
+    fixa = ponta_fixa(m, k, tol)
+    livre = "b" if fixa == "a" else "a"
+    d = plano.para_2d(ls[k][livre]) - plano.para_2d(ls[k][fixa])
+    d /= np.linalg.norm(d)
+    r = direcao_ref(m, plano, k, ref, fixa, tol)
+    return float(np.degrees(np.arccos(np.clip(d @ r, -1.0, 1.0))))
+
+
+def cotar_linha(m, plano: Plano, k: int, comprimento: float | None = None, angulo: float | None = None,
+                ref: int | None = None, tol: float = 0.5) -> np.ndarray:
+    """Cota inteligente (como no SOLIDWORKS: desenha-se a linha à mão e depois se dá a medida): a linha k passa a ter
+    o comprimento e/ou o ângulo dados. Ângulo em graus: sem `ref`, a partir do eixo u do plano (direção da ponta
+    fixa para a livre); com `ref`, entre a linha k e a linha ref (0–180, girando para o lado em que ela já está).
+    A ponta ligada a outras linhas fica parada; a outra anda, e as pontas de outras linhas sem perfil que estavam
+    nela andam junto (relação 'coincidente'). Devolve a nova posição da ponta que andou. ValueError se a ponta que
+    anda estiver presa a uma linha que já é membro (barra)."""
+    ls = esboco_do_modelo(m)["linhas"]
+    ln = ls[k]
+    if ln["perfil"]:
+        raise ValueError(f"a linha L{k + 1} já é membro ({ln['perfil']})")
+    fixa = ponta_fixa(m, k, tol)
+    livre = "b" if fixa == "a" else "a"
+    F2, M2 = plano.para_2d(ln[fixa]), plano.para_2d(ln[livre])
+    d = (M2 - F2) / np.linalg.norm(M2 - F2)
+    L = float(np.linalg.norm(M2 - F2)) if comprimento is None else float(comprimento)
+    if L <= tol:
+        raise ValueError("comprimento tem de ser positivo")
+    if angulo is not None:
+        if ref is None:
+            t = np.radians(angulo)
+            d = np.array([np.cos(t), np.sin(t)])
+        else:
+            r = direcao_ref(m, plano, k, ref, fixa, tol)
+            lado = 1.0 if (r[0] * d[1] - r[1] * d[0]) >= 0 else -1.0
+            t = np.radians(angulo) * lado
+            d = np.array([r[0] * np.cos(t) - r[1] * np.sin(t), r[0] * np.sin(t) + r[1] * np.cos(t)])
+    antigo = ln[livre].copy()
+    novo = plano.para_3d(F2 + L * d) + plano.normal * plano.distancia(ln[fixa])
+    presas = [i for i in _ligadas(ls, k, antigo, tol) if ls[i]["perfil"]]
+    if presas:
+        raise ValueError(f"a ponta que anda está ligada ao membro L{presas[0] + 1}")
+    for i, o in enumerate(ls):
+        for e in ("a", "b"):
+            if (i == k and e == livre) or (i != k and np.linalg.norm(o[e] - antigo) <= tol):
+                o[e] = novo.copy()
+    return novo
+
+
 def pontos_do_esboco(m) -> list[np.ndarray]:
     return [p for ln in esboco_do_modelo(m)["linhas"] for p in (ln["a"], ln["b"])]
 

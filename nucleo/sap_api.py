@@ -40,7 +40,8 @@ def pasta_sap() -> str | None:
 
 
 def disponivel() -> bool:
-    return pasta_sap() is not None
+    """SAP2000 instalado (OPENSEES_SEM_SAP=1 desliga — testes que não devem abrir o SAP2000)."""
+    return os.environ.get("OPENSEES_SEM_SAP") != "1" and pasta_sap() is not None
 
 
 class SAP:
@@ -144,6 +145,88 @@ class SAP:
         return n
 
 
+def cargas_aplicadas(s: "SAP", padroes: list[str]) -> dict[str, list[dict]]:
+    """Cargas que o SAP2000 GERA na análise (vento API 4F/ASCE, onda, sismo estático…) e que não estão em tabela:
+    numa cópia (o modelo é alterado!) todos os nós são engastados e cada padrão roda num caso próprio. Com tudo
+    engastado, a carga de cada elemento de barra sai do diagrama de esforços (q = −dV/dx, exato para carga linear
+    por elemento) e a carga nos nós é o resto do equilíbrio (−reação + forças dos elementos no nó). Conferido no
+    SAP2000 26 (MC-3010.92: vento W0DEC/W45DEC e DEAD com peso de chapas).
+    Devolve as tabelas sintéticas "@CARGAS GERADAS - BARRAS" e "@CARGAS GERADAS - NOS" (N, mm)."""
+    import collections
+    import numpy as np
+    from System import Array, Boolean, Double, String
+    m, S = s.m, s.S
+    m.SetModelIsLocked(False)
+    m.PointObj.SetRestraint("ALL", Array[Boolean]([True] * 6), S.eItemType.Group)
+    casos = {}
+    for p in padroes:
+        c = "@gerada_" + p
+        m.LoadCases.StaticLinear.SetCase(c)
+        m.LoadCases.StaticLinear.SetLoads(c, 1, Array[String](["Load"]), Array[String]([p]), Array[Double]([1.0]))
+        casos[c] = p
+    m.Analyze.SetRunCaseFlag("", False, True)
+    for c in casos:
+        m.Analyze.SetRunCaseFlag(c, True, False)
+    if m.Analyze.RunAnalysis() != 0:
+        raise RuntimeError("o SAP2000 não rodou o modelo engastado")
+    s._mapa = None
+    s._chaves()
+    dt = m.DatabaseTables
+    dt.SetLoadCombinationsSelectedForDisplay(Array[String]([]))
+    dt.SetLoadCasesSelectedForDisplay(Array[String](list(casos)))
+    R, F, J = s.tabela("JOINT REACTIONS"), s.tabela("ELEMENT FORCES - FRAMES"), s.tabela("ELEMENT JOINT FORCES - FRAMES")
+    barras, nos = [], []
+    grupos = collections.defaultdict(list)
+    for r in F:
+        if r.get("OutputCase") in casos:
+            grupos[(r["OutputCase"], r["Frame"], r.get("FrameElem", ""))].append(r)
+    for (c, f, _), rs in grupos.items():
+        rs.sort(key=lambda r: r["Station"])
+        x = np.array([r["Station"] for r in rs], float)
+        if len(x) < 2 or x[-1] - x[0] < 1e-9:
+            continue
+        for comp in ("P", "V2", "V3"):
+            V = np.array([r.get(comp, 0.0) for r in rs], float)
+            g = min(2, len(x) - 1)
+            cf = np.polyfit(x - x[0], V, g)                   # V(x) → q(x) = −V'(x)
+            dv = np.polyder(cf)
+            q0, q1 = -np.polyval(dv, 0.0), -np.polyval(dv, x[-1] - x[0])
+            if max(abs(q0), abs(q1)) > 1e-9:
+                barras.append({"LoadPat": casos[c], "Frame": f, "Comp": comp, "X0": x[0], "X1": x[-1], "Q0": q0, "Q1": q1})
+    soma = collections.defaultdict(lambda: np.zeros(6))
+    for r in R:
+        if r.get("OutputCase") in casos:
+            soma[(r["OutputCase"], r["Joint"])] -= [r[k] for k in ("F1", "F2", "F3", "M1", "M2", "M3")]
+    for r in J:
+        if r.get("OutputCase") in casos:
+            soma[(r["OutputCase"], r["Joint"])] += [r[k] for k in ("F1", "F2", "F3", "M1", "M2", "M3")]
+    for (c, j), v in soma.items():
+        if np.abs(v[:3]).max() > 1e-3 or np.abs(v[3:]).max() > 1e-1:      # N e N·mm: resto numérico fora
+            nos.append({"LoadPat": casos[c], "Joint": j, **dict(zip(("F1", "F2", "F3", "M1", "M2", "M3"), v.tolist()))})
+    return {"@CARGAS GERADAS - BARRAS": barras, "@CARGAS GERADAS - NOS": nos}
+
+
+def padroes_automaticos(T: dict) -> list[str]:
+    return [r["LoadPat"] for r in T.get("LOAD PATTERN DEFINITIONS", [])
+            if str(r.get("AutoLoad", "None") or "None") not in ("None", "")]
+
+
+def ler_com_cargas_geradas(arquivo: str | Path) -> dict[str, list[dict]]:
+    """Tabelas de um .$2k/.s2k/.sdb pelo SAP2000 + as cargas automáticas geradas por ele (cópia temporária)."""
+    import shutil
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        copia = Path(tmp) / ("modelo" + Path(arquivo).suffix)
+        shutil.copy2(arquivo, copia)
+        with SAP() as s:
+            s.abrir(copia)
+            T = s.tabelas()
+            auto = padroes_automaticos(T)
+            if auto:
+                T.update(cargas_aplicadas(s, auto))
+            return T
+
+
 def ler_sdb(arquivo: str | Path) -> dict[str, list[dict]]:
     """Tabelas do .sdb. O SAP2000 abre uma CÓPIA numa pasta temporária (ao abrir, ele grava .LOG/.OUT/… ao lado do
     arquivo e pode convertê-lo de versão — o original do usuário não é tocado)."""
@@ -154,7 +237,11 @@ def ler_sdb(arquivo: str | Path) -> dict[str, list[dict]]:
         shutil.copy2(arquivo, copia)
         with SAP() as s:
             s.abrir(copia)
-            return s.tabelas()
+            T = s.tabelas()
+            auto = padroes_automaticos(T)
+            if auto:
+                T.update(cargas_aplicadas(s, auto))
+            return T
 
 
 def gravar_sdb(s2k: str | Path, sdb: str | Path) -> Path:

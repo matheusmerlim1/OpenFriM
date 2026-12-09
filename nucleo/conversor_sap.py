@@ -67,6 +67,7 @@ class Padrao:
     nos: list = field(default_factory=list)        # [(junta, np.array(6))]
     barras: list = field(default_factory=list)     # [CargaBarra]
     pontos: list = field(default_factory=list)     # [CargaPonto]
+    gerado: bool = False                           # cargas geradas pelo SAP2000 (vento/sismo automáticos)
 
 
 @dataclass
@@ -258,14 +259,26 @@ class _Rotulos:
         return self.mapa[s]
 
 
-def ler_sap(caminho: str | Path, distribuicao_borda_livre: str = "canto") -> ModeloSAP:
+def ler_sap(caminho: str | Path, distribuicao_borda_livre: str = "canto", gerar_automaticas: bool = True) -> ModeloSAP:
     """.$2k / .s2k (texto) ou .sdb (pelo SAP2000 instalado, numa instância própria e oculta)."""
     if str(caminho).lower().endswith(".sdb"):
         from .sap_api import ler_sdb
         T = ler_sdb(caminho)
     else:
         T = ler_tabelas(caminho)
+        if gerar_automaticas and _tem_automaticas(T):
+            # vento/sismo automáticos só existem dentro do SAP2000: se ele estiver instalado, lê por ele (cópia)
+            from . import sap_api
+            if sap_api.disponivel():
+                try:
+                    T = sap_api.ler_com_cargas_geradas(caminho)
+                except Exception as e:   # noqa: BLE001 — o SAP2000 às vezes não abre um .$2k; fica a leitura do texto
+                    T["@AVISO"] = [{"texto": f"o SAP2000 não gerou as cargas automáticas ({type(e).__name__})"}]
     return modelo_de_tabelas(T, caminho, distribuicao_borda_livre)
+
+
+def _tem_automaticas(T: dict) -> bool:
+    return any(str(r.get("AutoLoad", "None") or "None") not in ("None", "") for r in T.get("LOAD PATTERN DEFINITIONS", []))
 
 
 def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livre: str = "canto") -> ModeloSAP:
@@ -276,6 +289,8 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
         if txt not in avisos:
             avisos.append(txt)
 
+    for r in T.get("@AVISO", []):
+        aviso(r["texto"])
     # nós
     rj = _Rotulos([r["Joint"] for r in T["JOINT COORDINATES"]])
     juntas = {}
@@ -349,9 +364,12 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
     for r in T.get("FRAME INSERTION POINT ASSIGNMENTS", []):
         b = barras[rf(r["Frame"])]
         b["cardinal"] = int(float(str(r["CardinalPt"]).split()[0]))   # "8 (Top Center)" ou 8
-        if any(abs(float(r.get(k, 0) or 0)) > 1e-9 for k in ("JtOffset1I", "JtOffset2I", "JtOffset3I", "JtOffset1J",
-                                                               "JtOffset2J", "JtOffset3J")):
-            aviso("deslocamentos de nó do ponto de inserção (joint offsets) ignorados")
+        # deslocamentos de nó (joint offsets): o SAP2000 grava JtOffsetXI/YI/ZI…J; em CoordSys=Local X, Y, Z = 1, 2, 3
+        oi = [float(r.get(f"JtOffset{k}I", 0) or 0) * fL for k in "XYZ"]
+        oj = [float(r.get(f"JtOffset{k}J", 0) or 0) * fL for k in "XYZ"]
+        if any(abs(v) > 1e-9 for v in oi + oj):
+            b["jt_off"] = {"sis": "Local" if str(r.get("CoordSys", "GLOBAL")).lower() == "local" else "GLOBAL",
+                           "i": oi, "j": oj}
         if not _sim(r.get("Transform", "Yes")):
             aviso("ponto de inserção sem 'Transform' lido como com 'Transform'")
     for r in T.get("FRAME LOCAL AXES ASSIGNMENTS 1 - TYPICAL", []):
@@ -381,6 +399,8 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
     # padrões e cargas
     m.padroes = {r["LoadPat"]: Padrao(r["LoadPat"], r.get("SelfWtMult", 0.0)) for r in T["LOAD PATTERN DEFINITIONS"]}
     auto = [r["LoadPat"] for r in T["LOAD PATTERN DEFINITIONS"] if str(r.get("AutoLoad", "None") or "None") not in ("None", "")]
+    geradas = {r["LoadPat"] for r in T.get("@CARGAS GERADAS - BARRAS", []) + T.get("@CARGAS GERADAS - NOS", [])}
+    auto = [p for p in auto if p not in geradas]
     if auto:
         aviso(f"{len(auto)} padrão(ões) com carga automática do SAP2000 (vento/sismo: "
               f"{', '.join(sorted({str(r.get('AutoLoad')) for r in T['LOAD PATTERN DEFINITIONS'] if r['LoadPat'] in auto}))}) "
@@ -412,6 +432,7 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
         m.padroes[r["LoadPat"]].pontos.append(
             CargaPonto(f, d[0], _distancias(r, L, fL, "AbsDist", "RelDist"), r["Force"] * fF))
     _cargas_de_area(m, T, distribuicao_borda_livre, rj, fF / fL ** 2, aviso, fL)
+    _cargas_geradas(m, T, rj, rf)
 
     # casos e combinações
     tipos = {r["Case"]: r.get("Type", "LinStatic") for r in T.get("LOAD CASE DEFINITIONS", [])}
@@ -489,6 +510,23 @@ def _direcao(m: ModeloSAP, f: int, r: dict, aviso):
     aviso(f"direção de carga '{d}' não reconhecida — carga ignorada")
     return None
 
+
+
+def _cargas_geradas(m: ModeloSAP, T: dict, rj, rf):
+    """Padrões cujas cargas o SAP2000 gerou na análise (vento/sismo/onda automáticos) — tabelas sintéticas de
+    sap_api.cargas_aplicadas, em N e mm: substituem TODAS as cargas do padrão (inclusive peso próprio, que já está
+    no que o SAP2000 aplicou)."""
+    rb, rn = T.get("@CARGAS GERADAS - BARRAS", []), T.get("@CARGAS GERADAS - NOS", [])
+    for p in {r["LoadPat"] for r in rb + rn}:
+        if p in m.padroes:
+            m.padroes[p] = Padrao(p, 0.0, gerado=True)
+    for r in rb:
+        f = rf(r["Frame"])
+        e = dict(zip(("P", "V2", "V3"), m.eixos(f)))[r["Comp"]]
+        m.padroes[r["LoadPat"]].barras.append(CargaBarra(f, e, [(float(r["X0"]), float(r["X1"]), float(r["Q0"]), float(r["Q1"]))]))
+    for r in rn:
+        F = np.array([float(r.get(k, 0.0)) for k in ("F1", "F2", "F3", "M1", "M2", "M3")])
+        m.padroes[r["LoadPat"]].nos.append((rj(r["Joint"]), F))
 
 def _geometria_barras(m: ModeloSAP):
     """Nomes e extremidades (arrays nb×3) das barras — calculado uma vez por leitura para _barras_na_borda."""
@@ -727,6 +765,10 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
         chave = (nm, tuple(round(md[k], 9) for k in MODS))
         if chave not in sec_id:
             A, I33, I22, J = s["Area"] * md["AMod"], s["I33"] * md["I3Mod"], s["I22"] * md["I2Mod"],                 s["TorsConst"] * md["JMod"]
+            th = angulo_principal(s)
+            if th:                                 # cantoneira etc.: flexão nos eixos principais (o SAP2000 usa I23)
+                c, sn, I23 = math.cos(th), math.sin(th), float(s.get("I23", 0.0) or 0.0) * md["I3Mod"] ** 0.5 * md["I2Mod"] ** 0.5
+                I33, I22 = (c * c * I33 + sn * sn * I22 + 2 * c * sn * I23, sn * sn * I33 + c * c * I22 - 2 * c * sn * I23)
             d, tf = s.get("t3", 0.0), s.get("tf", 0.0)
             cw = I22 * (d - tf) ** 2 / 4 if s.get("Shape") == "I/Wide Flange" else 0.0
             as2, as3 = s.get("AS2") or np.inf, s.get("AS3") or np.inf
@@ -797,10 +839,13 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
         L = float(np.linalg.norm(xj - xi))
         e1 = (xj - xi) / L
         e2 = m.local2(f)
-        desloc = _offset_cardinal(b["cardinal"], s, e2, np.cross(e1, e2))
+        card = _offset_cardinal(b["cardinal"], s, e2, np.cross(e1, e2))
+        oi, oj = deslocamentos_no(m, f)
+        di, dj = card + oi, card + oj
+        tem_desloc = np.linalg.norm(di) > 0 or np.linalg.norm(dj) > 0
         ni_j, nj_j = mapa["juntas"][b["i"]], mapa["juntas"][b["j"]]
-        if np.linalg.norm(desloc) > 0:
-            ni, nj = novo_no(xi + desloc), novo_no(xj + desloc)
+        if tem_desloc:
+            ni, nj = novo_no(xi + di), novo_no(xj + dj)
             for a, c in ((ni_j, ni), (nj_j, nj)):
                 mod.barras.append(Barra(len(mod.barras) + 1, a, c, sec_rigida, mat_id[s["Material"]]))
                 mapa["ligacoes_rigidas"].append(len(mod.barras))
@@ -824,10 +869,10 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
         nos_b = [ni]
         for c in cortes[1:-1]:
             j = no_meio.get(c)
-            if j is not None and np.linalg.norm(desloc) == 0:
+            if j is not None and not tem_desloc:
                 nos_b.append(mapa["juntas"][j])            # o nó do SAP2000 que está sobre a barra
                 continue
-            nos_b.append(novo_no(xi + desloc + e1 * c))
+            nos_b.append(novo_no(xi + di + (xj + dj - xi - di) * (c / L)))
             if j is not None:                              # com ponto de inserção: barra rígida até o eixo
                 mod.barras.append(Barra(len(mod.barras) + 1, mapa["juntas"][j], nos_b[-1], sec_rigida,
                                         mat_id[s["Material"]]))
@@ -839,6 +884,8 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
         R0 = eixos_locais(np.zeros(3), xm, 0.0)
         y_alvo = SAP_PARA_MASTAN @ e2
         beta = math.atan2(y_alvo @ R0[2], y_alvo @ R0[1])
+        theta = angulo_principal(s)
+        beta += theta                              # y' do elemento = eixo principal (2 girado de θ em torno de 1)
         ids = []
         for k in range(len(cortes) - 1):
             a, c = cortes[k], cortes[k + 1]
@@ -853,7 +900,7 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
                                     mat_id[s["Material"]], beta=beta, lig_i=lig_i, lig_j=lig_j,
                                     carga_unif=tuple(float(v) for v in wloc)))
             ids.append(len(mod.barras))
-        mapa["barras"][f] = {"elementos": ids, "estacoes": cortes}
+        mapa["barras"][f] = {"elementos": ids, "estacoes": cortes, "theta": theta}
         for x, F in pontuais.get(f, []):           # força pontual → nó do corte (eixos MASTAN2)
             k = int(np.argmin([abs(c - x) for c in cortes]))
             n = mod.no(nos_b[k])
@@ -905,14 +952,37 @@ def _ligacao(rel: tuple) -> Ligacao:
     return Ligacao(kz=0.0 if m3 else np.inf, ky=0.0 if m2 else np.inf)
 
 
+def angulo_principal(s: dict) -> float:
+    """Ângulo (rad) dos eixos principais em relação aos eixos 2-3 da seção (I23 = ∫x2·x3 dA ≠ 0: cantoneira)."""
+    I23 = float(s.get("I23", 0.0) or 0.0)
+    if abs(I23) < 1e-9 * max(s.get("I33", 0.0), s.get("I22", 0.0), 1e-30):
+        return 0.0
+    return 0.5 * math.atan2(2 * I23, s["I33"] - s["I22"])
+
+
+def deslocamentos_no(m: ModeloSAP, f) -> tuple[np.ndarray, np.ndarray]:
+    """Joint offsets da barra (vetores globais, extremidades I e J); zero se não houver."""
+    o = m.barras[f].get("jt_off")
+    if not o:
+        return np.zeros(3), np.zeros(3)
+    if o["sis"] == "Local":
+        E = np.array(m.eixos(f))                   # linhas = eixos 1, 2, 3
+        return np.asarray(o["i"]) @ E, np.asarray(o["j"]) @ E
+    return np.asarray(o["i"], float), np.asarray(o["j"], float)
+
+
 def _offset_cardinal(cp: int, s: dict, e2: np.ndarray, e3: np.ndarray) -> np.ndarray:
     """Vetor do nó até o centroide (pontos cardinais do SAP2000; seções duplamente simétricas)."""
-    if cp in (10, 11, 5):
+    if cp in (10, 11):
         return np.zeros(3)
     d, b = s.get("t3", 0.0), s.get("t2", 0.0)
-    v = {1: (-1, -1), 2: (0, -1), 3: (1, -1), 4: (-1, 0), 6: (1, 0), 7: (-1, 1), 8: (0, 1), 9: (1, 1)}[cp]
+    v = {1: (-1, -1), 2: (0, -1), 3: (1, -1), 4: (-1, 0), 5: (0, 0), 6: (1, 0), 7: (-1, 1), 8: (0, 1), 9: (1, 1)}[cp]
     # cardinal 8 = topo: o nó está d/2 acima do centroide → centroide = nó − (d/2)·e2
     off = -(v[1] * d / 2) * e2 - (v[0] * b / 2) * (-e3)
+    if "CGOffset2" in s or "CGOffset3" in s:
+        # o SAP2000 dá a posição do centroide em relação ao centro da caixa envolvente (cantoneira, tê, U…);
+        # L76X76X6.4: CGOffset2 = −16,9, CGOffset3 = +16,9 → talão no canto (−2, +3), coerente com I23 > 0
+        return off + float(s.get("CGOffset2", 0.0) or 0.0) * e2 + float(s.get("CGOffset3", 0.0) or 0.0) * e3
     if s.get("Shape") == "Channel":
         # pontos cardinais usam a caixa envolvente; o centroide do U fica a x̄ do dorso da alma
         tf, tw = s["tf"], s["tw"]

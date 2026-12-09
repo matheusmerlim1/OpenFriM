@@ -127,7 +127,8 @@ def resolver_1a_ordem(mod: Modelo, tipo: str = "1a-elastica") -> Resultados:
         F[dofs] -= T.T @ f
         cache.append((k, f, T, dofs))
     restr = np.array([r for no in mod.nos for r in no.restricao])
-    if all(no.z == 0 for no in mod.nos) and not any(no.carga[g] for no in mod.nos for g in (2, 3, 4)):
+    if (all(no.z == 0 for no in mod.nos) and not any(no.carga[g] for no in mod.nos for g in (2, 3, 4))
+            and all(abs(np.sin(2 * b.beta)) < 1e-9 for b in mod.barras)):   # eixo principal fora do plano (cantoneira): 3D
         restr = restr.copy()          # pórtico plano XY (como o MASTAN2): trava UZ, RX, RY
         for g in (2, 3, 4):
             restr[g::6] = True
@@ -194,7 +195,8 @@ def _montar(mod: Modelo, forcas_normais: np.ndarray | None):
 
 def _gdl_livres(mod: Modelo, K: np.ndarray):
     restr = np.array([r for no in mod.nos for r in no.restricao])
-    if all(no.z == 0 for no in mod.nos) and not any(no.carga[g] for no in mod.nos for g in (2, 3, 4)):
+    if (all(no.z == 0 for no in mod.nos) and not any(no.carga[g] for no in mod.nos for g in (2, 3, 4))
+            and all(abs(np.sin(2 * b.beta)) < 1e-9 for b in mod.barras)):   # eixo principal fora do plano (cantoneira): 3D
         restr = restr.copy()
         for g in (2, 3, 4):
             restr[g::6] = True
