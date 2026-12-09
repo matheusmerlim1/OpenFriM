@@ -2,7 +2,7 @@
 casas decimais, formato, faixa da legenda (automática ou de/até), cores contínuas ou em faixas, tamanho da legenda e
 escala da deformada.
 
-Unidades internas da vista: deslocamento em mm, força em kN, momento em kN·m.
+Unidades internas da vista: deslocamento em mm, força em kN, momento em kN·m, tensão em MPa.
 """
 from __future__ import annotations
 
@@ -18,8 +18,11 @@ UNIDADES = {
               "kip": 1 / 4.4482216152605},
     "momento": {"N·mm": 1e6, "N·m": 1e3, "kN·m": 1.0, "kgf·m": 1e3 / 9.80665, "tf·m": 1 / 9.80665,
                 "kip·ft": 1 / (4.4482216152605 * 0.3048), "kip·in": 1 / (4.4482216152605 * 0.0254)},
+    "tensao": {"MPa": 1.0, "kPa": 1e3, "kN/m²": 1e3, "kgf/cm²": 100 / 9.80665, "ksi": 1 / 6.894757293168,
+               "psi": 1e3 / 6.894757293168},
 }
-NOME_GRANDEZA = {"desloc": "Deslocamento", "forca": "Força (P, V2, V3)", "momento": "Momento (T, M2, M3)"}
+NOME_GRANDEZA = {"desloc": "Deslocamento", "forca": "Força (P, V2, V3)", "momento": "Momento (T, M2, M3)",
+                 "tensao": "Tensão"}
 LEGENDA = {"Pequena": (0.06, 0.35), "Média": (0.08, 0.5), "Grande": (0.1, 0.7)}   # (largura, altura) da tela
 
 
@@ -28,6 +31,7 @@ class OpcoesGrafico:
     un_desloc: str = "mm"
     un_forca: str = "kN"
     un_momento: str = "kN·m"
+    un_tensao: str = "MPa"
     decimais: int = 2
     cientifico: bool = False
     auto: bool = True                 # faixa da legenda pelo mínimo e máximo do resultado
@@ -39,7 +43,8 @@ class OpcoesGrafico:
     escala: float = 50.0
 
     def unidade(self, grandeza: str) -> str:
-        return {"desloc": self.un_desloc, "forca": self.un_forca, "momento": self.un_momento}[grandeza]
+        return {"desloc": self.un_desloc, "forca": self.un_forca, "momento": self.un_momento,
+                "tensao": self.un_tensao}[grandeza]
 
     def converter(self, valores, grandeza: str):
         return np.asarray(valores, float) * UNIDADES[grandeza][self.unidade(grandeza)]

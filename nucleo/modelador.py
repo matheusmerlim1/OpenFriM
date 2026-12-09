@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from functools import lru_cache
 from pathlib import Path
 
@@ -936,3 +937,52 @@ def formula_combinacao(casos) -> str:
         sinal = ("− " if f < 0 else "+ ") if k else ("−" if f < 0 else "")
         out.append(f"{sinal}{s}·{p}")
     return " ".join(out) or "—"
+
+
+# ---------------------------------------------------------------- casos L1, L2, L3… (combinações das cargas)
+
+MAX_CASOS = 256
+PADRAO_CASO = re.compile(r"^L\d+$")
+
+
+def combinacoes_das_cargas(fatores: dict, sempre=()) -> list[list[tuple[str, float]]]:
+    """Todas as combinações das cargas: as de `sempre` (peso próprio, permanentes) entram em todas; as outras entram
+    em todos os arranjos possíveis (uma, duas… todas juntas), com o fator de cada uma. Ordem: menos cargas primeiro."""
+    from itertools import combinations
+    ordem = [p for p in fatores if fatores[p] != 0]
+    fixas = [p for p in ordem if p in set(sempre)]
+    var = [p for p in ordem if p not in set(sempre)]
+    if 2 ** len(var) > MAX_CASOS:
+        raise ValueError(f"{len(var)} cargas variáveis dariam {2 ** len(var) - 1} casos — marque mais cargas como "
+                         f"'sempre' ou desmarque algumas (máximo {MAX_CASOS})")
+    out = []
+    for n in range(0 if fixas else 1, len(var) + 1):
+        for grupo in combinations(var, n):
+            sel = set(fixas) | set(grupo)
+            out.append([(p, float(fatores[p])) for p in ordem if p in sel])
+    return out
+
+
+def gerar_casos(m, fatores: dict, sempre=(), substituir: bool = True, aco: bool = True) -> list[str]:
+    """Cria L1, L2, L3… = combinações das cargas (combinacoes_das_cargas). substituir: apaga antes os L<n> que
+    nenhuma outra combinação usa. Combinação igual a uma que já existe não é repetida. Devolve os nomes criados."""
+    for p in fatores:
+        if p not in m.padroes:
+            raise ValueError(f"'{p}' não é padrão de carga")
+    lista = combinacoes_das_cargas(fatores, sempre)
+    if not lista:
+        raise ValueError("escolha ao menos uma carga com fator diferente de zero")
+    if substituir:
+        usados = {p for c in m.combos.values() for p, _ in c["casos"]}
+        for nome in [c for c in m.combos if PADRAO_CASO.match(c) and c not in usados]:
+            del m.combos[nome]
+    existentes = {tuple(sorted(c["casos"])) for c in m.combos.values()}
+    nomes, k = [], 1
+    for casos in lista:
+        if tuple(sorted(casos)) in existentes:
+            continue
+        while f"L{k}" in m.combos or f"L{k}" in m.padroes:
+            k += 1
+        nomes.append(definir_combinacao(m, f"L{k}", casos, aco=aco))
+        existentes.add(tuple(sorted(casos)))
+    return nomes

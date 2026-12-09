@@ -33,7 +33,10 @@ from nucleo.projeto import ANALISES, Projeto, definir_opensees, opensees_disponi
 
 VERSAO = "0.3.0"
 VISTAS = ["Modelo (seções)", "Cargas (todas)", "Cargas", "Deformada", "Esforço P", "Esforço V2", "Esforço V3", "Esforço T", "Esforço M2",
-          "Esforço M3", "Razão (norma)", "Modo de flambagem"]
+          "Esforço M3", "Tensão normal", "Tensão axial", "Tensão de flexão", "Tensão de von Mises", "Razão (norma)",
+          "Modo de flambagem"]
+TENSAO_VISTA = {"Tensão normal": "normal", "Tensão axial": "axial", "Tensão de flexão": "flexao",
+                "Tensão de von Mises": "von_mises"}
 # faixas de cor da razão como no SAP2000 (0–0,5 / 0,5–0,7 / 0,7–0,9 / 0,9–1,0 / > 1,0)
 FAIXAS_AISC = [(0.5, "#5ab4e6", "0,00–0,50"), (0.7, "#3cb44b", "0,50–0,70"), (0.9, "#f0e130", "0,70–0,90"),
                (1.0, "#f58231", "0,90–1,00"), (np.inf, "#e6194b", "> 1,00")]
@@ -908,14 +911,56 @@ class Janela(QMainWindow):
             return False
         return True
 
-    def rodar(self):
+    def rodar(self, escolher=None):
+        """Rodar (F5): diálogo com as combinações para marcar (uma ou várias), a análise, o motor e o botão que cria
+        os casos L1, L2, L3… (combinações das cargas). escolher(diálogo) → bool: testes (sem exec)."""
+        from interface.analise_ui import DialogoAnalise
         if not self._pode_rodar():
-            return
-        c, a, m = self.cb_combo.currentText(), self.cb_analise.currentData(), self.cb_motor.currentData()
-        self.log(f"Rodando {c} — {ANALISES[a]} ({self.cb_motor.currentText()})…")
-        self._em_segundo_plano(self.proj.rodar, self._rodou, c, a, m)
+            return None
+        d = DialogoAnalise(self, self.proj, ANALISES, self.cb_analise.currentData(), self.cb_motor.currentData(),
+                           self.cb_combo.currentText())
+        ok = escolher(d) if escolher is not None else d.exec() == QDialog.Accepted
+        if d.criados:
+            self.log(f"Casos criados: {', '.join(d.criados)}")
+            self.editor.recarregar()
+            self._modelo_mudou()
+        if not ok or not d.escolhidas:
+            return None
+        cs, a, m = d.escolhidas, d.cb_analise.currentData(), d.cb_motor.currentData()
+        self.cb_analise.setCurrentIndex(max(0, self.cb_analise.findData(a)))
+        self.cb_motor.setCurrentIndex(max(0, self.cb_motor.findData(m)))
+        self.log(f"Rodando {', '.join(cs)} — {ANALISES[a]} ({d.cb_motor.currentText()})…")
+        self._em_segundo_plano(self._rodar_varias, self._rodaram, cs, a, m)
+        return cs
 
-    def _rodou(self, rod):
+    def _rodar_varias(self, combos, analise, motor):
+        """Uma rodada por combinação (thread de fundo); a que falhar não para as outras."""
+        out = []
+        for c in combos:
+            try:
+                out.append(self.proj.rodar(c, analise, motor))
+            except Exception as e:  # noqa: BLE001 — registra e segue
+                out.append((c, f"{type(e).__name__}: {e}"))
+        return out
+
+    def _rodaram(self, rods):
+        boas = [r for r in rods if not isinstance(r, tuple)]
+        for r in rods:
+            if isinstance(r, tuple):
+                self.log(f"{r[0]}: ERRO — {r[1]}")
+            else:
+                self._rodou(r, redesenhar=False)
+        if boas:
+            self.cb_combo.setCurrentText(boas[0].combo)           # mostra a 1ª; as outras pela caixa de combinação
+            vista = {"flamb": "Modo de flambagem", "inel2": "Deformada"}.get(boas[0].analise, "Deformada")
+            self._rodada_mudou()
+            self.cb_vista.setCurrentText(vista)
+        if len(rods) > 1:
+            self.log(f"{len(boas)} de {len(rods)} combinação(ões) rodada(s) — troque a combinação na barra para ver "
+                     "cada resultado")
+        self.desenhar()
+
+    def _rodou(self, rod, redesenhar: bool = True):
         txt = f"{rod.combo} — {ANALISES[rod.analise]}: {len(rod.passos)} passo(s), {rod.segundos:.1f} s"
         if rod.analise == "flamb":
             txt += "; λ = " + ", ".join(f"{l:.2f}" for l, _ in rod.modos)
@@ -924,6 +969,8 @@ class Janela(QMainWindow):
         self.log(txt)
         for a in getattr(rod, "avisos", []):
             self.log("  atenção: " + a)
+        if not redesenhar:
+            return
         vista = {"flamb": "Modo de flambagem", "inel2": "Deformada"}.get(rod.analise, "Deformada")
         self._rodada_mudou()
         self.cb_vista.setCurrentText(vista)
@@ -1456,7 +1503,20 @@ class Janela(QMainWindow):
             fator = og.fator_deformada(float(np.linalg.norm(d, axis=1).max()), tam) if og.escala_auto else \
                 self.sp_escala.value()
             pts = pts + d * fator
-            if vista.startswith("Esforço"):
+            if vista in TENSAO_VISTA:
+                tp = TENSAO_VISTA[vista]
+                escalares = og.converter(self.proj.tensao_elementos(rod, tp, passo), "tensao")
+                un = og.unidade("tensao")
+                titulo = f"σ ({un})" if tp != "von_mises" else f"σvM ({un})"
+                cab = (f"{combo} — {ANALISES[rod.analise]} — {self.proj.TENSOES[tp]}; máxima "
+                       f"{og.texto(float(escalares.max()) if len(escalares) else 0.0)} {un}")
+                if self.ck_valores.isChecked():
+                    meio = pts[g["elementos"]].mean(axis=1)
+                    for k in self._espalhar(meio, escalares, 0.05 * tam)[:30]:
+                        if escalares[k] > 0.05 * escalares.max():
+                            rot_p.append(meio[k])
+                            rot_t.append(og.texto(escalares[k]))
+            elif vista.startswith("Esforço"):
                 comp = vista.split()[-1]
                 from nucleo.grafico import grandeza_do_componente
                 gr = grandeza_do_componente(comp)
@@ -1483,11 +1543,20 @@ class Janela(QMainWindow):
                     for k in self._espalhar(pts[jn], tot, 0.06 * tam)[:12]:
                         rot_p.append(pts[jn[k]])
                         rot_t.append(f"{og.texto(tot[k])} {un} (Uz {og.texto(dj[k, 2])})")
+        solidos = None
+        if vista != "Razão (norma)" and self.ck_perfis.isChecked():   # resultado no perfil 3D (não só na linha)
+            solidos = self.solidos_deformados(combo, pts, escalares)
         if vista != "Razão (norma)":
             malha = self._linhas(pts, g["elementos"])
             malha.cell_data["barra"] = g["barra"]
+            if solidos is not None:                       # linhas finas só para o clique; o sólido mostra o resultado
+                pl.add_mesh(malha, color="#455a64", line_width=1, opacity=0.25, pickable=True)
             if escalares is None:
-                pl.add_mesh(malha, color="#1565c0", line_width=4, pickable=True)
+                if solidos is not None:
+                    from interface.perfil_ui import desenhar_solido
+                    desenhar_solido(pl, solidos, "#1565c0", nome="perfil_resultado")
+                else:
+                    pl.add_mesh(malha, color="#1565c0", line_width=4, pickable=True)
             else:
                 og = self.grafico
                 malha.cell_data[titulo] = escalares
@@ -1496,8 +1565,14 @@ class Janela(QMainWindow):
                     hi = lo + max(abs(lo), 1.0) * 1e-6
                 self._faixa_atual = (float(np.min(escalares)), float(np.max(escalares)), titulo)
                 larg, alt = og.tamanho_legenda()
-                pl.add_mesh(malha, scalars=titulo, cmap="jet", line_width=5, pickable=True, clim=(lo, hi),
-                            n_colors=og.n_cores or 256,
+                alvo = malha
+                if solidos is not None:
+                    alvo = solidos.compute_normals(split_vertices=True, feature_angle=30.0, auto_orient_normals=False,
+                                                   consistent_normals=False)
+                    alvo.point_data[titulo] = alvo.point_data["resultado"]
+                pl.add_mesh(alvo, scalars=titulo, cmap="jet", line_width=5, pickable=solidos is None, clim=(lo, hi),
+                            n_colors=og.n_cores or 256, **({"smooth_shading": True, "ambient": 0.3, "diffuse": 0.7}
+                                                           if solidos is not None else {}),
                             scalar_bar_args={"title": titulo, "vertical": True, "color": "black",
                                              "title_font_size": self._fonte(), "label_font_size": self._fonte() - 2,
                                              "fmt": og.fmt_printf(), "width": larg, "height": alt,
@@ -1544,6 +1619,59 @@ class Janela(QMainWindow):
             self.grafico = replace(self.grafico, escala=self.sp_escala.value())
             self.cfg.setValue("grafico/opcoes", self.grafico.para_texto())
         self.desenhar()
+
+    def solidos_deformados(self, combo, pts_def, escalares=None) -> pv.PolyData | None:
+        """Perfis 3D de todas as barras levados pela deformada da malha de cálculo (cada ponto do sólido anda como o
+        eixo da barra naquela estação) e, com escalares por elemento, "resultado" em cada ponto (o do elemento em que
+        ele cai) — para ver deformada, esforço e tensão no perfil, não só na linha."""
+        from interface.perfil_ui import malha_perfis
+        from nucleo import perfil_3d as P3
+        m = self.proj.sap
+        if len(m.barras) > 3000:
+            return None
+        g = self.proj.geometria(combo)
+        _, mapa = self.proj.malha(combo)
+        orig = g["pontos"]
+        D = np.asarray(pts_def, float) - orig
+        partes = []
+        if sum(len(i["elementos"]) for i in mapa["barras"].values()) > 8000:
+            return None                                       # malha enorme: fica nas linhas
+        from nucleo.conversor_sap import deslocamentos_no
+        for f, info in mapa["barras"].items():
+            if f not in m.barras:
+                continue
+            b = m.barras[f]
+            sec = m.secoes.get(b.get("secao"), {})
+            xi, xj = m.juntas[b["i"]], m.juntas[b["j"]]
+            oi = oj = np.zeros(3)
+            if b.get("jt_off"):
+                oi, oj = deslocamentos_no(m, f)
+            L = float(np.linalg.norm(xj - xi))
+            if L <= 0:
+                continue
+            cortes = np.asarray(info["estacoes"], float)
+            for k, e in enumerate(info["elementos"]):
+                a, c = cortes[k] / L, cortes[k + 1] / L
+                pa = xi + (xj - xi) * a + oi + (oj - oi) * a      # um trecho do perfil por elemento: dobra com a
+                pc = xi + (xj - xi) * c + oi + (oj - oi) * c      # deformada e cada trecho tem o seu valor
+                try:
+                    sol = malha_perfis([(P3.aneis_3d(pa, pc, sec, int(b.get("cardinal", 10) or 10),
+                                                     float(b.get("ang", 0.0) or 0.0)), pc - pa)])
+                except (KeyError, ZeroDivisionError, ValueError, FloatingPointError):
+                    continue
+                if sol is None or not sol.n_points:
+                    continue
+                V = np.asarray(sol.points, float)
+                u = (pc - pa) / max(float(np.linalg.norm(pc - pa)), 1e-12)
+                t = np.clip(((V - pa) @ u) / max(float(np.linalg.norm(pc - pa)), 1e-12), 0.0, 1.0)[:, None]
+                ni, nj = g["elementos"][e - 1]
+                sol.points = V + D[ni] * (1 - t) + D[nj] * t
+                sol.point_data["resultado"] = np.full(len(V), float(escalares[e - 1]) if escalares is not None else 0.0)
+                partes.append(sol)
+        if not partes:
+            return None
+        out = partes[0].merge(partes[1:]) if len(partes) > 1 else partes[0]
+        return out.extract_surface() if not isinstance(out, pv.PolyData) else out
 
     @staticmethod
     def _linhas(pts, elem) -> pv.PolyData:

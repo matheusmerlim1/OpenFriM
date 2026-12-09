@@ -196,6 +196,46 @@ class Projeto:
                "M3": (5, 11, 1e6)}[comp]
         return np.maximum(np.abs(F[:, col[0]]), np.abs(F[:, col[1]])) / col[2]
 
+    TENSOES = {"normal": "Tensão normal máx. (S11 = P/A + M3/S33 + M2/S22)", "axial": "Tensão axial (P/A)",
+               "flexao": "Tensão de flexão (M3/S33 + M2/S22)", "von_mises": "Tensão de von Mises (estimada)"}
+
+    def tensao_elementos(self, rod: Rodada, tipo: str = "normal", passo: int = -1) -> np.ndarray:
+        """Tensão (MPa) em cada elemento da malha, a maior das duas pontas, pelas propriedades da seção da barra
+        (como o "Frame stresses" do SAP2000): normal = |P|/A + |M3|/S33 + |M2|/S22 (S = menor módulo elástico da
+        seção: fibra mais solicitada); von Mises = √(σ² + 3τ²) com τ = maior corte (V/Av) + torção (T·t/J; tubo:
+        T·r/J). Trechos rígidos e links (sem barra) = 0."""
+        if tipo not in self.TENSOES:
+            raise ValueError(f"tensão '{tipo}' desconhecida")
+        F = rod.passos[passo].esforcos
+        g = self.geometria(rod.combo)
+        out = np.zeros(len(F))
+        props = {}
+        for e, f in enumerate(g["barra"]):
+            b = self.sap.barras.get(int(f))
+            if b is None or e >= len(F):
+                continue
+            nm = b["secao"]
+            if nm not in props:
+                props[nm] = _props_tensao(self.sap.secoes[nm])
+            A, S33, S22, Av2, Av3, J, t = props[nm]
+            val = 0.0
+            for o in (0, 6):
+                P, V2, V3, T, M2, M3 = np.abs(F[e, o:o + 6])
+                ax = P / A if A else 0.0
+                fl = (M3 / S33 if S33 else 0.0) + (M2 / S22 if S22 else 0.0)
+                if tipo == "axial":
+                    v = ax
+                elif tipo == "flexao":
+                    v = fl
+                elif tipo == "normal":
+                    v = ax + fl
+                else:
+                    tau = max(V2 / Av2 if Av2 else 0.0, V3 / Av3 if Av3 else 0.0) + (T * t / J if J else 0.0)
+                    v = float(np.sqrt((ax + fl) ** 2 + 3 * tau ** 2))
+                val = max(val, v)
+            out[e] = val
+        return out
+
     # ---- norma -------------------------------------------------------------------------------------------------
     def verificar_aisc(self, analise: str = "1a", rodar_faltantes: bool = True, motor: str = "opensees",
                        progresso=None, norma: str | None = None, metodo: str | None = None,
@@ -235,3 +275,20 @@ class Projeto:
 
     def limpar_trabalho(self):
         shutil.rmtree(self.pasta_trabalho / "trabalho", ignore_errors=True)
+
+
+def _props_tensao(s: dict) -> tuple:
+    """(A, S33, S22, Av2, Av3, J, t) em mm: S = menor módulo elástico; sem S na seção, I/(altura/2)."""
+    def menor(*ks):
+        v = [float(s[k]) for k in ks if s.get(k)]
+        return min(v) if v else 0.0
+    A = float(s.get("Area", 0.0) or 0.0)
+    t3, t2 = float(s.get("t3", 0.0) or 0.0), float(s.get("t2", 0.0) or 0.0)
+    S33 = menor("S33", "S33Top", "S33Bot") or (float(s.get("I33", 0.0) or 0.0) / (t3 / 2) if t3 else 0.0)
+    S22 = menor("S22", "S22Left", "S22Right") or (float(s.get("I22", 0.0) or 0.0) / (t2 / 2) if t2 else 0.0)
+    av2 = float(s.get("AS2", 0.0) or 0.0) or A
+    av3 = float(s.get("AS3", 0.0) or 0.0) or A
+    J = float(s.get("TorsConst", 0.0) or 0.0)
+    fechado = str(s.get("Shape", "")) in ("Pipe", "Box/Tube", "Box", "Tube")
+    t = (max(t3, t2) / 2) if fechado else max(float(s.get("tf", 0.0) or 0.0), float(s.get("tw", 0.0) or 0.0))
+    return A, S33, S22, av2, av3, J, t
