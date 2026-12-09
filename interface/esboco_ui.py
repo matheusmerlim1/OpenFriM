@@ -21,9 +21,10 @@ from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QCheckBox, QComb
                                QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QPushButton, QRadioButton,
                                QStyle, QToolButton, QVBoxLayout, QWidget)
 
+from nucleo import cota_geo as CG
 from nucleo import esboco_prop as PR
 from interface.esboco_dialogos import (COR_ESTADO, DialogoCotaSel, DialogoDeslocar, DialogoPadraoCircular,
-                                       DialogoPadraoLinear, PainelPropriedades, PainelRelacoes)
+                                       DialogoPadraoLinear, DialogoModificar, PainelPropriedades, PainelRelacoes)
 from nucleo import arvore_modelo as A
 from nucleo import esboco as S
 from nucleo import esboco_cliques as C
@@ -877,6 +878,8 @@ class ControleEsboco(QObject):
         self.sel_ext: list[str] = []  # pontos/arcos selecionados (refs "L5.a", "P3", "A2", "A2.c", "O")
         self._est = (None, None)      # (assinatura, estado) — cache do estado de definição
         self._cota_pend: list[str] = []  # Cota inteligente: entidades já clicadas
+        self.cota_sel = None          # cota selecionada (clique no valor; Del apaga, arrastar move)
+        self._cotas_tela = []         # [(k, posição 3D do texto, texto)] da última pintura — clique/duplo clique
         self.escolhendo = None        # ferramenta à espera do plano (SOLIDWORKS: Esboço → clique num plano)
         self.plano_sob = None         # plano sob o cursor (vista ou árvore) enquanto escolhe
         self.pe = PainelEsboco()
@@ -932,6 +935,7 @@ class ControleEsboco(QObject):
         vars(self.m).update(de.pop())
         self.sel, self.ini, self.arrasto, self.cursor = [], None, None, None
         self.sel_ext, self.pts, self._cota_pend = [], [], []
+        self.cota_sel = None
         if self.ativo:
             self._recarregar_planos(self.plano.nome if self.plano else None)
             self._lista()
@@ -1116,9 +1120,11 @@ class ControleEsboco(QObject):
             self.j._titulo()
         self.ativo, self.ini, self.sel, self.cursor = False, None, [], None
         self.sel_ext, self.pts, self.tang, self._cota_pend = [], [], None, []
+        self.cota_sel = None
         self._copia = None
         self.j.pilha.setCurrentIndex(0)
         self.j.canto.mostrar(None)
+        self.j.barra_estado(None)
         self.j.esconder_direita(False, self._docs_direita)
         self.j.modo_tela_cheia_esboco(False)
         self.j._camera, self.j._sem_camera = "iso", True       # volta para a vista 3D enquadrada
@@ -1260,7 +1266,7 @@ class ControleEsboco(QObject):
             return -3000.0, 3000.0, -3000.0, 3000.0
         P = np.array(P)
         lo, hi = P.min(axis=0), P.max(axis=0)
-        folga = max(0.15 * float((hi - lo).max()), 1000.0)
+        folga = max(0.3 * float((hi - lo).max()), 20.0)          # ajusta ao esboço (pequeno ou grande)
         return lo[0] - folga, hi[0] + folga, lo[1] - folga, hi[1] + folga
 
     # ---- da tela para o plano ------------------------------------------------------------------------------------
@@ -1386,6 +1392,13 @@ class ControleEsboco(QObject):
     # ---- ações ---------------------------------------------------------------------------------------------------
     def duplo_clique(self, x, y) -> bool:
         """Duplo clique numa linha (fora da ferramenta Linha/Retângulo): cota inteligente, como no SOLIDWORKS."""
+        if self.ativo and not self.membro:
+            kc = self.cota_na_tela(x, y)
+            if kc is not None:
+                self.arrasto = None
+                self.cota_sel = kc
+                self.editar_cota(kc)
+                return True
         if not self.ativo or self.membro or self.ferramenta in ("linha", "retangulo"):
             return False
         k = self.linha_na_tela(x, y)
@@ -1417,6 +1430,16 @@ class ControleEsboco(QObject):
                 self.sel_ext = [r for r in self.sel_ext if r != ref] if ref in self.sel_ext else self.sel_ext + [ref]
                 self._membro_sel(self.sel)
             return
+        kc = self.cota_na_tela(x, y) if self.ferramenta in ("selecionar", "cota") else None
+        if kc is not None:                                          # clicou no valor: seleciona e arrasta a cota
+            self.marco()
+            self.cota_sel = kc
+            self._cota_pend = []
+            self.arrasto = {"cota": kc, "xy": (x, y), "mexeu": False}
+            self.j.desenhar()
+            return
+        if self.cota_sel is not None:
+            self.cota_sel = None
         if self.ferramenta == "selecionar":
             q = self.ponta_na_tela(x, y)
             if q is not None:                                         # botão apertado numa ponta: arrastar
@@ -1458,6 +1481,15 @@ class ControleEsboco(QObject):
 
     def arrastar(self, x, y):
         """Mouse com o botão apertado numa ponta: o ponto (e as linhas e o nó ligados nele) acompanha o cursor."""
+        if "cota" in self.arrasto:                                  # arrastando a cota: muda onde ela fica
+            q = self.plano.raio(*self._raio(x, y))
+            if q is None:
+                return
+            c = S.esboco_do_modelo(self.m)["cotas"][self.arrasto["cota"]]
+            c["pos"] = np.asarray(q, float)
+            self.arrasto["mexeu"] = True
+            self.j.desenhar()
+            return
         r = self.ponto(x, y, ignorar=self.arrasto["atual"])
         if r is None:
             return
@@ -1478,6 +1510,13 @@ class ControleEsboco(QObject):
         """Fim do arrasto. Sem movimento = clique: seleciona a linha."""
         a, self.arrasto = self.arrasto, None
         if a is None:
+            return None
+        if "cota" in a:
+            if not a["mexeu"] and self.historico:
+                self.historico.pop()
+            else:
+                self.j.modificado = True
+            self.j.desenhar()
             return None
         if np.linalg.norm(a["atual"] - a["inicio"]) < 1e-6:
             if self.historico:
@@ -1657,6 +1696,12 @@ class ControleEsboco(QObject):
         self._painel_rel()
 
     def apagar_selecionadas(self):
+        if self.cota_sel is not None:
+            k, self.cota_sel = self.cota_sel, None
+            self.marco()
+            R.remover_cota(self.m, k)
+            self._depois_de_mudar("Cota apagada.")
+            return 1
         ext = [x for x in self.sel_ext if x[0] in "AP" and "." not in x]
         if not self.sel and not ext:
             return 0
@@ -1854,7 +1899,8 @@ class ControleEsboco(QObject):
     def editar_cota(self, k: int, valor: float | None = None):
         c = S.esboco_do_modelo(self.m)["cotas"][k]
         if valor is None:
-            valor, ok = QInputDialog.getDouble(self.j, "Cota", R.descricao_cota(c), c["valor"], -1e7, 1e7, 2)
+            un = "°" if c["tipo"] in ("angulo", "angulo_eixo") else " mm"
+            valor, ok = self._pedir_valor(R.COTAS.get(c["tipo"], c["tipo"]), c["valor"], un)
             if not ok:
                 return False
         return self._cotar(c["tipo"], c["refs"], valor, c.get("base"))
@@ -1892,24 +1938,55 @@ class ControleEsboco(QObject):
         return self._cotar(tipo, refs, valor)
 
     def _clique_cota(self, x, y):
-        """Cota inteligente: 1ª entidade; 2ª entidade (cota entre as duas) ou lugar vazio (cota só da 1ª)."""
+        """Cota inteligente (SOLIDWORKS): clique na entidade (ou em duas); o clique seguinte num lugar vazio coloca a
+        cota ali e abre a caixa Modificar. Entre dois pontos o lugar escolhe: acima/abaixo horizontal, ao lado
+        vertical, na diagonal alinhada."""
         ref = self.entidade_na_tela(x, y)
-        if ref is None:
-            if self._cota_pend:
-                refs, self._cota_pend = self._cota_pend, []
-                return self.cotar_selecao(refs)
-            return None
-        if self._cota_pend and ref == self._cota_pend[0]:
-            refs, self._cota_pend = self._cota_pend, []
-            return self.cotar_selecao(refs)
-        self._cota_pend.append(ref)
-        if len(self._cota_pend) == 2:
+        q = self.plano.raio(*self._raio(x, y)) if self.plano is not None else None
+        uv = None if q is None else self.plano.para_2d(q)
+        colocar = ref is None or len(self._cota_pend) == 2 or (self._cota_pend and ref == self._cota_pend[-1])
+        if colocar:
+            if not self._cota_pend or uv is None:
+                return None
             refs, self._cota_pend = self._cota_pend, []
             pts = [r for r in refs if "." in r or r[0] in "PO"]
-            return self.cotar_selecao(pts + [r for r in refs if r not in pts])
-        self.pe.rel.lb_sel.setText(f"Cota: {ref} — clique noutra entidade (cota entre as duas) ou num lugar vazio")
+            return self.cotar_em(pts + [r for r in refs if r not in pts], uv)
+        self._cota_pend.append(ref)
+        self.pe.rel.lb_sel.setText(f"Cota: {', '.join(self._cota_pend)} — clique onde a cota fica"
+                                   + (" (ou noutra entidade)" if len(self._cota_pend) == 1 else ""))
         self.j.desenhar()
         return None
+
+    def cotar_em(self, refs: list[str], uv, valor: float | None = None):
+        """Cria a cota das entidades `refs` colocada em `uv` (plano). Valor: caixa Modificar com o valor atual."""
+        e = S.esboco_do_modelo(self.m)
+        if len(refs) == 1 and refs[0][0] == "A" and "." not in refs[0]:
+            tipo = "diametro" if R.entidade(e, refs[0]).get("circulo") else "raio"
+        elif len(refs) == 1 and refs[0][0] == "L" and "." not in refs[0]:
+            tipo = "comprimento"
+        else:
+            try:
+                tipo = CG.tipo_pela_posicao(self.m, refs, self.plano, uv, R.cotas_possiveis(self.m, refs))
+            except ValueError:
+                self._aviso("Cota inteligente", f"não há cota entre {', '.join(refs)}")
+                return False
+        base = self._base_pl()
+        try:
+            atual = R.valor_atual(self.m, tipo, refs, base)
+        except Exception:                                           # noqa: BLE001
+            atual = 0.0
+        if valor is None:
+            un = "°" if tipo in ("angulo", "angulo_eixo") else " mm"
+            valor, ok = self._pedir_valor(R.COTAS[tipo], abs(atual) if tipo not in ("angulo", "angulo_eixo")
+                                          else atual, un)
+            if not ok:
+                return False
+        if not self._cotar(tipo, refs, valor):
+            return False
+        c = next(c for c in S.esboco_do_modelo(self.m)["cotas"] if c["tipo"] == tipo and c["refs"] == list(refs))
+        c["pos"] = self.plano.para_3d(uv)
+        self.j.desenhar()
+        return True
 
     def _clique_multiplo(self, r):
         """Ferramentas de vários cliques (retângulos, círculo, arcos, ponto, linha pelo meio)."""
@@ -2188,28 +2265,15 @@ class ControleEsboco(QObject):
         if no_plano:
             pts = np.array([q for k in no_plano for q in (ls[k]["a"], ls[k]["b"])])
             pl.add_mesh(pv.PolyData(pts), color="black", point_size=7, render_points_as_spheres=True, pickable=False)
-            rot_pts, txt = [], []
-            for k in no_plano:                             # cota ao lado da linha (como a cota do SOLIDWORKS)
-                a2, b2 = p.para_2d(ls[k]["a"]), p.para_2d(ls[k]["b"])
-                d = (b2 - a2) / max(np.linalg.norm(b2 - a2), 1e-9)
-                n2 = np.array([-d[1], d[0]])
-                if n2[1] < -1e-9 or (abs(n2[1]) < 1e-9 and n2[0] > 0):
-                    n2 = -n2                               # acima da horizontal, à esquerda da vertical
-                rot_pts.append(p.para_3d((a2 + b2) / 2 + n2 * 0.025 * tam_pl))
-                ang = float(np.degrees(np.arctan2(d[1], d[0]))) % 180.0
-                txt.append(f"{np.linalg.norm(b2 - a2):.0f}" + ("" if min(ang % 90.0, 90.0 - ang % 90.0) < 0.05
-                                                                   else f"  {ang:.1f}°"))
-            pl.add_point_labels(np.array(rot_pts), txt, font_size=fs, text_color=COR_LINHA, shape_opacity=0.0,
-                                show_points=False, always_visible=True, pickable=False, justification_horizontal="center")
         if self.ini is not None or self.pts:
             Q = [p.para_3d(q) for q in ([self.ini] if self.ini is not None else []) + list(self.pts)]
             pl.add_mesh(pv.PolyData(np.array(Q)), color=COR_PREVIA, point_size=12,
                         render_points_as_spheres=True, pickable=False)
         self._desenhar_relacoes_cotas(pl, esb, fs, tam_pl)
-        txt_est = f"  ·  {st['texto']}" if st is not None else ""
-        pl.add_text(f"Esboço — {p.nome} · {FERRAMENTAS[self.ferramenta]}{txt_est}  (origem: setas vermelhas)",
-                    position="lower_left", font_size=fs,
-                    color=COR_ESTADO["conf"] if st is not None and st["conflitos"] else "#0d47a1")
+        self.j.barra_estado(st["texto"] if st is not None else "Subdefinido",
+                            f"Editando esboço — {p.nome}",
+                            COR_ESTADO["conf"] if st is not None and st["conflitos"] else
+                            "#111111" if st is not None and st["gl"] == 0 else COR_ESTADO["sub"])
         self._previa(pl)
 
     def _desenhar_origem(self, pl, p, tam):
@@ -2285,18 +2349,79 @@ class ControleEsboco(QObject):
             pl.add_point_labels(np.array([q + desl for q, _ in gl]), [t for _, t in gl], font_size=max(8, fs - 1),
                                 text_color="#2e7d32", shape_color="#e8f5e9", shape_opacity=0.8, show_points=False,
                                 always_visible=True, pickable=False)
+        self._desenhar_cotas(pl, esb, fs)
+
+    def _px(self, pl) -> float:
+        """Tamanho de 1 pixel no mundo (no plano do esboço), para setas e folgas de tamanho fixo na tela."""
+        cam = pl.camera
+        h = max(1, int(pl.renderer.GetSize()[1]) or int(pl.window_size[1]))
+        if cam.GetParallelProjection():
+            return 2.0 * cam.GetParallelScale() / h
+        return 2.0 * cam.GetDistance() * np.tan(np.radians(cam.GetViewAngle() / 2)) / h
+
+    def _desenhar_cotas(self, pl, esb, fs):
+        """Cotas como no SOLIDWORKS: linhas de chamada, linha de cota com setas cheias, valor no meio girado com a
+        linha, preto e sem caixa (vermelho se em conflito; azul se selecionada)."""
+        from vtkmodules.vtkRenderingCore import vtkTextActor
+        p = self.plano
+        self._cotas_tela = []
         cs = esb.get("cotas", [])
-        if cs:
-            pos, txt = [], []
-            for c in cs:
-                P = [R.coord(esb, r + (".m" if r[0] == "L" and "." not in r else ".c" if r[0] == "A" and "." not in r
-                                       else "")) for r in c["refs"]]
-                pos.append(np.mean(P, axis=0) - p.v * 0.03 * tam_pl)
-                un = "°" if c["tipo"] in ("angulo", "angulo_eixo") else ""
-                pre = "R" if c["tipo"] == "raio" else "Ø" if c["tipo"] == "diametro" else ""
-                txt.append(f"{pre}{c['valor']:g}{un}")
-            pl.add_point_labels(np.array(pos), txt, font_size=fs, text_color="#000000", shape_color="#fff8e1",
-                                shape_opacity=0.9, show_points=False, always_visible=True, pickable=False, bold=True)
+        if not cs or p is None:
+            return
+        px = self._px(pl)
+        st = self.estado()
+        conf = {o[1] for o in (st or {}).get("conflitos", []) if o[0] == "cota"}
+        por_cor: dict = {}
+        for k, c in enumerate(cs):
+            g = CG.geometria(self.m, c, p, px)
+            if g is None:
+                continue
+            cor = "#1e88e5" if k == self.cota_sel else "#d32f2f" if k in conf else "#000000"
+            segs, tris = por_cor.setdefault(cor, ([], []))
+            segs += [(p.para_3d(a), p.para_3d(b)) for a, b in g["segs"]]
+            tris += [[p.para_3d(q) for q in CG.triangulo_seta(a, d, px)] for a, d in g["setas"]]
+            q3 = p.para_3d(g["pos"])
+            self._cotas_tela.append((k, q3, g["texto"]))
+            tx = vtkTextActor()
+            tx.SetInput(g["texto"])
+            tp = tx.GetTextProperty()
+            tp.SetFontFamilyToArial()
+            tp.SetFontSize(fs + 3)
+            tp.SetColor(*[int(cor[i:i + 2], 16) / 255 for i in (1, 3, 5)])
+            tp.SetJustificationToCentered()
+            tp.SetVerticalJustificationToCentered()
+            tp.SetOrientation(g["ang"])
+            tx.GetPositionCoordinate().SetCoordinateSystemToWorld()
+            tx.GetPositionCoordinate().SetValue(*q3)
+            pl.add_actor(tx, reset_camera=False, pickable=False)
+        for cor, (segs, tris) in por_cor.items():
+            if segs:
+                pl.add_mesh(pv.line_segments_from_points(np.array(segs).reshape(-1, 3)), color=cor, line_width=1.3,
+                            pickable=False)
+            if tris:
+                V = np.array(tris).reshape(-1, 3)
+                F = np.hstack([[3, 3 * i, 3 * i + 1, 3 * i + 2] for i in range(len(tris))])
+                pl.add_mesh(pv.PolyData(V, faces=F), color=cor, pickable=False, lighting=False)
+
+    def cota_na_tela(self, x, y) -> int | None:
+        """Índice da cota cujo valor está sob o cursor (como clicar no número da cota no SOLIDWORKS)."""
+        if not self._cotas_tela:
+            return None
+        T = self._tela([q for _, q, _ in self._cotas_tela])
+        melhor = None
+        for (k, _, txt), (tx, ty) in zip(self._cotas_tela, T):
+            dx, dy = abs(x - tx), abs(y - ty)
+            if dx <= len(txt) * 4.5 + 8 and dy <= 11:
+                d = dx + dy
+                if melhor is None or d < melhor[0]:
+                    melhor = (d, k)
+        return None if melhor is None else melhor[1]
+
+    def _pedir_valor(self, titulo: str, valor: float, sufixo: str = " mm"):
+        """Caixa Modificar (SOLIDWORKS). Devolve (valor, ok)."""
+        d = DialogoModificar(self.j, titulo, valor, sufixo)
+        ok = d.exec() == QDialog.Accepted
+        return d.valor(), ok
 
     def mover(self, x, y):
         """Movimento do mouse: linha/retângulo "elástico" até o cursor, com comprimento e H/V."""

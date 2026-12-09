@@ -642,7 +642,7 @@ def remover_cota(m, k: int) -> dict:
 
 
 def adicionar_cota(m, tipo: str, refs: list[str], valor: float, base=None, ancoras: dict | None = None,
-                   alvo: float | None = None) -> dict:
+                   alvo: float | None = None, pos=None) -> dict:
     """Cota de comando: grava e resolve (o que estiver nas âncoras anda o mínimo). Troca a cota igual que já existir."""
     if tipo not in COTAS:
         raise ValueError(f"cota desconhecida: {tipo}")
@@ -658,6 +658,11 @@ def adicionar_cota(m, tipo: str, refs: list[str], valor: float, base=None, ancor
             "base": None if base is None else [np.asarray(x, float) for x in base]}
     if tipo in ("angulo", "angulo_eixo"):
         item["alvo"] = float(valor) if alvo is None else float(alvo)
+    velha = next((c for c in e["cotas"] if c["tipo"] == tipo and c["refs"] == list(refs)), None)
+    if pos is not None:                                    # onde a cota foi colocada na tela (3D); mudar o valor mantém
+        item["pos"] = np.asarray(pos, float)
+    elif velha is not None and velha.get("pos") is not None:
+        item["pos"] = velha["pos"]
     e["cotas"] = [c for c in e["cotas"] if not (c["tipo"] == tipo and c["refs"] == list(refs))]
     return _testar_e_gravar(m, "cotas", item, ancoras)
 

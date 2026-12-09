@@ -405,3 +405,49 @@ class PainelPropriedades(QWidget):
             d["b"] = b
         if d:
             self.parametros.emit(d)
+
+
+class DialogoModificar(QDialog):
+    """Caixa "Modificar" do SOLIDWORKS: aparece junto da cota, com o valor já selecionado; ✓ (Enter) aplica,
+    ✗ (Esc) cancela, ↺ volta ao valor de antes."""
+
+    def __init__(self, pai, titulo: str, valor: float, sufixo: str = " mm"):
+        from PySide6.QtCore import QPoint
+        from PySide6.QtGui import QCursor
+        super().__init__(pai, Qt.Tool | Qt.FramelessWindowHint)
+        self.setObjectName("modificar")
+        self.setStyleSheet("#modificar { background: #f5f7f9; border: 1px solid #7b8d99; }")
+        self.v0 = float(valor)
+        v = QVBoxLayout(self)
+        v.setContentsMargins(6, 4, 6, 6)
+        v.setSpacing(3)
+        lb = QLabel(f"Modificar — {titulo}")
+        lb.setStyleSheet("font-weight: 600;")
+        v.addWidget(lb)
+        h = QHBoxLayout()
+        h.setSpacing(2)
+        self.bt_ok, self.bt_x, self.bt_volta = QToolButton(), QToolButton(), QToolButton()
+        for b, t, dica in ((self.bt_ok, "✓", "OK (Enter)"), (self.bt_x, "✗", "Cancelar (Esc)"),
+                           (self.bt_volta, "↺", "Voltar ao valor anterior")):
+            b.setText(t)
+            b.setToolTip(dica)
+            b.setAutoRaise(True)
+            h.addWidget(b)
+        self.bt_ok.setStyleSheet("color: #2e7d32; font-weight: 700; font-size: 12pt;")
+        self.bt_x.setStyleSheet("color: #c62828; font-weight: 700; font-size: 12pt;")
+        h.addStretch(1)
+        v.addLayout(h)
+        self.sp = _sp(-1e7, 1e7, self.v0, sufixo, 3)
+        self.sp.setMinimumWidth(150)
+        v.addWidget(self.sp)
+        self.bt_ok.clicked.connect(self.accept)
+        self.bt_x.clicked.connect(self.reject)
+        self.bt_volta.clicked.connect(lambda *_: self.sp.setValue(self.v0))
+        self.sp.lineEdit().returnPressed.connect(self.accept)
+        self.sp.selectAll()
+        self.sp.setFocus()
+        self.adjustSize()
+        self.move(QCursor.pos() + QPoint(16, 10))
+
+    def valor(self) -> float:
+        return float(self.sp.value())

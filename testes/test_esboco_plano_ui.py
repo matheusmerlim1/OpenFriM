@@ -208,3 +208,68 @@ def test_parametro_recusado_nao_muda_nada(j):
     assert all(np.allclose(a, ln["b"]) for a, ln in zip(antes, e.linhas))
     assert "⚠" in e.pe.rel.lb_sel.text()
     e.sair(True)
+
+
+def _com_cota(j):
+    m = j.proj.sap
+    e = j.esb
+    pxz = S.plano_base("XZ")
+    S.adicionar_linha(m, pxz.para_3d((0, 0)), pxz.para_3d((0, 1270)), plano=XZ)
+    e.entrar(plano=XZ, ferramenta="selecionar")
+    ref = f"L{e.linhas[0]['id']}"
+    R.adicionar_relacao(m, "vertical", [ref])
+    R.adicionar_cota(m, "comprimento", [ref], 1270, pos=pxz.para_3d((-300, 635)))
+    e.normal_a()
+    j.desenhar()
+    return m, e
+
+
+def test_cota_desenhada_como_no_solidworks(j):
+    """Regressão (09/dez): a cota era só o número numa caixa amarela. Agora: valor preto sem caixa, girado com a
+    linha, setas cheias e linhas de chamada; nada de rótulo azul de comprimento ao lado das linhas."""
+    from vtkmodules.vtkRenderingCore import vtkTextActor
+    m, e = _com_cota(j)
+    textos = [a for a in j.vista.renderer.actors.values() if isinstance(a, vtkTextActor)]
+    cota = [a for a in textos if a.GetInput() == "1270"]
+    assert len(cota) == 1
+    tp = cota[0].GetTextProperty()
+    assert tp.GetOrientation() == pytest.approx(90) and tp.GetColor() == (0.0, 0.0, 0.0)
+    assert tp.GetBackgroundOpacity() == 0.0 and tp.GetFrame() == 0
+    assert e._cotas_tela and e._cotas_tela[0][0] == 0
+    assert j._sb_estado.text() == "Totalmente definido" and "Plano XZ" in j._sb_edit.text()   # barra de status
+    e.sair(True)
+    assert not j._sb_estado.isVisible()
+
+
+def test_cota_clique_arrasta_duplo_clique_modifica_del_apaga(j, monkeypatch):
+    m, e = _com_cota(j)
+    k, q3, _ = e._cotas_tela[0]
+    x, y = _tela(j, q3)
+    assert e.cota_na_tela(x + 3, y - 2) == 0 and e.cota_na_tela(x + 200, y) is None
+    e.clique(x, y)                                                               # clique no valor: seleciona
+    assert e.cota_sel == 0 and e.arrasto["cota"] == 0
+    x2, y2 = _tela(j, (-600, 0, 900))
+    e.mover(x2, y2)                                                              # arrasta: a cota vai junto
+    e.soltar(x2, y2)
+    assert np.allclose(m.esboco["cotas"][0]["pos"], (-600, 0, 900), atol=1.0) and e.arrasto is None
+    j.desenhar()
+    k, q3, _ = e._cotas_tela[0]
+    x, y = _tela(j, q3)
+    monkeypatch.setattr(e, "_pedir_valor", lambda t, v, un=" mm": (2000.0, True))
+    assert e.duplo_clique(x, y)                                                  # duplo clique: caixa Modificar
+    assert m.esboco["cotas"][0]["valor"] == 2000 and np.allclose(m.esboco["cotas"][0]["pos"], (-600, 0, 900), atol=1)
+    assert np.linalg.norm(e.linhas[0]["b"] - e.linhas[0]["a"]) == pytest.approx(2000, abs=1e-3)
+    e.cota_sel = 0
+    assert e.apagar_selecionadas() == 1 and not m.esboco["cotas"]               # Del apaga a cota
+    e.sair(True)
+
+
+def test_caixa_modificar(app):
+    from interface.esboco_dialogos import DialogoModificar
+    d = DialogoModificar(None, "Comprimento", 127.0)
+    assert d.valor() == 127.0
+    d.sp.setValue(130.5)
+    d.bt_volta.click()                                                           # ↺ volta ao valor de antes
+    assert d.valor() == 127.0
+    d.sp.setValue(48.26)
+    assert d.valor() == pytest.approx(48.26)

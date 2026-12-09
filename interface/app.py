@@ -1764,6 +1764,20 @@ class Janela(QMainWindow):
         pasta.mkdir(parents=True, exist_ok=True)
         return pasta
 
+    def barra_estado(self, estado: str | None, editando: str = "", cor: str = "#1565c0"):
+        """Barra de status do SOLIDWORKS (embaixo, à direita): estado do esboço e o que está sendo editado."""
+        if not hasattr(self, "_sb_estado"):
+            self._sb_estado, self._sb_edit = QLabel(), QLabel()
+            for w in (self._sb_estado, self._sb_edit):
+                w.setContentsMargins(10, 0, 10, 0)
+                self.statusBar().addPermanentWidget(w)
+        self._sb_estado.setVisible(estado is not None)
+        self._sb_edit.setVisible(estado is not None)
+        if estado is not None:
+            self._sb_estado.setText(estado)
+            self._sb_estado.setStyleSheet(f"color: {cor}; font-weight: 600;")
+            self._sb_edit.setText(editando)
+
     def print_janela(self, arq: str | None = None) -> str | None:
         """Print da janela inteira (painéis + vista 3D), como aparece na tela."""
         if arq is None:

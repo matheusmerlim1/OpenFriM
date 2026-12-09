@@ -138,38 +138,33 @@ def test_retangulo_totalmente_definido_fica_preto(esb, monkeypatch):
     assert e.pe.rel.lb_estado.text() == "Totalmente definido"
     assert set(e.estado()["linhas"].values()) == {"def"}
     assert not e.cotar_selecao([ids[2]], "comprimento", 2000)    # conflito → recusada
-    monkeypatch.setattr("interface.esboco_ui.QInputDialog.getDouble", lambda *a, **k: (3200.0, True))
+    monkeypatch.setattr(e, "_pedir_valor", lambda *a, **k: (3200.0, True))
     assert e.editar_cota(0)                                      # duplo clique na cota da lista
     assert np.linalg.norm(e.linhas[0]["b"] - e.linhas[0]["a"]) == pytest.approx(3200)
 
 
 def test_cota_inteligente_entre_dois_pontos_por_cliques(esb, monkeypatch):
+    """Como no SOLIDWORKS: 2 pontos e depois o clique que coloca a cota; acima deles → horizontal, ao lado →
+    vertical, na diagonal → alinhada. A caixa Modificar vem com o valor atual."""
     e = esb
     e.usar("ponto")
-    _cliques(e, (0, 2000), (1500, 2000))
+    _cliques(e, (0, 2000), (1500, 3000))
     pedidos = []
-
-    class Falso:
-        def __init__(self, pai, m, refs, base):
-            pedidos.append((refs, R.cotas_possiveis(m, refs)))
-
-        def exec(self):
-            return QtWidgets.QDialog.Accepted
-
-        def tipo(self):
-            return "distancia"
-
-        def valor(self):
-            return 1200.0
-
-    monkeypatch.setattr("interface.esboco_ui.DialogoCotaSel", Falso)
+    monkeypatch.setattr(e, "_pedir_valor", lambda t, v, un=" mm": (pedidos.append((t, round(v, 3))), (1200.0, True))[1])
     e.usar("cota")
     _cliques(e, (0, 2000))
     assert e._cota_pend and not pedidos
-    _cliques(e, (1500, 2000))
-    assert pedidos[0][1] == ["distancia", "distancia_h", "distancia_v"]
+    _cliques(e, (1500, 3000))
+    assert len(e._cota_pend) == 2 and not pedidos                               # ainda falta colocar
+    _cliques(e, (700, 3500))                                                   # acima, entre os dois: horizontal
+    assert pedidos[0] == ("Distância horizontal", 1500.0)
+    c = e.m.esboco["cotas"][-1]
+    assert c["tipo"] == "distancia_h" and np.allclose(c["pos"], (700, 0, 3500))
     P = [o["p"] for o in e.m.esboco["pontos"]]
-    assert np.linalg.norm(P[1] - P[0]) == pytest.approx(1200)
+    assert abs(P[1][0] - P[0][0]) == pytest.approx(1200)
+    P2 = [(q[0], q[2]) for q in P]
+    _cliques(e, P2[0], P2[1], (max(P2[0][0], P2[1][0]) + 1000, 2500))         # ao lado: vertical
+    assert e.m.esboco["cotas"][-1]["tipo"] == "distancia_v" and pedidos[-1] == ("Distância vertical", 1000.0)
 
 
 def test_aparar_por_clique(esb):

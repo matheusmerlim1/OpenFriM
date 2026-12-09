@@ -534,7 +534,8 @@ def tabelas_s2k(m) -> list[tuple[str, list[dict]]]:
     def base(x):
         return "-" if x.get("base") is None else ",".join(f"{v:.9g}" for q in x["base"] for v in q)
     re_ = [dict(Tipo=r["tipo"], Refs=";".join(r["refs"]), Base=base(r), Modo=r.get("modo", "-")) for r in e["relacoes"]]
-    co = [dict(Tipo=c["tipo"], Refs=";".join(c["refs"]), Valor=c["valor"], Base=base(c), Alvo=c.get("alvo", 0.0))
+    co = [dict(Tipo=c["tipo"], Refs=";".join(c["refs"]), Valor=c["valor"], Base=base(c), Alvo=c.get("alvo", 0.0),
+               Pos="-" if c.get("pos") is None else ",".join(f"{v:.9g}" for v in c["pos"]))
           for c in e["cotas"]]
     return [(T_PLANOS, pl), (T_LINHAS, li), (T_ARCOS, ar), (T_PONTOS, po), (T_RELACOES, re_), (T_COTAS, co)]
 
@@ -580,5 +581,8 @@ def ler_s2k(T: dict) -> dict:
              "base": base(r.get("Base", "-"))}
         if x["tipo"] in ("angulo", "angulo_eixo"):
             x["alvo"] = float(r.get("Alvo", x["valor"]))
+        pv_ = _vec(r.get("Pos", "-"))
+        if len(pv_) == 3:
+            x["pos"] = np.array(pv_, float)
         e["cotas"].append(x)
     return garantir(e)
