@@ -483,6 +483,12 @@ class Janela(QMainWindow):
                           "PNG para a memória de cálculo")
         p.grande(self.ac_fig_u)
         p.separador()
+        self.ac_relatorio = c("relatorio", "Relatório", lambda: self.relatorio(),
+                              "Relatório da análise: Word, SMath Studio e PowerPoint com imagens")
+        p.grande(self.ac_relatorio, [c("relatorio", f, lambda k=k: self.relatorio([k]), f"Só o {f}")
+                                     for k, f in (("word", "Word (.docx)…"), ("smath", "SMath Studio (.sm)…"),
+                                                  ("pptx", "PowerPoint com imagens (.pptx)…"))])
+        p.separador()
         p.coluna([c("norma", "Norma e parâmetros", lambda: self.mostrar_aba("Norma"),
                     "Norma, método, parâmetros (presets) e geração de combinações"),
                   c("tabela", "Nós", lambda: self.mostrar_aba("Nós"), "Tabela de nós"),
@@ -2696,6 +2702,80 @@ class Janela(QMainWindow):
             off.camera_position = self.vista.camera_position
             off.camera.parallel_projection = self.vista.camera.parallel_projection
             off.camera.parallel_scale = self.vista.camera.parallel_scale
+
+    # ---- relatório da análise (Word / SMath / PowerPoint) ------------------------------------------------------
+    def combos_rodados(self) -> list[str]:
+        if not self.proj:
+            return []
+        a = self.cb_analise.currentData()
+        ordem = [self.cb_combo.itemText(k) for k in range(self.cb_combo.count())]
+        feitos = {c for (c, an) in self.proj.rodadas if an == a}
+        return [c for c in ordem if c in feitos] + sorted(feitos - set(ordem))
+
+    def relatorio(self, formatos=None):
+        """Botão Relatório: escolhe formatos, combinações e imagens e gera os arquivos."""
+        if not self.proj:
+            return None
+        from interface.relatorio_ui import DialogoRelatorio
+        combos = self.combos_rodados()
+        if not combos:
+            QMessageBox.information(self, "Relatório", "Rode a análise primeiro (F5) — o relatório usa os resultados.")
+            return None
+        nome = Path(str(self.proj.arquivo)).stem if getattr(self.proj, "arquivo", None) else "relatorio"
+        d = DialogoRelatorio(self, combos, VISTAS[3:], self.proj.pasta_trabalho / "relatorio", f"{nome} - relatório",
+                             formatos or ("word", "smath", "pptx"))
+        if d.exec() != QDialog.Accepted:
+            return None
+        return self.gerar_relatorio(d.saidas(), d.combos(), d.vistas())
+
+    def imagem_analise(self, arq, combo: str, vista: str, tamanho=(1600, 1000)) -> str:
+        """PNG da vista 3D (câmera atual, tema claro) mostrando `vista` da combinação `combo`, sem mexer na tela."""
+        antes = (self.cb_combo.currentText(), self.cb_vista.currentText())
+        for cb, t in ((self.cb_combo, combo), (self.cb_vista, vista)):
+            cb.blockSignals(True)
+            cb.setCurrentText(t)
+        off = pv.Plotter(off_screen=True, window_size=tamanho)
+        off.set_background("white")
+        self._tema_render = "claro"
+        try:
+            self.desenhar(pl=off)
+            self._mesma_camera(off)
+            off.screenshot(str(arq))
+        finally:
+            self._tema_render = None
+            off.close()
+            for cb, t in zip((self.cb_combo, self.cb_vista), antes):
+                cb.setCurrentText(t)
+                cb.blockSignals(False)
+        return str(arq)
+
+    def gerar_relatorio(self, saidas: dict, combos: list[str], vistas: list[str]) -> dict:
+        """saidas = {"word"|"smath"|"pptx": caminho}. Devolve {formato: arquivo gerado}."""
+        from nucleo import relatorio_analise as R
+        res = R.resumos(self.proj, combos, self.cb_analise.currentData())
+        imagens = []
+        if vistas and ("word" in saidas or "pptx" in saidas):
+            pasta = Path(next(iter(saidas.values()))).parent / "imagens"
+            pasta.mkdir(parents=True, exist_ok=True)
+            for c in combos:
+                for v in vistas:
+                    arq = pasta / f"{self.proj._seguro(c)} - {self.proj._seguro(v)}.png"
+                    imagens.append((self.imagem_analise(arq, c, v), f"{c} — {v}"))
+        feitos = {}
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            if "word" in saidas:
+                feitos["word"] = R.gerar_word(self.proj, saidas["word"], res, self.figuras + imagens,
+                                              getattr(self, "aisc", None) or None)
+            if "smath" in saidas:
+                feitos["smath"] = R.gerar_smath(self.proj, saidas["smath"], res)
+            if "pptx" in saidas:
+                feitos["pptx"] = R.gerar_pptx(self.proj, saidas["pptx"], res, imagens)
+        finally:
+            QApplication.restoreOverrideCursor()
+        for k, a in feitos.items():
+            self.log(f"Relatório {k}: {a}")
+        return feitos
 
     def gerar_memoria(self, saida: str | None = None):
         if not self.proj:

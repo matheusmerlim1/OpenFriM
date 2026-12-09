@@ -83,6 +83,16 @@ def icone(nome: str, tam: int = 32) -> QIcon:
         p.setBrush(QColor("#ffca28"))
         p.drawPolygon(QPolygonF([QPointF(24, 3), QPointF(28, 7), QPointF(26, 9), QPointF(22, 5)]))
         ponto(12, 21)
+    elif nome == "relatorio":                                 # folha com linhas e um gráfico
+        pen(cinza, 1.8)
+        p.setBrush(QColor("white"))
+        p.drawPolygon(QPolygonF([QPointF(7, 3), QPointF(21, 3), QPointF(26, 8), QPointF(26, 29), QPointF(7, 29)]))
+        p.setBrush(Qt.NoBrush)
+        pen(azul, 1.6)
+        for y in (10, 14, 18):
+            p.drawLine(QPointF(10, y), QPointF(22, y))
+        pen(laranja, 2.0)
+        p.drawPolyline(QPolygonF([QPointF(10, 26), QPointF(14, 22), QPointF(18, 24), QPointF(23, 20)]))
     elif nome == "figura_u":                                  # planta com barras em faixas de cor
         for x0, y0, x1, y1, cor in ((4, 8, 28, 8, "#ff8c00"), (4, 8, 4, 26, "#e00000"), (28, 8, 28, 26, "#22b14c"),
                                     (4, 26, 28, 26, "#00e5ff")):

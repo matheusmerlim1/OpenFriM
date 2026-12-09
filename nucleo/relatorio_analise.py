@@ -1,0 +1,223 @@
+"""Relatório da análise (09/dez: "botão relatório, com a opção de gerar um relatório em Word e SMath sobre a análise;
+opção de gerar um PowerPoint com imagens da análise").
+
+- Word (.docx): a memória de cálculo (memoria.gerar) + deslocamentos, esforços e tensões máximos por combinação e as
+  imagens da análise.
+- SMath Studio (.sm): para cada combinação, os máximos como variáveis com unidade e a verificação da barra mais
+  solicitada refeita pelo SMath (σ = P/A + M3/S33 + M2/S22 ≤ fy) — dá para conferir e mudar valores lá dentro.
+- PowerPoint (.pptx): capa, quadro-resumo e um slide por imagem (deformada, esforços, tensões…).
+
+`resumo_rodada` junta os números; as imagens vêm da interface (renderizadas fora da tela).
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+
+from .memoria import _tabela, br
+from .projeto import ANALISES, Projeto, _props_tensao
+
+ESFORCOS = (("P", "kN"), ("V2", "kN"), ("V3", "kN"), ("T", "kN·m"), ("M2", "kN·m"), ("M3", "kN·m"))
+FORMATOS = {"word": "Word (.docx)", "smath": "SMath Studio (.sm)", "pptx": "PowerPoint (.pptx)"}
+
+
+def _fy(proj: Projeto, secao: str) -> float | None:
+    s = proj.sap.secoes.get(secao) or {}
+    fy = (proj.sap.materiais.get(s.get("Material")) or {}).get("Fy")
+    return float(fy) if fy else None
+
+
+def resumo_rodada(proj: Projeto, rod, passo: int = -1) -> dict:
+    """Máximos de uma rodada: deslocamento (junta), esforços (barra/estação), tensões (barra) e a barra mais
+    solicitada (maior tensão normal) com os esforços e as propriedades da seção para refazer a conta."""
+    out = {"combo": rod.combo, "analise": ANALISES.get(rod.analise, rod.analise), "motor": rod.motor}
+    if rod.passos[passo].desloc is None:
+        return out
+    dj = proj.deslocamentos_juntas(rod, passo)
+    if dj:
+        r = max(dj, key=lambda d: float(np.hypot(np.hypot(d["U1"], d["U2"]), d["U3"])))
+        out["desloc"] = {"junta": r["Joint"], "U1": r["U1"], "U2": r["U2"], "U3": r["U3"],
+                         "total": float(np.sqrt(r["U1"] ** 2 + r["U2"] ** 2 + r["U3"] ** 2))}
+    esf = proj.esforcos(rod, passo)
+    out["esforcos"] = {}
+    for k, un in ESFORCOS:
+        if esf:
+            r = max(esf, key=lambda d: abs(d[k]))
+            out["esforcos"][k] = {"valor": r[k], "barra": r["Frame"], "estacao": r["Station"], "unidade": un}
+    reac = proj.reacoes(rod, passo)
+    out["reacoes"] = {k: float(sum(r[k] for r in reac)) for k in ("F1", "F2", "F3")} if reac else {}
+    g = proj.geometria(rod.combo)
+    out["tensoes"] = {}
+    for tipo in ("normal", "von_mises"):
+        t = proj.tensao_elementos(rod, tipo, passo)
+        if len(t) and t.max() > 0:
+            e = int(np.argmax(t))
+            out["tensoes"][tipo] = {"valor": float(t[e]), "barra": int(g["barra"][e])}
+    crit = out["tensoes"].get("normal")
+    if crit:                                                  # barra mais solicitada: pior estação pela tensão normal
+        f = crit["barra"]
+        sec = proj.sap.barras[f]["secao"]
+        A, S33, S22, *_ = _props_tensao(proj.sap.secoes[sec])
+        linhas = [r for r in esf if r["Frame"] == f]
+
+        def sig(r):
+            return (abs(r["P"]) * 1e3 / A if A else 0) + (abs(r["M3"]) * 1e6 / S33 if S33 else 0) + \
+                   (abs(r["M2"]) * 1e6 / S22 if S22 else 0)
+        r = max(linhas, key=sig)
+        out["critica"] = {"barra": f, "secao": sec, "estacao": r["Station"], "P": r["P"], "M2": r["M2"],
+                          "M3": r["M3"], "A": A, "S33": S33, "S22": S22, "fy": _fy(proj, sec), "sigma": sig(r)}
+    return out
+
+
+def resumos(proj: Projeto, combos: list[str] | None = None, analise: str | None = None) -> list[dict]:
+    """Um resumo por rodada (na ordem das combinações pedidas; sem lista = todas as rodadas)."""
+    rods = sorted(proj.rodadas.items())
+    out = []
+    for (c, a), rod in rods:
+        if combos is not None and c not in combos:
+            continue
+        if analise is not None and a != analise:
+            continue
+        if a == "flamb":                                      # flambagem: sem esforços/tensões a resumir
+            continue
+        out.append(resumo_rodada(proj, rod))
+    if combos is not None:
+        ordem = {c: k for k, c in enumerate(combos)}
+        out.sort(key=lambda r: ordem.get(r["combo"], 1e9))
+    return out
+
+
+# ---- Word -----------------------------------------------------------------------------------------------------
+def gerar_word(proj: Projeto, saida, res: list[dict], imagens: list[tuple[str, str]] = (), aisc: dict | None = None,
+               titulo: str = "Relatório da análise estrutural") -> Path:
+    from . import memoria
+
+    def extra(d):
+        if not res:
+            return
+        d.add_heading("Resultados máximos por combinação", 1)
+        lin = []
+        for r in res:
+            dz = r.get("desloc")
+            lin.append([r["combo"], r["analise"], f"{br(dz['total'])} (junta {dz['junta']})" if dz else "–"]
+                       + [f"{br(r['esforcos'][k]['valor'])} (b{r['esforcos'][k]['barra']})" if k in r.get("esforcos", {})
+                          else "–" for k in ("P", "V2", "M3")])
+        _tabela(d, ["Comb.", "Análise", "δmáx (mm)", "P (kN)", "V2 (kN)", "M3 (kN·m)"], lin,
+                [1.6, 3.4, 3.0, 2.8, 2.8, 3.2])
+        lin = []
+        for r in res:
+            t = r.get("tensoes", {})
+            c = r.get("critica")
+            lin.append([r["combo"]] + [f"{br(t[k]['valor'], 1)} (b{t[k]['barra']})" if k in t else "–"
+                                       for k in ("normal", "von_mises")]
+                       + ([br(c["fy"], 0) if c and c["fy"] else "–",
+                           br(c["sigma"] / c["fy"], 3) if c and c["fy"] else "–"]))
+        d.add_paragraph("Tensões (estimadas pelos esforços e pelas propriedades da seção, como o \"Frame stresses\" do "
+                        "SAP2000): normal = |P|/A + |M3|/S33 + |M2|/S22; von Mises = √(σ² + 3τ²).")
+        _tabela(d, ["Comb.", "σ normal máx. (MPa)", "von Mises máx. (MPa)", "fy (MPa)", "σ/fy"], lin,
+                [1.6, 4.0, 4.0, 2.4, 2.0])
+        for r in res:
+            if r.get("reacoes"):
+                rr = r["reacoes"]
+                d.add_paragraph(f"{r['combo']}: soma das reações F1 = {br(rr['F1'])} kN, F2 = {br(rr['F2'])} kN, "
+                                f"F3 = {br(rr['F3'])} kN.")
+
+    return memoria.gerar(proj, saida, aisc, list(imagens), titulo=titulo, secoes_extra=extra)
+
+
+# ---- SMath ----------------------------------------------------------------------------------------------------
+def _num(v: float, casas: int = 4) -> str:
+    """Número para o SMath (ponto decimal, sem notação científica)."""
+    s = f"{float(v):.{casas}f}".rstrip("0").rstrip(".")
+    return "0" if s in ("-0", "") else s
+
+
+def gerar_smath(proj: Projeto, saida, res: list[dict], titulo: str = "Relatório da análise estrutural") -> Path:
+    from .smath import Relatorio
+    r = Relatorio(titulo, autor="OpenFriM")
+    r.texto(f"Modelo: {proj.resumo()}.")
+    r.texto("Valores máximos de cada combinação analisada. A barra mais solicitada é verificada aqui mesmo pelo "
+            "SMath (tensão normal na fibra extrema, com os esforços da estação mais solicitada) — os valores podem "
+            "ser alterados para conferência.")
+    for k, x in enumerate(res, 1):
+        r.titulo(f"{k}. Combinação {x['combo']} — {x['analise']}", nivel=1)
+        dz = x.get("desloc")
+        if dz:
+            r.atribuir("δ.max", f"{_num(dz['total'], 3)}'mm", f"Deslocamento máximo (junta {dz['junta']})")
+        esf = x.get("esforcos", {})
+        if esf:
+            with r.area("Esforços máximos (valor absoluto, barra)", recolhida=False):
+                for nome, un in ESFORCOS:
+                    if nome in esf:
+                        e = esf[nome]
+                        u = "'kN" if un == "kN" else "'kN*'m"
+                        r.atribuir(f"{nome}.max", f"{_num(abs(e['valor']), 3)}{u}",
+                                   f"barra {e['barra']}, estação {br(e['estacao'], 0)} mm")
+        c = x.get("critica")
+        if not c:
+            continue
+        r.titulo(f"Barra mais solicitada: {c['barra']} ({c['secao']}), estação {br(c['estacao'], 0)} mm", nivel=2)
+        r.atribuir("A", f"{_num(c['A'], 2)}'mm^2", "Área da seção")
+        if c["S33"]:
+            r.atribuir("S.33", f"{_num(c['S33'], 1)}'mm^3", "Módulo elástico (eixo 3)")
+        if c["S22"]:
+            r.atribuir("S.22", f"{_num(c['S22'], 1)}'mm^3", "Módulo elástico (eixo 2)")
+        r.atribuir("N", f"{_num(abs(c['P']), 3)}'kN", "Força normal |P|")
+        r.atribuir("M.3", f"{_num(abs(c['M3']), 4)}'kN*'m", "Momento |M3|")
+        r.atribuir("M.2", f"{_num(abs(c['M2']), 4)}'kN*'m", "Momento |M2|")
+        termos = ["N/A"] + (["M.3/S.33"] if c["S33"] else []) + (["M.2/S.22"] if c["S22"] else [])
+        r.calcular("σ", " + ".join(termos), unidade="MPa", descricao="Tensão normal máxima", casas=2)
+        if c["fy"]:
+            r.atribuir("f.y", f"{_num(c['fy'], 1)}'MPa", "Tensão de escoamento do material")
+            r.calcular("u", "σ/f.y", descricao="Utilização σ/fy", casas=3)
+            r.verificar("σ <= f.y", "1 = atende (σ ≤ fy), 0 = não atende")
+    return r.salvar(saida)
+
+
+# ---- PowerPoint -----------------------------------------------------------------------------------------------
+def gerar_pptx(proj: Projeto, saida, res: list[dict], imagens: list[tuple[str, str]],
+               titulo: str = "Análise estrutural") -> Path:
+    from pptx import Presentation
+    from pptx.util import Emu, Inches, Pt
+    saida = Path(saida)
+    ap = Presentation()
+    ap.slide_width, ap.slide_height = Inches(13.333), Inches(7.5)          # 16:9
+    s = ap.slides.add_slide(ap.slide_layouts[0])
+    s.shapes.title.text = titulo
+    s.placeholders[1].text = f"{proj.arquivo.name}\nGerado pelo OpenFriM"
+    if res:
+        s = ap.slides.add_slide(ap.slide_layouts[5])
+        s.shapes.title.text = "Resultados máximos"
+        cab = ["Comb.", "Análise", "δmáx (mm)", "M3 máx (kN·m)", "σ normal (MPa)", "von Mises (MPa)", "σ/fy"]
+        tb = s.shapes.add_table(len(res) + 1, len(cab), Inches(0.5), Inches(1.5), Inches(12.3),
+                                Inches(0.4) * (len(res) + 1)).table
+        for j, t in enumerate(cab):
+            tb.cell(0, j).text = t
+        for i, x in enumerate(res, 1):
+            t, c = x.get("tensoes", {}), x.get("critica")
+            vals = [x["combo"], x["analise"], br(x["desloc"]["total"]) if x.get("desloc") else "–",
+                    br(abs(x["esforcos"]["M3"]["valor"])) if "M3" in x.get("esforcos", {}) else "–",
+                    br(t["normal"]["valor"], 1) if "normal" in t else "–",
+                    br(t["von_mises"]["valor"], 1) if "von_mises" in t else "–",
+                    br(c["sigma"] / c["fy"], 3) if c and c.get("fy") else "–"]
+            for j, v in enumerate(vals):
+                tb.cell(i, j).text = str(v)
+        for row in tb.rows:
+            for cel in row.cells:
+                for p in cel.text_frame.paragraphs:
+                    p.font.size = Pt(12)
+    for arq, leg in imagens:
+        s = ap.slides.add_slide(ap.slide_layouts[5])
+        s.shapes.title.text = leg
+        s.shapes.title.text_frame.paragraphs[0].font.size = Pt(24)
+        from PIL import Image
+        with Image.open(arq) as im:
+            w, h = im.size
+        larg_max, alt_max = Inches(12.3), Inches(5.6)
+        esc = min(larg_max / w, alt_max / h)
+        lw, lh = int(w * esc), int(h * esc)
+        s.shapes.add_picture(str(arq), Emu(int((ap.slide_width - lw) / 2)), Inches(1.6), Emu(lw), Emu(lh))
+    saida.parent.mkdir(parents=True, exist_ok=True)
+    ap.save(str(saida))
+    return saida

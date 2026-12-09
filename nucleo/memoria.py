@@ -34,8 +34,8 @@ def _tabela(d, cab, linhas, larg=None):
 
 
 def gerar(proj: Projeto, saida: str | Path, aisc: dict | None = None, figuras: list[tuple[str, str]] = (),
-          titulo: str = "Memória de cálculo estrutural") -> Path:
-    """figuras = [(arquivo .png, legenda)]."""
+          titulo: str = "Memória de cálculo estrutural", secoes_extra=None) -> Path:
+    """figuras = [(arquivo .png, legenda)]; secoes_extra(doc) = seções a mais antes das figuras (relatório da análise)."""
     saida = Path(saida)
     d = docx.Document()
     st = d.styles["Normal"]
@@ -88,6 +88,8 @@ def gerar(proj: Projeto, saida: str | Path, aisc: dict | None = None, figuras: l
         d.add_paragraph(f"Maior razão: {br(pior[1]['razao'], 3)} na barra {pior[0]} ({pior[1]['secao']}, "
                         f"combinação {pior[1]['combo']}).")
 
+    if secoes_extra is not None:
+        secoes_extra(d)
     if figuras:
         d.add_heading("4. Figuras", 1)
         for arq, leg in figuras:
