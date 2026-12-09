@@ -273,3 +273,45 @@ def test_caixa_modificar(app):
     assert d.valor() == 127.0
     d.sp.setValue(48.26)
     assert d.valor() == pytest.approx(48.26)
+
+
+def test_detalhes_como_nos_prints_do_solidworks(j):
+    """Ajustes vindos dos prints do SOLIDWORKS 2023 (ferramentas/sw_referencia.py, 09/dez)."""
+    from nucleo import arvore_modelo as A
+    from interface.esboco_ui import COR_LINHA, COR_SEL
+    m = j.proj.sap
+    pxz = S.plano_base("XZ")
+    S.adicionar_linha(m, pxz.para_3d((0, 0)), pxz.para_3d((1500, 0)), plano=XZ)
+    # 1) árvore: planos antes da Origem; esboço subdefinido com "(-)"
+    j.arvore.carregar(m)
+    topo = [j.arvore.topLevelItem(k).text(0) for k in range(j.arvore.topLevelItemCount())]
+    k_origem = topo.index("Origem")
+    assert all(any(t.endswith(p) or p in t for t in topo[:k_origem]) for p in (XY, XZ, YZ))
+    assert j.arvore.item_de(("plano", XZ)).text(0).startswith("(-) ")
+    ref = f"L{m.esboco['linhas'][0]['id']}"
+    R.adicionar_relacao(m, "horizontal", [ref])
+    R.adicionar_cota(m, "comprimento", [ref], 1500)
+    j.arvore.carregar(m)
+    assert j.arvore.item_de(("plano", XZ)).text(0).startswith(XZ)                # totalmente definido: sem prefixo
+    assert A.prefixo_definicao({"linhas": [0]}, {"linhas": {0: "conf"}, "arcos": {}, "pontos": {}}) == "(+) "
+    # 2) cores: subdefinida azul puro, selecionada azul-claro
+    assert COR_LINHA == "#0000ff" and COR_SEL == "#4da6ff"
+    # 3) Esboço sem plano: PropertyManager "Editar esboço" com a mensagem amarela e os planos
+    j.ac_esboco.trigger()
+    pep = j.esb.pep
+    assert j.pilha.currentWidget() is pep and "Selecione um plano" in pep.lb_msg.text()
+    assert [pep.lista.item(k).text() for k in range(pep.lista.count())][-1] == S.ESBOCO_3D
+    assert "Selecione um plano" in j.statusBar().currentMessage()
+    pep.passou.emit(YZ)
+    assert j.esb.plano_sob == YZ
+    pep.lista.itemClicked.emit(pep.lista.item(1))                                # clique no plano da lista
+    assert j.esb.ativo and j.esb.plano.nome == pep.lista.item(1).text()
+    # 4) ajuda da ferramenta à esquerda na barra de status; nome da vista embaixo à esquerda
+    j.esb.usar("linha")
+    assert "clique no início" in j.statusBar().currentMessage()
+    assert j.nome_vista() == "*Normal a"
+    j.esb.sair(True)
+    assert j.nome_vista() == "*Isométrica"
+    j.esb.iniciar()
+    pep.cancelar.emit()
+    assert not j.esb.escolhendo and j.pilha.currentIndex() == 0

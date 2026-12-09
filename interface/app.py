@@ -884,6 +884,11 @@ class Janela(QMainWindow):
         self.desenhar()
 
     # ---- câmera ------------------------------------------------------------------------------------------------
+    NOMES_VISTA = {"iso": "*Isométrica", "xy": "*Superior", "xz": "*Frontal", "yz": "*Direita", "esboco": "*Normal a"}
+
+    def nome_vista(self) -> str:
+        return self.NOMES_VISTA.get(self._camera, "")
+
     def camera(self, qual: str, pl=None):
         pl = pl if pl is not None else self.vista
         if qual == "esboco":                              # normal ao plano do esboço (ou 3D se saiu do esboço)
@@ -1098,6 +1103,8 @@ class Janela(QMainWindow):
             self.canto.desenhar(pl)                       # ✓ ✗ do SOLIDWORKS, na própria vista (sem caixa)
         pl.add_text(cab, font_size=max(8, self._fonte() - 4), color="black", position="upper_left")
         pl.add_axes(color="black")
+        pl.add_text(self.nome_vista(), font_size=max(8, self._fonte() - 3), color="black", position=(6, 4),
+                    name="nome_vista")                    # como o "*Isometric" do SOLIDWORKS, embaixo à esquerda
         if resetar_camera or self._sem_camera:
             self.camera(self._camera, pl)
             self._sem_camera = False

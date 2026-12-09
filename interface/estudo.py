@@ -114,12 +114,13 @@ class ArvoreEstudo(QTreeWidget):
         from nucleo.esboco import ESBOCO_3D, esboco_do_modelo
         from interface.esboco_ui import icone
         e = esboco_do_modelo(m)
-        # FeatureManager do SOLIDWORKS: origem, planos (clique = mostra as linhas do esboço; duplo = editar esboço)
-        it = self._item(self, "Origem", ("origem",))
-        it.setIcon(0, icone("normal", 16))
+        # FeatureManager do SOLIDWORKS: planos, depois a origem (clique = mostra as linhas; duplo = editar esboço);
+        # esboço subdefinido com "(-)", superdefinido com "(+)"
+        st = A.estado_seguro(m)
         for pl, ents in A.planos_com_esboco(m):
             n = sum(len(v) for v in ents.values())
-            ip = self._item(self, pl.nome + (f"  — esboço: {A.resumo(ents)}" if n else ""), ("plano", pl.nome))
+            ip = self._item(self, A.prefixo_definicao(ents, st) + pl.nome +
+                            (f"  — esboço: {A.resumo(ents)}" if n else ""), ("plano", pl.nome))
             ip.setIcon(0, icone("plano", 16))
             ip.setToolTip(0, "Clique: mostra o plano e as linhas dele. Duplo clique: editar o esboço neste plano.")
             for k in ents["linhas"][:300]:
@@ -133,6 +134,8 @@ class ArvoreEstudo(QTreeWidget):
                 ia.setIcon(0, icone("circulo" if o.get("circulo") else "arco_3p", 14))
             if len(ents["linhas"]) > 300:
                 self._item(ip, f"… mais {len(ents['linhas']) - 300} linha(s)", ("plano", pl.nome))
+        it = self._item(self, "Origem", ("origem",))
+        it.setIcon(0, icone("normal", 16))
         l3 = A.linhas_3d(m)
         if l3:
             i3 = self._item(self, f"{ESBOCO_3D} — {len(l3)} linha(s)", ("plano", ESBOCO_3D))

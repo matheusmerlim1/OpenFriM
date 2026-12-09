@@ -31,9 +31,9 @@ from nucleo import esboco_cliques as C
 from nucleo import esboco_geo as G
 from nucleo import esboco_rel as R
 
-COR_LINHA = "#1565c0"          # linha de esboço sem perfil (azul, como esboço sub-definido no SOLIDWORKS)
+COR_LINHA = "#0000ff"          # linha de esboço sem perfil (azul, como esboço sub-definido no SOLIDWORKS)
 COR_MEMBRO = "#37474f"         # linha que já é membro estrutural
-COR_SEL = "#ff6d00"            # selecionada
+COR_SEL = "#4da6ff"            # selecionada (azul-claro, como no SOLIDWORKS)
 COR_PREVIA = "#00897b"
 FERRAMENTAS = {"selecionar": "Selecionar", "linha": "Linha", "retangulo": "Retângulo", "cota": "Cota inteligente",
                **{k: v[0] for k, v in C.FERRAMENTAS.items()}, "aparar": "Aparar entidades",
@@ -670,6 +670,54 @@ class PainelEsboco(QWidget):
         self.lb_par.setText("Δu, Δv" if delta else "L, ângulo")
 
 
+class PainelEscolherPlano(QWidget):
+    """PropertyManager "Editar esboço" do SOLIDWORKS: só ✗, a mensagem amarela "Selecione um plano…" e os planos
+    (como a árvore que abre por cima da vista): passar o mouse realça o plano; clique escolhe."""
+    cancelar = Signal()
+    passou = Signal(object)
+    escolheu = Signal(str)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        v = QVBoxLayout(self)
+        v.setContentsMargins(4, 2, 4, 4)
+        v.setSpacing(6)
+        h = QHBoxLayout()
+        lb = QLabel("Editar esboço")
+        lb.setStyleSheet("font-size: 12pt; font-weight: 600;")
+        h.addWidget(lb, 1)
+        b = QToolButton()
+        b.setIcon(icone("cancelar", 24))
+        b.setToolTip("Cancelar (Esc)")
+        b.clicked.connect(lambda *_: self.cancelar.emit())
+        h.addWidget(b)
+        v.addLayout(h)
+        g, gv = _grupo("Mensagem", QVBoxLayout)
+        self.lb_msg = QLabel("Selecione um plano para criar o esboço (na vista ou na lista abaixo).")
+        self.lb_msg.setWordWrap(True)
+        self.lb_msg.setStyleSheet("background: #ffff8d; color: #212121; padding: 4px;")
+        gv.addWidget(self.lb_msg)
+        v.addWidget(g)
+        g, gv = _grupo("Planos", QVBoxLayout)
+        self.lista = QListWidget()
+        self.lista.setMouseTracking(True)
+        self.lista.itemEntered.connect(lambda it: self.passou.emit(it.data(Qt.UserRole)))
+        self.lista.itemClicked.connect(lambda it: self.escolheu.emit(it.data(Qt.UserRole)))
+        gv.addWidget(self.lista)
+        v.addWidget(g, 1)
+
+    def carregar(self, nomes: list[str]):
+        self.lista.clear()
+        for n in nomes:
+            it = QListWidgetItem(icone("esboco3d" if n == S.ESBOCO_3D else "plano", 16), n)
+            it.setData(Qt.UserRole, n)
+            self.lista.addItem(it)
+
+    def leaveEvent(self, ev):
+        self.passou.emit(None)
+        super().leaveEvent(ev)
+
+
 class PainelMembro(QWidget):
     """PropertyManager do Membro estrutural: perfil + linhas do esboço."""
     ok = Signal()
@@ -893,7 +941,11 @@ class ControleEsboco(QObject):
         self.plano_sob = None         # plano sob o cursor (vista ou árvore) enquanto escolhe
         self.pe = PainelEsboco()
         self.pmb = PainelMembro()
+        self.pep = PainelEscolherPlano()
         self.area_pe, self.area_pmb = rolagem(self.pe), rolagem(self.pmb)
+        self.pep.cancelar.connect(lambda: self.cancelar_escolha())
+        self.pep.passou.connect(lambda n: self.passar_plano(n) if self.escolhendo else None)
+        self.pep.escolheu.connect(lambda n: self.escolher_plano(n))
         self.pe.ok.connect(lambda: self.sair(True))
         self.pe.cancelar.connect(lambda: self.sair(False))
         self.pmb.ok.connect(self.aplicar_membro)
@@ -1014,14 +1066,16 @@ class ControleEsboco(QObject):
         if j.pm_ativo:
             j.fechar_pm(redesenhar=False)
         self.escolhendo, self.plano_sob = ferramenta, None
-        j.pilha.setCurrentIndex(0)
+        self.pep.carregar([p.nome for p in self._planos()] + [S.ESBOCO_3D])
+        if j.pilha.indexOf(self.pep) < 0:
+            j.pilha.addWidget(self.pep)
+        j.pilha.setCurrentWidget(self.pep)
         if getattr(j, "cm", None) is not None:
             j.cm.mostrar("1 Esboço")
         j._docks["Estudo"].show()
         j._docks["Estudo"].raise_()
         j.canto.mostrar("plano")
-        j.log("Esboço: selecione o plano — clique num plano da vista ou na árvore (Planos XY, XZ, YZ…). "
-              "Esc cancela.")
+        j.log("Selecione um plano para criar o esboço — clique num plano da vista ou da lista (Esc cancela).")
         j.desenhar()
         return False
 
@@ -1039,6 +1093,7 @@ class ControleEsboco(QObject):
             return False
         self.escolhendo, self.plano_sob = None, None
         self.j.canto.mostrar(None)
+        self.j.pilha.setCurrentIndex(0)
         self.j.log("Esboço cancelado.")
         self.j.desenhar()
         return True
@@ -1071,8 +1126,6 @@ class ControleEsboco(QObject):
         o = np.zeros(3)
         pl.add_mesh(pv.PolyData(np.array([o])), color="#d32f2f", point_size=9, render_points_as_spheres=True,
                     pickable=False)
-        pl.add_text("Esboço: selecione um plano (vista ou árvore) — Esc cancela", position="lower_left",
-                    font_size=max(8, self.j._fonte() - 4), color="#0d47a1")
 
     # ---- entrar / sair -------------------------------------------------------------------------------------------
     def entrar(self, plano: str | None = None, ferramenta: str = "linha"):
@@ -1171,6 +1224,8 @@ class ControleEsboco(QObject):
         }[ferramenta]
         nome = (f"Esboço 3D, {self._txt_base()}" if self.modo3d else (self.plano.nome if self.plano else "–"))
         self.pe.lb_ajuda.setText(f"Plano: {nome}. {ajuda}")
+        if self.ativo:
+            self.j.statusBar().showMessage(ajuda.split(":", 1)[-1].strip())
         if redesenhar:
             self.j.desenhar()
 
@@ -2255,25 +2310,31 @@ class ControleEsboco(QObject):
                     P = np.array([[ls[k]["a"], ls[k]["b"]] for k in idx]).reshape(-1, 3)
                     pl.add_mesh(pv.line_segments_from_points(P), color=cor, line_width=w, pickable=False)
             if cons and (self.ativo or self.membro):       # construção tracejada; linha de centro traço-ponto
-                P = []
+                por_cor = {}
                 for k in cons:
-                    P += _tracejar(ls[k]["a"], ls[k]["b"], ls[k].get("centro"))
-                if P:
-                    pl.add_mesh(pv.line_segments_from_points(np.array(P).reshape(-1, 3)), color="#78909c",
-                                line_width=2, pickable=False)
+                    cor = COR_ESTADO[st["linhas"].get(k, "sub")] if st is not None else COR_LINHA
+                    por_cor.setdefault(cor, []).extend(_tracejar(ls[k]["a"], ls[k]["b"], ls[k].get("centro")))
+                for cor, P in por_cor.items():
+                    pl.add_mesh(pv.line_segments_from_points(np.array(P).reshape(-1, 3)), color=cor,
+                                line_width=1.5, pickable=False)
         self._desenhar_arcos_pontos(pl, esb, st)
         if self.membro and self.pmb.ck_ver3d.isChecked():
             self._previa_perfil(pl)
         if p is None:
             if self.membro:
-                pl.add_text(f"Membro estrutural ({self.pmb.cb_perfil.currentText()}): {len(self.sel)} linha(s) — "
-                            "clique nas linhas; ✓ ou Enter aplica, Esc cancela", position="lower_left", font_size=fs,
-                            color="#e65100")
+                self.j.statusBar().showMessage(
+                    f"Membro estrutural ({self.pmb.cb_perfil.currentText()}): {len(self.sel)} linha(s) — clique nas "
+                    "linhas; ✓ ou Enter aplica, Esc cancela")
             return
         no_plano = [k for k, ln in enumerate(ls) if abs(p.distancia(ln["a"])) < 1 and abs(p.distancia(ln["b"])) < 1]
         if no_plano:
-            pts = np.array([q for k in no_plano for q in (ls[k]["a"], ls[k]["b"])])
-            pl.add_mesh(pv.PolyData(pts), color="black", point_size=7, render_points_as_spheres=True, pickable=False)
+            por_cor = {}
+            for k in no_plano:
+                cor = COR_MEMBRO if ls[k]["perfil"] else                     (COR_ESTADO[st["linhas"].get(k, "sub")] if st is not None else COR_LINHA)
+                por_cor.setdefault(cor, []).extend((ls[k]["a"], ls[k]["b"]))
+            for cor, pts in por_cor.items():
+                pl.add_mesh(pv.PolyData(np.array(pts)), color=cor, point_size=6, render_points_as_spheres=True,
+                            pickable=False)
         if self.ini is not None or self.pts:
             Q = [p.para_3d(q) for q in ([self.ini] if self.ini is not None else []) + list(self.pts)]
             pl.add_mesh(pv.PolyData(np.array(Q)), color=COR_PREVIA, point_size=12,

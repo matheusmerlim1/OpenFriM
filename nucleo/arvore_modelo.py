@@ -106,3 +106,25 @@ def plano_no_raio(m, r0, r1, planos=None) -> str | None:
         if np.all(q2 >= lo - 1e-6) and np.all(q2 <= hi + 1e-6) and (melhor is None or t < melhor[0]):
             melhor = (t, p.nome)
     return melhor[1] if melhor else None
+
+
+def prefixo_definicao(ents: dict, st: dict | None) -> str:
+    """Como o FeatureManager do SOLIDWORKS: "(-) " esboço subdefinido, "(+) " superdefinido, "" totalmente definido."""
+    if st is None or not any(ents.get(k) for k in ("linhas", "arcos", "pontos")):
+        return ""
+    estados = [st[k].get(i, "sub") for k in ("linhas", "arcos", "pontos") for i in ents.get(k, [])]
+    if "conf" in estados:
+        return "(+) "
+    return "(-) " if "sub" in estados else ""
+
+
+def estado_seguro(m) -> dict | None:
+    """Estado de definição do esboço, sem derrubar quem chama (árvore)."""
+    from .esboco_rel import estado
+    e = esboco_do_modelo(m)
+    if not (e["linhas"] or e.get("arcos") or e.get("pontos")):
+        return None
+    try:
+        return estado(m)
+    except Exception:  # noqa: BLE001
+        return None
