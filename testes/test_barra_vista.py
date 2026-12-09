@@ -1,0 +1,54 @@
+"""Barra de vista heads-up (como a do SOLIDWORKS no alto da área gráfica)."""
+from interface import barra_vista as B
+
+
+def test_botoes_centrados_no_alto():
+    c = B.centros()
+    xs = [x for x, _ in c.values()]
+    assert abs(min(xs) + max(xs)) < 1e-6            # simétricos em torno do meio
+    assert all(y < 0 for _, y in c.values())        # abaixo da borda de cima
+    assert list(c) == [b[0] for b in B.BOTOES]
+
+
+def test_botao_em_acha_cada_botao_e_nada_fora():
+    w, h = 1200, 800
+    for ch, (cx, cy) in B.centros().items():
+        assert B.botao_em(w / 2 + cx, h + cy, (w, h)) == ch
+    assert B.botao_em(10, 10, (w, h)) is None
+    assert B.botao_em(w / 2, h / 2, (w, h)) is None
+
+
+def test_tracos_de_todos_os_icones_ficam_no_botao():
+    for ch, (cx, cy) in B.centros().items():
+        for tr in B.tracos(ch):
+            assert len(tr) >= 2
+            for x, y in tr:
+                assert abs(x - cx) <= B.TAM / 2 + 1e-6 and abs(y - cy) <= B.TAM / 2 + 1e-6
+
+
+def test_clicar_chama_camera_e_enquadrar():
+    class V:
+        class renderer:
+            @staticmethod
+            def GetSize():
+                return (1000, 600)
+    chamadas = []
+
+    class J:
+        vista = V
+
+        def camera(self, c):
+            chamadas.append(("camera", c))
+
+        def enquadrar(self):
+            chamadas.append(("enquadrar",))
+
+        def desenhar(self):
+            pass
+    b = B.BarraVista(J())
+    cx, cy = B.centros()["xz"]
+    assert b.clicar(500 + cx, 600 + cy)
+    cx, cy = B.centros()["ajustar"]
+    assert b.clicar(500 + cx, 600 + cy)
+    assert not b.clicar(5, 5)
+    assert chamadas == [("camera", "xz"), ("enquadrar",)]

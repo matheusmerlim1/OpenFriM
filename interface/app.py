@@ -156,6 +156,8 @@ class Janela(QMainWindow):
         self._barra_ferramentas()
         self._paineis()
         self.canto = CantoConfirmacao(centro, self.esb)     # canto de confirmação (✓ ✗) sobre a vista (posição própria)
+        from interface.barra_vista import BarraVista
+        self.hud = BarraVista(self)                         # barra de vista heads-up (alto, no centro da vista)
         self._titulo()
         if arquivo:
             self.abrir(arquivo)
@@ -417,6 +419,8 @@ class Janela(QMainWindow):
         self.addToolBar(tr)
 
     def _paineis(self):
+        from PySide6.QtWidgets import QTabWidget
+        self.setTabPosition(Qt.AllDockWidgetAreas, QTabWidget.North)   # abas no alto, como as do FeatureManager
         # exibição
         w = QWidget()
         f = QFormLayout(w)
@@ -902,6 +906,13 @@ class Janela(QMainWindow):
             pl.enable_parallel_projection()
         else:
             pl.disable_parallel_projection()
+        self.enquadrar(pl, render=False)
+        pl.camera.zoom(1.15 if qual == "iso" else 1.0)
+        pl.render()
+
+    def enquadrar(self, pl=None, render=True):
+        """Ajustar à tela (Zoom to Fit do SW): enquadra o modelo sem mudar a direção da vista."""
+        pl = pl if pl is not None else self.vista
         if self.proj and self.proj.sap.juntas:          # enquadra o modelo (rótulos e setas não contam)
             P = np.array(list(self.proj.sap.juntas.values()))
             folga = 0.08 * self._tam()
@@ -909,8 +920,8 @@ class Janela(QMainWindow):
             pl.reset_camera(bounds=(lo[0], hi[0], lo[1], hi[1], lo[2], hi[2]))
         else:
             pl.reset_camera()
-        pl.camera.zoom(1.15 if qual == "iso" else 1.0)
-        pl.render()
+        if render:
+            pl.render()
 
     # ---- desenho -----------------------------------------------------------------------------------------------
     def _tam(self) -> float:
@@ -1101,6 +1112,10 @@ class Janela(QMainWindow):
             self.log(f"(esboço não desenhado: {e})")
         if getattr(self, "canto", None) is not None:
             self.canto.desenhar(pl)                       # ✓ ✗ do SOLIDWORKS, na própria vista (sem caixa)
+        if getattr(self, "hud", None) is not None:
+            self.hud.desenhar(pl)
+        if self.esb.ativo or self.esb.escolhendo or self.esb.membro:
+            cab = ""                                      # no esboço o SW não escreve nada no alto da vista
         pl.add_text(cab, font_size=max(8, self._fonte() - 4), color="black", position="upper_left")
         pl.add_axes(color="black")
         pl.add_text(self.nome_vista(), font_size=max(8, self._fonte() - 3), color="black", position=(6, 4),
@@ -1363,6 +1378,10 @@ class Janela(QMainWindow):
         return nova
 
     def _clique_tela(self, obj, ev):
+        if self.proj and self.hud.clicar(*obj.GetEventPosition()):
+            if self._tag_clique is not None and hasattr(obj, "GetCommand"):
+                obj.GetCommand(self._tag_clique).SetAbortFlag(1)
+            return
         if self.proj and self.canto.modo is not None and self.canto.clicar(*obj.GetEventPosition()):
             if self._tag_clique is not None and hasattr(obj, "GetCommand"):
                 obj.GetCommand(self._tag_clique).SetAbortFlag(1)
@@ -1406,6 +1425,12 @@ class Janela(QMainWindow):
         return super().eventFilter(obj, ev)
 
     def _mouse_moveu(self, obj, ev):
+        if self.proj:
+            try:
+                if self.hud.passar(*obj.GetEventPosition()):
+                    return
+            except Exception:  # noqa: BLE001 — realce é só visual
+                pass
         if self.proj and self.canto.modo is not None:
             try:
                 if self.canto.passar(*obj.GetEventPosition()):

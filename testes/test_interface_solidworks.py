@@ -211,3 +211,32 @@ def test_dialogo_da_figura_escolhe_os_detalhes(j, tmp_path):
     arq = j.figura_utilizacao(str(tmp_path / "u.png"), vistas=d.vistas())
     from pathlib import Path
     assert Path(arq).exists()
+
+
+def test_barra_de_vista_heads_up_no_alto_da_vista(j):
+    """Prints do SW 2023 (09/dez): ícones de vista no alto, no centro da área gráfica; abas dos painéis no alto;
+    no esboço nada escrito no alto da vista."""
+    from interface import barra_vista as B
+    _portico(j)
+    j._modelo_mudou()
+    j.desenhar()
+    nomes = set(j.vista.renderer.actors)
+    assert {f"hud_{c}" for c, _, _ in B.BOTOES} <= nomes
+    pos = j.vista.renderer.actors["hud_iso"].GetPositionCoordinate()
+    assert pos.GetValue()[:2] == (0.5, 1.0)
+    w, h = j.vista.renderer.GetSize()
+    cx, cy = B.centros()["xz"]
+    assert j.hud.passar(w / 2 + cx, h + cy) and "hud_dica" in j.vista.renderer.actors
+    assert j.hud.clicar(w / 2 + cx, h + cy) and j.nome_vista() == "*Frontal"
+    cam = j.vista.camera_position
+    cx, cy = B.centros()["ajustar"]
+    assert j.hud.clicar(w / 2 + cx, h + cy)                                    # ajustar mantém a direção
+    import numpy as np
+    d0 = np.subtract(cam[0], cam[1]); d1 = np.subtract(j.vista.camera_position[0], j.vista.camera_position[1])
+    assert np.allclose(d0 / np.linalg.norm(d0), d1 / np.linalg.norm(d1))
+    assert j.tabPosition(Qt.LeftDockWidgetArea) == QtWidgets.QTabWidget.North
+    j.esb.entrar(plano=XZ)
+    j.desenhar()
+    textos = [a.GetInput() for a in j.vista.renderer.actors.values() if hasattr(a, "GetInput")]
+    assert not any(t and "Modelo sem barras" in t for t in textos)
+    j.esb.sair(True)
