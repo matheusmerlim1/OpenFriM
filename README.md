@@ -54,6 +54,20 @@ clone e reiniciar), **Agora não** ou **Ignorar esta versão**. À mão: *Ajuda 
 gerado por `ferramentas/gerar_exe.py` grava o commit em `versao.json` e, havendo versão nova, abre a página de
 download. `OPENFRIM_SEM_ATUALIZACAO=1` desliga a consulta.
 
+## Perfis da biblioteca do SOLIDWORKS
+Com o SOLIDWORKS instalado, os perfis de soldagem dele (`data\weldment profiles\`: ansi, ansi inch, AS, BSI, CISC,
+DIN, GB, iso, JIS) entram no seletor de perfis como normas "SOLIDWORKS …":
+```
+python -P ferramentas/importar_perfis_sw.py PID    # PID de uma instância do SOLIDWORKS já aberta
+python -P ferramentas/importar_perfis_sw.py --refazer
+```
+A ferramenta lê o esboço de cada tamanho (linhas e arcos, com os raios de concordância) e calcula as propriedades
+pelo contorno: área, inércias, produto de inércia, módulos elástico e plástico (exatos); tf/tw medidos no contorno;
+J e Cw por fórmulas de parede fina. I, U e tubo redondo vão para a verificação AISC; caixão, cantoneira, tê, barras e
+perfis gerais entram na análise (fibras pelo contorno na 2ª ordem inelástica), sem verificação de norma. A vista 3D
+desenha o contorno real. Os dados são do SOLIDWORKS: ficam só no computador (`%USERPROFILE%\.openfrim\`), fora do
+repositório.
+
 ## Atalhos
 Mouse e teclado como no SOLIDWORKS (*Ajuda › Atalhos*, F1); roda do mouse dá zoom no ponto do cursor. Qualquer
 comando dos menus e do CommandManager pode ganhar atalho em *Ajuda › Personalizar atalhos de teclado* (avisa quando
@@ -81,7 +95,7 @@ Caso de teste: passarelas de acesso a baleeiras, 44 barras, 11 combinações, co
 - Molas, links, constraints, trechos rígidos de extremidade e a rigidez das cascas não entram na análise (aviso ao abrir).
 - Cargas automáticas do SAP2000 (vento API 4F, ASCE…, sismo) não são geradas: o padrão fica só com as cargas
   atribuídas à mão (aviso ao abrir). A massa própria das chapas não entra nas cargas de aceleração.
-- Só perfis I, U (Channel) e tubo (Pipe) na verificação e nas fibras.
+- Só perfis I, U (Channel) e tubo (Pipe) na verificação de norma.
 - O comprimento destravado na verificação é o comprimento da barra no SAP2000.
 - A verificação é uma ferramenta de apoio: o engenheiro responsável confere os resultados.
 

@@ -36,9 +36,19 @@ MATERIAIS_PADRAO = {
 
 
 @lru_cache(maxsize=1)
-def catalogo() -> dict:
+def catalogo_proprio() -> dict:
     arq = Path(__file__).parent / "dados" / "perfis_aisc.json"
     return json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else {}
+
+
+@lru_cache(maxsize=1)
+def catalogo() -> dict:
+    """Catálogo próprio (AISC, Gerdau, DIN, ArcelorMittal) + a biblioteca de perfis do SOLIDWORKS desta máquina,
+    se foi importada (ferramentas/importar_perfis_sw.py; dados do SOLIDWORKS ficam só no computador)."""
+    from .perfis_sw import carregar
+    cat = dict(carregar())
+    cat.update(catalogo_proprio())                   # nome igual: vale o catálogo próprio
+    return cat
 
 
 # ---------------------------------------------------------------- modelo novo e edição
@@ -424,8 +434,14 @@ def secao_para(m, perfil: str, material: str | None = None) -> str:
 
 
 def secao_catalogo(perfil: str, material: str) -> dict:
-    """Seção com as propriedades tabeladas pela AISC (com raios de concordância)."""
-    p = catalogo()[perfil]
+    """Seção com as propriedades tabeladas (com raios de concordância; SOLIDWORKS: calculadas pelo contorno)."""
+    return secao_de_entrada(catalogo()[perfil], perfil, material)
+
+
+def secao_de_entrada(p: dict, perfil: str, material: str) -> dict:
+    """Seção do SAP2000 a partir de uma entrada no formato do catálogo (catálogo, SOLIDWORKS ou perfil editado)."""
+    if "secao" in p:                                 # perfil do SOLIDWORKS de outra forma (caixão, cantoneira, tê…)
+        return {"SectionName": perfil, "Material": material, **p["secao"]}
     s = {"SectionName": perfil, "Material": material, "Shape": FORMAS[p["forma"]]}
     if p["forma"] == "Pipe":
         s.update(t3=p["D"], t2=p["D"], tw=p["t"], Area=p["A"], I33=p["I"], I22=p["I"], TorsConst=p["J"],
@@ -522,6 +538,7 @@ def secao_para_sap(nm: str, s: dict) -> dict:
     perfis de catálogo → dimensões + modificadores de propriedade (AMod, I2Mod, I3Mod, JMod, WMod) que levam a
     análise do SAP2000 às propriedades tabeladas."""
     s = dict(s)
+    s.pop("Editado", None)                           # geometria do perfil editado: só do programa (vista 3D, edição)
     base = s.pop("Perfil", nm)                       # W250X32.7-A572Gr50 → perfil W250X32.7 (não vai para o arquivo)
     if _sim_txt(s.get("FromFile")):
         return s

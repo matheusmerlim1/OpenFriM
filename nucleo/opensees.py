@@ -62,10 +62,29 @@ def _fibras(sid: int, mat: int, s_sap: dict, GJ: float, n: int = 8) -> list[str]
     elif forma == "Pipe":
         D, t = s_sap["t3"], s_sap["tw"]
         L += [f"  patch circ {mat} {4 * n} 2 0 0 {_num(D / 2 - t)} {_num(D / 2)} 0 360"]
-    else:
-        raise NotImplementedError(f"seção de fibras para '{forma}'")
+    else:                                          # caixão, cantoneira, tê, perfis do SOLIDWORKS…: malha no contorno
+        L += _fibras_contorno(mat, s_sap, 8 * n)
     L.append("}")
     return L
+
+
+def _fibras_contorno(mat: int, s_sap: dict, n: int = 32) -> list[str]:
+    """Fibras numa malha n × n (área de cada uma = área exata / nº de fibras) sobre o contorno real da seção (nucleo.perfil_3d.aneis), centradas no centroide."""
+    from .perfil_3d import aneis
+    from .perfis_sw import dentro
+    rs = aneis(s_sap)
+    tudo = np.vstack(rs)
+    (zmin, ymin), (zmax, ymax) = tudo.min(axis=0), tudo.max(axis=0)
+    dz, dy = (zmax - zmin) / n, (ymax - ymin) / n
+    cel = [(zmin + (i + 0.5) * dz, ymin + (j + 0.5) * dy) for i in range(n) for j in range(n)]
+    cel = [p for p in cel if dentro(p, rs[0]) and not any(dentro(p, f) for f in rs[1:])]
+    if not cel:
+        raise NotImplementedError(f"seção de fibras para '{s_sap.get('Shape')}'")
+    zc, yc = np.mean(cel, axis=0)
+    a = dz * dy
+    if s_sap.get("Area"):                          # paredes finas: a malha erra a área por pouco — acerta pela exata
+        a = float(s_sap["Area"]) / len(cel)
+    return [f"  fiber {_num(y - yc)} {_num(z - zc)} {_num(a)} {mat}" for z, y in cel]
 
 
 def tcl(mod: Modelo, analise: str, saida: Path, secoes_sap: dict | None = None, passos: tuple = (1.0, 1, 1.0),

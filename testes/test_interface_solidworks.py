@@ -363,3 +363,40 @@ def test_editar_material_pela_arvore(j):
     assert set(novas.values()) == {"W250X32.7-S355"} and m.materiais["S355"]["Fy"] == 355
     assert {b["secao"] for b in m.barras.values()} == {"W250X32.7-S355"}
     assert j.editar_material(("grupo_pecas",), escolher=lambda *a: None) is None   # Cancelar: nada muda
+
+
+def test_editar_perfil_no_membro_estrutural(j):
+    """Pedido (09/dez): editar o perfil (dimensões) e recalcular as propriedades — botão Editar… do Membro."""
+    m = _portico(j)
+    j.esb.abrir_membro("W250X32.7")
+    pmb = j.esb.pmb
+    vistos = []
+
+    def editar(pai, sec, nome, mat, cat, gama):
+        from nucleo import perfil_editavel as E
+        vistos.append(nome)
+        return "W250-ALTO", E.secao("W250-ALTO", mat, "I", dict(d=300, bf=146, tf=9.14, tw=6.1, r=8))
+    assert pmb.editar_perfil(editar) == "W250-ALTO"
+    assert vistos == ["W250X32.7"] and pmb.cb_perfil.currentText() == "W250-ALTO"
+    assert m.secoes["W250-ALTO"]["t3"] == 300
+    j.esb._membro_sel([0, 1, 2])
+    r = j.esb.aplicar_membro()
+    assert r["secao"] == "W250-ALTO"
+    assert {m.barras[f]["secao"] for f in m.barras} == {"W250-ALTO"}
+    j.esb.fechar_membro()
+
+
+def test_editar_perfil_pela_arvore(j):
+    """Botão direito no membro › Editar perfil… → seção nova com as propriedades recalculadas nas barras dele."""
+    from nucleo import perfil_editavel as E
+    m = _portico(j)
+    S.membro_estrutural(m, [0, 1, 2], "W250X32.7")
+    j._modelo_mudou()
+    ch = next(j.arvore.topLevelItem(i).child(0).data(0, Qt.UserRole) for i in range(j.arvore.topLevelItemCount())
+              if j.arvore.topLevelItem(i).data(0, Qt.UserRole) == ("grupo_pecas",))
+    novo = j.editar_perfil(ch, editar=lambda pai, sec, nome, mat, cat, gama: (
+        f"{nome}-ED", E.secao(f"{nome}-ED", mat, "I", dict(d=250, bf=200, tf=12, tw=8, r=10))))
+    assert novo == "W250X32.7-ED"
+    assert {b["secao"] for b in m.barras.values()} == {"W250X32.7-ED"}
+    assert m.secoes[novo]["t2"] == 200 and m.secoes[novo]["I22"] > m.secoes["W250X32.7"]["I22"]
+    assert j.editar_perfil(ch, editar=lambda *a: None) is None                    # Cancelar: nada muda

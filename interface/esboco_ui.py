@@ -748,7 +748,15 @@ class PainelMembro(QWidget):
         self.cb_perfil.setEditable(True)                       # dá para digitar o nome direto (ex. W250X32.7)
         f.addRow("Norma", self.cb_norma)
         f.addRow("Tipo", self.cb_tipo)
-        f.addRow("Tamanho", self.cb_perfil)
+        ht = QHBoxLayout()
+        ht.addWidget(self.cb_perfil, 1)
+        self.bt_editar = QPushButton("Editar…")
+        self.bt_editar.setToolTip("Editar o perfil: forma, dimensões e raio de concordância — as propriedades (área, "
+                                  "inércias, módulos, J, Cw) são recalculadas e o perfil vira uma seção nova do "
+                                  "modelo")
+        self.bt_editar.clicked.connect(lambda: self.editar_perfil())
+        ht.addWidget(self.bt_editar)
+        f.addRow("Tamanho", ht)
         hm = QHBoxLayout()                                     # material: como no SW, abre o diálogo Material
         self.lb_material = QLabel("A36")
         self.lb_material.setWordWrap(True)
@@ -838,6 +846,31 @@ class PainelMembro(QWidget):
         if mt is not None:
             self.definir_material(mt.nome_modelo, mt.props())
         return mt
+
+    def editar_perfil(self, editar=None):
+        """Botão Editar…: diálogo Editar perfil sobre o tamanho escolhido; OK cria a seção editada no modelo e a
+        escolhe (os membros criados depois usam ela)."""
+        from interface.perfil_editar_ui import editar_perfil, nome_livre
+        from nucleo.modelador import catalogo, secao_catalogo
+        m, nome = self._m, self.cb_perfil.currentText().strip()
+        if m is None or not nome:
+            return None
+        sec = m.secoes.get(nome)
+        if sec is None and nome in catalogo():
+            sec = secao_catalogo(nome, self._material or "A36")
+        if sec is None:
+            return None
+        mat = sec.get("Material") or self._material or "A36"
+        gama = float((m.materiais.get(mat) or {}).get("gama", 7.849e-5) or 7.849e-5)
+        r = (editar or editar_perfil)(self, sec, nome, mat, catalogo().get(sec.get("Perfil") or nome), gama)
+        if not r:
+            return None
+        novo, s = r
+        novo = nome_livre(m, novo)
+        s["SectionName"] = novo
+        m.secoes[novo] = s
+        self.carregar_perfis(m, novo)
+        return novo
 
     def carregar_perfis(self, m, atual: str = ""):
         self.grupos = grupos_perfis(m)

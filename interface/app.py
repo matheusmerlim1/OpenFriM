@@ -1765,10 +1765,50 @@ class Janela(QMainWindow):
         self.desenhar()
         return novas
 
+    def editar_perfil(self, chave, editar=None):
+        """Editar perfil das barras do membro (ou de todos os membros): diálogo com forma, dimensões e propriedades
+        recalculadas; OK grava a seção editada e a atribui às barras."""
+        from interface.perfil_editar_ui import editar_perfil, nome_livre
+        from nucleo.modelador import catalogo
+        if not self.proj:
+            return None
+        m = self.proj.sap
+        if chave and chave[0] == "membro":
+            from nucleo.arvore_modelo import grupos_membros
+            barras = list(grupos_membros(m).get(tuple(chave[1:]), []))
+        else:
+            barras = list(m.barras)
+        if not barras:
+            return None
+        nome = m.barras[barras[0]]["secao"]
+        sec = m.secoes.get(nome)
+        if sec is None:
+            return None
+        mat = sec.get("Material", "A36")
+        gama = float((m.materiais.get(mat) or {}).get("gama", 7.849e-5) or 7.849e-5)
+        r = (editar or editar_perfil)(self, sec, nome, mat, catalogo().get(sec.get("Perfil") or nome), gama)
+        if not r:
+            return None
+        novo, s = r
+        novo = nome_livre(m, novo, barras)
+        s["SectionName"] = novo
+        m.secoes[novo] = s
+        for f in barras:
+            m.barras[f]["secao"] = novo
+        self.modificado = True
+        self.log(f"Perfil editado {novo} (de {nome}) em {len(barras)} barra(s): A = {s['Area'] / 100:.2f} cm², "
+                 f"I33 = {s['I33'] / 1e4:.4g} cm⁴, I22 = {s['I22'] / 1e4:.4g} cm⁴")
+        self.editor.recarregar()
+        self._modelo_mudou()
+        self.desenhar()
+        return novo
+
     def _arvore_acao(self, acao, p):
         if acao == "membro":
             self.esb.abrir_membro()
             return
+        if acao == "editar_perfil":
+            return self.editar_perfil(p)
         if acao == "material":
             self.editar_material(p)
             return

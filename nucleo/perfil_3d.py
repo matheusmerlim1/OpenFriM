@@ -21,8 +21,33 @@ def _circulo(r, n=24):
     return np.c_[r * np.cos(t), r * np.sin(t)]
 
 
+def _contorno_catalogo(s: dict):
+    """Contorno real do perfil editado ou do catálogo (biblioteca do SOLIDWORKS, com raios), no centro da caixa."""
+    if s.get("Editado"):                             # perfil editado à mão (com os raios)
+        from .perfil_editavel import aneis as aneis_ed
+        e = dict(s["Editado"])
+        try:
+            rs = aneis_ed(e.pop("forma"), e)
+        except (ValueError, KeyError):
+            return None
+        if abs(float(s.get("t3", 0) or 0) - e.get("d", 0)) <= 0.01 * max(e.get("d", 0), 1):
+            return rs
+        return None
+    from .modelador import catalogo
+    c = catalogo().get(s.get("Perfil") or s.get("SectionName"))
+    if not c or "contorno" not in c:
+        return None
+    d, b = float(s.get("t3", 0) or 0), float(s.get("t2", 0) or 0)
+    if (d and abs(d - c["d"]) > 0.01 * c["d"]) or (b and abs(b - c["bf"]) > 0.01 * c["bf"]):
+        return None                                  # seção editada à mão: vale a forma pelas dimensões
+    return [np.asarray(a, float) for a in c["contorno"]]
+
+
 def aneis(s: dict) -> list[np.ndarray]:
     """Contorno(s) da seção [(a3, a2), …]; o 1º é o externo, os demais são furos (tubo, caixão)."""
+    c = _contorno_catalogo(s)
+    if c is not None:
+        return c
     sh = str(s.get("Shape", ""))
     d = float(s.get("t3", 0) or 0)
     b = float(s.get("t2", 0) or 0)

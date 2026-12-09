@@ -4,6 +4,8 @@ import os
 # TESTE_SAP2000=1 e apagam esta variável.
 if os.environ.get("TESTE_SAP2000") != "1":
     os.environ["OPENSEES_SEM_SAP"] = "1"
+# a biblioteca de perfis do SOLIDWORKS importada nesta máquina não entra nos testes (resultado igual em toda máquina)
+os.environ["OPENFRIM_PERFIS_SW"] = os.path.join(os.path.dirname(__file__), "_sem_perfis_sw")
 
 
 import pytest  # noqa: E402
