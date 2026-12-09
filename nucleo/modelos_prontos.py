@@ -209,6 +209,112 @@ def galpao(v: dict):
     return m
 
 
+def escada(v: dict):
+    """Escada de 1 lance: duas longarinas inclinadas (plano XZ, em y = 0 e y = largura) ligadas pelos degraus
+    (barras transversais rígidas). Nº de degraus = altura ÷ espelho máximo, arredondado para cima. Base rotulada;
+    topo apoiado na estrutura existente (rótula) ou num patamar com 2 pilares. Sobrecarga de área (kN/m²) sobre os
+    degraus pela largura de influência (piso); guarda-corpo como peso nas longarinas (DEAD), sem rigidez."""
+    m = novo_modelo()
+    sl, sd = _sec(m, v["longarina"]), _sec(m, v["degrau"])
+    H, L, W = v["altura"] * 1000, v["projecao"] * 1000, v["largura"] * 1000
+    n = max(2, int(np.ceil(H / (v["espelho_max"] * 1000) - 1e-9)))
+    piso = L / n
+    pts = [(k * piso, k * H / n) for k in range(n + 1)]
+    longs = []
+    for y in (0.0, W):
+        longs += [_barra(m, (pts[k][0], y, pts[k][1]), (pts[k + 1][0], y, pts[k + 1][1]), sl) for k in range(n)]
+    degraus = [_barra(m, (x, 0, z), (x, W, z), sd) for x, z in pts[1:]]
+    for y in (0.0, W):
+        definir_apoio(m, adicionar_no(m, 0, y, 0), APOIOS["Rótula (fixo)"])
+    Lp = v["patamar"] * 1000
+    vigas_patamar = []
+    if Lp > 0:                                                  # patamar no topo com 2 pilares
+        sp = _sec(m, v["pilar"])
+        for y in (0.0, W):
+            longs.append(_barra(m, (L, y, H), (L + Lp, y, H), sl))
+            _barra(m, (L + Lp, y, 0), (L + Lp, y, H), sp)
+            definir_apoio(m, adicionar_no(m, L + Lp, y, 0), APOIOS[v["apoio"]])
+        vigas_patamar = [_barra(m, (L + Lp, 0, H), (L + Lp, W, H), sd)]
+    else:
+        for y in (0.0, W):
+            definir_apoio(m, adicionar_no(m, L, y, H), APOIOS["Rótula (fixo)"])
+    _carregamento(m, v["q"] > 0)
+    trib = {f: piso for f in degraus}
+    trib[degraus[-1]] = piso / 2 + Lp / 2                       # último degrau = borda do patamar
+    for f in vigas_patamar:
+        trib[f] = Lp / 2
+    for f, t in trib.items():
+        if t <= 0:
+            continue
+        if v["q"] > 0:
+            carga_distribuida(m, "LIVE", f, "Gravity", v["q"] * t / 1000)
+        if v["piso"] > 0:
+            carga_distribuida(m, "DEAD", f, "Gravity", v["piso"] * t / 1000)
+    if v["guarda_corpo"] > 0:
+        for f in longs:
+            carga_distribuida(m, "DEAD", f, "Gravity", v["guarda_corpo"])
+    return m
+
+
+def plataforma(v: dict):
+    """Plataforma elevada: pilares numa grade nx × ny, vigas principais nas duas direções no topo e vigas
+    secundárias (rotuladas) em Y espaçadas de no máximo `espacamento`. Carga de área (LIVE) e peso do piso (DEAD)
+    distribuídos nas vigas em Y pela largura de influência; guarda-corpo como peso no perímetro (DEAD), sem rigidez.
+    Contraventamento em X opcional entre os pilares de canto."""
+    m = novo_modelo()
+    sp, sv, ss = _sec(m, v["pilar"]), _sec(m, v["viga"]), _sec(m, v["secundaria"])
+    nx, ny = int(v["vaos_x"]), int(v["vaos_y"])
+    Cx, Cy, H = v["comprimento"] * 1000, v["largura"] * 1000, v["altura"] * 1000
+    e = v["espacamento"] * 1000
+    xc = [Cx * i / nx for i in range(nx + 1)]
+    yc = [Cy * j / ny for j in range(ny + 1)]
+    xs = []                                                     # posições das vigas em Y (principais + secundárias)
+    for i in range(nx):
+        k = max(1, int(np.ceil((xc[i + 1] - xc[i]) / e - 1e-9)))
+        xs += [xc[i] + (xc[i + 1] - xc[i]) * t / k for t in range(k)]
+    xs.append(xc[-1])
+    for x in xc:
+        for y in yc:
+            _barra(m, (x, y, 0), (x, y, H), sp)
+    vx = {}
+    for y in yc:
+        for a, b in zip(xs[:-1], xs[1:]):
+            vx[_barra(m, (a, y, H), (b, y, H), sv)] = y
+    vy = {}
+    for x in xs:
+        princ = any(abs(x - c) < 1e-6 for c in xc)
+        for a, b in zip(yc[:-1], yc[1:]):
+            f = _barra(m, (x, a, H), (x, b, H), sv if princ else ss)
+            if not princ:
+                definir_rotulas(m, f, ROTULA_I, ROTULA_J)
+            vy[f] = x
+    if v["contraventamento"]:
+        sc = _sec(m, v["diagonal"])
+        for y in (yc[0], yc[-1]):
+            for f in (_barra(m, (xc[0], y, 0), (xc[1], y, H), sc), _barra(m, (xc[1], y, 0), (xc[0], y, H), sc)):
+                definir_rotulas(m, f, ROTULA_I, ROTULA_J)
+        for x in (xc[0], xc[-1]):
+            for f in (_barra(m, (x, yc[0], 0), (x, yc[1], H), sc), _barra(m, (x, yc[1], 0), (x, yc[0], H), sc)):
+                definir_rotulas(m, f, ROTULA_I, ROTULA_J)
+    _apoio(m, [(x, y, 0) for x in xc for y in yc], v["apoio"])
+    _carregamento(m, v["q"] > 0)
+    for f, x in vy.items():
+        k = xs.index(next(c for c in xs if abs(c - x) < 1e-6))
+        t = ((xs[k] - xs[k - 1]) / 2 if k > 0 else 0) + ((xs[k + 1] - xs[k]) / 2 if k < len(xs) - 1 else 0)
+        if v["q"] > 0:
+            carga_distribuida(m, "LIVE", f, "Gravity", v["q"] * t / 1000)
+        if v["piso"] > 0:
+            carga_distribuida(m, "DEAD", f, "Gravity", v["piso"] * t / 1000)
+    if v["guarda_corpo"] > 0:
+        for f, y in vx.items():
+            if y in (yc[0], yc[-1]):
+                carga_distribuida(m, "DEAD", f, "Gravity", v["guarda_corpo"])
+        for f, x in vy.items():
+            if abs(x - xs[0]) < 1e-6 or abs(x - xs[-1]) < 1e-6:
+                carga_distribuida(m, "DEAD", f, "Gravity", v["guarda_corpo"])
+    return m
+
+
 def _perfil(chave, rotulo, padrao):
     return Param(chave, rotulo, "perfil", padrao)
 
@@ -246,7 +352,7 @@ MODELOS = [
             _perfil("pilar", "Perfil dos pilares", "W250X32.7"), _perfil("viga", "Perfil das vigas", "W310X38.7"),
             Param("apoio", "Base dos pilares", "escolha", "Engaste", opcoes=TIPOS_APOIO),
             Param("contraventamento", "Contraventamento em X", "bool", False),
-            _perfil("diagonal", "Perfil do contraventamento", "L_ANGLE_100x75x10"),
+            _perfil("diagonal", "Perfil do contraventamento", "HSS101.6X6.4"),
             Param("q", "Sobrecarga nas vigas (LIVE)", "float", 8.0, 0, 1e4, unidade="kN/m")], predio),
     Modelo("galpao", "Galpão (duas águas)", "Pórticos de alma cheia com cobertura em duas águas, ligados por terças.",
            [Param("vao", "Vão", "float", 15.0, 1, 200, unidade="m"),
@@ -258,6 +364,38 @@ MODELOS = [
             _perfil("terca", "Perfil das terças", "C150X12.2"),
             Param("apoio", "Base dos pilares", "escolha", "Rótula (fixo)", opcoes=TIPOS_APOIO),
             Param("q", "Carga na cobertura (LIVE)", "float", 3.0, 0, 1e4, unidade="kN/m")], galpao),
+    Modelo("escada", "Escada", "Escada de um lance: longarinas inclinadas e degraus; nº de degraus pelo espelho "
+           "máximo; topo apoiado na estrutura existente ou num patamar com pilares. Guarda-corpo e piso entram só como "
+           "peso (DEAD).",
+           [Param("altura", "Altura a vencer", "float", 3.0, 0.3, 30, unidade="m"),
+            Param("projecao", "Projeção horizontal", "float", 4.2, 0.3, 50, unidade="m"),
+            Param("largura", "Largura", "float", 0.9, 0.3, 5, unidade="m"),
+            Param("espelho_max", "Espelho máximo", "float", 0.19, 0.10, 0.30, unidade="m"),
+            _perfil("longarina", "Perfil das longarinas", "C200X17.1"),
+            _perfil("degrau", "Perfil dos degraus", "C100X6.7"),
+            Param("patamar", "Patamar no topo (0 = apoia na estrutura)", "float", 1.2, 0, 10, unidade="m"),
+            _perfil("pilar", "Perfil dos pilares do patamar", "W150X22.5"),
+            Param("apoio", "Base dos pilares do patamar", "escolha", "Rótula (fixo)", opcoes=TIPOS_APOIO),
+            Param("q", "Sobrecarga (LIVE)", "float", 3.0, 0, 100, unidade="kN/m²"),
+            Param("piso", "Peso dos degraus/grade (DEAD)", "float", 0.4, 0, 20, unidade="kN/m²"),
+            Param("guarda_corpo", "Peso do guarda-corpo (DEAD)", "float", 0.3, 0, 10, unidade="kN/m")], escada),
+    Modelo("plataforma", "Plataforma elevada", "Plataforma sobre pilares com vigas principais e secundárias; carga de "
+           "área distribuída nas vigas pela largura de influência; guarda-corpo e piso só como peso (DEAD).",
+           [Param("comprimento", "Comprimento (X)", "float", 6.0, 0.5, 200, unidade="m"),
+            Param("largura", "Largura (Y)", "float", 4.0, 0.5, 200, unidade="m"),
+            Param("vaos_x", "Nº de vãos de pilares em X", "int", 2, 1, 50),
+            Param("vaos_y", "Nº de vãos de pilares em Y", "int", 1, 1, 50),
+            Param("altura", "Altura do piso", "float", 3.0, 0.3, 50, unidade="m"),
+            Param("espacamento", "Espaçamento máx. das secundárias", "float", 1.0, 0.2, 20, unidade="m"),
+            _perfil("pilar", "Perfil dos pilares", "W200X35.9"), _perfil("viga", "Perfil das vigas principais",
+                                                                          "W250X32.7"),
+            _perfil("secundaria", "Perfil das vigas secundárias", "W150X13"),
+            Param("apoio", "Base dos pilares", "escolha", "Rótula (fixo)", opcoes=TIPOS_APOIO),
+            Param("contraventamento", "Contraventamento em X (cantos)", "bool", True),
+            _perfil("diagonal", "Perfil do contraventamento", "HSS73X4.8"),
+            Param("q", "Sobrecarga (LIVE)", "float", 5.0, 0, 200, unidade="kN/m²"),
+            Param("piso", "Peso do piso/grade (DEAD)", "float", 0.4, 0, 20, unidade="kN/m²"),
+            Param("guarda_corpo", "Peso do guarda-corpo (DEAD)", "float", 0.3, 0, 10, unidade="kN/m")], plataforma),
 ]
 POR_CHAVE = {x.chave: x for x in MODELOS}
 
