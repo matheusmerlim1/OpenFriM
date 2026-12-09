@@ -448,8 +448,9 @@ class Janela(QMainWindow):
                    "Áreas como no SAP2000: só carga (None), diafragma rígido, corpo rígido, membrana, placa ou casca "
                    "— por nós ou nos painéis fechados entre vigas"))
         p.separador()
-        p.grande(c("normal", "Perfis em 3D", lambda: self.ck_perfis.toggle(),
-                   "Mostrar/esconder a forma real dos perfis na vista"))
+        self.ac_perfis = c("normal", "Estrutura: perfis", lambda: None,
+                           "Trocar entre mostrar a estrutura com os PERFIS (forma real) ou só com LINHAS")
+        p.grande(self.ac_perfis)
         # 3) FIXAÇÕES E CARGAS
         p = cm.aba("3 Fixações e cargas", "Apoios, cargas e combinações")
         p.grande(c("fixacao", "Fixação", lambda: self.abrir_pm("fixacao"), "Apoios: engaste, rótula, rolete…"))
@@ -552,6 +553,11 @@ class Janela(QMainWindow):
                   c("tabela", "Dividir a tela", lambda: self.dividir_tela("1" if self.vista2 is not None else "h"),
                     "Duas vistas do mesmo modelo, cada uma com o seu resultado (como no SAP2000)")])
         p.grande(c("relatorio", "Relatório", lambda: self.relatorio(), "Word, SMath e PowerPoint da análise"))
+        p.separador()
+        self.ac_perfis_res = c("normal", "Resultados: perfis", lambda: None,
+                               "Trocar entre mostrar os resultados (cores) nos PERFIS 3D ou só nas LINHAS das barras")
+        p.grande(self.ac_perfis_res)
+        p.grande(self.ac_perfis)                               # o da estrutura também aqui (ligados em _paineis)
         # 6) REFERÊNCIA: cada norma (equações, fatores de carga, passo a passo das contas) — pedido 09/dez
         p = cm.aba("6 Referência", "Normas usadas: a matemática, os fatores de carga e o passo a passo das contas")
         from nucleo.normas import NORMAS as _NORMAS
@@ -586,8 +592,10 @@ class Janela(QMainWindow):
         self.ck_rotulos = QCheckBox("Números de nós e barras")
         self.ck_apoios = QCheckBox("Símbolos de apoio")
         self.ck_apoios.setChecked(True)
-        self.ck_perfis = QCheckBox("Perfis em 3D (forma real, alinhamento e rotação)")
-        self.ck_perfis.setChecked(True)
+        self.ck_perfis = QCheckBox("Estrutura com perfis em 3D (senão, linhas)")
+        self.ck_perfis.setChecked(self.cfg.value("vista/perfis", "1") != "0")
+        self.ck_perfis_res = QCheckBox("Resultados nos perfis em 3D (senão, nas linhas)")
+        self.ck_perfis_res.setChecked(self.cfg.value("vista/perfis_res", "1") != "0")
         self.sp_fonte = QDoubleSpinBox()
         self.sp_fonte.setRange(6, 40)
         self.sp_fonte.setDecimals(0)
@@ -602,6 +610,7 @@ class Janela(QMainWindow):
         f.addRow(self.ck_rotulos)
         f.addRow(self.ck_apoios)
         f.addRow(self.ck_perfis)
+        f.addRow(self.ck_perfis_res)
         f.addRow("Tamanho do texto", self.sp_fonte)
         f.addRow("Escala da deformada", self.sp_escala)
         self.bt_grafico = QPushButton("Opções do gráfico…")
@@ -622,8 +631,9 @@ class Janela(QMainWindow):
         for s in (self.cb_vista.currentIndexChanged, self.cb_modo.currentIndexChanged, self.sl_passo.valueChanged):
             s.connect(lambda _: self.desenhar())
         self.sl_passo.valueChanged.connect(lambda _: self._atualizar_painel_resultados())
-        for ck in (self.ck_valores, self.ck_rotulos, self.ck_apoios, self.ck_perfis):
+        for ck in (self.ck_valores, self.ck_rotulos, self.ck_apoios, self.ck_perfis, self.ck_perfis_res):
             ck.toggled.connect(lambda _: self.desenhar())
+        self._ligar_alternancia_perfis()                       # botões Estrutura / Resultados: perfis ↔ linhas
         self.sp_escala.editingFinished.connect(self._escala_mudou)
         self.sp_fonte.editingFinished.connect(self.desenhar)
         d_exib = self._dock("Exibição", w, Qt.LeftDockWidgetArea)
@@ -671,6 +681,7 @@ class Janela(QMainWindow):
         self.res_painel = PainelResultados()            # aba Resultados: nós e barras com carga da análise mostrada
         self.res_painel.barra_escolhida.connect(self.selecionar)
         self.res_painel.no_escolhido.connect(self._no_escolhido)
+        self.res_painel.barra_detalhe.connect(lambda f: self.passo_a_passo(f))
         self.editor._aba(self.res_painel, "Resultados")
         d_mod = self._dock("Modelo", self.editor, Qt.RightDockWidgetArea)
 
@@ -684,6 +695,12 @@ class Janela(QMainWindow):
                                                "M2 (kN·m)", "M3 (kN·m)"])
         self.tb_est.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         v.addWidget(self.lb_barra)
+        self.bt_passo = QPushButton("Passo a passo da verificação (como o SAP)…")
+        self.bt_passo.setToolTip("Ficha da barra como o Steel Stress Check Information do SAP2000, com as contas de "
+                                 "flambagem, resistências e interação (também: duplo clique na barra, aba Resultados)")
+        self.bt_passo.setEnabled(False)
+        self.bt_passo.clicked.connect(lambda: self.passo_a_passo())
+        v.addWidget(self.bt_passo)
         v.addWidget(self.tb_est)
         d_bar = self._dock("Barra selecionada", w2, Qt.RightDockWidgetArea)
         self.tabifyDockWidget(d_mod, d_bar)
@@ -1403,7 +1420,7 @@ class Janela(QMainWindow):
         m = self.proj.sap
         s = 0.055 * self._tam()
         desce = 0.0
-        if self.ck_perfis.isChecked():
+        if self._perfis_visiveis():
             alt = [float(m.secoes.get(b["secao"], {}).get("t3", 0) or 0) for b in m.barras.values()
                    if b["i"] in nos or b["j"] in nos]
             if alt:
@@ -1854,7 +1871,7 @@ class Janela(QMainWindow):
                 and self.grafico.estilo(vista).modo == "fator"):        # como o SAP: valor ÷ limite, de 0 a 1
             escalares, sv, titulo, cab = self._para_fator(vista, escalares, sv, cas, g, pts, tam, rot_p, rot_t, cab)
         todos =escalares if sv is None else (sv if escalares is None or not len(escalares) else np.r_[escalares, sv])
-        if vista != "Razão (norma)" and self.ck_perfis.isChecked():   # resultado no perfil 3D (não só na linha)
+        if vista != "Razão (norma)" and self.ck_perfis_res.isChecked():   # resultado no perfil 3D (não só na linha)
             solidos = self.solidos_deformados(combo, pts, escalares)
         if vista != "Razão (norma)":
             malha = self._linhas(pts, g["elementos"])
@@ -2212,6 +2229,31 @@ class Janela(QMainWindow):
             self.cfg.setValue("grafico/legenda_pos", f"{x:.4f};{y:.4f};{w:.4f};{h:.4f}")
         if redesenhar:
             self.desenhar()
+
+    def _ligar_alternancia_perfis(self):
+        """Botões Estrutura / Resultados: perfis ↔ linhas, sincronizados com as caixas da Exibição e gravados."""
+        for ac, ck, chave, nome in ((self.ac_perfis, self.ck_perfis, "vista/perfis", "Estrutura"),
+                                    (self.ac_perfis_res, self.ck_perfis_res, "vista/perfis_res", "Resultados")):
+            ac.setCheckable(True)
+
+            def sinc(on, ac=ac, ck=ck, chave=chave, nome=nome):
+                ac.blockSignals(True)
+                ac.setChecked(on)
+                ac.blockSignals(False)
+                ac.setText(f"{nome}: {'perfis' if on else 'linhas'}")
+                if ck.isChecked() != on:
+                    ck.setChecked(on)
+                self.cfg.setValue(chave, "1" if on else "0")
+            ac.toggled.connect(sinc)
+            ck.toggled.connect(sinc)
+            sinc(ck.isChecked())
+
+    def _perfis_visiveis(self) -> bool:
+        """Os perfis 3D estão na vista? Com resultado à mostra vale a escolha dos resultados; senão, a da estrutura."""
+        vista = self.cb_vista.currentText()
+        if self.rodada() is not None and not vista.startswith(("Modelo", "Cargas")):
+            return self.ck_perfis_res.isChecked()
+        return self.ck_perfis.isChecked()
 
     def abrir_referencia(self, topico: str = "Como o programa calcula"):
         """Janela Referência (aba 6) aberta no tópico; uma só janela, reaproveitada."""
@@ -2743,7 +2785,22 @@ class Janela(QMainWindow):
                 for j, k in enumerate(("Station", "P", "V2", "V3", "T", "M2", "M3")):
                     self.tb_est.setItem(i, j, QTableWidgetItem(f"{r[k]:.0f}" if j == 0 else f"{r[k]:.3f}"))
         self.lb_barra.setText(txt)
+        self.bt_passo.setEnabled(frame in self.aisc)
         self.desenhar()
+
+    def passo_a_passo(self, frame: int | None = None):
+        """Passo a passo da verificação da barra (a selecionada): ficha do SAP2000, flambagem e interação."""
+        f = self.barra_sel if frame is None else frame
+        if not self.proj or f not in getattr(self, "aisc", {}):
+            QMessageBox.information(self, "Passo a passo", "Verifique pela norma primeiro (F6, aba 5 Resultados).")
+            return None
+        from interface.referencia_ui import JanelaBarra
+        if getattr(self, "janela_barra", None) is None:
+            self.janela_barra = JanelaBarra(self)
+        self.janela_barra.mostrar(self.proj, f, self.aisc[f])
+        self.janela_barra.show()
+        self.janela_barra.raise_()
+        return self.janela_barra
 
     # ---- estudo (estilo SOLIDWORKS Simulation) --------------------------------------------------------------
     def abrir_pm(self, modo: str, padrao: str | None = None, editando=None):

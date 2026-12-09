@@ -37,9 +37,10 @@ def test_passo_a_passo_da_barra_mais_solicitada(j):
     h = html_topico(norma, j.proj, j.aisc)
     assert f"Barra {f}" in h and "ATENDE" in h                                   # o detalhe da memória, em HTML
     assert "Combinações do modelo" in h
-    # outra norma, não verificada: pede o F6 em vez de inventar
+    # outra norma, não verificada: só o exemplo das resistências (sem interação) e o pedido do F6
     outra = next(n for n in NORMAS if n != norma)
-    assert "Verifique pela norma" in html_topico(outra, j.proj, j.aisc)
+    h2 = html_topico(outra, j.proj, j.aisc)
+    assert "exemplo com a barra" in h2 and "Verifique (F6)" in h2 and "ATENDE" not in h2
 
 
 def test_aba_6_abre_a_janela_no_topico(j, tmp_path):
@@ -54,4 +55,59 @@ def test_aba_6_abre_a_janela_no_topico(j, tmp_path):
     assert j.janela_ref is w and "Fator 0 a 1" in w.texto.toPlainText()
     arq = w.salvar(str(tmp_path / "ref.html"))
     assert "Fator 0 a 1" in open(arq, encoding="utf-8").read()
+    w.close()
+
+
+@pytest.mark.parametrize("modelo", ["viga", "portico", "escada", "marinheiro", "piperack"])
+def test_passo_a_passo_da_flambagem_bate_com_a_verificacao(j, modelo):
+    """Pedido (09/dez): flambagem passo a passo. As contas escritas têm de dar os MESMOS valores que a verificação
+    usou (Pc, Mcx, Mcy; Fa, Fbx nas tensões admissíveis), em todas as normas."""
+    from nucleo import passo_a_passo as PP
+    from nucleo.referencia import DocHtml
+    j.novo(modelo)
+    for n, e in NORMAS.items():
+        r = j.proj.verificar_aisc("1a", motor="interno", norma=n, metodo=e["metodos"][0])
+        assert r
+        for f, rr in r.items():
+            doc = DocHtml()
+            out = PP.flambagem(doc, j.proj, f, rr)
+            d = rr["detalhes"]
+            if "fa" in d:
+                assert out["Fa"] == pytest.approx(d["Fa"]) and out["Fbx"] == pytest.approx(d["Fbx"])
+                assert out["Fby"] == pytest.approx(d["Fby"])
+            else:
+                Pc = out["Pc_c"] if d["Pr"] < 0 else out["Pc_t"]
+                assert Pc == pytest.approx(abs(d["Pc"])), (n, f)
+                assert out["Mcx"] == pytest.approx(d["Mcx"]) and out["Mcy"] == pytest.approx(d["Mcy"]), (n, f)
+            assert "<p class=\"eq\">" in doc.html("x")
+
+
+def test_referencia_com_aplicacao_formulas_de_flambagem_e_exemplo(j):
+    from nucleo.referencia import APLICACAO
+    assert set(APLICACAO) == set(NORMAS)
+    h = html_topico("NBR 8800:2008")
+    assert "Quando se aplica" in h and "EDIFÍCIOS" in h and "Flambagem — as fórmulas" in h and "χ" in h
+    assert "plataformas" in html_topico("API RP 2A-WSD").lower()
+    j.novo("portico")                                   # sem verificar: exemplo numérico com a barra mais longa
+    h = html_topico("AISC 360-16", j.proj, {})
+    assert "exemplo com a barra" in h and "F<sub>cr</sub> = 0,658" in h and "L<sub>p</sub> = 1,76" in h
+
+
+def test_passo_a_passo_da_barra_na_analise(j, tmp_path, monkeypatch):
+    """O passo a passo também na análise: botão na Barra selecionada e duplo clique na aba Resultados."""
+    monkeypatch.setattr("interface.app.QMessageBox.information", lambda *a, **k: None)
+    j.novo("viga")
+    assert j.passo_a_passo(1) is None                   # sem verificação: avisa
+    j._verificou(j.proj.verificar_aisc("1a", motor="interno"))
+    f = max(j.aisc, key=lambda k: j.aisc[k]["razao"])
+    j.selecionar(f)
+    assert j.bt_passo.isEnabled()
+    j.bt_passo.click()
+    w = j.janela_barra
+    txt = w.texto.toPlainText()
+    assert f"Barra {f}" in txt and "Propriedades da seção" in txt and "Flambagem e resistências" in txt
+    assert "Razão D/C" in txt and "Comprimentos e fatores" in txt
+    j.res_painel.barra_detalhe.emit(f)                  # duplo clique na tabela de barras
+    assert j.janela_barra is w and w.barra == f
+    assert "Razão D/C" in open(w.salvar(str(tmp_path / "b.html")), encoding="utf-8").read()
     w.close()

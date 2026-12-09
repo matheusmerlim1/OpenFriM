@@ -80,6 +80,7 @@ class PainelResultados(QWidget):
     """Tabelas de nós e barras da rodada atual. Clique numa linha → seleciona a barra/nó na vista."""
     barra_escolhida = Signal(int)
     no_escolhido = Signal(int)
+    barra_detalhe = Signal(int)                        # duplo clique: passo a passo da verificação
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -101,6 +102,7 @@ class PainelResultados(QWidget):
         self.sub.addTab(self.t_nos, "Nós (pontos)")
         v.addWidget(self.sub, 1)
         self.t_barras.cellClicked.connect(lambda i, _: self._clicou(self.t_barras, i, self.barra_escolhida))
+        self.t_barras.cellDoubleClicked.connect(lambda i, _: self._clicou(self.t_barras, i, self.barra_detalhe))
         self.t_nos.cellClicked.connect(lambda i, _: self._clicou(self.t_nos, i, self.no_escolhido))
         self._ult = None
 

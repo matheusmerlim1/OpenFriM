@@ -60,3 +60,43 @@ class JanelaReferencia(QDialog):
             with open(arq, "w", encoding="utf-8") as fh:
                 fh.write(self.html)
         return arq
+
+
+class JanelaBarra(QDialog):
+    """Passo a passo da verificação de uma barra (como o Steel Stress Check Information do SAP2000)."""
+
+    def __init__(self, pai):
+        super().__init__(pai)
+        self.setWindowTitle("Passo a passo da verificação")
+        self.setWindowFlag(Qt.WindowMaximizeButtonHint, True)
+        self.resize(900, 760)
+        self.texto = QTextBrowser()
+        bt_salvar = QPushButton("Salvar HTML…")
+        bt_salvar.clicked.connect(lambda: self.salvar())
+        bt_fechar = QPushButton("Fechar")
+        bt_fechar.clicked.connect(self.close)
+        lin = QHBoxLayout()
+        lin.addStretch(1)
+        lin.addWidget(bt_salvar)
+        lin.addWidget(bt_fechar)
+        lay = QVBoxLayout(self)
+        lay.addWidget(self.texto, 1)
+        lay.addLayout(lin)
+        self.html = ""
+        self.barra = None
+
+    def mostrar(self, proj, f: int, r: dict):
+        from nucleo.referencia import html_barra
+        self.barra = f
+        self.setWindowTitle(f"Passo a passo da verificação — barra {f}")
+        self.html = html_barra(proj, f, r)
+        self.texto.setHtml(self.html)
+
+    def salvar(self, arq: str | None = None):
+        if not arq:
+            arq, _ = QFileDialog.getSaveFileName(self, "Salvar passo a passo", f"barra_{self.barra}.html",
+                                                 "HTML (*.html)")
+        if arq:
+            with open(arq, "w", encoding="utf-8") as fh:
+                fh.write(self.html)
+        return arq

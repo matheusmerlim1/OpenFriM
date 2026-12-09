@@ -250,3 +250,38 @@ def test_imagem_com_titulo_e_legenda_editados(j, tmp_path, monkeypatch):
     # resultado sem deformada: a opção fica desligada
     d2 = DialogoTituloFigura(j, "x", "", "y")
     assert not d2.ck_def.isEnabled() and d2.titulo() == "x"
+
+
+def test_botao_estrutura_e_resultados_em_linhas_ou_perfis(j):
+    """Pedido (09/dez): botão para trocar entre linhas e perfis — um para a estrutura, outro para os resultados."""
+    j.novo("viga")
+    b2 = j.cm.paginas["2 Perfil"].botoes
+    b5 = j.cm.paginas["5 Resultados"].botoes
+    assert "Estrutura: perfis" in b2 and {"Resultados: perfis", "Estrutura: perfis"} <= set(b5)
+    j.mostrar_resultado("Modelo (seções)")
+    j.ck_perfis.setChecked(True)
+    j.desenhar()
+    assert any("perfil" in k for k in j.vista.renderer.actors)          # sólidos dos perfis
+    j.ac_perfis.trigger()                                                # estrutura → linhas
+    assert not j.ck_perfis.isChecked() and j.ac_perfis.text() == "Estrutura: linhas"
+    assert j.cfg.value("vista/perfis") == "0"
+    j.desenhar()
+    assert not any("perfil" in k for k in j.vista.renderer.actors)
+    # resultados: independente da estrutura
+    analisar(j, [next(iter(j.proj.sap.combos))])
+    j.mostrar_resultado("Tensão de von Mises")
+    chamadas = []
+    orig = j.solidos_deformados
+    j.solidos_deformados = lambda *a: (chamadas.append(1), orig(*a))[1]
+    j.ck_perfis_res.setChecked(True)
+    j.desenhar()
+    assert chamadas                                                       # cores nos sólidos dos perfis
+    assert j._perfis_visiveis() and not j.ck_perfis.isChecked()
+    j.ac_perfis_res.trigger()
+    assert not j.ck_perfis_res.isChecked() and j.ac_perfis_res.text() == "Resultados: linhas"
+    assert not j._perfis_visiveis()
+    chamadas.clear()
+    j.desenhar()
+    assert not chamadas                                                   # só nas linhas
+    j.ac_perfis.trigger()
+    assert j.ck_perfis.isChecked() and j.ac_perfis.text() == "Estrutura: perfis"

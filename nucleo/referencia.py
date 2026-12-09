@@ -192,18 +192,123 @@ def _combos_do_modelo(doc: DocHtml, m):
 
 
 def _passo_a_passo(doc: DocHtml, proj, norma: str, aisc: dict | None):
-    from .memoria_mc import detalhe_barra
-    doc.titulo("Passo a passo no modelo aberto — barra mais solicitada")
+    from . import passo_a_passo as PP
+    from .normas import NORMAS as N
     res = {f: r for f, r in (aisc or {}).items() if r.get("norma") == norma}
-    if not res:
-        doc.par("Verifique pela norma (F6, aba 5 Resultados) com esta norma para ver aqui as contas da barra mais "
-                "solicitada, com os números do modelo.", italico=True)
+    if res:
+        f = max(res, key=lambda k: res[k]["razao"])
+        doc.titulo(f"Passo a passo no modelo aberto — barra {f}, a mais solicitada")
+        try:
+            PP.barra_completa(doc, proj, f, res[f])
+        except Exception as e:  # noqa: BLE001
+            doc.par(f"(passo a passo indisponível para a barra {f}: {e})", italico=True)
         return
-    f = max(res, key=lambda k: res[k]["razao"])
+    m = proj.sap
+    from .projeto import FORMAS_VERIFICADAS
+    cand = [f for f, b in m.barras.items() if str(m.secoes.get(b["secao"], {}).get("Shape", "")) in FORMAS_VERIFICADAS]
+    if not cand:
+        doc.par("Nenhuma barra com seção verificável (I, U ou tubo) no modelo.", italico=True)
+        return
+    import math
+    f = max(cand, key=lambda k: math.dist(m.juntas[m.barras[k]["i"]], m.juntas[m.barras[k]["j"]]))
+    doc.titulo(f"Flambagem passo a passo — exemplo com a barra {f} do modelo (a mais longa)")
+    doc.par("Ainda sem verificação por esta norma: as resistências abaixo não dependem dos esforços, só da seção, do "
+            "material e do comprimento (Cb = 1,0). Verifique (F6) para ver a barra mais solicitada com a interação.",
+            italico=True)
     try:
-        detalhe_barra(doc, proj, f, res[f])
+        PP.flambagem(doc, proj, f, None, norma, N[norma]["metodos"][0], Cb=1.0)
     except Exception as e:  # noqa: BLE001
         doc.par(f"(passo a passo indisponível para a barra {f}: {e})", italico=True)
+
+
+# quando cada norma se aplica (escopo, do resumo próprio de cada uma no Projeto Uva) e o que o programa cobre
+APLICACAO = {
+    "AISC 360-16": ("Edifícios e estruturas de aço em geral (EUA e onde o contrato pedir AISC), projeto por LRFD "
+                    "(resistência de cálculo φRn) ou ASD (resistência admissível Rn/Ω). As combinações vêm do código "
+                    "de obras local ou da ASCE/SEI 7."),
+    "AISC 360-22": ("Edição atual da AISC 360: mesmo campo de aplicação da 360-16 (estruturas de aço de edifícios, "
+                    "LRFD ou ASD). Para I, U e tubo as equações usadas aqui não mudaram."),
+    "NBR 8800:2008": ("Estruturas de aço (perfis laminados e soldados) e mistas aço-concreto de EDIFÍCIOS no Brasil, "
+                      "por estados-limites: ações majoradas (NBR 8681), resistências minoradas por γa1. Perfis "
+                      "formados a frio seguem a NBR 14762 (fora do programa)."),
+    "AISC ASD 1989": ("Especificação AISC de 1989 por tensões admissíveis — usada em projetos antigos, revisões de "
+                      "estruturas existentes e quando a API RP 2A manda (AISC 335-89). Cargas sem majoração."),
+    "API RP 2A-WSD": ("Plataformas FIXAS offshore de aço (jaquetas e torres), por tensões admissíveis. Membros "
+                      "tubulares pela seção 6 da própria API; os demais perfis pela AISC 335-89. Tensões podem subir "
+                      "1/3 com carga ambiental de projeto."),
+    "DNV-OS-C101 (LRFD)": ("Estruturas de aço de UNIDADES OFFSHORE (cascos, conveses, módulos, acessos) pelo método "
+                           "dos estados-limites. Cargas majoradas pela Tabela 1 (ULS a e b); a verificação de membros "
+                           "pode seguir o AISC (Sec.4 1.3), com a resistência dividida por γm."),
+}
+COBERTURA = ("O programa verifica barras I, U e tubo circular à força axial (tração e compressão com flambagem), à "
+             "flexão nos dois eixos (com flambagem lateral e local) e à interação. Como o padrão do SAP2000 sem "
+             "sobrescritas: K = 1 e comprimento destravado = comprimento da barra entre nós. Não verifica cortante, "
+             "ligações, ruptura da seção líquida, fadiga nem barras de outras formas.")
+
+# fórmulas de flambagem de cada norma (o caminho das contas, sem números)
+FLAMBAGEM = {
+    "AISC 360": [
+        ("Esbeltez (E2): K = 1, Lc = L", "L.c/r <= 200"),
+        ("Flambagem por flexão (E3-4)", "F.e = pi^2*E/(L.c/r)^2"),
+        ("Torção, perfil I duplamente simétrico (E4-2)", "F.e = (pi^2*E*C.w/L.cz^2 + G*J)/(I.x + I.y)"),
+        ("Flexo-torção, U (E4-3)", "F.e = (F.ex + F.ez)/(2*H)*(1 - sqrt(1 - 4*F.ex*F.ez*H/(F.ex + F.ez)^2))"),
+        ("Inelástica, Fy/Fe ≤ 2,25 (E3-2)", "F.cr = 0.658^(F.y/F.e)*F.y"),
+        ("Elástica, Fy/Fe > 2,25 (E3-3)", "F.cr = 0.877*F.e"),
+        ("Alma esbelta (E7)", "A.e = A - (h - b.e)*t.w"),
+        ("Resistência (E3-1)", "P.n = F.cr*A.e"),
+        ("Flambagem lateral com torção: Lp (F2-5)", "L.p = 1.76*r.y*sqrt(E/F.y)"),
+        ("Lr (F2-6)", "L.r = 1.95*r.ts*E/(0.7*F.y)*sqrt(J*c/(S.x*h.0) + sqrt((J*c/(S.x*h.0))^2 + 6.76*(0.7*F.y/E)^2))"),
+        ("Lp < Lb ≤ Lr (F2-2)", "M.n = C.b*(M.p - (M.p - 0.7*F.y*S.x)*(L.b - L.p)/(L.r - L.p)) <= M.p"),
+        ("Lb > Lr (F2-3, F2-4)", "M.n = C.b*pi^2*E/(L.b/r.ts)^2*sqrt(1 + 0.078*J*c/(S.x*h.0)*(L.b/r.ts)^2)*S.x <= M.p"),
+        ("Flambagem local da mesa, não compacta (F3-1)",
+         "M.n = M.p - (M.p - 0.7*F.y*S.x)*(lambda - lambda.pf)/(lambda.rf - lambda.pf)"),
+    ],
+    "NBR 8800:2008": [
+        ("Força de flambagem elástica (Anexo E), K = 1", "N.ex = pi^2*E*I.x/(K.x*L.x)^2"),
+        ("", "N.ey = pi^2*E*I.y/(K.y*L.y)^2"),
+        ("", "N.ez = (pi^2*E*C.w/(K.z*L.z)^2 + G*J)/r.0^2"),
+        ("Fator de redução por flambagem local (Anexo F)", "Q = Q.s*Q.a"),
+        ("Índice de esbeltez reduzido (5.3.3.2)", "lambda.0 = sqrt(Q*A.g*f.y/N.e)"),
+        ("λ0 ≤ 1,5", "chi = 0.658^(lambda.0^2)"),
+        ("λ0 > 1,5", "chi = 0.877/lambda.0^2"),
+        ("Resistência (5.3.2)", "N.cRd = chi*Q*A.g*f.y/gamma.a1"),
+        ("FLT (Anexo G): λ = Lb/ry, λp = 1,76√(E/fy)", "lambda.r = 1.38*sqrt(I.y*J)/(r.y*J*beta.1)*sqrt(1 + sqrt(1 + 27*C.w*beta.1^2/I.y))"),
+        ("", "beta.1 = (f.y - sigma.r)*W/(E*J)"),
+        ("λp < λ ≤ λr", "M.Rk = C.b*(M.pl - (M.pl - M.r)*(lambda - lambda.p)/(lambda.r - lambda.p)) <= M.pl"),
+        ("λ > λr", "M.cr = C.b*pi^2*E*I.y/L.b^2*sqrt(C.w/I.y*(1 + 0.039*J*L.b^2/C.w))"),
+        ("Momento resistente de cálculo", "M.Rd = M.Rk/gamma.a1 <= 1.5*W*f.y/gamma.a1"),
+    ],
+    "AISC ASD 1989": [
+        ("Coluna (E2), K = 1", "C.c = sqrt(2*pi^2*E/F.y)"),
+        ("KL/r < Cc (E2-1)", "F.a = (1 - (K*L/r)^2/(2*C.c^2))*F.y/(5/3 + 3/8*(K*L/r)/C.c - (K*L/r)^3/(8*C.c^3))"),
+        ("KL/r ≥ Cc (E2-2)", "F.a = 12*pi^2*E/(23*(K*L/r)^2)"),
+        ("Euler com coeficiente de segurança (H1)", "F.e' = 12*pi^2*E/(23*(K*L.b/r.b)^2)"),
+        ("Viga travada até Lc (F1-2)", "L.c = min(76*b.f/sqrt(F.y), 20000/((d/A.f)*F.y))"),
+        ("Lb > Lc (F1-6)", "F.b = (2/3 - F.y*(l/r.T)^2/(1530000*C.b))*F.y"),
+        ("(F1-7)", "F.b = 170000*C.b/(l/r.T)^2"),
+        ("(F1-8)", "F.b = 12000*C.b/(l*d/A.f)"),
+    ],
+}
+FLAMBAGEM["AISC 360-16"] = FLAMBAGEM["AISC 360-22"] = FLAMBAGEM["DNV-OS-C101 (LRFD)"] = FLAMBAGEM["AISC 360"]
+FLAMBAGEM["API RP 2A-WSD"] = FLAMBAGEM["AISC ASD 1989"] + [
+    ("Tubo, flambagem local, D/t > 60 (6.2.2)", "F.xe = 2*C*E*t/D"),
+    ("", "F.xc = F.y*(1.64 - 0.23*(D/t)^(1/4))"),
+    ("Flexão de tubo (6.2.3), D/t ≤ 10 340/Fy", "F.b = 0.75*F.y"),
+]
+
+
+def _aplicacao(doc: DocHtml, norma: str):
+    doc.titulo("Quando se aplica")
+    doc.par(APLICACAO[norma])
+    doc.par(COBERTURA, italico=True)
+
+
+def _flambagem_formulas(doc: DocHtml, norma: str):
+    doc.titulo("Flambagem — as fórmulas, na ordem das contas")
+    for nome, expr in FLAMBAGEM.get(norma, []):
+        if nome:
+            doc.par(nome, negrito=True)
+        doc.eq(expr)
 
 
 def _como_calcula(doc: DocHtml):
@@ -248,9 +353,26 @@ def html_topico(topico: str, proj=None, aisc: dict | None = None) -> str:
         return doc.html(topico)
     e = NORMAS[topico]
     doc.par(f"{e['titulo']} — métodos: {', '.join(e['metodos'])}.", negrito=True)
+    _aplicacao(doc, topico)
     _fatores_norma(doc, topico, getattr(m, "padroes", None) or None)
     _equacoes(doc, topico)
+    _flambagem_formulas(doc, topico)
     if m is not None:
         _combos_do_modelo(doc, m)
         _passo_a_passo(doc, proj, topico, aisc)
     return doc.html(topico)
+
+
+def html_barra(proj, f: int, r: dict) -> str:
+    """Passo a passo da verificação de UMA barra (aba de análise): ficha como a do SAP2000, flambagem e interação."""
+    from . import passo_a_passo as PP
+    doc = DocHtml()
+    norma = r.get("norma", "")
+    if norma in APLICACAO:
+        doc.par(APLICACAO[norma], italico=True)
+    try:
+        PP.barra_completa(doc, proj, f, r)
+    except Exception as e:  # noqa: BLE001 — nunca derruba a janela
+        doc.par(f"(passo a passo indisponível: {e})", italico=True)
+    return doc.html(f"Barra {f} — {r.get('secao', '')} — {norma} ({r.get('metodo', '')}): razão "
+                    f"{_br(r['razao'], 3)}")
