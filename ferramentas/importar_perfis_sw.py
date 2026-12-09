@@ -6,8 +6,8 @@ Cada arquivo .sldlfp é uma peça com uma configuração por tamanho; o esboço 
 configuração (linhas e arcos, sem geometria de construção) e gravado em bruto (ARQ_BRUTO); depois
 nucleo.perfis_sw.catalogo_de_brutos calcula as propriedades exatas pelo contorno.
 
-uso: python -P ferramentas/importar_perfis_sw.py PID [filtro]   (PID = instância do SOLIDWORKS aberta por
-     Gerador de modelo 3D do Navis Works/testes/sw_instancias.py abrir)
+uso: python -P ferramentas/importar_perfis_sw.py [filtro]   (abre um SOLIDWORKS só do OpenFriM na área de trabalho
+     virtual 4 — nucleo/sw_proprio.py — e o fecha no fim; o SOLIDWORKS do usuário não é tocado)
      python -P ferramentas/importar_perfis_sw.py --refazer        (recalcula o catálogo a partir do bruto, sem SW)
 """
 import json
@@ -19,7 +19,6 @@ RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ))
 from nucleo import perfis_sw as P  # noqa: E402
 
-GERADOR = RAIZ.parent / "Gerador de modelo 3D do Navis Works"
 PASTA = Path(r"C:\Program Files\SOLIDWORKS Corp\SOLIDWORKS\data\weldment profiles")
 
 
@@ -78,14 +77,12 @@ def main():
     if sys.argv[1:2] == ["--refazer"]:
         bruto = json.loads(P.ARQ_BRUTO.read_text(encoding="utf-8"))
     else:
-        sys.path[:0] = [str(GERADOR), str(GERADOR / "testes")]
-        from nwd2sw.sw import api
-        import sw_instancias
-        pid = int(sys.argv[1])
-        filtro = sys.argv[2].lower() if len(sys.argv) > 2 else ""
-        if pid not in sw_instancias.ler():
-            sys.exit(f"PID {pid} não é uma instância registrada por sw_instancias.py")
-        sw = api.conectar_sem_mover(pid)
+        import pythoncom
+        from nucleo import sw_proprio
+        pythoncom.CoInitialize()
+        filtro = sys.argv[1].lower() if len(sys.argv) > 1 else ""
+        # SOLIDWORKS só do OpenFriM, na área de trabalho virtual separada (09/dez: nunca o do usuário)
+        sw, pid, criado = sw_proprio.conectar(lambda t: print(t, flush=True))
         bruto = json.loads(P.ARQ_BRUTO.read_text(encoding="utf-8")) if P.ARQ_BRUTO.exists() else {}
         P.ARQ_BRUTO.parent.mkdir(parents=True, exist_ok=True)
         for arq in sorted(PASTA.rglob("*.sldlfp")):
@@ -100,6 +97,8 @@ def main():
                 continue
             print(f"{chave}: {len(bruto[chave])} tamanhos ({time.time() - t:.0f} s)", flush=True)
             P.ARQ_BRUTO.write_text(json.dumps(bruto, ensure_ascii=False), encoding="utf-8")
+        if criado:
+            sw_proprio.fechar(pid)
     proprio = json.loads((RAIZ / "nucleo" / "dados" / "perfis_aisc.json").read_text(encoding="utf-8"))
     cat, avisos = P.catalogo_de_brutos(bruto, proprio)
     P.ARQ_CATALOGO.write_text(json.dumps(cat, ensure_ascii=False), encoding="utf-8")

@@ -53,17 +53,15 @@ def instancias() -> dict:
 
 
 def conectar(pid: int | None = None):
-    """O SOLIDWORKS do PID; sem PID, o aberto (ou um novo, invisível)."""
-    import win32com.client
+    """O SOLIDWORKS do PID (testes: OPENFRIM_SW_PID); sem PID, a instância PRÓPRIA do OpenFriM, numa área de trabalho
+    virtual separada (nucleo/sw_proprio.py) — nunca o SOLIDWORKS em que o usuário está trabalhando."""
     if pid:
         sw = instancias().get(int(pid))
         if sw is None:
             raise RuntimeError(f"o SOLIDWORKS de PID {pid} não está aberto")
         return sw
-    try:
-        return win32com.client.GetActiveObject("SldWorks.Application")
-    except Exception:  # noqa: BLE001
-        return win32com.client.Dispatch("SldWorks.Application")
+    from . import sw_proprio
+    return sw_proprio.conectar()[0]
 
 
 def disponivel() -> bool:
@@ -340,8 +338,11 @@ def ler_peca(caminho: str | Path, pid: int | None = None, log=lambda t: None) ->
     """Lê a peça soldada (abre só para leitura; fecha se abriu aqui)."""
     pc = _pc()
     pc.CoInitialize()
-    criado = not pid and not instancias()                # nenhum SOLIDWORKS aberto: este é só da leitura
-    sw = conectar(pid)
+    from . import sw_proprio
+    if pid:
+        sw, criado = conectar(pid), False
+    else:                                   # SOLIDWORKS próprio, na área de trabalho virtual separada
+        sw, pid, criado = sw_proprio.conectar(log)
     try:
         doc, aqui = abrir(sw, caminho)
         try:
@@ -353,8 +354,5 @@ def ler_peca(caminho: str | Path, pid: int | None = None, log=lambda t: None) ->
                 except Exception:  # noqa: BLE001
                     pass
     finally:
-        if criado:
-            try:
-                sw.ExitApp()
-            except Exception:  # noqa: BLE001
-                pass
+        if criado:                          # aberto só para esta leitura: fecha (RAM ≤ 1/6 da livre)
+            sw_proprio.fechar(pid)
