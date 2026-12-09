@@ -396,7 +396,8 @@ class PainelPM(QWidget):
     def abrir(self, modo: str, m, padrao: str | None = None, editando=None):
         self.modo, self.m, self.editando = modo, m, editando
         self.lb_titulo.setText(self.TITULOS[modo] + (" — editar" if editando else ""))
-        ajuda = {"nos": "Clique nos NÓS na vista 3D (clicar de novo tira).",
+        ajuda = {"nos": ("Clique nos NÓS ou nas LINHAS (fixa a linha inteira) na vista 3D — clicar de novo tira."
+                         if modo == "fixacao" else "Clique nos NÓS na vista 3D (clicar de novo tira)."),
                  "barras": "Clique nas BARRAS na vista 3D (clicar de novo tira)."}[self.alvo]
         self.lb_ajuda.setText(ajuda + " ✓ aplica, ✗ cancela.")
         self.g_fix.setVisible(modo == "fixacao")
@@ -461,7 +462,10 @@ class PainelPM(QWidget):
         self.sel = list(dict.fromkeys(ents))
         self.lista.clear()
         for e in self.sel:
-            if self.alvo == "nos":
+            if isinstance(e, tuple):                        # linha inteira (fixação numa aresta, como no SW)
+                bb = self.m.barras[e[1]]
+                txt = f"Linha (barra {e[1]}): nós {bb['i']}–{bb['j']}, L = {self._comprimento(e[1]):.0f} mm"
+            elif self.alvo == "nos":
                 x, y, z = self.m.juntas[e]
                 txt = f"Nó {e}  ({x:.0f}; {y:.0f}; {z:.0f})"
             else:
@@ -469,6 +473,18 @@ class PainelPM(QWidget):
                 txt = f"Barra {e}  {b['secao']}, L = {self._comprimento(e):.0f} mm"
             QListWidgetItem(txt, self.lista)
         self.selecao_mudou.emit()
+
+    def nos_selecionados(self) -> list:
+        """Nós da seleção: os clicados e as pontas das linhas escolhidas (fixação em aresta)."""
+        out = []
+        for e in self.sel:
+            if isinstance(e, tuple):
+                bb = self.m.barras.get(e[1])
+                if bb:
+                    out += [bb["i"], bb["j"]]
+            else:
+                out.append(e)
+        return list(dict.fromkeys(out))
 
     def alternar(self, ent):
         """Clique na vista 3D: entra na lista; se já estava, sai."""
@@ -521,9 +537,12 @@ class PainelPM(QWidget):
             r = tuple(ck.isChecked() for ck in self.ck_gdl)
             if self.editando and self.editando[1] not in self.sel:
                 M.definir_apoio(m, self.editando[1], M.APOIOS["Livre"])
-            for j in self.sel:
+            nos = self.nos_selecionados()
+            for j in nos:
                 M.definir_apoio(m, j, r)
-            return f"Fixação {nome_apoio(r)} em {len(self.sel)} nó(s): {', '.join(map(str, self.sel))}"
+            linhas = [e[1] for e in self.sel if isinstance(e, tuple)]
+            return (f"Fixação {nome_apoio(r)} em {len(nos)} nó(s): {', '.join(map(str, nos))}"
+                    + (f" (linhas das barras {', '.join(map(str, linhas))})" if linhas else ""))
         p = self.cb_padrao.currentText().strip()
         if not p:
             raise ValueError("Escolha ou digite o padrão de carga.")

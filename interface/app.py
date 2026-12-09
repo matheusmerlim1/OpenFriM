@@ -130,6 +130,7 @@ class Janela(QMainWindow):
         self.desenhando = False
         self._ponto_ini = None
         self.pm_ativo = False                              # PropertyManager aberto (seleção por clique)
+        self._pm_sob = None                                # fixação: nó/linha sob o cursor (realce)
         self.destaque = None                               # item da árvore do estudo realçado na vista
 
         self.vista = QtInteractor(self, off_screen=fora_da_tela)
@@ -1005,16 +1006,44 @@ class Janela(QMainWindow):
         if not m.restricoes:
             return 0
         s, desce = self._tam_apoio(set(m.restricoes))
-        em_previa = set(self.pm.sel) if self.pm_ativo and self.pm.modo == "fixacao" else set()
+        em_previa = set(self.pm.nos_selecionados()) if self.pm_ativo and self.pm.modo == "fixacao" else set()
         return desenhar_apoios(pl, [(r, m.juntas[j] - [0, 0, desce]) for j, r in m.restricoes.items()
                                     if j in m.juntas and j not in em_previa], s, nome="apoios")
+
+    def _pontos_fixacao(self, pl):
+        """Acessório de fixação aberto: todos os nós aparecem como pontos que dá para escolher (os já fixados em azul),
+        e o nó ou a linha sob o cursor fica realçado — como os vértices e arestas no SOLIDWORKS."""
+        m = self.proj.sap
+        livres = [m.juntas[j] for j in m.juntas if j not in m.restricoes]
+        fixos = [m.juntas[j] for j in m.restricoes if j in m.juntas]
+        tam = max(8, self._fonte() - 2)
+        if livres:
+            pl.add_mesh(pv.PolyData(np.array(livres)), color="#37474f", point_size=tam,
+                        render_points_as_spheres=True, pickable=False, name="pontos_fixacao")
+        if fixos:
+            pl.add_mesh(pv.PolyData(np.array(fixos)), color="#1f4e9c", point_size=tam + 2,
+                        render_points_as_spheres=True, pickable=False, name="pontos_fixados")
+        e = self._pm_sob
+        if e is None:
+            return
+        cor = "#ffab40"
+        if isinstance(e, tuple) and e[1] in m.barras:
+            b = m.barras[e[1]]
+            pts = np.array([m.juntas[b["i"]], m.juntas[b["j"]]])
+            pl.add_mesh(self._linhas(pts, np.array([[0, 1]])), color=cor, line_width=9, pickable=False,
+                        name="sob_cursor")
+            pl.add_mesh(pv.PolyData(pts), color=cor, point_size=tam + 8, render_points_as_spheres=True,
+                        pickable=False, name="sob_cursor_pontas")
+        elif e in m.juntas:
+            pl.add_mesh(pv.PolyData(np.array([m.juntas[e]])), color=cor, point_size=tam + 12,
+                        render_points_as_spheres=True, pickable=False, name="sob_cursor")
 
     def _previa_apoio(self, pl):
         """Acessório de fixação aberto: o símbolo do apoio escolhido em verde nos nós selecionados (muda com o tipo)."""
         from interface.simbolos_apoio import COR_PREVIA
         from interface.simbolos_apoio import desenhar as desenhar_apoios
         m = self.proj.sap
-        nos = [j for j in self.pm.sel if j in m.juntas]
+        nos = [j for j in self.pm.nos_selecionados() if j in m.juntas]
         r = self.pm.restricao()
         if not nos or not any(r):
             return 0
@@ -1515,7 +1544,7 @@ class Janela(QMainWindow):
             return
         if self.pm_ativo and self.proj:
             x, y = obj.GetEventPosition()
-            self.pm.alternar(self.entidade_na_tela(x, y, self.pm.alvo))
+            self.pm.alternar(self.entidade_pm(x, y))
             return
         if self.desenhando and self.proj:
             x, y = obj.GetEventPosition()
@@ -1556,6 +1585,15 @@ class Janela(QMainWindow):
                     return
             except Exception:  # noqa: BLE001 — realce é só visual
                 pass
+        if self.proj and self.pm_ativo and self.pm.modo == "fixacao":   # realça o nó/linha sob o cursor
+            try:
+                e = self.entidade_pm(*obj.GetEventPosition())
+            except Exception:  # noqa: BLE001 — realce é só visual
+                e = None
+            if e != self._pm_sob:
+                self._pm_sob = e
+                self.desenhar()
+            return
         if self.proj and (self.esb.ativo or self.esb.escolhendo):
             try:
                 self.esb.mover(*obj.GetEventPosition())
@@ -1674,6 +1712,7 @@ class Janela(QMainWindow):
 
     def fechar_pm(self, redesenhar=True):
         self.pm_ativo = False
+        self._pm_sob = None
         if hasattr(self, "pilha"):
             self.pilha.setCurrentIndex(0)
         if redesenhar:
@@ -1867,6 +1906,15 @@ class Janela(QMainWindow):
         self.editor.recarregar()
         self._modelo_mudou()
 
+    def entidade_pm(self, x, y):
+        """Entidade do clique no PropertyManager. Fixação: o nó, ou, longe de nó, a linha (barra) inteira —
+        ("barra", f) — como fixar uma aresta no SOLIDWORKS."""
+        e = self.entidade_na_tela(x, y, self.pm.alvo)
+        if e is None and self.pm.modo == "fixacao":
+            f = self.entidade_na_tela(x, y, "barras")
+            e = ("barra", f) if f is not None else None
+        return e
+
     def entidade_na_tela(self, x, y, alvo: str, tol_px: float = 12.0):
         """Nó (alvo "nos") ou barra (alvo "barras") mais perto do clique, em pixels da vista; None se longe."""
         m, ren = self.proj.sap, self.vista.renderer
@@ -1922,6 +1970,8 @@ class Janela(QMainWindow):
         out = {self.barra_sel} if self.barra_sel in m.barras else set()
         if self.pm_ativo and self.pm.alvo != "nos":
             out |= set(self.pm.sel)
+        elif self.pm_ativo and self.pm.modo == "fixacao":                # linhas escolhidas para fixar
+            out |= {e[1] for e in self.pm.sel if isinstance(e, tuple)}
         elif self.destaque and self.destaque[0] == "secao":
             out |= {f for f, b in m.barras.items() if b["secao"] == self.destaque[1]}
         elif self.destaque and self.destaque[0] == "membro":
@@ -1973,9 +2023,13 @@ class Janela(QMainWindow):
         m, s = self.proj.sap, 0.012 * self._tam()
         nos, barras, cor = [], [], "#ff6d00"
         if self.pm_ativo:
-            (nos if self.pm.alvo == "nos" else barras).extend(self.pm.sel)
             if self.pm.modo == "fixacao":
+                self._pontos_fixacao(pl)
+                barras.extend(e[1] for e in self.pm.sel if isinstance(e, tuple))
+                nos.extend(e for e in self.pm.sel if not isinstance(e, tuple))
                 self._previa_apoio(pl)
+            else:
+                (nos if self.pm.alvo == "nos" else barras).extend(self.pm.sel)
         elif self.destaque:
             cor = "#00b8d4"
             if self.destaque[0] == "secao":
@@ -2005,8 +2059,9 @@ class Janela(QMainWindow):
             pl.add_mesh(pv.PolyData(np.array([m.juntas[j] for j in nos])), color=cor, point_size=16,
                         render_points_as_spheres=True, pickable=False)
         if self.pm_ativo:
-            pl.add_text(f"{self.pm.lb_titulo.text()}: {len(self.pm.sel)} "
-                        f"{'nó(s)' if self.pm.alvo == 'nos' else 'barra(s)'} selecionado(s) — clique na vista para "
+            qtd = (f"{len(self.pm.nos_selecionados())} nó(s)" if self.pm.modo == "fixacao" else
+                   f"{len(self.pm.sel)} {'nó(s)' if self.pm.alvo == 'nos' else 'barra(s)'}")
+            pl.add_text(f"{self.pm.lb_titulo.text()}: {qtd} selecionado(s) — clique na vista para "
                         "pôr/tirar; Enter = OK, Esc = cancelar", position="lower_left", font_size=max(8, self._fonte() - 5),
                         color="#e65100")
 

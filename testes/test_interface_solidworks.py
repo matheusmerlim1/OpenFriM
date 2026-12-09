@@ -419,7 +419,7 @@ def test_fixacao_mostra_previa_do_apoio(j):
     j.pm.cb_apoio.setCurrentText("Rolete Z")                                    # troca o tipo: a prévia muda
     at = j.vista.renderer.actors
     assert at["previa_apoio"].GetMapper().GetInput().GetNumberOfPoints() != n_eng
-    assert "previa_apoio_hachura" not in at
+    assert "previa_apoio_hachura" in at                                         # rolete: chão hachurado + contornos
     z = at["previa_apoio"].GetBounds()
     assert z[5] <= m.juntas[no][2] + 1e-6                                       # todo embaixo do nó
     assert j._pm_ok()
@@ -479,3 +479,45 @@ def test_membro_previa_nao_fica_escondida_pelo_perfil_antigo(j):
             assert not (b[4] > 2600 and b[5] < 3400 and b[1] - b[0] > 3000), k
     j.esb.fechar_membro()
     assert j.esb.barras_em_previa() == set()
+
+
+def test_fixacao_em_linha_e_pontos_realcados(j, monkeypatch):
+    """Pedido (09/dez): fixar a LINHA (como a aresta no SOLIDWORKS), não só o ponto; os pontos aparecem realçados."""
+    m = _portico(j)
+    S.membro_estrutural(m, [0, 1, 2], "W250X32.7")
+    j._modelo_mudou()
+    j.abrir_pm("fixacao")
+    at = j.vista.renderer.actors
+    assert "pontos_fixacao" in at                                              # todos os nós como pontos
+    viga = next(f for f, b in m.barras.items()
+                if abs(m.juntas[b["i"]][2] - 3000) < 1 and abs(m.juntas[b["j"]][2] - 3000) < 1)
+    # clique longe dos nós, em cima da barra → a linha inteira
+    monkeypatch.setattr(j, "entidade_na_tela", lambda x, y, alvo, tol_px=12.0: None if alvo == "nos" else viga)
+    assert j.entidade_pm(10, 10) == ("barra", viga)
+    j.pm.alternar(j.entidade_pm(10, 10))
+    b = m.barras[viga]
+    assert j.pm.nos_selecionados() == [b["i"], b["j"]]
+    assert "Linha (barra" in j.pm.lista.item(0).text()
+    assert viga in j.barras_realcadas()
+    assert "previa_apoio" in j.vista.renderer.actors                           # prévia nas duas pontas
+    j.pm.cb_apoio.setCurrentText("Rótula (fixo)")
+    assert j._pm_ok()
+    from nucleo.modelador import APOIOS
+    assert m.restricoes[b["i"]] == APOIOS["Rótula (fixo)"] == m.restricoes[b["j"]]
+    monkeypatch.undo()
+
+
+def test_fixacao_realca_o_que_esta_sob_o_cursor(j):
+    m = _portico(j)
+    S.membro_estrutural(m, [0, 1, 2], "W250X32.7")
+    j._modelo_mudou()
+    j.abrir_pm("fixacao")
+    no = next(iter(m.juntas))
+    j._pm_sob = no
+    j.desenhar()
+    assert "sob_cursor" in j.vista.renderer.actors
+    j._pm_sob = ("barra", next(iter(m.barras)))
+    j.desenhar()
+    assert {"sob_cursor", "sob_cursor_pontas"} <= set(j.vista.renderer.actors)
+    j.fechar_pm()
+    assert j._pm_sob is None and "sob_cursor" not in j.vista.renderer.actors

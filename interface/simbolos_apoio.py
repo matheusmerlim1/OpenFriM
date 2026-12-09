@@ -1,14 +1,14 @@
 """Símbolos de apoio na vista 3D, como nos desenhos de estrutura: o "pezinho" embaixo do nó.
 
-- Engaste: chapa de base com hachura embaixo.
-- Rótula (fixo): triângulo (pirâmide) com a ponta no nó, sobre a base hachurada.
-- Rolete Z: triângulo sobre roletes (cilindros) e linha de base.
+- Engaste: bloco curto sobre a chapa de base, com hachura embaixo.
+- Rótula (fixo): triângulo (prisma) com a ponta no nó, sobre a chapa hachurada.
+- Rolete Z: triângulo sobre dois roletes e a linha de chão hachurada.
 - Garfo (U1 U2 U3 R1): triângulo com a forquilha (duas orelhas) que trava a torção.
 - Personalizado: uma seta por translação travada, apontando para o nó, e um anel por rotação travada (como as setas
   do Acessório de fixação do SOLIDWORKS).
 
 O símbolo fica abaixo do nó (−Z, sentido da gravidade). simbolo() devolve (superfícies, linhas) para desenhar com
-pyvista; tamanho s ≈ altura do símbolo.
+pyvista; tamanho s ≈ altura do símbolo. As superfícies saem sombreadas e com as arestas vivas contornadas.
 """
 from __future__ import annotations
 
@@ -19,7 +19,8 @@ from nucleo.modelador import APOIOS
 
 COR_APOIO = "#1f4e9c"
 COR_HACHURA = "#263238"
-COR_PREVIA = "#2e7d32"          # prévia no Acessório de fixação (verde, como no SOLIDWORKS)
+COR_PREVIA = "#43a047"          # prévia no Acessório de fixação (verde, como no SOLIDWORKS)
+COR_PREVIA_LINHA = "#1b5e20"
 
 
 def tipo_apoio(r) -> str:
@@ -40,27 +41,38 @@ def _juntar(malhas):
     return out
 
 
-def _base_hachurada(c, s, larg=1.5):
-    """Chapa de base no plano z = c[2] (topo da chapa) + hachura de traços inclinados embaixo."""
-    L, e = larg * s, 0.12 * s
-    chapa = pv.Cube(center=c - [0, 0, e / 2], x_length=L, y_length=L, z_length=e)
+def _caixa(c, lx, ly, lz):
+    return pv.Box(bounds=(c[0] - lx / 2, c[0] + lx / 2, c[1] - ly / 2, c[1] + ly / 2, c[2] - lz / 2, c[2] + lz / 2))
+
+
+def _prisma(p, s, larg=0.9, prof=0.45):
+    """Triângulo de altura s com a ponta no nó, extrudado em Y (lê-se como o triângulo dos desenhos)."""
+    x, y, z = p
+    pts = []
+    for dy in (-prof * s / 2, prof * s / 2):
+        pts += [(x, y + dy, z), (x - larg * s / 2, y + dy, z - s), (x + larg * s / 2, y + dy, z - s)]
+    faces = [3, 0, 1, 2, 3, 3, 5, 4, 4, 0, 3, 4, 1, 4, 1, 4, 5, 2, 4, 2, 5, 3, 0]
+    return pv.PolyData(np.array(pts, float), faces=np.array(faces)).triangulate()
+
+
+def _chao(c, s, larg=1.3, prof=0.75, chapa=True):
+    """Chapa fina (topo em z = c[2]) e hachura: traços inclinados sob as bordas."""
+    L, P, e = larg * s, prof * s, 0.07 * s
+    sup = _caixa(c - [0, 0, e / 2], L, P, e) if chapa else None
     segs = []
-    n = 6
-    for k in range(n + 1):
-        x = -L / 2 + L * k / n
-        for y in (-L / 2, L / 2):                            # hachura nas duas faces visíveis (frente e trás)
-            a = c + [x, y, -e]
-            segs += [a, a + [-0.25 * s, 0, -0.25 * s]]
-        for x2 in (-L / 2, L / 2):
-            a = c + [x2, -L / 2 + L * k / n, -e]
-            segs += [a, a + [0, -0.25 * s, -0.25 * s]]
-    return chapa, pv.line_segments_from_points(np.array(segs, float))
-
-
-def _piramide(p, s):
-    """Pirâmide de base quadrada com a ponta no nó e altura s."""
-    return pv.Cone(center=p - [0, 0, s / 2], direction=(0, 0, 1), height=s, radius=0.55 * s, resolution=4,
-                   capping=True)
+    z0 = c[2] - (e if chapa else 0.0)
+    dz = -0.2 * s
+    for k in range(8):                                       # traços sob as quatro bordas (a chapa tapa os de trás)
+        x = c[0] - L / 2 + L * k / 7
+        for y in (c[1] - P / 2, c[1] + P / 2):
+            a = np.array([x, y, z0])
+            segs += [a, a + [-0.15 * s, 0, dz]]
+    for k in range(5):
+        y = c[1] - P / 2 + P * k / 4
+        for x in (c[0] - L / 2, c[0] + L / 2):
+            a = np.array([x, y, z0])
+            segs += [a, a + [0, -0.12 * s, dz]]
+    return sup, pv.line_segments_from_points(np.array(segs, float))
 
 
 def simbolo(r, p, s):
@@ -70,36 +82,33 @@ def simbolo(r, p, s):
     if tipo == "Livre":
         return None, None
     if tipo == "Engaste":
-        bloco = pv.Cube(center=p - [0, 0, 0.3 * s], x_length=0.7 * s, y_length=0.7 * s, z_length=0.6 * s)
-        chapa2, hach2 = _base_hachurada(p - [0, 0, 0.6 * s], s, larg=1.5)
-        return _juntar([bloco, chapa2]), hach2
+        bloco = _caixa(p - [0, 0, 0.3 * s], 0.55 * s, 0.45 * s, 0.6 * s)
+        chapa, hach = _chao(p - [0, 0, 0.6 * s], s)
+        return _juntar([bloco, chapa]), hach
     if tipo in ("Rótula (fixo)", "Garfo (U1 U2 U3 R1)"):
-        sup = [_piramide(p, s)]
-        chapa, hach = _base_hachurada(p - [0, 0, s], s)
+        sup = [_prisma(p, s)]
+        chapa, hach = _chao(p - [0, 0, s], s)
         sup.append(chapa)
         if tipo.startswith("Garfo"):                         # forquilha: duas orelhas dos lados do nó
-            for y in (-0.35 * s, 0.35 * s):
-                sup.append(pv.Cube(center=p + [0, y, 0.1 * s], x_length=0.5 * s, y_length=0.08 * s,
-                                   z_length=0.7 * s))
+            for y in (-0.3 * s, 0.3 * s):
+                sup.append(_caixa(p + [0, y, 0.05 * s], 0.35 * s, 0.06 * s, 0.6 * s))
         return _juntar(sup), hach
     if tipo == "Rolete Z":
-        h = 0.75 * s
-        sup = [_piramide(p, h)]
-        rr = 0.12 * s
-        for x in (-0.35 * s, 0.0, 0.35 * s):
-            sup.append(pv.Cylinder(center=p + [x, 0, -h - rr], direction=(0, 1, 0), radius=rr, height=1.1 * s,
-                                   resolution=16))
-        base = pv.Cube(center=p - [0, 0, h + 2 * rr + 0.03 * s], x_length=1.5 * s, y_length=1.5 * s,
-                       z_length=0.06 * s)
-        sup.append(base)
-        return _juntar(sup), None
+        h, rr = 0.72 * s, 0.13 * s
+        sup = [_prisma(p, h, larg=0.9 * s / h if h else 0.9)]
+        for x in (-0.22 * s, 0.22 * s):
+            sup.append(pv.Cylinder(center=p + [x, 0, -h - rr], direction=(0, 1, 0), radius=rr, height=0.45 * s,
+                                   resolution=24))
+        chapa, hach = _chao(p - [0, 0, h + 2 * rr], s)
+        sup.append(chapa)
+        return _juntar(sup), hach
     # personalizado: setas para o nó nas translações travadas, anéis nas rotações
     sup = []
     for k, eixo in enumerate(np.eye(3)):
         if r[k]:
-            sup.append(pv.Cone(center=p - eixo * 0.45 * s, direction=eixo, height=0.5 * s, radius=0.16 * s,
-                               resolution=16))
-            sup.append(pv.Cylinder(center=p - eixo * 0.95 * s, direction=eixo, radius=0.05 * s, height=0.5 * s,
+            sup.append(pv.Cone(center=p - eixo * 0.2 * s, direction=eixo, height=0.4 * s, radius=0.14 * s,
+                               resolution=20))
+            sup.append(pv.Cylinder(center=p - eixo * 0.65 * s, direction=eixo, radius=0.045 * s, height=0.5 * s,
                                    resolution=12))
         if r[3 + k]:
             sup.append(pv.Disc(center=p - eixo * 0.25 * s, inner=0.28 * s, outer=0.36 * s, normal=eixo, c_res=32))
@@ -107,7 +116,8 @@ def simbolo(r, p, s):
 
 
 def desenhar(pl, apoios, s, cor=COR_APOIO, hachura=COR_HACHURA, nome=None, opacidade=1.0):
-    """apoios = [(r, p)] → atores (superfícies juntas e linhas da hachura). Devolve quantos símbolos desenhou."""
+    """apoios = [(r, p)] → atores (superfícies sombreadas + arestas contornadas, e a hachura). Devolve quantos
+    símbolos desenhou."""
     sups, lins = [], []
     for r, p in apoios:
         a, b = simbolo(r, p, s)
@@ -115,7 +125,14 @@ def desenhar(pl, apoios, s, cor=COR_APOIO, hachura=COR_HACHURA, nome=None, opaci
         lins.append(b)
     sup, lin = _juntar(sups), _juntar(lins)
     if sup is not None:
-        pl.add_mesh(sup, color=cor, opacity=opacidade, smooth_shading=False, pickable=False, name=nome)
+        sol = sup.compute_normals(split_vertices=True, feature_angle=30.0, auto_orient_normals=False,
+                                  consistent_normals=False)
+        pl.add_mesh(sol, color=cor, opacity=opacidade, smooth_shading=True, ambient=0.3, diffuse=0.7,
+                    specular=0.15, pickable=False, name=nome)
+        ed = sup.extract_feature_edges(feature_angle=30.0, boundary_edges=True, non_manifold_edges=False,
+                                       manifold_edges=False)
+        if ed.n_points:
+            lin = _juntar([lin, ed])
     if lin is not None:
-        pl.add_mesh(lin, color=hachura, line_width=1.5, pickable=False, name=(nome + "_hachura") if nome else None)
+        pl.add_mesh(lin, color=hachura, line_width=1.6, pickable=False, name=(nome + "_hachura") if nome else None)
     return sum(a is not None for a in sups)
