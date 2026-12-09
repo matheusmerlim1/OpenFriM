@@ -328,3 +328,22 @@ def test_perfil_3d_com_arestas_e_selecao_em_contraste(j, tmp_path):
     cor = at["perfil_sel"].GetProperty().GetColor()
     assert np.allclose(cor, pv.Color(COR_SEL_SOLIDO).float_rgb, atol=0.01)
     assert at["perfil_0"].GetProperty().GetOpacity() == pytest.approx(j.OPACO_NAO_SEL)
+
+
+def test_membro_estrutural_com_material_escolhido(j):
+    """Pedido (09/dez): opção de escolher o material do perfil no Membro estrutural."""
+    m = _portico(j)
+    j.esb.abrir_membro("W250X32.7")
+    pmb = j.esb.pmb
+    mats = [pmb.cb_material.itemData(i) for i in range(pmb.cb_material.count())]
+    assert {"A36", "A572Gr50", "A992Fy50"} <= set(mats) and pmb.material() == "A36"
+    assert "Fy 345 MPa" in pmb.cb_material.itemText(mats.index("A572Gr50"))
+    pmb.cb_material.setCurrentIndex(mats.index("A572Gr50"))
+    j.esb._membro_sel([0, 1, 2])
+    r = j.esb.aplicar_membro()
+    assert r["secao"] == "W250X32.7" and m.secoes["W250X32.7"]["Material"] == "A572Gr50"
+    assert {b["secao"] for b in m.barras.values()} == {"W250X32.7"}
+    # reabrindo com o perfil do modelo, o material dele aparece
+    j.esb.abrir_membro("W250X32.7")
+    assert j.esb.pmb.material() == "A572Gr50"
+    j.esb.fechar_membro()

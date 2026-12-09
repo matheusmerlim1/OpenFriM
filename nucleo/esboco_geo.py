@@ -682,14 +682,11 @@ def segmentos_arco_membro(o, passo_graus: float = 10.0) -> list[tuple[np.ndarray
 
 
 def membro_arcos(m, indices: list[int], perfil: str, passo_graus: float = 10.0, cardinal: int | None = None,
-                 ang: float | None = None) -> list[int]:
+                 ang: float | None = None, material: str | None = None) -> list[int]:
     """Arcos/círculos do esboço → barras retas (segmentos de no máximo passo_graus) com o perfil."""
-    from .modelador import catalogo, importar_linhas, secao_catalogo
+    from .modelador import importar_linhas, secao_para
     e = esboco_do_modelo(m)
-    if perfil not in m.secoes:
-        if perfil not in catalogo():
-            raise ValueError(f"perfil '{perfil}' não existe no modelo nem no catálogo")
-        m.secoes[perfil] = secao_catalogo(perfil, "A36" if "A36" in m.materiais else next(iter(m.materiais)))
+    perfil = secao_para(m, perfil, material)
     segs = []
     for k in indices:
         o = e["arcos"][k]

@@ -749,6 +749,12 @@ class PainelMembro(QWidget):
         f.addRow("Norma", self.cb_norma)
         f.addRow("Tipo", self.cb_tipo)
         f.addRow("Tamanho", self.cb_perfil)
+        self.cb_material = QComboBox()                         # aço do perfil (a seção leva o material, como no SAP)
+        self.cb_material.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.cb_material.setMinimumContentsLength(8)
+        self.cb_material.setToolTip("Material do perfil. O mesmo perfil em outro material vira a seção "
+                                    "<perfil>-<material>.")
+        f.addRow("Material", self.cb_material)
         self.lb_perfil = QLabel()
         self.lb_perfil.setWordWrap(True)
         self.lb_perfil.setStyleSheet("color: #9aa5ad; font-size: 8pt;")
@@ -795,9 +801,28 @@ class PainelMembro(QWidget):
 
 
     # ---- perfil em grupos --------------------------------------------------------------------------------------
+    def carregar_materiais(self, m, atual: str | None = None):
+        """Materiais do modelo + os da lista padrão (A36, A572 Gr 50, A992, A53 Gr B, A500 Gr B), com o Fy."""
+        from nucleo.modelador import MATERIAIS_PADRAO, material_padrao
+        atual = atual or self.material() or material_padrao(m)
+        nomes = list(m.materiais) + [k for k in MATERIAIS_PADRAO if k not in m.materiais]
+        self.cb_material.blockSignals(True)
+        self.cb_material.clear()
+        for n in nomes:
+            d = m.materiais.get(n) or MATERIAIS_PADRAO.get(n, {})
+            fy = d.get("Fy")
+            self.cb_material.addItem(f"{n}  (Fy {fy:g} MPa)" if fy else n, n)
+        k = self.cb_material.findData(atual)
+        self.cb_material.setCurrentIndex(max(k, 0))
+        self.cb_material.blockSignals(False)
+
+    def material(self) -> str | None:
+        return self.cb_material.currentData() if hasattr(self, "cb_material") else None
+
     def carregar_perfis(self, m, atual: str = ""):
         self.grupos = grupos_perfis(m)
         self._sec_modelo = dict(m.secoes)
+        self.carregar_materiais(m, (m.secoes.get(atual) or {}).get("Material"))
         self.cb_norma.blockSignals(True)
         self.cb_norma.clear()
         self.cb_norma.addItems(list(self.grupos))
@@ -842,6 +867,10 @@ class PainelMembro(QWidget):
         from nucleo.modelador import catalogo
         c = catalogo().get(nome)
         sec = getattr(self, "_sec_modelo", {}).get(nome)
+        if sec is not None and hasattr(self, "cb_material"):     # seção do modelo: mostra o material dela
+            k = self.cb_material.findData(sec.get("Material"))
+            if k >= 0:
+                self.cb_material.setCurrentIndex(k)
         if sec is None and c:
             from nucleo.modelador import secao_catalogo
             try:
@@ -2261,15 +2290,17 @@ class ControleEsboco(QObject):
         self.marco()
         try:
             card, ang = self.pmb.seletor.cardinal, self.pmb.sp_ang.value()
-            r = S.membro_estrutural(self.m, self.sel, perfil, cardinal=card, ang=ang) if self.sel else                 {"novas": [], "trocadas": []}
+            mat = self.pmb.material()
+            r = S.membro_estrutural(self.m, self.sel, perfil, cardinal=card, ang=ang, material=mat) if self.sel                 else {"novas": [], "trocadas": []}
             if arcos:
-                r["novas"] = list(r["novas"]) + list(G.membro_arcos(self.m, arcos, perfil, cardinal=card, ang=ang))
+                r["novas"] = list(r["novas"]) + list(G.membro_arcos(self.m, arcos, perfil, cardinal=card, ang=ang,
+                                                                     material=mat))
         except ValueError as e:
             self.historico.pop()
             QMessageBox.warning(self.j, "Membro estrutural", str(e))
             return None
         self.sel_ext = []
-        self.j.log(f"Membro estrutural {perfil}: {len(self.sel)} linha(s) → {len(r['novas'])} barra(s) nova(s), "
+        self.j.log(f"Membro estrutural {r.get('secao', perfil)} ({self.pmb.material()}): {len(self.sel)} linha(s) → {len(r['novas'])} barra(s) nova(s), "
                    f"{len(r['trocadas'])} trocada(s) de perfil.")
         self.fechar_membro(redesenhar=False)
         self.j.editor.recarregar()

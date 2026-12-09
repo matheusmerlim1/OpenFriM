@@ -1399,7 +1399,7 @@ class Janela(QMainWindow):
             if hasattr(self, "_tamanhos_docks"):
                 self._tamanhos_docks()
                 from PySide6.QtCore import QTimer
-                QTimer.singleShot(0, self._tamanhos_docks)        # de novo depois que o layout refaz os painéis
+                QTimer.singleShot(0, self, self._tamanhos_docks)  # (preso à janela) de novo depois que o layout refaz os painéis
         if hasattr(self, "ac_direita"):
             self.ac_direita.blockSignals(True)
             self.ac_direita.setChecked(not sim)

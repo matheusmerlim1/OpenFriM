@@ -338,16 +338,14 @@ def barras_das_linhas(m, indices: list[int], tol: float = 1.0) -> list[int]:
 
 
 def membro_estrutural(m, indices: list[int], perfil: str, tol: float = 1.0, cardinal: int | None = None,
-                      ang: float | None = None) -> dict:
+                      ang: float | None = None, material: str | None = None) -> dict:
     """Linhas do esboço → barras com o perfil (ligando nas pontas/meios como a importação IGES). Linha que já era
     membro troca o perfil das barras dela. cardinal (ponto de inserção do SAP2000, 1–11) e ang (rotação do perfil em
     torno do eixo, graus) valem para as barras novas e as trocadas — como "Localizar perfil" e "Ângulo de rotação"
-    do SOLIDWORKS. Devolve {"novas": [...], "trocadas": [...]}."""
-    from .modelador import catalogo, importar_linhas, secao_catalogo
-    if perfil not in m.secoes:
-        if perfil not in catalogo():
-            raise ValueError(f"perfil '{perfil}' não existe no modelo nem no catálogo")
-        m.secoes[perfil] = secao_catalogo(perfil, "A36" if "A36" in m.materiais else next(iter(m.materiais)))
+    do SOLIDWORKS. material: aço do perfil (None = o da seção existente ou A36). Devolve {"novas", "trocadas",
+    "secao"}."""
+    from .modelador import importar_linhas, secao_para
+    perfil = secao_para(m, perfil, material)                   # seção = perfil + material (cria se preciso)
     ls = esboco_do_modelo(m)["linhas"]
     novas_l, trocadas = [], []
     for k in indices:
@@ -366,7 +364,7 @@ def membro_estrutural(m, indices: list[int], perfil: str, tol: float = 1.0, card
         ln["perfil"] = perfil
     novas = importar_linhas(m, [(ls[k]["a"], ls[k]["b"]) for k in novas_l], perfil, tol=tol) if novas_l else []
     alinhar_barras(m, list(novas) + trocadas, cardinal, ang)
-    return {"novas": novas, "trocadas": trocadas}
+    return {"novas": novas, "trocadas": trocadas, "secao": perfil}
 
 
 def alinhar_barras(m, barras, cardinal: int | None = None, ang: float | None = None):

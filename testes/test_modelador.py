@@ -155,3 +155,20 @@ def test_trecho_arredondado_passa_da_ponta():
     assert m.padroes["DEAD"].barras[-1].trechos[0][:2] == (0.0, pytest.approx(1000.004))
     with pytest.raises(ValueError):
         M.carga_distribuida(m, "DEAD", f, "Gravity", 1.0, a=0, b=1002)
+
+
+def test_secao_para_cria_perfil_no_material_pedido():
+    """Pedido (09/dez): escolher o material do perfil. Seção = perfil + material (como no SAP2000)."""
+    from nucleo import modelador as M
+    m = M.novo_modelo()
+    assert M.secao_para(m, "W250X32.7") == "W250X32.7" and m.secoes["W250X32.7"]["Material"] == "A36"
+    assert M.secao_para(m, "W250X32.7", "A36") == "W250X32.7"                    # já existe: reaproveita
+    n = M.secao_para(m, "W250X32.7", "A572Gr50")                                # mesmo perfil, outro aço
+    assert n == "W250X32.7-A572Gr50" and m.secoes[n]["Material"] == "A572Gr50"
+    assert m.materiais["A572Gr50"]["Fy"] == 345.0                               # material entrou no modelo
+    assert m.secoes[n]["I33"] == m.secoes["W250X32.7"]["I33"]
+    assert M.secao_para(m, "W150X29.8", "A992Fy50") == "W150X29.8"               # perfil novo já no aço pedido
+    with pytest.raises(ValueError):
+        M.secao_para(m, "W250X32.7", "AçoInventado")
+    with pytest.raises(ValueError):
+        M.secao_para(m, "NAOEXISTE", "A36")

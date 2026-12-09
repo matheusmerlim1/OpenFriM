@@ -351,6 +351,44 @@ def secao_parametrica(nome: str, forma: str, material: str, d: float, bf: float 
     return s
 
 
+def material_padrao(m) -> str:
+    return "A36" if "A36" in m.materiais else next(iter(m.materiais), "A36")
+
+
+def garantir_material(m, material: str) -> str:
+    """Põe no modelo um material da lista padrão (A36, A572Gr50…) se ainda não existir."""
+    if material not in m.materiais:
+        if material not in MATERIAIS_PADRAO:
+            raise ValueError(f"material '{material}' não existe no modelo nem na lista padrão")
+        m.materiais[material] = dict(MATERIAIS_PADRAO[material])
+    return material
+
+
+def secao_para(m, perfil: str, material: str | None = None) -> str:
+    """Nome da seção do perfil no material pedido (cria se preciso). Seção é perfil + material (como no SAP2000):
+    o mesmo perfil em outro material vira a seção "<perfil>-<material>". material None = a do modelo/A36."""
+    if material is None:
+        if perfil in m.secoes:
+            return perfil
+        material = material_padrao(m)
+    garantir_material(m, material)
+    base = m.secoes.get(perfil)
+    if base is not None and base.get("Material") == material:
+        return perfil
+    if base is None and perfil not in catalogo():
+        raise ValueError(f"perfil '{perfil}' não existe no modelo nem no catálogo")
+    nome = perfil if base is None else f"{perfil}-{material}"
+    if nome not in m.secoes:
+        if perfil in catalogo():
+            m.secoes[nome] = secao_catalogo(perfil, material)
+            m.secoes[nome]["SectionName"] = nome
+        else:
+            m.secoes[nome] = dict(base, SectionName=nome, Material=material)
+    elif m.secoes[nome].get("Material") != material:
+        raise ValueError(f"já existe a seção '{nome}' com outro material")
+    return nome
+
+
 def secao_catalogo(perfil: str, material: str) -> dict:
     """Seção com as propriedades tabeladas pela AISC (com raios de concordância)."""
     p = catalogo()[perfil]
