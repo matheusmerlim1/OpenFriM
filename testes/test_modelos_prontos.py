@@ -13,12 +13,14 @@ from nucleo.modelador import validar
 def test_cada_modelo_pronto_roda_e_equilibra(j, chave):
     j.novo(chave)
     m = j.proj.sap
-    assert not validar(m) and m.barras and m.restricoes and "COMB1" in m.combos
-    rod, = analisar(j, ["COMB1"])
-    R = j.proj.reacoes(rod)
-    F = resultantes_padrao(m, "DEAD") + (resultantes_padrao(m, "LIVE") if "LIVE" in m.padroes else 0)
-    assert sum(r["F3"] for r in R) == pytest.approx(-F[2], rel=1e-6)
-    assert sum(r["F1"] for r in R) == pytest.approx(-F[0], abs=1e-6)
+    assert not validar(m) and m.barras and m.restricoes and m.combos
+    from nucleo.conversor_sap import expandir
+    for c in m.combos:
+        rod, = analisar(j, [c])
+        R = j.proj.reacoes(rod)
+        F = sum(f * resultantes_padrao(m, p) for p, f in expandir(m, c))
+        for k, g in enumerate(("F1", "F2", "F3")):
+            assert sum(r[g] for r in R) == pytest.approx(-F[k], rel=1e-6, abs=1e-6), (c, g)
     assert j.modificado                                               # ainda não foi salvo
 
 
@@ -82,14 +84,14 @@ def test_escada_degraus_e_cargas():
     """3,0 m com espelho máx. 0,19 → 16 degraus (espelho 0,1875 m); piso = 4,2/16. LIVE = q × largura × (projeção −
     meio piso no chão + patamar); guarda-corpo como peso nas longarinas, sem barra própria."""
     m = MP.gerar("escada", {"altura": 3.0, "projecao": 4.2, "espelho_max": 0.19, "largura": 0.9, "patamar": 0,
-                            "q": 3.0, "piso": 0, "guarda_corpo": 0})
+                            "norma": MP.MANUAL, "q": 3.0, "piso": 0, "guarda_corpo": 0})
     degraus = [b for b in m.barras.values() if b["secao"] == "C100X6.7"]
     assert len(degraus) == 16
     zs = sorted({round(m.juntas[b["i"]][2], 3) for b in degraus})
     assert np.diff(zs) == pytest.approx(187.5) and max(zs) == pytest.approx(3000)
     piso = 4200 / 16
     assert resultantes_padrao(m, "LIVE")[2] == pytest.approx(-3.0 * 0.9 * (4200 - piso / 2) / 1e3)
-    com = MP.gerar("escada", {"patamar": 1.2, "q": 3.0, "piso": 0, "guarda_corpo": 0.3})
+    com = MP.gerar("escada", {"patamar": 1.2, "norma": MP.MANUAL, "q": 3.0, "piso": 0, "guarda_corpo": 0.3})
     assert resultantes_padrao(com, "LIVE")[2] - resultantes_padrao(m, "LIVE")[2] == pytest.approx(-3 * 0.9 * 1.2, rel=1e-6)
     longs = [f for f, b in com.barras.items() if b["secao"] == "C200X17.1"]
     gc = sum(c.trechos[0][1] - c.trechos[0][0] for c in com.padroes["DEAD"].barras) / 1e3
@@ -98,12 +100,14 @@ def test_escada_degraus_e_cargas():
 
 def test_plataforma_secundarias_e_area():
     m = MP.gerar("plataforma", {"comprimento": 6, "largura": 4, "vaos_x": 2, "vaos_y": 1, "espacamento": 1.0,
-                                "q": 5.0, "piso": 0.5, "guarda_corpo": 0, "contraventamento": False})
+                                "norma": MP.MANUAL, "q": 5.0, "piso": 0.5, "guarda_corpo": 0,
+                                "contraventamento": False})
     sec = [b for b in m.barras.values() if b["secao"] == "W150X13"]
     assert len(sec) == 4 and all(b["rel_i"] and b["rel_j"] for b in sec)   # 3 m por vão em vigas a 1 m: 2 por vão
     assert resultantes_padrao(m, "LIVE")[2] == pytest.approx(-5.0 * 24)
     pp = MP.gerar("plataforma", {"comprimento": 6, "largura": 4, "vaos_x": 2, "vaos_y": 1, "espacamento": 1.0,
-                                 "q": 5.0, "piso": 0.0, "guarda_corpo": 0, "contraventamento": False})
+                                 "norma": MP.MANUAL, "q": 5.0, "piso": 0.0, "guarda_corpo": 0,
+                                 "contraventamento": False})
     assert resultantes_padrao(m, "DEAD")[2] - resultantes_padrao(pp, "DEAD")[2] == pytest.approx(-0.5 * 24)
     assert len(m.restricoes) == 6
 
@@ -117,3 +121,69 @@ def test_perfis_padrao_estao_no_catalogo_proprio():
         for p in x.params:
             if p.tipo == "perfil":
                 assert p.padrao in c, (x.chave, p.padrao)
+
+
+def test_sobrecarga_pela_norma_da_nome_ao_padrao():
+    """Pedido de 09/dez: modelos prontos já com a carga da norma, e o padrão de carga com o nome da norma."""
+    g = MP.gerar("galpao", {"vao": 15, "altura": 6, "flecha_cobertura": 1.5, "porticos": 5, "espacamento": 6})
+    assert "SC_NBR8800-B5.1" in g.padroes and g.combos["COMB1"]["casos"] == [("DEAD", 1.0), ("SC_NBR8800-B5.1", 1.0)]
+    assert resultantes_padrao(g, "SC_NBR8800-B5.1")[2] == pytest.approx(-0.25 * 15 * 24)   # projeção horizontal
+    p = MP.gerar("plataforma", {"norma": "DNV-OS-C101 (Tab.1 g) praça de máquinas — 0,8 t/m² + 0,8 t",
+                                "comprimento": 6, "largura": 4})
+    assert resultantes_padrao(p, "SC_DNV-C101-g")[2] == pytest.approx(-0.8 * 9.80665 * 24)
+    assert resultantes_padrao(p, "PC_DNV-C101-g")[2] == pytest.approx(-0.8 * 9.80665)
+    assert set(p.combos) == {"COMB1", "COMB2"}
+    e = MP.gerar("escada")
+    assert {"SC_ISO14122-3", "PC_ISO14122-3"} <= set(e.padroes)
+    assert resultantes_padrao(e, "PC_ISO14122-3")[2] == pytest.approx(-1.5)
+    man = MP.gerar("passarela", {"norma": MP.MANUAL, "q": 3.0})
+    assert "LIVE" in man.padroes and not any(k.startswith("SC_") for k in man.padroes)
+
+
+def test_escada_marinheiro():
+    m = MP.gerar("marinheiro", {"altura": 6.0, "passo": 0.3, "largura": 0.45, "suportes": 2.0})
+    redondos = [b for b in m.barras.values() if b["secao"].startswith("RD")]
+    assert len(redondos) == 20                                          # 0,3 a 6,0 m
+    assert m.secoes["BC64X12.5"]["Area"] == pytest.approx(64 * 12.5)
+    assert m.secoes["RD22"]["Area"] == pytest.approx(np.pi * 22 ** 2 / 4)
+    assert resultantes_padrao(m, "PC_ABS-ERGO")[2] == pytest.approx(-90 * 9.80665 / 1e3)
+    paredes = [j_ for j_, r in m.restricoes.items() if all(r)]
+    assert len(paredes) == 2 * 3                                        # suportes a 2, 4 e 6 m, nos 2 montantes
+
+
+def test_passarela_apoiada_na_estrutura_ou_em_pilares():
+    a = MP.gerar("passarela", {"vaos": 2, "vao": 6, "largura": 1.2, "altura": 0, "espacamento": 1})
+    assert len(a.restricoes) == 6 and sum(r[0] for r in a.restricoes.values()) == 2   # só um par fixo em X
+    assert resultantes_padrao(a, "SC_ISO14122-2")[2] == pytest.approx(-2.0 * 12 * 1.2)
+    b = MP.gerar("passarela", {"vaos": 2, "altura": 3})
+    assert len([x for x in b.barras.values() if x["secao"] == "W150X22.5"]) == 6
+
+
+def test_pipe_rack_cargas_da_n2891():
+    """Categoria II (pl = 3,0·a), a = b = 6 m, 5 pórticos × 2 níveis, 8 tubos (fs = 0,5): pl = 18 kN/m,
+    Pc = 0,20·pl·b = 21,6 kN, Rv = 0,2·pl·b = 21,6 kN; atrito ph = fs·0,3·pl, Ph = 0,3·Pc, Fh = fs·0,3·pl·b + 0,3·Pc,
+    Rh = 0,3·Rv."""
+    m = MP.gerar("piperack", {"porticos": 5, "a": 6, "b": 6, "niveis": 2, "ntubos": 8,
+                              "categoria": "II — 5 a 7,5 pol (pl = 3,0·a)"})
+    pl, Pc, Rv, fs = 18.0, 21.6, 21.6, 0.5
+    assert MP.fs_n2891(3) == 1.0 and MP.fs_n2891(4) == 0.75 and MP.fs_n2891(8) == 0.5
+    assert resultantes_padrao(m, "PO_N-2891")[2] == pytest.approx(-(10 * (pl * 6 + Pc) + 16 * Rv))
+    Fx, Fy, _ = resultantes_padrao(m, "PAH_N-2891")
+    assert Fx == pytest.approx(10 * (fs * 0.3 * pl * 6 + 0.3 * Pc) + 16 * 0.3 * Rv)
+    assert Fy == pytest.approx(10 * (fs * 0.3 * pl * 6 + 0.3 * Pc))
+    assert m.combos["N2891_1"]["casos"] == [("DEAD", 1.4), ("PO_N-2891", 1.4), ("PAH_N-2891", 1.4)]
+    long_ = [b for b in m.barras.values() if b["secao"] == "W200X26.6"]
+    assert len(long_) == 16 and all(b["rel_i"] for b in long_)          # rotuladas: o contraventamento trava
+
+
+def test_verificacao_pula_secao_sem_norma(j):
+    """Regressão (09/dez): barra chata (Shape Rectangular) quebrava a verificação (ZeroDivisionError em
+    flexao_fraca). Seções fora de I/U/tubo são analisadas mas não verificadas (o aviso da leitura já dizia isso)."""
+    j.novo("marinheiro")
+    r = j.proj.verificar_aisc("1a", True, "interno")
+    secoes = {x["secao"] for x in r.values()}
+    assert "RD22" in secoes and not any(s.startswith("BC") for s in secoes)
+    assert all(np.isfinite(x["razao"]) for x in r.values())
+    j.novo("piperack")
+    r = j.proj.verificar_aisc("1a", True, "interno")
+    assert set(r) == set(j.proj.sap.barras) and max(x["razao"] for x in r.values()) > 0

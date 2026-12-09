@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 
 from . import opensees as O
-from .conversor_sap import ler_sap, montar_mastan
+from .conversor_sap import FORMAS_VERIFICADAS, ler_sap, montar_mastan
 from .modelo import Modelo, Resultados
 from .normas import NORMAS, metodo_do_modelo, norma_do_modelo, opcoes_do_modelo
 from .normas.aisc360_16 import Secao
@@ -266,6 +266,8 @@ class Projeto:
             if not por_barra[f]:
                 continue
             s = self.sap.secoes[b["secao"]]
+            if str(s.get("Shape", "")) not in FORMAS_VERIFICADAS:     # analisada, mas sem verificação (aviso na leitura)
+                continue
             mat = self.sap.materiais[s["Material"]]
             L = float(np.linalg.norm(self.sap.juntas[b["j"]] - self.sap.juntas[b["i"]]))
             r = func(Secao.do_sap(s), mat["E"], mat["nu"], mat["Fy"], L, por_barra[f], metodo, **opc)

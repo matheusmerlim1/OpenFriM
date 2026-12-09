@@ -1,6 +1,11 @@
 """Modelos prontos para o "Novo" (como o New Model do SAP2000): o usuário escolhe o tipo de estrutura, as dimensões, os
-perfis e os apoios, e o programa gera nós, barras, seções, apoios, padrões de carga (DEAD com peso próprio e LIVE com
-a carga pedida) e uma combinação — pronto para rodar.
+perfis e os apoios, e o programa gera nós, barras, seções, apoios, padrões de carga (DEAD com peso próprio e a
+sobrecarga) e as combinações — pronto para rodar.
+
+Sobrecarga pela norma: escada, escada marinheiro, passarela, plataforma, galpão e pipe rack trazem a carga mínima da
+norma escolhida, e o padrão de carga leva o nome da norma (ex.: SC_ISO14122-2, SC_NBR8800-B5.1, PO_N-2891). Valores e
+itens conferidos no texto das normas (Projeto Uva: ISO 14122-2 4.2.5, ISO 14122-3 4.7.1/4.7.2, ABS Ergonomic
+Notations Sec. 4 2.2.2/3.2, DNV-OS-C101 Ch.2 Sec.2 Tab. 1, NBR 8800 B.5.1, Petrobras N-2891 6.1).
 
 Unidades: as dimensões entram em metros (como se digita) e as cargas em kN/m ou kN; o modelo fica em N e mm.
 Eixo Z para cima; estruturas planas ficam no plano XZ.
@@ -11,7 +16,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from .conversor_sap import Padrao
+from .conversor_sap import DIRECOES, CargaPonto, Padrao
 from .modelador import (APOIOS, adicionar_barra, adicionar_no, carga_distribuida, carga_nodal, catalogo,
                         definir_apoio, definir_combinacao, definir_rotulas, novo_modelo, secao_para)
 
@@ -63,6 +68,91 @@ def _carregamento(m, live: bool) -> None:
         definir_combinacao(m, "COMB1", [("DEAD", 1.0), ("LIVE", 1.0)])
     else:
         definir_combinacao(m, "COMB1", [("DEAD", 1.0)])
+
+
+# sobrecargas mínimas por norma: rótulo → (código para o nome do padrão, q em kN/m², carga concentrada em kN | None)
+T_DNV = 9.80665                                                 # 1 t (DNV dá q em t/m² e PU em t)
+MANUAL = "Manual (valor abaixo)"
+NORMAS_PASSARELA = {
+    "ISO 14122-2 (4.2.5) — 2,0 kN/m² + 1,5 kN": ("ISO14122-2", 2.0, 1.5),
+    "ABS Ergonomic Notations (Sec.4 2.2.2) — 2,0 kN/m² + 1,5 kN": ("ABS-ERGO", 2.0, 1.5),
+    "DNV-OS-C101 (Tab.1 d) passarelas — 0,35 t/m² + 0,35 t": ("DNV-C101-d", 0.35 * T_DNV, 0.35 * T_DNV),
+    "DNV-OS-C101 (Tab.1 f) só inspeção — 0,25 t/m² + 0,25 t": ("DNV-C101-f", 0.25 * T_DNV, 0.25 * T_DNV),
+    MANUAL: ("", None, None)}
+NORMAS_PLATAFORMA = dict(list(NORMAS_PASSARELA.items())[:-1] + [
+    ("DNV-OS-C101 (Tab.1 g) praça de máquinas — 0,8 t/m² + 0,8 t", ("DNV-C101-g", 0.8 * T_DNV, 0.8 * T_DNV)),
+    ("DNV-OS-C101 (Tab.1 a) armazenagem/lay down — 1,2 t/m² + 1,8 t", ("DNV-C101-a", 1.2 * T_DNV, 1.8 * T_DNV)),
+    (MANUAL, ("", None, None))])
+NORMAS_ESCADA = {
+    "ISO 14122-3 (4.7.1) — 1,5 kN/m² (pouco tráfego) + 1,5 kN no degrau": ("ISO14122-3", 1.5, 1.5),
+    "ISO 14122-3 (4.7.1) — 5,0 kN/m² (com carga/tráfego intenso) + 1,5 kN": ("ISO14122-3", 5.0, 1.5),
+    "DNV-OS-C101 (Tab.1 d) escadas — 0,35 t/m² + 0,35 t": ("DNV-C101-d", 0.35 * T_DNV, 0.35 * T_DNV),
+    "DNV-OS-C101 (Tab.1 f) só inspeção — 0,25 t/m² + 0,25 t": ("DNV-C101-f", 0.25 * T_DNV, 0.25 * T_DNV),
+    MANUAL: ("", None, None)}
+NORMAS_MARINHEIRO = {
+    "ABS Ergonomic Notations (Sec.4 3.2) — 90 kg concentrados": ("ABS-ERGO", None, 90 * 9.80665 / 1e3),
+    MANUAL: ("", None, None)}
+NORMAS_TELHADO = {
+    "NBR 8800 (Anexo B.5.1) — 0,25 kN/m² em projeção horizontal": ("NBR8800-B5.1", 0.25, None),
+    MANUAL: ("", None, None)}
+CATEGORIAS_N2891 = {"I — φmed < 5 pol (pl = 2,0·a)": 2.0, "II — 5 a 7,5 pol (pl = 3,0·a)": 3.0,
+                    "III — 7,5 a 9 pol (pl = 3,5·a)": 3.5, "IV — 9 a 12 pol (pl = 4,5·a)": 4.5,
+                    "V — 12 a 14 pol (pl = 5,5·a)": 5.5}
+
+
+def fs_n2891(ntubos: int) -> float:
+    """Fator de simultaneidade do atrito (N-2891 Tabela 2): 1 a 3 tubos 1,00; 4 a 7 0,75; mais de 7 0,5."""
+    return 1.0 if ntubos <= 3 else 0.75 if ntubos <= 7 else 0.5
+
+
+def _sobrecarga(m, v, tabela) -> tuple:
+    """Cria os padrões da sobrecarga escolhida e as combinações. Norma: SC_<norma> (área) e PC_<norma> (carga
+    concentrada na posição desfavorável), COMB1 = DEAD + SC e COMB2 = DEAD + PC. Manual: LIVE com o valor digitado.
+    Devolve (padrão de área | None, q kN/m², padrão concentrado | None, P kN)."""
+    m.padroes["DEAD"].tipo = "Dead"
+    cod, q, P = tabela[v["norma"]]
+    if not cod:                                                  # manual
+        q, P = v.get("q", 0.0), v.get("P", 0.0)
+        sc, pc = ("LIVE" if q else None), ("LIVE" if P and not q else ("PC" if P else None))
+    else:
+        sc, pc = (f"SC_{cod}" if q else None), (f"PC_{cod}" if P else None)
+    for nome in {sc, pc} - {None}:
+        m.padroes[nome] = Padrao(nome, 0.0, tipo="Live")
+    if sc:
+        definir_combinacao(m, "COMB1", [("DEAD", 1.0), (sc, 1.0)])
+    if pc and pc != sc:
+        definir_combinacao(m, "COMB2" if sc else "COMB1", [("DEAD", 1.0), (pc, 1.0)])
+    if not m.combos:
+        definir_combinacao(m, "COMB1", [("DEAD", 1.0)])
+    return sc, q or 0.0, pc, P or 0.0
+
+
+def _pontual(m, padrao, f, P_kN, frac=0.5, direcao="Gravity"):
+    """Carga concentrada (kN) na barra f, a uma fração do comprimento a partir do nó I."""
+    b = m.barras[f]
+    L = float(np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]]))
+    m.padroes[padrao].pontos.append(CargaPonto(f, DIRECOES[direcao], frac * L, P_kN * 1e3))
+
+
+def _secao_chapa(m, nome, b, t):
+    """Barra chata b × t (mm) — montante de escada marinheiro (eixo 3 na largura b)."""
+    from .modelador import material_padrao
+    if nome not in m.secoes:
+        A = b * t
+        J = b * t ** 3 / 3 * (1 - 0.63 * t / b)
+        m.secoes[nome] = {"SectionName": nome, "Material": material_padrao(m), "Shape": "Rectangular", "t3": b,
+                          "t2": t, "Area": A, "I33": t * b ** 3 / 12, "I22": b * t ** 3 / 12, "TorsConst": J,
+                          "AS2": 5 / 6 * A, "AS3": 5 / 6 * A, "S33": t * b ** 2 / 6, "S22": b * t ** 2 / 6,
+                          "Z33": t * b ** 2 / 4, "Z22": b * t ** 2 / 4}
+    return nome
+
+
+def _secao_redonda(m, nome, d):
+    """Barra redonda maciça Ø d (mm) — degrau de escada marinheiro."""
+    from .modelador import material_padrao, secao_parametrica
+    if nome not in m.secoes:
+        m.secoes[nome] = secao_parametrica(nome, "Pipe", material_padrao(m), d, tw=d / 2)
+    return nome
 
 
 def _apoio(m, pontos, tipo: str):
@@ -202,10 +292,13 @@ def galpao(v: dict):
             f = _barra(m, (x, k * e, z), (x, (k + 1) * e, z), st)
             definir_rotulas(m, f, ROTULA_I, ROTULA_J)
     _apoio(m, [(x, k * e, 0) for k in range(n) for x in (0, B)], v["apoio"])
-    _carregamento(m, v["q"] > 0)
-    if v["q"] > 0:
+    sc, q, _, _ = _sobrecarga(m, v, NORMAS_TELHADO)
+    if sc and q > 0:
+        cos = (B / 2) / np.hypot(B / 2, hc)                     # carga em projeção horizontal → por metro de viga
         for f in vigas:
-            carga_distribuida(m, "LIVE", f, "Gravity", v["q"])
+            y = _meio(m, f)[1]
+            trib = e / 2 if (abs(y) < 1e-6 or abs(y - (n - 1) * e) < 1e-6) else e
+            carga_distribuida(m, sc, f, "Gravity", q * trib / 1000 * cos)
     return m
 
 
@@ -238,7 +331,7 @@ def escada(v: dict):
     else:
         for y in (0.0, W):
             definir_apoio(m, adicionar_no(m, L, y, H), APOIOS["Rótula (fixo)"])
-    _carregamento(m, v["q"] > 0)
+    sc, q, pc, P = _sobrecarga(m, v, NORMAS_ESCADA)
     trib = {f: piso for f in degraus}
     trib[degraus[-1]] = piso / 2 + Lp / 2                       # último degrau = borda do patamar
     for f in vigas_patamar:
@@ -246,10 +339,12 @@ def escada(v: dict):
     for f, t in trib.items():
         if t <= 0:
             continue
-        if v["q"] > 0:
-            carga_distribuida(m, "LIVE", f, "Gravity", v["q"] * t / 1000)
+        if sc and q > 0:
+            carga_distribuida(m, sc, f, "Gravity", q * t / 1000)
         if v["piso"] > 0:
             carga_distribuida(m, "DEAD", f, "Gravity", v["piso"] * t / 1000)
+    if pc and P > 0:                                            # no meio do degrau do meio do lance
+        _pontual(m, pc, degraus[len(degraus) // 2], P)
     if v["guarda_corpo"] > 0:
         for f in longs:
             carga_distribuida(m, "DEAD", f, "Gravity", v["guarda_corpo"])
@@ -297,12 +392,12 @@ def plataforma(v: dict):
             for f in (_barra(m, (x, yc[0], 0), (x, yc[1], H), sc), _barra(m, (x, yc[1], 0), (x, yc[0], H), sc)):
                 definir_rotulas(m, f, ROTULA_I, ROTULA_J)
     _apoio(m, [(x, y, 0) for x in xc for y in yc], v["apoio"])
-    _carregamento(m, v["q"] > 0)
+    sc, q, pc, P = _sobrecarga(m, v, NORMAS_PLATAFORMA)
     for f, x in vy.items():
         k = xs.index(next(c for c in xs if abs(c - x) < 1e-6))
         t = ((xs[k] - xs[k - 1]) / 2 if k > 0 else 0) + ((xs[k + 1] - xs[k]) / 2 if k < len(xs) - 1 else 0)
-        if v["q"] > 0:
-            carga_distribuida(m, "LIVE", f, "Gravity", v["q"] * t / 1000)
+        if sc and q > 0:
+            carga_distribuida(m, sc, f, "Gravity", q * t / 1000)
         if v["piso"] > 0:
             carga_distribuida(m, "DEAD", f, "Gravity", v["piso"] * t / 1000)
     if v["guarda_corpo"] > 0:
@@ -312,6 +407,151 @@ def plataforma(v: dict):
         for f, x in vy.items():
             if abs(x - xs[0]) < 1e-6 or abs(x - xs[-1]) < 1e-6:
                 carga_distribuida(m, "DEAD", f, "Gravity", v["guarda_corpo"])
+    if pc and P > 0:                                            # meio da viga em Y mais perto do centro
+        f = min(vy, key=lambda f: abs(vy[f] - Cx / 2) + abs(_meio(m, f)[1] - Cy / 2) / 10)
+        _pontual(m, pc, f, P)
+    return m
+
+
+def _meio(m, f):
+    b = m.barras[f]
+    return (m.juntas[b["i"]] + m.juntas[b["j"]]) / 2
+
+
+def escada_marinheiro(v: dict):
+    """Escada marinheiro (vertical) no plano YZ: dois montantes de barra chata, degraus de barra redonda a cada
+    `passo`, suportes horizontais até a parede (engastados nela) a cada `suportes` m; base apoiada no piso (opcional).
+    Gaiola só como peso nos montantes (DEAD). Carga concentrada da norma no meio do degrau a meia altura."""
+    m = novo_modelo()
+    w, H, p = v["largura"] * 1000, v["altura"] * 1000, v["passo"] * 1000
+    d, s_sup = v["afastamento"] * 1000, v["suportes"] * 1000
+    sm = _secao_chapa(m, f"BC{v['chata_b']:g}X{v['chata_t']:g}", v["chata_b"], v["chata_t"])
+    sd = _secao_redonda(m, f"RD{v['redondo']:g}", v["redondo"])
+    zs = sorted({round(k * p, 3) for k in range(1, int(H // p) + 1)})
+    nsup = max(1, int(np.ceil(H / s_sup - 1e-9)))
+    zsup = sorted({round(H * k / nsup, 3) for k in range(1 if v["base_no_piso"] else 0, nsup + 1)} - {0.0}
+                  | ({0.0} if not v["base_no_piso"] else set()))
+    niveis = sorted(set(zs) | set(zsup) | {0.0, H})
+    mont = []
+    for y in (0.0, w):
+        mont += [_barra(m, (0, y, a), (0, y, b), sm) for a, b in zip(niveis[:-1], niveis[1:])]
+    degraus = [_barra(m, (0, 0, z), (0, w, z), sd) for z in zs]
+    sup = _sec(m, v["suporte"])
+    for z in zsup:
+        for y in (0.0, w):
+            _barra(m, (0, y, z), (-d, y, z), sup)
+            definir_apoio(m, adicionar_no(m, -d, y, z), APOIOS["Engaste"])
+    if v["base_no_piso"]:
+        for y in (0.0, w):
+            definir_apoio(m, adicionar_no(m, 0, y, 0), APOIOS["Rótula (fixo)"])
+    sc, q, pc, P = _sobrecarga(m, v, NORMAS_MARINHEIRO)
+    if pc and P > 0:
+        _pontual(m, pc, min(degraus, key=lambda f: abs(_meio(m, f)[2] - H / 2)), P)
+    if v["gaiola"] > 0:
+        for f in mont:
+            carga_distribuida(m, "DEAD", f, "Gravity", v["gaiola"] / 2)        # metade em cada montante
+    return m
+
+
+def passarela(v: dict):
+    """Passarela: duas vigas longitudinais (em X) com transversinas a cada `espacamento`, n vãos; apoiada na
+    estrutura existente (altura 0: rótulas nas pontas de cada vão) ou em pórticos de 2 pilares. Sobrecarga de área
+    nas transversinas pela largura de influência; guarda-corpo e piso só como peso (DEAD)."""
+    m = novo_modelo()
+    sv, st = _sec(m, v["viga"]), _sec(m, v["transversina"])
+    n, L, W, H = int(v["vaos"]), v["vao"] * 1000, v["largura"] * 1000, v["altura"] * 1000
+    k = max(1, int(np.ceil(L / (v["espacamento"] * 1000) - 1e-9)))
+    xs = [L * i / k for i in range(n * k + 1)]
+    longs = []
+    for y in (0.0, W):
+        longs += [_barra(m, (a, y, H), (b, y, H), sv) for a, b in zip(xs[:-1], xs[1:])]
+    trans = {_barra(m, (x, 0, H), (x, W, H), st): x for x in xs}
+    apoios_x = [L * i for i in range(n + 1)]
+    if H > 0:
+        sp = _sec(m, v["pilar"])
+        for x in apoios_x:
+            for y in (0.0, W):
+                _barra(m, (x, y, 0), (x, y, H), sp)
+        _apoio(m, [(x, y, 0) for x in apoios_x for y in (0.0, W)], v["apoio"])
+    else:
+        for i, x in enumerate(apoios_x):
+            for y in (0.0, W):                                  # um apoio fixo, os outros deslizam em X
+                definir_apoio(m, adicionar_no(m, x, y, 0), (i == 0, True, True, False, False, False))
+    sc, q, pc, P = _sobrecarga(m, v, NORMAS_PASSARELA)
+    passo = L / k
+    for f, x in trans.items():
+        t = passo / 2 if (x < 1e-6 or abs(x - xs[-1]) < 1e-6) else passo
+        if sc and q > 0:
+            carga_distribuida(m, sc, f, "Gravity", q * t / 1000)
+        if v["piso"] > 0:
+            carga_distribuida(m, "DEAD", f, "Gravity", v["piso"] * t / 1000)
+    if v["guarda_corpo"] > 0:
+        for f in longs:
+            carga_distribuida(m, "DEAD", f, "Gravity", v["guarda_corpo"])
+    if pc and P > 0:                                            # meio da viga longitudinal no meio do 1º vão
+        for f in longs[:n * k]:
+            x0, x1 = sorted((m.juntas[m.barras[f]["i"]][0], m.juntas[m.barras[f]["j"]][0]))
+            if x0 <= L / 2 <= x1:
+                _pontual(m, pc, f, P, frac=(L / 2 - x0) / (x1 - x0))
+                break
+    return m
+
+
+def pipe_rack(v: dict):
+    """Ponte de tubulação (pipe rack) ao longo de X: pórticos transversais no plano YZ a cada `a`, largura `b`,
+    n níveis de vigas; vigas longitudinais nas linhas de pilares (rotuladas quando há contraventamento longitudinal
+    em X no vão do meio). Cargas mínimas de pré-dimensionamento da Petrobras N-2891 (6.1): PO_N-2891 (operação:
+    pl = k·a nas vigas transversais + Pc = 0,20·pl·b no meio; Rv = 0,2·pl·b no meio das longitudinais) e
+    PAH_N-2891 (atrito: ph = fs·0,3·pl e Ph = 0,3·Pc longitudinais; Fh = fs·0,3·pl·b + 0,3·Pc transversal;
+    Rh = 0,3·Rv). Combinações da Tabela 1 sem vento/ancoragem/teste: 1,4(Pp+Po+Pah) e 1,4(Pp+Po)."""
+    m = novo_modelo()
+    sp, stv, slg = _sec(m, v["pilar"]), _sec(m, v["viga"]), _sec(m, v["longitudinal"])
+    n, a, b = int(v["porticos"]), v["a"] * 1000, v["b"] * 1000
+    zs = [v["h1"] * 1000 + k * v["dh"] * 1000 for k in range(int(v["niveis"]))]
+    xs = [k * a for k in range(n)]
+    for x in xs:
+        for y in (0.0, b):
+            cotas = [0.0] + zs
+            for z0, z1 in zip(cotas[:-1], cotas[1:]):
+                _barra(m, (x, y, z0), (x, y, z1), sp)
+    transv = [_barra(m, (x, 0, z), (x, b, z), stv) for x in xs for z in zs]
+    cv = v["contraventamento"] and n >= 2
+    longit = []
+    for y in (0.0, b):
+        for z in zs:
+            for x0, x1 in zip(xs[:-1], xs[1:]):
+                f = _barra(m, (x0, y, z), (x1, y, z), slg)
+                if cv:
+                    definir_rotulas(m, f, ROTULA_I, ROTULA_J)
+                longit.append(f)
+    if cv:
+        sd = _sec(m, v["diagonal"])
+        k = (n - 1) // 2
+        cotas = [0.0] + zs
+        for y in (0.0, b):
+            for z0, z1 in zip(cotas[:-1], cotas[1:]):
+                for f in (_barra(m, (xs[k], y, z0), (xs[k + 1], y, z1), sd),
+                          _barra(m, (xs[k + 1], y, z0), (xs[k], y, z1), sd)):
+                    definir_rotulas(m, f, ROTULA_I, ROTULA_J)
+    _apoio(m, [(x, y, 0) for x in xs for y in (0.0, b)], v["apoio"])
+    m.padroes["DEAD"].tipo = "Dead"
+    pl = CATEGORIAS_N2891[v["categoria"]] * v["a"]              # kN/m
+    Pc = 0.20 * pl * v["b"]                                     # kN
+    Rv = 0.2 * pl * v["b"]
+    fs = fs_n2891(int(v["ntubos"]))
+    m.padroes["PO_N-2891"] = Padrao("PO_N-2891", 0.0, tipo="Live")
+    m.padroes["PAH_N-2891"] = Padrao("PAH_N-2891", 0.0, tipo="Other")
+    for f in transv:
+        carga_distribuida(m, "PO_N-2891", f, "Gravity", pl)
+        _pontual(m, "PO_N-2891", f, Pc)
+        carga_distribuida(m, "PAH_N-2891", f, "X", fs * 0.30 * pl)
+        _pontual(m, "PAH_N-2891", f, 0.30 * Pc, direcao="X")
+        carga_nodal(m, "PAH_N-2891", m.barras[f]["i"], [0, (fs * 0.3 * pl * v["b"] + 0.3 * Pc) * 1e3, 0, 0, 0, 0])
+    for f in longit:
+        _pontual(m, "PO_N-2891", f, Rv)
+        _pontual(m, "PAH_N-2891", f, 0.30 * Rv, direcao="X")
+    definir_combinacao(m, "N2891_1", [("DEAD", 1.4), ("PO_N-2891", 1.4), ("PAH_N-2891", 1.4)])
+    definir_combinacao(m, "N2891_2", [("DEAD", 1.4), ("PO_N-2891", 1.4)])
     return m
 
 
@@ -363,7 +603,8 @@ MODELOS = [
             _perfil("pilar", "Perfil dos pilares", "W310X38.7"), _perfil("viga", "Perfil das vigas", "W310X32.7"),
             _perfil("terca", "Perfil das terças", "C150X12.2"),
             Param("apoio", "Base dos pilares", "escolha", "Rótula (fixo)", opcoes=TIPOS_APOIO),
-            Param("q", "Carga na cobertura (LIVE)", "float", 3.0, 0, 1e4, unidade="kN/m")], galpao),
+            Param("norma", "Norma da sobrecarga", "escolha", 'NBR 8800 (Anexo B.5.1) — 0,25 kN/m² em projeção horizontal', opcoes=list(NORMAS_TELHADO)),
+            Param("q", "Sobrecarga manual (LIVE)", "float", 0.25, 0, 100, unidade="kN/m²")], galpao),
     Modelo("escada", "Escada", "Escada de um lance: longarinas inclinadas e degraus; nº de degraus pelo espelho "
            "máximo; topo apoiado na estrutura existente ou num patamar com pilares. Guarda-corpo e piso entram só como "
            "peso (DEAD).",
@@ -376,7 +617,8 @@ MODELOS = [
             Param("patamar", "Patamar no topo (0 = apoia na estrutura)", "float", 1.2, 0, 10, unidade="m"),
             _perfil("pilar", "Perfil dos pilares do patamar", "W150X22.5"),
             Param("apoio", "Base dos pilares do patamar", "escolha", "Rótula (fixo)", opcoes=TIPOS_APOIO),
-            Param("q", "Sobrecarga (LIVE)", "float", 3.0, 0, 100, unidade="kN/m²"),
+            Param("norma", "Norma da sobrecarga", "escolha", 'ISO 14122-3 (4.7.1) — 5,0 kN/m² (com carga/tráfego intenso) + 1,5 kN', opcoes=list(NORMAS_ESCADA)),
+            Param("q", "Sobrecarga manual (LIVE)", "float", 3.0, 0, 100, unidade="kN/m²"),
             Param("piso", "Peso dos degraus/grade (DEAD)", "float", 0.4, 0, 20, unidade="kN/m²"),
             Param("guarda_corpo", "Peso do guarda-corpo (DEAD)", "float", 0.3, 0, 10, unidade="kN/m")], escada),
     Modelo("plataforma", "Plataforma elevada", "Plataforma sobre pilares com vigas principais e secundárias; carga de "
@@ -393,9 +635,57 @@ MODELOS = [
             Param("apoio", "Base dos pilares", "escolha", "Rótula (fixo)", opcoes=TIPOS_APOIO),
             Param("contraventamento", "Contraventamento em X (cantos)", "bool", True),
             _perfil("diagonal", "Perfil do contraventamento", "HSS73X4.8"),
-            Param("q", "Sobrecarga (LIVE)", "float", 5.0, 0, 200, unidade="kN/m²"),
+            Param("norma", "Norma da sobrecarga", "escolha", 'ISO 14122-2 (4.2.5) — 2,0 kN/m² + 1,5 kN', opcoes=list(NORMAS_PLATAFORMA)),
+            Param("q", "Sobrecarga manual (LIVE)", "float", 5.0, 0, 200, unidade="kN/m²"),
             Param("piso", "Peso do piso/grade (DEAD)", "float", 0.4, 0, 20, unidade="kN/m²"),
             Param("guarda_corpo", "Peso do guarda-corpo (DEAD)", "float", 0.3, 0, 10, unidade="kN/m")], plataforma),
+    Modelo("marinheiro", "Escada marinheiro", "Escada vertical: montantes de barra chata, degraus de barra redonda, "
+           "suportes até a parede; carga concentrada da norma no degrau a meia altura; gaiola só como peso (DEAD).",
+           [Param("altura", "Altura", "float", 6.0, 0.5, 30, unidade="m"),
+            Param("largura", "Distância entre montantes", "float", 0.45, 0.3, 1.0, unidade="m"),
+            Param("passo", "Espaçamento dos degraus", "float", 0.30, 0.2, 0.4, unidade="m"),
+            Param("afastamento", "Afastamento da parede", "float", 0.20, 0.1, 1.0, unidade="m"),
+            Param("suportes", "Espaçamento máx. dos suportes", "float", 2.0, 0.5, 10, unidade="m"),
+            Param("chata_b", "Montante: largura da barra chata", "float", 64.0, 20, 200, unidade="mm"),
+            Param("chata_t", "Montante: espessura", "float", 12.5, 3, 50, unidade="mm"),
+            Param("redondo", "Degrau: Ø da barra redonda", "float", 22.0, 10, 50, unidade="mm"),
+            _perfil("suporte", "Perfil dos suportes", "C100X6.7"),
+            Param("base_no_piso", "Base apoiada no piso", "bool", True),
+            Param("norma", "Norma da sobrecarga", "escolha", 'ABS Ergonomic Notations (Sec.4 3.2) — 90 kg concentrados', opcoes=list(NORMAS_MARINHEIRO)),
+            Param("P", "Carga manual (concentrada)", "float", 1.0, 0, 100, unidade="kN"),
+            Param("gaiola", "Peso da gaiola (DEAD)", "float", 0.2, 0, 10, unidade="kN/m")], escada_marinheiro),
+    Modelo("passarela", "Passarela", "Passarela de n vãos: vigas longitudinais e transversinas; apoiada na estrutura "
+           "existente (altura 0) ou em pilares; sobrecarga da norma; guarda-corpo e piso só como peso (DEAD).",
+           [Param("vaos", "Nº de vãos", "int", 1, 1, 50), Param("vao", "Vão", "float", 6.0, 0.5, 60, unidade="m"),
+            Param("largura", "Largura", "float", 1.2, 0.4, 10, unidade="m"),
+            Param("altura", "Altura dos pilares (0 = apoia na estrutura)", "float", 0.0, 0, 50, unidade="m"),
+            Param("espacamento", "Espaçamento máx. das transversinas", "float", 1.0, 0.2, 10, unidade="m"),
+            _perfil("viga", "Perfil das vigas longitudinais", "C200X17.1"),
+            _perfil("transversina", "Perfil das transversinas", "C100X6.7"),
+            _perfil("pilar", "Perfil dos pilares", "W150X22.5"),
+            Param("apoio", "Base dos pilares", "escolha", "Engaste", opcoes=TIPOS_APOIO),
+            Param("norma", "Norma da sobrecarga", "escolha", 'ISO 14122-2 (4.2.5) — 2,0 kN/m² + 1,5 kN', opcoes=list(NORMAS_PASSARELA)),
+            Param("q", "Sobrecarga manual (LIVE)", "float", 2.0, 0, 100, unidade="kN/m²"),
+            Param("piso", "Peso do piso/grade (DEAD)", "float", 0.4, 0, 20, unidade="kN/m²"),
+            Param("guarda_corpo", "Peso do guarda-corpo (DEAD)", "float", 0.3, 0, 10, unidade="kN/m")], passarela),
+    Modelo("piperack", "Pipe rack (ponte de tubulação)", "Pórticos transversais com níveis de tubulação e vigas "
+           "longitudinais, contraventamento longitudinal no vão do meio; cargas mínimas de pré-dimensionamento da "
+           "Petrobras N-2891 (operação PO_N-2891 e atrito PAH_N-2891) e combinações da Tabela 1.",
+           [Param("porticos", "Nº de pórticos", "int", 5, 2, 100),
+            Param("a", "Distância entre pórticos (a)", "float", 6.0, 1, 30, unidade="m"),
+            Param("b", "Largura do pórtico (b)", "float", 6.0, 1, 30, unidade="m"),
+            Param("niveis", "Nº de níveis de tubulação", "int", 2, 1, 10),
+            Param("h1", "Elevação do 1º nível", "float", 5.0, 1, 50, unidade="m"),
+            Param("dh", "Distância entre níveis", "float", 2.0, 0.5, 10, unidade="m"),
+            _perfil("pilar", "Perfil dos pilares", "W250X32.7"),
+            _perfil("viga", "Perfil das vigas transversais", "W310X38.7"),
+            _perfil("longitudinal", "Perfil das vigas longitudinais", "W200X26.6"),
+            Param("apoio", "Base dos pilares", "escolha", "Engaste", opcoes=TIPOS_APOIO),
+            Param("contraventamento", "Contraventamento longitudinal", "bool", True),
+            _perfil("diagonal", "Perfil do contraventamento", "HSS101.6X6.4"),
+            Param("categoria", "Categoria (N-2891 6.1.1.1)", "escolha", "II — 5 a 7,5 pol (pl = 3,0·a)",
+                  opcoes=list(CATEGORIAS_N2891)),
+            Param("ntubos", "Nº de tubos por nível (fs, Tabela 2)", "int", 8, 1, 200)], pipe_rack),
 ]
 POR_CHAVE = {x.chave: x for x in MODELOS}
 
