@@ -117,3 +117,45 @@ def test_sem_deformacao_e_escala_real(j):
     assert j.grafico.escala == 7.5
     pg.cb_def.setCurrentIndex(pg.cb_def.findData("auto"))
     assert j.grafico.escala_auto
+
+
+def test_legenda_arrastavel_guarda_a_posicao(j):
+    """Legenda (escala de cores) arrastável na vista como no SOLIDWORKS: a posição solta fica salva e é reusada."""
+    j.novo("viga")
+    analisar(j, [next(iter(j.proj.sap.combos))])
+    j.mostrar_resultado("Tensão de von Mises")
+    j.desenhar()
+    j.mover_legenda(0.05, 0.1, 0.1, 0.6)
+    barra = j._legenda_info[1]
+    assert barra.GetPosition() == pytest.approx((0.05, 0.1)) and barra.GetPosition2() == pytest.approx((0.1, 0.6))
+    import vtk                                     # vista fora da tela não tem mouse: interactor próprio no teste
+    iren = vtk.vtkRenderWindowInteractor()
+    iren.SetRenderWindow(j.vista.ren_win)
+    j._legenda_arrastavel(j.vista, barra, iren)
+    w = j._w_legenda
+    assert w is not None and w.GetEnabled() and w.GetRepositionable() and w.GetResizable()
+    # soltar o widget (EndInteractionEvent) grava onde ele ficou
+    rep = j._w_legenda.GetScalarBarRepresentation()
+    rep.SetPosition(0.3, 0.2)
+    rep.SetPosition2(0.12, 0.5)
+    j._w_legenda.InvokeEvent("EndInteractionEvent")
+    assert j._pos_legenda() == pytest.approx((0.3, 0.2, 0.12, 0.5))
+    j._soltar_legenda()
+    j.pg.legenda_padrao.emit()
+    assert j._pos_legenda() is None
+    assert "Máx.:" in j._legenda_info[0]
+
+
+def test_limite_marcado_na_legenda(j):
+    j.novo("viga")
+    analisar(j, [next(iter(j.proj.sap.combos))])
+    from nucleo.grafico import EstiloResultado
+    j.grafico = j.grafico.com_estilo("Tensão normal", EstiloResultado(modo="limite", pct=120))
+    j.mostrar_resultado("Tensão normal")
+    j.desenhar()
+    barra = j._legenda_info[1]
+    lut = barra.GetLookupTable()
+    textos = [lut.GetAnnotation(k) for k in range(lut.GetNumberOfAnnotatedValues())]
+    assert any(t.startswith("fy = ") for t in textos)                     # fy marcado na barra
+    assert all("." not in t for t in textos)                              # números com vírgula
+    assert barra.GetDrawAnnotations()

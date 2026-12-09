@@ -22,6 +22,7 @@ class PainelGrafico(QWidget):
     ok = Signal(object)
     cancelar = Signal(object)       # OpcoesGrafico original
     resultado_mudou = Signal(str)   # trocou o resultado na caixa do painel
+    legenda_padrao = Signal()       # legenda de volta à direita (depois de arrastada na vista)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -115,6 +116,11 @@ class PainelGrafico(QWidget):
         self.cb_leg.addItems(list(LEGENDA))
         fl.addRow("Cores", self.cb_cores)
         fl.addRow("Legenda", self.cb_leg)
+        self.bt_leg = QPushButton("Legenda na posição padrão")
+        self.bt_leg.setToolTip("A legenda pode ser arrastada na vista (clique nela e arraste; a borda redimensiona). "
+                               "Este botão a devolve para a direita.")
+        self.bt_leg.clicked.connect(self.legenda_padrao.emit)
+        fl.addRow(self.bt_leg)
         gl.addLayout(fl)
         v.addWidget(g)
 
