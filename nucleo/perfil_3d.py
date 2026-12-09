@@ -33,6 +33,11 @@ def _contorno_catalogo(s: dict):
         if abs(float(s.get("t3", 0) or 0) - e.get("d", 0)) <= 0.01 * max(e.get("d", 0), 1):
             return rs
         return None
+    if s.get("Contorno"):                            # perfil lido do SOLIDWORKS (esboço do membro)
+        try:
+            return [np.asarray(a, float).reshape(-1, 2) for a in s["Contorno"]]
+        except (ValueError, TypeError):
+            return None
     from .modelador import catalogo
     c = catalogo().get(s.get("Perfil") or s.get("SectionName"))
     if not c or "contorno" not in c:
@@ -144,4 +149,8 @@ def solido(m, f: int):
     b = m.barras[f]
     s = m.secoes.get(b.get("secao"), {})
     xi, xj = m.juntas[b["i"]], m.juntas[b["j"]]
+    if b.get("jt_off"):                              # deslocamento do nó (SAP2000 / SOLIDWORKS): o sólido acompanha
+        from .conversor_sap import deslocamentos_no
+        oi, oj = deslocamentos_no(m, f)
+        xi, xj = xi + oi, xj + oj
     return aneis_3d(xi, xj, s, int(b.get("cardinal", 10) or 10), float(b.get("ang", 0.0) or 0.0)), xj - xi

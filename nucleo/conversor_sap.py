@@ -41,6 +41,18 @@ G_SAP = 9806.65                     # mm/s² (o SAP2000 converte carga em massa 
 ACEL = "@acel:"                     # caso de aceleração: ("@acel:UX", aceleração em mm/s²)
 
 
+def _geometria(txt: str):
+    import ast
+    import json
+    try:
+        return json.loads(txt)
+    except ValueError:
+        try:
+            return ast.literal_eval(txt)
+        except (ValueError, SyntaxError):
+            return None
+
+
 def _sim(v) -> bool:
     return str(v).strip().lower() == "yes"
 
@@ -348,6 +360,11 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
         secoes[r["SectionName"]] = s
     for r in T.get("OPENSEES INTERFACE - SECOES", []):     # propriedades exatas gravadas pelo programa
         s = dict(r)
+        for k in ("Editado", "Contorno"):                   # geometria do perfil: JSON (antes: repr do Python)
+            if isinstance(s.get(k), str):
+                s[k] = _geometria(s[k])
+                if s[k] is None:
+                    s.pop(k)
         for k, e in dim.items():
             if isinstance(s.get(k), float):
                 s[k] *= fL ** e

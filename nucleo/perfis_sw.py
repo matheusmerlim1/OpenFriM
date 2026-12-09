@@ -240,10 +240,14 @@ def classificar(aneis) -> tuple[str, list[np.ndarray]]:
             aneis = _transformar(aneis, lambda a: np.c_[-a[:, 1], a[:, 0]])
         return ("I" if corda(aneis, 1, 0.0) < 0.5 * corda(aneis, 0, 0.0) else "G"), aneis
     if sim_y and not sim_x and i23 < 1e-3:                       # U: dorso em −x
+        if corda(aneis, 1, 0.0) > 0.5 * b:                       # na verdade um tê deitado: gira e reclassifica
+            return classificar(_transformar(aneis, lambda a: np.c_[-a[:, 1], a[:, 0]]))
         if ex > 0:
             aneis = _transformar(aneis, lambda a: np.c_[-a[:, 0], a[:, 1]])
         return "C", aneis
     if sim_x and not sim_y and i23 < 1e-3:                       # tê: mesa em cima
+        if corda(aneis, 0, 0.0) < 0.5 * d:                       # U deitado (alma embaixo/em cima, biblioteca da
+            return classificar(_transformar(aneis, lambda a: np.c_[-a[:, 1], a[:, 0]]))   # empresa): gira
         if ey < 0:
             aneis = _transformar(aneis, lambda a: np.c_[a[:, 0], -a[:, 1]])
         return "T", aneis

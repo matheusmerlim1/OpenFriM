@@ -503,7 +503,13 @@ def validar(m: ModeloSAP) -> list[str]:
 
 # ---------------------------------------------------------------- gravação .$2k
 
+GEOMETRIA = ("Editado", "Contorno")                  # geometria do perfil só do programa (tabela própria, JSON)
+
+
 def _v(x) -> str:
+    if isinstance(x, (dict, list, tuple)):         # JSON compacto (sem espaço: o leitor separa campos por espaço)
+        import json
+        return json.dumps(x, separators=(",", ":"), ensure_ascii=True)
     if isinstance(x, bool):
         return "Yes" if x else "No"
     if isinstance(x, (int, np.integer)):
@@ -538,7 +544,8 @@ def secao_para_sap(nm: str, s: dict) -> dict:
     perfis de catálogo → dimensões + modificadores de propriedade (AMod, I2Mod, I3Mod, JMod, WMod) que levam a
     análise do SAP2000 às propriedades tabeladas."""
     s = dict(s)
-    s.pop("Editado", None)                           # geometria do perfil editado: só do programa (vista 3D, edição)
+    for k in GEOMETRIA:                              # geometria do perfil (editado / lido do SOLIDWORKS): só do
+        s.pop(k, None)                               # programa (vista 3D, edição, encaixe)
     base = s.pop("Perfil", nm)                       # W250X32.7-A572Gr50 → perfil W250X32.7 (não vai para o arquivo)
     if _sim_txt(s.get("FromFile")):
         return s

@@ -196,6 +196,7 @@ class Janela(QMainWindow):
         self._acao(m, "Novo modelo", self.novo, "Ctrl+N")
         self._acao(m, "Abrir modelo (.$2k, .s2k ou .sdb do SAP2000)…", self._pedir_arquivo, "Ctrl+O")
         self._acao(m, "Importar linhas IGES (SOLIDWORKS)…", self.importar_iges, "Ctrl+I")
+        self._acao(m, "Importar peça soldada do SOLIDWORKS (.sldprt)…", self.importar_sw, "Ctrl+Shift+I")
         self._acao(m, "Salvar", self.salvar, "Ctrl+S")
         self._acao(m, "Salvar como…", lambda: self.salvar(como=True), "Ctrl+Shift+S")
         self._acao(m, "Exportar para o SAP2000 (.sdb ou .$2k)…", self.exportar_sap, "Ctrl+E")
@@ -271,7 +272,8 @@ class Janela(QMainWindow):
         self.addToolBar(ta)
         for nome, func, ic in [("Novo", self.novo, QStyle.SP_FileIcon), ("Abrir", self._pedir_arquivo,
                                 QStyle.SP_DialogOpenButton), ("Salvar", self.salvar, QStyle.SP_DialogSaveButton),
-                               ("Importar IGES", self.importar_iges, QStyle.SP_ArrowDown)]:
+                               ("Importar IGES", self.importar_iges, QStyle.SP_ArrowDown),
+                               ("Importar SOLIDWORKS", self.importar_sw, QStyle.SP_ArrowDown)]:
             a = self._acao(ta, nome, func)
             a.setIcon(self.style().standardIcon(ic))
         ta.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
@@ -590,8 +592,9 @@ class Janela(QMainWindow):
             return
         arq, _ = QFileDialog.getOpenFileName(self, "Modelo do SAP2000 ou do OpenFriM",
                                              self.cfg.value("pasta", ""),
-                                             "Modelos do SAP2000 (*.$2k *.s2k *.sdb);;SAP2000 texto (*.$2k *.s2k);;"
-                                             "SAP2000 binário — precisa do SAP2000 instalado (*.sdb)")
+                                             "Modelos (*.$2k *.s2k *.sdb *.sldprt);;SAP2000 texto (*.$2k *.s2k);;"
+                                             "SAP2000 binário — precisa do SAP2000 instalado (*.sdb);;"
+                                             "Peça soldada do SOLIDWORKS — precisa do SOLIDWORKS (*.sldprt)")
         if arq:
             self.abrir(arq)
 
@@ -639,6 +642,55 @@ class Janela(QMainWindow):
         self.desenhar(resetar_camera=True)
         return novas
 
+    def importar_sw(self, arq: str | None = None, novo: bool = False, dados: dict | None = None, tol: float = 1.0):
+        """Peça soldada do SOLIDWORKS → barras com o perfil, o material, o ângulo e o ponto de inserção de cada
+        membro estrutural (nucleo.sw_com lê pelo SOLIDWORKS; nucleo.leitor_sw converte). novo: modelo novo (Abrir);
+        senão, entra no modelo aberto (como o IGES). dados: já lidos (sem SOLIDWORKS — testes)."""
+        import os
+        from nucleo import sw_com
+        if arq is None and dados is None:
+            arq, _ = QFileDialog.getOpenFileName(self, "Peça soldada do SOLIDWORKS (membros estruturais)",
+                                                 self.cfg.value("pasta", ""), "Peça do SOLIDWORKS (*.sldprt)")
+            if not arq:
+                return None
+        self._sw_novo, self._sw_arq, self._sw_tol = novo, arq, tol
+        if dados is not None:
+            return self._sw_lido(dados)
+        if not sw_com.disponivel():
+            QMessageBox.warning(self, "SOLIDWORKS", "O SOLIDWORKS não está instalado nesta máquina. Alternativa: "
+                                "no SOLIDWORKS, Salvar como › IGES com os esboços e use Importar linhas IGES.")
+            return None
+        self.cfg.setValue("pasta", str(Path(arq).parent))
+        pid = int(os.environ["OPENFRIM_SW_PID"]) if os.environ.get("OPENFRIM_SW_PID") else None
+        self.log(f"Lendo {Path(arq).name} pelo SOLIDWORKS (só leitura; a peça não é alterada)…")
+        self._em_segundo_plano(sw_com.ler_peca, self._sw_lido, arq, pid)
+        return None
+
+    def _sw_lido(self, dados: dict):
+        from nucleo import leitor_sw
+        arq = self._sw_arq or dados.get("arquivo", "")
+        if self._sw_novo or not self.proj:
+            proj = Projeto.novo(Path(arq).parent / f"{Path(arq).stem} - opensees" if arq else None)
+            if arq:
+                proj.arquivo = Path(arq).with_suffix(".$2k")
+            self._carregar(proj)
+        m = self.proj.sap
+        r = leitor_sw.aplicar(m, dados, tol=self._sw_tol)
+        nm = len(dados.get("membros", []))
+        self.log(f"SOLIDWORKS {Path(arq).name}: {nm} membro(s) estrutural(is) → {len(r['barras'])} barra(s); "
+                 f"perfis {', '.join(r['secoes']) or '—'}; material {', '.join(r['materiais']) or '—'}. Ângulo e "
+                 "ponto de inserção de cada barra lidos do sólido.")
+        for a in r["avisos"]:
+            self.log("Aviso (SOLIDWORKS): " + a)
+        if self._sw_novo:
+            self.modificado = True
+            self._titulo()
+            self.log(f"Salvar (Ctrl+S) grava {self.proj.arquivo.name}; a peça do SOLIDWORKS não é alterada.")
+        self.editor.recarregar()
+        self._modelo_mudou()
+        self.desenhar(resetar_camera=True)
+        return r
+
     def _perfis_disponiveis(self) -> list[str]:
         from nucleo.modelador import catalogo
         do_modelo = list(self.proj.sap.secoes) if self.proj else []
@@ -653,6 +705,8 @@ class Janela(QMainWindow):
 
     def abrir(self, arquivo: str):
         from PySide6.QtWidgets import QApplication
+        if str(arquivo).lower().endswith(".sldprt"):       # peça soldada: modelo novo com os membros dela
+            return self.importar_sw(arquivo, novo=True)
         sdb = str(arquivo).lower().endswith(".sdb")
         if sdb:
             self.log("Abrindo o .sdb numa instância própria e oculta do SAP2000 (a sua não é tocada)…")

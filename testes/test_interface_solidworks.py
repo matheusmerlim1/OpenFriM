@@ -610,3 +610,33 @@ def test_membro_estrutural_depois_da_analise(j, tmp_path):
     j.abrir_pm("fixacao")                                                       # fixações também voltam ao modelo
     assert j.cb_vista.currentText() == "Modelo (seções)"
     j.fechar_pm()
+
+
+def test_importar_peca_soldada_do_solidworks(j, tmp_path, monkeypatch):
+    """Pedido de 09/dez: ler a peça do SOLIDWORKS com as linhas, o perfil e o material de cada membro."""
+    from nucleo import sw_com
+    from testes.test_leitor_sw import I, U, _corte
+    pts = [([0, 0, 0], [0, 0, 3000]), ([0, 0, 3000], [4000, 0, 3000])]
+    dados = {"arquivo": str(tmp_path / "Portico.SLDPRT"), "material": "",
+             "membros": [{"recurso": "Membro1", "perfil": "I200", "segs": I,
+                          "barras": [{"a": a, "b": b, "corte": _corte(I, a, b, 90.0)} for a, b in pts[:1]]},
+                         {"recurso": "Membro2", "perfil": "U200X75", "segs": U,
+                          "barras": [{"a": a, "b": b, "corte": _corte(U, a, b, 0.0, 8)} for a, b in pts[1:]]}]}
+    chamadas = []
+    monkeypatch.setattr(sw_com, "disponivel", lambda: True)
+    monkeypatch.setattr(sw_com, "ler_peca", lambda arq, pid=None, log=None: (chamadas.append(arq), dados)[1])
+    monkeypatch.setattr(j, "_em_segundo_plano", lambda func, fim, *a, **k: fim(func(*a, **k)))
+    j.abrir(str(tmp_path / "Portico.SLDPRT"))                                   # Abrir aceita .sldprt
+    m = j.proj.sap
+    assert chamadas and len(m.barras) == 2 and set(m.secoes) == {"I200", "U200X75"}
+    assert j.proj.arquivo.name == "Portico.$2k" and j.modificado
+    col = next(b for b in m.barras.values() if b["secao"] == "I200")
+    assert col["ang"] == pytest.approx(90.0, abs=0.2)
+    viga = next(b for b in m.barras.values() if b["secao"] == "U200X75")
+    assert viga["cardinal"] == 8
+    assert len(S.esboco_do_modelo(m)["linhas"]) == 2
+    j.desenhar()                                                                # perfis 3D pelo contorno lido
+    n = len(m.barras)
+    j.importar_sw(str(tmp_path / "Outra.SLDPRT"))                               # importar: soma ao modelo aberto
+    assert len(m.barras) == n and j.proj.sap is m                               # mesmas linhas: nada duplicado
+    assert len(S.esboco_do_modelo(m)["linhas"]) == 2
