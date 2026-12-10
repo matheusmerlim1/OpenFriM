@@ -1,0 +1,282 @@
+"""Leitura do .$2k / tabelas do SAP2000 para o ModeloSAP."""
+from __future__ import annotations
+from pathlib import Path
+import numpy as np
+from nucleo.leitor_s2k import ler_tabelas
+from nucleo.sap.constantes import ACEL, G_SAP, MODS
+from nucleo.sap.modelo_sap import CargaBarra, CargaPonto, ModeloSAP, Padrao, _Rotulos, _geometria, _sim, _unidades, combos_analisaveis
+from nucleo.sap.areas_sap import _areas_nativas, _cargas_de_area
+from nucleo.sap.conferencia import _cargas_geradas, _conferir_modelo, _direcao, _distancias, _ler_links
+
+
+def ler_sap(caminho: str | Path, distribuicao_borda_livre: str = "canto", gerar_automaticas: bool = True) -> ModeloSAP:
+    """.$2k / .s2k (texto) ou .sdb (pelo SAP2000 instalado, numa instância própria e oculta)."""
+    if str(caminho).lower().endswith(".sdb"):
+        from nucleo.sap_api import ler_sdb
+        T = ler_sdb(caminho)
+    else:
+        T = ler_tabelas(caminho)
+        if gerar_automaticas and _tem_automaticas(T):
+            # vento/sismo automáticos só existem dentro do SAP2000: se ele estiver instalado, lê por ele (cópia)
+            from nucleo import sap_api
+            if sap_api.disponivel():
+                try:
+                    T = sap_api.ler_com_cargas_geradas(caminho)
+                except Exception as e:   # noqa: BLE001 — o SAP2000 às vezes não abre um .$2k; fica a leitura do texto
+                    T["@AVISO"] = [{"texto": f"o SAP2000 não gerou as cargas automáticas ({type(e).__name__})"}]
+    return modelo_de_tabelas(T, caminho, distribuicao_borda_livre)
+
+
+def _tem_automaticas(T: dict) -> bool:
+    return any(str(r.get("AutoLoad", "None") or "None") not in ("None", "") for r in T.get("LOAD PATTERN DEFINITIONS", []))
+
+
+def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livre: str = "canto") -> ModeloSAP:
+    fF, fL, unid = _unidades(T)
+    tensao, avisos = fF / fL ** 2, []
+
+    def aviso(txt):
+        if txt not in avisos:
+            avisos.append(txt)
+
+    for r in T.get("@AVISO", []):
+        aviso(r["texto"])
+    # modelo vazio (projeto novo gravado sem nada) não tem essas tabelas
+    T = {**{k: [] for k in ("JOINT COORDINATES", "MATERIAL PROPERTIES 02 - BASIC MECHANICAL PROPERTIES",
+                            "FRAME SECTION PROPERTIES 01 - GENERAL", "CONNECTIVITY - FRAME", "FRAME SECTION ASSIGNMENTS",
+                            "LOAD PATTERN DEFINITIONS")}, **T}
+    # nós
+    rj = _Rotulos([r["Joint"] for r in T["JOINT COORDINATES"]])
+    juntas = {}
+    for r in T["JOINT COORDINATES"]:
+        if "GlobalX" in r:
+            p = (r["GlobalX"], r["GlobalY"], r["GlobalZ"])
+        else:
+            if str(r.get("CoordSys", "GLOBAL")).upper() != "GLOBAL" or str(r.get("CoordType", "Cartesian")) != "Cartesian":
+                raise NotImplementedError(f"nó {r['Joint']}: coordenadas em {r.get('CoordSys')}/{r.get('CoordType')} "
+                                          "sem GlobalX/Y/Z")
+            p = (r["XorR"], r["Y"], r["Z"])
+        juntas[rj(r["Joint"])] = np.array(p, float) * fL
+    restr = {rj(r["Joint"]): tuple(_sim(r[k]) for k in ("U1", "U2", "U3", "R1", "R2", "R3"))
+             for r in T.get("JOINT RESTRAINT ASSIGNMENTS", [])}
+    restr = {j: r for j, r in restr.items() if any(r)}
+    if T.get("JOINT LOCAL AXES ASSIGNMENTS 1 - TYPICAL"):
+        aviso("eixos locais de nó ignorados: apoios e cargas nodais lidos nos eixos globais")
+    if T.get("JOINT SPRING ASSIGNMENTS 1 - UNCOUPLED"):
+        aviso(f"{len(T['JOINT SPRING ASSIGNMENTS 1 - UNCOUPLED'])} mola(s) de nó ignorada(s) — dar apoio equivalente")
+    if T.get("JOINT CONSTRAINT ASSIGNMENTS") and not T.get("OPENSEES INTERFACE - SECOES DE AREA"):
+        aviso(f"{len(T['JOINT CONSTRAINT ASSIGNMENTS'])} nó(s) com constraint (body/diaphragm) ignorado(s)")
+    links, props_link, rotulos_link = _ler_links(T, rj, fF, fL, aviso)
+
+    # materiais e seções
+    mats = {}
+    for r in T["MATERIAL PROPERTIES 02 - BASIC MECHANICAL PROPERTIES"]:
+        if "E1" not in r:
+            continue
+        mats[r["Material"]] = dict(E=r["E1"] * tensao, nu=r.get("U12", 0.3), gama=r.get("UnitWeight", 0.0) * fF / fL ** 3)
+        if "UnitMass" in r:                                 # N·s²/mm⁴; só guarda se não for γ/g
+            mu, g = float(r["UnitMass"]) * fF / fL ** 4, mats[r["Material"]]["gama"] / G_SAP
+            if abs(mu - g) > 1e-6 * max(abs(g), 1e-30):
+                mats[r["Material"]]["massa"] = mu
+    for r in T.get("MATERIAL PROPERTIES 03A - STEEL DATA", []):
+        if r["Material"] in mats:
+            mats[r["Material"]].update(Fy=r["Fy"] * tensao, Fu=r["Fu"] * tensao)
+    dim = {**{k: 1 for k in ("t3", "t2", "tf", "tw", "t2b", "tfb", "FilletRadius", "CGOffset3", "CGOffset2", "R33",
+                             "R22", "EccV2", "EccV3", "PNAOffset3", "PNAOffset2", "dis")},
+           **{k: 2 for k in ("Area", "AS2", "AS3")}, **{k: 4 for k in ("I33", "I22", "I23", "TorsConst")},
+           **{k: 3 for k in ("S33Top", "S33Bot", "S22Left", "S22Right", "S33", "S22", "Z33", "Z22")}, "Cw": 6}
+    secoes = {}
+    for r in T["FRAME SECTION PROPERTIES 01 - GENERAL"]:
+        s = dict(r)
+        for k, e in dim.items():
+            if isinstance(s.get(k), float):
+                s[k] *= fL ** e
+        secoes[r["SectionName"]] = s
+    for r in T.get("OPENSEES INTERFACE - SECOES", []):     # propriedades exatas gravadas pelo programa
+        s = dict(r)
+        for k in ("Editado", "Contorno"):                   # geometria do perfil: JSON (antes: repr do Python)
+            if isinstance(s.get(k), str):
+                s[k] = _geometria(s[k])
+                if s[k] is None:
+                    s.pop(k)
+        for k, e in dim.items():
+            if isinstance(s.get(k), float):
+                s[k] *= fL ** e
+        secoes[r["SectionName"]] = s
+
+    # barras — seção "None" no SAP2000 = objeto sem propriedade, fora da análise: sai do modelo (com cargas, rótulas…)
+    nulas = {str(r["Frame"]) for r in T.get("FRAME SECTION ASSIGNMENTS", []) if str(r.get("AnalSect")) == "None"}
+    if nulas:
+        T = {k: [r for r in v if str(r.get("Frame", r.get("ObjectLabel") if r.get("ObjectType") == "Frame" else None))
+                 not in nulas] for k, v in T.items()}
+        aviso(f"{len(nulas)} barra(s) com seção None (o SAP2000 não as analisa) descartada(s): {', '.join(sorted(nulas)[:6])}")
+    rf = _Rotulos([r["Frame"] for r in T["CONNECTIVITY - FRAME"]])
+    barras = {}
+    for r in T["CONNECTIVITY - FRAME"]:
+        try:
+            barras[rf(r["Frame"])] = dict(i=rj(r["JointI"]), j=rj(r["JointJ"]), rel_i=(), rel_j=(), cardinal=10)
+        except KeyError as e:
+            raise ValueError(f"barra {r['Frame']}: nó {e.args[0]} não existe em JOINT COORDINATES") from None
+        if _sim(r.get("IsCurved", "No")):
+            aviso("barras curvas lidas como retas")
+    for r in T["FRAME SECTION ASSIGNMENTS"]:
+        if r["AnalSect"] not in secoes:
+            raise ValueError(f"barra {r['Frame']}: seção '{r['AnalSect']}' não existe em FRAME SECTION PROPERTIES")
+        barras[rf(r["Frame"])]["secao"] = r["AnalSect"]
+    for r in T.get("FRAME RELEASE ASSIGNMENTS 1 - GENERAL", []):
+        b = barras[rf(r["Frame"])]
+        b["rel_i"] = tuple(k for k in ("PI", "V2I", "V3I", "TI", "M2I", "M3I") if _sim(r.get(k)))
+        b["rel_j"] = tuple(k for k in ("PJ", "V2J", "V3J", "TJ", "M2J", "M3J") if _sim(r.get(k)))
+    if T.get("FRAME RELEASE ASSIGNMENTS 2 - PARTIAL FIXITY"):
+        aviso("rigidez parcial de rótulas ignorada (rótula = liberada)")
+    for r in T.get("FRAME INSERTION POINT ASSIGNMENTS", []):
+        b = barras[rf(r["Frame"])]
+        b["cardinal"] = int(float(str(r["CardinalPt"]).split()[0]))   # "8 (Top Center)" ou 8
+        # deslocamentos de nó (joint offsets): o SAP2000 grava JtOffsetXI/YI/ZI…J; em CoordSys=Local X, Y, Z = 1, 2, 3
+        oi = [float(r.get(f"JtOffset{k}I", 0) or 0) * fL for k in "XYZ"]
+        oj = [float(r.get(f"JtOffset{k}J", 0) or 0) * fL for k in "XYZ"]
+        if any(abs(v) > 1e-9 for v in oi + oj):
+            b["jt_off"] = {"sis": "Local" if str(r.get("CoordSys", "GLOBAL")).lower() == "local" else "GLOBAL",
+                           "i": oi, "j": oj}
+        if not _sim(r.get("Transform", "Yes")):
+            aviso("ponto de inserção sem 'Transform' lido como com 'Transform'")
+    for r in T.get("FRAME LOCAL AXES ASSIGNMENTS 1 - TYPICAL", []):
+        barras[rf(r["Frame"])]["ang"] = float(r.get("Angle", 0.0) or 0.0)
+        if _sim(r.get("AdvanceAxes", "No")):
+            aviso("eixos locais avançados de barra ignorados (só o ângulo foi lido)")
+    if T.get("FRAME OFFSET ALONG LENGTH ASSIGNMENTS"):
+        aviso("trechos rígidos de extremidade (end offsets) ignorados — a barra vai de nó a nó")
+    for r in T.get("FRAME AUTO MESH ASSIGNMENTS", []):
+        if not (_sim(r.get("AutoMesh", "Yes")) and _sim(r.get("AtJoints", "Yes"))):
+            barras[rf(r["Frame"])]["malha_nos"] = False
+    for r in T.get("FRAME PROPERTY MODIFIERS", []):
+        mods = {k: float(r[k]) for k in MODS if k in r and abs(float(r[k]) - 1) > 1e-12}
+        if mods:
+            barras[rf(r["Frame"])]["mod"] = mods
+    grupos = {}
+    for r in T.get("GROUPS 2 - ASSIGNMENTS", []):
+        if r["ObjectType"] == "Frame":
+            grupos.setdefault(r["GroupName"], []).append(rf(r["ObjectLabel"]))
+
+    m = ModeloSAP(juntas, restr, barras, secoes, mats, {}, {}, grupos,
+                  (T.get("PREFERENCES - STEEL DESIGN - AISC 360-16") or [{}])[0], str(caminho))
+    m.rotulos = {"juntas": rj.nomes, "barras": rf.nomes, "links": rotulos_link}
+    m.links, m.props_link = links, props_link
+    m.unidades_origem = unid
+    m.avisos = avisos
+
+    # padrões e cargas
+    m.padroes = {r["LoadPat"]: Padrao(r["LoadPat"], r.get("SelfWtMult", 0.0), tipo=str(r.get("DesignType", "") or ""))
+                 for r in T["LOAD PATTERN DEFINITIONS"]}
+    auto = [r["LoadPat"] for r in T["LOAD PATTERN DEFINITIONS"] if str(r.get("AutoLoad", "None") or "None") not in ("None", "")]
+    geradas = {r["LoadPat"] for r in T.get("@CARGAS GERADAS - BARRAS", []) + T.get("@CARGAS GERADAS - NOS", [])}
+    auto = [p for p in auto if p not in geradas]
+    if auto:
+        aviso(f"{len(auto)} padrão(ões) com carga automática do SAP2000 (vento/sismo: "
+              f"{', '.join(sorted({str(r.get('AutoLoad')) for r in T['LOAD PATTERN DEFINITIONS'] if r['LoadPat'] in auto}))}) "
+              f"não são gerados pelo programa — ficam só com as cargas atribuídas à mão: {', '.join(auto[:6])}"
+              f"{'…' if len(auto) > 6 else ''}")
+    for r in T.get("JOINT LOADS - FORCE", []):
+        if str(r.get("CoordSys", "GLOBAL")).upper() != "GLOBAL":
+            aviso(f"carga nodal em sistema {r.get('CoordSys')} lida como global")
+        F = np.array([float(r.get(k, 0.0)) for k in ("F1", "F2", "F3", "M1", "M2", "M3")])
+        F[:3] *= fF
+        F[3:] *= fF * fL
+        m.padroes[r["LoadPat"]].nos.append((rj(r["Joint"]), F))
+    for r in T.get("FRAME LOADS - DISTRIBUTED", []):
+        f = rf(r["Frame"])
+        d = _direcao(m, f, r, aviso)
+        if d is None:
+            continue
+        L = float(np.linalg.norm(juntas[barras[f]["j"]] - juntas[barras[f]["i"]]))
+        a, b = _distancias(r, L, fL, "AbsDistA", "RelDistA"), _distancias(r, L, fL, "AbsDistB", "RelDistB")
+        vet, fator = d
+        m.padroes[r["LoadPat"]].barras.append(
+            CargaBarra(f, vet, [(a, b, r["FOverLA"] * fF / fL * fator, r["FOverLB"] * fF / fL * fator)]))
+    for r in T.get("JOINT LOADS - GROUND DISPLACEMENT", []):
+        if str(r.get("CoordSys", "GLOBAL")).upper() != "GLOBAL":
+            aviso(f"recalque em sistema {r.get('CoordSys')} lido como global")
+        j = rj(r["Joint"])
+        U = np.array([float(r.get(k, 0.0) or 0.0) for k in ("U1", "U2", "U3", "R1", "R2", "R3")])
+        U[:3] *= fL
+        livres = [k for k in range(6) if abs(U[k]) > 0 and not restr.get(j, (False,) * 6)[k]]
+        if livres:
+            aviso("recalque em grau de liberdade sem apoio ignorado (no SAP2000 ele só age em apoio ou mola)")
+            U[livres] = 0.0
+        if np.any(U):
+            m.padroes[r["LoadPat"]].recalques.append((j, U))
+    for r in T.get("FRAME LOADS - STRAIN", []):
+        comp = str(r.get("Component", "Strain11"))
+        if comp != "Strain11" or str(r.get("JtPattern", "None")) not in ("None", ""):
+            aviso(f"deformação imposta '{comp}'{' com joint pattern' if comp == 'Strain11' else ''} ignorada "
+                  "(só a axial uniforme, Strain11, é lida)")
+            continue
+        m.padroes[r["LoadPat"]].deformacoes.append((rf(r["Frame"]), float(r.get("Strain", 0.0) or 0.0)))
+    if T.get("FRAME TENSION AND COMPRESSION LIMITS"):
+        aviso("limites de tração/compressão de barra só valem em caso não linear no SAP2000 — nos casos lineares "
+              "o resultado é o mesmo; aqui as barras trabalham nos dois sentidos")
+    for r in T.get("FRAME LOADS - POINT", []):
+        f = rf(r["Frame"])
+        d = _direcao(m, f, r, aviso)
+        if d is None:
+            continue
+        L = float(np.linalg.norm(juntas[barras[f]["j"]] - juntas[barras[f]["i"]]))
+        m.padroes[r["LoadPat"]].pontos.append(
+            CargaPonto(f, d[0], _distancias(r, L, fL, "AbsDist", "RelDist"), r["Force"] * fF))
+    if T.get("OPENSEES INTERFACE - SECOES DE AREA") is not None or T.get("OPENSEES INTERFACE - AREAS"):
+        _areas_nativas(m, T, rj, fF, fL)                 # gravado por este programa: áreas como objetos
+    else:
+        _cargas_de_area(m, T, distribuicao_borda_livre, rj, fF / fL ** 2, aviso, fL)
+    _cargas_geradas(m, T, rj, rf)
+
+    # casos e combinações
+    tipos = {r["Case"]: r.get("Type", "LinStatic") for r in T.get("LOAD CASE DEFINITIONS", [])}
+    for c, t in tipos.items():
+        m.casos[c] = {"tipo": t, "cargas": []}
+    for r in T.get("CASE - STATIC 1 - LOAD ASSIGNMENTS", []):
+        if r["Case"] not in m.casos:
+            continue
+        tipo = r.get("LoadType", "Load pattern")
+        if tipo == "Load pattern":
+            m.casos[r["Case"]]["cargas"].append((r["LoadName"], float(r.get("LoadSF", 1.0))))
+        elif tipo == "Accel" and str(r.get("LoadName", "")).replace("Accel ", "") in ("UX", "UY", "UZ"):
+            d = str(r["LoadName"]).replace("Accel ", "")
+            m.casos[r["Case"]]["cargas"].append((ACEL + d, float(r.get("TransAccSF", r.get("LoadSF", 0.0))) * fL))
+        else:
+            aviso(f"carga '{r.get('LoadName')}' ({tipo}) do caso {r['Case']} ignorada")
+    ms = T.get("MASS SOURCE", [])
+    if ms:
+        nome = next((r["MassSource"] for r in ms if _sim(r.get("IsDefault", "No"))), ms[0].get("MassSource"))
+        regs = [r for r in ms if r.get("MassSource", nome) == nome]
+        m.massa = {"elementos": _sim(regs[0].get("Elements", "Yes")),
+                   "cargas": [(r["LoadPat"], float(r.get("Multiplier", 1.0))) for r in regs if r.get("LoadPat")]
+                   if _sim(regs[0].get("Loads", "No")) else []}
+        if _sim(regs[0].get("Masses", "No")) and T.get("JOINT ADDED MASS ASSIGNMENTS"):
+            aviso("massas adicionais de nó ignoradas nas cargas de aceleração")
+    if m.massa.get("elementos") and T.get("AREA SECTION ASSIGNMENTS") and any(
+            ACEL in str(n) for d in m.casos.values() for n, _ in d["cargas"]):
+        aviso("massa própria das áreas (chapas) não entra nas cargas de aceleração — só a das barras")
+    nl = [c for c, d in m.casos.items() if d["tipo"] == "NonStatic" and d["cargas"]]
+    if nl:
+        aviso(f"{len(nl)} caso(s) não linear(es) do SAP2000 ({', '.join(nl[:5])}{'…' if len(nl) > 5 else ''}) "
+              "entram como soma dos padrões; a análise (1ª ordem, P-Δ…) é a escolhida no programa")
+    combos = {}
+    for r in T.get("COMBINATION DEFINITIONS", []):
+        c = combos.setdefault(r["ComboName"], {"tipo": None, "aco": None, "casos": []})
+        if "ComboType" in r:
+            c["tipo"], c["aco"] = r["ComboType"], r.get("SteelDesign")
+        c["casos"].append((r["CaseName"], float(r["ScaleFactor"])))
+    m.combos = combos
+    fora = [c for c in combos if c not in combos_analisaveis(m)]
+    if fora:
+        aviso(f"{len(fora)} combinação(ões) não linear(es) ou com caso não estático ficam só para gravar "
+              f"(não analisadas): {', '.join(fora[:8])}{'…' if len(fora) > 8 else ''}")
+
+    _conferir_modelo(m, aviso)
+    m.verificacao = dict((T.get("OPENSEES INTERFACE - VERIFICACAO") or [{}])[0])
+    if T.get("OPENSEES INTERFACE - CORES"):
+        from nucleo.cores_modelo import ler_s2k as _ler_cores
+        m.cores = _ler_cores(T["OPENSEES INTERFACE - CORES"])
+    from nucleo.esboco import ler_s2k as _ler_esboco
+    m.esboco = _ler_esboco(T)
+    return m

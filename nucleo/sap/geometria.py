@@ -1,0 +1,92 @@
+"""Funções geométricas: nós no meio, ângulo principal, offsets cardinais, trapézios."""
+from __future__ import annotations
+import math
+import numpy as np
+from nucleo.modelo import Ligacao
+from nucleo.sap.modelo_sap import ModeloSAP
+from nucleo.sap.constantes import SINAL_ABAS_U
+
+
+def nos_no_meio(m: ModeloSAP, tol: float = 1.0) -> dict[int, list[tuple[float, int]]]:
+    """Nós que caem no meio de cada barra (a menos de tol mm do eixo) → [(distância ao nó I, nó)]. O SAP2000 divide a
+    barra internamente nesses nós (Frame Auto Mesh "AtJoints", padrão nos modelos da equipe) e ela fica ligada a eles."""
+    if not m.juntas:
+        return {}
+    ids = np.array(list(m.juntas))
+    P = np.array([m.juntas[j] for j in ids])
+    out = {}
+    for f, b in m.barras.items():
+        if not b.get("malha_nos", True):
+            continue
+        xi, xj = m.juntas[b["i"]], m.juntas[b["j"]]
+        L = float(np.linalg.norm(xj - xi))
+        if L <= 2 * tol:
+            continue
+        u = (xj - xi) / L
+        sv = (P - xi) @ u
+        dist = np.linalg.norm((P - xi) - np.outer(sv, u), axis=1)
+        sel = (dist <= tol) & (sv > tol) & (sv < L - tol)
+        if sel.any():
+            out[f] = sorted((float(x), int(j)) for x, j in zip(sv[sel], ids[sel]) if j not in (b["i"], b["j"]))
+    return out
+
+
+def _ligacao(rel: tuple) -> Ligacao:
+    outros = set(rel) - {"M2I", "M3I", "M2J", "M3J"}
+    if outros:
+        raise NotImplementedError(f"liberação {outros} não suportada pelo MASTAN2")
+    m2 = any(r.startswith("M2") for r in rel)
+    m3 = any(r.startswith("M3") for r in rel)
+    return Ligacao(kz=0.0 if m3 else np.inf, ky=0.0 if m2 else np.inf)
+
+
+def angulo_principal(s: dict) -> float:
+    """Ângulo (rad) dos eixos principais em relação aos eixos 2-3 da seção (I23 = ∫x2·x3 dA ≠ 0: cantoneira)."""
+    I23 = float(s.get("I23", 0.0) or 0.0)
+    if abs(I23) < 1e-9 * max(s.get("I33", 0.0), s.get("I22", 0.0), 1e-30):
+        return 0.0
+    return 0.5 * math.atan2(2 * I23, s["I33"] - s["I22"])
+
+
+def deslocamentos_no(m: ModeloSAP, f) -> tuple[np.ndarray, np.ndarray]:
+    """Joint offsets da barra (vetores globais, extremidades I e J); zero se não houver."""
+    o = m.barras[f].get("jt_off")
+    if not o:
+        return np.zeros(3), np.zeros(3)
+    if o["sis"] == "Local":
+        E = np.array(m.eixos(f))                   # linhas = eixos 1, 2, 3
+        return np.asarray(o["i"]) @ E, np.asarray(o["j"]) @ E
+    return np.asarray(o["i"], float), np.asarray(o["j"], float)
+
+
+def _offset_cardinal(cp: int, s: dict, e2: np.ndarray, e3: np.ndarray) -> np.ndarray:
+    """Vetor do nó até o centroide (pontos cardinais do SAP2000; seções duplamente simétricas)."""
+    if cp in (10, 11):
+        return np.zeros(3)
+    d, b = s.get("t3", 0.0), s.get("t2", 0.0)
+    v = {1: (-1, -1), 2: (0, -1), 3: (1, -1), 4: (-1, 0), 5: (0, 0), 6: (1, 0), 7: (-1, 1), 8: (0, 1), 9: (1, 1)}[cp]
+    # cardinal 8 = topo: o nó está d/2 acima do centroide → centroide = nó − (d/2)·e2
+    off = -(v[1] * d / 2) * e2 - (v[0] * b / 2) * (-e3)
+    if "CGOffset2" in s or "CGOffset3" in s:
+        # o SAP2000 dá a posição do centroide em relação ao centro da caixa envolvente (cantoneira, tê, U…);
+        # L76X76X6.4: CGOffset2 = −16,9, CGOffset3 = +16,9 → talão no canto (−2, +3), coerente com I23 > 0
+        return off + float(s.get("CGOffset2", 0.0) or 0.0) * e2 + float(s.get("CGOffset3", 0.0) or 0.0) * e3
+    if s.get("Shape") == "Channel":
+        # pontos cardinais usam a caixa envolvente; o centroide do U fica a x̄ do dorso da alma
+        tf, tw = s["tf"], s["tw"]
+        a_f, a_w = b * tf, (d - 2 * tf) * tw
+        xb = (2 * a_f * b / 2 + a_w * tw / 2) / (2 * a_f + a_w)
+        off += SINAL_ABAS_U * (b / 2 - xb) * e3
+    return off
+
+
+def _media_trapezios(trechos, a: float, c: float) -> float:
+    """Valor médio em [a, c] da soma de trechos lineares (a, b, qa, qb)."""
+    tot = 0.0
+    for t0, t1, q0, q1 in trechos:
+        lo, hi = max(a, t0), min(c, t1)
+        if hi <= lo:
+            continue
+        qq = lambda s: q0 + (q1 - q0) * (s - t0) / (t1 - t0) if t1 > t0 else q0
+        tot += (qq(lo) + qq(hi)) / 2 * (hi - lo)
+    return tot / (c - a)

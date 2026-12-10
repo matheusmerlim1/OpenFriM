@@ -1,0 +1,199 @@
+"""Catálogo de perfis, seções e materiais: paramétricas, do catálogo, de entrada e padrões."""
+from __future__ import annotations
+import json
+import math
+from functools import lru_cache
+from pathlib import Path
+from nucleo.edicao.constantes import FORMAS, MATERIAIS_PADRAO
+
+
+@lru_cache(maxsize=1)
+def catalogo_proprio() -> dict:
+    arq = Path(__file__).resolve().parents[1] / "dados" / "perfis_aisc.json"
+    return json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else {}
+
+
+@lru_cache(maxsize=1)
+def catalogo() -> dict:
+    """Catálogo próprio (AISC, Gerdau, DIN, ArcelorMittal) + a biblioteca de perfis do SOLIDWORKS desta máquina,
+    se foi importada (ferramentas/importar_perfis_sw.py; dados do SOLIDWORKS ficam só no computador)."""
+    from nucleo.perfis_sw import carregar
+    from nucleo.perfis_usuario import carregar as meus_perfis
+    cat = dict(carregar())
+    cat.update(catalogo_proprio())                   # nome igual: vale o catálogo próprio
+    for nome, e in meus_perfis().items():            # Meus perfis (criados pelo usuário): não tapam os do catálogo
+        cat.setdefault(nome, e)
+    return cat
+
+
+def _ret_props(rets):
+    """rets = [(y0, y1, z0, z1)] (y = eixo 2 / altura, z = eixo 3 / largura) → A, yc, zc, I33 (em torno de z),
+    I22 (em torno de y), Z33, Z22 (plásticos)."""
+    A = sum((y1 - y0) * (z1 - z0) for y0, y1, z0, z1 in rets)
+    yc = sum((y1 - y0) * (z1 - z0) * (y0 + y1) / 2 for y0, y1, z0, z1 in rets) / A
+    zc = sum((y1 - y0) * (z1 - z0) * (z0 + z1) / 2 for y0, y1, z0, z1 in rets) / A
+    I33 = sum((z1 - z0) * ((y1 - yc) ** 3 - (y0 - yc) ** 3) / 3 for y0, y1, z0, z1 in rets)
+    I22 = sum((y1 - y0) * ((z1 - zc) ** 3 - (z0 - zc) ** 3) / 3 for y0, y1, z0, z1 in rets)
+
+    def plastico(eixo):
+        k = 0 if eixo == "y" else 2
+        lim = (min(r[k] for r in rets), max(r[k + 1] for r in rets))
+
+        def area_abaixo(c):
+            return sum(max(0.0, min(r[k + 1], c) - r[k]) * (r[3 - k] - r[2 - k] if k == 0 else r[1] - r[0])
+                       for r in rets)
+        lo, hi = lim
+        for _ in range(80):
+            c = (lo + hi) / 2
+            lo, hi = (c, hi) if area_abaixo(c) < A / 2 else (lo, c)
+        c = (lo + hi) / 2
+        Z = 0.0
+        for r in rets:
+            a0, a1 = r[k], r[k + 1]
+            w = r[3] - r[2] if k == 0 else r[1] - r[0]
+            for s0, s1 in ((a0, min(a1, c)), (max(a0, c), a1)):
+                if s1 > s0:
+                    Z += w * (s1 - s0) * abs((s0 + s1) / 2 - c)
+        return Z
+    return A, yc, zc, I33, I22, plastico("y"), plastico("z")
+
+
+def secao_parametrica(nome: str, forma: str, material: str, d: float, bf: float = 0.0, tf: float = 0.0,
+                      tw: float = 0.0) -> dict:
+    """Propriedades de seção (campos do SAP2000) a partir das dimensões, sem raios de concordância.
+    forma: "I" (d, bf, tf, tw), "C" (d, bf, tf, tw; abas para +3) ou "Pipe" (d = Ø externo, tw = parede)."""
+    s = {"SectionName": nome, "Material": material, "Shape": FORMAS[forma], "t3": d}
+    if forma == "Pipe":
+        D, t = d, tw
+        di = D - 2 * t
+        if t <= 0 or di < 0:
+            raise ValueError("tubo: parede inválida")
+        A = math.pi / 4 * (D ** 2 - di ** 2)
+        I = math.pi / 64 * (D ** 4 - di ** 4)
+        s.update(t2=D, tw=t, Area=A, I33=I, I22=I, TorsConst=2 * I, AS2=A / 2, AS3=A / 2, S33=2 * I / D, S22=2 * I / D,
+                 Z33=(D ** 3 - di ** 3) / 6, Z22=(D ** 3 - di ** 3) / 6, Cw=0.0)
+        return s
+    if min(d, bf, tf, tw) <= 0 or 2 * tf >= d or tw >= bf:
+        raise ValueError("dimensões inválidas")
+    h = d - 2 * tf
+    if forma == "I":
+        rets = [(d / 2 - tf, d / 2, -bf / 2, bf / 2), (-d / 2, -d / 2 + tf, -bf / 2, bf / 2),
+                (-h / 2, h / 2, -tw / 2, tw / 2)]
+    else:
+        rets = [(d / 2 - tf, d / 2, 0, bf), (-d / 2, -d / 2 + tf, 0, bf), (-h / 2, h / 2, 0, tw)]
+    A, _, zc, I33, I22, Z33, Z22 = _ret_props(rets)
+    # torção e empenamento pelas fórmulas do SAP2000 (placas: Σ b·t³/3·(1 − 0,63 t/b); Cw do I só com as mesas) —
+    # conferidas contra as seções W150X29.8, W410X38.8 e C150X75X6.5 do caso de validação (08/dez)
+    J = 2 * bf * tf ** 3 / 3 * (1 - 0.63 * tf / bf) + h * tw ** 3 / 3 * (1 - 0.63 * tw / h)
+    s.update(t2=bf, tf=tf, tw=tw, t2b=bf, tfb=tf, Area=A, I33=I33, I22=I22, TorsConst=J, AS2=d * tw,
+             AS3=5 / 3 * bf * tf, S33Top=2 * I33 / d, S33Bot=2 * I33 / d, Z33=Z33, Z22=Z22)
+    if forma == "I":
+        s.update(S22Left=2 * I22 / bf, S22Right=2 * I22 / bf, Cw=tf * bf ** 3 * (d - tf) ** 2 / 24)
+    else:
+        bp, hp = bf - tw / 2, d - tf
+        s.update(S22Left=I22 / zc, S22Right=I22 / (bf - zc),
+                 Cw=tf * bp ** 3 * hp ** 2 / 12 * (3 * bp * tf + 2 * hp * tw) / (6 * bp * tf + hp * tw))
+    return s
+
+
+def material_padrao(m) -> str:
+    return "A36" if "A36" in m.materiais else next(iter(m.materiais), "A36")
+
+
+def garantir_material(m, material: str, props: dict | None = None) -> str:
+    """Põe o material no modelo se ainda não existir: props dados (diálogo Material), lista padrão (A36,
+    A572Gr50…) ou a biblioteca (nucleo.materiais)."""
+    if material not in m.materiais:
+        if props is None and material in MATERIAIS_PADRAO:
+            props = dict(MATERIAIS_PADRAO[material])
+        if props is None:
+            from nucleo.materiais import procurar
+            mt = procurar(material)
+            if mt is not None and mt.estrutural:
+                props = mt.props()
+        if props is None:
+            raise ValueError(f"material '{material}' não existe no modelo nem na biblioteca")
+        m.materiais[material] = dict(props)
+    return material
+
+
+def perfil_base(m, secao: str) -> str:
+    """Perfil de uma seção (W250X32.7-A572Gr50 → W250X32.7), também depois de reabrir o .$2k (sufixo = material)."""
+    sec = m.secoes.get(secao) or {}
+    if "Perfil" in sec:
+        return sec["Perfil"]
+    mat = sec.get("Material", "")
+    if mat and secao.endswith("-" + mat) and secao[:-len(mat) - 1]:
+        return secao[:-len(mat) - 1]
+    return secao
+
+
+def aplicar_material(m, barras, material: str, props: dict | None = None) -> dict:
+    """Troca o material das barras (Editar material do SW): cada barra vai para a seção "perfil + material".
+    Devolve {barra: seção nova}."""
+    garantir_material(m, material, props)
+    out = {}
+    for f in barras:
+        b = m.barras[f]
+        nova = secao_para(m, perfil_base(m, b["secao"]), material)
+        b["secao"] = nova
+        out[f] = nova
+    return out
+
+
+def secao_para(m, perfil: str, material: str | None = None) -> str:
+    """Nome da seção do perfil no material pedido (cria se preciso). Seção é perfil + material (como no SAP2000):
+    o mesmo perfil em outro material vira a seção "<perfil>-<material>". material None = a do modelo/A36."""
+    if material is None:
+        if perfil in m.secoes:
+            return perfil
+        material = material_padrao(m)
+    garantir_material(m, material)
+    base = m.secoes.get(perfil)
+    if base is not None and base.get("Material") == material:
+        return perfil
+    if base is None and perfil not in catalogo():
+        raise ValueError(f"perfil '{perfil}' não existe no modelo nem no catálogo")
+    nome = perfil if base is None else f"{perfil}-{material}"
+    if nome not in m.secoes:
+        if perfil in catalogo():
+            m.secoes[nome] = secao_catalogo(perfil, material)
+            m.secoes[nome]["SectionName"] = nome
+        else:
+            m.secoes[nome] = dict(base, SectionName=nome, Material=material)
+        if nome != perfil:
+            m.secoes[nome]["Perfil"] = perfil
+    elif m.secoes[nome].get("Material") != material:
+        raise ValueError(f"já existe a seção '{nome}' com outro material")
+    return nome
+
+
+def secao_catalogo(perfil: str, material: str) -> dict:
+    """Seção com as propriedades tabeladas (com raios de concordância; SOLIDWORKS: calculadas pelo contorno)."""
+    return secao_de_entrada(catalogo()[perfil], perfil, material)
+
+
+def secao_de_entrada(p: dict, perfil: str, material: str) -> dict:
+    """Seção do SAP2000 a partir de uma entrada no formato do catálogo (catálogo, SOLIDWORKS ou perfil editado)."""
+    if "secao" in p:                                 # perfil do SOLIDWORKS de outra forma (caixão, cantoneira, tê…)
+        s = {"SectionName": perfil, "Material": material, **p["secao"]}
+        if p.get("Editado"):
+            s["Editado"] = dict(p["Editado"])
+        return s
+    s = {"SectionName": perfil, "Material": material, "Shape": FORMAS[p["forma"]]}
+    if p["forma"] == "Pipe":
+        s.update(t3=p["D"], t2=p["D"], tw=p["t"], Area=p["A"], I33=p["I"], I22=p["I"], TorsConst=p["J"],
+                 AS2=p["A"] / 2, AS3=p["A"] / 2, S33=p["S"], S22=p["S"], Z33=p["Z"], Z22=p["Z"], Cw=0.0)
+        if p.get("Editado"):
+            s["Editado"] = dict(p["Editado"])
+        return s
+    s.update(t3=p["d"], t2=p["bf"], tf=p["tf"], tw=p["tw"], t2b=p["bf"], tfb=p["tf"], Area=p["A"], I33=p["Ix"],
+             I22=p["Iy"], TorsConst=p["J"], AS2=p["d"] * p["tw"], AS3=5 / 3 * p["bf"] * p["tf"], S33Top=p["Sx"],
+             S33Bot=p["Sx"], Z33=p["Zx"], Z22=p["Zy"], Cw=p["Cw"])
+    if p["forma"] == "C":
+        s.update(S22Left=p["Iy"] / p["x"], S22Right=p["Iy"] / (p["bf"] - p["x"]))
+    else:
+        s.update(S22Left=p["Sy"], S22Right=p["Sy"])
+    if p.get("Editado"):                             # Meus perfis: forma e dimensões para reabrir a edição
+        s["Editado"] = dict(p["Editado"])
+    return s

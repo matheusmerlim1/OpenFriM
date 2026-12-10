@@ -1,0 +1,205 @@
+"""Nós e barras: criar, dividir, partir, remover e importar linhas."""
+from __future__ import annotations
+import numpy as np
+from nucleo.conversor_sap import DIRECOES, CargaBarra, ModeloSAP, Padrao
+from nucleo.edicao.constantes import MATERIAIS_PADRAO, _proximo
+from nucleo.edicao.areas import remover_area
+from nucleo.edicao.links_cargas import remover_link
+
+
+def novo_modelo() -> ModeloSAP:
+    m = ModeloSAP(juntas={}, restricoes={}, barras={}, secoes={}, materiais={}, padroes={}, combos={}, grupos={},
+                  preferencias_aco={"Provision": "ASD", "AnalMethod": "Direct Analysis"})
+    m.materiais["A36"] = dict(MATERIAIS_PADRAO["A36"])
+    m.padroes["DEAD"] = Padrao("DEAD", 1.0)
+    return m
+
+
+def adicionar_no(m: ModeloSAP, x: float, y: float, z: float, tol: float = 0.5) -> int:
+    """Nó novo (ou o existente na mesma posição, a menos de tol mm)."""
+    p = np.array([x, y, z], float)
+    for j, q in m.juntas.items():
+        if np.linalg.norm(q - p) <= tol:
+            return j
+    j = _proximo(m.juntas)
+    m.juntas[j] = p
+    return j
+
+
+def adicionar_barra(m: ModeloSAP, i: int, j: int, secao: str) -> int:
+    if i == j or i not in m.juntas or j not in m.juntas:
+        raise ValueError("barra precisa de dois nós diferentes e existentes")
+    if secao not in m.secoes:
+        raise ValueError(f"seção '{secao}' não definida")
+    f = _proximo(m.barras)
+    m.barras[f] = dict(i=i, j=j, rel_i=(), rel_j=(), cardinal=10, secao=secao)
+    return f
+
+
+def dividir_barra(m: ModeloSAP, f: int, partes: int) -> list[int]:
+    """Divide a barra em partes iguais (cargas distribuídas são repartidas pelos trechos)."""
+    b = m.barras[f]
+    pi, pj = m.juntas[b["i"]], m.juntas[b["j"]]
+    L = float(np.linalg.norm(pj - pi))
+    nos = [b["i"]] + [adicionar_no(m, *(pi + (pj - pi) * k / partes)) for k in range(1, partes)] + [b["j"]]
+    novas = [f] + [None] * (partes - 1)
+    b["j"] = nos[1]
+    rel_j, b["rel_j"] = b["rel_j"], ()
+    for k in range(1, partes):
+        novas[k] = adicionar_barra(m, nos[k], nos[k + 1], b["secao"])
+        _herdar(m.barras[novas[k]], b)
+    m.barras[novas[-1]]["rel_j"] = rel_j
+    for p in m.padroes.values():
+        p.deformacoes += [(n, e) for k, e in p.deformacoes if k == f for n in novas[1:]]
+        for c in [c for c in p.pontos if c.barra == f]:
+            k = min(int(c.dist / (L / partes)), partes - 1)
+            c.barra, c.dist = novas[k], c.dist - L * k / partes
+        velhas = [c for c in p.barras if c.barra == f]
+        p.barras = [c for c in p.barras if c.barra != f]
+        for c in velhas:
+            for a, bb, qa, qb in c.trechos:
+                q = lambda s: qa + (qb - qa) * (s - a) / (bb - a) if bb > a else qa  # noqa: E731
+                for k, fk in enumerate(novas):
+                    s0, s1 = L * k / partes, L * (k + 1) / partes
+                    lo, hi = max(a, s0), min(bb, s1)
+                    if hi > lo + 1e-9:
+                        p.barras.append(CargaBarra(fk, c.direcao, [(lo - s0, hi - s0, q(lo), q(hi))]))
+    for g in m.grupos.values():
+        if f in g:
+            g.extend(novas[1:])
+    return novas
+
+
+def _herdar(nova: dict, b: dict):
+    """Barra criada ao partir outra: mesmo ponto de inserção, ângulo de eixos locais e modificadores."""
+    nova["cardinal"] = b["cardinal"]
+    if b.get("jt_off"):
+        nova["jt_off"] = b["jt_off"]
+    for k in ("ang", "mod", "malha_nos"):
+        if k in b:
+            nova[k] = dict(b[k]) if k == "mod" else b[k]
+
+
+def remover_barra(m: ModeloSAP, f: int):
+    m.barras.pop(f)
+    m.rotulos.get("barras", {}).pop(f, None)
+    for p in m.padroes.values():
+        p.barras = [c for c in p.barras if c.barra != f]
+        p.pontos = [c for c in p.pontos if c.barra != f]
+        p.deformacoes = [(k, e) for k, e in p.deformacoes if k != f]
+    for g in m.grupos.values():
+        if f in g:
+            g.remove(f)
+
+
+def remover_no(m: ModeloSAP, j: int):
+    for f in [f for f, b in m.barras.items() if j in (b["i"], b["j"])]:
+        remover_barra(m, f)
+    for k in [k for k, lk in m.links.items() if j in (lk["i"], lk["j"])]:
+        remover_link(m, k)
+    for k in [k for k, a in m.areas.items() if j in a["nos"]]:
+        remover_area(m, k)
+    m.juntas.pop(j)
+    m.rotulos.get("juntas", {}).pop(j, None)
+    m.restricoes.pop(j, None)
+    for p in m.padroes.values():
+        p.nos = [(k, F) for k, F in p.nos if k != j]
+        p.recalques = [(k, U) for k, U in p.recalques if k != j]
+
+
+def partir_barra(m: ModeloSAP, f: int, no: int) -> int:
+    """Parte a barra f no nó dado (que está sobre ela, a menos de uma tolerância): f vai até o nó e uma barra nova
+    segue do nó ao fim. Rótula do fim, grupos e cargas acompanham. Devolve a barra nova."""
+    b = m.barras[f]
+    pi, pj = m.juntas[b["i"]], m.juntas[b["j"]]
+    L = float(np.linalg.norm(pj - pi))
+    s = float((m.juntas[no] - pi) @ ((pj - pi) / L))
+    j_velho, rel_j = b["j"], b["rel_j"]
+    b["j"], b["rel_j"] = no, ()
+    nova = adicionar_barra(m, no, j_velho, b["secao"])
+    m.barras[nova]["rel_j"] = rel_j
+    _herdar(m.barras[nova], b)
+    for p in m.padroes.values():
+        p.deformacoes += [(nova, e) for k, e in p.deformacoes if k == f]
+        for c in [c for c in p.pontos if c.barra == f and c.dist > s]:
+            c.barra, c.dist = nova, c.dist - s
+        velhas = [c for c in p.barras if c.barra == f]
+        p.barras = [c for c in p.barras if c.barra != f]
+        for c in velhas:
+            for a, bb, qa, qb in c.trechos:
+                q = lambda x: qa + (qb - qa) * (x - a) / (bb - a) if bb > a else qa  # noqa: E731
+                if a < s:
+                    p.barras.append(CargaBarra(f, c.direcao, [(a, min(bb, s), qa, q(min(bb, s)))]))
+                if bb > s:
+                    p.barras.append(CargaBarra(nova, c.direcao, [(max(a, s) - s, bb - s, q(max(a, s)), qb)]))
+    for g in m.grupos.values():
+        if f in g:
+            g.append(nova)
+    return nova
+
+
+def importar_linhas(m: ModeloSAP, linhas, secao: str, tol: float = 1.0) -> list[int]:
+    """Linhas (p1, p2) em mm → barras com a seção dada.
+    - pontas a menos de tol mm viram o mesmo nó (desenhos do SOLIDWORKS raramente fecham no milímetro);
+    - linha que recebe no vão a ponta de outra, ou passa por um nó existente, é dividida ali (ligação em T);
+    - ponta nova que cai no vão de uma barra que JÁ estava no modelo parte essa barra (ex.: viga nova chegando na
+      alma de uma viga existente importada de outro arquivo)."""
+    if secao not in m.secoes:
+        raise ValueError(f"seção '{secao}' não definida")
+    antigas = set(m.barras)
+    linhas = [[np.asarray(p, float) for p in ln] for ln in linhas]
+    # ponta que cai a menos de tol do VÃO de outra linha (ou de barra existente) vai para o eixo dela: no SOLIDWORKS
+    # a viga secundária costuma parar na face da principal, não no eixo
+    eixos = [(k, a, b) for k, (a, b) in enumerate(linhas)] +         [(-1, m.juntas[b["i"]], m.juntas[b["j"]]) for b in m.barras.values()]
+    for k, ln in enumerate(linhas):
+        for e in (0, 1):
+            p = ln[e]
+            if any(np.linalg.norm(p - q) <= tol for q in m.juntas.values()):
+                continue
+            for kk, a, b in eixos:
+                L = np.linalg.norm(b - a)
+                if kk == k or L <= tol:
+                    continue
+                u = (b - a) / L
+                s = float((p - a) @ u)
+                if tol < s < L - tol and np.linalg.norm(np.cross(p - a, u)) <= tol:
+                    ln[e] = a + u * s
+                    break
+    pontos = [p for ln in linhas for p in ln] + list(m.juntas.values())
+    novas = []
+    for a, b in linhas:
+        a, b = np.asarray(a, float), np.asarray(b, float)
+        L = np.linalg.norm(b - a)
+        if L <= tol:
+            continue
+        u = (b - a) / L
+        cortes = []
+        for s in sorted(float((p - a) @ u) for p in pontos
+                        if tol < (p - a) @ u < L - tol and np.linalg.norm(np.cross(p - a, u)) <= tol):
+            if not cortes or s - cortes[-1] > tol:
+                cortes.append(s)
+        ss = [0.0] + cortes + [L]
+        for s0, s1 in zip(ss[:-1], ss[1:]):
+            i, j = adicionar_no(m, *(a + u * s0), tol=tol), adicionar_no(m, *(a + u * s1), tol=tol)
+            if i != j and not any({b_["i"], b_["j"]} == {i, j} for b_ in m.barras.values()):
+                novas.append(adicionar_barra(m, i, j, secao))
+    for no in {m.barras[f][k] for f in novas for k in ("i", "j")}:
+        p = m.juntas[no]
+        for f in [f for f in m.barras if f in antigas]:
+            b = m.barras[f]
+            if no in (b["i"], b["j"]):
+                continue
+            pi, pj = m.juntas[b["i"]], m.juntas[b["j"]]
+            L = float(np.linalg.norm(pj - pi))
+            s = float((p - pi) @ ((pj - pi) / L))
+            if tol < s < L - tol and np.linalg.norm(np.cross(p - pi, (pj - pi) / L)) <= tol:
+                antigas.add(partir_barra(m, f, no))
+                break
+    return novas
+
+
+def direcao_nome(v) -> str:
+    for k, d in DIRECOES.items():
+        if np.allclose(d, v):
+            return k
+    raise ValueError(f"direção {v} sem nome no SAP2000")

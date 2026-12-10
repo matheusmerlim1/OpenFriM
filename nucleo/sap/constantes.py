@@ -1,0 +1,20 @@
+"""Constantes do conversor SAP2000: unidades, direções, graus de liberdade e links."""
+from __future__ import annotations
+import numpy as np
+
+SAP_PARA_MASTAN = np.array([[1.0, 0, 0], [0, 0, 1.0], [0, -1.0, 0]])
+GRAVIDADE = np.array([0.0, 0.0, -1.0])
+SINAL_ABAS_U = 1.0   # abas do U para +3 (dorso em −3): conferido contra as reações do SAP2000 (caso de validação)
+DIRECOES = {"Gravity": GRAVIDADE, "X": np.array([1.0, 0, 0]), "Y": np.array([0, 1.0, 0]), "Z": np.array([0, 0, 1.0])}
+FORCA = {"N": 1.0, "KN": 1e3, "KGF": 9.80665, "TONF": 9806.65, "LB": 4.4482216152605, "KIP": 4448.2216152605}
+COMPRIMENTO = {"MM": 1.0, "CM": 10.0, "M": 1000.0, "IN": 25.4, "FT": 304.8, "MICRON": 1e-3}
+MODS = ("AMod", "A2Mod", "A3Mod", "JMod", "I2Mod", "I3Mod", "MMod", "WMod")
+G_SAP = 9806.65                     # mm/s² (o SAP2000 converte carga em massa com esta g)
+ACEL = "@acel:"                     # caso de aceleração: ("@acel:UX", aceleração em mm/s²)
+GDL = ("U1", "U2", "U3", "R1", "R2", "R3")
+LINK_NULO = 1e-3
+LINK_FATOR = 1000.0             # link com comprimento = barra rigido_fator × LINK_FATOR mais rígida que a maior          # mm: link mais curto que isso = comprimento nulo (dois nós no mesmo lugar)
+FORMAS_VERIFICADAS = ("I/Wide Flange", "Channel", "Pipe")
+# GDL do link de comprimento nulo (eixos locais padrão do SAP2000: 1 = +Z, 2 = +X, 3 = +Y) → GDL MASTAN2
+# (X, Y = Z do SAP, Z = −Y do SAP; RX, RY = RZ do SAP, RZ = −RY do SAP)
+_GDL_NULO_MASTAN = (1, 0, 2, 4, 3, 5)
