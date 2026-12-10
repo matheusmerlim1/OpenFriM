@@ -30,27 +30,60 @@ def membro_estrutural(m, indices: list[int], perfil: str, tol: float = 1.0, card
     torno do eixo, graus) valem para as barras novas e as trocadas — como "Localizar perfil" e "Ângulo de rotação"
     do SOLIDWORKS. material: aço do perfil (None = o da seção existente ou A36). Devolve {"novas", "trocadas",
     "secao"}."""
-    from nucleo.modelador import importar_linhas, secao_para
+    from nucleo.modelador import secao_para
     perfil = secao_para(m, perfil, material)                   # seção = perfil + material (cria se preciso)
     ls = esboco_do_modelo(m)["linhas"]
-    novas_l, trocadas = [], []
     for k in indices:
         if ls[k].get("construcao"):
             raise ValueError(f"L{k + 1} é linha de construção — não vira membro (desmarque Construção)")
+    novas, trocadas = aplicar_perfil_trechos(m, [(ls[k]["a"], ls[k]["b"]) for k in indices], perfil, tol)
     for k in indices:
-        ln = ls[k]
-        if ln["perfil"]:
-            for f, b in m.barras.items():
-                if _no_segmento(m.juntas[b["i"]], ln["a"], ln["b"], tol) and \
-                   _no_segmento(m.juntas[b["j"]], ln["a"], ln["b"], tol):
-                    b["secao"] = perfil
-                    trocadas.append(f)
-        else:
-            novas_l.append(k)
-        ln["perfil"] = perfil
-    novas = importar_linhas(m, [(ls[k]["a"], ls[k]["b"]) for k in novas_l], perfil, tol=tol) if novas_l else []
+        ls[k]["perfil"] = perfil
     alinhar_barras(m, list(novas) + trocadas, cardinal, ang)
     return {"novas": novas, "trocadas": trocadas, "secao": perfil}
+
+
+def barras_no_trecho(m, a, b, tol: float = 1.0) -> list[int]:
+    """Barras com as duas pontas sobre o segmento a–b."""
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    return [f for f, br in m.barras.items()
+            if _no_segmento(m.juntas[br["i"]], a, b, tol) and _no_segmento(m.juntas[br["j"]], a, b, tol)]
+
+
+def aplicar_perfil_trechos(m, trechos, perfil: str, tol: float = 1.0) -> tuple[list[int], list[int]]:
+    """Membro estrutural num conjunto de trechos (linhas ou segmentos de arco) → (novas, trocadas).
+
+    Um trecho nunca fica com dois perfis (pedido de 10/dez): as barras que já estão sobre ele trocam de perfil (o
+    anterior é substituído), só a parte sem barra ganha barra nova, e barras repetidas (mesmos dois nós) que sobrarem
+    de partições são removidas."""
+    from nucleo.modelador import importar_linhas, remover_barra
+    trechos = [(np.asarray(a, float), np.asarray(b, float)) for a, b in trechos]
+    trocadas, faltam = [], []
+    for a, b in trechos:
+        fs = barras_no_trecho(m, a, b, tol)
+        coberto = sum(float(np.linalg.norm(m.juntas[m.barras[f]["j"]] - m.juntas[m.barras[f]["i"]])) for f in fs)
+        if coberto < float(np.linalg.norm(b - a)) - tol:
+            faltam.append((a, b))
+        for f in fs:
+            if f not in trocadas:
+                m.barras[f]["secao"] = perfil
+                trocadas.append(f)
+    novas = importar_linhas(m, faltam, perfil, tol=tol) if faltam else []
+    for a, b in trechos:                                       # pedaços de barras antigas partidas pelas novas
+        for f in barras_no_trecho(m, a, b, tol):
+            if m.barras[f]["secao"] != perfil:
+                m.barras[f]["secao"] = perfil
+                trocadas.append(f)
+    vistos: dict = {}
+    for f in sorted(m.barras):                                 # mesmo par de nós: fica a barra mais antiga
+        par = frozenset((m.barras[f]["i"], m.barras[f]["j"]))
+        if par in vistos:
+            remover_barra(m, f)
+        else:
+            vistos[par] = f
+    novas = [f for f in novas if f in m.barras]
+    trocadas = [f for f in dict.fromkeys(trocadas) if f in m.barras and f not in novas]
+    return novas, trocadas
 
 
 def alinhar_barras(m, barras, cardinal: int | None = None, ang: float | None = None):

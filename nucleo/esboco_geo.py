@@ -74,7 +74,7 @@ def segmentos_arco_membro(o, passo_graus: float = 10.0) -> list[tuple[np.ndarray
 def membro_arcos(m, indices: list[int], perfil: str, passo_graus: float = 10.0, cardinal: int | None = None,
                  ang: float | None = None, material: str | None = None) -> list[int]:
     """Arcos/círculos do esboço → barras retas (segmentos de no máximo passo_graus) com o perfil."""
-    from .modelador import importar_linhas, secao_para
+    from .modelador import secao_para
     e = esboco_do_modelo(m)
     perfil = secao_para(m, perfil, material)
     segs = []
@@ -84,7 +84,8 @@ def membro_arcos(m, indices: list[int], perfil: str, passo_graus: float = 10.0, 
             raise ValueError(f"A{o['id']} é de construção — não vira membro")
         segs += segmentos_arco_membro(o, passo_graus)
         o["perfil"] = perfil
-    novas = importar_linhas(m, segs, perfil, tol=1.0) if segs else []
+    from nucleo.esboco_modelo.membros import aplicar_perfil_trechos
+    novas, trocadas = aplicar_perfil_trechos(m, segs, perfil, tol=1.0) if segs else ([], [])
     from .esboco import alinhar_barras
-    alinhar_barras(m, novas, cardinal, ang)
+    alinhar_barras(m, novas + trocadas, cardinal, ang)          # arco que já era membro: troca o perfil das barras
     return novas

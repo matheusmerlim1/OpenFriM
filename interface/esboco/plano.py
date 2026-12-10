@@ -21,12 +21,14 @@ class PlanoMixin:
         self.historico.append(copy.deepcopy(vars(self.m)))
         del self.historico[:-40]
         self.refazer.clear()
+        getattr(self.j, "_atualizar_desfazer", lambda: None)()     # botões ↶ ↷ da barra
 
     def _trocar_estado(self, de: list, para: list, nome: str):
         if not de or not self.j.proj:
             return False
         para.append(copy.deepcopy(vars(self.m)))
         vars(self.m).update(de.pop())
+        getattr(self.j, "_atualizar_desfazer", lambda: None)()
         self.sel, self.ini, self.arrasto, self.cursor = [], None, None, None
         self.sel_ext, self.pts, self._cota_pend = [], [], []
         self.cota_sel = None

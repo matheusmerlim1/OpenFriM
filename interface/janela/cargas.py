@@ -51,6 +51,7 @@ class CargasMixin:
             self.abrir_pm("vento")
             self.pm.definir_selecao(list(d.escolhidas))
             return None
+        self.marco()
         res = d.aplicar()
         self.cfg.setValue("vento/param", json.dumps(d.dados(), ensure_ascii=False))
         p = d.padrao()
@@ -90,9 +91,13 @@ class CargasMixin:
             self.fechar_pm(redesenhar=False)
             self.abrir_vento(escolhidas=sel)
             return True
+        self.marco()                                      # Ctrl+Z / ↶ desfaz a carga, o apoio, a área…
         try:
             msg = self.pm.aplicar()
         except ValueError as e:
+            if self.esb.historico:
+                self.esb.historico.pop()
+            self._atualizar_desfazer()
             QMessageBox.warning(self, self.pm.lb_titulo.text(), str(e))
             return False
         self.log(msg)
@@ -225,6 +230,7 @@ class CargasMixin:
         if ch[0] == "padrao" and perguntar(self, "Excluir padrão", f"Excluir o padrão {ch[1]} e todas as "
                                                       "cargas dele?") != QMessageBox.Yes:
             return
+        self.marco()
         self.log(excluir_item(self.proj.sap, ch))
         self.destaque = None
         self.editor.recarregar()

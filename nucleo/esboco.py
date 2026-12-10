@@ -49,6 +49,8 @@ from nucleo.esboco_modelo.membros import (  # noqa: F401
     _no_segmento,
     _vec,
     alinhar_barras,
+    aplicar_perfil_trechos,
+    barras_no_trecho,
     barras_da_linha,
     barras_das_linhas,
     ligar_ponto,

@@ -71,6 +71,12 @@ memória de cálculo em Word. O modelo volta para o SAP2000 com perfis, cargas e
 - A árvore de cargas mostra a força aplicada em cada carga e a resultante de cada padrão.
 - Vento NBR 6123: as barras atingidas são escolhidas de dois jeitos. No automático, entram todas as barras do plano
   escolhido. Com "Escolher na vista…", você clica nas barras e o ✓ volta ao diálogo. O perfil não é mais pedido.
+- Barra de arquivo no estilo do SOLIDWORKS: Início, Novo ▾, Abrir, Salvar ▾ (Salvar como, Exportar SAP2000),
+  Imprimir ▾ (print, relatório), Desfazer/Refazer (Ctrl+Z/Ctrl+Y; valem para esboço, membros, cargas, vento e
+  exclusões na árvore), Selecionar e Rodar (semáforo).
+- Membro estrutural substitui o perfil anterior: uma linha ou arco nunca fica com dois perfis (as barras que já
+  estão no trecho trocam de perfil; barra repetida é removida).
+- Novo modelo: o perfil é escolhido na lista do catálogo (família + perfil) ou digitado.
 - Abrir aceita .$2k/.s2k/.sdb, .sldprt (peça soldada) e .igs/.iges (linhas). Não há botões de importar separados.
 
 Sem o OpenSees, um solver interno faz 1ª e 2ª ordem elástica.

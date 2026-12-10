@@ -54,8 +54,8 @@ class MenusMixin:
         self._acao(m, "Novo padrão de carga…", lambda: self._arvore_acao("novo_padrao", None))
         m = mb.addMenu("E&ditar")
         self._acao(m, "Meus perfis (catálogo)…", lambda: self.meus_perfis())
-        self._acao(m, "Desfazer", lambda: self.esb.desfazer(), "Ctrl+Z")
-        self._acao(m, "Refazer", lambda: self.esb.refazer_(), "Ctrl+Y")
+        self._acao(m, "Desfazer", lambda: self.desfazer(), "Ctrl+Z")
+        self._acao(m, "Refazer", lambda: self.refazer(), "Ctrl+Y")
         self.menu_vista = mb.addMenu("&Vista")
         from interface.navegacao import TECLA_VISTA
         self._acao(self.menu_vista, "Cores das linhas (perfil / material)…", lambda: self.cores_linhas())
@@ -114,15 +114,7 @@ class MenusMixin:
         return d
 
     def _barra_ferramentas(self):
-        from PySide6.QtWidgets import QStyle
-        ta = QToolBar("Arquivo")
-        ta.setObjectName("arquivo")
-        self.addToolBar(ta)
-        for nome, func, ic in [("Novo", self.novo_assistente, QStyle.SP_FileIcon), ("Abrir", self._pedir_arquivo,
-                                QStyle.SP_DialogOpenButton), ("Salvar", self.salvar, QStyle.SP_DialogSaveButton)]:
-            a = self._acao(ta, nome, func)
-            a.setIcon(self.style().standardIcon(ic))
-        ta.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+        self._barra_arquivo()                     # ícones como os do SOLIDWORKS (interface/janela/barra_arquivo.py)
         tb = QToolBar("Vista")
         tb.setObjectName("principal")
         self.addToolBar(tb)

@@ -166,7 +166,8 @@ class AcoesMembroMixin:
             mat = self.pmb.material()
             from nucleo.modelador import garantir_material
             garantir_material(self.m, mat, self.pmb.material_props())
-            r = S.membro_estrutural(self.m, self.sel, perfil, cardinal=card, ang=ang, material=mat) if self.sel                 else {"novas": [], "trocadas": []}
+            r = S.membro_estrutural(self.m, self.sel, perfil, cardinal=card, ang=ang, material=mat) if self.sel \
+                else {"novas": [], "trocadas": []}
             if arcos:
                 r["novas"] = list(r["novas"]) + list(G.membro_arcos(self.m, arcos, perfil, cardinal=card, ang=ang,
                                                                      material=mat))

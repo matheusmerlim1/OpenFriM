@@ -31,6 +31,7 @@ from interface.janela.constantes import (  # noqa: F401
 from interface.janela.dialogo_iges import DialogoIGES  # noqa: F401
 from interface.janela.analise import AnaliseMixin, Trabalho  # noqa: F401
 from interface.janela.menus import MenusMixin
+from interface.janela.barra_arquivo import BarraArquivoMixin
 from interface.janela.ribbon import RibbonMixin
 from interface.janela.arquivo import ArquivoMixin
 from interface.janela.vista import VistaMixin
@@ -49,7 +50,7 @@ from interface.janela.relatorio import RelatorioMixin
 pv.global_theme.allow_empty_mesh = True          # modelo só de cascas: malha de barras vazia
 
 
-class Janela(MenusMixin, RibbonMixin, ArquivoMixin, AnaliseMixin, VistaMixin, SimbolosMixin, DesenhoMixin,
+class Janela(MenusMixin, BarraArquivoMixin, RibbonMixin, ArquivoMixin, AnaliseMixin, VistaMixin, SimbolosMixin, DesenhoMixin,
              CascasMixin, LegendaMixin, GraficoMixin, LayoutMixin, MouseMixin, CargasMixin, PerfisMixin, SelecaoMixin,
              FigurasMixin, RelatorioMixin, QMainWindow):
     """Janela principal. Cada assunto está num mixin de interface/janela/ (menus, arquivo, análise, desenho…);
