@@ -1,0 +1,224 @@
+"""Membro estrutural: linhas ↔ barras, alinhar, importar, mover e remover linhas; tabelas .$2k."""
+from __future__ import annotations
+import numpy as np
+from nucleo.esboco_modelo.planos import T_ARCOS, T_COTAS, T_LINHAS, T_PLANOS, T_PONTOS, T_RELACOES
+from nucleo.esboco_modelo.linhas import adicionar_linha, esboco_do_modelo, nova_linha
+
+
+def _no_segmento(p, a, b, tol):
+    L = np.linalg.norm(b - a)
+    u = (b - a) / L
+    s = (p - a) @ u
+    return -tol <= s <= L + tol and np.linalg.norm(np.cross(p - a, u)) <= tol
+
+
+def barras_das_linhas(m, indices: list[int], tol: float = 1.0) -> list[int]:
+    """Barras do modelo que ficam sobre as linhas do esboço dadas (para editar o membro estrutural)."""
+    ls = esboco_do_modelo(m)["linhas"]
+    out = []
+    for f, b in m.barras.items():
+        if any(_no_segmento(m.juntas[b["i"]], ls[k]["a"], ls[k]["b"], tol) and
+               _no_segmento(m.juntas[b["j"]], ls[k]["a"], ls[k]["b"], tol) for k in indices):
+            out.append(f)
+    return out
+
+
+def membro_estrutural(m, indices: list[int], perfil: str, tol: float = 1.0, cardinal: int | None = None,
+                      ang: float | None = None, material: str | None = None) -> dict:
+    """Linhas do esboço → barras com o perfil (ligando nas pontas/meios como a importação IGES). Linha que já era
+    membro troca o perfil das barras dela. cardinal (ponto de inserção do SAP2000, 1–11) e ang (rotação do perfil em
+    torno do eixo, graus) valem para as barras novas e as trocadas — como "Localizar perfil" e "Ângulo de rotação"
+    do SOLIDWORKS. material: aço do perfil (None = o da seção existente ou A36). Devolve {"novas", "trocadas",
+    "secao"}."""
+    from nucleo.modelador import importar_linhas, secao_para
+    perfil = secao_para(m, perfil, material)                   # seção = perfil + material (cria se preciso)
+    ls = esboco_do_modelo(m)["linhas"]
+    novas_l, trocadas = [], []
+    for k in indices:
+        if ls[k].get("construcao"):
+            raise ValueError(f"L{k + 1} é linha de construção — não vira membro (desmarque Construção)")
+    for k in indices:
+        ln = ls[k]
+        if ln["perfil"]:
+            for f, b in m.barras.items():
+                if _no_segmento(m.juntas[b["i"]], ln["a"], ln["b"], tol) and \
+                   _no_segmento(m.juntas[b["j"]], ln["a"], ln["b"], tol):
+                    b["secao"] = perfil
+                    trocadas.append(f)
+        else:
+            novas_l.append(k)
+        ln["perfil"] = perfil
+    novas = importar_linhas(m, [(ls[k]["a"], ls[k]["b"]) for k in novas_l], perfil, tol=tol) if novas_l else []
+    alinhar_barras(m, list(novas) + trocadas, cardinal, ang)
+    return {"novas": novas, "trocadas": trocadas, "secao": perfil}
+
+
+def alinhar_barras(m, barras, cardinal: int | None = None, ang: float | None = None):
+    """Ponto de inserção e rotação do perfil nas barras (None = não muda)."""
+    from nucleo.modelador import INSERCAO
+    if cardinal is not None and cardinal not in INSERCAO.values():
+        raise ValueError(f"ponto de inserção inválido: {cardinal}")
+    for f in barras:
+        if cardinal is not None:
+            m.barras[f]["cardinal"] = int(cardinal)
+        if ang is not None:
+            m.barras[f]["ang"] = float(ang) % 360.0
+
+
+def registrar_importadas(m, linhas, grupos: list[dict], membros: set[int], perfil: str, tol: float,
+                         origem: str = "IGES") -> int:
+    """Linhas importadas (IGES do SOLIDWORKS) também ficam no esboço, para poder trocar o perfil, transformar em
+    membro ou apagar depois. As que viraram barra levam o perfil; as demais linhas de ESBOÇO entram sem perfil
+    (as "fora de esboço" — arestas de sólidos — só se foram escolhidas). Pontas a menos de tol de um nó vão para o
+    nó (a importação as ligou ali). Devolve quantas linhas entraram."""
+    nos = np.array(list(m.juntas.values())) if m.juntas else np.zeros((0, 3))
+
+    def gruda(p):
+        p = np.asarray(p, float)
+        if len(nos):
+            d = np.linalg.norm(nos - p, axis=1)
+            k = int(np.argmin(d))
+            if d[k] <= tol:
+                return nos[k].copy()
+        return p
+
+    de_grupo = {}
+    for g in grupos:
+        solta = g["nome"].startswith("Linhas fora de esboço")
+        for i in g["linhas"]:
+            if not solta or i in membros:
+                de_grupo.setdefault(i, f"{origem}: {g['nome'].split(' — ')[0]}")
+    if not grupos:
+        de_grupo = {i: origem for i in range(len(linhas))}
+    n = 0
+    ls = esboco_do_modelo(m)["linhas"]
+    for i, plano in sorted(de_grupo.items()):
+        a, b = gruda(linhas[i][0]), gruda(linhas[i][1])
+        k = adicionar_linha(m, a, b, plano)
+        if k is None:                                     # já estava no esboço: só atualiza o perfil
+            k = next((j for j, ln in enumerate(ls) if {tuple(np.round(ln["a"], 3)), tuple(np.round(ln["b"], 3))} ==
+                      {tuple(np.round(a, 3)), tuple(np.round(b, 3))}), None)
+        else:
+            n += 1
+        if k is not None and i in membros:
+            ls[k]["perfil"] = perfil
+    return n
+
+
+def ligar_ponto(m, p, tol: float = 0.5) -> int:
+    """Ligação: a ponta de uma linha nova que cai no meio de outra linha de esboço divide essa linha ali (as duas
+    passam a ter um ponto em comum, como a relação 'coincidente' do SOLIDWORKS; virando membro, as barras já saem
+    ligadas). Linha que já é membro não é dividida aqui — a barra dela é partida quando a nova vira membro."""
+    from nucleo.esboco_rel import ao_dividir_linha
+    p = np.asarray(p, float)
+    e = esboco_do_modelo(m)
+    ls = e["linhas"]
+    n = 0
+    for k in range(len(ls)):
+        ln = ls[k]
+        if ln["perfil"] or np.linalg.norm(ln["a"] - p) <= tol or np.linalg.norm(ln["b"] - p) <= tol:
+            continue
+        if _no_segmento(p, ln["a"], ln["b"], tol):
+            nv = nova_linha(e, p, ln["b"], ln["plano"], construcao=ln.get("construcao", False),
+                            centro=ln.get("centro", False))
+            ln["b"] = p.copy()
+            ao_dividir_linha(e, ln["id"], nv["id"])
+            n += 1
+    return n
+
+
+def mover_ponto(m, antigo, novo, tol: float = 0.5) -> dict:
+    """Arrasta um ponto do esboço: as pontas de todas as linhas ligadas nele vão junto; se houver um nó do modelo
+    ali, o nó também se move (as barras acompanham). Devolve {"pontas": n, "no": id do nó ou None}."""
+    antigo, novo = np.asarray(antigo, float), np.asarray(novo, float)
+    n = 0
+    for ln in esboco_do_modelo(m)["linhas"]:
+        for e in ("a", "b"):
+            if np.linalg.norm(ln[e] - antigo) <= tol:
+                ln[e] = novo.copy()
+                n += 1
+    no = next((j for j, q in m.juntas.items() if np.linalg.norm(q - antigo) <= tol), None)
+    if no is not None:
+        m.juntas[no] = novo.copy()
+    return {"pontas": n, "no": no}
+
+
+def barras_da_linha(m, ln, tol: float = 1.0) -> list[int]:
+    return [f for f, b in m.barras.items()
+            if _no_segmento(m.juntas[b["i"]], ln["a"], ln["b"], tol) and _no_segmento(m.juntas[b["j"]], ln["a"], ln["b"], tol)]
+
+
+def linhas_das_barras(m, tol: float = 1.0) -> int:
+    """Toda barra do modelo (aberta do SAP2000, criada na aba Barras, importada) passa a ter uma linha de esboço
+    com o perfil dela — assim dá para selecionar, trocar o perfil ou apagar pelo esboço. Devolve quantas entraram."""
+    ls = esboco_do_modelo(m)["linhas"]
+    com = [ln for ln in ls if ln["perfil"]]
+    n = 0
+    for f, b in m.barras.items():
+        a, c = m.juntas[b["i"]], m.juntas[b["j"]]
+        if np.linalg.norm(c - a) <= tol:
+            continue
+        if any(_no_segmento(a, ln["a"], ln["b"], tol) and _no_segmento(c, ln["a"], ln["b"], tol) for ln in com):
+            continue
+        sem = next((ln for ln in ls if not ln["perfil"] and _no_segmento(a, ln["a"], ln["b"], tol)
+                    and _no_segmento(c, ln["a"], ln["b"], tol)), None)
+        if sem is not None and np.linalg.norm(sem["b"] - sem["a"]) - np.linalg.norm(c - a) <= tol:
+            sem["perfil"] = b["secao"]                 # a linha sem perfil era exatamente esta barra
+            com.append(sem)
+            continue
+        com.append(nova_linha(esboco_do_modelo(m), a, c, "Modelo", b["secao"]))
+        n += 1
+    return n
+
+
+def remover_linhas(m, indices, apagar_barras: bool = False, tol: float = 1.0) -> dict:
+    """Apaga linhas do esboço; com apagar_barras, também as barras que estão sobre as linhas que eram membro (e os
+    nós que ficarem soltos, sem apoio nem carga). Devolve {"linhas": n, "barras": [...]}."""
+    from nucleo.modelador import remover_barra, remover_no
+    ls = esboco_do_modelo(m)["linhas"]
+    fora = set(indices)
+    barras = []
+    if apagar_barras:
+        for k in sorted(fora):
+            if ls[k]["perfil"]:
+                barras += [f for f in barras_da_linha(m, ls[k], tol) if f not in barras]
+        nos = {m.barras[f][e] for f in barras for e in ("i", "j")}
+        for f in barras:
+            remover_barra(m, f)
+        usados = {b[e] for b in m.barras.values() for e in ("i", "j")}
+        carregados = {j for p in m.padroes.values() for j, _ in p.nos}
+        for j in nos - usados:
+            if j not in m.restricoes and j not in carregados:
+                remover_no(m, j)
+    from nucleo.esboco_rel import limpar_referencias
+    m.esboco["linhas"] = [ln for k, ln in enumerate(ls) if k not in fora]
+    limpar_referencias(m.esboco)
+    return {"linhas": len(fora), "barras": barras}
+
+
+# ---- .$2k ----------------------------------------------------------------------------------------------------
+def _vec(txt) -> list:
+    return [float(x) for x in str(txt).split(",")] if str(txt) not in ("", "-") else []
+
+
+def tabelas_s2k(m) -> list[tuple[str, list[dict]]]:
+    e = esboco_do_modelo(m)
+    pl = [dict(Nome=p.nome, Ox=p.origem[0], Oy=p.origem[1], Oz=p.origem[2], Ux=p.u[0], Uy=p.u[1], Uz=p.u[2],
+               Vx=p.v[0], Vy=p.v[1], Vz=p.v[2]) for p in e["planos"]]
+    li = [dict(Linha=k + 1, Plano=ln["plano"] or "-", X1=ln["a"][0], Y1=ln["a"][1], Z1=ln["a"][2], X2=ln["b"][0],
+               Y2=ln["b"][1], Z2=ln["b"][2], Perfil=ln["perfil"] or "-", Id=ln["id"],
+               Construcao="Centro" if ln.get("centro") else ("Sim" if ln.get("construcao") else "Nao"))
+          for k, ln in enumerate(e["linhas"])]
+    ar = [dict(Id=o["id"], Plano=o["plano"] or "-", Cx=o["c"][0], Cy=o["c"][1], Cz=o["c"][2], Ax=o["a"][0],
+               Ay=o["a"][1], Az=o["a"][2], Bx=o["b"][0], By=o["b"][1], Bz=o["b"][2], Nx=o["n"][0], Ny=o["n"][1],
+               Nz=o["n"][2], Circulo="Sim" if o.get("circulo") else "Nao",
+               Construcao="Sim" if o.get("construcao") else "Nao", Perfil=o.get("perfil") or "-") for o in e["arcos"]]
+    po = [dict(Id=o["id"], Plano=o["plano"] or "-", X=o["p"][0], Y=o["p"][1], Z=o["p"][2]) for o in e["pontos"]]
+
+    def base(x):
+        return "-" if x.get("base") is None else ",".join(f"{v:.9g}" for q in x["base"] for v in q)
+    re_ = [dict(Tipo=r["tipo"], Refs=";".join(r["refs"]), Base=base(r), Modo=r.get("modo", "-")) for r in e["relacoes"]]
+    co = [dict(Tipo=c["tipo"], Refs=";".join(c["refs"]), Valor=c["valor"], Base=base(c), Alvo=c.get("alvo", 0.0),
+               Pos="-" if c.get("pos") is None else ",".join(f"{v:.9g}" for v in c["pos"]))
+          for c in e["cotas"]]
+    return [(T_PLANOS, pl), (T_LINHAS, li), (T_ARCOS, ar), (T_PONTOS, po), (T_RELACOES, re_), (T_COTAS, co)]
