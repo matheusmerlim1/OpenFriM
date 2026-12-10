@@ -15,7 +15,7 @@ class RibbonMixin:
     def _command_manager(self):
         """CommandManager do SOLIDWORKS: abas embaixo, na ordem do trabalho; em cada aba, da esquerda p/ a direita."""
         from interface.command_manager import CommandManager
-        from interface.esboco_ui import FERRAMENTAS
+        from interface.esboco.constantes import FERRAMENTAS
         from nucleo.esboco import ESBOCO_3D
         self._acoes_cm: dict[str, QAction] = {}
         cm = self.cm = CommandManager()
@@ -305,7 +305,7 @@ class RibbonMixin:
         _recolhiveis(self.pm)                                # caixas do PropertyManager recolhem pelo título
         self.pilha = QStackedWidget()
         self.pilha.addWidget(self.arvore)
-        from interface.esboco_ui import rolagem
+        from interface.esboco.paineis import rolagem
         self.pilha.addWidget(rolagem(self.pm))
         self.pilha.addWidget(self.esb.area_pe)
         self.pilha.addWidget(self.esb.area_pmb)

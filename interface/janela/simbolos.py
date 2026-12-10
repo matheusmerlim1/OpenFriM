@@ -73,7 +73,7 @@ class SimbolosMixin:
 
     def _desenhar_links(self, pl, pares, cor=None, nome="links", largura=3):
         """Links (nós presos sem barra) em traço-tracejado roxo, como no SAP2000; nós no mesmo lugar: anel no nó."""
-        from interface.esboco_ui import COR_LINK
+        from interface.esboco.constantes import COR_LINK
         m = self.proj.sap
         cor = cor or COR_LINK
         segs, nulos, n_links = [], [], 0

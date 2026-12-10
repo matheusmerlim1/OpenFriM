@@ -1,0 +1,194 @@
+"""Ações sobre a seleção (deslocar, espelhar, padrões) e membro estrutural."""
+from __future__ import annotations
+import numpy as np
+from PySide6.QtWidgets import QDialog, QMessageBox
+from interface.esboco_dialogos import DialogoDeslocar, DialogoPadraoCircular, DialogoPadraoLinear
+from nucleo import esboco as S
+from nucleo import esboco_geo as G
+from nucleo import esboco_rel as R
+
+
+class AcoesMembroMixin:
+    """Ações sobre a seleção (deslocar, espelhar, padrões) e membro estrutural. (parte de ControleEsboco)."""
+
+    # ---- ações sobre a seleção ----------------------------------------------------------------------------------
+    def _refs_entidades(self):
+        return [r for r in self.refs_sel() if "." not in r and r[0] in "LA"]
+
+    def _acao(self, nome, f):
+        self.marco()
+        try:
+            novas = f()
+        except ValueError as ex:
+            self.historico.pop()
+            self._aviso(nome, str(ex))
+            return None
+        self.sel, self.sel_ext = [], []
+        self._depois_de_mudar(f"{nome}: {len(novas) if isinstance(novas, list) else novas} entidade(s)")
+        return novas
+
+    def acao_construcao(self):
+        refs = self._refs_entidades()
+        if not refs:
+            return self._aviso("Construção", "selecione linhas ou arcos")
+        return self._acao("Construção", lambda: G.alternar_construcao(self.m, refs))
+
+    def acao_deslocar(self, valores: dict | None = None):
+        refs = self._refs_entidades()
+        if not refs:
+            return self._aviso("Deslocar", "selecione as linhas/arcos (contorno)")
+        if valores is None:
+            d = DialogoDeslocar(self.j, len(refs))
+            if d.exec() != QDialog.Accepted:
+                return None
+            valores = d.valores()
+        return self._acao("Deslocar", lambda: G.deslocar(self.m, self.plano, refs, **valores))
+
+    def acao_espelhar(self, eixo: str | None = None):
+        refs = self._refs_entidades()
+        if eixo is None:
+            centros = [r for r in refs if r[0] == "L" and R.entidade(S.esboco_do_modelo(self.m), r).get("centro")]
+            eixo = centros[0] if len(centros) == 1 else (refs[-1] if refs and refs[-1][0] == "L" and not centros
+                                                          else None)
+        if eixo is None or len([r for r in refs if r != eixo]) == 0:
+            return self._aviso("Espelhar", "selecione as entidades e UMA linha de centro (o eixo)")
+        return self._acao("Espelhar", lambda: G.espelhar(self.m, self.plano, [r for r in refs if r != eixo], eixo))
+
+    def acao_padrao_linear(self, valores: dict | None = None):
+        refs = self._refs_entidades()
+        if not refs:
+            return self._aviso("Padrão linear", "selecione as entidades")
+        if valores is None:
+            d = DialogoPadraoLinear(self.j, len(refs))
+            if d.exec() != QDialog.Accepted:
+                return None
+            valores = d.valores()
+        return self._acao("Padrão linear", lambda: G.padrao_linear(self.m, self.plano, refs, **valores))
+
+    def acao_padrao_circular(self, valores: dict | None = None):
+        refs = self._refs_entidades()
+        if not refs:
+            return self._aviso("Padrão circular", "selecione as entidades (e, se quiser, um ponto = centro)")
+        if valores is None:
+            pts = [r for r in self.refs_sel() if "." in r or r[0] in "PO"]
+            c = self.plano.para_2d(R.coord(S.esboco_do_modelo(self.m), pts[0])) if pts else (0.0, 0.0)
+            d = DialogoPadraoCircular(self.j, len(refs), c)
+            if d.exec() != QDialog.Accepted:
+                return None
+            valores = d.valores()
+        return self._acao("Padrão circular", lambda: G.padrao_circular(self.m, self.plano, refs, **valores))
+
+    def acao_converter(self):
+        fora = [k for k in self.sel if not self._no_plano(self.linhas[k]["a"], self.linhas[k]["b"])]
+        if not fora:
+            return self._aviso("Converter entidades", "selecione linhas/barras de OUTRO plano (vista 3D) para "
+                                                       "projetar neste plano")
+        return self._acao("Converter entidades", lambda: G.converter_entidades(self.m, self.plano, linhas=fora))
+
+    # ---- membro estrutural ---------------------------------------------------------------------------------------
+    def abrir_membro(self, perfil: str | None = None):
+        j = self.j
+        if not j.proj:
+            j.novo()
+        pre = list(self.sel)
+        self.pmb.lb_titulo.setText("Membro estrutural")
+        if self.ativo:
+            self.sair(True)
+        S.linhas_das_barras(self.m)
+        if j.pm_ativo:
+            j.fechar_pm(redesenhar=False)
+        atual = perfil or self.pmb.cb_perfil.currentText() or j.editor.cb_secao_nova.currentText()
+        self.pmb.carregar_perfis(self.m, atual)
+        self.membro = True
+        j.pilha.setCurrentWidget(self.area_pmb)
+        j._docks["Estudo"].show()
+        j._docks["Estudo"].raise_()
+        j.canto.mostrar("membro")
+        if getattr(j, "cm", None) is not None:
+            j.cm.mostrar("2 Perfil")
+        self._docs_direita_membro = j.esconder_direita(True)
+        j.modo_tela_cheia_esboco(True)
+        self._membro_sel(pre)
+        if not self.linhas:
+            j.log("Membro estrutural: não há linhas de esboço — desenhe primeiro (Esboço › Linha) ou importe um IGES.")
+
+    def editar_membro(self, secao: str, cardinal: int = 10, ang: float = 0.0):
+        """Editar um membro estrutural da árvore: abre o PropertyManager com as linhas dele já escolhidas, o perfil e
+        o alinhamento atuais (como Editar recurso no SOLIDWORKS)."""
+        from nucleo.arvore_modelo import grupos_membros
+        S.linhas_das_barras(self.m)
+        alvo = set(grupos_membros(self.m).get((secao, int(cardinal), round(float(ang), 3)), []))
+        ks = [k for k, ln in enumerate(self.linhas) if ln.get("perfil") and alvo & set(S.barras_das_linhas(self.m, [k]))]
+        self.sel = ks
+        self.abrir_membro(secao)
+        self._membro_sel(ks)
+        self.pmb.seletor.definir(cardinal=cardinal)
+        self.pmb.sp_ang.setValue(float(ang))
+        self.pmb.lb_titulo.setText(f"Membro estrutural — editar {secao}")
+        return ks
+
+    def _linha_com_barra(self, k: int) -> dict:
+        """Linha k do esboço + rotação e ponto de inserção da barra que está sobre ela (se já é membro)."""
+        ln = dict(self.linhas[k])
+        if ln.get("perfil"):
+            from nucleo.esboco import _no_segmento
+            for f, b in self.m.barras.items():
+                if b.get("secao") != ln["perfil"]:
+                    continue
+                pi, pj = self.m.juntas[b["i"]], self.m.juntas[b["j"]]
+                if _no_segmento(pi, ln["a"], ln["b"], 1.0) and _no_segmento(pj, ln["a"], ln["b"], 1.0):
+                    ln["ang"], ln["cardinal"], ln["barra"] = b.get("ang", 0.0), b.get("cardinal", 10), f
+                    break
+        return ln
+
+    def _membro_sel(self, idx):
+        self.sel = sorted(set(idx))
+        lst = self.pmb.lista
+        lst.clear()
+        for k in self.sel:
+            ln = self.linhas[k]
+            lst.addItem(f"L{k + 1}  {np.linalg.norm(ln['b'] - ln['a']):.0f} mm  {ln['perfil'] or '(sem perfil)'}")
+        for ref in self.sel_ext:
+            if ref[0] == "A" and "." not in ref:
+                lst.addItem(f"{ref}  arco (vira barras retas de até 10°)")
+        self.j.desenhar()
+
+    def aplicar_membro(self):
+        esb = S.esboco_do_modelo(self.m)
+        arcos = [k for k, o in enumerate(esb["arcos"]) if f"A{o['id']}" in self.sel_ext]
+        if not self.sel and not arcos:
+            QMessageBox.information(self.j, "Membro estrutural", "Clique nas linhas do esboço que viram barra.")
+            return None
+        perfil = self.pmb.cb_perfil.currentText().strip()
+        self.marco()
+        try:
+            card, ang = self.pmb.seletor.cardinal, self.pmb.sp_ang.value()
+            mat = self.pmb.material()
+            from nucleo.modelador import garantir_material
+            garantir_material(self.m, mat, self.pmb.material_props())
+            r = S.membro_estrutural(self.m, self.sel, perfil, cardinal=card, ang=ang, material=mat) if self.sel                 else {"novas": [], "trocadas": []}
+            if arcos:
+                r["novas"] = list(r["novas"]) + list(G.membro_arcos(self.m, arcos, perfil, cardinal=card, ang=ang,
+                                                                     material=mat))
+        except ValueError as e:
+            self.historico.pop()
+            QMessageBox.warning(self.j, "Membro estrutural", str(e))
+            return None
+        self.sel_ext = []
+        self.j.log(f"Membro estrutural {r.get('secao', perfil)} ({self.pmb.material()}): {len(self.sel)} linha(s) → {len(r['novas'])} barra(s) nova(s), "
+                   f"{len(r['trocadas'])} trocada(s) de perfil.")
+        self.fechar_membro(redesenhar=False)
+        self.j.editor.recarregar()
+        self.j._modelo_mudou()
+        self.j.desenhar()
+        return r
+
+    def fechar_membro(self, redesenhar: bool = True):
+        if self.membro:
+            self.j.esconder_direita(False, getattr(self, "_docs_direita_membro", None))
+            self.j.modo_tela_cheia_esboco(False)
+        self.membro, self.sel, self.sel_ext = False, [], []
+        self.j.pilha.setCurrentIndex(0)
+        self.j.canto.mostrar(None)
+        if redesenhar:
+            self.j.desenhar()

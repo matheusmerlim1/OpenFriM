@@ -2,7 +2,7 @@
 from __future__ import annotations
 import numpy as np
 import pyvista as pv
-from interface.esboco_ui import icone
+from interface.icones import icone
 from nucleo.grafico import MARCAS_FATOR
 
 

@@ -142,7 +142,7 @@ class ArvoreEstudo(QTreeWidget):
             return None
         self._carregando = True
         from PySide6.QtGui import QFont
-        from interface.esboco_ui import icone
+        from interface.icones import icone
         raiz = self._item(self, titulo, ("grupo_resultados",))
         raiz.setIcon(0, icone("res_tensao", 16))
         raiz.setToolTip(0, "Clique num resultado para mostrá-lo na vista (o mesmo que a aba 5 Resultados)")
@@ -170,7 +170,7 @@ class ArvoreEstudo(QTreeWidget):
         S = QStyle
         from nucleo import arvore_modelo as A
         from nucleo.esboco import ESBOCO_3D, esboco_do_modelo
-        from interface.esboco_ui import icone
+        from interface.icones import icone
         e = esboco_do_modelo(m)
         # FeatureManager do SOLIDWORKS: planos, depois a origem (clique = mostra as linhas; duplo = editar esboço);
         # esboço subdefinido com "(-)", superdefinido com "(+)"

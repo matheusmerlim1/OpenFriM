@@ -4,7 +4,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (QComboBox, QDialog, QDoubleSpinBox, QHeaderView, QPushButton, QTableWidget,
     QTableWidgetItem, QToolBar, QVBoxLayout, QWidget)
-from interface.esboco_ui import icone
+from interface.icones import icone
 from nucleo.projeto import ANALISES
 from interface.janela.constantes import CAMERAS
 
