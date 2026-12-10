@@ -195,7 +195,8 @@ class DesenhoEsbocoMixin:
     def _px(self, pl) -> float:
         """Tamanho de 1 pixel no mundo (no plano do esboço), para setas e folgas de tamanho fixo na tela."""
         cam = pl.camera
-        h = max(1, int(pl.renderer.GetSize()[1]) or int(pl.window_size[1]))
+        from interface.janela.layout import tamanho_tela
+        h = tamanho_tela(pl)[1]
         if cam.GetParallelProjection():
             return 2.0 * cam.GetParallelScale() / h
         return 2.0 * cam.GetDistance() * np.tan(np.radians(cam.GetViewAngle() / 2)) / h

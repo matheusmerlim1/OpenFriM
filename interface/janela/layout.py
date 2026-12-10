@@ -4,6 +4,16 @@ from PySide6.QtWidgets import QWidget
 from nucleo.projeto import Projeto
 
 
+
+def tamanho_tela(pl) -> tuple[int, int]:
+    """(largura, altura) em pixels da vista. O renderer volta (0, 0) antes da 1ª pintura; aí vale a janela de render
+    (o QtInteractor não tem .window_size — usar essa propriedade derrubava o desenho; achado pelo registro de erros)."""
+    w, h = pl.renderer.GetSize()
+    if h:
+        return int(w), int(h)
+    w, h = pl.ren_win.GetSize()
+    return max(int(w), 1), max(int(h), 1)
+
 class LayoutMixin:
     """Layout: maximizar a vista, esconder painéis, cabeçalho e procurar atualização. (parte de Janela)."""
 
@@ -59,7 +69,7 @@ class LayoutMixin:
         if not cab:
             pl.remove_actor("cabecalho")
             return
-        w, h = pl.renderer.GetSize() if pl.renderer.GetSize()[1] else pl.window_size
+        w, h = tamanho_tela(pl)
         tx = vtkTextActor()
         tx.SetInput(cab)
         tp = tx.GetTextProperty()

@@ -137,6 +137,8 @@ class Janela(MenusMixin, BarraArquivoMixin, RibbonMixin, ArquivoMixin, AnaliseMi
             self._carregar(Projeto.novo())
             self.modificado = False
         self._procurador = None
+        from interface import erros_ui
+        self.aviso_erros = erros_ui.instalar(self)               # todo erro vai para o registro (⚙ › Registro de erros)
         from interface.atalhos import aplicar_salvos
         aplicar_salvos(self, self.cfg)                           # atalhos personalizados pelo usuário
         from nucleo import atualizacao as _atu

@@ -97,6 +97,16 @@ clone e reiniciar), **Agora não** ou **Ignorar esta versão**. À mão: *Ajuda 
 gerado por `ferramentas/gerar_exe.py` grava o commit em `versao.json` e, havendo versão nova, abre a página de
 download. `OPENFRIM_SEM_ATUALIZACAO=1` desliga a consulta.
 
+## Registro de erros
+
+Todo erro do programa fica anotado para ser corrigido depois: erro não tratado (inclusive dentro de botões), erro em
+thread, falha de análise, vista/esboço que não desenhou, falha ao abrir ou exportar modelo. Cada ocorrência leva data,
+versão, origem, mensagem, traceback e as últimas ações da janela. Ocorrências do mesmo defeito são agrupadas com a contagem.
+Arquivo: `%LOCALAPPDATA%\OpenFriM\erros\erros.jsonl`; queda do processo sem exceção Python (VTK/Qt) vai para
+`falhas_graves.log`. Para ver: *⚙ › Registro de erros* ou *Ajuda › Registro de erros*. Ali dá para **Copiar relatório**
+(texto para mandar ou abrir um issue), **Abrir pasta** e **Limpar registro** depois de corrigido. No 1º erro de cada tipo
+aparece um aviso; as repetições vão só para a barra de estado. Código: `nucleo/registro_erros.py` + `interface/erros_ui.py`.
+
 ## Perfis da biblioteca do SOLIDWORKS
 Com o SOLIDWORKS instalado, os perfis de soldagem dele (`data\weldment profiles\`: ansi, ansi inch, AS, BSI, CISC,
 DIN, GB, iso, JIS) entram no seletor de perfis como normas "SOLIDWORKS …":

@@ -7,6 +7,7 @@ from PySide6.QtWidgets import QDialog, QMessageBox
 from nucleo.modelador import validar
 from nucleo.normas import norma_do_modelo
 from nucleo.projeto import ANALISES
+from nucleo import registro_erros as R
 from interface.janela.constantes import TENSAO_VISTA, VISTAS
 
 
@@ -78,7 +79,8 @@ class AnaliseMixin:
         tr.moveToThread(th)
         th.started.connect(tr.executar)
         tr.terminou.connect(ao_terminar)
-        tr.falhou.connect(lambda t: (self.log(t), QMessageBox.warning(self, "Erro", t.strip().splitlines()[-1])))
+        tr.falhou.connect(lambda t: (R.registrar_texto(t, "análise", getattr(func, "__name__", "")), self.log(t),
+                                     QMessageBox.warning(self, "Erro", t.strip().splitlines()[-1])))
         for s in (tr.terminou, tr.falhou):
             s.connect(th.quit)
         th.finished.connect(lambda: (self._liberar(True), self._threads.remove((th, tr))))
@@ -130,6 +132,7 @@ class AnaliseMixin:
             try:
                 out.append(self.proj.rodar(c, analise, motor))
             except Exception as e:  # noqa: BLE001 — registra e segue
+                R.anotar("análise", f"combinação {c}")
                 out.append((c, f"{type(e).__name__}: {e}"))
         return out
 

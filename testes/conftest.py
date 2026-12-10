@@ -9,6 +9,8 @@ os.environ["OPENFRIM_PERFIS_SW"] = os.path.join(os.path.dirname(__file__), "_sem
 # configurações da janela (QSettings) num .ini temporário — os testes não gravam no registro do usuário
 import tempfile  # noqa: E402
 os.environ["OPENFRIM_CONFIG"] = os.path.join(tempfile.mkdtemp(prefix="openfrim_teste_"), "config.ini")
+# registro de erros dos testes fica numa pasta temporária, nunca no registro real do usuário
+os.environ["OPENFRIM_ERROS"] = tempfile.mkdtemp(prefix="openfrim_erros_")
 
 
 import pytest  # noqa: E402

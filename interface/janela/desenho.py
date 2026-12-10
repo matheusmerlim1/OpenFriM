@@ -6,6 +6,7 @@ from PySide6.QtCore import Qt
 from interface.editor import fmt
 from nucleo.projeto import ANALISES
 from nucleo.grafico import COR_ACIMA_FATOR
+from nucleo import registro_erros as R
 from interface.janela.constantes import FAIXAS_AISC, TENSAO_VISTA, faixa_aisc
 
 
@@ -27,6 +28,7 @@ class DesenhoMixin:
         try:
             cab = self._desenhar(pl, self.cb_vista.currentText(), self.cb_combo.currentText(), rod, passo)
         except Exception as e:  # noqa: BLE001 — modelo incompleto durante a edição: mostra só o que der
+            R.anotar("desenho da vista", self.cb_vista.currentText())
             cab = f"(vista indisponível: {e})"
             pts, elem, _, _ = self._geo_sap()
             if len(elem):
@@ -34,10 +36,11 @@ class DesenhoMixin:
         try:
             self._realces(pl)
         except Exception:  # noqa: BLE001 — realce é só visual
-            pass
+            R.anotar("realce da seleção")
         try:
             self.esb.desenhar(pl)
         except Exception as e:  # noqa: BLE001 — esboço é só visual
+            R.anotar("desenho do esboço")
             self.log(f"(esboço não desenhado: {e})")
         limpa = pl is not self.vista and getattr(self, "_limpa_fig", False)   # imagem do PowerPoint: só o modelo
         if getattr(self, "canto", None) is not None and not limpa:
@@ -67,6 +70,7 @@ class DesenhoMixin:
             try:
                 self.vista2.desenhar()
             except Exception as e:  # noqa: BLE001 — a 2ª vista é só visual
+                R.anotar("2ª vista")
                 self.log(f"(2ª vista não desenhada: {e})")
 
     def dividir_tela(self, modo: str = "h") -> None:

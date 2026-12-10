@@ -45,6 +45,7 @@ class MenusMixin:
         ma.addSeparator()
         self._acao(ma, "Procurar atualizações…", lambda: self.procurar_atualizacao(manual=True))
         self._acao(ma, "Página do OpenFriM", self._abrir_pagina)
+        self._acao(ma, "Registro de erros…", lambda: self.registro_erros())
         m = mb.addMenu("&Estudo")
         self._acao(m, "Acessório de fixação…", lambda: self.abrir_pm("fixacao"), "Ctrl+Shift+F")
         self._acao(m, "Link (prender nós sem barra)…", lambda: self.abrir_pm("link"), "Ctrl+Shift+L")
@@ -229,8 +230,17 @@ class MenusMixin:
         m.addAction("Meus perfis (catálogo)…", lambda: self.meus_perfis())
         m.addAction("Atalhos de teclado…", lambda: self.mostrar_atalhos())
         m.addSeparator()
+        m.addAction("Registro de erros…", lambda: self.registro_erros())
         m.addAction("Saiba mais…", lambda: self.saiba_mais())
         return m
+
+    def registro_erros(self, exec_: bool = True):
+        """⚙ › Registro de erros: os erros anotados (agrupados), com o detalhe para corrigir."""
+        from interface.erros_ui import DialogoErros
+        d = DialogoErros(self)
+        if exec_:
+            d.exec()
+        return d
 
     def saiba_mais(self, exec_: bool = True):
         """⚙ › Saiba mais: o projeto, o autor e a página no GitHub."""

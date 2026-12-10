@@ -6,6 +6,7 @@ from PySide6.QtWidgets import QDialog, QFileDialog, QMessageBox
 from interface.editor import EditorModelo
 from nucleo.projeto import Projeto, definir_opensees
 from interface.janela.dialogo_iges import DialogoIGES
+from nucleo import registro_erros as R
 from interface.janela.constantes import VERSAO
 
 
@@ -13,6 +14,8 @@ class ArquivoMixin:
     """Arquivo: novo, abrir, importar (IGES/SOLIDWORKS), exportar e salvar. (parte de Janela)."""
 
     def log(self, txt: str):
+        from nucleo.registro_erros import anotar_acao
+        anotar_acao(txt)                                            # contexto do próximo erro registrado
         self.txt_log.appendPlainText(txt)
         self.statusBar().showMessage(txt.splitlines()[0] if txt else "", 30000)   # última mensagem numa linha
 
@@ -195,6 +198,7 @@ class ArquivoMixin:
         try:
             proj = Projeto.abrir(arquivo)
         except Exception as e:  # noqa: BLE001
+            R.anotar("abrir modelo", str(arquivo))
             QMessageBox.critical(self, "Erro ao ler o modelo", str(e))
             return
         finally:
@@ -248,6 +252,7 @@ class ArquivoMixin:
         try:
             p = exportar_sap(self.proj.sap, arq) if sdb else exportar_sap(__import__("copy").deepcopy(self.proj.sap), arq)
         except Exception as e:  # noqa: BLE001
+            R.anotar("exportar para o SAP2000", str(arq))
             QMessageBox.critical(self, "Erro ao exportar", str(e))
             return None
         finally:
