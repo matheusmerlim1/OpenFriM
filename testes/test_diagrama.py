@@ -63,3 +63,39 @@ def test_vista_desenha_o_diagrama(tmp_path):
     finally:
         j.modificado = False
         j.close()
+
+
+def test_diagrama_elementos_faixa_por_trecho():
+    """10/dez: tensões e deslocamentos também em diagrama — faixa em cada trecho, altura ∝ valor."""
+    import numpy as np
+    from nucleo.diagrama import diagrama_elementos
+
+    class M:
+        barras = {}
+    P = np.array([[0, 0, 0], [1000, 0, 0], [2000, 0, 0]], float)
+    E = np.array([[0, 1], [1, 2]])
+    Pd, Fd, Vd = diagrama_elementos(M(), P, E, [10.0, -5.0], [1, 1], 1000.0)
+    assert len(Fd) == 2 * 2 * 4 and set(np.round(Vd, 6)) == {10.0, -5.0}
+    alt = np.abs(Pd - Pd[:, :1] * [1, 0, 0]).max()
+    assert abs(alt - 80.0) < 1e-6                                   # maior |valor| = 8 % do tamanho
+
+
+def test_botao_diagrama_muda_tensao_e_deformada(tmp_path):
+    import pytest
+    QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+    pytest.importorskip("pyvistaqt")
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    from interface.app import Janela
+    from testes.test_resultados_tensao import _balanco
+    pj, rod = _balanco(tmp_path)
+    j = Janela(fora_da_tela=True)
+    j._carregar(pj)
+    j.cb_combo.setCurrentText("C1")
+    for v in ("Deformada", "Tensão normal", "Esforço M3"):
+        j.cb_vista.setCurrentText(v)
+        j.ac_diagrama.setChecked(True)
+        on = j._cab_atual
+        j.ac_diagrama.setChecked(False)
+        assert on != j._cab_atual and "diagrama" in on, v
+    j.modificado = False
+    j.close()

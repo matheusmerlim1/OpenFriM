@@ -3,16 +3,18 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog,
+from PySide6.QtCore import QDate, Qt
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDateEdit, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog,
                                QFormLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit,
                                QPushButton, QVBoxLayout)
 
 from nucleo.memoria_mc import PADRAO_DADOS
-from nucleo.relatorio_analise import FORMATOS
+from nucleo.relatorio_analise import CONTEUDOS, FORMATOS, PRESETS, VISTAS_CONTEUDO
 
-CAMPOS_CAPA = [("numero", "Nº do documento"), ("titulo", "Título"), ("cliente", "Cliente"), ("projeto", "Projeto"),
-               ("elaborado", "Elaborado"), ("verificado", "Verificado"), ("aprovado", "Aprovado"), ("revisao", "Revisão")]
+# identificação pedida ao usuário (10/dez): vai na capa do Word, no 1º slide do PowerPoint e no topo do SMath
+CAMPOS_ID = [("titulo", "Título do relatório"), ("elaborado", "Autor"), ("verificado", "Verificador"),
+             ("aprovado", "Aprovador")]
+CAMPOS_CAPA = [("numero", "Nº do documento"), ("cliente", "Cliente"), ("projeto", "Projeto"), ("revisao", "Revisão")]
 
 VISTAS_PADRAO = ["Deformada", "Esforço M3", "Tensão normal", "Tensão de von Mises"]
 
@@ -33,10 +35,46 @@ def _marcados(w: QListWidget) -> list[str]:
 
 class DialogoRelatorio(QDialog):
     def __init__(self, pai, combos: list[str], vistas: list[str], pasta: Path, nome: str,
-                 formatos=("word", "smath", "pptx"), dados: dict | None = None):
+                 formatos=("word", "smath", "pptx"), dados: dict | None = None, sem_analise: list[str] = ()):
+        """combos = combinações com análise rodada; sem_analise = as demais (aparecem, mas não podem ser marcadas)."""
         super().__init__(pai)
         self.setWindowTitle("Relatório da análise")
         v = QVBoxLayout(self)
+        dados = {**PADRAO_DADOS, "verificar": True, **(dados or {})}
+        # identificação (obrigatória)
+        gi = QGroupBox("Identificação do relatório (obrigatória — Word, PowerPoint e SMath)")
+        fi = QFormLayout(gi)
+        self.ed = {}
+        for k, t in CAMPOS_ID:
+            self.ed[k] = QLineEdit(str(dados.get(k, "")) if k != "titulo" or dados.get(k) != PADRAO_DADOS["titulo"]
+                                   else "")
+            self.ed[k].setPlaceholderText({"titulo": "ex.: Memória de cálculo — plataforma de acesso"}.get(k, "nome"))
+            fi.addRow(t + " *:", self.ed[k])
+        self.dt_data = QDateEdit()
+        self.dt_data.setCalendarPopup(True)
+        self.dt_data.setDisplayFormat("dd/MM/yyyy")
+        d0 = QDate.fromString(str(dados.get("data", "")), "dd/MM/yyyy")
+        self.dt_data.setDate(d0 if d0.isValid() and dados.get("data") else QDate.currentDate())
+        fi.addRow("Data de emissão *:", self.dt_data)
+        v.addWidget(gi)
+        # conteúdo: completo ou só uma parte (ex.: só deslocamentos)
+        gc = QGroupBox("Conteúdo do relatório")
+        vc = QVBoxLayout(gc)
+        hc = QHBoxLayout()
+        hc.addWidget(QLabel("Modelo:"))
+        self.cb_conteudo = QComboBox()
+        for k in PRESETS:
+            self.cb_conteudo.addItem(k)
+        self.cb_conteudo.addItem("Personalizado")
+        hc.addWidget(self.cb_conteudo, 1)
+        vc.addLayout(hc)
+        self.ck_cont = {}
+        hk = QHBoxLayout()
+        for k, t in CONTEUDOS.items():
+            self.ck_cont[k] = QCheckBox(t)
+            hk.addWidget(self.ck_cont[k])
+        vc.addLayout(hk)
+        v.addWidget(gc)
         g = QGroupBox("Gerar")
         hb = QHBoxLayout(g)
         self.ck = {}
@@ -47,8 +85,19 @@ class DialogoRelatorio(QDialog):
         v.addWidget(g)
         h = QHBoxLayout()
         c1 = QVBoxLayout()
-        c1.addWidget(QLabel("Combinações (com análise rodada):"))
+        c1.addWidget(QLabel("Casos / combinações (marque os que entram):"))
         self.lst_combos = _lista(combos, combos)
+        for c in sem_analise:                                  # todos os casos aparecem; sem análise não marca
+            it = QListWidgetItem(f"{c}  (sem análise — rode F5)")
+            it.setFlags(it.flags() & ~Qt.ItemIsEnabled & ~Qt.ItemIsUserCheckable)
+            it.setData(Qt.UserRole, "sem")
+            self.lst_combos.addItem(it)
+        hb2 = QHBoxLayout()
+        for t, on in (("Todos", True), ("Nenhum", False)):
+            b = QPushButton(t)
+            b.clicked.connect(lambda *_, on=on: self._marcar_combos(on))
+            hb2.addWidget(b)
+        c1.addLayout(hb2)
         c1.addWidget(self.lst_combos)
         c2 = QVBoxLayout()
         c2.addWidget(QLabel("Imagens (Word e PowerPoint), uma por combinação:"))
@@ -69,10 +118,8 @@ class DialogoRelatorio(QDialog):
         hp.addWidget(self.ed_nome)
         v.addLayout(hp)
         # memória de cálculo (Word): capa, documentos de referência, limite de flecha e verificação pela norma
-        dados = {**PADRAO_DADOS, "verificar": True, **(dados or {})}
-        self.gb_mc = QGroupBox("Memória de cálculo (Word) — capa e critérios")
+        self.gb_mc = QGroupBox("Memória de cálculo (Word) — demais dados da capa e critérios")
         fm = QFormLayout(self.gb_mc)
-        self.ed = {}
         for k, t in CAMPOS_CAPA:
             self.ed[k] = QLineEdit(str(dados.get(k, "")))
             fm.addRow(t + ":", self.ed[k])
@@ -109,6 +156,20 @@ class DialogoRelatorio(QDialog):
         v.addWidget(self.ck_verificar)
         self.ck["word"].toggled.connect(self.gb_mc.setEnabled)
         self.gb_mc.setEnabled(self.ck["word"].isChecked())
+        # conteúdo ↔ imagens: o modelo escolhido marca as caixas e as imagens correspondentes
+        self._mudando = False
+        self.cb_conteudo.currentTextChanged.connect(self._preset)
+        for c in self.ck_cont.values():
+            c.toggled.connect(lambda _: self._cont_mudou())
+        sel = dados.get("conteudo")
+        if sel:
+            self._mudando = True
+            for k, c in self.ck_cont.items():
+                c.setChecked(k in sel)
+            self._mudando = False
+            self._cont_mudou(vistas_tambem=False)
+        else:
+            self._preset("Completo", vistas_tambem=False)
         self.lb_erro = QLabel("")
         self.lb_erro.setStyleSheet("color: #c62828;")
         v.addWidget(self.lb_erro)
@@ -117,6 +178,47 @@ class DialogoRelatorio(QDialog):
         bb.accepted.connect(self._ok)
         bb.rejected.connect(self.reject)
         v.addWidget(bb)
+
+    def _marcar_combos(self, on: bool):
+        for k in range(self.lst_combos.count()):
+            it = self.lst_combos.item(k)
+            if it.data(Qt.UserRole) != "sem":
+                it.setCheckState(Qt.Checked if on else Qt.Unchecked)
+
+    def _preset(self, nome: str, vistas_tambem: bool = True):
+        if nome not in PRESETS:
+            return
+        self._mudando = True
+        if self.cb_conteudo.currentText() != nome:
+            self.cb_conteudo.setCurrentText(nome)
+        for k, c in self.ck_cont.items():
+            c.setChecked(k in PRESETS[nome])
+        self._mudando = False
+        if vistas_tambem:
+            self._vistas_do_conteudo()
+
+    def _cont_mudou(self, vistas_tambem: bool = True):
+        if self._mudando:
+            return
+        sel = set(self.conteudo())
+        nome = next((n for n, ks in PRESETS.items() if set(ks) == sel), "Personalizado")
+        self.cb_conteudo.blockSignals(True)
+        self.cb_conteudo.setCurrentText(nome)
+        self.cb_conteudo.blockSignals(False)
+        if vistas_tambem:
+            self._vistas_do_conteudo()
+
+    def _vistas_do_conteudo(self):
+        """Imagens marcadas conforme o conteúdo (deslocamentos → deformada, esforços → diagramas…)."""
+        sel = set(self.conteudo())
+        tem_img = "imagens" in sel
+        for k in range(self.lst_vistas.count()):
+            it = self.lst_vistas.item(k)
+            on = tem_img and any(it.text() in VISTAS_CONTEUDO.get(c, ()) for c in sel)
+            it.setCheckState(Qt.Checked if on else Qt.Unchecked)
+
+    def conteudo(self) -> list[str]:
+        return [k for k, c in self.ck_cont.items() if c.isChecked()]
 
     def _escolher(self):
         p = QFileDialog.getExistingDirectory(self, "Pasta do relatório", self.ed_pasta.text())
@@ -135,8 +237,10 @@ class DialogoRelatorio(QDialog):
     def dados(self) -> dict:
         d = {k: e.text().strip() for k, e in self.ed.items()}
         d.update(limite_flecha=self.sp_flecha.value(), documentos=self.ed_docs.toPlainText().strip(),
-                 introducao=self.ed_intro.toPlainText().strip(), verificar=self.ck_verificar.isChecked(),
-                 passo=self.cb_passo.currentData())
+                 introducao=self.ed_intro.toPlainText().strip(),
+                 verificar=self.ck_verificar.isChecked() and "verificacao" in self.conteudo(),
+                 passo=self.cb_passo.currentData(), data=self.dt_data.date().toString("dd/MM/yyyy"),
+                 conteudo=self.conteudo())
         return d
 
     def saidas(self) -> dict:
@@ -145,7 +249,13 @@ class DialogoRelatorio(QDialog):
         return {k: base.with_suffix(ext[k]) for k in self.formatos()}
 
     def _ok(self):
-        if not self.formatos():
+        falta = [t for k, t in CAMPOS_ID if not self.ed[k].text().strip()]
+        if falta:
+            self.lb_erro.setText("Informe: " + ", ".join(falta) + ".")
+            self.ed[next(k for k, t in CAMPOS_ID if t == falta[0])].setFocus()
+        elif not self.conteudo():
+            self.lb_erro.setText("Escolha o conteúdo do relatório.")
+        elif not self.formatos():
             self.lb_erro.setText("Escolha ao menos um formato.")
         elif not self.combos():
             self.lb_erro.setText("Escolha ao menos uma combinação.")

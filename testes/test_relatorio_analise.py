@@ -1,3 +1,4 @@
+from pathlib import Path
 """Relatório da análise em Word, SMath e PowerPoint (09/dez: "botão relatório, com a opção de gerar um relatório em
 word e smath sobre a análise; opção de gerar um power point com imagens da análise")."""
 import os
@@ -88,9 +89,64 @@ def test_dialogo_relatorio_valida(j, tmp_path):
     d = DialogoRelatorio(j, ["C1", "C2"], ["Deformada", "Esforço M3"], tmp_path, "rel", ("smath",))
     assert d.formatos() == ["smath"] and d.combos() == ["C1", "C2"] and d.vistas() == ["Deformada", "Esforço M3"]
     assert d.saidas() == {"smath": tmp_path / "rel.sm"}
+    d._ok()                                                     # identificação obrigatória (10/dez)
+    assert "Título do relatório" in d.lb_erro.text() and "Aprovador" in d.lb_erro.text() and d.result() == 0
+    for k, t in (("titulo", "MC teste"), ("elaborado", "A"), ("verificado", "B"), ("aprovado", "C")):
+        d.ed[k].setText(t)
     d.ck["smath"].setChecked(False)
     d._ok()
     assert "formato" in d.lb_erro.text() and d.result() == 0
+
+
+def test_relatorio_pede_identificacao_e_escolhe_conteudo(j, tmp_path):
+    """10/dez: autor, verificador, aprovador, data de emissão e título no relatório; todos os casos aparecem e o
+    usuário escolhe o conteúdo (completo ou só deslocamento, por exemplo)."""
+    import docx
+    from PySide6.QtCore import QDate, Qt
+    from interface.relatorio_ui import DialogoRelatorio
+    d = DialogoRelatorio(j, ["C1"], ["Deformada", "Esforço M3", "Tensão normal"], tmp_path, "rel", ("word",),
+                         sem_analise=["C9"])
+    assert d.lst_combos.count() == 2 and "sem análise" in d.lst_combos.item(1).text()
+    assert not (d.lst_combos.item(1).flags() & Qt.ItemIsEnabled)
+    d._marcar_combos(True)
+    assert d.combos() == ["C1"]
+    d.cb_conteudo.setCurrentText("Só deslocamentos")
+    assert d.conteudo() == ["desloc", "imagens"] and d.vistas() == ["Deformada"]
+    d.ck_cont["reacoes"].setChecked(True)
+    assert d.cb_conteudo.currentText() == "Personalizado"
+    d.ck_cont["reacoes"].setChecked(False)
+    for k, t in (("titulo", "Memória da plataforma X"), ("elaborado", "Fulano"), ("verificado", "Beltrano"),
+                 ("aprovado", "Sicrano")):
+        d.ed[k].setText(t)
+    d.dt_data.setDate(QDate(2026, 12, 10))
+    d._ok()
+    assert d.result() == 1
+    dados = d.dados()
+    assert dados["data"] == "10/12/2026" and dados["conteudo"] == ["desloc", "imagens"] and not dados["verificar"]
+    feitos = j.gerar_relatorio({"word": tmp_path / "so_desloc.docx"}, d.combos(), d.vistas(), dados)
+    doc = docx.Document(str(feitos["word"]))
+    texto = "\n".join(p.text for p in doc.paragraphs)
+    capa = "\n".join(c.text for t in doc.tables for r in t.rows for c in r.cells)
+    for v in ("Memória da plataforma X", "Fulano", "Beltrano", "Sicrano", "10/12/2026"):
+        assert v in capa
+    assert "Deslocamentos" in texto and "Esforços" not in [p.text.split(". ", 1)[-1] for p in doc.paragraphs]
+    assert "MATERIAIS" not in texto and "Tensões máximas" not in capa and "Reações de apoio" not in texto
+    assert "4. COMBINAÇÕES DE CARREGAMENTO" in texto and "5. RESULTADOS" in texto   # numeração refeita
+
+
+def test_smath_e_pptx_com_identificacao(j, tmp_path):
+    from pptx import Presentation
+    dados = {"titulo": "Relatório Y", "elaborado": "Fulano", "verificado": "Beltrano", "aprovado": "Sicrano",
+             "data": "10/12/2026", "conteudo": ["esforcos"]}
+    feitos = j.gerar_relatorio({"smath": tmp_path / "y.sm", "pptx": tmp_path / "y.pptx"}, ["C1"], [], dados)
+    sm = Path(feitos["smath"]).read_text(encoding="utf-8")
+    assert "Relatório Y" in sm and "Fulano" in sm and "10/12/2026" in sm and "δ.max" not in sm
+    pr = Presentation(str(feitos["pptx"]))
+    capa = "\n".join(sh.text_frame.text for sh in pr.slides[0].shapes if sh.has_text_frame)
+    assert "Relatório Y" in capa and "Aprovador: Sicrano" in capa
+    tab = next(sh.table for sh in pr.slides[1].shapes if sh.has_table)
+    cab = [tab.cell(0, k).text for k in range(len(tab.columns))]
+    assert "M3 máx (kN·m)" in cab and "δmáx (mm)" not in cab
 
 
 def test_word_e_smath_tem_as_fotos_das_analises(j, tmp_path):

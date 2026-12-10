@@ -30,31 +30,37 @@ def cor_tema(janela) -> tuple:
     return COR if not c or c["texto"] == "black" else (0.85, 0.88, 0.9)
 
 
-def centros() -> dict:
+def botoes(com_esboco: bool = True) -> list:
+    """"Normal a" só faz sentido no esboço (pedido 10/dez): fora dele o botão não aparece."""
+    return [b for b in BOTOES if com_esboco or b[0] != "esboco"]
+
+
+def centros(com_esboco: bool = True) -> dict:
     """Centro de cada botão em pixels relativos ao meio da borda de cima (y para cima, como no VTK)."""
-    n = len(BOTOES)
+    bs = botoes(com_esboco)
+    n = len(bs)
     larg = n * TAM + (n - 1) * ESPACO + SEPARA
     x = -larg / 2 + TAM / 2
     out = {}
-    for i, (ch, _, _) in enumerate(BOTOES):
+    for i, (ch, _, _) in enumerate(bs):
         out[ch] = (x, -TOPO - TAM / 2)
         x += TAM + ESPACO + (SEPARA if i == 0 else 0)
     return out
 
 
-def botao_em(x, y, tamanho) -> str | None:
+def botao_em(x, y, tamanho, com_esboco: bool = True) -> str | None:
     """Botão sob o ponto (pixels do VTK, y para cima) numa vista de `tamanho` (w, h)."""
     w, h = tamanho
     r = TAM / 2 + 2
-    for ch, (cx, cy) in centros().items():
+    for ch, (cx, cy) in centros(com_esboco).items():
         if abs(x - (w / 2 + cx)) <= r and abs(y - (h + cy)) <= r:
             return ch
     return None
 
 
-def tracos(ch) -> list:
+def tracos(ch, com_esboco: bool = True) -> list:
     """Linhas do ícone (listas de pontos em pixels relativos ao meio da borda de cima)."""
-    cx, cy = centros()[ch]
+    cx, cy = centros(com_esboco)[ch]
     t = TAM / 2
 
     def P(lst):
@@ -96,12 +102,19 @@ class BarraVista:
     def _cor(self) -> tuple:
         return cor_tema(self.j)
 
+    def _com_esboco(self) -> bool:
+        esb = getattr(self.j, "esb", None)
+        return bool(esb is not None and (esb.ativo or getattr(esb, "membro", False)))
+
     def desenhar(self, pl):
         from vtkmodules.vtkRenderingCore import vtkActor2D, vtkPolyDataMapper2D, vtkTextActor
         import pyvista as pv
-        for ch, dica, letra in BOTOES:
+        com = self._com_esboco()
+        if not com:
+            pl.remove_actor("hud_esboco")
+        for ch, dica, letra in botoes(com):
             pts, linhas = [], []
-            for tr in tracos(ch):
+            for tr in tracos(ch, com):
                 linhas.append([len(tr)] + list(range(len(pts), len(pts) + len(tr))))
                 pts += [(x, y, 0.0) for x, y in tr]
             pd = pv.PolyData(np.array(pts, float), lines=np.hstack(linhas))
@@ -121,10 +134,15 @@ class BarraVista:
             tp = tx.GetTextProperty()
             tp.SetFontSize(12)
             tp.SetColor(*self._cor())
+            escuro = sum(self._cor()) > 1.5                     # tema escuro: ícones claros
+            tp.SetBackgroundColor(*((0.16, 0.17, 0.19) if escuro else (1.0, 1.0, 0.92)))
+            tp.SetBackgroundOpacity(1.0)                          # dica legível por cima do título da vista
+            tp.SetFrame(True)
+            tp.SetFrameColor(*self._cor())
             tp.SetJustificationToCentered()
             tp.SetVerticalJustificationToTop()
             w, h = pl.renderer.GetSize()                   # posição absoluta: a dica só existe com o mouse em cima
-            tx.SetDisplayPosition(int(w / 2 + centros()[self.sob][0]), int(h - TOPO - TAM - 6))
+            tx.SetDisplayPosition(int(w / 2 + centros(com)[self.sob][0]), int(h - TOPO - TAM - 6))
             pl.add_actor(tx, name="hud_dica", reset_camera=False, pickable=False)
         else:
             pl.remove_actor("hud_dica")
@@ -133,7 +151,7 @@ class BarraVista:
         return tuple(self.j.vista.renderer.GetSize())
 
     def passar(self, x, y) -> bool:
-        ch = botao_em(x, y, self._tamanho())
+        ch = botao_em(x, y, self._tamanho(), self._com_esboco())
         if ch != self.sob:
             self.sob = ch
             v = self.j.vista
@@ -142,7 +160,7 @@ class BarraVista:
         return ch is not None
 
     def clicar(self, x, y) -> bool:
-        ch = botao_em(x, y, self._tamanho())
+        ch = botao_em(x, y, self._tamanho(), self._com_esboco())
         if ch is None:
             return False
         if ch == "ajustar":

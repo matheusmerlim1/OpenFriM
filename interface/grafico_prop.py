@@ -8,7 +8,7 @@ from dataclasses import replace
 
 from PySide6.QtCore import Signal
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import (QAbstractSpinBox, QButtonGroup, QColorDialog, QComboBox, QDoubleSpinBox, QFormLayout,
+from PySide6.QtWidgets import (QAbstractSpinBox, QButtonGroup, QCheckBox, QColorDialog, QComboBox, QDoubleSpinBox, QFormLayout,
                                QGroupBox, QHBoxLayout, QLabel, QPushButton, QRadioButton, QSizePolicy, QSpinBox,
                                QToolButton, QVBoxLayout, QWidget)
 
@@ -23,6 +23,7 @@ class PainelGrafico(QWidget):
     cancelar = Signal(object)       # OpcoesGrafico original
     resultado_mudou = Signal(str)   # trocou o resultado na caixa do painel
     legenda_padrao = Signal()       # legenda de volta à direita (depois de arrastada na vista)
+    valores_no_lugar = Signal()     # valores arrastados de volta à posição automática
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -157,6 +158,25 @@ class PainelGrafico(QWidget):
             f.addRow(f"Cor — {rot.lower()}", h)
         v.addWidget(g)
 
+        # valores no modelo (máximo/mínimo com seta; afastados com linha de chamada; arrastáveis na vista)
+        g = QGroupBox("Valores")
+        gv = QVBoxLayout(g)
+        self.ck_maxmin = QCheckBox("Máximo e mínimo com seta (como no SOLIDWORKS)")
+        self.ck_maxmin.setToolTip("Marca na vista onde está o maior e o menor valor do resultado, com uma seta e o "
+                                  "valor")
+        self.ck_fora = QCheckBox("Valores fora da estrutura (linha fina até o ponto)")
+        self.ck_fora.setToolTip("Os números saem de cima das barras e ficam um pouco afastados, ligados ao ponto por "
+                                "uma linha fina")
+        gv.addWidget(self.ck_maxmin)
+        gv.addWidget(self.ck_fora)
+        dica = QLabel("Dica: clique num valor na vista e arraste para movê-lo (fica uma linha fina até o ponto).")
+        dica.setStyleSheet("color:#607d8b")
+        gv.addWidget(dica)
+        self.bt_lugar = QPushButton("Valores na posição automática")
+        self.bt_lugar.clicked.connect(self.valores_no_lugar.emit)
+        gv.addWidget(self.bt_lugar)
+        v.addWidget(g)
+
         self.bt_todos = QPushButton("Aplicar a todos")
         self.bt_todos.setToolTip("Leva a escala (automática ou % do limite), as cores, a legenda e o texto deste "
                                  "resultado para todos os outros (deslocamento, esforços, tensões, razão). "
@@ -169,6 +189,8 @@ class PainelGrafico(QWidget):
         v.addWidget(self.lb_erro)
         v.addStretch(1)
         self._compactar()
+        from interface.recolher import todas
+        todas(self)                                     # cada caixa recolhe pelo título (▾/▸), como no SOLIDWORKS
 
         self.bt_ok.clicked.connect(lambda: self.ok.emit(self.opc))
         self.bt_x.clicked.connect(lambda: self.cancelar.emit(self.original))
@@ -180,6 +202,8 @@ class PainelGrafico(QWidget):
             w.currentIndexChanged.connect(self._editou)
         self.cb_def.currentIndexChanged.connect(self._def_escolhida)
         self.grupo.buttonToggled.connect(lambda *_: self._editou())
+        for c in (self.ck_maxmin, self.ck_fora):
+            c.toggled.connect(self._editou)
 
     # ---- abrir / carregar ----------------------------------------------------------------------------------
     def abrir(self, opc: OpcoesGrafico, vista: str, vistas: list[str]):
@@ -217,6 +241,8 @@ class PainelGrafico(QWidget):
         self.cb_mapa.setCurrentIndex(max(self.cb_mapa.findData(e.mapa), 0))
         self._cor("texto", e.cor_texto, emitir=False)
         self._cor("legenda", e.cor_legenda, emitir=False)
+        self.ck_maxmin.setChecked(bool(e.maxmin))
+        self.ck_fora.setChecked(bool(e.rotulos_fora))
         self._carregando = False
         self._habilitar()
 
@@ -267,6 +293,9 @@ class PainelGrafico(QWidget):
             w.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
         for r in self.rb.values():
             r.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+        for c in self.findChildren(QCheckBox):                # texto longo não força a largura do painel
+            c.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+            c.setMinimumWidth(40)
         for f in self.findChildren(QFormLayout):
             f.setRowWrapPolicy(QFormLayout.WrapAllRows)        # rótulo em cima do campo (PropertyManager)
             f.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
@@ -295,7 +324,8 @@ class PainelGrafico(QWidget):
                        pct=self.sp_pct.value(), fonte=self.cb_fonte.currentText(), tam_fonte=self.sp_tam.value(),
                        cor_texto=self._cores_sel["texto"], cor_legenda=self._cores_sel["legenda"],
                        mapa=self.cb_mapa.currentData(), n_cores=int(self.cb_cores.currentData()),
-                       legenda=self.cb_leg.currentText())
+                       legenda=self.cb_leg.currentText(), maxmin=self.ck_maxmin.isChecked(),
+                       rotulos_fora=self.ck_fora.isChecked())
 
     def _editou(self, *_):
         if self._carregando:

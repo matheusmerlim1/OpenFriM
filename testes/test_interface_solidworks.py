@@ -226,15 +226,15 @@ def test_barra_de_vista_heads_up_no_alto_da_vista(j):
     j._modelo_mudou()
     j.desenhar()
     nomes = set(j.vista.renderer.actors)
-    assert {f"hud_{c}" for c, _, _ in B.BOTOES} <= nomes
+    assert {f"hud_{c}" for c, _, _ in B.botoes(False)} <= nomes and "hud_esboco" not in nomes   # fora do esboço
     pos = j.vista.renderer.actors["hud_iso"].GetPositionCoordinate()
     assert pos.GetValue()[:2] == (0.5, 1.0)
     w, h = j.vista.renderer.GetSize()
-    cx, cy = B.centros()["xz"]
+    cx, cy = B.centros(False)["xz"]
     assert j.hud.passar(w / 2 + cx, h + cy) and "hud_dica" in j.vista.renderer.actors
     assert j.hud.clicar(w / 2 + cx, h + cy) and j.nome_vista() == "*Frontal"
     cam = j.vista.camera_position
-    cx, cy = B.centros()["ajustar"]
+    cx, cy = B.centros(False)["ajustar"]
     assert j.hud.clicar(w / 2 + cx, h + cy)                                    # ajustar mantém a direção
     import numpy as np
     d0 = np.subtract(cam[0], cam[1]); d1 = np.subtract(j.vista.camera_position[0], j.vista.camera_position[1])

@@ -329,8 +329,9 @@ class Janela(QMainWindow):
         self.cb_motor.addItem("OpenSees", "opensees")
         self.cb_motor.addItem("Solver interno", "interno")
         tb.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
-        for nome, cam in CAMERAS.items():
-            self._acao(tb, nome, lambda c=cam: self.camera(c))
+        for nome, cam in CAMERAS.items():                       # ícone: cubo com a face vista e os eixos do plano
+            a = self._acao(tb, nome, lambda c=cam: self.camera(c))
+            a.setIcon(icone("vista_" + cam))
         tb.addSeparator()
         self.ac_desenhar = QAction("Desenhar barra (clique)", self)   # modo antigo (sem esboço); fora da barra
         self.ac_desenhar.setCheckable(True)
@@ -465,7 +466,7 @@ class Janela(QMainWindow):
         self.ac_perfis = c("estr_perfil", "Estrutura: perfis", lambda: None,
                            "Trocar entre mostrar a estrutura com os PERFIS (forma real) ou só com LINHAS")
         p.grande(self.ac_perfis)
-        p.grande(c("tabela", "Meus perfis…", lambda: self.meus_perfis(),
+        p.grande(c("meus_perfis", "Meus perfis…", lambda: self.meus_perfis(),
                    "Criar, editar e remover perfis do seu catálogo — depois escolha-os no seletor de perfis "
                    "(norma 'Meus perfis'), em qualquer modelo, como no SAP2000"))
         p.grande(c("tabela", "Cores das linhas…", lambda: self.cores_linhas(),
@@ -524,7 +525,7 @@ class Janela(QMainWindow):
                   c("tabela", "Nós", lambda: self.mostrar_aba("Nós"), "Tabela de nós"),
                   c("tabela", "Exibição", lambda: (self._docks["Exibição"].show(), self._docks["Exibição"].raise_()),
                     "Vista, escala da deformada, textos"),
-                  c("tabela", "Opções do gráfico", self.opcoes_grafico,
+                  c("opcoes_grafico", "Opções do gráfico", self.opcoes_grafico,
                     "Unidades, casas decimais, faixa e tamanho da legenda, escala da deformada (como o SOLIDWORKS "
                     "Simulation)")])
         # 5) RESULTADOS (como a pasta Resultados do SOLIDWORKS Simulation): o que mostrar na vista
@@ -555,8 +556,8 @@ class Janela(QMainWindow):
         res("tensao", "res_tensao", "Tensões", "Tensão de von Mises",
             "Tensões nas barras (seta: normal, axial, flexão, von Mises)",
             [(v, v) for v in TENSAO_VISTA])
-        res("razao", "norma", "Razão (norma)", "Razão (norma)", "Utilização de cada barra pela norma (rode Verificar norma)")
-        res("modelo", "tabela", "Sem resultado", "Modelo (seções)", "Volta a mostrar só o modelo")
+        res("razao", "razao", "Razão (norma)", "Razão (norma)", "Utilização de cada barra pela norma (rode Verificar norma)")
+        res("modelo", "sem_resultado", "Sem resultado", "Modelo (seções)", "Volta a mostrar só o modelo")
         # verificação e comparação pela norma: com o resultado (pedido 09/dez)
         p.separador()
         self.ac_aisc = c("norma", "Verificar norma", self.verificar, "Verificar as barras pela norma escolhida", "F6")
@@ -569,10 +570,10 @@ class Janela(QMainWindow):
                           "PNG para a memória de cálculo")
         p.grande(self.ac_fig_u)
         p.separador()
-        p.coluna([c("tabela", "Filtro do resultado…", self.abrir_filtro,
+        p.coluna([c("filtro", "Filtro do resultado…", self.abrir_filtro,
                     "Colorir só acima/abaixo de um valor ou numa região (o resto fica cinza), como no SOLIDWORKS"),
-                  c("tabela", "Opções do gráfico…", self.opcoes_grafico, "Unidades, casas decimais, legenda, escala"),
-                  c("tabela", "Dividir a tela", lambda: self.dividir_tela("1" if self.vista2 is not None else "h"),
+                  c("opcoes_grafico", "Opções do gráfico…", self.opcoes_grafico, "Unidades, casas decimais, legenda, escala"),
+                  c("dividir", "Dividir a tela", lambda: self.dividir_tela("1" if self.vista2 is not None else "h"),
                     "Duas vistas do mesmo modelo, cada uma com o seu resultado (como no SAP2000)")])
         p.grande(c("relatorio", "Relatório", lambda: self.relatorio(), "Word, SMath e PowerPoint da análise"))
         p.grande(c("tabela", "Tabelas", self.mostrar_tabelas,
@@ -684,6 +685,8 @@ class Janela(QMainWindow):
         d_exib = self._dock("Exibição", w, Qt.LeftDockWidgetArea)
         self.arvore = ArvoreEstudo()
         self.pm = PainelPM()
+        from interface.recolher import todas as _recolhiveis
+        _recolhiveis(self.pm)                                # caixas do PropertyManager recolhem pelo título
         self.pilha = QStackedWidget()
         self.pilha.addWidget(self.arvore)
         from interface.esboco_ui import rolagem
@@ -700,6 +703,7 @@ class Janela(QMainWindow):
         self.pg.cancelar.connect(self._grafico_cancelar)
         self.pg.resultado_mudou.connect(self.mostrar_resultado)
         self.pg.legenda_padrao.connect(lambda: self.mover_legenda(None))
+        self.pg.valores_no_lugar.connect(self.rotulos_no_lugar)
         self._txt_limite = {}
         d_est = self._dock("Estudo", self.pilha, Qt.LeftDockWidgetArea)
         d_est.setWindowTitle("Árvore do modelo")                   # FeatureManager: tudo o que foi modelado
@@ -1018,6 +1022,7 @@ class Janela(QMainWindow):
         return p
 
     def _carregar(self, proj: Projeto):
+        self._rot_desloc, self._rotulos_vista = {}, []           # valores arrastados: do modelo anterior não
         self.esb.historico.clear()
         self.esb.refazer.clear()
         if self.esb.ativo or self.esb.membro:              # outro modelo: fecha o esboço sem mexer no novo
@@ -1448,14 +1453,127 @@ class Janela(QMainWindow):
     def _vistas(self) -> list:
         return [self.vista] + ([self.vista2.pl] if getattr(self, "vista2", None) is not None else [])
 
-    def _rotulos(self, pl, pts, textos, cor=None, fundo=None, tam=None, fonte="Arial"):
+    def _rotulos(self, pl, pts, textos, cor=None, fundo=None, tam=None, fonte="Arial", fora=False, arrastavel=False):
+        """fora = valores afastados da estrutura com linha de chamada; arrastavel = valores do resultado, que o
+        usuário pode puxar com o mouse (a posição fica guardada por resultado e ponto; linha fina até a origem)."""
         c = self._cores()
         cor, fundo = cor or c["texto"], fundo or c["rotulo_fundo"]
+        if arrastavel and pl is self.vista:
+            self._rotulos_vista = []
+        if len(pts) and (fora or arrastavel):
+            pts = np.asarray(pts, float)
+            vista = self.cb_vista.currentText()
+            desl = getattr(self, "_rot_desloc", {})
+            off = self._afastamentos(pl, pts) if fora else np.zeros_like(pts)
+            pos = pts.copy()
+            for k, p0 in enumerate(pts):
+                d = desl.get((vista, self._chave_rot(p0)))
+                pos[k] = p0 + (np.asarray(d) if d is not None else off[k])
+            mov = np.linalg.norm(pos - pts, axis=1) > 1e-9
+            if mov.any():
+                seg = np.empty((2 * int(mov.sum()), 3))
+                seg[0::2], seg[1::2] = pts[mov], pos[mov]
+                pl.add_mesh(pv.line_segments_from_points(seg), color=cor, line_width=1, pickable=False,
+                            name="rotulos_chamada")
+            if arrastavel and pl is self.vista:
+                self._rotulos_vista = [(self._chave_rot(p0), p0, pos[k]) for k, p0 in enumerate(pts)]
+            pts = pos
         if len(pts):
             pl.add_point_labels(np.asarray(pts, float), list(textos), font_size=tam or self._fonte(), text_color=cor,
                                 font_family=fonte.lower(),
                                 shape_color=fundo, shape_opacity=0.75, point_size=0, show_points=False,
                                 always_visible=True, margin=2, pickable=False)
+
+    @staticmethod
+    def _chave_rot(p) -> tuple:
+        return tuple(round(float(v), 1) for v in p)
+
+    def _afastamentos(self, pl, pts) -> np.ndarray:
+        """Deslocamento de cada valor para fora da estrutura: no plano da tela, a partir do centro do modelo."""
+        cam = pl.camera
+        frente = np.subtract(cam.focal_point, cam.position)
+        frente = frente / (np.linalg.norm(frente) or 1.0)
+        cima = np.asarray(cam.up, float)
+        cima = cima - frente * np.dot(cima, frente)
+        cima = cima / (np.linalg.norm(cima) or 1.0)
+        centro = pts.mean(axis=0)
+        dist = 0.07 * self._tam()
+        out = np.zeros_like(pts)
+        for k, p in enumerate(pts):
+            d = p - centro
+            d = d - frente * np.dot(d, frente)                     # só o que aparece na tela
+            n = np.linalg.norm(d)
+            out[k] = (d / n if n > 1e-6 * self._tam() else cima) * dist
+        return out
+
+    def _rotulo_sob(self, x, y, raio=14):
+        """Índice do valor (arrastável) sob o cursor, em pixels da tela."""
+        ren = self.vista.renderer
+        melhor, dmin = None, raio
+        for k, (_, _, pos) in enumerate(getattr(self, "_rotulos_vista", [])):
+            ren.SetWorldPoint(*pos, 1.0)
+            ren.WorldToDisplay()
+            dx, dy, _ = ren.GetDisplayPoint()
+            dd = ((dx - x) ** 2 + (dy - y) ** 2) ** 0.5
+            if dd < dmin:
+                melhor, dmin = k, dd
+        return melhor
+
+    def _mundo_na_tela(self, x, y, ref):
+        """Ponto 3D sob o pixel (x, y), na mesma profundidade de ref."""
+        ren = self.vista.renderer
+        ren.SetWorldPoint(*ref, 1.0)
+        ren.WorldToDisplay()
+        z = ren.GetDisplayPoint()[2]
+        ren.SetDisplayPoint(x, y, z)
+        ren.DisplayToWorld()
+        w = ren.GetWorldPoint()
+        return np.array(w[:3]) / (w[3] or 1.0)
+
+    def arrastar_rotulo(self, k: int, x, y, soltar: bool = False):
+        """Move o valor k para o pixel (x, y) (linha fina até o ponto de origem)."""
+        chave, p0, _ = self._rotulos_vista[k]
+        if not hasattr(self, "_rot_desloc"):
+            self._rot_desloc = {}
+        self._rot_desloc[(self.cb_vista.currentText(), chave)] = self._mundo_na_tela(x, y, p0) - p0
+        self.desenhar()
+
+    def rotulos_no_lugar(self):
+        """Volta todos os valores para a posição automática."""
+        self._rot_desloc = {}
+        self.desenhar()
+
+    def _maxmin(self, pl, ator, og):
+        """Setas no máximo e no mínimo do resultado, com o valor (como no SOLIDWORKS Simulation)."""
+        try:
+            ds = ator.mapper.dataset
+            v = np.asarray(ds.active_scalars, float)
+        except Exception:  # noqa: BLE001
+            return
+        if v is None or not len(v) or not np.isfinite(v).any():
+            return
+        locs = ds.points if len(v) == ds.n_points else np.asarray(ds.cell_centers().points)
+        cam = pl.camera
+        frente = np.subtract(cam.focal_point, cam.position)
+        frente = frente / (np.linalg.norm(frente) or 1.0)
+        cima = np.asarray(cam.up, float) - frente * np.dot(cam.up, frente)
+        cima = cima / (np.linalg.norm(cima) or 1.0)
+        tam = self._tam()
+        h = 0.035 * tam
+        cor = self._cores()["texto"]
+        pts, txt = [], []
+        for nome, k, sinal in (("Máx.", int(np.nanargmax(v)), 1), ("Mín.", int(np.nanargmin(v)), -1)):
+            p = np.asarray(locs[k], float)
+            d = cima * sinal                                       # máximo com a seta de cima, mínimo de baixo
+            pl.add_mesh(pv.Cone(center=p + d * h / 2, direction=-d, height=h, radius=0.3 * h, resolution=16),
+                        color="#d50000" if sinal > 0 else "#2962ff", pickable=False, name=f"maxmin_seta_{nome}")
+            q = p + d * 2.6 * h
+            pl.add_mesh(pv.Line(p + d * h, q), color=cor, line_width=2, pickable=False, name=f"maxmin_linha_{nome}")
+            pts.append(q)
+            txt.append(f"{nome}: {og.texto(v[k])}")
+        pl.add_point_labels(np.array(pts), txt, font_size=self._fonte(), text_color=cor, bold=True,
+                            shape_color=self._cores()["rotulo_fundo"], shape_opacity=0.9, show_points=False,
+                            always_visible=True, margin=3, pickable=False, name="maxmin_texto")
 
     @staticmethod
     def _espalhar(pts, valores, dist):
@@ -1861,13 +1979,24 @@ class Janela(QMainWindow):
         if rod and len(rod.passos) > 1:
             self.lb_passo.setText(f"passo {passo + 1}/{len(rod.passos)} — fator {rod.passos[passo].fator_carga:.3f}")
         rot_p, rot_t = [], []
+        g_pts0 = None                                           # eixo indeformado (diagramas)
 
         if vista == "Razão (norma)":
             malha = self._linhas(pts, g["elementos"])
             malha.cell_data["barra"] = g["barra"]
             malha.cell_data["cor"] = np.array([pv.Color(faixa_aisc(self.aisc.get(f, {}).get("razao", 0.0))).int_rgb
                                                for f in g["barra"]], np.uint8)
-            pl.add_mesh(malha, scalars="cor", rgb=True, line_width=6, pickable=True)
+            if self.ac_diagrama.isChecked():                    # razão como diagrama (faixa com as cores do SAP)
+                from nucleo.diagrama import diagrama_elementos
+                raz_e = np.array([self.aisc.get(f, {}).get("razao", 0.0) for f in g["barra"]])
+                Pd, Fd, Vd = diagrama_elementos(self.proj.sap, pts, g["elementos"], raz_e, g["barra"], tam)
+                pl.add_mesh(malha, color=self._cores()["texto"], line_width=2, pickable=True)
+                if len(Fd):
+                    dg = pv.PolyData(Pd, faces=Fd)
+                    dg.point_data["cor"] = np.array([pv.Color(faixa_aisc(v)).int_rgb for v in Vd], np.uint8)
+                    pl.add_mesh(dg, scalars="cor", rgb=True, opacity=0.9, pickable=False, name="diagrama")
+            else:
+                pl.add_mesh(malha, scalars="cor", rgb=True, line_width=6, pickable=True)
             pl.add_legend([[t, c] for _, c, t in FAIXAS_AISC], bcolor="white", face="rectangle", size=(0.14, 0.2),
                           loc="lower right")
             if self.ck_valores.isChecked():
@@ -1947,6 +2076,22 @@ class Janela(QMainWindow):
             escalares, sv, titulo, cab = self._para_fator(vista, escalares, sv, cas, g, pts, tam, rot_p, rot_t, cab)
         todos =escalares if sv is None else (sv if escalares is None or not len(escalares) else np.r_[escalares, sv])
         diagrama_on = vista.startswith("Esforço") and self.ac_diagrama.isChecked() and rod is not None
+        # tensões e deslocamentos também como diagrama (faixa preenchida no eixo indeformado, como o SAP2000)
+        diag_geral = (self.ac_diagrama.isChecked() and rod is not None and escalares is not None and
+                      (vista in TENSAO_VISTA or vista == "Deformada") and len(escalares) == len(g["elementos"]))
+        if diag_geral:
+            if g_pts0 is not None:                               # diagrama no eixo indeformado
+                pts = g_pts0
+                rot_p[:] = []
+                rot_t[:] = []
+                if self.ck_valores.isChecked():
+                    meio = pts[g["elementos"]].mean(axis=1)
+                    ab = np.abs(escalares)
+                    for k in self._espalhar(meio, ab, 0.05 * tam)[:30]:
+                        if ab[k] > 0.05 * ab.max():
+                            rot_p.append(meio[k])
+                            rot_t.append(self.grafico.texto(escalares[k]))
+            diagrama_on = True
         if vista != "Razão (norma)" and self.ck_perfis_res.isChecked() and not diagrama_on:   # resultado no perfil 3D
             solidos = self.solidos_deformados(combo, pts, escalares)
         if vista != "Razão (norma)":
@@ -1983,11 +2128,22 @@ class Janela(QMainWindow):
                 larg, alt = LEGENDA.get(est.legenda, LEGENDA["Média"])
                 fs_leg = int(est.tam_fonte) or self._fonte()
                 alvo = malha
+                if diag_geral:
+                    from nucleo.diagrama import diagrama_elementos
+                    Pd, Fd, Vd = diagrama_elementos(self.proj.sap, pts, g["elementos"], escalares, g["barra"], tam)
+                    pl.add_mesh(malha, color=self._cores()["texto"], line_width=2, pickable=True)
+                    if len(Fd):
+                        alvo = pv.PolyData(Pd, faces=Fd)
+                        alvo.point_data[titulo] = Vd
+                        pl.add_mesh(alvo.extract_feature_edges(boundary_edges=True, feature_edges=False,
+                                                               manifold_edges=False, non_manifold_edges=False),
+                                    color="#37474f", line_width=1, pickable=False, name="diagrama_contorno")
+                    cab += " — diagrama"
                 if solidos is not None:
                     alvo = solidos.compute_normals(split_vertices=True, feature_angle=30.0, auto_orient_normals=False,
                                                    consistent_normals=False)
                     alvo.point_data[titulo] = alvo.point_data["resultado"]
-                msk = self._mascara_filtro(escalares, g)
+                msk = None if diag_geral else self._mascara_filtro(escalares, g)
                 if msk is not None:                           # filtro: fora dele, cinza (como o SW Simulation)
                     from interface.filtro_resultado import COR_FORA
                     un = titulo[titulo.rfind("(") + 1:-1] if titulo.endswith(")") and "(" in titulo else ""
@@ -2039,7 +2195,8 @@ class Janela(QMainWindow):
                             render_points_as_spheres=True, pickable=False)
                 cab += f" — {len(locais)} seção(ões) escoada(s)"
         est = self.grafico.estilo(vista)                 # propriedades do gráfico deste resultado (texto)
-        self._rotulos(pl, rot_p, rot_t, cor=est.cor_texto or None, tam=int(est.tam_fonte) or None, fonte=est.fonte)
+        self._rotulos(pl, rot_p, rot_t, cor=est.cor_texto or None, tam=int(est.tam_fonte) or None, fonte=est.fonte,
+                      fora=est.rotulos_fora, arrastavel=True)
         if self.ck_rotulos.isChecked():
             self._numeros(pl, pts_s, elem_s, fs, ids)
         if sel is not None:
@@ -2220,6 +2377,8 @@ class Janela(QMainWindow):
         o limite (fy, esforço de escoamento, flecha admissível) marcado na barra quando cai dentro da escala.
         Na vista principal pode ser arrastada e redimensionada com o mouse; a posição fica salva."""
         og = self.grafico
+        if est.maxmin and not (pl is not self.vista and getattr(self, "_limpa_fig", False)):
+            self._maxmin(pl, ator, og)
         cor = est.cor_legenda or self._cores()["texto"]          # legenda: cor própria (os valores no modelo: cor_texto)
         lut = ator.mapper.lookup_table
         # rótulos com vírgula (o printf do VTK só faz ponto): as marcas são anotações da tabela de cores
@@ -2758,6 +2917,13 @@ class Janela(QMainWindow):
         return nova
 
     def _clique_tela(self, obj, ev):
+        if self.proj and self.ck_valores.isChecked() and getattr(self, "_rotulos_vista", None):
+            k = self._rotulo_sob(*obj.GetEventPosition())
+            if k is not None:                                    # pegou um valor: arrasta (não gira nem seleciona)
+                self._arrasto_rot = k
+                if self._tag_clique is not None and hasattr(obj, "GetCommand"):
+                    obj.GetCommand(self._tag_clique).SetAbortFlag(1)
+                return
         if self.proj and self.hud.clicar(*obj.GetEventPosition()):
             if self._tag_clique is not None and hasattr(obj, "GetCommand"):
                 obj.GetCommand(self._tag_clique).SetAbortFlag(1)
@@ -2783,6 +2949,11 @@ class Janela(QMainWindow):
             self.clique_desenho(x, y)
 
     def _soltou(self, obj, ev):
+        if getattr(self, "_arrasto_rot", None) is not None:
+            k, self._arrasto_rot = self._arrasto_rot, None
+            self.arrastar_rotulo(k, *obj.GetEventPosition(), soltar=True)
+            obj.GetCommand(self._tag_soltar).SetAbortFlag(1)
+            return
         if self.proj and self.esb.ativo and self.esb.arrasto is not None:
             obj.GetCommand(self._tag_soltar).SetAbortFlag(1)
             self.esb.soltar(*obj.GetEventPosition())
@@ -2805,6 +2976,13 @@ class Janela(QMainWindow):
         return super().eventFilter(obj, ev)
 
     def _mouse_moveu(self, obj, ev):
+        if getattr(self, "_arrasto_rot", None) is not None:
+            import time
+            agora = time.monotonic()
+            if agora - getattr(self, "_t_arrasto", 0) > 0.06:      # ~15 quadros/s enquanto arrasta
+                self._t_arrasto = agora
+                self.arrastar_rotulo(self._arrasto_rot, *obj.GetEventPosition())
+            return
         if self.proj:
             try:
                 if self.hud.passar(*obj.GetEventPosition()):
@@ -3201,7 +3379,17 @@ class Janela(QMainWindow):
             a.setCheckable(True)
             a.setChecked(self.ac_diagrama.isChecked())
             a.toggled.connect(self.ac_diagrama.setChecked)
+        m.addAction("Valores: voltar à posição automática", self.rotulos_no_lugar)
         m.addSection("Aparência")
+        from PySide6.QtGui import QActionGroup
+        mt = m.addMenu("Tema")
+        grupo = QActionGroup(mt)
+        for nome, rot in (("claro", "Claro"), ("escuro", "Escuro")):
+            a = mt.addAction(rot)
+            a.setCheckable(True)
+            a.setChecked(self.tema == nome)
+            grupo.addAction(a)
+            a.triggered.connect(lambda _=False, n=nome: self.definir_tema(n))
         m.addAction("Opções do gráfico (unidades, casas, legenda)…", lambda: self.opcoes_grafico())
         m.addAction("Cores das linhas (por perfil / material)…", lambda: self.cores_linhas())
         m.addSection("Catálogo e programa")
@@ -3661,8 +3849,10 @@ class Janela(QMainWindow):
             QMessageBox.information(self, "Relatório", "Rode a análise primeiro (F5) — o relatório usa os resultados.")
             return None
         nome = Path(str(self.proj.arquivo)).stem if getattr(self.proj, "arquivo", None) else "relatorio"
+        todos = [self.cb_combo.itemText(k) for k in range(self.cb_combo.count())]
         d = DialogoRelatorio(self, combos, VISTAS[3:], self.proj.pasta_trabalho / "relatorio", f"{nome} - relatório",
-                             formatos or ("word", "smath", "pptx"), self._dados_relatorio())
+                             formatos or ("word", "smath", "pptx"), self._dados_relatorio(),
+                             sem_analise=[c for c in todos if c and c not in combos])
         if d.exec() != QDialog.Accepted:
             return None
         self.cfg.setValue("relatorio/dados", json.dumps(d.dados(), ensure_ascii=False))
@@ -3821,6 +4011,8 @@ class Janela(QMainWindow):
         try:
             if dados.pop("verificar", False) and not getattr(self, "aisc", None):   # Word, PowerPoint e SMath
                 self.aisc = self.proj.verificar_aisc("1a", True, self.cb_motor.currentData())
+            cont = dados.get("conteudo")
+            aisc = (getattr(self, "aisc", None) or None) if R.tem(cont, "verificacao") else None
             res = R.resumos(self.proj, combos, analise)
             imagens, figuras = [], {}
             if "word" in saidas or "pptx" in saidas:
@@ -3834,16 +4026,14 @@ class Janela(QMainWindow):
             feitos = {}
             if "word" in saidas:
                 feitos["word"] = memoria_mc.gerar(self.proj, saidas["word"], res, figuras,
-                                                  getattr(self, "aisc", None) or None, dados, analise,
+                                                  aisc, dados, analise,
                                                   analises=analises)
             if "smath" in saidas:
-                feitos["smath"] = R.gerar_smath(self.proj, saidas["smath"], res,
-                                                aisc=getattr(self, "aisc", None) or None, analises=analises,
-                                                passo=dados.get("passo", "pior"))
+                feitos["smath"] = R.gerar_smath(self.proj, saidas["smath"], res, aisc=aisc, analises=analises,
+                                                passo=dados.get("passo", "pior"), dados=dados)
             if "pptx" in saidas:
-                feitos["pptx"] = R.gerar_pptx(self.proj, saidas["pptx"], res, imagens,
-                                              aisc=getattr(self, "aisc", None) or None, analises=analises,
-                                              passo=dados.get("passo", "pior"))
+                feitos["pptx"] = R.gerar_pptx(self.proj, saidas["pptx"], res, imagens, aisc=aisc, analises=analises,
+                                              passo=dados.get("passo", "pior"), dados=dados)
         finally:
             QApplication.restoreOverrideCursor()
         for k, a in feitos.items():

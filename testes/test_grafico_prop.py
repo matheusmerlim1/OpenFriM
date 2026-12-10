@@ -273,6 +273,7 @@ def test_botao_estrutura_e_resultados_em_linhas_ou_perfis(j):
     chamadas = []
     orig = j.solidos_deformados
     j.solidos_deformados = lambda *a: (chamadas.append(1), orig(*a))[1]
+    j.ac_diagrama.setChecked(False)                                       # diagrama desligado: cores nos perfis
     j.ck_perfis_res.setChecked(True)
     j.desenhar()
     assert chamadas                                                       # cores nos sólidos dos perfis

@@ -95,3 +95,12 @@ def test_botoes_da_aba_resultados_tem_icones_diferentes(j):
     antes = img(j.ac_perfis)
     j.ck_perfis.setChecked(not j.ck_perfis.isChecked())
     assert img(j.ac_perfis) != antes
+
+
+def test_menu_configuracoes_troca_tema(j):
+    """10/dez: tema claro/escuro também no botão ⚙ Configurações."""
+    m = j._montar_menu_config()
+    mt = next(a.menu() for a in m.actions() if a.text() == "Tema")
+    alvo = "escuro" if j.tema == "claro" else "claro"
+    next(a for a in mt.actions() if a.text().lower() == alvo).trigger()
+    assert j.tema == alvo and j.ac_escuro.isChecked() == (alvo == "escuro")

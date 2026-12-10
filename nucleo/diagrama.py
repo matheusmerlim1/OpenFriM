@@ -79,3 +79,41 @@ def diagrama(m, linhas: list[dict], comp: str, tamanho: float, fracao: float = 0
             if abs(v) > 0.05 * vmax:
                 ext.append((pi + x * x1 + v * escala * w, v, f))
     return (np.array(P, float).reshape(-1, 3), np.array(F, int), np.array(V, float), ext)
+
+
+def diagrama_elementos(m, pontos, elementos, valores, barras, tamanho: float, fracao: float = 0.08):
+    """Diagrama preenchido de um resultado por trecho de barra (tensão, deslocamento…), como o "Frame stresses" do
+    SAP2000 em modo diagrama: em cada trecho, faixa no plano 1-2 da barra com altura proporcional ao valor (sinal
+    mantido). Devolve (pontos, faces, valores)."""
+    P0 = np.asarray(pontos, float)
+    E = np.asarray(elementos, int)
+    v = np.asarray(valores, float)
+    vmax = float(np.max(np.abs(v))) if len(v) else 0.0
+    escala = fracao * tamanho / vmax if vmax > 0 else 0.0
+    P, F, V = [], [], []
+    cache = {}
+    for k, (a, b) in enumerate(E):
+        u = P0[b] - P0[a]
+        L = float(np.linalg.norm(u))
+        if L < 1e-9:
+            continue
+        u = u / L
+        f = int(barras[k]) if barras is not None else None
+        if f not in cache:
+            try:
+                cache[f] = m.eixos(f)[1] if f in m.barras else None
+            except Exception:  # noqa: BLE001
+                cache[f] = None
+        w = cache[f]
+        if w is None:                                            # sem eixos: perpendicular qualquer
+            w = np.cross(u, [0, 0, 1.0]) if abs(u[2]) < 0.99 else np.array([1.0, 0, 0])
+            w = w / np.linalg.norm(w)
+        pts, faces, vals = faixa(P0[a], u, w, [(0.0, v[k]), (L, v[k])], escala)
+        n0 = len(P)
+        P += pts
+        V += vals
+        i = 0
+        while i < len(faces):
+            F += [faces[i]] + [n0 + x for x in faces[i + 1:i + 1 + faces[i]]]
+            i += faces[i] + 1
+    return np.array(P, float).reshape(-1, 3), np.array(F, int), np.array(V, float)

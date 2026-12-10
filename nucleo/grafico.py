@@ -37,7 +37,8 @@ MAPAS = {"Arco-íris (SOLIDWORKS)": "jet", "Turbo": "turbo", "Viridis": "viridis
 ESCALAS_DEFORMADA = (("Sem deformação", 0.0), ("Escala real (1×)", 1.0), ("2×", 2.0), ("5×", 5.0), ("10×", 10.0),
                      ("20×", 20.0), ("50×", 50.0), ("100×", 100.0), ("200×", 200.0), ("500×", 500.0))
 # o que "aplicar a todos" copia (a faixa definida de/até não: cada resultado tem a sua unidade)
-CAMPOS_COPIAVEIS = ("modo", "pct", "fonte", "tam_fonte", "cor_texto", "cor_legenda", "mapa", "n_cores", "legenda")
+CAMPOS_COPIAVEIS = ("modo", "pct", "fonte", "tam_fonte", "cor_texto", "cor_legenda", "mapa", "n_cores", "legenda",
+                    "maxmin", "rotulos_fora")
 
 
 @dataclass
@@ -56,6 +57,8 @@ class EstiloResultado:
     mapa: str = "jet"                 # cores da escala (MAPAS)
     n_cores: int = 0
     legenda: str = "Média"
+    maxmin: bool = False              # setas no máximo e no mínimo, com o valor (como no SOLIDWORKS Simulation)
+    rotulos_fora: bool = False        # valores afastados da estrutura, com linha de chamada até o ponto
 
     def validar(self):
         if self.modo not in MODOS_FAIXA:

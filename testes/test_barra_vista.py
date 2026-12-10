@@ -46,9 +46,20 @@ def test_clicar_chama_camera_e_enquadrar():
         def desenhar(self):
             pass
     b = B.BarraVista(J())
-    cx, cy = B.centros()["xz"]
+    cx, cy = B.centros(b._com_esboco())["xz"]                 # sem esboço: "Normal a" fora, os outros se ajustam
     assert b.clicar(500 + cx, 600 + cy)
-    cx, cy = B.centros()["ajustar"]
+    cx, cy = B.centros(False)["ajustar"]
     assert b.clicar(500 + cx, 600 + cy)
     assert not b.clicar(5, 5)
     assert chamadas == [("camera", "xz"), ("enquadrar",)]
+
+
+def test_normal_a_so_no_esboco():
+    """10/dez: "em uma análise esse ícone não tem função" — Normal a só aparece no esboço."""
+    from interface import barra_vista as B
+    assert "esboco" in B.centros(True) and "esboco" not in B.centros(False)
+    assert len(B.centros(False)) == len(B.BOTOES) - 1
+    cx, cy = B.centros(True)["esboco"]
+    w, h = 800, 600
+    assert B.botao_em(w / 2 + cx, h + cy, (w, h), True) == "esboco"
+    assert B.botao_em(w / 2 + cx, h + cy, (w, h), False) != "esboco"

@@ -22,6 +22,32 @@ from .projeto import ANALISES, Projeto, _props_tensao
 ESFORCOS = (("P", "kN"), ("V2", "kN"), ("V3", "kN"), ("T", "kN·m"), ("M2", "kN·m"), ("M3", "kN·m"))
 FORMATOS = {"word": "Word (.docx)", "smath": "SMath Studio (.sm)", "pptx": "PowerPoint (.pptx)"}
 
+# o que entra no relatório (10/dez: "se é completo ou só o deslocamento, por exemplo")
+CONTEUDOS = {"modelo": "Modelo (materiais, seções, cargas)", "desloc": "Deslocamentos", "esforcos": "Esforços",
+             "tensoes": "Tensões", "reacoes": "Reações", "verificacao": "Verificação pela norma", "imagens": "Imagens"}
+PRESETS = {"Completo": list(CONTEUDOS),
+           "Só resultados (sem descrição do modelo)": [k for k in CONTEUDOS if k != "modelo"],
+           "Só deslocamentos": ["desloc", "imagens"], "Só esforços": ["esforcos", "imagens"],
+           "Só tensões": ["tensoes", "imagens"], "Só reações": ["reacoes"],
+           "Só verificação pela norma": ["verificacao", "imagens"]}
+# imagens marcadas por padrão para cada conteúdo
+VISTAS_CONTEUDO = {"desloc": ["Deformada"], "esforcos": ["Esforço M3", "Esforço P", "Esforço V2"],
+                   "tensoes": ["Tensão normal", "Tensão de von Mises"], "verificacao": ["Razão (norma)"]}
+
+
+def vista_do_conteudo(vista: str) -> str | None:
+    """Conteúdo a que uma imagem pertence ("Esforço M3" → "esforcos")."""
+    for pre, k in (("Deformada", "desloc"), ("Esforço", "esforcos"), ("Tensão", "tensoes"), ("Razão", "verificacao"),
+                   ("Modo de flambagem", "verificacao")):
+        if vista.startswith(pre):
+            return k
+    return None
+
+
+def tem(conteudo, k: str) -> bool:
+    """conteudo None = completo."""
+    return conteudo is None or k in conteudo
+
 
 def _fy(proj: Projeto, secao: str) -> float | None:
     s = proj.sap.secoes.get(secao) or {}
@@ -134,24 +160,38 @@ def _num(v: float, casas: int = 4) -> str:
     return "0" if s in ("-0", "") else s
 
 
+def identificacao(dados: dict | None) -> list[tuple[str, str]]:
+    """Autor, verificador, aprovador e data de emissão (os que foram informados)."""
+    d = dados or {}
+    return [(t, str(d[k])) for k, t in (("elaborado", "Autor"), ("verificado", "Verificador"),
+                                         ("aprovado", "Aprovador"), ("data", "Data de emissão")) if d.get(k)]
+
+
 def gerar_smath(proj: Projeto, saida, res: list[dict], titulo: str = "Relatório da análise estrutural",
-                aisc: dict | None = None, analises: list[dict] | None = None, passo: str = "pior") -> Path:
+                aisc: dict | None = None, analises: list[dict] | None = None, passo: str = "pior",
+                dados: dict | None = None) -> Path:
     """aisc = verificação pela norma: acrescenta o passo a passo da barra mais solicitada de cada seção com as contas
     vivas (o SMath refaz; nucleo/smath_passo). analises = imagens de cada resultado em 4 ângulos (interface:
     imagens_pptx): uma seção com as fotos de cada análise e a escala de cores."""
     from . import smath_passo
     from .smath import Relatorio
-    r = Relatorio(titulo, autor="OpenFriM")
+    dados = dados or {}
+    conteudo = dados.get("conteudo")
+    titulo = dados.get("titulo") or titulo
+    r = Relatorio(titulo, autor=dados.get("elaborado") or "OpenFriM")
+    ident = identificacao(dados)
+    if ident:
+        r.texto("; ".join(f"{a}: {b}" for a, b in ident) + ".", alinhamento="left")
     r.texto(f"Modelo: {proj.resumo()}.")
     r.texto("Valores máximos de cada combinação analisada. A barra mais solicitada é verificada aqui mesmo pelo "
             "SMath (tensão normal na fibra extrema, com os esforços da estação mais solicitada) — os valores podem "
             "ser alterados para conferência.")
     for k, x in enumerate(res, 1):
         r.titulo(f"{k}. Combinação {x['combo']} — {x['analise']}", nivel=1)
-        dz = x.get("desloc")
+        dz = x.get("desloc") if tem(conteudo, "desloc") else None
         if dz:
             r.atribuir("δ.max", f"{_num(dz['total'], 3)}'mm", f"Deslocamento máximo (junta {dz['junta']})")
-        esf = x.get("esforcos", {})
+        esf = x.get("esforcos", {}) if tem(conteudo, "esforcos") else {}
         if esf:
             with r.area("Esforços máximos (valor absoluto, barra)", recolhida=False):
                 for nome, un in ESFORCOS:
@@ -160,7 +200,7 @@ def gerar_smath(proj: Projeto, saida, res: list[dict], titulo: str = "Relatório
                         u = "'kN" if un == "kN" else "'kN*'m"
                         r.atribuir(f"{nome}.max", f"{_num(abs(e['valor']), 3)}{u}",
                                    f"barra {e['barra']}, estação {br(e['estacao'], 0)} mm")
-        c = x.get("critica")
+        c = x.get("critica") if tem(conteudo, "tensoes") else None
         if not c:
             continue
         r.titulo(f"Barra mais solicitada: {c['barra']} ({c['secao']}), estação {br(c['estacao'], 0)} mm", nivel=2)
@@ -178,7 +218,7 @@ def gerar_smath(proj: Projeto, saida, res: list[dict], titulo: str = "Relatório
             r.atribuir("f.y", f"{_num(c['fy'], 1)}'MPa", "Tensão de escoamento do material")
             r.calcular("u", "σ/f.y", descricao="Utilização σ/fy", casas=3)
             r.verificar("σ <= f.y", "1 = atende (σ ≤ fy), 0 = não atende")
-    if analises:
+    if analises and tem(conteudo, "imagens"):
         from .pptx_analises import legenda_da_analise
         r.titulo("Imagens das análises", nivel=1)
         for a in analises:
@@ -190,14 +230,15 @@ def gerar_smath(proj: Projeto, saida, res: list[dict], titulo: str = "Relatório
                 r.texto(a["cab"], alinhamento="left")
             leg = legenda_da_analise(a)
             r.imagens(vistas[:4], colunas=2, lateral=(leg, 130) if leg else None)   # escala de cores à direita
-    smath_passo.acrescentar(r, proj, aisc, passo)
+    if tem(conteudo, "verificacao"):
+        smath_passo.acrescentar(r, proj, aisc, passo)
     return r.salvar(saida)
 
 
 # ---- PowerPoint -----------------------------------------------------------------------------------------------
 def gerar_pptx(proj: Projeto, saida, res: list[dict], imagens: list[tuple[str, str]],
                titulo: str = "Análise estrutural", aisc: dict | None = None,
-               analises: list[dict] | None = None, passo: str = "pior") -> Path:
+               analises: list[dict] | None = None, passo: str = "pior", dados: dict | None = None) -> Path:
     """aisc = verificação pela norma (Projeto.verificar_aisc): acrescenta o passo a passo da barra mais solicitada de
     cada seção (ficha como a do SAP2000, flambagem e interação) depois das imagens. analises = [{"titulo", "cab",
     "vistas": [(ângulo, png)], "legenda"}]: um slide por resultado com as imagens de vários ângulos e título, texto e
@@ -208,12 +249,18 @@ def gerar_pptx(proj: Projeto, saida, res: list[dict], imagens: list[tuple[str, s
     ap = Presentation()
     ap.slide_width, ap.slide_height = Inches(13.333), Inches(7.5)          # 16:9
     s = ap.slides.add_slide(ap.slide_layouts[0])
-    s.shapes.title.text = titulo
-    s.placeholders[1].text = f"{proj.arquivo.name}\nGerado pelo OpenFriM"
+    dados = dados or {}
+    conteudo = dados.get("conteudo")
+    s.shapes.title.text = dados.get("titulo") or titulo
+    s.placeholders[1].text = "\n".join([f"{a}: {b}" for a, b in identificacao(dados)]
+                                       + [f"{proj.arquivo.name} — gerado pelo OpenFriM"])
     if res:
         s = ap.slides.add_slide(ap.slide_layouts[5])
         s.shapes.title.text = "Resultados máximos"
-        cab = ["Comb.", "Análise", "δmáx (mm)", "M3 máx (kN·m)", "σ normal (MPa)", "von Mises (MPa)", "σ/fy"]
+        cols = [("Comb.", None), ("Análise", None), ("δmáx (mm)", "desloc"), ("M3 máx (kN·m)", "esforcos"),
+                ("σ normal (MPa)", "tensoes"), ("von Mises (MPa)", "tensoes"), ("σ/fy", "tensoes")]
+        usar = [j for j, (_, k) in enumerate(cols) if k is None or tem(conteudo, k)]
+        cab = [cols[j][0] for j in usar]
         tb = s.shapes.add_table(len(res) + 1, len(cab), Inches(0.5), Inches(1.5), Inches(12.3),
                                 Inches(0.4) * (len(res) + 1)).table
         for j, t in enumerate(cab):
@@ -225,13 +272,14 @@ def gerar_pptx(proj: Projeto, saida, res: list[dict], imagens: list[tuple[str, s
                     br(t["normal"]["valor"], 1) if "normal" in t else "–",
                     br(t["von_mises"]["valor"], 1) if "von_mises" in t else "–",
                     br(c["sigma"] / c["fy"], 3) if c and c.get("fy") else "–"]
+            vals = [vals[j] for j in usar]
             for j, v in enumerate(vals):
                 tb.cell(i, j).text = str(v)
         for row in tb.rows:
             for cel in row.cells:
                 for p in cel.text_frame.paragraphs:
                     p.font.size = Pt(12)
-    if analises:
+    if analises and tem(conteudo, "imagens"):
         from .pptx_analises import slide_analise
         for a in analises:
             slide_analise(ap, a["titulo"], a.get("cab", ""), a["vistas"], a.get("legenda"))
@@ -246,7 +294,7 @@ def gerar_pptx(proj: Projeto, saida, res: list[dict], imagens: list[tuple[str, s
         esc = min(larg_max / w, alt_max / h)
         lw, lh = int(w * esc), int(h * esc)
         s.shapes.add_picture(str(arq), Emu(int((ap.slide_width - lw) / 2)), Inches(1.6), Emu(lw), Emu(lh))
-    if aisc:
+    if aisc and tem(conteudo, "verificacao"):
         from .pptx_passo import acrescentar
         acrescentar(ap, proj, aisc, passo)
     saida.parent.mkdir(parents=True, exist_ok=True)
