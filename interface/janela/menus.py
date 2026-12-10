@@ -1,0 +1,249 @@
+"""Menus, atalhos, barra de ferramentas e o menu ⚙ Configurações da janela."""
+from __future__ import annotations
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtWidgets import (QComboBox, QDialog, QDoubleSpinBox, QHeaderView, QPushButton, QTableWidget,
+    QTableWidgetItem, QToolBar, QVBoxLayout, QWidget)
+from interface.esboco_ui import icone
+from nucleo.projeto import ANALISES
+from interface.janela.constantes import CAMERAS
+
+
+class MenusMixin:
+    """Menus, atalhos, barra de ferramentas e o menu ⚙ Configurações da janela. (parte de Janela)."""
+
+    # ---- montagem da tela --------------------------------------------------------------------------------------
+    def _acao(self, menu, nome, func, atalho=None):
+        a = QAction(nome, self)
+        a.triggered.connect(lambda *_: func())
+        if atalho:
+            a.setShortcut(QKeySequence(atalho))
+        menu.addAction(a)
+        return a
+
+    def _menus(self):
+        mb = self.menuBar()
+        m = mb.addMenu("&Arquivo")
+        self._acao(m, "Novo modelo…", self.novo_assistente, "Ctrl+N")
+        self._acao(m, "Abrir modelo (.$2k, .s2k ou .sdb do SAP2000)…", self._pedir_arquivo, "Ctrl+O")
+        self._acao(m, "Importar linhas IGES (SOLIDWORKS)…", self.importar_iges, "Ctrl+I")
+        self._acao(m, "Importar peça soldada do SOLIDWORKS (.sldprt)…", self.importar_sw, "Ctrl+Shift+I")
+        self._acao(m, "Salvar", self.salvar, "Ctrl+S")
+        self._acao(m, "Salvar como…", lambda: self.salvar(como=True), "Ctrl+Shift+S")
+        self._acao(m, "Exportar para o SAP2000 (.sdb ou .$2k)…", self.exportar_sap, "Ctrl+E")
+        m.addSeparator()
+        self._acao(m, "Configurar OpenSees…", self._pedir_exe)
+        m.addSeparator()
+        self._acao(m, "Sair", self.close)
+        m = mb.addMenu("&Imagens")
+        self._acao(m, "Print da janela…", self.print_janela, "F12")
+        self._acao(m, "Imagem da vista 3D (alta resolução)…", lambda: self.salvar_figura(perguntar=True), "Ctrl+P")
+        self._acao(m, "Gerar memória (.docx)…", self.gerar_memoria)
+        ma = mb.addMenu("Aj&uda")
+        self._acao(ma, "Atalhos (mouse e teclado)…", self.mostrar_atalhos, "F1")
+        self._acao(ma, "Personalizar atalhos de teclado…", self.personalizar_atalhos)
+        ma.addSeparator()
+        self._acao(ma, "Procurar atualizações…", lambda: self.procurar_atualizacao(manual=True))
+        self._acao(ma, "Página do OpenFriM", self._abrir_pagina)
+        m = mb.addMenu("&Estudo")
+        self._acao(m, "Acessório de fixação…", lambda: self.abrir_pm("fixacao"), "Ctrl+Shift+F")
+        self._acao(m, "Link (prender nós sem barra)…", lambda: self.abrir_pm("link"), "Ctrl+Shift+L")
+        self._acao(m, "Força / momento nos nós…", lambda: self.abrir_pm("nodal"), "Ctrl+Shift+N")
+        self._acao(m, "Carga distribuída nas barras…", lambda: self.abrir_pm("dist"), "Ctrl+Shift+D")
+        self._acao(m, "Gravidade (peso próprio)…", lambda: self._arvore_acao("peso_proprio", None))
+        self._acao(m, "Novo padrão de carga…", lambda: self._arvore_acao("novo_padrao", None))
+        m = mb.addMenu("E&ditar")
+        self._acao(m, "Meus perfis (catálogo)…", lambda: self.meus_perfis())
+        self._acao(m, "Desfazer", lambda: self.esb.desfazer(), "Ctrl+Z")
+        self._acao(m, "Refazer", lambda: self.esb.refazer_(), "Ctrl+Y")
+        self.menu_vista = mb.addMenu("&Vista")
+        from interface.navegacao import TECLA_VISTA
+        self._acao(self.menu_vista, "Cores das linhas (perfil / material)…", lambda: self.cores_linhas())
+        mo = self.menu_vista.addMenu("Orientação (como no SOLIDWORKS)")
+        for k, nome in TECLA_VISTA.items():
+            self._acao(mo, nome, lambda n=nome: self.nav.vista(n) if self.proj else None, f"Ctrl+{int(k) - int(Qt.Key_0)}")
+        self._acao(mo, "Enquadrar (F na vista)", lambda: self.nav.enquadrar() if self.proj else None)
+        self.menu_vista.addSeparator()
+        for nome, cam in CAMERAS.items():
+            self._acao(self.menu_vista, nome, lambda c=cam: self.camera(c))
+        self.menu_vista.addSeparator()
+        self._acao(self.menu_vista, "Opções do gráfico (unidades, decimais, legenda)…", self.opcoes_grafico)
+        self.ac_max = self._acao(self.menu_vista, "Maximizar a vista 3D (recolher painéis)", self.maximizar_vista, "F11")
+        self.ac_max.setCheckable(True)
+        self.ac_escuro = self._acao(self.menu_vista, "Tema escuro", lambda: self.definir_tema(
+            "escuro" if self.ac_escuro.isChecked() else "claro"), "Ctrl+Shift+T")
+        self.ac_escuro.setCheckable(True)
+        self.ac_escuro.setChecked(self.tema == "escuro")
+        from interface.vista_dupla import MODOS
+        md = self.menu_vista.addMenu("Dividir a tela (como no SAP2000)")
+        self.ac_tela = {}
+        for k, nome in MODOS.items():
+            a = self._acao(md, nome, lambda m=k: self.dividir_tela(m), {"1": "Ctrl+Alt+1", "h": "Ctrl+Alt+2",
+                                                                         "v": "Ctrl+Alt+3"}[k])
+            a.setCheckable(True)
+            a.setChecked(k == "1")
+            self.ac_tela[k] = a
+        self.menu_vista.addSeparator()
+
+    def mostrar_atalhos(self):
+        from interface.navegacao import ATALHOS
+        d = QDialog(self)
+        d.setWindowTitle("Atalhos (como no SOLIDWORKS)")
+        v = QVBoxLayout(d)
+        t = QTableWidget(len(ATALHOS), 3)
+        t.setHorizontalHeaderLabels(["Grupo", "Atalho", "O que faz"])
+        for r, linha in enumerate(ATALHOS):
+            for c, txt in enumerate(linha):
+                t.setItem(r, c, QTableWidgetItem(txt))
+        t.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        t.verticalHeader().hide()
+        v.addWidget(t)
+        bt = QPushButton("Personalizar atalhos de teclado…")
+        bt.clicked.connect(lambda: (d.close(), self.personalizar_atalhos()))
+        v.addWidget(bt)
+        d.resize(620, 640)
+        d.show()
+        return d
+
+    def personalizar_atalhos(self, exec_=True):
+        """Criar / trocar / remover atalhos de qualquer comando (Ferramentas › Personalizar › Teclado do SW)."""
+        from interface.atalhos import DialogoAtalhos
+        d = DialogoAtalhos(self, self.cfg)
+        if exec_:
+            d.exec()
+        return d
+
+    def _barra_ferramentas(self):
+        from PySide6.QtWidgets import QStyle
+        ta = QToolBar("Arquivo")
+        ta.setObjectName("arquivo")
+        self.addToolBar(ta)
+        for nome, func, ic in [("Novo", self.novo_assistente, QStyle.SP_FileIcon), ("Abrir", self._pedir_arquivo,
+                                QStyle.SP_DialogOpenButton), ("Salvar", self.salvar, QStyle.SP_DialogSaveButton)]:
+            a = self._acao(ta, nome, func)
+            a.setIcon(self.style().standardIcon(ic))
+        ta.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+        tb = QToolBar("Vista")
+        tb.setObjectName("principal")
+        self.addToolBar(tb)
+        self.cb_combo = QComboBox()
+        self.cb_combo.setMinimumContentsLength(10)
+        self.cb_analise = QComboBox()
+        for k, v in ANALISES.items():
+            self.cb_analise.addItem(v, k)
+        self.cb_motor = QComboBox()
+        self.cb_motor.addItem("OpenSees", "opensees")
+        self.cb_motor.addItem("Solver interno", "interno")
+        tb.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+        for nome, cam in CAMERAS.items():                       # ícone: cubo com a face vista e os eixos do plano
+            a = self._acao(tb, nome, lambda c=cam: self.camera(c))
+            a.setIcon(icone("vista_" + cam))
+        tb.addSeparator()
+        self.ac_desenhar = QAction("Desenhar barra (clique)", self)   # modo antigo (sem esboço); fora da barra
+        self.ac_desenhar.setCheckable(True)
+        self.ac_desenhar.triggered.connect(lambda *_: self.alternar_desenho())
+        self.sp_plano = QDoubleSpinBox(self)
+        self.sp_plano.setRange(-1e6, 1e6)
+        self.sp_plano.setDecimals(0)
+        self.sp_plano.setSuffix(" mm")
+        self.sp_plano.setToolTip("Clique fora de um nó: o ponto cai neste plano horizontal, arredondado na grade")
+        self.sp_plano.hide()
+        self.sp_grade = QDoubleSpinBox(self)
+        self.sp_grade.setRange(1, 1e5)
+        self.sp_grade.setDecimals(0)
+        self.sp_grade.setValue(100)
+        self.sp_grade.setSuffix(" mm")
+        self.sp_grade.hide()
+        self.ac_max_tb = tb.addAction("Maximizar vista")
+        self.ac_max_tb.setCheckable(True)
+        self.ac_max_tb.toggled.connect(lambda v: self.maximizar_vista(v))
+        self._acao(tb, "Print da janela", self.print_janela)
+        self.ac_direita = QAction(icone("painel_direito"), "Painel direito", self)
+        self.ac_direita.setCheckable(True)
+        self.ac_direita.setChecked(True)
+        self.ac_direita.setToolTip("Mostrar / esconder o painel da direita (Modelo, Barra selecionada) — Ctrl+Shift+R")
+        self.ac_direita.setShortcut(QKeySequence("Ctrl+Shift+R"))
+        self.ac_direita.toggled.connect(lambda v: self.esconder_direita(not v))
+        tb.addAction(self.ac_direita)
+        from PySide6.QtWidgets import QSizePolicy, QToolButton, QMenu
+        mola = QWidget()
+        mola.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        tb.addWidget(mola)                                   # o botão fica no canto, no fim da barra
+        self.bt_config = QToolButton()
+        self.bt_config.setText("⚙ Configurações")
+        self.bt_config.setToolButtonStyle(Qt.ToolButtonTextOnly)
+        self.bt_config.setPopupMode(QToolButton.InstantPopup)
+        self.bt_config.setToolTip("Todas as opções de exibição num lugar só: valores, legenda, rótulos, apoios, "
+                                  "perfis, diagrama, cores das linhas, opções do gráfico, atalhos…")
+        self.menu_config = QMenu(self.bt_config)
+        self.menu_config.aboutToShow.connect(self._montar_menu_config)
+        self.bt_config.setMenu(self.menu_config)
+        tb.addWidget(self.bt_config)
+        self._command_manager()
+        self.cb_combo.currentIndexChanged.connect(lambda _: self._rodada_mudou())
+        self.cb_analise.currentIndexChanged.connect(lambda _: self._rodada_mudou())
+
+    def _cmd(self, ic: str, nome: str, func, dica: str = "", atalho: str | None = None) -> QAction:
+        """Ação do CommandManager (também na janela, para o atalho valer com qualquer aba aberta)."""
+        a = QAction(icone(ic), nome, self)
+        a.triggered.connect(lambda *_: func())
+        if dica:
+            a.setToolTip(dica + (f" ({atalho})" if atalho else ""))
+        if atalho:
+            a.setShortcut(QKeySequence(atalho))
+        self.addAction(a)
+        self._acoes_cm[nome] = a
+        return a
+
+    def _ferr(self, chave):
+        """Ferramenta de esboço: entra no esboço se preciso e já deixa a ferramenta ativa."""
+        self.esb.iniciar(chave)                   # fora do esboço: pede o plano antes (como no SOLIDWORKS)
+
+    def _acao_esboco(self, nome):
+        if not self.esb.ativo:
+            self.esb.entrar(ferramenta="selecionar")
+        getattr(self.esb, "acao_" + nome)()
+
+    def _montar_menu_config(self):
+        """Menu do botão ⚙ Configurações: as mesmas opções do painel Exibição e da faixa (outro lugar para achá-las)."""
+        m = self.menu_config
+        m.clear()
+        m.addSection("Vista")
+        for ck in (self.ck_valores, self.ck_legenda, self.ck_rotulos, self.ck_apoios, self.ck_perfis,
+                   self.ck_perfis_res):
+            a = m.addAction(ck.text())
+            a.setCheckable(True)
+            a.setChecked(ck.isChecked())
+            a.toggled.connect(ck.setChecked)
+        if getattr(self, "ac_diagrama", None) is not None:
+            a = m.addAction("Esforços como diagrama (SAP2000)")
+            a.setCheckable(True)
+            a.setChecked(self.ac_diagrama.isChecked())
+            a.toggled.connect(self.ac_diagrama.setChecked)
+        m.addAction("Valores: voltar à posição automática", self.rotulos_no_lugar)
+        m.addSection("Aparência")
+        from PySide6.QtGui import QActionGroup
+        mt = m.addMenu("Tema")
+        grupo = QActionGroup(mt)
+        for nome, rot in (("claro", "Claro"), ("escuro", "Escuro")):
+            a = mt.addAction(rot)
+            a.setCheckable(True)
+            a.setChecked(self.tema == nome)
+            grupo.addAction(a)
+            a.triggered.connect(lambda _=False, n=nome: self.definir_tema(n))
+        m.addAction("Opções do gráfico (unidades, casas, legenda)…", lambda: self.opcoes_grafico())
+        m.addAction("Cores das linhas (por perfil / material)…", lambda: self.cores_linhas())
+        m.addSection("Catálogo e programa")
+        m.addAction("Meus perfis (catálogo)…", lambda: self.meus_perfis())
+        m.addAction("Atalhos de teclado…", lambda: self.mostrar_atalhos())
+        return m
+
+    def _ligar_valores_legenda(self):
+        """Botões Valores/Legenda (aba Resultados) ↔ caixas do painel Exibição: um espelha o outro."""
+        for a, ck in ((getattr(self, "ac_valores", None), self.ck_valores),
+                      (getattr(self, "ac_legenda", None), self.ck_legenda)):
+            if a is None:
+                continue
+            a.setChecked(ck.isChecked())
+            a.toggled.connect(ck.setChecked)
+            ck.toggled.connect(lambda on, a=a: a.isChecked() != on and a.setChecked(on))

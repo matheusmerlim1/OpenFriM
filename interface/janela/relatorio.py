@@ -1,0 +1,233 @@
+"""Relatório, tabelas, imagens para PPTX/memória e memória de cálculo."""
+from __future__ import annotations
+import json
+from pathlib import Path
+import pyvista as pv
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QMessageBox
+from nucleo import memoria
+from interface.janela.constantes import VISTAS
+
+
+class RelatorioMixin:
+    """Relatório, tabelas, imagens para PPTX/memória e memória de cálculo. (parte de Janela)."""
+
+    # ---- relatório da análise (Word / SMath / PowerPoint) ------------------------------------------------------
+    def combos_rodados(self) -> list[str]:
+        if not self.proj:
+            return []
+        a = self.cb_analise.currentData()
+        ordem = [self.cb_combo.itemText(k) for k in range(self.cb_combo.count())]
+        feitos = {c for (c, an) in self.proj.rodadas if an == a}
+        return [c for c in ordem if c in feitos] + sorted(feitos - set(ordem))
+
+    def relatorio(self, formatos=None):
+        """Botão Relatório: escolhe formatos, combinações e imagens e gera os arquivos."""
+        if not self.proj:
+            return None
+        from interface.relatorio_ui import DialogoRelatorio
+        combos = self.combos_rodados()
+        if not combos:
+            QMessageBox.information(self, "Relatório", "Rode a análise primeiro (F5) — o relatório usa os resultados.")
+            return None
+        nome = Path(str(self.proj.arquivo)).stem if getattr(self.proj, "arquivo", None) else "relatorio"
+        todos = [self.cb_combo.itemText(k) for k in range(self.cb_combo.count())]
+        d = DialogoRelatorio(self, combos, VISTAS[3:], self.proj.pasta_trabalho / "relatorio", f"{nome} - relatório",
+                             formatos or ("word", "smath", "pptx"), self._dados_relatorio(),
+                             sem_analise=[c for c in todos if c and c not in combos])
+        if d.exec() != QDialog.Accepted:
+            return None
+        self.cfg.setValue("relatorio/dados", json.dumps(d.dados(), ensure_ascii=False))
+        return self.gerar_relatorio(d.saidas(), d.combos(), d.vistas(), d.dados())
+
+    def cores_linhas(self, preencher=None):
+        """Cores das linhas/perfis na vista do modelo (por perfil, por material ou única), gravadas no modelo.
+        preencher(diálogo) → True/False: testes (sem exec). Não descarta resultados (só aparência)."""
+        from interface.cores_ui import DialogoCores
+        if not self.proj:
+            return None
+        d = DialogoCores(self, self.proj.sap)
+        ok = preencher(d) if preencher is not None else d.exec() == QDialog.Accepted
+        if not ok:
+            return None
+        if preencher is not None and d.result() != QDialog.Accepted:
+            d.aplicar()
+        self.modificado = True
+        if self.cb_vista.findText("Modelo (seções)") >= 0:           # as cores aparecem na vista do modelo
+            self.cb_vista.setCurrentText("Modelo (seções)")
+        self.desenhar()
+        from nucleo.cores_modelo import MODOS, modo
+        self.log(f"Cores das linhas: {MODOS[modo(self.proj.sap)].lower()}")
+        return d
+
+    def tabelas_resultados(self) -> list:
+        """Tabelas no formato do SAP2000 para as rodadas da análise escolhida (e a verificação da norma, se feita)."""
+        from nucleo import tabelas_sap
+        if not self.proj:
+            return []
+        a = self.cb_analise.currentData()
+        rods = [r for (c, an), r in sorted(self.proj.rodadas.items()) if an == a] or list(self.proj.rodadas.values())
+        lim = float(self._dados_relatorio().get("limite_flecha", 360.0) or 360.0)
+        return tabelas_sap.todas(self.proj, rods, getattr(self, "aisc", None), lim)
+
+    def mostrar_tabelas(self):
+        """Botão Tabelas (Ctrl+T): como o Display › Show Tables do SAP2000."""
+        if not self.proj or not self.proj.rodadas:
+            QMessageBox.information(self, "Tabelas", "Rode a análise primeiro (F5) — as tabelas mostram os resultados.")
+            return None
+        from interface.tabelas_ui import DialogoTabelas
+        d = DialogoTabelas(self, self.tabelas_resultados(), self.proj.pasta_trabalho)
+        self._dlg_tabelas = d
+        d.show()
+        return d
+
+    def _dados_relatorio(self) -> dict:
+        """Capa da última memória (QSettings), para não redigitar nº, cliente, autores…"""
+        try:
+            return json.loads(self.cfg.value("relatorio/dados", "") or "{}")
+        except (TypeError, ValueError):
+            return {}
+
+    def imagem_analise(self, arq, combo: str, vista: str, tamanho=(1600, 1000), camera: str | None = None,
+                       marcar: dict | None = None, limpa: bool = False) -> str:
+        """PNG da vista 3D (tema claro) mostrando `vista` da combinação `combo`, sem mexer na tela. camera = "iso" |
+        "xy" | "xz" | "yz" | "isometrica" | "perspectiva" (None = a da tela); marcar = {"rotulos"|"apoios"|"perfis"|
+        "valores": bool} só nesta imagem. limpa = sem cabeçalho, sem legenda e sem nome da vista: o texto do cabeçalho
+        e os dados da legenda ficam em self.ultima_imagem (o PowerPoint os põe como texto e formas editáveis)."""
+        antes = (self.cb_combo.currentText(), self.cb_vista.currentText())
+        cks = {k: getattr(self, f"ck_{k}") for k in (marcar or {})}
+        ck_antes = {k: ck.isChecked() for k, ck in cks.items()}
+        for cb, t in ((self.cb_combo, combo), (self.cb_vista, vista)):
+            cb.blockSignals(True)
+            cb.setCurrentText(t)
+        for k, ck in cks.items():
+            ck.blockSignals(True)
+            ck.setChecked(bool(marcar[k]))
+        off = pv.Plotter(off_screen=True, window_size=tamanho)
+        off.set_background("white")
+        self._tema_render = "claro"
+        cam_antes = self._camera
+        self._limpa_fig = limpa
+        self._titulo_fig = "" if limpa else None
+        self._legenda_dados = None
+        self._cab_fig = ""
+        try:
+            self.desenhar(pl=off)
+            if camera:
+                self.camera(camera, off)
+            else:
+                self._mesma_camera(off)
+            off.screenshot(str(arq))
+            self.ultima_imagem = {"arquivo": str(arq), "cab": self._cab_fig, "legenda": self._legenda_dados}
+        finally:
+            self._camera = cam_antes
+            self._tema_render = None
+            self._limpa_fig = False
+            self._titulo_fig = None
+            off.close()
+            for cb, t in zip((self.cb_combo, self.cb_vista), antes):
+                cb.setCurrentText(t)
+                cb.blockSignals(False)
+            for k, ck in cks.items():
+                ck.setChecked(ck_antes[k])
+                ck.blockSignals(False)
+        return str(arq)
+
+    def imagens_pptx(self, pasta, combos: list[str], vistas: list[str]) -> list[dict]:
+        """Imagens do PowerPoint: cada resultado de cada combinação de 4 ângulos (superior, frontal, perspectiva,
+        isométrica), sem cabeçalho nem legenda na imagem — o texto e a escala de cores vão como peças editáveis."""
+        from nucleo.pptx_analises import ANGULOS, TAMANHO_IMAGEM, aparar_margens
+        pasta = Path(pasta)
+        pasta.mkdir(parents=True, exist_ok=True)
+        out = []
+        for c in combos:
+            for v in vistas:
+                vis, info = [], {}
+                for cam, nome in ANGULOS:
+                    arq = pasta / f"{self.proj._seguro(c)} - {self.proj._seguro(v)} - {nome}.png"
+                    self.imagem_analise(arq, c, v, TAMANHO_IMAGEM, cam, limpa=True)
+                    aparar_margens(arq)
+                    vis.append((nome, str(arq)))
+                    info = self.ultima_imagem
+                out.append({"titulo": f"{c} — {v}", "cab": info.get("cab", ""), "vistas": vis,
+                            "legenda": info.get("legenda")})
+        return out
+
+    def imagens_memoria(self, pasta, combos: list[str], vistas: list[str]) -> dict:
+        """Figuras da memória de cálculo (nucleo/memoria_mc): modelo em 3 vistas, apoios, numeração, cargas de cada
+        padrão, razão pela norma e cada vista escolhida em cada combinação. {chave: arquivo}."""
+        pasta = Path(pasta)
+        pasta.mkdir(parents=True, exist_ok=True)
+        fig = {}
+        base = combos[0] if combos else self.cb_combo.currentText()
+
+        def img(chave, combo, vista, **kw):
+            arq = pasta / f"{self.proj._seguro(chave.replace(':', ' - '))}.png"
+            fig[chave] = self.imagem_analise(arq, combo, vista, **kw)
+
+        img("iso", base, "Modelo (seções)", camera="iso")
+        img("planta", base, "Modelo (seções)", camera="xy")
+        img("elevacao", base, "Modelo (seções)", camera="xz")
+        img("secoes", base, "Modelo (seções)", camera="iso", marcar={"perfis": True})
+        img("apoios", base, "Modelo (seções)", camera="iso", marcar={"apoios": True})
+        img("numeracao", base, "Modelo (seções)", camera="iso", marcar={"rotulos": True})
+        nomes = {self.cb_combo.itemText(k) for k in range(self.cb_combo.count())}
+        for p, pad in self.proj.sap.padroes.items():
+            if p in nomes and (pad.nos or pad.barras or pad.pontos or pad.peso_proprio):
+                img(f"cargas:{p}", p, "Cargas", camera="iso", marcar={"valores": True})
+        if getattr(self, "aisc", None):
+            img("razao", base, "Razão (norma)", camera="iso")
+        for c in combos:
+            for v in vistas:
+                img(f"{v}:{c}", c, v, camera="iso")
+        return fig
+
+    def gerar_relatorio(self, saidas: dict, combos: list[str], vistas: list[str], dados: dict | None = None) -> dict:
+        """saidas = {"word"|"smath"|"pptx": caminho}; dados = capa da memória (nucleo/memoria_mc.PADRAO_DADOS) e
+        "verificar" (rodar a verificação pela norma se ainda não rodou). Devolve {formato: arquivo gerado}."""
+        from nucleo import memoria_mc
+        from nucleo import relatorio_analise as R
+        analise = self.cb_analise.currentData()
+        dados = dict(dados or {})
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            if dados.pop("verificar", False) and not getattr(self, "aisc", None):   # Word, PowerPoint e SMath
+                self.aisc = self.proj.verificar_aisc("1a", True, self.cb_motor.currentData())
+            cont = dados.get("conteudo")
+            aisc = (getattr(self, "aisc", None) or None) if R.tem(cont, "verificacao") else None
+            res = R.resumos(self.proj, combos, analise)
+            imagens, figuras = [], {}
+            if "word" in saidas or "pptx" in saidas:
+                pasta = Path(next(iter(saidas.values()))).parent / "imagens"
+                pasta.mkdir(parents=True, exist_ok=True)
+                if "word" in saidas:
+                    figuras = self.imagens_memoria(pasta, combos, vistas)
+            # fotos de cada análise em 4 ângulos: no PowerPoint, no Word (Apêndice B) e no SMath
+            pasta_an = Path(next(iter(saidas.values()))).parent / "imagens"
+            analises = self.imagens_pptx(pasta_an, combos, vistas) if vistas else []
+            feitos = {}
+            if "word" in saidas:
+                feitos["word"] = memoria_mc.gerar(self.proj, saidas["word"], res, figuras,
+                                                  aisc, dados, analise,
+                                                  analises=analises)
+            if "smath" in saidas:
+                feitos["smath"] = R.gerar_smath(self.proj, saidas["smath"], res, aisc=aisc, analises=analises,
+                                                passo=dados.get("passo", "pior"), dados=dados)
+            if "pptx" in saidas:
+                feitos["pptx"] = R.gerar_pptx(self.proj, saidas["pptx"], res, imagens, aisc=aisc, analises=analises,
+                                              passo=dados.get("passo", "pior"), dados=dados)
+        finally:
+            QApplication.restoreOverrideCursor()
+        for k, a in feitos.items():
+            self.log(f"Relatório {k}: {a}")
+        return feitos
+
+    def gerar_memoria(self, saida: str | None = None):
+        if not self.proj:
+            return
+        if not saida:
+            saida, _ = QFileDialog.getSaveFileName(self, "Memória de cálculo",
+                                                   str(self.proj.pasta_trabalho / "memoria.docx"), "Word (*.docx)")
+        if saida:
+            memoria.gerar(self.proj, saida, self.aisc, self.figuras)
+            self.log(f"Memória gravada: {saida}")

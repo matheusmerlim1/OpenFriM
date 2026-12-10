@@ -1,0 +1,259 @@
+"""Mouse e teclado na vista: cliques, arraste de rótulos, seleção e passo a passo."""
+from __future__ import annotations
+import numpy as np
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QMessageBox, QTableWidgetItem
+from nucleo.projeto import ANALISES
+
+
+class MouseMixin:
+    """Mouse e teclado na vista: cliques, arraste de rótulos, seleção e passo a passo. (parte de Janela)."""
+
+    def ponto_da_tela(self, x, y, tol_px=12.0):
+        """Clique (pixels da vista, origem embaixo à esquerda) → (nó existente, xyz) ou (None, ponto no plano)."""
+        ren = self.vista.renderer
+        m = self.proj.sap
+        melhor, dmin = None, tol_px
+        for j, p in m.juntas.items():
+            ren.SetWorldPoint(*p, 1.0)
+            ren.WorldToDisplay()
+            dx, dy, _ = ren.GetDisplayPoint()
+            d = float(np.hypot(dx - x, dy - y))
+            if d < dmin:
+                melhor, dmin = j, d
+        if melhor is not None:
+            return melhor, m.juntas[melhor]
+        raio = []
+        for z in (0.0, 1.0):
+            ren.SetDisplayPoint(x, y, z)
+            ren.DisplayToWorld()
+            w = ren.GetWorldPoint()
+            raio.append(np.array(w[:3]) / w[3])
+        a, b = raio
+        zp = self.sp_plano.value()
+        if abs(b[2] - a[2]) < 1e-9:                         # olhando paralelo ao plano: não dá para achar o ponto
+            return None, None
+        s = (zp - a[2]) / (b[2] - a[2])
+        p = a + s * (b - a)
+        g = self.sp_grade.value()
+        p[:2] = np.round(p[:2] / g) * g
+        p[2] = zp
+        return None, p
+
+    def clique_desenho(self, x, y):
+        """Um clique no modo desenho: o 1º marca o início; cada clique seguinte cria uma barra até o ponto clicado."""
+        from nucleo.modelador import adicionar_barra, adicionar_no, catalogo, secao_catalogo
+        j, p = self.ponto_da_tela(x, y)
+        if p is None:
+            return None
+        m = self.proj.sap
+        if j is None:
+            j = adicionar_no(m, *p)
+        nova = None
+        if self._ponto_ini is not None and self._ponto_ini != j:
+            sec = self.editor.cb_secao_nova.currentText().strip()
+            if sec not in m.secoes:
+                if sec not in catalogo():
+                    QMessageBox.warning(self, "Perfil", f"Escolha um perfil válido na aba Barras ({sec}).")
+                    return None
+                m.secoes[sec] = secao_catalogo(sec, "A36" if "A36" in m.materiais else next(iter(m.materiais)))
+            nova = adicionar_barra(m, self._ponto_ini, j, sec)
+            self.log(f"Barra {nova}: nós {self._ponto_ini} > {j} ({sec})")
+        self._ponto_ini = j
+        self.editor.recarregar()
+        self._modelo_mudou()
+        return nova
+
+    def _clique_tela(self, obj, ev):
+        if self.proj and self.ck_valores.isChecked() and getattr(self, "_rotulos_vista", None):
+            k = self._rotulo_sob(*obj.GetEventPosition())
+            if k is not None:                                    # pegou um valor: arrasta (não gira nem seleciona)
+                self._arrasto_rot = k
+                if self._tag_clique is not None and hasattr(obj, "GetCommand"):
+                    obj.GetCommand(self._tag_clique).SetAbortFlag(1)
+                return
+        if self.proj and self.hud.clicar(*obj.GetEventPosition()):
+            if self._tag_clique is not None and hasattr(obj, "GetCommand"):
+                obj.GetCommand(self._tag_clique).SetAbortFlag(1)
+            return
+        if self.proj and self.canto.modo is not None and self.canto.clicar(*obj.GetEventPosition()):
+            if self._tag_clique is not None and hasattr(obj, "GetCommand"):
+                obj.GetCommand(self._tag_clique).SetAbortFlag(1)
+            return
+        if self.proj and (self.esb.ativo or self.esb.membro or self.esb.escolhendo):
+            if self._tag_clique is not None and hasattr(obj, "GetCommand"):
+                obj.GetCommand(self._tag_clique).SetAbortFlag(1)   # no esboço o botão esquerdo não gira a vista
+            x, y = obj.GetEventPosition()
+            if getattr(obj, "GetRepeatCount", lambda: 0)() and self.esb.duplo_clique(x, y):
+                return
+            self.esb.clique(x, y)
+            return
+        if self.pm_ativo and self.proj:
+            x, y = obj.GetEventPosition()
+            self.pm.alternar(self.entidade_pm(x, y))
+            return
+        if self.desenhando and self.proj:
+            x, y = obj.GetEventPosition()
+            self.clique_desenho(x, y)
+
+    def _soltou(self, obj, ev):
+        if getattr(self, "_arrasto_rot", None) is not None:
+            k, self._arrasto_rot = self._arrasto_rot, None
+            self.arrastar_rotulo(k, *obj.GetEventPosition(), soltar=True)
+            obj.GetCommand(self._tag_soltar).SetAbortFlag(1)
+            return
+        if self.proj and self.esb.ativo and self.esb.arrasto is not None:
+            obj.GetCommand(self._tag_soltar).SetAbortFlag(1)
+            self.esb.soltar(*obj.GetEventPosition())
+
+    def eventFilter(self, obj, ev):
+        from PySide6.QtCore import QEvent
+        if ev.type() == QEvent.KeyPress and getattr(self, "esb", None) is not None and \
+                (self.esb.ativo or self.esb.membro or self.pm_ativo or self.esb.escolhendo) and \
+                ev.key() in (Qt.Key_Escape, Qt.Key_Delete, Qt.Key_Return, Qt.Key_Enter):
+            self.keyPressEvent(ev)                      # a vista 3D (VTK) engolia essas teclas
+            return True
+        if ev.type() in (QEvent.KeyPress, QEvent.ShortcutOverride) and ev.key() == Qt.Key_Tab and                 getattr(self, "esb", None) is not None and self.esb.ativo and self.esb.modo3d:
+            if ev.type() == QEvent.KeyPress:            # Tab do esboço 3D (o Qt usaria para trocar o foco)
+                self.esb.tab_3d()
+            ev.accept()
+            return True
+        if obj is self.vista.interactor and getattr(self, "nav", None) is not None and self.proj and \
+                self.nav.filtro(obj, ev):
+            return True
+        return super().eventFilter(obj, ev)
+
+    def _mouse_moveu(self, obj, ev):
+        if getattr(self, "_arrasto_rot", None) is not None:
+            import time
+            agora = time.monotonic()
+            if agora - getattr(self, "_t_arrasto", 0) > 0.06:      # ~15 quadros/s enquanto arrasta
+                self._t_arrasto = agora
+                self.arrastar_rotulo(self._arrasto_rot, *obj.GetEventPosition())
+            return
+        if self.proj:
+            try:
+                if self.hud.passar(*obj.GetEventPosition()):
+                    return
+            except Exception:  # noqa: BLE001 — realce é só visual
+                pass
+        if self.proj and self.canto.modo is not None:
+            try:
+                if self.canto.passar(*obj.GetEventPosition()):
+                    return
+            except Exception:  # noqa: BLE001 — realce é só visual
+                pass
+        if self.proj and self.pm_ativo and self.pm.modo in ("fixacao", "link"):   # realça o nó/linha sob o cursor
+            try:
+                e = self.entidade_pm(*obj.GetEventPosition())
+            except Exception:  # noqa: BLE001 — realce é só visual
+                e = None
+            if e != self._pm_sob:
+                self._pm_sob = e
+                self.desenhar()
+            return
+        if self.proj and (self.esb.ativo or self.esb.escolhendo):
+            try:
+                self.esb.mover(*obj.GetEventPosition())
+            except Exception:  # noqa: BLE001 — prévia é só visual
+                pass
+
+    def _fim_sequencia(self, obj=None, ev=None):
+        if self.esb.ativo and self.esb.ini is not None:
+            if self._tag_direito is not None and hasattr(obj, "GetCommand"):
+                obj.GetCommand(self._tag_direito).SetAbortFlag(1)
+            self.esb.fim_cadeia()
+            return
+        if self.desenhando:
+            self._ponto_ini = None
+            self.log("Sequência de barras terminada (clique para começar outra; D sai do modo).")
+
+    def keyPressEvent(self, ev):
+        if self.esb.escolhendo and ev.key() == Qt.Key_Escape:
+            self.esb.cancelar_escolha()
+            return
+        if self.esb.membro:
+            if ev.key() == Qt.Key_Escape:
+                self.esb.fechar_membro()
+                return
+            if ev.key() in (Qt.Key_Return, Qt.Key_Enter):
+                self.esb.aplicar_membro()
+                return
+        if self.esb.ativo:
+            if ev.key() == Qt.Key_Escape:
+                if self.esb.arrasto is not None:
+                    self.esb.arrasto = None
+                elif self.esb.ferramenta == "cota":        # Cota inteligente fica ativa até o Esc (SOLIDWORKS)
+                    self.esb.usar("selecionar")
+                elif self.esb.ini is not None or self.esb.pts or self.esb._cota_pend:
+                    self.esb.fim_cadeia()
+                elif self.esb.sel or self.esb.sel_ext:
+                    self.esb.limpar_selecao()          # Esc tira a seleção (como no SOLIDWORKS)
+                elif self.esb.ferramenta != "selecionar":
+                    self.esb.usar("selecionar")
+                return
+            if ev.key() == Qt.Key_Delete:
+                self.esb.apagar_selecionadas()
+                return
+            if ev.key() in (Qt.Key_Return, Qt.Key_Enter):
+                self.esb.inserir_digitado()
+                return
+        if ev.key() == Qt.Key_Escape and self.pm_ativo:
+            self.fechar_pm()
+            return
+        if ev.key() in (Qt.Key_Return, Qt.Key_Enter) and self.pm_ativo:
+            self._pm_ok()
+            return
+        if ev.key() == Qt.Key_Escape and self.desenhando:
+            self._fim_sequencia()
+            return
+        super().keyPressEvent(ev)
+
+    def _clicou(self, cel):
+        if self.desenhando or self.pm_ativo or self.esb.ativo or self.esb.membro or self.esb.escolhendo:
+            return
+        if cel is None or "barra" not in cel.cell_data or not cel.n_cells:
+            return
+        self.selecionar(int(cel.cell_data["barra"][0]))
+
+    def selecionar(self, frame: int):
+        if not self.proj or frame not in self.proj.sap.barras:
+            return
+        self.barra_sel = frame
+        self.editor.selecionar_barra(frame)
+        if hasattr(self, "res_painel"):
+            self.res_painel.selecionar_barra(frame)
+        b = self.proj.sap.barras[frame]
+        L = float(np.linalg.norm(self.proj.sap.juntas[b["j"]] - self.proj.sap.juntas[b["i"]]))
+        txt = f"<b>Barra {frame}</b> — {b['secao']}, L = {L:.0f} mm, nós {b['i']}→{b['j']}"
+        if frame in self.aisc:
+            r = self.aisc[frame]
+            cor = "#c62828" if r["razao"] > 1 else "#2e7d32"
+            txt += (f"<br>{r.get('norma', 'AISC 360-16')} ({r['metodo']}): <b style='color:{cor}'>razão {r['razao']:.3f}</b> — "
+                    f"{r['eq']}, {r['combo']}, x = {r['estacao']:.0f} mm")
+        rod = self.rodada()
+        self.tb_est.setRowCount(0)
+        if rod and rod.final.esforcos is not None:
+            txt += f"<br>Esforços: {rod.combo} — {ANALISES[rod.analise]}"
+            lin = self.proj.esforcos_barra(rod, frame, self.sl_passo.value())
+            self.tb_est.setRowCount(len(lin))
+            for i, r in enumerate(lin):
+                for j, k in enumerate(("Station", "P", "V2", "V3", "T", "M2", "M3")):
+                    self.tb_est.setItem(i, j, QTableWidgetItem(f"{r[k]:.0f}" if j == 0 else f"{r[k]:.3f}"))
+        self.lb_barra.setText(txt)
+        self.bt_passo.setEnabled(frame in self.aisc)
+        self.desenhar()
+
+    def passo_a_passo(self, frame: int | None = None):
+        """Passo a passo da verificação da barra (a selecionada): ficha do SAP2000, flambagem e interação."""
+        f = self.barra_sel if frame is None else frame
+        if not self.proj or f not in getattr(self, "aisc", {}):
+            QMessageBox.information(self, "Passo a passo", "Verifique pela norma primeiro (F6, aba 5 Resultados).")
+            return None
+        from interface.referencia_ui import JanelaBarra
+        if getattr(self, "janela_barra", None) is None:
+            self.janela_barra = JanelaBarra(self)
+        self.janela_barra.mostrar(self.proj, f, self.aisc[f])
+        self.janela_barra.show()
+        self.janela_barra.raise_()
+        return self.janela_barra

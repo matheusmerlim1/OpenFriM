@@ -1,0 +1,231 @@
+"""PropertyManager de cargas, vento, combinações e ações da árvore do estudo."""
+from __future__ import annotations
+import json
+from PySide6.QtWidgets import QDialog, QMessageBox
+from interface.estudo import excluir as excluir_item
+
+
+class CargasMixin:
+    """PropertyManager de cargas, vento, combinações e ações da árvore do estudo. (parte de Janela)."""
+
+    # ---- estudo (estilo SOLIDWORKS Simulation) --------------------------------------------------------------
+    def abrir_pm(self, modo: str, padrao: str | None = None, editando=None):
+        if not self.proj:
+            self.novo()
+        if self.desenhando:
+            self.alternar_desenho(False)
+        if self.esb.ativo:
+            self.esb.sair(True)
+        if self.esb.membro:
+            self.esb.fechar_membro(redesenhar=False)
+        self.voltar_ao_modelo()
+        m = self.proj.sap
+        if modo not in ("fixacao", "link", "vento") and padrao is None and not editando:
+            atual = self.cb_combo.currentText()
+            padrao = atual if atual in m.padroes else next(iter(m.padroes), "DEAD")
+        self.pm.abrir(modo, m, padrao, editando)
+        self.pilha.setCurrentIndex(1)
+        self._docks["Estudo"].show()
+        self._docks["Estudo"].raise_()
+        self.pm_ativo = True
+        if modo not in ("fixacao", "link", "vento"):
+            self._pm_padrao(self.pm.cb_padrao.currentText())
+        self.desenhar()
+
+    def abrir_vento(self, preencher=None, escolhidas: list[int] | None = None):
+        """Vento NBR 6123 (aba 3): escolhe velocidade, fatores, direção, plano e perfis; cria o padrão
+        VENTO_NBR6123_<direção> com as forças de arrasto nas barras. preencher(diálogo) → bool: testes (sem exec)."""
+        from interface.vento_ui import DialogoVento
+        if not self.proj:
+            self.novo()
+        m = self.proj.sap
+        if not m.barras:
+            QMessageBox.information(self, "Vento", "Desenhe as barras antes de aplicar o vento.")
+            return None
+        d = DialogoVento(self, m, self._dados_vento(), escolhidas)
+        ok = preencher(d) if preencher is not None else d.exec() == QDialog.Accepted
+        if not ok:
+            return None
+        if d.pedir_selecao:                              # escolher as barras na vista; ✓ volta ao diálogo
+            self.cfg.setValue("vento/param", json.dumps(d.dados(), ensure_ascii=False))
+            self.abrir_pm("vento")
+            self.pm.definir_selecao(list(d.escolhidas))
+            return None
+        res = d.aplicar()
+        self.cfg.setValue("vento/param", json.dumps(d.dados(), ensure_ascii=False))
+        p = d.padrao()
+        tot = sum(sum((b - a) * (qa + qb) / 2 for a, b, qa, qb in c.trechos) for c in m.padroes[p].barras) / 1e3
+        self.log(f"{p}: vento em {len(res)} barra(s) — q no topo {max((r.q for r in res), default=0):.0f} N/m², "
+                 f"resultante {tot:.2f} kN ({d.descricao()})")
+        self.editor.recarregar()
+        self._modelo_mudou()
+        self.cb_combo.setCurrentText(p)
+        self.cb_vista.setCurrentText("Cargas")
+        self.desenhar()
+        return res
+
+    def _dados_vento(self) -> dict:
+        try:
+            return json.loads(self.cfg.value("vento/param", "") or "{}")
+        except (TypeError, ValueError):
+            return {}
+
+    def _pm_padrao(self, p):
+        """Padrão escolhido no PropertyManager → a vista mostra as cargas que já existem nele."""
+        if self.pm_ativo and self.proj and p in self.proj.sap.padroes:
+            self.cb_combo.setCurrentText(p)
+            self.cb_vista.setCurrentText("Cargas")
+
+    def fechar_pm(self, redesenhar=True):
+        self.pm_ativo = False
+        self._pm_sob = None
+        if hasattr(self, "pilha"):
+            self.pilha.setCurrentIndex(0)
+        if redesenhar:
+            self.desenhar()
+
+    def _pm_ok(self):
+        if self.pm.modo == "vento":                       # barras do vento escolhidas: volta ao diálogo do vento
+            sel = [e for e in self.pm.sel if not isinstance(e, tuple)]
+            self.fechar_pm(redesenhar=False)
+            self.abrir_vento(escolhidas=sel)
+            return True
+        try:
+            msg = self.pm.aplicar()
+        except ValueError as e:
+            QMessageBox.warning(self, self.pm.lb_titulo.text(), str(e))
+            return False
+        self.log(msg)
+        self.destaque = None
+        self.fechar_pm(redesenhar=False)
+        self.editor.recarregar()
+        self._modelo_mudou()
+        return True
+
+    def _arvore_escolheu(self, ch):
+        if not ch or not self.proj:
+            return
+        if self.esb.escolhendo:                            # escolhendo o plano do esboço: clique no plano da árvore
+            if ch[0] in ("plano", "linha", "arco"):
+                self.esb.escolher_plano(ch[1])
+            return
+        self.destaque = ch
+        tipo = ch[0]
+        if tipo in ("padrao", "grupo_nodal", "grupo_dist", "peso_proprio", "nodal", "dist"):
+            self.cb_combo.setCurrentText(ch[1])
+            self.cb_vista.setCurrentText("Cargas")
+        elif tipo == "resultado":
+            self.mostrar_resultado(ch[1])
+            self.abrir_propriedades(ch[1])
+            return
+        elif tipo == "combo":
+            self.cb_combo.setCurrentText(ch[1])
+            self.cb_vista.setCurrentText("Cargas")
+        elif tipo == "grupo_cargas":
+            self.cb_vista.setCurrentText("Cargas (todas)")
+        self.desenhar()
+
+    def nova_combinacao(self, editando: str | None = None, preencher=None):
+        """Nova combinação (ou editar a existente): diálogo com os padrões, o fator de cada um, o tipo e se entra na
+        verificação. preencher(diálogo) → True/False: testes (sem exec)."""
+        from interface.combinacao_ui import DialogoCombinacao
+        if not self.proj:
+            self.novo()
+        m = self.proj.sap
+        if editando is not None and editando not in m.combos:
+            editando = None                                # escolhido é um padrão: cria nova
+        if not m.padroes:
+            QMessageBox.information(self, "Combinação", "Crie antes os padrões de carga (Cargas externas).")
+            return None
+        d = DialogoCombinacao(self, m, editando)
+        ok = preencher(d) if preencher is not None else d.exec() == QDialog.Accepted
+        if not ok or d.nome is None:
+            return None
+        self.log(f"Combinação {d.nome} = {self._formula(d.nome)}" + (" (editada)" if editando else ""))
+        self.editor.recarregar()
+        self._modelo_mudou()
+        self.cb_combo.setCurrentText(d.nome)
+        self.desenhar()
+        return d.nome
+
+    def gerar_combinacoes_norma(self) -> list[str]:
+        """Combinações da norma do modelo (como o botão da aba Norma) e já escolhe a 1ª na caixa."""
+        if not self.proj:
+            return []
+        if not self.proj.sap.padroes:
+            QMessageBox.information(self, "Combinações", "Crie antes os padrões de carga (Cargas externas).")
+            return []
+        nomes = self.editor._gerar_combos()
+        if nomes:
+            self._lista_combos()
+            self.cb_combo.setCurrentText(nomes[0])
+            self.log(f"{len(nomes)} combinação(ões) da norma criadas: {', '.join(nomes[:8])}" +
+                     ("…" if len(nomes) > 8 else ""))
+            self.desenhar()
+        return nomes
+
+    def sugestao_combinacoes(self, preencher=None) -> list[str]:
+        """Sugestão: mostra as combinações que a norma geraria com os padrões do modelo e cria as marcadas.
+        preencher(diálogo) → True/False: testes (sem exec)."""
+        from interface.sugestao_combos_ui import DialogoSugestao
+        if not self.proj:
+            return []
+        if not self.proj.sap.padroes:
+            QMessageBox.information(self, "Combinações", "Crie antes os padrões de carga (Cargas externas).")
+            return []
+        d = DialogoSugestao(self, self.proj.sap)
+        ok = preencher(d) if preencher is not None else d.exec() == QDialog.Accepted
+        if not ok:
+            return []
+        nomes = d.criar(self.proj)
+        self.editor.recarregar()
+        self._modelo_mudou()
+        self._lista_combos()
+        if nomes:
+            self.cb_combo.setCurrentText(nomes[0])
+        self.log(f"{len(nomes)} combinação(ões) sugerida(s) pela {d.norma()} criadas: {', '.join(nomes[:8])}" +
+                 ("…" if len(nomes) > 8 else ""))
+        self.desenhar()
+        return nomes
+
+    def _formula(self, nome):
+        from nucleo.modelador import formula_combinacao
+        return formula_combinacao(self.proj.sap.combos[nome]["casos"])
+
+    def _arvore_editar(self, ch):
+        """Duplo clique na árvore (como no FeatureManager): abre o comando que edita o item."""
+        if ch[0] in ("combo", "grupo_combos"):
+            self.nova_combinacao(ch[1] if ch[0] == "combo" else None)
+            return
+        if ch[0] in ("plano", "linha", "arco"):
+            self.esb.entrar(plano=ch[1], ferramenta="selecionar")
+            if ch[0] == "linha":
+                k = next((i for i, ln in enumerate(self.esb.linhas) if ln["id"] == ch[2]), None)
+                if k is not None:
+                    self.esb.selecionar([k])
+            elif ch[0] == "arco":
+                self.esb.selecionar([], [f"A{ch[2]}"])
+            return
+        if ch[0] == "membro":
+            self.esb.editar_membro(ch[1], ch[2], ch[3])
+            return
+        if ch[0] in ("grupo_pecas", "secao"):
+            self.esb.abrir_membro()
+            return
+        if ch[0] == "material":
+            self.mostrar_aba("Materiais")
+            return
+        if ch[0] == "peso_proprio":
+            self._arvore_acao("peso_proprio", ch[1])
+            return
+        self.abrir_pm(ch[0], editando=ch)
+
+    def _arvore_excluir(self, ch):
+        from interface.pt import perguntar
+        if ch[0] == "padrao" and perguntar(self, "Excluir padrão", f"Excluir o padrão {ch[1]} e todas as "
+                                                      "cargas dele?") != QMessageBox.Yes:
+            return
+        self.log(excluir_item(self.proj.sap, ch))
+        self.destaque = None
+        self.editor.recarregar()
+        self._modelo_mudou()
