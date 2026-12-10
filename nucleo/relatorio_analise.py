@@ -5,7 +5,8 @@ opção de gerar um PowerPoint com imagens da análise").
   imagens da análise.
 - SMath Studio (.sm): para cada combinação, os máximos como variáveis com unidade e a verificação da barra mais
   solicitada refeita pelo SMath (σ = P/A + M3/S33 + M2/S22 ≤ fy) — dá para conferir e mudar valores lá dentro.
-- PowerPoint (.pptx): capa, quadro-resumo e um slide por imagem (deformada, esforços, tensões…).
+- PowerPoint (.pptx): capa, quadro-resumo, um slide por imagem (deformada, esforços, tensões…) e, com a
+  verificação feita, o passo a passo da barra mais solicitada de cada seção.
 
 `resumo_rodada` junta os números; as imagens vêm da interface (renderizadas fora da tela).
 """
@@ -177,7 +178,9 @@ def gerar_smath(proj: Projeto, saida, res: list[dict], titulo: str = "Relatório
 
 # ---- PowerPoint -----------------------------------------------------------------------------------------------
 def gerar_pptx(proj: Projeto, saida, res: list[dict], imagens: list[tuple[str, str]],
-               titulo: str = "Análise estrutural") -> Path:
+               titulo: str = "Análise estrutural", aisc: dict | None = None) -> Path:
+    """aisc = verificação pela norma (Projeto.verificar_aisc): acrescenta o passo a passo da barra mais solicitada de
+    cada seção (ficha como a do SAP2000, flambagem e interação) depois das imagens."""
     from pptx import Presentation
     from pptx.util import Emu, Inches, Pt
     saida = Path(saida)
@@ -218,6 +221,9 @@ def gerar_pptx(proj: Projeto, saida, res: list[dict], imagens: list[tuple[str, s
         esc = min(larg_max / w, alt_max / h)
         lw, lh = int(w * esc), int(h * esc)
         s.shapes.add_picture(str(arq), Emu(int((ap.slide_width - lw) / 2)), Inches(1.6), Emu(lw), Emu(lh))
+    if aisc:
+        from .pptx_passo import acrescentar
+        acrescentar(ap, proj, aisc)
     saida.parent.mkdir(parents=True, exist_ok=True)
     ap.save(str(saida))
     return saida

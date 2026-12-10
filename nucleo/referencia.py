@@ -25,8 +25,8 @@ def _br(v, casas=2) -> str:
 
 
 # ---- equações no formato da memória (SMath: F.y, sqrt, pi, 'MPa) → HTML -----------------------------------------
-_GREGO = {"gamma": "γ", "lambda": "λ", "chi": "χ", "pi": "π", "phi": "φ", "Omega": "Ω", "psi": "ψ", "delta": "δ",
-          "sigma": "σ", "tau": "τ", "nu": "ν"}
+_GREGO = {"alpha": "α", "beta": "β", "gamma": "γ", "lambda": "λ", "chi": "χ", "pi": "π", "phi": "φ", "Omega": "Ω",
+          "psi": "ψ", "delta": "δ", "sigma": "σ", "tau": "τ", "nu": "ν"}
 
 
 def eq_html(expr: str) -> str:
@@ -36,7 +36,7 @@ def eq_html(expr: str) -> str:
     s = s.replace("sqrt(", "√(").replace("&lt;=", "≤").replace("&gt;=", "≥")
     for k, g in _GREGO.items():
         s = re.sub(rf"\b{k}\b", g, s)
-    s = re.sub(r"(?<![\w.])([A-Za-zγλχπφΩψδσ]+)\.([A-Za-z0-9]+)", r"\1<sub>\2</sub>", s)   # F.y → Fy
+    s = re.sub(r"(?<![\w.])([^\W\d_]+)\.([A-Za-z0-9]+)", r"\1<sub>\2</sub>", s)   # F.y → Fy
     s = re.sub(r"\^\(([^()]*(?:\([^()]*\)[^()]*)*)\)", r"<sup>(\1)</sup>", s)                 # ^(...) → expoente
     s = re.sub(r"\^([\w.]+)", r"<sup>\1</sup>", s)
     s = s.replace("*", "·")

@@ -130,3 +130,33 @@ def test_unidade_composta_com_ponto():
     import inspect
     fonte = inspect.getsource(memoria_mc)
     assert '"sigma = |' not in fonte and "max(V.2" not in fonte
+
+
+@pytest.mark.parametrize("norma", ["NBR 8800:2008", "AISC 360-16", "AISC ASD 1989"])
+def test_powerpoint_com_passo_a_passo(j, tmp_path, norma):
+    """Pedido (09/dez): o passo a passo também no PowerPoint — ficha como a do SAP, flambagem e interação, em
+    quantos slides precisar, com índices de verdade (subscrito) nas fórmulas."""
+    import pptx
+    from pptx.util import Inches
+    m, combos = portico(j, norma)
+    feitos = j.gerar_relatorio({"pptx": tmp_path / "r.pptx"}, combos, ["Deformada"], {"verificar": True})
+    assert j.aisc                                                         # verificou antes, mesmo só com o pptx
+    ap = pptx.Presentation(str(feitos["pptx"]))
+    titulos = [s.shapes.title.text for s in ap.slides]
+    passo = [k for k, t in enumerate(titulos) if t.startswith("Barra ")]
+    assert passo and any("(cont.)" in titulos[k] for k in passo)          # mais de um slide por barra
+    textos, sub = [], 0
+    for k in passo:
+        for sh in ap.slides[k].shapes:
+            assert sh.top + sh.height <= ap.slide_height + Inches(0.05), (titulos[k], sh.name)   # nada fora do slide
+            if sh.has_text_frame:
+                textos.append(sh.text_frame.text)
+                sub += sh.text_frame._txBody.xml.count('baseline="-25000"')
+            if sh.has_table:
+                textos.append(" ".join(c.text for r in sh.table.rows for c in r.cells))
+    t = "\n".join(textos)
+    for x in ("Propriedades da seção", "Comprimentos e fatores", "Flambagem e resistências", "ATENDE"):
+        assert x in t, x
+    assert sub > 20 and ".y" not in t                                     # Fy com y subscrito, não "F.y"
+    secoes = {r["secao"] for r in j.aisc.values()}
+    assert len({titulos[k].split(" — ")[1] for k in passo}) == len(secoes)   # uma barra por seção

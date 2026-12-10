@@ -3549,7 +3549,7 @@ class Janela(QMainWindow):
         dados = dict(dados or {})
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
-            if "word" in saidas and dados.pop("verificar", False) and not getattr(self, "aisc", None):
+            if ("word" in saidas or "pptx" in saidas) and dados.pop("verificar", False) and not getattr(self, "aisc", None):
                 self.aisc = self.proj.verificar_aisc("1a", True, self.cb_motor.currentData())
             res = R.resumos(self.proj, combos, analise)
             imagens, figuras = [], {}
@@ -3571,7 +3571,8 @@ class Janela(QMainWindow):
             if "smath" in saidas:
                 feitos["smath"] = R.gerar_smath(self.proj, saidas["smath"], res)
             if "pptx" in saidas:
-                feitos["pptx"] = R.gerar_pptx(self.proj, saidas["pptx"], res, imagens)
+                feitos["pptx"] = R.gerar_pptx(self.proj, saidas["pptx"], res, imagens,
+                                              aisc=getattr(self, "aisc", None) or None)
         finally:
             QApplication.restoreOverrideCursor()
         for k, a in feitos.items():

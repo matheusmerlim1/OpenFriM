@@ -13,6 +13,7 @@ def test_equacao_em_html():
     assert eq_html("F.cr = 0.658^(F.y/F.e)*F.y") == \
         "F<sub>cr</sub> = 0,658<sup>(F<sub>y</sub>/F<sub>e</sub>)</sup>·F<sub>y</sub>"
     assert eq_html("M.p = 2.5'kN*'m") == "M<sub>p</sub> = 2,5 kN·m"
+    assert eq_html("beta.1 = 0.003") == "β<sub>1</sub> = 0,003"                 # NBR 8800 FLT
 
 
 def test_todos_os_topicos_sem_modelo():
