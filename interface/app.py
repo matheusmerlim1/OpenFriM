@@ -58,6 +58,8 @@ class Janela(MenusMixin, RibbonMixin, ArquivoMixin, AnaliseMixin, VistaMixin, Si
     def __init__(self, arquivo: str | None = None, fora_da_tela: bool = False):
         super().__init__()
         self.resize(1500, 900)
+        from interface.icone_app import icone_app
+        self.setWindowIcon(icone_app())                # ícone próprio (não o do Python)
         import os
         # OPENFRIM_CONFIG = arquivo .ini próprio (os testes usam um temporário: não mexem nas configurações do usuário)
         if os.environ.get("OPENFRIM_CONFIG"):
@@ -225,8 +227,11 @@ def _imprimir(args, opc, aisc, saida):
 
 
 def main():
+    from interface import icone_app
+    icone_app.definir_id_windows()                 # antes da janela: a barra de tarefas usa o ícone do OpenFriM
     app = QApplication.instance() or QApplication(sys.argv)
     app.setApplicationName("opensees-interface")
+    icone_app.aplicar(app)
     aplicar_estilo(app)
     args = sys.argv[1:]
     saida = None

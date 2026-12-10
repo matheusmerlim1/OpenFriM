@@ -5,9 +5,13 @@ import sys
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
+ICONE = RAIZ / "interface" / "recursos" / "openfrim.ico"
+if not ICONE.exists():                         # ícone do .exe: mesmo desenho de interface/icone_app.py
+    subprocess.check_call([sys.executable, "-P", str(RAIZ / "ferramentas" / "gerar_icone.py")], cwd=RAIZ)
 DIST = sys.argv[1] if len(sys.argv) > 1 else str(RAIZ / "dist")
 cmd = [sys.executable, "-P", "-m", "PyInstaller", "--noconfirm", "--clean", "--distpath", DIST, "--windowed", "--onedir",
-       "--name", "opensees-interface", "--add-data", f"{RAIZ / 'nucleo' / 'dados'};nucleo/dados",
+       "--name", "opensees-interface", "--icon", str(ICONE),
+       "--add-data", f"{RAIZ / 'nucleo' / 'dados'};nucleo/dados",
        "--collect-submodules", "vtkmodules", "--collect-data", "pyvista",
        "--exclude-module", "tkinter", "--exclude-module", "IPython", "--exclude-module", "jupyter",
        "--exclude-module", "PyQt5", "--exclude-module", "PyQt6",
