@@ -1,0 +1,90 @@
+"""Estado de definição do esboço, arrastar, glifos e divisão de linhas."""
+from __future__ import annotations
+import numpy as np
+from nucleo.relacoes.constantes import GLIFO, TOL
+from nucleo.relacoes.sistema import Sistema
+from nucleo.relacoes.operacoes import _mover_nos
+from nucleo.relacoes.referencias import coord, eh_ponto, garantir
+
+
+def estado(m) -> dict:
+    """{'gl': graus de liberdade, 'texto', 'linhas'/'arcos'/'pontos': {índice: 'sub'|'def'|'conf'}, 'conflitos'}."""
+    e = garantir(m.esboco)
+    S = Sistema(m)
+    st = S.estado()
+    conf_refs = set()
+    for o in st["conflitos"]:
+        item = e["relacoes" if o[0] == "rel" else "cotas"][o[1]]
+        conf_refs |= {r.split(".")[0] for r in item["refs"]}
+
+    def cor(ref):
+        if ref in conf_refs:
+            return "conf"
+        return "sub" if any(g in st["livres"] for g in S.grupos_de(ref)) else "def"
+    out = {"gl": st["gl"], "conflitos": st["conflitos"],
+           "linhas": {k: cor(f"L{o['id']}") for k, o in enumerate(e["linhas"])},
+           "arcos": {k: cor(f"A{o['id']}") for k, o in enumerate(e["arcos"])},
+           "pontos": {k: cor(f"P{o['id']}") for k, o in enumerate(e["pontos"])}}
+    if st["conflitos"]:
+        out["texto"] = f"Superdefinido — {len(st['conflitos'])} relação(ões)/cota(s) em conflito"
+    elif st["gl"] == 0:
+        out["texto"] = "Totalmente definido"
+    else:
+        out["texto"] = f"Subdefinido ({st['gl']} grau(s) de liberdade)"
+    return out
+
+
+def arrastar(m, antigo, novo) -> dict:
+    """Arrasto de um ponto respeitando as relações e cotas (o resto do esboço se acomoda). Sem relação envolvida,
+    é o mover simples. ValueError se o ponto está preso (fixo, membro) ou não dá para chegar lá."""
+    from nucleo.esboco import mover_ponto
+    e = garantir(m.esboco)
+    if not e["relacoes"] and not e["cotas"]:
+        return mover_ponto(m, antigo, novo)
+    S = Sistema(m)
+    g = S.grupo_em(antigo)
+    if g is None:
+        return {"pontas": 0, "no": None}
+    if S.fixo[g] and not any(np.linalg.norm(q - np.asarray(antigo)) <= TOL for q in m.juntas.values()):
+        raise ValueError("ponto fixo (relação Fixa, origem ou ponta de membro)")
+    S2 = Sistema(m, {g: novo})
+    if not S2.resolver():
+        raise ValueError("as relações/cotas não deixam o ponto ir até aí")
+    andou = S2.aplicar()
+    no = next((j for j, q in m.juntas.items() if np.linalg.norm(q - np.asarray(antigo)) <= TOL), None)
+    if no is not None:
+        m.juntas[no] = np.asarray(novo, float).copy()
+    _mover_nos(m, [(a, b) for a, b in andou if np.linalg.norm(a - np.asarray(antigo)) > TOL])
+    return {"pontas": len(andou), "no": no}
+
+
+def glifos(m) -> list[tuple[np.ndarray, str]]:
+    """Posição e símbolo de cada relação (para desenhar ao lado da entidade, como os ícones do SOLIDWORKS)."""
+    e = garantir(m.esboco)
+    out = []
+    for r in e["relacoes"]:
+        P = []
+        for ref in r["refs"]:
+            if ref == "O":
+                P.append(np.zeros(3))
+            elif eh_ponto(ref):
+                P.append(coord(e, ref))
+            elif ref[0] == "L":
+                P.append(coord(e, ref + ".m"))
+            else:
+                P.append(coord(e, ref + ".c"))
+        out.append((np.mean(P, axis=0), GLIFO.get(r["tipo"], "?")))
+    return out
+
+
+def ao_dividir_linha(e: dict, id_velho: int, id_novo: int):
+    """Linha dividida em duas: relações de direção valem para as duas; cotas de comprimento saem."""
+    novas = []
+    for r in e.get("relacoes", []):
+        if f"L{id_velho}" in r["refs"] and r["tipo"] in ("horizontal", "vertical", "ao_longo_x", "ao_longo_y",
+                                                          "ao_longo_z", "paralela", "perpendicular", "colinear", "fixa"):
+            novas.append({**r, "refs": [f"L{id_novo}" if x == f"L{id_velho}" else x for x in r["refs"]]})
+    e.setdefault("relacoes", []).extend(novas)
+    e["relacoes"] = [r for r in e["relacoes"] if not (r["tipo"] in ("igual", "ponto_medio", "simetrica")
+                                                      and f"L{id_velho}" in r["refs"])]
+    e["cotas"] = [c for c in e.get("cotas", []) if f"L{id_velho}" not in c["refs"]]

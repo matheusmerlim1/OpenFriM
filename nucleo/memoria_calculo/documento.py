@@ -1,0 +1,221 @@
+"""Documento Word da memória (_Doc), numeração de seções e tabelas e imagens da análise."""
+from __future__ import annotations
+import math
+from pathlib import Path
+from nucleo.equacao_word import bloco
+
+
+# ---- formatação do Word --------------------------------------------------------------------------------------------
+class _Doc:
+    def __init__(self, titulo_doc: str, numero: str):
+        import docx
+        from docx.shared import Cm, Pt
+        self.d = docx.Document()
+        st = self.d.styles["Normal"]
+        st.font.name = "Arial"
+        st.font.size = Pt(10)
+        st.paragraph_format.space_after = Pt(4)
+        for s in self.d.sections:
+            s.left_margin, s.right_margin = Cm(2.5), Cm(2.0)
+            s.top_margin, s.bottom_margin = Cm(2.0), Cm(2.0)
+        self.n_fig = self.n_tab = 0
+        self.titulo_doc, self.numero = titulo_doc, numero
+        self._campos_ao_abrir()
+
+    def _campos_ao_abrir(self):
+        """Word atualiza sumário, listas e Folha X de Y ao abrir (pergunta uma vez)."""
+        from docx.oxml import OxmlElement
+        from docx.oxml.ns import qn
+        st = self.d.settings.element
+        el = OxmlElement("w:updateFields")
+        el.set(qn("w:val"), "true")
+        st.append(el)
+
+    def campo(self, paragrafo, codigo: str, texto: str = ""):
+        from docx.oxml import OxmlElement
+        from docx.oxml.ns import qn
+        r = paragrafo.add_run()
+        for tipo, val in (("begin", None), ("instr", codigo), ("separate", None), ("texto", texto), ("end", None)):
+            if tipo == "instr":
+                el = OxmlElement("w:instrText")
+                el.set(qn("xml:space"), "preserve")
+                el.text = f" {val} "
+                r._r.append(el)
+            elif tipo == "texto":
+                t = OxmlElement("w:t")
+                t.text = val or "(atualize: F9)"
+                r._r.append(t)
+            else:
+                el = OxmlElement("w:fldChar")
+                el.set(qn("w:fldCharType"), tipo)
+                r._r.append(el)
+        return r
+
+    def cabecalho(self):
+        from docx.enum.text import WD_ALIGN_PARAGRAPH
+        sec = self.d.sections[0]
+        h = sec.header.paragraphs[0]
+        h.text = f"MEMÓRIA DE CÁLCULO   {self.numero}"
+        h.runs[0].bold = True
+        h2 = sec.header.add_paragraph(self.titulo_doc)
+        h2.runs[0].font.size = h.runs[0].font.size
+        f = sec.footer.paragraphs[0]
+        f.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+        f.add_run("Folha ")
+        self.campo(f, "PAGE", "1")
+        f.add_run(" de ")
+        self.campo(f, "NUMPAGES", "1")
+
+    def titulo(self, texto, nivel=1):
+        return self.d.add_heading(texto, nivel)
+
+    def par(self, texto="", negrito=False, italico=False):
+        p = self.d.add_paragraph()
+        if texto:
+            r = p.add_run(texto)
+            r.bold, r.italic = negrito, italico
+        return p
+
+    def item(self, texto):
+        return self.d.add_paragraph(texto, style="List Bullet")
+
+    def eq(self, expr, sufixo=""):
+        return bloco(self.d, expr, sufixo)
+
+    def legenda(self, tipo: str, texto: str):
+        """'Figura n – texto' / 'Tabela n – texto' com campo SEQ (para as listas automáticas)."""
+        from docx.enum.text import WD_ALIGN_PARAGRAPH
+        p = self.d.add_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        if tipo == "Figura":
+            self.n_fig += 1
+            n = self.n_fig
+        else:
+            self.n_tab += 1
+            n = self.n_tab
+        r = p.add_run(f"{tipo} ")
+        r.bold = True
+        self.campo(p, f"SEQ {tipo} \\* ARABIC", str(n)).bold = True
+        p.add_run(f" – {texto}")
+        try:
+            p.style = self.d.styles["Caption"]
+        except KeyError:
+            pass
+        return n
+
+    def figura(self, arq, texto, largura_cm=15.5):
+        from docx.enum.text import WD_ALIGN_PARAGRAPH
+        from docx.shared import Cm
+        if not arq or not Path(arq).exists():
+            return None
+        p = self.d.add_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p.add_run().add_picture(str(arq), width=Cm(largura_cm))
+        return self.legenda("Figura", texto)
+
+    def tabela(self, titulo, cab, linhas, larg=None, fonte=8):
+        from docx.enum.table import WD_TABLE_ALIGNMENT
+        from docx.shared import Cm, Pt
+        self.legenda("Tabela", titulo)
+        t = self.d.add_table(rows=1 + len(linhas), cols=len(cab))
+        t.style = "Table Grid"
+        t.alignment = WD_TABLE_ALIGNMENT.CENTER
+        for i, lin in enumerate([cab] + linhas):
+            for j, v in enumerate(lin):
+                c = t.cell(i, j)
+                if larg:
+                    c.width = Cm(larg[j])
+                r = c.paragraphs[0].add_run(str(v))
+                r.font.size = Pt(fonte)
+                r.bold = i == 0
+        self.d.add_paragraph()
+        return t
+
+    def quebra(self):
+        from docx.enum.text import WD_BREAK
+        self.d.add_paragraph().add_run().add_break(WD_BREAK.PAGE)
+
+
+# ---- fórmulas desenvolvidas de cada norma -----------------------------------------------------------------------
+def _n(v, casas=3):
+    """Número para a equação (ponto decimal; o conversor troca por vírgula)."""
+    if v is None or not math.isfinite(v):
+        return "0"
+    if v and abs(v) < 10 ** (3 - casas):              # valor pequeno: pelo menos 4 algarismos significativos
+        casas = min(8, 3 - math.floor(math.log10(abs(v))))
+    s = f"{v:.{casas}f}"
+    if "." in s:
+        s = s.rstrip("0").rstrip(".")
+    return s if s not in ("-0", "") else "0"
+
+
+# ---- o documento ---------------------------------------------------------------------------------------------------
+class _Numero:
+    """Numeração das seções da memória: só conta as que entram (o conteúdo do relatório é escolhido)."""
+
+    def __init__(self):
+        self.n, self.k = 0, 0
+
+    def sec(self, t: str) -> str:
+        self.n, self.k = self.n + 1, 0
+        return f"{self.n}. {t}"
+
+    def sub(self, t: str) -> str:
+        self.k += 1
+        return f"{self.n}.{self.k}. {t}"
+
+
+def imagens_analise(doc: _Doc, a: dict):
+    """Uma análise (combinação × resultado): título, linha do resultado, as 4 vistas em 2×2 com o nome de cada ângulo
+    e a escala de cores ao lado (a mesma do PowerPoint)."""
+    from docx.enum.table import WD_TABLE_ALIGNMENT
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.shared import Cm, Pt
+    from nucleo.pptx_analises import legenda_da_analise
+    vistas = [(n, arq) for n, arq in a.get("vistas", []) if arq and Path(arq).exists()]
+    if not vistas:
+        return
+    doc.titulo(a["titulo"], 2)
+    if a.get("cab"):
+        doc.par(a["cab"])
+    for p in doc.d.paragraphs[-2:]:                 # título e texto ficam na página das imagens
+        p.paragraph_format.keep_with_next = True
+    leg = legenda_da_analise(a)
+    linhas = (len(vistas[:4]) + 1) // 2
+    t = doc.d.add_table(rows=linhas, cols=3 if leg else 2)
+    t.alignment = WD_TABLE_ALIGNMENT.CENTER
+    for k, (nome, arq) in enumerate(vistas[:4]):
+        c = t.cell(k // 2, k % 2)
+        c.width = Cm(7.0)
+        p = c.paragraphs[0]
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p.add_run().add_picture(str(arq), width=Cm(6.8))
+        q = c.add_paragraph()
+        q.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        r = q.add_run(nome)
+        r.italic = True
+        r.font.size = Pt(8)
+    if leg:
+        c = t.cell(0, 2)
+        if linhas > 1:
+            c = c.merge(t.cell(linhas - 1, 2))
+        c.width = Cm(2.8)
+        p = c.paragraphs[0]
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p.add_run().add_picture(leg, width=Cm(2.6))
+    _tabela_inteira(t)
+    doc.legenda("Figura", f"{a['titulo']} — vistas superior, frontal, em perspectiva e isométrica")
+
+
+def _tabela_inteira(t):
+    """A tabela não se divide entre páginas (a escala de cores, célula mesclada, era cortada na quebra)."""
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    for row in t.rows:
+        trPr = row._tr.get_or_add_trPr()
+        if trPr.find(qn("w:cantSplit")) is None:
+            trPr.append(OxmlElement("w:cantSplit"))
+    for c in t._cells:
+        for p in c.paragraphs:
+            p.paragraph_format.keep_with_next = True
+            p.paragraph_format.keep_together = True

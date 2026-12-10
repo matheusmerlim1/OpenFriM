@@ -1,0 +1,280 @@
+"""Árvore do estudo (como a do SOLIDWORKS Simulation): fixações, links, cargas e combinações."""
+from __future__ import annotations
+import numpy as np
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import QMenu, QStyle, QTreeWidget, QTreeWidgetItem
+from nucleo import modelador as M
+from interface.estudo_pm.textos import cor_padrao, fmt, nome_apoio, texto_area, texto_dist, texto_link, texto_nodal, texto_ponto, texto_resultante
+
+
+# ---------------------------------------------------------------------------------------------------------------
+class ArvoreEstudo(QTreeWidget):
+    escolheu = Signal(object)          # chave do item clicado
+    editar = Signal(object)            # duplo clique / menu Editar
+    excluir = Signal(object)
+    acao = Signal(str, object)         # ("fixacao" | "nodal" | "dist" | "novo_padrao" | "peso_proprio", chave)
+    marcou = Signal()                  # padrões visíveis mudaram
+    passou = Signal(object)            # chave do item sob o mouse (None ao sair) — realça o plano na vista
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setHeaderHidden(True)
+        self.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.customContextMenuRequested.connect(self._menu)
+        self.itemClicked.connect(lambda it, _c: self.escolheu.emit(it.data(0, Qt.UserRole)))
+        self.itemDoubleClicked.connect(self._duplo)
+        self.setMouseTracking(True)
+        self.itemEntered.connect(lambda it, _c: self.passou.emit(it.data(0, Qt.UserRole)))
+        self.itemChanged.connect(self._mudou)
+        self.ocultos: set[str] = set()
+        self._carregando = False
+        self.m = None
+
+    def leaveEvent(self, ev):
+        self.passou.emit(None)
+        super().leaveEvent(ev)
+
+    def _item(self, pai, texto, chave, icone=None) -> QTreeWidgetItem:
+        it = QTreeWidgetItem(pai, [texto])
+        it.setData(0, Qt.UserRole, chave)
+        if icone is not None:
+            it.setIcon(0, self.style().standardIcon(icone))
+        return it
+
+    def resultados(self, titulo: str | None, grupos: list, atual: str = "") -> QTreeWidgetItem | None:
+        """Pasta "Resultados" (como a do SOLIDWORKS Simulation): grupos = [(nome, [(texto, vista)])]; clique num item
+        = mostrar aquele resultado. titulo None = sem análise (a pasta some)."""
+        for k in range(self.topLevelItemCount()):
+            if self.topLevelItem(k).data(0, Qt.UserRole) == ("grupo_resultados",):
+                self.takeTopLevelItem(k)
+                break
+        if titulo is None:
+            return None
+        self._carregando = True
+        from PySide6.QtGui import QFont
+        from interface.icones import icone
+        raiz = self._item(self, titulo, ("grupo_resultados",))
+        raiz.setIcon(0, icone("res_tensao", 16))
+        raiz.setToolTip(0, "Clique num resultado para mostrá-lo na vista (o mesmo que a aba 5 Resultados)")
+        for nome, itens in grupos:
+            pai = raiz
+            if nome:
+                pai = self._item(raiz, nome, ("grupo_res", nome))
+            for texto, vista in itens:
+                it = self._item(pai, texto, ("resultado", vista))
+                if vista == atual:
+                    f = QFont(it.font(0))
+                    f.setBold(True)
+                    it.setFont(0, f)
+            pai.setExpanded(True)
+        raiz.setExpanded(True)
+        self._carregando = False
+        return raiz
+
+    def carregar(self, m):
+        self.m = m
+        abertos = {it.data(0, Qt.UserRole) for it in self._todos() if it.isExpanded()}
+        primeira = not self.topLevelItemCount()
+        self._carregando = True
+        self.clear()
+        S = QStyle
+        from nucleo import arvore_modelo as A
+        from nucleo.esboco import ESBOCO_3D, esboco_do_modelo
+        from interface.icones import icone
+        e = esboco_do_modelo(m)
+        # FeatureManager do SOLIDWORKS: planos, depois a origem (clique = mostra as linhas; duplo = editar esboço);
+        # esboço subdefinido com "(-)", superdefinido com "(+)"
+        st = A.estado_seguro(m)
+        for pl, ents in A.planos_com_esboco(m):
+            n = sum(len(v) for v in ents.values())
+            ip = self._item(self, A.prefixo_definicao(ents, st) + pl.nome +
+                            (f"  — esboço: {A.resumo(ents)}" if n else ""), ("plano", pl.nome))
+            ip.setIcon(0, icone("plano", 16))
+            ip.setToolTip(0, "Clique: mostra o plano e as linhas dele. Duplo clique: editar o esboço neste plano.")
+            for k in ents["linhas"][:300]:
+                il = self._item(ip, A.texto_linha(e["linhas"][k]), ("linha", pl.nome, e["linhas"][k]["id"]))
+                il.setIcon(0, icone("linha_centro" if e["linhas"][k].get("centro") else
+                                    "construcao" if e["linhas"][k].get("construcao") else "linha", 14))
+            for k in ents["arcos"]:
+                o = e["arcos"][k]
+                ia = self._item(ip, f"A{o['id']}  {'círculo' if o.get('circulo') else 'arco'}"
+                                    f"{' — ' + o['perfil'] if o.get('perfil') else ''}", ("arco", pl.nome, o["id"]))
+                ia.setIcon(0, icone("circulo" if o.get("circulo") else "arco_3p", 14))
+            if len(ents["linhas"]) > 300:
+                self._item(ip, f"… mais {len(ents['linhas']) - 300} linha(s)", ("plano", pl.nome))
+        it = self._item(self, "Origem", ("origem",))
+        it.setIcon(0, icone("normal", 16))
+        l3 = A.linhas_3d(m)
+        if l3:
+            i3 = self._item(self, f"{ESBOCO_3D} — {len(l3)} linha(s)", ("plano", ESBOCO_3D))
+            i3.setIcon(0, icone("esboco", 16))
+            for k in l3[:300]:
+                self._item(i3, A.texto_linha(e["linhas"][k]), ("linha", ESBOCO_3D, e["linhas"][k]["id"]))
+        gm = A.grupos_membros(m)
+        pecas = self._item(self, f"Membros estruturais — {len(m.barras)} barra(s)", ("grupo_pecas",))
+        pecas.setIcon(0, icone("membro", 16))
+        for ch, fs in gm.items():
+            im = self._item(pecas, A.texto_membro(m, ch, fs), ("membro",) + ch)
+            im.setIcon(0, icone("membro", 14))
+            im.setToolTip(0, "Clique: realça as barras. Duplo clique: editar (perfil, ponto de inserção, rotação).")
+        mats = self._item(self, f"Materiais — {len(m.materiais)}", ("grupo_mat",), S.SP_DirIcon)
+        for nm in m.materiais:
+            self._item(mats, nm, ("material", nm))
+        fix = self._item(self, f"Acessórios de fixação — {len(m.restricoes)}", ("grupo_fix",), S.SP_DirIcon)
+        for j, r in sorted(m.restricoes.items()):
+            if any(r):
+                self._item(fix, f"{nome_apoio(r)} — nó {j}", ("fixacao", j))
+        if m.links:
+            lks = self._item(self, f"Links — {len(m.links)}", ("grupo_links",))
+            lks.setIcon(0, icone("link", 16))
+            for k, lk in sorted(m.links.items()):
+                lks_i = self._item(lks, texto_link(m, k), ("link", k))
+                lks_i.setToolTip(0, "Duplo clique: editar o link (tipo, nós). Botão direito: excluir.")
+        cargas = self._item(self, f"Cargas externas — {len(m.padroes)} padrão(ões)", ("grupo_cargas",), S.SP_DirIcon)
+        for p, pad in m.padroes.items():
+            npt = f", {len(pad.pontos)} pontual(is)" if pad.pontos else ""
+            nar = f", {len(pad.areas)} de área" if getattr(pad, "areas", None) else ""
+            from nucleo.memoria_mc import resultantes_padrao
+            try:
+                res = " — " + texto_resultante(resultantes_padrao(m, p))
+            except Exception:  # noqa: BLE001 — só texto
+                res = ""
+            ip = self._item(cargas, f"{p}  ({len(pad.nos)} nodal(is), {len(pad.barras)} distribuída(s){npt}{nar})"
+                            f"{res}", ("padrao", p))
+            ip.setFlags(ip.flags() | Qt.ItemIsUserCheckable)
+            ip.setCheckState(0, Qt.Unchecked if p in self.ocultos else Qt.Checked)
+            from PySide6.QtGui import QColor, QIcon, QPixmap
+            px = QPixmap(12, 12)
+            px.fill(QColor(cor_padrao(m, p)))
+            ip.setIcon(0, QIcon(px))
+            if pad.peso_proprio:
+                self._item(ip, f"Gravidade (peso próprio × {fmt(pad.peso_proprio)})", ("peso_proprio", p))
+            if pad.nos:
+                tot = np.sum([np.asarray(F[:3], float) for _, F in pad.nos], axis=0) / 1e3
+                g = self._item(ip, f"Forças nos nós — {len(pad.nos)} ({texto_resultante(tot)})", ("grupo_nodal", p))
+                for k, (j, F) in enumerate(pad.nos):
+                    self._item(g, texto_nodal(j, F), ("nodal", p, k))
+            if pad.barras:
+                tot = sum((b_ - a_) * (qa_ + qb_) / 2 for c in pad.barras for a_, b_, qa_, qb_ in c.trechos) / 1e3
+                g = self._item(ip, f"Distribuídas nas barras — {len(pad.barras)} (total {fmt(tot)} kN)",
+                               ("grupo_dist", p))
+                for k, c in enumerate(pad.barras):
+                    self._item(g, texto_dist(m, c), ("dist", p, k))
+            if pad.pontos:
+                g = self._item(ip, f"Pontuais nas barras — {len(pad.pontos)}", ("grupo_pontual", p))
+                for k, c in enumerate(pad.pontos):
+                    self._item(g, texto_ponto(m, c), ("pontual", p, k))
+            if getattr(pad, "areas", None):
+                g = self._item(ip, f"Cargas de área — {len(pad.areas)}", ("grupo_area", p))
+                for k, c in enumerate(pad.areas):
+                    self._item(g, texto_area(m, c), ("carga_area", p, k))
+        comb = self._item(self, f"Combinações — {len(m.combos)}", ("grupo_combos",), S.SP_DirIcon)
+        for c, d in m.combos.items():
+            fat = " + ".join(f"{fmt(f)}·{p}" for p, f in d["casos"])
+            self._item(comb, f"{c} = {fat}", ("combo", c))
+        for it in self._todos():
+            ch = it.data(0, Qt.UserRole)
+            if ch in abertos or (primeira and ch[0] in ("grupo_pecas", "grupo_fix", "grupo_cargas", "grupo_combos")):
+                it.setExpanded(True)
+        self._carregando = False
+
+    def _todos(self):
+        pilha = [self.topLevelItem(k) for k in range(self.topLevelItemCount())]
+        while pilha:
+            it = pilha.pop()
+            yield it
+            pilha.extend(it.child(k) for k in range(it.childCount()))
+
+    def item_de(self, chave):
+        return next((it for it in self._todos() if it.data(0, Qt.UserRole) == chave), None)
+
+    def padroes_visiveis(self) -> list[str]:
+        return [p for p in (self.m.padroes if self.m else []) if p not in self.ocultos]
+
+    def _mudou(self, it, _col):
+        if self._carregando:
+            return
+        ch = it.data(0, Qt.UserRole)
+        if ch and ch[0] == "padrao":
+            (self.ocultos.discard if it.checkState(0) == Qt.Checked else self.ocultos.add)(ch[1])
+            self.marcou.emit()
+
+    def _duplo(self, it, _c):
+        ch = it.data(0, Qt.UserRole)
+        if ch and ch[0] in ("fixacao", "link", "nodal", "dist", "peso_proprio", "plano", "linha", "arco", "membro",
+                            "material", "grupo_pecas", "secao"):
+            self.editar.emit(ch)
+
+    def _menu(self, pos):
+        it = self.itemAt(pos)
+        ch = it.data(0, Qt.UserRole) if it else ("grupo_cargas",)
+        mn = QMenu(self)
+        p = ch[1] if len(ch) > 1 and ch[0] not in ("fixacao", "link", "secao", "combo") else None
+        if ch[0] in ("plano", "linha", "arco"):
+            mn.addAction("Editar esboço neste plano", lambda: self.editar.emit(("plano", ch[1])))
+        if ch[0] == "membro":
+            mn.addAction("Editar membro estrutural…", lambda: self.editar.emit(ch))
+        if ch[0] in ("membro", "grupo_pecas"):                   # como o "Editar material" do SW
+            mn.addAction("Editar material…", lambda: self.acao.emit("material", ch))
+            mn.addAction("Editar perfil…", lambda: self.acao.emit("editar_perfil", ch))
+        if ch[0] in ("grupo_pecas", "plano"):
+            mn.addAction("Novo membro estrutural…", lambda: self.acao.emit("membro", None))
+        if ch[0] in ("grupo_fix", "fixacao"):
+            mn.addAction("Nova fixação…", lambda: self.acao.emit("fixacao", None))
+        if ch[0] in ("grupo_fix", "grupo_links", "link", "grupo_pecas"):
+            mn.addAction("Novo link (prender nós sem barra)…", lambda: self.acao.emit("link", None))
+        if ch[0] in ("grupo_cargas", "padrao", "grupo_nodal", "grupo_dist", "nodal", "dist", "peso_proprio"):
+            mn.addAction("Força / momento nos nós…", lambda: self.acao.emit("nodal", p))
+            mn.addAction("Carga distribuída nas barras…", lambda: self.acao.emit("dist", p))
+            mn.addAction("Novo padrão de carga…", lambda: self.acao.emit("novo_padrao", None))
+        if ch[0] == "padrao":
+            mn.addAction("Gravidade (peso próprio)…", lambda: self.acao.emit("peso_proprio", p))
+            mn.addAction("Mostrar só este padrão", lambda: self.acao.emit("so_este", p))
+        if ch[0] in ("fixacao", "link", "nodal", "dist", "peso_proprio"):
+            mn.addSeparator()
+            mn.addAction("Editar…", lambda: self.editar.emit(ch))
+            mn.addAction("Excluir", lambda: self.excluir.emit(ch))
+        if ch[0] == "padrao":
+            mn.addSeparator()
+            mn.addAction("Excluir padrão (e suas cargas)", lambda: self.excluir.emit(ch))
+        if ch[0] in ("grupo_combos", "combo"):
+            mn.addAction("Nova combinação…", lambda: self.acao.emit("nova_combo", None))
+        if ch[0] == "combo":
+            mn.addAction("Editar combinação…", lambda: self.acao.emit("nova_combo", ch[1]))
+            mn.addSeparator()
+            mn.addAction("Excluir combinação", lambda: self.excluir.emit(ch))
+        if not mn.isEmpty():
+            mn.exec(self.viewport().mapToGlobal(pos))
+
+
+def excluir(m, chave) -> str:
+    tipo = chave[0]
+    if tipo == "link":
+        lk = m.links.get(chave[1], {})
+        M.remover_link(m, chave[1])
+        return f"Link {m.nome_link(chave[1])} excluído (nós {lk.get('i')}–{lk.get('j')})"
+    if tipo == "fixacao":
+        M.definir_apoio(m, chave[1], M.APOIOS["Livre"])
+        return f"Fixação do nó {chave[1]} excluída"
+    if tipo == "nodal":
+        m.padroes[chave[1]].nos.pop(chave[2])
+        return f"Carga nodal excluída ({chave[1]})"
+    if tipo == "dist":
+        m.padroes[chave[1]].barras.pop(chave[2])
+        return f"Carga distribuída excluída ({chave[1]})"
+    if tipo == "peso_proprio":
+        m.padroes[chave[1]].peso_proprio = 0.0
+        return f"Peso próprio tirado de {chave[1]}"
+    if tipo == "combo":
+        c = chave[1]
+        del m.combos[c]
+        for d in m.combos.values():
+            d["casos"] = [(q, f) for q, f in d["casos"] if q != c]
+        return f"Combinação {c} excluída"
+    if tipo == "padrao":
+        p = chave[1]
+        del m.padroes[p]
+        for c in m.combos.values():
+            c["casos"] = [(q, f) for q, f in c["casos"] if q != p]
+        return f"Padrão {p} excluído (e tirado das combinações)"
+    raise ValueError(chave)
