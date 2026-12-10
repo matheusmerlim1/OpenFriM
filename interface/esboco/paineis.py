@@ -257,6 +257,15 @@ class PainelEscolherPlano(QWidget):
             it.setData(Qt.UserRole, n)
             self.lista.addItem(it)
 
+    def realcar(self, nome: str | None):
+        """Plano sob o cursor na vista: a linha dele fica selecionada na lista (sem emitir escolha)."""
+        self.lista.blockSignals(True)
+        self.lista.setCurrentRow(-1)
+        for i in range(self.lista.count()):
+            if self.lista.item(i).data(Qt.UserRole) == nome:
+                self.lista.setCurrentRow(i)
+        self.lista.blockSignals(False)
+
     def leaveEvent(self, ev):
         self.passou.emit(None)
         super().leaveEvent(ev)

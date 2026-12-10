@@ -101,6 +101,7 @@ class PlanoMixin:
         if j.pm_ativo:
             j.fechar_pm(redesenhar=False)
         j.voltar_ao_modelo()
+        j._camera, j._sem_camera = "iso", True              # enquadra: os 3 planos inteiros na tela, com o nome
         self.escolhendo, self.plano_sob = ferramenta, None
         self.pep.carregar([p.nome for p in self._planos()] + [S.ESBOCO_3D])
         if j.pilha.indexOf(self.pep) < 0:
@@ -139,26 +140,38 @@ class PlanoMixin:
         if not self.escolhendo or nome == self.plano_sob:
             return
         self.plano_sob = nome
+        self.pep.realcar(nome)                               # a lista marca o mesmo plano
         self.j.desenhar()
 
     def plano_na_tela(self, x, y) -> str | None:
         return A.plano_no_raio(self.m, *self._raio(x, y), self._planos())
 
     def _desenhar_planos(self, pl):
-        """Planos como no SOLIDWORKS: contorno azul com alças nos cantos e o nome na borda; o sob o cursor realçado."""
+        """Planos como no SOLIDWORKS: o sob o cursor em azul forte, com 8 alças (cantos e meios das bordas) e o nome
+        junto da borda; os outros só em contorno claro, sem alças, para não confundir."""
         fs = max(8, self.j._fonte() - 3)
         for p in self._planos():
             C4 = A.retangulo_plano(self.m, p)
             sob = p.nome == self.plano_sob
-            cor = "#1e88e5" if sob else "#90caf9"
+            fraco = self.plano_sob is not None and not sob
+            cor = "#1e90ff" if sob else ("#c5d9ec" if fraco else "#90caf9")
             segs = np.array([(C4[i], C4[(i + 1) % 4]) for i in range(4)]).reshape(-1, 3)
-            pl.add_mesh(pv.line_segments_from_points(segs), color=cor, line_width=3 if sob else 1.5, pickable=False)
+            pl.add_mesh(pv.line_segments_from_points(segs), color=cor, line_width=3 if sob else 1.2, pickable=False)
             if sob:
-                pl.add_mesh(pv.PolyData(C4, faces=[4, 0, 1, 2, 3]), color="#bbdefb", opacity=0.25, pickable=False)
-            pl.add_mesh(pv.PolyData(C4), color=cor, point_size=8, pickable=False)        # alças
-            pl.add_point_labels(np.array([C4[3] + (C4[2] - C4[3]) * 0.04]), [p.nome], font_size=fs,
-                                text_color="#0d47a1" if sob else "#5c8fbf", shape_opacity=0.0, show_points=False,
-                                always_visible=True, pickable=False, bold=sob)
+                pl.add_mesh(pv.PolyData(C4, faces=[4, 0, 1, 2, 3]), color="#90caf9", opacity=0.18, lighting=False,
+                            pickable=False)
+                alcas = np.vstack([C4, (C4 + np.roll(C4, -1, axis=0)) / 2])          # cantos + meios das bordas
+                pl.add_mesh(pv.PolyData(alcas), color="#1e90ff", point_size=10, render_points_as_spheres=True,
+                            pickable=False)
+            elif not fraco:
+                pl.add_mesh(pv.PolyData(C4), color=cor, point_size=6, pickable=False)
+            if not fraco:
+                pl.add_point_labels(np.array([C4[3] + (C4[2] - C4[3]) * 0.06 + (C4[0] - C4[3]) * 0.06]), [p.nome], font_size=fs + (2 if sob else 0),
+                                    text_color="#1565c0" if sob else "#5c8fbf", shape_opacity=0.0, show_points=False,
+                                    always_visible=True, pickable=False, bold=sob)
+        if self.plano_sob:                                   # nome sempre legível, mesmo com zoom que esconde a borda
+            pl.add_text(f"{self.plano_sob} — clique para esboçar neste plano", position=(6, 28), font_size=fs + 1,
+                        color="#1565c0", name="plano_sob")
         o = np.zeros(3)
         pl.add_mesh(pv.PolyData(np.array([o])), color="#d32f2f", point_size=9, render_points_as_spheres=True,
                     pickable=False)

@@ -82,6 +82,22 @@ def test_arvore_passar_o_mouse_realca_e_clique_escolhe(j):
     j.esb.sair(True)
 
 
+def test_plano_sob_o_cursor_fica_nitido(j):
+    """Pedido de 10/dez: com zoom a borda do plano some e não dava para saber qual era — o nome aparece na vista,
+    a lista marca o mesmo plano e a vista enquadra os planos ao começar."""
+    j._camera, j._sem_camera = "frente", False
+    j.esb.iniciar("linha")
+    assert j._camera == "iso"
+    j.esb.passar_plano(XZ)
+    assert "plano_sob" in j.vista.actors
+    assert XZ in j.vista.actors["plano_sob"].GetInput()
+    it = j.esb.pep.lista.currentItem()
+    assert it is not None and it.text() == XZ
+    j.esb.passar_plano(None)
+    assert "plano_sob" not in j.vista.actors and j.esb.pep.lista.currentItem() is None
+    j.esb.cancelar_escolha()
+
+
 def test_plano_destacado_na_arvore_entra_direto(j):
     j.arvore.escolheu.emit(("plano", YZ))                                       # selecionou o plano antes
     j.ac_esboco.trigger()
