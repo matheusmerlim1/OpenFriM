@@ -462,7 +462,7 @@ class Janela(QMainWindow):
                    "Áreas como no SAP2000: só carga (None), diafragma rígido, corpo rígido, membrana, placa ou casca "
                    "— por nós ou nos painéis fechados entre vigas"))
         p.separador()
-        self.ac_perfis = c("normal", "Estrutura: perfis", lambda: None,
+        self.ac_perfis = c("estr_perfil", "Estrutura: perfis", lambda: None,
                            "Trocar entre mostrar a estrutura com os PERFIS (forma real) ou só com LINHAS")
         p.grande(self.ac_perfis)
         p.grande(c("tabela", "Meus perfis…", lambda: self.meus_perfis(),
@@ -579,10 +579,10 @@ class Janela(QMainWindow):
                    "Tabelas de resultados com os nomes e campos do SAP2000 (Display › Show Tables): deslocamentos, "
                    "reações, reação na base, esforços, forças nas pontas, flambagem e aço; exporta para Excel", "Ctrl+T"))
         p.separador()
-        self.ac_perfis_res = c("normal", "Resultados: perfis", lambda: None,
+        self.ac_perfis_res = c("res_perfil", "Resultados: perfis", lambda: None,
                                "Trocar entre mostrar os resultados (cores) nos PERFIS 3D ou só nas LINHAS das barras")
         p.grande(self.ac_perfis_res)
-        self.ac_diagrama = c("normal", "Esforços: diagrama", lambda: None,
+        self.ac_diagrama = c("diagrama", "Esforços: diagrama", lambda: None,
                              "Esforços (P, V, T, M) como no SAP2000: faixa preenchida ao longo de cada barra, com a "
                              "largura proporcional ao valor (momento do lado tracionado); desligado = barras coloridas")
         self.ac_diagrama.setCheckable(True)
@@ -590,9 +590,9 @@ class Janela(QMainWindow):
         self.ac_diagrama.toggled.connect(lambda on: (self.cfg.setValue("vista/diagrama", "1" if on else "0"),
                                                      self.desenhar()))
         p.grande(self.ac_diagrama)
-        self.ac_valores = c("normal", "Valores", lambda: None,
+        self.ac_valores = c("valores", "Valores", lambda: None,
                             "Mostrar/ocultar os números na vista (a legenda de cores continua) — como no SAP2000")
-        self.ac_legenda = c("normal", "Legenda", lambda: None, "Mostrar/ocultar a barra de cores (legenda) do resultado")
+        self.ac_legenda = c("legenda", "Legenda", lambda: None, "Mostrar/ocultar a barra de cores (legenda) do resultado")
         for a in (self.ac_valores, self.ac_legenda):
             a.setCheckable(True)
             p.grande(a)
@@ -2370,6 +2370,7 @@ class Janela(QMainWindow):
                 ac.setChecked(on)
                 ac.blockSignals(False)
                 ac.setText(f"{nome}: {'perfis' if on else 'linhas'}")
+                ac.setIcon(icone(("estr_" if nome == "Estrutura" else "res_") + ("perfil" if on else "linha")))
                 if ck.isChecked() != on:
                     ck.setChecked(on)
                 self.cfg.setValue(chave, "1" if on else "0")

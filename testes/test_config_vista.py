@@ -81,3 +81,17 @@ def test_meus_perfis_novo_e_remover(j, tmp_path):
     d.lista.setCurrentRow(PU.nomes().index("MEU-W1"))
     assert d.remover_sel(confirmar=False)
     assert "MEU-W1" not in catalogo()
+
+
+def test_botoes_da_aba_resultados_tem_icones_diferentes(j):
+    """10/dez: "mesmo ícone, são coisas diferentes" — cada botão com seu ícone; perfis ↔ linhas troca o ícone."""
+    def img(a):
+        return a.icon().pixmap(32, 32).toImage()
+    acs = [j.ac_perfis_res, j.ac_diagrama, j.ac_valores, j.ac_legenda, j.ac_perfis]
+    imgs = [img(a) for a in acs]
+    for i in range(len(imgs)):
+        for k in range(i + 1, len(imgs)):
+            assert imgs[i] != imgs[k], (acs[i].text(), acs[k].text())
+    antes = img(j.ac_perfis)
+    j.ck_perfis.setChecked(not j.ck_perfis.isChecked())
+    assert img(j.ac_perfis) != antes

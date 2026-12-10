@@ -198,6 +198,66 @@ def icone(nome: str, tam: int = 32) -> QIcon:
         p.setBrush(laranja)
         p.drawPolygon(QPolygonF([QPointF(16, 2), QPointF(12.5, 8), QPointF(19.5, 8)]))
         p.setBrush(Qt.NoBrush)
+    elif nome in ("estr_perfil", "res_perfil"):              # viga I em perspectiva (cinza ou colorida)
+        frente = [QPointF(3, 12), QPointF(13, 12), QPointF(13, 14.5), QPointF(9.2, 14.5), QPointF(9.2, 23.5),
+                  QPointF(13, 23.5), QPointF(13, 26), QPointF(3, 26), QPointF(3, 23.5), QPointF(6.8, 23.5),
+                  QPointF(6.8, 14.5), QPointF(3, 14.5)]
+        if nome == "res_perfil":
+            from PySide6.QtGui import QLinearGradient
+            g = QLinearGradient(QPointF(6, 0), QPointF(30, 0))
+            for t, c in ((0, "#2962ff"), (0.35, "#00c853"), (0.65, "#ffd600"), (1, "#d50000")):
+                g.setColorAt(t, QColor(c))
+            p.setBrush(g)
+        else:
+            p.setBrush(QColor("#b0bec5"))
+        pen(cinza, 1.1)
+        p.drawPolygon(QPolygonF([QPointF(3, 12), QPointF(13, 12), QPointF(29, 4), QPointF(19, 4)]))   # mesa de cima
+        p.drawPolygon(QPolygonF([QPointF(13, 12), QPointF(13, 14.5), QPointF(29, 6.5), QPointF(29, 4)]))
+        p.setBrush(QColor("#78909c") if nome == "estr_perfil" else QColor("#90caf9"))
+        p.drawPolygon(QPolygonF(frente))
+    elif nome in ("estr_linha", "res_linha"):                 # só o eixo (linhas), com nós
+        if nome == "res_linha":
+            for k, c in enumerate(("#2962ff", "#00c853", "#ffd600", "#ff6d00", "#d50000")):
+                pen(QColor(c), 3.2)
+                p.drawLine(QPointF(4 + k * 4.8, 26 - k * 4), QPointF(4 + (k + 1) * 4.8, 26 - (k + 1) * 4))
+        else:
+            pen(cinza, 2.6)
+            p.drawLine(QPointF(4, 26), QPointF(28, 6))
+        ponto(4, 26, azul)
+        ponto(28, 6, azul)
+    elif nome == "diagrama":                                  # diagrama de esforço preenchido (+/−), como no SAP
+        pen(cinza, 2.0)
+        p.drawLine(QPointF(3, 16), QPointF(29, 16))
+        p.setBrush(QColor(213, 0, 0, 150))
+        pen(QColor("#b71c1c"), 1.2)
+        p.drawPolygon(QPolygonF([QPointF(3, 16), QPointF(3, 5), QPointF(16, 16)]))
+        p.setBrush(QColor(41, 98, 255, 150))
+        pen(QColor("#0d47a1"), 1.2)
+        p.drawPolygon(QPolygonF([QPointF(16, 16), QPointF(29, 27), QPointF(29, 16)]))
+        p.setBrush(Qt.NoBrush)
+    elif nome == "valores":                                   # etiqueta com número
+        p.setBrush(QColor("#fffde7"))
+        pen(cinza, 1.4)
+        p.drawRoundedRect(QRectF(2, 9, 28, 14), 3, 3)
+        f = p.font()
+        f.setPixelSize(11)
+        f.setBold(True)
+        p.setFont(f)
+        pen(QColor("#212121"))
+        p.drawText(QRectF(2, 9, 28, 14), Qt.AlignCenter, "1,23")
+        pen(laranja, 1.6)
+        p.drawLine(QPointF(9, 23), QPointF(6, 29))
+    elif nome == "legenda":                                   # barra de cores com marcas
+        for k, c in enumerate(("#d50000", "#ff6d00", "#ffd600", "#00c853", "#00b0ff", "#2962ff")):
+            p.setBrush(QColor(c))
+            p.setPen(Qt.NoPen)
+            p.drawRect(QRectF(5, 3 + k * 4.4, 8, 4.6))
+        pen(cinza, 1.2)
+        p.setBrush(Qt.NoBrush)
+        p.drawRect(QRectF(5, 3, 8, 26.4))
+        for k in range(4):
+            p.drawLine(QPointF(15, 4 + k * 8.4), QPointF(19, 4 + k * 8.4))
+            p.drawLine(QPointF(21, 4 + k * 8.4), QPointF(29, 4 + k * 8.4))
     elif nome == "membro":
         p.setBrush(QColor("#90a4ae"))
         pen(cinza, 1.2)
