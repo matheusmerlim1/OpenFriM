@@ -26,7 +26,7 @@ def _br(v, casas=2) -> str:
 
 # ---- equações no formato da memória (SMath: F.y, sqrt, pi, 'MPa) → HTML -----------------------------------------
 _GREGO = {"gamma": "γ", "lambda": "λ", "chi": "χ", "pi": "π", "phi": "φ", "Omega": "Ω", "psi": "ψ", "delta": "δ",
-          "sigma": "σ", "tau": "τ"}
+          "sigma": "σ", "tau": "τ", "nu": "ν"}
 
 
 def eq_html(expr: str) -> str:

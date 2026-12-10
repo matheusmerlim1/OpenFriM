@@ -15,7 +15,7 @@ M = "http://schemas.openxmlformats.org/officeDocument/2006/math"
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 OPS = {"*": "·", "-": "−", "<=": "≤", ">=": "≥", "≤": "≤", "≥": "≥", "<": "<", ">": ">", "+": "+", "≡": "=", "≠": "≠"}
 GREGO = {"alpha": "α", "beta": "β", "gamma": "γ", "delta": "δ", "Delta": "Δ", "lambda": "λ", "chi": "χ",
-         "phi": "φ", "Omega": "Ω", "sigma": "σ", "tau": "τ", "pi": "π", "psi": "ψ"}
+         "phi": "φ", "Omega": "Ω", "sigma": "σ", "tau": "τ", "pi": "π", "psi": "ψ", "nu": "ν"}
 
 
 def _r(texto: str, normal: bool = False) -> str:

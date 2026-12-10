@@ -37,9 +37,9 @@ def texto_docx(arq) -> str:
         return z.read("word/document.xml").decode("utf-8")
 
 
-@pytest.mark.parametrize("norma, marca", [("NBR 8800:2008", "5.5.1.2"), ("AISC 360-16", "H1-1"),
-                                          ("AISC ASD 1989", "E2-")])
-def test_memoria_completa_pela_janela(j, tmp_path, norma, marca):
+@pytest.mark.parametrize("norma, marca, flamb", [("NBR 8800:2008", "5.5.1.2", "5.3.3.2"), ("AISC 360-16", "H1-1", "F2-5"),
+                                                 ("AISC ASD 1989", "E2-", "F1-2")])
+def test_memoria_completa_pela_janela(j, tmp_path, norma, marca, flamb):
     m, combos = portico(j, norma)
     dados = {"numero": "MC-TESTE-001", "titulo": "Pórtico de teste", "cliente": "Cliente X", "elaborado": "Fulano",
              "limite_flecha": 300, "documentos": "DE-001 Arranjo\nET-002 Especificação", "verificar": True}
@@ -56,6 +56,16 @@ def test_memoria_completa_pela_janela(j, tmp_path, norma, marca):
     assert x.count("<m:oMath>") > 30                                   # fórmulas como equações do Word
     assert marca in x                                                  # equação própria da norma
     assert "Verificação desenvolvida" in x and "ATENDE" in x
+    # passo a passo no Word (09/dez): ficha como a do SAP2000, flambagem e interação, tudo em equação do Word
+    for t in ("Steel Stress Check Information", "Propriedades da seção", "Comprimentos e fatores",
+              "Flambagem e resistências", flamb):
+        assert t in x, t
+    import re
+    texto_normal = " ".join(re.findall(r"<m:t[^>]*>([^<]*)</m:t>", x))
+    assert not re.search(r"[A-Za-z]\.[a-z]{1,3}", texto_normal)      # nenhuma fórmula caiu para texto cru (F.y)
+    assert " nu" not in texto_normal
+    if "ASD" not in norma:
+        assert "ν" in texto_normal                                         # G = E/(2·(1 + ν))
     with zipfile.ZipFile(feitos["word"]) as z:
         figs = [n for n in z.namelist() if n.startswith("word/media/")]
         assert len(figs) >= 6 + 3 + len(combos)                         # modelo, apoios, cargas, resultados

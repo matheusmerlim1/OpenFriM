@@ -769,8 +769,9 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
                 continue
             f, r_ = max(cand, key=lambda kv: kv[1]["razao"])
             doc.titulo(f"{sec_nome}", 3)
-            try:
-                detalhe_barra(doc, proj, f, r_)
+            try:                                      # ficha como a do SAP + flambagem + interação, passo a passo
+                from .passo_a_passo import barra_completa
+                barra_completa(doc, proj, f, r_)
             except Exception as e:  # noqa: BLE001 — detalhe é complemento; a tabela já tem o resultado
                 doc.par(f"(detalhe não disponível: {e})", italico=True)
 
