@@ -178,9 +178,12 @@ def gerar_smath(proj: Projeto, saida, res: list[dict], titulo: str = "Relatório
 
 # ---- PowerPoint -----------------------------------------------------------------------------------------------
 def gerar_pptx(proj: Projeto, saida, res: list[dict], imagens: list[tuple[str, str]],
-               titulo: str = "Análise estrutural", aisc: dict | None = None) -> Path:
+               titulo: str = "Análise estrutural", aisc: dict | None = None,
+               analises: list[dict] | None = None) -> Path:
     """aisc = verificação pela norma (Projeto.verificar_aisc): acrescenta o passo a passo da barra mais solicitada de
-    cada seção (ficha como a do SAP2000, flambagem e interação) depois das imagens."""
+    cada seção (ficha como a do SAP2000, flambagem e interação) depois das imagens. analises = [{"titulo", "cab",
+    "vistas": [(ângulo, png)], "legenda"}]: um slide por resultado com as imagens de vários ângulos e título, texto e
+    escala de cores como peças editáveis (nucleo/pptx_analises)."""
     from pptx import Presentation
     from pptx.util import Emu, Inches, Pt
     saida = Path(saida)
@@ -210,6 +213,10 @@ def gerar_pptx(proj: Projeto, saida, res: list[dict], imagens: list[tuple[str, s
             for cel in row.cells:
                 for p in cel.text_frame.paragraphs:
                     p.font.size = Pt(12)
+    if analises:
+        from .pptx_analises import slide_analise
+        for a in analises:
+            slide_analise(ap, a["titulo"], a.get("cab", ""), a["vistas"], a.get("legenda"))
     for arq, leg in imagens:
         s = ap.slides.add_slide(ap.slide_layouts[5])
         s.shapes.title.text = leg

@@ -1,0 +1,118 @@
+"""Slides das análises no PowerPoint: uma por resultado (combinação × vista) com 4 imagens (superior, frontal,
+perspectiva, isométrica), cada peça editável em separado — título no espaço de título, a linha do resultado numa
+caixa de texto, cada imagem com a sua legenda e a escala de cores desenhada com formas do próprio PowerPoint
+(faixas coloridas, valores, máx./mín.), agrupadas, em vez de "queimada" na imagem."""
+from __future__ import annotations
+
+ANGULOS = (("xy", "Superior"), ("xz", "Frontal"), ("perspectiva", "Perspectiva"), ("isometrica", "Isométrica"))
+TAMANHO_IMAGEM = (1400, 720)                     # proporção da célula 2×2 do slide
+
+
+def aparar_margens(arq, folga: float = 0.04) -> tuple[int, int]:
+    """Corta o branco em volta do desenho (com uma folga), para o modelo ocupar a imagem no slide."""
+    from PIL import Image, ImageChops
+    with Image.open(arq) as im:
+        rgb = im.convert("RGB")
+    caixa = ImageChops.difference(rgb, Image.new("RGB", rgb.size, (255, 255, 255))).getbbox()
+    if not caixa:
+        return rgb.size
+    x0, y0, x1, y1 = caixa
+    f = int(folga * max(x1 - x0, y1 - y0)) + 4
+    rgb = rgb.crop((max(x0 - f, 0), max(y0 - f, 0), min(x1 + f, rgb.width), min(y1 + f, rgb.height)))
+    rgb.save(arq)
+    return rgb.size
+
+
+def _cores(mapa: str, n: int) -> list[tuple[int, int, int]]:
+    """n cores do mapa (do valor menor para o maior), como o VTK/pyvista as usa."""
+    import matplotlib
+    cm = matplotlib.colormaps[mapa]
+    return [tuple(int(round(255 * c)) for c in cm((k + 0.5) / n)[:3]) for k in range(n)]
+
+
+def _texto(shapes, x, y, w, h, txt, tam=11, negrito=False, alinhar=None, nome=None):
+    from pptx.util import Pt
+    cx = shapes.add_textbox(x, y, w, h)
+    tf = cx.text_frame
+    tf.word_wrap = True
+    for k, linha in enumerate(str(txt).split("\n")):
+        p = tf.paragraphs[0] if k == 0 else tf.add_paragraph()
+        p.text = linha
+        p.font.size = Pt(tam)
+        p.font.bold = negrito
+        if alinhar is not None:
+            p.alignment = alinhar
+    if nome:
+        cx.name = nome
+    return cx
+
+
+def legenda(slide, leg: dict, x, y, h):
+    """Escala de cores como formas agrupadas: título, faixas, valores das marcas, '> 1' (fator) e máx./mín."""
+    from pptx.dml.color import RGBColor
+    from pptx.enum.shapes import MSO_SHAPE
+    from pptx.enum.text import MSO_ANCHOR
+    from pptx.util import Emu, Inches, Pt
+    g = slide.shapes.add_group_shape()
+    g.name = "Legenda (escala de cores)"
+    sh = g.shapes
+    _texto(sh, x, y, Inches(2.2), Inches(0.55), leg["titulo"], 11, True, nome="Legenda — título")
+    topo = y + Inches(0.75)
+    larg = Inches(0.35)
+    n = min(int(leg.get("n_cores") or 0) or 16, 24)
+    cores = _cores(leg["mapa"], n)
+    hf = int(h / n)
+    if leg.get("acima"):                                  # fator > 1 (cor própria, como no SAP)
+        r = sh.add_shape(MSO_SHAPE.RECTANGLE, x, topo - Inches(0.3), larg, Inches(0.22))
+        r.fill.solid()
+        r.fill.fore_color.rgb = RGBColor(255, 0, 255)
+        r.line.fill.background()
+        r.name = "Legenda — acima de 1"
+        _texto(sh, x + larg + Inches(0.08), topo - Inches(0.36), Inches(0.9), Inches(0.3), "> 1", 10)
+    for k in range(n):                                    # de cima (maior) para baixo (menor)
+        c = cores[n - 1 - k]
+        r = sh.add_shape(MSO_SHAPE.RECTANGLE, x, topo + k * hf, larg, Emu(hf))
+        r.fill.solid()
+        r.fill.fore_color.rgb = RGBColor(*c)
+        r.line.fill.background()
+        r.name = f"Legenda — faixa {k + 1}"
+    lo, hi = leg["lo"], leg["hi"]
+    for v, txt in sorted(leg["notas"].items()):
+        if not lo - 1e-9 <= v <= hi + 1e-9:
+            continue
+        yy = topo + int((hi - v) / ((hi - lo) or 1) * hf * n)
+        cx = _texto(sh, x + larg + Inches(0.08), yy - Inches(0.13), Inches(1.5), Inches(0.26), txt, 10)
+        cx.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
+        cx.text_frame.margin_top = cx.text_frame.margin_bottom = 0
+        cx.name = f"Legenda — valor {txt}"
+    _texto(sh, x, topo + hf * n + Inches(0.12), Inches(2.2), Inches(0.5), leg["maxmin_txt"], 10, nome="Legenda — máx./mín.")
+    return g
+
+
+def slide_analise(ap, titulo: str, cab: str, vistas: list[tuple[str, str]], leg: dict | None):
+    """Um slide: título, linha do resultado, até 4 imagens (2×2) com legenda própria e a escala de cores à direita."""
+    from PIL import Image
+    from pptx.enum.text import PP_ALIGN
+    from pptx.util import Emu, Inches, Pt
+    s = ap.slides.add_slide(ap.slide_layouts[5])          # só título
+    s.shapes.title.text = titulo
+    s.shapes.title.text_frame.paragraphs[0].font.size = Pt(26)
+    t = s.shapes.title                                    # posição completa (só top/height zera a largura)
+    t.left, t.top, t.width, t.height = Inches(0.4), Inches(0.2), ap.slide_width - Inches(0.8), Inches(0.75)
+    if cab:
+        _texto(s.shapes, Inches(0.4), Inches(1.0), Inches(12.5), Inches(0.4), cab, 12, nome="Resultado (texto)")
+    x0, y0, W, H = Inches(0.35), Inches(1.45), Inches(10.3), Inches(5.9)
+    cw, ch = W // 2, H // 2
+    leg_txt = Inches(0.3)
+    for k, (nome, arq) in enumerate(vistas[:4]):
+        cx, cy = x0 + (k % 2) * cw, y0 + (k // 2) * ch
+        with Image.open(arq) as im:
+            w, h = im.size
+        esc = min((cw - Inches(0.1)) / w, (ch - leg_txt - Inches(0.05)) / h)
+        lw, lh = int(w * esc), int(h * esc)
+        pic = s.shapes.add_picture(str(arq), Emu(int(cx + (cw - lw) / 2)), Emu(int(cy)), Emu(lw), Emu(lh))
+        pic.name = f"Imagem — {nome}"
+        _texto(s.shapes, cx, cy + lh, cw, leg_txt, nome, 11, True, PP_ALIGN.CENTER, nome=f"Legenda da imagem — {nome}")
+    if leg:
+        legenda(s, leg, Inches(10.95), Inches(1.5), Inches(4.3))
+    return s

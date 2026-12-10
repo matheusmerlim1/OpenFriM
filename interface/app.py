@@ -1332,6 +1332,19 @@ class Janela(QMainWindow):
                 self.esb.camera_normal(pl)
                 return
             qual = "iso"
+        if qual in ("isometrica", "perspectiva"):           # imagens do relatório (não mudam a câmera da tela)
+            pl.view_isometric()
+            if qual == "perspectiva":                     # oblíqua, de outro lado e mais baixa, com perspectiva
+                pl.camera.Azimuth(70)
+                pl.camera.Elevation(-15)
+                pl.camera.OrthogonalizeViewUp()
+                pl.disable_parallel_projection()
+            else:
+                pl.enable_parallel_projection()
+            self.enquadrar(pl, render=False)
+            pl.camera.zoom(1.1)
+            pl.render()
+            return
         self._camera = qual
         {"iso": pl.view_isometric, "xy": pl.view_xy, "xz": pl.view_xz, "yz": pl.view_yz}[qual]()
         if qual != "iso":
@@ -1686,20 +1699,25 @@ class Janela(QMainWindow):
             self.esb.desenhar(pl)
         except Exception as e:  # noqa: BLE001 — esboço é só visual
             self.log(f"(esboço não desenhado: {e})")
-        if getattr(self, "canto", None) is not None:
+        limpa = pl is not self.vista and getattr(self, "_limpa_fig", False)   # imagem do PowerPoint: só o modelo
+        if getattr(self, "canto", None) is not None and not limpa:
             self.canto.desenhar(pl)                       # ✓ ✗ do SOLIDWORKS, na própria vista (sem caixa)
-        if getattr(self, "hud", None) is not None:
+        if getattr(self, "hud", None) is not None and not limpa:
             self.hud.desenhar(pl)
         if self.esb.ativo or self.esb.escolhendo or self.esb.membro:
             cab = ""                                      # no esboço o SW não escreve nada no alto da vista
         if pl is self.vista:
             self._cab_atual = cab
-        elif getattr(self, "_titulo_fig", None) is not None:  # imagem gerada: título editado pelo usuário
+        else:
+            self._cab_fig = cab                           # imagem gerada: o texto vai para o slide, à parte
+        if pl is not self.vista and getattr(self, "_titulo_fig", None) is not None:  # imagem gerada: título editado pelo usuário
             cab = self._titulo_fig
         self._cabecalho(pl, cab)
-        pl.add_axes(color=self._cores()["texto"])
-        pl.add_text(self.nome_vista(), font_size=max(8, self._fonte() - 3), color=self._cores()["texto"], position=(6, 4),
-                    name="nome_vista")                    # como o "*Isometric" do SOLIDWORKS, embaixo à esquerda
+        if not limpa:
+            pl.add_axes(color=self._cores()["texto"])
+        if not limpa:
+            pl.add_text(self.nome_vista(), font_size=max(8, self._fonte() - 3), color=self._cores()["texto"],
+                        position=(6, 4), name="nome_vista")                    # como o "*Isometric" do SOLIDWORKS, embaixo à esquerda
         if resetar_camera or self._sem_camera:
             self.camera(self._camera, pl)
             self._sem_camera = False
@@ -2126,6 +2144,12 @@ class Janela(QMainWindow):
         pos = self._pos_legenda()
         x, y, w, h = pos if pos else (1 - larg - 0.12, 0.5 - alt / 2, larg + 0.06, alt)
         tit_leg = nome + "\n(" + un + ")" if un else nome
+        self._legenda_dados = {"titulo": tit_leg, "lo": float(lo), "hi": float(hi), "mapa": est.mapa,
+                               "n_cores": int(est.n_cores), "notas": {float(k): v for k, v in notas.items()},
+                               "minmax": (float(minmax[0]), float(minmax[1])), "acima": est.modo == "fator",
+                               "maxmin_txt": "Máx.: " + og.texto(minmax[1]) + "\nMín.: " + og.texto(minmax[0])}
+        if pl is not self.vista and getattr(self, "_limpa_fig", False):
+            return
         if pl is self.vista:
             self._titulo_legenda_atual = tit_leg
         elif getattr(self, "_titulo_legenda_fig", None) is not None:   # imagem gerada: título da legenda editado
@@ -3476,9 +3500,11 @@ class Janela(QMainWindow):
             return {}
 
     def imagem_analise(self, arq, combo: str, vista: str, tamanho=(1600, 1000), camera: str | None = None,
-                       marcar: dict | None = None) -> str:
+                       marcar: dict | None = None, limpa: bool = False) -> str:
         """PNG da vista 3D (tema claro) mostrando `vista` da combinação `combo`, sem mexer na tela. camera = "iso" |
-        "xy" | "xz" | "yz" (None = a da tela); marcar = {"rotulos"|"apoios"|"perfis"|"valores": bool} só nesta imagem."""
+        "xy" | "xz" | "yz" | "isometrica" | "perspectiva" (None = a da tela); marcar = {"rotulos"|"apoios"|"perfis"|
+        "valores": bool} só nesta imagem. limpa = sem cabeçalho, sem legenda e sem nome da vista: o texto do cabeçalho
+        e os dados da legenda ficam em self.ultima_imagem (o PowerPoint os põe como texto e formas editáveis)."""
         antes = (self.cb_combo.currentText(), self.cb_vista.currentText())
         cks = {k: getattr(self, f"ck_{k}") for k in (marcar or {})}
         ck_antes = {k: ck.isChecked() for k, ck in cks.items()}
@@ -3492,6 +3518,10 @@ class Janela(QMainWindow):
         off.set_background("white")
         self._tema_render = "claro"
         cam_antes = self._camera
+        self._limpa_fig = limpa
+        self._titulo_fig = "" if limpa else None
+        self._legenda_dados = None
+        self._cab_fig = ""
         try:
             self.desenhar(pl=off)
             if camera:
@@ -3499,9 +3529,12 @@ class Janela(QMainWindow):
             else:
                 self._mesma_camera(off)
             off.screenshot(str(arq))
+            self.ultima_imagem = {"arquivo": str(arq), "cab": self._cab_fig, "legenda": self._legenda_dados}
         finally:
             self._camera = cam_antes
             self._tema_render = None
+            self._limpa_fig = False
+            self._titulo_fig = None
             off.close()
             for cb, t in zip((self.cb_combo, self.cb_vista), antes):
                 cb.setCurrentText(t)
@@ -3510,6 +3543,26 @@ class Janela(QMainWindow):
                 ck.setChecked(ck_antes[k])
                 ck.blockSignals(False)
         return str(arq)
+
+    def imagens_pptx(self, pasta, combos: list[str], vistas: list[str]) -> list[dict]:
+        """Imagens do PowerPoint: cada resultado de cada combinação de 4 ângulos (superior, frontal, perspectiva,
+        isométrica), sem cabeçalho nem legenda na imagem — o texto e a escala de cores vão como peças editáveis."""
+        from nucleo.pptx_analises import ANGULOS, TAMANHO_IMAGEM, aparar_margens
+        pasta = Path(pasta)
+        pasta.mkdir(parents=True, exist_ok=True)
+        out = []
+        for c in combos:
+            for v in vistas:
+                vis, info = [], {}
+                for cam, nome in ANGULOS:
+                    arq = pasta / f"{self.proj._seguro(c)} - {self.proj._seguro(v)} - {nome}.png"
+                    self.imagem_analise(arq, c, v, TAMANHO_IMAGEM, cam, limpa=True)
+                    aparar_margens(arq)
+                    vis.append((nome, str(arq)))
+                    info = self.ultima_imagem
+                out.append({"titulo": f"{c} — {v}", "cab": info.get("cab", ""), "vistas": vis,
+                            "legenda": info.get("legenda")})
+        return out
 
     def imagens_memoria(self, pasta, combos: list[str], vistas: list[str]) -> dict:
         """Figuras da memória de cálculo (nucleo/memoria_mc): modelo em 3 vistas, apoios, numeração, cargas de cada
@@ -3558,12 +3611,7 @@ class Janela(QMainWindow):
                 pasta.mkdir(parents=True, exist_ok=True)
                 if "word" in saidas:
                     figuras = self.imagens_memoria(pasta, combos, vistas)
-                    imagens = [(figuras[f"{v}:{c}"], f"{c} — {v}") for c in combos for v in vistas]
-                else:
-                    for c in combos:
-                        for v in vistas:
-                            arq = pasta / f"{self.proj._seguro(c)} - {self.proj._seguro(v)}.png"
-                            imagens.append((self.imagem_analise(arq, c, v), f"{c} — {v}"))
+            analises = self.imagens_pptx(pasta, combos, vistas) if "pptx" in saidas else []
             feitos = {}
             if "word" in saidas:
                 feitos["word"] = memoria_mc.gerar(self.proj, saidas["word"], res, figuras,
@@ -3572,7 +3620,7 @@ class Janela(QMainWindow):
                 feitos["smath"] = R.gerar_smath(self.proj, saidas["smath"], res)
             if "pptx" in saidas:
                 feitos["pptx"] = R.gerar_pptx(self.proj, saidas["pptx"], res, imagens,
-                                              aisc=getattr(self, "aisc", None) or None)
+                                              aisc=getattr(self, "aisc", None) or None, analises=analises)
         finally:
             QApplication.restoreOverrideCursor()
         for k, a in feitos.items():

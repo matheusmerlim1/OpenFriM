@@ -160,3 +160,60 @@ def test_powerpoint_com_passo_a_passo(j, tmp_path, norma):
     assert sub > 20 and ".y" not in t                                     # Fy com y subscrito, não "F.y"
     secoes = {r["secao"] for r in j.aisc.values()}
     assert len({titulos[k].split(" — ")[1] for k in passo}) == len(secoes)   # uma barra por seção
+
+
+def test_powerpoint_analises_de_varios_angulos_em_pecas_editaveis(j, tmp_path, monkeypatch):
+    """Pedido (09/dez): no PowerPoint, cada análise com imagens de vários ângulos (superior, frontal, perspectiva,
+    isométrica) e as peças separadas — título, texto do resultado, cada imagem e a escala de cores — para editar."""
+    import hashlib
+
+    import pptx
+    import pyvista as pv
+    m, combos = portico(j, "NBR 8800:2008")
+    barras_de_cor, cabecalhos = [], []
+    orig_bar, orig_cab = pv.Plotter.add_scalar_bar, j._cabecalho
+    monkeypatch.setattr(pv.Plotter, "add_scalar_bar", lambda *a, **k: (barras_de_cor.append(1), orig_bar(*a, **k))[1])
+    monkeypatch.setattr(j, "_cabecalho", lambda pl, cab: (cabecalhos.append(cab), orig_cab(pl, cab))[1])
+    huds, orig_hud = [], j.hud.desenhar                                  # barra de vista (lupa, cubos) fora da imagem
+    monkeypatch.setattr(j.hud, "desenhar", lambda pl: (huds.append(pl is not j.vista) if pl is not j.vista else None,
+                                                       orig_hud(pl))[1])
+    vistas = ["Deformada", "Tensão de von Mises"]
+    feitos = j.gerar_relatorio({"pptx": tmp_path / "r.pptx"}, combos[:1], vistas, {"verificar": False})
+    assert not barras_de_cor and set(cabecalhos) == {""}                 # nada "queimado" nas imagens
+    assert not huds
+    ap = pptx.Presentation(str(feitos["pptx"]))
+    sl = [s for s in ap.slides if s.shapes.title.text in {f"{combos[0]} — {v}" for v in vistas}]
+    assert len(sl) == 2
+    for s in sl:
+        nomes = [sh.name for sh in s.shapes]
+        fotos = [sh for sh in s.shapes if sh.shape_type == 13]
+        assert [f.name for f in fotos] == [f"Imagem — {n}" for n in ("Superior", "Frontal", "Perspectiva", "Isométrica")]
+        assert len({hashlib.md5(f.image.blob).hexdigest() for f in fotos}) == 4      # ângulos diferentes
+        assert all(f"Legenda da imagem — {n}" in nomes for n in ("Superior", "Frontal", "Perspectiva", "Isométrica"))
+        assert "Resultado (texto)" in nomes
+        tt = s.shapes.title                                               # título visível, na largura do slide
+        assert tt.width > ap.slide_width * 0.8 and tt.text_frame.text
+        txt = next(sh for sh in s.shapes if sh.name == "Resultado (texto)").text_frame.text
+        assert combos[0] in txt
+        g = next(sh for sh in s.shapes if sh.name == "Legenda (escala de cores)")
+        internos = [x.name for x in g.shapes]
+        assert sum(n.startswith("Legenda — faixa") for n in internos) >= 8 and "Legenda — máx./mín." in internos
+        assert any(n.startswith("Legenda — valor") for n in internos)
+        for sh in s.shapes:                                               # tudo dentro do slide
+            assert sh.left >= 0 and sh.left + sh.width <= ap.slide_width and sh.top + sh.height <= ap.slide_height
+    assert not j._limpa_fig and j._titulo_fig is None                    # a tela volta ao normal
+
+
+def test_aparar_margens(tmp_path):
+    from PIL import Image, ImageDraw
+
+    from nucleo.pptx_analises import aparar_margens
+    arq = tmp_path / "a.png"
+    im = Image.new("RGB", (400, 300), "white")
+    ImageDraw.Draw(im).rectangle((100, 120, 199, 159), fill="red")
+    im.save(arq)
+    w, h = aparar_margens(arq, folga=0.0)
+    assert (w, h) == (108, 48)                       # 100×40 do desenho + 4 px de cada lado
+    branco = tmp_path / "b.png"
+    Image.new("RGB", (50, 40), "white").save(branco)
+    assert aparar_margens(branco) == (50, 40)         # sem desenho: não corta
