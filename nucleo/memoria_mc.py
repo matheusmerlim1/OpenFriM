@@ -224,6 +224,8 @@ def _n(v, casas=3):
     """Número para a equação (ponto decimal; o conversor troca por vírgula)."""
     if v is None or not math.isfinite(v):
         return "0"
+    if v and abs(v) < 10 ** (3 - casas):              # valor pequeno: pelo menos 4 algarismos significativos
+        casas = min(8, 3 - math.floor(math.log10(abs(v))))
     s = f"{v:.{casas}f}"
     if "." in s:
         s = s.rstrip("0").rstrip(".")
@@ -339,6 +341,7 @@ def _detalhe_asd(doc, sec, E, Fy, L, r, d):
         doc.par("Combinação com carga ambiental: tensões admissíveis × 4/3 (A5.2 / API 6.1.2):")
         doc.eq(f"F.a = 4/3*{_n(Fa, 1)} = {_n(d['Fa'], 1)}'MPa")
         doc.eq(f"F.bx = 4/3*{_n(d['Fbx'] / k, 1)} = {_n(d['Fbx'], 1)}'MPa")
+        doc.eq(f"F.by = 4/3*{_n(d['Fby'] / k, 1)} = {_n(d['Fby'], 1)}'MPa")
     fa, fbx, fby = abs(d["fa"]), d["fbx"], d["fby"]
     doc.par("Tensões atuantes:")
     doc.eq(f"f.a = P/A = {_n(fa * sec.A / 1e3, 2)}*1000/{_n(sec.A, 1)} = {_n(fa, 2)}'MPa",
@@ -347,22 +350,32 @@ def _detalhe_asd(doc, sec, E, Fy, L, r, d):
     doc.eq(f"f.by = M.2/S.y = {_n(fby * sec.Sy / 1e6, 3)}*10^6/{_n(sec.Sy, 0)} = {_n(fby, 2)}'MPa")
     Fa_, Fbx_, Fby_, cm = d["Fa"], d["Fbx"], d["Fby"], d.get("Cm", 0.85)
     eqn = r["eq"]
+    kk = "*4/3" if k > 1 else ""          # o símbolo vem antes: o SMath refaz a razão com os valores da folha
     if eqn == "H1-1":
         Fex = 12 * math.pi ** 2 * E / (23 * (L / sec.rx) ** 2) * k
         Fey = 12 * math.pi ** 2 * E / (23 * (L / sec.ry) ** 2) * k
-        doc.eq(f"F.ex' = 12*pi^2*E/(23*(L/r.x)^2) = {_n(Fex, 1)}'MPa")
-        doc.eq(f"F.ey' = 12*pi^2*E/(23*(L/r.y)^2) = {_n(Fey, 1)}'MPa")
-        doc.eq(f"{_n(fa, 2)}/{_n(Fa_, 1)} + {_n(cm, 2)}*{_n(fbx, 2)}/((1 - {_n(fa, 2)}/{_n(Fex, 1)})*{_n(Fbx_, 1)}) + "
+        doc.eq(f"F.ex' = 12*pi^2*E/(23*(L/r.x)^2){kk} = {_n(Fex, 1)}'MPa")
+        doc.eq(f"F.ey' = 12*pi^2*E/(23*(L/r.y)^2){kk} = {_n(Fey, 1)}'MPa")
+        doc.eq(f"C.m = {_n(cm, 2)}", "  (H1)")
+        if fa >= min(Fex, Fey):
+            doc.par(f"fa = {br(fa, 2)} MPa ≥ F'e = {br(min(Fex, Fey), 1)} MPa: a amplificação 1/(1 − fa/F'e) não existe "
+                    "(barra instável) → razão = 9,99 (convenção do programa: NÃO atende).", negrito=True)
+            return
+        doc.eq(f"f.a/F.a + C.m*f.bx/((1 - f.a/F.ex')*F.bx) + C.m*f.by/((1 - f.a/F.ey')*F.by) = "
+               f"{_n(fa, 2)}/{_n(Fa_, 1)} + {_n(cm, 2)}*{_n(fbx, 2)}/((1 - {_n(fa, 2)}/{_n(Fex, 1)})*{_n(Fbx_, 1)}) + "
                f"{_n(cm, 2)}*{_n(fby, 2)}/((1 - {_n(fa, 2)}/{_n(Fey, 1)})*{_n(Fby_, 1)}) = {_n(r['razao'], 3)}",
                "  (H1-1)")
     elif eqn == "H1-2":
-        doc.eq(f"{_n(fa, 2)}/(0.60*{_n(Fy * k, 1)}) + {_n(fbx, 2)}/{_n(Fbx_, 1)} + {_n(fby, 2)}/{_n(Fby_, 1)} = "
+        doc.eq(f"f.a/(0.60*F.y{kk}) + f.bx/F.bx + f.by/F.by = "
+               f"{_n(fa, 2)}/(0.60*{_n(Fy * k, 1)}) + {_n(fbx, 2)}/{_n(Fbx_, 1)} + {_n(fby, 2)}/{_n(Fby_, 1)} = "
                f"{_n(r['razao'], 3)}", "  (H1-2)")
     elif eqn in ("H1-3", "6.22"):
-        doc.eq(f"{_n(fa, 2)}/{_n(Fa_, 1)} + {_n(fbx, 2)}/{_n(Fbx_, 1)} + {_n(fby, 2)}/{_n(Fby_, 1)} = "
+        doc.eq(f"f.a/F.a + f.bx/F.bx + f.by/F.by = "
+               f"{_n(fa, 2)}/{_n(Fa_, 1)} + {_n(fbx, 2)}/{_n(Fbx_, 1)} + {_n(fby, 2)}/{_n(Fby_, 1)} = "
                f"{_n(r['razao'], 3)}", f"  ({eqn}: fa/Fa ≤ 0,15)")
     else:
-        doc.eq(f"{_n(fa, 2)}/(0.60*{_n(Fy * k, 1)}) + {_n(fbx, 2)}/{_n(Fbx_, 1)} + {_n(fby, 2)}/{_n(Fby_, 1)} = "
+        doc.eq(f"f.a/(0.60*F.y{kk}) + f.bx/F.bx + f.by/F.by = "
+               f"{_n(fa, 2)}/(0.60*{_n(Fy * k, 1)}) + {_n(fbx, 2)}/{_n(Fbx_, 1)} + {_n(fby, 2)}/{_n(Fby_, 1)} = "
                f"{_n(r['razao'], 3)}", f"  ({eqn})")
 
 
@@ -373,7 +386,11 @@ def _detalhe_aisc360(doc, sec, E, Fy, L, r, d, norma):
     rmin = min(sec.rx, sec.ry)
     if d["Pr"] < 0 and dc:
         doc.par(f"Compressão — capítulo E (K = 1; modo {dc.get('modo', 'E3')}):")
-        doc.eq(f"F.e = pi^2*E/(L/r)^2 = pi^2*{_n(E, 0)}/({_n(L, 0)}/{_n(rmin, 2)})^2 = {_n(dc['Fe'], 1)}'MPa")
+        fe_flexao = math.pi ** 2 * E / (L / rmin) ** 2
+        if abs(fe_flexao - dc["Fe"]) <= 1e-6 * dc["Fe"]:
+            doc.eq(f"F.e = pi^2*E/(L/r)^2 = pi^2*{_n(E, 0)}/({_n(L, 0)}/{_n(rmin, 2)})^2 = {_n(dc['Fe'], 1)}'MPa")
+        else:                       # modo de torção / flexo-torção: Fe não é a fórmula de flexão (ver flambagem)
+            doc.eq(f"F.e = {_n(dc['Fe'], 1)}'MPa", f"  (modo {dc.get('modo', '')}: ver a flambagem acima)")
         if Fy / dc["Fe"] <= 2.25:
             doc.eq(f"F.cr = 0.658^(F.y/F.e)*F.y = 0.658^({_n(Fy, 1)}/{_n(dc['Fe'], 1)})*{_n(Fy, 1)} = "
                    f"{_n(dc['Fcr'], 1)}'MPa", "  (E3-2)")
@@ -384,7 +401,7 @@ def _detalhe_aisc360(doc, sec, E, Fy, L, r, d, norma):
         doc.par("Tração — D2 (escoamento da seção bruta):")
         doc.eq(f"P.n = F.y*A.g = {_n(Fy, 1)}*{_n(sec.A, 1)}/1000 = {_n(Fy * sec.A / 1e3, 1)}'kN")
     fator = "γM" if dnv else ("Ω" if "ASD" in r.get("metodo", "ASD") else "φ")
-    doc.par(f"Resistência disponível ({fator}): Pc = {br(Pc / 1e3, 1)} kN.")
+    doc.eq(f"P.c = {_n(Pc / 1e3, 2)}'kN", f"  (resistência disponível, Pn com {fator})")
     if dx:
         doc.par(f"Flexão no eixo forte — capítulo F ({dx.get('eq', '')}):")
         if "Mp" in dx:
@@ -448,32 +465,36 @@ def _detalhe_nbr(doc, sec, E, Fy, nu, L, r, d):
     doc.eq(f"M.xSd = {_n(d['Mrx'] / 1e6, 3)}'kN*'m")
     doc.eq(f"M.ySd = {_n(d['Mry'] / 1e6, 3)}'kN*'m")
     a = N / NR if NR else 0.0
+    nr = "N.cRd" if d["Pr"] < 0 and dc else "N.tRd"
     mx = abs(d["Mrx"]) / d["Mcx"] if d["Mcx"] else 0.0
     my = abs(d["Mry"]) / d["Mcy"] if d.get("Mcy") else 0.0
     if a >= 0.2:
-        doc.eq(f"N.Sd/N.Rd + 8/9*(M.xSd/M.xRd + M.ySd/M.yRd) = {_n(a, 3)} + 8/9*({_n(mx, 3)} + {_n(my, 3)}) = "
+        doc.eq(f"N.Sd/{nr} + 8/9*(M.xSd/M.xRd + M.ySd/M.yRd) = {_n(a, 3)} + 8/9*({_n(mx, 3)} + {_n(my, 3)}) = "
                f"{_n(r['razao'], 3)}", "  (5.5.1.2 a)")
     else:
-        doc.eq(f"N.Sd/(2*N.Rd) + (M.xSd/M.xRd + M.ySd/M.yRd) = {_n(a, 3)}/2 + {_n(mx, 3)} + {_n(my, 3)} = "
+        doc.eq(f"N.Sd/(2*{nr}) + (M.xSd/M.xRd + M.ySd/M.yRd) = {_n(a, 3)}/2 + {_n(mx, 3)} + {_n(my, 3)} = "
                f"{_n(r['razao'], 3)}", "  (5.5.1.2 b)")
 
 
 # ---- o documento ---------------------------------------------------------------------------------------------------
 PADRAO_DADOS = {"numero": "MC-0000", "titulo": "Memória de cálculo estrutural", "cliente": "", "projeto": "",
                 "elaborado": "", "verificado": "", "aprovado": "", "revisao": "0", "data": "",
-                "introducao": "", "documentos": "", "limite_flecha": 360.0}
+                "introducao": "", "documentos": "", "limite_flecha": 360.0, "passo": "pior"}
 
 
 def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, aisc: dict | None = None,
-          dados: dict | None = None, analise: str | None = None) -> Path:
+          dados: dict | None = None, analise: str | None = None, analises: list[dict] | None = None) -> Path:
     """res = relatorio_analise.resumos(...); figuras = {chave: arquivo.png} (ver interface: imagens_memoria);
-    aisc = resultado de Projeto.verificar_aisc (opcional); dados = capa e parâmetros (PADRAO_DADOS)."""
+    aisc = resultado de Projeto.verificar_aisc (opcional); dados = capa e parâmetros (PADRAO_DADOS);
+    analises = imagens de cada resultado em 4 ângulos (interface: imagens_pptx) — Apêndice B com as fotos de cada
+    análise, a linha do resultado e a escala de cores."""
     from docx.enum.text import WD_ALIGN_PARAGRAPH
     from docx.shared import Pt
     from .conversor_sap import expandir
     from .normas import NORMAS, metodo_do_modelo, norma_do_modelo
     dados = {**PADRAO_DADOS, **(dados or {})}
     figuras = figuras or {}
+    fotos = analises or []          # "analises" é reusado abaixo (nomes das análises rodadas)
     m = proj.sap
     data = dados["data"] or _dt.date.today().strftime("%d/%m/%Y")
     doc = _Doc(dados["titulo"], dados["numero"])
@@ -762,13 +783,12 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
         doc.tabela("Razões de utilização por barra (ordem decrescente)", ["Barra", "Seção", "L (mm)", "Razão",
                                                                           "Equação", "Comb.", "Estação", "Situação"],
                    lin, fonte=7)
-        doc.titulo("10.7. Verificação desenvolvida da barra mais solicitada de cada seção", 2)
-        for sec_nome in usadas:
-            cand = [(f, r_) for f, r_ in aisc.items() if r_["secao"] == sec_nome]
-            if not cand:
-                continue
-            f, r_ = max(cand, key=lambda kv: kv[1]["razao"])
-            doc.titulo(f"{sec_nome}", 3)
+        from .passo_a_passo import barras_do_passo, titulo_barra
+        todos = dados.get("passo") == "todos"
+        doc.titulo("10.7. Verificação desenvolvida de cada elemento" if todos else
+                   "10.7. Verificação desenvolvida da barra mais solicitada de cada seção (pior caso)", 2)
+        for f, r_ in barras_do_passo(aisc, "todos" if todos else "pior"):
+            doc.titulo(titulo_barra(f, r_), 3)
             try:                                      # ficha como a do SAP + flambagem + interação, passo a passo
                 from .passo_a_passo import barra_completa
                 barra_completa(doc, proj, f, r_)
@@ -799,7 +819,9 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
     doc.tabela("Barras do modelo", ["Barra", "Nó I", "Nó J", "Seção", "L (mm)"],
                [[f, b["i"], b["j"], b["secao"], br(comprimento(m, f), 0)] for f, b in sorted(m.barras.items())], fonte=7)
     doc.titulo("APÊNDICE B – RESULTADOS POR COMBINAÇÃO")
-    for c in combos:
+    for a in fotos:
+        imagens_analise(doc, a)
+    for c in ([] if fotos else combos):
         tem = [k for k in figuras if k.endswith(f":{c}")]
         if not tem:
             continue
@@ -810,3 +832,59 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
     saida.parent.mkdir(parents=True, exist_ok=True)
     d.save(str(saida))
     return saida
+
+
+def imagens_analise(doc: _Doc, a: dict):
+    """Uma análise (combinação × resultado): título, linha do resultado, as 4 vistas em 2×2 com o nome de cada ângulo
+    e a escala de cores ao lado (a mesma do PowerPoint)."""
+    from docx.enum.table import WD_TABLE_ALIGNMENT
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.shared import Cm, Pt
+    from .pptx_analises import legenda_da_analise
+    vistas = [(n, arq) for n, arq in a.get("vistas", []) if arq and Path(arq).exists()]
+    if not vistas:
+        return
+    doc.titulo(a["titulo"], 2)
+    if a.get("cab"):
+        doc.par(a["cab"])
+    for p in doc.d.paragraphs[-2:]:                 # título e texto ficam na página das imagens
+        p.paragraph_format.keep_with_next = True
+    leg = legenda_da_analise(a)
+    linhas = (len(vistas[:4]) + 1) // 2
+    t = doc.d.add_table(rows=linhas, cols=3 if leg else 2)
+    t.alignment = WD_TABLE_ALIGNMENT.CENTER
+    for k, (nome, arq) in enumerate(vistas[:4]):
+        c = t.cell(k // 2, k % 2)
+        c.width = Cm(7.0)
+        p = c.paragraphs[0]
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p.add_run().add_picture(str(arq), width=Cm(6.8))
+        q = c.add_paragraph()
+        q.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        r = q.add_run(nome)
+        r.italic = True
+        r.font.size = Pt(8)
+    if leg:
+        c = t.cell(0, 2)
+        if linhas > 1:
+            c = c.merge(t.cell(linhas - 1, 2))
+        c.width = Cm(2.8)
+        p = c.paragraphs[0]
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p.add_run().add_picture(leg, width=Cm(2.6))
+    _tabela_inteira(t)
+    doc.legenda("Figura", f"{a['titulo']} — vistas superior, frontal, em perspectiva e isométrica")
+
+
+def _tabela_inteira(t):
+    """A tabela não se divide entre páginas (a escala de cores, célula mesclada, era cortada na quebra)."""
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    for row in t.rows:
+        trPr = row._tr.get_or_add_trPr()
+        if trPr.find(qn("w:cantSplit")) is None:
+            trPr.append(OxmlElement("w:cantSplit"))
+    for c in t._cells:
+        for p in c.paragraphs:
+            p.paragraph_format.keep_with_next = True
+            p.paragraph_format.keep_together = True

@@ -16,8 +16,9 @@ from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QCheckBox, QComb
                                QPushButton, QRadioButton, QStyle, QToolButton, QTreeWidget, QTreeWidgetItem,
                                QVBoxLayout, QWidget)
 
+from nucleo import cargas_norma as CN
 from nucleo import modelador as M
-from nucleo.conversor_sap import CargaBarra, Padrao
+from nucleo.conversor_sap import DIRECOES, CargaBarra, Padrao
 
 CORES_PADRAO = ["#d81b60", "#1e88e5", "#43a047", "#fb8c00", "#8e24aa", "#00897b", "#f4511e", "#3949ab", "#7cb342",
                 "#6d4c41", "#00acc1", "#5e35b1"]
@@ -427,6 +428,37 @@ class PainelPM(QWidget):
         pl.addRow("Padrão", self.cb_padrao)
         v.addWidget(self.g_pad)
 
+        # carga segundo a norma (distribuída/pontual na barra; força fixa no nó)
+        self.g_norma = QGroupBox("Carga segundo a norma")
+        self.g_norma.setCheckable(True)
+        self.g_norma.setChecked(False)
+        self.g_norma.setToolTip("Marque para aplicar uma carga prescrita por norma (com a explicação de qual carga é)")
+        nf = QFormLayout(self.g_norma)
+        self.cb_cn_norma = QComboBox()
+        self.cb_cn_carga = QComboBox()
+        self.cb_cn_dir = QComboBox()
+        self.cb_cn_dir.addItems(DIRECOES_TELA)
+        nf.addRow("Norma", self.cb_cn_norma)
+        nf.addRow("Carga", self.cb_cn_carga)
+        self.lb_cn_expl = QLabel()
+        self.lb_cn_expl.setWordWrap(True)
+        self.lb_cn_expl.setStyleSheet("color: #37474f;")
+        nf.addRow(self.lb_cn_expl)
+        self.w_cn_par = QWidget()
+        self.f_cn_par = QFormLayout(self.w_cn_par)
+        self.f_cn_par.setContentsMargins(0, 0, 0, 0)
+        nf.addRow(self.w_cn_par)
+        nf.addRow("Direção", self.cb_cn_dir)
+        self.lb_cn_memo = QLabel()
+        self.lb_cn_memo.setWordWrap(True)
+        self.lb_cn_memo.setStyleSheet("color: #1b5e20; font-weight: 600;")
+        nf.addRow(self.lb_cn_memo)
+        self.w_cn_par_ws: dict = {}
+        self.cb_cn_norma.currentTextChanged.connect(lambda *_: self._cn_norma())
+        self.cb_cn_carga.currentIndexChanged.connect(lambda *_: self._cn_carga())
+        self.g_norma.toggled.connect(self._cn_ligou)
+        v.addWidget(self.g_norma)
+
         # nodal
         self.g_nod = QGroupBox("Força e momento (eixos globais)")
         nl = QFormLayout(self.g_nod)
@@ -495,6 +527,9 @@ class PainelPM(QWidget):
         self.g_pad.setVisible(modo not in ("fixacao", "link"))
         self.g_nod.setVisible(modo == "nodal")
         self.g_dist.setVisible(modo == "dist")
+        self.g_norma.setVisible(modo in ("dist", "nodal") and not editando)
+        self.g_norma.setChecked(False)
+        self._cn_preencher()
         self.g_rep.setVisible(modo not in ("fixacao", "link") and not editando)
         self.rb_pares.setEnabled(not editando)
         self.rb_primeiro.setEnabled(not editando)
@@ -559,6 +594,82 @@ class PainelPM(QWidget):
         self.definir_selecao(sel)
         self._habilitar()
 
+    # ---- carga segundo a norma ---------------------------------------------------------------------------------
+    def cargas_norma_disponiveis(self) -> list:
+        """Barras: todas; nós: só as que são uma força fixa (não dependem do vão)."""
+        if self.modo == "nodal":
+            return [c for c in CN.CARGAS if CN.pontual_fixa(c) is not None]
+        return list(CN.CARGAS)
+
+    def _cn_preencher(self):
+        disp = self.cargas_norma_disponiveis()
+        self.cb_cn_norma.blockSignals(True)
+        self.cb_cn_norma.clear()
+        self.cb_cn_norma.addItems(list(dict.fromkeys(c.norma for c in disp)))
+        self.cb_cn_norma.blockSignals(False)
+        self._cn_norma()
+
+    def _cn_norma(self):
+        n = self.cb_cn_norma.currentText()
+        self.cb_cn_carga.blockSignals(True)
+        self.cb_cn_carga.clear()
+        for c in self.cargas_norma_disponiveis():
+            if c.norma == n:
+                self.cb_cn_carga.addItem(f"{c.item} — {c.titulo}", c.id)
+        self.cb_cn_carga.blockSignals(False)
+        self._cn_carga()
+
+    def carga_norma(self):
+        cid = self.cb_cn_carga.currentData()
+        return CN.POR_ID.get(cid) if cid else None
+
+    def _cn_carga(self):
+        c = self.carga_norma()
+        while self.f_cn_par.rowCount():
+            self.f_cn_par.removeRow(0)
+        self.w_cn_par_ws = {}
+        if c is None:
+            self.lb_cn_expl.setText("")
+            self.lb_cn_memo.setText("")
+            return
+        self.lb_cn_expl.setText(f"<b>{c.norma}, {c.item}</b> — {c.explicacao}")
+        for par in c.parametros:
+            if par.chave == "posicao" and self.modo == "nodal":
+                continue
+            if par.opcoes:
+                w = QComboBox()
+                for rot, val in par.opcoes.items():
+                    w.addItem(rot, val)
+                w.currentIndexChanged.connect(lambda *_: self._cn_memo())
+            else:
+                w = _spin(par.unidade, 0, 1e6, 3)
+                w.setValue(par.padrao)
+                w.valueChanged.connect(lambda *_: self._cn_memo())
+            self.f_cn_par.addRow(par.rotulo, w)
+            self.w_cn_par_ws[par.chave] = w
+        self.cb_cn_dir.setCurrentText(next(t for t, d in DIRECOES_TELA.items() if d == c.direcao))
+        self._cn_memo()
+
+    def parametros_norma(self) -> dict:
+        return {k: (w.currentData() if isinstance(w, QComboBox) else w.value()) for k, w in self.w_cn_par_ws.items()}
+
+    def _cn_memo(self):
+        c = self.carga_norma()
+        if c is None:
+            return
+        barras = [e for e in self.sel if not isinstance(e, tuple)] if self.modo == "dist" else []
+        L = self._comprimento(barras[0]) if barras and self.m is not None and barras[0] in self.m.barras else 1000.0
+        _, _, memo = CN.calcular(c, L, self.parametros_norma())
+        ref = f"barra {barras[0]}, L = {L / 1e3:.2f} m".replace(".", ",") if barras else "vão de exemplo 1 m"
+        self.lb_cn_memo.setText(f"{memo}  ({ref})")
+
+    def _cn_ligou(self, on: bool):
+        self.g_dist.setEnabled(not on)
+        self.g_nod.setEnabled(not on)
+        self.g_rep.setEnabled(not on)
+        if on:
+            self._cn_memo()
+
     def _comprimento(self, f) -> float:
         b = self.m.barras[f]
         return float(np.linalg.norm(self.m.juntas[b["j"]] - self.m.juntas[b["i"]]))
@@ -577,6 +688,8 @@ class PainelPM(QWidget):
                 b = self.m.barras[e]
                 txt = f"Barra {e}  {b['secao']}, L = {self._comprimento(e):.0f} mm"
             QListWidgetItem(txt, self.lista)
+        if getattr(self, "g_norma", None) is not None and self.g_norma.isChecked():
+            self._cn_memo()
         self.selecao_mudou.emit()
 
     def nos_selecionados(self) -> list:
@@ -702,6 +815,20 @@ class PainelPM(QWidget):
                 for t in velha.trechos[1:]:             # os outros trechos da mesma carga ficam como estavam
                     m.padroes[pe].barras.append(CargaBarra(velha.barra, velha.direcao, [t]))
         n = len(self.sel)
+        if self.g_norma.isChecked() and not self.editando:
+            c = self.carga_norma()
+            if c is None:
+                raise ValueError("Escolha a carga da norma.")
+            d = DIRECOES_TELA[self.cb_cn_dir.currentText()]
+            if self.modo == "nodal":
+                P = CN.pontual_fixa(c) * 1e3
+                F = np.r_[np.asarray(DIRECOES[d], float) * P, np.zeros(3)]
+                for j in self.sel:
+                    M.carga_nodal(m, p, j, F)
+                return (f"{p}: {c.norma} {c.item} — {c.titulo}: {P / 1e3:.3f} kN ({self.cb_cn_dir.currentText()}) "
+                        f"em {n} nó(s)").replace(".", ",")
+            memos = CN.aplicar(m, p, list(self.sel), c, self.parametros_norma(), d)
+            return f"{p}: {c.norma} {c.item} — {c.titulo} ({self.cb_cn_dir.currentText()}). " + "; ".join(memos)
         if self.modo == "nodal":
             div = n if self.rb_total.isChecked() and not self.editando else 1
             F = np.r_[[s.value() * 1e3 / div for s in self.sp_F], [s.value() * 1e6 / div for s in self.sp_M]]

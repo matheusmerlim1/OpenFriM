@@ -116,3 +116,48 @@ def slide_analise(ap, titulo: str, cab: str, vistas: list[tuple[str, str]], leg:
     if leg:
         legenda(s, leg, Inches(10.95), Inches(1.5), Inches(4.3))
     return s
+
+
+def legenda_png(leg: dict, arq, altura_px: int = 520) -> str:
+    """A mesma escala de cores (faixas, valores das marcas, '> 1', máx./mín.) como imagem PNG — para o Word e o
+    SMath, onde não há formas editáveis como no PowerPoint."""
+    import matplotlib
+    matplotlib.use("Agg")
+    from matplotlib import pyplot as plt
+    from matplotlib.patches import Rectangle
+    n = min(int(leg.get("n_cores") or 0) or 16, 24)
+    cores = _cores(leg["mapa"], n)
+    lo, hi = leg["lo"], leg["hi"]
+    dpi = 100
+    fig = plt.figure(figsize=(2.6, altura_px / dpi), dpi=dpi)
+    ax = fig.add_axes((0, 0, 1, 1))
+    ax.set_xlim(0, 2.6)
+    ax.set_ylim(0, altura_px / dpi)
+    ax.axis("off")
+    H = altura_px / dpi
+    ax.text(0.1, H - 0.08, leg["titulo"], va="top", ha="left", fontsize=10, fontweight="bold")
+    topo, base = H - 0.85, 0.75
+    hf = (topo - base) / n
+    if leg.get("acima"):
+        ax.add_patch(Rectangle((0.1, topo + 0.08), 0.35, 0.2, color=(1, 0, 1)))
+        ax.text(0.55, topo + 0.18, "> 1", va="center", fontsize=9)
+    for k in range(n):
+        ax.add_patch(Rectangle((0.1, base + k * hf), 0.35, hf, color=tuple(c / 255 for c in cores[k])))
+    for v, txt in sorted(leg.get("notas", {}).items()):
+        if lo - 1e-9 <= v <= hi + 1e-9:
+            ax.text(0.55, base + (v - lo) / ((hi - lo) or 1) * (topo - base), txt, va="center", fontsize=9)
+    ax.text(0.1, base - 0.1, leg.get("maxmin_txt", ""), va="top", fontsize=9)
+    fig.savefig(str(arq), dpi=dpi, facecolor="white")
+    plt.close(fig)
+    return str(arq)
+
+
+def legenda_da_analise(a: dict) -> str | None:
+    """PNG da escala de cores de uma análise ({"titulo", "vistas", "legenda"}), ao lado das imagens dela."""
+    import re
+    from pathlib import Path
+    if not a.get("legenda") or not a.get("vistas"):
+        return None
+    pasta = Path(a["vistas"][0][1]).parent
+    nome = re.sub(r'[\/:*?"<>|]+', " ", a["titulo"]).strip()
+    return legenda_png(a["legenda"], pasta / f"{nome} - escala de cores.png")

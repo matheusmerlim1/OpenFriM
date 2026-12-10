@@ -91,3 +91,70 @@ def test_dialogo_relatorio_valida(j, tmp_path):
     d.ck["smath"].setChecked(False)
     d._ok()
     assert "formato" in d.lb_erro.text() and d.result() == 0
+
+
+def test_word_e_smath_tem_as_fotos_das_analises(j, tmp_path):
+    """Pedido (09/dez): "tanto o smath quanto o word tem que conter fotos das analises" — as mesmas 4 vistas de cada
+    resultado do PowerPoint (superior, frontal, perspectiva, isométrica) e a escala de cores, nos dois."""
+    import docx
+    saidas = {"word": tmp_path / "x.docx", "smath": tmp_path / "x.sm"}
+    feitos = j.gerar_relatorio(saidas, ["C1"], ["Esforço M3", "Tensão de von Mises"])
+    d = docx.Document(str(feitos["word"]))
+    texto = "\n".join(p.text for p in d.paragraphs)
+    assert "C1 — Esforço M3 — vistas superior, frontal, em perspectiva e isométrica" in texto
+    tabelas_fotos = [t for t in d.tables if t.cell(0, 0)._tc.xml.count("<pic:pic") == 1 and len(t.columns) == 3]
+    assert len(tabelas_fotos) == 2                                    # uma por análise: 2×2 + escala de cores
+    cel = "".join(c.text for c in tabelas_fotos[0]._cells)
+    assert all(n in cel for n in ("Superior", "Frontal", "Perspectiva", "Isométrica"))
+    assert tabelas_fotos[0]._tbl.xml.count("<pic:pic") == 5          # 4 vistas + escala
+    assert tabelas_fotos[0]._tbl.xml.count("<w:cantSplit") == 2      # não se divide entre páginas (escala cortada)
+    assert os.path.exists(tmp_path / "imagens" / "C1 — Esforço M3 - escala de cores.png")
+    xml = feitos["smath"].read_text(encoding="utf-8-sig")
+    raiz = ET.fromstring(xml.encode("utf-8"))
+    ns = "{http://smath.info/schemas/worksheet/1.0}"
+    fotos = list(raiz.iter(ns + "picture"))
+    assert len(fotos) == 2 * 5 and all(f.find(ns + "raw").get("format") == "png" for f in fotos)
+    assert 'guid="06b5df04-393e-4be7-9107-305196fcb861"' in xml        # plugin de figura nas dependências
+    assert "Imagens das análises" in xml and "Isométrica" in xml
+    import base64
+    import io
+    from PIL import Image
+    im = Image.open(io.BytesIO(base64.b64decode(fotos[0].find(ns + "raw").text)))
+    assert im.width <= 375                                             # 2 por linha na largura da página
+    lefts = [int(r.get("left")) for r in raiz.iter(ns + "region") if r.find(ns + "picture") is not None]
+    assert max(lefts) + 130 <= 750                                     # escala de cores ao lado, dentro da página
+    tops = sorted(int(r.get("top")) for r in raiz.iter(ns + "region") if r.find(ns + "picture") is not None)
+    assert len(set(tops)) < len(tops)                                  # lado a lado (mesma altura)
+
+
+def test_relatorio_smath_leva_o_passo_a_passo(j, tmp_path):
+    """O SMath também recebe o passo a passo da verificação (contas vivas, nucleo/smath_passo)."""
+    j.aisc = {}
+    feitos = j.gerar_relatorio({"smath": tmp_path / "x.sm"}, ["C1"], [], {"verificar": True})
+    texto = feitos["smath"].read_text(encoding="utf-8-sig")
+    assert "Verificação pela norma — passo a passo" in texto and "Dados da barra" in texto
+
+
+def test_passo_a_passo_pior_caso_ou_cada_elemento(j, tmp_path):
+    """Pedido (09/dez): "o sap gera um relatório de cada elemento da análise e no caso do pior caso tb" / "permitir
+    escolher gerar uma análise de cada elemento ou do pior caso" — no Word, no PowerPoint e no SMath."""
+    import docx
+    from interface.relatorio_ui import DialogoRelatorio
+    from nucleo.passo_a_passo import barras_do_passo
+    d = DialogoRelatorio(j, ["C1"], ["Deformada"], tmp_path, "rel", ("word",))
+    assert d.dados()["passo"] == "pior"
+    d.cb_passo.setCurrentIndex(d.cb_passo.findData("todos"))
+    assert d.dados()["passo"] == "todos"
+    j.novo("portico")
+    j.aisc = j.proj.verificar_aisc("1a", motor="interno")
+    assert len({r["secao"] for r in j.aisc.values()}) < len(j.aisc)
+    pior, todos = barras_do_passo(j.aisc, "pior"), barras_do_passo(j.aisc, "todos")
+    assert [f for f, _ in todos] == sorted(j.aisc) and len(pior) == len({r["secao"] for r in j.aisc.values()})
+    for modo, n in (("pior", len(pior)), ("todos", len(todos))):
+        s = {"word": tmp_path / f"{modo}.docx", "smath": tmp_path / f"{modo}.sm", "pptx": tmp_path / f"{modo}.pptx"}
+        feitos = j.gerar_relatorio(s, [], [], {"passo": modo})
+        w = "\n".join(p.text for p in docx.Document(str(feitos["word"])).paragraphs)
+        assert w.count("Resumo da verificação (como o Steel Stress Check Information") == n
+        assert ("10.7. Verificação desenvolvida de cada elemento" in w) == (modo == "todos")
+        sm = feitos["smath"].read_text(encoding="utf-8-sig")
+        assert sm.count("ficha, flambagem e interação") == n

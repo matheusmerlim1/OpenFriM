@@ -9,7 +9,7 @@ import re
 
 import numpy as np
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QCompleter, QFormLayout, QGridLayout,
+from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QCompleter, QDialog, QFormLayout, QGridLayout,
                                QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMessageBox, QPushButton,
                                QSpinBox, QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget)
 
@@ -760,6 +760,10 @@ class EditorModelo(QWidget):
         self.bt_gerar.setToolTip("Cria as combinações da norma a partir do Tipo de cada padrão (aba Cargas) e deixa "
                                  "só elas marcadas para 'Verificar aço'")
         f.addRow(self.bt_gerar)
+        self.bt_sugestao = botao("Sugestão (ver antes de criar)…", self._sugestao_combos)
+        self.bt_sugestao.setToolTip("Mostra como ficariam as combinações da norma com os carregamentos do modelo e "
+                                    "cria só as que você marcar")
+        f.addRow(self.bt_sugestao)
         self.lb_preset = QLabel()
         self.lb_preset.setWordWrap(True)
         self.lb_preset.setStyleSheet("color: #555")
@@ -837,6 +841,21 @@ class EditorModelo(QWidget):
         feito.append(f"{len(g.combos)} combinações prontas para gerar" if g.combos else "sem gerador de combinações")
         self.lb_preset.setText("Preenchido pela norma: " + "; ".join(feito) + "." +
                                ("<br>" + "<br>".join(g.avisos) if g.avisos else ""))
+
+    def _sugestao_combos(self, preencher=None):
+        from interface.sugestao_combos_ui import DialogoSugestao
+        if not self.m.padroes:
+            QMessageBox.information(self, "Combinações", "Crie antes os padrões de carga (aba Cargas).")
+            return []
+        d = DialogoSugestao(self, self.m)
+        ok = preencher(d) if preencher is not None else d.exec() == QDialog.Accepted
+        if not ok:
+            return []
+        nomes = d.criar()
+        self._editou(True)
+        self.lb_preset.setText(f"{len(nomes)} combinação(ões) da sugestão ({d.norma()}) criadas e marcadas para "
+                               "verificação: " + ", ".join(nomes))
+        return nomes
 
     def _gerar_combos(self):
         from nucleo.comparacao import aplicar_combinacoes

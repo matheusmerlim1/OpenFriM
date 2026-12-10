@@ -52,8 +52,11 @@ def _paragrafos(texto: str, estilo: str = "") -> str:
 
 def _altura_texto(texto: str, largura: int, tam_fonte: int = 10) -> int:
     chars_por_linha = max(10, int(largura / (tam_fonte * 0.62)))
-    linhas = sum(max(1, -(-len(p) // chars_por_linha)) for p in texto.split("\n"))
-    return 8 + linhas * int(tam_fonte * 1.6)
+    paragrafos = texto.split("\n")
+    linhas = sum(max(1, -(-len(p) // chars_por_linha)) for p in paragrafos)
+    # entre parágrafos (<p>) o SMath deixa ~30 px, não 16 (medido no SMath 1.5: linhas sobrepostas sem isto)
+    linhas += (len(paragrafos) - 1) * 0.95
+    return int(8 + linhas * int(tam_fonte * 1.6))
 
 
 class _Regiao:
@@ -95,6 +98,7 @@ class Relatorio:
         self.casas_decimais = casas_decimais
         self._y = 0
         self._pilha: list[list[_Regiao]] = [[]]   # pilha de listas (uma por área aberta)
+        self._tem_figura = False
         if titulo:
             self.titulo(titulo, nivel=1)
 
@@ -200,6 +204,53 @@ class Relatorio:
         """Mostra uma comparação; o SMath exibe 1 (atende) ou 0 (não atende)."""
         self.mostrar(condicao, descricao=descricao, left=left, casas=0)
 
+    # ------------------------------------------------------------ imagens
+    def imagens(self, itens: list[tuple[str, str | None]], colunas: int = 2, largura: int | None = None,
+                lateral: tuple[str, int] | None = None) -> None:
+        """Imagens PNG embutidas na folha (região de figura do SMath), em linhas de `colunas`, cada uma com a sua
+        legenda embaixo. itens = [(arquivo, legenda)]; largura em px de cada imagem (padrão: dividir a página);
+        lateral = (arquivo, largura): uma imagem à direita da grade (a escala de cores), do alto da primeira linha."""
+        larg = largura or (LARGURA_PAGINA - (lateral[1] + 9 if lateral else 0) - 9 * (colunas - 1)) // colunas
+        topo0 = self._y
+        if lateral:
+            _, h = self._figura(lateral[0], colunas * (larg + 9), topo0, lateral[1])
+            fim_lateral = topo0 + h
+        for k in range(0, len(itens), colunas):
+            linha = itens[k:k + colunas]
+            topo, fundo = self._y, self._y
+            for j, (arq, leg) in enumerate(linha):
+                left = j * (larg + 9)
+                _, h = self._figura(arq, left, topo, larg)
+                y = topo + h + 4
+                if leg:
+                    alt = _altura_texto(leg, larg, 9)
+                    txt = (f'<text lang="por" width="{larg}" fontFamily="Arial" fontSize="9"><content>'
+                           f'{_paragrafos(leg, "text-align: center; font-style: italic;")}</content></text>')
+                    self._pilha[-1].append(_Regiao(y, alt, txt, left=left, largura=larg))
+                    y += alt
+                fundo = max(fundo, y)
+            self._y = _grade(fundo + ESPACO)
+        if lateral:
+            self._y = max(self._y, _grade(fim_lateral + ESPACO))
+
+    def _figura(self, arq, left: int, topo: int, larg: int) -> tuple[int, int]:
+        """Uma região de figura (PNG em base64) com no máximo `larg` px de largura. Devolve (largura, altura)."""
+        import base64
+        import io
+        from PIL import Image
+        with Image.open(arq) as im:
+            im = im.convert("RGB")
+            w = min(larg, im.width)
+            h = max(1, round(im.height * w / im.width))
+            im = im.resize((w, h), Image.LANCZOS)
+            buf = io.BytesIO()
+            im.save(buf, "PNG", optimize=True)
+        dados = base64.b64encode(buf.getvalue()).decode("ascii")
+        interno = f'<picture><raw format="png" encoding="base64">{dados}</raw></picture>'
+        self._pilha[-1].append(_Regiao(topo, h, interno, left=left, largura=w))
+        self._tem_figura = True
+        return w, h
+
     # ------------------------------------------------------------ áreas
     @contextmanager
     def area(self, titulo: str = "", recolhida: bool = True):
@@ -230,7 +281,10 @@ class Relatorio:
         if len(self._pilha) != 1:
             raise RuntimeError("há uma área aberta (with r.area(...)) que não foi fechada")
         regioes = "".join(r.xml() for r in self._pilha[0])
-        autor = f"<author>{escape(self.autor)}</author>" if self.autor else ""
+        figura = (f'\n      <assembly name="PictureRegion" version="{VERSAO_PLUGINS}" '
+                  'guid="06b5df04-393e-4be7-9107-305196fcb861" />') if self._tem_figura else ""
+        # sem autor, NÃO gravar <metadata lang="por" /> vazio: o SMath abre a folha em branco (conferido no SMath 1.5)
+        meta = f'<metadata lang="por"><author>{escape(self.autor)}</author></metadata>' if self.autor else ""
         return f"""<?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <?application progid="SMath Studio Desktop" version="{VERSAO_SMATH}"?>
 <worksheet xmlns="http://smath.info/schemas/worksheet/1.0">
@@ -239,7 +293,7 @@ class Relatorio:
       <id>{uuid.uuid4()}</id>
       <revision>1</revision>
     </identity>
-    <metadata lang="por">{autor}</metadata>
+    {meta}
     <calculation>
       <precision>{self.casas_decimais}</precision>
       <exponentialThreshold>5</exponentialThreshold>
@@ -260,7 +314,7 @@ class Relatorio:
       <assembly name="SMath Core" version="{VERSAO_PLUGINS}" guid="a37cba83-b69c-4c71-9992-55ff666763bd" />
       <assembly name="MathRegion" version="{VERSAO_PLUGINS}" guid="02f1ab51-215b-466e-a74d-5d8b1cf85e8d" />
       <assembly name="TextRegion" version="{VERSAO_PLUGINS}" guid="485d28c5-349a-48b6-93be-12a35a1c1e39" />
-      <assembly name="AreaRegion" version="{VERSAO_PLUGINS}" guid="4974b228-4974-44cf-8274-bf2936b4a766" />
+      <assembly name="AreaRegion" version="{VERSAO_PLUGINS}" guid="4974b228-4974-44cf-8274-bf2936b4a766" />{figura}
     </dependencies>
   </settings>
   <regions type="content">{regioes}</regions>

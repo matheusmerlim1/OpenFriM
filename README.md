@@ -35,6 +35,20 @@ memória de cálculo em Word. O modelo volta para o SAP2000 com perfis, cargas e
 - Clique numa barra para ver os esforços por estação (padrão SAP2000: eixos 1-2-3, kN, kN·m) e a verificação AISC
   360-16 (ASD ou LRFD, conforme as preferências do modelo): razão, equação, combinação e estação que governam.
 - "Gerar memória": .docx com análises, reações, tabela de verificação e as figuras salvas.
+- Relatório (Word, SMath Studio, PowerPoint) com fotos das análises (4 vistas + escala de cores) e o passo a passo
+  da verificação da barra mais solicitada de cada seção (pior caso) ou de cada elemento; no SMath as contas ficam
+  vivas (recalculáveis).
+- Tabelas (Ctrl+T), com os nomes e campos do SAP2000 (*Display › Show Tables*): Joint Displacements, Joint Reactions,
+  Base Reactions, Element Forces - Frames, Element Joint Forces - Frames, Buckling Factors, Steel Design 1 (Summary),
+  2 (PMM Details) e 10 (Deflection Checks); filtro por combinação; exporta para Excel ou CSV. Ainda não há análise
+  modal (Modal Periods/Participating Mass) nem Steel Design 3 (cisalhamento).
+- Combinações: além de "Gerar combinações pela norma", a **Sugestão** mostra antes como ficaria cada combinação
+  (fator de cada padrão, de onde vem, γ e ψ0 de cada carregamento) e cria só as marcadas; no diálogo de combinação,
+  "Sugestão da norma…" preenche os fatores com uma delas.
+- Carga segundo a norma (painéis de carga distribuída e de força nos nós): escolhe a norma e a carga, com a
+  explicação de qual carga é e a memória da conta na barra escolhida — NBR 8800 Anexo B (cobertura, laje em
+  construção), Petrobras N-2891 (pontes de tubulação: vigas principal, intermediária, longitudinal e atrito),
+  ISO 14122-2/-3 (plataformas, escadas, degraus, guarda-corpo), DNV-OS-C101 Tab. 1 (conveses) e NR-18 (periferia).
 
 Sem o OpenSees, um solver interno faz 1ª e 2ª ordem elástica.
 

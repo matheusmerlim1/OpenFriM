@@ -4,8 +4,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog, QFormLayout,
-                               QGroupBox, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog,
+                               QFormLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit,
                                QPushButton, QVBoxLayout)
 
 from nucleo.memoria_mc import PADRAO_DADOS
@@ -90,11 +90,23 @@ class DialogoRelatorio(QDialog):
         self.ed_intro.setPlaceholderText("Objetivo da memória (vazio = texto automático)")
         self.ed_intro.setFixedHeight(50)
         fm.addRow("Introdução:", self.ed_intro)
-        self.ck_verificar = QCheckBox("Verificar as barras pela norma do modelo, se ainda não verificou (fórmulas "
-                                      "desenvolvidas da barra mais solicitada de cada seção)")
+        self.ck_verificar = QCheckBox("Verificar as barras pela norma do modelo, se ainda não verificou (passo a "
+                                      "passo no Word, no PowerPoint e no SMath)")
         self.ck_verificar.setChecked(bool(dados.get("verificar", True)))
-        fm.addRow(self.ck_verificar)
         v.addWidget(self.gb_mc)
+        # passo a passo da verificação (Word, PowerPoint e SMath): pior caso ou cada elemento, como no SAP2000
+        from nucleo.passo_a_passo import PASSO_MODOS
+        hp2 = QHBoxLayout()
+        hp2.addWidget(QLabel("Passo a passo da verificação:"))
+        self.cb_passo = QComboBox()
+        for k, t in PASSO_MODOS.items():
+            self.cb_passo.addItem(t, k)
+        self.cb_passo.setCurrentIndex(max(0, self.cb_passo.findData(dados.get("passo", "pior"))))
+        self.cb_passo.setToolTip("Pior caso: uma barra por seção (a de maior razão). Cada elemento: o relatório de "
+                                 "todas as barras verificadas, como o relatório por elemento do SAP2000.")
+        hp2.addWidget(self.cb_passo, 1)
+        v.addLayout(hp2)
+        v.addWidget(self.ck_verificar)
         self.ck["word"].toggled.connect(self.gb_mc.setEnabled)
         self.gb_mc.setEnabled(self.ck["word"].isChecked())
         self.lb_erro = QLabel("")
@@ -123,7 +135,8 @@ class DialogoRelatorio(QDialog):
     def dados(self) -> dict:
         d = {k: e.text().strip() for k, e in self.ed.items()}
         d.update(limite_flecha=self.sp_flecha.value(), documentos=self.ed_docs.toPlainText().strip(),
-                 introducao=self.ed_intro.toPlainText().strip(), verificar=self.ck_verificar.isChecked())
+                 introducao=self.ed_intro.toPlainText().strip(), verificar=self.ck_verificar.isChecked(),
+                 passo=self.cb_passo.currentData())
         return d
 
     def saidas(self) -> dict:

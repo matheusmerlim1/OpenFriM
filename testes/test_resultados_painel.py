@@ -92,7 +92,7 @@ def test_botao_combinacoes_ao_lado_da_caixa(j):
     j.novo("plataforma")
     textos = [a.text() for a in j.bt_combos.menu().actions()]
     assert textos == ["Nova combinação…", "Editar a combinação escolhida…", "Gerar combinações pela norma",
-                      "Tabela de combinações"]
+                      "Sugestão de combinações…", "Tabela de combinações"]
     j.editor.cb_norma.setCurrentText("NBR 8800:2008")
     nomes = j.gerar_combinacoes_norma()
     assert nomes and all(n in j.proj.sap.combos for n in nomes)

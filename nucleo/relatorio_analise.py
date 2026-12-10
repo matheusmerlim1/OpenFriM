@@ -134,7 +134,12 @@ def _num(v: float, casas: int = 4) -> str:
     return "0" if s in ("-0", "") else s
 
 
-def gerar_smath(proj: Projeto, saida, res: list[dict], titulo: str = "Relatório da análise estrutural") -> Path:
+def gerar_smath(proj: Projeto, saida, res: list[dict], titulo: str = "Relatório da análise estrutural",
+                aisc: dict | None = None, analises: list[dict] | None = None, passo: str = "pior") -> Path:
+    """aisc = verificação pela norma: acrescenta o passo a passo da barra mais solicitada de cada seção com as contas
+    vivas (o SMath refaz; nucleo/smath_passo). analises = imagens de cada resultado em 4 ângulos (interface:
+    imagens_pptx): uma seção com as fotos de cada análise e a escala de cores."""
+    from . import smath_passo
     from .smath import Relatorio
     r = Relatorio(titulo, autor="OpenFriM")
     r.texto(f"Modelo: {proj.resumo()}.")
@@ -173,13 +178,26 @@ def gerar_smath(proj: Projeto, saida, res: list[dict], titulo: str = "Relatório
             r.atribuir("f.y", f"{_num(c['fy'], 1)}'MPa", "Tensão de escoamento do material")
             r.calcular("u", "σ/f.y", descricao="Utilização σ/fy", casas=3)
             r.verificar("σ <= f.y", "1 = atende (σ ≤ fy), 0 = não atende")
+    if analises:
+        from .pptx_analises import legenda_da_analise
+        r.titulo("Imagens das análises", nivel=1)
+        for a in analises:
+            vistas = [(arq, nome) for nome, arq in a.get("vistas", []) if arq and Path(arq).exists()]
+            if not vistas:
+                continue
+            r.titulo(a["titulo"], nivel=2)
+            if a.get("cab"):
+                r.texto(a["cab"], alinhamento="left")
+            leg = legenda_da_analise(a)
+            r.imagens(vistas[:4], colunas=2, lateral=(leg, 130) if leg else None)   # escala de cores à direita
+    smath_passo.acrescentar(r, proj, aisc, passo)
     return r.salvar(saida)
 
 
 # ---- PowerPoint -----------------------------------------------------------------------------------------------
 def gerar_pptx(proj: Projeto, saida, res: list[dict], imagens: list[tuple[str, str]],
                titulo: str = "Análise estrutural", aisc: dict | None = None,
-               analises: list[dict] | None = None) -> Path:
+               analises: list[dict] | None = None, passo: str = "pior") -> Path:
     """aisc = verificação pela norma (Projeto.verificar_aisc): acrescenta o passo a passo da barra mais solicitada de
     cada seção (ficha como a do SAP2000, flambagem e interação) depois das imagens. analises = [{"titulo", "cab",
     "vistas": [(ângulo, png)], "legenda"}]: um slide por resultado com as imagens de vários ângulos e título, texto e
@@ -230,7 +248,7 @@ def gerar_pptx(proj: Projeto, saida, res: list[dict], imagens: list[tuple[str, s
         s.shapes.add_picture(str(arq), Emu(int((ap.slide_width - lw) / 2)), Inches(1.6), Emu(lw), Emu(lh))
     if aisc:
         from .pptx_passo import acrescentar
-        acrescentar(ap, proj, aisc)
+        acrescentar(ap, proj, aisc, passo)
     saida.parent.mkdir(parents=True, exist_ok=True)
     ap.save(str(saida))
     return saida

@@ -483,6 +483,9 @@ class Janela(QMainWindow):
               "Editar a combinação escolhida em Combinação / padrão"),
             c("norma", "Gerar combinações pela norma", self.gerar_combinacoes_norma,
               "Criar todas as combinações da norma do modelo (aba Norma) a partir do tipo de cada padrão"),
+            c("norma", "Sugestão de combinações…", lambda: self.sugestao_combinacoes(),
+              "Ver antes como ficariam as combinações da norma com os carregamentos do modelo (fator de cada "
+              "padrão, de onde vem) e criar só as escolhidas"),
             c("tabela", "Tabela de combinações", lambda: self.mostrar_aba("Combinações"),
               "Ver / editar todas as combinações no painel Modelo")])
         p.widget(self.cb_analise, "Análise")
@@ -553,6 +556,9 @@ class Janela(QMainWindow):
                   c("tabela", "Dividir a tela", lambda: self.dividir_tela("1" if self.vista2 is not None else "h"),
                     "Duas vistas do mesmo modelo, cada uma com o seu resultado (como no SAP2000)")])
         p.grande(c("relatorio", "Relatório", lambda: self.relatorio(), "Word, SMath e PowerPoint da análise"))
+        p.grande(c("tabela", "Tabelas", self.mostrar_tabelas,
+                   "Tabelas de resultados com os nomes e campos do SAP2000 (Display › Show Tables): deslocamentos, "
+                   "reações, reação na base, esforços, forças nas pontas, flambagem e aço; exporta para Excel", "Ctrl+T"))
         p.separador()
         self.ac_perfis_res = c("normal", "Resultados: perfis", lambda: None,
                                "Trocar entre mostrar os resultados (cores) nos PERFIS 3D ou só nas LINHAS das barras")
@@ -2972,6 +2978,30 @@ class Janela(QMainWindow):
             self.desenhar()
         return nomes
 
+    def sugestao_combinacoes(self, preencher=None) -> list[str]:
+        """Sugestão: mostra as combinações que a norma geraria com os padrões do modelo e cria as marcadas.
+        preencher(diálogo) → True/False: testes (sem exec)."""
+        from interface.sugestao_combos_ui import DialogoSugestao
+        if not self.proj:
+            return []
+        if not self.proj.sap.padroes:
+            QMessageBox.information(self, "Combinações", "Crie antes os padrões de carga (Cargas externas).")
+            return []
+        d = DialogoSugestao(self, self.proj.sap)
+        ok = preencher(d) if preencher is not None else d.exec() == QDialog.Accepted
+        if not ok:
+            return []
+        nomes = d.criar(self.proj)
+        self.editor.recarregar()
+        self._modelo_mudou()
+        self._lista_combos()
+        if nomes:
+            self.cb_combo.setCurrentText(nomes[0])
+        self.log(f"{len(nomes)} combinação(ões) sugerida(s) pela {d.norma()} criadas: {', '.join(nomes[:8])}" +
+                 ("…" if len(nomes) > 8 else ""))
+        self.desenhar()
+        return nomes
+
     def _formula(self, nome):
         from nucleo.modelador import formula_combinacao
         return formula_combinacao(self.proj.sap.combos[nome]["casos"])
@@ -3492,6 +3522,27 @@ class Janela(QMainWindow):
         self.cfg.setValue("relatorio/dados", json.dumps(d.dados(), ensure_ascii=False))
         return self.gerar_relatorio(d.saidas(), d.combos(), d.vistas(), d.dados())
 
+    def tabelas_resultados(self) -> list:
+        """Tabelas no formato do SAP2000 para as rodadas da análise escolhida (e a verificação da norma, se feita)."""
+        from nucleo import tabelas_sap
+        if not self.proj:
+            return []
+        a = self.cb_analise.currentData()
+        rods = [r for (c, an), r in sorted(self.proj.rodadas.items()) if an == a] or list(self.proj.rodadas.values())
+        lim = float(self._dados_relatorio().get("limite_flecha", 360.0) or 360.0)
+        return tabelas_sap.todas(self.proj, rods, getattr(self, "aisc", None), lim)
+
+    def mostrar_tabelas(self):
+        """Botão Tabelas (Ctrl+T): como o Display › Show Tables do SAP2000."""
+        if not self.proj or not self.proj.rodadas:
+            QMessageBox.information(self, "Tabelas", "Rode a análise primeiro (F5) — as tabelas mostram os resultados.")
+            return None
+        from interface.tabelas_ui import DialogoTabelas
+        d = DialogoTabelas(self, self.tabelas_resultados(), self.proj.pasta_trabalho)
+        self._dlg_tabelas = d
+        d.show()
+        return d
+
     def _dados_relatorio(self) -> dict:
         """Capa da última memória (QSettings), para não redigitar nº, cliente, autores…"""
         try:
@@ -3602,7 +3653,7 @@ class Janela(QMainWindow):
         dados = dict(dados or {})
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
-            if ("word" in saidas or "pptx" in saidas) and dados.pop("verificar", False) and not getattr(self, "aisc", None):
+            if dados.pop("verificar", False) and not getattr(self, "aisc", None):   # Word, PowerPoint e SMath
                 self.aisc = self.proj.verificar_aisc("1a", True, self.cb_motor.currentData())
             res = R.resumos(self.proj, combos, analise)
             imagens, figuras = [], {}
@@ -3611,16 +3662,22 @@ class Janela(QMainWindow):
                 pasta.mkdir(parents=True, exist_ok=True)
                 if "word" in saidas:
                     figuras = self.imagens_memoria(pasta, combos, vistas)
-            analises = self.imagens_pptx(pasta, combos, vistas) if "pptx" in saidas else []
+            # fotos de cada análise em 4 ângulos: no PowerPoint, no Word (Apêndice B) e no SMath
+            pasta_an = Path(next(iter(saidas.values()))).parent / "imagens"
+            analises = self.imagens_pptx(pasta_an, combos, vistas) if vistas else []
             feitos = {}
             if "word" in saidas:
                 feitos["word"] = memoria_mc.gerar(self.proj, saidas["word"], res, figuras,
-                                                  getattr(self, "aisc", None) or None, dados, analise)
+                                                  getattr(self, "aisc", None) or None, dados, analise,
+                                                  analises=analises)
             if "smath" in saidas:
-                feitos["smath"] = R.gerar_smath(self.proj, saidas["smath"], res)
+                feitos["smath"] = R.gerar_smath(self.proj, saidas["smath"], res,
+                                                aisc=getattr(self, "aisc", None) or None, analises=analises,
+                                                passo=dados.get("passo", "pior"))
             if "pptx" in saidas:
                 feitos["pptx"] = R.gerar_pptx(self.proj, saidas["pptx"], res, imagens,
-                                              aisc=getattr(self, "aisc", None) or None, analises=analises)
+                                              aisc=getattr(self, "aisc", None) or None, analises=analises,
+                                              passo=dados.get("passo", "pior"))
         finally:
             QApplication.restoreOverrideCursor()
         for k, a in feitos.items():

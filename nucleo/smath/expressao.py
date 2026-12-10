@@ -108,7 +108,13 @@ class No:
             saida: list[str] = []
             for f in self.filhos:
                 saida += f.sem_parenteses().rpn()
-            return saida + [f'<e type="function" args="{len(self.filhos)}">{escape(self.valor)}</e>']
+            n = len(self.filhos)
+            if self.valor in ("min", "max") and n > 1:
+                # o SMath não aceita min(a, b) (dá erro "#"): min/max recebem um vetor -> min(mat(a, b, 2, 1))
+                return saida + ['<e type="operand">%d</e>' % n, '<e type="operand">1</e>',
+                                f'<e type="function" args="{n + 2}">mat</e>',
+                                f'<e type="function" args="1">{self.valor}</e>']
+            return saida + [f'<e type="function" args="{n}">{escape(self.valor)}</e>']
         if self.tipo == "paren":
             return self.filhos[0].rpn() + ['<e type="bracket">(</e>']
         raise ValueError(self.tipo)
@@ -143,6 +149,10 @@ class No:
                 asc, desc = _max_caixa((asc, desc), f.sem_parenteses().caixa())
             if self.valor == "sqrt":
                 asc += 4
+            if self.valor in ("min", "max") and len(self.filhos) > 1:
+                # vira min(vetor): os argumentos ficam empilhados numa coluna
+                total = sum(sum(f.sem_parenteses().caixa()) + 4 for f in self.filhos) + 6
+                return (total // 2 + 2, total - total // 2 + 2)
             if self.valor == "if":
                 # o if do SMath é desenhado em linhas empilhadas
                 total = sum(sum(f.caixa()) for f in self.filhos) + 6

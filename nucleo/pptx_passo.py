@@ -134,19 +134,18 @@ def slides(ap, titulo: str, doc: DocPptx):
     return n
 
 
-def acrescentar(ap, proj, aisc: dict):
-    """Slides do passo a passo: a barra mais solicitada de cada seção (como a memória de cálculo, 10.7)."""
-    from .passo_a_passo import barra_completa
+def acrescentar(ap, proj, aisc: dict, modo: str = "pior"):
+    """Slides do passo a passo: modo "pior" = a barra mais solicitada de cada seção (como a memória, 10.7);
+    "todos" = cada elemento verificado."""
+    from .passo_a_passo import barra_completa, barras_do_passo, titulo_barra
     if not aisc:
         return 0
     total = 0
-    for sec_nome in dict.fromkeys(r["secao"] for r in sorted(aisc.values(), key=lambda r: -r["razao"])):
-        f, r = max(((f, r) for f, r in aisc.items() if r["secao"] == sec_nome), key=lambda kv: kv[1]["razao"])
+    for f, r in barras_do_passo(aisc, modo):
         doc = DocPptx()
         try:
             barra_completa(doc, proj, f, r)
         except Exception as e:  # noqa: BLE001 — o slide diz o motivo; o resto da apresentação sai
             doc.par(f"(passo a passo indisponível: {e})", italico=True)
-        razao = f"{r['razao']:.3f}".replace(".", ",")
-        total += slides(ap, f"Barra {f} — {sec_nome} — {r.get('norma', '')}: razão {razao}", doc)
+        total += slides(ap, titulo_barra(f, r), doc)
     return total

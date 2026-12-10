@@ -181,9 +181,60 @@ def sem_gerador(norma: str):
     def f(padroes: dict, **_):
         return Geracao(avisos=[f"{norma}: as combinações são as do código de obras aplicável ou da ASCE/SEI 7 (AISC "
                                "360 B2), que não está no acervo — monte-as na aba Combinações."])
+    f.sem_gerador = True
     return f
 
 
 def tipos_faltando(padroes: dict) -> list[str]:
     """Padrões sem DesignType (a categoria foi deduzida: peso próprio → G, senão Q)."""
     return [nm for nm, p in padroes.items() if not (getattr(p, "tipo", "") or "").strip()]
+
+
+# ---------------------------------------------------------------- sugestão: como cada padrão entra (texto)
+
+NOME_CATEGORIA = {"G": "permanente", "Q": "variável", "E": "ambiental (vento/onda/sismo — uma por combinação)",
+                  "T": "temperatura"}
+
+
+def _f(x: float) -> str:
+    return f"{x:.2f}".replace(".", ",")
+
+
+def explicar(norma: str, padroes: dict, **parametros) -> list[str]:
+    """Uma linha por padrão: tipo → categoria e fatores que a norma dá a ele; mais a regra da norma (item)."""
+    g = _grupos(padroes)
+    linhas = []
+    n = norma.upper()
+    for cat in ("G", "Q", "T", "E"):
+        for nm, tipo in g[cat]:
+            t = (tipo or "").lower()
+            base = f"{nm} ({tipo or 'sem tipo'}) → {NOME_CATEGORIA[cat]}"
+            if n.startswith("NBR"):
+                if cat == "G":
+                    y = NBR_GAMA_G.get(t, NBR_GAMA_G_OUTROS)
+                    det = (f"γg = {_f(y)} (Tab. 1; {_f(NBR_GAMA_G_FAVORAVEL)} quando favorável, nas combinações "
+                           "com vento)")
+                else:
+                    y, psi = NBR_Q.get(t, (NBR_Q_USO, parametros.get("psi0_uso", 0.7)))
+                    det = f"γq = {_f(y)} (Tab. 1); ψ0 = {_f(psi)} (Tab. 2) quando não é a principal → {_f(round(y * psi, 4))}"
+            elif n.startswith("DNV"):
+                a = parametros.get("gama_gq_a", DNV_A["G"])
+                b = parametros.get("gama_e_b", DNV_B["E"])
+                fa = {"G": a, "Q": a, "E": DNV_A["E"], "T": DNV_A["T"]}[cat]
+                fb = {"G": DNV_B["G"], "Q": DNV_B["Q"], "E": b, "T": DNV_B["T"]}[cat]
+                det = f"γf = {_f(fa)} na a) e {_f(fb)} na b) (Sec.2 Tab. 1)"
+            else:
+                det = "fator 1,0 (cargas sem majoração)" + (" — com +1/3 nas tensões admissíveis" if cat == "E" else "")
+            linhas.append(f"{base}: {det}")
+    if n.startswith("NBR"):
+        linhas.append("Regra (NBR 8800, 4.7.7.2.1): Fd = Σ γg·FG + γq1·FQ1 + Σ γqj·ψ0j·FQj — cada variável é a "
+                      "principal uma vez; com vento, repete com as permanentes favoráveis (γg = 1,00).")
+    elif n.startswith("DNV"):
+        linhas.append("Regra (DNV-OS-C101, Sec.2 1.3.3.2): ULS a) G, Q altos e ambiental reduzida; ULS b) ambiental "
+                      "dominante. Nota 2: a) também com G, Q = 1,0; com ambiental, também Q = 0.")
+    elif n.startswith("API"):
+        linhas.append("Regra (API RP 2A-WSD, 5.2.2 Tab. 5.1): permanente + sobrecarga, com e sem cada ambiental "
+                      "(sobrecarga máxima e mínima); +1/3 só com ambiental de PROJETO (6.1.2).")
+    elif "ASD" in n:
+        linhas.append("Regra (AISC ASD 1989, A5.2): cargas de serviço; +1/3 nas tensões admissíveis com vento ou sismo.")
+    return linhas

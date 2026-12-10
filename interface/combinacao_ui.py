@@ -72,6 +72,10 @@ class DialogoCombinacao(QDialog):
             b = QPushButton(txt)
             b.clicked.connect(fn)
             h.addWidget(b)
+        b = QPushButton("Sugestão da norma…")
+        b.setToolTip("Preencher com uma das combinações que a norma geraria com estes carregamentos")
+        b.clicked.connect(lambda: self.sugestao())
+        h.addWidget(b)
         h.addStretch(1)
         v.addLayout(h)
         self.lb_formula = QLabel()
@@ -97,6 +101,21 @@ class DialogoCombinacao(QDialog):
             it.setCheckState(Qt.Checked if p in cargas else Qt.Unchecked)
             if p in cargas:
                 self.fator[p].setValue(cargas[p])
+
+    def sugestao(self, preencher=None):
+        """Escolhe UMA combinação sugerida pela norma e preenche as cargas/fatores (o nome fica o digitado)."""
+        from interface.sugestao_combos_ui import DialogoSugestao
+        d = DialogoSugestao(self, self.m, unica=True)
+        ok = preencher(d) if preencher is not None else d.exec() == QDialog.Accepted
+        if not ok or not d.escolhidas():
+            return None
+        c = d.escolhidas()[0]
+        self.marcar(dict(c.casos))
+        self.ck_aco.setChecked(True)
+        self.lb_erro.setText(f"Preenchida com {c.nome} da {d.norma()}" + (f" — {c.descricao}" if c.descricao else "")
+                             + (" (tem acréscimo de 1/3: marque-a na aba Norma)" if c.mais_um_terco else ""))
+        self.lb_erro.setStyleSheet("color:#2e7d32")
+        return c
 
     def _marcar(self, sim: bool):
         for it in self.marca.values():
