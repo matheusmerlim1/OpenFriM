@@ -19,12 +19,14 @@ class DesenhoEsbocoMixin:
         """Linhas do esboço (sempre: sem perfil em azul) e, editando, grade do plano, pontas e cotas."""
         if not self.j.proj:
             return
-        if not (self.ativo or self.membro or self.escolhendo) and self.j.mostrando_resultado():
+        if not (self.ativo or self.membro or self.escolhendo or self.criando_plano) and self.j.mostrando_resultado():
             return                                    # resultado na tela: só o que foi modelado, sem o esboço
         ls = self.linhas
         fs = max(8, self.j._fonte() - 4)
         if self.escolhendo:
             self._desenhar_planos(pl)
+        elif self.criando_plano:
+            self.desenhar_plano_pm(pl)
         p = self.plano if self.ativo else None
         if p is not None:
             u0, u1, v0, v1 = self._extensao()

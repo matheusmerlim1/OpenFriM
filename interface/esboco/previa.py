@@ -85,7 +85,7 @@ class PreviaMixin:
 
     def mover(self, x, y):
         """Movimento do mouse: linha/retângulo "elástico" até o cursor, com comprimento e H/V."""
-        if self.escolhendo:
+        if self.escolhendo or self.criando_plano:
             self.passar_plano(self.plano_na_tela(x, y))
             return
         if self.ativo and self.arrasto:

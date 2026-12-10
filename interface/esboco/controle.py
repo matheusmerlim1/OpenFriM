@@ -15,6 +15,8 @@ from nucleo import esboco as S
 from interface.esboco.paineis import PainelEsboco, PainelEscolherPlano, rolagem
 from interface.esboco.painel_membro import PainelMembro
 from interface.esboco.plano import PlanoMixin
+from interface.esboco.plano_pm import PlanoPMMixin
+from interface.esboco.painel_plano import PainelPlano
 from interface.esboco.tela import TelaMixin
 from interface.esboco.cliques import CliquesMixin
 from interface.esboco.relacoes import RelacoesMixin
@@ -23,7 +25,7 @@ from interface.esboco.desenho import DesenhoEsbocoMixin
 from interface.esboco.previa import PreviaMixin
 
 
-class ControleEsboco(PlanoMixin, TelaMixin, CliquesMixin, RelacoesMixin, AcoesMembroMixin, DesenhoEsbocoMixin,
+class ControleEsboco(PlanoMixin, PlanoPMMixin, TelaMixin, CliquesMixin, RelacoesMixin, AcoesMembroMixin, DesenhoEsbocoMixin,
                      PreviaMixin, QObject):
     """Estado do esboço/membro estrutural ligado à janela principal (j)."""
 
@@ -62,6 +64,11 @@ class ControleEsboco(PlanoMixin, TelaMixin, CliquesMixin, RelacoesMixin, AcoesMe
         self.pmb = PainelMembro()
         self.pep = PainelEscolherPlano()
         self.area_pe, self.area_pmb = rolagem(self.pe), rolagem(self.pmb)
+        self.pmp = PainelPlano()                                    # PropertyManager "Plano" (referências)
+        self.area_pmp = rolagem(self.pmp)
+        self.pmp.ok.connect(self.aplicar_plano_pm)
+        self.pmp.cancelar.connect(self.fechar_plano_pm)
+        self.pmp.mudou.connect(lambda: self.atualizar_plano_pm() if self.criando_plano else None)
         self.pep.cancelar.connect(lambda: self.cancelar_escolha())
         self.pep.passou.connect(lambda n: self.passar_plano(n) if self.escolhendo else None)
         self.pep.escolheu.connect(lambda n: self.escolher_plano(n))
@@ -70,7 +77,7 @@ class ControleEsboco(PlanoMixin, TelaMixin, CliquesMixin, RelacoesMixin, AcoesMe
         self.pmb.ok.connect(self.aplicar_membro)
         self.pmb.cancelar.connect(self.fechar_membro)
         self.pe.cb_plano.currentIndexChanged.connect(self._plano_escolhido)
-        self.pe.bt_novo_plano.clicked.connect(lambda *_: self.novo_plano())
+        self.pe.bt_novo_plano.clicked.connect(lambda *_: self.abrir_plano_pm())
         self.pe.bt_normal.clicked.connect(lambda *_: self.normal_a())
         for chave, b in self.pe.bt_ferr.items():
             b.clicked.connect(lambda *_, c=chave: self.usar(c))

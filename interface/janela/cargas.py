@@ -110,6 +110,12 @@ class CargasMixin:
     def _arvore_escolheu(self, ch):
         if not ch or not self.proj:
             return
+        if self.esb.criando_plano:                         # PropertyManager Plano: plano/linha da árvore é referência
+            if ch[0] == "plano" and ch[1] != "Esboço 3D":
+                self.esb.referencia_plano_pm({"tipo": "plano", "nome": ch[1]})
+            elif ch[0] == "linha" and len(ch) >= 3:
+                self.esb.referencia_plano_pm({"tipo": "linha", "id": ch[2]})
+            return
         if self.esb.escolhendo:                            # escolhendo o plano do esboço: clique no plano da árvore
             if ch[0] in ("plano", "linha", "arco"):
                 self.esb.escolher_plano(ch[1])
@@ -227,6 +233,8 @@ class CargasMixin:
 
     def _arvore_excluir(self, ch):
         from interface.pt import perguntar
+        if ch[0] == "plano":
+            return self.esb.excluir_plano(ch[1])
         if ch[0] == "padrao" and perguntar(self, "Excluir padrão", f"Excluir o padrão {ch[1]} e todas as "
                                                       "cargas dele?") != QMessageBox.Yes:
             return

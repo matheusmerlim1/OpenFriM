@@ -97,6 +97,8 @@ class PerfisMixin:
         return novo
 
     def _arvore_acao(self, acao, p):
+        if acao == "plano_ref":                                  # Plano a partir deste (1ª referência = ele)
+            return self.esb.abrir_plano_pm({"tipo": "plano", "nome": p[1]})
         if acao == "nova_combo":
             return self.nova_combinacao(p)
         if acao == "membro":

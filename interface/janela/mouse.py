@@ -80,6 +80,11 @@ class MouseMixin:
             if self._tag_clique is not None and hasattr(obj, "GetCommand"):
                 obj.GetCommand(self._tag_clique).SetAbortFlag(1)
             return
+        if self.proj and self.esb.criando_plano:                 # PropertyManager Plano: o clique é referência
+            if self._tag_clique is not None and hasattr(obj, "GetCommand"):
+                obj.GetCommand(self._tag_clique).SetAbortFlag(1)
+            self.esb.clique_plano_pm(*obj.GetEventPosition())
+            return
         if self.proj and (self.esb.ativo or self.esb.membro or self.esb.escolhendo):
             if self._tag_clique is not None and hasattr(obj, "GetCommand"):
                 obj.GetCommand(self._tag_clique).SetAbortFlag(1)   # no esboço o botão esquerdo não gira a vista
@@ -169,6 +174,13 @@ class MouseMixin:
             self.log("Sequência de barras terminada (clique para começar outra; D sai do modo).")
 
     def keyPressEvent(self, ev):
+        if self.esb.criando_plano and ev.key() in (Qt.Key_Escape, Qt.Key_Return, Qt.Key_Enter):
+            self.esb.fechar_plano_pm() if ev.key() == Qt.Key_Escape else self.esb.aplicar_plano_pm()
+            return
+        dest = getattr(self, "destaque", None)
+        if ev.key() == Qt.Key_Delete and not self.esb.ativo and isinstance(dest, tuple) and dest[:1] == ("plano",):
+            self.esb.excluir_plano(dest[1])                   # Del com o plano marcado na árvore
+            return
         if self.esb.escolhendo and ev.key() == Qt.Key_Escape:
             self.esb.cancelar_escolha()
             return
@@ -210,7 +222,8 @@ class MouseMixin:
         super().keyPressEvent(ev)
 
     def _clicou(self, cel):
-        if self.desenhando or self.pm_ativo or self.esb.ativo or self.esb.membro or self.esb.escolhendo:
+        if self.desenhando or self.pm_ativo or self.esb.ativo or self.esb.membro or self.esb.escolhendo or \
+                self.esb.criando_plano:
             return
         if cel is None or "barra" not in cel.cell_data or not cel.n_cells:
             return

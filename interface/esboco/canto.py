@@ -31,7 +31,7 @@ class CantoConfirmacao(QObject):
         t, mg, es = self.TAM, self.MARGEM, self.ESPACO
         cx_x = -mg - t / 2
         c = {"x": (cx_x, -mg - t / 2)}
-        if self.modo in ("esboco", "membro"):
+        if self.modo in ("esboco", "membro", "plano_pm"):
             c["ok"] = (cx_x - t - es, -mg - t / 2)
         return c
 
@@ -49,6 +49,8 @@ class CantoConfirmacao(QObject):
             return {"ok": "Sair do esboço (manter)", "x": "Descartar as alterações do esboço"}
         if self.modo == "membro":
             return {"ok": "OK — criar as barras", "x": "Cancelar"}
+        if self.modo == "plano_pm":
+            return {"ok": "OK — criar o plano", "x": "Cancelar o plano"}
         return {"x": "Cancelar a escolha do plano"}
 
     def mostrar(self, modo):
@@ -145,11 +147,15 @@ class CantoConfirmacao(QObject):
             self.esb.sair(True)
         elif self.modo == "membro":
             self.esb.aplicar_membro()
+        elif self.modo == "plano_pm":
+            self.esb.aplicar_plano_pm()
 
     def _x(self):
         if self.modo == "esboco":
             self.esb.sair(False)
         elif self.modo == "membro":
             self.esb.fechar_membro()
+        elif self.modo == "plano_pm":
+            self.esb.fechar_plano_pm()
         elif self.modo == "plano":
             self.esb.cancelar_escolha()

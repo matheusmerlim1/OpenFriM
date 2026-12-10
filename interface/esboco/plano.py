@@ -4,11 +4,9 @@ import copy
 import numpy as np
 import pyvista as pv
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QMessageBox
 from nucleo import arvore_modelo as A
 from nucleo import esboco as S
 from nucleo import esboco_cliques as C
-from interface.esboco.dialogos import DialogoPlano
 from interface.esboco.util import _txt_ponto
 
 
@@ -137,10 +135,11 @@ class PlanoMixin:
 
     def passar_plano(self, nome: str | None):
         """Cursor sobre um plano (vista ou árvore): o plano fica realçado, como no SOLIDWORKS."""
-        if not self.escolhendo or nome == self.plano_sob:
+        if not (self.escolhendo or self.criando_plano) or nome == self.plano_sob:
             return
         self.plano_sob = nome
-        self.pep.realcar(nome)                               # a lista marca o mesmo plano
+        if self.escolhendo:
+            self.pep.realcar(nome)                               # a lista marca o mesmo plano
         self.j.desenhar()
 
     def plano_na_tela(self, x, y) -> str | None:
@@ -323,15 +322,8 @@ class PlanoMixin:
         return f"seguindo o plano {self.base3d} pelo último ponto (Tab troca: XY → XZ → YZ → livre)"
 
     def novo_plano(self, plano: S.Plano | None = None):
-        if plano is None:
-            d = DialogoPlano(self.j, self.plano)
-            if not d.exec():
-                return None
-            try:
-                plano = d.plano(self.m)
-            except ValueError as e:
-                QMessageBox.warning(self.j, "Plano", str(e))
-                return None
+        if plano is None:                                    # SOLIDWORKS: PropertyManager Plano com as referências
+            return self.abrir_plano_pm()
         self.marco()
         nomes = {p.nome for p in self._planos()}
         base, k = plano.nome, 2

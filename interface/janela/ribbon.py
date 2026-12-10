@@ -28,8 +28,10 @@ class RibbonMixin:
         e3 = c("esboco3d", "Esboço 3D", lambda: self.esb.entrar(plano=ESBOCO_3D),
                "Esboço 3D: desenha no espaço, ligando pontos de planos diferentes (Tab troca o plano seguido)")
         p.grande(self.ac_esboco, [self.ac_esboco, e3])
-        p.grande(c("plano", "Plano", lambda: (None if self.esb.ativo else self.esb.entrar(), self.esb.novo_plano()),
-                   "Plano de referência novo (paralelo a XY/XZ/YZ numa cota, deslocado, por 3 nós)"))
+        p.grande(c("plano", "Plano", lambda: self.esb.abrir_plano_pm(),
+                   "Plano de referência (como no SOLIDWORKS): escolha plano, nó ou linha como referência — distância, "
+                   "paralelo, perpendicular, ângulo, plano médio, por 3 pontos. Com um plano marcado na árvore, ele "
+                   "já entra como 1ª referência"))
         p.separador()
         lin = [c(k, FERRAMENTAS[k], lambda k=k: f(k), FERRAMENTAS[k], at)
                for k, at in (("linha", "L"), ("linha_centro", None), ("linha_meio", None))]

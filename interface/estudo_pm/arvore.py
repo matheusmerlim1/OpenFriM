@@ -30,6 +30,17 @@ class ArvoreEstudo(QTreeWidget):
         self._carregando = False
         self.m = None
 
+    def keyPressEvent(self, ev):
+        """Del no item marcado: exclui (plano criado, carga, fixação, link, padrão, combinação), como no SW."""
+        it = self.currentItem()
+        ch = it.data(0, Qt.UserRole) if it else None
+        if ev.key() == Qt.Key_Delete and ch:
+            from nucleo.esboco_modelo.plano_ref import BASES
+            if (ch[0] == "plano" and ch[1] not in BASES and ch[1] != "Esboço 3D") or                     ch[0] in ("fixacao", "link", "nodal", "dist", "peso_proprio", "padrao", "combo"):
+                self.excluir.emit(ch)
+                return
+        super().keyPressEvent(ev)
+
     def leaveEvent(self, ev):
         self.passou.emit(None)
         super().leaveEvent(ev)
@@ -212,6 +223,11 @@ class ArvoreEstudo(QTreeWidget):
         p = ch[1] if len(ch) > 1 and ch[0] not in ("fixacao", "link", "secao", "combo") else None
         if ch[0] in ("plano", "linha", "arco"):
             mn.addAction("Editar esboço neste plano", lambda: self.editar.emit(("plano", ch[1])))
+        if ch[0] == "plano" and ch[1] != "Esboço 3D":
+            from nucleo.esboco_modelo.plano_ref import BASES
+            mn.addAction("Plano a partir deste…", lambda: self.acao.emit("plano_ref", ch))
+            if ch[1] not in BASES:                                 # XY/XZ/YZ da origem não saem (como no SW)
+                mn.addAction("Excluir plano (Del)", lambda: self.excluir.emit(ch))
         if ch[0] == "membro":
             mn.addAction("Editar membro estrutural…", lambda: self.editar.emit(ch))
         if ch[0] in ("membro", "grupo_pecas"):                   # como o "Editar material" do SW
