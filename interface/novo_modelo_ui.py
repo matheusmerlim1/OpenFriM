@@ -5,10 +5,11 @@ from __future__ import annotations
 import numpy as np
 from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QColor, QPainter, QPen
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QCompleter, QDialog, QDialogButtonBox, QDoubleSpinBox,
-                               QFormLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QSpinBox, QVBoxLayout,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox,
+                               QFormLayout, QHBoxLayout, QLabel, QListWidget, QSpinBox, QVBoxLayout,
                                QWidget)
 
+from interface.campo_perfil import CampoPerfil
 from nucleo import modelos_prontos as MP
 from nucleo.modelador import catalogo
 
@@ -191,12 +192,8 @@ class DialogoNovo(QDialog):
                 w = QCheckBox()
                 w.setChecked(bool(p.padrao))
                 w.toggled.connect(self._atualizar)
-            else:                                             # perfil: digita com sugestões do catálogo
-                w = QLineEdit(str(p.padrao))
-                c = QCompleter(self._perfis, w)
-                c.setCaseSensitivity(Qt.CaseInsensitive)
-                c.setFilterMode(Qt.MatchContains)
-                w.setCompleter(c)
+            else:                                             # perfil: família + lista do catálogo (ou digita)
+                w = CampoPerfil(str(p.padrao))
                 w.textChanged.connect(self._atualizar)
             self.campos[p.chave] = w
             self.form.addRow(p.rotulo + ":", w)
