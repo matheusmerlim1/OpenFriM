@@ -5,7 +5,7 @@ SAP2000 (.$2k) → rodar no OpenSees (ou no solver interno) → ver na vista 3D 
 cargas com setas e valores, deformada com deslocamentos, esforços, razão AISC por barra, modos de flambagem, rótulas
 plásticas) → print da janela / imagem da vista → memória de cálculo (.docx).
 
-uso: python -P -m interface.app [arquivo.$2k]      (ou o executável opensees-interface.exe)
+uso: python -P -m interface.app [arquivo.$2k]      (ou o executável OpenFriM.exe)
 """
 
 from __future__ import annotations
