@@ -13,8 +13,8 @@ Eixo Z para cima; estruturas planas ficam no plano XZ.
 
 from __future__ import annotations
 import numpy as np
-from nucleo.conversor_sap import DIRECOES, CargaPonto, Padrao
-from nucleo.modelador import (APOIOS, adicionar_barra, adicionar_no, carga_distribuida, carga_nodal, catalogo,
+from nucleo.conversor_sap import DIRECOES, CargaPonto, Padrao  # noqa: F401 (reexportado)
+from nucleo.modelador import (APOIOS, adicionar_barra, adicionar_no, carga_distribuida, carga_nodal, catalogo,  # noqa: F401 (reexportado)
     definir_apoio, definir_combinacao, definir_rotulas, novo_modelo, secao_para)
 from nucleo.prontos.base import (  # noqa: F401
     CATEGORIAS_N2891,

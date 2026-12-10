@@ -10,14 +10,14 @@ Membro estrutural: escolha o perfil, clique nas linhas (ou use as selecionadas n
 
 Este módulo só reexporta os nomes; o código está em interface/esboco/ e em interface/icones.py.
 """
-# ruff: noqa: F401
-from PySide6.QtWidgets import QDialog
-from interface.icones import icone
-from interface.icones_extra import _icone_extra
-from interface.esboco.constantes import (ACOES, COR_LINHA, COR_LINK, COR_MEMBRO, COR_PREVIA, COR_SEL, FERRAMENTAS,
-                                        LINHA_TIPO, NO_MODELO)
-from interface.esboco.dialogos import DialogoCota, DialogoPlano
-from interface.esboco.paineis import PainelEsboco, PainelEscolherPlano, rolagem
-from interface.esboco.painel_membro import PainelMembro, grupos_perfis
-from interface.esboco.canto import CantoConfirmacao
-from interface.esboco.controle import ControleEsboco
+# Fachada: só reexporta os nomes (os testes e módulos antigos importam daqui).
+from PySide6.QtWidgets import QDialog  # noqa: F401
+from interface.icones import icone  # noqa: F401
+from interface.icones_extra import _icone_extra  # noqa: F401
+from interface.esboco.constantes import (  # noqa: F401
+    ACOES, COR_LINHA, COR_LINK, COR_MEMBRO, COR_PREVIA, COR_SEL, FERRAMENTAS, LINHA_TIPO, NO_MODELO)
+from interface.esboco.dialogos import DialogoCota, DialogoPlano  # noqa: F401
+from interface.esboco.paineis import PainelEsboco, PainelEscolherPlano, rolagem  # noqa: F401
+from interface.esboco.painel_membro import PainelMembro, grupos_perfis  # noqa: F401
+from interface.esboco.canto import CantoConfirmacao  # noqa: F401
+from interface.esboco.controle import ControleEsboco  # noqa: F401

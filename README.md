@@ -136,8 +136,48 @@ Caso de teste: passarelas de acesso a baleeiras, 44 barras, 11 combinações, co
 - O comprimento destravado na verificação é o comprimento da barra no SAP2000.
 - A verificação é uma ferramenta de apoio: o engenheiro responsável confere os resultados.
 
-## Estrutura
-- `nucleo/`: leitura do SAP2000, modelo, geração do script Tcl do OpenSees, leitura dos resultados, AISC 360-16 e
-  memória.
-- `interface/`: janela PySide6 com a vista PyVista.
-- `testes/`: pytest.
+## Arquitetura e estrutura
+Arquitetura **em camadas**:
+- **Núcleo** (`nucleo/`): modelo, conversores, análise, normas e relatórios. Não depende da interface gráfica; o
+  teste `test_organizacao.py` garante isso.
+- **Apresentação** (`interface/`): PySide6 + PyVista. Usa o núcleo.
+- **Motor de análise**: OpenSees (adaptador que gera o script e lê os resultados) ou o solver interno; o
+  `Projeto` escolhe qual usar.
+
+A janela principal é uma **composição de mixins**: `interface.app.Janela` herda um mixin por assunto
+(`interface/janela/`). O controle do esboço (`interface/esboco/controle.py`) e o PropertyManager seguem o mesmo
+padrão. Os módulos antigos (`esboco_ui.py`, `conversor_sap.py`, `modelador.py`…) ficaram como **fachadas**: só
+reexportam os nomes, então os imports antigos continuam valendo.
+
+Regras verificadas pelos testes (`testes/test_organizacao.py`):
+- nenhum arquivo `.py` tem mais de 400 linhas;
+- todo módulo tem docstring;
+- todos os módulos importam sozinhos, sem import circular;
+- o núcleo não importa Qt nem a interface;
+- não há nome indefinido (pyflakes).
+
+```
+opensees_interface.py      ponto de entrada (python -P opensees_interface.py; o .exe do PyInstaller usa o mesmo)
+nucleo/                    sem interface gráfica
+  modelo.py, projeto.py    modelo de análise e projeto (rodadas, resultados)
+  sap/                     SAP2000: modelo em memória, leitura .$2k, áreas, conferência, montagem da análise
+  edicao/                  edição do modelo: nós/barras, áreas, links/cargas, seções, combinações, exportar .$2k
+  esboco_modelo/, geo_esboco/, relacoes/   esboço: planos/linhas/membros, geometria, relações e cotas
+  normas/                  AISC 360-16, ASD 89, NBR 8800, DNV, combinações
+  memoria_calculo/, passo/ memória de cálculo (.docx) e passo a passo da verificação
+  prontos/                 modelos prontos (pórtico, escada, plataforma, pipe rack…)
+  opensees.py, solver.py   motores de análise
+interface/                 PySide6 + PyVista
+  app.py                   Janela = composição dos mixins de interface/janela/
+  janela/                  menus, ribbon, arquivo, análise, vista, desenho, legenda, mouse, cargas, figuras, relatório…
+  esboco/                  esboço como no SOLIDWORKS: controle (mixins), painéis, diálogos, canto ✓/✗
+  estudo_pm/               árvore do estudo e PropertyManager (cargas, apoios, links, áreas)
+  editor_abas/             editor do modelo em tabelas
+  icones.py, icones_extra.py  ícones desenhados com QPainter
+testes/                    pytest (um arquivo por assunto)
+ferramentas/               gerar o executável, catálogo de perfis, importar perfis do SOLIDWORKS
+```
+
+## Sobre
+⚙ Configurações › **Saiba mais** abre uma janela sobre o projeto. Autor: **Matheus Pinheiro Raposo**. Código-fonte:
+<https://github.com/matheusmerlim1/OpenFriM> (licença MIT).

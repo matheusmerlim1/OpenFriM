@@ -2,7 +2,7 @@
 from __future__ import annotations
 import math
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import (QSizePolicy, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox,
     QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton, QSpinBox,
     QToolButton, QVBoxLayout, QWidget)
 from nucleo import esboco_rel as R

@@ -141,7 +141,7 @@ class SelecaoMixin:
         """Seleção do PropertyManager (laranja) e item escolhido na árvore (ciano)."""
         if not self.proj:
             return
-        m, s = self.proj.sap, 0.012 * self._tam()
+        m = self.proj.sap
         nos, barras, cor = [], [], "#ff6d00"
         if self.pm_ativo:
             if self.pm.modo == "fixacao":

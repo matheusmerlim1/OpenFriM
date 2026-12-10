@@ -7,8 +7,8 @@ emite `mudou`; a janela descarta resultados velhos e redesenha.
 from __future__ import annotations
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QMessageBox, QTabWidget, QVBoxLayout, QWidget
-from nucleo import modelador as M
-from nucleo.conversor_sap import DIRECOES, CargaBarra, Padrao
+from nucleo import modelador as M  # noqa: F401 (reexportado)
+from nucleo.conversor_sap import DIRECOES, CargaBarra, Padrao  # noqa: F401 (reexportado)
 from interface.editor_abas.constantes import DIRS, ROTULAS  # noqa: F401
 from interface.editor_abas.util import Tabela, botao, combo, escrever_fatores, fmt, ler_fatores, num  # noqa: F401
 from interface.editor_abas.nos_barras import NosBarrasMixin

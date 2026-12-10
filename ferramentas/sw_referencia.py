@@ -9,7 +9,6 @@ Uso:  python ferramentas/sw_referencia.py PID [pasta_saida]
 Saída: referencia_sw/NN_nome.png (local, fora do git)."""
 from __future__ import annotations
 
-import os
 import sys
 import time
 from pathlib import Path

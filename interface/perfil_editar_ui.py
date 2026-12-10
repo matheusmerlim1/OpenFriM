@@ -105,7 +105,6 @@ class DesenhoCotado(QWidget):
         if fm == "R":
             p.end()
             return
-        h, w = (y1 - y0) / 2, (x1 - x0) / 2
         tf, tw = v.get("tf", 0), v.get("tw", 0)
         if fm in ("I", "C", "Box"):                               # mesa de cima
             xm = x1

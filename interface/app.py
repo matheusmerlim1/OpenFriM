@@ -15,7 +15,7 @@ from pathlib import Path
 import pyvista as pv
 from pyvistaqt import QtInteractor
 from PySide6.QtCore import QSettings, Qt
-from PySide6.QtWidgets import QApplication, QMainWindow, QMessageBox, QGridLayout, QWidget
+from PySide6.QtWidgets import QApplication, QMainWindow, QMessageBox, QGridLayout, QWidget  # noqa: F401 (reexportado)
 from interface.esboco.canto import CantoConfirmacao
 from interface.esboco.controle import ControleEsboco
 from nucleo.projeto import Projeto, definir_opensees, opensees_disponivel

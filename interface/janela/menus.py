@@ -236,7 +236,17 @@ class MenusMixin:
         m.addSection("Catálogo e programa")
         m.addAction("Meus perfis (catálogo)…", lambda: self.meus_perfis())
         m.addAction("Atalhos de teclado…", lambda: self.mostrar_atalhos())
+        m.addSeparator()
+        m.addAction("Saiba mais…", lambda: self.saiba_mais())
         return m
+
+    def saiba_mais(self, exec_: bool = True):
+        """⚙ › Saiba mais: o projeto, o autor e a página no GitHub."""
+        from interface.sobre_ui import DialogoSobre
+        d = DialogoSobre(self)
+        if exec_:
+            d.exec()
+        return d
 
     def _ligar_valores_legenda(self):
         """Botões Valores/Legenda (aba Resultados) ↔ caixas do painel Exibição: um espelha o outro."""

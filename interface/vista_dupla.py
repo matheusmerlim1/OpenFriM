@@ -7,7 +7,6 @@ junto com a principal. Gira/aproxima com o mouse como qualquer vista do VTK.
 """
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QSizePolicy, QToolButton, QVBoxLayout, QWidget
 
 CAMERAS_2 = [("iso", "Iso", "Isométrica"), ("xy", "Topo", "Vista de cima (plano XY)"),

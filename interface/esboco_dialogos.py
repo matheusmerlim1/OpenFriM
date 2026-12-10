@@ -6,7 +6,7 @@ from __future__ import annotations
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (QSizePolicy, QCheckBox, QDialog, QFormLayout, QHBoxLayout, QLabel, QListWidget,
     QListWidgetItem, QPushButton, QToolButton, QVBoxLayout, QWidget)
-from nucleo import esboco_rel as R
+from nucleo import esboco_rel as R  # noqa: F401 (reexportado)
 from interface.esboco.dialogos_relacoes import (  # noqa: F401
     COR_ESTADO,
     DialogoCotaSel,
@@ -260,7 +260,6 @@ class PainelMultiplo(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        from PySide6.QtWidgets import QSizePolicy
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(3)

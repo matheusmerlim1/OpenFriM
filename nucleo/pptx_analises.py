@@ -52,7 +52,7 @@ def legenda(slide, leg: dict, x, y, h):
     from pptx.dml.color import RGBColor
     from pptx.enum.shapes import MSO_SHAPE
     from pptx.enum.text import MSO_ANCHOR
-    from pptx.util import Emu, Inches, Pt
+    from pptx.util import Emu, Inches
     g = slide.shapes.add_group_shape()
     g.name = "Legenda (escala de cores)"
     sh = g.shapes

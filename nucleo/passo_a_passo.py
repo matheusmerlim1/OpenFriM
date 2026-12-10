@@ -10,9 +10,9 @@ Referência ou o _Doc da memória. Unidades internas N, mm, MPa; na tela kN e kN
 
 from __future__ import annotations
 import math
-from nucleo.normas import aisc360_16 as A
-from nucleo.normas import asd89 as S
-from nucleo.normas import dnv_c101, nbr8800
+from nucleo.normas import aisc360_16 as A  # noqa: F401 (reexportado)
+from nucleo.normas import asd89 as S  # noqa: F401 (reexportado)
+from nucleo.normas import dnv_c101, nbr8800  # noqa: F401 (reexportado)
 from nucleo.passo.base import _b, _eq, _fator_aisc, _n, _op_fator, _sec, _txt_valor, ficha_sap  # noqa: F401
 from nucleo.passo.aisc import flambagem_aisc
 from nucleo.passo.nbr_asd import flambagem_asd, flambagem_nbr

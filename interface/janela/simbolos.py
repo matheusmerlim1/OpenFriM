@@ -34,7 +34,7 @@ class SimbolosMixin:
         return s, desce
 
     def _apoios(self, pl):
-        from interface.simbolos_apoio import COR_PREVIA, desenhar_sap as desenhar_apoios
+        from interface.simbolos_apoio import desenhar_sap as desenhar_apoios
         m = self.proj.sap
         if not m.restricoes:
             return 0

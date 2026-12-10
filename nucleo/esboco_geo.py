@@ -13,8 +13,8 @@ Coordenadas 2D (u, v) no plano do esboço; tudo é gravado em 3D.
 
 from __future__ import annotations
 import numpy as np
-from nucleo.esboco import Plano, esboco_do_modelo, intersecao_2d, nova_linha
-from nucleo.esboco_rel import novo_id
+from nucleo.esboco import Plano, esboco_do_modelo, intersecao_2d, nova_linha  # noqa: F401 (reexportado)
+from nucleo.esboco_rel import novo_id  # noqa: F401 (reexportado)
 from nucleo.geo_esboco.entidades import (  # noqa: F401
     TOL,
     _ang,

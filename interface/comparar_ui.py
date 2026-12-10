@@ -4,7 +4,7 @@ from __future__ import annotations
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QLabel, QListWidget,
-                               QListWidgetItem, QRadioButton, QSplitter, QTableWidget, QTableWidgetItem, QTextEdit,
+                               QListWidgetItem, QRadioButton, QTableWidget, QTableWidgetItem, QTextEdit,
                                QVBoxLayout)
 
 from nucleo.normas import NORMAS, metodo_do_modelo, norma_do_modelo

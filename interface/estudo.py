@@ -12,9 +12,9 @@ from __future__ import annotations
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QCheckBox, QComboBox, QFormLayout, QGridLayout,
     QGroupBox, QHBoxLayout, QLabel, QListWidget, QPushButton, QRadioButton, QStyle, QToolButton, QVBoxLayout, QWidget)
-from nucleo import cargas_norma as CN
+from nucleo import cargas_norma as CN  # noqa: F401 (reexportado)
 from nucleo import modelador as M
-from nucleo.conversor_sap import DIRECOES, CargaBarra, Padrao
+from nucleo.conversor_sap import DIRECOES, CargaBarra, Padrao  # noqa: F401 (reexportado)
 from interface.estudo_pm.constantes import CORES_PADRAO, DIRECOES_TELA, GDL  # noqa: F401
 from interface.estudo_pm.textos import (  # noqa: F401
     _spin,

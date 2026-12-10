@@ -142,7 +142,7 @@ def cotar_linha(m, plano: Plano, k: int, comprimento: float | None = None, angul
     if presas:
         raise ValueError(f"a ponta que anda está ligada ao membro L{presas[0] + 1}")
     # a cota fica gravada (cota de comando) e o resolvedor mantém as relações; a ponta fixa é a âncora
-    from nucleo.esboco_rel import adicionar_cota, alvo_angulo
+    from nucleo.esboco_rel import adicionar_cota
     base = (plano.origem, plano.u, plano.v)
     ref_k = f"L{ln['id']}"
     # só a ponta livre (e o que está preso nela) anda; todo o resto fica onde está nesta operação
