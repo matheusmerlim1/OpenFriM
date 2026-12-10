@@ -141,6 +141,10 @@ class DialogoEditarPerfil(QDialog):
         self.ed_nome.setToolTip("Nome da seção nova no modelo (o perfil original não muda)")
         topo.addRow("Forma", self.cb_forma)
         topo.addRow("Nome da seção", self.ed_nome)
+        from PySide6.QtWidgets import QCheckBox
+        self.ck_catalogo = QCheckBox("Salvar também em Meus perfis (catálogo: usar em outros modelos, como no SAP2000)")
+        self.ck_catalogo.setToolTip("O perfil fica no seletor de perfis, na norma 'Meus perfis', para qualquer modelo")
+        topo.addRow(self.ck_catalogo)
         lay.addLayout(topo)
         meio = QHBoxLayout()
         esq = QVBoxLayout()
@@ -244,6 +248,13 @@ class DialogoEditarPerfil(QDialog):
             self.lb_erro.setText("Dê um nome à seção.")
             return
         self.nova["SectionName"] = nome
+        if self.ck_catalogo.isChecked():
+            from nucleo import perfis_usuario as PU
+            try:
+                PU.salvar(nome, self.forma(), self.valores())
+            except ValueError as e:
+                self.lb_erro.setText(str(e))
+                return
         self.resultado = (nome, self.nova)
         self.accept()
 

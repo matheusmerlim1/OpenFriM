@@ -105,6 +105,7 @@ class ModeloSAP:
     preferencias_aco: dict
     arquivo: str = ""
     verificacao: dict = field(default_factory=dict)   # norma escolhida na interface (tabela própria no .$2k)
+    cores: dict = field(default_factory=dict)         # cor das linhas por perfil/material (nucleo/cores_modelo.py)
     esboco: dict = field(default_factory=lambda: {"planos": [], "linhas": []})   # nucleo/esboco.py
     casos: dict = field(default_factory=dict)         # caso de carga → {"tipo", "cargas": [(padrão, fator)]}
     rotulos: dict = field(default_factory=lambda: {"juntas": {}, "barras": {}})   # nº interno → nome no SAP2000
@@ -580,6 +581,9 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
 
     _conferir_modelo(m, aviso)
     m.verificacao = dict((T.get("OPENSEES INTERFACE - VERIFICACAO") or [{}])[0])
+    if T.get("OPENSEES INTERFACE - CORES"):
+        from .cores_modelo import ler_s2k as _ler_cores
+        m.cores = _ler_cores(T["OPENSEES INTERFACE - CORES"])
     from .esboco import ler_s2k as _ler_esboco
     m.esboco = _ler_esboco(T)
     return m

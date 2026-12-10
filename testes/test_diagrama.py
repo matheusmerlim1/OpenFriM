@@ -1,0 +1,65 @@
+"""Diagrama de esforços como o SAP2000 (09/dez: "no sap ao analisar um perfil ele mostra de forma diferente o momento
+fletor e força cortante… com essas barras que mostra pra onde está a força ou momento")."""
+import os
+
+import numpy as np
+import pytest
+
+from nucleo import diagrama as D
+from testes.test_resultados_tensao import L, P, _balanco
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+
+def test_faixa_corta_no_zero():
+    pts, faces, vals = D.faixa(np.zeros(3), np.array([1.0, 0, 0]), np.array([0, 0, 1.0]),
+                               [(0.0, -2.0), (1000.0, 2.0)], 10.0)
+    assert len(faces) == 8 and 0.0 in vals                    # dois triângulos, zero no meio
+    z = [p for p, v in zip(pts, vals) if v == 0.0][0]
+    assert z[0] == pytest.approx(500.0)
+
+
+def test_balanco_momento_do_lado_tracionado(tmp_path):
+    """Balanço em X com carga −Z na ponta: o engaste tem M3 = −P·L (tração em cima) → diagrama para +Z (−2 × M3 < 0),
+    altura máxima = fração × tamanho no engaste e zero na ponta."""
+    pj, rod = _balanco(tmp_path)
+    Pt, F, V, ext = D.diagrama(pj.sap, pj.esforcos(rod), "M3", tamanho=1000.0, fracao=0.1)
+    assert V.min() == pytest.approx(-P * L / 1e6)
+    topo = Pt[np.argmax(Pt[:, 2])]
+    assert topo[2] == pytest.approx(100.0) and topo[0] == pytest.approx(0.0)   # 0,1 × 1000 mm no engaste
+    assert Pt[:, 2].min() >= -1e-9                                              # tudo do lado de cima
+    assert ext and ext[0][1] == pytest.approx(-P * L / 1e6)
+
+
+def test_cortante_constante_no_plano_1_2(tmp_path):
+    pj, rod = _balanco(tmp_path)
+    Pt, F, V, _ = D.diagrama(pj.sap, pj.esforcos(rod), "V2", 1000.0)
+    assert np.allclose(np.abs(V), P / 1e3) and np.allclose(Pt[:, 1], 0.0)   # faixa retangular, plano XZ
+    assert len(F) % 4 == 0
+
+
+def test_esforco_sem_diagrama():
+    with pytest.raises(ValueError):
+        D.diagrama(None, [], "X", 1.0)
+
+
+def test_vista_desenha_o_diagrama(tmp_path):
+    QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+    pytest.importorskip("pyvistaqt")
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    from interface.app import Janela
+    pj, rod = _balanco(tmp_path)
+    j = Janela(fora_da_tela=True)
+    try:
+        j._carregar(pj)
+        j.cb_combo.setCurrentText("C1")
+        j._rodou(rod)
+        j.ac_diagrama.setChecked(True)
+        j.cb_vista.setCurrentText("Esforço M3")
+        j.desenhar()
+        assert "diagrama" in j.vista.renderer.actors
+        j.ac_diagrama.setChecked(False)
+        assert "diagrama" not in j.vista.renderer.actors
+    finally:
+        j.modificado = False
+        j.close()

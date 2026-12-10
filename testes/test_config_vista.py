@@ -1,0 +1,83 @@
+"""Opções de vista pedidas em 09/dez: valores/legenda separados, botão ⚙ Configurações, Abrir aceita IGES,
+sem botões Importar na barra, Meus perfis."""
+import os
+
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+
+@pytest.fixture
+def j(tmp_path, monkeypatch):
+    QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+    pytest.importorskip("pyvistaqt")
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    monkeypatch.setenv("OPENFRIM_CONFIG", str(tmp_path / "cfg.ini"))
+    from interface.app import Janela
+    w = Janela(fora_da_tela=True)
+    yield w
+    w.modificado = False
+    w.close()
+
+
+def test_valores_e_legenda_independentes(j):
+    j.ck_valores.setChecked(False)
+    assert not j.ac_valores.isChecked()
+    j.ac_legenda.setChecked(False)
+    assert not j.ck_legenda.isChecked()
+    assert j.cfg.value("vista/legenda") == "0" and j.cfg.value("vista/valores") == "0"
+
+
+def test_legenda_oculta_nao_desenha_barra(j):
+    j.ck_legenda.setChecked(False)
+    j._legenda_info = "x"
+
+    class Pl:
+        def add_scalar_bar(self, **k):
+            raise AssertionError("não devia desenhar a legenda")
+
+    class Ator:
+        class mapper:
+            class lookup_table:
+                annotations = {}
+    est = j.grafico.estilo("Esforço V2")
+    j._legenda(Pl(), Ator(), "Esforço V2", "Esforço V2 (kN)", est, (0.1, 0.5), 12, 0.0, 1.0, None, (0.0, 1.0))
+    assert j._legenda_info is None
+
+
+def test_menu_configuracoes(j):
+    m = j._montar_menu_config()
+    textos = [a.text() for a in m.actions()]
+    assert "Mostrar valores" in textos and "Mostrar legenda (barra de cores)" in textos
+    assert any("Cores das linhas" in t for t in textos) and any("Meus perfis" in t for t in textos)
+    a = next(a for a in m.actions() if a.text() == "Mostrar valores")
+    a.setChecked(not a.isChecked())
+    assert j.ck_valores.isChecked() == a.isChecked()
+
+
+def test_sem_botoes_importar_na_barra(j):
+    from PySide6.QtWidgets import QToolBar
+    nomes = [a.text() for tb in j.findChildren(QToolBar) for a in tb.actions()]
+    assert "Importar IGES" not in nomes and "Importar SOLIDWORKS" not in nomes
+
+
+def test_abrir_iges_vira_importar(j, monkeypatch):
+    chamado = []
+    monkeypatch.setattr(j, "importar_iges", lambda arq: chamado.append(arq))
+    j.abrir("C:/x/linhas.IGS")
+    assert chamado == ["C:/x/linhas.IGS"]
+
+
+def test_meus_perfis_novo_e_remover(j, tmp_path):
+    from interface.meus_perfis_ui import DialogoMeusPerfis
+    from nucleo import perfis_usuario as PU
+    from nucleo.modelador import catalogo
+    d = DialogoMeusPerfis(j)
+    nome = d.novo(preencher=lambda dlg: (dlg.ed_nome.setText("MEU-W1"), dlg._ok(), True)[-1])
+    assert nome == "MEU-W1" and "MEU-W1" in PU.nomes() and "MEU-W1" in catalogo()
+    assert str(tmp_path) in str(PU.arquivo())
+    from interface.esboco_ui import grupos_perfis
+    assert any("MEU-W1" in ps for tipos in grupos_perfis().values() for ps in tipos.values())
+    d.lista.setCurrentRow(PU.nomes().index("MEU-W1"))
+    assert d.remover_sel(confirmar=False)
+    assert "MEU-W1" not in catalogo()

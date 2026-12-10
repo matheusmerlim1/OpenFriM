@@ -418,13 +418,12 @@ def test_fixacao_mostra_previa_do_apoio(j):
     j.abrir_pm("fixacao")
     j.pm.definir_selecao([no])
     at = j.vista.renderer.actors
-    assert "previa_apoio" in at and "previa_apoio_hachura" in at               # engaste: base hachurada
+    assert "previa_apoio" in at                                                # estilo SAP2000: arame (09/dez)
     assert np.allclose(at["previa_apoio"].GetProperty().GetColor(), pv.Color(COR_PREVIA).float_rgb, atol=0.01)
     n_eng = at["previa_apoio"].GetMapper().GetInput().GetNumberOfPoints()
     j.pm.cb_apoio.setCurrentText("Rolete Z")                                    # troca o tipo: a prévia muda
     at = j.vista.renderer.actors
     assert at["previa_apoio"].GetMapper().GetInput().GetNumberOfPoints() != n_eng
-    assert "previa_apoio_hachura" in at                                         # rolete: chão hachurado + contornos
     z = at["previa_apoio"].GetBounds()
     assert z[5] <= m.juntas[no][2] + 1e-6                                       # todo embaixo do nó
     assert j._pm_ok()

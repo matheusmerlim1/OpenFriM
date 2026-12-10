@@ -49,6 +49,19 @@ memória de cálculo em Word. O modelo volta para o SAP2000 com perfis, cargas e
   explicação de qual carga é e a memória da conta na barra escolhida — NBR 8800 Anexo B (cobertura, laje em
   construção), Petrobras N-2891 (pontes de tubulação: vigas principal, intermediária, longitudinal e atrito),
   ISO 14122-2/-3 (plataformas, escadas, degraus, guarda-corpo), DNV-OS-C101 Tab. 1 (conveses) e NR-18 (periferia).
+- Esforços como diagrama do SAP2000 (P, V2, V3, T, M2, M3): faixa preenchida ao longo de cada barra, com largura
+  proporcional ao valor e o momento do lado tracionado. Para voltar às barras coloridas, use o botão "Esforços: diagrama".
+- Valores e legenda independentes (botões "Valores" e "Legenda" na aba 5): mostrar só a legenda, só os números, ou
+  nenhum dos dois.
+- Botão **⚙ Configurações** no canto da barra de cima, que reúne as opções de exibição, as opções do gráfico, as cores
+  das linhas, Meus perfis e os atalhos.
+- Cores das linhas (Vista › Cores das linhas): uma cor por perfil, por material ou única, editável; fica salva no
+  modelo.
+- Apoios desenhados como no SAP2000 (pirâmide verde em arame).
+- **Meus perfis** (Editar › Meus perfis): permite criar, editar e remover perfis do seu catálogo (em meus_perfis.json).
+  Eles aparecem no seletor de perfis, na norma "Meus perfis", em qualquer modelo. O editor de perfil também pode salvar
+  ali com a caixa "Salvar também em Meus perfis".
+- Abrir aceita .$2k/.s2k/.sdb, .sldprt (peça soldada) e .igs/.iges (linhas). Não há botões de importar separados.
 
 Sem o OpenSees, um solver interno faz 1ª e 2ª ordem elástica.
 

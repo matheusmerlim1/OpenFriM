@@ -247,10 +247,12 @@ class Janela(QMainWindow):
         self._acao(m, "Gravidade (peso próprio)…", lambda: self._arvore_acao("peso_proprio", None))
         self._acao(m, "Novo padrão de carga…", lambda: self._arvore_acao("novo_padrao", None))
         m = mb.addMenu("E&ditar")
+        self._acao(m, "Meus perfis (catálogo)…", lambda: self.meus_perfis())
         self._acao(m, "Desfazer", lambda: self.esb.desfazer(), "Ctrl+Z")
         self._acao(m, "Refazer", lambda: self.esb.refazer_(), "Ctrl+Y")
         self.menu_vista = mb.addMenu("&Vista")
         from interface.navegacao import TECLA_VISTA
+        self._acao(self.menu_vista, "Cores das linhas (perfil / material)…", lambda: self.cores_linhas())
         mo = self.menu_vista.addMenu("Orientação (como no SOLIDWORKS)")
         for k, nome in TECLA_VISTA.items():
             self._acao(mo, nome, lambda n=nome: self.nav.vista(n) if self.proj else None, f"Ctrl+{int(k) - int(Qt.Key_0)}")
@@ -311,9 +313,7 @@ class Janela(QMainWindow):
         ta.setObjectName("arquivo")
         self.addToolBar(ta)
         for nome, func, ic in [("Novo", self.novo_assistente, QStyle.SP_FileIcon), ("Abrir", self._pedir_arquivo,
-                                QStyle.SP_DialogOpenButton), ("Salvar", self.salvar, QStyle.SP_DialogSaveButton),
-                               ("Importar IGES", self.importar_iges, QStyle.SP_ArrowDown),
-                               ("Importar SOLIDWORKS", self.importar_sw, QStyle.SP_ArrowDown)]:
+                                QStyle.SP_DialogOpenButton), ("Salvar", self.salvar, QStyle.SP_DialogSaveButton)]:
             a = self._acao(ta, nome, func)
             a.setIcon(self.style().standardIcon(ic))
         ta.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
@@ -358,6 +358,20 @@ class Janela(QMainWindow):
         self.ac_direita.setShortcut(QKeySequence("Ctrl+Shift+R"))
         self.ac_direita.toggled.connect(lambda v: self.esconder_direita(not v))
         tb.addAction(self.ac_direita)
+        from PySide6.QtWidgets import QSizePolicy, QToolButton, QMenu
+        mola = QWidget()
+        mola.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        tb.addWidget(mola)                                   # o botão fica no canto, no fim da barra
+        self.bt_config = QToolButton()
+        self.bt_config.setText("⚙ Configurações")
+        self.bt_config.setToolButtonStyle(Qt.ToolButtonTextOnly)
+        self.bt_config.setPopupMode(QToolButton.InstantPopup)
+        self.bt_config.setToolTip("Todas as opções de exibição num lugar só: valores, legenda, rótulos, apoios, "
+                                  "perfis, diagrama, cores das linhas, opções do gráfico, atalhos…")
+        self.menu_config = QMenu(self.bt_config)
+        self.menu_config.aboutToShow.connect(self._montar_menu_config)
+        self.bt_config.setMenu(self.menu_config)
+        tb.addWidget(self.bt_config)
         self._command_manager()
         self.cb_combo.currentIndexChanged.connect(lambda _: self._rodada_mudou())
         self.cb_analise.currentIndexChanged.connect(lambda _: self._rodada_mudou())
@@ -451,6 +465,11 @@ class Janela(QMainWindow):
         self.ac_perfis = c("normal", "Estrutura: perfis", lambda: None,
                            "Trocar entre mostrar a estrutura com os PERFIS (forma real) ou só com LINHAS")
         p.grande(self.ac_perfis)
+        p.grande(c("tabela", "Meus perfis…", lambda: self.meus_perfis(),
+                   "Criar, editar e remover perfis do seu catálogo — depois escolha-os no seletor de perfis "
+                   "(norma 'Meus perfis'), em qualquer modelo, como no SAP2000"))
+        p.grande(c("tabela", "Cores das linhas…", lambda: self.cores_linhas(),
+                   "Cor das linhas e dos perfis: mesma cor por perfil, por material ou uma só; clique para trocar"))
         # 3) FIXAÇÕES E CARGAS
         p = cm.aba("3 Fixações e cargas", "Apoios, cargas e combinações")
         p.grande(c("fixacao", "Fixação", lambda: self.abrir_pm("fixacao"), "Apoios: engaste, rótula, rolete…"))
@@ -563,6 +582,20 @@ class Janela(QMainWindow):
         self.ac_perfis_res = c("normal", "Resultados: perfis", lambda: None,
                                "Trocar entre mostrar os resultados (cores) nos PERFIS 3D ou só nas LINHAS das barras")
         p.grande(self.ac_perfis_res)
+        self.ac_diagrama = c("normal", "Esforços: diagrama", lambda: None,
+                             "Esforços (P, V, T, M) como no SAP2000: faixa preenchida ao longo de cada barra, com a "
+                             "largura proporcional ao valor (momento do lado tracionado); desligado = barras coloridas")
+        self.ac_diagrama.setCheckable(True)
+        self.ac_diagrama.setChecked(self.cfg.value("vista/diagrama", "1") != "0")
+        self.ac_diagrama.toggled.connect(lambda on: (self.cfg.setValue("vista/diagrama", "1" if on else "0"),
+                                                     self.desenhar()))
+        p.grande(self.ac_diagrama)
+        self.ac_valores = c("normal", "Valores", lambda: None,
+                            "Mostrar/ocultar os números na vista (a legenda de cores continua) — como no SAP2000")
+        self.ac_legenda = c("normal", "Legenda", lambda: None, "Mostrar/ocultar a barra de cores (legenda) do resultado")
+        for a in (self.ac_valores, self.ac_legenda):
+            a.setCheckable(True)
+            p.grande(a)
         p.grande(self.ac_perfis)                               # o da estrutura também aqui (ligados em _paineis)
         # 6) REFERÊNCIA: cada norma (equações, fatores de carga, passo a passo das contas) — pedido 09/dez
         p = cm.aba("6 Referência", "Normas usadas: a matemática, os fatores de carga e o passo a passo das contas")
@@ -594,7 +627,9 @@ class Janela(QMainWindow):
         self.sp_escala.setRange(0, 1e5)
         self.sp_escala.setValue(self.grafico.escala)
         self.ck_valores = QCheckBox("Mostrar valores")
-        self.ck_valores.setChecked(True)
+        self.ck_valores.setChecked(self.cfg.value("vista/valores", "1") != "0")
+        self.ck_legenda = QCheckBox("Mostrar legenda (barra de cores)")
+        self.ck_legenda.setChecked(self.cfg.value("vista/legenda", "1") != "0")
         self.ck_rotulos = QCheckBox("Números de nós e barras")
         self.ck_apoios = QCheckBox("Símbolos de apoio")
         self.ck_apoios.setChecked(True)
@@ -613,6 +648,7 @@ class Janela(QMainWindow):
                                  "— o mesmo que os botões da aba 5 Resultados")
         f.addRow("Mostrar (resultado)", self.cb_vista)
         f.addRow(self.ck_valores)
+        f.addRow(self.ck_legenda)
         f.addRow(self.ck_rotulos)
         f.addRow(self.ck_apoios)
         f.addRow(self.ck_perfis)
@@ -637,8 +673,11 @@ class Janela(QMainWindow):
         for s in (self.cb_vista.currentIndexChanged, self.cb_modo.currentIndexChanged, self.sl_passo.valueChanged):
             s.connect(lambda _: self.desenhar())
         self.sl_passo.valueChanged.connect(lambda _: self._atualizar_painel_resultados())
-        for ck in (self.ck_valores, self.ck_rotulos, self.ck_apoios, self.ck_perfis, self.ck_perfis_res):
+        for ck in (self.ck_valores, self.ck_legenda, self.ck_rotulos, self.ck_apoios, self.ck_perfis, self.ck_perfis_res):
             ck.toggled.connect(lambda _: self.desenhar())
+        for ck, chave in ((self.ck_valores, "vista/valores"), (self.ck_legenda, "vista/legenda")):
+            ck.toggled.connect(lambda on, k=chave: self.cfg.setValue(k, "1" if on else "0"))
+        self._ligar_valores_legenda()                         # botões Valores / Legenda da aba Resultados
         self._ligar_alternancia_perfis()                       # botões Estrutura / Resultados: perfis ↔ linhas
         self.sp_escala.editingFinished.connect(self._escala_mudou)
         self.sp_fonte.editingFinished.connect(self.desenhar)
@@ -787,9 +826,10 @@ class Janela(QMainWindow):
             return
         arq, _ = QFileDialog.getOpenFileName(self, "Modelo do SAP2000 ou do OpenFriM",
                                              self.cfg.value("pasta", ""),
-                                             "Modelos (*.$2k *.s2k *.sdb *.sldprt);;SAP2000 texto (*.$2k *.s2k);;"
+                                             "Modelos (*.$2k *.s2k *.sdb *.sldprt *.igs *.iges);;SAP2000 texto (*.$2k *.s2k);;"
                                              "SAP2000 binário — precisa do SAP2000 instalado (*.sdb);;"
-                                             "Peça soldada do SOLIDWORKS — precisa do SOLIDWORKS (*.sldprt)")
+                                             "Peça soldada do SOLIDWORKS — precisa do SOLIDWORKS (*.sldprt);;"
+                                             "Linhas IGES do SOLIDWORKS (*.igs *.iges)")
         if arq:
             self.abrir(arq)
 
@@ -902,6 +942,9 @@ class Janela(QMainWindow):
         from PySide6.QtWidgets import QApplication
         if str(arquivo).lower().endswith(".sldprt"):       # peça soldada: modelo novo com os membros dela
             return self.importar_sw(arquivo, novo=True)
+        if str(arquivo).lower().endswith((".igs", ".iges")):   # linhas IGES: modelo novo com as barras delas
+            self.novo()
+            return self.importar_iges(arquivo)
         sdb = str(arquivo).lower().endswith(".sdb")
         if sdb:
             self.log("Abrindo o .sdb numa instância própria e oculta do SAP2000 (a sua não é tocada)…")
@@ -1448,7 +1491,7 @@ class Janela(QMainWindow):
         return s, desce
 
     def _apoios(self, pl):
-        from interface.simbolos_apoio import desenhar as desenhar_apoios
+        from interface.simbolos_apoio import COR_PREVIA, desenhar_sap as desenhar_apoios
         m = self.proj.sap
         if not m.restricoes:
             return 0
@@ -1552,8 +1595,7 @@ class Janela(QMainWindow):
 
     def _previa_apoio(self, pl):
         """Acessório de fixação aberto: o símbolo do apoio escolhido em verde nos nós selecionados (muda com o tipo)."""
-        from interface.simbolos_apoio import COR_PREVIA
-        from interface.simbolos_apoio import desenhar as desenhar_apoios
+        from interface.simbolos_apoio import COR_PREVIA, desenhar_sap as desenhar_apoios
         m = self.proj.sap
         nos = [j for j in self.pm.nos_selecionados() if j in m.juntas]
         r = self.pm.restricao()
@@ -1561,7 +1603,7 @@ class Janela(QMainWindow):
             return 0
         s, desce = self._tam_apoio(set(nos))
         return desenhar_apoios(pl, [(r, m.juntas[j] - [0, 0, desce]) for j in nos], s, cor=COR_PREVIA,
-                               hachura="#1b5e20", nome="previa_apoio")
+                               nome="previa_apoio", largura=3.0)       # prévia: laranja, mais grossa
 
     @staticmethod
     def _setas(pl, caudas, vetores, cor, cabeca):
@@ -1785,18 +1827,23 @@ class Janela(QMainWindow):
                 pl.add_mesh(malha, color="#455a64", line_width=3, pickable=True)
                 cab = self._desenhar_cargas(pl, None, self.arvore.padroes_visiveis())
             else:
-                nomes = sorted({self.proj.sap.barras[f]["secao"] for f in fs})
-                malha.cell_data["seção"] = np.array([nomes.index(self.proj.sap.barras[f]["secao"]) % 10 for f in fs])
-                pl.add_mesh(malha, scalars="seção", cmap="tab10", clim=(0, 9), line_width=4, show_scalar_bar=False,
-                            pickable=True)
+                from nucleo import cores_modelo as CM
+                m_c = self.proj.sap
+                md = CM.modo(m_c)
+                cores_g = CM.mapa(m_c, md)
+                grupo_f = {int(f): CM.grupo_da_barra(m_c, int(f), md) for f in set(np.asarray(fs).tolist())}
+                malha.cell_data["cor"] = np.array([[int(round(255 * x)) for x in CM.rgb(cores_g[grupo_f[int(f)]])]
+                                                   for f in fs], dtype=np.uint8).reshape(-1, 3)
+                pl.add_mesh(malha, scalars="cor", rgb=True, line_width=4, show_scalar_bar=False, pickable=True)
                 if self.ck_perfis.isChecked():
-                    self._perfis_3d(pl, nomes)
-                lut = pv.LookupTable("tab10")
-                lut.scalar_range = (0, 9)
-                pl.add_legend([[s, lut.map_value(k % 10)[:3]] for k, s in enumerate(nomes)][:12], bcolor="white",
-                              face="line", size=(0.2, min(0.045 * len(nomes), 0.5)), loc="lower right")
-                cab = "Modelo — seções" + ("" if vista == "Modelo (seções)" else
-                                           f" ({vista}: rode a análise / a verificação primeiro)")
+                    self._perfis_3d(pl, cores_g, md)
+                usados = [g for g in cores_g if g in set(grupo_f.values())]
+                if md != "unica":
+                    pl.add_legend([[g, CM.rgb(cores_g[g])] for g in usados][:12], bcolor="white", face="line",
+                                  size=(0.2, min(0.045 * len(usados), 0.5)), loc="lower right")
+                cab = {"perfil": "Modelo — cor por perfil", "material": "Modelo — cor por material",
+                       "unica": "Modelo"}[md] + ("" if vista == "Modelo (seções)" else
+                                                 f" ({vista}: rode a análise / a verificação primeiro)")
             if self.ck_rotulos.isChecked():
                 self._numeros(pl, pts_s, elem_s, fs, ids)
             self._desenhar_areas_modelo(pl, combo if vista == "Cargas" else None,
@@ -1845,6 +1892,7 @@ class Janela(QMainWindow):
             og = self.grafico
             fator = og.fator_deformada(float(np.linalg.norm(d, axis=1).max()), tam) if og.escala_auto else \
                 self.sp_escala.value()
+            g_pts0 = pts
             pts = pts + d * fator
             self._txt_deformacao = ("sem deformação" if fator == 0 else
                                     "deformada (escala " + fmt(fator, 1 if fator < 10 else 0) + "×)")
@@ -1861,6 +1909,9 @@ class Janela(QMainWindow):
                         if escalares[k] > 0.05 * escalares.max():
                             rot_p.append(meio[k])
                             rot_t.append(og.texto(escalares[k]))
+            elif vista.startswith("Esforço") and self.ac_diagrama.isChecked():
+                cab = self._diagrama_esforco(pl, rod, vista.split()[-1], passo, tam, rot_p, rot_t)
+                pts = g_pts0                                     # diagrama no eixo indeformado (como o SAP)
             elif vista.startswith("Esforço"):
                 comp = vista.split()[-1]
                 from nucleo.grafico import grandeza_do_componente
@@ -1895,7 +1946,8 @@ class Janela(QMainWindow):
                 and self.grafico.estilo(vista).modo == "fator"):        # como o SAP: valor ÷ limite, de 0 a 1
             escalares, sv, titulo, cab = self._para_fator(vista, escalares, sv, cas, g, pts, tam, rot_p, rot_t, cab)
         todos =escalares if sv is None else (sv if escalares is None or not len(escalares) else np.r_[escalares, sv])
-        if vista != "Razão (norma)" and self.ck_perfis_res.isChecked():   # resultado no perfil 3D (não só na linha)
+        diagrama_on = vista.startswith("Esforço") and self.ac_diagrama.isChecked() and rod is not None
+        if vista != "Razão (norma)" and self.ck_perfis_res.isChecked() and not diagrama_on:   # resultado no perfil 3D
             solidos = self.solidos_deformados(combo, pts, escalares)
         if vista != "Razão (norma)":
             malha = self._linhas(pts, g["elementos"])
@@ -1906,6 +1958,8 @@ class Janela(QMainWindow):
                 if solidos is not None:
                     from interface.perfil_ui import desenhar_solido
                     desenhar_solido(pl, solidos, "#1565c0", nome="perfil_resultado")
+                elif diagrama_on:                             # eixo das barras sob o diagrama
+                    pl.add_mesh(malha, color=self._cores()["texto"], line_width=2, pickable=True)
                 else:
                     pl.add_mesh(malha, color="#1565c0", line_width=4, pickable=True)
             else:
@@ -2121,6 +2175,46 @@ class Janela(QMainWindow):
     # ---- legenda (escala de cores) arrastável, como a do SOLIDWORKS Simulation --------------------------------
     NOME_LIMITE = {"Deformada": "δ adm", "Razão (norma)": "razão 1,0"}
 
+    def _diagrama_esforco(self, pl, rod, comp: str, passo: int, tam: float, rot_p: list, rot_t: list) -> str:
+        """Diagrama do esforço como o SAP2000: faixa preenchida em cada barra (largura ∝ valor, momento do lado
+        tracionado), cores pelo valor com sinal, legenda e o máximo/mínimo de cada barra escritos na ponta."""
+        from nucleo.diagrama import diagrama
+        from nucleo.grafico import grandeza_do_componente
+        og = self.grafico
+        gr = grandeza_do_componente(comp)
+        un = og.unidade(gr)
+        P, F, V, ext = diagrama(self.proj.sap, self.proj.esforcos(rod, passo), comp, tam)
+        fator_un = float(og.converter(np.array([1.0]), gr)[0]) if len(V) else 1.0
+        V = V * fator_un
+        titulo = f"{comp} ({un})"
+        cab = f"{rod.combo} — {ANALISES[rod.analise]} — diagrama de {comp} ({un})"
+        if not len(F):
+            return cab + " — sem esforço"
+        malha = pv.PolyData(P, F)
+        malha.point_data[titulo] = V
+        lo, hi = float(V.min()), float(V.max())
+        if hi <= lo:
+            hi = lo + max(abs(lo), 1.0) * 1e-6
+        est = og.estilo(f"Esforço {comp}")
+        ator = pl.add_mesh(malha, scalars=titulo, cmap=est.mapa, clim=(lo, hi), n_colors=est.n_cores or 256,
+                           show_scalar_bar=False, opacity=0.9, pickable=False, name="diagrama")
+        pl.add_mesh(malha.extract_feature_edges(boundary_edges=True, feature_edges=False, manifold_edges=False,
+                                                non_manifold_edges=False), color="#37474f", line_width=1,
+                    pickable=False, name="diagrama_contorno")
+        from nucleo.grafico import LEGENDA
+        larg, alt = LEGENDA.get(est.legenda, LEGENDA["Média"])
+        self._legenda(pl, ator, f"Esforço {comp}", titulo, est, (larg, alt), int(est.tam_fonte) or self._fonte(),
+                      lo, hi, None, (lo, hi))
+        self._faixa_atual = (lo, hi, titulo)
+        if self.ck_valores.isChecked():
+            pe = np.array([e[0] for e in ext]) if ext else np.zeros((0, 3))
+            ve = np.array([e[1] * fator_un for e in ext])
+            for k in self._espalhar(pe, np.abs(ve), 0.04 * tam)[:40] if len(ext) else []:
+                rot_p.append(pe[k])
+                rot_t.append(og.texto(ve[k]))
+        k = int(np.argmax(np.abs(V)))
+        return cab + f"; máximo {og.texto(V[k])} {un}"
+
     def _legenda(self, pl, ator, vista, titulo, est, tam, fs, lo, hi, limite, minmax):
         """Barra de cores com fundo, título em 2 linhas (resultado + grandeza/unidade), máx./mín. do resultado e
         o limite (fy, esforço de escoamento, flecha admissível) marcado na barra quando cai dentro da escala.
@@ -2155,6 +2249,11 @@ class Janela(QMainWindow):
                                "minmax": (float(minmax[0]), float(minmax[1])), "acima": est.modo == "fator",
                                "maxmin_txt": "Máx.: " + og.texto(minmax[1]) + "\nMín.: " + og.texto(minmax[0])}
         if pl is not self.vista and getattr(self, "_limpa_fig", False):
+            return
+        if not self.ck_legenda.isChecked():                  # só o modelo colorido (e os valores, se ligados)
+            self._legenda_info = None
+            if pl is self.vista:
+                self._soltar_legenda()
             return
         if pl is self.vista:
             self._titulo_legenda_atual = tit_leg
@@ -3085,6 +3184,51 @@ class Janela(QMainWindow):
         self.desenhar()
         return novas
 
+    def _montar_menu_config(self):
+        """Menu do botão ⚙ Configurações: as mesmas opções do painel Exibição e da faixa (outro lugar para achá-las)."""
+        m = self.menu_config
+        m.clear()
+        m.addSection("Vista")
+        for ck in (self.ck_valores, self.ck_legenda, self.ck_rotulos, self.ck_apoios, self.ck_perfis,
+                   self.ck_perfis_res):
+            a = m.addAction(ck.text())
+            a.setCheckable(True)
+            a.setChecked(ck.isChecked())
+            a.toggled.connect(ck.setChecked)
+        if getattr(self, "ac_diagrama", None) is not None:
+            a = m.addAction("Esforços como diagrama (SAP2000)")
+            a.setCheckable(True)
+            a.setChecked(self.ac_diagrama.isChecked())
+            a.toggled.connect(self.ac_diagrama.setChecked)
+        m.addSection("Aparência")
+        m.addAction("Opções do gráfico (unidades, casas, legenda)…", lambda: self.opcoes_grafico())
+        m.addAction("Cores das linhas (por perfil / material)…", lambda: self.cores_linhas())
+        m.addSection("Catálogo e programa")
+        m.addAction("Meus perfis (catálogo)…", lambda: self.meus_perfis())
+        m.addAction("Atalhos de teclado…", lambda: self.mostrar_atalhos())
+        return m
+
+    def _ligar_valores_legenda(self):
+        """Botões Valores/Legenda (aba Resultados) ↔ caixas do painel Exibição: um espelha o outro."""
+        for a, ck in ((getattr(self, "ac_valores", None), self.ck_valores),
+                      (getattr(self, "ac_legenda", None), self.ck_legenda)):
+            if a is None:
+                continue
+            a.setChecked(ck.isChecked())
+            a.toggled.connect(ck.setChecked)
+            ck.toggled.connect(lambda on, a=a: a.isChecked() != on and a.setChecked(on))
+
+    def meus_perfis(self, exec_: bool = True):
+        """Catálogo do usuário (criar/editar/remover perfis) — o seletor de perfis passa a listá-los."""
+        from interface.meus_perfis_ui import DialogoMeusPerfis
+        d = DialogoMeusPerfis(self)
+        if not exec_:
+            return d
+        d.exec()
+        if getattr(self, "esb", None) is not None and hasattr(self.esb, "recarregar_perfis"):
+            self.esb.recarregar_perfis()
+        return d
+
     def editar_perfil(self, chave, editar=None):
         """Editar perfil das barras do membro (ou de todos os membros): diálogo com forma, dimensões e propriedades
         recalculadas; OK grava a seção editada e a atribui às barras."""
@@ -3202,21 +3346,22 @@ class Janela(QMainWindow):
                 melhor, dmin = f, d
         return melhor
 
-    def _perfis_3d(self, pl, nomes):
-        """Forma real dos perfis (mesma cor da seção na legenda), no ponto de inserção e na rotação de cada barra."""
+    def _perfis_3d(self, pl, cores_g: dict, md: str = "perfil"):
+        """Forma real dos perfis (mesma cor da linha/legenda: por perfil, material ou única), no ponto de inserção e
+        na rotação de cada barra."""
+        from nucleo import cores_modelo as CM
         from interface.perfil_ui import COR_SEL_ARESTA, COR_SEL_SOLIDO, desenhar_solido, malha_modelo
         m = self.proj.sap
         if len(m.barras) > 3000:                                   # modelo enorme: só as linhas
             return
-        lut = pv.LookupTable("tab10")
-        lut.scalar_range = (0, 9)
         sel = self.barras_realcadas()
         trocando = self.esb.barras_em_previa()                     # Membro estrutural: a prévia toma o lugar delas
         sel -= trocando
-        for k, s in enumerate(nomes):
-            malha = malha_modelo(m, [f for f, b in m.barras.items() if b["secao"] == s and f not in sel
-                                     and f not in trocando])
-            desenhar_solido(pl, malha, lut.map_value(k % 10)[:3], nome=f"perfil_{k}",
+        for k, (g, cor) in enumerate(cores_g.items()):
+            fs_g = [f for f in m.barras if CM.grupo_da_barra(m, f, md) == g and f not in sel and f not in trocando]
+            if not fs_g:
+                continue
+            desenhar_solido(pl, malha_modelo(m, fs_g), CM.rgb(cor), nome=f"perfil_{k}",
                             opacidade=self.OPACO_NAO_SEL if sel else 1.0)      # com seleção, o resto esmaece
         if sel:                                                    # selecionados: azul claro com arestas azuis
             desenhar_solido(pl, malha_modelo(m, [f for f in sel if f in m.barras]), COR_SEL_SOLIDO,
@@ -3521,6 +3666,26 @@ class Janela(QMainWindow):
             return None
         self.cfg.setValue("relatorio/dados", json.dumps(d.dados(), ensure_ascii=False))
         return self.gerar_relatorio(d.saidas(), d.combos(), d.vistas(), d.dados())
+
+    def cores_linhas(self, preencher=None):
+        """Cores das linhas/perfis na vista do modelo (por perfil, por material ou única), gravadas no modelo.
+        preencher(diálogo) → True/False: testes (sem exec). Não descarta resultados (só aparência)."""
+        from interface.cores_ui import DialogoCores
+        if not self.proj:
+            return None
+        d = DialogoCores(self, self.proj.sap)
+        ok = preencher(d) if preencher is not None else d.exec() == QDialog.Accepted
+        if not ok:
+            return None
+        if preencher is not None and d.result() != QDialog.Accepted:
+            d.aplicar()
+        self.modificado = True
+        if self.cb_vista.findText("Modelo (seções)") >= 0:           # as cores aparecem na vista do modelo
+            self.cb_vista.setCurrentText("Modelo (seções)")
+        self.desenhar()
+        from nucleo.cores_modelo import MODOS, modo
+        self.log(f"Cores das linhas: {MODOS[modo(self.proj.sap)].lower()}")
+        return d
 
     def tabelas_resultados(self) -> list:
         """Tabelas no formato do SAP2000 para as rodadas da análise escolhida (e a verificação da norma, se feita)."""

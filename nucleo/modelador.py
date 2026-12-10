@@ -47,8 +47,11 @@ def catalogo() -> dict:
     """Catálogo próprio (AISC, Gerdau, DIN, ArcelorMittal) + a biblioteca de perfis do SOLIDWORKS desta máquina,
     se foi importada (ferramentas/importar_perfis_sw.py; dados do SOLIDWORKS ficam só no computador)."""
     from .perfis_sw import carregar
+    from .perfis_usuario import carregar as meus_perfis
     cat = dict(carregar())
     cat.update(catalogo_proprio())                   # nome igual: vale o catálogo próprio
+    for nome, e in meus_perfis().items():            # Meus perfis (criados pelo usuário): não tapam os do catálogo
+        cat.setdefault(nome, e)
     return cat
 
 
@@ -647,11 +650,16 @@ def secao_catalogo(perfil: str, material: str) -> dict:
 def secao_de_entrada(p: dict, perfil: str, material: str) -> dict:
     """Seção do SAP2000 a partir de uma entrada no formato do catálogo (catálogo, SOLIDWORKS ou perfil editado)."""
     if "secao" in p:                                 # perfil do SOLIDWORKS de outra forma (caixão, cantoneira, tê…)
-        return {"SectionName": perfil, "Material": material, **p["secao"]}
+        s = {"SectionName": perfil, "Material": material, **p["secao"]}
+        if p.get("Editado"):
+            s["Editado"] = dict(p["Editado"])
+        return s
     s = {"SectionName": perfil, "Material": material, "Shape": FORMAS[p["forma"]]}
     if p["forma"] == "Pipe":
         s.update(t3=p["D"], t2=p["D"], tw=p["t"], Area=p["A"], I33=p["I"], I22=p["I"], TorsConst=p["J"],
                  AS2=p["A"] / 2, AS3=p["A"] / 2, S33=p["S"], S22=p["S"], Z33=p["Z"], Z22=p["Z"], Cw=0.0)
+        if p.get("Editado"):
+            s["Editado"] = dict(p["Editado"])
         return s
     s.update(t3=p["d"], t2=p["bf"], tf=p["tf"], tw=p["tw"], t2b=p["bf"], tfb=p["tf"], Area=p["A"], I33=p["Ix"],
              I22=p["Iy"], TorsConst=p["J"], AS2=p["d"] * p["tw"], AS3=5 / 3 * p["bf"] * p["tf"], S33Top=p["Sx"],
@@ -660,6 +668,8 @@ def secao_de_entrada(p: dict, perfil: str, material: str) -> dict:
         s.update(S22Left=p["Iy"] / p["x"], S22Right=p["Iy"] / (p["bf"] - p["x"]))
     else:
         s.update(S22Left=p["Sy"], S22Right=p["Sy"])
+    if p.get("Editado"):                             # Meus perfis: forma e dimensões para reabrir a edição
+        s["Editado"] = dict(p["Editado"])
     return s
 
 
@@ -932,6 +942,9 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path) -> Path:
             tab(nome, [_linha(**d) for d in linhas])
     if getattr(m, "verificacao", None):
         tab("OPENSEES INTERFACE - VERIFICACAO", [_linha(**{k: v for k, v in m.verificacao.items() if v != ""})])
+    from .cores_modelo import TABELA as _T_CORES, linhas_s2k as _cores_s2k
+    if _cores_s2k(m):
+        tab(_T_CORES, [_linha(**d) for d in _cores_s2k(m)])
     tab("OPENSEES INTERFACE - SECOES", [_linha(**s) for s in m.secoes.values()
                                          if secao_para_sap(s["SectionName"], s) != s])
     for nome, linhas in tabelas_area(m):

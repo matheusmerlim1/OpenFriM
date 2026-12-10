@@ -19,7 +19,7 @@ from nucleo.modelador import APOIOS
 
 COR_APOIO = "#1f4e9c"
 COR_HACHURA = "#263238"
-COR_PREVIA = "#43a047"          # prévia no Acessório de fixação (verde, como no SOLIDWORKS)
+COR_PREVIA = "#ff6f00"          # prévia no Acessório de fixação (laranja: distingue dos apoios verdes do SAP)
 COR_PREVIA_LINHA = "#1b5e20"
 
 
@@ -136,3 +136,83 @@ def desenhar(pl, apoios, s, cor=COR_APOIO, hachura=COR_HACHURA, nome=None, opaci
     if lin is not None:
         pl.add_mesh(lin, color=hachura, line_width=1.6, pickable=False, name=(nome + "_hachura") if nome else None)
     return sum(a is not None for a in sups)
+
+
+# ---- estilo SAP2000 (09/dez: "olhe como fica o apoio de fixação, fica mais simples pode deixar assim") --------------
+# Só linhas, verde: pirâmide em arame com a ponta no nó (rótula), tronco de pirâmide com X na base (engaste), pirâmide
+# sobre dois roletes (rolete), pirâmide com forquilha (garfo), setas/anéis (personalizado).
+COR_SAP = "#22b14c"
+
+
+def _poli(pontos, fechar=False) -> pv.PolyData:
+    pts = np.asarray(pontos, float)
+    n = len(pts)
+    ids = list(range(n)) + ([0] if fechar else [])
+    return pv.PolyData(pts, lines=np.r_[len(ids), ids])
+
+
+def _segs(pares) -> pv.PolyData | None:
+    pares = [np.asarray(a, float) for ab in pares for a in ab]
+    if not pares:
+        return None
+    return pv.line_segments_from_points(np.array(pares))
+
+
+def _base(c, a):
+    return [c + [-a, -a, 0], c + [a, -a, 0], c + [a, a, 0], c + [-a, a, 0]]
+
+
+def _piramide(p, s, a=0.5):
+    b = _base(p - [0, 0, s], a * s)
+    meios = [(b[k] + b[(k + 1) % 4]) / 2 for k in range(4)]
+    return [_poli(b, True), _segs([(p, q) for q in b] + [(p, q) for q in meios])]
+
+
+def _circulo(c, r, normal=(0, 1, 0), n=24):
+    t = np.linspace(0, 2 * np.pi, n, endpoint=False)
+    normal = np.asarray(normal, float) / np.linalg.norm(normal)
+    u = np.cross(normal, [0, 0, 1.0]) if abs(normal[2]) < 0.9 else np.array([1.0, 0, 0])
+    u /= np.linalg.norm(u)
+    v = np.cross(normal, u)
+    return _poli([c + r * (np.cos(x) * u + np.sin(x) * v) for x in t], True)
+
+
+def simbolo_linhas(r, p, s) -> pv.PolyData | None:
+    """Símbolo do apoio em linhas (estilo SAP2000) no ponto p, altura s."""
+    p = np.asarray(p, float)
+    tipo = tipo_apoio(r)
+    if tipo == "Livre":
+        return None
+    if tipo == "Engaste":
+        topo, b = _base(p, 0.22 * s), _base(p - [0, 0, s], 0.5 * s)
+        partes = [_poli(topo, True), _poli(b, True), _segs([(topo[k], b[k]) for k in range(4)] + [(b[0], b[2]),
+                                                                                                    (b[1], b[3])])]
+    elif tipo in ("Rótula (fixo)", "Garfo (U1 U2 U3 R1)"):
+        partes = _piramide(p, s)
+        if tipo.startswith("Garfo"):
+            partes.append(_segs([(p + [0, y, -0.2 * s], p + [0, y, 0.45 * s]) for y in (-0.3 * s, 0.3 * s)]
+                                + [(p + [0, -0.3 * s, -0.2 * s], p + [0, 0.3 * s, -0.2 * s])]))
+    elif tipo == "Rolete Z":
+        h, rr = 0.75 * s, 0.12 * s
+        partes = _piramide(p, h) + [_circulo(p + [x, 0, -h - rr], rr) for x in (-0.25 * s, 0.25 * s)]
+        partes.append(_segs([(p + [-0.55 * s, 0, -h - 2 * rr], p + [0.55 * s, 0, -h - 2 * rr])]))
+    else:                                                    # personalizado: seta por translação, anel por rotação
+        partes = []
+        for k, eixo in enumerate(np.eye(3)):
+            if r[k]:
+                cauda, ponta = p - eixo * 0.9 * s, p - eixo * 0.08 * s
+                lado = np.eye(3)[(k + 1) % 3] * 0.12 * s
+                partes.append(_segs([(cauda, ponta), (ponta, ponta - eixo * 0.25 * s + lado),
+                                     (ponta, ponta - eixo * 0.25 * s - lado)]))
+            if r[3 + k]:
+                partes.append(_circulo(p - eixo * 0.3 * s, 0.3 * s, eixo))
+    return _juntar(partes)
+
+
+def desenhar_sap(pl, apoios, s, cor=COR_SAP, nome=None, largura=1.6) -> int:
+    """apoios = [(r, p)] em linhas verdes num ator só; devolve quantos símbolos desenhou."""
+    lin = [simbolo_linhas(r, p, s) for r, p in apoios]
+    todas = _juntar(lin)
+    if todas is not None:
+        pl.add_mesh(todas, color=cor, line_width=largura, pickable=False, name=nome)
+    return sum(x is not None for x in lin)
