@@ -5,12 +5,13 @@ from __future__ import annotations
 
 import numpy as np
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout,
-                               QGroupBox, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QVBoxLayout)
+from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox,
+                               QFormLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QRadioButton,
+                               QVBoxLayout)
 
 from nucleo import vento_nbr6123 as V
 
-TODOS = "Todas as barras dos perfis marcados"
+TODOS = "Todas as barras atingidas"
 
 
 def _spin(v, lo, hi, dec=2, suf=""):
@@ -24,9 +25,12 @@ def _spin(v, lo, hi, dec=2, suf=""):
 
 
 class DialogoVento(QDialog):
-    def __init__(self, pai, m, dados: dict | None = None):
+    def __init__(self, pai, m, dados: dict | None = None, escolhidas: list[int] | None = None):
+        """escolhidas = barras escolhidas na vista (botão "Escolher na vista…"); None = automático."""
         super().__init__(pai)
         self.m = m
+        self.escolhidas = [f for f in (escolhidas or []) if f in m.barras]
+        self.pedir_selecao = False
         self.setWindowTitle("Vento — ABNT NBR 6123")
         self.resize(760, 560)
         d = dict(dados or {})
@@ -96,17 +100,24 @@ class DialogoVento(QDialog):
         self.ck_subst.setChecked(bool(d.get("substituir", True)))
         col.addRow(self.ck_subst)
         f3.addLayout(col, 1)
-        cp = QVBoxLayout()
-        cp.addWidget(QLabel("Perfis atingidos:"))
-        self.lst = QListWidget()
-        usadas = sorted({b["secao"] for b in m.barras.values()})
-        marcados = d.get("secoes")
-        for s in usadas:
-            it = QListWidgetItem(s)
-            it.setFlags(it.flags() | Qt.ItemIsUserCheckable)
-            it.setCheckState(Qt.Checked if (not marcados or s in marcados) else Qt.Unchecked)
-            self.lst.addItem(it)
-        cp.addWidget(self.lst)
+        cp = QVBoxLayout()                                       # barras atingidas: automático ou escolhidas (10/dez)
+        cp.addWidget(QLabel("Barras atingidas:"))
+        self.rb_auto = QRadioButton("Automático — todas as barras que o vento atinge (no plano escolhido)")
+        self.rb_sel = QRadioButton("Só as barras que eu escolher na vista")
+        grp = QButtonGroup(self)
+        grp.addButton(self.rb_auto)
+        grp.addButton(self.rb_sel)
+        (self.rb_sel if self.escolhidas else self.rb_auto).setChecked(True)
+        self.rb_sel.setEnabled(bool(self.escolhidas))
+        self.lb_sel = QLabel()
+        self.lb_sel.setWordWrap(True)
+        self.bt_escolher = QPushButton("Escolher na vista…")
+        self.bt_escolher.setToolTip("Fecha esta janela e abre a seleção de barras na vista (como o Membro "
+                                    "estrutural); ✓ volta aqui com as barras escolhidas")
+        self.bt_escolher.clicked.connect(self._escolher_na_vista)
+        for w in (self.rb_auto, self.rb_sel, self.lb_sel, self.bt_escolher):
+            cp.addWidget(w)
+        cp.addStretch(1)
         f3.addLayout(cp, 1)
         v.addWidget(g3, 1)
         self.lb_previa = QLabel()
@@ -127,7 +138,7 @@ class DialogoVento(QDialog):
         self.cb_modo.currentIndexChanged.connect(self._modo)
         self.ck_k.toggled.connect(self._previa)
         self.cb_dir.currentIndexChanged.connect(self._direcao)
-        self.lst.itemChanged.connect(self._direcao)
+        self.rb_auto.toggled.connect(self._direcao)
         for cb in self.findChildren(QComboBox):                    # textos longos não alargam a janela
             cb.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
             cb.setMinimumContentsLength(24)
@@ -136,8 +147,14 @@ class DialogoVento(QDialog):
 
     # ---- leitura
     def secoes(self) -> list[str]:
-        return [self.lst.item(k).text() for k in range(self.lst.count())
-                if self.lst.item(k).checkState() == Qt.Checked]
+        """Perfis das barras consideradas: todos (automático) ou só os das barras escolhidas."""
+        if self.rb_sel.isChecked():
+            return sorted({self.m.barras[f]["secao"] for f in self.escolhidas})
+        return sorted({b["secao"] for b in self.m.barras.values()})
+
+    def _escolher_na_vista(self):
+        self.pedir_selecao = True
+        self.accept()
 
     def param(self) -> V.ParamVento:
         return V.ParamVento(V0=self.sp_v0.value(), S1=self.sp_s1.value(), categoria=self.cb_cat.currentData(),
@@ -155,14 +172,17 @@ class DialogoVento(QDialog):
         return self.ed_padrao.text().strip() or V.nome_padrao(self.direcao())
 
     def barras(self) -> list[int]:
-        return V.barras_do_plano(self.m, self.direcao(), self.plano(), set(self.secoes()))
+        fs = V.barras_do_plano(self.m, self.direcao(), self.plano(), set(self.secoes()))
+        if self.rb_sel.isChecked():
+            esc = set(self.escolhidas)
+            fs = [f for f in fs if f in esc]
+        return fs
 
     def dados(self) -> dict:
         p = self.param()
         return {"V0": p.V0, "S1": p.S1, "categoria": p.categoria, "classe": p.classe,
                 "s3_idx": self.cb_s3.currentIndex(), "cota_terreno": p.cota_terreno, "modo_ca": p.modo_ca,
-                "ca": p.ca, "usar_k": p.usar_k, "direcao": self.direcao(), "substituir": self.ck_subst.isChecked(),
-                "secoes": self.secoes()}
+                "ca": p.ca, "usar_k": p.usar_k, "direcao": self.direcao(), "substituir": self.ck_subst.isChecked()}
 
     def descricao(self) -> str:
         p = self.param()
@@ -200,6 +220,8 @@ class DialogoVento(QDialog):
         S2, Vk, q = V.q_vento(max(ztopo, 0), p.V0, p.S1, p.categoria, p.classe, p.S3)
         w = np.array(V.DIRECOES[self.direcao()])
         expostas = [f for f in fs if V.largura_exposta(self.m, f, w)[0] > 0]
+        self.lb_sel.setText(f"{len(self.escolhidas)} barra(s) escolhida(s) na vista." if self.escolhidas else
+                            "Nenhuma barra escolhida — use “Escolher na vista…”.")
         self.lb_previa.setText(f"No topo (z = {ztopo:.2f} m): S2 = {S2:.3f}, Vk = {Vk:.2f} m/s, "
                                f"q = {q:.0f} N/m².  Barras atingidas: {len(expostas)} de {len(fs)} escolhidas "
                                "(as paralelas ao vento não recebem carga).")

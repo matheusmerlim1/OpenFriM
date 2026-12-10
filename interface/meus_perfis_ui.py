@@ -56,7 +56,8 @@ class DialogoMeusPerfis(QDialog):
         d = self.editar(self, secao, nome, secao.get("Material", "A36"), None, exec_=False)
         d.ck_catalogo.setChecked(True)
         d.ck_catalogo.setEnabled(False)                    # aqui o perfil SEMPRE vai para o catálogo
-        if secao.get("Editado"):
+        if secao.get("Editado") and nome in PU.nomes():          # editando um perfil SEU: pode manter o nome
+            d.permitir = nome
             d.ed_nome.setText(nome)
         return d
 

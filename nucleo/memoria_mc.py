@@ -37,7 +37,7 @@ def comprimento(m, f) -> float:
 
 
 def resultantes_padrao(m, p) -> np.ndarray:
-    """(Fx, Fy, Fz) total do padrão em kN (peso próprio, forças nos nós, distribuídas e pontuais)."""
+    """(Fx, Fy, Fz) total do padrão em kN (peso próprio, forças nos nós, distribuídas, pontuais e de área)."""
     pad = m.padroes[p]
     F = np.zeros(3)
     if pad.peso_proprio:
@@ -52,6 +52,11 @@ def resultantes_padrao(m, p) -> np.ndarray:
             F += np.asarray(c.direcao, float) * (b - a) * (qa + qb) / 2
     for c in pad.pontos:
         F += np.asarray(c.direcao, float) * float(c.P)
+    for c in getattr(pad, "areas", []):                      # cargas de área: q (N/mm²) × área (mm²)
+        if c.area in m.areas:
+            from .areas import area_poligono
+            A = area_poligono(np.array([m.juntas[j] for j in m.areas[c.area]["nos"]]))
+            F += np.asarray(c.direcao, float) * float(c.q) * A
     return F / 1e3
 
 

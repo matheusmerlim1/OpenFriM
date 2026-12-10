@@ -272,3 +272,21 @@ def test_arco_vira_membro_curvo(esb):
     assert e.sel_ext == [f"A{e.m.esboco['arcos'][0]['id']}"]
     r = e.aplicar_membro()
     assert len(r["novas"]) == 9 and e.m.esboco["arcos"][0]["perfil"] == "W250X32.7"
+
+
+def test_membro_mostra_perfil_atual_da_linha(esb):
+    """10/dez: ao clicar numa linha no Membro estrutural, ver o perfil que ela já tem antes de trocar."""
+    e = esb
+    e.usar("linha")
+    _cliques(e, (0, 0), (3000, 0))
+    e.sair(True)
+    e.abrir_membro("W250X32.7")
+    e.pmb.sp_ang.setValue(90)
+    e.clique(*_tela(e.j, (1500, 0, 0)))
+    assert "sem perfil" in e.pmb.lb_atual.text() and not e.pmb.bt_usar.isEnabled()
+    e.aplicar_membro()
+    e.abrir_membro("W310X38.7")
+    e.clique(*_tela(e.j, (1500, 0, 0)))
+    t = e.pmb.lb_atual.text()
+    assert "W250X32.7" in t and "rotação 90°" in t and e.pmb.bt_usar.isEnabled()
+    assert e.pmb.usar_atual() and e.pmb.cb_perfil.currentText() == "W250X32.7" and e.pmb.sp_ang.value() == 90

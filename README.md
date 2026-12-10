@@ -60,7 +60,17 @@ memória de cálculo em Word. O modelo volta para o SAP2000 com perfis, cargas e
 - Apoios desenhados como no SAP2000 (pirâmide verde em arame).
 - **Meus perfis** (Editar › Meus perfis): permite criar, editar e remover perfis do seu catálogo (em meus_perfis.json).
   Eles aparecem no seletor de perfis, na norma "Meus perfis", em qualquer modelo. O editor de perfil também pode salvar
-  ali com a caixa "Salvar também em Meus perfis".
+  ali com a caixa "Salvar também em Meus perfis". Editar um perfil cria sempre um perfil **novo**: o editor recusa o nome
+  do perfil original e qualquer nome que já exista.
+- Membro estrutural: ao clicar numa linha, o painel mostra o perfil que ela já tem (d, bf, A, rotação, ponto de
+  inserção). O botão "Usar este perfil" copia esse perfil para o membro.
+- Áreas (aba de cargas › Áreas): clique nas barras que fecham o contorno, ou clique dentro de um painel fechado.
+  Painéis disponíveis ficam realçados. Você escolhe a seção (existente ou nova), o tipo e a espessura, e pode aplicar
+  uma carga de área em kN/m². Contornos que já têm área são recusados.
+- Carga de **pressão** (carga distribuída): F = p·A, dividida em partes iguais entre as barras selecionadas.
+- A árvore de cargas mostra a força aplicada em cada carga e a resultante de cada padrão.
+- Vento NBR 6123: as barras atingidas são escolhidas de dois jeitos. No automático, entram todas as barras do plano
+  escolhido. Com "Escolher na vista…", você clica nas barras e o ✓ volta ao diálogo. O perfil não é mais pedido.
 - Abrir aceita .$2k/.s2k/.sdb, .sldprt (peça soldada) e .igs/.iges (linhas). Não há botões de importar separados.
 
 Sem o OpenSees, um solver interno faz 1ª e 2ª ordem elástica.

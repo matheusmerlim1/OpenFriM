@@ -459,9 +459,11 @@ class Janela(QMainWindow):
         p.grande(c("material", "Materiais", lambda: self.mostrar_aba("Materiais"), "Aço e outros materiais"))
         p.grande(c("tabela", "Barras", lambda: self.mostrar_aba("Barras"),
                    "Tabela das barras (perfil, ponto de inserção, liberações)"))
-        p.grande(c("area", "Áreas", lambda: self.mostrar_aba("Áreas"),
-                   "Áreas como no SAP2000: só carga (None), diafragma rígido, corpo rígido, membrana, placa ou casca "
-                   "— por nós ou nos painéis fechados entre vigas"))
+        p.grande(c("area", "Áreas", lambda: self.abrir_pm("area"),
+                   "Criar área clicando nas barras que fecham o contorno (ou dentro de um painel fechado), como o "
+                   "Membro estrutural: só carga (None), diafragma, corpo rígido, membrana, placa ou casca"))
+        p.grande(c("tabela", "Tabela de áreas", lambda: self.mostrar_aba("Áreas"),
+                   "Tabela das seções de área, das áreas e das cargas de área (como no SAP2000)"))
         p.separador()
         self.ac_perfis = c("estr_perfil", "Estrutura: perfis", lambda: None,
                            "Trocar entre mostrar a estrutura com os PERFIS (forma real) ou só com LINHAS")
@@ -3122,7 +3124,7 @@ class Janela(QMainWindow):
             self.esb.fechar_membro(redesenhar=False)
         self.voltar_ao_modelo()
         m = self.proj.sap
-        if modo not in ("fixacao", "link") and padrao is None and not editando:
+        if modo not in ("fixacao", "link", "vento") and padrao is None and not editando:
             atual = self.cb_combo.currentText()
             padrao = atual if atual in m.padroes else next(iter(m.padroes), "DEAD")
         self.pm.abrir(modo, m, padrao, editando)
@@ -3130,11 +3132,11 @@ class Janela(QMainWindow):
         self._docks["Estudo"].show()
         self._docks["Estudo"].raise_()
         self.pm_ativo = True
-        if modo not in ("fixacao", "link"):
+        if modo not in ("fixacao", "link", "vento"):
             self._pm_padrao(self.pm.cb_padrao.currentText())
         self.desenhar()
 
-    def abrir_vento(self, preencher=None):
+    def abrir_vento(self, preencher=None, escolhidas: list[int] | None = None):
         """Vento NBR 6123 (aba 3): escolhe velocidade, fatores, direção, plano e perfis; cria o padrão
         VENTO_NBR6123_<direção> com as forças de arrasto nas barras. preencher(diálogo) → bool: testes (sem exec)."""
         from interface.vento_ui import DialogoVento
@@ -3144,9 +3146,14 @@ class Janela(QMainWindow):
         if not m.barras:
             QMessageBox.information(self, "Vento", "Desenhe as barras antes de aplicar o vento.")
             return None
-        d = DialogoVento(self, m, self._dados_vento())
+        d = DialogoVento(self, m, self._dados_vento(), escolhidas)
         ok = preencher(d) if preencher is not None else d.exec() == QDialog.Accepted
         if not ok:
+            return None
+        if d.pedir_selecao:                              # escolher as barras na vista; ✓ volta ao diálogo
+            self.cfg.setValue("vento/param", json.dumps(d.dados(), ensure_ascii=False))
+            self.abrir_pm("vento")
+            self.pm.definir_selecao(list(d.escolhidas))
             return None
         res = d.aplicar()
         self.cfg.setValue("vento/param", json.dumps(d.dados(), ensure_ascii=False))
@@ -3182,6 +3189,11 @@ class Janela(QMainWindow):
             self.desenhar()
 
     def _pm_ok(self):
+        if self.pm.modo == "vento":                       # barras do vento escolhidas: volta ao diálogo do vento
+            sel = [e for e in self.pm.sel if not isinstance(e, tuple)]
+            self.fechar_pm(redesenhar=False)
+            self.abrir_vento(escolhidas=sel)
+            return True
         try:
             msg = self.pm.aplicar()
         except ValueError as e:
@@ -3505,10 +3517,30 @@ class Janela(QMainWindow):
         """Entidade do clique no PropertyManager. Fixação: o nó, ou, longe de nó, a linha (barra) inteira —
         ("barra", f) — como fixar uma aresta no SOLIDWORKS."""
         e = self.entidade_na_tela(x, y, self.pm.alvo)
+        if e is None and self.pm.modo == "area":                       # dentro de um painel fechado: o painel
+            return self.painel_na_tela(x, y)
         if e is None and self.pm.modo == "fixacao":
             f = self.entidade_na_tela(x, y, "barras")
             e = ("barra", f) if f is not None else None
         return e
+
+    def painel_na_tela(self, x, y):
+        """Painel fechado (3 ou 4 barras, sem nó por dentro) sob o cursor → ("painel", nós) ou None."""
+        from matplotlib.path import Path as _Caminho
+        from nucleo.modelador import paineis_fechados
+        m, ren = self.proj.sap, self.vista.renderer
+        achados = []
+        for c in paineis_fechados(m):
+            P = []
+            for j in c:
+                ren.SetWorldPoint(*m.juntas[j], 1.0)
+                ren.WorldToDisplay()
+                P.append(ren.GetDisplayPoint()[:2])
+            P = np.array(P)
+            if _Caminho(P).contains_point((x, y)):
+                area = 0.5 * abs(np.dot(P[:, 0], np.roll(P[:, 1], 1)) - np.dot(P[:, 1], np.roll(P[:, 0], 1)))
+                achados.append((area, tuple(c)))
+        return ("painel", min(achados)[1]) if achados else None
 
     def entidade_na_tela(self, x, y, alvo: str, tol_px: float = 12.0):
         """Nó (alvo "nos") ou barra (alvo "barras") mais perto do clique, em pixels da vista; None se longe."""
@@ -3624,6 +3656,16 @@ class Janela(QMainWindow):
                 barras.extend(e[1] for e in self.pm.sel if isinstance(e, tuple))
                 nos.extend(e for e in self.pm.sel if not isinstance(e, tuple))
                 self._previa_apoio(pl)
+            elif self.pm.modo == "area":                         # barras do contorno + prévia das áreas fechadas
+                barras.extend(e for e in self.pm.sel if not isinstance(e, tuple))
+                cs, _ = self.pm.contornos_area()
+                for c in cs:
+                    P = np.array([m.juntas[j] for j in c])
+                    pl.add_mesh(pv.PolyData(P, faces=[len(c)] + list(range(len(c)))), color="#ffb74d",
+                                opacity=0.55, pickable=False)
+                for e in self.pm.sel:
+                    if isinstance(e, tuple) and e[0] == "painel":
+                        barras.extend(f for f, b in m.barras.items() if b["i"] in e[1] and b["j"] in e[1])
             elif self.pm.modo == "link":                         # nós (soltos também) + prévia dos links em verde
                 self._pontos_fixacao(pl)
                 nos.extend(self.pm.sel)
@@ -3666,7 +3708,8 @@ class Janela(QMainWindow):
             pl.add_mesh(pv.PolyData(np.array([m.juntas[j] for j in nos])), color=cor, point_size=16,
                         render_points_as_spheres=True, pickable=False)
         if self.pm_ativo:
-            qtd = (f"{len(self.pm.nos_selecionados())} nó(s)" if self.pm.modo == "fixacao" else
+            qtd = (f"{len(self.pm.contornos_area()[0])} área(s) fechada(s)" if self.pm.modo == "area" else
+                   f"{len(self.pm.nos_selecionados())} nó(s)" if self.pm.modo == "fixacao" else
                    f"{len(self.pm.sel)} {'nó(s)' if self.pm.alvo == 'nos' else 'barra(s)'}")
             pl.add_text(f"{self.pm.lb_titulo.text()}: {qtd} selecionado(s) — clique na vista para "
                         "pôr/tirar; Enter = OK, Esc = cancelar", position="lower_left", font_size=max(8, self._fonte() - 5),

@@ -137,10 +137,14 @@ class DialogoEditarPerfil(QDialog):
         self.cb_forma = QComboBox()
         for k, (_, rot, _) in E.FORMAS.items():
             self.cb_forma.addItem(rot, k)
-        self.ed_nome = QLineEdit(nome if secao.get("Editado") else f"{nome}-ED")
-        self.ed_nome.setToolTip("Nome da seção nova no modelo (o perfil original não muda)")
+        # o editado é SEMPRE um perfil novo (10/dez): nome livre, diferente do original e dos que já existem
+        self.nome_original, self.permitir = nome, None
+        self.ocupados = _nomes_ocupados(pai)
+        base = nome[:-3] if nome.endswith("-ED") else nome
+        self.ed_nome = QLineEdit(self._sugerir(f"{base}-ED"))
+        self.ed_nome.setToolTip("Nome do perfil NOVO — o perfil original não é alterado")
         topo.addRow("Forma", self.cb_forma)
-        topo.addRow("Nome da seção", self.ed_nome)
+        topo.addRow("Nome do perfil novo", self.ed_nome)
         from PySide6.QtWidgets import QCheckBox
         self.ck_catalogo = QCheckBox("Salvar também em Meus perfis (catálogo: usar em outros modelos, como no SAP2000)")
         self.ck_catalogo.setToolTip("O perfil fica no seletor de perfis, na norma 'Meus perfis', para qualquer modelo")
@@ -240,12 +244,24 @@ class DialogoEditarPerfil(QDialog):
         self.bts.button(QDialogButtonBox.Ok).setEnabled(self.nova is not None)
         return self.nova
 
+    def _sugerir(self, nome: str) -> str:
+        if nome not in self.ocupados and nome != self.nome_original:
+            return nome
+        k = 2
+        while f"{nome}-{k}" in self.ocupados:
+            k += 1
+        return f"{nome}-{k}"
+
     def _ok(self):
         if self.calcular() is None:
             return
         nome = self.ed_nome.text().strip()
         if not nome:
             self.lb_erro.setText("Dê um nome à seção.")
+            return
+        if nome != self.permitir and (nome == self.nome_original or nome in self.ocupados):
+            self.lb_erro.setText(f"Já existe um perfil {nome}. O perfil editado é salvo como um perfil NOVO (o "
+                                 f"existente não muda) — use outro nome, ex.: {self._sugerir(nome)}.")
             return
         self.nova["SectionName"] = nome
         if self.ck_catalogo.isChecked():
@@ -268,13 +284,25 @@ def editar_perfil(pai, secao: dict, nome: str, material: str, cat: dict | None =
     return dlg.resultado if dlg.exec() == QDialog.Accepted else None
 
 
+def _nomes_ocupados(pai) -> set:
+    """Nomes que um perfil editado não pode tomar: seções do modelo aberto e perfis do catálogo."""
+    from nucleo.modelador import catalogo
+    nomes = set(catalogo())
+    m = getattr(pai, "_m", None)
+    if m is None:
+        proj = getattr(pai, "proj", None)
+        m = getattr(proj, "sap", None)
+    if m is not None:
+        nomes |= set(m.secoes)
+    return nomes
+
+
 def nome_livre(m, nome: str, barras=()) -> str:
-    """Nome para a seção nova: o pedido, se está livre (ou só serve às barras editadas); senão nome-2, nome-3…"""
-    def usada_fora(n):
-        return any(b.get("secao") == n for f, b in m.barras.items() if f not in set(barras))
-    if nome not in m.secoes or not usada_fora(nome):
+    """Nome para a seção nova: nunca o de uma seção que já existe (o perfil editado é sempre novo — a seção
+    existente não é sobrescrita); se tomado, nome-2, nome-3…"""
+    if nome not in m.secoes:
         return nome
     k = 2
-    while f"{nome}-{k}" in m.secoes and usada_fora(f"{nome}-{k}"):
+    while f"{nome}-{k}" in m.secoes:
         k += 1
     return f"{nome}-{k}"

@@ -1190,3 +1190,52 @@ def gerar_casos(m, fatores: dict, sempre=(), substituir: bool = True, aco: bool 
         nomes.append(definir_combinacao(m, f"L{k}", casos, aco=aco))
         existentes.add(tuple(sorted(casos)))
     return nomes
+
+
+def contornos_das_barras(m: ModeloSAP, barras, tol_ang: float = 1e-3) -> tuple[list[list[int]], list[str]]:
+    """Contornos fechados formados pelas barras escolhidas (cada grupo ligado em que todo nó tem 2 barras): nós
+    dos cantos na ordem do contorno — nós intermediários alinhados saem. Devolve (contornos, avisos)."""
+    from collections import defaultdict
+    viz = defaultdict(list)
+    for f in barras:
+        if f in m.barras:
+            b = m.barras[f]
+            viz[b["i"]].append(b["j"])
+            viz[b["j"]].append(b["i"])
+    vistos, out, avisos = set(), [], []
+    for j0 in list(viz):
+        if j0 in vistos:
+            continue
+        grupo, pilha = set(), [j0]                     # componente ligado
+        while pilha:
+            j = pilha.pop()
+            if j in grupo:
+                continue
+            grupo.add(j)
+            pilha += [k for k in viz[j] if k not in grupo]
+        vistos |= grupo
+        if any(len(viz[j]) != 2 for j in grupo):
+            avisos.append(f"as barras nos nós {', '.join(map(str, sorted(grupo)))} ainda não fecham um contorno "
+                          "(cada nó precisa de exatamente 2 barras escolhidas)")
+            continue
+        ciclo, ant = [j0], None                         # percorre o ciclo
+        while True:
+            atual = ciclo[-1]
+            prox = next(k for k in viz[atual] if k != ant) if ant is not None else viz[atual][0]
+            if prox == j0:
+                break
+            ant = atual
+            ciclo.append(prox)
+        P = np.array([m.juntas[j] for j in ciclo])
+        cantos = []
+        for i in range(len(ciclo)):                    # tira os nós no meio de um lado reto
+            a, b, c = P[i - 1], P[i], P[(i + 1) % len(P)]
+            u, w = b - a, c - b
+            if np.linalg.norm(np.cross(u / np.linalg.norm(u), w / np.linalg.norm(w))) > tol_ang:
+                cantos.append(ciclo[i])
+        if len(cantos) not in (3, 4):
+            avisos.append(f"contorno com {len(cantos)} cantos (nós {', '.join(map(str, cantos))}): a área precisa de "
+                          "3 ou 4 cantos — divida em painéis menores")
+            continue
+        out.append(cantos)
+    return out, avisos

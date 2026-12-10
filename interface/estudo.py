@@ -66,7 +66,23 @@ def texto_dist(m, c: CargaBarra) -> str:
     L = float(np.linalg.norm(m.juntas[bb["j"]] - m.juntas[bb["i"]])) if bb else 0.0
     trecho = "" if a < 0.5 and abs(b - L) < 0.5 else f", de {a:.0f} a {b:.0f} mm"
     extra = f" (+{len(c.trechos) - 1} trecho(s))" if len(c.trechos) > 1 else ""
-    return f"Barra {m.nome_barra(c.barra)}: {q} kN/m, {nome_direcao(c.direcao)}{trecho}{extra}"
+    F = sum((b_ - a_) * (qa_ + qb_) / 2 for a_, b_, qa_, qb_ in c.trechos) / 1e3     # kN/m × mm → N → kN
+    return (f"Barra {m.nome_barra(c.barra)}: {q} kN/m, {nome_direcao(c.direcao)}{trecho}{extra} "
+            f"→ força {fmt(F)} kN")
+
+
+def texto_area(m, c) -> str:
+    """Carga de área: q, direção e a força aplicada (q × área)."""
+    from nucleo.areas import area_poligono
+    A = area_poligono(np.array([m.juntas[j] for j in m.areas[c.area]["nos"]])) if c.area in m.areas else 0.0
+    return (f"Área {c.area}: {fmt(c.q * 1e3)} kN/m² × {fmt(A / 1e6)} m², {nome_direcao(c.direcao)} "
+            f"→ força {fmt(c.q * A / 1e3)} kN")
+
+
+def texto_resultante(F) -> str:
+    """ΣFx, ΣFy, ΣFz (kN) — só os componentes não nulos."""
+    t = [f"Σ{e} = {fmt(v)}" for e, v in zip(("Fx", "Fy", "Fz"), F) if abs(v) > 1e-6]
+    return ("; ".join(t) + " kN") if t else "resultante nula"
 
 
 def nome_direcao(v) -> str:
@@ -207,8 +223,14 @@ class ArvoreEstudo(QTreeWidget):
         cargas = self._item(self, f"Cargas externas — {len(m.padroes)} padrão(ões)", ("grupo_cargas",), S.SP_DirIcon)
         for p, pad in m.padroes.items():
             npt = f", {len(pad.pontos)} pontual(is)" if pad.pontos else ""
-            ip = self._item(cargas, f"{p}  ({len(pad.nos)} nodal(is), {len(pad.barras)} distribuída(s){npt})",
-                            ("padrao", p))
+            nar = f", {len(pad.areas)} de área" if getattr(pad, "areas", None) else ""
+            from nucleo.memoria_mc import resultantes_padrao
+            try:
+                res = " — " + texto_resultante(resultantes_padrao(m, p))
+            except Exception:  # noqa: BLE001 — só texto
+                res = ""
+            ip = self._item(cargas, f"{p}  ({len(pad.nos)} nodal(is), {len(pad.barras)} distribuída(s){npt}{nar})"
+                            f"{res}", ("padrao", p))
             ip.setFlags(ip.flags() | Qt.ItemIsUserCheckable)
             ip.setCheckState(0, Qt.Unchecked if p in self.ocultos else Qt.Checked)
             from PySide6.QtGui import QColor, QIcon, QPixmap
@@ -218,17 +240,24 @@ class ArvoreEstudo(QTreeWidget):
             if pad.peso_proprio:
                 self._item(ip, f"Gravidade (peso próprio × {fmt(pad.peso_proprio)})", ("peso_proprio", p))
             if pad.nos:
-                g = self._item(ip, f"Forças nos nós — {len(pad.nos)}", ("grupo_nodal", p))
+                tot = np.sum([np.asarray(F[:3], float) for _, F in pad.nos], axis=0) / 1e3
+                g = self._item(ip, f"Forças nos nós — {len(pad.nos)} ({texto_resultante(tot)})", ("grupo_nodal", p))
                 for k, (j, F) in enumerate(pad.nos):
                     self._item(g, texto_nodal(j, F), ("nodal", p, k))
             if pad.barras:
-                g = self._item(ip, f"Distribuídas nas barras — {len(pad.barras)}", ("grupo_dist", p))
+                tot = sum((b_ - a_) * (qa_ + qb_) / 2 for c in pad.barras for a_, b_, qa_, qb_ in c.trechos) / 1e3
+                g = self._item(ip, f"Distribuídas nas barras — {len(pad.barras)} (total {fmt(tot)} kN)",
+                               ("grupo_dist", p))
                 for k, c in enumerate(pad.barras):
                     self._item(g, texto_dist(m, c), ("dist", p, k))
             if pad.pontos:
                 g = self._item(ip, f"Pontuais nas barras — {len(pad.pontos)}", ("grupo_pontual", p))
                 for k, c in enumerate(pad.pontos):
                     self._item(g, texto_ponto(m, c), ("pontual", p, k))
+            if getattr(pad, "areas", None):
+                g = self._item(ip, f"Cargas de área — {len(pad.areas)}", ("grupo_area", p))
+                for k, c in enumerate(pad.areas):
+                    self._item(g, texto_area(m, c), ("carga_area", p, k))
         comb = self._item(self, f"Combinações — {len(m.combos)}", ("grupo_combos",), S.SP_DirIcon)
         for c, d in m.combos.items():
             fat = " + ".join(f"{fmt(f)}·{p}" for p, f in d["casos"])
@@ -326,7 +355,8 @@ class PainelPM(QWidget):
     apoio_mudou = Signal()            # tipo/graus de liberdade da fixação mudaram (prévia na vista)
 
     TITULOS = {"fixacao": "Acessório de fixação", "nodal": "Força / momento nos nós",
-               "dist": "Carga distribuída nas barras", "link": "Link (prender nós sem barra)"}
+               "dist": "Carga distribuída nas barras", "link": "Link (prender nós sem barra)",
+               "area": "Área (laje, piso, chapa)", "vento": "Vento — barras atingidas"}
     GDL_LINK = ("U1 (axial)", "U2 (corte)", "U3 (corte)", "R1 (torção)", "R2 (flexão)", "R3 (flexão)")
 
     def __init__(self, parent=None):
@@ -386,6 +416,39 @@ class PainelPM(QWidget):
         fl.addLayout(grade)
         self.cb_apoio.currentTextChanged.connect(self._apoio_mudou)
         v.addWidget(self.g_fix)
+
+        # área (como Draw › Area do SAP2000, mas clicando nas barras do contorno — pedido 10/dez)
+        from nucleo import areas as AR
+        self.g_area = QGroupBox("Seção da área")
+        fa = QFormLayout(self.g_area)
+        self.cb_area_sec = QComboBox()
+        self.cb_area_sec.setToolTip("Seção de área que já existe no modelo, ou uma nova com o tipo e a espessura abaixo")
+        self.cb_area_tipo = QComboBox()
+        for k, t in AR.TIPOS.items():
+            self.cb_area_tipo.addItem(t, k)
+        self.cb_area_tipo.setToolTip("Só carga = sem rigidez, manda a carga às vigas (None do SAP2000)\n"
+                                     "Diafragma rígido = laje rígida no plano\nCorpo rígido = nós andam juntos\n"
+                                     "Membrana / Placa / Casca = elemento com espessura (rigidez e tensões)")
+        self.sp_area_t = _spin("mm", 0, 5000, 1)
+        self.sp_area_t.setValue(10.0)
+        fa.addRow("Seção", self.cb_area_sec)
+        fa.addRow("Tipo (seção nova)", self.cb_area_tipo)
+        fa.addRow("Espessura", self.sp_area_t)
+        self.ck_area_carga = QCheckBox("Aplicar carga de área (no padrão escolhido acima)")
+        self.sp_area_q = _spin("kN/m²", -1e4, 1e4, 3)
+        self.sp_area_q.setValue(2.0)
+        self.cb_area_dir = QComboBox()
+        self.cb_area_dir.addItems(list(AR.DIRECOES))
+        fa.addRow(self.ck_area_carga)
+        fa.addRow("q", self.sp_area_q)
+        fa.addRow("Direção", self.cb_area_dir)
+        self.lb_area = QLabel()
+        self.lb_area.setWordWrap(True)
+        fa.addRow(self.lb_area)
+        self.cb_area_sec.currentIndexChanged.connect(lambda *_: self._area_habilitar())
+        self.cb_area_tipo.currentIndexChanged.connect(lambda *_: self._area_habilitar())
+        self.ck_area_carga.toggled.connect(lambda *_: self._area_habilitar())
+        v.addWidget(self.g_area)
 
         # link (como o Link do SAP2000: prende uma peça a outra por nós que não se tocam)
         self.g_link = QGroupBox("Tipo de link")
@@ -497,21 +560,38 @@ class PainelPM(QWidget):
         rl = QVBoxLayout(self.g_rep)
         self.rb_item = QRadioButton("Por item (cada nó / cada barra recebe o valor)")
         self.rb_total = QRadioButton("Total (valor repartido entre os selecionados)")
+        self.rb_pressao = QRadioButton("Pressão × área: força total repartida igualmente entre as barras")
+        self.rb_pressao.setToolTip("Pressão p (kN/m²) sobre a área carregada A (m²): F = p·A; cada uma das n barras "
+                                   "recebe F/n, como carga uniforme F/(n·L) ao longo dela")
+        self.sp_area_press = _spin("m²", 0, 1e7, 3)
+        self.sp_area_press.setValue(1.0)
+        self.lb_pressao = QLabel()
+        self.lb_pressao.setWordWrap(True)
         self.rb_item.setChecked(True)
         grp = QButtonGroup(self)
         grp.addButton(self.rb_item)
         grp.addButton(self.rb_total)
+        grp.addButton(self.rb_pressao)
+        self.rb_pressao.toggled.connect(self._habilitar)
+        self.sp_area_press.valueChanged.connect(self._habilitar)
+        self.sp_q.valueChanged.connect(self._habilitar)
         self.rb_total.setToolTip("Força total ÷ nº de nós; distribuída: força total (kN) ÷ soma dos comprimentos")
         self.rb_item.toggled.connect(self._habilitar)
         rl.addWidget(self.rb_item)
         rl.addWidget(self.rb_total)
+        rl.addWidget(self.rb_pressao)
+        hp = QHBoxLayout()
+        hp.addWidget(QLabel("Área carregada"))
+        hp.addWidget(self.sp_area_press, 1)
+        rl.addLayout(hp)
+        rl.addWidget(self.lb_pressao)
         v.addWidget(self.g_rep)
         v.addStretch(1)
 
     # ---- estado ----------------------------------------------------------------------------------------------
     @property
     def alvo(self) -> str:
-        return "barras" if self.modo == "dist" else "nos"
+        return "barras" if self.modo in ("dist", "area", "vento") else "nos"
 
     def abrir(self, modo: str, m, padrao: str | None = None, editando=None):
         self.modo, self.m, self.editando = modo, m, editando
@@ -520,17 +600,29 @@ class PainelPM(QWidget):
                          if modo == "fixacao" else
                          "Clique nos NÓS a ligar na vista 3D (podem estar soltos ou no mesmo lugar) — clicar de novo "
                          "tira." if modo == "link" else "Clique nos NÓS na vista 3D (clicar de novo tira)."),
-                 "barras": "Clique nas BARRAS na vista 3D (clicar de novo tira)."}[self.alvo]
+                 "barras": ("Clique nas BARRAS que fecham o contorno (a área aparece preenchida quando fecha) ou "
+                            "clique DENTRO de um painel fechado para pegá-lo inteiro — clicar de novo tira."
+                            if modo == "area" else
+                            "Clique nas BARRAS que recebem o vento (clicar de novo tira); ✓ volta à janela do vento."
+                            if modo == "vento" else "Clique nas BARRAS na vista 3D (clicar de novo tira).")}[self.alvo]
         self.lb_ajuda.setText(ajuda + " ✓ aplica, ✗ cancela.")
         self.g_fix.setVisible(modo == "fixacao")
         self.g_link.setVisible(modo == "link")
-        self.g_pad.setVisible(modo not in ("fixacao", "link"))
+        self.g_area.setVisible(modo == "area")
+        if modo == "area":
+            self.cb_area_sec.clear()
+            self.cb_area_sec.addItem("(nova seção)", "")
+            for nm in m.secoes_area:
+                self.cb_area_sec.addItem(nm, nm)
+            self.ck_area_carga.setChecked(False)
+            self._area_habilitar()
+        self.g_pad.setVisible(modo not in ("fixacao", "link", "vento"))
         self.g_nod.setVisible(modo == "nodal")
         self.g_dist.setVisible(modo == "dist")
         self.g_norma.setVisible(modo in ("dist", "nodal") and not editando)
         self.g_norma.setChecked(False)
         self._cn_preencher()
-        self.g_rep.setVisible(modo not in ("fixacao", "link") and not editando)
+        self.g_rep.setVisible(modo not in ("fixacao", "link", "area", "vento") and not editando)
         self.rb_pares.setEnabled(not editando)
         self.rb_primeiro.setEnabled(not editando)
         self.cb_padrao.clear()
@@ -678,7 +770,9 @@ class PainelPM(QWidget):
         self.sel = list(dict.fromkeys(ents))
         self.lista.clear()
         for e in self.sel:
-            if isinstance(e, tuple):                        # linha inteira (fixação numa aresta, como no SW)
+            if isinstance(e, tuple) and e[0] == "painel":
+                txt = f"Painel fechado: nós {', '.join(map(str, e[1]))}"
+            elif isinstance(e, tuple):                        # linha inteira (fixação numa aresta, como no SW)
                 bb = self.m.barras[e[1]]
                 txt = f"Linha (barra {e[1]}): nós {bb['i']}–{bb['j']}, L = {self._comprimento(e[1]):.0f} mm"
             elif self.alvo == "nos":
@@ -690,7 +784,40 @@ class PainelPM(QWidget):
             QListWidgetItem(txt, self.lista)
         if getattr(self, "g_norma", None) is not None and self.g_norma.isChecked():
             self._cn_memo()
+        if self.modo == "area":
+            self._area_resumo()
+        if self.modo == "dist" and hasattr(self, "rb_pressao"):
+            self._habilitar()
         self.selecao_mudou.emit()
+
+    def contornos_area(self) -> tuple[list[list[int]], list[str]]:
+        """Contornos que a seleção forma: painéis clicados por dentro + barras que fecham um contorno."""
+        paineis = [list(e[1]) for e in self.sel if isinstance(e, tuple) and e[0] == "painel"]
+        barras = [e for e in self.sel if not isinstance(e, tuple)]
+        cs, av = M.contornos_das_barras(self.m, barras) if barras else ([], [])
+        return paineis + cs, av
+
+    def _area_habilitar(self):
+        nova = not self.cb_area_sec.currentData()
+        self.cb_area_tipo.setEnabled(nova)
+        from nucleo import areas as AR
+        self.sp_area_t.setEnabled(nova and self.cb_area_tipo.currentData() in AR.COM_RIGIDEZ)
+        self.sp_area_q.setEnabled(self.ck_area_carga.isChecked())
+        self.cb_area_dir.setEnabled(self.ck_area_carga.isChecked())
+        self.g_pad.setEnabled(self.ck_area_carga.isChecked())
+        self._area_resumo()
+
+    def _area_resumo(self):
+        if self.modo != "area" or self.m is None:
+            return
+        from nucleo import areas as AR
+        cs, av = self.contornos_area()
+        tot = sum(AR.area_poligono(np.array([self.m.juntas[j] for j in c])) for c in cs) / 1e6
+        txt = (f"<b>{len(cs)} área(s) fechada(s)</b>, {tot:.2f} m²".replace(".", ",") if cs else
+               "Nenhum contorno fechado ainda.")
+        if av:
+            txt += "<br><span style='color:#e65100'>" + "<br>".join(av) + "</span>"
+        self.lb_area.setText(txt)
 
     def nos_selecionados(self) -> list:
         """Nós da seleção: os clicados e as pontas das linhas escolhidas (fixação em aresta)."""
@@ -765,8 +892,19 @@ class PainelPM(QWidget):
         self.sp_a.setEnabled(not self.ck_inteira.isChecked())
         self.sp_b.setEnabled(not self.ck_inteira.isChecked())
         total = self.rb_total.isChecked() and not self.editando
-        self.sp_q.setSuffix(" kN (total)" if total else " kN/m")
-        self.ck_var.setEnabled(not total)
+        press = self.rb_pressao.isChecked() and not self.editando and self.modo == "dist"
+        self.sp_q.setSuffix(" kN/m² (pressão)" if press else " kN (total)" if total else " kN/m")
+        self.ck_var.setEnabled(not (total or press))
+        self.sp_area_press.setEnabled(press)
+        self.rb_pressao.setVisible(self.modo == "dist")
+        self.sp_area_press.setVisible(self.modo == "dist")
+        self.lb_pressao.setVisible(press)
+        if press:
+            F = self.sp_q.value() * self.sp_area_press.value()
+            n = len([e for e in self.sel if not isinstance(e, tuple)])
+            self.lb_pressao.setText(f"F = p·A = {fmt(self.sp_q.value())} × {fmt(self.sp_area_press.value())} = "
+                                    f"<b>{fmt(F)} kN</b>" + (f"; {fmt(F / n)} kN em cada uma das {n} barra(s)" if n
+                                                             else ""))
         for s in self.sp_F:
             s.setSuffix(" kN (total)" if total else " kN")
 
@@ -789,6 +927,35 @@ class PainelPM(QWidget):
             ks = M.ligar_nos(m, self.sel, prop, "pares" if self.editando or self.rb_pares.isChecked() else "ao primeiro")
             return f"Link {M.tipo_link(gdl)} ({prop}): {len(ks)} — " + ", ".join(
                 f"nós {m.links[k]['i']}–{m.links[k]['j']}" for k in ks)
+        if self.modo == "area":
+            from nucleo import areas as AR
+            cs, av = self.contornos_area()
+            if not cs:
+                raise ValueError("As barras escolhidas ainda não fecham um contorno. " + " ".join(av))
+            nm = self.cb_area_sec.currentData()
+            if not nm:
+                tipo = self.cb_area_tipo.currentData()
+                k = 1
+                while f"{tipo.upper()}{k}" in m.secoes_area:
+                    k += 1
+                nm = f"{tipo.upper()}{k}"
+                M.definir_secao_area(m, nm, tipo, M.material_padrao(m) if tipo in AR.COM_RIGIDEZ else "",
+                                     self.sp_area_t.value() if tipo in AR.COM_RIGIDEZ else 0.0)
+            ja = {tuple(sorted(a["nos"])) for a in m.areas.values()}
+            novas = [M.adicionar_area(m, c, nm) for c in cs if tuple(sorted(c)) not in ja]
+            if not novas:
+                raise ValueError("Esses contornos já têm área.")
+            msg = f"Área(s) {', '.join(map(str, novas))} com a seção {nm}"
+            if self.ck_area_carga.isChecked():
+                p = self.cb_padrao.currentText().strip().replace(" ", "_")
+                if not p:
+                    raise ValueError("Escolha ou digite o padrão da carga de área.")
+                if p not in m.padroes:
+                    m.padroes[p] = Padrao(p)
+                for k in novas:
+                    M.carga_area(m, p, k, self.cb_area_dir.currentText(), self.sp_area_q.value() * 1e-3)
+                msg += f"; carga {fmt(self.sp_area_q.value())} kN/m² ({self.cb_area_dir.currentText()}) em {p}"
+            return msg + ("" if not av else " — ignorado: " + "; ".join(av))
         if self.modo == "fixacao":
             r = tuple(ck.isChecked() for ck in self.ck_gdl)
             if self.editando and self.editando[1] not in self.sel:
@@ -839,6 +1006,16 @@ class PainelPM(QWidget):
             return f"{p}: força/momento em {n} nó(s) — {texto_nodal('', F)[4:]}"
         d = DIRECOES_TELA[self.cb_dir.currentText()]
         qa = self.sp_q.value()
+        if self.rb_pressao.isChecked() and not self.editando:     # pressão × área, igual para cada barra
+            F = qa * self.sp_area_press.value()                     # kN
+            if F == 0:
+                raise ValueError("Pressão ou área zero.")
+            for f in self.sel:
+                qf = F / n * 1e3 / self._comprimento(f)            # kN ÷ mm × 1000 = kN/m
+                M.carga_distribuida(m, p, f, d, qf, qf)
+            return (f"{p}: pressão {fmt(qa)} kN/m² × {fmt(self.sp_area_press.value())} m² = {fmt(F)} kN "
+                    f"({self.cb_dir.currentText()}), {fmt(F / n)} kN em cada uma das {n} barra(s)"
+                    + (" — padrão novo" if novo else ""))
         if self.rb_total.isChecked() and not self.editando:
             Ltot = sum(self._comprimento(f) for f in self.sel)
             qa = qa * 1e3 / Ltot                         # kN ÷ mm → kN/mm → ×1000 = kN/m

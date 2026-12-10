@@ -968,6 +968,19 @@ class PainelMembro(QWidget):
         lb.setWordWrap(True)
         lb.setStyleSheet("color: #555;")
         v.addWidget(lb)
+        # perfil que a linha clicada JÁ tem (10/dez: ver antes de trocar)
+        self.g_atual = QGroupBox("Linha clicada — perfil atual")
+        ga = QVBoxLayout(self.g_atual)
+        self.lb_atual = QLabel("Clique numa linha na vista para ver o perfil que ela já tem.")
+        self.lb_atual.setWordWrap(True)
+        ga.addWidget(self.lb_atual)
+        self.bt_usar = QPushButton("Usar este perfil no seletor")
+        self.bt_usar.setToolTip("Põe o perfil (e o material) da linha clicada no seletor abaixo")
+        self.bt_usar.setEnabled(False)
+        self.bt_usar.clicked.connect(lambda: self.usar_atual())
+        ga.addWidget(self.bt_usar)
+        self._atual = None
+        v.addWidget(self.g_atual)
         g = QGroupBox("Seleção (como no SOLIDWORKS: norma › tipo › tamanho)")
         f = QFormLayout(g)
         self.cb_norma, self.cb_tipo, self.cb_perfil = QComboBox(), QComboBox(), QComboBox()
@@ -1043,6 +1056,49 @@ class PainelMembro(QWidget):
         gv.addLayout(hb)
         v.addWidget(g, 1)
 
+
+    def mostrar_atual(self, k: int | None, ln: dict | None, m=None):
+        """Mostra o perfil que a linha k já tem (nome, material, dimensões, rotação e alinhamento)."""
+        self._atual = None
+        if ln is None:
+            self.lb_atual.setText("Clique numa linha na vista para ver o perfil que ela já tem.")
+            self.bt_usar.setEnabled(False)
+            return
+        L = float(np.linalg.norm(ln["b"] - ln["a"]))
+        nome = ln.get("perfil") or ""
+        if not nome:
+            self.lb_atual.setText(f"<b>L{k + 1}</b> ({L:.0f} mm): <i>sem perfil</i> — ainda não é membro.")
+            self.bt_usar.setEnabled(False)
+            return
+        sec = (m.secoes.get(nome) if m is not None else None) or {}
+        mat = sec.get("Material", "")
+        dims = []
+        if sec.get("t3"):
+            dims.append(f"d = {sec['t3']:.0f} mm")
+        if sec.get("t2"):
+            dims.append(f"bf = {sec['t2']:.0f} mm")
+        if sec.get("Area"):
+            dims.append(f"A = {sec['Area'] / 100:.1f} cm²")
+        extra = []
+        if ln.get("ang"):
+            extra.append(f"rotação {ln['ang']:g}°")
+        if ln.get("cardinal") not in (None, 10):
+            extra.append(f"ponto de inserção {ln['cardinal']}")
+        self.lb_atual.setText(f"<b>L{k + 1}</b> ({L:.0f} mm): <b>{nome}</b>" + (f" ({mat})" if mat else "")
+                              + ("<br>" + ", ".join(dims) if dims else "")
+                              + ("<br>" + ", ".join(extra) if extra else ""))
+        self._atual = (nome, mat, ln.get("ang") or 0.0)
+        self.bt_usar.setEnabled(True)
+
+    def usar_atual(self):
+        if not self._atual:
+            return False
+        nome, mat, ang = self._atual
+        if mat:
+            self.definir_material(mat)
+        self.definir_perfil(nome)
+        self.sp_ang.setValue(float(ang))
+        return True
 
     # ---- perfil em grupos --------------------------------------------------------------------------------------
     def carregar_materiais(self, m, atual: str | None = None):
@@ -1809,6 +1865,7 @@ class ControleEsboco(QObject):
         if self.membro:
             k = self.linha_na_tela(x, y)
             if k is not None:
+                self.pmb.mostrar_atual(k, self._linha_com_barra(k), self.m)   # perfil que a linha já tem
                 self._membro_sel([i for i in self.sel if i != k] if k in self.sel else self.sel + [k])
                 return
             ref = self.entidade_na_tela(x, y) if self.plano is not None else None
@@ -2546,6 +2603,20 @@ class ControleEsboco(QObject):
         self.pmb.sp_ang.setValue(float(ang))
         self.pmb.lb_titulo.setText(f"Membro estrutural — editar {secao}")
         return ks
+
+    def _linha_com_barra(self, k: int) -> dict:
+        """Linha k do esboço + rotação e ponto de inserção da barra que está sobre ela (se já é membro)."""
+        ln = dict(self.linhas[k])
+        if ln.get("perfil"):
+            from nucleo.esboco import _no_segmento
+            for f, b in self.m.barras.items():
+                if b.get("secao") != ln["perfil"]:
+                    continue
+                pi, pj = self.m.juntas[b["i"]], self.m.juntas[b["j"]]
+                if _no_segmento(pi, ln["a"], ln["b"], 1.0) and _no_segmento(pj, ln["a"], ln["b"], 1.0):
+                    ln["ang"], ln["cardinal"], ln["barra"] = b.get("ang", 0.0), b.get("cardinal", 10), f
+                    break
+        return ln
 
     def _membro_sel(self, idx):
         self.sel = sorted(set(idx))

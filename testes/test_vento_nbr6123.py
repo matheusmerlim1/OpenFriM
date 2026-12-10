@@ -97,3 +97,38 @@ def test_janela_vento_aplica_e_analisa(j):
     j.abrir_vento(lambda d: (d.cb_plano.setCurrentIndex(d.cb_plano.findData(0.0)), True)[1])
     tot2 = sum(sum((b - a) * (qa + qb) / 2 for a, b, qa, qb in c.trechos) for c in m.padroes[p].barras) / 1e3
     assert tot2 == pytest.approx(tot)
+
+
+def test_vento_automatico_ou_barras_escolhidas_na_vista(j, monkeypatch):
+    """Pedido de 10/dez: o vento não pede mais o perfil — automático (todas as barras atingidas) ou só as barras
+    escolhidas na vista ("Escolher na vista…" → PropertyManager → ✓ volta ao diálogo com as barras)."""
+    j.novo("portico", {"vaos": 2, "pavimentos": 2})
+    m = j.proj.sap
+    p = "VENTO_NBR6123_Xpos"
+    def auto(d):
+        assert d.rb_auto.isChecked() and not d.rb_sel.isEnabled()
+        d.cb_dir.setCurrentText("+X")
+        d.cb_plano.setCurrentIndex(d.cb_plano.findData(None))
+        return True
+    res = j.abrir_vento(auto)
+    todas = {x.barra for x in res}
+    assert len(todas) > 2
+    # escolher na vista
+    assert j.abrir_vento(lambda d: (d.bt_escolher.click(), True)[1]) is None
+    assert j.pm_ativo and j.pm.modo == "vento"
+    alvo = sorted(todas)[:2]
+    j.pm.definir_selecao(alvo)
+    vistos = []
+    original = j.abrir_vento
+    def reabrir(preencher=None, escolhidas=None):
+        def ok(d):
+            vistos.append(list(d.escolhidas))
+            assert d.rb_sel.isChecked() and "2 barra" in d.lb_sel.text()
+            assert set(d.barras()) <= set(alvo)
+            assert d.secoes() == sorted({m.barras[f]["secao"] for f in alvo})
+            return True
+        return original(ok, escolhidas)
+    monkeypatch.setattr(j, "abrir_vento", reabrir)
+    assert j._pm_ok()
+    assert vistos == [alvo] and not j.pm_ativo
+    assert {c.barra for c in m.padroes[p].barras} <= set(alvo)

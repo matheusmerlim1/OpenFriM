@@ -74,4 +74,29 @@ def test_nome_livre():
     f = M.adicionar_barra(m, a, b, "P")
     assert nome_livre(m, "Q") == "Q"
     assert nome_livre(m, "P") == "P-2"                     # usada por outra barra: não sobrescreve
-    assert nome_livre(m, "P", [f]) == "P"                  # só das barras editadas: reaproveita
+    assert nome_livre(m, "P", [f]) == "P-2"                # 10/dez: editado é SEMPRE perfil novo (nunca sobrescreve)
+
+
+def test_editar_nao_aceita_nome_existente(tmp_path, monkeypatch):
+    """10/dez: "ao editar um perfil ele tem que ser salvo como um novo perfil, não alterar o existente"."""
+    import pytest
+    QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    monkeypatch.setenv("OPENFRIM_CONFIG", str(tmp_path / "c.ini"))
+    from interface.perfil_editar_ui import DialogoEditarPerfil
+
+    class Pai(QtWidgets.QWidget):
+        pass
+    pai = Pai()
+    m = M.novo_modelo()
+    m.secoes["W250X32.7-ED"] = M.secao_catalogo("W250X32.7", "A36")
+    pai._m = m
+    d = DialogoEditarPerfil(pai, M.secao_catalogo("W250X32.7", "A36"), "W250X32.7", "A36")
+    assert d.ed_nome.text() == "W250X32.7-ED-2"                    # o sugerido já é livre
+    for ruim in ("W250X32.7", "W250X32.7-ED", "W310X38.7"):       # original, do modelo, do catálogo
+        d.ed_nome.setText(ruim)
+        d._ok()
+        assert d.resultado is None and "NOVO" in d.lb_erro.text()
+    d.ed_nome.setText("MEU-W")
+    d._ok()
+    assert d.resultado and d.resultado[0] == "MEU-W"
