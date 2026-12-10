@@ -9,7 +9,23 @@ NOME = "OpenFriM"
 ICONE = RAIZ / "interface" / "recursos" / "openfrim.ico"
 if not ICONE.exists():                         # ícone do .exe: mesmo desenho de interface/icone_app.py
     subprocess.check_call([sys.executable, "-P", str(RAIZ / "ferramentas" / "gerar_icone.py")], cwd=RAIZ)
+
+
+def em_uso(exe: Path) -> bool:
+    """OpenFriM.exe aberto (pelo usuário) fica travado para escrita: o PyInstaller apagaria a pasta pela metade."""
+    if not exe.exists():
+        return False
+    try:
+        with open(exe, "ab"):
+            return False
+    except PermissionError:
+        return True
+
+
 DIST = sys.argv[1] if len(sys.argv) > 1 else str(RAIZ / "dist")
+if em_uso(Path(DIST) / NOME / f"{NOME}.exe"):
+    DIST = str(RAIZ / "dist_novo")
+    print(f"{NOME}.exe está aberto: gerando em {DIST} (troque a pasta depois de fechar o programa)")
 cmd = [sys.executable, "-P", "-m", "PyInstaller", "--noconfirm", "--clean", "--distpath", DIST, "--windowed", "--onedir",
        "--name", NOME, "--icon", str(ICONE),
        "--add-data", f"{RAIZ / 'nucleo' / 'dados'};nucleo/dados",
