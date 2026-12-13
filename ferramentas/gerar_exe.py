@@ -1,5 +1,8 @@
-"""Gera dist/OpenFriM/OpenFriM.exe (pasta única; o OpenSees.exe NÃO vai junto — o usuário instala
-e aponta em Arquivo › Configurar OpenSees). uso: python -P ferramentas/gerar_exe.py"""
+"""Gera dist/OpenFriM/OpenFriM.exe (pasta única; o OpenSees.exe NÃO vai junto: o instalador da página
+o baixa do site oficial) e o pacote do release, dist/OpenFriM-windows.zip + .sha256, que o instalador baixa.
+uso: python -P ferramentas/gerar_exe.py"""
+import hashlib
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -40,4 +43,8 @@ if cod == 0:                                   # commit de onde o exe saiu → o
     sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=RAIZ, capture_output=True, text=True).stdout.strip()
     data = subprocess.run(["git", "log", "-1", "--format=%cs"], cwd=RAIZ, capture_output=True, text=True).stdout.strip()
     print("versão:", gravar_versao(Path(DIST) / NOME, sha, data))
+    pacote = Path(shutil.make_archive(str(Path(DIST) / f"{NOME}-windows"), "zip", DIST, NOME))
+    resumo = hashlib.sha256(pacote.read_bytes()).hexdigest()
+    Path(f"{pacote}.sha256").write_text(f"{resumo}  {pacote.name}\n", encoding="ascii", newline="\n")
+    print(f"pacote: {pacote} ({pacote.stat().st_size / 1e6:.0f} MB)")
 sys.exit(cod)

@@ -3,10 +3,11 @@
 Versão instalada = commit de onde o programa saiu:
   - rodando de um clone do git: `git rev-parse HEAD`;
   - executável (PyInstaller): `versao.json` gravado por ferramentas/gerar_exe.py ao lado do programa.
-Nova versão = commits do ramo main depois desse (API pública do GitHub, sem login). A lista de alterações é o log
-desses commits (mensagem, data, autor).
-Atualizar: no clone, `git pull --ff-only`; no executável, abre a página de download (o .exe não se troca sozinho
-enquanto roda)."""
+Nova versão = commits depois desse (API pública do GitHub, sem login) até o topo do main, no clone, ou até o último
+release, no executável (commit sem release ainda não tem .exe para baixar). A lista de alterações é o log desses
+commits (mensagem, data, autor).
+Atualizar: no clone, `git pull --ff-only`; no executável, chama o instalador (ferramentas/instalador), que espera o
+programa fechar, troca os arquivos e abre de novo. Sem o instalador (zip extraído à mão), abre a página de download."""
 from __future__ import annotations
 
 import json
@@ -52,6 +53,16 @@ def raiz_programa() -> Path:
     if getattr(sys, "frozen", False):                        # executável do PyInstaller
         return Path(sys.executable).resolve().parent
     return Path(__file__).resolve().parents[1]
+
+
+def instalador() -> Path:
+    """Cópia que o instalador deixa fora da pasta do programa (Instalador.cs, Cfg.Copia)."""
+    return Path(os.environ.get("LOCALAPPDATA", "")) / "OpenFriM" / "OpenFriM-Instalador.exe"
+
+
+def instalado_pelo_instalador(raiz: Path | None = None) -> bool:
+    destino = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "OpenFriM"
+    return instalador().exists() and (raiz or raiz_programa()).resolve() == destino.resolve()
 
 
 def eh_clone(raiz: Path | None = None) -> bool:
@@ -111,18 +122,24 @@ def alteracoes_do_compare(js: dict) -> list[Alteracao]:
     return [_alteracao(c) for c in reversed(js.get("commits") or [])]
 
 
-def procurar(local: str | None = None, abrir=None, raiz: Path | None = None) -> Resultado:
-    """Pergunta ao GitHub se há commits no main depois do instalado. Nunca levanta exceção: erro vai em .erro."""
+def procurar(local: str | None = None, abrir=None, raiz: Path | None = None, release: bool | None = None) -> Resultado:
+    """Pergunta ao GitHub se há versão nova: commits no main depois do instalado ou, no executável (release=True),
+    até o último release. Nunca levanta exceção: erro vai em .erro."""
     if local is None:
         local = versao_local(raiz)
+    if release is None:
+        release = bool(getattr(sys, "frozen", False))
+    ref = RAMO
     try:
-        topo = _baixar_json(f"{API}/commits/{RAMO}", abrir)
+        if release:
+            ref = _baixar_json(f"{API}/releases/latest", abrir)["tag_name"]
+        topo = _baixar_json(f"{API}/commits/{ref}", abrir)
         remoto = topo.get("sha")
         if not remoto or remoto == local:
             return Resultado(local, remoto)
         if local:
             try:
-                cmp = _baixar_json(f"{API}/compare/{local}...{RAMO}", abrir)
+                cmp = _baixar_json(f"{API}/compare/{local}...{ref}", abrir)
             except urllib.error.HTTPError as e:              # commit local não existe no GitHub (cópia de trabalho)
                 if e.code != 404:
                     raise
@@ -131,10 +148,19 @@ def procurar(local: str | None = None, abrir=None, raiz: Path | None = None) -> 
                 if cmp.get("status") in ("identical", "behind"):    # local igual ou à frente do GitHub
                     return Resultado(local, remoto)
                 return Resultado(local, remoto, alteracoes_do_compare(cmp))
-        lista = _baixar_json(f"{API}/commits?sha={RAMO}&per_page=30", abrir)
+        lista = _baixar_json(f"{API}/commits?sha={ref}&per_page=30", abrir)
         return Resultado(local, remoto, [_alteracao(c) for c in lista])
-    except (urllib.error.URLError, OSError, ValueError, TimeoutError) as e:
+    except (urllib.error.URLError, OSError, ValueError, KeyError, TimeoutError) as e:
         return Resultado(local, None, erro=f"sem acesso ao GitHub: {e}")
+
+
+def chamar_instalador() -> bool:
+    """Abre o instalador em modo de atualização (ele espera este programa fechar). False = não foi possível."""
+    try:
+        subprocess.Popen([str(instalador()), "/atualizar"], cwd=str(instalador().parent))
+        return True
+    except OSError:
+        return False
 
 
 def texto_log(alts: list[Alteracao]) -> str:

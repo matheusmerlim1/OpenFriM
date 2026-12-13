@@ -19,7 +19,7 @@ from .modelo import Modelo, Resultados
 from .normas import NORMAS, metodo_do_modelo, norma_do_modelo, opcoes_do_modelo
 from .normas.aisc360_16 import Secao
 from .saida_sap import mastan_para_sap6, tabela_deslocamentos, tabela_esforcos, tabela_reacoes
-from .solver import resolver_1a_ordem, resolver_2a_ordem
+from .solver import flambagem_elastica, resolver_1a_ordem, resolver_2a_ordem
 
 ANALISES = {"1a": "1ª ordem elástica", "2a": "2ª ordem elástica", "flamb": "Flambagem elástica",
             "inel2": "2ª ordem inelástica (fibras)"}
@@ -158,7 +158,7 @@ class Projeto:
 
     # ---- análise -----------------------------------------------------------------------------------------------
     def rodar(self, combo: str, analise: str, motor: str = "opensees") -> Rodada:
-        """motor = "opensees" (OpenSees.exe instalado pelo usuário) ou "interno" (solver próprio: só 1a e 2a)."""
+        """motor = "opensees" (OpenSees.exe instalado pelo usuário) ou "interno" (solver próprio: 1a, 2a e flamb)."""
         mod, mapa = self.malha(combo)
         t = time.time()
         log = ""
@@ -174,10 +174,11 @@ class Projeto:
                 passos = [resolver_1a_ordem(mod)]
             elif analise == "2a":
                 passos = [resolver_2a_ordem(mod)]
+            elif analise == "flamb":
+                passos = [_flambagem_interna(mod)]
             else:
-                raise ValueError("o solver interno só faz 1ª e 2ª ordem elástica — use o OpenSees. (A flambagem dele deu "
-                                 "λ1 = 133 num pórtico de teste cuja carga crítica à mão, no eixo fraco, dá 43,6 — o OpenSees dá 43,7; "
-                                 "a coincidência no C7 do caso de validação foi acaso, 08/dez)")
+                raise ValueError("o solver interno só faz 1ª e 2ª ordem elástica e flambagem — a análise inelástica "
+                                 "é do OpenSees")
         else:
             raise ValueError(motor)
         rod = Rodada(combo, analise, motor, passos, time.time() - t, log, list(mapa.get("avisos", [])))
@@ -298,6 +299,20 @@ class Projeto:
 
     def limpar_trabalho(self):
         shutil.rmtree(self.pasta_trabalho / "trabalho", ignore_errors=True)
+
+
+def _flambagem_interna(mod: Modelo) -> Resultados:
+    """Flambagem do solver interno no mesmo formato da do OpenSees: fator_carga = λ1, .modos = [(λ, φ(n_nos, 6))]."""
+    lam, vec = flambagem_elastica(mod)
+    if not len(lam):
+        raise RuntimeError("nenhum modo de flambagem: nenhuma barra comprimida nesta combinação")
+    modos = []
+    for k, v in enumerate(lam):
+        d = vec[:, k].reshape(len(mod.nos), 6)
+        modos.append((float(v), d / (np.abs(d[:, :3]).max() or 1.0)))
+    res = resolver_1a_ordem(mod)
+    res.tipo, res.fator_carga, res.modos = "flambagem-elastica", modos[0][0], modos
+    return res
 
 
 def _props_tensao(s: dict) -> tuple:

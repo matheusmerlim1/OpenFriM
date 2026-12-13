@@ -191,3 +191,20 @@ def test_2a_ordem_com_recalque():
     r = resolver_2a_ordem(m)
     assert r.desloc[1, 1] == pytest.approx(-10.0)
     assert r.reacoes[1, 1] == pytest.approx(12 * E * IZ * -10.0 / L**3, rel=1e-6)
+
+
+def test_2a_ordem_com_barra_rotulada_sem_forca_normal():
+    """Regressão (13/dez): K_G nula numa barra rotulada dava 'Singular matrix'."""
+    m = _modelo(apoio_j=(True, True, True, False, False, False))
+    m.barras[0].lig_j = Ligacao(kz=0.0, ky=0.0)
+    m.barras[0].carga_unif = (0.0, -1.0, 0.0)
+    assert np.allclose(resolver_2a_ordem(m).esforcos, resolver_1a_ordem(m).esforcos)
+
+
+def test_sistema_grande_esparso_igual_ao_cheio(monkeypatch):
+    from nucleo import solver as S
+    m = _balanco_comprimido(50_000.0, n_el=20)
+    cheio, lam = S.resolver_2a_ordem(m).desloc, S.flambagem_elastica(m)[0]
+    monkeypatch.setattr(S, "GDL_ESPARSO", 10)
+    assert np.allclose(S.resolver_2a_ordem(m).desloc, cheio) and np.allclose(S.flambagem_elastica(m)[0], lam)
+    assert lam[0] == pytest.approx(math.pi**2 * E * IY / (4 * L**2) / 50_000.0, rel=0.01)

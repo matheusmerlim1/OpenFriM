@@ -5,14 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>OpenFriM: modelagem e análise de estruturas de aço com o OpenSees</title>
 <meta name="description" content="OpenFriM: programa de código aberto para modelar pórticos de aço com esboço no estilo SOLIDWORKS, analisar no OpenSees e verificar pela AISC 360-16.">
+<link rel="icon" href="img/openfrim.png">
+<link rel="canonical" href="https://matheusmerlim1.github.io/OpenFriM/">
+<meta property="og:title" content="OpenFriM: estruturas de aço com o OpenSees">
+<meta property="og:description" content="Modele, analise e verifique pórticos de aço. Baixe para Windows ou use no navegador.">
+<meta property="og:image" content="https://matheusmerlim1.github.io/OpenFriM/img/analise_razao.png">
 <style>
   :root {
     --fundo: #ffffff; --texto: #1d232a; --suave: #5b6670; --linha: #e3e7eb; --cartao: #f6f8fa;
-    --acento: #1565c0; --acento2: #0d47a1; --codigo: #0f1720;
+    --acento: #1565c0; --acento2: #0d47a1; --no-acento: #fff; --codigo: #0f1720;
   }
   @media (prefers-color-scheme: dark) {
     :root { --fundo: #14181c; --texto: #e6eaee; --suave: #9aa5ad; --linha: #2a3138; --cartao: #1b2026;
-            --acento: #64a8f0; --acento2: #8cc0f6; --codigo: #0b0f13; }
+            --acento: #64a8f0; --acento2: #8cc0f6; --no-acento: #0b1420; --codigo: #0b0f13; }
   }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; }
@@ -32,9 +37,11 @@
   .botoes { display: flex; gap: 12px; flex-wrap: wrap; }
   .bt { display: inline-block; padding: 10px 18px; border-radius: 6px; text-decoration: none; font-weight: 600;
         border: 1px solid var(--acento); }
-  .bt.cheio { background: var(--acento); color: #fff; }
+  .bt.cheio { background: var(--acento); color: var(--no-acento); }
   .bt.cheio:hover { background: var(--acento2); }
   .bt.vazio { color: var(--acento); }
+  .obs { color: var(--suave); font-size: 15px; margin: 12px 0 0; }
+  .cartao .bt { margin-top: 12px; }
   figure { margin: 22px 0; }
   figure img { width: 100%; border: 1px solid var(--linha); border-radius: 6px; display: block; }
   figcaption { color: var(--suave); font-size: 14px; margin-top: 6px; }
@@ -51,7 +58,7 @@
   .passos li { counter-increment: p; background: var(--cartao); border: 1px solid var(--linha); border-radius: 8px;
                padding: 14px 16px 14px 56px; position: relative; margin: 0; }
   .passos li::before { content: counter(p); position: absolute; left: 14px; top: 12px; width: 30px; height: 30px;
-                       border-radius: 50%; background: var(--acento); color: #fff; font-weight: 700;
+                       border-radius: 50%; background: var(--acento); color: var(--no-acento); font-weight: 700;
                        display: flex; align-items: center; justify-content: center; }
   .passos b { display: block; }
   pre { background: var(--codigo); color: #e6eaee; padding: 14px 16px; border-radius: 6px; overflow-x: auto;
@@ -75,7 +82,8 @@
     <a href="#como-funciona">Como funciona</a>
     <a href="#recursos">Recursos</a>
     <a href="#analises">Análises</a>
-    <a href="#instalar">Instalar</a>
+    <a href="#baixar">Baixar</a>
+    <a href="app/">Versão web</a>
     <a href="#atualizacoes">Atualizações</a>
     <a href="#validacao">Validação</a>
     <a href="https://github.com/matheusmerlim1/OpenFriM">GitHub</a>
@@ -89,9 +97,10 @@
     analisar no <b>OpenSees</b> (1ª e 2ª ordem, flambagem e análise inelástica) e verificar as barras pela
     <b>AISC 360-16</b>, com memória de cálculo em Word. Lê e grava modelos do SAP2000.</p>
   <div class="botoes">
-    <a class="bt cheio" href="#instalar">Instalar</a>
-    <a class="bt vazio" href="https://github.com/matheusmerlim1/OpenFriM">Código no GitHub</a>
+    <a class="bt cheio" href="OpenFriM-Instalador.exe" download>Baixar para Windows</a>
+    <a class="bt vazio" href="app/">Usar a versão web</a>
   </div>
+  <p class="obs">O instalador já traz o OpenSees: baixa do site oficial e deixa configurado. A versão web não instala nada.</p>
   <figure>
     <img src="img/analise_razao.png" alt="Janela do OpenFriM com um pórtico colorido pela razão de utilização da AISC 360-16">
     <figcaption>Pórtico verificado pela AISC 360-16 (ASD): cada barra com a razão de utilização, árvore do modelo à
@@ -159,11 +168,12 @@
   <h2>Análises</h2>
   <table>
     <tr><th>Análise</th><th>Como</th></tr>
-    <tr><td>1ª ordem elástica</td><td>OpenSees ou solver interno</td></tr>
-    <tr><td>2ª ordem elástica</td><td>Transformação corrotacional (OpenSees) ou solver interno</td></tr>
-    <tr><td>Flambagem elástica</td><td>Autovalores de K₀ e K<sub>G</sub> tirados do OpenSees; modos na vista 3D</td></tr>
+    <tr><td>1ª ordem elástica</td><td>OpenSees ou solver interno (também na versão web)</td></tr>
+    <tr><td>2ª ordem elástica</td><td>Transformação corrotacional (OpenSees) ou solver interno (também na versão web)</td></tr>
+    <tr><td>Flambagem elástica</td><td>Autovalores de K₀ e K<sub>G</sub> tirados do OpenSees, ou solver interno (também na
+      versão web); modos na vista 3D</td></tr>
     <tr><td>2ª ordem inelástica</td><td>Seções de fibras com aço Steel01; carga limite pelo critério de perda de 80 % da
-      rigidez; seções escoadas passo a passo</td></tr>
+      rigidez; seções escoadas passo a passo. Só no programa para Windows</td></tr>
   </table>
   <h3>Verificação pela AISC 360-16</h3>
   <p>ASD ou LRFD, conforme as preferências do modelo. Perfis I, U e tubo. A verificação é uma ferramenta de apoio:
@@ -175,28 +185,46 @@
   </figure>
 </section>
 
-<section id="instalar">
-  <h2>Instalar</h2>
-  <p>Feito e testado no Windows, com Python 3.11.</p>
-  <pre>git clone https://github.com/matheusmerlim1/OpenFriM.git
+<section id="baixar">
+  <h2>Baixar ou usar no navegador</h2>
+  <div class="grade">
+    <div class="cartao"><h3>Programa para Windows</h3>
+      <p>Tudo: esboço livre, OpenSees, SAP2000 nos dois sentidos e memória de cálculo.</p>
+      <ul><li>Windows 10 ou 11, 64 bits; não precisa de Python nem de administrador</li>
+        <li>O instalador baixa o OpenFriM (cerca de 210 MB) e o OpenSees 3.8.0 (36 MB) e cria os atalhos</li></ul>
+      <a class="bt cheio" href="OpenFriM-Instalador.exe" download>Baixar o instalador</a></div>
+    <div class="cartao"><h3>Versão web</h3>
+      <p>As análises direto no navegador, também no celular, sem instalar.</p>
+      <ul><li>Modelos prontos com as suas medidas, ou um <code>.$2k</code>/<code>.s2k</code> seu</li>
+        <li>1ª e 2ª ordem, flambagem e verificação por 6 normas</li>
+        <li>Não exporta arquivos do SAP2000 nem do SOLIDWORKS</li></ul>
+      <a class="bt vazio" href="app/">Abrir a versão web</a></div>
+  </div>
+  <h3>Se o Windows avisar ao abrir o instalador</h3>
+  <p>O instalador não tem assinatura digital paga, então o SmartScreen pode mostrar "O Windows protegeu o computador".
+    Clique em <b>Mais informações</b> e em <b>Executar assim mesmo</b>. O
+    <a href="https://github.com/matheusmerlim1/OpenFriM/tree/main/ferramentas/instalador">código do instalador</a> está
+    no GitHub, e ele confere o SHA-256 de tudo o que baixa.</p>
+  <p class="aviso"><b>Licença do OpenSees.</b> O OpenSees é da UC Berkeley. O instalador o baixa do
+    <a href="https://opensees.berkeley.edu">site oficial</a> e mostra a licença para você aceitar: livre para ensino,
+    pesquisa e uso interno; para distribuição comercial, a universidade pede licença própria. A licença MIT deste
+    repositório cobre só o código do OpenFriM. Sem o OpenSees, o solver interno faz 1ª e 2ª ordem e flambagem.</p>
+  <h3 id="instalar">Rodar pelo código</h3>
+  <p>Feito e testado no Windows, com Python 3.11 ou mais novo.</p>
+  <pre tabindex="0">git clone https://github.com/matheusmerlim1/OpenFriM.git
 cd OpenFriM
 pip install -r requirements.txt
 python -P opensees_interface.py</pre>
-  <p>Na primeira vez, use <b>Arquivo › Configurar OpenSees</b> e aponte o <code>OpenSees.exe</code> (ou defina a
-    variável <code>OPENSEES_EXE</code>). Sem o OpenSees, o solver interno faz 1ª e 2ª ordem elástica.</p>
-  <p class="aviso"><b>Licença do OpenSees.</b> O OpenSees não é distribuído com o OpenFriM: cada usuário baixa o
-    executável em <a href="https://opensees.berkeley.edu">opensees.berkeley.edu</a> e aceita a licença dele. Ele é
-    livre para ensino, pesquisa e uso interno; para uso comercial, a UC Berkeley pede licença própria. A licença MIT
-    deste repositório cobre só o código do OpenFriM.</p>
 </section>
 
 <section id="atualizacoes">
   <h2>Atualizações</h2>
-  <p>Ao abrir, o OpenFriM pergunta ao GitHub, em segundo plano, se há versão nova no ramo <code>main</code>. Se
+  <p>Ao abrir, o OpenFriM pergunta ao GitHub, em segundo plano, se há versão nova. Se
     houver, mostra uma janela com a <b>lista de todas as alterações</b> desde a versão instalada (data, código e
     descrição de cada uma) e pergunta se você quer atualizar:</p>
   <ul>
-    <li><b>Atualizar agora</b>: no clone do git, roda <code>git pull</code> e oferece reiniciar o programa;</li>
+    <li><b>Atualizar agora</b>: o programa fecha, o instalador troca os arquivos e abre a versão nova (no clone do
+      git, roda <code>git pull</code>);</li>
     <li><b>Agora não</b>: pergunta de novo na próxima abertura;</li>
     <li><b>Ignorar esta versão</b>: só avisa quando sair outra.</li>
   </ul>
@@ -225,8 +253,8 @@ python -P opensees_interface.py</pre>
     <li>flambagem: coluna de Euler a menos de 2 %;</li>
     <li>2ª ordem: amplificação 1/(1 − P/P<sub>cr</sub>) a menos de 3 %.</li>
   </ul>
-  <p>O código tem testes automáticos por módulo (pytest, mais de 280), rodados a cada mudança:</p>
-  <pre>pip install pytest
+  <p>O código tem testes automáticos por módulo (pytest, mais de 400), rodados a cada mudança:</p>
+  <pre tabindex="0">pip install pytest
 python -P -m pytest testes</pre>
   <h3>Limitações</h3>
   <ul>
@@ -243,5 +271,173 @@ python -P -m pytest testes</pre>
   · OpenSees é da UC Berkeley e tem licença própria. SOLIDWORKS e SAP2000 são marcas dos seus donos; o OpenFriM
   não tem relação com eles.
 </div></footer>
+<!-- === Botao de volta ao portfolio - cole antes de </body> === -->
+<nav aria-label="Portf&oacute;lio">
+<a id="mr-portfolio-btn" href="https://matheusmerlim1.github.io/" target="_blank" rel="noopener"
+   aria-label="Portf&oacute;lio de Matheus Raposo (abre em nova aba)" title="Ver todos os meus projetos">
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+       stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>
+  </svg>
+  <span>Portf&oacute;lio</span>
+</a>
+</nav>
+<style>
+#mr-portfolio-btn {
+  position: fixed; top: 12px; right: 12px; z-index: 2147483000;
+  display: inline-flex; align-items: center; gap: .4rem;
+  padding: .42rem .8rem; border-radius: 999px;
+  font: 600 13px/1 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  color: #e8edf5; text-decoration: none; white-space: nowrap;
+  background: rgba(18,24,38,.92);
+  border: 1px solid rgba(88,166,255,.45);
+  box-shadow: 0 2px 12px rgba(0,0,0,.35);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  transition: transform .15s, border-color .15s, background .15s;
+}
+#mr-portfolio-btn:hover {
+  transform: translateY(-1px); color: #fff; text-decoration: none;
+  background: rgba(24,32,50,.96); border-color: #58a6ff;
+}
+#mr-portfolio-btn:focus-visible { outline: 2px solid #58a6ff; outline-offset: 2px; box-shadow: 0 0 0 6px rgba(18,24,38,.92); }
+@media (max-width: 520px) {
+  #mr-portfolio-btn { padding: .45rem; }
+  #mr-portfolio-btn span { display: none; }
+}
+@media print { #mr-portfolio-btn { display: none; } }
+</style>
+<script>
+/* Abre espaco para o botao em vez de cobrir o que ja existia no canto.
+   1) empurra para a esquerda o conteudo da barra que ocupa aquele espaco;
+   2) se ainda sobrar sobreposicao, desloca o proprio item. */
+(function () {
+  var btn = document.getElementById('mr-portfolio-btn');
+  if (!btn) return;
+
+  var desfazer = [];
+
+  function limpar() {
+    for (var i = 0; i < desfazer.length; i++) desfazer[i]();
+    desfazer = [];
+  }
+
+  function guardar(el, prop) {
+    var antes = el.style[prop];
+    desfazer.push(function () { el.style[prop] = antes; });
+  }
+
+  /* item discreto = nao ocupa quase toda a largura; e um controle, rotulo ou icone */
+  function ehItem(el) {
+    if (!el || el === document.body || el === document.documentElement) return false;
+    return el.getBoundingClientRect().width < innerWidth * 0.7;
+  }
+
+  /* sobe ate a barra que contem o item (algo largo o bastante para ter padding) */
+  function barra(el) {
+    for (var n = 0; el && n < 8; n++, el = el.parentElement) {
+      if (el === document.body || el === document.documentElement) return null;
+      if (el.getBoundingClientRect().width >= innerWidth * 0.6) return el;
+    }
+    return null;
+  }
+
+  function encosta(a, b) {
+    return !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
+  }
+
+  function varrer() {
+    var r = btn.getBoundingClientRect();
+    var y = Math.round(r.top + r.height / 2);
+    var achados = [];
+    btn.style.visibility = 'hidden';
+    for (var x = Math.floor(r.right); x > r.left - 10; x -= 8) {
+      if (x < 1 || x > innerWidth - 1) continue;
+      var sob = document.elementFromPoint(x, y);
+      if (ehItem(sob) && achados.indexOf(sob) < 0) achados.push(sob);
+    }
+    btn.style.visibility = '';
+    return achados;
+  }
+
+  function ajustar() {
+    limpar();
+    var r = btn.getBoundingClientRect();
+    if (!r.width) return;
+    var reserva = Math.ceil(r.width + 20);
+
+    /* 1) padding na barra: desloca o conteudo dela para a esquerda */
+    var barras = [];
+    varrer().forEach(function (item) {
+      var b = barra(item);
+      if (b && barras.indexOf(b) < 0) barras.push(b);
+    });
+    barras.forEach(function (b) {
+      if ((parseFloat(getComputedStyle(b).paddingRight) || 0) >= reserva) return;
+      guardar(b, 'paddingRight');
+      b.style.paddingRight = reserva + 'px';
+    });
+
+    /* 2) o que continuar embaixo do botao (tipicamente position:absolute,
+          que nao anda com padding) e deslocado individualmente */
+    r = btn.getBoundingClientRect();
+    varrer().forEach(function (item) {
+      if (!encosta(item.getBoundingClientRect(), r)) return;
+      var cs = getComputedStyle(item);
+      if (cs.position === 'absolute' || cs.position === 'fixed') {
+        var atual = parseFloat(cs.right);
+        guardar(item, 'right');
+        item.style.right = (isNaN(atual) ? reserva : atual + reserva) + 'px';
+      } else {
+        guardar(item, 'marginRight');
+        item.style.marginRight =
+          ((parseFloat(cs.marginRight) || 0) + reserva) + 'px';
+      }
+    });
+
+    /* 3) rede de seguranca: o que insistir em ficar embaixo do botao e
+          deslocado no proprio elemento. transform sempre move, seja qual
+          for o position, o display ou o container. */
+    for (var tent = 0; tent < 3; tent++) {
+      r = btn.getBoundingClientRect();
+      var teimosos = varrer().filter(function (item) {
+        return encosta(item.getBoundingClientRect(), r);
+      });
+      if (!teimosos.length) break;
+      teimosos.forEach(function (item) {
+        var caixa = item.getBoundingClientRect();
+        var passo = Math.ceil(caixa.right - r.left + 10);
+        if (passo <= 0) return;
+        guardar(item, 'transform');
+        item.style.transform = 'translateX(-' + passo + 'px)';
+      });
+    }
+
+    btn.setAttribute('data-mr-ok', '1');   /* marca que o ajuste ja rodou */
+  }
+
+  var pendente = 0;
+  function agendar() {
+    /* sem requestAnimationFrame de proposito: ele nao dispara quando a pagina
+       esta em aba oculta ou em iframe fora da tela, e as leituras de layout
+       abaixo ja forcam o recalculo sozinhas */
+    clearTimeout(pendente);
+    pendente = setTimeout(ajustar, 60);
+  }
+
+  agendar();
+  addEventListener('DOMContentLoaded', agendar);
+  addEventListener('load', agendar);
+  addEventListener('resize', agendar);
+
+  /* muita pagina monta o cabecalho por JS depois do load; refaz o calculo
+     quando o DOM mudar e em algumas passadas tardias, por seguranca */
+  if (window.MutationObserver) {
+    new MutationObserver(agendar).observe(document.documentElement,
+      { childList: true, subtree: true });
+  }
+  [400, 1200, 3000].forEach(function (t) { setTimeout(agendar, t); });
+})();
+</script>
+<!-- === fim do botao === -->
 </body>
 </html>

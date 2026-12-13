@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenFriM Web: análise de estruturas de aço no navegador</title>
+<meta name="description" content="Versão web do OpenFriM: escolha uma estrutura, rode 1ª e 2ª ordem e flambagem e verifique as barras pela norma, sem instalar nada.">
+<link rel="icon" href="../img/openfrim.png">
+<link rel="stylesheet" href="app.css?v=f215382a71">
+</head>
+<body>
+<header class="topo">
+  <a class="marca" href="../"><img src="../img/openfrim.png" alt="" width="24" height="24"> OpenFriM <span>Web</span></a>
+  <a class="baixar" href="../#baixar">Baixar o programa</a>
+</header>
+
+<main>
+<h1 class="so-leitor">OpenFriM Web: análise de estruturas de aço</h1>
+
+<div class="painel" id="painel">
+  <form id="f-modelo" aria-labelledby="t1">
+    <h2 id="t1">1. Modelo</h2>
+    <label for="modelo">Tipo de estrutura</label>
+    <select id="modelo"></select>
+    <p class="nota" id="descricao"></p>
+    <div id="params"></div>
+    <button class="cheio" type="submit">Criar modelo</button>
+    <label for="arquivo">ou abra um modelo do SAP2000 (.$2k, .s2k)</label>
+    <input type="file" id="arquivo">
+    <p class="nota">O arquivo é lido aqui no navegador; nada é enviado.</p>
+  </form>
+
+  <form id="f-analise" aria-labelledby="t2">
+    <h2 id="t2">2. Análise</h2>
+    <label for="combo">Combinação</label>
+    <select id="combo"></select>
+    <p class="nota" id="formula"></p>
+    <label for="analise">Tipo</label>
+    <select id="analise"></select>
+    <button class="cheio" type="submit">Rodar análise</button>
+  </form>
+
+  <form id="f-norma" aria-labelledby="t3">
+    <h2 id="t3">3. Verificação</h2>
+    <label for="norma">Norma</label>
+    <select id="norma"></select>
+    <label for="metodo">Método</label>
+    <select id="metodo"></select>
+    <label for="ordem">Esforços de</label>
+    <select id="ordem"><option value="1a">1ª ordem elástica</option><option value="2a">2ª ordem elástica</option></select>
+    <p class="nota" id="nota-norma"></p>
+    <button class="cheio" type="submit">Verificar barras</button>
+  </form>
+</div>
+
+<div class="centro">
+  <div class="barra" role="group" aria-label="Vista">
+    <label for="mostrar">Mostrar</label>
+    <select id="mostrar"></select>
+    <span id="c-modo" hidden><label for="modo">Modo</label> <select id="modo"></select></span>
+    <span id="c-escala" hidden><label for="escala">Escala</label> <input type="range" id="escala" min="0" max="3" step="0.1" value="1"></span>
+    <span class="vistas">
+      <button type="button" data-vista="iso">Isométrica</button>
+      <button type="button" data-vista="frente">Frente</button>
+      <button type="button" data-vista="direita">Lado</button>
+      <button type="button" data-vista="cima">Cima</button>
+    </span>
+  </div>
+  <div class="palco">
+    <canvas id="tela" tabindex="0" role="img" aria-label="Vista 3D do modelo. Setas giram, mais e menos dão zoom."></canvas>
+    <div id="legenda" class="legenda" hidden></div>
+    <div id="carga" class="carga"><div class="roda" aria-hidden="true"></div><p id="carga-txt">Carregando…</p></div>
+  </div>
+  <p id="estado" class="estado" role="status"></p>
+  <p class="nota">Arraste para girar, roda ou pinça para zoom, Shift e arraste para mover. Clique numa barra para ver os esforços dela.</p>
+
+  <section aria-labelledby="t4">
+    <h2 id="t4">Barra</h2>
+    <div class="linha"><label for="barra">Barra</label> <select id="barra"></select>
+      <label for="perfil">Perfil</label> <input id="perfil" list="perfis" autocomplete="off"><datalist id="perfis"></datalist>
+      <label class="marcar"><input type="checkbox" id="iguais" checked> trocar em todas com o mesmo perfil</label>
+      <button type="button" id="trocar">Trocar perfil</button></div>
+    <div id="info-barra"></div>
+  </section>
+
+  <section aria-labelledby="t5">
+    <h2 id="t5">Resultados</h2>
+    <div id="tabelas"><p class="nota">Rode uma análise para ver reações e deslocamentos.</p></div>
+  </section>
+
+  <p class="aviso">A versão web usa o solver interno do OpenFriM e os modelos prontos. O esboço livre, a análise
+    inelástica no OpenSees, a memória de cálculo e a exportação para o SAP2000 estão no
+    <a href="../#baixar">programa para Windows</a>. Os resultados são apoio: o engenheiro responsável confere.</p>
+</div>
+</main>
+<script type="module" src="app.js?v=f215382a71"></script>
+<!-- === Botao de volta ao portfolio - cole antes de </body> === -->
+<nav aria-label="Portf&oacute;lio">
+<a id="mr-portfolio-btn" href="https://matheusmerlim1.github.io/" target="_blank" rel="noopener"
+   aria-label="Portf&oacute;lio de Matheus Raposo (abre em nova aba)" title="Ver todos os meus projetos">
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+       stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>
+  </svg>
+  <span>Portf&oacute;lio</span>
+</a>
+</nav>
+<style>
+#mr-portfolio-btn {
+  position: fixed; top: 12px; right: 12px; z-index: 2147483000;
+  display: inline-flex; align-items: center; gap: .4rem;
+  padding: .42rem .8rem; border-radius: 999px;
+  font: 600 13px/1 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  color: #e8edf5; text-decoration: none; white-space: nowrap;
+  background: rgba(18,24,38,.92);
+  border: 1px solid rgba(88,166,255,.45);
+  box-shadow: 0 2px 12px rgba(0,0,0,.35);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  transition: transform .15s, border-color .15s, background .15s;
+}
+#mr-portfolio-btn:hover {
+  transform: translateY(-1px); color: #fff; text-decoration: none;
+  background: rgba(24,32,50,.96); border-color: #58a6ff;
+}
+#mr-portfolio-btn:focus-visible { outline: 2px solid #58a6ff; outline-offset: 2px; box-shadow: 0 0 0 6px rgba(18,24,38,.92); }
+@media (max-width: 520px) {
+  #mr-portfolio-btn { padding: .45rem; }
+  #mr-portfolio-btn span { display: none; }
+}
+@media print { #mr-portfolio-btn { display: none; } }
+</style>
+<script>
+/* Abre espaco para o botao em vez de cobrir o que ja existia no canto.
+   1) empurra para a esquerda o conteudo da barra que ocupa aquele espaco;
+   2) se ainda sobrar sobreposicao, desloca o proprio item. */
+(function () {
+  var btn = document.getElementById('mr-portfolio-btn');
+  if (!btn) return;
+
+  var desfazer = [];
+
+  function limpar() {
+    for (var i = 0; i < desfazer.length; i++) desfazer[i]();
+    desfazer = [];
+  }
+
+  function guardar(el, prop) {
+    var antes = el.style[prop];
+    desfazer.push(function () { el.style[prop] = antes; });
+  }
+
+  /* item discreto = nao ocupa quase toda a largura; e um controle, rotulo ou icone */
+  function ehItem(el) {
+    if (!el || el === document.body || el === document.documentElement) return false;
+    return el.getBoundingClientRect().width < innerWidth * 0.7;
+  }
+
+  /* sobe ate a barra que contem o item (algo largo o bastante para ter padding) */
+  function barra(el) {
+    for (var n = 0; el && n < 8; n++, el = el.parentElement) {
+      if (el === document.body || el === document.documentElement) return null;
+      if (el.getBoundingClientRect().width >= innerWidth * 0.6) return el;
+    }
+    return null;
+  }
+
+  function encosta(a, b) {
+    return !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
+  }
+
+  function varrer() {
+    var r = btn.getBoundingClientRect();
+    var y = Math.round(r.top + r.height / 2);
+    var achados = [];
+    btn.style.visibility = 'hidden';
+    for (var x = Math.floor(r.right); x > r.left - 10; x -= 8) {
+      if (x < 1 || x > innerWidth - 1) continue;
+      var sob = document.elementFromPoint(x, y);
+      if (ehItem(sob) && achados.indexOf(sob) < 0) achados.push(sob);
+    }
+    btn.style.visibility = '';
+    return achados;
+  }
+
+  function ajustar() {
+    limpar();
+    var r = btn.getBoundingClientRect();
+    if (!r.width) return;
+    var reserva = Math.ceil(r.width + 20);
+
+    /* 1) padding na barra: desloca o conteudo dela para a esquerda */
+    var barras = [];
+    varrer().forEach(function (item) {
+      var b = barra(item);
+      if (b && barras.indexOf(b) < 0) barras.push(b);
+    });
+    barras.forEach(function (b) {
+      if ((parseFloat(getComputedStyle(b).paddingRight) || 0) >= reserva) return;
+      guardar(b, 'paddingRight');
+      b.style.paddingRight = reserva + 'px';
+    });
+
+    /* 2) o que continuar embaixo do botao (tipicamente position:absolute,
+          que nao anda com padding) e deslocado individualmente */
+    r = btn.getBoundingClientRect();
+    varrer().forEach(function (item) {
+      if (!encosta(item.getBoundingClientRect(), r)) return;
+      var cs = getComputedStyle(item);
+      if (cs.position === 'absolute' || cs.position === 'fixed') {
+        var atual = parseFloat(cs.right);
+        guardar(item, 'right');
+        item.style.right = (isNaN(atual) ? reserva : atual + reserva) + 'px';
+      } else {
+        guardar(item, 'marginRight');
+        item.style.marginRight =
+          ((parseFloat(cs.marginRight) || 0) + reserva) + 'px';
+      }
+    });
+
+    /* 3) rede de seguranca: o que insistir em ficar embaixo do botao e
+          deslocado no proprio elemento. transform sempre move, seja qual
+          for o position, o display ou o container. */
+    for (var tent = 0; tent < 3; tent++) {
+      r = btn.getBoundingClientRect();
+      var teimosos = varrer().filter(function (item) {
+        return encosta(item.getBoundingClientRect(), r);
+      });
+      if (!teimosos.length) break;
+      teimosos.forEach(function (item) {
+        var caixa = item.getBoundingClientRect();
+        var passo = Math.ceil(caixa.right - r.left + 10);
+        if (passo <= 0) return;
+        guardar(item, 'transform');
+        item.style.transform = 'translateX(-' + passo + 'px)';
+      });
+    }
+
+    btn.setAttribute('data-mr-ok', '1');   /* marca que o ajuste ja rodou */
+  }
+
+  var pendente = 0;
+  function agendar() {
+    /* sem requestAnimationFrame de proposito: ele nao dispara quando a pagina
+       esta em aba oculta ou em iframe fora da tela, e as leituras de layout
+       abaixo ja forcam o recalculo sozinhas */
+    clearTimeout(pendente);
+    pendente = setTimeout(ajustar, 60);
+  }
+
+  agendar();
+  addEventListener('DOMContentLoaded', agendar);
+  addEventListener('load', agendar);
+  addEventListener('resize', agendar);
+
+  /* muita pagina monta o cabecalho por JS depois do load; refaz o calculo
+     quando o DOM mudar e em algumas passadas tardias, por seguranca */
+  if (window.MutationObserver) {
+    new MutationObserver(agendar).observe(document.documentElement,
+      { childList: true, subtree: true });
+  }
+  [400, 1200, 3000].forEach(function (t) { setTimeout(agendar, t); });
+})();
+</script>
+<!-- === fim do botao === -->
+</body>
+</html>

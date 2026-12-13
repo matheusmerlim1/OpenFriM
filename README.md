@@ -79,23 +79,28 @@ memória de cálculo em Word. O modelo volta para o SAP2000 com perfis, cargas e
 - Novo modelo: o perfil é escolhido na lista do catálogo (família + perfil) ou digitado.
 - Abrir aceita .$2k/.s2k/.sdb, .sldprt (peça soldada) e .igs/.iges (linhas). Não há botões de importar separados.
 
-Sem o OpenSees, um solver interno faz 1ª e 2ª ordem elástica.
+Sem o OpenSees, um solver interno faz 1ª e 2ª ordem elástica e flambagem (conferido com o OpenSees em todos os modelos prontos).
 
-## Instalar e rodar
+## Baixar ou usar no navegador
+- **Windows:** [OpenFriM-Instalador.exe](https://matheusmerlim1.github.io/OpenFriM/OpenFriM-Instalador.exe). Instala o
+  programa na pasta do usuário, baixa o OpenSees 3.8.0 do site oficial (depois de mostrar a licença) e cria os atalhos.
+- **Navegador:** [versão web](https://matheusmerlim1.github.io/OpenFriM/app/), com 1ª e 2ª ordem, flambagem e
+  verificação pelas normas em modelos prontos ou num `.$2k`/`.s2k`. Não exporta arquivos.
+
+## Rodar pelo código
 ```
 git clone https://github.com/matheusmerlim1/OpenFriM.git
 cd OpenFriM
 pip install -r requirements.txt
 python -P opensees_interface.py [modelo.$2k]
 ```
-Na primeira vez, use **Configurar OpenSees** e aponte o `OpenSees.exe`, ou defina a variável `OPENSEES_EXE`.
+O OpenSees instalado pelo instalador é achado sozinho. Para usar outro, **Configurar OpenSees** ou a variável `OPENSEES_EXE`.
 
 ## Atualizações
 Ao abrir, o programa pergunta ao GitHub (em segundo plano) se há commits novos no `main`. Se houver, mostra a lista
 de todas as alterações desde a versão instalada e pergunta se deve atualizar: **Atualizar agora** (`git pull` no
-clone e reiniciar), **Agora não** ou **Ignorar esta versão**. À mão: *Ajuda › Procurar atualizações*. O executável
-gerado por `ferramentas/gerar_exe.py` grava o commit em `versao.json` e, havendo versão nova, abre a página de
-download. `OPENFRIM_SEM_ATUALIZACAO=1` desliga a consulta.
+clone e reiniciar), **Agora não** ou **Ignorar esta versão**. À mão: *Ajuda › Procurar atualizações*. O executável compara
+com o último release e, havendo versão nova, chama o instalador, que troca os arquivos e abre o programa de novo. `OPENFRIM_SEM_ATUALIZACAO=1` desliga a consulta.
 
 ## Registro de erros
 
@@ -127,14 +132,22 @@ comando dos menus e do CommandManager pode ganhar atalho em *Ajuda › Personali
 o atalho já é de outro comando; fica salvo nas configurações).
 
 ## OpenSees — licença (importante)
-O OpenSees **não é distribuído** com este programa. Cada usuário baixa o executável em
-<https://opensees.berkeley.edu> e aceita a licença dele.
+O OpenSees **não é redistribuído** por este repositório: o instalador baixa o pacote oficial de
+<https://opensees.berkeley.edu>, confere o SHA-256 e pede que o usuário aceite a licença.
 
 O OpenSees é livre para ensino, pesquisa e uso interno. Para uso comercial, a UC Berkeley pede licença própria: isso
 inclui revenda e incorporação em produto, e há relatos de que vale também para uso que gere receita. Consulte o Office
 of Technology Licensing da UC Berkeley antes de usar em serviço pago.
 
 A licença MIT deste repositório cobre só o código daqui.
+
+## Publicar uma versão
+1. Mexeu em `nucleo/` ou em `docs/app/`: `python -P ferramentas/gerar_web.py` (empacota o núcleo da versão web; um teste
+   cobra) e `node testes/tela_web.mjs` (versão web no Chrome).
+2. Mexeu em `ferramentas/instalador/`: `python -P ferramentas/gerar_instalador.py`.
+3. Commit e push. Depois `python -P ferramentas/gerar_exe.py` e
+   `gh release create vX.Y.Z dist/OpenFriM-windows.zip dist/OpenFriM-windows.zip.sha256`. O instalador e os programas já
+   instalados usam sempre o último release.
 
 ## Validação
 Caso de teste: passarelas de acesso a baleeiras, 44 barras, 11 combinações, comparadas com SAP2000 e MASTAN2:

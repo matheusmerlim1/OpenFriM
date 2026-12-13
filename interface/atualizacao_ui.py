@@ -50,7 +50,8 @@ class DialogoAtualizacao(QDialog):
         h = QHBoxLayout()
         self.bt_ignorar = QPushButton("Ignorar esta versão")
         self.bt_depois = QPushButton("Agora não")
-        self.bt_atualizar = QPushButton("Atualizar agora" if self.clone else "Baixar a versão nova")
+        self.bt_atualizar = QPushButton("Atualizar agora" if self.clone or A.instalado_pelo_instalador()
+                                        else "Baixar a versão nova")
         self.bt_reiniciar = QPushButton("Reiniciar o programa")
         self.bt_reiniciar.hide()
         self.bt_atualizar.setDefault(True)
@@ -70,6 +71,16 @@ class DialogoAtualizacao(QDialog):
 
     def atualizar(self, aplicar=None):
         self.escolha = self.ATUALIZAR
+        if not self.clone and A.instalado_pelo_instalador():
+            pai = self.parent()
+            if pai is not None and hasattr(pai, "_descartar_ok") and not pai._descartar_ok():
+                return
+            if A.chamar_instalador():                          # ele espera o programa fechar, troca e abre de novo
+                self.accept()
+                if pai is not None:
+                    pai.modificado = False
+                    pai.close()
+                return
         if not self.clone:
             QDesktopServices.openUrl(QUrl(A.DOWNLOAD))
             self.accept()

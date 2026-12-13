@@ -84,10 +84,15 @@ def test_opensees_igual_ao_interno(proj):
     assert np.allclose(a.final.desloc, b.final.desloc, rtol=1e-5, atol=1e-8)
 
 
-def test_interno_recusa_flambagem(proj):
-    """Flambagem do solver interno errada: 133 no pórtico de teste, contra 43,6 à mão (08/dez)."""
+def test_interno_flambagem_no_formato_do_opensees(proj):
+    rod = proj.rodar("C1", "flamb", "interno")
+    lam, phi = rod.modos[0]
+    assert lam == rod.final.fator_carga > 1 and phi.shape == (len(proj.malha("C1")[0].nos), 6)
+
+
+def test_interno_recusa_inelastica(proj):
     with pytest.raises(ValueError):
-        proj.rodar("C1", "flamb", "interno")
+        proj.rodar("C1", "inel2", "interno")
 
 
 @pytest.mark.skipif(not opensees_disponivel(), reason="OpenSees.exe não instalado")
@@ -121,7 +126,6 @@ def test_secao_sem_cw_nem_top_bot():
     assert sec.Sx == 216548.0 and sec.Cw == pytest.approx(3.03e10, rel=0.01)
 
 
-@pytest.mark.xfail(strict=True, reason="solver.flambagem_elastica erra o eixo fraco (133 × 43,6), 08/dez")
 def test_flambagem_solver_interno_pilar(proj):
     from nucleo.solver import flambagem_elastica
     lam, _ = flambagem_elastica(proj.malha("C1")[0])

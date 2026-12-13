@@ -146,8 +146,8 @@ class Janela(MenusMixin, BarraArquivoMixin, RibbonMixin, ArquivoMixin, AnaliseMi
             from PySide6.QtCore import QTimer
             QTimer.singleShot(2500, lambda: self.procurar_atualizacao(manual=False))
         if not opensees_disponivel():
-            self.log("OpenSees.exe não encontrado — use Arquivo › Configurar OpenSees (o programa não é distribuído "
-                     "junto; baixe em opensees.berkeley.edu). Até lá dá para usar o solver interno (1ª/2ª ordem).")
+            self.log("OpenSees.exe não encontrado — o instalador do OpenFriM baixa o OpenSees do site oficial; se já "
+                     "tem um, use Arquivo › Configurar OpenSees. Até lá dá para usar o solver interno (1ª/2ª ordem e flambagem).")
 
 
     # ---- escolher o resultado (aba 5 Resultados, pasta Resultados da árvore, lista Mostrar da Exibição) --------

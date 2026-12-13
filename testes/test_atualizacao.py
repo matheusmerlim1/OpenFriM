@@ -105,3 +105,21 @@ def test_aplicar_faz_pull_no_clone_e_recusa_no_executavel(clones, tmp_path):
     assert ok and (clone / "a.txt").read_text() == "2"
     ok, msg = A.aplicar(tmp_path)
     assert not ok and "releases" in msg
+
+
+def test_executavel_compara_com_o_ultimo_release_e_nao_com_o_main():
+    cmp = {"status": "ahead", "commits": [_commit("r2", "Novidade")]}
+    rotas = {"/releases/latest": {"tag_name": "v1.1.0"}, "/commits/v1.1.0": {"sha": "r2"}, "/compare/r1...v1.1.0": cmp}
+    r = A.procurar("r1", abrir=_abrir(rotas), release=True)
+    assert r.ha_nova and r.alteracoes[0].titulo == "Novidade"
+    assert not A.procurar("r2", abrir=_abrir(rotas), release=True).ha_nova
+
+
+def test_instalado_pelo_instalador(tmp_path, monkeypatch):
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    destino = tmp_path / "Programs" / "OpenFriM"
+    destino.mkdir(parents=True)
+    assert not A.instalado_pelo_instalador(destino)
+    A.instalador().parent.mkdir()
+    A.instalador().write_bytes(b"")
+    assert A.instalado_pelo_instalador(destino) and not A.instalado_pelo_instalador(tmp_path)

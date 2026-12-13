@@ -170,6 +170,21 @@ def _sem_rigidez(mod: Modelo, K: np.ndarray, livre: np.ndarray) -> np.ndarray:
     return livre & (diag < 1e-12 * max(ref, 1.0))
 
 
+GDL_ESPARSO = 600          # acima disto a fatoração esparsa ganha (muito, no navegador: versão web)
+
+
+def _resolver(K: np.ndarray, F: np.ndarray) -> np.ndarray:
+    """K·d = F; sistema grande por LU esparsa (a matriz de pórtico é quase toda zero). Singular → LinAlgError."""
+    if len(K) <= GDL_ESPARSO:
+        return np.linalg.solve(K, F)
+    from scipy.sparse import csc_matrix
+    from scipy.sparse.linalg import splu
+    try:
+        return splu(csc_matrix(K)).solve(F)
+    except RuntimeError as e:
+        raise np.linalg.LinAlgError(str(e)) from None
+
+
 def resolver_1a_ordem(mod: Modelo, tipo: str = "1a-elastica") -> Resultados:
     n = len(mod.nos)
     ndof = 6 * n
@@ -199,7 +214,7 @@ def resolver_1a_ordem(mod: Modelo, tipo: str = "1a-elastica") -> Resultados:
     d = np.zeros(ndof)
     d[restr] = pres[restr]
     Kff = K[np.ix_(livre, livre)]
-    d[livre] = np.linalg.solve(Kff, F[livre] - K[np.ix_(livre, restr)] @ d[restr])
+    d[livre] = _resolver(Kff, F[livre] - K[np.ix_(livre, restr)] @ d[restr])
     R = K @ d - F
     R[livre] = 0.0
     R[sem_rig] = 0.0
@@ -230,6 +245,28 @@ def _kg_local(P: float, L: float, A: float, Iz: float, Iy: float) -> np.ndarray:
     return k
 
 
+def _kg_condensada(k: np.ndarray, kg: np.ndarray, rel: list[int]) -> np.ndarray:
+    """K_G com os giros liberados eliminados pela MESMA relação da rigidez elástica (θr = −krr⁻¹·krc·u): linearização
+    consistente de k + λ·kg. Condensar kg sozinha erra a barra rotulada só numa ponta e
+    é singular quando a força normal é zero."""
+    if not rel:
+        return kg
+    c = [i for i in range(12) if i not in rel]
+    T = np.zeros((12, 12))
+    T[c, c] = 1.0
+    T[np.ix_(rel, c)] = -np.linalg.solve(k[np.ix_(rel, rel)], k[np.ix_(rel, c)])
+    return T.T @ kg @ T
+
+
+def _kg_barra(mod: Modelo, b: Barra, N: float, torcao: bool = True) -> np.ndarray:
+    s, m = mod.secoes[b.secao - 1], mod.materiais[b.material - 1]
+    L = mod.comprimento(b)
+    kg = _kg_local(N, L, s.A, s.Izz, s.Iyy)
+    if not torcao:
+        kg[[3, 3, 9, 9], [3, 9, 3, 9]] = 0.0
+    return _kg_condensada(_k_local(m.E, m.G, s.A, s.Izz, s.Iyy, s.J, L, s.Ayy, s.Azz), kg, _liberados(b))
+
+
 def _montar(mod: Modelo, forcas_normais: np.ndarray | None):
     n = len(mod.nos)
     K = np.zeros((6 * n, 6 * n))
@@ -243,9 +280,7 @@ def _montar(mod: Modelo, forcas_normais: np.ndarray | None):
         F[dofs] -= T.T @ f
         kg = np.zeros((12, 12))
         if forcas_normais is not None:
-            s = mod.secoes[b.secao - 1]
-            kg = _kg_local(forcas_normais[e], L, s.A, s.Izz, s.Iyy)
-            kg, _ = _condensa(kg, np.zeros(12), _liberados(b))
+            kg = _kg_barra(mod, b, forcas_normais[e])
             KG[np.ix_(dofs, dofs)] += T.T @ kg @ T
         cache.append((k, kg, f, T, dofs))
     _areas(mod, K)
@@ -277,7 +312,7 @@ def resolver_2a_ordem(mod: Modelo, tol: float = 1e-6, max_iter: int = 50) -> Res
         livre = _gdl_livres(mod, K)
         d = np.zeros(len(F))
         d[~livre] = pres[~livre]                 # recalques de apoio (zero nos demais GDL presos)
-        d[livre] = np.linalg.solve(Kt[np.ix_(livre, livre)], F[livre] - Kt[np.ix_(livre, ~livre)] @ d[~livre])
+        d[livre] = _resolver(Kt[np.ix_(livre, livre)], F[livre] - Kt[np.ix_(livre, ~livre)] @ d[~livre])
         esf = np.array([(k + kg) @ (T @ d[dofs]) + f for k, kg, f, T, dofs in cache])
         N_novo = -esf[:, 0]
         if np.abs(N_novo - N).max() <= tol * max(np.abs(N_novo).max(), 1.0):
@@ -293,20 +328,34 @@ def resolver_2a_ordem(mod: Modelo, tol: float = 1e-6, max_iter: int = 50) -> Res
 def flambagem_elastica(mod: Modelo, n_modos: int = 5) -> tuple[np.ndarray, np.ndarray]:
     """Fatores de carga crítica elástica (autovalores de K φ = −λ KG(N₁) φ, N₁ da 1ª ordem) e modos (n_gdl, n_modos).
 
-    ATENÇÃO (08/dez): ERRADA — num pilar engastado-livre dá λ = 133 contra 43,6 à mão (eixo fraco); parece faltar a
-    rigidez geométrica de um dos eixos. Não usar em relatório; a flambagem vem do OpenSees ou do MASTAN2."""
+    Usa todos os GDL, também na estrutura plana: o atalho de _gdl_livres trava o que sai do plano e escondia a
+    flambagem no eixo fraco (pilar em balanço: λ = 133 em vez de 43,6; corrigido em 13/dez). Só flambagem por flexão,
+    como a do OpenSees; a torção da barra fica para a verificação da norma."""
     import scipy.linalg as sla
     r1 = resolver_1a_ordem(mod)
     N = -r1.esforcos[:, 0]
-    K, KG, F, _ = _montar(mod, N)
-    livre = _gdl_livres(mod, K)
+    K, _, F, cache = _montar(mod, None)
+    KG = np.zeros_like(K)
+    for e, b in enumerate(mod.barras):
+        _, _, _, T, dofs = cache[e]              # sem a torção: sem a rigidez ao empenamento (Cw) ela daria λ baixo
+        KG[np.ix_(dofs, dofs)] += T.T @ _kg_barra(mod, b, N[e], torcao=False) @ T
+    livre = ~np.array([r for no in mod.nos for r in no.restricao])
+    livre &= ~_sem_rigidez(mod, K, livre)
     Kf, Gf = K[np.ix_(livre, livre)], KG[np.ix_(livre, livre)]
-    # K⁻¹ KG φ = μ φ, λ = −1/μ; só os λ > 0
-    mu, vec = sla.eig(np.linalg.solve(Kf, Gf))
-    mu = mu.real
-    ok = mu < -1e-12
-    lam = -1.0 / mu[ok]
-    ordem = np.argsort(lam)[:n_modos]
+    n = len(Kf)
+    if not n:
+        return np.zeros(0), np.zeros((len(F), 0))
+    # −KG φ = μ K φ, λ = 1/μ; só os λ > 0
+    G, M = -(Gf + Gf.T) / 2, (Kf + Kf.T) / 2
+    if n <= GDL_ESPARSO:
+        mu, vec = sla.eigh(G, M, subset_by_index=[max(0, n - n_modos), n - 1])
+    else:
+        from scipy.sparse import csc_matrix
+        from scipy.sparse.linalg import LinearOperator, eigsh, splu
+        M = csc_matrix(M)
+        inv = LinearOperator((n, n), splu(M).solve, dtype=float)
+        mu, vec = eigsh(csc_matrix(G), n_modos, M, which="LA", Minv=inv, v0=np.ones(n))
+    ordem = [k for k in np.argsort(-mu) if mu[k] > 1e-12]
     modos = np.zeros((len(F), len(ordem)))
-    modos[livre] = vec[:, ok][:, ordem].real
-    return lam[ordem], modos
+    modos[livre] = vec[:, ordem]
+    return 1.0 / mu[ordem], modos

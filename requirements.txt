@@ -6,3 +6,7 @@ pyvistaqt>=0.11
 python-docx
 python-pptx
 pillow
+matplotlib
+openpyxl
+pywin32; sys_platform == "win32"
+pythonnet; sys_platform == "win32"
