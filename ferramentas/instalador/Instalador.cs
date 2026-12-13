@@ -255,6 +255,7 @@ class Janela : Form
         bt.Click += delegate { if (pronto) Abrir(); else Iniciar(); };
         btFechar.Click += delegate { Close(); };
         FormClosing += (o, e) => { if (instalando) e.Cancel = true; };
+        Shown += delegate { lic.Select(0, 0); (cbLic.Enabled ? (Control)cbLic : bt).Focus(); };
         if (atualizar && bt.Enabled) Shown += delegate { Iniciar(); };
     }
 
