@@ -84,7 +84,8 @@ MODELOS = [
             Param("contraventamento", "Contraventamento em X", "bool", False),
             _perfil("diagonal", "Perfil do contraventamento", "HSS101.6X6.4"),
             Param("q", "Sobrecarga nas vigas (LIVE)", "float", 8.0, 0, 1e4, unidade="kN/m")], predio),
-    Modelo("galpao", "Galpão (duas águas)", "Pórticos de alma cheia com cobertura em duas águas, ligados por terças.",
+    Modelo("galpao", "Galpão (duas águas)", "Pórticos de alma cheia com cobertura em duas águas, ligados por terças; "
+           "contraventamento em X nas paredes e na cobertura dos vãos das pontas.",
            [Param("vao", "Vão", "float", 15.0, 1, 200, unidade="m"),
             Param("altura", "Altura dos pilares", "float", 6.0, 0.5, 50, unidade="m"),
             Param("flecha_cobertura", "Altura da cumeeira acima dos pilares", "float", 1.5, 0, 20, unidade="m"),
@@ -92,6 +93,8 @@ MODELOS = [
             Param("espacamento", "Espaçamento entre pórticos", "float", 6.0, 0.5, 50, unidade="m"),
             _perfil("pilar", "Perfil dos pilares", "W310X38.7"), _perfil("viga", "Perfil das vigas", "W310X32.7"),
             _perfil("terca", "Perfil das terças", "C150X12.2"),
+            Param("contraventamento", "Contraventamento (paredes e cobertura)", "bool", True),
+            _perfil("diagonal", "Perfil do contraventamento", "HSS101.6X6.4"),
             Param("apoio", "Base dos pilares", "escolha", "Rótula (fixo)", opcoes=TIPOS_APOIO),
             Param("norma", "Norma da sobrecarga", "escolha", 'NBR 8800 (Anexo B.5.1) — 0,25 kN/m² em projeção horizontal', opcoes=list(NORMAS_TELHADO)),
             Param("q", "Sobrecarga manual (LIVE)", "float", 0.25, 0, 100, unidade="kN/m²")], galpao),

@@ -290,3 +290,23 @@ def test_code_aster_erro_de_rigidez_singular_explica_o_mecanismo():
 def test_code_aster_flambagem_usa_subespaco_maior():
     """Com o subespaço padrão o Sorensen não achava os 5 modos (plataforma/pórtico, 14/dez)."""
     assert "DIM_SOUS_ESPACE=80" in CA.comandos(portico(False), "flamb")
+
+
+def test_code_aster_flambagem_relaxa_o_pivo_do_mumps():
+    """Com o NPREC=8 padrão o CALC_MODES acusava rigidez singular no piperack (diagonais esbeltas: K mal condicionada,
+    menor autovalor 1,5 N/mm × 1e11 na diagonal); com 14 dá λ = 0,3538 (interno 0,3537) — 14/dez."""
+    cf = CA.comandos(portico(False), "flamb")
+    assert "SOLVEUR=_F(METHODE='MUMPS', NPREC=14)" in cf.split("CALC_MODES")[1].split("\n")[0]
+
+
+@aster
+def test_code_aster_flambagem_do_piperack_e_do_galpao(tmp_path):
+    from nucleo import modelador as M
+    from nucleo import modelos_prontos as MP
+    from nucleo.projeto import Projeto
+    from nucleo.solver import flambagem_elastica
+    for chave, tol in (("piperack", 0.002), ("galpao", 0.03)):  # galpão: a KG do Code_Aster tem os momentos
+        pj = Projeto.abrir(M.escrever_s2k(MP.gerar(chave), tmp_path / f"{chave}.$2k"), tmp_path / chave)
+        mod = pj.malha(pj.combos[0])[0]
+        (r,), _ = CA.rodar(mod, "flamb")
+        assert r.fator_carga == pytest.approx(flambagem_elastica(mod)[0][0], rel=tol), chave

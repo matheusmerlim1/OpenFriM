@@ -241,7 +241,9 @@ def comandos(mod: Modelo, analise: str) -> str:
               "KG = ASSE_MATRICE(MATR_ELEM=RIGGE, NUME_DDL=NU)",
               "MOD = CALC_MODES(TYPE_RESU='MODE_FLAMB', MATR_RIGI=KE, MATR_RIGI_GEOM=KG, OPTION='PLUS_PETITE',"
               " CALC_CHAR_CRIT=_F(NMAX_CHAR_CRIT=5), SOLVEUR_MODAL=_F(DIM_SOUS_ESPACE=80),"  # 80: com o padrão não convergia
-              " VERI_MODE=_F(STOP_ERREUR='NON'))",   # (sem NPREC=-1 aqui: o MUMPS conta os modos)
+              # NPREC=14: com o 8 padrão as diagonais esbeltas do piperack (K mal condicionada, não singular) davam
+              # ALGELINE3_81; o -1 da estática não é aceito aqui (o MUMPS conta os modos) — 14/dez
+              " VERI_MODE=_F(STOP_ERREUR='NON'), SOLVEUR=_F(METHODE='MUMPS', NPREC=14))",
               "TC = RECU_TABLE(CO=MOD, NOM_PARA='CHAR_CRIT')",
               "TM = POST_RELEVE_T(ACTION=_F(INTITULE='MODO', OPERATION='EXTRACTION', RESULTAT=MOD, TOUT_ORDRE='OUI',"
               " NOM_CHAM='DEPL', NOM_CMP=('DX', 'DY', 'DZ', 'DRX', 'DRY', 'DRZ'), GROUP_NO='TOUS'))",

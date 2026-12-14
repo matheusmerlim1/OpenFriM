@@ -77,7 +77,7 @@ def test_menu_novo_abre_o_assistente(j, monkeypatch):
     monkeypatch.setattr(novo_modelo_ui.DialogoNovo, "exec", lambda self: (
         self.lista.setCurrentRow([x.chave for x in MP.MODELOS].index("galpao")), 1)[1])
     j.novo_assistente()
-    assert len(j.proj.sap.barras) == 32 and j.cfg.value("novo/ultimo") == "galpao"
+    assert len(j.proj.sap.barras) == 48 and j.cfg.value("novo/ultimo") == "galpao"   # 32 + 16 diagonais
 
 
 def test_escada_degraus_e_cargas():
@@ -216,3 +216,18 @@ def test_previa_gira_com_o_mouse(j):
     assert not d.campos["q"].isEnabled()
     d.campos["norma"].setCurrentText(MP.MANUAL)
     assert d.campos["q"].isEnabled()
+
+
+def test_galpao_contraventado_nao_e_mecanismo(tmp_path):
+    """Sem contraventamento (base e terças rotuladas) o galpão desliza na direção longitudinal: flambagem com fator 0
+    no interno e matriz singular no Code_Aster (14/dez). Com o X nas paredes e na cobertura, a terça da cumeeira é que
+    flamba (λ ≈ 1,5)."""
+    from nucleo import modelador as M
+    from nucleo.projeto import Projeto
+    from nucleo.solver import flambagem_elastica
+
+    def lam(**v):
+        pj = Projeto.abrir(M.escrever_s2k(MP.gerar("galpao", v), tmp_path / f"g{len(v)}.$2k"), tmp_path / "t")
+        return flambagem_elastica(pj.malha(pj.combos[0])[0])[0][0]
+    assert lam(contraventamento=False) < 1e-6
+    assert lam() == pytest.approx(1.496, rel=0.01)

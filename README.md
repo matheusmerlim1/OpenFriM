@@ -110,7 +110,8 @@ baixar um motor não desfaz a instalação do OpenFriM (a mensagem final avisa).
   0,9 % (lá a amplificação é de 5×, e qualquer diferença pequena da rigidez geométrica cresce junto). Na flambagem a
   rigidez geométrica do Code_Aster inclui os momentos fletores (flambagem lateral com torção, sem empenamento), então
   o fator pode sair bem menor que o do solver interno, que usa só o esforço normal (treliça 2,58 × 2,58; plataforma
-  2,34 × 42,8); com rigidez singular (galpão) ele recusa.
+  2,34 × 42,8; galpão 1,48 × 1,50; piperack 0,3538 × 0,3537 — no CALC_MODES o critério de pivô do MUMPS vai a
+  NPREC=14, senão as diagonais esbeltas do piperack davam "matriz singular"). Mecanismo de verdade ele recusa.
 
 ## Baixar ou usar no navegador
 - **Windows:** [OpenFriM-Instalador.exe](https://matheusmerlim1.github.io/OpenFriM/OpenFriM-Instalador.exe). Instala o

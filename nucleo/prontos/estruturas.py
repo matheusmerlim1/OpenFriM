@@ -121,7 +121,9 @@ def predio(v: dict):
 
 def galpao(v: dict):
     """Galpão: n pórticos de alma cheia com cobertura em duas águas (pilares + 2 vigas inclinadas até a cumeeira),
-    ligados por terças no topo dos pilares e na cumeeira."""
+    ligados por terças no topo dos pilares e na cumeeira; contraventamento em X (opcional) nas paredes laterais e nas
+    duas águas dos vãos das pontas — sem ele, com base rotulada e terças rotuladas, o galpão é um mecanismo na direção
+    longitudinal (flambagem com fator 0; achado em 14/dez)."""
     m = novo_modelo()
     sp, sv, st = _sec(m, v["pilar"]), _sec(m, v["viga"]), _sec(m, v["terca"])
     B, H, hc = v["vao"] * 1000, v["altura"] * 1000, v["flecha_cobertura"] * 1000
@@ -136,6 +138,14 @@ def galpao(v: dict):
         for x, z in ((0, H), (B / 2, H + hc), (B, H)):
             f = _barra(m, (x, k * e, z), (x, (k + 1) * e, z), st)
             definir_rotulas(m, f, ROTULA_I, ROTULA_J)
+    if v.get("contraventamento", True):
+        sd = _sec(m, v["diagonal"])
+        for k in sorted({0, n - 2}):                            # vãos das pontas (um só se houver 2 pórticos)
+            y0, y1 = k * e, (k + 1) * e
+            for a, b in (((0, 0), (0, H)), ((B, 0), (B, H)),    # paredes laterais
+                         ((0, H), (B / 2, H + hc)), ((B, H), (B / 2, H + hc))):   # águas da cobertura
+                for p0, p1 in (((a[0], y0, a[1]), (b[0], y1, b[1])), ((a[0], y1, a[1]), (b[0], y0, b[1]))):
+                    definir_rotulas(m, _barra(m, p0, p1, sd), ROTULA_I, ROTULA_J)
     _apoio(m, [(x, k * e, 0) for k in range(n) for x in (0, B)], v["apoio"])
     sc, q, _, _ = _sobrecarga(m, v, NORMAS_TELHADO)
     if sc and q > 0:

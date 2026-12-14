@@ -14,8 +14,8 @@ def _ler(txt):
 
 
 INICIO = _ler(W.inicio())
-# com os valores padrão: galpão sem contraventamento longitudinal (mecanismo) e pipe rack com a diagonal esbelta
-INSTAVEIS = ("galpao", "piperack")
+# com os valores padrão: pipe rack com a diagonal esbelta (λ = 0,35); o galpão ganhou contraventamento em 14/dez
+INSTAVEIS = ("piperack",)
 CHAVES = [m["chave"] for m in INICIO["modelos"]]
 
 
@@ -45,9 +45,7 @@ def test_flambagem_interna_igual_a_do_opensees(chave, tmp_path):
     except RuntimeError:
         pytest.skip("nada comprimido neste modelo")
     ref = W._proj.rodar(combo, "flamb", "opensees").final.fator_carga
-    if chave == "galpao":
-        assert lam < 1e-3 and ref < 1e-3                  # mecanismo nos dois
-    elif chave == "piperack":
+    if chave == "piperack":
         assert lam < 1 and ref < 1                        # K_T do OpenSees tirada acima da crítica: só o sinal
     else:                                                 # PDelta sem P-δ no elemento: até 12/π² acima do exato
         assert 0.99 < ref / lam < 12 / 3.1415 ** 2 + 0.01
