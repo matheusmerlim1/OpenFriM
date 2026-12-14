@@ -5,7 +5,7 @@ from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (QComboBox, QDialog, QDoubleSpinBox, QHeaderView, QPushButton, QTableWidget,
     QTableWidgetItem, QToolBar, QVBoxLayout, QWidget)
 from interface.icones import icone
-from nucleo.projeto import ANALISES
+from nucleo.projeto import ANALISES, MOTORES
 from interface.janela.constantes import CAMERAS
 
 
@@ -33,6 +33,7 @@ class MenusMixin:
         self._acao(m, "Exportar para o SAP2000 (.sdb ou .$2k)…", self.exportar_sap, "Ctrl+E")
         m.addSeparator()
         self._acao(m, "Configurar OpenSees…", self._pedir_exe)
+        self._acao(m, "Configurar Code_Aster (run_aster)…", self._pedir_aster)
         m.addSeparator()
         self._acao(m, "Sair", self.close)
         m = mb.addMenu("&Imagens")
@@ -125,8 +126,8 @@ class MenusMixin:
         for k, v in ANALISES.items():
             self.cb_analise.addItem(v, k)
         self.cb_motor = QComboBox()
-        self.cb_motor.addItem("OpenSees", "opensees")
-        self.cb_motor.addItem("Solver interno", "interno")
+        for k, nome in MOTORES.items():
+            self.cb_motor.addItem(nome, k)
         tb.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         for nome, cam in CAMERAS.items():                       # ícone: cubo com a face vista e os eixos do plano
             a = self._acao(tb, nome, lambda c=cam: self.camera(c))

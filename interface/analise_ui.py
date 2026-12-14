@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, 
 
 from nucleo import modelador as M
 from nucleo.conversor_sap import combos_analisaveis
+from nucleo.projeto import ANALISES_MOTOR, MOTORES, motor_disponivel
 
 
 def _fmt(f: float) -> str:
@@ -128,8 +129,8 @@ class DialogoAnalise(QDialog):
             self.cb_analise.addItem(t, k)
         self.cb_analise.setCurrentIndex(max(0, self.cb_analise.findData(analise)))
         self.cb_motor = QComboBox()
-        self.cb_motor.addItem("OpenSees", "opensees")
-        self.cb_motor.addItem("Solver interno", "interno")
+        for k, nome in MOTORES.items():
+            self.cb_motor.addItem(nome, k)
         self.cb_motor.setCurrentIndex(max(0, self.cb_motor.findData(motor)))
         f.addRow("Análise", self.cb_analise)
         f.addRow("Motor", self.cb_motor)
@@ -186,5 +187,12 @@ class DialogoAnalise(QDialog):
         self.escolhidas = self.marcadas()
         if not self.escolhidas:
             self.lb_erro.setText("marque ao menos uma combinação")
+            return
+        motor, analise = self.cb_motor.currentData(), self.cb_analise.currentData()
+        if analise not in ANALISES_MOTOR[motor]:
+            self.lb_erro.setText(f"{MOTORES[motor]} não faz {self.cb_analise.currentText()} — escolha outro motor")
+            return
+        if not motor_disponivel(motor):
+            self.lb_erro.setText(f"{MOTORES[motor]} não está instalado nesta máquina (Arquivo › Configurar…)")
             return
         self.accept()

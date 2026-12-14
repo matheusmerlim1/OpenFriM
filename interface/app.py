@@ -73,6 +73,10 @@ class Janela(MenusMixin, BarraArquivoMixin, RibbonMixin, ArquivoMixin, AnaliseMi
         exe = self.cfg.value("opensees_exe", "")
         if exe and Path(exe).exists():
             definir_opensees(exe)
+        aster = self.cfg.value("code_aster_exe", "")
+        if aster and Path(aster).exists():
+            from nucleo import motor_code_aster
+            motor_code_aster.definir(aster)
         self.proj: Projeto | None = None
         self.aisc: dict = {}
         self.figuras: list[tuple[str, str]] = []
@@ -216,7 +220,7 @@ def _imprimir(args, opc, aisc, saida):
     j.resize(1600, 950)
     j._tamanhos_docks()
     if "--motor" in opc:
-        j.cb_motor.setCurrentIndex(0 if opc["--motor"] == "opensees" else 1)
+        j.cb_motor.setCurrentIndex(max(0, j.cb_motor.findData(opc["--motor"])))
     if "--combo" in opc:
         j.cb_combo.setCurrentText(opc["--combo"])
     if aisc and j.proj:

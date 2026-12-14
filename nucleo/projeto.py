@@ -13,6 +13,8 @@ from pathlib import Path
 
 import numpy as np
 
+from . import motor_code_aster as CA
+from . import motor_pynite as PN
 from . import opensees as O
 from .conversor_sap import FORMAS_VERIFICADAS, ler_sap, montar_mastan
 from .modelo import Modelo, Resultados
@@ -23,6 +25,17 @@ from .solver import flambagem_elastica, resolver_1a_ordem, resolver_2a_ordem
 
 ANALISES = {"1a": "1ª ordem elástica", "2a": "2ª ordem elástica", "flamb": "Flambagem elástica",
             "inel2": "2ª ordem inelástica (fibras)"}
+
+
+MOTORES = {"opensees": "OpenSees", "interno": "Solver interno", "pynite": "PyNite", "code_aster": "Code_Aster"}
+ANALISES_MOTOR = {"opensees": tuple(ANALISES), "interno": ("1a", "2a", "flamb"), "pynite": PN.ANALISES,
+                  "code_aster": CA.ANALISES}
+
+
+def motor_disponivel(motor: str) -> bool:
+    """O motor pode rodar nesta máquina? (OpenSees e Code_Aster são programas externos; PyNite é pacote Python)."""
+    return {"opensees": opensees_disponivel, "interno": lambda: True, "pynite": PN.disponivel,
+            "code_aster": CA.disponivel}[motor]()
 
 
 def opensees_disponivel() -> bool:
@@ -158,8 +171,10 @@ class Projeto:
 
     # ---- análise -----------------------------------------------------------------------------------------------
     def rodar(self, combo: str, analise: str, motor: str = "opensees") -> Rodada:
-        """motor = "opensees" (OpenSees.exe instalado pelo usuário) ou "interno" (solver próprio: 1a, 2a e flamb)."""
+        """motor = "opensees" (OpenSees.exe), "interno" (solver próprio), "pynite" (PyNiteFEA: 1a e 2a) ou
+        "code_aster" (run_aster instalado pelo usuário: 1a, 2a e flamb) — ver MOTORES / ANALISES_MOTOR."""
         mod, mapa = self.malha(combo)
+        avisos = list(mapa.get("avisos", []))
         t = time.time()
         log = ""
         if motor == "opensees":
@@ -179,9 +194,14 @@ class Projeto:
             else:
                 raise ValueError("o solver interno só faz 1ª e 2ª ordem elástica e flambagem — a análise inelástica "
                                  "é do OpenSees")
+        elif motor == "pynite":
+            passos, extra, log = PN.rodar(mod, analise)
+            avisos += extra
+        elif motor == "code_aster":
+            passos, log = CA.rodar(mod, analise, self.pasta_trabalho / "trabalho" / f"{self._seguro(combo)} - {analise} - aster")
         else:
             raise ValueError(motor)
-        rod = Rodada(combo, analise, motor, passos, time.time() - t, log, list(mapa.get("avisos", [])))
+        rod = Rodada(combo, analise, motor, passos, time.time() - t, log, avisos)
         self.rodadas[(combo, analise)] = rod
         return rod
 

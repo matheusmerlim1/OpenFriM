@@ -183,6 +183,14 @@ class ArquivoMixin:
             self.cfg.setValue("opensees_exe", arq)
             self.log(f"OpenSees: {arq}")
 
+    def _pedir_aster(self):
+        from nucleo import motor_code_aster as CA
+        arq, _ = QFileDialog.getOpenFileName(self, "run_aster do Code_Aster", "", "run_aster (run_aster* as_run*)")
+        if arq:
+            CA.definir(arq)
+            self.cfg.setValue("code_aster_exe", arq)
+            self.log(f"Code_Aster: {arq}")
+
     def abrir(self, arquivo: str):
         from PySide6.QtWidgets import QApplication
         if str(arquivo).lower().endswith(".sldprt"):       # peça soldada: modelo novo com os membros dela

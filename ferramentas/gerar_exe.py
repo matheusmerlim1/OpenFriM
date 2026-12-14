@@ -33,6 +33,7 @@ cmd = [sys.executable, "-P", "-m", "PyInstaller", "--noconfirm", "--clean", "--d
        "--name", NOME, "--icon", str(ICONE),
        "--add-data", f"{RAIZ / 'nucleo' / 'dados'};nucleo/dados",
        "--collect-submodules", "vtkmodules", "--collect-data", "pyvista",
+       "--collect-submodules", "Pynite", "--hidden-import", "prettytable",          # motor PyNite (import tardio)
        "--exclude-module", "tkinter", "--exclude-module", "IPython", "--exclude-module", "jupyter",
        "--exclude-module", "PyQt5", "--exclude-module", "PyQt6",
        str(RAIZ / "opensees_interface.py")]
