@@ -110,7 +110,9 @@ class DialogoFadiga(QDialog):
             if not item.strip():
                 continue
             nm, _, cat = item.partition("=")
-            cat = cat.strip().replace("'", "′")
+            cat = cat.strip().upper()
+            for ap in ("'", "’", "´", "`"):                   # E', E’ (Word), E´ → E′
+                cat = cat.replace(ap, "′")
             if nm.strip() not in nomes or cat not in F.CATEGORIAS:
                 raise ValueError(f"'{item.strip()}': use barra=categoria (categorias {', '.join(F.CATEGORIAS)})")
             barras[nomes[nm.strip()]] = cat

@@ -68,6 +68,29 @@ def _projeto(m):
     return Projeto(pasta / "icamento.$2k", pasta, m)
 
 
+def _olhais(m, olhais) -> list[int]:
+    """Olhais sem repetição (na ordem dada); erro claro para nó inexistente ou menos de 2 olhais."""
+    unicos = list(dict.fromkeys(int(j) for j in olhais))
+    faltam = [j for j in unicos if j not in m.juntas]
+    if faltam:
+        raise ValueError(f"olhal(is) {', '.join(map(str, faltam))} não é(são) nó(s) do modelo")
+    if len(unicos) < 2:
+        raise ValueError("escolha ao menos 2 olhais (pontos de içamento) diferentes")
+    return unicos
+
+
+def _eixo_alinhados(m, olhais: list[int]) -> int | None:
+    """Olhais todos numa reta (2 olhais ou mais, alinhados): a estrutura gira em torno dela → GDL de rotação
+    (3–5) a travar, o do eixo mais próximo da reta; None se não estão alinhados."""
+    P = np.array([m.juntas[j] for j in olhais], float)
+    d = P - P[0]
+    tam = max(float(np.abs(d).max()), 1.0)
+    if np.linalg.matrix_rank(d, tol=1e-6 * tam) > 1:
+        return None
+    eixo = d[int(np.argmax(np.linalg.norm(d, axis=1)))]
+    return 3 + int(np.argmax(np.abs(eixo)))
+
+
 def _estabilizar(m, olhais: list[int], centro) -> list[tuple[int, int]]:
     """(junta, GDL 0–5) a travar para tirar os giros de corpo rígido em torno do gancho (e da linha dos olhais)."""
     P = {j: np.asarray(m.juntas[j], float) for j in olhais}
@@ -79,26 +102,25 @@ def _estabilizar(m, olhais: list[int], centro) -> list[tuple[int, int]]:
             det = abs(np.linalg.det(np.array(linhas)))
             if det > melhor * (1 + 1e-9):
                 melhor, escolha = det, [(a, 0), (a, 1), (b, gb)]
-    if len(olhais) == 2:                            # 2 olhais: gira também em torno da linha entre eles
-        a, b = olhais
-        escolha.append((a, 3 + int(np.argmax(np.abs(P[b] - P[a])))))
+    g = _eixo_alinhados(m, olhais)
+    if g is not None:                               # olhais alinhados: gira também em torno da linha entre eles
+        escolha.append((olhais[0], g))
     return escolha
 
 
 def peso_e_cg(m, olhais: list[int], padroes: list[str], motor: str = "interno") -> tuple[float, np.ndarray]:
     """(W em N, CG em planta [x, y] mm): estrutura apoiada nos olhais (rótula; com 2 olhais, giro travado)."""
     from .modelador import definir_combinacao
-    if len(olhais) < 2:
-        raise ValueError("escolha ao menos 2 olhais (pontos de içamento)")
+    olhais = _olhais(m, olhais)
     w = copy.deepcopy(m)
     w.restricoes, w.atrito = {}, {}
     for j in olhais:
         w.restricoes[j] = (True, True, True, False, False, False)
-    if len(olhais) == 2:
-        a, b = olhais
-        r = list(w.restricoes[a])
-        r[3 + int(np.argmax(np.abs(w.juntas[b] - w.juntas[a])))] = True
-        w.restricoes[a] = tuple(r)
+    g = _eixo_alinhados(w, olhais)
+    if g is not None:                       # olhais alinhados: trava o giro em torno da linha deles
+        r = list(w.restricoes[olhais[0]])
+        r[g] = True
+        w.restricoes[olhais[0]] = tuple(r)
     w.combos = {}
     definir_combinacao(w, "ICAM_PESO", [(p, 1.0) for p in padroes], aco=False)
     pj = _projeto(w)
@@ -134,7 +156,18 @@ def montar(m, olhais: list[int], padroes: list[str], norma: str, altura: float =
     from .modelador import material_padrao
     if not padroes:
         raise ValueError("escolha os padrões de carga que formam o peso içado")
+    if altura < 0:
+        raise ValueError("a altura do gancho acima do olhal mais alto tem de ser positiva (0 = automática)")
+    olhais = _olhais(m, olhais)
     W, cg = peso_e_cg(m, olhais, padroes, motor)
+    if _eixo_alinhados(m, olhais) is not None:      # todos numa reta: o CG tem de estar sob ela (senão a peça gira)
+        A, B = (np.asarray(m.juntas[j], float)[:2] for j in (olhais[0], olhais[-1]))
+        L = float(np.linalg.norm(B - A))
+        (ux, uy), (vx, vy) = B - A, cg - A
+        e = abs(float(ux * vy - uy * vx)) / L if L > 1e-9 else float(np.linalg.norm(cg - A))
+        if e > max(10.0, 0.005 * L):
+            raise ValueError(f"os olhais estão alinhados e o CG fica a {e:.0f} mm da linha deles: a peça gira ao ser "
+                             "içada — escolha ao menos um olhal fora dessa linha")
     W *= contingencia
     h = altura or altura_automatica(m, olhais, cg)
     zmax = max(float(m.juntas[j][2]) for j in olhais)

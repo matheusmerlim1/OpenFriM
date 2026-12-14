@@ -148,6 +148,36 @@ def test_icamento_com_dois_olhais(tmp_path):
     assert all(x["F"] > 0 for x in res["lingas"])
 
 
+def test_icamento_olhais_alinhados_repetidos_e_entradas_erradas(tmp_path):
+    """14/dez (teste exploratório): 3 olhais numa reta davam W = 22,98 kN (era 29,31) — o giro em torno da reta
+    só era travado com exatamente 2 olhais; olhal repetido dava 5,56 kN; gancho abaixo dos olhais era aceito."""
+    m, P = _estrado()
+    W2, _ = I.peso_e_cg(m, [P[(0, 0)], P[(6000, 0)]], ["DEAD"])
+    alinhados = [P[(0, 0)], P[(3000, 0)], P[(6000, 0)]]
+    W3, cg3 = I.peso_e_cg(m, alinhados, ["DEAD"])
+    assert W3 == pytest.approx(W2, rel=1e-6)
+    assert cg3[1] == pytest.approx(635, abs=1)
+    with pytest.raises(ValueError, match="gira"):           # CG a 635 mm da reta dos olhais: a peça tomba
+        I.montar(m, alinhados, ["DEAD"], I.NORMAS[0])
+    m2 = M.novo_modelo()                                   # viga com 3 olhais: CG sob a reta → estável e verificado
+    m2.secoes["W"] = dict(M.secao_catalogo("W310X38.7", "A36"), SectionName="W")
+    nos = [M.adicionar_no(m2, x, 0, 0) for x in (0, 3000, 6000)]
+    M.adicionar_barra(m2, nos[0], nos[1], "W")
+    M.adicionar_barra(m2, nos[1], nos[2], "W")
+    W, _ = I.peso_e_cg(m2, nos, ["DEAD"])
+    n, r = I.montar(m2, nos, ["DEAD"], I.NORMAS[0])
+    res = I.verificar(Projeto(tmp_path / "a.$2k", tmp_path / "t", n), "interno")
+    assert res["W"] == pytest.approx(W, rel=1e-6) and res["residuo"] < 1e-4 * W and len(res["lingas"]) == 3
+    with pytest.raises(ValueError, match="diferentes"):
+        I.peso_e_cg(m, [P[(0, 0)], P[(0, 0)]], ["DEAD"])
+    assert I.peso_e_cg(m, [P[(0, 0)], P[(0, 0)], P[(6000, 4000)]], ["DEAD"])[0] == pytest.approx(
+        I.peso_e_cg(m, [P[(0, 0)], P[(6000, 4000)]], ["DEAD"])[0])
+    with pytest.raises(ValueError, match="não é"):
+        I.peso_e_cg(m, [9999, P[(0, 0)]], ["DEAD"])
+    with pytest.raises(ValueError, match="positiva"):
+        I.montar(m, [P[(0, 0)], P[(6000, 4000)]], ["DEAD"], I.NORMAS[0], altura=-100)
+
+
 # ---- janela ---------------------------------------------------------------------------------------------------
 def _sincrono(j):
     j._em_segundo_plano = lambda func, fim, *a, **k: fim(func(*a, **k))
@@ -164,13 +194,13 @@ def test_botoes_fadiga_e_icamento_na_janela(j, tmp_path):
         d.tb.cellWidget(0, 0).setCurrentText("C1")
         d.tb.cellWidget(0, 1).setCurrentText("C2")
         d.tb.cellWidget(0, 2).setText("2.000.000")
-        d.ed_barras.setText("2=E")
+        d.ed_barras.setText("1=b’; 2=e'")                    # minúscula e apóstrofo do Word/teclado → B′, E′
         d._ok()
         return d.result() == QDialog.Accepted
     cfg = j.fadiga(escolher)
-    assert cfg == {"blocos": [("C1", "C2", 2e6)], "categoria": "C", "barras": {2: "E"}}
+    assert cfg == {"blocos": [("C1", "C2", 2e6)], "categoria": "C", "barras": {1: "B′", 2: "E′"}}
     assert j.proj.sap.fadiga == cfg and j.modificado
-    assert set(j.fadiga_res) == {1, 2} and j.fadiga_res[2]["cat"] == "E"
+    assert set(j.fadiga_res) == {1, 2} and j.fadiga_res[2]["cat"] == "E′"
     assert any(t[0].startswith("Fatigue") for t in j.tabelas_resultados() + j.tabelas_fadiga_icamento())
     j._dlg_tabelas.close()
     j.salvar()
