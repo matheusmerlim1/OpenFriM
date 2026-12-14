@@ -11,8 +11,12 @@ from pathlib import Path
 
 import numpy as np
 
+from . import cores_modelo as CM
 from . import modelos_prontos as MP
+from .arvore_modelo import grupos_membros, texto_membro
 from .comparacao import aplicar_combinacoes
+from .edicao.constantes import APOIOS
+from .memoria_calculo.calculos import resultantes_padrao
 from .conversor_sap import ler_sap
 from .diagrama import PLANO
 from .modelador import catalogo, formula_combinacao, secao_para, validar
@@ -20,7 +24,9 @@ from .normas import NORMAS, gerar_combinacoes, parametros_do_modelo
 from .projeto import Projeto, Rodada
 
 ANALISES = {"1a": "1ª ordem elástica", "2a": "2ª ordem elástica", "flamb": "Flambagem elástica"}
-LIMITE_NOS = 900                   # matriz cheia no navegador: acima disto a memória e o tempo ficam ruins
+CORES_PADRAO = ["#d81b60", "#1e88e5", "#43a047", "#fb8c00", "#8e24aa", "#00897b", "#f4511e", "#3949ab", "#7cb342",
+                "#6d4c41", "#00acc1", "#5e35b1"]     # as mesmas da árvore do programa (interface/estudo_pm/constantes.py)
+LIMITE_NOS = 900                  # matriz cheia no navegador: acima disto a memória e o tempo ficam ruins
 _proj: Projeto | None = None
 
 
@@ -99,9 +105,64 @@ def cena() -> str:
         barras[f] = {"i": b["i"], "j": b["j"], "secao": b["secao"], "e1": e1, "e2": e2, "e3": e3,
                      "L": np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]])}
     return _json({"juntas": dict(m.juntas), "barras": barras, "apoios": dict(m.restricoes),
-                  "plano": PLANO, "avisos": list(getattr(m, "avisos", []) or []),
+                  "plano": PLANO, "avisos": list(getattr(m, "avisos", []) or []), **_arvore(m, barras),
                   "combos": [{"nome": c, "formula": formula_combinacao(m.combos[c]["casos"]) if c in m.combos else c}
                              for c in p.combos]})
+
+
+def _apoio(r) -> str:
+    """Mesmo nome da árvore do programa: Engaste, Rótula (fixo)… ou 'Restrito: U2 R1'."""
+    r = tuple(bool(x) for x in r)
+    return next((k for k, v in APOIOS.items() if v == r), None) or \
+        "Restrito: " + " ".join(g for g, x in zip(("U1", "U2", "U3", "R1", "R2", "R3"), r) if x)
+
+
+def _fmt(v: float) -> str:
+    return f"{v:.2f}".rstrip("0").rstrip(".").replace(".", ",") if abs(v) >= 0.005 else "0"
+
+
+def _resultante(F) -> str:
+    t = [f"Σ{e} = {_fmt(v)}" for e, v in zip(("Fx", "Fy", "Fz"), F) if abs(v) > 1e-6]
+    return ("; ".join(t) + " kN") if t else "resultante nula"
+
+
+def _padroes(m) -> list[dict]:
+    out = []
+    for k, (p, pad) in enumerate(m.padroes.items()):
+        try:
+            res = _resultante(resultantes_padrao(m, p))
+        except Exception:  # noqa: BLE001 — só texto
+            res = ""
+        conta = f"{len(pad.nos)} nodal(is), {len(pad.barras)} distribuída(s)" + \
+            (f", {len(pad.pontos)} pontual(is)" if pad.pontos else "") + (f", {len(pad.areas)} de área" if pad.areas else "")
+        out.append({"nome": p, "tipo": pad.tipo or "–", "peso_proprio": pad.peso_proprio, "nos": len(pad.nos),
+                    "barras": len(pad.barras), "pontos": len(pad.pontos), "resultante": res,
+                    "cor": CORES_PADRAO[k % len(CORES_PADRAO)], "texto": f"{p}  ({conta})" + (f" — {res}" if res else "")})
+    return out
+
+
+def _arvore(m, barras: dict) -> dict:
+    """O que a árvore e as tabelas do programa mostram: membros por perfil (material, comprimento, inserção),
+    materiais, fixações, padrões de carga (cor e resultante) e seções; cada barra com a cor da vista do programa."""
+    cor = CM.mapa(m)
+    for f, b in barras.items():
+        b["cor"] = cor.get(CM.grupo_da_barra(m, f), CM.COR_UNICA)
+    usadas: dict = {}
+    for b in m.barras.values():
+        usadas[b["secao"]] = usadas.get(b["secao"], 0) + 1
+    return {
+        "membros": [{"texto": texto_membro(m, ch, fs), "barras": [str(f) for f in fs]}
+                    for ch, fs in grupos_membros(m).items()],
+        "materiais": list(m.materiais),
+        "materiais_dados": [{"nome": k, "E": v.get("E"), "fy": v.get("Fy"), "fu": v.get("Fu")}
+                            for k, v in m.materiais.items()],
+        "secoes": [{"nome": s, "material": d.get("Material", ""), "area": d.get("Area"), "barras": usadas[s]}
+                   for s, d in m.secoes.items() if s in usadas],
+        "fixacoes": [[j, _apoio(r)] for j, r in sorted(m.restricoes.items()) if any(r)],
+        "padroes": _padroes(m),
+        "modo_cor": {"perfil": "cor por perfil", "material": "cor por material"}.get(CM.modo(m), "cor única"),
+        "cores": cor,
+    }
 
 
 def trocar_perfil(barras: str, perfil: str) -> str:

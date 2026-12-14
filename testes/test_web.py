@@ -69,6 +69,21 @@ def test_trocar_perfil_descarta_resultados():
         W.trocar_perfil(json.dumps([f]), "XPTO")
 
 
+def test_cena_traz_a_arvore_e_as_cores_como_no_programa():
+    """14/dez: "a parte web pode ficar mais parecida com o programa" — árvore com os mesmos textos da do programa
+    (membros com material/comprimento/inserção, apoios, padrões com resultante) e a cor de cada barra por perfil."""
+    c = _ler(W.gerar("portico", "{}"))
+    assert [m["texto"] for m in c["membros"]] == ["W250X32.7 (A36) — 6 barra(s), 21.00 m · Centroide",
+                                                  "W310X38.7 (A36) — 4 barra(s), 24.00 m · Centroide"]
+    assert c["materiais"] == ["A36"] and c["materiais_dados"][0]["fy"] == 250
+    assert [1, "Engaste"] in c["fixacoes"] and [2, "Restrito: U2"] in c["fixacoes"]
+    assert [p["texto"] for p in c["padroes"]] == ["DEAD  (0 nodal(is), 0 distribuída(s)) — ΣFz = -16,21 kN",
+                                                  "LIVE  (0 nodal(is), 4 distribuída(s)) — ΣFz = -240 kN"]
+    assert c["modo_cor"] == "cor por perfil" and set(c["cores"]) == {"W250X32.7", "W310X38.7"}
+    assert {b["cor"] for b in c["barras"].values()} == set(c["cores"].values())
+    assert {s["nome"]: s["barras"] for s in c["secoes"]} == {"W250X32.7": 6, "W310X38.7": 4}
+
+
 def test_acima_da_carga_critica_recusa_a_2a_ordem():
     c = _ler(W.gerar("portico", json.dumps({"q": 9000})))
     with pytest.raises(ValueError, match="crítica"):

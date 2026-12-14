@@ -123,7 +123,10 @@ baixar um motor não desfaz a instalação do OpenFriM (a mensagem final avisa).
   programa na pasta que você escolher (a sugerida não pede administrador), baixa o OpenSees 3.8.0 do site oficial (depois de mostrar a licença) e cria os atalhos.
   Para remover: *Desinstalar OpenFriM* no Menu Iniciar ou em Aplicativos instalados do Windows.
 - **Navegador:** [versão web](https://matheusmerlim1.github.io/OpenFriM/app/), com 1ª e 2ª ordem, flambagem e
-  verificação pelas normas em modelos prontos ou num `.$2k`/`.s2k`. Não exporta arquivos.
+  verificação pelas normas em modelos prontos ou num `.$2k`/`.s2k`. Não exporta modelo (só a imagem da vista). A tela
+  segue a do programa: menus, barra de vistas (3D, Planta XY, Elevações XZ/YZ, Maximizar vista, Painel direito),
+  CommandManager com as mesmas abas, árvore do modelo com os mesmos ramos, painel direito (Modelo com as tabelas,
+  Barra selecionada, Resultados), Mensagens e a vista com cor por perfil, título e legenda.
 
 ## Rodar pelo código
 ```

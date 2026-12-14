@@ -1,9 +1,9 @@
 /* Tela da versão web: formulários, chamadas ao núcleo (trabalhador.js) e o que aparece na vista. Não exporta arquivos. */
 const v = new URL(import.meta.url).search;
 const { Vista } = await import('./desenho.js' + v);
+const P = await import('./painel.js' + v);
+const { el, num, tabela, paragrafo } = P;
 const $ = (id) => document.getElementById(id);
-const num = (x, d = 2) => (x == null ? '–' : x.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d }));
-const el = (tag, props = {}, ...filhos) => { const e = Object.assign(document.createElement(tag), props); e.append(...filhos); return e; };
 
 let ini, cena, res, ver, sel = null;                   // início, modelo, última análise, última verificação, barra
 const COMP = {                                         // sigla, nome, unidade, coluna em res.esforcos
@@ -26,7 +26,11 @@ trab.onmessage = ({ data }) => {
 trab.onerror = () => { $('carga-txt').textContent = 'Não foi possível carregar o Python. Confira a internet e recarregue a página.'; };
 const chamar = (f, ...args) => new Promise((sim, nao) => { espera.set(++seq, { sim, nao }); trab.postMessage({ id: seq, f, args }); });
 
-function estado(txt, erro = false) { $('estado').textContent = txt; $('estado').classList.toggle('erro', erro); }
+function estado(txt, erro = false) {
+  $('estado').textContent = txt;
+  $('estado').classList.toggle('erro', erro);
+  if (!/…$/.test(txt)) P.mensagem(txt, erro);            // "Calculando…" só na barra; o resultado fica em Mensagens
+}
 
 let ocupado = false;
 async function fazer(txt, acao) {
@@ -132,7 +136,7 @@ function menuMostrar(valor) {
 
 /* ---- vista ---- */
 const soma = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
-const vista = new Vista($('tela'), (f) => { sel = f; $('barra').value = f ?? ''; tudo(); });
+const vista = new Vista($('tela'), (f) => { sel = f; $('barra').value = f ?? ''; tudo(); if (f) P.abaDireita('Barra selecionada'); });
 const eixo = (f) => [cena.juntas[cena.barras[f].i], cena.juntas[cena.barras[f].j]];
 
 /* cada função devolve {L: linhas, F: faixas, T: textos, leg: [[cor, texto]]} */
@@ -183,12 +187,13 @@ function desenhoBarras(comRazao) {
   const L = [], T = [];
   for (const f of Object.keys(cena.barras)) {
     const r = comRazao && ver.barras[f] ? ver.barras[f].razao : null;
-    const cor = f === sel ? '--sel' : r != null ? corRazao(r) : comRazao ? '--fantasma' : '--barra';
+    const cor = f === sel ? '--sel' : r != null ? corRazao(r) : comRazao ? '--fantasma' : cena.barras[f].cor || '--barra';
     L.push({ pontos: eixo(f), cor, larg: f === sel ? 6 : 4, barra: f });
     if (r != null) { const [a, b] = eixo(f); T.push({ p: a.map((x, k) => (x + b[k]) / 2), t: num(r), v: r }); }
   }
   T.sort((a, b) => b.v - a.v);
-  return { L, F: [], T, leg: comRazao ? [['', 'Razão de utilização'], ...FAIXAS.map(([, c, t]) => [c, t])] : [] };
+  return { L, F: [], T, leg: comRazao ? [['', 'Razão de utilização'], ...FAIXAS.map(([, c, t]) => [c, t])]
+    : Object.entries(cena.cores || {}).map(([g, c]) => [c, g]) };                 // modelo: a cor de cada perfil, como no programa
 }
 
 function desenhar() {
@@ -204,25 +209,22 @@ function desenhar() {
   $('legenda').hidden = !d.leg.length;
   $('legenda').replaceChildren(...d.leg.map(([c, t]) => {
     const linha = el('div');
-    if (c) { const i = el('i'); i.style.background = `var(${c})`; linha.append(i); }
+    if (c) { const i = el('i'); i.style.background = c.startsWith('--') ? `var(${c})` : c; linha.append(i); }
     linha.append(t);
     return linha;
   }));
+  $('titulo-vista').textContent = tituloVista(modo);
   vista.desenhar();
 }
 
-/* ---- tabelas ---- */
-function tabela(titulo, cab, linhas) {
-  const d = el('div', { className: 'rolagem', tabIndex: 0 });
-  d.setAttribute('role', 'region');
-  d.setAttribute('aria-label', titulo);
-  d.append(el('table', {}, el('caption', { textContent: titulo }),
-    el('thead', {}, el('tr', {}, ...cab.map((c) => el('th', { scope: 'col', textContent: c })))),
-    el('tbody', {}, ...linhas.map((l) => el('tr', {}, ...l.map((x) => el('td', { textContent: x })))))));
-  return d;
+function tituloVista(modo) {                            // como o título no canto da vista do programa
+  if (modo === 'modelo') return `Modelo — ${cena.modo_cor || 'cor por perfil'}`;
+  if (modo === 'razao') return `Razão de utilização — ${ver.norma} ${ver.metodo}`;
+  const qual = modo === 'modos' ? `Modo ${(+$('modo').value || 0) + 1} de flambagem` : modo === 'deformada' ? 'Deformada' : COMP[modo][1];
+  return `${qual} — ${res.combo}, ${ini.analises[res.analise]}`;
 }
-const paragrafo = (t, classe = '') => el('p', { className: classe, textContent: t });
 
+/* ---- tabelas ---- */
 function infoBarra() {
   const c = $('info-barra');
   if (!sel) { $('perfil').value = ''; c.replaceChildren(paragrafo('Nenhuma barra escolhida.', 'nota')); return; }
@@ -323,13 +325,19 @@ $('trocar').onclick = () => fazer('Trocando o perfil…', async () => {
   estado(`${fs.length} barra(s) com ${cena.barras[sel].secao}. Rode a análise de novo.`);
 });
 
-/* ---- tela como a do programa: CommandManager, painel da esquerda (Exibição / Árvore / PropertyManager), vista ---- */
+/* ---- tela como a do programa: menus, barra de cima, CommandManager, painéis da esquerda e da direita, vista ---- */
 const titulo = (nome) => { $('titulo-doc').textContent = `${nome} — OpenFriM Web`; };
-const NOME_VISTA = { iso: '*Isométrica', frente: '*Frente', direita: '*Lado', cima: '*Cima' };
+const NOME_VISTA = { iso: '*Isométrica', frente: '*Elevação XZ', direita: '*Elevação YZ', cima: '*Planta XY' };
 document.querySelectorAll('[data-vista]').forEach((b) => b.addEventListener('click', () => { $('nome-vista').textContent = NOME_VISTA[b.dataset.vista]; }));
 document.querySelectorAll('[data-acao=enquadrar]').forEach((b) => {
   b.onclick = () => { if (!cena) return; vista.enquadrar(Object.values(cena.juntas)); vista.orientar('iso'); $('nome-vista').textContent = NOME_VISTA.iso; };
 });
+document.querySelectorAll('[data-acao=imagem]').forEach((b) => { b.onclick = () => P.salvarImagem($('tela'), $('titulo-doc').textContent.split(' — ')[0]); });
+document.querySelectorAll('[data-acao=atalhos]').forEach((b) => {
+  b.onclick = () => P.mensagem('Vista: arraste para girar; roda ou pinça para zoom; Shift (ou Ctrl, ou botão direito) e arraste para mover; '
+    + 'duplo clique volta o zoom; setas giram, + e − dão zoom e 0 volta à isométrica. Esc fecha o comando aberto.');
+});
+P.ligarMenus();
 
 function aba(k) {                                       // abas numeradas do CommandManager
   document.querySelectorAll('.cm-botoes').forEach((d) => { d.hidden = d.dataset.aba !== k; });
@@ -360,60 +368,26 @@ document.querySelectorAll('[data-pm]:not(.pm)').forEach((b) => { b.onclick = () 
 document.querySelectorAll('.pm .fechar').forEach((b) => { b.onclick = fecharPm; });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.querySelector('.pm:not([hidden])')) fecharPm(); });
 
-document.querySelectorAll('[data-mostrar]').forEach((b) => {
-  b.onclick = () => {
-    const quer = b.dataset.mostrar, s = $('mostrar');
-    if (![...s.options].some((o) => o.value === quer)) {
-      estado(quer === 'modos' ? 'Rode a análise de flambagem para ver os modos.' : quer === 'razao' ? 'Verifique as barras pela norma primeiro.' : 'Rode a análise primeiro.', true);
-      return;
-    }
-    s.value = quer;
-    desenhar();
-  };
-});
-document.querySelectorAll('[data-painel=tabelas]').forEach((b) => { b.onclick = () => $('resultados').scrollIntoView({ behavior: 'smooth' }); });
-
-/* árvore do modelo (FeatureManager): planos, origem, membros por perfil, fixações, combinações e resultados */
-const abertos = new Set(['membros']);
-function no(icone, texto, conta = '', clique = null, selecionado = false) {
-  const d = el('span', { className: 'no' + (clique ? ' clica' : '') + (selecionado ? ' sel' : '') });
-  if (icone) d.append(el('img', { src: `icones/${icone}.png`, alt: '' }));
-  d.append(texto);
-  if (conta) d.append(el('span', { className: 'conta', textContent: ' — ' + conta }));
-  if (clique) { d.onclick = clique; d.tabIndex = 0; d.onkeydown = (e) => { if (e.key === 'Enter') clique(); }; }
-  return d;
-}
-function ramo(chave, cabeca, filhos) {
-  const det = el('details', { open: abertos.has(chave) });
-  det.ontoggle = () => { if (det.open) abertos.add(chave); else abertos.delete(chave); };
-  det.append(el('summary', {}, cabeca), el('ul', { role: 'group' }, ...filhos.map((f) => el('li', { role: 'treeitem' }, f))));
-  return det;
-}
-function escolherBarra(f) { sel = f; $('barra').value = f; tudo(); }
-function arvore() {
-  if (!cena) return;
-  const itens = [no('plano', 'Plano XY (Z = 0)'), no('plano', 'Plano XZ (Y = 0)'), no('plano', 'Plano YZ (X = 0)'), no('', 'Origem')];
-  const porPerfil = {};
-  for (const [f, b] of Object.entries(cena.barras)) (porPerfil[b.secao] ||= []).push(f);
-  const nb = Object.keys(cena.barras).length;
-  itens.push(ramo('membros', no('membro', 'Membros estruturais', `${nb} barra(s)`), Object.entries(porPerfil).map(([s, fs]) =>
-    ramo('perfil:' + s, no('secao', s, `${fs.length} barra(s)`), fs.map((f) =>
-      no('', `Barra ${f}`, `L = ${num(cena.barras[f].L / 1000)} m` + (ver && ver.barras[f] ? ` · razão ${num(ver.barras[f].razao)}` : ''),
-        () => escolherBarra(f), f === sel))))));
-  const apoios = Object.entries(cena.apoios).filter(([, r]) => r.some(Boolean));
-  itens.push(ramo('fix', no('fixacao', 'Fixações', `${apoios.length}`), apoios.map(([j, r]) =>
-    no('', `Nó ${j}`, r.every(Boolean) ? 'engaste' : r.slice(0, 3).every(Boolean) ? 'rótula' : 'apoio'))));
-  itens.push(ramo('combos', no('combinacao', 'Combinações', `${cena.combos.length}`), cena.combos.map((c) =>
-    no('', c.nome, c.formula, () => { $('combo').value = c.nome; formula(); abrirPm('analise'); }))));
-  const r = [];
-  if (res) r.push(no('rodar', ini.analises[res.analise], res.combo, () => { abrirPm('analise'); }));
-  if (ver) {
-    const l = Object.values(ver.barras).map((b) => b.razao);
-    r.push(no('razao', `${ver.norma} ${ver.metodo}`, l.length ? `máx. ${num(Math.max(...l), 3)}` : '', () => { $('mostrar').value = 'razao'; desenhar(); }));
+function mostrar(quer) {
+  const s = $('mostrar');
+  if (![...s.options].some((o) => o.value === quer)) {
+    estado(quer === 'modos' ? 'Rode a análise de flambagem para ver os modos.' : quer === 'razao' ? 'Verifique as barras pela norma primeiro.' : 'Rode a análise primeiro.', true);
+    return;
   }
-  if (r.length) itens.push(ramo('res', no('tabela', 'Resultados'), r));
-  $('arvore').replaceChildren(...itens.map((x) => el('li', { role: 'treeitem' }, x)));
+  s.value = quer;
+  desenhar();
 }
+document.querySelectorAll('[data-mostrar]').forEach((b) => { b.onclick = () => mostrar(b.dataset.mostrar); });
+document.querySelectorAll('[data-dir]').forEach((b) => { b.onclick = () => P.abaDireita(b.dataset.dir, b.dataset.sub, estadoTela()); });
+
+/* árvore e tabelas do modelo (painel.js) recebem o estado atual e o que fazer nos cliques */
+function escolherBarra(f) { sel = f; $('barra').value = f; tudo(); P.abaDireita('Barra selecionada'); }
+const estadoTela = () => ({
+  cena, res, ver, sel, ini, escolherBarra, mostrar, abrirPm,
+  escolherCombo: (nome) => { $('combo').value = nome; formula(); abrirPm('analise'); },
+  abrirTabela: (sub) => P.abaDireita('Modelo', sub, estadoTela()),
+});
+function arvore() { P.arvore(estadoTela()); P.tabelasModelo(estadoTela()); }
 
 /* ---- início: um pórtico já calculado, para a tela não abrir vazia ---- */
 fazer('', async () => {
@@ -428,6 +402,7 @@ fazer('', async () => {
     usar(await chamar('gerar', ...valores()));
     titulo(modeloEscolhido().nome);
     await analisar();
+    mostrar('modelo');                                  // abre como o programa: o modelo, cor por perfil
     $('carga').hidden = true;
     document.documentElement.dataset.pronto = '1';
   } catch (e) {

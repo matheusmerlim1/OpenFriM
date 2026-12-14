@@ -1,8 +1,9 @@
-/* Versão web com a cara do OpenFriM para Windows: CommandManager com abas numeradas, painel à esquerda com abas e
-   PropertyManager (✓ ✗), vista com degradê e barra de vistas no alto, nome da vista embaixo, barra de estado. */
+/* Versão web com a cara do OpenFriM para Windows: menus, barra de cima com as vistas, CommandManager com as abas
+   numeradas, painel à esquerda (Exibição / Árvore / PropertyManager ✓ ✗), vista (branca no claro, degradê no escuro) com
+   título, legenda e nome da vista, painel direito (Modelo / Barra selecionada / Resultados), Mensagens e barra de estado. */
 :root { --fundo:#fff; --texto:#1d232a; --suave:#55606a; --linha:#c9d0d6; --cartao:#f3f4f6; --cromo:#e9ebee; --cromo2:#dde1e5;
   --acento:#1565c0; --acento2:#0d47a1; --no-acento:#fff; --realce:#cfe3f7;
-  --vista:#eef1f4; --vista-topo:#ffffff; --vista-baixo:#d9dfe6;
+  --vista:#ffffff; --vista-topo:#ffffff; --vista-baixo:#ffffff;   /* tema claro do programa: vista branca */
   --barra:#33566f; --fantasma:#a9b4bd; --sel:#c2185b; --apoio:#1b7a34; --pos:#1565c0; --neg:#c62828;
   --eixo-x:#c62828; --eixo-y:#2e7d32; --eixo-z:#1565c0; --r1:#2166ac; --r2:#1b7a34; --r3:#b58900; --r4:#d95f02; --r5:#c62828;
   --msg:#ffff8d; color-scheme:light; }
@@ -51,7 +52,11 @@ button:hover { border-color:var(--acento); }
 .cm-abas button[aria-selected=true], .esq-abas button[aria-selected=true] { background:var(--fundo); border-bottom-color:var(--acento); font-weight:600; }
 
 /* ---- corpo: painel da esquerda + vista ---- */
-main { flex:1; min-height:0; display:grid; grid-template-columns:300px minmax(0,1fr); }
+main { flex:1; min-height:0; display:grid; grid-template-columns:300px minmax(0,1fr) 380px; }
+body.sem-direito main { grid-template-columns:300px minmax(0,1fr); }
+body.sem-direito .direito { display:none; }
+body.vista-max main { grid-template-columns:minmax(0,1fr); }
+body.vista-max :is(.painel, .direito, .cm, .mensagens-dock) { display:none; }
 .painel { background:var(--cartao); border-right:1px solid var(--linha); overflow:auto; min-height:0; }
 .esq-abas { display:flex; background:var(--cromo2); border-bottom:1px solid var(--linha); position:sticky; top:0; z-index:1; }
 .esq { padding:8px 10px; }
@@ -96,7 +101,7 @@ button.cheio:hover { background:var(--acento2); }
 
 /* ---- vista: degradê do SOLIDWORKS, barra de vistas (heads-up) no alto, nome da vista embaixo ---- */
 .centro { min-width:0; min-height:0; display:flex; flex-direction:column; overflow:auto; }
-.palco { position:relative; flex:1 0 auto; height:min(70vh,760px); min-height:340px; overflow:hidden;
+.palco { position:relative; flex:1; min-height:340px; overflow:hidden;
   background:linear-gradient(var(--vista-topo), var(--vista-baixo)); }
 canvas { width:100%; height:100%; display:block; touch-action:none; }
 canvas:focus-visible { outline-offset:-3px; }
@@ -104,7 +109,7 @@ canvas:focus-visible { outline-offset:-3px; }
   padding:2px 4px; border-radius:6px; background:color-mix(in srgb, var(--fundo) 55%, transparent); }
 .hud button { width:30px; height:28px; padding:0; display:grid; place-items:center; background:transparent; border:1px solid transparent; }
 .hud img { width:22px; height:22px; }
-.nome-vista { position:absolute; left:8px; bottom:6px; font-size:12px; color:var(--texto); pointer-events:none; }
+.nome-vista { position:absolute; left:10px; bottom:6px; font-size:17px; color:var(--texto); pointer-events:none; }
 .legenda { position:absolute; right:10px; bottom:10px; background:var(--fundo); border:1px solid var(--linha); border-radius:4px; padding:6px 9px; font-size:12px; pointer-events:none; }
 .legenda div { display:flex; gap:7px; align-items:center; }
 .legenda i { width:16px; height:5px; border-radius:2px; }
@@ -113,7 +118,53 @@ canvas:focus-visible { outline-offset:-3px; }
 @keyframes gira { to { transform:rotate(360deg); } }
 @media (prefers-reduced-motion:reduce) { .roda { animation-duration:4s; } }
 
-/* ---- resultados (embaixo da vista) e barra de estado ---- */
+/* ---- menus (Arquivo, Imagens, Ajuda, Estudo, Editar, Vista) ---- */
+.menus { display:flex; align-items:center; gap:0; }
+.menus details { position:relative; }
+.menus summary { list-style:none; cursor:pointer; padding:3px 10px; border-radius:3px; user-select:none; }
+.menus summary::-webkit-details-marker { display:none; }
+.menus summary:hover, .menus details[open] > summary { background:var(--realce); }
+.menu { position:absolute; top:100%; left:0; z-index:20; min-width:250px; display:flex; flex-direction:column; padding:4px 0;
+  background:var(--fundo); border:1px solid var(--linha); border-radius:4px; box-shadow:0 6px 18px rgb(0 0 0 / .22); }
+.menu > * { display:block; text-align:left; border:0; border-radius:0; background:transparent; padding:5px 22px; min-height:0;
+  color:var(--texto); text-decoration:none; cursor:pointer; white-space:nowrap; }
+.menu > *:hover { background:var(--realce); }
+.menu hr { border:0; border-top:1px solid var(--linha); margin:4px 0; padding:0; }
+
+/* ---- barra de cima: ícones e vistas com nome, como a do programa ---- */
+.barra { display:flex; align-items:center; gap:2px; padding:2px 8px; background:var(--cromo2); border-bottom:1px solid var(--linha); overflow-x:auto; }
+.barra .txt { display:inline-flex; align-items:center; gap:5px; border:1px solid transparent; background:transparent; padding:2px 8px; min-height:28px; white-space:nowrap; }
+.barra .txt img { width:20px; height:20px; }
+.barra .txt:hover { background:var(--realce); border-color:var(--acento); }
+.barra .txt[aria-pressed=true] { background:var(--acento); color:var(--no-acento); border-color:var(--acento); }
+
+/* ---- títulos dos painéis (como o título das janelas encaixadas do programa) ---- */
+h2.dock { font-size:12px; font-weight:400; margin:0 0 4px; padding:3px 4px; border-bottom:1px solid var(--linha); color:var(--texto); }
+
+/* ---- painel direito: Modelo (tabelas), Barra selecionada, Resultados ---- */
+.direito { background:var(--cartao); border-left:1px solid var(--linha); overflow:auto; min-height:0; padding:0 8px 10px; }
+.dir-abas, .dir-sub { display:flex; background:var(--cromo2); border-bottom:1px solid var(--linha); margin:0 -8px 6px; overflow-x:auto; }
+.dir-abas { position:sticky; top:0; z-index:1; }
+.dir-sub { margin:0 0 6px; background:transparent; flex-wrap:wrap; overflow:visible; }
+.dir-abas button, .dir-sub button { border:0; border-radius:0; background:transparent; padding:4px 10px; min-height:26px; white-space:nowrap; border-bottom:2px solid transparent; }
+.dir-abas button[aria-selected=true], .dir-sub button[aria-selected=true] { background:var(--fundo); border-bottom-color:var(--acento); font-weight:600; }
+.direito .rolagem { max-height:none; }
+.direito p { margin:6px 2px; }
+
+/* ---- vista: título no canto (Modelo — cor por perfil, Deformada — COMB1…) ---- */
+.titulo-vista { position:absolute; left:10px; top:8px; margin:0; font-size:17px; color:var(--texto); pointer-events:none; z-index:1; }
+
+/* árvore: quadradinho de cor (barra pela cor do perfil, padrão de carga) */
+.arvore .quadro { flex:none; width:12px; height:12px; border:1px solid var(--linha); }
+.arvore .quadro.vazio { border-color:transparent; }
+
+/* ---- Mensagens (embaixo, como no programa) ---- */
+.mensagens-dock { background:var(--cartao); border-top:1px solid var(--linha); padding:0 8px; }
+.mensagens { height:72px; overflow:auto; font-size:12px; }
+.mensagens p { margin:2px 2px; }
+.mensagens p.erro { color:var(--neg); font-weight:600; }
+
+/* ---- resultados e barra de estado ---- */
 .resultados { border-top:1px solid var(--linha); background:var(--cartao); padding:4px 12px 14px; }
 .resultados h2 { font-size:14px; margin:6px 0; }
 .rolagem { overflow:auto; max-height:320px; border:1px solid var(--linha); border-radius:4px; margin:6px 0 12px; background:var(--fundo); }
@@ -130,7 +181,9 @@ th { color:var(--suave); font-weight:600; position:sticky; top:0; background:var
 
 @media (max-width:860px) {
   body { display:block; height:auto; }
-  main { grid-template-columns:minmax(0,1fr); }
+  main, body.sem-direito main { grid-template-columns:minmax(0,1fr); }
+  .direito { border-left:0; border-top:1px solid var(--linha); order:3; }
+  .menus { display:none; }
   .painel { border-right:0; border-top:1px solid var(--linha); order:2; }
   .palco { height:52vh; }
   .titulo-doc { display:none; }

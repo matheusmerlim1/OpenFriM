@@ -14,7 +14,7 @@ PASTA = RAIZ / "docs" / "app" / "icones"
 TAM = 48
 DO_PROGRAMA = ("membro", "estr_perfil", "secao", "rodar", "res_desloc", "res_esforco", "norma", "razao", "tabela",
                "legenda", "valores", "combinacao", "fixacao", "forca", "ok", "cancelar", "plano", "vista_iso", "vista_xy",
-               "vista_xz", "vista_yz", "relatorio", "diagrama", "opcoes_grafico")
+               "vista_xz", "vista_yz", "relatorio", "diagrama", "opcoes_grafico", "normal", "material", "padrao")
 DA_BARRA = ("novo", "abrir", "inicio")
 
 
@@ -33,6 +33,10 @@ def gerar(pasta: Path = PASTA) -> list[Path]:
         p = pasta / f"{nome}.png"
         icone_arquivo(nome).pixmap(TAM, TAM).save(str(p))
         out.append(p)
+    from PySide6.QtWidgets import QStyle                  # pasta dos grupos da árvore (Materiais, Cargas externas…)
+    p = pasta / "pasta.png"
+    QApplication.instance().style().standardIcon(QStyle.SP_DirIcon).pixmap(TAM, TAM).save(str(p))
+    out.append(p)
     return out
 
 

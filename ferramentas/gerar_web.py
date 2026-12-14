@@ -33,7 +33,7 @@ def versao() -> str:
     h = hashlib.sha256()
     for nome, dados in arquivos().items():
         h.update(nome.encode() + b"\0" + dados)
-    for nome in ("app.css", "app.js", "desenho.js", "trabalhador.js"):
+    for nome in ("app.css", "app.js", "desenho.js", "painel.js", "trabalhador.js"):
         h.update(_texto(APP / nome))
     return h.hexdigest()[:10]
 
