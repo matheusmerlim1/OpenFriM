@@ -73,11 +73,33 @@ def _rotulos_sem_sobrepor(itens, dist):
     return ficam
 
 
-def _desenhar_vista(ax, m, razoes, barras, plano, titulo, fs):
+# opções da figura (editor da figura de utilização): o que o usuário mexeu fica aqui e a figura é refeita igual
+OPCOES = {"fs": 9, "lw": 5.5, "largura_cm": None, "altura_cm": 14.2, "dpi": 200, "casas": 2, "u_min": 0.0,
+          "rotulos": True, "sem_sobrepor": True, "titulo": "", "barra_cores": True,
+          "posicoes": {}, "textos": {}, "limites": {}, "ocultos": []}
+
+
+def opcoes_completas(op: dict | None) -> dict:
+    """Padrões + o que veio (cópia; dicionários e listas internos também copiados)."""
+    o = {k: (dict(v) if isinstance(v, dict) else list(v) if isinstance(v, list) else v) for k, v in OPCOES.items()}
+    for k, v in (op or {}).items():
+        o[k] = dict(v) if isinstance(v, dict) else list(v) if isinstance(v, list) else v
+    return o
+
+
+def chave_rotulo(k: int, f) -> str:
+    """Chave de um valor na figura: vista k, barra f ('v0:b12') ou pilar ('v0:p1500_0')."""
+    return f"v{k}:p{f[0]:g}_{f[1]:g}" if isinstance(f, tuple) else f"v{k}:b{f}"
+
+
+def _desenhar_vista(ax, m, razoes, barras, plano, titulo, fs, k: int = 0, op: dict | None = None):
+    """Uma vista. Cada texto leva gid = chave (o editor arrasta/edita por ela); valor movido ganha linha de chamada."""
+    op = opcoes_completas(op if op is not None else {"fs": fs})
+    pos, txt, oc = op["posicoes"], op["textos"], set(op["ocultos"])
     a, c = EIXOS[plano]
     fs_ = list(m.barras) if barras is None else [f for f in barras if f in m.barras]
     P2 = {j: np.array([q[a], q[c]]) for j, q in m.juntas.items()}
-    usadas = {m.barras[f][k] for f in fs_ for k in ("i", "j")}
+    usadas = {m.barras[f][kk] for f in fs_ for kk in ("i", "j")}
     pts = np.array([P2[j] for j in usadas]) if usadas else np.zeros((1, 2))
     tam = float(max(np.ptp(pts[:, 0]), np.ptp(pts[:, 1]), 1.0))
     curta = 0.01 * tam
@@ -87,73 +109,119 @@ def _desenhar_vista(ax, m, razoes, barras, plano, titulo, fs):
         p, q = P2[b["i"]], P2[b["j"]]
         u = float(razoes.get(f, 0.0))
         if np.linalg.norm(q - p) <= curta:                                  # pilar: vira ponto na vista
-            k = (round(p[0], 1), round(p[1], 1))
-            pilares[k] = max(pilares.get(k, 0.0), u)
+            kp = (round(p[0], 1), round(p[1], 1))
+            pilares[kp] = max(pilares.get(kp, 0.0), u)
             continue
-        ax.plot([p[0], q[0]], [p[1], q[1]], color=cor_faixa(u), lw=5.5, solid_capstyle="butt", zorder=2)
-        rot.append(((p + q) / 2, u, br(u)))
+        ax.plot([p[0], q[0]], [p[1], q[1]], color=cor_faixa(u), lw=op["lw"], solid_capstyle="butt", zorder=2)
+        rot.append(((p + q) / 2, u, br(u, op["casas"]), chave_rotulo(k, f)))
     if pilares:
         C = np.array(list(pilares))
         ax.scatter(C[:, 0], C[:, 1], s=150, color=[cor_faixa(u) for u in pilares.values()], edgecolors="black",
                    linewidths=1.2, zorder=4)
     for (x, y), u in pilares.items():
-        rot.append((np.array([x, y]) - np.array([0, 0.045 * tam]), u, f"pilar {br(u)}"))
+        rot.append((np.array([x, y]) - np.array([0, 0.045 * tam]), u, f"pilar {br(u, op['casas'])}",
+                    chave_rotulo(k, (x, y))))
     apoios = [j for j in usadas if any(m.restricoes.get(j, ()) or ())]
     if apoios:
         A = np.array([P2[j] for j in apoios])
         ax.scatter(A[:, 0], A[:, 1] - 0.012 * tam, marker="^", s=110, color=COR_APOIO, zorder=5)
-    for xy, u, t in _rotulos_sem_sobrepor(rot, 0.035 * tam):
-        ax.text(xy[0], xy[1], t, fontsize=fs, ha="center", va="center", zorder=6,
-                bbox=dict(boxstyle="square,pad=0.12", fc="white", ec="none", alpha=0.9))
-    ax.set_title(titulo, fontsize=fs + 3, fontweight="bold")
+    if op["rotulos"]:
+        rot = [r for r in rot if r[1] >= op["u_min"] - 1e-12 and r[3] not in oc]
+        movidos = [r for r in rot if r[3] in pos]
+        soltos = [r for r in rot if r[3] not in pos]
+        if op["sem_sobrepor"]:
+            ficam = _rotulos_sem_sobrepor([(r[0], r[1], i) for i, r in enumerate(soltos)], 0.035 * tam)
+            soltos = [soltos[i] for _, _, i in ficam]
+        caixa = dict(boxstyle="square,pad=0.12", fc="white", ec="none", alpha=0.9)
+        for xy, u, t, ch in soltos + movidos:
+            t = txt.get(ch, t)
+            if ch in pos:
+                tx = ax.annotate(t, xy=tuple(xy), xytext=tuple(pos[ch]), textcoords="data", fontsize=op["fs"],
+                                 ha="center", va="center", zorder=6, bbox=caixa,
+                                 arrowprops=dict(arrowstyle="-", lw=0.7, color="#555555", shrinkA=0, shrinkB=2))
+            else:
+                tx = ax.text(xy[0], xy[1], t, fontsize=op["fs"], ha="center", va="center", zorder=6, bbox=caixa)
+            tx.set_gid(ch)
+            tx._ancora = tuple(float(v) for v in xy)                      # o editor redesenha a chamada a partir daqui
+    ch = f"v{k}:titulo"
+    tt = ax.text(*pos.get(ch, (0.5, 1.02)), txt.get(ch, titulo), transform=ax.transAxes, ha="center", va="bottom",
+                 fontsize=op["fs"] + 3, fontweight="bold")
+    tt.set_gid(ch)
     ax.set_aspect("equal")
     ax.margins(0.08)
+    lim = op["limites"].get(f"v{k}")
+    if lim:
+        ax.set_xlim(lim[0], lim[1])
+        ax.set_ylim(lim[2], lim[3])
     ax.axis("off")
     return len(fs_)
 
 
-def figura_utilizacao(m, razoes: dict, arquivo, vistas: list[dict] | None = None, plano: str = "auto",
-                      norma: str = "AISC 360-16", metodo: str = "ASD", combos=(), dpi: int = 200) -> Path:
-    """Grava o PNG. razoes = {barra: U}. vistas = [{'titulo', 'barras' (None = todas), 'plano' opcional}];
-    padrão: vista geral e, em modelo grande, o detalhe da região de maior U."""
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-    from matplotlib.colors import BoundaryNorm, ListedColormap
-    from matplotlib.cm import ScalarMappable
+def vistas_padrao(m, razoes: dict, plano: str) -> list[dict]:
+    """Vista geral e, em modelo grande, o detalhe da região de maior U."""
+    vistas = [{"titulo": f"{NOME_PLANO[plano]} geral", "barras": None}]
+    det = regiao_mais_solicitada(m, razoes)
+    if det is not None:
+        vistas.append({"titulo": "Detalhe – região de maior utilização", "barras": det})
+    return vistas
 
+
+def montar_figura(m, razoes: dict, vistas: list[dict] | None = None, plano: str = "auto", norma: str = "AISC 360-16",
+                  metodo: str = "ASD", combos=(), opcoes: dict | None = None):
+    """matplotlib Figure (sem pyplot: serve ao PNG e à tela do editor). Textos com gid: 'titulo', 'nota',
+    'v<k>:titulo', valores 'v<k>:b<barra>'/'v<k>:p<x>_<y>'; eixos com gid 'v<k>'."""
+    import matplotlib
+    from matplotlib import font_manager
+    from matplotlib.cm import ScalarMappable
+    from matplotlib.colors import BoundaryNorm, ListedColormap
+    from matplotlib.figure import Figure
+
+    op = opcoes_completas(opcoes)
     if plano == "auto":
         plano = plano_automatico(m)
-    from matplotlib import font_manager
     if any(f.name == "Arial" for f in font_manager.fontManager.ttflist):
-        plt.rcParams["font.family"] = "Arial"                    # como nas memórias (Word)
-    if vistas is None:
-        vistas = [{"titulo": f"{NOME_PLANO[plano]} geral", "barras": None}]
-        det = regiao_mais_solicitada(m, razoes)
-        if det is not None:
-            vistas.append({"titulo": "Detalhe – região de maior utilização", "barras": det})
-    n = len(vistas)
-    larg = [1.0] * n + [0.045]
-    fig = plt.figure(figsize=(6.2 * n + 1.4, 5.6))
-    gs = fig.add_gridspec(1, n + 1, width_ratios=larg, wspace=0.12, left=0.02, right=0.93, top=0.9, bottom=0.12)
-    fs = 9
+        matplotlib.rcParams["font.family"] = "Arial"                 # como nas memórias (Word)
+    vistas = vistas_padrao(m, razoes, plano) if vistas is None else vistas
+    n = max(len(vistas), 1)
+    larg_cm = op["largura_cm"] or (6.2 * n + 1.4) * 2.54
+    fig = Figure(figsize=(larg_cm / 2.54, op["altura_cm"] / 2.54))
+    fs, pos, txt = op["fs"], op["posicoes"], op["textos"]
+    topo = 0.84 if op["titulo"] else 0.9
+    cb = op["barra_cores"]
+    gs = fig.add_gridspec(1, n + (1 if cb else 0), width_ratios=[1.0] * n + ([0.045] if cb else []), wspace=0.12,
+                          left=0.02, right=0.93 if cb else 0.98, top=topo, bottom=0.12)
     for k, v in enumerate(vistas):
         ax = fig.add_subplot(gs[0, k])
-        _desenhar_vista(ax, m, razoes, v.get("barras"), v.get("plano", plano), v["titulo"], fs)
-    umax = max([1.2] + [float(x) for x in razoes.values()])
-    limites = [0.0] + LIMITES + [umax]
-    cmap = ListedColormap(CORES)
-    sm = ScalarMappable(norm=BoundaryNorm(limites, cmap.N), cmap=cmap)
-    cax = fig.add_subplot(gs[0, n])
-    cb = fig.colorbar(sm, cax=cax, ticks=[0.0] + LIMITES)
-    cb.ax.set_yticklabels(["0"] + [br(x, 1) for x in LIMITES])
-    cb.set_label(f"U ({norma}, {metodo})", fontsize=fs + 1)
-    fig.text(0.01, 0.025, f"Valor = índice de utilização máximo da barra na envoltória {texto_combos(combos)}. "
-                          "Triângulos = apoios; círculo = pilar vertical.", fontsize=fs, color="#333333")
+        ax.set_gid(f"v{k}")
+        _desenhar_vista(ax, m, razoes, v.get("barras"), v.get("plano", plano), v["titulo"], fs, k, op)
+    if cb:
+        umax = max([1.2] + [float(x) for x in razoes.values()])
+        cmap = ListedColormap(CORES)
+        sm = ScalarMappable(norm=BoundaryNorm([0.0] + LIMITES + [umax], cmap.N), cmap=cmap)
+        cax = fig.add_subplot(gs[0, n])
+        cbar = fig.colorbar(sm, cax=cax, ticks=[0.0] + LIMITES)
+        cbar.ax.set_yticklabels(["0"] + [br(x, 1) for x in LIMITES])
+        cbar.set_label(txt.get("barra", f"U ({norma}, {metodo})"), fontsize=fs + 1)
+    if op["titulo"]:
+        t = fig.text(*pos.get("titulo", (0.5, 0.97)), op["titulo"], ha="center", va="top", fontsize=fs + 5,
+                     fontweight="bold")
+        t.set_gid("titulo")
+    nota = txt.get("nota", f"Valor = índice de utilização máximo da barra na envoltória {texto_combos(combos)}. "
+                           "Triângulos = apoios; círculo = pilar vertical.")
+    t = fig.text(*pos.get("nota", (0.01, 0.025)), nota, fontsize=fs, color="#333333")
+    t.set_gid("nota")
+    return fig
+
+
+def figura_utilizacao(m, razoes: dict, arquivo, vistas: list[dict] | None = None, plano: str = "auto",
+                      norma: str = "AISC 360-16", metodo: str = "ASD", combos=(), dpi: int | None = None,
+                      opcoes: dict | None = None) -> Path:
+    """Grava a figura (PNG; .svg/.pdf pela extensão). razoes = {barra: U}. vistas = [{'titulo', 'barras' (None =
+    todas), 'plano' opcional}]; padrão: vista geral e, em modelo grande, o detalhe da região de maior U."""
+    fig = montar_figura(m, razoes, vistas, plano, norma, metodo, combos, opcoes)
     arquivo = Path(arquivo)
     arquivo.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(arquivo, dpi=dpi, facecolor="white")
-    plt.close(fig)
+    fig.savefig(arquivo, dpi=dpi or opcoes_completas(opcoes)["dpi"], facecolor="white")
     return arquivo
 
 

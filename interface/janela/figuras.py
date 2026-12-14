@@ -2,8 +2,7 @@
 from __future__ import annotations
 from pathlib import Path
 import pyvista as pv
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QLabel, QMessageBox, QVBoxLayout
+from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QLabel, QMessageBox
 from nucleo.normas import norma_do_modelo
 
 
@@ -121,10 +120,29 @@ class FigurasMixin:
                 out.append(f)
         return out
 
+    def _escolher_vistas_fig(self):
+        """Diálogo das vistas (geral + detalhes: grupo, região da tela, retângulo…) → lista de vistas ou None."""
+        from interface.figura_ui import DialogoFigura
+        d = DialogoFigura(self, self.proj.sap, {f: r["razao"] for f, r in self.aisc.items()},
+                          getattr(self, "_fontes_fig", None), self.barras_na_tela, self.barra_sel)
+        if not d.exec():
+            return None
+        self._fontes_fig = d.fontes()                     # lembra os detalhes para a próxima figura
+        return d.vistas()
+
+    def _opcoes_fig(self, vistas) -> dict:
+        """Edições guardadas da figura (editor). Se as vistas mudaram, as que se referem a uma vista ('v0:…') saem."""
+        ass, op = getattr(self, "_op_fig", (None, {}))
+        if ass == _assinatura(vistas):
+            return op
+        return {k: ({c: x for c, x in v.items() if not c.startswith("v")} if isinstance(v, dict) else
+                    [c for c in v if not str(c).startswith("v")] if isinstance(v, list) else v) for k, v in op.items()}
+
     def figura_utilizacao(self, arq: str | None = None, mostrar: bool = False, vistas=None,
                           escolher: bool = False) -> str | None:
         """Saída dos resultados como nas memórias: planta com U por barra (nucleo.figura_razao); vai para o relatório.
-        escolher: abre o diálogo das vistas (geral + detalhes escolhidos: grupo, região da tela, retângulo…)."""
+        escolher: abre antes o diálogo das vistas; mostrar: abre o editor da figura (interface.figura_editor), que
+        regrava a figura com as edições ao clicar em "Usar no relatório" e as guarda para a próxima vez."""
         from nucleo.figura_razao import figura_utilizacao
         if not self.proj:
             return None
@@ -132,30 +150,32 @@ class FigurasMixin:
             QMessageBox.information(self, "Figura de utilização", "Verifique pela norma primeiro (F6).")
             return None
         if escolher and vistas is None:
-            from interface.figura_ui import DialogoFigura
-            d = DialogoFigura(self, self.proj.sap, {f: r["razao"] for f, r in self.aisc.items()},
-                              getattr(self, "_fontes_fig", None), self.barras_na_tela, self.barra_sel)
-            if not d.exec():
+            vistas = self._escolher_vistas_fig()
+            if vistas is None:
                 return None
-            self._fontes_fig = d.fontes()                     # lembra os detalhes para a próxima figura
-            vistas = d.vistas()
+        from nucleo.figura_razao import plano_automatico, vistas_padrao
+        razoes = {f: r["razao"] for f, r in self.aisc.items()}
+        if vistas is None:                                # resolvidas aqui: as edições guardadas ficam ligadas a elas
+            vistas = vistas_padrao(self.proj.sap, razoes, plano_automatico(self.proj.sap))
         pior = next(iter(self.aisc.values()))
-        norma = pior.get("norma") or norma_do_modelo(self.proj.sap)
+        dados = {"m": self.proj.sap, "razoes": razoes, "vistas": vistas,
+                 "norma": pior.get("norma") or norma_do_modelo(self.proj.sap), "metodo": pior.get("metodo", "ASD"),
+                 "combos": self.proj.combos_aco()}
         arq = arq or str(self._pasta_figuras() / "utilizacao.png")
-        figura_utilizacao(self.proj.sap, {f: r["razao"] for f, r in self.aisc.items()}, arq, vistas=vistas,
-                          norma=norma, metodo=pior.get("metodo", "ASD"), combos=self.proj.combos_aco())
-        leg = f"Índice de utilização por barra ({norma}, {pior.get('metodo', 'ASD')}) — envoltória das combinações."
-        self.figuras = [f for f in self.figuras if f[0] != arq] + [(arq, leg)]
-        self.log(f"Figura de utilização: {arq}")
+        leg = f"Índice de utilização por barra ({dados['norma']}, {dados['metodo']}) — envoltória das combinações."
+
+        def gravar(op, vs):
+            figura_utilizacao(dados["m"], dados["razoes"], arq, vistas=vs, norma=dados["norma"],
+                              metodo=dados["metodo"], combos=dados["combos"], opcoes=op)
+            self._op_fig = (_assinatura(vs), op)
+            self.figuras = [f for f in self.figuras if f[0] != arq] + [(arq, leg)]
+            self.log(f"Figura de utilização: {arq}")
+            return arq
+        gravar(self._opcoes_fig(vistas), vistas)
         if mostrar:
-            from PySide6.QtGui import QPixmap
-            d = QDialog(self)
-            d.setWindowTitle("Figura de utilização")
-            v = QVBoxLayout(d)
-            lb = QLabel()
-            lb.setPixmap(QPixmap(arq).scaledToWidth(min(1400, self.width() - 80), Qt.SmoothTransformation))
-            v.addWidget(lb)
-            v.addWidget(QLabel(f"Salva em {arq} (entra no relatório)."))
+            from interface.figura_editor import EditorFigura
+            d = EditorFigura(self, dados, self._opcoes_fig(vistas), ao_usar=gravar,
+                             escolher_vistas=self._escolher_vistas_fig)
             d.show()
             self._dlg_fig = d
         return arq
@@ -167,3 +187,9 @@ class FigurasMixin:
             off.camera_position = self.vista.camera_position
             off.camera.parallel_projection = self.vista.camera.parallel_projection
             off.camera.parallel_scale = self.vista.camera.parallel_scale
+
+
+def _assinatura(vistas) -> str:
+    """Identifica um conjunto de vistas (título, barras, plano), para saber se as edições guardadas ainda valem."""
+    return repr([(v.get("titulo"), sorted(map(str, v["barras"])) if v.get("barras") is not None else None,
+                  v.get("plano")) for v in vistas])

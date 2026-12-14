@@ -188,7 +188,26 @@ def test_figura_de_utilizacao_na_aba_analise(j, tmp_path, monkeypatch):
     assert Path(arq).exists() and j.figuras[-1][0] == arq and "AISC 360-16" in j.figuras[-1][1]
     j.figura_utilizacao(str(tmp_path / "u.png"))                               # de novo: não duplica no relatório
     assert sum(f[0] == arq for f in j.figuras) == 1
+    # 14/dez: "mostrar" abre o editor; "Usar no relatório" regrava com as edições, que valem para a próxima figura
+    from interface.figura_editor import EditorFigura
+    from nucleo.figura_razao import chave_rotulo
+    ed = j._dlg_fig
+    assert isinstance(ed, EditorFigura)
+    ch = chave_rotulo(0, list(m.barras)[2])
+    ed.guardar()
+    ed.op["posicoes"][ch] = [2000.0, 3600.0]
+    ed.ed_titulo.setText("Pórtico — utilização")
+    ed.ed_titulo.editingFinished.emit()
+    antes = Path(arq).stat().st_mtime_ns
+    ed.bt_usar.click()
+    assert Path(arq).stat().st_mtime_ns != antes
+    ass, op = j._op_fig
+    assert op["titulo"] == "Pórtico — utilização" and op["posicoes"][ch] == [2000.0, 3600.0]
+    j.figura_utilizacao(str(tmp_path / "u.png"), mostrar=True)                 # de novo: o editor já vem com as edições
+    assert j._dlg_fig.op["posicoes"][ch] == [2000.0, 3600.0] and j._dlg_fig.op["titulo"] == "Pórtico — utilização"
     j._dlg_fig.close()
+    op2 = j._opcoes_fig([{"titulo": "Outra", "barras": None}])                 # outras vistas: o que é de uma vista sai
+    assert op2["titulo"] == "Pórtico — utilização" and op2["posicoes"] == {}
 
 
 def test_dialogo_da_figura_escolhe_os_detalhes(j, tmp_path):

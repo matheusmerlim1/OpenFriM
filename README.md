@@ -38,6 +38,12 @@ memória de cálculo em Word. O modelo volta para o SAP2000 com perfis, cargas e
 - Relatório (Word, SMath Studio, PowerPoint) com fotos das análises (4 vistas + escala de cores) e o passo a passo
   da verificação da barra mais solicitada de cada seção (pior caso) ou de cada elemento; no SMath as contas ficam
   vivas (recalculáveis).
+- **Figura de utilização** (aba 5 Resultados), com **editor**: a figura do relatório na tela como sai no arquivo.
+  Arraste os valores das barras (ganham linha de chamada), os títulos e a nota; duplo clique edita o texto; botão
+  direito oculta um valor ou volta à posição automática; roda = zoom na vista, arrastar o fundo = mover. Ao lado:
+  título da figura, títulos das vistas, nota, legenda das cores, tamanho (cm), dpi, fonte, espessura das barras, casas
+  decimais, só U ≥ x. Desfazer (Ctrl+Z), Salvar como (PNG/SVG/PDF) e Usar no relatório — as edições ficam guardadas
+  para a próxima figura com as mesmas vistas.
 - Tabelas (Ctrl+T), com os nomes e campos do SAP2000 (*Display › Show Tables*): Joint Displacements, Joint Reactions,
   Base Reactions, Element Forces - Frames, Element Joint Forces - Frames, Buckling Factors, Steel Design 1 (Summary),
   2 (PMM Details) e 10 (Deflection Checks); filtro por combinação; exporta para Excel ou CSV. Ainda não há análise
