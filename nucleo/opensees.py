@@ -273,6 +273,11 @@ def rodar(mod: Modelo, analise: str, pasta: Path, nome: str = "modelo", secoes_s
     (pasta / f"{nome} - {analise}.log").write_text(p.stdout + p.stderr, encoding="utf-8", errors="replace")
     if not saida.exists() or not _tem_passo(saida):
         raise RuntimeError(f"OpenSees não gravou resultados ({script.name}):\n{p.stderr[-2000:]}")
+    if analise in ("1a", "flamb") and "analyze failed" in (p.stdout + p.stderr):
+        # passo único que falhou: o arquivo de saída tem só zeros (14/dez: reações nulas mostradas como resultado)
+        raise RuntimeError("OpenSees: a análise linear falhou (sistema singular) — a estrutura é instável: falta "
+                           "apoio ou ligação em algum grau de liberdade (ex.: torção de uma viga só com rótulas).\n"
+                           + (p.stdout + p.stderr)[-600:])
     res = _ler(saida, mod, TIPO[analise])
     if analise == "flamb":
         res[-1].modos = _flambagem(Path(str(saida) + ".K"), mod)

@@ -55,6 +55,7 @@ class AbrirPMMixin:
         self.cb_dir.setCurrentIndex(0)
         self.cb_apoio.setCurrentText("Engaste")
         self._apoio_mudou("Engaste")
+        self.ck_atrito.setChecked(False)
         self.cb_link.setCurrentText("Rígido")
         self._link_tipo_mudou("Rígido")
         self.rb_pares.setChecked(True)
@@ -77,6 +78,10 @@ class AbrirPMMixin:
                 self.cb_apoio.setCurrentText(nm if nm in M.APOIOS else "Personalizado")
                 for ck, x in zip(self.ck_gdl, m.restricoes[j]):
                     ck.setChecked(bool(x))
+                mu = getattr(m, "atrito", {}).get(j)
+                self.ck_atrito.setChecked(mu is not None)
+                if mu is not None:
+                    self.sp_mu.setValue(mu)
             elif tipo == "nodal":
                 p, k = editando[1], editando[2]
                 j, F = m.padroes[p].nos[k]

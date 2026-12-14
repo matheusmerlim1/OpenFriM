@@ -90,6 +90,7 @@ class ModeloSAP:
     areas: dict = field(default_factory=dict)
     secoes_area: dict = field(default_factory=dict)
     malha_area: float = 500.0
+    atrito: dict = field(default_factory=dict)        # junta → μ: apoio deslizante com atrito (nucleo/atrito.py)
 
     def eixos(self, f: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Eixos locais 1, 2, 3 da barra (SAP2000): 2 padrão girado de b["ang"] graus em torno de 1."""

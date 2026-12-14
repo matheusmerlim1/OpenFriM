@@ -134,7 +134,7 @@ class ArvoreEstudo(QTreeWidget):
         fix = self._item(self, f"Acessórios de fixação — {len(m.restricoes)}", ("grupo_fix",), S.SP_DirIcon)
         for j, r in sorted(m.restricoes.items()):
             if any(r):
-                self._item(fix, f"{nome_apoio(r)} — nó {j}", ("fixacao", j))
+                self._item(fix, f"{nome_apoio(r, getattr(m, 'atrito', {}).get(j))} — nó {j}", ("fixacao", j))
         if m.links:
             lks = self._item(self, f"Links — {len(m.links)}", ("grupo_links",))
             lks.setIcon(0, icone("link", 16))

@@ -51,6 +51,7 @@ from nucleo.edicao.links_cargas import (  # noqa: F401
     carga_distribuida,
     carga_nodal,
     definir_apoio,
+    definir_atrito,
     definir_prop_link,
     definir_rotulas,
     ligar_nos,

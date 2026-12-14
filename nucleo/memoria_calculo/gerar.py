@@ -138,7 +138,8 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
 
         # 6 CONDIÇÕES DE CONTORNO
         doc.titulo(num.sec("CONDIÇÕES DE CONTORNO"))
-        lin = [[j, f"({br(m.juntas[j][0], 0)}; {br(m.juntas[j][1], 0)}; {br(m.juntas[j][2], 0)})", nome_apoio(r)]
+        at = getattr(m, "atrito", {})
+        lin = [[j, f"({br(m.juntas[j][0], 0)}; {br(m.juntas[j][1], 0)}; {br(m.juntas[j][2], 0)})", nome_apoio(r, at.get(j))]
                + ["Fixo" if x else "Livre" for x in r] for j, r in sorted(m.restricoes.items()) if any(r)]
         doc.par("Apoios do modelo (Fixo = deslocamento/giro impedido):")
         doc.tabela("Apoios", ["Nó", "Coordenadas (mm)", "Tipo"] + list(GDL), lin, fonte=7)

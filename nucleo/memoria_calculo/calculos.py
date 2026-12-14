@@ -6,7 +6,10 @@ from nucleo.memoria_calculo.constantes import APOIOS, GDL
 
 
 # ---- dados que o relatório usa ----------------------------------------------------------------------------------
-def nome_apoio(r) -> str:
+def nome_apoio(r, mu: float | None = None) -> str:
+    """mu: apoio deslizante com atrito (Coulomb, só compressão — nucleo/atrito.py)."""
+    if mu is not None:
+        return f"Deslizante com atrito (μ = {mu:g}; só compressão)".replace(".", ",")
     r = tuple(bool(x) for x in r)
     return APOIOS.get(r) or "Restrito em " + " ".join(g for g, x in zip(GDL, r) if x)
 

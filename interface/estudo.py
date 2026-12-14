@@ -101,6 +101,18 @@ class PainelPM(AbrirPMMixin, SelecaoPMMixin, AplicarPMMixin, QWidget):
             self.ck_gdl.append(ck)
             grade.addWidget(ck, k % 3, k // 3)
         fl.addLayout(grade)
+        ha = QHBoxLayout()                       # apoio deslizante com atrito (nucleo/atrito.py)
+        self.ck_atrito = QCheckBox("Deslizante com atrito μ")
+        self.ck_atrito.setToolTip("Coulomb: preso enquanto |H| ≤ μ·N; desliza acima disso (atrito μ·N contra o "
+                                  "movimento) e levanta se ficaria tracionado. As translações ficam a cargo do contato; "
+                                  "as rotações são as marcadas acima. Análise iterada (solver interno e OpenSees).")
+        self.sp_mu = _spin("", 0.01, 2.0, 3)
+        self.sp_mu.setValue(0.30)
+        self.sp_mu.setEnabled(False)
+        self.ck_atrito.toggled.connect(self._atrito_mudou)
+        ha.addWidget(self.ck_atrito)
+        ha.addWidget(self.sp_mu)
+        fl.addLayout(ha)
         self.cb_apoio.currentTextChanged.connect(self._apoio_mudou)
         v.addWidget(self.g_fix)
 

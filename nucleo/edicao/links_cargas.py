@@ -100,6 +100,21 @@ def definir_apoio(m: ModeloSAP, j: int, restricao: tuple):
         m.restricoes[j] = tuple(bool(x) for x in restricao)
     else:
         m.restricoes.pop(j, None)
+        getattr(m, "atrito", {}).pop(j, None)                    # sem fixação não há apoio com atrito
+
+
+def definir_atrito(m: ModeloSAP, j: int, mu: float | None):
+    """Apoio deslizante com atrito μ (Coulomb, só compressão) na junta j; None tira. As translações ficam presas na
+    fixação (a análise solta conforme o contato); as rotações são as da fixação."""
+    if mu is None:
+        m.atrito.pop(j, None)
+        return
+    if not mu > 0:
+        raise ValueError("o coeficiente de atrito μ tem de ser maior que zero")
+    m.atrito[j] = float(mu)
+    r = list(m.restricoes.get(j, (False,) * 6))
+    r[0] = r[1] = r[2] = True
+    m.restricoes[j] = tuple(r)
 
 
 def definir_rotulas(m: ModeloSAP, f: int, inicio: tuple = (), fim: tuple = ()):

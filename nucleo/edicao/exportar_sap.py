@@ -211,6 +211,8 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
     for nome, linhas in tabelas_s2k(m):
         if linhas:
             tab(nome, [_linha(**d) for d in linhas])
+    from nucleo.atrito import TABELA as _T_ATRITO, linhas_s2k as _atrito_s2k
+    tab(_T_ATRITO, [_linha(**d) for d in _atrito_s2k(m, J)])
     if getattr(m, "verificacao", None):
         tab("OPENSEES INTERFACE - VERIFICACAO", [_linha(**{k: v for k, v in m.verificacao.items() if v != ""})])
     from nucleo.cores_modelo import TABELA as _T_CORES, linhas_s2k as _cores_s2k

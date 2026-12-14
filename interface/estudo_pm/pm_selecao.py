@@ -92,6 +92,14 @@ class SelecaoPMMixin:
                 ck.blockSignals(False)
         self.apoio_mudou.emit()
 
+    def _atrito_mudou(self, sim: bool):
+        """Atrito: as translações ficam presas (o contato decide na análise)."""
+        self.sp_mu.setEnabled(sim)
+        if sim:
+            for ck in self.ck_gdl[:3]:
+                ck.setChecked(True)
+        self.apoio_mudou.emit()
+
     def _gdl_mudou(self, _):
         r = tuple(ck.isChecked() for ck in self.ck_gdl)
         nm = next((k for k, v in M.APOIOS.items() if v == r), None)

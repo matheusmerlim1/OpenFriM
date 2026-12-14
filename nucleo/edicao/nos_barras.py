@@ -102,6 +102,7 @@ def remover_no(m: ModeloSAP, j: int):
     m.juntas.pop(j)
     m.rotulos.get("juntas", {}).pop(j, None)
     m.restricoes.pop(j, None)
+    getattr(m, "atrito", {}).pop(j, None)
     for p in m.padroes.values():
         p.nos = [(k, F) for k, F in p.nos if k != j]
         p.recalques = [(k, U) for k, U in p.recalques if k != j]

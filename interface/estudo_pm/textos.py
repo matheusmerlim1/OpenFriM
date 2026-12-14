@@ -15,7 +15,11 @@ def cor_padrao(m, p) -> str:
     return CORES_PADRAO[list(m.padroes).index(p) % len(CORES_PADRAO)] if p in m.padroes else "#d81b60"
 
 
-def nome_apoio(r) -> str:
+def nome_apoio(r, mu: float | None = None) -> str:
+    """Nome da fixação; mu = apoio deslizante com atrito."""
+    if mu is not None:
+        rot = " ".join(g for g, x in zip(GDL[3:], tuple(r)[3:]) if x)
+        return f"Deslizante com atrito μ = {mu:g}".replace(".", ",") + (f" (rotações presas: {rot})" if rot else "")
     r = tuple(bool(x) for x in r)
     for k, v in M.APOIOS.items():
         if v == r:

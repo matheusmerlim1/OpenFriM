@@ -60,6 +60,7 @@ class Rodada:
     segundos: float
     log: str = ""
     avisos: list = field(default_factory=list)      # o que a malha de cálculo aproximou (links com mola, gap…)
+    atrito: dict = field(default_factory=dict)      # junta → (estado, μ, N, H) dos apoios com atrito (nucleo/atrito)
 
     @property
     def final(self) -> Resultados:
@@ -178,9 +179,38 @@ class Projeto:
     def rodar(self, combo: str, analise: str, motor: str = "opensees") -> Rodada:
         """motor = "opensees" (OpenSees.exe), "interno" (solver próprio), "pynite" (PyNiteFEA: 1a e 2a) ou
         "code_aster" (run_aster instalado pelo usuário: 1a, 2a e flamb) — ver MOTORES / ANALISES_MOTOR."""
+        from . import atrito as AT
         mod, mapa = self.malha(combo)
         avisos = list(mapa.get("avisos", []))
         t = time.time()
+        aps = AT.apoios(self.sap, mapa)
+        estados = {}
+        if not aps:
+            passos, log, extra = self._executar(mod, combo, analise, motor)
+            avisos += extra
+        else:                                   # apoio com atrito: estado de contato iterado por fora do motor
+            saida = {}
+
+            def rodar_estado(md, an="1a" if analise in ("1a", "flamb", "inel") else analise):
+                p, saida["log"], saida["avisos"] = self._executar(md, combo, an, motor)
+                return p
+            passos, extra = AT.resolver(mod, aps, rodar_estado)
+            estados = getattr(passos[-1], "atrito", {})
+            if analise in ("flamb", "inel"):    # estados da 1ª ordem; a análise pedida roda com eles
+                passos, saida["log"], saida["avisos"] = self._executar(AT._modelo(mod, aps), combo, analise, motor)
+                extra.append("Atrito: estado dos apoios (preso, deslizando, levantado) e forças de atrito da 1ª ordem "
+                             "elástica, mantidos na " + ("flambagem" if analise == "flamb" else
+                                                         "análise inelástica (forças de atrito crescem com o fator de carga)"))
+            log = saida.get("log", "")
+            avisos += saida.get("avisos", []) + extra
+        rod = Rodada(combo, analise, motor, passos, time.time() - t, log, avisos)
+        rod.atrito = estados if aps else {}
+        self.rodadas[(combo, analise)] = rod
+        return rod
+
+    def _executar(self, mod: Modelo, combo: str, analise: str, motor: str) -> tuple[list, str, list]:
+        """Roda o motor na malha: (passos, log, avisos)."""
+        avisos = []
         log = ""
         if motor == "opensees":
             trab = self.pasta_trabalho / "trabalho"
@@ -210,9 +240,7 @@ class Projeto:
                               "esforço normal")
         else:
             raise ValueError(motor)
-        rod = Rodada(combo, analise, motor, passos, time.time() - t, log, avisos)
-        self.rodadas[(combo, analise)] = rod
-        return rod
+        return passos, log, avisos
 
     @staticmethod
     def _seguro(nome: str) -> str:
@@ -234,7 +262,17 @@ class Projeto:
 
     def reacoes(self, rod: Rodada, passo: int = -1) -> list[dict]:
         _, mapa = self.malha(rod.combo)
-        return tabela_reacoes(self.sap, mapa, rod.passos[passo], rod.combo)
+        linhas = tabela_reacoes(self.sap, mapa, rod.passos[passo], rod.combo)
+        at = getattr(rod, "atrito", {}) or {}
+        if at:                                  # apoio com atrito: estado do contato e μ·N disponível
+            from .atrito import ESTADOS
+            nomes = {str(self.sap.rotulos.get("juntas", {}).get(j, j)): j for j in at}
+            for d in linhas:
+                j = nomes.get(str(d.get("Joint")))
+                if j is not None:
+                    est, mu, N, Hh = at[j]
+                    d["Contato"] = f"{ESTADOS[est]} — μ = {mu:g}, H = {Hh / 1e3:.3g} kN de μ·N = {mu * max(N, 0) / 1e3:.3g} kN"
+        return linhas
 
     def deslocamentos_juntas(self, rod: Rodada, passo: int = -1) -> list[dict]:
         _, mapa = self.malha(rod.combo)

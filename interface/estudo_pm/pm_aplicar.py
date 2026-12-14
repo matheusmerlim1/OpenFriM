@@ -85,10 +85,14 @@ class AplicarPMMixin:
             if self.editando and self.editando[1] not in self.sel:
                 M.definir_apoio(m, self.editando[1], M.APOIOS["Livre"])
             nos = self.nos_selecionados()
+            mu = self.sp_mu.value() if self.ck_atrito.isChecked() and any(r) else None
             for j in nos:
                 M.definir_apoio(m, j, r)
+                if any(r):
+                    M.definir_atrito(m, j, mu)
+            r = m.restricoes.get(nos[0], r) if nos else r
             linhas = [e[1] for e in self.sel if isinstance(e, tuple)]
-            return (f"Fixação {nome_apoio(r)} em {len(nos)} nó(s): {', '.join(map(str, nos))}"
+            return (f"Fixação {nome_apoio(r, mu)} em {len(nos)} nó(s): {', '.join(map(str, nos))}"
                     + (f" (linhas das barras {', '.join(map(str, linhas))})" if linhas else ""))
         p = self.cb_padrao.currentText().strip()
         if not p:

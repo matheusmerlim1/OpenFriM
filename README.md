@@ -89,6 +89,14 @@ memória de cálculo em Word. O modelo volta para o SAP2000 com perfis, cargas e
   estão no trecho trocam de perfil; barra repetida é removida).
 - Novo modelo: o perfil é escolhido na lista do catálogo (família + perfil) ou digitado.
 - Abrir aceita .$2k/.s2k/.sdb, .sldprt (peça soldada) e .igs/.iges (linhas). Não há botões de importar separados.
+- **Apoio deslizante com atrito** (Fixação › "Deslizante com atrito μ"): Coulomb — o apoio fica preso enquanto a força
+  horizontal cabe no atrito (|H| ≤ μ·N), desliza acima disso (a força de atrito μ·N age contra o movimento) e
+  levanta se ficaria tracionado (só compressão). A análise itera o estado de cada apoio por fora do motor (solver
+  interno, OpenSees, PyNite, Code_Aster), em 1ª e 2ª ordem; flambagem e inelástica usam os estados da 1ª ordem.
+  As mensagens dizem quais apoios deslizaram/levantaram e a tabela de reações traz a coluna "Contato" (H usado de
+  μ·N). Se o atrito não segura a estrutura (força horizontal maior que o atrito disponível e nenhum outro apoio
+  horizontal), a análise avisa em vez de dar resultado. No `.$2k`: tabela própria `OPENSEES INTERFACE - ATRITO`; no
+  `.s2k` só do SAP2000 o apoio fica fixo.
 - **Salvar para o SOLIDWORKS e para o SAP2000** (*Salvar como…* › tipo, ou *Arquivo › Exportar*): o projeto continua no
   `.$2k` (com os dados do OpenFriM) e sai uma cópia:
   - `.s2k` / `.sdb` só com as tabelas do SAP2000 (sem as `OPENSEES INTERFACE - …`): o SAP2000 abre sem avisos;
