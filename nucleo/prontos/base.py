@@ -20,7 +20,7 @@ TIPOS_TRELICA = ["Pratt", "Howe", "Warren"]
 class Param:
     chave: str
     rotulo: str
-    tipo: str                  # "int" | "float" | "perfil" | "escolha" | "bool"
+    tipo: str                  # "int" | "float" | "perfil" | "escolha" | "multi" (lista marcada) | "bool"
     padrao: object
     minimo: float = 0.0
     maximo: float = 1e6
@@ -61,43 +61,69 @@ def _carregamento(m, live: bool) -> None:
         definir_combinacao(m, "COMB1", [("DEAD", 1.0)])
 
 
-# sobrecargas mínimas por norma: rótulo → (código para o nome do padrão, q em kN/m², carga concentrada em kN | None)
+# sobrecargas mínimas por norma: rótulo → (código do padrão de área, q em kN/m², código do padrão concentrado, P em kN).
+# Todos os casos que as normas do acervo trazem para cada estrutura (pedido de 14/dez), conferidos no texto: o usuário
+# marca um ou vários e cada caso vira o seu padrão (SC_<código> área, PC_<código> concentrada) e a sua combinação.
 T_DNV = 9.80665                                                 # 1 t (DNV dá q em t/m² e PU em t)
+KG = 9.80665 / 1e3                                              # 1 kg em kN
 
 
 MANUAL = "Manual (valor abaixo)"
+_ISO2 = ("ISO 14122-2 (4.2.5) — 2,0 kN/m² + 1,5 kN em 200×200 mm", ("ISO14122-2", 2.0, "ISO14122-2", 1.5))
+_DNV = "DNV-OS-C101 (Ch.2 Sec.2 Tab.1 {}) {} — {} t/m² + {} t em 100×100 mm"
 
 
-NORMAS_PASSARELA = {
-    "ISO 14122-2 (4.2.5) — 2,0 kN/m² + 1,5 kN": ("ISO14122-2", 2.0, 1.5),
-    "ABS Ergonomic Notations (Sec.4 2.2.2) — 2,0 kN/m² + 1,5 kN": ("ABS-ERGO", 2.0, 1.5),
-    "DNV-OS-C101 (Tab.1 d) passarelas — 0,35 t/m² + 0,35 t": ("DNV-C101-d", 0.35 * T_DNV, 0.35 * T_DNV),
-    "DNV-OS-C101 (Tab.1 f) só inspeção — 0,25 t/m² + 0,25 t": ("DNV-C101-f", 0.25 * T_DNV, 0.25 * T_DNV),
-    MANUAL: ("", None, None)}
+def _dnv(letra: str, area: str, q: float, P: float) -> tuple:
+    rot = _DNV.format(letra, area, f"{q:g}".replace(".", ","), f"{P:g}".replace(".", ","))
+    return rot, (f"DNV-C101-{letra}", q * T_DNV, f"DNV-C101-{letra}", P * T_DNV)
 
 
-NORMAS_PLATAFORMA = dict(list(NORMAS_PASSARELA.items())[:-1] + [
-    ("DNV-OS-C101 (Tab.1 g) praça de máquinas — 0,8 t/m² + 0,8 t", ("DNV-C101-g", 0.8 * T_DNV, 0.8 * T_DNV)),
-    ("DNV-OS-C101 (Tab.1 a) armazenagem/lay down — 1,2 t/m² + 1,8 t", ("DNV-C101-a", 1.2 * T_DNV, 1.8 * T_DNV)),
-    (MANUAL, ("", None, None))])
+NORMAS_PASSARELA = dict([
+    _ISO2,
+    ("ABS Ergonomic Notations (Sec.4 2.2.2) passarelas e rampas — 2,0 kN/m² + 1,5 kN em 200×200 mm",
+     ("ABS-ERGO-2.2.2", 2.0, "ABS-ERGO-2.2.2", 1.5)),
+    _dnv("d", "passarelas, escadas e plataformas", 0.35, 0.35),
+    _dnv("f", "passarelas e escadas só de inspeção", 0.25, 0.25),
+    (MANUAL, ("", None, "", None))])
 
 
-NORMAS_ESCADA = {
-    "ISO 14122-3 (4.7.1) — 1,5 kN/m² (pouco tráfego) + 1,5 kN no degrau": ("ISO14122-3", 1.5, 1.5),
-    "ISO 14122-3 (4.7.1) — 5,0 kN/m² (com carga/tráfego intenso) + 1,5 kN": ("ISO14122-3", 5.0, 1.5),
-    "DNV-OS-C101 (Tab.1 d) escadas — 0,35 t/m² + 0,35 t": ("DNV-C101-d", 0.35 * T_DNV, 0.35 * T_DNV),
-    "DNV-OS-C101 (Tab.1 f) só inspeção — 0,25 t/m² + 0,25 t": ("DNV-C101-f", 0.25 * T_DNV, 0.25 * T_DNV),
-    MANUAL: ("", None, None)}
+NORMAS_PLATAFORMA = dict([
+    _ISO2,
+    ("ABS Ergonomic Notations (Sec.4 6.2.2) plataformas de trabalho e patamares — 2,0 kN/m² + 1,5 kN em 200×200 mm",
+     ("ABS-ERGO-6.2.2", 2.0, "ABS-ERGO-6.2.2", 1.5)),
+    ("Petrobras N-0279 (3.1.2.2 a) estruturas de plataformas — 2,5 kN/m²", ("N0279-a", 2.5, "", None)),
+    ("Petrobras N-0279 (3.1.2.2 NOTA) piso de plataforma (dimensionamento do piso) — 5 kN/m²",
+     ("N0279-piso", 5.0, "", None)),
+    _dnv("a", "armazenagem e lay down", 1.2, 1.8),
+    _dnv("b", "plataformas de baleeira", 0.7, 0.7),
+    _dnv("c", "área entre equipamentos", 0.4, 0.4),
+    _dnv("d", "passarelas, escadas e plataformas", 0.35, 0.35),
+    _dnv("f", "passarelas e escadas só de inspeção", 0.25, 0.25),
+    _dnv("g", "plataformas em praça de máquinas", 0.8, 0.8),
+    (MANUAL, ("", None, "", None))])
+
+
+NORMAS_ESCADA = dict([
+    ("ISO 14122-3 (4.7.1 e 4.7.2) pouco tráfego, sem carga — 1,5 kN/m² + 1,5 kN no degrau",
+     ("ISO14122-3-1,5", 1.5, "ISO14122-3", 1.5)),
+    ("ISO 14122-3 (4.7.1 e 4.7.2) com carga ou tráfego intenso — 5,0 kN/m² + 1,5 kN no degrau",
+     ("ISO14122-3-5,0", 5.0, "ISO14122-3", 1.5)),
+    ("Petrobras N-0279 (3.1.2.2 b) escadas e patamares — 2,5 kN/m²", ("N0279-b", 2.5, "", None)),
+    # o texto da F1166 diz "but less than a 544-kg … moving concentrated load" — lido como "não menos que"
+    ("ASTM F1166 (11.2.2) escadas — 544 kg (5,33 kN) concentrados móveis", ("", None, "F1166", 544 * KG)),
+    _dnv("d", "passarelas, escadas e plataformas", 0.35, 0.35),
+    _dnv("f", "passarelas e escadas só de inspeção", 0.25, 0.25),
+    (MANUAL, ("", None, "", None))])
 
 
 NORMAS_MARINHEIRO = {
-    "ABS Ergonomic Notations (Sec.4 3.2) — 90 kg concentrados": ("ABS-ERGO", None, 90 * 9.80665 / 1e3),
-    MANUAL: ("", None, None)}
+    "ABS Ergonomic Notations (Sec.4 3.2 ii) escada vertical — 90 kg concentrados": ("", None, "ABS-ERGO", 90 * KG),
+    MANUAL: ("", None, "", None)}
 
 
 NORMAS_TELHADO = {
-    "NBR 8800 (Anexo B.5.1) — 0,25 kN/m² em projeção horizontal": ("NBR8800-B5.1", 0.25, None),
-    MANUAL: ("", None, None)}
+    "NBR 8800 (Anexo B.5.1) — 0,25 kN/m² em projeção horizontal": ("NBR8800-B5.1", 0.25, "", None),
+    MANUAL: ("", None, "", None)}
 
 
 CATEGORIAS_N2891 = {"I — φmed < 5 pol (pl = 2,0·a)": 2.0, "II — 5 a 7,5 pol (pl = 3,0·a)": 3.0,
@@ -110,26 +136,36 @@ def fs_n2891(ntubos: int) -> float:
     return 1.0 if ntubos <= 3 else 0.75 if ntubos <= 7 else 0.5
 
 
-def _sobrecarga(m, v, tabela) -> tuple:
-    """Cria os padrões da sobrecarga escolhida e as combinações. Norma: SC_<norma> (área) e PC_<norma> (carga
-    concentrada na posição desfavorável), COMB1 = DEAD + SC e COMB2 = DEAD + PC. Manual: LIVE com o valor digitado.
-    Devolve (padrão de área | None, q kN/m², padrão concentrado | None, P kN)."""
+def _sobrecarga(m, v, tabela) -> tuple[list, list]:
+    """Cria um padrão por caso marcado — SC_<código> (área) e PC_<código> (concentrada na posição desfavorável) — e uma
+    combinação DEAD + padrão para cada um (COMB1, COMB2…). v["norma"] = lista de rótulos (ou um só, como antes);
+    "Manual" = LIVE com os valores digitados (q, P). Devolve ([(padrão de área, q kN/m²)], [(padrão concentrado, P kN)])."""
     m.padroes["DEAD"].tipo = "Dead"
-    cod, q, P = tabela[v["norma"]]
-    if not cod:                                                  # manual
-        q, P = v.get("q", 0.0), v.get("P", 0.0)
-        sc, pc = ("LIVE" if q else None), ("LIVE" if P and not q else ("PC" if P else None))
-    else:
-        sc, pc = (f"SC_{cod}" if q else None), (f"PC_{cod}" if P else None)
-    for nome in {sc, pc} - {None}:
-        m.padroes[nome] = Padrao(nome, 0.0, tipo="Live")
-    if sc:
-        definir_combinacao(m, "COMB1", [("DEAD", 1.0), (sc, 1.0)])
-    if pc and pc != sc:
-        definir_combinacao(m, "COMB2" if sc else "COMB1", [("DEAD", 1.0), (pc, 1.0)])
+    marcados = v["norma"] if isinstance(v["norma"], (list, tuple)) else [v["norma"]]
+    areas, pontos = {}, {}
+    for rot in marcados:
+        csc, q, cpc, P = tabela[rot]
+        if rot == MANUAL:
+            q, P = v.get("q", 0.0), v.get("P", 0.0)
+            csc = cpc = "LIVE" if q or P else ""
+            nome_sc, nome_pc = "LIVE", ("LIVE" if not q else "PC")
+        else:
+            nome_sc, nome_pc = f"SC_{csc}", f"PC_{cpc}"
+        if csc and q:
+            areas[nome_sc] = q
+        if cpc and P:
+            pontos[nome_pc] = P
+    for nome in list(areas) + list(pontos):
+        if nome not in m.padroes:
+            m.padroes[nome] = Padrao(nome, 0.0, tipo="Live")
+    vistos = []
+    for nome in list(areas) + [p for p in pontos if p not in areas]:
+        if nome not in vistos:
+            vistos.append(nome)
+            definir_combinacao(m, f"COMB{len(vistos)}", [("DEAD", 1.0), (nome, 1.0)])
     if not m.combos:
         definir_combinacao(m, "COMB1", [("DEAD", 1.0)])
-    return sc, q or 0.0, pc, P or 0.0
+    return list(areas.items()), list(pontos.items())
 
 
 def _pontual(m, padrao, f, P_kN, frac=0.5, direcao="Gravity"):

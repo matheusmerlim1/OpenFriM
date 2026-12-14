@@ -36,7 +36,7 @@ def escada(v: dict):
     else:
         for y in (0.0, W):
             definir_apoio(m, adicionar_no(m, L, y, H), APOIOS["Rótula (fixo)"])
-    sc, q, pc, P = _sobrecarga(m, v, NORMAS_ESCADA)
+    areas, pontos = _sobrecarga(m, v, NORMAS_ESCADA)
     trib = {f: piso for f in degraus}
     trib[degraus[-1]] = piso / 2 + Lp / 2                       # último degrau = borda do patamar
     for f in vigas_patamar:
@@ -44,11 +44,11 @@ def escada(v: dict):
     for f, t in trib.items():
         if t <= 0:
             continue
-        if sc and q > 0:
+        for sc, q in areas:
             carga_distribuida(m, sc, f, "Gravity", q * t / 1000)
         if v["piso"] > 0:
             carga_distribuida(m, "DEAD", f, "Gravity", v["piso"] * t / 1000)
-    if pc and P > 0:                                            # no meio do degrau do meio do lance
+    for pc, P in pontos:                                        # no meio do degrau do meio do lance
         _pontual(m, pc, degraus[len(degraus) // 2], P)
     if v["guarda_corpo"] > 0:
         for f in longs:
@@ -97,11 +97,11 @@ def plataforma(v: dict):
             for f in (_barra(m, (x, yc[0], 0), (x, yc[1], H), sc), _barra(m, (x, yc[1], 0), (x, yc[0], H), sc)):
                 definir_rotulas(m, f, ROTULA_I, ROTULA_J)
     _apoio(m, [(x, y, 0) for x in xc for y in yc], v["apoio"])
-    sc, q, pc, P = _sobrecarga(m, v, NORMAS_PLATAFORMA)
+    areas, pontos = _sobrecarga(m, v, NORMAS_PLATAFORMA)
     for f, x in vy.items():
         k = xs.index(next(c for c in xs if abs(c - x) < 1e-6))
         t = ((xs[k] - xs[k - 1]) / 2 if k > 0 else 0) + ((xs[k + 1] - xs[k]) / 2 if k < len(xs) - 1 else 0)
-        if sc and q > 0:
+        for sc, q in areas:
             carga_distribuida(m, sc, f, "Gravity", q * t / 1000)
         if v["piso"] > 0:
             carga_distribuida(m, "DEAD", f, "Gravity", v["piso"] * t / 1000)
@@ -112,8 +112,8 @@ def plataforma(v: dict):
         for f, x in vy.items():
             if abs(x - xs[0]) < 1e-6 or abs(x - xs[-1]) < 1e-6:
                 carga_distribuida(m, "DEAD", f, "Gravity", v["guarda_corpo"])
-    if pc and P > 0:                                            # meio da viga em Y mais perto do centro
-        f = min(vy, key=lambda f: abs(vy[f] - Cx / 2) + abs(_meio(m, f)[1] - Cy / 2) / 10)
+    f = min(vy, key=lambda f: abs(vy[f] - Cx / 2) + abs(_meio(m, f)[1] - Cy / 2) / 10)
+    for pc, P in pontos:                                        # meio da viga em Y mais perto do centro
         _pontual(m, pc, f, P)
     return m
 
@@ -144,8 +144,8 @@ def escada_marinheiro(v: dict):
     if v["base_no_piso"]:
         for y in (0.0, w):
             definir_apoio(m, adicionar_no(m, 0, y, 0), APOIOS["Rótula (fixo)"])
-    sc, q, pc, P = _sobrecarga(m, v, NORMAS_MARINHEIRO)
-    if pc and P > 0:
+    _, pontos = _sobrecarga(m, v, NORMAS_MARINHEIRO)
+    for pc, P in pontos:
         _pontual(m, pc, min(degraus, key=lambda f: abs(_meio(m, f)[2] - H / 2)), P)
     if v["gaiola"] > 0:
         for f in mont:
@@ -177,18 +177,18 @@ def passarela(v: dict):
         for i, x in enumerate(apoios_x):
             for y in (0.0, W):                                  # um apoio fixo, os outros deslizam em X
                 definir_apoio(m, adicionar_no(m, x, y, 0), (i == 0, True, True, False, False, False))
-    sc, q, pc, P = _sobrecarga(m, v, NORMAS_PASSARELA)
+    areas, pontos = _sobrecarga(m, v, NORMAS_PASSARELA)
     passo = L / k
     for f, x in trans.items():
         t = passo / 2 if (x < 1e-6 or abs(x - xs[-1]) < 1e-6) else passo
-        if sc and q > 0:
+        for sc, q in areas:
             carga_distribuida(m, sc, f, "Gravity", q * t / 1000)
         if v["piso"] > 0:
             carga_distribuida(m, "DEAD", f, "Gravity", v["piso"] * t / 1000)
     if v["guarda_corpo"] > 0:
         for f in longs:
             carga_distribuida(m, "DEAD", f, "Gravity", v["guarda_corpo"])
-    if pc and P > 0:                                            # meio da viga longitudinal no meio do 1º vão
+    for pc, P in pontos:                                        # meio da viga longitudinal no meio do 1º vão
         for f in longs[:n * k]:
             x0, x1 = sorted((m.juntas[m.barras[f]["i"]][0], m.juntas[m.barras[f]["j"]][0]))
             if x0 <= L / 2 <= x1:

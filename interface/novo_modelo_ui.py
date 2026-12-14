@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, 
                                QFormLayout, QHBoxLayout, QLabel, QListWidget, QSpinBox, QVBoxLayout,
                                QWidget)
 
+from interface.campo_multi import CampoMulti
 from interface.campo_perfil import CampoPerfil
 from nucleo import modelos_prontos as MP
 from nucleo.modelador import catalogo
@@ -188,6 +189,9 @@ class DialogoNovo(QDialog):
                 w.addItems(p.opcoes)
                 w.setCurrentText(str(p.padrao))
                 w.currentTextChanged.connect(self._atualizar)
+            elif p.tipo == "multi":
+                w = CampoMulti(p.opcoes, list(p.padrao))
+                w.mudou.connect(self._atualizar)
             elif p.tipo == "bool":
                 w = QCheckBox()
                 w.setChecked(bool(p.padrao))
@@ -197,15 +201,18 @@ class DialogoNovo(QDialog):
                 w.textChanged.connect(self._atualizar)
             self.campos[p.chave] = w
             self.form.addRow(p.rotulo + ":", w)
-        if "norma" in self.campos:
-            self.campos["norma"].currentTextChanged.connect(self._manual)
+        cb = self.campos.get("norma")
+        if isinstance(cb, CampoMulti):
+            cb.mudou.connect(self._manual)
+        elif cb is not None:
+            cb.currentTextChanged.connect(self._manual)
         self._manual()
         self._atualizar()
 
     def _manual(self, *_):
         """Os campos de carga manual (q, P) só valem com a opção "Manual" da norma."""
         cb = self.campos.get("norma")
-        livre = cb is None or cb.currentText() == MP.MANUAL
+        livre = cb is None or MP.MANUAL in (cb.marcados() if isinstance(cb, CampoMulti) else [cb.currentText()])
         for k in ("q", "P"):
             if k in self.campos:
                 self.campos[k].setEnabled(livre)
@@ -216,6 +223,7 @@ class DialogoNovo(QDialog):
             w = self.campos[p.chave]
             out[p.chave] = (w.value() if isinstance(w, (QSpinBox, QDoubleSpinBox)) else
                             w.currentText() if isinstance(w, QComboBox) else
+                            w.marcados() if isinstance(w, CampoMulti) else
                             w.isChecked() if isinstance(w, QCheckBox) else self._perfil(w.text()))
         return out
 

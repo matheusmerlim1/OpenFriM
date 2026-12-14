@@ -55,6 +55,11 @@ function montarParams() {
   $('params').replaceChildren(...m.params.map((p) => {
     const id = 'p-' + p.chave, rot = p.rotulo + (p.unidade ? ` (${p.unidade})` : '');
     if (p.tipo === 'bool') return el('label', { className: 'marcar largo' }, el('input', { type: 'checkbox', id, checked: p.padrao }), rot);
+    if (p.tipo === 'multi') {                          // casos de sobrecarga: marca um ou vários
+      return el('fieldset', { id, className: 'multi largo' }, el('legend', { textContent: rot }),
+        ...p.opcoes.map((o) => el('label', { className: 'marcar' },
+          el('input', { type: 'checkbox', value: o, checked: p.padrao.includes(o) }), o)));
+    }
     let c;
     if (p.tipo === 'escolha') {
       c = el('select', { id });
@@ -67,8 +72,9 @@ function montarParams() {
     }
     return el('div', { className: p.tipo === 'escolha' ? 'largo' : '' }, el('label', { htmlFor: id, textContent: rot }), c);
   }));
-  const norma = $('p-norma');                          // q e P manuais só valem com a opção "Manual"
-  const manual = () => ['q', 'P'].forEach((k) => { const c = $('p-' + k); if (c) c.disabled = !!norma && norma.value !== ini.manual; });
+  const norma = $('p-norma');                          // q e P manuais só valem com a opção "Manual" marcada
+  const marcados = (c) => (c.tagName === 'FIELDSET' ? [...c.querySelectorAll('input:checked')].map((x) => x.value) : [c.value]);
+  const manual = () => ['q', 'P'].forEach((k) => { const c = $('p-' + k); if (c) c.disabled = !!norma && !marcados(norma).includes(ini.manual); });
   if (norma) norma.onchange = manual;
   manual();
 }
@@ -82,6 +88,7 @@ function valores() {
     else if (p.tipo === 'int') o[p.chave] = parseInt(c.value, 10);
     else if (p.tipo === 'float') o[p.chave] = parseFloat(c.value);
     else if (p.tipo === 'perfil') o[p.chave] = nome.get(c.value.trim().toUpperCase()) || c.value.trim();
+    else if (p.tipo === 'multi') o[p.chave] = [...c.querySelectorAll('input:checked')].map((x) => x.value);
     else o[p.chave] = c.value;
   }
   return [m.chave, JSON.stringify(o)];

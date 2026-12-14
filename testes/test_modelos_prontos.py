@@ -128,13 +128,13 @@ def test_sobrecarga_pela_norma_da_nome_ao_padrao():
     g = MP.gerar("galpao", {"vao": 15, "altura": 6, "flecha_cobertura": 1.5, "porticos": 5, "espacamento": 6})
     assert "SC_NBR8800-B5.1" in g.padroes and g.combos["COMB1"]["casos"] == [("DEAD", 1.0), ("SC_NBR8800-B5.1", 1.0)]
     assert resultantes_padrao(g, "SC_NBR8800-B5.1")[2] == pytest.approx(-0.25 * 15 * 24)   # projeção horizontal
-    p = MP.gerar("plataforma", {"norma": "DNV-OS-C101 (Tab.1 g) praça de máquinas — 0,8 t/m² + 0,8 t",
+    p = MP.gerar("plataforma", {"norma": next(k for k in MP.NORMAS_PLATAFORMA if "Tab.1 g" in k),
                                 "comprimento": 6, "largura": 4})
     assert resultantes_padrao(p, "SC_DNV-C101-g")[2] == pytest.approx(-0.8 * 9.80665 * 24)
     assert resultantes_padrao(p, "PC_DNV-C101-g")[2] == pytest.approx(-0.8 * 9.80665)
     assert set(p.combos) == {"COMB1", "COMB2"}
     e = MP.gerar("escada")
-    assert {"SC_ISO14122-3", "PC_ISO14122-3"} <= set(e.padroes)
+    assert {"SC_ISO14122-3-5,0", "PC_ISO14122-3"} <= set(e.padroes)
     assert resultantes_padrao(e, "PC_ISO14122-3")[2] == pytest.approx(-1.5)
     man = MP.gerar("passarela", {"norma": MP.MANUAL, "q": 3.0})
     assert "LIVE" in man.padroes and not any(k.startswith("SC_") for k in man.padroes)
@@ -214,7 +214,7 @@ def test_previa_gira_com_o_mouse(j):
     assert (pv.giro, pv.incl, pv.zoom) == (pv.GIRO0, pv.INCL0, 1.0)
     # carga manual só vale com a opção "Manual"
     assert not d.campos["q"].isEnabled()
-    d.campos["norma"].setCurrentText(MP.MANUAL)
+    d.campos["norma"].marcar([MP.MANUAL])
     assert d.campos["q"].isEnabled()
 
 
@@ -231,3 +231,29 @@ def test_galpao_contraventado_nao_e_mecanismo(tmp_path):
         return flambagem_elastica(pj.malha(pj.combos[0])[0])[0][0]
     assert lam(contraventamento=False) < 1e-6
     assert lam() == pytest.approx(1.496, rel=0.01)
+
+
+def test_varios_casos_de_sobrecarga_marcados_viram_um_padrao_e_uma_combinacao_cada():
+    """Pedido de 14/dez: mostrar todos os casos das normas e o usuário marcar um ou vários."""
+    rot = {k: next(r for r in MP.NORMAS_PLATAFORMA if k in r) for k in ("ISO 14122-2", "N-0279 (3.1.2.2 a)", "Tab.1 a)")}
+    p = MP.gerar("plataforma", {"norma": list(rot.values()), "comprimento": 6, "largura": 4})
+    assert {"SC_ISO14122-2", "PC_ISO14122-2", "SC_N0279-a", "SC_DNV-C101-a", "PC_DNV-C101-a"} <= set(p.padroes)
+    assert resultantes_padrao(p, "SC_N0279-a")[2] == pytest.approx(-2.5 * 24)
+    assert resultantes_padrao(p, "SC_DNV-C101-a")[2] == pytest.approx(-1.2 * 9.80665 * 24)
+    assert resultantes_padrao(p, "PC_DNV-C101-a")[2] == pytest.approx(-1.8 * 9.80665)
+    casos = sorted(tuple(c["casos"]) for c in p.combos.values())
+    assert len(casos) == 5 and all(c[0] == ("DEAD", 1.0) and len(c) == 2 for c in casos)
+    vazio = MP.gerar("plataforma", {"norma": []})                       # nada marcado: só o peso próprio
+    assert [c["casos"] for c in vazio.combos.values()] == [[("DEAD", 1.0)]]
+
+
+def test_todo_caso_de_toda_norma_gera_e_cita_o_item():
+    for mod in MP.MODELOS:
+        for prm in mod.params:
+            if prm.tipo != "multi":
+                continue
+            assert set(prm.padrao) <= set(prm.opcoes) and MP.MANUAL in prm.opcoes
+            for o in prm.opcoes:
+                assert o == MP.MANUAL or ("(" in o and ")" in o and "—" in o), o     # norma (item) — valor
+                m = MP.gerar(mod.chave, {"norma": [o], "q": 1.0, "P": 1.0})
+                assert len(m.combos) >= 1

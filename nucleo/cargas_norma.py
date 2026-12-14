@@ -8,6 +8,8 @@ Valores tirados do texto das normas no acervo do Projeto Uva (dados/textos), com
 - ISO 14122-2:2016, 4.2.5 (plataformas de trabalho e passarelas); ISO 14122-3:2001, 4.7.1, 4.7.2 e 7.3;
 - DNV-OS-C101, Ch.2 Sec.2 [2.2.2] Tabela 1 (cargas variáveis mínimas em conveses; t e t/m² → kN com g = 9,80665);
 - NR-18, 18.9.4.2 a), b), c) (proteção de periferia; kgf → kN com g = 9,80665).
+- ABS Guide for Ergonomic Notations, Sec.4 2.2.1/2.2.2 (passarelas), 3.2 (escadas verticais), 6.2.1/6.2.2
+  (plataformas de trabalho); Petrobras N-0279 3.1.1.5, 3.1.1.6 b), 3.1.2.2 a), b) e NOTA; ASTM F1166 11.2.2.
 As explicações são nossas (paráfrase), não cópia da norma.
 
 Cada carga vira, na barra escolhida, uma distribuída (kN/m) e/ou uma pontual (kN) — conversões:
@@ -219,6 +221,67 @@ CARGAS: list[CargaNorma] = [
     CargaNorma("nr18-rodape", "NR-18", "18.9.4.2 c)", "Proteção de periferia — rodapé",
                "Rodapé de no mínimo 0,15 m: carga horizontal de 22 kgf/m (≈ 0,216 kN/m).", direcao="X",
                calc=lambda p, L: (0.022 * G, [], "q = 22 kgf/m × 9,80665 = 0,216 kN/m, horizontal")),
+    # ABS Guide for Ergonomic Notations (2021), Section 4 — acrescentadas em 14/dez ("mostre todos os casos")
+    CargaNorma("abs-ergo-passarela-distribuida", "ABS Ergonomic Notations", "Sec.4 2.2.2 i)",
+               "Passarela / rampa — carga distribuída mínima",
+               "Carga mínima de projeto de passarelas e rampas para a notação ERGO: 2,0 kN/m² uniforme na estrutura; "
+               "flecha do piso ≤ 1/200 do vão. Exigência maior de bandeira/autoridade portuária prevalece. Na viga: "
+               "× largura de influência.", parametros=[LARGURA], calc=_area(2.0)),
+    CargaNorma("abs-ergo-passarela-pontual", "ABS Ergonomic Notations", "Sec.4 2.2.2 ii)",
+               "Passarela / rampa — carga concentrada mínima",
+               "1,5 kN numa área de 200 mm × 200 mm, na posição mais desfavorável do piso.",
+               parametros=[POSICAO], calc=_pontual(1.5)),
+    CargaNorma("abs-ergo-passarela-guarda-corpo", "ABS Ergonomic Notations", "Sec.4 2.2.1",
+               "Passarela — guarda-corpo",
+               "O travessão superior do guarda-corpo resiste a no mínimo 90 kg em qualquer ponto e em qualquer "
+               "direção (escolha a direção ao aplicar).", direcao="X",
+               parametros=[POSICAO], calc=_pontual(90 * G / 1e3, "F")),
+    CargaNorma("abs-ergo-plataforma-distribuida", "ABS Ergonomic Notations", "Sec.4 6.2.2 i)",
+               "Plataforma de trabalho / patamar — carga distribuída mínima",
+               "2,0 kN/m² uniforme na estrutura de plataformas de trabalho e patamares; flecha do piso ≤ 1/200 do "
+               "vão e degrau entre piso carregado e vizinho ≤ 4 mm. Na viga: × largura de influência.",
+               parametros=[LARGURA], calc=_area(2.0)),
+    CargaNorma("abs-ergo-plataforma-pontual", "ABS Ergonomic Notations", "Sec.4 6.2.2 ii)",
+               "Plataforma de trabalho / patamar — carga concentrada mínima",
+               "1,5 kN numa área de 200 mm × 200 mm, na posição mais desfavorável do piso.",
+               parametros=[POSICAO], calc=_pontual(1.5)),
+    CargaNorma("abs-ergo-plataforma-guarda-corpo", "ABS Ergonomic Notations", "Sec.4 6.2.1",
+               "Plataforma de trabalho — guarda-corpo",
+               "Guarda-corpo resiste a no mínimo 90 kg em qualquer ponto e direção, aplicados no travessão superior.",
+               direcao="X", parametros=[POSICAO], calc=_pontual(90 * G / 1e3, "F")),
+    CargaNorma("abs-ergo-escada-vertical", "ABS Ergonomic Notations", "Sec.4 3.2 ii)",
+               "Escada vertical (marinheiro) — carga concentrada mínima",
+               "Pelo uso previsto, mas não menos que uma carga viva concentrada de 90 kg; o peso da escada e dos "
+               "acessórios entra junto no projeto dos montantes e fixações.",
+               parametros=[POSICAO], calc=_pontual(90 * G / 1e3)),
+    CargaNorma("abs-ergo-escada-corrimao", "ABS Ergonomic Notations", "Sec.4 3.2 i)",
+               "Escada — corrimão",
+               "O corrimão resiste a no mínimo 90 kg em qualquer ponto e em qualquer direção, no topo.",
+               direcao="X", parametros=[POSICAO], calc=_pontual(90 * G / 1e3, "F")),
+    # Petrobras N-0279 (projeto de escadas, plataformas de acesso, turcos e suportes)
+    CargaNorma("n0279-plataforma", "Petrobras N-0279", "3.1.2.2 a)", "Plataforma — sobrecarga da estrutura",
+               "Sobrecarga para o cálculo de estruturas de plataformas: 2,5 kN/m². Plataforma que recebe peças pesadas "
+               "temporariamente pede estudo próprio (3.1.2.3). Na viga: × largura de influência.",
+               parametros=[LARGURA], calc=_area(2.5)),
+    CargaNorma("n0279-piso", "Petrobras N-0279", "3.1.2.2 NOTA", "Plataforma — piso (dimensionamento do piso)",
+               "Para dimensionar o piso da plataforma (chapa/grade e o que o apoia diretamente) a norma manda adotar "
+               "5 kN/m², acima dos 2,5 kN/m² da estrutura.", parametros=[LARGURA], calc=_area(5.0)),
+    CargaNorma("n0279-escada", "Petrobras N-0279", "3.1.2.2 b)", "Escada e patamar — sobrecarga",
+               "Sobrecarga para o cálculo de escadas e patamares: 2,5 kN/m². Na longarina: × largura de influência.",
+               parametros=[LARGURA], calc=_area(2.5)),
+    CargaNorma("n0279-peso-piso", "Petrobras N-0279", "3.1.1.5", "Plataforma — peso da estrutura e do piso (permanente)",
+               "Carga permanente estimada da estrutura da plataforma e das chapas de piso: 1 kN/m² de área projetada "
+               "(salvo vigas mais robustas que as do Anexo A). Use num padrão DEAD.", parametros=[LARGURA],
+               calc=_area(1.0)),
+    CargaNorma("n0279-tubulacao", "Petrobras N-0279", "3.1.1.6 b)", "Suporte de tubulação — linhas até 12\"",
+               "Tubulações de diâmetro até 12\" entram como carga uniforme de no mínimo 0,5 kN/m² na região onde "
+               "passam; as maiores que 12\" entram uma a uma, como concentradas nos apoios (3.1.1.6 a).",
+               parametros=[LARGURA], calc=_area(0.5)),
+    # ASTM F1166 (engenharia humana em sistemas marítimos)
+    CargaNorma("f1166-escada", "ASTM F1166", "11.2.2", "Escada — carga concentrada móvel",
+               "Escadas construídas para cinco vezes a carga viva normal prevista e, no mínimo, uma carga concentrada "
+               "móvel de 544 kg (1000 lb). O texto da norma diz \"but less than\"; lido como \"não menos que\". "
+               "Aplique na posição mais desfavorável.", parametros=[POSICAO], calc=_pontual(544 * G / 1e3)),
 ]
 for _k in DNV_TAB1:
     CARGAS.append(CargaNorma(

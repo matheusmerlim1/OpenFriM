@@ -147,9 +147,9 @@ def galpao(v: dict):
                 for p0, p1 in (((a[0], y0, a[1]), (b[0], y1, b[1])), ((a[0], y1, a[1]), (b[0], y0, b[1]))):
                     definir_rotulas(m, _barra(m, p0, p1, sd), ROTULA_I, ROTULA_J)
     _apoio(m, [(x, k * e, 0) for k in range(n) for x in (0, B)], v["apoio"])
-    sc, q, _, _ = _sobrecarga(m, v, NORMAS_TELHADO)
-    if sc and q > 0:
-        cos = (B / 2) / np.hypot(B / 2, hc)                     # carga em projeção horizontal → por metro de viga
+    areas, _ = _sobrecarga(m, v, NORMAS_TELHADO)
+    cos = (B / 2) / np.hypot(B / 2, hc)                         # carga em projeção horizontal → por metro de viga
+    for sc, q in areas:
         for f in vigas:
             y = _meio(m, f)[1]
             trib = e / 2 if (abs(y) < 1e-6 or abs(y - (n - 1) * e) < 1e-6) else e

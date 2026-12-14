@@ -24,6 +24,16 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     ("nr18-travessao-superior", 2000, {}, 0.090 * 9.80665, []),
     ("dnv-c101-a", 5000, {"largura": 1.0}, 1.2 * 9.80665, []),
     ("dnv-c101-d", 5000, {"tipo_dnv": 1.0, "posicao": 0.5}, None, [(0.35 * 9.80665, 2500)]),
+    # acrescentadas em 14/dez ("mostre todos os casos"): ABS Ergo Sec.4, N-0279 3.1, F1166 11.2.2
+    ("abs-ergo-passarela-distribuida", 4000, {"largura": 0.5}, 1.0, []),           # 2.2.2 i) 2,0 kN/m²
+    ("abs-ergo-plataforma-pontual", 4000, {"posicao": 0.5}, None, [(1.5, 2000)]),  # 6.2.2 ii) 1,5 kN
+    ("abs-ergo-escada-vertical", 400, {"posicao": 0.5}, None, [(90 * 9.80665 / 1e3, 200)]),   # 3.2 ii) 90 kg
+    ("n0279-plataforma", 6000, {"largura": 2.0}, 5.0, []),                          # 3.1.2.2 a) 2,5 kN/m²
+    ("n0279-piso", 6000, {"largura": 1.0}, 5.0, []),                                # NOTA 5 kN/m²
+    ("n0279-escada", 3000, {"largura": 0.5}, 1.25, []),                             # 3.1.2.2 b) 2,5 kN/m²
+    ("n0279-peso-piso", 6000, {"largura": 2.0}, 2.0, []),                           # 3.1.1.5 1 kN/m²
+    ("n0279-tubulacao", 6000, {"largura": 3.0}, 1.5, []),                           # 3.1.1.6 b) 0,5 kN/m²
+    ("f1166-escada", 3000, {"posicao": 0.5}, None, [(544 * 9.80665 / 1e3, 1500)]),  # 11.2.2 544 kg
 ])
 def test_valores_das_cargas(cid, L, params, q, pts):
     qq, pp, memo = CN.calcular(CN.POR_ID[cid], L, params)
@@ -39,7 +49,8 @@ def test_toda_carga_tem_norma_item_e_explicacao():
     for c in CN.CARGAS:
         assert c.norma and c.item and len(c.explicacao) > 40 and c.direcao in ("Gravity", "X", "Y", "Z")
         CN.calcular(c, 3000.0)                                                       # parâmetros padrão bastam
-    assert set(CN.normas()) >= {"ABNT NBR 8800:2008", "Petrobras N-2891", "ISO 14122-2:2016", "DNV-OS-C101", "NR-18"}
+    assert set(CN.normas()) >= {"ABNT NBR 8800:2008", "Petrobras N-2891", "ISO 14122-2:2016", "DNV-OS-C101", "NR-18",
+                                "ABS Ergonomic Notations", "Petrobras N-0279", "ASTM F1166"}
 
 
 def test_pontual_fixa_so_para_forca_que_nao_depende_do_vao():

@@ -48,7 +48,12 @@ memória de cálculo em Word. O modelo volta para o SAP2000 com perfis, cargas e
 - Carga segundo a norma (painéis de carga distribuída e de força nos nós): escolhe a norma e a carga, com a
   explicação de qual carga é e a memória da conta na barra escolhida — NBR 8800 Anexo B (cobertura, laje em
   construção), Petrobras N-2891 (pontes de tubulação: vigas principal, intermediária, longitudinal e atrito),
-  ISO 14122-2/-3 (plataformas, escadas, degraus, guarda-corpo), DNV-OS-C101 Tab. 1 (conveses) e NR-18 (periferia).
+  ISO 14122-2/-3 (plataformas, escadas, degraus, guarda-corpo), DNV-OS-C101 Tab. 1 (conveses), NR-18 (periferia),
+  ABS Ergonomic Notations Sec. 2/3/6 (passarelas, plataformas, escada vertical, guarda-corpo), Petrobras N-0279
+  3.1.1–3.1.2 (plataformas, piso, escadas, peso de piso e tubulação) e ASTM F1166 11.2.2 (escadas).
+- Modelos prontos de acesso e cobertura (passarela, plataforma, escada, escada marinheiro, galpão): a sobrecarga lista
+  **todos os casos de todas as normas** (com norma e item) para marcar um ou vários; cada caso marcado vira um padrão
+  próprio (SC_… área, PC_… pontual) e uma combinação COMBk = DEAD + caso. "Manual" usa o q e o P digitados.
 - Esforços como diagrama do SAP2000 (P, V2, V3, T, M2, M3): faixa preenchida ao longo de cada barra, com largura
   proporcional ao valor e o momento do lado tracionado. Para voltar às barras coloridas, use o botão "Esforços: diagrama".
 - Valores e legenda independentes (botões "Valores" e "Legenda" na aba 5): mostrar só a legenda, só os números, ou
