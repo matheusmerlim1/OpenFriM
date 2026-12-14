@@ -6,6 +6,9 @@ from PySide6.QtWidgets import QMessageBox, QTableWidgetItem
 from nucleo.projeto import ANALISES
 
 
+COLUNAS_ESTACAO = ["Estação (mm)", "P (kN)", "V2 (kN)", "V3 (kN)", "T (kN·m)", "M2 (kN·m)", "M3 (kN·m)"]
+
+
 class MouseMixin:
     """Mouse e teclado na vista: cliques, arraste de rótulos, seleção e passo a passo. (parte de Janela)."""
 
@@ -237,22 +240,28 @@ class MouseMixin:
         if hasattr(self, "res_painel"):
             self.res_painel.selecionar_barra(frame)
         b = self.proj.sap.barras[frame]
-        L = float(np.linalg.norm(self.proj.sap.juntas[b["j"]] - self.proj.sap.juntas[b["i"]]))
-        txt = f"<b>Barra {frame}</b> — {b['secao']}, L = {L:.0f} mm, nós {b['i']}→{b['j']}"
+        from nucleo.unidades import coluna
+        g = self.grafico
+        uL = g.unidade("comprimento")
+        L = float(g.converter(np.linalg.norm(self.proj.sap.juntas[b["j"]] - self.proj.sap.juntas[b["i"]]), "comprimento"))
+        txt = f"<b>Barra {frame}</b> — {b['secao']}, L = {L:.6g} {uL}".replace(".", ",") + f", nós {b['i']}→{b['j']}"
         if frame in self.aisc:
             r = self.aisc[frame]
             cor = "#c62828" if r["razao"] > 1 else "#2e7d32"
             txt += (f"<br>{r.get('norma', 'AISC 360-16')} ({r['metodo']}): <b style='color:{cor}'>razão {r['razao']:.3f}</b> — "
-                    f"{r['eq']}, {r['combo']}, x = {r['estacao']:.0f} mm")
+                    f"{r['eq']}, {r['combo']}, x = "
+                    + f"{float(g.converter(r['estacao'], 'comprimento')):.6g} {uL}".replace(".", ","))
         rod = self.rodada()
         self.tb_est.setRowCount(0)
         if rod and rod.final.esforcos is not None:
             txt += f"<br>Esforços: {rod.combo} — {ANALISES[rod.analise]}"
             lin = self.proj.esforcos_barra(rod, frame, self.sl_passo.value())
             self.tb_est.setRowCount(len(lin))
+            cols = [coluna(c, g) for c in COLUNAS_ESTACAO]
+            self.tb_est.setHorizontalHeaderLabels([c for c, _ in cols])
             for i, r in enumerate(lin):
                 for j, k in enumerate(("Station", "P", "V2", "V3", "T", "M2", "M3")):
-                    self.tb_est.setItem(i, j, QTableWidgetItem(f"{r[k]:.0f}" if j == 0 else f"{r[k]:.3f}"))
+                    self.tb_est.setItem(i, j, QTableWidgetItem(f"{r[k] * cols[j][1]:.6g}".replace(".", ",")))
         self.lb_barra.setText(txt)
         self.bt_passo.setEnabled(frame in self.aisc)
         self.desenhar()

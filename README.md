@@ -89,6 +89,10 @@ memória de cálculo em Word. O modelo volta para o SAP2000 com perfis, cargas e
   estão no trecho trocam de perfil; barra repetida é removida).
 - Novo modelo: o perfil é escolhido na lista do catálogo (família + perfil) ou digitado.
 - Abrir aceita .$2k/.s2k/.sdb, .sldprt (peça soldada) e .igs/.iges (linhas). Não há botões de importar separados.
+- **Unidades dos resultados** (barra de status › "Unidades:", ou *Opções do gráfico*): sistemas prontos
+  (kN·m·mm·MPa, N·mm·MPa, kN·m, kN·cm, kgf·cm, tf·m, kip·in·ksi, kip·ft·ksi) ou personalizado por grandeza (força,
+  momento, tensão, deslocamento, comprimento). Converte o gráfico, o painel de resultados (nós/barras), a tabela de
+  estações da barra selecionada e as tabelas do relatório; a escolha fica salva na configuração.
 - **Apoio deslizante com atrito** (Fixação › "Deslizante com atrito μ"): Coulomb — o apoio fica preso enquanto a força
   horizontal cabe no atrito (|H| ≤ μ·N), desliza acima disso (a força de atrito μ·N age contra o movimento) e
   levanta se ficaria tracionado (só compressão). A análise itera o estado de cada apoio por fora do motor (solver

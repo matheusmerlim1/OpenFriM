@@ -68,7 +68,9 @@ class RelatorioMixin:
         a = self.cb_analise.currentData()
         rods = [r for (c, an), r in sorted(self.proj.rodadas.items()) if an == a] or list(self.proj.rodadas.values())
         lim = float(self._dados_relatorio().get("limite_flecha", 360.0) or 360.0)
-        return tabelas_sap.todas(self.proj, rods, getattr(self, "aisc", None), lim)
+        from nucleo.unidades import converter_tabela
+        return [converter_tabela(t, getattr(self, "grafico", None))          # nas unidades escolhidas (canto da janela)
+                for t in tabelas_sap.todas(self.proj, rods, getattr(self, "aisc", None), lim)]
 
     def mostrar_tabelas(self):
         """Botão Tabelas (Ctrl+T): como o Display › Show Tables do SAP2000."""

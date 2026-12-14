@@ -16,13 +16,26 @@ UNIDADES = {
     "desloc": {"mm": 1.0, "cm": 0.1, "m": 1e-3, "in": 1 / 25.4},
     "forca": {"N": 1e3, "kN": 1.0, "kgf": 1e3 / 9.80665, "tf": 1 / 9.80665, "lbf": 1e3 / 4.4482216152605,
               "kip": 1 / 4.4482216152605},
-    "momento": {"N·mm": 1e6, "N·m": 1e3, "kN·m": 1.0, "kgf·m": 1e3 / 9.80665, "tf·m": 1 / 9.80665,
+    "momento": {"N·mm": 1e6, "N·m": 1e3, "kN·m": 1.0, "kN·cm": 100.0, "kgf·cm": 1e5 / 9.80665,
+                "kgf·m": 1e3 / 9.80665, "tf·m": 1 / 9.80665,
                 "kip·ft": 1 / (4.4482216152605 * 0.3048), "kip·in": 1 / (4.4482216152605 * 0.0254)},
-    "tensao": {"MPa": 1.0, "kPa": 1e3, "kN/m²": 1e3, "kgf/cm²": 100 / 9.80665, "ksi": 1 / 6.894757293168,
-               "psi": 1e3 / 6.894757293168},
+    "tensao": {"MPa": 1.0, "kPa": 1e3, "kN/m²": 1e3, "kN/cm²": 0.1, "kgf/cm²": 100 / 9.80665, "tf/m²": 1e3 / 9.80665,
+               "ksi": 1 / 6.894757293168, "psi": 1e3 / 6.894757293168},
+    "comprimento": {"mm": 1.0, "cm": 0.1, "m": 1e-3, "in": 1 / 25.4, "ft": 1 / 304.8},
 }
 NOME_GRANDEZA = {"desloc": "Deslocamento", "forca": "Força (P, V2, V3)", "momento": "Momento (T, M2, M3)",
-                 "tensao": "Tensão"}
+                 "tensao": "Tensão", "comprimento": "Comprimento (L, estações, coordenadas)"}
+# sistemas prontos (caixa de unidades no canto inferior direito, como o SAP2000); o 1º é o padrão do programa
+SISTEMAS = {
+    "kN, kN·m, mm, MPa": dict(forca="kN", momento="kN·m", desloc="mm", comprimento="mm", tensao="MPa"),
+    "N, mm, MPa": dict(forca="N", momento="N·mm", desloc="mm", comprimento="mm", tensao="MPa"),
+    "kN, m": dict(forca="kN", momento="kN·m", desloc="m", comprimento="m", tensao="kN/m²"),
+    "kN, cm": dict(forca="kN", momento="kN·cm", desloc="cm", comprimento="cm", tensao="kN/cm²"),
+    "kgf, cm": dict(forca="kgf", momento="kgf·cm", desloc="cm", comprimento="cm", tensao="kgf/cm²"),
+    "tf, m": dict(forca="tf", momento="tf·m", desloc="cm", comprimento="m", tensao="tf/m²"),
+    "kip, in, ksi": dict(forca="kip", momento="kip·in", desloc="in", comprimento="in", tensao="ksi"),
+    "kip, ft, ksi": dict(forca="kip", momento="kip·ft", desloc="in", comprimento="ft", tensao="ksi"),
+}
 LEGENDA = {"Pequena": (0.06, 0.35), "Média": (0.08, 0.5), "Grande": (0.1, 0.7)}   # (largura, altura) da tela
 FONTES = ("Arial", "Courier", "Times")          # as do VTK (texto da vista 3D)
 MODOS_FAIXA = {"auto": "Automática", "definida": "Definida (de / até)", "limite": "% do limite (fy, flecha…)",
@@ -83,6 +96,7 @@ class OpcoesGrafico:
     un_forca: str = "kN"
     un_momento: str = "kN·m"
     un_tensao: str = "MPa"
+    un_comprimento: str = "mm"
     decimais: int = 2
     cientifico: bool = False
     auto: bool = True                 # faixa da legenda pelo mínimo e máximo do resultado
@@ -144,7 +158,15 @@ class OpcoesGrafico:
 
     def unidade(self, grandeza: str) -> str:
         return {"desloc": self.un_desloc, "forca": self.un_forca, "momento": self.un_momento,
-                "tensao": self.un_tensao}[grandeza]
+                "tensao": self.un_tensao, "comprimento": self.un_comprimento}[grandeza]
+
+    def sistema(self) -> str:
+        """Nome do sistema pronto com estas unidades ("" = personalizado)."""
+        return next((k for k, d in SISTEMAS.items() if all(self.unidade(g) == u for g, u in d.items())), "")
+
+    def com_sistema(self, nome: str) -> "OpcoesGrafico":
+        from dataclasses import replace as _r
+        return _r(self, **{f"un_{g}": u for g, u in SISTEMAS[nome].items()})
 
     def converter(self, valores, grandeza: str):
         return np.asarray(valores, float) * UNIDADES[grandeza][self.unidade(grandeza)]

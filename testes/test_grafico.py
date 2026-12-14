@@ -89,6 +89,7 @@ def test_vista_usa_unidade_decimais_e_faixa(j):
     (sb,) = _barra_de_cores(j)
     assert sb.GetLabelFormat() == "%.3f" and sb.GetLookupTable().GetRange() == pytest.approx((0.0, 5.0))
     assert sb.GetLookupTable().GetNumberOfTableValues() == 6
+    j.ac_diagrama.setChecked(False)              # mapa de cores (com o diagrama ligado o título é outro)
     j.cb_vista.setCurrentText("Esforço M3")
     j.opcoes_grafico(OpcoesGrafico(un_momento="N·m", decimais=1))
     lo, hi, tit = j._faixa_atual

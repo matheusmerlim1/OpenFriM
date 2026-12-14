@@ -108,9 +108,12 @@ class DialogoGrafico(QDialog):
         self._atualizar()
 
     def opcoes(self) -> OpcoesGrafico:
-        return OpcoesGrafico(un_desloc=self.cb_un["desloc"].currentText(), un_forca=self.cb_un["forca"].currentText(),
+        """As do diálogo sobre as originais (mantém estilos de cada resultado e flecha admissível — 14/dez: o OK
+        voltava tudo isso ao padrão)."""
+        return replace(self.opc, un_desloc=self.cb_un["desloc"].currentText(), un_forca=self.cb_un["forca"].currentText(),
                              un_momento=self.cb_un["momento"].currentText(),
-                             un_tensao=self.cb_un["tensao"].currentText(), decimais=self.sp_dec.value(),
+                             un_tensao=self.cb_un["tensao"].currentText(),
+                             un_comprimento=self.cb_un["comprimento"].currentText(), decimais=self.sp_dec.value(),
                              cientifico=self.cb_formato.currentIndex() == 1, auto=self.rb_auto.isChecked(),
                              vmin=self.sp_min.value(), vmax=self.sp_max.value(),
                              n_cores=int(self.cb_cores.currentData()), legenda=self.cb_leg.currentText(),

@@ -358,8 +358,8 @@ class RibbonMixin:
         self.lb_barra = QLabel("Clique numa barra na vista 3D.")
         self.lb_barra.setWordWrap(True)
         self.tb_est = QTableWidget(0, 7)
-        self.tb_est.setHorizontalHeaderLabels(["Estação (mm)", "P (kN)", "V2 (kN)", "V3 (kN)", "T (kN·m)",
-                                               "M2 (kN·m)", "M3 (kN·m)"])
+        from interface.janela.mouse import COLUNAS_ESTACAO
+        self.tb_est.setHorizontalHeaderLabels(COLUNAS_ESTACAO)
         self.tb_est.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         v.addWidget(self.lb_barra)
         self.bt_passo = QPushButton("Passo a passo da verificação (como o SAP)…")

@@ -332,7 +332,7 @@ class AnaliseMixin:
             return
         try:
             self.res_painel.atualizar(self.proj, rod, self.sl_passo.value(), getattr(self, "aisc", None),
-                                      f"<b>{rod.combo}</b> — {ANALISES[rod.analise]}")
+                                      f"<b>{rod.combo}</b> — {ANALISES[rod.analise]}", self.grafico)
         except Exception as e:                                   # painel auxiliar nunca derruba a vista
             self.res_painel.limpar(f"Não foi possível montar a tabela: {e}")
         if getattr(self, "barra_sel", None) is not None:
@@ -341,5 +341,7 @@ class AnaliseMixin:
     def _no_escolhido(self, j: int):
         if not self.proj or j not in self.proj.sap.juntas:
             return
-        x, y, z = self.proj.sap.juntas[j]
-        self.statusBar().showMessage(f"Nó {self.proj.sap.nome_junta(j)}: X = {x:.0f}, Y = {y:.0f}, Z = {z:.0f} mm", 8000)
+        x, y, z = self.grafico.converter(self.proj.sap.juntas[j], "comprimento")
+        un = self.grafico.unidade("comprimento")
+        self.statusBar().showMessage(f"Nó {self.proj.sap.nome_junta(j)}: X = {x:.6g}, Y = {y:.6g}, Z = {z:.6g} {un}"
+                                     .replace(".", ","), 8000)

@@ -131,6 +131,7 @@ class Janela(MenusMixin, BarraArquivoMixin, RibbonMixin, ArquivoMixin, AnaliseMi
         self._menus()
         self._barra_ferramentas()
         self._paineis()
+        self._caixa_unidades()                              # unidades dos resultados (canto inferior direito, SAP2000)
         self.canto = CantoConfirmacao(centro, self.esb)     # canto de confirmação (✓ ✗) sobre a vista (posição própria)
         from interface.barra_vista import BarraVista
         self.hud = BarraVista(self)                         # barra de vista heads-up (alto, no centro da vista)

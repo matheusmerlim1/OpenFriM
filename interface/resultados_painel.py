@@ -16,9 +16,9 @@ COL_BARRAS = ["Barra", "Perfil", "L (mm)", "Carga distribuída (kN)", "Carga pon
               "V3 (kN)", "T (kN·m)", "M2 (kN·m)", "M3 (kN·m)", "Razão"]
 
 
-def _vetor(v) -> str:
-    """Resultante (N) → 'X 1,20 / Z −3,40' em kN, só componentes não nulas."""
-    v = np.asarray(v, float) / 1e3
+def _vetor(v, fator: float = 1.0) -> str:
+    """Resultante (N) → 'X 1,20 / Z −3,40' em kN × fator (unidade escolhida), só componentes não nulas."""
+    v = np.asarray(v, float) / 1e3 * fator
     if not np.any(np.abs(v) > 1e-6):
         return ""
     return " / ".join(f"{e} {c:.2f}".replace(".", ",").replace("-", "−")
@@ -67,7 +67,8 @@ class _Tab(QTableWidget):
             for j, v in enumerate(ln):
                 it = QTableWidgetItem()
                 if isinstance(v, (int, float, np.floating)) and not isinstance(v, bool):
-                    it.setData(Qt.DisplayRole, v if isinstance(v, int) else round(float(v), 4))
+                    # 6 algarismos significativos: em m ou kip, 4 casas fixas apagariam deslocamentos pequenos
+                    it.setData(Qt.DisplayRole, v if isinstance(v, int) else float(f"{float(v):.6g}"))
                 else:
                     it.setText(str(v))
                 if destaque and destaque(i, j):
@@ -121,12 +122,16 @@ class PainelResultados(QWidget):
         self.t_nos.setRowCount(0)
         self.t_barras.setRowCount(0)
 
-    def atualizar(self, proj, rod, passo: int = -1, aisc: dict | None = None, titulo: str = ""):
-        """Preenche as duas tabelas com a rodada (None → limpa)."""
+    def atualizar(self, proj, rod, passo: int = -1, aisc: dict | None = None, titulo: str = "", opc=None):
+        """Preenche as duas tabelas com a rodada (None → limpa). opc: unidades escolhidas (OpcoesGrafico)."""
+        from nucleo.grafico import UNIDADES
+        from nucleo.unidades import converter_tabela, texto_unidades
         if proj is None or rod is None or rod.final.esforcos is None:
             self.limpar()
             return
-        self._ult = (proj, rod, passo, aisc, titulo)
+        opc = opc if opc is not None else (self._ult[5] if self._ult else None)
+        self._ult = (proj, rod, passo, aisc, titulo, opc)
+        ff = UNIDADES["forca"][opc.unidade("forca")] if opc is not None else 1.0
         m = proj.sap
         dist, pont, cnos, pp = cargas_combinacao(m, rod.combo)
         so = self.ck_carregadas.isChecked()
@@ -139,12 +144,14 @@ class PainelResultados(QWidget):
             if d is None:
                 continue
             r = rea.get(j)
-            carga = _vetor(cnos[j][:3]) if j in cnos else ""
+            carga = _vetor(cnos[j][:3], ff) if j in cnos else ""
             if so and r is None and not carga:
                 continue
             u = [d["U1"], d["U2"], d["U3"]]
             reac = [r[k] for k in ("F1", "F2", "F3", "M1", "M2", "M3")] if r else [""] * 6
             lin.append([j, *u, float(np.linalg.norm(u)), d["R1"], d["R2"], d["R3"], *reac, carga])
+        _, cols, lin = converter_tabela(("", COL_NOS, lin), opc)
+        self.t_nos.setHorizontalHeaderLabels(cols)
         self.t_nos.preencher(lin)
 
         env = {f: e for (f, _), e in envoltoria_barras(proj.esforcos(rod, passo)).items()}
@@ -152,7 +159,7 @@ class PainelResultados(QWidget):
         lin = []
         for f in sorted(m.barras):
             b = m.barras[f]
-            qd, qp = _vetor(dist.get(f, 0)), _vetor(pont.get(f, 0))
+            qd, qp = _vetor(dist.get(f, 0), ff), _vetor(pont.get(f, 0), ff)
             if so and not qd and not qp:
                 continue
             L = float(np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]]))
@@ -161,11 +168,14 @@ class PainelResultados(QWidget):
             lin.append([f, b["secao"], round(L), qd, qp, *[e.get(k, 0.0) for k in ("P", "V2", "V3", "T", "M2", "M3")],
                         raz])
         ir = COL_BARRAS.index("Razão")
+        _, cols, lin = converter_tabela(("", COL_BARRAS, lin), opc)
+        self.t_barras.setHorizontalHeaderLabels(cols)
         self.t_barras.preencher(lin, destaque=lambda i, j: j == ir and isinstance(lin[i][ir], float)
                                 and lin[i][ir] > 1)
         txt = titulo or f"<b>{rod.combo}</b>"
         txt += (f" — {self.t_barras.rowCount()} barra(s), {self.t_nos.rowCount()} nó(s). Esforços = máximo absoluto "
-                "ao longo da barra; cargas = resultante global da combinação (X/Y/Z, kN).")
+                f"ao longo da barra; cargas = resultante global da combinação (X/Y/Z). Unidades: "
+                f"{texto_unidades(opc) if opc is not None else 'kN, kN·m, mm'}.")
         if pp:
             txt += " Peso próprio incluído: " + ", ".join(pp) + "."
         self.lb.setText(txt)

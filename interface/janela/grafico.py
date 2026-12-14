@@ -32,12 +32,53 @@ class GraficoMixin:
         opc.validar()
         self.grafico = opc
         self.cfg.setValue("grafico/opcoes", opc.para_texto())
+        self._sincronizar_unidades()
+        self._atualizar_painel_resultados()                  # tabelas nas unidades novas
+        if getattr(self, "barra_sel", None) is not None and self.proj and self.barra_sel in self.proj.sap.barras:
+            self.selecionar(self.barra_sel)
         self.sp_escala.blockSignals(True)
         self.sp_escala.setValue(opc.escala)
         self.sp_escala.setEnabled(not opc.escala_auto)
         self.sp_escala.blockSignals(False)
         self.desenhar()
         return opc
+
+    # ---- unidades dos resultados: caixa no canto inferior direito (como a do SAP2000) ----------------------------
+    PERSONALIZADO = "Personalizado…"
+
+    def _caixa_unidades(self):
+        from PySide6.QtWidgets import QComboBox, QLabel
+        from nucleo.grafico import SISTEMAS
+        self.cb_unidades = QComboBox()
+        self.cb_unidades.addItems(list(SISTEMAS) + [self.PERSONALIZADO])
+        self.cb_unidades.setToolTip("Unidades dos resultados: vista (valores e legenda), tabelas de nós e barras, "
+                                    "barra selecionada e Tabelas de resultados. O modelo continua gravado em N e mm. "
+                                    "Personalizado…: cada grandeza no diálogo Opções do gráfico.")
+        lb = QLabel("Unidades:")
+        lb.setContentsMargins(10, 0, 0, 0)
+        self.statusBar().addPermanentWidget(lb)
+        self.statusBar().addPermanentWidget(self.cb_unidades)
+        self._sincronizar_unidades()
+        self.cb_unidades.activated.connect(lambda _: self.escolher_unidades(self.cb_unidades.currentText()))
+
+    def _sincronizar_unidades(self):
+        cb = getattr(self, "cb_unidades", None)
+        if cb is None:
+            return
+        cb.blockSignals(True)
+        cb.setCurrentText(self.grafico.sistema() or self.PERSONALIZADO)
+        cb.blockSignals(False)
+
+    def escolher_unidades(self, nome: str):
+        """Sistema pronto da caixa de unidades (ou o diálogo, em Personalizado…)."""
+        from nucleo.grafico import SISTEMAS
+        if nome in SISTEMAS:
+            r = self.opcoes_grafico(self.grafico.com_sistema(nome))
+            self.log(f"Unidades dos resultados: {nome}")
+            return r
+        r = self.opcoes_grafico()
+        self._sincronizar_unidades()
+        return r
 
     def vistas_resultado(self) -> list[str]:
         """Resultados com gráfico de cores (os da pasta Resultados da árvore)."""
