@@ -26,7 +26,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Instalador do OpenFriM")]
 [assembly: AssemblyProduct("OpenFriM")]
-[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
 
 static class Cfg
 {
@@ -441,7 +441,7 @@ class Janela : Form
         lic.SetBounds(22, 148, 556, 190);
         cbLic.Text = "Li e aceito a licença do OpenSees (ensino, pesquisa e uso interno)";
         cbLic.SetBounds(22, 344, 556, 26);
-        estado.SetBounds(22, 380, 556, 56);
+        estado.SetBounds(22, 390, 556, 46);
         barra.SetBounds(22, 440, 556, 16);
         bt.Text = atualizar ? "Atualizar" : "Instalar";
         bt.SetBounds(368, 472, 100, 32);
@@ -453,17 +453,38 @@ class Janela : Form
         {
             cbOps.Text = "O OpenSees 3.8.0 já está instalado";
             cbOps.Enabled = false;
-            cbLic.Checked = true;
-            cbLic.Enabled = false;
         }
-        EventHandler liga = delegate { cbLic.Visible = lic.Visible = cbOps.Checked; bt.Enabled = !cbOps.Checked || cbLic.Checked; };
+        else if (atualizar) cbOps.Checked = false;         // quem não quis o OpenSees não é perguntado a cada atualização
+        // o aceite é sempre do usuário: a caixa abre desmarcada e só libera com a licença rolada até o fim. Atualizar não
+        // instala o OpenSees de novo: nem mostra a licença
+        bool pedir = !(atualizar && File.Exists(Cfg.ExeOps));
+        cbLic.Checked = cbLic.Enabled = false;
+        var dica = new Label { Text = "Role a licença até o fim para poder aceitar.", ForeColor = SystemColors.GrayText };
+        dica.SetBounds(40, 368, 538, 20);
+        Controls.Add(dica);
+        var fim = new System.Windows.Forms.Timer { Interval = 150 };
+        fim.Tick += delegate
+        {
+            if (!lic.Visible || lic.GetCharIndexFromPosition(new Point(lic.ClientSize.Width - 4, lic.ClientSize.Height - 4)) < lic.Text.TrimEnd().Length - 1) return;
+            fim.Stop();
+            cbLic.Enabled = true;
+            dica.Visible = false;
+        };
+        fim.Start();
+        FormClosed += delegate { fim.Dispose(); };
+        EventHandler liga = delegate { 
+            bool mostra = pedir && cbOps.Checked;
+            cbLic.Visible = lic.Visible = mostra;
+            dica.Visible = mostra && !cbLic.Enabled;
+            bt.Enabled = !mostra || cbLic.Checked;
+        };
         cbOps.CheckedChanged += liga;
         cbLic.CheckedChanged += liga;
         liga(null, null);
         bt.Click += delegate { if (pronto) Abrir(); else Iniciar(); };
         btFechar.Click += delegate { Close(); };
         FormClosing += (o, e) => { if (instalando) e.Cancel = true; };
-        Shown += delegate { lic.Select(0, 0); (cbLic.Enabled ? (Control)cbLic : bt).Focus(); };
+        Shown += delegate { lic.Select(0, 0); (lic.Visible ? (Control)lic : bt).Focus(); };
         if (atualizar && bt.Enabled) Shown += delegate { Iniciar(); };
     }
 
