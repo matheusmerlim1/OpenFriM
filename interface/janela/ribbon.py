@@ -187,6 +187,8 @@ class RibbonMixin:
                           "Planta com o índice de utilização de cada barra (faixas de cor, apoios, pilares) — "
                           "PNG para a memória de cálculo")
         p.grande(self.ac_fig_u)
+        p.coluna([c("fadiga", "Fadiga…", self.fadiga, "Fadiga pela AISC 360 Apêndice 3: espectro de combinações e ciclos"),
+                  c("icamento", "Içamento…", self.icamento, "Modelo pendurado no gancho (API RP 2A / DNV-ST-N001) e verificação")])
         p.separador()
         p.coluna([c("filtro", "Filtro do resultado…", self.abrir_filtro,
                     "Colorir só acima/abaixo de um valor ou numa região (o resto fica cinza), como no SOLIDWORKS"),

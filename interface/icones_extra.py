@@ -1,7 +1,7 @@
 """Ícones adicionais (resultados, vistas, perfis…) desenhados com QPainter."""
 from __future__ import annotations
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QPolygonF
+from PySide6.QtGui import QColor, QPainterPath, QPolygonF
 from interface.esboco.constantes import COR_LINK
 
 
@@ -305,3 +305,25 @@ def _icone_extra(nome, p, pen, ponto, azul, cinza, laranja):
         p.setFont(f)
         pen(laranja)
         p.drawText(QRectF(14, 2, 18, 16), Qt.AlignCenter, "⊥")
+    elif nome == "fadiga":                                 # ciclos de tensão (senoide) + trinca vermelha
+        pen(azul, 2.0)
+        cam = QPainterPath(QPointF(2, 16))
+        for k in range(4):
+            x = 2 + 7 * k
+            y = 6 if k % 2 == 0 else 26                    # meio ciclo para cima, meio para baixo
+            cam.cubicTo(QPointF(x + 2, y), QPointF(x + 5, y), QPointF(x + 7, 16))
+        p.drawPath(cam)
+        pen(QColor("#c62828"), 2.0)
+        p.drawPolyline(QPolygonF([QPointF(20, 20), QPointF(23, 24), QPointF(21, 27), QPointF(25, 30)]))
+    elif nome == "icamento":                               # gancho, 2 lingas e a peça içada
+        pen(cinza, 2.0)
+        p.drawArc(QRectF(13, 1, 6, 6), 180 * 16, 270 * 16)
+        pen(azul, 1.6)
+        p.drawLine(QPointF(16, 7), QPointF(5, 19))
+        p.drawLine(QPointF(16, 7), QPointF(27, 19))
+        p.setBrush(QColor("#ffca28"))
+        pen(cinza, 1.4)
+        p.drawRect(QRectF(3, 19, 26, 9))
+        p.setBrush(Qt.NoBrush)
+        ponto(5, 19)
+        ponto(27, 19)

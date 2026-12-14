@@ -93,6 +93,28 @@ memória de cálculo em Word. O modelo volta para o SAP2000 com perfis, cargas e
   (kN·m·mm·MPa, N·mm·MPa, kN·m, kN·cm, kgf·cm, tf·m, kip·in·ksi, kip·ft·ksi) ou personalizado por grandeza (força,
   momento, tensão, deslocamento, comprimento). Converte o gráfico, o painel de resultados (nós/barras), a tabela de
   estações da barra selecionada e as tabelas do relatório; a escolha fica salva na configuração.
+- **Fadiga** (aba 5 Resultados › Fadiga…), pela **AISC 360-16/-22 Apêndice 3**:
+  - espectro em blocos: combinação A ↔ combinação B (ou carga que entra e sai), com o nº de ciclos de cada bloco;
+  - categoria de detalhe padrão (A a E′, Tabela A-3.1, com exemplos), com outra categoria por barra se precisar;
+  - em cada estação, faixa de tensão nos cantos da seção (P/A ± M3/S33 ± M2/S22; no tubo, 16 pontos do contorno);
+  - vários blocos viram uma faixa equivalente (média cúbica, regra de Miner);
+  - U = Δσ/F_SR, com F_SR = 6 900·(Cf/N)^0,333 ≥ F_TH (eq. A-3-1M);
+  - também saem a vida em ciclos e o pico de tensão (≤ 0,66·Fy);
+  - avisa quando o nº de ciclos é menor que 20 000 (a verificação não é obrigatória, 3.1);
+  - o resultado vai para as Tabelas (Ctrl+T) e o relatório, e o espectro fica gravado no `.$2k`.
+- **Içamento** (aba 5 Resultados › Içamento…): gera uma **cópia** do modelo pendurada no gancho; o original não muda.
+  - O peso e o CG saem dos padrões escolhidos (estrutura apoiada nos olhais).
+  - O gancho fica na vertical do CG; a altura padrão deixa a linga mais aberta a 60°.
+  - Cada olhal recebe uma linga sem momento e sem peso.
+  - Duas translações dos olhais travam os giros de corpo rígido; o resíduo nelas é conferido (≈ 0).
+  - As combinações ICAM_ESTATICO, ICAM_GERAL e ICAM_OLHAL levam os fatores escolhidos:
+    - API RP 2A-WSD 5.4.2.3: 2,0 / 1,35 em mar aberto, 1,5 / 1,15 em local abrigado;
+    - DNV-ST-N001 Sec. 16: DAF da Tab. 16-1 × SKL × γc da Tab. 16-5 (1,30 olhal, 1,15 barras do olhal, 1,00 demais);
+    - ou fatores manuais.
+  - No modelo de içamento, o mesmo botão verifica:
+    - as barras ligadas aos olhais pela ICAM_OLHAL e as demais pela ICAM_GERAL, na norma do modelo (vista colorida);
+    - lingas: ângulo e força estática;
+    - olhais: carga de projeto e força lateral de 5 % (API 5.4.2.1).
 - **Apoio deslizante com atrito** (Fixação › "Deslizante com atrito μ"): Coulomb — o apoio fica preso enquanto a força
   horizontal cabe no atrito (|H| ≤ μ·N), desliza acima disso (a força de atrito μ·N age contra o movimento) e
   levanta se ficaria tracionado (só compressão). A análise itera o estado de cada apoio por fora do motor (solver

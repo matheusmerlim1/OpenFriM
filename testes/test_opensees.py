@@ -28,6 +28,15 @@ def test_1a_ordem_igual_ao_solver(tmp_path):
     assert np.allclose(r.esforcos, s.esforcos, rtol=1e-6, atol=1e-6)     # mesma convenção de sinais do MASTAN2
 
 
+def test_pasta_com_acento(tmp_path):
+    """14/dez: o Tcl não abria "… - içamento - opensees/…" (caminho absoluto com acento no script)."""
+    pasta = tmp_path / "Cálculos - içamento" / "trabalho"
+    r = O.rodar(_balanco(), "1a", pasta, "ICAM_GERAL")[-1]
+    assert np.allclose(r.desloc, resolver_1a_ordem(_balanco()).desloc, rtol=1e-6, atol=1e-9)
+    r = O.rodar(_balanco(carga=(-1000.0, 0, 0, 0, 0, 0)), "flamb", pasta, "ICAM_GERAL")[-1]
+    assert r.modos
+
+
 def test_flambagem_euler_balanco(tmp_path):
     L = 4000.0
     mod = _balanco(carga=(-1000.0, 0, 0, 0, 0, 0), L=L)

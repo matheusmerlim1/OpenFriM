@@ -55,6 +55,7 @@ class AnaliseMixin:
         self.arvore.carregar(self.proj.sap)
         self._arvore_resultados()
         self.aisc = {}
+        self.fadiga_res = self.icamento_res = None          # resultados velhos
         self._atualizar_painel_resultados()
         self.modificado = True
         self._lista_combos()

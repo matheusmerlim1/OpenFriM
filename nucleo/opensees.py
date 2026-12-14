@@ -268,7 +268,8 @@ def rodar(mod: Modelo, analise: str, pasta: Path, nome: str = "modelo", secoes_s
                         "inel2": (0.01, 1000, 10.0)}[analise]
     saida = pasta / f"{nome} - {analise}.out"
     script = pasta / f"{nome} - {analise}.tcl"
-    script.write_text(tcl(mod, analise, saida, secoes_sap, passos, transf), encoding="utf-8")
+    # saída pelo nome relativo (o OpenSees roda na pasta): o Tcl não abre caminho com acento ("içamento", "Usuários")
+    script.write_text(tcl(mod, analise, Path(saida.name), secoes_sap, passos, transf), encoding="utf-8")
     p = subprocess.run([str(OPENSEES), script.name], cwd=pasta, capture_output=True, text=True, timeout=timeout)
     (pasta / f"{nome} - {analise}.log").write_text(p.stdout + p.stderr, encoding="utf-8", errors="replace")
     if not saida.exists() or not _tem_passo(saida):

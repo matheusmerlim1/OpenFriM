@@ -47,12 +47,13 @@ from interface.janela.perfis import PerfisMixin
 from interface.janela.selecao import SelecaoMixin
 from interface.janela.figuras import FigurasMixin
 from interface.janela.relatorio import RelatorioMixin
+from interface.janela.fadiga_icamento import FadigaIcamentoMixin
 pv.global_theme.allow_empty_mesh = True          # modelo só de cascas: malha de barras vazia
 
 
 class Janela(MenusMixin, BarraArquivoMixin, RibbonMixin, ArquivoMixin, AnaliseMixin, VistaMixin, SimbolosMixin, DesenhoMixin,
              CascasMixin, LegendaMixin, GraficoMixin, LayoutMixin, MouseMixin, CargasMixin, PerfisMixin, SelecaoMixin,
-             FigurasMixin, RelatorioMixin, QMainWindow):
+             FigurasMixin, RelatorioMixin, FadigaIcamentoMixin, QMainWindow):
     """Janela principal. Cada assunto está num mixin de interface/janela/ (menus, arquivo, análise, desenho…);
     aqui ficam só a montagem (__init__) e os eventos de mostrar/fechar."""
 
