@@ -2,7 +2,9 @@
 
 O OpenFriM só escreve os arquivos de entrada (malha .mail no formato ASTER, comandos .comm e o .export), chama o
 `run_aster` e lê as tabelas que o .comm manda imprimir. Nada do Code_Aster vai junto com o programa.
-Análises: "1a" MECA_STATIQUE; "2a" STAT_NON_LINE GROT_GDEP (10 incrementos); "flamb" CALC_MODES MODE_FLAMB (a rigidez
+Análises: "1a" MECA_STATIQUE; "2a" P-Δ como o solver interno ((KE + KG(N))·d = F iterado no .comm;
+os esforços ganham KG·d em aster_leitura) — o STAT_NON_LINE GROT_GDEP divergia além da carga crítica e dava 11 %
+na passarela (grandes deslocamentos); "flamb" CALC_MODES MODE_FLAMB (a rigidez
 geométrica inclui os momentos → flambagem lateral com torção). Elemento POU_D_T se há área de cisalhamento, senão POU_D_E.
 
 Eixos locais: ORIENTATION VECT_Y = o y' do solver interno → IY/IZ e os esforços saem nos mesmos eixos. Os esforços do
@@ -20,15 +22,13 @@ from pathlib import Path
 
 import numpy as np
 
+from .aster_leitura import DDL, _ligacoes, ler_tabela, nos_malha, resultados
 from .modelo import Modelo, Resultados
 from .motor_pynite import plano_xy
-from .solver import _fef_uniforme, eixos_locais
+from .solver import eixos_locais
 
 ANALISES = ("1a", "2a", "flamb")
-TIPO = {"1a": "1a-elastica", "2a": "2a-elastica", "flamb": "flambagem-elastica"}
-DDL = ("DX", "DY", "DZ", "DRX", "DRY", "DRZ")
 FORCA = ("FX", "FY", "FZ", "MX", "MY", "MZ")
-ESF = ("N", "VY", "VZ", "MT", "MFY", "MFZ")
 # NPREC=-1: sem o critério de pivô quase nulo do MUMPS, que barrava pórticos mal condicionados (piperack com
 # rótulas; o solver interno resolve). Mecanismo de verdade continua parando: o MUMPS confere o resíduo (RESI_RELA).
 SOLVEUR = "SOLVEUR=_F(METHODE='MUMPS', NPREC=-1)"
@@ -78,19 +78,6 @@ def _f(v: float) -> str:
     return repr(float(v))
 
 
-def _ligacoes(mod: Modelo):
-    """[(barra, ponta 'i'/'j', nó original, nó novo, kz liberado, ky liberado)] — nós novos numerados após os da malha."""
-    novo = len(mod.nos)
-    out = []
-    for b in mod.barras:
-        for ponta, lig, no in (("i", b.lig_i, b.ni), ("j", b.lig_j, b.nj)):
-            rz, ry = lig.kz == 0, lig.ky == 0
-            if rz or ry:
-                novo += 1
-                out.append((b, ponta, no, novo, rz, ry))
-    return out
-
-
 def malha(mod: Modelo) -> str:
     """Arquivo .mail (formato ASTER): nós N<id>, elementos E<id>, grupo G<id> por barra, TOUS (nós)."""
     ligs = _ligacoes(mod)
@@ -117,12 +104,6 @@ def _elemento(mod: Modelo) -> str:
     """POU_D_T (Timoshenko) quando alguma seção tem área de cisalhamento — o solver interno conta a deformação por
     cortante; sem ela, POU_D_E (Euler-Bernoulli)."""
     return "POU_D_T" if any(np.isfinite(s.Ayy) or np.isfinite(s.Azz) for s in mod.secoes) else "POU_D_E"
-
-
-def nos_malha(mod: Modelo) -> dict[int, tuple[int, int]]:
-    """{barra: (nó i, nó j) na malha do Code_Aster} — com rótula a ponta usa o nó duplicado."""
-    troca = {(b.id, p): n for b, p, _, n, _, _ in _ligacoes(mod)}
-    return {b.id: (troca.get((b.id, "i"), b.ni), troca.get((b.id, "j"), b.nj)) for b in mod.barras}
 
 
 def _tupla(vals) -> str:
@@ -162,7 +143,7 @@ def comandos(mod: Modelo, analise: str) -> str:
             raise ValueError(f"a exportação para o Code_Aster ainda não leva {txt} — use o solver interno ou o OpenSees")
     plano = plano_xy(mod) and analise != "flamb"      # flambagem em todos os GDL, como o solver interno (eixo fraco)
     ligadas = {n for b in mod.barras for n in (b.ni, b.nj)}
-    gd = analise == "2a"
+    pdelta = analise == "2a"
     c = ["DEBUT(LANG='FR')", "MA = LIRE_MAILLAGE(FORMAT='ASTER', UNITE=20)",
          "MO = AFFE_MODELE(MAILLAGE=MA, AFFE=_F(TOUT='OUI', PHENOMENE='MECANIQUE', "
          f"MODELISATION='{_elemento(mod)}'))"]
@@ -215,21 +196,30 @@ def comandos(mod: Modelo, analise: str) -> str:
     if fn or fp:
         c.append("CARGA = AFFE_CHAR_MECA(MODELE=MO" + (",\n  FORCE_NODALE=(" + "\n    ".join(fn) + ")" if fn else "")
                  + (",\n  FORCE_POUTRE=(" + "\n    ".join(fp) + ")" if fp else "") + ")")
-        exc = "EXCIT=(_F(CHARGE=BLOQ), _F(CHARGE=CARGA, FONC_MULT=RAMPA))" if gd else \
-              "EXCIT=(_F(CHARGE=BLOQ), _F(CHARGE=CARGA))"
-    else:
-        exc = "EXCIT=(_F(CHARGE=BLOQ),)"
+    cargas = "(BLOQ, CARGA)" if fn or fp else "(BLOQ,)"
+    exc = "EXCIT=(" + "".join(f"_F(CHARGE={x})," for x in cargas.strip("(,)").split(", ")) + ")"
     base = "MODELE=MO, CHAM_MATER=CM, CARA_ELEM=CE"
-    if gd:
-        c += ["RAMPA = DEFI_FONCTION(NOM_PARA='INST', VALE=(0.0, 0.0, 1.0, 1.0))",
-              "LINST = DEFI_LIST_REEL(DEBUT=0.0, INTERVALLE=_F(JUSQU_A=1.0, NOMBRE=10))",
-              f"RES = STAT_NON_LINE({base}, {exc}, COMPORTEMENT=_F(RELATION='ELAS', DEFORMATION='GROT_GDEP'),"
-              " INCREMENT=_F(LIST_INST=LINST), NEWTON=_F(REAC_ITER=1), CONVERGENCE=_F(ITER_GLOB_MAXI=30),"
-              f" {SOLVEUR})"]
-        sel, campo = "INST=1.0", "SIEF_ELNO"
-    else:
-        c.append(f"RES = MECA_STATIQUE({base}, {exc}, {SOLVEUR})")
-        sel, campo = "NUME_ORDRE=1", "EFGE_ELNO"       # EFGE_ELNO: esforços da barra com a carga distribuída
+    c.append(f"RES = MECA_STATIQUE({base}, {exc}, {SOLVEUR})")
+    if pdelta:  # 2ª ordem P-Δ como o solver interno: (KE + KG(N)) d = F, N da iteração anterior, até d parar de mudar
+        c += [f"RIGEL = CALC_MATR_ELEM(OPTION='RIGI_MECA', {base}, CHARGE=BLOQ)", "NU = NUME_DDL(MATR_RIGI=RIGEL)",
+              "KE = ASSE_MATRICE(MATR_ELEM=RIGEL, NUME_DDL=NU)",
+              f"FV = ASSE_VECTEUR(VECT_ELEM=CALC_VECT_ELEM(OPTION='CHAR_MECA', CHARGE={cargas}, CARA_ELEM=CE,"
+              " CHAM_MATER=CM), NUME_DDL=NU)", "U0 = None", "for _k in range(50):",
+              "    SIG = CREA_CHAMP(TYPE_CHAM='ELGA_SIEF_R', OPERATION='EXTR', RESULTAT=RES, NOM_CHAM='SIEF_ELGA', NUME_ORDRE=1)",
+              # só o N: a KG dos momentos (flambagem lateral com torção) não entra no P-Δ do interno/SAP2000
+              "    SIGN = CREA_CHAMP(TYPE_CHAM='ELGA_SIEF_R', OPERATION='ASSE', MODELE=MO, PROL_ZERO='OUI',"
+              " ASSE=_F(TOUT='OUI', CHAM_GD=SIG, NOM_CMP=('N',)))",
+              "    KG = ASSE_MATRICE(MATR_ELEM=CALC_MATR_ELEM(OPTION='RIGI_GEOM', MODELE=MO, CARA_ELEM=CE, SIEF_ELGA=SIGN),"
+              " NUME_DDL=NU)",
+              "    KT = COMB_MATR_ASSE(COMB_R=(_F(MATR_ASSE=KE, COEF_R=1.0), _F(MATR_ASSE=KG, COEF_R=1.0)))",
+              "    KT = FACTORISER(reuse=KT, MATR_ASSE=KT, METHODE='MUMPS', NPREC=-1)",
+              "    U = RESOUDRE(MATR=KT, CHAM_NO=FV)",
+              f"    RES = CREA_RESU(OPERATION='AFFE', TYPE_RESU='EVOL_ELAS', NOM_CHAM='DEPL', {exc},"
+              " AFFE=_F(CHAM_GD=U, INST=0.0, MODELE=MO, CHAM_MATER=CM, CARA_ELEM=CE))",
+              "    RES = CALC_CHAMP(reuse=RES, RESULTAT=RES, CONTRAINTE=('SIEF_ELGA',))",
+              "    if U0 is not None and (U - U0).norm('NORM_INFINITY') <= 1e-8 * U.norm('NORM_INFINITY'):",
+              "        break", "    U0 = U.copy()", "else:", "    print('OPENFRIM_PDELTA_' + 'NAO_CONVERGIU')"]   # em 2 pedaços: o .mess repete o .comm
+    sel, campo = "NUME_ORDRE=1", "EFGE_ELNO"           # EFGE_ELNO: esforços da barra com a carga distribuída
     c += ["RES = CALC_CHAMP(reuse=RES, RESULTAT=RES, " + sel + ", CONTRAINTE=('" + campo + "',), FORCE=('REAC_NODA',))",
           f"TD = POST_RELEVE_T(ACTION=_F(INTITULE='DESL', OPERATION='EXTRACTION', RESULTAT=RES, {sel}, NOM_CHAM='DEPL',"
           " NOM_CMP=('DX', 'DY', 'DZ', 'DRX', 'DRY', 'DRZ'), GROUP_NO='TOUS'))",
@@ -274,92 +264,6 @@ def export(pasta: Path, analise: str) -> str:
     return "\n".join(lin) + "\n"
 
 
-# ---------------------------------------------------------------- leitura das tabelas
-def ler_tabela(texto: str) -> list[dict]:
-    """IMPR_TABLE FORMAT='TABLEAU': linhas '#' = título; 1ª linha útil = nomes das colunas; '-' = vazio."""
-    linhas = [ln for ln in texto.splitlines() if ln.strip() and not ln.lstrip().startswith("#")]
-    if not linhas:
-        return []
-    cab = linhas[0].split()
-    out = []
-    for ln in linhas[1:]:
-        v = ln.split()
-        if len(v) != len(cab) or v == cab:
-            continue
-        out.append({k: _valor(x) for k, x in zip(cab, v)})
-    return out
-
-
-def _valor(x: str):
-    if x == "-":
-        return None
-    try:
-        return float(x.replace("D", "E"))
-    except ValueError:
-        return x
-
-
-def _no(v) -> int:
-    """'N12' (nome da malha) ou 12 (número, versões que não guardam nomes) → nº do nó."""
-    return int(str(v).lstrip("Nn").split(".")[0])
-
-
-def resultados(mod: Modelo, analise: str, txt: dict[str, str]) -> Resultados:
-    n = len(mod.nos)
-    d, R = np.zeros((n, 6)), np.zeros((n, 6))
-    for lin in ler_tabela(txt["desl"]):
-        i = _no(lin["NOEUD"])
-        if i <= n:
-            d[i - 1] = [lin.get(k) or 0.0 for k in DDL]
-    origem = {novo: o for _, _, o, novo, _, _ in _ligacoes(mod)}
-    for lin in ler_tabela(txt["reac"]):
-        i = _no(lin["NOEUD"])
-        i = origem.get(i, i)                   # apoio com barra rotulada: parte da reação fica no nó duplicado
-        if i <= n and any(mod.nos[i - 1].restricao):
-            R[i - 1] += [lin.get(k) or 0.0 for k in DDL]
-    esf = np.zeros((len(mod.barras), 12))
-    idx = {b.id: e for e, b in enumerate(mod.barras)}
-    pontas = nos_malha(mod)
-    for lin in ler_tabela(txt["esf"]):
-        e = idx.get(_no(str(lin["MAILLE"]).lstrip("Ee")))
-        if e is None:
-            continue
-        ponta = 0 if _no(lin["NOEUD"]) == pontas[mod.barras[e].id][0] else 1
-        sinal = -1.0 if ponta == 0 else 1.0
-        esf[e, 6 * ponta:6 * ponta + 6] = [sinal * (lin.get(k) or 0.0) for k in ESF]
-    if analise == "2a":       # no STAT_NON_LINE os esforços saem só dos deslocamentos nodais: soma a carga no vão
-        for e, b in enumerate(mod.barras):          # (k·d + f do solver interno; rótula = nó duplicado, f sem condensar)
-            if any(b.carga_unif):
-                esf[e] += _fef_uniforme(*b.carga_unif, mod.comprimento(b))
-    r = Resultados(tipo=TIPO[analise], fator_carga=1.0, desloc=d, reacoes=R, esforcos=esf)
-    if analise == "flamb":
-        r.modos = _modos(mod, txt)
-        if not r.modos:
-            raise RuntimeError("Code_Aster: nenhum modo de flambagem com fator positivo")
-        r.fator_carga = r.modos[0][0]
-    return r
-
-
-def _modos(mod: Modelo, txt: dict) -> list[tuple[float, np.ndarray]]:
-    """CHAR_CRIT do Code_Aster (MODE_FLAMB) já é o fator de carga crítica: positivo = a carga como está aplicada
-    (negativo = carga invertida; fica de fora). Conferido com o solver interno em 14/dez (11,57 × 11,63)."""
-    crit = [lin["CHAR_CRIT"] for lin in ler_tabela(txt["crit"]) if isinstance(lin.get("CHAR_CRIT"), float)]
-    formas: dict[int, np.ndarray] = {}
-    n = len(mod.nos)
-    for lin in ler_tabela(txt["modos"]):
-        k = int(lin["NUME_ORDRE"])
-        i = _no(lin["NOEUD"])
-        if i <= n:
-            formas.setdefault(k, np.zeros((n, 6)))[i - 1] = [lin.get(c) or 0.0 for c in DDL]
-    modos = []
-    for k, cc in enumerate(crit, 1):
-        lam = cc
-        if lam > 0 and k in formas:
-            f = formas[k]
-            modos.append((float(lam), f / (np.abs(f[:, :3]).max() or 1.0)))
-    return sorted(modos, key=lambda m: m[0])
-
-
 def _erro(log: str) -> str:
     """O quadro <EXCEPTION>/<F> do .mess (o fim do log é só o rodapé do run_aster)."""
     linhas, ini = log.splitlines(), ("rigidez singular ou mal condicionada (mecanismo?) — confira vínculos e "
@@ -393,6 +297,8 @@ def rodar(mod: Modelo, analise: str, pasta: Path | None = None, timeout: float =
         txt = {k: (trab / f"{k}.txt").read_text(encoding="utf-8", errors="replace")
                for k in UNIDADES if (trab / f"{k}.txt").exists()}
         faltam = [k for k in UNIDADES if (analise == "flamb" or k not in ("crit", "modos")) and k not in txt]
+        if "OPENFRIM_PDELTA_NAO_CONVERGIU" in log:
+            raise RuntimeError("Code_Aster: a 2ª ordem (P-Δ) não convergiu em 50 iterações")
         if faltam or not ler_tabela(txt["desl"]):
             raise RuntimeError(f"Code_Aster não gravou resultados:\n{_erro(log)}")
         return [resultados(mod, analise, txt)], log

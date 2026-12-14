@@ -84,8 +84,11 @@ Sem o OpenSees, um solver interno faz 1ª e 2ª ordem elástica e flambagem (con
 ### Motores de análise
 O motor é escolhido no diálogo **Rodar** (F5) e na barra de ferramentas; a lista mostra só os motores instalados
 nesta máquina. Na página de download o usuário marca quais motores quer (OpenSees, PyNite, Code_Aster, qualquer
-combinação): a escolha vai no nome do instalador baixado (`OpenFriM-Instalador+opensees+pynite+codeaster.exe`) e o
-instalador já vem com ela marcada. Falha ao baixar um motor não desfaz a instalação do OpenFriM (a mensagem final avisa).
+combinação): o botão baixa o instalador e os pacotes marcados (das fontes oficiais) e a escolha vai no nome do
+instalador (`OpenFriM-Instalador+opensees+pynite+codeaster.exe`), que já abre com ela marcada. O instalador usa os
+pacotes que achar na pasta dele (também com o " (1)" do navegador) se o SHA-256 conferir; senão baixa. O que já está
+instalado é pulado: os motores e o próprio OpenFriM quando o pacote é o mesmo (SHA-256 guardado na instalação). Falha ao
+baixar um motor não desfaz a instalação do OpenFriM (a mensagem final avisa).
 
 | Motor | Análises | Instalação | Licença |
 |---|---|---|---|
@@ -100,11 +103,14 @@ instalador já vem com ela marcada. Falha ao baixar um motor não desfaz a insta
 - **Code_Aster**: o OpenFriM gera a malha (`.mail`), os comandos (`.comm`: POU_D_T com área de cisalhamento ou
   POU_D_E; MECA_STATIQUE, STAT_NON_LINE GROT_GDEP, CALC_MODES MODE_FLAMB) e o `.export`; roda numa pasta temporária
   sem espaço no caminho e lê as tabelas impressas. Os arquivos ficam em `trabalho/<combinação> - <análise> - aster/`.
-  Rótula = nó duplicado + LIAISON_DDL. Conferido com os modelos prontos (14/dez, Code_Aster 17.4): 1ª ordem igual ao
-  solver interno (diferença ≤ 4e-6); 2ª ordem a 0,1–1 % na maioria (grandes deslocamentos × P-Δ; passarela 11 % no
-  deslocamento; o piperack não converge). Na flambagem a rigidez geométrica do Code_Aster inclui os momentos fletores
-  (flambagem lateral com torção, sem empenamento), então o fator pode sair bem menor que o do solver interno, que usa
-  só o esforço normal (treliça 2,58 × 2,58; plataforma 2,34 × 42,8); com rigidez singular (galpão) ele recusa.
+  Rótula = nó duplicado + LIAISON_DDL. A 2ª ordem é P-Δ, como no solver interno e no SAP2000: o `.comm` itera
+  (KE + KG(N))·d = F com o N da iteração anterior até d parar de mudar, e os esforços e reações ganham a parcela
+  KG·d (o Code_Aster calcula só KE·d + carga). Conferido com os modelos prontos (14/dez, Code_Aster 17.4): 1ª e 2ª
+  ordem iguais ao solver interno (diferença ≤ 1,3e-4); o piperack, que passa da carga crítica (λ = 0,35), fica a
+  0,9 % (lá a amplificação é de 5×, e qualquer diferença pequena da rigidez geométrica cresce junto). Na flambagem a
+  rigidez geométrica do Code_Aster inclui os momentos fletores (flambagem lateral com torção, sem empenamento), então
+  o fator pode sair bem menor que o do solver interno, que usa só o esforço normal (treliça 2,58 × 2,58; plataforma
+  2,34 × 42,8); com rigidez singular (galpão) ele recusa.
 
 ## Baixar ou usar no navegador
 - **Windows:** [OpenFriM-Instalador.exe](https://matheusmerlim1.github.io/OpenFriM/OpenFriM-Instalador.exe). Instala o
@@ -221,7 +227,7 @@ nucleo/                    sem interface gráfica
   normas/                  AISC 360-16, ASD 89, NBR 8800, DNV, combinações
   memoria_calculo/, passo/ memória de cálculo (.docx) e passo a passo da verificação
   prontos/                 modelos prontos (pórtico, escada, plataforma, pipe rack…)
-  opensees.py, solver.py   motores de análise (+ motor_pynite.py, motor_code_aster.py)
+  opensees.py, solver.py   motores de análise (+ motor_pynite.py, motor_code_aster.py + aster_leitura.py)
 interface/                 PySide6 + PyVista
   app.py                   Janela = composição dos mixins de interface/janela/
   janela/                  menus, ribbon, arquivo, análise, vista, desenho, legenda, mouse, cargas, figuras, relatório…

@@ -233,3 +233,32 @@ def test_code_aster_real_extraido_e_preparado_em_pasta_com_espaco(caso):
     r = caso.rodar("/desinstalar", "/comcodeaster", exe=caso.copia)
     assert r == (0, ""), r[1][:3000]
     assert not raiz.exists()
+
+
+def test_pacotes_que_a_pagina_baixou_junto_sao_usados_sem_baixar_de_novo(caso):
+    """Pedido (14/dez): a página baixa os pacotes junto; o instalador acha na pasta dele (com o " (1)" do navegador) e
+    só usa o que confere com o SHA-256 publicado — um arquivo estragado com o mesmo nome é ignorado."""
+    _publicar_motores(caso)
+    for nome in ("pynite.whl", "prettytable.whl"):
+        (caso.base / nome).write_bytes((caso.web / nome).read_bytes())
+        (caso.web / nome).unlink()                                       # o servidor não tem mais: só a cópia local
+    (caso.base / "app (1).zip").write_bytes((caso.web / "app.zip").read_bytes())
+    (caso.web / "app.zip").unlink()
+    (caso.base / "app.zip").write_bytes(b"baixado pela metade")          # mais novo, mas não confere
+    (caso.base / "app-outro.zip").write_bytes(b"x")                      # outro arquivo: nem é olhado
+    assert caso.rodar("/compynite") == (0, "")
+    assert (caso.padrao / "OpenFriM.exe").read_text() == "programa 1"
+    assert (caso.local / "Programs" / "PyNite" / "Pynite" / "FEModel3D.py").exists()
+
+
+def test_mesmo_pacote_ja_instalado_nao_e_baixado_nem_instalado_de_novo(caso):
+    assert caso.rodar() == (0, "")
+    exe = caso.padrao / "OpenFriM.exe"
+    exe.write_text("instalado")                                          # marca: se reinstalar, volta a "programa 1"
+    (caso.web / "app.zip").rename(caso.web / "guardado.zip")             # sem o pacote no servidor: nem tenta baixar
+    assert caso.rodar() == (0, "")
+    assert exe.read_text() == "instalado"
+    (caso.web / "guardado.zip").rename(caso.web / "app.zip")
+    caso.publicar("2")                                                   # versão nova: instala
+    assert caso.rodar() == (0, "")
+    assert exe.read_text() == "programa 2"

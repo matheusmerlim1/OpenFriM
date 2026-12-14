@@ -281,9 +281,33 @@ class Instalacao
             Baixar(url + ".sha256", arq + ".sha256", "a conferência");
             sha = File.ReadAllText(arq + ".sha256").Trim().Split(' ')[0].ToLowerInvariant();
         }
+        string local = JaBaixado(url, sha);
+        if (local != null)
+        {
+            avisar("Usando " + nome + " já baixado (" + Path.GetFileName(local) + ")…", -1);
+            File.Copy(local, arq, true);
+            return;
+        }
         Baixar(url, arq, nome);
         avisar("Conferindo " + nome + "…", -1);
         Conferir(arq, sha, nome);
+    }
+
+    // a página baixa os pacotes junto com o instalador (pedido de 14/dez): procura na pasta dele o arquivo com o nome do
+    // link, também com o " (1)" que o navegador acrescenta; só vale se o SHA-256 bater com o publicado
+    static string JaBaixado(string url, string sha)
+    {
+        string pasta = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
+        string nome = Path.GetFileName(new Uri(url).AbsolutePath), ext = Path.GetExtension(nome);
+        string raiz = nome.Substring(0, nome.Length - ext.Length);
+        if (pasta == null || !Directory.Exists(pasta)) return null;
+        foreach (var f in Directory.GetFiles(pasta, raiz + "*" + ext).OrderByDescending(File.GetLastWriteTimeUtc))
+        {
+            string resto = Path.GetFileNameWithoutExtension(f).Substring(raiz.Length).Trim();
+            if (resto.Length > 0 && !(resto.StartsWith("(") && resto.EndsWith(")"))) continue;
+            try { if (Sha(f) == sha) return f; } catch (IOException) { }
+        }
+        return null;
     }
 
     // PyNite: as wheels (zip) extraídas numa pasta nova, que só então substitui a antiga
@@ -360,19 +384,20 @@ class Instalacao
         {
             string zip = Path.Combine(tmp, "app.zip"), sha = Path.Combine(tmp, "app.sha256");
             Baixar(Cfg.UrlApp + ".sha256", sha, "a conferência");
-            Baixar(Cfg.UrlApp, zip, "o OpenFriM");
-            avisar("Conferindo o OpenFriM…", -1);
-            Conferir(zip, File.ReadAllText(sha).Trim().Split(' ')[0].ToLowerInvariant(), "OpenFriM");
+            string shaApp = File.ReadAllText(sha).Trim().Split(' ')[0].ToLowerInvariant();
+            // o mesmo pacote já instalado nesta pasta não é baixado nem trocado de novo (pedido de 14/dez)
+            bool mesmo = antes != null && string.Equals(antes, destino, StringComparison.OrdinalIgnoreCase)
+                         && Cfg.EhOpenFriM(destino) && shaApp == PacoteInstalado();
+            if (!mesmo) BaixarConferido(Cfg.UrlApp, shaApp, zip, "o OpenFriM");
             string ops = Path.Combine(tmp, "ops.zip");
             bool baixarOps = comOps && !File.Exists(Cfg.ExeOps);
-            if (baixarOps)
+            if (baixarOps) BaixarConferido(Cfg.UrlOps, Cfg.ShaOps, ops, "o OpenSees (site oficial)");
+            if (mesmo) avisar("O OpenFriM desta versão já está instalado.", -1);
+            else
             {
-                Baixar(Cfg.UrlOps, ops, "o OpenSees (site oficial)");
-                avisar("Conferindo o OpenSees…", -1);
-                Conferir(ops, Cfg.ShaOps, "OpenSees");
+                avisar("Instalando o OpenFriM…", -1);
+                Trocar(zip, "OpenFriM", destino);
             }
-            avisar("Instalando o OpenFriM…", -1);
-            Trocar(zip, "OpenFriM", destino);
             if (baixarOps)
             {
                 avisar("Instalando o OpenSees…", -1);
@@ -382,6 +407,7 @@ class Instalacao
             if (comAster && !Cfg.TemAster) Motor("Code_Aster", () => InstalarAster(tmp));
             if (comOps) RuntimeVC();
             Registrar();
+            using (var k = Registry.CurrentUser.CreateSubKey(Cfg.Chave)) k.SetValue("PacoteSha256", shaApp);
             // mudou de pasta: a instalação antiga sai, sem levar arquivo do usuário que esteja nela
             if (antes != null && !string.Equals(antes, destino, StringComparison.OrdinalIgnoreCase))
                 try { Remover(antes); } catch (IOException) { } catch (UnauthorizedAccessException) { }
@@ -415,6 +441,12 @@ class Instalacao
         a.WorkingDirectory = Path.GetDirectoryName(alvo);
         a.Description = descricao;
         a.Save();
+    }
+
+    // SHA-256 do pacote do OpenFriM instalado (gravado na chave de desinstalação; some junto com ela)
+    static string PacoteInstalado()
+    {
+        using (var k = Registry.CurrentUser.OpenSubKey(Cfg.Chave)) return k == null ? null : k.GetValue("PacoteSha256") as string;
     }
 
     static void Registrar()

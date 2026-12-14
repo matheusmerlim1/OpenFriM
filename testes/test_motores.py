@@ -2,6 +2,7 @@
 import numpy as np
 import pytest
 
+from nucleo import aster_leitura as AL
 from nucleo import motor_code_aster as CA
 from nucleo import motor_pynite as PN
 from nucleo.modelo import Barra, Ligacao, Material, Modelo, No, Secao
@@ -110,7 +111,10 @@ def test_code_aster_malha_e_comandos():
     assert "('N5', 'N7'), DDL=('DRZ', 'DRZ')" in comm        # só a torção (x' = Z) segue ligada na rótula
     compile(comm, "calculo.comm", "exec")                     # Python válido
     c2 = CA.comandos(m, "2a")
-    assert "STAT_NON_LINE" in c2 and "GROT_GDEP" in c2 and "POU_D_E" in c2
+    # P-Δ como o interno (o GROT_GDEP dava 11 % na passarela e divergia no piperack além da carga crítica, 14/dez)
+    assert "COMB_MATR_ASSE" in c2 and "NOM_CMP=('N',)" in c2 and "GROT_GDEP" not in c2
+    assert "OPENFRIM_PDELTA_NAO_CONVERGIU" not in c2 and "NAO_CONVERGIU" in c2    # o .mess repete o .comm
+    compile(c2, "calculo.comm", "exec")
     cf = CA.comandos(m, "flamb")
     assert "MODE_FLAMB" in cf and "RIGI_GEOM" in cf
     compile(cf, "calculo.comm", "exec")
@@ -147,14 +151,15 @@ def test_code_aster_leitura_volta_ao_formato_do_opensees():
     desl = _tabela(["INTITULE", "NOEUD", "NUME_ORDRE"] + list(CA.DDL),
                    [["DESL", f"N{i + 1}", 1, *ref.desloc[i]] for i in range(n)])
     reac = _tabela(["INTITULE", "NOEUD", "NUME_ORDRE"] + list(CA.DDL),
-                   [["REAC", i + 1, 1, *ref.reacoes[i]] for i in range(n)])     # versões novas: nº em vez de nome
+                   [["REAC", i + 1, 1, *(ref.reacoes[i] + 999.0 * ~np.array(m.nos[i].restricao))]   # nº em vez de nome
+                    for i in range(n)])    # 999: resíduo nas direções livres (no P-Δ é −KG·d) — ignorado, 14/dez
     pontas = CA.nos_malha(m)
     linhas = []
     for e, b in enumerate(m.barras):
         i, j = pontas[b.id]
         linhas.append(["ESF", f"E{b.id}", f"N{i}", 1, *(-ref.esforcos[e, :6])])   # interno = −força de extremidade em i
         linhas.append(["ESF", f"E{b.id}", f"N{j}", 1, *ref.esforcos[e, 6:]])
-    esf = _tabela(["INTITULE", "MAILLE", "NOEUD", "NUME_ORDRE"] + list(CA.ESF), linhas)
+    esf = _tabela(["INTITULE", "MAILLE", "NOEUD", "NUME_ORDRE"] + list(AL.ESF), linhas)
     r = CA.resultados(m, "1a", {"desl": desl, "reac": reac, "esf": esf})
     assert np.allclose(r.desloc, ref.desloc) and np.allclose(r.esforcos, ref.esforcos)
     assert np.allclose(r.reacoes, ref.reacoes)
@@ -194,13 +199,17 @@ def test_code_aster_1a_ordem_igual_ao_solver_interno(tmp_path, plano):
 
 
 @aster
-@pytest.mark.parametrize("plano, tol", [(True, 0.005), (False, 0.03)])
-def test_code_aster_2a_ordem_perto_do_solver_interno(tmp_path, plano, tol):
-    """GROT_GDEP (grandes deslocamentos) × P-Δ do interno: 0,16 % no plano e 1,9 % no 3D deste pórtico."""
+@pytest.mark.parametrize("plano", [True, False])
+def test_code_aster_2a_ordem_igual_ao_solver_interno(tmp_path, plano):
+    """P-Δ no Code_Aster (KE + KG(N) iterado) + KG·d nos esforços = o P-Δ do interno (antes, com GROT_GDEP, 0,2–2 %).
+    Resta 0,04 % no 3D: a barra inclinada tem carga axial no vão e o Code_Aster usa o N de cada ponto de Gauss, o
+    interno um N só por barra."""
     m = portico(plano)
     ref = resolver_2a_ordem(m)
+    assert _rel(ref.desloc, resolver_1a_ordem(m).desloc) > 3e-4            # a 2ª ordem pesa neste pórtico
     (r,), _ = CA.rodar(m, "2a", tmp_path)
-    assert _rel(ref.desloc, r.desloc) < tol and _rel(ref.esforcos, r.esforcos) < tol   # com a carga no vão
+    for a, b in ((r.desloc, ref.desloc), (r.esforcos, ref.esforcos), (r.reacoes, ref.reacoes)):
+        assert _rel(a, b) < (2e-4 if plano else 1e-3)
 
 
 @aster
