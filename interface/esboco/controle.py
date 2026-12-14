@@ -23,10 +23,11 @@ from interface.esboco.relacoes import RelacoesMixin
 from interface.esboco.acoes_membro import AcoesMembroMixin
 from interface.esboco.desenho import DesenhoEsbocoMixin
 from interface.esboco.previa import PreviaMixin
+from interface.esboco.barra_contexto import BarraContextoMixin
 
 
 class ControleEsboco(PlanoMixin, PlanoPMMixin, TelaMixin, CliquesMixin, RelacoesMixin, AcoesMembroMixin, DesenhoEsbocoMixin,
-                     PreviaMixin, QObject):
+                     PreviaMixin, BarraContextoMixin, QObject):
     """Estado do esboço/membro estrutural ligado à janela principal (j)."""
 
     def __init__(self, j):

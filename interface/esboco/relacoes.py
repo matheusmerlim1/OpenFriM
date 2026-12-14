@@ -119,6 +119,7 @@ class RelacoesMixin:
                 multi = False
         self.pe.multi.setVisible(multi)
         self.pe.g_prop.setVisible(pr is not None or multi)
+        self.atualizar_barra_contexto(refs, tipos)              # Horizontal / Vertical junto da linha (SW)
 
     def mudar_parametros(self, d: dict):
         """Propriedades da linha: comprimento/ângulo/pontas digitados → a linha muda respeitando as relações."""

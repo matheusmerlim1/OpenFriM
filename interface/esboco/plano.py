@@ -229,6 +229,7 @@ class PlanoMixin:
             self.j.modificado = True
             self.j._titulo()
         self.ativo, self.ini, self.sel, self.cursor = False, None, [], None
+        self.esconder_barra_contexto()
         self.sel_ext, self.pts, self.tang, self._cota_pend = [], [], None, []
         self.cota_sel = None
         self._copia = None
