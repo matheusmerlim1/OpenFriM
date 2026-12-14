@@ -82,22 +82,29 @@ memória de cálculo em Word. O modelo volta para o SAP2000 com perfis, cargas e
 Sem o OpenSees, um solver interno faz 1ª e 2ª ordem elástica e flambagem (conferido com o OpenSees em todos os modelos prontos).
 
 ### Motores de análise
-O motor é escolhido no diálogo **Rodar** (F5) e na barra de ferramentas:
+O motor é escolhido no diálogo **Rodar** (F5) e na barra de ferramentas; a lista mostra só os motores instalados
+nesta máquina. Na página de download o usuário marca quais motores quer (OpenSees, PyNite, Code_Aster, qualquer
+combinação): a escolha vai no nome do instalador baixado (`OpenFriM-Instalador+opensees+pynite+codeaster.exe`) e o
+instalador já vem com ela marcada. Falha ao baixar um motor não desfaz a instalação do OpenFriM (a mensagem final avisa).
 
 | Motor | Análises | Instalação | Licença |
 |---|---|---|---|
 | OpenSees | 1ª e 2ª ordem, flambagem, 2ª ordem inelástica (fibras) | programa externo (o instalador baixa) | própria da UC Berkeley (ver abaixo) |
 | Solver interno | 1ª e 2ª ordem, flambagem | vem com o programa | MIT |
-| PyNite ([PyNiteFEA](https://github.com/JWock82/Pynite)) | 1ª ordem, 2ª ordem (P-Δ) | pacote Python, vai junto no .exe | MIT |
-| Code_Aster ([code-aster.org](https://code-aster.org)) | 1ª ordem, 2ª ordem (grandes deslocamentos), flambagem | programa externo: instale e indique o `run_aster` em *Arquivo › Configurar Code_Aster* (ou `CODE_ASTER_EXE`) | GPL — não é redistribuído; o OpenFriM só escreve os arquivos e chama o programa |
+| PyNite ([PyNiteFEA](https://github.com/JWock82/Pynite)) | 1ª ordem, 2ª ordem (P-Δ) | o instalador baixa os pacotes do PyPI (0,3 MB) para `%LOCALAPPDATA%\Programs\PyNite` | MIT |
+| Code_Aster ([code-aster.org](https://code-aster.org)) | 1ª ordem, 2ª ordem (grandes deslocamentos), flambagem | o instalador baixa o pacote Windows de [simulease.com](https://simulease.com) (400 MB; ~2,6 GB instalado) para `%LOCALAPPDATA%\Programs\code_aster`; outra instalação: *Arquivo › Configurar Code_Aster* ou `CODE_ASTER_EXE` | GPL — programa externo; o OpenFriM só escreve os arquivos e chama o `run_aster` |
 
 - **PyNite** usa os mesmos eixos locais do solver interno: a 1ª ordem bate com ele até o arredondamento. O elemento é
   de Euler-Bernoulli (sem deformação por cortante; a rodada avisa) e não aceita links, cascas, diafragma, ligação
   semirrígida nem temperatura — nesses casos a mensagem manda usar o solver interno ou o OpenSees.
-- **Code_Aster**: o OpenFriM gera a malha (`.mail`), os comandos (`.comm`: POU_D_E / MECA_STATIQUE, POU_D_T_GD /
-  STAT_NON_LINE GROT_GDEP, CALC_MODES MODE_FLAMB) e o `.export`; roda numa pasta temporária sem espaço no caminho e lê
-  as tabelas impressas. Os arquivos ficam em `trabalho/<combinação> - <análise> - aster/` para conferência.
-  Rótula = nó duplicado + LIAISON_DDL.
+- **Code_Aster**: o OpenFriM gera a malha (`.mail`), os comandos (`.comm`: POU_D_T com área de cisalhamento ou
+  POU_D_E; MECA_STATIQUE, STAT_NON_LINE GROT_GDEP, CALC_MODES MODE_FLAMB) e o `.export`; roda numa pasta temporária
+  sem espaço no caminho e lê as tabelas impressas. Os arquivos ficam em `trabalho/<combinação> - <análise> - aster/`.
+  Rótula = nó duplicado + LIAISON_DDL. Conferido com os modelos prontos (14/dez, Code_Aster 17.4): 1ª ordem igual ao
+  solver interno (diferença ≤ 4e-6); 2ª ordem a 0,1–1 % na maioria (grandes deslocamentos × P-Δ; passarela 11 % no
+  deslocamento; o piperack não converge). Na flambagem a rigidez geométrica do Code_Aster inclui os momentos fletores
+  (flambagem lateral com torção, sem empenamento), então o fator pode sair bem menor que o do solver interno, que usa
+  só o esforço normal (treliça 2,58 × 2,58; plataforma 2,34 × 42,8); com rigidez singular (galpão) ele recusa.
 
 ## Baixar ou usar no navegador
 - **Windows:** [OpenFriM-Instalador.exe](https://matheusmerlim1.github.io/OpenFriM/OpenFriM-Instalador.exe). Instala o

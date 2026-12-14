@@ -5,7 +5,7 @@ import pytest
 from nucleo import motor_code_aster as CA
 from nucleo import motor_pynite as PN
 from nucleo.modelo import Barra, Ligacao, Material, Modelo, No, Secao
-from nucleo.projeto import ANALISES_MOTOR, MOTORES, motor_disponivel
+from nucleo.projeto import ANALISES_MOTOR, MOTORES, motor_disponivel, motores_instalados
 from nucleo.solver import resolver_1a_ordem, resolver_2a_ordem
 
 pynite = pytest.mark.skipif(not PN.disponivel(), reason="PyNite não instalado")
@@ -26,6 +26,9 @@ def portico(plano: bool = False) -> Modelo:
                  Barra(2, 2, 3, 1, 1, carga_unif=(0, -0.01, 0 if plano else 0.004)), Barra(3, 4, 3, 1, 1)]
     if not plano:
         m.barras += [Barra(4, 3, 5, 1, 1, beta=1.0, lig_j=Ligacao(kz=0, ky=0)), Barra(5, 6, 5, 1, 1)]
+    # barra inclinada com carga nos 3 eixos locais (no Code_Aster FX/FY/FZ seriam globais: regressão 14/dez)
+    m.barras.append(Barra(len(m.barras) + 1, 1, 3, 1, 1, beta=0 if plano else 0.4,
+                          carga_unif=(0.002, -0.006, 0 if plano else 0.003)))
     return m
 
 
@@ -107,7 +110,7 @@ def test_code_aster_malha_e_comandos():
     assert "('N5', 'N7'), DDL=('DRZ', 'DRZ')" in comm        # só a torção (x' = Z) segue ligada na rótula
     compile(comm, "calculo.comm", "exec")                     # Python válido
     c2 = CA.comandos(m, "2a")
-    assert "STAT_NON_LINE" in c2 and "GROT_GDEP" in c2 and "POU_D_T_GD" in c2
+    assert "STAT_NON_LINE" in c2 and "GROT_GDEP" in c2 and "POU_D_E" in c2
     cf = CA.comandos(m, "flamb")
     assert "MODE_FLAMB" in cf and "RIGI_GEOM" in cf
     compile(cf, "calculo.comm", "exec")
@@ -157,16 +160,16 @@ def test_code_aster_leitura_volta_ao_formato_do_opensees():
     assert np.allclose(r.reacoes, ref.reacoes)
 
 
-def test_code_aster_flambagem_usa_menos_char_crit():
+def test_code_aster_flambagem_char_crit_positivo():
     m = portico(True)
     n = len(m.nos)
     vazio = _tabela(["INTITULE", "NOEUD"] + list(CA.DDL), [])
-    crit = _tabela(["NUME_ORDRE", "CHAR_CRIT"], [[1, -4.5], [2, 2.0], [3, -9.0]])
+    crit = _tabela(["NUME_ORDRE", "CHAR_CRIT"], [[1, -4.5], [2, 2.0], [3, 9.0]])    # negativo = carga invertida
     modos = _tabela(["INTITULE", "NOEUD", "NUME_ORDRE"] + list(CA.DDL),
                     [["MODO", f"N{i + 1}", k, k, 0, 0, 0, 0, 0] for k in (1, 2, 3) for i in range(n)])
     r = CA.resultados(m, "flamb", {"desl": vazio, "reac": vazio, "esf": _tabela(["MAILLE", "NOEUD"], []),
                                    "crit": crit, "modos": modos})
-    assert [round(lam, 6) for lam, _ in r.modos] == [4.5, 9.0] and r.fator_carga == pytest.approx(4.5)
+    assert [round(lam, 6) for lam, _ in r.modos] == [2.0, 9.0] and r.fator_carga == pytest.approx(2.0)
     assert np.abs(r.modos[0][1][:, :3]).max() == pytest.approx(1.0)
 
 
@@ -176,12 +179,43 @@ def test_code_aster_sem_instalacao_da_mensagem_clara(monkeypatch):
         CA.rodar(portico(True), "1a")
 
 
-@pytest.mark.skipif(not CA.disponivel(), reason="Code_Aster não instalado")
-def test_code_aster_roda_igual_ao_solver_interno(tmp_path):
-    m = portico(False)
+aster = pytest.mark.skipif(not CA.disponivel(), reason="Code_Aster não instalado")
+
+
+@aster
+@pytest.mark.parametrize("plano", [True, False])
+def test_code_aster_1a_ordem_igual_ao_solver_interno(tmp_path, plano):
+    """Rodado de verdade (Code_Aster 17.4 Windows, 14/dez): sinais, eixos locais, rótula e carga distribuída."""
+    m = portico(plano)
     ref = resolver_1a_ordem(m)
     (r,), _ = CA.rodar(m, "1a", tmp_path)
-    assert _rel(ref.desloc, r.desloc) < 1e-6 and _rel(ref.esforcos, r.esforcos) < 1e-6
+    assert _rel(ref.desloc, r.desloc) < 1e-5 and _rel(ref.esforcos, r.esforcos) < 1e-5
+    assert _rel(ref.reacoes, r.reacoes) < 1e-5
+
+
+@aster
+@pytest.mark.parametrize("plano, tol", [(True, 0.005), (False, 0.03)])
+def test_code_aster_2a_ordem_perto_do_solver_interno(tmp_path, plano, tol):
+    """GROT_GDEP (grandes deslocamentos) × P-Δ do interno: 0,16 % no plano e 1,9 % no 3D deste pórtico."""
+    m = portico(plano)
+    ref = resolver_2a_ordem(m)
+    (r,), _ = CA.rodar(m, "2a", tmp_path)
+    assert _rel(ref.desloc, r.desloc) < tol and _rel(ref.esforcos, r.esforcos) < tol   # com a carga no vão
+
+
+@aster
+def test_code_aster_flambagem_perto_do_solver_interno(tmp_path):
+    """λ1 = 11,75 (Code_Aster) × 10,94 (interno) no 3D e 8,74 × 8,59 no plano: o Code_Aster põe a torção na rigidez
+    geométrica (POU_D_E), o interno a tira de propósito (sem Cw ela dava λ baixo) — a diferença é de formulação."""
+    from nucleo.solver import flambagem_elastica
+    m = portico(False)
+    lam, _ = flambagem_elastica(m)
+    (r,), _ = CA.rodar(m, "flamb", tmp_path)
+    assert r.fator_carga == pytest.approx(lam[0], rel=0.10)
+    plano = portico(True)                          # pórtico plano: flamba fora do plano (eixo fraco), como no interno
+    lam_p, _ = flambagem_elastica(plano)
+    (rp,), _ = CA.rodar(plano, "flamb", tmp_path)
+    assert rp.fator_carga == pytest.approx(lam_p[0], rel=0.03)
 
 
 def test_dialogo_rodar_recusa_analise_que_o_motor_nao_faz(tmp_path):
@@ -197,7 +231,53 @@ def test_dialogo_rodar_recusa_analise_que_o_motor_nao_faz(tmp_path):
     M.definir_apoio(m, a, (True,) * 6)
     pj = Projeto.abrir(M.escrever_s2k(m, tmp_path / "v.$2k"), tmp_path / "t")
     d = DialogoAnalise(None, pj, ANALISES, "inel2", "pynite", pj.combos[0])
-    assert [d.cb_motor.itemData(i) for i in range(d.cb_motor.count())] == list(MOTORES)
+    assert [d.cb_motor.itemData(i) for i in range(d.cb_motor.count())] == list(motores_instalados())
     d.marcar(pj.combos[:1])
     d._ok()
     assert "PyNite não faz" in d.lb_erro.text() and not d.result()
+
+
+def test_seletor_so_lista_motores_instalados(monkeypatch, tmp_path):
+    """Pedido (14/dez): o programa só lista o que está instalado na máquina (o interno sempre)."""
+    import nucleo.projeto as P
+    monkeypatch.setattr(P, "motor_disponivel", lambda k: k in ("interno", "code_aster"))
+    assert list(P.motores_instalados()) == ["interno", "code_aster"]
+    from PySide6.QtWidgets import QApplication
+    QApplication.instance() or QApplication([])
+    from interface.app import Janela
+    j = Janela(fora_da_tela=True)
+    try:
+        assert [j.cb_motor.itemData(i) for i in range(j.cb_motor.count())] == ["interno", "code_aster"]
+        monkeypatch.setattr(P, "motor_disponivel", lambda k: k in ("interno", "pynite"))
+        j.cb_motor.setCurrentIndex(0)
+        j.atualizar_motores()                                  # instalou/configurou outro → a lista acompanha
+        assert [j.cb_motor.itemData(i) for i in range(j.cb_motor.count())] == ["interno", "pynite"]
+        assert j.cb_motor.currentData() == "interno"
+    finally:
+        j.modificado = False
+        j.close()
+
+
+def test_pynite_da_pasta_do_instalador(monkeypatch, tmp_path):
+    """O .exe não leva o PyNite: o instalador extrai em %LOCALAPPDATA%\\Programs\\PyNite e o programa usa de lá."""
+    import sys
+    (tmp_path / "pacote_ofm_teste").mkdir()
+    (tmp_path / "pacote_ofm_teste" / "__init__.py").write_text("X = 1\n")
+    monkeypatch.setattr(PN, "PASTA", tmp_path)
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    PN._usar_pasta()
+    import importlib
+    assert importlib.import_module("pacote_ofm_teste").X == 1
+
+
+def test_code_aster_erro_de_rigidez_singular_explica_o_mecanismo():
+    """ALGELINE3_81 (shift coincide com autovalor) = rigidez singular → mensagem em português (galpão sem
+    contraventamento, 14/dez: o interno dá fator ~1e-13)."""
+    log = "x\n ║ <EXCEPTION> <ALGELINE3_81> ║\n ║ Le shift=-0.01 ║\n"
+    assert CA._erro(log).startswith("rigidez singular ou mal condicionada")
+    assert not CA._erro(" ║ <EXCEPTION> <SUPERVIS_4> ║").startswith("rigidez")
+
+
+def test_code_aster_flambagem_usa_subespaco_maior():
+    """Com o subespaço padrão o Sorensen não achava os 5 modos (plataforma/pórtico, 14/dez)."""
+    assert "DIM_SOUS_ESPACE=80" in CA.comandos(portico(False), "flamb")

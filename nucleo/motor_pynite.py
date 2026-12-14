@@ -11,6 +11,9 @@ Deformação por cortante (Ayy/Azz) não existe no elemento dele: fica como avis
 from __future__ import annotations
 
 import math
+import os
+import sys
+from pathlib import Path
 
 import numpy as np
 
@@ -24,16 +27,28 @@ DIR_DESL = ("DX", "DY", "DZ", "RX", "RY", "RZ")
 REACAO = ("RxnFX", "RxnFY", "RxnFZ", "RxnMX", "RxnMY", "RxnMZ")
 
 
+# o instalador (opção PyNite) extrai os pacotes aqui; o .exe não leva o PyNite dentro
+PASTA = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "PyNite"
+
+
+def _usar_pasta():
+    if PASTA.is_dir() and str(PASTA) not in sys.path:
+        sys.path.append(str(PASTA))
+
+
 def disponivel() -> bool:
     import importlib.util
+    _usar_pasta()
     return importlib.util.find_spec("Pynite") is not None
 
 
 def _exigir():
+    _usar_pasta()
     try:
         from Pynite import FEModel3D
     except ImportError:
-        raise RuntimeError("PyNite não está instalado — instale com:  pip install PyNiteFEA") from None
+        raise RuntimeError("PyNite não está instalado — rode o instalador do OpenFriM e marque "
+                           "PyNite (ou, pelo código: pip install PyNiteFEA)") from None
     return FEModel3D
 
 

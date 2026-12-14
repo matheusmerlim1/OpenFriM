@@ -5,7 +5,7 @@ from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (QComboBox, QDialog, QDoubleSpinBox, QHeaderView, QPushButton, QTableWidget,
     QTableWidgetItem, QToolBar, QVBoxLayout, QWidget)
 from interface.icones import icone
-from nucleo.projeto import ANALISES, MOTORES
+from nucleo.projeto import ANALISES, motores_instalados
 from interface.janela.constantes import CAMERAS
 
 
@@ -126,7 +126,7 @@ class MenusMixin:
         for k, v in ANALISES.items():
             self.cb_analise.addItem(v, k)
         self.cb_motor = QComboBox()
-        for k, nome in MOTORES.items():
+        for k, nome in motores_instalados().items():
             self.cb_motor.addItem(nome, k)
         tb.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         for nome, cam in CAMERAS.items():                       # ícone: cubo com a face vista e os eixos do plano

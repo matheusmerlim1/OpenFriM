@@ -38,6 +38,11 @@ def motor_disponivel(motor: str) -> bool:
             "code_aster": CA.disponivel}[motor]()
 
 
+def motores_instalados() -> dict[str, str]:
+    """Só os motores que existem nesta máquina (o seletor do programa lista estes; o interno está sempre)."""
+    return {k: v for k, v in MOTORES.items() if motor_disponivel(k)}
+
+
 def opensees_disponivel() -> bool:
     return O.OPENSEES.exists()
 
@@ -199,6 +204,10 @@ class Projeto:
             avisos += extra
         elif motor == "code_aster":
             passos, log = CA.rodar(mod, analise, self.pasta_trabalho / "trabalho" / f"{self._seguro(combo)} - {analise} - aster")
+            if analise == "flamb":
+                avisos.append("Code_Aster: a rigidez geométrica inclui os momentos fletores (flambagem lateral com "
+                              "torção, sem empenamento) — pode dar fator menor que o solver interno, que usa só o "
+                              "esforço normal")
         else:
             raise ValueError(motor)
         rod = Rodada(combo, analise, motor, passos, time.time() - t, log, avisos)

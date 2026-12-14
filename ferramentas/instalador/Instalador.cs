@@ -1,11 +1,14 @@
 // Instalador do OpenFriM para Windows (um .exe pequeno, na raiz da página do projeto: docs/OpenFriM-Instalador.exe).
-// Baixa o OpenFriM do último release do GitHub (confere o SHA-256 publicado junto) e o OpenSees 3.8.0 do site oficial
-// da UC Berkeley (SHA-256 fixo abaixo), instala na pasta escolhida (padrão: a do usuário, sem administrador) e cria os
-// atalhos. Na pasta escolhida só mexe nos itens do programa (Cfg.Itens): arquivo do usuário ali dentro fica.
-// O OpenSees NÃO é redistribuído aqui: vem de opensees.berkeley.edu, com a licença mostrada antes.
+// Baixa o OpenFriM do último release do GitHub (confere o SHA-256 publicado junto) e os motores de análise que o
+// usuário marcar — OpenSees 3.8.0 (site oficial da UC Berkeley), PyNite (PyPI) e Code_Aster 2025 (pacote Windows de
+// simulease.com), todos com SHA-256 fixo abaixo —, instala na pasta escolhida (padrão: a do usuário, sem
+// administrador) e cria os atalhos. Na pasta escolhida só mexe nos itens do programa (Cfg.Itens).
+// Os motores NÃO são redistribuídos aqui: vêm dos sites de origem; a licença do OpenSees é mostrada antes.
+// A página do projeto baixa este mesmo .exe com a escolha no NOME (OpenFriM-Instalador+opensees+pynite+codeaster.exe):
+// a janela abre com essas caixas marcadas. Sem "+" no nome: só o OpenSees marcado (como antes).
 // Opções: /atualizar (chamado pelo programa: espera ele fechar, troca os arquivos e abre de novo),
 //         /silencioso (sem janela; aceita a licença por linha de comando), /pasta:<pasta>, /semopensees,
-//         /desinstalar (com /comopensees remove também o OpenSees).
+//         /compynite, /comcodeaster, /desinstalar (com /comopensees, /compynite, /comcodeaster remove o motor).
 // Compilado com TESTE (gerar_instalador.py --teste=<url>,<pasta>): baixa de <url> e não toca no registro nem nos
 // atalhos de verdade.
 // Compilar: python -P ferramentas/gerar_instalador.py  (C# 5, csc do .NET Framework que já vem no Windows).
@@ -19,6 +22,8 @@ using System.IO.Compression;
 using System.Linq;
 using System.Net;
 using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Security.Cryptography;
 using System.Threading;
 using System.Windows.Forms;
@@ -42,6 +47,21 @@ static class Cfg
 #endif
     public const string UrlOps = "https://opensees.berkeley.edu/OpenSees/code/OpenSees3.8.0-x64.exe.zip";
     public const string ShaOps = "5e37a5a95c645e31c7700ce6ec5b08c178baedc83241f7cbe10ef10cf6a4fb41";
+    // PyNite = 2 wheels (zip) do PyPI extraídos numa pasta que o OpenFriM põe no sys.path (nucleo/motor_pynite.py)
+#if TESTE
+    static string Base { get { return Teste.Url.Substring(0, Teste.Url.LastIndexOf('/') + 1); } }
+    public static string[][] Pyn { get { return new[] { new[] { Base + "pynite.whl", null }, new[] { Base + "prettytable.whl", null } }; } }
+    public static string UrlAster { get { return Base + "aster.msi"; } }
+    public const string ShaAster = null;            // teste: SHA-256 publicado junto (<url>.sha256)
+#else
+    public static readonly string[][] Pyn = {
+        new[] { "https://files.pythonhosted.org/packages/e2/a8/f901a33041ecdbcfa1d137699bc306c7ffda579fc9e4e727cbf0ab9fa7b5/pynitefea-3.3.0-py3-none-any.whl",
+                "be79ffd13a2001b6b85e663c471e9982eab34572e6613daf2b7fa0b5ee1698a5" },
+        new[] { "https://files.pythonhosted.org/packages/b8/d0/2d400c99b00d83b6aa7a1e595f1ad48fc62e888d5848e9ecbc70622cf067/prettytable-3.19.0-py3-none-any.whl",
+                "66d0eaf75f21198e92ce09e59a12c140be76c78b8a89252e7e87ac8994f96383" } };
+    public const string UrlAster = "https://simulease.com/wp-content/uploads/2026/03/code-aster_v2025_std.msi";
+    public const string ShaAster = "b789feffc12e0fecbcfbabe6d386fa15c1ab74797c8c9d27a5733f8d2b5d092d";
+#endif
     // a variável LOCALAPPDATA é a mesma que o OpenFriM usa para achar o OpenSees (nucleo/opensees.py)
     public static string Local = Environment.GetEnvironmentVariable("LOCALAPPDATA")
         ?? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
@@ -55,6 +75,19 @@ static class Cfg
     public static readonly string[] Itens = { "OpenFriM.exe", "_internal", "versao.json", "OpenFriM-Instalador.exe" };
     public static string PastaOps = Path.Combine(Programas, "OpenSees3.8.0");
     public static string ExeOps = Path.Combine(PastaOps, "bin", "OpenSees.exe");
+    public static string PastaPyn = Path.Combine(Programas, "PyNite");                // = motor_pynite.PASTA
+    public static bool TemPyn { get { return Directory.Exists(Path.Combine(PastaPyn, "Pynite")); } }
+    public static string PastaAster = Path.Combine(Programas, "code_aster");          // motor_code_aster procura aqui
+    public static bool TemAster { get { return Directory.Exists(PastaAster) && Directory.EnumerateFiles(PastaAster, "run_aster*", SearchOption.AllDirectories).Any(); } }
+
+    // escolha feita na página: vem no nome do arquivo baixado (null = nome sem "+", sem escolha)
+    public static string[] Escolha()
+    {
+        string n = Path.GetFileNameWithoutExtension(Assembly.GetExecutingAssembly().Location).ToLowerInvariant();
+        int i = n.IndexOf('+');
+        if (i < 0) return null;
+        return n.Substring(i).Split('+', ' ', '(', ')').Where(x => x.Length > 0).ToArray();
+    }
     public static string Copia = Path.Combine(Dados, "OpenFriM-Instalador.exe");
     public static string AtalhoMenu = Path.Combine(Pasta(Environment.SpecialFolder.Programs), "OpenFriM.lnk");
     public static string AtalhoTirar = Path.Combine(Pasta(Environment.SpecialFolder.Programs), "Desinstalar OpenFriM.lnk");
@@ -95,6 +128,14 @@ static class Cfg
 class Instalacao
 {
     readonly Action<string, int> avisar;          // (texto, % ou -1)
+    // motor que não deu certo não desfaz o OpenFriM: fica anotado aqui e o resto segue
+    public readonly List<string> Falhas = new List<string>();
+
+    void Motor(string nome, Action instalar)
+    {
+        try { instalar(); }
+        catch (Exception e) { Falhas.Add(nome + ": " + e.Message); }
+    }
     public Instalacao(Action<string, int> a) { avisar = a; }
 
     void Baixar(string url, string arq, string nome)
@@ -133,9 +174,18 @@ class Instalacao
             throw new InvalidDataException("o arquivo baixado de " + nome + " não confere com o publicado (SHA-256). Nada foi instalado; tente de novo.");
     }
 
+    // a árvore do Code_Aster tem junções (post_install) e caminhos > 260 caracteres, que o Directory.Delete recursivo
+    // não apaga (falhava na desinstalação): aí vai o rmdir /s do cmd, que não entra nas junções
     static void Apagar(string pasta)
     {
-        if (Directory.Exists(pasta)) Directory.Delete(pasta, true);
+        if (!Directory.Exists(pasta)) return;
+        try { Directory.Delete(pasta, true); return; }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+        var i = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/d /c rmdir /s /q \"" + pasta + "\"")
+            { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetTempPath() };
+        using (var p = Process.Start(i)) p.WaitForExit();
+        if (Directory.Exists(pasta)) throw new IOException("não consegui apagar " + pasta);
     }
 
     static void Mover(string de, string para)
@@ -223,7 +273,79 @@ class Instalacao
         catch (UnauthorizedAccessException) { return true; }
     }
 
-    public void Instalar(bool comOps, bool esperar)
+    // SHA-256 fixo; null (só no instalador de teste) = o publicado junto em <url>.sha256
+    void BaixarConferido(string url, string sha, string arq, string nome)
+    {
+        if (sha == null)
+        {
+            Baixar(url + ".sha256", arq + ".sha256", "a conferência");
+            sha = File.ReadAllText(arq + ".sha256").Trim().Split(' ')[0].ToLowerInvariant();
+        }
+        Baixar(url, arq, nome);
+        avisar("Conferindo " + nome + "…", -1);
+        Conferir(arq, sha, nome);
+    }
+
+    // PyNite: as wheels (zip) extraídas numa pasta nova, que só então substitui a antiga
+    void InstalarPyNite(string tmp)
+    {
+        string novo = Cfg.PastaPyn + ".novo";
+        Apagar(novo);
+        int k = 0;
+        foreach (var w in Cfg.Pyn)
+        {
+            string arq = Path.Combine(tmp, "pyn" + (k++) + ".whl");
+            BaixarConferido(w[0], w[1], arq, "o PyNite (PyPI)");
+            ZipFile.ExtractToDirectory(arq, novo);
+        }
+        if (!Directory.Exists(Path.Combine(novo, "Pynite"))) throw new InvalidDataException("pacote do PyNite sem a pasta Pynite");
+        Apagar(Cfg.PastaPyn);
+        Directory.Move(novo, Cfg.PastaPyn);
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    static extern uint GetShortPathName(string longo, StringBuilder curto, uint tamanho);
+
+    // nome curto 8.3 (sem espaço nem &): o post_install.bat do Code_Aster usa %~dp0 sem aspas
+    static string Curto(string p)
+    {
+        var sb = new StringBuilder(1024);
+        return GetShortPathName(p, sb, (uint)sb.Capacity) > 0 ? sb.ToString() : p;
+    }
+
+    // Code_Aster: o .msi é extraído (msiexec /a = instalação administrativa: copia os arquivos para a pasta, sem
+    // administrador e sem registrar nada no Windows)
+    void InstalarAster(string tmp)
+    {
+        string msi = Path.Combine(tmp, "aster.msi"), novo = Cfg.PastaAster + ".novo";
+        BaixarConferido(Cfg.UrlAster, Cfg.ShaAster, msi, "o Code_Aster (simulease.com)");
+        avisar("Instalando o Code_Aster (extraindo 1–2 GB, alguns minutos)…", -1);
+        Apagar(novo);
+        var i = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "msiexec.exe"),
+            "/a \"" + msi + "\" /qn TARGETDIR=\"" + novo + "\"") { UseShellExecute = false, CreateNoWindow = true };
+        using (var p = Process.Start(i))
+        {
+            p.WaitForExit();
+            if (p.ExitCode != 0) { try { Apagar(novo); } catch (IOException) { } throw new IOException("o msiexec não extraiu o Code_Aster (código " + p.ExitCode + ")"); }
+        }
+        foreach (var f in Directory.GetFiles(novo, "*.msi")) File.Delete(f);       // cópia do pacote que o /a deixa
+        Apagar(Cfg.PastaAster);
+        Directory.Move(novo, Cfg.PastaAster);
+        // o post_install.bat do pacote descompacta o Python e cria junções com caminho absoluto: tem de rodar já na
+        // pasta final (sem ele o run_aster não acha o Python)
+        avisar("Preparando o Code_Aster (descompactando o Python)…", -1);
+        foreach (var bat in Directory.GetFiles(Cfg.PastaAster, "post_install.bat", SearchOption.AllDirectories))
+        {
+            var pi = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/c \"\"" + Curto(bat) + "\"\"")
+                { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetDirectoryName(Curto(bat)) };
+            using (var p = Process.Start(pi)) p.WaitForExit();
+        }
+        if (!Cfg.TemAster) throw new IOException("o Code_Aster foi extraído mas o run_aster não apareceu");
+    }
+
+    public void Instalar(bool comOps, bool esperar) { Instalar(comOps, false, false, esperar); }
+
+    public void Instalar(bool comOps, bool comPyn, bool comAster, bool esperar)
     {
         string antes = Cfg.Instalado(), destino = Cfg.Destino;
         if (esperar)
@@ -256,6 +378,8 @@ class Instalacao
                 avisar("Instalando o OpenSees…", -1);
                 Trocar(ops, "OpenSees3.8.0", Cfg.PastaOps);
             }
+            if (comPyn && !Cfg.TemPyn) Motor("PyNite", () => InstalarPyNite(tmp));
+            if (comAster && !Cfg.TemAster) Motor("Code_Aster", () => InstalarAster(tmp));
             if (comOps) RuntimeVC();
             Registrar();
             // mudou de pasta: a instalação antiga sai, sem levar arquivo do usuário que esteja nela
@@ -317,11 +441,15 @@ class Instalacao
 
     // o programa, os atalhos, o registro do Windows e esta cópia do instalador. Modelos, configurações e arquivos do
     // usuário na pasta ficam; o OpenSees só sai se pedirem (outros programas podem usar)
-    public static void Desinstalar(bool comOps)
+    public static void Desinstalar(bool comOps) { Desinstalar(comOps, false, false); }
+
+    public static void Desinstalar(bool comOps, bool comPyn, bool comAster)
     {
         string pasta = Cfg.Instalado();
         if (pasta != null && Aberto(pasta)) throw new IOException("o OpenFriM está aberto. Feche o programa e tente de novo.");
         if (comOps) Apagar(Cfg.PastaOps);
+        if (comPyn) Apagar(Cfg.PastaPyn);
+        if (comAster) Apagar(Cfg.PastaAster);
         if (pasta != null) Remover(pasta);
         foreach (var a in new[] { Cfg.AtalhoMenu, Cfg.AtalhoMesa, Cfg.AtalhoTirar, Cfg.Anotacao }) if (File.Exists(a)) File.Delete(a);
         Registry.CurrentUser.DeleteSubKeyTree(Cfg.Chave, false);
@@ -350,7 +478,7 @@ class JanelaRemover : Form
         Icon = Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location);
         Font = new Font("Segoe UI", 9.5f);
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(540, 250);
+        ClientSize = new Size(540, 300);
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = MinimizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
@@ -367,11 +495,15 @@ class JanelaRemover : Form
         };
         var ops = new CheckBox { Text = "Remover também o OpenSees 3.8.0 (outros programas podem usar)", Enabled = Directory.Exists(Cfg.PastaOps) };
         ops.SetBounds(20, 142, 500, 26);
+        var pyn = new CheckBox { Text = "Remover também o PyNite", Enabled = Directory.Exists(Cfg.PastaPyn) };
+        pyn.SetBounds(20, 168, 500, 26);
+        var ast = new CheckBox { Text = "Remover também o Code_Aster", Enabled = Directory.Exists(Cfg.PastaAster) };
+        ast.SetBounds(20, 194, 500, 26);
         var sim = new Button { Text = "Desinstalar" };
-        sim.SetBounds(308, 200, 104, 32);
+        sim.SetBounds(308, 250, 104, 32);
         var nao = new Button { Text = "Cancelar", DialogResult = DialogResult.Cancel };
-        nao.SetBounds(420, 200, 100, 32);
-        Controls.AddRange(new Control[] { t, s, f, ops, sim, nao });
+        nao.SetBounds(420, 250, 100, 32);
+        Controls.AddRange(new Control[] { t, s, f, ops, pyn, ast, sim, nao });
         CancelButton = nao;
         Shown += delegate { nao.Focus(); };
         nao.Click += delegate { Close(); };
@@ -380,7 +512,7 @@ class JanelaRemover : Form
             sim.Enabled = nao.Enabled = false;
             UseWaitCursor = true;
             Update();
-            try { Instalacao.Desinstalar(ops.Checked); }
+            try { Instalacao.Desinstalar(ops.Checked, pyn.Checked, ast.Checked); }
             catch (Exception e)
             {
                 UseWaitCursor = false;
@@ -397,7 +529,7 @@ class JanelaRemover : Form
 
 class Janela : Form
 {
-    readonly CheckBox cbOps = new CheckBox(), cbLic = new CheckBox();
+    readonly CheckBox cbOps = new CheckBox(), cbLic = new CheckBox(), cbPyn = new CheckBox(), cbAster = new CheckBox();
     readonly Button bt = new Button(), btFechar = new Button(), btPasta = new Button();
     readonly TextBox ePasta = new TextBox();
     readonly ProgressBar barra = new ProgressBar();
@@ -412,7 +544,7 @@ class Janela : Form
         Icon = Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location);
         Font = new Font("Segoe UI", 9.5f);
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(600, 520);
+        ClientSize = new Size(600, 572);
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
@@ -437,30 +569,45 @@ class Janela : Form
         cbOps.Text = "Instalar também o OpenSees 3.8.0 (baixado agora do site oficial, 36 MB)";
         cbOps.SetBounds(22, 116, 556, 26);
         cbOps.Checked = true;
+        cbPyn.Text = "Instalar o PyNite (PyPI, 0,3 MB, licença MIT): 1ª e 2ª ordem";
+        cbPyn.SetBounds(22, 142, 556, 26);
+        cbAster.Text = "Instalar o Code_Aster 2025 (simulease.com, 400 MB, GPL): 1ª e 2ª ordem e flambagem";
+        cbAster.SetBounds(22, 168, 556, 26);
+        string[] esc = Cfg.Escolha();                    // marcado na página: vem no nome do arquivo
+        if (esc != null)
+        {
+            cbOps.Checked = esc.Contains("opensees");
+            cbPyn.Checked = esc.Contains("pynite");
+            cbAster.Checked = esc.Contains("codeaster");
+        }
+        if (Cfg.TemPyn) { cbPyn.Text = "O PyNite já está instalado"; cbPyn.Checked = cbPyn.Enabled = false; }
+        if (Cfg.TemAster) { cbAster.Text = "O Code_Aster já está instalado"; cbAster.Checked = cbAster.Enabled = false; }
         var lic = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Text = Licenca(), AccessibleName = "Licença do OpenSees" };
-        lic.SetBounds(22, 148, 556, 190);
+        lic.SetBounds(22, 200, 556, 190);
         cbLic.Text = "Li e aceito a licença do OpenSees (ensino, pesquisa e uso interno)";
-        cbLic.SetBounds(22, 344, 556, 26);
-        estado.SetBounds(22, 390, 556, 46);
-        barra.SetBounds(22, 440, 556, 16);
+        cbLic.SetBounds(22, 396, 556, 26);
+        estado.SetBounds(22, 442, 556, 46);
+        barra.SetBounds(22, 492, 556, 16);
         bt.Text = atualizar ? "Atualizar" : "Instalar";
-        bt.SetBounds(368, 472, 100, 32);
+        bt.SetBounds(368, 524, 100, 32);
         btFechar.Text = "Cancelar";
-        btFechar.SetBounds(478, 472, 100, 32);
-        Controls.AddRange(new Control[] { t, s, ePasta, btPasta, cbOps, lic, cbLic, estado, barra, bt, btFechar });
+        btFechar.SetBounds(478, 524, 100, 32);
+        Controls.AddRange(new Control[] { t, s, ePasta, btPasta, cbOps, cbPyn, cbAster, lic, cbLic, estado, barra, bt, btFechar });
         AcceptButton = bt;
         if (File.Exists(Cfg.ExeOps))
         {
             cbOps.Text = "O OpenSees 3.8.0 já está instalado";
             cbOps.Enabled = false;
         }
-        else if (atualizar) cbOps.Checked = false;         // quem não quis o OpenSees não é perguntado a cada atualização
+        else if (atualizar) cbOps.Checked = false;
+        // quem não quis o OpenSees não é perguntado a cada atualização; atualizar não instala motor novo
+        if (atualizar) cbPyn.Checked = cbAster.Checked = false;
         // o aceite é sempre do usuário: a caixa abre desmarcada e só libera com a licença rolada até o fim. Atualizar não
         // instala o OpenSees de novo: nem mostra a licença
         bool pedir = !(atualizar && File.Exists(Cfg.ExeOps));
         cbLic.Checked = cbLic.Enabled = false;
         var dica = new Label { Text = "Role a licença até o fim para poder aceitar.", ForeColor = SystemColors.GrayText };
-        dica.SetBounds(40, 368, 538, 20);
+        dica.SetBounds(40, 420, 538, 20);
         Controls.Add(dica);
         var fim = new System.Windows.Forms.Timer { Interval = 150 };
         fim.Tick += delegate
@@ -505,11 +652,17 @@ class Janela : Form
         try { Cfg.Destino = ePasta.Text = Cfg.Normalizar(ePasta.Text); }
         catch (ArgumentException e) { estado.Text = "Confira a pasta: " + e.Message; ePasta.Focus(); return; }
         instalando = true;
-        bt.Enabled = btFechar.Enabled = btPasta.Enabled = cbOps.Enabled = cbLic.Enabled = false;
+        bt.Enabled = btFechar.Enabled = btPasta.Enabled = cbOps.Enabled = cbLic.Enabled = cbPyn.Enabled = cbAster.Enabled = false;
         ePasta.ReadOnly = true;
-        bool ops = cbOps.Checked;
+        bool ops = cbOps.Checked, pyn = cbPyn.Checked, ast = cbAster.Checked;
         var w = new BackgroundWorker { WorkerReportsProgress = true };
-        w.DoWork += delegate { new Instalacao((txt, p) => w.ReportProgress(Math.Max(p, 0), Tuple.Create(txt, p))).Instalar(ops, atualizar); };
+        List<string> falhas = null;
+        w.DoWork += delegate
+        {
+            var ins = new Instalacao((txt, p) => w.ReportProgress(Math.Max(p, 0), Tuple.Create(txt, p)));
+            falhas = ins.Falhas;
+            ins.Instalar(ops, pyn, ast, atualizar);
+        };
         w.ProgressChanged += (o, e) =>
         {
             var x = (Tuple<string, int>)e.UserState;
@@ -533,7 +686,12 @@ class Janela : Form
                 return;
             }
             pronto = true;
-            estado.Text = "OpenFriM instalado." + (File.Exists(Cfg.ExeOps) ? " O OpenSees já vem configurado." : " Sem o OpenSees, o programa usa o solver interno.");
+            var m = new List<string>();
+            if (File.Exists(Cfg.ExeOps)) m.Add("OpenSees");
+            if (Cfg.TemPyn) m.Add("PyNite");
+            if (Cfg.TemAster) m.Add("Code_Aster");
+            estado.Text = "OpenFriM instalado. Motores: solver interno" + (m.Count > 0 ? ", " + string.Join(", ", m) : "") + "."
+                + (falhas != null && falhas.Count > 0 ? " Não deu certo — " + string.Join("; ", falhas) + " (rode o instalador de novo para tentar)." : "");
             bt.Text = "Abrir";
             if (atualizar) Abrir();
         };
@@ -556,8 +714,15 @@ static class Programa
             {
                 string p = args.FirstOrDefault(a => a.StartsWith("/pasta:", StringComparison.OrdinalIgnoreCase));
                 if (p != null) Cfg.Destino = Cfg.Normalizar(p.Substring(7));
-                if (tem("/desinstalar")) Instalacao.Desinstalar(tem("/comopensees"));
-                else new Instalacao(delegate { }).Instalar(!tem("/semopensees"), tem("/atualizar"));
+                if (tem("/desinstalar")) { Instalacao.Desinstalar(tem("/comopensees"), tem("/compynite"), tem("/comcodeaster")); return 0; }
+                string[] esc = Cfg.Escolha();                // nome do arquivo com a escolha da página vale também aqui
+                bool ops = esc != null ? esc.Contains("opensees") : !tem("/semopensees");
+                bool pyn = tem("/compynite") || esc != null && esc.Contains("pynite");
+                bool ast = tem("/comcodeaster") || esc != null && esc.Contains("codeaster");
+                var ins = new Instalacao(delegate { });
+                ins.Instalar(ops, pyn, ast, tem("/atualizar"));
+                if (ins.Falhas.Count > 0)
+                    File.WriteAllText(Path.Combine(Path.GetTempPath(), "OpenFriM-Instalador.log"), string.Join(Environment.NewLine, ins.Falhas));
                 return 0;
             }
             catch (Exception e)

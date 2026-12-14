@@ -42,6 +42,11 @@
   .bt.vazio { color: var(--acento); }
   .obs { color: var(--suave); font-size: 15px; margin: 12px 0 0; }
   .cartao .bt { margin-top: 12px; }
+  .motores { border: 1px solid var(--linha); border-radius: 6px; padding: 8px 10px; margin: 10px 0 0; }
+  .motores legend { font-weight: 600; padding: 0 4px; }
+  .motores label { display: flex; gap: 8px; align-items: baseline; margin: 6px 0; cursor: pointer; }
+  .motores label span { color: var(--suave); font-size: 14px; }
+  .motores .fixo { color: var(--suave); font-size: 14px; margin: 6px 0 0; }
   figure { margin: 22px 0; }
   figure img { width: 100%; border: 1px solid var(--linha); border-radius: 6px; display: block; }
   figcaption { color: var(--suave); font-size: 14px; margin-top: 6px; }
@@ -97,10 +102,11 @@
     analisar no <b>OpenSees</b> (1ª e 2ª ordem, flambagem e análise inelástica) e verificar as barras pela
     <b>AISC 360-16</b>, com memória de cálculo em Word. Lê e grava modelos do SAP2000.</p>
   <div class="botoes">
-    <a class="bt cheio" href="OpenFriM-Instalador.exe" download>Baixar para Windows</a>
+    <a class="bt cheio" href="#baixar">Baixar para Windows</a>
     <a class="bt vazio" href="app/">Usar a versão web</a>
   </div>
-  <p class="obs">O instalador já traz o OpenSees: baixa do site oficial e deixa configurado. A versão web não instala nada.</p>
+  <p class="obs">No download você escolhe os motores de análise (OpenSees, PyNite, Code_Aster); o instalador baixa
+    só esses e deixa configurado. A versão web não instala nada.</p>
   <figure>
     <img src="img/analise_razao.png" alt="Janela do OpenFriM com um pórtico colorido pela razão de utilização da AISC 360-16">
     <figcaption>Pórtico verificado pela AISC 360-16 (ASD): cada barra com a razão de utilização, árvore do modelo à
@@ -191,9 +197,20 @@
     <div class="cartao"><h3>Programa para Windows</h3>
       <p>Tudo: esboço livre, OpenSees, SAP2000 nos dois sentidos e memória de cálculo.</p>
       <ul><li>Windows 10 ou 11, 64 bits; não precisa de Python nem de administrador</li>
-        <li>O instalador baixa o OpenFriM (cerca de 210 MB) e o OpenSees 3.8.0 (36 MB) e cria os atalhos</li>
+        <li>O instalador baixa o OpenFriM (cerca de 210 MB), os motores marcados abaixo e cria os atalhos</li>
         <li>Você escolhe a pasta; a sugerida não pede administrador</li></ul>
-      <a class="bt cheio" href="OpenFriM-Instalador.exe" download>Baixar o instalador</a></div>
+      <fieldset class="motores" id="motores">
+        <legend>Motores de análise</legend>
+        <label><input type="checkbox" value="opensees" checked> <b>OpenSees 3.8.0</b>
+          <span>36 MB, site oficial da UC Berkeley — 1ª e 2ª ordem, flambagem e inelástica por fibras</span></label>
+        <label><input type="checkbox" value="pynite"> <b>PyNite</b>
+          <span>0,3 MB, licença MIT — 1ª ordem e 2ª ordem (P-Δ)</span></label>
+        <label><input type="checkbox" value="codeaster"> <b>Code_Aster 2025</b>
+          <span>400 MB, licença GPL (pacote Windows de simulease.com) — 1ª e 2ª ordem, flambagem</span></label>
+        <p class="fixo">O solver interno vem sempre (1ª e 2ª ordem e flambagem). No programa aparecem só os motores
+          instalados; dá para acrescentar depois rodando o instalador de novo.</p>
+      </fieldset>
+      <a class="bt cheio" id="baixar-instalador" href="OpenFriM-Instalador.exe" download="OpenFriM-Instalador+opensees.exe">Baixar o instalador</a></div>
     <div class="cartao"><h3>Versão web</h3>
       <p>As análises direto no navegador, também no celular, sem instalar.</p>
       <ul><li>Modelos prontos com as suas medidas, ou um <code>.$2k</code>/<code>.s2k</code> seu</li>
@@ -310,6 +327,22 @@ python -P -m pytest testes</pre>
 }
 @media print { #mr-portfolio-btn { display: none; } }
 </style>
+<script>
+/* Download com os motores escolhidos: o instalador é o mesmo arquivo; a escolha vai no NOME (OpenFriM-Instalador+opensees+pynite.exe),
+   que ele lê ao abrir e já deixa as caixas marcadas (dá para mudar lá). */
+(function () {
+  var caixa = document.getElementById("motores"), bt = document.getElementById("baixar-instalador");
+  if (!caixa || !bt) return;
+  function nome() {
+    var marc = Array.prototype.filter.call(caixa.querySelectorAll("input"), function (c) { return c.checked; })
+      .map(function (c) { return c.value; });
+    bt.setAttribute("download", "OpenFriM-Instalador" + (marc.length ? "+" + marc.join("+") : "+sem-motor") + ".exe");
+    bt.textContent = "Baixar o instalador" + (marc.length ? "" : " (só o solver interno)");
+  }
+  caixa.addEventListener("change", nome);
+  nome();
+})();
+</script>
 <script>
 /* Abre espaco para o botao em vez de cobrir o que ja existia no canto.
    1) empurra para a esquerda o conteudo da barra que ocupa aquele espaco;

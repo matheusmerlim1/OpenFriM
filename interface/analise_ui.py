@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, 
 
 from nucleo import modelador as M
 from nucleo.conversor_sap import combos_analisaveis
-from nucleo.projeto import ANALISES_MOTOR, MOTORES, motor_disponivel
+from nucleo.projeto import ANALISES_MOTOR, MOTORES, motor_disponivel, motores_instalados
 
 
 def _fmt(f: float) -> str:
@@ -129,7 +129,7 @@ class DialogoAnalise(QDialog):
             self.cb_analise.addItem(t, k)
         self.cb_analise.setCurrentIndex(max(0, self.cb_analise.findData(analise)))
         self.cb_motor = QComboBox()
-        for k, nome in MOTORES.items():
+        for k, nome in motores_instalados().items():
             self.cb_motor.addItem(nome, k)
         self.cb_motor.setCurrentIndex(max(0, self.cb_motor.findData(motor)))
         f.addRow("Análise", self.cb_analise)

@@ -182,6 +182,7 @@ class ArquivoMixin:
             definir_opensees(arq)
             self.cfg.setValue("opensees_exe", arq)
             self.log(f"OpenSees: {arq}")
+            self.atualizar_motores()
 
     def _pedir_aster(self):
         from nucleo import motor_code_aster as CA
@@ -190,6 +191,18 @@ class ArquivoMixin:
             CA.definir(arq)
             self.cfg.setValue("code_aster_exe", arq)
             self.log(f"Code_Aster: {arq}")
+            self.atualizar_motores()
+
+    def atualizar_motores(self):
+        """Refaz a lista do seletor de motor com o que está instalado agora (mantém a escolha se ainda existir)."""
+        from nucleo.projeto import motores_instalados
+        atual = self.cb_motor.currentData()
+        self.cb_motor.blockSignals(True)
+        self.cb_motor.clear()
+        for k, nome in motores_instalados().items():
+            self.cb_motor.addItem(nome, k)
+        self.cb_motor.setCurrentIndex(max(0, self.cb_motor.findData(atual)))
+        self.cb_motor.blockSignals(False)
 
     def abrir(self, arquivo: str):
         from PySide6.QtWidgets import QApplication

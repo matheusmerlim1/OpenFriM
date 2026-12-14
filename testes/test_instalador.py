@@ -171,3 +171,65 @@ def test_arquivo_preso_no_meio_da_troca_volta_tudo(caso):
         cod, _ = caso.rodar("/atualizar")
     assert cod == 1 and (caso.padrao / "OpenFriM.exe").read_text() == "programa 1"
     assert (caso.padrao / "_internal" / "lib1.dll").exists()
+
+
+def _publicar_motores(caso, msi=b"nao e um msi"):
+    """PyNite = 2 wheels (zip) e Code_Aster = .msi, cada um com o .sha256 ao lado (o instalador de teste confere)."""
+    for nome, arquivos in (("pynite.whl", {"Pynite/__init__.py": "", "Pynite/FEModel3D.py": ""}),
+                           ("prettytable.whl", {"prettytable/__init__.py": ""})):
+        arq = caso.web / nome
+        with zipfile.ZipFile(arq, "w") as z:
+            for k, v in arquivos.items():
+                z.writestr(k, v)
+    (caso.web / "aster.msi").write_bytes(msi)
+    for nome in ("pynite.whl", "prettytable.whl", "aster.msi"):
+        sha = hashlib.sha256((caso.web / nome).read_bytes()).hexdigest()
+        (caso.web / (nome + ".sha256")).write_text(f"{sha}  {nome}\n")
+
+
+def test_escolha_da_pagina_no_nome_do_arquivo_instala_o_pynite(caso):
+    """Pedido (14/dez): a página escolhe os motores; a escolha vai no nome do instalador baixado."""
+    _publicar_motores(caso)
+    escolhido = caso.base / "OpenFriM-Instalador+pynite (1).exe"     # o navegador pode acrescentar " (1)"
+    escolhido.write_bytes(caso.exe.read_bytes())
+    caso.opensees.unlink()
+    assert caso.rodar(exe=escolhido) == (0, "")
+    pyn = caso.local / "Programs" / "PyNite"
+    assert (pyn / "Pynite" / "FEModel3D.py").exists() and (pyn / "prettytable" / "__init__.py").exists()
+    assert not caso.opensees.exists()                                    # não escolhido na página: não baixa
+    from nucleo import motor_pynite as PN
+    assert PN.PASTA.parts[-2:] == pyn.parts[-2:]                         # o programa procura no mesmo lugar
+    assert caso.rodar("/desinstalar", "/compynite", exe=caso.copia) == (0, "")
+    assert not pyn.exists()
+
+
+def test_motor_que_falha_nao_desfaz_o_openfrim(caso):
+    _publicar_motores(caso, msi=b"pacote estragado")
+    cod, log = caso.rodar("/comcodeaster")
+    assert cod == 0 and (caso.padrao / "OpenFriM.exe").exists()
+    assert "Code_Aster" in log and "msiexec" in log
+    assert not (caso.local / "Programs" / "code_aster").exists()
+    assert not (caso.local / "Programs" / "code_aster.novo").exists()
+
+
+@pytest.mark.skipif(not os.environ.get("OPENFRIM_TESTE_ASTER_MSI"), reason="defina OPENFRIM_TESTE_ASTER_MSI = caminho do "
+                    "code-aster_v2025_std.msi (398 MB; extrai ~2,6 GB)")
+def test_code_aster_real_extraido_e_preparado_em_pasta_com_espaco(caso):
+    """Pacote real da simulease: msiexec /a + post_install.bat (que usa %~dp0 sem aspas → roda pelo nome curto 8.3;
+    a pasta do teste tem espaço e &, como 'C:\\Users\\João Silva'). Depois o run_aster tem de rodar."""
+    _publicar_motores(caso)
+    (caso.web / "aster.msi").unlink()
+    os.link(os.environ["OPENFRIM_TESTE_ASTER_MSI"], caso.web / "aster.msi")
+    sha = hashlib.sha256((caso.web / "aster.msi").read_bytes()).hexdigest()
+    (caso.web / "aster.msi.sha256").write_text(f"{sha}  aster.msi\n")
+    cod, log = caso.rodar("/comcodeaster")
+    assert (cod, log) == (0, "")
+    raiz = caso.local / "Programs" / "code_aster"
+    run = max(raiz.glob("code_aster/*/*/bin/run_aster.bat"))
+    assert (run.parents[1] / "Python311").exists()                  # junção do post_install
+    p = subprocess.run([str(run), "--version"], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                       timeout=300)
+    assert "17" in p.stdout + p.stderr
+    r = caso.rodar("/desinstalar", "/comcodeaster", exe=caso.copia)
+    assert r == (0, ""), r[1][:3000]
+    assert not raiz.exists()
