@@ -36,7 +36,8 @@ class BarraArquivoMixin:
         botao("abrir", "Abrir (.$2k, .s2k, .sdb, .sldprt, .igs)", self._pedir_arquivo)
         botao("salvar", "Salvar", lambda: self.salvar(),
               [("Salvar", lambda: self.salvar()), ("Salvar como…", lambda: self.salvar(como=True)),
-               ("Exportar para o SAP2000…", lambda: self.exportar_sap())])
+               ("Exportar para o SAP2000…", lambda: self.exportar_sap()),
+               ("Exportar para o SOLIDWORKS (.sldprt)…", lambda: self.exportar_sw())])
         botao("imprimir", "Print da janela", lambda: self.print_janela(),
               [("Print da janela", lambda: self.print_janela()), ("Relatório…", lambda: self.relatorio())])
         ta.addSeparator()

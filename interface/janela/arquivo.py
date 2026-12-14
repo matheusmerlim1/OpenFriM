@@ -10,6 +10,10 @@ from nucleo import registro_erros as R
 from interface.janela.constantes import VERSAO
 
 
+FILTROS_SALVAR = ("OpenFriM / SAP2000 com os dados do OpenFriM (*.$2k);;SAP2000 — só o modelo (*.s2k);;"
+                  "SOLIDWORKS — peça soldada (*.sldprt)")
+
+
 class ArquivoMixin:
     """Arquivo: novo, abrir, importar (IGES/SOLIDWORKS), exportar e salvar. (parte de Janela)."""
 
@@ -259,9 +263,9 @@ class ArquivoMixin:
         if not self.proj:
             return None
         if arq is None:
-            sug = str(self.proj.arquivo.with_suffix(".sdb" if disponivel() else ".$2k"))
-            filtros = ("SAP2000 binário (*.sdb);;SAP2000 texto (*.$2k *.s2k)" if disponivel()
-                       else "SAP2000 texto (*.$2k *.s2k)")
+            sug = str(self.proj.arquivo.with_suffix(".sdb" if disponivel() else ".s2k"))
+            filtros = ("SAP2000 binário (*.sdb);;SAP2000 texto (*.s2k *.$2k)" if disponivel()
+                       else "SAP2000 texto (*.s2k *.$2k)")
             arq, _ = QFileDialog.getSaveFileName(self, "Exportar para o SAP2000", sug, filtros)
             if not arq:
                 return None
@@ -282,8 +286,39 @@ class ArquivoMixin:
         m = self.proj.sap
         self.log(f"Exportado para o SAP2000: {p} — {len(m.juntas)} nós, {len(m.barras)} barras, {len(m.secoes)} "
                  f"seções (AISC pela biblioteca AISC16M; demais com modificadores que reproduzem o catálogo), "
-                 f"{len(m.padroes)} padrões, {len(m.combos)} combinações.")
+                 f"{len(m.padroes)} padrões, {len(m.combos)} combinações; sem as tabelas próprias do OpenFriM "
+                 "(o SAP2000 abre sem avisos).")
         return p
+
+    def exportar_sw(self, arq: str | None = None) -> None:
+        """Peça soldada nativa do SOLIDWORKS (.sldprt): um esboço 3D e um membro estrutural por perfil, com o material
+        e o datacard (nucleo.sw_gravar), feita no SOLIDWORKS próprio do OpenFriM, em segundo plano."""
+        import copy
+        import os
+        from nucleo import sw_com, sw_gravar
+        if not self.proj:
+            return None
+        if not sw_com.disponivel():
+            QMessageBox.warning(self, "SOLIDWORKS", "O SOLIDWORKS não está instalado nesta máquina.")
+            return None
+        if arq is None:
+            arq, _ = QFileDialog.getSaveFileName(self, "Salvar peça soldada do SOLIDWORKS",
+                                                 str(self.proj.arquivo.with_suffix(".SLDPRT")),
+                                                 "Peça soldada do SOLIDWORKS (*.sldprt)")
+            if not arq:
+                return None
+        pid = int(os.environ["OPENFRIM_SW_PID"]) if os.environ.get("OPENFRIM_SW_PID") else None
+        self.log(f"Gerando {Path(arq).name} no SOLIDWORKS próprio do OpenFriM (área de trabalho virtual separada; o "
+                 "seu SOLIDWORKS não é tocado)…")
+        self._em_segundo_plano(sw_gravar.gravar_sldprt, self._sw_gravado, copy.deepcopy(self.proj.sap), arq,
+                               pid=pid)
+        return None
+
+    def _sw_gravado(self, r: dict):
+        self.log(f"Peça soldada do SOLIDWORKS salva: {r['arquivo']} — {r['barras']} barra(s) em {r['membros']} "
+                 f"membro(s) estrutural(is) ({', '.join(r['perfis'])}); material {r['material'] or '—'}; perfis de "
+                 f"soldagem na pasta \"{Path(r['arquivo']).stem} - perfis SOLIDWORKS\".")
+        return r
 
     def _carregar(self, proj: Projeto):
         self._rot_desloc, self._rotulos_vista = {}, []           # valores arrastados: do modelo anterior não
@@ -312,12 +347,17 @@ class ArquivoMixin:
             return None
         arq = None
         if como or (not self.proj.arquivo.exists() and self.proj.arquivo.name == "sem título.$2k"):
-            arq, _ = QFileDialog.getSaveFileName(self, "Salvar modelo", str(self.proj.arquivo),
-                                                 "SAP2000 texto (*.$2k)")
+            arq, _ = QFileDialog.getSaveFileName(self, "Salvar modelo", str(self.proj.arquivo), FILTROS_SALVAR)
             if not arq:
                 return None
+            ext = Path(arq).suffix.lower()
+            if ext == ".sldprt":                     # cópia para o SOLIDWORKS: o arquivo do projeto continua o .$2k
+                return self.exportar_sw(arq)
+            if ext in (".s2k", ".sdb"):              # cópia só para o SAP2000 (sem as tabelas do OpenFriM)
+                return self.exportar_sap(arq)
         p = self.proj.salvar(arq)
         self.modificado = False
         self._titulo()
-        self.log(f"Modelo salvo: {p}  (o mesmo arquivo abre no SAP2000: File › Import › SAP2000 .s2k)")
+        self.log(f"Modelo salvo: {p}  (abre no SAP2000: File › Import › SAP2000 .s2k; para uma cópia só do SAP2000 "
+                 "ou uma peça soldada do SOLIDWORKS: Salvar como… › tipo .s2k ou .sldprt)")
         return p

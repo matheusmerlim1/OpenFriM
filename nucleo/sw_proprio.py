@@ -20,6 +20,7 @@ from pathlib import Path
 
 AREA = int(os.environ.get("OPENFRIM_SW_AREA", "4") or 4)
 REGISTRO = Path.home() / ".openfrim" / "sw_proprio.json"
+ESPERA_SAIDA = 30.0                      # s: depois do ExitApp, tempo até encerrar a instância própria que não saiu
 _vigias: dict[int, threading.Event] = {}
 
 
@@ -219,6 +220,7 @@ def fechar(pid: int) -> bool:
     """Fecha a instância própria (só se o PID estiver no registro, com o mesmo início de processo)."""
     if pid not in meus():
         return False
+    inicio = ler_registro().get(pid)
     sw = _rot().get(pid)
     if sw is not None:
         try:
@@ -226,6 +228,25 @@ def fechar(pid: int) -> bool:
             sw.ExitApp()
         except Exception:  # noqa: BLE001
             pass
+    del sw
+    # ExitApp às vezes não termina o processo (14/dez: ficou vivo com ~570 MB depois do teste) → espera e encerra
+    t0 = time.time()
+    while True:
+        p = processo(pid)
+        if not p or abs(p[0] - inicio) > 1.0:                           # saiu (ou o PID já é de outro processo)
+            break
+        if time.time() - t0 >= ESPERA_SAIDA:
+            _encerrar(pid)
+            break
+        time.sleep(0.5)
     parar_vigia(pid)
     gravar_registro({k: v for k, v in ler_registro().items() if k != pid})
     return True
+
+
+def _encerrar(pid: int) -> None:
+    """Encerra o processo (só chamado para a instância PRÓPRIA, conferida pelo registro e pelo início)."""
+    try:
+        os.kill(int(pid), 9)                                            # Windows: TerminateProcess
+    except OSError:
+        pass

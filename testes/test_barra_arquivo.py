@@ -27,8 +27,8 @@ def test_barra_tem_os_botoes_na_ordem_e_com_menus(j):
     ac = j.acoes_arquivo
     assert list(ac) == ["inicio", "novo", "abrir", "salvar", "imprimir", "desfazer", "refazer", "selecionar", "rodar"]
     assert all(not a.icon().isNull() for a in ac.values())
-    assert [x.text() for x in ac["salvar"].menu().actions()] == ["Salvar", "Salvar como…",
-                                                                    "Exportar para o SAP2000…"]
+    assert [x.text() for x in ac["salvar"].menu().actions()] == ["Salvar", "Salvar como…", "Exportar para o SAP2000…",
+                                                                    "Exportar para o SOLIDWORKS (.sldprt)…"]
     assert ac["novo"].menu() is not None and ac["imprimir"].menu() is not None
 
 

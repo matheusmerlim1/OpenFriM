@@ -81,14 +81,19 @@ def secao_para_sap(nm: str, s: dict) -> dict:
     return s
 
 
+PROPRIAS = "OPENSEES INTERFACE"         # prefixo das tabelas próprias do OpenFriM no .$2k
+
+
 def _sim_txt(v) -> bool:
     return v is True or str(v).strip().lower() == "yes"
 
 
-def escrever_s2k(m: ModeloSAP, caminho: str | Path) -> Path:
+def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path:
     """Grava o modelo no formato de texto do SAP2000 (N, mm) — abre no SAP2000 (File › Import ou Open) com perfis,
     padrões, casos, cargas e combinações; ler_sap() do arquivo devolve o mesmo modelo. Nós e barras voltam com o nome
-    original do SAP2000; as propriedades exatas das seções ficam também na tabela própria OPENSEES INTERFACE - SECOES."""
+    original do SAP2000; as propriedades exatas das seções ficam também na tabela própria OPENSEES INTERFACE - SECOES.
+    limpo: arquivo só para o SAP2000 — sem as tabelas próprias do OpenFriM (OPENSEES INTERFACE - …: verificação,
+    cores, seções exatas, esboço, tipos de área), que o SAP2000 não conhece; o arquivo do projeto não muda."""
     T: list[tuple[str, list[str]]] = []
     J, F = m.nome_junta, m.nome_barra
 
@@ -216,13 +221,16 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path) -> Path:
     for nome, linhas in tabelas_area(m):
         tab(nome, linhas)
 
+    if limpo:
+        T = [(n, ls) for n, ls in T if not n.startswith(PROPRIAS)]
     caminho = Path(caminho)
     txt = [f"File {caminho.name} gravado pelo opensees-interface (N, mm)", ""]
     for nome, linhas in T:
         txt += [f'TABLE:  "{nome}"', *linhas, ""]
     txt.append("END TABLE DATA")
     caminho.write_text("\n".join(txt) + "\n", encoding="utf-8")
-    m.arquivo = str(caminho)
+    if not limpo:
+        m.arquivo = str(caminho)
     return caminho
 
 
@@ -335,17 +343,17 @@ def _componentes(v) -> list[tuple[str, float]]:
         return [(k, float(c)) for k, c in zip(("X", "Y", "Z"), v) if abs(c) > 1e-12]
 
 
-def exportar_sap(m: ModeloSAP, caminho: str | Path) -> Path:
+def exportar_sap(m: ModeloSAP, caminho: str | Path, limpo: bool = True) -> Path:
     """Arquivo para o SAP2000: .$2k / .s2k (texto) ou .sdb (o SAP2000 instalado abre o texto numa instância própria
-    e oculta e salva o .sdb)."""
+    e oculta e salva o .sdb). limpo (padrão): sem as tabelas próprias do OpenFriM."""
     caminho = Path(caminho)
     if caminho.suffix.lower() != ".sdb":
-        return escrever_s2k(m, caminho)
+        return escrever_s2k(m, caminho, limpo)
     import copy
     import tempfile
     from nucleo.sap_api import gravar_sdb
     with tempfile.TemporaryDirectory() as tmp:
         txt = Path(tmp) / (caminho.stem + ".$2k")
-        escrever_s2k(copy.deepcopy(m), txt)
+        escrever_s2k(copy.deepcopy(m), txt, limpo=True)
         gravar_sdb(txt, caminho)
     return caminho

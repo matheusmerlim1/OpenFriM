@@ -53,9 +53,29 @@ def test_fechar_so_a_instancia_registrada(registro, monkeypatch):
     monkeypatch.setattr(sw_proprio, "_rot", lambda: {11: SW(11), 22: SW(22)})
     monkeypatch.setattr(sw_proprio, "processo", lambda pid: (5.0, 1))
     sw_proprio.gravar_registro({22: 5.0})
+    encerrados = []
+    monkeypatch.setattr(sw_proprio, "ESPERA_SAIDA", 0.0)
+    monkeypatch.setattr(sw_proprio, "_encerrar", encerrados.append)
     assert not sw_proprio.fechar(11)                                   # a do usuário: nunca
     assert sw_proprio.fechar(22)
     assert fechadas == [22] and sw_proprio.ler_registro() == {}
+    assert encerrados == [22]                  # ExitApp não terminou o processo (14/dez): a própria é encerrada
+
+
+def test_fechar_nao_encerra_quem_ja_saiu(registro, monkeypatch):
+    encerrados, saiu = [], []
+
+    class SW:
+        def CloseAllDocuments(self, _):
+            pass
+
+        def ExitApp(self):
+            saiu.append(True)
+    monkeypatch.setattr(sw_proprio, "_rot", lambda: {22: SW()})
+    monkeypatch.setattr(sw_proprio, "processo", lambda pid: None if saiu else (5.0, 1))
+    monkeypatch.setattr(sw_proprio, "_encerrar", encerrados.append)
+    sw_proprio.gravar_registro({22: 5.0})
+    assert sw_proprio.fechar(22) and encerrados == []
 
 
 def test_area_padrao_e_quatro():

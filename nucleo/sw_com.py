@@ -258,17 +258,9 @@ def abrir(sw, caminho: str | Path):
             continue
     e = VARIANT(pythoncom.VT_BYREF | pythoncom.VT_I4, 0)
     w = VARIANT(pythoncom.VT_BYREF | pythoncom.VT_I4, 0)
-    try:
-        sw.DocumentVisible(False, 1)                                    # não aparece janela no SOLIDWORKS aberto
-    except Exception:  # noqa: BLE001
-        pass
-    try:
-        doc = sw.OpenDoc6(caminho, 1, 1 | 2, "", e, w)                # peça, silencioso + só leitura
-    finally:
-        try:
-            sw.DocumentVisible(True, 1)
-        except Exception:  # noqa: BLE001
-            pass
+    # documento VISÍVEL (na instância própria, que fica na área de trabalho virtual separada): aberto invisível, o
+    # SOLIDWORKS não tem a malha das faces (GetTessTriangles → exceção) nem as linhas do esboço (GetLines2 vazio)
+    doc = sw.OpenDoc6(caminho, 1, 1 | 2, "", e, w)                    # peça, silencioso + só leitura
     if doc is None:
         raise RuntimeError(f"o SOLIDWORKS não abriu {caminho} (erro {e.value})")
     return doc, True

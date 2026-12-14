@@ -82,13 +82,23 @@ memória de cálculo em Word. O modelo volta para o SAP2000 com perfis, cargas e
 - A árvore de cargas mostra a força aplicada em cada carga e a resultante de cada padrão.
 - Vento NBR 6123: as barras atingidas são escolhidas de dois jeitos. No automático, entram todas as barras do plano
   escolhido. Com "Escolher na vista…", você clica nas barras e o ✓ volta ao diálogo. O perfil não é mais pedido.
-- Barra de arquivo no estilo do SOLIDWORKS: Início, Novo ▾, Abrir, Salvar ▾ (Salvar como, Exportar SAP2000),
+- Barra de arquivo no estilo do SOLIDWORKS: Início, Novo ▾, Abrir, Salvar ▾ (Salvar como, Exportar SAP2000, Exportar SOLIDWORKS),
   Imprimir ▾ (print, relatório), Desfazer/Refazer (Ctrl+Z/Ctrl+Y; valem para esboço, membros, cargas, vento e
   exclusões na árvore), Selecionar e Rodar (semáforo).
 - Membro estrutural substitui o perfil anterior: uma linha ou arco nunca fica com dois perfis (as barras que já
   estão no trecho trocam de perfil; barra repetida é removida).
 - Novo modelo: o perfil é escolhido na lista do catálogo (família + perfil) ou digitado.
 - Abrir aceita .$2k/.s2k/.sdb, .sldprt (peça soldada) e .igs/.iges (linhas). Não há botões de importar separados.
+- **Salvar para o SOLIDWORKS e para o SAP2000** (*Salvar como…* › tipo, ou *Arquivo › Exportar*): o projeto continua no
+  `.$2k` (com os dados do OpenFriM) e sai uma cópia:
+  - `.s2k` / `.sdb` só com as tabelas do SAP2000 (sem as `OPENSEES INTERFACE - …`): o SAP2000 abre sem avisos;
+  - `.sldprt` = peça soldada nativa, feita no SOLIDWORKS próprio do OpenFriM (área de trabalho virtual 4; o seu
+    SOLIDWORKS não é tocado): recurso Soldagem, um esboço 3D com as linhas e UM membro estrutural por perfil (um
+    grupo por barra, com o ângulo e o ponto de inserção do modelo); os perfis de soldagem (`.sldlfp`, contorno igual
+    ao da vista 3D) ficam em "`<nome> - perfis SOLIDWORKS`"; material da biblioteca do SOLIDWORKS (ex. A36 → ASTM A36
+    Steel; sem equivalente, o nome vai como texto) e datacard Friplan (Title/TitlePT, Spec/SpecPT, Material, Mass) na
+    peça e em cada item da lista de corte. Abrir o `.sldprt` no OpenFriM devolve o mesmo modelo (teste com o
+    SOLIDWORKS: sólido a menos de 0,5 mm).
 
 Sem o OpenSees, um solver interno faz 1ª e 2ª ordem elástica e flambagem (conferido com o OpenSees em todos os modelos prontos).
 

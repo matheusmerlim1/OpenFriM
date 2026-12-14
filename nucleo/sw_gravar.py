@@ -1,0 +1,302 @@
+"""Grava o modelo como PEÇA SOLDADA nativa do SOLIDWORKS (.sldprt), no SOLIDWORKS próprio do OpenFriM (área de trabalho
+virtual separada — nucleo/sw_proprio.py; o SOLIDWORKS do usuário não é tocado).
+
+Como o usuário modela: recurso Soldagem → UM esboço 3D com as linhas das barras → UM membro estrutural por perfil (um
+grupo por barra, cada um com o seu ângulo). O perfil de cada seção é gravado como perfil de soldagem (.sldlfp) na pasta
+"<nome> - perfis SOLIDWORKS" ao lado da peça, desenhado com o contorno da seção do OpenFriM (nucleo.perfil_3d: os
+raios do catálogo do SOLIDWORKS, a forma editada ou as dimensões) — o sólido fica igual ao da vista 3D do programa.
+
+Orientação: num esboço 3D, o SOLIDWORKS põe o perfil de uma linha na direção u com os eixos (e0, f0) de base_perfil(u)
+(medido no Gerador de modelo 3D do Navisworks, perfis.base_perfil) girados pelo ângulo do grupo. O contorno é gravado
+com x = eixo local 2 e y = eixo local 3 (base de mesma mão do SOLIDWORKS: e2 × e3 = eixo 1); o ângulo do grupo é o que
+leva e0 até o eixo local 2 da barra; o ponto de inserção (cardinal) desloca a linha.
+
+Datacard (padrão Friplan): Title/TitlePT, Spec/SpecPT, Material/MaterialPT, Mass, Description na peça; Title/TitlePT,
+Spec/SpecPT (com o comprimento), Material/MaterialPT e Mass em cada item da lista de corte. Material: o da biblioteca
+do SOLIDWORKS de mesmo nome (o OpenFriM aplica o material à PEÇA — a API não aplica por corpo); sem equivalente, o
+nome do material do modelo vai como texto nas propriedades."""
+from __future__ import annotations
+
+import math
+import re
+from collections import Counter
+from pathlib import Path
+
+import numpy as np
+
+SNAPS = (9, 60, 249, 266, 275, 276)      # capturas do esboço desligadas durante a criação (como o Gerador NWD)
+SW_TEXTO, SW_SUBSTITUIR = 30, 1          # swCustomInfoText, swCustomPropertyReplaceValue
+EQUIVALENTES = {"A36": ("solidworks materials", "ASTM A36 Steel"), "S355": ("SolidWorks DIN Materials", "1.0045 (S355JR)"),
+                "S235": ("SolidWorks DIN Materials", "1.0038 (S235JRG2)"), "AISI1020": ("solidworks materials", "AISI 1020")}
+
+
+# ---------------------------------------------------------------- geometria (sem SOLIDWORKS)
+
+def base_perfil(u) -> tuple[np.ndarray, np.ndarray]:
+    """(e0, f0): eixos X e Y do esboço do perfil, no modelo, para um membro de ângulo 0 na direção u (esboço 3D)."""
+    a, b, c = (float(x) for x in np.asarray(u, float) / np.linalg.norm(u))
+    if c < -1 + 1e-9:
+        return np.array([1.0, 0, 0]), np.array([0, -1.0, 0])
+    return (np.array([1 - a * a / (1 + c), -a * b / (1 + c), -a]),
+            np.array([-a * b / (1 + c), 1 - b * b / (1 + c), -b]))
+
+
+def angulo_grupo(u, e2) -> float:
+    """Ângulo (rad) do grupo que leva o X do esboço do perfil até o eixo local 2 da barra."""
+    e0, f0 = base_perfil(u)
+    return math.atan2(float(e2 @ f0), float(e2 @ e0))
+
+
+def nome_arquivo(nome: str) -> str:
+    return re.sub(r'[\\/:*?"<>|]+', "_", str(nome)).strip() or "perfil"
+
+
+def planejar(m) -> dict:
+    """{"perfis": {seção: [anéis (x = local 2, y = local 3), mm]}, "membros": {seção: [(p1, p2, ângulo), …] em mm},
+    "material": {seção: nome}, "comprimento": {seção: mm}} — barras de comprimento nulo ficam de fora."""
+    from .perfil_3d import aneis, deslocamento_caixa, eixos_barra
+    from .sap.geometria import deslocamentos_no
+    perfis, membros, material, comp = {}, {}, {}, Counter()
+    for f in sorted(m.barras):
+        b = m.barras[f]
+        nome = b.get("secao")
+        s = m.secoes.get(nome, {})
+        xi, xj = np.asarray(m.juntas[b["i"]], float), np.asarray(m.juntas[b["j"]], float)
+        if b.get("jt_off"):
+            oi, oj = deslocamentos_no(m, f)
+            xi, xj = xi + oi, xj + oj
+        if np.linalg.norm(xj - xi) < 1e-6:
+            continue
+        if nome not in perfis:
+            rs = aneis(s)
+            perfis[nome] = [np.c_[r[:, 1], r[:, 0]] for r in rs]
+            material[nome] = s.get("Material") or ""
+        _, e2, e3 = eixos_barra(xi, xj, float(b.get("ang", 0.0) or 0.0))
+        c = deslocamento_caixa(int(b.get("cardinal", 10) or 10), s)
+        d = c[0] * e3 + c[1] * e2
+        membros.setdefault(nome, []).append((xi + d, xj + d, angulo_grupo(xj - xi, e2)))
+        comp[nome] += float(np.linalg.norm(xj - xi))
+    return {"perfis": perfis, "membros": membros, "material": material, "comprimento": dict(comp)}
+
+
+def vertices_previstos(p1, p2, anel, ang) -> np.ndarray:
+    """Vértices do sólido na ponta p1 (mm), como o SOLIDWORKS os põe (testes de orientação)."""
+    e0, f0 = base_perfil(np.subtract(p2, p1))
+    ex, ey = math.cos(ang) * e0 + math.sin(ang) * f0, -math.sin(ang) * e0 + math.cos(ang) * f0
+    return np.array([np.asarray(p1, float) + x * ex + y * ey for x, y in anel])
+
+
+def material_sw(nome: str) -> tuple[str, str] | None:
+    """(biblioteca, material) do SOLIDWORKS para o material do modelo — o de mesmo nome ou o equivalente."""
+    from . import materiais as M
+    if nome in EQUIVALENTES:
+        return EQUIVALENTES[nome]
+    for bib, mats in M.bibliotecas().items():
+        if not bib.startswith("SOLIDWORKS — "):
+            continue
+        for mt in mats:
+            if nome in (mt.nome_modelo, mt.nome):
+                return bib.split(" — ", 1)[1], mt.nome
+    return None
+
+
+# ---------------------------------------------------------------- SOLIDWORKS (COM)
+
+def _call(obj, nome, *args):
+    """Chama MÉTODO mesmo quando o pywin32 o confunde com propriedade."""
+    import pythoncom
+    import win32com.client
+    o = obj._oleobj_
+    r = o.Invoke(o.GetIDsOfNames(nome), 0, pythoncom.DISPATCH_METHOD, True, *args)
+    return win32com.client.Dispatch(r) if type(r).__name__ == "PyIDispatch" else r
+
+
+def _arr(objs):
+    import pythoncom
+    from win32com.client import VARIANT
+    return VARIANT(pythoncom.VT_ARRAY | pythoncom.VT_DISPATCH, [getattr(x, "_oleobj_", x) for x in objs])
+
+
+def _nova_peca(sw):
+    return sw.NewDocument(sw.GetUserPreferenceStringValue(8), 0, 0, 0)        # template de peça padrão
+
+
+def _plano_frontal(doc):
+    from .sw_com import prop
+    f = prop(doc, "FirstFeature")
+    while f is not None:
+        if prop(f, "GetTypeName2") == "RefPlane":
+            return f                                                         # 1º plano = frontal (XY)
+        f = prop(f, "GetNextFeature")
+    raise RuntimeError("peça sem plano frontal")
+
+
+def gravar_perfil(sw, anel_mm: list, arquivo: Path) -> str:
+    """Perfil de soldagem (.sldlfp) com o contorno no plano frontal (origem = linha do membro). Devolve a configuração
+    a passar ao membro: "" — com uma configuração só, o SOLIDWORKS não aceita o nome dela ("default")."""
+    from .perfis_sw import _eh_circulo
+    from .sw_com import prop
+    doc = _nova_peca(sw)
+    try:
+        skm = doc.SketchManager
+        doc.ClearSelection2(True)
+        _plano_frontal(doc).Select2(False, 0)
+        skm.InsertSketch(True)
+        skm.AddToDB, skm.AutoSolve = True, False
+        for r in anel_mm:
+            r = np.asarray(r, float) / 1000.0
+            if _eh_circulo(r * 1000.0):
+                c = r.mean(axis=0)
+                skm.CreateCircleByRadius(float(c[0]), float(c[1]), 0.0, float(np.linalg.norm(r - c, axis=1).mean()))
+                continue
+            for a, b in zip(r, np.roll(r, -1, axis=0)):
+                if np.linalg.norm(b - a) > 1e-7:
+                    skm.CreateLine(float(a[0]), float(a[1]), 0.0, float(b[0]), float(b[1]), 0.0)
+        skm.AddToDB, skm.AutoSolve = False, True
+        skm.InsertSketch(True)
+        arquivo.parent.mkdir(parents=True, exist_ok=True)
+        e = doc.SaveAs3(str(arquivo), 0, 1)
+        if e or not arquivo.exists():
+            raise RuntimeError(f"o SOLIDWORKS não gravou o perfil {arquivo.name} (erro {e})")
+        return ""
+    finally:
+        sw.CloseDoc(prop(doc, "GetTitle"))
+
+
+def _props(mgr, valores):
+    for nome, valor in valores:
+        try:
+            _call(mgr, "Add3", nome, SW_TEXTO, str(valor), SW_SUBSTITUIR)
+        except Exception:  # noqa: BLE001 — propriedade é complemento: segue
+            pass
+
+
+def _datacard(doc, arquivo: Path, titulo: str, mat_txt: str | None, plano: dict) -> int:
+    """Propriedades da peça e dos itens da lista de corte (padrão Friplan). Devolve quantos itens ganharam datacard."""
+    from .sw_com import prop
+    nome = arquivo.name
+    mat = f'"SW-Material@{nome}"' if mat_txt is None else mat_txt
+    spec = "Estrutura metálica — " + ", ".join(sorted(plano["membros"]))
+    _props(doc.Extension.CustomPropertyManager(""), [
+        ("Title", titulo), ("TitlePT", titulo), ("Spec", spec), ("SpecPT", spec), ("Material", mat), ("MaterialPT", mat),
+        ("Mass", f'"SW-Mass@{nome}"'), ("Description", "Gerado pelo OpenFriM")])
+    n = 0
+    f = prop(doc, "FirstFeature")
+    while f is not None:
+        if prop(f, "GetTypeName2") == "SolidBodyFolder":
+            sub = prop(f, "GetFirstSubFeature")
+            while sub is not None:
+                if prop(sub, "GetTypeName2") == "CutListFolder":
+                    ref = f"@@@{prop(sub, 'Name')}@{nome}"
+                    perfil = _perfil_do_item(sub, plano)
+                    m_item = f'"SW-Material{ref}"' if mat_txt is None else mat_txt
+                    sp = f'{perfil} x "LENGTH{ref}"mm'
+                    _props(sub.CustomPropertyManager, [
+                        ("Title", "Perfil " + perfil), ("TitlePT", "Perfil " + perfil), ("Spec", sp), ("SpecPT", sp),
+                        ("Material", m_item), ("MaterialPT", m_item), ("Mass", f'"SW-Mass{ref}"')])
+                    n += 1
+                sub = prop(sub, "GetNextSubFeature")
+        f = prop(f, "GetNextFeature")
+    return n
+
+
+def _perfil_do_item(pasta, plano: dict) -> str:
+    """Perfil do item da lista de corte: a seção cujo membro gerou o 1º corpo do item."""
+    from .sw_com import prop
+    try:
+        corpos = list(prop(pasta, "GetBodies") or ())
+        for c in corpos:
+            for fe in (prop(c, "GetFeatures") or ()):
+                if prop(fe, "GetTypeName2") == "WeldMemberFeat":
+                    return str(prop(fe, "Name"))
+    except Exception:  # noqa: BLE001
+        pass
+    return next(iter(plano["membros"]), "")
+
+
+def gravar_sldprt(m, caminho: str | Path, log=lambda t: None, pid: int | None = None) -> dict:
+    """Grava o modelo como peça soldada .sldprt. pid: SOLIDWORKS de teste (OPENFRIM_SW_PID); sem ele, o próprio
+    (aberto e fechado aqui se não estava aberto). Devolve {"arquivo", "membros", "barras", "perfis", "material"}."""
+    import pythoncom
+    from . import sw_com, sw_proprio
+    from .sw_com import prop
+    caminho = Path(caminho).resolve()
+    plano = planejar(m)
+    if not plano["membros"]:
+        raise ValueError("o modelo não tem barras para gravar no SOLIDWORKS")
+    pythoncom.CoInitialize()
+    if pid:
+        sw, criado = sw_com.conectar(pid), False
+    else:
+        sw, pid, criado = sw_proprio.conectar(log)
+    try:
+        pasta = caminho.parent / f"{caminho.stem} - perfis SOLIDWORKS"
+        libs = {}
+        for nome, anel in plano["perfis"].items():
+            arq = pasta / (nome_arquivo(nome) + ".sldlfp")
+            libs[nome] = (arq, gravar_perfil(sw, anel, arq))
+        log(f"{len(libs)} perfil(is) de soldagem gravados em {pasta.name}")
+        for k in SNAPS:
+            sw.SetUserPreferenceToggle(k, False)
+        doc = _nova_peca(sw)
+        try:
+            fm, skm = doc.FeatureManager, doc.SketchManager
+            _call(fm, "InsertWeldmentFeature")
+            doc.ClearSelection2(True)
+            skm.Insert3DSketch(True)
+            skm.AddToDB, skm.AutoSolve = True, False
+            segs = {nome: [skm.CreateLine(*(p1 / 1000.0), *(p2 / 1000.0)) for p1, p2, _ in L]
+                    for nome, L in plano["membros"].items()}
+            skm.AddToDB, skm.AutoSolve = False, True
+            skm.Insert3DSketch(True)
+            for nome, L in plano["membros"].items():
+                grupos = []
+                for sg, (_, _, ang) in zip(segs[nome], L):
+                    g = _call(fm, "CreateStructuralMemberGroup")
+                    g.Segments = _arr([sg])
+                    g.Angle = float(ang)
+                    try:
+                        g.ApplyCornerTreatment = False
+                    except Exception:  # noqa: BLE001
+                        pass
+                    grupos.append(g)
+                doc.ClearSelection2(True)
+                arq, cfg = libs[nome]
+                fe = _call(fm, "InsertStructuralWeldment5", str(arq), 1, True, _arr(grupos), cfg)
+                if fe is None:
+                    raise RuntimeError(f"o SOLIDWORKS não criou o membro estrutural {nome}")
+                try:
+                    fe.Name = nome_arquivo(nome)
+                except Exception:  # noqa: BLE001
+                    pass
+                log(f"membro estrutural {nome}: {len(L)} barra(s)")
+            mats = Counter(plano["material"][n] for n in plano["membros"] for _ in plano["membros"][n])
+            mat_modelo = mats.most_common(1)[0][0] if mats else ""
+            eq = material_sw(mat_modelo) if mat_modelo else None
+            mat_txt = None
+            if eq:
+                _call(doc, "SetMaterialPropertyName2", "", eq[0], eq[1])
+            else:
+                mat_txt = mat_modelo or "-"
+            if len(mats) > 1:
+                log("aviso: a peça leva um material só (" + (eq[1] if eq else mat_modelo) + "); no modelo há "
+                    + ", ".join(sorted(mats)))
+            _call(doc, "ForceRebuild3", False)
+            n_itens = _datacard(doc, caminho, caminho.stem, mat_txt, plano)
+            _call(doc, "ForceRebuild3", False)
+            caminho.parent.mkdir(parents=True, exist_ok=True)
+            e = doc.SaveAs3(str(caminho), 0, 1)
+            if e or not caminho.exists():
+                raise RuntimeError(f"o SOLIDWORKS não salvou {caminho} (erro {e})")
+            log(f"datacard em {n_itens} item(ns) da lista de corte")
+        finally:
+            try:
+                sw.CloseDoc(prop(doc, "GetTitle"))
+            except Exception:  # noqa: BLE001
+                pass
+    finally:
+        if criado:
+            sw_proprio.fechar(pid)
+    return {"arquivo": str(caminho), "membros": len(plano["membros"]),
+            "barras": sum(len(v) for v in plano["membros"].values()), "perfis": sorted(plano["perfis"]),
+            "material": (eq[1] if eq else mat_modelo)}
