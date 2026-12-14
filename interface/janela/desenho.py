@@ -126,7 +126,7 @@ class DesenhoMixin:
                 from nucleo import cores_modelo as CM
                 m_c = self.proj.sap
                 md = CM.modo(m_c)
-                cores_g = CM.mapa(m_c, md)
+                cores_g = CM.mapa(m_c, md, self._cores().get("barra_perfil"))
                 grupo_f = {int(f): CM.grupo_da_barra(m_c, int(f), md) for f in set(np.asarray(fs).tolist())}
                 malha.cell_data["cor"] = np.array([[int(round(255 * x)) for x in CM.rgb(cores_g[grupo_f[int(f)]])]
                                                    for f in fs], dtype=np.uint8).reshape(-1, 3)
@@ -280,11 +280,11 @@ class DesenhoMixin:
             if escalares is None:
                 if solidos is not None:
                     from interface.perfil_ui import desenhar_solido
-                    desenhar_solido(pl, solidos, "#1565c0", nome="perfil_resultado")
+                    desenhar_solido(pl, solidos, self._cores()["barra"], nome="perfil_resultado")
                 elif diagrama_on:                             # eixo das barras sob o diagrama
                     pl.add_mesh(malha, color=self._cores()["texto"], line_width=2, pickable=True)
                 else:
-                    pl.add_mesh(malha, color="#1565c0", line_width=4, pickable=True)
+                    pl.add_mesh(malha, color=self._cores()["barra"], line_width=4, pickable=True)
             else:
                 og = self.grafico
                 malha.cell_data[titulo] = escalares

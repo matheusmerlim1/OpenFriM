@@ -53,14 +53,16 @@ def cor_padrao(k: int) -> str:
     return PALETA[k % len(PALETA)]
 
 
-def mapa(m, md: str | None = None) -> dict:
-    """{grupo: '#rrggbb'} — escolhida pelo usuário ou da paleta (pela ordem alfabética dos grupos)."""
+def mapa(m, md: str | None = None, primeira: str | None = None) -> dict:
+    """{grupo: '#rrggbb'} — escolhida pelo usuário ou da paleta (pela ordem alfabética dos grupos).
+    primeira: cor do 1º grupo da paleta (o tema CAESAR usa o azul-aço dos tubos)."""
     md = md or modo(m)
     c = cores(m)
     if md == "unica":
         return {"Todas as barras": c.get("unica") or COR_UNICA}
     salvas = c[md]
-    return {g: salvas.get(g) or cor_padrao(k) for k, g in enumerate(grupos(m, md))}
+    return {g: salvas.get(g) or (primeira if k == 0 and primeira else cor_padrao(k))
+            for k, g in enumerate(grupos(m, md))}
 
 
 def cor_da_barra(m, f) -> str:

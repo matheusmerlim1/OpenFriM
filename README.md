@@ -93,6 +93,8 @@ memória de cálculo em Word. O modelo volta para o SAP2000 com perfis, cargas e
   (kN·m·mm·MPa, N·mm·MPa, kN·m, kN·cm, kgf·cm, tf·m, kip·in·ksi, kip·ft·ksi) ou personalizado por grandeza (força,
   momento, tensão, deslocamento, comprimento). Converte o gráfico, o painel de resultados (nós/barras), a tabela de
   estações da barra selecionada e as tabelas do relatório; a escolha fica salva na configuração.
+- **Tema** (⚙ Configurações › Tema): Claro, Escuro ou **CAESAR II** — cores do CAESAR II (painéis cinza-claro,
+  seleção azul, barra de status verde, vista 3D branca e barras azul-aço como os tubos).
 - **Fadiga** (aba 5 Resultados › Fadiga…), pela **AISC 360-16/-22 Apêndice 3**:
   - espectro em blocos: combinação A ↔ combinação B (ou carga que entra e sai), com o nº de ciclos de cada bloco;
   - categoria de detalhe padrão (A a E′, Tabela A-3.1, com exemplos), com outra categoria por barra se precisar;

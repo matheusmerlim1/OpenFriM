@@ -220,8 +220,9 @@ class MenusMixin:
         from PySide6.QtGui import QActionGroup
         mt = m.addMenu("Tema")
         grupo = QActionGroup(mt)
-        for nome, rot in (("claro", "Claro"), ("escuro", "Escuro")):
-            a = mt.addAction(rot)
+        from interface.tema import TEMAS
+        for nome, c in TEMAS.items():
+            a = mt.addAction(c["nome"])
             a.setCheckable(True)
             a.setChecked(self.tema == nome)
             grupo.addAction(a)

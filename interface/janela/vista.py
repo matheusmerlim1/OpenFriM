@@ -67,11 +67,12 @@ class VistaMixin:
         return T.cores(self._tema_render or getattr(self, "tema", None))
 
     def definir_tema(self, nome: str) -> None:
-        """Tema claro/escuro: janelas, vista 3D e textos; fica salvo para a próxima vez."""
+        """Tema claro/escuro/CAESAR II: janelas, vista 3D e textos; fica salvo para a próxima vez."""
         from interface import tema as T
         self.tema = T.valido(nome)
         self.cfg.setValue("tema", self.tema)
         T.aplicar_qt(QApplication.instance(), self.tema)
+        T.aplicar_status(self.statusBar(), self.tema)
         if getattr(self, "ac_escuro", None) is not None:
             self.ac_escuro.blockSignals(True)
             self.ac_escuro.setChecked(self.tema == "escuro")

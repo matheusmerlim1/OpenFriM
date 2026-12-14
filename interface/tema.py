@@ -2,15 +2,21 @@
 
 O escuro segue o SOLIDWORKS: painéis escuros e a vista com degradê cinza (escuro embaixo), onde as arestas
 escuras dos perfis ainda aparecem. Figuras exportadas (relatório, PowerPoint) saem sempre no claro.
+O "caesar" imita as cores do CAESAR II (pedido 14/dez): janelas no esquema claro, barra de status verde, vista 3D
+branca e barras azul-aço (como os tubos). Não fixa paleta nem estilo na aplicação: paleta fixada "gruda" nos
+widgets ocultos e o escuro seguinte sai pela metade.
 """
 from __future__ import annotations
 
 TEMAS = {
     "claro": {"nome": "Claro", "fundo": "white", "fundo_topo": None, "texto": "black", "rotulo_fundo": "white",
-              "texto_rgb": (0.0, 0.0, 0.0)},
+              "texto_rgb": (0.0, 0.0, 0.0), "barra": "#1565c0"},
     "escuro": {"nome": "Escuro", "fundo": "#33393f", "fundo_topo": "#69737d", "texto": "#f2f2f2",
-               "rotulo_fundo": "#2b2f33", "texto_rgb": (0.95, 0.95, 0.95)},
+               "rotulo_fundo": "#2b2f33", "texto_rgb": (0.95, 0.95, 0.95), "barra": "#1565c0"},
+    "caesar": {"nome": "CAESAR II", "fundo": "white", "fundo_topo": None, "texto": "black", "rotulo_fundo": "white",
+               "texto_rgb": (0.0, 0.0, 0.0), "barra": "#7b9cc2", "barra_perfil": "#8eaacb"},
 }
+ESTILO_STATUS_CAESAR = "QStatusBar { background: #8dc63f; color: white; } QStatusBar QLabel { color: white; }"
 PADRAO = "claro"
 
 
@@ -35,7 +41,8 @@ def aplicar_qt(app, nome) -> None:
     dicas = app.styleHints()
     if hasattr(dicas, "setColorScheme"):
         dicas.setColorScheme(alvo)
-    if getattr(app, "_paleta_tema", False) or not hasattr(dicas, "setColorScheme") or dicas.colorScheme() != alvo:
+    segue = hasattr(dicas, "setColorScheme") and dicas.colorScheme() == alvo
+    if getattr(app, "_paleta_tema", False) or not segue:
         # a plataforma não seguiu o esquema (Qt antigo, 'offscreen'…): paleta montada à mão
         app.setPalette(paleta_escura() if nome == "escuro" else app.style().standardPalette())
         app._paleta_tema = nome == "escuro"
@@ -55,6 +62,12 @@ def paleta_escura():
     for papel in (R.WindowText, R.Text, R.ButtonText):
         p.setColor(QPalette.ColorGroup.Disabled, papel, QColor("#7a7a7a"))
     return p
+
+
+def aplicar_status(barra, nome) -> None:
+    """Barra de status verde no tema CAESAR (folha de estilo só nela, não na aplicação). Fora dele fica uma folha
+    neutra: limpar a folha faz o Qt devolver à barra a paleta de quando ela foi aplicada (e o escuro não pegaria)."""
+    barra.setStyleSheet(ESTILO_STATUS_CAESAR if valido(nome) == "caesar" else "QStatusBar { }")
 
 
 def escuro_na_tela(app) -> bool:

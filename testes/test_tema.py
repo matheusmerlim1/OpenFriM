@@ -69,3 +69,27 @@ def test_figura_exportada_sai_sempre_no_claro(j, tmp_path):
     assert arq and os.path.exists(arq)
     assert j._tema_render is None and j._cores()["nome"] == "Escuro"
     assert all(n == "Claro" for n in usados)
+
+
+def test_tema_caesar_cores_do_caesar_ii(j):
+    """14/dez: "adicione nas configurações para o programa ... ficar igual esse programa [CAESAR II]"."""
+    from PySide6.QtWidgets import QApplication
+    app = QApplication.instance()
+    j.definir_tema("caesar")
+    assert j.cfg.value("tema") == "caesar" and not j.ac_escuro.isChecked()
+    assert _fundo(j.vista) == (1.0, 1.0, 1.0) and not j.vista.renderer.GetGradientBackground()
+    assert "#8dc63f" in j.statusBar().styleSheet()             # barra de status verde
+    assert app.styleSheet() == ""                              # nada fixado na aplicação (gruda nos widgets ocultos)
+    assert j._cores()["barra"] == "#7b9cc2"                    # barras azul-aço, como os tubos
+    assert not T.escuro_na_tela(app)
+    from nucleo import cores_modelo as CM
+    from nucleo import modelador as M
+    m = M.novo_modelo()
+    m.secoes["W"] = dict(M.secao_catalogo("W310X38.7", "A36"), SectionName="W")
+    M.adicionar_barra(m, M.adicionar_no(m, 0, 0, 0), M.adicionar_no(m, 1000, 0, 0), "W")
+    assert list(CM.mapa(m, "perfil", j._cores()["barra_perfil"]).values()) == ["#8eaacb"]
+    assert list(CM.mapa(m, "perfil").values()) == [CM.cor_padrao(0)]
+    j.definir_tema("claro")                                    # CAESAR → claro → escuro: o escuro pega inteiro
+    j.definir_tema("escuro")
+    assert "#8dc63f" not in j.statusBar().styleSheet() and T.escuro_na_tela(app)
+    assert j.statusBar().palette().window().color().lightness() < 128
