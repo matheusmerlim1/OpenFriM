@@ -83,7 +83,8 @@ Sem o OpenSees, um solver interno faz 1ª e 2ª ordem elástica e flambagem (con
 
 ## Baixar ou usar no navegador
 - **Windows:** [OpenFriM-Instalador.exe](https://matheusmerlim1.github.io/OpenFriM/OpenFriM-Instalador.exe). Instala o
-  programa na pasta do usuário, baixa o OpenSees 3.8.0 do site oficial (depois de mostrar a licença) e cria os atalhos.
+  programa na pasta que você escolher (a sugerida não pede administrador), baixa o OpenSees 3.8.0 do site oficial (depois de mostrar a licença) e cria os atalhos.
+  Para remover: *Desinstalar OpenFriM* no Menu Iniciar ou em Aplicativos instalados do Windows.
 - **Navegador:** [versão web](https://matheusmerlim1.github.io/OpenFriM/app/), com 1ª e 2ª ordem, flambagem e
   verificação pelas normas em modelos prontos ou num `.$2k`/`.s2k`. Não exporta arquivos.
 

@@ -145,6 +145,8 @@ class Janela(MenusMixin, BarraArquivoMixin, RibbonMixin, ArquivoMixin, AnaliseMi
         if not fora_da_tela and not _atu.desligada():          # ao abrir: procura versão nova no GitHub (2º plano)
             from PySide6.QtCore import QTimer
             QTimer.singleShot(2500, lambda: self.procurar_atualizacao(manual=False))
+        if not fora_da_tela:
+            _atu.renovar_instalador()
         if not opensees_disponivel():
             self.log("OpenSees.exe não encontrado — o instalador do OpenFriM baixa o OpenSees do site oficial; se já "
                      "tem um, use Arquivo › Configurar OpenSees. Até lá dá para usar o solver interno (1ª/2ª ordem e flambagem).")

@@ -123,3 +123,17 @@ def test_instalado_pelo_instalador(tmp_path, monkeypatch):
     A.instalador().parent.mkdir()
     A.instalador().write_bytes(b"")
     assert A.instalado_pelo_instalador(destino) and not A.instalado_pelo_instalador(tmp_path)
+
+
+def test_pasta_escolhida_na_instalacao_e_instalador_renovado(tmp_path, monkeypatch):
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
+    destino = tmp_path / "Ação" / "OpenFriM"
+    destino.mkdir(parents=True)
+    A.instalador().parent.mkdir(parents=True)
+    A.instalador().write_bytes(b"antigo")
+    (A.instalador().parent / "pasta.txt").write_text(str(destino), encoding="utf-8")
+    assert A.instalado_pelo_instalador(destino)
+    assert not A.renovar_instalador(destino)                      # pacote sem o instalador
+    (destino / "OpenFriM-Instalador.exe").write_bytes(b"novo")
+    assert A.renovar_instalador(destino) and A.instalador().read_bytes() == b"novo"
+    assert not A.renovar_instalador(destino) and not A.renovar_instalador(tmp_path)

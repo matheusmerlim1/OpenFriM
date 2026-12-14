@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import urllib.error
@@ -60,9 +61,33 @@ def instalador() -> Path:
     return Path(os.environ.get("LOCALAPPDATA", "")) / "OpenFriM" / "OpenFriM-Instalador.exe"
 
 
+def pasta_instalada() -> Path:
+    """Pasta escolhida na instalação (pasta.txt, gravado pelo instalador); sem a anotação, a padrão (versão 0.4.0)."""
+    try:
+        p = (instalador().parent / "pasta.txt").read_text(encoding="utf-8-sig").strip()
+        if p:
+            return Path(p)
+    except (OSError, ValueError):
+        pass
+    return Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "OpenFriM"
+
+
 def instalado_pelo_instalador(raiz: Path | None = None) -> bool:
-    destino = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "OpenFriM"
-    return instalador().exists() and (raiz or raiz_programa()).resolve() == destino.resolve()
+    return instalador().exists() and (raiz or raiz_programa()).resolve() == pasta_instalada().resolve()
+
+
+def renovar_instalador(raiz: Path | None = None) -> bool:
+    """Depois de uma atualização, troca a cópia do instalador pela que veio no pacote (o instalador antigo só copia a
+    si mesmo). True = trocou."""
+    raiz = raiz or raiz_programa()
+    novo = raiz / "OpenFriM-Instalador.exe"
+    try:
+        if not instalado_pelo_instalador(raiz) or novo.read_bytes() == instalador().read_bytes():
+            return False
+        shutil.copy2(novo, instalador())
+        return True
+    except OSError:                                          # instalador aberto ou pacote sem ele: fica para a próxima
+        return False
 
 
 def eh_clone(raiz: Path | None = None) -> bool:
