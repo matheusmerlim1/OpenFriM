@@ -251,7 +251,7 @@ function tabelas() {
   $('tabelas').replaceChildren(...t);
 }
 
-function tudo() { desenhar(); infoBarra(); tabelas(); }
+function tudo() { desenhar(); infoBarra(); tabelas(); arvore(); }
 
 /* ---- comandos ---- */
 $('modelo').onchange = montarParams;
@@ -265,7 +265,12 @@ document.querySelectorAll('[data-vista]').forEach((b) => { b.onclick = () => vis
 
 $('f-modelo').onsubmit = (e) => {
   e.preventDefault();
-  fazer('Criando o modelo…', async () => { usar(await chamar('gerar', ...valores())); estado('Modelo criado: ' + resumo(cena)); });
+  fazer('Criando o modelo…', async () => {
+    usar(await chamar('gerar', ...valores()));
+    titulo(modeloEscolhido().nome);
+    estado('Modelo criado: ' + resumo(cena));
+    fecharPm();
+  });
 };
 $('arquivo').onchange = () => {
   const a = $('arquivo').files[0];
@@ -273,6 +278,7 @@ $('arquivo').onchange = () => {
   fazer('Lendo o arquivo…', async () => {
     try {
       usar(await chamar('abrir', a.name, new Uint8Array(await a.arrayBuffer())));
+      titulo(a.name);
       estado(`${a.name}: ${resumo(cena)}`);
     } finally { $('arquivo').value = ''; }
   });
@@ -310,6 +316,98 @@ $('trocar').onclick = () => fazer('Trocando o perfil…', async () => {
   estado(`${fs.length} barra(s) com ${cena.barras[sel].secao}. Rode a análise de novo.`);
 });
 
+/* ---- tela como a do programa: CommandManager, painel da esquerda (Exibição / Árvore / PropertyManager), vista ---- */
+const titulo = (nome) => { $('titulo-doc').textContent = `${nome} — OpenFriM Web`; };
+const NOME_VISTA = { iso: '*Isométrica', frente: '*Frente', direita: '*Lado', cima: '*Cima' };
+document.querySelectorAll('[data-vista]').forEach((b) => b.addEventListener('click', () => { $('nome-vista').textContent = NOME_VISTA[b.dataset.vista]; }));
+document.querySelectorAll('[data-acao=enquadrar]').forEach((b) => {
+  b.onclick = () => { if (!cena) return; vista.enquadrar(Object.values(cena.juntas)); vista.orientar('iso'); $('nome-vista').textContent = NOME_VISTA.iso; };
+});
+
+function aba(k) {                                       // abas numeradas do CommandManager
+  document.querySelectorAll('.cm-botoes').forEach((d) => { d.hidden = d.dataset.aba !== k; });
+  document.querySelectorAll('.cm-abas [data-aba]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.aba === k)));
+}
+document.querySelectorAll('.cm-abas [data-aba]').forEach((b) => { b.onclick = () => aba(b.dataset.aba); });
+
+let esqAtual = 'arvore';
+function abaEsq(nome) {                                 // Exibição | Árvore do modelo
+  esqAtual = nome;
+  document.querySelectorAll('.pm').forEach((p) => { p.hidden = true; });
+  document.querySelectorAll('.esq').forEach((p) => { p.hidden = p.dataset.esq !== nome; });
+  document.querySelectorAll('.esq-abas [data-aba-esq]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.abaEsq === nome)));
+  document.querySelectorAll('.grande[data-pm]').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+}
+document.querySelectorAll('[data-aba-esq]').forEach((b) => { b.onclick = () => abaEsq(b.dataset.abaEsq); });
+
+function abrirPm(nome) {                                // comando: o PropertyManager ocupa o painel, com ✓ e ✗
+  document.querySelectorAll('.esq').forEach((p) => { p.hidden = true; });
+  document.querySelectorAll('.pm').forEach((p) => { p.hidden = p.dataset.pm !== nome; });
+  document.querySelectorAll('.esq-abas [data-aba-esq]').forEach((b) => b.setAttribute('aria-selected', 'false'));
+  document.querySelectorAll('.grande[data-pm]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pm === nome)));
+  const p = document.querySelector(`.pm[data-pm="${nome}"]`);
+  p.querySelector('select, input:not([type=checkbox])')?.focus({ preventScroll: true });
+}
+function fecharPm() { abaEsq(esqAtual); }
+document.querySelectorAll('[data-pm]:not(.pm)').forEach((b) => { b.onclick = () => abrirPm(b.dataset.pm); });
+document.querySelectorAll('.pm .fechar').forEach((b) => { b.onclick = fecharPm; });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.querySelector('.pm:not([hidden])')) fecharPm(); });
+
+document.querySelectorAll('[data-mostrar]').forEach((b) => {
+  b.onclick = () => {
+    const quer = b.dataset.mostrar, s = $('mostrar');
+    if (![...s.options].some((o) => o.value === quer)) {
+      estado(quer === 'modos' ? 'Rode a análise de flambagem para ver os modos.' : quer === 'razao' ? 'Verifique as barras pela norma primeiro.' : 'Rode a análise primeiro.', true);
+      return;
+    }
+    s.value = quer;
+    desenhar();
+  };
+});
+document.querySelectorAll('[data-painel=tabelas]').forEach((b) => { b.onclick = () => $('resultados').scrollIntoView({ behavior: 'smooth' }); });
+
+/* árvore do modelo (FeatureManager): planos, origem, membros por perfil, fixações, combinações e resultados */
+const abertos = new Set(['membros']);
+function no(icone, texto, conta = '', clique = null, selecionado = false) {
+  const d = el('span', { className: 'no' + (clique ? ' clica' : '') + (selecionado ? ' sel' : '') });
+  if (icone) d.append(el('img', { src: `icones/${icone}.png`, alt: '' }));
+  d.append(texto);
+  if (conta) d.append(el('span', { className: 'conta', textContent: ' — ' + conta }));
+  if (clique) { d.onclick = clique; d.tabIndex = 0; d.onkeydown = (e) => { if (e.key === 'Enter') clique(); }; }
+  return d;
+}
+function ramo(chave, cabeca, filhos) {
+  const det = el('details', { open: abertos.has(chave) });
+  det.ontoggle = () => { if (det.open) abertos.add(chave); else abertos.delete(chave); };
+  det.append(el('summary', {}, cabeca), el('ul', { role: 'group' }, ...filhos.map((f) => el('li', { role: 'treeitem' }, f))));
+  return det;
+}
+function escolherBarra(f) { sel = f; $('barra').value = f; tudo(); }
+function arvore() {
+  if (!cena) return;
+  const itens = [no('plano', 'Plano XY (Z = 0)'), no('plano', 'Plano XZ (Y = 0)'), no('plano', 'Plano YZ (X = 0)'), no('', 'Origem')];
+  const porPerfil = {};
+  for (const [f, b] of Object.entries(cena.barras)) (porPerfil[b.secao] ||= []).push(f);
+  const nb = Object.keys(cena.barras).length;
+  itens.push(ramo('membros', no('membro', 'Membros estruturais', `${nb} barra(s)`), Object.entries(porPerfil).map(([s, fs]) =>
+    ramo('perfil:' + s, no('secao', s, `${fs.length} barra(s)`), fs.map((f) =>
+      no('', `Barra ${f}`, `L = ${num(cena.barras[f].L / 1000)} m` + (ver && ver.barras[f] ? ` · razão ${num(ver.barras[f].razao)}` : ''),
+        () => escolherBarra(f), f === sel))))));
+  const apoios = Object.entries(cena.apoios).filter(([, r]) => r.some(Boolean));
+  itens.push(ramo('fix', no('fixacao', 'Fixações', `${apoios.length}`), apoios.map(([j, r]) =>
+    no('', `Nó ${j}`, r.every(Boolean) ? 'engaste' : r.slice(0, 3).every(Boolean) ? 'rótula' : 'apoio'))));
+  itens.push(ramo('combos', no('combinacao', 'Combinações', `${cena.combos.length}`), cena.combos.map((c) =>
+    no('', c.nome, c.formula, () => { $('combo').value = c.nome; formula(); abrirPm('analise'); }))));
+  const r = [];
+  if (res) r.push(no('rodar', ini.analises[res.analise], res.combo, () => { abrirPm('analise'); }));
+  if (ver) {
+    const l = Object.values(ver.barras).map((b) => b.razao);
+    r.push(no('razao', `${ver.norma} ${ver.metodo}`, l.length ? `máx. ${num(Math.max(...l), 3)}` : '', () => { $('mostrar').value = 'razao'; desenhar(); }));
+  }
+  if (r.length) itens.push(ramo('res', no('tabela', 'Resultados'), r));
+  $('arvore').replaceChildren(...itens.map((x) => el('li', { role: 'treeitem' }, x)));
+}
+
 /* ---- início: um pórtico já calculado, para a tela não abrir vazia ---- */
 fazer('', async () => {
   try {
@@ -321,6 +419,7 @@ fazer('', async () => {
     norma();
     montarParams();
     usar(await chamar('gerar', ...valores()));
+    titulo(modeloEscolhido().nome);
     await analisar();
     $('carga').hidden = true;
     document.documentElement.dataset.pronto = '1';

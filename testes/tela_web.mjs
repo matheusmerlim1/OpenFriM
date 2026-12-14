@@ -20,7 +20,7 @@ const srv = http.createServer((q, r) => {
 await new Promise((ok) => { srv.listen(0, '127.0.0.1', ok); });
 url ||= `http://127.0.0.1:${srv.address().port}/app/`;
 
-const CHROME = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome'].find((p) => fs.existsSync(p));
+const CHROME = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe'].find((p) => fs.existsSync(p));
 const perfil = fs.mkdtempSync(path.join(os.tmpdir(), 'openfrim-web-'));
 const porta = 9400 + Math.floor(Math.random() * 400);
 const chrome = spawn(CHROME, ['--headless=new', '--disable-gpu', `--remote-debugging-port=${porta}`, `--user-data-dir=${perfil}`, '--window-size=1280,900', 'about:blank'], { stdio: 'ignore' });
@@ -90,6 +90,15 @@ try {
   }
   await rodar(por('norma', 'AISC 360-16') + enviar('f-norma'));
   await foto('4-razao');
+
+  /* tela como a do programa: árvore do modelo, abas do CommandManager e PropertyManager com ✓ e ✗ */
+  confere('árvore do modelo', /Membros estruturais/.test(await js("document.getElementById('arvore').textContent")));
+  await js(`document.querySelector('.cm-abas [data-aba="3"]').click(); document.querySelector('.grande[data-pm=norma]').click();`);
+  confere('comando abre o painel com ✓ e ✗', await js(`!document.getElementById('f-norma').hidden && !document.querySelector('.cm-botoes[data-aba="3"]').hidden && document.querySelector('[data-esq=arvore]').hidden`));
+  await foto('4b-painel-norma');
+  await js("document.querySelector('#f-norma .fechar').click()");
+  confere('✗ volta para a árvore', await js("document.getElementById('f-norma').hidden && !document.querySelector('[data-esq=arvore]').hidden"));
+  await js(`document.querySelector('.cm-abas [data-aba="1"]').click();`);
 
   const c = await js("(()=>{const r=document.getElementById('tela').getBoundingClientRect();return [r.left,r.top,r.width,r.height]})()");
   let pegou = '';

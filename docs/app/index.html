@@ -6,94 +6,170 @@
 <title>OpenFriM Web: análise de estruturas de aço no navegador</title>
 <meta name="description" content="Versão web do OpenFriM: escolha uma estrutura, rode 1ª e 2ª ordem e flambagem e verifique as barras pela norma, sem instalar nada.">
 <link rel="icon" href="../img/openfrim.png">
-<link rel="stylesheet" href="app.css?v=6fbd753eb9">
+<link rel="stylesheet" href="app.css?v=8644609c41">
 </head>
 <body>
+<!-- Mesma disposição do OpenFriM para Windows (e do SOLIDWORKS): menus, barra de acesso rápido, CommandManager com
+     abas numeradas, painel à esquerda (Exibição / Árvore do modelo / PropertyManager do comando), vista com a barra de
+     vistas no alto e o nome da vista embaixo, painel de resultados e barra de estado. -->
 <header class="topo">
-  <a class="marca" href="../"><img src="../img/openfrim.png" alt="" width="24" height="24"> OpenFriM <span>Web</span></a>
+  <a class="marca" href="../"><img src="../img/openfrim.png" alt="" width="20" height="20"> OpenFriM <span>Web</span></a>
+  <nav class="rapido" aria-label="Acesso rápido">
+    <button type="button" class="ico" data-pm="modelo" title="Novo: modelo pronto"><img src="icones/novo.png" alt="Novo"></button>
+    <label class="ico" title="Abrir modelo do SAP2000 (.$2k, .s2k)"><img src="icones/abrir.png" alt="Abrir"><input type="file" id="arquivo" aria-label="Abrir modelo do SAP2000 (.$2k, .s2k)"></label>
+    <span class="sep" aria-hidden="true"></span>
+    <button type="button" class="ico" data-pm="analise" title="Rodar a análise"><img src="icones/rodar.png" alt="Rodar"></button>
+    <button type="button" class="ico" data-acao="enquadrar" title="Início: vista isométrica enquadrada"><img src="icones/inicio.png" alt="Início"></button>
+  </nav>
+  <span class="titulo-doc" id="titulo-doc">Pórtico — OpenFriM Web</span>
   <a class="baixar" href="../#baixar">Baixar o programa</a>
 </header>
+
+<nav class="cm" aria-label="CommandManager">
+  <div class="cm-botoes" data-aba="1">
+    <button type="button" class="grande" data-pm="modelo"><img src="icones/membro.png" alt="">Modelo<br>pronto</button>
+    <label class="grande" for="arquivo" title="Abrir modelo do SAP2000 (.$2k, .s2k)"><img src="icones/abrir.png" alt="">Abrir<br>.$2k</label>
+    <span class="sep" aria-hidden="true"></span>
+    <button type="button" class="grande" data-pm="barra"><img src="icones/secao.png" alt="">Trocar<br>perfil</button>
+    <button type="button" class="grande" data-aba-esq="arvore"><img src="icones/estr_perfil.png" alt="">Árvore do<br>modelo</button>
+  </div>
+  <div class="cm-botoes" data-aba="2" hidden>
+    <button type="button" class="grande" data-pm="analise"><img src="icones/rodar.png" alt="">Rodar</button>
+    <span class="sep" aria-hidden="true"></span>
+    <button type="button" class="grande" data-mostrar="deformada"><img src="icones/res_desloc.png" alt="">Deformada</button>
+    <button type="button" class="grande" data-mostrar="M3"><img src="icones/res_esforco.png" alt="">Esforços</button>
+    <button type="button" class="grande" data-mostrar="modos"><img src="icones/diagrama.png" alt="">Modos de<br>flambagem</button>
+  </div>
+  <div class="cm-botoes" data-aba="3" hidden>
+    <button type="button" class="grande" data-pm="norma"><img src="icones/norma.png" alt="">Verificar<br>norma</button>
+    <button type="button" class="grande" data-mostrar="razao"><img src="icones/razao.png" alt="">Razão de<br>utilização</button>
+  </div>
+  <div class="cm-botoes" data-aba="4" hidden>
+    <button type="button" class="grande" data-painel="tabelas"><img src="icones/tabela.png" alt="">Tabelas</button>
+    <button type="button" class="grande" data-pm="barra"><img src="icones/valores.png" alt="">Esforços<br>da barra</button>
+    <button type="button" class="grande" data-aba-esq="exibicao"><img src="icones/opcoes_grafico.png" alt="">Exibição</button>
+  </div>
+  <div class="cm-abas" role="tablist" aria-label="Abas de comandos">
+    <button type="button" role="tab" data-aba="1" aria-selected="true">1 Modelo</button>
+    <button type="button" role="tab" data-aba="2" aria-selected="false">2 Análise</button>
+    <button type="button" role="tab" data-aba="3" aria-selected="false">3 Verificação</button>
+    <button type="button" role="tab" data-aba="4" aria-selected="false">4 Resultados</button>
+  </div>
+</nav>
 
 <main>
 <h1 class="so-leitor">OpenFriM Web: análise de estruturas de aço</h1>
 
-<div class="painel" id="painel">
-  <form id="f-modelo" aria-labelledby="t1">
-    <h2 id="t1">1. Modelo</h2>
-    <label for="modelo">Tipo de estrutura</label>
-    <select id="modelo"></select>
-    <p class="nota" id="descricao"></p>
-    <div id="params"></div>
-    <button class="cheio" type="submit">Criar modelo</button>
-    <label for="arquivo">ou abra um modelo do SAP2000 (.$2k, .s2k)</label>
-    <input type="file" id="arquivo">
-    <p class="nota">O arquivo é lido aqui no navegador; nada é enviado.</p>
+<aside class="painel" id="painel" aria-label="Painel">
+  <div class="esq-abas" role="tablist" aria-label="Painel da esquerda">
+    <button type="button" role="tab" data-aba-esq="exibicao" aria-selected="false">Exibição</button>
+    <button type="button" role="tab" data-aba-esq="arvore" aria-selected="true">Árvore do modelo</button>
+  </div>
+
+  <section class="esq" data-esq="exibicao" aria-label="Exibição" hidden>
+    <fieldset class="grupo"><legend>Resultado na vista</legend>
+      <label for="mostrar">Mostrar</label>
+      <select id="mostrar"></select>
+      <span id="c-modo" hidden><label for="modo">Modo</label> <select id="modo"></select></span>
+      <span id="c-escala" hidden><label for="escala">Escala do desenho</label> <input type="range" id="escala" min="0" max="3" step="0.1" value="1"></span>
+    </fieldset>
+    <p class="nota">Arraste para girar, roda ou pinça para zoom, Shift e arraste para mover. Clique numa barra para ver os esforços dela.</p>
+  </section>
+
+  <section class="esq" data-esq="arvore" aria-label="Árvore do modelo">
+    <ul class="arvore" id="arvore" role="tree" aria-label="Árvore do modelo"></ul>
+  </section>
+
+  <!-- PropertyManager: o comando escolhido ocupa o painel, com ✓ (aplicar) e ✗ (fechar), como no programa -->
+  <form id="f-modelo" class="pm" data-pm="modelo" aria-labelledby="t1" hidden>
+    <div class="pm-cab"><img src="icones/membro.png" alt=""><h2 id="t1">Modelo pronto</h2>
+      <button class="cheio ok" type="submit" title="Criar modelo (Enter)"><img src="icones/ok.png" alt="Criar modelo"></button>
+      <button type="button" class="ico fechar" title="Fechar (Esc)"><img src="icones/cancelar.png" alt="Fechar"></button></div>
+    <fieldset class="grupo"><legend>Mensagem</legend><p class="msg">Escolha a estrutura e as medidas; ✓ cria o modelo.</p></fieldset>
+    <fieldset class="grupo"><legend>Estrutura</legend>
+      <label for="modelo">Tipo de estrutura</label>
+      <select id="modelo"></select>
+      <p class="nota" id="descricao"></p>
+      <div id="params"></div>
+      <button class="cheio" type="submit">Criar modelo</button>
+    </fieldset>
+    <p class="nota">Ou abra um modelo do SAP2000 (.$2k, .s2k) pelo botão Abrir: o arquivo é lido aqui no navegador; nada é enviado.</p>
   </form>
 
-  <form id="f-analise" aria-labelledby="t2">
-    <h2 id="t2">2. Análise</h2>
-    <label for="combo">Combinação</label>
-    <select id="combo"></select>
-    <p class="nota" id="formula"></p>
-    <label for="analise">Tipo</label>
-    <select id="analise"></select>
-    <button class="cheio" type="submit">Rodar análise</button>
+  <form id="f-analise" class="pm" data-pm="analise" aria-labelledby="t2" hidden>
+    <div class="pm-cab"><img src="icones/rodar.png" alt=""><h2 id="t2">Análise</h2>
+      <button class="cheio ok" type="submit" title="Rodar (Enter)"><img src="icones/ok.png" alt="Rodar análise"></button>
+      <button type="button" class="ico fechar" title="Fechar (Esc)"><img src="icones/cancelar.png" alt="Fechar"></button></div>
+    <fieldset class="grupo"><legend>Combinação</legend>
+      <label for="combo">Combinação</label>
+      <select id="combo"></select>
+      <p class="nota" id="formula"></p>
+    </fieldset>
+    <fieldset class="grupo"><legend>Tipo de análise</legend>
+      <label for="analise">Tipo</label>
+      <select id="analise"></select>
+      <button class="cheio" type="submit">Rodar análise</button>
+    </fieldset>
   </form>
 
-  <form id="f-norma" aria-labelledby="t3">
-    <h2 id="t3">3. Verificação</h2>
-    <label for="norma">Norma</label>
-    <select id="norma"></select>
-    <label for="metodo">Método</label>
-    <select id="metodo"></select>
-    <label for="ordem">Esforços de</label>
-    <select id="ordem"><option value="1a">1ª ordem elástica</option><option value="2a">2ª ordem elástica</option></select>
-    <p class="nota" id="nota-norma"></p>
-    <button class="cheio" type="submit">Verificar barras</button>
+  <form id="f-norma" class="pm" data-pm="norma" aria-labelledby="t3" hidden>
+    <div class="pm-cab"><img src="icones/norma.png" alt=""><h2 id="t3">Verificação</h2>
+      <button class="cheio ok" type="submit" title="Verificar (Enter)"><img src="icones/ok.png" alt="Verificar barras"></button>
+      <button type="button" class="ico fechar" title="Fechar (Esc)"><img src="icones/cancelar.png" alt="Fechar"></button></div>
+    <fieldset class="grupo"><legend>Norma</legend>
+      <label for="norma">Norma</label>
+      <select id="norma"></select>
+      <label for="metodo">Método</label>
+      <select id="metodo"></select>
+      <label for="ordem">Esforços de</label>
+      <select id="ordem"><option value="1a">1ª ordem elástica</option><option value="2a">2ª ordem elástica</option></select>
+      <p class="nota" id="nota-norma"></p>
+      <button class="cheio" type="submit">Verificar barras</button>
+    </fieldset>
   </form>
-</div>
+
+  <section class="pm" data-pm="barra" aria-labelledby="t4" hidden>
+    <div class="pm-cab"><img src="icones/secao.png" alt=""><h2 id="t4">Barra</h2>
+      <button type="button" class="ico fechar" title="Fechar (Esc)"><img src="icones/cancelar.png" alt="Fechar"></button></div>
+    <fieldset class="grupo"><legend>Seleção</legend>
+      <label for="barra">Barra (ou clique na vista)</label> <select id="barra"></select>
+    </fieldset>
+    <fieldset class="grupo"><legend>Perfil</legend>
+      <label for="perfil">Perfil</label> <input id="perfil" list="perfis" autocomplete="off"><datalist id="perfis"></datalist>
+      <label class="marcar"><input type="checkbox" id="iguais" checked> trocar em todas com o mesmo perfil</label>
+      <button type="button" class="cheio" id="trocar">Trocar perfil</button>
+    </fieldset>
+    <div id="info-barra"></div>
+  </section>
+</aside>
 
 <div class="centro">
-  <div class="barra" role="group" aria-label="Vista">
-    <label for="mostrar">Mostrar</label>
-    <select id="mostrar"></select>
-    <span id="c-modo" hidden><label for="modo">Modo</label> <select id="modo"></select></span>
-    <span id="c-escala" hidden><label for="escala">Escala</label> <input type="range" id="escala" min="0" max="3" step="0.1" value="1"></span>
-    <span class="vistas">
-      <button type="button" data-vista="iso">Isométrica</button>
-      <button type="button" data-vista="frente">Frente</button>
-      <button type="button" data-vista="direita">Lado</button>
-      <button type="button" data-vista="cima">Cima</button>
-    </span>
-  </div>
   <div class="palco">
+    <div class="hud" role="group" aria-label="Vista">
+      <button type="button" data-acao="enquadrar" title="Enquadrar (F)"><img src="icones/inicio.png" alt="Enquadrar"></button>
+      <span class="sep" aria-hidden="true"></span>
+      <button type="button" data-vista="iso" title="Isométrica"><img src="icones/vista_iso.png" alt="Isométrica"></button>
+      <button type="button" data-vista="frente" title="Frente"><img src="icones/vista_xz.png" alt="Frente"></button>
+      <button type="button" data-vista="direita" title="Lado"><img src="icones/vista_yz.png" alt="Lado"></button>
+      <button type="button" data-vista="cima" title="Cima"><img src="icones/vista_xy.png" alt="Cima"></button>
+    </div>
     <canvas id="tela" tabindex="0" role="img" aria-label="Vista 3D do modelo. Setas giram, mais e menos dão zoom."></canvas>
+    <span class="nome-vista" id="nome-vista">*Isométrica</span>
     <div id="legenda" class="legenda" hidden></div>
     <div id="carga" class="carga"><div class="roda" aria-hidden="true"></div><p id="carga-txt">Carregando…</p></div>
   </div>
-  <p id="estado" class="estado" role="status"></p>
-  <p class="nota">Arraste para girar, roda ou pinça para zoom, Shift e arraste para mover. Clique numa barra para ver os esforços dela.</p>
 
-  <section aria-labelledby="t4">
-    <h2 id="t4">Barra</h2>
-    <div class="linha"><label for="barra">Barra</label> <select id="barra"></select>
-      <label for="perfil">Perfil</label> <input id="perfil" list="perfis" autocomplete="off"><datalist id="perfis"></datalist>
-      <label class="marcar"><input type="checkbox" id="iguais" checked> trocar em todas com o mesmo perfil</label>
-      <button type="button" id="trocar">Trocar perfil</button></div>
-    <div id="info-barra"></div>
-  </section>
-
-  <section aria-labelledby="t5">
+  <section class="resultados" id="resultados" aria-labelledby="t5">
     <h2 id="t5">Resultados</h2>
     <div id="tabelas"><p class="nota">Rode uma análise para ver reações e deslocamentos.</p></div>
+    <p class="aviso">A versão web usa o solver interno do OpenFriM e os modelos prontos. O esboço livre, a análise
+      inelástica no OpenSees, a memória de cálculo e a exportação para o SAP2000 estão no
+      <a href="../#baixar">programa para Windows</a>. Os resultados são apoio: o engenheiro responsável confere.</p>
   </section>
-
-  <p class="aviso">A versão web usa o solver interno do OpenFriM e os modelos prontos. O esboço livre, a análise
-    inelástica no OpenSees, a memória de cálculo e a exportação para o SAP2000 estão no
-    <a href="../#baixar">programa para Windows</a>. Os resultados são apoio: o engenheiro responsável confere.</p>
 </div>
 </main>
-<script type="module" src="app.js?v=6fbd753eb9"></script>
+<footer class="status"><p id="estado" class="estado" role="status"></p><span class="unid">mm · kN</span></footer>
+<script type="module" src="app.js?v=8644609c41"></script>
 <!-- === Botao de volta ao portfolio - cole antes de </body> === -->
 <nav aria-label="Portf&oacute;lio">
 <a id="mr-portfolio-btn" href="https://matheusmerlim1.github.io/" target="_blank" rel="noopener"
