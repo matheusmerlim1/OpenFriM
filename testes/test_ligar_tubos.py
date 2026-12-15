@@ -64,7 +64,7 @@ def test_tubo_sem_contato_e_cruzamento_no_eixo(tmp_path):
 
 
 def test_tubos_coligados_paralelos_ganham_abracadeira_pa(tmp_path):
-    """Travessa tripla (3 tubos paralelos encostados): sem ligação entre eles os de fora ficavam soltos (WK-00399,
+    """Travessa tripla (3 tubos paralelos encostados): sem ligação entre eles os de fora ficavam soltos (andaime real,
     15/dez). Agora cada par encostado ganha abraçadeira paralela (PA) nas pontas e onde o vizinho tem nó."""
     m, p = _portico(tmp_path)
     for k, y in ((1, 98.3), (2, 148.3)):                      # 2º e 3º tubos da tripla, por fora

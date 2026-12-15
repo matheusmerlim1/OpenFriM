@@ -239,7 +239,7 @@ def test_corte_do_meio_contaminado_usa_outro_corte():
 
 
 def test_dois_membros_na_mesma_linha_avisa():
-    """Batentes (15/dez): W200 x 22,5 e W250 x 38,5 na MESMA linha do esboço — a 2ª barra sumia sem aviso."""
+    """peça grande (15/dez): W200 x 22,5 e W250 x 38,5 na MESMA linha do esboço — a 2ª barra sumia sem aviso."""
     a, b = [0, 0, 0], [3000, 0, 0]
     dados = {"arquivo": "x.sldprt", "material": "", "membros": [
         {"recurso": "W250", "perfil": "W250", "segs": I, "barras": [{"a": a, "b": b, "corte": _corte(I, a, b, 0.0)}]},

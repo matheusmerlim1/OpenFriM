@@ -146,7 +146,7 @@ def _do_conjunto(m, nome: str, tubos: list, barras, cont) -> list[dict]:
                 continue
             a2, b2, p2 = tubos[k]
             u2 = (b2 - a2) / np.linalg.norm(b2 - a2)
-            if np.linalg.norm(np.cross(u1, u2)) < 1e-2:      # quase colinear (nó a ±0,5 mm do eixo — WK-00399)
+            if np.linalg.norm(np.cross(u1, u2)) < 1e-2:      # quase colinear (nó a ±0,5 mm do eixo — andaime real)
                 continue                        # paralelos: emenda, não abraçadeira de cruzamento
             out.append({"no": n, "tipo": "SW" if p2 == "diagonal" else "RA", "feature": nome,
                         "tubo1": [f for f, _ in grupos[ref]], "tubo2": pontas, "u1": u1, "u2": u2, "papel2": p2})

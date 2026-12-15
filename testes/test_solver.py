@@ -211,7 +211,7 @@ def test_sistema_grande_esparso_igual_ao_cheio(monkeypatch):
 
 
 def test_matriz_esparsa_igual_a_cheia(monkeypatch):
-    """Andaime com milhares de nós (WK-00399, 15/dez): a matriz cheia pedia 22 GB; acima de GDL_ESPARSO a montagem é
+    """Andaime com milhares de nós (andaime real, 15/dez): a matriz cheia pedia 22 GB; acima de GDL_ESPARSO a montagem é
     esparsa — o resultado tem de ser o mesmo da cheia."""
     from nucleo import solver as SV
     mod = _modelo(n_el=150)

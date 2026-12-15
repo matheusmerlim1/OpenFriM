@@ -366,7 +366,7 @@ def _membro(f, mat_peca, P) -> dict:
 
 def ler_peca(caminho: str | Path, pid: int | None = None, log=lambda t: None, tentativas: int = 3) -> dict:
     """Lê a peça soldada (abre só para leitura; fecha se abriu aqui). Se o SOLIDWORKS PRÓPRIO cai no meio (peça
-    grande — Batentes, 15/dez), abre outro e continua dos membros que faltam (o que derrubou é tentado de novo)."""
+    grande — peça grande, 15/dez), abre outro e continua dos membros que faltam (o que derrubou é tentado de novo)."""
     pc = _pc()
     pc.CoInitialize()
     from . import sw_proprio

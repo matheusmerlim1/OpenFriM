@@ -129,7 +129,7 @@ def test_botao_abracadeiras_na_janela(j, tmp_path):
 
 
 def test_tubo_partido_fora_do_eixo_nao_vira_abracadeira():
-    """WK-00399 (15/dez): o nó de carga a 0,5 mm do eixo partia o tubo em dois trechos quase colineares e aparecia uma
+    """andaime real (15/dez): o nó de carga a 0,5 mm do eixo partia o tubo em dois trechos quase colineares e aparecia uma
     abraçadeira ortogonal falsa (Fs = normal do tubo, razão 11,5)."""
     from nucleo import modelador as M
     m = M.novo_modelo()

@@ -1,4 +1,4 @@
-"""Peça grande (Batentes, 15/dez): o SOLIDWORKS próprio caía no meio da leitura e todos os perfis se perdiam. Agora a
+"""Peça grande (peça grande, 15/dez): o SOLIDWORKS próprio caía no meio da leitura e todos os perfis se perdiam. Agora a
 leitura reabre o SOLIDWORKS e continua dos membros que faltam — testado com objetos falsos (sem SOLIDWORKS)."""
 import pytest
 
@@ -24,10 +24,10 @@ class Doc:
         self.FirstFeature = Feat("Origem", f, "OriginProfileFeature")
 
     def GetPathName(self):
-        return "Batentes.SLDPRT"
+        return "peça grande.SLDPRT"
 
     def GetTitle(self):
-        return "Batentes"
+        return "peça grande"
 
 
 class Erro(Exception):
@@ -61,7 +61,7 @@ def _preparar(monkeypatch, quedas):
 def test_solidworks_cai_e_a_leitura_continua(monkeypatch):
     abertos, fechados, lidos = _preparar(monkeypatch, {"W250(3)": 1})
     log = []
-    d = C.ler_peca("Batentes.SLDPRT", log=log.append)
+    d = C.ler_peca("peça grande.SLDPRT", log=log.append)
     assert [mb["recurso"] for mb in d["membros"]] == ["W250(1)", "W250(2)", "W250(3)", "Tubo(1)"]
     assert lidos == ["W250(1)", "W250(2)", "W250(3)", "Tubo(1)"]       # os já lidos não são relidos
     assert len(abertos) == 2 and fechados == [101, 102]                 # a instância própria é fechada nas duas
@@ -71,12 +71,12 @@ def test_solidworks_cai_e_a_leitura_continua(monkeypatch):
 def test_cai_sempre_desiste_com_mensagem(monkeypatch):
     _preparar(monkeypatch, {"W250(2)": 9})
     with pytest.raises(RuntimeError, match="parou lendo W250\\(2\\)"):
-        C.ler_peca("Batentes.SLDPRT", tentativas=2)
+        C.ler_peca("peça grande.SLDPRT", tentativas=2)
 
 
 def test_erro_comum_de_um_membro_nao_reabre(monkeypatch):
     abertos, _, _ = _preparar(monkeypatch, {})
     monkeypatch.setattr(C, "_membro", lambda f, mat, P: (_ for _ in ()).throw(ValueError("sem esboço")) if f.Name == "W250(2)"
                         else {"recurso": f.Name, "perfil": "W", "segs": [], "barras": []})
-    d = C.ler_peca("Batentes.SLDPRT")
+    d = C.ler_peca("peça grande.SLDPRT")
     assert len(abertos) == 1 and d["membros"][1]["erro"] == "sem esboço"

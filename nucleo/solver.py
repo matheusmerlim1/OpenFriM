@@ -219,7 +219,7 @@ def resolver_1a_ordem(mod: Modelo, tipo: str = "1a-elastica") -> Resultados:
         blocos.append((dofs, T.T @ k @ T))
         F[dofs] -= T.T @ f
         cache.append((k, f, T, dofs))
-    if esparsa:                 # andaime com milhares de nós: a matriz cheia não cabe na memória (WK-00399: 22 GB)
+    if esparsa:                 # andaime com milhares de nós: a matriz cheia não cabe na memória (andaime real: 22 GB)
         K = _montar_esparsa(ndof, blocos, mod)
     else:
         K = np.zeros((ndof, ndof))
