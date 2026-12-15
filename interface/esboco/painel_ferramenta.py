@@ -3,7 +3,7 @@ Chanfro, Aparar/Estender): título com ✓/✗, ajuda, o que foi selecionado na 
 from __future__ import annotations
 
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QComboBox, QFormLayout, QGroupBox, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QComboBox, QFormLayout, QGroupBox, QLabel, QLineEdit, QVBoxLayout, QWidget
 
 from interface.esboco.paineis import _cabecalho, _spin
 
@@ -37,7 +37,8 @@ class PainelFerramenta(QWidget):
 
     def carregar(self, titulo: str, ajuda: str, campos: list[tuple], sel: str = "—"):
         """campos = [(chave, rótulo, "num", valor, (mín, máx, sufixo, casas)) | (chave, rótulo, "opcao", valor,
-        {dado: texto}) | (chave, rótulo, "perfil", nome, [nomes sugeridos]) — perfil: lista editável (digita o nome)]."""
+        {dado: texto}) | (chave, rótulo, "perfil", nome, [nomes sugeridos]) — perfil: lista editável (digita o nome)
+        | (chave, rótulo, "texto", valor, dica)]."""
         self.lb_titulo.setText(titulo)
         self.lb_ajuda.setText(ajuda)
         self.lb_sel.setText(sel)
@@ -49,6 +50,11 @@ class PainelFerramenta(QWidget):
                 mn, mx, suf, dec = extra
                 w = _spin(mn, mx, suf, dec, float(valor))
                 w.valueChanged.connect(lambda _: self.mudou.emit())
+            elif tipo == "texto":
+                w = QLineEdit(str(valor))
+                w.setPlaceholderText(str(extra or ""))
+                w.setToolTip(str(extra or ""))
+                w.textChanged.connect(lambda _: self.mudou.emit())
             elif tipo == "perfil":
                 w = QComboBox()
                 w.setEditable(True)
@@ -69,12 +75,14 @@ class PainelFerramenta(QWidget):
         self.lb_sel.setText(txt)
 
     def valores(self) -> dict:
-        return {k: (w.value() if hasattr(w, "value") else w.currentText().strip() if w.isEditable() else w.currentData())
-                for k, w in self.campos.items()}
+        return {k: (w.text().strip() if isinstance(w, QLineEdit) else w.value() if hasattr(w, "value") else
+                    w.currentText().strip() if w.isEditable() else w.currentData()) for k, w in self.campos.items()}
 
     def definir(self, chave: str, valor):
         w = self.campos[chave]
-        if hasattr(w, "setValue"):
+        if isinstance(w, QLineEdit):
+            w.setText(str(valor))
+        elif hasattr(w, "setValue"):
             w.setValue(float(valor))
         elif w.isEditable():
             w.setCurrentText(str(valor))

@@ -3,6 +3,7 @@ from __future__ import annotations
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from interface.icones_extra import _icone_extra
+from interface.icones_perfil import _icone_perfil
 
 
 # ---- ícones desenhados (no estilo dos ícones do SOLIDWORKS: traço simples, ponto nas extremidades) --------------
@@ -235,7 +236,7 @@ def icone(nome: str, tam: int = 32) -> QIcon:
         p.drawRect(QRectF(4, 6, 24, 20))
         p.setBrush(QColor("#90caf9"))
         p.drawRect(QRectF(19, 6, 9, 20))
-    else:
+    elif not _icone_perfil(nome, p, pen, ponto, azul, cinza, laranja):
         _icone_extra(nome, p, pen, ponto, azul, cinza, laranja)
     p.end()
     return QIcon(px)

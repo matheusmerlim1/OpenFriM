@@ -159,9 +159,9 @@ class AcoesMembroMixin:
         if not self.sel and not arcos:
             QMessageBox.information(self.j, "Membro estrutural", "Clique nas linhas do esboço que viram barra.")
             return None
-        perfil = self.pmb.cb_perfil.currentText().strip()
         self.marco()
         try:
+            perfil = self.pmb.perfil_escolhido(self.m)
             card, ang = self.pmb.seletor.cardinal, self.pmb.sp_ang.value()
             mat = self.pmb.material()
             from nucleo.modelador import garantir_material

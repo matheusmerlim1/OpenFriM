@@ -220,6 +220,7 @@ class AcoesSoldagemMixin:
     def _fs_mudou(self):
         """Furo: escolher o parafuso põe o diâmetro do furo de passagem (ISO 273). Treliça/torre: prévia acompanha."""
         if self.ferr_solda in MODOS_TRELICA:
+            self.campos_trelica()
             self.j.desenhar()
         elif self.ferr_solda == "furo":
             d = FUROS_ISO273.get(self.pfs.valores().get("parafuso"))

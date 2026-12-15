@@ -60,8 +60,12 @@ CONF_TRELICA = {
                 "existe (ou qualquer tubo dele) abre para editar.",
                 [("altura", "Altura", "num", T3.PADRAO["altura"], _MM),
                  ("nivel", "Altura de cada nível", "num", T3.PADRAO["nivel"], _MM),
-                 ("vao_c", "Vão máximo no comprimento", "num", T3.PADRAO["vao_c"], _MM),
-                 ("vao_l", "Vão máximo na largura", "num", T3.PADRAO["vao_l"], _MM),
+                 ("modo_c", "Pilares no comprimento", "opcao", "iguais", A.MODOS_VAO),
+                 ("vao_c", "Vão máx. / distância (compr.)", "num", T3.PADRAO["vao_c"], _MM),
+                 ("vaos_c", "Cada vão (compr.)", "texto", "", "ex.: 2000; 2500; 3000 (mm, a partir do 1º canto)"),
+                 ("modo_l", "Pilares na largura", "opcao", "iguais", A.MODOS_VAO),
+                 ("vao_l", "Vão máx. / distância (larg.)", "num", T3.PADRAO["vao_l"], _MM),
+                 ("vaos_l", "Cada vão (larg.)", "texto", "", "ex.: 600; 600 (mm, a partir do 1º canto)"),
                  ("diametro", "Diâmetro do tubo", "num", A.TUBO_D, (5.0, 2000.0, " mm", 1)),
                  ("parede", "Parede do tubo", "num", A.TUBO_T, (0.5, 200.0, " mm", 1)),
                  ("diagonais", "Diagonais nas faces", "opcao", "zigue", A.DIAGONAIS),
@@ -90,6 +94,16 @@ class AcoesTrelicaMixin:
         tubos = _tubos()
         self.pfs.carregar(titulo, ajuda, [(c[0], c[1], c[2], c[3], tubos if c[2] == "perfil" else c[4])
                                           for c in campos])
+        self.campos_trelica()
+
+    def campos_trelica(self):
+        """Andaime: "Cada vão" só vale no modo lista; o vão máximo/distância, nos outros dois."""
+        cs = self.pfs.campos
+        for s in ("c", "l"):
+            if f"modo_{s}" in cs:
+                lista = self.pfs.valores()[f"modo_{s}"] == "lista"
+                cs[f"vao_{s}"].setEnabled(not lista)
+                cs[f"vaos_{s}"].setEnabled(lista)
 
     def clique_trelica(self, x, y) -> bool:
         j, modo = self.j, self.ferr_solda
@@ -140,7 +154,8 @@ class AcoesTrelicaMixin:
             self.iniciar_solda(modo)
         self._fs = {"editar": t["nome"], "linhas": list(t["linhas"])}
         for chave in self.pfs.campos:
-            self.pfs.definir(chave, t[chave])
+            self.pfs.definir(chave, t.get(chave, T3.PADRAO.get(chave, "")))
+        self.campos_trelica()
         self._fs_pts = self._pts_trelica()
         self.pfs.definir_sel(f"Editando {t['nome']}")
         self.j.desenhar()

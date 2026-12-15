@@ -10,6 +10,15 @@ from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QMenu, QSizePolicy, 
                                QVBoxLayout, QWidget)
 
 
+def duas_linhas(texto: str, max_linha: int = 10) -> str:
+    """Rótulo de botão grande: texto longo quebra em 2 linhas no espaço mais perto do meio (nada de "Membro…utural")."""
+    if len(texto) <= max_linha or " " not in texto:
+        return texto
+    meio = len(texto) / 2
+    k = min((i for i, c in enumerate(texto) if c == " "), key=lambda i: abs(i - meio))
+    return texto[:k] + "\n" + texto[k + 1:]
+
+
 class Pagina(QWidget):
     """Uma aba do CommandManager."""
 
@@ -33,6 +42,8 @@ class Pagina(QWidget):
             b.setIconSize(QSize(32, 32))
             b.setMinimumWidth(58)
             b.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Expanding)
+            b.setText(duas_linhas(acao.text()))
+            acao.changed.connect(lambda b=b, a=acao: b.setText(duas_linhas(a.text())))   # texto que muda (ex.: perfis/linhas)
         else:
             b.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
             b.setIconSize(QSize(18, 18))

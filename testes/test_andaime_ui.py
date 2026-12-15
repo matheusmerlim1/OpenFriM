@@ -2,6 +2,7 @@
 clicar num tubo abre a feature inteira, Ajustar tubo (3 tubos juntos viram 2 ou 5), Remover tubo, Incluir tubo entre
 dois nós e Treliça com 5 tubos — tudo pelo PropertyManager, ✓ e Ctrl+Z."""
 from nucleo import esboco as S
+from nucleo import trelica3d as T3
 from testes.test_chapas import app, j  # noqa: F401
 
 RET = [(0, 0, 0), (7500, 0, 0), (7500, 1200, 0), (0, 1200, 0)]
@@ -113,3 +114,98 @@ def test_trelica_com_5_tubos_pela_interface(j, monkeypatch):
     j.esb.aplicar_solda()
     (t,) = e["trelicas"]
     assert t["tubos"] == 5 and isinstance(t["tubos"], int) and len(t["barras"]) == 30 + 35 + 60 + 10
+
+
+def test_incluir_travessa_intermediaria_pelo_meio_das_longarinas(j, monkeypatch):
+    """Pedido de 15/dez (demo): travessa intermediária no topo — clique no meio de uma longarina e da outra (sem nó
+    ali): a longarina é dividida no meio, a travessa entra no andaime e fica ao refazer."""
+    m = j.proj.sap
+    t = _andaime(j, monkeypatch)
+    l0, l1 = _barra(m, (0, 0, 4000), (2500, 0, 4000)), _barra(m, (0, 1200, 4000), (2500, 1200, 4000))
+    T3.ajustar_tubos(m, [l0], 2, 48.3, 3.2)                                   # longarina em feixe: o ajuste fica nos 2 pedaços
+    l0 = _barra(m, (0, 0, 4000), (2500, 0, 4000))
+    j.ac_incluir_tubo.trigger()
+    _cliques(j, monkeypatch, [], [None, l0, None, l1])                       # nó: nenhum; barra: a longarina
+    j.esb.clique_tubo(0, 0)
+    j.esb.clique_tubo(0, 0)
+    assert j.esb.pfs.lb_sel.text() == f"meio da barra {l0} → meio da barra {l1}"
+    j.esb.pfs.definir("papel", "travessa")
+    assert j.esb.aplicar_solda()
+    assert len(t["barras"]) == 62 + 1 + 2 and t["extras"] == [["1250_0_4000/1250_1200_4000", "travessa"]]
+    assert _barra(m, (1250, 0, 4000), (1250, 1200, 4000)) and _barra(m, (0, 0, 4000), (1250, 0, 4000))
+    j.ac_andaime.trigger()
+    _cliques(j, monkeypatch, [0])
+    j.esb.clique_trelica(0, 0)
+    j.esb.aplicar_solda()                                                     # refazer: a travessa continua
+    assert len(t["barras"]) == 65 and _barra(m, (1250, 0, 4000), (1250, 1200, 4000))
+    assert {m.barras[_barra(m, a, b)]["secao"] for a, b in (((0, 0, 4000), (1250, 0, 4000)),
+                                                             ((1250, 0, 4000), (2500, 0, 4000)))} == {"TUBO 48.3x3.2 x2"}
+
+
+def test_apagar_pilar_pela_tabela_de_barras_fica_fora_ao_refazer(j, monkeypatch):
+    """Pedido de 15/dez: cada peça do andaime pode ser apagada — inclusive pela tabela Barras (Remover): sai como
+    tubo da feature e continua fora quando o andaime for refeito."""
+    m = j.proj.sap
+    t = _andaime(j, monkeypatch)
+    f = _barra(m, (2500, 0, 2000), (2500, 0, 4000))                            # um pilar (montante)
+    ed = j.editor
+    ed.recarregar()
+    linha = next(i for i in range(ed.t_barras.rowCount()) if int(ed.t_barras.texto(i, 0)) == f)
+    ed.t_barras.selectRow(linha)
+    ed._remover_barras()                                                     # botão "Remover selecionadas" (Barras)
+    assert len(t["barras"]) == 61 and len(t["removidos"]) == 1
+    j.ac_andaime.trigger()
+    _cliques(j, monkeypatch, [0])
+    j.esb.clique_trelica(0, 0)
+    j.esb.pfs.definir("vao_l", 1200.0)
+    j.esb.aplicar_solda()
+    assert len(t["barras"]) == 61
+
+
+def test_membro_estrutural_tubo_de_andaime_com_n_tubos(j):
+    """Pedido de 15/dez: no Membro estrutural, o botão Tubo de andaime e quantos tubos a linha tem (feixe) — 3 tubos
+    viram 2 ou 5 clicando na linha de novo; "Usar este perfil" traz de volta o nº de tubos da linha."""
+    m = j.proj.sap
+    e = S.esboco_do_modelo(m)
+    S.nova_linha(e, (0, 0, 0), (0, 0, 3000))
+    esb = j.esb
+    esb.abrir_membro()
+    assert not esb.pmb.bt_andaime.isChecked() and not esb.pmb.sp_tubos.isEnabled()
+    esb.pmb.definir_andaime(3)
+    assert not esb.pmb.cb_perfil.isEnabled() and esb.pmb.seletor.secao["Tubos"] == 3   # prévia 3D com 3 tubos
+    esb._membro_sel([0])
+    esb.aplicar_membro()
+    (f,) = m.barras
+    assert m.barras[f]["secao"] == "TUBO 48.3x3.2 x3" and m.secoes["TUBO 48.3x3.2 x3"]["Tubos"] == 3
+    esb.abrir_membro()                                                        # clicar na linha de novo: 3 → 5
+    esb.pmb.mostrar_atual(0, esb._linha_com_barra(0), m)
+    esb.pmb.definir_andaime(None)
+    assert esb.pmb.usar_atual() and esb.pmb.andaime() == (3, 48.3, 3.2)
+    esb.pmb.sp_tubos.setValue(5)
+    esb._membro_sel([0])
+    esb.aplicar_membro()
+    (f,) = m.barras
+    assert m.barras[f]["secao"] == "TUBO 48.3x3.2 x5"
+
+
+def test_andaime_cada_vao_pelo_property_manager(j, monkeypatch):
+    m = j.proj.sap
+    e = S.esboco_do_modelo(m)
+    for k in range(4):
+        S.nova_linha(e, RET[k], RET[(k + 1) % 4])
+    j.ac_andaime.trigger()
+    pf = j.esb.pfs
+    assert not pf.campos["vaos_c"].isEnabled() and pf.campos["vao_c"].isEnabled()
+    pf.definir("modo_c", "lista")
+    assert pf.campos["vaos_c"].isEnabled() and not pf.campos["vao_c"].isEnabled()   # só o que vale no modo
+    pf.definir("vaos_c", "3000; 1500; 3000")
+    _cliques(j, monkeypatch, [0])
+    j.esb.clique_trelica(0, 0)
+    pf.definir("altura", 4000.0)
+    j.canto._ok()
+    (t,) = e["trelicas"]
+    assert sorted({float(c[0]) for c in m.juntas.values()}) == [0, 3000, 4500, 7500]
+    j.ac_andaime.trigger()                                                    # editar: o PropertyManager traz a lista
+    _cliques(j, monkeypatch, [0])
+    j.esb.clique_trelica(0, 0)
+    assert pf.valores()["vaos_c"] == "3000;1500;3000" and pf.campos["vaos_c"].isEnabled()

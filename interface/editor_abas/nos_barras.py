@@ -203,8 +203,10 @@ class NosBarrasMixin:
         return len(fs)
 
     def _remover_barras(self):
-        for i in self.t_barras.linhas_selecionadas():
-            M.remover_barra(self.m, int(self.t_barras.texto(i, 0)))
+        """Barra de andaime/treliça/torre sai como tubo da feature (continua fora quando ela for refeita); as outras
+        são apagadas."""
+        from nucleo.trelica3d import remover_tubos
+        remover_tubos(self.m, [int(self.t_barras.texto(i, 0)) for i in self.t_barras.linhas_selecionadas()])
         self._editou(True)
 
     def _dividir(self):

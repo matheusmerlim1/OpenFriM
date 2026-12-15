@@ -20,6 +20,7 @@ PADRAO = dict(tipo="linha", pontas="ambas", tubos=3, b0=600.0, h0=600.0, b1=0.0,
               rot=0.0, altura=6000.0, planta="nenhum", apoio="nenhum", inverter=False, rotuladas=True,
               p_banzo="Pipe100STD", p_montante="Pipe50STD", p_diagonal="Pipe50STD", p_planta="Pipe50STD", material="",
               nivel=2000.0, vao_c=2500.0, vao_l=1200.0, diagonais="zigue", faces="todas", base=True,
+              modo_c="iguais", modo_l="iguais", vaos_c="", vaos_l="",
               diametro=A.TUBO_D, parede=A.TUBO_T)
 PADRAO_ANDAIME = dict(apoio="rotula", planta="nenhum")
 NOMES = {"linha": "Treliça", "torre": "Torre", "andaime": "Andaime"}
@@ -66,7 +67,8 @@ def segmentos(m, t: dict, editados: bool = True) -> list:
             segs = TG.torre(cantos, t["altura"], t["painel"], t["padrao"], t["planta"], bool(t["inverter"]))
         else:
             segs = A.grade(cantos, t["altura"], t["nivel"], t["vao_c"], t["vao_l"], t["diagonais"], t["faces"],
-                           t["planta"], bool(t["base"]))
+                           t["planta"], bool(t["base"]), t.get("modo_c", "iguais"), t.get("modo_l", "iguais"),
+                           t.get("vaos_c", ""), t.get("vaos_l", ""))
     else:
         segs = []
         for k in ks:
@@ -108,30 +110,58 @@ def _secao(m, t: dict, papel: str, k: str) -> str:
     return secao_para(m, t[f"p_{papel}"], mat)
 
 
+def _cortados(segs: list) -> list:
+    """Cada tubo partido nas pontas dos outros que caem no seu vão (ex.: travessa incluída no meio da longarina) —
+    assim todos os pedaços ficam na feature. Devolve (a, b, papel, chave do tubo inteiro) — o ajuste vale no tubo todo."""
+    pts = np.array([p for a, b, _ in segs for p in (a, b)], float).reshape(-1, 3)
+    out = []
+    for a, b, papel in segs:
+        a, b = np.asarray(a, float), np.asarray(b, float)
+        L = float(np.linalg.norm(b - a))
+        u = (b - a) / L
+        s = (pts - a) @ u
+        dent = (s > 1.0) & (s < L - 1.0) & (np.linalg.norm(np.cross(pts - a, u), axis=1) <= 1.0)
+        ss = [0.0] + sorted({round(float(x), 3) for x in s[dent]}) + [L]
+        out += [(a + u * s0, a + u * s1, papel, A.chave(a, b)) for s0, s1 in zip(ss[:-1], ss[1:]) if s1 - s0 > 1.0]
+    return out
+
+
 def gerar(m, t: dict) -> list[int]:
-    """(Re)gera as barras: seção por tubo (_secao), papéis não contínuos rotulados nas pontas se pedido, apoio nos
-    pés (torre e andaime) se pedido."""
+    """(Re)gera as barras: seção por tubo (_secao), papéis não contínuos rotulados nas pontas ORIGINAIS do tubo se
+    pedido (o ponto onde outro tubo o parte fica contínuo), apoio nos pés (torre e andaime) se pedido; as cargas e
+    apoios que estavam nas barras/nós da feature voltam no mesmo lugar (trelica_cargas)."""
+    from nucleo import trelica_cargas as TC
     from nucleo.modelador import APOIOS, definir_apoio, definir_rotulas, importar_linhas
-    segs = segmentos(m, t)                                    # erro antes de mexer no modelo
+    for k in ("vaos_c", "vaos_l"):                            # lista de vãos guardada limpa: "2000;2500;3000"
+        t[k] = ";".join(f"{v:g}" for v in A.lista_vaos(t.get(k, "")))
+    segs = _cortados(segmentos(m, t))                         # erro antes de mexer no modelo
     grupos: dict = {}
-    for a, b, p in segs:                                      # seções antes de mexer (tubo inválido: erro)
-        grupos.setdefault((p, _secao(m, t, p, A.chave(a, b))), []).append((a, b))
+    for a, b, p, k in segs:                                   # seções antes de mexer (tubo inválido: erro)
+        grupos.setdefault((p, _secao(m, t, p, k)), []).append((a, b))
+    continuos = CONTINUOS[t["tipo"]]
+    pes = A.pes([(a, b, "montante") for a, b, p, _ in segs if p in continuos]) if t["tipo"] != "linha" else []
+    guardado = TC.guardar(m, t.get("barras", []), pes)
+    pontas = {}                                               # (papel, seção) → pontas originais dos tubos
+    for a, b, p, k in segs:
+        pontas.setdefault((p, _secao(m, t, p, k)), set()).update(tuple(np.round(q)) for q in A.pontas_da_chave(k))
     remover_barras(m, t)
     novas = []
     ordem = list(TG.PAPEIS) + [p for p in A.PAPEIS if p not in TG.PAPEIS]
     for (papel, sec), ss in sorted(grupos.items(), key=lambda kv: (ordem.index(kv[0][0]), kv[0][1])):
         fs = importar_linhas(m, ss, sec, tol=1.0)
-        if papel not in CONTINUOS[t["tipo"]] and t.get("rotuladas"):
+        if papel not in continuos and t.get("rotuladas"):
+            orig = pontas[(papel, sec)]
             for f in fs:
-                definir_rotulas(m, f, ("M2I", "M3I"), ("M2J", "M3J"))
+                ri, rj = (tuple(np.round(m.juntas[m.barras[f][q]])) in orig for q in ("i", "j"))
+                definir_rotulas(m, f, ("M2I", "M3I") if ri else (), ("M2J", "M3J") if rj else ())
         novas += fs
     t["barras"] = [f for f in dict.fromkeys(novas) if f in m.barras]
     if t["tipo"] in ("torre", "andaime") and t.get("apoio", "nenhum") != "nenhum":
-        pes = A.pes([(a, b, "montante") for a, b, p in segs if p in CONTINUOS[t["tipo"]]])
         rest = APOIOS["Engaste" if t["apoio"] == "engaste" else "Rótula (fixo)"]
         for j, c in m.juntas.items():
             if any(np.linalg.norm(c - p) <= 1.0 for p in pes):
                 definir_apoio(m, j, rest)
+    t["_perdidas"] = TC.restaurar(m, guardado, t["barras"])   # cargas de tubo que saiu: avisadas na interface
     return t["barras"]
 
 
@@ -225,9 +255,19 @@ def ajustar_tubo(m, f: int, n: int, D: float, tw: float):
     ajustar_tubos(m, [f], n, D, tw)
 
 
+def _na_barra(m, f: int, c) -> bool:
+    """O ponto c está sobre a barra f (pontas incluídas, tolerância 1 mm)?"""
+    p, q = (np.asarray(m.juntas[m.barras[f][k]], float) for k in ("i", "j"))
+    L = float(np.linalg.norm(q - p))
+    u = (q - p) / L
+    s = float((c - p) @ u)
+    return -1.0 <= s <= L + 1.0 and float(np.linalg.norm(c - p - s * u)) <= 1.0
+
+
 def incluir_tubo(m, a, b, papel: str = "diagonal", n: int = 1, D: float = A.TUBO_D, tw: float = A.TUBO_T,
                  nome: str | None = None) -> str | None:
-    """Tubo novo entre os pontos a e b: entra na feature `nome` (ou na que tem um nó em a ou b) e vale ao refazer;
+    """Tubo novo entre os pontos a e b: entra na feature `nome` (ou na que tem barra passando por a ou b — nó ou meio
+    da barra, que é dividida ali) e vale ao refazer;
     sem feature, vira barra solta com o tubo pedido."""
     from nucleo.modelador import importar_linhas
     a, b = np.asarray(a, float), np.asarray(b, float)
@@ -235,11 +275,8 @@ def incluir_tubo(m, a, b, papel: str = "diagonal", n: int = 1, D: float = A.TUBO
     ts = lista(_e(m))
     t = next((x for x in ts if x["nome"] == nome), None) if nome else None
     if t is None:
-        for x in ts:
-            pts = [m.juntas[m.barras[f][q]] for f in x.get("barras", []) if f in m.barras for q in ("i", "j")]
-            if any(min(np.linalg.norm(p - c) for c in (a, b)) <= 1.0 for p in pts):
-                t = x
-                break
+        t = next((x for x in ts if any(_na_barra(m, f, c) for f in x.get("barras", []) if f in m.barras
+                                       for c in (a, b))), None)
     sec = A.secao_tubo(m, D, tw, n)
     if t is None:
         importar_linhas(m, [(a, b)], sec)
@@ -257,7 +294,7 @@ def incluir_tubo(m, a, b, papel: str = "diagonal", n: int = 1, D: float = A.TUBO
 # ---- .$2k ----------------------------------------------------------------------------------------------------------
 _NUM = ("tubos", "b0", "h0", "b1", "h1", "painel", "rot", "altura", "nivel", "vao_c", "vao_l", "diametro", "parede")
 _TXT = ("pontas", "padrao", "planta", "apoio", "p_banzo", "p_montante", "p_diagonal", "p_planta", "material",
-        "diagonais", "faces")
+        "diagonais", "faces", "modo_c", "modo_l", "vaos_c", "vaos_l")
 _SIM = ("inverter", "rotuladas", "base")
 
 

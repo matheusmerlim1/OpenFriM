@@ -108,3 +108,57 @@ def test_feixe_de_3_tubos_e_3_vezes_mais_rigido(tmp_path):
 def test_trelica_com_5_tubos():
     segs = TG.trelica_linha((0, 0, 0), (6000, 0, 0), 5, 800, 800, painel=1000)
     assert _conta(segs) == {"banzo": 30, "montante": 35, "diagonal": 60}
+
+
+def test_travessa_no_meio_mantem_cargas_e_longarina_continua(tmp_path):
+    """Erro da demo de 15/dez: incluir a travessa intermediária (a) apagava as cargas do andaime (vento nos nós, carga
+    distribuída e concentrada nas longarinas) e (b) punha rótula na longarina no ponto de corte → mecanismo (matriz
+    singular). Agora a carga volta no mesmo lugar, dividida entre os pedaços, e o corte fica contínuo."""
+    from nucleo.sap.modelo_sap import CargaPonto, Padrao
+    m = M.novo_modelo()
+    _andaime(m)
+    m.padroes["DEAD"].peso_proprio = 0.0
+    m.padroes["Q"] = Padrao("Q")
+    lg = _barra(m, (0, 0, 4000), (2500, 0, 4000))
+    M.carga_distribuida(m, "Q", lg, "Gravity", 1.0, 3.0, 500.0, 2500.0)      # trapézio 1 → 3 kN/m em 0,5–2,5 m
+    m.padroes["Q"].pontos.append(CargaPonto(lg, np.array([0, 0, -1.0]), 2000.0, 1000.0))
+    topo = next(n for n, c in m.juntas.items() if tuple(c) == (7500.0, 1200.0, 4000.0))
+    M.carga_nodal(m, "Q", topo, (0, 500.0, 0, 0, 0, 0))
+    M.definir_combinacao(m, "C", [("Q", 1.0)])
+    T3.incluir_tubo(m, (1250, 0, 4000), (1250, 1200, 4000), "travessa")
+    q = m.padroes["Q"]
+    assert len(q.nos) == 1 and len(q.pontos) == 1 and len(q.barras) == 2      # o trapézio foi para os 2 pedaços
+    total = sum((b - a) * (qa + qb) / 2 for c in q.barras for a, b, qa, qb in c.trechos)
+    assert total == pytest.approx(2000.0 * (1.0 + 3.0) / 2)                     # N: nada se perdeu
+    meio = next(n for n, c in m.juntas.items() if tuple(c) == (1250.0, 0.0, 4000.0))
+    em_meio = [m.barras[f] for f in m.barras if meio in (m.barras[f]["i"], m.barras[f]["j"])]
+    long_ = [b for b in em_meio if m.juntas[b["i"]][1] == m.juntas[b["j"]][1]]
+    assert len(long_) == 2 and all(not (b["rel_i"] if b["i"] == meio else b["rel_j"]) for b in long_)
+    m.arquivo = str(tmp_path / "t.$2k")
+    r = Projeto(Path(m.arquivo), tmp_path / "trab", m).rodar("C", "1a", "interno")    # sem matriz singular
+    assert np.isfinite(r.passos[-1].desloc).all()
+
+
+def test_distancia_entre_pilares_iguais_propria_ou_cada_vao(tmp_path):
+    """Pedido de 15/dez: escolher a distância entre os pilares — iguais (simétrico), uma distância própria repetida
+    (a sobra fica no último vão) ou a distância de cada vão; vale no .$2k."""
+    assert A.posicoes(7500, "iguais", 2000) == [0, 1875, 3750, 5625, 7500]
+    assert A.posicoes(7500, "propria", 2000) == [0, 2000, 4000, 6000, 7500]
+    assert A.posicoes(7500, "lista", 0, "2000; 2500 3000") == [0, 2000, 4500, 7500]
+    assert A.posicoes(7500, "lista", 0, "3000;3000") == [0, 3000, 6000, 7500]          # o que falta vira vão
+    with pytest.raises(ValueError, match="passa do lado"):
+        A.posicoes(7500, "lista", 0, "4000;4000")
+    with pytest.raises(ValueError, match="não é número"):
+        A.posicoes(7500, "lista", 0, "2000;x")
+    m = M.novo_modelo()
+    t = _andaime(m, modo_c="lista", vaos_c="2000 ; 2500;3000", modo_l="propria", vao_l=600.0)
+    xs = sorted({float(m.juntas[m.barras[f]["i"]][0]) for f in t["barras"]} |
+                {float(m.juntas[m.barras[f]["j"]][0]) for f in t["barras"]})
+    ys = sorted({float(c[1]) for c in m.juntas.values()})
+    assert xs == [0, 2000, 4500, 7500] and ys == [0, 600, 1200] and t["vaos_c"] == "2000;2500;3000"
+    with pytest.raises(ValueError, match="passa do lado"):
+        T3.editar(m, "Andaime-1", vaos_c="5000;5000")
+    assert t["vaos_c"] == "2000;2500;3000"                                     # erro: nada mudou
+    M.escrever_s2k(m, tmp_path / "v.$2k")
+    t2 = S.esboco_do_modelo(Projeto.abrir(tmp_path / "v.$2k").sap)["trelicas"][0]
+    assert (t2["modo_c"], t2["vaos_c"], t2["modo_l"], t2["vao_l"]) == ("lista", "2000;2500;3000", "propria", 600.0)

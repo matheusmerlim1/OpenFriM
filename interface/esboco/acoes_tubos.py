@@ -17,7 +17,9 @@ CONF_TUBOS = {
              "tubo dados — ex.: 3 tubos viram 2 ou 5. Fica guardado mesmo se o andaime for refeito.", [_N, _D, _T]),
     "remover_tubo": ("Remover tubo", "Clique nos tubos que saem (clique de novo tira da seleção). Continuam fora "
                      "quando o andaime/treliça for refeito.", []),
-    "incluir_tubo": ("Incluir tubo", "Clique em dois nós: o tubo novo liga os dois e entra na feature desses nós.",
+    "incluir_tubo": ("Incluir tubo", "Clique em dois pontos — nó ou barra (vale o MEIO da barra, que é dividida "
+                     "ali): o tubo novo liga os dois e entra na feature desses pontos. Ex.: travessa intermediária "
+                     "do meio de uma longarina ao meio da outra.",
                      [("papel", "Função", "opcao", "diagonal", PAPEIS), _N, _D, _T]),
 }
 MODOS_TUBOS = tuple(CONF_TUBOS)
@@ -37,13 +39,19 @@ class AcoesTubosMixin:
         j, m, modo, fs = self.j, self.m, self.ferr_solda, self._fs
         if modo == "incluir_tubo":
             n = j.entidade_na_tela(x, y, "nos")
-            if n is None:
-                j.log("Incluir tubo: clique num nó.")
+            f = j.entidade_na_tela(x, y, "barras") if n is None else None
+            if n is None and f is None:
+                j.log("Incluir tubo: clique num nó ou numa barra (meio).")
                 return False
-            nos = fs.setdefault("nos", [])
-            nos[:] = (nos + [n])[-2:] if n not in nos else [q for q in nos if q != n]
-            self._fs_pts = [m.juntas[q] for q in nos]
-            self.pfs.definir_sel(" → ".join(map(str, nos)) or "—")
+            ref, p = (f"nó {n}", m.juntas[n]) if n is not None else \
+                (f"meio da barra {f}", (m.juntas[m.barras[f]["i"]] + m.juntas[m.barras[f]["j"]]) / 2)
+            pts = fs.setdefault("pontos", [])
+            if any(r == ref for r, _ in pts):
+                pts[:] = [(r, q) for r, q in pts if r != ref]
+            else:
+                pts[:] = (pts + [(ref, p.copy())])[-2:]
+            self._fs_pts = [q for _, q in pts]
+            self.pfs.definir_sel(" → ".join(r for r, _ in pts) or "—")
             j.desenhar()
             return True
         f = j.entidade_na_tela(x, y, "barras")
@@ -79,8 +87,8 @@ class AcoesTubosMixin:
         j, m, modo, fs = self.j, self.m, self.ferr_solda, self._fs
         v = self.pfs.valores()
         if modo == "incluir_tubo":
-            if len(fs.get("nos", [])) != 2:
-                j.log("Incluir tubo: clique em DOIS nós (Esc cancela).")
+            if len(fs.get("pontos", [])) != 2:
+                j.log("Incluir tubo: clique em DOIS pontos — nó ou barra (Esc cancela).")
                 return False
         elif not fs.get("barras"):
             j.log(f"{CONF_TUBOS[modo][0]}: clique nos tubos primeiro (Esc cancela).")
@@ -94,7 +102,7 @@ class AcoesTubosMixin:
                 n = T3.ajustar_tubos(m, fs["barras"], int(v["tubos"]), v["diametro"], v["parede"])
                 j.log(f"Ajustar tubo: {n} tubo(s) → {int(v['tubos'])} × Ø{v['diametro']:g} × {v['parede']:g} mm.")
             else:
-                a, b = (m.juntas[q] for q in fs["nos"])
+                a, b = (q for _, q in fs["pontos"])
                 nome = T3.incluir_tubo(m, a, b, v["papel"], int(v["tubos"]), v["diametro"], v["parede"])
                 j.log(f"Incluir tubo: {int(v['tubos'])} × Ø{v['diametro']:g} × {v['parede']:g} mm"
                       + (f" em {nome}." if nome else " (barra solta)."))

@@ -16,26 +16,40 @@ DIAGONAIS = {"zigue": "Zigue-zague (uma por vão, alternando)", "x": "X (duas po
 FACES = {"todas": "Todas as faces externas", "longas": "Só as faces compridas (fachada)",
          "pontas": "Só as cabeceiras (faces curtas)"}
 PLANTA = {"nenhum": "Sem diagonal em planta", "extremos": "Na base e no topo", "todos": "Em todos os níveis"}
+MODOS_VAO = {"iguais": "Vãos iguais (simétrico, até o vão máximo)",
+             "propria": "Distância própria (repete; a sobra fica no último vão)",
+             "lista": "Cada vão (lista de distâncias)"}
 _SOMAR = ("Area", "I33", "I22", "TorsConst", "AS2", "AS3", "S33", "S22", "Z33", "Z22")
+
+
+def nome_tubo(D: float, t: float, n: int = 1) -> str:
+    return f"TUBO {D:g}x{t:g}" + (f" x{int(n)}" if int(n) > 1 else "")
+
+
+def dados_tubo(D: float, t: float, n: int = 1, mat: str = "A36") -> dict:
+    """Seção (dict do modelo) de n tubos Ø D × t juntos, sem pôr no modelo (prévia)."""
+    from nucleo.modelador import secao_parametrica
+    if D <= 0 or t <= 0 or 2 * t > D:
+        raise ValueError(f"tubo Ø{D:g} × {t:g} mm inválido (parede de 0 até metade do diâmetro)")
+    n = max(1, int(n))
+    s = secao_parametrica(nome_tubo(D, t, n), "Pipe", mat, D, tw=t)
+    if n > 1:
+        for k in _SOMAR:
+            if k in s:
+                s[k] = float(s[k]) * n
+        s["Tubos"] = n
+    return s
 
 
 def secao_tubo(m, D: float = TUBO_D, t: float = TUBO_T, n: int = 1, material: str | None = None) -> str:
     """Seção do tubo Ø D × t (mm); n > 1 = feixe de n tubos juntos (área e inércias somadas, sem ação conjunta —
     cada tubo flete sozinho). Cria no modelo se preciso e devolve o nome."""
-    from nucleo.modelador import garantir_material, material_padrao, secao_parametrica
-    if D <= 0 or t <= 0 or 2 * t > D:
-        raise ValueError(f"tubo Ø{D:g} × {t:g} mm inválido (parede de 0 até metade do diâmetro)")
-    n = max(1, int(n))
-    mat = material or material_padrao(m)
-    garantir_material(m, mat)
-    nome = f"TUBO {D:g}x{t:g}" + (f" x{n}" if n > 1 else "") + (f"-{material}" if material else "")
+    from nucleo.modelador import garantir_material, material_padrao
+    s = dados_tubo(D, t, n, material or material_padrao(m))       # valida antes de mexer
+    garantir_material(m, s["Material"])
+    nome = s["SectionName"] + (f"-{material}" if material else "")
     if nome not in m.secoes:
-        s = secao_parametrica(nome, "Pipe", mat, D, tw=t)
-        if n > 1:
-            for k in _SOMAR:
-                if k in s:
-                    s[k] = float(s[k]) * n
-            s["Tubos"] = n
+        s["SectionName"] = nome
         m.secoes[nome] = s
     return nome
 
@@ -63,11 +77,52 @@ def _normal(c0) -> np.ndarray:
     return -nrm if (nrm[2] < -1e-9 or (abs(nrm[2]) <= 1e-9 and nrm[0] + nrm[1] < 0)) else nrm
 
 
+def lista_vaos(txt) -> list[float]:
+    """"2000; 2500 3000" → [2000, 2500, 3000] (mm; separa por ; ou espaço, vírgula = decimal)."""
+    out = []
+    for x in str(txt or "").replace(";", " ").split():
+        try:
+            v = float(x.replace(",", "."))
+        except ValueError:
+            raise ValueError(f"vão '{x}' não é número (use ; entre as distâncias, em mm)") from None
+        if v <= 0:
+            raise ValueError(f"vão {v:g} mm inválido")
+        out.append(v)
+    return out
+
+
+def posicoes(L: float, modo: str = "iguais", vao: float = 2500.0, vaos="") -> list[float]:
+    """Pilares ao longo de um lado de comprimento L: 0 … L. iguais = vãos iguais de no máximo `vao`; propria = a
+    distância `vao` repetida (a sobra vira o último vão); lista = os vãos dados, a partir do 1º canto (o que faltar
+    para fechar o lado vira mais um vão)."""
+    if modo == "lista":
+        ds = lista_vaos(vaos)
+        if not ds:
+            raise ValueError("escreva a distância de cada vão (ex.: 2000; 2500; 3000)")
+    elif modo == "propria":
+        if vao <= 0:
+            raise ValueError("distância entre pilares inválida")
+        ds = [vao] * int((L + 1.0) // vao)
+    else:
+        n = max(1, math.ceil(L / vao - 1e-9))
+        return [L * i / n for i in range(n + 1)]
+    xs = [0.0]
+    for d in ds:
+        xs.append(xs[-1] + d)
+    if xs[-1] > L + 1.0:
+        raise ValueError(f"a soma dos vãos ({xs[-1]:g} mm) passa do lado ({L:g} mm)")
+    if L - xs[-1] > 1.0:
+        xs.append(L)
+    xs[-1] = L
+    return xs
+
+
 def grade(cantos, altura: float, nivel: float = 2000.0, vao_c: float = 2500.0, vao_l: float = 1200.0,
-          diagonais: str = "zigue", faces: str = "todas", planta: str = "nenhum", base: bool = True) -> list:
-    """Andaime sobre o retângulo `cantos` (4 cantos na ordem do contorno). O lado comprido é dividido em vãos de no
-    máximo vao_c, o curto em no máximo vao_l; a altura em níveis de no máximo `nivel`. base: longarinas e travessas
-    também no pé (rodapé de travamento)."""
+          diagonais: str = "zigue", faces: str = "todas", planta: str = "nenhum", base: bool = True,
+          modo_c: str = "iguais", modo_l: str = "iguais", vaos_c="", vaos_l="") -> list:
+    """Andaime sobre o retângulo `cantos` (4 cantos na ordem do contorno). Pilares no lado comprido e no curto
+    conforme modo_c / modo_l (posicoes: iguais até vao_c / vao_l, distância própria ou cada vão); a altura em
+    níveis de no máximo `nivel`. base: longarinas e travessas também no pé (rodapé de travamento)."""
     c0 = np.asarray(cantos, float)
     if len(c0) != 4:
         raise ValueError("o andaime precisa de um RETÂNGULO (contorno fechado de 4 lados)")
@@ -75,12 +130,14 @@ def grade(cantos, altura: float, nivel: float = 2000.0, vao_c: float = 2500.0, v
     if np.linalg.norm(V) > np.linalg.norm(U):                  # U = lado comprido (longarinas)
         U, V = V, U
     N = _normal(c0) * altura
-    nl = max(1, math.ceil(np.linalg.norm(U) / vao_c - 1e-9))
-    nw = max(1, math.ceil(np.linalg.norm(V) / vao_l - 1e-9))
+    Lu, Lv = float(np.linalg.norm(U)), float(np.linalg.norm(V))
+    xu = posicoes(Lu, modo_c, vao_c, vaos_c)
+    xv = posicoes(Lv, modo_l, vao_l, vaos_l)
+    nl, nw = len(xu) - 1, len(xv) - 1
     nk = max(1, math.ceil(altura / nivel - 1e-9))
 
     def G(i, j, k):
-        return O + U * i / nl + V * j / nw + N * k / nk
+        return O + U * xu[i] / Lu + V * xv[j] / Lv + N * k / nk
     segs = [(G(i, j, k), G(i, j, k + 1), "montante") for i in range(nl + 1) for j in range(nw + 1) for k in range(nk)]
     ks = range(0 if base else 1, nk + 1)
     segs += [(G(i, j, k), G(i + 1, j, k), "longarina") for k in ks for j in range(nw + 1) for i in range(nl)]

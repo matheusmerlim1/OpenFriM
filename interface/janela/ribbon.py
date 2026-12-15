@@ -75,12 +75,12 @@ class RibbonMixin:
         p.separador()
         p.grande(c("secao", "Seções", lambda: self.mostrar_aba("Seções"), "Seções do modelo e catálogo de perfis"))
         p.grande(c("material", "Materiais", lambda: self.mostrar_aba("Materiais"), "Aço e outros materiais"))
-        p.grande(c("tabela", "Barras", lambda: self.mostrar_aba("Barras"),
+        p.grande(c("tabela_barras", "Barras", lambda: self.mostrar_aba("Barras"),
                    "Tabela das barras (perfil, ponto de inserção, liberações)"))
         p.grande(c("area", "Áreas", lambda: self.abrir_pm("area"),
                    "Criar área clicando nas barras que fecham o contorno (ou dentro de um painel fechado), como o "
                    "Membro estrutural: só carga (None), diafragma, corpo rígido, membrana, placa ou casca"))
-        p.grande(c("tabela", "Tabela de áreas", lambda: self.mostrar_aba("Áreas"),
+        p.grande(c("tabela_areas", "Tabela de áreas", lambda: self.mostrar_aba("Áreas"),
                    "Tabela das seções de área, das áreas e das cargas de área (como no SAP2000)"))
         p.separador()
         self.ac_perfis = c("estr_perfil", "Estrutura: perfis", lambda: None,
@@ -89,7 +89,7 @@ class RibbonMixin:
         p.grande(c("meus_perfis", "Meus perfis…", lambda: self.meus_perfis(),
                    "Criar, editar e remover perfis do seu catálogo — depois escolha-os no seletor de perfis "
                    "(norma 'Meus perfis'), em qualquer modelo, como no SAP2000"))
-        p.grande(c("tabela", "Cores das linhas…", lambda: self.cores_linhas(),
+        p.grande(c("cores", "Cores das linhas…", lambda: self.cores_linhas(),
                    "Cor das linhas e dos perfis: mesma cor por perfil, por material ou uma só; clique para trocar"))
         # 3) FIXAÇÕES E CARGAS
         p = cm.aba("3 Fixações e cargas", "Apoios, cargas e combinações")
