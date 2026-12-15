@@ -183,7 +183,7 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
             ni, nj = ni_j, nj_j
         # pontos de corte: grade regular + quebras de carga
         cortes = {0.0, L}
-        nseg = max(1, math.ceil(L / trecho_max))
+        nseg = 1 if b.get("cabo") else max(1, math.ceil(L / trecho_max))   # cabo: um elemento (sem flexão no vão)
         cortes |= {L * k / nseg for k in range(1, nseg)}
         for _, tr in cargas_barra.get(f, []):
             for a, c, _, _ in tr:

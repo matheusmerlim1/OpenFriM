@@ -179,25 +179,26 @@ class Projeto:
     def rodar(self, combo: str, analise: str, motor: str = "opensees") -> Rodada:
         """motor = "opensees" (OpenSees.exe), "interno" (solver próprio), "pynite" (PyNiteFEA: 1a e 2a) ou
         "code_aster" (run_aster instalado pelo usuário: 1a, 2a e flamb) — ver MOTORES / ANALISES_MOTOR."""
-        from . import atrito as AT
+        from . import atrito as AT, cabos as CB
         mod, mapa = self.malha(combo)
         avisos = list(mapa.get("avisos", []))
         t = time.time()
         aps = AT.apoios(self.sap, mapa)
         estados = {}
+        executar_motor = CB.envolver(self._executar, CB.elementos(self.sap, mapa))   # cabos só à tração
         if not aps:
-            passos, log, extra = self._executar(mod, combo, analise, motor)
+            passos, log, extra = executar_motor(mod, combo, analise, motor)
             avisos += extra
         else:                                   # apoio com atrito: estado de contato iterado por fora do motor
             saida = {}
 
             def rodar_estado(md, an="1a" if analise in ("1a", "flamb", "inel") else analise):
-                p, saida["log"], saida["avisos"] = self._executar(md, combo, an, motor)
+                p, saida["log"], saida["avisos"] = executar_motor(md, combo, an, motor)
                 return p
             passos, extra = AT.resolver(mod, aps, rodar_estado)
             estados = getattr(passos[-1], "atrito", {})
             if analise in ("flamb", "inel"):    # estados da 1ª ordem; a análise pedida roda com eles
-                passos, saida["log"], saida["avisos"] = self._executar(AT._modelo(mod, aps), combo, analise, motor)
+                passos, saida["log"], saida["avisos"] = executar_motor(AT._modelo(mod, aps), combo, analise, motor)
                 extra.append("Atrito: estado dos apoios (preso, deslizando, levantado) e forças de atrito da 1ª ordem "
                              "elástica, mantidos na " + ("flambagem" if analise == "flamb" else
                                                          "análise inelástica (forças de atrito crescem com o fator de carga)"))

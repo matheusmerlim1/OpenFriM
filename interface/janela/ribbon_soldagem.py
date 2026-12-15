@@ -1,4 +1,5 @@
-"""Botões de soldagem da aba 2 Perfil (como a aba Weldments do SOLIDWORKS): Chapa e Tratamento de canto."""
+"""Botões de soldagem da aba 2 Perfil (como a aba Weldments do SOLIDWORKS): Chapa, Tratamento de canto, ferramentas
+de solda e o pau de carga (Treliça de N tubos, Torre pela planta, Cabo só à tração)."""
 from __future__ import annotations
 
 
@@ -18,7 +19,12 @@ def botoes(j, p, c):
             ("solda", "membro", "Cordão de solda", "Filete em volta da ponta da barra no encontro (Weld bead)"),
             ("corte", "apagar", "Corte extrudado", "Contornos de outro esboço atravessam a chapa (recorte, rasgo)"),
             ("furo", "circulo", "Furo", "Furo de passagem para parafuso na chapa (ISO 273), um por clique"),
-            ("chanfro", "linha", "Chanfro", "Chanfro nos cantos da chapa")):
+            ("chanfro", "linha", "Chanfro", "Chanfro nos cantos da chapa"),
+            ("trelica", "membro", "Treliça (N tubos)", "Pau de carga: a linha do esboço vira treliça de 1, 2, 3 ou 4 "
+             "tubos com montantes e diagonais (seção constante ou afunilada)"),
+            ("torre", "area", "Torre (planta)", "Pau de carga: o contorno em planta (retângulo) sobe como torre — "
+             "pilares nos cantos, horizontais, diagonais nas faces e em planta"),
+            ("cabo", "linha", "Cabo", "Estai / cabo de içamento: barra que só trabalha à tração (frouxo se comprimido)")):
         setattr(j, f"ac_{chave}", c(ic, txt, lambda k=chave: j.esb.iniciar_solda(k), dica))
         p.grande(getattr(j, f"ac_{chave}"))
     j.ac_lista_soldas = c("relatorio", "Lista de soldas", lambda: j.esb.mostrar_lista_soldas(),

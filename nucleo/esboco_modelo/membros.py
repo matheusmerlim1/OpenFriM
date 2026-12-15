@@ -279,4 +279,9 @@ def tabelas_s2k(m) -> list[tuple[str, list[dict]]]:
                                          for c in e.get("chapas", [])]),
             (T_CANTOS, [dict(No=c["no"], Tratamento=c["tratamento"], Folga=c["folga"], Ligacao=c["ligacao"],
                              Ordem=";".join(str(f) for f in c["ordem"])) for c in e.get("cantos", [])]),
-            (T_ACESSORIOS, _acessorios(e))]
+            (T_ACESSORIOS, _acessorios(e)), _trelicas(e)]
+
+
+def _trelicas(e) -> tuple[str, list[dict]]:
+    from nucleo.trelica3d import TABELA, linhas_s2k
+    return TABELA, linhas_s2k(e)

@@ -276,6 +276,10 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
     m.verificacao = dict((T.get("OPENSEES INTERFACE - VERIFICACAO") or [{}])[0])
     from nucleo.atrito import TABELA as _T_ATRITO, ler_s2k as _ler_atrito
     m.atrito = {j: mu for j, mu in _ler_atrito(T.get(_T_ATRITO), rj).items() if j in m.juntas}
+    from nucleo.cabos import TABELA as _T_CABOS, ler_s2k as _ler_cabos
+    for f in _ler_cabos(T.get(_T_CABOS), rf):
+        if f in m.barras:
+            m.barras[f]["cabo"] = True
     from nucleo.fadiga import TABELA as _T_FADIGA, ler_s2k as _ler_fadiga
     m.fadiga = _ler_fadiga(T.get(_T_FADIGA), rf)
     if T.get("OPENSEES INTERFACE - CORES"):

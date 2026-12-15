@@ -75,6 +75,8 @@ def _herdar(nova: dict, b: dict):
     nova["cardinal"] = b["cardinal"]
     if b.get("jt_off"):
         nova["jt_off"] = b["jt_off"]
+    if b.get("cabo"):                                   # pedaço de cabo continua cabo
+        nova["cabo"] = True
     for k in ("ang", "mod", "malha_nos"):
         if k in b:
             nova[k] = dict(b[k]) if k == "mod" else b[k]

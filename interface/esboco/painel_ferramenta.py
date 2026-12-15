@@ -37,7 +37,7 @@ class PainelFerramenta(QWidget):
 
     def carregar(self, titulo: str, ajuda: str, campos: list[tuple], sel: str = "—"):
         """campos = [(chave, rótulo, "num", valor, (mín, máx, sufixo, casas)) | (chave, rótulo, "opcao", valor,
-        {dado: texto})]."""
+        {dado: texto}) | (chave, rótulo, "perfil", nome, [nomes sugeridos]) — perfil: lista editável (digita o nome)]."""
         self.lb_titulo.setText(titulo)
         self.lb_ajuda.setText(ajuda)
         self.lb_sel.setText(sel)
@@ -49,6 +49,12 @@ class PainelFerramenta(QWidget):
                 mn, mx, suf, dec = extra
                 w = _spin(mn, mx, suf, dec, float(valor))
                 w.valueChanged.connect(lambda _: self.mudou.emit())
+            elif tipo == "perfil":
+                w = QComboBox()
+                w.setEditable(True)
+                w.addItems(list(extra))
+                w.setCurrentText(str(valor))
+                w.currentTextChanged.connect(lambda _: self.mudou.emit())
             else:
                 w = QComboBox()
                 for dado, txt in extra.items():
@@ -63,8 +69,14 @@ class PainelFerramenta(QWidget):
         self.lb_sel.setText(txt)
 
     def valores(self) -> dict:
-        return {k: (w.value() if hasattr(w, "value") else w.currentData()) for k, w in self.campos.items()}
+        return {k: (w.value() if hasattr(w, "value") else w.currentText().strip() if w.isEditable() else w.currentData())
+                for k, w in self.campos.items()}
 
     def definir(self, chave: str, valor):
         w = self.campos[chave]
-        w.setValue(float(valor)) if hasattr(w, "setValue") else w.setCurrentIndex(max(0, w.findData(valor)))
+        if hasattr(w, "setValue"):
+            w.setValue(float(valor))
+        elif w.isEditable():
+            w.setCurrentText(str(valor))
+        else:
+            w.setCurrentIndex(max(0, w.findData(valor)))

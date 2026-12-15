@@ -139,6 +139,9 @@ def ler_s2k(T: dict) -> dict:
     if T.get(T_ACESSORIOS):
         from nucleo.acessorios import ler_s2k as _ler_acessorios
         e["acessorios"] = _ler_acessorios(T[T_ACESSORIOS])
+    from nucleo.trelica3d import TABELA as _T_TRELICAS, ler_s2k as _ler_trelicas
+    if T.get(_T_TRELICAS):
+        e["trelicas"] = _ler_trelicas(T[_T_TRELICAS])
     if T.get(T_ESBOCOS):
         e["esbocos"] = [{"nome": str(r["Nome"]), "plano": str(r["Plano"])} for r in T[T_ESBOCOS]]
     else:

@@ -35,6 +35,9 @@ CONF = {
 }
 
 
+MODOS_TRELICA = ("trelica", "torre", "cabo")     # pau de carga (acoes_trelica.py): mesmo fluxo
+
+
 class AcoesSoldagemMixin:
     """Ferramentas de soldagem. (parte de ControleEsboco)."""
 
@@ -52,7 +55,7 @@ class AcoesSoldagemMixin:
             self.fechar_chapa()
         self.ferr_solda, self._fs, self._fs_pts = modo, {}, []
         titulo, ajuda, campos = CONF[modo]
-        self.pfs.carregar(titulo, ajuda, campos)
+        self._carregar_trelica(modo) if modo in MODOS_TRELICA else self.pfs.carregar(titulo, ajuda, campos)
         if j.pilha.indexOf(self.area_pfs) < 0:
             j.pilha.addWidget(self.area_pfs)
         j.pilha.setCurrentWidget(self.area_pfs)
@@ -82,6 +85,8 @@ class AcoesSoldagemMixin:
 
     def clique_solda(self, x, y) -> bool:
         j, m, modo = self.j, self.m, self.ferr_solda
+        if modo in MODOS_TRELICA:
+            return self.clique_trelica(x, y)
         if modo in ("aparar", "tampa"):
             f = j.entidade_na_tela(x, y, "barras")
             if f is None:
@@ -157,6 +162,13 @@ class AcoesSoldagemMixin:
         modo = self.ferr_solda
         if modo is None:
             return False
+        if modo in MODOS_TRELICA:
+            if not self.aplicar_trelica():
+                return False
+            self._fechar_pm_solda()
+            self.j.editor.recarregar()
+            self.j._modelo_mudou()
+            return True
         j, m, v = self.j, self.m, self.pfs.valores()
         e = S.esboco_do_modelo(m)
         fs = self._fs
@@ -206,8 +218,10 @@ class AcoesSoldagemMixin:
         return True
 
     def _fs_mudou(self):
-        """Furo: escolher o parafuso põe o diâmetro do furo de passagem (ISO 273)."""
-        if self.ferr_solda == "furo":
+        """Furo: escolher o parafuso põe o diâmetro do furo de passagem (ISO 273). Treliça/torre: prévia acompanha."""
+        if self.ferr_solda in MODOS_TRELICA:
+            self.j.desenhar()
+        elif self.ferr_solda == "furo":
             d = FUROS_ISO273.get(self.pfs.valores().get("parafuso"))
             if d is not None and abs(self.pfs.valores()["diametro"] - d) > 1e-9:
                 w = self.pfs.campos["diametro"]
