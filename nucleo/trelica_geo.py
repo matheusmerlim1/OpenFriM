@@ -40,7 +40,10 @@ def secao(n: int, b: float, h: float) -> list[tuple[float, float]]:
         return [(-b / 2, -h / 3), (b / 2, -h / 3), (0.0, 2 * h / 3)]
     if n == 4:
         return [(-b / 2, -h / 2), (b / 2, -h / 2), (b / 2, h / 2), (-b / 2, h / 2)]
-    raise ValueError("número de tubos: 1, 2, 3 ou 4")
+    if n >= 5:                                               # polígono: cantos numa elipse b × h, um embaixo
+        return [(b / 2 * math.cos(-math.pi / 2 + 2 * math.pi * k / n), h / 2 * math.sin(-math.pi / 2 + 2 * math.pi * k / n))
+                for k in range(n)]
+    raise ValueError("número de tubos: 1 ou mais")
 
 
 def estrutura(c0, c1, paineis: int, padrao: str = "x", fechado: bool = True, planta: str = "nenhum") -> list:

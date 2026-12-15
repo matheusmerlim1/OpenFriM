@@ -1,5 +1,6 @@
 """Botões de soldagem da aba 2 Perfil (como a aba Weldments do SOLIDWORKS): Chapa, Tratamento de canto, ferramentas
-de solda e o pau de carga (Treliça de N tubos, Torre pela planta, Cabo só à tração)."""
+de solda e o pau de carga (Treliça de N tubos, Torre pela planta, Andaime e
+edição tubo a tubo, Cabo só à tração)."""
 from __future__ import annotations
 
 
@@ -20,10 +21,16 @@ def botoes(j, p, c):
             ("corte", "apagar", "Corte extrudado", "Contornos de outro esboço atravessam a chapa (recorte, rasgo)"),
             ("furo", "circulo", "Furo", "Furo de passagem para parafuso na chapa (ISO 273), um por clique"),
             ("chanfro", "linha", "Chanfro", "Chanfro nos cantos da chapa"),
-            ("trelica", "membro", "Treliça (N tubos)", "Pau de carga: a linha do esboço vira treliça de 1, 2, 3 ou 4 "
-             "tubos com montantes e diagonais (seção constante ou afunilada)"),
+            ("trelica", "membro", "Treliça (N tubos)", "Pau de carga: a linha do esboço vira treliça de N tubos (2 plana, "
+             "3 triângulo, 4 retângulo, 5+ polígono) com montantes e diagonais (seção constante ou afunilada)"),
             ("torre", "area", "Torre (planta)", "Pau de carga: o contorno em planta (retângulo) sobe como torre — "
              "pilares nos cantos, horizontais, diagonais nas faces e em planta"),
+            ("andaime", "area", "Andaime", "O retângulo em planta vira andaime de tubo Ø48,3 × 3,2 (ajustável): "
+             "montantes por vão, longarinas, travessas e diagonais por nível"),
+            ("tubo", "membro", "Ajustar tubo", "Os tubos clicados passam a N tubos juntos (feixe) de Ø × parede — "
+             "3 viram 2 ou 5 sem redesenhar; fica guardado ao refazer o andaime/treliça"),
+            ("remover_tubo", "apagar", "Remover tubo", "Tira tubos do andaime/treliça (continuam fora ao refazer)"),
+            ("incluir_tubo", "linha", "Incluir tubo", "Tubo novo entre dois nós, dentro do andaime/treliça"),
             ("cabo", "linha", "Cabo", "Estai / cabo de içamento: barra que só trabalha à tração (frouxo se comprimido)")):
         setattr(j, f"ac_{chave}", c(ic, txt, lambda k=chave: j.esb.iniciar_solda(k), dica))
         p.grande(getattr(j, f"ac_{chave}"))

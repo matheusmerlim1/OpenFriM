@@ -35,7 +35,7 @@ CONF = {
 }
 
 
-MODOS_TRELICA = ("trelica", "torre", "cabo")     # pau de carga (acoes_trelica.py): mesmo fluxo
+MODOS_TRELICA = ("trelica", "torre", "andaime", "cabo", "tubo", "remover_tubo", "incluir_tubo")  # acoes_trelica/tubos
 
 
 class AcoesSoldagemMixin:

@@ -1,0 +1,110 @@
+"""Andaime (pedido 15/dez): retângulo em planta → grade de vãos com níveis (montantes, longarinas, travessas,
+diagonais); tubo Ø48,3 × 3,2 ajustável; tubos tirados, incluídos e feixes (N tubos juntos numa linha = uma barra só,
+2, 3, 5… tubos) guardados na feature e mantidos ao refazer."""
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from nucleo import andaime as A
+from nucleo import esboco as S
+from nucleo import modelador as M
+from nucleo import trelica3d as T3
+from nucleo import trelica_geo as TG
+from nucleo.projeto import Projeto
+
+RET = [(0, 0, 0), (7500, 0, 0), (7500, 1200, 0), (0, 1200, 0)]
+
+
+def _conta(segs):
+    out = {}
+    for _, _, p in segs:
+        out[p] = out.get(p, 0) + 1
+    return out
+
+
+def test_grade_do_andaime():
+    """7,5 m × 1,2 m, 4 m de altura, vão 2,5 m × 1,2 m, nível 2 m: 3 vãos × 1, 2 níveis → 8 montantes por nível,
+    longarinas e travessas no pé e nos 2 níveis, zigue-zague nas 8 faces de vão (2 compridas × 3 + 2 cabeceiras)."""
+    c = _conta(A.grade(RET, 4000))
+    assert c == {"montante": 16, "longarina": 18, "travessa": 12, "diagonal": 16}
+    assert _conta(A.grade(RET, 4000, diagonais="x", faces="longas", planta="extremos", base=False)) == \
+           {"montante": 16, "longarina": 12, "travessa": 8, "diagonal": 24, "planta": 6}
+    assert len(A.pes(A.grade(RET, 4000))) == 8
+
+
+def _andaime(m, **par):
+    e = S.esboco_do_modelo(m)
+    for k in range(4):
+        S.nova_linha(e, RET[k], RET[(k + 1) % 4])
+    return T3.nova(m, "andaime", [e["linhas"][0]["id"]], altura=4000.0, **par)
+
+
+def _barra(m, a, b):
+    return next(f for f, x in m.barras.items() if {tuple(m.juntas[x["i"]]), tuple(m.juntas[x["j"]])} ==
+                {tuple(map(float, a)), tuple(map(float, b))})
+
+
+def test_andaime_tirar_incluir_e_feixe_sobrevivem_a_refazer(tmp_path):
+    m = M.novo_modelo()
+    t = _andaime(m)
+    assert t["nome"] == "Andaime-1" and len(t["barras"]) == 62 and len(m.restricoes) == 8
+    assert {m.barras[f]["secao"] for f in t["barras"]} == {"TUBO 48.3x3.2"}
+    d = next(f for f in t["barras"] if T3.chave_da_barra(m, t, f) and
+             abs(m.juntas[m.barras[f]["i"]][2] - m.juntas[m.barras[f]["j"]][2]) > 1 and
+             abs(m.juntas[m.barras[f]["i"]][0] - m.juntas[m.barras[f]["j"]][0]) > 1)            # uma diagonal
+    k_d = T3.chave_da_barra(m, t, d)
+    T3.remover_tubos(m, [d])
+    assert len(t["barras"]) == 61 and k_d in t["removidos"]
+    mont = _barra(m, (0, 0, 0), (0, 0, 2000))
+    T3.ajustar_tubos(m, [mont], 3, 48.3, 3.2)                                 # 3 tubos juntos: UMA barra
+    assert m.barras[_barra(m, (0, 0, 0), (0, 0, 2000))]["secao"] == "TUBO 48.3x3.2 x3"
+    T3.ajustar_tubos(m, [_barra(m, (0, 0, 0), (0, 0, 2000))], 5, 60.3, 4.0)  # trocar para 5 tubos e outro tubo
+    assert m.barras[_barra(m, (0, 0, 0), (0, 0, 2000))]["secao"] == "TUBO 60.3x4 x5"
+    T3.incluir_tubo(m, (0, 0, 2000), (2500, 1200, 2000), "planta")             # diagonal em planta à mão
+    assert len(t["barras"]) == 62 and t["extras"]
+    T3.editar(m, "Andaime-1", diametro=42.4, parede=3.0)                       # refazer com outro tubo padrão
+    assert len(t["barras"]) == 62
+    assert m.barras[_barra(m, (0, 0, 0), (0, 0, 2000))]["secao"] == "TUBO 60.3x4 x5"   # o ajuste ficou
+    assert m.barras[_barra(m, (0, 0, 2000), (2500, 1200, 2000))]["secao"] == "TUBO 42.4x3"
+    assert not any(T3.chave_da_barra(m, t, f) == k_d for f in t["barras"])    # a removida continua fora
+    M.escrever_s2k(m, tmp_path / "and.$2k")
+    m2 = Projeto.abrir(tmp_path / "and.$2k").sap
+    t2 = S.esboco_do_modelo(m2)["trelicas"][0]
+    assert (t2["removidos"], t2["ajustes"], t2["extras"]) == (t["removidos"], t["ajustes"], t["extras"])
+    assert (t2["diametro"], t2["parede"], t2["tipo"], t2["base"]) == (42.4, 3.0, "andaime", True)
+    T3.editar(m2, "Andaime-1", altura=4000.0)
+    assert len(t2["barras"]) == 62
+    T3.remover_tubos(m2, [_barra(m2, (0, 0, 2000), (2500, 1200, 2000))])     # tirar o incluído: some de vez
+    assert not t2["extras"] and len(t2["barras"]) == 61
+
+
+def test_tubo_invalido_nao_mexe_no_modelo():
+    m = M.novo_modelo()
+    t = _andaime(m)
+    with pytest.raises(ValueError, match="inválido"):
+        T3.editar(m, "Andaime-1", parede=30.0)
+    assert len(t["barras"]) == 62 and t["parede"] == A.TUBO_T
+
+
+def test_feixe_de_3_tubos_e_3_vezes_mais_rigido(tmp_path):
+    """Balanço de 2 m com 1 kN na ponta: 3 tubos juntos (feixe) → flecha 1/3 da de um tubo (EI × 3)."""
+    flechas = []
+    for n in (1, 3):
+        m = M.novo_modelo()
+        s = A.secao_tubo(m, 48.3, 3.2, n)
+        a, b = M.adicionar_no(m, 0, 0, 0), M.adicionar_no(m, 2000, 0, 0)
+        M.adicionar_barra(m, a, b, s)
+        M.definir_apoio(m, a, (True,) * 6)
+        m.padroes["DEAD"].peso_proprio = 0.0
+        M.carga_nodal(m, "DEAD", b, (0, 0, -1000, 0, 0, 0))
+        m.arquivo = str(tmp_path / f"b{n}.$2k")
+        p = Projeto(Path(m.arquivo), tmp_path / f"t{n}", m)
+        r = p.rodar(p.combos[0], "1a", "interno")
+        flechas.append(np.abs(r.passos[-1].desloc[:, :3]).max())
+    assert flechas[1] == pytest.approx(flechas[0] / 3, rel=1e-3)
+
+
+def test_trelica_com_5_tubos():
+    segs = TG.trelica_linha((0, 0, 0), (6000, 0, 0), 5, 800, 800, painel=1000)
+    assert _conta(segs) == {"banzo": 30, "montante": 35, "diagonal": 60}

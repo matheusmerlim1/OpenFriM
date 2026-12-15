@@ -1,12 +1,15 @@
-"""Pau de carga na vista: Treliça (a linha do esboço vira 1, 2, 3 ou 4 tubos com montantes e diagonais), Torre (o
-contorno fechado em planta sobe com pilares, horizontais e contraventamentos) e Cabo (estai que só trabalha à
-tração). Usa o mesmo PropertyManager e os mesmos cliques/✓/✗ das ferramentas de soldagem (acoes_soldagem)."""
+"""Pau de carga e andaime na vista: Treliça (a linha do esboço vira N tubos com montantes e diagonais), Torre (o
+contorno fechado em planta sobe com pilares, horizontais e contraventamentos), Andaime (o retângulo vira grade de vãos
+com níveis de tubo Ø48,3) e Cabo (estai que só trabalha à tração). Clicar numa barra de uma treliça/torre/andaime abre
+a feature inteira para editar (o conjunto é tratado como um só); tubo a tubo: acoes_tubos.py. Usa o mesmo PropertyManager e os mesmos cliques/✓/✗ das ferramentas de soldagem (acoes_soldagem)."""
 from __future__ import annotations
 
 import numpy as np
 import pyvista as pv
 
 from interface.esboco.acoes_soldagem import CONF
+from interface.esboco.acoes_tubos import CONF_TUBOS, MODOS_TUBOS
+from nucleo import andaime as A
 from nucleo import cabos as CB
 from nucleo import esboco as S
 from nucleo import trelica3d as T3
@@ -29,9 +32,8 @@ def _perfis(papeis) -> list[tuple]:
 CONF_TRELICA = {
     "trelica": ("Treliça (N tubos)", "Clique nas linhas do esboço que viram treliça (clique de novo tira). Cada "
                 "linha é o eixo da treliça. Linha que já é treliça abre para editar.",
-                [("tubos", "Tubos na seção", "opcao", 3, {1: "1 tubo", 2: "2 tubos — treliça plana (em pé)",
-                                                          3: "3 tubos — seção triangular",
-                                                          4: "4 tubos — seção retangular"}),
+                [("tubos", "Tubos na seção (2 plana, 3 triângulo, 4 retângulo, 5+ polígono)", "num", 3,
+                  (1.0, 20.0, "", 0)),
                  ("b0", "Largura no início", "num", T3.PADRAO["b0"], _MM),
                  ("h0", "Altura no início", "num", T3.PADRAO["h0"], _MM),
                  ("b1", "Largura no fim (0 = igual)", "num", 0.0, (0.0, 1e6, " mm", 0)),
@@ -53,12 +55,30 @@ CONF_TRELICA = {
                ("rotuladas", "Ligações", "opcao", True, _SIM_NAO)]
               + _perfis((("banzo", "Pilares"), ("montante", "Horizontais"), ("diagonal", "Diagonais"),
                          ("planta", "Planta")))),
+    "andaime": ("Andaime", "Clique numa linha do retângulo em planta: vira andaime com montantes em cada vão, "
+                "longarinas, travessas e diagonais por nível. Depois: Ajustar/Remover/Incluir tubo. Andaime que já "
+                "existe (ou qualquer tubo dele) abre para editar.",
+                [("altura", "Altura", "num", T3.PADRAO["altura"], _MM),
+                 ("nivel", "Altura de cada nível", "num", T3.PADRAO["nivel"], _MM),
+                 ("vao_c", "Vão máximo no comprimento", "num", T3.PADRAO["vao_c"], _MM),
+                 ("vao_l", "Vão máximo na largura", "num", T3.PADRAO["vao_l"], _MM),
+                 ("diametro", "Diâmetro do tubo", "num", A.TUBO_D, (5.0, 2000.0, " mm", 1)),
+                 ("parede", "Parede do tubo", "num", A.TUBO_T, (0.5, 200.0, " mm", 1)),
+                 ("diagonais", "Diagonais nas faces", "opcao", "zigue", A.DIAGONAIS),
+                 ("faces", "Faces com diagonal", "opcao", "todas", A.FACES),
+                 ("planta", "Diagonal em planta", "opcao", "nenhum", A.PLANTA),
+                 ("base", "Pé", "opcao", True, {True: "Longarinas e travessas no pé", False: "Pé livre"}),
+                 ("apoio", "Apoio dos montantes", "opcao", "rotula", T3.APOIOS_BASE),
+                 ("rotuladas", "Ligações", "opcao", True, {True: "Braçadeiras rotuladas (montante contínuo)",
+                                                          False: "Tudo rígido"})]),
     "cabo": ("Cabo (só tração)", "Clique nas linhas do esboço ou nas barras que são cabos (estais, cabo de içamento). "
              "Na análise o cabo comprimido fica frouxo e sai do cálculo. Use o E do cabo dado pelo fabricante.",
              [("diametro", "Diâmetro do cabo", "num", 20.0, (1.0, 500.0, " mm", 1)),
               ("E", "Módulo E (0 = o do aço)", "num", 0.0, (0.0, 3e5, " MPa", 0))]),
 }
-CONF.update(CONF_TRELICA)                       # mesmos cliques, ✓/✗ e PropertyManager das ferramentas de soldagem
+TIPOS = {"trelica": "linha", "torre": "torre", "andaime": "andaime"}
+CONF.update(CONF_TRELICA)
+CONF.update(CONF_TUBOS)                       # mesmos cliques, ✓/✗ e PropertyManager das ferramentas de soldagem
 
 
 class AcoesTrelicaMixin:
@@ -66,19 +86,24 @@ class AcoesTrelicaMixin:
 
     def _carregar_trelica(self, modo: str):
         """Campos do PropertyManager com a lista de tubos (perfil: lista editável)."""
-        titulo, ajuda, campos = CONF_TRELICA[modo]
+        titulo, ajuda, campos = {**CONF_TRELICA, **CONF_TUBOS}[modo]
         tubos = _tubos()
         self.pfs.carregar(titulo, ajuda, [(c[0], c[1], c[2], c[3], tubos if c[2] == "perfil" else c[4])
                                           for c in campos])
 
     def clique_trelica(self, x, y) -> bool:
         j, modo = self.j, self.ferr_solda
+        if modo in MODOS_TUBOS:
+            return self.clique_tubo(x, y)
         k = self.linha_na_tela(x, y)
         ls = self.linhas
         fs = self._fs
         if k is None:
-            f = j.entidade_na_tela(x, y, "barras") if modo == "cabo" else None
-            if f is None:
+            f = j.entidade_na_tela(x, y, "barras")
+            feita = T3.da_barra(self.m, f) if f is not None and modo != "cabo" else None
+            if feita is not None:                                  # um tubo da feature: abre ela inteira
+                return self._editar_feature(feita)
+            if f is None or modo != "cabo":
                 j.log(f"{CONF_TRELICA[modo][0]}: clique numa linha do esboço" + (" ou numa barra." if modo == "cabo"
                                                                                    else "."))
                 return False
@@ -86,16 +111,15 @@ class AcoesTrelicaMixin:
             bs.remove(f) if f in bs else bs.append(f)
         else:
             lid = ls[k]["id"]
-            tipo = {"trelica": "linha", "torre": "torre"}.get(modo)
+            tipo = TIPOS.get(modo)
             feita = next((t for t in T3.lista(S.esboco_do_modelo(self.m)) if t["tipo"] == tipo and lid in t["linhas"]),
                          None) if tipo else None
             if feita is not None:                                  # editar a que já existe
-                self._fs = fs = {"editar": feita["nome"], "linhas": list(feita["linhas"])}
-                for chave in self.pfs.campos:
-                    self.pfs.definir(chave, feita[chave])
-            elif modo == "torre":
+                return self._editar_feature(feita)
+            if modo in ("torre", "andaime"):
                 if TG.contorno_fechado(ls, k) is None:
-                    j.log("Torre: a linha clicada não faz parte de um contorno FECHADO (desenhe o retângulo da planta).")
+                    j.log(f"{CONF_TRELICA[modo][0]}: a linha clicada não faz parte de um contorno FECHADO (desenhe o "
+                          "retângulo da planta).")
                     return False
                 self._fs = fs = {"linhas": [lid]}
             else:
@@ -109,6 +133,25 @@ class AcoesTrelicaMixin:
         j.desenhar()
         return True
 
+    def _editar_feature(self, t: dict) -> bool:
+        """Abre a feature no PropertyManager (troca de ferramenta se ela for de outro tipo)."""
+        modo = {"linha": "trelica", "torre": "torre", "andaime": "andaime"}[t["tipo"]]
+        if modo != self.ferr_solda:
+            self.iniciar_solda(modo)
+        self._fs = {"editar": t["nome"], "linhas": list(t["linhas"])}
+        for chave in self.pfs.campos:
+            self.pfs.definir(chave, t[chave])
+        self._fs_pts = self._pts_trelica()
+        self.pfs.definir_sel(f"Editando {t['nome']}")
+        self.j.desenhar()
+        return True
+
+    def _valores(self) -> dict:
+        v = self.pfs.valores()
+        if "tubos" in v:
+            v["tubos"] = int(v["tubos"])
+        return v
+
     def _pts_trelica(self) -> list:
         ls = {ln["id"]: ln for ln in self.linhas}
         pts = [(ls[i]["a"] + ls[i]["b"]) / 2 for i in self._fs.get("linhas", []) if i in ls]
@@ -119,10 +162,9 @@ class AcoesTrelicaMixin:
     def segmentos_previa(self) -> list:
         """Treliça/torre como vai ficar, com os valores atuais do PropertyManager (para a prévia na vista)."""
         modo = self.ferr_solda
-        if modo not in ("trelica", "torre") or not self._fs.get("linhas"):
+        if modo not in ("trelica", "torre", "andaime") or not self._fs.get("linhas"):
             return []
-        t = {**T3.PADRAO, **self.pfs.valores(), "tipo": "torre" if modo == "torre" else "linha",
-             "linhas": self._fs["linhas"], "nome": "prévia"}
+        t = {**T3.PADRAO, **self._valores(), "tipo": TIPOS[modo], "linhas": self._fs["linhas"], "nome": "prévia"}
         try:
             return T3.segmentos(self.m, t)
         except ValueError:
@@ -137,9 +179,11 @@ class AcoesTrelicaMixin:
                         name="trelica_previa")
 
     def aplicar_trelica(self) -> bool:
-        """✓: cria (ou refaz) a treliça/torre, ou transforma em cabo as linhas/barras escolhidas."""
+        """✓: cria (ou refaz) a treliça/torre/andaime, ou transforma em cabo as linhas/barras escolhidas."""
         j, m, modo, fs = self.j, self.m, self.ferr_solda, self._fs
-        v = self.pfs.valores()
+        if modo in MODOS_TUBOS:
+            return self.aplicar_tubo()
+        v = self._valores()
         if not fs.get("linhas") and not fs.get("barras"):
             j.log(f"{CONF_TRELICA[modo][0]}: selecione na vista primeiro (Esc cancela).")
             return False
@@ -150,11 +194,12 @@ class AcoesTrelicaMixin:
             if fs.get("editar"):
                 t = T3.editar(m, fs["editar"], **v)
             else:
-                t = T3.nova(m, "torre" if modo == "torre" else "linha", fs["linhas"], **v)
+                t = T3.nova(m, TIPOS[modo], fs["linhas"], **v)
         except ValueError as ex:
             j.log(f"{CONF_TRELICA[modo][0]}: {ex}.")
             return False
-        j.log(f"{t['nome']}: {len(t['barras'])} barra(s) — banzos/pilares {t['p_banzo']}, diagonais {t['p_diagonal']}.")
+        j.log(f"{t['nome']}: {len(t['barras'])} barra(s) — " + (f"tubo Ø{t['diametro']:g} × {t['parede']:g} mm."
+              if t["tipo"] == "andaime" else f"banzos/pilares {t['p_banzo']}, diagonais {t['p_diagonal']}."))
         return True
 
     def _aplicar_cabo(self, v: dict) -> bool:
