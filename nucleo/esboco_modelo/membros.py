@@ -1,7 +1,7 @@
 """Membro estrutural: linhas ↔ barras, alinhar, importar, mover e remover linhas; tabelas .$2k."""
 from __future__ import annotations
 import numpy as np
-from nucleo.esboco_modelo.planos import T_ARCOS, T_COTAS, T_LINHAS, T_PLANOS, T_PONTOS, T_RELACOES
+from nucleo.esboco_modelo.planos import T_ARCOS, T_COTAS, T_ESBOCOS, T_LINHAS, T_PLANOS, T_PONTOS, T_RELACOES
 from nucleo.esboco_modelo.linhas import adicionar_linha, esboco_do_modelo, nova_linha
 
 
@@ -239,14 +239,17 @@ def tabelas_s2k(m) -> list[tuple[str, list[dict]]]:
     pl = [dict(Nome=p.nome, Ox=p.origem[0], Oy=p.origem[1], Oz=p.origem[2], Ux=p.u[0], Uy=p.u[1], Uz=p.u[2],
                Vx=p.v[0], Vy=p.v[1], Vz=p.v[2]) for p in e["planos"]]
     li = [dict(Linha=k + 1, Plano=ln["plano"] or "-", X1=ln["a"][0], Y1=ln["a"][1], Z1=ln["a"][2], X2=ln["b"][0],
-               Y2=ln["b"][1], Z2=ln["b"][2], Perfil=ln["perfil"] or "-", Id=ln["id"],
+               Y2=ln["b"][1], Z2=ln["b"][2], Perfil=ln["perfil"] or "-", Id=ln["id"], Esboco=ln.get("esboco") or "-",
                Construcao="Centro" if ln.get("centro") else ("Sim" if ln.get("construcao") else "Nao"))
           for k, ln in enumerate(e["linhas"])]
     ar = [dict(Id=o["id"], Plano=o["plano"] or "-", Cx=o["c"][0], Cy=o["c"][1], Cz=o["c"][2], Ax=o["a"][0],
                Ay=o["a"][1], Az=o["a"][2], Bx=o["b"][0], By=o["b"][1], Bz=o["b"][2], Nx=o["n"][0], Ny=o["n"][1],
                Nz=o["n"][2], Circulo="Sim" if o.get("circulo") else "Nao",
-               Construcao="Sim" if o.get("construcao") else "Nao", Perfil=o.get("perfil") or "-") for o in e["arcos"]]
-    po = [dict(Id=o["id"], Plano=o["plano"] or "-", X=o["p"][0], Y=o["p"][1], Z=o["p"][2]) for o in e["pontos"]]
+               Construcao="Sim" if o.get("construcao") else "Nao", Perfil=o.get("perfil") or "-",
+               Esboco=o.get("esboco") or "-") for o in e["arcos"]]
+    po = [dict(Id=o["id"], Plano=o["plano"] or "-", X=o["p"][0], Y=o["p"][1], Z=o["p"][2], Esboco=o.get("esboco") or "-")
+          for o in e["pontos"]]
+    es = [dict(Nome=s["nome"], Plano=s["plano"]) for s in e.get("esbocos", [])]
 
     def base(x):
         return "-" if x.get("base") is None else ",".join(f"{v:.9g}" for q in x["base"] for v in q)
@@ -254,4 +257,5 @@ def tabelas_s2k(m) -> list[tuple[str, list[dict]]]:
     co = [dict(Tipo=c["tipo"], Refs=";".join(c["refs"]), Valor=c["valor"], Base=base(c), Alvo=c.get("alvo", 0.0),
                Pos="-" if c.get("pos") is None else ",".join(f"{v:.9g}" for v in c["pos"]))
           for c in e["cotas"]]
-    return [(T_PLANOS, pl), (T_LINHAS, li), (T_ARCOS, ar), (T_PONTOS, po), (T_RELACOES, re_), (T_COTAS, co)]
+    return [(T_PLANOS, pl), (T_LINHAS, li), (T_ARCOS, ar), (T_PONTOS, po), (T_RELACOES, re_), (T_COTAS, co),
+            (T_ESBOCOS, es)]

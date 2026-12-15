@@ -36,7 +36,7 @@ class ArvoreEstudo(QTreeWidget):
         ch = it.data(0, Qt.UserRole) if it else None
         if ev.key() == Qt.Key_Delete and ch:
             from nucleo.esboco_modelo.plano_ref import BASES
-            if (ch[0] == "plano" and ch[1] not in BASES and ch[1] != "Esboço 3D") or                     ch[0] in ("fixacao", "link", "nodal", "dist", "peso_proprio", "padrao", "combo"):
+            if (ch[0] == "plano" and ch[1] not in BASES and ch[1] != "Esboço 3D") or ch[0] == "esboco" or                     ch[0] in ("fixacao", "link", "nodal", "dist", "peso_proprio", "padrao", "combo"):
                 self.excluir.emit(ch)
                 return
         super().keyPressEvent(ev)
@@ -82,6 +82,23 @@ class ArvoreEstudo(QTreeWidget):
         self._carregando = False
         return raiz
 
+    def _filhos(self, pai, e, ents, chave):
+        """Linhas e arcos de um plano/esboço (chave = nome do plano ou do esboço)."""
+        from nucleo import arvore_modelo as A
+        from interface.icones import icone
+        for k in ents["linhas"][:300]:
+            ln = e["linhas"][k]
+            il = self._item(pai, A.texto_linha(ln), ("linha", chave, ln["id"]))
+            il.setIcon(0, icone("linha_centro" if ln.get("centro") else "construcao" if ln.get("construcao")
+                                else "linha", 14))
+        for k in ents["arcos"]:
+            o = e["arcos"][k]
+            ia = self._item(pai, f"A{o['id']}  {'círculo' if o.get('circulo') else 'arco'}"
+                                 f"{' — ' + o['perfil'] if o.get('perfil') else ''}", ("arco", chave, o["id"]))
+            ia.setIcon(0, icone("circulo" if o.get("circulo") else "arco_3p", 14))
+        if len(ents["linhas"]) > 300:
+            self._item(pai, f"… mais {len(ents['linhas']) - 300} linha(s)", pai.data(0, Qt.UserRole))
+
     def carregar(self, m):
         self.m = m
         abertos = {it.data(0, Qt.UserRole) for it in self._todos() if it.isExpanded()}
@@ -99,20 +116,16 @@ class ArvoreEstudo(QTreeWidget):
         for pl, ents in A.planos_com_esboco(m):
             n = sum(len(v) for v in ents.values())
             ip = self._item(self, A.prefixo_definicao(ents, st) + pl.nome +
-                            (f"  — esboço: {A.resumo(ents)}" if n else ""), ("plano", pl.nome))
+                            (f"  — linhas soltas: {A.resumo(ents)}" if n else ""), ("plano", pl.nome))
             ip.setIcon(0, icone("plano", 16))
-            ip.setToolTip(0, "Clique: mostra o plano e as linhas dele. Duplo clique: editar o esboço neste plano.")
-            for k in ents["linhas"][:300]:
-                il = self._item(ip, A.texto_linha(e["linhas"][k]), ("linha", pl.nome, e["linhas"][k]["id"]))
-                il.setIcon(0, icone("linha_centro" if e["linhas"][k].get("centro") else
-                                    "construcao" if e["linhas"][k].get("construcao") else "linha", 14))
-            for k in ents["arcos"]:
-                o = e["arcos"][k]
-                ia = self._item(ip, f"A{o['id']}  {'círculo' if o.get('circulo') else 'arco'}"
-                                    f"{' — ' + o['perfil'] if o.get('perfil') else ''}", ("arco", pl.nome, o["id"]))
-                ia.setIcon(0, icone("circulo" if o.get("circulo") else "arco_3p", 14))
-            if len(ents["linhas"]) > 300:
-                self._item(ip, f"… mais {len(ents['linhas']) - 300} linha(s)", ("plano", pl.nome))
+            ip.setToolTip(0, "Clique: mostra o plano. Duplo clique: esboço NOVO neste plano (como o SOLIDWORKS).")
+            self._filhos(ip, e, ents, pl.nome)
+        for nome, pl_nome, ents in A.esbocos(m):         # Esboço1, Esboço2… (vários no mesmo plano)
+            ie = self._item(self, A.prefixo_definicao(ents, st) + f"{nome}  — {pl_nome} · {A.resumo(ents)}",
+                            ("esboco", nome))
+            ie.setIcon(0, icone("esboco", 16))
+            ie.setToolTip(0, f"{nome} no {pl_nome}. Duplo clique: editar este esboço.")
+            self._filhos(ie, e, ents, nome)
         it = self._item(self, "Origem", ("origem",))
         it.setIcon(0, icone("normal", 16))
         l3 = A.linhas_3d(m)
@@ -212,7 +225,8 @@ class ArvoreEstudo(QTreeWidget):
 
     def _duplo(self, it, _c):
         ch = it.data(0, Qt.UserRole)
-        if ch and ch[0] in ("fixacao", "link", "nodal", "dist", "peso_proprio", "plano", "linha", "arco", "membro",
+        if ch and ch[0] in ("fixacao", "link", "nodal", "dist", "peso_proprio", "plano", "esboco", "linha", "arco",
+                            "membro",
                             "material", "grupo_pecas", "secao"):
             self.editar.emit(ch)
 
@@ -221,8 +235,12 @@ class ArvoreEstudo(QTreeWidget):
         ch = it.data(0, Qt.UserRole) if it else ("grupo_cargas",)
         mn = QMenu(self)
         p = ch[1] if len(ch) > 1 and ch[0] not in ("fixacao", "link", "secao", "combo") else None
-        if ch[0] in ("plano", "linha", "arco"):
-            mn.addAction("Editar esboço neste plano", lambda: self.editar.emit(("plano", ch[1])))
+        if ch[0] == "plano":
+            mn.addAction("Novo esboço neste plano", lambda: self.editar.emit(("plano", ch[1])))
+        if ch[0] in ("esboco", "linha", "arco"):
+            mn.addAction("Editar esboço", lambda: self.editar.emit(("esboco", ch[1])))
+        if ch[0] == "esboco":
+            mn.addAction("Excluir esboço (Del)", lambda: self.excluir.emit(ch))
         if ch[0] == "plano" and ch[1] != "Esboço 3D":
             from nucleo.esboco_modelo.plano_ref import BASES
             mn.addAction("Plano a partir deste…", lambda: self.acao.emit("plano_ref", ch))

@@ -6,14 +6,19 @@ from nucleo.esboco_modelo.planos import Plano, plano_base
 
 # ---- esboço guardado no modelo -------------------------------------------------------------------------------
 def esboco_vazio() -> dict:
-    return {"planos": [], "linhas": [], "arcos": [], "pontos": [], "relacoes": [], "cotas": [], "prox_id": 1}
+    return {"planos": [], "linhas": [], "arcos": [], "pontos": [], "relacoes": [], "cotas": [], "prox_id": 1, "esbocos": []}
 
 
 def esboco_do_modelo(m) -> dict:
     from nucleo.esboco_rel import garantir
     if not hasattr(m, "esboco") or m.esboco is None:
         m.esboco = esboco_vazio()
-    return garantir(m.esboco)
+    e = garantir(m.esboco)
+    e.setdefault("esbocos", [])
+    if e.pop("_migrar", False):                  # arquivo de antes de 15/dez: um esboço por plano
+        from .esbocos import migrar
+        migrar(e, [plano_base(b).nome for b in ("XY", "XZ", "YZ")] + [p.nome for p in e["planos"]])
+    return e
 
 
 def nova_linha(e: dict, a, b, plano: str = "", perfil: str = "", construcao: bool = False, centro: bool = False) -> dict:

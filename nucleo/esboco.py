@@ -14,6 +14,7 @@ from nucleo.esboco_modelo.planos import (  # noqa: F401
     Plano,
     T_ARCOS,
     T_COTAS,
+    T_ESBOCOS,
     T_LINHAS,
     T_PLANOS,
     T_PONTOS,
@@ -107,4 +108,14 @@ def ler_s2k(T: dict) -> dict:
         if len(pv_) == 3:
             x["pos"] = np.array(pv_, float)
         e["cotas"].append(x)
+    def esb(r, o):
+        if str(r.get("Esboco", "-")) not in ("-", ""):
+            o["esboco"] = str(r["Esboco"])
+    for t, tab in (("linhas", T_LINHAS), ("arcos", T_ARCOS), ("pontos", T_PONTOS)):
+        for r, o in zip(T.get(tab, []), e[t]):
+            esb(r, o)
+    if T.get(T_ESBOCOS):
+        e["esbocos"] = [{"nome": str(r["Nome"]), "plano": str(r["Plano"])} for r in T[T_ESBOCOS]]
+    else:
+        e["_migrar"] = True                     # arquivo de antes de 15/dez: esboco_do_modelo cria um por plano
     return garantir(e)

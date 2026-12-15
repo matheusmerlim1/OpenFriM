@@ -24,14 +24,14 @@ class RelacoesMixin:
         e = S.esboco_do_modelo(self.m)
         pts = [(np.zeros(3), "O")]
         for ln in e["linhas"]:
-            if self._no_plano(ln["a"], ln["b"]):
+            if self._no_plano(ln["a"], ln["b"]) and self._meu(ln):
                 pts += [(ln["a"], f"L{ln['id']}.a"), (ln["b"], f"L{ln['id']}.b")]
         for o in e["arcos"]:
-            if self._no_plano(o["c"]):
+            if self._no_plano(o["c"]) and self._meu(o):
                 pts.append((o["c"], f"A{o['id']}.c"))
                 if not o.get("circulo"):
                     pts += [(o["a"], f"A{o['id']}.a"), (o["b"], f"A{o['id']}.b")]
-        pts += [(o["p"], f"P{o['id']}") for o in e["pontos"] if self._no_plano(o["p"])]
+        pts += [(o["p"], f"P{o['id']}") for o in e["pontos"] if self._no_plano(o["p"]) and self._meu(o)]
         c = np.array([x, y], float)
         d = np.linalg.norm(self._tela([q for q, _ in pts]) - c, axis=1)
         k = int(np.argmin(d))
@@ -42,7 +42,7 @@ class RelacoesMixin:
             return f"L{self.linhas[k]['id']}"
         melhor = None
         for o in e["arcos"]:
-            if not self._no_plano(o["c"]):
+            if not self._no_plano(o["c"]) or not self._meu(o):
                 continue
             T = self._tela(G.pontos_arco(o, 4.0))
             A, B = T[:-1], T[1:]

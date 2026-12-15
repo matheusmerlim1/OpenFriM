@@ -127,6 +127,7 @@ class TelaMixin:
         V = B - A
         s = np.clip(np.einsum("ij,ij->i", c - A, V) / np.maximum(np.einsum("ij,ij->i", V, V), 1e-12), 0, 1)
         d = np.linalg.norm(A + V * s[:, None] - c, axis=1)
+        d[[not self._meu(ln) for ln in self.linhas]] = np.inf    # linha de outro esboço não se seleciona
         k = int(np.argmin(d))
         return k if d[k] < tol_px else None
 
@@ -151,7 +152,7 @@ class TelaMixin:
 
     def dialogo_cota(self, k: int):
         p = self.plano
-        outras = [i for i, ln in enumerate(self.linhas) if i != k and abs(p.distancia(ln["a"])) < 1
+        outras = [i for i, ln in enumerate(self.linhas) if i != k and self._meu(ln) and abs(p.distancia(ln["a"])) < 1
                   and abs(p.distancia(ln["b"])) < 1]
         d = DialogoCota(self.j, self.m, p, k, outras)
         if d.exec() == QDialog.Accepted:

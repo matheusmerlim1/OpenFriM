@@ -91,6 +91,8 @@ class PlanoMixin:
         if not j.proj:
             j.novo()
         dest = getattr(j, "destaque", None)
+        if isinstance(dest, tuple) and len(dest) >= 2 and dest[0] == "esboco":
+            return self.editar_esboco(dest[1], ferramenta)
         if isinstance(dest, tuple) and len(dest) >= 2 and dest[0] == "plano":
             self.entrar(plano=dest[1], ferramenta=ferramenta)
             return True
@@ -176,8 +178,8 @@ class PlanoMixin:
                     pickable=False)
 
     # ---- entrar / sair -------------------------------------------------------------------------------------------
-    def entrar(self, plano: str | None = None, ferramenta: str = "linha"):
-        """Editar esboço no plano dado (nome; padrão: o último usado ou XY)."""
+    def entrar(self, plano: str | None = None, ferramenta: str = "linha", esboco: str | None = None):
+        """Esboço NOVO no plano dado (nome; padrão: o último usado ou XY) ou, com esboco, editar esse esboço."""
         j = self.j
         if not j.proj:
             j.novo()
@@ -199,6 +201,7 @@ class PlanoMixin:
         self._barras_mudaram = False
         self.ativo = True
         self._recarregar_planos(plano or (self.plano.nome if self.plano else None))
+        self._definir_esboco(esboco)
         self.sel, self.ini = [], None
         j.pilha.setCurrentWidget(self.area_pe)
         j._docks["Estudo"].show()
@@ -225,7 +228,9 @@ class PlanoMixin:
                 self.j._modelo_mudou()
             if mudou or self._barras_mudaram:
                 self.j.log("Esboço: alterações descartadas.")
-        elif self._copia is not None and (len(self._copia["linhas"]) != len(self.linhas)):
+        else:
+            self._fechar_esboco()
+        if manter and self._copia is not None and (len(self._copia["linhas"]) != len(self.linhas)):
             self.j.modificado = True
             self.j._titulo()
         self.ativo, self.ini, self.sel, self.cursor = False, None, [], None
@@ -282,12 +287,15 @@ class PlanoMixin:
         ps = self._planos()
         if k == len(ps):
             self._ativar_3d(True)
+            self._trocar_plano_esboco()
             self.usar(self.ferramenta, redesenhar=False)
             self.normal_a()
             return
         if 0 <= k < len(ps):
+            self._marcar_esboco()
             self.modo3d = False
             self.plano = ps[k]
+            self._trocar_plano_esboco()
             self.ini = None
             self.usar(self.ferramenta, redesenhar=False)
             self.normal_a()

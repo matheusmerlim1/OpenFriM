@@ -117,7 +117,11 @@ class CargasMixin:
                 self.esb.referencia_plano_pm({"tipo": "linha", "id": ch[2]})
             return
         if self.esb.escolhendo:                            # escolhendo o plano do esboço: clique no plano da árvore
-            if ch[0] in ("plano", "linha", "arco"):
+            from nucleo.esboco_modelo import esbocos as ES
+            if ch[0] in ("esboco", "linha", "arco") and ch[1] in ES.nomes(self.proj.sap.esboco or {}):
+                f = self.esb.escolhendo
+                self.esb.editar_esboco(ch[1], f)           # clicou num esboço que já existe: edita ele
+            elif ch[0] in ("plano", "linha", "arco"):
                 self.esb.escolher_plano(ch[1])
             return
         self.destaque = ch
@@ -208,8 +212,12 @@ class CargasMixin:
         if ch[0] in ("combo", "grupo_combos"):
             self.nova_combinacao(ch[1] if ch[0] == "combo" else None)
             return
-        if ch[0] in ("plano", "linha", "arco"):
-            self.esb.entrar(plano=ch[1], ferramenta="selecionar")
+        if ch[0] in ("esboco", "plano", "linha", "arco"):
+            from nucleo.esboco_modelo import esbocos as ES
+            if ch[1] in ES.nomes(self.proj.sap.esboco or {}):
+                self.esb.editar_esboco(ch[1])              # esboço que já existe: edita ele
+            else:
+                self.esb.entrar(plano=ch[1], ferramenta="selecionar")   # plano: esboço NOVO nele
             if ch[0] == "linha":
                 k = next((i for i, ln in enumerate(self.esb.linhas) if ln["id"] == ch[2]), None)
                 if k is not None:
@@ -235,6 +243,8 @@ class CargasMixin:
         from interface.pt import perguntar
         if ch[0] == "plano":
             return self.esb.excluir_plano(ch[1])
+        if ch[0] == "esboco":
+            return self.esb.excluir_esboco(ch[1])
         if ch[0] == "padrao" and perguntar(self, "Excluir padrão", f"Excluir o padrão {ch[1]} e todas as "
                                                       "cargas dele?") != QMessageBox.Yes:
             return

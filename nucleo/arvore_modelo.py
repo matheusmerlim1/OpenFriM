@@ -15,10 +15,10 @@ def no_plano(plano: Plano, *pts, tol: float = TOL) -> bool:
 
 
 def _do_plano(m, plano: Plano, o: dict, *pts) -> bool:
-    """A entidade é do esboço desse plano: pelo nome do plano dela (como no SOLIDWORKS, cada esboço tem o seu
-    plano); sem nome conhecido (vinda das barras / IGES), pela geometria."""
+    """Entidade SEM esboço (vinda das barras / IGES / SOLIDWORKS) que fica no plano: pelo nome do plano dela ou, sem
+    nome conhecido, pela geometria. As de um esboço aparecem no item do esboço (``esbocos``)."""
     nome = o.get("plano", "")
-    if nome == ESBOCO_3D:
+    if nome == ESBOCO_3D or o.get("esboco"):          # entidade de um esboço: fica no item do esboço
         return False
     if nome and nome in {p.nome for p in planos_do_modelo(m)}:
         return nome == plano.nome
@@ -31,6 +31,13 @@ def entidades_do_plano(m, plano: Plano) -> dict:
     return {"linhas": [k for k, ln in enumerate(e["linhas"]) if _do_plano(m, plano, ln, ln["a"], ln["b"])],
             "arcos": [k for k, o in enumerate(e["arcos"]) if _do_plano(m, plano, o, o["c"], o["a"])],
             "pontos": [k for k, o in enumerate(e["pontos"]) if _do_plano(m, plano, o, o["p"])]}
+
+
+def esbocos(m) -> list[tuple[str, str, dict]]:
+    """[(nome do esboço, plano, entidades)] na ordem de criação, como os Esboço1, Esboço2… do FeatureManager."""
+    from .esboco_modelo import esbocos as ES
+    e = esboco_do_modelo(m)
+    return [(s["nome"], s["plano"], ES.entidades(e, s["nome"])) for s in ES.lista(e)]
 
 
 def linhas_3d(m) -> list[int]:

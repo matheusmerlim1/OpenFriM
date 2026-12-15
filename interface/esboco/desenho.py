@@ -1,5 +1,6 @@
 """Desenho do esboço na vista: linhas, arcos, pontos, relações e cotas."""
 from __future__ import annotations
+from interface.esboco.esbocos_ui import COR_OUTRO_ESBOCO
 import numpy as np
 import pyvista as pv
 from nucleo import cota_geo as CG
@@ -21,6 +22,7 @@ class DesenhoEsbocoMixin:
             return
         if not (self.ativo or self.membro or self.escolhendo or self.criando_plano) and self.j.mostrando_resultado():
             return                                    # resultado na tela: só o que foi modelado, sem o esboço
+        self._marcar_esboco()                         # o que foi desenhado agora é do esboço aberto
         ls = self.linhas
         fs = max(8, self.j._fonte() - 4)
         if self.escolhendo:
@@ -45,10 +47,12 @@ class DesenhoEsbocoMixin:
         st = self.estado() if self.ativo else None
         esb = S.esboco_do_modelo(self.m)
         if ls:
-            cons = [k for k, ln in enumerate(ls) if ln.get("construcao") and not ln["perfil"]]
-            sem = [k for k, ln in enumerate(ls) if not ln["perfil"] and not ln.get("construcao")]
-            com = [k for k, ln in enumerate(ls) if ln["perfil"]]
-            grupos = []
+            outros = [k for k, ln in enumerate(ls) if not self._meu(ln)]        # de outro esboço: cinza
+            fora = set(outros)
+            cons = [k for k, ln in enumerate(ls) if ln.get("construcao") and not ln["perfil"] and k not in fora]
+            sem = [k for k, ln in enumerate(ls) if not ln["perfil"] and not ln.get("construcao") and k not in fora]
+            com = [k for k, ln in enumerate(ls) if ln["perfil"] and k not in fora]
+            grupos = [(outros, COR_OUTRO_ESBOCO, 2)]
             if st is not None:                             # cores do SOLIDWORKS: azul sub, preto definido, vermelho conflito
                 for chave in ("sub", "def", "conf"):
                     grupos.append(([k for k in sem if st["linhas"].get(k, "sub") == chave], COR_ESTADO[chave], 3))
@@ -77,7 +81,8 @@ class DesenhoEsbocoMixin:
                     f"Membro estrutural ({self.pmb.cb_perfil.currentText()}): {len(self.sel)} linha(s) — clique nas "
                     "linhas; ✓ ou Enter aplica, Esc cancela")
             return
-        no_plano = [k for k, ln in enumerate(ls) if abs(p.distancia(ln["a"])) < 1 and abs(p.distancia(ln["b"])) < 1]
+        no_plano = [k for k, ln in enumerate(ls) if abs(p.distancia(ln["a"])) < 1 and abs(p.distancia(ln["b"])) < 1
+                    and self._meu(ln)]
         if no_plano:
             por_cor = {}
             for k in no_plano:
