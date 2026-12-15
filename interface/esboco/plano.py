@@ -255,6 +255,7 @@ class PlanoMixin:
     def usar(self, ferramenta: str, redesenhar: bool = True, manter_cadeia: bool = False):
         self.ferramenta = ferramenta
         self.pts, self.tang = [], None
+        self.dica_linha = None
         if ferramenta != "cota":
             self._cota_pend = []
         if not manter_cadeia:

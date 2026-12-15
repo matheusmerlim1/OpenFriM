@@ -79,10 +79,10 @@ class CliquesMixin:
     def arrastar(self, x, y):
         """Mouse com o botão apertado numa ponta: o ponto (e as linhas e o nó ligados nele) acompanha o cursor."""
         if "cota" in self.arrasto:                                  # arrastando a cota: muda onde ela fica
-            q = self.plano.raio(*self._raio(x, y))
+            c = S.esboco_do_modelo(self.m)["cotas"][self.arrasto["cota"]]
+            q = self.plano_da_cota(c["refs"], c.get("pos")).raio(*self._raio(x, y))
             if q is None:
                 return
-            c = S.esboco_do_modelo(self.m)["cotas"][self.arrasto["cota"]]
             c["pos"] = np.asarray(q, float)
             self.arrasto["mexeu"] = True
             self.j.desenhar()

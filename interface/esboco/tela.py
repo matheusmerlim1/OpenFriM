@@ -78,6 +78,7 @@ class TelaMixin:
                         cand.append((p.para_3d(q), "interseção", None))
             if not self.modo3d:
                 cand += [(c, "nó", None) for c in self.m.juntas.values() if abs(p.distancia(c)) < 1]
+            self._lembrar_linha(self.linhas if self.modo3d else no_pl, x, y, tol_px, ignorar)
             if ignorar is not None:                                   # arrastando: não gruda nele mesmo
                 cand = [c for c in cand if np.linalg.norm(np.asarray(c[0]) - ignorar) > 0.5]
                 no_pl = [ln for ln in no_pl if np.linalg.norm(ln["a"] - ignorar) > 0.5
@@ -117,6 +118,22 @@ class TelaMixin:
                 self.ferramenta in LINHA_TIPO:
             uv, rel = S.travar_hv(self.ini, uv)
         return np.asarray(uv, float), rel, enc
+
+    def _lembrar_linha(self, linhas, x, y, tol_px, ignorar=None):
+        """Linha sob o cursor (SOLIDWORKS): fica destacada com as pontas e o ponto médio à mostra — e continua assim
+        ao sair dela, até passar por outra linha — para mirar o meio sem adivinhar onde fica."""
+        linhas = [ln for ln in linhas if ignorar is None or (np.linalg.norm(ln["a"] - ignorar) > 0.5
+                                                            and np.linalg.norm(ln["b"] - ignorar) > 0.5)]
+        if not linhas:
+            return
+        A, B = self._tela([ln["a"] for ln in linhas]), self._tela([ln["b"] for ln in linhas])
+        c = np.array([x, y], float)
+        V = B - A
+        s = np.clip(np.einsum("ij,ij->i", c - A, V) / np.maximum(np.einsum("ij,ij->i", V, V), 1e-12), 0, 1)
+        d = np.linalg.norm(A + V * s[:, None] - c, axis=1)
+        k = int(np.argmin(d))
+        if d[k] < tol_px:
+            self.dica_linha = linhas[k]
 
     def linha_na_tela(self, x, y, tol_px: float = 10.0):
         if not self.linhas:

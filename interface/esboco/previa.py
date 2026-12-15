@@ -22,7 +22,7 @@ class PreviaMixin:
         for n in self.PREVIA_COTA:
             pl.remove_actor(n)
         self.tipo_previa_cota = None
-        p = self.plano
+        p = self.plano_da_cota(self._cota_pend) if self._cota_pend else self.plano
         if not (self.ativo and self.ferramenta == "cota" and self._cota_pend and p is not None and uv is not None):
             return None
         try:
@@ -92,8 +92,9 @@ class PreviaMixin:
             self.arrastar(x, y)
             return
         if self.ativo and self.ferramenta == "cota" and self._cota_pend and self.plano is not None:
-            q = self.plano.raio(*self._raio(x, y))
-            self.previa_cota(self.j.vista, None if q is None else self.plano.para_2d(q))
+            pc = self.plano_da_cota(self._cota_pend)
+            q = pc.raio(*self._raio(x, y))
+            self.previa_cota(self.j.vista, None if q is None else pc.para_2d(q))
             self.j.vista.render()
             return
         if not self.ativo or self.ferramenta not in ("linha", "retangulo", *C.CLIQUES):
@@ -110,10 +111,14 @@ class PreviaMixin:
         if self.cursor is None or not self.ativo:
             for n in nomes:
                 pl.remove_actor(n)
+            self._previa_3d(pl, None)
+            self._previa_dica(pl)
             return
         p = self.plano
         uv, rel, enc = self.cursor
         c3 = self._snap3d if (self.modo3d and self._snap3d is not None) else p.para_3d(uv)
+        self._previa_3d(pl, c3)                 # esboço 3D: eixos do plano seguido, projeção e cota na linha
+        self._previa_dica(pl)                   # linha tocada: pontas e ponto médio à mostra
         pl.add_mesh(pv.PolyData(np.array([c3])), color=COR_SEL if enc in ("origem", "ponta", "meio", "centro", "nó", "interseção", "sobre a linha") else COR_PREVIA,
                     point_size=11, render_points_as_spheres=True, pickable=False, name="esb_cursor")
         rot = f"({uv[0]:.0f}, {uv[1]:.0f})"

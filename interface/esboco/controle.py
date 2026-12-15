@@ -29,6 +29,7 @@ from interface.esboco.face_ui import FaceChapaMixin
 from interface.esboco.acoes_canto import AcoesCantoMixin
 from interface.esboco.acoes_soldagem import AcoesSoldagemMixin
 from interface.esboco.desenho_soldagem import DesenhoSoldagemMixin
+from interface.esboco.previa3d import Previa3DMixin
 from interface.esboco.painel_ferramenta import PainelFerramenta
 from interface.esboco.painel_canto import PainelCanto
 from interface.esboco.acoes_chapa import AcoesChapaMixin
@@ -37,7 +38,7 @@ from interface.esboco.painel_chapa import PainelChapa
 
 class ControleEsboco(PlanoMixin, PlanoPMMixin, TelaMixin, CliquesMixin, RelacoesMixin, AcoesMembroMixin, DesenhoEsbocoMixin,
                      PreviaMixin, BarraContextoMixin, EsbocosMixin, AcoesChapaMixin, FaceChapaMixin, AcoesCantoMixin,
-                     AcoesSoldagemMixin, DesenhoSoldagemMixin, QObject):
+                     AcoesSoldagemMixin, DesenhoSoldagemMixin, Previa3DMixin, QObject):
     """Estado do esboço/membro estrutural ligado à janela principal (j)."""
 
     def __init__(self, j):
@@ -55,6 +56,7 @@ class ControleEsboco(PlanoMixin, PlanoPMMixin, TelaMixin, CliquesMixin, Relacoes
         self._copia = None
         self._docs_direita = []
         self.cursor = None            # (uv, relação, encaixe) do último movimento do mouse
+        self.dica_linha = None        # linha que o cursor tocou: pontas e meio à mostra (como o SOLIDWORKS)
         self.modo3d = False           # Esboço 3D (SOLIDWORKS 3D Sketch): Tab troca o plano que o cursor segue
         self.base3d = "XY"            # XY / XZ / YZ / livre
         self.ini3d = None             # último ponto (3D) da cadeia no esboço 3D

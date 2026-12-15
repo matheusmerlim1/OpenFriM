@@ -225,6 +225,7 @@ class DesenhoEsbocoMixin:
         conf = {o[1] for o in (st or {}).get("conflitos", []) if o[0] == "cota"}
         por_cor: dict = {}
         for k, c in enumerate(cs):
+            p = self.plano_da_cota(c["refs"], c.get("pos"))     # esboço 3D: plano que passa pela entidade
             g = CG.geometria(self.m, c, p, px)
             if g is None:
                 continue

@@ -273,3 +273,63 @@ def tipo_e_refs(m, refs: list[str], plano, pos_uv) -> tuple[str, list[str]]:
         t = tipo_pela_posicao(m, pts, plano, pos_uv, ["distancia", "distancia_h", "distancia_v"])
         return ("comprimento", list(refs)) if t == "distancia" else (t, pts)
     return tipo_pela_posicao(m, refs, plano, pos_uv, R.cotas_possiveis(m, refs)), list(refs)
+
+
+def _pts_refs(e, refs) -> list:
+    """Pontos 3D das referências da cota: pontas das linhas, pontos, centros de arco."""
+    pts = []
+    for r in refs:
+        if R.eh_ponto(r):
+            pts.append(np.asarray(R.coord(e, r), float))
+            continue
+        o = R.entidade(e, r) or {}
+        if "a" in o:
+            pts += [np.asarray(o["a"], float), np.asarray(o["b"], float)]
+        elif "c" in o:
+            pts.append(np.asarray(o["c"], float))
+    return pts
+
+
+def plano_cota(m, refs, base, pos=None):
+    """Esboço 3D: plano em que a cota é desenhada — passa pela própria entidade (a cota sai da linha, não da
+    projeção dela no plano base). Com `pos` (onde a cota foi posta, sempre no plano dela): o plano que contém a
+    entidade e o `pos` — o Tab não gira cotas já feitas. Sem ele: entidade paralela ao plano base → o plano base
+    levado até a entidade; fora disso, o plano que contém a entidade (e as demais referências) ou o eixo do plano
+    base mais perpendicular a ela."""
+    from .esboco_modelo.planos import Plano
+    try:
+        pts = _pts_refs(m.esboco, refs)
+    except Exception:  # noqa: BLE001 — referência apagada: fica no plano base
+        pts = []
+    if not pts or base is None:
+        return base
+    p0 = pts[0]
+    u = next((q - p0 for q in pts[1:] if np.linalg.norm(q - p0) > 1e-6), None)
+    normal = None
+    if pos is not None and u is not None:
+        w = np.asarray(pos, float) - p0
+        w = w - float(w @ u) / float(u @ u) * u
+        if np.linalg.norm(w) > 1e-6:
+            normal = np.cross(u, w)
+    n = base.normal
+    levado = Plano(base.nome, base.origem + n * float((p0 - base.origem) @ n), base.u, base.v)
+    if normal is not None:
+        nn = normal / np.linalg.norm(normal)
+        if abs(float(n @ nn)) > 1 - 1e-9:                   # mesmo plano do base: mantém os eixos dele
+            return levado
+        uu = u / np.linalg.norm(u)
+        return Plano(base.nome, p0, uu, np.cross(nn, uu))
+    if u is None:
+        return levado
+    u = u / np.linalg.norm(u)
+    for q in pts[2:]:
+        w = (q - p0) - float((q - p0) @ u) * u
+        if np.linalg.norm(w) > 1e-6:
+            v = w / np.linalg.norm(w)
+            if abs(float(u @ n)) < 1e-6 and abs(float(v @ n)) < 1e-6:
+                return levado
+            return Plano(base.nome, p0, u, v)
+    if abs(float(u @ n)) < 1e-6:
+        return levado
+    w = max((a - float(a @ u) * u for a in (base.u, base.v)), key=lambda x: float(np.linalg.norm(x)))
+    return Plano(base.nome, p0, u, w / np.linalg.norm(w))

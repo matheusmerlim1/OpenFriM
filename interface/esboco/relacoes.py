@@ -156,6 +156,12 @@ class RelacoesMixin:
         self._lista()
         self.j.desenhar()
 
+    def plano_da_cota(self, refs, pos=None):
+        """Plano em que a cota fica: o do esboço; no esboço 3D, um plano que passa pela própria entidade."""
+        if not self.modo3d or self.plano is None:
+            return self.plano
+        return CG.plano_cota(self.m, refs, self.plano, pos)
+
     def _base_pl(self):
         p = self.plano
         return None if (p is None or self.modo3d) else (p.origem, p.u, p.v)
@@ -243,25 +249,28 @@ class RelacoesMixin:
         cota ali e abre a caixa Modificar. Entre dois pontos o lugar escolhe: acima/abaixo horizontal, ao lado
         vertical, na diagonal alinhada."""
         ref = self.entidade_na_tela(x, y)
-        q = self.plano.raio(*self._raio(x, y)) if self.plano is not None else None
-        uv = None if q is None else self.plano.para_2d(q)
         colocar = ref is None or len(self._cota_pend) == 2 or (self._cota_pend and ref == self._cota_pend[-1])
+        pc = self.plano_da_cota(self._cota_pend) if colocar else self.plano
+        q = pc.raio(*self._raio(x, y)) if pc is not None else None
+        uv = None if q is None else pc.para_2d(q)
         if colocar:
             if not self._cota_pend or uv is None:
                 return None
             refs, self._cota_pend = self._cota_pend, []
             pts = [r for r in refs if "." in r or r[0] in "PO"]
-            return self.cotar_em(pts + [r for r in refs if r not in pts], uv)
+            return self.cotar_em(pts + [r for r in refs if r not in pts], uv, plano=pc)
         self._cota_pend.append(ref)
         self.pe.rel.lb_sel.setText(f"Cota: {', '.join(self._cota_pend)} — clique onde a cota fica"
                                    + (" (ou noutra entidade)" if len(self._cota_pend) == 1 else ""))
         self.j.desenhar()
         return None
 
-    def cotar_em(self, refs: list[str], uv, valor: float | None = None):
-        """Cria a cota das entidades `refs` colocada em `uv` (plano). Valor: caixa Modificar com o valor atual."""
+    def cotar_em(self, refs: list[str], uv, valor: float | None = None, plano=None):
+        """Cria a cota das entidades `refs` colocada em `uv` (do `plano`, por padrão o do esboço). Valor: caixa
+        Modificar com o valor atual."""
+        plano = plano or self.plano
         try:
-            tipo, refs = CG.tipo_e_refs(self.m, refs, self.plano, uv)   # o lugar do cursor escolhe (SOLIDWORKS)
+            tipo, refs = CG.tipo_e_refs(self.m, refs, plano, uv)   # o lugar do cursor escolhe (SOLIDWORKS)
         except ValueError:
             self._aviso("Cota inteligente", f"não há cota entre {', '.join(refs)}")
             return False
@@ -279,7 +288,7 @@ class RelacoesMixin:
         if not self._cotar(tipo, refs, valor):
             return False
         c = next(c for c in S.esboco_do_modelo(self.m)["cotas"] if c["tipo"] == tipo and c["refs"] == list(refs))
-        c["pos"] = self.plano.para_3d(uv)
+        c["pos"] = plano.para_3d(uv)
         self.j.desenhar()
         return True
 
