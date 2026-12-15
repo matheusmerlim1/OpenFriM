@@ -122,6 +122,7 @@ def ler_s2k(T: dict) -> dict:
             "nome": str(r["Nome"]), "esboco": str(r["Esboco"]), "espessura": float(r["Espessura"]),
             "direcao": str(r.get("Direcao", "cego")), "inverter": str(r.get("Inverter")) == "Sim",
             "material": str(r["Material"]), "tipo": str(r.get("Tipo", "casca")), "malha": float(r.get("Malha", 0) or 0),
+            "ligacao": str(r.get("Ligacao", "soldada")),
             "regioes": None if rg == "-" else [] if rg == "nenhuma" else [int(x) for x in rg.split(";")]})
     for r in T.get(T_CANTOS, []):
         e.setdefault("cantos", []).append({"no": int(float(r["No"])), "tratamento": str(r["Tratamento"]),

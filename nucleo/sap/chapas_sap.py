@@ -124,3 +124,11 @@ class Localizador:
                         if d <= dm:
                             melhor, dm = no, d
         return melhor
+
+
+def ligacao_rotulada(m, a: dict) -> bool:
+    """A área é de uma chapa rotulada nas vigas (nucleo.chapas, "ligacao")."""
+    if not a.get("chapa"):
+        return False
+    ch = (getattr(m, "esboco", None) or {}).get("chapas", [])
+    return any(c["nome"] == a["chapa"] and c.get("ligacao") == "rotulada" for c in ch)

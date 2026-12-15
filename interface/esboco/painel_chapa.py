@@ -75,6 +75,12 @@ class PainelChapa(QWidget):
         self.sp_malha.setToolTip("Tamanho do elemento da malha desta chapa (como o controle de malha do SOLIDWORKS "
                                  "Simulation). 0 = o tamanho geral (aba Áreas › Malha das cascas).")
         f.addRow("Tamanho do elemento", self.sp_malha)
+        self.cb_ligacao = QComboBox()
+        for k, t in CH.LIGACOES.items():
+            self.cb_ligacao.addItem(t, k)
+        self.cb_ligacao.setToolTip("Como a chapa se liga às vigas desenhadas no esboço: soldada (nós comuns, transmite "
+                                   "momento) ou rotulada (só forças — a chapa gira livre em torno da borda)")
+        f.addRow("Ligação com as vigas", self.cb_ligacao)
         v.addWidget(g)
         v.addStretch(1)
         self._material, self._mat_props = "A36", None
@@ -97,6 +103,7 @@ class PainelChapa(QWidget):
         self.sp_t.setValue(float(c.get("espessura", 9.5)))
         self.cb_tipo.setCurrentIndex(max(0, self.cb_tipo.findData(c.get("tipo", "casca"))))
         self.sp_malha.setValue(float(c.get("malha") or 0.0))
+        self.cb_ligacao.setCurrentIndex(max(0, self.cb_ligacao.findData(c.get("ligacao", "soldada"))))
         self._material = c.get("material") or "A36"
         self.lb_material.setText(f"<b>{self._material}</b>")
         sel = set(padrao(regioes) if c.get("regioes") is None else c["regioes"])
@@ -113,7 +120,8 @@ class PainelChapa(QWidget):
         marcadas = [k for k in range(self.lista.count()) if self.lista.item(k).checkState() == Qt.Checked]
         return {"espessura": float(self.sp_t.value()), "direcao": self.cb_direcao.currentData(),
                 "inverter": self.bt_inverter.isChecked(), "material": self._material,
-                "tipo": self.cb_tipo.currentData(), "malha": float(self.sp_malha.value()), "regioes": marcadas}
+                "tipo": self.cb_tipo.currentData(), "malha": float(self.sp_malha.value()), "regioes": marcadas,
+                "ligacao": self.cb_ligacao.currentData()}
 
     def material_props(self):
         return self._mat_props

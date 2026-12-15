@@ -319,8 +319,9 @@ def _areas_na_malha(m: ModeloSAP, mod: Modelo, mapa: dict, novo_no, mat_id: dict
     mapa["cascas"] = {}
     if not m.areas:
         return
-    from nucleo.sap.chapas_sap import Localizador
+    from nucleo.sap.chapas_sap import Localizador, ligacao_rotulada
     loc = Localizador()
+    pre = {n.id for n in mod.nos}                     # nós das barras/juntas (antes das malhas)
     inat = {mapa["juntas"][j] for j in mapa.get("inativos", [])}
     for n in mod.nos:
         if n.id not in inat:
@@ -357,6 +358,11 @@ def _areas_na_malha(m: ModeloSAP, mod: Modelo, mapa: dict, novo_no, mat_id: dict
         for p in pts:
             canto = next((i for i, c in enumerate(P) if np.linalg.norm(p - c) < 1e-6), None)
             ids.append(mapa["juntas"][a["nos"][canto]] if canto is not None else no_em(p))
+        if ligacao_rotulada(m, a):                    # chapa rotulada: nó próprio, só as translações iguais às da viga
+            for i, n in enumerate(ids):
+                if n in pre:
+                    ids[i] = novo_no(pts[i])
+                    mod.vinculos.append((n, ids[i], (True,) * 3 + (False,) * 3))
         F = AR.nodais_uniforme(pts, elem, cargas_casca.get(k, np.zeros(3))) if k in cargas_casca else None
         if F is not None:
             for i, f3 in enumerate(F):

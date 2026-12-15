@@ -3,7 +3,8 @@
 Definição (``e["chapas"]``, gravada com o esboço):
     {"nome": "Chapa1", "esboco": "Esboço2", "regioes": None (= as do padrão) ou [índices],
      "espessura": 9.5 (mm), "direcao": "cego" | "medio", "inverter": False, "material": "A36",
-     "tipo": "casca" | "membrana" | "placa", "malha": 0 (mm; 0 = o tamanho geral do modelo)}
+     "tipo": "casca" | "membrana" | "placa", "malha": 0 (mm; 0 = o tamanho geral do modelo),
+     "ligacao": "soldada" (nós comuns com as vigas) | "rotulada" (só translações: gira livre na borda)}
 
 - Cego: o sólido vai do plano do esboço até a espessura, para o lado da normal (ou o contrário, com inverter);
   Plano médio: metade para cada lado — como no SOLIDWORKS.
@@ -23,6 +24,7 @@ from .regioes_esboco import padrao, regioes, segmentos
 
 DIRECOES = {"cego": "Cego", "medio": "Plano médio"}
 TIPOS = {"casca": "Casca (membrana + flexão)", "placa": "Placa (só flexão)", "membrana": "Membrana (só no plano)"}
+LIGACOES = {"soldada": "Soldada (transmite momento)", "rotulada": "Rotulada na borda (só forças)"}
 
 
 def lista(e: dict) -> list[dict]:
@@ -30,15 +32,15 @@ def lista(e: dict) -> list[dict]:
 
 
 def nova(e: dict, esboco: str, espessura: float, material: str, direcao: str = "cego", inverter: bool = False,
-         tipo: str = "casca", regioes_sel=None, malha: float = 0.0) -> dict:
+         tipo: str = "casca", regioes_sel=None, malha: float = 0.0, ligacao: str = "soldada") -> dict:
     if not espessura > 0:
         raise ValueError("a espessura da chapa tem de ser maior que zero")
-    if direcao not in DIRECOES or tipo not in TIPOS:
+    if direcao not in DIRECOES or tipo not in TIPOS or ligacao not in LIGACOES:
         raise ValueError("direção ou tipo de chapa inválido")
     n = 1 + max((int(c["nome"][5:]) for c in lista(e) if c["nome"][5:].isdigit()), default=0)
     c = {"nome": f"Chapa{n}", "esboco": esboco, "regioes": None if regioes_sel is None else list(regioes_sel),
          "espessura": float(espessura), "direcao": direcao, "inverter": bool(inverter), "material": material,
-         "tipo": tipo, "malha": float(malha or 0.0)}
+         "tipo": tipo, "malha": float(malha or 0.0), "ligacao": ligacao}
     lista(e).append(c)
     return c
 

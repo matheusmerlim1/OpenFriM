@@ -261,6 +261,7 @@ def tabelas_s2k(m) -> list[tuple[str, list[dict]]]:
             (T_ESBOCOS, es), (T_CHAPAS, [dict(Nome=c["nome"], Esboco=c["esboco"], Espessura=c["espessura"],
                                               Direcao=c["direcao"], Inverter="Sim" if c.get("inverter") else "Nao",
                                               Material=c["material"], Tipo=c["tipo"], Malha=c.get("malha", 0.0),
+                                              Ligacao=c.get("ligacao", "soldada"),
                                               Regioes="-" if c.get("regioes") is None else
                                               ";".join(str(k) for k in c["regioes"]) or "nenhuma")
                                          for c in e.get("chapas", [])]),
