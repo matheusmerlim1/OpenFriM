@@ -3,6 +3,7 @@ from __future__ import annotations
 import numpy as np
 from PySide6.QtWidgets import QDialog
 from nucleo import esboco as S
+from nucleo import esboco_cliques as C
 from interface.esboco.dialogos import DialogoCota
 from interface.esboco.constantes import LINHA_TIPO
 
@@ -117,6 +118,9 @@ class TelaMixin:
         if self.ini is not None and self.pe.ck_hv.isChecked() and enc in ("grade", "") and \
                 self.ferramenta in LINHA_TIPO:
             uv, rel = S.travar_hv(self.ini, uv)
+        if not rel and self.ini is not None and not self.modo3d and self.pe.ck_hv.isChecked() and \
+                self.ferramenta in LINHA_TIPO:
+            rel = C.hv_alinhada(self.ini, uv)          # encaixou num ponto alinhado: também vira H/V
         return np.asarray(uv, float), rel, enc
 
     def _lembrar_linha(self, linhas, x, y, tol_px, ignorar=None):

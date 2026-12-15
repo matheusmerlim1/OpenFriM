@@ -28,6 +28,9 @@ def test_perfil_3d_com_arestas_e_selecao_em_contraste(j, tmp_path):
     n = [M.adicionar_no(m, *p) for p in ((0, 0, 0), (0, 0, 3000), (4000, 0, 3000))]
     f1 = M.adicionar_barra(m, n[0], n[1], "W")
     f2 = M.adicionar_barra(m, n[1], n[2], "W")
+    m.secoes["W2"] = M.secao_catalogo("W250X32.7", "A36")
+    n3 = M.adicionar_no(m, 4000, 0, 0)
+    M.adicionar_barra(m, n[2], n3, "W2")                                        # outro perfil: fica apagado
     malha = malha_modelo(m, [f1])
     import pyvista as pv
     pl = pv.Plotter(off_screen=True)
@@ -42,13 +45,14 @@ def test_perfil_3d_com_arestas_e_selecao_em_contraste(j, tmp_path):
     j.ck_perfis.setChecked(True)
     j.cb_vista.setCurrentText("Modelo (seções)")
     j.selecionar(f2)
-    assert j.barras_realcadas() == {f2}
+    assert j.barras_realcadas() == {f1, f2}                     # clique marca o Membro estrutural todo (16/dez)
     j.desenhar()
     at = j.vista.renderer.actors
     assert "perfil_sel" in at and "perfil_sel_arestas" in at
     cor = at["perfil_sel"].GetProperty().GetColor()
     assert np.allclose(cor, pv.Color(COR_SEL_SOLIDO).float_rgb, atol=0.01)
-    assert at["perfil_0"].GetProperty().GetOpacity() == pytest.approx(j.OPACO_NAO_SEL)
+    nsel = [k for k in at if k.startswith("perfil_") and k[7:].isdigit()]
+    assert nsel and at[nsel[0]].GetProperty().GetOpacity() == pytest.approx(j.OPACO_NAO_SEL)
 
 
 def test_membro_estrutural_com_material_escolhido(j):

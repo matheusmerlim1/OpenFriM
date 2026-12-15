@@ -8,7 +8,7 @@ COR_SEL = "#4da6ff"            # selecionada (azul-claro, como no SOLIDWORKS)
 COR_PREVIA = "#00897b"
 FERRAMENTAS = {"selecionar": "Selecionar", "linha": "Linha", "retangulo": "Retângulo", "cota": "Cota inteligente",
                **{k: v[0] for k, v in C.FERRAMENTAS.items()}, "aparar": "Aparar entidades",
-               "estender": "Estender entidades"}
+               "estender": "Estender entidades", "tesoura": "Cortar (tesoura)"}
 # ações sobre a seleção (botões, não modos)
 ACOES = {"construcao": "Geometria de construção (liga/desliga nas selecionadas)", "deslocar": "Deslocar entidades…",
          "espelhar": "Espelhar entidades (eixo = linha de centro selecionada)", "padrao_linear": "Padrão linear…",

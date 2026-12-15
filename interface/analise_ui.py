@@ -128,6 +128,8 @@ class DialogoAnalise(QDialog):
         for k, t in analises.items():
             self.cb_analise.addItem(t, k)
         self.cb_analise.setCurrentIndex(max(0, self.cb_analise.findData(analise)))
+        from interface.dicas_analise import aplicar as _dicas
+        _dicas(self.cb_analise)                                  # o que é cada análise e quando usar
         self.cb_motor = QComboBox()
         for k, nome in motores_instalados().items():
             self.cb_motor.addItem(nome, k)

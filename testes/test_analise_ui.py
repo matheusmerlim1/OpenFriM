@@ -141,3 +141,49 @@ def test_erro_numa_combinacao_nao_para_as_outras(j):
     outra = next(c for c in j.proj.combos if c != "B1")
     j._rodaram(j._rodar_varias(["B1", outra], "1a", "interno"))
     assert any("B1: ERRO" in t for t in logs) and (outra, "1a") in j.proj.rodadas
+
+
+def test_erro_em_segundo_plano_aparece_na_linha_da_tela(tmp_path, monkeypatch):
+    """Regressão (16/dez): a caixa "Erro" de uma falha no trabalho era aberta na linha do trabalho e travava."""
+    QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+    pytest.importorskip("pyvistaqt")
+    from PySide6.QtCore import QThread
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    from interface.app import Janela
+    from interface.janela import analise as A
+    linhas, msgs = [], []
+    monkeypatch.setattr(A.QMessageBox, "warning",
+                        lambda *a: (linhas.append(QThread.currentThread() is app.thread()), msgs.append(a[-1])))
+    monkeypatch.setattr(A.R, "registrar_texto", lambda *a, **k: None)
+    j = Janela(fora_da_tela=True)
+
+    def quebra():
+        raise TypeError("can't multiply sequence")
+    j._em_segundo_plano(quebra, lambda r: None)
+    for _ in range(300):
+        app.processEvents()
+        if msgs and not j._threads:
+            break
+        QThread.msleep(10)
+    assert linhas == [True] and "multiply" in msgs[0]
+    assert not j._threads and j.ac_rodar.isEnabled()
+    j.close()
+
+
+def test_fim_em_segundo_plano_com_lambda_roda_na_linha_da_tela(tmp_path):
+    """Regressão (16/dez): ao_terminar passado como função local/lambda rodava na linha do trabalho."""
+    QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+    pytest.importorskip("pyvistaqt")
+    from PySide6.QtCore import QThread
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    from interface.app import Janela
+    j = Janela(fora_da_tela=True)
+    linhas = []
+    j._em_segundo_plano(lambda x: x + 1, lambda r: linhas.append((r, QThread.currentThread() is app.thread())), 1)
+    for _ in range(300):
+        app.processEvents()
+        if linhas and not j._threads:
+            break
+        QThread.msleep(10)
+    assert linhas == [(2, True)] and not j._threads
+    j.close()

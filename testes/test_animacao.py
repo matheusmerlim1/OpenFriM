@@ -54,3 +54,23 @@ def test_animar_vai_e_volta_e_para(j):
     assert all(a <= b for a, b in zip(fr[:meio], fr[1:meio + 1]))   # sobe até a deformada e depois desce
     j.ac_animar.setChecked(False)
     assert not j._anim_timer.isActive() and j.fator_animado(50.0) == 50.0
+
+
+def test_seta_do_animar_velocidade_e_deformacao(j):
+    """Pedido de 16/dez: a seta do Animar escolhe a velocidade (intervalo entre quadros) e quanto a deformada cresce
+    na animação (× a escala da vista); vale na hora e fica gravado."""
+    j._rodou(j._rod)
+    j.ac_vel["Rápida"].trigger()
+    j.ac_amp[5.0].trigger()
+    j.ac_animar.setChecked(True)
+    assert j._anim_timer.interval() == 35
+    for _ in range(j.QUADROS):                                     # no pico da ida
+        j.passo_animacao()
+    assert j.fator_animado(10.0) == pytest.approx(50.0)            # 10 × 1 × 5
+    j.ac_vel["Lenta"].trigger()                                    # com a animação rodando, já muda
+    assert j._anim_timer.interval() == 140
+    assert j.velocidade_animacao() == "Lenta" and j.amplitude_animacao() == 5.0
+    j.ac_animar.setChecked(False)
+    assert j.fator_animado(10.0) == 10.0                           # parada: a escala da vista, sem o ×5
+    j.ac_vel["Normal"].trigger()
+    j.ac_amp[1.0].trigger()

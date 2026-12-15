@@ -98,6 +98,10 @@ class SelecaoMixin:
         elif self.destaque and self.destaque[0] == "membro":
             from nucleo.arvore_modelo import grupos_membros
             out |= set(grupos_membros(m).get(tuple(self.destaque[1:]), []))
+        elif self.destaque and self.destaque[0] == "membros":
+            from nucleo.arvore_modelo import grupos_membros
+            gm = grupos_membros(m)
+            out |= {f for ch in self.destaque[1] for f in gm.get(tuple(ch[1:]), [])}
         return {f for f in out if f in m.barras}
 
     def _realce_plano(self, pl, m, cor):
@@ -172,6 +176,8 @@ class SelecaoMixin:
             elif self.destaque[0] == "membro":
                 from nucleo.arvore_modelo import grupos_membros
                 barras = grupos_membros(m).get(tuple(self.destaque[1:]), [])
+            elif self.destaque[0] == "membros":
+                barras = sorted(self.barras_realcadas())
             elif self.destaque[0] in ("plano", "linha", "arco") and not self.esb.ativo:
                 self._realce_plano(pl, m, cor)
             elif self.destaque[0] == "fixacao":

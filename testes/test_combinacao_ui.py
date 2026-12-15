@@ -125,7 +125,7 @@ def test_erro_no_dialogo_nao_fecha(j):
 
 
 def test_acesso_na_aba_analise(j):
-    bots = j.cm.paginas["4 Análise e ajustes"].botoes
+    bots = j.cm.paginas["5 Análise e ajustes"].botoes
     assert "Combinações" in bots                                       # botão com menu ao lado da caixa (09/dez)
     menu = [a.text() for a in bots["Combinações"].menu().actions()]
     assert "Nova combinação…" in menu and "Editar a combinação escolhida…" in menu

@@ -24,7 +24,8 @@ FERRAMENTAS = {
                    "de construção e ponto central, como no SOLIDWORKS)."),
     "ret_3p": ("Retângulo por 3 pontos", 3, "Retângulo por 3 pontos: 1º e 2º cliques dão um lado (pode ser inclinado); "
                "o 3º dá a largura."),
-    "ponto": ("Ponto", 1, "Ponto: clique onde fica o ponto de esboço (serve para cotas e relações; não vira nó)."),
+    "ponto": ("Ponto", 1, "Ponto: clique onde fica o ponto de esboço (serve para cotas e relações; não vira nó). "
+              "Clicado sobre uma linha, divide a linha ali (Dividir entidades do SOLIDWORKS)."),
     "circulo": ("Círculo", 2, "Círculo: 1º clique no centro, 2º na borda (raio)."),
     "arco_centro": ("Arco pelo centro", 3, "Arco pelo centro: centro, início (dá o raio) e fim (dá o ângulo; sentido "
                     "anti-horário)."),
@@ -48,7 +49,10 @@ def _criar(m, plano: Plano, ferr: str, pts, construcao=False, tangente=None) -> 
     if ferr == "ret_3p":
         return G.retangulo_3pontos(m, plano, P[0], P[1], P[2], construcao)
     if ferr == "ponto":
-        return [G.ponto(m, plano, P[0])]
+        from .esboco import ligar_ponto
+        o = G.ponto(m, plano, P[0])
+        ligar_ponto(m, plano.para_3d(P[0]))           # sobre uma linha: divide a linha no ponto
+        return [o]
     if ferr == "circulo":
         return [G.circulo(m, plano, P[0], P[1], construcao)]
     if ferr == "arco_centro":
@@ -142,6 +146,20 @@ def tangente_em(m, plano: Plano, uv, tol: float = 1.0):
                 t = np.array([-r[1], r[0]]) * sinal * saindo
                 return t / np.linalg.norm(t), f"A{o['id']}"
     return None
+
+
+def hv_alinhada(ini, uv, tol: float = 0.5) -> str:
+    """'H'/'V' quando o 2º ponto da linha caiu na mesma altura (ou no mesmo prumo) do 1º — mesmo que tenha grudado
+    numa ponta, nó ou interseção (aí a trava H/V não age, mas a linha sai alinhada e ganha a relação, como no
+    SOLIDWORKS). '' se inclinada ou curta demais."""
+    d = np.asarray(uv, float) - np.asarray(ini, float)
+    if np.hypot(*d) <= tol:
+        return ""
+    if abs(d[1]) <= tol:
+        return "H"
+    if abs(d[0]) <= tol:
+        return "V"
+    return ""
 
 
 def relacoes_automaticas(enc: str, rel_hv: str, ponta: str, ref_linha_nova: str, ref_encaixe: str | None) -> list:

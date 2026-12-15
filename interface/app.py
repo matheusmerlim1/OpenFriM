@@ -52,13 +52,14 @@ from interface.janela.abracadeiras import AbracadeirasMixin
 from interface.janela.memoria_andaime import MemoriaAndaimeMixin
 from interface.janela.origem import OrigemMixin
 from interface.janela.animacao import AnimacaoMixin
+from interface.janela.recentes import RecentesMixin
 pv.global_theme.allow_empty_mesh = True          # modelo só de cascas: malha de barras vazia
 
 
 class Janela(MenusMixin, BarraArquivoMixin, RibbonMixin, ArquivoMixin, AnaliseMixin, VistaMixin, SimbolosMixin, DesenhoMixin,
              CascasMixin, LegendaMixin, GraficoMixin, LayoutMixin, MouseMixin, CargasMixin, PerfisMixin, SelecaoMixin,
              FigurasMixin, RelatorioMixin, FadigaIcamentoMixin, AbracadeirasMixin, MemoriaAndaimeMixin,
-             OrigemMixin, AnimacaoMixin, QMainWindow):
+             OrigemMixin, AnimacaoMixin, RecentesMixin, QMainWindow):
     """Janela principal. Cada assunto está num mixin de interface/janela/ (menus, arquivo, análise, desenho…);
     aqui ficam só a montagem (__init__) e os eventos de mostrar/fechar."""
 
@@ -163,7 +164,7 @@ class Janela(MenusMixin, BarraArquivoMixin, RibbonMixin, ArquivoMixin, AnaliseMi
                      "tem um, use Arquivo › Configurar OpenSees. Até lá dá para usar o solver interno (1ª/2ª ordem e flambagem).")
 
 
-    # ---- escolher o resultado (aba 5 Resultados, pasta Resultados da árvore, lista Mostrar da Exibição) --------
+    # ---- escolher o resultado (aba 6 Resultados, pasta Resultados da árvore, lista Mostrar da Exibição) --------
     CATEGORIA = {"Deformada": "desloc", "Razão (norma)": "razao", "Modelo (seções)": "modelo"}
 
 

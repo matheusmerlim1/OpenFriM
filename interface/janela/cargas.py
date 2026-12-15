@@ -85,7 +85,8 @@ class CargasMixin:
         if redesenhar:
             self.desenhar()
 
-    def _pm_ok(self):
+    def _pm_ok(self, continuar: bool = False):
+        """✓ aplica e fecha; continuar (⟳) aplica e deixa o painel aberto, sem seleção, para a próxima carga."""
         if self.pm.modo == "vento":                       # barras do vento escolhidas: volta ao diálogo do vento
             sel = [e for e in self.pm.sel if not isinstance(e, tuple)]
             self.fechar_pm(redesenhar=False)
@@ -102,7 +103,14 @@ class CargasMixin:
             return False
         self.log(msg)
         self.destaque = None
-        self.fechar_pm(redesenhar=False)
+        if continuar:
+            self.pm.editando = None
+            self.pm.lb_titulo.setText(self.pm.TITULOS[self.pm.modo])
+            self.pm.definir_selecao([])
+            if self.pm.modo in ("nodal", "dist"):           # mostra as cargas do padrão, já com a nova
+                self._pm_padrao(self.pm.cb_padrao.currentText())
+        else:
+            self.fechar_pm(redesenhar=False)
         self.editor.recarregar()
         self._modelo_mudou()
         return True
@@ -124,7 +132,8 @@ class CargasMixin:
             elif ch[0] in ("plano", "linha", "arco"):
                 self.esb.escolher_plano(ch[1])
             return
-        self.destaque = ch
+        varios = self.arvore.membros_marcados() if ch[0] == "membro" else []
+        self.destaque = ch if len(varios) < 2 else ("membros", tuple(varios))   # Shift/Ctrl: todos realçados
         tipo = ch[0]
         if tipo in ("padrao", "grupo_nodal", "grupo_dist", "peso_proprio", "nodal", "dist"):
             self.cb_combo.setCurrentText(ch[1])
@@ -228,6 +237,9 @@ class CargasMixin:
         if ch[0] == "membro":
             self.esb.editar_membro(ch[1], ch[2], ch[3])
             return
+        if ch[0] == "padrao":                              # duplo clique no padrão: painel Força nele (16/dez)
+            self.abrir_pm("nodal", ch[1])
+            return
         if ch[0] == "grupo_nodal":                         # "Forças nos nós — N": tabela de todas
             from interface.janela.editar_cargas_nos import editar
             editar(self, ch[1])
@@ -259,6 +271,19 @@ class CargasMixin:
             return self.esb.excluir_plano(ch[1])
         if ch[0] == "esboco":
             return self.esb.excluir_esboco(ch[1])
+        if ch[0] in ("membro", "membros"):                 # Excluir perfil: barras saem, linhas ficam no esboço
+            from nucleo.arvore_modelo import excluir_membro
+            self.marco()
+            chs = [ch] if ch[0] == "membro" else list(ch[1])
+            rs = [excluir_membro(self.proj.sap, c[1:]) for c in chs]
+            nb, nl = sum(len(r["barras"]) for r in rs), sum(r["linhas"] for r in rs)
+            self.log(f"{'Perfil ' + ch[1] if len(chs) == 1 else f'{len(chs)} perfis'} excluído(s): {nb} barra(s); "
+                     f"{nl} linha(s) ficam no esboço, sem perfil (Ctrl+Z desfaz).")
+            self.destaque = self.barra_sel = None
+            self.arvore.carregar(self.proj.sap)
+            self.editor.recarregar()
+            self._modelo_mudou()
+            return
         if ch[0] in ("chapa", "trelica"):
             from nucleo import trelica3d as T3
             from nucleo.chapas import remover

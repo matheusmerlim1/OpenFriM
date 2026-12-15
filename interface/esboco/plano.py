@@ -220,6 +220,7 @@ class PlanoMixin:
         if not self.ativo:
             return
         self.medida_sel(limpar=True)
+        self.limpar_corte()
         if not manter and self._copia is not None:
             mudou = len(self._copia["linhas"]) != len(self.linhas) or len(self._copia["planos"]) != \
                 len(S.esboco_do_modelo(self.m)["planos"])
@@ -264,6 +265,8 @@ class PlanoMixin:
             if self.modo3d:
                 self._ancorar(None)
         self.cursor = None
+        if ferramenta not in ("aparar", "tesoura") and hasattr(self, "limpar_corte"):
+            self.limpar_corte()
         self.pe.bt_ferr[ferramenta].setChecked(True)
         ajuda = {
             "linha": "Linha: clique no início e nos pontos seguintes (a linha continua do último ponto). Botão "
@@ -276,6 +279,8 @@ class PlanoMixin:
                     "(distância entre pontos, entre linhas paralelas, ponto–linha, ângulo). Duplo clique numa linha: "
                     "comprimento e ângulo.",
             "aparar": "Aparar: clique no trecho que sai (entre cruzamentos). Trecho sem cruzamento é apagado.",
+            "tesoura": "Cortar (tesoura): passe o mouse — o trecho que sai fica vermelho; clique corta; arraste com o "
+                       "botão apertado para cortar tudo o que o mouse cruzar.",
             "estender": "Estender: clique perto da ponta da linha; ela vai até a próxima entidade.",
             **{k: v[2] for k, v in C.FERRAMENTAS.items()},
         }[ferramenta]

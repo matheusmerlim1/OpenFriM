@@ -63,3 +63,30 @@ def test_normal_a_so_no_esboco():
     w, h = 800, 600
     assert B.botao_em(w / 2 + cx, h + cy, (w, h), True) == "esboco"
     assert B.botao_em(w / 2 + cx, h + cy, (w, h), False) != "esboco"
+
+
+def test_ajustar_a_selecao_centraliza_ou_enquadra_tudo():
+    """Pedido de 16/dez: botão Ajustar à seleção — com barras selecionadas, a câmera enquadra só elas; sem nada, o
+    modelo todo (Ajustar à tela)."""
+    import numpy as np
+    from types import SimpleNamespace
+    sap = SimpleNamespace(juntas={1: np.zeros(3), 2: np.array([1000.0, 0, 0]), 3: np.array([50000.0, 0, 0])},
+                          barras={1: {"i": 1, "j": 2}, 2: {"i": 2, "j": 3}})
+    chamadas = []
+
+    class V:
+        def reset_camera(self, bounds):
+            chamadas.append(bounds)
+
+        def render(self):
+            pass
+    sel = {1}
+    j = SimpleNamespace(proj=SimpleNamespace(sap=sap), vista=V(), barras_realcadas=lambda: set(sel),
+                        enquadrar=lambda: chamadas.append("tudo"), esb=None)
+    B.enquadrar_selecao(j)
+    b = chamadas[-1]
+    assert b[0] < 0 < 1000 < b[1] < 5000                                  # só a barra 1 (0–1000), não o modelo
+    sel.clear()
+    B.enquadrar_selecao(j)
+    assert chamadas[-1] == "tudo"
+    assert "selecao" in B.centros(False)

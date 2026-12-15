@@ -6,7 +6,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDockWidget, QDoubleSpinBox
     QPlainTextEdit, QPushButton, QSlider, QStackedWidget, QTableWidget, QToolBar, QVBoxLayout, QWidget)
 from interface.editor import EditorModelo
 from interface.estudo import ArvoreEstudo, PainelPM
-from interface.janela.ribbon_soldagem import botoes as botoes_soldagem
+from interface.janela.ribbon_soldagem import aba_pau_de_carga, botoes as botoes_soldagem
 from interface.janela.constantes import TENSAO_VISTA, VISTAS
 
 
@@ -42,21 +42,8 @@ class RibbonMixin:
         arc = [c(k, FERRAMENTAS[k], lambda k=k: f(k), FERRAMENTAS[k])
                for k in ("circulo", "arco_centro", "arco_3p", "arco_tangente")]
         p.grande(arc[0], arc)
-        p.grande(c("ponto", "Ponto", lambda: f("ponto"), "Ponto de esboço (para cotas e relações)"))
-        p.separador()
-        p.coluna([c("aparar", "Aparar", lambda: f("aparar"), "Aparar: clique no trecho que sai", "T"),
-                  c("estender", "Estender", lambda: f("estender"), "Estender até a próxima entidade"),
-                  c("deslocar", "Deslocar…", lambda: self._acao_esboco("deslocar"), "Deslocar (offset) as selecionadas")])
-        p.coluna([c("espelhar", "Espelhar", lambda: self._acao_esboco("espelhar"),
-                    "Espelhar as selecionadas na linha de centro selecionada"),
-                  c("padrao_linear", "Padrão linear…", lambda: self._acao_esboco("padrao_linear"), "Cópias em linha"),
-                  c("padrao_circular", "Padrão circular…", lambda: self._acao_esboco("padrao_circular"),
-                    "Cópias em volta de um centro")])
-        p.coluna([c("converter", "Converter", lambda: self._acao_esboco("converter"),
-                    "Converter entidades: linhas/barras de outro plano projetadas neste"),
-                  c("construcao", "Construção", lambda: self._acao_esboco("construcao"),
-                    "Geometria de construção (liga/desliga nas selecionadas)"),
-                  c("apagar", "Apagar", lambda: self.esb.apagar_selecionadas(), "Apagar as selecionadas", None)])
+        from interface.janela.ribbon_esboco import botoes_editar
+        botoes_editar(self, p, c, f)                             # Ponto | Cortar, Aparar, Espelhar…
         p.separador()
         p.grande(c("cota", "Cota inteligente", lambda: f("cota"),
                    "Cota: comprimento, raio, distância entre pontos/linhas paralelas, ângulo", "D"))
@@ -90,8 +77,8 @@ class RibbonMixin:
                    "(norma 'Meus perfis'), em qualquer modelo, como no SAP2000"))
         p.grande(c("cores", "Cores das linhas…", lambda: self.cores_linhas(),
                    "Cor das linhas e dos perfis: mesma cor por perfil, por material ou uma só; clique para trocar"))
-        # 3) FIXAÇÕES E CARGAS
-        p = cm.aba("3 Fixações e cargas", "Apoios, cargas e combinações")
+        aba_pau_de_carga(self, cm, c)                          # 3) TRELIÇA E PAU DE CARGA (aba própria, 16/dez)
+        p = cm.aba("4 Fixações e cargas", "Apoios, cargas e combinações")
         p.grande(c("fixacao", "Fixação", lambda: self.abrir_pm("fixacao"), "Apoios: engaste, rótula, rolete…"))
         p.grande(c("link", "Link", lambda: self.abrir_pm("link"),
                    "Prender uma peça a outra por nós que não se tocam (Link do SAP2000): rígido, rotulado ou "
@@ -110,8 +97,8 @@ class RibbonMixin:
                   c("combinacao", "Combinações", lambda: self.mostrar_aba("Combinações"), "Combinações de carga"),
                   c("tabela", "Ver todas as cargas", lambda: self.cb_vista.setCurrentText("Cargas (todas)"),
                     "Mostrar todas as cargas na vista")])
-        # 4) ANÁLISE E AJUSTES
-        p = cm.aba("4 Análise e ajustes", "Rodar a análise e ajustar parâmetros")
+        # 5) ANÁLISE E AJUSTES
+        p = cm.aba("5 Análise e ajustes", "Rodar a análise e ajustar parâmetros")
         p.widget(self.cb_combo, "Combinação / padrão")
         self.ac_nova_combo = c("combinacao", "Combinações", lambda: self.nova_combinacao(),
                                "Criar combinação de cargas (padrões × fatores); a seta abre editar / gerar pela norma")
@@ -149,8 +136,8 @@ class RibbonMixin:
                   c("opcoes_grafico", "Opções do gráfico", self.opcoes_grafico,
                     "Unidades, casas decimais, faixa e tamanho da legenda, escala da deformada (como o SOLIDWORKS "
                     "Simulation)")])
-        # 5) RESULTADOS (como a pasta Resultados do SOLIDWORKS Simulation): o que mostrar na vista
-        p = cm.aba("5 Resultados", "Resultado mostrado (deslocamentos, esforços, tensões, razão da norma) e verificação pela norma")
+        # 6) RESULTADOS (como a pasta Resultados do SOLIDWORKS Simulation): o que mostrar na vista
+        p = cm.aba("6 Resultados", "Resultado mostrado (deslocamentos, esforços, tensões, razão da norma) e verificação pela norma")
         self.cb_combo_res = QComboBox()
         self.cb_combo_res.setToolTip("Combinação / caso cujo resultado aparece na vista")
         self.cb_combo_res.setSizeAdjustPolicy(QComboBox.AdjustToContents)
@@ -222,8 +209,8 @@ class RibbonMixin:
             a.setCheckable(True)
             p.grande(a)
         p.grande(self.ac_perfis)                               # o da estrutura também aqui (ligados em _paineis)
-        # 6) REFERÊNCIA: cada norma (equações, fatores de carga, passo a passo das contas) — pedido 09/dez
-        p = cm.aba("6 Referência", "Normas usadas: a matemática, os fatores de carga e o passo a passo das contas")
+        # 7) REFERÊNCIA: cada norma (equações, fatores de carga, passo a passo das contas) — pedido 09/dez
+        p = cm.aba("7 Referência", "Normas usadas: a matemática, os fatores de carga e o passo a passo das contas")
         from nucleo.normas import NORMAS as _NORMAS
         p.grande(c("tabela", "Como o programa calcula", lambda: self.abrir_referencia("Como o programa calcula"),
                    "Análise, tensões e o fator 0 a 1 da escala de cores"))
@@ -270,7 +257,7 @@ class RibbonMixin:
         self.sl_passo = QSlider(Qt.Horizontal)
         self.lb_passo = QLabel("–")
         self.cb_vista.setToolTip("O que a vista mostra: modelo, cargas, deslocamentos, esforços (P, V, T, M), tensões, razão "
-                                 "— o mesmo que os botões da aba 5 Resultados")
+                                 "— o mesmo que os botões da aba 6 Resultados")
         f.addRow("Mostrar (resultado)", self.cb_vista)
         f.addRow(self.ck_valores)
         f.addRow(self.ck_legenda)
@@ -342,6 +329,7 @@ class RibbonMixin:
         self.arvore.acao.connect(self._arvore_acao)
         self.arvore.marcou.connect(self.desenhar)
         self.pm.ok.connect(self._pm_ok)
+        self.pm.aplicar_continuar.connect(lambda: self._pm_ok(continuar=True))
         self.pm.cancelar.connect(self.fechar_pm)
         self.pm.selecao_mudou.connect(self.desenhar)
         self.pm.apoio_mudou.connect(lambda: self.desenhar() if self.pm_ativo else None)

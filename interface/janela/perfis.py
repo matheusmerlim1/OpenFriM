@@ -26,9 +26,12 @@ class PerfisMixin:
         if not self.proj:
             return None
         m = self.proj.sap
+        from nucleo.arvore_modelo import grupos_membros
         if chave and chave[0] == "membro":
-            from nucleo.arvore_modelo import grupos_membros
             barras = list(grupos_membros(m).get(tuple(chave[1:]), []))
+        elif chave and chave[0] == "membros":                    # vários perfis marcados com Shift/Ctrl
+            gm = grupos_membros(m)
+            barras = [f for ch in chave[1] for f in gm.get(tuple(ch[1:]), [])]
         else:
             barras = list(m.barras)
         if not barras:

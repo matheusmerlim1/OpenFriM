@@ -38,7 +38,7 @@ memória de cálculo em Word. O modelo volta para o SAP2000 com perfis, cargas e
 - Relatório (Word, SMath Studio, PowerPoint) com fotos das análises (4 vistas + escala de cores) e o passo a passo
   da verificação da barra mais solicitada de cada seção (pior caso) ou de cada elemento; no SMath as contas ficam
   vivas (recalculáveis).
-- **Figura de utilização** (aba 5 Resultados), com **editor**: a figura do relatório na tela como sai no arquivo.
+- **Figura de utilização** (aba 6 Resultados), com **editor**: a figura do relatório na tela como sai no arquivo.
   Arraste os valores das barras (ganham linha de chamada), os títulos e a nota; duplo clique edita o texto; botão
   direito oculta um valor ou volta à posição automática; roda = zoom na vista, arrastar o fundo = mover. Ao lado:
   título da figura, títulos das vistas, nota, legenda das cores, tamanho (cm), dpi, fonte, espessura das barras, casas
@@ -95,7 +95,7 @@ memória de cálculo em Word. O modelo volta para o SAP2000 com perfis, cargas e
   estações da barra selecionada e as tabelas do relatório; a escolha fica salva na configuração.
 - **Tema** (⚙ Configurações › Tema): Claro, Escuro ou **CAESAR II** — cores do CAESAR II (painéis cinza-claro,
   seleção azul, barra de status verde, vista 3D branca e barras azul-aço como os tubos).
-- **Fadiga** (aba 5 Resultados › Fadiga…), pela **AISC 360-16/-22 Apêndice 3**:
+- **Fadiga** (aba 6 Resultados › Fadiga…), pela **AISC 360-16/-22 Apêndice 3**:
   - espectro em blocos: combinação A ↔ combinação B (ou carga que entra e sai), com o nº de ciclos de cada bloco;
   - categoria de detalhe padrão (A a E′, Tabela A-3.1, com exemplos), com outra categoria por barra se precisar;
   - em cada estação, faixa de tensão nos cantos da seção (P/A ± M3/S33 ± M2/S22; no tubo, 16 pontos do contorno);
@@ -104,7 +104,7 @@ memória de cálculo em Word. O modelo volta para o SAP2000 com perfis, cargas e
   - também saem a vida em ciclos e o pico de tensão (≤ 0,66·Fy);
   - avisa quando o nº de ciclos é menor que 20 000 (a verificação não é obrigatória, 3.1);
   - o resultado vai para as Tabelas (Ctrl+T) e o relatório, e o espectro fica gravado no `.$2k`.
-- **Içamento** (aba 5 Resultados › Içamento…): gera uma **cópia** do modelo pendurada no gancho; o original não muda.
+- **Içamento** (aba 6 Resultados › Içamento…): gera uma **cópia** do modelo pendurada no gancho; o original não muda.
   - O peso e o CG saem dos padrões escolhidos (estrutura apoiada nos olhais).
   - O gancho fica na vertical do CG; a altura padrão deixa a linga mais aberta a 60°.
   - Cada olhal recebe uma linga sem momento e sem peso.

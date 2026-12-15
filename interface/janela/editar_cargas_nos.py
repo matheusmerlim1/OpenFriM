@@ -2,6 +2,8 @@
 aplicada). Tabela com todas as cargas nodais do padrão (kN e kN·m), editável, e "multiplicar todas por"."""
 from __future__ import annotations
 
+import numpy as np
+
 from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QDoubleSpinBox, QHBoxLayout, QLabel, QPushButton,
                                QTableWidget, QTableWidgetItem, QVBoxLayout)
 
@@ -59,7 +61,7 @@ class DialogoCargasNos(QDialog):
     def valores(self) -> list:
         out = []
         for r in range(self.tab.rowCount()):
-            F = tuple(self._num(r, c + 1) * e for c, e in enumerate(ESCALA))
+            F = np.array([self._num(r, c + 1) * e for c, e in enumerate(ESCALA)], float)   # vetor: a análise multiplica
             if any(abs(v) > 1e-12 for v in F):
                 out.append((int(self.tab.item(r, 0).text()), F))
         return out

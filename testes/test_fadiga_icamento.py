@@ -1,5 +1,5 @@
 """Fadiga (AISC 360 Apêndice 3) e içamento (API RP 2A 5.4.2 / DNV-ST-N001 Sec. 16): contas conferidas à mão,
-gravação no .$2k e os botões da aba 5 Resultados."""
+gravação no .$2k e os botões da aba 6 Resultados."""
 import math
 from pathlib import Path
 

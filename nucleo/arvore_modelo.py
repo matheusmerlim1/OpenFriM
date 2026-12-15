@@ -68,10 +68,42 @@ def planos_com_esboco(m) -> list[tuple[Plano, dict]]:
 def grupos_membros(m) -> dict:
     """{(perfil, ponto de inserção, ângulo): [barras]} — um 'Membro estrutural' por perfil e alinhamento."""
     out: dict = {}
-    for f, b in sorted(m.barras.items()):
-        ch = (b.get("secao", ""), int(b.get("cardinal", 10) or 10), round(float(b.get("ang", 0.0) or 0.0), 3))
-        out.setdefault(ch, []).append(f)
+    for f in sorted(m.barras):
+        out.setdefault(chave_membro(m, f), []).append(f)
     return out
+
+
+def chave_membro(m, f: int) -> tuple:
+    """Chave do Membro estrutural (grupo da árvore) da barra f."""
+    b = m.barras[f]
+    return (b.get("secao", ""), int(b.get("cardinal", 10) or 10), round(float(b.get("ang", 0.0) or 0.0), 3))
+
+
+def excluir_membro(m, chave) -> dict:
+    """Excluir perfil (pedido de 16/dez): tira as barras do Membro estrutural (e os nós que ficarem soltos, sem apoio
+    nem carga); as linhas do esboço ficam, sem perfil — como excluir o Membro estrutural no SOLIDWORKS, que mantém o
+    esboço. Devolve {"barras": [...], "linhas": n}."""
+    from .esboco_modelo.membros import _no_segmento
+    from .modelador import remover_barra, remover_no
+    barras = list(grupos_membros(m).get(tuple(chave), []))
+    if not barras:
+        return {"barras": [], "linhas": 0}
+    seg = [(m.juntas[m.barras[f]["i"]], m.juntas[m.barras[f]["j"]]) for f in barras]
+    n = 0
+    for ln in esboco_do_modelo(m)["linhas"]:
+        if ln.get("perfil") and any(_no_segmento(a, ln["a"], ln["b"], TOL) and _no_segmento(b, ln["a"], ln["b"], TOL)
+                                    for a, b in seg):
+            ln["perfil"] = ""
+            n += 1
+    nos = {m.barras[f][e] for f in barras for e in ("i", "j")}
+    for f in barras:
+        remover_barra(m, f)
+    usados = {b[e] for b in m.barras.values() for e in ("i", "j")}
+    carregados = {j for p in m.padroes.values() for j, _ in p.nos}
+    for j in nos - usados:
+        if j not in m.restricoes and j not in carregados:
+            remover_no(m, j)
+    return {"barras": barras, "linhas": n}
 
 
 def texto_membro(m, chave, barras) -> str:

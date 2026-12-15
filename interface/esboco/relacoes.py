@@ -344,7 +344,7 @@ class RelacoesMixin:
         ref = ref.split(".")[0]
         self.marco()
         try:
-            if self.ferramenta == "aparar":
+            if self.ferramenta in ("aparar", "tesoura"):
                 txt = G.aparar(self.m, self.plano, ref, q)
             else:
                 txt = "estendida" if G.estender(self.m, self.plano, ref, q) else ""

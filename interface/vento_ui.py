@@ -1,4 +1,4 @@
-"""Janela "Vento NBR 6123" (aba 3 Fixações e cargas): o vento entra como força nas barras — escolhe a velocidade
+"""Janela "Vento NBR 6123" (aba 4 Fixações e cargas): o vento entra como força nas barras — escolhe a velocidade
 básica e os fatores S1, S2 (categoria e classe) e S3, a direção, o plano atingido e os perfis atingidos. Mostra q no
 topo e quantas barras recebem carga antes de aplicar."""
 from __future__ import annotations

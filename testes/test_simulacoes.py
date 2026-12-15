@@ -113,14 +113,14 @@ def combinacao(j, nome="C1"):
 
 
 def analisar(j, combos=("C1",), analise="1a", motor="interno"):
-    """O que acontece ao fim do F5 (Rodar): roda cada combinação e mostra a aba 5 Resultados."""
+    """O que acontece ao fim do F5 (Rodar): roda cada combinação e mostra a aba 6 Resultados."""
     i = j.cb_analise.findData(analise)
     j.cb_analise.setCurrentIndex(i)
     rods = j._rodar_varias(list(combos), analise, motor)
     erros = [r for r in rods if isinstance(r, tuple)]
     assert not erros, erros
     j._rodaram(rods)
-    assert j.cm.atual() == "5 Resultados"
+    assert j.cm.atual() == "6 Resultados"
     return rods
 
 

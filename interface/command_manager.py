@@ -10,8 +10,13 @@ from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QMenu, QSizePolicy, 
                                QVBoxLayout, QWidget)
 
 
+HIFENIZAR = {"Contraventamento": "Contra-\nventamento"}   # senão o Qt corta no meio ("Con…nto")
+
+
 def duas_linhas(texto: str, max_linha: int = 10) -> str:
     """Rótulo de botão grande: texto longo quebra em 2 linhas no espaço mais perto do meio (nada de "Membro…utural")."""
+    if texto in HIFENIZAR:                                   # palavra única longa: quebra na sílaba
+        return HIFENIZAR[texto]
     if len(texto) <= max_linha or " " not in texto:
         return texto
     meio = len(texto) / 2
@@ -37,6 +42,8 @@ class Pagina(QWidget):
         b = QToolButton()
         b.setDefaultAction(acao)
         b.setAutoRaise(True)
+        from interface.dica_animada import instalar
+        instalar(b)                                              # balão com mini animação ao parar o mouse
         if grande:
             b.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
             b.setIconSize(QSize(32, 32))

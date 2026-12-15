@@ -48,7 +48,7 @@ from nucleo.geo_esboco.arcos import (  # noqa: F401
     ponto_no_arco,
     pontos_arco,
     varredura)
-from nucleo.geo_esboco.aparar import aparar, cortes_arco, cortes_linha, estender  # noqa: F401
+from nucleo.geo_esboco.aparar import aparar, cortes_arco, cortes_linha, estender, trecho_aparar  # noqa: F401
 from nucleo.geo_esboco.transformar import (  # noqa: F401
     _copiar,
     _fechada,

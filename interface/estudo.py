@@ -39,6 +39,7 @@ class PainelPM(AbrirPMMixin, SelecaoPMMixin, AplicarPMMixin, MaterialPMMixin, QW
     """PropertyManager: um painel por comando (fixação, força nos nós, distribuída nas barras)."""
     ok = Signal()
     cancelar = Signal()
+    aplicar_continuar = Signal()      # ⟳: aplica e deixa o painel aberto para a próxima carga (16/dez)
     selecao_mudou = Signal()
     apoio_mudou = Signal()            # tipo/graus de liberdade da fixação mudaram (prévia na vista)
 
@@ -66,6 +67,13 @@ class PainelPM(AbrirPMMixin, SelecaoPMMixin, AplicarPMMixin, MaterialPMMixin, QW
         self.bt_x.setIcon(self.style().standardIcon(QStyle.SP_DialogCancelButton))
         self.bt_x.setToolTip("Cancelar (Esc)")
         self.bt_x.clicked.connect(lambda: self.cancelar.emit())
+        from interface.icones import icone
+        self.bt_aplicar = QToolButton()                        # ⟳ ao lado do ✓ ✗
+        self.bt_aplicar.setIcon(icone("recarregar", 24))
+        self.bt_aplicar.setToolTip("Aplicar e continuar: grava esta carga e deixa o painel aberto para a próxima "
+                                   "— a vista já mostra o que foi aplicado (Ctrl+Enter)")
+        self.bt_aplicar.clicked.connect(lambda: self.aplicar_continuar.emit())
+        topo.addWidget(self.bt_aplicar)
         topo.addWidget(self.bt_ok)
         topo.addWidget(self.bt_x)
         v.addLayout(topo)

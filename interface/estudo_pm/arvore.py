@@ -19,6 +19,7 @@ class ArvoreEstudo(QTreeWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setHeaderHidden(True)
+        self.setSelectionMode(QTreeWidget.ExtendedSelection)   # Shift/Ctrl: vários perfis de uma vez (16/dez)
         self.setContextMenuPolicy(Qt.CustomContextMenu)
         self.customContextMenuRequested.connect(self._menu)
         self.itemClicked.connect(lambda it, _c: self.escolheu.emit(it.data(0, Qt.UserRole)))
@@ -34,12 +35,38 @@ class ArvoreEstudo(QTreeWidget):
         """Del no item marcado: exclui (plano criado, carga, fixação, link, padrão, combinação), como no SW."""
         it = self.currentItem()
         ch = it.data(0, Qt.UserRole) if it else None
+        varios = self.membros_marcados()
+        if ev.key() == Qt.Key_Delete and len(varios) > 1:
+            self.excluir.emit(("membros", tuple(varios)))
+            return
         if ev.key() == Qt.Key_Delete and ch:
             from nucleo.esboco_modelo.plano_ref import BASES
-            if (ch[0] == "plano" and ch[1] not in BASES and ch[1] != "Esboço 3D") or ch[0] in ("esboco", "chapa", "trelica") or                     ch[0] in ("fixacao", "link", "nodal", "dist", "peso_proprio", "padrao", "combo"):
+            if (ch[0] == "plano" and ch[1] not in BASES and ch[1] != "Esboço 3D") or ch[0] in ("esboco", "chapa", "trelica", "membro") or                     ch[0] in ("fixacao", "link", "nodal", "dist", "peso_proprio", "padrao", "combo"):
                 self.excluir.emit(ch)
                 return
         super().keyPressEvent(ev)
+
+    def membros_marcados(self) -> list[tuple]:
+        """Chaves dos Membros estruturais marcados (Shift/Ctrl + clique), na ordem da árvore."""
+        sel = set(map(id, self.selectedItems()))
+        return [it.data(0, Qt.UserRole) for it in self._todos()
+                if id(it) in sel and (it.data(0, Qt.UserRole) or ("",))[0] == "membro"]
+
+    def marcar_barra(self, f: int | None):
+        """Clique numa barra/linha na vista: o Membro estrutural dela fica marcado aqui (sem reabrir nada). None tira."""
+        if f is None or self.m is None or f not in self.m.barras:
+            self.setCurrentItem(None)
+            self.clearSelection()
+            return None
+        from nucleo.arvore_modelo import chave_membro
+        ch = ("membro",) + chave_membro(self.m, f)
+        it = next((i for i in self._todos() if i.data(0, Qt.UserRole) == ch), None)
+        if it is not None:
+            self.blockSignals(True)
+            self.setCurrentItem(it)
+            self.blockSignals(False)
+            self.scrollToItem(it)
+        return ch
 
     def leaveEvent(self, ev):
         self.passou.emit(None)
@@ -66,7 +93,7 @@ class ArvoreEstudo(QTreeWidget):
         from interface.icones import icone
         raiz = self._item(self, titulo, ("grupo_resultados",))
         raiz.setIcon(0, icone("res_tensao", 16))
-        raiz.setToolTip(0, "Clique num resultado para mostrá-lo na vista (o mesmo que a aba 5 Resultados)")
+        raiz.setToolTip(0, "Clique num resultado para mostrá-lo na vista (o mesmo que a aba 6 Resultados)")
         for nome, itens in grupos:
             pai = raiz
             if nome:
@@ -237,12 +264,18 @@ class ArvoreEstudo(QTreeWidget):
     def _duplo(self, it, _c):
         ch = it.data(0, Qt.UserRole)
         if ch and ch[0] in ("fixacao", "link", "nodal", "dist", "peso_proprio", "plano", "esboco", "chapa", "trelica", "linha", "arco",
-                            "membro", "grupo_nodal",
+                            "membro", "grupo_nodal", "padrao",
                             "material", "grupo_pecas", "secao"):
             self.editar.emit(ch)
 
     def _menu(self, pos):
-        it = self.itemAt(pos)
+        mn = self.montar_menu(pos)
+        if not mn.isEmpty():
+            mn.exec(self.viewport().mapToGlobal(pos))
+
+    def montar_menu(self, pos, it=None) -> QMenu:
+        """Menu do botão direito no item sob pos (ou no item dado), sem abrir — testável."""
+        it = it if it is not None else self.itemAt(pos)
         ch = it.data(0, Qt.UserRole) if it else ("grupo_cargas",)
         mn = QMenu(self)
         p = ch[1] if len(ch) > 1 and ch[0] not in ("fixacao", "link", "secao", "combo") else None
@@ -264,8 +297,15 @@ class ArvoreEstudo(QTreeWidget):
             mn.addAction("Plano a partir deste…", lambda: self.acao.emit("plano_ref", ch))
             if ch[1] not in BASES:                                 # XY/XZ/YZ da origem não saem (como no SW)
                 mn.addAction("Excluir plano (Del)", lambda: self.excluir.emit(ch))
+        varios = self.membros_marcados() if ch[0] == "membro" else []
+        if len(varios) > 1:                                        # Shift/Ctrl: material ou exclusão de todos
+            todos = ("membros", tuple(varios))
+            mn.addAction(f"Editar material dos {len(varios)} perfis…", lambda: self.acao.emit("material", todos))
+            mn.addAction(f"Excluir os {len(varios)} perfis (Del)", lambda: self.excluir.emit(todos))
+            return mn
         if ch[0] == "membro":
             mn.addAction("Editar membro estrutural…", lambda: self.editar.emit(ch))
+            mn.addAction("Excluir perfil (Del)", lambda: self.excluir.emit(ch))
         if ch[0] in ("membro", "grupo_pecas"):                   # como o "Editar material" do SW
             mn.addAction("Editar material…", lambda: self.acao.emit("material", ch))
             mn.addAction("Editar perfil…", lambda: self.acao.emit("editar_perfil", ch))
@@ -297,8 +337,7 @@ class ArvoreEstudo(QTreeWidget):
             mn.addAction("Editar combinação…", lambda: self.acao.emit("nova_combo", ch[1]))
             mn.addSeparator()
             mn.addAction("Excluir combinação", lambda: self.excluir.emit(ch))
-        if not mn.isEmpty():
-            mn.exec(self.viewport().mapToGlobal(pos))
+        return mn
 
 
 def excluir(m, chave) -> str:

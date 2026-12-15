@@ -1,4 +1,4 @@
-"""Aba 6 Referência (09/dez): cada norma com a matemática, os fatores de carga e o passo a passo das contas da barra
+"""Aba 7 Referência (09/dez): cada norma com a matemática, os fatores de carga e o passo a passo das contas da barra
 mais solicitada do modelo aberto."""
 import pytest
 
@@ -45,7 +45,7 @@ def test_passo_a_passo_da_barra_mais_solicitada(j):
 
 
 def test_aba_6_abre_a_janela_no_topico(j, tmp_path):
-    bots = j.cm.paginas["6 Referência"].botoes
+    bots = j.cm.paginas["7 Referência"].botoes
     assert {"Como o programa calcula", "Fatores de carga"} | set(NORMAS) <= set(bots)
     j.novo("viga")
     bots["NBR 8800:2008"].defaultAction().trigger() if hasattr(bots["NBR 8800:2008"], "defaultAction") else \

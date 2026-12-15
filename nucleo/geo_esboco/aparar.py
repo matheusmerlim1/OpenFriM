@@ -138,3 +138,39 @@ def estender(m, plano: Plano, ref: str, q3) -> bool:
         o["a"] = plano.para_3d(a2 + max(cand) * (b2 - a2))
     e["cotas"] = [c for c in e["cotas"] if ref not in c["refs"]]
     return True
+
+
+def _amostrar_arco(o, a0: float, a1: float, n: int = 48) -> np.ndarray:
+    return np.array([ponto_no_arco(o, a0 + (a1 - a0) * k / n) for k in range(n + 1)])
+
+
+def trecho_aparar(m, plano: Plano, ref: str, q3):
+    """Polilinha 3D do trecho que o Aparar tiraria com o clique em q3 (a prévia vermelha da tesoura, como no
+    SOLIDWORKS). None se a entidade não puder ser aparada (não achada ou já é membro)."""
+    from nucleo.esboco_rel import entidade
+    o = entidade(esboco_do_modelo(m), ref)
+    if o is None or o.get("perfil") or ref[0] not in "LA":
+        return None
+    if ref[0] == "L":
+        a2, b2 = plano.para_2d(o["a"]), plano.para_2d(o["b"])
+        d = b2 - a2
+        if d @ d < 1e-12:
+            return None
+        t0 = float(np.clip((plano.para_2d(q3) - a2) @ d / (d @ d), 0, 1))
+        ts = [t for t in cortes_linha(m, plano, o) if 1e-6 < t < 1 - 1e-6]
+        antes = max([t for t in ts if t < t0], default=0.0)
+        depois = min([t for t in ts if t > t0], default=1.0)
+        return np.array([plano.para_3d(a2 + antes * d), plano.para_3d(a2 + depois * d)])
+    ang = angulo_no_arco(o, q3)
+    cs = cortes_arco(m, plano, o)
+    if o.get("circulo"):
+        if len(cs) < 2:
+            return _amostrar_arco(o, 0.0, 2 * np.pi, 96)
+        antes = max([a for a in cs if a < ang], default=cs[-1] - 2 * np.pi)
+        depois = min([a for a in cs if a > ang], default=cs[0] + 2 * np.pi)
+        return _amostrar_arco(o, antes, depois)
+    th = varredura(o)
+    cs = [a for a in cs if 1e-6 < a < th - 1e-6]
+    antes = max([a for a in cs if a < ang], default=0.0)
+    depois = min([a for a in cs if a > ang], default=th)
+    return _amostrar_arco(o, antes, depois)

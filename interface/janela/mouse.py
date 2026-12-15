@@ -209,6 +209,13 @@ class MouseMixin:
         if ev.key() == Qt.Key_Delete and not self.esb.ativo and isinstance(dest, tuple) and dest[:1] == ("plano",):
             self.esb.excluir_plano(dest[1])                   # Del com o plano marcado na árvore
             return
+        if not self.esb.ativo and not self.esb.membro and isinstance(dest, tuple) and dest[:1] in (("membro",), ("membros",)):
+            if ev.key() == Qt.Key_Delete:                       # Del: exclui o perfil marcado (árvore ou vista)
+                return self._arvore_excluir(dest)
+            if ev.key() == Qt.Key_Escape:                       # Esc: tira a marcação
+                self.destaque = self.barra_sel = None
+                self.arvore.marcar_barra(None)
+                return self.desenhar()
         if self.esb.escolhendo and ev.key() == Qt.Key_Escape:
             self.esb.cancelar_escolha()
             return
@@ -242,7 +249,8 @@ class MouseMixin:
             self.fechar_pm()
             return
         if ev.key() in (Qt.Key_Return, Qt.Key_Enter) and self.pm_ativo:
-            self._pm_ok()
+            ctrl = bool(ev.modifiers() & Qt.ControlModifier) and not self.pm.bt_aplicar.isHidden()
+            self._pm_ok(continuar=ctrl)                         # Ctrl+Enter = ⟳ aplicar e continuar
             return
         if ev.key() == Qt.Key_Escape and self.desenhando:
             self._fim_sequencia()
@@ -262,6 +270,8 @@ class MouseMixin:
             return
         self.barra_sel = frame
         self.editor.selecionar_barra(frame)
+        if hasattr(self, "arvore") and not self.esb.ativo:     # o Membro estrutural dela marcado na árvore (16/dez)
+            self.destaque = self.arvore.marcar_barra(frame) or getattr(self, "destaque", None)
         if hasattr(self, "res_painel"):
             self.res_painel.selecionar_barra(frame)
         b = self.proj.sap.barras[frame]
@@ -297,7 +307,7 @@ class MouseMixin:
         """Passo a passo da verificação da barra (a selecionada): ficha do SAP2000, flambagem e interação."""
         f = self.barra_sel if frame is None else frame
         if not self.proj or f not in getattr(self, "aisc", {}):
-            QMessageBox.information(self, "Passo a passo", "Verifique pela norma primeiro (F6, aba 5 Resultados).")
+            QMessageBox.information(self, "Passo a passo", "Verifique pela norma primeiro (F6, aba 6 Resultados).")
             return None
         from interface.referencia_ui import JanelaBarra
         if getattr(self, "janela_barra", None) is None:

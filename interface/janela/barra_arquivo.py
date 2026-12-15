@@ -33,7 +33,8 @@ class BarraArquivoMixin:
         botao("inicio", "Início: voltar ao modelo e à vista 3D", self.inicio)
         botao("novo", "Novo modelo (assistente)", self.novo_assistente,
               [("Novo (assistente)…", self.novo_assistente), ("Novo em branco", lambda: self.novo())])
-        botao("abrir", "Abrir (.$2k, .s2k, .sdb, .sldprt, .igs)", self._pedir_arquivo)
+        self._ligar_recentes(botao("abrir", "Abrir (.$2k, .s2k, .sdb, .sldprt, .igs); a seta mostra os últimos 10 "
+                                   "modelos", self._pedir_arquivo), ta)
         botao("salvar", "Salvar", lambda: self.salvar(),
               [("Salvar", lambda: self.salvar()), ("Salvar como…", lambda: self.salvar(como=True)),
                ("Exportar para o SAP2000…", lambda: self.exportar_sap()),

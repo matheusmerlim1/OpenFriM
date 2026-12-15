@@ -8,11 +8,15 @@ from interface.estudo_pm.constantes import DIRECOES_TELA
 from interface.estudo_pm.textos import _spin, nome_apoio
 
 
+MODOS_CONTINUAR = ("nodal", "dist", "fixacao", "link")
+
+
 class AbrirPMMixin:
     """Abrir o PropertyManager e cargas por norma. (parte de PainelPM)."""
 
     def abrir(self, modo: str, m, padrao: str | None = None, editando=None):
         self.modo, self.m, self.editando = modo, m, editando
+        self.bt_aplicar.setVisible(modo in MODOS_CONTINUAR)           # ⟳ só onde se aplica várias vezes
         self.lb_titulo.setText(self.TITULOS[modo] + (" — editar" if editando else ""))
         ajuda = {"nos": ("Clique nos NÓS ou nas LINHAS (fixa a linha inteira) na vista 3D — clicar de novo tira."
                          if modo == "fixacao" else

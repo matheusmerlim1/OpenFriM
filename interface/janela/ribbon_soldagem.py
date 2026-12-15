@@ -1,6 +1,6 @@
-"""Botões da aba 2 Perfil, em grupos separados por divisória (como os grupos do CommandManager do SOLIDWORKS):
-soldagem (Chapa, Canto, ferramentas de solda, Lista de soldas) | pau de carga e andaime (Treliça de N tubos, Torre,
-Andaime, Contraventamento entre duas linhas, edição tubo a tubo, Cabo só à tração)."""
+"""Botões da aba 2 Perfil — soldagem (Chapa, Canto, ferramentas de solda, Lista de soldas) — e a aba própria
+3 Treliça e pau de carga (pedido de 16/dez): Treliça de N tubos, Torre, Andaime, Contraventamento entre duas linhas |
+edição tubo a tubo | Cabo só à tração."""
 from __future__ import annotations
 
 SOLDAGEM = (
@@ -38,12 +38,24 @@ def botoes(j, p, c):
                    "Encontro de perfis (Tratamento de canto do SOLIDWORKS): clique no nó — meia-esquadria, topo 1/2, "
                    "folga e ligação rígida ou rotulada na análise")
     p.grande(j.ac_canto)
-    for grupo in (SOLDAGEM, PAU_DE_CARGA):
-        for chave, ic, txt, dica in grupo:
-            setattr(j, f"ac_{chave}", c(ic, txt, lambda k=chave: j.esb.iniciar_solda(k), dica))
-            p.grande(getattr(j, f"ac_{chave}"))
-        if grupo is SOLDAGEM:
-            j.ac_lista_soldas = c("lista_soldas", "Lista de soldas", lambda: j.esb.mostrar_lista_soldas(),
-                                  "Cordões de solda do modelo: perna, garganta, comprimento e massa (Weld table)")
-            p.grande(j.ac_lista_soldas)
-            p.separador()                                  # soldagem | pau de carga e andaime
+    _grandes(j, p, c, SOLDAGEM)
+    j.ac_lista_soldas = c("lista_soldas", "Lista de soldas", lambda: j.esb.mostrar_lista_soldas(),
+                          "Cordões de solda do modelo: perna, garganta, comprimento e massa (Weld table)")
+    p.grande(j.ac_lista_soldas)
+
+
+def _grandes(j, p, c, grupo):
+    for chave, ic, txt, dica in grupo:
+        setattr(j, f"ac_{chave}", c(ic, txt, lambda k=chave: j.esb.iniciar_solda(k), dica))
+        p.grande(getattr(j, f"ac_{chave}"))
+
+
+def aba_pau_de_carga(j, cm, c):
+    """Aba 3: gerar a estrutura (Treliça, Torre, Andaime, Contraventamento) | mexer nos tubos | Cabo."""
+    p = cm.aba("3 Treliça e pau de carga", "Pau de carga e andaime: treliça de N tubos, torre, andaime, "
+               "contraventamento, ajuste tubo a tubo e cabos")
+    _grandes(j, p, c, PAU_DE_CARGA[:4])
+    p.separador()
+    _grandes(j, p, c, PAU_DE_CARGA[4:7])
+    p.separador()
+    _grandes(j, p, c, PAU_DE_CARGA[7:])

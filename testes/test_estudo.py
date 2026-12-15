@@ -152,3 +152,71 @@ def test_padroes_de_carga_legiveis_no_tema_escuro(app, tmp_path):
     for it in itens:
         assert it.data(0, Qt.ForegroundRole) is None
         assert not it.icon(0).isNull()
+
+
+def test_aplicar_e_continuar_varias_cargas_no_mesmo_painel(app, tmp_path):
+    """Pedido de 16/dez: ⟳ ao lado do ✓ ✗ aplica a carga e deixa o painel aberto (sem seleção) para a próxima; a vista
+    mostra as cargas do padrão. Ctrl+Enter faz o mesmo."""
+    from PySide6.QtCore import QEvent, Qt
+    from PySide6.QtGui import QKeyEvent
+    from interface.app import Janela
+    j = Janela(fora_da_tela=True)
+    m = _portico(j, tmp_path)
+    no = {tuple(map(float, c)): k for k, c in m.juntas.items()}
+    j.abrir_pm("nodal", "DEAD")
+    assert j.pm.bt_aplicar.isVisibleTo(j.pm)
+    _clicar(j, (0, 0, 3000))
+    j.pm.sp_F[2].setValue(-10)
+    j.pm.bt_aplicar.click()
+    assert j.pm_ativo and j.pm.sel == [] and len(m.padroes["DEAD"].nos) == 1
+    assert j.cb_vista.currentText() == "Cargas"
+    _clicar(j, (6000, 0, 3000))
+    j.keyPressEvent(QKeyEvent(QEvent.KeyPress, Qt.Key_Return, Qt.ControlModifier))
+    assert j.pm_ativo and len(m.padroes["DEAD"].nos) == 2
+    _clicar(j, (0, 0, 3000))
+    assert j._pm_ok() and not j.pm_ativo and len(m.padroes["DEAD"].nos) == 3
+    j.abrir_pm("material")
+    assert not j.pm.bt_aplicar.isVisibleTo(j.pm)                          # só onde se aplica várias vezes
+    j.fechar_pm()
+    j.modificado = False
+    j.close()
+
+
+def test_seta_de_recolher_a_direita_tambem_na_carga_da_norma(app, tmp_path):
+    """Pedido de 16/dez: a seta de recolher fica no canto direito do título e a caixa Carga segundo a norma (que se
+    liga pela marca do título) também recolhe, sem mudar a marca."""
+    from interface import recolher as RC
+    from interface.app import Janela
+    j = Janela(fora_da_tela=True)
+    _portico(j, tmp_path)
+    j.abrir_pm("nodal", "DEAD")
+    g = j.pm.g_norma
+    s = RC.seta(g)
+    assert s is not None and g.title() == "Carga segundo a norma"        # título sem ▾ na frente
+    marcada = g.isChecked()
+    g.resize(300, 200)
+    assert s.x() > g.width() / 2                                          # canto direito
+    s.click()
+    assert RC.recolhida(g) and g.isChecked() == marcada
+    assert not any(w.isVisibleTo(g) for w in g.findChildren(QtWidgets.QComboBox))
+    s.click()
+    assert not RC.recolhida(g)
+    j.fechar_pm()
+    j.modificado = False
+    j.close()
+
+
+def test_duplo_clique_no_padrao_abre_a_forca(app, tmp_path):
+    """Pedido de 16/dez: duplo clique no padrão (ex.: DEAD) na árvore abre o painel Força / momento nos nós já nesse
+    padrão, com a vista mostrando as cargas dele."""
+    from interface.app import Janela
+    j = Janela(fora_da_tela=True)
+    _portico(j, tmp_path)
+    j.arvore.carregar(j.proj.sap)
+    it = j.arvore.item_de(("padrao", "DEAD"))
+    j.arvore.itemDoubleClicked.emit(it, 0)
+    assert j.pm_ativo and j.pm.modo == "nodal" and j.pm.cb_padrao.currentText() == "DEAD"
+    assert j.cb_vista.currentText() == "Cargas"
+    j.fechar_pm()
+    j.modificado = False
+    j.close()

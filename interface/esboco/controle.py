@@ -36,12 +36,13 @@ from interface.esboco.painel_ferramenta import PainelFerramenta
 from interface.esboco.painel_canto import PainelCanto
 from interface.esboco.acoes_chapa import AcoesChapaMixin
 from interface.esboco.painel_chapa import PainelChapa
+from interface.esboco.tesoura import TesouraMixin
 
 
 class ControleEsboco(PlanoMixin, PlanoPMMixin, TelaMixin, CliquesMixin, RelacoesMixin, AcoesMembroMixin, DesenhoEsbocoMixin,
                      PreviaMixin, BarraContextoMixin, EsbocosMixin, AcoesChapaMixin, FaceChapaMixin, AcoesCantoMixin,
                      AcoesSoldagemMixin, DesenhoSoldagemMixin, Previa3DMixin, AcoesTrelicaMixin, AcoesTubosMixin,
-                     QObject):
+                     TesouraMixin, QObject):
     """Estado do esboço/membro estrutural ligado à janela principal (j)."""
 
     def __init__(self, j):
@@ -53,6 +54,7 @@ class ControleEsboco(PlanoMixin, PlanoPMMixin, TelaMixin, CliquesMixin, Relacoes
         self.plano: S.Plano | None = None
         self.ini = None               # último ponto (uv) da cadeia de linhas / 1º canto do retângulo
         self.arrasto = None           # ponto sendo arrastado (ferramenta Selecionar)
+        self.trecho_vermelho = None   # Cortar/Aparar: trecho que o clique tiraria (prévia vermelha)
         self.historico: list = []     # Ctrl+Z: estados do modelo antes de cada operação do esboço/membro
         self.refazer: list = []       # Ctrl+Y
         self.sel: list[int] = []      # linhas selecionadas (índices em m.esboco["linhas"])

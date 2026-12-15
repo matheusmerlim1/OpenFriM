@@ -247,10 +247,10 @@ class ArquivoMixin:
     def abrir(self, arquivo: str):
         from PySide6.QtWidgets import QApplication
         if str(arquivo).lower().endswith((".sldprt", ".sldasm")):   # peça soldada/montagem: modelo novo
-            return self.importar_sw(arquivo, novo=True)
+            return self.importar_sw(self.lembrar_arquivo(arquivo), novo=True)
         if str(arquivo).lower().endswith((".igs", ".iges")):   # linhas IGES: modelo novo com as barras delas
             self.novo()
-            return self.importar_iges(arquivo)
+            return self.importar_iges(self.lembrar_arquivo(arquivo))
         sdb = str(arquivo).lower().endswith(".sdb")
         if sdb:
             self.log("Abrindo o .sdb numa instância própria e oculta do SAP2000 (a sua não é tocada)…")
@@ -265,7 +265,7 @@ class ArquivoMixin:
         finally:
             if sdb:
                 QApplication.restoreOverrideCursor()
-        self.cfg.setValue("pasta", str(Path(arquivo).parent))
+        self.lembrar_arquivo(arquivo)                      # recentes (seta do Abrir) e a pasta
         if sdb:                                            # o projeto é gravado em texto ao lado do .sdb
             proj.arquivo = Path(arquivo).with_suffix(".$2k")
             proj.pasta_trabalho = proj.arquivo.parent / f"{proj.arquivo.stem} - opensees"
@@ -392,7 +392,7 @@ class ArquivoMixin:
                 return self.exportar_sw(arq)
             if ext in (".s2k", ".sdb"):              # cópia só para o SAP2000 (sem as tabelas do OpenFriM)
                 return self.exportar_sap(arq)
-        p = self.proj.salvar(arq)
+        p = self.lembrar_arquivo(self.proj.salvar(arq))
         self.modificado = False
         self._titulo()
         self.log(f"Modelo salvo: {p}  (abre no SAP2000: File › Import › SAP2000 .s2k; para uma cópia só do SAP2000 "

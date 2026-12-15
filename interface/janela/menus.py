@@ -128,6 +128,7 @@ class MenusMixin:
         self.cb_analise = QComboBox()
         for k, v in ANALISES.items():
             self.cb_analise.addItem(v, k)
+        __import__("interface.dicas_analise", fromlist=["x"]).aplicar(self.cb_analise)   # o que é e quando usar
         self.cb_motor = QComboBox()
         for k, nome in motores_instalados().items():
             self.cb_motor.addItem(nome, k)
@@ -183,6 +184,7 @@ class MenusMixin:
     def _cmd(self, ic: str, nome: str, func, dica: str = "", atalho: str | None = None) -> QAction:
         """Ação do CommandManager (também na janela, para o atalho valer com qualquer aba aberta)."""
         a = QAction(icone(ic), nome, self)
+        a.setProperty("demo", ic)                      # roteiro do balão animado (interface.dica_roteiro)
         a.triggered.connect(lambda *_: func())
         if dica:
             a.setToolTip(dica + (f" ({atalho})" if atalho else ""))

@@ -132,4 +132,4 @@ def test_dialogo_de_opcoes(j):
 def test_acesso_pela_exibicao_menu_e_command_manager(j):
     assert j.bt_grafico.text().startswith("Opções do gráfico")
     assert any(a.text().startswith("Opções do gráfico") for a in j.menu_vista.actions())
-    assert "Opções do gráfico" in j.cm.paginas["4 Análise e ajustes"].botoes
+    assert "Opções do gráfico" in j.cm.paginas["5 Análise e ajustes"].botoes

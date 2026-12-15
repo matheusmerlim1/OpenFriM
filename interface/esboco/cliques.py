@@ -49,8 +49,13 @@ class CliquesMixin:
             return
         if self.ferramenta == "cota":
             return self._clique_cota(x, y)
+        if self.ferramenta == "tesoura":
+            return self.clique_tesoura(x, y)
         if self.ferramenta in ("aparar", "estender"):
-            return self._aparar_estender(x, y)
+            r = self._aparar_estender(x, y)
+            if self.ferramenta == "aparar":
+                self.previa_corte(x, y)                           # o próximo trecho já aparece em vermelho
+            return r
         r = self.ponto(x, y)
         if r is None:
             return
@@ -78,6 +83,8 @@ class CliquesMixin:
 
     def arrastar(self, x, y):
         """Mouse com o botão apertado numa ponta: o ponto (e as linhas e o nó ligados nele) acompanha o cursor."""
+        if "tesoura" in self.arrasto:                               # Power trim: corta o que o mouse cruzar
+            return self.arrastar_tesoura(x, y)
         if "cota" in self.arrasto:                                  # arrastando a cota: muda onde ela fica
             c = S.esboco_do_modelo(self.m)["cotas"][self.arrasto["cota"]]
             q = self.plano_da_cota(c["refs"], c.get("pos")).raio(*self._raio(x, y))
@@ -108,6 +115,8 @@ class CliquesMixin:
         a, self.arrasto = self.arrasto, None
         if a is None:
             return None
+        if "tesoura" in a:
+            return self.soltar_tesoura(a)
         if "cota" in a:
             if not a["mexeu"] and self.historico:
                 self.historico.pop()

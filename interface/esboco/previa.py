@@ -97,6 +97,9 @@ class PreviaMixin:
             self.previa_cota(self.j.vista, None if q is None else pc.para_2d(q))
             self.j.vista.render()
             return
+        if self.ativo and self.ferramenta in ("aparar", "tesoura"):
+            self.previa_corte(x, y)                              # trecho que sai, em vermelho
+            return
         if not self.ativo or self.ferramenta not in ("linha", "retangulo", *C.CLIQUES):
             return
         r = self.ponto(x, y)

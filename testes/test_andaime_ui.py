@@ -1,6 +1,8 @@
 """Andaime na interface (15/dez): botão Andaime (retângulo → grade de vãos e níveis, tubo Ø48,3 × 3,2 ajustável),
 clicar num tubo abre a feature inteira, Ajustar tubo (3 tubos juntos viram 2 ou 5), Remover tubo, Incluir tubo entre
 dois nós e Treliça com 5 tubos — tudo pelo PropertyManager, ✓ e Ctrl+Z."""
+import pytest
+
 from nucleo import esboco as S
 from nucleo import trelica3d as T3
 from testes.test_chapas import app, j  # noqa: F401
@@ -229,12 +231,16 @@ def test_botao_contraventamento_e_divisoria_dos_grupos(j, monkeypatch):
     assert t["tipo"] == "contrav" and len(t["barras"]) == 7
     assert any("tubo Ø48.3 × 3.2" in x for x in msgs) and not any("Pipe" in x for x in msgs)   # demo de 15/dez
     from PySide6.QtWidgets import QFrame
-    h = j.cm.paginas["2 Perfil"].h
-    ws = [h.itemAt(i).widget() for i in range(h.count()) if h.itemAt(i).widget() is not None]
-    nomes = [w.defaultAction().text() if hasattr(w, "defaultAction") and w.defaultAction() else
-             ("|" if isinstance(w, QFrame) else "?") for w in ws]
-    k = nomes.index("Lista de soldas")
-    assert nomes[k + 1] == "|" and nomes[k + 2] == "Treliça"                  # divisória entre os grupos
+
+    def nomes(aba):
+        h = j.cm.paginas[aba].h
+        ws = [h.itemAt(i).widget() for i in range(h.count()) if h.itemAt(i).widget() is not None]
+        return [w.defaultAction().text() if hasattr(w, "defaultAction") and w.defaultAction() else
+                ("|" if isinstance(w, QFrame) else "?") for w in ws]
+    n2, n3 = nomes("2 Perfil"), nomes("3 Treliça e pau de carga")   # pedido de 16/dez: aba própria
+    assert "Treliça" not in n2 and n2[n2.index("Lista de soldas") + 1] == "|"
+    assert n3 == ["Treliça", "Torre", "Andaime", "Contraventamento", "|", "Ajustar tubo", "Remover tubo",
+                  "Incluir tubo", "|", "Cabo"]
 
 
 def test_feature_na_arvore_editar_e_excluir(j, monkeypatch):
@@ -324,3 +330,46 @@ def test_torre_sobre_o_andaime_usando_o_topo_como_base(j, monkeypatch):
     pes = {n for n, c in m.juntas.items() if c[2] == 4000.0}
     assert all(any(np.allclose(m.juntas[n], c) for n in pes) for c in cantos)  # mesmos nós do andaime (ligada)
     assert len([n for n, c in m.juntas.items() if np.allclose(c, cantos[0])]) == 1
+
+
+def test_tubo_clicado_muda_de_cor(j, monkeypatch):
+    """Pedido de 16/dez: a barra clicada no Ajustar tubo muda de cor (azul, mais grossa) em vez de só ganhar a
+    bolinha; tirando a seleção ou fechando a ferramenta, volta ao normal."""
+    m = j.proj.sap
+    _andaime(j, monkeypatch)
+    f = _barra(m, (0, 0, 0), (0, 0, 2000))
+    j.ac_tubo.trigger()
+    _cliques(j, monkeypatch, [], [f])
+    j.esb.clique_tubo(0, 0)
+    atores = j.vista.renderer.actors
+    assert "solda_barras" in atores and "solda_sel" not in atores
+    _cliques(j, monkeypatch, [], [f])
+    j.esb.clique_tubo(0, 0)                                                   # clique de novo tira
+    assert "solda_barras" not in j.vista.renderer.actors
+    _cliques(j, monkeypatch, [], [f])
+    j.esb.clique_tubo(0, 0)
+    j.esb.fechar_solda()
+    j.desenhar()
+    assert "solda_barras" not in j.vista.renderer.actors
+
+
+def test_incluir_tubo_mostra_o_tubo_antes_do_ok(j, monkeypatch):
+    """Pedido de 16/dez: no Incluir tubo, com os dois pontos dados, a vista mostra o tubo que vai entrar (cilindro com o
+    Ø do PropertyManager quando Estrutura: perfis está ligado; senão, a linha); some ao aplicar."""
+    m = j.proj.sap
+    _andaime(j, monkeypatch)
+    j.ck_perfis.setChecked(True)
+    j.ac_incluir_tubo.trigger()
+    _cliques(j, monkeypatch, [], [_no(m, (0, 0, 2000)), _no(m, (2500, 1200, 2000))])
+    j.esb.clique_tubo(0, 0)
+    assert "tubo_novo" not in j.vista.renderer.actors                         # um ponto só: ainda não
+    j.esb.clique_tubo(0, 0)
+    ator = j.vista.renderer.actors["tubo_novo"]
+    b = ator.GetBounds()
+    assert b[5] - b[4] == pytest.approx(48.3, abs=2)                          # cilindro Ø48,3 deitado em Z = 2000
+    j.ck_perfis.setChecked(False)
+    j.desenhar()
+    assert "tubo_novo" in j.vista.renderer.actors
+    j.esb.aplicar_solda()
+    j.desenhar()
+    assert "tubo_novo" not in j.vista.renderer.actors

@@ -45,8 +45,8 @@ def _portico(j):
 
 
 def test_command_manager_abas_na_ordem_do_trabalho(j):
-    assert list(j.cm.paginas) == ["1 Esboço", "2 Perfil", "3 Fixações e cargas", "4 Análise e ajustes",
-                                  "5 Resultados", "6 Referência"]
+    assert list(j.cm.paginas) == ["1 Esboço", "2 Perfil", "3 Treliça e pau de carga", "4 Fixações e cargas", "5 Análise e ajustes",
+                                  "6 Resultados", "7 Referência"]
     assert j.cm.abas.shape() == QtWidgets.QTabBar.RoundedSouth                 # abas embaixo, como no SOLIDWORKS
     esb = j.cm.paginas["1 Esboço"].botoes
     assert {"Esboço", "Linha", "Retângulo", "Círculo", "Aparar", "Cota inteligente", "Relações"} <= set(esb)
@@ -56,7 +56,7 @@ def test_command_manager_abas_na_ordem_do_trabalho(j):
     # atalhos valem com qualquer aba aberta (as ações estão na janela)
     atalhos = {a.shortcut().toString() for a in j.actions()}
     assert {"S", "L", "R", "D", "T", "M", "F5", "F6"} <= atalhos
-    j.cm.mostrar("4 Análise e ajustes")
+    j.cm.mostrar("5 Análise e ajustes")
     j._acoes_cm["Linha de centro"].trigger()                                   # clicou na ferramenta: pede o plano
     assert not j.esb.ativo and j.esb.escolhendo == "linha_centro" and j.cm.atual() == "1 Esboço"
     j.arvore.escolheu.emit(("plano", XZ))                                       # clicou no plano da árvore: entra
@@ -174,11 +174,11 @@ def test_seletor_de_insercao_clicavel(app):
 def test_figura_de_utilizacao_na_aba_analise(j, tmp_path, monkeypatch):
     m = _portico(j)
     S.membro_estrutural(m, [0, 1, 2], "W250X32.7")
-    assert "Figura de utilização" in j.cm.paginas["5 Resultados"].botoes
+    assert "Figura de utilização" in j.cm.paginas["6 Resultados"].botoes
     # regressão (09/dez): verificar / comparar normas ficam com o resultado (aba 5), não na aba 4
-    assert {"Verificar norma", "Comparar normas…"} <= set(j.cm.paginas["5 Resultados"].botoes)
+    assert {"Verificar norma", "Comparar normas…"} <= set(j.cm.paginas["6 Resultados"].botoes)
     assert not {"Verificar norma", "Comparar normas…", "Figura de utilização"} & set(
-        j.cm.paginas["4 Análise e ajustes"].botoes)
+        j.cm.paginas["5 Análise e ajustes"].botoes)
     monkeypatch.setattr("interface.app.QMessageBox.information", lambda *a, **k: None)
     assert j.figura_utilizacao() is None                                       # sem verificação: avisa e não faz
     j.aisc = {f: {"razao": u, "metodo": "ASD", "norma": "AISC 360-16", "secao": "W250X32.7", "combo": "C1",

@@ -79,15 +79,31 @@ class AnaliseMixin:
         tr = Trabalho(func, *args, **kw)
         tr.moveToThread(th)
         th.started.connect(tr.executar)
-        tr.terminou.connect(ao_terminar)
-        tr.falhou.connect(lambda t: (R.registrar_texto(t, "análise", getattr(func, "__name__", "")), self.log(t),
-                                     QMessageBox.warning(self, "Erro", t.strip().splitlines()[-1])))
+        tr.nome, tr.ao_terminar = getattr(func, "__name__", ""), ao_terminar
+        tr.terminou.connect(self._trabalho_terminou)
+        # métodos da janela (não lambdas): o Qt os chama na linha da TELA — lambda rodava na linha do trabalho e a
+        # caixa "Erro" travava ("Não está respondendo", 16/dez)
+        tr.falhou.connect(self._trabalho_falhou)
         for s in (tr.terminou, tr.falhou):
             s.connect(th.quit)
-        th.finished.connect(lambda: (self._liberar(True), self._threads.remove((th, tr))))
+        th.finished.connect(self._trabalho_fim)
         self._threads.append((th, tr))
         self._liberar(False)
         th.start()
+
+    def _trabalho_terminou(self, r):
+        self.sender().ao_terminar(r)                 # ao_terminar pode ser lambda: chamado daqui, na linha da tela
+
+    def _trabalho_falhou(self, t: str):
+        tr = self.sender()
+        R.registrar_texto(t, "análise", getattr(tr, "nome", ""))
+        self.log(t)
+        QMessageBox.warning(self, "Erro", t.strip().splitlines()[-1])
+
+    def _trabalho_fim(self):
+        th = self.sender()
+        self._liberar(True)
+        self._threads[:] = [x for x in self._threads if x[0] is not th]
 
     def _liberar(self, sim: bool):
         self.ac_rodar.setEnabled(sim)
@@ -198,13 +214,13 @@ class AnaliseMixin:
         self.arvore.resultados(tit, grupos, self.cb_vista.currentText())
 
     def _ir_para_resultados(self):
-        """Depois de rodar: aba 5 Resultados à vista e a dica de onde trocar o resultado."""
-        if getattr(self, "cm", None) is not None and "5 Resultados" in self.cm.paginas:
-            self.cm.mostrar("5 Resultados")
+        """Depois de rodar: aba 6 Resultados à vista e a dica de onde trocar o resultado."""
+        if getattr(self, "cm", None) is not None and "6 Resultados" in self.cm.paginas:
+            self.cm.mostrar("6 Resultados")
         self._resultado_mudou()
         self._atualizar_painel_resultados()
         self.mostrar_aba("Resultados")
-        self.log("Resultados: troque entre Deslocamentos, Esforços (P, V, T, M) e Tensões na aba 5 Resultados "
+        self.log("Resultados: troque entre Deslocamentos, Esforços (P, V, T, M) e Tensões na aba 6 Resultados "
                  "(ou na pasta Resultados da árvore).")
 
     def abrir_filtro(self):

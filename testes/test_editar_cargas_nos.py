@@ -26,7 +26,8 @@ def test_dialogo_converte_unidades_e_multiplica(app):  # noqa: F811
     d.multiplicar(2.0)
     d.tab.item(1, 1).setText("0")
     d.tab.item(1, 6).setText("0")                                                    # zerou tudo: sai
-    assert d.valores() == [(2, (0.0, 0.0, -10000.0, 0.0, 0.0, 0.0))]
+    (v,) = d.valores()
+    assert v[0] == 2 and list(v[1]) == [0.0, 0.0, -10000.0, 0.0, 0.0, 0.0]
 
 
 def test_duplo_clique_e_botao_direito_editam_com_desfazer(j, tmp_path):  # noqa: F811
@@ -47,3 +48,18 @@ def test_duplo_clique_e_botao_direito_editam_com_desfazer(j, tmp_path):  # noqa:
     assert dict(j.proj.sap.padroes["CARGA"].nos)[b][2] == pytest.approx(-1000)
     j.desfazer()
     assert dict(j.proj.sap.padroes["CARGA"].nos)[b][2] == pytest.approx(-10000)
+
+
+def test_carga_editada_ainda_roda_a_analise(j, tmp_path):  # noqa: F811
+    """Erro de 16/dez: depois de editar as cargas nos nós, rodar dava "TypeError: can't multiply sequence by non-int
+    of type 'float'" (a carga era gravada como tupla e a montagem multiplica pelo fator da combinação)."""
+    import numpy as np
+    from nucleo.sap.mastan import montar_mastan
+    m, b, c = _modelo(j, tmp_path)
+    j.dialogo_cargas_hook = lambda dlg: (dlg.multiplicar(1.5), True)[1]
+    j._arvore_editar(("grupo_nodal", "CARGA"))
+    assert all(isinstance(F, np.ndarray) for _, F in m.padroes["CARGA"].nos)
+    m.combos["C1"] = {"casos": [("CARGA", 1.4)], "tipo": "Linear Add"} if not m.combos else m.combos[next(iter(m.combos))]
+    m.padroes["CARGA"].nos.append((b, (0.0, 0.0, -1.0, 0.0, 0.0, 0.0)))   # lista antiga num arquivo já salvo
+    mod, _ = montar_mastan(m, "CARGA")                                    # não quebra mais
+    assert mod is not None

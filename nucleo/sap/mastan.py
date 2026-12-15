@@ -128,7 +128,7 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
         p = padrao(m, caso)
         peso += fc * p.peso_proprio
         for j, F in p.nos:
-            nodais[j] = nodais.get(j, np.zeros(6)) + fc * F
+            nodais[j] = nodais.get(j, np.zeros(6)) + fc * np.asarray(F, float)   # carga salva como lista também
         for cb in p.barras:
             cargas_barra.setdefault(cb.barra, []).append((fc * cb.direcao, cb.trechos))
         for cp in getattr(p, "pontos", []):
