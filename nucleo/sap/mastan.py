@@ -145,6 +145,10 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
             wm = float(s.get("WMod", 1.0) or 1.0) * b.get("mod", {}).get("WMod", 1.0)
             q = mt["gama"] * s["Area"] * wm
             cargas_barra.setdefault(f, []).append((peso * GRAVIDADE, [(0.0, L, q, q)]))
+    if peso:                                         # tampas e cordões de solda: peso no nó (nucleo.acessorios)
+        from nucleo.acessorios import pesos as _pesos_acessorios
+        for j, w in _pesos_acessorios(m):
+            nodais[j] = nodais.get(j, np.zeros(6)) + np.r_[peso * w * GRAVIDADE, 0.0, 0.0, 0.0]
     perdida = np.zeros(3)
     for j, F in nodais.items():
         if j not in ligados:      # carga em nó inativo: o SAP2000 também não a aplica

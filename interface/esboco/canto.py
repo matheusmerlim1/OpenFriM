@@ -31,7 +31,7 @@ class CantoConfirmacao(QObject):
         t, mg, es = self.TAM, self.MARGEM, self.ESPACO
         cx_x = -mg - t / 2
         c = {"x": (cx_x, -mg - t / 2)}
-        if self.modo in ("esboco", "membro", "plano_pm", "chapa", "canto_perfil"):
+        if self.modo in ("esboco", "membro", "plano_pm", "chapa", "canto_perfil", "soldagem"):
             c["ok"] = (cx_x - t - es, -mg - t / 2)
         return c
 
@@ -55,6 +55,8 @@ class CantoConfirmacao(QObject):
             return {"ok": "OK — criar a chapa", "x": "Cancelar"}
         if self.modo == "canto_perfil":
             return {"ok": "OK — aplicar o canto", "x": "Cancelar"}
+        if self.modo == "soldagem":
+            return {"ok": "OK — aplicar", "x": "Cancelar"}
         return {"x": "Cancelar a escolha do plano"}
 
     def mostrar(self, modo):
@@ -157,6 +159,8 @@ class CantoConfirmacao(QObject):
             self.esb.aplicar_chapa()
         elif self.modo == "canto_perfil":
             self.esb.aplicar_canto()
+        elif self.modo == "soldagem":
+            self.esb.aplicar_solda() if self.esb.ferr_solda != "aparar" else self.esb.fechar_solda()
 
     def _x(self):
         if self.modo == "esboco":
@@ -169,5 +173,7 @@ class CantoConfirmacao(QObject):
             self.esb.fechar_chapa()
         elif self.modo == "canto_perfil":
             self.esb.fechar_canto()
+        elif self.modo == "soldagem":
+            self.esb.fechar_solda()
         elif self.modo == "plano":
             self.esb.cancelar_escolha()

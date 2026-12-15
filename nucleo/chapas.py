@@ -60,7 +60,11 @@ def regioes_da(m, c: dict, todas: bool = False) -> tuple[object, list[dict]]:
     if todas:
         return p, rs
     sel = padrao(rs) if c.get("regioes") is None else [k for k in c["regioes"] if k < len(rs)]
-    return p, [rs[k] for k in sel]
+    rs = [dict(rs[k]) for k in sel]
+    if c.get("cortes") or c.get("furos_assist") or c.get("chanfros"):     # Corte extrudado, Furo, Chanfro
+        from .chapa_recursos import aplicar
+        rs, _ = aplicar(m, c, p, rs)
+    return p, rs
 
 
 def faixa(c: dict) -> tuple[float, float]:

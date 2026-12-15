@@ -17,6 +17,7 @@ from nucleo.esboco_modelo.planos import (  # noqa: F401
     T_ESBOCOS,
     T_CHAPAS,
     T_CANTOS,
+    T_ACESSORIOS,
     T_LINHAS,
     T_PLANOS,
     T_PONTOS,
@@ -63,6 +64,11 @@ from nucleo.esboco_modelo.membros import (  # noqa: F401
     registrar_importadas,
     remover_linhas,
     tabelas_s2k)
+
+
+def _pts(txt) -> list:
+    """"x,y,z,d;..." → [[x, y, z, d], ...]."""
+    return [[float(v) for v in q.split(",")] for q in str(txt or "-").split(";") if q and q != "-"]
 
 
 def ler_s2k(T: dict) -> dict:
@@ -123,11 +129,16 @@ def ler_s2k(T: dict) -> dict:
             "direcao": str(r.get("Direcao", "cego")), "inverter": str(r.get("Inverter")) == "Sim",
             "material": str(r["Material"]), "tipo": str(r.get("Tipo", "casca")), "malha": float(r.get("Malha", 0) or 0),
             "ligacao": str(r.get("Ligacao", "soldada")),
+            "cortes": [x for x in str(r.get("Cortes", "-")).split(";") if x and x != "-"],
+            "furos_assist": _pts(r.get("Furos")), "chanfros": _pts(r.get("Chanfros")),
             "regioes": None if rg == "-" else [] if rg == "nenhuma" else [int(x) for x in rg.split(";")]})
     for r in T.get(T_CANTOS, []):
         e.setdefault("cantos", []).append({"no": int(float(r["No"])), "tratamento": str(r["Tratamento"]),
                                            "folga": float(r.get("Folga", 0) or 0), "ligacao": str(r["Ligacao"]),
                                            "ordem": [int(float(x)) for x in str(r["Ordem"]).split(";") if x]})
+    if T.get(T_ACESSORIOS):
+        from nucleo.acessorios import ler_s2k as _ler_acessorios
+        e["acessorios"] = _ler_acessorios(T[T_ACESSORIOS])
     if T.get(T_ESBOCOS):
         e["esbocos"] = [{"nome": str(r["Nome"]), "plano": str(r["Plano"])} for r in T[T_ESBOCOS]]
     else:

@@ -286,4 +286,7 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
     if m.esboco.get("chapas"):                         # furos e malha das chapas saem do esboço
         from nucleo.chapas import reconstruir
         reconstruir(m)
+    if m.esboco.get("acessorios"):                     # reforços: áreas de casca refeitas das barras
+        from nucleo.acessorios import reconstruir as _reforcos
+        _reforcos(m)
     return m

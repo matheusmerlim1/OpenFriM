@@ -1,0 +1,70 @@
+"""PropertyManager genérico das ferramentas de soldagem (Tampa, Reforço, Cordão de solda, Corte extrudado, Furo,
+Chanfro, Aparar/Estender): título com ✓/✗, ajuda, o que foi selecionado na vista e os campos da ferramenta."""
+from __future__ import annotations
+
+from PySide6.QtCore import Signal
+from PySide6.QtWidgets import QComboBox, QFormLayout, QGroupBox, QLabel, QVBoxLayout, QWidget
+
+from interface.esboco.paineis import _cabecalho, _spin
+
+
+class PainelFerramenta(QWidget):
+    ok = Signal()
+    cancelar = Signal()
+    mudou = Signal()
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        v = QVBoxLayout(self)
+        v.setContentsMargins(4, 4, 4, 4)
+        h, self.lb_titulo = _cabecalho("Ferramenta", self.ok, self.cancelar)
+        v.addLayout(h)
+        self.lb_ajuda = QLabel("")
+        self.lb_ajuda.setWordWrap(True)
+        self.lb_ajuda.setStyleSheet("color: #555;")
+        v.addWidget(self.lb_ajuda)
+        g = QGroupBox("Selecionado")
+        gv = QVBoxLayout(g)
+        self.lb_sel = QLabel("—")
+        self.lb_sel.setWordWrap(True)
+        gv.addWidget(self.lb_sel)
+        v.addWidget(g)
+        self.grupo = QGroupBox("Parâmetros")
+        self.form = QFormLayout(self.grupo)
+        v.addWidget(self.grupo)
+        v.addStretch(1)
+        self.campos: dict = {}
+
+    def carregar(self, titulo: str, ajuda: str, campos: list[tuple], sel: str = "—"):
+        """campos = [(chave, rótulo, "num", valor, (mín, máx, sufixo, casas)) | (chave, rótulo, "opcao", valor,
+        {dado: texto})]."""
+        self.lb_titulo.setText(titulo)
+        self.lb_ajuda.setText(ajuda)
+        self.lb_sel.setText(sel)
+        while self.form.rowCount():
+            self.form.removeRow(0)
+        self.campos = {}
+        for chave, rotulo, tipo, valor, extra in campos:
+            if tipo == "num":
+                mn, mx, suf, dec = extra
+                w = _spin(mn, mx, suf, dec, float(valor))
+                w.valueChanged.connect(lambda _: self.mudou.emit())
+            else:
+                w = QComboBox()
+                for dado, txt in extra.items():
+                    w.addItem(txt, dado)
+                w.setCurrentIndex(max(0, w.findData(valor)))
+                w.currentIndexChanged.connect(lambda _: self.mudou.emit())
+            self.form.addRow(rotulo, w)
+            self.campos[chave] = w
+        self.grupo.setVisible(bool(campos))
+
+    def definir_sel(self, txt: str):
+        self.lb_sel.setText(txt)
+
+    def valores(self) -> dict:
+        return {k: (w.value() if hasattr(w, "value") else w.currentData()) for k, w in self.campos.items()}
+
+    def definir(self, chave: str, valor):
+        w = self.campos[chave]
+        w.setValue(float(valor)) if hasattr(w, "setValue") else w.setCurrentIndex(max(0, w.findData(valor)))

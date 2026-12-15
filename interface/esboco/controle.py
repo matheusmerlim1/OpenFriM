@@ -27,13 +27,17 @@ from interface.esboco.barra_contexto import BarraContextoMixin
 from interface.esboco.esbocos_ui import EsbocosMixin
 from interface.esboco.face_ui import FaceChapaMixin
 from interface.esboco.acoes_canto import AcoesCantoMixin
+from interface.esboco.acoes_soldagem import AcoesSoldagemMixin
+from interface.esboco.desenho_soldagem import DesenhoSoldagemMixin
+from interface.esboco.painel_ferramenta import PainelFerramenta
 from interface.esboco.painel_canto import PainelCanto
 from interface.esboco.acoes_chapa import AcoesChapaMixin
 from interface.esboco.painel_chapa import PainelChapa
 
 
 class ControleEsboco(PlanoMixin, PlanoPMMixin, TelaMixin, CliquesMixin, RelacoesMixin, AcoesMembroMixin, DesenhoEsbocoMixin,
-                     PreviaMixin, BarraContextoMixin, EsbocosMixin, AcoesChapaMixin, FaceChapaMixin, AcoesCantoMixin, QObject):
+                     PreviaMixin, BarraContextoMixin, EsbocosMixin, AcoesChapaMixin, FaceChapaMixin, AcoesCantoMixin,
+                     AcoesSoldagemMixin, DesenhoSoldagemMixin, QObject):
     """Estado do esboço/membro estrutural ligado à janela principal (j)."""
 
     def __init__(self, j):
@@ -81,6 +85,11 @@ class ControleEsboco(PlanoMixin, PlanoPMMixin, TelaMixin, CliquesMixin, Relacoes
         self.pep.escolheu.connect(lambda n: self.escolher_plano(n))
         self.pe.ok.connect(lambda: self.sair(True))
         self.pe.cancelar.connect(lambda: self.sair(False))
+        self.pfs = PainelFerramenta()                               # PropertyManager das ferramentas de soldagem
+        self.area_pfs = rolagem(self.pfs)
+        self.pfs.ok.connect(lambda: self.aplicar_solda() if self.ferr_solda != "aparar" else self.fechar_solda())
+        self.pfs.cancelar.connect(self.fechar_solda)
+        self.pfs.mudou.connect(self._fs_mudou)
         self.pcn = PainelCanto()                                    # PropertyManager Tratamento de canto
         self.area_pcn = rolagem(self.pcn)
         self.pcn.ok.connect(self.aplicar_canto)

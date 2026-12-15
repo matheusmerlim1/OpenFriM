@@ -96,6 +96,11 @@ class MouseMixin:
                 return
             self.esb.clique(x, y)
             return
+        if self.proj and self.esb.ferr_solda:                    # ferramentas de soldagem: o clique escolhe
+            if self._tag_clique is not None and hasattr(obj, "GetCommand"):
+                obj.GetCommand(self._tag_clique).SetAbortFlag(1)
+            self.esb.clique_solda(*obj.GetEventPosition())
+            return
         if self.proj and self.esb.escolhendo_canto:              # Tratamento de canto: o clique escolhe o nó
             if self._tag_clique is not None and hasattr(obj, "GetCommand"):
                 obj.GetCommand(self._tag_clique).SetAbortFlag(1)
@@ -123,7 +128,7 @@ class MouseMixin:
         from PySide6.QtCore import QEvent
         if ev.type() == QEvent.KeyPress and getattr(self, "esb", None) is not None and \
                 (self.esb.ativo or self.esb.membro or self.pm_ativo or self.esb.escolhendo or self.esb.chapa_pm or
-                 self.esb.canto_pm or self.esb.escolhendo_canto) and \
+                 self.esb.canto_pm or self.esb.escolhendo_canto or self.esb.ferr_solda) and \
                 ev.key() in (Qt.Key_Escape, Qt.Key_Delete, Qt.Key_Return, Qt.Key_Enter):
             self.keyPressEvent(ev)                      # a vista 3D (VTK) engolia essas teclas
             return True
@@ -183,6 +188,10 @@ class MouseMixin:
             self.log("Sequência de barras terminada (clique para começar outra; D sai do modo).")
 
     def keyPressEvent(self, ev):
+        if self.esb.ferr_solda and ev.key() in (Qt.Key_Escape, Qt.Key_Return, Qt.Key_Enter):
+            esc = ev.key() == Qt.Key_Escape or self.esb.ferr_solda == "aparar"
+            self.esb.fechar_solda() if esc else self.esb.aplicar_solda()
+            return
         if (self.esb.canto_pm or self.esb.escolhendo_canto) and ev.key() in (Qt.Key_Escape, Qt.Key_Return,
                                                                                Qt.Key_Enter):
             self.esb.fechar_canto() if ev.key() == Qt.Key_Escape or not self.esb.canto_pm else self.esb.aplicar_canto()

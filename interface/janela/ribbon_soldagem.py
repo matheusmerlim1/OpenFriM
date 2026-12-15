@@ -11,3 +11,16 @@ def botoes(j, p, c):
                    "Encontro de perfis (Tratamento de canto do SOLIDWORKS): clique no nó — meia-esquadria, topo 1/2, "
                    "folga e ligação rígida ou rotulada na análise")
     p.grande(j.ac_canto)
+    for chave, ic, txt, dica in (
+            ("aparar", "aparar", "Aparar/Estender", "Leva a ponta do membro até outro (encurta ou alonga) e liga os dois"),
+            ("tampa", "retangulo", "Tampa de extremidade", "Chapa que fecha a ponta do perfil (End cap)"),
+            ("reforco", "area", "Reforço", "Chapa triangular no canto entre duas barras (Gusset) — casca na análise"),
+            ("solda", "membro", "Cordão de solda", "Filete em volta da ponta da barra no encontro (Weld bead)"),
+            ("corte", "apagar", "Corte extrudado", "Contornos de outro esboço atravessam a chapa (recorte, rasgo)"),
+            ("furo", "circulo", "Furo", "Furo de passagem para parafuso na chapa (ISO 273), um por clique"),
+            ("chanfro", "linha", "Chanfro", "Chanfro nos cantos da chapa")):
+        setattr(j, f"ac_{chave}", c(ic, txt, lambda k=chave: j.esb.iniciar_solda(k), dica))
+        p.grande(getattr(j, f"ac_{chave}"))
+    j.ac_lista_soldas = c("relatorio", "Lista de soldas", lambda: j.esb.mostrar_lista_soldas(),
+                          "Cordões de solda do modelo: perna, garganta, comprimento e massa (Weld table)")
+    p.grande(j.ac_lista_soldas)

@@ -226,7 +226,9 @@ def _areas_nativas(m: ModeloSAP, T: dict, rj, fF: float = 1.0, fL: float = 1.0) 
             m.malha_area = float(r["Secao"]) * fL
         else:
             secao[str(r["Area"])] = str(r["Secao"])
-            if str(r.get("Chapa", "-")) != "-":                  # área de uma chapa (nucleo.chapas)
+            if str(r.get("Chapa", "-")).startswith("reforco:"):   # área de um reforço (nucleo.acessorios)
+                extra[str(r["Area"])] = {"reforco": str(r["Chapa"])[8:]}
+            elif str(r.get("Chapa", "-")) != "-":                # área de uma chapa (nucleo.chapas)
                 extra[str(r["Area"])] = {"chapa": str(r["Chapa"]), "malha": float(r.get("Malha", 0) or 0) * fL}
     ra = {}
     for r in T.get("CONNECTIVITY - AREA", []):

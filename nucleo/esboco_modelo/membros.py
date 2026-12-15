@@ -1,7 +1,7 @@
 """Membro estrutural: linhas ↔ barras, alinhar, importar, mover e remover linhas; tabelas .$2k."""
 from __future__ import annotations
 import numpy as np
-from nucleo.esboco_modelo.planos import T_ARCOS, T_CANTOS, T_CHAPAS, T_COTAS, T_ESBOCOS, T_LINHAS, T_PLANOS, T_PONTOS, T_RELACOES
+from nucleo.esboco_modelo.planos import T_ACESSORIOS, T_ARCOS, T_CANTOS, T_CHAPAS, T_COTAS, T_ESBOCOS, T_LINHAS, T_PLANOS, T_PONTOS, T_RELACOES
 from nucleo.esboco_modelo.linhas import adicionar_linha, esboco_do_modelo, nova_linha
 
 
@@ -234,6 +234,16 @@ def _vec(txt) -> list:
     return [float(x) for x in str(txt).split(",")] if str(txt) not in ("", "-") else []
 
 
+def _acessorios(e) -> list[dict]:
+    from nucleo.acessorios import linhas_s2k
+    return linhas_s2k(e)
+
+
+def _pts(lst) -> str:
+    """[[x, y, z, d], ...] → "x,y,z,d;..." (furos e chanfros da chapa)."""
+    return ";".join(",".join(f"{float(v):.6g}" for v in q) for q in lst or []) or "-"
+
+
 def tabelas_s2k(m) -> list[tuple[str, list[dict]]]:
     e = esboco_do_modelo(m)
     pl = [dict(Nome=p.nome, Ox=p.origem[0], Oy=p.origem[1], Oz=p.origem[2], Ux=p.u[0], Uy=p.u[1], Uz=p.u[2],
@@ -262,8 +272,11 @@ def tabelas_s2k(m) -> list[tuple[str, list[dict]]]:
                                               Direcao=c["direcao"], Inverter="Sim" if c.get("inverter") else "Nao",
                                               Material=c["material"], Tipo=c["tipo"], Malha=c.get("malha", 0.0),
                                               Ligacao=c.get("ligacao", "soldada"),
+                                              Cortes=";".join(c.get("cortes") or []) or "-",
+                                              Furos=_pts(c.get("furos_assist")), Chanfros=_pts(c.get("chanfros")),
                                               Regioes="-" if c.get("regioes") is None else
                                               ";".join(str(k) for k in c["regioes"]) or "nenhuma")
                                          for c in e.get("chapas", [])]),
             (T_CANTOS, [dict(No=c["no"], Tratamento=c["tratamento"], Folga=c["folga"], Ligacao=c["ligacao"],
-                             Ordem=";".join(str(f) for f in c["ordem"])) for c in e.get("cantos", [])])]
+                             Ordem=";".join(str(f) for f in c["ordem"])) for c in e.get("cantos", [])]),
+            (T_ACESSORIOS, _acessorios(e))]
