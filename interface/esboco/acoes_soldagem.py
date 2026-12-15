@@ -232,6 +232,10 @@ class AcoesSoldagemMixin:
 
     def fechar_solda(self):
         if self.ferr_solda is not None:
+            ref = set(self._fs.get("linhas_ref", []))         # base copiada das barras e cancelada: sai do esboço
+            if ref:
+                e = S.esboco_do_modelo(self.m)
+                e["linhas"][:] = [ln for ln in e["linhas"] if ln["id"] not in ref]
             self._fechar_pm_solda()
             self.j.desenhar()
 

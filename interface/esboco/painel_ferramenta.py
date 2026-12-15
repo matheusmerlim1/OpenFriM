@@ -5,7 +5,7 @@ from __future__ import annotations
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QComboBox, QFormLayout, QGroupBox, QLabel, QLineEdit, QVBoxLayout, QWidget
 
-from interface.esboco.paineis import _cabecalho, _spin
+from interface.esboco.paineis import _cabecalho, _spin, estreitar
 
 
 class PainelFerramenta(QWidget):
@@ -31,6 +31,7 @@ class PainelFerramenta(QWidget):
         v.addWidget(g)
         self.grupo = QGroupBox("Parâmetros")
         self.form = QFormLayout(self.grupo)
+        self.form.setRowWrapPolicy(QFormLayout.WrapLongRows)
         v.addWidget(self.grupo)
         v.addStretch(1)
         self.campos: dict = {}
@@ -67,7 +68,11 @@ class PainelFerramenta(QWidget):
                     w.addItem(txt, dado)
                 w.setCurrentIndex(max(0, w.findData(valor)))
                 w.currentIndexChanged.connect(lambda _: self.mudou.emit())
-            self.form.addRow(rotulo, w)
+            if isinstance(w, QComboBox):                       # lista não alarga o painel (texto cortado, 15/dez)
+                estreitar(w)
+            lb = QLabel(rotulo)
+            lb.setWordWrap(True)
+            self.form.addRow(lb, w)
             self.campos[chave] = w
         self.grupo.setVisible(bool(campos))
 

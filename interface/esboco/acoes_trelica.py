@@ -120,11 +120,18 @@ class AcoesTrelicaMixin:
         j, modo = self.j, self.ferr_solda
         if modo in MODOS_TUBOS:
             return self.clique_tubo(x, y)
+        fs = self._fs
+        if fs.get("editar") and modo in TIPOS:                 # editando: clique num tubo marca, Delete tira (15/dez)
+            f = j.entidade_na_tela(x, y, "barras")
+            t = T3.da_barra(self.m, f) if f is not None else None
+            if t is not None and t["nome"] == fs["editar"]:
+                return self._marcar_tubo(f)
         k = self.linha_na_tela(x, y)
         ls = self.linhas
-        fs = self._fs
         if k is None:
             f = j.entidade_na_tela(x, y, "barras")
+            if modo in ("torre", "andaime") and f is not None and not fs.get("editar") and self._base_de_barras(f):
+                return True
             feita = T3.da_barra(self.m, f) if f is not None and modo != "cabo" else None
             if feita is not None:                                  # um tubo da feature: abre ela inteira
                 return self._editar_feature(feita)
@@ -180,12 +187,63 @@ class AcoesTrelicaMixin:
             v["tubos"] = int(v["tubos"])
         return v
 
+    def _base_de_barras(self, f: int) -> bool:
+        """Torre/Andaime: clique num tubo horizontal (ex.: topo de um andaime) — o contorno externo daquele nível vira
+        linhas de esboço e a peça nova sobe dele, sem apoio nos pés (fica sobre a de baixo)."""
+        cantos = A.contorno_barras(self.m, f)
+        if cantos is None:
+            return False
+        e = S.esboco_do_modelo(self.m)
+        n = len(cantos)
+        ids = [S.nova_linha(e, cantos[i], cantos[(i + 1) % n])["id"] for i in range(n)]
+        self._fs = {"linhas": ids[:1], "linhas_ref": ids}
+        self.pfs.definir("apoio", "nenhum")
+        if "base" in self.pfs.campos:
+            self.pfs.definir("base", False)                    # o pé já existe: é o topo da peça de baixo
+        self._fs_pts = self._pts_trelica()
+        self.pfs.definir_sel(f"Base: contorno das barras na cota {cantos[0][2]:g} mm ({n} lados)")
+        self.j.log(f"{CONF_TRELICA[self.ferr_solda][0]}: base no contorno das barras na cota {cantos[0][2]:g} mm — "
+                   "pés sem apoio (ficam sobre a estrutura de baixo).")
+        self.j.desenhar()
+        return True
+
+    def _marcar_tubo(self, f: int) -> bool:
+        """Editando a feature: o clique marca/desmarca o tubo inteiro (laranja); Delete tira os marcados."""
+        sel = self._fs.setdefault("tubos_sel", [])
+        mesmo = self._mesmo_tubo(f)
+        if f in sel:
+            sel[:] = [b for b in sel if b not in mesmo]
+        else:
+            sel += [b for b in mesmo if b not in sel]
+        self._fs_pts = self._pts_trelica()
+        self.pfs.definir_sel(f"Editando {self._fs['editar']}" +
+                             (f" — {len(sel)} barra(s) marcada(s): Delete tira" if sel else ""))
+        self.j.desenhar()
+        return True
+
+    def apagar_tubos_marcados(self) -> bool:
+        """Delete com a feature aberta: tira os tubos marcados (fica de fora ao refazer; Ctrl+Z desfaz)."""
+        fs, m, j = self._fs, self.m, self.j
+        sel = [b for b in fs.get("tubos_sel", []) if b in m.barras]
+        if not fs.get("editar") or not sel:
+            j.log("Delete: clique antes nos tubos que quer tirar (ficam laranja).")
+            return False
+        j.marco()
+        n = T3.remover_tubos(m, sel)
+        fs["tubos_sel"] = []
+        self._fs_pts = self._pts_trelica()
+        self.pfs.definir_sel(f"Editando {fs['editar']}")
+        j.log(f"{fs['editar']}: {n} tubo(s) tirado(s) (Ctrl+Z desfaz).")
+        j.editor.recarregar()
+        j._modelo_mudou()
+        return True
+
     def _pts_trelica(self) -> list:
         ls = {ln["id"]: ln for ln in self.linhas}
         pts = [(ls[i]["a"] + ls[i]["b"]) / 2 for i in self._fs.get("linhas", []) if i in ls]
         m = self.m
         return pts + [(m.juntas[m.barras[f]["i"]] + m.juntas[m.barras[f]["j"]]) / 2
-                      for f in self._fs.get("barras", []) if f in m.barras]
+                      for f in self._fs.get("barras", []) + self._fs.get("tubos_sel", []) if f in m.barras]
 
     def segmentos_previa(self) -> list:
         """Treliça/torre como vai ficar, com os valores atuais do PropertyManager (para a prévia na vista)."""

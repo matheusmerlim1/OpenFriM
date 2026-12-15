@@ -161,6 +161,16 @@ def _icone_perfil(nome, p, pen, ponto, azul, cinza, laranja) -> bool:
         for y0, y1 in ((4, 16), (16, 28)):
             p.drawLine(QPointF(6, y0), QPointF(26, y1))
             p.drawLine(QPointF(26, y0), QPointF(6, y1))
+    elif nome == "abracadeira":                               # dois tubos cruzados presos pela abraçadeira
+        _tubo(p, pen, cinza, 16, 2, 16, 30, 4.0)
+        _tubo(p, pen, cinza, 2, 18, 30, 18, 4.0)
+        p.setBrush(QColor("#ffcc80"))
+        pen(laranja, 1.8)
+        p.drawRect(QRectF(10, 12, 12, 12))
+        p.setBrush(Qt.NoBrush)
+        pen(azul, 1.6)
+        p.drawLine(QPointF(22, 15), QPointF(27, 10))
+        p.drawLine(QPointF(25, 9), QPointF(29, 13))
     elif nome == "tubo":                                      # feixe de 3 tubos (seção) com a seta de ajuste
         p.setBrush(QColor("#cfd8dc"))
         pen(cinza, 1.6)

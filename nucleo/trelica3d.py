@@ -169,6 +169,9 @@ def gerar(m, t: dict) -> list[int]:
             m.barras[f]["t"] = t["t"]
     if t["tipo"] in ("torre", "andaime") and t.get("apoio", "nenhum") != "nenhum":
         rest = APOIOS["Engaste" if t["apoio"] == "engaste" else "Rótula (fixo)"]
+        if t["tipo"] == "andaime" and t["apoio"] != "engaste":
+            rest = (True, True, True, False, False, True)    # pé rotulado sem girar no eixo do montante: com todas
+            # as abraçadeiras rotuladas, o montante interno girava solto (matriz singular, andaime 3 × 3 m, 15/dez)
         for j, c in m.juntas.items():
             if any(np.linalg.norm(c - p) <= 1.0 for p in pes):
                 definir_apoio(m, j, rest)

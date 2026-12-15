@@ -123,4 +123,7 @@ class FadigaIcamentoMixin:
             out.append(F.tabela(self.fadiga_res, self.proj.sap.nome_barra))
         if getattr(self, "icamento_res", None):
             out.append(I.tabela(self.icamento_res, self.proj.sap))
+        if getattr(self, "abrac_res", None):
+            from nucleo import abracadeiras as AB
+            out.append(AB.tabela(self.abrac_res, self.proj.sap.nome_junta))
         return out

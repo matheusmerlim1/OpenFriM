@@ -188,6 +188,9 @@ class MouseMixin:
             self.log("Sequência de barras terminada (clique para começar outra; D sai do modo).")
 
     def keyPressEvent(self, ev):
+        if self.esb.ferr_solda and ev.key() == Qt.Key_Delete:      # andaime/treliça aberto: tira os tubos marcados
+            self.esb.apagar_tubos_marcados()
+            return
         if self.esb.ferr_solda and ev.key() in (Qt.Key_Escape, Qt.Key_Return, Qt.Key_Enter):
             esc = ev.key() == Qt.Key_Escape or self.esb.ferr_solda == "aparar"
             self.esb.fechar_solda() if esc else self.esb.aplicar_solda()

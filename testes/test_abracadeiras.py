@@ -1,0 +1,128 @@
+"""Abraçadeiras do andaime pela EN 12811-1:2003 (pedido de 15/dez): Tabela C.1, equilíbrio das forças que as barras
+fazem nos nós, conta à mão no contraventamento (vento só nas diagonais) e o botão Abraçadeiras da aba Resultados."""
+import math
+
+import numpy as np
+import pytest
+
+from nucleo import abracadeiras as AB
+from nucleo import esboco as S
+from nucleo import modelador as M
+from nucleo import trelica3d as T3
+from nucleo.projeto import Projeto
+from testes.test_simulacoes import app, j  # noqa: F401
+
+H = 3000.0                                       # N, vento no topo esquerdo
+
+
+def _contrav(tmp_path, vento=True):
+    """Dois pilares de 6 m, 3 m entre eles, painéis de 2 m, X; pés engastados; vento H no topo esquerdo (WIND)."""
+    m = M.novo_modelo()
+    e = S.esboco_do_modelo(m)
+    S.nova_linha(e, (0, 0, 0), (0, 0, 6000))
+    S.nova_linha(e, (3000, 0, 0), (3000, 0, 6000))
+    T3.nova(m, "contrav", [ln["id"] for ln in e["linhas"]], painel=2000.0, diagonais="x", linhas_tubo=True)
+    for n, c in m.juntas.items():
+        if abs(c[2]) < 1:
+            M.definir_apoio(m, n, M.APOIOS["Engaste"])
+    m.padroes["DEAD"].peso_proprio = 0.0
+    m.padroes["VENTO"] = M.Padrao("VENTO", 0.0)
+    topo = next(n for n, c in m.juntas.items() if c[0] == 0 and c[2] == 6000)
+    if vento:
+        M.carga_nodal(m, "VENTO", topo, (H, 0, 0, 0, 0, 0))
+    M.definir_combinacao(m, "W", [("VENTO", 1.0)])
+    return Projeto(tmp_path / "c.$2k", tmp_path / "t", m), topo
+
+
+def test_tabela_c1_e_resistencias_de_calculo():
+    assert AB.TABELA_C1["RA"]["B"] == {"Fs": 15.0, "MB": 0.8, "Fp": 30.0, "MT": 0.13}
+    assert AB.TABELA_C1["SW"]["A"]["Fs"] == 10.0 and AB.TABELA_C1["SF"]["B"]["MB"] == 2.4
+    assert AB.resistencias("RA", "B")["Fs"] == pytest.approx(15.0 / 1.1)
+    assert AB.resistencias("SW", "BB")["Fs"] == 15.0 / 1.1                  # giratória BB → usa a B
+    r = AB.avaliar("RA", {"Fs1": 4.0, "Fs2": 2.0, "Fp": 3.0, "MB": 0.1, "MT": 0.0, "tubos": 1})
+    esperado = 1.5 * 6.0 / (2 * 15 / 1.1) + 1.5 * 3 / (30 / 1.1) + 1.5 * 0.1 / (2.4 * 0.8 / 1.1)   # expressão (10)
+    assert r["razoes"]["(10)"] == pytest.approx(esperado)
+    a = AB.avaliar("RA", {"Fs1": 1.0, "Fs2": 0.0, "Fp": 0.0, "MB": 0.2, "MT": 0.0, "tubos": 1}, classe="A")
+    assert "sem momento" in a["aviso"]                                      # classe A não tem MB na Tabela C.1
+
+
+def test_forcas_das_barras_equilibram_cada_no(tmp_path):
+    p, topo = _contrav(tmp_path)
+    m = p.sap
+    pontas = AB._pontas(p.esforcos(p.rodar("W", "1a", "interno")))
+    soma = {n: np.zeros(3) for n in m.juntas}
+    for f, b in m.barras.items():
+        for q in ("i", "j"):
+            soma[b[q]] += AB.no_da_barra(m, f, q, pontas[f][0 if q == "i" else 1])[0]
+    for n, s in soma.items():
+        if n not in m.restricoes:
+            assert np.allclose(s, (-H / 1e3, 0, 0) if n == topo else 0.0, atol=1e-6)   # barras + carga = 0
+
+
+def test_contraventamento_diagonal_conta_a_mao(tmp_path):
+    """Vento H: cada painel tem cortante H dividida pelas 2 diagonais do X → N = (H/2)·L/b = 1,5 · 3,606/3 = 1,80 kN;
+    a giratória da diagonal escorrega com N: razão = γF·N / (Fs,k/γM) = 1,5·1,80 / (15/1,1)."""
+    p, _ = _contrav(tmp_path)
+    lst = AB.abracadeiras(p.sap)
+    assert {t: sum(a["tipo"] == t for a in lst) for t in AB.TIPOS} == {"RA": 8, "SW": 12}
+    res = AB.verificar(p, ["W"])
+    N = 1.5 * math.hypot(3000, 2000) / 3000
+    pes = [x for x in res["abracadeiras"] if x["tipo"] == "SW" and p.sap.juntas[x["no"]][2] == 0]   # painel de baixo
+    assert len(pes) == 2
+    for sw in pes:
+        assert sw["Ed"]["Fs2"] == pytest.approx(1.5 * N, rel=0.03)
+        assert sw["razao"] == pytest.approx(1.5 * N / (15 / 1.1), rel=0.03)
+    assert "Abraçadeiras (EN 12811-1:2003, classe B" in AB.resumo(res)
+    nome, cols, lin = AB.tabela(res)
+    assert nome.startswith("Couplers") and len(lin) == 20 and lin[0][11] == max(x[11] for x in lin)
+    with pytest.raises(ValueError, match="nenhuma abraçadeira"):
+        AB.verificar(Projeto(tmp_path / "v.$2k", tmp_path / "t2", M.novo_modelo()), ["W"])
+
+
+def test_tubos_soltos_importados_viram_abracadeiras(tmp_path):
+    """Tubos (seção Pipe) fora de feature — como os importados do SOLIDWORKS: pilar partido em 2 barras colineares é
+    UM tubo; viga e diagonal ligadas a ele por abraçadeiras ortogonal e giratória; a diagonal leva o vento."""
+    m = M.novo_modelo()
+    m.secoes["T48"] = M.secao_parametrica("T48", "Pipe", "A36", 48.3, tw=3.2)
+    n = [M.adicionar_no(m, *c) for c in [(0, 0, 0), (0, 0, 1500), (0, 0, 3000), (2000, 0, 0), (2000, 0, 3000)]]
+    for a, b in [(0, 1), (1, 2), (3, 4), (2, 4), (3, 1)]:
+        M.adicionar_barra(m, n[a], n[b], "T48")
+    for k in (0, 3):
+        M.definir_apoio(m, n[k], M.APOIOS["Engaste"])
+    m.padroes["DEAD"].peso_proprio = 0.0
+    m.padroes["VENTO"] = M.Padrao("VENTO", 0.0)
+    M.carga_nodal(m, "VENTO", n[1], (-H, 0, 0, 0, 0, 0))
+    M.definir_combinacao(m, "W", [("VENTO", 1.0)])
+    soltos = AB._tubos_soltos(m, set())
+    assert sorted(p_ for (_, _, p_), _ in soltos) == ["diagonal", "montante", "montante", "travessa"]
+    abs_ = AB.abracadeiras(m)
+    meio = [x for x in abs_ if x["no"] == n[1]]
+    assert len(meio) == 1 and meio[0]["tipo"] == "SW" and meio[0]["feature"] == "tubos"   # pilar passa: não emenda
+    res = AB.verificar(Projeto(tmp_path / "s.$2k", tmp_path / "t", m), ["W"])
+    assert {x["tipo"] for x in res["abracadeiras"]} == {"RA", "SW"}
+    assert max(x["razao"] for x in res["abracadeiras"]) > 0
+
+
+def test_botao_abracadeiras_na_janela(j, tmp_path):
+    p, _ = _contrav(tmp_path)
+    p.salvar(tmp_path / "c.$2k")
+    j.abrir(str(tmp_path / "c.$2k"))
+    j._em_segundo_plano = lambda func, fim, *a, **k: fim(func(*a, **k))
+
+    def escolher(d):
+        d.marcar(["W"])
+        d.cb_classe.setCurrentIndex(d.cb_classe.findData("A"))
+        return True
+    prm = j.abracadeiras(escolher)
+    assert prm["combos"] == ["W"] and prm["classe"] == "A" and prm["gama_f"] == 1.5
+    assert j.abrac_res["classe"] == "A" and len(j.abrac_res["abracadeiras"]) == 20
+    assert any(t[0].startswith("Couplers") for t in j.tabelas_fadiga_icamento())
+    j._dlg_tabelas.close()
+    j.cb_combo.setCurrentText("W")
+    j.cb_vista.setCurrentText("Esforço P")
+    j.desenhar()
+    assert any(k.startswith("abrac_") for k in j.vista.actors)              # bolinhas coloridas nos cruzamentos
+    assert "abrac_maior" in j.vista.actors and "abrac_maior_rot-labels" in j.vista.actors   # a mais carregada
+    pior, forca = AB.mais_carregada(j.abrac_res)
+    assert pior["razao"] == max(x["razao"] for x in j.abrac_res["abracadeiras"])
+    assert AB.texto_abracadeira(pior).startswith(f"nó {pior['no']} — ")

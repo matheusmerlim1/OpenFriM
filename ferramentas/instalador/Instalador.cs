@@ -469,7 +469,49 @@ class Instalacao
             k.SetValue("NoModify", 1);
             k.SetValue("NoRepair", 1);
         }
+#if !TESTE
+        Associar(true);
+#endif
     }
+
+    // .$2k / .s2k abrem com dois cliques no OpenFriM (= interface/associacao.py, que o programa refaz a cada início);
+    // a extensão só passa a abrir no OpenFriM se não tiver outro programa
+    const string ProgId = "OpenFriM.Modelo";
+    static void Associar(bool ligar)
+    {
+        foreach (var ext in new[] { ".$2k", ".s2k" })
+        {
+            if (ligar)
+            {
+                using (var k = Registry.CurrentUser.CreateSubKey(@"Software\Classes\" + ext + @"\OpenWithProgids"))
+                    k.SetValue(ProgId, new byte[0], RegistryValueKind.None);
+                using (var k = Registry.CurrentUser.CreateSubKey(@"Software\Classes\" + ext))
+                {
+                    var atual = k.GetValue("") as string;
+                    if (string.IsNullOrEmpty(atual) || atual == ProgId) k.SetValue("", ProgId);
+                }
+            }
+            else
+            {
+                using (var k = Registry.CurrentUser.OpenSubKey(@"Software\Classes\" + ext + @"\OpenWithProgids", true))
+                    if (k != null) k.DeleteValue(ProgId, false);
+                using (var k = Registry.CurrentUser.OpenSubKey(@"Software\Classes\" + ext, true))
+                    if (k != null && (k.GetValue("") as string) == ProgId) k.DeleteValue("", false);
+            }
+        }
+        if (ligar)
+        {
+            using (var k = Registry.CurrentUser.CreateSubKey(@"Software\Classes\" + ProgId)) k.SetValue("", "Modelo estrutural (OpenFriM)");
+            using (var k = Registry.CurrentUser.CreateSubKey(@"Software\Classes\" + ProgId + @"\DefaultIcon")) k.SetValue("", "\"" + Cfg.Exe + "\",0");
+            using (var k = Registry.CurrentUser.CreateSubKey(@"Software\Classes\" + ProgId + @"\shell\open\command"))
+                k.SetValue("", "\"" + Cfg.Exe + "\" \"%1\"");
+        }
+        else Registry.CurrentUser.DeleteSubKeyTree(@"Software\Classes\" + ProgId, false);
+        SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero);      // o Explorer passa a usar a associação nova
+    }
+
+    [DllImport("shell32.dll")]
+    static extern void SHChangeNotify(int evento, int flags, IntPtr a, IntPtr b);
 
     // o programa, os atalhos, o registro do Windows e esta cópia do instalador. Modelos, configurações e arquivos do
     // usuário na pasta ficam; o OpenSees só sai se pedirem (outros programas podem usar)
@@ -485,6 +527,9 @@ class Instalacao
         if (pasta != null) Remover(pasta);
         foreach (var a in new[] { Cfg.AtalhoMenu, Cfg.AtalhoMesa, Cfg.AtalhoTirar, Cfg.Anotacao }) if (File.Exists(a)) File.Delete(a);
         Registry.CurrentUser.DeleteSubKeyTree(Cfg.Chave, false);
+#if !TESTE
+        Associar(false);
+#endif
         ApagarCopia();
     }
 

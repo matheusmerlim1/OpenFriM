@@ -199,3 +199,41 @@ def pes(segs) -> list[np.ndarray]:
     ini = [np.asarray(a) for a, _, p in segs if p == "montante"]
     fim = [np.asarray(b) for _, b, p in segs if p == "montante"]
     return [a for a in ini if not any(np.linalg.norm(a - b) <= 1.0 for b in fim)]
+
+
+def contorno_barras(m, f: int, tol: float = 1.0) -> list[np.ndarray] | None:
+    """Contorno externo (cantos em anti-horário na planta) das barras HORIZONTAIS ligadas à barra f no mesmo nível:
+    o topo de um andaime ou torre vira a base de outro (pedido de 15/dez). None se a barra não é horizontal ou o
+    conjunto não forma área."""
+    b = m.barras[f]
+    z = float(m.juntas[b["i"]][2])
+    if abs(float(m.juntas[b["j"]][2]) - z) > tol:
+        return None
+    viz: dict = {}
+    for g, x in m.barras.items():
+        if abs(m.juntas[x["i"]][2] - z) <= tol and abs(m.juntas[x["j"]][2] - z) <= tol:
+            viz.setdefault(x["i"], set()).add(x["j"])
+            viz.setdefault(x["j"], set()).add(x["i"])
+    vistos, fila = {b["i"]}, [b["i"]]
+    while fila:
+        for n in viz.get(fila.pop(), ()):
+            if n not in vistos:
+                vistos.add(n)
+                fila.append(n)
+    pts = sorted({(round(float(m.juntas[n][0]), 3), round(float(m.juntas[n][1]), 3)) for n in vistos})
+    if len(pts) < 3:
+        return None
+
+    def giro(o, a, c):
+        return (a[0] - o[0]) * (c[1] - o[1]) - (a[1] - o[1]) * (c[0] - o[0])
+    baixo, cima = [], []                                 # casco convexo (cadeia monótona), sem pontos alinhados
+    for p in pts:
+        while len(baixo) >= 2 and giro(baixo[-2], baixo[-1], p) <= tol:
+            baixo.pop()
+        baixo.append(p)
+    for p in reversed(pts):
+        while len(cima) >= 2 and giro(cima[-2], cima[-1], p) <= tol:
+            cima.pop()
+        cima.append(p)
+    casco = baixo[:-1] + cima[:-1]
+    return [np.array([x, y, z]) for x, y in casco] if len(casco) >= 3 else None

@@ -12,7 +12,6 @@ from interface.janela.constantes import TENSAO_VISTA, VISTAS
 
 class RibbonMixin:
     """CommandManager (abas de comandos como no SOLIDWORKS) e painéis laterais. (parte de Janela)."""
-
     def _command_manager(self):
         """CommandManager do SOLIDWORKS: abas embaixo, na ordem do trabalho; em cada aba, da esquerda p/ a direita."""
         from interface.command_manager import CommandManager
@@ -138,7 +137,9 @@ class RibbonMixin:
                               "Relatório da análise: Word, SMath Studio e PowerPoint com imagens")
         p.grande(self.ac_relatorio, [c("relatorio", f, lambda k=k: self.relatorio([k]), f"Só o {f}")
                                      for k, f in (("word", "Word (.docx)…"), ("smath", "SMath Studio (.sm)…"),
-                                                  ("pptx", "PowerPoint com imagens (.pptx)…"))])
+                                                  ("pptx", "PowerPoint com imagens (.pptx)…"))]
+                 + [c("relatorio", "Memória do andaime (SMath)…", lambda: self.memoria_andaime(), "Pior caso de cada tubo "
+                      "e abraçadeira, como a memória de andaime; no fim, as análises do programa")])
         p.separador()
         p.coluna([c("norma", "Norma e parâmetros", lambda: self.mostrar_aba("Norma"),
                     "Norma, método, parâmetros (presets) e geração de combinações"),
@@ -190,7 +191,8 @@ class RibbonMixin:
                           "PNG para a memória de cálculo")
         p.grande(self.ac_fig_u)
         p.coluna([c("fadiga", "Fadiga…", self.fadiga, "Fadiga pela AISC 360 Apêndice 3: espectro de combinações e ciclos"),
-                  c("icamento", "Içamento…", self.icamento, "Modelo pendurado no gancho (API RP 2A / DNV-ST-N001) e verificação")])
+                  c("icamento", "Içamento…", self.icamento, "Modelo pendurado no gancho (API RP 2A / DNV-ST-N001) e verificação"),
+                  c("abracadeira", "Abraçadeiras…", self.abracadeiras, "Abraçadeiras do andaime pela EN 12811-1 (Tabela C.1)")])
         p.separador()
         p.coluna([c("filtro", "Filtro do resultado…", self.abrir_filtro,
                     "Colorir só acima/abaixo de um valor ou numa região (o resto fica cinza), como no SOLIDWORKS"),

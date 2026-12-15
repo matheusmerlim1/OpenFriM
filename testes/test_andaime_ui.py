@@ -257,3 +257,70 @@ def test_feature_na_arvore_editar_e_excluir(j, monkeypatch):
     assert not [it for it in j.arvore._todos() if (it.data(0, 0x0100) or ("",))[0] == "trelica"]
     j.desfazer()
     assert len(S.esboco_do_modelo(j.proj.sap)["trelicas"]) == 1
+
+
+def test_editando_andaime_clique_no_tubo_e_delete_tira(j, monkeypatch):
+    """Pedido de 15/dez: com o andaime aberto para editar, clicar numa linha (tubo) e apertar Delete tira o tubo."""
+    from PySide6.QtCore import QEvent, Qt
+    from PySide6.QtGui import QKeyEvent
+    m = j.proj.sap
+    t = _andaime(j, monkeypatch)
+    j.ac_andaime.trigger()
+    _cliques(j, monkeypatch, [], [t["barras"][0], t["barras"][5]])
+    assert j.esb.clique_trelica(0, 0) and j.esb._fs["editar"] == "Andaime-1"   # 1º clique: abre a feature
+    assert j.esb.clique_trelica(0, 0)                                           # 2º: marca o tubo
+    alvo = t["barras"][5]
+    assert alvo in j.esb._fs["tubos_sel"] and "Delete tira" in j.esb.pfs.lb_sel.text()
+    j.keyPressEvent(QKeyEvent(QEvent.KeyPress, Qt.Key_Delete, Qt.NoModifier))
+    assert len(t["barras"]) == 61 and len(m.barras) == 61 and j.esb.ferr_solda == "andaime"   # continua editando
+    j.esb.pfs.definir("altura", 4000.0)
+    j.esb.aplicar_solda()                                                       # ✓ refaz: o tubo continua fora
+    assert len(S.esboco_do_modelo(m)["trelicas"][0]["barras"]) == 61
+    j.desfazer()
+    j.desfazer()
+    assert len(S.esboco_do_modelo(j.proj.sap)["trelicas"][0]["barras"]) == 62
+
+
+def test_painel_do_andaime_nao_corta_o_texto(j, monkeypatch):
+    """Pedido de 15/dez: o PropertyManager do Andaime (listas longas) cortava o texto à direita."""
+    from PySide6.QtWidgets import QApplication
+    j.resize(1400, 800)
+    j.show()
+    _andaime(j, monkeypatch)
+    j.ac_andaime.trigger()
+    QApplication.processEvents()
+    pfs = j.esb.pfs
+    assert pfs.minimumSizeHint().width() < 520                                  # antes as listas passavam de 700
+
+
+def test_torre_sobre_o_andaime_usando_o_topo_como_base(j, monkeypatch):
+    """Pedido de 15/dez: Torre (ou Andaime) clicando num tubo do topo de um andaime — o contorno do topo vira a base
+    e a torre sobe dali, presa nos nós do andaime, sem apoio novo; Esc antes do ✓ não deixa linhas sobrando."""
+    import numpy as np
+    from nucleo import andaime as A
+    m = j.proj.sap
+    t = _andaime(j, monkeypatch)                                               # 7,5 × 1,2 × 4 m
+    topo = next(f for f in t["barras"] if m.juntas[m.barras[f]["i"]][2] == m.juntas[m.barras[f]["j"]][2] == 4000)
+    cantos = A.contorno_barras(m, topo)
+    assert len(cantos) == 4 and {tuple(c) for c in cantos} == {(x, y, 4000.0) for x in (0.0, 7500.0)
+                                                                 for y in (0.0, 1200.0)}
+    e = S.esboco_do_modelo(m)
+    n_linhas, n_apoios = len(e["linhas"]), len(m.restricoes)
+    j.ac_torre.trigger()
+    _cliques(j, monkeypatch, [], [topo])
+    assert j.esb.clique_trelica(0, 0) and len(e["linhas"]) == n_linhas + 4
+    j.esb.fechar_solda()                                                       # Esc: a base copiada sai
+    assert len(e["linhas"]) == n_linhas
+    j.ac_torre.trigger()
+    _cliques(j, monkeypatch, [], [topo])
+    j.esb.clique_trelica(0, 0)
+    j.esb.pfs.definir("altura", 3000.0)
+    j.esb.pfs.definir("painel", 1500.0)
+    assert j.esb.pfs.valores()["apoio"] == "nenhum" and j.esb.segmentos_previa()
+    j.canto._ok()
+    torre = next(x for x in e["trelicas"] if x["tipo"] == "torre")
+    zs = [m.juntas[m.barras[f][q]][2] for f in torre["barras"] for q in ("i", "j")]
+    assert min(zs) == 4000.0 and max(zs) == 7000.0 and len(m.restricoes) == n_apoios   # sobe do topo, sem apoio novo
+    pes = {n for n, c in m.juntas.items() if c[2] == 4000.0}
+    assert all(any(np.allclose(m.juntas[n], c) for n in pes) for c in cantos)  # mesmos nós do andaime (ligada)
+    assert len([n for n, c in m.juntas.items() if np.allclose(c, cantos[0])]) == 1

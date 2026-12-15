@@ -75,9 +75,9 @@ class ArquivoMixin:
             return
         arq, _ = QFileDialog.getOpenFileName(self, "Modelo do SAP2000 ou do OpenFriM",
                                              self.cfg.value("pasta", ""),
-                                             "Modelos (*.$2k *.s2k *.sdb *.sldprt *.igs *.iges);;SAP2000 texto (*.$2k *.s2k);;"
+                                             "Modelos (*.$2k *.s2k *.sdb *.sldprt *.sldasm *.igs *.iges);;SAP2000 texto (*.$2k *.s2k);;"
                                              "SAP2000 binário — precisa do SAP2000 instalado (*.sdb);;"
-                                             "Peça soldada do SOLIDWORKS — precisa do SOLIDWORKS (*.sldprt);;"
+                                             "Peça soldada ou montagem do SOLIDWORKS — precisa do SOLIDWORKS (*.sldprt *.sldasm);;"
                                              "Linhas IGES do SOLIDWORKS (*.igs *.iges)")
         if arq:
             self.abrir(arq)
@@ -134,7 +134,7 @@ class ArquivoMixin:
         from nucleo import sw_com
         if arq is None and dados is None:
             arq, _ = QFileDialog.getOpenFileName(self, "Peça soldada do SOLIDWORKS (membros estruturais)",
-                                                 self.cfg.value("pasta", ""), "Peça do SOLIDWORKS (*.sldprt)")
+                                                 self.cfg.value("pasta", ""), "Peça ou montagem do SOLIDWORKS (*.sldprt *.sldasm)")
             if not arq:
                 return None
         self._sw_novo, self._sw_arq, self._sw_tol = novo, arq, tol
@@ -147,7 +147,11 @@ class ArquivoMixin:
         self.cfg.setValue("pasta", str(Path(arq).parent))
         pid = int(os.environ["OPENFRIM_SW_PID"]) if os.environ.get("OPENFRIM_SW_PID") else None
         self.log(f"Lendo {Path(arq).name} pelo SOLIDWORKS (só leitura; a peça não é alterada)…")
-        self._em_segundo_plano(sw_com.ler_peca, self._sw_lido, arq, pid)
+        if str(arq).lower().endswith(".sldasm"):               # montagem: todas as peças soldadas ativas
+            from nucleo import sw_montagem
+            self._em_segundo_plano(sw_montagem.ler_montagem, self._sw_lido, arq, pid)
+        else:
+            self._em_segundo_plano(sw_com.ler_peca, self._sw_lido, arq, pid)
         return None
 
     def _sw_lido(self, dados: dict):
@@ -169,6 +173,9 @@ class ArquivoMixin:
                  "ponto de inserção de cada barra lidos do sólido.")
         for a in r["avisos"]:
             self.log("Aviso (SOLIDWORKS): " + a)
+        if dados.get("componentes") or any("scaffold" in (mb.get("perfil", "") + mb.get("recurso", "")).lower()
+                                           for mb in dados.get("membros", [])):
+            self.ligar_tubos()                  # andaime: tubos encostados → abraçadeiras (barra curta entre eixos)
         if self._sw_novo:
             self.modificado = True
             self._titulo()
@@ -176,6 +183,21 @@ class ArquivoMixin:
         self.editor.recarregar()
         self._modelo_mudou()
         self.desenhar(resetar_camera=True)
+        return r
+
+    def ligar_tubos(self):
+        """Tubos soltos do andaime (lidos do SOLIDWORKS) → nó em cada eixo e barra curta = abraçadeira."""
+        from nucleo import ligar_tubos as LT
+        if not self.proj:
+            return None
+        r = LT.ligar(self.proj.sap)
+        self.log(f"Andaime: {r['abracadeiras']} abraçadeira(s) entre tubos encostados (eixos a até "
+                 f"{r['dist_max']:.0f} mm) — {len(r['barras_novas'])} barra(s) curta(s) {LT.SECAO} e "
+                 f"{r['coincidentes']} cruzamento(s) no mesmo nó"
+                 + (f"; {len(r['isolados'])} tubo(s) sem contato com outro (conferir)" if r["isolados"] else ""))
+        self.editor.recarregar()
+        self._modelo_mudou()
+        self.desenhar()
         return r
 
     def _perfis_disponiveis(self) -> list[str]:
@@ -213,7 +235,7 @@ class ArquivoMixin:
 
     def abrir(self, arquivo: str):
         from PySide6.QtWidgets import QApplication
-        if str(arquivo).lower().endswith(".sldprt"):       # peça soldada: modelo novo com os membros dela
+        if str(arquivo).lower().endswith((".sldprt", ".sldasm")):   # peça soldada/montagem: modelo novo
             return self.importar_sw(arquivo, novo=True)
         if str(arquivo).lower().endswith((".igs", ".iges")):   # linhas IGES: modelo novo com as barras delas
             self.novo()

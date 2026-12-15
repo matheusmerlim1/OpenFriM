@@ -41,6 +41,8 @@ class DesenhoMixin:
         finally:
             self.proj.sap = real
         try:
+            if getattr(self, "abrac_res", None) and rod is not None:
+                self.desenhar_abracadeiras(pl)        # abraçadeiras do andaime (EN 12811-1)
             self._realces(pl)
         except Exception:  # noqa: BLE001 — realce é só visual
             R.anotar("realce da seleção")

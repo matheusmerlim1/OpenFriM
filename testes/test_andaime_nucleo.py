@@ -187,3 +187,23 @@ def test_contraventamento_entre_dois_pilares():
     r = P3.aneis_3d((0, 0, 0), (1000, 0, 0), m.secoes[A.secao_tubo(m, 48.3, 3.2, 2)])
     centros = sorted(float(np.mean(x[:, 1])) for x in r[::2])
     assert centros[1] - centros[0] > 48.3 * 1.2                                # 2 tubos separados, não uma faixa
+
+
+def test_andaime_com_montante_interno_e_torre_em_cima_roda(tmp_path):
+    """Demo de 15/dez: andaime 3 × 3 m com vãos de 1,5 m tem montante INTERNO; com todas as abraçadeiras rotuladas e
+    pé rotulado ele girava solto no próprio eixo (matriz singular). Pé rotulado trava o giro vertical; a torre feita
+    no contorno do topo (andaime.contorno_barras) roda junto, sem apoio novo."""
+    m = M.novo_modelo()
+    e = S.esboco_do_modelo(m)
+    P = [(0, 0, 0), (3000, 0, 0), (3000, 3000, 0), (0, 3000, 0)]
+    ids = [S.nova_linha(e, P[k], P[(k + 1) % 4])["id"] for k in range(4)]
+    t = T3.nova(m, "andaime", ids[:1], altura=4000.0, nivel=2000.0, vao_c=1500.0, vao_l=1500.0, planta="extremos")
+    assert all(r == (True, True, True, False, False, True) for r in m.restricoes.values()) and len(m.restricoes) == 9
+    topo = next(f for f in t["barras"] if m.juntas[m.barras[f]["i"]][2] == m.juntas[m.barras[f]["j"]][2] == 4000)
+    c = A.contorno_barras(m, topo)
+    li = [S.nova_linha(e, c[i], c[(i + 1) % 4])["id"] for i in range(4)]
+    T3.nova(m, "torre", li[:1], altura=3000.0, painel=1500.0, planta="extremos", apoio="nenhum")
+    assert len(m.restricoes) == 9
+    M.definir_combinacao(m, "D", [("DEAD", 1.0)])
+    r = Projeto(tmp_path / "a.$2k", tmp_path / "t", m).rodar("D", "1a", "interno")
+    assert np.isfinite(r.final.desloc).all() and np.abs(r.final.desloc[:, :3]).max() < 10.0

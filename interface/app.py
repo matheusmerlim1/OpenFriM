@@ -48,12 +48,15 @@ from interface.janela.selecao import SelecaoMixin
 from interface.janela.figuras import FigurasMixin
 from interface.janela.relatorio import RelatorioMixin
 from interface.janela.fadiga_icamento import FadigaIcamentoMixin
+from interface.janela.abracadeiras import AbracadeirasMixin
+from interface.janela.memoria_andaime import MemoriaAndaimeMixin
 pv.global_theme.allow_empty_mesh = True          # modelo só de cascas: malha de barras vazia
 
 
 class Janela(MenusMixin, BarraArquivoMixin, RibbonMixin, ArquivoMixin, AnaliseMixin, VistaMixin, SimbolosMixin, DesenhoMixin,
              CascasMixin, LegendaMixin, GraficoMixin, LayoutMixin, MouseMixin, CargasMixin, PerfisMixin, SelecaoMixin,
-             FigurasMixin, RelatorioMixin, FadigaIcamentoMixin, QMainWindow):
+             FigurasMixin, RelatorioMixin, FadigaIcamentoMixin, AbracadeirasMixin, MemoriaAndaimeMixin,
+             QMainWindow):
     """Janela principal. Cada assunto está num mixin de interface/janela/ (menus, arquivo, análise, desenho…);
     aqui ficam só a montagem (__init__) e os eventos de mostrar/fechar."""
 
@@ -265,6 +268,8 @@ def main():
             Path(saida).with_suffix(".erro.txt").write_text(traceback.format_exc(), encoding="utf-8")
             sys.exit(1)
         sys.exit(0)
+    from interface import associacao
+    associacao.no_inicio()                         # .$2k / .s2k abrem com dois cliques (HKCU, sem administrador)
     j = Janela(args[0] if args else None)
     j.show()
     sys.exit(app.exec())
