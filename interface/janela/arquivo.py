@@ -161,6 +161,9 @@ class ArquivoMixin:
         m = self.proj.sap
         r = leitor_sw.aplicar(m, dados, tol=self._sw_tol)
         nm = len(dados.get("membros", []))
+        if r.get("chapas") or r.get("pesos"):
+            self.log(f"SOLIDWORKS: {len(r['chapas'])} chapa(s) ({', '.join(r['chapas']) or '—'}); "
+                     + "; ".join(f"{n or 'corpo'}: peso {P / 1000:.2f} kN no nó {j}" for n, P, j in r["pesos"]))
         self.log(f"SOLIDWORKS {Path(arq).name}: {nm} membro(s) estrutural(is) → {len(r['barras'])} barra(s); "
                  f"perfis {', '.join(r['secoes']) or '—'}; material {', '.join(r['materiais']) or '—'}. Ângulo e "
                  "ponto de inserção de cada barra lidos do sólido.")

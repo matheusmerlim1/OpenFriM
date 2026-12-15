@@ -3,6 +3,7 @@
 A leitura pelo COM fica em nucleo.sw_com (só com o SOLIDWORKS instalado); aqui é tudo puro, a partir de um dicionário:
 
     {"arquivo": "...SLDPRT", "material": "material da peça" (ou ""),
+     "corpos": [...] (chapas e demais corpos — nucleo.sw_corpos.classificar),
      "membros": [{"recurso": "Membro estrutural1", "perfil": "W250X32.7" (configuração do perfil),
                   "biblioteca": "...\\w section.sldlfp", "material": "" (do item da lista de corte),
                   "segs": [["L", x1, y1, x2, y2], ["A", sx, sy, ex, ey, cx, cy, sentido], ["C", cx, cy, r]]  (esboço
@@ -333,7 +334,11 @@ def aplicar(m, dados: dict, tol: float = 1.0) -> dict:
                            np.linalg.norm(ln["a"] - b) + np.linalg.norm(ln["b"] - a)) <= 2 * tol for ln in e["linhas"]):
                 nova_linha(e, a, b, "SOLIDWORKS", sec)
             del antes
-    return {"barras": novas_tot, "secoes": sorted(set(secoes)), "materiais": sorted(set(mats)), "avisos": avisos}
+    from .sw_corpos import aplicar_corpos
+    rc = aplicar_corpos(m, dados.get("corpos") or [], tol)     # chapas → Chapa; outros corpos → peso
+    avisos += [a for a in rc["avisos"] if a not in avisos]
+    return {"barras": novas_tot, "secoes": sorted(set(secoes)), "materiais": sorted(set(mats)), "avisos": avisos,
+            "chapas": rc["chapas"], "pesos": rc["pesos"]}
 
 
 def modelo_de_sw(dados: dict, tol: float = 1.0):

@@ -282,7 +282,13 @@ def ler_doc(doc, log=lambda t: None) -> dict:
                 membros.append({"recurso": nome, "perfil": "", "segs": [], "barras": [], "erro": str(ex)})
                 log(f"{nome}: não lido ({ex})")
         f = prop(f, "GetNextFeature")
-    return {"arquivo": str(prop(doc, "GetPathName")), "material": mat_peca, "membros": membros}
+    from .sw_corpos import corpos_do_doc
+    try:                                    # chapas e demais corpos (não membros)
+        corpos = corpos_do_doc(doc, log)
+    except Exception as ex:  # noqa: BLE001
+        corpos = []
+        log(f"corpos que não são membros: não lidos ({ex})")
+    return {"arquivo": str(prop(doc, "GetPathName")), "material": mat_peca, "membros": membros, "corpos": corpos}
 
 
 def _membro(f, mat_peca, P) -> dict:
