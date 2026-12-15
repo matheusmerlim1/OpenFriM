@@ -67,15 +67,12 @@ def _unit(v):
 
 
 def plano_normal(origem, normal, u_pref=None, nome="Plano") -> Plano:
-    """Plano pela origem com a normal dada; u segue u_pref (projetado) ou o eixo global mais deitado no plano."""
+    """Plano pela origem com a normal dada; u e v alinhados aos planos globais (v para cima — planos.eixos_alinhados),
+    como a vista "Normal a" do SOLIDWORKS. u_pref fica só por compatibilidade (o esboço não abre mais girado)."""
+    from .planos import eixos_alinhados
     n = _unit(normal)
-    cands = ([u_pref] if u_pref is not None else []) + [np.eye(3)[0], np.eye(3)[1], np.eye(3)[2]]
-    for c in cands:
-        u = np.asarray(c, float) - n * (np.asarray(c, float) @ n)
-        if np.linalg.norm(u) > 1e-6:
-            u = _unit(u)
-            return Plano(nome, np.asarray(origem, float), u, np.cross(n, u))
-    raise ValueError("normal inválida")
+    u, v = eixos_alinhados(n)
+    return Plano(nome, np.asarray(origem, float), u, v)
 
 
 def _girar(v, eixo, graus):
@@ -85,7 +82,7 @@ def _girar(v, eixo, graus):
 
 
 def _inverter_normal(p: Plano) -> Plano:
-    return Plano(p.nome, p.origem, p.u.copy(), -p.v)
+    return Plano(p.nome, p.origem, -p.u, p.v.copy())          # v continua para cima
 
 
 def proximo_nome(m, usados=()) -> str:

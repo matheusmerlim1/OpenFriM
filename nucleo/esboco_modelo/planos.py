@@ -73,6 +73,18 @@ ESBOCO_3D = "Esboço 3D"
 BASES_3D = ("XY", "XZ", "YZ", "livre")      # ordem do Tab no esboço 3D (como o SOLIDWORKS: XY → YZ → ZX)
 
 
+def eixos_alinhados(normal) -> tuple[np.ndarray, np.ndarray]:
+    """(u, v) do esboço num plano de normal qualquer, alinhados aos planos globais como no SOLIDWORKS: plano em pé
+    ou inclinado → v = Z projetado no plano (para cima), u = v × n (deitado, para a direita de quem olha da normal);
+    plano horizontal → v = Y, u = ±X. Assim o esboço nunca abre girado nem de cabeça para baixo."""
+    n = np.asarray(normal, float)
+    n = n / np.linalg.norm(n)
+    cima = _Z if abs(n @ _Z) < 1 - 1e-6 else _Y
+    v = cima - (cima @ n) * n
+    v /= np.linalg.norm(v)
+    return np.cross(v, n), v
+
+
 def plano_3d(base: str, ponto=None) -> Plano:
     """Plano que o cursor segue no esboço 3D: o plano base passando pelo ponto (o último clicado). 'livre' usa XY
     só para o desenho da grade — o ponto tem de cair numa ponta/nó existente."""
@@ -102,7 +114,8 @@ def plano_3_pontos(a, b, c, nome: str = "Plano por 3 pontos") -> Plano:
     if np.linalg.norm(n) < 1e-9:
         raise ValueError("os 3 pontos estão alinhados")
     n /= np.linalg.norm(n)
-    return Plano(nome, a, u, np.cross(n, u))
+    u, v = eixos_alinhados(n)
+    return Plano(nome, a, u, v)
 
 
 def retangulo(p: Plano, uv1, uv2) -> list[tuple[np.ndarray, np.ndarray]]:

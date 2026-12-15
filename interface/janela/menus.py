@@ -232,6 +232,7 @@ class MenusMixin:
         m.addSection("Catálogo e programa")
         m.addAction("Meus perfis (catálogo)…", lambda: self.meus_perfis())
         m.addAction("Atalhos de teclado…", lambda: self.mostrar_atalhos())
+        m.addAction("Personalizar atalhos de teclado…", lambda: self.personalizar_atalhos())
         m.addSeparator()
         m.addAction("Registro de erros…", lambda: self.registro_erros())
         m.addAction("Saiba mais…", lambda: self.saiba_mais())

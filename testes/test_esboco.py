@@ -101,3 +101,19 @@ def test_cota_inteligente_comprimento_e_angulo():
     ls[j]["perfil"] = "W250X32.7"
     with pytest.raises(ValueError):
         S.cotar_linha(m, p, k, comprimento=800)
+
+
+def test_plano_criado_abre_reto_como_no_solidworks():
+    """15/dez: plano por 3 pontos / por normal abria girado (u = 1º→2º ponto) ou de cabeça para baixo (normal +X/+Y,
+    inverter normal). Agora v = Z projetado (para cima) e u deitado; plano horizontal: v = Y."""
+    from nucleo.esboco_modelo.plano_ref import _inverter_normal, plano_normal
+    t = S.plano_3_pontos([0, 0, 0], [700, 0, 700], [0, 1000, 0])            # 1º→2º ponto inclinado 45°
+    assert np.allclose(t.v, [0, 0, 1]) and np.allclose(t.u, [0, 1, 0]) or np.allclose(t.u, [0, -1, 0])
+    for n in ([1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [1, 1, 0], [1, 0, 1]):
+        p = plano_normal([0, 0, 0], n)
+        nn = np.asarray(n, float) / np.linalg.norm(n)
+        assert p.v[2] > 0 and abs(p.u[2]) < 1e-9 and np.allclose(p.normal, nn)      # em pé, u deitado
+        q = _inverter_normal(p)
+        assert np.allclose(q.normal, -nn) and q.v[2] > 0
+    h = plano_normal([0, 0, 0], [0, 0, 1])
+    assert np.allclose(h.u, [1, 0, 0]) and np.allclose(h.v, [0, 1, 0])

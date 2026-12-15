@@ -88,3 +88,12 @@ def test_busca_filtra_por_nome_e_tecla(j):
     d.busca.setText("ctrl+s")
     visiveis = [d.cmds[r].nome for r in range(d.t.rowCount()) if not d.t.isRowHidden(r)]
     assert "Salvar" in visiveis and "Linha" not in visiveis
+
+
+def test_personalizar_atalhos_tambem_em_configuracoes(j):
+    """15/dez: o diálogo de personalizar atalhos também no botão ⚙ Configurações (só estava no menu Ajuda)."""
+    m = j._montar_menu_config()
+    chamado = []
+    j.personalizar_atalhos = lambda: chamado.append(1)
+    next(a for a in m.actions() if a.text() == "Personalizar atalhos de teclado…").trigger()
+    assert chamado == [1]
