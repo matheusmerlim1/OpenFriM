@@ -88,7 +88,8 @@ def faces(m, c: dict) -> list[dict]:
         n = np.asarray(s["n"], float)
         for nome, d, sinal in (("de cima", s["ate"], 1.0), ("de baixo", s["de"], -1.0)):
             out.append({"nome": f"{c['nome']} — face {nome}" + (f" ({k + 1})" if k else ""),
-                        "origem": s["anel"][0] + n * d, "normal": n * sinal, "anel": s["anel"] + n * d})
+                        "origem": s["anel"][0] + n * d, "normal": n * sinal, "anel": s["anel"] + n * d,
+                        "furos": [f + n * d for f in s["furos"]]})
         A = s["anel"]
         for i in range(len(A)):
             a, b = A[i], A[(i + 1) % len(A)]

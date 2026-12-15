@@ -119,7 +119,7 @@ class PlanoMixin:
     def escolher_plano(self, nome: str | None):
         if not self.escolhendo or not nome:
             return False
-        f = self.escolhendo
+        f, nome = self.escolhendo, self._plano_de_face(nome)          # face de chapa → plano nela
         self.escolhendo, self.plano_sob = None, None
         self.j.canto.mostrar(None)
         self.entrar(plano=nome, ferramenta=f)
@@ -145,12 +145,13 @@ class PlanoMixin:
         self.j.desenhar()
 
     def plano_na_tela(self, x, y) -> str | None:
-        return A.plano_no_raio(self.m, *self._raio(x, y), self._planos())
+        return self._face_ou_plano(*self._raio(x, y))                # face de chapa ou plano
 
     def _desenhar_planos(self, pl):
         """Planos como no SOLIDWORKS: o sob o cursor em azul forte, com 8 alças (cantos e meios das bordas) e o nome
         junto da borda; os outros só em contorno claro, sem alças, para não confundir."""
         fs = max(8, self.j._fonte() - 3)
+        self._desenhar_face_sob(pl)
         for p in self._planos():
             C4 = A.retangulo_plano(self.m, p)
             sob = p.nome == self.plano_sob

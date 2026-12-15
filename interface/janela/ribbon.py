@@ -6,6 +6,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDockWidget, QDoubleSpinBox
     QPlainTextEdit, QPushButton, QSlider, QStackedWidget, QTableWidget, QToolBar, QVBoxLayout, QWidget)
 from interface.editor import EditorModelo
 from interface.estudo import ArvoreEstudo, PainelPM
+from interface.janela.ribbon_soldagem import botoes as botoes_soldagem
 from interface.janela.constantes import TENSAO_VISTA, VISTAS
 
 
@@ -70,9 +71,7 @@ class RibbonMixin:
         p = cm.aba("2 Perfil", "Membro estrutural: perfil, ponto de inserção e rotação nas linhas do esboço")
         p.grande(c("membro", "Membro estrutural", lambda: self.esb.abrir_membro(),
                    "Linhas do esboço → barras: escolha o perfil, onde ele se alinha (topo, centro…) e a rotação", "M"))
-        self.ac_chapa = c("area", "Chapa", lambda: self.esb.abrir_chapa(), "Chapa (Ressalto extrudado do SOLIDWORKS)"
-                          ": contornos do esboço × espessura, direção, material e malha — casca ligada às vigas")
-        p.grande(self.ac_chapa)
+        botoes_soldagem(self, p, c)                            # Chapa, Tratamento de canto
         p.separador()
         p.grande(c("secao", "Seções", lambda: self.mostrar_aba("Seções"), "Seções do modelo e catálogo de perfis"))
         p.grande(c("material", "Materiais", lambda: self.mostrar_aba("Materiais"), "Aço e outros materiais"))

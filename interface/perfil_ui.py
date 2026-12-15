@@ -117,12 +117,13 @@ def malha_perfis(itens) -> pv.PolyData | None:
     """itens = [(anéis 3D na ponta i, vetor do eixo)] → superfície dos perfis (paredes laterais + tampas)."""
     pts, faces = [], []
     n0 = 0
-    for aneis3d, vet in itens:
-        vet = np.asarray(vet, float)
+    for item in itens:                                               # (anéis i, eixo) ou (anéis i, eixo, anéis j)
+        aneis3d, vet = item[0], np.asarray(item[1], float)
+        fim = item[2] if len(item) > 2 else [np.asarray(r, float) + vet for r in aneis3d]
         for k, r in enumerate(aneis3d):
             n = len(r)
             pts.append(r)
-            pts.append(r + vet)
+            pts.append(fim[k])
             for i in range(n):                                       # paredes
                 a, b = n0 + i, n0 + (i + 1) % n
                 faces += [4, a, b, b + n, a + n]
@@ -137,11 +138,20 @@ def malha_perfis(itens) -> pv.PolyData | None:
 def malha_modelo(m, barras=None) -> pv.PolyData | None:
     barras = list(m.barras) if barras is None else barras
     itens = []
+    e = getattr(m, "esboco", None) or {}
+    from nucleo import cantos as K
+    cortes = K.planos_de_corte(m, e) if e.get("cantos") else {}      # tratamento de canto (meia-esquadria, topo)
     for f in barras:
         try:
-            itens.append(P.solido(m, f))
+            rs, vet = P.solido(m, f)
         except (KeyError, ZeroDivisionError, ValueError, FloatingPointError):
             continue
+        ci, cj = cortes.get((f, "i")), cortes.get((f, "j"))
+        if ci is None and cj is None:
+            itens.append((rs, vet))
+        else:
+            ai, aj = K.cortar(rs, vet, ci, cj)
+            itens.append((ai, vet, aj))
     return malha_perfis(itens)
 
 

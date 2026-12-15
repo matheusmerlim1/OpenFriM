@@ -25,12 +25,15 @@ from interface.esboco.desenho import DesenhoEsbocoMixin
 from interface.esboco.previa import PreviaMixin
 from interface.esboco.barra_contexto import BarraContextoMixin
 from interface.esboco.esbocos_ui import EsbocosMixin
+from interface.esboco.face_ui import FaceChapaMixin
+from interface.esboco.acoes_canto import AcoesCantoMixin
+from interface.esboco.painel_canto import PainelCanto
 from interface.esboco.acoes_chapa import AcoesChapaMixin
 from interface.esboco.painel_chapa import PainelChapa
 
 
 class ControleEsboco(PlanoMixin, PlanoPMMixin, TelaMixin, CliquesMixin, RelacoesMixin, AcoesMembroMixin, DesenhoEsbocoMixin,
-                     PreviaMixin, BarraContextoMixin, EsbocosMixin, AcoesChapaMixin, QObject):
+                     PreviaMixin, BarraContextoMixin, EsbocosMixin, AcoesChapaMixin, FaceChapaMixin, AcoesCantoMixin, QObject):
     """Estado do esboço/membro estrutural ligado à janela principal (j)."""
 
     def __init__(self, j):
@@ -78,6 +81,11 @@ class ControleEsboco(PlanoMixin, PlanoPMMixin, TelaMixin, CliquesMixin, Relacoes
         self.pep.escolheu.connect(lambda n: self.escolher_plano(n))
         self.pe.ok.connect(lambda: self.sair(True))
         self.pe.cancelar.connect(lambda: self.sair(False))
+        self.pcn = PainelCanto()                                    # PropertyManager Tratamento de canto
+        self.area_pcn = rolagem(self.pcn)
+        self.pcn.ok.connect(self.aplicar_canto)
+        self.pcn.cancelar.connect(self.fechar_canto)
+        self.pcn.mudou.connect(self._previa_canto)
         self.pch = PainelChapa()                                    # PropertyManager Chapa (Ressalto extrudado)
         self.area_pch = rolagem(self.pch)
         self.pch.ok.connect(self.aplicar_chapa)

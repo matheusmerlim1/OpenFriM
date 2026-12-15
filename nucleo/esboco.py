@@ -16,6 +16,7 @@ from nucleo.esboco_modelo.planos import (  # noqa: F401
     T_COTAS,
     T_ESBOCOS,
     T_CHAPAS,
+    T_CANTOS,
     T_LINHAS,
     T_PLANOS,
     T_PONTOS,
@@ -122,6 +123,10 @@ def ler_s2k(T: dict) -> dict:
             "direcao": str(r.get("Direcao", "cego")), "inverter": str(r.get("Inverter")) == "Sim",
             "material": str(r["Material"]), "tipo": str(r.get("Tipo", "casca")), "malha": float(r.get("Malha", 0) or 0),
             "regioes": None if rg == "-" else [] if rg == "nenhuma" else [int(x) for x in rg.split(";")]})
+    for r in T.get(T_CANTOS, []):
+        e.setdefault("cantos", []).append({"no": int(float(r["No"])), "tratamento": str(r["Tratamento"]),
+                                           "folga": float(r.get("Folga", 0) or 0), "ligacao": str(r["Ligacao"]),
+                                           "ordem": [int(float(x)) for x in str(r["Ordem"]).split(";") if x]})
     if T.get(T_ESBOCOS):
         e["esbocos"] = [{"nome": str(r["Nome"]), "plano": str(r["Plano"])} for r in T[T_ESBOCOS]]
     else:

@@ -96,6 +96,11 @@ class MouseMixin:
                 return
             self.esb.clique(x, y)
             return
+        if self.proj and self.esb.escolhendo_canto:              # Tratamento de canto: o clique escolhe o nó
+            if self._tag_clique is not None and hasattr(obj, "GetCommand"):
+                obj.GetCommand(self._tag_clique).SetAbortFlag(1)
+            self.esb.canto_clicado(self.entidade_na_tela(*obj.GetEventPosition(), "nos"))
+            return
         if self.pm_ativo and self.proj:
             x, y = obj.GetEventPosition()
             self.pm.alternar(self.entidade_pm(x, y))
@@ -117,7 +122,8 @@ class MouseMixin:
     def eventFilter(self, obj, ev):
         from PySide6.QtCore import QEvent
         if ev.type() == QEvent.KeyPress and getattr(self, "esb", None) is not None and \
-                (self.esb.ativo or self.esb.membro or self.pm_ativo or self.esb.escolhendo) and \
+                (self.esb.ativo or self.esb.membro or self.pm_ativo or self.esb.escolhendo or self.esb.chapa_pm or
+                 self.esb.canto_pm or self.esb.escolhendo_canto) and \
                 ev.key() in (Qt.Key_Escape, Qt.Key_Delete, Qt.Key_Return, Qt.Key_Enter):
             self.keyPressEvent(ev)                      # a vista 3D (VTK) engolia essas teclas
             return True
@@ -177,6 +183,10 @@ class MouseMixin:
             self.log("Sequência de barras terminada (clique para começar outra; D sai do modo).")
 
     def keyPressEvent(self, ev):
+        if (self.esb.canto_pm or self.esb.escolhendo_canto) and ev.key() in (Qt.Key_Escape, Qt.Key_Return,
+                                                                               Qt.Key_Enter):
+            self.esb.fechar_canto() if ev.key() == Qt.Key_Escape or not self.esb.canto_pm else self.esb.aplicar_canto()
+            return
         if self.esb.chapa_pm and ev.key() in (Qt.Key_Escape, Qt.Key_Return, Qt.Key_Enter):
             self.esb.fechar_chapa() if ev.key() == Qt.Key_Escape else self.esb.aplicar_chapa()
             return
