@@ -285,6 +285,8 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
     if T.get("OPENSEES INTERFACE - CORES"):
         from nucleo.cores_modelo import ler_s2k as _ler_cores
         m.cores = _ler_cores(T["OPENSEES INTERFACE - CORES"])
+    from nucleo.origem import TABELA as _T_ORIGEM, ler_s2k as _ler_origem
+    m.origem = _ler_origem(T.get(_T_ORIGEM))
     from nucleo.esboco import ler_s2k as _ler_esboco
     m.esboco = _ler_esboco(T)
     from nucleo.linha_tempo import TABELA as _T_TEMPO, ler_s2k as _ler_tempo

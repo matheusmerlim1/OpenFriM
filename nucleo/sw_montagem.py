@@ -115,7 +115,9 @@ def ler_montagem(caminho: str | Path, pid: int | None = None, log=lambda t: None
                 partes.append((nome, dados, list(C.prop(C.prop(c, "Transform2"), "ArrayData"))))
                 log(f"{nome}: {len(dados['membros'])} membro(s), {len(dados['corpos'])} corpo(s)")
             log(f"{len(partes)} componente(s) lido(s); {sup} suprimido(s) na configuração ativa (fora)")
-            return juntar(partes, caminho)
+            d = juntar(partes, caminho)
+            d["arquivos"] = [a for a, x in lidas.items() if x["membros"] or x["corpos"]]   # peças: mudou → avisa
+            return d
         finally:
             try:
                 sw.CloseDoc(C.prop(doc, "GetTitle"))

@@ -76,6 +76,7 @@ class ModeloSAP:
     verificacao: dict = field(default_factory=dict)   # norma escolhida na interface (tabela própria no .$2k)
     cores: dict = field(default_factory=dict)         # cor das linhas por perfil/material (nucleo/cores_modelo.py)
     esboco: dict = field(default_factory=lambda: {"planos": [], "linhas": []})   # nucleo/esboco.py
+    origem: dict | None = None                    # documento de onde o modelo saiu (nucleo/origem.py)
     casos: dict = field(default_factory=dict)         # caso de carga → {"tipo", "cargas": [(padrão, fator)]}
     rotulos: dict = field(default_factory=lambda: {"juntas": {}, "barras": {}})   # nº interno → nome no SAP2000
     avisos: list = field(default_factory=list)        # o que veio do SAP2000 e o programa não representa

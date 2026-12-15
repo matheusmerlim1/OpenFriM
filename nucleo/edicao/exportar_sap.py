@@ -221,6 +221,8 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
     tab(_T_FADIGA, [_linha(**d) for d in _fadiga_s2k(m, F)])
     if getattr(m, "verificacao", None):
         tab("OPENSEES INTERFACE - VERIFICACAO", [_linha(**{k: v for k, v in m.verificacao.items() if v != ""})])
+    from nucleo.origem import TABELA as _T_ORIGEM, linhas_s2k as _origem_s2k
+    tab(_T_ORIGEM, [_linha(**d) for d in _origem_s2k(m)])
     from nucleo.cores_modelo import TABELA as _T_CORES, linhas_s2k as _cores_s2k
     if _cores_s2k(m):
         tab(_T_CORES, [_linha(**d) for d in _cores_s2k(m)])

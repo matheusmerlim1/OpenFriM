@@ -118,6 +118,8 @@ class ArquivoMixin:
         novas = importar_linhas(m, [linhas[i] for i in sel], secao, tol=tol)
         from nucleo.esboco import registrar_importadas
         n_esb = registrar_importadas(m, linhas, info["grupos"], set(sel), secao, tol, f"IGES {Path(arq).stem}")
+        if len(novas) == len(m.barras) and not m.origem:          # modelo feito só do IGES: guarda o documento
+            self.registrar_origem(arq, "iges", None, {"tol": tol})
         self.log(f"IGES {Path(arq).name}: {len(sel)} linha(s) de {len(grupos or [])} esboço(s) → {len(novas)} barras "
                  f"({secao}, tolerância {tol:g} mm). {n_esb} linha(s) entraram no esboço: em Esboço › Membro "
                  f"estrutural dá para trocar o perfil de cada linha ou transformar as outras em barra.")
@@ -173,9 +175,15 @@ class ArquivoMixin:
                  "ponto de inserção de cada barra lidos do sólido.")
         for a in r["avisos"]:
             self.log("Aviso (SOLIDWORKS): " + a)
+        so_este = self._sw_novo or len(r["barras"]) == len(m.barras)     # modelo feito só deste documento
         if dados.get("componentes") or any("scaffold" in (mb.get("perfil", "") + mb.get("recurso", "")).lower()
                                            for mb in dados.get("membros", [])):
             self.ligar_tubos()                  # andaime: tubos encostados → abraçadeiras (barra curta entre eixos)
+            ligar = True
+        else:
+            ligar = False
+        if so_este:
+            self.registrar_origem(arq, "solidworks", dados, {"tol": self._sw_tol, "ligar": ligar})
         if self._sw_novo:
             self.modificado = True
             self._titulo()
@@ -278,6 +286,7 @@ class ArquivoMixin:
             cx.setModal(False)
             cx.show()
             self._aviso_importacao = cx
+        self.verificar_origem(getattr(self, "responder_origem", None))   # documento do SOLIDWORKS/IGES mudou?
 
     def exportar_sap(self, arq: str | None = None) -> Path | None:
         """Arquivo para o SAP2000 com perfis, padrões, casos, cargas e combinações: .sdb (gerado pelo SAP2000
