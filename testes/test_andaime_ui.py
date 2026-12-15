@@ -222,9 +222,12 @@ def test_botao_contraventamento_e_divisoria_dos_grupos(j, monkeypatch):
     j.esb.clique_trelica(0, 0)
     j.esb.pfs.definir("painel", 2000.0)
     assert len(j.esb.segmentos_previa()) == 3 + 4
+    msgs = []
+    monkeypatch.setattr(j, "log", lambda txt, *a, **k: msgs.append(txt))
     j.canto._ok()
     (t,) = e["trelicas"]
     assert t["tipo"] == "contrav" and len(t["barras"]) == 7
+    assert any("tubo Ø48.3 × 3.2" in x for x in msgs) and not any("Pipe" in x for x in msgs)   # demo de 15/dez
     from PySide6.QtWidgets import QFrame
     h = j.cm.paginas["2 Perfil"].h
     ws = [h.itemAt(i).widget() for i in range(h.count()) if h.itemAt(i).widget() is not None]

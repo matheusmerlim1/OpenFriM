@@ -227,7 +227,7 @@ class AcoesTrelicaMixin:
             j.log(f"{CONF_TRELICA[modo][0]}: {ex}.")
             return False
         j.log(f"{t['nome']}: {len(t['barras'])} barra(s) — " + (f"tubo Ø{t['diametro']:g} × {t['parede']:g} mm."
-              if t["tipo"] == "andaime" else f"banzos/pilares {t['p_banzo']}, diagonais {t['p_diagonal']}."))
+              if t["tipo"] in ("andaime", "contrav") else f"banzos/pilares {t['p_banzo']}, diagonais {t['p_diagonal']}."))
         return True
 
     def _aplicar_cabo(self, v: dict) -> bool:
