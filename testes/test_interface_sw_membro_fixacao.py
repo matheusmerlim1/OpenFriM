@@ -284,6 +284,25 @@ def test_verificar_norma_pergunta_a_norma_antes(j, monkeypatch):
     assert norma_do_modelo(m) == "AISC 360-16" and m.preferencias_aco["Provision"] == "LRFD" and len(rodou) == 2
 
 
+def test_verificar_norma_com_varias_marcadas_compara(j, monkeypatch):
+    """Pedido (15/dez): clicar em mais de uma norma no Verificar norma → compara as normas marcadas."""
+    from interface.comparar_ui import DialogoVerificar
+    d = DialogoVerificar(j, j.proj.sap)
+    assert len(d.normas()) == 1 and d.bt_ok.text() == "Verificar"
+    d.escolher("AISC 360-16")
+    d.lista.item(next(i for i in range(d.lista.count()) if d.lista.item(i).data(0x0100) == "NBR 8800:2008")
+                 ).setSelected(True)                                           # 2º clique marca outra
+    assert d.normas() == ["AISC 360-16", "NBR 8800:2008"] and d.bt_ok.text() == "Comparar 2 normas"
+    assert not d.cb_metodo.isEnabled() and d.resposta() == (["AISC 360-16", "NBR 8800:2008"], None)
+    d.lista.clearSelection()
+    assert not d.bt_ok.isEnabled()
+    chamou = []
+    monkeypatch.setattr(j, "_pode_rodar", lambda: True)
+    monkeypatch.setattr(j, "comparar_normas", lambda ns, fonte="norma", **k: chamou.append((ns, fonte)))
+    j.verificar(escolher=lambda pai, sap: (["AISC 360-16", "NBR 8800:2008"], None))
+    assert chamou == [(["AISC 360-16", "NBR 8800:2008"], "norma")]
+
+
 def _rodado(j, tmp_path):
     from testes.test_projeto import S2K
     arq = tmp_path / "p.$2k"

@@ -237,7 +237,7 @@ class ArvoreEstudo(QTreeWidget):
     def _duplo(self, it, _c):
         ch = it.data(0, Qt.UserRole)
         if ch and ch[0] in ("fixacao", "link", "nodal", "dist", "peso_proprio", "plano", "esboco", "chapa", "trelica", "linha", "arco",
-                            "membro",
+                            "membro", "grupo_nodal",
                             "material", "grupo_pecas", "secao"):
             self.editar.emit(ch)
 
@@ -279,6 +279,8 @@ class ArvoreEstudo(QTreeWidget):
             mn.addAction("Força / momento nos nós…", lambda: self.acao.emit("nodal", p))
             mn.addAction("Carga distribuída nas barras…", lambda: self.acao.emit("dist", p))
             mn.addAction("Novo padrão de carga…", lambda: self.acao.emit("novo_padrao", None))
+        if ch[0] in ("padrao", "grupo_nodal"):              # editar a carga aplicada (pedido de 15/dez)
+            mn.addAction("Editar cargas nos nós…", lambda: self.acao.emit("editar_nodais", p))
         if ch[0] == "padrao":
             mn.addAction("Gravidade (peso próprio)…", lambda: self.acao.emit("peso_proprio", p))
             mn.addAction("Mostrar só este padrão", lambda: self.acao.emit("so_este", p))

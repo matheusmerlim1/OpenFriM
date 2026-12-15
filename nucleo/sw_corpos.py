@@ -211,11 +211,12 @@ def aplicar_corpos(m, corpos: list[dict], tol: float = 1.0) -> dict:
 
 
 # ---------------------------------------------------------------- COM (só com o SOLIDWORKS)
-def corpos_do_doc(doc, log=lambda t: None) -> list[dict]:
-    """Corpos sólidos visíveis que não são de membro estrutural, já classificados."""
+def corpos_do_doc(doc, log=lambda t: None, dos_membros: set | None = None) -> list[dict]:
+    """Corpos sólidos visíveis que não são de membro estrutural, já classificados. dos_membros = nomes dos corpos
+    dos membros (lidos junto com a malha deles); sem ele, procura face a face (lento: ~40 s numa peça grande)."""
     from .sw_com import _material, prop
-    dos_membros = set()
-    f = prop(doc, "FirstFeature")
+    f = None if dos_membros is not None else prop(doc, "FirstFeature")
+    dos_membros = set(dos_membros or ())
     while f is not None:
         if prop(f, "GetTypeName2") == "WeldMemberFeat":
             for fc in prop(f, "GetFaces") or ():

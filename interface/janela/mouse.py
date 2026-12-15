@@ -287,6 +287,8 @@ class MouseMixin:
             for i, r in enumerate(lin):
                 for j, k in enumerate(("Station", "P", "V2", "V3", "T", "M2", "M3")):
                     self.tb_est.setItem(i, j, QTableWidgetItem(f"{r[k] * cols[j][1]:.6g}".replace(".", ",")))
+            from interface.tabela_colunas import ajustar
+            ajustar(self.tb_est)
         self.lb_barra.setText(txt)
         self.bt_passo.setEnabled(frame in self.aisc)
         self.desenhar()

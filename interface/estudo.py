@@ -32,9 +32,10 @@ from interface.estudo_pm.arvore import ArvoreEstudo, excluir  # noqa: F401
 from interface.estudo_pm.pm_abrir import AbrirPMMixin
 from interface.estudo_pm.pm_selecao import SelecaoPMMixin
 from interface.estudo_pm.pm_aplicar import AplicarPMMixin
+from interface.estudo_pm.pm_material import MaterialPMMixin
 
 
-class PainelPM(AbrirPMMixin, SelecaoPMMixin, AplicarPMMixin, QWidget):
+class PainelPM(AbrirPMMixin, SelecaoPMMixin, AplicarPMMixin, MaterialPMMixin, QWidget):
     """PropertyManager: um painel por comando (fixação, força nos nós, distribuída nas barras)."""
     ok = Signal()
     cancelar = Signal()
@@ -43,7 +44,8 @@ class PainelPM(AbrirPMMixin, SelecaoPMMixin, AplicarPMMixin, QWidget):
 
     TITULOS = {"fixacao": "Acessório de fixação", "nodal": "Força / momento nos nós",
                "dist": "Carga distribuída nas barras", "link": "Link (prender nós sem barra)",
-               "area": "Área (laje, piso, chapa)", "vento": "Vento — barras atingidas"}
+               "area": "Área (laje, piso, chapa)", "vento": "Vento — barras atingidas",
+               "material": "Material dos perfis"}
     GDL_LINK = ("U1 (axial)", "U2 (corte)", "U3 (corte)", "R1 (torção)", "R2 (flexão)", "R3 (flexão)")
 
     def __init__(self, parent=None):
@@ -149,6 +151,7 @@ class PainelPM(AbrirPMMixin, SelecaoPMMixin, AplicarPMMixin, QWidget):
         self.cb_area_tipo.currentIndexChanged.connect(lambda *_: self._area_habilitar())
         self.ck_area_carga.toggled.connect(lambda *_: self._area_habilitar())
         v.addWidget(self.g_area)
+        self._montar_material(v)
 
         # link (como o Link do SAP2000: prende uma peça a outra por nós que não se tocam)
         self.g_link = QGroupBox("Tipo de link")
@@ -294,4 +297,4 @@ class PainelPM(AbrirPMMixin, SelecaoPMMixin, AplicarPMMixin, QWidget):
     # ---- estado ----------------------------------------------------------------------------------------------
     @property
     def alvo(self) -> str:
-        return "barras" if self.modo in ("dist", "area", "vento") else "nos"
+        return "barras" if self.modo in ("dist", "area", "vento", "material") else "nos"

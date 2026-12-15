@@ -2,7 +2,7 @@
 from __future__ import annotations
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDockWidget, QDoubleSpinBox, QFormLayout, QHeaderView, QLabel,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDockWidget, QDoubleSpinBox, QFormLayout, QLabel,
     QPlainTextEdit, QPushButton, QSlider, QStackedWidget, QTableWidget, QToolBar, QVBoxLayout, QWidget)
 from interface.editor import EditorModelo
 from interface.estudo import ArvoreEstudo, PainelPM
@@ -73,7 +73,7 @@ class RibbonMixin:
         botoes_soldagem(self, p, c)                            # Chapa, Tratamento de canto
         p.separador()
         p.grande(c("secao", "Seções", lambda: self.mostrar_aba("Seções"), "Seções do modelo e catálogo de perfis"))
-        p.grande(c("material", "Materiais", lambda: self.mostrar_aba("Materiais"), "Aço e outros materiais"))
+        p.grande(c("material", "Materiais", lambda: self.abrir_pm("material"), "Escolha o material e clique nos perfis"))
         p.grande(c("tabela_barras", "Barras", lambda: self.mostrar_aba("Barras"),
                    "Tabela das barras (perfil, ponto de inserção, liberações)"))
         p.grande(c("area", "Áreas", lambda: self.abrir_pm("area"),
@@ -179,7 +179,7 @@ class RibbonMixin:
             [(v, v) for v in TENSAO_VISTA])
         res("razao", "razao", "Razão (norma)", "Razão (norma)", "Utilização de cada barra pela norma (rode Verificar norma)")
         res("modelo", "sem_resultado", "Sem resultado", "Modelo (seções)", "Volta a mostrar só o modelo")
-        # verificação e comparação pela norma: com o resultado (pedido 09/dez)
+        self.botao_animar(p, c)                                     # Animar a deformada (SW Simulation)
         p.separador()
         self.ac_aisc = c("norma", "Verificar norma", self.verificar, "Verificar as barras pela norma escolhida", "F6")
         p.grande(self.ac_aisc)
@@ -365,9 +365,9 @@ class RibbonMixin:
         self.lb_barra = QLabel("Clique numa barra na vista 3D.")
         self.lb_barra.setWordWrap(True)
         self.tb_est = QTableWidget(0, 7)
-        from interface.janela.mouse import COLUNAS_ESTACAO
-        self.tb_est.setHorizontalHeaderLabels(COLUNAS_ESTACAO)
-        self.tb_est.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        self.tb_est.setHorizontalHeaderLabels(__import__("interface.janela.mouse", fromlist=["x"]).COLUNAS_ESTACAO)
+        from interface.tabela_colunas import configurar as colunas
+        colunas(self.tb_est)                                        # arrastar largura/ordem; botão direito
         v.addWidget(self.lb_barra)
         self.bt_passo = QPushButton("Passo a passo da verificação (como o SAP)…")
         self.bt_passo.setToolTip("Ficha da barra como o Steel Stress Check Information do SAP2000, com as contas de "

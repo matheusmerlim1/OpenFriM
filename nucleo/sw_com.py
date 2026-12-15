@@ -154,8 +154,9 @@ def linhas_do_segmento(seg) -> list[tuple[np.ndarray, np.ndarray]]:
 
 # ---------------------------------------------------------------- corte do sólido
 
-def triangulos(feat) -> list[np.ndarray]:
-    """Malha das faces do recurso, por corpo sólido: [(n, 3, 3) em mm] (cada linha do membro costuma virar um corpo)."""
+def triangulos(feat, nomes: set | None = None) -> list[np.ndarray]:
+    """Malha das faces do recurso, por corpo sólido: [(n, 3, 3) em mm] (cada linha do membro costuma virar um corpo).
+    nomes: recebe os nomes dos corpos (corpos_do_doc não precisa procurar face a face de novo)."""
     por = {}
     for fc in prop(feat, "GetFaces") or ():
         t = prop(fc, "GetTessTriangles", True)
@@ -166,6 +167,8 @@ def triangulos(feat) -> list[np.ndarray]:
         except Exception:  # noqa: BLE001
             chave = ""
         por.setdefault(chave, []).append(np.asarray(t, float).reshape(-1, 3, 3) * 1000)
+    if nomes is not None:
+        nomes |= set(por)
     return [np.vstack(v) for v in por.values()]
 
 
@@ -266,29 +269,57 @@ def abrir(sw, caminho: str | Path):
     return doc, True
 
 
-def ler_doc(doc, log=lambda t: None) -> dict:
-    """Membros estruturais do documento aberto → dicionário de nucleo.leitor_sw."""
+CAIU = (-2147417848, -2147417851, -2147023174, -2147023170)   # desconectado / exceção no servidor / RPC indisponível
+
+
+class SolidworksCaiu(RuntimeError):
+    """O SOLIDWORKS parou no meio da leitura (o que já foi lido fica em `feitos`)."""
+
+
+def _caiu(ex) -> bool:
+    return bool(getattr(ex, "args", None)) and ex.args[0] in CAIU
+
+
+def ler_doc(doc, log=lambda t: None, feitos: dict | None = None) -> dict:
+    """Membros estruturais do documento aberto → dicionário de nucleo.leitor_sw. feitos = {nome: membro} já lidos
+    (numa tentativa anterior que derrubou o SOLIDWORKS): pulados; o membro que derrubou é tentado de novo."""
     from . import perfis_sw as P
+    feitos = {} if feitos is None else feitos
     mat_peca = _material(doc)
-    membros = []
-    f = prop(doc, "FirstFeature")
-    while f is not None:
-        if prop(f, "GetTypeName2") == "WeldMemberFeat":
-            nome = prop(f, "Name")
-            try:
-                membros.append(_membro(f, mat_peca, P))
-                log(f"{nome}: {membros[-1]['perfil']} — {len(membros[-1]['barras'])} linha(s)")
-            except Exception as ex:  # noqa: BLE001 — segue com os demais membros
-                membros.append({"recurso": nome, "perfil": "", "segs": [], "barras": [], "erro": str(ex)})
-                log(f"{nome}: não lido ({ex})")
-        f = prop(f, "GetNextFeature")
+    ordem = []
+    try:
+        f = prop(doc, "FirstFeature")
+        while f is not None:
+            if prop(f, "GetTypeName2") == "WeldMemberFeat":
+                nome = prop(f, "Name")
+                ordem.append(nome)
+                if nome not in feitos:
+                    try:
+                        feitos[nome] = _membro(f, mat_peca, P)
+                        log(f"{nome}: {feitos[nome]['perfil']} — {len(feitos[nome]['barras'])} linha(s)")
+                    except Exception as ex:  # noqa: BLE001 — segue com os demais membros
+                        if _caiu(ex):
+                            raise SolidworksCaiu(nome) from ex
+                        feitos[nome] = {"recurso": nome, "perfil": "", "segs": [], "barras": [], "erro": str(ex)}
+                        log(f"{nome}: não lido ({ex})")
+            f = prop(f, "GetNextFeature")
+    except SolidworksCaiu:
+        raise
+    except Exception as ex:  # noqa: BLE001
+        if _caiu(ex):
+            raise SolidworksCaiu(ordem[-1] if ordem else "") from ex
+        raise
     from .sw_corpos import corpos_do_doc
     try:                                    # chapas e demais corpos (não membros)
-        corpos = corpos_do_doc(doc, log)
+        corpos = corpos_do_doc(doc, log, {c for mb in feitos.values() for c in mb.get("_corpos", ())}
+                               if feitos and all("_corpos" in mb or mb.get("erro") for mb in feitos.values()) else None)
     except Exception as ex:  # noqa: BLE001
+        if _caiu(ex):
+            raise SolidworksCaiu("corpos") from ex
         corpos = []
         log(f"corpos que não são membros: não lidos ({ex})")
-    return {"arquivo": str(prop(doc, "GetPathName")), "material": mat_peca, "membros": membros, "corpos": corpos}
+    return {"arquivo": str(prop(doc, "GetPathName")), "material": mat_peca,
+            "membros": [feitos[n] for n in ordem if n in feitos], "corpos": corpos}
 
 
 def _membro(f, mat_peca, P) -> dict:
@@ -307,7 +338,8 @@ def _membro(f, mat_peca, P) -> dict:
             tam = float(np.linalg.norm(np.ptp(pts, axis=0)))
         except ValueError:
             tam = 0.0
-    tri = triangulos(f)
+    corpos: set = set()
+    tri = triangulos(f, corpos)
     mat = ""
     faces = prop(f, "GetFaces") or ()
     if faces:
@@ -329,28 +361,36 @@ def _membro(f, mat_peca, P) -> dict:
                 barras.append(br)
     return {"recurso": prop(f, "Name"), "perfil": str(prop(d, "ConfigurationName") or ""),
             "biblioteca": str(prop(d, "WeldmentProfilePath") or ""), "material": mat or "", "segs": segs,
-            "barras": barras}
+            "barras": barras, "_corpos": sorted(corpos)}
 
 
-def ler_peca(caminho: str | Path, pid: int | None = None, log=lambda t: None) -> dict:
-    """Lê a peça soldada (abre só para leitura; fecha se abriu aqui)."""
+def ler_peca(caminho: str | Path, pid: int | None = None, log=lambda t: None, tentativas: int = 3) -> dict:
+    """Lê a peça soldada (abre só para leitura; fecha se abriu aqui). Se o SOLIDWORKS PRÓPRIO cai no meio (peça
+    grande — Batentes, 15/dez), abre outro e continua dos membros que faltam (o que derrubou é tentado de novo)."""
     pc = _pc()
     pc.CoInitialize()
     from . import sw_proprio
-    if pid:
-        sw, criado = conectar(pid), False
-    else:                                   # SOLIDWORKS próprio, na área de trabalho virtual separada
-        sw, pid, criado = sw_proprio.conectar(log)
-    try:
-        doc, aqui = abrir(sw, caminho)
+    feitos: dict = {}
+    for k in range(tentativas):
+        if pid:
+            sw, criado = conectar(pid), False
+        else:                               # SOLIDWORKS próprio, na área de trabalho virtual separada
+            sw, pid_p, criado = sw_proprio.conectar(log)
         try:
-            return ler_doc(doc, log)
+            doc, aqui = abrir(sw, caminho)
+            try:
+                return ler_doc(doc, log, feitos)
+            finally:
+                if aqui:
+                    try:
+                        sw.CloseDoc(prop(doc, "GetTitle"))
+                    except Exception:  # noqa: BLE001
+                        pass
+        except SolidworksCaiu as ex:
+            if pid or k == tentativas - 1:  # SOLIDWORKS do usuário: não reabre
+                raise RuntimeError(f"o SOLIDWORKS parou lendo {ex} ({len(feitos)} membro(s) já lidos)") from ex
+            log(f"o SOLIDWORKS parou lendo {ex}; abrindo outro e continuando ({len(feitos)} membro(s) já lidos)…")
         finally:
-            if aqui:
-                try:
-                    sw.CloseDoc(prop(doc, "GetTitle"))
-                except Exception:  # noqa: BLE001
-                    pass
-    finally:
-        if criado:                          # aberto só para esta leitura: fecha (RAM ≤ 1/6 da livre)
-            sw_proprio.fechar(pid)
+            if criado:                      # aberto só para esta leitura: fecha (RAM ≤ 1/6 da livre)
+                sw_proprio.fechar(pid_p)
+    raise RuntimeError("leitura do SOLIDWORKS não concluída")

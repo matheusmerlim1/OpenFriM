@@ -121,6 +121,14 @@ class PainelGrafico(QWidget):
         self.cb_mapa.setToolTip("Cores da escala, do menor ao maior valor")
         fl.addRow("Mapa de cores", self.cb_mapa)
         fl.addRow("Faixas", self.cb_cores)
+        from nucleo.grafico import ESPESSURA_MAX, ESPESSURA_MIN
+        self.sp_esp = QSpinBox()
+        self.sp_esp.setRange(ESPESSURA_MIN, ESPESSURA_MAX)
+        self.sp_esp.setSingleStep(25)
+        self.sp_esp.setSuffix(" %")
+        self.sp_esp.setToolTip("Espessura da barra de cores da legenda: menos = mais magra, mais = mais gorda "
+                               "(100 % = padrão)")
+        fl.addRow("Espessura da barra", self.sp_esp)
         fl.addRow("Tamanho", self.cb_leg)
         self.bt_leg = QPushButton("Legenda: posição padrão")
         self.bt_leg.setToolTip("A legenda pode ser arrastada na vista (clique nela e arraste; a borda redimensiona). "
@@ -198,6 +206,7 @@ class PainelGrafico(QWidget):
         for w in (self.sp_min, self.sp_max, self.sp_pct, self.sp_div, self.sp_L, self.sp_def):
             w.valueChanged.connect(self._editou)
         self.sp_tam.valueChanged.connect(self._editou)
+        self.sp_esp.valueChanged.connect(self._editou)
         for w in (self.cb_cores, self.cb_leg, self.cb_fonte, self.cb_mapa):
             w.currentIndexChanged.connect(self._editou)
         self.cb_def.currentIndexChanged.connect(self._def_escolhida)
@@ -235,6 +244,7 @@ class PainelGrafico(QWidget):
         self.sp_div.setValue(o.flecha_div)
         self.sp_L.setValue(o.flecha_L)
         self.cb_cores.setCurrentIndex(max(self.cb_cores.findData(int(e.n_cores)), 0))
+        self.sp_esp.setValue(int(e.espessura))
         self.cb_leg.setCurrentText(e.legenda)
         self.cb_fonte.setCurrentText(e.fonte)
         self.sp_tam.setValue(int(e.tam_fonte))
@@ -325,7 +335,7 @@ class PainelGrafico(QWidget):
                        cor_texto=self._cores_sel["texto"], cor_legenda=self._cores_sel["legenda"],
                        mapa=self.cb_mapa.currentData(), n_cores=int(self.cb_cores.currentData()),
                        legenda=self.cb_leg.currentText(), maxmin=self.ck_maxmin.isChecked(),
-                       rotulos_fora=self.ck_fora.isChecked())
+                       rotulos_fora=self.ck_fora.isChecked(), espessura=self.sp_esp.value())
 
     def _editou(self, *_):
         if self._carregando:

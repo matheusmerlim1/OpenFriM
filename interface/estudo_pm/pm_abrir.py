@@ -22,11 +22,16 @@ class AbrirPMMixin:
                             "clique DENTRO de um painel fechado para pegá-lo inteiro — clicar de novo tira."
                             if modo == "area" else
                             "Clique nas BARRAS que recebem o vento (clicar de novo tira); ✓ volta à janela do vento."
-                            if modo == "vento" else "Clique nas BARRAS na vista 3D (clicar de novo tira).")}[self.alvo]
+                            if modo == "vento" else
+                            "Escolha o material e clique nos PERFIS (barras) que o recebem — clicar de novo tira."
+                            if modo == "material" else "Clique nas BARRAS na vista 3D (clicar de novo tira).")}[self.alvo]
         self.lb_ajuda.setText(ajuda + " ✓ aplica, ✗ cancela.")
         self.g_fix.setVisible(modo == "fixacao")
         self.g_link.setVisible(modo == "link")
         self.g_area.setVisible(modo == "area")
+        self.g_mat.setVisible(modo == "material")
+        if modo == "material":
+            self._mat_preencher()
         if modo == "area":
             self.cb_area_sec.clear()
             self.cb_area_sec.addItem("(nova seção)", "")
@@ -34,13 +39,13 @@ class AbrirPMMixin:
                 self.cb_area_sec.addItem(nm, nm)
             self.ck_area_carga.setChecked(False)
             self._area_habilitar()
-        self.g_pad.setVisible(modo not in ("fixacao", "link", "vento"))
+        self.g_pad.setVisible(modo not in ("fixacao", "link", "vento", "material"))
         self.g_nod.setVisible(modo == "nodal")
         self.g_dist.setVisible(modo == "dist")
         self.g_norma.setVisible(modo in ("dist", "nodal") and not editando)
         self.g_norma.setChecked(False)
         self._cn_preencher()
-        self.g_rep.setVisible(modo not in ("fixacao", "link", "area", "vento") and not editando)
+        self.g_rep.setVisible(modo not in ("fixacao", "link", "area", "vento", "material") and not editando)
         self.rb_pares.setEnabled(not editando)
         self.rb_primeiro.setEnabled(not editando)
         self.cb_padrao.clear()

@@ -17,7 +17,7 @@ from nucleo import trelica3d as T3
 
 NORMA = "EN 12811-1:2003"
 GAMA_F, GAMA_M = 1.5, 1.1                       # 10.3.2.1 (ELU, cargas permanentes e variáveis) e 10.3.2.2
-TIPOS = {"RA": "Ortogonal (RA)", "SW": "Giratória (SW)"}
+TIPOS = {"RA": "Ortogonal (RA)", "SW": "Giratória (SW)", "PA": "Paralela (PA)"}
 # Tabela C.1 — valores característicos (kN, kN·m); "---" da norma = ausente (classe sem esse valor)
 TABELA_C1 = {
     "RA": {"A": {"Fs": 10.0, "Fp": 20.0}, "B": {"Fs": 15.0, "MB": 0.8, "Fp": 30.0, "MT": 0.13},
@@ -146,7 +146,7 @@ def _do_conjunto(m, nome: str, tubos: list, barras, cont) -> list[dict]:
                 continue
             a2, b2, p2 = tubos[k]
             u2 = (b2 - a2) / np.linalg.norm(b2 - a2)
-            if np.linalg.norm(np.cross(u1, u2)) < 1e-6:
+            if np.linalg.norm(np.cross(u1, u2)) < 1e-2:      # quase colinear (nó a ±0,5 mm do eixo — WK-00399)
                 continue                        # paralelos: emenda, não abraçadeira de cruzamento
             out.append({"no": n, "tipo": "SW" if p2 == "diagonal" else "RA", "feature": nome,
                         "tubo1": [f for f, _ in grupos[ref]], "tubo2": pontas, "u1": u1, "u2": u2, "papel2": p2})
@@ -185,7 +185,8 @@ def _das_ligacoes(m, soltos: list) -> list[dict]:
             continue
         u1, _, f1 = do_no[b["i"]]
         u2, p2, _ = do_no[b["j"]]
-        out.append({"no": b["i"], "tipo": "SW" if p2 == "diagonal" else "RA", "feature": "tubos", "tubo1": [f1],
+        tipo = "PA" if abs(float(u1 @ u2)) > 0.999 else "SW" if p2 == "diagonal" else "RA"    # PA: tubos coligados
+        out.append({"no": b["i"], "tipo": tipo, "feature": "tubos", "tubo1": [f1],
                     "tubo2": [(f, "i")], "u1": u1, "u2": u2, "papel2": p2})
     return out
 
@@ -202,7 +203,8 @@ def esforcos(m, ab: dict, pontas: dict) -> dict:
         ntub = max(ntub, _n_tubos(m, f))
     u1, u2 = ab["u1"], ab["u2"]
     nrm = np.cross(u1, u2)
-    nrm /= np.linalg.norm(nrm)
+    nn = np.linalg.norm(nrm)
+    nrm = nrm / nn if nn > 1e-9 else np.zeros(3)          # paralelos (PA): só o deslizamento conta
     F, M = F / ntub, M / ntub
     return {"Fs1": abs(float(F @ u1)), "Fs2": abs(float(F @ u2)), "Fp": abs(float(F @ nrm)),
             "MB": abs(float(M @ nrm)), "MT": max(abs(float(M @ u1)), abs(float(M @ u2))), "tubos": ntub}

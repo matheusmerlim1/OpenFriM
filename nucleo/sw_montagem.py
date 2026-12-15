@@ -59,6 +59,14 @@ def transformar(dados: dict, arr) -> dict:
     return {**dados, "membros": membros, "corpos": corpos}
 
 
+Y_PARA_Z = [1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0, 0, 1]      # (x, y, z) → (x, −z, y): o Y do SOLIDWORKS vira o Z (vertical)
+
+
+def vertical_y(dados: dict) -> dict:
+    """Documento com Y para cima (padrão do SOLIDWORKS) → sistema do programa (Z para cima, gravidade em −Z)."""
+    return transformar(dados, Y_PARA_Z)
+
+
 def juntar(partes: list[tuple[str, dict, list]], arquivo: str = "") -> dict:
     """[(nome do componente, dados da peça, ArrayData)] → um só dicionário (como ler_peca) com "componentes"."""
     membros, corpos, comps, mats = [], [], [], []

@@ -76,6 +76,15 @@ class DialogoGrafico(QDialog):
         self.cb_leg.setCurrentText(opc.legenda)
         fl.addRow("Cores", self.cb_cores)
         fl.addRow("Tamanho da legenda", self.cb_leg)
+        from nucleo.grafico import ESPESSURA_MAX, ESPESSURA_MIN
+        self.sp_esp = QSpinBox()
+        self.sp_esp.setRange(ESPESSURA_MIN, ESPESSURA_MAX)
+        self.sp_esp.setSingleStep(25)
+        self.sp_esp.setSuffix(" %")
+        self.sp_esp.setValue(int(opc.espessura))
+        self.sp_esp.setToolTip("Barra de cores da legenda: menos = mais magra, mais = mais gorda (100 % = padrão). "
+                               "Vale para todos os resultados")
+        fl.addRow("Espessura da barra de cores", self.sp_esp)
         gl.addLayout(fl)
         v.addWidget(g)
         # deformada
@@ -110,7 +119,9 @@ class DialogoGrafico(QDialog):
     def opcoes(self) -> OpcoesGrafico:
         """As do diálogo sobre as originais (mantém estilos de cada resultado e flecha admissível — 14/dez: o OK
         voltava tudo isso ao padrão)."""
-        return replace(self.opc, un_desloc=self.cb_un["desloc"].currentText(), un_forca=self.cb_un["forca"].currentText(),
+        esp = self.sp_esp.value() if hasattr(self, "sp_esp") else int(self.opc.espessura)
+        estilos = {k: replace(self.opc.estilo(k), espessura=esp) for k in self.opc.estilos}
+        return replace(self.opc, espessura=esp, estilos=estilos, un_desloc=self.cb_un["desloc"].currentText(), un_forca=self.cb_un["forca"].currentText(),
                              un_momento=self.cb_un["momento"].currentText(),
                              un_tensao=self.cb_un["tensao"].currentText(),
                              un_comprimento=self.cb_un["comprimento"].currentText(), decimais=self.sp_dec.value(),

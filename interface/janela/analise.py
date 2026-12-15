@@ -241,11 +241,15 @@ class AnaliseMixin:
 
             def escolher(pai, sap):
                 d = DialogoVerificar(pai, sap)
-                return (d.norma(), d.metodo()) if d.exec() == QDialog.Accepted else None
+                return d.resposta() if d.exec() == QDialog.Accepted else None
         r = escolher(self, self.proj.sap)
         if not r:
             return
         norma, metodo = r
+        if isinstance(norma, (list, tuple)):                       # várias marcadas → Comparar normas
+            if len(norma) > 1:
+                return self.comparar_normas(list(norma), "norma")
+            norma = norma[0]
         ed = self.editor
         if norma != norma_do_modelo(self.proj.sap):
             ed.cb_norma.setCurrentText(norma)                      # dispara o preenchimento da aba Norma

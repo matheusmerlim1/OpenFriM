@@ -1,7 +1,7 @@
 """Diálogos do esboço: plano novo e cota (comprimento/ângulo)."""
 from __future__ import annotations
 import numpy as np
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QLabel,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QLabel,
     QLineEdit, QRadioButton, QVBoxLayout)
 from nucleo import esboco as S
 from interface.esboco.paineis import _spin
@@ -45,7 +45,8 @@ class DialogoPlano(QDialog):
 
     @staticmethod
     def _spin():
-        s = QDoubleSpinBox()
+        from interface.spin_unidades import SpinComprimento
+        s = SpinComprimento()
         s.setRange(-1e7, 1e7)
         s.setDecimals(1)
         s.setSuffix(" mm")

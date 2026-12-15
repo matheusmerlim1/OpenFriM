@@ -88,6 +88,7 @@ class RelacoesMixin:
     def _painel_rel(self):
         if not self.j.proj:
             return
+        self.medida_sel()
         refs = self.refs_sel()
         try:
             tipos = R.relacoes_possiveis(self.m, refs)
@@ -244,6 +245,20 @@ class RelacoesMixin:
             tipo, valor = d.tipo(), d.valor()
         return self._cotar(tipo, refs, valor)
 
+    def medida_sel(self, limpar: bool = False) -> str:
+        """Como o SOLIDWORKS: linha selecionada → "Comprimento: … mm" no canto inferior direito (várias: soma)."""
+        from PySide6.QtWidgets import QLabel
+        lb = getattr(self, "_lb_medida", None)
+        if lb is None:
+            lb = self._lb_medida = QLabel("")
+            self.j.statusBar().addPermanentWidget(lb)
+        ls = [] if limpar else [self.linhas[k] for k in self.sel if k < len(self.linhas)]
+        Ls = [float(np.linalg.norm(np.asarray(ln["b"], float) - np.asarray(ln["a"], float))) for ln in ls]
+        txt = "" if not Ls else (f"Comprimento: {Ls[0]:.2f} mm" if len(Ls) == 1 else
+                                 f"Comprimento total: {sum(Ls):.2f} mm ({len(Ls)} linhas)")
+        lb.setText(txt.replace(".", ","))
+        return lb.text()
+
     def _clique_cota(self, x, y):
         """Cota inteligente (SOLIDWORKS): clique na entidade (ou em duas); o clique seguinte num lugar vazio coloca a
         cota ali e abre a caixa Modificar. Entre dois pontos o lugar escolhe: acima/abaixo horizontal, ao lado
@@ -275,6 +290,8 @@ class RelacoesMixin:
             self._aviso("Cota inteligente", f"não há cota entre {', '.join(refs)}")
             return False
         base = self._base_pl()
+        if base is None and tipo in ("distancia_h", "distancia_v"):    # esboço 3D: entre dois pontos = distância real
+            tipo = "distancia"
         try:
             atual = R.valor_atual(self.m, tipo, refs, base)
         except Exception:                                           # noqa: BLE001

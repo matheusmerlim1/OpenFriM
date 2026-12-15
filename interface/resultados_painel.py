@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QAbstractItemView, QCheckBox, QHBoxLayout, QHeaderView, QLabel, QTableWidget, \
+from PySide6.QtWidgets import QAbstractItemView, QCheckBox, QHBoxLayout, QLabel, QTableWidget, \
     QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget
 
 from nucleo.conversor_sap import expandir
@@ -53,7 +53,8 @@ class _Tab(QTableWidget):
     def __init__(self, colunas):
         super().__init__(0, len(colunas))
         self.setHorizontalHeaderLabels(colunas)
-        self.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        from interface.tabela_colunas import configurar
+        configurar(self)                               # arrastar largura/ordem; botão direito no cabeçalho
         self.verticalHeader().setVisible(False)
         self.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.setSelectionMode(QAbstractItemView.SingleSelection)
@@ -75,6 +76,8 @@ class _Tab(QTableWidget):
                     it.setForeground(Qt.red)
                 self.setItem(i, j, it)
         self.setSortingEnabled(True)
+        from interface.tabela_colunas import ajustar
+        ajustar(self)
 
 
 class PainelResultados(QWidget):

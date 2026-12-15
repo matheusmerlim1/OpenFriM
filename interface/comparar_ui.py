@@ -17,8 +17,10 @@ class DialogoVerificar(QDialog):
         super().__init__(pai)
         self.setWindowTitle("Verificar norma")
         v = QVBoxLayout(self)
-        v.addWidget(QLabel("Escolha a norma para verificar as barras:"))
+        v.addWidget(QLabel("Clique nas normas para verificar as barras — uma ou mais (com duas ou mais, compara as "
+                           "normas e mostra a que governa em cada barra):"))
         self.lista = QListWidget()
+        self.lista.setSelectionMode(QListWidget.MultiSelection)     # cada clique marca/desmarca (pedido 15/dez)
         atual = norma_do_modelo(m)
         for n, e in NORMAS.items():
             it = QListWidgetItem(f"{n}   —   {e['titulo']}")
@@ -26,6 +28,7 @@ class DialogoVerificar(QDialog):
             self.lista.addItem(it)
             if n == atual:
                 self.lista.setCurrentItem(it)
+                it.setSelected(True)
         self.lista.setMinimumHeight(150)
         v.addWidget(self.lista)
         f = QFormLayout()
@@ -38,7 +41,7 @@ class DialogoVerificar(QDialog):
         v.addWidget(self.lb_nota)
         self._m, self._atual = m, atual
         self.lista.currentItemChanged.connect(lambda *_: self._norma_mudou())
-        self.lista.itemDoubleClicked.connect(lambda *_: self.accept())
+        self.lista.itemSelectionChanged.connect(self._marcadas_mudou)
         self._norma_mudou()
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         bb.button(QDialogButtonBox.Ok).setText("Verificar")
@@ -46,7 +49,26 @@ class DialogoVerificar(QDialog):
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)
         v.addWidget(bb)
-        self.resize(560, 380)
+        self.bt_ok = bb.button(QDialogButtonBox.Ok)
+        self._marcadas_mudou()
+        self.resize(560, 400)
+
+    def normas(self) -> list[str]:
+        """Normas marcadas, na ordem da lista."""
+        return [self.lista.item(i).data(Qt.UserRole) for i in range(self.lista.count())
+                if self.lista.item(i).isSelected()]
+
+    def _marcadas_mudou(self):
+        k = len(self.normas())
+        self.bt_ok.setEnabled(k > 0)
+        self.bt_ok.setText(f"Comparar {k} normas" if k > 1 else "Verificar")
+        self.cb_metodo.setEnabled(k <= 1)
+        self.cb_metodo.setToolTip("" if k <= 1 else "Comparando normas: cada uma usa o seu método padrão")
+
+    def resposta(self):
+        """(norma, método) com uma norma marcada; (lista de normas, None) com duas ou mais."""
+        ns = self.normas()
+        return (self.norma(), self.metodo()) if len(ns) <= 1 else (ns, None)
 
     def _norma_mudou(self):
         n = self.norma()
@@ -58,16 +80,21 @@ class DialogoVerificar(QDialog):
         self.lb_nota.setText(f"<b>{e['titulo']}</b> — {e['nota']}")
 
     def norma(self) -> str:
+        ns = self.normas() if hasattr(self, "bt_ok") else []
         it = self.lista.currentItem()
-        return it.data(Qt.UserRole) if it else self._atual
+        cur = it.data(Qt.UserRole) if it else self._atual
+        return cur if cur in ns or len(ns) != 1 else ns[0]
 
     def metodo(self) -> str:
         return self.cb_metodo.currentText()
 
     def escolher(self, norma: str, metodo: str | None = None):
+        """Marca só esta norma (testes e atalhos)."""
+        from PySide6.QtCore import QItemSelectionModel
+        self.lista.clearSelection()
         for i in range(self.lista.count()):
             if self.lista.item(i).data(Qt.UserRole) == norma:
-                self.lista.setCurrentRow(i)
+                self.lista.setCurrentRow(i, QItemSelectionModel.Select)
         if metodo:
             self.cb_metodo.setCurrentText(metodo)
 

@@ -47,6 +47,19 @@ class PerfisMixin:
         self.desenhar()
         return novas
 
+    def importar_biblioteca_sw(self):
+        """Lê as bibliotecas de perfis do SOLIDWORKS desta máquina (pasta padrão + "Weldment Profile Folders" das
+        opções, ex. a da empresa com os tubos NBR 5590) para o seletor de perfis. Só lê o que ainda não foi lido."""
+        from nucleo import importar_perfis as IP
+        pastas = IP.pastas()
+        self.log("Biblioteca de perfis do SOLIDWORKS: lendo " + "; ".join(map(str, pastas))
+                 + " (num SOLIDWORKS próprio, em segundo plano; pode levar alguns minutos)…")
+
+        def fim(r):
+            self.log(f"Biblioteca de perfis: {r['perfis']} perfis no seletor ({r['arquivos_novos']} arquivo(s) "
+                     f"novo(s)); {len(r['avisos'])} perfil(is) não lido(s). Aparecem ao abrir o Membro estrutural.")
+        self._em_segundo_plano(IP.importar, fim, "", lambda t: None)
+
     def meus_perfis(self, exec_: bool = True):
         """Catálogo do usuário (criar/editar/remover perfis) — o seletor de perfis passa a listá-los."""
         from interface.meus_perfis_ui import DialogoMeusPerfis
@@ -108,6 +121,9 @@ class PerfisMixin:
             return
         if acao == "editar_perfil":
             return self.editar_perfil(p)
+        if acao == "editar_nodais":
+            from interface.janela.editar_cargas_nos import editar
+            return editar(self, p)
         if acao == "material":
             self.editar_material(p)
             return

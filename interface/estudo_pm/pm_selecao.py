@@ -28,6 +28,8 @@ class SelecaoPMMixin:
             self._cn_memo()
         if self.modo == "area":
             self._area_resumo()
+        if self.modo == "material":
+            self._mat_resumo()
         if self.modo == "dist" and hasattr(self, "rb_pressao"):
             self._habilitar()
         self.selecao_mudou.emit()

@@ -2,7 +2,7 @@
 from __future__ import annotations
 import re
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QHeaderView, QPushButton, QTableWidget,
+from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QPushButton, QTableWidget,
     QTableWidgetItem, QWidget)
 
 
@@ -39,7 +39,8 @@ class Tabela(QTableWidget):
     def __init__(self, colunas, so_leitura=()):
         super().__init__(0, len(colunas))
         self.setHorizontalHeaderLabels(colunas)
-        self.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        from interface.tabela_colunas import configurar
+        configurar(self)
         self.horizontalHeader().setStretchLastSection(True)
         self.verticalHeader().setVisible(False)
         self.setSelectionBehavior(QAbstractItemView.SelectRows)
@@ -58,6 +59,8 @@ class Tabela(QTableWidget):
                     it.setFlags(it.flags() & ~Qt.ItemIsEditable)
                 self.setItem(i, j, it)
         self.blockSignals(False)
+        from interface.tabela_colunas import ajustar
+        ajustar(self)
 
     def texto(self, i, j) -> str:
         w = self.cellWidget(i, j)

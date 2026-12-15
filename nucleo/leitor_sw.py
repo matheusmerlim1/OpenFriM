@@ -273,10 +273,16 @@ def aplicar(m, dados: dict, tol: float = 1.0) -> dict:
     {"barras": [...], "secoes": [...], "materiais": [...], "avisos": [...]}."""
     from .esboco import esboco_do_modelo, nova_linha
     from .modelador import importar_linhas
+    from .sw_sem_perfil import so_esboco as _so_esboco, tubo_pelo_nome
     avisos, cache, novas_tot, secoes, mats = [], {}, [], [], []
     for mb in dados.get("membros", []):
-        if not mb.get("segs") or not mb.get("barras"):
-            avisos.append(f"{mb.get('recurso', '?')}: sem esboço do perfil ou sem linhas — ignorado")
+        if not mb.get("segs") and tubo_pelo_nome(mb.get("perfil", "")):
+            mb = {**mb, "segs": tubo_pelo_nome(mb["perfil"])}      # tubo sem esboço legível: Ø × parede do nome
+        if not mb.get("barras"):
+            avisos.append(f"{mb.get('recurso', '?')}: sem linhas — ignorado")
+            continue
+        if not mb.get("segs"):
+            avisos.append(f"{mb.get('recurso', '?')}: sem esboço do perfil — " + _so_esboco(m, mb, tol))
             continue
         mat, props, av = material_do_sw(mb.get("material") or dados.get("material", ""), m.materiais)
         if av and av not in avisos:
@@ -285,7 +291,8 @@ def aplicar(m, dados: dict, tol: float = 1.0) -> dict:
         try:
             nome, ent, esp = _secao(m, mb, mat, props, familia, cache)
         except ValueError as ex:
-            avisos.append(f"{mb.get('recurso', '?')} ({mb.get('perfil', '')}): perfil não lido ({ex}) — ignorado")
+            avisos.append(f"{mb.get('recurso', '?')} ({mb.get('perfil', '')}): perfil não lido ({ex}) — "
+                          + _so_esboco(m, mb, tol))
             continue
         secoes.append(nome)
         mats.append(mat)
@@ -322,6 +329,13 @@ def aplicar(m, dados: dict, tol: float = 1.0) -> dict:
                     off = [0.0, round(-float(resto[1]), 3), round(-float(resto[0]), 3)]
             antes = set(m.barras)
             fs = importar_linhas(m, [(a, b)], sec, tol=tol)
+            if not fs and not set(m.barras) - antes:        # a linha já tinha barra (outro membro no mesmo esboço)
+                ja = sorted({bb["secao"] for f, bb in m.barras.items() if _na_linha(m.juntas[bb["i"]], a, b, tol)
+                             and _na_linha(m.juntas[bb["j"]], a, b, tol)} - {sec})
+                if ja:
+                    avisos.append(f"{mb.get('recurso', '?')} ({sec}): linha {np.round(a).tolist()}→{np.round(b).tolist()} "
+                                  f"já é de outro membro ({', '.join(ja)}) — dois perfis sobrepostos no SOLIDWORKS; "
+                                  "ficou o primeiro")
             for f in fs:
                 bb = m.barras[f]
                 bb["cardinal"], bb["ang"] = card, ang

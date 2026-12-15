@@ -5,13 +5,35 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtWidgets import QMessageBox
+from PySide6.QtWidgets import QApplication, QInputDialog, QMessageBox
 
 from nucleo import origem as O
 
 
 class OrigemMixin:
     """Verifica e atualiza o modelo a partir do documento de origem."""
+
+    def _vertical_y(self, vertical: str | None, perguntar: bool) -> bool:
+        """Eixo que aponta para cima no documento do SOLIDWORKS: Y (padrão do SOLIDWORKS) ou Z (template Friplan).
+        O OpenFriM tem Z para cima (gravidade em −Z); documento com Y para cima é girado na leitura."""
+        if vertical is not None:
+            return str(vertical).upper().startswith("Y")
+        if not perguntar or QApplication.instance() is None or QApplication.platformName() == "offscreen":    # testes: documentos com Z para cima
+            return False
+        itens = ["Y — padrão do SOLIDWORKS", "Z — template Friplan"]
+        atual = 0 if str(self.cfg.value("sw/vertical", "Y")) == "Y" else 1
+        txt = "Qual eixo aponta para cima no documento do SOLIDWORKS?\n(no OpenFriM a vertical é Z, gravidade em −Z)"
+        it, ok = QInputDialog.getItem(self, "Eixo vertical do documento", txt, itens, atual, False)
+        vy = (it if ok else itens[atual]).startswith("Y")
+        self.cfg.setValue("sw/vertical", "Y" if vy else "Z")
+        return vy
+
+    def _na_vertical(self, dados: dict, vy) -> dict:
+        if not vy:
+            return dados
+        from nucleo.sw_montagem import vertical_y
+        self.log("SOLIDWORKS com Y para cima: modelo girado para Z vertical (gravidade em −Z).")
+        return vertical_y(dados)
 
     def registrar_origem(self, arq, tipo: str, dados: dict | None = None, opcoes: dict | None = None):
         if not arq or not Path(arq).exists() or not self.proj:
@@ -88,7 +110,7 @@ class OrigemMixin:
             linhas, _ = ler_linhas(arq)
             importar_linhas(novo, linhas, sec[0][0] if sec else None, tol=tol)
         else:
-            novo, _ = leitor_sw.modelo_de_sw(dados, tol=tol)
+            novo, _ = leitor_sw.modelo_de_sw(self._na_vertical(dados, o.get("opcoes", {}).get("vertical_y")), tol=tol)
             if o.get("opcoes", {}).get("ligar"):
                 ligar_tubos.ligar(novo)
         avisos = O.atualizar(velho, novo)

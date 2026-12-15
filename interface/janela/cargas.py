@@ -20,7 +20,7 @@ class CargasMixin:
             self.esb.fechar_membro(redesenhar=False)
         self.voltar_ao_modelo()
         m = self.proj.sap
-        if modo not in ("fixacao", "link", "vento") and padrao is None and not editando:
+        if modo not in ("fixacao", "link", "vento", "material") and padrao is None and not editando:
             atual = self.cb_combo.currentText()
             padrao = atual if atual in m.padroes else next(iter(m.padroes), "DEAD")
         self.pm.abrir(modo, m, padrao, editando)
@@ -28,7 +28,7 @@ class CargasMixin:
         self._docks["Estudo"].show()
         self._docks["Estudo"].raise_()
         self.pm_ativo = True
-        if modo not in ("fixacao", "link", "vento"):
+        if modo not in ("fixacao", "link", "vento", "material"):
             self._pm_padrao(self.pm.cb_padrao.currentText())
         self.desenhar()
 
@@ -227,6 +227,10 @@ class CargasMixin:
             return
         if ch[0] == "membro":
             self.esb.editar_membro(ch[1], ch[2], ch[3])
+            return
+        if ch[0] == "grupo_nodal":                         # "Forças nos nós — N": tabela de todas
+            from interface.janela.editar_cargas_nos import editar
+            editar(self, ch[1])
             return
         if ch[0] == "chapa":
             self.esb.abrir_chapa(editar=ch[1])

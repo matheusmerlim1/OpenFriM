@@ -367,7 +367,7 @@ def catalogo_de_brutos(bruto: dict, existentes=()) -> tuple[dict, list[str]]:
             ent["origem"] = f"SOLIDWORKS: {chave} [{config}]"
             nome = nome_perfil(config)
             if nome in usados:
-                nome = f"{nome}_{pasta.replace(' ', '').upper()}"
+                nome = f"{nome}_{pasta.replace(' ', '').replace('/', '_').upper()}"
             if nome in usados:
                 avisos.append(f"{chave} {config}: nome repetido")
                 continue

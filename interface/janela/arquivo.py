@@ -10,8 +10,7 @@ from nucleo import registro_erros as R
 from interface.janela.constantes import VERSAO
 
 
-FILTROS_SALVAR = ("OpenFriM / SAP2000 com os dados do OpenFriM (*.$2k);;SAP2000 — só o modelo (*.s2k);;"
-                  "SOLIDWORKS — peça soldada (*.sldprt)")
+FILTROS_SALVAR = "OpenFriM / SAP2000 com os dados do OpenFriM (*.$2k);;SAP2000 — só o modelo (*.s2k);;SOLIDWORKS — peça soldada (*.sldprt)"
 
 
 class ArquivoMixin:
@@ -128,7 +127,8 @@ class ArquivoMixin:
         self.desenhar(resetar_camera=True)
         return novas
 
-    def importar_sw(self, arq: str | None = None, novo: bool = False, dados: dict | None = None, tol: float = 1.0):
+    def importar_sw(self, arq: str | None = None, novo: bool = False, dados: dict | None = None, tol: float = 1.0,
+                    vertical: str | None = None):
         """Peça soldada do SOLIDWORKS → barras com o perfil, o material, o ângulo e o ponto de inserção de cada
         membro estrutural (nucleo.sw_com lê pelo SOLIDWORKS; nucleo.leitor_sw converte). novo: modelo novo (Abrir);
         senão, entra no modelo aberto (como o IGES). dados: já lidos (sem SOLIDWORKS — testes)."""
@@ -140,6 +140,7 @@ class ArquivoMixin:
             if not arq:
                 return None
         self._sw_novo, self._sw_arq, self._sw_tol = novo, arq, tol
+        self._sw_vy = self._vertical_y(vertical, dados is None)
         if dados is not None:
             return self._sw_lido(dados)
         if not sw_com.disponivel():
@@ -159,6 +160,7 @@ class ArquivoMixin:
     def _sw_lido(self, dados: dict):
         from nucleo import leitor_sw
         arq = self._sw_arq or dados.get("arquivo", "")
+        dados = self._na_vertical(dados, self._sw_vy)      # Y para cima no documento → Z
         if self._sw_novo or not self.proj:
             proj = Projeto.novo(Path(arq).parent / f"{Path(arq).stem} - opensees" if arq else None)
             if arq:
@@ -183,7 +185,7 @@ class ArquivoMixin:
         else:
             ligar = False
         if so_este:
-            self.registrar_origem(arq, "solidworks", dados, {"tol": self._sw_tol, "ligar": ligar})
+            self.registrar_origem(arq, "solidworks", dados, {"tol": self._sw_tol, "ligar": ligar, "vertical_y": self._sw_vy})
         if self._sw_novo:
             self.modificado = True
             self._titulo()
@@ -202,7 +204,8 @@ class ArquivoMixin:
         self.log(f"Andaime: {r['abracadeiras']} abraçadeira(s) entre tubos encostados (eixos a até "
                  f"{r['dist_max']:.0f} mm) — {len(r['barras_novas'])} barra(s) curta(s) {LT.SECAO} e "
                  f"{r['coincidentes']} cruzamento(s) no mesmo nó"
-                 + (f"; {len(r['isolados'])} tubo(s) sem contato com outro (conferir)" if r["isolados"] else ""))
+                 + (f"; {len(r['isolados'])} tubo(s) sem contato e {len(r['grupos_soltos'])} grupo(s) solto(s) do resto "
+                    "(conferir)" if r["isolados"] or r["grupos_soltos"] else ""))
         self.editor.recarregar()
         self._modelo_mudou()
         self.desenhar()

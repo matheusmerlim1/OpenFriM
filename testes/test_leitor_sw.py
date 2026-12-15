@@ -236,3 +236,34 @@ def test_corte_do_meio_contaminado_usa_outro_corte():
     m, r = L.modelo_de_sw(_dados(I, [{"a": a, "b": b, "corte": sujo, "cortes": [bom, bom]}], perfil="I200"))
     bb = m.barras[r["barras"][0]]
     assert L.erro_barra(m, r["barras"][0], bom) < 0.5 and not [t for t in r["avisos"] if "encaixou" in t]
+
+
+def test_dois_membros_na_mesma_linha_avisa():
+    """Batentes (15/dez): W200 x 22,5 e W250 x 38,5 na MESMA linha do esboço — a 2ª barra sumia sem aviso."""
+    a, b = [0, 0, 0], [3000, 0, 0]
+    dados = {"arquivo": "x.sldprt", "material": "", "membros": [
+        {"recurso": "W250", "perfil": "W250", "segs": I, "barras": [{"a": a, "b": b, "corte": _corte(I, a, b, 0.0)}]},
+        {"recurso": "W200", "perfil": "W200", "segs": LD, "barras": [{"a": a, "b": b, "corte": _corte(LD, a, b, 0.0)}]}]}
+    m, r = L.modelo_de_sw(dados, tol=1.0)
+    assert len(m.barras) == 1 and m.barras[next(iter(m.barras))]["secao"] == "W250"
+    assert any("W200" in t and "sobrepostos" in t for t in r["avisos"])
+
+
+def test_tubo_sem_esboco_usa_o_nome_e_o_resto_fica_no_esboco():
+    """Pino.SLDPRT (15/dez): tubo 'sem esboço do perfil — ignorado'. O tubo sai do nome (Ø × parede); membro sem
+    perfil nenhum deixa as linhas no esboço (sem perfil) para o usuário modelar depois."""
+    from nucleo.esboco import esboco_do_modelo
+    from nucleo.sw_sem_perfil import tubo_pelo_nome
+    assert tubo_pelo_nome("TUBO SCH. 80 Ø168,30 x 10,97 ESP. mm") == [["C", 0, 0, 84.15], ["C", 0, 0, 84.15 - 10.97]]
+    assert tubo_pelo_nome("W 250 x 38,5") == []
+    dados = {"arquivo": "Pino.sldprt", "material": "", "membros": [
+        {"recurso": "Tubo(1)", "perfil": "TUBO SCH. 80 Ø168,30 x 10,97 ESP. mm", "segs": [],
+         "barras": [{"a": [0, 0, 0], "b": [0, 0, 2000]}]},
+        {"recurso": "Especial(1)", "perfil": "PERFIL DA EMPRESA", "segs": [],
+         "barras": [{"a": [1000, 0, 0], "b": [1000, 0, 2000]}, {"a": [1000, 0, 2000], "b": [3000, 0, 2000]}]}]}
+    m, r = L.modelo_de_sw(dados, tol=1.0)
+    assert len(m.barras) == 1
+    sec = m.secoes[m.barras[next(iter(m.barras))]["secao"]]
+    assert sec["Shape"] == "Pipe" and sec["t3"] == pytest.approx(168.3, abs=0.5)
+    sem = [ln for ln in esboco_do_modelo(m)["linhas"] if not ln["perfil"]]
+    assert len(sem) == 2 and any("só no esboço" in a for a in r["avisos"])

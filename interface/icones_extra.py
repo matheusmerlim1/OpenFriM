@@ -315,6 +315,14 @@ def _icone_extra(nome, p, pen, ponto, azul, cinza, laranja):
         p.drawPath(cam)
         pen(QColor("#c62828"), 2.0)
         p.drawPolyline(QPolygonF([QPointF(20, 20), QPointF(23, 24), QPointF(21, 27), QPointF(25, 30)]))
+    elif nome == "animar":                                 # deformadas sucessivas + botão play
+        for k, cor in enumerate(("#cfd8dc", "#90a4ae", "#1565c0")):
+            pen(QColor(cor), 2.0)
+            p.drawLine(QPointF(3, 8), QPointF(20, 8 + 5 * k))
+        p.setBrush(laranja)
+        p.setPen(Qt.NoPen)
+        p.drawPolygon(QPolygonF([QPointF(17, 18), QPointF(29, 24), QPointF(17, 30)]))
+        p.setBrush(Qt.NoBrush)
     elif nome == "icamento":                               # gancho, 2 lingas e a peça içada
         pen(cinza, 2.0)
         p.drawArc(QRectF(13, 1, 6, 6), 180 * 16, 270 * 16)

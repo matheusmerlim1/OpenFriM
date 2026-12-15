@@ -58,6 +58,7 @@ class MenusMixin:
         self._acao(m, "Novo padrão de carga…", lambda: self._arvore_acao("novo_padrao", None))
         m = mb.addMenu("E&ditar")
         self._acao(m, "Meus perfis (catálogo)…", lambda: self.meus_perfis())
+        self._acao(m, "Importar biblioteca de perfis do SOLIDWORKS", lambda: self.importar_biblioteca_sw())
         self._acao(m, "Desfazer", lambda: self.desfazer(), "Ctrl+Z")
         self._acao(m, "Refazer", lambda: self.refazer(), "Ctrl+Y")
         self.menu_vista = mb.addMenu("&Vista")

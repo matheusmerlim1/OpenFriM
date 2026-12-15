@@ -156,11 +156,11 @@ def quadro(piores: list, abrac: dict | None) -> list[dict]:
 
 
 def piores_abracadeiras(abrac: dict | None) -> list[dict]:
-    """A ortogonal (RA) e a giratória (SW) de maior razão."""
+    """A ortogonal (RA), a giratória (SW) e a paralela (PA, tubos coligados) de maior razão."""
     if not abrac:
         return []
     out = []
-    for t in ("RA", "SW"):
+    for t in ("RA", "SW", "PA"):
         lst = [x for x in abrac["abracadeiras"] if x["tipo"] == t]
         if lst:
             out.append(max(lst, key=lambda x: x["razao"]))

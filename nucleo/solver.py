@@ -152,11 +152,33 @@ def _areas(mod: Modelo, K: np.ndarray) -> None:
         AR.penalizar(K, nos, eqs)
 
 
+def _montar_esparsa(ndof: int, blocos: list, mod: Modelo, fator: float = 1e5):
+    """K esparsa (CSR) das barras + vínculos por penalidade (mesma regra de _vinculos)."""
+    from scipy.sparse import coo_matrix
+    I = np.concatenate([np.repeat(d, 12) for d, _ in blocos]) if blocos else np.zeros(0, int)
+    J = np.concatenate([np.tile(d, 12) for d, _ in blocos]) if blocos else np.zeros(0, int)
+    V = np.concatenate([kg.ravel() for _, kg in blocos]) if blocos else np.zeros(0)
+    K = coo_matrix((V, (I, J)), shape=(ndof, ndof)).tocsr()
+    if getattr(mod, "vinculos", None):
+        d = np.abs(K.diagonal())
+        pi, pj, pv = [], [], []
+        for a, b, gdl in mod.vinculos:
+            for g, v in enumerate(gdl):
+                if v:
+                    ia, ib = 6 * (a - 1) + g, 6 * (b - 1) + g
+                    kp = fator * max(d[ia], d[ib], 1.0)
+                    pi += [ia, ib, ia, ib]
+                    pj += [ia, ib, ib, ia]
+                    pv += [kp, kp, -kp, -kp]
+        K = K + coo_matrix((pv, (pi, pj)), shape=(ndof, ndof)).tocsr()
+    return K
+
+
 def _sem_rigidez(mod: Modelo, K: np.ndarray, livre: np.ndarray) -> np.ndarray:
     """GDL livres sem rigidez (travados para não ficar singular). A referência é o maior termo da diagonal FORA dos
     GDL com penalidade (diafragma/corpo/vínculo): com ela a referência subia a ~1e17 e a translação das colunas
     (~1e3) era travada como 'sem rigidez' — a carga lateral sumia nas reações (teste do diafragma, 09/dez)."""
-    diag = np.abs(np.diag(K))
+    diag = np.abs(K.diagonal())                 # matriz cheia ou esparsa
     pen = np.zeros(len(diag), bool)
     for nos, eqs in getattr(mod, "restricoes_lin", None) or []:
         for e in eqs:
@@ -188,17 +210,23 @@ def _resolver(K: np.ndarray, F: np.ndarray) -> np.ndarray:
 def resolver_1a_ordem(mod: Modelo, tipo: str = "1a-elastica") -> Resultados:
     n = len(mod.nos)
     ndof = 6 * n
-    K = np.zeros((ndof, ndof))
+    esparsa = ndof > GDL_ESPARSO and not getattr(mod, "cascas", None) and not getattr(mod, "restricoes_lin", None)
     F = np.array([c for no in mod.nos for c in no.carga], dtype=float)
-    cache = []
+    cache, blocos = [], []
     for b in mod.barras:
         k, f, T, L = dados_barra(mod, b)
         dofs = np.r_[6 * (b.ni - 1):6 * b.ni, 6 * (b.nj - 1):6 * b.nj]
-        K[np.ix_(dofs, dofs)] += T.T @ k @ T
+        blocos.append((dofs, T.T @ k @ T))
         F[dofs] -= T.T @ f
         cache.append((k, f, T, dofs))
-    _areas(mod, K)
-    _vinculos(mod, K)
+    if esparsa:                 # andaime com milhares de nós: a matriz cheia não cabe na memória (WK-00399: 22 GB)
+        K = _montar_esparsa(ndof, blocos, mod)
+    else:
+        K = np.zeros((ndof, ndof))
+        for dofs, kg in blocos:
+            K[np.ix_(dofs, dofs)] += kg
+        _areas(mod, K)
+        _vinculos(mod, K)
     restr = np.array([r for no in mod.nos for r in no.restricao])
     if (not getattr(mod, "cascas", None) and not getattr(mod, "restricoes_lin", None)
             and all(no.z == 0 for no in mod.nos) and not any(no.carga[g] or no.recalque[g] for no in mod.nos for g in (2, 3, 4))
@@ -213,8 +241,16 @@ def resolver_1a_ordem(mod: Modelo, tipo: str = "1a-elastica") -> Resultados:
     livre &= ~sem_rig
     d = np.zeros(ndof)
     d[restr] = pres[restr]
-    Kff = K[np.ix_(livre, livre)]
-    d[livre] = _resolver(Kff, F[livre] - K[np.ix_(livre, restr)] @ d[restr])
+    if esparsa:
+        from scipy.sparse.linalg import splu
+        Kl = K[livre]
+        try:
+            d[livre] = splu(Kl[:, livre].tocsc()).solve(F[livre] - Kl[:, restr] @ d[restr])
+        except RuntimeError as e:
+            raise np.linalg.LinAlgError(str(e)) from None
+    else:
+        Kff = K[np.ix_(livre, livre)]
+        d[livre] = _resolver(Kff, F[livre] - K[np.ix_(livre, restr)] @ d[restr])
     R = K @ d - F
     R[livre] = 0.0
     R[sem_rig] = 0.0

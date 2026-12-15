@@ -93,3 +93,21 @@ def test_tema_caesar_cores_do_caesar_ii(j):
     j.definir_tema("escuro")
     assert "#8dc63f" not in j.statusBar().styleSheet() and T.escuro_na_tela(app)
     assert j.statusBar().palette().window().color().lightness() < 128
+
+
+def test_painel_criado_no_escuro_fica_legivel_no_claro():
+    """15/dez: propriedades do gráfico criadas no escuro e mostradas depois no claro tinham texto branco."""
+    QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+    from PySide6.QtCore import Qt
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    from interface.grafico_prop import PainelGrafico
+    try:
+        T.aplicar_qt(app, "escuro")
+        pg = PainelGrafico()
+        T.aplicar_qt(app, "claro")
+        soltos = [w for w in pg.findChildren(QtWidgets.QWidget) if not w.testAttribute(Qt.WidgetAttribute.WA_SetPalette)]
+        assert {w.palette().windowText().color().lightness() < 128 for w in soltos} == {True}
+        T.aplicar_qt(app, "escuro")
+        assert {w.palette().windowText().color().lightness() > 128 for w in soltos} == {True}
+    finally:
+        T.aplicar_qt(app, "claro")

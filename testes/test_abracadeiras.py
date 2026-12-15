@@ -64,7 +64,7 @@ def test_contraventamento_diagonal_conta_a_mao(tmp_path):
     a giratória da diagonal escorrega com N: razão = γF·N / (Fs,k/γM) = 1,5·1,80 / (15/1,1)."""
     p, _ = _contrav(tmp_path)
     lst = AB.abracadeiras(p.sap)
-    assert {t: sum(a["tipo"] == t for a in lst) for t in AB.TIPOS} == {"RA": 8, "SW": 12}
+    assert {t: sum(a["tipo"] == t for a in lst) for t in AB.TIPOS} == {"RA": 8, "SW": 12, "PA": 0}
     res = AB.verificar(p, ["W"])
     N = 1.5 * math.hypot(3000, 2000) / 3000
     pes = [x for x in res["abracadeiras"] if x["tipo"] == "SW" and p.sap.juntas[x["no"]][2] == 0]   # painel de baixo
@@ -126,3 +126,15 @@ def test_botao_abracadeiras_na_janela(j, tmp_path):
     pior, forca = AB.mais_carregada(j.abrac_res)
     assert pior["razao"] == max(x["razao"] for x in j.abrac_res["abracadeiras"])
     assert AB.texto_abracadeira(pior).startswith(f"nó {pior['no']} — ")
+
+
+def test_tubo_partido_fora_do_eixo_nao_vira_abracadeira():
+    """WK-00399 (15/dez): o nó de carga a 0,5 mm do eixo partia o tubo em dois trechos quase colineares e aparecia uma
+    abraçadeira ortogonal falsa (Fs = normal do tubo, razão 11,5)."""
+    from nucleo import modelador as M
+    m = M.novo_modelo()
+    m.secoes["T48"] = M.secao_parametrica("T48", "Pipe", "A36", 48.3, tw=3.2)
+    a, n, b = M.adicionar_no(m, 0, 0, 0), M.adicionar_no(m, 1000, 0.5, 0), M.adicionar_no(m, 2000, 0, 0)
+    M.adicionar_barra(m, a, n, "T48")
+    M.adicionar_barra(m, n, b, "T48")
+    assert not [x for x in AB.abracadeiras(m) if x["no"] == n]

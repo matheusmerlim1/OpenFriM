@@ -65,6 +65,36 @@ def pares(tubos: list[tuple], dist_max: float, sobra: float) -> list[tuple]:
     return out
 
 
+def paralelos(tubos: list[tuple], dist_max: float, tol: float = 1.0) -> list[tuple]:
+    """[(k1, k2, s0, s1)] — tubos paralelos encostados (eixos a até dist_max, trechos que se sobrepõem): tubos
+    "coligados" (travessa dupla/tripla). s0–s1 = trecho comum, ao longo do tubo k1."""
+    geo = []
+    for a, b, *_ in tubos:
+        a, b = np.asarray(a, float), np.asarray(b, float)
+        L = float(np.linalg.norm(b - a))
+        geo.append((a, (b - a) / L, L))
+    out = []
+    for i in range(len(geo)):
+        ai, ui, Li = geo[i]
+        for j in range(i + 1, len(geo)):
+            aj, uj, Lj = geo[j]
+            if abs(float(ui @ uj)) < 1 - 1e-6:
+                continue
+            w = aj - ai
+            perp = w - (w @ ui) * ui
+            if not tol < float(np.linalg.norm(perp)) <= dist_max:
+                continue
+            t0, t1 = sorted((float(w @ ui), float((aj + Lj * uj - ai) @ ui)))
+            s0, s1 = max(t0, 0.0), min(t1, Li)
+            if s1 - s0 > tol:
+                out.append((i, j, s0, s1))
+    return out
+
+
+def _nos_do_tubo(m, barras: list, a, u) -> list[float]:
+    return [float((np.asarray(m.juntas[m.barras[f][k]], float) - a) @ u) for f in barras for k in ("i", "j")]
+
+
 def _no_no_tubo(m, barras: list, a, u, s: float, tol: float) -> int:
     """Nó no ponto s do tubo (parte a barra que o contém); barras = lista viva das barras do tubo."""
     from nucleo.modelador import adicionar_no, partir_barra
@@ -85,7 +115,9 @@ def _no_no_tubo(m, barras: list, a, u, s: float, tol: float) -> int:
 def ligar(m, dist_max: float | None = None, sobra: float = 200.0, tol: float = 1.0) -> dict:
     """Liga os tubos soltos do modelo. dist_max (mm): padrão 1,25 × o maior Ø dos tubos (encostados ficam a
     (D1 + D2)/2; o tubo de fora, encostado no do meio, fica a ~2·D e liga pelo do meio). Devolve {"abracadeiras",
-    "barras_novas", "coincidentes", "isolados" (tubos que não tocam em nenhum outro)}."""
+    "barras_novas", "coincidentes", "isolados" (tubos que não tocam em nenhum outro), "grupos_soltos" (partes que
+    não se ligam ao resto)}. Tubos paralelos encostados
+    (travessa dupla/tripla) ganham abraçadeira nas pontas do trecho comum e onde um deles já tem nó."""
     from nucleo import abracadeiras as AB
     from nucleo.esboco import esboco_do_modelo
     from nucleo import trelica3d as T3
@@ -114,5 +146,46 @@ def ligar(m, dist_max: float | None = None, sobra: float = 200.0, tol: float = 1
             continue
         sec = _secao(m, m.barras[tubos[k1][3][0]]["secao"])
         novas.append(adicionar_barra(m, n1, n2, sec))
+    for k1, k2, s0, s1 in sorted(paralelos(tubos, dist_max, tol),       # de baixo para cima: o de cima pega os nós
+                                 key=lambda p: min(tubos[p[0]][0][2], tubos[p[1]][0][2])):
+        geo = []
+        for k in (k1, k2):
+            a, b, _, barras = tubos[k]
+            a, b = np.asarray(a, float), np.asarray(b, float)
+            geo.append((a, (b - a) / np.linalg.norm(b - a), barras))
+        (a1, u1, b1), (a2, u2, b2) = geo
+        pos = [s0, s1] + [s for s in _nos_do_tubo(m, b1, a1, u1) if s0 < s < s1]
+        pos += [float((a2 + t * u2 - a1) @ u1) for t in _nos_do_tubo(m, b2, a2, u2)]
+        feitas = []
+        for s in sorted(x for x in pos if s0 - tol <= x <= s1 + tol):
+            if feitas and s - feitas[-1] < dist_max:          # uma abraçadeira por trecho de ~1 Ø
+                continue
+            feitas.append(s)
+            p = a1 + s * u1
+            n1 = _no_no_tubo(m, b1, a1, u1, s, tol)
+            n2 = _no_no_tubo(m, b2, a2, u2, float((p - a2) @ u2), tol)
+            if n1 != n2:
+                novas.append(adicionar_barra(m, n1, n2, _secao(m, m.barras[b1[0]]["secao"])))
+        ligados |= {k1, k2}
+    isol = [tubos[k][3] for k in range(len(tubos)) if k not in ligados]
+    sem = {f for g in isol for f in g}
     return {"abracadeiras": len(novas) + coinc, "barras_novas": novas, "coincidentes": coinc, "dist_max": dist_max,
-            "isolados": [tubos[k][3] for k in range(len(tubos)) if k not in ligados]}
+            "isolados": isol, "grupos_soltos": [g for g in grupos_soltos(m) if not set(g) <= sem]}
+
+
+def grupos_soltos(m) -> list[list[int]]:
+    """Barras de cada parte do modelo que não se liga à maior (ex.: par de tubos que só encosta um no outro)."""
+    pai = {}
+
+    def raiz(n):
+        while pai.setdefault(n, n) != n:
+            pai[n] = pai[pai[n]]
+            n = pai[n]
+        return n
+    for b in m.barras.values():
+        pai[raiz(b["i"])] = raiz(b["j"])
+    grupos = {}
+    for f, b in m.barras.items():
+        grupos.setdefault(raiz(b["i"]), []).append(f)
+    lst = sorted(grupos.values(), key=len, reverse=True)
+    return lst[1:]

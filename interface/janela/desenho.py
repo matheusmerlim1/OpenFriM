@@ -208,6 +208,7 @@ class DesenhoMixin:
             og = self.grafico
             fator = og.fator_deformada(float(np.linalg.norm(d, axis=1).max()), tam) if og.escala_auto else \
                 self.sp_escala.value()
+            fator = self.fator_animado(fator) if hasattr(self, "fator_animado") else fator
             g_pts0 = pts
             pts = pts + d * fator
             self._txt_deformacao = ("sem deformação" if fator == 0 else

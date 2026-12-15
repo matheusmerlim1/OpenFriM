@@ -208,3 +208,17 @@ def test_sistema_grande_esparso_igual_ao_cheio(monkeypatch):
     monkeypatch.setattr(S, "GDL_ESPARSO", 10)
     assert np.allclose(S.resolver_2a_ordem(m).desloc, cheio) and np.allclose(S.flambagem_elastica(m)[0], lam)
     assert lam[0] == pytest.approx(math.pi**2 * E * IY / (4 * L**2) / 50_000.0, rel=0.01)
+
+
+def test_matriz_esparsa_igual_a_cheia(monkeypatch):
+    """Andaime com milhares de nós (WK-00399, 15/dez): a matriz cheia pedia 22 GB; acima de GDL_ESPARSO a montagem é
+    esparsa — o resultado tem de ser o mesmo da cheia."""
+    from nucleo import solver as SV
+    mod = _modelo(n_el=150)
+    _carga(mod, len(mod.nos), Fy=-1000.0, Fz=500.0)
+    assert 6 * len(mod.nos) > SV.GDL_ESPARSO
+    esp = resolver_1a_ordem(mod)
+    monkeypatch.setattr(SV, "GDL_ESPARSO", 10 ** 9)
+    cheia = resolver_1a_ordem(mod)
+    assert np.allclose(esp.desloc, cheia.desloc, rtol=1e-6, atol=1e-8)
+    assert np.allclose(esp.reacoes, cheia.reacoes, atol=1e-3) and np.allclose(esp.esforcos, cheia.esforcos, atol=1e-2)

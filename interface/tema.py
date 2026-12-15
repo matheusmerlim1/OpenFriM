@@ -46,6 +46,18 @@ def aplicar_qt(app, nome) -> None:
         # a plataforma não seguiu o esquema (Qt antigo, 'offscreen'…): paleta montada à mão
         app.setPalette(paleta_escura() if nome == "escuro" else app.style().standardPalette())
         app._paleta_tema = nome == "escuro"
+    refazer_paleta(app)
+
+
+def refazer_paleta(app) -> None:
+    """Widget criado num tema e ainda não mostrado ficava com as cores do outro (15/dez: textos brancos no claro,
+    no painel de propriedades do gráfico): o Qt não refaz a paleta dele. O aviso de paleta nova vai a todos."""
+    from PySide6.QtCore import QEvent, Qt
+    from PySide6.QtWidgets import QApplication
+    app.processEvents()
+    for w in app.allWidgets():
+        if not w.testAttribute(Qt.WidgetAttribute.WA_SetPalette):
+            QApplication.sendEvent(w, QEvent(QEvent.Type.ApplicationPaletteChange))
 
 
 def paleta_escura():

@@ -81,7 +81,7 @@ class LegendaMixin:
             pa.SetShadow(False)
             barra.SetAnnotationLeaderPadding(4)
             barra.SetVerticalTitleSeparation(6)
-            barra.SetBarRatio(0.25)
+            barra.SetBarRatio(est.razao_barra() if hasattr(est, "razao_barra") else 0.25)
             barra.SetDrawBackground(True)
             barra.GetBackgroundProperty().SetColor(pv.Color(self._cores().get("rotulo_fundo", "white")).float_rgb)
             barra.GetBackgroundProperty().SetOpacity(0.6)

@@ -32,6 +32,7 @@ def j(tmp_path):
     pj, rod = _balanco(tmp_path)
     j = Janela(fora_da_tela=True)
     j._carregar(pj)
+    j.ac_diagrama.setChecked(False)          # vem das configurações salvas do usuário: o filtro não age no diagrama
     j.cb_combo.setCurrentText("C1")
     j._rodou(rod)
     yield j

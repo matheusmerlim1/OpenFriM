@@ -51,7 +51,7 @@ ESCALAS_DEFORMADA = (("Sem deformação", 0.0), ("Escala real (1×)", 1.0), ("2�
                      ("20×", 20.0), ("50×", 50.0), ("100×", 100.0), ("200×", 200.0), ("500×", 500.0))
 # o que "aplicar a todos" copia (a faixa definida de/até não: cada resultado tem a sua unidade)
 CAMPOS_COPIAVEIS = ("modo", "pct", "fonte", "tam_fonte", "cor_texto", "cor_legenda", "mapa", "n_cores", "legenda",
-                    "maxmin", "rotulos_fora")
+                    "maxmin", "rotulos_fora", "espessura")
 
 
 @dataclass
@@ -72,6 +72,7 @@ class EstiloResultado:
     legenda: str = "Média"
     maxmin: bool = False              # setas no máximo e no mínimo, com o valor (como no SOLIDWORKS Simulation)
     rotulos_fora: bool = False        # valores afastados da estrutura, com linha de chamada até o ponto
+    espessura: int = 100              # barra de cores da legenda: % da espessura padrão (mais magra / mais gorda)
 
     def validar(self):
         if self.modo not in MODOS_FAIXA:
@@ -88,6 +89,15 @@ class EstiloResultado:
             raise ValueError(f"mapa de cores {self.mapa!r} inválido")
         if self.n_cores and not 2 <= self.n_cores <= 64:
             raise ValueError("faixas de cor: 2 a 64 (ou 0 = contínuo)")
+        if not ESPESSURA_MIN <= int(self.espessura) <= ESPESSURA_MAX:
+            raise ValueError(f"espessura da barra de cores: {ESPESSURA_MIN} a {ESPESSURA_MAX} %")
+
+    def razao_barra(self) -> float:
+        """Fração da largura da legenda ocupada pela barra (VTK BarRatio); 100 % = 0,25 (o padrão de antes)."""
+        return min(0.25 * int(self.espessura) / 100.0, 0.85)
+
+
+ESPESSURA_MIN, ESPESSURA_MAX = 25, 300
 
 
 @dataclass
@@ -109,6 +119,7 @@ class OpcoesGrafico:
     estilos: dict = field(default_factory=dict)      # vista → EstiloResultado (dict na gravação)
     flecha_div: float = 250.0         # flecha admissível = L / flecha_div (escala "pelo limite" da deformada)
     flecha_L: float = 0.0             # vão de referência (mm); 0 = barra mais longa do modelo
+    espessura: int = 100              # barra de cores da legenda (% do padrão) dos resultados sem estilo próprio
 
     def estilo(self, vista: str) -> EstiloResultado:
         """Estilo do resultado; sem estilo próprio, o das opções gerais (faixa e cores do diálogo)."""
@@ -119,7 +130,7 @@ class OpcoesGrafico:
             ok = {f.name for f in fields(EstiloResultado)}
             return EstiloResultado(**{k: v for k, v in e.items() if k in ok})
         return EstiloResultado(modo="auto" if self.auto else "definida", vmin=self.vmin, vmax=self.vmax,
-                               n_cores=self.n_cores, legenda=self.legenda)
+                               n_cores=self.n_cores, legenda=self.legenda, espessura=int(self.espessura))
 
     def com_estilo(self, vista: str, est: EstiloResultado) -> "OpcoesGrafico":
         from dataclasses import replace as _r

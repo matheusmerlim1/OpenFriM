@@ -21,7 +21,7 @@ class SeletorInsercao(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setMinimumSize(170, 170)
+        self.setMinimumSize(230, 230)                     # cabem as cotas
         self.secao: dict = {"Shape": "I/Wide Flange", "t3": 250, "t2": 150, "tf": 12, "tw": 8}
         self.cardinal = 10
         self.ang = 0.0
@@ -48,7 +48,7 @@ class SeletorInsercao(QWidget):
         a = np.radians(self.ang)
         R = np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
         raio = max(float(np.hypot(w, h)), 1e-9)
-        esc = 0.40 * min(self.width(), self.height()) / raio
+        esc = 0.32 * min(self.width(), self.height()) / raio      # margem para as cotas
         c = np.array([self.width() / 2, self.height() / 2])
 
         def tela(p):
@@ -68,6 +68,7 @@ class SeletorInsercao(QWidget):
         p.setPen(QPen(QColor("#455a64"), 1.5))
         p.setBrush(QColor("#cfd8dc"))
         p.drawPath(path)
+        self._cotas(p, rs, tela)
         caixa = [tela(pts[k]) for k in (1, 3, 9, 7)]
         p.setPen(QPen(QColor("#90a4ae"), 1, Qt.DashLine))
         p.setBrush(Qt.NoBrush)
@@ -89,6 +90,31 @@ class SeletorInsercao(QWidget):
         p.drawText(QRectF(4, self.height() - 18, self.width() - 8, 16), Qt.AlignCenter,
                    f"{NOME_INSERCAO.get(self.cardinal, self.cardinal)}" + (f" · {self.ang:g}°" if self.ang else ""))
         p.end()
+
+    def _cotas(self, p, rs, tela):
+        """Cotas do perfil (as do Editar perfil) junto com os pontos de alinhamento, giradas com o desenho."""
+        from interface.cotas_perfil import desenhar_cotas
+        from nucleo import perfil_editavel as E
+        try:
+            forma, v = E.dimensoes_de(self.secao)
+            re_ = E.aneis(forma, v)
+        except Exception:                                   # noqa: BLE001 — perfil sem dimensões paramétricas
+            return
+        tE, tP = np.vstack(re_), np.vstack(rs)
+        dc = (tP.min(axis=0) + tP.max(axis=0)) / 2 - (tE.min(axis=0) + tE.max(axis=0)) / 2
+        (x0, y0), (x1, y1) = tE.min(axis=0), tE.max(axis=0)
+        o = tela((0.0, 0.0))
+        um = tela((1.0, 0.0))
+        esc = float(np.hypot(um.x() - o.x(), um.y() - o.y()))
+        a = np.radians(self.ang)
+
+        def T(x, y):
+            return tela((x + dc[0], y + dc[1]))
+
+        def girar(d):                                       # afastamento (pixels) girado com o perfil
+            dx, dy = d.x(), -d.y()
+            return QPointF(dx * np.cos(a) - dy * np.sin(a), -(dx * np.sin(a) + dy * np.cos(a)))
+        desenhar_cotas(p, forma, v, T, (x0, y0, x1, y1), esc, self.font(), self.width(), girar)
 
     def _mais_perto(self, pos):
         _, pts, tela = self._geo()

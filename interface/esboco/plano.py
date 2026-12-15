@@ -219,6 +219,7 @@ class PlanoMixin:
     def sair(self, manter: bool = True):
         if not self.ativo:
             return
+        self.medida_sel(limpar=True)
         if not manter and self._copia is not None:
             mudou = len(self._copia["linhas"]) != len(self.linhas) or len(self._copia["planos"]) != \
                 len(S.esboco_do_modelo(self.m)["planos"])

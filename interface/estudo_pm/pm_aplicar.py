@@ -39,6 +39,8 @@ class AplicarPMMixin:
         if not self.sel:
             raise ValueError("Nada selecionado: clique nos " + ("nós" if self.alvo == "nos" else "barras") +
                              " na vista 3D.")
+        if self.modo == "material":
+            return self.aplicar_material()
         if self.modo == "link":
             gdl = self.gdl_link()
             if not any(gdl):

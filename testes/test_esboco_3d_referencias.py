@@ -175,3 +175,37 @@ def test_linha_tocada_mostra_pontas_e_meio(janela):
     assert ((1000, 0, 0), (1000, 0, 1500)) in pares        # a linha nova sai exatamente do meio
     e.usar("selecionar")
     assert "esb_dica_meio" not in pl.actors or e.dica_linha is None
+
+
+def test_cota_entre_dois_pontos_no_esboco_3d(janela):
+    """Pedido de 15/dez: pegar a cota clicando nos dois pontos da linha. No esboço 3D não há plano base e a cota
+    horizontal/vertical que o cursor escolhia era recusada ('precisa de um plano'): agora é a distância real."""
+    j = janela
+    e, _ = _linha_alta(j)
+    e.usar("cota")
+    for p in ((0, 0, 4000), (0, 1800, 4000)):                # as duas pontas da 2ª linha
+        e._clique_cota(*_tela(j, p))
+    assert e._cota_pend == ["L1.b", "L2.b"]
+    e._pedir_valor = lambda *a, **kw: (1500.0, True)
+    assert e._clique_cota(*_tela(j, (-400, 900, 4300)))
+    c = j.proj.sap.esboco["cotas"][-1]
+    assert c["tipo"] == "distancia" and c["refs"] == ["L1.b", "L2.b"] and c["valor"] == pytest.approx(1500)
+    ls = j.proj.sap.esboco["linhas"]
+    assert np.linalg.norm(ls[1]["b"] - ls[1]["a"]) == pytest.approx(1500, abs=0.5)     # a linha seguiu a cota
+
+
+def test_clicar_na_linha_mostra_o_comprimento_no_canto(janela):
+    """Pedido de 15/dez (print do SOLIDWORKS: "Length: 11057.58mm"): clicar na linha com a seta mostra o tamanho no
+    canto inferior direito; duas linhas: a soma; sair do esboço limpa."""
+    j = janela
+    e, _ = _linha_alta(j)
+    e.usar("selecionar")
+    e.clique(*_tela(j, (0, 900, 4000)))                     # meio da 2ª linha (1800 mm)
+    assert e._lb_medida.text() == "Comprimento: 1800,00 mm"
+    e.selecionar([0, 1])
+    assert e._lb_medida.text() == "Comprimento total: 5800,00 mm (2 linhas)"
+    e.selecionar([])
+    assert e._lb_medida.text() == ""
+    e.selecionar([0])
+    e.sair()
+    assert e._lb_medida.text() == ""

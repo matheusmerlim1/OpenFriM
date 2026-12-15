@@ -21,7 +21,8 @@ def _botoes(dlg, v):
 
 
 def _sp(minimo, maximo, valor, sufixo=" mm", dec=1):
-    s = QDoubleSpinBox()
+    from interface.spin_unidades import SpinComprimento
+    s = SpinComprimento() if sufixo.strip() == "mm" else QDoubleSpinBox()     # em mm: aceita "2m", "250cm"…
     s.setRange(minimo, maximo)
     s.setDecimals(dec)
     s.setSuffix(sufixo)

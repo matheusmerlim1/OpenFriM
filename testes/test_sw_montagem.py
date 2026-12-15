@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from nucleo import sw_montagem as SM
+from testes.test_interface_solidworks import app, j  # noqa: F401
 
 
 def _peca():
@@ -46,7 +47,9 @@ def test_montagem_entra_pelo_importar_da_janela(monkeypatch, tmp_path):
     from interface.janela import arquivo as A
     chamado = {}
 
-    class J(A.ArquivoMixin):
+    from interface.janela.origem import OrigemMixin
+
+    class J(A.ArquivoMixin, OrigemMixin):
         cfg = type("C", (), {"setValue": lambda *a: None, "value": lambda *a: ""})()
 
         def log(self, t):
@@ -57,3 +60,31 @@ def test_montagem_entra_pelo_importar_da_janela(monkeypatch, tmp_path):
     monkeypatch.setattr("nucleo.sw_com.disponivel", lambda: True)
     J().importar_sw(str(tmp_path / "Conjunto.SLDASM"))
     assert chamado["f"] == "ler_montagem"
+
+
+def test_documento_com_y_para_cima_vira_z_vertical():
+    """Pedido de 15/dez ("a gravidade está na direção errada é no -Y"): o SOLIDWORKS tem Y para cima por padrão;
+    o programa tem Z para cima (gravidade em −Z) → (x, y, z) → (x, −z, y)."""
+    d = SM.vertical_y(_peca())
+    br = d["membros"][0]["barras"][0]
+    assert np.allclose(br["a"], (0, 0, 0)) and np.allclose(br["b"], (1000, 0, 0))
+    assert np.allclose(br["corte"][0], (500, 0, 10))         # y da peça (para cima) → z
+    assert np.allclose(d["corpos"][0]["normal"], (0, -1, 0))  # normal z da peça → −y
+    pilar = {"membros": [{"barras": [{"a": [0, 0, 0], "b": [0, 3000, 0], "corte": [[10, 0, 0]]}]}], "corpos": []}
+    assert np.allclose(SM.vertical_y(pilar)["membros"][0]["barras"][0]["b"], (0, 0, 3000))
+
+
+def test_importar_com_y_vertical_poe_o_pilar_em_z(j, tmp_path):
+    from testes.test_leitor_sw import I, _corte
+    from nucleo import origem as O
+    doc = tmp_path / "Pilar.SLDPRT"
+    doc.write_bytes(b"x")
+    pts = [([0, 0, 0], [0, 3000, 0]), ([0, 3000, 0], [2000, 3000, 0])]     # pilar ao longo de Y (SOLIDWORKS)
+    dados = {"arquivo": str(doc), "material": "", "membros": [
+        {"recurso": "M1", "perfil": "I200", "segs": I,
+         "barras": [{"a": a, "b": b, "corte": _corte(I, a, b, 0.0)} for a, b in pts]}]}
+    j.importar_sw(str(doc), novo=True, dados=dados, vertical="Y")
+    m = j.proj.sap
+    assert max(c[2] for c in m.juntas.values()) == pytest.approx(3000)
+    assert max(abs(c[1]) for c in m.juntas.values()) == pytest.approx(0, abs=1e-6)
+    assert m.origem["opcoes"]["vertical_y"] and O.principal(m) == str(doc.resolve())
