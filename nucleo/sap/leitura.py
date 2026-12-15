@@ -287,6 +287,8 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
         m.cores = _ler_cores(T["OPENSEES INTERFACE - CORES"])
     from nucleo.esboco import ler_s2k as _ler_esboco
     m.esboco = _ler_esboco(T)
+    from nucleo.linha_tempo import TABELA as _T_TEMPO, ler_s2k as _ler_tempo
+    _ler_tempo(m, T.get(_T_TEMPO), rf, rj)
     if m.esboco.get("chapas"):                         # furos e malha das chapas saem do esboço
         from nucleo.chapas import reconstruir
         reconstruir(m)

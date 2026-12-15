@@ -31,8 +31,9 @@ def adicionar_barra(m: ModeloSAP, i: int, j: int, secao: str) -> int:
         raise ValueError("barra precisa de dois nós diferentes e existentes")
     if secao not in m.secoes:
         raise ValueError(f"seção '{secao}' não definida")
+    from nucleo.linha_tempo import agora
     f = _proximo(m.barras)
-    m.barras[f] = dict(i=i, j=j, rel_i=(), rel_j=(), cardinal=10, secao=secao)
+    m.barras[f] = dict(i=i, j=j, rel_i=(), rel_j=(), cardinal=10, secao=secao, t=agora(m))
     return f
 
 
@@ -77,7 +78,7 @@ def _herdar(nova: dict, b: dict):
         nova["jt_off"] = b["jt_off"]
     if b.get("cabo"):                                   # pedaço de cabo continua cabo
         nova["cabo"] = True
-    for k in ("ang", "mod", "malha_nos"):
+    for k in ("ang", "mod", "malha_nos", "t"):                 # t: o pedaço fica no mesmo ponto da linha do tempo
         if k in b:
             nova[k] = dict(b[k]) if k == "mod" else b[k]
 

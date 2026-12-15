@@ -1,7 +1,7 @@
 """Abrir o PropertyManager e cargas por norma."""
 from __future__ import annotations
 import numpy as np
-from PySide6.QtWidgets import QComboBox
+from PySide6.QtWidgets import QComboBox, QLabel
 from nucleo import cargas_norma as CN
 from nucleo import modelador as M
 from interface.estudo_pm.constantes import DIRECOES_TELA
@@ -152,7 +152,9 @@ class AbrirPMMixin:
             if par.chave == "posicao" and self.modo == "nodal":
                 continue
             if par.opcoes:
+                from interface.esboco.paineis import estreitar
                 w = QComboBox()
+                estreitar(w)
                 for rot, val in par.opcoes.items():
                     w.addItem(rot, val)
                 w.currentIndexChanged.connect(lambda *_: self._cn_memo())
@@ -160,7 +162,9 @@ class AbrirPMMixin:
                 w = _spin(par.unidade, 0, 1e6, 3)
                 w.setValue(par.padrao)
                 w.valueChanged.connect(lambda *_: self._cn_memo())
-            self.f_cn_par.addRow(par.rotulo, w)
+            lb = QLabel(par.rotulo)                            # rótulo longo quebra a linha (não alarga o painel)
+            lb.setWordWrap(True)
+            self.f_cn_par.addRow(lb, w)
             self.w_cn_par_ws[par.chave] = w
         self.cb_cn_dir.setCurrentText(next(t for t, d in DIRECOES_TELA.items() if d == c.direcao))
         self._cn_memo()

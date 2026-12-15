@@ -20,11 +20,11 @@ PADRAO = dict(tipo="linha", pontas="ambas", tubos=3, b0=600.0, h0=600.0, b1=0.0,
               rot=0.0, altura=6000.0, planta="nenhum", apoio="nenhum", inverter=False, rotuladas=True,
               p_banzo="Pipe100STD", p_montante="Pipe50STD", p_diagonal="Pipe50STD", p_planta="Pipe50STD", material="",
               nivel=2000.0, vao_c=2500.0, vao_l=1200.0, diagonais="zigue", faces="todas", base=True,
-              modo_c="iguais", modo_l="iguais", vaos_c="", vaos_l="",
+              modo_c="iguais", modo_l="iguais", vaos_c="", vaos_l="", horiz="todas", linhas_tubo=False,
               diametro=A.TUBO_D, parede=A.TUBO_T)
 PADRAO_ANDAIME = dict(apoio="rotula", planta="nenhum")
-NOMES = {"linha": "Treliça", "torre": "Torre", "andaime": "Andaime"}
-CONTINUOS = {"linha": {"banzo"}, "torre": {"banzo"}, "andaime": {"montante"}}   # os demais: rotulados se pedido
+NOMES = {"linha": "Treliça", "torre": "Torre", "andaime": "Andaime", "contrav": "Contraventamento"}
+CONTINUOS = {"linha": {"banzo"}, "torre": {"banzo"}, "andaime": {"montante"}, "contrav": {"montante"}}   # os demais: rotulados se pedido
 
 
 def lista(e: dict) -> list[dict]:
@@ -45,6 +45,8 @@ def nova(m, tipo: str, linhas: list[int], **par) -> dict:
         k += 1
     t = {**PADRAO, **(PADRAO_ANDAIME if tipo == "andaime" else {}), **par, "tipo": tipo, "nome": f"{base}-{k}",
          "linhas": list(linhas), "barras": [], "removidos": [], "ajustes": {}, "extras": []}
+    from nucleo.linha_tempo import agora
+    t["t"] = agora(m)                                         # refazer não move a feature na linha do tempo
     gerar(m, t)
     ts.append(t)
     return t
@@ -69,6 +71,12 @@ def segmentos(m, t: dict, editados: bool = True) -> list:
             segs = A.grade(cantos, t["altura"], t["nivel"], t["vao_c"], t["vao_l"], t["diagonais"], t["faces"],
                            t["planta"], bool(t["base"]), t.get("modo_c", "iguais"), t.get("modo_l", "iguais"),
                            t.get("vaos_c", ""), t.get("vaos_l", ""))
+    elif t["tipo"] == "contrav":
+        if len(ks) != 2:
+            raise ValueError(f"{t['nome']}: o contraventamento liga DUAS linhas")
+        (a, b), (c, d) = ((ls[k]["a"], ls[k]["b"]) for k in ks)
+        segs = A.contraventamento(a, b, c, d, t["painel"], t["diagonais"], t.get("horiz", "todas"),
+                                  bool(t.get("linhas_tubo")))
     else:
         segs = []
         for k in ks:
@@ -105,7 +113,7 @@ def _secao(m, t: dict, papel: str, k: str) -> str:
     aj = t.get("ajustes", {}).get(k)
     if aj:
         return A.secao_tubo(m, aj[1], aj[2], int(aj[0]), mat)
-    if t["tipo"] == "andaime":
+    if t["tipo"] in ("andaime", "contrav"):
         return A.secao_tubo(m, t["diametro"], t["parede"], 1, mat)
     return secao_para(m, t[f"p_{papel}"], mat)
 
@@ -156,11 +164,17 @@ def gerar(m, t: dict) -> list[int]:
                 definir_rotulas(m, f, ("M2I", "M3I") if ri else (), ("M2J", "M3J") if rj else ())
         novas += fs
     t["barras"] = [f for f in dict.fromkeys(novas) if f in m.barras]
+    for f in t["barras"]:
+        if t.get("t"):
+            m.barras[f]["t"] = t["t"]
     if t["tipo"] in ("torre", "andaime") and t.get("apoio", "nenhum") != "nenhum":
         rest = APOIOS["Engaste" if t["apoio"] == "engaste" else "Rótula (fixo)"]
         for j, c in m.juntas.items():
             if any(np.linalg.norm(c - p) <= 1.0 for p in pes):
                 definir_apoio(m, j, rest)
+                if t.get("t"):
+                    from nucleo.linha_tempo import apoio
+                    apoio(m, j, t["t"])
     t["_perdidas"] = TC.restaurar(m, guardado, t["barras"])   # cargas de tubo que saiu: avisadas na interface
     return t["barras"]
 
@@ -294,8 +308,8 @@ def incluir_tubo(m, a, b, papel: str = "diagonal", n: int = 1, D: float = A.TUBO
 # ---- .$2k ----------------------------------------------------------------------------------------------------------
 _NUM = ("tubos", "b0", "h0", "b1", "h1", "painel", "rot", "altura", "nivel", "vao_c", "vao_l", "diametro", "parede")
 _TXT = ("pontas", "padrao", "planta", "apoio", "p_banzo", "p_montante", "p_diagonal", "p_planta", "material",
-        "diagonais", "faces", "modo_c", "modo_l", "vaos_c", "vaos_l")
-_SIM = ("inverter", "rotuladas", "base")
+        "diagonais", "faces", "modo_c", "modo_l", "vaos_c", "vaos_l", "horiz")
+_SIM = ("inverter", "rotuladas", "base", "linhas_tubo")
 
 
 def linhas_s2k(e: dict) -> list[dict]:

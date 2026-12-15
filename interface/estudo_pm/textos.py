@@ -89,4 +89,5 @@ def _spin(unid="", lo=-1e9, hi=1e9, dec=4):
     s.setDecimals(dec)
     s.setSuffix(f" {unid}" if unid else "")
     s.setGroupSeparatorShown(False)
+    s.setMinimumWidth(90)            # a faixa ±1e9 com 4 casas alargava o painel e o ✓ sumia à direita (15/dez)
     return s

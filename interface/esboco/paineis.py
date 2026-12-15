@@ -46,9 +46,22 @@ def _grupo(titulo, layout_cls=QGridLayout):
     return g, lay
 
 
+def estreitar(cb) -> None:
+    """Lista que não alarga o painel pelo maior item (texto longo cortava à direita, 15/dez): largura mínima pequena,
+    a lista aberta mais larga e o texto inteiro na dica."""
+    cb.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+    cb.setMinimumContentsLength(8)
+    cb.view().setMinimumWidth(320)
+    cb.currentTextChanged.connect(cb.setToolTip)
+
+
 def rolagem(w: QWidget) -> QWidget:
-    """Painel com rolagem: nunca empurra a altura mínima da janela nem invade o painel de baixo."""
+    """Painel com rolagem: nunca empurra a altura mínima da janela nem invade o painel de baixo; as listas do painel
+    não alargam ele além da largura visível (estreitar)."""
     from PySide6.QtWidgets import QFrame, QScrollArea
+    for cb in w.findChildren(QComboBox):
+        if cb.sizeAdjustPolicy() == QComboBox.AdjustToContentsOnFirstShow:
+            estreitar(cb)
     sa = QScrollArea()
     sa.setWidget(w)
     sa.setWidgetResizable(True)

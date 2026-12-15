@@ -97,6 +97,9 @@ def nos_com_link(m: ModeloSAP) -> set:
 
 def definir_apoio(m: ModeloSAP, j: int, restricao: tuple):
     if any(restricao):
+        from nucleo.linha_tempo import apoio
+        if j not in m.restricoes:
+            apoio(m, j)
         m.restricoes[j] = tuple(bool(x) for x in restricao)
     else:
         m.restricoes.pop(j, None)
@@ -130,7 +133,9 @@ def tipo_padrao(p) -> str:
 
 
 def carga_nodal(m: ModeloSAP, padrao: str, j: int, F) -> None:
+    from nucleo.linha_tempo import carga
     m.padroes[padrao].nos.append((j, np.asarray(F, float).reshape(6)))
+    carga(m, padrao)
 
 
 def carga_distribuida(m: ModeloSAP, padrao: str, f: int, direcao: str, qa: float, qb: float | None = None,
@@ -145,4 +150,6 @@ def carga_distribuida(m: ModeloSAP, padrao: str, f: int, direcao: str, qa: float
         b = L
     if not 0 <= a < b <= L:
         raise ValueError(f"trecho da carga fora da barra {f} (a = {a:g}, b = {b:g}, L = {L:g} mm)")
+    from nucleo.linha_tempo import carga
     m.padroes[padrao].barras.append(CargaBarra(f, DIRECOES[direcao], [(a, b, qa, qa if qb is None else qb)]))
+    carga(m, padrao)

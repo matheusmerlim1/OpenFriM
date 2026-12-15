@@ -29,10 +29,10 @@ def plano_de(e: dict, nome: str) -> str | None:
     return next((s["plano"] for s in lista(e) if s["nome"] == nome), None)
 
 
-def novo(e: dict, plano: str) -> str:
-    """Esboço novo no plano: nome Esboço<n> com n = maior + 1."""
+def novo(e: dict, plano: str, t: int | None = None) -> str:
+    """Esboço novo no plano: nome Esboço<n> com n = maior + 1; t = carimbo da linha do tempo (nucleo/linha_tempo)."""
     n = max((int(x.group(1)) for x in (re.fullmatch(r"Esboço(\d+)", s) for s in nomes(e)) if x), default=0) + 1
-    lista(e).append({"nome": f"Esboço{n}", "plano": plano})
+    lista(e).append({"nome": f"Esboço{n}", "plano": plano, **({"t": t} if t else {})})
     return f"Esboço{n}"
 
 

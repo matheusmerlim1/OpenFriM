@@ -28,7 +28,11 @@ class DesenhoSoldagemMixin:
 
     def desenhar_acessorios(self, pl):
         m = self.m
+        lim = self.limite_tempo()
         for a in (getattr(m, "esboco", None) or {}).get("acessorios", []):
+            if lim is not None and (a.get("t", 0) > lim or any(m.barras.get(f, {}).get("t", 0) > lim
+                                                               for f in a.get("barras", []))):
+                continue                                      # editando esboço anterior ao acessório
             try:
                 if a["tipo"] == "tampa":
                     base, vet = ACC.prisma_tampa(m, a)

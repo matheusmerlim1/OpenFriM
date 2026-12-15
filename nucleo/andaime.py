@@ -165,6 +165,35 @@ def grade(cantos, altura: float, nivel: float = 2000.0, vao_c: float = 2500.0, v
     return segs
 
 
+HORIZONTAIS = {"todas": "Em cada painel", "pontas": "Só nas pontas", "nenhuma": "Nenhuma"}
+
+
+def contraventamento(a0, a1, b0, b1, painel: float = 2000.0, diagonais: str = "x", horizontais: str = "todas",
+                     linhas: bool = False) -> list:
+    """Contraventamento entre duas linhas (ex.: dois pilares): cada linha dividida no mesmo nº de painéis (de no
+    máximo `painel`), horizontais ("travessa") entre os pontos correspondentes e diagonais em X, zigue-zague ou
+    nenhuma. linhas=True: as duas linhas também viram tubo ("montante", contínuo). A 2ª linha é virada se preciso
+    para as pontas se corresponderem."""
+    a0, a1, b0, b1 = (np.asarray(p, float) for p in (a0, a1, b0, b1))
+    if np.linalg.norm(b0 - a0) + np.linalg.norm(b1 - a1) > np.linalg.norm(b1 - a0) + np.linalg.norm(b0 - a1):
+        b0, b1 = b1, b0
+    if min(np.linalg.norm(b0 - a0), np.linalg.norm(b1 - a1)) < 1.0:
+        raise ValueError("as duas linhas se tocam — escolha duas linhas afastadas (ex.: dois pilares)")
+    n = max(1, math.ceil(max(np.linalg.norm(a1 - a0), np.linalg.norm(b1 - b0)) / painel - 1e-9))
+    A_ = [a0 + (a1 - a0) * k / n for k in range(n + 1)]
+    B_ = [b0 + (b1 - b0) * k / n for k in range(n + 1)]
+    segs = [(A_[k], A_[k + 1], "montante") for k in range(n)] + [(B_[k], B_[k + 1], "montante") for k in range(n)] \
+        if linhas else []
+    ks = {"todas": range(n + 1), "pontas": (0, n), "nenhuma": ()}[horizontais]
+    segs += [(A_[k], B_[k], "travessa") for k in ks]
+    for k in range(n):
+        if diagonais == "x":
+            segs += [(A_[k], B_[k + 1], "diagonal"), (B_[k], A_[k + 1], "diagonal")]
+        elif diagonais == "zigue":
+            segs.append((A_[k], B_[k + 1], "diagonal") if k % 2 == 0 else (B_[k], A_[k + 1], "diagonal"))
+    return segs
+
+
 def pes(segs) -> list[np.ndarray]:
     """Pé de cada montante (início que não é fim de outro montante)."""
     ini = [np.asarray(a) for a, _, p in segs if p == "montante"]

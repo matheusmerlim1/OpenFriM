@@ -185,14 +185,15 @@ def aplicar_corpos(m, corpos: list[dict], tol: float = 1.0) -> dict:
                 nome_pl, k = f"Plano {c['nome'] or 'chapa'} ({k})", k + 1
             pl = plano_normal(p, nn, nome=nome_pl)
             e["planos"].append(pl)
-            esb = ES.novo(e, nome_pl)
+            from nucleo.linha_tempo import agora
+            esb = ES.novo(e, nome_pl, agora(m))
             desloc = p - np.asarray(c["origem"], float)           # contorno lido na outra face: leva para esta
             for L in [c["anel"], *c["furos"]]:
                 L = np.asarray(L, float) + desloc if np.linalg.norm(desloc) > 1e-9 else np.asarray(L, float)
                 for i in range(len(L)):
                     S.adicionar_linha(m, L[i], L[(i + 1) % len(L)], nome_pl)
             ES.marcar(e, esb, nome_pl)
-            ch = CH.nova(e, esb, float(round(c["espessura"], 3)), mat, "cego")
+            ch = CH.nova(e, esb, float(round(c["espessura"], 3)), mat, "cego", t=agora(m))
             CH.reconstruir(m, ch["nome"])
             out["chapas"].append(ch["nome"])
             continue

@@ -140,8 +140,8 @@ def aneis_3d(xi, xj, s: dict, cardinal: int = 10, ang: float = 0.0) -> list[np.n
     _, e2, e3 = eixos_barra(xi, xj, ang)
     rs = aneis(s)
     n = int(s.get("Tubos", 1) or 1)
-    if n > 1:                                        # feixe (andaime): n tubos lado a lado, encostados
-        D = float(s.get("t3", 0) or 0)
+    if n > 1:                                        # feixe (andaime): n tubos lado a lado, com folga de 25 % do Ø
+        D = 1.25 * float(s.get("t3", 0) or 0)       # para cada tubo aparecer separado (pedido de 15/dez)
         rs = [r + np.array([(k - (n - 1) / 2) * D, 0.0]) for k in range(n) for r in rs]
     c = deslocamento_caixa(int(cardinal or 10), s, rs)
     xi = np.asarray(xi, float)

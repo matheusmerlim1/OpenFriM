@@ -49,7 +49,7 @@ def tampa(m, e, barra: int, ponta: str, espessura: float, direcao: str = "fora",
     if barra not in m.barras or ponta not in ("i", "j") or espessura <= 0 or direcao not in ("fora", "dentro"):
         raise ValueError("tampa: barra, ponta, espessura ou direção inválida")
     return _gravar(e, {"tipo": "tampa", "nome": nome or _novo_nome(e, "tampa"), "barras": [barra], "ponta": ponta,
-                       "espessura": float(espessura), "direcao": direcao, "recuo": float(recuo)})
+                       "espessura": float(espessura), "direcao": direcao, "recuo": float(recuo)}, m)
 
 
 def reforco(m, e, no: int, barras: list[int], d1: float, d2: float, espessura: float, material: str = "",
@@ -60,7 +60,7 @@ def reforco(m, e, no: int, barras: list[int], d1: float, d2: float, espessura: f
         _ponta(m, f, no)
     a = _gravar(e, {"tipo": "reforco", "nome": nome or _novo_nome(e, "reforco"), "no": no, "barras": list(barras),
                     "d1": float(d1), "d2": float(d2), "espessura": float(espessura),
-                    "material": material or m.secoes[m.barras[barras[0]]["secao"]]["Material"]})
+                    "material": material or m.secoes[m.barras[barras[0]]["secao"]]["Material"]}, m)
     reconstruir(m)
     return a
 
@@ -71,15 +71,21 @@ def solda(m, e, no: int, barras: list[int], perna: float, nome: str | None = Non
     for f in barras:
         _ponta(m, f, no)
     return _gravar(e, {"tipo": "solda", "nome": nome or _novo_nome(e, "solda"), "no": no, "barras": list(barras),
-                       "perna": float(perna)})
+                       "perna": float(perna)}, m)
 
 
-def _gravar(e, a):
+def _gravar(e, a, m=None):
+    """Grava o acessório (o que já existe é trocado e fica no mesmo ponto da linha do tempo)."""
     lst = lista(e)
     for k, x in enumerate(lst):
         if x["nome"] == a["nome"]:
+            if x.get("t"):
+                a["t"] = x["t"]
             lst[k] = a
             return a
+    if m is not None:
+        from nucleo.linha_tempo import agora
+        a["t"] = agora(m)
     lst.append(a)
     return a
 

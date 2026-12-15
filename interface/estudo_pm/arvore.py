@@ -36,7 +36,7 @@ class ArvoreEstudo(QTreeWidget):
         ch = it.data(0, Qt.UserRole) if it else None
         if ev.key() == Qt.Key_Delete and ch:
             from nucleo.esboco_modelo.plano_ref import BASES
-            if (ch[0] == "plano" and ch[1] not in BASES and ch[1] != "Esboço 3D") or ch[0] in ("esboco", "chapa") or                     ch[0] in ("fixacao", "link", "nodal", "dist", "peso_proprio", "padrao", "combo"):
+            if (ch[0] == "plano" and ch[1] not in BASES and ch[1] != "Esboço 3D") or ch[0] in ("esboco", "chapa", "trelica") or                     ch[0] in ("fixacao", "link", "nodal", "dist", "peso_proprio", "padrao", "combo"):
                 self.excluir.emit(ch)
                 return
         super().keyPressEvent(ev)
@@ -131,6 +131,12 @@ class ArvoreEstudo(QTreeWidget):
                             ("chapa", c["nome"]))
             ic.setIcon(0, icone("area", 16))
             ic.setToolTip(0, "Duplo clique: editar a chapa (espessura, direção, malha). Del: excluir.")
+        from nucleo import trelica3d as T3
+        for t in T3.lista(e):                           # Treliça-1, Torre-1, Andaime-1… (features do pau de carga)
+            it = self._item(self, f"{t['nome']}  — {len([f for f in t.get('barras', []) if f in m.barras])} barra(s)",
+                            ("trelica", t["nome"]))
+            it.setIcon(0, icone("trelica" if t["tipo"] == "linha" else t["tipo"], 16))
+            it.setToolTip(0, "Duplo clique: editar (abre a configuração ao lado). Del: excluir com as barras.")
         it = self._item(self, "Origem", ("origem",))
         it.setIcon(0, icone("normal", 16))
         l3 = A.linhas_3d(m)
@@ -230,7 +236,7 @@ class ArvoreEstudo(QTreeWidget):
 
     def _duplo(self, it, _c):
         ch = it.data(0, Qt.UserRole)
-        if ch and ch[0] in ("fixacao", "link", "nodal", "dist", "peso_proprio", "plano", "esboco", "chapa", "linha", "arco",
+        if ch and ch[0] in ("fixacao", "link", "nodal", "dist", "peso_proprio", "plano", "esboco", "chapa", "trelica", "linha", "arco",
                             "membro",
                             "material", "grupo_pecas", "secao"):
             self.editar.emit(ch)
@@ -250,6 +256,9 @@ class ArvoreEstudo(QTreeWidget):
         if ch[0] == "chapa":
             mn.addAction("Editar chapa…", lambda: self.editar.emit(ch))
             mn.addAction("Excluir chapa (Del)", lambda: self.excluir.emit(ch))
+        if ch[0] == "trelica":
+            mn.addAction(f"Editar {ch[1]}…", lambda: self.editar.emit(ch))
+            mn.addAction(f"Excluir {ch[1]} (Del)", lambda: self.excluir.emit(ch))
         if ch[0] == "plano" and ch[1] != "Esboço 3D":
             from nucleo.esboco_modelo.plano_ref import BASES
             mn.addAction("Plano a partir deste…", lambda: self.acao.emit("plano_ref", ch))

@@ -75,12 +75,23 @@ CONF_TRELICA = {
                  ("apoio", "Apoio dos montantes", "opcao", "rotula", T3.APOIOS_BASE),
                  ("rotuladas", "Ligações", "opcao", True, {True: "Braçadeiras rotuladas (montante contínuo)",
                                                           False: "Tudo rígido"})]),
+    "contrav": ("Contraventamento", "Clique em DUAS linhas do esboço (ex.: dois pilares): horizontais e diagonais "
+                "entre elas, divididas no mesmo nº de painéis. Contraventamento que já existe (ou um tubo dele) abre "
+                "para editar.",
+                [("painel", "Distância máx. entre horizontais", "num", 2000.0, _MM),
+                 ("diagonais", "Diagonais", "opcao", "x", A.DIAGONAIS),
+                 ("horiz", "Horizontais", "opcao", "todas", A.HORIZONTAIS),
+                 ("linhas_tubo", "As duas linhas", "opcao", False, {False: "Já são membros (só o contraventamento)",
+                                                                   True: "Criar também como tubo"}),
+                 ("diametro", "Diâmetro do tubo", "num", A.TUBO_D, (5.0, 2000.0, " mm", 1)),
+                 ("parede", "Parede do tubo", "num", A.TUBO_T, (0.5, 200.0, " mm", 1)),
+                 ("rotuladas", "Ligações", "opcao", True, {True: "Rotuladas nas pontas", False: "Rígidas"})]),
     "cabo": ("Cabo (só tração)", "Clique nas linhas do esboço ou nas barras que são cabos (estais, cabo de içamento). "
              "Na análise o cabo comprimido fica frouxo e sai do cálculo. Use o E do cabo dado pelo fabricante.",
              [("diametro", "Diâmetro do cabo", "num", 20.0, (1.0, 500.0, " mm", 1)),
               ("E", "Módulo E (0 = o do aço)", "num", 0.0, (0.0, 3e5, " MPa", 0))]),
 }
-TIPOS = {"trelica": "linha", "torre": "torre", "andaime": "andaime"}
+TIPOS = {"trelica": "linha", "torre": "torre", "andaime": "andaime", "contrav": "contrav"}
 CONF.update(CONF_TRELICA)
 CONF.update(CONF_TUBOS)                       # mesmos cliques, ✓/✗ e PropertyManager das ferramentas de soldagem
 
@@ -140,6 +151,8 @@ class AcoesTrelicaMixin:
                 fs.pop("editar", None)
                 ids = fs.setdefault("linhas", [])
                 ids.remove(lid) if lid in ids else ids.append(lid)
+                if modo == "contrav":
+                    ids[:] = ids[-2:]                              # contraventamento: as 2 últimas linhas
         self._fs_pts = self._pts_trelica()
         n_l, n_b = len(fs.get("linhas", [])), len(fs.get("barras", []))
         self.pfs.definir_sel((f"Editando {fs['editar']}" if fs.get("editar") else
@@ -149,7 +162,7 @@ class AcoesTrelicaMixin:
 
     def _editar_feature(self, t: dict) -> bool:
         """Abre a feature no PropertyManager (troca de ferramenta se ela for de outro tipo)."""
-        modo = {"linha": "trelica", "torre": "torre", "andaime": "andaime"}[t["tipo"]]
+        modo = {v: k for k, v in TIPOS.items()}[t["tipo"]]
         if modo != self.ferr_solda:
             self.iniciar_solda(modo)
         self._fs = {"editar": t["nome"], "linhas": list(t["linhas"])}
@@ -177,7 +190,7 @@ class AcoesTrelicaMixin:
     def segmentos_previa(self) -> list:
         """Treliça/torre como vai ficar, com os valores atuais do PropertyManager (para a prévia na vista)."""
         modo = self.ferr_solda
-        if modo not in ("trelica", "torre", "andaime") or not self._fs.get("linhas"):
+        if modo not in TIPOS or not self._fs.get("linhas"):
             return []
         t = {**T3.PADRAO, **self._valores(), "tipo": TIPOS[modo], "linhas": self._fs["linhas"], "nome": "prévia"}
         try:

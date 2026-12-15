@@ -54,6 +54,7 @@ class PainelPM(AbrirPMMixin, SelecaoPMMixin, AplicarPMMixin, QWidget):
         topo = QHBoxLayout()
         self.lb_titulo = QLabel()
         self.lb_titulo.setStyleSheet("font-size: 12pt; font-weight: 600;")
+        self.lb_titulo.setWordWrap(True)                       # título longo quebra: o ✓ ✗ ficam sempre visíveis
         topo.addWidget(self.lb_titulo, 1)
         self.bt_ok = QToolButton()
         self.bt_ok.setIcon(self.style().standardIcon(QStyle.SP_DialogApplyButton))
@@ -196,6 +197,7 @@ class PainelPM(AbrirPMMixin, SelecaoPMMixin, AplicarPMMixin, QWidget):
         self.g_norma.setChecked(False)
         self.g_norma.setToolTip("Marque para aplicar uma carga prescrita por norma (com a explicação de qual carga é)")
         nf = QFormLayout(self.g_norma)
+        nf.setRowWrapPolicy(QFormLayout.WrapLongRows)          # rótulo longo: campo vai para a linha de baixo
         self.cb_cn_norma = QComboBox()
         self.cb_cn_carga = QComboBox()
         self.cb_cn_dir = QComboBox()
@@ -209,6 +211,7 @@ class PainelPM(AbrirPMMixin, SelecaoPMMixin, AplicarPMMixin, QWidget):
         self.w_cn_par = QWidget()
         self.f_cn_par = QFormLayout(self.w_cn_par)
         self.f_cn_par.setContentsMargins(0, 0, 0, 0)
+        self.f_cn_par.setRowWrapPolicy(QFormLayout.WrapLongRows)
         nf.addRow(self.w_cn_par)
         nf.addRow("Direção", self.cb_cn_dir)
         self.lb_cn_memo = QLabel()
@@ -257,9 +260,10 @@ class PainelPM(AbrirPMMixin, SelecaoPMMixin, AplicarPMMixin, QWidget):
 
         self.g_rep = QGroupBox("Aplicar")
         rl = QVBoxLayout(self.g_rep)
-        self.rb_item = QRadioButton("Por item (cada nó / cada barra recebe o valor)")
-        self.rb_total = QRadioButton("Total (valor repartido entre os selecionados)")
-        self.rb_pressao = QRadioButton("Pressão × área: força total repartida igualmente entre as barras")
+        self.rb_item = QRadioButton("Por item")                # textos curtos: o painel não passa da borda (15/dez)
+        self.rb_item.setToolTip("Cada nó / cada barra selecionada recebe o valor")
+        self.rb_total = QRadioButton("Total repartido")
+        self.rb_pressao = QRadioButton("Pressão × área")
         self.rb_pressao.setToolTip("Pressão p (kN/m²) sobre a área carregada A (m²): F = p·A; cada uma das n barras "
                                    "recebe F/n, como carga uniforme F/(n·L) ao longo dela")
         self.sp_area_press = _spin("m²", 0, 1e7, 3)
@@ -274,7 +278,7 @@ class PainelPM(AbrirPMMixin, SelecaoPMMixin, AplicarPMMixin, QWidget):
         self.rb_pressao.toggled.connect(self._habilitar)
         self.sp_area_press.valueChanged.connect(self._habilitar)
         self.sp_q.valueChanged.connect(self._habilitar)
-        self.rb_total.setToolTip("Força total ÷ nº de nós; distribuída: força total (kN) ÷ soma dos comprimentos")
+        self.rb_total.setToolTip("Valor repartido entre os selecionados: força total ÷ nº de nós; distribuída: força total (kN) ÷ soma dos comprimentos")
         self.rb_item.toggled.connect(self._habilitar)
         rl.addWidget(self.rb_item)
         rl.addWidget(self.rb_total)

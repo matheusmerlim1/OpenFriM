@@ -331,6 +331,8 @@ def aplicar(m, padrao: str, barras: list[int], c: CargaNorma, params: dict | Non
             M.carga_distribuida(m, padrao, f, direcao, q, q)
         for P, x in pts:
             m.padroes[padrao].pontos.append(CargaPonto(f, np.asarray(DIRECOES[direcao], float), float(x), P * 1e3))
+            from nucleo.linha_tempo import carga
+            carga(m, padrao)
         memos.append(f"Barra {f}: {memo}")
     return memos
 

@@ -100,8 +100,9 @@ class AcoesChapaMixin:
                 if x["nome"] == c["nome"]:
                     CH.lista(e)[k] = c
         else:
+            from nucleo.linha_tempo import agora
             c = CH.nova(e, c["esboco"], c["espessura"], c["material"], c["direcao"], c["inverter"], c["tipo"],
-                        c["regioes"], c["malha"], c.get("ligacao", "soldada"))
+                        c["regioes"], c["malha"], c.get("ligacao", "soldada"), t=agora(self.m))
         novas = CH.reconstruir(self.m, c["nome"])[c["nome"]]
         self.fechar_chapa(redesenhar=False)
         self.j.log(f"{c['nome']}: {c['espessura']:g} mm, {c['material']} — {len(novas)} área(s) de "

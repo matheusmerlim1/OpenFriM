@@ -172,7 +172,9 @@ def _pontual(m, padrao, f, P_kN, frac=0.5, direcao="Gravity"):
     """Carga concentrada (kN) na barra f, a uma fração do comprimento a partir do nó I."""
     b = m.barras[f]
     L = float(np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]]))
+    from nucleo.linha_tempo import carga
     m.padroes[padrao].pontos.append(CargaPonto(f, DIRECOES[direcao], frac * L, P_kN * 1e3))
+    carga(m, padrao)
 
 
 def _secao_chapa(m, nome, b, t):

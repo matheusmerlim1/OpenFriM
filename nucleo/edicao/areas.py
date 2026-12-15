@@ -47,7 +47,9 @@ def carga_area(m: ModeloSAP, padrao: str, area: int, direcao, q: float) -> None:
         raise ValueError(f"área {area} não existe")
     v = np.asarray(AR.DIRECOES[direcao] if isinstance(direcao, str) else direcao, float)
     v = v / np.linalg.norm(v)
+    from nucleo.linha_tempo import carga
     m.padroes[padrao].areas.append(AR.CargaArea(area, v, float(q)))
+    carga(m, padrao)
 
 
 def paineis_fechados(m: ModeloSAP, barras=None, tol_plano: float = 1.0, normal=None) -> list[list[int]]:

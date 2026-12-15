@@ -25,6 +25,11 @@ class DesenhoMixin:
         rod = self.rodada()
         passo = self.sl_passo.value() if rod else -1
         self._txt_deformacao = ""
+        lim = self.esb.limite_tempo() if getattr(self, "esb", None) is not None else None
+        real = self.proj.sap
+        if lim is not None:                               # editando esboço: só o que veio antes dele
+            from nucleo.linha_tempo import ate
+            self.proj.sap, rod = ate(real, lim), None
         try:
             cab = self._desenhar(pl, self.cb_vista.currentText(), self.cb_combo.currentText(), rod, passo)
         except Exception as e:  # noqa: BLE001 — modelo incompleto durante a edição: mostra só o que der
@@ -33,6 +38,8 @@ class DesenhoMixin:
             pts, elem, _, _ = self._geo_sap()
             if len(elem):
                 pl.add_mesh(self._linhas(pts, elem), color="gray", line_width=3)
+        finally:
+            self.proj.sap = real
         try:
             self._realces(pl)
         except Exception:  # noqa: BLE001 — realce é só visual

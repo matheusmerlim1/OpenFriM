@@ -32,7 +32,8 @@ def lista(e: dict) -> list[dict]:
 
 
 def nova(e: dict, esboco: str, espessura: float, material: str, direcao: str = "cego", inverter: bool = False,
-         tipo: str = "casca", regioes_sel=None, malha: float = 0.0, ligacao: str = "soldada") -> dict:
+         tipo: str = "casca", regioes_sel=None, malha: float = 0.0, ligacao: str = "soldada",
+         t: int | None = None) -> dict:
     if not espessura > 0:
         raise ValueError("a espessura da chapa tem de ser maior que zero")
     if direcao not in DIRECOES or tipo not in TIPOS or ligacao not in LIGACOES:
@@ -40,7 +41,7 @@ def nova(e: dict, esboco: str, espessura: float, material: str, direcao: str = "
     n = 1 + max((int(c["nome"][5:]) for c in lista(e) if c["nome"][5:].isdigit()), default=0)
     c = {"nome": f"Chapa{n}", "esboco": esboco, "regioes": None if regioes_sel is None else list(regioes_sel),
          "espessura": float(espessura), "direcao": direcao, "inverter": bool(inverter), "material": material,
-         "tipo": tipo, "malha": float(malha or 0.0), "ligacao": ligacao}
+         "tipo": tipo, "malha": float(malha or 0.0), "ligacao": ligacao, **({"t": t} if t else {})}
     lista(e).append(c)
     return c
 

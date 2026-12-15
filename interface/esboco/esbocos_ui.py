@@ -19,6 +19,13 @@ class EsbocosMixin:
     esboco_nome: str | None = None
     _esboco_novo: bool = False
 
+    def limite_tempo(self) -> int | None:
+        """Editando um esboço: o carimbo dele (a vista mostra só o que veio antes, como no SOLIDWORKS); senão None."""
+        if not (self.ativo and self.esboco_nome) or not getattr(self.j, "proj", None):
+            return None
+        from nucleo.linha_tempo import do_esboco
+        return do_esboco(self.m, self.esboco_nome)
+
     def _meu(self, o: dict) -> bool:
         """A entidade é editável no esboço aberto (as dos outros esboços, não)."""
         return not self.ativo or ES.pertence(o, self.esboco_nome)
@@ -31,7 +38,8 @@ class EsbocosMixin:
         elif esboco and esboco in ES.nomes(e):
             self.esboco_nome, self._esboco_novo = esboco, False
         else:
-            self.esboco_nome, self._esboco_novo = ES.novo(e, self.plano.nome), True
+            from nucleo.linha_tempo import agora
+            self.esboco_nome, self._esboco_novo = ES.novo(e, self.plano.nome, agora(self.m)), True
         if self.esboco_nome:
             self.j.log(f"{'Novo esboço' if self._esboco_novo else 'Editando'}: {self.esboco_nome} "
                        f"({self.plano.nome}).")

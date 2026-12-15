@@ -151,6 +151,16 @@ def _icone_perfil(nome, p, pen, ponto, azul, cinza, laranja) -> bool:
         p.drawLine(QPointF(6, 29), QPointF(26, 29))
     elif nome == "andaime":
         _andaime_mini(p, pen, cinza, azul)
+    elif nome == "contrav":                                   # dois pilares com X e horizontais entre eles
+        _tubo(p, pen, cinza, 6, 3, 6, 29, 3.0)
+        _tubo(p, pen, cinza, 26, 3, 26, 29, 3.0)
+        pen(azul, 1.6)
+        for y in (4, 16, 28):
+            p.drawLine(QPointF(6, y), QPointF(26, y))
+        pen(laranja, 1.6)
+        for y0, y1 in ((4, 16), (16, 28)):
+            p.drawLine(QPointF(6, y0), QPointF(26, y1))
+            p.drawLine(QPointF(26, y0), QPointF(6, y1))
     elif nome == "tubo":                                      # feixe de 3 tubos (seção) com a seta de ajuste
         p.setBrush(QColor("#cfd8dc"))
         pen(cinza, 1.6)

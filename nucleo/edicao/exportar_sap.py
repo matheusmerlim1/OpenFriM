@@ -215,6 +215,8 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
     tab(_T_ATRITO, [_linha(**d) for d in _atrito_s2k(m, J)])
     from nucleo.cabos import TABELA as _T_CABOS, linhas_s2k as _cabos_s2k
     tab(_T_CABOS, [_linha(**d) for d in _cabos_s2k(m, F)])
+    from nucleo.linha_tempo import TABELA as _T_TEMPO, linhas_s2k as _tempo_s2k
+    tab(_T_TEMPO, [_linha(**d) for d in _tempo_s2k(m, F, J)])
     from nucleo.fadiga import TABELA as _T_FADIGA, linhas_s2k as _fadiga_s2k
     tab(_T_FADIGA, [_linha(**d) for d in _fadiga_s2k(m, F)])
     if getattr(m, "verificacao", None):

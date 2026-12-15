@@ -162,3 +162,28 @@ def test_distancia_entre_pilares_iguais_propria_ou_cada_vao(tmp_path):
     M.escrever_s2k(m, tmp_path / "v.$2k")
     t2 = S.esboco_do_modelo(Projeto.abrir(tmp_path / "v.$2k").sap)["trelicas"][0]
     assert (t2["modo_c"], t2["vaos_c"], t2["modo_l"], t2["vao_l"]) == ("lista", "2000;2500;3000", "propria", 600.0)
+
+
+def test_contraventamento_entre_dois_pilares():
+    """Pedido de 15/dez: duas linhas paralelas (pilares) → horizontais e diagonais entre elas; a 2ª linha desenhada ao
+    contrário é virada; refazer mantém o que foi tirado; feixe desenhado com folga entre os tubos."""
+    segs = A.contraventamento((0, 0, 0), (0, 0, 6000), (3000, 0, 6000), (3000, 0, 0), 2000.0, "x", "todas")
+    assert _conta(segs) == {"travessa": 4, "diagonal": 6}
+    assert all(abs(a[2] - b[2]) < 1e-9 for a, b, p in segs if p == "travessa")      # horizontais de verdade
+    assert _conta(A.contraventamento((0, 0, 0), (0, 0, 6000), (3000, 0, 0), (3000, 0, 6000), 2000.0, "zigue",
+                                     "pontas", True)) == {"montante": 6, "travessa": 2, "diagonal": 3}
+    m = M.novo_modelo()
+    e = S.esboco_do_modelo(m)
+    S.nova_linha(e, (0, 0, 0), (0, 0, 6000))
+    S.nova_linha(e, (3000, 0, 0), (3000, 0, 6000))
+    t = T3.nova(m, "contrav", [ln["id"] for ln in e["linhas"]], painel=2000.0, diagonais="x", linhas_tubo=True)
+    assert t["nome"] == "Contraventamento-1" and len(t["barras"]) == 6 + 4 + 6
+    T3.remover_tubos(m, [_barra(m, (0, 0, 2000), (3000, 0, 2000))])
+    T3.editar(m, t["nome"], diametro=60.3, parede=3.9)
+    assert len(t["barras"]) == 15 and {m.barras[f]["secao"] for f in t["barras"]} == {"TUBO 60.3x3.9"}
+    with pytest.raises(ValueError, match="DUAS linhas"):
+        T3.nova(m, "contrav", [e["linhas"][0]["id"]])
+    from nucleo import perfil_3d as P3
+    r = P3.aneis_3d((0, 0, 0), (1000, 0, 0), m.secoes[A.secao_tubo(m, 48.3, 3.2, 2)])
+    centros = sorted(float(np.mean(x[:, 1])) for x in r[::2])
+    assert centros[1] - centros[0] > 48.3 * 1.2                                # 2 tubos separados, não uma faixa

@@ -209,3 +209,48 @@ def test_andaime_cada_vao_pelo_property_manager(j, monkeypatch):
     _cliques(j, monkeypatch, [0])
     j.esb.clique_trelica(0, 0)
     assert pf.valores()["vaos_c"] == "3000;1500;3000" and pf.campos["vaos_c"].isEnabled()
+
+
+def test_botao_contraventamento_e_divisoria_dos_grupos(j, monkeypatch):
+    m = j.proj.sap
+    e = S.esboco_do_modelo(m)
+    S.nova_linha(e, (0, 0, 0), (0, 0, 4000))
+    S.nova_linha(e, (2000, 0, 4000), (2000, 0, 0))
+    j.ac_contrav.trigger()
+    _cliques(j, monkeypatch, [0, 1])
+    j.esb.clique_trelica(0, 0)
+    j.esb.clique_trelica(0, 0)
+    j.esb.pfs.definir("painel", 2000.0)
+    assert len(j.esb.segmentos_previa()) == 3 + 4
+    j.canto._ok()
+    (t,) = e["trelicas"]
+    assert t["tipo"] == "contrav" and len(t["barras"]) == 7
+    from PySide6.QtWidgets import QFrame
+    h = j.cm.paginas["2 Perfil"].h
+    ws = [h.itemAt(i).widget() for i in range(h.count()) if h.itemAt(i).widget() is not None]
+    nomes = [w.defaultAction().text() if hasattr(w, "defaultAction") and w.defaultAction() else
+             ("|" if isinstance(w, QFrame) else "?") for w in ws]
+    k = nomes.index("Lista de soldas")
+    assert nomes[k + 1] == "|" and nomes[k + 2] == "Treliça"                  # divisória entre os grupos
+
+
+def test_feature_na_arvore_editar_e_excluir(j, monkeypatch):
+    """Pedido de 15/dez: depois de criado, o Andaime fica na árvore da esquerda (como no FeatureManager) — duplo clique
+    abre a configuração de novo, Del exclui com as barras."""
+    m = j.proj.sap
+    _andaime(j, monkeypatch)                                                  # a árvore se atualiza sozinha
+    its = [it for it in j.arvore._todos() if it.data(0, 0x0100) == ("trelica", "Andaime-1")]
+    assert len(its) == 1 and its[0].text(0).startswith("Andaime-1") and "62 barra(s)" in its[0].text(0)
+    j.esb.ferr_solda = None
+    j.arvore._duplo(its[0], 0)                                                # duplo clique: abre o PropertyManager
+    assert j.esb.ferr_solda == "andaime" and j.esb._fs["editar"] == "Andaime-1"
+    j.esb.pfs.definir("altura", 6000.0)
+    j.esb.aplicar_solda()
+    t = S.esboco_do_modelo(m)["trelicas"][0]
+    assert t["altura"] == 6000.0 and max(c[2] for c in m.juntas.values()) == 6000.0
+    j._arvore_excluir(("trelica", "Andaime-1"))                               # Del
+    assert not S.esboco_do_modelo(m)["trelicas"] and not m.barras
+    j.arvore.carregar(m)
+    assert not [it for it in j.arvore._todos() if (it.data(0, 0x0100) or ("",))[0] == "trelica"]
+    j.desfazer()
+    assert len(S.esboco_do_modelo(j.proj.sap)["trelicas"]) == 1

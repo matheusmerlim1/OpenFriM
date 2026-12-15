@@ -231,6 +231,13 @@ class CargasMixin:
         if ch[0] == "chapa":
             self.esb.abrir_chapa(editar=ch[1])
             return
+        if ch[0] == "trelica":                             # Treliça/Torre/Andaime/Contraventamento: PropertyManager
+            from nucleo import trelica3d as T3
+            from nucleo.esboco import esboco_do_modelo
+            t = next((t for t in T3.lista(esboco_do_modelo(self.proj.sap)) if t["nome"] == ch[1]), None)
+            if t is not None:
+                self.esb._editar_feature(t)
+            return
         if ch[0] in ("grupo_pecas", "secao"):
             self.esb.abrir_membro()
             return
@@ -248,11 +255,12 @@ class CargasMixin:
             return self.esb.excluir_plano(ch[1])
         if ch[0] == "esboco":
             return self.esb.excluir_esboco(ch[1])
-        if ch[0] == "chapa":
+        if ch[0] in ("chapa", "trelica"):
+            from nucleo import trelica3d as T3
             from nucleo.chapas import remover
             self.marco()
-            remover(self.proj.sap, ch[1])
-            self.log(f"{ch[1]} excluída.")
+            (remover if ch[0] == "chapa" else T3.apagar)(self.proj.sap, ch[1])
+            self.log(f"{ch[1]} excluída." if ch[0] == "chapa" else f"{ch[1]} excluída (com as barras).")
             self.arvore.carregar(self.proj.sap)
             self.editor.recarregar()
             self._modelo_mudou()
