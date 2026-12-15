@@ -1,7 +1,7 @@
 """Membro estrutural: linhas ↔ barras, alinhar, importar, mover e remover linhas; tabelas .$2k."""
 from __future__ import annotations
 import numpy as np
-from nucleo.esboco_modelo.planos import T_ARCOS, T_COTAS, T_ESBOCOS, T_LINHAS, T_PLANOS, T_PONTOS, T_RELACOES
+from nucleo.esboco_modelo.planos import T_ARCOS, T_CHAPAS, T_COTAS, T_ESBOCOS, T_LINHAS, T_PLANOS, T_PONTOS, T_RELACOES
 from nucleo.esboco_modelo.linhas import adicionar_linha, esboco_do_modelo, nova_linha
 
 
@@ -258,4 +258,9 @@ def tabelas_s2k(m) -> list[tuple[str, list[dict]]]:
                Pos="-" if c.get("pos") is None else ",".join(f"{v:.9g}" for v in c["pos"]))
           for c in e["cotas"]]
     return [(T_PLANOS, pl), (T_LINHAS, li), (T_ARCOS, ar), (T_PONTOS, po), (T_RELACOES, re_), (T_COTAS, co),
-            (T_ESBOCOS, es)]
+            (T_ESBOCOS, es), (T_CHAPAS, [dict(Nome=c["nome"], Esboco=c["esboco"], Espessura=c["espessura"],
+                                              Direcao=c["direcao"], Inverter="Sim" if c.get("inverter") else "Nao",
+                                              Material=c["material"], Tipo=c["tipo"], Malha=c.get("malha", 0.0),
+                                              Regioes="-" if c.get("regioes") is None else
+                                              ";".join(str(k) for k in c["regioes"]) or "nenhuma")
+                                         for c in e.get("chapas", [])])]

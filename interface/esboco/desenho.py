@@ -22,6 +22,7 @@ class DesenhoEsbocoMixin:
             return
         if not (self.ativo or self.membro or self.escolhendo or self.criando_plano) and self.j.mostrando_resultado():
             return                                    # resultado na tela: só o que foi modelado, sem o esboço
+        self.desenhar_chapas(pl)                      # sólidos das chapas (e a prévia com o PropertyManager)
         self._marcar_esboco()                         # o que foi desenhado agora é do esboço aberto
         ls = self.linhas
         fs = max(8, self.j._fonte() - 4)

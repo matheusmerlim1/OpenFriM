@@ -177,6 +177,9 @@ class MouseMixin:
             self.log("Sequência de barras terminada (clique para começar outra; D sai do modo).")
 
     def keyPressEvent(self, ev):
+        if self.esb.chapa_pm and ev.key() in (Qt.Key_Escape, Qt.Key_Return, Qt.Key_Enter):
+            self.esb.fechar_chapa() if ev.key() == Qt.Key_Escape else self.esb.aplicar_chapa()
+            return
         if self.esb.criando_plano and ev.key() in (Qt.Key_Escape, Qt.Key_Return, Qt.Key_Enter):
             self.esb.fechar_plano_pm() if ev.key() == Qt.Key_Escape else self.esb.aplicar_plano_pm()
             return

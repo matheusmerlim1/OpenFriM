@@ -70,6 +70,9 @@ class RibbonMixin:
         p = cm.aba("2 Perfil", "Membro estrutural: perfil, ponto de inserção e rotação nas linhas do esboço")
         p.grande(c("membro", "Membro estrutural", lambda: self.esb.abrir_membro(),
                    "Linhas do esboço → barras: escolha o perfil, onde ele se alinha (topo, centro…) e a rotação", "M"))
+        self.ac_chapa = c("area", "Chapa", lambda: self.esb.abrir_chapa(), "Chapa (Ressalto extrudado do SOLIDWORKS)"
+                          ": contornos do esboço × espessura, direção, material e malha — casca ligada às vigas")
+        p.grande(self.ac_chapa)
         p.separador()
         p.grande(c("secao", "Seções", lambda: self.mostrar_aba("Seções"), "Seções do modelo e catálogo de perfis"))
         p.grande(c("material", "Materiais", lambda: self.mostrar_aba("Materiais"), "Aço e outros materiais"))
@@ -274,6 +277,7 @@ class RibbonMixin:
         f.addRow(self.ck_apoios)
         f.addRow(self.ck_perfis)
         f.addRow(self.ck_perfis_res)
+        self._combo_face_casca(f)
         f.addRow("Tamanho do texto", self.sp_fonte)
         f.addRow("Escala da deformada", self.sp_escala)
         self.bt_grafico = QPushButton("Opções do gráfico…")

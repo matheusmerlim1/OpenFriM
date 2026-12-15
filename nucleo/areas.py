@@ -235,7 +235,8 @@ def k_casca(xyz, E: float, nu: float, t: float, tipo: str = "casca") -> np.ndarr
 
 def tensoes(xyz, d, E: float, nu: float, t: float, tipo: str = "casca") -> dict:
     """Tensões no centro do elemento (MPa) a partir dos deslocamentos globais dos 4 nós (4, 6):
-    membrana σ11, σ22, σ12; flexão M11, M22, M12 (N·mm/mm); topo/fundo e von Mises máximo."""
+    membrana σ11, σ22, σ12; flexão M11, M22, M12 (N·mm/mm); von Mises e normal no topo, no fundo, no meio
+    (só membrana) e o pior das faces (vm, normal)."""
     xy, R = _local(xyz)
     d = np.asarray(d, float)
     dl = np.array([np.r_[R @ v[:3], R @ v[3:]] for v in d])
@@ -257,8 +258,11 @@ def tensoes(xyz, d, E: float, nu: float, t: float, tipo: str = "casca") -> dict:
     topo = (out["s11"] + fb * out["m11"], out["s22"] + fb * out["m22"], out["s12"] + fb * out["m12"])
     fundo = (out["s11"] - fb * out["m11"], out["s22"] - fb * out["m22"], out["s12"] - fb * out["m12"])
     out["vm_topo"], out["vm_fundo"] = vm(*topo), vm(*fundo)
+    out["vm_meio"] = vm(out["s11"], out["s22"], out["s12"])                 # plano médio = só membrana
     out["vm"] = max(out["vm_topo"], out["vm_fundo"])
-    out["normal"] = max(abs(topo[0]), abs(topo[1]), abs(fundo[0]), abs(fundo[1]))
+    out["normal_topo"], out["normal_fundo"] = max(abs(topo[0]), abs(topo[1])), max(abs(fundo[0]), abs(fundo[1]))
+    out["normal_meio"] = max(abs(out["s11"]), abs(out["s22"]))
+    out["normal"] = max(out["normal_topo"], out["normal_fundo"])
     return out
 
 

@@ -299,7 +299,9 @@ def tabelas_area(m: ModeloSAP) -> list[tuple[str, list[str]]]:
                                                              Espessura=s.get("espessura", 0.0),
                                                              Distribuicao=s.get("distribuicao", "Two way"))
                                                       for nm, s in m.secoes_area.items()]))
-    T.append(("OPENSEES INTERFACE - AREAS", [_linha(Area=A(k), Secao=a["secao"]) for k, a in sorted(m.areas.items())]
+    T.append(("OPENSEES INTERFACE - AREAS", [_linha(Area=A(k), Secao=a["secao"], Chapa=a.get("chapa") or "-",
+                                                    Malha=float(a.get("malha") or 0.0))
+                                             for k, a in sorted(m.areas.items())]
               + [_linha(Area="_malha", Secao=str(m.malha_area))]))
     return [(n, ls) for n, ls in T if ls]
 

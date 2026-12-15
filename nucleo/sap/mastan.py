@@ -74,11 +74,17 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
         return len(mod.nos)
 
     internos = nos_no_meio(m)
+    # chapas: malha feita antes das barras, que são partidas em todo nó de malha que cai no eixo delas
+    from nucleo.sap.chapas_sap import malhas_areas, pontos_nas_barras
+    malhas, juntas_malha = malhas_areas(m, float(getattr(m, "malha_area", 0) or trecho_max),
+                                        lambda a: _tipo_area(m, a))
+    nas_barras = pontos_nas_barras(m, malhas)
     ligados = {b[k] for b in m.barras.values() for k in ("i", "j")} | {j for v in internos.values() for _, j in v}
     links_barra, links_vinc, unir, mapa["avisos"] = _links_para_analise(m)
     ligados |= {m.links[k][c] for k, _ in links_barra + links_vinc for c in ("i", "j")}
     ligados |= {j for par in unir for j in par}
     ligados |= {j for a in m.areas.values() if _tipo_area(m, a) in AR.COM_RIGIDEZ for j in a["nos"]}
+    ligados |= juntas_malha
     rep = {j: j for j in m.juntas}                   # link rígido de comprimento nulo: os dois nós viram um só
 
     def raiz(j):
@@ -181,6 +187,8 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
         for x, _ in pontuais.get(f, []):
             cortes.add(min(max(float(x), 0.0), L))
         meio = internos.get(f, [])
+        xs_j = [x for x, _ in meio]
+        meio = [(x, ("P", q)) for x, q in nas_barras.get(f, []) if all(abs(x - y) > 1e-3 for y in xs_j)] + meio
         for x, _ in meio:                          # malha automática nos nós intermediários (AtJoints)
             cortes = {c for c in cortes if abs(c - x) > 1e-3} | {x}
         cortes = sorted(c for c in cortes if -1e-9 <= c <= L + 1e-9)
@@ -189,6 +197,15 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
         nos_b = [ni]
         for c in cortes[1:-1]:
             j = no_meio.get(c)
+            if isinstance(j, tuple):                       # nó da malha de uma chapa sobre a barra
+                if tem_desloc:                             # barra fora do eixo: barra rígida até o nó da chapa
+                    nos_b.append(novo_no(xi + di + (xj + dj - xi - di) * (c / L)))
+                    mod.barras.append(Barra(len(mod.barras) + 1, novo_no(j[1]), nos_b[-1], sec_rigida,
+                                            mat_id[s["Material"]]))
+                    mapa["ligacoes_rigidas"].append(len(mod.barras))
+                else:
+                    nos_b.append(novo_no(j[1]))
+                continue
             if j is not None and not tem_desloc:
                 nos_b.append(mapa["juntas"][j])            # o nó do SAP2000 que está sobre a barra
                 continue
@@ -242,7 +259,7 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
         mod.barras.append(Barra(len(mod.barras) + 1, mapa["juntas"][lk["i"]], mapa["juntas"][lk["j"]], sec_link, 1,
                                 beta=beta, lig_j=lig_j))
         mapa["links"][k] = len(mod.barras)
-    _areas_na_malha(m, mod, mapa, novo_no, mat_id, cargas_casca, trecho_max)
+    _areas_na_malha(m, mod, mapa, novo_no, mat_id, cargas_casca, trecho_max, malhas)
     # Translada para perto da origem (canto mínimo → 0): o MASTAN2 enquadra a vista isométrica incluindo a origem
     # global (onde desenha o triedro) — com coordenadas de planta (X 18 m, EL 36 m) o modelo saía minúsculo nos
     # prints (03/dez). Não muda a análise; coordenada MASTAN2 + mapa["origem"] = coordenada original.

@@ -249,6 +249,8 @@ class DesenhoMixin:
         solidos = None
         cas = self.proj.cascas(combo, rod, passo) if rod is not None and vista != "Razão (norma)" else None
         sv = self._valores_casca(vista, cas, rod, passo)
+        if sv is not None and vista in TENSAO_VISTA:
+            cab += f" — casca: {self.face_casca().lower()}"
         if (escalares is not None and vista != "Razão (norma)"
                 and self.grafico.estilo(vista).modo == "fator"):        # como o SAP: valor ÷ limite, de 0 a 1
             escalares, sv, titulo, cab = self._para_fator(vista, escalares, sv, cas, g, pts, tam, rot_p, rot_t, cab)

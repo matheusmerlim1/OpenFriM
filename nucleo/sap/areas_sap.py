@@ -220,12 +220,14 @@ def _areas_nativas(m: ModeloSAP, T: dict, rj, fF: float = 1.0, fL: float = 1.0) 
         m.secoes_area[str(r["Secao"])] = AR.secao_area_padrao(str(r["Tipo"]), "" if mat == "-" else mat,
                                                               float(r.get("Espessura", 0.0) or 0.0) * fL,
                                                               str(r.get("Distribuicao", "Two way")))
-    secao = {}
+    secao, extra = {}, {}
     for r in T.get("OPENSEES INTERFACE - AREAS", []):
         if str(r["Area"]) == "_malha":
             m.malha_area = float(r["Secao"]) * fL
         else:
             secao[str(r["Area"])] = str(r["Secao"])
+            if str(r.get("Chapa", "-")) != "-":                  # área de uma chapa (nucleo.chapas)
+                extra[str(r["Area"])] = {"chapa": str(r["Chapa"]), "malha": float(r.get("Malha", 0) or 0) * fL}
     ra = {}
     for r in T.get("CONNECTIVITY - AREA", []):
         n = int(float(r.get("NumJoints", 4)))
@@ -236,7 +238,8 @@ def _areas_nativas(m: ModeloSAP, T: dict, rj, fF: float = 1.0, fL: float = 1.0) 
             k = max(m.areas, default=0) + 1
             m.rotulos.setdefault("areas", {})[k] = nome
         ra[nome] = k
-        m.areas[k] = {"nos": [rj(r[f"Joint{i}"]) for i in range(1, n + 1)], "secao": secao.get(nome, "")}
+        m.areas[k] = {"nos": [rj(r[f"Joint{i}"]) for i in range(1, n + 1)], "secao": secao.get(nome, ""),
+                      **extra.get(nome, {})}
     for tab in ("AREA LOADS - UNIFORM TO FRAME", "AREA LOADS - UNIFORM"):
         for r in T.get(tab, []):
             k = ra.get(str(r["Area"]))
@@ -308,23 +311,28 @@ def _cargas_area_analise(m: ModeloSAP, casos, cargas_barra: dict, nodais: dict, 
 
 
 def _areas_na_malha(m: ModeloSAP, mod: Modelo, mapa: dict, novo_no, mat_id: dict, cargas_casca: dict,
-                    tamanho: float) -> None:
+                    tamanho: float, malhas: dict | None = None) -> None:
     """Cascas → malha de elementos de 4 nós (mod.cascas); diafragma/corpo → equações (mod.restricoes_lin).
-    Nós da malha que coincidem com nós já criados (cantos, cortes das barras) são reaproveitados."""
+    Nós da malha que coincidem (a menos de 1 mm) com nós já criados (cantos, cortes das barras) são
+    reaproveitados; malhas = as feitas antes das barras (nucleo.sap.chapas_sap)."""
     mod.cascas, mod.restricoes_lin = [], []
     mapa["cascas"] = {}
     if not m.areas:
         return
-    por_pos = {}
+    from nucleo.sap.chapas_sap import Localizador
+    loc = Localizador()
+    inat = {mapa["juntas"][j] for j in mapa.get("inativos", [])}
     for n in mod.nos:
-        por_pos[tuple(np.round([n.x, n.y, n.z], 3))] = n.id
+        if n.id not in inat:
+            loc.por((n.x, n.y, n.z), n.id)
 
     def no_em(p_sap):
-        pm = SAP_PARA_MASTAN @ p_sap
-        k = tuple(np.round(pm, 3))
-        if k not in por_pos:
-            por_pos[k] = novo_no(p_sap)
-        return por_pos[k]
+        pm = SAP_PARA_MASTAN @ np.asarray(p_sap, float)
+        k = loc.achar(pm)
+        if k is None:
+            k = novo_no(p_sap)
+            loc.por(pm, k)
+        return k
     inativos = set(mapa.get("inativos", []))
     tam = float(getattr(m, "malha_area", 0) or tamanho)
     for k, a in sorted(m.areas.items()):
@@ -341,7 +349,10 @@ def _areas_na_malha(m: ModeloSAP, mod: Modelo, mapa: dict, novo_no, mat_id: dict
         if tipo not in AR.COM_RIGIDEZ:
             continue
         mt = m.materiais[s["Material"]]
-        pts, elem = AR.malha(P, tam)
+        if malhas and k in malhas:
+            pts, elem = malhas[k]["pts"], malhas[k]["elem"]
+        else:
+            pts, elem = AR.malha(P, tam)
         ids = []
         for p in pts:
             canto = next((i for i, c in enumerate(P) if np.linalg.norm(p - c) < 1e-6), None)

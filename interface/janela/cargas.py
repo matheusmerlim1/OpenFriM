@@ -228,6 +228,9 @@ class CargasMixin:
         if ch[0] == "membro":
             self.esb.editar_membro(ch[1], ch[2], ch[3])
             return
+        if ch[0] == "chapa":
+            self.esb.abrir_chapa(editar=ch[1])
+            return
         if ch[0] in ("grupo_pecas", "secao"):
             self.esb.abrir_membro()
             return
@@ -245,6 +248,15 @@ class CargasMixin:
             return self.esb.excluir_plano(ch[1])
         if ch[0] == "esboco":
             return self.esb.excluir_esboco(ch[1])
+        if ch[0] == "chapa":
+            from nucleo.chapas import remover
+            self.marco()
+            remover(self.proj.sap, ch[1])
+            self.log(f"{ch[1]} excluída.")
+            self.arvore.carregar(self.proj.sap)
+            self.editor.recarregar()
+            self._modelo_mudou()
+            return
         if ch[0] == "padrao" and perguntar(self, "Excluir padrão", f"Excluir o padrão {ch[1]} e todas as "
                                                       "cargas dele?") != QMessageBox.Yes:
             return

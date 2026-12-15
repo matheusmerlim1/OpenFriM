@@ -25,10 +25,12 @@ from interface.esboco.desenho import DesenhoEsbocoMixin
 from interface.esboco.previa import PreviaMixin
 from interface.esboco.barra_contexto import BarraContextoMixin
 from interface.esboco.esbocos_ui import EsbocosMixin
+from interface.esboco.acoes_chapa import AcoesChapaMixin
+from interface.esboco.painel_chapa import PainelChapa
 
 
 class ControleEsboco(PlanoMixin, PlanoPMMixin, TelaMixin, CliquesMixin, RelacoesMixin, AcoesMembroMixin, DesenhoEsbocoMixin,
-                     PreviaMixin, BarraContextoMixin, EsbocosMixin, QObject):
+                     PreviaMixin, BarraContextoMixin, EsbocosMixin, AcoesChapaMixin, QObject):
     """Estado do esboço/membro estrutural ligado à janela principal (j)."""
 
     def __init__(self, j):
@@ -76,6 +78,11 @@ class ControleEsboco(PlanoMixin, PlanoPMMixin, TelaMixin, CliquesMixin, Relacoes
         self.pep.escolheu.connect(lambda n: self.escolher_plano(n))
         self.pe.ok.connect(lambda: self.sair(True))
         self.pe.cancelar.connect(lambda: self.sair(False))
+        self.pch = PainelChapa()                                    # PropertyManager Chapa (Ressalto extrudado)
+        self.area_pch = rolagem(self.pch)
+        self.pch.ok.connect(self.aplicar_chapa)
+        self.pch.cancelar.connect(self.fechar_chapa)
+        self.pch.mudou.connect(lambda: self.j.desenhar() if self.chapa_pm else None)
         self.pmb.ok.connect(self.aplicar_membro)
         self.pmb.cancelar.connect(self.fechar_membro)
         self.pe.cb_plano.currentIndexChanged.connect(self._plano_escolhido)

@@ -6,6 +6,9 @@ from nucleo.projeto import ANALISES
 from nucleo.grafico import COR_ACIMA_FATOR
 from interface.janela.constantes import TENSAO_VISTA
 
+# face da casca onde se lê a tensão (como o Top/Bottom do SOLIDWORKS Simulation); valor = sufixo da chave
+FACES_CASCA = {"Pior das faces": "", "Superior (topo)": "_topo", "Inferior (fundo)": "_fundo", "Meio (membrana)": "_meio"}
+
 
 class CascasMixin:
     """Resultados em cascas e áreas e diagrama de esforços nas barras. (parte de Janela)."""
@@ -45,13 +48,30 @@ class CascasMixin:
                 + (f"; {n_acima} trecho(s) acima de 1" if n_acima else ""))
         return f, sv, "Fator (valor ÷ limite)", cab
 
+    def _combo_face_casca(self, f):
+        """Combo "Face da casca" no painel de exibição (lembrado nas configurações)."""
+        from PySide6.QtWidgets import QComboBox
+        self.cb_face = QComboBox()
+        self.cb_face.addItems(list(FACES_CASCA))
+        self.cb_face.setCurrentText(str(self.cfg.value("vista/face_casca", "Pior das faces")))
+        self.cb_face.setToolTip("Tensão nas cascas/chapas: na face superior, na inferior, no meio da espessura (só "
+                                "membrana) ou a pior das duas faces — como o Top/Bottom do SOLIDWORKS Simulation")
+        f.addRow("Face da casca", self.cb_face)
+        self.cb_face.currentTextChanged.connect(lambda t: (self.cfg.setValue("vista/face_casca", t), self.desenhar()))
+
+    def face_casca(self) -> str:
+        cb = getattr(self, "cb_face", None)
+        return cb.currentText() if cb is not None else "Pior das faces"
+
     def _valores_casca(self, vista, cas, rod, passo):
-        """Valor por elemento de casca na unidade da vista (tensão: von Mises ou normal; deformada: |δ|)."""
+        """Valor por elemento de casca na unidade da vista (tensão: von Mises ou normal na face escolhida em
+        "Face da casca"; deformada: |δ|)."""
         if cas is None or "vm" not in cas:
             return None
         og = self.grafico
         if vista in TENSAO_VISTA:
-            return og.converter(cas["vm" if TENSAO_VISTA[vista] == "von_mises" else "normal"], "tensao")
+            k = ("vm" if TENSAO_VISTA[vista] == "von_mises" else "normal") + FACES_CASCA.get(self.face_casca(), "")
+            return og.converter(cas.get(k, cas["vm"]), "tensao")
         if vista == "Deformada":
             d = self.proj.deslocamentos_sap(rod, passo)[:, :3]
             return og.converter(np.linalg.norm(d[cas["quads"]].mean(axis=1), axis=1), "desloc")
@@ -99,6 +119,8 @@ class CascasMixin:
         from nucleo import areas as AR
         por_tipo: dict[str, list] = {}
         for k, a in m.areas.items():
+            if a.get("chapa"):                            # chapa: o sólido dela é desenhado pelo esboço
+                continue
             tipo = (m.secoes_area.get(a["secao"]) or {}).get("tipo", "carga")
             por_tipo.setdefault(tipo, []).append(k)
         for tipo, ks in por_tipo.items():

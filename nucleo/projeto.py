@@ -165,7 +165,7 @@ class Projeto:
             for c in cs:
                 xyz = np.array([[mod.no(n).x, mod.no(n).y, mod.no(n).z] for n in c["nos"]])
                 res.append(AR.tensoes(xyz, d[[n - 1 for n in c["nos"]]], c["E"], c["nu"], c["t"], c["tipo"]))
-            for k in ("vm", "normal", "s11", "s22", "s12", "m11", "m22", "m12", "vm_topo", "vm_fundo"):
+            for k in res[0]:                                   # vm/normal (pior face), _topo, _fundo, _meio, σ, M
                 out[k] = np.array([r[k] for r in res])
         return out
 
