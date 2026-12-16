@@ -44,3 +44,16 @@ def regiao_no_ponto(rs: list[dict], q2) -> int | None:
     achou = [k for k, r in enumerate(rs) if _dentro(q, np.asarray(r["anel"], float))[0]
              and not any(_dentro(q, np.asarray(f, float))[0] for f in r["furos"])]
     return max(achou, key=lambda k: rs[k]["nivel"]) if achou else None
+
+
+def ler_barras_carga(r: dict) -> dict:
+    """Colunas Barras / Carga da tabela de chapas do .$2k → {"barras": [...], "carga": {...}} (só o que houver)."""
+    out = {}
+    b = str(r.get("Barras", "-") or "-")
+    if b not in ("-", "", "nan"):
+        out["barras"] = [int(float(x)) for x in b.split(";") if x]
+    cg = str(r.get("Carga", "-") or "-")
+    if cg not in ("-", "", "nan"):
+        p, d, q = cg.split("|")
+        out["carga"] = {"padrao": p, "dir": d, "q": float(q)}
+    return out

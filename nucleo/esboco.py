@@ -126,17 +126,19 @@ def ler_s2k(T: dict) -> dict:
         for r, o in zip(T.get(tab, []), e[t]):
             esb(r, o)
     from nucleo.furos_esboco import ler as _ler_furos
+    from nucleo.chapa_barras import ler_barras_carga as _barras_carga
     for r in T.get(T_CHAPAS, []):
         rg = str(r.get("Regioes", "-"))
         e.setdefault("chapas", []).append({
-            "nome": str(r["Nome"]), "esboco": str(r["Esboco"]), "espessura": float(r["Espessura"]),
+            "nome": str(r["Nome"]), "esboco": None if str(r["Esboco"]) == "-" else str(r["Esboco"]),
+            "espessura": float(r["Espessura"]), **_barras_carga(r),
             "direcao": str(r.get("Direcao", "cego")), "inverter": str(r.get("Inverter")) == "Sim",
             "material": str(r["Material"]), "tipo": str(r.get("Tipo", "casca")), "malha": float(r.get("Malha", 0) or 0),
             "ligacao": str(r.get("Ligacao", "soldada")),
             "cortes": [x for x in str(r.get("Cortes", "-")).split(";") if x and x != "-"],
             "furos_assist": _pts(r.get("Furos")), "chanfros": _pts(r.get("Chanfros")),
             "furos_esboco": _ler_furos(r.get("FurosEsboco")),
-            "regioes": None if rg == "-" else [] if rg == "nenhuma" else [int(x) for x in rg.split(";")]})
+            "regioes": None if rg == "-" else [] if rg == "nenhuma" else [int(float(x)) for x in rg.split(";")]})
     for r in T.get(T_CANTOS, []):
         e.setdefault("cantos", []).append({"no": int(float(r["No"])), "tratamento": str(r["Tratamento"]),
                                            "folga": float(r.get("Folga", 0) or 0), "ligacao": str(r["Ligacao"]),

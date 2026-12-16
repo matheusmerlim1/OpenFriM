@@ -269,13 +269,13 @@ def tabelas_s2k(m) -> list[tuple[str, list[dict]]]:
                Pos="-" if c.get("pos") is None else ",".join(f"{v:.9g}" for v in c["pos"]))
           for c in e["cotas"]]
     return [(T_PLANOS, pl), (T_LINHAS, li), (T_ARCOS, ar), (T_PONTOS, po), (T_RELACOES, re_), (T_COTAS, co),
-            (T_ESBOCOS, es), (T_CHAPAS, [dict(Nome=c["nome"], Esboco=c["esboco"], Espessura=c["espessura"],
+            (T_ESBOCOS, es), (T_CHAPAS, [dict(Nome=c["nome"], Esboco=c.get("esboco") or "-", Espessura=c["espessura"],
                                               Direcao=c["direcao"], Inverter="Sim" if c.get("inverter") else "Nao",
                                               Material=c["material"], Tipo=c["tipo"], Malha=c.get("malha", 0.0),
                                               Ligacao=c.get("ligacao", "soldada"),
                                               Cortes=";".join(c.get("cortes") or []) or "-",
                                               Furos=_pts(c.get("furos_assist")), Chanfros=_pts(c.get("chanfros")),
-                                              FurosEsboco=_furos_esboco(c),
+                                              FurosEsboco=_furos_esboco(c), **_barras_carga(c),
                                               Regioes="-" if c.get("regioes") is None else
                                               ";".join(str(k) for k in c["regioes"]) or "nenhuma")
                                          for c in e.get("chapas", [])]),
@@ -283,6 +283,13 @@ def tabelas_s2k(m) -> list[tuple[str, list[dict]]]:
                              Ordem=";".join(str(f) for f in c["ordem"]), Juntar="Sim" if c.get("juntar") else "Nao")
                         for c in e.get("cantos", [])]),
             (T_ACESSORIOS, _acessorios(e)), _trelicas(e)]
+
+
+def _barras_carga(c) -> dict:
+    """Chapa / Área de barras: Barras "1;2;3" e Carga "padrão|direção|q" (ou "-")."""
+    cg = c.get("carga")
+    return {"Barras": ";".join(str(f) for f in c.get("barras") or []) or "-",
+            "Carga": f"{cg['padrao']}|{cg['dir']}|{cg['q']!r}" if cg else "-"}
 
 
 def _furos_esboco(c) -> str:
