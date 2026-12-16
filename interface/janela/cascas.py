@@ -178,7 +178,7 @@ class CascasMixin:
         ator = pl.add_mesh(malha, scalars=titulo, cmap=est.mapa, clim=(lo, hi), n_colors=est.n_cores or 256,
                            show_scalar_bar=False, opacity=0.9, pickable=False, name="diagrama")
         pl.add_mesh(malha.extract_feature_edges(boundary_edges=True, feature_edges=False, manifold_edges=False,
-                                                non_manifold_edges=False), color="#37474f", line_width=1,
+                                                non_manifold_edges=False), color=self._cores().get("traco", "#37474f"), line_width=1,
                     pickable=False, name="diagrama_contorno")
         from nucleo.grafico import LEGENDA
         larg, alt = LEGENDA.get(est.legenda, LEGENDA["Média"])

@@ -1,5 +1,6 @@
 """Painel de relações e diálogos de cota, deslocar e padrões do esboço."""
 from __future__ import annotations
+from interface.esboco.cores import PALETA_CLARA
 import math
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox,
@@ -8,7 +9,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, 
 from nucleo import esboco_rel as R
 
 
-COR_ESTADO = {"sub": "#1565c0", "def": "#111111", "conf": "#d32f2f"}
+COR_ESTADO = {k: PALETA_CLARA[k] for k in ("sub", "def", "conf")}   # fundo escuro: esboco/cores.py
 
 
 def _botoes(dlg, v):

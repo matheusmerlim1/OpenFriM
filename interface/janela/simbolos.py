@@ -51,7 +51,7 @@ class SimbolosMixin:
         fixos = [m.juntas[j] for j in m.restricoes if j in m.juntas]
         tam = max(8, self._fonte() - 2)
         if livres:
-            pl.add_mesh(pv.PolyData(np.array(livres)), color="#37474f", point_size=tam,
+            pl.add_mesh(pv.PolyData(np.array(livres)), color=self._cores().get("traco", "#37474f"), point_size=tam,
                         render_points_as_spheres=True, pickable=False, name="pontos_fixacao")
         if fixos:
             pl.add_mesh(pv.PolyData(np.array(fixos)), color="#1f4e9c", point_size=tam + 2,
@@ -73,9 +73,9 @@ class SimbolosMixin:
 
     def _desenhar_links(self, pl, pares, cor=None, nome="links", largura=3):
         """Links (nós presos sem barra) em traço-tracejado roxo, como no SAP2000; nós no mesmo lugar: anel no nó."""
-        from interface.esboco.constantes import COR_LINK
+        from interface.esboco.cores import paleta
         m = self.proj.sap
-        cor = cor or COR_LINK
+        cor = cor or paleta(self)["link"]
         segs, nulos, n_links = [], [], 0
         for a, b in pares:
             if a not in m.juntas or b not in m.juntas:

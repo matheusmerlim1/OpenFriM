@@ -46,8 +46,8 @@ class FigurasMixin:
             esc = img.width() / max(self.width(), 1)
             tmp = str(self._pasta_figuras() / "_vista_tmp.png")
             off = pv.Plotter(off_screen=True, window_size=(int(r.width() * esc), int(r.height() * esc)))
-            from interface import tema as T
-            T.fundo_vista(off, self.tema)
+            from interface import fundo_vista as FV            # print da janela: o fundo escolhido (preto…)
+            FV.pintar(off, self.cfg, self.tema)
             self.desenhar(pl=off)
             self._mesma_camera(off)
             off.screenshot(tmp)

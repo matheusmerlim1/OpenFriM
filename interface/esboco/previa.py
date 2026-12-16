@@ -8,7 +8,7 @@ from interface.esboco_dialogos import DialogoModificar
 from nucleo import esboco as S
 from nucleo import esboco_cliques as C
 from nucleo import esboco_rel as R
-from interface.esboco.constantes import COR_PREVIA, COR_SEL
+from interface.esboco.cores import paleta
 
 
 class PreviaMixin:
@@ -39,19 +39,19 @@ class PreviaMixin:
             return None
         if g["segs"]:
             pl.add_mesh(pv.line_segments_from_points(np.array([(p.para_3d(a), p.para_3d(b)) for a, b in g["segs"]])
-                                                     .reshape(-1, 3)), color=COR_PREVIA, line_width=1.6,
+                                                     .reshape(-1, 3)), color=paleta(self.j)["previa"], line_width=1.6,
                         pickable=False, name=self.PREVIA_COTA[0])
         if g["setas"]:
             V = np.array([[p.para_3d(q) for q in CG.triangulo_seta(a, d, px)] for a, d in g["setas"]]).reshape(-1, 3)
             F = np.hstack([[3, 3 * i, 3 * i + 1, 3 * i + 2] for i in range(len(V) // 3)])
-            pl.add_mesh(pv.PolyData(V, faces=F), color=COR_PREVIA, pickable=False, lighting=False,
+            pl.add_mesh(pv.PolyData(V, faces=F), color=paleta(self.j)["previa"], pickable=False, lighting=False,
                         name=self.PREVIA_COTA[1])
         tx = vtkTextActor()
         tx.SetInput(g["texto"])
         tp = tx.GetTextProperty()
         tp.SetFontFamilyToArial()
         tp.SetFontSize(max(8, self.j._fonte() - 3) + 3)
-        tp.SetColor(*[int(COR_PREVIA[i:i + 2], 16) / 255 for i in (1, 3, 5)])
+        tp.SetColor(*[int(paleta(self.j)["previa"][i:i + 2], 16) / 255 for i in (1, 3, 5)])
         tp.SetJustificationToCentered()
         tp.SetVerticalJustificationToCentered()
         tp.SetOrientation(g["ang"])
@@ -100,6 +100,9 @@ class PreviaMixin:
         if self.ativo and self.ferramenta in ("aparar", "tesoura"):
             self.previa_corte(x, y)                              # trecho que sai, em vermelho
             return
+        if self.ativo and self.ferramenta == "selecionar":
+            self.realce_sob(x, y)                                # linha sob o cursor já muda de cor
+            return
         if not self.ativo or self.ferramenta not in ("linha", "retangulo", *C.CLIQUES):
             return
         r = self.ponto(x, y)
@@ -108,6 +111,21 @@ class PreviaMixin:
         self.cursor = r
         self._previa(self.j.vista)
         self.j.vista.render()
+
+    def realce_sob(self, x, y):
+        """Pré-realce (como no SOLIDWORKS): a linha sob o cursor aparece na cor da seleção, mais fina, antes do clique."""
+        pl = self.j.vista
+        ref = self.entidade_na_tela(x, y) if self.plano is not None else None
+        k = next((i for i, ln in enumerate(self.linhas) if ref == f"L{ln['id']}"), None)
+        if k == getattr(self, "linha_sob", None):
+            return
+        self.linha_sob = k
+        pl.remove_actor("esb_sob")
+        if k is not None and k not in self.sel:
+            ln = self.linhas[k]
+            pl.add_mesh(pv.line_segments_from_points(np.array([ln["a"], ln["b"]], float)), color=paleta(self.j)["sel"],
+                        line_width=5, opacity=0.75, pickable=False, name="esb_sob")
+        pl.render()
 
     def _previa(self, pl):
         nomes = ("esb_prev", "esb_cursor", "esb_rot")
@@ -122,14 +140,14 @@ class PreviaMixin:
         c3 = self._snap3d if (self.modo3d and self._snap3d is not None) else p.para_3d(uv)
         self._previa_3d(pl, c3)                 # esboço 3D: eixos do plano seguido, projeção e cota na linha
         self._previa_dica(pl)                   # linha tocada: pontas e ponto médio à mostra
-        pl.add_mesh(pv.PolyData(np.array([c3])), color=COR_SEL if enc in ("origem", "ponta", "meio", "centro", "nó", "interseção", "sobre a linha") else COR_PREVIA,
+        pl.add_mesh(pv.PolyData(np.array([c3])), color=paleta(self.j)["sel"] if enc in ("origem", "ponta", "meio", "centro", "nó", "interseção", "sobre a linha") else paleta(self.j)["previa"],
                     point_size=11, render_points_as_spheres=True, pickable=False, name="esb_cursor")
         rot = f"({uv[0]:.0f}, {uv[1]:.0f})"
         if self.ferramenta in C.CLIQUES and self.ferramenta != "linha_centro":
             linhas = C.previa(p, self.ferramenta, self.pts, uv, self.tang) if self.pts else []
             if linhas:
                 segs = [(L[i], L[i + 1]) for L in linhas for i in range(len(L) - 1)]
-                pl.add_mesh(pv.line_segments_from_points(np.array(segs).reshape(-1, 3)), color=COR_PREVIA,
+                pl.add_mesh(pv.line_segments_from_points(np.array(segs).reshape(-1, 3)), color=paleta(self.j)["previa"],
                             line_width=3, pickable=False, name="esb_prev")
             else:
                 pl.remove_actor("esb_prev")
@@ -152,7 +170,7 @@ class PreviaMixin:
                 L = float(np.linalg.norm(uv - self.ini))
                 ang = float(np.degrees(np.arctan2(*(uv - self.ini)[::-1])))
                 rot = f"L = {L:.0f}  {ang:.1f}°" + (f"  [{rel}]" if rel else "")
-            pl.add_mesh(pv.line_segments_from_points(np.array(segs).reshape(-1, 3)), color=COR_PREVIA, line_width=3,
+            pl.add_mesh(pv.line_segments_from_points(np.array(segs).reshape(-1, 3)), color=paleta(self.j)["previa"], line_width=3,
                         pickable=False, name="esb_prev")
         else:
             pl.remove_actor("esb_prev")

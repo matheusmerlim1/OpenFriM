@@ -154,9 +154,9 @@ class PlanoPMMixin:
                         pickable=False)
             meia = float(np.linalg.norm(C4[1] - C4[0])) / 2
             c = C4.mean(axis=0)
-            pl.add_mesh(pv.Arrow(start=c, direction=p.normal, scale=0.18 * meia), color="#1565c0", pickable=False)    # normal
+            pl.add_mesh(pv.Arrow(start=c, direction=p.normal, scale=0.18 * meia), color=self._pal()["plano_texto"], pickable=False)    # normal
             pl.add_point_labels(np.array([C4[3] + (C4[2] - C4[3]) * 0.06 + (C4[0] - C4[3]) * 0.06]), [p.nome],
-                                font_size=fs, text_color="#1565c0", shape_opacity=0.0, show_points=False,
+                                font_size=fs, text_color=self._pal()["plano_texto"], shape_opacity=0.0, show_points=False,
                                 always_visible=True, pickable=False, bold=True)
 
     # ---- excluir -------------------------------------------------------------------------------------------------

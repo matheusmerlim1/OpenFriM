@@ -63,8 +63,10 @@ class VistaMixin:
         return int(self.sp_fonte.value())
 
     def _cores(self) -> dict:
-        from interface import tema as T
-        return T.cores(self._tema_render or getattr(self, "tema", None))
+        from interface import fundo_vista as FV, tema as T                 # figura exportada: tema puro (claro)
+        if self._tema_render or getattr(self, "cfg", None) is None:
+            return T.cores(self._tema_render or getattr(self, "tema", None))
+        return FV.cores_vista(self.cfg, getattr(self, "tema", None))
 
     def definir_tema(self, nome: str) -> None:
         """Tema claro/escuro/CAESAR II: janelas, vista 3D e textos; fica salvo para a próxima vez."""
