@@ -23,7 +23,7 @@ CONF = {
               [("perna", "Perna do filete", "num", 6.0, (1.0, 100.0, " mm", 1))]),
     "corte": ("Corte extrudado", "Clique na chapa e escolha o esboço com os contornos do corte (paralelo à chapa; o "
               "corte atravessa toda a espessura).", [("esboco", "Esboço do corte", "opcao", None, {})]),
-    "furo": ("Furo", "Clique na chapa onde vão os furos — cada clique, um furo (passagem para parafuso, ISO 273).",
+    "furo": ("Furo", "Clique na face da chapa: abre um esboço nela para posicionar os furos (Hole Wizard).",
              [("parafuso", "Parafuso", "opcao", "M20", {**{k: f"{k} — furo {v:g} mm" for k, v in FUROS_ISO273.items()},
                                                          "outro": "Outro diâmetro"}),
               ("diametro", "Diâmetro do furo", "num", 22.0, (1.0, 500.0, " mm", 1))]),
@@ -46,8 +46,9 @@ class AcoesSoldagemMixin:
             j.novo()
         if self.ativo:
             self.sair(True)
-        for fechar in ("fechar_canto", "fechar_solda"):
-            getattr(self, fechar)()
+        if self.escolhendo_canto:
+            self.sair_canto()
+        self.fechar_solda()
         if self.chapa_pm:
             self.fechar_chapa()
         self.ferr_solda, self._fs, self._fs_pts = modo, {}, []
@@ -129,10 +130,9 @@ class AcoesSoldagemMixin:
             vals = self.pfs.valores()
             titulo, ajuda, _ = CONF[modo]
             self.pfs.carregar(titulo, ajuda, [("esboco", "Esboço do corte", "opcao", vals.get("esboco"), outros)],
-                              f"{c['nome']} (esboço {c['esboco']})")
-        elif modo == "furo":
-            self._fs_pts.append(p)
-            self.pfs.definir_sel(f"{c['nome']}: {len(self._fs_pts)} furo(s)")
+                              f"{c['nome']} (esboço {c['esboco'] or 'das barras'})")
+        elif modo == "furo":                                 # Hole Wizard: esboço na face clicada
+            return self.abrir_furo_na_face(c, x, y, self.pfs.valores().get("diametro") or 22.0)
         else:
             from nucleo.chapa_recursos import canto_mais_perto
             P, _ = CH.malha_solido(m, c)
@@ -225,6 +225,8 @@ class AcoesSoldagemMixin:
         if self.ferr_solda in MODOS_TRELICA:
             self.campos_trelica()
             self.j.desenhar()
+        elif self.ferr_solda in ("corte", "chanfro", "tampa"):
+            self.j.desenhar()                               # prévia acompanha
         elif self.ferr_solda == "reforco":                # prévia acompanha cada valor
             self.habilitar_campos_reforco()
             self.j.desenhar()
@@ -235,6 +237,7 @@ class AcoesSoldagemMixin:
                 w.blockSignals(True)
                 w.setValue(d)
                 w.blockSignals(False)
+            self.j.desenhar()
 
     def fechar_solda(self):
         if self.ferr_solda is not None:

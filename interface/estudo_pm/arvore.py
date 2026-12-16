@@ -3,7 +3,6 @@ from __future__ import annotations
 import numpy as np
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QMenu, QStyle, QTreeWidget, QTreeWidgetItem
-from nucleo import modelador as M
 from interface.estudo_pm.textos import cor_padrao, fmt, nome_apoio, texto_area, texto_dist, texto_link, texto_nodal, texto_ponto, texto_resultante
 
 
@@ -49,7 +48,10 @@ class ArvoreEstudo(QTreeWidget):
             return
         if ev.key() == Qt.Key_Delete and ch:
             from nucleo.esboco_modelo.plano_ref import BASES
-            if (ch[0] == "plano" and ch[1] not in BASES and ch[1] != "Esboço 3D") or ch[0] in ("esboco", "chapa", "trelica", "membro", "acessorio") or                     ch[0] in ("fixacao", "link", "nodal", "dist", "peso_proprio", "padrao", "combo"):
+            from interface.estudo_pm.arvore_features import EXCLUIVEIS
+            if (ch[0] == "plano" and ch[1] not in BASES and ch[1] != "Esboço 3D") or \
+                    ch[0] in ("esboco", "chapa", "trelica", "membro", "acessorio", "pontual", "carga_area") + EXCLUIVEIS or \
+                    ch[0] in ("fixacao", "link", "nodal", "dist", "peso_proprio", "padrao", "combo"):
                 self.excluir.emit(ch)
                 return
         super().keyPressEvent(ev)
@@ -144,6 +146,7 @@ class ArvoreEstudo(QTreeWidget):
         from nucleo import arvore_modelo as A
         from nucleo.esboco import ESBOCO_3D, esboco_do_modelo
         from interface.icones import icone
+        from interface.estudo_pm import arvore_features as AF
         e = esboco_do_modelo(m)
         # FeatureManager do SOLIDWORKS: planos, depois a origem (clique = mostra as linhas; duplo = editar esboço);
         # esboço subdefinido com "(-)", superdefinido com "(+)"
@@ -162,10 +165,12 @@ class ArvoreEstudo(QTreeWidget):
             ie.setToolTip(0, f"{nome} no {pl_nome}. Duplo clique: editar este esboço.")
             self._filhos(ie, e, ents, nome)
         for c in e.get("chapas", []):                   # Chapa1, Chapa2… (Ressalto extrudado)
-            ic = self._item(self, f"{c['nome']}  — {c['espessura']:g} mm, {c['material']} · {c['esboco']}",
-                            ("chapa", c["nome"]))
+            de = c["esboco"] or f"{len(c.get('barras') or [])} barra(s)"     # Chapa / Área de barras: sem esboço
+            ic = self._item(self, f"{c['nome']}  — {c['espessura']:g} mm, {c['material']} · {de}", ("chapa", c["nome"]))
             ic.setIcon(0, icone("area", 16))
             ic.setToolTip(0, "Duplo clique: editar a chapa (espessura, direção, malha). Del: excluir.")
+            AF.itens_chapa(self, ic, c)
+        AF.itens(self, m, e)                            # Tratamento de canto, áreas soltas
         from nucleo import trelica3d as T3
         for t in T3.lista(e):                           # Treliça-1, Torre-1, Andaime-1… (features do pau de carga)
             it = self._item(self, f"{t['nome']}  — {len([f for f in t.get('barras', []) if f in m.barras])} barra(s)",
@@ -274,10 +279,11 @@ class ArvoreEstudo(QTreeWidget):
             self.marcou.emit()
 
     def _duplo(self, it, _c):
+        from interface.estudo_pm.arvore_features import DUPLO
         ch = it.data(0, Qt.UserRole)
-        if ch and ch[0] in ("fixacao", "link", "nodal", "dist", "peso_proprio", "plano", "esboco", "chapa", "trelica", "acessorio", "linha", "arco",
-                            "membro", "grupo_nodal", "padrao",
-                            "material", "grupo_pecas", "secao"):
+        if ch and ch[0] in ("fixacao", "link", "nodal", "dist", "peso_proprio", "plano", "esboco", "chapa", "trelica",
+                            "linha", "arco", "membro", "grupo_nodal", "padrao", "material", "grupo_pecas", "secao",
+                            "carga_area", "grupo_area", "area", "grupo_areas") + DUPLO:
             self.editar.emit(ch)
 
     def _menu(self, pos):
@@ -301,6 +307,9 @@ class ArvoreEstudo(QTreeWidget):
         if ch[0] == "chapa":
             mn.addAction("Editar chapa…", lambda: self.editar.emit(ch))
             mn.addAction("Excluir chapa (Del)", lambda: self.excluir.emit(ch))
+        from interface.estudo_pm import arvore_features as AF
+        if AF.menu(self, mn, ch):
+            return mn
         if ch[0] in ("trelica", "acessorio"):
             mn.addAction(f"Editar {ch[1]}…", lambda: self.editar.emit(ch))
             mn.addAction(f"Excluir {ch[1]} (Del)", lambda: self.excluir.emit(ch))
@@ -336,9 +345,10 @@ class ArvoreEstudo(QTreeWidget):
         if ch[0] == "padrao":
             mn.addAction("Gravidade (peso próprio)…", lambda: self.acao.emit("peso_proprio", p))
             mn.addAction("Mostrar só este padrão", lambda: self.acao.emit("so_este", p))
-        if ch[0] in ("fixacao", "link", "nodal", "dist", "peso_proprio"):
+        if ch[0] in ("fixacao", "link", "nodal", "dist", "peso_proprio", "carga_area", "pontual"):
             mn.addSeparator()
-            mn.addAction("Editar…", lambda: self.editar.emit(ch))
+            if ch[0] != "pontual":
+                mn.addAction("Editar…", lambda: self.editar.emit(ch))
             mn.addAction("Excluir", lambda: self.excluir.emit(ch))
         if ch[0] == "padrao":
             mn.addSeparator()
@@ -359,36 +369,3 @@ def texto_acessorio(a: dict) -> str:
     if a["tipo"] == "tampa":
         return f"{a['espessura']:g} mm, barra {a['barras'][0]}"
     return f"filete {a.get('perna', 0):g} mm, nó {a.get('no')}"
-
-
-def excluir(m, chave) -> str:
-    tipo = chave[0]
-    if tipo == "link":
-        lk = m.links.get(chave[1], {})
-        M.remover_link(m, chave[1])
-        return f"Link {m.nome_link(chave[1])} excluído (nós {lk.get('i')}–{lk.get('j')})"
-    if tipo == "fixacao":
-        M.definir_apoio(m, chave[1], M.APOIOS["Livre"])
-        return f"Fixação do nó {chave[1]} excluída"
-    if tipo == "nodal":
-        m.padroes[chave[1]].nos.pop(chave[2])
-        return f"Carga nodal excluída ({chave[1]})"
-    if tipo == "dist":
-        m.padroes[chave[1]].barras.pop(chave[2])
-        return f"Carga distribuída excluída ({chave[1]})"
-    if tipo == "peso_proprio":
-        m.padroes[chave[1]].peso_proprio = 0.0
-        return f"Peso próprio tirado de {chave[1]}"
-    if tipo == "combo":
-        c = chave[1]
-        del m.combos[c]
-        for d in m.combos.values():
-            d["casos"] = [(q, f) for q, f in d["casos"] if q != c]
-        return f"Combinação {c} excluída"
-    if tipo == "padrao":
-        p = chave[1]
-        del m.padroes[p]
-        for c in m.combos.values():
-            c["casos"] = [(q, f) for q, f in c["casos"] if q != p]
-        return f"Padrão {p} excluído (e tirado das combinações)"
-    raise ValueError(chave)

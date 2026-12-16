@@ -48,7 +48,7 @@ class Sistema:
         fixo = np.zeros(len(ordem), bool)
         fixo[self.grupo["O"]] = True
         for o in e["linhas"]:
-            if o.get("perfil"):
+            if o.get("perfil") or o.get("ref_perfil"):          # eixo de membro / aresta de perfil (referência)
                 fixo[self.grupo[f"L{o['id']}.a"]] = fixo[self.grupo[f"L{o['id']}.b"]] = True
         for o in e["arcos"]:
             if o.get("perfil"):

@@ -59,6 +59,7 @@ class DesenhoSoldagemMixin:
         if self.ferr_solda and pts:
             pl.add_mesh(pv.PolyData(np.array(pts, float)), color="#ff6f00", point_size=14,
                         render_points_as_spheres=True, pickable=False, name="solda_sel")
+        self.desenhar_previa_solda(pl)                  # corte/furo/chanfro/tampa/reforço como vão ficar
         self.desenhar_trelica(pl)                       # prévia da treliça/torre com os valores do PropertyManager
         self.desenhar_previa_reforco(pl)                # prévia amarela do reforço (acoes_reforco)
 

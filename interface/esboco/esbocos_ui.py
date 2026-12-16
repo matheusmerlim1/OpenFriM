@@ -31,7 +31,10 @@ class EsbocosMixin:
         return not self.ativo or ES.pertence(o, self.esboco_nome)
 
     def _definir_esboco(self, esboco: str | None):
-        """Logo depois de entrar: o esboço dado (editar) ou um novo no plano atual."""
+        """Logo depois de entrar: o esboço dado (editar) ou um novo no plano atual. As arestas de perfil usadas como
+        referência são recalculadas (perfil trocado) e o que está preso nelas acompanha."""
+        from nucleo.arestas_perfil import atualizar_e_resolver
+        atualizar_e_resolver(self.m)
         e = S.esboco_do_modelo(self.m)
         if self.modo3d or self.plano is None:
             self.esboco_nome, self._esboco_novo = None, False

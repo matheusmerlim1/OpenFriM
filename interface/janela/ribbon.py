@@ -61,9 +61,7 @@ class RibbonMixin:
         p.separador()
         # Seções, Barras e Tabela de áreas saíram da faixa (16/dez): são abas do painel direito (botão Painel direito)
         p.grande(c("material", "Materiais", lambda: self.abrir_pm("material"), "Escolha o material e clique nos perfis"))
-        p.grande(c("area", "Áreas", lambda: self.abrir_pm("area"),
-                   "Criar área clicando nas barras que fecham o contorno (ou dentro de um painel fechado), como o "
-                   "Membro estrutural: só carga (None), diafragma, corpo rígido, membrana, placa ou casca"))
+        # Áreas virou a Chapa / Área (16/dez): De = esboço ou barras clicadas; tipo na análise vai de só carga a casca
         p.separador()
         self.ac_perfis = c("estr_perfil", "Estrutura: perfis", lambda: None,
                            "Trocar entre mostrar a estrutura com os PERFIS (forma real) ou só com LINHAS")
@@ -324,6 +322,7 @@ class RibbonMixin:
         self.tabifyDockWidget(d_exib, d_est)
         d_est.raise_()
         self.arvore.escolheu.connect(self._arvore_escolheu)
+        self.pilha.currentChanged.connect(self.atualizar_arvore_flutuante)   # PM aberto: árvore flutuante na vista
         self.arvore.passou.connect(lambda ch: self.esb.passar_plano(ch[1] if isinstance(ch, tuple) and len(ch) >= 2
                                                                     and ch[0] == "plano" else None))
         self.arvore.editar.connect(self._arvore_editar)

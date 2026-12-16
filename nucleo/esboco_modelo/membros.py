@@ -250,7 +250,8 @@ def tabelas_s2k(m) -> list[tuple[str, list[dict]]]:
                Vx=p.v[0], Vy=p.v[1], Vz=p.v[2]) for p in e["planos"]]
     li = [dict(Linha=k + 1, Plano=ln["plano"] or "-", X1=ln["a"][0], Y1=ln["a"][1], Z1=ln["a"][2], X2=ln["b"][0],
                Y2=ln["b"][1], Z2=ln["b"][2], Perfil=ln["perfil"] or "-", Id=ln["id"], Esboco=ln.get("esboco") or "-",
-               Construcao="Centro" if ln.get("centro") else ("Sim" if ln.get("construcao") else "Nao"))
+               Construcao="Centro" if ln.get("centro") else ("Sim" if ln.get("construcao") else "Nao"),
+               RefPerfil=_ref_perfil(ln))
           for k, ln in enumerate(e["linhas"])]
     ar = [dict(Id=o["id"], Plano=o["plano"] or "-", Cx=o["c"][0], Cy=o["c"][1], Cz=o["c"][2], Ax=o["a"][0],
                Ay=o["a"][1], Az=o["a"][2], Bx=o["b"][0], By=o["b"][1], Bz=o["b"][2], Nx=o["n"][0], Ny=o["n"][1],
@@ -268,18 +269,38 @@ def tabelas_s2k(m) -> list[tuple[str, list[dict]]]:
                Pos="-" if c.get("pos") is None else ",".join(f"{v:.9g}" for v in c["pos"]))
           for c in e["cotas"]]
     return [(T_PLANOS, pl), (T_LINHAS, li), (T_ARCOS, ar), (T_PONTOS, po), (T_RELACOES, re_), (T_COTAS, co),
-            (T_ESBOCOS, es), (T_CHAPAS, [dict(Nome=c["nome"], Esboco=c["esboco"], Espessura=c["espessura"],
+            (T_ESBOCOS, es), (T_CHAPAS, [dict(Nome=c["nome"], Esboco=c.get("esboco") or "-", Espessura=c["espessura"],
                                               Direcao=c["direcao"], Inverter="Sim" if c.get("inverter") else "Nao",
                                               Material=c["material"], Tipo=c["tipo"], Malha=c.get("malha", 0.0),
                                               Ligacao=c.get("ligacao", "soldada"),
                                               Cortes=";".join(c.get("cortes") or []) or "-",
                                               Furos=_pts(c.get("furos_assist")), Chanfros=_pts(c.get("chanfros")),
+                                              FurosEsboco=_furos_esboco(c), **_barras_carga(c),
                                               Regioes="-" if c.get("regioes") is None else
                                               ";".join(str(k) for k in c["regioes"]) or "nenhuma")
                                          for c in e.get("chapas", [])]),
             (T_CANTOS, [dict(No=c["no"], Tratamento=c["tratamento"], Folga=c["folga"], Ligacao=c["ligacao"],
-                             Ordem=";".join(str(f) for f in c["ordem"])) for c in e.get("cantos", [])]),
+                             Ordem=";".join(str(f) for f in c["ordem"]), Juntar="Sim" if c.get("juntar") else "Nao")
+                        for c in e.get("cantos", [])]),
             (T_ACESSORIOS, _acessorios(e)), _trelicas(e)]
+
+
+def _barras_carga(c) -> dict:
+    """Chapa / Área de barras: Barras "1;2;3" e Carga "padrão|direção|q" (ou "-")."""
+    cg = c.get("carga")
+    return {"Barras": ";".join(str(f) for f in c.get("barras") or []) or "-",
+            "Carga": f"{cg['padrao']}|{cg['dir']}|{cg['q']!r}" if cg else "-"}
+
+
+def _furos_esboco(c) -> str:
+    from nucleo.furos_esboco import texto
+    return texto(c)
+
+
+def _ref_perfil(ln) -> str:
+    """Aresta de perfil usada como referência (nucleo.arestas_perfil): "barra:k:n" ou "-"."""
+    from nucleo.arestas_perfil import texto
+    return texto(ln["ref_perfil"]) if ln.get("ref_perfil") else "-"
 
 
 def _trelicas(e) -> tuple[str, list[dict]]:

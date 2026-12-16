@@ -30,11 +30,13 @@ from interface.esboco.acoes_canto import AcoesCantoMixin
 from interface.esboco.acoes_soldagem import AcoesSoldagemMixin
 from interface.esboco.acoes_reforco import AcoesReforcoMixin
 from interface.esboco.desenho_soldagem import DesenhoSoldagemMixin
+from interface.esboco.previa_solda import PreviaSoldaMixin
+from interface.esboco.referencia_arvore import ReferenciaArvoreMixin
+from interface.esboco.acoes_furo import AcoesFuroMixin
 from interface.esboco.previa3d import Previa3DMixin
 from interface.esboco.acoes_trelica import AcoesTrelicaMixin
 from interface.esboco.acoes_tubos import AcoesTubosMixin
 from interface.esboco.painel_ferramenta import PainelFerramenta
-from interface.esboco.painel_canto import PainelCanto
 from interface.esboco.acoes_chapa import AcoesChapaMixin
 from interface.esboco.painel_chapa import PainelChapa
 from interface.esboco.tesoura import TesouraMixin
@@ -42,9 +44,8 @@ from interface.esboco.tesoura import TesouraMixin
 
 class ControleEsboco(PlanoMixin, PlanoPMMixin, TelaMixin, CliquesMixin, RelacoesMixin, AcoesMembroMixin, DesenhoEsbocoMixin,
                      PreviaMixin, BarraContextoMixin, EsbocosMixin, AcoesChapaMixin, FaceChapaMixin, AcoesCantoMixin,
-                     AcoesSoldagemMixin, AcoesReforcoMixin, DesenhoSoldagemMixin, Previa3DMixin, AcoesTrelicaMixin,
-                     AcoesTubosMixin,
-                     TesouraMixin, QObject):
+                     AcoesSoldagemMixin, AcoesReforcoMixin, DesenhoSoldagemMixin, PreviaSoldaMixin, ReferenciaArvoreMixin,
+                     AcoesFuroMixin, Previa3DMixin, AcoesTrelicaMixin, AcoesTubosMixin, TesouraMixin, QObject):
     """Estado do esboço/membro estrutural ligado à janela principal (j)."""
 
     def __init__(self, j):
@@ -57,6 +58,7 @@ class ControleEsboco(PlanoMixin, PlanoPMMixin, TelaMixin, CliquesMixin, Relacoes
         self.ini = None               # último ponto (uv) da cadeia de linhas / 1º canto do retângulo
         self.arrasto = None           # ponto sendo arrastado (ferramenta Selecionar)
         self.trecho_vermelho = None   # Cortar/Aparar: trecho que o clique tiraria (prévia vermelha)
+        self._fs, self._fs_pts = {}, []   # seleção da ferramenta de soldagem (a prévia lê antes de abrir)
         self.historico: list = []     # Ctrl+Z: estados do modelo antes de cada operação do esboço/membro
         self.refazer: list = []       # Ctrl+Y
         self.sel: list[int] = []      # linhas selecionadas (índices em m.esboco["linhas"])
@@ -99,16 +101,12 @@ class ControleEsboco(PlanoMixin, PlanoPMMixin, TelaMixin, CliquesMixin, Relacoes
         self.pfs.ok.connect(lambda: self.aplicar_solda() if self.ferr_solda != "aparar" else self.fechar_solda())
         self.pfs.cancelar.connect(self.fechar_solda)
         self.pfs.mudou.connect(self._fs_mudou)
-        self.pcn = PainelCanto()                                    # PropertyManager Tratamento de canto
-        self.area_pcn = rolagem(self.pcn)
-        self.pcn.ok.connect(self.aplicar_canto)
-        self.pcn.cancelar.connect(self.fechar_canto)
-        self.pcn.mudou.connect(self._previa_canto)
         self.pch = PainelChapa()                                    # PropertyManager Chapa (Ressalto extrudado)
         self.area_pch = rolagem(self.pch)
         self.pch.ok.connect(self.aplicar_chapa)
         self.pch.cancelar.connect(self.fechar_chapa)
         self.pch.mudou.connect(lambda: self.j.desenhar() if self.chapa_pm else None)
+        self.pch.esboco_mudou.connect(self.trocar_esboco_chapa)
         self.pmb.ok.connect(self.aplicar_membro)
         self.pmb.cancelar.connect(self.fechar_membro)
         self.pe.cb_plano.currentIndexChanged.connect(self._plano_escolhido)
@@ -128,6 +126,8 @@ class ControleEsboco(PlanoMixin, PlanoPMMixin, TelaMixin, CliquesMixin, Relacoes
         self.pe.rel.cotar.connect(self.cotar_selecao)
         self.pe.rel.apagar.connect(self.apagar_relacao)
         self.pe.rel.editar_cota.connect(self.editar_cota)
+        self.pe.bt_arestas.clicked.connect(lambda *_: self.acao_arestas())
+        self.ligar_painel_furo()                                    # painel Furo (Hole Wizard) no PM do esboço
         for chave, b in self.pe.bt_acao.items():
             b.clicked.connect(lambda *_, c=chave: getattr(self, "acao_" + c)())
         self.pe.sp_grade.valueChanged.connect(lambda _: self.j.desenhar() if self.ativo else None)

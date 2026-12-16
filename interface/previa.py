@@ -39,3 +39,23 @@ def mostrar(pl, nome: str, prismas, cor: str = COR_PREVIA, opacidade: float = OP
 def limpar(pl, nome: str) -> None:
     """Tira a prévia "nome" da vista (se houver)."""
     pl.remove_actor(nome)
+
+
+def prisma(anel, vet) -> dict:
+    """Prisma no formato de nucleo.chapas.solido ({"anel", "furos", "n", "de", "ate"}) de base `anel` e vetor `vet`."""
+    vet = np.asarray(vet, float)
+    t = float(np.linalg.norm(vet))
+    return {"anel": np.asarray(anel, float), "furos": [], "n": vet / t if t else vet, "de": 0.0, "ate": t}
+
+
+def desenhar_previa(pl, prismas: list[dict], nome: str, opacidade: float = OPACIDADE, cor: str = COR_PREVIA) -> bool:
+    """Como mostrar(), mas com prismas no formato de chapas.solido (com furos e faixa de/até): corte, furo, chapa."""
+    from nucleo.chapas import malha_solido
+    prismas = [p for p in prismas if p.get("ate", 0) != p.get("de", 0)]
+    P, F = malha_solido(None, prismas=prismas) if prismas else (np.zeros((0, 3)), [])
+    if not len(P):
+        limpar(pl, nome)
+        return False
+    pl.add_mesh(pv.PolyData(P, faces=np.array(F)), color=cor, opacity=opacidade, pickable=False, name=nome,
+                reset_camera=False, smooth_shading=False)
+    return True

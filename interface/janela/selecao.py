@@ -71,7 +71,7 @@ class SelecaoMixin:
         if len(m.barras) > 3000:                                   # modelo enorme: só as linhas
             return
         sel = self.barras_realcadas()
-        trocando = self.esb.barras_em_previa()                     # Membro estrutural: a prévia toma o lugar delas
+        trocando = self.esb.barras_em_previa() | self.barras_ocultas()   # prévia do Membro / perfis ocultos
         sel -= trocando
         for k, (g, cor) in enumerate(cores_g.items()):
             fs_g = [f for f in m.barras if CM.grupo_da_barra(m, f, md) == g and f not in sel and f not in trocando]

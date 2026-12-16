@@ -1,5 +1,6 @@
-"""Chapa (Ressalto extrudado do SOLIDWORKS): abre o PropertyManager num esboço com contorno fechado, mostra a prévia
-do sólido e, no ✓, grava a definição e refaz as áreas de casca da análise."""
+"""Chapa / Área (Ressalto extrudado do SOLIDWORKS + a antiga Área, unificadas em 16/dez): abre o PropertyManager num
+esboço com contorno fechado ou, sem esboço, com barras clicadas; o clique dentro de uma região escolhe/tira o contorno;
+mostra a prévia amarela (interface/previa.py) e, no ✓, grava a definição e refaz as áreas da análise."""
 from __future__ import annotations
 
 import numpy as np
@@ -8,9 +9,9 @@ import pyvista as pv
 from nucleo import chapas as CH
 from nucleo import esboco as S
 from nucleo.esboco_modelo import esbocos as ES
+from interface.esboco.painel_chapa import BARRAS
 
 COR_CHAPA = "#9fb4c7"
-COR_PREVIA_CHAPA = "#f39c12"
 
 
 class AcoesChapaMixin:
@@ -32,7 +33,9 @@ class AcoesChapaMixin:
                 return nome
         return None
 
-    def abrir_chapa(self, esboco: str | None = None, editar: str | None = None) -> bool:
+    def abrir_chapa(self, esboco: str | None = None, editar: str | None = None, barras=None) -> bool:
+        """PM Chapa / Área: no esboço dado (ou o aberto/marcado/último com contorno); sem nenhum, ou com barras=[…],
+        De = barras clicadas (a antiga Área)."""
         j = self.j
         if not j.proj:
             j.novo()
@@ -41,16 +44,13 @@ class AcoesChapaMixin:
             c = dict(next(x for x in CH.lista(e) if x["nome"] == editar))
             titulo = f"Chapa — editar {editar}"
         else:
-            esboco = esboco or self._esboco_para_chapa()
-            if esboco is None:
-                j.log("Chapa: desenhe um contorno fechado num esboço primeiro (ou marque o esboço na árvore).")
-                return False
+            esboco = None if barras is not None else esboco or self._esboco_para_chapa()
             ant = CH.lista(e)[-1] if CH.lista(e) else {}
             from nucleo.edicao.secoes import material_padrao
             c = {"nome": None, "esboco": esboco, "regioes": None, "espessura": ant.get("espessura", 9.5),
                  "direcao": "cego", "inverter": False, "material": ant.get("material") or material_padrao(self.m),
-                 "tipo": "casca", "malha": 0.0}
-            titulo = "Chapa (Ressalto extrudado)"
+                 "tipo": "casca", "malha": 0.0, **({} if esboco else {"barras": list(barras or [])})}
+            titulo = "Chapa / Área"
         if self.ativo:
             self.sair(True)
         if self.membro:
@@ -58,10 +58,10 @@ class AcoesChapaMixin:
         if j.pm_ativo:
             j.fechar_pm(redesenhar=False)
         _, rs = CH.regioes_da(self.m, c, todas=True)
-        if not rs:
+        if not rs and c.get("esboco"):
             j.log(f"Chapa: o {c['esboco']} não tem contorno fechado (linhas e arcos ligados nas pontas).")
             return False
-        self.pch.carregar(c, rs, titulo)
+        self.pch.carregar(c, rs, titulo, self.esbocos_com_contorno(), sorted(self.m.padroes))
         self.chapa_pm, self._chapa_def = True, c
         if j.pilha.indexOf(self.area_pch) < 0:
             j.pilha.addWidget(self.area_pch)
@@ -71,8 +71,74 @@ class AcoesChapaMixin:
         j.canto.mostrar("chapa")
         if getattr(j, "cm", None) is not None:
             j.cm.mostrar("2 Perfil")
-        j.log(f"Chapa no {c['esboco']}: ajuste a espessura e a direção; ✓ (Enter) cria, ✗ (Esc) cancela.")
+        j.log((f"Chapa no {c['esboco']}" if c.get("esboco") else "Chapa / Área: clique nas barras que fecham o "
+               "contorno") + "; clique dentro de uma região para escolher ou tirar; ✓ (Enter) cria, ✗ (Esc) cancela.")
         j.desenhar()
+        return True
+
+    def esbocos_com_contorno(self) -> list[str]:
+        """Esboços que têm contorno fechado (os que podem ir no "De" da chapa), na ordem da árvore."""
+        return [n for n in ES.nomes(S.esboco_do_modelo(self.m))
+                if CH.regioes_da(self.m, {"esboco": n}, todas=True)[1]]
+
+    def trocar_esboco_chapa(self, nome: str) -> bool:
+        """Outro esboço no "De": os contornos selecionados passam a ser os dele (padrão) e a prévia acompanha."""
+        if not self.chapa_pm or self._chapa_def is None:
+            return False
+        if nome == BARRAS:
+            c = {**self._chapa_def, **self.pch.valores(), "esboco": None, "regioes": None,
+                 "barras": list(self._chapa_def.get("barras") or [])}
+            self._recarregar_chapa(c)
+            self.j.log("Chapa / Área: clique nas barras que fecham o contorno.")
+            return True
+        _, rs = CH.regioes_da(self.m, {"esboco": nome}, todas=True)
+        if not rs:
+            self.j.log(f"Chapa: o {nome} não tem contorno fechado.")
+            return False
+        c = {**self._chapa_def, **self.pch.valores(), "esboco": nome, "regioes": None}
+        c.pop("barras", None)
+        self._recarregar_chapa(c)
+        self.j.log(f"Chapa no {nome}: {len(rs)} contorno(s) fechado(s).")
+        self.j.desenhar()
+        return True
+
+    def _recarregar_chapa(self, c: dict):
+        """Põe a definição c no PM (regiões recalculadas) e redesenha."""
+        self._chapa_def = c
+        _, rs = CH.regioes_da(self.m, c, todas=True)
+        self.pch.carregar(c, rs, self.pch.lb_titulo.text(), self.esbocos_com_contorno(), sorted(self.m.padroes))
+        self.j.desenhar()
+
+    def clique_chapa(self, x, y) -> bool:
+        """Clique na vista com o PM aberto: em De = barras, uma barra perto entra/sai; senão a região sob o cursor
+        (no plano da chapa) é escolhida ou tirada — como os Contornos selecionados do SOLIDWORKS."""
+        if not self.chapa_pm or self._chapa_def is None:
+            return False
+        c = self._chapa_def
+        if c.get("esboco") is None:
+            f = self.j.entidade_na_tela(x, y, "barras", tol_px=8.0)
+            if f is not None:
+                bs = list(c.get("barras") or [])
+                bs.remove(f) if f in bs else bs.append(f)
+                self._recarregar_chapa({**c, **self.pch.valores(), "barras": bs, "regioes": None})
+                return True
+        p, rs = CH.regioes_da(self.m, c, todas=True)
+        q = p.raio(*self._raio(x, y)) if p is not None else None
+        from nucleo.chapa_barras import regiao_no_ponto
+        k = regiao_no_ponto(rs, p.para_2d(q)) if q is not None else None
+        if k is None:
+            self.j.log("Chapa / Área: clique dentro de uma região fechada" +
+                       (" ou numa barra." if c.get("esboco") is None else "."))
+            return False
+        return self.alternar_regiao(k)
+
+    def alternar_regiao(self, k: int) -> bool:
+        """Marca/desmarca o contorno k na lista do PM (a prévia acompanha)."""
+        it = self.pch.lista.item(k)
+        if it is None:
+            return False
+        from PySide6.QtCore import Qt
+        it.setCheckState(Qt.Unchecked if it.checkState() == Qt.Checked else Qt.Checked)
         return True
 
     def chapa_atual(self) -> dict:
@@ -88,8 +154,9 @@ class AcoesChapaMixin:
         if not self.chapa_pm:
             return None
         c = self.chapa_atual()
-        if c["regioes"] is not None and not c["regioes"]:
-            self.j.log("Chapa: marque ao menos um contorno.")
+        if (c["regioes"] is not None and not c["regioes"]) or not CH.regioes_da(self.m, c)[1]:
+            self.j.log("Chapa: marque ao menos um contorno fechado" +
+                       (" (clique nas barras que o fecham)." if c.get("esboco") is None else "."))
             return None
         from nucleo.edicao.secoes import garantir_material
         self.j.marco()
@@ -102,7 +169,8 @@ class AcoesChapaMixin:
         else:
             from nucleo.linha_tempo import agora
             c = CH.nova(e, c["esboco"], c["espessura"], c["material"], c["direcao"], c["inverter"], c["tipo"],
-                        c["regioes"], c["malha"], c.get("ligacao", "soldada"), t=agora(self.m))
+                        c["regioes"], c["malha"], c.get("ligacao", "soldada"), t=agora(self.m),
+                        barras=c.get("barras"), carga=c.get("carga"))
         novas = CH.reconstruir(self.m, c["nome"])[c["nome"]]
         self.fechar_chapa(redesenhar=False)
         self.j.log(f"{c['nome']}: {c['espessura']:g} mm, {c['material']} — {len(novas)} área(s) de "
@@ -120,15 +188,32 @@ class AcoesChapaMixin:
             self.j.desenhar()
 
     def desenhar_chapas(self, pl):
-        """Sólidos das chapas (cinza-azulado) e, com o PropertyManager aberto, a prévia em laranja."""
+        """Sólidos das chapas (cinza-azulado) e, com o PropertyManager aberto, a prévia amarela semitransparente
+        (interface/previa.py) e as barras escolhidas em amarelo."""
         e = S.esboco_do_modelo(self.m)
-        editando = (self._chapa_def or {}).get("nome") if self.chapa_pm else None
+        editando = (self._chapa_def or {}).get("nome") if self.chapa_pm else self.chapa_em_previa()
         for c in CH.lista(e):
             if c["nome"] == editando:
                 continue
             self._solido_chapa(pl, c, COR_CHAPA, 1.0, f"chapa_{c['nome']}")
-        if self.chapa_pm:
-            self._solido_chapa(pl, self.chapa_atual(), COR_PREVIA_CHAPA, 0.55, "chapa_previa")
+        from interface import previa as PV
+        if not self.chapa_pm:
+            for nome in ("chapa_previa", "chapa_barras"):
+                PV.limpar(pl, nome)
+            return
+        c = self.chapa_atual()
+        try:
+            PV.desenhar_previa(pl, CH.solido(self.m, c), "chapa_previa")
+        except ValueError:
+            PV.limpar(pl, "chapa_previa")
+        bs = [f for f in c.get("barras") or [] if f in self.m.barras] if c.get("esboco") is None else []
+        if bs:
+            P = np.array([self.m.juntas[self.m.barras[f][k]] for f in bs for k in ("i", "j")], float)
+            linhas = np.hstack([[2, 2 * i, 2 * i + 1] for i in range(len(bs))])
+            pl.add_mesh(pv.PolyData(P, lines=linhas), color=PV.COR_PREVIA, line_width=6, pickable=False,
+                        name="chapa_barras", reset_camera=False)
+        else:
+            PV.limpar(pl, "chapa_barras")
 
     def _solido_chapa(self, pl, c, cor, opac, nome):
         try:

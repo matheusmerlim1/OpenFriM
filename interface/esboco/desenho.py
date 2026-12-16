@@ -51,8 +51,10 @@ class DesenhoEsbocoMixin:
         st = self.estado()                            # dentro e fora da edição: preta definida, azul sub
         esb = S.esboco_do_modelo(self.m)
         if ls:
-            outros = [k for k, ln in enumerate(ls) if not self._meu(ln)]        # de outro esboço: cinza
-            fora = set(outros)
+            oc = self.j.esbocos_ocultos()                                     # ocultos na árvore (menos o aberto)
+            escondidas = {k for k, ln in enumerate(ls) if ln.get("esboco") in oc and not (self.ativo and self._meu(ln))}
+            outros = [k for k, ln in enumerate(ls) if not self._meu(ln) and k not in escondidas]   # outro esboço: cinza
+            fora = set(outros) | escondidas
             cons = [k for k, ln in enumerate(ls) if ln.get("construcao") and not ln["perfil"] and k not in fora]
             sem = [k for k, ln in enumerate(ls) if not ln["perfil"] and not ln.get("construcao") and k not in fora]
             com = [k for k, ln in enumerate(ls) if ln["perfil"] and k not in fora]
@@ -71,7 +73,8 @@ class DesenhoEsbocoMixin:
             if cons and (self.ativo or self.membro):       # construção tracejada; linha de centro traço-ponto
                 por_cor = {}
                 for k in cons:
-                    cor = COR_ESTADO[st["linhas"].get(k, "sub")] if st is not None else COR_LINHA
+                    cor = COR_OUTRO_ESBOCO if ls[k].get("ref_perfil") else \
+                        COR_ESTADO[st["linhas"].get(k, "sub")] if st is not None else COR_LINHA   # aresta: cinza
                     por_cor.setdefault(cor, []).extend(_tracejar(ls[k]["a"], ls[k]["b"], ls[k].get("centro")))
                 for cor, P in por_cor.items():
                     pl.add_mesh(pv.line_segments_from_points(np.array(P).reshape(-1, 3)), color=cor,

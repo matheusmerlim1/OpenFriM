@@ -218,6 +218,12 @@ class CargasMixin:
 
     def _arvore_editar(self, ch):
         """Duplo clique na árvore (como no FeatureManager): abre o comando que edita o item."""
+        from interface.estudo_pm import arvore_features as AF
+        if AF.editar(self, ch):
+            return
+        if ch[0] in ("carga_area", "grupo_area", "area", "grupo_areas"):   # áreas e cargas de área: aba Áreas
+            self.mostrar_aba("Áreas")
+            return
         if ch[0] in ("combo", "grupo_combos"):
             self.nova_combinacao(ch[1] if ch[0] == "combo" else None)
             return
@@ -270,6 +276,9 @@ class CargasMixin:
 
     def _arvore_excluir(self, ch):
         from interface.pt import perguntar
+        from interface.estudo_pm import arvore_features as AF
+        if AF.excluir(self, ch):
+            return
         if ch[0] == "plano":
             return self.esb.excluir_plano(ch[1])
         if ch[0] == "esboco":

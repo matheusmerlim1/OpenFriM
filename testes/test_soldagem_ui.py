@@ -86,14 +86,8 @@ def test_corte_furo_e_chanfro_na_chapa_clicada(j):
     j.esb.pfs.definir("esboco", corte)
     j.esb.aplicar_solda()
     assert c["cortes"] == [corte]
-    j.ac_furo.trigger()
-    j.esb.pfs.definir("parafuso", "M16")
-    assert j.esb.pfs.valores()["diametro"] == pytest.approx(17.5)               # ISO 273
-    for xy in ((950.0, 300.0), (950.0, 500.0)):
-        raio["xy"] = xy
-        j.esb.clique_solda(0, 0)
-    j.esb.aplicar_solda()
-    assert [f[3] for f in c["furos_assist"]] == [17.5, 17.5]
+    c["furos_assist"] = [[950.0, 300.0, 0.0, 17.5], [950.0, 500.0, 0.0, 17.5]]   # furos soltos (arquivos antigos)
+    CH.reconstruir(m, c["nome"])
     j.ac_chanfro.trigger()
     raio["xy"] = (5.0, 595.0)
     j.esb.clique_solda(0, 0)

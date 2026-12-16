@@ -127,7 +127,7 @@ def test_painel_chapa_cria_edita_e_exclui(j):
         S.adicionar_linha(m, np.array([*P[k], 0.0]), np.array([*P[(k + 1) % 4], 0.0]), XY)
     j.ac_chapa.trigger()                                          # botão Chapa dentro do esboço: usa ele
     assert j.esb.chapa_pm and not j.esb.ativo and j.canto.modo == "chapa"
-    assert j.esb.pch.lb_esboco.text() == "Esboço1" and j.esb.pch.lista.count() == 1
+    assert j.esb.pch.esboco() == "Esboço1" and j.esb.pch.lista.count() == 1
     j.esb.pch.sp_t.setValue(15.0)
     j.esb.pch.sp_malha.setValue(200.0)
     j.esb.pch.bt_inverter.setChecked(True)

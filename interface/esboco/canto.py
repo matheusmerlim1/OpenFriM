@@ -54,7 +54,7 @@ class CantoConfirmacao(QObject):
         if self.modo == "chapa":
             return {"ok": "OK — criar a chapa", "x": "Cancelar"}
         if self.modo == "canto_perfil":
-            return {"ok": "OK — aplicar o canto", "x": "Cancelar"}
+            return {"ok": "OK — gravar e sair do Tratamento de canto", "x": "Sair (descarta o canto aberto)"}
         if self.modo == "soldagem":
             return {"ok": "OK — aplicar", "x": "Cancelar"}
         return {"x": "Cancelar a escolha do plano"}
@@ -158,7 +158,7 @@ class CantoConfirmacao(QObject):
         elif self.modo == "chapa":
             self.esb.aplicar_chapa()
         elif self.modo == "canto_perfil":
-            self.esb.aplicar_canto()
+            self.esb.sair_canto(gravar_aberto=True)
         elif self.modo == "soldagem":
             self.esb.aplicar_solda() if self.esb.ferr_solda != "aparar" else self.esb.fechar_solda()
 
@@ -172,7 +172,7 @@ class CantoConfirmacao(QObject):
         elif self.modo == "chapa":
             self.esb.fechar_chapa()
         elif self.modo == "canto_perfil":
-            self.esb.fechar_canto()
+            self.esb.sair_canto()
         elif self.modo == "soldagem":
             self.esb.fechar_solda()
         elif self.modo == "plano":

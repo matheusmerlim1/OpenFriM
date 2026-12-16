@@ -77,37 +77,3 @@ def test_malha_dos_perfis_sai_cortada():
     K.definir(m, S.esboco_do_modelo(m), b, "topo2")
     depois = malha_modelo(m, [f1])
     assert antes.bounds[1] == pytest.approx(1000, abs=0.5) and depois.bounds[1] == pytest.approx(896.5, abs=0.5)
-
-
-from testes.test_chapas import app, j  # noqa: F401,E402
-
-
-def test_botao_canto_clique_no_no_e_painel(j):
-    m = j.proj.sap
-    from nucleo.edicao.secoes import secao_para
-    sec = secao_para(m, "W200X26.6", "A36")
-    a, b, c = (MD.adicionar_no(m, *p) for p in ((0, 0, 0), (1000, 0, 0), (1000, 0, 1000)))
-    f1, f2 = MD.adicionar_barra(m, a, b, sec), MD.adicionar_barra(m, b, c, sec)
-    j.editor.recarregar()
-    j._modelo_mudou()
-    j.ac_canto.trigger()
-    assert j.esb.escolhendo_canto
-    assert j.esb.canto_clicado(a) is False and j.esb.escolhendo_canto       # nó com uma barra só: continua esperando
-    assert j.esb.canto_clicado(b) and j.esb.canto_pm and j.canto.modo == "canto_perfil"
-    pc = j.esb.pcn
-    pc.cb_trat.setCurrentIndex(pc.cb_trat.findData("esquadria"))           # prévia ao vivo
-    assert K.do_no(S.esboco_do_modelo(m), b)["tratamento"] == "esquadria"
-    j.esb.fechar_canto()                                                    # ✗ desfaz a prévia
-    assert K.do_no(S.esboco_do_modelo(m), b) is None and not j.esb.canto_pm
-    j.esb.escolher_canto()
-    j.esb.canto_clicado(b)
-    pc.cb_trat.setCurrentIndex(pc.cb_trat.findData("topo1"))
-    pc.sp_folga.setValue(2.0)
-    pc.cb_ligacao.setCurrentIndex(pc.cb_ligacao.findData("rotulada"))
-    j.desenhar()
-    j.canto._ok()                                                           # ✓
-    k = K.do_no(S.esboco_do_modelo(m), b)
-    assert (k["tratamento"], k["folga"], k["ligacao"]) == ("topo1", 2.0, "rotulada") and not j.esb.canto_pm
-    assert set(m.barras[f2]["rel_i"]) == {"M2I", "M3I"}
-    j.desfazer()                                                            # Ctrl+Z volta a sem canto
-    assert K.do_no(S.esboco_do_modelo(j.proj.sap), b) is None

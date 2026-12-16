@@ -176,6 +176,8 @@ class AcoesMembroMixin:
             QMessageBox.warning(self.j, "Membro estrutural", str(e))
             return None
         self.sel_ext = []
+        from nucleo.arestas_perfil import atualizar_e_resolver
+        atualizar_e_resolver(self.m)                    # arestas usadas como referência seguem o perfil novo
         self.j.log(f"Membro estrutural {r.get('secao', perfil)} ({self.pmb.material()}): {len(self.sel)} linha(s) → {len(r['novas'])} barra(s) nova(s), "
                    f"{len(r['trocadas'])} trocada(s) de perfil.")
         self.fechar_membro(redesenhar=False)
