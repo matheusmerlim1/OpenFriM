@@ -179,13 +179,13 @@ class Projeto:
     def rodar(self, combo: str, analise: str, motor: str = "opensees") -> Rodada:
         """motor = "opensees" (OpenSees.exe), "interno" (solver próprio), "pynite" (PyNiteFEA: 1a e 2a) ou
         "code_aster" (run_aster instalado pelo usuário: 1a, 2a e flamb) — ver MOTORES / ANALISES_MOTOR."""
-        from . import atrito as AT, cabos as CB
+        from . import atrito as AT, cabos as CB, cintas as CI
         mod, mapa = self.malha(combo)
         avisos = list(mapa.get("avisos", []))
         t = time.time()
         aps = AT.apoios(self.sap, mapa)
         estados = {}
-        executar_motor = CB.envolver(self._executar, CB.elementos(self.sap, mapa))   # cabos só à tração
+        executar_motor = CI.envolver(CB.envolver(self._executar, CB.elementos(self.sap, mapa)), self.sap, mapa)  # só tração
         if not aps:
             passos, log, extra = executar_motor(mod, combo, analise, motor)
             avisos += extra

@@ -197,6 +197,9 @@ def todas(proj, rodadas: list | None = None, aisc: dict | None = None, limite_fl
         tabs += [aco_resumo(proj, aisc), aco_pmm(proj, aisc)]
     if estat:
         tabs.append(aco_flechas(proj, estat, limite_flecha))
+    from .cintas import cintas, tabela as tabela_cintas
+    if estat and cintas(proj.sap):                    # links-cinta: tração máx. e cinta recomendada (16/dez)
+        tabs.append(tabela_cintas(proj, estat))
     return _junta(tabs)
 
 

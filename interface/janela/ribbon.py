@@ -77,8 +77,8 @@ class RibbonMixin:
         p = cm.aba("4 Fixações e cargas", "Apoios, cargas e combinações")
         p.grande(c("fixacao", "Fixação", lambda: self.abrir_pm("fixacao"), "Apoios: engaste, rótula, rolete…"))
         p.grande(c("link", "Link", lambda: self.abrir_pm("link"),
-                   "Prender uma peça a outra por nós que não se tocam (Link do SAP2000): rígido, rotulado ou "
-                   "personalizado"))
+                   "Prender uma peça a outra por nós que não se tocam (Link do SAP2000): rígido, rotulado, "
+                   "personalizado ou cinta (só tração, com a cinta recomendada nos resultados)"))
         p.separador()
         p.grande(c("forca", "Força nos nós", lambda: self.abrir_pm("nodal"), "Força / momento nos nós"))
         p.grande(c("distribuida", "Carga distribuída", lambda: self.abrir_pm("dist"), "Carga distribuída nas barras"))

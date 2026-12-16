@@ -19,7 +19,8 @@ def _ler_links(T: dict, rj, fF: float, fL: float, aviso):
         if tipo not in ("Linear", "Gap"):
             aviso(f"link {nome} ({tipo}): só a rigidez efetiva linear é considerada")
         props[nome] = {"tipo": "Gap" if tipo == "Gap" else "Linear", "gdl": [None] * 6}
-    for tab in ("LINK PROPERTY DEFINITIONS 02 - LINEAR", "LINK PROPERTY DEFINITIONS 05 - GAP"):
+    for tab in ("LINK PROPERTY DEFINITIONS 02 - LINEAR", "LINK PROPERTY DEFINITIONS 05 - GAP",
+                "LINK PROPERTY DEFINITIONS 06 - HOOK"):          # Hook: rigidez efetiva (o link-cinta volta pela tabela própria)
         for r in T.get(tab, []):
             nome, dof = str(r["Link"]), str(r.get("DOF", ""))
             if dof not in GDL:

@@ -100,6 +100,9 @@ def malha(mod: Modelo) -> str:
     return "\n".join(lin)
 
 
+AY_MIN = 1e-3                                  # coeficiente de cortante de seção sem área de cisalhamento (POU_D_T)
+
+
 def _elemento(mod: Modelo) -> str:
     """POU_D_T (Timoshenko) quando alguma seção tem área de cisalhamento — o solver interno conta a deformação por
     cortante; sem ela, POU_D_E (Euler-Bernoulli)."""
@@ -161,11 +164,12 @@ def comandos(mod: Modelo, analise: str) -> str:
         s = mod.secoes[b.secao - 1]
         a, d = mod.no(b.ni), mod.no(b.nj)
         ey = eixos_locais(np.array([a.x, a.y, a.z]), np.array([d.x, d.y, d.z]), b.beta)[1]
-        # AY/AZ = A / área de cisalhamento (0 = sem deformação por cortante, como Ayy = inf no solver interno)
+        # AY/AZ = A / área de cisalhamento; sem área (Ayy = inf: trecho rígido, link) o Code_Aster recusa AY = 0
+        # ("Mauvaise définition de 'AY'" — achado com link de comprimento, 16/dez): AY_MIN ≈ sem deformação por cortante
         cara, vale = ["A", "IY", "IZ", "JX"], [s.A, s.Iyy, s.Izz, s.J]
         if cis:
             cara += ["AY", "AZ"]
-            vale += [s.A / x if np.isfinite(x) and x > 0 else 0.0 for x in (s.Ayy, s.Azz)]
+            vale += [s.A / x if np.isfinite(x) and x > 0 else AY_MIN for x in (s.Ayy, s.Azz)]
         pou.append(f"_F(GROUP_MA='G{b.id}', SECTION='GENERALE', CARA={_tupla([repr(x) for x in cara])}, "
                    f"VALE={_tupla([_f(v) for v in vale])}),")
         ori.append(f"_F(GROUP_MA='G{b.id}', CARA='VECT_Y', VALE=({_f(ey[0])}, {_f(ey[1])}, {_f(ey[2])})),")

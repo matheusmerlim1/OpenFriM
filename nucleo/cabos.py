@@ -13,6 +13,9 @@ import numpy as np
 TABELA = "OPENSEES INTERFACE - CABOS"
 MAX_ITER = 30
 FATOR_FROUXO = 1e-6
+# textos do log e do erro (o link-cinta, nucleo/cintas.py, usa a mesma iteração com os seus)
+TEXTOS = {"titulo": "Cabos (só tração)", "itens": "cabo(s)", "frouxos": "frouxo(s)", "todos": "todos esticados",
+          "sem": "Sem os cabos frouxos", "teriam": "os cabos", "nome": str}
 
 
 def cabos(m) -> list[int]:
@@ -90,8 +93,10 @@ def _modelo(base, frouxos: dict[int, list[int]]):
     return mod
 
 
-def executar_cabos(base, cab: dict[int, list[int]], rodar, analise: str) -> tuple[list, list[str]]:
+def executar_cabos(base, cab: dict[int, list[int]], rodar, analise: str,
+                   textos: dict | None = None) -> tuple[list, list[str]]:
     """rodar(modelo, analise) → passos. Devolve (passos, avisos) com os cabos no estado final."""
+    tx = {**TEXTOS, **(textos or {})}
     if not cab:
         return rodar(base, analise), []
     an = "1a" if analise in ("1a", "flamb", "inel") else analise
@@ -103,8 +108,9 @@ def executar_cabos(base, cab: dict[int, list[int]], rodar, analise: str) -> tupl
             passos = rodar(_modelo(base, {f: cab[f] for f in frouxos}), an)
         except Exception as e:  # noqa: BLE001 — sistema singular: mecanismo sem os cabos frouxos
             if frouxos:
-                raise ValueError(f"Sem os cabos frouxos ({', '.join(map(str, sorted(frouxos)))}) a estrutura vira "
-                                 f"mecanismo nesta combinação — os cabos teriam de trabalhar à compressão. ({e})") from e
+                raise ValueError(f"{tx['sem']} ({', '.join(tx['nome'](f) for f in sorted(frouxos))}) a estrutura "
+                                 f"vira mecanismo nesta combinação — {tx['teriam']} teriam de trabalhar à compressão. "
+                                 f"({e})") from e
             raise
         res = passos[-1]
         novo = set()
@@ -126,12 +132,12 @@ def executar_cabos(base, cab: dict[int, list[int]], rodar, analise: str) -> tupl
             for f in frouxos:
                 for e in cab[f]:
                     res.esforcos[e - 1, :] = 0.0
-    txt = f"Cabos (só tração): {len(cab)} cabo(s), {it} iteração(ões)"
-    txt += f" — frouxo(s): {', '.join(map(str, sorted(frouxos)))}" if frouxos else " — todos esticados"
+    txt = f"{tx['titulo']}: {len(cab)} {tx['itens']}, {it} iteração(ões)"
+    txt += f" — {tx['frouxos']}: {', '.join(tx['nome'](f) for f in sorted(frouxos))}" if frouxos else f" — {tx['todos']}"
     return passos, [txt]
 
 
-def envolver(executar, cab: dict[int, list[int]]):
+def envolver(executar, cab: dict[int, list[int]], textos: dict | None = None):
     """executar(modelo, combo, analise, motor) → (passos, log, avisos) do Projeto, agora com os cabos iterados."""
     if not cab:
         return executar
@@ -142,7 +148,7 @@ def envolver(executar, cab: dict[int, list[int]]):
         def um(md2, an2):
             p, saida["log"], saida["avisos"] = executar(md2, combo, an2, motor)
             return p
-        passos, av = executar_cabos(md, cab, um, analise)
+        passos, av = executar_cabos(md, cab, um, analise, textos)
         return passos, saida.get("log", ""), saida.get("avisos", []) + av
     return com_cabos
 

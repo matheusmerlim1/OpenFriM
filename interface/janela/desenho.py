@@ -116,8 +116,7 @@ class DesenhoMixin:
         if self.ck_apoios.isChecked():
             self._apoios(pl)
         m_ = self.proj.sap
-        if m_.links:
-            self._desenhar_links(pl, [(lk["i"], lk["j"]) for lk in m_.links.values()])
+        self._desenhar_links_modelo(pl, rod)                 # links (roxo) e links-cinta (rosa, com a força)
         sel = self.barra_sel if self.barra_sel in self.proj.sap.barras else None
         self.lb_passo.setText("–")
 

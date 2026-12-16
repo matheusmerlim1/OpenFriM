@@ -170,6 +170,7 @@ class AnaliseMixin:
         if len(rods) > 1:
             self.log(f"{len(boas)} de {len(rods)} combinação(ões) rodada(s) — troque a combinação na barra para ver "
                      "cada resultado")
+        self._log_cintas(boas)
         if boas:
             self._ir_para_resultados()
         self.desenhar()
@@ -243,6 +244,7 @@ class AnaliseMixin:
             self.log("  atenção: " + a)
         if not redesenhar:
             return
+        self._log_cintas([rod])
         vista = {"flamb": "Modo de flambagem", "inel2": "Deformada"}.get(rod.analise, "Deformada")
         self._rodada_mudou()
         self.cb_vista.setCurrentText(vista)

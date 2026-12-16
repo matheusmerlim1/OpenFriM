@@ -280,6 +280,8 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
     for f in _ler_cabos(T.get(_T_CABOS), rf):
         if f in m.barras:
             m.barras[f]["cabo"] = True
+    from nucleo.cintas import TABELA as _T_CINTAS, ler_s2k as _ler_cintas
+    _ler_cintas(m, T.get(_T_CINTAS))
     from nucleo.abracadeiras import TABELA_EXC as _T_EXC, ler_s2k as _ler_exc
     for f, r in _ler_exc(T.get(_T_EXC), rf).items():
         if f in m.barras:

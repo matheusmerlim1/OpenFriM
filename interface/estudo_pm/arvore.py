@@ -3,7 +3,7 @@ from __future__ import annotations
 import numpy as np
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QMenu, QStyle, QTreeWidget, QTreeWidgetItem
-from interface.estudo_pm.textos import cor_padrao, fmt, nome_apoio, texto_area, texto_dist, texto_link, texto_nodal, texto_ponto, texto_resultante
+from interface.estudo_pm.textos import cor_padrao, fmt, nome_apoio, texto_area, texto_dist, texto_link, dica_link, texto_nodal, texto_ponto, texto_resultante
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -209,7 +209,7 @@ class ArvoreEstudo(QTreeWidget):
             lks.setIcon(0, icone("link", 16))
             for k, lk in sorted(m.links.items()):
                 lks_i = self._item(lks, texto_link(m, k), ("link", k))
-                lks_i.setToolTip(0, "Duplo clique: editar o link (tipo, nós). Botão direito: excluir.")
+                lks_i.setToolTip(0, dica_link(m, k))
         cargas = self._item(self, f"Cargas externas — {len(m.padroes)} padrão(ões)", ("grupo_cargas",), S.SP_DirIcon)
         for p, pad in m.padroes.items():
             npt = f", {len(pad.pontos)} pontual(is)" if pad.pontos else ""

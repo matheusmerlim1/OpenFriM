@@ -68,6 +68,7 @@ class AbrirPMMixin:
         self.ck_atrito.setChecked(False)
         self.cb_link.setCurrentText("Rígido")
         self._link_tipo_mudou("Rígido")
+        self._cinta_preencher(m.links.get(editando[1]) if editando and editando[0] == "link" else None)
         self.rb_pares.setChecked(True)
         sel = []
         if editando:

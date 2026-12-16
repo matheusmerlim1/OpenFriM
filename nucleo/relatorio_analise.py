@@ -149,8 +149,25 @@ def gerar_word(proj: Projeto, saida, res: list[dict], imagens: list[tuple[str, s
                 rr = r["reacoes"]
                 d.add_paragraph(f"{r['combo']}: soma das reações F1 = {br(rr['F1'])} kN, F2 = {br(rr['F2'])} kN, "
                                 f"F3 = {br(rr['F3'])} kN.")
+        _cintas_word(proj, d)
 
     return memoria.gerar(proj, saida, aisc, list(imagens), titulo=titulo, secoes_extra=extra)
+
+
+def _cintas_word(proj: Projeto, d) -> None:
+    """Quadro "Cintas" (links só à tração): tração máxima, comprimento, ângulo e a cinta recomendada (16/dez)."""
+    from .cintas import resultados, texto_cinta
+    from .cintas_tabela import FIXACOES, NOTA
+    res = resultados(proj)
+    if not res:
+        return
+    d.add_heading("Cintas (links que trabalham só à tração)", 1)
+    lin = [[r["nome"], f"{FIXACOES[r['fixacao']][0]} (M = {br(r['M'], 1)})", br(r["L"] / 1e3, 2), br(r["angulo"], 0),
+            f"{br(r['T'] / 1e3)} ({r['combo']})", ", ".join(r["frouxa"]) or "não", br(r["wll_req"] / 1e3),
+            texto_cinta(r), "–" if r["especial"] else br(r["FU"], 2), f"{br(r['comercial'], 1)} m"] for r in res]
+    _tabela(d, ["Link", "Fixação", "L (m)", "Âng. vert. (°)", "T k,máx (kN)", "Frouxa em", "WLL req (kN)", "Cinta",
+                "FU", "Compr. comercial"], lin, [1.1, 3.0, 1.2, 1.3, 2.4, 1.8, 1.7, 2.4, 1.0, 1.6])
+    d.add_paragraph("WLL req = T k,máx / M; cinta = menor capacidade de catálogo ≥ WLL req; FU = WLL req / WLL. " + NOTA)
 
 
 # ---- SMath ----------------------------------------------------------------------------------------------------
