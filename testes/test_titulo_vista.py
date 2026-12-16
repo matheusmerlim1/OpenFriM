@@ -103,8 +103,9 @@ def test_titulo_por_vista_e_por_modelo(j, tmp_path):
     j.cb_vista.setCurrentText(vista0)
     j.desenhar()
     assert j._cab_atual == "Título do modelo"                                     # volta: o do usuário
-    j._carregar(j.proj)                                                           # outro modelo: limpa
-    j.desenhar()
+    from nucleo.projeto import Projeto
+    j._carregar(Projeto.novo(tmp_path / "outro"))                                 # outro modelo: sem o título
+    j.desenhar()                                                                  # (o título fica no modelo dele)
     assert j._cab_atual != "Título do modelo"
 
 

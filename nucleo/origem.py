@@ -145,10 +145,11 @@ def assinatura(mud) -> str:
     return "|".join(sorted(out))
 
 
-def atualizar(velho, novo, tol: float = 5.0, resumo: dict | None = None) -> list[str]:
-    """Leva para o modelo refeito do documento o que o usuário pôs no modelo (nucleo/origem_atualizar.py)."""
+def atualizar(velho, novo, tol: float = 5.0, resumo: dict | None = None, perfis_do_arquivo: bool = False) -> list[str]:
+    """Leva para o modelo refeito do documento o que o usuário pôs no modelo (nucleo/origem_atualizar.py);
+    perfis_do_arquivo=True: as barras iguais ficam com o perfil do documento."""
     from .origem_atualizar import atualizar as _atualizar
-    return _atualizar(velho, novo, tol, resumo)
+    return _atualizar(velho, novo, tol, resumo, perfis_do_arquivo)
 
 
 def texto_resumo(r: dict) -> str:

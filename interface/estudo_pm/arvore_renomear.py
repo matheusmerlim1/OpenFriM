@@ -1,12 +1,13 @@
 """Renomear na árvore, como no FeatureManager do SOLIDWORKS (pedido de 16/dez): plano criado, esboço, chapa, treliça
-/ torre / andaime, acessório e furo por esboço.
+/ torre / andaime, acessório e furo por esboço; padrão de carga, combinação e membro estrutural (o perfil) — 16/dez.
 
 - clique lento: clicar de novo num item já marcado, depois do tempo do duplo clique e até ``LENTO_MAX`` ms do 1º
   clique, abre a caixa de nome no próprio item (o duplo clique rápido continua abrindo o esboço / a feature);
 - botão direito › Renomear, ou F2;
 - Enter confirma, Esc cancela. Nome recusado (vazio, repetido, reservado): mensagem no registro e na dica, o nome
   antigo fica. Quem troca o nome no modelo é ``nucleo.renomear`` (atualiza todas as referências); a janela guarda o
-  modelo antes (Ctrl+Z desfaz) — ``renomear_na_janela``."""
+  modelo antes (Ctrl+Z desfaz) — ``renomear_na_janela``. Padrão, combinação e perfil: os resultados já calculados
+  passam para o nome novo (renomear não muda a análise)."""
 from __future__ import annotations
 
 import time
@@ -179,10 +180,11 @@ def menu(arv, mn, ch):
     """Botão direito › Renomear (F2) nos itens com nome próprio; plano da origem: entrada desligada com a dica."""
     if arv.m is None or not ch or ch[0] not in R.TIPOS or arv.renomeador.comando_aberto():
         return
-    if ch[0] == "plano" and ch[1] in R.RESERVADOS:
+    fixo = R.nome_fixo(arv.m, ch)
+    if fixo:
         a = mn.addAction("Renomear (nome fixo)")
         a.setEnabled(False)
-        a.setToolTip(R.BLOQUEIO_BASE)
+        a.setToolTip(fixo)
         mn.setToolTipsVisible(True)
         return
     if R.nome_de(arv.m, ch) is not None:
@@ -200,8 +202,10 @@ def renomear_na_janela(j, ch, novo: str) -> bool:
         j.log(f"Renomear: {e}")
         return False
     j.marco()
+    antigo = R.nome_de(m, ch)
     msg = R.renomear(m, ch, novo)
     nova = R.nova_chave(ch, novo.strip())
+    guardados = _resultados_renomeados(j, ch, antigo, novo.strip())
     oc = getattr(j, "ocultos_vista", None)
     if isinstance(oc, set) and tuple(ch) in oc:            # esboço oculto continua oculto com o nome novo
         oc.discard(tuple(ch))
@@ -211,9 +215,37 @@ def renomear_na_janela(j, ch, novo: str) -> bool:
         j.log(msg + " (Ctrl+Z desfaz)")
     j.editor.recarregar()
     j._modelo_mudou()
+    if guardados:
+        _devolver_resultados(j, *guardados)
     it = j.arvore.item_de(nova)
     if it is not None:
         it.setExpanded(aberto)
         j.arvore.setCurrentItem(it)
     j.desenhar()
     return True
+
+
+def _resultados_renomeados(j, ch, antigo, novo):
+    """Padrão / combinação / perfil: guarda os resultados já com o nome novo (o _modelo_mudou os limparia) e leva o
+    "padrão escondido" da árvore e a combinação escolhida para o nome novo. None nos demais itens."""
+    from nucleo import renomear_cargas as RC
+    if ch[0] not in RC.TIPOS or antigo is None or antigo == novo:
+        return None
+    if ch[0] == "padrao" and antigo in j.arvore.ocultos:
+        j.arvore.ocultos.discard(antigo)
+        j.arvore.ocultos.add(novo)
+    aisc = dict(getattr(j, "aisc", None) or {})
+    RC.renomear_resultados(j.proj, ch, antigo, novo, aisc)
+    combo = j.cb_combo.currentText()
+    return dict(j.proj.rodadas), aisc, (novo if combo == antigo else combo)
+
+
+def _devolver_resultados(j, rodadas, aisc, combo):
+    j.proj.rodadas.update(rodadas)
+    j.aisc = aisc
+    k = j.cb_combo.findText(combo)
+    if k >= 0:
+        j.cb_combo.setCurrentIndex(k)
+    j._arvore_resultados()
+    j._atualizar_painel_resultados()
+    j._rodada_mudou()

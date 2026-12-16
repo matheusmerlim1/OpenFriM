@@ -139,3 +139,50 @@ def test_pergunta_ao_abrir_tem_texto_inteiro_e_opcao_de_nao_atualizar(j, tmp_pat
             assert lb.heightForWidth(lb.width()) <= lb.height() + 1 or lb.heightForWidth(lb.width()) == -1
     cx.close()
     assert np.isclose(1, 1) and pytest is not None
+
+
+def test_usar_perfis_do_arquivo_atualiza_com_o_perfil_do_sap2000(j, tmp_path, monkeypatch):
+    """3º botão (16/dez): atualiza a geometria e fica com os perfis do arquivo; fatores e cargas do modelo ficam."""
+    sap = tmp_path / "modelo.$2k"
+    sap.write_text(_sap(NOS, BARRAS), encoding="utf-8")
+    j.abrir(str(sap))
+    m = j.proj.sap
+    viga = next(f for f, b in m.barras.items() if {b["i"], b["j"]} == {2, 3})
+    m.secoes["W"] = M.secao_catalogo("W150X29.8", "A36")
+    m.secoes["W"]["SectionName"] = "W"
+    m.barras[viga].update(secao="W", ang=90.0)
+    m.padroes["LIVE"] = M.Padrao("LIVE", 0.0)
+    M.carga_distribuida(m, "LIVE", viga, "Gravity", 2.0)
+    arq = j.salvar()
+    sap.write_text(_sap({**NOS, 5: (8000, 0, 3000)}, {**BARRAS, 4: (3, 5)}), encoding="utf-8")
+    _sincrono(j, monkeypatch)
+    j.responder_origem = lambda mud: "perfis"
+    j.abrir(str(arq))
+    m2 = j.proj.sap
+    v2 = next(f for f, b in m2.barras.items() if {b["i"], b["j"]} == {2, 3})
+    assert len(m2.barras) == 4 and m2.barras[v2]["secao"] == "TUBO" and m2.barras[v2]["ang"] == 90.0
+    assert [c.barra for c in m2.padroes["LIVE"].barras] == [v2] and O.alterados(m2) == []
+    assert "perfil do arquivo" in j._aviso_origem.text()
+    m2.secoes["W"] = dict(M.secao_catalogo("W150X29.8", "A36"), SectionName="W")
+    m2.barras[v2]["secao"] = "W"
+    j.atualizar_origem_manual()                                             # "Sim": fica o perfil do modelo
+    v3 = next(f for f, b in j.proj.sap.barras.items() if {b["i"], b["j"]} == {2, 3})
+    assert j.proj.sap.barras[v3]["secao"] == "W"
+    j.atualizar_origem_perfis_manual()                                      # Arquivo › … usando os perfis do arquivo
+    v4 = next(f for f, b in j.proj.sap.barras.items() if {b["i"], b["j"]} == {2, 3})
+    assert j.proj.sap.barras[v4]["secao"] == "TUBO" and j.proj.sap.barras[v4]["ang"] == 90.0
+    acoes = [a.text() for a in j.menuBar().actions()[0].menu().actions()]
+    assert "Atualizar do arquivo de origem usando os perfis do arquivo…" in acoes
+
+
+def test_pergunta_tem_tres_botoes_sem_texto_cortado(j, tmp_path):
+    from PySide6.QtGui import QFontMetrics
+    cx = j.caixa_origem([(str(tmp_path / "modelo.$2k"), "alterado em 16/12/2026 10:30")])
+    cx.show()
+    QApplication.processEvents()
+    assert [b.text() for b in (cx.sim, cx.perfis, cx.nao)] == ["Atualizar o modelo", "Usar perfis do arquivo",
+                                                               "Manter o modelo salvo"]
+    for b in (cx.sim, cx.perfis, cx.nao):
+        assert b.isVisible() and b.width() >= QFontMetrics(b.font()).horizontalAdvance(b.text()) + 8, b.text()
+    assert "Usar perfis do arquivo:" in cx.informativeText()
+    cx.close()

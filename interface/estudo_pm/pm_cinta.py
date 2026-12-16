@@ -25,9 +25,15 @@ class CintaPMMixin:
         f.setContentsMargins(18, 0, 0, 0)
         f.setRowWrapPolicy(QFormLayout.WrapLongRows)          # painel estreito: o campo desce, o texto não corta
         self.cb_cinta_fix = QComboBox()
-        self.cb_cinta_fix.setSizeAdjustPolicy(QComboBox.AdjustToContents)    # o nome da fixação inteiro, sem cortar
         for chave, (txt, M) in TB.FIXACOES.items():
             self.cb_cinta_fix.addItem(f"{txt} (M = {fmt(M, 1)})", chave)
+        # o nome da fixação inteiro, sem cortar — largura mínima = o maior texto (não "AdjustToContents": o
+        # PropertyManager inteiro usa listas que não alargam o painel; test_pm_largura confere)
+        self.cb_cinta_fix.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.cb_cinta_fix.setMinimumContentsLength(8)
+        fm = self.cb_cinta_fix.fontMetrics()
+        self.cb_cinta_fix.setMinimumWidth(max(fm.horizontalAdvance(self.cb_cinta_fix.itemText(k))
+                                              for k in range(self.cb_cinta_fix.count())) + 44)
         self.cb_cinta_fix.setToolTip("Fator de modo M: a capacidade da cinta em uso vertical × M. Enforcada (laço em "
                                      "volta do perfil) M = 0,8; reta com manilha ou olhal M = 1,0. WLL necessária = "
                                      "T / M.")
