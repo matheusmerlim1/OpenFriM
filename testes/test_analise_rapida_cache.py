@@ -258,3 +258,14 @@ def test_tabelas_da_janela_com_flechas_vetorizadas(tmp_path):
     finally:
         j.modificado = False
         j.close()
+
+
+def test_liberados_rotula_rigida_e_semirrigida():
+    """solver_lote._liberados com math.isfinite: rótula (k = 0) libera, rígida (inf) não, semirrígida recusa."""
+    from nucleo import solver_lote as SL
+    from nucleo.modelo import Barra, Ligacao
+    mod = Modelo(barras=[Barra(1, 1, 2, 1, 1, lig_i=Ligacao(kz=0.0), lig_j=Ligacao(ky=0.0)), Barra(2, 2, 3, 1, 1)])
+    assert SL._liberados(mod) == [(5, 10), ()]
+    mod.barras[1].lig_j = Ligacao(kz=np.float64(1e6))
+    with pytest.raises(NotImplementedError, match="semirrígida"):
+        SL._liberados(mod)

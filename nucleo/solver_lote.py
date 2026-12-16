@@ -13,6 +13,7 @@ OpenSees num andaime real; 0,002 mm contra 12,9 mm na grade de teste."""
 from __future__ import annotations
 
 import hashlib
+import math
 import threading
 from collections import OrderedDict
 
@@ -121,7 +122,7 @@ def _liberados(mod: Modelo) -> list[tuple]:
             for gdl, k in ((5, lig.kz), (4, lig.ky)):
                 if k == 0:
                     rel.append(base + gdl)
-                elif np.isfinite(k):
+                elif math.isfinite(k):              # math: sem o custo de chamada do numpy (25 mil barras)
                     raise NotImplementedError(f"barra {b.id}: ligação semirrígida (k={k}) ainda não suportada")
         out.append(tuple(rel))
     return out
