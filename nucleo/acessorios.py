@@ -3,8 +3,9 @@
 
 - Tampa: chapa no fim da barra com o contorno de fora do perfil; espessura, para fora ou para dentro, recuo. Na análise
   entra o peso dela no nó da ponta.
-- Reforço: chapa triangular no canto entre duas barras que chegam ao mesmo nó, no plano delas; catetos d1 e d2 medidos
-  da face do outro perfil. Na análise é uma área de casca (triângulo nó–barra–barra) que se liga às duas barras.
+- Reforço: chapa no canto entre duas barras que chegam ao mesmo nó, no plano delas; pernas d1 e d2 medidas da face
+  do outro perfil, forma triangular/poligonal/curva, chanfro do canto, posição na seção (nucleo.reforco). Na
+  análise é uma área de casca (triângulo nó–barra–barra) que se liga às duas barras.
 - Cordão de solda: no encontro do nó, em volta da ponta da 2ª barra (contorno de fora do perfil); perna (garganta =
   0,707 × perna). Lista de soldas com comprimento e massa; na análise entra o peso no nó."""
 from __future__ import annotations
@@ -52,15 +53,27 @@ def tampa(m, e, barra: int, ponta: str, espessura: float, direcao: str = "fora",
                        "espessura": float(espessura), "direcao": direcao, "recuo": float(recuo)}, m)
 
 
-def reforco(m, e, no: int, barras: list[int], d1: float, d2: float, espessura: float, material: str = "",
-            nome: str | None = None) -> dict:
+def reforco(m, e, no: int | None, barras: list[int], d1: float, d2: float, espessura: float, material: str = "",
+            nome: str | None = None, **forma) -> dict:
+    """Reforço (Gusset) no canto das duas barras. no=None: o nó onde elas se encontram. forma = forma, d3, d4, raio,
+    chanfro, posicao, lado (nucleo.reforco). Com o nome de um que já existe, edita ele (mesmo ponto da linha do
+    tempo)."""
+    from . import reforco as RF
     if len(barras) != 2 or d1 <= 0 or d2 <= 0 or espessura <= 0:
         raise ValueError("reforço: duas barras, catetos e espessura maiores que zero")
+    if no is None:
+        no = RF.no_comum(m, *barras)
     for f in barras:
         _ponta(m, f, no)
-    a = _gravar(e, {"tipo": "reforco", "nome": nome or _novo_nome(e, "reforco"), "no": no, "barras": list(barras),
-                    "d1": float(d1), "d2": float(d2), "espessura": float(espessura),
-                    "material": material or m.secoes[m.barras[barras[0]]["secao"]]["Material"]}, m)
+    q = RF.parametros(forma)
+    if q["forma"] not in RF.FORMAS or q["posicao"] not in RF.POSICOES or q["lado"] not in RF.LADOS:
+        raise ValueError("reforço: forma, posição ou lado inválido")
+    a = {"tipo": "reforco", "nome": nome or _novo_nome(e, "reforco"), "no": no, "barras": list(barras),
+         "d1": float(d1), "d2": float(d2), "espessura": float(espessura),
+         "material": material or m.secoes[m.barras[barras[0]]["secao"]]["Material"],
+         **{k: (float(v) if isinstance(RF.PADRAO[k], float) else v) for k, v in q.items()}}
+    RF.geometria(m, a)                                 # forma impossível: erro antes de gravar
+    a = _gravar(e, a, m)
     reconstruir(m)
     return a
 
@@ -96,31 +109,13 @@ def remover(m, e, nome: str):
 
 
 # ---- geometria -------------------------------------------------------------------------------------------------
-def _dir_do_no(m, f, no):
-    b = m.barras[f]
-    A, B = np.asarray(m.juntas[b["i"]], float), np.asarray(m.juntas[b["j"]], float)
-    d = (B - A) if b["i"] == no else (A - B)
-    return d / np.linalg.norm(d)
-
-
 def triangulo_reforco(m, a: dict) -> tuple[np.ndarray, np.ndarray]:
-    """(triângulo da análise: nó, ponto na barra 1, ponto na barra 2; triângulo do desenho, encostado nas faces)."""
-    from .cantos import _alcance
-    from .perfil_3d import solido
-    N = np.asarray(m.juntas[a["no"]], float)
-    f1, f2 = a["barras"]
-    d1, d2 = _dir_do_no(m, f1, a["no"]), _dir_do_no(m, f2, a["no"])
-    if np.linalg.norm(np.cross(d1, d2)) < 1e-6:
-        raise ValueError("as duas barras do reforço estão alinhadas")
-    p1 = d2 - (d2 @ d1) * d1                        # dentro do canto, ⟂ a cada barra
-    p2 = d1 - (d1 @ d2) * d2
-    p1, p2 = p1 / np.linalg.norm(p1), p2 / np.linalg.norm(p2)
-    h1 = _alcance(solido(m, f1)[0], N, p1)           # face do perfil 1 voltada para o canto
-    h2 = _alcance(solido(m, f2)[0], N, p2)
-    canto = N + p1 * h1 + p2 * h2
-    desenho = np.array([canto, canto + d1 * a["d1"], canto + d2 * a["d2"]])
-    analise = np.array([N, N + d1 * (h2 + a["d1"]), N + d2 * (h1 + a["d2"])])
-    return analise, desenho
+    """(triângulo da análise: nó, ponto na barra 1, ponto na barra 2; contorno da 1ª chapa do desenho, encostado
+    nas faces, no plano do meio da chapa) — nucleo.reforco.geometria tem tudo."""
+    from .reforco import geometria
+    g = geometria(m, a)
+    anel, v = g["chapas"][0]
+    return g["analise"], anel + v / 2
 
 
 def contorno_solda(m, a: dict) -> np.ndarray:
@@ -213,7 +208,8 @@ def reconstruir(m) -> list[int]:
             tri, _ = triangulo_reforco(m, a)
         except (KeyError, ValueError, IndexError):
             continue
-        sec = CH.secao(m, {"espessura": a["espessura"], "material": a["material"], "tipo": "casca"})
+        esp = a["espessura"] * (2 if a.get("posicao") == "ambos" else 1)        # duas chapas: casca equivalente
+        sec = CH.secao(m, {"espessura": esp, "material": a["material"], "tipo": "casca"})
         nos = [a["no"]] + [CH._no(m, p) for p in tri[1:]]
         k = 1 + max(m.areas, default=0)
         m.areas[k] = {"nos": nos, "secao": sec, "reforco": a["nome"]}
@@ -226,7 +222,12 @@ def linhas_s2k(e: dict) -> list[dict]:
     return [dict(Tipo=a["tipo"], Nome=a["nome"], Barras=";".join(str(f) for f in a["barras"]), No=a.get("no", 0),
                  Ponta=a.get("ponta", "-"), Espessura=a.get("espessura", 0.0), Direcao=a.get("direcao", "-"),
                  Recuo=a.get("recuo", 0.0), D1=a.get("d1", 0.0), D2=a.get("d2", 0.0), Perna=a.get("perna", 0.0),
-                 Material=a.get("material", "-")) for a in lista(e)]
+                 Material=a.get("material", "-"), Forma=_forma(a)) for a in lista(e)]
+
+
+def _forma(a) -> str:
+    from .reforco import texto_forma
+    return texto_forma(a) if a["tipo"] == "reforco" else "-"
 
 
 def ler_s2k(linhas: list[dict]) -> list[dict]:
@@ -238,8 +239,9 @@ def ler_s2k(linhas: list[dict]) -> list[dict]:
             a.update(ponta=str(r["Ponta"]), espessura=float(r["Espessura"]), direcao=str(r["Direcao"]),
                      recuo=float(r.get("Recuo", 0) or 0))
         elif t == "reforco":
+            from .reforco import ler_forma
             a.update(no=int(float(r["No"])), d1=float(r["D1"]), d2=float(r["D2"]), espessura=float(r["Espessura"]),
-                     material=str(r["Material"]))
+                     material=str(r["Material"]), **ler_forma(r.get("Forma")))
         else:
             a.update(no=int(float(r["No"])), perna=float(r["Perna"]))
         out.append(a)
