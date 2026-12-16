@@ -30,11 +30,10 @@ def papeis(m) -> dict:
             tubos = AB._tubos(m, t)
         except ValueError:
             continue
-        for f in t.get("barras", []):
-            if f in m.barras:
-                k = AB._tubo_da_barra(m, f, tubos)
-                if k is not None:
-                    out[f] = tubos[k][2]
+        fs = [f for f in t.get("barras", []) if f in m.barras]
+        for f, k in zip(fs, AB._tubos_das_barras(m, fs, tubos)):
+            if k is not None:
+                out[f] = tubos[k][2]
     for (_, _, papel), g in AB._tubos_soltos(m, usadas):
         for f in g:
             out[f] = papel
@@ -152,12 +151,12 @@ def quadro(piores: list, abrac: dict | None) -> list[dict]:
                     "admissivel": f"Mpl,N,d = {x['MplN_d'] / 1e6:.3f} kN·m", "fu": x["razao"]})
     for x in piores_abracadeiras(abrac):
         ed = x["Ed"]
-        mt = x["governa"] == "MT"                  # MT governa: mostra o momento e, à parte, a razão só das forças
-        lin.append({"verificacao": f"Abraçadeira {AB.TIPOS[x['tipo']].split(' (')[0].lower()} ({x['tipo']}) — nó {x['no']} ({x['governa']})"
-                                   + (f"; MT = torção do tubo por excentricidade; sem MT: {x.get('razao_sem_mt', 0):.2f}"
-                                      if mt else ""),
-                    "solicitante": f"{ed['MT']:.3f} kN·m" if mt else f"{max(ed['Fs1'], ed['Fs2']):.2f} kN",
-                    "admissivel": f"{x['Rd']['MT']:.3f} kN·m" if mt else f"{x['Rd']['Fs']:.2f} kN",
+        mom = x["governa"] in ("MB", "MT")           # só a abraçadeira rígida (fora do padrão) tem momento
+        nome = f"Abraçadeira {AB.TIPOS[x['tipo']].split(' (')[0].lower()} ({x['tipo']}) — nó {x['no']}"
+        lin.append({"verificacao": f"{nome} ({x['governa']})" + ("" if mom or not x.get("giro", True) else
+                                                                 " — escorregamento (abraçadeira que gira)"),
+                    "solicitante": f"{ed[x['governa']]:.3f} kN·m" if mom else f"{max(ed['Fs1'], ed['Fs2']):.2f} kN",
+                    "admissivel": f"{x['Rd'][x['governa']]:.3f} kN·m" if mom else f"{x['Rd']['Fs']:.2f} kN",
                     "fu": x["razao"]})
     for d in lin:
         d["situacao"] = _situacao(d["fu"])

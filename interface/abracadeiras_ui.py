@@ -26,9 +26,9 @@ class DialogoAbracadeiras(QDialog):
         v = QVBoxLayout(self)
         ajuda = QLabel(
             f"{n_abracadeiras} abraçadeira(s) nos cruzamentos dos tubos (Andaime / Contraventamento): ortogonal (RA) "
-            "nas travessas e longarinas, giratória (SW) nas diagonais. Cada uma é verificada ao escorregamento ao "
-            "longo dos dois tubos, arrancamento, momento cruciforme e de rotação (Tabela C.1) e, na ortogonal, pela "
-            "interação (10) do item 10.3.3.5 (com a errata do CEN: 2·MB,d). Os tubos são verificados junto pela "
+            "nas travessas e longarinas, giratória (SW) nas diagonais. As abraçadeiras giram (10.2.3.4.1): não passam "
+            "momento e cada uma é verificada ao escorregamento ao longo dos tubos (Tabela C.1); o arrancamento Fp "
+            "aparece só como informação. Os tubos são verificados junto pela "
             "equação (9) do 10.3.3.2 (seção; a flambagem fica com a AISC E3). Marque as combinações de cargas "
             "CARACTERÍSTICAS (sem fatores): o programa multiplica por γF.")
         ajuda.setWordWrap(True)

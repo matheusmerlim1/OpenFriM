@@ -24,11 +24,10 @@ def barras_tubo(m) -> dict:
         if t["tipo"] not in AB.FEATURES:
             continue
         tub = AB._tubos(m, t)
-        for f in t.get("barras", []):
-            if AB.eh_tubo(m, f) and _pipe(m, f):
-                k = AB._tubo_da_barra(m, f, tub)
-                if k is not None:
-                    out[f] = tub[k][2]
+        fs = [f for f in t.get("barras", []) if AB.eh_tubo(m, f) and _pipe(m, f)]
+        for f, k in zip(fs, AB._tubos_das_barras(m, fs, tub)):
+            if k is not None:
+                out[f] = tub[k][2]
     for (_, _, papel), g in AB._tubos_soltos(m, usadas):
         for f in g:
             out[f] = papel

@@ -173,13 +173,27 @@ def _abracadeira(r, k: int, x: dict) -> None:
     if x["tipo"] == "RA":
         r.calcular("F.p", f"γ.F*{_num(x['Ed']['Fp'] / x.get('_gf', 1.5), 3)}'kN", unidade="kN",
                    descricao="arrancamento (cálculo)", casas=2)
-        r.atribuir("F.pd", f"{_num(x['Rd'].get('Fp', 0), 2)}'kN", "Arrancamento de cálculo Fp,k/γM")
-        r.calcular("FU", f"(F.s1 + F.s2)/(2*F.sd{sfx}) + F.p/F.pd", descricao="Expressão (10) sem MB (abraçadeira "
-                   "rotulada no modelo)", casas=3)
+        if "Fp" in x["Rd"]:
+            r.atribuir("F.pd", f"{_num(x['Rd']['Fp'], 2)}'kN", "Arrancamento de cálculo Fp,k/γM")
+    if x.get("giro", True):
+        if x["tipo"] == "RA" and "Fp" in x["Rd"]:
+            r.calcular("u.p", "F.p/F.pd", descricao="Arrancamento — só informação: com abraçadeira que gira o "
+                       "programa verifica o escorregamento (10.2.3.4.1 mantém Fs e Fp; Fp não governa)", casas=3)
+        r.calcular("FU", f"max(F.s1, F.s2)/F.sd{sfx}", descricao="Escorregamento (abraçadeira que gira: sem "
+                   "momento, sem a expressão (10))", casas=3)
+    elif x["tipo"] == "RA":
+        mb = "MB" in x["Rd"]
+        if mb:
+            r.calcular("M.B", f"γ.F*{_num(x['Ed']['MB'] / x.get('_gf', 1.5), 4)}'kN*'m", unidade="kN*m",
+                       descricao="momento cruciforme (cálculo)", casas=3)
+            r.atribuir("M.Bd", f"{_num(x['Rd']['MB'], 3)}'kN*'m", "Momento cruciforme de cálculo MB,k/γM")
+        r.calcular("FU", f"(F.s1 + F.s2)/(2*F.sd{sfx})" + (" + F.p/F.pd" if "Fp" in x["Rd"] else "")
+                   + (" + M.B/(2*M.Bd)" if mb else ""), descricao="Expressão (10) (abraçadeira rígida)", casas=3)
     else:
         r.calcular("FU", f"max(F.s1, F.s2)/F.sd{sfx}", descricao="Escorregamento", casas=3)
     r.verificar("FU <= 1", "1 = atende")
-    r.texto(f"Programa: razão {x['razao']:.3f} (governa {x['governa']}).", italico=True, alinhamento="left")
+    r.texto(f"Programa: razão {x['razao']:.3f} (governa {x['governa']})." + (f" {x['aviso']}." if x.get("aviso") else ""),
+            italico=True, alinhamento="left")
 
 
 def _quadro(r, d: dict) -> None:

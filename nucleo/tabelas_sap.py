@@ -16,6 +16,8 @@ from pathlib import Path
 
 import numpy as np
 
+from nucleo.saida_sap import theta_elementos
+
 
 TIPO_CASO = {"1a": "LinStatic", "2a": "NonStatic", "inel2": "NonStatic", "flamb": "LinBuckling"}
 
@@ -71,10 +73,10 @@ def forcas_nas_pontas(proj, rod, passo=-1) -> list[dict]:
     for f in sorted(proj.sap.barras):
         b = proj.sap.barras[f]
         info = mapa["barras"][f]
-        th = info.get("theta", 0.0)
-        c, sn = np.cos(th), np.sin(th)
+        ths = theta_elementos(info)
         els = info["elementos"]
-        for junta, e, o in ((b["i"], els[0], 0), (b["j"], els[-1], 6)):
+        for junta, e, o, th in ((b["i"], els[0], 0, ths[0]), (b["j"], els[-1], 6, ths[-1])):
+            c, sn = np.cos(th), np.sin(th)
             F = np.array(res.esforcos[e - 1], float)[o:o + 6]
             if th:                                     # eixos principais do elemento → eixos 2, 3 do SAP2000
                 for a, k in ((1, 2), (4, 5)):

@@ -53,9 +53,20 @@ def _abracadeiras(doc) -> None:
             f"(10) é {_br(AB.DIV_MB_10, 1)}·MB,d (o texto de 2003 trazia 2,4) e a luva de atrito classe B tem "
             f"MB,k = {_br(AB.TABELA_C1['SF']['B']['MB'], 1)} kN·m (2003 trazia 2,4). O programa usa os valores "
             "corrigidos.", italico=True)
-    doc.par("Modelo: abraçadeiras que escorregam e giram (não passam momento) — hipótese a favor da segurança que o "
-            "10.2.3.4.1 aceita no lugar da rigidez real da ligação; assim MB e MT ficam nulos e só Fs e Fp contam. "
-            "Classe A e cunha não podem ser tomadas como transmitindo momento de rotação (10.2.3.4.2).")
+    doc.par("Hipótese do programa (padrão): abraçadeiras que escorregam e giram — o 10.2.3.4.1 aceita tomar a "
+            "ligação como articulada no lugar da rigidez real, a favor da segurança. Então a abraçadeira não passa "
+            "momento: MB e MT são nulos e não se verificam, nem a expressão (10). A verificação é a do "
+            "escorregamento, Fs,d ≤ Fs,k/γM (Tabela C.1, pelo tipo e pela classe): na ortogonal, ao longo de cada um "
+            "dos dois tubos; na giratória e na paralela, a maior das duas. Classe A e cunha não podem ser tomadas "
+            "como transmitindo momento de rotação (10.2.3.4.2).")
+    doc.par("Arrancamento Fp: o 10.2.3.4.1 mantém Fs e Fp na abraçadeira que gira; o programa mostra Fp e Fp/Fp,d "
+            "como informação (tabela e memória), sem governar a razão, e avisa se Fp passar de Fp,d.")
+    doc.par("No modelo, a barra curta da abraçadeira (do eixo de um tubo ao do outro) gira livre em torno de cada "
+            "tubo e quase não tem torção: não torce nenhum tubo nem passa momento cruciforme. Sobra só o braço da "
+            "própria força entre os eixos, que vai para a flexão do tubo — é o mesmo braço do ensaio de "
+            "escorregamento (EN 74), já coberto por Fs,k. Tubo preso por uma abraçadeira só (sem apoio) não fica "
+            "de pé com ela girando: essa abraçadeira fica rígida no modelo, com aviso, e é verificada também a "
+            "momento (MB, MT e (10)) — como no caminho de abraçadeira rígida, que não é o padrão.", italico=True)
 
 
 def _tubos(doc, proj=None) -> None:
@@ -117,11 +128,12 @@ def _flechas(doc) -> None:
 
 def _com_aisc(doc) -> None:
     doc.titulo("Como o programa junta EN 12811-1 e AISC 360 (memória em SMath)")
-    for t in ("Análise do pórtico espacial com as combinações características do modelo (tubos e abraçadeiras "
-              "rotuladas, que só passam força).",
+    for t in ("Análise do pórtico espacial com as combinações características do modelo (tubos contínuos e "
+              "abraçadeiras que giram, que só passam força).",
               "Tubos: AISC 360 ASD — compressão com flambagem E3 (K = 1, comprimento entre abraçadeiras), flexão F8 e "
               "interação H1-1 (Ω = 1,67) — e, em paralelo, a equação (9) da EN 12811-1 com esforços × γF e γM = 1,1.",
-              "Abraçadeiras: EN 12811-1 Anexo C, esforços × γF = 1,5 e Rk/γM com γM = 1,1, expressão (10) corrigida.",
+              "Abraçadeiras: EN 12811-1 Anexo C, esforços × γF = 1,5 e Rk/γM com γM = 1,1 — escorregamento (Fp "
+              "informativo); a expressão (10) corrigida só na abraçadeira rígida.",
               "Quadro-resumo da memória: as linhas da AISC, as da equação (9) e as das abraçadeiras; o andaime atende "
               "só se todas ficam com FU ≤ 1."):
         doc.item(t)
