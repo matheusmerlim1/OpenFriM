@@ -33,6 +33,8 @@ cmd = [sys.executable, "-P", "-m", "PyInstaller", "--noconfirm", "--clean", "--d
        "--name", NOME, "--icon", str(ICONE),
        "--add-data", f"{RAIZ / 'nucleo' / 'dados'};nucleo/dados",
        "--collect-submodules", "vtkmodules", "--collect-data", "pyvista",
+       # todo módulo do programa entra, mesmo carregado por __import__("...") (16/dez: faltou interface.busca_perfil)
+       "--collect-submodules", "interface", "--collect-submodules", "nucleo",
        # PyNite fica FORA do .exe: o instalador baixa se o usuário marcar (o programa só lista motor instalado)
        "--exclude-module", "Pynite", "--exclude-module", "prettytable",
        "--exclude-module", "tkinter", "--exclude-module", "IPython", "--exclude-module", "jupyter",
