@@ -45,6 +45,13 @@ def resistencias(tipo: str, classe: str, gama_m: float = GAMA_M) -> dict:
     return {k: v / gama_m for k, v in rk.items()}
 
 
+def eh_tubo(m, f) -> bool:
+    """Barra que pode ser tubo de andaime: cabo (nucleo.cabos, só tração, seção redonda "Pipe" maciça) e cinta não são
+    — não ganham abraçadeira no olhal nem entram na equação (9) (erro de 16/dez)."""
+    b = m.barras.get(f)
+    return b is not None and not b.get("cabo") and not b.get("cinta")
+
+
 def _tubos(m, t: dict) -> list[tuple]:
     """[(a, b, papel)] — tubos inteiros da feature (como desenhados, antes de partir nos cruzamentos)."""
     return [(np.asarray(a, float), np.asarray(b, float), p) for a, b, p, _ in T3.tubos(m, t)]   # afastados: no real
@@ -90,7 +97,7 @@ def _n_tubos(m, f: int) -> int:
 def _tubos_soltos(m, usadas: set) -> list[tuple]:
     """Tubos (seção Pipe) fora das features — ex.: importados do SOLIDWORKS: barras colineares encadeadas viram um
     tubo; papel pela direção (vertical = montante, horizontal = travessa, inclinado = diagonal)."""
-    fs = [f for f, b in m.barras.items() if f not in usadas
+    fs = [f for f, b in m.barras.items() if f not in usadas and eh_tubo(m, f)
           and str(m.secoes.get(b["secao"], {}).get("Shape", "")) == "Pipe"]
     pai = {f: f for f in fs}
 
@@ -130,7 +137,7 @@ def _tubos_soltos(m, usadas: set) -> list[tuple]:
 def _do_conjunto(m, nome: str, tubos: list, barras, cont) -> list[dict]:
     out, por_no = [], {}
     for f in barras:
-        if f not in m.barras:
+        if not eh_tubo(m, f):
             continue
         k = _tubo_da_barra(m, f, tubos)
         if k is None:
@@ -192,7 +199,7 @@ def _das_ligacoes(m, soltos: list, nome: str = "tubos") -> list[dict]:
                 do_no.setdefault(m.barras[f][q], (u, papel, f))
     out = []
     for f, b in m.barras.items():
-        if not eh_ligacao(m, f) or b["i"] not in do_no or b["j"] not in do_no:
+        if not eh_ligacao(m, f) or not eh_tubo(m, f) or b["i"] not in do_no or b["j"] not in do_no:
             continue
         u1, _, f1 = do_no[b["i"]]
         u2, p2, f2 = do_no[b["j"]]

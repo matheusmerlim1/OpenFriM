@@ -287,6 +287,7 @@ class ArquivoMixin:
 
     def _carregar(self, proj: Projeto):
         self._rot_desloc, self._rotulos_vista = {}, []           # valores arrastados: do modelo anterior não
+        self._titulos_vista = {}                                  # títulos editados da vista: idem (16/dez)
         self.esb.historico.clear()
         self.esb.refazer.clear()
         if self.esb.ativo or self.esb.membro:              # outro modelo: fecha o esboço sem mexer no novo

@@ -2,7 +2,8 @@
 verificação ADICIONAL de seção, ao lado da AISC 360 (a flambagem continua pela E3, como na memória em SMath).
 
 Barras: as dos tubos das features Andaime/Contraventamento e os tubos soltos (seção Pipe fora de feature), como as
-abraçadeiras (nucleo.abracadeiras); a barra curta de abraçadeira (ligar_tubos) não entra. Esforços de cálculo =
+abraçadeiras (nucleo.abracadeiras); cabo e cinta (AB.eh_tubo) não são tubos; a barra curta de abraçadeira
+(ligar_tubos) não entra. Esforços de cálculo =
 γF × esforços das combinações CARACTERÍSTICAS (γF = 1,5, 10.3.2.1), em cada estação; feixe de n tubos: ÷ n (cada
 tubo flete sozinho). Resistências Rd = Rk/γM (γM = 1,1, 10.3.2.2) — nucleo.normas.en12811."""
 from __future__ import annotations
@@ -24,7 +25,7 @@ def barras_tubo(m) -> dict:
             continue
         tub = AB._tubos(m, t)
         for f in t.get("barras", []):
-            if f in m.barras and _pipe(m, f):
+            if AB.eh_tubo(m, f) and _pipe(m, f):
                 k = AB._tubo_da_barra(m, f, tub)
                 if k is not None:
                     out[f] = tub[k][2]

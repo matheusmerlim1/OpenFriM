@@ -49,7 +49,11 @@ class BarraUnicaMixin:
     def _direito_soltou(self, obj, ev=None):
         """Botão direito sem arrastar, sobre uma barra: marca só ela e abre o menu."""
         p0, p1 = getattr(self, "_pos_direito", None), obj.GetEventPosition()
-        if p0 is None or abs(p0[0] - p1[0]) + abs(p0[1] - p1[1]) > 4 or not self._modo_livre():
+        if p0 is None or abs(p0[0] - p1[0]) + abs(p0[1] - p1[1]) > 4:
+            return
+        if self.proj and self.direito_no_titulo(*p1):           # título da vista: menu dele (16/dez)
+            return
+        if not self._modo_livre():
             return
         f = self.barra_na_tela(*p1)
         if f is not None:

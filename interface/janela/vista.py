@@ -140,11 +140,17 @@ class VistaMixin:
             out[k] = (d / n if n > 1e-6 * self._tam() else cima) * dist
         return out
 
+    def _arrastaveis(self) -> list:
+        """[(chave, origem, posição)] dos rótulos que o mouse pode arrastar: os valores do resultado (com Valores
+        ligado) e os rótulos curtos das abraçadeiras (pior caso e tubo da equação (9))."""
+        val = list(getattr(self, "_rotulos_vista", []) or []) if self.ck_valores.isChecked() else []
+        return val + list(getattr(self, "_rotulos_abrac", []) or [])
+
     def _rotulo_sob(self, x, y, raio=14):
-        """Índice do valor (arrastável) sob o cursor, em pixels da tela."""
+        """Índice (em _arrastaveis) do rótulo sob o cursor, em pixels da tela."""
         ren = self.vista.renderer
         melhor, dmin = None, raio
-        for k, (_, _, pos) in enumerate(getattr(self, "_rotulos_vista", [])):
+        for k, (_, _, pos) in enumerate(self._arrastaveis()):
             ren.SetWorldPoint(*pos, 1.0)
             ren.WorldToDisplay()
             dx, dy, _ = ren.GetDisplayPoint()
@@ -166,7 +172,7 @@ class VistaMixin:
 
     def arrastar_rotulo(self, k: int, x, y, soltar: bool = False):
         """Move o valor k para o pixel (x, y) (linha fina até o ponto de origem)."""
-        chave, p0, _ = self._rotulos_vista[k]
+        chave, p0, _ = self._arrastaveis()[k]
         if not hasattr(self, "_rot_desloc"):
             self._rot_desloc = {}
         self._rot_desloc[(self.cb_vista.currentText(), chave)] = self._mundo_na_tela(x, y, p0) - p0
