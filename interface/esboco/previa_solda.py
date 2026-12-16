@@ -1,6 +1,7 @@
 """Prévia ao vivo dos recursos de soldagem, como o SOLIDWORKS mostra antes do ✓: Corte extrudado e Furo — volume que
 sai em amarelo semitransparente atravessando a espessura, com a seta da direção, e a chapa já furada; Chanfro — a chapa
-já chanfrada; Tampa e Reforço — o sólido que vai entrar, em amarelo. ✗ tira a prévia sem mudar nada."""
+já chanfrada; Tampa — o sólido que vai entrar, em amarelo (utilitário comum: interface/previa.py).
+✗ tira a prévia sem mudar nada."""
 from __future__ import annotations
 
 import numpy as np
@@ -8,8 +9,8 @@ import pyvista as pv
 
 from nucleo import acessorios as ACC
 from nucleo import chapas as CH
+from interface.previa import desenhar_previa, prisma
 
-COR_PREVIA_SOLDA = "#fdd835"
 RECURSOS_CHAPA = {"corte": "cortes", "furo": "furos_assist", "chanfro": "chanfros"}
 
 
@@ -64,44 +65,28 @@ class PreviaSoldaMixin:
         if c is not None:
             self._solido_chapa(pl, c, "#9fb4c7", 1.0, "chapa_prevista")
             pr = self.volume_removido()
-            if pr:
-                P, F = CH.malha_solido(None, prismas=pr)
-                if len(P):
-                    pl.add_mesh(pv.PolyData(P, faces=np.array(F)), color=COR_PREVIA_SOLDA, opacity=0.45,
-                                pickable=False, name="corte_previa", smooth_shading=False)
-                    s = pr[0]
-                    centro = s["anel"].mean(axis=0) + s["n"] * s["ate"]
-                    tam = max(30.0, 0.25 * float(np.ptp(s["anel"], axis=0).max()))
-                    pl.add_mesh(pv.Arrow(start=centro, direction=-np.asarray(s["n"], float), scale=tam), color="#f9a825",
-                                pickable=False, name="corte_seta")         # seta da direção do corte
+            if pr and desenhar_previa(pl, pr, "corte_previa"):
+                s = pr[0]
+                centro = s["anel"].mean(axis=0) + s["n"] * s["ate"]
+                tam = max(30.0, 0.25 * float(np.ptp(s["anel"], axis=0).max()))
+                pl.add_mesh(pv.Arrow(start=centro, direction=-np.asarray(s["n"], float), scale=tam), color="#f9a825",
+                            pickable=False, name="corte_seta")             # seta da direção do corte
             return
         self._previa_acessorio(pl)
 
     def _previa_acessorio(self, pl):
-        """Tampa / Reforço: o sólido com os valores do PropertyManager, em amarelo."""
-        modo, fs = self.ferr_solda, getattr(self, "_fs", None) or {}
-        v = self.pfs.valores() if modo in ("tampa", "reforco") else {}
+        """Tampa: o sólido com os valores do PropertyManager, em amarelo."""
+        fs = getattr(self, "_fs", None) or {}
+        if self.ferr_solda != "tampa" or "barra" not in fs:
+            return
+        v = self.pfs.valores()
+        a = {"tipo": "tampa", "barras": [fs["barra"]], "ponta": fs["ponta"], "espessura": v["espessura"],
+             "direcao": v["direcao"], "recuo": v["recuo"]}
         try:
-            if modo == "tampa" and "barra" in fs:
-                a = {"tipo": "tampa", "barras": [fs["barra"]], "ponta": fs["ponta"], "espessura": v["espessura"],
-                     "direcao": v["direcao"], "recuo": v["recuo"]}
-                base, vet = ACC.prisma_tampa(self.m, a)
-            elif modo == "reforco" and "no" in fs:
-                a = {"no": fs["no"], "barras": fs["barras"], "d1": v["d1"], "d2": v["d2"], "espessura": v["espessura"]}
-                _, tri = ACC.triangulo_reforco(self.m, a)
-                n = np.cross(tri[1] - tri[0], tri[2] - tri[0])
-                vet = n / np.linalg.norm(n) * v["espessura"]
-                base = tri - vet / 2
-            else:
-                return
+            base, vet = ACC.prisma_tampa(self.m, a)
         except (KeyError, ValueError, IndexError, ZeroDivisionError):
             return
-        t = float(np.linalg.norm(vet))
-        P, F = CH.malha_solido(None, prismas=[{"anel": np.asarray(base, float), "furos": [], "n": vet / t, "de": 0.0,
-                                               "ate": t}])
-        if len(P):
-            pl.add_mesh(pv.PolyData(P, faces=np.array(F)), color=COR_PREVIA_SOLDA, opacity=0.6, pickable=False,
-                        name="acessorio_previa", smooth_shading=False)
+        desenhar_previa(pl, [prisma(base, vet)], "acessorio_previa", 0.6)
 
     def chapa_em_previa(self) -> str | None:
         """Nome da chapa que a prévia está substituindo (a original não é desenhada por baixo)."""

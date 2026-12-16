@@ -224,7 +224,7 @@ class AcoesSoldagemMixin:
         if self.ferr_solda in MODOS_TRELICA:
             self.campos_trelica()
             self.j.desenhar()
-        elif self.ferr_solda in ("corte", "chanfro", "tampa", "reforco"):
+        elif self.ferr_solda in ("corte", "chanfro", "tampa"):
             self.j.desenhar()                               # prévia acompanha
         elif self.ferr_solda == "furo":
             d = FUROS_ISO273.get(self.pfs.valores().get("parafuso"))
