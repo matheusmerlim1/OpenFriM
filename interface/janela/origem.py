@@ -1,7 +1,8 @@
 """Documento de origem (parte de Janela): o modelo feito de um arquivo do SOLIDWORKS, IGES ou SAP2000 guarda o
 documento; ao abrir, se ele mudou, pergunta se atualiza o modelo — refaz as barras do documento e, nas barras iguais,
 mantém perfil, material, fatores e cargas do usuário; leva apoios, cargas e combinações (nucleo.origem.atualizar).
-"Não" fica guardado: só pergunta de novo quando o arquivo mudar outra vez."""
+"Usar perfis do arquivo" (16/dez) atualiza igual, mas as barras iguais ficam com o perfil do documento (fatores,
+material e cargas continuam do modelo). "Não" fica guardado: só pergunta de novo quando o arquivo mudar outra vez."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -88,9 +89,11 @@ class OrigemMixin:
         cx.setInformativeText(
             "Sim: as barras são refeitas do arquivo. As que continuam iguais mantêm o perfil, o material, os fatores "
             "(rótulas, ângulo, modificadores…) e as cargas que você atribuiu; apoios, padrões e combinações também "
-            "são levados.\n\nNão: o modelo salvo continua como está e esta mudança não é perguntada de novo "
+            "são levados.\n\nUsar perfis do arquivo: igual, mas as barras iguais ficam com o perfil do arquivo "
+            "(material, fatores e cargas continuam os do modelo).\n\nManter: o modelo salvo continua como está e esta mudança não é perguntada de novo "
             "(Arquivo › Atualizar do arquivo de origem faz depois, se quiser).")
         cx.sim = cx.addButton("Atualizar o modelo", QMessageBox.AcceptRole)
+        cx.perfis = cx.addButton("Usar perfis do arquivo", QMessageBox.AcceptRole)
         cx.nao = cx.addButton("Manter o modelo salvo", QMessageBox.RejectRole)
         cx.setDefaultButton(cx.sim)
         for lb in cx.findChildren(QLabel):
@@ -98,7 +101,8 @@ class OrigemMixin:
         return cx
 
     def verificar_origem(self, responder=None) -> bool:
-        """Chamado ao abrir o modelo. responder(lista) → bool (testes, sem diálogo). True = vai atualizar.
+        """Chamado ao abrir o modelo. responder(lista) → True, False ou "perfis" (testes, sem diálogo); "perfis" =
+        atualizar usando os perfis do arquivo. Devolve True (ou "perfis") se vai atualizar.
         Resposta "não" fica guardada (configurações) com o conteúdo do arquivo: só pergunta de novo se ele mudar."""
         if not self.proj or not getattr(self.proj.sap, "origem", None):
             return False
@@ -123,16 +127,21 @@ class OrigemMixin:
         else:
             cx = self.caixa_origem(mud)
             cx.exec()
-            sim = cx.clickedButton() is cx.sim
+            b = cx.clickedButton()
+            sim = "perfis" if b is cx.perfis else b is cx.sim
         if sim:
             self.cfg.remove(self._chave_recusa())
-            self.atualizar_da_origem()
+            self.atualizar_da_origem(perfis_do_arquivo=sim == "perfis")
         else:
             self.cfg.setValue(self._chave_recusa(), ass)
             self.log("Modelo salvo mantido; esta versão do arquivo de origem não será perguntada de novo.")
         return sim
 
-    def atualizar_origem_manual(self):
+    def atualizar_origem_perfis_manual(self):
+        """Arquivo › Atualizar do arquivo de origem usando os perfis do arquivo."""
+        return self.atualizar_origem_manual(perfis_do_arquivo=True)
+
+    def atualizar_origem_manual(self, perfis_do_arquivo: bool = False):
         """Arquivo › Atualizar do arquivo de origem: relê o documento mesmo sem mudança (ou depois de um "não")."""
         if not self.proj or not getattr(self.proj.sap, "origem", None):
             self._aviso_origem_caixa("Arquivo de origem", "Este modelo não foi gerado de um arquivo do SOLIDWORKS, "
@@ -145,10 +154,11 @@ class OrigemMixin:
         if self._sdb_sem_sap():
             return None
         self.cfg.remove(self._chave_recusa())
-        return self.atualizar_da_origem()
+        return self.atualizar_da_origem(perfis_do_arquivo=perfis_do_arquivo)
 
-    def atualizar_da_origem(self):
+    def atualizar_da_origem(self, perfis_do_arquivo: bool = False):
         import os
+        self._origem_perfis_arquivo = bool(perfis_do_arquivo)       # lido em _origem_lida (leitura em 2º plano)
         from nucleo import sw_com, sw_montagem
         o = self.proj.sap.origem
         arq = O.principal(self.proj.sap)
@@ -197,7 +207,9 @@ class OrigemMixin:
             if o.get("opcoes", {}).get("ligar"):
                 ligar_tubos.ligar(novo)
         resumo = {}
-        avisos = O.atualizar(velho, novo, resumo=resumo)
+        avisos = O.atualizar(velho, novo, resumo=resumo,
+                             perfis_do_arquivo=getattr(self, "_origem_perfis_arquivo", False))
+        self._origem_perfis_arquivo = False
         if hasattr(velho, "arquivo"):
             novo.arquivo = velho.arquivo
         self.proj.sap = novo

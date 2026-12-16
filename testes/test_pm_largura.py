@@ -22,3 +22,21 @@ def test_lista_longa_nao_alarga_o_painel(j):
     from PySide6.QtCore import QPoint
     x = pm.bt_ok.mapTo(sa.viewport(), QPoint(0, 0)).x()
     assert 0 <= x and x + pm.bt_ok.width() <= sa.viewport().width()          # ✓ sempre à vista (pedido de 15/dez)
+
+
+def test_formularios_do_painel_descem_o_campo_quando_nao_cabe(j):
+    """Causa da falha de 16/dez (418 > 377 px): "Carga distribuída" (e "Padrão de carga") punham rótulo e lista lado a
+    lado sem quebra — rótulo + largura mínima da lista passava da área visível. Todo formulário do PropertyManager
+    quebra a linha quando não cabe; a lista da cinta não usa AdjustToContents."""
+    from PySide6.QtWidgets import QFormLayout
+    j.resize(1400, 800)
+    j.show()
+    for modo in ("dist", "nodal", "fixacao", "link"):
+        j.abrir_pm(modo)
+        QApplication.processEvents()
+        pm = j.pm
+        for f in pm.findChildren(QFormLayout):
+            assert f.rowWrapPolicy() != QFormLayout.DontWrapRows, (modo, f.parentWidget().objectName())
+        sa = pm.parentWidget().parentWidget()
+        assert pm.minimumSizeHint().width() <= sa.viewport().width() + 1, modo
+        pm.cancelar.emit()

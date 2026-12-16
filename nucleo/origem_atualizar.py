@@ -10,6 +10,9 @@ atualizar(velho, novo) leva para o modelo refeito do documento (`novo`) o que o 
   campo guardado na barra; a barra é virada para o sentido que tinha (cargas, rótulas e ângulo valem igual). A
   definição da seção (com o material dela e os modificadores da seção) e o material vêm do modelo;
 - barras novas ficam com o perfil do documento; barras que sumiram vão para os avisos;
+- perfis_do_arquivo=True (botão "Usar perfis do arquivo", 16/dez): as barras iguais ficam com o perfil (seção) do
+  documento — a definição da seção vem do documento, com o material que a barra tinha no modelo; fatores, cargas e o
+  resto continuam do modelo;
 - apoios, atrito, links, cargas (nós, barras, pontuais, recalques, deformações), padrões, casos, combinações, fonte
   de massa, grupos, fadiga, preferências, verificação e cores — casando nós e barras pela posição.
 
@@ -95,10 +98,27 @@ def _ponto_em_barra(novo, pt, tol: float):
     return gs[k], float(min(max(s[k], 0.0), L[k]))
 
 
-def _barras(velho, novo, cas: Casamento) -> int:
-    """Barras iguais recebem os campos do modelo velho; devolve quantas tinham outro perfil no documento."""
+def _material_do_modelo(velho, novo, mat_por_secao: dict):
+    """perfis_do_arquivo: a seção do documento fica com o material que as barras dela tinham no modelo (o mais
+    usado, se divergirem); a definição do material vem do modelo."""
+    from collections import Counter
+    for s, mats in mat_por_secao.items():
+        mat = Counter(x for x in mats if x).most_common(1)
+        if not mat or s not in novo.secoes:
+            continue
+        mat = mat[0][0]
+        if mat in velho.materiais:
+            novo.materiais[mat] = copy.deepcopy(velho.materiais[mat])
+        if mat in novo.materiais:
+            novo.secoes[s]["Material"] = mat
+
+
+def _barras(velho, novo, cas: Casamento, perfis_do_arquivo: bool = False) -> int:
+    """Barras iguais recebem os campos do modelo velho (o perfil do documento, se perfis_do_arquivo); devolve
+    quantas tinham outro perfil no documento."""
     outro = 0
     usadas = set()
+    mat_por_secao: dict[str, list] = {}
     for f, (g, _inv) in cas.barra.items():
         vb, nb = velho.barras[f], novo.barras[g]
         if nb.get("secao") != vb.get("secao"):
@@ -107,8 +127,13 @@ def _barras(velho, novo, cas: Casamento) -> int:
         d.update(i=nb["i"], j=nb["j"])
         if "t" in nb:
             d["t"] = nb["t"]
+        if perfis_do_arquivo and nb.get("secao") in novo.secoes:
+            d["secao"] = nb["secao"]
+            mat_por_secao.setdefault(nb["secao"], []).append(velho.secoes.get(vb.get("secao"), {}).get("Material"))
+        else:
+            usadas.add(vb.get("secao"))
         novo.barras[g] = d
-        usadas.add(vb.get("secao"))
+    _material_do_modelo(velho, novo, mat_por_secao)
     for s in usadas:
         if s in velho.secoes:
             novo.secoes[s] = copy.deepcopy(velho.secoes[s])
@@ -209,17 +234,18 @@ def _por_barra(velho, novo, cas: Casamento):
             novo.props_link[lk["prop"]] = copy.deepcopy(velho.props_link[lk["prop"]])
 
 
-def atualizar(velho, novo, tol: float = 5.0, resumo: dict | None = None) -> list[str]:
+def atualizar(velho, novo, tol: float = 5.0, resumo: dict | None = None, perfis_do_arquivo: bool = False) -> list[str]:
     """Leva para `novo` (refeito do documento) o que o usuário pôs em `velho`. Devolve os avisos; `resumo` (dict),
     se dado, recebe: iguais, perfil_do_modelo (barras em que o documento trazia outro perfil), novas, removidas,
-    cargas_nao_levadas."""
+    cargas_nao_levadas. perfis_do_arquivo=True: as barras iguais ficam com o perfil do documento (o resumo traz
+    perfil_do_arquivo=True e perfil_do_modelo conta as barras que mudaram de perfil)."""
     av: list[str] = []
     cas = Casamento(velho, novo, tol)
     for _f, (g, inv) in cas.barra.items():
         if inv:
             _inverter(novo, g)
     antes = {g: novo.barras[g].get("secao") for g, _ in cas.barra.values()}
-    outro = _barras(velho, novo, cas)
+    outro = _barras(velho, novo, cas, perfis_do_arquivo)
     _perfil_no_esboco(novo, [g for g, s in antes.items() if novo.barras[g].get("secao") != s], tol)
     for n, r in velho.restricoes.items():
         if n in cas.no:
@@ -232,7 +258,7 @@ def atualizar(velho, novo, tol: float = 5.0, resumo: dict | None = None) -> list
     novo.casos = {**novo.casos, **copy.deepcopy(velho.casos)}
     if getattr(velho, "massa", None):
         novo.massa = copy.deepcopy(velho.massa)
-    for nome in ("preferencias_aco", "verificacao", "cores"):
+    for nome in ("preferencias_aco", "verificacao", "cores", "titulos_vista"):
         if getattr(velho, nome, None):
             setattr(novo, nome, copy.deepcopy(getattr(velho, nome)))
     novo.materiais.update({k: copy.deepcopy(v) for k, v in velho.materiais.items() if k not in novo.materiais})
@@ -247,13 +273,20 @@ def atualizar(velho, novo, tol: float = 5.0, resumo: dict | None = None) -> list
     if resumo is not None:
         resumo.update(iguais=len(cas.barra), perfil_do_modelo=outro, novas=len(novo.barras) - len(cas.barra),
                       removidas=len(sumiram), cargas_nao_levadas=perdidas)
+        if perfis_do_arquivo:
+            resumo["perfil_do_arquivo"] = True
     return av
 
 
 def texto_resumo(r: dict) -> str:
     """Resumo da atualização para o usuário (linhas curtas: a caixa de mensagem não corta)."""
-    linhas = [f"• {r.get('iguais', 0)} barra(s) iguais: perfil, material, fatores e cargas do modelo mantidos"]
-    if r.get("perfil_do_modelo"):
+    if r.get("perfil_do_arquivo"):
+        linhas = [f"• {r.get('iguais', 0)} barra(s) iguais: perfil do arquivo; material, fatores e cargas do modelo"]
+        if r.get("perfil_do_modelo"):
+            linhas.append(f"   (em {r['perfil_do_modelo']} delas o perfil mudou para o do arquivo)")
+    else:
+        linhas = [f"• {r.get('iguais', 0)} barra(s) iguais: perfil, material, fatores e cargas do modelo mantidos"]
+    if r.get("perfil_do_modelo") and not r.get("perfil_do_arquivo"):
         linhas.append(f"   (em {r['perfil_do_modelo']} delas o documento traz outro perfil; ficou o do modelo)")
     linhas.append(f"• {r.get('novas', 0)} barra(s) nova(s): perfil do documento")
     linhas.append(f"• {r.get('removidas', 0)} barra(s) removida(s) (não existem mais no documento)")
