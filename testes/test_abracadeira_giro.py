@@ -9,6 +9,7 @@ from nucleo import abracadeira_giro as AG
 from nucleo import abracadeiras as AB
 from nucleo import ligar_tubos as LT
 from nucleo import modelador as M
+from nucleo import opensees as O
 from nucleo.projeto import Projeto
 from testes.test_andaime_afastado import _andaime
 from testes.test_ligar_excentricidade import H, _feixe_e_transversal
@@ -171,3 +172,62 @@ def test_theta_por_elemento():
     assert theta_elementos({"elementos": [1, 2], "theta": 0.5}) == [0.5, 0.5]
     assert theta_elementos({"elementos": [1, 2], "theta": [0.1, 0.2]}) == [0.1, 0.2]
     assert theta_elementos({"elementos": [3]}) == [0.0]
+
+
+def _como_solidworks(m):
+    """Modelo como vem do SOLIDWORKS com a rótula aplicada sem regra: os dois pedaços de tubo em cada nó de
+    abraçadeira com M2/M3 liberados (rótula dupla no mesmo nó) e a barra curta da abraçadeira com M2J/M3J."""
+    acopl = [f for f in m.barras if LT.eh_ligacao(m, f)]
+    nos = {m.barras[f][q] for f in acopl for q in ("i", "j")}
+    for f, b in m.barras.items():
+        if f in acopl:
+            b["rel_j"] = ("M2J", "M3J")
+            continue
+        b["rel_i"] = ("M2I", "M3I") if b["i"] in nos else ()
+        b["rel_j"] = ("M2J", "M3J") if b["j"] in nos else ()
+    return acopl
+
+
+def _forca_max_abracadeiras(p, rod, acopl):
+    fs = set(acopl)
+    return max(abs(float(r[k])) for r in p.esforcos(rod) if r["Frame"] in fs for k in ("P", "V2", "V3", "T", "M2", "M3"))
+
+
+def test_rotula_dupla_do_solidworks_nao_trava_nem_explode(tmp_path):
+    """Andaime importado (16/dez): rótula M2/M3 nas duas pontas de tubo no mesmo nó de abraçadeira e M2J/M3J na barra
+    de 48 mm davam matriz singular e esforços absurdos (V ~ 8e6 kN). Com as abraçadeiras que giram, as rótulas de
+    tubo nesses nós e as da própria barra curta não entram na malha: estável em 1ª e 2ª ordem e forças da ordem da
+    carga aplicada (~4 kN no topo + peso próprio)."""
+    m, p = _andaime_vento(tmp_path)
+    acopl = _como_solidworks(m)
+    mod, mapa = p.malha("D")
+    for f in mapa["abracadeiras_giro"]["giram"]:
+        e1, e2 = (mod.barras[e - 1] for e in mapa["barras"][f]["elementos"])
+        assert np.isinf(e1.lig_i.kz) and np.isinf(e2.lig_j.kz) and np.isinf(e1.lig_j.ky)
+    for an in ("1a", "2a"):
+        rod = p.rodar("D", an, "interno")
+        d = rod.final.desloc
+        assert np.isfinite(d).all() and np.abs(d[:, :3]).max() < 20.0
+        assert _forca_max_abracadeiras(p, rod, acopl) < 20.0                # kN (·m): nada de 1e6
+    assert max(x["razao"] for x in AB.verificar(p, ["D"])["abracadeiras"]) < 0.5
+
+
+def test_opensees_segunda_ordem_pdelta_nas_barras_liberadas(tmp_path):
+    """Corotational com elasticBeamColumn -release não atualiza o modelo: o laço da 2ª ordem parava no 1º passo (10 %
+    da carga) sem aviso. Barra com liberação usa PDelta na 2ª ordem; as demais seguem Corotational."""
+    _, p = _andaime_vento(tmp_path)
+    mod, _ = p.malha("D")
+    txt = O.tcl(mod, "2a", tmp_path / "x.out", None, (0.1, 10, 1.0))
+    assert "geomTransf PDelta" in txt and "geomTransf Corotational" in txt
+    assert "geomTransf PDelta" not in O.tcl(mod, "1a", tmp_path / "y.out", None, (1.0, 1, 1.0))
+
+
+@pytest.mark.skipif(not O.OPENSEES.exists(), reason="sem OpenSees.exe")
+def test_opensees_segunda_ordem_com_abracadeiras_que_giram(tmp_path):
+    """A 2ª ordem do OpenSees chega à carga toda (10 passos) e bate com o motor interno."""
+    _, p = _andaime_vento(tmp_path)
+    ri = p.rodar("D", "2a", "interno").final.desloc
+    ro = p.rodar("D", "2a", "opensees")
+    assert len(ro.passos) == 10
+    do = ro.final.desloc
+    assert np.abs(do[:, :3]).max() == pytest.approx(np.abs(ri[:, :3]).max(), rel=0.03)

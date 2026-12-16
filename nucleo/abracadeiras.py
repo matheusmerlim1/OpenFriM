@@ -62,14 +62,27 @@ def _tubos(m, t: dict) -> list[tuple]:
     return [(np.asarray(a, float), np.asarray(b, float), p) for a, b, p, _ in T3.tubos(m, t)]   # afastados: no real
 
 
-def _tubo_da_barra(m, f: int, tubos: list) -> int | None:
-    pi, pj = (np.asarray(m.juntas[m.barras[f][k]], float) for k in ("i", "j"))
-    for k, (a, b, _) in enumerate(tubos):
-        L = float(np.linalg.norm(b - a))
-        u = (b - a) / L
-        if all(np.linalg.norm(np.cross(p - a, u)) <= _TOL and -_TOL <= float((p - a) @ u) <= L + _TOL for p in (pi, pj)):
-            return k
-    return None
+def _tubos_das_barras(m, fs: list, tubos: list, bloco: int = 256) -> list:
+    """Tubo (índice em `tubos`) de cada barra de fs — o primeiro cujo eixo contém as duas pontas — ou None. Em blocos
+    de barras × todos os tubos (numpy): a busca barra a barra levava ~2 min num andaime de 17 mil barras (16/dez)."""
+    if not fs or not tubos:
+        return [None] * len(fs)
+    A = np.array([a for a, _, _ in tubos], float)
+    D = np.array([b for _, b, _ in tubos], float) - A
+    L = np.linalg.norm(D, axis=1)
+    U = D / L[:, None]
+    P = np.array([[m.juntas[m.barras[f][q]] for q in ("i", "j")] for f in fs], float)      # (nb, 2, 3)
+    out = []
+    for c in range(0, len(fs), bloco):
+        ok = np.ones((min(bloco, len(fs) - c), len(tubos)), bool)
+        for q in (0, 1):
+            d = P[c:c + bloco, q, None, :] - A[None]                                       # (nb, nt, 3)
+            s = np.einsum("bkx,kx->bk", d, U)
+            perp = np.linalg.norm(np.cross(d, U[None]), axis=2)
+            ok &= (perp <= _TOL) & (s >= -_TOL) & (s <= L[None] + _TOL)
+        tem = ok.any(axis=1)
+        out += [int(k) if t else None for k, t in zip(ok.argmax(axis=1), tem)]
+    return out
 
 
 def _pontas(linhas: list[dict]) -> dict:
@@ -141,10 +154,8 @@ def _tubos_soltos(m, usadas: set) -> list[tuple]:
 
 def _do_conjunto(m, nome: str, tubos: list, barras, cont) -> list[dict]:
     out, por_no = [], {}
-    for f in barras:
-        if not eh_tubo(m, f):
-            continue
-        k = _tubo_da_barra(m, f, tubos)
+    fs = [f for f in barras if eh_tubo(m, f)]
+    for f, k in zip(fs, _tubos_das_barras(m, fs, tubos)):
         if k is None:
             continue
         for q in ("i", "j"):

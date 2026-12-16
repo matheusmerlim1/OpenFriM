@@ -30,11 +30,10 @@ def papeis(m) -> dict:
             tubos = AB._tubos(m, t)
         except ValueError:
             continue
-        for f in t.get("barras", []):
-            if f in m.barras:
-                k = AB._tubo_da_barra(m, f, tubos)
-                if k is not None:
-                    out[f] = tubos[k][2]
+        fs = [f for f in t.get("barras", []) if f in m.barras]
+        for f, k in zip(fs, AB._tubos_das_barras(m, fs, tubos)):
+            if k is not None:
+                out[f] = tubos[k][2]
     for (_, _, papel), g in AB._tubos_soltos(m, usadas):
         for f in g:
             out[f] = papel
