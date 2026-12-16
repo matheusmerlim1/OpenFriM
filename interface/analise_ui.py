@@ -134,6 +134,7 @@ class DialogoAnalise(QDialog):
         for k, nome in motores_instalados().items():
             self.cb_motor.addItem(nome, k)
         self.cb_motor.setCurrentIndex(max(0, self.cb_motor.findData(motor)))
+        _dicas(self.cb_motor, motor=True)                       # o que é cada motor e quando usar
         f.addRow("Análise", self.cb_analise)
         f.addRow("Motor", self.cb_motor)
         v.addLayout(f)

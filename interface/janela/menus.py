@@ -132,6 +132,7 @@ class MenusMixin:
         self.cb_motor = QComboBox()
         for k, nome in motores_instalados().items():
             self.cb_motor.addItem(nome, k)
+        __import__("interface.dicas_analise", fromlist=["x"]).aplicar(self.cb_motor, motor=True)
         tb.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         for nome, cam in CAMERAS.items():                       # ícone: cubo com a face vista e os eixos do plano
             a = self._acao(tb, nome, lambda c=cam: self.camera(c))
