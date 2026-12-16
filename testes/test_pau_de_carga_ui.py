@@ -58,10 +58,15 @@ def test_torre_pelo_retangulo_e_cabo(j, monkeypatch):
     e = _retangulo(m)
     S.nova_linha(e, (0, 0, 0), (5000, 0, 0))                                   # linha solta (não fecha)
     j.ac_torre.trigger()
-    _linhas(j, monkeypatch, 4)
-    assert j.esb.clique_trelica(0, 0) is False                                 # não é contorno fechado
+    logs = []
+    monkeypatch.setattr(j, "log", logs.append)
+    _linhas(j, monkeypatch, 4, 4)
+    j.esb.clique_trelica(0, 0)                                                 # linha solta: espera mais linhas
+    assert "escolha mais" in logs[-1]
+    j.esb.clique_trelica(0, 0)                                                 # de novo: tira
     _linhas(j, monkeypatch, 1)
     j.esb.clique_trelica(0, 0)
+    assert "contorno fechado" in logs[-1]
     for k, v in (("altura", 6000.0), ("painel", 2000.0), ("planta", "extremos"), ("apoio", "rotula")):
         j.esb.pfs.definir(k, v)
     j.esb.aplicar_solda()

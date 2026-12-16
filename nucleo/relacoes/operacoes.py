@@ -90,6 +90,9 @@ def adicionar_relacao(m, tipo: str, refs: list[str], base=None, **extra) -> dict
             raise ValueError("horizontal/vertical precisam de um plano — no esboço 3D use Ao longo de X/Y/Z")
     item = {"tipo": tipo, "refs": list(refs), "base": None if base is None else [np.asarray(x, float) for x in base]}
     item.update(extra)
+    if tipo == "fixa" and refs[0][0] == "L" and "." not in refs[0]:     # linha fixa: as pontas deslizam nela (SW)
+        ln = entidade(e, refs[0])
+        item["linha"] = [np.asarray(ln["a"], float).copy(), np.asarray(ln["b"], float).copy()]
     if tipo == "tangente" and all(r[0] == "A" for r in refs):
         a, b = entidade(e, refs[0]), entidade(e, refs[1])
         dc = np.linalg.norm(np.asarray(a["c"]) - np.asarray(b["c"]))

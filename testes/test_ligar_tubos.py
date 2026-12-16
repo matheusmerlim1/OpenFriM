@@ -63,25 +63,37 @@ def test_tubo_sem_contato_e_cruzamento_no_eixo(tmp_path):
     assert len(meio) == 1 and sum(meio[0] in (b["i"], b["j"]) for b in m.barras.values()) == 4
 
 
-def test_tubos_coligados_paralelos_ganham_abracadeira_pa(tmp_path):
-    """Travessa tripla (3 tubos paralelos encostados): sem ligação entre eles os de fora ficavam soltos (andaime real,
-    15/dez). Agora cada par encostado ganha abraçadeira paralela (PA) nas pontas e onde o vizinho tem nó."""
+def test_tubos_lado_a_lado_viram_uma_linha_com_n_tubos(tmp_path):
+    """Travessa tripla (3 tubos paralelos encostados): pedido de 16/dez — tubos lado a lado são UMA linha para o
+    programa, calculada com a quantidade de tubos (antes: 3 barras ligadas por abraçadeiras paralelas)."""
     m, p = _portico(tmp_path)
-    for k, y in ((1, 98.3), (2, 148.3)):                      # 2º e 3º tubos da tripla, por fora
+    for y in (98.3, 148.3):                                   # 2º e 3º tubos da tripla, por fora
         M.adicionar_barra(m, M.adicionar_no(m, -100, y, 2000), M.adicionar_no(m, 2100, y, 2000), "T48")
-    m.padroes["LIVE"].nos.clear()
-    fora = M.adicionar_no(m, 1000, 148.3, 2000)
     r = LT.ligar(m)
-    assert not r["isolados"] and not r["grupos_soltos"]
-    pa = [x for x in AB.abracadeiras(m) if x["tipo"] == "PA"]
-    assert len(pa) >= 4                                      # 2 pares × (2 pontas + nós dos montantes)
-    assert any(fora in (b["i"], b["j"]) for b in m.barras.values())   # PA no meio (nó do tubo vizinho)
+    assert len(r["feixes"]) == 1 and r["feixes"][0][1] == 3 and not r["isolados"] and not r["grupos_soltos"]
+    trav = [b for b in m.barras.values() if abs(m.juntas[b["i"]][2] - 2000) < 1 and abs(m.juntas[b["j"]][2] - 2000) < 1
+            and not LT.eh_ligacao(m, [f for f, x in m.barras.items() if x is b][0])]
+    assert trav and {b["secao"] for b in trav} == {"TUBO 48.3x3.2 x3-A36"}
+    assert all(abs(m.juntas[b[q]][1] - 48.3) < 1e-6 for b in trav for q in ("i", "j"))   # a linha que ficou
+    assert m.secoes["TUBO 48.3x3.2 x3-A36"]["Area"] == pytest.approx(3 * m.secoes["T48"]["Area"])
+    assert not [x for x in AB.abracadeiras(m) if x["tipo"] == "PA"]
+    res = AB.verificar(p, ["L"])
+    ra = [x for x in res["abracadeiras"] if x["tipo"] == "RA"]
+    assert len(ra) == 2 and all(x["tubos"] == 3 for x in ra)
+    for x in ra:                                             # cada tubo do feixe com a sua abraçadeira: ÷ 3
+        assert x["Ed"]["Fs1"] == pytest.approx(1.5 * P / 2e3 / 3, rel=1e-3)
+
+
+def test_tubo_paralelo_so_num_trecho_ganha_abracadeira_pa(tmp_path):
+    """Tubo encostado só num pedaço (não corre junto): continua separado, ligado por abraçadeira paralela (PA)."""
+    m, p = _portico(tmp_path)
+    fora = M.adicionar_no(m, 1000, 98.3, 2000)
+    M.adicionar_barra(m, M.adicionar_no(m, 700, 98.3, 2000), fora, "T48")
+    M.adicionar_barra(m, fora, M.adicionar_no(m, 1300, 98.3, 2000), "T48")
     M.carga_nodal(m, "LIVE", fora, (0, 0, -P, 0, 0, 0))
-    mod, _ = p.malha("L")
-    from nucleo.solver import resolver_1a_ordem
-    res = resolver_1a_ordem(mod)
-    assert res.reacoes.sum(0)[1] == pytest.approx(P, rel=1e-6)          # Y interno = vertical
-    assert np.abs(res.desloc[:, :3]).max() < 200                       # sem a PA: mecanismo (deslocamento enorme)
+    r = LT.ligar(m)
+    assert not r["feixes"] and not r["grupos_soltos"]
+    assert len([x for x in AB.abracadeiras(m) if x["tipo"] == "PA"]) >= 2
     v = AB.verificar(p, ["L"])
     assert all(np.isfinite(x["razao"]) for x in v["abracadeiras"])
 
@@ -91,8 +103,9 @@ def test_grupo_solto_e_avisado():
     m.secoes["T48"] = M.secao_parametrica("T48", "Pipe", "A36", 48.3, tw=3.2)
     M.adicionar_barra(m, M.adicionar_no(m, 0, 0, 0), M.adicionar_no(m, 0, 0, 3000), "T48")
     M.adicionar_barra(m, M.adicionar_no(m, 0, 48.3, 1000), M.adicionar_no(m, 2000, 48.3, 1000), "T48")
-    for y in (0, 9):                                         # par de tubos que só encosta um no outro
-        M.adicionar_barra(m, M.adicionar_no(m, 5000, y, 5000), M.adicionar_no(m, 6000, y, 5000), "T48")
+    M.adicionar_barra(m, M.adicionar_no(m, 0, 0, 3000), M.adicionar_no(m, 0, 0, 4000), "T48")   # parte principal maior
+    for x, y in ((5000, 0), (5960, 9)):                      # par que só encosta um no outro (num trecho: não é feixe)
+        M.adicionar_barra(m, M.adicionar_no(m, x, y, 5000), M.adicionar_no(m, x + 1000, y, 5000), "T48")
     r = LT.ligar(m)
     assert not r["isolados"] and len(r["grupos_soltos"]) == 1
     assert all(m.juntas[m.barras[f]["i"]][2] == 5000 for f in r["grupos_soltos"][0])

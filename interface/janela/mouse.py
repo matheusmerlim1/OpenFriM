@@ -106,6 +106,11 @@ class MouseMixin:
                 obj.GetCommand(self._tag_clique).SetAbortFlag(1)
             self.esb.canto_clicado(self.entidade_na_tela(*obj.GetEventPosition(), "nos"))
             return
+        if self.proj and getattr(self, "abrac_modo", None) == "ponto" and \
+                self.clique_abracadeira(*obj.GetEventPosition()):      # abraçadeiras: o clique escolhe a conexão
+            if self._tag_clique is not None and hasattr(obj, "GetCommand"):
+                obj.GetCommand(self._tag_clique).SetAbortFlag(1)
+            return
         if self.pm_ativo and self.proj:
             x, y = obj.GetEventPosition()
             self.pm.alternar(self.entidade_pm(x, y))

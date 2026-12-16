@@ -138,3 +138,50 @@ def test_tubo_partido_fora_do_eixo_nao_vira_abracadeira():
     M.adicionar_barra(m, a, n, "T48")
     M.adicionar_barra(m, n, b, "T48")
     assert not [x for x in AB.abracadeiras(m) if x["no"] == n]
+
+
+def test_mostrar_abracadeiras_todas_maior_e_ponto_clicado(j, tmp_path):
+    """Pedido de 16/dez: botão Analisar abraçadeiras com a escolha de mostrar todas com o fator, só a de maior fator,
+    ou clicar numa conexão e ver o fator dela."""
+    p, _ = _contrav(tmp_path)
+    p.salvar(tmp_path / "c.$2k")
+    j.abrir(str(tmp_path / "c.$2k"))
+    j._em_segundo_plano = lambda func, fim, *a, **k: fim(func(*a, **k))
+    bt = j.cm.paginas["6 Resultados"].botoes["Analisar abraçadeiras"]
+    assert bt.menu() is not None and len(bt.menu().actions()) == 4
+
+    def escolher(d):
+        d.marcar(["W"])
+        assert d.cb_mostrar.findData("nenhum") < 0                        # ocultar só na seta, não no diálogo
+        d.cb_mostrar.setCurrentIndex(d.cb_mostrar.findData("maior"))
+        return True
+    assert j.mostrar_abracadeiras("maior", escolher)["mostrar"] == "maior"   # sem resultado: verifica antes
+    j.cb_combo.setCurrentText("W")
+    j.desenhar()
+    pior, _ = AB.mais_carregada(j.abrac_res)
+    bolinhas = [k for k in j.vista.actors if k.startswith("abrac_#")]
+    assert sum(j.vista.actors[k].GetMapper().GetInput().GetNumberOfPoints() for k in bolinhas) == 1   # só a maior
+    assert "abrac_rot-labels" not in j.vista.actors and "abrac_maior" in j.vista.actors
+
+    j.mostrar_abracadeiras("todas")
+    n_nos = len({x["no"] for x in j.abrac_res["abracadeiras"]})
+    assert "abrac_rot-labels" in j.vista.actors
+    assert sum(j.vista.actors[k].GetMapper().GetInput().GetNumberOfPoints()
+               for k in j.vista.actors if k.startswith("abrac_#")) == n_nos
+
+    j.mostrar_abracadeiras("ponto")
+    assert "abrac_rot-labels" not in j.vista.actors and "abrac_maior" not in j.vista.actors
+    outro = next(x["no"] for x in j.abrac_res["abracadeiras"] if x["no"] != pior["no"])
+    ren = j.vista.renderer
+    ren.SetWorldPoint(*j.proj.sap.juntas[outro], 1.0)
+    ren.WorldToDisplay()
+    x, y = ren.GetDisplayPoint()[:2]
+    assert j.clique_abracadeira(x + 3, y - 2) and j.abrac_sel == outro
+    assert "abrac_maior" in j.vista.actors
+    txt = j.rotulo_abracadeira(outro)
+    fator = max(a["razao"] for a in j.abrac_res["abracadeiras"] if a["no"] == outro)
+    assert txt.startswith(f"nó {j.proj.sap.nome_junta(outro)}: fator {fator:.2f}") and "Fs1" in txt
+    assert not j.clique_abracadeira(-500, -500)                             # longe de tudo: não escolhe
+
+    j.mostrar_abracadeiras("nenhum")
+    assert not any(k.startswith("abrac_") for k in j.vista.actors)

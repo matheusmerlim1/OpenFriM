@@ -176,7 +176,8 @@ def dados(proj, aisc: dict, abrac: dict | None = None, analise: str = "1a") -> d
     q = quadro(piores, abrac)
     combos = sorted({c for c, a in proj.rodadas if a == analise})
     secs = sorted({m.barras[f]["secao"] for f in barras})
-    return {"dim": dimensoes(m, barras), "secoes": [_secao(m, s) for s in secs], "n_tubos": len(barras),
+    mont = [f for f in barras if pap.get(f) in ("montante", "banzo")]     # dimensões pelos montantes (afastados: +1 Ø)
+    return {"dim": dimensoes(m, mont or barras), "secoes": [_secao(m, s) for s in secs], "n_tubos": len(barras),
             "peso": peso_tubos(m, barras), "cargas": cargas(m), "combos": combos,
             "combinacoes": {c: m.combos[c] for c in combos if c in m.combos}, "piores": piores,
             "abracadeiras": piores_abracadeiras(abrac), "abrac": abrac, "reacao": maior_reacao(proj, combos, analise),

@@ -112,12 +112,76 @@ def _no_no_tubo(m, barras: list, a, u, s: float, tol: float) -> int:
     return adicionar_no(m, *p, tol=tol)
 
 
+def _trocar_no(m, velho: int, novo: int):
+    """O que estava no nó velho passa para o novo: pontas de barra, apoio, cargas e recalques nodais."""
+    for b in m.barras.values():
+        for q in ("i", "j"):
+            if b[q] == velho:
+                b[q] = novo
+    if velho in m.restricoes and novo not in m.restricoes:
+        m.restricoes[novo] = m.restricoes[velho]
+    for p in m.padroes.values():
+        p.nos = [(novo if k == velho else k, F) for k, F in p.nos]
+        p.recalques = [(novo if k == velho else k, U) for k, U in p.recalques]
+
+
+def feixes(m, tubos: list, dist_max: float, tol: float = 1.0, cobre: float = 0.8) -> list[tuple]:
+    """Tubos paralelos encostados (eixos a até dist_max) que correm juntos em quase todo o comprimento (trecho comum
+    ≥ cobre × o maior) viram UMA linha com a seção de N tubos (pedido de 16/dez: o programa aumenta ou diminui a
+    quantidade de tubos; lado a lado = uma linha só, calculada com a quantidade). Fica o tubo mais comprido; os nós dos
+    outros vão para ele (apoios e cargas nodais acompanham). Muda `tubos` no lugar; devolve [(barras, n)]."""
+    from nucleo import andaime as A
+    from nucleo.modelador import remover_barra, remover_no
+    pai = list(range(len(tubos)))
+
+    def raiz(k):
+        while pai[k] != k:
+            pai[k] = pai[pai[k]]
+            k = pai[k]
+        return k
+    comp = [float(np.linalg.norm(np.asarray(b, float) - np.asarray(a, float))) for a, b, *_ in tubos]
+    for k1, k2, s0, s1 in paralelos(tubos, dist_max, tol):
+        if s1 - s0 >= cobre * max(comp[k1], comp[k2]):
+            pai[raiz(k1)] = raiz(k2)
+    grupos: dict = {}
+    for k in range(len(tubos)):
+        grupos.setdefault(raiz(k), []).append(k)
+    out, fora = [], set()
+    for g in (g for g in grupos.values() if len(g) > 1):
+        fica = max(g, key=lambda k: comp[k])
+        a, b, _, barras = tubos[fica]
+        a, b = np.asarray(a, float), np.asarray(b, float)
+        u = (b - a) / comp[fica]
+        n = sum(int(m.secoes[m.barras[tubos[k][3][0]]["secao"]].get("Tubos", 1) or 1) for k in g)
+        s0 = m.secoes[m.barras[barras[0]]["secao"]]
+        sec = A.secao_tubo(m, float(s0.get("t3", 48.3)), float(s0.get("tw", 3.2)), n, s0.get("Material"))
+        for k in g:
+            if k == fica:
+                continue
+            nos = {m.barras[f][q] for f in tubos[k][3] for q in ("i", "j")}
+            for f in tubos[k][3]:
+                remover_barra(m, f)
+            for j in nos:
+                if j not in m.juntas:
+                    continue
+                s = min(max(float((np.asarray(m.juntas[j], float) - a) @ u), 0.0), comp[fica])
+                _trocar_no(m, j, _no_no_tubo(m, barras, a, u, s, tol))
+                remover_no(m, j)
+            fora.add(k)
+        for f in barras:
+            m.barras[f]["secao"] = sec
+        out.append((list(barras), n))
+    tubos[:] = [t for k, t in enumerate(tubos) if k not in fora]
+    return out
+
+
 def ligar(m, dist_max: float | None = None, sobra: float = 200.0, tol: float = 1.0) -> dict:
     """Liga os tubos soltos do modelo. dist_max (mm): padrão 1,25 × o maior Ø dos tubos (encostados ficam a
     (D1 + D2)/2; o tubo de fora, encostado no do meio, fica a ~2·D e liga pelo do meio). Devolve {"abracadeiras",
     "barras_novas", "coincidentes", "isolados" (tubos que não tocam em nenhum outro), "grupos_soltos" (partes que
-    não se ligam ao resto)}. Tubos paralelos encostados
-    (travessa dupla/tripla) ganham abraçadeira nas pontas do trecho comum e onde um deles já tem nó."""
+    não se ligam ao resto)}, "feixes"}. Tubos paralelos encostados que correm juntos viram uma linha com N tubos
+    (feixes); os que só se sobrepõem num trecho ganham abraçadeira paralela nas pontas do trecho comum e onde um deles
+    já tem nó."""
     from nucleo import abracadeiras as AB
     from nucleo.esboco import esboco_do_modelo
     from nucleo import trelica3d as T3
@@ -130,6 +194,7 @@ def ligar(m, dist_max: float | None = None, sobra: float = 200.0, tol: float = 1
     if dist_max is None:
         dist_max = 1.25 * max((float(m.secoes[m.barras[g[0]]["secao"]].get("t3", 48.3)) for *_, g in tubos),
                               default=48.3)
+    juntos = feixes(m, tubos, dist_max, tol)                   # lado a lado: uma linha com N tubos
     novas, coinc = [], 0
     ps = pares(tubos, dist_max, sobra)
     ligados = {k for p in ps for k in (p[0], p[2])}
@@ -170,6 +235,7 @@ def ligar(m, dist_max: float | None = None, sobra: float = 200.0, tol: float = 1
     isol = [tubos[k][3] for k in range(len(tubos)) if k not in ligados]
     sem = {f for g in isol for f in g}
     return {"abracadeiras": len(novas) + coinc, "barras_novas": novas, "coincidentes": coinc, "dist_max": dist_max,
+            "feixes": juntos,
             "isolados": isol, "grupos_soltos": [g for g in grupos_soltos(m) if not set(g) <= sem]}
 
 

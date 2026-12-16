@@ -44,8 +44,8 @@ CONF_TRELICA = {
                  ("pontas", "Pontas", "opcao", "ambas", TG.PONTAS),
                  ("rotuladas", "Ligações", "opcao", True, _SIM_NAO)]
                 + _perfis((("banzo", "Banzos"), ("montante", "Montantes"), ("diagonal", "Diagonais")))),
-    "torre": ("Torre (planta)", "Clique numa linha do contorno fechado em planta (ex.: o retângulo): cada canto vira "
-              "um pilar e a torre sobe com a altura dada. Contorno que já é torre abre para editar.",
+    "torre": ("Torre (planta)", "Clique numa linha do contorno fechado em planta (ex.: o retângulo) — ou escolha as "
+              "linhas uma a uma (2 lados ou as 4, sem precisar se tocarem): cada canto vira um pilar e a torre sobe com a altura dada. Contorno que já é torre abre para editar.",
               [("altura", "Altura", "num", T3.PADRAO["altura"], _MM),
                ("painel", "Altura de cada nível", "num", T3.PADRAO["painel"], _MM),
                ("padrao", "Diagonais nas faces", "opcao", "x", TG.PADROES),
@@ -55,7 +55,8 @@ CONF_TRELICA = {
                ("rotuladas", "Ligações", "opcao", True, _SIM_NAO)]
               + _perfis((("banzo", "Pilares"), ("montante", "Horizontais"), ("diagonal", "Diagonais"),
                          ("planta", "Planta")))),
-    "andaime": ("Andaime", "Clique numa linha do retângulo em planta: vira andaime com montantes em cada vão, "
+    "andaime": ("Andaime", "Clique numa linha do retângulo em planta — ou escolha as linhas do esboço uma a uma "
+                "(2 lados opostos, 2 a partir de um canto ou as 4; não precisam se tocar): vira andaime com montantes em cada vão, "
                 "longarinas, travessas e diagonais por nível. Depois: Ajustar/Remover/Incluir tubo. Andaime que já "
                 "existe (ou qualquer tubo dele) abre para editar.",
                 [("altura", "Altura", "num", T3.PADRAO["altura"], _MM),
@@ -74,7 +75,9 @@ CONF_TRELICA = {
                  ("base", "Pé", "opcao", True, {True: "Longarinas e travessas no pé", False: "Pé livre"}),
                  ("apoio", "Apoio dos montantes", "opcao", "rotula", T3.APOIOS_BASE),
                  ("rotuladas", "Ligações", "opcao", True, {True: "Braçadeiras rotuladas (montante contínuo)",
-                                                          False: "Tudo rígido"})]),
+                                                          False: "Tudo rígido"}),
+                 ("afastados", "Tubos", "opcao", True, {True: "Afastados, ligados por abraçadeira (como na obra)",
+                                                       False: "No mesmo nó (eixos se cruzam)"})]),
     "contrav": ("Contraventamento", "Clique em DUAS linhas do esboço (ex.: dois pilares): horizontais e diagonais "
                 "entre elas, divididas no mesmo nº de painéis. Contraventamento que já existe (ou um tubo dele) abre "
                 "para editar.",
@@ -148,12 +151,11 @@ class AcoesTrelicaMixin:
                          None) if tipo else None
             if feita is not None:                                  # editar a que já existe
                 return self._editar_feature(feita)
-            if modo in ("torre", "andaime"):
-                if TG.contorno_fechado(ls, k) is None:
-                    j.log(f"{CONF_TRELICA[modo][0]}: a linha clicada não faz parte de um contorno FECHADO (desenhe o "
-                          "retângulo da planta).")
-                    return False
-                self._fs = fs = {"linhas": [lid]}
+            if modo in ("torre", "andaime"):                       # contorno fechado: 1 clique; senão linha a linha
+                ids = [] if fs.get("editar") else list(fs.get("linhas", []))
+                ids.remove(lid) if lid in ids else ids.append(lid)
+                self._fs = fs = {"linhas": ids[-4:]}
+                j.log(f"{CONF_TRELICA[modo][0]}: " + self._base_escolhida(fs["linhas"]))
             else:
                 fs.pop("editar", None)
                 ids = fs.setdefault("linhas", [])
@@ -166,6 +168,20 @@ class AcoesTrelicaMixin:
                               f"{n_l} linha(s)" + (f", {n_b} barra(s)" if n_b else "")) or "—")
         j.desenhar()
         return True
+
+    def _base_escolhida(self, ids: list) -> str:
+        """Situação das linhas escolhidas para a base do andaime/torre (16/dez: sem desenhar o retângulo — as linhas
+        do esboço escolhidas uma a uma, mesmo sem se tocarem)."""
+        por_id = {ln["id"]: k for k, ln in enumerate(self.linhas)}
+        ks = [por_id[i] for i in ids if i in por_id]
+        if len(ks) == 1 and TG.contorno_fechado(self.linhas, ks[0]) is not None:
+            return "contorno fechado escolhido — ✓ cria."
+        try:
+            TG.retangulo_de_linhas([self.linhas[k] for k in ks])
+            return f"retângulo pelas {len(ks)} linhas escolhidas — ✓ cria."
+        except ValueError:
+            return (f"{len(ks)} linha(s) — escolha mais: 2 lados opostos, 2 lados a partir de um canto ou as 4 linhas "
+                    "(não precisam se tocar).")
 
     def _editar_feature(self, t: dict) -> bool:
         """Abre a feature no PropertyManager (troca de ferramenta se ela for de outro tipo)."""

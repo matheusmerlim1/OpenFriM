@@ -101,7 +101,8 @@ class CliquesMixin:
             res = R.arrastar(self.m, self.arrasto["atual"], novo)   # respeita relações e cotas
         except ValueError:
             return                                                   # preso por relação/cota: não anda
-        self.arrasto["atual"] = novo
+        self.arrasto["atual"] = novo = np.asarray(res.get("pos", novo), float)   # linha fixa: projetado nela
+        r = (self.plano.para_2d(novo), *r[1:])
         if res.get("no") is not None:
             self.arrasto["no"] = res["no"]
         self.cursor = r

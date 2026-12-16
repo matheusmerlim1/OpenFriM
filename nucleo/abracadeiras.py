@@ -40,7 +40,7 @@ def resistencias(tipo: str, classe: str, gama_m: float = GAMA_M) -> dict:
 
 def _tubos(m, t: dict) -> list[tuple]:
     """[(a, b, papel)] — tubos inteiros da feature (como desenhados, antes de partir nos cruzamentos)."""
-    return [(np.asarray(a, float), np.asarray(b, float), p) for a, b, p in T3.segmentos(m, t)]
+    return [(np.asarray(a, float), np.asarray(b, float), p) for a, b, p, _ in T3.tubos(m, t)]   # afastados: no real
 
 
 def _tubo_da_barra(m, f: int, tubos: list) -> int | None:
@@ -161,7 +161,11 @@ def abracadeiras(m) -> list[dict]:
     for t in T3.lista(esboco_do_modelo(m)):
         usadas |= set(t.get("barras", []))
         if t["tipo"] in FEATURES:
-            out += _do_conjunto(m, t["nome"], _tubos(m, t), t.get("barras", []), T3.CONTINUOS[t["tipo"]])
+            tub = _tubos(m, t)
+            out += _do_conjunto(m, t["nome"], tub, t.get("barras", []), T3.CONTINUOS[t["tipo"]])
+            if T3.afastado(t):                  # tubos afastados: a barra de abraçadeira entre os eixos (16/dez)
+                from nucleo.andaime_exc import barras_por_tubo
+                out += _das_ligacoes(m, list(zip(tub, barras_por_tubo(m, tub, t.get("barras", [])))), t["nome"])
     soltos = _tubos_soltos(m, usadas)
     if soltos:
         out += _do_conjunto(m, "tubos", [t for t, _ in soltos], [f for _, g in soltos for f in g], ("montante",))
@@ -169,7 +173,7 @@ def abracadeiras(m) -> list[dict]:
     return out
 
 
-def _das_ligacoes(m, soltos: list) -> list[dict]:
+def _das_ligacoes(m, soltos: list, nome: str = "tubos") -> list[dict]:
     """Abraçadeiras modeladas como barra curta entre os eixos (nucleo.ligar_tubos): a força da barra na ponta i (no
     tubo 1) é a força da abraçadeira."""
     from nucleo.ligar_tubos import eh_ligacao
@@ -184,9 +188,9 @@ def _das_ligacoes(m, soltos: list) -> list[dict]:
         if not eh_ligacao(m, f) or b["i"] not in do_no or b["j"] not in do_no:
             continue
         u1, _, f1 = do_no[b["i"]]
-        u2, p2, _ = do_no[b["j"]]
+        u2, p2, f2 = do_no[b["j"]]
         tipo = "PA" if abs(float(u1 @ u2)) > 0.999 else "SW" if p2 == "diagonal" else "RA"    # PA: tubos coligados
-        out.append({"no": b["i"], "tipo": tipo, "feature": "tubos", "tubo1": [f1],
+        out.append({"no": b["i"], "tipo": tipo, "feature": nome, "tubo1": [f1], "ligacao": f, "n_tubos": max(_n_tubos(m, f1), _n_tubos(m, f2)),
                     "tubo2": [(f, "i")], "u1": u1, "u2": u2, "papel2": p2})
     return out
 
@@ -195,7 +199,13 @@ def esforcos(m, ab: dict, pontas: dict) -> dict:
     """Esforços característicos na abraçadeira (kN, kN·m) para uma combinação: soma das pontas do tubo 2 no nó."""
     F, M = np.zeros(3), np.zeros(3)
     ntub = 1
-    for f, q in ab["tubo2"]:
+    lig = ab.get("ligacao")
+    if lig is not None and lig in pontas:      # barra de abraçadeira entre os eixos: momento no EIXO DO TUBO 2 — o
+        F, _ = no_da_barra(m, lig, "i", pontas[lig][0])       # braço da força (F·e) já está no ensaio de
+        _, Mj = no_da_barra(m, lig, "j", pontas[lig][1])      # escorregamento (EN 74: força no eixo do tubo 2, tubo 1
+        M = -Mj                                               # preso ao lado), não é momento a mais
+        ntub = int(ab.get("n_tubos", 1))
+    for f, q in ([] if lig is not None else ab["tubo2"]):
         if f not in pontas:
             continue
         Fi, Mi = no_da_barra(m, f, q, pontas[f][0 if q == "i" else 1])

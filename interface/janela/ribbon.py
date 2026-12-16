@@ -178,8 +178,13 @@ class RibbonMixin:
                           "PNG para a memória de cálculo")
         p.grande(self.ac_fig_u)
         p.coluna([c("fadiga", "Fadiga…", self.fadiga, "Fadiga pela AISC 360 Apêndice 3: espectro de combinações e ciclos"),
-                  c("icamento", "Içamento…", self.icamento, "Modelo pendurado no gancho (API RP 2A / DNV-ST-N001) e verificação"),
-                  c("abracadeira", "Abraçadeiras…", self.abracadeiras, "Abraçadeiras do andaime pela EN 12811-1 (Tabela C.1)")])
+                  c("icamento", "Içamento…", self.icamento, "Modelo pendurado no gancho (API RP 2A / DNV-ST-N001) e verificação")])
+        from interface.janela.abracadeiras import MODOS_ABRAC
+        p.grande(c("abracadeira", "Analisar abraçadeiras", self.abracadeiras,
+                   "Abraçadeiras do andaime pela EN 12811-1 (Tabela C.1): fator de 0 a 1 em cada conexão (seta: todas, "
+                   "só a maior ou clicar num ponto)"),
+                 [c("abracadeira", t, lambda k=k: self.mostrar_abracadeiras(k), f"Abraçadeiras: {t.lower()}")
+                  for k, t in MODOS_ABRAC.items()])
         p.separador()
         p.coluna([c("filtro", "Filtro do resultado…", self.abrir_filtro,
                     "Colorir só acima/abaixo de um valor ou numa região (o resto fica cinza), como no SOLIDWORKS"),

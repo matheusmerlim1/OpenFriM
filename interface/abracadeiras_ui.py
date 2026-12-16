@@ -19,7 +19,7 @@ def _coef(v: float) -> QDoubleSpinBox:
 
 
 class DialogoAbracadeiras(QDialog):
-    def __init__(self, pai, combos: list[str], n_abracadeiras: int):
+    def __init__(self, pai, combos: list[str], n_abracadeiras: int, modo: str = "todas"):
         super().__init__(pai)
         self.setWindowTitle("Abraçadeiras — " + AB.NORMA)
         self.resize(460, 480)
@@ -49,6 +49,14 @@ class DialogoAbracadeiras(QDialog):
                               "marcadas já estiverem majoradas)")
         self.sp_gm = _coef(AB.GAMA_M)
         self.sp_gm.setToolTip("10.3.2.2: 1,1 para componentes de aço ou alumínio")
+        from interface.janela.abracadeiras import MODOS_ABRAC
+        self.cb_mostrar = QComboBox()
+        for k, t in MODOS_ABRAC.items():
+            if k != "nenhum":
+                self.cb_mostrar.addItem(t, k)
+        self.cb_mostrar.setCurrentIndex(max(0, self.cb_mostrar.findData(modo)))
+        self.cb_mostrar.setToolTip("O que aparece na vista depois de verificar (dá para trocar na seta do botão)")
+        f.addRow("Mostrar", self.cb_mostrar)
         f.addRow("Classe da abraçadeira", self.cb_classe)
         f.addRow("γF (ações)", self.sp_gf)
         f.addRow("γM (resistência)", self.sp_gm)
@@ -70,4 +78,4 @@ class DialogoAbracadeiras(QDialog):
 
     def parametros(self) -> dict:
         return {"combos": self.combos(), "classe": self.cb_classe.currentData(), "gama_f": self.sp_gf.value(),
-                "gama_m": self.sp_gm.value()}
+                "gama_m": self.sp_gm.value(), "mostrar": self.cb_mostrar.currentData()}

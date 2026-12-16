@@ -1,5 +1,5 @@
-"""Abraçadeiras do andaime pela EN 12811-1:2003 (parte de Janela): diálogo, verificação em segundo plano, bolinhas
-coloridas pela razão em cada cruzamento e tabela."""
+"""Abraçadeiras do andaime pela EN 12811-1:2003 (parte de Janela): diálogo, verificação em segundo plano e, na vista,
+o fator (razão Ed/Rd, de 0 a 1) em cada conexão — todas, só a de maior fator, ou a do ponto clicado — e tabela."""
 from __future__ import annotations
 
 import numpy as np
@@ -7,9 +7,12 @@ from PySide6.QtWidgets import QDialog, QMessageBox
 
 from nucleo import abracadeiras as AB
 
+MODOS_ABRAC = {"todas": "Todas as abraçadeiras com o fator", "maior": "Só a de maior fator",
+               "ponto": "Escolher um ponto (clique na conexão)", "nenhum": "Ocultar as abraçadeiras"}
+
 
 class AbracadeirasMixin:
-    """Botão Abraçadeiras… da aba Resultados."""
+    """Botão Analisar abraçadeiras da aba Resultados (seta: o que mostrar)."""
 
     def abracadeiras(self, escolher=None):
         """escolher(diálogo) → bool: testes (sem exec)."""
@@ -21,7 +24,8 @@ class AbracadeirasMixin:
             QMessageBox.information(self, "Abraçadeiras", "O modelo não tem Andaime nem Contraventamento com tubos "
                                                           "cruzados (abraçadeiras).")
             return None
-        d = DialogoAbracadeiras(self, list(self.proj.combos), len(lst))
+        modo = getattr(self, "abrac_modo", "todas")
+        d = DialogoAbracadeiras(self, list(self.proj.combos), len(lst), "todas" if modo == "nenhum" else modo)
         ok = escolher(d) if escolher is not None else d.exec() == QDialog.Accepted
         if not ok:
             return None
@@ -29,6 +33,7 @@ class AbracadeirasMixin:
         if not prm["combos"]:
             self.log("Abraçadeiras: marque ao menos uma combinação.")
             return None
+        self.abrac_modo, self.abrac_sel = prm["mostrar"], None
         self.log(f"Abraçadeiras ({AB.NORMA}, classe {prm['classe']}): {len(lst)} abraçadeira(s) em "
                  f"{len(prm['combos'])} combinação(ões)…")
         self._em_segundo_plano(AB.verificar, self._abracadeiras_ok, self.proj, prm["combos"], prm["classe"],
@@ -45,13 +50,60 @@ class AbracadeirasMixin:
         avisos = {x["aviso"] for x in res["abracadeiras"] if x["aviso"]}
         for a in sorted(avisos):
             self.log("Abraçadeiras: " + a)
+        self._dica_modo()
         self.desenhar()
         self._mostrar_tabelas_extra([AB.tabela(res, self.proj.sap.nome_junta)])
 
+    def mostrar_abracadeiras(self, modo: str, escolher=None):
+        """Seta do botão: todas / só a maior / escolher um ponto / ocultar. Sem verificação ainda: verifica antes."""
+        self.abrac_modo, self.abrac_sel = modo, None
+        if modo != "nenhum" and not getattr(self, "abrac_res", None):
+            return self.abracadeiras(escolher)
+        self._dica_modo()
+        self.desenhar()
+        return modo
+
+    def _dica_modo(self):
+        if getattr(self, "abrac_modo", "todas") == "ponto":
+            self.log("Abraçadeiras: clique numa conexão (bolinha) para ver o fator e as forças dela.")
+
+    def _da_conexao(self, n) -> list[dict]:
+        return [x for x in self.abrac_res["abracadeiras"] if x["no"] == n]
+
+    def clique_abracadeira(self, x, y, tol_px: float = 15.0) -> bool:
+        """Modo "escolher um ponto": a conexão mais perto do clique (em pixels) fica marcada com o fator e as forças."""
+        res = getattr(self, "abrac_res", None)
+        if getattr(self, "abrac_modo", None) != "ponto" or not res:
+            return False
+        m, ren = self.proj.sap, self.vista.renderer
+        melhor, dmin = None, tol_px
+        for n in {a["no"] for a in res["abracadeiras"] if a["no"] in m.juntas}:
+            ren.SetWorldPoint(*m.juntas[n], 1.0)
+            ren.WorldToDisplay()
+            d = float(np.linalg.norm(np.array(ren.GetDisplayPoint()[:2]) - (x, y)))
+            if d < dmin:
+                melhor, dmin = n, d
+        if melhor is None:
+            return False
+        return self.escolher_abracadeira(melhor)
+
+    def escolher_abracadeira(self, n) -> bool:
+        lst = self._da_conexao(n)
+        if not lst:
+            return False
+        self.abrac_sel = n
+        for a in sorted(lst, key=lambda a: -a["razao"]):
+            self.log("Abraçadeira: " + AB.texto_abracadeira(a))
+        self.desenhar()
+        return True
+
     def desenhar_abracadeiras(self, pl):
-        """Bolinha em cada nó com abraçadeira, na cor da faixa da pior razão do nó, com o valor ao lado."""
+        """Bolinha em cada conexão na cor da faixa da pior razão dela; o valor ao lado conforme o modo."""
         import pyvista as pv
         from interface.janela.constantes import faixa_aisc
+        modo = getattr(self, "abrac_modo", "todas")
+        if modo == "nenhum":
+            return
         m = self.proj.sap
         pior: dict = {}
         for x in self.abrac_res["abracadeiras"]:
@@ -59,24 +111,35 @@ class AbracadeirasMixin:
                 pior[x["no"]] = x["razao"]
         if not pior:
             return
-        nos = sorted(pior)
+        maior, _ = AB.mais_carregada(self.abrac_res)
+        nos = [maior["no"]] if modo == "maior" and maior["no"] in pior else sorted(pior)
         pts = np.array([m.juntas[n] for n in nos], float)
         cores = [faixa_aisc(pior[n]) for n in nos]
         for c in dict.fromkeys(cores):
             sel = [k for k, cc in enumerate(cores) if cc == c]
             pl.add_mesh(pv.PolyData(pts[sel]), color=c, point_size=16, render_points_as_spheres=True,
                         pickable=False, name=f"abrac_{c}")
-        pl.add_point_labels(pts, [f"{pior[n]:.2f}" for n in nos], font_size=11, point_size=1, shape_opacity=0.6,
-                            always_visible=True, name="abrac_rot")
-        x, _ = AB.mais_carregada(self.abrac_res)              # a mais carregada: anel vermelho + etiqueta
-        if x["no"] in m.juntas:
-            c = np.asarray(m.juntas[x["no"]], float)
-            r = max(80.0, 0.02 * float(np.ptp(np.asarray(list(m.juntas.values()), float), axis=0).max()))
-            pl.add_mesh(pv.Sphere(radius=r, center=c), color="#d50000", style="wireframe", line_width=2,
-                        pickable=False, name="abrac_maior")
-            ed = x["Ed"]
-            pl.add_point_labels([c + np.array([0, 0, 1.6 * r])],
-                                [f"MAIS CARREGADA — nó {x['no']}, {AB.TIPOS[x['tipo']]}: razão {x['razao']:.2f}\n"
-                                 f"Fs1 {ed['Fs1']:.1f} · Fs2 {ed['Fs2']:.1f} · Fp {ed['Fp']:.1f} kN ({x['combo']})"],
-                                font_size=13, text_color="#b71c1c", point_size=1, shape_color="white",
-                                shape_opacity=0.85, always_visible=True, name="abrac_maior_rot")
+        if modo == "todas":
+            pl.add_point_labels(pts, [f"{pior[n]:.2f}" for n in nos], font_size=11, point_size=1, shape_opacity=0.6,
+                                always_visible=True, name="abrac_rot")
+        alvo = maior["no"] if modo in ("todas", "maior") else getattr(self, "abrac_sel", None)
+        if alvo not in m.juntas or alvo not in pior:
+            return
+        c = np.asarray(m.juntas[alvo], float)
+        r = max(80.0, 0.02 * float(np.ptp(np.asarray(list(m.juntas.values()), float), axis=0).max()))
+        cor = "#d50000" if modo != "ponto" else "#1565c0"
+        pl.add_mesh(pv.Sphere(radius=r, center=c), color=cor, style="wireframe", line_width=2, pickable=False,
+                    name="abrac_maior")
+        pl.add_point_labels([c + np.array([0, 0, 1.6 * r])], [self.rotulo_abracadeira(alvo, modo != "ponto")],
+                            font_size=13, text_color="#b71c1c" if modo != "ponto" else "#0d47a1", point_size=1,
+                            shape_color="white", shape_opacity=0.85, always_visible=True, name="abrac_maior_rot")
+
+    def rotulo_abracadeira(self, n, maior: bool = False) -> str:
+        """Texto da conexão n: fator de cada abraçadeira dela (a pior primeiro) com as forças de cálculo."""
+        lst = sorted(self._da_conexao(n), key=lambda a: -a["razao"])
+        linhas = [("MAIOR FATOR — " if maior else "") + f"nó {self.proj.sap.nome_junta(n)}: fator {lst[0]['razao']:.2f}"]
+        for a in lst:
+            ed = a["Ed"]
+            linhas.append(f"{AB.TIPOS[a['tipo']]} ({a['papel2']}): {a['razao']:.2f} — Fs1 {ed['Fs1']:.1f} · "
+                          f"Fs2 {ed['Fs2']:.1f} · Fp {ed['Fp']:.1f} kN ({a['combo']}, governa {a['governa']})")
+        return "\n".join(linhas)

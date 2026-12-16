@@ -40,6 +40,11 @@ def _residuos_relacao(S: Sistema, r) -> list:
         outros = [i for i in range(3) if i != k]
         g = G(refs[0]) if len(refs) == 1 else G(refs[0]) + G(refs[1])
         out.append((g[:2], lambda P, o=outros: (P[1] - P[0])[o]))
+    elif t == "fixa" and r.get("linha") is not None:      # linha fixa: cada ponta fica na reta original
+        p0, p1 = (np.asarray(x, float) for x in r["linha"])
+        d = _u(p1 - p0)
+        for g in G(refs[0]):
+            out.append(([g], lambda P, p0=p0, d=d: np.cross(P[0] - p0, d)))
     elif t == "coincidente":
         p, q = refs
         if not eh_ponto(p):

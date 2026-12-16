@@ -181,3 +181,39 @@ def test_cota_horizontal_partindo_de_distancia_zero():
     q = G.ponto(m, PL, (0, 1500))
     R.adicionar_cota(m, "distancia_ponto_linha", [f"P{q['id']}", f"L{ln['id']}"], 400)
     assert abs(_x(PL.para_2d(q["p"]) - PL.para_2d(ln["a"]), _dir(ln))) == pytest.approx(400)
+
+
+def test_linha_fixa_so_deixa_a_ponta_deslizar_nela():
+    """Relação Fixa numa linha (como no SOLIDWORKS): a linha não sai do lugar nem gira; as pontas só deslizam nela."""
+    m = M.novo_modelo()
+    a = G.linha(m, PL, (0, 0), (1000, 500))
+    b = G.linha(m, PL, (1000, 500), (1500, 1500))                   # ligada na ponta b da linha fixa
+    ra = f"L{a['id']}"
+    assert "fixa" in R.relacoes_possiveis(m, [ra])
+    R.adicionar_relacao(m, "fixa", [ra])
+    res = R.arrastar(m, PL.para_3d((1000, 500)), PL.para_3d((1400, 1200)))   # mouse fora da linha
+    ls = S.esboco_do_modelo(m)["linhas"]
+    pa, pb = PL.para_2d(ls[0]["a"]), PL.para_2d(ls[0]["b"])
+    assert np.allclose(pa, (0, 0), atol=1e-3)                       # a outra ponta não andou
+    assert abs(pb[0] * 500 - pb[1] * 1000) < 1e-2                   # a ponta ficou na reta original
+    assert pb[0] > 1000                                             # e deslizou (a linha cresceu)
+    assert np.allclose(PL.para_2d(res["pos"]), pb, atol=1e-3)
+    assert np.allclose(PL.para_2d(ls[1]["a"]), pb, atol=1e-3)       # a linha ligada acompanhou
+    R.arrastar(m, PL.para_3d((1500, 1500)), PL.para_3d((2000, 2500)))      # a outra linha é livre
+    assert abs(PL.para_2d(ls[0]["b"])[0] * 500 - PL.para_2d(ls[0]["b"])[1] * 1000) < 1e-2
+    assert R.estado(m)["gl"] >= 2                                   # as pontas ainda deslizam (não é tudo fixo)
+
+
+def test_ponto_fixo_nao_anda_e_ponta_de_duas_linhas_fixas_tambem_nao():
+    m = M.novo_modelo()
+    a = G.linha(m, PL, (0, 0), (1000, 0))
+    b = G.linha(m, PL, (1000, 0), (1000, 800))
+    R.adicionar_relacao(m, "fixa", [f"L{a['id']}"])
+    R.adicionar_relacao(m, "fixa", [f"L{b['id']}"])
+    with pytest.raises(ValueError, match="fixo"):
+        R.arrastar(m, PL.para_3d((1000, 0)), PL.para_3d((1200, 300)))
+    p = G.linha(m, PL, (3000, 0), (3500, 500))
+    R.adicionar_relacao(m, "fixa", [f"L{p['id']}.a"])
+    assert "fixa" in R.relacoes_possiveis(m, [f"L{p['id']}.b"])
+    with pytest.raises(ValueError, match="fixo"):
+        R.arrastar(m, PL.para_3d((3000, 0)), PL.para_3d((2800, 100)))

@@ -139,3 +139,58 @@ def contorno_fechado(linhas: list[dict], k0: int, tol: float = 1.0) -> list[np.n
         cantos.append(atual)
         atual = np.asarray(ln["b"] if igual(ln["a"], atual) else ln["a"], float)
     return cantos if len(cantos) >= 3 else None
+
+
+def _encontro(p, d, q, e) -> np.ndarray | None:
+    """Ponto de encontro das retas p + s·d e q + t·e (meio do menor segmento entre elas); None se paralelas."""
+    w, a, b, c = p - q, d @ d, d @ e, e @ e
+    den = a * c - b * b
+    if abs(den) <= 1e-9 * a * c:
+        return None
+    s, t = (b * (e @ w) - c * (d @ w)) / den, (a * (e @ w) - b * (d @ w)) / den
+    return (p + s * d + q + t * e) / 2
+
+
+def retangulo_de_linhas(linhas: list[dict], tol: float = 1.0) -> list[np.ndarray]:
+    """Cantos (na ordem do contorno) do retângulo dado por linhas do esboço escolhidas uma a uma (16/dez) — elas não
+    precisam se tocar nem fechar: 4 linhas = 2 pares paralelos, os cantos nos encontros das retas; 2 paralelas = os
+    lados opostos; 2 que se cruzam = dois lados a partir do canto (o retângulo se completa). ValueError se não der."""
+    P = [(np.asarray(ln["a"], float), np.asarray(ln["b"], float)) for ln in linhas]
+    D = [b - a for a, b in P]
+    if any(np.linalg.norm(d) <= tol for d in D):
+        raise ValueError("linha de comprimento zero na seleção")
+
+    def paralelas(i, k):
+        return np.linalg.norm(np.cross(D[i] / np.linalg.norm(D[i]), D[k] / np.linalg.norm(D[k]))) < 1e-3
+    def perpendiculares(i, k):
+        return abs(float(D[i] @ D[k])) / (np.linalg.norm(D[i]) * np.linalg.norm(D[k])) < 1e-3
+    if len(P) == 4:
+        par = next(((0, k) for k in (1, 2, 3) if paralelas(0, k)), None)
+        outros = [k for k in range(4) if par is None or k not in par]
+        if par is None or not paralelas(*outros) or not perpendiculares(par[0], outros[0]):
+            raise ValueError("as 4 linhas precisam formar um retângulo (dois pares de linhas paralelas, em esquadro)")
+        (a0, d0), (a1, d1) = ((P[i][0], D[i]) for i in par)
+        (b0, e0), (b1, e1) = ((P[k][0], D[k]) for k in outros)
+        cantos = [_encontro(a0, d0, b0, e0), _encontro(a0, d0, b1, e1), _encontro(a1, d1, b1, e1),
+                  _encontro(a1, d1, b0, e0)]
+    elif len(P) == 2:
+        (a0, a1), (b0, b1) = P
+        if paralelas(0, 1):
+            if np.linalg.norm(np.cross(b0 - a0, D[0] / np.linalg.norm(D[0]))) <= tol:
+                raise ValueError("as 2 linhas paralelas estão na mesma reta")
+            if np.linalg.norm(b0 - a0) > np.linalg.norm(b1 - a0):
+                b0, b1 = b1, b0
+            cantos = [a0, a1, b1, b0]
+        else:
+            if not perpendiculares(0, 1):
+                raise ValueError("as 2 linhas de um canto precisam estar em esquadro (90°)")
+            c = _encontro(a0, D[0], b0, D[1])
+            q1 = a1 if np.linalg.norm(a1 - c) >= np.linalg.norm(a0 - c) else a0
+            q2 = b1 if np.linalg.norm(b1 - c) >= np.linalg.norm(b0 - c) else b0
+            cantos = [c, q1, q1 + q2 - c, q2]
+    else:
+        raise ValueError("escolha 2 linhas (lados opostos, ou dois lados a partir de um canto) ou as 4 linhas do "
+                         "retângulo")
+    if any(c is None for c in cantos) or min(np.linalg.norm(cantos[k] - cantos[k - 1]) for k in range(4)) <= tol:
+        raise ValueError("as linhas escolhidas não formam um retângulo")
+    return cantos

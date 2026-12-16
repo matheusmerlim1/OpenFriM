@@ -47,6 +47,7 @@ def arrastar(m, antigo, novo) -> dict:
         return {"pontas": 0, "no": None}
     if S.fixo[g] and not any(np.linalg.norm(q - np.asarray(antigo)) <= TOL for q in m.juntas.values()):
         raise ValueError("ponto fixo (relação Fixa, origem ou ponta de membro)")
+    novo = _na_linha_fixa(e, S, g, novo)
     S2 = Sistema(m, {g: novo})
     if not S2.resolver():
         raise ValueError("as relações/cotas não deixam o ponto ir até aí")
@@ -55,7 +56,24 @@ def arrastar(m, antigo, novo) -> dict:
     if no is not None:
         m.juntas[no] = np.asarray(novo, float).copy()
     _mover_nos(m, [(a, b) for a, b in andou if np.linalg.norm(a - np.asarray(antigo)) > TOL])
-    return {"pontas": len(andou), "no": no}
+    return {"pontas": len(andou), "no": no, "pos": np.asarray(novo, float)}
+
+
+def _na_linha_fixa(e, S, g, novo) -> np.ndarray:
+    """Ponta de linha com relação Fixa: só desliza na reta da linha (o alvo vira a projeção nela); ponta de duas
+    linhas fixas não paralelas não anda."""
+    retas = []
+    for r in e["relacoes"]:
+        if r["tipo"] == "fixa" and r.get("linha") is not None and g in S.grupos_de(r["refs"][0]):
+            p0, p1 = (np.asarray(x, float) for x in r["linha"])
+            retas.append((p0, (p1 - p0) / np.linalg.norm(p1 - p0)))
+    novo = np.asarray(novo, float)
+    if not retas:
+        return novo
+    p0, d = retas[0]
+    if any(np.linalg.norm(np.cross(d, d2)) > 1e-6 for _, d2 in retas[1:]):
+        raise ValueError("ponto fixo (ponta de duas linhas fixas)")
+    return p0 + float((novo - p0) @ d) * d
 
 
 def glifos(m) -> list[tuple[np.ndarray, str]]:

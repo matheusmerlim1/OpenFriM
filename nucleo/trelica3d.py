@@ -21,8 +21,8 @@ PADRAO = dict(tipo="linha", pontas="ambas", tubos=3, b0=600.0, h0=600.0, b1=0.0,
               p_banzo="Pipe100STD", p_montante="Pipe50STD", p_diagonal="Pipe50STD", p_planta="Pipe50STD", material="",
               nivel=2000.0, vao_c=2500.0, vao_l=1200.0, diagonais="zigue", faces="todas", base=True,
               modo_c="iguais", modo_l="iguais", vaos_c="", vaos_l="", horiz="todas", linhas_tubo=False,
-              diametro=A.TUBO_D, parede=A.TUBO_T)
-PADRAO_ANDAIME = dict(apoio="rotula", planta="nenhum")
+              diametro=A.TUBO_D, parede=A.TUBO_T, afastados=False)
+PADRAO_ANDAIME = dict(apoio="rotula", planta="nenhum", afastados=True)   # tubos afastados + abraçadeiras (16/dez)
 NOMES = {"linha": "Treliça", "torre": "Torre", "andaime": "Andaime", "contrav": "Contraventamento"}
 CONTINUOS = {"linha": {"banzo"}, "torre": {"banzo"}, "andaime": {"montante"}, "contrav": {"montante"}}   # os demais: rotulados se pedido
 
@@ -61,7 +61,7 @@ def segmentos(m, t: dict, editados: bool = True) -> list:
     if not ks:
         raise ValueError(f"{t['nome']}: as linhas do esboço foram apagadas")
     if t["tipo"] in ("torre", "andaime"):
-        cantos = TG.contorno_fechado(ls, ks[0])
+        cantos = TG.contorno_fechado(ls, ks[0]) if len(ks) == 1 else TG.retangulo_de_linhas([ls[k] for k in ks])
         if cantos is None:
             raise ValueError(f"{'o andaime' if t['tipo'] == 'andaime' else 'a torre'} precisa de um contorno FECHADO "
                              "(ex.: retângulo) — a linha clicada não fecha")
@@ -118,6 +118,34 @@ def _secao(m, t: dict, papel: str, k: str) -> str:
     return secao_para(m, t[f"p_{papel}"], mat)
 
 
+def afastado(t: dict) -> bool:
+    """Andaime com os tubos afastados e ligados por abraçadeiras (nucleo/andaime_exc.py); arquivos antigos: no eixo."""
+    return t.get("tipo") == "andaime" and bool(t.get("afastados", False))
+
+
+def _diametro(t: dict, k: str) -> float:
+    aj = t.get("ajustes", {}).get(k)
+    return float(aj[1]) if aj else float(t["diametro"])
+
+
+def deslocamentos(t: dict, segs: list) -> dict:
+    """{chave do tubo: deslocamento} dos tubos inteiros (a, b, papel) da feature; vazio se no eixo. Tubos incluídos
+    à mão ficam onde foram desenhados (entre nós que já existem)."""
+    if not afastado(t):
+        return {}
+    from nucleo import andaime_exc as AE
+    ext = {k for k, _ in t.get("extras", [])}
+    inteiros = {A.chave(a, b): (a, b, p) for a, b, p in segs if A.chave(a, b) not in ext}
+    return AE.deslocamentos(inteiros, float(t["diametro"]), lambda k: _diametro(t, k))
+
+
+def tubos(m, t: dict) -> list:
+    """(a, b, papel, chave) de cada tubo inteiro como está no modelo (afastado, se for o caso); chave = a do eixo."""
+    from nucleo.andaime_exc import mover
+    segs = segmentos(m, t)
+    return mover([(a, b, p, A.chave(a, b)) for a, b, p in segs], deslocamentos(t, segs), lambda k: _diametro(t, k))
+
+
 def _cortados(segs: list) -> list:
     """Cada tubo partido nas pontas dos outros que caem no seu vão (ex.: travessa incluída no meio da longarina) —
     assim todos os pedaços ficam na feature. Devolve (a, b, papel, chave do tubo inteiro) — o ajuste vale no tubo todo."""
@@ -142,7 +170,11 @@ def gerar(m, t: dict) -> list[int]:
     from nucleo.modelador import APOIOS, definir_apoio, definir_rotulas, importar_linhas
     for k in ("vaos_c", "vaos_l"):                            # lista de vãos guardada limpa: "2000;2500;3000"
         t[k] = ";".join(f"{v:g}" for v in A.lista_vaos(t.get(k, "")))
-    segs = _cortados(segmentos(m, t))                         # erro antes de mexer no modelo
+    inteiros = segmentos(m, t)                                # erro antes de mexer no modelo
+    from nucleo.andaime_exc import mover
+    desl = deslocamentos(t, inteiros)
+    segs = mover(_cortados(inteiros), desl, lambda k: _diametro(t, k))
+    reais = {k: (a, b) for a, b, _, k in tubos(m, t)}           # pontas reais de cada tubo inteiro (rótulas)
     grupos: dict = {}
     for a, b, p, k in segs:                                   # seções antes de mexer (tubo inválido: erro)
         grupos.setdefault((p, _secao(m, t, p, k)), []).append((a, b))
@@ -151,7 +183,7 @@ def gerar(m, t: dict) -> list[int]:
     guardado = TC.guardar(m, t.get("barras", []), pes)
     pontas = {}                                               # (papel, seção) → pontas originais dos tubos
     for a, b, p, k in segs:
-        pontas.setdefault((p, _secao(m, t, p, k)), set()).update(tuple(np.round(q)) for q in A.pontas_da_chave(k))
+        pontas.setdefault((p, _secao(m, t, p, k)), set()).update(tuple(np.round(q)) for q in reais[k])
     remover_barras(m, t)
     novas = []
     ordem = list(TG.PAPEIS) + [p for p in A.PAPEIS if p not in TG.PAPEIS]
@@ -163,6 +195,13 @@ def gerar(m, t: dict) -> list[int]:
                 ri, rj = (tuple(np.round(m.juntas[m.barras[f][q]])) in orig for q in ("i", "j"))
                 definir_rotulas(m, f, ("M2I", "M3I") if ri else (), ("M2J", "M3J") if rj else ())
         novas += fs
+    if desl:                                                  # abraçadeiras entre os tubos afastados
+        from nucleo import andaime_exc as AE
+        reais = [(a, b, p) for a, b, p, _ in tubos(m, t)]
+        abr, pedacos = AE.ligar(m, reais, novas)
+        novas += pedacos + abr
+        if t.get("rotuladas"):
+            AE.rotular(m, reais, novas, abr, continuos)
     t["barras"] = [f for f in dict.fromkeys(novas) if f in m.barras]
     for f in t["barras"]:
         if t.get("t"):
@@ -211,12 +250,11 @@ def da_barra(m, f: int) -> dict | None:
 def chave_da_barra(m, t: dict, f: int) -> str | None:
     """Tubo da feature (chave) que contém a barra f (a barra pode ser um pedaço dele)."""
     pi, pj = (np.asarray(m.juntas[m.barras[f][k]], float) for k in ("i", "j"))
-    for a, b, _ in segmentos(m, t):
-        a, b = np.asarray(a, float), np.asarray(b, float)
+    for a, b, _, k in tubos(m, t):
         L = float(np.linalg.norm(b - a))
         u = (b - a) / L
         if all(np.linalg.norm(np.cross(p - a, u)) <= 1.0 and -1.0 <= float((p - a) @ u) <= L + 1.0 for p in (pi, pj)):
-            return A.chave(a, b)
+            return k
     return None
 
 
@@ -312,7 +350,7 @@ def incluir_tubo(m, a, b, papel: str = "diagonal", n: int = 1, D: float = A.TUBO
 _NUM = ("tubos", "b0", "h0", "b1", "h1", "painel", "rot", "altura", "nivel", "vao_c", "vao_l", "diametro", "parede")
 _TXT = ("pontas", "padrao", "planta", "apoio", "p_banzo", "p_montante", "p_diagonal", "p_planta", "material",
         "diagonais", "faces", "modo_c", "modo_l", "vaos_c", "vaos_l", "horiz")
-_SIM = ("inverter", "rotuladas", "base", "linhas_tubo")
+_SIM = ("inverter", "rotuladas", "base", "linhas_tubo", "afastados")
 
 
 def linhas_s2k(e: dict) -> list[dict]:

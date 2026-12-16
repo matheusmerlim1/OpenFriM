@@ -60,7 +60,7 @@ class Sistema:
             d, _ = cKDTree(nos).query(self.X)
             fixo |= d <= TOL
         for r in e["relacoes"]:
-            if r["tipo"] == "fixa":
+            if r["tipo"] == "fixa" and r.get("linha") is None:   # linha fixa: resíduo (pontas deslizam)
                 for g in self.grupos_de(r["refs"][0]):
                     fixo[g] = True
         self.fixo = fixo

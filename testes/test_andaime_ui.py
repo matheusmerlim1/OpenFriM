@@ -35,6 +35,7 @@ def _andaime(j, monkeypatch):
     _cliques(j, monkeypatch, [2])
     assert j.esb.clique_trelica(0, 0)
     j.esb.pfs.definir("altura", 4000.0)
+    j.esb.pfs.definir("afastados", False)                                    # no eixo (afastados: test_andaime_afastado)
     assert len(j.esb.segmentos_previa()) == 62                                 # prévia = o que vai ser criado
     j.canto._ok()
     (t,) = e["trelicas"]
@@ -201,6 +202,7 @@ def test_andaime_cada_vao_pelo_property_manager(j, monkeypatch):
     pf.definir("modo_c", "lista")
     assert pf.campos["vaos_c"].isEnabled() and not pf.campos["vao_c"].isEnabled()   # só o que vale no modo
     pf.definir("vaos_c", "3000; 1500; 3000")
+    pf.definir("afastados", False)
     _cliques(j, monkeypatch, [0])
     j.esb.clique_trelica(0, 0)
     pf.definir("altura", 4000.0)

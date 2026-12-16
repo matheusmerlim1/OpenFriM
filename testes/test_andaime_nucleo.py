@@ -37,7 +37,7 @@ def _andaime(m, **par):
     e = S.esboco_do_modelo(m)
     for k in range(4):
         S.nova_linha(e, RET[k], RET[(k + 1) % 4])
-    return T3.nova(m, "andaime", [e["linhas"][0]["id"]], altura=4000.0, **par)
+    return T3.nova(m, "andaime", [e["linhas"][0]["id"]], altura=4000.0, **{"afastados": False, **par})   # no eixo
 
 
 def _barra(m, a, b):
