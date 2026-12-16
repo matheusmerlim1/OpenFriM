@@ -23,6 +23,9 @@ def _novo_nome(e, tipo):
     base = {"tampa": "Tampa", "reforco": "Reforço", "solda": "Solda"}[tipo]
     n = 1 + max((int(a["nome"][len(base):]) for a in lista(e) if a["tipo"] == tipo and a["nome"][len(base):].isdigit()),
                 default=0)
+    usados = {a["nome"] for a in lista(e)}           # um Reforço renomeado "Tampa3" (nucleo.renomear) não é trocado
+    while f"{base}{n}" in usados:
+        n += 1
     return f"{base}{n}"
 
 

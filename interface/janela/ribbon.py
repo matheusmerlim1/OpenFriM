@@ -6,6 +6,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDockWidget, QDoubleSpinBox
     QPlainTextEdit, QPushButton, QSlider, QStackedWidget, QTableWidget, QToolBar, QVBoxLayout, QWidget)
 from interface.editor import EditorModelo
 from interface.estudo import ArvoreEstudo, PainelPM
+from interface.estudo_pm.arvore_renomear import renomear_na_janela
 from interface.janela.ribbon_soldagem import aba_pau_de_carga, botoes as botoes_soldagem
 from interface.janela.constantes import TENSAO_VISTA, VISTAS
 
@@ -335,6 +336,7 @@ class RibbonMixin:
         self.arvore.editar.connect(self._arvore_editar)
         self.arvore.excluir.connect(self._arvore_excluir)
         self.arvore.acao.connect(self._arvore_acao)
+        self.arvore.renomear.connect(lambda ch, nome: renomear_na_janela(self, ch, nome))
         self.arvore.marcou.connect(self.desenhar)
         self.pm.ok.connect(self._pm_ok)
         self.pm.aplicar_continuar.connect(lambda: self._pm_ok(continuar=True))

@@ -33,6 +33,9 @@ def plano_de(e: dict, nome: str) -> str | None:
 def novo(e: dict, plano: str, t: int | None = None) -> str:
     """Esboço novo no plano: nome Esboço<n> com n = maior + 1; t = carimbo da linha do tempo (nucleo/linha_tempo)."""
     n = max((int(x.group(1)) for x in (re.fullmatch(r"Esboço(\d+)", s) for s in nomes(e)) if x), default=0) + 1
+    planos = {getattr(p, "nome", "") for p in e.get("planos", [])}     # plano renomeado "Esboço<n>" (nucleo.renomear)
+    while f"Esboço{n}" in planos:
+        n += 1
     lista(e).append({"nome": f"Esboço{n}", "plano": plano, **({"t": t} if t else {})})
     return f"Esboço{n}"
 
