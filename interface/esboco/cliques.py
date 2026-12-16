@@ -49,13 +49,10 @@ class CliquesMixin:
             return
         if self.ferramenta == "cota":
             return self._clique_cota(x, y)
-        if self.ferramenta == "tesoura":
+        if self.ferramenta in ("tesoura", "aparar"):           # Aparar: clique corta; arrastando corta o que cruzar
             return self.clique_tesoura(x, y)
-        if self.ferramenta in ("aparar", "estender"):
-            r = self._aparar_estender(x, y)
-            if self.ferramenta == "aparar":
-                self.previa_corte(x, y)                           # o próximo trecho já aparece em vermelho
-            return r
+        if self.ferramenta == "estender":
+            return self._aparar_estender(x, y)
         r = self.ponto(x, y)
         if r is None:
             return

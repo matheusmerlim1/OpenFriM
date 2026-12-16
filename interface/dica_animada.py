@@ -1,6 +1,6 @@
 """Balão com mini animação (pedido de 16/dez): parando o mouse num ícone do CommandManager, aparece um balão com o
 nome, uma animação do cursor usando a ferramenta (ex.: Linha — clica em dois pontos e a linha aparece) e a dica.
-Ícones sem roteiro (interface.dica_roteiro) ficam com a dica comum do Qt."""
+Ícones sem roteiro próprio (interface.dica_roteiro) têm a animação genérica (interface.dica_generica)."""
 from __future__ import annotations
 
 import time
@@ -10,6 +10,7 @@ from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import QApplication, QFrame, QLabel, QVBoxLayout, QWidget
 
 from interface import dica_desenho as D
+from interface import dica_generica as G
 from interface.dica_roteiro import ROTEIROS, cliques, estado, tem_demo
 
 ESPERA_MS = 650           # mouse parado no ícone antes do balão
@@ -20,9 +21,9 @@ LARG, ALT = 260, 140      # área da animação
 class _Tela(QWidget):
     """Área da animação."""
 
-    def __init__(self, chave: str, parent=None):
+    def __init__(self, chave: str, parent=None, icone=None, titulo: str = ""):
         super().__init__(parent)
-        self.chave = chave
+        self.chave, self.icone, self.titulo = chave, icone, titulo
         self.t = 0.0
         self.setFixedSize(LARG, ALT)
 
@@ -30,9 +31,17 @@ class _Tela(QWidget):
         return QPointF(10 + x * (LARG - 20), 8 + y * (ALT - 16))
 
     def paintEvent(self, _ev):
-        r = ROTEIROS[self.chave]
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
+        if self.chave not in ROTEIROS:                         # sem roteiro próprio: clica no ícone, painel, ✓
+            p.fillRect(self.rect(), QColor("#fbfcfe"))
+            f = QFont(p.font())
+            f.setPointSizeF(8)
+            p.setFont(f)
+            G.desenhar(p, LARG, ALT, self.t, self.chave, self.icone, self.titulo)
+            p.end()
+            return
+        r = ROTEIROS[self.chave]
         p.fillRect(self.rect(), QColor("#fbfcfe"))
         p.setPen(QPen(QColor("#e3e8ef"), 1))
         for k in range(1, 8):                                  # grade do esboço
@@ -61,7 +70,7 @@ def _xy(q: QPointF):
 class BalaoDemo(QFrame):
     """Janela flutuante (como a dica) com título, animação e texto."""
 
-    def __init__(self, chave: str, titulo: str, texto: str):
+    def __init__(self, chave: str, titulo: str, texto: str, icone=None):
         super().__init__(None, Qt.ToolTip | Qt.FramelessWindowHint)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.setObjectName("balao_demo")
@@ -72,7 +81,7 @@ class BalaoDemo(QFrame):
         v.setSpacing(4)
         lb = QLabel(f"<b>{titulo}</b>")
         v.addWidget(lb)
-        self.tela = _Tela(chave, self)
+        self.tela = _Tela(chave, self, icone, titulo)
         v.addWidget(self.tela)
         if texto:
             t = QLabel(texto)
@@ -133,7 +142,8 @@ class FiltroDica(QObject):
             return
         a = w.defaultAction()
         self.fechar(manter_alvo=True)
-        self.balao = BalaoDemo(ch, a.text().replace("&", ""), a.toolTip())
+        titulo = " ".join(a.text().replace("&", "").split())
+        self.balao = BalaoDemo(ch, titulo, a.toolTip(), a.icon())
         self.balao.mostrar_perto(w)
 
     def fechar(self, manter_alvo: bool = False):
@@ -146,8 +156,10 @@ class FiltroDica(QObject):
 
 def chave_de(w) -> str | None:
     a = w.defaultAction() if hasattr(w, "defaultAction") else None
-    ch = a.property("demo") if a is not None else None
-    return ch if tem_demo(ch) else None
+    if a is None or not a.text().strip():
+        return None
+    ch = a.property("demo")
+    return ch if tem_demo(ch) else "generico:" + str(ch or "")
 
 
 _FILTRO: FiltroDica | None = None

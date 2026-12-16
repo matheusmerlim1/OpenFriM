@@ -19,17 +19,25 @@ class ArvoreEstudo(QTreeWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setHeaderHidden(True)
+        from PySide6.QtWidgets import QHeaderView
+        self.header().setStretchLastSection(False)            # nome longo não vira "…": a coluna cresce e a
+        self.header().setSectionResizeMode(0, QHeaderView.ResizeToContents)   # árvore rola (16/dez)
         self.setSelectionMode(QTreeWidget.ExtendedSelection)   # Shift/Ctrl: vários perfis de uma vez (16/dez)
         self.setContextMenuPolicy(Qt.CustomContextMenu)
         self.customContextMenuRequested.connect(self._menu)
         self.itemClicked.connect(lambda it, _c: self.escolheu.emit(it.data(0, Qt.UserRole)))
         self.itemDoubleClicked.connect(self._duplo)
         self.setMouseTracking(True)
-        self.itemEntered.connect(lambda it, _c: self.passou.emit(it.data(0, Qt.UserRole)))
+        self.itemEntered.connect(self._entrou)
         self.itemChanged.connect(self._mudou)
         self.ocultos: set[str] = set()
         self._carregando = False
         self.m = None
+
+    def _entrou(self, it, _c=0):
+        if not it.toolTip(0):                                  # dica = o nome inteiro
+            it.setToolTip(0, it.text(0))
+        self.passou.emit(it.data(0, Qt.UserRole))
 
     def keyPressEvent(self, ev):
         """Del no item marcado: exclui (plano criado, carga, fixação, link, padrão, combinação), como no SW."""

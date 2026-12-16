@@ -202,6 +202,10 @@ def desenhar(p, chave, P, cur, n, fim, fundo):
         if chave == "distribuida":
             p.drawLine(QPointF(xs[0], y - 30), QPointF(xs[-1], y - 30))
     _ferramentas_tubo(p, chave, P, n, F)
+    from interface.dica_roteiro_extra import ROTEIROS_EXTRA
+    if chave in ROTEIROS_EXTRA:                            # demais ícones (16/dez): efeito depois do clique
+        from interface.dica_desenho_extra import desenhar_extra
+        return desenhar_extra(p, chave, P, n, F)
     for q in P[:n]:
         if chave not in ("tesoura", "aparar", "selecionar", "membro", "trelica", "torre", "andaime"):
             _pt(p, q)

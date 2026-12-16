@@ -53,13 +53,15 @@ from interface.janela.memoria_andaime import MemoriaAndaimeMixin
 from interface.janela.origem import OrigemMixin
 from interface.janela.animacao import AnimacaoMixin
 from interface.janela.recentes import RecentesMixin
+from interface.janela.sem_solidworks import SemSolidworksMixin
 pv.global_theme.allow_empty_mesh = True          # modelo só de cascas: malha de barras vazia
 
 
 class Janela(MenusMixin, BarraArquivoMixin, RibbonMixin, ArquivoMixin, AnaliseMixin, VistaMixin, SimbolosMixin, DesenhoMixin,
              CascasMixin, LegendaMixin, GraficoMixin, LayoutMixin, MouseMixin, CargasMixin, PerfisMixin, SelecaoMixin,
              FigurasMixin, RelatorioMixin, FadigaIcamentoMixin, AbracadeirasMixin, MemoriaAndaimeMixin,
-             OrigemMixin, AnimacaoMixin, RecentesMixin, QMainWindow):
+             OrigemMixin, AnimacaoMixin, RecentesMixin, SemSolidworksMixin,
+             QMainWindow):
     """Janela principal. Cada assunto está num mixin de interface/janela/ (menus, arquivo, análise, desenho…);
     aqui ficam só a montagem (__init__) e os eventos de mostrar/fechar."""
 

@@ -43,7 +43,7 @@ class RibbonMixin:
                for k in ("circulo", "arco_centro", "arco_3p", "arco_tangente")]
         p.grande(arc[0], arc)
         from interface.janela.ribbon_esboco import botoes_editar
-        botoes_editar(self, p, c, f)                             # Ponto | Cortar, Aparar, Espelhar…
+        botoes_editar(self, p, c, f)                             # Ponto | Aparar, Estender, Espelhar…
         p.separador()
         p.grande(c("cota", "Cota inteligente", lambda: f("cota"),
                    "Cota: comprimento, raio, distância entre pontos/linhas paralelas, ângulo", "D"))

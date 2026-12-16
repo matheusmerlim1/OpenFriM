@@ -1,4 +1,4 @@
-"""Aba 1 Esboço, grupo de edição: Ponto (também divide a linha), Cortar (tesoura), Aparar/Estender/Deslocar,
+"""Aba 1 Esboço, grupo de edição: Ponto (também divide a linha), Aparar (clique ou arrasto)/Estender/Deslocar,
 Espelhar/Padrões, Converter/Construção/Apagar — como os grupos do CommandManager do SOLIDWORKS."""
 from __future__ import annotations
 
@@ -10,9 +10,8 @@ def botoes_editar(j, p, c, f):
     p.grande(pto, [pto, c("dividir", "Dividir linha", lambda: f("ponto"),
                           "Dividir entidades: clique na linha onde ela se parte em duas (fica um ponto ali)")])
     p.separador()
-    p.grande(c("tesoura", "Cortar", lambda: f("tesoura"), "Tesoura: passe o mouse — o trecho que sai fica vermelho; "
-               "clique corta; arraste com o botão apertado para cortar tudo o que o mouse cruzar", "X"))
-    p.coluna([c("aparar", "Aparar", lambda: f("aparar"), "Aparar: clique no trecho que sai (fica vermelho antes)", "T"),
+    p.coluna([c("aparar", "Aparar", lambda: f("aparar"), "Aparar: passe o mouse — o trecho que sai fica vermelho; "
+                "clique corta; arraste com o botão apertado para cortar tudo o que o mouse cruzar", "T"),
               c("estender", "Estender", lambda: f("estender"), "Estender até a próxima entidade"),
               c("deslocar", "Deslocar…", lambda: j._acao_esboco("deslocar"), "Deslocar (offset) as selecionadas")])
     p.coluna([c("espelhar", "Espelhar", lambda: j._acao_esboco("espelhar"),

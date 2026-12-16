@@ -143,10 +143,8 @@ class ArquivoMixin:
         self._sw_vy = self._vertical_y(vertical, dados is None)
         if dados is not None:
             return self._sw_lido(dados)
-        if not sw_com.disponivel():
-            QMessageBox.warning(self, "SOLIDWORKS", "O SOLIDWORKS não está instalado nesta máquina. Alternativa: "
-                                "no SOLIDWORKS, Salvar como › IGES com os esboços e use Importar linhas IGES.")
-            return None
+        if not sw_com.disponivel():                            # sem SOLIDWORKS: lê o próprio arquivo (16/dez)
+            return self.ler_sem_solidworks(arq)
         self.cfg.setValue("pasta", str(Path(arq).parent))
         pid = int(os.environ["OPENFRIM_SW_PID"]) if os.environ.get("OPENFRIM_SW_PID") else None
         self.log(f"Lendo {Path(arq).name} pelo SOLIDWORKS (só leitura; a peça não é alterada)…")

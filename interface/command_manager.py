@@ -6,11 +6,11 @@ from __future__ import annotations
 
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QAction
-from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QMenu, QSizePolicy, QStackedWidget, QTabBar, QToolButton,
-                               QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QMenu, QScrollArea, QSizePolicy, QStackedWidget, QTabBar,
+                               QToolButton, QVBoxLayout, QWidget)
 
 
-HIFENIZAR = {"Contraventamento": "Contra-\nventamento"}   # senão o Qt corta no meio ("Con…nto")
+HIFENIZAR = {"Contraventamento": "Contra-\nventamento", "Deslocamentos": "Desloca-\nmentos"}   # senão o Qt corta no meio ("Con…nto")
 
 
 def duas_linhas(texto: str, max_linha: int = 10) -> str:
@@ -22,6 +22,49 @@ def duas_linhas(texto: str, max_linha: int = 10) -> str:
     meio = len(texto) / 2
     k = min((i for i, c in enumerate(texto) if c == " "), key=lambda i: abs(i - meio))
     return texto[:k] + "\n" + texto[k + 1:]
+
+
+def _rotular(b: QToolButton, acao: QAction):
+    b.setText(duas_linhas(acao.text()))
+
+
+class _BotaoGrande(QToolButton):
+    """Botão grande que nunca fica mais estreito que o texto (a faixa espremia e cortava "Deslocamentos" em tela
+    de 1366 px, 16/dez) — se a aba não couber, ela rola (_Rolagem)."""
+
+    def minimumSizeHint(self) -> QSize:
+        h = self.sizeHint()
+        return QSize(max(58, h.width()), super().minimumSizeHint().height())
+
+
+class _Rolagem(QScrollArea):
+    """Aba que não cabe na largura da janela rola na horizontal (roda do mouse ou barra fina), sem cortar texto."""
+
+    BARRA = 8
+
+    def __init__(self, pagina: QWidget):
+        super().__init__()
+        self.setWidget(pagina)
+        self.setWidgetResizable(True)
+        self.setFrameShape(QFrame.NoFrame)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        self.horizontalScrollBar().setStyleSheet(f"QScrollBar:horizontal {{ height: {self.BARRA}px; }}")
+
+    def sizeHint(self) -> QSize:
+        h = self.widget().sizeHint()
+        return QSize(h.width(), h.height() + self.BARRA)
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(100, self.widget().sizeHint().height() + self.BARRA)
+
+    def wheelEvent(self, ev):
+        barra = self.horizontalScrollBar()
+        if barra.maximum() > 0:                                # roda do mouse anda na faixa
+            barra.setValue(barra.value() - ev.angleDelta().y())
+            ev.accept()
+        else:
+            super().wheelEvent(ev)
 
 
 class Pagina(QWidget):
@@ -39,7 +82,7 @@ class Pagina(QWidget):
         self.h.insertWidget(self.h.count() - 1, w)
 
     def _botao(self, acao: QAction, grande: bool) -> QToolButton:
-        b = QToolButton()
+        b = _BotaoGrande() if grande else QToolButton()
         b.setDefaultAction(acao)
         b.setAutoRaise(True)
         from interface.dica_animada import instalar
@@ -47,10 +90,9 @@ class Pagina(QWidget):
         if grande:
             b.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
             b.setIconSize(QSize(32, 32))
-            b.setMinimumWidth(58)
             b.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Expanding)
-            b.setText(duas_linhas(acao.text()))
-            acao.changed.connect(lambda b=b, a=acao: b.setText(duas_linhas(a.text())))   # texto que muda (ex.: perfis/linhas)
+            _rotular(b, acao)
+            acao.changed.connect(lambda b=b, a=acao: _rotular(b, a))   # texto que muda (ex.: perfis/linhas)
         else:
             b.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
             b.setIconSize(QSize(18, 18))
@@ -71,7 +113,12 @@ class Pagina(QWidget):
         return b
 
     def coluna(self, acoes: list[QAction]) -> QWidget:
-        """Até 3 botões pequenos empilhados (como as colunas do SOLIDWORKS)."""
+        """Até 3 botões pequenos empilhados (como as colunas do SOLIDWORKS); mais que 3 viram outra coluna — uma
+        coluna de 4 deixava a faixa toda mais alta, com espaço vazio embaixo nas outras abas (16/dez)."""
+        if len(acoes) > 3:
+            w = self.coluna(acoes[:3])
+            self.coluna(acoes[3:])
+            return w
         w = QWidget()
         v = QVBoxLayout(w)
         v.setContentsMargins(0, 0, 0, 0)
@@ -126,7 +173,7 @@ class CommandManager(QWidget):
     def aba(self, nome: str, dica: str = "") -> Pagina:
         p = Pagina()
         self.paginas[nome] = p
-        self.pilha.addWidget(p)
+        self.pilha.addWidget(_Rolagem(p))
         k = self.abas.addTab(nome)
         if dica:
             self.abas.setTabToolTip(k, dica)

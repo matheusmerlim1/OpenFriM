@@ -64,4 +64,4 @@ class TesouraMixin:
 
     def soltar_tesoura(self, a):
         if a.get("cortes", 0) > 1:
-            self.j.log(f"Cortar: {a['cortes']} trechos tirados arrastando")
+            self.j.log(f"Aparar: {a['cortes']} trechos tirados arrastando")

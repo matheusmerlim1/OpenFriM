@@ -278,7 +278,8 @@ class PlanoMixin:
             "cota": "Cota inteligente: clique numa entidade e num lugar vazio (comprimento, raio) ou em duas entidades "
                     "(distância entre pontos, entre linhas paralelas, ponto–linha, ângulo). Duplo clique numa linha: "
                     "comprimento e ângulo.",
-            "aparar": "Aparar: clique no trecho que sai (entre cruzamentos). Trecho sem cruzamento é apagado.",
+            "aparar": "Aparar: passe o mouse — o trecho que sai fica vermelho; clique corta (trecho sem cruzamento é "
+                      "apagado); arraste com o botão apertado para cortar tudo o que o mouse cruzar.",
             "tesoura": "Cortar (tesoura): passe o mouse — o trecho que sai fica vermelho; clique corta; arraste com o "
                        "botão apertado para cortar tudo o que o mouse cruzar.",
             "estender": "Estender: clique perto da ponta da linha; ela vai até a próxima entidade.",

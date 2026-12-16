@@ -81,9 +81,10 @@ class OrigemMixin:
         arq = O.principal(self.proj.sap)
         if o.get("tipo") == "iges":
             return self._origem_lida(None)
-        if not sw_com.disponivel():
-            QMessageBox.warning(self, "SOLIDWORKS", "O SOLIDWORKS não está instalado nesta máquina: não dá para "
-                                "reler o documento.")
+        if not sw_com.disponivel():                            # sem SOLIDWORKS: relê o próprio arquivo (16/dez)
+            from nucleo.sldprt import sem_sw
+            self.log(f"Relendo {Path(arq).name} direto do arquivo (sem SOLIDWORKS; só leitura)…")
+            self._em_segundo_plano(sem_sw.ler, self._origem_lida, arq)
             return None
         pid = int(os.environ["OPENFRIM_SW_PID"]) if os.environ.get("OPENFRIM_SW_PID") else None
         self.log(f"Relendo {Path(arq).name} pelo SOLIDWORKS (só leitura)…")

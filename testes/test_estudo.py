@@ -220,3 +220,26 @@ def test_duplo_clique_no_padrao_abre_a_forca(app, tmp_path):
     j.fechar_pm()
     j.modificado = False
     j.close()
+
+
+
+def test_carga_segundo_norma_mostra_o_nome_inteiro(tmp_path):
+    """16/dez ("sempre verifique se o texto está sendo cortado"): o combo estreito cortava o nome da carga;
+    o nome inteiro vai na explicação logo abaixo, na dica e na lista aberta."""
+    QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+    pytest.importorskip("pyvistaqt")
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    from interface.app import Janela
+    j = Janela(fora_da_tela=True)
+    _portico(j, tmp_path)
+    j.abrir_pm("nodal", "DEAD")
+    cb = j.pm.cb_cn_carga
+    assert cb.count()
+    for k in range(cb.count()):
+        cb.setCurrentIndex(k)
+        titulo = cb.itemText(k).split(" — ", 1)[1]
+        assert titulo in j.pm.lb_cn_expl.text() and cb.toolTip() == cb.itemText(k)
+    fm = cb.fontMetrics()
+    assert cb.view().minimumWidth() >= max(fm.horizontalAdvance(cb.itemText(k)) for k in range(cb.count()))
+    j.modificado = False
+    j.close()

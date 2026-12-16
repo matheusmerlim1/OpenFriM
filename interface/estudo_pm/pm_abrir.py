@@ -1,6 +1,7 @@
 """Abrir o PropertyManager e cargas por norma."""
 from __future__ import annotations
 import numpy as np
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QComboBox, QLabel
 from nucleo import cargas_norma as CN
 from nucleo import modelador as M
@@ -140,6 +141,10 @@ class AbrirPMMixin:
         for c in self.cargas_norma_disponiveis():
             if c.norma == n:
                 self.cb_cn_carga.addItem(f"{c.item} — {c.titulo}", c.id)
+                self.cb_cn_carga.setItemData(self.cb_cn_carga.count() - 1, f"{c.item} — {c.titulo}", Qt.ToolTipRole)
+        fm = self.cb_cn_carga.fontMetrics()                   # lista aberta mostra o texto inteiro (16/dez)
+        self.cb_cn_carga.view().setMinimumWidth(max([fm.horizontalAdvance(self.cb_cn_carga.itemText(k))
+                                                     for k in range(self.cb_cn_carga.count())] or [0]) + 30)
         self.cb_cn_carga.blockSignals(False)
         self._cn_carga()
 
@@ -156,7 +161,9 @@ class AbrirPMMixin:
             self.lb_cn_expl.setText("")
             self.lb_cn_memo.setText("")
             return
-        self.lb_cn_expl.setText(f"<b>{c.norma}, {c.item}</b> — {c.explicacao}")
+        self.cb_cn_carga.setToolTip(f"{c.item} — {c.titulo}")
+        self.lb_cn_expl.setText(f"<b>{c.norma}, {c.item} — {c.titulo}</b><br>{c.explicacao}")   # título inteiro:
+        # o combo estreito corta o nome da carga (16/dez)
         for par in c.parametros:
             if par.chave == "posicao" and self.modo == "nodal":
                 continue

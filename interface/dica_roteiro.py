@@ -73,7 +73,8 @@ ROTEIROS: dict[str, Roteiro] = {
     "dividir": Roteiro(((0.55, H),), fundo=((0.12, H, 0.88, H),)),
     "tesoura": Roteiro(((0.72, 0.5), (0.72, 0.5), (0.3, 0.15)), passar=1,
                        fundo=((0.1, 0.5, 0.9, 0.5), (0.45, 0.15, 0.45, 0.85))),
-    "aparar": Roteiro(((0.72, 0.5), (0.72, 0.5)), passar=1, fundo=((0.1, 0.5, 0.9, 0.5), (0.45, 0.15, 0.45, 0.85))),
+    "aparar": Roteiro(((0.72, 0.5), (0.72, 0.5), (0.3, 0.15)), passar=1,      # clique + arrasto (sem o Cortar)
+                      fundo=((0.1, 0.5, 0.9, 0.5), (0.45, 0.15, 0.45, 0.85))),
     "estender": Roteiro(((0.45, 0.5),), fundo=((0.1, 0.5, 0.5, 0.5), (0.85, 0.15, 0.85, 0.85))),
     "cota": Roteiro(((0.5, H), (0.5, 0.3)), fundo=((0.15, H, 0.85, H),)),
     "selecionar": Roteiro(((0.5, H),), fundo=((0.15, H, 0.85, H),)),
@@ -99,3 +100,8 @@ ROTEIROS: dict[str, Roteiro] = {
 
 def tem_demo(chave: str | None) -> bool:
     return bool(chave) and chave in ROTEIROS
+
+
+from interface.dica_roteiro_extra import ROTEIROS_EXTRA  # noqa: E402 — os demais ícones (16/dez)
+
+ROTEIROS.update(ROTEIROS_EXTRA)

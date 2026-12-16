@@ -209,7 +209,7 @@ def test_fator_0_a_1_como_o_sap(j):
     assert j.grafico.faixa_resultado("Tensão normal", [5.0, 900.0], None) == (0.0, 1.0)
     j.mostrar_resultado("Tensão normal")
     j.desenhar()
-    cab = j.vista.renderer.actors["cabecalho"].GetInput()
+    cab = j.vista.renderer.actors["cabecalho"].GetInput().replace("\n", " ")
     barra = j._legenda_info[1]
     lut = barra.GetLookupTable()
     textos = {lut.GetAnnotation(k) for k in range(lut.GetNumberOfAnnotatedValues())}

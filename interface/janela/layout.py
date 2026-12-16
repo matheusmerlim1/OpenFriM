@@ -14,6 +14,31 @@ def tamanho_tela(pl) -> tuple[int, int]:
     w, h = pl.ren_win.GetSize()
     return max(int(w), 1), max(int(h), 1)
 
+RESERVA_CANTO = 120        # px à direita ocupados pelo ✓ ✗ (interface.esboco.canto: 2 × 34 + espaço + margem)
+
+
+def quebrar_texto(texto: str, largura_px: int, tamanho: int) -> str:
+    """Quebra em linhas que cabem em largura_px com a fonte de `tamanho` px (o texto do alto da vista era
+    cortado/coberto pelo ✓ ✗ — 16/dez). Linhas já existentes são mantidas."""
+    from PySide6.QtGui import QFont, QFontMetrics
+    f = QFont("Arial")
+    f.setPixelSize(max(int(tamanho), 6))
+    fm = QFontMetrics(f)
+    larg = max(int(largura_px), 60)
+    saida = []
+    for linha in texto.split("\n"):
+        atual = ""
+        for pal in linha.split(" "):
+            prova = f"{atual} {pal}" if atual else pal
+            if atual and fm.horizontalAdvance(prova) > larg:
+                saida.append(atual)
+                atual = pal
+            else:
+                atual = prova
+        saida.append(atual)
+    return "\n".join(saida)
+
+
 class LayoutMixin:
     """Layout: maximizar a vista, esconder painéis, cabeçalho e procurar atualização. (parte de Janela)."""
 
@@ -71,9 +96,10 @@ class LayoutMixin:
             return
         w, h = tamanho_tela(pl)
         tx = vtkTextActor()
-        tx.SetInput(cab)
+        tam = int(max(8, self._fonte() - 4) * 1.6)
+        tx.SetInput(quebrar_texto(cab, w - 12 - RESERVA_CANTO, tam))     # não passa por baixo do ✓ ✗ (16/dez)
         tp = tx.GetTextProperty()
-        tp.SetFontSize(int(max(8, self._fonte() - 4) * 1.6))
+        tp.SetFontSize(tam)
         tp.SetColor(*self._cores()["texto_rgb"])
         tp.SetVerticalJustificationToTop()
         c = tx.GetPositionCoordinate()
