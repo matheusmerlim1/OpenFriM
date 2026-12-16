@@ -251,9 +251,12 @@ def avaliar(tipo: str, e: dict, classe: str = "B", gama_f: float = GAMA_F, gama_
 
 
 def verificar(proj, combos: list[str] | None = None, classe: str = "B", gama_f: float = GAMA_F,
-              gama_m: float = GAMA_M, motor: str = "interno", analise: str = "1a", progresso=None) -> dict:
+              gama_m: float = GAMA_M, motor: str = "interno", analise: str = "1a", progresso=None,
+              tubos: bool = True) -> dict:
     """{'abracadeiras': [ {no, tipo, feature, papel2, combo, razao, governa, razoes, Ed, Rd, aviso, tubos} ],
-    'classe', 'gama_f', 'gama_m', 'combos'} — a pior combinação de cada abraçadeira."""
+    'classe', 'gama_f', 'gama_m', 'combos', 'tubos_en'} — a pior combinação de cada abraçadeira; tubos: também os
+    tubos pela equação (9) (nucleo.tubos_en12811), com os mesmos esforços, em 'tubos_en' (None se não pedido)."""
+    from nucleo import tubos_en12811 as TE
     m = proj.sap
     abs_ = abracadeiras(m)
     if not abs_:
@@ -261,12 +264,15 @@ def verificar(proj, combos: list[str] | None = None, classe: str = "B", gama_f: 
     combos = list(combos or proj.combos)
     if not combos:
         raise ValueError("defina ao menos uma combinação (cargas características)")
-    pior: dict = {}
+    pior, pior_t = {}, {}
+    btub = TE.barras_tubo(m) if tubos else {}
     for k, c in enumerate(combos):
         rod = proj.rodadas.get((c, analise)) or proj.rodar(c, analise, motor)
         if progresso:
             progresso(k + 1, len(combos), c)
-        pontas = _pontas(proj.esforcos(rod))
+        linhas = proj.esforcos(rod)
+        pontas = _pontas(linhas)
+        TE.acumular(pior_t, m, linhas, c, btub, gama_f, gama_m)
         for i, ab in enumerate(abs_):
             e = esforcos(m, ab, pontas)
             r = avaliar(ab["tipo"], e, classe, gama_f, gama_m)
@@ -274,7 +280,8 @@ def verificar(proj, combos: list[str] | None = None, classe: str = "B", gama_f: 
                 pior[i] = {**{x: ab[x] for x in ("no", "tipo", "feature", "papel2")},
                            "tubo2": [f for f, _ in ab["tubo2"]], "combo": c, "tubos": e["tubos"], **r}
     return {"abracadeiras": [pior[i] for i in range(len(abs_))], "classe": classe, "gama_f": gama_f,
-            "gama_m": gama_m, "combos": combos, "norma": NORMA}
+            "gama_m": gama_m, "combos": combos, "norma": NORMA,
+            "tubos_en": TE.resultado(pior_t, combos, gama_f, gama_m) if pior_t else None}
 
 
 def mais_carregada(res: dict) -> tuple[dict, dict]:
