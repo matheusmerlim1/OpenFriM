@@ -17,7 +17,8 @@ class DesenhoEsbocoMixin:
 
     # ---- desenho -------------------------------------------------------------------------------------------------
     def desenhar(self, pl):
-        """Linhas do esboço (sempre: sem perfil em azul) e, editando, grade do plano, pontas e cotas."""
+        """Linhas do esboço (sempre; cor do estado: preta totalmente definida, azul subdefinida, vermelha em conflito) e,
+        editando, grade do plano, pontas e cotas."""
         if not self.j.proj:
             return
         if not (self.ativo or self.membro or self.escolhendo or self.criando_plano) and self.j.mostrando_resultado():
@@ -47,7 +48,7 @@ class DesenhoEsbocoMixin:
                 pl.add_mesh(pv.line_segments_from_points(np.array(G).reshape(-1, 3) + atras), color="#d5dde5",
                             line_width=1, pickable=False)
             self._desenhar_origem(pl, p, 0.035 * tam_pl)
-        st = self.estado() if self.ativo else None
+        st = self.estado()                            # dentro e fora da edição: preta definida, azul sub
         esb = S.esboco_do_modelo(self.m)
         if ls:
             outros = [k for k, ln in enumerate(ls) if not self._meu(ln)]        # de outro esboço: cinza

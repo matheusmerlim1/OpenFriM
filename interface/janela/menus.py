@@ -166,7 +166,8 @@ class MenusMixin:
         from PySide6.QtWidgets import QSizePolicy, QToolButton, QMenu
         mola = QWidget()
         mola.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
-        tb.addWidget(mola)                                   # o botão fica no canto, no fim da barra
+        self.tb_principal = tb
+        self.ac_mola_tb = tb.addWidget(mola)                 # o botão fica no canto, no fim da barra
         self.bt_config = QToolButton()
         self.bt_config.setText("⚙ Configurações")
         self.bt_config.setToolButtonStyle(Qt.ToolButtonTextOnly)

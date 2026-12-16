@@ -104,3 +104,22 @@ def test_menu_configuracoes_troca_tema(j):
     alvo = "escuro" if j.tema == "claro" else "claro"
     next(a for a in mt.actions() if a.text().lower() == alvo).trigger()
     assert j.tema == alvo and j.ac_escuro.isChecked() == (alvo == "escuro")
+
+
+def test_estrutura_e_cores_na_barra_de_cima(j):
+    """16/dez: 'Estrutura: linhas/perfis' e 'Cores das linhas…' ficam na barra de cima (antes de ⚙), fora da aba
+    Perfil — usados a qualquer momento; o texto não fica cortado."""
+    from PySide6.QtGui import QFontMetrics
+    acs = j.tb_principal.actions()
+    i_mola = acs.index(j.ac_mola_tb)
+    assert acs.index(j.ac_perfis) < i_mola and acs.index(j.ac_cores) < i_mola
+    j.resize(1600, 900)
+    j.show()
+    for a in (j.ac_perfis, j.ac_cores):
+        bt = j.tb_principal.widgetForAction(a)
+        assert bt.isVisible()
+        assert bt.width() >= QFontMetrics(bt.font()).horizontalAdvance(a.text().replace("\n", " "))
+    j.ac_perfis.trigger()
+    assert j.ac_perfis.text() == "Estrutura: linhas"
+    nomes_cm = [a.text() for a in j.findChildren(type(j.ac_perfis)) if a is not j.ac_perfis and a.text().startswith("Estrutura")]
+    assert not nomes_cm                                       # não há uma cópia na faixa de comandos

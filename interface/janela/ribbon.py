@@ -71,12 +71,14 @@ class RibbonMixin:
         p.separador()
         self.ac_perfis = c("estr_perfil", "Estrutura: perfis", lambda: None,
                            "Trocar entre mostrar a estrutura com os PERFIS (forma real) ou só com LINHAS")
-        p.grande(self.ac_perfis)
         p.grande(c("meus_perfis", "Meus perfis…", lambda: self.meus_perfis(),
                    "Criar, editar e remover perfis do seu catálogo — depois escolha-os no seletor de perfis "
                    "(norma 'Meus perfis'), em qualquer modelo, como no SAP2000"))
-        p.grande(c("cores", "Cores das linhas…", lambda: self.cores_linhas(),
-                   "Cor das linhas e dos perfis: mesma cor por perfil, por material ou uma só; clique para trocar"))
+        self.ac_cores = c("cores", "Cores das linhas…", lambda: self.cores_linhas(),
+                          "Cor das linhas e dos perfis: mesma cor por perfil, por material ou uma só; clique para trocar")
+        self.tb_principal.insertSeparator(self.ac_mola_tb)
+        for a in (self.ac_perfis, self.ac_cores):              # usados a qualquer momento → barra de cima (16/dez)
+            self.tb_principal.insertAction(self.ac_mola_tb, a)
         aba_pau_de_carga(self, cm, c)                          # 3) TRELIÇA E PAU DE CARGA (aba própria, 16/dez)
         p = cm.aba("4 Fixações e cargas", "Apoios, cargas e combinações")
         p.grande(c("fixacao", "Fixação", lambda: self.abrir_pm("fixacao"), "Apoios: engaste, rótula, rolete…"))
@@ -213,7 +215,6 @@ class RibbonMixin:
         for a in (self.ac_valores, self.ac_legenda):
             a.setCheckable(True)
             p.grande(a)
-        p.grande(self.ac_perfis)                               # o da estrutura também aqui (ligados em _paineis)
         # 7) REFERÊNCIA: cada norma (equações, fatores de carga, passo a passo das contas) — pedido 09/dez
         p = cm.aba("7 Referência", "Normas usadas: a matemática, os fatores de carga e o passo a passo das contas")
         from nucleo.normas import NORMAS as _NORMAS

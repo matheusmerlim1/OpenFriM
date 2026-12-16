@@ -257,7 +257,8 @@ def test_botao_estrutura_e_resultados_em_linhas_ou_perfis(j):
     j.novo("viga")
     b2 = j.cm.paginas["2 Perfil"].botoes
     b5 = j.cm.paginas["6 Resultados"].botoes
-    assert "Estrutura: perfis" in b2 and {"Resultados: perfis", "Estrutura: perfis"} <= set(b5)
+    assert "Resultados: perfis" in b5 and "Estrutura: perfis" not in b2      # 16/dez: estrutura na barra de cima
+    assert j.ac_perfis in j.tb_principal.actions()
     j.mostrar_resultado("Modelo (seções)")
     j.ck_perfis.setChecked(True)
     j.desenhar()
