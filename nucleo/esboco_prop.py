@@ -112,6 +112,23 @@ def mover_ponto(m, plano: Plano | None, ref: str, valor) -> dict:
     return {"mudou": 1}
 
 
+def mudar_linha_3d(m, ref: str, comprimento: float) -> dict:
+    """Esboço 3D: comprimento digitado → a ponta b anda na direção a→b (a fica), respeitando as relações."""
+    o = R.entidade(esboco_do_modelo(m), _base(ref))
+    if o is None:
+        raise ValueError(f"{ref} não existe")
+    if o.get("perfil"):
+        raise ValueError(f"{ref} já é membro ({o['perfil']}): mude a barra, não a linha")
+    a, b = np.asarray(o["a"], float), np.asarray(o["b"], float)
+    L0, L = float(np.linalg.norm(b - a)), float(comprimento)
+    if L <= 0.5 or L0 <= 1e-9:
+        raise ValueError("comprimento tem de ser positivo")
+    if abs(L - L0) <= 1e-6:
+        return {"mudou": 0}
+    R.arrastar(m, b.copy(), a + (b - a) * (L / L0))
+    return {"mudou": 1}
+
+
 def mudar_linha(m, plano: Plano, ref: str, comprimento: float | None = None, angulo: float | None = None,
                 a=None, b=None) -> dict:
     """Muda comprimento/ângulo (a ponta b anda; a fica) ou as pontas (uv) de uma linha, respeitando as relações.

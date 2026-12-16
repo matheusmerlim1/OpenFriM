@@ -179,6 +179,9 @@ class PainelPropriedades(QWidget):
             editavel = linha and p["estado"] != "def" and not p.get("perfil")
             for s in (self.sp_comp, self.sp_ang, self.sp_au, self.sp_av, self.sp_bu, self.sp_bv):
                 s.setReadOnly(not (editavel or pt))
+            if linha and p.get("angulo") is None:                # esboço 3D: pontas em (x, y) não se editam
+                for s in (self.sp_ang, self.sp_au, self.sp_av, self.sp_bu, self.sp_bv):
+                    s.setReadOnly(True)
             for s in (self.sp_x, self.sp_y, self.sp_z):
                 s.setReadOnly(not pt)
             self.lb_info.setText(

@@ -73,3 +73,21 @@ def test_clicar_na_ponta_no_esboco_3d_mostra_xyz_e_ajusta(j):
     assert pr.sp_z.value() == pytest.approx(750)                           # o painel mostra o valor novo
     j.desfazer()
     assert np.allclose(j.proj.sap.esboco["linhas"][0]["b"], (2000, 0, 0))
+
+
+def test_comprimento_digitado_com_enter_no_esboco_3d_muda_a_linha(j):
+    """Erro (16/dez): no esboço 3D o campo Comprimento aceitava o valor, mas o Enter não mudava nada."""
+    e = j.esb
+    e.entrar(plano=S.ESBOCO_3D)
+    e.pe.sp_grade.setValue(100)
+    e.usar("linha")
+    e.clique(*_tela(j, (0, 0, 0)))
+    e.clique(*_tela(j, (2000, 0, 0)))
+    e.usar("selecionar")
+    e.selecionar([0])
+    pr = e.pe.prop
+    assert not pr.isHidden() and not pr.sp_comp.isReadOnly() and pr.sp_au.isReadOnly()
+    pr.sp_comp.setValue(1250)
+    pr.sp_comp.editingFinished.emit()
+    ln = j.proj.sap.esboco["linhas"][0]
+    assert np.allclose(ln["a"], (0, 0, 0)) and np.allclose(ln["b"], (1250, 0, 0))

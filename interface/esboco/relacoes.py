@@ -128,11 +128,14 @@ class RelacoesMixin:
     def mudar_parametros(self, d: dict):
         """Propriedades da linha: comprimento/ângulo/pontas digitados → a linha muda respeitando as relações."""
         refs = [r for r in self.refs_sel() if r[0] == "L" and "." not in r]
-        if len(refs) != 1 or self.plano is None or self.modo3d:
+        if len(refs) != 1 or self.plano is None or (self.modo3d and "comprimento" not in d):
             return False
         self.marco()
         try:
-            PR.mudar_linha(self.m, self.plano, refs[0], **d)
+            if self.modo3d:                                      # 3D: só o comprimento (as pontas são X, Y, Z)
+                PR.mudar_linha_3d(self.m, refs[0], d["comprimento"])
+            else:
+                PR.mudar_linha(self.m, self.plano, refs[0], **d)
         except ValueError as ex:
             vars(self.m).update(self.historico.pop())
             self._painel_rel()                                   # volta os campos ao valor de antes
