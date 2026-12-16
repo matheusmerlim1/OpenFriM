@@ -33,8 +33,10 @@ def _unico(vals, tol=TOL) -> list[float]:
 
 def geometria(m, t: dict) -> dict:
     """{O, U, V (unitários), xu, xv (posições dos montantes, mm, a partir de O), Lu, Lv, z (cotas dos níveis, mm),
-    tubos: [(a_real, b_real, papel, a_eixo, b_eixo, barras)]} da feature."""
-    segs = T3.segmentos(m, t)
+    tubos: [(a_real, b_real, papel, a_eixo, b_eixo, barras)]} da feature. t de tipo "soltos" (tubos sem feature,
+    nucleo.en12811_soltos) traz os segmentos (eixos ajustados à grade) e os tubos reais prontos."""
+    soltos = t.get("tipo") == "soltos"
+    segs = t["segmentos"] if soltos else T3.segmentos(m, t)
     mont = [(np.asarray(a, float), np.asarray(b, float)) for a, b, p in segs if p == "montante"]
     lon = [(np.asarray(a, float), np.asarray(b, float)) for a, b, p in segs if p == "longarina"]
     tra = [(np.asarray(a, float), np.asarray(b, float)) for a, b, p in segs if p == "travessa"]
@@ -57,7 +59,7 @@ def geometria(m, t: dict) -> dict:
     xv = _unico([v - min(vs) for v in vs])
     z = _unico([float(a[2]) for a, b in lon + tra])
     from nucleo.andaime_exc import barras_por_tubo
-    reais = T3.tubos(m, t)
+    reais = t["tubos"] if soltos else T3.tubos(m, t)
     grupos = barras_por_tubo(m, [(a, b, p) for a, b, p, _ in reais], t.get("barras", []))
     from nucleo.ligar_tubos import eh_ligacao
     tubos = []

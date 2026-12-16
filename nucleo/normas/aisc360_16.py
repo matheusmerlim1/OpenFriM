@@ -37,6 +37,7 @@ class Secao:
     xo: float = 0.0            # U: distância centroide–centro de cisalhamento (ao longo do eixo de simetria? não: perpendicular)
     Aw2: float = 0.0           # área de cisalhamento (eixo 2)
     Aw3: float = 0.0
+    conjunto: bool = False     # feixe de tubos em ação conjunta (nucleo.feixe_conjunto): I33 ≠ I22, flexão por eixo
 
     @property
     def rx(self):
@@ -54,7 +55,8 @@ class Secao:
         sec = cls(nome=s["SectionName"], forma=forma, d=s["t3"], bf=s.get("t2", 0.0), tf=s.get("tf", 0.0),
                   tw=s.get("tw", 0.0), A=s["Area"], Ix=s["I33"], Iy=s["I22"], J=s["TorsConst"], Cw=s.get("Cw", 0.0) or 0.0,
                   Sx=sx, Sy=sy, Zx=s["Z33"], Zy=s["Z22"],
-                  Aw2=s.get("AS2", 0.0), Aw3=s.get("AS3", 0.0))
+                  Aw2=s.get("AS2", 0.0), Aw3=s.get("AS3", 0.0),
+                  conjunto=str(s.get("Conjunto", "")).lower() in ("sim", "yes", "true", "1"))
         if not sec.Cw and forma == "I/Wide Flange":
             sec.Cw = sec.Iy * (sec.d - sec.tf) ** 2 / 4          # .$2k sem Cw: perfil I duplamente simétrico
         if forma == "Channel":
@@ -167,9 +169,15 @@ def flexao_forte(sec: Secao, E, G, Fy, Lb, Cb) -> tuple[float, dict]:
     return Mn, {"eq": eq if Mltb <= Mflb else "F3", "Lp": Lp, "Lr": Lr, "Cb": Cb, "Mp": Mp}
 
 
+def eixo_fraco(sec: Secao) -> Secao:
+    """Feixe em ação conjunta: a mesma seção com as propriedades do eixo 2 no lugar das do eixo 3."""
+    from dataclasses import replace
+    return replace(sec, Ix=sec.Iy, Sx=sec.Sy, Zx=sec.Zy) if sec.conjunto else sec
+
+
 def flexao_fraca(sec: Secao, E, Fy) -> tuple[float, dict]:
     if sec.forma == "Pipe":
-        return flexao_forte(sec, E, 0, Fy, 0, 1)
+        return flexao_forte(eixo_fraco(sec), E, 0, Fy, 0, 1)
     lam = sec.bf / sec.tf if sec.forma == "Channel" else sec.bf / (2 * sec.tf)
     lp, lr = 0.38 * math.sqrt(E / Fy), 1.0 * math.sqrt(E / Fy)
     Mp = min(Fy * sec.Zy, 1.6 * Fy * sec.Sy)
@@ -219,7 +227,7 @@ def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estaco
         for p in pts:
             P = p["P"]
             Pr, Pc = (-P, Pc_c) if P < 0 else (P, Pc_t)
-            if sec.forma == "Pipe":
+            if sec.forma == "Pipe" and not sec.conjunto:
                 Mrx, Mry = math.hypot(p["M2"], p["M3"]), 0.0
             else:
                 Mrx, Mry = abs(p["M3"]), abs(p["M2"])

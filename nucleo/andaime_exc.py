@@ -86,14 +86,30 @@ def _na_reta(m, f, a, u, L, tol=1.0) -> bool:
     return True
 
 
-def barras_por_tubo(m, tubos: list, barras) -> list[list[int]]:
-    """Barras de cada tubo (a, b, papel) — as que ficam sobre a reta dele, dentro do trecho."""
+def barras_por_tubo(m, tubos: list, barras, bloco: int = 32, tol: float = 1.0) -> list[list[int]]:
+    """Barras de cada tubo (a, b, papel) — as que ficam sobre a reta dele, dentro do trecho (o mesmo teste de
+    _na_reta, na ordem de `barras`). Em blocos de tubos × todas as barras (numpy), como _tubos_das_barras em
+    nucleo.abracadeiras: a busca tubo a tubo, barra a barra, era O(barras × tubos) em Python (16/dez)."""
+    fs = [f for f in barras if f in m.barras]
+    if not tubos:
+        return []
+    if not fs:
+        return [[] for _ in tubos]
+    A = np.array([np.asarray(a, float) for a, _, _ in tubos])
+    D = np.array([np.asarray(b, float) for _, b, _ in tubos]) - A
+    L = np.linalg.norm(D, axis=1)
+    U = D / L[:, None]
+    P = np.array([[m.juntas[m.barras[f][q]] for q in ("i", "j")] for f in fs], float)      # (nb, 2, 3)
     out = []
-    for a, b, _ in tubos:
-        a, b = np.asarray(a, float), np.asarray(b, float)
-        L = float(np.linalg.norm(b - a))
-        u = (b - a) / L
-        out.append([f for f in barras if f in m.barras and _na_reta(m, f, a, u, L)])
+    for c in range(0, len(tubos), bloco):
+        a, u, l_ = A[c:c + bloco], U[c:c + bloco], L[c:c + bloco]
+        ok = np.ones((len(a), len(fs)), bool)
+        for q in (0, 1):
+            d = P[None, :, q, :] - a[:, None, :]                                           # (nt, nb, 3)
+            s = np.einsum("tbx,tx->tb", d, u)
+            perp = np.linalg.norm(np.cross(d, u[:, None, :]), axis=2)
+            ok &= (perp <= tol) & (s >= -tol) & (s <= l_[:, None] + tol)
+        out += [[fs[i] for i in np.flatnonzero(linha)] for linha in ok]
     return out
 
 

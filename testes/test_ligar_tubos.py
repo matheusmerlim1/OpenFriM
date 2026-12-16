@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from nucleo import abracadeiras as AB
+from nucleo import feixe_conjunto as FC
 from nucleo import ligar_tubos as LT
 from nucleo import modelador as M
 from nucleo.projeto import Projeto
@@ -65,8 +66,10 @@ def test_tubo_sem_contato_e_cruzamento_no_eixo(tmp_path):
 
 def test_tubos_lado_a_lado_viram_uma_linha_com_n_tubos(tmp_path):
     """Travessa tripla (3 tubos paralelos encostados): pedido de 16/dez — tubos lado a lado são UMA linha para o
-    programa, calculada com a quantidade de tubos (antes: 3 barras ligadas por abraçadeiras paralelas)."""
+    programa, calculada com a quantidade de tubos (antes: 3 barras ligadas por abraçadeiras paralelas). Caminho SEM
+    ação conjunta (opção de comparação; o padrão é o feixe em conjunto — test_feixe_conjunto)."""
     m, p = _portico(tmp_path)
+    FC.definir(m, False)
     for y in (98.3, 148.3):                                   # 2º e 3º tubos da tripla, por fora
         M.adicionar_barra(m, M.adicionar_no(m, -100, y, 2000), M.adicionar_no(m, 2100, y, 2000), "T48")
     r = LT.ligar(m)

@@ -140,10 +140,15 @@ def aneis_3d(xi, xj, s: dict, cardinal: int = 10, ang: float = 0.0) -> list[np.n
     _, e2, e3 = eixos_barra(xi, xj, ang)
     rs = aneis(s)
     n = int(s.get("Tubos", 1) or 1)
-    if n > 1:                                        # feixe (andaime): n tubos lado a lado, com folga de 25 % do Ø
+    if s.get("FeixeOffsets"):                        # feixe em ação conjunta: cada tubo onde está (d3, d2)
+        from .feixe_conjunto import offsets
+        rs = [r + np.array([d3, d2]) for d2, d3 in offsets(s) for r in rs]
+    elif n > 1:                                        # feixe (andaime): n tubos lado a lado, com folga de 25 % do Ø
         D = 1.25 * float(s.get("t3", 0) or 0)       # para cada tubo aparecer separado (pedido de 15/dez)
         rs = [r + np.array([(k - (n - 1) / 2) * D, 0.0]) for k in range(n) for r in rs]
     c = deslocamento_caixa(int(cardinal or 10), s, rs)
+    if s.get("FeixeOffsets") and int(cardinal or 10) in (10, 11):
+        c = np.zeros(2)                              # offsets já em torno do centroide do feixe
     xi = np.asarray(xi, float)
     return [np.array([xi + (p[0] + c[0]) * e3 + (p[1] + c[1]) * e2 for p in r]) for r in rs]
 

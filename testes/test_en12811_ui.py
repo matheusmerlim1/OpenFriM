@@ -100,3 +100,18 @@ def test_abracadeiras_pela_janela_usam_segunda_ordem(j, monkeypatch):
         return True
     j.abracadeiras(escolher)
     assert ("ENU01", "2a") in j.proj.rodadas and any("2ª ordem" in t for t in logs)
+
+
+def test_dialogo_com_tubos_soltos_do_solidworks(j):
+    """Sem feature Andaime, os tubos soltos (importados) aparecem como andaime no diálogo e geram as combinações."""
+    from nucleo import en12811_soltos as SO
+    from testes.test_en12811_soltos import _importado
+    j.proj.sap = _importado()
+    j.editor.recarregar()
+    j._modelo_mudou()
+
+    def preencher(d):
+        assert d.cb_andaime.currentData() == SO.NOME and d.ls_niveis.count() == 2
+        return True
+    res = U.abrir(j, preencher)
+    assert res and any(k.startswith("ENK") for k in res.combos)
