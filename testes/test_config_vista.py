@@ -123,3 +123,14 @@ def test_estrutura_e_cores_na_barra_de_cima(j):
     assert j.ac_perfis.text() == "Estrutura: linhas"
     nomes_cm = [a.text() for a in j.findChildren(type(j.ac_perfis)) if a is not j.ac_perfis and a.text().startswith("Estrutura")]
     assert not nomes_cm                                       # não há uma cópia na faixa de comandos
+
+
+def test_secoes_barras_e_tabela_de_areas_so_no_painel_direito(j):
+    """16/dez: Seções, Barras e Tabela de áreas saíram da faixa — os dados ficam nas abas do painel direito."""
+    b2 = j.cm.paginas["2 Perfil"].botoes
+    assert not {"Seções", "Barras", "Tabela de áreas"} & {t.replace("\n", " ") for t in b2}
+    abas = [j.editor.abas.tabText(k) for k in range(j.editor.abas.count())]
+    assert {"Seções", "Barras", "Áreas"} <= set(abas)
+    j.ac_direita.setChecked(False)
+    j.ac_direita.setChecked(True)
+    assert j.mostrar_aba("Barras") and j.editor.abas.tabText(j.editor.abas.currentIndex()) == "Barras"

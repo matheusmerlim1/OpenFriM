@@ -59,15 +59,11 @@ class RibbonMixin:
                    "Linhas do esboço → barras: escolha o perfil, onde ele se alinha (topo, centro…) e a rotação", "M"))
         botoes_soldagem(self, p, c)                            # Chapa, Tratamento de canto
         p.separador()
-        p.grande(c("secao", "Seções", lambda: self.mostrar_aba("Seções"), "Seções do modelo e catálogo de perfis"))
+        # Seções, Barras e Tabela de áreas saíram da faixa (16/dez): são abas do painel direito (botão Painel direito)
         p.grande(c("material", "Materiais", lambda: self.abrir_pm("material"), "Escolha o material e clique nos perfis"))
-        p.grande(c("tabela_barras", "Barras", lambda: self.mostrar_aba("Barras"),
-                   "Tabela das barras (perfil, ponto de inserção, liberações)"))
         p.grande(c("area", "Áreas", lambda: self.abrir_pm("area"),
                    "Criar área clicando nas barras que fecham o contorno (ou dentro de um painel fechado), como o "
                    "Membro estrutural: só carga (None), diafragma, corpo rígido, membrana, placa ou casca"))
-        p.grande(c("tabela_areas", "Tabela de áreas", lambda: self.mostrar_aba("Áreas"),
-                   "Tabela das seções de área, das áreas e das cargas de área (como no SAP2000)"))
         p.separador()
         self.ac_perfis = c("estr_perfil", "Estrutura: perfis", lambda: None,
                            "Trocar entre mostrar a estrutura com os PERFIS (forma real) ou só com LINHAS")
