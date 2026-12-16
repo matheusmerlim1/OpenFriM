@@ -67,8 +67,10 @@ def test_atualizar_leva_apoios_cargas_e_combinacoes():
     assert av == [] and novo.restricoes == {m[0]: velho.restricoes[n[0]]}
     assert novo.combos == velho.combos and novo.padroes["LIVE"].nos[0][0] == m[1]
     v2 = next(f for f, b in novo.barras.items() if {b["i"], b["j"]} == {m[1], m[2]})
-    (c,) = novo.padroes["LIVE"].barras
-    assert c.barra == v2 and c.trechos[0][2:] == (3.0, 1.0) and novo.barras[v2]["rel_i"] == ("M2J", "M3J")
+    (c,) = novo.padroes["LIVE"].barras                                 # a barra volta ao sentido do modelo (16/dez):
+    b2 = novo.barras[v2]                                                # q = 3 e rótulas na ponta sobre o nó m[2]
+    assert c.barra == v2 and (b2["i"], b2["j"]) == (m[1], m[2])
+    assert c.trechos[0][2:] == (1.0, 3.0) and b2["rel_j"] == ("M2J", "M3J") and b2["rel_i"] == ()
     sem, _ = _portico(sem_viga=True)                                    # a viga saiu do documento
     av = O.atualizar(velho, sem)
     assert any("carga na barra" in a for a in av) and sem.padroes["LIVE"].barras == []
@@ -98,6 +100,9 @@ def test_ao_abrir_pergunta_e_atualiza(j, tmp_path, monkeypatch):
     j.responder_origem = lambda mud: (perguntas.append(mud), False)[1]
     j.abrir(str(arq))
     assert len(perguntas) == 1 and j.proj.sap.juntas and max(c[2] for c in j.proj.sap.juntas.values()) == 3000
+    j.abrir(str(arq))                                                   # "não": só pergunta se o arquivo mudar de novo
+    assert len(perguntas) == 1
+    doc.write_bytes(b"versao 3 - pilares de 3,5 m")
     from nucleo import sw_com
     monkeypatch.setattr(sw_com, "disponivel", lambda: True)
     monkeypatch.setattr(sw_com, "ler_peca", lambda a, pid=None, log=None: dados(3500))

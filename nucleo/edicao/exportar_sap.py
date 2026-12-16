@@ -96,6 +96,9 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
     cores, seções exatas, esboço, tipos de área), que o SAP2000 não conhece; o arquivo do projeto não muda."""
     T: list[tuple[str, list[str]]] = []
     J, F = m.nome_junta, m.nome_barra
+    if not limpo:                                   # gravado sobre o próprio documento de origem: sem vínculo com ele
+        from nucleo.origem import desvincular_se_mesmo
+        desvincular_se_mesmo(m, caminho)
 
     def tab(nome, linhas):
         if linhas:
