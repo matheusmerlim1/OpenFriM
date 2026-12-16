@@ -35,8 +35,8 @@ def botoes(j, p, c):
                    "do esboço × espessura, direção, material e malha — casca ligada às vigas")
     p.grande(j.ac_chapa)
     j.ac_canto = c("canto", "Canto", lambda: j.esb.escolher_canto(),
-                   "Encontro de perfis (Tratamento de canto do SOLIDWORKS): clique no nó — meia-esquadria, topo 1/2, "
-                   "folga e ligação rígida ou rotulada na análise")
+                   "Tratamento de canto (Trim do SOLIDWORKS): bolinha em cada encontro de perfis; clique na bolinha — "
+                   "meia-esquadria, topo 1/2, ordem de corte, folga e ligação rígida ou rotulada")
     p.grande(j.ac_canto)
     _grandes(j, p, c, SOLDAGEM)
     j.ac_lista_soldas = c("lista_soldas", "Lista de soldas", lambda: j.esb.mostrar_lista_soldas(),

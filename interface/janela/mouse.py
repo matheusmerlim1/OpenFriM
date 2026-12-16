@@ -101,10 +101,10 @@ class MouseMixin:
                 obj.GetCommand(self._tag_clique).SetAbortFlag(1)
             self.esb.clique_solda(*obj.GetEventPosition())
             return
-        if self.proj and self.esb.escolhendo_canto:              # Tratamento de canto: o clique escolhe o nó
+        if self.proj and self.esb.escolhendo_canto:              # Tratamento de canto: o clique na bolinha abre o popup
             if self._tag_clique is not None and hasattr(obj, "GetCommand"):
                 obj.GetCommand(self._tag_clique).SetAbortFlag(1)
-            self.esb.canto_clicado(self.entidade_na_tela(*obj.GetEventPosition(), "nos"))
+            self.esb.clique_canto(*obj.GetEventPosition())
             return
         if self.proj and getattr(self, "abrac_modo", None) == "ponto" and \
                 self.clique_abracadeira(*obj.GetEventPosition()):      # abraçadeiras: o clique escolhe a conexão

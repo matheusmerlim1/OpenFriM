@@ -135,7 +135,8 @@ def ler_s2k(T: dict) -> dict:
     for r in T.get(T_CANTOS, []):
         e.setdefault("cantos", []).append({"no": int(float(r["No"])), "tratamento": str(r["Tratamento"]),
                                            "folga": float(r.get("Folga", 0) or 0), "ligacao": str(r["Ligacao"]),
-                                           "ordem": [int(float(x)) for x in str(r["Ordem"]).split(";") if x]})
+                                           "ordem": [int(float(x)) for x in str(r["Ordem"]).split(";") if x],
+                                           "juntar": str(r.get("Juntar", "Nao")) == "Sim"})
     if T.get(T_ACESSORIOS):
         from nucleo.acessorios import ler_s2k as _ler_acessorios
         e["acessorios"] = _ler_acessorios(T[T_ACESSORIOS])

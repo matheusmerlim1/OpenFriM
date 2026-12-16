@@ -49,8 +49,9 @@ class AcoesSoldagemMixin:
             j.novo()
         if self.ativo:
             self.sair(True)
-        for fechar in ("fechar_canto", "fechar_solda"):
-            getattr(self, fechar)()
+        if self.escolhendo_canto:
+            self.sair_canto()
+        self.fechar_solda()
         if self.chapa_pm:
             self.fechar_chapa()
         self.ferr_solda, self._fs, self._fs_pts = modo, {}, []
@@ -177,16 +178,17 @@ class AcoesSoldagemMixin:
                 pass
             elif modo == "tampa" and fs:
                 j.marco()
-                a = ACC.tampa(m, e, fs["barra"], fs["ponta"], v["espessura"], v["direcao"], v["recuo"])
+                a = ACC.tampa(m, e, fs["barra"], fs["ponta"], v["espessura"], v["direcao"], v["recuo"],
+                              nome=fs.get("nome"))
                 j.log(f"{a['nome']}: {v['espessura']:g} mm na ponta {fs['ponta'].upper()} da barra {fs['barra']}.")
             elif modo == "reforco" and fs:
                 j.marco()
-                a = ACC.reforco(m, e, fs["no"], fs["barras"], v["d1"], v["d2"], v["espessura"])
+                a = ACC.reforco(m, e, fs["no"], fs["barras"], v["d1"], v["d2"], v["espessura"], nome=fs.get("nome"))
                 j.log(f"{a['nome']}: {v['d1']:g} × {v['d2']:g} mm, {v['espessura']:g} mm, no nó {fs['no']} (casca "
                       "na análise).")
             elif modo == "solda" and fs:
                 j.marco()
-                a = ACC.solda(m, e, fs["no"], fs["barras"], v["perna"])
+                a = ACC.solda(m, e, fs["no"], fs["barras"], v["perna"], nome=fs.get("nome"))
                 L = ACC.comprimento_solda(m, a)
                 j.log(f"{a['nome']}: filete {v['perna']:g} mm (garganta {0.707 * v['perna']:.1f} mm), {L:.0f} mm.")
             elif modo in ("corte", "furo", "chanfro") and fs.get("chapa"):

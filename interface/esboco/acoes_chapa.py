@@ -61,7 +61,7 @@ class AcoesChapaMixin:
         if not rs:
             j.log(f"Chapa: o {c['esboco']} não tem contorno fechado (linhas e arcos ligados nas pontas).")
             return False
-        self.pch.carregar(c, rs, titulo)
+        self.pch.carregar(c, rs, titulo, self.esbocos_com_contorno() or [c["esboco"]])
         self.chapa_pm, self._chapa_def = True, c
         if j.pilha.indexOf(self.area_pch) < 0:
             j.pilha.addWidget(self.area_pch)
@@ -73,6 +73,26 @@ class AcoesChapaMixin:
             j.cm.mostrar("2 Perfil")
         j.log(f"Chapa no {c['esboco']}: ajuste a espessura e a direção; ✓ (Enter) cria, ✗ (Esc) cancela.")
         j.desenhar()
+        return True
+
+    def esbocos_com_contorno(self) -> list[str]:
+        """Esboços que têm contorno fechado (os que podem ir no "De" da chapa), na ordem da árvore."""
+        return [n for n in ES.nomes(S.esboco_do_modelo(self.m))
+                if CH.regioes_da(self.m, {"esboco": n}, todas=True)[1]]
+
+    def trocar_esboco_chapa(self, nome: str) -> bool:
+        """Outro esboço no "De": os contornos selecionados passam a ser os dele (padrão) e a prévia acompanha."""
+        if not self.chapa_pm or self._chapa_def is None:
+            return False
+        _, rs = CH.regioes_da(self.m, {"esboco": nome}, todas=True)
+        if not rs:
+            self.j.log(f"Chapa: o {nome} não tem contorno fechado.")
+            return False
+        c = {**self._chapa_def, **self.pch.valores(), "esboco": nome, "regioes": None}
+        self._chapa_def = c
+        self.pch.carregar(c, rs, self.pch.lb_titulo.text(), self.esbocos_com_contorno() or [nome])
+        self.j.log(f"Chapa no {nome}: {len(rs)} contorno(s) fechado(s).")
+        self.j.desenhar()
         return True
 
     def chapa_atual(self) -> dict:

@@ -33,7 +33,6 @@ from interface.esboco.previa3d import Previa3DMixin
 from interface.esboco.acoes_trelica import AcoesTrelicaMixin
 from interface.esboco.acoes_tubos import AcoesTubosMixin
 from interface.esboco.painel_ferramenta import PainelFerramenta
-from interface.esboco.painel_canto import PainelCanto
 from interface.esboco.acoes_chapa import AcoesChapaMixin
 from interface.esboco.painel_chapa import PainelChapa
 from interface.esboco.tesoura import TesouraMixin
@@ -97,16 +96,12 @@ class ControleEsboco(PlanoMixin, PlanoPMMixin, TelaMixin, CliquesMixin, Relacoes
         self.pfs.ok.connect(lambda: self.aplicar_solda() if self.ferr_solda != "aparar" else self.fechar_solda())
         self.pfs.cancelar.connect(self.fechar_solda)
         self.pfs.mudou.connect(self._fs_mudou)
-        self.pcn = PainelCanto()                                    # PropertyManager Tratamento de canto
-        self.area_pcn = rolagem(self.pcn)
-        self.pcn.ok.connect(self.aplicar_canto)
-        self.pcn.cancelar.connect(self.fechar_canto)
-        self.pcn.mudou.connect(self._previa_canto)
         self.pch = PainelChapa()                                    # PropertyManager Chapa (Ressalto extrudado)
         self.area_pch = rolagem(self.pch)
         self.pch.ok.connect(self.aplicar_chapa)
         self.pch.cancelar.connect(self.fechar_chapa)
         self.pch.mudou.connect(lambda: self.j.desenhar() if self.chapa_pm else None)
+        self.pch.esboco_mudou.connect(self.trocar_esboco_chapa)
         self.pmb.ok.connect(self.aplicar_membro)
         self.pmb.cancelar.connect(self.fechar_membro)
         self.pe.cb_plano.currentIndexChanged.connect(self._plano_escolhido)

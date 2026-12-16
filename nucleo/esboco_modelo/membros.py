@@ -278,7 +278,8 @@ def tabelas_s2k(m) -> list[tuple[str, list[dict]]]:
                                               ";".join(str(k) for k in c["regioes"]) or "nenhuma")
                                          for c in e.get("chapas", [])]),
             (T_CANTOS, [dict(No=c["no"], Tratamento=c["tratamento"], Folga=c["folga"], Ligacao=c["ligacao"],
-                             Ordem=";".join(str(f) for f in c["ordem"])) for c in e.get("cantos", [])]),
+                             Ordem=";".join(str(f) for f in c["ordem"]), Juntar="Sim" if c.get("juntar") else "Nao")
+                        for c in e.get("cantos", [])]),
             (T_ACESSORIOS, _acessorios(e)), _trelicas(e)]
 
 

@@ -2,7 +2,9 @@
 acabamento dos perfis 3D — nenhum, meia-esquadria, topo 1 (a 1ª barra passa) ou topo 2 (a 2ª passa), com folga — e a
 ligação na análise: rígida ou rotulada (libera M2 e M3 nas pontas das barras que chegam, menos a 1ª, que continua).
 
-Guardado no esboço do modelo (e["cantos"]: [{"no": junta, "tratamento", "folga", "ligacao", "ordem": [barras]}])."""
+Guardado no esboço do modelo (e["cantos"]: [{"no": junta, "tratamento", "folga", "ligacao", "ordem": [barras],
+"juntar": unir os corpos da meia-esquadria}]). Na vista, cada encontro ganha uma bolinha (encontros); a ordem das barras
+é a "ordem de corte" (Trim Order) do SOLIDWORKS."""
 from __future__ import annotations
 
 import numpy as np
@@ -10,6 +12,8 @@ import numpy as np
 TRATAMENTOS = {"nenhum": "Nenhum (perfis até o nó)", "esquadria": "Meia-esquadria", "topo1": "Topo 1 — a 1ª passa",
                "topo2": "Topo 2 — a 2ª passa"}
 LIGACOES = {"rigida": "Rígida (soldada)", "rotulada": "Rotulada (libera M2 e M3)"}
+BOTOES_SW = {"esquadria": "Meia-esquadria (End Miter)", "topo1": "Topo 1 — a 1ª passa (End Butt 1)",
+             "topo2": "Topo 2 — a 2ª passa (End Butt 2)"}
 REL_ROTULA = {"i": ("M2I", "M3I"), "j": ("M2J", "M3J")}
 
 
@@ -27,16 +31,47 @@ def e_encontro(m, no: int) -> bool:
     return len(barras_no(m, no)) >= 2
 
 
+def colinear(m, no: int, tol: float = 1e-6) -> bool:
+    """Duas barras em linha reta no nó: é só uma emenda, não um canto (o SOLIDWORKS não põe bolinha)."""
+    pts = barras_no(m, no)
+    if len(pts) != 2:
+        return False
+    P = np.asarray(m.juntas[no], float)
+    d = []
+    for f, _ in pts:
+        b = m.barras[f]
+        q = np.asarray(m.juntas[b["j"] if b["i"] == no else b["i"]], float) - P
+        d.append(q / max(np.linalg.norm(q), 1e-12))
+    return float(d[0] @ d[1]) < -1 + tol
+
+
+def encontros(m) -> list[int]:
+    """Nós onde fica uma bolinha de canto: 2 ou mais barras terminam ali e não é emenda reta."""
+    return [j for j in sorted(m.juntas) if e_encontro(m, j) and not colinear(m, j)]
+
+
+def texto(m, c: dict) -> str:
+    """Texto curto do canto (árvore e mensagens): nó, acabamento, folga, ligação."""
+    rot = m.rotulos.get("juntas", {}).get(c["no"], c["no"]) if hasattr(m, "rotulos") else c["no"]
+    t = f"Nó {rot}: {TRATAMENTOS.get(c['tratamento'], c['tratamento'])}"
+    if c.get("folga"):
+        t += f", folga {float(c['folga']):g} mm"
+    if c.get("juntar") and c["tratamento"] == "esquadria":
+        t += ", corpos unidos"
+    return t + (", rotulada" if c.get("ligacao") == "rotulada" else "")
+
+
 def do_no(e: dict, no: int) -> dict | None:
     return next((c for c in lista(e) if c["no"] == no), None)
 
 
 def padrao(m, no: int) -> dict:
-    return {"no": no, "tratamento": "nenhum", "folga": 0.0, "ligacao": "rigida", "ordem": [f for f, _ in barras_no(m, no)]}
+    return {"no": no, "tratamento": "nenhum", "folga": 0.0, "ligacao": "rigida", "ordem": [f for f, _ in barras_no(m, no)],
+            "juntar": False}
 
 
 def definir(m, e: dict, no: int, tratamento: str, folga: float = 0.0, ligacao: str = "rigida",
-            ordem: list[int] | None = None) -> dict:
+            ordem: list[int] | None = None, juntar: bool = False) -> dict:
     """Grava o canto do nó e aplica a ligação nas liberações das barras (rel_i/rel_j, como o SAP2000)."""
     if tratamento not in TRATAMENTOS or ligacao not in LIGACOES:
         raise ValueError("tratamento ou ligação inválido")
@@ -50,7 +85,8 @@ def definir(m, e: dict, no: int, tratamento: str, folga: float = 0.0, ligacao: s
     if c is None:
         c = {"no": no}
         lista(e).append(c)
-    c.update(tratamento=tratamento, folga=float(folga), ligacao=ligacao, ordem=ordem)
+    c.update(tratamento=tratamento, folga=float(folga), ligacao=ligacao, ordem=ordem,
+             juntar=bool(juntar) and tratamento == "esquadria")
     aplicar_ligacao(m, c)
     return c
 

@@ -14,6 +14,7 @@ class PainelChapa(QWidget):
     ok = Signal()
     cancelar = Signal()
     mudou = Signal()                 # qualquer campo: a prévia na vista acompanha
+    esboco_mudou = Signal(str)       # outro esboço escolhido em "De": recarregar os contornos
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -28,8 +29,11 @@ class PainelChapa(QWidget):
         v.addWidget(self.lb_ajuda)
         g = QGroupBox("De")
         f = QFormLayout(g)
-        self.lb_esboco = QLabel("—")
-        f.addRow("Esboço", self.lb_esboco)
+        self.cb_esboco = QComboBox()
+        self.cb_esboco.setToolTip("Esboço com os contornos da chapa (como o \"De\" do Ressalto extrudado do SOLIDWORKS)")
+        self.cb_esboco.setSizeAdjustPolicy(QComboBox.AdjustToContents)
+        self.cb_esboco.currentIndexChanged.connect(self._esboco_escolhido)
+        f.addRow("Esboço", self.cb_esboco)
         v.addWidget(g)
         g = QGroupBox("Direção 1")
         f = QFormLayout(g)
@@ -92,12 +96,40 @@ class PainelChapa(QWidget):
         self.lista.itemChanged.connect(lambda *_: self.mudou.emit())
 
     # ---- valores ---------------------------------------------------------------------------------------------------
-    def carregar(self, c: dict, regioes: list[dict], titulo: str = "Chapa (Ressalto extrudado)"):
-        """Põe a definição c (de nucleo.chapas) nos campos; regioes = todas as do esboço (para marcar)."""
+    def _esboco_escolhido(self, _k):
+        nome = self.cb_esboco.currentData()
+        if nome and not self.signalsBlocked():
+            self.esboco_mudou.emit(nome)
+
+    def esboco(self) -> str | None:
+        """Esboço escolhido em "De"."""
+        return self.cb_esboco.currentData()
+
+    def escolher_esboco(self, nome: str) -> bool:
+        """Escolhe o esboço (como clicar nele na árvore): emite esboco_mudou se mudou."""
+        k = self.cb_esboco.findData(nome)
+        if k < 0:
+            return False
+        self.cb_esboco.setCurrentIndex(k)
+        return True
+
+    def carregar(self, c: dict, regioes: list[dict], titulo: str = "Chapa (Ressalto extrudado)",
+                 esbocos: list[str] | None = None):
+        """Põe a definição c (de nucleo.chapas) nos campos; regioes = todas as do esboço (para marcar); esbocos = os
+        que podem ser escolhidos em "De" (com um só, ele já vem escolhido)."""
         from nucleo.regioes_esboco import padrao
         self.blockSignals(True)
         self.lb_titulo.setText(titulo)
-        self.lb_esboco.setText(c.get("esboco") or "—")
+        self.cb_esboco.blockSignals(True)
+        self.cb_esboco.clear()
+        nomes = list(esbocos or [])
+        if c.get("esboco") and c["esboco"] not in nomes:
+            nomes.append(c["esboco"])
+        for nome in nomes:
+            self.cb_esboco.addItem(nome, nome)
+        self.cb_esboco.setCurrentIndex(max(0, self.cb_esboco.findData(c.get("esboco"))))
+        self.cb_esboco.setEnabled(self.cb_esboco.count() > 1)
+        self.cb_esboco.blockSignals(False)
         self.cb_direcao.setCurrentIndex(max(0, self.cb_direcao.findData(c.get("direcao", "cego"))))
         self.bt_inverter.setChecked(bool(c.get("inverter")))
         self.sp_t.setValue(float(c.get("espessura", 9.5)))
