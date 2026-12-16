@@ -68,7 +68,11 @@ class MouseMixin:
         return nova
 
     def _clique_tela(self, obj, ev):
-        if self.proj and self.ck_valores.isChecked() and getattr(self, "_rotulos_vista", None):
+        if self.proj and self.clique_titulo(obj):               # título da vista: duplo clique edita (16/dez)
+            if self._tag_clique is not None and hasattr(obj, "GetCommand"):
+                obj.GetCommand(self._tag_clique).SetAbortFlag(1)
+            return
+        if self.proj and self._arrastaveis():
             k = self._rotulo_sob(*obj.GetEventPosition())
             if k is not None:                                    # pegou um valor: arrasta (não gira nem seleciona)
                 self._arrasto_rot = k
@@ -160,6 +164,11 @@ class MouseMixin:
                 self._t_arrasto = agora
                 self.arrastar_rotulo(self._arrasto_rot, *obj.GetEventPosition())
             return
+        if self.proj and getattr(self, "_marcas_abrac", None):
+            try:
+                self.passar_abracadeira(*obj.GetEventPosition())     # dica com o detalhe do pior caso (16/dez)
+            except Exception:  # noqa: BLE001 — dica é só visual
+                pass
         if self.proj:
             try:
                 if self.hud.passar(*obj.GetEventPosition()):

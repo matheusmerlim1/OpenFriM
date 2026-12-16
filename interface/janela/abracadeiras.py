@@ -1,17 +1,19 @@
 """Abraçadeiras do andaime pela EN 12811-1:2003 (parte de Janela): diálogo, verificação em segundo plano e, na vista,
-o fator (razão Ed/Rd, de 0 a 1) em cada conexão — todas, só a de maior fator, ou a do ponto clicado — e tabela."""
+o fator (razão Ed/Rd, de 0 a 1) em cada conexão — todas, só a de maior fator, ou a do ponto clicado — e tabela. O pior
+caso fica só marcado, com rótulo curto arrastável; o detalhe vai para o log, a tabela e a dica do marcador."""
 from __future__ import annotations
 
 import numpy as np
 from PySide6.QtWidgets import QDialog, QMessageBox
 
+from interface.janela.abracadeiras_vista import COR_MAIOR, COR_PONTO, AbracadeirasVistaMixin, rotulo_no, rotulo_tubo
 from nucleo import abracadeiras as AB
 
 MODOS_ABRAC = {"todas": "Todas as abraçadeiras com o fator", "maior": "Só a de maior fator",
                "ponto": "Escolher um ponto (clique na conexão)", "nenhum": "Ocultar as abraçadeiras"}
 
 
-class AbracadeirasMixin:
+class AbracadeirasMixin(AbracadeirasVistaMixin):
     """Botão Analisar abraçadeiras da aba Resultados (seta: o que mostrar)."""
 
     def abracadeiras(self, escolher=None):
@@ -48,6 +50,8 @@ class AbracadeirasMixin:
             self.log(a)
         pior, forca = AB.mais_carregada(res)
         self.log("Abraçadeira mais carregada: " + AB.texto_abracadeira(pior))
+        for lin in self.rotulo_abracadeira(pior["no"], True).splitlines():   # o detalhe que saiu da vista (16/dez)
+            self.log("  " + lin)
         if forca is not pior:
             self.log("Maior força numa abraçadeira: " + AB.texto_abracadeira(forca))
         avisos = {x["aviso"] for x in res["abracadeiras"] if x["aviso"]}
@@ -106,12 +110,14 @@ class AbracadeirasMixin:
         self.desenhar()
         return True
 
-    def desenhar_abracadeiras(self, pl):
-        """Bolinha em cada conexão na cor da faixa da pior razão dela; o valor ao lado conforme o modo."""
+    def desenhar_abracadeiras(self, pl, ativo=True):
+        """Bolinha em cada conexão na cor da faixa da pior razão dela; o valor ao lado conforme o modo. O pior caso
+        (ou a conexão clicada) ganha só o marcador e um rótulo curto fora do modelo, arrastável (16/dez)."""
         import pyvista as pv
         from interface.janela.constantes import faixa_aisc
+        self._limpar_marcas_abrac(pl)
         modo = getattr(self, "abrac_modo", "todas")
-        if modo == "nenhum":
+        if not ativo or modo == "nenhum":
             return
         m = self.proj.sap
         pior: dict = {}
@@ -121,8 +127,9 @@ class AbracadeirasMixin:
         if not pior:
             return
         maior, _ = AB.mais_carregada(self.abrac_res)
+        ocupados: list = []
         if modo in ("todas", "maior"):
-            self._desenhar_tubo_en(pl)
+            self._desenhar_tubo_en(pl, ocupados)
         nos = [maior["no"]] if modo == "maior" and maior["no"] in pior else sorted(pior)
         pts = np.array([m.juntas[n] for n in nos], float)
         cores = [faixa_aisc(pior[n]) for n in nos]
@@ -141,12 +148,13 @@ class AbracadeirasMixin:
         cor = "#d50000" if modo != "ponto" else "#1565c0"
         pl.add_mesh(pv.Sphere(radius=r, center=c), color=cor, style="wireframe", line_width=2, pickable=False,
                     name="abrac_maior")
-        pl.add_point_labels([c + np.array([0, 0, 1.6 * r])], [self.rotulo_abracadeira(alvo, modo != "ponto")],
-                            font_size=13, text_color="#b71c1c" if modo != "ponto" else "#0d47a1", point_size=1,
-                            shape_color="white", shape_opacity=0.85, always_visible=True, name="abrac_maior_rot")
+        self._rotulo_arrastavel(pl, "abrac_maior_rot", ("abrac", alvo), c, rotulo_no(m.nome_junta(alvo), pior[alvo]),
+                                COR_MAIOR if modo != "ponto" else COR_PONTO,
+                                self.rotulo_abracadeira(alvo, modo != "ponto"), ocupados)
 
     def rotulo_abracadeira(self, n, maior: bool = False) -> str:
-        """Texto da conexão n: fator de cada abraçadeira dela (a pior primeiro) com as forças de cálculo."""
+        """Texto DETALHADO da conexão n (log e dica do marcador): fator de cada abraçadeira dela (a pior primeiro)
+        com as forças de cálculo."""
         lst = sorted(self._da_conexao(n), key=lambda a: -a["razao"])
         linhas = [("MAIOR FATOR — " if maior else "") + f"nó {self.proj.sap.nome_junta(n)}: fator {lst[0]['razao']:.2f}"]
         for a in lst:
@@ -155,8 +163,8 @@ class AbracadeirasMixin:
                           f"Fs2 {ed['Fs2']:.1f} · Fp {ed['Fp']:.1f} kN ({a['combo']}, governa {a['governa']})")
         return "\n".join(linhas)
 
-    def _desenhar_tubo_en(self, pl):
-        """O tubo de maior razão pela equação (9) da EN 12811-1: barra grossa na cor da faixa, com o valor."""
+    def _desenhar_tubo_en(self, pl, ocupados: list):
+        """O tubo de maior razão pela equação (9) da EN 12811-1: barra grossa na cor da faixa e rótulo curto."""
         import pyvista as pv
         from interface.janela.constantes import faixa_aisc
         from nucleo import tubos_en12811 as TE
@@ -166,6 +174,6 @@ class AbracadeirasMixin:
             return
         a, b = (np.asarray(m.juntas[m.barras[x["barra"]][k]], float) for k in ("i", "j"))
         pl.add_mesh(pv.Line(a, b), color=faixa_aisc(x["razao"]), line_width=7, pickable=False, name="abrac_tubo_en")
-        pl.add_point_labels([(a + b) / 2], [f"tubo {m.nome_barra(x['barra'])}: eq. (9) {x['razao']:.2f}"],
-                            font_size=11, point_size=1, shape_color="white", shape_opacity=0.8, always_visible=True,
-                            name="abrac_tubo_en_rot")
+        self._rotulo_arrastavel(pl, "abrac_tubo_en_rot", ("tubo_en", x["barra"]), (a + b) / 2,
+                                rotulo_tubo(m.nome_barra(x["barra"]), x["razao"]), "#4e342e",
+                                "Tubo mais carregado (equação (9)): " + TE.texto_tubo(x), ocupados)

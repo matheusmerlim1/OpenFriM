@@ -41,8 +41,7 @@ class DesenhoMixin:
         finally:
             self.proj.sap = real
         try:
-            if getattr(self, "abrac_res", None) and rod is not None:
-                self.desenhar_abracadeiras(pl)        # abraçadeiras do andaime (EN 12811-1)
+            self.desenhar_abracadeiras(pl, bool(getattr(self, "abrac_res", None)) and rod is not None)   # EN 12811-1
             self._realces(pl)
         except Exception:  # noqa: BLE001 — realce é só visual
             R.anotar("realce da seleção")
@@ -58,6 +57,7 @@ class DesenhoMixin:
             self.hud.desenhar(pl)
         if self.esb.ativo or self.esb.escolhendo or self.esb.membro:
             cab = ""                                      # no esboço o SW não escreve nada no alto da vista
+        cab = self.titulo_vista(cab, pl)                  # título editado pelo usuário (duplo clique, 16/dez)
         if pl is self.vista:
             self._cab_atual = cab
         else:
