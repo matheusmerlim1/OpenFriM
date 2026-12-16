@@ -126,3 +126,42 @@ def test_painel_carga_pela_norma_na_viga_e_no_no(app, tmp_path):
     finally:
         j.modificado = False
         j.close()
+
+
+def test_direcoes_negativas_na_carga(app, tmp_path):
+    """Pedido (16/dez): a direção da carga tem −X, −Y e −Z (manual e segundo a norma). Grava como a direção global
+    com o valor negativo; ao editar, o combo volta a "−Y global" com o valor positivo."""
+    from interface.app import Janela
+    from interface.estudo_pm.constantes import DIRECOES_TELA, nome_sinal, texto_direcao
+    from testes.test_estudo import _portico
+    assert {"−X global", "−Y global", "−Z global"} <= set(DIRECOES_TELA)
+    assert nome_sinal("-Y") == ("Y", -1.0) and nome_sinal("Gravity") == ("Gravity", 1.0)
+    assert texto_direcao("Y", -2.0) == "−Y global" and texto_direcao("Y", 2.0) == "Y global"
+    j = Janela(fora_da_tela=True)
+    try:
+        m = _portico(j, tmp_path)
+        viga = next(f for f, b in m.barras.items() if abs(m.juntas[b["i"]][2] - m.juntas[b["j"]][2]) < 1)
+        j.abrir_pm("dist", "DEAD")
+        j.pm.definir_selecao([viga])
+        j.pm.g_norma.setChecked(True)
+        j.pm.cb_cn_norma.setCurrentText("Petrobras N-2891")
+        j.pm.cb_cn_carga.setCurrentIndex(j.pm.cb_cn_carga.findData("n2891-viga-principal"))
+        j.pm.cb_cn_dir.setCurrentText("−X global")
+        assert j.pm.cb_cn_dir.currentText() == "−X global" and j._pm_ok()
+        pad = m.padroes["DEAD"]
+        c = pad.barras[-1]
+        assert np.allclose(c.direcao, (1, 0, 0)) and c.trechos[0][2] < 0
+        assert np.allclose(pad.pontos[-1].direcao, (-1, 0, 0)) and pad.pontos[-1].P > 0
+        j.abrir_pm("dist", "LIVE")                                   # manual: 2 kN/m em −Y
+        j.pm.definir_selecao([viga])
+        j.pm.cb_dir.setCurrentText("−Y global")
+        j.pm.sp_q.setValue(2.0)
+        assert j._pm_ok()
+        k = len(m.padroes["LIVE"].barras) - 1
+        c = m.padroes["LIVE"].barras[k]
+        assert np.allclose(c.direcao, (0, 1, 0)) and c.trechos[0][2] == pytest.approx(-2.0)
+        j.pm.abrir("dist", m, "LIVE", editando=("dist", "LIVE", k))
+        assert j.pm.cb_dir.currentText() == "−Y global" and j.pm.sp_q.value() == pytest.approx(2.0)
+    finally:
+        j.modificado = False
+        j.close()

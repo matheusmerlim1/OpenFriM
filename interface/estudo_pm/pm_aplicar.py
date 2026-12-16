@@ -4,7 +4,7 @@ import numpy as np
 from nucleo import cargas_norma as CN
 from nucleo import modelador as M
 from nucleo.conversor_sap import DIRECOES, CargaBarra, Padrao
-from interface.estudo_pm.constantes import DIRECOES_TELA
+from interface.estudo_pm.constantes import DIRECOES_TELA, nome_sinal
 from interface.estudo_pm.textos import fmt, nome_apoio, texto_nodal
 
 
@@ -119,7 +119,8 @@ class AplicarPMMixin:
             d = DIRECOES_TELA[self.cb_cn_dir.currentText()]
             if self.modo == "nodal":
                 P = CN.pontual_fixa(c) * 1e3
-                F = np.r_[np.asarray(DIRECOES[d], float) * P, np.zeros(3)]
+                nome, sinal = nome_sinal(d)
+                F = np.r_[np.asarray(DIRECOES[nome], float) * P * sinal, np.zeros(3)]
                 for j in self.sel:
                     M.carga_nodal(m, p, j, F)
                 return (f"{p}: {c.norma} {c.item} — {c.titulo}: {P / 1e3:.3f} kN ({self.cb_cn_dir.currentText()}) "
@@ -134,7 +135,7 @@ class AplicarPMMixin:
             for j in self.sel:
                 M.carga_nodal(m, p, j, F)
             return f"{p}: força/momento em {n} nó(s) — {texto_nodal('', F)[4:]}"
-        d = DIRECOES_TELA[self.cb_dir.currentText()]
+        d, sinal = nome_sinal(DIRECOES_TELA[self.cb_dir.currentText()])     # −X/−Y/−Z: valor negativo
         qa = self.sp_q.value()
         if self.rb_pressao.isChecked() and not self.editando:     # pressão × área, igual para cada barra
             F = qa * self.sp_area_press.value()                     # kN
@@ -142,7 +143,7 @@ class AplicarPMMixin:
                 raise ValueError("Pressão ou área zero.")
             for f in self.sel:
                 qf = F / n * 1e3 / self._comprimento(f)            # kN ÷ mm × 1000 = kN/m
-                M.carga_distribuida(m, p, f, d, qf, qf)
+                M.carga_distribuida(m, p, f, d, sinal * qf, sinal * qf)
             return (f"{p}: pressão {fmt(qa)} kN/m² × {fmt(self.sp_area_press.value())} m² = {fmt(F)} kN "
                     f"({self.cb_dir.currentText()}), {fmt(F / n)} kN em cada uma das {n} barra(s)"
                     + (" — padrão novo" if novo else ""))
@@ -156,8 +157,8 @@ class AplicarPMMixin:
             raise ValueError("Valor zero.")
         for f in self.sel:
             if self.ck_inteira.isChecked():
-                M.carga_distribuida(m, p, f, d, qa, qb)
+                M.carga_distribuida(m, p, f, d, sinal * qa, sinal * qb)
             else:
-                M.carga_distribuida(m, p, f, d, qa, qb, self.sp_a.value(), self.sp_b.value())
+                M.carga_distribuida(m, p, f, d, sinal * qa, sinal * qb, self.sp_a.value(), self.sp_b.value())
         return (f"{p}: {fmt(qa)}" + (f" a {fmt(qb)}" if qb != qa else "") +
                 f" kN/m ({self.cb_dir.currentText()}) em {n} barra(s)" + (" — padrão novo" if novo else ""))

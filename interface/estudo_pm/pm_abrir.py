@@ -5,7 +5,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QComboBox, QLabel
 from nucleo import cargas_norma as CN
 from nucleo import modelador as M
-from interface.estudo_pm.constantes import DIRECOES_TELA
+from interface.estudo_pm.constantes import DIRECOES_TELA, texto_direcao
 from interface.estudo_pm.textos import _spin, nome_apoio
 
 
@@ -106,9 +106,11 @@ class AbrirPMMixin:
                 c = m.padroes[p].barras[k]
                 sel = [c.barra]
                 self.cb_padrao.setCurrentText(p)
-                self.cb_dir.setCurrentText(next(t for t, d in DIRECOES_TELA.items()
-                                                if d == M.direcao_nome(c.direcao)))
                 a, b, qa, qb = c.trechos[0]
+                txt = texto_direcao(M.direcao_nome(c.direcao), qa if qa else qb)   # X com q < 0 → "−X global"
+                self.cb_dir.setCurrentText(txt)
+                if DIRECOES_TELA[txt].startswith("-"):
+                    qa, qb = -qa, -qb
                 self.sp_q.setValue(qa)
                 self.ck_var.setChecked(abs(qa - qb) > 1e-12)
                 self.sp_qb.setValue(qb)

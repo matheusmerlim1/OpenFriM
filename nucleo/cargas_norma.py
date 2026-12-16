@@ -320,6 +320,8 @@ def aplicar(m, padrao: str, barras: list[int], c: CargaNorma, params: dict | Non
     from . import modelador as M
     from .conversor_sap import DIRECOES, CargaPonto, Padrao
     direcao = direcao or c.direcao
+    sinal = -1.0 if direcao.startswith("-") else 1.0     # "-X" (16/dez): direção global X com a carga negativa
+    direcao = direcao.lstrip("-")
     if padrao not in m.padroes:
         m.padroes[padrao] = Padrao(padrao)
     memos = []
@@ -328,9 +330,10 @@ def aplicar(m, padrao: str, barras: list[int], c: CargaNorma, params: dict | Non
         L = float(np.linalg.norm(np.asarray(m.juntas[b["j"]], float) - np.asarray(m.juntas[b["i"]], float)))
         q, pts, memo = calcular(c, L, params)
         if q:
-            M.carga_distribuida(m, padrao, f, direcao, q, q)
+            M.carga_distribuida(m, padrao, f, direcao, sinal * q, sinal * q)
         for P, x in pts:
-            m.padroes[padrao].pontos.append(CargaPonto(f, np.asarray(DIRECOES[direcao], float), float(x), P * 1e3))
+            m.padroes[padrao].pontos.append(CargaPonto(f, sinal * np.asarray(DIRECOES[direcao], float), float(x),
+                                                       P * 1e3))
             from nucleo.linha_tempo import carga
             carga(m, padrao)
         memos.append(f"Barra {f}: {memo}")
