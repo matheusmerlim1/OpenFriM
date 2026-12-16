@@ -143,7 +143,7 @@ def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estaco
         for p in pts:
             P = p["P"]
             fa = abs(P) / sec.A
-            if sec.forma == "Pipe":
+            if sec.forma == "Pipe" and not sec.conjunto:
                 fbx, fby = math.hypot(p["M2"], p["M3"]) / sec.Sx, 0.0
             else:
                 fbx, fby = abs(p["M3"]) / sec.Sx, abs(p["M2"]) / (sec.Sy or 1e-9)

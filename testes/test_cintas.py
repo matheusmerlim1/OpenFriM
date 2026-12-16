@@ -209,3 +209,22 @@ def test_quadro_cintas_no_relatorio_word(tmp_path):
     _cintas_word(p, d)
     txt = "\n".join(c.text for t in d.tables for row in t.rows for c in row.cells)
     assert "Amarela 3 t" in txt and "Cintas" in d.paragraphs[0].text and "protetor de canto" in d.paragraphs[-1].text
+
+
+def test_tk_so_de_combinacao_caracteristica_e_td(tmp_path):
+    """Regressão (16/dez): ENU (aco None, já majorada ×1,5) entrava como característica e a T k saía majorada.
+    T k vem só da ENK; T d da ENU; sem combinação de cálculo, T d = γF·T k."""
+    p, (esq, _) = _mastro(tmp_path, "enforcada")
+    m = p.sap
+    m.combos["ENU01"] = {"tipo": "Linear Add", "aco": None, "casos": [("DEAD", 1.5)]}
+    m.combos["ENK01"] = {"tipo": "Linear Add", "aco": None, "casos": [("DEAD", 1.0)]}
+    for c in ("ENU01", "ENK01"):
+        p.rodar(c, "1a", "interno")
+    assert CI.de_calculo(m, "ENU01") and not CI.de_calculo(m, "ENK01")
+    r = next(x for x in CI.resultados(p) if x["link"] == esq)
+    assert r["T"] == pytest.approx(16666.7, rel=1e-4) and r["combo"] == "ENK01" and not r["so_resistencia"]
+    assert r["T_d"] == pytest.approx(1.5 * 16666.7, rel=1e-4) and r["combo_d"] == "ENU01"
+    so_k = next(x for x in CI.resultados(p, [p.rodadas[("ENK01", "1a")]]) if x["link"] == esq)
+    assert so_k["T_d"] == pytest.approx(CI.GAMA_F * so_k["T"]) and so_k["combo_d"] == "ENK01"
+    so_u = next(x for x in CI.resultados(p, [p.rodadas[("ENU01", "1a")]]) if x["link"] == esq)
+    assert so_u["so_resistencia"] and so_u["T"] == pytest.approx(1.5 * 16666.7, rel=1e-4)

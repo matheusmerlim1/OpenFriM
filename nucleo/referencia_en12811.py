@@ -5,6 +5,7 @@ memória em SMath. Os números vêm de nucleo.normas.en12811 e nucleo.abracadeir
 from __future__ import annotations
 
 from nucleo import abracadeiras as AB
+from nucleo import feixe_conjunto as FC
 from nucleo.normas import en12811 as EN
 
 
@@ -86,7 +87,9 @@ def _tubos(doc, proj=None) -> None:
     doc.eq("V.plk = 2*A*f.y/(pi*sqrt(3))", "  (B.12)")
     doc.eq("N.pld = N.plk/gamma.M")
     doc.par("Razão do programa: M/Mpl,N,d (com |N| ≥ Npl,d: |N|/Npl,d + M/Mpl,d, sempre acima de 1); o cortante entra "
-            "como V/Vpl,d. Feixe de n tubos: esforços ÷ n.", italico=True)
+            "como V/Vpl,d. Feixe de n tubos sem ação conjunta: esforços ÷ n.", italico=True)
+    doc.par("Feixe em ação conjunta (hipótese de projeto do programa, padrão): " + FC.HIPOTESE + " Na equação (9) "
+            "entra o tubo mais solicitado do feixe (N/n mais a parcela da flexão do conjunto, A0·M·d/I).", italico=True)
     doc.par("A equação (9) é só de SEÇÃO: a flambagem dos tubos continua pela AISC 360 E3 (com a interação H1-1), como "
             "na memória em SMath; a EN 12811-1 manda considerar as deformações (10.3.1: 2ª ordem ou amplificação).",
             negrito=True)

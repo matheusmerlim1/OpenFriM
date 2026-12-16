@@ -74,7 +74,7 @@ def test_contraventamento_diagonal_conta_a_mao(tmp_path):
     a giratória da diagonal escorrega com N: razão = γF·N / (Fs,k/γM) = 1,5·1,80 / (15/1,1)."""
     p, _ = _contrav(tmp_path)
     lst = AB.abracadeiras(p.sap)
-    assert {t: sum(a["tipo"] == t for a in lst) for t in AB.TIPOS} == {"RA": 8, "SW": 12, "PA": 0}
+    assert {t: sum(a["tipo"] == t for a in lst) for t in AB.TIPOS} == {"RA": 8, "SW": 12, "PA": 0, "PA_F": 0}
     res = AB.verificar(p, ["W"])
     N = 1.5 * math.hypot(3000, 2000) / 3000
     pes = [x for x in res["abracadeiras"] if x["tipo"] == "SW" and p.sap.juntas[x["no"]][2] == 0]   # painel de baixo

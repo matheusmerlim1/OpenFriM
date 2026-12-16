@@ -9,6 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from nucleo import abracadeiras as AB
+from nucleo import feixe_conjunto as FC
 from nucleo.relatorio_analise import _num, identificacao
 
 
@@ -28,6 +29,8 @@ def _cab(r, d: dict, dados: dict, proj) -> None:
             "10.2.3.4.1. Tubos verificados também pela EN 12811-1 10.3.3.2, equação (9) — interação de seção força "
             "normal × momento com γF = 1,5 e γM = 1,1; a flambagem continua pela AISC 360 E3. Pés: reação máxima "
             "informada para o dimensionamento da base (sapata/apoio).")
+    if any(FC.eh_conjunto(s) for s in getattr(getattr(proj, "sap", None), "secoes", {}).values()):
+        r.texto(FC.HIPOTESE)                        # feixes em ação conjunta (Steiner; PA a cada 250 mm)
     if dados.get("premissas"):
         r.texto(dados["premissas"])
     r.titulo("2. Resumo executivo", nivel=1)
@@ -65,9 +68,9 @@ def _dimensoes_materiais(r, d: dict) -> None:
     if ab:
         r.titulo(f"Abraçadeiras — EN 12811-1 Tabela C.1, classe {ab['classe']}", nivel=2)
         r.atribuir("γ.M", _num(ab["gama_m"], 2), "Coeficiente do material (10.3.2.2)")
-        for t in ("RA", "SW") + (("PA",) if any(x["tipo"] == "PA" for x in d.get("abracadeiras", [])) else ()):
+        for t in ("RA", "SW") + tuple(p for p in ("PA", "PA_F") if any(x["tipo"] == p for x in d.get("abracadeiras", []))):
             rk = AB.TABELA_C1[t].get(ab["classe"]) or AB.TABELA_C1[t][ab["classe"][:1]]
-            sfx = t.lower()
+            sfx = t.lower().replace("_", "")
             r.atribuir(f"F.sk{sfx}", f"{_num(rk['Fs'], 1)}'kN", f"{AB.TIPOS[t]}: escorregamento característico")
             r.calcular(f"F.sd{sfx}", f"F.sk{sfx}/γ.M", unidade="kN", descricao="Escorregamento de cálculo", casas=2)
 
@@ -164,7 +167,7 @@ def _tubo_en(r, k: int, x: dict) -> None:
 
 
 def _abracadeira(r, k: int, x: dict) -> None:
-    sfx = x["tipo"].lower()
+    sfx = x["tipo"].lower().replace("_", "")
     r.titulo(f"7.{k} Abraçadeira {AB.TIPOS[x['tipo']].split(' (')[0].lower()} ({x['tipo']}) — nó {x['no']} ({x['papel2']}), combinação "
              f"{x['combo']}", nivel=2)
     for q, desc in (("Fs1", "escorregamento ao longo do tubo 1"), ("Fs2", "escorregamento ao longo do tubo 2")):

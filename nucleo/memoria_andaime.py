@@ -177,11 +177,12 @@ def piores_tubos_en(abrac: dict | None) -> list[dict]:
 
 
 def piores_abracadeiras(abrac: dict | None) -> list[dict]:
-    """A ortogonal (RA), a giratória (SW) e a paralela (PA, tubos coligados) de maior razão."""
+    """A ortogonal (RA), a giratória (SW), a paralela (PA, tubos coligados) e a PA do feixe em ação conjunta (PA_F)
+    de maior razão."""
     if not abrac:
         return []
     out = []
-    for t in ("RA", "SW", "PA"):
+    for t in ("RA", "SW", "PA", "PA_F"):
         lst = [x for x in abrac["abracadeiras"] if x["tipo"] == t]
         if lst:
             out.append(max(lst, key=lambda x: x["razao"]))

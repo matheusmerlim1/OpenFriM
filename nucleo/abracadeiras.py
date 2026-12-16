@@ -26,7 +26,7 @@ from nucleo import trelica3d as T3
 
 NORMA = "EN 12811-1:2003"
 GAMA_F, GAMA_M = 1.5, 1.1                       # 10.3.2.1 (ELU, cargas permanentes e variáveis) e 10.3.2.2
-TIPOS = {"RA": "Ortogonal (RA)", "SW": "Giratória (SW)", "PA": "Paralela (PA)"}
+TIPOS = {"RA": "Ortogonal (RA)", "SW": "Giratória (SW)", "PA": "Paralela (PA)", "PA_F": "PA (feixe)"}
 DIV_MB_10 = 2.0                                  # expressão (10), errata do CEN: 2,0·MB,d (o texto de 2003 trazia 2,4)
 # Tabela C.1 — valores característicos (kN, kN·m); "---" da norma = ausente (classe sem esse valor)
 TABELA_C1 = {
@@ -36,6 +36,7 @@ TABELA_C1 = {
     "SF": {"A": {"Fs": 6.0}, "B": {"Fs": 9.0, "MB": 1.4}},           # errata do CEN: 1,4 (não 2,4)
     "PA": {"A": {"Fs": 10.0}, "B": {"Fs": 15.0}},
 }
+TABELA_C1["PA_F"] = TABELA_C1["PA"]               # PA que prende os tubos do feixe em ação conjunta (feixe_conjunto)
 ORIGEM_MT = ("MT = torção do tubo 2 passada pela abraçadeira rígida (excentricidade: tubo afastado do eixo / feixe, "
              "força × braço); verificado pela Tabela C.1")
 CLASSES = {"B": "Classe B (EN 74-1; vale para EN 74:1988)", "A": "Classe A", "BB": "Classe BB", "AA": "Classe AA"}
@@ -298,19 +299,17 @@ def verificar(proj, combos: list[str] | None = None, classe: str = "B", gama_f: 
     tubos pela equação (9) (nucleo.tubos_en12811), com os mesmos esforços, em 'tubos_en' (None se não pedido).
     Abraçadeira que gira (padrão, nucleo.abracadeira_giro): só escorregamento; a mantida rígida no modelo (tubo preso
     só por ela) e o caminho rígido (m.abracadeiras_rigidas): verificação completa."""
-    from nucleo import abracadeira_giro as AG
-    from nucleo import tubos_en12811 as TE
+    from nucleo import abracadeira_giro as AG, feixe_conjunto as FC, tubos_en12811 as TE
     m = proj.sap
     giro = AG.giram(m)
     rig = AG.rigidas(m) if giro else set()
     abs_ = abracadeiras(m)
-    if not abs_:
+    if not abs_ and not any(FC.eh_conjunto(s) for s in m.secoes.values()):       # feixe sozinho: só as PA
         raise ValueError("nenhuma abraçadeira: o modelo não tem Andaime, Contraventamento nem tubos (seção Pipe) cruzados")
     combos = list(combos or proj.combos)
     if not combos:
         raise ValueError("defina ao menos uma combinação (cargas características)")
-    pior, pior_t = {}, {}
-    btub = TE.barras_tubo(m) if tubos else {}
+    pior, pior_t, pior_pa, btub = {}, {}, {}, (TE.barras_tubo(m) if tubos else {})
     for k, c in enumerate(combos):
         rod = proj.rodadas.get((c, analise)) or proj.rodar(c, analise, motor)
         if progresso:
@@ -318,6 +317,7 @@ def verificar(proj, combos: list[str] | None = None, classe: str = "B", gama_f: 
         linhas = proj.esforcos(rod)
         pontas = _pontas(linhas)
         TE.acumular(pior_t, m, linhas, c, btub, gama_f, gama_m)
+        FC.acumular_pa(pior_pa, m, linhas, c, btub, classe, gama_f, gama_m)       # PA do feixe: V·Q/I × 250 mm
         for i, ab in enumerate(abs_):
             gira = giro and ab.get("ligacao") not in rig
             e = esforcos(m, ab, pontas, momentos=not gira)
@@ -328,7 +328,7 @@ def verificar(proj, combos: list[str] | None = None, classe: str = "B", gama_f: 
             if i not in pior or r["razao"] > pior[i]["razao"]:
                 pior[i] = {**{x: ab[x] for x in ("no", "tipo", "feature", "papel2")},
                            "tubo2": [f for f, _ in ab["tubo2"]], "combo": c, "tubos": e["tubos"], **r}
-    return {"abracadeiras": [pior[i] for i in range(len(abs_))], "classe": classe, "gama_f": gama_f,
+    return {"abracadeiras": [pior[i] for i in range(len(abs_))] + [pior_pa[f] for f in sorted(pior_pa)], "classe": classe, "gama_f": gama_f,
             "gama_m": gama_m, "combos": combos, "norma": NORMA, "giro": giro,
             "tubos_en": TE.resultado(pior_t, combos, gama_f, gama_m) if pior_t else None}
 

@@ -157,31 +157,49 @@ def texto_cinta(r: dict) -> str:
     return f"{r['cor']} {r['cap']:g} t"
 
 
+GAMA_F = 1.5                            # T_d = γF·T_k quando não há combinação de cálculo (EN 12811-1 10.3.2.1)
+
+
+def de_calculo(m, combo: str) -> bool:
+    """Combinação de cálculo (já majorada): Strength ou ENUnn da EN 12811-1 (aco None, mas γF = 1,5 nos fatores —
+    erro de 16/dez: entrava como característica e a T k saía majorada). ENKnn, serviço e as demais = característica."""
+    from nucleo.en12811_combos import CALC, eh_combo_en
+    return (m.combos.get(combo) or {}).get("aco") == "Strength" or (eh_combo_en(combo) and combo.startswith(CALC))
+
+
+def _maxima(proj, rods: list, k: int) -> tuple[float, str, list]:
+    T, combo, frouxa = 0.0, "–", []
+    for r in rods:
+        t = tracao(proj, r, k)
+        if t <= TOL_FROUXA:
+            frouxa.append(r.combo)
+        elif t > T:
+            T, combo = t, r.combo
+    return T, combo, frouxa
+
+
 def resultados(proj, rodadas: list | None = None) -> list[dict]:
-    """Por cinta: tração máx. característica (N), combinação, L (mm), ângulo, combinações em que ficou frouxa e a
-    cinta recomendada. Usa as rodadas estáticas; prefere as combinações que não são de resistência (Strength)."""
+    """Por cinta: tração máx. característica T (N, só das combinações características — ENK, serviço, sem
+    Strength/ENU), combinação, L (mm), ângulo, combinações em que ficou frouxa, a cinta recomendada e a tração de
+    cálculo T_d (das combinações de cálculo; sem elas, γF·T). Só com combinações de cálculo: T = a maior delas (a
+    favor da segurança, "so_resistencia")."""
     m = proj.sap
     ks = sorted(cintas(m))
     if not ks:
         return []
     rods = list(proj.rodadas.values()) if rodadas is None else list(rodadas)
     rods = [r for r in rods if r.analise != "flamb" and r.final.esforcos is not None]
-    caract = [r for r in rods if (m.combos.get(r.combo) or {}).get("aco") != "Strength"]
-    usar = caract or rods
+    calc = [r for r in rods if de_calculo(m, r.combo)]
+    caract = [r for r in rods if not de_calculo(m, r.combo)]
     out = []
     for k in ks:
         c = m.links[k]["cinta"]
-        T, combo, frouxa = 0.0, "–", []
-        for r in usar:
-            t = tracao(proj, r, k)
-            if t <= TOL_FROUXA:
-                frouxa.append(r.combo)
-            elif t > T:
-                T, combo = t, r.combo
+        T, combo, frouxa = _maxima(proj, caract or calc, k)
+        Td, combo_d, _ = _maxima(proj, calc, k) if calc else (GAMA_F * T, combo, [])
         L = comprimento(m, k)
         out.append({"link": k, "nome": m.nome_link(k), "fixacao": c["fixacao"], "EA": c["EA"], "L": L,
-                    "angulo": angulo_vertical(m, k), "T": T, "combo": combo, "frouxa": frouxa,
-                    "so_resistencia": not caract, "comercial": comprimento_comercial(L),
+                    "angulo": angulo_vertical(m, k), "T": T, "combo": combo, "frouxa": frouxa, "T_d": Td,
+                    "combo_d": combo_d, "so_resistencia": not caract, "comercial": comprimento_comercial(L),
                     **recomendar(T, c["fixacao"])})
     return out
 
