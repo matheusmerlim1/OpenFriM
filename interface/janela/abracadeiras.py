@@ -36,13 +36,16 @@ class AbracadeirasMixin:
         self.abrac_modo, self.abrac_sel = prm["mostrar"], None
         self.log(f"Abraçadeiras ({AB.NORMA}, classe {prm['classe']}): {len(lst)} abraçadeira(s) em "
                  f"{len(prm['combos'])} combinação(ões)…")
-        self._em_segundo_plano(AB.verificar, self._abracadeiras_ok, self.proj, prm["combos"], prm["classe"],
+        from nucleo.en12811_combos import verificar_abracadeiras     # combinações EN: 2ª ordem (10.3.1)
+        self._em_segundo_plano(verificar_abracadeiras, self._abracadeiras_ok, self.proj, prm["combos"], prm["classe"],
                                prm["gama_f"], prm["gama_m"], self.cb_motor.currentData())
         return prm
 
     def _abracadeiras_ok(self, res: dict):
         self.abrac_res = res
         self.log(AB.resumo(res))
+        for a in res.get("avisos_en", []):
+            self.log(a)
         pior, forca = AB.mais_carregada(res)
         self.log("Abraçadeira mais carregada: " + AB.texto_abracadeira(pior))
         if forca is not pior:

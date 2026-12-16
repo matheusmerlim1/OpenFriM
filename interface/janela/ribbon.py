@@ -86,6 +86,10 @@ class RibbonMixin:
                    "Carga uniforme nas áreas (kN/m²): vai às vigas (só carga / diafragma) ou à malha da casca"))
         p.grande(c("vento", "Vento NBR 6123", self.abrir_vento,
                    "Vento pela NBR 6123 como força nas barras: direção, plano e perfis atingidos"))
+        from interface.en12811_ui import abrir as abrir_en12811
+        p.grande(c("abracadeira", "Cargas EN 12811-1", lambda: abrir_en12811(self),
+                   "Andaime pela EN 12811-1: classe de carga, níveis de trabalho, vento, item içado, guarda-corpo e "
+                   "imperfeição → padrões EN_ e combinações ENU (cálculo) / ENK (característica)"))
         p.grande(c("gravidade", "Gravidade", lambda: self._arvore_acao("peso_proprio", None),
                    "Peso próprio num padrão de carga"))
         p.separador()
