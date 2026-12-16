@@ -1,5 +1,7 @@
 """Feixes de tubos do andaime (nucleo.ligar_tubos): tubos paralelos encostados que correm juntos viram UMA linha com
-a seção de N tubos, no CENTRO dos tubos (centroide das seções — pedido de 16/dez: excentricidade real)."""
+a seção de N tubos, no CENTRO dos tubos (centroide das seções — pedido de 16/dez: excentricidade real). Padrão:
+ação conjunta (nucleo.feixe_conjunto — inércia do conjunto com Steiner); m.verificacao["FeixeConjunto"] = "Não"
+volta à seção só somada."""
 from __future__ import annotations
 
 import numpy as np
@@ -41,6 +43,7 @@ def feixes(m, tubos: list, dist_max: float, tol: float = 1.0, cobre: float = 0.8
     grupo (saída): {índice original do tubo: índice da linha em `tubos` depois de juntar}. paral = paralelos() já
     feito com os mesmos tubos."""
     from nucleo import andaime as A
+    from nucleo import feixe_conjunto as FC
     from nucleo.ligar_tubos import _no_no_tubo, _trocar_no, paralelos
     from nucleo.modelador import remover_barra, remover_no
     pai = list(range(len(tubos)))
@@ -73,7 +76,12 @@ def feixes(m, tubos: list, dist_max: float, tol: float = 1.0, cobre: float = 0.8
         a, b, _, barras = tubos[fica]
         n = sum(ns)
         s0 = m.secoes[m.barras[barras[0]]["secao"]]
-        sec = A.secao_tubo(m, float(s0.get("t3", 48.3)), float(s0.get("tw", 3.2)), n, s0.get("Material"))
+        D0, t0 = float(s0.get("t3", 48.3)), float(s0.get("tw", 3.2))
+        if FC.ativo(m):                                  # ação conjunta (padrão): Steiner em torno do centroide
+            desl_c = [d - c for d, k in zip(desl, g) for _ in range(n_tubos(k))]
+            sec = FC.secao(m, D0, t0, FC.offsets_locais(m, barras[0], desl_c), s0.get("Material"))
+        else:                                            # só somado (comparação)
+            sec = A.secao_tubo(m, D0, t0, n, s0.get("Material"))
         for k in g:
             dono[k] = fica
             if k == fica:

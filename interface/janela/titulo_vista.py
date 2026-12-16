@@ -3,7 +3,8 @@ está escrito"). Duplo clique no título abre um campo sobre ele: Enter grava, E
 automático) volta ao automático; botão direito no título › "Voltar ao título automático".
 
 O título digitado substitui o automático NAQUELA vista e vale também no Print da janela, nas figuras e no relatório
-(todos usam o cabeçalho que o desenhar escreve). Fica guardado na SESSÃO, por modelo (abrir outro modelo limpa), com a
+(todos usam o cabeçalho que o desenhar escreve). Fica guardado NO MODELO (m.titulos_vista, gravado no projeto —
+nucleo/titulos_vista.py; arquivo antigo abre sem títulos; editar marca o projeto como modificado), com a
 chave (o que se mostra, combinação) — a combinação só entra quando o título automático a cita (ex. "Cargas — DEAD"):
 "Modelo — cor por perfil" vale para qualquer combinação; "Cargas — DEAD" editado não aparece em "Cargas — LIVE"."""
 from __future__ import annotations
@@ -61,6 +62,16 @@ class EditorTitulo(QLineEdit):
 class TituloVistaMixin:
     """Título da vista: substituição pelo texto do usuário, duplo clique, menu do botão direito (parte de Janela)."""
 
+    def _titulos(self) -> dict:
+        """Títulos editados do modelo aberto (sem modelo: dicionário da sessão)."""
+        proj = getattr(self, "proj", None)
+        if proj is not None and getattr(proj, "sap", None) is not None:
+            from nucleo.titulos_vista import titulos
+            return titulos(proj.sap)
+        if not hasattr(self, "_titulos_sessao"):
+            self._titulos_sessao = {}
+        return self._titulos_sessao
+
     def _chave_titulo(self, auto: str) -> tuple:
         combo = self.cb_combo.currentText()
         return self.cb_vista.currentText(), (combo if combo and combo in (auto or "") else "")
@@ -71,11 +82,11 @@ class TituloVistaMixin:
             self._cab_auto = cab
         if not cab:                                              # esboço: o alto da vista fica vazio (SW)
             return cab
-        return getattr(self, "_titulos_vista", {}).get(self._chave_titulo(cab)) or cab
+        return self._titulos().get(self._chave_titulo(cab)) or cab
 
     def titulo_personalizado(self) -> str | None:
         """Texto do usuário da vista atual (None = automático)."""
-        return getattr(self, "_titulos_vista", {}).get(self._chave_titulo(getattr(self, "_cab_auto", "")))
+        return self._titulos().get(self._chave_titulo(getattr(self, "_cab_auto", "")))
 
     def _caixa_titulo(self) -> tuple | None:
         """(x0, x1, y0, y1) do título na vista, em pixels do VTK (origem embaixo), ou None sem título."""
@@ -123,19 +134,25 @@ class TituloVistaMixin:
         """Texto do usuário para a vista atual; vazio ou igual ao automático = volta ao automático."""
         auto = getattr(self, "_cab_auto", "") or ""
         texto = " ".join(texto.split())
-        if not hasattr(self, "_titulos_vista"):
-            self._titulos_vista = {}
         if not texto or texto == auto:
             return self.titulo_automatico()
-        self._titulos_vista[self._chave_titulo(auto)] = texto
+        self._titulos()[self._chave_titulo(auto)] = texto
+        self._titulo_mudou()
         self.log(f"Título da vista: \"{texto}\" (botão direito no título › Voltar ao título automático).")
         self.desenhar()
 
     def titulo_automatico(self):
         """Volta a vista atual ao título gerado pelo programa."""
-        if getattr(self, "_titulos_vista", {}).pop(self._chave_titulo(getattr(self, "_cab_auto", "")), None):
+        if self._titulos().pop(self._chave_titulo(getattr(self, "_cab_auto", "")), None):
             self.log("Título da vista: automático.")
+            self._titulo_mudou()
         self.desenhar()
+
+    def _titulo_mudou(self):
+        """O título vai no projeto: marca como modificado (Salvar grava)."""
+        self.modificado = True
+        if hasattr(self, "_titulo"):
+            self._titulo()
 
     def menu_titulo(self) -> QMenu:
         """Menu do botão direito sobre o título."""

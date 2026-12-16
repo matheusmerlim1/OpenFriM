@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, 
 from nucleo import en12811_combos as EC
 from nucleo import en12811_dados as D
 from nucleo import en12811_geo as G
+from nucleo import en12811_soltos as S
 
 DICAS = D.explicacoes()
 
@@ -49,7 +50,7 @@ class DialogoEN12811(QDialog):
         self.m = m
         self.setWindowTitle("Cargas EN 12811-1 — andaime")
         self.resize(620, 760)
-        self.andaimes = G.andaimes(m)
+        self.andaimes = S.andaimes_ou_soltos(m)     # sem feature Andaime: os tubos soltos (do SOLIDWORKS)
         raiz = QVBoxLayout(self)
         topo = QLabel("Ações e combinações da " + D.NORMA + " para o andaime: carga de plataforma por classe, carga "
                       "horizontal de trabalho, vento de serviço e máximo, item içado, guarda-corpo e imperfeição. "
@@ -292,9 +293,9 @@ def abrir(jan, preencher=None):
     if not jan.proj:
         jan.novo()
     m = jan.proj.sap
-    if not G.andaimes(m):
+    if not S.andaimes_ou_soltos(m):
         QMessageBox.information(jan, "Cargas EN 12811-1", "O modelo não tem Andaime (aba Treliça e pau de carga › "
-                                                          "Andaime).")
+                                                          "Andaime) nem tubos soltos de andaime.")
         return None
     d = DialogoEN12811(jan, m, jan.barras_realcadas() if hasattr(jan, "barras_realcadas") else ())
     ok = preencher(d) if preencher is not None else d.exec() == QDialog.Accepted

@@ -39,10 +39,11 @@ def test_tabela_c1_e_resistencias_de_calculo():
     assert AB.TABELA_C1["SW"]["A"]["Fs"] == 10.0 and AB.TABELA_C1["SF"]["B"]["MB"] == 1.4
     assert AB.resistencias("RA", "B")["Fs"] == pytest.approx(15.0 / 1.1)
     assert AB.resistencias("SW", "BB")["Fs"] == 15.0 / 1.1                  # giratória BB → usa a B
-    r = AB.avaliar("RA", {"Fs1": 4.0, "Fs2": 2.0, "Fp": 3.0, "MB": 0.1, "MT": 0.0, "tubos": 1})
+    r = AB.avaliar("RA", {"Fs1": 4.0, "Fs2": 2.0, "Fp": 3.0, "MB": 0.1, "MT": 0.0, "tubos": 1}, giro=False)
     esperado = 1.5 * 6.0 / (2 * 15 / 1.1) + 1.5 * 3 / (30 / 1.1) + 1.5 * 0.1 / (2.0 * 0.8 / 1.1)   # expressão (10)
     assert r["razoes"]["(10)"] == pytest.approx(esperado)
-    a = AB.avaliar("RA", {"Fs1": 1.0, "Fs2": 0.0, "Fp": 0.0, "MB": 0.2, "MT": 0.0, "tubos": 1}, classe="A")
+    a = AB.avaliar("RA", {"Fs1": 1.0, "Fs2": 0.0, "Fp": 0.0, "MB": 0.2, "MT": 0.0, "tubos": 1}, classe="A",
+                   giro=False)
     assert "sem momento" in a["aviso"]                                      # classe A não tem MB na Tabela C.1
 
 
@@ -50,7 +51,7 @@ def test_errata_cen_expressao_10_e_tabela_c1():
     """Errata do CEN à EN 12811-1:2003 (aviso nacional da BS EN; já na UNE-EN 12811-1:2005): expressão (10) com
     2,0·MB,d (não 2,4) e luva de atrito SF classe B com MB,k = 1,4 kN·m (não 2,4). Regressão: não voltar a 2,4."""
     assert AB.DIV_MB_10 == 2.0 and AB.TABELA_C1["SF"]["B"]["MB"] == 1.4
-    r = AB.avaliar("RA", {"Fs1": 0.0, "Fs2": 0.0, "Fp": 0.0, "MB": 0.4, "MT": 0.0, "tubos": 1})
+    r = AB.avaliar("RA", {"Fs1": 0.0, "Fs2": 0.0, "Fp": 0.0, "MB": 0.4, "MT": 0.0, "tubos": 1}, giro=False)
     assert r["razoes"]["(10)"] == pytest.approx(1.5 * 0.4 / (2.0 * 0.8 / 1.1))      # = 0,825 (com 2,4 seria 0,6875)
     assert "MB/(2·MB,d)" in AB.__doc__
 
@@ -73,7 +74,7 @@ def test_contraventamento_diagonal_conta_a_mao(tmp_path):
     a giratória da diagonal escorrega com N: razão = γF·N / (Fs,k/γM) = 1,5·1,80 / (15/1,1)."""
     p, _ = _contrav(tmp_path)
     lst = AB.abracadeiras(p.sap)
-    assert {t: sum(a["tipo"] == t for a in lst) for t in AB.TIPOS} == {"RA": 8, "SW": 12, "PA": 0}
+    assert {t: sum(a["tipo"] == t for a in lst) for t in AB.TIPOS} == {"RA": 8, "SW": 12, "PA": 0, "PA_F": 0}
     res = AB.verificar(p, ["W"])
     N = 1.5 * math.hypot(3000, 2000) / 3000
     pes = [x for x in res["abracadeiras"] if x["tipo"] == "SW" and p.sap.juntas[x["no"]][2] == 0]   # painel de baixo
@@ -196,18 +197,30 @@ def test_mostrar_abracadeiras_todas_maior_e_ponto_clicado(j, tmp_path):
     assert not any(k.startswith("abrac_") for k in j.vista.actors)
 
 
-def test_mt_verificado_e_razao_sem_mt_a_parte():
-    """Decisão do usuário (16/dez, opção 1): o MT da ortogonal continua verificado pela Tabela C.1 (a favor da
-    segurança); a razão só das forças e da (10) aparece à parte, com aviso de onde vem o MT."""
+def test_abracadeira_que_gira_so_escorregamento_e_rigida_com_mt():
+    """Decisão do usuário (16/dez): "se estamos considerando que as abraçadeiras giram, não deve ser transmitido o
+    momento ... a única verificação feita é por deslizamento". Padrão: só Fs (Fp como informação, sem MB/MT/(10) e
+    sem a antiga 'Razão sem MT'); o caminho rígido (fora do padrão) continua com MT, (10) e o aviso de onde vem o MT."""
     e = {"Fs1": 1.0, "Fs2": 0.5, "Fp": 0.2, "MB": 0.05, "MT": 0.08, "tubos": 1}
-    r = AB.avaliar("RA", e)
-    assert r["governa"] == "MT" and r["razao"] == pytest.approx(1.5 * 0.08 / (0.13 / 1.1))
-    assert r["razao_sem_mt"] == pytest.approx(max(v for k, v in r["razoes"].items() if k != "MT"))
-    assert r["razao"] >= r["razao_sem_mt"] and "torção" in r["aviso"]
-    s = AB.avaliar("RA", {**e, "MT": 0.0})
-    assert s["governa"] != "MT" and s["razao"] == pytest.approx(s["razao_sem_mt"]) and not s["aviso"]
+    r = AB.avaliar("RA", e)                                                 # padrão: gira
+    assert r["giro"] and set(r["razoes"]) == {"Fs1", "Fs2"} and r["governa"] == "Fs1"
+    assert r["razao"] == pytest.approx(1.5 * 1.0 / (15 / 1.1)) and "razao_sem_mt" not in r
+    assert r["info"]["Fp"] == pytest.approx(1.5 * 0.2 / (30 / 1.1)) and not r["aviso"]
+    assert set(r["Ed"]) == {"Fs1", "Fs2", "Fp"}                             # MB e MT nem entram
+    assert AB.avaliar("RA", {**e, "Fp": 30.0})["aviso"].startswith("Fp acima")   # informativo: não governa
+    assert AB.avaliar("RA", {**e, "Fp": 30.0})["governa"] == "Fs1"
+    sw = AB.avaliar("SW", e)
+    assert sw["razoes"] == {"Fs": pytest.approx(1.5 * 1.0 / (15 / 1.1))} and not sw["info"]
+    rig = AB.avaliar("RA", e, giro=False)
+    assert rig["governa"] == "MT" and rig["razao"] == pytest.approx(1.5 * 0.08 / (0.13 / 1.1))
+    assert "(10)" in rig["razoes"] and "torção" in rig["aviso"] and "Razão sem MT" not in rig["aviso"]
     res = {"abracadeiras": [{"no": 1, "tipo": "RA", "feature": "A", "papel2": "travessa", "combo": "C", **r}],
-           "classe": "B", "gama_f": 1.5, "gama_m": 1.1, "norma": AB.NORMA}
-    assert "sem o MT" in AB.resumo(res)
+           "classe": "B", "gama_f": 1.5, "gama_m": 1.1, "norma": AB.NORMA, "giro": True}
+    assert "sem o MT" not in AB.resumo(res) and "só escorregamento" in AB.resumo(res)
     nome, cols, lin = AB.tabela(res)
-    assert cols[12] == "Razão sem MT" and lin[0][12] == pytest.approx(r["razao_sem_mt"]) and len(cols) == len(lin[0])
+    assert "Razão sem MT" not in cols and "MT (kN·m)" not in cols and "MB (kN·m)" not in cols
+    assert cols[11] == "Razão" and cols[10] == "Fp/Fp,d (info)" and len(cols) == len(lin[0])
+    assert lin[0][11] == pytest.approx(r["razao"]) and lin[0][10] == pytest.approx(r["info"]["Fp"])
+    res_r = {**res, "giro": False, "abracadeiras": [{**res["abracadeiras"][0], **rig}]}
+    _, cols_r, lin_r = AB.tabela(res_r)
+    assert cols_r[8:10] == ["MB (kN·m)", "MT (kN·m)"] and cols_r[11] == "Razão" and lin_r[0][12] == "MT"

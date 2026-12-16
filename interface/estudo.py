@@ -304,6 +304,9 @@ class PainelPM(AbrirPMMixin, SelecaoPMMixin, AplicarPMMixin, MaterialPMMixin, Ci
         rl.addWidget(self.lb_pressao)
         v.addWidget(self.g_rep)
         v.addStretch(1)
+        for f in self.findChildren(QFormLayout):           # rótulo + lista lado a lado somavam ~400 px de largura
+            if f.rowWrapPolicy() == QFormLayout.DontWrapRows:   # mínima e o painel passava da borda: o campo desce
+                f.setRowWrapPolicy(QFormLayout.WrapLongRows)    # para a linha de baixo quando não cabe (16/dez)
 
     # ---- estado ----------------------------------------------------------------------------------------------
     @property

@@ -31,15 +31,23 @@ def tabela_reacoes(msap, mapa, res, caso: str) -> list[dict]:
     return lin
 
 
+def theta_elementos(info: dict) -> list[float]:
+    """Ângulo (rad) dos eixos de cada elemento da barra em relação aos eixos 2, 3 do SAP2000: um número para a barra
+    toda ou uma lista, um por elemento (abraçadeira que gira, nucleo.abracadeira_giro)."""
+    th = info.get("theta", 0.0) or 0.0
+    return [float(t) for t in th] if isinstance(th, (list, tuple)) else [float(th)] * len(info["elementos"])
+
+
 def tabela_esforcos(msap, mapa, res, caso: str) -> list[dict]:
     lin = []
     for f in sorted(msap.barras):
         info = mapa["barras"][f]
         est = info["estacoes"]
-        th = info.get("theta", 0.0)
-        c, sn = np.cos(th), np.sin(th)
+        ths = theta_elementos(info)
         for k, e in enumerate(info["elementos"]):
             F = np.array(res.esforcos[e - 1], float)
+            th = ths[k]
+            c, sn = np.cos(th), np.sin(th)
             if th:                                 # eixos principais do elemento → eixos 2, 3 do SAP2000
                 for a, b in ((1, 2), (4, 5), (7, 8), (10, 11)):
                     F[a], F[b] = c * F[a] - sn * F[b], sn * F[a] + c * F[b]

@@ -209,6 +209,8 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
                 ("Nonlinear Static" if tipo_caso.get(caso) == "NonStatic" else "Linear Static")
             comb.append(_linha(ComboName=c, **extra, CaseType=tipo, CaseName=caso, ScaleFactor=fc))
     tab("COMBINATION DEFINITIONS", comb)
+    from nucleo.combos_descricao import TABELA as _T_DESC, linhas_s2k as _desc_s2k
+    tab(_T_DESC, [_linha(**d) for d in _desc_s2k(m)])
     tab("PREFERENCES - STEEL DESIGN - AISC 360-16", [_linha(**m.preferencias_aco)] if m.preferencias_aco else [])
     from nucleo.esboco import tabelas_s2k
     for nome, linhas in tabelas_s2k(m):
@@ -233,6 +235,9 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
     from nucleo.cores_modelo import TABELA as _T_CORES, linhas_s2k as _cores_s2k
     if _cores_s2k(m):
         tab(_T_CORES, [_linha(**d) for d in _cores_s2k(m)])
+    from nucleo.titulos_vista import TABELA as _T_TIT, linhas_s2k as _tit_s2k
+    if _tit_s2k(m):
+        tab(_T_TIT, [_linha(**d) for d in _tit_s2k(m)])
     tab("OPENSEES INTERFACE - SECOES", [_linha(**s) for s in m.secoes.values()
                                          if secao_para_sap(s["SectionName"], s) != s])
     for nome, linhas in tabelas_area(m):

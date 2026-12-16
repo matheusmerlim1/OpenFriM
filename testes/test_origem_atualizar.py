@@ -155,3 +155,32 @@ def test_sap2000_marca_arquivo_de_projeto_e_vinculo_consigo(tmp_path):
     assert O.assinatura([(str(ext), "alterado")]) != a1
     M.escrever_s2k(m, ext)                                              # gravado por cima do documento: sem vínculo
     assert m.origem is None
+
+
+def test_usar_perfis_do_arquivo_troca_o_perfil_e_mantem_material_fatores_e_cargas():
+    """Botão "Usar perfis do arquivo" (16/dez): barras iguais ficam com o perfil do documento; o material da barra,
+    os fatores (ângulo, modificadores, rótulas) e as cargas continuam os do modelo."""
+    velho, n, (p1, viga, p2) = _modelo(PTS[:4], [(0, 1), (1, 2), (3, 2)])
+    _sec(velho, "U", "A572", 60.3)                                      # o usuário trocou perfil e material da viga
+    velho.barras[viga].update(secao="U", ang=30.0, mod={"I3Mod": 0.5})
+    velho.padroes["LIVE"] = M.Padrao("LIVE", 0.0)
+    M.carga_distribuida(velho, "LIVE", viga, "Gravity", 2.0)
+    velho.titulos_vista = {("Modelo", ""): "Pórtico"}
+    novo, m, fs = _modelo(PTS[:4], [(1, 2), (0, 1), (3, 2)], sec="D", ordem=[3, 2, 1, 0])
+    vn = fs[0]
+    r = {}
+    O.atualizar(velho, novo, resumo=r, perfis_do_arquivo=True)
+    bv = novo.barras[vn]
+    assert bv["secao"] == "D" and bv["ang"] == 30.0 and bv["mod"] == {"I3Mod": 0.5}      # perfil do arquivo
+    assert novo.secoes["D"]["Material"] == "A36" and "U" not in novo.secoes               # 2 barras A36 × 1 A572
+    assert [c.barra for c in novo.padroes["LIVE"].barras] == [vn]
+    assert r["perfil_do_arquivo"] and r["perfil_do_modelo"] == 3 and r["iguais"] == 3
+    assert "perfil do arquivo" in O.texto_resumo(r) and novo.titulos_vista == {("Modelo", ""): "Pórtico"}
+    sem = {}
+    velho2, _, _ = _modelo(PTS[:4], [(0, 1), (1, 2), (3, 2)])
+    _sec(velho2, "U", "A572", 60.3)
+    for f in velho2.barras:
+        velho2.barras[f]["secao"] = "U"                                 # todas A572 no modelo
+    novo2, _, _ = _modelo(PTS[:4], [(1, 2), (0, 1), (3, 2)], sec="D")
+    O.atualizar(velho2, novo2, resumo=sem, perfis_do_arquivo=True)
+    assert sem["perfil_do_arquivo"] and novo2.secoes["D"]["Material"] == "A572" and novo2.materiais["A572"]["Fy"] == 345.0

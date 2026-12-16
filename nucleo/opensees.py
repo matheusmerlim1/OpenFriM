@@ -3,7 +3,8 @@
 Análises (mesmos nomes do MASTAN2 / ponte/rodar_lote.py):
 - "1a"   elástica de 1ª ordem — ElasticTimoshenkoBeam (deformação por cortante, como o MASTAN2 com Ayy/Azz),
          transformação Linear;
-- "2a"   elástica de 2ª ordem — mesma barra, transformação Corotational, 10 incrementos de 0,1 (Newton);
+- "2a"   elástica de 2ª ordem — mesma barra, transformação Corotational (PDelta nas barras com liberação), 10
+         incrementos de 0,1 (Newton); parar antes do 10º = erro (nunca resultado de carga parcial);
 - "flamb" flambagem elástica — K (carga zero) e K_T (carga da combinação, transformação PDelta) tirados do OpenSees
          com printA → Kg = K_T − K → autovalores de K·φ = λ·(−Kg)·φ (scipy);
 - "inel2" inelástica de 2ª ordem — forceBeamColumn com seção de FIBRAS (aço elastoplástico, Steel01 com b = 0,0005),
@@ -133,7 +134,10 @@ def tcl(mod: Modelo, analise: str, saida: Path, secoes_sap: dict | None = None, 
         ni, nj = mod.no(b.ni), mod.no(b.nj)
         R = eixos_locais(np.array([ni.x, ni.y, ni.z]), np.array([nj.x, nj.y, nj.z]), b.beta)
         vz = R[2]
-        o.append(f"geomTransf {transf} {b.id} {_num(vz[0])} {_num(vz[1])} {_num(vz[2])}")
+        # barra com liberação na 2ª ordem: PDelta (Corotational + elasticBeamColumn -release não atualiza o modelo
+        # e o laço parava no 1º incremento, ~10 % da carga, sem aviso — abraçadeiras que giram, 16/dez)
+        tb = "PDelta" if analise == "2a" and transf == "Corotational" and _liberada(b) else transf
+        o.append(f"geomTransf {tb} {b.id} {_num(vz[0])} {_num(vz[1])} {_num(vz[2])}")
         s, m = sec[b.secao], mat[b.material]
         if _liberada(b):
             rz = (1 if b.lig_i.kz == 0 else 0) + (2 if b.lig_j.kz == 0 else 0)
@@ -280,6 +284,11 @@ def rodar(mod: Modelo, analise: str, pasta: Path, nome: str = "modelo", secoes_s
                            "apoio ou ligação em algum grau de liberdade (ex.: torção de uma viga só com rótulas).\n"
                            + (p.stdout + p.stderr)[-600:])
     res = _ler(saida, mod, TIPO[analise])
+    if analise == "2a" and len(res) < passos[1]:
+        # o laço Tcl para no 1º incremento que não converge: o último passo gravado NÃO é a carga toda
+        raise RuntimeError(f"OpenSees: a 2ª ordem não convergiu — parou em {len(res)} de {passos[1]} incrementos "
+                           f"(fator {len(res) * passos[0]:.2f} da carga); use o motor interno.\n"
+                           + (p.stdout + p.stderr)[-600:])
     if analise == "flamb":
         res[-1].modos = _flambagem(Path(str(saida) + ".K"), mod)
         res[-1].fator_carga = res[-1].modos[0][0]

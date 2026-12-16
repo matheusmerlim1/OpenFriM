@@ -12,7 +12,8 @@ Os nomes são referências — renomear atualiza todas elas, e o arquivo salvo r
 O carimbo da linha do tempo ("t") fica no próprio item, então não muda. Cotas e relações guardam o id das entidades
 (L5, A2, P3), não nomes. Os planos XY/XZ/YZ da origem e o Esboço 3D têm nome fixo: o programa os reconhece pelo nome
 ("Plano XY (Z = 0)" etc.) ao abrir arquivos antigos e ao adotar modelos importados — renomear não é permitido.
-A chave é a mesma dos itens da árvore (interface/estudo_pm/arvore.py)."""
+A chave é a mesma dos itens da árvore (interface/estudo_pm/arvore.py). Padrões de carga, combinações e membros
+estruturais (perfil): nucleo/renomear_cargas.py (mesmas funções, chamadas daqui)."""
 from __future__ import annotations
 
 import re
@@ -22,8 +23,9 @@ import numpy as np
 from .esboco_modelo.linhas import esboco_do_modelo, planos_do_modelo
 from .esboco_modelo.plano_ref import BASES
 from .esboco_modelo.planos import ESBOCO_3D, plano_base
+from . import renomear_cargas as RC
 
-TIPOS = ("plano", "esboco", "chapa", "trelica", "acessorio", "recurso_chapa")
+TIPOS = ("plano", "esboco", "chapa", "trelica", "acessorio", "recurso_chapa") + RC.TIPOS
 RESERVADOS = BASES + (ESBOCO_3D, "Modelo", "-")
 PROIBIDOS = '";|\t\r\n'
 TAMANHO = 80
@@ -56,6 +58,8 @@ def nome_de(m, chave) -> str | None:
     """Nome editável do item (o que aparece na caixa de edição); None se o item não existe ou não tem nome."""
     if not chave or chave[0] not in TIPOS or len(chave) < 2:
         return None
+    if chave[0] in RC.TIPOS:
+        return RC.nome_de(m, chave)
     if chave[0] == "plano":
         return chave[1] if any(p.nome == chave[1] for p in planos_do_modelo(m)) or chave[1] == ESBOCO_3D else None
     if chave[0] == "recurso_chapa":
@@ -66,6 +70,8 @@ def nome_de(m, chave) -> str | None:
 
 def motivo_bloqueio(m, chave) -> str | None:
     """None se o item pode ser renomeado; senão, a dica do porquê (mostrada ao usuário)."""
+    if chave and chave[0] in RC.TIPOS and len(chave) > 1:
+        return RC.motivo_bloqueio(m, chave)
     if chave and chave[0] == "plano" and len(chave) > 1 and chave[1] in BASES + (ESBOCO_3D,):
         return BLOQUEIO_BASE
     if nome_de(m, chave) is None:
@@ -97,6 +103,8 @@ def _usados(m, chave) -> set[str]:
 
 def validar(m, chave, novo: str) -> str:
     """Nome limpo (sem espaços nas pontas) ou ValueError com a mensagem para o usuário."""
+    if chave and chave[0] in RC.TIPOS:
+        return RC.validar(m, chave, novo)
     motivo = motivo_bloqueio(m, chave)
     if motivo:
         raise ValueError(motivo)
@@ -139,6 +147,8 @@ def _validar_auto(m, antigo: str, novo: str):
 def renomear(m, chave, novo: str) -> str:
     """Renomeia o item da árvore e atualiza todas as referências. Devolve a mensagem para o registro ("" se o nome
     não mudou). ValueError com a mensagem se o nome for recusado (nada muda)."""
+    if chave and chave[0] in RC.TIPOS:
+        return RC.renomear(m, chave, novo)
     novo = validar(m, chave, novo)
     antigo = nome_de(m, chave)
     if novo == antigo:
@@ -181,3 +191,12 @@ def nova_chave(chave, novo: str) -> tuple:
     if chave[0] == "recurso_chapa":
         return tuple(chave)
     return (chave[0], novo) + tuple(chave[2:])
+
+
+def nome_fixo(m, chave) -> str | None:
+    """Dica do item de nome fixo (Renomear aparece desligado no menu); None se não é fixo."""
+    if not chave or len(chave) < 2:
+        return None
+    if chave[0] == "plano" and chave[1] in RESERVADOS:
+        return BLOQUEIO_BASE
+    return RC.motivo_fixo(m, chave) if chave[0] in RC.TIPOS else None

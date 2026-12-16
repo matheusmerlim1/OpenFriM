@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import math
 
-from .aisc360_16 import Resultado, Secao, cb
+from .aisc360_16 import Resultado, Secao, cb, eixo_fraco
 
 GAMA_A1 = {"Normais (γa1 = 1,10)": 1.10, "Excepcionais (γa1 = 1,00)": 1.00}
 
@@ -134,7 +134,7 @@ def flexao_x(sec: Secao, E, G, fy, Lb, Cb, ga1):
 def flexao_y(sec: Secao, E, fy, ga1):
     W = sec.Sy
     if sec.forma == "Pipe":
-        return flexao_x(sec, E, 0, fy, 0, 1, ga1)
+        return flexao_x(eixo_fraco(sec), E, 0, fy, 0, 1, ga1)
     sr = 0.3 * fy
     Mpl = min(sec.Zy * fy, 1.5 * W * fy)
     bt = sec.bf / sec.tf if sec.forma == "Channel" else sec.bf / (2 * sec.tf)
@@ -163,7 +163,7 @@ def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estaco
         for p in pts:
             P = p["P"]
             N, NR = (-P, Nc) if P < 0 else (P, Nt)
-            if sec.forma == "Pipe":
+            if sec.forma == "Pipe" and not sec.conjunto:
                 Mx, My = math.hypot(p["M2"], p["M3"]), 0.0
             else:
                 Mx, My = abs(p["M3"]), abs(p["M2"])

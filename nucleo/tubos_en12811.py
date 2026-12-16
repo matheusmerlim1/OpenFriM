@@ -5,12 +5,14 @@ Barras: as dos tubos das features Andaime/Contraventamento e os tubos soltos (se
 abraçadeiras (nucleo.abracadeiras); cabo e cinta (AB.eh_tubo) não são tubos; a barra curta de abraçadeira
 (ligar_tubos) não entra. Esforços de cálculo =
 γF × esforços das combinações CARACTERÍSTICAS (γF = 1,5, 10.3.2.1), em cada estação; feixe de n tubos: ÷ n (cada
-tubo flete sozinho). Resistências Rd = Rk/γM (γM = 1,1, 10.3.2.2) — nucleo.normas.en12811."""
+tubo flete sozinho); feixe em ação conjunta (nucleo.feixe_conjunto): o tubo mais solicitado do conjunto
+(N/n + A0·M·d/I, M·I0/I). Resistências Rd = Rk/γM (γM = 1,1, 10.3.2.2) — nucleo.normas.en12811."""
 from __future__ import annotations
 
 import math
 
 from nucleo import abracadeiras as AB
+from nucleo import feixe_conjunto as FC
 from nucleo.normas import en12811 as EN
 
 
@@ -24,11 +26,10 @@ def barras_tubo(m) -> dict:
         if t["tipo"] not in AB.FEATURES:
             continue
         tub = AB._tubos(m, t)
-        for f in t.get("barras", []):
-            if AB.eh_tubo(m, f) and _pipe(m, f):
-                k = AB._tubo_da_barra(m, f, tub)
-                if k is not None:
-                    out[f] = tub[k][2]
+        fs = [f for f in t.get("barras", []) if AB.eh_tubo(m, f) and _pipe(m, f)]
+        for f, k in zip(fs, AB._tubos_das_barras(m, fs, tub)):
+            if k is not None:
+                out[f] = tub[k][2]
     for (_, _, papel), g in AB._tubos_soltos(m, usadas):
         for f in g:
             out[f] = papel
@@ -44,12 +45,17 @@ def dados_secao(m, f: int) -> dict:
     s = m.secoes[m.barras[f]["secao"]]
     mat = m.materiais.get(s.get("Material"), {})
     return {"D": float(s.get("t3", 0)), "t": float(s.get("tw", 0)), "fy": float(mat.get("Fy", 235.0) or 235.0),
-            "n": max(1, int(s.get("Tubos", 1) or 1)), "secao": m.barras[f]["secao"]}
+            "n": max(1, int(s.get("Tubos", 1) or 1)), "secao": m.barras[f]["secao"],
+            "conjunto": s if FC.eh_conjunto(s) else None}
 
 
 def avaliar_linha(r: dict, sec: dict, gama_f: float = EN.GAMA_F_ELU, gama_m: float = EN.GAMA_M_ELU) -> dict:
     """Uma estação da tabela de esforços (kN, kN·m) → equação (9) com Ed = γF·E por tubo."""
     n = sec["n"]
+    if sec.get("conjunto"):                       # feixe em ação conjunta: o tubo mais solicitado do conjunto
+        N, M, V = (gama_f * x for x in FC.por_tubo(sec["conjunto"], float(r["P"]) * 1e3, float(r["M2"]) * 1e6,
+                                                     float(r["M3"]) * 1e6, float(r["V2"]) * 1e3, float(r["V3"]) * 1e3))
+        return EN.verificar_secao(N, M, V, sec["D"], sec["t"], sec["fy"], gama_m)
     N = gama_f * float(r["P"]) * 1e3 / n
     M = gama_f * math.hypot(float(r["M2"]), float(r["M3"])) * 1e6 / n
     V = gama_f * math.hypot(float(r["V2"]), float(r["V3"])) * 1e3 / n

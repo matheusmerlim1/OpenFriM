@@ -164,6 +164,8 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
     mapa["recalques"] = len(recalques)
 
     # barras
+    from nucleo import abracadeira_giro as AG       # abraçadeiras que giram: rótula na ponta do tubo 2 (padrão)
+    giro = AG.preparar(m)
     for f, b in m.barras.items():
         s = m.secoes[b["secao"]]
         xi, xj = m.juntas[b["i"]], m.juntas[b["j"]]
@@ -237,9 +239,10 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
             for dvec, tr in cargas_barra.get(f, []):
                 q += dvec * _media_trapezios(tr, a, c)
             wloc = R @ (SAP_PARA_MASTAN @ q)
-            lig_i = _ligacao(b["rel_i"]) if k == 0 else Ligacao()
-            lig_j = _ligacao(b["rel_j"]) if k == len(cortes) - 2 else Ligacao()
-            mod.barras.append(Barra(len(mod.barras) + 1, nos_b[k], nos_b[k + 1], sec_b, mat_b, beta=beta, lig_i=lig_i, lig_j=lig_j,
+            lig_i = _ligacao(AG.liberacoes(m, f, "i", giro)) if k == 0 else Ligacao()
+            lig_j = _ligacao(AG.liberacoes(m, f, "j", giro)) if k == len(cortes) - 2 else Ligacao()
+            mod.barras.append(Barra(len(mod.barras) + 1, nos_b[k], nos_b[k + 1], sec_b, mat_b, beta=beta,
+                                    lig_i=lig_i, lig_j=lig_j,
                                     carga_unif=tuple(float(v) for v in wloc),
                                     temperatura=(deformacoes.get(f, 0.0), 0.0, 0.0, 1.0) if deformacoes.get(f) else
                                     (0.0, 0.0, 0.0, 0.0)))
@@ -250,6 +253,7 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
             n = mod.no(nos_b[k])
             Fm = SAP_PARA_MASTAN @ F
             n.carga = tuple(np.add(n.carga, [Fm[0], Fm[1], Fm[2], 0.0, 0.0, 0.0]))
+    AG.aplicar(mod, mapa, giro)
     # links com comprimento: barra rígida entre os dois nós; rotação livre (R2/R3) = rótula na ponta J
     mapa["links"] = {}
     from nucleo.solver import eixos_locais

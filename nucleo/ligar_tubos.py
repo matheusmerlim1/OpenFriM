@@ -228,7 +228,8 @@ def ligar(m, dist_max: float | None = None, sobra: float = 200.0, tol: float = 1
     (feixes, no centro dos tubos); os pares e as abraçadeiras saem das posições REAIS dos tubos (antes de juntar):
     tubo encostado em qualquer tubo do feixe liga no feixe, e a barra vai do eixo dele até a linha do feixe — a
     excentricidade real. Os que só se sobrepõem num trecho ganham abraçadeira paralela nas pontas do trecho comum e
-    onde um deles já tem nó. progresso(k, n, etapa): andamento (barra de progresso da interface)."""
+    onde um deles já tem nó. Grupos marcados em nucleo.ligar_grupos (só dentro do grupo / não ligar com) não se
+    ligam entre si. progresso(k, n, etapa): andamento (barra de progresso da interface)."""
     def avisar(k, n, etapa):
         if progresso:
             progresso(k, n, etapa)
@@ -250,6 +251,9 @@ def ligar(m, dist_max: float | None = None, sobra: float = 200.0, tol: float = 1
         dist_max = FATOR * max(diam, default=48.3)
     orig = [(np.asarray(a, float), np.asarray(b, float)) for a, b, *_ in tubos]
     ps0, par0, grupo = pares(tubos, dist_max, sobra, diam), paralelos(tubos, dist_max, tol, diam), {}
+    from nucleo.ligar_grupos import filtro
+    ok = filtro(m, [t[3] for t in tubos])               # grupos que não se ligam (padrão: todos se ligam)
+    ps0, par0 = [p for p in ps0 if ok(p[0], p[2])], [p for p in par0 if ok(p[0], p[1])]
     avisar(10, 100, "Ligando tubos: feixes (tubos lado a lado)")
     juntos = feixes(m, tubos, dist_max, tol, grupo=grupo, paral=par0)   # lado a lado: uma linha com N tubos
     passo = _limite(dist_max, diametros(tubos) if diam is not None else None)       # por linha (depois dos feixes)

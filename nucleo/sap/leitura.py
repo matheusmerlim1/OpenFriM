@@ -267,6 +267,8 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
             c["tipo"], c["aco"] = r["ComboType"], r.get("SteelDesign")
         c["casos"].append((r["CaseName"], float(r["ScaleFactor"])))
     m.combos = combos
+    from nucleo.combos_descricao import TABELA as _T_DESC, ler_s2k as _ler_desc
+    _ler_desc(m, T.get(_T_DESC))                       # descrição das combinações (tabela própria; antigo: sem)
     fora = [c for c in combos if c not in combos_analisaveis(m)]
     if fora:
         aviso(f"{len(fora)} combinação(ões) não linear(es) ou com caso não estático ficam só para gravar "
@@ -291,6 +293,8 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
     if T.get("OPENSEES INTERFACE - CORES"):
         from nucleo.cores_modelo import ler_s2k as _ler_cores
         m.cores = _ler_cores(T["OPENSEES INTERFACE - CORES"])
+    from nucleo.titulos_vista import TABELA as _T_TIT, ler_s2k as _ler_tit
+    m.titulos_vista = _ler_tit(T.get(_T_TIT))
     from nucleo.origem import TABELA as _T_ORIGEM, ler_s2k as _ler_origem
     m.origem = _ler_origem(T.get(_T_ORIGEM))
     from nucleo.esboco import ler_s2k as _ler_esboco
