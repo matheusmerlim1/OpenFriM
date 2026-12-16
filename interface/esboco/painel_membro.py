@@ -46,6 +46,8 @@ class PainelMembro(QWidget):
             cb.setMinimumContentsLength(8)
             cb.setMaxVisibleItems(25)
         self.cb_perfil.setEditable(True)                       # dá para digitar o nome direto (ex. W250X32.7)
+        self.busca = __import__("interface.busca_perfil", fromlist=["x"]).BuscaPerfil(self)   # todas as normas
+        f.addRow("Buscar", self.busca)
         f.addRow("Norma", self.cb_norma)
         f.addRow("Tipo", self.cb_tipo)
         ht = QHBoxLayout()
