@@ -172,6 +172,10 @@ def test_abracadeiras_em_segunda_ordem_e_sem_en_igual_a_antes(tmp_path):
     u = AB.verificar(p, ["ENU01"], gama_f=1.0, motor="interno", analise="2a")
     assert max(a["razao"] for a in res["abracadeiras"]) == pytest.approx(
         max(max(a["razao"] for a in u["abracadeiras"]), max(a["razao"] for a in base["abracadeiras"])))
+    te = res["tubos_en"]                         # tubos da eq. (9) juntam as duas partes (erro do merge de 16/dez)
+    assert set(te["combos"]) == {"ENU01", "W"}
+    assert max(x["razao"] for x in te["tubos"]) == pytest.approx(
+        max(max(x["razao"] for x in u["tubos_en"]["tubos"]), max(x["razao"] for x in base["tubos_en"]["tubos"])))
 
 
 def test_toda_carga_tem_direcao_com_nome_do_sap2000_e_salva(tmp_path):

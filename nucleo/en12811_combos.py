@@ -268,7 +268,20 @@ def verificar_abracadeiras(proj, combos, classe="B", gama_f=1.5, gama_m=1.1, mot
     for p in partes[1:]:
         res["abracadeiras"] = [a if a["razao"] >= b["razao"] else b for a, b in zip(res["abracadeiras"], p["abracadeiras"])]
         res["combos"] = res["combos"] + p["combos"]
+        res["tubos_en"] = _juntar_tubos(res.get("tubos_en"), p.get("tubos_en"))
     res["gama_f"] = gama_f
     res["avisos_en"] = [f"{D.NORMA} 10.3.1: combinações EN em 2ª ordem (P-Delta)"
                         + (f"; {len(enu)} ENU já majoradas (γF 1,5) verificadas com γF = 1,0" if enu else "")]
     return res
+
+
+def _juntar_tubos(a: dict | None, b: dict | None) -> dict | None:
+    """Tubos pela equação (9) de duas partes (2ª ordem EN e 1ª ordem): a pior razão de cada barra (16/dez — sem isto
+    o resultado dos tubos ficava só com a primeira parte)."""
+    if not a or not b:
+        return a or b
+    pior = {x["barra"]: x for x in a["tubos"]}
+    for x in b["tubos"]:
+        if x["barra"] not in pior or x["razao"] > pior[x["barra"]]["razao"]:
+            pior[x["barra"]] = x
+    return {**a, "tubos": [pior[f] for f in sorted(pior)], "combos": a["combos"] + b["combos"]}
