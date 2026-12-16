@@ -31,6 +31,7 @@ from interface.esboco.acoes_soldagem import AcoesSoldagemMixin
 from interface.esboco.desenho_soldagem import DesenhoSoldagemMixin
 from interface.esboco.previa_solda import PreviaSoldaMixin
 from interface.esboco.referencia_arvore import ReferenciaArvoreMixin
+from interface.esboco.acoes_furo import AcoesFuroMixin
 from interface.esboco.previa3d import Previa3DMixin
 from interface.esboco.acoes_trelica import AcoesTrelicaMixin
 from interface.esboco.acoes_tubos import AcoesTubosMixin
@@ -42,7 +43,7 @@ from interface.esboco.tesoura import TesouraMixin
 
 class ControleEsboco(PlanoMixin, PlanoPMMixin, TelaMixin, CliquesMixin, RelacoesMixin, AcoesMembroMixin, DesenhoEsbocoMixin,
                      PreviaMixin, BarraContextoMixin, EsbocosMixin, AcoesChapaMixin, FaceChapaMixin, AcoesCantoMixin,
-                     AcoesSoldagemMixin, DesenhoSoldagemMixin, PreviaSoldaMixin, ReferenciaArvoreMixin, Previa3DMixin,
+                     AcoesSoldagemMixin, DesenhoSoldagemMixin, PreviaSoldaMixin, ReferenciaArvoreMixin, AcoesFuroMixin, Previa3DMixin,
                      AcoesTrelicaMixin, AcoesTubosMixin, TesouraMixin, QObject):
     """Estado do esboço/membro estrutural ligado à janela principal (j)."""
 
@@ -124,6 +125,7 @@ class ControleEsboco(PlanoMixin, PlanoPMMixin, TelaMixin, CliquesMixin, Relacoes
         self.pe.rel.apagar.connect(self.apagar_relacao)
         self.pe.rel.editar_cota.connect(self.editar_cota)
         self.pe.bt_arestas.clicked.connect(lambda *_: self.acao_arestas())
+        self.ligar_painel_furo()                                    # painel Furo (Hole Wizard) no PM do esboço
         for chave, b in self.pe.bt_acao.items():
             b.clicked.connect(lambda *_, c=chave: getattr(self, "acao_" + c)())
         self.pe.sp_grade.valueChanged.connect(lambda _: self.j.desenhar() if self.ativo else None)

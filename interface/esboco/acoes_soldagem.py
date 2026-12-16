@@ -26,7 +26,7 @@ CONF = {
               [("perna", "Perna do filete", "num", 6.0, (1.0, 100.0, " mm", 1))]),
     "corte": ("Corte extrudado", "Clique na chapa e escolha o esboço com os contornos do corte (paralelo à chapa; o "
               "corte atravessa toda a espessura).", [("esboco", "Esboço do corte", "opcao", None, {})]),
-    "furo": ("Furo", "Clique na chapa onde vão os furos — cada clique, um furo (passagem para parafuso, ISO 273).",
+    "furo": ("Furo", "Clique na face da chapa: abre um esboço nela para posicionar os furos (Hole Wizard).",
              [("parafuso", "Parafuso", "opcao", "M20", {**{k: f"{k} — furo {v:g} mm" for k, v in FUROS_ISO273.items()},
                                                          "outro": "Outro diâmetro"}),
               ("diametro", "Diâmetro do furo", "num", 22.0, (1.0, 500.0, " mm", 1))]),
@@ -127,9 +127,8 @@ class AcoesSoldagemMixin:
             titulo, ajuda, _ = CONF[modo]
             self.pfs.carregar(titulo, ajuda, [("esboco", "Esboço do corte", "opcao", vals.get("esboco"), outros)],
                               f"{c['nome']} (esboço {c['esboco']})")
-        elif modo == "furo":
-            self._fs_pts.append(p)
-            self.pfs.definir_sel(f"{c['nome']}: {len(self._fs_pts)} furo(s)")
+        elif modo == "furo":                                 # Hole Wizard: esboço na face clicada
+            return self.abrir_furo_na_face(c, x, y, self.pfs.valores().get("diametro") or 22.0)
         else:
             from nucleo.chapa_recursos import canto_mais_perto
             P, _ = CH.malha_solido(m, c)

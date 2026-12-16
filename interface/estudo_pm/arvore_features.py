@@ -8,7 +8,7 @@ from nucleo import cantos as K
 
 DUPLO = ("cantos", "canto", "acessorio", "recurso_chapa")
 EXCLUIVEIS = ("canto", "acessorio", "recurso_chapa")
-NOMES_RECURSO = {"cortes": "Corte", "furos_assist": "Furo", "chanfros": "Chanfro"}
+NOMES_RECURSO = {"cortes": "Corte", "furos_assist": "Furo", "chanfros": "Chanfro", "furos_esboco": "Furo"}
 
 
 def itens(arv, m, e):
@@ -42,10 +42,12 @@ def itens_chapa(arv, pai, c):
     from interface.icones import icone
     for chave, nome in NOMES_RECURSO.items():
         for k, x in enumerate(c.get(chave) or []):
-            txt = (f"{nome}{k + 1} — {x}" if chave == "cortes" else
+            txt = (f"{x['nome']} — Ø{x['d']:g} mm, {x['tipo']} · {x['esboco']}" if chave == "furos_esboco" else
+                   f"{nome}{k + 1} — {x}" if chave == "cortes" else
                    f"{nome}{k + 1} — Ø{x[3]:g} mm" if chave == "furos_assist" else f"{nome}{k + 1} — {x[3]:g} mm")
             it = arv._item(pai, txt, ("recurso_chapa", c["nome"], chave, k))
-            it.setIcon(0, icone({"cortes": "corte", "furos_assist": "furo", "chanfros": "chanfro"}[chave], 14))
+            it.setIcon(0, icone({"cortes": "corte", "furos_assist": "furo", "chanfros": "chanfro",
+                                 "furos_esboco": "furo"}[chave], 14))
             it.setToolTip(0, "Duplo clique: editar a chapa. Del: excluir este recurso.")
 
 
@@ -88,6 +90,8 @@ def editar(j, ch) -> bool:
         j.esb.escolher_canto(ch[1])
     elif ch[0] == "acessorio":
         editar_acessorio(j.esb, ch[1])
+    elif ch[0] == "recurso_chapa" and ch[2] == "furos_esboco":     # Furo (Hole Wizard): esboço + painel
+        j.esb.editar_furo(ch[1], ch[3])
     elif ch[0] == "recurso_chapa":
         j.esb.abrir_chapa(editar=ch[1])
     else:

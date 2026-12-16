@@ -51,6 +51,11 @@ def regioes_de_corte(m, c: dict, p) -> tuple[list[dict], list[str]]:
             r = rs[k]
             leva = lambda P2, q=q: np.array([p.para_2d(q.para_3d(x)) for x in P2])  # noqa: E731
             out.append({"anel": leva(r["anel"]), "furos": [leva(f) for f in r["furos"]]})
+    from .furos_esboco import pontos as pontos_furo
+    for fe in c.get("furos_esboco") or []:                  # furos posicionados por esboço (Hole Wizard)
+        if fe.get("tipo", "passante") == "passante":
+            for q in pontos_furo(m.esboco, fe):
+                out.append({"anel": _circulo(p.para_2d(q), float(fe["d"])), "furos": []})
     for x, y, z, d in c.get("furos_assist") or []:
         out.append({"anel": _circulo(p.para_2d(np.array([x, y, z], float)), float(d)), "furos": []})
     return out, avisos

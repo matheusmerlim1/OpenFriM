@@ -59,6 +59,7 @@ class PreviaSoldaMixin:
 
     def desenhar_previa_solda(self, pl):
         """Desenha a prévia da ferramenta aberta (chamado com os acessórios)."""
+        self.desenhar_previa_furo(pl)
         if not self.ferr_solda:
             return
         c = self.chapa_prevista()

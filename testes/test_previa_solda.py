@@ -1,6 +1,6 @@
 """Prévia ao vivo dos recursos de soldagem (16/dez, como o SOLIDWORKS antes do ✓): Corte extrudado mostra o volume que
-sai (amarelo, atravessando a espessura) e a chapa já com o furo; ✗ tira a prévia sem mudar nada; ✓ aplica. Furo e
-Tampa também têm prévia."""
+sai (amarelo, atravessando a espessura) e a chapa já com o furo; ✗ tira a prévia sem mudar nada; ✓ aplica. Tampa
+também tem prévia."""
 import numpy as np
 import pytest
 
@@ -41,17 +41,8 @@ def test_corte_mostra_volume_e_chapa_furada_cancelar_e_ok(j):
     assert c["cortes"] == [corte] and "corte_previa" not in j.vista.renderer.actors
 
 
-def test_furo_e_tampa_tem_previa(j, monkeypatch):
-    m = j.proj.sap
-    CH.nova(m.esboco, _esboco_ret(m, 1000, 600), 10.0, "A36")
-    CH.reconstruir(m)
-    j.esb._raio = lambda x, y: [np.array([500.0, 300.0, 900.0]), np.array([500.0, 300.0, -900.0])]
-    j.ac_furo.trigger()
-    j.esb.clique_solda(0, 0)
-    assert "corte_previa" in j.vista.renderer.actors
-    d = j.esb.pfs.valores()["diametro"]
-    assert _area_xy(j.esb.volume_removido()) == pytest.approx(np.pi * d * d / 4, rel=0.02)
-    j.esb.fechar_solda()
+def test_tampa_tem_previa(j, monkeypatch):
+    """(O Furo virou Hole Wizard: a prévia dele está em test_furo_hole_wizard.)"""
     m2, (a, b, c), (f1, f2), _ = _portico(j)
     j.ac_tampa.trigger()
     monkeypatch.setattr(j.esb, "_tela", lambda p: np.asarray(p, float)[[0, 2]])

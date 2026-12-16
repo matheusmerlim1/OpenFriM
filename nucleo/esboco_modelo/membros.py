@@ -275,6 +275,7 @@ def tabelas_s2k(m) -> list[tuple[str, list[dict]]]:
                                               Ligacao=c.get("ligacao", "soldada"),
                                               Cortes=";".join(c.get("cortes") or []) or "-",
                                               Furos=_pts(c.get("furos_assist")), Chanfros=_pts(c.get("chanfros")),
+                                              FurosEsboco=_furos_esboco(c),
                                               Regioes="-" if c.get("regioes") is None else
                                               ";".join(str(k) for k in c["regioes"]) or "nenhuma")
                                          for c in e.get("chapas", [])]),
@@ -282,6 +283,11 @@ def tabelas_s2k(m) -> list[tuple[str, list[dict]]]:
                              Ordem=";".join(str(f) for f in c["ordem"]), Juntar="Sim" if c.get("juntar") else "Nao")
                         for c in e.get("cantos", [])]),
             (T_ACESSORIOS, _acessorios(e)), _trelicas(e)]
+
+
+def _furos_esboco(c) -> str:
+    from nucleo.furos_esboco import texto
+    return texto(c)
 
 
 def _ref_perfil(ln) -> str:

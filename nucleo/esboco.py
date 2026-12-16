@@ -125,6 +125,7 @@ def ler_s2k(T: dict) -> dict:
     for t, tab in (("linhas", T_LINHAS), ("arcos", T_ARCOS), ("pontos", T_PONTOS)):
         for r, o in zip(T.get(tab, []), e[t]):
             esb(r, o)
+    from nucleo.furos_esboco import ler as _ler_furos
     for r in T.get(T_CHAPAS, []):
         rg = str(r.get("Regioes", "-"))
         e.setdefault("chapas", []).append({
@@ -134,6 +135,7 @@ def ler_s2k(T: dict) -> dict:
             "ligacao": str(r.get("Ligacao", "soldada")),
             "cortes": [x for x in str(r.get("Cortes", "-")).split(";") if x and x != "-"],
             "furos_assist": _pts(r.get("Furos")), "chanfros": _pts(r.get("Chanfros")),
+            "furos_esboco": _ler_furos(r.get("FurosEsboco")),
             "regioes": None if rg == "-" else [] if rg == "nenhuma" else [int(x) for x in rg.split(";")]})
     for r in T.get(T_CANTOS, []):
         e.setdefault("cantos", []).append({"no": int(float(r["No"])), "tratamento": str(r["Tratamento"]),
