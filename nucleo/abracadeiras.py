@@ -23,6 +23,7 @@ from __future__ import annotations
 import numpy as np
 
 from nucleo import trelica3d as T3
+from nucleo.sap.constantes import cruz
 from nucleo.tubos_soltos import tubos_soltos as _tubos_soltos  # noqa: F401  (ligar_tubos usa AB._tubos_soltos)
 
 NORMA = "EN 12811-1:2003"
@@ -201,7 +202,7 @@ def esforcos(m, ab: dict, pontas: dict, momentos: bool = True, eixos=None) -> di
         F, _ = no_da_barra(m, lig, "i", pontas[lig][0], eixos)    # braço da força (F·e) já está no ensaio de
         Fj, Mj = no_da_barra(m, lig, "j", pontas[lig][1], eixos)  # escorregamento (EN 74: força no eixo do tubo 2, tubo 1
         r = np.asarray(m.barras[lig].get("exc_j") or (0, 0, 0), float) / 1000.0   # preso ao lado), não é momento a
-        M = -(Mj - np.cross(r, Fj))             # mais. Tubo 2 de um feixe: a ponta j está no centro do feixe e o eixo
+        M = -(Mj - cruz(r, Fj))                 # mais. Tubo 2 de um feixe: a ponta j está no centro do feixe e o eixo
         #                                         real do tubo fica a r dela (ligar_tubos) — momento lá, não no centro
         ntub = int(ab.get("n_tubos", 1))
     for f, q in ([] if lig is not None else ab["tubo2"]):
@@ -211,7 +212,7 @@ def esforcos(m, ab: dict, pontas: dict, momentos: bool = True, eixos=None) -> di
         F, M = F + Fi, M + Mi
         ntub = max(ntub, _n_tubos(m, f))
     u1, u2 = ab["u1"], ab["u2"]
-    nrm = np.cross(u1, u2)
+    nrm = cruz(u1, u2)                          # = np.cross (mesma conta), sem o custo de chamada
     nn = np.linalg.norm(nrm)
     nrm = nrm / nn if nn > 1e-9 else np.zeros(3)          # paralelos (PA): só o deslizamento conta
     F, M = F / ntub, M / ntub

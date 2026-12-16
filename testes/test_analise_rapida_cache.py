@@ -14,6 +14,7 @@ from nucleo import tubos_soltos as TS
 from nucleo.memoria_calculo.calculos import flechas
 from nucleo.modelo import Modelo
 from nucleo.projeto import Projeto
+from nucleo.sap.constantes import cruz
 from nucleo.saida_sap import mastan_para_sap6, tabela_esforcos
 from nucleo.solver import eixos_locais
 from testes import modelos_grandes as MG
@@ -162,6 +163,7 @@ def test_eixos_locais_iguais_aos_do_numpy():
         c, s = np.cos(beta), np.sin(beta)
         ref = np.vstack([ex, c * ey + s * ez, -s * ey + c * ez])
         assert np.allclose(eixos_locais(xi, xj, beta), ref, rtol=0, atol=1e-15)
+        assert np.array_equal(cruz(xi, xj), np.cross(xi, xj))         # abraçadeiras: produto vetorial sem np.cross
 
 
 # ---- cópia da malha nas iterações ----------------------------------------------------------------------------------

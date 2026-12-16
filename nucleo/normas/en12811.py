@@ -16,6 +16,7 @@ escolhida (a memória do andaime segue a AISC 360 ASD, como a memória em SMath 
 from __future__ import annotations
 
 import math
+from functools import lru_cache
 
 NOME = "EN 12811-1:2003"
 TITULO = "EN 12811-1:2003 (com a errata do CEN; UNE-EN 12811-1:2005)"
@@ -54,12 +55,18 @@ def plasticas(D: float, t: float, fy: float, alfa_max: float | None = ALFA_PL_MA
             "Vpl_k": 2 * A * fy / (math.pi * math.sqrt(3))}
 
 
+@lru_cache(maxsize=256)
+def _plasticas(D: float, t: float, fy: float, alfa_max: float | None) -> dict:
+    """plasticas guardada (só leitura: verificar_secao copia os valores para o resultado)."""
+    return plasticas(D, t, fy, alfa_max)
+
+
 def verificar_secao(N: float, M: float, V: float, D: float, t: float, fy: float, gama_m: float = GAMA_M_ELU,
                     alfa_max: float | None = ALFA_PL_MAX) -> dict:
     """Equação (9) com esforços de CÁLCULO (N em N, + ou −; M resultante em N·mm; V resultante em N).
     razao = M/Mpl,N,d (com |N| ≥ Npl,d: |N|/Npl,d + M/Mpl,d, > 1); o cortante entra como V/Vpl,d e, acima de Vpl,d/3,
     a equação (9) deixa de valer (aviso)."""
-    p = plasticas(D, t, fy, alfa_max)
+    p = _plasticas(D, t, fy, alfa_max)            # mesma seção em todas as estações: a conta é guardada
     Npl, Mpl, Vpl = p["Npl_k"] / gama_m, p["Mpl_k"] / gama_m, p["Vpl_k"] / gama_m
     n = abs(N) / Npl
     MplN = Mpl * math.cos(math.pi / 2 * n) if n < 1 else 0.0

@@ -105,8 +105,8 @@ def portico(n_combos: int = 4):
 def andaime_solto(nx: int = 6, ny: int = 2, nz: int = 4, n_combos: int = 6, feixes: bool = True,
                   cintas: bool = True, d: float = 48.3):
     """Andaime como vem do SOLIDWORKS (tubos soltos, eixos afastados de d) ligado por nucleo.ligar_tubos: montantes,
-    longarinas ao lado (y + d), travessas por cima das longarinas (z + d), diagonais por fora das faces x (y − d) —
-    abraçadeiras que giram. feixes: um 2º tubo encostado nos montantes da linha j = 0 (feixe em ação conjunta);
+    longarinas ao lado (y + d), travessas por cima das longarinas (z + d), diagonais por fora das faces longas
+    (y − d, y + d) e das pontas (x − d, x + d) — abraçadeiras que giram. feixes: um 2º tubo encostado nos montantes da linha j = 0 (feixe em ação conjunta);
     cintas: link-cinta do topo de cada montante de canto até um ponto fixo. Padrões como em andaime_grande."""
     from nucleo import cintas as CI
     from nucleo import ligar_tubos as LT
@@ -135,6 +135,9 @@ def andaime_solto(nx: int = 6, ny: int = 2, nz: int = 4, n_combos: int = 6, feix
         for i in range(nx):
             for y in (-2 * d if feixes else -d, ny * vy + d):
                 tubo((i * vx, y, k * h + 200), ((i + 1) * vx, y, (k + 1) * h - 200))
+        for j in range(ny):                     # faces das pontas (x = −d e x = nx·vx + d): diagonais em y
+            for x in (-d, nx * vx + d):
+                tubo((x, j * vy, k * h + 200), (x, (j + 1) * vy, (k + 1) * h - 200))
     for n in pes:
         m.restricoes[n] = (True, True, True, False, False, False)
     LT.ligar(m)
