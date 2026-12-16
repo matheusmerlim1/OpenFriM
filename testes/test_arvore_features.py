@@ -68,7 +68,7 @@ def test_acessorio_na_arvore_duplo_clique_edita(j):
     j.esb.fechar_solda()
     j.arvore.carregar(m)
     {x.text(): x for x in j.arvore.montar_menu(None, j.arvore.item_de(("acessorio", "Solda1"))).actions()}[
-        "Excluir (Del)"].trigger()
+        "Excluir Solda1 (Del)"].trigger()
     assert [x["nome"] for x in ACC.lista(e)] == ["Tampa1"]
 
 
