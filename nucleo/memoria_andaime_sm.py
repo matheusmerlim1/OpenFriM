@@ -1,4 +1,4 @@
-"""Memória de cálculo do andaime no SMath Studio (.sm) — no formato da FDOC-004425 (pedido de 15/dez): premissas,
+"""Memória de cálculo do andaime no SMath Studio (.sm) — no formato da memória de andaime da equipe (SMath) (pedido de 15/dez): premissas,
 resumo executivo, documentos de referência, dimensões, resistências, cargas, verificações do PIOR CASO com as contas
 vivas (o SMath refaz: flambagem pela E3, interação H1-1, abraçadeiras pela expressão (10) da EN 12811-1), quadro-
 resumo, conclusão e, no fim, as análises do programa (imagens, tabela das abraçadeiras e o passo a passo AISC).

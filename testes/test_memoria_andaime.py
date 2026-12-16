@@ -1,4 +1,4 @@
-"""Memória de cálculo do andaime no formato da FDOC-004425 (pedido de 15/dez): pior caso de cada tipo de tubo e de
+"""Memória de cálculo do andaime no formato da memória de andaime da equipe (SMath) (pedido de 15/dez): pior caso de cada tipo de tubo e de
 abraçadeira, quadro-resumo e, no fim, as análises do programa — números e arquivo SMath (.sm)."""
 import math
 import xml.etree.ElementTree as ET

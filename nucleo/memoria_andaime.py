@@ -1,5 +1,5 @@
 """Memória de cálculo do andaime (pedido de 15/dez: "ao realizar projetos de andaime, ele deve gerar um relatório
-igual a esse FDOC-004425 — onde é analisado o pior caso e no final mostraria as análises do programa").
+igual à memória de andaime em SMath — onde é analisado o pior caso e no final mostraria as análises do programa").
 
 Aqui só os NÚMEROS (puro, testado): dimensões do conjunto de tubos, tubo e material, cargas, o pior caso de cada
 tipo de tubo (montantes, longarinas, travessas, diagonais — pela razão da verificação AISC do programa), as

@@ -1,5 +1,5 @@
 """Memória de cálculo do andaime (parte de Janela): Relatório › Memória do andaime (SMath)… — pior caso de cada tubo
-e abraçadeira no formato da memória FDOC-004425 e, no fim, as análises do programa (nucleo.memoria_andaime)."""
+e abraçadeira no formato da memória de andaime da equipe (SMath) e, no fim, as análises do programa (nucleo.memoria_andaime)."""
 from __future__ import annotations
 
 from pathlib import Path
