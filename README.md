@@ -169,6 +169,12 @@ baixar um motor não desfaz a instalação do OpenFriM (a mensagem final avisa).
   o fator pode sair bem menor que o do solver interno, que usa só o esforço normal (treliça 2,58 × 2,58; plataforma
   2,34 × 42,8; galpão 1,48 × 1,50; piperack 0,3538 × 0,3537 — no CALC_MODES o critério de pivô do MUMPS vai a
   NPREC=14, senão as diagonais esbeltas do piperack davam "matriz singular"). Mecanismo de verdade ele recusa.
+- **Link-cinta** (*Link › Cinta (só tração)*): o link vira uma cinta de elevação — na malha, uma barra só axial com
+  a rigidez EA da cinta (padrão 1 000 kN, poliéster), igual nos quatro motores; comprimida fica frouxa e a análise
+  repete até estabilizar (como os cabos). Depois de rodar, a tabela *Cintas* (Ctrl+T), o log, o relatório Word e a
+  vista mostram a tração máxima, o comprimento, o ângulo com a vertical e a cinta recomendada (NBR 15637-1 / EN 1492-1,
+  FS 7:1, cor pela capacidade; enforcada M = 0,8, manilha M = 1,0 — tabela em `nucleo/cintas_tabela.py`). No SAP2000
+  a cinta sai como link Hook (só tração em caso não linear).
 
 ## Baixar ou usar no navegador
 - **Windows:** [OpenFriM-Instalador.exe](https://matheusmerlim1.github.io/OpenFriM/OpenFriM-Instalador.exe). Instala o

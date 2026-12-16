@@ -34,8 +34,22 @@ def texto_link(m, k) -> str:
     L = float(np.linalg.norm(m.juntas[lk["j"]] - m.juntas[lk["i"]])) if lk["i"] in m.juntas and lk["j"] in m.juntas else 0
     tipo = M.tipo_link(gdl)
     tipo = f"{tipo} ({lk['prop']})" if tipo == "Personalizado" else tipo
+    if lk.get("cinta"):                                  # link-cinta (nucleo/cintas): só tração
+        tipo = f"Cinta só tração, {lk['cinta']['fixacao']}"
     gap = " gap" if m.props_link.get(lk["prop"], {}).get("tipo") == "Gap" else ""
     return f"{tipo}{gap} — nós {m.nome_junta(lk['i'])}–{m.nome_junta(lk['j'])} " +         (f"({L:.0f} mm)" if L >= 0.5 else "(mesmo lugar)")
+
+
+def dica_link(m, k) -> str:
+    """Dica do link na árvore (cinta: o que ela faz e a fixação)."""
+    lk = m.links[k]
+    if not lk.get("cinta"):
+        return "Duplo clique: editar o link (tipo, nós). Botão direito: excluir."
+    from nucleo.cintas_tabela import FIXACOES
+    nm, M_ = FIXACOES[lk["cinta"]["fixacao"]]
+    return (f"Cinta (só tração): {nm.lower()}, M = {fmt(M_, 1)}, EA = {fmt(lk['cinta']['EA'] / 1e3, 0)} kN. Comprimida "
+            "fica frouxa. Força e cinta recomendada: tabela Cintas (Ctrl+T) depois de rodar.\nDuplo clique: editar. "
+            "Botão direito: excluir.")
 
 
 def texto_nodal(j, F) -> str:

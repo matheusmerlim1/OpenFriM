@@ -73,6 +73,18 @@ class RelatorioMixin:
                 for t in tabelas_sap.todas(self.proj, rods, getattr(self, "aisc", None), lim)
                 + self.tabelas_fadiga_icamento()]
 
+    def _log_cintas(self, rods: list) -> list[str]:
+        """Depois de rodar: tração máxima e cinta recomendada de cada link-cinta (envoltória da análise), no log."""
+        from nucleo import cintas as CI
+        if not self.proj or not rods or not CI.cintas(self.proj.sap):
+            return []
+        a = rods[0].analise
+        linhas = CI.linhas_log(self.proj, [r for (_, an), r in self.proj.rodadas.items() if an == a],
+                               getattr(self, "grafico", None))
+        for t in linhas:
+            self.log(t)
+        return linhas
+
     def mostrar_tabelas(self):
         """Botão Tabelas (Ctrl+T): como o Display › Show Tables do SAP2000."""
         if not self.proj or not self.proj.rodadas:

@@ -34,9 +34,10 @@ from interface.estudo_pm.pm_abrir import AbrirPMMixin
 from interface.estudo_pm.pm_selecao import SelecaoPMMixin
 from interface.estudo_pm.pm_aplicar import AplicarPMMixin
 from interface.estudo_pm.pm_material import MaterialPMMixin
+from interface.estudo_pm.pm_cinta import CintaPMMixin
 
 
-class PainelPM(AbrirPMMixin, SelecaoPMMixin, AplicarPMMixin, MaterialPMMixin, QWidget):
+class PainelPM(AbrirPMMixin, SelecaoPMMixin, AplicarPMMixin, MaterialPMMixin, CintaPMMixin, QWidget):
     """PropertyManager: um painel por comando (fixação, força nos nós, distribuída nas barras)."""
     ok = Signal()
     cancelar = Signal()
@@ -182,6 +183,7 @@ class PainelPM(AbrirPMMixin, SelecaoPMMixin, AplicarPMMixin, MaterialPMMixin, QW
         lb.setWordWrap(True)
         lb.setStyleSheet("color: #555;")
         kl.addWidget(lb)
+        self._montar_cinta(kl)                                   # opção Cinta (só tração), 16/dez
         self.rb_pares = QRadioButton("Em pares (1º com 2º, 3º com 4º…)")
         self.rb_primeiro = QRadioButton("Todos ao 1º nó escolhido")
         self.rb_pares.setChecked(True)

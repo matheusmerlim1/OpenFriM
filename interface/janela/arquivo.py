@@ -250,6 +250,9 @@ class ArquivoMixin:
                  f"seções (AISC pela biblioteca AISC16M; demais com modificadores que reproduzem o catálogo), "
                  f"{len(m.padroes)} padrões, {len(m.combos)} combinações; sem as tabelas próprias do OpenFriM "
                  "(o SAP2000 abre sem avisos).")
+        from nucleo.cintas import aviso_sap
+        if aviso_sap(m):                                  # link-cinta → Hook do SAP2000
+            self.log("  atenção: " + aviso_sap(m))
         return p
 
     def exportar_sw(self, arq: str | None = None) -> None:

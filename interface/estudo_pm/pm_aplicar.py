@@ -41,6 +41,8 @@ class AplicarPMMixin:
                              " na vista 3D.")
         if self.modo == "material":
             return self.aplicar_material()
+        if self.modo == "link" and self.cinta_dados():
+            return self.aplicar_cinta(m)
         if self.modo == "link":
             gdl = self.gdl_link()
             if not any(gdl):

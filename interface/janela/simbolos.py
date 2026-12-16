@@ -4,6 +4,7 @@ import numpy as np
 import pyvista as pv
 from interface.editor import fmt
 from interface.estudo import cor_padrao
+from nucleo import registro_erros as R
 
 
 class SimbolosMixin:
@@ -70,6 +71,43 @@ class SimbolosMixin:
         elif e in m.juntas:
             pl.add_mesh(pv.PolyData(np.array([m.juntas[e]])), color=cor, point_size=tam + 12,
                         render_points_as_spheres=True, pickable=False, name="sob_cursor")
+
+    def _desenhar_links_modelo(self, pl, rod=None) -> int:
+        """Links comuns em roxo; links-cinta (nucleo/cintas) em rosa e mais grossos e, com resultado estático, o
+        rótulo 'T = … — cor da cinta recomendada' no meio (força desta combinação; cinta pela envoltória da análise).
+        Devolve o nº de rótulos de cinta."""
+        from interface.esboco.cores import paleta
+        from nucleo import cintas as CI
+        m = self.proj.sap
+        if not m.links:
+            return 0
+        comuns = [(lk["i"], lk["j"]) for lk in m.links.values() if not lk.get("cinta")]
+        if comuns:
+            self._desenhar_links(pl, comuns)
+        ks = [k for k in CI.cintas(m) if m.links[k]["i"] in m.juntas and m.links[k]["j"] in m.juntas]
+        if not ks:
+            return 0
+        self._desenhar_links(pl, [(m.links[k]["i"], m.links[k]["j"]) for k in ks], cor=paleta(self)["cinta"],
+                             nome="cintas", largura=5)
+        if rod is None or rod.analise == "flamb" or rod.final.esforcos is None:
+            return 0
+        try:
+            agora = {r["link"]: r for r in CI.resultados(self.proj, [rod])}
+            env = {r["link"]: r for r in CI.resultados(self.proj, [r for (_, a), r in self.proj.rodadas.items()
+                                                                     if a == rod.analise])}
+        except Exception:  # noqa: BLE001 — rótulo é só visual
+            R.anotar("rótulo das cintas")
+            return 0
+        pts, txt = [], []
+        for k in ks:
+            if k in agora and k in env:
+                lk = m.links[k]
+                pts.append((np.asarray(m.juntas[lk["i"]], float) + np.asarray(m.juntas[lk["j"]], float)) / 2)
+                r = dict(env[k], T=agora[k]["T"])
+                txt.append(CI.rotulo_vista(r, getattr(self, "grafico", None)))
+        if pts:
+            self._rotulos(pl, np.array(pts), txt, cor=paleta(self)["cinta"])
+        return len(pts)
 
     def _desenhar_links(self, pl, pares, cor=None, nome="links", largura=3):
         """Links (nós presos sem barra) em traço-tracejado roxo, como no SAP2000; nós no mesmo lugar: anel no nó."""

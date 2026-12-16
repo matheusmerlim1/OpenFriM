@@ -16,6 +16,7 @@ PALETA_CLARA = {
     "sel": "#c66900",            # selecionada: laranja (16/dez: o azul-claro sumia sobre a linha azul)
     "previa": "#00897b",
     "link": "#8e24aa",
+    "cinta": "#ad1457",          # link-cinta (só tração): rosa-escuro, para não confundir com o link roxo
     "outro": "#a7b0b8",          # linha de outro esboço (cinza, de propósito apagada)
     "construcao": "#78909c",
     "grade": "#d5dde5",
@@ -33,6 +34,7 @@ PALETA_ESCURA = {
     "sel": "#ff9100",            # selecionada: laranja-âmbar (o azul-claro já é a subdefinida)
     "previa": "#80cbc4",
     "link": "#e1bee7",
+    "cinta": "#f48fb1",
     "outro": "#8a949e",
     "construcao": "#90a4ae",
     "grade": "#4a5058",
@@ -46,7 +48,7 @@ PALETA_ESCURA = {
 # Fora do acerto: "outro" (apagada de propósito) e "grade". A seleção é laranja nos dois fundos: matiz longe do
 # azul/preto/branco/vermelho dos estados (contraste só de luminância não separa as três cores ao mesmo tempo).
 ESSENCIAIS = ("sub", "def", "conf", "linha", "membro", "cota", "cota_conf", "cota_sel")
-AUXILIARES = ("sel", "previa", "link", "construcao", "origem", "plano_texto", "plano_texto_fraco")
+AUXILIARES = ("sel", "previa", "link", "cinta", "construcao", "origem", "plano_texto", "plano_texto_fraco")
 
 
 def _misturar(cor: str, alvo: str, t: float) -> str:

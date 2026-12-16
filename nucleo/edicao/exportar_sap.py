@@ -218,6 +218,8 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
     tab(_T_ATRITO, [_linha(**d) for d in _atrito_s2k(m, J)])
     from nucleo.cabos import TABELA as _T_CABOS, linhas_s2k as _cabos_s2k
     tab(_T_CABOS, [_linha(**d) for d in _cabos_s2k(m, F)])
+    from nucleo.cintas import TABELA as _T_CINTAS, linhas_s2k as _cintas_s2k
+    tab(_T_CINTAS, [_linha(**d) for d in _cintas_s2k(m)])
     from nucleo.abracadeiras import TABELA_EXC as _T_EXC, linhas_s2k as _exc_s2k
     tab(_T_EXC, [_linha(**d) for d in _exc_s2k(m, F)])
     from nucleo.linha_tempo import TABELA as _T_TEMPO, linhas_s2k as _tempo_s2k
@@ -318,12 +320,15 @@ def tabelas_area(m: ModeloSAP) -> list[tuple[str, list[str]]]:
 
 
 def tabelas_link(m: ModeloSAP) -> list[tuple[str, list[str]]]:
-    """Tabelas do SAP2000 dos links (N, mm): conectividade, propriedades (01 GENERAL, 02 LINEAR, 05 GAP), atribuição
-    e eixos locais."""
+    """Tabelas do SAP2000 dos links (N, mm): conectividade, propriedades (01 GENERAL, 02 LINEAR, 05 GAP, 06 HOOK),
+    atribuição e eixos locais. Link-cinta (nucleo/cintas) sai com propriedade Hook própria (só tração, EA/L)."""
     if not m.links:
         return []
+    from nucleo.cintas import tabelas_hook
     L, J = m.nome_link, m.nome_junta
-    usadas = [p for p in m.props_link if any(lk["prop"] == p for lk in m.links.values())]
+    hook_de, hook = tabelas_hook(m)
+    prop_de = {k: lk["prop"] for k, lk in m.links.items()} | dict(hook_de)
+    usadas = [p for p in m.props_link if p in prop_de.values()]
     lin, gap = [], []
     for p in usadas:
         pr = m.props_link[p]
@@ -342,10 +347,13 @@ def tabelas_link(m: ModeloSAP) -> list[tuple[str, list[str]]]:
                                  for k, lk in sorted(m.links.items())]),
         ("LINK PROPERTY DEFINITIONS 01 - GENERAL",
          [_linha(Link=p, LinkType=m.props_link[p].get("tipo", "Linear"), Mass=0.0, Weight=0.0, RotInert1=0.0,
-                 RotInert2=0.0, RotInert3=0.0, DefLength=1.0, DefArea=1.0) for p in usadas]),
+                 RotInert2=0.0, RotInert3=0.0, DefLength=1.0, DefArea=1.0) for p in usadas]
+         + [_linha(Link=d["Link"], LinkType="Hook", Mass=0.0, Weight=0.0, RotInert1=0.0, RotInert2=0.0,
+                   RotInert3=0.0, DefLength=1.0, DefArea=1.0) for d in hook]),
         ("LINK PROPERTY DEFINITIONS 02 - LINEAR", lin),
         ("LINK PROPERTY DEFINITIONS 05 - GAP", gap),
-        ("LINK PROPERTY ASSIGNMENTS", [_linha(Link=L(k), LinkProp=lk["prop"], LinkFDProp="None")
+        ("LINK PROPERTY DEFINITIONS 06 - HOOK", [_linha(**d) for d in hook]),
+        ("LINK PROPERTY ASSIGNMENTS", [_linha(Link=L(k), LinkProp=prop_de[k], LinkFDProp="None")
                                        for k, lk in sorted(m.links.items())]),
         ("LINK LOCAL AXES ASSIGNMENTS 1 - TYPICAL", [_linha(Link=L(k), Angle=float(lk["ang"]), AdvanceAxes=False)
                                                      for k, lk in sorted(m.links.items()) if lk.get("ang")]),
