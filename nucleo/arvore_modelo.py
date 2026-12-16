@@ -83,16 +83,25 @@ def excluir_membro(m, chave) -> dict:
     """Excluir perfil (pedido de 16/dez): tira as barras do Membro estrutural (e os nós que ficarem soltos, sem apoio
     nem carga); as linhas do esboço ficam, sem perfil — como excluir o Membro estrutural no SOLIDWORKS, que mantém o
     esboço. Devolve {"barras": [...], "linhas": n}."""
+    return excluir_barras(m, list(grupos_membros(m).get(tuple(chave), [])))
+
+
+def excluir_barras(m, barras) -> dict:
+    """Tira só estas barras (clique num perfil + Del, pedido de 16/dez) e os nós que ficarem soltos. Uma linha do
+    esboço perde o perfil só se TODAS as barras dela saem (as outras barras da mesma linha continuam)."""
     from .esboco_modelo.membros import _no_segmento
     from .modelador import remover_barra, remover_no
-    barras = list(grupos_membros(m).get(tuple(chave), []))
+    barras = [f for f in barras if f in m.barras]
     if not barras:
         return {"barras": [], "linhas": 0}
-    seg = [(m.juntas[m.barras[f]["i"]], m.juntas[m.barras[f]["j"]]) for f in barras]
+    sai = set(barras)
     n = 0
     for ln in esboco_do_modelo(m)["linhas"]:
-        if ln.get("perfil") and any(_no_segmento(a, ln["a"], ln["b"], TOL) and _no_segmento(b, ln["a"], ln["b"], TOL)
-                                    for a, b in seg):
+        if not ln.get("perfil"):
+            continue
+        nela = [f for f, b in m.barras.items() if _no_segmento(m.juntas[b["i"]], ln["a"], ln["b"], TOL)
+                and _no_segmento(m.juntas[b["j"]], ln["a"], ln["b"], TOL)]
+        if nela and set(nela) <= sai:
             ln["perfil"] = ""
             n += 1
     nos = {m.barras[f][e] for f in barras for e in ("i", "j")}

@@ -75,6 +75,11 @@ class EsbocosMixin:
         if self.esboco_nome and self._esboco_novo and ES.vazio(e, self.esboco_nome):
             ES.remover(e, self.esboco_nome, com_entidades=False)
 
+    def nomes_esbocos(self) -> list[str]:
+        """Esboços com algo desenhado (os vazios não aparecem na escolha do painel "Editar esboço")."""
+        e = S.esboco_do_modelo(self.m)
+        return [n for n in ES.nomes(e) if any(ES.entidades(e, n).values())]
+
     def editar_esboco(self, nome: str, ferramenta: str = "selecionar"):
         """Duplo clique num esboço da árvore: abre ELE (no plano dele) para editar."""
         e = S.esboco_do_modelo(self.m)

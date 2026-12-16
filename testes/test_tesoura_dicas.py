@@ -215,25 +215,6 @@ def test_balao_animado_no_icone(j):
     assert f.eventFilter(b, ev) is True                                   # a dica comum dá lugar ao balão
 
 
-def test_clicar_na_barra_marca_o_perfil_e_del_exclui(j):
-    from nucleo.esboco_modelo.membros import membro_estrutural
-    m = j.proj.sap
-    G.linha(m, PL, (0, 0), (3000, 0))
-    G.linha(m, PL, (0, 0), (0, 2000))
-    membro_estrutural(m, [0], "W250X38.5")
-    membro_estrutural(m, [1], "W200X15")
-    j.arvore.carregar(m)
-    f = next(f for f, b in m.barras.items() if b["secao"] == "W200X15")
-    j.selecionar(f)
-    it = j.arvore.currentItem()
-    assert it is not None and it.data(0, 0x0100)[:2] == ("membro", "W200X15")   # marcado na árvore
-    assert j.destaque[:2] == ("membro", "W200X15")
-    from PySide6.QtGui import QKeyEvent
-    from PySide6.QtCore import QEvent, Qt
-    j.keyPressEvent(QKeyEvent(QEvent.KeyPress, Qt.Key_Delete, Qt.NoModifier))
-    assert all(b["secao"] != "W200X15" for b in m.barras.values()) and len(m.esboco["linhas"]) == 2
-
-
 def test_menu_da_arvore_tem_excluir_perfil(j, monkeypatch):
     from nucleo.esboco_modelo.membros import membro_estrutural
     m = j.proj.sap

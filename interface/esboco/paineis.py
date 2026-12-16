@@ -237,6 +237,7 @@ class PainelEscolherPlano(QWidget):
     cancelar = Signal()
     passou = Signal(object)
     escolheu = Signal(str)
+    editar = Signal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -266,6 +267,24 @@ class PainelEscolherPlano(QWidget):
         self.lista.itemClicked.connect(lambda it: self.escolheu.emit(it.data(Qt.UserRole)))
         gv.addWidget(self.lista)
         v.addWidget(g, 1)
+        self.g_esb, gv = _grupo("Esboços existentes (clique para editar)", QVBoxLayout)
+        self.lista_esb = QListWidget()
+        self.lista_esb.itemClicked.connect(lambda it: self.editar.emit(it.data(Qt.UserRole)))
+        gv.addWidget(self.lista_esb)
+        v.addWidget(self.g_esb, 1)
+        self.g_esb.hide()
+
+    def carregar_esbocos(self, nomes: list[str]):
+        """Esboços que já existem: além de um plano novo, o usuário pode abrir um deles para editar."""
+        self.lista_esb.clear()
+        for n in nomes:
+            it = QListWidgetItem(icone("esboco", 16), n)
+            it.setData(Qt.UserRole, n)
+            it.setToolTip(f"Editar o esboço {n}")
+            self.lista_esb.addItem(it)
+        self.g_esb.setVisible(bool(nomes))
+        self.lb_msg.setText("Selecione um plano para criar o esboço (na vista ou na lista abaixo)"
+                            + (" ou um esboço existente para editar." if nomes else "."))
 
     def carregar(self, nomes: list[str]):
         self.lista.clear()

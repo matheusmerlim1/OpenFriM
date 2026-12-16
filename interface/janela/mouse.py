@@ -219,6 +219,13 @@ class MouseMixin:
         if ev.key() == Qt.Key_Delete and not self.esb.ativo and isinstance(dest, tuple) and dest[:1] == ("plano",):
             self.esb.excluir_plano(dest[1])                   # Del com o plano marcado na árvore
             return
+        if not self.esb.ativo and not self.esb.membro and isinstance(dest, tuple) and dest[:1] == ("barra",) and \
+                ev.key() in (Qt.Key_Delete, Qt.Key_Escape):        # um perfil só, clicado na vista
+            if ev.key() == Qt.Key_Delete:
+                return self.excluir_barras_vista([dest[1]])
+            self.destaque = self.barra_sel = None
+            self.arvore.marcar_barra(None)
+            return self.desenhar()
         if not self.esb.ativo and not self.esb.membro and isinstance(dest, tuple) and dest[:1] in (("membro",), ("membros",)):
             if ev.key() == Qt.Key_Delete:                       # Del: exclui o perfil marcado (árvore ou vista)
                 return self._arvore_excluir(dest)
@@ -280,8 +287,9 @@ class MouseMixin:
             return
         self.barra_sel = frame
         self.editor.selecionar_barra(frame)
-        if hasattr(self, "arvore") and not self.esb.ativo:     # o Membro estrutural dela marcado na árvore (16/dez)
-            self.destaque = self.arvore.marcar_barra(frame) or getattr(self, "destaque", None)
+        if hasattr(self, "arvore") and not self.esb.ativo:     # o membro dela aparece na árvore, mas só ESTA barra
+            self.arvore.marcar_barra(frame)                   # fica marcada na vista (Del tira só ela, 16/dez)
+            self.destaque = ("barra", frame)
         if hasattr(self, "res_painel"):
             self.res_painel.selecionar_barra(frame)
         b = self.proj.sap.barras[frame]

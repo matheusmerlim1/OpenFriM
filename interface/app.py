@@ -45,6 +45,7 @@ from interface.janela.mouse import MouseMixin
 from interface.janela.cargas import CargasMixin
 from interface.janela.perfis import PerfisMixin
 from interface.janela.selecao import SelecaoMixin
+from interface.janela.barra_unica import BarraUnicaMixin
 from interface.janela.figuras import FigurasMixin
 from interface.janela.relatorio import RelatorioMixin
 from interface.janela.fadiga_icamento import FadigaIcamentoMixin
@@ -61,7 +62,7 @@ pv.global_theme.allow_empty_mesh = True          # modelo só de cascas: malha d
 class Janela(MenusMixin, BarraArquivoMixin, RibbonMixin, ArquivoMixin, AnaliseMixin, VistaMixin, SimbolosMixin, DesenhoMixin,
              CascasMixin, LegendaMixin, GraficoMixin, LayoutMixin, MouseMixin, CargasMixin, PerfisMixin, SelecaoMixin,
              FigurasMixin, RelatorioMixin, FadigaIcamentoMixin, AbracadeirasMixin, MemoriaAndaimeMixin,
-             OrigemMixin, AnimacaoMixin, RecentesMixin, SemSolidworksMixin, ArvoreFlutuanteMixin,
+             OrigemMixin, AnimacaoMixin, RecentesMixin, SemSolidworksMixin, ArvoreFlutuanteMixin, BarraUnicaMixin,
              QMainWindow):
     """Janela principal. Cada assunto está num mixin de interface/janela/ (menus, arquivo, análise, desenho…);
     aqui ficam só a montagem (__init__) e os eventos de mostrar/fechar."""
@@ -132,6 +133,8 @@ class Janela(MenusMixin, BarraArquivoMixin, RibbonMixin, ArquivoMixin, AnaliseMi
             it = self.vista.iren.interactor
             self._tag_clique = it.AddObserver("LeftButtonPressEvent", self._clique_tela, 10.0)
             self._tag_direito = it.AddObserver("RightButtonPressEvent", self._fim_sequencia, 10.0)
+            it.AddObserver("RightButtonPressEvent", self._direito_apertou, 9.0)      # menu do perfil (16/dez)
+            it.AddObserver("RightButtonReleaseEvent", self._direito_soltou, 10.0)
             it.AddObserver("MouseMoveEvent", self._mouse_moveu, 10.0)
             self._tag_soltar = it.AddObserver("LeftButtonReleaseEvent", self._soltou, 10.0)
         self.esb = ControleEsboco(self)

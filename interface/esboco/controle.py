@@ -94,6 +94,7 @@ class ControleEsboco(PlanoMixin, PlanoPMMixin, TelaMixin, CliquesMixin, Relacoes
         self.pep.cancelar.connect(lambda: self.cancelar_escolha())
         self.pep.passou.connect(lambda n: self.passar_plano(n) if self.escolhendo else None)
         self.pep.escolheu.connect(lambda n: self.escolher_plano(n))
+        self.pep.editar.connect(lambda n: self.editar_esboco(n, self.escolhendo or "selecionar"))
         self.pe.ok.connect(lambda: self.sair(True))
         self.pe.cancelar.connect(lambda: self.sair(False))
         self.pfs = PainelFerramenta()                               # PropertyManager das ferramentas de soldagem

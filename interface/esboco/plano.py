@@ -104,6 +104,7 @@ class PlanoMixin:
         j._camera, j._sem_camera = "iso", True              # enquadra: os 3 planos inteiros na tela, com o nome
         self.escolhendo, self.plano_sob = ferramenta, None
         self.pep.carregar([p.nome for p in self._planos()] + [S.ESBOCO_3D])
+        self.pep.carregar_esbocos(self.nomes_esbocos())
         if j.pilha.indexOf(self.pep) < 0:
             j.pilha.addWidget(self.pep)
         j.pilha.setCurrentWidget(self.pep)
