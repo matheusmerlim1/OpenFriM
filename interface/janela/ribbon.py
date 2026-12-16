@@ -328,6 +328,7 @@ class RibbonMixin:
         self.tabifyDockWidget(d_exib, d_est)
         d_est.raise_()
         self.arvore.escolheu.connect(self._arvore_escolheu)
+        self.pilha.currentChanged.connect(self.atualizar_arvore_flutuante)   # PM aberto: árvore flutuante na vista
         self.arvore.passou.connect(lambda ch: self.esb.passar_plano(ch[1] if isinstance(ch, tuple) and len(ch) >= 2
                                                                     and ch[0] == "plano" else None))
         self.arvore.editar.connect(self._arvore_editar)

@@ -58,7 +58,11 @@ def texto_acessorio(a: dict) -> str:
 
 
 def menu(arv, mn, ch) -> bool:
-    """Entradas do botão direito; True se o item é daqui."""
+    """Entradas do botão direito; True se o item é daqui (esboço/perfil: só põe Ocultar/Mostrar e devolve False)."""
+    if ch[0] in ("esboco", "membro"):
+        oculto = tuple(ch) in getattr(arv, "ocultos_vista", set())
+        mn.addAction("Mostrar" if oculto else "Ocultar", lambda: arv.acao.emit("ocultar", ch))
+        return False
     if ch[0] == "cantos":
         mn.addAction("Editar tratamento de canto…", lambda: arv.editar.emit(ch))
     elif ch[0] == "canto":

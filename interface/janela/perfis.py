@@ -113,6 +113,8 @@ class PerfisMixin:
         return novo
 
     def _arvore_acao(self, acao, p):
+        if acao == "ocultar":                                    # Ocultar / Mostrar esboço ou perfil
+            return self.alternar_oculto(p)
         if acao == "chapa":                                      # Chapa com o esboço clicado na árvore
             return self.esb.abrir_chapa(esboco=p[1])
         if acao == "plano_ref":                                  # Plano a partir deste (1ª referência = ele)

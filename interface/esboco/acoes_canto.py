@@ -39,6 +39,7 @@ class AcoesCantoMixin:
         j.log(f"Tratamento de canto: {n} canto(s) com bolinha — clique numa bolinha para ver e escolher a ligação "
               "(Esc sai).")
         j.desenhar()
+        j.atualizar_arvore_flutuante()
         if no is not None:
             return self.canto_clicado(no)
         return True
@@ -154,6 +155,7 @@ class AcoesCantoMixin:
         self.escolhendo_canto = False
         self.j.canto.mostrar(None)
         self.j.desenhar()
+        self.j.atualizar_arvore_flutuante()
         return True
 
     def _cancelar_popup(self):
