@@ -202,8 +202,10 @@ def esforcos(m, ab: dict, pontas: dict) -> dict:
     lig = ab.get("ligacao")
     if lig is not None and lig in pontas:      # barra de abraçadeira entre os eixos: momento no EIXO DO TUBO 2 — o
         F, _ = no_da_barra(m, lig, "i", pontas[lig][0])       # braço da força (F·e) já está no ensaio de
-        _, Mj = no_da_barra(m, lig, "j", pontas[lig][1])      # escorregamento (EN 74: força no eixo do tubo 2, tubo 1
-        M = -Mj                                               # preso ao lado), não é momento a mais
+        Fj, Mj = no_da_barra(m, lig, "j", pontas[lig][1])     # escorregamento (EN 74: força no eixo do tubo 2, tubo 1
+        r = np.asarray(m.barras[lig].get("exc_j") or (0, 0, 0), float) / 1000.0   # preso ao lado), não é momento a
+        M = -(Mj - np.cross(r, Fj))             # mais. Tubo 2 de um feixe: a ponta j está no centro do feixe e o eixo
+        #                                         real do tubo fica a r dela (ligar_tubos) — momento lá, não no centro
         ntub = int(ab.get("n_tubos", 1))
     for f, q in ([] if lig is not None else ab["tubo2"]):
         if f not in pontas:
@@ -303,3 +305,22 @@ def tabela(res: dict, rotulo=str) -> tuple:
         lin.append([rotulo(x["no"]), TIPOS[x["tipo"]], x["feature"], x["papel2"], x["combo"], ed["Fs1"], ed["Fs2"],
                     ed["Fp"], ed["MB"], ed["MT"], x["Rd"]["Fs"], x["razao"], x["governa"], x["aviso"] or "-"])
     return (f"Couplers - {res['norma']} (design values Ed = γF·E)", cols, lin)
+
+
+TABELA_EXC = "OPENSEES INTERFACE - EXCENTRICIDADE ABRACADEIRA"
+
+
+def linhas_s2k(m, nome_barra) -> list[dict]:
+    """Barras de abraçadeira com o tubo 2 num feixe: vetor (mm) da ponta j ao eixo real do tubo (ligar_tubos)."""
+    return [{"Frame": nome_barra(f), "X": float(b["exc_j"][0]), "Y": float(b["exc_j"][1]), "Z": float(b["exc_j"][2])}
+            for f, b in sorted(m.barras.items()) if b.get("exc_j")]
+
+
+def ler_s2k(linhas: list[dict] | None, barra) -> dict:
+    out = {}
+    for r in linhas or []:
+        try:
+            out[barra(r["Frame"])] = [float(str(r[k]).replace(",", ".")) for k in ("X", "Y", "Z")]
+        except (KeyError, ValueError):
+            continue
+    return out

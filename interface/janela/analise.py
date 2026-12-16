@@ -96,6 +96,8 @@ class AnaliseMixin:
 
     def _trabalho_falhou(self, t: str):
         tr = self.sender()
+        if hasattr(self, "_fim_progresso"):
+            self._fim_progresso()                    # barra de progresso da abertura não fica presa
         R.registrar_texto(t, "análise", getattr(tr, "nome", ""))
         self.log(t)
         QMessageBox.warning(self, "Erro", t.strip().splitlines()[-1])

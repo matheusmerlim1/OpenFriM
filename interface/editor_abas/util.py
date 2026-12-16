@@ -47,10 +47,28 @@ class Tabela(QTableWidget):
         self.so_leitura = set(so_leitura)
 
     def preencher(self, linhas):
+        """Linhas da tabela. ComboAdiado: em tabela grande (> LIMITE_COMBOS linhas) a célula mostra o texto e a
+        caixa só é criada quando a célula vira a atual (16/dez: 1 000 barras × 4 caixas levavam ~5 s ao abrir um
+        modelo do SOLIDWORKS); em tabela pequena vira caixa na hora, como antes."""
         self.blockSignals(True)
+        self.setRowCount(0)
+        self._adiadas = {}
         self.setRowCount(len(linhas))
+        grande = len(linhas) > LIMITE_COMBOS
+        if not getattr(self, "_liga_adiadas", False):
+            self.currentCellChanged.connect(self._criar_adiada)
+            self._liga_adiadas = True
         for i, ln in enumerate(linhas):
             for j, v in enumerate(ln):
+                if isinstance(v, ComboAdiado):
+                    if not grande:
+                        v = v.criar()
+                    else:
+                        self._adiadas[(i, j)] = v
+                        it = QTableWidgetItem(str(v.atual))
+                        it.setFlags(it.flags() & ~Qt.ItemIsEditable)
+                        self.setItem(i, j, it)
+                        continue
                 if isinstance(v, QWidget):
                     self.setCellWidget(i, j, v)
                     continue
@@ -62,6 +80,17 @@ class Tabela(QTableWidget):
         from interface.tabela_colunas import ajustar
         ajustar(self)
 
+    def _criar_adiada(self, i, j, *_):
+        v = getattr(self, "_adiadas", {}).pop((i, j), None)
+        if v is not None:
+            self.setCellWidget(i, j, v.criar())
+
+    def caixa(self, i, j) -> QComboBox | None:
+        """A caixa da célula (criada agora, se estava adiada)."""
+        self._criar_adiada(i, j)
+        w = self.cellWidget(i, j)
+        return w if isinstance(w, QComboBox) else None
+
     def texto(self, i, j) -> str:
         w = self.cellWidget(i, j)
         if isinstance(w, QComboBox):
@@ -71,6 +100,19 @@ class Tabela(QTableWidget):
 
     def linhas_selecionadas(self) -> list[int]:
         return sorted({i.row() for i in self.selectedIndexes()})
+
+
+LIMITE_COMBOS = 200            # linhas: acima disto as caixas da tabela são criadas só ao entrar na célula
+
+
+class ComboAdiado:
+    """Caixa de escolha a criar depois (Tabela.preencher): itens, valor atual e função ao mudar."""
+
+    def __init__(self, itens, atual=None, ao_mudar=None):
+        self.itens, self.atual, self.ao_mudar = list(itens), atual, ao_mudar
+
+    def criar(self) -> QComboBox:
+        return combo(self.itens, self.atual, self.ao_mudar)
 
 
 def combo(itens, atual=None, ao_mudar=None) -> QComboBox:

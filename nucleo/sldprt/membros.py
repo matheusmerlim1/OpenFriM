@@ -271,10 +271,12 @@ def _tubo_sem_vertices(corpo: dict, d: np.ndarray, out: dict, cache: dict) -> di
     return out
 
 
-def membros(corpos: dict) -> dict[int, dict]:
-    """membro() de cada corpo {corpo: dados}."""
+def membros(corpos: dict, progresso=None) -> dict[int, dict]:
+    """membro() de cada corpo {corpo: dados}. progresso(k, n): andamento (abrir com barra de progresso, 16/dez)."""
     out, cache = {}, {}
-    for i, c in corpos.items():
+    for k, (i, c) in enumerate(corpos.items()):
+        if progresso and k % 25 == 0:
+            progresso(k, len(corpos))
         try:
             out[i] = membro(c, cache)
         except (ValueError, ZeroDivisionError, IndexError, KeyError) as e:

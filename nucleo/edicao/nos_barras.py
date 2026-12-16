@@ -5,6 +5,7 @@ from nucleo.conversor_sap import DIRECOES, CargaBarra, ModeloSAP, Padrao
 from nucleo.edicao.constantes import MATERIAIS_PADRAO, _proximo
 from nucleo.edicao.areas import remover_area
 from nucleo.edicao.links_cargas import remover_link
+from nucleo.edicao.filtro_geo import eixos_com_ponto, no_vao, perto, pontos
 
 
 def novo_modelo() -> ModeloSAP:
@@ -18,9 +19,11 @@ def novo_modelo() -> ModeloSAP:
 def adicionar_no(m: ModeloSAP, x: float, y: float, z: float, tol: float = 0.5) -> int:
     """Nó novo (ou o existente na mesma posição, a menos de tol mm)."""
     p = np.array([x, y, z], float)
-    for j, q in m.juntas.items():
-        if np.linalg.norm(q - p) <= tol:
-            return j
+    if m.juntas:
+        ks = list(m.juntas)
+        for k in perto(pontos(m.juntas.values()), p, tol):      # filtro largo; o teste exato decide (mesma ordem)
+            if np.linalg.norm(m.juntas[ks[k]] - p) <= tol:
+                return ks[k]
     j = _proximo(m.juntas)
     m.juntas[j] = p
     return j
@@ -153,14 +156,19 @@ def importar_linhas(m: ModeloSAP, linhas, secao: str, tol: float = 1.0) -> list[
     antigas = set(m.barras)
     linhas = [[np.asarray(p, float) for p in ln] for ln in linhas]
     # ponta que cai a menos de tol do VÃO de outra linha (ou de barra existente) vai para o eixo dela: no SOLIDWORKS
-    # a viga secundária costuma parar na face da principal, não no eixo
-    eixos = [(k, a, b) for k, (a, b) in enumerate(linhas)] +         [(-1, m.juntas[b["i"]], m.juntas[b["j"]]) for b in m.barras.values()]
+    # a viga secundária costuma parar na face da principal, não no eixo. Filtros numpy (filtro_geo) acham os
+    # candidatos; o teste exato de antes decide, na mesma ordem (16/dez: era O(n²) em Python)
+    eixos = [(k, a, b) for k, (a, b) in enumerate(linhas)] + \
+        [(-1, m.juntas[b["i"]], m.juntas[b["j"]]) for b in m.barras.values()]
+    EA, EB = pontos(e[1] for e in eixos), pontos(e[2] for e in eixos)
+    J = pontos(m.juntas.values())
     for k, ln in enumerate(linhas):
         for e in (0, 1):
             p = ln[e]
-            if any(np.linalg.norm(p - q) <= tol for q in m.juntas.values()):
+            if any(np.linalg.norm(p - J[q]) <= tol for q in perto(J, p, tol)):
                 continue
-            for kk, a, b in eixos:
+            for c in eixos_com_ponto(EA, EB, p, tol):
+                kk, a, b = eixos[c]
                 L = np.linalg.norm(b - a)
                 if kk == k or L <= tol:
                     continue
@@ -169,7 +177,9 @@ def importar_linhas(m: ModeloSAP, linhas, secao: str, tol: float = 1.0) -> list[
                 if tol < s < L - tol and np.linalg.norm(np.cross(p - a, u)) <= tol:
                     ln[e] = a + u * s
                     break
-    pontos = [p for ln in linhas for p in ln] + list(m.juntas.values())
+    pontos_ = [p for ln in linhas for p in ln] + list(m.juntas.values())
+    P = pontos(pontos_)
+    pares = {frozenset((b_["i"], b_["j"])) for b_ in m.barras.values()}
     novas = []
     for a, b in linhas:
         a, b = np.asarray(a, float), np.asarray(b, float)
@@ -178,18 +188,25 @@ def importar_linhas(m: ModeloSAP, linhas, secao: str, tol: float = 1.0) -> list[
             continue
         u = (b - a) / L
         cortes = []
-        for s in sorted(float((p - a) @ u) for p in pontos
+        for s in sorted(float((p - a) @ u) for p in (pontos_[q] for q in no_vao(P, a, u, L, tol))
                         if tol < (p - a) @ u < L - tol and np.linalg.norm(np.cross(p - a, u)) <= tol):
             if not cortes or s - cortes[-1] > tol:
                 cortes.append(s)
         ss = [0.0] + cortes + [L]
         for s0, s1 in zip(ss[:-1], ss[1:]):
             i, j = adicionar_no(m, *(a + u * s0), tol=tol), adicionar_no(m, *(a + u * s1), tol=tol)
-            if i != j and not any({b_["i"], b_["j"]} == {i, j} for b_ in m.barras.values()):
+            if i != j and frozenset((i, j)) not in pares:
                 novas.append(adicionar_barra(m, i, j, secao))
+                pares.add(frozenset((i, j)))
     for no in {m.barras[f][k] for f in novas for k in ("i", "j")}:
         p = m.juntas[no]
-        for f in [f for f in m.barras if f in antigas]:
+        lst = [f for f in m.barras if f in antigas]
+        if not lst:
+            continue
+        PI = pontos(m.juntas[m.barras[f]["i"]] for f in lst)
+        PJ = pontos(m.juntas[m.barras[f]["j"]] for f in lst)
+        for c in eixos_com_ponto(PI, PJ, p, tol):
+            f = lst[c]
             b = m.barras[f]
             if no in (b["i"], b["j"]):
                 continue

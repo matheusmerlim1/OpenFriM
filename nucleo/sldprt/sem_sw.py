@@ -8,9 +8,11 @@ from .leitor import dados_leitor_sw, ler_sldprt
 from .montagem import existe, ler_sldasm
 
 
-def dados_peca(caminho) -> dict:
-    """Peça soldada (.SLDPRT) → dados do leitor_sw; "avisos" = o que não foi lido (corpos não prismáticos…)."""
-    r = ler_sldprt(caminho)
+def dados_peca(caminho, progresso=None) -> dict:
+    """Peça soldada (.SLDPRT) → dados do leitor_sw; "avisos" = o que não foi lido (corpos não prismáticos…).
+    progresso(k, n, etapa): andamento por corpo (barra de progresso da interface)."""
+    pc = (lambda k, n: progresso(k, n, f"Lendo {Path(caminho).name}: corpo {k}/{n}")) if progresso else None
+    r = ler_sldprt(caminho, progresso=pc)
     d = dados_leitor_sw(r)
     for mb in d["membros"]:
         mb["material"] = mb.get("material") or d["material"]
@@ -62,10 +64,11 @@ def config_ativa(modelos: dict, comps: list[dict]) -> tuple[str | None, list[str
     return k, [modelos[x]["config"] for x in raizes]
 
 
-def dados_montagem(caminho) -> dict:
+def dados_montagem(caminho, progresso=None) -> dict:
     """Montagem (.SLDASM) → dados do leitor_sw com as barras de todas as peças ativas na posição da montagem.
     Peças suprimidas ficam de fora; peça não encontrada vira aviso. Submontagens: segue o modelo (configuração)
-    de cada componente e compõe as transformações."""
+    de cada componente e compõe as transformações. progresso(k, n, etapa): andamento (peça a peça e, dentro da
+    peça, corpo a corpo) — a barra de progresso da interface (16/dez)."""
     caminho = Path(caminho)
     a = ler_sldasm(caminho)
     comps = a["componentes"]
@@ -78,7 +81,9 @@ def dados_montagem(caminho) -> dict:
     for c in comps:
         if not c["suprimido"]:
             filhos.setdefault(c["pai_modelo"], []).append(c)
-    membros, cache, faltam = [], {}, set()
+    membros, cache, faltam, lidos = [], {}, set(), []          # lidos: como sw_montagem.juntar (andaime → ligar)
+    pecas = {c["arquivo"] for c in comps if not c["suprimido"] and c["tipo"] == "PART"}
+    n_pecas = max(len(pecas), 1)
 
     def visitar(c, cadeia, prof=0):
         cadeia = [c] + cadeia                              # peça → … → raiz
@@ -93,19 +98,30 @@ def dados_montagem(caminho) -> dict:
             faltam.add(c["arquivo"])
             return
         if p not in cache:
+            k0 = len(cache)
+
+            def pc(k, n, etapa):                           # a peça k0 de n_pecas, corpo k de n
+                if progresso:
+                    progresso(int(1000 * (k0 + k / max(n, 1)) / n_pecas), 1000,
+                              f"Lendo peças {k0 + 1}/{n_pecas} — {etapa}")
+            pc(0, 1, p.name)
             try:
-                cache[p] = dados_peca(p)
+                cache[p] = dados_peca(p, pc)
             except Exception as e:                          # peça ilegível não derruba a montagem
                 cache[p] = {"membros": [], "avisos": [f"não lida ({e})"]}
             avisos.extend(f"{p.name}: {x}" for x in cache[p]["avisos"])
         membros.extend(_mover(mb, cadeia) for mb in cache[p]["membros"])
+        lidos.append({"nome": p.stem, "membros": len(cache[p]["membros"]), "corpos": 0})
 
     for c in filhos.get(raiz, []):
         visitar(c, [])
     avisos += [f"peça não encontrada (nem na pasta da montagem): {x}" for x in sorted(faltam)]
-    return {"arquivo": str(caminho), "material": "", "corpos": [], "membros": membros, "avisos": avisos}
+    return {"arquivo": str(caminho), "material": "", "corpos": [], "membros": membros, "avisos": avisos,
+            "componentes": lidos}
 
 
-def ler(caminho) -> dict:
-    """Peça ou montagem, pela extensão."""
-    return dados_montagem(caminho) if str(caminho).lower().endswith(".sldasm") else dados_peca(caminho)
+def ler(caminho, progresso=None) -> dict:
+    """Peça ou montagem, pela extensão. progresso(k, n, etapa) opcional (barra de progresso)."""
+    if str(caminho).lower().endswith(".sldasm"):
+        return dados_montagem(caminho, progresso)
+    return dados_peca(caminho, progresso)

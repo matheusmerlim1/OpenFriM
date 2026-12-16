@@ -74,7 +74,11 @@ def test_tubos_lado_a_lado_viram_uma_linha_com_n_tubos(tmp_path):
     trav = [b for b in m.barras.values() if abs(m.juntas[b["i"]][2] - 2000) < 1 and abs(m.juntas[b["j"]][2] - 2000) < 1
             and not LT.eh_ligacao(m, [f for f, x in m.barras.items() if x is b][0])]
     assert trav and {b["secao"] for b in trav} == {"TUBO 48.3x3.2 x3-A36"}
-    assert all(abs(m.juntas[b[q]][1] - 48.3) < 1e-6 for b in trav for q in ("i", "j"))   # a linha que ficou
+    assert all(abs(m.juntas[b[q]][1] - 98.3) < 1e-6 for b in trav for q in ("i", "j"))   # no MEIO dos 3 (16/dez)
+    for f in r["barras_novas"]:                    # montante → centro do feixe (98,3 mm); o tubo encostado fica a 50
+        b = m.barras[f]
+        assert m.juntas[b["j"]][1] - m.juntas[b["i"]][1] == pytest.approx(98.3)
+        assert b["exc_j"] == pytest.approx([0, -50.0, 0])
     assert m.secoes["TUBO 48.3x3.2 x3-A36"]["Area"] == pytest.approx(3 * m.secoes["T48"]["Area"])
     assert not [x for x in AB.abracadeiras(m) if x["tipo"] == "PA"]
     res = AB.verificar(p, ["L"])

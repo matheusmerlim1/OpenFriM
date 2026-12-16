@@ -6,7 +6,7 @@ from PySide6.QtWidgets import (QComboBox, QCompleter, QGridLayout, QGroupBox, QH
     QSpinBox, QVBoxLayout, QWidget)
 from nucleo import modelador as M
 from interface.editor_abas.constantes import ROTULAS
-from interface.editor_abas.util import Tabela, botao, combo, fmt, num
+from interface.editor_abas.util import ComboAdiado, Tabela, botao, fmt, num
 
 
 class NosBarrasMixin:
@@ -36,8 +36,8 @@ class NosBarrasMixin:
             nome = next((k for k, v in M.APOIOS.items() if v == tuple(r)), None)
             if nome is None:                                # restrição própria (ex.: garfo): mostra os graus presos
                 nome = "Restrito: " + " ".join(g for g, x in zip(("U1", "U2", "U3", "R1", "R2", "R3"), r) if x)
-            c = combo(list(M.APOIOS) + ([nome] if nome not in M.APOIOS else []), nome)
-            c.currentTextChanged.connect(lambda t, j=j: self._apoio(j, t))
+            c = ComboAdiado(list(M.APOIOS) + ([nome] if nome not in M.APOIOS else []), nome,
+                            lambda t, j=j: self._apoio(j, t))
             linhas.append([j, fmt(p[0], 1), fmt(p[1], 1), fmt(p[2], 1), c])
         self.t_nos.preencher(linhas)
 
@@ -112,11 +112,11 @@ class NosBarrasMixin:
             L = float(np.linalg.norm(self.m.juntas[b["j"]] - self.m.juntas[b["i"]]))
             ri = next((k for k, v in ROTULAS.items() if tuple(x + "I" for x in v) == tuple(b["rel_i"])), "—")
             rj = next((k for k, v in ROTULAS.items() if tuple(x + "J" for x in v) == tuple(b["rel_j"])), "—")
-            cs = combo(secoes, b["secao"], lambda t, f=f: self._barra_campo(f, "secao", t))
-            ci = combo(ROTULAS, ri, lambda t, f=f: self._barra_campo(f, "rel_i", t))
-            cj = combo(ROTULAS, rj, lambda t, f=f: self._barra_campo(f, "rel_j", t))
+            cs = ComboAdiado(secoes, b["secao"], lambda t, f=f: self._barra_campo(f, "secao", t))
+            ci = ComboAdiado(ROTULAS, ri, lambda t, f=f: self._barra_campo(f, "rel_i", t))
+            cj = ComboAdiado(ROTULAS, rj, lambda t, f=f: self._barra_campo(f, "rel_j", t))
             ins = next((k for k, v in M.INSERCAO.items() if v == b.get("cardinal", 10)), str(b.get("cardinal")))
-            cins = combo(list(M.INSERCAO) + ([ins] if ins not in M.INSERCAO else []), ins,
+            cins = ComboAdiado(list(M.INSERCAO) + ([ins] if ins not in M.INSERCAO else []), ins,
                          lambda t, f=f: self._barra_campo(f, "cardinal", t))
             linhas.append([f, b["i"], b["j"], cs, ci, cj, cins, fmt(L, 0)])
         self.t_barras.preencher(linhas)

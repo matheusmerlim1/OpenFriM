@@ -280,6 +280,10 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
     for f in _ler_cabos(T.get(_T_CABOS), rf):
         if f in m.barras:
             m.barras[f]["cabo"] = True
+    from nucleo.abracadeiras import TABELA_EXC as _T_EXC, ler_s2k as _ler_exc
+    for f, r in _ler_exc(T.get(_T_EXC), rf).items():
+        if f in m.barras:
+            m.barras[f]["exc_j"] = r
     from nucleo.fadiga import TABELA as _T_FADIGA, ler_s2k as _ler_fadiga
     m.fadiga = _ler_fadiga(T.get(_T_FADIGA), rf)
     if T.get("OPENSEES INTERFACE - CORES"):

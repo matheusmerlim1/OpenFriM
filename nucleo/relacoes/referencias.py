@@ -3,10 +3,24 @@ from __future__ import annotations
 import numpy as np
 
 
+_FEITO: dict = {}          # id(esboço) → assinatura da última vez que garantir() completou tudo
+
+
+def _assinatura(e: dict) -> tuple:
+    """Listas (objeto e tamanho), última entidade de cada e prox_id: muda quando entra entidade nova."""
+    return tuple((id(e[k]), len(e[k]), id(e[k][-1]) if e[k] else 0, e[k][-1].get("id") if e[k] else 0)
+                 for k in ("linhas", "arcos", "pontos")) + \
+        (e.get("prox_id"),)
+
+
 def garantir(e: dict) -> dict:
-    """Completa o esboço com as listas novas e dá id às entidades que não têm (arquivos antigos)."""
+    """Completa o esboço com as listas novas e dá id às entidades que não têm (arquivos antigos). Chamado a cada
+    esboco_do_modelo (milhares de vezes ao abrir um conjunto grande): se nada entrou desde a última vez, volta logo
+    (16/dez: era O(n) a cada chamada → O(n²) ao abrir modelo do SOLIDWORKS)."""
     for k in ("planos", "linhas", "arcos", "pontos", "relacoes", "cotas"):
         e.setdefault(k, [])
+    if _FEITO.get(id(e)) == _assinatura(e):
+        return e
     usados = [o["id"] for k in ("linhas", "arcos", "pontos") for o in e[k] if "id" in o]
     e["prox_id"] = max([e.get("prox_id", 1)] + [i + 1 for i in usados])
     for k in ("linhas", "arcos", "pontos"):
@@ -20,6 +34,9 @@ def garantir(e: dict) -> dict:
                 o.setdefault("perfil", "")
             if k == "linhas":
                 o.setdefault("centro", False)
+    if len(_FEITO) > 64:
+        _FEITO.clear()
+    _FEITO[id(e)] = _assinatura(e)
     return e
 
 

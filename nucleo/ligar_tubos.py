@@ -11,7 +11,10 @@ from __future__ import annotations
 
 import numpy as np
 
+from nucleo.ligar_feixes import feixes  # noqa: F401  (feixes de tubos encostados; usado em ligar)
+
 SECAO = "ABRACADEIRA"
+FATOR = 1.25                   # × Ø médio do par: até onde dois tubos contam como encostados (folga de modelagem)
 
 
 def eh_ligacao(m, f: int) -> bool:
@@ -43,18 +46,62 @@ def _mais_proximos(a1, u1, L1, a2, u2, L2, sobra):
     return s, t, float(np.linalg.norm(a1 + s * u1 - a2 - t * u2))
 
 
-def pares(tubos: list[tuple], dist_max: float, sobra: float) -> list[tuple]:
-    """[(k1, s1, k2, s2, d)] — k1 = tubo 1 (vertical, senão o mais comprido) e s = posição ao longo do tubo (mm)."""
-    geo = []
+def _geo(tubos: list[tuple]) -> list[tuple]:
+    out = []
     for a, b, *_ in tubos:
         a, b = np.asarray(a, float), np.asarray(b, float)
         L = float(np.linalg.norm(b - a))
-        geo.append((a, (b - a) / L, L))
+        out.append((a, (b - a) / L, L))
+    return out
+
+
+def _matrizes(geo: list[tuple]) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    if not geo:
+        return np.empty((0, 3)), np.empty((0, 3)), np.empty(0)
+    return (np.array([g[0] for g in geo]), np.array([g[1] for g in geo]), np.array([g[2] for g in geo]))
+
+
+def _cand_pares(i: int, A, U, L, sobra: float, dist_max: float) -> np.ndarray:
+    """Tubos j > i que podem cruzar o tubo i a até dist_max (filtro numpy largo — o teste exato é _mais_proximos)."""
+    a1, u1, L1 = A[i], U[i], L[i]
+    A2, U2, L2 = A[i + 1:], U[i + 1:], L[i + 1:]
+    w = a1 - A2
+    b = U2 @ u1
+    den = 1.0 - b * b
+    ok = den >= 0.5e-8
+    den = np.where(ok, den, 1.0)
+    d1, d2 = w @ u1, np.einsum("ij,ij->i", U2, w)
+    s = (b * d2 - d1) / den
+    t = (d2 - b * d1) / den
+    folga = 1.0
+    ok &= (s >= -sobra - folga) & (s <= L1 + sobra + folga) & (t >= -sobra - folga) & (t <= L2 + sobra + folga)
+    s, t = np.clip(s, 0.0, L1), np.clip(t, 0.0, L2)
+    d = a1 + s[:, None] * u1 - A2 - t[:, None] * U2
+    ok &= np.einsum("ij,ij->i", d, d) <= (dist_max + folga) ** 2
+    return np.flatnonzero(ok) + i + 1
+
+
+def _limite(dist_max: float, diam) -> callable:
+    """Distância máxima entre eixos do par (i, j): dist_max; com diam (Ø de cada tubo), FATOR × (Di + Dj)/2 —
+    encostados ficam a (Di + Dj)/2 (16/dez: um tubo Ø500 no conjunto fazia o limite de TODOS os pares 625 mm)."""
+    if diam is None:
+        return lambda i, j: dist_max
+    return lambda i, j: min(dist_max, FATOR * (diam[i] + diam[j]) / 2)
+
+
+def pares(tubos: list[tuple], dist_max: float, sobra: float, diam=None) -> list[tuple]:
+    """[(k1, s1, k2, s2, d)] — k1 = tubo 1 (vertical, senão o mais comprido) e s = posição ao longo do tubo (mm).
+    Filtro numpy por tubo (antes: todos os pares em Python, 16/dez) e o mesmo teste exato de antes nos candidatos.
+    diam: Ø de cada tubo → limite do par = FATOR × (Di + Dj)/2 (até dist_max)."""
+    lim = _limite(dist_max, diam)
+    geo = _geo(tubos)
+    A, U, L = _matrizes(geo)
     out = []
     for i in range(len(geo)):
-        for j in range(i + 1, len(geo)):
+        for j in _cand_pares(i, A, U, L, sobra, dist_max):
+            j = int(j)
             r = _mais_proximos(*geo[i], *geo[j], sobra)
-            if r is None or r[2] > dist_max:
+            if r is None or r[2] > lim(i, j):
                 continue
             s, t, d = r
             vi, vj = abs(geo[i][1][2]) > 0.99, abs(geo[j][1][2]) > 0.99
@@ -65,24 +112,30 @@ def pares(tubos: list[tuple], dist_max: float, sobra: float) -> list[tuple]:
     return out
 
 
-def paralelos(tubos: list[tuple], dist_max: float, tol: float = 1.0) -> list[tuple]:
+def paralelos(tubos: list[tuple], dist_max: float, tol: float = 1.0, diam=None) -> list[tuple]:
     """[(k1, k2, s0, s1)] — tubos paralelos encostados (eixos a até dist_max, trechos que se sobrepõem): tubos
-    "coligados" (travessa dupla/tripla). s0–s1 = trecho comum, ao longo do tubo k1."""
-    geo = []
-    for a, b, *_ in tubos:
-        a, b = np.asarray(a, float), np.asarray(b, float)
-        L = float(np.linalg.norm(b - a))
-        geo.append((a, (b - a) / L, L))
+    "coligados" (travessa dupla/tripla). s0–s1 = trecho comum, ao longo do tubo k1. Filtro numpy + teste exato."""
+    lim = _limite(dist_max, diam)
+    geo = _geo(tubos)
+    A, U, L = _matrizes(geo)
     out = []
     for i in range(len(geo)):
         ai, ui, Li = geo[i]
-        for j in range(i + 1, len(geo)):
+        w = A[i + 1:] - ai
+        par = np.abs(U[i + 1:] @ ui) >= 1 - 2e-6
+        sw = w @ ui
+        perp2 = np.einsum("ij,ij->i", w, w) - sw * sw
+        fim = (A[i + 1:] + L[i + 1:, None] * U[i + 1:] - ai) @ ui
+        sobre = np.minimum(np.maximum(sw, fim), Li) - np.maximum(np.minimum(sw, fim), 0.0)
+        cand = par & (perp2 <= (dist_max + 0.01) ** 2) & (perp2 > max(tol - 0.01, 0.0) ** 2 - 1e-6) & (sobre > tol - 0.01)
+        for j in np.flatnonzero(cand) + i + 1:
+            j = int(j)
             aj, uj, Lj = geo[j]
             if abs(float(ui @ uj)) < 1 - 1e-6:
                 continue
             w = aj - ai
             perp = w - (w @ ui) * ui
-            if not tol < float(np.linalg.norm(perp)) <= dist_max:
+            if not tol < float(np.linalg.norm(perp)) <= lim(i, j):
                 continue
             t0, t1 = sorted((float(w @ ui), float((aj + Lj * uj - ai) @ ui)))
             s0, s1 = max(t0, 0.0), min(t1, Li)
@@ -95,9 +148,13 @@ def _nos_do_tubo(m, barras: list, a, u) -> list[float]:
     return [float((np.asarray(m.juntas[m.barras[f][k]], float) - a) @ u) for f in barras for k in ("i", "j")]
 
 
-def _no_no_tubo(m, barras: list, a, u, s: float, tol: float) -> int:
-    """Nó no ponto s do tubo (parte a barra que o contém); barras = lista viva das barras do tubo."""
-    from nucleo.modelador import adicionar_no, partir_barra
+def _no_no_tubo(m, barras: list, a, u, s: float, tol: float, indice=None) -> int:
+    """Nó no ponto s do tubo (parte a barra que o contém); barras = lista viva das barras do tubo. indice
+    (filtro_geo.IndiceNos): acha o nó existente pela grade, o mesmo que adicionar_no acharia, sem varrer o modelo."""
+    from nucleo.modelador import adicionar_no as _novo, partir_barra
+
+    def adicionar_no(m, x, y, z, tol):                     # pela grade, se houver: o mesmo nó, sem varrer o modelo
+        return indice.no((x, y, z), tol) if indice is not None else _novo(m, x, y, z, tol=tol)
     p = a + s * u
     for f in list(barras):
         pi, pj = (np.asarray(m.juntas[m.barras[f][k]], float) for k in ("i", "j"))
@@ -125,63 +182,57 @@ def _trocar_no(m, velho: int, novo: int):
         p.recalques = [(novo if k == velho else k, U) for k, U in p.recalques]
 
 
-def feixes(m, tubos: list, dist_max: float, tol: float = 1.0, cobre: float = 0.8) -> list[tuple]:
-    """Tubos paralelos encostados (eixos a até dist_max) que correm juntos em quase todo o comprimento (trecho comum
-    ≥ cobre × o maior) viram UMA linha com a seção de N tubos (pedido de 16/dez: o programa aumenta ou diminui a
-    quantidade de tubos; lado a lado = uma linha só, calculada com a quantidade). Fica o tubo mais comprido; os nós dos
-    outros vão para ele (apoios e cargas nodais acompanham). Muda `tubos` no lugar; devolve [(barras, n)]."""
-    from nucleo import andaime as A
-    from nucleo.modelador import remover_barra, remover_no
-    pai = list(range(len(tubos)))
+def _na_linha(tubo: tuple, p) -> tuple[float, np.ndarray]:
+    """(s, ponto) do ponto da linha do tubo mais perto de p (s dentro do tubo)."""
+    a, b = (np.asarray(x, float) for x in tubo[:2])
+    L = float(np.linalg.norm(b - a))
+    u = (b - a) / L
+    s = min(max(float((np.asarray(p, float) - a) @ u), 0.0), L)
+    return s, a + s * u
 
-    def raiz(k):
-        while pai[k] != k:
-            pai[k] = pai[pai[k]]
-            k = pai[k]
-        return k
-    comp = [float(np.linalg.norm(np.asarray(b, float) - np.asarray(a, float))) for a, b, *_ in tubos]
-    for k1, k2, s0, s1 in paralelos(tubos, dist_max, tol):
-        if s1 - s0 >= cobre * max(comp[k1], comp[k2]):
-            pai[raiz(k1)] = raiz(k2)
-    grupos: dict = {}
-    for k in range(len(tubos)):
-        grupos.setdefault(raiz(k), []).append(k)
-    out, fora = [], set()
-    for g in (g for g in grupos.values() if len(g) > 1):
-        fica = max(g, key=lambda k: comp[k])
-        a, b, _, barras = tubos[fica]
-        a, b = np.asarray(a, float), np.asarray(b, float)
-        u = (b - a) / comp[fica]
-        n = sum(int(m.secoes[m.barras[tubos[k][3][0]]["secao"]].get("Tubos", 1) or 1) for k in g)
-        s0 = m.secoes[m.barras[barras[0]]["secao"]]
-        sec = A.secao_tubo(m, float(s0.get("t3", 48.3)), float(s0.get("tw", 3.2)), n, s0.get("Material"))
-        for k in g:
-            if k == fica:
-                continue
-            nos = {m.barras[f][q] for f in tubos[k][3] for q in ("i", "j")}
-            for f in tubos[k][3]:
-                remover_barra(m, f)
-            for j in nos:
-                if j not in m.juntas:
-                    continue
-                s = min(max(float((np.asarray(m.juntas[j], float) - a) @ u), 0.0), comp[fica])
-                _trocar_no(m, j, _no_no_tubo(m, barras, a, u, s, tol))
-                remover_no(m, j)
-            fora.add(k)
-        for f in barras:
-            m.barras[f]["secao"] = sec
-        out.append((list(barras), n))
-    tubos[:] = [t for k, t in enumerate(tubos) if k not in fora]
+
+def _pares_nas_linhas(orig: list, tubos: list, grupo: dict, ps: list, passo) -> list[tuple]:
+    """Pares achados nos tubos REAIS (antes de juntar os feixes) levados às linhas: [(L1, s1, L2, s2, d, r2)], com
+    s na linha e r2 = do ponto da linha 2 até o eixo real do tubo 2 (≠ 0 se o tubo 2 é de um feixe). Tubo encostado
+    em mais de um tubo do mesmo feixe, no mesmo lugar: uma abraçadeira só (a do tubo mais perto)."""
+    out: list = []
+    por_par: dict = {}                                  # (linha menor, linha maior) → índices em out
+    for k1, s1, k2, s2, d in ps:
+        L1, L2 = grupo[k1], grupo[k2]
+        if L1 == L2:
+            continue
+        g1, g2 = _geo([orig[k1], orig[k2]])
+        p2 = g2[0] + s2 * g2[1]
+        t1, _ = _na_linha(tubos[L1], g1[0] + s1 * g1[1])
+        t2, q2 = _na_linha(tubos[L2], p2)
+        novo = (L1, t1, L2, t2, d, p2 - q2)
+        lst = por_par.setdefault((min(L1, L2), max(L1, L2)), [])
+        for i in lst:
+            x = out[i]
+            pa = dict(((x[0], x[1]), (x[2], x[3])))
+            if abs(pa[L1] - t1) < passo(L1, L2) and abs(pa[L2] - t2) < passo(L1, L2):
+                if d < x[4]:
+                    out[i] = novo
+                break
+        else:
+            lst.append(len(out))
+            out.append(novo)
     return out
 
 
-def ligar(m, dist_max: float | None = None, sobra: float = 200.0, tol: float = 1.0) -> dict:
-    """Liga os tubos soltos do modelo. dist_max (mm): padrão 1,25 × o maior Ø dos tubos (encostados ficam a
-    (D1 + D2)/2; o tubo de fora, encostado no do meio, fica a ~2·D e liga pelo do meio). Devolve {"abracadeiras",
+def ligar(m, dist_max: float | None = None, sobra: float = 200.0, tol: float = 1.0, progresso=None) -> dict:
+    """Liga os tubos soltos do modelo. dist_max (mm): sem valor, cada par usa FATOR × (D1 + D2)/2 (encostados ficam
+    a (D1 + D2)/2; o tubo de fora, encostado no do meio, fica a ~2·D e liga pelo do meio). Devolve {"abracadeiras",
     "barras_novas", "coincidentes", "isolados" (tubos que não tocam em nenhum outro), "grupos_soltos" (partes que
     não se ligam ao resto)}, "feixes"}. Tubos paralelos encostados que correm juntos viram uma linha com N tubos
-    (feixes); os que só se sobrepõem num trecho ganham abraçadeira paralela nas pontas do trecho comum e onde um deles
-    já tem nó."""
+    (feixes, no centro dos tubos); os pares e as abraçadeiras saem das posições REAIS dos tubos (antes de juntar):
+    tubo encostado em qualquer tubo do feixe liga no feixe, e a barra vai do eixo dele até a linha do feixe — a
+    excentricidade real. Os que só se sobrepõem num trecho ganham abraçadeira paralela nas pontas do trecho comum e
+    onde um deles já tem nó. progresso(k, n, etapa): andamento (barra de progresso da interface)."""
+    def avisar(k, n, etapa):
+        if progresso:
+            progresso(k, n, etapa)
+    avisar(0, 100, "Ligando tubos: tubos encostados")
     from nucleo import abracadeiras as AB
     from nucleo.esboco import esboco_do_modelo
     from nucleo import trelica3d as T3
@@ -190,29 +241,55 @@ def ligar(m, dist_max: float | None = None, sobra: float = 200.0, tol: float = 1
     for t in T3.lista(esboco_do_modelo(m)):
         usadas |= set(t.get("barras", []))
     soltos = AB._tubos_soltos(m, usadas)
-    tubos = [(a, b, p, list(g)) for (a, b, p), g in soltos]
+    tubos = sorted(((a, b, p, list(g)) for (a, b, p), g in soltos),      # ordem fixa: o resultado não depende
+                   key=lambda t: sorted((tuple(np.round(t[0], 1)), tuple(np.round(t[1], 1)))))   # da ordem da leitura
+    def diametros(lst):
+        return [float(m.secoes[m.barras[g[0]]["secao"]].get("t3", 48.3)) for *_, g in lst]
+    diam = diametros(tubos) if dist_max is None else None          # padrão: limite por par, pelo Ø dos dois
     if dist_max is None:
-        dist_max = 1.25 * max((float(m.secoes[m.barras[g[0]]["secao"]].get("t3", 48.3)) for *_, g in tubos),
-                              default=48.3)
-    juntos = feixes(m, tubos, dist_max, tol)                   # lado a lado: uma linha com N tubos
+        dist_max = FATOR * max(diam, default=48.3)
+    orig = [(np.asarray(a, float), np.asarray(b, float)) for a, b, *_ in tubos]
+    ps0, par0, grupo = pares(tubos, dist_max, sobra, diam), paralelos(tubos, dist_max, tol, diam), {}
+    avisar(10, 100, "Ligando tubos: feixes (tubos lado a lado)")
+    juntos = feixes(m, tubos, dist_max, tol, grupo=grupo, paral=par0)   # lado a lado: uma linha com N tubos
+    passo = _limite(dist_max, diametros(tubos) if diam is not None else None)       # por linha (depois dos feixes)
     novas, coinc = [], 0
-    ps = pares(tubos, dist_max, sobra)
+    from nucleo.edicao.filtro_geo import IndiceNos
+    ind = IndiceNos(m)                                  # daqui em diante os nós só entram por _no_no_tubo
+    ja = {frozenset((b["i"], b["j"])) for f, b in m.barras.items() if eh_ligacao(m, f)}   # ligar 2× não duplica
+    ps = _pares_nas_linhas(orig, tubos, grupo, ps0, passo)
     ligados = {k for p in ps for k in (p[0], p[2])}
-    for k1, s1, k2, s2, d in ps:
+    for ip, (k1, s1, k2, s2, d, r2) in enumerate(ps):
+        if ip % 50 == 0:
+            avisar(20 + int(75 * ip / max(len(ps), 1)), 100, f"Ligando tubos: abraçadeira {ip}/{len(ps)}")
         geo = []
         for k, s in ((k1, s1), (k2, s2)):
             a, b, _, barras = tubos[k]
             a, b = np.asarray(a, float), np.asarray(b, float)
             u = (b - a) / np.linalg.norm(b - a)
-            geo.append(_no_no_tubo(m, barras, a, u, s, tol))
+            geo.append(_no_no_tubo(m, barras, a, u, s, tol, ind))
         n1, n2 = geo
         if n1 == n2:
             coinc += 1
             continue
-        sec = _secao(m, m.barras[tubos[k1][3][0]]["secao"])
-        novas.append(adicionar_barra(m, n1, n2, sec))
-    for k1, k2, s0, s1 in sorted(paralelos(tubos, dist_max, tol),       # de baixo para cima: o de cima pega os nós
-                                 key=lambda p: min(tubos[p[0]][0][2], tubos[p[1]][0][2])):
+        if frozenset((n1, n2)) in ja:
+            continue
+        ja.add(frozenset((n1, n2)))
+        novas.append(adicionar_barra(m, n1, n2, _secao(m, m.barras[tubos[k1][3][0]]["secao"])))
+        if np.linalg.norm(r2) > tol:                    # tubo 2 de um feixe: onde está a abraçadeira de verdade
+            m.barras[novas[-1]]["exc_j"] = [round(float(x), 3) for x in r2]
+    trechos: dict = {}
+    for i, j, s0, s1 in par0:                           # paralelos só num trecho, nas posições reais → linhas
+        L1, L2 = sorted((grupo[i], grupo[j]))
+        if L1 == L2:
+            continue
+        a, b = orig[i]
+        u = (b - a) / np.linalg.norm(b - a)
+        t = sorted(_na_linha(tubos[L1], a + x * u)[0] for x in (s0, s1))
+        x = trechos.get((L1, L2))
+        trechos[(L1, L2)] = (min(x[0], t[0]), max(x[1], t[1])) if x else tuple(t)
+    for (k1, k2), (s0, s1) in sorted(trechos.items(),        # de baixo para cima: o de cima pega os nós
+                                     key=lambda p: min(tubos[p[0][0]][0][2], tubos[p[0][1]][0][2])):
         geo = []
         for k in (k1, k2):
             a, b, _, barras = tubos[k]
@@ -223,15 +300,19 @@ def ligar(m, dist_max: float | None = None, sobra: float = 200.0, tol: float = 1
         pos += [float((a2 + t * u2 - a1) @ u1) for t in _nos_do_tubo(m, b2, a2, u2)]
         feitas = []
         for s in sorted(x for x in pos if s0 - tol <= x <= s1 + tol):
-            if feitas and s - feitas[-1] < dist_max:          # uma abraçadeira por trecho de ~1 Ø
+            if feitas and s - feitas[-1] < passo(k1, k2):     # uma abraçadeira por trecho de ~1 Ø
                 continue
             feitas.append(s)
             p = a1 + s * u1
-            n1 = _no_no_tubo(m, b1, a1, u1, s, tol)
-            n2 = _no_no_tubo(m, b2, a2, u2, float((p - a2) @ u2), tol)
-            if n1 != n2:
+            n1 = _no_no_tubo(m, b1, a1, u1, s, tol, ind)
+            n2 = _no_no_tubo(m, b2, a2, u2, float((p - a2) @ u2), tol, ind)
+            if n1 != n2 and frozenset((n1, n2)) not in ja:
+                ja.add(frozenset((n1, n2)))
                 novas.append(adicionar_barra(m, n1, n2, _secao(m, m.barras[b1[0]]["secao"])))
         ligados |= {k1, k2}
+    avisar(99, 100, "Ligando tubos: conferindo partes soltas")
+    presos = {n for par in ja for n in par}             # já ligados (abraçadeira de antes ou de agora)
+    ligados |= {k for k in range(len(tubos)) if any(m.barras[f][q] in presos for f in tubos[k][3] for q in "ij")}
     isol = [tubos[k][3] for k in range(len(tubos)) if k not in ligados]
     sem = {f for g in isol for f in g}
     return {"abracadeiras": len(novas) + coinc, "barras_novas": novas, "coincidentes": coinc, "dist_max": dist_max,
