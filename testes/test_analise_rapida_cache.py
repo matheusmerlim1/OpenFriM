@@ -225,3 +225,36 @@ def test_abracadeiras_com_eixos_guardados_iguais(solto, tmp_path):
             assert AB.esforcos(solto, ab, pontas, mom, eixos=eix) == AB.esforcos(solto, ab, pontas, mom)
     res = AB.verificar(p, list(p.combos))
     assert len(res["abracadeiras"]) >= len(lst) and all(np.isfinite(x["razao"]) for x in res["abracadeiras"])
+
+
+def test_tabelas_da_janela_com_flechas_vetorizadas(tmp_path):
+    """Interface (Tabelas, Ctrl+T): Deflection Checks do andaime de tubos soltos com as flechas de antes; aço e
+    abraçadeiras usam a mesma tabela de esforços guardada na rodada."""
+    QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+    pytest.importorskip("pyvistaqt")
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    from interface.app import Janela
+    TS.limpar()
+    p = Projeto(tmp_path / "m.$2k", tmp_path / "t", MG.andaime_solto(3, 1, 2, 2))
+    rods = p.rodar_varias(p.combos, "1a", "interno")
+    j = Janela(fora_da_tela=True)
+    try:
+        j._carregar(p)
+        j.cb_combo.setCurrentText(rods[0].combo)
+        j._rodou(rods[0])
+        j.aisc = p.verificar_aisc("1a", True, "interno")
+        tabs = {t[0]: t for t in j.tabelas_resultados()}
+        nome = next(n for n in tabs if n.startswith("Steel Design 10"))
+        _, cols, lin = tabs[nome]
+        ref = {}
+        for rod in rods:
+            for f, (d, L, x) in _flechas_antes(p, rod).items():
+                if f not in ref or abs(d) > abs(ref[f][0]):
+                    ref[f] = (d, L, x)
+        assert [r[0] for r in lin] == sorted(ref)
+        for r in lin:
+            assert r[cols.index("Deflection (mm)")] == pytest.approx(abs(ref[r[0]][0]), rel=1e-12, abs=1e-12)
+        assert all("_esforcos" in vars(r) for r in rods)            # a tabela de esforços ficou guardada
+    finally:
+        j.modificado = False
+        j.close()
