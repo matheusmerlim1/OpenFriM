@@ -19,12 +19,18 @@ from . import topologia as T
 TOL_COMP = 0.5          # mm — comprimento do corpo × LENGTH do item da lista de corte
 
 
+_SIMPLES = frozenset((str, int, float, bool, type(None)))
+
+
 def _limpo(v):
-    """numpy → tipos do Python (para JSON)."""
+    """numpy → tipos do Python (para JSON). Tipos simples passam direto (16/dez: milhões de pontos → tempo)."""
+    if type(v) in _SIMPLES:
+        return v
     if isinstance(v, dict):
         return {k: _limpo(x) for k, x in v.items()}
     if isinstance(v, (list, tuple)):
-        return [_limpo(x) for x in v]
+        return [x if type(x) in _SIMPLES else list(x) if type(x) is list and all(type(y) in _SIMPLES for y in x)
+                else _limpo(x) for x in v]
     if hasattr(v, "item") and not isinstance(v, (str, bytes)):
         return v.item()
     return v
@@ -70,7 +76,7 @@ def _ligar_corte(membros: list[dict], itens: list[dict]) -> None:
                 m["candidatos_corte"] = sorted({it["descricao"] for it in cand})
 
 
-def geometria(secoes: dict[str, bytes], config: int = 0) -> tuple[dict, dict, list[str]]:
+def geometria(secoes: dict[str, bytes], config: int = 0, progresso=None) -> tuple[dict, dict, list[str]]:
     """(cabeçalho Parasolid, {corpo: dados de membros.membro}, avisos) da configuração `config`."""
     sec = secoes.get(f"Contents/Config-{config}-Partition")
     if not sec:
@@ -80,10 +86,10 @@ def geometria(secoes: dict[str, bytes], config: int = 0) -> tuple[dict, dict, li
     if cab["tipo"] != "partition":
         return cab, {}, ["partição Parasolid não reconhecida"]
     corpos = T.corpos(X.nos(xt))
-    return cab, M.membros(corpos), []
+    return cab, M.membros(corpos, progresso), []
 
 
-def ler_sldprt(caminho, config: int = 0) -> dict:
+def ler_sldprt(caminho, config: int = 0, progresso=None) -> dict:
     """Lê o arquivo (só leitura) → {"arquivo", "secoes" [{nome, tam}], "documento", "propriedades",
     "propriedades_config", "lista_corte", "parasolid", "corpos" [todos], "membros" [tipo == membro],
     "chapas" [prisma curto: chapa], "avisos"}. Coordenadas em mm."""
@@ -94,7 +100,7 @@ def ler_sldprt(caminho, config: int = 0) -> dict:
     if not lista:
         avisos.append("nenhuma seção encontrada (arquivo anterior ao SOLIDWORKS 2015 ou não é do SOLIDWORKS)")
     itens = PR.lista_corte(secoes)
-    cab, geo, av = geometria(secoes, config)
+    cab, geo, av = geometria(secoes, config, progresso)
     avisos += av
     corpos = []
     for i, m in geo.items():

@@ -56,7 +56,7 @@ def _girar(pts: np.ndarray, teta: float) -> np.ndarray:
     return np.c_[x * c + y * s, -x * s + y * c]
 
 
-def encaixar(contorno, corte2d: np.ndarray, girar: bool = True) -> dict:
+def _encaixar(contorno, corte2d: np.ndarray, girar: bool = True) -> dict:
     """Melhor rotação (graus) que leva o contorno do perfil (anéis no sistema do programa) ao corte do sólido (pontos
     em coordenadas (3, 2) da barra sem rotação, origem na linha). Devolve {"ang", "erro" (mm, média),
     "linha" (posição da linha no sistema do perfil)}."""
@@ -97,6 +97,9 @@ def encaixar(contorno, corte2d: np.ndarray, girar: bool = True) -> dict:
         if abs(ang - alvo) < 0.15:
             ang = alvo % 360.0
     return {"ang": ang, "erro": erro(teta), "linha": linha}
+
+
+encaixar = _encaixar
 
 
 def pontos_cardinais(contorno) -> dict:
@@ -261,20 +264,22 @@ def _secao_espelhada(m, nome: str, esp: dict, material: str) -> str:
     return ne
 
 
-def _na_linha(p, a, b, tol):
-    u = b - a
-    L = float(np.linalg.norm(u))
-    s = float((p - a) @ u / L)
-    return -tol <= s <= L + tol and float(np.linalg.norm(np.cross(p - a, u / L))) <= tol
-
-
-def aplicar(m, dados: dict, tol: float = 1.0) -> dict:
+def aplicar(m, dados: dict, tol: float = 1.0, progresso=None) -> dict:
     """Põe no modelo os membros lidos do SOLIDWORKS (linhas de esboço com perfil + barras alinhadas). Devolve
-    {"barras": [...], "secoes": [...], "materiais": [...], "avisos": [...]}."""
+    {"barras": [...], "secoes": [...], "materiais": [...], "avisos": [...]}. progresso(k, n, etapa): por barra."""
     from .esboco import esboco_do_modelo, nova_linha
     from .modelador import importar_linhas
+    from .edicao.filtro_geo import linhas_perto, na_reta as _na_linha
     from .sw_sem_perfil import so_esboco as _so_esboco, tubo_pelo_nome
     avisos, cache, novas_tot, secoes, mats = [], {}, [], [], []
+    memo: dict = {}                    # mesmo perfil e mesmo corte (tubos iguais): o encaixe é o mesmo (16/dez)
+    feitas, total = 0, sum(len(mb.get("barras") or []) for mb in dados.get("membros", []))
+
+    def encaixar(contorno, S, girar=True):
+        k = (id(contorno), S.shape, S.tobytes(), girar)
+        if k not in memo:
+            memo[k] = _encaixar(contorno, S, girar)
+        return {**memo[k], "linha": np.array(memo[k]["linha"], float)}
     for mb in dados.get("membros", []):
         if not mb.get("segs") and tubo_pelo_nome(mb.get("perfil", "")):
             mb = {**mb, "segs": tubo_pelo_nome(mb["perfil"])}      # tubo sem esboço legível: Ø × parede do nome
@@ -297,6 +302,9 @@ def aplicar(m, dados: dict, tol: float = 1.0) -> dict:
         secoes.append(nome)
         mats.append(mat)
         for br in mb["barras"]:
+            feitas += 1
+            if progresso and (feitas == 1 or feitas % 20 == 0):
+                progresso(feitas, total, f"Montando o modelo: barra {feitas}/{total}")
             a, b = np.asarray(br["a"], float), np.asarray(br["b"], float)
             if np.linalg.norm(b - a) <= tol:
                 continue
@@ -345,7 +353,8 @@ def aplicar(m, dados: dict, tol: float = 1.0) -> dict:
             # linha do esboço com o perfil (como o membro estrutural feito aqui); a mesma linha não repete
             e = esboco_do_modelo(m)
             if not any(min(np.linalg.norm(ln["a"] - a) + np.linalg.norm(ln["b"] - b),
-                           np.linalg.norm(ln["a"] - b) + np.linalg.norm(ln["b"] - a)) <= 2 * tol for ln in e["linhas"]):
+                           np.linalg.norm(ln["a"] - b) + np.linalg.norm(ln["b"] - a)) <= 2 * tol
+                       for ln in linhas_perto(e["linhas"], a, b, tol)):
                 nova_linha(e, a, b, "SOLIDWORKS", sec)
             del antes
     from .sw_corpos import aplicar_corpos
@@ -355,11 +364,11 @@ def aplicar(m, dados: dict, tol: float = 1.0) -> dict:
             "chapas": rc["chapas"], "pesos": rc["pesos"]}
 
 
-def modelo_de_sw(dados: dict, tol: float = 1.0):
+def modelo_de_sw(dados: dict, tol: float = 1.0, progresso=None):
     """Modelo novo só com os membros do SOLIDWORKS."""
     from .modelador import novo_modelo
     m = novo_modelo()
-    r = aplicar(m, dados, tol)
+    r = aplicar(m, dados, tol, progresso)
     m.avisos = list(m.avisos) + r["avisos"]
     return m, r
 

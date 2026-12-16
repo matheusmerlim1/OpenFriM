@@ -48,8 +48,9 @@ def test_montagem_entra_pelo_importar_da_janela(monkeypatch, tmp_path):
     chamado = {}
 
     from interface.janela.origem import OrigemMixin
+    from interface.janela.sem_solidworks import SemSolidworksMixin
 
-    class J(A.ArquivoMixin, OrigemMixin):
+    class J(A.ArquivoMixin, OrigemMixin, SemSolidworksMixin):     # abrir do SOLIDWORKS: sem_solidworks (16/dez)
         cfg = type("C", (), {"setValue": lambda *a: None, "value": lambda *a: ""})()
 
         def log(self, t):
