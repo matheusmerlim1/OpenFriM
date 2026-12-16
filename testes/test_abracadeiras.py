@@ -194,3 +194,20 @@ def test_mostrar_abracadeiras_todas_maior_e_ponto_clicado(j, tmp_path):
 
     j.mostrar_abracadeiras("nenhum")
     assert not any(k.startswith("abrac_") for k in j.vista.actors)
+
+
+def test_mt_verificado_e_razao_sem_mt_a_parte():
+    """Decisão do usuário (16/dez, opção 1): o MT da ortogonal continua verificado pela Tabela C.1 (a favor da
+    segurança); a razão só das forças e da (10) aparece à parte, com aviso de onde vem o MT."""
+    e = {"Fs1": 1.0, "Fs2": 0.5, "Fp": 0.2, "MB": 0.05, "MT": 0.08, "tubos": 1}
+    r = AB.avaliar("RA", e)
+    assert r["governa"] == "MT" and r["razao"] == pytest.approx(1.5 * 0.08 / (0.13 / 1.1))
+    assert r["razao_sem_mt"] == pytest.approx(max(v for k, v in r["razoes"].items() if k != "MT"))
+    assert r["razao"] >= r["razao_sem_mt"] and "torção" in r["aviso"]
+    s = AB.avaliar("RA", {**e, "MT": 0.0})
+    assert s["governa"] != "MT" and s["razao"] == pytest.approx(s["razao_sem_mt"]) and not s["aviso"]
+    res = {"abracadeiras": [{"no": 1, "tipo": "RA", "feature": "A", "papel2": "travessa", "combo": "C", **r}],
+           "classe": "B", "gama_f": 1.5, "gama_m": 1.1, "norma": AB.NORMA}
+    assert "sem o MT" in AB.resumo(res)
+    nome, cols, lin = AB.tabela(res)
+    assert cols[12] == "Razão sem MT" and lin[0][12] == pytest.approx(r["razao_sem_mt"]) and len(cols) == len(lin[0])

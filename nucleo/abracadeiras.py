@@ -31,6 +31,8 @@ TABELA_C1 = {
     "SF": {"A": {"Fs": 6.0}, "B": {"Fs": 9.0, "MB": 1.4}},           # errata do CEN: 1,4 (não 2,4)
     "PA": {"A": {"Fs": 10.0}, "B": {"Fs": 15.0}},
 }
+ORIGEM_MT = ("MT = torção do tubo 2 passada pela abraçadeira (excentricidade: tubo afastado do eixo / feixe, "
+             "força × braço); verificado pela Tabela C.1 — ver 'Razão sem MT'")
 CLASSES = {"B": "Classe B (EN 74-1; vale para EN 74:1988)", "A": "Classe A", "BB": "Classe BB", "AA": "Classe AA"}
 FEATURES = ("andaime", "contrav")
 _TOL = 1.0                                       # mm
@@ -247,7 +249,10 @@ def avaliar(tipo: str, e: dict, classe: str = "B", gama_f: float = GAMA_F, gama_
     else:
         r["Fs"] = max(ed["Fs1"], ed["Fs2"]) / rd["Fs"]
     gov = max(r, key=r.get)
-    return {"razao": r[gov], "governa": gov, "razoes": r, "Ed": ed, "Rd": rd, "aviso": aviso}
+    sem = max((v for k, v in r.items() if k != "MT"), default=0.0)      # só forças e (10): mostrado à parte (16/dez)
+    if gov == "MT" and not aviso:
+        aviso = ORIGEM_MT
+    return {"razao": r[gov], "governa": gov, "razoes": r, "Ed": ed, "Rd": rd, "aviso": aviso, "razao_sem_mt": sem}
 
 
 def verificar(proj, combos: list[str] | None = None, classe: str = "B", gama_f: float = GAMA_F,
@@ -304,18 +309,22 @@ def resumo(res: dict) -> str:
     acima = sum(x["razao"] > 1 for x in lst)
     return (f"Abraçadeiras ({res['norma']}, classe {res['classe']}, γF = {res['gama_f']:g}, γM = {res['gama_m']:g}): "
             f"{len(lst)} abraçadeira(s); maior razão {p['razao']:.3f} no nó {p['no']} ({TIPOS[p['tipo']]}, "
-            f"{p['papel2']}, governa {p['governa']}, {p['combo']}); {acima} acima de 1,0")
+            f"{p['papel2']}, governa {p['governa']}, {p['combo']}); {acima} acima de 1,0"
+            + (f"; sem o MT (torção do tubo por excentricidade): maior razão "
+               f"{max(x.get('razao_sem_mt', x['razao']) for x in lst):.3f}" if any(x["governa"] == "MT" for x in lst)
+               else ""))
 
 
 def tabela(res: dict, rotulo=str) -> tuple:
     """(nome, colunas, linhas) para Tabelas (Ctrl+T) e relatório."""
     cols = ["Joint", "Abraçadeira", "Feature", "Tubo 2", "Combo", "Fs1 (kN)", "Fs2 (kN)", "Fp (kN)", "MB (kN·m)",
-            "MT (kN·m)", "Fs,d (kN)", "Razão", "Governa", "Aviso"]
+            "MT (kN·m)", "Fs,d (kN)", "Razão", "Razão sem MT", "Governa", "Aviso"]
     lin = []
     for x in sorted(res["abracadeiras"], key=lambda x: -x["razao"]):
         ed = x["Ed"]
         lin.append([rotulo(x["no"]), TIPOS[x["tipo"]], x["feature"], x["papel2"], x["combo"], ed["Fs1"], ed["Fs2"],
-                    ed["Fp"], ed["MB"], ed["MT"], x["Rd"]["Fs"], x["razao"], x["governa"], x["aviso"] or "-"])
+                    ed["Fp"], ed["MB"], ed["MT"], x["Rd"]["Fs"], x["razao"], x.get("razao_sem_mt", x["razao"]), x["governa"],
+                    x["aviso"] or "-"])
     return (f"Couplers - {res['norma']} (design values Ed = γF·E)", cols, lin)
 
 
