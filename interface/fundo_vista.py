@@ -92,6 +92,17 @@ def cores_vista(cfg, tema: str) -> dict:
     return c
 
 
+def contrastar(cores: dict, cfg, tema: str, minimo: float = 3.0) -> dict:
+    """Cores das barras (por perfil/material/única) acertadas ao fundo: a que fica sem contraste com o meio do fundo
+    (≥ minimo) ou com as pontas do degradê (≥ 2) é clareada no escuro / escurecida no claro, só na vista (a cor
+    escolhida pelo usuário continua gravada como está). Ex.: azul da paleta sobre fundo azul ou cinza médio."""
+    from interface.esboco.cores import ajustar
+    fs = cores_fundo(cfg, tema)
+    exig = [(fs[len(fs) // 2], minimo)] + [(f, 2.0) for f in fs]
+    esc = cor_escura(fs[len(fs) // 2])
+    return {g: ajustar(c, exig, esc) for g, c in cores.items()}
+
+
 def pintar(pl, cfg, tema: str) -> None:
     """Fundo de UMA vista conforme a escolha salva (ou o do tema)."""
     from interface import tema as T

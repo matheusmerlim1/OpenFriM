@@ -76,6 +76,44 @@ def paleta_para_fundo(fundos: tuple) -> dict:
     for chaves, minimo in ((ESSENCIAIS, 4.5), (AUXILIARES, 3.0)):
         for k in chaves:
             pal[k] = ajustar(pal[k], [(meio, minimo)] + [(f, 3.0) for f in fundos if minimo > 3], esc)
+    return _separar(pal, meio, fundos, esc)
+
+
+def _lab(cor: str):
+    """CIE L*a*b* (D65) de "#rrggbb"."""
+    lin = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+           for c in (int(cor.lstrip("#")[i:i + 2], 16) / 255 for i in (0, 2, 4))]
+    X = (0.4124 * lin[0] + 0.3576 * lin[1] + 0.1805 * lin[2]) / 0.95047
+    Y = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+    Z = (0.0193 * lin[0] + 0.1192 * lin[1] + 0.9505 * lin[2]) / 1.08883
+    f = [t ** (1 / 3) if t > 0.008856 else 7.787 * t + 16 / 116 for t in (X, Y, Z)]
+    return 116 * f[1] - 16, 500 * (f[0] - f[1]), 200 * (f[1] - f[2])
+
+
+def distancia(a: str, b: str) -> float:
+    """Diferença de cor percebida (ΔE CIE76): ≥ DIST_MIN = dá para distinguir uma linha da outra."""
+    return sum((p - q) ** 2 for p, q in zip(_lab(a), _lab(b))) ** 0.5
+
+
+DIST_MIN = 30.0
+DISTINTAS = ("def", "sub", "conf", "sel")      # o usuário tem de distinguir estas entre si, não só do fundo
+
+
+def _separar(pal: dict, meio: str, fundos: tuple, esc: bool) -> dict:
+    """Fundo de tom médio (cinza médio, azul, verde, vermelho escolhidos à mão): acertar o contraste empurra tudo
+    para o branco (ou o preto) e a subdefinida, a definida, o conflito e a seleção ficam iguais. Aí a cor vai para
+    o OUTRO lado do fundo (escura num fundo médio-escuro, clara num médio-claro), com o mesmo matiz e ≥ 3:1."""
+    from interface.fundo_vista import contraste
+    exig = [(meio, 3.0)] + [(f, 2.0) for f in fundos]
+    feitas = [pal["def"]]
+    for k in DISTINTAS[1:]:
+        bases = (PALETA_CLARA[k], PALETA_ESCURA[k])
+        cands = [_misturar(b, alvo, t / 20) for b in bases for alvo in ("#000000", "#ffffff") for t in range(21)]
+        cands = [c for c in cands if all(contraste(c, f) >= m for f, m in exig)]   # mesmo matiz, mais claro/escuro
+        if min(distancia(pal[k], c) for c in feitas) < DIST_MIN and cands:
+            pal[k] = max(cands, key=lambda c: min(distancia(c, f) for f in feitas))
+        feitas.append(pal[k])
+    pal["linha"], pal["cota_conf"] = pal["sub"], pal["conf"]
     return pal
 
 

@@ -136,6 +136,8 @@ class DesenhoMixin:
                 m_c = self.proj.sap
                 md = CM.modo(m_c)
                 cores_g = CM.mapa(m_c, md, self._cores().get("barra_perfil"))
+                cores_g = cores_g if getattr(self, "_tema_render", None) else __import__(
+                    "interface.fundo_vista", fromlist=["x"]).contrastar(cores_g, self.cfg, self.tema)   # fundo
                 grupo_f = {int(f): CM.grupo_da_barra(m_c, int(f), md) for f in set(np.asarray(fs).tolist())}
                 malha.cell_data["cor"] = np.array([[int(round(255 * x)) for x in CM.rgb(cores_g[grupo_f[int(f)]])]
                                                    for f in fs], dtype=np.uint8).reshape(-1, 3)

@@ -69,7 +69,11 @@ def test_cor_escura_qualquer_tambem_passa():
     for cor in ("#202830", "#336699", "#5a2020", "#808080", "#f0e0c0"):
         _, fs = _fundos("cor", cor=cor)
         pal = K.paleta_para_fundo(fs)
-        assert all(FV.contraste(pal[k], fs[0]) >= 4.5 for k in K.ESSENCIAIS), cor
+        # cor média escolhida à mão: 4,5:1 em TODOS os estados os deixaria iguais (tudo branco ou tudo preto); a
+        # definida fica ≥ 4,5 e as demais ≥ 3:1 (WCAG 1.4.11, objetos gráficos), distinguíveis entre si
+        assert FV.contraste(pal["def"], fs[0]) >= 4.5, cor
+        assert all(FV.contraste(pal[k], fs[0]) >= 3.0 for k in K.ESSENCIAIS), cor
+        assert min(K.distancia(pal[a], pal[b]) for a in K.DISTINTAS for b in K.DISTINTAS if a < b) >= 25, cor
 
 
 def test_textos_e_barras_acompanham_o_fundo():
