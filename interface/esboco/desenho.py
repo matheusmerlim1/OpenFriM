@@ -1,19 +1,22 @@
 """Desenho do esboço na vista: linhas, arcos, pontos, relações e cotas."""
 from __future__ import annotations
-from interface.esboco.esbocos_ui import COR_OUTRO_ESBOCO
 import numpy as np
 import pyvista as pv
 from nucleo import cota_geo as CG
-from interface.esboco_dialogos import COR_ESTADO
 from nucleo import esboco as S
 from nucleo import esboco_geo as G
 from nucleo import esboco_rel as R
-from interface.esboco.constantes import COR_LINHA, COR_MEMBRO, COR_PREVIA, COR_SEL
+from interface.esboco.cores import paleta
+from interface.esboco_dialogos import COR_ESTADO
 from interface.esboco.util import _tracejar
 
 
 class DesenhoEsbocoMixin:
     """Desenho do esboço na vista: linhas, arcos, pontos, relações e cotas. (parte de ControleEsboco)."""
+
+    def _pal(self) -> dict:
+        """Cores do esboço para o fundo atual (interface/esboco/cores.py)."""
+        return paleta(self.j)
 
     # ---- desenho -------------------------------------------------------------------------------------------------
     def desenhar(self, pl):
@@ -28,6 +31,8 @@ class DesenhoEsbocoMixin:
         self.desenhar_acessorios(pl)                  # tampas, reforços, cordões de solda                      # sólidos das chapas (e a prévia com o PropertyManager)
         self._marcar_esboco()                         # o que foi desenhado agora é do esboço aberto
         ls = self.linhas
+        c = paleta(self.j)                            # cores do fundo atual (claro/escuro), lidas a cada desenho
+        self.linha_sob = None                         # pl.clear() levou o pré-realce
         fs = max(8, self.j._fonte() - 4)
         if self.escolhendo:
             self._desenhar_planos(pl)
@@ -45,9 +50,9 @@ class DesenhoEsbocoMixin:
                 vs = np.arange(np.floor(v0 / passo) * passo, v1 + passo / 2, passo)
                 G = [(p.para_3d((u, vs[0])), p.para_3d((u, vs[-1]))) for u in us] + \
                     [(p.para_3d((us[0], v)), p.para_3d((us[-1], v))) for v in vs]
-                pl.add_mesh(pv.line_segments_from_points(np.array(G).reshape(-1, 3) + atras), color="#d5dde5",
+                pl.add_mesh(pv.line_segments_from_points(np.array(G).reshape(-1, 3) + atras), color=c["grade"],
                             line_width=1, pickable=False)
-            self._desenhar_origem(pl, p, 0.035 * tam_pl)
+            self._desenhar_origem(pl, p, 0.035 * tam_pl, c["origem"])
         st = self.estado()                            # dentro e fora da edição: preta definida, azul sub
         esb = S.esboco_do_modelo(self.m)
         if ls:
@@ -58,14 +63,14 @@ class DesenhoEsbocoMixin:
             cons = [k for k, ln in enumerate(ls) if ln.get("construcao") and not ln["perfil"] and k not in fora]
             sem = [k for k, ln in enumerate(ls) if not ln["perfil"] and not ln.get("construcao") and k not in fora]
             com = [k for k, ln in enumerate(ls) if ln["perfil"] and k not in fora]
-            grupos = [(outros, COR_OUTRO_ESBOCO, 2)]
+            grupos = [(outros, c["outro"], 2)]
             if st is not None:                             # cores do SOLIDWORKS: azul sub, preto definido, vermelho conflito
                 for chave in ("sub", "def", "conf"):
-                    grupos.append(([k for k in sem if st["linhas"].get(k, "sub") == chave], COR_ESTADO[chave], 3))
+                    grupos.append(([k for k in sem if st["linhas"].get(k, "sub") == chave], c[chave], 3))
             else:
-                grupos.append((sem, COR_LINHA, 3))
-            grupos += [(com if (self.ativo or self.membro) else [], COR_MEMBRO, 2)]
-            for idx, cor, w in grupos + [(self.sel, COR_SEL, 7)]:
+                grupos.append((sem, c["linha"], 3))
+            grupos += [(com if (self.ativo or self.membro) else [], c["membro"], 2)]
+            for idx, cor, w in grupos + [(self.sel, c["sel"], 7)]:
                 idx = [k for k in idx if k < len(ls)]
                 if idx:
                     P = np.array([[ls[k]["a"], ls[k]["b"]] for k in idx]).reshape(-1, 3)
@@ -73,13 +78,13 @@ class DesenhoEsbocoMixin:
             if cons and (self.ativo or self.membro):       # construção tracejada; linha de centro traço-ponto
                 por_cor = {}
                 for k in cons:
-                    cor = COR_OUTRO_ESBOCO if ls[k].get("ref_perfil") else \
-                        COR_ESTADO[st["linhas"].get(k, "sub")] if st is not None else COR_LINHA   # aresta: cinza
+                    cor = c["outro"] if ls[k].get("ref_perfil") else \
+                        c[st["linhas"].get(k, "sub")] if st is not None else c["linha"]   # aresta: cinza
                     por_cor.setdefault(cor, []).extend(_tracejar(ls[k]["a"], ls[k]["b"], ls[k].get("centro")))
                 for cor, P in por_cor.items():
                     pl.add_mesh(pv.line_segments_from_points(np.array(P).reshape(-1, 3)), color=cor,
                                 line_width=1.5, pickable=False)
-        self._desenhar_arcos_pontos(pl, esb, st)
+        self._desenhar_arcos_pontos(pl, esb, st, c)
         if self.membro and self.pmb.ck_ver3d.isChecked():
             self._previa_perfil(pl)
         if p is None:
@@ -93,23 +98,23 @@ class DesenhoEsbocoMixin:
         if no_plano:
             por_cor = {}
             for k in no_plano:
-                cor = COR_MEMBRO if ls[k]["perfil"] else                     (COR_ESTADO[st["linhas"].get(k, "sub")] if st is not None else COR_LINHA)
+                cor = c["membro"] if ls[k]["perfil"] else (c[st["linhas"].get(k, "sub")] if st is not None else c["linha"])
                 por_cor.setdefault(cor, []).extend((ls[k]["a"], ls[k]["b"]))
             for cor, pts in por_cor.items():
                 pl.add_mesh(pv.PolyData(np.array(pts)), color=cor, point_size=6, render_points_as_spheres=True,
                             pickable=False)
         if self.ini is not None or self.pts:
             Q = [p.para_3d(q) for q in ([self.ini] if self.ini is not None else []) + list(self.pts)]
-            pl.add_mesh(pv.PolyData(np.array(Q)), color=COR_PREVIA, point_size=12,
+            pl.add_mesh(pv.PolyData(np.array(Q)), color=c["previa"], point_size=12,
                         render_points_as_spheres=True, pickable=False)
-        self._desenhar_relacoes_cotas(pl, esb, fs, tam_pl)
+        self._desenhar_relacoes_cotas(pl, esb, fs, tam_pl, c)
         self.j.barra_estado(st["texto"] if st is not None else "Subdefinido",
                             f"Editando esboço — {p.nome}",
                             COR_ESTADO["conf"] if st is not None and st["conflitos"] else
                             "#111111" if st is not None and st["gl"] == 0 else COR_ESTADO["sub"])
         self._previa(pl)
 
-    def _desenhar_origem(self, pl, p, tam):
+    def _desenhar_origem(self, pl, p, tam, cor="#d32f2f"):
         """Origem do esboço como no SOLIDWORKS: só duas setas vermelhas (u e v) saindo do 0,0 e um ponto."""
         segs = []
         for d, n in ((np.array([1.0, 0.0]), np.array([0.0, 1.0])), (np.array([0.0, 1.0]), np.array([1.0, 0.0]))):
@@ -117,9 +122,9 @@ class DesenhoEsbocoMixin:
             segs += [(p.para_3d((0.0, 0.0)), p.para_3d(ponta)),
                      (p.para_3d(ponta), p.para_3d(ponta - d * 0.3 * tam + n * 0.15 * tam)),
                      (p.para_3d(ponta), p.para_3d(ponta - d * 0.3 * tam - n * 0.15 * tam))]
-        pl.add_mesh(pv.line_segments_from_points(np.array(segs).reshape(-1, 3)), color="#d32f2f", line_width=2.5,
+        pl.add_mesh(pv.line_segments_from_points(np.array(segs).reshape(-1, 3)), color=cor, line_width=2.5,
                     pickable=False)
-        pl.add_mesh(pv.PolyData(np.array([p.para_3d((0.0, 0.0))])), color="#d32f2f", point_size=7,
+        pl.add_mesh(pv.PolyData(np.array([p.para_3d((0.0, 0.0))])), color=cor, point_size=7,
                     render_points_as_spheres=True, pickable=False)
 
     def _segs_previa(self) -> list:
@@ -161,20 +166,21 @@ class DesenhoEsbocoMixin:
                  if np.linalg.norm(np.asarray(b) - np.asarray(a)) > 1e-6]
         desenhar_solido(pl, malha_perfis(itens), "#ffb74d", arestas="#4e342e", largura=1.6, nome="previa_perfil")
 
-    def _desenhar_arcos_pontos(self, pl, esb, st):
-        """Arcos/círculos (cor do estado; construção tracejada) e pontos de esboço."""
+    def _desenhar_arcos_pontos(self, pl, esb, st, c=None):
+        """Arcos/círculos (cor do estado; construção tracejada) e pontos de esboço. c = paleta do fundo."""
+        c = c or paleta(self.j)
         sel_arcos = {x for x in self.sel_ext if x[0] == "A" and "." not in x}
         for k, o in enumerate(esb["arcos"]):
             Pa = G.pontos_arco(o, 4.0)
             ref = f"A{o['id']}"
             if ref in sel_arcos:
-                cor, w = COR_SEL, 6
+                cor, w = c["sel"], 6
             elif o.get("perfil"):
-                cor, w = COR_MEMBRO, 2
+                cor, w = c["membro"], 2
             elif o.get("construcao"):
-                cor, w = "#78909c", 2
+                cor, w = c["construcao"], 2
             else:
-                cor, w = (COR_ESTADO[st["arcos"].get(k, "sub")] if st is not None else COR_LINHA), 3
+                cor, w = (c[st["arcos"].get(k, "sub")] if st is not None else c["linha"]), 3
             if o.get("construcao") and ref not in sel_arcos:
                 segs = [(Pa[i], Pa[i + 1]) for i in range(0, len(Pa) - 1, 2)]
             else:
@@ -183,19 +189,19 @@ class DesenhoEsbocoMixin:
                 pl.add_mesh(pv.line_segments_from_points(np.array(segs).reshape(-1, 3)), color=cor, line_width=w,
                             pickable=False)
         if (self.ativo or self.membro) and esb["pontos"]:
-            cores = [COR_ESTADO[st["pontos"].get(k, "sub")] if st is not None else COR_LINHA
+            cores = [c[st["pontos"].get(k, "sub")] if st is not None else c["linha"]
                      for k in range(len(esb["pontos"]))]
             for cor in set(cores):
-                Q = np.array([o["p"] for o, c in zip(esb["pontos"], cores) if c == cor])
+                Q = np.array([o["p"] for o, cc in zip(esb["pontos"], cores) if cc == cor])
                 pl.add_mesh(pv.PolyData(Q), color=cor, point_size=9, render_points_as_spheres=True, pickable=False)
         if self.ativo:
             e = esb
             Q = [R.coord(e, x) for x in self.sel_ext + self._cota_pend if "." in x or x[0] in "PO"]
             if Q:
-                pl.add_mesh(pv.PolyData(np.array(Q)), color=COR_SEL, point_size=14, render_points_as_spheres=True,
+                pl.add_mesh(pv.PolyData(np.array(Q)), color=c["sel"], point_size=14, render_points_as_spheres=True,
                             pickable=False)
 
-    def _desenhar_relacoes_cotas(self, pl, esb, fs, tam_pl):
+    def _desenhar_relacoes_cotas(self, pl, esb, fs, tam_pl, c=None):
         """Glifos das relações (ao lado da entidade) e cotas de comando (valor em caixa), como no SOLIDWORKS."""
         p = self.plano
         gl = R.glifos(self.m)
@@ -204,7 +210,7 @@ class DesenhoEsbocoMixin:
             pl.add_point_labels(np.array([q + desl for q, _ in gl]), [t for _, t in gl], font_size=max(8, fs - 1),
                                 text_color="#2e7d32", shape_color="#e8f5e9", shape_opacity=0.8, show_points=False,
                                 always_visible=True, pickable=False)
-        self._desenhar_cotas(pl, esb, fs)
+        self._desenhar_cotas(pl, esb, fs, c)
 
     def _px(self, pl) -> float:
         """Tamanho de 1 pixel no mundo (no plano do esboço), para setas e folgas de tamanho fixo na tela."""
@@ -215,9 +221,10 @@ class DesenhoEsbocoMixin:
             return 2.0 * cam.GetParallelScale() / h
         return 2.0 * cam.GetDistance() * np.tan(np.radians(cam.GetViewAngle() / 2)) / h
 
-    def _desenhar_cotas(self, pl, esb, fs):
+    def _desenhar_cotas(self, pl, esb, fs, pal=None):
         """Cotas como no SOLIDWORKS: linhas de chamada, linha de cota com setas cheias, valor no meio girado com a
-        linha, preto e sem caixa (vermelho se em conflito; azul se selecionada)."""
+        linha, preto (branco no fundo escuro) e sem caixa (vermelho se em conflito; azul se selecionada)."""
+        pal = pal or paleta(self.j)
         from vtkmodules.vtkRenderingCore import vtkTextActor
         p = self.plano
         self._cotas_tela = []
@@ -233,7 +240,7 @@ class DesenhoEsbocoMixin:
             g = CG.geometria(self.m, c, p, px)
             if g is None:
                 continue
-            cor = "#1e88e5" if k == self.cota_sel else "#d32f2f" if k in conf else "#000000"
+            cor = pal["cota_sel"] if k == self.cota_sel else pal["cota_conf"] if k in conf else pal["cota"]
             segs, tris = por_cor.setdefault(cor, ([], []))
             segs += [(p.para_3d(a), p.para_3d(b)) for a, b in g["segs"]]
             tris += [[p.para_3d(q) for q in CG.triangulo_seta(a, d, px)] for a, d in g["setas"]]

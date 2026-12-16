@@ -346,8 +346,8 @@ def test_detalhes_como_nos_prints_do_solidworks(j):
     j.arvore.carregar(m)
     assert j.arvore.item_de(("plano", XZ)).text(0).startswith(XZ)                # totalmente definido: sem prefixo
     assert A.prefixo_definicao({"linhas": [0]}, {"linhas": {0: "conf"}, "arcos": {}, "pontos": {}}) == "(+) "
-    # 2) cores: subdefinida azul puro, selecionada azul-claro
-    assert COR_LINHA == "#0000ff" and COR_SEL == "#4da6ff"
+    # 2) cores: subdefinida azul puro, selecionada laranja (16/dez: o azul-claro sumia sobre a linha azul)
+    assert COR_LINHA == "#0000ff" and COR_SEL == "#c66900"
     # 3) Esboço sem plano: PropertyManager "Editar esboço" com a mensagem amarela e os planos
     j.ac_esboco.trigger()
     pep = j.esb.pep

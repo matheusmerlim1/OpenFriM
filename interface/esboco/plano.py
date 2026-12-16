@@ -170,11 +170,11 @@ class PlanoMixin:
                 pl.add_mesh(pv.PolyData(C4), color=cor, point_size=6, pickable=False)
             if not fraco:
                 pl.add_point_labels(np.array([C4[3] + (C4[2] - C4[3]) * 0.06 + (C4[0] - C4[3]) * 0.06]), [p.nome], font_size=fs + (2 if sob else 0),
-                                    text_color="#1565c0" if sob else "#5c8fbf", shape_opacity=0.0, show_points=False,
+                                    text_color=self._pal()["plano_texto" if sob else "plano_texto_fraco"], shape_opacity=0.0, show_points=False,
                                     always_visible=True, pickable=False, bold=sob)
         if self.plano_sob:                                   # nome sempre legível, mesmo com zoom que esconde a borda
             pl.add_text(f"{self.plano_sob} — clique para esboçar neste plano", position=(6, 28), font_size=fs + 1,
-                        color="#1565c0", name="plano_sob")
+                        color=self._pal()["plano_texto"], name="plano_sob")
         o = np.zeros(3)
         pl.add_mesh(pv.PolyData(np.array([o])), color="#d32f2f", point_size=9, render_points_as_spheres=True,
                     pickable=False)
