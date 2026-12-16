@@ -45,7 +45,7 @@ if cod == 0:                                   # commit de onde o exe saiu → o
     sys.path.insert(0, str(RAIZ))
     from nucleo.atualizacao import gravar_versao
     sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=RAIZ, capture_output=True, text=True).stdout.strip()
-    data = subprocess.run(["git", "log", "-1", "--format=%cs"], cwd=RAIZ, capture_output=True, text=True).stdout.strip()
+    data = subprocess.run(["git", "log", "-1", "--format=%cI"], cwd=RAIZ, capture_output=True, text=True).stdout.strip()
     print("versão:", gravar_versao(Path(DIST) / NOME, sha, data))
     shutil.copy2(RAIZ / "docs" / "OpenFriM-Instalador.exe", Path(DIST) / NOME)    # renova o instalador na atualização
     pacote = Path(shutil.make_archive(str(Path(DIST) / f"{NOME}-windows"), "zip", DIST, NOME))

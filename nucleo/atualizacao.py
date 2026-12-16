@@ -119,6 +119,41 @@ def versao_local(raiz: Path | None = None) -> str | None:
     return None
 
 
+def data_local(raiz: Path | None = None) -> str | None:
+    """Data (ISO) do commit instalado: git no clone, "data" do versao.json no executável."""
+    raiz = raiz or raiz_programa()
+    if eh_clone(raiz):
+        try:
+            r = _git(raiz, "log", "-1", "--format=%cI", timeout=10)
+            if r.returncode == 0 and r.stdout.strip():
+                return r.stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            pass
+    for base in (raiz, Path(getattr(sys, "_MEIPASS", raiz))):
+        arq = base / "versao.json"
+        if arq.exists():
+            try:
+                return json.loads(arq.read_text(encoding="utf-8")).get("data") or None
+            except (OSError, ValueError):
+                return None
+    return None
+
+
+def _instante(txt: str):
+    """ISO → datetime com fuso; só a data (versao.json antigo) = fim daquele dia (a favor de não avisar à toa)."""
+    from datetime import datetime, timezone
+    t = txt.strip().replace("Z", "+00:00")
+    if len(t) == 10:
+        return datetime.fromisoformat(t + "T23:59:59+00:00")
+    d = datetime.fromisoformat(t)
+    return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+
+
+def _data_commit(js: dict) -> str | None:
+    c = js.get("commit") or {}
+    return (c.get("committer") or {}).get("date") or (c.get("author") or {}).get("date")
+
+
 def gravar_versao(destino: Path, commit: str, data: str = "") -> Path:
     """Usado por gerar_exe.py: grava o commit de onde o executável saiu."""
     arq = Path(destino) / "versao.json"
@@ -147,7 +182,8 @@ def alteracoes_do_compare(js: dict) -> list[Alteracao]:
     return [_alteracao(c) for c in reversed(js.get("commits") or [])]
 
 
-def procurar(local: str | None = None, abrir=None, raiz: Path | None = None, release: bool | None = None) -> Resultado:
+def procurar(local: str | None = None, abrir=None, raiz: Path | None = None, release: bool | None = None,
+             data: str | None = None) -> Resultado:
     """Pergunta ao GitHub se há versão nova: commits no main depois do instalado ou, no executável (release=True),
     até o último release. Nunca levanta exceção: erro vai em .erro."""
     if local is None:
@@ -169,6 +205,14 @@ def procurar(local: str | None = None, abrir=None, raiz: Path | None = None, rel
                 if e.code != 404:
                     raise
                 cmp = None
+            if cmp is None:                                  # 16/dez: executável de commit ainda não enviado
+                data = data or data_local(raiz)              # (mais novo que o release) avisava versão "nova"
+                rem = _data_commit(topo)
+                try:
+                    if data and rem and _instante(rem) <= _instante(data):
+                        return Resultado(local, remoto)
+                except ValueError:
+                    pass
             if cmp is not None:
                 if cmp.get("status") in ("identical", "behind"):    # local igual ou à frente do GitHub
                     return Resultado(local, remoto)

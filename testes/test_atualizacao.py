@@ -60,6 +60,23 @@ def test_commit_local_desconhecido_no_github_mostra_os_ultimos():
     assert r.ha_nova and r.alteracoes[0].titulo == "Última"
 
 
+def test_executavel_de_commit_nao_enviado_e_mais_novo_que_o_release_nao_avisa():
+    """Erro de 16/dez: exe gerado de um commit ainda não enviado (404 no compare) listava os 30 últimos commits do
+    release v0.4.4 como versão nova. Commit local mais novo que o release → sem aviso; mais velho → avisa."""
+    err = urllib.error.HTTPError("u", 404, "Not Found", {}, None)
+    rel = {"sha": "r44", "commit": {"committer": {"date": "2026-12-16T10:03:00Z"}}}
+    rotas = {"/releases/latest": {"tag_name": "v0.4.4"}, "/commits/v0.4.4": rel, "/compare/loc...v0.4.4": err,
+             "/commits?sha=v0.4.4&per_page=30": [_commit("r44", "v0.4.4")]}
+    assert not A.procurar("loc", abrir=_abrir(rotas), release=True, data="2026-12-16T12:40:00-03:00").ha_nova
+    assert not A.procurar("loc", abrir=_abrir(rotas), release=True, data="2026-12-16").ha_nova   # versao.json antigo
+    assert A.procurar("loc", abrir=_abrir(rotas), release=True, data="2026-12-15T09:00:00Z").ha_nova
+
+
+def test_data_local_do_executavel(tmp_path):
+    (tmp_path / "versao.json").write_text(json.dumps({"commit": "x", "data": "2026-12-16T12:40:00-03:00"}))
+    assert A.data_local(tmp_path) == "2026-12-16T12:40:00-03:00"
+
+
 def test_sem_rede_nao_levanta_excecao():
     r = A.procurar("abc", abrir=_abrir({"/commits/main": urllib.error.URLError("offline")}))
     assert not r.ha_nova and "GitHub" in r.erro
