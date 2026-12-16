@@ -165,8 +165,8 @@ class ArvoreEstudo(QTreeWidget):
             ie.setToolTip(0, f"{nome} no {pl_nome}. Duplo clique: editar este esboço.")
             self._filhos(ie, e, ents, nome)
         for c in e.get("chapas", []):                   # Chapa1, Chapa2… (Ressalto extrudado)
-            ic = self._item(self, f"{c['nome']}  — {c['espessura']:g} mm, {c['material']} · {c['esboco']}",
-                            ("chapa", c["nome"]))
+            de = c["esboco"] or f"{len(c.get('barras') or [])} barra(s)"     # Chapa / Área de barras: sem esboço
+            ic = self._item(self, f"{c['nome']}  — {c['espessura']:g} mm, {c['material']} · {de}", ("chapa", c["nome"]))
             ic.setIcon(0, icone("area", 16))
             ic.setToolTip(0, "Duplo clique: editar a chapa (espessura, direção, malha). Del: excluir.")
             AF.itens_chapa(self, ic, c)

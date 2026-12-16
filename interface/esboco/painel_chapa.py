@@ -1,5 +1,7 @@
-"""PropertyManager Chapa — o "Ressalto extrudado" do SOLIDWORKS para chapa: esboço, direção (Cego / Plano médio,
-inverter), espessura, contornos selecionados, material e, para a análise, o tipo de elemento e o tamanho da malha."""
+"""PropertyManager Chapa / Área — o "Ressalto extrudado" do SOLIDWORKS para chapa, unificado com a antiga Área
+(16/dez): De = um esboço OU barras clicadas; direção (Cego / Plano médio, inverter), espessura, contornos selecionados
+(também clicando dentro da região na vista), material e, na análise, o tipo (só carga, diafragma, corpo rígido,
+membrana, placa, casca), a malha e uma carga de área opcional."""
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
@@ -7,7 +9,10 @@ from PySide6.QtWidgets import (QComboBox, QFormLayout, QGroupBox, QHBoxLayout, Q
                                QPushButton, QToolButton, QVBoxLayout, QWidget)
 
 from interface.esboco.paineis import _cabecalho, _spin
+from nucleo import areas as AR
 from nucleo import chapas as CH
+
+BARRAS = "__barras__"            # item de "De": a chapa sai das barras clicadas (a antiga Área)
 
 
 class PainelChapa(QWidget):
@@ -20,10 +25,10 @@ class PainelChapa(QWidget):
         super().__init__(parent)
         v = QVBoxLayout(self)
         v.setContentsMargins(4, 4, 4, 4)
-        h, self.lb_titulo = _cabecalho("Chapa (Ressalto extrudado)", self.ok, self.cancelar)
+        h, self.lb_titulo = _cabecalho("Chapa / Área", self.ok, self.cancelar)
         v.addLayout(h)
-        self.lb_ajuda = QLabel("Contornos fechados do esboço × espessura. Na análise a chapa é uma casca no plano do "
-                               "esboço, ligada às vigas desenhadas nele.")
+        self.lb_ajuda = QLabel("Contornos fechados de um esboço (ou das barras clicadas) × espessura. Clique dentro "
+                               "de uma região na vista para escolher ou tirar.")
         self.lb_ajuda.setWordWrap(True)
         self.lb_ajuda.setStyleSheet("color: #555;")
         v.addWidget(self.lb_ajuda)
@@ -34,6 +39,10 @@ class PainelChapa(QWidget):
         self.cb_esboco.setSizeAdjustPolicy(QComboBox.AdjustToContents)
         self.cb_esboco.currentIndexChanged.connect(self._esboco_escolhido)
         f.addRow("Esboço", self.cb_esboco)
+        self.lb_barras = QLabel("Clique nas barras que fecham o contorno.")
+        self.lb_barras.setWordWrap(True)
+        self.lb_barras.setStyleSheet("color: #555;")
+        f.addRow(self.lb_barras)
         v.addWidget(g)
         g = QGroupBox("Direção 1")
         f = QFormLayout(g)
@@ -68,12 +77,15 @@ class PainelChapa(QWidget):
         hm.addWidget(self.lb_material, 1)
         hm.addWidget(self.bt_material)
         v.addWidget(g)
-        g = QGroupBox("Análise (malha da casca)")
+        g = QGroupBox("Na análise")
         f = QFormLayout(g)
         self.cb_tipo = QComboBox()
         for k, t in CH.TIPOS.items():
             self.cb_tipo.addItem(t, k)
-        f.addRow("Elemento", self.cb_tipo)
+        self.cb_tipo.setToolTip("Só carga (None: a antiga Área, só leva a carga às barras), diafragma, corpo "
+                                "rígido, membrana, placa ou casca")
+        self.cb_tipo.setSizeAdjustPolicy(QComboBox.AdjustToContents)
+        f.addRow("Tipo", self.cb_tipo)
         self.sp_malha = _spin(0.0, 1e5, " mm", 0, 0.0)
         self.sp_malha.setSpecialValueText("o geral do modelo")
         self.sp_malha.setToolTip("Tamanho do elemento da malha desta chapa (como o controle de malha do SOLIDWORKS "
@@ -86,24 +98,47 @@ class PainelChapa(QWidget):
                                    "momento) ou rotulada (só forças — a chapa gira livre em torno da borda)")
         f.addRow("Ligação com as vigas", self.cb_ligacao)
         v.addWidget(g)
+        self.g_carga = QGroupBox("Carga de área")
+        self.g_carga.setCheckable(True)
+        self.g_carga.setChecked(False)
+        f = QFormLayout(self.g_carga)
+        self.cb_padrao = QComboBox()
+        self.cb_padrao.setEditable(True)
+        self.cb_padrao.setToolTip("Padrão de carga (um novo é criado se não existir)")
+        f.addRow("Padrão", self.cb_padrao)
+        self.cb_dir = QComboBox()
+        for k in AR.DIRECOES:
+            self.cb_dir.addItem(k, k)
+        self.cb_dir.setSizeAdjustPolicy(QComboBox.AdjustToContents)
+        f.addRow("Direção", self.cb_dir)
+        self.sp_q = _spin(0.0, 1e4, " kN/m²", 2, 1.0)
+        f.addRow("Valor", self.sp_q)
+        v.addWidget(self.g_carga)
         v.addStretch(1)
         self._material, self._mat_props = "A36", None
         for w in (self.cb_direcao, self.cb_tipo):
             w.currentIndexChanged.connect(lambda *_: self.mudou.emit())
-        for w in (self.sp_t, self.sp_malha):
+        for w in (self.sp_t, self.sp_malha, self.sp_q):
             w.valueChanged.connect(lambda *_: self.mudou.emit())
         self.bt_inverter.toggled.connect(lambda *_: self.mudou.emit())
+        self.g_carga.toggled.connect(lambda *_: self.mudou.emit())
         self.lista.itemChanged.connect(lambda *_: self.mudou.emit())
 
     # ---- valores ---------------------------------------------------------------------------------------------------
     def _esboco_escolhido(self, _k):
         nome = self.cb_esboco.currentData()
+        self.lb_barras.setVisible(nome == BARRAS)
         if nome and not self.signalsBlocked():
             self.esboco_mudou.emit(nome)
 
     def esboco(self) -> str | None:
-        """Esboço escolhido em "De"."""
+        """Esboço escolhido em "De" (BARRAS = barras clicadas)."""
         return self.cb_esboco.currentData()
+
+    def mostrar_barras(self, n: int):
+        """Quantas barras estão escolhidas (De = barras clicadas)."""
+        self.lb_barras.setText(f"{n} barra(s) escolhida(s): clique numa barra para pôr ou tirar." if n else
+                               "Clique nas barras que fecham o contorno.")
 
     def escolher_esboco(self, nome: str) -> bool:
         """Escolhe o esboço (como clicar nele na árvore): emite esboco_mudou se mudou."""
@@ -113,10 +148,11 @@ class PainelChapa(QWidget):
         self.cb_esboco.setCurrentIndex(k)
         return True
 
-    def carregar(self, c: dict, regioes: list[dict], titulo: str = "Chapa (Ressalto extrudado)",
-                 esbocos: list[str] | None = None):
+    def carregar(self, c: dict, regioes: list[dict], titulo: str = "Chapa / Área",
+                 esbocos: list[str] | None = None, padroes: list[str] | None = None):
         """Põe a definição c (de nucleo.chapas) nos campos; regioes = todas as do esboço (para marcar); esbocos = os
-        que podem ser escolhidos em "De" (com um só, ele já vem escolhido)."""
+        que podem ser escolhidos em "De" (com um só, ele já vem escolhido; "Barras clicadas" sempre está lá);
+        padroes = padrões de carga existentes."""
         from nucleo.regioes_esboco import padrao
         self.blockSignals(True)
         self.lb_titulo.setText(titulo)
@@ -127,9 +163,20 @@ class PainelChapa(QWidget):
             nomes.append(c["esboco"])
         for nome in nomes:
             self.cb_esboco.addItem(nome, nome)
-        self.cb_esboco.setCurrentIndex(max(0, self.cb_esboco.findData(c.get("esboco"))))
-        self.cb_esboco.setEnabled(self.cb_esboco.count() > 1)
+        self.cb_esboco.addItem("Barras clicadas", BARRAS)
+        de = BARRAS if c.get("esboco") is None else c["esboco"]
+        self.cb_esboco.setCurrentIndex(max(0, self.cb_esboco.findData(de)))
         self.cb_esboco.blockSignals(False)
+        self.lb_barras.setVisible(de == BARRAS)
+        self.mostrar_barras(len(c.get("barras") or []))
+        cg = c.get("carga") or {}
+        self.cb_padrao.clear()
+        for pd in (padroes or []):
+            self.cb_padrao.addItem(pd)
+        self.cb_padrao.setCurrentText(cg.get("padrao") or (padroes[0] if padroes else "SC"))
+        self.cb_dir.setCurrentIndex(max(0, self.cb_dir.findData(cg.get("dir", "Gravidade (−Z)"))))
+        self.sp_q.setValue(float(cg.get("q", 0.001)) * 1000.0)
+        self.g_carga.setChecked(bool(cg))
         self.cb_direcao.setCurrentIndex(max(0, self.cb_direcao.findData(c.get("direcao", "cego"))))
         self.bt_inverter.setChecked(bool(c.get("inverter")))
         self.sp_t.setValue(float(c.get("espessura", 9.5)))
@@ -153,7 +200,9 @@ class PainelChapa(QWidget):
         return {"espessura": float(self.sp_t.value()), "direcao": self.cb_direcao.currentData(),
                 "inverter": self.bt_inverter.isChecked(), "material": self._material,
                 "tipo": self.cb_tipo.currentData(), "malha": float(self.sp_malha.value()), "regioes": marcadas,
-                "ligacao": self.cb_ligacao.currentData()}
+                "ligacao": self.cb_ligacao.currentData(),
+                "carga": {"padrao": self.cb_padrao.currentText().strip() or "SC", "dir": self.cb_dir.currentData(),
+                          "q": float(self.sp_q.value()) / 1000.0} if self.g_carga.isChecked() else None}
 
     def material_props(self):
         return self._mat_props

@@ -106,6 +106,11 @@ class MouseMixin:
                 obj.GetCommand(self._tag_clique).SetAbortFlag(1)
             self.esb.clique_canto(*obj.GetEventPosition())
             return
+        if self.proj and self.esb.chapa_pm:                      # Chapa / Área: barra ou região clicada entra/sai
+            if self._tag_clique is not None and hasattr(obj, "GetCommand"):
+                obj.GetCommand(self._tag_clique).SetAbortFlag(1)
+            self.esb.clique_chapa(*obj.GetEventPosition())
+            return
         if self.proj and getattr(self, "abrac_modo", None) == "ponto" and \
                 self.clique_abracadeira(*obj.GetEventPosition()):      # abraçadeiras: o clique escolhe a conexão
             if self._tag_clique is not None and hasattr(obj, "GetCommand"):

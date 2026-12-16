@@ -32,8 +32,9 @@ PAU_DE_CARGA = (
 
 def botoes(j, p, c):
     """p = painel da aba; c = fábrica de ações do ribbon (ícone, texto, função, dica)."""
-    j.ac_chapa = c("chapa", "Chapa", lambda: j.esb.abrir_chapa(), "Chapa (Ressalto extrudado do SOLIDWORKS): contornos "
-                   "do esboço × espessura, direção, material e malha — casca ligada às vigas")
+    j.ac_chapa = c("chapa", "Chapa / Área", lambda: j.esb.abrir_chapa(), "Chapa / Área (antigos Chapa e Áreas; "
+                   "Ressalto extrudado do SOLIDWORKS): contornos de um esboço ou das barras clicadas × espessura — "
+                   "na análise: só carga, diafragma, corpo rígido, membrana, placa ou casca; carga de área opcional")
     p.grande(j.ac_chapa)
     j.ac_canto = c("canto", "Canto", lambda: j.esb.escolher_canto(),
                    "Tratamento de canto (Trim do SOLIDWORKS): bolinha em cada encontro de perfis; clique na bolinha — "

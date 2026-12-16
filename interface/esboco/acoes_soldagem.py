@@ -130,7 +130,7 @@ class AcoesSoldagemMixin:
             vals = self.pfs.valores()
             titulo, ajuda, _ = CONF[modo]
             self.pfs.carregar(titulo, ajuda, [("esboco", "Esboço do corte", "opcao", vals.get("esboco"), outros)],
-                              f"{c['nome']} (esboço {c['esboco']})")
+                              f"{c['nome']} (esboço {c['esboco'] or 'das barras'})")
         elif modo == "furo":                                 # Hole Wizard: esboço na face clicada
             return self.abrir_furo_na_face(c, x, y, self.pfs.valores().get("diametro") or 22.0)
         else:

@@ -61,9 +61,7 @@ class RibbonMixin:
         p.separador()
         # Seções, Barras e Tabela de áreas saíram da faixa (16/dez): são abas do painel direito (botão Painel direito)
         p.grande(c("material", "Materiais", lambda: self.abrir_pm("material"), "Escolha o material e clique nos perfis"))
-        p.grande(c("area", "Áreas", lambda: self.abrir_pm("area"),
-                   "Criar área clicando nas barras que fecham o contorno (ou dentro de um painel fechado), como o "
-                   "Membro estrutural: só carga (None), diafragma, corpo rígido, membrana, placa ou casca"))
+        # Áreas virou a Chapa / Área (16/dez): De = esboço ou barras clicadas; tipo na análise vai de só carga a casca
         p.separador()
         self.ac_perfis = c("estr_perfil", "Estrutura: perfis", lambda: None,
                            "Trocar entre mostrar a estrutura com os PERFIS (forma real) ou só com LINHAS")

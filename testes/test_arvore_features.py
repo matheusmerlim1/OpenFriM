@@ -29,11 +29,11 @@ def test_chapa_escolhe_o_esboco_em_de(j):
     e1 = _ret(m, XY, [(0, 0, 0), (1000, 0, 0), (1000, 500, 0), (0, 500, 0)])
     j.esb.abrir_chapa(esboco=e1)
     pc = j.esb.pch
-    assert pc.esboco() == e1 and not pc.cb_esboco.isEnabled()          # um esboço só: já vem escolhido
+    assert pc.esboco() == e1                                            # um esboço só: já vem escolhido
     j.esb.fechar_chapa()
     e2 = _ret(m, XZ, [(0, 0, 0), (800, 0, 0), (800, 0, 300), (0, 0, 300)])
     j.esb.abrir_chapa(esboco=e1)
-    assert pc.cb_esboco.isEnabled() and [pc.cb_esboco.itemText(k) for k in range(pc.cb_esboco.count())] == [e1, e2]
+    assert pc.cb_esboco.isEnabled() and [pc.cb_esboco.itemText(k) for k in range(pc.cb_esboco.count())] == [e1, e2, "Barras clicadas"]
     fm = QFontMetrics(pc.cb_esboco.font())
     assert pc.cb_esboco.sizeHint().width() >= fm.horizontalAdvance(e2) + 20   # texto da caixa não corta
     assert pc.escolher_esboco(e2) and pc.esboco() == e2                 # trocar recarrega os contornos
