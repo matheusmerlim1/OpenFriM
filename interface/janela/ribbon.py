@@ -71,7 +71,8 @@ class RibbonMixin:
         self.ac_cores = c("cores", "Cores das linhas…", lambda: self.cores_linhas(),
                           "Cor das linhas e dos perfis: mesma cor por perfil, por material ou uma só; clique para trocar")
         self.tb_principal.insertSeparator(self.ac_mola_tb)
-        for a in (self.ac_perfis, self.ac_cores):              # usados a qualquer momento → barra de cima (16/dez)
+        from interface.janela.valores_cargas import acao_valores_cargas
+        for a in (self.ac_perfis, self.ac_cores, acao_valores_cargas(self)):   # a qualquer momento → barra de cima
             self.tb_principal.insertAction(self.ac_mola_tb, a)
         aba_pau_de_carga(self, cm, c)                          # 3) TRELIÇA E PAU DE CARGA (aba própria, 16/dez)
         p = cm.aba("4 Fixações e cargas", "Apoios, cargas e combinações")

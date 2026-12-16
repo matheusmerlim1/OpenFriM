@@ -245,7 +245,8 @@ class SimbolosMixin:
             for lin in linhas:
                 pl.add_mesh(pv.lines_from_points(lin), color=cor, line_width=5 if cor == "#00b8d4" else 2,
                             pickable=False)
-        if self.ck_valores.isChecked() and rot_p:
+        from interface.janela.valores_cargas import mostrar
+        if mostrar(self) and rot_p:                          # botão "Valores das cargas" da barra de cima
             P = np.array(rot_p)
             ordem = self._espalhar(P, [len(x) for x in rot_t], 0.05 * tam)
             if dst:                                          # o rótulo do item realçado sempre aparece

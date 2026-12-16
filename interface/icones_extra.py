@@ -164,6 +164,18 @@ def _icone_extra(nome, p, pen, ponto, azul, cinza, laranja):
         for x in (6, 13, 20, 27):
             p.drawLine(QPointF(x, 8), QPointF(x, 22))
             p.drawPolyline(QPolygonF([QPointF(x - 2.5, 19), QPointF(x, 23), QPointF(x + 2.5, 19)]))
+    elif nome == "valores_cargas":                        # setas de carga com o número em cima (16/dez)
+        pen(QColor("#c62828"), 1.6)
+        p.drawLine(QPointF(4, 16), QPointF(28, 16))
+        for x in (6, 16, 26):
+            p.drawLine(QPointF(x, 16), QPointF(x, 27))
+            p.drawPolyline(QPolygonF([QPointF(x - 2.5, 24), QPointF(x, 28), QPointF(x + 2.5, 24)]))
+        f = p.font()
+        f.setPixelSize(11)
+        f.setBold(True)
+        p.setFont(f)
+        pen(QColor("#ad1457"), 1.0)
+        p.drawText(QRectF(2, 0, 28, 14), Qt.AlignCenter, "1,5")
     elif nome in ("area", "carga_area"):                  # painel em perspectiva (laje) entre vigas
         p.setBrush(QColor(102, 187, 106, 110))
         pen(QColor("#2e7d32"), 1.6)
