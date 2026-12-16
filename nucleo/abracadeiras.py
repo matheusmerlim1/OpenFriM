@@ -12,7 +12,12 @@ Rk da Tabela C.1. Verifica cada esforço ≤ resistência e, na ortogonal, a int
 (Fs1 + Fs2)/(2·Fs,d) + Fp/Fp,d + MB/(2·MB,d) ≤ 1. Feixe de N tubos: cada tubo com a sua abraçadeira (÷ N).
 Errata do CEN (aviso nacional da BS EN; já incorporada na UNE-EN 12811-1:2005): na expressão (10) o divisor do
 momento é 2,0·MB,d (o texto de 2003 trazia 2,4) e na Tabela C.1 a luva de atrito (SF) classe B tem MB,k = 1,4 kN·m
-(2003 trazia 2,4)."""
+(2003 trazia 2,4).
+
+Hipótese padrão (16/dez, nucleo.abracadeira_giro): abraçadeiras que escorregam e GIRAM — o modelo não passa momento
+pela abraçadeira e a verificação é só ao escorregamento (Fs ≤ Fs,k/γM); Fp aparece como informação; MB, MT e a (10)
+ficam para a abraçadeira rígida (m.abracadeiras_rigidas, fora do padrão) e para a que o modelo mantém rígida porque o
+tubo só se prende nela."""
 from __future__ import annotations
 
 import numpy as np
@@ -31,8 +36,8 @@ TABELA_C1 = {
     "SF": {"A": {"Fs": 6.0}, "B": {"Fs": 9.0, "MB": 1.4}},           # errata do CEN: 1,4 (não 2,4)
     "PA": {"A": {"Fs": 10.0}, "B": {"Fs": 15.0}},
 }
-ORIGEM_MT = ("MT = torção do tubo 2 passada pela abraçadeira (excentricidade: tubo afastado do eixo / feixe, "
-             "força × braço); verificado pela Tabela C.1 — ver 'Razão sem MT'")
+ORIGEM_MT = ("MT = torção do tubo 2 passada pela abraçadeira rígida (excentricidade: tubo afastado do eixo / feixe, "
+             "força × braço); verificado pela Tabela C.1")
 CLASSES = {"B": "Classe B (EN 74-1; vale para EN 74:1988)", "A": "Classe A", "BB": "Classe BB", "AA": "Classe AA"}
 FEATURES = ("andaime", "contrav")
 _TOL = 1.0                                       # mm
@@ -167,22 +172,26 @@ def _do_conjunto(m, nome: str, tubos: list, barras, cont) -> list[dict]:
     return out
 
 
-def abracadeiras(m) -> list[dict]:
+def abracadeiras(m, so_barras: bool = False) -> list[dict]:
     """Abraçadeiras do modelo: {no, tipo, feature, tubo1 [barras], tubo2 [barras], u1, u2, papel2} — das features
-    Andaime/Contraventamento e dos tubos soltos (seção Pipe fora de feature, ex. importados do SOLIDWORKS)."""
+    Andaime/Contraventamento e dos tubos soltos (seção Pipe fora de feature, ex. importados do SOLIDWORKS).
+    so_barras: só as modeladas como barra curta entre os eixos (malha da abraçadeira que gira; sem a busca dos
+    cruzamentos no mesmo nó, que é a parte cara)."""
     from nucleo.esboco import esboco_do_modelo
     out, usadas = [], set()
     for t in T3.lista(esboco_do_modelo(m)):
         usadas |= set(t.get("barras", []))
         if t["tipo"] in FEATURES:
             tub = _tubos(m, t)
-            out += _do_conjunto(m, t["nome"], tub, t.get("barras", []), T3.CONTINUOS[t["tipo"]])
+            if not so_barras:
+                out += _do_conjunto(m, t["nome"], tub, t.get("barras", []), T3.CONTINUOS[t["tipo"]])
             if T3.afastado(t):                  # tubos afastados: a barra de abraçadeira entre os eixos (16/dez)
                 from nucleo.andaime_exc import barras_por_tubo
                 out += _das_ligacoes(m, list(zip(tub, barras_por_tubo(m, tub, t.get("barras", [])))), t["nome"])
     soltos = _tubos_soltos(m, usadas)
-    if soltos:
+    if soltos and not so_barras:
         out += _do_conjunto(m, "tubos", [t for t, _ in soltos], [f for _, g in soltos for f in g], ("montante",))
+    if soltos:
         out += _das_ligacoes(m, soltos)
     return out
 
@@ -209,8 +218,9 @@ def _das_ligacoes(m, soltos: list, nome: str = "tubos") -> list[dict]:
     return out
 
 
-def esforcos(m, ab: dict, pontas: dict) -> dict:
-    """Esforços característicos na abraçadeira (kN, kN·m) para uma combinação: soma das pontas do tubo 2 no nó."""
+def esforcos(m, ab: dict, pontas: dict, momentos: bool = True) -> dict:
+    """Esforços característicos na abraçadeira (kN, kN·m) para uma combinação: soma das pontas do tubo 2 no nó.
+    momentos=False (abraçadeira que gira): só as forças — MB e MT não existem nessa hipótese."""
     F, M = np.zeros(3), np.zeros(3)
     ntub = 1
     lig = ab.get("ligacao")
@@ -232,13 +242,21 @@ def esforcos(m, ab: dict, pontas: dict) -> dict:
     nn = np.linalg.norm(nrm)
     nrm = nrm / nn if nn > 1e-9 else np.zeros(3)          # paralelos (PA): só o deslizamento conta
     F, M = F / ntub, M / ntub
-    return {"Fs1": abs(float(F @ u1)), "Fs2": abs(float(F @ u2)), "Fp": abs(float(F @ nrm)),
-            "MB": abs(float(M @ nrm)), "MT": max(abs(float(M @ u1)), abs(float(M @ u2))), "tubos": ntub}
+    out = {"Fs1": abs(float(F @ u1)), "Fs2": abs(float(F @ u2)), "Fp": abs(float(F @ nrm)), "tubos": ntub}
+    if momentos:
+        out.update(MB=abs(float(M @ nrm)), MT=max(abs(float(M @ u1)), abs(float(M @ u2))))
+    return out
 
 
-def avaliar(tipo: str, e: dict, classe: str = "B", gama_f: float = GAMA_F, gama_m: float = GAMA_M) -> dict:
-    """Razões (Ed/Rd) de uma abraçadeira; razao = a maior. Valor sem resistência na Tabela C.1 → aviso."""
+def avaliar(tipo: str, e: dict, classe: str = "B", gama_f: float = GAMA_F, gama_m: float = GAMA_M,
+            giro: bool = True) -> dict:
+    """Razões (Ed/Rd) de uma abraçadeira; razao = a maior. giro (padrão): só escorregamento, Fp informativo
+    (nucleo.abracadeira_giro.avaliar). giro=False (rígida): Fs, Fp, MB, MT e (10); valor sem resistência na
+    Tabela C.1 → aviso."""
     rd = resistencias(tipo, classe, gama_m)
+    if giro:
+        from nucleo.abracadeira_giro import avaliar as _giro
+        return _giro(tipo, e, rd, gama_f)
     ed = {k: gama_f * v for k, v in e.items() if k != "tubos"}
     r, aviso = {}, ""
     if tipo == "RA":
@@ -256,10 +274,9 @@ def avaliar(tipo: str, e: dict, classe: str = "B", gama_f: float = GAMA_F, gama_
     else:
         r["Fs"] = max(ed["Fs1"], ed["Fs2"]) / rd["Fs"]
     gov = max(r, key=r.get)
-    sem = max((v for k, v in r.items() if k != "MT"), default=0.0)      # só forças e (10): mostrado à parte (16/dez)
     if gov == "MT" and not aviso:
         aviso = ORIGEM_MT
-    return {"razao": r[gov], "governa": gov, "razoes": r, "Ed": ed, "Rd": rd, "aviso": aviso, "razao_sem_mt": sem}
+    return {"razao": r[gov], "governa": gov, "razoes": r, "Ed": ed, "Rd": rd, "aviso": aviso, "giro": False}
 
 
 def verificar(proj, combos: list[str] | None = None, classe: str = "B", gama_f: float = GAMA_F,
@@ -267,9 +284,14 @@ def verificar(proj, combos: list[str] | None = None, classe: str = "B", gama_f: 
               tubos: bool = True) -> dict:
     """{'abracadeiras': [ {no, tipo, feature, papel2, combo, razao, governa, razoes, Ed, Rd, aviso, tubos} ],
     'classe', 'gama_f', 'gama_m', 'combos', 'tubos_en'} — a pior combinação de cada abraçadeira; tubos: também os
-    tubos pela equação (9) (nucleo.tubos_en12811), com os mesmos esforços, em 'tubos_en' (None se não pedido)."""
+    tubos pela equação (9) (nucleo.tubos_en12811), com os mesmos esforços, em 'tubos_en' (None se não pedido).
+    Abraçadeira que gira (padrão, nucleo.abracadeira_giro): só escorregamento; a mantida rígida no modelo (tubo preso
+    só por ela) e o caminho rígido (m.abracadeiras_rigidas): verificação completa."""
+    from nucleo import abracadeira_giro as AG
     from nucleo import tubos_en12811 as TE
     m = proj.sap
+    giro = AG.giram(m)
+    rig = AG.rigidas(m) if giro else set()
     abs_ = abracadeiras(m)
     if not abs_:
         raise ValueError("nenhuma abraçadeira: o modelo não tem Andaime, Contraventamento nem tubos (seção Pipe) cruzados")
@@ -286,13 +308,17 @@ def verificar(proj, combos: list[str] | None = None, classe: str = "B", gama_f: 
         pontas = _pontas(linhas)
         TE.acumular(pior_t, m, linhas, c, btub, gama_f, gama_m)
         for i, ab in enumerate(abs_):
-            e = esforcos(m, ab, pontas)
-            r = avaliar(ab["tipo"], e, classe, gama_f, gama_m)
+            gira = giro and ab.get("ligacao") not in rig
+            e = esforcos(m, ab, pontas, momentos=not gira)
+            r = avaliar(ab["tipo"], e, classe, gama_f, gama_m, giro=gira)
+            if giro and not gira:
+                mom = f"{AG.AVISO_RIGIDA} (MB = {r['Ed']['MB']:.3f}, MT = {r['Ed']['MT']:.3f} kN·m)"
+                r["aviso"] = "; ".join(x for x in (mom, r["aviso"]) if x)
             if i not in pior or r["razao"] > pior[i]["razao"]:
                 pior[i] = {**{x: ab[x] for x in ("no", "tipo", "feature", "papel2")},
                            "tubo2": [f for f, _ in ab["tubo2"]], "combo": c, "tubos": e["tubos"], **r}
     return {"abracadeiras": [pior[i] for i in range(len(abs_))], "classe": classe, "gama_f": gama_f,
-            "gama_m": gama_m, "combos": combos, "norma": NORMA,
+            "gama_m": gama_m, "combos": combos, "norma": NORMA, "giro": giro,
             "tubos_en": TE.resultado(pior_t, combos, gama_f, gama_m) if pior_t else None}
 
 
@@ -314,24 +340,33 @@ def resumo(res: dict) -> str:
     lst = res["abracadeiras"]
     p = max(lst, key=lambda x: x["razao"])
     acima = sum(x["razao"] > 1 for x in lst)
-    return (f"Abraçadeiras ({res['norma']}, classe {res['classe']}, γF = {res['gama_f']:g}, γM = {res['gama_m']:g}): "
-            f"{len(lst)} abraçadeira(s); maior razão {p['razao']:.3f} no nó {p['no']} ({TIPOS[p['tipo']]}, "
-            f"{p['papel2']}, governa {p['governa']}, {p['combo']}); {acima} acima de 1,0"
-            + (f"; sem o MT (torção do tubo por excentricidade): maior razão "
-               f"{max(x.get('razao_sem_mt', x['razao']) for x in lst):.3f}" if any(x["governa"] == "MT" for x in lst)
-               else ""))
+    return (f"Abraçadeiras ({res['norma']}, classe {res['classe']}, γF = {res['gama_f']:g}, γM = {res['gama_m']:g}"
+            + ("; abraçadeiras que giram: só escorregamento, Fp informativo" if res.get("giro", True) else "; rígidas")
+            + f"): {len(lst)} abraçadeira(s); maior razão {p['razao']:.3f} no nó {p['no']} ({TIPOS[p['tipo']]}, "
+            f"{p['papel2']}, governa {p['governa']}, {p['combo']}); {acima} acima de 1,0")
+
+
+def _num_ou_traco(v):
+    return "-" if v is None else v
 
 
 def tabela(res: dict, rotulo=str) -> tuple:
-    """(nome, colunas, linhas) para Tabelas (Ctrl+T) e relatório."""
-    cols = ["Joint", "Abraçadeira", "Feature", "Tubo 2", "Combo", "Fs1 (kN)", "Fs2 (kN)", "Fp (kN)", "MB (kN·m)",
-            "MT (kN·m)", "Fs,d (kN)", "Razão", "Razão sem MT", "Governa", "Aviso"]
+    """(nome, colunas, linhas) para Tabelas (Ctrl+T) e relatório. Abraçadeiras que giram (padrão): forças, Fs,d e Fp
+    com Fp,d só como informação; rígidas: com MB e MT. A razão fica sempre na coluna 11."""
+    giro = res.get("giro", True)
+    meio = ["Fs,d (kN)", "Fp,d (kN)", "Fp/Fp,d (info)"] if giro else ["MB (kN·m)", "MT (kN·m)", "Fs,d (kN)"]
+    cols = ["Joint", "Abraçadeira", "Feature", "Tubo 2", "Combo", "Fs1 (kN)", "Fs2 (kN)", "Fp (kN)", *meio,
+            "Razão", "Governa", "Aviso"]
     lin = []
     for x in sorted(res["abracadeiras"], key=lambda x: -x["razao"]):
-        ed = x["Ed"]
+        ed, rd = x["Ed"], x["Rd"]
+        if giro:
+            fp = (x.get("info") or {}).get("Fp", x["razoes"].get("Fp"))
+            v = [rd["Fs"], _num_ou_traco(rd.get("Fp")), _num_ou_traco(fp)]
+        else:
+            v = [ed["MB"], ed["MT"], rd["Fs"]]
         lin.append([rotulo(x["no"]), TIPOS[x["tipo"]], x["feature"], x["papel2"], x["combo"], ed["Fs1"], ed["Fs2"],
-                    ed["Fp"], ed["MB"], ed["MT"], x["Rd"]["Fs"], x["razao"], x.get("razao_sem_mt", x["razao"]), x["governa"],
-                    x["aviso"] or "-"])
+                    ed["Fp"], *v, x["razao"], x["governa"], x["aviso"] or "-"])
     return (f"Couplers - {res['norma']} (design values Ed = γF·E)", cols, lin)
 
 

@@ -99,9 +99,11 @@ def test_montante_interno_e_pes_rotulados_roda_sem_mecanismo(tmp_path):
 
 def test_momento_da_abracadeira_sem_o_braco_da_forca(tmp_path):
     """O braço F·e da abraçadeira já está no ensaio de escorregamento (EN 74: força no eixo do tubo 2): o momento
-    conferido é o do lado do tubo 2, não o do lado do tubo 1 (que somaria F·e)."""
+    conferido é o do lado do tubo 2, não o do lado do tubo 1 (que somaria F·e). Vale no caminho de abraçadeira
+    RÍGIDA (fora do padrão); a que gira não tem momento (testes/test_abracadeira_giro.py)."""
     from testes.test_ligar_tubos import _portico
     m, p = _portico(tmp_path)
+    m.abracadeiras_rigidas = True
     LT.ligar(m)
     ab = [x for x in AB.abracadeiras(m) if "ligacao" in x]
     rod = p.rodar("L", "1a", "interno")

@@ -152,12 +152,12 @@ def quadro(piores: list, abrac: dict | None) -> list[dict]:
                     "admissivel": f"Mpl,N,d = {x['MplN_d'] / 1e6:.3f} kN·m", "fu": x["razao"]})
     for x in piores_abracadeiras(abrac):
         ed = x["Ed"]
-        mt = x["governa"] == "MT"                  # MT governa: mostra o momento e, à parte, a razão só das forças
-        lin.append({"verificacao": f"Abraçadeira {AB.TIPOS[x['tipo']].split(' (')[0].lower()} ({x['tipo']}) — nó {x['no']} ({x['governa']})"
-                                   + (f"; MT = torção do tubo por excentricidade; sem MT: {x.get('razao_sem_mt', 0):.2f}"
-                                      if mt else ""),
-                    "solicitante": f"{ed['MT']:.3f} kN·m" if mt else f"{max(ed['Fs1'], ed['Fs2']):.2f} kN",
-                    "admissivel": f"{x['Rd']['MT']:.3f} kN·m" if mt else f"{x['Rd']['Fs']:.2f} kN",
+        mom = x["governa"] in ("MB", "MT")           # só a abraçadeira rígida (fora do padrão) tem momento
+        nome = f"Abraçadeira {AB.TIPOS[x['tipo']].split(' (')[0].lower()} ({x['tipo']}) — nó {x['no']}"
+        lin.append({"verificacao": f"{nome} ({x['governa']})" + ("" if mom or not x.get("giro", True) else
+                                                                 " — escorregamento (abraçadeira que gira)"),
+                    "solicitante": f"{ed[x['governa']]:.3f} kN·m" if mom else f"{max(ed['Fs1'], ed['Fs2']):.2f} kN",
+                    "admissivel": f"{x['Rd'][x['governa']]:.3f} kN·m" if mom else f"{x['Rd']['Fs']:.2f} kN",
                     "fu": x["razao"]})
     for d in lin:
         d["situacao"] = _situacao(d["fu"])

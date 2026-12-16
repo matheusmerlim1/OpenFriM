@@ -103,7 +103,8 @@ def test_junto_com_as_abracadeiras(tmp_path):
 
 def test_tubos_na_janela_das_abracadeiras(j, tmp_path):  # noqa: F811
     """Botão Analisar abraçadeiras: log e tabela dos tubos pela equação (9), e o tubo de maior razão na vista; a
-    ajuda do diálogo cabe (quebra de linha) e cita a errata e a equação (9)."""
+    ajuda do diálogo cabe (quebra de linha) e cita a equação (9) e o escorregamento (abraçadeiras que giram, 16/dez:
+    a errata da (10) só vale para a abraçadeira rígida, fora do padrão)."""
     p, _ = _contrav(tmp_path)
     p.salvar(tmp_path / "c.$2k")
     j.abrir(str(tmp_path / "c.$2k"))
@@ -118,7 +119,7 @@ def test_tubos_na_janela_das_abracadeiras(j, tmp_path):  # noqa: F811
         d.marcar(["W"])
         return True
     j.abracadeiras(escolher)
-    assert vistos["quebra"] and "equação (9)" in vistos["ajuda"] and "errata" in vistos["ajuda"]
+    assert vistos["quebra"] and "equação (9)" in vistos["ajuda"] and "escorregamento" in vistos["ajuda"]
     te = j.abrac_res["tubos_en"]
     assert te and any(t[0].startswith("Tubes") for t in j.tabelas_fadiga_icamento())
     j._dlg_tabelas.close()
