@@ -141,6 +141,10 @@ class PainelEsboco(QWidget):
         self.ck_construcao = QCheckBox("Para construção (o que for desenhado agora)")
         self.ck_construcao.setToolTip("Como no SOLIDWORKS: geometria de construção é tracejada e não vira membro")
         gl.addWidget(self.ck_construcao, 2, 0, 1, 3)
+        self.bt_arestas = QPushButton("Arestas dos perfis (referência)")
+        self.bt_arestas.setToolTip("Faces dos perfis no plano do esboço viram linhas de referência (cinza tracejado): "
+                                   "snap, cotas e relações até a face do perfil, como as arestas do SOLIDWORKS")
+        gl.addWidget(self.bt_arestas, 3, 0, 1, 3)
         v.addWidget(g)
 
         g, gl = _grupo("Valores exatos")

@@ -123,6 +123,7 @@ class ControleEsboco(PlanoMixin, PlanoPMMixin, TelaMixin, CliquesMixin, Relacoes
         self.pe.rel.cotar.connect(self.cotar_selecao)
         self.pe.rel.apagar.connect(self.apagar_relacao)
         self.pe.rel.editar_cota.connect(self.editar_cota)
+        self.pe.bt_arestas.clicked.connect(lambda *_: self.acao_arestas())
         for chave, b in self.pe.bt_acao.items():
             b.clicked.connect(lambda *_, c=chave: getattr(self, "acao_" + c)())
         self.pe.sp_grade.valueChanged.connect(lambda _: self.j.desenhar() if self.ativo else None)

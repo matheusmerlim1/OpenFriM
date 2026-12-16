@@ -250,7 +250,8 @@ def tabelas_s2k(m) -> list[tuple[str, list[dict]]]:
                Vx=p.v[0], Vy=p.v[1], Vz=p.v[2]) for p in e["planos"]]
     li = [dict(Linha=k + 1, Plano=ln["plano"] or "-", X1=ln["a"][0], Y1=ln["a"][1], Z1=ln["a"][2], X2=ln["b"][0],
                Y2=ln["b"][1], Z2=ln["b"][2], Perfil=ln["perfil"] or "-", Id=ln["id"], Esboco=ln.get("esboco") or "-",
-               Construcao="Centro" if ln.get("centro") else ("Sim" if ln.get("construcao") else "Nao"))
+               Construcao="Centro" if ln.get("centro") else ("Sim" if ln.get("construcao") else "Nao"),
+               RefPerfil=_ref_perfil(ln))
           for k, ln in enumerate(e["linhas"])]
     ar = [dict(Id=o["id"], Plano=o["plano"] or "-", Cx=o["c"][0], Cy=o["c"][1], Cz=o["c"][2], Ax=o["a"][0],
                Ay=o["a"][1], Az=o["a"][2], Bx=o["b"][0], By=o["b"][1], Bz=o["b"][2], Nx=o["n"][0], Ny=o["n"][1],
@@ -281,6 +282,12 @@ def tabelas_s2k(m) -> list[tuple[str, list[dict]]]:
                              Ordem=";".join(str(f) for f in c["ordem"]), Juntar="Sim" if c.get("juntar") else "Nao")
                         for c in e.get("cantos", [])]),
             (T_ACESSORIOS, _acessorios(e)), _trelicas(e)]
+
+
+def _ref_perfil(ln) -> str:
+    """Aresta de perfil usada como referência (nucleo.arestas_perfil): "barra:k:n" ou "-"."""
+    from nucleo.arestas_perfil import texto
+    return texto(ln["ref_perfil"]) if ln.get("ref_perfil") else "-"
 
 
 def _trelicas(e) -> tuple[str, list[dict]]:

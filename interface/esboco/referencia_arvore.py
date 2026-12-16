@@ -64,8 +64,8 @@ class ReferenciaArvoreMixin:
                 self.selecionar(sorted(set(self.sel) | {k}))
                 return "selecionou"
             barras, linhas = [], [k]
-        elif t == "membro":
-            barras, linhas = self._barras_do_membro(ch), []
+        elif t == "membro":                                          # perfil: as arestas dele viram referência
+            return "arestas" if self.acao_arestas(self._barras_do_membro(ch)) else None
         else:
             return None
         if self.modo3d or self.plano is None:
@@ -82,3 +82,18 @@ class ReferenciaArvoreMixin:
             return refs
         novas = self._acao("Referência da árvore", conv)
         return "converteu" if novas else None
+
+    def acao_arestas(self, barras=None) -> list[str]:
+        """Botão "Arestas dos perfis" (ou perfil clicado na árvore flutuante): as faces dos perfis paralelos ao plano
+        do esboço (até 1 m dele) viram linhas de referência no esboço aberto."""
+        from nucleo import arestas_perfil as AP
+        if not self.ativo or self.modo3d or self.plano is None:
+            return []
+        p = self.plano
+        if barras is None:
+            barras = [f for f, b in self.m.barras.items()
+                      if abs(p.distancia(self.m.juntas[b["i"]])) <= 1000.0 and AP.paralela(self.m, f, p)]
+        novas = self._acao("Arestas dos perfis", lambda: AP.criar(self.m, p, self.esboco_nome, barras)) or []
+        if not novas:
+            self.j.log("Arestas dos perfis: nenhum perfil paralelo a este plano (ou já estão no esboço).")
+        return novas

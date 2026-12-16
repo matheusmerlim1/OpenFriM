@@ -86,6 +86,9 @@ def ler_s2k(T: dict) -> dict:
               "centro": str(r.get("Construcao", "Nao")) == "Centro"}
         if "Id" in r:
             ln["id"] = int(r["Id"])
+        if str(r.get("RefPerfil", "-")) not in ("-", ""):
+            from nucleo.arestas_perfil import ler
+            ln["ref_perfil"] = ler(r["RefPerfil"])
         e["linhas"].append(ln)
     for r in T.get(T_ARCOS, []):
         e["arcos"].append({"id": int(r["Id"]), "plano": "" if str(r.get("Plano", "-")) == "-" else str(r["Plano"]),

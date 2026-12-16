@@ -73,7 +73,8 @@ class DesenhoEsbocoMixin:
             if cons and (self.ativo or self.membro):       # construção tracejada; linha de centro traço-ponto
                 por_cor = {}
                 for k in cons:
-                    cor = COR_ESTADO[st["linhas"].get(k, "sub")] if st is not None else COR_LINHA
+                    cor = COR_OUTRO_ESBOCO if ls[k].get("ref_perfil") else \
+                        COR_ESTADO[st["linhas"].get(k, "sub")] if st is not None else COR_LINHA   # aresta: cinza
                     por_cor.setdefault(cor, []).extend(_tracejar(ls[k]["a"], ls[k]["b"], ls[k].get("centro")))
                 for cor, P in por_cor.items():
                     pl.add_mesh(pv.line_segments_from_points(np.array(P).reshape(-1, 3)), color=cor,
