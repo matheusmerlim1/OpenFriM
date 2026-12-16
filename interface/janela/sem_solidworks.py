@@ -138,6 +138,8 @@ class SemSolidworksMixin:
                                                      for mb in dados.get("membros", [])))
         if ligar:                               # andaime: tubos encostados → abraçadeiras; desenha 1 vez só, no fim
             self.ligar_tubos(redesenhar=False, progresso=prog.trecho(*LIGAR))
+        from nucleo.esboco_modelo.adotar import adotar
+        adotar(m, self._sw_tol)                            # linhas dos membros viram esboço editável (16/dez)
         if so_este:
             self.registrar_origem(arq, "solidworks", dados, {"tol": self._sw_tol, "ligar": ligar, "vertical_y": self._sw_vy})
         if self._sw_novo:

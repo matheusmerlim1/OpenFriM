@@ -7,6 +7,7 @@ from interface.editor import EditorModelo
 from nucleo.projeto import Projeto, definir_opensees
 from interface.janela.dialogo_iges import DialogoIGES
 from nucleo import registro_erros as R
+from nucleo.esboco_modelo.adotar import adotar
 from interface.janela.constantes import VERSAO
 
 
@@ -117,6 +118,7 @@ class ArquivoMixin:
         novas = importar_linhas(m, [linhas[i] for i in sel], secao, tol=tol)
         from nucleo.esboco import registrar_importadas
         n_esb = registrar_importadas(m, linhas, info["grupos"], set(sel), secao, tol, f"IGES {Path(arq).stem}")
+        adotar(m, tol)                                     # cada esboço do IGES vira um esboço editável (16/dez)
         if len(novas) == len(m.barras) and not m.origem:          # modelo feito só do IGES: guarda o documento
             self.registrar_origem(arq, "iges", None, {"tol": tol})
         self.log(f"IGES {Path(arq).name}: {len(sel)} linha(s) de {len(grupos or [])} esboço(s) → {len(novas)} barras "
@@ -284,6 +286,7 @@ class ArquivoMixin:
             self.pilha.setCurrentIndex(0)
         self.proj = proj
         self.aisc, self.figuras, self.barra_sel, self.modificado = {}, [], None, False
+        adotar(proj.sap)                                   # barras/linhas abertas viram esboço editável (16/dez)
         self.editor.definir_modelo(proj.sap)
         self.destaque = None
         self.fechar_pm(redesenhar=False)

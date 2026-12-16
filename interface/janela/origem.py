@@ -119,6 +119,8 @@ class OrigemMixin:
             novo.arquivo = velho.arquivo
         self.proj.sap = novo
         O.registrar(novo, arq, o.get("tipo", ""), [c["arquivo"] for c in o["arquivos"][1:]], o.get("opcoes"))
+        from nucleo.esboco_modelo.adotar import adotar
+        adotar(novo, tol)                                  # linhas do documento relido: esboço editável (16/dez)
         self.editor.definir_modelo(novo)
         self.log(f"Análise atualizada com {Path(arq).name}: {len(novo.barras)} barras (antes {len(velho.barras)}); "
                  f"{len(novo.restricoes)} apoios, {len(novo.combos)} combinações levadas.")
