@@ -126,4 +126,7 @@ class FadigaIcamentoMixin:
         if getattr(self, "abrac_res", None):
             from nucleo import abracadeiras as AB
             out.append(AB.tabela(self.abrac_res, self.proj.sap.nome_junta))
+            if self.abrac_res.get("tubos_en"):                  # tubos pela equação (9) da EN 12811-1
+                from nucleo import tubos_en12811 as TE
+                out.append(TE.tabela(self.abrac_res["tubos_en"], self.proj.sap.nome_barra))
         return out

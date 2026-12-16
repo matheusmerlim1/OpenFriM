@@ -12,6 +12,7 @@ from nucleo import tubos_en12811 as TE
 from nucleo.normas import en12811 as EN
 from nucleo.projeto import Projeto
 from testes.test_abracadeiras import _contrav
+from testes.test_simulacoes import app, j  # noqa: F401
 
 
 def test_coeficientes_e_limites_da_norma():
@@ -98,3 +99,39 @@ def test_junto_com_as_abracadeiras(tmp_path):
     assert AB.verificar(p, ["W"], tubos=False)["tubos_en"] is None
     with pytest.raises(ValueError, match="nenhum tubo"):
         TE.verificar(Projeto(tmp_path / "v.$2k", tmp_path / "t2", M.novo_modelo()), ["W"])
+
+
+def test_tubos_na_janela_das_abracadeiras(j, tmp_path):  # noqa: F811
+    """Botão Analisar abraçadeiras: log e tabela dos tubos pela equação (9), e o tubo de maior razão na vista; a
+    ajuda do diálogo cabe (quebra de linha) e cita a errata e a equação (9)."""
+    p, _ = _contrav(tmp_path)
+    p.salvar(tmp_path / "c.$2k")
+    j.abrir(str(tmp_path / "c.$2k"))
+    j._em_segundo_plano = lambda func, fim, *a, **k: fim(func(*a, **k))
+    vistos = {}
+
+    def escolher(d):
+        from PySide6.QtWidgets import QLabel
+        ajuda = d.findChildren(QLabel)[0]
+        vistos["ajuda"] = ajuda.text()
+        vistos["quebra"] = ajuda.wordWrap()
+        d.marcar(["W"])
+        return True
+    j.abracadeiras(escolher)
+    assert vistos["quebra"] and "equação (9)" in vistos["ajuda"] and "errata" in vistos["ajuda"]
+    te = j.abrac_res["tubos_en"]
+    assert te and any(t[0].startswith("Tubes") for t in j.tabelas_fadiga_icamento())
+    j._dlg_tabelas.close()
+    j.cb_combo.setCurrentText("W")
+    j.desenhar()
+    assert "abrac_tubo_en" in j.vista.actors and "abrac_tubo_en_rot-labels" in j.vista.actors
+    j.mostrar_abracadeiras("ponto")
+    j.desenhar()
+    assert "abrac_tubo_en" not in j.vista.actors                          # modo ponto: só a conexão clicada
+
+
+def test_referencia_com_os_tubos_do_modelo(tmp_path):
+    from nucleo.referencia import html_topico
+    p = _balanco(tmp_path)
+    h = html_topico(EN.NOME, p)
+    assert "Resistências de cálculo dos tubos do modelo" in h and "TUBO 48.3x3.2" in h and "exemplo" not in h

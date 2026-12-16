@@ -112,3 +112,21 @@ def test_passo_a_passo_da_barra_na_analise(j, tmp_path, monkeypatch):
     assert j.janela_barra is w and w.barra == f
     assert "Razão D/C" in open(w.salvar(str(tmp_path / "b.html")), encoding="utf-8").read()
     w.close()
+
+
+def test_en12811_na_referencia(j):
+    """Pedido (16/dez): EN 12811-1 nas normas de avaliação — tópico próprio e botão na aba 7, com os números usados
+    (γF, γM, Tabela C.1 e expressão (10) com a errata do CEN, equação (9), flechas de 6.3)."""
+    from nucleo.normas import en12811 as EN
+    assert EN.NOME in topicos() and EN.NOME not in NORMAS                 # não é norma de barras (aba Norma)
+    h = html_topico(EN.NOME)
+    for s in ("UNE-EN 12811-1:2005", "1,5", "1,1", "errata", "M<sub>B</sub>/(2·M<sub>Bd</sub>)", "cos(π/2",
+              "Vpl,d", "35 mm", "vão/100", "AISC 360 E3", "48,3", "1,40", "0,80"):
+        assert s in h, s
+    assert "2,4·M" not in h.replace("trazia 2,4", "")
+    assert "Ø 48,3 × 3,2 (exemplo" in h                                   # sem modelo: tubo de exemplo
+    bots = j.cm.paginas["7 Referência"].botoes
+    assert EN.NOME in bots
+    w = j.abrir_referencia(EN.NOME)
+    assert w.lista.currentItem().text() == EN.NOME and "equação (9)" in w.texto.toPlainText()
+    w.close()
