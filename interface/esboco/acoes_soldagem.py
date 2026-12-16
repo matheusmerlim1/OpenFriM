@@ -224,6 +224,8 @@ class AcoesSoldagemMixin:
         if self.ferr_solda in MODOS_TRELICA:
             self.campos_trelica()
             self.j.desenhar()
+        elif self.ferr_solda in ("corte", "chanfro", "tampa", "reforco"):
+            self.j.desenhar()                               # prévia acompanha
         elif self.ferr_solda == "furo":
             d = FUROS_ISO273.get(self.pfs.valores().get("parafuso"))
             if d is not None and abs(self.pfs.valores()["diametro"] - d) > 1e-9:
@@ -231,6 +233,7 @@ class AcoesSoldagemMixin:
                 w.blockSignals(True)
                 w.setValue(d)
                 w.blockSignals(False)
+            self.j.desenhar()
 
     def fechar_solda(self):
         if self.ferr_solda is not None:

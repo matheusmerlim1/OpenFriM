@@ -142,7 +142,7 @@ class AcoesChapaMixin:
     def desenhar_chapas(self, pl):
         """Sólidos das chapas (cinza-azulado) e, com o PropertyManager aberto, a prévia em laranja."""
         e = S.esboco_do_modelo(self.m)
-        editando = (self._chapa_def or {}).get("nome") if self.chapa_pm else None
+        editando = (self._chapa_def or {}).get("nome") if self.chapa_pm else self.chapa_em_previa()
         for c in CH.lista(e):
             if c["nome"] == editando:
                 continue
