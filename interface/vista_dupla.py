@@ -64,7 +64,7 @@ class VistaSecundaria(QWidget):
         self.pl.interactor.setMinimumSize(250, 200)
         lay.addWidget(self.pl.interactor, 1)
         from interface import tema as T
-        T.fundo_vista(self.pl, j.tema)
+        __import__("interface.fundo_vista", fromlist=["x"]).pintar(self.pl, j.cfg, j.tema)
         self.sincronizar()
 
     # ---- listas iguais às da principal --------------------------------------------------------------------------

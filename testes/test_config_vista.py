@@ -134,3 +134,25 @@ def test_secoes_barras_e_tabela_de_areas_so_no_painel_direito(j):
     j.ac_direita.setChecked(False)
     j.ac_direita.setChecked(True)
     assert j.mostrar_aba("Barras") and j.editor.abas.tabText(j.editor.abas.currentIndex()) == "Barras"
+
+
+def test_fundo_da_vista_pela_engrenagem(j):
+    """16/dez: ⚙ Configurações › Fundo da vista — branco, degradê, cinza, escuro, outra cor ou o do tema; fica salvo."""
+    from interface import fundo_vista as FV
+    m = j._montar_menu_config()
+    sub = next(a.menu() for a in m.actions() if a.menu() is not None and a.text() == "Fundo da vista")
+    nomes = [a.text() for a in sub.actions()]
+    assert nomes == [v[0] for v in FV.FUNDOS.values()]
+    next(a for a in sub.actions() if a.text() == "Branco").trigger()
+    assert j.cfg.value("vista/fundo") == "branco"
+    assert tuple(round(x, 3) for x in j.vista.renderer.GetBackground()) == (1.0, 1.0, 1.0)
+    FV.definir(j, "cor", "#336699")
+    r, g, b = j.vista.renderer.GetBackground()
+    assert (round(r * 255), round(g * 255), round(b * 255)) == (0x33, 0x66, 0x99)
+    FV.definir(j, "solidworks")
+    assert j.vista.renderer.GetGradientBackground()
+    j.definir_tema("escuro")                                  # trocar o tema não apaga a escolha
+    assert j.vista.renderer.GetGradientBackground() and j.cfg.value("vista/fundo") == "solidworks"
+    FV.definir(j, "tema")
+    assert FV.escolha(j.cfg)[0] == "tema"
+    j.definir_tema("claro")

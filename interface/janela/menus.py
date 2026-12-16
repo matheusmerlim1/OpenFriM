@@ -233,6 +233,7 @@ class MenusMixin:
             a.setChecked(self.tema == nome)
             grupo.addAction(a)
             a.triggered.connect(lambda _=False, n=nome: self.definir_tema(n))
+        __import__("interface.fundo_vista", fromlist=["x"]).menu(self, m)   # fundo da vista 3D (16/dez)
         m.addAction("Opções do gráfico (unidades, casas, legenda)…", lambda: self.opcoes_grafico())
         m.addAction("Cores das linhas (por perfil / material)…", lambda: self.cores_linhas())
         m.addSection("Catálogo e programa")
