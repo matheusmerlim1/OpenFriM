@@ -194,10 +194,17 @@ class ArquivoMixin:
                  f"{len(m.padroes)} padrões, {len(m.casos)} casos, {len(m.combos)} combinações "
                  f"(unidades do arquivo: {m.unidades_origem}; convertidas para N, mm"
                  + (f"; {rot} nome(s) de nó/barra em texto mantidos" if rot else "") + ").")
-        if sdb:
+        from nucleo import origem as O
+        externo = not m.origem and (sdb or not O.e_projeto_openfrim(arquivo))
+        if externo and not sdb:                            # exportado pelo SAP2000: o projeto fica ao lado (16/dez)
+            proj.arquivo = O.arquivo_projeto(arquivo)
+            proj.pasta_trabalho = proj.arquivo.parent / f"{proj.arquivo.stem} - opensees"
+        if externo:                                        # o arquivo do SAP2000 vira documento de origem
+            self.registrar_origem(arquivo, "sap2000")
             self.modificado = True
             self._titulo()
-            self.log(f"Salvar (Ctrl+S) grava {proj.arquivo.name}; o .sdb original não é alterado.")
+            self.log(f"Salvar (Ctrl+S) grava {proj.arquivo.name}; o arquivo do SAP2000 ({Path(arquivo).name}) não é "
+                     "alterado — ao abrir o projeto, o OpenFriM avisa se ele mudou e oferece atualizar o modelo.")
         for a in m.avisos:
             self.log("Aviso da importação: " + a)
         if m.avisos:
@@ -207,7 +214,7 @@ class ArquivoMixin:
             cx.setModal(False)
             cx.show()
             self._aviso_importacao = cx
-        self.verificar_origem(getattr(self, "responder_origem", None))   # documento do SOLIDWORKS/IGES mudou?
+        self.verificar_origem(getattr(self, "responder_origem", None))   # documento do SOLIDWORKS/IGES/SAP2000 mudou?
 
     def exportar_sap(self, arq: str | None = None) -> Path | None:
         """Arquivo para o SAP2000 com perfis, padrões, casos, cargas e combinações: .sdb (gerado pelo SAP2000

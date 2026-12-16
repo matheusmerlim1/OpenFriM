@@ -1,0 +1,261 @@
+"""Atualizar a análise com o documento de origem relido (SOLIDWORKS, IGES ou SAP2000) — pedidos de 15 e 16/dez:
+"se houver alteração ... perguntar se deseja alterar o modelo; se sim, já considerar os perfis igual e já atribuir os
+mesmos fatores, material e carregamento".
+
+atualizar(velho, novo) leva para o modelo refeito do documento (`novo`) o que o usuário tinha no modelo (`velho`):
+
+- barras IGUAIS (as duas pontas no mesmo lugar, em qualquer ordem): ficam com TUDO o que a barra tinha no modelo —
+  perfil (seção), rótulas, ponto de inserção (cardinal), ângulo do perfil, deslocamento de nó (jt_off), modificadores
+  de propriedade (mod), divisão nos nós (malha_nos), cabo, excentricidade da abraçadeira (exc_j) e qualquer outro
+  campo guardado na barra; a barra é virada para o sentido que tinha (cargas, rótulas e ângulo valem igual). A
+  definição da seção (com o material dela e os modificadores da seção) e o material vêm do modelo;
+- barras novas ficam com o perfil do documento; barras que sumiram vão para os avisos;
+- apoios, atrito, links, cargas (nós, barras, pontuais, recalques, deformações), padrões, casos, combinações, fonte
+  de massa, grupos, fadiga, preferências, verificação e cores — casando nós e barras pela posição.
+
+Casamento por KD-tree (scipy) e dicionário de pares de nós: andaime de ~11 mil barras atualiza em segundos (antes,
+busca O(n²) em Python)."""
+from __future__ import annotations
+
+import copy
+
+import numpy as np
+
+FIXOS = ("i", "j", "t")                       # campos da barra que não vêm do modelo velho (nós e carimbo de tempo)
+
+
+def _copia(v):
+    return copy.deepcopy(v) if isinstance(v, (dict, list, np.ndarray)) else v
+
+
+class Casamento:
+    """Nós e barras do modelo velho → do modelo novo, pela posição (tolerância `tol` mm)."""
+
+    def __init__(self, velho, novo, tol: float):
+        self.no: dict[int, int] = {}
+        ids_n = list(novo.juntas)
+        ids_v = list(velho.juntas)
+        if ids_n and ids_v:
+            from scipy.spatial import cKDTree
+            P = np.array([novo.juntas[k] for k in ids_n], float).reshape(-1, 3)
+            Q = np.array([velho.juntas[k] for k in ids_v], float).reshape(-1, 3)
+            d, k = cKDTree(P).query(Q, distance_upper_bound=tol)
+            self.no = {v: ids_n[int(kk)] for v, dd, kk in zip(ids_v, d, k) if dd <= tol}
+        par: dict[tuple[int, int], int] = {}
+        for g, b in novo.barras.items():
+            par.setdefault((b["i"], b["j"]), g)
+        self.barra: dict[int, tuple[int, bool]] = {}           # f velho → (g novo, invertida)
+        usadas = set()
+        for f, b in velho.barras.items():
+            i, j = self.no.get(b["i"]), self.no.get(b["j"])
+            if i is None or j is None:
+                continue
+            for chave, inv in (((i, j), False), ((j, i), True)):
+                g = par.get(chave)
+                if g is not None and g not in usadas:
+                    usadas.add(g)
+                    self.barra[f] = (g, inv)
+                    break
+
+
+def _inverter(m, g: int):
+    """Vira a barra g (I↔J) levando rótulas, deslocamentos de nó e as cargas dela no próprio modelo."""
+    b = m.barras[g]
+    L = float(np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]]))
+    b["i"], b["j"] = b["j"], b["i"]
+    b["rel_i"], b["rel_j"] = b.get("rel_j", ()), b.get("rel_i", ())
+    if b.get("jt_off"):
+        b["jt_off"]["i"], b["jt_off"]["j"] = b["jt_off"]["j"], b["jt_off"]["i"]
+    for p in m.padroes.values():
+        for c in p.barras:
+            if c.barra == g:
+                c.trechos = [(L - bb, L - a, qb, qa) for a, bb, qa, qb in c.trechos]
+        for c in p.pontos:
+            if c.barra == g:
+                c.dist = L - c.dist
+
+
+def _ponto_em_barra(novo, pt, tol: float):
+    """(barra, distância a partir de I) do modelo novo que passa pelo ponto; None se nenhuma (contas em lote)."""
+    if not novo.barras:
+        return None
+    gs = list(novo.barras)
+    A = np.array([novo.juntas[novo.barras[g]["i"]] for g in gs], float)
+    Z = np.array([novo.juntas[novo.barras[g]["j"]] for g in gs], float)
+    V = Z - A
+    L = np.linalg.norm(V, axis=1)
+    ok = L > 1e-9
+    s = np.where(ok, np.einsum("ij,ij->i", pt - A, V) / np.where(ok, L, 1.0), np.inf)
+    perto = A + V / np.where(ok, L, 1.0)[:, None] * s[:, None]
+    dist = np.linalg.norm(perto - pt, axis=1)
+    k = np.flatnonzero(ok & (s >= -tol) & (s <= L + tol) & (dist <= tol))
+    if not len(k):
+        return None
+    k = int(k[0])
+    return gs[k], float(min(max(s[k], 0.0), L[k]))
+
+
+def _barras(velho, novo, cas: Casamento) -> int:
+    """Barras iguais recebem os campos do modelo velho; devolve quantas tinham outro perfil no documento."""
+    outro = 0
+    usadas = set()
+    for f, (g, _inv) in cas.barra.items():
+        vb, nb = velho.barras[f], novo.barras[g]
+        if nb.get("secao") != vb.get("secao"):
+            outro += 1
+        d = {k: _copia(v) for k, v in vb.items() if k not in FIXOS}
+        d.update(i=nb["i"], j=nb["j"])
+        if "t" in nb:
+            d["t"] = nb["t"]
+        novo.barras[g] = d
+        usadas.add(vb.get("secao"))
+    for s in usadas:
+        if s in velho.secoes:
+            novo.secoes[s] = copy.deepcopy(velho.secoes[s])
+            mat = velho.secoes[s].get("Material")
+            if mat in velho.materiais:
+                novo.materiais[mat] = copy.deepcopy(velho.materiais[mat])
+    return outro
+
+
+def _perfil_no_esboco(novo, trocadas: list[int], tol: float):
+    """Linhas do esboço com perfil que cobrem uma barra cujo perfil mudou passam a ter o perfil da barra."""
+    ls = [ln for ln in (getattr(novo, "esboco", None) or {}).get("linhas", []) if ln.get("perfil")]
+    if not ls or not trocadas:
+        return
+    from nucleo.esboco_modelo.membros import _cobre
+    A = np.array([ln["a"] for ln in ls], float)
+    B = np.array([ln["b"] for ln in ls], float)
+    for g in trocadas:
+        b = novo.barras[g]
+        for k in np.flatnonzero(_cobre(novo.juntas[b["i"]], novo.juntas[b["j"]], A, B, tol)):
+            ls[int(k)]["perfil"] = b["secao"]
+
+
+def _cargas(velho, novo, cas: Casamento, tol: float, av: list[str]) -> int:
+    """Padrões do modelo velho (substituem os de mesmo nome do documento). Devolve quantas cargas não foram levadas."""
+    perdidas = 0
+    for nome, p in velho.padroes.items():
+        q = copy.copy(p)
+        q.nos, q.barras, q.pontos, q.recalques, q.deformacoes, q.areas = [], [], [], [], [], []
+        for j, F in p.nos:
+            if j in cas.no:
+                q.nos.append((cas.no[j], F.copy()))
+            else:
+                perdidas += 1
+                av.append(f"{nome}: carga no nó {j} não levada (o nó não existe mais)")
+        for j, U in getattr(p, "recalques", []):
+            if j in cas.no:
+                q.recalques.append((cas.no[j], U.copy()))
+            else:
+                perdidas += 1
+                av.append(f"{nome}: recalque no nó {j} não levado (o nó não existe mais)")
+        for f, e in getattr(p, "deformacoes", []):
+            if f in cas.barra:
+                q.deformacoes.append((cas.barra[f][0], e))
+            else:
+                perdidas += 1
+                av.append(f"{nome}: deformação imposta na barra {f} não levada (a barra mudou)")
+        for c in p.barras:
+            if c.barra in cas.barra:                   # barra igual, já virada para o sentido do modelo velho
+                c2 = copy.deepcopy(c)
+                c2.barra = cas.barra[c.barra][0]
+                q.barras.append(c2)
+            else:
+                perdidas += 1
+                av.append(f"{nome}: carga na barra {c.barra} não levada (a barra mudou)")
+        for c in p.pontos:
+            if c.barra in cas.barra:
+                alvo = (cas.barra[c.barra][0], c.dist)
+            else:
+                b = velho.barras[c.barra]
+                pi, pj = velho.juntas[b["i"]], velho.juntas[b["j"]]
+                alvo = _ponto_em_barra(novo, pi + (pj - pi) / np.linalg.norm(pj - pi) * c.dist, tol)
+            if alvo is None:
+                perdidas += 1
+                av.append(f"{nome}: carga pontual na barra {c.barra} não levada")
+            else:
+                c2 = copy.deepcopy(c)
+                c2.barra, c2.dist = alvo
+                q.pontos.append(c2)
+        if getattr(p, "areas", None):
+            perdidas += len(p.areas)
+            av.append(f"{nome}: {len(p.areas)} carga(s) de área não levada(s) — refaça nas áreas do modelo novo")
+        novo.padroes[nome] = q
+    return perdidas
+
+
+def _por_barra(velho, novo, cas: Casamento):
+    """Grupos, fadiga, atrito e links: o que o modelo guarda fora da barra, por nº de barra ou de nó."""
+    for gr, fs in velho.grupos.items():
+        novo.grupos[gr] = sorted(set(novo.grupos.get(gr, [])) | {cas.barra[f][0] for f in fs if f in cas.barra})
+    if getattr(velho, "fadiga", None):
+        fad = copy.deepcopy(velho.fadiga)
+        if isinstance(fad.get("barras"), dict):
+            fad["barras"] = {cas.barra[f][0]: c for f, c in fad["barras"].items() if f in cas.barra}
+        novo.fadiga = fad
+    for j, mu in (getattr(velho, "atrito", None) or {}).items():
+        if j in cas.no:
+            novo.atrito[cas.no[j]] = mu
+    pares = {frozenset((lk["i"], lk["j"])) for lk in novo.links.values()}
+    for lk in (getattr(velho, "links", None) or {}).values():
+        i, j = cas.no.get(lk["i"]), cas.no.get(lk["j"])
+        if i is None or j is None or frozenset((i, j)) in pares:
+            continue
+        k = max(novo.links, default=0) + 1
+        novo.links[k] = {**copy.deepcopy(lk), "i": i, "j": j}
+        pares.add(frozenset((i, j)))
+        if lk.get("prop") in velho.props_link and lk["prop"] not in novo.props_link:
+            novo.props_link[lk["prop"]] = copy.deepcopy(velho.props_link[lk["prop"]])
+
+
+def atualizar(velho, novo, tol: float = 5.0, resumo: dict | None = None) -> list[str]:
+    """Leva para `novo` (refeito do documento) o que o usuário pôs em `velho`. Devolve os avisos; `resumo` (dict),
+    se dado, recebe: iguais, perfil_do_modelo (barras em que o documento trazia outro perfil), novas, removidas,
+    cargas_nao_levadas."""
+    av: list[str] = []
+    cas = Casamento(velho, novo, tol)
+    for _f, (g, inv) in cas.barra.items():
+        if inv:
+            _inverter(novo, g)
+    antes = {g: novo.barras[g].get("secao") for g, _ in cas.barra.values()}
+    outro = _barras(velho, novo, cas)
+    _perfil_no_esboco(novo, [g for g, s in antes.items() if novo.barras[g].get("secao") != s], tol)
+    for n, r in velho.restricoes.items():
+        if n in cas.no:
+            novo.restricoes[cas.no[n]] = r
+        else:
+            av.append(f"apoio do nó {n} {np.round(velho.juntas[n]).tolist()}: o nó não existe mais")
+    perdidas = _cargas(velho, novo, cas, tol, av)
+    _por_barra(velho, novo, cas)
+    novo.combos = {**novo.combos, **copy.deepcopy(velho.combos)}
+    novo.casos = {**novo.casos, **copy.deepcopy(velho.casos)}
+    if getattr(velho, "massa", None):
+        novo.massa = copy.deepcopy(velho.massa)
+    for nome in ("preferencias_aco", "verificacao", "cores"):
+        if getattr(velho, nome, None):
+            setattr(novo, nome, copy.deepcopy(getattr(velho, nome)))
+    novo.materiais.update({k: copy.deepcopy(v) for k, v in velho.materiais.items() if k not in novo.materiais})
+    sumiram = [f for f in velho.barras if f not in cas.barra]
+    if sumiram:
+        lista = ", ".join(velho.nome_barra(f) for f in sumiram[:20]) + ("…" if len(sumiram) > 20 else "")
+        av.append(f"{len(sumiram)} barra(s) do modelo não existem mais no documento: {lista}")
+    if getattr(velho, "areas", None):
+        av.append(f"{len(velho.areas)} área(s) (chapas/cascas) do modelo não foram levadas — confira")
+    if (velho.esboco or {}).get("trelicas"):
+        av.append("features (andaime/torre/treliça) desenhadas no modelo não foram refeitas — confira")
+    if resumo is not None:
+        resumo.update(iguais=len(cas.barra), perfil_do_modelo=outro, novas=len(novo.barras) - len(cas.barra),
+                      removidas=len(sumiram), cargas_nao_levadas=perdidas)
+    return av
+
+
+def texto_resumo(r: dict) -> str:
+    """Resumo da atualização para o usuário (linhas curtas: a caixa de mensagem não corta)."""
+    linhas = [f"• {r.get('iguais', 0)} barra(s) iguais: perfil, material, fatores e cargas do modelo mantidos"]
+    if r.get("perfil_do_modelo"):
+        linhas.append(f"   (em {r['perfil_do_modelo']} delas o documento traz outro perfil; ficou o do modelo)")
+    linhas.append(f"• {r.get('novas', 0)} barra(s) nova(s): perfil do documento")
+    linhas.append(f"• {r.get('removidas', 0)} barra(s) removida(s) (não existem mais no documento)")
+    linhas.append(f"• {r.get('cargas_nao_levadas', 0)} carga(s) não levada(s)")
+    return "\n".join(linhas)

@@ -1,11 +1,12 @@
-"""Documento de origem (parte de Janela): o modelo feito de um arquivo do SOLIDWORKS (ou IGES) guarda o documento;
-ao abrir, se ele mudou, pergunta se atualiza a análise — refaz as barras do documento e leva apoios, cargas e
-combinações (nucleo.origem.atualizar)."""
+"""Documento de origem (parte de Janela): o modelo feito de um arquivo do SOLIDWORKS, IGES ou SAP2000 guarda o
+documento; ao abrir, se ele mudou, pergunta se atualiza o modelo — refaz as barras do documento e, nas barras iguais,
+mantém perfil, material, fatores e cargas do usuário; leva apoios, cargas e combinações (nucleo.origem.atualizar).
+"Não" fica guardado: só pergunta de novo quando o arquivo mudar outra vez."""
 from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtWidgets import QApplication, QInputDialog, QMessageBox
+from PySide6.QtWidgets import QApplication, QInputDialog, QLabel, QMessageBox
 
 from nucleo import origem as O
 
@@ -49,8 +50,56 @@ class OrigemMixin:
                  + " — ao abrir o modelo, o OpenFriM avisa se ele mudou.")
         return o
 
+    def _chave_recusa(self) -> str:
+        import hashlib
+        txt = f"{self.proj.arquivo}|{O.principal(self.proj.sap)}"
+        return "origem/recusada/" + hashlib.sha1(txt.encode("utf-8")).hexdigest()[:16]
+
+    def _aviso_origem_caixa(self, titulo: str, texto: str):
+        """Aviso sem travar a abertura (caixa não modal)."""
+        cx = QMessageBox(QMessageBox.Information, titulo, texto, QMessageBox.Ok, self)
+        cx.setModal(False)
+        cx.show()
+        self._aviso_origem = cx
+        return cx
+
+    def _sdb_sem_sap(self) -> bool:
+        """Documento .sdb e o SAP2000 não está instalado: não dá para reler (avisa e segue com o modelo salvo)."""
+        arq = O.principal(self.proj.sap) or ""
+        if self.proj.sap.origem.get("tipo") != "sap2000" or not arq.lower().endswith(".sdb"):
+            return False
+        from nucleo import sap_api
+        if sap_api.disponivel():
+            return False
+        self.log(f"O modelo do SAP2000 {Path(arq).name} mudou, mas o SAP2000 não está instalado nesta máquina — "
+                 "o .sdb só é lido por ele. A análise continua com o modelo salvo.")
+        self._aviso_origem_caixa("Modelo do SAP2000 alterado",
+                                 f"O modelo do SAP2000 de onde esta análise saiu mudou:\n{Path(arq).name}\n\n"
+                                 "O SAP2000 não está instalado nesta máquina e o .sdb só é lido por ele.\n"
+                                 "A análise continua com o modelo salvo.")
+        return True
+
+    def caixa_origem(self, mud) -> QMessageBox:
+        """Pergunta ao abrir: o documento de origem mudou — atualizar o modelo? (texto em linhas curtas, com quebra)."""
+        lista = "\n".join(f"• {Path(a).name}: {m}" for a, m in mud)
+        cx = QMessageBox(QMessageBox.Question, "Arquivo de origem alterado",
+                         f"O arquivo de onde este modelo foi gerado mudou depois que ele foi salvo:\n{lista}\n\n"
+                         "Deseja atualizar o modelo com o arquivo novo?", QMessageBox.NoButton, self)
+        cx.setInformativeText(
+            "Sim: as barras são refeitas do arquivo. As que continuam iguais mantêm o perfil, o material, os fatores "
+            "(rótulas, ângulo, modificadores…) e as cargas que você atribuiu; apoios, padrões e combinações também "
+            "são levados.\n\nNão: o modelo salvo continua como está e esta mudança não é perguntada de novo "
+            "(Arquivo › Atualizar do arquivo de origem faz depois, se quiser).")
+        cx.sim = cx.addButton("Atualizar o modelo", QMessageBox.AcceptRole)
+        cx.nao = cx.addButton("Manter o modelo salvo", QMessageBox.RejectRole)
+        cx.setDefaultButton(cx.sim)
+        for lb in cx.findChildren(QLabel):
+            lb.setWordWrap(True)
+        return cx
+
     def verificar_origem(self, responder=None) -> bool:
-        """Chamado ao abrir o modelo. responder(lista) → bool (testes, sem diálogo). True = vai atualizar."""
+        """Chamado ao abrir o modelo. responder(lista) → bool (testes, sem diálogo). True = vai atualizar.
+        Resposta "não" fica guardada (configurações) com o conteúdo do arquivo: só pergunta de novo se ele mudar."""
         if not self.proj or not getattr(self.proj.sap, "origem", None):
             return False
         mud = O.alterados(self.proj.sap)
@@ -62,17 +111,41 @@ class OrigemMixin:
             QMessageBox.information(self, "Documento de origem", "O documento de onde este modelo saiu não foi "
                                     f"encontrado:\n{texto}\n\nA análise continua com o modelo salvo.")
             return False
+        if self._sdb_sem_sap():
+            return False
+        ass = O.assinatura(mud)
+        if str(self.cfg.value(self._chave_recusa(), "")) == ass:
+            self.log("Atualização já recusada para esta versão do arquivo de origem — o modelo salvo continua "
+                     "(Arquivo › Atualizar do arquivo de origem faz, se quiser).")
+            return False
         if responder is not None:
             sim = responder(mud)
         else:
-            sim = QMessageBox.question(
-                self, "Documento de origem alterado",
-                f"O documento de onde esta análise foi gerada mudou depois dela:\n{texto}\n\n"
-                "Atualizar a análise com o documento novo? (as barras são refeitas; apoios, cargas e combinações "
-                "são levados pela posição)") == QMessageBox.Yes
+            cx = self.caixa_origem(mud)
+            cx.exec()
+            sim = cx.clickedButton() is cx.sim
         if sim:
+            self.cfg.remove(self._chave_recusa())
             self.atualizar_da_origem()
+        else:
+            self.cfg.setValue(self._chave_recusa(), ass)
+            self.log("Modelo salvo mantido; esta versão do arquivo de origem não será perguntada de novo.")
         return sim
+
+    def atualizar_origem_manual(self):
+        """Arquivo › Atualizar do arquivo de origem: relê o documento mesmo sem mudança (ou depois de um "não")."""
+        if not self.proj or not getattr(self.proj.sap, "origem", None):
+            self._aviso_origem_caixa("Arquivo de origem", "Este modelo não foi gerado de um arquivo do SOLIDWORKS, "
+                                     "IGES ou SAP2000 — não há arquivo de origem para reler.")
+            return None
+        arq = O.principal(self.proj.sap)
+        if not Path(arq).exists():
+            self._aviso_origem_caixa("Arquivo de origem", f"O arquivo de origem não foi encontrado:\n{arq}")
+            return None
+        if self._sdb_sem_sap():
+            return None
+        self.cfg.remove(self._chave_recusa())
+        return self.atualizar_da_origem()
 
     def atualizar_da_origem(self):
         import os
@@ -81,6 +154,11 @@ class OrigemMixin:
         arq = O.principal(self.proj.sap)
         if o.get("tipo") == "iges":
             return self._origem_lida(None)
+        if o.get("tipo") == "sap2000":
+            from nucleo.conversor_sap import ler_sap
+            self.log(f"Relendo o modelo do SAP2000 {Path(arq).name}…")
+            self._em_segundo_plano(ler_sap, self._origem_lida, arq)
+            return None
         if not sw_com.disponivel():                            # sem SOLIDWORKS: relê o próprio arquivo (16/dez)
             from nucleo.sldprt import sem_sw
             self.log(f"Relendo {Path(arq).name} direto do arquivo (sem SOLIDWORKS; só leitura)…")
@@ -100,7 +178,11 @@ class OrigemMixin:
         o = dict(velho.origem)
         arq = O.principal(velho)
         tol = float(o.get("opcoes", {}).get("tol", 1.0))
-        if o.get("tipo") == "iges":
+        if o.get("tipo") == "sap2000":
+            novo = dados                                   # ModeloSAP relido do .s2k/.$2k/.sdb
+            for a in getattr(novo, "avisos", []):
+                self.log("Aviso da importação: " + a)
+        elif o.get("tipo") == "iges":
             from collections import Counter
             from nucleo.iges import ler_linhas
             from nucleo.modelador import importar_linhas
@@ -114,7 +196,8 @@ class OrigemMixin:
             novo, _ = leitor_sw.modelo_de_sw(self._na_vertical(dados, o.get("opcoes", {}).get("vertical_y")), tol=tol)
             if o.get("opcoes", {}).get("ligar"):
                 ligar_tubos.ligar(novo)
-        avisos = O.atualizar(velho, novo)
+        resumo = {}
+        avisos = O.atualizar(velho, novo, resumo=resumo)
         if hasattr(velho, "arquivo"):
             novo.arquivo = velho.arquivo
         self.proj.sap = novo
@@ -126,6 +209,9 @@ class OrigemMixin:
                  f"{len(novo.restricoes)} apoios, {len(novo.combos)} combinações levadas.")
         for a in avisos:
             self.log("Aviso (atualização): " + a)
+        self.log("Atualização: " + O.texto_resumo(resumo).replace("\n", " "))
+        self._aviso_origem_caixa("Modelo atualizado", f"Modelo atualizado com {Path(arq).name}:\n\n"
+                                 + O.texto_resumo(resumo) + ("\n\nDetalhes no registro (log)." if avisos else ""))
         self.editor.recarregar()
         self._modelo_mudou()
         self.desenhar(resetar_camera=True)
