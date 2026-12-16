@@ -45,7 +45,7 @@ def test_perfil_3d_com_arestas_e_selecao_em_contraste(j, tmp_path):
     j.ck_perfis.setChecked(True)
     j.cb_vista.setCurrentText("Modelo (seções)")
     j.selecionar(f2)
-    assert j.barras_realcadas() == {f1, f2}                     # clique marca o Membro estrutural todo (16/dez)
+    assert j.barras_realcadas() == {f2}                         # clique marca só a barra clicada (fd0723b, 16/dez)
     j.desenhar()
     at = j.vista.renderer.actors
     assert "perfil_sel" in at and "perfil_sel_arestas" in at

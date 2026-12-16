@@ -176,3 +176,21 @@ def test_solidworks_espacial_abre_no_esboco_3d_e_a_barra_acompanha(j, tmp_path):
     _mover_ponta(j, k, alvo)
     assert any(np.allclose(q, alvo) for q in j.proj.sap.juntas.values())
     j.esb.sair(True)
+
+
+def test_andaime_grande_abre_rapido_e_com_ids_unicos():
+    """Regressão (16/dez): adotar num andaime de milhares de tubos levava 8 s — nova_linha chamava garantir() a cada
+    linha (O(n²)) e cada barra era testada contra todas as linhas. Grade 3D de 3 000+ barras tem de sair em < 3 s."""
+    import time
+    n = 14
+    pts = {(x * 1000.0, y * 1000.0, z * 2000.0) for x in range(n) for y in range(n) for z in range(6)}
+    linhas = [(p, (p[0] + d[0], p[1] + d[1], p[2] + d[2])) for p in pts
+              for d in ((1000, 0, 0), (0, 1000, 0), (0, 0, 2000)) if (p[0] + d[0], p[1] + d[1], p[2] + d[2]) in pts]
+    m = _modelo(linhas)
+    assert len(m.barras) > 3000
+    t = time.time()
+    assert adotar(m, 1.0) == [S.ESBOCO_3D]
+    assert time.time() - t < 3.0
+    ids = [ln["id"] for ln in m.esboco["linhas"]]
+    assert len(ids) == len(set(ids)) and len(ids) == len(m.barras)
+    assert m.esboco["prox_id"] > max(ids) and all(ln["perfil"] for ln in m.esboco["linhas"])

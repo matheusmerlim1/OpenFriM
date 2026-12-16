@@ -184,7 +184,8 @@ def barras_da_linha(m, ln, tol: float = 1.0) -> list[int]:
 def linhas_das_barras(m, tol: float = 1.0) -> int:
     """Toda barra do modelo (aberta do SAP2000, criada na aba Barras, importada) passa a ter uma linha de esboço
     com o perfil dela — assim dá para selecionar, trocar o perfil ou apagar pelo esboço. Devolve quantas entraram."""
-    ls = esboco_do_modelo(m)["linhas"]
+    e = esboco_do_modelo(m)
+    ls = e["linhas"]
     nb = len(m.barras)                                 # contas em lote (numpy): modelo grande abre rápido (16/dez)
     A = np.zeros((len(ls) + nb, 3))
     B = np.zeros((len(ls) + nb, 3))
@@ -206,17 +207,33 @@ def linhas_das_barras(m, tol: float = 1.0) -> int:
         a, c = m.juntas[b["i"]], m.juntas[b["j"]]
         if np.linalg.norm(c - a) <= tol:
             continue
-        if nc and np.any(_nos_segmentos(a, A[:nc], B[:nc], tol) & _nos_segmentos(c, A[:nc], B[:nc], tol)):
+        if nc and _cobre(a, c, A[:nc], B[:nc], tol).any():
             continue
-        ks = np.flatnonzero(livre & _nos_segmentos(a, SA, SB, tol) & _nos_segmentos(c, SA, SB, tol)) if len(sem) else []
+        ks = np.flatnonzero(livre & _cobre(a, c, SA, SB, tol)) if len(sem) else []
         if len(ks) and np.linalg.norm(SB[ks[0]] - SA[ks[0]]) - np.linalg.norm(c - a) <= tol:
             sem[ks[0]]["perfil"] = b["secao"]          # a linha sem perfil era exatamente esta barra
             livre[ks[0]] = False
             poe(sem[ks[0]])
             continue
-        poe(nova_linha(esboco_do_modelo(m), a, c, "Modelo", b["secao"]))
+        ln = {"id": e["prox_id"], "a": np.asarray(a, float).copy(), "b": np.asarray(c, float).copy(),
+              "plano": "Modelo", "perfil": b["secao"], "construcao": False, "centro": False}
+        e["prox_id"] += 1                              # id direto: nova_linha chamaria garantir() a cada linha (O(n²))
+        ls.append(ln)
+        poe(ln)
         n += 1
     return n
+
+
+def _cobre(a, c, A, B, tol) -> np.ndarray:
+    """Segmentos A[k]–B[k] que contêm os dois pontos a e c. Antes, filtro pela caixa envolvente (barato), para o
+    teste exato só rodar nos poucos candidatos — andaime de milhares de tubos abre em fração de segundo."""
+    lo = np.minimum(A, B) - tol
+    hi = np.maximum(A, B) + tol
+    k = np.flatnonzero(np.all((a >= lo) & (a <= hi) & (c >= lo) & (c <= hi), axis=1))
+    out = np.zeros(len(A), bool)
+    if len(k):
+        out[k] = _nos_segmentos(a, A[k], B[k], tol) & _nos_segmentos(c, A[k], B[k], tol)
+    return out
 
 
 def _nos_segmentos(p, A, B, tol) -> np.ndarray:
