@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from . import solver_lote as SL
 from .modelo import Barra, Modelo, Resultados
 
 
@@ -27,7 +28,8 @@ def eixos_locais(xi: np.ndarray, xj: np.ndarray, beta: float = 0.0) -> np.ndarra
         ey = np.array([-1.0, 0.0, 0.0])
     else:
         ey = proj / np.linalg.norm(proj)
-    ez = np.cross(ex, ey)
+    ez = np.array([ex[1] * ey[2] - ex[2] * ey[1], ex[2] * ey[0] - ex[0] * ey[2],   # = np.cross, sem o custo
+                   ex[0] * ey[1] - ex[1] * ey[0]])                        # de chamada (~20× mais rápido)
     if beta:
         c, s = np.cos(beta), np.sin(beta)
         ey, ez = c * ey + s * ez, -s * ey + c * ez
@@ -152,32 +154,12 @@ def _areas(mod: Modelo, K: np.ndarray) -> None:
         AR.penalizar(K, nos, eqs)
 
 
-def _montar_esparsa(ndof: int, blocos: list, mod: Modelo, fator: float = 1e5):
-    """K esparsa (CSR) das barras + vínculos por penalidade (mesma regra de _vinculos)."""
-    from scipy.sparse import coo_matrix
-    I = np.concatenate([np.repeat(d, 12) for d, _ in blocos]) if blocos else np.zeros(0, int)
-    J = np.concatenate([np.tile(d, 12) for d, _ in blocos]) if blocos else np.zeros(0, int)
-    V = np.concatenate([kg.ravel() for _, kg in blocos]) if blocos else np.zeros(0)
-    K = coo_matrix((V, (I, J)), shape=(ndof, ndof)).tocsr()
-    if getattr(mod, "vinculos", None):
-        d = np.abs(K.diagonal())
-        pi, pj, pv = [], [], []
-        for a, b, gdl in mod.vinculos:
-            for g, v in enumerate(gdl):
-                if v:
-                    ia, ib = 6 * (a - 1) + g, 6 * (b - 1) + g
-                    kp = fator * max(d[ia], d[ib], 1.0)
-                    pi += [ia, ib, ia, ib]
-                    pj += [ia, ib, ib, ia]
-                    pv += [kp, kp, -kp, -kp]
-        K = K + coo_matrix((pv, (pi, pj)), shape=(ndof, ndof)).tocsr()
-    return K
-
-
 def _sem_rigidez(mod: Modelo, K: np.ndarray, livre: np.ndarray) -> np.ndarray:
     """GDL livres sem rigidez (travados para não ficar singular). A referência é o maior termo da diagonal FORA dos
     GDL com penalidade (diafragma/corpo/vínculo): com ela a referência subia a ~1e17 e a translação das colunas
-    (~1e3) era travada como 'sem rigidez' — a carga lateral sumia nas reações (teste do diafragma, 09/dez)."""
+    (~1e3) era travada como 'sem rigidez' — a carga lateral sumia nas reações (teste do diafragma, 09/dez). Desde
+    16/dez a referência é LOCAL (a das barras que chegam no nó, solver_lote.sem_rigidez): um link rígido no modelo
+    também subia a referência global e travava a translação dos nós internos dos tubos (andaime 30× mais rígido)."""
     diag = np.abs(K.diagonal())                 # matriz cheia ou esparsa
     pen = np.zeros(len(diag), bool)
     for nos, eqs in getattr(mod, "restricoes_lin", None) or []:
@@ -188,76 +170,19 @@ def _sem_rigidez(mod: Modelo, K: np.ndarray, livre: np.ndarray) -> np.ndarray:
         for g, v in enumerate(gdl):
             if v:
                 pen[6 * (a - 1) + g] = pen[6 * (b - 1) + g] = True
-    ref = diag[~pen].max() if (~pen).any() else diag.max()
-    return livre & (diag < 1e-12 * max(ref, 1.0))
+    return SL.sem_rigidez(diag, SL.referencia(mod), livre, pen)
 
 
 GDL_ESPARSO = 600          # acima disto a fatoração esparsa ganha (muito, no navegador: versão web)
 
 
-def _resolver(K: np.ndarray, F: np.ndarray) -> np.ndarray:
-    """K·d = F; sistema grande por LU esparsa (a matriz de pórtico é quase toda zero). Singular → LinAlgError."""
-    if len(K) <= GDL_ESPARSO:
-        return np.linalg.solve(K, F)
-    from scipy.sparse import csc_matrix
-    from scipy.sparse.linalg import splu
-    try:
-        return splu(csc_matrix(K)).solve(F)
-    except RuntimeError as e:
-        raise np.linalg.LinAlgError(str(e)) from None
-
-
-def resolver_1a_ordem(mod: Modelo, tipo: str = "1a-elastica") -> Resultados:
-    n = len(mod.nos)
-    ndof = 6 * n
-    esparsa = ndof > GDL_ESPARSO and not getattr(mod, "cascas", None) and not getattr(mod, "restricoes_lin", None)
-    F = np.array([c for no in mod.nos for c in no.carga], dtype=float)
-    cache, blocos = [], []
-    for b in mod.barras:
-        k, f, T, L = dados_barra(mod, b)
-        dofs = np.r_[6 * (b.ni - 1):6 * b.ni, 6 * (b.nj - 1):6 * b.nj]
-        blocos.append((dofs, T.T @ k @ T))
-        F[dofs] -= T.T @ f
-        cache.append((k, f, T, dofs))
-    if esparsa:                 # andaime com milhares de nós: a matriz cheia não cabe na memória (andaime real: 22 GB)
-        K = _montar_esparsa(ndof, blocos, mod)
-    else:
-        K = np.zeros((ndof, ndof))
-        for dofs, kg in blocos:
-            K[np.ix_(dofs, dofs)] += kg
-        _areas(mod, K)
-        _vinculos(mod, K)
-    restr = np.array([r for no in mod.nos for r in no.restricao])
-    if (not getattr(mod, "cascas", None) and not getattr(mod, "restricoes_lin", None)
-            and all(no.z == 0 for no in mod.nos) and not any(no.carga[g] or no.recalque[g] for no in mod.nos for g in (2, 3, 4))
-            and all(abs(np.sin(2 * b.beta)) < 1e-9 for b in mod.barras)):   # eixo principal fora do plano (cantoneira): 3D
-        restr = restr.copy()          # pórtico plano XY (como o MASTAN2): trava UZ, RX, RY
-        for g in (2, 3, 4):
-            restr[g::6] = True
-    pres = np.array([v for no in mod.nos for v in no.recalque])
-    livre = ~restr
-    # GDL sem rigidez (ex.: rotação de nó só com barras rotuladas) → trava para não ficar singular
-    sem_rig = _sem_rigidez(mod, K, livre)
-    livre &= ~sem_rig
-    d = np.zeros(ndof)
-    d[restr] = pres[restr]
-    if esparsa:
-        from scipy.sparse.linalg import splu
-        Kl = K[livre]
-        try:
-            d[livre] = splu(Kl[:, livre].tocsc()).solve(F[livre] - Kl[:, restr] @ d[restr])
-        except RuntimeError as e:
-            raise np.linalg.LinAlgError(str(e)) from None
-    else:
-        Kff = K[np.ix_(livre, livre)]
-        d[livre] = _resolver(Kff, F[livre] - K[np.ix_(livre, restr)] @ d[restr])
-    R = K @ d - F
-    R[livre] = 0.0
-    R[sem_rig] = 0.0
-    esf = np.zeros((len(mod.barras), 12))
-    for e, (k, f, T, dofs) in enumerate(cache):
-        esf[e] = k @ (T @ d[dofs]) + f
-    return Resultados(tipo=tipo, fator_carga=1.0, desloc=d.reshape(n, 6), reacoes=R.reshape(n, 6), esforcos=esf)
+def resolver_1a_ordem(mod: Modelo, tipo: str = "1a-elastica", lote: bool = True) -> Resultados:
+    """1ª ordem elástica. lote=False: montagem densa barra a barra (referência dos testes)."""
+    if lote and SL.pode(mod):
+        from .solver_rapido import resolver_1a
+        return resolver_1a(mod, tipo)
+    from .solver_montagem import resolver_1a
+    return resolver_1a(mod, tipo)
 
 
 # ---------------------------------------------------------------- 2ª ordem elástica e flambagem elástica
@@ -303,87 +228,50 @@ def _kg_barra(mod: Modelo, b: Barra, N: float, torcao: bool = True) -> np.ndarra
     return _kg_condensada(_k_local(m.E, m.G, s.A, s.Izz, s.Iyy, s.J, L, s.Ayy, s.Azz), kg, _liberados(b))
 
 
-def _montar(mod: Modelo, forcas_normais: np.ndarray | None):
-    n = len(mod.nos)
-    K = np.zeros((6 * n, 6 * n))
-    KG = np.zeros((6 * n, 6 * n))
-    F = np.array([c for no in mod.nos for c in no.carga], dtype=float)
-    cache = []
-    for e, b in enumerate(mod.barras):
-        k, f, T, L = dados_barra(mod, b)
-        dofs = np.r_[6 * (b.ni - 1):6 * b.ni, 6 * (b.nj - 1):6 * b.nj]
-        K[np.ix_(dofs, dofs)] += T.T @ k @ T
-        F[dofs] -= T.T @ f
-        kg = np.zeros((12, 12))
-        if forcas_normais is not None:
-            kg = _kg_barra(mod, b, forcas_normais[e])
-            KG[np.ix_(dofs, dofs)] += T.T @ kg @ T
-        cache.append((k, kg, f, T, dofs))
-    _areas(mod, K)
-    _vinculos(mod, K)
-    return K, KG, F, cache
+def resolver_2a_ordem(mod: Modelo, tol: float = 1e-6, max_iter: int = 50, lote: bool = True) -> Resultados:
+    """2ª ordem elástica por iteração de P-Δ/P-δ (K + KG(N)) até convergir as forças normais (com recalques);
+    rigidez geométrica esparsa no lote. lote=False: montagem densa (referência dos testes)."""
+    if lote and SL.pode(mod):
+        from .solver_rapido import resolver_2a
+        return resolver_2a(mod, tol, max_iter)
+    from .solver_montagem import resolver_2a
+    return resolver_2a(mod, tol, max_iter)
 
 
-def _gdl_livres(mod: Modelo, K: np.ndarray):
-    restr = np.array([r for no in mod.nos for r in no.restricao])
-    if (not getattr(mod, "cascas", None) and not getattr(mod, "restricoes_lin", None)
-            and all(no.z == 0 for no in mod.nos) and not any(no.carga[g] or no.recalque[g] for no in mod.nos for g in (2, 3, 4))
-            and all(abs(np.sin(2 * b.beta)) < 1e-9 for b in mod.barras)):   # eixo principal fora do plano (cantoneira): 3D
-        restr = restr.copy()
-        for g in (2, 3, 4):
-            restr[g::6] = True
-    livre = ~restr
-    livre &= ~_sem_rigidez(mod, K, livre)
-    return livre
-
-
-def resolver_2a_ordem(mod: Modelo, tol: float = 1e-6, max_iter: int = 50) -> Resultados:
-    """2ª ordem elástica por iteração de P-Δ/P-δ (K + KG(N)) até convergir as forças normais (com recalques)."""
-    r1 = resolver_1a_ordem(mod)
-    pres = np.array([v for no in mod.nos for v in no.recalque], float)
-    N = -r1.esforcos[:, 0]                       # tração positiva
-    for it in range(max_iter):
-        K, KG, F, cache = _montar(mod, N)
-        Kt = K + KG
-        livre = _gdl_livres(mod, K)
-        d = np.zeros(len(F))
-        d[~livre] = pres[~livre]                 # recalques de apoio (zero nos demais GDL presos)
-        d[livre] = _resolver(Kt[np.ix_(livre, livre)], F[livre] - Kt[np.ix_(livre, ~livre)] @ d[~livre])
-        esf = np.array([(k + kg) @ (T @ d[dofs]) + f for k, kg, f, T, dofs in cache])
-        N_novo = -esf[:, 0]
-        if np.abs(N_novo - N).max() <= tol * max(np.abs(N_novo).max(), 1.0):
-            N = N_novo
-            break
-        N = N_novo
-    R = Kt @ d - F
-    R[livre] = 0.0
-    n = len(mod.nos)
-    return Resultados(tipo="2a-elastica", fator_carga=1.0, desloc=d.reshape(n, 6), reacoes=R.reshape(n, 6), esforcos=esf)
-
-
-def flambagem_elastica(mod: Modelo, n_modos: int = 5) -> tuple[np.ndarray, np.ndarray]:
+def flambagem_elastica(mod: Modelo, n_modos: int = 5, lote: bool = True) -> tuple[np.ndarray, np.ndarray]:
     """Fatores de carga crítica elástica (autovalores de K φ = −λ KG(N₁) φ, N₁ da 1ª ordem) e modos (n_gdl, n_modos).
 
     Usa todos os GDL, também na estrutura plana: o atalho de _gdl_livres trava o que sai do plano e escondia a
     flambagem no eixo fraco (pilar em balanço: λ = 133 em vez de 43,6; corrigido em 13/dez). Só flambagem por flexão,
-    como a do OpenSees; a torção da barra fica para a verificação da norma."""
+    como a do OpenSees; a torção da barra fica para a verificação da norma. lote=False: montagem densa (testes)."""
     import scipy.linalg as sla
-    r1 = resolver_1a_ordem(mod)
+    r1 = resolver_1a_ordem(mod, lote=lote)
     N = -r1.esforcos[:, 0]
-    K, _, F, cache = _montar(mod, None)
-    KG = np.zeros_like(K)
-    for e, b in enumerate(mod.barras):
-        _, _, _, T, dofs = cache[e]              # sem a torção: sem a rigidez ao empenamento (Cw) ela daria λ baixo
-        KG[np.ix_(dofs, dofs)] += T.T @ _kg_barra(mod, b, N[e], torcao=False) @ T
-    livre = ~np.array([r for no in mod.nos for r in no.restricao])
-    livre &= ~_sem_rigidez(mod, K, livre)
-    Kf, Gf = K[np.ix_(livre, livre)], KG[np.ix_(livre, livre)]
-    n = len(Kf)
+    if lote and SL.pode(mod):                             # esparsas (a KG densa pedia 46 GiB num andaime real)
+        from .solver_rapido import matrizes_flambagem
+        K, KG, livre = matrizes_flambagem(mod, N)
+        F = np.zeros(K.shape[0])
+    else:
+        from .solver_montagem import _montar
+        K, _, F, cache = _montar(mod, None)
+        KG = np.zeros_like(K)
+        for e, b in enumerate(mod.barras):
+            _, _, _, T, dofs = cache[e]          # sem a torção: sem a rigidez ao empenamento (Cw) ela daria λ baixo
+            KG[np.ix_(dofs, dofs)] += T.T @ _kg_barra(mod, b, N[e], torcao=False) @ T
+        livre = ~np.array([r for no in mod.nos for r in no.restricao])
+        livre &= ~_sem_rigidez(mod, K, livre)
+    if hasattr(K, "tocsr"):
+        Kf, Gf = K[livre][:, livre], KG[livre][:, livre]
+    else:
+        Kf, Gf = K[np.ix_(livre, livre)], KG[np.ix_(livre, livre)]
+    n = Kf.shape[0]
     if not n:
         return np.zeros(0), np.zeros((len(F), 0))
     # −KG φ = μ K φ, λ = 1/μ; só os λ > 0
     G, M = -(Gf + Gf.T) / 2, (Kf + Kf.T) / 2
     if n <= GDL_ESPARSO:
+        if hasattr(G, "toarray"):
+            G, M = G.toarray(), M.toarray()
         mu, vec = sla.eigh(G, M, subset_by_index=[max(0, n - n_modos), n - 1])
     else:
         from scipy.sparse import csc_matrix

@@ -147,12 +147,12 @@ class AnaliseMixin:
     def _rodar_varias(self, combos, analise, motor):
         """Uma rodada por combinação (thread de fundo); a que falhar não para as outras."""
         out = []
-        for c in combos:
-            try:
-                out.append(self.proj.rodar(c, analise, motor))
-            except Exception as e:  # noqa: BLE001 — registra e segue
+        for c, r in zip(combos, self.proj.rodar_varias(combos, analise, motor)):   # em paralelo quando cabe
+            if isinstance(r, Exception):        # registra e segue
                 R.anotar("análise", f"combinação {c}")
-                out.append((c, f"{type(e).__name__}: {e}"))
+                out.append((c, f"{type(r).__name__}: {r}"))
+            else:
+                out.append(r)
         return out
 
     def _rodaram(self, rods):

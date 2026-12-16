@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 from nucleo import areas as AR
 from nucleo.modelo import Barra, Ligacao, Material, Modelo, No, Secao
-from nucleo.sap.constantes import GRAVIDADE, MODS, SAP_PARA_MASTAN, _GDL_NULO_MASTAN
+from nucleo.sap.constantes import GRAVIDADE, MODS, SAP_PARA_MASTAN, _GDL_NULO_MASTAN, cruz
 from nucleo.sap.modelo_sap import LINK_FATOR, LINK_NULO, ModeloSAP, expandir, padrao
 from nucleo.sap.areas_sap import _areas_na_malha, _cargas_area_analise, _tipo_area
 from nucleo.sap.geometria import _ligacao, _media_trapezios, _offset_cardinal, angulo_principal, deslocamentos_no, nos_no_meio
@@ -170,7 +170,7 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
         L = float(np.linalg.norm(xj - xi))
         e1 = (xj - xi) / L
         e2 = m.local2(f)
-        card = _offset_cardinal(b["cardinal"], s, e2, np.cross(e1, e2))
+        card = _offset_cardinal(b["cardinal"], s, e2, cruz(e1, e2))
         oi, oj = deslocamentos_no(m, f)
         di, dj = card + oi, card + oj
         tem_desloc = np.linalg.norm(di) > 0 or np.linalg.norm(dj) > 0
@@ -229,17 +229,17 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
         theta = angulo_principal(s)
         beta += theta                              # y' do elemento = eixo principal (2 girado de θ em torno de 1)
         ids = []
+        R = eixos_locais(np.zeros(3), xm, beta)      # o mesmo em todos os trechos (fora do laço: andaime grande)
+        sec_b, mat_b = secao_de(b["secao"], b.get("mod")), mat_id[s["Material"]]
         for k in range(len(cortes) - 1):
             a, c = cortes[k], cortes[k + 1]
             q = np.zeros(3)
             for dvec, tr in cargas_barra.get(f, []):
                 q += dvec * _media_trapezios(tr, a, c)
-            R = eixos_locais(np.zeros(3), xm, beta)
             wloc = R @ (SAP_PARA_MASTAN @ q)
             lig_i = _ligacao(b["rel_i"]) if k == 0 else Ligacao()
             lig_j = _ligacao(b["rel_j"]) if k == len(cortes) - 2 else Ligacao()
-            mod.barras.append(Barra(len(mod.barras) + 1, nos_b[k], nos_b[k + 1], secao_de(b["secao"], b.get("mod")),
-                                    mat_id[s["Material"]], beta=beta, lig_i=lig_i, lig_j=lig_j,
+            mod.barras.append(Barra(len(mod.barras) + 1, nos_b[k], nos_b[k + 1], sec_b, mat_b, beta=beta, lig_i=lig_i, lig_j=lig_j,
                                     carga_unif=tuple(float(v) for v in wloc),
                                     temperatura=(deformacoes.get(f, 0.0), 0.0, 0.0, 1.0) if deformacoes.get(f) else
                                     (0.0, 0.0, 0.0, 0.0)))

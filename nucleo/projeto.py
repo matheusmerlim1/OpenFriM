@@ -21,7 +21,8 @@ from .modelo import Modelo, Resultados
 from .normas import NORMAS, metodo_do_modelo, norma_do_modelo, opcoes_do_modelo
 from .normas.aisc360_16 import Secao
 from .saida_sap import mastan_para_sap6, tabela_deslocamentos, tabela_esforcos, tabela_reacoes
-from .solver import flambagem_elastica, resolver_1a_ordem, resolver_2a_ordem
+from .projeto_rodadas import flambagem_interna as _flambagem_interna, rodar_varias
+from .solver import resolver_1a_ordem, resolver_2a_ordem
 
 ANALISES = {"1a": "1ª ordem elástica", "2a": "2ª ordem elástica", "flamb": "Flambagem elástica",
             "inel2": "2ª ordem inelástica (fibras)"}
@@ -109,8 +110,10 @@ class Projeto:
 
     def atualizar(self):
         """Depois de editar o modelo: descarta malhas e resultados (ficaram velhos)."""
+        from .solver_lote import limpar
         self._malhas.clear()
         self.rodadas.clear()
+        limpar()
 
     # ---- modelo ------------------------------------------------------------------------------------------------
     @property
@@ -208,6 +211,10 @@ class Projeto:
         rod.atrito = estados if aps else {}
         self.rodadas[(combo, analise)] = rod
         return rod
+
+    def rodar_varias(self, combos: list[str], analise: str, motor: str = "opensees", progresso=None) -> list:
+        """Várias combinações (em paralelo quando cabe, nucleo/projeto_rodadas): [Rodada ou exceção], na ordem."""
+        return rodar_varias(self, combos, analise, motor, progresso)
 
     def _executar(self, mod: Modelo, combo: str, analise: str, motor: str) -> tuple[list, str, list]:
         """Roda o motor na malha: (passos, log, avisos)."""
@@ -339,6 +346,11 @@ class Projeto:
         opc = opcoes_do_modelo(self.sap) if opcoes is None else opcoes
         func = NORMAS[norma]["func"]
         por_barra: dict[int, dict] = {f: {} for f in self.sap.barras}
+        faltam = [c for c in combos if (c, analise) not in self.rodadas] if rodar_faltantes else []
+        if len(faltam) > 1:                     # todas de uma vez (paralelo / fatoração reaproveitada)
+            erro = next((r for r in self.rodar_varias(faltam, analise, motor) if isinstance(r, Exception)), None)
+            if erro is not None:
+                raise erro
         for k, c in enumerate(combos):
             rod = self.rodadas.get((c, analise))
             if rod is None:
@@ -367,20 +379,6 @@ class Projeto:
 
     def limpar_trabalho(self):
         shutil.rmtree(self.pasta_trabalho / "trabalho", ignore_errors=True)
-
-
-def _flambagem_interna(mod: Modelo) -> Resultados:
-    """Flambagem do solver interno no mesmo formato da do OpenSees: fator_carga = λ1, .modos = [(λ, φ(n_nos, 6))]."""
-    lam, vec = flambagem_elastica(mod)
-    if not len(lam):
-        raise RuntimeError("nenhum modo de flambagem: nenhuma barra comprimida nesta combinação")
-    modos = []
-    for k, v in enumerate(lam):
-        d = vec[:, k].reshape(len(mod.nos), 6)
-        modos.append((float(v), d / (np.abs(d[:, :3]).max() or 1.0)))
-    res = resolver_1a_ordem(mod)
-    res.tipo, res.fator_carga, res.modos = "flambagem-elastica", modos[0][0], modos
-    return res
 
 
 def _props_tensao(s: dict) -> tuple:

@@ -4,7 +4,7 @@ import math
 import re
 from dataclasses import dataclass, field
 import numpy as np
-from nucleo.sap.constantes import ACEL, COMPRIMENTO, DIRECOES, FORCA, G_SAP
+from nucleo.sap.constantes import ACEL, COMPRIMENTO, DIRECOES, FORCA, G_SAP, cruz
 
 
 def _geometria(txt: str):
@@ -106,7 +106,7 @@ class ModeloSAP:
             z = np.array([0, 0, 1.0])
             e2 = z - (z @ x1) * x1
             e2 /= np.linalg.norm(e2)
-        e3 = np.cross(x1, e2)
+        e3 = cruz(x1, e2)
         a = math.radians(b.get("ang", 0.0) or 0.0)
         if a:
             e2, e3 = math.cos(a) * e2 + math.sin(a) * e3, -math.sin(a) * e2 + math.cos(a) * e3
@@ -141,7 +141,7 @@ class ModeloSAP:
                 z = np.array([0, 0, 1.0])
                 e2 = z - (z @ x1) * x1
                 e2 /= np.linalg.norm(e2)
-        e3 = np.cross(x1, e2)
+        e3 = cruz(x1, e2)
         a = math.radians(lk.get("ang", 0.0) or 0.0)
         if a:
             e2, e3 = math.cos(a) * e2 + math.sin(a) * e3, -math.sin(a) * e2 + math.cos(a) * e3

@@ -1,0 +1,129 @@
+"""1ª ordem, 2ª ordem e matrizes da flambagem do solver interno sobre a Estrutura em lote (nucleo/solver_lote): a
+mesma conta do solver.py (que chama estas funções quando o modelo não tem casca nem diafragma), com a fatoração
+guardada por estrutura e apoios — combinações seguintes só resolvem com a fatoração pronta — e a rigidez geométrica
+esparsa. Até GDL_ESPARSO graus de liberdade a solução é densa (LU do LAPACK, a mesma do numpy.linalg.solve);
+acima, LU esparsa (SuperLU), como antes."""
+from __future__ import annotations
+
+import numpy as np
+
+from . import solver_lote as SL
+from .modelo import Modelo, Resultados
+
+
+def _restricoes(mod: Modelo, plano: bool) -> np.ndarray:
+    restr = np.array([r for no in mod.nos for r in no.restricao], bool).reshape(-1)
+    if plano:
+        restr = restr.copy()
+        for g in (2, 3, 4):
+            restr[g::6] = True
+    return restr
+
+
+def _penalizados(mod: Modelo, ndof: int) -> np.ndarray:
+    pen = np.zeros(ndof, bool)
+    for a, b, gdl in getattr(mod, "vinculos", None) or []:
+        for g, v in enumerate(gdl):
+            if v:
+                pen[6 * (a - 1) + g] = pen[6 * (b - 1) + g] = True
+    return pen
+
+
+def livres(mod: Modelo, est: SL.Estrutura, restr: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """(livre, sem_rig): GDL livres sem os sem rigidez (travados para não ficar singular)."""
+    livre = ~restr
+    sem = SL.sem_rigidez(np.abs(est.K.diagonal()), est.ref, livre, _penalizados(mod, est.ndof))
+    return livre & ~sem, sem
+
+
+def fatorar(K, livre: np.ndarray, esparsa: bool):
+    """Função b → K[livre, livre]⁻¹·b. Singular → numpy.linalg.LinAlgError (como o numpy.linalg.solve/SuperLU)."""
+    if not livre.any():
+        return lambda b: np.zeros_like(b)
+    if not esparsa:
+        from scipy.linalg.lapack import dgetrf, dgetrs
+        Kd = K.toarray() if hasattr(K, "toarray") else K
+        lu, piv, info = dgetrf(Kd[np.ix_(livre, livre)])
+        if info > 0:
+            raise np.linalg.LinAlgError("Singular matrix")
+
+        def resolve(b):
+            x, _ = dgetrs(lu, piv, b)
+            return x
+        return resolve
+    from scipy.sparse.linalg import splu
+    Kl = K[livre]
+    try:
+        lu = splu(Kl[:, livre].tocsc())
+    except RuntimeError as e:
+        raise np.linalg.LinAlgError(str(e)) from None
+    return lu.solve
+
+
+def _fatoracao(mod: Modelo, est: SL.Estrutura, restr: np.ndarray):
+    """(livre, sem_rig, resolve) guardados na estrutura por conjunto de apoios (estados de 2 apoios no máximo)."""
+    ch = restr.tobytes()
+    with est.trava:
+        if est.lu is None:
+            est.lu = {}
+        if ch not in est.lu:
+            livre, sem = livres(mod, est, restr)
+            est.lu[ch] = (livre, sem, fatorar(est.K, livre, est.ndof > SL.GDL_ESPARSO))
+            while len(est.lu) > 2:
+                est.lu.pop(next(iter(est.lu)))
+        return est.lu[ch]
+
+
+def resolver_1a(mod: Modelo, tipo: str = "1a-elastica") -> Resultados:
+    est = SL.estrutura(mod)
+    restr = _restricoes(mod, SL.plano(mod))
+    livre, sem, resolve = _fatoracao(mod, est, restr)
+    F, f = est.cargas(mod)
+    pres = np.array([v for no in mod.nos for v in no.recalque], float).reshape(-1)
+    d = np.zeros(est.ndof)
+    d[restr] = pres[restr]
+    rhs = F[livre] - est.K[livre][:, restr] @ d[restr]
+    with est.trava:                              # SuperLU.solve não é garantidamente reentrante
+        d[livre] = resolve(rhs)
+    R = est.K @ d - F
+    R[livre] = 0.0
+    R[sem] = 0.0
+    n = est.n
+    return Resultados(tipo=tipo, fator_carga=1.0, desloc=d.reshape(n, 6), reacoes=R.reshape(n, 6),
+                      esforcos=est.esforcos(d, f))
+
+
+def resolver_2a(mod: Modelo, tol: float = 1e-6, max_iter: int = 50) -> Resultados:
+    """P-Δ/P-δ iterado (K + KG(N)) até as forças normais convergirem — solver.resolver_2a_ordem com KG esparsa."""
+    r1 = resolver_1a(mod)
+    est = SL.estrutura(mod)
+    restr = _restricoes(mod, SL.plano(mod))
+    livre, _, _ = _fatoracao(mod, est, restr)
+    F, f = est.cargas(mod)
+    pres = np.array([v for no in mod.nos for v in no.recalque], float).reshape(-1)
+    N = -r1.esforcos[:, 0]
+    esparsa = est.ndof > SL.GDL_ESPARSO
+    for _ in range(max_iter):
+        kg = est.kg(N)
+        Kt = est.K + est._esparsa(SL.girar(est.R, kg))
+        d = np.zeros(est.ndof)
+        d[~livre] = pres[~livre]
+        d[livre] = fatorar(Kt, livre, esparsa)(F[livre] - Kt[livre][:, ~livre] @ d[~livre])
+        esf = est.esforcos(d, f, kg)
+        N_novo = -esf[:, 0]
+        if np.abs(N_novo - N).max(initial=0.0) <= tol * max(np.abs(N_novo).max(initial=0.0), 1.0):
+            N = N_novo
+            break
+        N = N_novo
+    R = Kt @ d - F
+    R[livre] = 0.0
+    n = est.n
+    return Resultados(tipo="2a-elastica", fator_carga=1.0, desloc=d.reshape(n, 6), reacoes=R.reshape(n, 6), esforcos=esf)
+
+
+def matrizes_flambagem(mod: Modelo, N: np.ndarray):
+    """(K, KG, livre) esparsas para a flambagem: todos os GDL (sem o atalho do plano), KG sem torção."""
+    est = SL.estrutura(mod)
+    KG = est._esparsa(SL.girar(est.R, est.kg(N, torcao=False)))
+    livre, _ = livres(mod, est, _restricoes(mod, False))
+    return est.K, KG, livre

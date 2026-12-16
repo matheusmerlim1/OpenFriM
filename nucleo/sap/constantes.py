@@ -18,3 +18,8 @@ FORMAS_VERIFICADAS = ("I/Wide Flange", "Channel", "Pipe")
 # GDL do link de comprimento nulo (eixos locais padrão do SAP2000: 1 = +Z, 2 = +X, 3 = +Y) → GDL MASTAN2
 # (X, Y = Z do SAP, Z = −Y do SAP; RX, RY = RZ do SAP, RZ = −RY do SAP)
 _GDL_NULO_MASTAN = (1, 0, 2, 4, 3, 5)
+
+
+def cruz(a, b) -> np.ndarray:
+    """Produto vetorial de dois vetores 3D — a mesma conta do np.cross, sem o custo de chamada (laços por barra)."""
+    return np.array([a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]])

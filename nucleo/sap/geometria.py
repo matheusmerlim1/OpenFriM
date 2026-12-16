@@ -7,6 +7,9 @@ from nucleo.sap.modelo_sap import ModeloSAP
 from nucleo.sap.constantes import SINAL_ABAS_U
 
 
+_MEIO: dict = {}                 # último resultado de nos_no_meio (montar_mastan roda uma vez por combinação)
+
+
 def nos_no_meio(m: ModeloSAP, tol: float = 1.0) -> dict[int, list[tuple[float, int]]]:
     """Nós que caem no meio de cada barra (a menos de tol mm do eixo) → [(distância ao nó I, nó)]. O SAP2000 divide a
     barra internamente nesses nós (Frame Auto Mesh "AtJoints", padrão nos modelos da equipe) e ela fica ligada a eles."""
@@ -14,6 +17,11 @@ def nos_no_meio(m: ModeloSAP, tol: float = 1.0) -> dict[int, list[tuple[float, i
         return {}
     ids = np.array(list(m.juntas))
     P = np.array([m.juntas[j] for j in ids])
+    chave = (id(m), tol, P.tobytes(), ids.tobytes(),
+             tuple((f, b["i"], b["j"], b.get("malha_nos", True)) for f, b in m.barras.items()))
+    ultimo = _MEIO.get("ultimo")             # (chave, resultado) numa leitura só (análises em threads)
+    if ultimo is not None and ultimo[0] == chave:   # o mesmo modelo em outra combinação: a busca é nós × barras
+        return dict(ultimo[1])
     out = {}
     for f, b in m.barras.items():
         if not b.get("malha_nos", True):
@@ -28,7 +36,8 @@ def nos_no_meio(m: ModeloSAP, tol: float = 1.0) -> dict[int, list[tuple[float, i
         sel = (dist <= tol) & (sv > tol) & (sv < L - tol)
         if sel.any():
             out[f] = sorted((float(x), int(j)) for x, j in zip(sv[sel], ids[sel]) if j not in (b["i"], b["j"]))
-    return out
+    _MEIO["ultimo"] = (chave, out)
+    return dict(out)
 
 
 def _ligacao(rel: tuple) -> Ligacao:

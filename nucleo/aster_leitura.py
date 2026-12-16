@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 
 from .modelo import Modelo, Resultados
-from .solver import _montar
+from . import solver_lote as SL
 
 TIPO = {"1a": "1a-elastica", "2a": "2a-elastica", "flamb": "flambagem-elastica"}
 DDL = ("DX", "DY", "DZ", "DRX", "DRY", "DRZ")
@@ -121,11 +121,12 @@ def _modos(mod: Modelo, txt: dict) -> list[tuple[float, np.ndarray]]:
 def _parcela_kg(mod: Modelo, d: np.ndarray, R: np.ndarray, esf: np.ndarray):
     """2ª ordem P-Δ: o Code_Aster resolve (KE + KG(N)) d = F, mas os esforços que ele calcula do d são só KE·d + carga;
     soma KG(N)·d nas pontas e nas reações, como o solver interno (esforço = (k + kg)·d + f; rótula = kg condensada)."""
-    _, _, _, cache = _montar(mod, -esf[:, 0])
+    if not mod.barras:
+        return
+    est = SL.estrutura(mod)                      # lote: a montagem densa pedia K e KG cheias (dezenas de GiB)
     dd = d.reshape(-1)
-    preso = np.array([r for no in mod.nos for r in no.restricao], bool)
+    preso = np.array([r for no in mod.nos for r in no.restricao], bool).reshape(-1)
+    g = np.einsum("mij,mj->mi", est.kg(-esf[:, 0]), SL.para_local(est.R, dd[est.dofs]))
+    esf += g
     Rf = R.reshape(-1)
-    for e, (_, kg, _, T, dofs) in enumerate(cache):
-        g = kg @ (T @ dd[dofs])
-        esf[e] += g
-        Rf[dofs] += (T.T @ g) * preso[dofs]
+    Rf += np.bincount(est.dofs.ravel(), SL.para_global(est.R, g).ravel(), minlength=len(Rf)) * preso
