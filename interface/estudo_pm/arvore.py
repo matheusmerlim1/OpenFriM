@@ -14,6 +14,7 @@ class ArvoreEstudo(QTreeWidget):
     acao = Signal(str, object)         # ("fixacao" | "nodal" | "dist" | "novo_padrao" | "peso_proprio", chave)
     marcou = Signal()                  # padrões visíveis mudaram
     passou = Signal(object)            # chave do item sob o mouse (None ao sair) — realça o plano na vista
+    renomear = Signal(object, str)     # (chave, nome novo): clique lento / F2 / menu Renomear (arvore_renomear)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -32,6 +33,8 @@ class ArvoreEstudo(QTreeWidget):
         self.ocultos: set[str] = set()
         self._carregando = False
         self.m = None
+        from interface.estudo_pm.arvore_renomear import Renomeador
+        self.renomeador = Renomeador(self)
 
     def _entrou(self, it, _c=0):
         if not it.toolTip(0):                                  # dica = o nome inteiro
@@ -39,7 +42,9 @@ class ArvoreEstudo(QTreeWidget):
         self.passou.emit(it.data(0, Qt.UserRole))
 
     def keyPressEvent(self, ev):
-        """Del no item marcado: exclui (plano criado, carga, fixação, link, padrão, combinação), como no SW."""
+        """Del no item marcado: exclui (plano criado, carga, fixação, link, padrão, combinação), como no SW. F2: nome."""
+        if self.renomeador.tecla(ev):                          # F2: renomear (arvore_renomear)
+            return
         it = self.currentItem()
         ch = it.data(0, Qt.UserRole) if it else None
         varios = self.membros_marcados()
@@ -309,7 +314,8 @@ class ArvoreEstudo(QTreeWidget):
         if ch[0] == "chapa":
             mn.addAction("Editar chapa…", lambda: self.editar.emit(ch))
             mn.addAction("Excluir chapa (Del)", lambda: self.excluir.emit(ch))
-        from interface.estudo_pm import arvore_features as AF
+        from interface.estudo_pm import arvore_features as AF, arvore_renomear as AR
+        AR.menu(self, mn, ch)
         if AF.menu(self, mn, ch):
             return mn
         if ch[0] in ("trelica", "acessorio"):
