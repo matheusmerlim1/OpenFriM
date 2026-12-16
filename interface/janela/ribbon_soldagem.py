@@ -7,7 +7,8 @@ SOLDAGEM = (
     ("aparar", "aparar_membro", "Aparar", "Aparar/Estender: leva a ponta do membro até outro (encurta ou alonga) e "
      "liga os dois"),
     ("tampa", "tampa", "Tampa", "Tampa de extremidade: chapa que fecha a ponta do perfil (End cap)"),
-    ("reforco", "reforco", "Reforço", "Chapa triangular no canto entre duas barras (Gusset) — casca na análise"),
+    ("reforco", "reforco", "Reforço", "Gusset: chapa no canto entre duas barras (clique no nó ou nas duas barras) — "
+     "triangular, poligonal ou curva, na mesa de cima, de baixo ou na alma, com prévia; casca na análise"),
     ("solda", "solda", "Solda", "Cordão de solda: filete em volta da ponta da barra no encontro (Weld bead)"),
     ("corte", "corte", "Corte", "Corte extrudado: contornos de outro esboço atravessam a chapa (recorte, rasgo)"),
     ("furo", "furo", "Furo", "Furo de passagem para parafuso na chapa (ISO 273), um por clique"),

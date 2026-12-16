@@ -28,6 +28,7 @@ from interface.esboco.esbocos_ui import EsbocosMixin
 from interface.esboco.face_ui import FaceChapaMixin
 from interface.esboco.acoes_canto import AcoesCantoMixin
 from interface.esboco.acoes_soldagem import AcoesSoldagemMixin
+from interface.esboco.acoes_reforco import AcoesReforcoMixin
 from interface.esboco.desenho_soldagem import DesenhoSoldagemMixin
 from interface.esboco.previa_solda import PreviaSoldaMixin
 from interface.esboco.referencia_arvore import ReferenciaArvoreMixin
@@ -43,8 +44,8 @@ from interface.esboco.tesoura import TesouraMixin
 
 class ControleEsboco(PlanoMixin, PlanoPMMixin, TelaMixin, CliquesMixin, RelacoesMixin, AcoesMembroMixin, DesenhoEsbocoMixin,
                      PreviaMixin, BarraContextoMixin, EsbocosMixin, AcoesChapaMixin, FaceChapaMixin, AcoesCantoMixin,
-                     AcoesSoldagemMixin, DesenhoSoldagemMixin, PreviaSoldaMixin, ReferenciaArvoreMixin, AcoesFuroMixin, Previa3DMixin,
-                     AcoesTrelicaMixin, AcoesTubosMixin, TesouraMixin, QObject):
+                     AcoesSoldagemMixin, AcoesReforcoMixin, DesenhoSoldagemMixin, PreviaSoldaMixin, ReferenciaArvoreMixin,
+                     AcoesFuroMixin, Previa3DMixin, AcoesTrelicaMixin, AcoesTubosMixin, TesouraMixin, QObject):
     """Estado do esboço/membro estrutural ligado à janela principal (j)."""
 
     def __init__(self, j):

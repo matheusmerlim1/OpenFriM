@@ -253,6 +253,9 @@ class CargasMixin:
         if ch[0] == "chapa":
             self.esb.abrir_chapa(editar=ch[1])
             return
+        if ch[0] == "acessorio":                           # Reforço/Tampa/Solda: PropertyManager com a prévia
+            self.esb.editar_acessorio(ch[1])
+            return
         if ch[0] == "trelica":                             # Treliça/Torre/Andaime/Contraventamento: PropertyManager
             from nucleo import trelica3d as T3
             from nucleo.esboco import esboco_do_modelo
@@ -291,6 +294,11 @@ class CargasMixin:
             self.destaque = self.barra_sel = None
             self.arvore.carregar(self.proj.sap)
             self.editor.recarregar()
+            self._modelo_mudou()
+            return
+        if ch[0] == "acessorio":
+            self.esb.excluir_acessorio(ch[1])
+            self.arvore.carregar(self.proj.sap)
             self._modelo_mudou()
             return
         if ch[0] in ("chapa", "trelica"):

@@ -18,10 +18,7 @@ CONF = {
               [("espessura", "Espessura", "num", 6.0, _ESP),
                ("direcao", "Direção", "opcao", "fora", {"fora": "Para fora", "dentro": "Para dentro"}),
                ("recuo", "Recuo", "num", 0.0, (0.0, 500.0, " mm", 1))]),
-    "reforco": ("Reforço", "Clique no nó do canto entre duas barras. Catetos medidos a partir da face do outro perfil.",
-                [("d1", "Cateto na 1ª barra", "num", 150.0, (1.0, 5000.0, " mm", 1)),
-                 ("d2", "Cateto na 2ª barra", "num", 150.0, (1.0, 5000.0, " mm", 1)),
-                 ("espessura", "Espessura", "num", 8.0, _ESP)]),
+    "reforco": ("Reforço", "Clique no nó do canto ou nas duas barras.", []),      # campos: acoes_reforco
     "solda": ("Cordão de solda", "Clique no nó onde as barras se encontram: o cordão contorna a ponta da 2ª barra.",
               [("perna", "Perna do filete", "num", 6.0, (1.0, 100.0, " mm", 1))]),
     "corte": ("Corte extrudado", "Clique na chapa e escolha o esboço com os contornos do corte (paralelo à chapa; o "
@@ -56,7 +53,12 @@ class AcoesSoldagemMixin:
             self.fechar_chapa()
         self.ferr_solda, self._fs, self._fs_pts = modo, {}, []
         titulo, ajuda, campos = CONF[modo]
-        self._carregar_trelica(modo) if modo in MODOS_TRELICA else self.pfs.carregar(titulo, ajuda, campos)
+        if modo in MODOS_TRELICA:
+            self._carregar_trelica(modo)
+        elif modo == "reforco":
+            self.carregar_reforco()
+        else:
+            self.pfs.carregar(titulo, ajuda, campos)
         if j.pilha.indexOf(self.area_pfs) < 0:
             j.pilha.addWidget(self.area_pfs)
         j.pilha.setCurrentWidget(self.area_pfs)
@@ -105,7 +107,9 @@ class AcoesSoldagemMixin:
                 self._aparar(self._fs["barra"], f)
             j.desenhar()
             return True
-        if modo in ("reforco", "solda"):
+        if modo == "reforco":
+            return self.clique_reforco(x, y)
+        if modo == "solda":
             from nucleo.cantos import barras_no
             no = j.entidade_na_tela(x, y, "nos")
             bs = [f for f, _ in barras_no(m, no)] if no is not None else []
@@ -178,16 +182,14 @@ class AcoesSoldagemMixin:
             elif modo == "tampa" and fs:
                 j.marco()
                 a = ACC.tampa(m, e, fs["barra"], fs["ponta"], v["espessura"], v["direcao"], v["recuo"],
-                              nome=fs.get("nome"))
+                              nome=fs.get("editando"))
                 j.log(f"{a['nome']}: {v['espessura']:g} mm na ponta {fs['ponta'].upper()} da barra {fs['barra']}.")
-            elif modo == "reforco" and fs:
-                j.marco()
-                a = ACC.reforco(m, e, fs["no"], fs["barras"], v["d1"], v["d2"], v["espessura"], nome=fs.get("nome"))
-                j.log(f"{a['nome']}: {v['d1']:g} × {v['d2']:g} mm, {v['espessura']:g} mm, no nó {fs['no']} (casca "
-                      "na análise).")
+            elif modo == "reforco":
+                if not self.aplicar_reforco():
+                    return False
             elif modo == "solda" and fs:
                 j.marco()
-                a = ACC.solda(m, e, fs["no"], fs["barras"], v["perna"], nome=fs.get("nome"))
+                a = ACC.solda(m, e, fs["no"], fs["barras"], v["perna"], nome=fs.get("editando"))
                 L = ACC.comprimento_solda(m, a)
                 j.log(f"{a['nome']}: filete {v['perna']:g} mm (garganta {0.707 * v['perna']:.1f} mm), {L:.0f} mm.")
             elif modo in ("corte", "furo", "chanfro") and fs.get("chapa"):
@@ -225,6 +227,9 @@ class AcoesSoldagemMixin:
             self.j.desenhar()
         elif self.ferr_solda in ("corte", "chanfro", "tampa"):
             self.j.desenhar()                               # prévia acompanha
+        elif self.ferr_solda == "reforco":                # prévia acompanha cada valor
+            self.habilitar_campos_reforco()
+            self.j.desenhar()
         elif self.ferr_solda == "furo":
             d = FUROS_ISO273.get(self.pfs.valores().get("parafuso"))
             if d is not None and abs(self.pfs.valores()["diametro"] - d) > 1e-9:

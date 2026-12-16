@@ -77,35 +77,62 @@ def _recortar(a, b, anel, furos, tol) -> list:
     return out
 
 
+def _canonico(tol: float):
+    """Função p → ponto canônico: pontos a menos de tol viram o MESMO ponto (o primeiro visto). Assim um cruzamento
+    perto da ponta de um lado curto (furo pequeno: lados de ~1 mm) é o mesmo vértice nos dois segmentos."""
+    grade: dict = {}
+
+    def canon(p):
+        p = np.asarray(p, float)
+        gx, gy = int(math.floor(p[0] / tol)), int(math.floor(p[1] / tol))
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for q in grade.get((gx + dx, gy + dy), ()):
+                    if np.linalg.norm(q - p) <= tol:
+                        return q
+        grade.setdefault((gx, gy), []).append(p)
+        return p
+    return canon
+
+
 def _partir(segs: list, pontos: list, h: float, tol: float) -> list:
-    """Segmentos → pedaços de lado ≤ h, partidos nos cruzamentos e nos pontos obrigatórios que caem neles."""
-    cortes = [[0.0, 1.0] for _ in segs]
+    """Segmentos → pedaços de lado ≤ h, partidos nos cruzamentos e nos pontos obrigatórios que caem neles. Pontas e
+    cruzamentos a menos de tol uns dos outros viram um só ponto (o mesmo nos dois segmentos que se cruzam)."""
+    canon = _canonico(tol)
+    for p in pontos:
+        canon(p)
+    cortes = [[] for _ in segs]
     for i, (a, b) in enumerate(segs):
-        L = np.linalg.norm(b - a)
         for j in range(i + 1, len(segs)):
             c, d = segs[j]
             x = _cruzamento(a, b, c, d, tol)
             if x is not None:
-                cortes[i].append(float(np.clip((x - a) @ (b - a) / L ** 2, 0, 1)))
-                Lj = np.linalg.norm(d - c)
-                cortes[j].append(float(np.clip((x - c) @ (d - c) / Lj ** 2, 0, 1)))
+                cortes[i].append(x)
+                cortes[j].append(x)
+        L = np.linalg.norm(b - a)
         for p in pontos:
             t = (p - a) @ (b - a) / L ** 2
             if 0 <= t <= 1 and np.linalg.norm(a + t * (b - a) - p) <= tol:
-                cortes[i].append(float(t))
+                cortes[i].append(np.asarray(p, float))
     out = []
-    for (a, b), cs in zip(segs, cortes):
-        L = np.linalg.norm(b - a)
-        cs = sorted(cs)
-        cs = [c for k, c in enumerate(cs) if k == 0 or (c - cs[k - 1]) * L > tol]
-        if (1.0 - cs[-1]) * L <= tol:
-            cs[-1] = 1.0
-        else:
-            cs.append(1.0)
-        for t0, t1 in zip(cs[:-1], cs[1:]):
-            n = max(1, math.ceil((t1 - t0) * L / h - 1e-9))
+    for (a, b), xs in zip(segs, cortes):
+        d = b - a
+        L2 = float(d @ d)
+        if L2 <= 0:
+            continue
+        ts = sorted({0.0, 1.0} | {float(np.clip((x - a) @ d / L2, 0, 1)) for x in xs})
+        cad = []
+        for t in ts:
+            q = canon(a + d * t)
+            if not cad or q is not cad[-1]:
+                cad.append(q)
+        for p0, p1 in zip(cad[:-1], cad[1:]):
+            Lp = float(np.linalg.norm(p1 - p0))
+            if Lp <= 0:
+                continue
+            n = max(1, math.ceil(Lp / h - 1e-9))
             for k in range(n):
-                out.append((a + (b - a) * (t0 + (t1 - t0) * k / n), a + (b - a) * (t0 + (t1 - t0) * (k + 1) / n)))
+                out.append((p0 if k == 0 else p0 + (p1 - p0) * k / n, p1 if k == n - 1 else p0 + (p1 - p0) * (k + 1) / n))
     return out
 
 

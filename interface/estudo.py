@@ -28,7 +28,8 @@ from interface.estudo_pm.textos import (  # noqa: F401
     texto_nodal,
     texto_ponto,
     texto_resultante)
-from interface.estudo_pm.arvore import ArvoreEstudo, excluir  # noqa: F401
+from interface.estudo_pm.arvore import ArvoreEstudo  # noqa: F401
+from interface.estudo_pm.arvore_excluir import excluir  # noqa: F401
 from interface.estudo_pm.pm_abrir import AbrirPMMixin
 from interface.estudo_pm.pm_selecao import SelecaoPMMixin
 from interface.estudo_pm.pm_aplicar import AplicarPMMixin
