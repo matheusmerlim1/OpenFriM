@@ -191,6 +191,22 @@ class AnaliseMixin:
             self.barra_estado("Rode a análise (F5) para ver deslocamentos, esforços e tensões", cor="#c62828")
         self.cb_vista.setCurrentText(vista)
         self._resultado_mudou()
+        if vista == "Razão (norma)" and not getattr(self, "aisc", None):
+            self.verificar_automatico()
+
+    def verificar_automatico(self) -> bool:
+        """Razão (norma) sem verificação feita (16/dez: o botão só avisava "rode a verificação primeiro"): roda a
+        análise e a verificação pela norma do modelo e pinta as barras pela razão. False se não deu para rodar."""
+        if not self.proj or not self.proj.sap.barras or not self.proj.combos_aco():
+            self.log("Razão (norma): o modelo precisa de barras e de ao menos um padrão de carga ou combinação.")
+            return False
+        if not self._pode_rodar():
+            return False
+        m = self.cb_motor.currentData()
+        self.log(f"Razão (norma): verificando pela {norma_do_modelo(self.proj.sap)} (aba Norma) — 1ª ordem em "
+                 f"{len(self.proj.combos_aco())} combinação(ões)…")
+        self._em_segundo_plano(self.proj.verificar_aisc, self._verificou, "1a", True, m)
+        return True
 
     def _resultado_mudou(self):
         v = self.cb_vista.currentText()
