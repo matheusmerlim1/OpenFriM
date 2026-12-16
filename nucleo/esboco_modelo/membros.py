@@ -185,23 +185,49 @@ def linhas_das_barras(m, tol: float = 1.0) -> int:
     """Toda barra do modelo (aberta do SAP2000, criada na aba Barras, importada) passa a ter uma linha de esboço
     com o perfil dela — assim dá para selecionar, trocar o perfil ou apagar pelo esboço. Devolve quantas entraram."""
     ls = esboco_do_modelo(m)["linhas"]
-    com = [ln for ln in ls if ln["perfil"]]
+    nb = len(m.barras)                                 # contas em lote (numpy): modelo grande abre rápido (16/dez)
+    A = np.zeros((len(ls) + nb, 3))
+    B = np.zeros((len(ls) + nb, 3))
+    nc = 0
+
+    def poe(ln):
+        nonlocal nc
+        A[nc], B[nc] = ln["a"], ln["b"]
+        nc += 1
+    for ln in ls:
+        if ln["perfil"]:
+            poe(ln)
+    sem = [ln for ln in ls if not ln["perfil"]]
+    SA = np.array([ln["a"] for ln in sem], float).reshape(-1, 3)
+    SB = np.array([ln["b"] for ln in sem], float).reshape(-1, 3)
+    livre = np.ones(len(sem), bool)
     n = 0
     for f, b in m.barras.items():
         a, c = m.juntas[b["i"]], m.juntas[b["j"]]
         if np.linalg.norm(c - a) <= tol:
             continue
-        if any(_no_segmento(a, ln["a"], ln["b"], tol) and _no_segmento(c, ln["a"], ln["b"], tol) for ln in com):
+        if nc and np.any(_nos_segmentos(a, A[:nc], B[:nc], tol) & _nos_segmentos(c, A[:nc], B[:nc], tol)):
             continue
-        sem = next((ln for ln in ls if not ln["perfil"] and _no_segmento(a, ln["a"], ln["b"], tol)
-                    and _no_segmento(c, ln["a"], ln["b"], tol)), None)
-        if sem is not None and np.linalg.norm(sem["b"] - sem["a"]) - np.linalg.norm(c - a) <= tol:
-            sem["perfil"] = b["secao"]                 # a linha sem perfil era exatamente esta barra
-            com.append(sem)
+        ks = np.flatnonzero(livre & _nos_segmentos(a, SA, SB, tol) & _nos_segmentos(c, SA, SB, tol)) if len(sem) else []
+        if len(ks) and np.linalg.norm(SB[ks[0]] - SA[ks[0]]) - np.linalg.norm(c - a) <= tol:
+            sem[ks[0]]["perfil"] = b["secao"]          # a linha sem perfil era exatamente esta barra
+            livre[ks[0]] = False
+            poe(sem[ks[0]])
             continue
-        com.append(nova_linha(esboco_do_modelo(m), a, c, "Modelo", b["secao"]))
+        poe(nova_linha(esboco_do_modelo(m), a, c, "Modelo", b["secao"]))
         n += 1
     return n
+
+
+def _nos_segmentos(p, A, B, tol) -> np.ndarray:
+    """_no_segmento de um ponto contra vários segmentos A[k]–B[k] de uma vez (segmento nulo → False)."""
+    V = B - A
+    L = np.linalg.norm(V, axis=1)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        U = V / L[:, None]
+        s = np.einsum("ij,ij->i", p - A, U)
+        d = np.linalg.norm(np.cross(p - A, U), axis=1)
+        return (s >= -tol) & (s <= L + tol) & (d <= tol)
 
 
 def remover_linhas(m, indices, apagar_barras: bool = False, tol: float = 1.0) -> dict:

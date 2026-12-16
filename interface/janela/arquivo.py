@@ -7,6 +7,7 @@ from interface.editor import EditorModelo
 from nucleo.projeto import Projeto, definir_opensees
 from interface.janela.dialogo_iges import DialogoIGES
 from nucleo import registro_erros as R
+from nucleo.esboco_modelo.adotar import adotar
 from interface.janela.constantes import VERSAO
 
 
@@ -117,6 +118,7 @@ class ArquivoMixin:
         novas = importar_linhas(m, [linhas[i] for i in sel], secao, tol=tol)
         from nucleo.esboco import registrar_importadas
         n_esb = registrar_importadas(m, linhas, info["grupos"], set(sel), secao, tol, f"IGES {Path(arq).stem}")
+        adotar(m, tol)                                     # cada esboço do IGES vira um esboço editável (16/dez)
         if len(novas) == len(m.barras) and not m.origem:          # modelo feito só do IGES: guarda o documento
             self.registrar_origem(arq, "iges", None, {"tol": tol})
         self.log(f"IGES {Path(arq).name}: {len(sel)} linha(s) de {len(grupos or [])} esboço(s) → {len(novas)} barras "
@@ -176,12 +178,11 @@ class ArquivoMixin:
         for a in r["avisos"]:
             self.log("Aviso (SOLIDWORKS): " + a)
         so_este = self._sw_novo or len(r["barras"]) == len(m.barras)     # modelo feito só deste documento
-        if dados.get("componentes") or any("scaffold" in (mb.get("perfil", "") + mb.get("recurso", "")).lower()
-                                           for mb in dados.get("membros", [])):
+        ligar = bool(dados.get("componentes") or any("scaffold" in (mb.get("perfil", "") + mb.get("recurso", "")).lower()
+                                                     for mb in dados.get("membros", [])))
+        if ligar:
             self.ligar_tubos()                  # andaime: tubos encostados → abraçadeiras (barra curta entre eixos)
-            ligar = True
-        else:
-            ligar = False
+        adotar(m, self._sw_tol)                            # linhas dos membros viram esboço editável (16/dez)
         if so_este:
             self.registrar_origem(arq, "solidworks", dados, {"tol": self._sw_tol, "ligar": ligar, "vertical_y": self._sw_vy})
         if self._sw_novo:
@@ -366,6 +367,7 @@ class ArquivoMixin:
             self.pilha.setCurrentIndex(0)
         self.proj = proj
         self.aisc, self.figuras, self.barra_sel, self.modificado = {}, [], None, False
+        adotar(proj.sap)                                   # barras/linhas abertas viram esboço editável (16/dez)
         self.editor.definir_modelo(proj.sap)
         self.destaque = None
         self.fechar_pm(redesenhar=False)

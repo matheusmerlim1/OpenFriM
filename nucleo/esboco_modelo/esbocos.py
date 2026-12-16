@@ -6,7 +6,8 @@ esboço, as entidades dos outros aparecem (cinza) e servem para encostar o ponto
 
 Entidade sem "esboco" (arquivo antigo, linhas vindas das barras/IGES/SOLIDWORKS sem plano conhecido) segue a regra
 antiga: é de qualquer esboço do plano em que está. Arquivo antigo: as entidades de cada plano viram um esboço
-(Esboço1, Esboço2… na ordem dos planos) — ``migrar``.
+(Esboço1, Esboço2… na ordem dos planos) — ``migrar``. Modelo aberto ou importado (barras, IGES, SOLIDWORKS): as
+linhas soltas viram um esboço por origem (ou o Esboço 3D) — ``adotar.adotar``.
 """
 from __future__ import annotations
 

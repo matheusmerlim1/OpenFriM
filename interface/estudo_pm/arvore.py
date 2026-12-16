@@ -187,6 +187,7 @@ class ArvoreEstudo(QTreeWidget):
         if l3:
             i3 = self._item(self, f"{ESBOCO_3D} — {len(l3)} linha(s)", ("plano", ESBOCO_3D))
             i3.setIcon(0, icone("esboco", 16))
+            i3.setToolTip(0, f"{ESBOCO_3D}: duplo clique ou botão direito › Editar esboço.")
             for k in l3[:300]:
                 self._item(i3, A.texto_linha(e["linhas"][k]), ("linha", ESBOCO_3D, e["linhas"][k]["id"]))
         gm = A.grupos_membros(m)
@@ -297,8 +298,9 @@ class ArvoreEstudo(QTreeWidget):
         ch = it.data(0, Qt.UserRole) if it else ("grupo_cargas",)
         mn = QMenu(self)
         p = ch[1] if len(ch) > 1 and ch[0] not in ("fixacao", "link", "secao", "combo") else None
-        if ch[0] == "plano":
-            mn.addAction("Novo esboço neste plano", lambda: self.editar.emit(("plano", ch[1])))
+        if ch[0] == "plano":                                       # o Esboço 3D é um só: abre ele
+            mn.addAction("Editar esboço" if ch[1] == "Esboço 3D" else "Novo esboço neste plano",
+                         lambda: self.editar.emit(("plano", ch[1])))
         if ch[0] in ("esboco", "linha", "arco"):
             mn.addAction("Editar esboço", lambda: self.editar.emit(("esboco", ch[1])))
         if ch[0] == "esboco":
