@@ -34,15 +34,16 @@ class DesenhoSoldagemMixin:
             if lim is not None and (a.get("t", 0) > lim or any(m.barras.get(f, {}).get("t", 0) > lim
                                                                for f in a.get("barras", []))):
                 continue                                      # editando esboço anterior ao acessório
+            if self.ferr_solda and (getattr(self, "_fs", None) or {}).get("editando") == a["nome"]:
+                continue                                      # sendo editado: a prévia amarela fica no lugar
             try:
                 if a["tipo"] == "tampa":
                     base, vet = ACC.prisma_tampa(m, a)
                     self._prisma(pl, base, vet, f"acc_{a['nome']}")
                 elif a["tipo"] == "reforco":
-                    _, tri = ACC.triangulo_reforco(m, a)
-                    n = np.cross(tri[1] - tri[0], tri[2] - tri[0])
-                    n = n / np.linalg.norm(n) * a["espessura"]
-                    self._prisma(pl, tri - n / 2, n, f"acc_{a['nome']}")
+                    from nucleo.reforco import geometria
+                    for k, (anel, vet) in enumerate(geometria(m, a)["chapas"]):
+                        self._prisma(pl, anel, vet, f"acc_{a['nome']}" + (f"_{k}" if k else ""))
                 else:
                     C = ACC.contorno_solda(m, a)
                     linha = pv.PolyData(np.vstack([C, C[:1]]))
@@ -59,6 +60,7 @@ class DesenhoSoldagemMixin:
             pl.add_mesh(pv.PolyData(np.array(pts, float)), color="#ff6f00", point_size=14,
                         render_points_as_spheres=True, pickable=False, name="solda_sel")
         self.desenhar_trelica(pl)                       # prévia da treliça/torre com os valores do PropertyManager
+        self.desenhar_previa_reforco(pl)                # prévia amarela do reforço (acoes_reforco)
 
     def desenhar_barras_marcadas(self, pl) -> bool:
         """Barras já clicadas na ferramenta aberta (Ajustar/Remover tubo, Aparar…) mudam de cor, mais grossas — como
