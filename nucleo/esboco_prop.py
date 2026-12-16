@@ -73,8 +73,43 @@ def propriedades(m, plano: Plano | None, ref: str, st: dict | None = None) -> di
                    circulo=bool(o.get("circulo")), construcao=bool(o.get("construcao")),
                    perfil=o.get("perfil") or "", plano=o.get("plano") or "")
     else:
-        out.update(tipo="ponto", titulo="Propriedades do ponto", p=para2(o["p"]), plano=o.get("plano") or "")
+        out.update(tipo="ponto", titulo="Propriedades do ponto", p=para2(o["p"]), p3=np.asarray(o["p"], float),
+                   xyz=plano is None, plano=o.get("plano") or "")
     return out
+
+
+def propriedades_ponto(m, plano: Plano | None, ref: str, st: dict | None = None) -> dict | None:
+    """Ponto solto ("P3") ou ponta de linha/arco ("L5.a", "A2.c"): coordenadas como o PropertyManager "Ponto" do
+    SOLIDWORKS — X, Y, Z no esboço 3D (plano None), (u, v) no esboço 2D. Ponto médio ("L5.m") não é ponto editável."""
+    k, _, ext = R.separar(ref)
+    if k == "P":
+        return propriedades(m, plano, ref, st)
+    if k not in ("L", "A") or ext not in ("a", "b", "c"):
+        return None
+    e = esboco_do_modelo(m)
+    o = R.entidade(e, _base(ref))
+    if o is None:
+        return None
+    q = R.coord(e, ref)
+    est = estado_de(m, ref, st)
+    return {"ref": ref, "nome": nome_ref(ref), "tipo": "ponto", "titulo": "Propriedades do ponto",
+            "relacoes": relacoes_de(m, ref), "estado": est, "estado_txt": ESTADO_TXT.get(est, "—"),
+            "p": plano.para_2d(q) if plano is not None else q[:2], "p3": q, "xyz": plano is None,
+            "perfil": o.get("perfil") or "", "plano": o.get("plano") or ""}
+
+
+def mover_ponto(m, plano: Plano | None, ref: str, valor) -> dict:
+    """Coordenadas digitadas no painel → o ponto anda respeitando as relações (as linhas ligadas a ele vão junto).
+    valor = (X, Y, Z) no esboço 3D ou (u, v) no plano. ValueError se as relações/cotas não deixam."""
+    e = esboco_do_modelo(m)
+    if R.entidade(e, _base(ref)) is None:
+        raise ValueError(f"{ref} não existe")
+    antigo = R.coord(e, ref).copy()
+    novo = plano.para_3d(np.asarray(valor, float)) if plano is not None else np.asarray(valor, float)
+    if np.linalg.norm(novo - antigo) <= 1e-6:
+        return {"mudou": 0}
+    R.arrastar(m, antigo, novo)
+    return {"mudou": 1}
 
 
 def mudar_linha(m, plano: Plano, ref: str, comprimento: float | None = None, angulo: float | None = None,

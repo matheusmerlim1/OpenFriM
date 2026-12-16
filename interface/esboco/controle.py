@@ -135,6 +135,7 @@ class ControleEsboco(PlanoMixin, PlanoPMMixin, TelaMixin, CliquesMixin, Relacoes
         self.pe.ck_ver_grade.toggled.connect(lambda _: self.j.desenhar() if self.ativo else None)
         self.pe.prop.construcao.connect(lambda _: self.acao_construcao())
         self.pe.prop.parametros.connect(self.mudar_parametros)
+        self.pe.prop.ponto.connect(self.mudar_ponto)
         self.pe.prop.apagar_rel.connect(self._apagar_rel_prop)
         self.pe.multi.relacao.connect(self.adicionar_relacao)
         self.pe.prop.relacao.connect(self.adicionar_relacao)

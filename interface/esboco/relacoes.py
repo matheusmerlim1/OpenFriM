@@ -100,11 +100,14 @@ class RelacoesMixin:
         self.pe.rel.mostrar_estado(st)
         ents = [r for r in refs if "." not in r and r != "O"]
         pr = None
-        if len(ents) == 1 and len(refs) == 1:
-            try:
-                pr = PR.propriedades(self.m, None if self.modo3d else self.plano, ents[0], st)
-            except Exception:                                       # nunca derruba a seleção
-                pr = None
+        pl = None if self.modo3d else self.plano
+        try:
+            if len(ents) == 1 and len(refs) == 1:
+                pr = PR.propriedades(self.m, pl, ents[0], st)
+            elif len(refs) == 1 and refs[0] != "O":                 # ponta de linha/arco: coordenadas do ponto
+                pr = PR.propriedades_ponto(self.m, pl, refs[0], st)
+        except Exception:                                           # nunca derruba a seleção
+            pr = None
         self.pe.prop.carregar(pr)
         self.pe.prop.mostrar_relacoes(tipos if pr is not None else [])
         self.pe.prop.setVisible(pr is not None)
@@ -138,6 +141,23 @@ class RelacoesMixin:
             self.j.desenhar()
             return False
         self._depois_de_mudar(f"{refs[0]}: " + ", ".join(f"{k} = {v}" for k, v in d.items()))
+        return True
+
+    def mudar_ponto(self, valor):
+        """Propriedades do ponto: X, Y, Z (esboço 3D) ou (u, v) digitados → o ponto anda respeitando as relações."""
+        refs = self.refs_sel()
+        if len(refs) != 1 or refs[0] == "O" or not R.eh_ponto(refs[0]):
+            return False
+        self.marco()
+        try:
+            PR.mover_ponto(self.m, None if self.modo3d else self.plano, refs[0], valor)
+        except ValueError as ex:
+            vars(self.m).update(self.historico.pop())
+            self._painel_rel()
+            self._aviso("Propriedades", str(ex))
+            return False
+        self._depois_de_mudar(f"{PR.nome_ref(refs[0])}: " + ", ".join(f"{v:.3f}" for v in valor))
+        self._painel_rel()
         return True
 
     def _apagar_rel_prop(self, tipo: str, k: int):

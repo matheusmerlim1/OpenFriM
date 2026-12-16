@@ -30,6 +30,7 @@ class PainelPropriedades(QWidget):
     apagar_rel = Signal(str, int)    # ('rel'|'cota', índice)
     editar_cota = Signal(int)
     relacao = Signal(str)            # Adicionar relações (Horizontal, Vertical, Fixa…)
+    ponto = Signal(object)           # coordenadas digitadas do ponto: (X, Y, Z) no esboço 3D, (u, v) no plano
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -38,6 +39,7 @@ class PainelPropriedades(QWidget):
         v.setSpacing(3)
         self.lb_titulo = QLabel("—")
         self.lb_titulo.setStyleSheet("font-weight: 700; font-size: 10pt;")
+        self.lb_titulo.setWordWrap(True)                     # título longo quebra em vez de ser cortado
         v.addWidget(self.lb_titulo)
         v.addWidget(QLabel("Relações existentes"))
         self.lista = QListWidget()
@@ -84,6 +86,10 @@ class PainelPropriedades(QWidget):
         f.addRow(self.lb_ang, self.sp_ang)
         f.addRow(self.lb_a, ha)
         f.addRow(self.lb_b, hb)
+        self.sp_x, self.sp_y, self.sp_z = (_sp(-1e8, 1e8, 0.0, " mm", 3) for _ in range(3))
+        self.lb_x, self.lb_y, self.lb_z = QLabel("X"), QLabel("Y"), QLabel("Z")     # ponto do esboço 3D (SW)
+        for lb, sp in ((self.lb_x, self.sp_x), (self.lb_y, self.sp_y), (self.lb_z, self.sp_z)):
+            f.addRow(lb, sp)
         v.addLayout(f)
         self.lb_info = QLabel()
         self.lb_info.setWordWrap(True)
@@ -91,7 +97,8 @@ class PainelPropriedades(QWidget):
         v.addWidget(self.lb_info)
         self._carregando = False
         self.p = None
-        for s in (self.sp_comp, self.sp_ang, self.sp_au, self.sp_av, self.sp_bu, self.sp_bv):
+        for s in (self.sp_comp, self.sp_ang, self.sp_au, self.sp_av, self.sp_bu, self.sp_bv, self.sp_x, self.sp_y,
+                  self.sp_z):
             s.editingFinished.connect(self._editou)
             s.setMinimumWidth(LARG_CAMPO)
             s.setSizePolicy(QSizePolicy.Ignored, s.sizePolicy().verticalPolicy())   # encolhe com o painel
@@ -121,7 +128,7 @@ class PainelPropriedades(QWidget):
             if p is None:
                 self.lb_titulo.setText("—")
                 return
-            self.lb_titulo.setText(f"{p['titulo']} — {p['ref']}")
+            self.lb_titulo.setText(f"{p['titulo']} — {p.get('nome') or p['ref']}")
             for tipo, k, txt in p["relacoes"]:
                 it = QListWidgetItem(txt)
                 it.setData(Qt.UserRole, (tipo, k))
@@ -160,19 +167,42 @@ class PainelPropriedades(QWidget):
                 self.lb_a.setText("Ponto (u, v)")
                 self.sp_au.setValue(float(p["p"][0]))
                 self.sp_av.setValue(float(p["p"][1]))
+            xyz = p["tipo"] == "ponto" and bool(p.get("xyz"))
+            for w in (self.lb_a, self.sp_au, self.sp_av):
+                w.setVisible(not xyz)
+            for w, sp, q in zip((self.lb_x, self.lb_y, self.lb_z), (self.sp_x, self.sp_y, self.sp_z),
+                                p.get("p3", (0.0, 0.0, 0.0))):
+                w.setVisible(xyz)
+                sp.setVisible(xyz)
+                sp.setValue(float(q))
+            pt = p["tipo"] == "ponto" and p["estado"] != "def" and not p.get("perfil")
             editavel = linha and p["estado"] != "def" and not p.get("perfil")
             for s in (self.sp_comp, self.sp_ang, self.sp_au, self.sp_av, self.sp_bu, self.sp_bv):
-                s.setReadOnly(not editavel)
+                s.setReadOnly(not (editavel or pt))
+            for s in (self.sp_x, self.sp_y, self.sp_z):
+                s.setReadOnly(not pt)
             self.lb_info.setText(
                 f"Plano: {p.get('plano') or '—'}. " +
                 ("Totalmente definida: mude pelas cotas (duplo clique na cota)." if p["estado"] == "def" else
                  "Membro: os valores seguem a barra." if p.get("perfil") else
-                 "Mude os valores e tecle Enter: a ponta anda respeitando as relações." if linha else ""))
+                 "Mude os valores e tecle Enter: a ponta anda respeitando as relações." if linha else
+                 "Mude as coordenadas e tecle Enter: o ponto anda (e as linhas ligadas a ele)." if pt else ""))
         finally:
             self._carregando = False
 
     def _editou(self):
-        if self._carregando or self.p is None or self.p["tipo"] != "linha" or self.sp_comp.isReadOnly():
+        if self._carregando or self.p is None:
+            return
+        if self.p["tipo"] == "ponto":
+            if self.sp_x.isReadOnly():
+                return
+            novo = ((self.sp_x.value(), self.sp_y.value(), self.sp_z.value()) if self.p.get("xyz") else
+                    (self.sp_au.value(), self.sp_av.value()))
+            velho = self.p["p3"] if self.p.get("xyz") else self.p["p"]
+            if max(abs(a - float(b)) for a, b in zip(novo, velho)) > 1e-3:
+                self.ponto.emit(novo)
+            return
+        if self.p["tipo"] != "linha" or self.sp_comp.isReadOnly():
             return
         p, d = self.p, {}
         if abs(self.sp_comp.value() - p["comprimento"]) > 1e-3:
