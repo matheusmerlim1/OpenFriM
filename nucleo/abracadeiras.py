@@ -23,6 +23,7 @@ from __future__ import annotations
 import numpy as np
 
 from nucleo import trelica3d as T3
+from nucleo.tubos_soltos import tubos_soltos as _tubos_soltos  # noqa: F401  (ligar_tubos usa AB._tubos_soltos)
 
 NORMA = "EN 12811-1:2003"
 GAMA_F, GAMA_M = 1.5, 1.1                       # 10.3.2.1 (ELU, cargas permanentes e variáveis) e 10.3.2.2
@@ -98,11 +99,11 @@ def _pontas(linhas: list[dict]) -> dict:
     return out
 
 
-def no_da_barra(m, f: int, ponta: str, r: dict) -> tuple[np.ndarray, np.ndarray]:
+def no_da_barra(m, f: int, ponta: str, r: dict, eixos=None) -> tuple[np.ndarray, np.ndarray]:
     """Força (kN) e momento (kN·m) que a barra f faz no nó da ponta "i" ou "j" (eixos globais), a partir dos
     esforços internos na convenção do SAP2000 (P > 0 tração): na ponta i o nó recebe (P, V2, V3) e (T, −M2, M3)
-    nos eixos 1, 2, 3; na ponta j, o contrário."""
-    e1, e2, e3 = m.eixos(f)
+    nos eixos 1, 2, 3; na ponta j, o contrário. eixos: {barra: eixos} já calculados (Eixos)."""
+    e1, e2, e3 = m.eixos(f) if eixos is None else eixos[f]
     s = 1.0 if ponta == "i" else -1.0
     F = s * (r["P"] * e1 + r["V2"] * e2 + r["V3"] * e3)
     M = s * (r["T"] * e1 - r["M2"] * e2 + r["M3"] * e3)
@@ -111,46 +112,6 @@ def no_da_barra(m, f: int, ponta: str, r: dict) -> tuple[np.ndarray, np.ndarray]
 
 def _n_tubos(m, f: int) -> int:
     return max(1, int(m.secoes.get(m.barras[f]["secao"], {}).get("Tubos", 1) or 1))
-
-
-def _tubos_soltos(m, usadas: set) -> list[tuple]:
-    """Tubos (seção Pipe) fora das features — ex.: importados do SOLIDWORKS: barras colineares encadeadas viram um
-    tubo; papel pela direção (vertical = montante, horizontal = travessa, inclinado = diagonal)."""
-    fs = [f for f, b in m.barras.items() if f not in usadas and eh_tubo(m, f)
-          and str(m.secoes.get(b["secao"], {}).get("Shape", "")) == "Pipe"]
-    pai = {f: f for f in fs}
-
-    def raiz(f):
-        while pai[f] != f:
-            pai[f] = pai[pai[f]]
-            f = pai[f]
-        return f
-
-    def direcao(f):
-        a, b = (np.asarray(m.juntas[m.barras[f][k]], float) for k in ("i", "j"))
-        return a, (b - a) / np.linalg.norm(b - a)
-    por_no: dict = {}
-    for f in fs:
-        for q in ("i", "j"):
-            por_no.setdefault(m.barras[f][q], []).append(f)
-    for lst in por_no.values():
-        for x in range(len(lst)):
-            for y in range(x + 1, len(lst)):
-                if np.linalg.norm(np.cross(direcao(lst[x])[1], direcao(lst[y])[1])) < 1e-3:   # nó a ±0,5 mm
-                    pai[raiz(lst[x])] = raiz(lst[y])
-    grupos: dict = {}
-    for f in fs:
-        grupos.setdefault(raiz(f), []).append(f)
-    out = []
-    for g in grupos.values():
-        a0, u = direcao(g[0])
-        pts = [np.asarray(m.juntas[m.barras[f][k]], float) for f in g for k in ("i", "j")]
-        s_ = [float((p - a0) @ u) for p in pts]
-        a, b = a0 + min(s_) * u, a0 + max(s_) * u
-        uz = abs(float(u[2]))
-        papel = "montante" if uz > 0.99 else "travessa" if uz < 0.01 else "diagonal"
-        out.append(((a, b, papel), g))
-    return out
 
 
 def _do_conjunto(m, nome: str, tubos: list, barras, cont) -> list[dict]:
@@ -230,15 +191,15 @@ def _das_ligacoes(m, soltos: list, nome: str = "tubos") -> list[dict]:
     return out
 
 
-def esforcos(m, ab: dict, pontas: dict, momentos: bool = True) -> dict:
+def esforcos(m, ab: dict, pontas: dict, momentos: bool = True, eixos=None) -> dict:
     """Esforços característicos na abraçadeira (kN, kN·m) para uma combinação: soma das pontas do tubo 2 no nó.
     momentos=False (abraçadeira que gira): só as forças — MB e MT não existem nessa hipótese."""
     F, M = np.zeros(3), np.zeros(3)
     ntub = 1
     lig = ab.get("ligacao")
     if lig is not None and lig in pontas:      # barra de abraçadeira entre os eixos: momento no EIXO DO TUBO 2 — o
-        F, _ = no_da_barra(m, lig, "i", pontas[lig][0])       # braço da força (F·e) já está no ensaio de
-        Fj, Mj = no_da_barra(m, lig, "j", pontas[lig][1])     # escorregamento (EN 74: força no eixo do tubo 2, tubo 1
+        F, _ = no_da_barra(m, lig, "i", pontas[lig][0], eixos)    # braço da força (F·e) já está no ensaio de
+        Fj, Mj = no_da_barra(m, lig, "j", pontas[lig][1], eixos)  # escorregamento (EN 74: força no eixo do tubo 2, tubo 1
         r = np.asarray(m.barras[lig].get("exc_j") or (0, 0, 0), float) / 1000.0   # preso ao lado), não é momento a
         M = -(Mj - np.cross(r, Fj))             # mais. Tubo 2 de um feixe: a ponta j está no centro do feixe e o eixo
         #                                         real do tubo fica a r dela (ligar_tubos) — momento lá, não no centro
@@ -246,7 +207,7 @@ def esforcos(m, ab: dict, pontas: dict, momentos: bool = True) -> dict:
     for f, q in ([] if lig is not None else ab["tubo2"]):
         if f not in pontas:
             continue
-        Fi, Mi = no_da_barra(m, f, q, pontas[f][0 if q == "i" else 1])
+        Fi, Mi = no_da_barra(m, f, q, pontas[f][0 if q == "i" else 1], eixos)
         F, M = F + Fi, M + Mi
         ntub = max(ntub, _n_tubos(m, f))
     u1, u2 = ab["u1"], ab["u2"]
@@ -258,6 +219,18 @@ def esforcos(m, ab: dict, pontas: dict, momentos: bool = True) -> dict:
     if momentos:
         out.update(MB=abs(float(M @ nrm)), MT=max(abs(float(M @ u1)), abs(float(M @ u2))))
     return out
+
+
+class Eixos(dict):
+    """{barra: m.eixos(barra)} calculado na primeira vez que se pede."""
+
+    def __init__(self, m):
+        super().__init__()
+        self.m = m
+
+    def __missing__(self, f):
+        self[f] = v = self.m.eixos(f)
+        return v
 
 
 def avaliar(tipo: str, e: dict, classe: str = "B", gama_f: float = GAMA_F, gama_m: float = GAMA_M,
@@ -310,6 +283,7 @@ def verificar(proj, combos: list[str] | None = None, classe: str = "B", gama_f: 
     if not combos:
         raise ValueError("defina ao menos uma combinação (cargas características)")
     pior, pior_t, pior_pa, btub = {}, {}, {}, (TE.barras_tubo(m) if tubos else {})
+    eix = Eixos(m)                              # eixos de cada barra uma vez só (não por combinação)
     for k, c in enumerate(combos):
         rod = proj.rodadas.get((c, analise)) or proj.rodar(c, analise, motor)
         if progresso:
@@ -320,7 +294,7 @@ def verificar(proj, combos: list[str] | None = None, classe: str = "B", gama_f: 
         FC.acumular_pa(pior_pa, m, linhas, c, btub, classe, gama_f, gama_m)       # PA do feixe: V·Q/I × 250 mm
         for i, ab in enumerate(abs_):
             gira = giro and ab.get("ligacao") not in rig
-            e = esforcos(m, ab, pontas, momentos=not gira)
+            e = esforcos(m, ab, pontas, momentos=not gira, eixos=eix)
             r = avaliar(ab["tipo"], e, classe, gama_f, gama_m, giro=gira)
             if giro and not gira:
                 mom = f"{AG.AVISO_RIGIDA} (MB = {r['Ed']['MB']:.3f}, MT = {r['Ed']['MT']:.3f} kN·m)"

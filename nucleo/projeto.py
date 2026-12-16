@@ -20,8 +20,8 @@ from .conversor_sap import FORMAS_VERIFICADAS, ler_sap, montar_mastan
 from .modelo import Modelo, Resultados
 from .normas import NORMAS, metodo_do_modelo, norma_do_modelo, opcoes_do_modelo
 from .normas.aisc360_16 import Secao
-from .saida_sap import mastan_para_sap6, tabela_deslocamentos, tabela_esforcos, tabela_reacoes
-from .projeto_rodadas import flambagem_interna as _flambagem_interna, rodar_varias
+from .saida_sap import tabela_deslocamentos, tabela_esforcos, tabela_reacoes
+from .projeto_rodadas import esforcos_guardados, flambagem_interna as _flambagem_interna, rodar_varias
 from .solver import resolver_1a_ordem, resolver_2a_ordem
 
 ANALISES = {"1a": "1ª ordem elástica", "2a": "2ª ordem elástica", "flamb": "Flambagem elástica",
@@ -257,16 +257,16 @@ class Projeto:
     # ---- resultados no padrão SAP2000 --------------------------------------------------------------------------
     def deslocamentos_sap(self, rod: Rodada, passo: int = -1) -> np.ndarray:
         """(n_nos, 6) da malha em eixos SAP (U1 U2 U3 R1 R2 R3), mm/rad."""
-        d = rod.passos[passo].desloc
-        return np.array([mastan_para_sap6(v) for v in d])
+        d = np.asarray(rod.passos[passo].desloc, float)      # = mastan_para_sap6 em cada nó, numa conta só
+        return d[:, [0, 2, 1, 3, 5, 4]] * np.array([1.0, -1.0, 1.0, 1.0, -1.0, 1.0])
 
     def esforcos_barra(self, rod: Rodada, frame: int, passo: int = -1) -> list[dict]:
         mod, mapa = self.malha(rod.combo)
         return [r for r in tabela_esforcos(self.sap, mapa, rod.passos[passo], rod.combo) if r["Frame"] == frame]
 
     def esforcos(self, rod: Rodada, passo: int = -1) -> list[dict]:
-        _, mapa = self.malha(rod.combo)
-        return tabela_esforcos(self.sap, mapa, rod.passos[passo], rod.combo)
+        """Tabela de esforços (padrão SAP2000) da rodada — guardada na rodada (nucleo/projeto_rodadas)."""
+        return esforcos_guardados(self, rod, passo, tabela_esforcos)
 
     def reacoes(self, rod: Rodada, passo: int = -1) -> list[dict]:
         _, mapa = self.malha(rod.combo)

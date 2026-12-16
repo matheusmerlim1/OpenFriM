@@ -11,6 +11,8 @@ perpendicular a x' (para barra vertical ao longo de +Y, y' = −X; ao longo de �
 """
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 from . import solver_lote as SL
@@ -19,21 +21,23 @@ from .modelo import Barra, Modelo, Resultados
 
 def eixos_locais(xi: np.ndarray, xj: np.ndarray, beta: float = 0.0) -> np.ndarray:
     """Matriz 3x3 com linhas x', y', z' (cossenos diretores)."""
-    ex = (xj - xi) / np.linalg.norm(xj - xi)
+    d = xj - xi                       # normas por sqrt(v·v): a mesma conta do np.linalg.norm (vetor real), sem o
+    ex = d / math.sqrt(d @ d)         # custo de chamada (montar_mastan chama isto ~30 mil vezes por combinação)
     Y = np.array([0.0, 1.0, 0.0])
     proj = Y - (Y @ ex) * ex
-    if np.linalg.norm(proj) < 1e-9:
+    npr = math.sqrt(proj @ proj)
+    if npr < 1e-9:
         # barra vertical: o MASTAN2 usa y' = −X SEMPRE (subindo ou descendo) e depois gira por β — conferido no
         # .mat que ele regrava (caso de validação, 03/dez: barras descendo tinham sido gravadas com +X → esforços com sinal trocado)
         ey = np.array([-1.0, 0.0, 0.0])
     else:
-        ey = proj / np.linalg.norm(proj)
+        ey = proj / npr
     ez = np.array([ex[1] * ey[2] - ex[2] * ey[1], ex[2] * ey[0] - ex[0] * ey[2],   # = np.cross, sem o custo
                    ex[0] * ey[1] - ex[1] * ey[0]])                        # de chamada (~20× mais rápido)
     if beta:
         c, s = np.cos(beta), np.sin(beta)
         ey, ez = c * ey + s * ez, -s * ey + c * ez
-    return np.vstack([ex, ey, ez])
+    return np.array([ex, ey, ez])
 
 
 def _k_local(E, G, A, Iz, Iy, J, L, Ay=np.inf, Az=np.inf) -> np.ndarray:

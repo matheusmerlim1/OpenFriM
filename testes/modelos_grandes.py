@@ -100,3 +100,67 @@ def portico(n_combos: int = 4):
     for k in range(n_combos):
         M.definir_combinacao(m, f"P{k + 1}", [("DEAD", 1.2), ("H", 1.0 - 0.5 * k), ("Q", 0.5 + 0.3 * k)])
     return m
+
+
+def andaime_solto(nx: int = 6, ny: int = 2, nz: int = 4, n_combos: int = 6, feixes: bool = True,
+                  cintas: bool = True, d: float = 48.3):
+    """Andaime como vem do SOLIDWORKS (tubos soltos, eixos afastados de d) ligado por nucleo.ligar_tubos: montantes,
+    longarinas ao lado (y + d), travessas por cima das longarinas (z + d), diagonais por fora das faces x (y − d) —
+    abraçadeiras que giram. feixes: um 2º tubo encostado nos montantes da linha j = 0 (feixe em ação conjunta);
+    cintas: link-cinta do topo de cada montante de canto até um ponto fixo. Padrões como em andaime_grande."""
+    from nucleo import cintas as CI
+    from nucleo import ligar_tubos as LT
+    m = M.novo_modelo()
+    sec = A.secao_tubo(m, d)
+    vx, vy, h, sob = 2500.0, 1200.0, 2000.0, 100.0
+
+    def tubo(p, q):
+        f = len(m.barras) + 1
+        a, b = len(m.juntas) + 1, len(m.juntas) + 2
+        m.juntas[a], m.juntas[b] = np.array(p, float), np.array(q, float)
+        m.barras[f] = dict(i=a, j=b, rel_i=(), rel_j=(), cardinal=10, secao=sec, t=0)
+        return a, b
+    pes = []
+    for i in range(nx + 1):
+        for j in range(ny + 1):
+            pes.append(tubo((i * vx, j * vy, 0.0), (i * vx, j * vy, nz * h + sob))[0])
+            if feixes and j == 0:
+                pes.append(tubo((i * vx, -d, 0.0), (i * vx, -d, nz * h + sob))[0])
+    for k in range(1, nz + 1):
+        for j in range(ny + 1):
+            tubo((-sob, j * vy + d, k * h), (nx * vx + sob, j * vy + d, k * h))
+        for i in range(nx + 1):
+            tubo((i * vx + d, -sob, k * h + d), (i * vx + d, ny * vy + sob, k * h + d))
+    for k in range(nz):
+        for i in range(nx):
+            for y in (-2 * d if feixes else -d, ny * vy + d):
+                tubo((i * vx, y, k * h + 200), ((i + 1) * vx, y, (k + 1) * h - 200))
+    for n in pes:
+        m.restricoes[n] = (True, True, True, False, False, False)
+    LT.ligar(m)
+    if cintas:
+        topo = max(p[2] for p in m.juntas.values())
+        for n in [n for n, p in m.juntas.items() if p[2] == topo and p[0] in (0.0, nx * vx) and p[1] == ny * vy]:
+            p = m.juntas[n]
+            ch = M.adicionar_no(m, p[0], p[1] + 3000.0, 0.0)
+            M.definir_apoio(m, ch, (True,) * 6)
+            CI.definir(m, M.adicionar_link(m, n, ch, M.prop_link_para(m, [True] * 6)))
+    for p in PADROES:
+        m.padroes[p] = M.Padrao(p, 0.0)
+    topo = max(p[2] for p in m.juntas.values())
+    for n, p in m.juntas.items():
+        if p[2] == topo:
+            m.padroes["LIVE"].nos.append((n, np.array([0.0, 0.0, -1500.0, 0, 0, 0])))
+    for f, b in m.barras.items():
+        pi, pj = m.juntas[b["i"]], m.juntas[b["j"]]
+        if abs(pi[2] - pj[2]) > 1 and abs(pi[0] - pj[0]) < 1 and abs(pi[1] - pj[1]) < 1:     # montante
+            L = float(np.linalg.norm(pj - pi))
+            m.padroes["VY"].barras.append(M.CargaBarra(f, M.DIRECOES["Y"], [(0.0, L, 0.15, 0.15)]))
+            m.padroes["VYN"].barras.append(M.CargaBarra(f, M.DIRECOES["Y"], [(0.0, L, -0.12, -0.12)]))
+            m.padroes["VX"].barras.append(M.CargaBarra(f, M.DIRECOES["X"], [(0.0, L, 0.2, 0.2)]))
+            m.padroes["VXN"].barras.append(M.CargaBarra(f, M.DIRECOES["X"], [(0.0, L, -0.18, -0.18)]))
+    rng = np.random.default_rng(11)
+    for c in range(n_combos):
+        casos = [("DEAD", 1.0 + 0.1 * (c % 3))] + [(p, round(float(rng.uniform(-1.5, 1.5)), 3)) for p in PADROES]
+        M.definir_combinacao(m, f"C{c + 1}", [x for x in casos if x[1]])
+    return m

@@ -76,7 +76,7 @@ def _modelo(base, frouxos: dict[int, list[int]]):
     """Cópia da malha com os elementos dos cabos frouxos numa seção quase sem rigidez."""
     if not frouxos:
         return base
-    mod = copy.deepcopy(base)
+    mod = base.copia()                               # = deepcopy, objeto a objeto (Modelo.copia)
     nova = {}
     for els in frouxos.values():
         for e in els:

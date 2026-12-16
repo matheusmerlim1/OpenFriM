@@ -48,3 +48,16 @@ def rodar_varias(proj, combos: list[str], analise: str, motor: str = "opensees",
         gdl = max((6 * len(m.nos) for m in malhas.values()), default=0)
         n = PA.trabalhadores(len(combos), PA.mb_por_rodada(gdl, motor))
     return PA.mapear(lambda c: proj.rodar(c, analise, motor), combos, n, progresso)
+
+
+def esforcos_guardados(proj, rod, passo: int, tabela) -> list[dict]:
+    """tabela(sap, mapa, passo, combo) guardada na rodada: a verificação do aço, as abraçadeiras e as tabelas pedem a
+    mesma tabela de cada combinação (16/dez); vale enquanto a malha e o passo forem os mesmos objetos. Devolve uma
+    cópia das linhas (quem chama pode mexer nelas)."""
+    _, mapa = proj.malha(rod.combo)
+    res = rod.passos[passo]
+    guard = rod.__dict__.setdefault("_esforcos", {})
+    g = guard.get(passo)
+    if g is None or g[0] is not mapa or g[1] is not res:
+        g = guard[passo] = (mapa, res, tabela(proj.sap, mapa, res, rod.combo))
+    return [dict(r) for r in g[2]]

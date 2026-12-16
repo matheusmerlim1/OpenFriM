@@ -7,6 +7,7 @@ O modelo não carrega unidade: usa a do arquivo de origem (ex.: kip, in) — `un
 """
 from __future__ import annotations
 
+import copy
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -124,3 +125,20 @@ class Modelo:
     def resumo(self) -> str:
         return (f"{self.titulo or '(sem título)'}: {len(self.nos)} nós, {len(self.barras)} barras, "
                 f"{len(self.secoes)} seções, {len(self.materiais)} materiais, {len(self.resultados)} resultado(s)")
+
+    def copia(self) -> "Modelo":
+        """Cópia independente para as iterações (cabos e cintas frouxos, apoios com atrito): o mesmo que
+        copy.deepcopy, mas objeto a objeto — nós, barras (e as ligações), seções e materiais são dataclasses com
+        campos imutáveis (números, tuplas), então copy.copy de cada um basta. O deepcopy da malha toda levava ~0,8 s
+        por iteração num andaime de 25 mil elementos (16/dez); as listas menos comuns seguem por deepcopy."""
+        novo = copy.copy(self)
+        novo.nos = [copy.copy(n) for n in self.nos]
+        novo.barras = [copy.copy(b) for b in self.barras]
+        for b in novo.barras:
+            b.lig_i, b.lig_j = copy.copy(b.lig_i), copy.copy(b.lig_j)
+        novo.secoes = [copy.copy(s) for s in self.secoes]
+        novo.materiais = [copy.copy(m) for m in self.materiais]
+        for k, v in self.__dict__.items():
+            if k not in ("nos", "barras", "secoes", "materiais", "titulo", "unidades", "origem"):
+                setattr(novo, k, copy.deepcopy(v))
+        return novo

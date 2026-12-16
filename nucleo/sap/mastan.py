@@ -32,10 +32,12 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
     mat_id = {nm: k for k, nm in enumerate(nomes_mat, start=1)}
 
     # seções
-    sec_id = {}
+    sec_id, sem_mod = {}, {}
 
     def secao_de(nm: str, mb: dict | None = None) -> int:
         """Seção do MASTAN2 com os modificadores da seção × os da barra (uma por combinação diferente)."""
+        if not mb and nm in sem_mod:            # barra sem modificador: a mesma conta de antes, guardada por seção
+            return sem_mod[nm]
         s = m.secoes[nm]
         md = {k: float(s.get(k, 1.0) or 1.0) * (mb or {}).get(k, 1.0) for k in MODS}
         chave = (nm, tuple(round(md[k], 9) for k in MODS))
@@ -52,6 +54,8 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
                                     A, I33, I22, J, cw, s.get("Z33", 0.0), s.get("Z22", 0.0),
                                     as2 * md["A2Mod"], as3 * md["A3Mod"]))
             sec_id[chave] = len(mod.secoes)
+        if not mb:
+            sem_mod[nm] = sec_id[chave]
         return sec_id[chave]
 
     for nm in m.secoes:
@@ -169,13 +173,14 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
     for f, b in m.barras.items():
         s = m.secoes[b["secao"]]
         xi, xj = m.juntas[b["i"]], m.juntas[b["j"]]
-        L = float(np.linalg.norm(xj - xi))
-        e1 = (xj - xi) / L
+        dx = xj - xi
+        L = math.sqrt(float(dx @ dx))               # = np.linalg.norm (vetor real), sem o custo de chamada
+        e1 = dx / L
         e2 = m.local2(f)
         card = _offset_cardinal(b["cardinal"], s, e2, cruz(e1, e2))
         oi, oj = deslocamentos_no(m, f)
         di, dj = card + oi, card + oj
-        tem_desloc = np.linalg.norm(di) > 0 or np.linalg.norm(dj) > 0
+        tem_desloc = float(di @ di) > 0 or float(dj @ dj) > 0
         ni_j, nj_j = mapa["juntas"][b["i"]], mapa["juntas"][b["j"]]
         if tem_desloc:
             ni, nj = novo_no(xi + di), novo_no(xj + dj)

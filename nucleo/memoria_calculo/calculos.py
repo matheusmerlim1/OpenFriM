@@ -50,28 +50,33 @@ def flechas(proj: Projeto, rod, passo: int = -1) -> dict:
     D = proj.deslocamentos_sap(rod, passo)[:, :3]
     P = np.asarray(g["pontos"], float)
     m = proj.sap
-    out = {}
-    for f, b in m.barras.items():
-        els = [e for e in range(len(g["barra"])) if int(g["barra"][e]) == f]
-        if not els:
-            continue
-        nos = sorted({int(n) for e in els for n in g["elementos"][e]})
-        pi, pj = m.juntas[b["i"]], m.juntas[b["j"]]
-        L = float(np.linalg.norm(pj - pi))
-        if L < 1e-6:
-            continue
-        u = (pj - pi) / L
-        ini = min(nos, key=lambda n: np.linalg.norm(P[n] - P[nos[0]]))
-        t_de = {n: float(np.clip((P[n] - P[ini]) @ u / L, 0, 1)) for n in nos}
-        ni = min(nos, key=lambda n: t_de[n])
-        nj = max(nos, key=lambda n: t_de[n])
-        melhor = (0.0, L, 0.0)
-        for n in nos:
-            t = t_de[n]
-            rel = D[n] - ((1 - t) * D[ni] + t * D[nj])
-            rel = rel - (rel @ u) * u                          # só a parte perpendicular ao eixo
-            d = float(np.linalg.norm(rel))
-            if d > melhor[0]:
-                melhor = (d, L, t * L)
-        out[f] = melhor
-    return out
+    # Vetorizado (16/dez, andaime de 7 mil barras: ~1 s por combinação no laço barra a barra, 60 s antes disso com a
+    # busca barras × elementos). Por barra: os nós dos seus elementos em ordem crescente (o 1º é a referência de t),
+    # t = posição relativa ao longo do eixo (0 a 1), ni/nj = o de menor/maior t (o 1º em caso de empate), e a flecha
+    # = maior |δ − interpolação| perpendicular ao eixo (o 1º em caso de empate).
+    E = np.asarray(g["elementos"], np.int64).reshape(-1, 2)
+    bar = np.asarray(g["barra"], np.int64)
+    ok = np.isin(bar, np.fromiter(m.barras, np.int64, len(m.barras)))
+    if not ok.any():
+        return {}
+    nn = max(len(P), 1)
+    chave = np.unique(np.concatenate([bar[ok] * nn + E[ok, 0], bar[ok] * nn + E[ok, 1]]))
+    fb, no = chave // nn, chave % nn                          # (barra, nó) ordenados por barra e nó
+    barras, ini, seg = np.unique(fb, return_index=True, return_inverse=True)
+    pi = np.array([m.juntas[m.barras[int(f)]["i"]] for f in barras], float)
+    pj = np.array([m.juntas[m.barras[int(f)]["j"]] for f in barras], float)
+    L = np.linalg.norm(pj - pi, axis=1)
+    U = (pj - pi) / np.where(L < 1e-6, 1.0, L)[:, None]
+    t = np.clip(np.einsum("kx,kx->k", P[no] - P[no[ini]][seg], U[seg]) / np.where(L < 1e-6, 1.0, L)[seg], 0, 1)
+
+    def primeiro(v):                                          # índice (em no) do 1º menor v de cada barra
+        o = np.lexsort((v, seg))
+        return o[np.r_[0, np.flatnonzero(np.diff(seg[o])) + 1]]
+    ni, nj = no[primeiro(t)][seg], no[primeiro(-t)][seg]
+    rel = D[no] - ((1 - t)[:, None] * D[ni] + t[:, None] * D[nj])
+    rel = rel - np.einsum("kx,kx->k", rel, U[seg])[:, None] * U[seg]      # só a parte perpendicular ao eixo
+    d = np.linalg.norm(rel, axis=1)
+    k = primeiro(-d)
+    res = {int(f): ((float(d[q]), float(L[s]), float(t[q] * L[s])) if d[q] > 0 else (0.0, float(L[s]), 0.0))
+           for s, (f, q) in enumerate(zip(barras, k)) if L[s] >= 1e-6}
+    return {f: res[f] for f in m.barras if f in res}

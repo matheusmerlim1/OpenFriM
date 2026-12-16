@@ -12,7 +12,6 @@ força de atrito aplicada) ou levantado (livre), até os estados e as forças de
 Eixos da malha de análise (MASTAN2): Y = vertical (Z do SAP2000), X e Z horizontais."""
 from __future__ import annotations
 
-import copy
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -46,7 +45,7 @@ def _livre(a: Apoio) -> int:
 
 def _modelo(base, aps: list[Apoio]):
     """Cópia da malha com cada apoio no estado atual."""
-    mod = copy.deepcopy(base)
+    mod = base.copia()                               # = deepcopy, objeto a objeto (Modelo.copia)
     for a in aps:
         no = mod.no(a.no)
         r, c = list(no.restricao), list(no.carga)
