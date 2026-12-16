@@ -1,6 +1,7 @@
 """Memória de cálculo do andaime no SMath Studio (.sm) — no formato da memória de andaime da equipe (SMath) (pedido de 15/dez): premissas,
 resumo executivo, documentos de referência, dimensões, resistências, cargas, verificações do PIOR CASO com as contas
-vivas (o SMath refaz: flambagem pela E3, interação H1-1, abraçadeiras pela expressão (10) da EN 12811-1), quadro-
+vivas (o SMath refaz: flambagem pela E3, interação H1-1, seção dos tubos pela equação (9) e abraçadeiras pela
+expressão (10) da EN 12811-1, com a errata do CEN), quadro-
 resumo, conclusão e, no fim, as análises do programa (imagens, tabela das abraçadeiras e o passo a passo AISC).
 Os números vêm de nucleo.memoria_andaime.dados."""
 from __future__ import annotations
@@ -22,8 +23,11 @@ def _cab(r, d: dict, dados: dict, proj) -> None:
     r.texto("Andaime tubular (tubo e abraçadeira) analisado como pórtico espacial no OpenFriM, análise linear de 1ª "
             "ordem, com as cargas e combinações do modelo. Tubos verificados pela AISC 360 (ASD — tensões admissíveis) "
             "com K = 1 e comprimento destravado = distância entre abraçadeiras (nós). Abraçadeiras verificadas pela "
-            "EN 12811-1:2003 (10.3.3.5, Tabela C.1), com Ed = γF·E e Rd = Rk/γM. Pés: reação máxima informada para o "
-            "dimensionamento da base (sapata/apoio).")
+            "EN 12811-1:2003 com a errata do CEN (10.3.3.5, Tabela C.1, expressão (10) com 2·MB,d), com Ed = γF·E e "
+            "Rd = Rk/γM; abraçadeiras que escorregam e giram (sem momento), hipótese a favor da segurança aceita pelo "
+            "10.2.3.4.1. Tubos verificados também pela EN 12811-1 10.3.3.2, equação (9) — interação de seção força "
+            "normal × momento com γF = 1,5 e γM = 1,1; a flambagem continua pela AISC 360 E3. Pés: reação máxima "
+            "informada para o dimensionamento da base (sapata/apoio).")
     if dados.get("premissas"):
         r.texto(dados["premissas"])
     r.titulo("2. Resumo executivo", nivel=1)
@@ -31,8 +35,9 @@ def _cab(r, d: dict, dados: dict, proj) -> None:
     r.texto(f"Fator de utilização máximo FU = {d['fu_max']:.2f} — o andaime {sit} às verificações do pior caso de "
             f"cada tipo de tubo e de abraçadeira ({len(d['quadro'])} verificações; quadro no item 8).", negrito=True)
     r.titulo("3. Documentos de referência", nivel=1)
-    r.texto("AISC 360 — Specification for Structural Steel Buildings (ASD).\nEN 12811-1:2003 — Temporary works "
-            "equipment, Part 1: Scaffolds — Performance requirements and general design (Anexo C: abraçadeiras).\n"
+    r.texto("AISC 360 — Specification for Structural Steel Buildings (ASD).\nEN 12811-1:2003 (com a errata do CEN; "
+            "UNE-EN 12811-1:2005) — Temporary works equipment, Part 1: Scaffolds — Performance requirements and "
+            "general design (10.3.3.2: tubos; Anexo C: abraçadeiras).\n"
             "EN 74-1 — Couplers, spigot pins and baseplates for use in falsework and scaffolds.\nNBR 6494 — "
             "Segurança nos andaimes.\nNR-18 e NR-35 — Segurança no trabalho em altura." +
             (f"\n{dados['referencias']}" if dados.get("referencias") else ""), alinhamento="left")
@@ -122,6 +127,42 @@ def _tubo(r, k: int, g: str, c: dict) -> None:
             alinhamento="left")
 
 
+def _tubo_en(r, k: int, x: dict) -> None:
+    """Pior tubo do grupo pela EN 12811-1 10.3.3.2, equação (9) — verificação de SEÇÃO (sem flambagem)."""
+    from nucleo.memoria_andaime import GRUPOS
+    from nucleo.normas import en12811 as EN
+    r.titulo(f"7.{k} {GRUPOS.get(x['papel'], x['papel'])} — seção pela EN 12811-1, equação (9) — barra {x['barra']} "
+             f"({x['secao']}), combinação {x['combo']}", nivel=2)
+    r.texto("Verificação de seção (10.3.3.2): momento de cálculo ≤ momento plástico reduzido pela força normal. A "
+            "flambagem deste tubo está na verificação pela AISC 360 E3 acima.", italico=True, alinhamento="left")
+    r.atribuir("D", f"{_num(x['D'], 1)}'mm", "Diâmetro externo")
+    r.atribuir("t", f"{_num(x['t'], 2)}'mm", "Espessura")
+    r.atribuir("F.y", f"{_num(x['fy'], 0)}'MPa", "Escoamento")
+    r.calcular("d.i", "D - 2*t", unidade="mm", descricao="Diâmetro interno", casas=1)
+    r.calcular("A", "π*(D^2 - d.i^2)/4", unidade="mm^2", descricao="Área", casas=1)
+    r.calcular("W.el", "π*(D^4 - d.i^4)/(32*D)", unidade="mm^3", descricao="Módulo elástico (B.2)", casas=0)
+    r.calcular("W.pl", "(D^3 - d.i^3)/6", unidade="mm^3", descricao="Módulo plástico (B.3)", casas=0)
+    r.calcular("α.pl", f"min({_num(EN.ALFA_PL_MAX, 2)}, W.pl/W.el)", descricao="Fator de forma, teto 1,25 (B.11)",
+               casas=3)
+    r.atribuir("γ.M", _num(x.get("_gm", EN.GAMA_M_ELU), 2), "Coeficiente do material (10.3.2.2)")
+    r.calcular("N.pld", "A*F.y/γ.M", unidade="kN", descricao="Força normal plástica de cálculo (B.10)", casas=2)
+    r.calcular("M.pld", "α.pl*W.el*F.y/γ.M", unidade="kN*m", descricao="Momento plástico de cálculo (B.11)", casas=3)
+    r.calcular("V.pld", "2*A*F.y/(π*sqrt(3)*γ.M)", unidade="kN", descricao="Cortante plástico de cálculo (B.12)",
+               casas=2)
+    r.atribuir("N.d", f"{_num(abs(x['N']) / 1e3, 3)}'kN", "Força normal de cálculo (×γF)")
+    r.atribuir("M.d", f"{_num(x['M'] / 1e6, 4)}'kN*'m", "Momento resultante de cálculo (×γF)")
+    r.atribuir("V.d", f"{_num(x['V'] / 1e3, 3)}'kN", "Cortante resultante de cálculo (×γF)")
+    r.verificar("V.d <= V.pld/3", "Condição da equação (9): 1 = vale")
+    if abs(x["N"]) < x["Npl_d"]:
+        r.calcular("M.plNd", "M.pld*cos(π/2*N.d/N.pld)", unidade="kN*m", descricao="Equação (9)", casas=3)
+        r.calcular("FU", "M.d/M.plNd", descricao="Utilização da seção", casas=3)
+    else:
+        r.calcular("FU", "N.d/N.pld + M.d/M.pld", descricao="|N| ≥ Npl,d: seção esgotada", casas=3)
+    r.verificar("FU <= 1", "1 = atende")
+    r.texto(f"Programa: razão {x['razao']:.3f} (governa {x['governa']})." + (f" {x['aviso']}." if x["aviso"] else ""),
+            italico=True, alinhamento="left")
+
+
 def _abracadeira(r, k: int, x: dict) -> None:
     sfx = x["tipo"].lower()
     r.titulo(f"7.{k} Abraçadeira {AB.TIPOS[x['tipo']].split(' (')[0].lower()} ({x['tipo']}) — nó {x['no']} ({x['papel2']}), combinação "
@@ -176,6 +217,10 @@ def gerar(proj, saida, d: dict, aisc: dict | None = None, analises: list[dict] |
     for g, c in d["piores"]:
         k += 1
         _tubo(r, k, g, c)
+    gm = d["abrac"]["gama_m"] if d.get("abrac") else 1.1
+    for x in d.get("tubos_en", []):
+        k += 1
+        _tubo_en(r, k, {**x, "_gm": gm})
     gf = d["abrac"]["gama_f"] if d.get("abrac") else 1.5
     for x in d["abracadeiras"]:
         k += 1

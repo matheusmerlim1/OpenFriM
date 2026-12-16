@@ -36,14 +36,23 @@ def _contrav(tmp_path, vento=True):
 
 def test_tabela_c1_e_resistencias_de_calculo():
     assert AB.TABELA_C1["RA"]["B"] == {"Fs": 15.0, "MB": 0.8, "Fp": 30.0, "MT": 0.13}
-    assert AB.TABELA_C1["SW"]["A"]["Fs"] == 10.0 and AB.TABELA_C1["SF"]["B"]["MB"] == 2.4
+    assert AB.TABELA_C1["SW"]["A"]["Fs"] == 10.0 and AB.TABELA_C1["SF"]["B"]["MB"] == 1.4
     assert AB.resistencias("RA", "B")["Fs"] == pytest.approx(15.0 / 1.1)
     assert AB.resistencias("SW", "BB")["Fs"] == 15.0 / 1.1                  # giratória BB → usa a B
     r = AB.avaliar("RA", {"Fs1": 4.0, "Fs2": 2.0, "Fp": 3.0, "MB": 0.1, "MT": 0.0, "tubos": 1})
-    esperado = 1.5 * 6.0 / (2 * 15 / 1.1) + 1.5 * 3 / (30 / 1.1) + 1.5 * 0.1 / (2.4 * 0.8 / 1.1)   # expressão (10)
+    esperado = 1.5 * 6.0 / (2 * 15 / 1.1) + 1.5 * 3 / (30 / 1.1) + 1.5 * 0.1 / (2.0 * 0.8 / 1.1)   # expressão (10)
     assert r["razoes"]["(10)"] == pytest.approx(esperado)
     a = AB.avaliar("RA", {"Fs1": 1.0, "Fs2": 0.0, "Fp": 0.0, "MB": 0.2, "MT": 0.0, "tubos": 1}, classe="A")
     assert "sem momento" in a["aviso"]                                      # classe A não tem MB na Tabela C.1
+
+
+def test_errata_cen_expressao_10_e_tabela_c1():
+    """Errata do CEN à EN 12811-1:2003 (aviso nacional da BS EN; já na UNE-EN 12811-1:2005): expressão (10) com
+    2,0·MB,d (não 2,4) e luva de atrito SF classe B com MB,k = 1,4 kN·m (não 2,4). Regressão: não voltar a 2,4."""
+    assert AB.DIV_MB_10 == 2.0 and AB.TABELA_C1["SF"]["B"]["MB"] == 1.4
+    r = AB.avaliar("RA", {"Fs1": 0.0, "Fs2": 0.0, "Fp": 0.0, "MB": 0.4, "MT": 0.0, "tubos": 1})
+    assert r["razoes"]["(10)"] == pytest.approx(1.5 * 0.4 / (2.0 * 0.8 / 1.1))      # = 0,825 (com 2,4 seria 0,6875)
+    assert "MB/(2·MB,d)" in AB.__doc__
 
 
 def test_forcas_das_barras_equilibram_cada_no(tmp_path):

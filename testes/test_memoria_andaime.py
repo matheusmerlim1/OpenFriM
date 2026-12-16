@@ -72,3 +72,33 @@ def test_botao_memoria_do_andaime(j, tmp_path):
     assert arq.exists() and j.aisc and j.abrac_res
     assert any((tmp_path / "rel" / "imagens").glob("*.png"))
     assert "Deformada" in arq.read_text(encoding="utf-8")              # análises do programa no fim
+
+
+def test_memoria_com_a_equacao_9_da_en12811(tmp_path):
+    """Pedido (16/dez): tubos também pela EN 12811-1 10.3.3.2, equação (9), ao lado da AISC (SMath) — no quadro
+    (antes das abraçadeiras) e no .sm com as contas vivas; a flambagem continua pela AISC E3."""
+    from nucleo import tubos_en12811 as TE
+    from nucleo.normas import en12811 as EN
+    p = _andaime(tmp_path)
+    a = p.verificar_aisc("1a", True, "interno")
+    ab = AB.verificar(p, ["D+L"])
+    d = MA.dados(p, a, ab)
+    assert [MA.GRUPOS[x["papel"]] for x in d["tubos_en"]] == ["Montantes (colunas)", "Longarinas", "Travessas",
+                                                                "Diagonais"]
+    for x in d["tubos_en"]:
+        g = MA.GRUPOS[x["papel"]]
+        assert x["razao"] == max(t["razao"] for t in ab["tubos_en"]["tubos"] if MA.GRUPOS[t["papel"]] == g)
+        pl = EN.plasticas(x["D"], x["t"], x["fy"])
+        Npl, Mpl = pl["Npl_k"] / 1.1, pl["Mpl_k"] / 1.1
+        assert x["razao"] == pytest.approx(max(x["M"] / (Mpl * math.cos(math.pi / 2 * abs(x["N"]) / Npl)),
+                                               x["V"] / (pl["Vpl_k"] / 1.1)))
+    q9 = [q for q in d["quadro"] if "equação (9)" in q["verificacao"]]
+    assert len(q9) == 4 and q9[0]["verificacao"].startswith("Montantes (colunas) — seção, EN 12811-1")
+    assert d["quadro"].index(q9[-1]) < next(k for k, q in enumerate(d["quadro"]) if q["verificacao"].startswith("Abraçadeira"))
+    assert d["fu_max"] >= max(q["fu"] for q in q9)
+    txt = MS.gerar(p, tmp_path / "m.sm", d, a).read_text(encoding="utf-8")
+    ET.fromstring(txt)
+    for s in ("seção pela EN 12811-1, equação (9)", "AISC 360 E3", "errata do CEN", "UNE-EN 12811-1:2005", "W.pl",
+              "M.plNd"):
+        assert s in txt, s
+    assert TE.mais_carregado(ab["tubos_en"])["razao"] == max(x["razao"] for x in d["tubos_en"])

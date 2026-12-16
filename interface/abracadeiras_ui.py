@@ -1,5 +1,5 @@
-"""Diálogo das abraçadeiras do andaime (EN 12811-1:2003, 10.3.3.5 e Anexo C): combinações características, classe
-da abraçadeira (Tabela C.1) e coeficientes parciais γF e γM."""
+"""Diálogo das abraçadeiras do andaime (EN 12811-1:2003 com a errata do CEN, 10.3.3.5 e Anexo C; tubos pela equação (9)
+do 10.3.3.2): combinações características, classe da abraçadeira (Tabela C.1) e coeficientes parciais γF e γM."""
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
@@ -28,8 +28,9 @@ class DialogoAbracadeiras(QDialog):
             f"{n_abracadeiras} abraçadeira(s) nos cruzamentos dos tubos (Andaime / Contraventamento): ortogonal (RA) "
             "nas travessas e longarinas, giratória (SW) nas diagonais. Cada uma é verificada ao escorregamento ao "
             "longo dos dois tubos, arrancamento, momento cruciforme e de rotação (Tabela C.1) e, na ortogonal, pela "
-            "interação (10) do item 10.3.3.5. Marque as combinações de cargas CARACTERÍSTICAS (sem fatores): o "
-            "programa multiplica por γF.")
+            "interação (10) do item 10.3.3.5 (com a errata do CEN: 2·MB,d). Os tubos são verificados junto pela "
+            "equação (9) do 10.3.3.2 (seção; a flambagem fica com a AISC E3). Marque as combinações de cargas "
+            "CARACTERÍSTICAS (sem fatores): o programa multiplica por γF.")
         ajuda.setWordWrap(True)
         v.addWidget(ajuda)
         v.addWidget(QLabel("Combinações (cargas características):"))

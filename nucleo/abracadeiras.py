@@ -1,4 +1,5 @@
-"""Abraçadeiras do andaime (tubo e braçadeira) pela EN 12811-1:2003 — 10.3.3.5 e Anexo C.
+"""Abraçadeiras do andaime (tubo e braçadeira) pela EN 12811-1:2003 (com a errata do CEN; UNE-EN 12811-1:2005) —
+10.3.3.5 e Anexo C.
 
 Cada cruzamento de tubos de um Andaime ou Contraventamento é uma abraçadeira: o tubo que passa pelo nó (o montante,
 ou o que atravessa) é o tubo 1; cada outro tubo que chega nele é ligado por uma abraçadeira ortogonal (RA,
@@ -8,7 +9,10 @@ barras dele ali) vira: escorregamento ao longo do tubo 1 (Fs1) e do tubo 2 (Fs2)
 
 Ed = γF · (efeito das combinações características), γF = 1,5 (10.3.2.1); Rd = Rk / γM, γM = 1,1 (10.3.2.2);
 Rk da Tabela C.1. Verifica cada esforço ≤ resistência e, na ortogonal, a interação (10):
-(Fs1 + Fs2)/(2·Fs,d) + Fp/Fp,d + MB/(2,4·MB,d) ≤ 1. Feixe de N tubos: cada tubo com a sua abraçadeira (÷ N)."""
+(Fs1 + Fs2)/(2·Fs,d) + Fp/Fp,d + MB/(2·MB,d) ≤ 1. Feixe de N tubos: cada tubo com a sua abraçadeira (÷ N).
+Errata do CEN (aviso nacional da BS EN; já incorporada na UNE-EN 12811-1:2005): na expressão (10) o divisor do
+momento é 2,0·MB,d (o texto de 2003 trazia 2,4) e na Tabela C.1 a luva de atrito (SF) classe B tem MB,k = 1,4 kN·m
+(2003 trazia 2,4)."""
 from __future__ import annotations
 
 import numpy as np
@@ -18,12 +22,13 @@ from nucleo import trelica3d as T3
 NORMA = "EN 12811-1:2003"
 GAMA_F, GAMA_M = 1.5, 1.1                       # 10.3.2.1 (ELU, cargas permanentes e variáveis) e 10.3.2.2
 TIPOS = {"RA": "Ortogonal (RA)", "SW": "Giratória (SW)", "PA": "Paralela (PA)"}
+DIV_MB_10 = 2.0                                  # expressão (10), errata do CEN: 2,0·MB,d (o texto de 2003 trazia 2,4)
 # Tabela C.1 — valores característicos (kN, kN·m); "---" da norma = ausente (classe sem esse valor)
 TABELA_C1 = {
     "RA": {"A": {"Fs": 10.0, "Fp": 20.0}, "B": {"Fs": 15.0, "MB": 0.8, "Fp": 30.0, "MT": 0.13},
            "AA": {"Fs": 15.0}, "BB": {"Fs": 25.0}},
     "SW": {"A": {"Fs": 10.0}, "B": {"Fs": 15.0}},
-    "SF": {"A": {"Fs": 6.0}, "B": {"Fs": 9.0, "MB": 2.4}},
+    "SF": {"A": {"Fs": 6.0}, "B": {"Fs": 9.0, "MB": 1.4}},           # errata do CEN: 1,4 (não 2,4)
     "PA": {"A": {"Fs": 10.0}, "B": {"Fs": 15.0}},
 }
 CLASSES = {"B": "Classe B (EN 74-1; vale para EN 74:1988)", "A": "Classe A", "BB": "Classe BB", "AA": "Classe AA"}
@@ -237,7 +242,7 @@ def avaliar(tipo: str, e: dict, classe: str = "B", gama_f: float = GAMA_F, gama_
             r["MT"] = ed["MT"] / rd["MT"]
         if ("MB" not in rd and ed["MB"] > 1e-3) or ("MT" not in rd and ed["MT"] > 1e-3):
             aviso = f"classe {classe} sem momento na Tabela C.1 (ligação rígida no modelo)"
-        r["(10)"] = (ed["Fs1"] + ed["Fs2"]) / (2 * rd["Fs"]) + r["Fp"] + (ed["MB"] / (2.4 * rd["MB"])
+        r["(10)"] = (ed["Fs1"] + ed["Fs2"]) / (2 * rd["Fs"]) + r["Fp"] + (ed["MB"] / (DIV_MB_10 * rd["MB"])
                                                                           if "MB" in rd else 0.0)
     else:
         r["Fs"] = max(ed["Fs1"], ed["Fs2"]) / rd["Fs"]
@@ -246,9 +251,12 @@ def avaliar(tipo: str, e: dict, classe: str = "B", gama_f: float = GAMA_F, gama_
 
 
 def verificar(proj, combos: list[str] | None = None, classe: str = "B", gama_f: float = GAMA_F,
-              gama_m: float = GAMA_M, motor: str = "interno", analise: str = "1a", progresso=None) -> dict:
+              gama_m: float = GAMA_M, motor: str = "interno", analise: str = "1a", progresso=None,
+              tubos: bool = True) -> dict:
     """{'abracadeiras': [ {no, tipo, feature, papel2, combo, razao, governa, razoes, Ed, Rd, aviso, tubos} ],
-    'classe', 'gama_f', 'gama_m', 'combos'} — a pior combinação de cada abraçadeira."""
+    'classe', 'gama_f', 'gama_m', 'combos', 'tubos_en'} — a pior combinação de cada abraçadeira; tubos: também os
+    tubos pela equação (9) (nucleo.tubos_en12811), com os mesmos esforços, em 'tubos_en' (None se não pedido)."""
+    from nucleo import tubos_en12811 as TE
     m = proj.sap
     abs_ = abracadeiras(m)
     if not abs_:
@@ -256,12 +264,15 @@ def verificar(proj, combos: list[str] | None = None, classe: str = "B", gama_f: 
     combos = list(combos or proj.combos)
     if not combos:
         raise ValueError("defina ao menos uma combinação (cargas características)")
-    pior: dict = {}
+    pior, pior_t = {}, {}
+    btub = TE.barras_tubo(m) if tubos else {}
     for k, c in enumerate(combos):
         rod = proj.rodadas.get((c, analise)) or proj.rodar(c, analise, motor)
         if progresso:
             progresso(k + 1, len(combos), c)
-        pontas = _pontas(proj.esforcos(rod))
+        linhas = proj.esforcos(rod)
+        pontas = _pontas(linhas)
+        TE.acumular(pior_t, m, linhas, c, btub, gama_f, gama_m)
         for i, ab in enumerate(abs_):
             e = esforcos(m, ab, pontas)
             r = avaliar(ab["tipo"], e, classe, gama_f, gama_m)
@@ -269,7 +280,8 @@ def verificar(proj, combos: list[str] | None = None, classe: str = "B", gama_f: 
                 pior[i] = {**{x: ab[x] for x in ("no", "tipo", "feature", "papel2")},
                            "tubo2": [f for f, _ in ab["tubo2"]], "combo": c, "tubos": e["tubos"], **r}
     return {"abracadeiras": [pior[i] for i in range(len(abs_))], "classe": classe, "gama_f": gama_f,
-            "gama_m": gama_m, "combos": combos, "norma": NORMA}
+            "gama_m": gama_m, "combos": combos, "norma": NORMA,
+            "tubos_en": TE.resultado(pior_t, combos, gama_f, gama_m) if pior_t else None}
 
 
 def mais_carregada(res: dict) -> tuple[dict, dict]:

@@ -3,7 +3,8 @@ igual à memória de andaime em SMath — onde é analisado o pior caso e no fin
 
 Aqui só os NÚMEROS (puro, testado): dimensões do conjunto de tubos, tubo e material, cargas, o pior caso de cada
 tipo de tubo (montantes, longarinas, travessas, diagonais — pela razão da verificação AISC do programa), as
-abraçadeiras mais solicitadas (EN 12811-1, nucleo.abracadeiras), a maior reação nos pés e o quadro-resumo
+abraçadeiras mais solicitadas (EN 12811-1, nucleo.abracadeiras), o pior tubo de cada grupo pela equação (9) da
+EN 12811-1 (seção, nucleo.tubos_en12811 — a flambagem fica com a AISC E3), a maior reação nos pés e o quadro-resumo
 (Solicitante / Admissível / FU / Situação). O SMath Studio (.sm) sai em nucleo.memoria_andaime_sm."""
 from __future__ import annotations
 
@@ -145,6 +146,10 @@ def quadro(piores: list, abrac: dict | None) -> list[dict]:
             lin.append({"verificacao": f"{g} — força e flexão, {c['eq_h1']} (barra {c['barra']})",
                         "solicitante": f"{c['Pr']:.2f} kN; {c['Mr']:.3f} kN·m",
                         "admissivel": f"{c['Pa']:.2f} kN; {c['Ma']:.3f} kN·m", "fu": c["razao"]})
+    for x in piores_tubos_en(abrac):
+        lin.append({"verificacao": f"{GRUPOS.get(x['papel'], x['papel'])} — seção, EN 12811-1 equação (9) (barra "
+                                   f"{x['barra']})", "solicitante": f"{abs(x['N']) / 1e3:.2f} kN; {x['M'] / 1e6:.3f} kN·m",
+                    "admissivel": f"Mpl,N,d = {x['MplN_d'] / 1e6:.3f} kN·m", "fu": x["razao"]})
     for x in piores_abracadeiras(abrac):
         ed = x["Ed"]
         lin.append({"verificacao": f"Abraçadeira {AB.TIPOS[x['tipo']].split(' (')[0].lower()} ({x['tipo']}) — nó {x['no']} ({x['governa']})",
@@ -153,6 +158,19 @@ def quadro(piores: list, abrac: dict | None) -> list[dict]:
     for d in lin:
         d["situacao"] = _situacao(d["fu"])
     return lin
+
+
+def piores_tubos_en(abrac: dict | None) -> list[dict]:
+    """O tubo de maior razão pela equação (9) da EN 12811-1 em cada grupo (montantes, longarinas…), na ordem de
+    GRUPOS — vem de abracadeiras.verificar (chave 'tubos_en', nucleo.tubos_en12811)."""
+    te = (abrac or {}).get("tubos_en") or {}
+    por: dict = {}
+    for x in te.get("tubos", []):
+        g = GRUPOS.get(x["papel"], "Outras barras")
+        if g not in por or x["razao"] > por[g]["razao"]:
+            por[g] = x
+    ordem = list(dict.fromkeys(GRUPOS.values())) + ["Outras barras"]
+    return [por[g] for g in ordem if g in por]
 
 
 def piores_abracadeiras(abrac: dict | None) -> list[dict]:
@@ -180,6 +198,6 @@ def dados(proj, aisc: dict, abrac: dict | None = None, analise: str = "1a") -> d
     return {"dim": dimensoes(m, mont or barras), "secoes": [_secao(m, s) for s in secs], "n_tubos": len(barras),
             "peso": peso_tubos(m, barras), "cargas": cargas(m), "combos": combos,
             "combinacoes": {c: m.combos[c] for c in combos if c in m.combos}, "piores": piores,
-            "abracadeiras": piores_abracadeiras(abrac), "abrac": abrac, "reacao": maior_reacao(proj, combos, analise),
+            "abracadeiras": piores_abracadeiras(abrac), "abrac": abrac, "tubos_en": piores_tubos_en(abrac), "reacao": maior_reacao(proj, combos, analise),
             "quadro": q, "fu_max": max((d["fu"] for d in q), default=0.0),
             "atende": all(d["situacao"] == "OK" for d in q)}

@@ -220,6 +220,9 @@ class RibbonMixin:
         for _n in _NORMAS:
             p.grande(c("norma", _n, lambda n=_n: self.abrir_referencia(n),
                        f"{_NORMAS[_n]['titulo']}: fatores, equações e o passo a passo da barra mais solicitada"))
+        from nucleo.normas import en12811 as _EN
+        p.grande(c("norma", _EN.NOME, lambda: self.abrir_referencia(_EN.NOME),
+                   f"{_EN.TITULO}: andaime de tubo e abraçadeira — coeficientes, abraçadeiras (Anexo C), tubos (9), flechas"))
         tr = QToolBar("CommandManager")
         tr.setObjectName("command_manager")
         tr.setMovable(False)

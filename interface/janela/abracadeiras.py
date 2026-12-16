@@ -50,9 +50,15 @@ class AbracadeirasMixin:
         avisos = {x["aviso"] for x in res["abracadeiras"] if x["aviso"]}
         for a in sorted(avisos):
             self.log("Abraçadeiras: " + a)
+        te = res.get("tubos_en")
+        if te:
+            from nucleo import tubos_en12811 as TE
+            self.log(TE.resumo(te))
+            self.log("Tubo mais carregado (equação (9)): " + TE.texto_tubo(TE.mais_carregado(te)))
         self._dica_modo()
         self.desenhar()
-        self._mostrar_tabelas_extra([AB.tabela(res, self.proj.sap.nome_junta)])
+        self._mostrar_tabelas_extra([AB.tabela(res, self.proj.sap.nome_junta)] +
+                                    ([TE.tabela(te, self.proj.sap.nome_barra)] if te else []))
 
     def mostrar_abracadeiras(self, modo: str, escolher=None):
         """Seta do botão: todas / só a maior / escolher um ponto / ocultar. Sem verificação ainda: verifica antes."""
@@ -112,6 +118,8 @@ class AbracadeirasMixin:
         if not pior:
             return
         maior, _ = AB.mais_carregada(self.abrac_res)
+        if modo in ("todas", "maior"):
+            self._desenhar_tubo_en(pl)
         nos = [maior["no"]] if modo == "maior" and maior["no"] in pior else sorted(pior)
         pts = np.array([m.juntas[n] for n in nos], float)
         cores = [faixa_aisc(pior[n]) for n in nos]
@@ -143,3 +151,18 @@ class AbracadeirasMixin:
             linhas.append(f"{AB.TIPOS[a['tipo']]} ({a['papel2']}): {a['razao']:.2f} — Fs1 {ed['Fs1']:.1f} · "
                           f"Fs2 {ed['Fs2']:.1f} · Fp {ed['Fp']:.1f} kN ({a['combo']}, governa {a['governa']})")
         return "\n".join(linhas)
+
+    def _desenhar_tubo_en(self, pl):
+        """O tubo de maior razão pela equação (9) da EN 12811-1: barra grossa na cor da faixa, com o valor."""
+        import pyvista as pv
+        from interface.janela.constantes import faixa_aisc
+        from nucleo import tubos_en12811 as TE
+        x = TE.mais_carregado(self.abrac_res.get("tubos_en"))
+        m = self.proj.sap
+        if x is None or x["barra"] not in m.barras:
+            return
+        a, b = (np.asarray(m.juntas[m.barras[x["barra"]][k]], float) for k in ("i", "j"))
+        pl.add_mesh(pv.Line(a, b), color=faixa_aisc(x["razao"]), line_width=7, pickable=False, name="abrac_tubo_en")
+        pl.add_point_labels([(a + b) / 2], [f"tubo {m.nome_barra(x['barra'])}: eq. (9) {x['razao']:.2f}"],
+                            font_size=11, point_size=1, shape_color="white", shape_opacity=0.8, always_visible=True,
+                            name="abrac_tubo_en_rot")
