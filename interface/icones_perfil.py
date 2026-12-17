@@ -151,6 +151,18 @@ def _icone_perfil(nome, p, pen, ponto, azul, cinza, laranja) -> bool:
         p.drawLine(QPointF(6, 29), QPointF(26, 29))
     elif nome == "andaime":
         _andaime_mini(p, pen, cinza, azul)
+    elif nome == "plataforma":                                # piso em perspectiva sobre montantes + guarda-corpo
+        pen(cinza, 2.2)
+        for x0, y0 in ((4, 17), (20, 17), (12, 11), (28, 11)):
+            p.drawLine(QPointF(x0, y0), QPointF(x0, y0 + 13))
+        p.setBrush(QColor(120, 170, 230, 120))
+        pen(azul, 1.6)
+        p.drawPolygon(_pol((4, 17), (20, 17), (28, 11), (12, 11)))
+        p.setBrush(Qt.NoBrush)
+        pen(laranja, 1.6)
+        p.drawPolyline(_pol((4, 9), (20, 9), (28, 3)))
+        for x0, y0 in ((4, 17), (20, 17), (28, 11)):
+            p.drawLine(QPointF(x0, y0), QPointF(x0, y0 - 8))
     elif nome == "contrav":                                   # dois pilares com X e horizontais entre eles
         _tubo(p, pen, cinza, 6, 3, 6, 29, 3.0)
         _tubo(p, pen, cinza, 26, 3, 26, 29, 3.0)

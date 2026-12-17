@@ -15,7 +15,7 @@ TOL = 1.0
 def andaimes(m) -> list[dict]:
     """Features Andaime do modelo."""
     from nucleo.esboco import esboco_do_modelo
-    return [t for t in T3.lista(esboco_do_modelo(m)) if t.get("tipo") == "andaime"]
+    return [t for t in T3.lista(esboco_do_modelo(m)) if t.get("tipo") in ("andaime", "plataforma")]
 
 
 def contraventamentos(m) -> list[dict]:

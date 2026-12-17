@@ -29,6 +29,9 @@ PAU_DE_CARGA = (
     ("incluir_tubo", "incluir_tubo", "Incluir tubo", "Tubo novo entre dois pontos (nó ou meio de barra), dentro do "
      "andaime/treliça"),
     ("cabo", "cabo", "Cabo", "Estai / cabo de içamento: barra que só trabalha à tração (frouxo se comprimido)"))
+PLATAFORMA = (("plataforma", "plataforma", "Plataforma", "Plataforma de trabalho de tubo e abraçadeira sobre um contorno "
+               "FECHADO do esboço (qualquer polígono): montantes, longarinas, travessas, guarda-corpo e diagonais — "
+               "altura, vãos e travessas ajustáveis (é o Andaime na forma \"Plataforma sobre esboço\")"),)
 
 
 def botoes(j, p, c):
@@ -57,7 +60,7 @@ def aba_pau_de_carga(j, cm, c):
     """Aba 3: gerar a estrutura (Treliça, Torre, Andaime, Contraventamento) | mexer nos tubos | Cabo."""
     p = cm.aba("3 Treliça e pau de carga", "Pau de carga e andaime: treliça de N tubos, torre, andaime, "
                "contraventamento, ajuste tubo a tubo e cabos")
-    _grandes(j, p, c, PAU_DE_CARGA[:4])
+    _grandes(j, p, c, PAU_DE_CARGA[:3] + PLATAFORMA + PAU_DE_CARGA[3:4])
     p.separador()
     _grandes(j, p, c, PAU_DE_CARGA[4:7])
     p.separador()
