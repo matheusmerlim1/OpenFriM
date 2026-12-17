@@ -12,9 +12,19 @@ import math
 import numpy as np
 
 PADROES = {"x": "X (duas diagonais por painel)", "warren": "Warren (diagonais alternadas, sem montantes)",
-           "simples": "Diagonal simples (todas no mesmo sentido, com montantes)"}
+           "simples": "Diagonal simples (todas no mesmo sentido, com montantes)",
+           "warren_m": "Warren com montantes", "pratt": "Pratt (diagonais descem para o meio, com montantes)",
+           "howe": "Howe (diagonais sobem para o meio, com montantes)"}
 PLANTA = {"nenhum": "Sem contraventamento em planta", "extremos": "X em planta na base e no topo",
-          "todos": "X em planta em todos os níveis"}
+          "todos": "X em planta em todos os níveis", "passo": "X em planta a cada N painéis"}
+FACES = {"todas": "Diagonais em todas as faces", "laterais": "Só nas faces laterais (em pé)",
+         "horizontais": "Só nas faces de cima e de baixo"}
+# opções da Treliça/Torre (17/dez): faces com diagonal, travamento em planta a cada N, recuo (+) / balanço (−) nas
+# pontas da linha — padrões neutros (geometria de antes)
+PADRAO_LINHA = dict(faces_d="todas", planta_n=1.0, recuo0=0.0, recuo1=0.0)
+NUM = ("planta_n", "recuo0", "recuo1")
+TXT = ("faces_d",)
+SIM: tuple = ()
 PAPEIS = ("banzo", "montante", "diagonal", "planta")
 PONTAS = {"ambas": "Fechadas no eixo nas duas pontas (pino no pé e na cabeça)", "inicio": "Fechada só no início",
           "fim": "Fechada só no fim", "nenhuma": "Abertas (banzos param na seção)"}
@@ -46,53 +56,93 @@ def secao(n: int, b: float, h: float) -> list[tuple[float, float]]:
     raise ValueError("número de tubos: 1 ou mais")
 
 
-def estrutura(c0, c1, paineis: int, padrao: str = "x", fechado: bool = True, planta: str = "nenhum") -> list:
+def opcoes(t: dict, recuo: bool = True) -> dict:
+    """Argumentos extras de trelica_linha/torre a partir da feature (arquivos antigos: padrões neutros)."""
+    o = dict(faces=t.get("faces_d", "todas"), planta_n=int(t.get("planta_n", 1) or 1))
+    if recuo:
+        o.update(planta=t.get("planta", "nenhum"), recuo0=float(t.get("recuo0", 0) or 0),
+                 recuo1=float(t.get("recuo1", 0) or 0))
+    return o
+
+
+def _com_diagonal(c0, c1, i: int, j: int, faces: str) -> bool:
+    """A face (i, j) leva diagonais? laterais = em pé (normal quase horizontal); horizontais = em cima/embaixo."""
+    if faces == "todas":
+        return True
+    nrm = np.cross(c1[i] - c0[i], c0[j] - c0[i])
+    deitada = abs(float(nrm[2])) > 0.7 * float(np.linalg.norm(nrm))
+    return deitada if faces == "horizontais" else not deitada
+
+
+def _diagonal(P, k: int, m: int, i: int, j: int, padrao: str, fi: int) -> list:
+    """Diagonais do painel k da face (i, j) — i é o banzo de baixo na treliça plana."""
+    if padrao == "x":
+        return [(P[k][i], P[k + 1][j], "diagonal"), (P[k][j], P[k + 1][i], "diagonal")]
+    if padrao in ("pratt", "howe"):
+        desce = (k < m / 2) == (padrao == "pratt")         # Pratt: de cima, perto do apoio, para baixo no meio
+        return [(P[k][j], P[k + 1][i], "diagonal") if desce else (P[k][i], P[k + 1][j], "diagonal")]
+    if padrao == "simples" or (k + fi) % 2 == 0:
+        return [(P[k][i], P[k + 1][j], "diagonal")]
+    return [(P[k][j], P[k + 1][i], "diagonal")]
+
+
+def estrutura(c0, c1, paineis: int, padrao: str = "x", fechado: bool = True, planta: str = "nenhum",
+              faces: str = "todas", planta_n: int = 1) -> list:
     """Banzos de cada canto de c0 até o canto correspondente de c1, divididos em `paineis` estações; montantes e
-    diagonais em cada face (par de cantos vizinhos); contraventamento em planta nas estações pedidas."""
+    diagonais em cada face (par de cantos vizinhos; `faces` escolhe quais levam diagonal); contraventamento em
+    planta nas estações pedidas ("passo": a cada planta_n painéis e no fim)."""
     if padrao not in PADROES:
         raise ValueError(f"padrão de diagonais desconhecido: {padrao}")
+    if faces not in FACES:
+        raise ValueError(f"faces com diagonal desconhecidas: {faces}")
     c0, c1 = np.asarray(c0, float), np.asarray(c1, float)
     n, m = len(c0), max(1, int(paineis))
     P = [c0 + (c1 - c0) * k / m for k in range(m + 1)]
     segs = [(P[k][i], P[k + 1][i], "banzo") for i in range(n) for k in range(m)]
     if n == 1:
         return segs
-    faces = [(i, i + 1) for i in range(n - 1)] + ([(n - 1, 0)] if fechado and n > 2 else [])
-    for fi, (i, j) in enumerate(faces):
+    pares = [(i, i + 1) for i in range(n - 1)] + ([(n - 1, 0)] if fechado and n > 2 else [])
+    for fi, (i, j) in enumerate(pares):
+        diag = _com_diagonal(c0, c1, i, j, faces)
         for k in range(m + 1):
-            if padrao != "warren" or k in (0, m):
+            if padrao != "warren" or k in (0, m) or not diag:
                 segs.append((P[k][i], P[k][j], "montante"))
-        for k in range(m):
-            if padrao == "x":
-                segs += [(P[k][i], P[k + 1][j], "diagonal"), (P[k][j], P[k + 1][i], "diagonal")]
-            elif padrao == "simples" or (k + fi) % 2 == 0:
-                segs.append((P[k][i], P[k + 1][j], "diagonal"))
-            else:
-                segs.append((P[k][j], P[k + 1][i], "diagonal"))
+        for k in range(m if diag else 0):
+            segs += _diagonal(P, k, m, i, j, padrao, fi)
     if n >= 4 and fechado and planta != "nenhum":
-        niveis = range(m + 1) if planta == "todos" else (0, m)
+        passo = max(1, int(planta_n))
+        niveis = range(m + 1) if planta == "todos" else sorted({*range(0, m + 1, passo), m}) if planta == "passo" \
+            else (0, m)
         for k in niveis:
             segs += [(P[k][0], P[k][n // 2], "planta"), (P[k][1], P[k][(1 + n // 2) % n], "planta")]
     return segs
 
 
 def trelica_linha(a, b, n: int, b0: float, h0: float, b1: float | None = None, h1: float | None = None,
-                  painel: float = 1000.0, padrao: str = "x", rot: float = 0.0, pontas: str = "nenhuma") -> list:
+                  painel: float = 1000.0, padrao: str = "x", rot: float = 0.0, pontas: str = "nenhuma",
+                  planta: str = "nenhum", faces: str = "todas", planta_n: int = 1, recuo0: float = 0.0,
+                  recuo1: float = 0.0) -> list:
     """Treliça ao longo da linha a→b com n tubos; seção b0×h0 no início e b1×h1 no fim (afunilada se diferentes);
     rot gira a seção em torno da linha (graus). pontas fechadas: os banzos convergem para o ponto da linha (pino do
-    pé/cabeça da lança) — é por ele que a treliça se liga ao resto do modelo."""
+    pé/cabeça da lança) — é por ele que a treliça se liga ao resto do modelo. recuo0/recuo1: a 1ª/última seção fica
+    recuada (+) ou em balanço (−) em relação às pontas da linha."""
     a, b = np.asarray(a, float), np.asarray(b, float)
     L = float(np.linalg.norm(b - a))
     if L < 1e-6:
         raise ValueError("linha sem comprimento")
-    _, e2, e3 = base_local(b - a)
+    e1, e2, e3 = base_local(b - a)
+    a0, b0_ = a + e1 * float(recuo0), b - e1 * float(recuo1)
+    L = float((b0_ - a0) @ e1)
+    if L < 1.0:
+        raise ValueError("recuos maiores que a linha")
     t = math.radians(rot)
     e2, e3 = math.cos(t) * e2 + math.sin(t) * e3, -math.sin(t) * e2 + math.cos(t) * e3
     b1 = b0 if not b1 else b1
     h1 = h0 if not h1 else h1
-    c0 = [a + y * e2 + z * e3 for y, z in secao(n, b0, h0)]
-    c1 = [b + y * e2 + z * e3 for y, z in secao(n, b1, h1)]
-    segs = estrutura(c0, c1, max(1, round(L / painel)), padrao, fechado=n >= 3)
+    c0 = [a0 + y * e2 + z * e3 for y, z in secao(n, b0, h0)]
+    c1 = [b0_ + y * e2 + z * e3 for y, z in secao(n, b1, h1)]
+    segs = estrutura(c0, c1, max(1, round(L / painel)), padrao, fechado=n >= 3, planta=planta, faces=faces,
+                     planta_n=planta_n)
     if n > 1:
         if pontas in ("ambas", "inicio"):
             segs += [(a, c, "banzo") for c in c0]
@@ -102,7 +152,7 @@ def trelica_linha(a, b, n: int, b0: float, h0: float, b1: float | None = None, h
 
 
 def torre(cantos, altura: float, painel: float = 1000.0, padrao: str = "x", planta: str = "nenhum",
-          inverter: bool = False) -> list:
+          inverter: bool = False, faces: str = "todas", planta_n: int = 1) -> list:
     """Torre que sobe do polígono `cantos` (em planta, na ordem do contorno): um pilar em cada canto, na normal do
     plano do polígono (para +Z se possível; `inverter` desce)."""
     c0 = np.asarray(cantos, float)
@@ -119,7 +169,8 @@ def torre(cantos, altura: float, painel: float = 1000.0, padrao: str = "x", plan
         nrm = -nrm
     if inverter:
         nrm = -nrm
-    return estrutura(c0, c0 + nrm * altura, max(1, round(altura / painel)), padrao, fechado=True, planta=planta)
+    return estrutura(c0, c0 + nrm * altura, max(1, round(altura / painel)), padrao, fechado=True, planta=planta,
+                     faces=faces, planta_n=planta_n)
 
 
 def contorno_fechado(linhas: list[dict], k0: int, tol: float = 1.0) -> list[np.ndarray] | None:

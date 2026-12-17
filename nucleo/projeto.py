@@ -372,7 +372,7 @@ class Projeto:
             if not por_barra[f]:
                 continue
             s = self.sap.secoes[b["secao"]]
-            if str(s.get("Shape", "")) not in FORMAS_VERIFICADAS:     # analisada, mas sem verificação (aviso na leitura)
+            if str(s.get("Shape", "")) not in FORMAS_VERIFICADAS + (("Angle",) if norma.startswith("AISC 360") else ()):
                 continue
             mat = self.sap.materiais[s["Material"]]
             L = float(np.linalg.norm(self.sap.juntas[b["j"]] - self.sap.juntas[b["i"]]))
