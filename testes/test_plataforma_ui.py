@@ -122,25 +122,27 @@ def test_nenhum_texto_do_painel_cortado(j, monkeypatch, tema):
     j.resize(1366, 768)
     j.show()
     j.definir_tema(tema)
-    _contorno(j)
-    j.ac_plataforma.trigger()
-    _cliques(j, monkeypatch, [0])
-    j.esb.clique_trelica(0, 0)
-    QApplication.processEvents()
-    pfs = j.esb.pfs
-    for lb in pfs.findChildren(QLabel):
-        if lb.isVisible() and lb.text():
-            assert lb.wordWrap() or lb.width() >= lb.sizeHint().width() - 1, lb.text()
-            assert lb.visibleRegion().boundingRect().height() >= min(lb.height(), lb.sizeHint().height()) - 1 or \
-                lb.wordWrap(), lb.text()
-    for w in pfs.campos.values():
-        assert w.width() >= min(w.minimumSizeHint().width(), 60) - 1
-    if PRINTS:
-        j.desenhar()
+    try:
+        _contorno(j)
+        j.ac_plataforma.trigger()
+        _cliques(j, monkeypatch, [0])
+        j.esb.clique_trelica(0, 0)
         QApplication.processEvents()
-        j.grab().save(os.path.join(PRINTS, f"plataforma_{tema}.png"))
-        pfs.grab().save(os.path.join(PRINTS, f"plataforma_painel_{tema}.png"))
-    j.definir_tema("claro")
+        pfs = j.esb.pfs
+        for lb in pfs.findChildren(QLabel):
+            if lb.isVisible() and lb.text():
+                assert lb.wordWrap() or lb.width() >= lb.sizeHint().width() - 1, lb.text()
+                assert lb.visibleRegion().boundingRect().height() >= min(lb.height(), lb.sizeHint().height()) - 1 or \
+                    lb.wordWrap(), lb.text()
+        for w in pfs.campos.values():
+            assert w.width() >= min(w.minimumSizeHint().width(), 60) - 1
+        if PRINTS:
+            j.desenhar()
+            QApplication.processEvents()
+            j.grab().save(os.path.join(PRINTS, f"plataforma_{tema}.png"))
+            pfs.grab().save(os.path.join(PRINTS, f"plataforma_painel_{tema}.png"))
+    finally:
+        j.definir_tema("claro")                               # o tema fica salvo: não contamina os outros testes
 
 
 def test_icone_proprio(j):
