@@ -115,6 +115,11 @@ class MouseMixin:
                 obj.GetCommand(self._tag_clique).SetAbortFlag(1)
             self.esb.clique_chapa(*obj.GetEventPosition())
             return
+        if self.proj and getattr(self, "abrac_edit", False) and \
+                self.clique_abrac_edit(*obj.GetEventPosition()):       # Verificar abraçadeiras: remove / adiciona
+            if self._tag_clique is not None and hasattr(obj, "GetCommand"):
+                obj.GetCommand(self._tag_clique).SetAbortFlag(1)
+            return
         if self.proj and getattr(self, "abrac_modo", None) == "ponto" and \
                 self.clique_abracadeira(*obj.GetEventPosition()):      # abraçadeiras: o clique escolhe a conexão
             if self._tag_clique is not None and hasattr(obj, "GetCommand"):
@@ -145,6 +150,9 @@ class MouseMixin:
                  self.esb.canto_pm or self.esb.escolhendo_canto or self.esb.ferr_solda) and \
                 ev.key() in (Qt.Key_Escape, Qt.Key_Delete, Qt.Key_Return, Qt.Key_Enter):
             self.keyPressEvent(ev)                      # a vista 3D (VTK) engolia essas teclas
+            return True
+        if ev.type() == QEvent.KeyPress and ev.key() == Qt.Key_Escape and getattr(self, "abrac_edit", False):
+            self.keyPressEvent(ev)                      # Esc sai do Verificar abraçadeiras
             return True
         if ev.type() in (QEvent.KeyPress, QEvent.ShortcutOverride) and ev.key() == Qt.Key_Tab and                 getattr(self, "esb", None) is not None and self.esb.ativo and self.esb.modo3d:
             if ev.type() == QEvent.KeyPress:            # Tab do esboço 3D (o Qt usaria para trocar o foco)
@@ -207,6 +215,11 @@ class MouseMixin:
             self.log("Sequência de barras terminada (clique para começar outra; D sai do modo).")
 
     def keyPressEvent(self, ev):
+        if ev.key() == Qt.Key_Escape and self._abrac_visivel():              # Verificar abraçadeiras
+            if getattr(self, "_abrac_pend", None) is not None:
+                self._abrac_pend = None                    # 1º Esc desfaz a escolha do 1º tubo
+                return self.desenhar()
+            return self.verificar_abracadeiras(False)
         if self.esb.ferr_solda and ev.key() == Qt.Key_Delete:      # andaime/treliça aberto: tira os tubos marcados
             self.esb.apagar_tubos_marcados()
             return

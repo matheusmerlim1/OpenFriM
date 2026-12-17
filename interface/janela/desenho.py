@@ -42,6 +42,7 @@ class DesenhoMixin:
             self.proj.sap = real
         try:
             self.desenhar_abracadeiras(pl, bool(getattr(self, "abrac_res", None)) and rod is not None)   # EN 12811-1
+            cab = self.desenhar_abrac_edit(pl, cab)       # modo Verificar abraçadeiras: bolinhas + contagem
             self._realces(pl)
         except Exception:  # noqa: BLE001 — realce é só visual
             R.anotar("realce da seleção")
