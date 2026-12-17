@@ -78,7 +78,6 @@ ROTEIROS: dict[str, Roteiro] = {
     "estender": Roteiro(((0.45, 0.5),), fundo=((0.1, 0.5, 0.5, 0.5), (0.85, 0.15, 0.85, 0.85))),
     "cota": Roteiro(((0.5, H), (0.5, 0.3)), fundo=((0.15, H, 0.85, H),)),
     "selecionar": Roteiro(((0.5, H),), fundo=((0.15, H, 0.85, H),)),
-    "membro": Roteiro(((0.5, H),), fundo=((0.15, H, 0.85, H),)),
     "fixacao": Roteiro(((0.2, 0.7),), fundo=((0.2, 0.7, 0.8, 0.3),)),
     "forca": Roteiro(((0.8, 0.3),), fundo=((0.2, 0.7, 0.8, 0.3),)),
     "distribuida": Roteiro(((0.5, H),), fundo=((0.15, H, 0.85, H),)),

@@ -12,7 +12,7 @@ from interface.dica_cena import SEGURAR, Cena, duracao, estado, nomes  # noqa: E
 
 # ferramenta que GERA algo: no fim tem mais elementos desenhados que no começo (as outras recolorem ou tiram)
 GERAM = ("mao", "pega_viga", "plataforma", "andaime", "torre", "trelica", "contrav", "tubo", "incluir_tubo", "cabo",
-         "verificar_abrac", "detalhes_verif", "cargas_en", "comparar")
+         "verificar_abrac", "detalhes_verif", "cargas_en", "comparar", "membro", "combinacao")
 # botão da faixa → cena (aba, nome do botão)
 BOTOES = {("3 Treliça e pau de carga", "Mão francesa"): "mao", ("3 Treliça e pau de carga", "Pega viga"): "pega_viga",
           ("3 Treliça e pau de carga", "Plataforma"): "plataforma", ("3 Treliça e pau de carga", "Andaime"): "andaime",
@@ -26,7 +26,8 @@ BOTOES = {("3 Treliça e pau de carga", "Mão francesa"): "mao", ("3 Treliça e 
           ("6 Resultados", "Analisar abraçadeiras"): "analisar_abrac",
           ("6 Resultados", "Verificar norma"): "verificar_norma", ("6 Resultados", "Comparar normas…"): "comparar",
           ("6 Resultados", "Filtro do resultado…"): "filtro", ("6 Resultados", "Sem resultado"): "sem_resultado",
-          ("6 Resultados", "Dividir a tela"): "dividir_tela", ("2 Perfil", "Materiais"): "material"}
+          ("6 Resultados", "Dividir a tela"): "dividir_tela", ("2 Perfil", "Materiais"): "material",
+          ("2 Perfil", "Membro estrutural"): "membro", ("4 Fixações e cargas", "Combinações"): "combinacao"}
 
 
 # ---- linha do tempo (sem Qt) -----------------------------------------------------------------------------------------

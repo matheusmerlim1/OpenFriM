@@ -8,6 +8,7 @@ from __future__ import annotations
 from interface import dica_cena_abrac as B
 from interface import dica_cena_andaime as A
 from interface import dica_cena_mao as M
+from interface import dica_cena_modelo as D
 from interface import dica_cena_res as R
 from interface import dica_cena_tubos as T
 from interface.dica_cena import estado
@@ -35,6 +36,8 @@ CENAS: dict = {
     "sem_resultado": (R.SEM_RESULTADO, R.sem_resultado),
     "dividir_tela": (R.DIVIDIR_TELA, R.dividir_tela),
     "material": (R.MATERIAL, R.material),
+    "membro": (D.MEMBRO, D.membro),
+    "combinacao": (D.COMBINACAO, D.combinacao),
 }
 POR_NOME: dict = {"Verificar abraçadeiras": "verificar_abrac", "Analisar abraçadeiras": "analisar_abrac",
                   "Cargas EN 12811-1": "cargas_en", "Verificar norma": "verificar_norma",

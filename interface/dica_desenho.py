@@ -65,7 +65,7 @@ def desenhar(p, chave, P, cur, n, fim, fundo):
             _pen(p, AZUL)
             p.drawLine(a, QPointF(meio, a.y()))
             continue
-        _pen(p, AZUL, 4.0 if chave == "membro" and n else 2.0,
+        _pen(p, AZUL, 2.0,
              Qt.DashDotLine if chave == "espelhar" and i == 0 else Qt.SolidLine)
         if chave == "selecionar" and n:
             _pen(p, "#4da6ff", 3.5)
@@ -171,7 +171,7 @@ def desenhar(p, chave, P, cur, n, fim, fundo):
         from interface.dica_desenho_extra import desenhar_extra
         return desenhar_extra(p, chave, P, n, F)
     for q in P[:n]:
-        if chave not in ("tesoura", "aparar", "selecionar", "membro"):
+        if chave not in ("tesoura", "aparar", "selecionar"):
             _pt(p, q)
 
 
