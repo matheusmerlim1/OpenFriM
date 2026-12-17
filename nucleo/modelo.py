@@ -127,18 +127,32 @@ class Modelo:
                 f"{len(self.secoes)} seções, {len(self.materiais)} materiais, {len(self.resultados)} resultado(s)")
 
     def copia(self) -> "Modelo":
-        """Cópia independente para as iterações (cabos e cintas frouxos, apoios com atrito): o mesmo que
-        copy.deepcopy, mas objeto a objeto — nós, barras (e as ligações), seções e materiais são dataclasses com
-        campos imutáveis (números, tuplas), então copy.copy de cada um basta. O deepcopy da malha toda levava ~0,8 s
-        por iteração num andaime de 25 mil elementos (16/dez); as listas menos comuns seguem por deepcopy."""
+        """Cópia independente para as iterações (cabos e cintas frouxos, apoios com atrito) e para a malha
+        reaproveitada entre combinações: o mesmo que copy.deepcopy, mas objeto a objeto — nós, barras (e as ligações),
+        seções e materiais são dataclasses com campos imutáveis (números, tuplas), então uma cópia rasa de cada um
+        basta (_rasas: a mesma do copy.copy, sem o __reduce_ex__ — ~3× mais rápida em 25 mil elementos, 17/dez). O
+        deepcopy da malha toda levava ~0,8 s por iteração num andaime de 25 mil elementos (16/dez); as listas menos
+        comuns seguem por deepcopy."""
         novo = copy.copy(self)
-        novo.nos = [copy.copy(n) for n in self.nos]
-        novo.barras = [copy.copy(b) for b in self.barras]
-        for b in novo.barras:
-            b.lig_i, b.lig_j = copy.copy(b.lig_i), copy.copy(b.lig_j)
-        novo.secoes = [copy.copy(s) for s in self.secoes]
-        novo.materiais = [copy.copy(m) for m in self.materiais]
+        novo.nos = _rasas(self.nos)
+        novo.barras = _rasas(self.barras)
+        ligs = _rasas([lg for b in self.barras for lg in (b.lig_i, b.lig_j)])
+        for k, b in enumerate(novo.barras):
+            b.lig_i, b.lig_j = ligs[2 * k], ligs[2 * k + 1]
+        novo.secoes = _rasas(self.secoes)
+        novo.materiais = _rasas(self.materiais)
         for k, v in self.__dict__.items():
             if k not in ("nos", "barras", "secoes", "materiais", "titulo", "unidades", "origem"):
                 setattr(novo, k, copy.deepcopy(v))
         return novo
+
+
+def _rasas(objs: list) -> list:
+    """[copy.copy(o)] para dataclasses sem __slots__: objeto novo da mesma classe com uma cópia do __dict__."""
+    novo = object.__new__
+    out = []
+    for o in objs:
+        c = novo(o.__class__)
+        c.__dict__ = o.__dict__.copy()
+        out.append(c)
+    return out

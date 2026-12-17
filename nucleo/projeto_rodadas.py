@@ -61,3 +61,20 @@ def esforcos_guardados(proj, rod, passo: int, tabela) -> list[dict]:
     if g is None or g[0] is not mapa or g[1] is not res:
         g = guard[passo] = (mapa, res, tabela(proj.sap, mapa, res, rod.combo))
     return [dict(r) for r in g[2]]
+
+
+def _props_tensao(s: dict) -> tuple:
+    """(A, S33, S22, Av2, Av3, J, t) em mm: S = menor módulo elástico; sem S na seção, I/(altura/2)."""
+    def menor(*ks):
+        v = [float(s[k]) for k in ks if s.get(k)]
+        return min(v) if v else 0.0
+    A = float(s.get("Area", 0.0) or 0.0)
+    t3, t2 = float(s.get("t3", 0.0) or 0.0), float(s.get("t2", 0.0) or 0.0)
+    S33 = menor("S33", "S33Top", "S33Bot") or (float(s.get("I33", 0.0) or 0.0) / (t3 / 2) if t3 else 0.0)
+    S22 = menor("S22", "S22Left", "S22Right") or (float(s.get("I22", 0.0) or 0.0) / (t2 / 2) if t2 else 0.0)
+    av2 = float(s.get("AS2", 0.0) or 0.0) or A
+    av3 = float(s.get("AS3", 0.0) or 0.0) or A
+    J = float(s.get("TorsConst", 0.0) or 0.0)
+    fechado = str(s.get("Shape", "")) in ("Pipe", "Box/Tube", "Box", "Tube")
+    t = (max(t3, t2) / 2) if fechado else max(float(s.get("tf", 0.0) or 0.0), float(s.get("tw", 0.0) or 0.0))
+    return A, S33, S22, av2, av3, J, t

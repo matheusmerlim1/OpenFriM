@@ -16,12 +16,13 @@ import numpy as np
 from . import motor_code_aster as CA
 from . import motor_pynite as PN
 from . import opensees as O
-from .conversor_sap import FORMAS_VERIFICADAS, ler_sap, montar_mastan
+from .conversor_sap import FORMAS_VERIFICADAS, ler_sap
 from .modelo import Modelo, Resultados
 from .normas import NORMAS, metodo_do_modelo, norma_do_modelo, opcoes_do_modelo
 from .normas.aisc360_16 import Secao
+from .sap.mastan_cargas import malha as malha_reaproveitada
 from .saida_sap import tabela_deslocamentos, tabela_esforcos, tabela_reacoes
-from .projeto_rodadas import esforcos_guardados, flambagem_interna as _flambagem_interna, rodar_varias
+from .projeto_rodadas import _props_tensao, esforcos_guardados, flambagem_interna as _flambagem_interna, rodar_varias
 from .solver import resolver_1a_ordem, resolver_2a_ordem
 
 ANALISES = {"1a": "1ª ordem elástica", "2a": "2ª ordem elástica", "flamb": "Flambagem elástica",
@@ -84,6 +85,7 @@ class Projeto:
     pasta_trabalho: Path
     sap: object = None
     _malhas: dict = field(default_factory=dict)
+    _moldes: list = field(default_factory=list)        # malhas reaproveitadas entre combinações (sap/mastan_cargas)
     rodadas: dict = field(default_factory=dict)        # (combo, analise) → Rodada
 
     @classmethod
@@ -112,6 +114,7 @@ class Projeto:
         """Depois de editar o modelo: descarta malhas e resultados (ficaram velhos)."""
         from .solver_lote import limpar
         self._malhas.clear()
+        self._moldes.clear()
         self.rodadas.clear()
         limpar()
 
@@ -126,8 +129,13 @@ class Projeto:
         return c or self.combos
 
     def malha(self, combo: str) -> tuple[Modelo, dict]:
+        """Malha de cálculo da combinação (guardada). Combinações com os mesmos pontos de carga copiam a malha de uma
+        já montada e trocam só as cargas (nucleo.sap.mastan_cargas). Sem nenhuma malha guardada (atualizar() ou
+        _malhas esvaziado depois de editar o modelo) os moldes também saem."""
         if combo not in self._malhas:
-            self._malhas[combo] = montar_mastan(self.sap, combo)
+            if not self._malhas:
+                self._moldes.clear()
+            self._malhas[combo] = malha_reaproveitada(self.sap, combo, self._moldes)
         return self._malhas[combo]
 
     def para_sap(self, combo: str, xyz_mastan: np.ndarray) -> np.ndarray:
@@ -380,19 +388,3 @@ class Projeto:
     def limpar_trabalho(self):
         shutil.rmtree(self.pasta_trabalho / "trabalho", ignore_errors=True)
 
-
-def _props_tensao(s: dict) -> tuple:
-    """(A, S33, S22, Av2, Av3, J, t) em mm: S = menor módulo elástico; sem S na seção, I/(altura/2)."""
-    def menor(*ks):
-        v = [float(s[k]) for k in ks if s.get(k)]
-        return min(v) if v else 0.0
-    A = float(s.get("Area", 0.0) or 0.0)
-    t3, t2 = float(s.get("t3", 0.0) or 0.0), float(s.get("t2", 0.0) or 0.0)
-    S33 = menor("S33", "S33Top", "S33Bot") or (float(s.get("I33", 0.0) or 0.0) / (t3 / 2) if t3 else 0.0)
-    S22 = menor("S22", "S22Left", "S22Right") or (float(s.get("I22", 0.0) or 0.0) / (t2 / 2) if t2 else 0.0)
-    av2 = float(s.get("AS2", 0.0) or 0.0) or A
-    av3 = float(s.get("AS3", 0.0) or 0.0) or A
-    J = float(s.get("TorsConst", 0.0) or 0.0)
-    fechado = str(s.get("Shape", "")) in ("Pipe", "Box/Tube", "Box", "Tube")
-    t = (max(t3, t2) / 2) if fechado else max(float(s.get("tf", 0.0) or 0.0), float(s.get("tw", 0.0) or 0.0))
-    return A, S33, S22, av2, av3, J, t

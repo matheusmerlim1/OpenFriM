@@ -112,17 +112,26 @@ def liberacoes(m, f: int, ponta: str, giro: dict | None) -> tuple:
     return tuple(r for r in rel if r[:2] not in ("M2", "M3"))
 
 
-def _orientar(mod, b, y_alvo) -> float:
+def girar_carga(R0: np.ndarray, R1: np.ndarray, carga) -> tuple:
+    """Carga distribuída dos eixos locais R0 (linhas x', y', z') para os eixos R1 do mesmo elemento."""
+    q = R0.T @ np.asarray(carga, float)
+    return tuple(float(v) for v in R1 @ q)
+
+
+def _orientar(mod, b, y_alvo, registro: list | None = None) -> float:
     """Gira o elemento para o eixo local y' ficar em y_alvo (eixos MASTAN2; mesma conta de nucleo.sap.mastan),
-    levando junto a carga distribuída (eixos locais); devolve o quanto girou (rad)."""
+    levando junto a carga distribuída (eixos locais); devolve o quanto girou (rad). registro recebe
+    (elemento, eixos antes, eixos depois) — a malha reaproveitada gira a carga de cada combinação igual."""
     from nucleo.solver import eixos_locais
     ni, nj = mod.no(b.ni), mod.no(b.nj)
     xi, xj = np.array([ni.x, ni.y, ni.z]), np.array([nj.x, nj.y, nj.z])
     R0 = eixos_locais(xi, xj, 0.0)
     beta = math.atan2(float(y_alvo @ R0[2]), float(y_alvo @ R0[1]))
-    q = eixos_locais(xi, xj, b.beta).T @ np.asarray(b.carga_unif, float)
+    Ra, Rd = eixos_locais(xi, xj, b.beta), eixos_locais(xi, xj, beta)
+    if registro is not None:
+        registro.append((b.id, Ra, Rd))
+    b.carga_unif = girar_carga(Ra, Rd, b.carga_unif)
     d, b.beta = beta - b.beta, beta
-    b.carga_unif = tuple(float(v) for v in eixos_locais(xi, xj, beta) @ q)
     return d
 
 
@@ -140,10 +149,12 @@ def _partir(mod, info: dict, b) -> None:
     info["estacoes"] = [est[0], (est[0] + est[-1]) / 2, est[-1]]
 
 
-def aplicar(mod, mapa: dict, giro: dict | None) -> None:
+def aplicar(mod, mapa: dict, giro: dict | None, giros: list | None = None) -> None:
     """Na malha já montada, em cada abraçadeira que gira: a barra em dois trechos — o do tubo 1 com y' no tubo 1 e
     giro livre em y' na ponta i, o do tubo 2 com y' no tubo 2 e giro livre em y' na ponta j (paralela: na direção
-    que falta) —, torção ~0 e o estabilizador. info["theta"] vira lista (um ângulo por elemento)."""
+    que falta) —, torção ~0 e o estabilizador. info["theta"] vira lista (um ângulo por elemento). giros (lista)
+    recebe (elemento, elemento de onde veio a carga, eixos antes, eixos depois) de cada elemento girado — a malha
+    reaproveitada (nucleo.sap.mastan_cargas) refaz só o giro das cargas."""
     if not giro:
         return
     from nucleo.modelo import Barra, Ligacao
@@ -166,14 +177,19 @@ def aplicar(mod, mapa: dict, giro: dict | None) -> None:
         u1, u2 = giro["u"][f]
         if abs(float(u1 @ u2)) > 0.999:                     # paralela: a outra direção de giro (n × u1)
             u2 = np.cross(giro["n"][f], u1)
-        if len(info["elementos"]) == 1:
+        partido = len(info["elementos"]) == 1
+        if partido:
             _partir(mod, info, mod.barras[info["elementos"][0] - 1])
         els = [mod.barras[e - 1] for e in info["elementos"]]
         sid, th = els[0].secao, float(info.get("theta", 0.0) or 0.0)
         thetas = []
+        fonte = els[0].id                                    # a metade nova (_partir) tem a carga do 1º trecho
         for k, b in enumerate(els):
             b.secao = variante(b.secao, "(gira)", EPS, 1.0)
-            thetas.append(th + _orientar(mod, b, SAP_PARA_MASTAN @ (u2 if k == len(els) - 1 else u1)))
+            reg = []
+            thetas.append(th + _orientar(mod, b, SAP_PARA_MASTAN @ (u2 if k == len(els) - 1 else u1), reg))
+            if giros is not None:
+                giros += [(e, b.id if not partido else fonte, *r) for e, *r in reg]
         info["theta"] = thetas
         els[0].lig_i = Ligacao(ky=0.0)                       # giro em torno do tubo 1
         els[-1].lig_j = Ligacao(ky=0.0)                      # giro em torno do tubo 2
