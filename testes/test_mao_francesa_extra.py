@@ -86,7 +86,7 @@ def test_coluna_e_guarda_corpo():
     assert n["coluna"] == 3 and n["poste"] == 3 and n["corrimao"] == 3 * 2
     pes = [j for j, r in m.restricoes.items() if any(r)]
     assert len(pes) == 3 and all(np.isclose(m.juntas[j][2], 3000 - 1800) for j in pes)
-    assert all(not m.restricoes[j][3] for j in pes)                       # pé rotulado
+    assert all(all(m.restricoes[j]) for j in pes)                         # pé engastado: a coluna segura o balanço
     assert any("x2" in m.barras[f]["secao"] for f in t["barras"])
     assert not LT.grupos_soltos(m)
     with pytest.raises(ValueError, match="corrimão"):

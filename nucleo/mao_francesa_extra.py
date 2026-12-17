@@ -100,12 +100,14 @@ def topo_pendural(incs: list, x0: float, x: float) -> tuple[float, float] | None
     return max(acima) if acima else None
 
 
-def guarda(t: dict) -> tuple[float, list[float]]:
-    """(altura dos postes, alturas dos corrimãos) — sem guarda-corpo: (0, [])."""
+def guarda(t: dict, apoio: float = 0.0) -> tuple[float, list[float]]:
+    """(altura dos postes, alturas dos corrimãos) — sem guarda-corpo: (0, []). Padrão: corrimão no topo, no meio e
+    um apoiado na viga (apoio = altura do eixo dele, encostado no feixe) — com as abraçadeiras girando, o poste preso
+    só na viga giraria; o corrimão de baixo, abraçado na viga, trava o conjunto."""
     h = float(_p(t, "mf_gc_h"))
     if h <= 0:
         return 0.0, []
-    alts = _lista(t, "mf_gc_alt") or [h, h / 2]
+    alts = _lista(t, "mf_gc_alt") or [h, h / 2] + ([apoio] if 0 < apoio < h / 2 else [])
     if any(a > h + 1e-6 for a in alts):
         raise ValueError("corrimão acima do poste do guarda-corpo")
     return h, alts
@@ -115,7 +117,7 @@ def extras(t: dict, g: dict, R0, df, s, afast: bool, hv: float, D: float) -> lis
     """Coluna na raiz, postes e corrimãos do guarda-corpo de uma face (R0, df): segmentos (a, b, papel). Coluna e
     postes no eixo (o deslocamento os põe ao lado da viga); corrimão já afastado Ø para fora do poste."""
     segs = []
-    gh, alts = guarda(t)
+    gh, alts = guarda(t, hv - float(t.get("mf_sobra", 100.0)) + D / 2)
     x0, L, ambas = g["x0"], g["L"], _p(t, "mf_gc_onde") == "ambas"
     col = float(_p(t, "mf_coluna"))
     xp = L - float(_p(t, "mf_gc_recuo"))

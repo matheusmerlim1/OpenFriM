@@ -27,7 +27,7 @@ from nucleo import mao_francesa_extra as MX
 
 TIPO = "mao"
 NOMES = {TIPO: "Mão francesa"}
-CONTINUOS = {TIPO: {"viga", "transversal", "transv_inf", "coluna", "corrimao"}}   # demais: rotulados se pedido
+CONTINUOS = {TIPO: {"viga", "transversal", "transv_inf", "coluna", "poste", "corrimao"}}   # demais: rotulados
 PAPEIS = ("viga", "pendural", "transversal", "transv_inf", "coluna", "poste", "corrimao", "planta_inf")
 # + "diagonal" (a inclinada) e "planta" (diagonal em planta): já são papéis do andaime
 INCLINADA = {"baixo": "Escora por baixo (comprimida)", "cima": "Tirante por cima (tracionado)"}
@@ -40,7 +40,7 @@ LIGACOES = {"misto": "Viga engastada e inclinada rotulada na torre", "engaste": 
             "torre": "Ligar às barras existentes (torre/colunas) com abraçadeira", "nenhum": "Sem apoio (ligar depois)"}
 LIGA = {("viga", "pendural"), ("viga", "diagonal"), ("viga", "transversal"), ("pendural", "diagonal"),
         ("viga", "transv_inf"), ("viga", "poste"), ("coluna", "viga"), ("coluna", "diagonal"), ("coluna", "corrimao"),
-        ("poste", "corrimao"), ("transversal", "planta"), ("transv_inf", "planta_inf")}
+        ("poste", "corrimao"), ("transversal", "planta"), ("transv_inf", "planta_inf"), ("viga", "corrimao")}
 PRIORIDADE = ("coluna", "viga", "pendural", "poste", "diagonal", "transversal", "transv_inf", "corrimao", "planta",
               "planta_inf")                                # o 1º do par é o tubo 1 (o que passa)
 PADRAO = dict(mf_comp=1500.0, mf_dir=0.0, mf_ox=0.0, mf_oy=0.0, mf_oz=0.0, mf_inclinada="baixo", mf_modo="altura",
@@ -310,7 +310,8 @@ def apoios(m, t: dict, guardado: dict) -> list[int]:
             sem.append(p)
         if modo == "nenhum":
             continue
-        eng = modo == "engaste" or (modo in ("misto", "torre") and p == "viga") or (p != "coluna" and _rotulado(m, n))
+        eng = modo == "engaste" or (modo in ("misto", "torre") and p in ("viga", "coluna")) or \
+            (p != "coluna" and _rotulado(m, n))                # coluna: só ela segura o balanço (pé engastado)
         definir_apoio(m, n, (True,) * 6 if eng else (True, True, True, False, False, False))
         if t.get("t"):
             apoio_tempo(m, n, t["t"])
