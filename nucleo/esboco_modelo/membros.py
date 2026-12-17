@@ -260,8 +260,14 @@ def _nos_segmentos(p, A, B, tol) -> np.ndarray:
     L = np.linalg.norm(V, axis=1)
     with np.errstate(divide="ignore", invalid="ignore"):
         U = V / L[:, None]
-        s = np.einsum("ij,ij->i", p - A, U)
-        d = np.linalg.norm(np.cross(p - A, U), axis=1)
+        W = p - A
+        s = np.einsum("ij,ij->i", W, U)
+        # produto vetorial à mão: as mesmas contas do np.cross (bit a bit), sem o custo dele por chamada (17/dez)
+        C = np.empty_like(W)
+        C[:, 0] = W[:, 1] * U[:, 2] - W[:, 2] * U[:, 1]
+        C[:, 1] = W[:, 2] * U[:, 0] - W[:, 0] * U[:, 2]
+        C[:, 2] = W[:, 0] * U[:, 1] - W[:, 1] * U[:, 0]
+        d = np.linalg.norm(C, axis=1)
         return (s >= -tol) & (s <= L + tol) & (d <= tol)
 
 

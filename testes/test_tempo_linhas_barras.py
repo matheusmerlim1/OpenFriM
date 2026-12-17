@@ -103,3 +103,20 @@ def test_testes_exatos_crescem_pouco(monkeypatch):
         n[k] = (contagem["n"], len(m.barras))
     (t1, b1), (t2, b2) = n[6], n[24]
     assert t2 / b2 < 3 * max(t1 / b1, 1.0)               # antes: testes por barra ∝ nº de linhas (≈ 4× aqui)
+
+
+def test_nos_segmentos_igual_ao_np_cross():
+    """_nos_segmentos com o produto vetorial à mão dá o mesmo booleano da conta com np.cross (bit a bit)."""
+    rng = np.random.default_rng(9)
+    for _ in range(300):
+        n = int(rng.integers(1, 40))
+        A = rng.normal(size=(n, 3)) * 10 ** rng.uniform(-1, 4)
+        B = A + rng.normal(size=(n, 3)) * 10 ** rng.uniform(-1, 4)
+        p = A[0] + (B[0] - A[0]) * rng.uniform(-0.1, 1.1) + rng.normal(size=3) * rng.uniform(0, 2)
+        V = B - A
+        L = np.linalg.norm(V, axis=1)
+        U = V / L[:, None]
+        s = np.einsum("ij,ij->i", p - A, U)
+        d = np.linalg.norm(np.cross(p - A, U), axis=1)
+        ref = (s >= -1.0) & (s <= L + 1.0) & (d <= 1.0)
+        assert np.array_equal(MB._nos_segmentos(p, A, B, 1.0), ref)

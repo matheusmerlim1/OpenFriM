@@ -209,10 +209,27 @@ def simbolo_linhas(r, p, s) -> pv.PolyData | None:
     return _juntar(partes)
 
 
+def simbolos_linhas(apoios, s) -> tuple[pv.PolyData | None, int]:
+    """Todos os símbolos [(r, p)] numa malha só: cada tipo de apoio é montado uma vez na origem e transladado (o
+    símbolo só depende do nó pela translação) e as malhas se juntam de uma vez — 544 apoios levavam ~1 s com um
+    merge por símbolo (17/dez). Devolve (malha, quantos símbolos)."""
+    base: dict[tuple, pv.PolyData | None] = {}
+    partes = []
+    for r, p in apoios:
+        ch = tuple(bool(x) for x in r)
+        if ch not in base:
+            base[ch] = simbolo_linhas(ch, (0.0, 0.0, 0.0), s)
+        b = base[ch]
+        if b is not None and b.n_points:
+            partes.append(b.translate(np.asarray(p, float), inplace=False))
+    if not partes:
+        return None, 0
+    return (partes[0] if len(partes) == 1 else pv.merge(partes, merge_points=False)), len(partes)
+
+
 def desenhar_sap(pl, apoios, s, cor=COR_SAP, nome=None, largura=1.6) -> int:
     """apoios = [(r, p)] em linhas verdes num ator só; devolve quantos símbolos desenhou."""
-    lin = [simbolo_linhas(r, p, s) for r, p in apoios]
-    todas = _juntar(lin)
+    todas, n = simbolos_linhas(apoios, s)
     if todas is not None:
         pl.add_mesh(todas, color=cor, line_width=largura, pickable=False, name=nome)
-    return sum(x is not None for x in lin)
+    return n
