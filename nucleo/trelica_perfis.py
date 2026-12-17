@@ -20,7 +20,7 @@ POL = 25.4
 FAMILIAS = {"U": "U de chapa dobrada", "L": "Cantoneira", "2L": "Dupla cantoneira", "RHS": "Tubo retangular",
             "SHS": "Tubo quadrado", "TUBO": "Tubo redondo", "CHATA": "Barra chata", "BARRA": "Barra redonda"}
 EXEMPLOS = ['U 3"x1.1/2"x1/8"', 'L 1.1/2"x1/8"', 'L 2"x3/16"', '2L 1.1/2"x1/8"+8', "SHS 50x3", "CHATA 50x6"]
-ABERTAS = ("Channel", "Angle", "Double Angle", "Tee", "Rectangular", "I/Wide Flange")   # giro faz diferença
+ABERTAS = ("Channel", "Angle", "Double Angle", "Tee", "Rectangular", "I/Wide Flange", "Box/Tube")  # giro conta
 COM_VERTICE = ("Channel", "Angle", "Double Angle")                    # ponto de inserção no vértice/dorso
 REDONDAS = ("Pipe", "Circle")
 _NUM = r"\d+(?:[.,]\d+)?"
