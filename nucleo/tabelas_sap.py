@@ -67,7 +67,7 @@ def esforcos(proj, rod, passo=-1):
 
 def forcas_nas_pontas(proj, rod, passo=-1) -> list[dict]:
     """Forças que os nós aplicam na barra, nas pontas I e J, em eixos locais 1-2-3 (Element Joint Forces)."""
-    _, mapa = proj.malha(rod.combo)
+    mapa = proj.mapa(rod.combo)
     res = rod.passos[passo]
     out = []
     for f in sorted(proj.sap.barras):

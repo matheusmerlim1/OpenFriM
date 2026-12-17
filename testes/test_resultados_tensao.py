@@ -7,7 +7,8 @@ import pytest
 
 from nucleo import modelador as M
 from nucleo.grafico import OpcoesGrafico
-from nucleo.projeto import Projeto, _props_tensao
+from nucleo.projeto import Projeto
+from nucleo.projeto_rodadas import _props_tensao
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 

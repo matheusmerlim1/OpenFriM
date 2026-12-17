@@ -64,6 +64,7 @@ def _axial(res, els) -> float:
 
 def _alongamento(mod, res, els) -> float:
     """Variação de comprimento da corda do cabo (ponta do 1º elemento à ponta do último)."""
+    mod = mod.geometria() if hasattr(mod, "geometria") else mod      # malha leve: a geometria do molde
     i, j = mod.barras[els[0] - 1].ni, mod.barras[els[-1] - 1].nj
     a, b = mod.no(i), mod.no(j)
     d = np.array([b.x - a.x, b.y - a.y, b.z - a.z])
@@ -76,7 +77,8 @@ def _modelo(base, frouxos: dict[int, list[int]]):
     """Cópia da malha com os elementos dos cabos frouxos numa seção quase sem rigidez."""
     if not frouxos:
         return base
-    mod = base.copia()                               # = deepcopy, objeto a objeto (Modelo.copia)
+    from nucleo.sap.malha_leve import completo
+    mod = completo(base).copia()                               # = deepcopy, objeto a objeto (Modelo.copia)
     nova = {}
     for els in frouxos.values():
         for e in els:
@@ -100,7 +102,8 @@ def executar_cabos(base, cab: dict[int, list[int]], rodar, analise: str,
     if not cab:
         return rodar(base, analise), []
     an = "1a" if analise in ("1a", "flamb", "inel") else analise
-    escala = max([abs(c) for no in base.nos for c in no.carga[:3]] + [1.0])
+    escala = (base.escala_cargas() if hasattr(base, "escala_cargas")       # malha leve (nucleo.sap.malha_leve)
+              else max([abs(c) for no in base.nos for c in no.carga[:3]] + [1.0]))
     tolN, tolL = 1e-9 * escala, 1e-9
     frouxos: set[int] = set()
     for it in range(1, MAX_ITER + 1):

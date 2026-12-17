@@ -17,25 +17,30 @@ from nucleo.sap.constantes import GRAVIDADE, SAP_PARA_MASTAN
 from nucleo.sap.geometria import _media_trapezios
 
 MAX_MOLDES = 4                 # assinaturas diferentes guardadas por projeto (cada molde é uma malha inteira)
-ZERO6 = (0.0,) * 6             # carga / recalque de nó sem carga (o padrão de nucleo.modelo.No)
 
 
-def cargas_da_combinacao(m, casos: list) -> dict:
+def cargas_da_combinacao(m, casos: list, cache: dict | None = None) -> dict:
     """Cargas da combinação já multiplicadas pelos fatores: por barra (direção, trechos), pontuais, nodais, recalques,
-    deformações, cascas — e o peso próprio (barras e acessórios). Mesma conta que ficava em montar_mastan."""
+    deformações, cascas — e o peso próprio (barras e acessórios). Mesma conta que ficava em montar_mastan. cache =
+    dict do Projeto (vale enquanto o modelo é o mesmo objeto e não muda — Projeto.atualizar o esvazia): guarda as
+    cargas nodais de cada padrão em arrays e o comprimento/peso por metro de cada barra (nucleo.sap.nodais)."""
     from nucleo.sap.areas_sap import _cargas_area_analise
     from nucleo.sap.modelo_sap import padrao
+    from nucleo.sap.nodais import Nodais, do_padrao
+    if cache is not None and cache.get("sap") is not m:
+        cache.clear()
+        cache["sap"] = m
     cargas_barra: dict[int, list] = {}
     pontuais: dict[int, list] = {}
-    nodais: dict[int, np.ndarray] = {}
+    nodais = Nodais()
     recalques: dict[int, np.ndarray] = {}
     deformacoes: dict[int, float] = {}
     peso = 0.0
     for caso, fc in casos:
         p = padrao(m, caso)
         peso += fc * p.peso_proprio
-        for j, F in p.nos:
-            nodais[j] = nodais.get(j, np.zeros(6)) + fc * np.asarray(F, float)   # carga salva como lista também
+        J, V = do_padrao(p, cache, caso)
+        nodais.somar(J, fc * V)                      # = nodais[j] = nodais.get(j, 0) + fc·F, carga a carga
         for cb in p.barras:
             cargas_barra.setdefault(cb.barra, []).append((fc * cb.direcao, cb.trechos))
         for cp in getattr(p, "pontos", []):
@@ -45,19 +50,31 @@ def cargas_da_combinacao(m, casos: list) -> dict:
         for f, e in getattr(p, "deformacoes", []):
             deformacoes[f] = deformacoes.get(f, 0.0) + fc * e
     cargas_casca = _cargas_area_analise(m, casos, cargas_barra, nodais, peso_padrao=lambda c: padrao(m, c))
-    for f, b in m.barras.items():
-        if peso:
-            s, mt = m.secoes[b["secao"]], m.materiais[m.secoes[b["secao"]]["Material"]]
-            L = np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]])
-            wm = float(s.get("WMod", 1.0) or 1.0) * b.get("mod", {}).get("WMod", 1.0)
-            q = mt["gama"] * s["Area"] * wm
-            cargas_barra.setdefault(f, []).append((peso * GRAVIDADE, [(0.0, L, q, q)]))
+    if peso:
+        g = peso * GRAVIDADE
+        for f, L, q in _pesos_barras(m, cache):
+            cargas_barra.setdefault(f, []).append((g, [(0.0, L, q, q)]))
     if peso:                                         # tampas e cordões de solda: peso no nó (nucleo.acessorios)
         from nucleo.acessorios import pesos as _pesos_acessorios
         for j, w in _pesos_acessorios(m):
             nodais[j] = nodais.get(j, np.zeros(6)) + np.r_[peso * w * GRAVIDADE, 0.0, 0.0, 0.0]
     return {"barra": cargas_barra, "pontuais": pontuais, "nodais": nodais, "recalques": recalques,
             "deformacoes": deformacoes, "casca": cargas_casca}
+
+
+def _pesos_barras(m, cache: dict | None) -> list:
+    """[(barra, L, peso por comprimento)] de todas as barras (guardado no cache)."""
+    if cache is not None and "pesos" in cache:
+        return cache["pesos"]
+    out = []
+    for f, b in m.barras.items():
+        s, mt = m.secoes[b["secao"]], m.materiais[m.secoes[b["secao"]]["Material"]]
+        L = np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]])
+        wm = float(s.get("WMod", 1.0) or 1.0) * b.get("mod", {}).get("WMod", 1.0)
+        out.append((f, L, mt["gama"] * s["Area"] * wm))
+    if cache is not None:
+        cache["pesos"] = out
+    return out
 
 
 def assinatura(cg: dict) -> dict:
@@ -122,39 +139,32 @@ def molde_valido(mod, cg: dict) -> bool:
 
 
 def com_molde(molde: dict, cg: dict, titulo: str) -> tuple:
-    """(modelo, mapa) da combinação a partir do molde: cópia da malha, cargas zeradas e aplicadas como em
-    montar_mastan (nodais → barras na ordem do modelo → giro das cargas nas abraçadeiras que giram)."""
-    from nucleo.abracadeira_giro import girar_carga
-    mod = molde["modelo"].copia()
-    mod.titulo = titulo
-    for n in mod.nos:
-        n.carga = n.recalque = ZERO6
-    mapa = dict(molde["mapa"])
-    perdida = aplicar_nodais(mod, mapa["juntas"], molde["ligados"], cg)
-    mapa["recalques"] = len(cg["recalques"])
-    for f, (ids, R, cortes, nos_b) in molde["barras"].items():
-        aplicar_barra(mod, f, ids, R, cortes, nos_b, cg)
-    giros = molde["giros"]
-    antes = {fonte: mod.barras[fonte - 1].carga_unif for _, fonte, *_ in giros}
-    for e, fonte, R0, R1 in giros:
-        mod.barras[e - 1].carga_unif = girar_carga(R0, R1, antes[fonte])
-    mapa["carga_perdida"] = perdida.tolist()
-    return mod, mapa
+    """(modelo, mapa) da combinação a partir do molde: cópia da malha com as cargas da combinação, as mesmas de
+    montar_mastan (nodais → barras na ordem do modelo → giro das cargas nas abraçadeiras que giram), calculadas em
+    arrays pela malha leve (nucleo.sap.malha_leve; a versão objeto a objeto de antes fica nos testes)."""
+    from nucleo.sap.malha_leve import MalhaLeve
+    leve = MalhaLeve(molde, cg, dict(molde["mapa"]), titulo)
+    return leve.modelo(), leve.mapa
 
 
-def malha(m, combo: str, moldes: list, **kw) -> tuple:
+def malha(m, combo: str, moldes: list, leve: bool = False, cache: dict | None = None, **kw) -> tuple:
     """montar_mastan com a malha reaproveitada: moldes = lista (do Projeto) de (assinatura, opções, molde). O molde
     vale só para o mesmo objeto de modelo (a interface troca proj.sap ao reler a origem ou desenhar um esboço) e
-    quem edita o modelo descarta os moldes (Projeto.atualizar)."""
+    quem edita o modelo descarta os moldes (Projeto.atualizar). leve = com molde, devolve (MalhaLeve, mapa) — só as
+    cargas, sem copiar o Modelo (nucleo.sap.malha_leve). cache: o de cargas_da_combinacao."""
     from pathlib import Path
 
     from nucleo.sap.mastan import montar_mastan
     from nucleo.sap.modelo_sap import expandir
-    cg = cargas_da_combinacao(m, expandir(m, combo))
+    cg = cargas_da_combinacao(m, expandir(m, combo), cache)
     ass, opc = assinatura(cg), tuple(sorted(kw.items()))
     for a, o, molde in list(moldes):
         if molde["sap"] is m and o == opc and a == ass and molde_valido(molde["modelo"], cg):
-            return com_molde(molde, cg, f"{Path(m.arquivo).stem} — {combo}")
+            if not leve:
+                return com_molde(molde, cg, f"{Path(m.arquivo).stem} — {combo}")
+            from nucleo.sap.malha_leve import MalhaLeve
+            ml = MalhaLeve(molde, cg, dict(molde["mapa"]), f"{Path(m.arquivo).stem} — {combo}")
+            return ml, ml.mapa
     reg: dict = {}
     mod, mapa = montar_mastan(m, combo, cargas=cg, registro=reg, **kw)
     if molde_valido(mod, cg):

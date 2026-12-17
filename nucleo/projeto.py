@@ -22,7 +22,9 @@ from .normas import NORMAS, metodo_do_modelo, norma_do_modelo, opcoes_do_modelo
 from .normas.aisc360_16 import Secao
 from .sap.mastan_cargas import malha as malha_reaproveitada
 from .saida_sap import tabela_deslocamentos, tabela_esforcos, tabela_reacoes
-from .projeto_rodadas import _props_tensao, esforcos_guardados, flambagem_interna as _flambagem_interna, rodar_varias
+from .projeto_rodadas import esforcos_guardados, flambagem_interna as _flambagem_interna, rodar_varias
+from .projeto_rodadas import TENSOES, tensao_elementos
+from .sap.malha_leve import MalhaLeve, completo
 from .solver import resolver_1a_ordem, resolver_2a_ordem
 
 ANALISES = {"1a": "1ª ordem elástica", "2a": "2ª ordem elástica", "flamb": "Flambagem elástica",
@@ -86,6 +88,7 @@ class Projeto:
     sap: object = None
     _malhas: dict = field(default_factory=dict)
     _moldes: list = field(default_factory=list)        # malhas reaproveitadas entre combinações (sap/mastan_cargas)
+    _cargas: dict = field(default_factory=dict)        # cargas por padrão em arrays (mastan_cargas.cargas_da_combinacao)
     rodadas: dict = field(default_factory=dict)        # (combo, analise) → Rodada
 
     @classmethod
@@ -116,6 +119,7 @@ class Projeto:
         from .solver_lote import limpar
         self._malhas.clear()
         self._moldes.clear()
+        self._cargas.clear()
         self.rodadas.clear()
         limpar()
 
@@ -129,26 +133,45 @@ class Projeto:
         c = [k for k, d in self.sap.combos.items() if d.get("aco") == "Strength" and k in self.combos]
         return c or self.combos
 
-    def malha(self, combo: str) -> tuple[Modelo, dict]:
-        """Malha de cálculo da combinação (guardada). Combinações com os mesmos pontos de carga copiam a malha de uma
-        já montada e trocam só as cargas (nucleo.sap.mastan_cargas). Sem nenhuma malha guardada (atualizar() ou
-        _malhas esvaziado depois de editar o modelo) os moldes também saem."""
+    def _entrada(self, combo: str) -> tuple:
+        """(Modelo ou MalhaLeve, mapa) guardado da combinação. Combinações com os mesmos pontos de carga usam a malha
+        de uma já montada com outras cargas (nucleo.sap.mastan_cargas; malha leve = só as cargas, nucleo.sap.
+        malha_leve). Sem nenhuma malha guardada (atualizar() ou _malhas esvaziado depois de editar o modelo) os
+        moldes também saem."""
         if combo not in self._malhas:
             if not self._malhas:
                 self._moldes.clear()
-            self._malhas[combo] = malha_reaproveitada(self.sap, combo, self._moldes)
+                self._cargas.clear()
+            self._malhas[combo] = malha_reaproveitada(self.sap, combo, self._moldes, leve=True, cache=self._cargas)
         return self._malhas[combo]
+
+    def malha(self, combo: str) -> tuple[Modelo, dict]:
+        """Malha de cálculo da combinação (Modelo completo, guardado; o mapa é o mesmo objeto de mapa())."""
+        mod, mapa = self._entrada(combo)
+        if isinstance(mod, MalhaLeve):
+            self._malhas[combo] = (mod.modelo(), mapa)
+        return self._malhas[combo]
+
+    def mapa(self, combo: str) -> dict:
+        """Mapa SAP → malha da combinação, sem montar o Modelo completo."""
+        return self._entrada(combo)[1]
+
+    def malha_geo(self, combo: str) -> Modelo:
+        """Modelo com a geometria da malha da combinação (nós, elementos, seções, apoios) — as cargas podem ser de
+        outra combinação (malha leve: o molde)."""
+        mod = self._entrada(combo)[0]
+        return mod.geometria() if isinstance(mod, MalhaLeve) else mod
 
     def para_sap(self, combo: str, xyz_mastan: np.ndarray) -> np.ndarray:
         """Coordenadas da malha (MASTAN2, Y vertical, transladadas) → SAP2000 (Z vertical)."""
-        o = np.asarray(self.malha(combo)[1]["origem"])
+        o = np.asarray(self.mapa(combo)["origem"])
         p = np.asarray(xyz_mastan, float) + o
         return np.column_stack([p[:, 0], -p[:, 2], p[:, 1]])
 
     def geometria(self, combo: str | None = None) -> dict:
         """Nós (SAP), elementos (pares de índices 0-based), barra SAP de cada elemento, seção, apoios."""
         combo = combo or self.combos[0]
-        mod, mapa = self.malha(combo)
+        mod, mapa = self.malha_geo(combo), self.mapa(combo)
         pts = self.para_sap(combo, np.array([[n.x, n.y, n.z] for n in mod.nos]))
         elem = np.array([[b.ni - 1, b.nj - 1] for b in mod.barras], int)
         barra_de = np.zeros(len(mod.barras), int)
@@ -164,7 +187,7 @@ class Projeto:
         """Elementos de casca da malha (nucleo/areas.py): quads (índices 0-based nos pontos de geometria()), área de
         origem e, com rodada, tensões no centro (MPa): von Mises máx. (topo/fundo), normal máx., σ11, σ22, σ12 de
         membrana e momentos (N·mm/mm). None = modelo sem casca."""
-        mod, mapa = self.malha(combo)
+        mod = self.malha_geo(combo)
         cs = getattr(mod, "cascas", None)
         if not cs:
             return None
@@ -183,7 +206,7 @@ class Projeto:
 
     def resumo(self) -> str:
         m = self.sap
-        mod, _ = self.malha(self.combos[0])
+        mod = self.malha_geo(self.combos[0])
         return (f"{self.arquivo.name}: {len(m.juntas)} juntas, {len(m.barras)} barras, {len(m.secoes)} seções, "
                 f"{len(m.combos)} combinações — malha de cálculo {len(mod.nos)} nós / {len(mod.barras)} elementos")
 
@@ -192,7 +215,7 @@ class Projeto:
         """motor = "opensees" (OpenSees.exe), "interno" (solver próprio), "pynite" (PyNiteFEA: 1a e 2a) ou
         "code_aster" (run_aster instalado pelo usuário: 1a, 2a e flamb) — ver MOTORES / ANALISES_MOTOR."""
         from . import atrito as AT, cabos as CB, cintas as CI
-        mod, mapa = self.malha(combo)
+        mod, mapa = self._entrada(combo) if (motor, analise) == ("interno", "1a") else self.malha(combo)
         avisos = list(mapa.get("avisos", []))
         t = time.time()
         aps = AT.apoios(self.sap, mapa)
@@ -202,7 +225,7 @@ class Projeto:
             passos, log, extra = executar_motor(mod, combo, analise, motor)
             avisos += extra
         else:                                   # apoio com atrito: estado de contato iterado por fora do motor
-            saida = {}
+            mod, saida = completo(mod), {}
 
             def rodar_estado(md, an="1a" if analise in ("1a", "flamb", "inel") else analise):
                 p, saida["log"], saida["avisos"] = executar_motor(md, combo, an, motor)
@@ -226,9 +249,14 @@ class Projeto:
         return rodar_varias(self, combos, analise, motor, progresso)
 
     def _executar(self, mod: Modelo, combo: str, analise: str, motor: str) -> tuple[list, str, list]:
-        """Roda o motor na malha: (passos, log, avisos)."""
+        """Roda o motor na malha: (passos, log, avisos). Malha leve: 1ª ordem do interno direto nos arrays de
+        cargas; outro motor/análise monta o Modelo completo."""
         avisos = []
         log = ""
+        if isinstance(mod, MalhaLeve):
+            if (motor, analise) == ("interno", "1a"):
+                return [mod.resolver_1a()], log, avisos
+            mod = mod.modelo()
         if motor == "opensees":
             trab = self.pasta_trabalho / "trabalho"
             passos = O.rodar(mod, analise, trab, self._seguro(combo), secoes_sap=self.sap.secoes)
@@ -270,7 +298,7 @@ class Projeto:
         return d[:, [0, 2, 1, 3, 5, 4]] * np.array([1.0, -1.0, 1.0, 1.0, -1.0, 1.0])
 
     def esforcos_barra(self, rod: Rodada, frame: int, passo: int = -1) -> list[dict]:
-        mod, mapa = self.malha(rod.combo)
+        mapa = self.mapa(rod.combo)
         return [r for r in tabela_esforcos(self.sap, mapa, rod.passos[passo], rod.combo) if r["Frame"] == frame]
 
     def esforcos(self, rod: Rodada, passo: int = -1) -> list[dict]:
@@ -278,7 +306,7 @@ class Projeto:
         return esforcos_guardados(self, rod, passo, tabela_esforcos)
 
     def reacoes(self, rod: Rodada, passo: int = -1) -> list[dict]:
-        _, mapa = self.malha(rod.combo)
+        mapa = self.mapa(rod.combo)
         linhas = tabela_reacoes(self.sap, mapa, rod.passos[passo], rod.combo)
         at = getattr(rod, "atrito", {}) or {}
         if at:                                  # apoio com atrito: estado do contato e μ·N disponível
@@ -292,7 +320,7 @@ class Projeto:
         return linhas
 
     def deslocamentos_juntas(self, rod: Rodada, passo: int = -1) -> list[dict]:
-        _, mapa = self.malha(rod.combo)
+        mapa = self.mapa(rod.combo)
         return tabela_deslocamentos(self.sap, mapa, rod.passos[passo], rod.combo)
 
     def momento_elementos(self, rod: Rodada, comp: str = "M3", passo: int = -1) -> np.ndarray:
@@ -302,45 +330,11 @@ class Projeto:
                "M3": (5, 11, 1e6)}[comp]
         return np.maximum(np.abs(F[:, col[0]]), np.abs(F[:, col[1]])) / col[2]
 
-    TENSOES = {"normal": "Tensão normal máx. (S11 = P/A + M3/S33 + M2/S22)", "axial": "Tensão axial (P/A)",
-               "flexao": "Tensão de flexão (M3/S33 + M2/S22)", "von_mises": "Tensão de von Mises (estimada)"}
+    TENSOES = TENSOES
 
     def tensao_elementos(self, rod: Rodada, tipo: str = "normal", passo: int = -1) -> np.ndarray:
-        """Tensão (MPa) em cada elemento da malha, a maior das duas pontas, pelas propriedades da seção da barra
-        (como o "Frame stresses" do SAP2000): normal = |P|/A + |M3|/S33 + |M2|/S22 (S = menor módulo elástico da
-        seção: fibra mais solicitada); von Mises = √(σ² + 3τ²) com τ = maior corte (V/Av) + torção (T·t/J; tubo:
-        T·r/J). Trechos rígidos e links (sem barra) = 0."""
-        if tipo not in self.TENSOES:
-            raise ValueError(f"tensão '{tipo}' desconhecida")
-        F = rod.passos[passo].esforcos
-        g = self.geometria(rod.combo)
-        out = np.zeros(len(F))
-        props = {}
-        for e, f in enumerate(g["barra"]):
-            b = self.sap.barras.get(int(f))
-            if b is None or e >= len(F):
-                continue
-            nm = b["secao"]
-            if nm not in props:
-                props[nm] = _props_tensao(self.sap.secoes[nm])
-            A, S33, S22, Av2, Av3, J, t = props[nm]
-            val = 0.0
-            for o in (0, 6):
-                P, V2, V3, T, M2, M3 = np.abs(F[e, o:o + 6])
-                ax = P / A if A else 0.0
-                fl = (M3 / S33 if S33 else 0.0) + (M2 / S22 if S22 else 0.0)
-                if tipo == "axial":
-                    v = ax
-                elif tipo == "flexao":
-                    v = fl
-                elif tipo == "normal":
-                    v = ax + fl
-                else:
-                    tau = max(V2 / Av2 if Av2 else 0.0, V3 / Av3 if Av3 else 0.0) + (T * t / J if J else 0.0)
-                    v = float(np.sqrt((ax + fl) ** 2 + 3 * tau ** 2))
-                val = max(val, v)
-            out[e] = val
-        return out
+        """Tensão (MPa) em cada elemento da malha (nucleo/projeto_rodadas.tensao_elementos)."""
+        return tensao_elementos(self, rod, tipo, passo)
 
     # ---- norma -------------------------------------------------------------------------------------------------
     def verificar_aisc(self, analise: str = "1a", rodar_faltantes: bool = True, motor: str = "opensees",
