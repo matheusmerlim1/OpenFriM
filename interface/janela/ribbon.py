@@ -372,6 +372,8 @@ class RibbonMixin:
         self.bt_passo.setEnabled(False)
         self.bt_passo.clicked.connect(lambda: self.passo_a_passo())
         v.addWidget(self.bt_passo)
+        from interface.janela.detalhes_verif import botao_detalhes
+        v.addWidget(botao_detalhes(self))                    # Detalhes da verificação (parcelas da razão, 17/dez)
         v.addWidget(self.tb_est)
         d_bar = self._dock("Barra selecionada", w2, Qt.RightDockWidgetArea)
         self.tabifyDockWidget(d_mod, d_bar)
