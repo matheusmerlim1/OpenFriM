@@ -29,6 +29,33 @@ def adicionar_no(m: ModeloSAP, x: float, y: float, z: float, tol: float = 0.5) -
     return j
 
 
+class _NosNovos:
+    """adicionar_no repetido sem refazer a matriz de todos os nós a cada chamada (importar_linhas: ~3 600 nós num
+    andaime, 0,5 ms cada só para montar a matriz). Mesma conta: filtro largo, teste exato na ordem do dicionário,
+    número novo = maior + 1. Vale enquanto os nós só entram por aqui."""
+
+    def __init__(self, m: ModeloSAP):
+        self.m, self.ks, self.n = m, list(m.juntas), len(m.juntas)
+        self.J = np.empty((max(2 * self.n, 64), 3))
+        self.J[:self.n] = pontos(m.juntas.values())
+        self.maior = max(m.juntas, default=0)
+
+    def no(self, x: float, y: float, z: float, tol: float) -> int:
+        p = np.array([x, y, z], float)
+        if self.n:
+            for k in perto(self.J[:self.n], p, tol):
+                if np.linalg.norm(self.m.juntas[self.ks[k]] - p) <= tol:
+                    return self.ks[k]
+        j = self.maior + 1
+        self.m.juntas[j] = p
+        if self.n == len(self.J):
+            self.J = np.concatenate([self.J, np.empty_like(self.J)])
+        self.J[self.n] = p
+        self.ks.append(j)
+        self.n, self.maior = self.n + 1, j
+        return j
+
+
 def adicionar_barra(m: ModeloSAP, i: int, j: int, secao: str) -> int:
     if i == j or i not in m.juntas or j not in m.juntas:
         raise ValueError("barra precisa de dois nós diferentes e existentes")
@@ -98,13 +125,16 @@ def remover_barra(m: ModeloSAP, f: int):
             g.remove(f)
 
 
-def remover_no(m: ModeloSAP, j: int):
-    for f in [f for f, b in m.barras.items() if j in (b["i"], b["j"])]:
-        remover_barra(m, f)
-    for k in [k for k, lk in m.links.items() if j in (lk["i"], lk["j"])]:
-        remover_link(m, k)
-    for k in [k for k, a in m.areas.items() if j in a["nos"]]:
-        remover_area(m, k)
+def remover_no(m: ModeloSAP, j: int, solto: bool = False):
+    """Tira o nó e o que está ligado a ele. solto=True: quem chama já sabe que nenhuma barra, link ou área usa o nó
+    (trelica3d.remover_barras) — não varre o modelo inteiro por nó (rodada 3 de tempo)."""
+    if not solto:
+        for f in [f for f, b in m.barras.items() if j in (b["i"], b["j"])]:
+            remover_barra(m, f)
+        for k in [k for k, lk in m.links.items() if j in (lk["i"], lk["j"])]:
+            remover_link(m, k)
+        for k in [k for k, a in m.areas.items() if j in a["nos"]]:
+            remover_area(m, k)
     m.juntas.pop(j)
     m.rotulos.get("juntas", {}).pop(j, None)
     m.restricoes.pop(j, None)
@@ -181,6 +211,7 @@ def importar_linhas(m: ModeloSAP, linhas, secao: str, tol: float = 1.0) -> list[
     P = pontos(pontos_)
     pares = {frozenset((b_["i"], b_["j"])) for b_ in m.barras.values()}
     novas = []
+    nos = _NosNovos(m)
     for a, b in linhas:
         a, b = np.asarray(a, float), np.asarray(b, float)
         L = np.linalg.norm(b - a)
@@ -194,17 +225,19 @@ def importar_linhas(m: ModeloSAP, linhas, secao: str, tol: float = 1.0) -> list[
                 cortes.append(s)
         ss = [0.0] + cortes + [L]
         for s0, s1 in zip(ss[:-1], ss[1:]):
-            i, j = adicionar_no(m, *(a + u * s0), tol=tol), adicionar_no(m, *(a + u * s1), tol=tol)
+            i, j = nos.no(*(a + u * s0), tol=tol), nos.no(*(a + u * s1), tol=tol)
             if i != j and frozenset((i, j)) not in pares:
                 novas.append(adicionar_barra(m, i, j, secao))
                 pares.add(frozenset((i, j)))
+    lst = None                                       # barras antigas e pontas: refeitas só quando uma é partida
     for no in {m.barras[f][k] for f in novas for k in ("i", "j")}:
         p = m.juntas[no]
-        lst = [f for f in m.barras if f in antigas]
+        if lst is None:
+            lst = [f for f in m.barras if f in antigas]
+            PI = pontos(m.juntas[m.barras[f]["i"]] for f in lst)
+            PJ = pontos(m.juntas[m.barras[f]["j"]] for f in lst)
         if not lst:
             continue
-        PI = pontos(m.juntas[m.barras[f]["i"]] for f in lst)
-        PJ = pontos(m.juntas[m.barras[f]["j"]] for f in lst)
         for c in eixos_com_ponto(PI, PJ, p, tol):
             f = lst[c]
             b = m.barras[f]
@@ -215,6 +248,7 @@ def importar_linhas(m: ModeloSAP, linhas, secao: str, tol: float = 1.0) -> list[
             s = float((p - pi) @ ((pj - pi) / L))
             if tol < s < L - tol and np.linalg.norm(np.cross(p - pi, (pj - pi) / L)) <= tol:
                 antigas.add(partir_barra(m, f, no))
+                lst = None
                 break
     return novas
 

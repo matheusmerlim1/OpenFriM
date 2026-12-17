@@ -89,6 +89,8 @@ def verificar(proj, combos: list[str] | None = None, gama_f: float = EN.GAMA_F_E
         raise ValueError("nenhum tubo de andaime (Andaime, Contraventamento ou seção Pipe)")
     combos = list(combos or proj.combos)
     pior: dict = {}
+    from nucleo.projeto_rodadas import rodar_faltantes
+    rodar_faltantes(proj, combos, analise, motor)   # todas de uma vez (lote/paralelo), não uma a uma
     for c in combos:
         rod = proj.rodadas.get((c, analise)) or proj.rodar(c, analise, motor)
         acumular(pior, m, proj.esforcos(rod), c, barras, gama_f, gama_m)

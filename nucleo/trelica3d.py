@@ -103,7 +103,7 @@ def remover_barras(m, t: dict):
     for j in nos - usados:
         if j in m.juntas:
             m.restricoes.pop(j, None)
-            remover_no(m, j)
+            remover_no(m, j, solto=True)                      # sem barra, área nem link (usados): não varre
     t["barras"] = []
 
 
@@ -212,12 +212,12 @@ def gerar(m, t: dict) -> list[int]:
         if t["tipo"] in ("andaime", *AV.TIPOS) and t["apoio"] != "engaste":
             rest = (True, True, True, False, False, True)    # pé rotulado sem girar no eixo do montante: com todas
             # as abraçadeiras rotuladas, o montante interno girava solto (matriz singular, andaime 3 × 3 m, 15/dez)
-        for j, c in m.juntas.items():
-            if any(np.linalg.norm(c - p) <= 1.0 for p in pes):
-                definir_apoio(m, j, rest)
-                if t.get("t"):
-                    from nucleo.linha_tempo import apoio
-                    apoio(m, j, t["t"])
+        from nucleo.edicao.filtro_geo import nos_perto_de          # filtro largo + o teste exato de antes
+        for j in nos_perto_de(m.juntas, pes, 1.0):
+            definir_apoio(m, j, rest)
+            if t.get("t"):
+                from nucleo.linha_tempo import apoio
+                apoio(m, j, t["t"])
     t["_perdidas"] = TC.restaurar(m, guardado, AV.depois_de_gerar(m, t, guardado))   # perdidas: avisadas
     return t["barras"]
 

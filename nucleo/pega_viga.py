@@ -99,8 +99,10 @@ def barras_da_viga(m, t: dict, fora=()) -> list[int]:
     u = (b - a) / L
     fora, out = set(fora), []
     from nucleo.ligar_tubos import eh_ligacao
+    from nucleo.edicao.filtro_geo import nos_no_eixo
+    perto = nos_no_eixo(m.juntas, a, u, L, TOL)     # filtro largo (numpy); o teste exato de antes decide
     for f, x in m.barras.items():
-        if f in fora or eh_ligacao(m, f):
+        if x["i"] not in perto or x["j"] not in perto or f in fora or eh_ligacao(m, f):
             continue
         ps = [np.asarray(m.juntas[x[q]], float) - a for q in ("i", "j")]
         if all(np.linalg.norm(np.cross(p, u)) <= TOL and -TOL <= float(p @ u) <= L + TOL for p in ps):
