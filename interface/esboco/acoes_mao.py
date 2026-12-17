@@ -17,7 +17,9 @@ from interface.esboco.acoes_soldagem import CONF
 from interface.esboco.acoes_trelica import TIPOS
 from nucleo import andaime as A
 from nucleo import esboco as S
+from nucleo import ligar_features as LF
 from nucleo import mao_francesa as MF
+from nucleo import mao_francesa_extra as MX
 from nucleo import trelica3d as T3
 
 MODO = MF.TIPO
@@ -26,13 +28,21 @@ _COORD = (-1e7, 1e7, " mm", 0)
 _N = (1.0, 20.0, "", 0)
 P = MF.PADRAO
 ORIGEM = ("mf_comp", "mf_dir", "mf_ox", "mf_oy", "mf_oz")
-INTEIROS = ("mf_n_viga", "mf_n_inc", "mf_n_pend", "mf_n_transv", "mf_pendurais", "mf_transv", "mf_qtd")
+INTEIROS = ("mf_n_viga", "mf_n_inc", "mf_n_pend", "mf_n_transv", "mf_pendurais", "mf_transv", "mf_qtd", "mf_n_col")
+CABOS = ("mf_cabo_pos", "mf_anc_x", "mf_anc_y", "mf_anc_z", "mf_anc_dz", "mf_cabo_d")
+INCLINADA = ("mf_inclinada", "mf_modo", "mf_altura", "mf_angulo", "mf_ponto", "mf_n_inc", "mf_inc_ini", "mf_alturas",
+             "mf_pontos")
+GUARDA = ("mf_gc_alt", "mf_gc_onde", "mf_gc_recuo")
 CAMPOS = [
+    ("mf_suporte", "Suporte da viga", "opcao", P["mf_suporte"], MX.SUPORTE),
     ("mf_inclinada", "Inclinada", "opcao", P["mf_inclinada"], MF.INCLINADA),
     ("mf_modo", "Inclinação definida por", "opcao", P["mf_modo"], MF.MODOS_INC),
     ("mf_altura", "Altura da inclinada na torre", "num", P["mf_altura"], _MM),
     ("mf_angulo", "Ângulo com a horizontal", "num", P["mf_angulo"], (1.0, 89.0, " °", 1)),
     ("mf_ponto", "Encontro com a viga (da torre; 0 = ponta)", "num", P["mf_ponto"], (0.0, 1e6, " mm", 0)),
+    ("mf_inc_ini", "Início da inclinada (da raiz da viga)", "num", P["mf_inc_ini"], (0.0, 1e6, " mm", 0)),
+    ("mf_alturas", "Várias inclinadas: altura de cada", "texto", "", "ex.: 1500; 2000 (mm na torre; vazio = uma)"),
+    ("mf_pontos", "Várias inclinadas: encontro de cada", "texto", "", "ex.: 3000; 4000 (mm da raiz)"),
     ("mf_n_viga", "Tubos no feixe da viga", "num", P["mf_n_viga"], _N),
     ("mf_n_inc", "Tubos no feixe da inclinada", "num", P["mf_n_inc"], _N),
     ("mf_passo", "Passo entre tubos do feixe", "num", P["mf_passo"], (10.0, 1000.0, " mm", 1)),
@@ -43,6 +53,9 @@ CAMPOS = [
     ("mf_n_transv", "Tubos em cada transversal", "num", P["mf_n_transv"], _N),
     ("mf_transv_recuo", "1ª transversal: recuo da ponta", "num", P["mf_transv_recuo"], (0.0, 1e6, " mm", 0)),
     ("mf_transv_passo", "Distância entre transversais", "num", P["mf_transv_passo"], _MM),
+    ("mf_transv_pos", "Posição de cada transversal", "texto", "", "ex.: 1000; 2000 (mm da raiz; vazio = acima)"),
+    ("mf_transv_lado", "Transversais", "opcao", P["mf_transv_lado"], MX.LADOS),
+    ("mf_planta", "Diagonal em planta entre as mãos", "opcao", P["mf_planta"], MX.PLANTA),
     ("mf_balanco", "Transversal além da última mão", "num", P["mf_balanco"], (0.0, 1e5, " mm", 0)),
     ("mf_qtd", "Quantidade de mãos francesas", "num", P["mf_qtd"], (1.0, 50.0, "", 0)),
     ("mf_dist", "Distância entre elas", "num", P["mf_dist"], _MM),
@@ -54,6 +67,19 @@ CAMPOS = [
     ("diametro", "Diâmetro do tubo", "num", A.TUBO_D, (5.0, 2000.0, " mm", 1)),
     ("parede", "Parede do tubo", "num", A.TUBO_T, (0.5, 200.0, " mm", 1)),
     ("mf_sobra", "Pendural: ponta além do feixe", "num", P["mf_sobra"], (0.0, 5000.0, " mm", 0)),
+    ("mf_cabo_pos", "Cabos: posição de cada", "texto", "", "ex.: 1500; 3000 (mm da raiz; vazio = pendurais)"),
+    ("mf_anc_x", "Ancoragem dos cabos X", "num", 0.0, _COORD),
+    ("mf_anc_y", "Ancoragem dos cabos Y", "num", 0.0, _COORD),
+    ("mf_anc_z", "Ancoragem dos cabos Z", "num", 0.0, _COORD),
+    ("mf_anc_dz", "Ancoragem: sobe a cada cabo", "num", 0.0, (-1e5, 1e5, " mm", 0)),
+    ("mf_cabo_d", "Diâmetro do cabo", "num", P["mf_cabo_d"], (1.0, 500.0, " mm", 1)),
+    ("mf_coluna", "Coluna na raiz (abaixo da viga; 0 = sem)", "num", 0.0, (0.0, 1e5, " mm", 0)),
+    ("mf_n_col", "Tubos na coluna", "num", 1, _N),
+    ("mf_gc_h", "Guarda-corpo: altura (0 = sem)", "num", 0.0, (0.0, 5000.0, " mm", 0)),
+    ("mf_gc_alt", "Guarda-corpo: altura de cada corrimão", "texto", "", "ex.: 1000; 500 (mm acima da viga)"),
+    ("mf_gc_onde", "Guarda-corpo: postes", "opcao", P["mf_gc_onde"], MX.GC_ONDE),
+    ("mf_gc_recuo", "Guarda-corpo: poste recuado da ponta", "num", 0.0, (0.0, 1e5, " mm", 0)),
+    ("lig_ext", "Outras peças", "opcao", "nao", LF.OPCOES),
     ("rotuladas", "Ligações", "opcao", True, {True: "Abraçadeiras rotuladas (viga contínua)", False: "Tudo rígido"}),
     ("afastados", "Tubos", "opcao", True, {True: "Afastados, com abraçadeira (como na obra)",
                                           False: "No mesmo nó (eixos se cruzam)"}),
@@ -96,7 +122,18 @@ class AcoesMaoMixin:
         cs["mf_alcance"].setEnabled(v["mf_ligacao"] == "torre")
         cs["mf_dist"].setEnabled(int(v["mf_qtd"]) > 1)
         cs["mf_pendurais"].setEnabled(not str(v["mf_pend_pos"]).strip())
-        cs["mf_transv_passo"].setEnabled(int(v["mf_transv"]) > 1)
+        lista_t = bool(str(v["mf_transv_pos"]).strip())
+        cs["mf_transv_passo"].setEnabled(int(v["mf_transv"]) > 1 and not lista_t)
+        for k in ("mf_transv", "mf_transv_recuo"):
+            cs[k].setEnabled(not lista_t)
+        cabos = v["mf_suporte"] == "cabos"
+        for k in CABOS:
+            cs[k].setEnabled(cabos)
+        for k in INCLINADA:
+            cs[k].setEnabled(not cabos and cs[k].isEnabled() if k in ("mf_altura", "mf_angulo") else not cabos)
+        for k in GUARDA:
+            cs[k].setEnabled(float(v["mf_gc_h"]) > 0)
+        cs["mf_n_col"].setEnabled(float(v["mf_coluna"]) > 0)
         for k in ORIGEM:
             cs[k].setEnabled(not self._fs.get("linhas"))
         self.pfs.definir_sel(self.texto_mao())
@@ -117,8 +154,10 @@ class AcoesMaoMixin:
             n = MF.resumo(MF.segmentos(t, ls[ids[0]] if ids else None))
         except ValueError as ex:
             return f"{sel}\n{ex}"
+        sup = (f"{len(g['incs'])} inclinada(s), a 1ª com {g['ang']:.1f}° (H = {g['H']:.0f} mm)" if g["incs"] else
+               f"{len(g['cabos'] or g['pend'])} cabo(s) por mão")
         return (f"{sel}\n{t['mf_qtd'] * (2 if g['duas'] else 1)} mão(s) francesa(s): braço {g['L']:.0f} mm, "
-                f"inclinada {g['ang']:.1f}° (H = {g['H']:.0f} mm)\n{n.get('pendural', 0)} pendural(is) · "
+                f"{sup}\n{n.get('pendural', 0)} pendural(is) · "
                 f"{n.get('transversal', 0)} tubo(s) transversal(is) · feixes {t['mf_n_viga']}/{t['mf_n_inc']} tubos")
 
     def clique_trelica(self, x, y) -> bool:

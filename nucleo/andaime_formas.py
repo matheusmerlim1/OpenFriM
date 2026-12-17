@@ -4,8 +4,10 @@ contorno fechado do esboço — nucleo/andaime_plataforma.py). Junta o que a tre
 (nomes, papéis contínuos, parâmetros e o .$2k) para o trelica3d tratar todas pelo mesmo caminho."""
 from __future__ import annotations
 
+from nucleo import andaime as A
 from nucleo import andaime_envolve as AV
 from nucleo import andaime_plataforma as AP
+from nucleo import ligar_features as LF
 from nucleo import mao_francesa as MF
 
 TIPO = AV.TIPO                         # a única que pode não ter linha do esboço (eixo digitado)
@@ -13,9 +15,9 @@ TIPOS = (AV.TIPO, AP.TIPO)
 COM_SEGMENTOS = TIPOS + (MF.TIPO,)      # tipos cujos segmentos saem daqui (a mão francesa não é forma do andaime)
 NOMES = {**AV.NOMES, **AP.NOMES}
 CONTINUOS = {**AV.CONTINUOS, **AP.CONTINUOS}
-PADRAO = {**AV.PADRAO, **AP.PADRAO}
-NUM = AV.NUM + AP.NUM
-TXT = AV.TXT + AP.TXT
+PADRAO = {**AV.PADRAO, **AP.PADRAO, **A.PADRAO_X, **LF.PADRAO}      # + os parâmetros a mais do Retângulo (nucleo.andaime)
+NUM = AV.NUM + AP.NUM + A.NUM_X
+TXT = AV.TXT + AP.TXT + LF.TXT + A.TXT_X
 deslocamentos = AV.deslocamentos       # afastados da envolvente; a plataforma usa os do andaime (andaime_exc)
 
 

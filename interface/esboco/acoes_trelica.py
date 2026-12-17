@@ -12,6 +12,7 @@ from interface.esboco.acoes_tubos import CONF_TUBOS, MODOS_TUBOS
 from nucleo import andaime as A
 from nucleo import cabos as CB
 from nucleo import esboco as S
+from nucleo import ligar_features as LF
 from nucleo import trelica3d as T3
 from nucleo import trelica_geo as TG
 
@@ -73,13 +74,21 @@ CONF_TRELICA = {
                  ("parede", "Parede do tubo", "num", A.TUBO_T, (0.5, 200.0, " mm", 1)),
                  ("diagonais", "Diagonais nas faces", "opcao", "zigue", A.DIAGONAIS),
                  ("faces", "Faces com diagonal", "opcao", "todas", A.FACES),
+                 ("ponta", "Pontas além do montante", "num", 0.0, (0.0, 5000.0, " mm", 0)),
+                 ("mont_topo", "Montantes acima do último nível", "num", 0.0, (0.0, 1e5, " mm", 0)),
+                 ("n_long", "Tubos em cada longarina", "num", 1, (1.0, 20.0, "", 0)),
+                 ("n_trav", "Tubos em cada travessa", "num", 1, (1.0, 20.0, "", 0)),
+                 ("n_long_topo", "Longarina do topo (0 = igual)", "num", 0, (0.0, 20.0, "", 0)),
+                 ("n_trav_topo", "Travessa do topo (0 = igual)", "num", 0, (0.0, 20.0, "", 0)),
+                 ("trav_topo", "Travessa do topo", "opcao", "cima", A.TRAV_TOPO),
                  ("planta", "Diagonal em planta", "opcao", "nenhum", A.PLANTA),
                  ("base", "Pé", "opcao", True, {True: "Longarinas e travessas no pé", False: "Pé livre"}),
                  ("apoio", "Apoio dos montantes", "opcao", "rotula", T3.APOIOS_BASE),
                  ("rotuladas", "Ligações", "opcao", True, {True: "Braçadeiras rotuladas (montante contínuo)",
                                                           False: "Tudo rígido"}),
                  ("afastados", "Tubos", "opcao", True, {True: "Afastados, ligados por abraçadeira (como na obra)",
-                                                       False: "No mesmo nó (eixos se cruzam)"})]),
+                                                       False: "No mesmo nó (eixos se cruzam)"}),
+                 ("lig_ext", "Outras peças", "opcao", "nao", LF.OPCOES)]),
     "contrav": ("Contraventamento", "Clique em DUAS linhas do esboço (ex.: dois pilares): horizontais e diagonais "
                 "entre elas, divididas no mesmo nº de painéis. Contraventamento que já existe (ou um tubo dele) abre "
                 "para editar.",
@@ -90,7 +99,8 @@ CONF_TRELICA = {
                                                                    True: "Criar também como tubo"}),
                  ("diametro", "Diâmetro do tubo", "num", A.TUBO_D, (5.0, 2000.0, " mm", 1)),
                  ("parede", "Parede do tubo", "num", A.TUBO_T, (0.5, 200.0, " mm", 1)),
-                 ("rotuladas", "Ligações", "opcao", True, {True: "Rotuladas nas pontas", False: "Rígidas"})]),
+                 ("rotuladas", "Ligações", "opcao", True, {True: "Rotuladas nas pontas", False: "Rígidas"}),
+                 ("lig_ext", "Outras peças", "opcao", "nao", LF.OPCOES)]),
     "cabo": ("Cabo (só tração)", "Clique nas linhas do esboço ou nas barras que são cabos (estais, cabo de içamento). "
              "Na análise o cabo comprimido fica frouxo e sai do cálculo. Use o E do cabo dado pelo fabricante.",
              [("diametro", "Diâmetro do cabo", "num", 20.0, (1.0, 500.0, " mm", 1)),
