@@ -21,12 +21,28 @@ def _valor(txt: str):
         return t
 
 
-def ler_tabelas(caminho: str | Path) -> dict[str, list[dict]]:
+def _valor_rapido(t: str):
+    """_valor de um campo já separado pela expressão (sem espaços): número sem vírgula vai direto ao float; o resto
+    (texto entre aspas, vírgula decimal, palavra) cai no _valor — resultado igual, ~3× mais rápido (17/dez)."""
+    if t[0] == '"':
+        return _valor(t)
+    try:
+        return float(t)
+    except ValueError:
+        return _valor(t)
+
+
+def ler_tabelas(caminho: str | Path, progresso=None) -> dict[str, list[dict]]:
+    """Tabelas do arquivo. progresso(k, n, etapa): chamado a cada 20 000 linhas (barra da janela, 17/dez)."""
     texto = Path(caminho).read_text(encoding="utf-8", errors="replace")
     tabelas: dict[str, list[dict]] = {}
     atual = None
     pendente = ""
-    for linha in texto.splitlines():
+    linhas = texto.splitlines()
+    n = len(linhas)
+    for k, linha in enumerate(linhas):
+        if progresso is not None and not k % 20000:
+            progresso(k, n, "Lendo as tabelas")
         if linha.startswith("TABLE:"):
             atual = linha.split('"')[1]
             tabelas.setdefault(atual, [])
@@ -41,7 +57,7 @@ def ler_tabelas(caminho: str | Path) -> dict[str, list[dict]]:
         pendente = ""
         if not s.strip():
             continue
-        reg = {m.group(1): _valor(m.group(2)) for m in _PAR.finditer(s)}
+        reg = {k: _valor_rapido(v) for k, v, _ in _PAR.findall(s)}
         if reg:
             tabelas[atual].append(reg)
     return tabelas

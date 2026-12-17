@@ -38,7 +38,8 @@ def _num(v: float) -> str:
 
 
 def _liberada(b) -> bool:
-    return not all(np.isinf(x) for x in (b.lig_i.kz, b.lig_i.ky, b.lig_j.kz, b.lig_j.ky))
+    """Barra com alguma rótula (math.isinf: o mesmo teste do np.isinf num número, sem o custo de chamada)."""
+    return not all(math.isinf(x) for x in (b.lig_i.kz, b.lig_i.ky, b.lig_j.kz, b.lig_j.ky))
 
 
 def _fibras(sid: int, mat: int, s_sap: dict, GJ: float, n: int = 8) -> list[str]:

@@ -159,6 +159,8 @@ class NosBarrasMixin:
             self.barra_escolhida.emit(int(self.t_barras.texto(sel[0], 0)))
 
     def selecionar_barra(self, f):
+        if "Barras" in getattr(self, "_pendentes", {}):     # aba ainda não preenchida (modelo grande)
+            return
         for i in range(self.t_barras.rowCount()):
             if self.t_barras.texto(i, 0) == str(f):
                 self.t_barras.blockSignals(True)
