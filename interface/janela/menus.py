@@ -63,6 +63,8 @@ class MenusMixin:
         self._acao(m, "Importar biblioteca de perfis do SOLIDWORKS", lambda: self.importar_biblioteca_sw())
         self._acao(m, "Desfazer", lambda: self.desfazer(), "Ctrl+Z")
         self._acao(m, "Refazer", lambda: self.refazer(), "Ctrl+Y")
+        self.ac_recarregar = self._acao(m, "Recarregar (aplica o painel aberto sem fechar)",
+                                        lambda: self.esb.recarregar() if self.proj else None, "Ctrl+B")
         self.menu_vista = mb.addMenu("&Vista")
         from interface.navegacao import TECLA_VISTA
         self._acao(self.menu_vista, "Cores das linhas (perfil / material)…", lambda: self.cores_linhas())

@@ -150,7 +150,8 @@ class AcoesChapaMixin:
             c["regioes"] = None
         return c
 
-    def aplicar_chapa(self):
+    def aplicar_chapa(self, fechar: bool = True):
+        """✓ (fechar=True) ou Recarregar (fechar=False: o PropertyManager fica aberto editando a chapa criada)."""
         if not self.chapa_pm:
             return None
         c = self.chapa_atual()
@@ -172,7 +173,11 @@ class AcoesChapaMixin:
                         c["regioes"], c["malha"], c.get("ligacao", "soldada"), t=agora(self.m),
                         barras=c.get("barras"), carga=c.get("carga"))
         novas = CH.reconstruir(self.m, c["nome"])[c["nome"]]
-        self.fechar_chapa(redesenhar=False)
+        if fechar:
+            self.fechar_chapa(redesenhar=False)
+        else:
+            self._chapa_def = dict(c)
+            self.pch.lb_titulo.setText(f"Chapa — editar {c['nome']}")
         self.j.log(f"{c['nome']}: {c['espessura']:g} mm, {c['material']} — {len(novas)} área(s) de "
                    f"{c['tipo']} na análise.")
         self.j.editor.recarregar()

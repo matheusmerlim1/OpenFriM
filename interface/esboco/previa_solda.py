@@ -31,7 +31,8 @@ class PreviaSoldaMixin:
         if not novo:
             return None
         chave = RECURSOS_CHAPA[modo]
-        return {**c, chave: list(c.get(chave) or []) + novo}
+        antes = list(c.get(chave) or [])[:self._fs.get("n_antes")]     # já recarregado: troca o que foi aplicado
+        return {**c, chave: antes + novo}
 
     def _recurso_previsto(self, modo, v) -> list:
         if modo == "corte":

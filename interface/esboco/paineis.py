@@ -24,6 +24,32 @@ def _cabecalho(titulo: str, ok, cancelar) -> tuple[QHBoxLayout, QLabel]:
     return h, lb
 
 
+DICA_RECARREGAR = "Recarregar — aplica as alterações no modelo sem fechar (Ctrl+B)"
+# aceso (houve alteração): fundo âmbar translúcido — legível no tema claro e no escuro; apagado: ícone cinza do Qt
+ESTILO_RECARREGAR = ("QToolButton#recarregar { background: rgba(255, 179, 0, 0.30); "
+                     "border: 1px solid rgba(255, 143, 0, 0.85); border-radius: 4px; padding: 2px; }")
+
+
+def botao_recarregar(h: QHBoxLayout, sinal) -> QToolButton:
+    """Botão Recarregar (como o Reconstruir do SOLIDWORKS) logo à esquerda do ✓ do cabeçalho de _cabecalho: apagado
+    até haver alteração no painel; o clique emite sinal."""
+    b = QToolButton()
+    b.setObjectName("recarregar")
+    b.setIcon(icone("recarregar", 24))
+    b.setToolTip(DICA_RECARREGAR)
+    acender_recarregar(b, False)
+    b.clicked.connect(lambda *_: sinal.emit())
+    h.insertWidget(h.count() - 2, b)                        # antes do ✓ e do ✗
+    return b
+
+
+def acender_recarregar(b: QToolButton, aceso: bool):
+    """Aceso: habilitado e realçado; apagado: o botão comum desabilitado do tema (o estilo próprio só quando aceso —
+    no tema escuro o desabilitado com folha de estilo ficava com fundo branco)."""
+    b.setEnabled(aceso)
+    b.setStyleSheet(ESTILO_RECARREGAR if aceso else "")
+
+
 def _spin(minimo=-1e7, maximo=1e7, sufixo=" mm", dec=1, valor=0.0):
     s = QDoubleSpinBox()
     s.setRange(minimo, maximo)
@@ -74,6 +100,7 @@ class PainelEsboco(QWidget):
     """PropertyManager do esboço (à esquerda, como no SOLIDWORKS) — compacto."""
     ok = Signal()
     cancelar = Signal()
+    recarregar = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -81,6 +108,7 @@ class PainelEsboco(QWidget):
         v.setContentsMargins(4, 2, 4, 4)
         v.setSpacing(4)
         h, self.lb_titulo = _cabecalho("Esboço", self.ok, self.cancelar)
+        self.bt_recarregar = botao_recarregar(h, self.recarregar)
         v.addLayout(h)
         self.lb_ajuda = QLabel()
         self.lb_ajuda.setWordWrap(True)

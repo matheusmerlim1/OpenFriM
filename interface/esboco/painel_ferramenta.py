@@ -5,12 +5,13 @@ from __future__ import annotations
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QComboBox, QFormLayout, QGroupBox, QLabel, QLineEdit, QVBoxLayout, QWidget
 
-from interface.esboco.paineis import _cabecalho, _spin, estreitar
+from interface.esboco.paineis import _cabecalho, botao_recarregar, _spin, estreitar
 
 
 class PainelFerramenta(QWidget):
     ok = Signal()
     cancelar = Signal()
+    recarregar = Signal()            # Recarregar (Ctrl+B): aplica sem fechar
     mudou = Signal()
 
     def __init__(self, parent=None):
@@ -18,6 +19,7 @@ class PainelFerramenta(QWidget):
         v = QVBoxLayout(self)
         v.setContentsMargins(4, 4, 4, 4)
         h, self.lb_titulo = _cabecalho("Ferramenta", self.ok, self.cancelar)
+        self.bt_recarregar = botao_recarregar(h, self.recarregar)
         v.addLayout(h)
         self.lb_ajuda = QLabel("")
         self.lb_ajuda.setWordWrap(True)

@@ -1,5 +1,6 @@
 """Ícones desenhados no código (QPainter) para os comandos do programa."""
 from __future__ import annotations
+import math
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from interface.icones_extra import _icone_extra
@@ -231,6 +232,20 @@ def icone(nome: str, tam: int = 32) -> QIcon:
         pen(QColor("#c62828"), 4.0)
         p.drawLine(QPointF(8, 8), QPointF(24, 24))
         p.drawLine(QPointF(24, 8), QPointF(8, 24))
+    elif nome == "recarregar":            # Recarregar (Ctrl+B) e o ⟳ do painel de carga: duas setas em círculo
+        verde = QColor("#2e9d4f")
+        for a0, cor in ((30, azul), (210, verde)):
+            pen(cor, 3.0)
+            p.drawArc(QRectF(6, 6, 20, 20), a0 * 16, 120 * 16)
+            t = math.radians(a0 + 120)
+            x, y = 16 + 10 * math.cos(t), 16 - 10 * math.sin(t)
+            d = (-math.sin(t), -math.cos(t))                 # tangente no fim do arco (sentido anti-horário)
+            n = (math.cos(t), -math.sin(t))
+            p.setBrush(cor)
+            p.setPen(Qt.NoPen)
+            p.drawPolygon(QPolygonF([QPointF(x + 4.5 * d[0], y + 4.5 * d[1]), QPointF(x + 4 * n[0], y + 4 * n[1]),
+                                     QPointF(x - 4 * n[0], y - 4 * n[1])]))
+            p.setBrush(Qt.NoBrush)
     elif nome == "painel_direito":
         pen(cinza, 1.6)
         p.drawRect(QRectF(4, 6, 24, 20))

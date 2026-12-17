@@ -162,7 +162,8 @@ class AcoesSoldagemMixin:
         self.pfs.definir_sel("— clique na barra que muda")
 
     # ---- ✓ / ✗ --------------------------------------------------------------------------------------------------
-    def aplicar_solda(self) -> bool:
+    def aplicar_solda(self, fechar: bool = True) -> bool:
+        """✓ (fechar=True) ou Recarregar (fechar=False: o painel fica aberto editando o que foi criado)."""
         modo = self.ferr_solda
         if modo is None:
             return False
@@ -183,6 +184,7 @@ class AcoesSoldagemMixin:
                 j.marco()
                 a = ACC.tampa(m, e, fs["barra"], fs["ponta"], v["espessura"], v["direcao"], v["recuo"],
                               nome=fs.get("editando"))
+                fs["editando"] = a["nome"]
                 j.log(f"{a['nome']}: {v['espessura']:g} mm na ponta {fs['ponta'].upper()} da barra {fs['barra']}.")
             elif modo == "reforco":
                 if not self.aplicar_reforco():
@@ -190,6 +192,7 @@ class AcoesSoldagemMixin:
             elif modo == "solda" and fs:
                 j.marco()
                 a = ACC.solda(m, e, fs["no"], fs["barras"], v["perna"], nome=fs.get("editando"))
+                fs["editando"] = a["nome"]
                 L = ACC.comprimento_solda(m, a)
                 j.log(f"{a['nome']}: filete {v['perna']:g} mm (garganta {0.707 * v['perna']:.1f} mm), {L:.0f} mm.")
             elif modo in ("corte", "furo", "chanfro") and fs.get("chapa"):
@@ -198,15 +201,14 @@ class AcoesSoldagemMixin:
                     j.log("Corte extrudado: escolha o esboço do corte.")
                     return False
                 j.marco()
+                chave = {"corte": "cortes", "furo": "furos_assist", "chanfro": "chanfros"}[modo]
+                antes = list(c.get(chave) or [])[:fs.get("n_antes")]    # Recarregar de novo: troca, não repete
+                fs["n_antes"] = len(antes)
                 if modo == "corte":
-                    c["cortes"] = list(c.get("cortes") or []) + [v["esboco"]]
-                elif modo == "furo":
-                    d = v["diametro"]
-                    c["furos_assist"] = list(c.get("furos_assist") or []) + [[*map(float, p), float(d)]
-                                                                             for p in self._fs_pts]
+                    c["cortes"] = antes + [v["esboco"]]
                 else:
-                    c["chanfros"] = list(c.get("chanfros") or []) + [[*map(float, p), float(v["d"])]
-                                                                     for p in self._fs_pts]
+                    d = v["diametro"] if modo == "furo" else v["d"]
+                    c[chave] = antes + [[*map(float, p), float(d)] for p in self._fs_pts]
                 CH.reconstruir(m, c["nome"])
                 j.log(f"{c['nome']}: {CONF[modo][0].lower()} aplicado.")
             else:
@@ -215,7 +217,8 @@ class AcoesSoldagemMixin:
         except ValueError as ex:
             j.log(f"{CONF[modo][0]}: {ex}.")
             return False
-        self._fechar_pm_solda()
+        if fechar:
+            self._fechar_pm_solda()
         j.editor.recarregar()
         j._modelo_mudou()
         return True
