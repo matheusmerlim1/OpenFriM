@@ -48,6 +48,31 @@ def eixos_com_ponto(A: np.ndarray, B: np.ndarray, p, tol: float) -> np.ndarray:
     return np.flatnonzero(ok & (s > tol - FOLGA) & (s < L - tol + FOLGA) & (d2 <= (tol + FOLGA) ** 2))
 
 
+def nos_perto_de(juntas: dict, pts, tol: float) -> list:
+    """Nós (na ordem do dicionário) a até tol de algum dos pontos: o mesmo teste exato de antes
+    (np.linalg.norm(c − p) <= tol) só nos candidatos do filtro largo (antes: nós × pontos em Python)."""
+    pts = list(pts)
+    if not juntas or not pts:
+        return []
+    ks, J = list(juntas), pontos(juntas.values())
+    cand = set()
+    for p in pts:
+        cand.update(perto(J, p, tol).tolist())
+    return [ks[k] for k in sorted(cand) if any(np.linalg.norm(juntas[ks[k]] - p) <= tol for p in pts)]
+
+
+def nos_no_eixo(juntas: dict, a, u, L: float, tol: float) -> set:
+    """Nós a até ~tol da reta a + s·u com −tol ≤ s ≤ L + tol (filtro largo: superconjunto dos que passam no teste
+    exato |(p − a) × u| ≤ tol e −tol ≤ (p − a)·u ≤ L + tol)."""
+    if not juntas:
+        return set()
+    ks, w = list(juntas), pontos(juntas.values()) - np.asarray(a, float)
+    s = w @ np.asarray(u, float)
+    d2 = np.einsum("ij,ij->i", w, w) - s * s
+    ok = (s >= -tol - FOLGA) & (s <= L + tol + FOLGA) & (d2 <= (tol + FOLGA) ** 2 + FOLGA)
+    return {ks[k] for k in np.flatnonzero(ok)}
+
+
 def na_reta(p, a, b, tol: float) -> bool:
     """p sobre o segmento a–b (a até tol do eixo, até tol além das pontas)."""
     u = b - a

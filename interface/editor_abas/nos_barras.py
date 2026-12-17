@@ -6,7 +6,7 @@ from PySide6.QtWidgets import (QCompleter, QGridLayout, QGroupBox, QHBoxLayout, 
     QSpinBox, QVBoxLayout, QWidget)
 from nucleo import modelador as M
 from interface.editor_abas.constantes import ROTULAS
-from interface.editor_abas.util import ComboAdiado, ComboPreguicoso, Tabela, botao, fmt, num
+from interface.editor_abas.util import ComboAdiado, ComboPreguicoso, botao, fmt, num
 
 
 class NosBarrasMixin:
@@ -15,7 +15,10 @@ class NosBarrasMixin:
     def _aba_nos(self):
         w = QWidget()
         v = QVBoxLayout(w)
-        self.t_nos = Tabela(["Nó", "X (mm)", "Y (mm)", "Z (mm)", "Apoio"], so_leitura=(0,))
+        from interface.editor_abas.tabela_modelo import TabelaModelo   # 17 000 nós: texto só ao mostrar (tempo 3)
+        um = lambda x: fmt(x, 1)  # noqa: E731
+        self.t_nos = TabelaModelo(["Nó", "X (mm)", "Y (mm)", "Z (mm)", "Apoio"], so_leitura=(0,),
+                                  formatos={1: um, 2: um, 3: um})
         self.t_nos.horizontalHeader().setStretchLastSection(False)
         self.t_nos.cellChanged.connect(self._nos_editados)
         v.addWidget(self.t_nos)
@@ -31,14 +34,17 @@ class NosBarrasMixin:
 
     def _carregar_nos(self):
         linhas = []
+        nomes = {}                                          # restrição → (nome, opções): 1 busca por tipo de apoio
         for j, p in sorted(self.m.juntas.items()):
-            r = self.m.restricoes.get(j, (False,) * 6)
-            nome = next((k for k, v in M.APOIOS.items() if v == tuple(r)), None)
-            if nome is None:                                # restrição própria (ex.: garfo): mostra os graus presos
-                nome = "Restrito: " + " ".join(g for g, x in zip(("U1", "U2", "U3", "R1", "R2", "R3"), r) if x)
-            c = ComboAdiado(list(M.APOIOS) + ([nome] if nome not in M.APOIOS else []), nome,
-                            lambda t, j=j: self._apoio(j, t))
-            linhas.append([j, fmt(p[0], 1), fmt(p[1], 1), fmt(p[2], 1), c])
+            r = tuple(self.m.restricoes.get(j, (False,) * 6))
+            if r not in nomes:
+                nome = next((k for k, v in M.APOIOS.items() if v == r), None)
+                if nome is None:                            # restrição própria (ex.: garfo): mostra os graus presos
+                    nome = "Restrito: " + " ".join(g for g, x in zip(("U1", "U2", "U3", "R1", "R2", "R3"), r) if x)
+                nomes[r] = (nome, list(M.APOIOS) + ([nome] if nome not in M.APOIOS else []))
+            nome, opcoes = nomes[r]
+            c = ComboAdiado(list(opcoes), nome, lambda t, j=j: self._apoio(j, t))
+            linhas.append([j, p[0], p[1], p[2], c])                       # X, Y, Z formatados só ao mostrar
         self.t_nos.preencher(linhas)
 
     def _nos_editados(self, i, k):

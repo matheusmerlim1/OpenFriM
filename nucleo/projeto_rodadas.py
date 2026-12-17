@@ -59,6 +59,18 @@ def rodar_varias(proj, combos: list[str], analise: str, motor: str = "opensees",
     return [out[c] for c in combos]
 
 
+def rodar_faltantes(proj, combos: list[str], analise: str, motor: str, progresso=None) -> None:
+    """Roda de uma vez (rodar_varias: OpenSees em lote, paralelo) as combinações ainda sem rodada — antes as
+    verificações (abraçadeiras, tubos EN 12811, fadiga) rodavam uma a uma num laço (rodada 3 de tempo, 17/dez). A 1ª
+    que falhar (na ordem de `combos`) sobe, como no laço antigo."""
+    faltam = [c for c in dict.fromkeys(combos) if (c, analise) not in proj.rodadas]
+    if len(faltam) < 2:
+        return
+    for r in proj.rodar_varias(faltam, analise, motor, progresso):
+        if isinstance(r, Exception):
+            raise r
+
+
 def com_pronto(executar, mod, pronto: tuple):
     """executar(modelo, combo, analise, motor) que devolve pronto = (passos, log) na 1ª chamada de 1ª ordem com a
     própria malha mod (OpenSees em lote); as demais (cabos/cintas frouxos, outra análise) vão ao motor."""
