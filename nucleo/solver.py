@@ -20,24 +20,31 @@ from .modelo import Barra, Modelo, Resultados
 
 
 def eixos_locais(xi: np.ndarray, xj: np.ndarray, beta: float = 0.0) -> np.ndarray:
-    """Matriz 3x3 com linhas x', y', z' (cossenos diretores)."""
-    d = xj - xi                       # normas por sqrt(v·v): a mesma conta do np.linalg.norm (vetor real), sem o
-    ex = d / math.sqrt(d @ d)         # custo de chamada (montar_mastan chama isto ~30 mil vezes por combinação)
-    Y = np.array([0.0, 1.0, 0.0])
-    proj = Y - (Y @ ex) * ex
-    npr = math.sqrt(proj @ proj)
+    """Matriz 3x3 com linhas x', y', z' (cossenos diretores).
+
+    Contas em float do Python, componente a componente — as mesmas operações IEEE, na mesma ordem, da versão com
+    vetores numpy (d·d e Y·x' como o produto escalar do numpy: (a₀b₀ + a₁b₁) + a₂b₂; conferido bit a bit, também o
+    sinal do zero, em testes/test_eixos_locais_rapido.py), sem criar 5 arrays por chamada: montar_mastan chama isto
+    ~70 mil vezes num andaime de 17 mil barras (1,2 s → 0,2 s, 17/dez). cos/sin de β seguem pelo numpy."""
+    d0, d1, d2 = float(xj[0]) - float(xi[0]), float(xj[1]) - float(xi[1]), float(xj[2]) - float(xi[2])
+    n = math.sqrt(d0 * d0 + d1 * d1 + d2 * d2)
+    x0, x1, x2 = d0 / n, d1 / n, d2 / n
+    t = 0.0 * x0 + 1.0 * x1 + 0.0 * x2               # Y·x' com Y = (0, 1, 0)
+    p0, p1, p2 = 0.0 - t * x0, 1.0 - t * x1, 0.0 - t * x2
+    npr = math.sqrt(p0 * p0 + p1 * p1 + p2 * p2)
     if npr < 1e-9:
         # barra vertical: o MASTAN2 usa y' = −X SEMPRE (subindo ou descendo) e depois gira por β — conferido no
         # .mat que ele regrava (caso de validação, 03/dez: barras descendo tinham sido gravadas com +X → esforços com sinal trocado)
-        ey = np.array([-1.0, 0.0, 0.0])
+        y0, y1, y2 = -1.0, 0.0, 0.0
     else:
-        ey = proj / npr
-    ez = np.array([ex[1] * ey[2] - ex[2] * ey[1], ex[2] * ey[0] - ex[0] * ey[2],   # = np.cross, sem o custo
-                   ex[0] * ey[1] - ex[1] * ey[0]])                        # de chamada (~20× mais rápido)
+        y0, y1, y2 = p0 / npr, p1 / npr, p2 / npr
+    z0, z1, z2 = x1 * y2 - x2 * y1, x2 * y0 - x0 * y2, x0 * y1 - x1 * y0
     if beta:
-        c, s = np.cos(beta), np.sin(beta)
-        ey, ez = c * ey + s * ez, -s * ey + c * ez
-    return np.array([ex, ey, ez])
+        c, s = float(np.cos(beta)), float(np.sin(beta))
+        ms = -s
+        y0, y1, y2, z0, z1, z2 = (c * y0 + s * z0, c * y1 + s * z1, c * y2 + s * z2,
+                                  ms * y0 + c * z0, ms * y1 + c * z1, ms * y2 + c * z2)
+    return np.array([[x0, x1, x2], [y0, y1, y2], [z0, z1, z2]])
 
 
 def _k_local(E, G, A, Iz, Iy, J, L, Ay=np.inf, Az=np.inf) -> np.ndarray:

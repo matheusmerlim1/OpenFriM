@@ -89,9 +89,9 @@ def test_rodar_varias_sem_copiar_a_malha_nem_refazer_o_hash(tmp_path, monkeypatc
     monkeypatch.setattr(Modelo, "copia", lambda self: copias.append(1) or orig_copia(self))
     monkeypatch.setattr(SL, "chave", lambda *a: chaves.append(1) or orig_chave(*a))
     rods = p.rodar_varias(p.combos, "1a", "interno")
-    assert len(p._moldes) == 1 and len(copias) == 1                  # só a do molde (montagem completa)
+    assert len(p._moldes) == 1 and copias == []                      # nem a do molde: a 1ª malha vira o molde
     assert len(chaves) <= 2 * len(p._moldes)                         # montagem do molde + chave da malha leve
-    assert all(isinstance(e[0], MalhaLeve) for c, e in p._malhas.items() if c != p.combos[0])
+    assert all(isinstance(e[0], MalhaLeve) for e in p._malhas.values())
     for c, r in zip(p.combos, rods):
         ref._malhas.clear()                                          # referência: montagem completa
         rr = ref.rodar(c, "1a", "interno")

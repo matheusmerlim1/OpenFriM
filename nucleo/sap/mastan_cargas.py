@@ -168,7 +168,11 @@ def malha(m, combo: str, moldes: list, leve: bool = False, cache: dict | None = 
     reg: dict = {}
     mod, mapa = montar_mastan(m, combo, cargas=cg, registro=reg, **kw)
     if molde_valido(mod, cg):
-        reg.update(modelo=mod.copia(), mapa=dict(mapa), sap=m)
+        reg.update(modelo=mod if leve else mod.copia(), mapa=dict(mapa), sap=m)   # leve: a malha vira o molde
         moldes.append((ass, opc, reg))
         del moldes[:-MAX_MOLDES]
+        if leve:                                     # sem a cópia (~0,3 s em 30 mil elementos)
+            from nucleo.sap.malha_leve import MalhaLeve
+            ml = MalhaLeve(reg, cg, mapa, mod.titulo)
+            return ml, ml.mapa
     return mod, mapa
