@@ -161,6 +161,16 @@ def _icone_perfil(nome, p, pen, ponto, azul, cinza, laranja) -> bool:
         for y0, y1 in ((4, 16), (16, 28)):
             p.drawLine(QPointF(6, y0), QPointF(26, y1))
             p.drawLine(QPointF(26, y0), QPointF(6, y1))
+    elif nome == "mao":                                       # mão francesa: torre, viga em feixe, escora e pendural
+        _tubo(p, pen, cinza, 5, 2, 5, 30, 3.0)
+        pen(azul, 1.6)
+        for y in (7, 10.5):
+            p.drawLine(QPointF(5, y), QPointF(29, y))
+        pen(laranja, 2.2)
+        p.drawLine(QPointF(5, 27), QPointF(27, 10.5))
+        pen(cinza, 1.4)
+        p.drawLine(QPointF(16, 6), QPointF(16, 21))
+        ponto(26, 4)
     elif nome == "abracadeira":                               # dois tubos cruzados presos pela abraçadeira
         _tubo(p, pen, cinza, 16, 2, 16, 30, 4.0)
         _tubo(p, pen, cinza, 2, 18, 30, 18, 4.0)
