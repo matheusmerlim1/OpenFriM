@@ -19,7 +19,8 @@ PAU_DE_CARGA = (
     ("torre", "torre", "Torre", "Pau de carga: o contorno em planta (retângulo) sobe como torre — "
      "pilares nos cantos, horizontais, diagonais nas faces e em planta"),
     ("andaime", "andaime", "Andaime", "O retângulo em planta vira andaime de tubo Ø48,3 × 3,2 (ajustável): "
-     "montantes por vão, longarinas, travessas e diagonais por nível"),
+     "montantes por vão, longarinas, travessas e diagonais por nível. Forma \"Em volta de um objeto\": torre de "
+     "tubos envolvendo um pilar/coluna (eixo inclinado vale) — montantes, raio, altura e passo ajustáveis"),
     ("contrav", "contrav", "Contraventamento", "Clique em duas linhas (ex.: dois pilares): horizontais e diagonais "
      "entre elas (X, zigue-zague ou simples), com o tubo escolhido"),
     ("tubo", "tubo", "Ajustar tubo", "Os tubos clicados passam a N tubos juntos (feixe) de Ø × parede — "

@@ -1,9 +1,8 @@
 """Treliças do pau de carga e andaimes no modelo: a feature guarda os parâmetros (linhas do esboço, nº de tubos, seção,
 painel, padrão, perfis/tubo por papel) e as barras que gerou — editar refaz as barras. Vive em m.esboco["trelicas"]
-e no .$2k na tabela "OPENSEES INTERFACE - TRELICAS".
-
-Tipos: "linha" (cada linha do esboço vira uma treliça com N tubos), "torre" (o contorno fechado sobe com a altura
-dada) e "andaime" (o retângulo vira grade de vãos com níveis — nucleo/andaime.py).
+e no .$2k na tabela "OPENSEES INTERFACE - TRELICAS". Tipos: "linha" (cada linha do esboço vira uma treliça com N
+tubos), "torre" (o contorno fechado sobe com a altura dada), "andaime" (o retângulo vira grade de vãos com níveis —
+nucleo/andaime.py) e "envolve" (torre de tubos em volta de um objeto central — nucleo/andaime_envolve.py).
 
 Edição tubo a tubo, que sobrevive a refazer a estrutura (cada tubo é identificado pela posição das pontas):
 "removidos" (tubos tirados), "ajustes" (tubo → [nº de tubos juntos, Ø, parede]) e "extras" (tubos incluídos)."""
@@ -12,6 +11,7 @@ from __future__ import annotations
 import numpy as np
 
 from nucleo import andaime as A
+from nucleo import andaime_envolve as AV
 from nucleo import trelica_geo as TG
 
 TABELA = "OPENSEES INTERFACE - TRELICAS"
@@ -21,10 +21,10 @@ PADRAO = dict(tipo="linha", pontas="ambas", tubos=3, b0=600.0, h0=600.0, b1=0.0,
               p_banzo="Pipe100STD", p_montante="Pipe50STD", p_diagonal="Pipe50STD", p_planta="Pipe50STD", material="",
               nivel=2000.0, vao_c=2500.0, vao_l=1200.0, diagonais="zigue", faces="todas", base=True,
               modo_c="iguais", modo_l="iguais", vaos_c="", vaos_l="", horiz="todas", linhas_tubo=False,
-              diametro=A.TUBO_D, parede=A.TUBO_T, afastados=False)
+              diametro=A.TUBO_D, parede=A.TUBO_T, afastados=False, **AV.PADRAO)
 PADRAO_ANDAIME = dict(apoio="rotula", planta="nenhum", afastados=True)   # tubos afastados + abraçadeiras (16/dez)
-NOMES = {"linha": "Treliça", "torre": "Torre", "andaime": "Andaime", "contrav": "Contraventamento"}
-CONTINUOS = {"linha": {"banzo"}, "torre": {"banzo"}, "andaime": {"montante"}, "contrav": {"montante"}}   # os demais: rotulados se pedido
+NOMES = {"linha": "Treliça", "torre": "Torre", "andaime": "Andaime", "contrav": "Contraventamento", **AV.NOMES}
+CONTINUOS = {"linha": {"banzo"}, "torre": {"banzo"}, "andaime": {"montante"}, "contrav": {"montante"}, **AV.CONTINUOS}   # os demais: rotulados se pedido
 
 
 def lista(e: dict) -> list[dict]:
@@ -43,7 +43,7 @@ def nova(m, tipo: str, linhas: list[int], **par) -> dict:
     k = 1
     while any(t["nome"] == f"{base}-{k}" for t in ts):
         k += 1
-    t = {**PADRAO, **(PADRAO_ANDAIME if tipo == "andaime" else {}), **par, "tipo": tipo, "nome": f"{base}-{k}",
+    t = {**PADRAO, **(PADRAO_ANDAIME if tipo in ("andaime", AV.TIPO) else {}), **par, "tipo": tipo, "nome": f"{base}-{k}",
          "linhas": list(linhas), "barras": [], "removidos": [], "ajustes": {}, "extras": []}
     from nucleo.linha_tempo import agora
     t["t"] = agora(m)                                         # refazer não move a feature na linha do tempo
@@ -58,9 +58,11 @@ def segmentos(m, t: dict, editados: bool = True) -> list:
     ls = _e(m)["linhas"]
     por_id = {ln["id"]: k for k, ln in enumerate(ls)}
     ks = [por_id[i] for i in t["linhas"] if i in por_id]
-    if not ks:
+    if not ks and (t["tipo"] != AV.TIPO or t["linhas"]):
         raise ValueError(f"{t['nome']}: as linhas do esboço foram apagadas")
-    if t["tipo"] in ("torre", "andaime"):
+    if t["tipo"] == AV.TIPO:                                  # andaime envolvendo objeto: eixo = linha ou centro
+        segs = AV.segmentos(t, ls[ks[0]] if ks else None)
+    elif t["tipo"] in ("torre", "andaime"):
         cantos = TG.contorno_fechado(ls, ks[0]) if len(ks) == 1 else TG.retangulo_de_linhas([ls[k] for k in ks])
         if cantos is None:
             raise ValueError(f"{'o andaime' if t['tipo'] == 'andaime' else 'a torre'} precisa de um contorno FECHADO "
@@ -113,14 +115,14 @@ def _secao(m, t: dict, papel: str, k: str) -> str:
     aj = t.get("ajustes", {}).get(k)
     if aj:
         return A.secao_tubo(m, aj[1], aj[2], int(aj[0]), mat)
-    if t["tipo"] in ("andaime", "contrav"):
+    if t["tipo"] in ("andaime", "contrav", AV.TIPO):
         return A.secao_tubo(m, t["diametro"], t["parede"], 1, mat)
     return secao_para(m, t[f"p_{papel}"], mat)
 
 
 def afastado(t: dict) -> bool:
     """Andaime com os tubos afastados e ligados por abraçadeiras (nucleo/andaime_exc.py); arquivos antigos: no eixo."""
-    return t.get("tipo") == "andaime" and bool(t.get("afastados", False))
+    return t.get("tipo") in ("andaime", AV.TIPO) and bool(t.get("afastados", False))
 
 
 def _diametro(t: dict, k: str) -> float:
@@ -136,7 +138,8 @@ def deslocamentos(t: dict, segs: list) -> dict:
     from nucleo import andaime_exc as AE
     ext = {k for k, _ in t.get("extras", [])}
     inteiros = {A.chave(a, b): (a, b, p) for a, b, p in segs if A.chave(a, b) not in ext}
-    return AE.deslocamentos(inteiros, float(t["diametro"]), lambda k: _diametro(t, k))
+    f = AV.deslocamentos if t["tipo"] == AV.TIPO else AE.deslocamentos
+    return f(inteiros, float(t["diametro"]), lambda k: _diametro(t, k))
 
 
 def tubos(m, t: dict) -> list:
@@ -206,9 +209,9 @@ def gerar(m, t: dict) -> list[int]:
     for f in t["barras"]:
         if t.get("t"):
             m.barras[f]["t"] = t["t"]
-    if t["tipo"] in ("torre", "andaime") and t.get("apoio", "nenhum") != "nenhum":
+    if t["tipo"] in ("torre", "andaime", AV.TIPO) and t.get("apoio", "nenhum") != "nenhum":
         rest = APOIOS["Engaste" if t["apoio"] == "engaste" else "Rótula (fixo)"]
-        if t["tipo"] == "andaime" and t["apoio"] != "engaste":
+        if t["tipo"] in ("andaime", AV.TIPO) and t["apoio"] != "engaste":
             rest = (True, True, True, False, False, True)    # pé rotulado sem girar no eixo do montante: com todas
             # as abraçadeiras rotuladas, o montante interno girava solto (matriz singular, andaime 3 × 3 m, 15/dez)
         for j, c in m.juntas.items():
@@ -347,9 +350,9 @@ def incluir_tubo(m, a, b, papel: str = "diagonal", n: int = 1, D: float = A.TUBO
 
 
 # ---- .$2k ----------------------------------------------------------------------------------------------------------
-_NUM = ("tubos", "b0", "h0", "b1", "h1", "painel", "rot", "altura", "nivel", "vao_c", "vao_l", "diametro", "parede")
+_NUM = ("tubos", "b0", "h0", "b1", "h1", "painel", "rot", "altura", "nivel", "vao_c", "vao_l", "diametro", "parede") + AV.NUM
 _TXT = ("pontas", "padrao", "planta", "apoio", "p_banzo", "p_montante", "p_diagonal", "p_planta", "material",
-        "diagonais", "faces", "modo_c", "modo_l", "vaos_c", "vaos_l", "horiz")
+        "diagonais", "faces", "modo_c", "modo_l", "vaos_c", "vaos_l", "horiz") + AV.TXT
 _SIM = ("inverter", "rotuladas", "base", "linhas_tubo", "afastados")
 
 

@@ -17,6 +17,7 @@ from nucleo import trelica_geo as TG
 
 _MM = (10.0, 1e6, " mm", 0)
 _SIM_NAO = {True: "Diagonais e montantes rotulados nas pontas", False: "Tudo soldado (ligações rígidas)"}
+FORMAS = {"grade": "Retângulo em planta (grade de vãos)", "envolve": "Em volta de um objeto (pilar, coluna…)"}
 
 
 def _tubos() -> list[str]:
@@ -59,7 +60,8 @@ CONF_TRELICA = {
                 "(2 lados opostos, 2 a partir de um canto ou as 4; não precisam se tocar): vira andaime com montantes em cada vão, "
                 "longarinas, travessas e diagonais por nível. Depois: Ajustar/Remover/Incluir tubo. Andaime que já "
                 "existe (ou qualquer tubo dele) abre para editar.",
-                [("altura", "Altura", "num", T3.PADRAO["altura"], _MM),
+                [("forma", "Forma", "opcao", "grade", FORMAS),             # envolve: interface/esboco/acoes_envolve.py
+                 ("altura", "Altura", "num", T3.PADRAO["altura"], _MM),
                  ("nivel", "Altura de cada nível", "num", T3.PADRAO["nivel"], _MM),
                  ("modo_c", "Pilares no comprimento", "opcao", "iguais", A.MODOS_VAO),
                  ("vao_c", "Vão máx. / distância (compr.)", "num", T3.PADRAO["vao_c"], _MM),
