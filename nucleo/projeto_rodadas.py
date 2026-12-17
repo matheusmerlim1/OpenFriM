@@ -72,17 +72,37 @@ def com_pronto(executar, mod, pronto: tuple):
     return ex
 
 
-def esforcos_guardados(proj, rod, passo: int, tabela) -> list[dict]:
+def estacoes_norma(proj, rod, por_barra: dict) -> None:
+    """por_barra[barra][combo] = estações {"x", "P", "V2", "V3", "T", "M2", "M3"} (N, N·mm) para a norma: a linha da
+    tabela de esforços (kN, kN·m) × 1e3/1e6, como antes, mas em lote direto das colunas (saida_sap.esforcos_colunas),
+    sem montar as linhas da tabela; os números são np.float64, como os de antes."""
+    from .saida_sap import COLS, esforcos_colunas
+    est, cols = esforcos_colunas(proj.sap, proj.mapa(rod.combo), rod.final)
+    vals = [list(cols[k] * m) for k, m in zip(COLS, (1e3, 1e3, 1e3, 1e6, 1e6, 1e6))]
+    linhas = zip(est["x"], *vals)
+    fr = est["frame"]
+    k, n, c = 0, len(fr), rod.combo
+    while k < n:                                     # barras em ordem, estações de cada barra contíguas
+        f, j = fr[k], k
+        while j < n and fr[j] == f:
+            j += 1
+        por_barra[f].setdefault(c, []).extend(
+            {"x": x, "P": P, "V2": V2, "V3": V3, "T": T, "M2": M2, "M3": M3}
+            for x, P, V2, V3, T, M2, M3 in (next(linhas) for _ in range(j - k)))
+        k = j
+
+
+def esforcos_guardados(proj, rod, passo: int, tabela, copiar: bool = True) -> list[dict]:
     """tabela(sap, mapa, passo, combo) guardada na rodada: a verificação do aço, as abraçadeiras e as tabelas pedem a
     mesma tabela de cada combinação (16/dez); vale enquanto a malha e o passo forem os mesmos objetos. Devolve uma
-    cópia das linhas (quem chama pode mexer nelas)."""
+    cópia das linhas (quem chama pode mexer nelas); copiar=False = as guardadas (só leitura: verificar_aisc)."""
     mapa = proj.mapa(rod.combo)
     res = rod.passos[passo]
     guard = rod.__dict__.setdefault("_esforcos", {})
     g = guard.get(passo)
     if g is None or g[0] is not mapa or g[1] is not res:
         g = guard[passo] = (mapa, res, tabela(proj.sap, mapa, res, rod.combo))
-    return [dict(r) for r in g[2]]
+    return [dict(r) for r in g[2]] if copiar else g[2]
 
 
 def _props_tensao(s: dict) -> tuple:

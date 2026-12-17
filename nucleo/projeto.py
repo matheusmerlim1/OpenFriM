@@ -23,7 +23,7 @@ from .normas.aisc360_16 import Secao
 from .sap.mastan_cargas import malha as malha_reaproveitada
 from .saida_sap import tabela_deslocamentos, tabela_esforcos, tabela_reacoes
 from .projeto_rodadas import esforcos_guardados, flambagem_interna as _flambagem_interna, rodar_varias
-from .projeto_rodadas import TENSOES, com_pronto, tensao_elementos
+from .projeto_rodadas import TENSOES, com_pronto, estacoes_norma, tensao_elementos
 from .sap.malha_leve import MalhaLeve, completo
 from .solver import resolver_1a_ordem, resolver_2a_ordem
 
@@ -366,10 +366,7 @@ class Projeto:
                 rod = self.rodar(c, analise, motor)
             if progresso:
                 progresso(k + 1, len(combos), c)
-            for lin in self.esforcos(rod):
-                por_barra[lin["Frame"]].setdefault(c, []).append(
-                    {"x": lin["Station"], "P": lin["P"] * 1e3, "V2": lin["V2"] * 1e3, "V3": lin["V3"] * 1e3,
-                     "T": lin["T"] * 1e6, "M2": lin["M2"] * 1e6, "M3": lin["M3"] * 1e6})
+            estacoes_norma(self, rod, por_barra)
         saida = {}
         for f, b in sorted(self.sap.barras.items()):
             if not por_barra[f]:
