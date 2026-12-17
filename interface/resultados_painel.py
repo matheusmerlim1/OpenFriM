@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import numpy as np
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QAbstractItemView, QCheckBox, QHBoxLayout, QLabel, QTableWidget, \
-    QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QTabWidget, QVBoxLayout, QWidget
 
 from nucleo.conversor_sap import expandir
 from nucleo.saida_sap import envoltoria_barras
+from interface.tabela_resultados import TabelaResultados
 
 COL_NOS = ["Nó", "U1 (mm)", "U2 (mm)", "U3 (mm)", "|U| (mm)", "R1 (rad)", "R2 (rad)", "R3 (rad)",
            "F1 (kN)", "F2 (kN)", "F3 (kN)", "M1 (kN·m)", "M2 (kN·m)", "M3 (kN·m)", "Carga no nó (kN)"]
@@ -49,35 +49,23 @@ def cargas_combinacao(m, combo: str) -> tuple[dict, dict, dict, list[str]]:
     return dist, pont, nos, pp
 
 
-class _Tab(QTableWidget):
-    def __init__(self, colunas):
-        super().__init__(0, len(colunas))
-        self.setHorizontalHeaderLabels(colunas)
-        from interface.tabela_colunas import configurar
-        configurar(self)                               # arrastar largura/ordem; botão direito no cabeçalho
-        self.verticalHeader().setVisible(False)
-        self.setSelectionBehavior(QAbstractItemView.SelectRows)
-        self.setSelectionMode(QAbstractItemView.SingleSelection)
-        self.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        self.setSortingEnabled(True)
+def _grande(proj) -> bool:
+    """Modelo grande (o mesmo limite das abas pesadas do editor)."""
+    from interface.editor import LINHAS_GRANDE, linhas_modelo
+    return linhas_modelo(proj.sap) > LINHAS_GRANDE
 
-    def preencher(self, linhas, destaque=None):
-        self.setSortingEnabled(False)
-        self.setRowCount(len(linhas))
-        for i, ln in enumerate(linhas):
-            for j, v in enumerate(ln):
-                it = QTableWidgetItem()
-                if isinstance(v, (int, float, np.floating)) and not isinstance(v, bool):
-                    # 6 algarismos significativos: em m ou kip, 4 casas fixas apagariam deslocamentos pequenos
-                    it.setData(Qt.DisplayRole, v if isinstance(v, int) else float(f"{float(v):.6g}"))
-                else:
-                    it.setText(str(v))
-                if destaque and destaque(i, j):
-                    it.setForeground(Qt.red)
-                self.setItem(i, j, it)
-        self.setSortingEnabled(True)
-        from interface.tabela_colunas import ajustar
-        ajustar(self)
+
+def _chave(proj, rod, passo, aisc, titulo, opc, so) -> tuple:
+    """O que define o conteúdo das tabelas: mesma chave = mesmas linhas (a rodada, o passo e a verificação são
+    objetos novos a cada análise; o modelo alterado limpa o painel)."""
+    from nucleo.grafico import UNIDADES
+    un = tuple(opc.unidade(g) for g in UNIDADES) if opc is not None else None
+    return (proj, proj.sap, rod, aisc or None), (passo, titulo, un, so)
+
+
+def _mesma(a, b) -> bool:
+    """Chaves iguais: os objetos são os mesmos (is) e os valores, iguais."""
+    return a is not None and b is not None and all(x is y for x, y in zip(a[0], b[0])) and a[1] == b[1]
 
 
 class PainelResultados(QWidget):
@@ -100,8 +88,8 @@ class PainelResultados(QWidget):
         h.addStretch(1)
         v.addLayout(h)
         self.sub = QTabWidget()
-        self.t_nos = _Tab(COL_NOS)
-        self.t_barras = _Tab(COL_BARRAS)
+        self.t_nos = TabelaResultados(COL_NOS)
+        self.t_barras = TabelaResultados(COL_BARRAS)
         self.sub.addTab(self.t_barras, "Barras (perfis)")
         self.sub.addTab(self.t_nos, "Nós (pontos)")
         v.addWidget(self.sub, 1)
@@ -109,6 +97,8 @@ class PainelResultados(QWidget):
         self.t_barras.cellDoubleClicked.connect(lambda i, _: self._clicou(self.t_barras, i, self.barra_detalhe))
         self.t_nos.cellClicked.connect(lambda i, _: self._clicou(self.t_nos, i, self.no_escolhido))
         self._ult = None
+        self._chave = None                             # o que está nas tabelas (não refaz igual)
+        self._pendente = False                         # modelo grande com o painel fora da tela: preencher ao mostrar
 
     @staticmethod
     def _clicou(t, i, sinal):
@@ -121,12 +111,15 @@ class PainelResultados(QWidget):
 
     def limpar(self, msg: str = "Rode a análise (F5) para ver os resultados por nó e por barra."):
         self._ult = None
+        self._chave, self._pendente = None, False
         self.lb.setText(msg)
         self.t_nos.setRowCount(0)
         self.t_barras.setRowCount(0)
 
-    def atualizar(self, proj, rod, passo: int = -1, aisc: dict | None = None, titulo: str = "", opc=None):
-        """Preenche as duas tabelas com a rodada (None → limpa). opc: unidades escolhidas (OpcoesGrafico)."""
+    def atualizar(self, proj, rod, passo: int = -1, aisc: dict | None = None, titulo: str = "", opc=None,
+                  forcar: bool = False):
+        """Preenche as duas tabelas com a rodada (None → limpa). opc: unidades escolhidas (OpcoesGrafico). Modelo
+        grande com o painel fora da tela: fica para quando aparecer (forcar=True preenche já)."""
         from nucleo.grafico import UNIDADES
         from nucleo.unidades import converter_tabela, texto_unidades
         if proj is None or rod is None or rod.final.esforcos is None:
@@ -134,6 +127,15 @@ class PainelResultados(QWidget):
             return
         opc = opc if opc is not None else (self._ult[5] if self._ult else None)
         self._ult = (proj, rod, passo, aisc, titulo, opc)
+        chave = _chave(proj, rod, passo, aisc, titulo, opc, self.ck_carregadas.isChecked())
+        if _mesma(chave, self._chave):                       # rodada 3 de tempo (17/dez): depois de rodar o painel era
+            self._pendente = False                     # refeito 3× igual (~2,7 s cada no andaime de 17 000 barras)
+            return
+        if not forcar and not self.isVisible() and _grande(proj):     # e só quando a aba aparece (como as abas pesadas do editor)
+            self._pendente = True
+            self.lb.setText(titulo or f"<b>{rod.combo}</b>")
+            return
+        self._chave, self._pendente = chave, False
         ff = UNIDADES["forca"][opc.unidade("forca")] if opc is not None else 1.0
         m = proj.sap
         dist, pont, cnos, pp = cargas_combinacao(m, rod.combo)
@@ -182,6 +184,17 @@ class PainelResultados(QWidget):
         if pp:
             txt += " Peso próprio incluído: " + ", ".join(pp) + "."
         self.lb.setText(txt)
+
+    def preencher_pendente(self):
+        """Preenche já o que ficou para quando a aba aparecesse (print da janela sem mostrá-la, exportar)."""
+        if self._pendente and self._ult:
+            self._pendente = False
+            self._chave = None
+            self.atualizar(*self._ult, forcar=True)
+
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        self.preencher_pendente()
 
     def selecionar_barra(self, f: int):
         self._sel(self.t_barras, f)
