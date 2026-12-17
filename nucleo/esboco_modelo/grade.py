@@ -19,33 +19,70 @@ def tamanho_celula(A, B, tol: float) -> float:
     return float(max(np.median(L) if len(L) else 0.0, 10.0 * tol, 1e-9))
 
 
+def celulas_perto(a, b, h: float, r: float) -> list[tuple]:
+    """Células (lado h) que encostam na cápsula de raio r em volta do segmento a–b (superconjunto: o teste usa a
+    distância do centro da célula ao segmento ≤ meia diagonal + r)."""
+    a = np.asarray(a, float)
+    b = np.asarray(b, float)
+    lo = np.floor((np.minimum(a, b) - r) / h).astype(np.int64)
+    hi = np.floor((np.maximum(a, b) + r) / h).astype(np.int64)
+    faixas = [range(int(lo[i]), int(hi[i]) + 1) for i in range(3)]
+    n = len(faixas[0]) * len(faixas[1]) * len(faixas[2])
+    if n <= 8:
+        return list(itertools.product(*faixas))
+    if n > 512:                                # segmento longo e inclinado: amostras a cada h ao longo dele
+        return _celulas_amostradas(a, b, h, r)
+    C = np.array(list(itertools.product(*faixas)), np.int64)   # segmento inclinado: só as células perto da linha
+    P = (C + 0.5) * h
+    v = b - a
+    vv = float(v @ v)
+    t = np.zeros(len(P)) if vv == 0.0 else np.clip((P - a) @ v / vv, 0.0, 1.0)
+    d = np.linalg.norm(P - (a + t[:, None] * v), axis=1)
+    return [tuple(c) for c in C[d <= 0.5 * np.sqrt(3.0) * h + r].tolist()]
+
+
+def _celulas_amostradas(a, b, h: float, r: float) -> list[tuple]:
+    """Células perto do segmento pela união das bolas de raio r + h/2 em amostras espaçadas de h (cobre a cápsula:
+    todo ponto do segmento fica a ≤ h/2 de uma amostra)."""
+    L = float(np.linalg.norm(b - a))
+    n = max(int(np.ceil(L / h)), 1)
+    Q = a + (b - a) * (np.arange(n + 1) / n)[:, None]
+    R = r + 0.5 * h
+    lo = np.floor((Q - R) / h).astype(np.int64)
+    hi = np.floor((Q + R) / h).astype(np.int64)
+    out = set()
+    for l0, h0 in zip(lo.tolist(), hi.tolist()):
+        out.update(itertools.product(*[range(l0[i], h0[i] + 1) for i in range(3)]))
+    return sorted(out)
+
+
+class GradePontos:
+    """Pontos em células cúbicas de lado h: candidatos a ficar a ≤ r de um segmento."""
+
+    def __init__(self, P, h: float):
+        self.h = float(h)
+        self.celulas: dict[tuple, list[int]] = {}
+        for k, c in enumerate(np.floor(np.asarray(P, float) / self.h).astype(np.int64).tolist()):
+            self.celulas.setdefault(tuple(c), []).append(k)
+
+    def perto(self, a, b, r: float) -> np.ndarray:
+        """Índices (crescentes) dos pontos nas células perto do segmento a–b."""
+        ks = []
+        for c in celulas_perto(a, b, self.h, r):
+            ks += self.celulas.get(c, ())
+        return np.array(sorted(ks), np.int64)
+
+
 class GradeSegmentos:
     """Células cúbicas de lado ``h``; cada segmento entra nas células a menos de ``r`` dele (superconjunto)."""
 
     def __init__(self, h: float, r: float):
         self.h, self.r = float(h), float(r)
         self.celulas: dict[tuple, list[int]] = {}
-        self._meia_diag = 0.5 * np.sqrt(3.0) * self.h
 
     def por(self, k: int, a, b) -> None:
         """Marca o segmento de índice ``k`` (pontas a, b) nas células que podem conter pontos a ≤ r dele."""
-        a = np.asarray(a, float)
-        b = np.asarray(b, float)
-        lo = np.floor((np.minimum(a, b) - self.r) / self.h).astype(np.int64)
-        hi = np.floor((np.maximum(a, b) + self.r) / self.h).astype(np.int64)
-        faixas = [range(int(lo[i]), int(hi[i]) + 1) for i in range(3)]
-        n = len(faixas[0]) * len(faixas[1]) * len(faixas[2])
-        if n <= 8:
-            chaves = list(itertools.product(*faixas))
-        else:                                      # segmento inclinado: só as células perto da linha
-            C = np.array(list(itertools.product(*faixas)), np.int64)
-            P = (C + 0.5) * self.h
-            v = b - a
-            vv = float(v @ v)
-            t = np.zeros(len(P)) if vv == 0.0 else np.clip((P - a) @ v / vv, 0.0, 1.0)
-            d = np.linalg.norm(P - (a + t[:, None] * v), axis=1)
-            chaves = [tuple(c) for c in C[d <= self._meia_diag + self.r].tolist()]
-        for c in chaves:
+        for c in celulas_perto(a, b, self.h, self.r):
             self.celulas.setdefault(c, []).append(k)
 
     def candidatos(self, p) -> list[int]:
