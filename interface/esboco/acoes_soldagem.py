@@ -32,7 +32,7 @@ CONF = {
 }
 
 
-MODOS_TRELICA = ("trelica", "torre", "andaime", "envolve", "plataforma", "contrav", "mao", "cabo", "tubo", "remover_tubo", "incluir_tubo")  # acoes_trelica/tubos
+MODOS_TRELICA = ("trelica", "torre", "andaime", "envolve", "plataforma", "pegaviga", "contrav", "mao", "cabo", "tubo", "remover_tubo", "incluir_tubo")  # acoes_trelica/tubos
 
 
 class AcoesSoldagemMixin:
