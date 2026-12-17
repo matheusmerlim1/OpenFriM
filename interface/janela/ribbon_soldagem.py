@@ -1,6 +1,6 @@
 """Botões da aba 2 Perfil — soldagem (Chapa, Canto, ferramentas de solda, Lista de soldas) — e a aba própria
 3 Treliça e pau de carga (pedido de 16/dez): Treliça de N tubos, Torre, Andaime, Contraventamento entre duas linhas |
-edição tubo a tubo | Cabo só à tração."""
+edição tubo a tubo | Cabo só à tração | Verificar abraçadeiras (17/dez)."""
 from __future__ import annotations
 
 SOLDAGEM = (
@@ -62,3 +62,9 @@ def aba_pau_de_carga(j, cm, c):
     _grandes(j, p, c, PAU_DE_CARGA[4:7])
     p.separador()
     _grandes(j, p, c, PAU_DE_CARGA[7:])
+    p.separador()
+    j.ac_verificar_abrac = c("abracadeira", "Verificar abraçadeiras", lambda: j.verificar_abracadeiras(),
+                             "Mostra todas as abraçadeiras do andaime (bolinhas, com a contagem): clique na bolinha "
+                             "remove; clique em dois tubos adiciona no cruzamento ou no ponto de menor distância "
+                             "(Ctrl+Z desfaz; Esc sai)")
+    p.grande(j.ac_verificar_abrac)

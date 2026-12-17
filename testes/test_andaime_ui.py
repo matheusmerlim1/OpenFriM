@@ -242,7 +242,7 @@ def test_botao_contraventamento_e_divisoria_dos_grupos(j, monkeypatch):
     n2, n3 = nomes("2 Perfil"), nomes("3 Treliça e pau de carga")   # pedido de 16/dez: aba própria
     assert "Treliça" not in n2 and n2[n2.index("Lista de soldas") + 1] == "|"
     assert n3 == ["Treliça", "Torre", "Andaime", "Contraventamento", "|", "Ajustar tubo", "Remover tubo",
-                  "Incluir tubo", "|", "Cabo"]
+                  "Incluir tubo", "|", "Cabo", "|", "Verificar abraçadeiras"]       # 17/dez: Verificar abraçadeiras
 
 
 def test_feature_na_arvore_editar_e_excluir(j, monkeypatch):

@@ -6,6 +6,7 @@ from __future__ import annotations
 import numpy as np
 from PySide6.QtWidgets import QDialog, QMessageBox
 
+from interface.janela.abrac_editar import AbracEditarMixin
 from interface.janela.abracadeiras_vista import COR_MAIOR, COR_PONTO, AbracadeirasVistaMixin, rotulo_no, rotulo_tubo
 from nucleo import abracadeiras as AB
 
@@ -13,8 +14,17 @@ MODOS_ABRAC = {"todas": "Todas as abraçadeiras com o fator", "maior": "Só a de
                "ponto": "Escolher um ponto (clique na conexão)", "nenhum": "Ocultar as abraçadeiras"}
 
 
-class AbracadeirasMixin(AbracadeirasVistaMixin):
-    """Botão Analisar abraçadeiras da aba Resultados (seta: o que mostrar)."""
+def menu_abracadeiras(j, c) -> list:
+    """Seta do Analisar abraçadeiras: o que mostrar e, no fim, o modo Verificar abraçadeiras (o mesmo botão da aba 3:
+    mostrar todas, remover e adicionar — uma ferramenta só, 17/dez)."""
+    return ([c("abracadeira", t, lambda k=k: j.mostrar_abracadeiras(k), f"Abraçadeiras: {t.lower()}")
+             for k, t in MODOS_ABRAC.items()]
+            + [c("abracadeira", "Verificar abraçadeiras (remover / adicionar)…", lambda: j.verificar_abracadeiras(),
+                 "Todas as abraçadeiras do modelo: clique na bolinha remove; em dois tubos adiciona")])
+
+
+class AbracadeirasMixin(AbracadeirasVistaMixin, AbracEditarMixin):
+    """Botão Analisar abraçadeiras da aba Resultados (seta: o que mostrar) e o modo Verificar abraçadeiras."""
 
     def abracadeiras(self, escolher=None):
         """escolher(diálogo) → bool: testes (sem exec)."""
