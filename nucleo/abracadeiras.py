@@ -42,7 +42,7 @@ TABELA_C1["PA_F"] = TABELA_C1["PA"]               # PA que prende os tubos do fe
 ORIGEM_MT = ("MT = torção do tubo 2 passada pela abraçadeira rígida (excentricidade: tubo afastado do eixo / feixe, "
              "força × braço); verificado pela Tabela C.1")
 CLASSES = {"B": "Classe B (EN 74-1; vale para EN 74:1988)", "A": "Classe A", "BB": "Classe BB", "AA": "Classe AA"}
-FEATURES = ("andaime", "contrav")
+FEATURES = ("andaime", "contrav", "envolve")     # envolve: andaime em volta de objeto (andaime_envolve)
 _TOL = 1.0                                       # mm
 
 
