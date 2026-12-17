@@ -23,19 +23,27 @@ def nos_no_meio(m: ModeloSAP, tol: float = 1.0) -> dict[int, list[tuple[float, i
     if ultimo is not None and ultimo[0] == chave:   # o mesmo modelo em outra combinação: a busca é nós × barras
         return dict(ultimo[1])
     out = {}
-    for f, b in m.barras.items():
+    from nucleo.esboco_modelo.grade import GradePontos
+    L_todas = [float(np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]])) for b in m.barras.values()]
+    h = max(float(np.median(L_todas)) / 2 if L_todas else 0.0, 10.0 * tol, 1e-9)
+    grade = GradePontos(P, h)                  # candidatos por célula (17/dez): antes, cada barra × todos os nós
+    r = tol * 1.001 + 1e-9
+    for (f, b), L in zip(m.barras.items(), L_todas):
         if not b.get("malha_nos", True):
             continue
         xi, xj = m.juntas[b["i"]], m.juntas[b["j"]]
-        L = float(np.linalg.norm(xj - xi))
         if L <= 2 * tol:
             continue
+        k = grade.perto(xi, xj, r)
+        if not len(k):
+            continue
         u = (xj - xi) / L
-        sv = (P - xi) @ u
-        dist = np.linalg.norm((P - xi) - np.outer(sv, u), axis=1)
+        Pk = P[k]
+        sv = (Pk - xi) @ u
+        dist = np.linalg.norm((Pk - xi) - np.outer(sv, u), axis=1)
         sel = (dist <= tol) & (sv > tol) & (sv < L - tol)
         if sel.any():
-            out[f] = sorted((float(x), int(j)) for x, j in zip(sv[sel], ids[sel]) if j not in (b["i"], b["j"]))
+            out[f] = sorted((float(x), int(j)) for x, j in zip(sv[sel], ids[k][sel]) if j not in (b["i"], b["j"]))
     _MEIO["ultimo"] = (chave, out)
     return dict(out)
 

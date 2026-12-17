@@ -9,13 +9,15 @@ from nucleo.sap.areas_sap import _areas_nativas, _cargas_de_area
 from nucleo.sap.conferencia import _cargas_geradas, _conferir_modelo, _direcao, _distancias, _ler_links
 
 
-def ler_sap(caminho: str | Path, distribuicao_borda_livre: str = "canto", gerar_automaticas: bool = True) -> ModeloSAP:
-    """.$2k / .s2k (texto) ou .sdb (pelo SAP2000 instalado, numa instância própria e oculta)."""
+def ler_sap(caminho: str | Path, distribuicao_borda_livre: str = "canto", gerar_automaticas: bool = True,
+            progresso=None) -> ModeloSAP:
+    """.$2k / .s2k (texto) ou .sdb (pelo SAP2000 instalado, numa instância própria e oculta). progresso(k, n, etapa):
+    leitura das tabelas até 80 %, montagem do modelo no fim."""
     if str(caminho).lower().endswith(".sdb"):
         from nucleo.sap_api import ler_sdb
         T = ler_sdb(caminho)
     else:
-        T = ler_tabelas(caminho)
+        T = ler_tabelas(caminho, None if progresso is None else lambda k, n, e: progresso(0.8 * k / max(n, 1), 1, e))
         if gerar_automaticas and _tem_automaticas(T):
             # vento/sismo automáticos só existem dentro do SAP2000: se ele estiver instalado, lê por ele (cópia)
             from nucleo import sap_api
@@ -24,6 +26,8 @@ def ler_sap(caminho: str | Path, distribuicao_borda_livre: str = "canto", gerar_
                     T = sap_api.ler_com_cargas_geradas(caminho)
                 except Exception as e:   # noqa: BLE001 — o SAP2000 às vezes não abre um .$2k; fica a leitura do texto
                     T["@AVISO"] = [{"texto": f"o SAP2000 não gerou as cargas automáticas ({type(e).__name__})"}]
+    if progresso is not None:
+        progresso(0.8, 1, "Montando o modelo")
     return modelo_de_tabelas(T, caminho, distribuicao_borda_livre)
 
 

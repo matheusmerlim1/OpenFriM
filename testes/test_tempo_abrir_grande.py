@@ -1,0 +1,119 @@
+"""Abrir modelo grande rápido (17/dez: um andaime de 17 000 barras e 100 000 cargas nodais levava ~15 min para abrir):
+tabelas pesadas do editor só quando a aba aparece, cargas da árvore só quando a pasta abre, caixas adiadas, barra de
+progresso. Conferido por contagem (itens, caixas, abas preenchidas), não por segundos."""
+import os
+
+import numpy as np
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+pytest.importorskip("pyvistaqt")
+
+from PySide6.QtCore import Qt  # noqa: E402
+from PySide6.QtWidgets import QComboBox  # noqa: E402
+
+from nucleo.modelador import escrever_s2k  # noqa: E402
+from testes.modelos_grandes import andaime_grande  # noqa: E402
+
+
+def _grande(tmp_path, n_nodais=6000):
+    m = andaime_grande(10, 3, 6, n_combos=3)
+    nos = list(m.juntas)
+    for k in range(n_nodais):                                  # muitas cargas nodais (como o andaime real)
+        m.padroes["LIVE"].nos.append((nos[k % len(nos)], np.array([0.0, 0.0, -10.0 - k % 7, 0, 0, 0])))
+    return escrever_s2k(m, tmp_path / "grande.$2k")
+
+
+@pytest.fixture()
+def j():
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    from interface.app import Janela
+    j = Janela(fora_da_tela=True)
+    yield j
+    j.modificado = False
+    j.close()
+
+
+def _caixas(t):
+    return sum(isinstance(t.cellWidget(i, k), QComboBox) for i in range(t.rowCount()) for k in range(t.columnCount()))
+
+
+def test_abas_pesadas_so_quando_vistas(j, tmp_path):
+    j.abrir(str(_grande(tmp_path)))
+    ed = j.editor
+    assert {"Nós", "Barras", "Cargas"} <= set(ed._pendentes)       # nada preenchido com o painel fora da tela
+    assert ed.t_cn.rowCount() == 0
+    j.show()
+    j.mostrar_aba("Cargas")
+    QtWidgets.QApplication.processEvents()
+    n = sum(len(p.nos) for p in j.proj.sap.padroes.values())
+    assert "Cargas" not in ed._pendentes and ed.t_cn.rowCount() == n
+    assert _caixas(ed.t_cn) == 0                                   # caixas do padrão adiadas (texto na célula)
+    assert ed.t_cn.texto(0, 0) == "LIVE"
+    ed.t_cn.setCurrentCell(5, 0)                                   # entrar na célula cria a caixa
+    assert isinstance(ed.t_cn.cellWidget(5, 0), QComboBox)
+    assert "Barras" in ed._pendentes                               # a aba que não apareceu continua para depois
+    j.mostrar_aba("Barras")
+    assert "Barras" not in ed._pendentes and ed.t_barras.rowCount() == len(j.proj.sap.barras)
+
+
+def test_editar_carga_em_tabela_adiada_nao_perde_cargas(j, tmp_path):
+    j.abrir(str(_grande(tmp_path, 400)))
+    j.show()
+    j.mostrar_aba("Cargas")
+    ed = j.editor
+    antes = sum(len(p.nos) for p in j.proj.sap.padroes.values())
+    ed.t_cn.item(3, 4).setText("-7")                               # Fz da 4ª carga nodal
+    assert sum(len(p.nos) for p in j.proj.sap.padroes.values()) == antes
+    assert j.proj.sap.padroes["LIVE"].nos[3][1][2] == pytest.approx(-7000.0)
+
+
+def test_modelo_pequeno_preenche_tudo_na_hora(j, tmp_path):
+    from testes.modelos_grandes import portico
+    j.abrir(str(escrever_s2k(portico(), tmp_path / "p.$2k")))
+    assert not j.editor._pendentes and j.editor.t_barras.rowCount() == 3
+
+
+def test_arvore_cria_cargas_ao_abrir_a_pasta(j, tmp_path):
+    j.abrir(str(_grande(tmp_path)))
+    arv = j.arvore
+    n_itens = sum(1 for _ in arv._todos())
+    assert n_itens < 1000                                          # antes: um item por carga nodal (> 6 000)
+    g = next(it for it in arv._todos() if it.data(0, Qt.UserRole) == ("grupo_nodal", "LIVE"))
+    assert g.childCount() == 1 and g.child(0).data(0, Qt.UserRole)[0] == "adiado"
+    g.setExpanded(True)
+    n = len(j.proj.sap.padroes["LIVE"].nos)
+    assert g.childCount() == n and g.child(n - 1).data(0, Qt.UserRole) == ("nodal", "LIVE", n - 1)
+    j.arvore.carregar(j.proj.sap)                                  # recarregar: a pasta aberta continua aberta
+    g = arv.item_de(("grupo_nodal", "LIVE"))
+    assert g.isExpanded() and g.childCount() == n
+
+
+def test_item_de_acha_carga_em_pasta_fechada(j, tmp_path):
+    j.abrir(str(_grande(tmp_path)))
+    it = j.arvore.item_de(("nodal", "LIVE", 4321))
+    assert it is not None and "nó" in it.text(0).lower()
+
+
+def test_barra_de_progresso_ao_abrir(j, tmp_path):
+    arq = _grande(tmp_path, 500)
+    j.abrir(str(arq))
+    fr = [f for f, _ in j._prog.chamadas]
+    etapas = [e for _, e in j._prog.chamadas]
+    assert fr == sorted(fr) and fr[-1] == pytest.approx(1.0)
+    assert "Lendo as tabelas" in etapas and "Montando o modelo" in etapas and "Desenhando" in etapas
+    assert not j._prog.barra.isVisibleTo(j)
+
+
+def test_mesmo_modelo_que_a_leitura_direta(j, tmp_path):
+    """Janela.abrir (com barra) e Projeto.abrir (sem) leem o mesmo modelo."""
+    from nucleo.projeto import Projeto
+    arq = _grande(tmp_path, 300)
+    j.abrir(str(arq))
+    p = Projeto.abrir(arq)
+    a, b = j.proj.sap, p.sap
+    assert a.juntas.keys() == b.juntas.keys() and all(np.array_equal(a.juntas[k], b.juntas[k]) for k in a.juntas)
+    assert {f: (d["i"], d["j"], d["secao"]) for f, d in a.barras.items()} == \
+        {f: (d["i"], d["j"], d["secao"]) for f, d in b.barras.items()}
+    assert [(j_, F.tolist()) for j_, F in a.padroes["LIVE"].nos] == [(j_, F.tolist()) for j_, F in b.padroes["LIVE"].nos]

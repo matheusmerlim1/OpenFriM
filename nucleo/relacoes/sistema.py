@@ -100,14 +100,22 @@ class Sistema:
 
         # implícitas: pontos no plano da entidade; arco com raio único e no plano de n
         planos = {}
+        bases = {}                                      # plano → (base, normal): uma conta por plano (17/dez)
         for kind, lista in (("L", e["linhas"]), ("A", e["arcos"]), ("P", e["pontos"])):
             for o in lista:
-                b = base_de(m, o.get("plano", ""))
-                if b is None:
+                nome = o.get("plano", "")
+                if nome not in bases:
+                    bb = base_de(m, nome)
+                    if bb is None:
+                        bases[nome] = None
+                    else:
+                        nrm = np.cross(bb[1], bb[2])
+                        bases[nome] = ((tuple(np.round(nrm, 9)), round(float(bb[0] @ nrm), 6)), (bb[0], nrm))
+                if bases[nome] is None:
                     continue
-                nrm = np.cross(b[1], b[2])
+                chave, val = bases[nome]
                 for g in self.grupos_de(f"{kind}{o['id']}"):
-                    planos.setdefault(g, {})[tuple(np.round(nrm, 9)), round(float(b[0] @ nrm), 6)] = (b[0], nrm)
+                    planos.setdefault(g, {})[chave] = val
         for g, ps in planos.items():
             for (o, nrm) in ps.values():
                 add([g], lambda P, o=o, n=nrm: np.array([(P[0] - o) @ n]), ("plano", g))

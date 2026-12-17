@@ -89,10 +89,11 @@ class Projeto:
     rodadas: dict = field(default_factory=dict)        # (combo, analise) → Rodada
 
     @classmethod
-    def abrir(cls, arquivo: str | Path, pasta_trabalho: str | Path | None = None) -> "Projeto":
+    def abrir(cls, arquivo: str | Path, pasta_trabalho: str | Path | None = None, progresso=None) -> "Projeto":
+        """Lê o modelo. progresso(k, n, etapa): barra de progresso da janela (opcional)."""
         arquivo = Path(arquivo).resolve()          # caminho relativo quebrava o OpenSees (roda em outra pasta)
         pasta = Path(pasta_trabalho).resolve() if pasta_trabalho else arquivo.parent / f"{arquivo.stem} - opensees"
-        return cls(arquivo, pasta, ler_sap(arquivo))
+        return cls(arquivo, pasta, ler_sap(arquivo) if progresso is None else ler_sap(arquivo, progresso=progresso))
 
     @classmethod
     def novo(cls, pasta_trabalho: str | Path | None = None) -> "Projeto":

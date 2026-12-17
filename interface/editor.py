@@ -17,6 +17,17 @@ from interface.editor_abas.cargas import CargasEditorMixin
 from interface.editor_abas.combos_norma import CombosNormaMixin
 
 
+LINHAS_GRANDE = 5000           # nós + barras + cargas: acima disto as abas pesadas carregam só quando vistas
+
+
+def linhas_modelo(m) -> int:
+    """Linhas das tabelas pesadas do editor (nós, barras, cargas nodais e distribuídas, áreas)."""
+    n = len(m.juntas) + len(m.barras) + len(getattr(m, "areas", {}) or {})
+    for p in m.padroes.values():
+        n += len(p.nos) + sum(len(c.trechos) for c in p.barras)
+    return n
+
+
 class EditorModelo(NosBarrasMixin, SecoesMateriaisMixin, CargasEditorMixin, CombosNormaMixin, QWidget):
     mudou = Signal()
     barra_escolhida = Signal(int)
@@ -39,6 +50,8 @@ class EditorModelo(NosBarrasMixin, SecoesMateriaisMixin, CargasEditorMixin, Comb
         self._aba(self.aba_areas, "Áreas")
         self._aba_combos()
         self._aba_norma()
+        self._pendentes = {}                               # abas pesadas a carregar quando vistas (modelo grande)
+        self.abas.currentChanged.connect(lambda *_: self._carregar_pendente())
         self.setEnabled(False)
 
     # ---- comum -------------------------------------------------------------------------------------------------
@@ -48,11 +61,40 @@ class EditorModelo(NosBarrasMixin, SecoesMateriaisMixin, CargasEditorMixin, Comb
         self.recarregar()
 
     def recarregar(self):
+        """Tabelas a partir do modelo. Modelo grande (> LINHAS_GRANDE linhas de nós + barras + cargas): as abas
+        pesadas (Nós, Barras, Cargas, Áreas) só são preenchidas quando aparecem na tela — antes, abrir um modelo de
+        17 000 barras e 100 000 cargas preenchia todas na hora (17/dez); toda edição chama recarregar."""
         if self.m is None:
             return
-        for f in (self._carregar_nos, self._carregar_barras, self._carregar_secoes, self._carregar_materiais,
-                  self._carregar_cargas, self.aba_areas.carregar, self._carregar_combos, self._carregar_norma):
+        pesadas = {"Nós": self._carregar_nos, "Barras": self._carregar_barras, "Cargas": self._carregar_cargas,
+                   "Áreas": self.aba_areas.carregar}
+        if linhas_modelo(self.m) <= LINHAS_GRANDE:
+            self._pendentes = {}
+            for f in (self._carregar_nos, self._carregar_barras, self._carregar_secoes, self._carregar_materiais,
+                      self._carregar_cargas, self.aba_areas.carregar, self._carregar_combos, self._carregar_norma):
+                f()
+            return
+        self._pendentes = pesadas
+        for f in (self._carregar_secoes, self._carregar_materiais, self._carregar_combos, self._carregar_norma):
             f()
+        self._carregar_pendente()
+
+    def _carregar_pendente(self):
+        """Preenche a aba atual se ela ficou para depois (só com o painel na tela)."""
+        if not self._pendentes or not self.isVisible():
+            return
+        f = self._pendentes.pop(self.abas.tabText(self.abas.currentIndex()), None)
+        if f is not None:
+            f()
+
+    def carregar_tudo(self):
+        """Preenche já as abas que ficaram para depois (exportar/ler todas as tabelas)."""
+        while self._pendentes:
+            self._pendentes.popitem()[1]()
+
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        self._carregar_pendente()
 
     def _editou(self, recarregar=False):
         if recarregar:

@@ -202,6 +202,8 @@ class Janela(MenusMixin, BarraArquivoMixin, RibbonMixin, ArquivoMixin, AnaliseMi
             ev.accept()
             if hasattr(self, "_anim_timer"):
                 self._anim_timer.stop()
+            if getattr(self, "_servidor_instancia", None) is not None:
+                self._servidor_instancia.fechar()           # 2º clique duplo não manda mais para esta janela
             try:
                 if self.vista2 is not None:
                     self.vista2.fechar()
@@ -281,10 +283,18 @@ def main():
             Path(saida).with_suffix(".erro.txt").write_text(traceback.format_exc(), encoding="utf-8")
             sys.exit(1)
         sys.exit(0)
+    from interface import instancia
+    if instancia.encaminhar(args):                 # já aberto: o arquivo vai para a janela que existe (17/dez)
+        sys.exit(0)
     from interface import associacao
     associacao.no_inicio()                         # .$2k / .s2k abrem com dois cliques (HKCU, sem administrador)
-    j = Janela(args[0] if args else None)
+    j = Janela()                                   # janela na tela já; o modelo carrega depois, com a barra
     j.show()
+    if instancia.primeira():
+        j._servidor_instancia = instancia.Servidor(j.receber_arquivo)
+    if args:
+        from PySide6.QtCore import QTimer
+        QTimer.singleShot(0, lambda: j.abrir(args[0]))
     sys.exit(app.exec())
 
 

@@ -2,7 +2,7 @@
 painel, padrão, perfis/tubo por papel) e as barras que gerou — editar refaz as barras. Vive em m.esboco["trelicas"]
 e no .$2k na tabela "OPENSEES INTERFACE - TRELICAS". Tipos: "linha" (cada linha do esboço vira uma treliça com N
 tubos), "torre" (o contorno fechado sobe com a altura dada), "andaime" (o retângulo vira grade de vãos com níveis —
-nucleo/andaime.py), "envolve" e "plataforma" (formas do andaime — nucleo/andaime_formas.py).
+nucleo/andaime.py), "envolve", "plataforma" e "pegaviga" (formas do andaime — nucleo/andaime_formas.py).
 
 Edição tubo a tubo, que sobrevive a refazer a estrutura (cada tubo é identificado pela posição das pontas):
 "removidos" (tubos tirados), "ajustes" (tubo → [nº de tubos juntos, Ø, parede]) e "extras" (tubos incluídos)."""
@@ -58,10 +58,10 @@ def segmentos(m, t: dict, editados: bool = True) -> list:
     ls = _e(m)["linhas"]
     por_id = {ln["id"]: k for k, ln in enumerate(ls)}
     ks = [por_id[i] for i in t["linhas"] if i in por_id]
-    if not ks and (t["tipo"] not in (AV.TIPO, MF.TIPO) or t["linhas"]):
+    if not ks and (t["tipo"] not in AV.SEM_LINHA or t["linhas"]):
         raise ValueError(f"{t['nome']}: as linhas do esboço foram apagadas")
     if t["tipo"] in AV.COM_SEGMENTOS:                         # formas do andaime e mão francesa (andaime_formas)
-        segs = AV.segmentos(t, ls, ks)
+        segs = AV.segmentos(t, ls, ks, m)
     elif t["tipo"] in ("torre", "andaime"):
         cantos = TG.contorno_fechado(ls, ks[0]) if len(ks) == 1 else TG.retangulo_de_linhas([ls[k] for k in ks])
         if cantos is None:
@@ -92,6 +92,7 @@ def segmentos(m, t: dict, editados: bool = True) -> list:
 def remover_barras(m, t: dict):
     """Tira as barras que a feature gerou e os nós que ficaram soltos (sem barra, área, link ou apoio)."""
     from nucleo.modelador import remover_barra, remover_no
+    AV.antes_de_remover(m, t)                                 # pega viga: grampos (links) e viga emendada
     nos = set()
     for f in t.get("barras", []):
         if f in m.barras:
@@ -124,8 +125,7 @@ def afastado(t: dict) -> bool:
 
 
 def _diametro(t: dict, k: str) -> float:
-    aj = t.get("ajustes", {}).get(k)
-    return float(aj[1]) if aj else float(t["diametro"])
+    return float(t.get("ajustes", {}).get(k, (0, t["diametro"]))[1])
 
 
 def deslocamentos(t: dict, segs: list) -> dict:
@@ -135,7 +135,7 @@ def deslocamentos(t: dict, segs: list) -> dict:
         return {}
     ext = {k for k, _ in t.get("extras", [])}
     inteiros = {A.chave(a, b): (a, b, p) for a, b, p in segs if A.chave(a, b) not in ext}
-    f = AV.deslocamentos if t["tipo"] == AV.TIPO else MF.deslocador(t) if t["tipo"] == MF.TIPO else A.deslocador(t)
+    f = AV.deslocador(t) or A.deslocador(t)                   # formas/mão francesa; senão o do Andaime
     return f(inteiros, float(t["diametro"]), lambda k: _diametro(t, k))
 
 
@@ -218,7 +218,7 @@ def gerar(m, t: dict) -> list[int]:
                 if t.get("t"):
                     from nucleo.linha_tempo import apoio
                     apoio(m, j, t["t"])
-    t["_perdidas"] = TC.restaurar(m, guardado, MF.apoios(m, t, guardado) if t["tipo"] == MF.TIPO else t["barras"])  # perdidas: avisadas
+    t["_perdidas"] = TC.restaurar(m, guardado, AV.depois_de_gerar(m, t, guardado))   # perdidas: avisadas
     return t["barras"]
 
 
