@@ -57,3 +57,15 @@ def depois_de_gerar(m, t: dict, guardado: dict) -> list[int]:
     if t.get("tipo") == PV.TIPO:
         return PV.grampos(m, t)
     return MF.apoios(m, t, guardado) if t.get("tipo") == MF.TIPO else t["barras"]
+
+
+def ligar(m, t: dict, tubos: list, barras: list) -> tuple[list[int], list[int]]:
+    """Abraçadeiras entre os tubos afastados da feature (chamada por nucleo.trelica3d.gerar): a mão francesa liga os
+    seus pares; o pega viga, os do andaime + montante–transversal (nucleo.pega_viga_grelha.LIGA); os demais, os do
+    andaime (nucleo.andaime_exc.LIGA)."""
+    from nucleo import andaime_exc as AE
+    if t.get("tipo") == MF.TIPO:
+        return MF.ligar(m, t, tubos, barras)
+    if t.get("tipo") == PV.TIPO:
+        return AE.ligar(m, tubos, barras, liga=PV.LIGA, d_max=PV.PG.d_max(t))
+    return AE.ligar(m, tubos, barras)
