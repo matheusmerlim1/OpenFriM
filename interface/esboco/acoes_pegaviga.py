@@ -1,8 +1,10 @@
 """Pega viga na vista (pedido de 17/dez): botão "Pega viga" da aba 3 Treliça e pau de carga → clique na viga de aço
 (perfil I/H/W/U que já está no modelo; um pedaço de viga partida vale a viga inteira) → PropertyManager com o lado
 (embaixo da mesa de baixo ou em cima da de cima), transversais partidas na alma ou inteiras, trecho da viga,
-quantidade e espaçamento das transversais, pontas além da mesa, folgas, longarinas (quantidade, lado, posição),
-largura do grampo de viga, ligação do grampo e o tubo. A prévia (verde) acompanha cada valor, com os grampos
+quantidade (ou encher o trecho) e espaçamento das transversais, pontas além da mesa (a fileira de dentro pode ter
+outra), feixes por papel, folgas, longarinas (quantidade, lado, posição, por fora ou na fileira de dentro),
+montantes ao lado da mesa (grelha trava-viga — nucleo/pega_viga_grelha.py), largura do grampo de viga, ligação do
+grampo, o tubo e "Outras peças" (abraçadeira onde cruza outra feature — a Mão francesa ancora nesses tubos). A prévia (verde) acompanha cada valor, com os grampos
 (bolinhas laranja) e os tubos que batem no perfil em vermelho; o texto diz o que vai ser criado e os avisos (colisão,
 sem espaço para o grampo). ✓ cria a feature (nucleo/trelica3d.py, tipo "pegaviga" — nucleo/pega_viga.py) com as
 abraçadeiras do andaime e os grampos (links até a viga). Clicar num tubo dela abre a feature para editar; editando, o
@@ -18,14 +20,18 @@ import pyvista as pv
 from interface.esboco.acoes_soldagem import CONF
 from interface.esboco.acoes_trelica import TIPOS
 from nucleo import andaime as A
+from nucleo import ligar_features as LF
 from nucleo import pega_viga as PV
 from nucleo import pega_viga_conf as PVC
+from nucleo import pega_viga_grelha as PG
 from nucleo import trelica3d as T3
 
 MODO = PV.TIPO
 P = PV.PADRAO
 _MM = (0.0, 1e5, " mm", 0)
-INTEIROS = ("pv_n", "pv_long_n")
+_N = (1.0, 20.0, "", 0)
+INTEIROS = ("pv_n", "pv_long_n", "pv_n_fora", "pv_n_dentro", "pv_n_long", "pv_n_mont")
+MONT = ("pv_n_mont", "pv_mont_L", "pv_mont_ext", "pv_mont_y", "pv_mont_dx")
 VIGA = ("pv_ax", "pv_ay", "pv_az", "pv_bx", "pv_by", "pv_bz", "pv_secao", "pv_forma", "pv_d", "pv_bf", "pv_tf", "pv_tw",
         "pv_ang", "pv_card")                          # a viga: vem do clique (ou da feature), não do painel
 CAMPOS = [
@@ -33,21 +39,33 @@ CAMPOS = [
     ("pv_modo", "Transversais", "opcao", P["pv_modo"], PV.MODOS),
     ("pv_ini", "Trecho: início (da ponta i)", "num", P["pv_ini"], (0.0, 1e6, " mm", 0)),
     ("pv_fim", "Trecho: fim (0 = até o fim)", "num", P["pv_fim"], (0.0, 1e6, " mm", 0)),
-    ("pv_n", "Quantidade de transversais", "num", P["pv_n"], (1.0, 200.0, "", 0)),
+    ("pv_n", "Quantidade de transversais (0 = encher o trecho)", "num", P["pv_n"], (0.0, 200.0, "", 0)),
     ("pv_esp", "Espaçamento das transversais", "num", P["pv_esp"], (10.0, 1e5, " mm", 0)),
     ("pv_proj", "Ponta além da mesa (cada lado)", "num", P["pv_proj"], _MM),
+    ("pv_proj_dentro", "Ponta da fileira de dentro (0 = igual)", "num", P["pv_proj_dentro"], _MM),
+    ("pv_n_fora", "Tubos no feixe da fileira de fora", "num", P["pv_n_fora"], _N),
+    ("pv_n_dentro", "Tubos no feixe da fileira de dentro", "num", P["pv_n_dentro"], _N),
     ("pv_folga", "Folga tubo → mesa", "num", P["pv_folga"], (0.0, 500.0, " mm", 1)),
     ("pv_folga_alma", "Folga tubo → alma (partidas)", "num", P["pv_folga_alma"], (0.0, 500.0, " mm", 1)),
     ("pv_long_n", "Longarinas em cada lado", "num", P["pv_long_n"], (0.0, 20.0, "", 0)),
     ("pv_long_lado", "Lado das longarinas", "opcao", P["pv_long_lado"], PV.LONG_LADOS),
+    ("pv_long_pos", "Altura das longarinas", "opcao", P["pv_long_pos"], PG.LONG_POS),
+    ("pv_n_long", "Tubos no feixe de cada longarina", "num", P["pv_n_long"], _N),
     ("pv_long_y", "1ª longarina: distância da alma (0 = na ponta)", "num", P["pv_long_y"], _MM),
     ("pv_long_esp", "Distância entre longarinas", "num", P["pv_long_esp"], (10.0, 1e5, " mm", 0)),
     ("pv_long_sobra", "Longarina além da última transversal", "num", P["pv_long_sobra"], _MM),
+    ("pv_mont_lado", "Montantes ao lado da mesa", "opcao", P["pv_mont_lado"], PG.MONT_LADOS),
+    ("pv_n_mont", "Tubos no feixe de cada montante", "num", P["pv_n_mont"], _N),
+    ("pv_mont_L", "Comprimento do montante", "num", P["pv_mont_L"], (10.0, 1e5, " mm", 0)),
+    ("pv_mont_ext", "Montante além da fileira de fora", "num", P["pv_mont_ext"], (-1e5, 1e5, " mm", 0)),
+    ("pv_mont_y", "Montante: distância da alma (0 = na mesa)", "num", P["pv_mont_y"], _MM),
+    ("pv_mont_dx", "Montante: ao longo da viga (0 = 1 Ø)", "num", P["pv_mont_dx"], (-1e5, 1e5, " mm", 0)),
     ("pv_grampo", "Largura do grampo de viga", "num", P["pv_grampo"], (0.0, 1000.0, " mm", 0)),
     ("pv_ligacao", "Grampo de viga no modelo", "opcao", P["pv_ligacao"], PV.LIGACOES),
     ("diametro", "Diâmetro do tubo", "num", A.TUBO_D, (5.0, 2000.0, " mm", 1)),
     ("parede", "Parede do tubo", "num", A.TUBO_T, (0.5, 200.0, " mm", 1)),
-    ("rotuladas", "Abraçadeiras", "opcao", True, {True: "Rotuladas (como o andaime)", False: "Tudo rígido"})]
+    ("rotuladas", "Abraçadeiras", "opcao", True, {True: "Rotuladas (como o andaime)", False: "Tudo rígido"}),
+    ("lig_ext", "Outras peças", "opcao", "nao", LF.OPCOES)]
 CONF_PEGAVIGA = {MODO: ("Pega viga", "Clique na viga de aço (perfil I, H, W ou U já modelado). Ajuste o lado, as "
                         "transversais, o trecho, as longarinas e os grampos: a prévia acompanha (grampos em laranja, "
                         "tubo que bate no perfil em vermelho); ✓ cria com as abraçadeiras e os grampos de viga.",
@@ -109,9 +127,12 @@ class AcoesPegaVigaMixin:
             return super().campos_trelica()
         cs, v = self.pfs.campos, self.pfs.valores()
         cs["pv_long_esp"].setEnabled(int(v["pv_long_n"]) > 1)
-        cs["pv_folga_alma"].setEnabled(v["pv_modo"] == "alma")
-        for k in ("pv_long_lado", "pv_long_y", "pv_long_sobra"):
+        for k in ("pv_folga_alma", "pv_proj_dentro", "pv_n_dentro"):
+            cs[k].setEnabled(v["pv_modo"] == "alma")
+        for k in ("pv_long_lado", "pv_long_y", "pv_long_sobra", "pv_long_pos", "pv_n_long"):
             cs[k].setEnabled(int(v["pv_long_n"]) > 0)
+        for k in MONT:
+            cs[k].setEnabled(v["pv_mont_lado"] != "nenhum")
         self.pfs.definir_sel(self.texto_pegaviga())
 
     def texto_pegaviga(self) -> str:
@@ -125,8 +146,9 @@ class AcoesPegaVigaMixin:
             av = PVC.avisos(t, T3.segmentos(self.m, t))
         except ValueError as ex:
             return f"{sel}\n{ex}"
-        txt = (f"{sel}\n{n['travessa']} transversais · {n['longarina']} longarinas · {n['grampos']} grampos de viga "
-               f"(um par por transversal)")
+        mont = f" · {n['montante']} montantes" if n.get("montante") else ""
+        txt = (f"{sel}\n{n['travessa']} transversais · {n['longarina']} longarinas{mont} · {n['grampos']} grampos de "
+               f"viga (um par por transversal)")
         return txt + ("".join(f"\nAVISO: {a}" for a in av) if av else "\nSem colisão com o perfil.")
 
     def clique_trelica(self, x, y) -> bool:
