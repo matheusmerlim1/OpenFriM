@@ -1,0 +1,105 @@
+"""linhas_das_barras com grade espacial (17/dez): mesmo resultado do teste contra todas as linhas (referência abaixo,
+cópia do algoritmo antigo) e número de testes exatos bem menor — sem medir segundos (máquina carregada)."""
+from __future__ import annotations
+
+import copy
+
+import numpy as np
+
+from nucleo import modelador as M
+from nucleo.esboco_modelo import membros as MB
+from nucleo.esboco_modelo.linhas import esboco_do_modelo
+from testes.modelos_grandes import andaime_grande, andaime_solto
+
+
+def _referencia(m, tol=1.0):
+    """Algoritmo antigo (O(barras × linhas))."""
+    e = esboco_do_modelo(m)
+    ls = e["linhas"]
+    A, B = [], []
+    for ln in ls:
+        if ln["perfil"]:
+            A.append(ln["a"])
+            B.append(ln["b"])
+    sem = [ln for ln in ls if not ln["perfil"]]
+    SA = np.array([ln["a"] for ln in sem], float).reshape(-1, 3)
+    SB = np.array([ln["b"] for ln in sem], float).reshape(-1, 3)
+    livre = np.ones(len(sem), bool)
+    for f, b in m.barras.items():
+        a, c = m.juntas[b["i"]], m.juntas[b["j"]]
+        if np.linalg.norm(c - a) <= tol:
+            continue
+        if A and MB._cobre(a, c, np.array(A), np.array(B), tol).any():
+            continue
+        ks = np.flatnonzero(livre & MB._cobre(a, c, SA, SB, tol)) if len(sem) else []
+        if len(ks) and np.linalg.norm(SB[ks[0]] - SA[ks[0]]) - np.linalg.norm(c - a) <= tol:
+            sem[ks[0]]["perfil"] = b["secao"]
+            livre[ks[0]] = False
+            A.append(sem[ks[0]]["a"])
+            B.append(sem[ks[0]]["b"])
+            continue
+        ln = {"id": e["prox_id"], "a": np.asarray(a, float).copy(), "b": np.asarray(c, float).copy(),
+              "plano": "Modelo", "perfil": b["secao"], "construcao": False, "centro": False}
+        e["prox_id"] += 1
+        ls.append(ln)
+        A.append(ln["a"])
+        B.append(ln["b"])
+
+
+def _caso_dificil():
+    """Barras sobrepostas, colineares, inclinadas, repetidas, nulas e linhas sem perfil (iguais e maiores)."""
+    m = andaime_grande(4, 2, 3, n_combos=1)
+    sec = next(iter(m.secoes))
+    rng = np.random.default_rng(3)
+
+    def barra(p, q):
+        a, b = M.adicionar_no(m, *p), M.adicionar_no(m, *q)
+        if a != b:
+            M.adicionar_barra(m, a, b, sec)
+    for _ in range(60):
+        p = rng.uniform(-3000, 9000, 3)
+        q = p + rng.uniform(-4000, 4000, 3)
+        barra(p, q)
+        barra(p, p + 0.5 * (q - p))                     # metade colinear (coberta pela anterior)
+        barra(p + 0.25 * (q - p), p + 0.75 * (q - p))
+    barra((0, 0, 0), (0, 0, 0.5))                       # quase nula
+    e = esboco_do_modelo(m)
+    for f in list(m.barras)[::7]:
+        b = m.barras[f]
+        a, c = m.juntas[b["i"]], m.juntas[b["j"]]
+        e["linhas"].append({"id": e["prox_id"], "a": a.copy(), "b": c + (c - a) * (f % 3) * 0.2, "plano": "Modelo",
+                            "perfil": "", "construcao": False, "centro": False})
+        e["prox_id"] += 1
+    return m
+
+
+def _linhas(m):
+    return [(ln["id"], tuple(np.round(ln["a"], 9)), tuple(np.round(ln["b"], 9)), ln["perfil"], ln["plano"])
+            for ln in esboco_do_modelo(m)["linhas"]]
+
+
+def test_mesmo_resultado_que_o_antigo():
+    for m in (_caso_dificil(), andaime_solto(3, 1, 2, n_combos=1), andaime_grande(5, 2, 4, n_combos=1)):
+        ref = copy.deepcopy(m)
+        _referencia(ref)
+        MB.linhas_das_barras(m)
+        assert _linhas(m) == _linhas(ref)
+
+
+def test_testes_exatos_crescem_pouco(monkeypatch):
+    """Cada barra testa só as linhas da célula dela: o total de testes exatos fica perto de linear no tamanho."""
+    contagem = {"n": 0}
+    orig = MB._cobre
+
+    def contar(a, c, A, B, tol):
+        contagem["n"] += len(A)
+        return orig(a, c, A, B, tol)
+    monkeypatch.setattr(MB, "_cobre", contar)
+    n = {}
+    for k in (6, 24):
+        m = andaime_grande(k, 3, 4, n_combos=1)
+        contagem["n"] = 0
+        MB.linhas_das_barras(m)
+        n[k] = (contagem["n"], len(m.barras))
+    (t1, b1), (t2, b2) = n[6], n[24]
+    assert t2 / b2 < 3 * max(t1 / b1, 1.0)               # antes: testes por barra ∝ nº de linhas (≈ 4× aqui)

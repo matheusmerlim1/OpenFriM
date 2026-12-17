@@ -3,11 +3,12 @@ from __future__ import annotations
 import numpy as np
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QMenu, QStyle, QTreeWidget, QTreeWidgetItem
+from interface.estudo_pm.arvore_adiada import ArvoreAdiadaMixin
 from interface.estudo_pm.textos import cor_padrao, fmt, nome_apoio, texto_area, texto_dist, texto_link, dica_link, texto_nodal, texto_ponto, texto_resultante
 
 
 # ---------------------------------------------------------------------------------------------------------------
-class ArvoreEstudo(QTreeWidget):
+class ArvoreEstudo(ArvoreAdiadaMixin, QTreeWidget):
     escolheu = Signal(object)          # chave do item clicado
     editar = Signal(object)            # duplo clique / menu Editar
     excluir = Signal(object)
@@ -30,6 +31,8 @@ class ArvoreEstudo(QTreeWidget):
         self.setMouseTracking(True)
         self.itemEntered.connect(self._entrou)
         self.itemChanged.connect(self._mudou)
+        self.itemExpanded.connect(self._abriu)
+        self._adiados = {}
         self.ocultos: set[str] = set()
         self._carregando = False
         self.m = None
@@ -143,6 +146,7 @@ class ArvoreEstudo(QTreeWidget):
 
     def carregar(self, m):
         self.m = m
+        self._adiados = {}
         abertos = {it.data(0, Qt.UserRole) for it in self._todos() if it.isExpanded()}
         primeira = not self.topLevelItemCount()
         self._carregando = True
@@ -237,18 +241,18 @@ class ArvoreEstudo(QTreeWidget):
             if pad.nos:
                 tot = np.sum([np.asarray(F[:3], float) for _, F in pad.nos], axis=0) / 1e3
                 g = self._item(ip, f"Forças nos nós — {len(pad.nos)} ({texto_resultante(tot)})", ("grupo_nodal", p))
-                for k, (j, F) in enumerate(pad.nos):
-                    self._item(g, texto_nodal(j, F), ("nodal", p, k))
+                self._adiar(g, len(pad.nos), lambda g, pad=pad, p=p: [
+                    self._item(g, texto_nodal(j, F), ("nodal", p, k)) for k, (j, F) in enumerate(pad.nos)])
             if pad.barras:
                 tot = sum((b_ - a_) * (qa_ + qb_) / 2 for c in pad.barras for a_, b_, qa_, qb_ in c.trechos) / 1e3
                 g = self._item(ip, f"Distribuídas nas barras — {len(pad.barras)} (total {fmt(tot)} kN)",
                                ("grupo_dist", p))
-                for k, c in enumerate(pad.barras):
-                    self._item(g, texto_dist(m, c), ("dist", p, k))
+                self._adiar(g, len(pad.barras), lambda g, pad=pad, p=p: [
+                    self._item(g, texto_dist(m, c), ("dist", p, k)) for k, c in enumerate(pad.barras)])
             if pad.pontos:
                 g = self._item(ip, f"Pontuais nas barras — {len(pad.pontos)}", ("grupo_pontual", p))
-                for k, c in enumerate(pad.pontos):
-                    self._item(g, texto_ponto(m, c), ("pontual", p, k))
+                self._adiar(g, len(pad.pontos), lambda g, pad=pad, p=p: [
+                    self._item(g, texto_ponto(m, c), ("pontual", p, k)) for k, c in enumerate(pad.pontos)])
             if getattr(pad, "areas", None):
                 g = self._item(ip, f"Cargas de área — {len(pad.areas)}", ("grupo_area", p))
                 for k, c in enumerate(pad.areas):
@@ -271,7 +275,11 @@ class ArvoreEstudo(QTreeWidget):
             pilha.extend(it.child(k) for k in range(it.childCount()))
 
     def item_de(self, chave):
-        return next((it for it in self._todos() if it.data(0, Qt.UserRole) == chave), None)
+        it = next((it for it in self._todos() if it.data(0, Qt.UserRole) == chave), None)
+        if it is None and getattr(self, "_adiados", None):       # pode estar numa pasta ainda não aberta
+            self.carregar_adiados()
+            it = next((it for it in self._todos() if it.data(0, Qt.UserRole) == chave), None)
+        return it
 
     def padroes_visiveis(self) -> list[str]:
         return [p for p in (self.m.padroes if self.m else []) if p not in self.ocultos]

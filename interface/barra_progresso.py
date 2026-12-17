@@ -105,14 +105,18 @@ class Progresso:
         self.barra.bt.setEnabled(False)
         self.esc.setEnabled(False)
 
-    def trecho(self, ini: float, fim: float):
-        """callback progresso(k, n, etapa) do núcleo, levado para a faixa [ini, fim] da abertura."""
+    def trecho(self, ini: float, fim: float, so_barra: bool = False):
+        """callback progresso(k, n, etapa) do núcleo, levado para a faixa [ini, fim] da abertura. so_barra: só
+        redesenha a barra (repaint), sem processar eventos — para etapas em que a janela está pela metade."""
         def cb(k, n, etapa=""):
             if self.cancelado:
                 raise Cancelado("abertura cancelada pelo usuário")
             frac = ini + (fim - ini) * (min(max(float(k) / max(float(n), 1e-9), 0.0), 1.0))
             self.chamadas.append((frac, etapa))
-            if threading.current_thread() is threading.main_thread():
+            if threading.current_thread() is threading.main_thread() and so_barra:
+                self.barra.atualizar(frac, etapa)
+                self.barra.repaint()
+            elif threading.current_thread() is threading.main_thread():
                 self.barra.atualizar(frac, etapa)
                 QApplication.processEvents(QEventLoop.ExcludeUserInputEvents)
             else:
@@ -140,5 +144,5 @@ class SemBarra:
     def fim(self):
         pass
 
-    def trecho(self, ini: float, fim: float):
+    def trecho(self, ini: float, fim: float, so_barra: bool = False):
         return lambda k, n, etapa="": None

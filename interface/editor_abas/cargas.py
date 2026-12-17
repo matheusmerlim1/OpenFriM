@@ -6,7 +6,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QMessageBox, QVBox
 from nucleo import modelador as M
 from nucleo.conversor_sap import DIRECOES, CargaBarra, Padrao
 from interface.editor_abas.constantes import DIRS
-from interface.editor_abas.util import Tabela, botao, combo, fmt, num
+from interface.editor_abas.util import ComboAdiado, Tabela, botao, combo, fmt, num
 
 
 class CargasEditorMixin:
@@ -50,7 +50,9 @@ class CargasEditorMixin:
         self._aba(w, "Cargas")
 
     def _combo_pad(self, atual):
-        return combo(self.m.padroes, atual, lambda _: self._cargas_editadas())
+        """Caixa do padrão da carga — adiada (Tabela.preencher): modelo com 100 000 cargas nodais criava 100 000
+        caixas ao abrir (~15 min, 17/dez)."""
+        return ComboAdiado(list(self.m.padroes), atual, lambda _: self._cargas_editadas())
 
     def _carregar_cargas(self):
         from nucleo.normas.combinacoes import TIPOS_SAP
@@ -64,7 +66,7 @@ class CargasEditorMixin:
             for c in p.barras:
                 for a, b, qa, qb in c.trechos:
                     cd.append([self._combo_pad(p.nome), c.barra,
-                               combo(DIRS, M.direcao_nome(c.direcao), lambda _: self._cargas_editadas()),
+                               ComboAdiado(DIRS, M.direcao_nome(c.direcao), lambda _: self._cargas_editadas()),
                                fmt(qa), fmt(qb), fmt(a, 1), fmt(b, 1)])
         self.t_cn.preencher(cn)
         self.t_cd.preencher(cd)

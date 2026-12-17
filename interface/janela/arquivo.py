@@ -174,20 +174,29 @@ class ArquivoMixin:
             self.log("Abrindo o .sdb numa instância própria e oculta do SAP2000 (a sua não é tocada)…")
             QApplication.setOverrideCursor(Qt.WaitCursor)
             QApplication.processEvents()
+        prog = self._progresso()                           # barra na barra de estado (17/dez): leitura e montagem
+        prog.iniciar(f"Abrindo {Path(arquivo).name}")
+        prog.sem_cancelar()
+        self._abrindo = True
         try:
-            proj = Projeto.abrir(arquivo)
+            proj = Projeto.abrir(arquivo, progresso=None if sdb else prog.trecho(0.0, 0.55))
         except Exception as e:  # noqa: BLE001
+            prog.fim()
             R.anotar("abrir modelo", str(arquivo))
             QMessageBox.critical(self, "Erro ao ler o modelo", str(e))
             return
         finally:
+            self._abrindo = False
             if sdb:
                 QApplication.restoreOverrideCursor()
         self.lembrar_arquivo(arquivo)                      # recentes (seta do Abrir) e a pasta
         if sdb:                                            # o projeto é gravado em texto ao lado do .sdb
             proj.arquivo = Path(arquivo).with_suffix(".$2k")
             proj.pasta_trabalho = proj.arquivo.parent / f"{proj.arquivo.stem} - opensees"
-        self._carregar(proj)
+        try:
+            self._carregar(proj, progresso=prog.trecho(0.55, 1.0, so_barra=True))
+        finally:
+            prog.fim()
         m = proj.sap
         rot = len(m.rotulos.get("juntas", {})) + len(m.rotulos.get("barras", {}))
         self.log(f"Lido do SAP2000: {len(m.juntas)} nós, {len(m.barras)} barras, {len(m.secoes)} seções, "
@@ -285,7 +294,24 @@ class ArquivoMixin:
                  f"soldagem na pasta \"{Path(r['arquivo']).stem} - perfis SOLIDWORKS\".")
         return r
 
-    def _carregar(self, proj: Projeto):
+    def receber_arquivo(self, arquivo: str) -> None:
+        """Arquivo mandado por outro clique duplo (interface/instancia.py): janela à frente e abre aqui. Chegou no
+        meio de outra abertura (a barra processa eventos na leitura): espera ela terminar."""
+        if getattr(self, "_abrindo", False):
+            from PySide6.QtCore import QTimer
+            QTimer.singleShot(300, lambda: self.receber_arquivo(arquivo))
+            return
+        if self.isMinimized():
+            self.showNormal()
+        self.raise_()
+        self.activateWindow()
+        if self._descartar_ok():
+            self.abrir(arquivo)
+
+    def _carregar(self, proj: Projeto, progresso=None):
+        """Modelo novo na janela: esboço, tabelas, árvore e desenho. progresso(k, n, etapa): só redesenha a barra
+        (sem processar eventos: o estado da janela fica pela metade até o fim)."""
+        passo = progresso or (lambda k, n, etapa="": None)
         self._rot_desloc, self._rotulos_vista = {}, []           # valores arrastados: do modelo anterior não
         # títulos editados da vista: ficam no modelo (proj.sap.titulos_vista, gravados no projeto — 16/dez)
         self.esb.historico.clear()
@@ -297,7 +323,9 @@ class ArquivoMixin:
             self.pilha.setCurrentIndex(0)
         self.proj = proj
         self.aisc, self.figuras, self.barra_sel, self.modificado = {}, [], None, False
+        passo(0, 4, "Esboço do modelo")
         adotar(proj.sap)                                   # barras/linhas abertas viram esboço editável (16/dez)
+        passo(1, 4, "Tabelas e árvore")
         self.editor.definir_modelo(proj.sap)
         self.destaque = None
         self.fechar_pm(redesenhar=False)
@@ -307,7 +335,9 @@ class ArquivoMixin:
         self._lista_combos()
         self._info()
         self._titulo()
+        passo(2, 4, "Desenhando")
         self.desenhar(resetar_camera=True)
+        passo(4, 4, "Pronto")
 
     def salvar(self, como: bool = False) -> Path | None:
         if not self.proj:

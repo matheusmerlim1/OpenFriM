@@ -183,17 +183,25 @@ def barras_da_linha(m, ln, tol: float = 1.0) -> list[int]:
 
 def linhas_das_barras(m, tol: float = 1.0) -> int:
     """Toda barra do modelo (aberta do SAP2000, criada na aba Barras, importada) passa a ter uma linha de esboço
-    com o perfil dela — assim dá para selecionar, trocar o perfil ou apagar pelo esboço. Devolve quantas entraram."""
+    com o perfil dela — assim dá para selecionar, trocar o perfil ou apagar pelo esboço. Devolve quantas entraram.
+    Candidatas pela grade espacial (nucleo/esboco_modelo/grade.py, 17/dez); o teste exato é o mesmo de antes."""
+    from nucleo.esboco_modelo.grade import GradeSegmentos, tamanho_celula
     e = esboco_do_modelo(m)
     ls = e["linhas"]
     nb = len(m.barras)                                 # contas em lote (numpy): modelo grande abre rápido (16/dez)
+    if not nb:
+        return 0
     A = np.zeros((len(ls) + nb, 3))
     B = np.zeros((len(ls) + nb, 3))
     nc = 0
+    J = np.array([m.juntas[b[k]] for b in m.barras.values() for k in ("i", "j")], float).reshape(-1, 2, 3)
+    r = np.sqrt(2.0) * tol * 1.001 + 1e-9               # ponto "na linha": a ≤ tol do eixo e ≤ tol além da ponta
+    grade = GradeSegmentos(tamanho_celula(J[:, 0], J[:, 1], tol), r)
 
     def poe(ln):
         nonlocal nc
         A[nc], B[nc] = ln["a"], ln["b"]
+        grade.por(nc, A[nc], B[nc])
         nc += 1
     for ln in ls:
         if ln["perfil"]:
@@ -201,21 +209,31 @@ def linhas_das_barras(m, tol: float = 1.0) -> int:
     sem = [ln for ln in ls if not ln["perfil"]]
     SA = np.array([ln["a"] for ln in sem], float).reshape(-1, 3)
     SB = np.array([ln["b"] for ln in sem], float).reshape(-1, 3)
+    grade_sem = GradeSegmentos(grade.h, r)
+    for k in range(len(sem)):
+        grade_sem.por(k, SA[k], SB[k])
     livre = np.ones(len(sem), bool)
     n = 0
-    for f, b in m.barras.items():
-        a, c = m.juntas[b["i"]], m.juntas[b["j"]]
+    for (f, b), (a, c) in zip(m.barras.items(), J):
         if np.linalg.norm(c - a) <= tol:
             continue
-        if nc and _cobre(a, c, A[:nc], B[:nc], tol).any():
-            continue
-        ks = np.flatnonzero(livre & _cobre(a, c, SA, SB, tol)) if len(sem) else []
+        cand = grade.candidatos(a)
+        if cand:
+            ci = np.asarray(cand)
+            if _cobre(a, c, A[ci], B[ci], tol).any():
+                continue
+        ks = []
+        cand = grade_sem.candidatos(a)
+        if cand:
+            ci = np.asarray(cand)
+            ks = ci[livre[ci] & _cobre(a, c, SA[ci], SB[ci], tol)]
         if len(ks) and np.linalg.norm(SB[ks[0]] - SA[ks[0]]) - np.linalg.norm(c - a) <= tol:
             sem[ks[0]]["perfil"] = b["secao"]          # a linha sem perfil era exatamente esta barra
             livre[ks[0]] = False
             poe(sem[ks[0]])
             continue
-        ln = {"id": e["prox_id"], "a": np.asarray(a, float).copy(), "b": np.asarray(c, float).copy(),
+        ln = {"id": e["prox_id"], "a": np.asarray(m.juntas[b["i"]], float).copy(),
+              "b": np.asarray(m.juntas[b["j"]], float).copy(),
               "plano": "Modelo", "perfil": b["secao"], "construcao": False, "centro": False}
         e["prox_id"] += 1                              # id direto: nova_linha chamaria garantir() a cada linha (O(n²))
         ls.append(ln)
