@@ -32,22 +32,44 @@ def em_paralelo(motor: str, analise: str) -> bool:
 def rodar_varias(proj, combos: list[str], analise: str, motor: str = "opensees", progresso=None) -> list:
     """proj.rodar de cada combinação → [Rodada ou exceção] na ordem de `combos` (a que falha não para as outras).
     As malhas são montadas antes, em sequência (Python puro, lê o modelo); as rodadas vão em até
-    paralelo.trabalhadores threads (1/6 da RAM livre). progresso(k, total, combo) a cada uma terminada."""
+    paralelo.trabalhadores threads (1/6 da RAM livre). progresso(k, total, combo) a cada uma terminada. OpenSees
+    1ª ordem: combinações com a mesma malha vão juntas num processo por trabalhador (nucleo/opensees_lote)."""
     combos = list(combos)
     if not combos:
         return []
+    feitos: dict = {}
+    if motor == "opensees" and analise == "1a" and len(combos) > 1:
+        from .opensees_lote import rodar_projeto as rodar_lote
+        feitos = rodar_lote(proj, combos, progresso)
+    resto = [c for c in combos if c not in feitos]
     n = 1
-    seguros = {proj._seguro(c) for c in combos}          # arquivos de trabalho por nome: sem colisão entre threads
-    if em_paralelo(motor, analise) and len(combos) > 1 and len(seguros) == len(combos):
-        malhas = {}
-        for c in combos:
+    seguros = {proj._seguro(c) for c in resto}          # arquivos de trabalho por nome: sem colisão entre threads
+    if em_paralelo(motor, analise) and len(resto) > 1 and len(seguros) == len(resto):
+        gdl = 0
+        for c in resto:
             try:
-                malhas[c] = proj.malha(c)[0]
+                gdl = max(gdl, 6 * len(proj.malha_geo(c).nos))   # só a geometria (sem montar o Modelo da combinação)
             except Exception:  # noqa: BLE001 — o erro volta pela rodada dessa combinação
                 pass
-        gdl = max((6 * len(m.nos) for m in malhas.values()), default=0)
-        n = PA.trabalhadores(len(combos), PA.mb_por_rodada(gdl, motor))
-    return PA.mapear(lambda c: proj.rodar(c, analise, motor), combos, n, progresso)
+        n = PA.trabalhadores(len(resto), PA.mb_por_rodada(gdl, motor))
+    base = len(feitos)
+    prog = (lambda k, tot, c: progresso(base + k, len(combos), c)) if progresso else None
+    out = dict(zip(resto, PA.mapear(lambda c: proj.rodar(c, analise, motor), resto, n, prog)))
+    out.update(feitos)
+    return [out[c] for c in combos]
+
+
+def com_pronto(executar, mod, pronto: tuple):
+    """executar(modelo, combo, analise, motor) que devolve pronto = (passos, log) na 1ª chamada de 1ª ordem com a
+    própria malha mod (OpenSees em lote); as demais (cabos/cintas frouxos, outra análise) vão ao motor."""
+    usado = []
+
+    def ex(md, combo, analise, motor):
+        if md is mod and analise == "1a" and not usado:
+            usado.append(1)
+            return pronto[0], pronto[1], []
+        return executar(md, combo, analise, motor)
+    return ex
 
 
 def esforcos_guardados(proj, rod, passo: int, tabela) -> list[dict]:

@@ -23,7 +23,7 @@ from .normas.aisc360_16 import Secao
 from .sap.mastan_cargas import malha as malha_reaproveitada
 from .saida_sap import tabela_deslocamentos, tabela_esforcos, tabela_reacoes
 from .projeto_rodadas import esforcos_guardados, flambagem_interna as _flambagem_interna, rodar_varias
-from .projeto_rodadas import TENSOES, tensao_elementos
+from .projeto_rodadas import TENSOES, com_pronto, tensao_elementos
 from .sap.malha_leve import MalhaLeve, completo
 from .solver import resolver_1a_ordem, resolver_2a_ordem
 
@@ -211,16 +211,20 @@ class Projeto:
                 f"{len(m.combos)} combinações — malha de cálculo {len(mod.nos)} nós / {len(mod.barras)} elementos")
 
     # ---- análise -----------------------------------------------------------------------------------------------
-    def rodar(self, combo: str, analise: str, motor: str = "opensees") -> Rodada:
+    def rodar(self, combo: str, analise: str, motor: str = "opensees", pronto: tuple | None = None) -> Rodada:
         """motor = "opensees" (OpenSees.exe), "interno" (solver próprio), "pynite" (PyNiteFEA: 1a e 2a) ou
-        "code_aster" (run_aster instalado pelo usuário: 1a, 2a e flamb) — ver MOTORES / ANALISES_MOTOR."""
+        "code_aster" (run_aster instalado pelo usuário: 1a, 2a e flamb) — ver MOTORES / ANALISES_MOTOR. pronto =
+        (passos, log) da 1ª ordem da malha da combinação já rodada (OpenSees em lote, nucleo/opensees_lote): vale
+        para a 1ª rodada da malha sem mudança (cabos/cintas esticados); as outras rodam no motor."""
         from . import atrito as AT, cabos as CB, cintas as CI
-        mod, mapa = self._entrada(combo) if (motor, analise) == ("interno", "1a") else self.malha(combo)
+        leve = (motor, analise) == ("interno", "1a") or pronto is not None
+        mod, mapa = self._entrada(combo) if leve else self.malha(combo)
         avisos = list(mapa.get("avisos", []))
         t = time.time()
         aps = AT.apoios(self.sap, mapa)
         estados = {}
-        executar_motor = CI.envolver(CB.envolver(self._executar, CB.elementos(self.sap, mapa)), self.sap, mapa)  # só tração
+        executar = self._executar if pronto is None else com_pronto(self._executar, mod, pronto)
+        executar_motor = CI.envolver(CB.envolver(executar, CB.elementos(self.sap, mapa)), self.sap, mapa)  # só tração
         if not aps:
             passos, log, extra = executar_motor(mod, combo, analise, motor)
             avisos += extra

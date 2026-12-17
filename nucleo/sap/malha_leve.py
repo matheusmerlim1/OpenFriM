@@ -232,6 +232,10 @@ class MalhaLeve:
         """max(|Fx|, |Fy|, |Fz|, 1) dos nós — a escala da tolerância dos cabos (nucleo.cabos.executar_cabos)."""
         return max(float(np.abs(self.F[:, :3]).max(initial=0.0)), 1.0)
 
+    def restricoes(self) -> np.ndarray:
+        """(n, 6) bool — apoios da malha (os do molde; a combinação não muda apoio)."""
+        return preparo(self.molde)["restr"].reshape(-1, 6)
+
     def geometria(self):
         """O Modelo do molde: só a geometria vale (nós, elementos, seções, apoios); as cargas são de outra combinação."""
         return self.molde["modelo"]
