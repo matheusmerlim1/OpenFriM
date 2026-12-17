@@ -163,6 +163,23 @@ def _icone_perfil(nome, p, pen, ponto, azul, cinza, laranja) -> bool:
         p.drawPolyline(_pol((4, 9), (20, 9), (28, 3)))
         for x0, y0 in ((4, 17), (20, 17), (28, 11)):
             p.drawLine(QPointF(x0, y0), QPointF(x0, y0 - 8))
+    elif nome == "pega_viga":                                 # viga I em corte, tubos presos na mesa e grampos
+        p.setBrush(QColor("#90a4ae"))
+        pen(cinza, 1.2)
+        p.drawPolygon(_pol((8, 2), (24, 2), (24, 4.5), (17, 4.5), (17, 15.5), (24, 15.5), (24, 18), (8, 18), (8, 15.5),
+                           (15, 15.5), (15, 4.5), (8, 4.5)))
+        p.setBrush(Qt.NoBrush)
+        _tubo(p, pen, azul, 1, 21, 31, 21, 2.6)               # transversal por baixo da mesa
+        _tubo(p, pen, azul, 1, 13, 13.5, 13, 2.6)             # partida na alma, por cima da mesa
+        _tubo(p, pen, azul, 18.5, 13, 31, 13, 2.6)
+        p.setBrush(QColor("#cfd8dc"))
+        pen(cinza, 1.2)
+        for xc in (4.5, 27.5):                                # longarinas (em corte)
+            p.drawEllipse(QPointF(xc, 26.5), 2.8, 2.8)
+        p.setBrush(Qt.NoBrush)
+        pen(laranja, 2.0)
+        for x0, s_ in ((25.5, 1), (6.5, -1)):                 # grampos de viga na ponta da mesa
+            p.drawPolyline(_pol((x0, 10.5), (x0 + 2.5 * s_, 10.5), (x0 + 2.5 * s_, 23.5), (x0, 23.5)))
     elif nome == "contrav":                                   # dois pilares com X e horizontais entre eles
         _tubo(p, pen, cinza, 6, 3, 6, 29, 3.0)
         _tubo(p, pen, cinza, 26, 3, 26, 29, 3.0)

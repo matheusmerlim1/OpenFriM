@@ -1,6 +1,6 @@
 """Botões da aba 2 Perfil — soldagem (Chapa, Canto, ferramentas de solda, Lista de soldas) — e a aba própria
 3 Treliça e pau de carga (pedido de 16/dez): Treliça de N tubos, Torre, Andaime, Contraventamento entre duas linhas |
-edição tubo a tubo | Cabo só à tração | Verificar abraçadeiras (17/dez)."""
+Plataforma e Pega viga (17/dez) | edição tubo a tubo | Cabo só à tração | Verificar abraçadeiras (17/dez)."""
 from __future__ import annotations
 
 SOLDAGEM = (
@@ -32,6 +32,10 @@ PAU_DE_CARGA = (
 PLATAFORMA = (("plataforma", "plataforma", "Plataforma", "Plataforma de trabalho de tubo e abraçadeira sobre um contorno "
                "FECHADO do esboço (qualquer polígono): montantes, longarinas, travessas, guarda-corpo e diagonais — "
                "altura, vãos e travessas ajustáveis (é o Andaime na forma \"Plataforma sobre esboço\")"),)
+PEGA_VIGA = (("pegaviga", "pega_viga", "Pega viga", "Tubos presos por grampo de viga num perfil I/H/W/U já "
+              "modelado (clique na viga): transversais embaixo ou em cima da mesa, partidas na alma ou inteiras, "
+              "longarinas com abraçadeira e um par de grampos por transversal — medidas reais do perfil, aviso de "
+              "colisão e de falta de espaço para o grampo"),)
 
 
 def botoes(j, p, c):
@@ -60,7 +64,7 @@ def aba_pau_de_carga(j, cm, c):
     """Aba 3: gerar a estrutura (Treliça, Torre, Andaime, Contraventamento) | mexer nos tubos | Cabo."""
     p = cm.aba("3 Treliça e pau de carga", "Pau de carga e andaime: treliça de N tubos, torre, andaime, "
                "contraventamento, ajuste tubo a tubo e cabos")
-    _grandes(j, p, c, PAU_DE_CARGA[:3] + PLATAFORMA + PAU_DE_CARGA[3:4])
+    _grandes(j, p, c, PAU_DE_CARGA[:3] + PLATAFORMA + PAU_DE_CARGA[3:4] + PEGA_VIGA)
     p.separador()
     _grandes(j, p, c, PAU_DE_CARGA[4:7])
     p.separador()
