@@ -70,49 +70,84 @@ def _medias(a: np.ndarray, c: np.ndarray, tr: np.ndarray, nt: np.ndarray) -> np.
         return tot / (c - a)
 
 
-def cargas_distribuidas(pr: dict, cg: dict, n_el: int) -> np.ndarray:
+def _estrutura(pr: dict, entradas: list) -> dict | None:
+    """Lote das cargas distribuídas: entradas (slot da barra, origem, D, trechos), na ordem das listas cargas_barra[f]
+    (a ordenação estável por barra mantém a ordem dentro de cada barra) → por (elemento × entrada da sua barra):
+    elemento, origem, D, posição na lista da barra e a média dos trechos no elemento (_media_trapezios). A carga da
+    entrada é coef[origem]·D — a mesma multiplicação fc·direção de cargas_da_combinacao."""
+    if not entradas:
+        return None
+    sl = np.array([e[0] for e in entradas], int)
+    ordem = np.argsort(sl, kind="stable")
+    entradas = [entradas[k] for k in ordem]
+    sl = sl[ordem]
+    src = np.array([e[1] for e in entradas], int)
+    D = np.array([e[2] for e in entradas], float).reshape(-1, 3)
+    T = max(max(len(e[3]) for e in entradas), 1)
+    tra = np.zeros((len(entradas), T, 4))
+    nt = np.array([len(e[3]) for e in entradas], int)
+    for k, e in enumerate(entradas):
+        if e[3]:
+            tra[k, :len(e[3])] = e[3]
+    nf = len(pr["frames"])
+    novo = np.r_[True, sl[1:] != sl[:-1]]
+    primeiro = np.full(nf, -1, int)
+    primeiro[sl[novo]] = np.flatnonzero(novo)
+    pos = np.arange(len(sl)) - primeiro[sl]                    # posição da entrada na lista da barra
+    cont = np.bincount(sl, minlength=nf)
+    slot, a, c = pr["slot"], pr["a"], pr["c"]
+    n_por_el = cont[slot]
+    e_rep = np.repeat(np.arange(len(slot)), n_por_el)          # cada elemento × cada entrada da sua barra
+    off = np.arange(len(e_rep)) - np.repeat(np.cumsum(n_por_el) - n_por_el, n_por_el)
+    ent = primeiro[slot[e_rep]] + off
+    return {"e": e_rep, "src": src[ent], "D": D[ent], "pos": pos[ent],
+            "media": _medias(a[e_rep], c[e_rep], tra[ent], nt[ent])}
+
+
+def estrutura_cg(pr: dict, cg: dict) -> dict | None:
+    """_estrutura das listas cargas_barra já multiplicadas (coef = 1,0: 1,0·x = x, bit a bit)."""
+    ent = []
+    for k, f in enumerate(pr["frames"]):
+        for dv, tr in cg["barra"].get(f) or ():
+            ent.append((k, 0, dv, tr))
+    return _estrutura(pr, ent)
+
+
+def estrutura_casos(pr: dict, m, nomes: tuple, com_peso: bool, pesos: list) -> dict | None:
+    """_estrutura direto dos padrões (sem as listas da combinação), guardada no molde por (casos em ordem, peso):
+    combinações com os mesmos casos só mudam os fatores. Origem = posição do caso; peso próprio = len(nomes), por
+    último em cada barra (como em cargas_da_combinacao). Só sem carga de área (Projeto/mastan_cargas confere)."""
+    from nucleo.sap.constantes import GRAVIDADE
+    from nucleo.sap.modelo_sap import padrao
+    guard = pr.setdefault("estruturas", {})
+    ch = (nomes, com_peso)
+    if ch not in guard:
+        slot_de = pr.setdefault("slot_de", {f: k for k, f in enumerate(pr["frames"])})
+        ent = []
+        for k, nome in enumerate(nomes):
+            for cb in padrao(m, nome).barras:
+                if cb.barra in slot_de:
+                    ent.append((slot_de[cb.barra], k, cb.direcao, cb.trechos))
+        if com_peso:
+            for f, L, q in pesos:
+                if f in slot_de:
+                    ent.append((slot_de[f], len(nomes), GRAVIDADE, [(0.0, L, q, q)]))
+        guard[ch] = _estrutura(pr, ent)
+    return guard[ch]
+
+
+def cargas_distribuidas(pr: dict, est: dict | None, coef: np.ndarray) -> np.ndarray:
     """(m, 3) carga uniforme local de cada elemento — aplicar_barra (carga_trecho) + giro das abraçadeiras."""
     w = pr["w0"].copy()
-    el, a, c, slot = pr["el"], pr["a"], pr["c"], pr["slot"]
+    el = pr["el"]
     q = np.zeros((len(el), 3))
     if len(el):
-        # entradas (barra, i) e trechos de cada barra com carga — os elementos da barra usam todas, na ordem
-        ent_slot, ent_i, dvec, trs = [], [], [], []
-        quais = {}
-        for k, f in enumerate(pr["frames"]):
-            lst = cg["barra"].get(f)
-            if lst:
-                quais[k] = len(lst)
-                for i, (dv, tr) in enumerate(lst):
-                    ent_slot.append(k)
-                    ent_i.append(i)
-                    dvec.append(dv)
-                    trs.append(tr)
-        if ent_slot:
-            T = max(len(t) for t in trs)
-            tra = np.zeros((len(trs), T, 4))
-            nt = np.array([len(t) for t in trs], int)
-            for k, t in enumerate(trs):
-                if t:
-                    tra[k, :len(t)] = t
-            ent_slot, ent_i = np.array(ent_slot, int), np.array(ent_i, int)
-            dvec = np.array(dvec, float).reshape(-1, 3)
-            # cada elemento × cada entrada da sua barra
-            primeiro = np.full(len(pr["frames"]), -1, int)
-            ordem = np.arange(len(ent_slot))
-            novo = np.r_[True, ent_slot[1:] != ent_slot[:-1]]
-            primeiro[ent_slot[novo]] = ordem[novo]
-            cont = np.zeros(len(pr["frames"]), int)
-            cont[list(quais)] = list(quais.values())
-            n_por_el = cont[slot]
-            e_rep = np.repeat(np.arange(len(el)), n_por_el)
-            off = np.arange(len(e_rep)) - np.repeat(np.cumsum(n_por_el) - n_por_el, n_por_el)
-            ent = primeiro[slot[e_rep]] + off
-            mt = _medias(a[e_rep], c[e_rep], tra[ent], nt[ent])
-            for i in range(int(ent_i.max()) + 1):        # q += dvec·média, entrada a entrada, na ordem da lista
-                sel = ent_i[ent] == i
+        if est is not None:
+            dvec = coef[est["src"]][:, None] * est["D"]
+            for i in range(int(est["pos"].max()) + 1):     # q += dvec·média, entrada a entrada, na ordem da lista
+                sel = est["pos"] == i
                 qi = np.zeros((len(el), 3))
-                qi[e_rep[sel]] = dvec[ent[sel]] * mt[sel][:, None]
+                qi[est["e"][sel]] = dvec[sel] * est["media"][sel][:, None]
                 q = q + qi                                  # sem entrada: + 0,0 (q nunca é −0,0)
         v = np.matmul(SAP_PARA_MASTAN, q[:, :, None])
         w[el] = np.matmul(pr["R"], v)[:, :, 0]
@@ -154,7 +189,7 @@ class MalhaLeve:
         pr = preparo(molde)
         mod = molde["modelo"]
         self.molde, self.mapa, self.titulo = molde, mapa, titulo
-        n, m = len(mod.nos), len(mod.barras)
+        n = len(mod.nos)
         juntas, ligados = mapa["juntas"], molde["ligados"]
         F, pres = np.zeros((n, 6)), np.zeros((n, 6))
         perdida = np.zeros(3)
@@ -167,7 +202,13 @@ class MalhaLeve:
             F[idx[u]] = val[u][:, [0, 2, 1, 3, 5, 4]] * np.array([1.0, 1.0, -1.0, 1.0, 1.0, -1.0])
         for j, U in cg["recalques"].items():
             pres[juntas[j] - 1] = (U[0], U[2], -U[1], U[3], U[5], -U[4])
-        self.w = cargas_distribuidas(pr, cg, m)
+        if cg.get("barra") is None:                        # cargas leves (sem as listas por barra): dos padrões
+            nomes = tuple(nome for nome, _ in cg["casos"])
+            est = estrutura_casos(pr, molde["sap"], nomes, bool(cg["peso"]), cg["pesos"])
+            coef = np.array([fc for _, fc in cg["casos"]] + [cg["peso"]], float)
+        else:
+            est, coef = estrutura_cg(pr, cg), np.ones(1)
+        self.w = cargas_distribuidas(pr, est, coef)
         temp = pr["t0"].copy()                             # deformação imposta (= mastan_cargas.temperatura)
         temp[pr["el"]] = 0.0
         barras = molde["barras"]

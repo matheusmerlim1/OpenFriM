@@ -165,3 +165,26 @@ def test_nodais_igual_ao_dict_de_antes():
     texto = Nodais()                                                  # junta que não é inteira: caminho do dict
     texto.somar(np.array(["a", "b", "a"]), np.ones((3, 6)))
     assert texto["a"][0] == 2.0 and list(texto) == ["a", "b"]
+
+
+def test_chave_rapida_sem_listas_por_barra(tmp_path, monkeypatch):
+    """Combinação com os mesmos casos de carga em barra de uma já feita: usa o molde dela sem a assinatura (nem as
+    listas por barra); resultado igual ao da montagem completa."""
+    m = MG.andaime_solto(3, 1, 2, 6)
+    p = Projeto(tmp_path / "m.$2k", tmp_path / "t", m)
+    ref = Projeto(tmp_path / "r.$2k", tmp_path / "t", m)
+    n_ass = []
+    orig = MC.assinatura
+    monkeypatch.setattr(MC, "assinatura", lambda cg: n_ass.append(1) or orig(cg))
+    rods = p.rodar_varias(p.combos, "1a", "interno")
+    chaves = {MC.chave_rapida(m, expandir(m, c), None) for c in p.combos}
+    assert None not in chaves and len(n_ass) == len(chaves) < len(p.combos)
+    for c, r in zip(p.combos, rods):
+        ref._malhas.clear()
+        rr = ref.rodar(c, "1a", "interno")
+        assert _iguais(r.final.esforcos, rr.final.esforcos) and _iguais(r.final.desloc, rr.final.desloc), c
+
+
+def test_area_de_carga_fica_no_caminho_completo(tmp_path):
+    m = MG.portico_misto()
+    assert any(MC.chave_rapida(m, expandir(m, c), None) is None for c in m.combos)
