@@ -136,6 +136,8 @@ class LegendaMixin:
         self._w_legenda = w
 
     def _soltar_legenda(self):
+        from interface.janela import legenda_caixa
+        legenda_caixa.soltar(self)                        # legendas de caixa (perfis, faixas da razão) também
         w = getattr(self, "_w_legenda", None)
         if w is not None:
             try:
@@ -148,6 +150,8 @@ class LegendaMixin:
         """Posição da legenda (fração da vista, canto inferior esquerdo + largura/altura); None = posição padrão."""
         if x is None:
             self.cfg.remove("grafico/legenda_pos")
+            from interface.janela import legenda_caixa
+            legenda_caixa.esquecer(self.cfg)                # "legenda padrão" vale para as caixas também
         else:
             x, y = min(max(x, 0.0), 0.95), min(max(y, 0.0), 0.95)
             w, h = min(max(w, 0.03), 1.0), min(max(h, 0.08), 1.0)

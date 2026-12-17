@@ -8,6 +8,7 @@ from nucleo.projeto import ANALISES
 from nucleo.grafico import COR_ACIMA_FATOR
 from nucleo import registro_erros as R
 from interface.janela.constantes import FAIXAS_AISC, TENSAO_VISTA, faixa_aisc
+from interface.janela import legenda_caixa as LC
 
 
 class DesenhoMixin:
@@ -146,8 +147,8 @@ class DesenhoMixin:
                     self._perfis_3d(pl, cores_g, md)
                 usados = [g for g in cores_g if g in set(grupo_f.values())]
                 if md != "unica":
-                    pl.add_legend([[g, CM.rgb(cores_g[g])] for g in usados][:12], bcolor="white", face="line",
-                                  size=(0.2, min(0.045 * len(usados), 0.5)), loc="lower right")
+                    LC.legenda_caixa(self, pl, [[g, CM.rgb(cores_g[g])] for g in usados][:12], "line",
+                                     (0.2, min(0.045 * len(usados), 0.5)), "legenda_secoes")
                 cab = {"perfil": "Modelo — cor por perfil", "material": "Modelo — cor por material",
                        "unica": "Modelo"}[md] + ("" if vista == "Modelo (seções)" else
                                                  f" ({vista}: rode a análise / a verificação primeiro)")
@@ -186,8 +187,8 @@ class DesenhoMixin:
                     pl.add_mesh(dg, scalars="cor", rgb=True, opacity=0.9, pickable=False, name="diagrama")
             else:
                 pl.add_mesh(malha, scalars="cor", rgb=True, line_width=6, pickable=True)
-            pl.add_legend([[t, c] for _, c, t in FAIXAS_AISC], bcolor="white", face="rectangle", size=(0.14, 0.2),
-                          loc="lower right")
+            LC.legenda_caixa(self, pl, [[t, c] for _, c, t in FAIXAS_AISC], "rectangle", (0.14, 0.2),
+                             "legenda_razao")
             if self.ck_valores.isChecked():
                 meio = pts_s[elem_s].mean(axis=1)
                 raz = np.array([self.aisc.get(f, {}).get("razao", 0.0) for f in fs])
