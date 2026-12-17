@@ -16,6 +16,7 @@ import pyvista as pv
 
 from interface.esboco.acoes_soldagem import CONF
 from interface.esboco.acoes_trelica import FORMAS, TIPOS
+from nucleo import ligar_features as LF
 from nucleo import andaime as A
 from nucleo import andaime_envolve as AV
 from nucleo import esboco as S
@@ -44,6 +45,7 @@ CAMPOS = [
     ("parede", "Parede do tubo", "num", A.TUBO_T, (0.5, 200.0, " mm", 1)),
     ("apoio", "Apoio dos montantes", "opcao", "rotula", T3.APOIOS_BASE),
     ("rotuladas", "Ligações", "opcao", True, {True: "Braçadeiras rotuladas (montante contínuo)", False: "Tudo rígido"}),
+    ("lig_ext", "Outras peças", "opcao", "nao", LF.OPCOES),
     ("afastados", "Tubos", "opcao", True, {True: "Afastados, com abraçadeira (como na obra)",
                                           False: "No mesmo nó (eixos se cruzam)"}),
     ("env_cx", "Centro X (sem linha)", "num", 0.0, _COORD),

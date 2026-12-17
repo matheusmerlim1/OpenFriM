@@ -11,7 +11,7 @@ from __future__ import annotations
 import numpy as np
 
 from nucleo import andaime as A
-from nucleo import andaime_formas as AV, mao_francesa as MF
+from nucleo import andaime_formas as AV, ligar_features as LF, mao_francesa as MF
 from nucleo import trelica_geo as TG
 
 TABELA = "OPENSEES INTERFACE - TRELICAS"
@@ -70,9 +70,7 @@ def segmentos(m, t: dict, editados: bool = True) -> list:
         if t["tipo"] == "torre":
             segs = TG.torre(cantos, t["altura"], t["painel"], t["padrao"], t["planta"], bool(t["inverter"]))
         else:
-            segs = A.grade(cantos, t["altura"], t["nivel"], t["vao_c"], t["vao_l"], t["diagonais"], t["faces"],
-                           t["planta"], bool(t["base"]), t.get("modo_c", "iguais"), t.get("modo_l", "iguais"),
-                           t.get("vaos_c", ""), t.get("vaos_l", ""))
+            segs = A.da_feature(cantos, t)
     elif t["tipo"] == "contrav":
         if len(ks) != 2:
             raise ValueError(f"{t['nome']}: o contraventamento liga DUAS linhas")
@@ -117,7 +115,7 @@ def _secao(m, t: dict, papel: str, k: str) -> str:
     if aj:
         return A.secao_tubo(m, aj[1], aj[2], int(aj[0]), mat)
     if t["tipo"] in ("andaime", "contrav", *AV.TIPOS):
-        return A.secao_tubo(m, t["diametro"], t["parede"], 1, mat)
+        return A.secao_tubo(m, t["diametro"], t["parede"], A.n_feixe(t, papel, k), mat)
     return MF.secao(m, t, papel, mat) if t["tipo"] == MF.TIPO else secao_para(m, t[f"p_{papel}"], mat)
 
 
@@ -135,10 +133,9 @@ def deslocamentos(t: dict, segs: list) -> dict:
     à mão ficam onde foram desenhados (entre nós que já existem)."""
     if not afastado(t):
         return {}
-    from nucleo import andaime_exc as AE
     ext = {k for k, _ in t.get("extras", [])}
     inteiros = {A.chave(a, b): (a, b, p) for a, b, p in segs if A.chave(a, b) not in ext}
-    f = AV.deslocador(t) or AE.deslocamentos
+    f = AV.deslocador(t) or A.deslocador(t)                   # formas/mão francesa; senão o do Andaime
     return f(inteiros, float(t["diametro"]), lambda k: _diametro(t, k))
 
 
@@ -205,6 +202,7 @@ def gerar(m, t: dict) -> list[int]:
         novas += pedacos + abr
         if t.get("rotuladas"):
             AE.rotular(m, reais, novas, abr, continuos)
+    novas += LF.ligar(m, t, novas)                            # abraçadeiras com as outras peças (lig_ext)
     t["barras"] = [f for f in dict.fromkeys(novas) if f in m.barras]
     for f in t["barras"]:
         if t.get("t"):

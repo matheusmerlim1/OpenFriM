@@ -23,10 +23,13 @@ import math
 
 import numpy as np
 
+from nucleo import mao_francesa_extra as MX
+
 TIPO = "mao"
 NOMES = {TIPO: "Mão francesa"}
-CONTINUOS = {TIPO: {"viga", "transversal"}}       # demais (inclinada, pendural): rotulados se pedido
-PAPEIS = ("viga", "pendural", "transversal")              # + "diagonal" (a inclinada; já é papel do andaime)
+CONTINUOS = {TIPO: {"viga", "transversal", "transv_inf", "coluna", "poste", "corrimao"}}   # demais: rotulados
+PAPEIS = ("viga", "pendural", "transversal", "transv_inf", "coluna", "poste", "corrimao", "planta_inf")
+# + "diagonal" (a inclinada) e "planta" (diagonal em planta): já são papéis do andaime
 INCLINADA = {"baixo": "Escora por baixo (comprimida)", "cima": "Tirante por cima (tracionado)"}
 MODOS_INC = {"altura": "Altura na torre", "angulo": "Ângulo com a horizontal"}
 FACES = {"uma": "Uma face", "duas": "Duas faces (espelhada do outro lado da torre)"}
@@ -35,14 +38,17 @@ REPETIR = {"esq": "Para a esquerda (olhando para a ponta)", "dir": "Para a direi
 LIGACOES = {"misto": "Viga engastada e inclinada rotulada na torre", "engaste": "Tudo engastado na torre",
             "rotula": "Tudo rotulado (precisa de travamento lateral)",
             "torre": "Ligar às barras existentes (torre/colunas) com abraçadeira", "nenhum": "Sem apoio (ligar depois)"}
-LIGA = {("viga", "pendural"), ("viga", "diagonal"), ("viga", "transversal"), ("pendural", "diagonal")}
-PRIORIDADE = ("viga", "pendural", "diagonal", "transversal")   # o 1º do par é o tubo 1 (o que passa)
+LIGA = {("viga", "pendural"), ("viga", "diagonal"), ("viga", "transversal"), ("pendural", "diagonal"),
+        ("viga", "transv_inf"), ("viga", "poste"), ("coluna", "viga"), ("coluna", "diagonal"), ("coluna", "corrimao"),
+        ("poste", "corrimao"), ("transversal", "planta"), ("transv_inf", "planta_inf"), ("viga", "corrimao")}
+PRIORIDADE = ("coluna", "viga", "pendural", "poste", "diagonal", "transversal", "transv_inf", "corrimao", "planta",
+              "planta_inf")                                # o 1º do par é o tubo 1 (o que passa)
 PADRAO = dict(mf_comp=1500.0, mf_dir=0.0, mf_ox=0.0, mf_oy=0.0, mf_oz=0.0, mf_inclinada="baixo", mf_modo="altura",
               mf_altura=1500.0, mf_angulo=45.0, mf_ponto=0.0, mf_n_viga=3, mf_n_inc=3, mf_passo=50.0, mf_pendurais=1,
               mf_pend_pos="", mf_n_pend=1, mf_transv=1, mf_n_transv=1, mf_transv_recuo=100.0, mf_transv_passo=500.0,
               mf_balanco=300.0, mf_qtd=2, mf_dist=1500.0, mf_repetir="esq", mf_faces="uma", mf_largura=1200.0,
-              mf_ligacao="misto", mf_alcance=300.0, mf_sobra=100.0)
-TXT = ("mf_inclinada", "mf_modo", "mf_pend_pos", "mf_repetir", "mf_faces", "mf_ligacao")
+              mf_ligacao="misto", mf_alcance=300.0, mf_sobra=100.0, **MX.PADRAO_X)
+TXT = ("mf_inclinada", "mf_modo", "mf_pend_pos", "mf_repetir", "mf_faces", "mf_ligacao") + MX.TXT_X
 NUM = tuple(k for k in PADRAO if k not in TXT)
 _Z = np.array([0.0, 0.0, 1.0])
 
@@ -74,42 +80,39 @@ def braco(t: dict, linha: dict | None = None) -> tuple[np.ndarray, np.ndarray, f
 
 
 def geometria(t: dict, linha: dict | None = None) -> dict:
-    """Medidas da mão francesa (mm, graus) — valida os parâmetros: comprimento L, encontro da inclinada com a viga
-    x_e (a partir da torre), altura H na torre, ângulo, posições dos pendurais e das transversais, deslocamentos das
-    repetições ao longo da torre."""
+    """Medidas da mão francesa (mm, graus) — valida os parâmetros: comprimento L, início x0 e inclinadas (H na torre,
+    encontro xe, ângulo — nucleo.mao_francesa_extra), posições dos pendurais, das transversais e dos cabos,
+    deslocamentos das repetições ao longo da torre. xe/H/ang = os da 1ª inclinada (texto do painel)."""
     R0, d, L = braco(t, linha)
-    xe = float(_p(t, "mf_ponto")) or L
-    if not 0 < xe <= L + 1e-6:
-        raise ValueError(f"o encontro da inclinada com a viga ({xe:g} mm) tem de ficar no braço (até {L:.0f} mm)")
-    if _p(t, "mf_modo") == "angulo":
-        ang = float(_p(t, "mf_angulo"))
-        if not 0 < ang < 90:
-            raise ValueError("o ângulo da inclinada tem de ficar entre 0° e 90°")
-        H = xe * math.tan(math.radians(ang))
-    else:
-        H = float(_p(t, "mf_altura"))
-        if H <= 0:
-            raise ValueError("a altura da inclinada na torre tem de ser maior que zero")
-        ang = math.degrees(math.atan2(H, xe))
+    x0 = float(_p(t, "mf_inc_ini"))
+    if not 0 <= x0 < L:
+        raise ValueError(f"o início da inclinada ({x0:g} mm) tem de ficar no braço (até {L:.0f} mm)")
+    incs = MX.inclinadas(t, L, x0, float(_p(t, "mf_ponto")), _p(t, "mf_modo"), float(_p(t, "mf_altura")),
+                         float(_p(t, "mf_angulo")))
+    xe = max((x for _, x, _ in incs), default=L)
     from nucleo.andaime import lista_vaos
     pos = lista_vaos(_p(t, "mf_pend_pos"))
     if not pos:
         n = _n(t, "mf_pendurais")
         if n < 0:
             raise ValueError("o número de pendurais não pode ser negativo")
-        pos = [xe * k / (n + 1) for k in range(1, n + 1)]
-    if any(x >= xe - 1.0 for x in pos):
-        raise ValueError(f"pendural fora do trecho da inclinada (até {xe:.0f} mm da torre)")
+        pos = [x0 + (xe - x0) * k / (n + 1) for k in range(1, n + 1)]
+    if any(x >= L - 1.0 for x in pos):
+        raise ValueError(f"pendural fora do braço (até {L:.0f} mm da torre)")
+    cab = MX.cabos_pos(t, L)
+    pos = sorted(set(pos) | {x for x in cab if all(abs(x - p) > 1.0 for p in pos)})
     nt, rec, pt = _n(t, "mf_transv"), float(_p(t, "mf_transv_recuo")), float(_p(t, "mf_transv_passo"))
-    trans = [L - rec - k * pt for k in range(max(nt, 0))]
-    if rec < 0 or (nt > 1 and pt <= 0) or any(x <= 1.0 for x in trans):
-        raise ValueError("as transversais não cabem no braço (recuo da ponta e distância entre elas)")
+    trans = MX.transversais(t, L)
+    if trans is None:
+        trans = [L - rec - k * pt for k in range(max(nt, 0))]
+        if rec < 0 or (nt > 1 and pt <= 0) or any(x <= 1.0 for x in trans):
+            raise ValueError("as transversais não cabem no braço (recuo da ponta e distância entre elas)")
     q, dist = _n(t, "mf_qtd"), float(_p(t, "mf_dist"))
     if q < 1 or (q > 1 and dist <= 0):
         raise ValueError("a repetição precisa de pelo menos 1 mão francesa e distância maior que zero")
     rep = _p(t, "mf_repetir")
     offs = [(i - (q - 1) / 2) * dist if rep == "centro" else (-i if rep == "dir" else i) * dist for i in range(q)]
-    for k in ("mf_n_viga", "mf_n_inc", "mf_n_pend", "mf_n_transv"):
+    for k in ("mf_n_viga", "mf_n_inc", "mf_n_pend", "mf_n_transv", "mf_n_col"):
         if _n(t, k) < 1:
             raise ValueError("cada feixe tem pelo menos 1 tubo")
     passo, D = float(_p(t, "mf_passo")), float(t.get("diametro", 48.3))
@@ -118,38 +121,53 @@ def geometria(t: dict, linha: dict | None = None) -> dict:
     duas = _p(t, "mf_faces") == "duas"
     if duas and float(_p(t, "mf_largura")) <= 0:
         raise ValueError("duas faces: a largura da torre tem de ser maior que zero")
-    return dict(R0=R0, d=d, L=L, xe=xe, H=H, ang=ang, pend=pos, trans=trans, offs=offs, duas=duas,
-                sinal=1.0 if _p(t, "mf_inclinada") == "cima" else -1.0)
+    MX.guarda(t)                                                # valida o guarda-corpo
+    H, ang = (incs[0][0], incs[0][2]) if incs else (0.0, 0.0)
+    faces = [(R0, d)] + ([(R0 - d * float(_p(t, "mf_largura")), -d)] if duas else [])
+    return dict(R0=R0, d=d, L=L, x0=x0, xe=xe, H=H, ang=ang, incs=incs, pend=pos, trans=trans, cabos=cab, offs=offs,
+                duas=duas, faces=faces, sinal=1.0 if _p(t, "mf_inclinada") == "cima" else -1.0)
 
 
 def segmentos(t: dict, linha: dict | None = None) -> list:
     """Segmentos (a, b, papel) no eixo (nucleo.trelica3d.segmentos chama aqui). Tubos afastados: pendural com as
     pontas `mf_sobra` além dos feixes e transversal inteira; no eixo: pendural de eixo a eixo e transversal partida
-    em cada viga (os nós ficam em comum)."""
+    em cada viga (os nós ficam em comum). Pendural sem inclinada em cima: montante curto no feixe da viga."""
     g = geometria(t, linha)
     afast = bool(t.get("afastados", False))
-    d, L, xe, H, sg = g["d"], g["L"], g["xe"], g["H"], g["sinal"]
+    d, L, sg, x0 = g["d"], g["L"], g["sinal"], g["x0"]
     s = np.cross(_Z, d)                                    # ao longo da torre (esquerda de quem olha a ponta)
     passo, D, sobra = float(_p(t, "mf_passo")), float(t.get("diametro", 48.3)), float(_p(t, "mf_sobra"))
     hv = (_n(t, "mf_n_viga") - 1) * passo / 2 + D / 2 + sobra
-    hi = ((_n(t, "mf_n_inc") - 1) * passo / 2 + D / 2) / math.cos(math.radians(g["ang"])) + sobra
-    faces = [(g["R0"], d)] + ([(g["R0"] - d * float(_p(t, "mf_largura")), -d)] if g["duas"] else [])
+    meia_i = (_n(t, "mf_n_inc") - 1) * passo / 2 + D / 2
     bal = float(_p(t, "mf_balanco"))
+    lados = {"cima": ["transversal"], "baixo": ["transv_inf"], "ambos": ["transversal", "transv_inf"]}[
+        _p(t, "mf_transv_lado")]
+    if not afast:
+        lados = lados[:1]
     segs = []
-    for R0, df in faces:
+    for R0, df in g["faces"]:
         for o in g["offs"]:
             R = R0 + s * o
-            Ri, E = R + _Z * sg * H, R + df * xe
-            segs += [(R, R + df * L, "viga"), (Ri, E, "diagonal")]
+            segs.append((R, R + df * L, "viga"))
+            for H, xe, _ in g["incs"]:
+                segs.append((R + df * x0 + _Z * sg * H, R + df * xe, "diagonal"))
             for x in g["pend"]:
-                pb, pi = R + df * x, Ri + (E - Ri) * (x / xe)
+                pb, topo = R + df * x, MX.topo_pendural(g["incs"], x0, x)
+                if topo is None:
+                    segs.append((pb + _Z * hv, pb - _Z * hv, "pendural"))
+                    continue
+                pi = pb + _Z * sg * topo[0]
+                hi = meia_i / math.cos(math.radians(topo[1])) + sobra
                 segs.append((pi + _Z * sg * hi, pb - _Z * sg * hv, "pendural") if afast else (pi, pb, "pendural"))
         os_ = sorted(g["offs"])
         for x in g["trans"]:
             base = R0 + df * x
             pts = [base + s * (os_[0] - bal)] + ([] if afast else [base + s * o for o in os_]) + \
                 [base + s * (os_[-1] + bal)]
-            segs += [(a, b, "transversal") for a, b in zip(pts[:-1], pts[1:]) if np.linalg.norm(b - a) > 1.0]
+            for p in lados:                                     # a de baixo já sai no lugar (chave própria)
+                dz = _Z * -(hv - sobra + D / 2) if p == "transv_inf" and afast else 0.0
+                segs += [(a + dz, b + dz, p) for a, b in zip(pts[:-1], pts[1:]) if np.linalg.norm(b - a) > 1.0]
+        segs += MX.planta(t, g, R0, df, s, afast, hv - sobra + 1.5 * D) + MX.extras(t, g, R0, df, s, afast, hv, D)
     return segs
 
 
@@ -163,8 +181,9 @@ def resumo(segs: list) -> dict:
 
 def n_tubos(t: dict, papel: str) -> int:
     """Tubos do feixe de cada papel (viga, inclinada = "diagonal", pendural, transversal)."""
-    return _n(t, {"viga": "mf_n_viga", "diagonal": "mf_n_inc", "pendural": "mf_n_pend",
-                  "transversal": "mf_n_transv"}[papel])
+    k = {"viga": "mf_n_viga", "diagonal": "mf_n_inc", "pendural": "mf_n_pend", "transversal": "mf_n_transv",
+         "transv_inf": "mf_n_transv", "coluna": "mf_n_col"}.get(papel)
+    return _n(t, k) if k else 1
 
 
 def secao(m, t: dict, papel: str, material: str | None = None) -> str:
@@ -173,7 +192,7 @@ def secao(m, t: dict, papel: str, material: str | None = None) -> str:
     from nucleo import andaime as A
     from nucleo import feixe_conjunto as FC
     n, D, tw = n_tubos(t, papel), float(t["diametro"]), float(t["parede"])
-    if n > 1 and papel != "pendural" and FC.ativo(m):
+    if n > 1 and papel not in ("pendural", "coluna") and FC.ativo(m):
         A.dados_tubo(D, tw)                                    # valida o tubo
         return FC.secao(m, D, tw, [(k * float(_p(t, "mf_passo")), 0.0) for k in range(n)], material)
     return A.secao_tubo(m, D, tw, n, material)
@@ -182,7 +201,8 @@ def secao(m, t: dict, papel: str, material: str | None = None) -> str:
 def deslocador(t: dict):
     """Função de deslocamentos dos tubos afastados com a assinatura de nucleo.andaime_exc.deslocamentos (tubos,
     Ø de referência, Ø do tubo) → {chave: vetor}: viga no lugar; pendural ao lado da viga; inclinada do outro lado;
-    transversal em cima do feixe da viga. O lado é o mesmo em todas as repetições e nas duas faces."""
+    transversal em cima do feixe da viga, coluna e postes do lado do pendural (a transversal de baixo e as diagonais
+    em planta já saem no lugar de segmentos). O lado é o mesmo em todas as repetições e nas duas faces."""
     meia = (_n(t, "mf_n_viga") - 1) * float(_p(t, "mf_passo")) / 2
 
     def desl(tubos: dict, d_ref: float, diametro) -> dict:
@@ -192,7 +212,8 @@ def deslocador(t: dict):
         out = {}
         for k, (_, _, p) in tubos.items():
             e = (d_ref + float(diametro(k))) / 2
-            out[k] = {"pendural": e * s, "diagonal": -e * s, "transversal": (meia + e) * _Z}.get(p, np.zeros(3))
+            out[k] = {"pendural": e * s, "diagonal": -e * s, "transversal": (meia + e) * _Z,
+                      "coluna": e * s, "poste": e * s}.get(p, np.zeros(3))
         return out
     return desl
 
@@ -260,7 +281,11 @@ def apoios(m, t: dict, guardado: dict) -> list[int]:
     from nucleo.ligar_tubos import _secao
     from nucleo.linha_tempo import apoio as apoio_tempo
     from nucleo.modelador import adicionar_barra, definir_apoio
-    raizes = [(np.asarray(a, float), p) for a, b, p, _ in T3.tubos(m, t) if p in ("viga", "diagonal")]
+    tubos = T3.tubos(m, t)
+    raizes = [(np.asarray(a, float), p) for a, b, p, _ in tubos if p in ("viga", "diagonal")]
+    if any(p == "coluna" for *_, p, _ in tubos):                 # mão francesa no próprio montante: o pé é a raiz
+        raizes = [(min((np.asarray(a, float), np.asarray(b, float)), key=lambda q: q[2]), "coluna")
+                  for a, b, p, _ in tubos if p == "coluna"]
     guardado["apoios"] = [(c, r) for c, r in guardado.get("apoios", [])
                           if not any(np.linalg.norm(c - a) <= 1.0 for a, _ in raizes)]
     modo, t["_aviso"] = _p(t, "mf_ligacao"), ""
@@ -285,14 +310,23 @@ def apoios(m, t: dict, guardado: dict) -> list[int]:
             sem.append(p)
         if modo == "nenhum":
             continue
-        eng = modo == "engaste" or (modo in ("misto", "torre") and p == "viga") or _rotulado(m, n)
+        eng = modo == "engaste" or (modo in ("misto", "torre") and p in ("viga", "coluna")) or \
+            (p != "coluna" and _rotulado(m, n))                # coluna: só ela segura o balanço (pé engastado)
         definir_apoio(m, n, (True,) * 6 if eng else (True, True, True, False, False, False))
         if t.get("t"):
             apoio_tempo(m, n, t["t"])
     if sem:
         t["_aviso"] = (f"{len(sem)} raiz(es) sem barra da torre a até {float(_p(t, 'mf_alcance')):g} mm — ficaram "
                        "apoiadas (viga engastada, inclinada rotulada)")
+    t["barras"] += MX.cabos(m, t, geometria(t, _linha(m, t)), tubos)
     for f in t["barras"]:
         if t.get("t") and f in m.barras:
             m.barras[f]["t"] = t["t"]
     return t["barras"]
+
+
+def _linha(m, t: dict):
+    """Linha do esboço do braço (ou None: origem digitada)."""
+    from nucleo.esboco import esboco_do_modelo
+    ls = {ln["id"]: ln for ln in esboco_do_modelo(m)["linhas"]}
+    return next((ls[i] for i in t.get("linhas", []) if i in ls), None)

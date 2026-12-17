@@ -14,7 +14,16 @@ TUBO_D, TUBO_T = 48.3, 3.2
 PAPEIS = ("montante", "longarina", "travessa", "diagonal", "planta")
 DIAGONAIS = {"zigue": "Zigue-zague (uma por vão, alternando)", "x": "X (duas por vão)", "nenhum": "Sem diagonais"}
 FACES = {"todas": "Todas as faces externas", "longas": "Só as faces compridas (fachada)",
-         "pontas": "Só as cabeceiras (faces curtas)"}
+         "pontas": "Só as cabeceiras (faces curtas)", "grade": "Todas as linhas (faces e linhas internas)",
+         "linhas_longas": "Faces compridas e linhas internas paralelas a elas",
+         "linhas_pontas": "Cabeceiras e linhas internas paralelas a elas (ex.: deck)"}
+# parâmetros a mais do Retângulo (17/dez): pontas sobrando além do montante, montantes acima do último nível e feixes
+# (nº de tubos juntos) das longarinas/travessas — do topo e dos demais níveis (0 no topo = igual aos demais)
+PADRAO_X = dict(ponta=0.0, mont_topo=0.0, n_long=1, n_trav=1, n_long_topo=0, n_trav_topo=0, trav_topo="cima")
+TXT_X = ("trav_topo",)
+NUM_X = tuple(k for k in PADRAO_X if k not in TXT_X)
+TRAV_TOPO = {"cima": "Por cima da longarina (como nos outros níveis)",
+             "baixo": "Por baixo da longarina (deck: a longarina do topo apoia nas travessas)"}
 PLANTA = {"nenhum": "Sem diagonal em planta", "extremos": "Na base e no topo", "todos": "Em todos os níveis"}
 MODOS_VAO = {"iguais": "Vãos iguais (simétrico, até o vão máximo)",
              "propria": "Distância própria (repete; a sobra fica no último vão)",
@@ -119,10 +128,15 @@ def posicoes(L: float, modo: str = "iguais", vao: float = 2500.0, vaos="") -> li
 
 def grade(cantos, altura: float, nivel: float = 2000.0, vao_c: float = 2500.0, vao_l: float = 1200.0,
           diagonais: str = "zigue", faces: str = "todas", planta: str = "nenhum", base: bool = True,
-          modo_c: str = "iguais", modo_l: str = "iguais", vaos_c="", vaos_l="") -> list:
+          modo_c: str = "iguais", modo_l: str = "iguais", vaos_c="", vaos_l="", ponta: float = 0.0,
+          mont_topo: float = 0.0) -> list:
     """Andaime sobre o retângulo `cantos` (4 cantos na ordem do contorno). Pilares no lado comprido e no curto
     conforme modo_c / modo_l (posicoes: iguais até vao_c / vao_l, distância própria ou cada vão); a altura em
-    níveis de no máximo `nivel`. base: longarinas e travessas também no pé (rodapé de travamento)."""
+    níveis de no máximo `nivel`. base: longarinas e travessas também no pé (rodapé de travamento). ponta: longarinas
+    e travessas sobram isso além do montante da ponta (como na obra); mont_topo: montantes sobem isso acima do último
+    nível (guarda-corpo, ligação com a estrutura de cima). faces: externas, ou também as linhas internas (grade)."""
+    if ponta < 0 or mont_topo < 0:
+        raise ValueError("pontas e prolongamento dos montantes não podem ser negativos")
     c0 = np.asarray(cantos, float)
     if len(c0) != 4:
         raise ValueError("o andaime precisa de um RETÂNGULO (contorno fechado de 4 lados)")
@@ -139,15 +153,23 @@ def grade(cantos, altura: float, nivel: float = 2000.0, vao_c: float = 2500.0, v
     def G(i, j, k):
         return O + U * xu[i] / Lu + V * xv[j] / Lv + N * k / nk
     segs = [(G(i, j, k), G(i, j, k + 1), "montante") for i in range(nl + 1) for j in range(nw + 1) for k in range(nk)]
+    if mont_topo > 0:
+        nn = N / np.linalg.norm(N) * mont_topo
+        segs += [(G(i, j, nk), G(i, j, nk) + nn, "montante") for i in range(nl + 1) for j in range(nw + 1)]
     ks = range(0 if base else 1, nk + 1)
-    segs += [(G(i, j, k), G(i + 1, j, k), "longarina") for k in ks for j in range(nw + 1) for i in range(nl)]
-    segs += [(G(i, j, k), G(i, j + 1, k), "travessa") for k in ks for i in range(nl + 1) for j in range(nw)]
+    pu, pv = U / Lu * ponta, V / Lv * ponta
+    segs += [(G(i, j, k) - (pu if i == 0 else 0), G(i + 1, j, k) + (pu if i == nl - 1 else 0), "longarina")
+             for k in ks for j in range(nw + 1) for i in range(nl)]
+    segs += [(G(i, j, k) - (pv if j == 0 else 0), G(i, j + 1, k) + (pv if j == nw - 1 else 0), "travessa")
+             for k in ks for i in range(nl + 1) for j in range(nw)]
     if diagonais != "nenhum":
         paineis = []                                            # (canto de baixo 1, canto de baixo 2) de cada vão
-        if faces in ("todas", "longas"):
-            paineis += [((i, j), (i + 1, j)) for j in (0, nw) for i in range(nl)]
-        if faces in ("todas", "pontas"):
-            paineis += [((i, j), (i, j + 1)) for i in (0, nl) for j in range(nw)]
+        if faces in ("todas", "longas", "grade", "linhas_longas"):
+            js = range(nw + 1) if faces in ("grade", "linhas_longas") else (0, nw)
+            paineis += [((i, j), (i + 1, j)) for j in js for i in range(nl)]
+        if faces in ("todas", "pontas", "grade", "linhas_pontas"):
+            is_ = range(nl + 1) if faces in ("grade", "linhas_pontas") else (0, nl)
+            paineis += [((i, j), (i, j + 1)) for i in is_ for j in range(nw)]
         for n_p, ((i1, j1), (i2, j2)) in enumerate(paineis):
             for k in range(nk):
                 if diagonais == "x":
@@ -163,6 +185,57 @@ def grade(cantos, altura: float, nivel: float = 2000.0, vao_c: float = 2500.0, v
                     segs.append((G(i, j, k), G(i + 1, j + 1, k), "planta") if (i + j) % 2 == 0 else
                                 (G(i, j + 1, k), G(i + 1, j, k), "planta"))
     return segs
+
+
+def da_feature(cantos, t: dict) -> list:
+    """Segmentos do Andaime (Retângulo) com os parâmetros da feature t (nucleo.trelica3d); guarda em t["_topo"] a
+    normal e a cota do último nível (feixes do topo: n_feixe)."""
+    c0 = np.asarray(cantos, float)
+    nrm = _normal(c0) if len(c0) == 4 else np.array([0.0, 0, 1])
+    t["_topo"] = (nrm.tolist(), float(c0[0] @ nrm) + float(t["altura"]))
+    return grade(cantos, t["altura"], t["nivel"], t["vao_c"], t["vao_l"], t["diagonais"], t["faces"], t["planta"],
+                 bool(t["base"]), t.get("modo_c", "iguais"), t.get("modo_l", "iguais"), t.get("vaos_c", ""),
+                 t.get("vaos_l", ""), float(t.get("ponta", 0.0)), float(t.get("mont_topo", 0.0)))
+
+
+def _no_topo(t: dict, k: str) -> bool:
+    """O tubo k (chave) está no último nível do Andaime (t["_topo"], guardado por da_feature)?"""
+    topo = t.get("_topo")
+    if not topo:
+        return False
+    a, b = pontas_da_chave(k)
+    return float((a + b) / 2 @ np.asarray(topo[0], float)) >= topo[1] - 1.0
+
+
+def deslocador(t: dict):
+    """Deslocamentos dos tubos afastados do Andaime (nucleo.andaime_exc.deslocamentos); com trav_topo = "baixo", as
+    travessas do último nível ficam por baixo da longarina (descem 2 × o afastamento)."""
+    from nucleo import andaime_exc as AE
+    if t.get("tipo") != "andaime" or t.get("trav_topo", "cima") != "baixo":
+        return AE.deslocamentos
+
+    def desl(tubos: dict, d_ref: float, diametro) -> dict:
+        out = AE.deslocamentos(tubos, d_ref, diametro)
+        n = AE._para_cima(list(tubos.values()))
+        for k, (_, _, p) in tubos.items():
+            if p == "travessa" and _no_topo(t, k):
+                out[k] = out[k] - (d_ref + float(diametro(k))) * n
+        return out
+    return desl
+
+
+def n_feixe(t: dict, papel: str, k: str) -> int:
+    """Nº de tubos juntos do tubo k (chave) pelo feixe do papel no Andaime (Retângulo): longarina/travessa do topo
+    (n_long_topo/n_trav_topo; 0 = igual aos demais níveis) ou dos demais níveis (n_long/n_trav); outros: 1."""
+    if t.get("tipo") != "andaime" or papel not in ("longarina", "travessa"):
+        return 1
+    s = "long" if papel == "longarina" else "trav"
+    n = int(round(float(t.get(f"n_{s}", 1) or 1)))
+    if _no_topo(t, k) and int(round(float(t.get(f"n_{s}_topo", 0) or 0))) > 0:
+        n = int(round(float(t[f"n_{s}_topo"])))
+    if n < 1:
+        raise ValueError("cada feixe tem pelo menos 1 tubo")
+    return n
 
 
 HORIZONTAIS = {"todas": "Em cada painel", "pontas": "Só nas pontas", "nenhuma": "Nenhuma"}

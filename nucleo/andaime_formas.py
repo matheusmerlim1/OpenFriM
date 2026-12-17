@@ -6,8 +6,10 @@ de aço que já está no modelo — nucleo/pega_viga.py). Junta o que a treliça
 mesmo caminho."""
 from __future__ import annotations
 
+from nucleo import andaime as A
 from nucleo import andaime_envolve as AV
 from nucleo import andaime_plataforma as AP
+from nucleo import ligar_features as LF
 from nucleo import mao_francesa as MF
 from nucleo import pega_viga as PV
 
@@ -17,9 +19,9 @@ COM_SEGMENTOS = TIPOS + (MF.TIPO,)      # tipos cujos segmentos saem daqui (a m�
 SEM_LINHA = (AV.TIPO, PV.TIPO, MF.TIPO)  # vivem sem linha do esboço (o pega viga usa a barra da viga)
 NOMES = {**AV.NOMES, **AP.NOMES, **PV.NOMES}
 CONTINUOS = {**AV.CONTINUOS, **AP.CONTINUOS, **PV.CONTINUOS}
-PADRAO = {**AV.PADRAO, **AP.PADRAO, **PV.PADRAO}
-NUM = AV.NUM + AP.NUM + PV.NUM
-TXT = AV.TXT + AP.TXT + PV.TXT
+PADRAO = {**AV.PADRAO, **AP.PADRAO, **PV.PADRAO, **A.PADRAO_X, **LF.PADRAO}   # + os parâmetros a mais do Retângulo (nucleo.andaime)
+NUM = AV.NUM + AP.NUM + PV.NUM + A.NUM_X
+TXT = AV.TXT + AP.TXT + PV.TXT + LF.TXT + A.TXT_X
 deslocamentos = AV.deslocamentos       # afastados da envolvente; a plataforma usa os do andaime (andaime_exc)
 
 
