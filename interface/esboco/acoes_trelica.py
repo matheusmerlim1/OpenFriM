@@ -15,20 +15,29 @@ from nucleo import esboco as S
 from nucleo import ligar_features as LF
 from nucleo import trelica3d as T3
 from nucleo import trelica_geo as TG
+from nucleo import trelica_orientar as TO
+from nucleo import trelica_perfis as TP
 
 _MM = (10.0, 1e6, " mm", 0)
 _SIM_NAO = {True: "Diagonais e montantes rotulados nas pontas", False: "Tudo soldado (ligações rígidas)"}
 FORMAS = {"grade": "Retângulo em planta (grade de vãos)", "envolve": "Em volta de um objeto (pilar, coluna…)"}
 
 
-def _tubos() -> list[str]:
-    """Tubos do catálogo próprio para a lista (dá para digitar qualquer perfil do catálogo)."""
-    from nucleo.modelador import catalogo_proprio
-    return [k for k in catalogo_proprio() if k.startswith("Pipe")] or ["Pipe100STD", "Pipe50STD"]
+_EXC = (-1000.0, 1000.0, " mm", 1)
+_DICA_PERFIL = ('Perfil do catálogo (digite um trecho para filtrar) ou paramétrico em mm/pol: U 3"x1.1/2"x1/8", '
+                'L 1.1/2"x1/8", 2L 1.1/2"x1/8"+8, SHS 50x3, TUBO 48.3x3.2, CHATA 50x6')
 
 
 def _perfis(papeis) -> list[tuple]:
-    return [(f"p_{p}", r, "perfil", T3.PADRAO[f"p_{p}"], None) for p, r in papeis]
+    """Por função: perfil (catálogo ou paramétrico), orientação (automática + giro), ponto no nó e excentricidade
+    (nucleo/trelica_orientar.py) — orientação e ponto só valem para perfil aberto (campos_trelica habilita)."""
+    out = []
+    for p, r in papeis:
+        out += [(f"p_{p}", f"{r} — perfil", "perfil", T3.PADRAO[f"p_{p}"], None),
+                (f"g_{p}", f"{r} — orientação", "opcao", 0.0, TO.GIROS),
+                (f"i_{p}", f"{r} — ponto no nó", "opcao", "eixo", TO.INSERCAO),
+                (f"e_{p}", f"{r} — excentricidade (+ para fora da face)", "num", 0.0, _EXC)]
+    return out
 
 
 CONF_TRELICA = {
@@ -43,15 +52,23 @@ CONF_TRELICA = {
                  ("painel", "Comprimento do painel", "num", T3.PADRAO["painel"], _MM),
                  ("padrao", "Diagonais", "opcao", "x", TG.PADROES),
                  ("rot", "Giro da seção", "num", 0.0, (-180.0, 180.0, " °", 1)),
+                 ("faces_d", "Faces com diagonal (3+ banzos)", "opcao", "todas", TG.FACES),
+                 ("planta", "Travamento em planta (4+ banzos)", "opcao", "nenhum", TG.PLANTA),
+                 ("planta_n", "Planta a cada N painéis", "num", 1.0, (1.0, 1000.0, "", 0)),
                  ("pontas", "Pontas", "opcao", "ambas", TG.PONTAS),
+                 ("recuo0", "Recuo no início (− = balanço)", "num", 0.0, (-1e5, 1e5, " mm", 0)),
+                 ("recuo1", "Recuo no fim (− = balanço)", "num", 0.0, (-1e5, 1e5, " mm", 0)),
                  ("rotuladas", "Ligações", "opcao", True, _SIM_NAO)]
-                + _perfis((("banzo", "Banzos"), ("montante", "Montantes"), ("diagonal", "Diagonais")))),
+                + _perfis((("banzo", "Banzos"), ("montante", "Montantes"), ("diagonal", "Diagonais"),
+                           ("planta", "Travamento em planta")))),
     "torre": ("Torre (planta)", "Clique numa linha do contorno fechado em planta (ex.: o retângulo) — ou escolha as "
               "linhas uma a uma (2 lados ou as 4, sem precisar se tocarem): cada canto vira um pilar e a torre sobe com a altura dada. Contorno que já é torre abre para editar.",
               [("altura", "Altura", "num", T3.PADRAO["altura"], _MM),
                ("painel", "Altura de cada nível", "num", T3.PADRAO["painel"], _MM),
                ("padrao", "Diagonais nas faces", "opcao", "x", TG.PADROES),
+               ("faces_d", "Faces com diagonal", "opcao", "todas", TG.FACES),
                ("planta", "Contraventamento em planta", "opcao", "nenhum", TG.PLANTA),
+               ("planta_n", "Planta a cada N painéis", "num", 1.0, (1.0, 1000.0, "", 0)),
                ("apoio", "Pés da torre", "opcao", "nenhum", T3.APOIOS_BASE),
                ("inverter", "Sentido", "opcao", False, {False: "Sobe (normal do plano)", True: "Desce"}),
                ("rotuladas", "Ligações", "opcao", True, _SIM_NAO)]
@@ -117,19 +134,25 @@ class AcoesTrelicaMixin:
     def _carregar_trelica(self, modo: str):
         """Campos do PropertyManager com a lista de tubos (perfil: lista editável)."""
         titulo, ajuda, campos = {**CONF_TRELICA, **CONF_TUBOS}[modo]
-        tubos = _tubos()
-        self.pfs.carregar(titulo, ajuda, [(c[0], c[1], c[2], c[3], tubos if c[2] == "perfil" else c[4])
+        lista = TP.sugestoes() if any(c[2] == "perfil" for c in campos) else []
+        self.pfs.carregar(titulo, ajuda, [(c[0], c[1], c[2], c[3], lista if c[2] == "perfil" else c[4])
                                           for c in campos])
+        for c in campos:
+            if c[2] == "perfil":
+                self.pfs.campos[c[0]].setToolTip(_DICA_PERFIL)
         self.campos_trelica()
 
     def campos_trelica(self):
-        """Andaime: "Cada vão" só vale no modo lista; o vão máximo/distância, nos outros dois."""
+        """Andaime: "Cada vão" só vale no modo lista; o vão máximo/distância, nos outros dois. Treliça/Torre:
+        orientação e ponto no nó só para perfil aberto; planta e faces conforme nº de banzos (campos_perfis)."""
         cs = self.pfs.campos
         for s in ("c", "l"):
             if f"modo_{s}" in cs:
                 lista = self.pfs.valores()[f"modo_{s}"] == "lista"
                 cs[f"vao_{s}"].setEnabled(not lista)
                 cs[f"vaos_{s}"].setEnabled(lista)
+        from interface.esboco.campos_trelica import habilitar
+        habilitar(self.m, cs, self.pfs.valores())
 
     def clique_trelica(self, x, y) -> bool:
         j, modo = self.j, self.ferr_solda
@@ -291,6 +314,8 @@ class AcoesTrelicaMixin:
             P = np.array([(a, b) for a, b, _ in segs], float).reshape(-1, 3)
             pl.add_mesh(pv.line_segments_from_points(P), color="#00897b", line_width=2, pickable=False,
                         name="trelica_previa")
+        from interface.esboco.campos_trelica import desenhar_perfis
+        desenhar_perfis(self, pl, segs)
 
     def aplicar_trelica(self) -> bool:
         """✓: cria (ou refaz) a treliça/torre/andaime, ou transforma em cabo as linhas/barras escolhidas."""

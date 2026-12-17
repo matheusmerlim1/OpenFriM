@@ -2,10 +2,25 @@
 Chanfro, Aparar/Estender): título com ✓/✗, ajuda, o que foi selecionado na vista e os campos da ferramenta."""
 from __future__ import annotations
 
-from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QComboBox, QFormLayout, QGroupBox, QLabel, QLineEdit, QVBoxLayout, QWidget
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import QComboBox, QCompleter, QFormLayout, QGroupBox, QLabel, QLineEdit, QVBoxLayout, QWidget
 
 from interface.esboco.paineis import _cabecalho, botao_recarregar, _spin, estreitar
+
+
+class _Rotulo(QLabel):
+    """Rótulo que quebra linha e cresce na altura: no QFormLayout o rótulo de 2 linhas ao lado de um campo numérico
+    ficava com a altura de 1 linha e a 2ª saía cortada ("Largura no fim (0 = igual)", 17/dez)."""
+
+    def __init__(self, txt: str):
+        super().__init__(txt)
+        self.setWordWrap(True)
+
+    def resizeEvent(self, ev):
+        super().resizeEvent(ev)
+        h = self.heightForWidth(self.width())
+        if h > 0 and h != self.minimumHeight():
+            self.setMinimumHeight(h)
 
 
 class PainelFerramenta(QWidget):
@@ -62,6 +77,11 @@ class PainelFerramenta(QWidget):
                 w = QComboBox()
                 w.setEditable(True)
                 w.addItems(list(extra))
+                w.setInsertPolicy(QComboBox.NoInsert)
+                cp = w.completer()                             # digitar um trecho filtra a lista (17/dez)
+                cp.setFilterMode(Qt.MatchContains)
+                cp.setCaseSensitivity(Qt.CaseInsensitive)
+                cp.setCompletionMode(QCompleter.PopupCompletion)
                 w.setCurrentText(str(valor))
                 w.currentTextChanged.connect(lambda _: self.mudou.emit())
             else:
@@ -72,8 +92,7 @@ class PainelFerramenta(QWidget):
                 w.currentIndexChanged.connect(lambda _: self.mudou.emit())
             if isinstance(w, QComboBox):                       # lista não alarga o painel (texto cortado, 15/dez)
                 estreitar(w)
-            lb = QLabel(rotulo)
-            lb.setWordWrap(True)
+            lb = _Rotulo(rotulo)
             self.form.addRow(lb, w)
             self.campos[chave] = w
         self.grupo.setVisible(bool(campos))

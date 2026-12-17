@@ -5,7 +5,7 @@ frame, entre juntas), Cb pela eq. F1-1 com os momentos M3 a 1/4, 1/2 e 3/4 da ba
 seção circular: SRSS de M2 e M3 antes da interação. Esforços de entrada na convenção do SAP2000 (P > 0 tração),
 unidades N e mm.
 
-Seções: "I/Wide Flange", "Channel", "Pipe". Classes: compacta/não compacta/esbelta (Tab. B4.1a/b); E7 para alma esbelta
+Seções: "I/Wide Flange", "Channel", "Pipe" e "Angle" (cantoneira simples: nucleo/normas/aisc_cantoneira.py). Classes: compacta/não compacta/esbelta (Tab. B4.1a/b); E7 para alma esbelta
 em compressão; F2/F3 (I e U, eixo forte), F6 (eixo fraco), F8 (tubo circular).
 """
 from __future__ import annotations
@@ -37,6 +37,7 @@ class Secao:
     xo: float = 0.0            # U: distância centroide–centro de cisalhamento (ao longo do eixo de simetria? não: perpendicular)
     Aw2: float = 0.0           # área de cisalhamento (eixo 2)
     Aw3: float = 0.0
+    I23: float = 0.0           # produto de inércia nos eixos 2-3 (cantoneira: eixos principais girados)
     conjunto: bool = False     # feixe de tubos em ação conjunta (nucleo.feixe_conjunto): I33 ≠ I22, flexão por eixo
 
     @property
@@ -55,7 +56,7 @@ class Secao:
         sec = cls(nome=s["SectionName"], forma=forma, d=s["t3"], bf=s.get("t2", 0.0), tf=s.get("tf", 0.0),
                   tw=s.get("tw", 0.0), A=s["Area"], Ix=s["I33"], Iy=s["I22"], J=s["TorsConst"], Cw=s.get("Cw", 0.0) or 0.0,
                   Sx=sx, Sy=sy, Zx=s["Z33"], Zy=s["Z22"],
-                  Aw2=s.get("AS2", 0.0), Aw3=s.get("AS3", 0.0),
+                  Aw2=s.get("AS2", 0.0), Aw3=s.get("AS3", 0.0), I23=float(s.get("I23", 0.0) or 0.0),
                   conjunto=str(s.get("Conjunto", "")).lower() in ("sim", "yes", "true", "1"))
         if not sec.Cw and forma == "I/Wide Flange":
             sec.Cw = sec.Iy * (sec.d - sec.tf) ** 2 / 4          # .$2k sem Cw: perfil I duplamente simétrico
@@ -215,6 +216,9 @@ def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estaco
         fator = lambda k: 1 / gama_m  # noqa: E731
     else:
         fator = (lambda k: 1 / OMEGA[k]) if metodo == "ASD" else (lambda k: PHI[k])
+    if sec.forma == "Angle":                         # cantoneira simples: eixos principais (aisc_cantoneira)
+        from nucleo.normas.aisc_cantoneira import verificar
+        return verificar(sec, E, nu, Fy, L, estacoes, fator, Resultado, cb)
     Pnc, dc = compressao(sec, E, G, Fy, L)
     Pnt = Fy * sec.A
     Mny, dy = flexao_fraca(sec, E, Fy)
