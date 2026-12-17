@@ -88,8 +88,11 @@ def test_clique_longe_nao_e_usado_e_sem_modo_nada_muda(j, tmp_path):
 def test_tema_escuro_desenha(j, tmp_path):
     _aberto(j, tmp_path)
     j.definir_tema("escuro")
-    j.verificar_abracadeiras()
-    assert "abrac_edit" in j.vista.actors and j._cab_atual.startswith("Verificar abraçadeiras")
+    try:
+        j.verificar_abracadeiras()
+        assert "abrac_edit" in j.vista.actors and j._cab_atual.startswith("Verificar abraçadeiras")
+    finally:
+        j.definir_tema("claro")                       # o tema fica salvo: não contaminar os testes seguintes
 
 
 def test_seta_do_analisar_abracadeiras_abre_o_mesmo_modo(j, tmp_path):
