@@ -226,7 +226,11 @@ def deslocador(t: dict):
 
 def n_feixe(t: dict, papel: str, k: str) -> int:
     """Nº de tubos juntos do tubo k (chave) pelo feixe do papel no Andaime (Retângulo): longarina/travessa do topo
-    (n_long_topo/n_trav_topo; 0 = igual aos demais níveis) ou dos demais níveis (n_long/n_trav); outros: 1."""
+    (n_long_topo/n_trav_topo; 0 = igual aos demais níveis) ou dos demais níveis (n_long/n_trav); Pega viga: os
+    feixes dele (nucleo.pega_viga_grelha.n_feixe); outros: 1."""
+    if t.get("tipo") == "pegaviga":
+        from nucleo.pega_viga import n_feixe as feixe_pv
+        return feixe_pv(t, papel, k)
     if t.get("tipo") != "andaime" or papel not in ("longarina", "travessa"):
         return 1
     s = "long" if papel == "longarina" else "trav"

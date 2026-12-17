@@ -61,10 +61,10 @@ def avisos(t: dict, segs: list | None = None) -> list[str]:
                    f"precisa de {gr:g} mm")
     if _n(t, "pv_n") > 1 and _f(t, "pv_esp") < 2 * D:
         out.append(f"transversais a {_f(t, 'pv_esp'):g} mm: não cabem as abraçadeiras (mín. {2 * D:.0f} mm)")
-    y0, y1 = g["pontas"]
-    for p, q, papel, _ in g["segs"]:
+    for p, q, papel, fila in g["segs"]:
         if papel != "longarina":
             continue
+        y0, y1 = g["pontas_dentro" if fila == "longarina dentro" else "pontas"]
         y = p[1]
         if not y0 + D / 2 <= y <= y1 - D / 2:
             out.append(f"longarina a {y:.0f} mm do eixo fica fora das transversais (sem abraçadeira)")

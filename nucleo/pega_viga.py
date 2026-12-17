@@ -19,6 +19,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from nucleo import pega_viga_grelha as PG
+
 TIPO = "pegaviga"
 NOMES = {TIPO: "Pega viga"}
 CONTINUOS = {TIPO: set()}                  # tudo de tubo e abraçadeira: as rótulas vão para as abraçadeiras
@@ -32,11 +34,13 @@ PADRAO = dict(pv_ax=0.0, pv_ay=0.0, pv_az=0.0, pv_bx=6000.0, pv_by=0.0, pv_bz=0.
               pv_d=310.0, pv_bf=165.0, pv_tf=9.65, pv_tw=5.84, pv_ang=0.0, pv_card=10.0, pv_ini=0.0, pv_fim=0.0,
               pv_lado="baixo", pv_modo="alma", pv_n=3, pv_esp=1000.0, pv_proj=300.0, pv_folga=0.0,
               pv_folga_alma=10.0, pv_long_n=1, pv_long_lado="ambos", pv_long_y=0.0, pv_long_esp=150.0,
-              pv_long_sobra=150.0, pv_grampo=80.0, pv_ligacao="rigido")
-TXT = ("pv_secao", "pv_forma", "pv_lado", "pv_modo", "pv_long_lado", "pv_ligacao")
+              pv_long_sobra=150.0, pv_grampo=80.0, pv_ligacao="rigido", **PG.PADRAO)
+TXT = ("pv_secao", "pv_forma", "pv_lado", "pv_modo", "pv_long_lado", "pv_ligacao") + PG.TXT
 NUM = tuple(k for k in PADRAO if k not in TXT)
 TOL = 1.0                                  # mm
 TOL_COLISAO = 0.5                          # mm: encostado não é colisão
+LIGA = PG.LIGA                             # pares com abraçadeira (nucleo.andaime_formas.ligar)
+n_feixe = PG.n_feixe                       # feixe de cada tubo (nucleo.andaime.n_feixe)
 
 
 def _p(t: dict, k: str):
@@ -148,11 +152,14 @@ def partes(sc: dict) -> list[tuple]:
 
 # ---- geometria ----------------------------------------------------------------------------------------------------
 def estacoes(t: dict, L: float) -> list[float]:
-    """x das transversais: pv_n a pv_esp, centradas no trecho [pv_ini, pv_fim] (pv_fim 0 = até o fim da viga)."""
+    """x das transversais: pv_n a pv_esp, centradas no trecho [pv_ini, pv_fim] (pv_fim 0 = até o fim da viga);
+    pv_n = 0: quantas couberem no trecho a pv_esp."""
     ini, fim = _f(t, "pv_ini"), _f(t, "pv_fim") or L
     n, esp = _n(t, "pv_n"), _f(t, "pv_esp")
     if not 0 <= ini < fim <= L + TOL:
         raise ValueError(f"trecho {ini:g} a {fim:g} mm fora da viga (0 a {L:.0f} mm)")
+    if n == 0 and esp > 0:
+        n = int((fim - ini + TOL) // esp) + 1
     if n < 1 or (n > 1 and esp <= 0):
         raise ValueError("precisa de pelo menos 1 transversal e espaçamento maior que zero")
     if (n - 1) * esp > fim - ini + TOL:
@@ -174,18 +181,17 @@ def geometria(t: dict) -> dict:
     if folga < 0 or proj < 0:
         raise ValueError("folga e ponta além da mesa não podem ser negativas")
     sg = -1.0 if _p(t, "pv_lado") == "baixo" else 1.0
-    z_ext = sc["zmin"] if sg < 0 else sc["zmax"]
-    z_o = z_ext + sg * (D / 2 + folga)                         # fileira de fora, encostada na mesa
-    z_i = z_ext - sg * (sc["tf"] + D / 2 + folga)              # fileira de dentro, entre as mesas
-    z_l = z_o + sg * D                                         # longarinas por fora das transversais
+    z_o, z_i, z_l = PG.cotas(t, sc, D, folga, sg)              # fora (na mesa), dentro (entre as mesas), longarinas
+    pd = PG.proj_dentro(t, proj)
     y0, y1 = sc["ymin"] - proj, sc["ymax"] + proj
+    y0d, y1d = sc["ymin"] - pd, sc["ymax"] + pd
     xs = estacoes(t, L)
     segs, grampos = [], []
     pedacos = []
     if alma:
         e, d_ = sc["yw"] - sc["tw"] / 2 - fa, sc["yw"] + sc["tw"] / 2 + fa
-        pedacos = [(y0, e, -1.0)] if e - sc["ymin"] >= D else []
-        pedacos += [(d_, y1, 1.0)] if sc["ymax"] - d_ >= D else []
+        pedacos = [(y0d, e, -1.0)] if e - sc["ymin"] >= D else []
+        pedacos += [(d_, y1d, 1.0)] if sc["ymax"] - d_ >= D else []
     g = _f(t, "pv_grampo")
     for x in xs:
         segs.append(((x, y0, z_o), (x, y1, z_o), "travessa", "fora"))
@@ -198,14 +204,17 @@ def geometria(t: dict) -> dict:
     yc = sc["yw"] if sc["yw"] is not None else sc["cy"]
     lados = {"ambos": (-1.0, 1.0), "mais": (1.0,), "menos": (-1.0,)}[str(_p(t, "pv_long_lado"))]
     sobra = _f(t, "pv_long_sobra")
+    dentro = _p(t, "pv_long_pos") == "dentro"
     for lado in lados:
-        borda = (sc["ymax"] - yc if lado > 0 else yc - sc["ymin"]) + proj - D
+        borda = (sc["ymax"] - yc if lado > 0 else yc - sc["ymin"]) + (pd if dentro else proj) - D
         y_1 = _f(t, "pv_long_y") or borda
         for k in range(_n(t, "pv_long_n")):
             y = yc + lado * (y_1 - k * _f(t, "pv_long_esp"))
-            segs.append(((xs[0] - sobra, y, z_l), (xs[-1] + sobra, y, z_l), "longarina", "longarina"))
+            segs.append(((xs[0] - sobra, y, z_l), (xs[-1] + sobra, y, z_l), "longarina",
+                         "longarina dentro" if dentro else "longarina"))
+    segs += PG.montantes(t, sc, xs, z_o, D, folga, sg)
     return {"segs": segs, "grampos": grampos, "sc": sc, "xs": xs, "zs": (z_o, z_i, z_l), "pontas": (y0, y1),
-            "D": D, "quadro": (a, x1, e3, e2, L)}
+            "pontas_dentro": (y0d, y1d), "D": D, "quadro": (a, x1, e3, e2, L)}
 
 
 def mundo(q: tuple, x1, e3, e2, a) -> np.ndarray:
@@ -236,11 +245,12 @@ def deslocamentos(tubos: dict, d_ref: float, diametro) -> dict:
 
 
 def resumo(t: dict) -> dict:
-    """{"travessa": n, "longarina": n, "grampos": pares de grampo de viga} — para o texto do painel e os testes."""
+    """{"travessa": n, "longarina": n, "grampos": pares de grampo de viga} (+ "montante": n, se houver) — para o
+    texto do painel e os testes."""
     g = geometria(t)
     out = {"travessa": 0, "longarina": 0}
     for _, _, papel, _ in g["segs"]:
-        out[papel] += 1
+        out[papel] = out.get(papel, 0) + 1
     out["grampos"] = len({(x[0][0], x[2]) for x in g["grampos"]})
     return out
 

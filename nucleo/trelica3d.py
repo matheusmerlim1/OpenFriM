@@ -198,7 +198,7 @@ def gerar(m, t: dict) -> list[int]:
     if desl:                                                  # abraçadeiras entre os tubos afastados
         from nucleo import andaime_exc as AE
         reais = [(a, b, p) for a, b, p, _ in tubos(m, t)]
-        abr, pedacos = MF.ligar(m, t, reais, novas) if t["tipo"] == MF.TIPO else AE.ligar(m, reais, novas)
+        abr, pedacos = AV.ligar(m, t, reais, novas)          # pares por tipo (andaime_formas.ligar)
         novas += pedacos + abr
         if t.get("rotuladas"):
             AE.rotular(m, reais, novas, abr, continuos)
