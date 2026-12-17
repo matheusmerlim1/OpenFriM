@@ -6,7 +6,12 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QMessageBox, QVBox
 from nucleo import modelador as M
 from nucleo.conversor_sap import DIRECOES, CargaBarra, Padrao
 from interface.editor_abas.constantes import DIRS
+from interface.editor_abas.tabela_modelo import TabelaModelo
 from interface.editor_abas.util import ComboAdiado, Tabela, botao, combo, fmt, num
+
+_KN = lambda v: fmt(v / 1e3)          # noqa: E731 — N → kN (formatado só quando a célula aparece)
+_KNM = lambda v: fmt(v / 1e6)         # noqa: E731 — N·mm → kN·m
+_MM = lambda v: fmt(v, 1)             # noqa: E731
 
 
 class CargasEditorMixin:
@@ -30,7 +35,8 @@ class CargasEditorMixin:
         h.addWidget(botao("Remover selecionado", self._remover_padrao))
         v.addLayout(h)
         v.addWidget(QLabel("Cargas nodais (eixos globais; gravidade = −Z)"))
-        self.t_cn = Tabela(["Padrão", "Nó", "Fx (kN)", "Fy (kN)", "Fz (kN)", "Mx (kN·m)", "My (kN·m)", "Mz (kN·m)"])
+        self.t_cn = TabelaModelo(["Padrão", "Nó", "Fx (kN)", "Fy (kN)", "Fz (kN)", "Mx (kN·m)", "My (kN·m)", "Mz (kN·m)"],
+                                 formatos={2: _KN, 3: _KN, 4: _KN, 5: _KNM, 6: _KNM, 7: _KNM})
         self.t_cn.cellChanged.connect(lambda *_: self._cargas_editadas())
         v.addWidget(self.t_cn)
         h = QHBoxLayout()
@@ -39,7 +45,8 @@ class CargasEditorMixin:
         h.addWidget(botao("Remover", lambda: self._remover_linhas(self.t_cn)))
         v.addLayout(h)
         v.addWidget(QLabel("Cargas distribuídas nas barras (Gravity = para baixo; a/b a partir do nó I; b vazio = L)"))
-        self.t_cd = Tabela(["Padrão", "Barra", "Direção", "q início (kN/m)", "q fim (kN/m)", "a (mm)", "b (mm)"])
+        self.t_cd = TabelaModelo(["Padrão", "Barra", "Direção", "q início (kN/m)", "q fim (kN/m)", "a (mm)", "b (mm)"],
+                                 formatos={3: fmt, 4: fmt, 5: _MM, 6: _MM})
         self.t_cd.cellChanged.connect(lambda *_: self._cargas_editadas())
         v.addWidget(self.t_cd)
         h = QHBoxLayout()
@@ -61,13 +68,13 @@ class CargasEditorMixin:
                               for p in self.m.padroes.values()])
         cn, cd = [], []
         for p in self.m.padroes.values():
-            for j, F in p.nos:
-                cn.append([self._combo_pad(p.nome), j] + [fmt(x / 1e3) for x in F[:3]] + [fmt(x / 1e6) for x in F[3:]])
+            for j, F in p.nos:                     # números crus: a tabela formata só o que aparece (TabelaModelo)
+                cn.append([self._combo_pad(p.nome), j, *F[:6]])
             for c in p.barras:
                 for a, b, qa, qb in c.trechos:
                     cd.append([self._combo_pad(p.nome), c.barra,
                                ComboAdiado(DIRS, M.direcao_nome(c.direcao), lambda _: self._cargas_editadas()),
-                               fmt(qa), fmt(qb), fmt(a, 1), fmt(b, 1)])
+                               qa, qb, a, b])
         self.t_cn.preencher(cn)
         self.t_cd.preencher(cd)
 
