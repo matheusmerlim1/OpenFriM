@@ -1,5 +1,6 @@
 """Botões da aba 2 Perfil — soldagem (Chapa, Canto, ferramentas de solda, Lista de soldas) — e a aba própria
-3 Treliça e pau de carga (pedido de 16/dez): Treliça de N tubos, Torre, Andaime, Contraventamento entre duas linhas |
+3 Treliça e pau de carga (pedido de 16/dez): Treliça de N tubos, Torre, Andaime, Contraventamento entre duas linhas,
+Mão francesa (17/dez) |
 edição tubo a tubo | Cabo só à tração | Verificar abraçadeiras (17/dez)."""
 from __future__ import annotations
 
@@ -23,6 +24,9 @@ PAU_DE_CARGA = (
      "tubos envolvendo um pilar/coluna (eixo inclinado vale) — montantes, raio, altura e passo ajustáveis"),
     ("contrav", "contrav", "Contraventamento", "Clique em duas linhas (ex.: dois pilares): horizontais e diagonais "
      "entre elas (X, zigue-zague ou simples), com o tubo escolhido"),
+    ("mao", "mao", "Mão francesa", "Braço em balanço de tubos saindo da torre: viga e inclinada em feixe (nº de "
+     "tubos e passo), pendurais, transversais no ponto de carga, repetição (quantidade e distância), uma ou duas "
+     "faces e ligação na torre — reforço = mais tubos, pendurais ou transversais"),
     ("tubo", "tubo", "Ajustar tubo", "Os tubos clicados passam a N tubos juntos (feixe) de Ø × parede — "
      "3 viram 2 ou 5 sem redesenhar; fica guardado ao refazer o andaime/treliça"),
     ("remover_tubo", "remover_tubo", "Remover tubo", "Tira tubos do andaime/treliça (continuam fora ao refazer)"),
@@ -57,14 +61,14 @@ def _grandes(j, p, c, grupo):
 
 
 def aba_pau_de_carga(j, cm, c):
-    """Aba 3: gerar a estrutura (Treliça, Torre, Andaime, Contraventamento) | mexer nos tubos | Cabo."""
+    """Aba 3: gerar a estrutura (Treliça, Torre, Andaime, Contraventamento, Mão francesa) | mexer nos tubos | Cabo."""
     p = cm.aba("3 Treliça e pau de carga", "Pau de carga e andaime: treliça de N tubos, torre, andaime, "
                "contraventamento, ajuste tubo a tubo e cabos")
-    _grandes(j, p, c, PAU_DE_CARGA[:3] + PLATAFORMA + PAU_DE_CARGA[3:4])
+    _grandes(j, p, c, PAU_DE_CARGA[:3] + PLATAFORMA + PAU_DE_CARGA[3:5])
     p.separador()
-    _grandes(j, p, c, PAU_DE_CARGA[4:7])
+    _grandes(j, p, c, PAU_DE_CARGA[5:8])
     p.separador()
-    _grandes(j, p, c, PAU_DE_CARGA[7:])
+    _grandes(j, p, c, PAU_DE_CARGA[8:])
     p.separador()
     j.ac_verificar_abrac = c("abracadeira", "Verificar abraçadeiras", lambda: j.verificar_abracadeiras(),
                              "Mostra todas as abraçadeiras do andaime (bolinhas, com a contagem): clique na bolinha "

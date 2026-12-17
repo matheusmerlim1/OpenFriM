@@ -11,7 +11,7 @@ from __future__ import annotations
 import numpy as np
 
 from nucleo import andaime as A
-from nucleo import andaime_formas as AV
+from nucleo import andaime_formas as AV, mao_francesa as MF
 from nucleo import trelica_geo as TG
 
 TABELA = "OPENSEES INTERFACE - TRELICAS"
@@ -21,10 +21,10 @@ PADRAO = dict(tipo="linha", pontas="ambas", tubos=3, b0=600.0, h0=600.0, b1=0.0,
               p_banzo="Pipe100STD", p_montante="Pipe50STD", p_diagonal="Pipe50STD", p_planta="Pipe50STD", material="",
               nivel=2000.0, vao_c=2500.0, vao_l=1200.0, diagonais="zigue", faces="todas", base=True,
               modo_c="iguais", modo_l="iguais", vaos_c="", vaos_l="", horiz="todas", linhas_tubo=False,
-              diametro=A.TUBO_D, parede=A.TUBO_T, afastados=False, **AV.PADRAO)
+              diametro=A.TUBO_D, parede=A.TUBO_T, afastados=False, **AV.PADRAO, **MF.PADRAO)
 PADRAO_ANDAIME = dict(apoio="rotula", planta="nenhum", afastados=True)   # tubos afastados + abraçadeiras (16/dez)
-NOMES = {"linha": "Treliça", "torre": "Torre", "andaime": "Andaime", "contrav": "Contraventamento", **AV.NOMES}
-CONTINUOS = {"linha": {"banzo"}, "torre": {"banzo"}, "andaime": {"montante"}, "contrav": {"montante"}, **AV.CONTINUOS}   # os demais: rotulados se pedido
+NOMES = {"linha": "Treliça", "torre": "Torre", "andaime": "Andaime", "contrav": "Contraventamento", **AV.NOMES, **MF.NOMES}
+CONTINUOS = {"linha": {"banzo"}, "torre": {"banzo"}, "andaime": {"montante"}, "contrav": {"montante"}, **AV.CONTINUOS, **MF.CONTINUOS}  # demais: rótula
 
 
 def lista(e: dict) -> list[dict]:
@@ -58,9 +58,9 @@ def segmentos(m, t: dict, editados: bool = True) -> list:
     ls = _e(m)["linhas"]
     por_id = {ln["id"]: k for k, ln in enumerate(ls)}
     ks = [por_id[i] for i in t["linhas"] if i in por_id]
-    if not ks and (t["tipo"] != AV.TIPO or t["linhas"]):
+    if not ks and (t["tipo"] not in (AV.TIPO, MF.TIPO) or t["linhas"]):
         raise ValueError(f"{t['nome']}: as linhas do esboço foram apagadas")
-    if t["tipo"] in AV.TIPOS:                                 # formas do andaime: envolvendo objeto, plataforma
+    if t["tipo"] in AV.COM_SEGMENTOS:                         # formas do andaime e mão francesa (andaime_formas)
         segs = AV.segmentos(t, ls, ks)
     elif t["tipo"] in ("torre", "andaime"):
         cantos = TG.contorno_fechado(ls, ks[0]) if len(ks) == 1 else TG.retangulo_de_linhas([ls[k] for k in ks])
@@ -117,12 +117,12 @@ def _secao(m, t: dict, papel: str, k: str) -> str:
         return A.secao_tubo(m, aj[1], aj[2], int(aj[0]), mat)
     if t["tipo"] in ("andaime", "contrav", *AV.TIPOS):
         return A.secao_tubo(m, t["diametro"], t["parede"], 1, mat)
-    return secao_para(m, t[f"p_{papel}"], mat)
+    return MF.secao(m, t, papel, mat) if t["tipo"] == MF.TIPO else secao_para(m, t[f"p_{papel}"], mat)
 
 
 def afastado(t: dict) -> bool:
     """Andaime com os tubos afastados e ligados por abraçadeiras (nucleo/andaime_exc.py); arquivos antigos: no eixo."""
-    return t.get("tipo") in ("andaime", *AV.TIPOS) and bool(t.get("afastados", False))
+    return t.get("tipo") in ("andaime", *AV.TIPOS, MF.TIPO) and bool(t.get("afastados", False))
 
 
 def _diametro(t: dict, k: str) -> float:
@@ -138,7 +138,7 @@ def deslocamentos(t: dict, segs: list) -> dict:
     from nucleo import andaime_exc as AE
     ext = {k for k, _ in t.get("extras", [])}
     inteiros = {A.chave(a, b): (a, b, p) for a, b, p in segs if A.chave(a, b) not in ext}
-    f = AV.deslocamentos if t["tipo"] == AV.TIPO else AE.deslocamentos
+    f = AV.deslocamentos if t["tipo"] == AV.TIPO else MF.deslocador(t) if t["tipo"] == MF.TIPO else AE.deslocamentos
     return f(inteiros, float(t["diametro"]), lambda k: _diametro(t, k))
 
 
@@ -189,7 +189,7 @@ def gerar(m, t: dict) -> list[int]:
         pontas.setdefault((p, _secao(m, t, p, k)), set()).update(tuple(np.round(q)) for q in reais[k])
     remover_barras(m, t)
     novas = []
-    ordem = list(TG.PAPEIS) + [p for p in A.PAPEIS if p not in TG.PAPEIS]
+    ordem = list(TG.PAPEIS) + [p for p in A.PAPEIS + MF.PAPEIS if p not in TG.PAPEIS]
     for (papel, sec), ss in sorted(grupos.items(), key=lambda kv: (ordem.index(kv[0][0]), kv[0][1])):
         fs = importar_linhas(m, ss, sec, tol=1.0)
         if papel not in continuos and t.get("rotuladas"):
@@ -201,7 +201,7 @@ def gerar(m, t: dict) -> list[int]:
     if desl:                                                  # abraçadeiras entre os tubos afastados
         from nucleo import andaime_exc as AE
         reais = [(a, b, p) for a, b, p, _ in tubos(m, t)]
-        abr, pedacos = AE.ligar(m, reais, novas)
+        abr, pedacos = MF.ligar(m, t, reais, novas) if t["tipo"] == MF.TIPO else AE.ligar(m, reais, novas)
         novas += pedacos + abr
         if t.get("rotuladas"):
             AE.rotular(m, reais, novas, abr, continuos)
@@ -220,7 +220,7 @@ def gerar(m, t: dict) -> list[int]:
                 if t.get("t"):
                     from nucleo.linha_tempo import apoio
                     apoio(m, j, t["t"])
-    t["_perdidas"] = TC.restaurar(m, guardado, t["barras"])   # cargas de tubo que saiu: avisadas na interface
+    t["_perdidas"] = TC.restaurar(m, guardado, MF.apoios(m, t, guardado) if t["tipo"] == MF.TIPO else t["barras"])  # perdidas: avisadas
     return t["barras"]
 
 
@@ -350,9 +350,9 @@ def incluir_tubo(m, a, b, papel: str = "diagonal", n: int = 1, D: float = A.TUBO
 
 
 # ---- .$2k ----------------------------------------------------------------------------------------------------------
-_NUM = ("tubos", "b0", "h0", "b1", "h1", "painel", "rot", "altura", "nivel", "vao_c", "vao_l", "diametro", "parede") + AV.NUM
+_NUM = ("tubos", "b0", "h0", "b1", "h1", "painel", "rot", "altura", "nivel", "vao_c", "vao_l", "diametro", "parede") + AV.NUM + MF.NUM
 _TXT = ("pontas", "padrao", "planta", "apoio", "p_banzo", "p_montante", "p_diagonal", "p_planta", "material",
-        "diagonais", "faces", "modo_c", "modo_l", "vaos_c", "vaos_l", "horiz") + AV.TXT
+        "diagonais", "faces", "modo_c", "modo_l", "vaos_c", "vaos_l", "horiz") + AV.TXT + MF.TXT
 _SIM = ("inverter", "rotuladas", "base", "linhas_tubo", "afastados")
 
 

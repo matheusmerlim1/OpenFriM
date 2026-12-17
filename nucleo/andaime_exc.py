@@ -113,22 +113,27 @@ def barras_por_tubo(m, tubos: list, barras, bloco: int = 32, tol: float = 1.0) -
     return out
 
 
-def ligar(m, tubos: list, barras, sobra: float = 1.0, tol: float = 1.0) -> tuple[list[int], list[int]]:
+def ligar(m, tubos: list, barras, sobra: float = 1.0, tol: float = 1.0, liga=None, prioridade=None,
+          d_max: float | None = None) -> tuple[list[int], list[int]]:
     """Abraçadeiras entre os tubos afastados (a, b, papel): barra curta do tubo 1 ao tubo 2 nos pontos mais próximos,
-    só nos pares de LIGA. Devolve (barras de abraçadeira novas, pedaços novos dos tubos partidos)."""
+    só nos pares de `liga` (padrão LIGA, do andaime; a mão francesa passa os seus pares, a ordem dos papéis e a
+    distância máxima entre eixos). Devolve (barras de abraçadeira novas, pedaços novos dos tubos partidos)."""
     from nucleo.ligar_tubos import _no_no_tubo, _secao, pares
     from nucleo.modelador import adicionar_barra
     if not tubos:
         return [], []
     vivas = barras_por_tubo(m, tubos, barras)
     antes = {f for g in vivas for f in g}
-    d_max = 1.25 * max(float(m.secoes[m.barras[g[0]]["secao"]].get("t3", 48.3)) for g in vivas if g)
+    liga, prio = liga or LIGA, prioridade or PRIORIDADE
+    d_max = d_max or 1.25 * max(float(m.secoes[m.barras[g[0]]["secao"]].get("t3", 48.3)) for g in vivas if g)
     novas, feitas = [], set()
     for k1, s1, k2, s2, _ in pares([(a, b) for a, b, _ in tubos], d_max, max(sobra, 0.5 * d_max)):
         p1, p2 = tubos[k1][2], tubos[k2][2]
-        if PRIORIDADE.index(p2) < PRIORIDADE.index(p1):
+        if p1 not in prio or p2 not in prio:
+            continue
+        if prio.index(p2) < prio.index(p1):
             k1, s1, k2, s2, p1, p2 = k2, s2, k1, s1, p2, p1
-        if (p1, p2) not in LIGA or not vivas[k1] or not vivas[k2]:
+        if (p1, p2) not in liga or not vivas[k1] or not vivas[k2]:
             continue
         nos = []
         for k, s in ((k1, s1), (k2, s2)):

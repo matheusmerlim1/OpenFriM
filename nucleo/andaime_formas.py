@@ -6,9 +6,11 @@ from __future__ import annotations
 
 from nucleo import andaime_envolve as AV
 from nucleo import andaime_plataforma as AP
+from nucleo import mao_francesa as MF
 
 TIPO = AV.TIPO                         # a única que pode não ter linha do esboço (eixo digitado)
 TIPOS = (AV.TIPO, AP.TIPO)
+COM_SEGMENTOS = TIPOS + (MF.TIPO,)      # tipos cujos segmentos saem daqui (a mão francesa não é forma do andaime)
 NOMES = {**AV.NOMES, **AP.NOMES}
 CONTINUOS = {**AV.CONTINUOS, **AP.CONTINUOS}
 PADRAO = {**AV.PADRAO, **AP.PADRAO}
@@ -18,7 +20,9 @@ deslocamentos = AV.deslocamentos       # afastados da envolvente; a plataforma u
 
 
 def segmentos(t: dict, ls: list, ks: list) -> list:
-    """Segmentos (a, b, papel) da feature de uma das formas: ls = linhas do esboço, ks = índices das linhas dela."""
+    """Segmentos (a, b, papel) de uma das formas ou da mão francesa: ls = linhas do esboço, ks = índices das linhas dela."""
     if t["tipo"] == AP.TIPO:
         return AP.segmentos(t, ls, ks)
+    if t["tipo"] == MF.TIPO:
+        return MF.segmentos(t, ls[ks[0]] if ks else None)
     return AV.segmentos(t, ls[ks[0]] if ks else None)
