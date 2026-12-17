@@ -214,8 +214,9 @@ def linhas_das_barras(m, tol: float = 1.0) -> int:
         grade_sem.por(k, SA[k], SB[k])
     livre = np.ones(len(sem), bool)
     n = 0
-    for (f, b), (a, c) in zip(m.barras.items(), J):
-        if np.linalg.norm(c - a) <= tol:
+    ja = _cobertas_lote(J, grade, A, B, nc, tol)       # já cobertas pelas linhas com perfil de antes (rodada 2)
+    for (f, b), (a, c), cob in zip(m.barras.items(), J, ja.tolist()):
+        if np.linalg.norm(c - a) <= tol or cob:
             continue
         cand = grade.candidatos(a)
         if cand:
@@ -240,6 +241,22 @@ def linhas_das_barras(m, tol: float = 1.0) -> int:
         poe(ln)
         n += 1
     return n
+
+
+def _cobertas_lote(J, grade, A, B, nc0: int, tol) -> np.ndarray:
+    """Barras (J[k] = pontas) cobertas por alguma das nc0 primeiras linhas da grade — o mesmo teste de _cobre, em
+    lote sobre todos os pares (barra, candidata). Linha nova só acrescenta cobertura: barra coberta aqui seria
+    pulada no laço; as outras seguem o laço como antes. 17 000 chamadas de _cobre → uma (rodada 2 de tempo)."""
+    ib, il = grade.candidatos_lote(J[:, 0], nc0)
+    out = np.zeros(len(J), bool)
+    if len(ib):
+        a, c, Ak, Bk = J[ib, 0], J[ib, 1], A[il], B[il]
+        lo = np.minimum(Ak, Bk) - tol
+        hi = np.maximum(Ak, Bk) + tol
+        k = np.flatnonzero(np.all((a >= lo) & (a <= hi) & (c >= lo) & (c <= hi), axis=1))
+        ok = _nos_segmentos(a[k], Ak[k], Bk[k], tol) & _nos_segmentos(c[k], Ak[k], Bk[k], tol)
+        out[ib[k[ok]]] = True
+    return out
 
 
 def _cobre(a, c, A, B, tol) -> np.ndarray:

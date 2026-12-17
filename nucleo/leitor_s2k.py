@@ -32,6 +32,16 @@ def _valor_rapido(t: str):
         return _valor(t)
 
 
+class _Memo(dict):
+    """Campo (texto cru) → valor, convertido uma vez só: num .$2k grande os mesmos textos se repetem (nº de nó,
+    "Yes", 0, nome de seção) — 1,35 milhão de campos e ~29 mil textos distintos no andaime de 17 000 barras (rodada 2
+    de tempo, 17/dez). Valores imutáveis (float/str): compartilhar o objeto não muda nada."""
+
+    def __missing__(self, t: str):
+        v = self[t] = _valor_rapido(t)
+        return v
+
+
 def ler_tabelas(caminho: str | Path, progresso=None) -> dict[str, list[dict]]:
     """Tabelas do arquivo. progresso(k, n, etapa): chamado a cada 20 000 linhas (barra da janela, 17/dez)."""
     texto = Path(caminho).read_text(encoding="utf-8", errors="replace")
@@ -40,6 +50,7 @@ def ler_tabelas(caminho: str | Path, progresso=None) -> dict[str, list[dict]]:
     pendente = ""
     linhas = texto.splitlines()
     n = len(linhas)
+    memo = _Memo()
     for k, linha in enumerate(linhas):
         if progresso is not None and not k % 20000:
             progresso(k, n, "Lendo as tabelas")
@@ -57,7 +68,7 @@ def ler_tabelas(caminho: str | Path, progresso=None) -> dict[str, list[dict]]:
         pendente = ""
         if not s.strip():
             continue
-        reg = {k: _valor_rapido(v) for k, v, _ in _PAR.findall(s)}
+        reg = {c: memo[v] for c, v, _ in _PAR.findall(s)}
         if reg:
             tabelas[atual].append(reg)
     return tabelas

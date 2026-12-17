@@ -89,3 +89,15 @@ class GradeSegmentos:
         """Índices dos segmentos marcados na célula do ponto p (em ordem de inserção)."""
         c = np.floor(np.asarray(p, float) / self.h).astype(np.int64)
         return self.celulas.get((int(c[0]), int(c[1]), int(c[2])), [])
+
+    def candidatos_lote(self, P, limite: int) -> tuple[np.ndarray, np.ndarray]:
+        """Pares (ponto, segmento) de candidatos() para vários pontos de uma vez, só segmentos de índice < limite:
+        mesma célula (floor elemento a elemento, igual ao de candidatos) e mesma ordem por ponto."""
+        C = np.floor(np.asarray(P, float).reshape(-1, 3) / self.h).astype(np.int64).tolist()
+        ip, iseg = [], []
+        get = self.celulas.get
+        for k, c in enumerate(C):
+            ks = [x for x in get(tuple(c), ()) if x < limite]
+            ip += [k] * len(ks)
+            iseg += ks
+        return np.array(ip, np.int64), np.array(iseg, np.int64)

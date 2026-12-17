@@ -120,3 +120,55 @@ def test_nos_segmentos_igual_ao_np_cross():
         d = np.linalg.norm(np.cross(p - A, U), axis=1)
         ref = (s >= -1.0) & (s <= L + 1.0) & (d <= 1.0)
         assert np.array_equal(MB._nos_segmentos(p, A, B, 1.0), ref)
+
+
+def _com_esboco_parcial():
+    """Esboço já com linhas de perfil (modelo reaberto) e barras novas depois: sobrepostas, colineares, repetidas."""
+    m = _caso_dificil()
+    MB.linhas_das_barras(m)
+    sec = next(iter(m.secoes))
+    rng = np.random.default_rng(11)
+    js = list(m.juntas)
+    for _ in range(80):
+        a, b = (int(x) for x in rng.choice(js, 2, replace=False))
+        M.adicionar_barra(m, a, b, sec)
+        pa, pb = m.juntas[a], m.juntas[b]
+        c = M.adicionar_no(m, *(pa + 0.5 * (pb - pa)))
+        if c != a:
+            M.adicionar_barra(m, a, c, sec)
+    return m
+
+
+def test_lote_das_ja_cobertas_igual_ao_laco(monkeypatch):
+    """Rodada 2 de tempo: as barras já cobertas pelas linhas de antes saem num teste em lote; o resultado é o mesmo
+    do laço barra a barra (lote desligado) e do algoritmo antigo."""
+    for m in (_com_esboco_parcial(), andaime_grande(5, 2, 4, n_combos=1)):
+        if not esboco_do_modelo(m)["linhas"]:
+            MB.linhas_das_barras(m)                     # esboço completo: todas as barras saem pelo lote
+        laco, ref = copy.deepcopy(m), copy.deepcopy(m)
+        n = MB.linhas_das_barras(m)
+        with monkeypatch.context() as mp:
+            mp.setattr(MB, "_cobertas_lote", lambda J, *a: np.zeros(len(J), bool))
+            assert MB.linhas_das_barras(laco) == n
+        _referencia(ref)
+        assert _linhas(m) == _linhas(laco) == _linhas(ref)
+
+
+def test_reabrir_nao_testa_barra_a_barra(monkeypatch):
+    """Modelo com esboço completo (reaberto): nenhuma chamada de _cobre barra a barra, uma chamada em lote."""
+    m = andaime_grande(6, 3, 4, n_combos=1)
+    MB.linhas_das_barras(m)
+    n = {"cobre": 0, "lote": 0}
+    orig_c, orig_l = MB._cobre, MB._cobertas_lote
+
+    def cobre(*a):
+        n["cobre"] += 1
+        return orig_c(*a)
+
+    def lote(*a):
+        n["lote"] += 1
+        return orig_l(*a)
+    monkeypatch.setattr(MB, "_cobre", cobre)
+    monkeypatch.setattr(MB, "_cobertas_lote", lote)
+    assert MB.linhas_das_barras(m) == 0
+    assert n == {"cobre": 0, "lote": 1}

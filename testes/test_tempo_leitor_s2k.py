@@ -87,4 +87,21 @@ def test_numero_sem_virgula_nao_passa_pelo_valor_lento(tmp_path, monkeypatch):
     arq.write_text('TABLE:  "N"\n' + "".join(f"   A={k}   B={k}.5   C=\"x\"\n" for k in range(500)), encoding="utf-8")
     T = L.ler_tabelas(arq)
     assert len(T["N"]) == 500 and T["N"][3] == {"A": 3.0, "B": 3.5, "C": "x"}
-    assert n["lento"] == 500                             # só o C (texto)
+    assert n["lento"] == 1                               # só o C (texto), e uma vez (mesmo texto nas 500 linhas)
+
+
+def test_cada_texto_distinto_convertido_uma_vez(tmp_path, monkeypatch):
+    """Memória dos campos (rodada 2 de tempo): nº de conversões = nº de textos distintos, não de campos."""
+    n = {"conv": 0}
+    orig = L._valor_rapido
+
+    def conta(t):
+        n["conv"] += 1
+        return orig(t)
+    monkeypatch.setattr(L, "_valor_rapido", conta)
+    arq = tmp_path / "r.$2k"
+    arq.write_text('TABLE:  "R"\n' + "".join(f"   J={k % 7}   S=\"W8\"   Z=0\n" for k in range(300)), encoding="utf-8")
+    T = L.ler_tabelas(arq)
+    assert len(T["R"]) == 300 and T["R"][9] == {"J": 2.0, "S": "W8", "Z": 0.0}
+    assert n["conv"] == 7 + 1                              # J=0..6 (o "0" do Z é o mesmo texto) e "W8"
+    assert _iguais(T, _antigo(arq))
