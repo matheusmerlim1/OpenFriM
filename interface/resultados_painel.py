@@ -10,6 +10,8 @@ from nucleo.conversor_sap import expandir
 from nucleo.saida_sap import envoltoria_barras
 from interface.tabela_resultados import TabelaResultados
 
+_Tab = TabelaResultados                                  # nome antigo da tabela (testes, 17/dez)
+
 COL_NOS = ["Nó", "U1 (mm)", "U2 (mm)", "U3 (mm)", "|U| (mm)", "R1 (rad)", "R2 (rad)", "R3 (rad)",
            "F1 (kN)", "F2 (kN)", "F3 (kN)", "M1 (kN·m)", "M2 (kN·m)", "M3 (kN·m)", "Carga no nó (kN)"]
 COL_BARRAS = ["Barra", "Perfil", "L (mm)", "Carga distribuída (kN)", "Carga pontual (kN)", "P (kN)", "V2 (kN)",
