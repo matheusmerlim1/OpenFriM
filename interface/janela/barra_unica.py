@@ -67,6 +67,8 @@ class BarraUnicaMixin:
         b = self.proj.sap.barras[f]
         m.addAction(f"Remover perfil (barra {f}, {b['secao']})", lambda: self.excluir_barras_vista([f]))
         m.addAction("Selecionar o membro inteiro", lambda: self._marcar_membro(f))
+        from interface.janela.detalhes_verif import acao_menu
+        acao_menu(self, m, f)                                   # "Detalhes da verificação…" (17/dez), se verificada
         return m
 
     def _marcar_membro(self, f: int):

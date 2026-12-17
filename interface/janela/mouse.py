@@ -4,6 +4,7 @@ import numpy as np
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QMessageBox, QTableWidgetItem
 from nucleo.projeto import ANALISES
+from interface.janela.detalhes_verif import tem_detalhes
 
 
 COLUNAS_ESTACAO = ["Estação (mm)", "P (kN)", "V2 (kN)", "V3 (kN)", "T (kN·m)", "M2 (kN·m)", "M3 (kN·m)"]
@@ -341,6 +342,7 @@ class MouseMixin:
             ajustar(self.tb_est)
         self.lb_barra.setText(txt)
         self.bt_passo.setEnabled(frame in self.aisc)
+        self.bt_detalhes.setEnabled(tem_detalhes(self, frame))
         self.desenhar()
 
     def passo_a_passo(self, frame: int | None = None):

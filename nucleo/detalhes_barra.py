@@ -1,0 +1,92 @@
+"""Detalhes da verificação de UMA barra (janela "Detalhes da verificação…", como o Steel Design Details do SAP2000):
+perfil, material, nº de tubos, comprimento e as parcelas da razão (nucleo.detalhes_verificacao) pela norma de
+barras, pela equação (9) da EN 12811-1 (tubo de andaime) e das abraçadeiras ligadas a ela; e a razão de cada
+combinação (refeita só para esta barra, com as rodadas já feitas), para ver qual governa."""
+from __future__ import annotations
+
+import numpy as np
+
+from nucleo import detalhes_verificacao as DV
+from nucleo.normas import NORMAS, opcoes_do_modelo
+from nucleo.normas.aisc360_16 import Secao
+
+
+def info_secao(m, f: int) -> dict:
+    """{barra, secao, material, forma, tubos, L (mm), i, j} da barra."""
+    b = m.barras[f]
+    s = m.secoes.get(b["secao"], {})
+    L = float(np.linalg.norm(np.asarray(m.juntas[b["j"]], float) - np.asarray(m.juntas[b["i"]], float)))
+    return {"barra": f, "secao": b["secao"], "material": s.get("Material", ""), "forma": str(s.get("Shape", "")),
+            "tubos": max(1, int(s.get("Tubos", 1) or 1)), "L": L, "i": b["i"], "j": b["j"]}
+
+
+def _sec_mat(m, f: int):
+    """(Secao, E, nu, Fy) da barra, ou (None, None, None, None) se a seção não é verificável."""
+    s = m.secoes.get(m.barras[f]["secao"])
+    mat = m.materiais.get((s or {}).get("Material"), {})
+    try:
+        return Secao.do_sap(s), mat["E"], mat.get("nu", 0.3), mat["Fy"]
+    except (KeyError, TypeError):
+        return None, None, None, None
+
+
+def estacoes_barra(proj, f: int, rod) -> list[dict]:
+    """Estações da barra numa rodada, em N e N·mm (a entrada das funções de norma, como Projeto.verificar_aisc)."""
+    return [{"x": r["Station"], "P": r["P"] * 1e3, "V2": r["V2"] * 1e3, "V3": r["V3"] * 1e3, "T": r["T"] * 1e6,
+             "M2": r["M2"] * 1e6, "M3": r["M3"] * 1e6} for r in proj.esforcos(rod) if r["Frame"] == f]
+
+
+def por_combo(proj, f: int, r: dict, analise: str = "1a") -> list[dict]:
+    """[{combo, razao, eq, estacao, parcelas}] — a mesma norma/método de r, cada combinação sozinha (só as que já
+    têm rodada: não roda nada)."""
+    norma, metodo = r.get("norma"), r.get("metodo")
+    if norma not in NORMAS:
+        return []
+    m = proj.sap
+    sec, E, nu, Fy = _sec_mat(m, f)
+    if sec is None:
+        return []
+    func, opc, L = NORMAS[norma]["func"], opcoes_do_modelo(m), r.get("L") or info_secao(m, f)["L"]
+    out = []
+    for c in proj.combos_aco():
+        rod = proj.rodadas.get((c, analise))
+        if rod is None:
+            continue
+        pts = estacoes_barra(proj, f, rod)
+        if not pts:
+            continue
+        res = func(sec, E, nu, Fy, L, {c: pts}, metodo, **opc)
+        rc = {"razao": res.razao, "eq": res.tipo, "combo": c, "estacao": res.estacao, "detalhes": res.detalhes,
+              "L": L, "norma": norma, "metodo": metodo}
+        rc["razao"] = float(rc["razao"])
+        out.append({**rc, "parcelas": DV.parcelas_norma(rc, sec, E, Fy)})
+    return out
+
+
+def detalhes(proj, f: int, aisc: dict | None = None, abrac_res: dict | None = None, combos: bool = True) -> dict:
+    """Tudo o que a janela mostra para a barra f: {"info", "norma": {resultado, parcelas, combos} | None,
+    "tubo": {resultado, parcelas} | None, "abracadeiras": [{resultado, parcelas}]}."""
+    m = proj.sap
+    out = {"info": info_secao(m, f), "norma": None, "tubo": None, "abracadeiras": []}
+    r = (aisc or {}).get(f)
+    if r:
+        sec, E, _, Fy = _sec_mat(m, f)
+        out["norma"] = {"resultado": r, "parcelas": DV.parcelas_norma(r, sec, E, Fy),
+                        "combos": por_combo(proj, f, r) if combos else []}
+    te = (abrac_res or {}).get("tubos_en") or {}
+    x = next((t for t in te.get("tubos", []) if t["barra"] == f), None)
+    if x:
+        out["tubo"] = {"resultado": x, "parcelas": DV.parcelas_tubo(x, te.get("gama_f"))}
+    out["abracadeiras"] = [{"resultado": a, "parcelas": DV.parcelas_abracadeira(a)}
+                           for a in DV.abracadeiras_da_barra(m, f, abrac_res)]
+    return out
+
+
+def tem_detalhes(proj, f: int, aisc: dict | None = None, abrac_res: dict | None = None) -> bool:
+    """A barra tem algum resultado de verificação para detalhar."""
+    if proj is None or f is None or f not in proj.sap.barras:
+        return False
+    if f in (aisc or {}):
+        return True
+    te = (abrac_res or {}).get("tubos_en") or {}
+    return any(t["barra"] == f for t in te.get("tubos", [])) or bool(DV.abracadeiras_da_barra(proj.sap, f, abrac_res))
