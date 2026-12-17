@@ -37,6 +37,9 @@ class FigurasMixin:
             if not arq:
                 return None
         from PySide6.QtGui import QImage, QPainter
+        ed = getattr(self, "editor", None)
+        if ed is not None and ed.isVisibleTo(self):           # janela fora da tela (--print): a aba atual adiada
+            ed._carregar_pendente(forcar=True)                # do editor sairia vazia no print
         QApplication.processEvents()
         img = self.grab().toImage()
         if self.proj:                                     # a vista OpenGL não sai no grab(): renderiza e cola no lugar
