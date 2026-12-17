@@ -102,7 +102,16 @@ def test_raiz_num_no(j, monkeypatch):
 def test_nenhum_texto_do_painel_cortado(j, tema):
     """Rótulos quebram linha (nada cortado), campos com a largura mínima, nos temas claro e escuro."""
     from PySide6.QtWidgets import QApplication, QLabel
+    antes = j.tema
     j.definir_tema(tema)
+    try:
+        _sem_corte(j, tema)
+    finally:
+        j.definir_tema(antes)                                   # o tema fica salvo na configuração: volta
+
+
+def _sem_corte(j, tema):
+    from PySide6.QtWidgets import QApplication, QLabel
     j.resize(1366, 768)
     j.show()
     _abrir(j)
