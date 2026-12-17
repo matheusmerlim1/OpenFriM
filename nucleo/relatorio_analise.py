@@ -17,7 +17,8 @@ from pathlib import Path
 import numpy as np
 
 from .memoria import _tabela, br
-from .projeto import ANALISES, Projeto, _props_tensao
+from .projeto import ANALISES, Projeto
+from .projeto_rodadas import _props_tensao
 
 ESFORCOS = (("P", "kN"), ("V2", "kN"), ("V3", "kN"), ("T", "kN·m"), ("M2", "kN·m"), ("M3", "kN·m"))
 FORMATOS = {"word": "Word (.docx)", "smath": "SMath Studio (.sm)", "pptx": "PowerPoint (.pptx)"}

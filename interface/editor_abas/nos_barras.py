@@ -2,11 +2,11 @@
 from __future__ import annotations
 import numpy as np
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QComboBox, QCompleter, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit,
+from PySide6.QtWidgets import (QCompleter, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit,
     QSpinBox, QVBoxLayout, QWidget)
 from nucleo import modelador as M
 from interface.editor_abas.constantes import ROTULAS
-from interface.editor_abas.util import ComboAdiado, Tabela, botao, fmt, num
+from interface.editor_abas.util import ComboAdiado, ComboPreguicoso, Tabela, botao, fmt, num
 
 
 class NosBarrasMixin:
@@ -70,8 +70,9 @@ class NosBarrasMixin:
     def _aba_barras(self):
         w = QWidget()
         v = QVBoxLayout(w)
-        self.t_barras = Tabela(["Barra", "Nó I", "Nó J", "Seção", "Rótula início", "Rótula fim", "Inserção",
-                                "L (mm)"], so_leitura=(0, 7))
+        from interface.editor_abas.tabela_modelo import TabelaModelo   # 17 000 barras: texto só ao mostrar
+        self.t_barras = TabelaModelo(["Barra", "Nó I", "Nó J", "Seção", "Rótula início", "Rótula fim",
+                                      "Inserção", "L (mm)"], so_leitura=(0, 7), formatos={7: lambda L: fmt(L, 0)})
         self.t_barras.cellChanged.connect(self._barras_editadas)
         self.t_barras.itemSelectionChanged.connect(self._barra_sel)
         v.addWidget(self.t_barras)
@@ -86,8 +87,7 @@ class NosBarrasMixin:
         for c in range(3):
             g.addWidget(self.e_p1[c], 1, c + 1)
             g.addWidget(self.e_p2[c], 2, c + 1)
-        self.cb_secao_nova = QComboBox()
-        self.cb_secao_nova.setEditable(True)               # digitar parte do nome filtra (ex. "W200")
+        self.cb_secao_nova = ComboPreguicoso()            # digitar parte do nome filtra (ex. "W200"); lista ao usar
         self.cb_secao_nova.completer().setFilterMode(Qt.MatchContains)
         self.cb_secao_nova.completer().setCompletionMode(QCompleter.PopupCompletion)
         g.addWidget(QLabel("Seção"), 3, 0)
@@ -108,25 +108,30 @@ class NosBarrasMixin:
     def _carregar_barras(self):
         secoes = list(self.m.secoes)
         linhas = []
+        rot_i, rot_j = {}, {}                            # rótula → nome (o 1º que bate, como o next() de antes)
+        for k, v in ROTULAS.items():
+            rot_i.setdefault(tuple(x + "I" for x in v), k)
+            rot_j.setdefault(tuple(x + "J" for x in v), k)
         for f, b in sorted(self.m.barras.items()):
             L = float(np.linalg.norm(self.m.juntas[b["j"]] - self.m.juntas[b["i"]]))
-            ri = next((k for k, v in ROTULAS.items() if tuple(x + "I" for x in v) == tuple(b["rel_i"])), "—")
-            rj = next((k for k, v in ROTULAS.items() if tuple(x + "J" for x in v) == tuple(b["rel_j"])), "—")
+            ri = rot_i.get(tuple(b["rel_i"]), "—")
+            rj = rot_j.get(tuple(b["rel_j"]), "—")
             cs = ComboAdiado(secoes, b["secao"], lambda t, f=f: self._barra_campo(f, "secao", t))
             ci = ComboAdiado(ROTULAS, ri, lambda t, f=f: self._barra_campo(f, "rel_i", t))
             cj = ComboAdiado(ROTULAS, rj, lambda t, f=f: self._barra_campo(f, "rel_j", t))
             ins = next((k for k, v in M.INSERCAO.items() if v == b.get("cardinal", 10)), str(b.get("cardinal")))
             cins = ComboAdiado(list(M.INSERCAO) + ([ins] if ins not in M.INSERCAO else []), ins,
                          lambda t, f=f: self._barra_campo(f, "cardinal", t))
-            linhas.append([f, b["i"], b["j"], cs, ci, cj, cins, fmt(L, 0)])
+            linhas.append([f, b["i"], b["j"], cs, ci, cj, cins, L])          # L formatado só ao mostrar
         self.t_barras.preencher(linhas)
         atual = self.cb_secao_nova.currentText()
-        self.cb_secao_nova.clear()
-        self.cb_secao_nova.addItems(secoes)               # primeiro as do modelo, depois o catálogo AISC inteiro
-        if secoes:
-            self.cb_secao_nova.insertSeparator(len(secoes))
-        self.cb_secao_nova.addItems([p for p in sorted(M.catalogo(), key=self._ordem_perfil) if p not in secoes])
-        self.cb_secao_nova.setCurrentText(atual if atual else (secoes[0] if secoes else "W150X29.8"))
+
+        def lista(cb, secoes=secoes):                    # primeiro as do modelo, depois o catálogo AISC inteiro
+            cb.addItems(secoes)
+            if secoes:
+                cb.insertSeparator(len(secoes))
+            cb.addItems([p for p in sorted(M.catalogo(), key=self._ordem_perfil) if p not in secoes])
+        self.cb_secao_nova.adiar(lista, atual if atual else (secoes[0] if secoes else "W150X29.8"))
 
     def _barra_campo(self, f, campo, valor):
         b = self.m.barras[f]

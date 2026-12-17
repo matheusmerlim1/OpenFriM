@@ -214,6 +214,11 @@ class Estrutura:
         F = np.array([c for no in mod.nos for c in no.carga], dtype=float)
         w = np.array([b.carga_unif for b in mod.barras], float).reshape(-1, 3)
         tmp = np.array([b.temperatura[0] * b.temperatura[3] for b in mod.barras], float)
+        return self.cargas_arrays(F, w, tmp)
+
+    def cargas_arrays(self, F: np.ndarray, w: np.ndarray, tmp: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """cargas() com as cargas já em arrays: F (6·n) nodais globais, w (m, 3) distribuídas locais, tmp (m) = dT·α
+        (a malha leve das combinações, nucleo/sap/malha_leve, monta estes arrays sem o Modelo). F é alterado."""
         L = self.L
         f = np.zeros((len(L), 12))
         f[:, 0] = f[:, 6] = -w[:, 0] * L / 2
@@ -274,15 +279,16 @@ def chave(mod: Modelo, rel: list[tuple]) -> str:
     return h.hexdigest()
 
 
-def estrutura(mod: Modelo) -> Estrutura:
-    """Estrutura da malha (do cache se a mesma estrutura já foi montada)."""
-    rel = _liberados(mod)
-    k = chave(mod, rel)
+def estrutura(mod: Modelo, ch: str | None = None) -> Estrutura:
+    """Estrutura da malha (do cache se a mesma estrutura já foi montada). ch = chave(mod, _liberados(mod)) já
+    calculada (a malha leve guarda a do molde: as combinações não refazem o hash de 30 mil elementos)."""
+    rel = _liberados(mod) if ch is None else None
+    k = chave(mod, rel) if ch is None else ch
     with _trava:                                 # montada uma vez só, mesmo com várias threads pedindo a mesma
         if k in _cache:
             _cache.move_to_end(k)
             return _cache[k]
-        est = _cache[k] = Estrutura(mod, rel)
+        est = _cache[k] = Estrutura(mod, _liberados(mod) if rel is None else rel)
         while len(_cache) > MAX_CACHE:
             _cache.popitem(last=False)
         return est

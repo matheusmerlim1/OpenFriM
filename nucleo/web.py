@@ -178,7 +178,7 @@ def trocar_perfil(barras: str, perfil: str) -> str:
 
 
 def _conferir_tamanho(p: Projeto, combo: str):
-    n = len(p.malha(combo)[0].nos)
+    n = len(p.malha_geo(combo).nos)
     if n > LIMITE_NOS:
         raise ValueError(f"modelo grande demais para o navegador ({n} nós na malha de cálculo; limite {LIMITE_NOS}). "
                          "Use o programa instalado.")

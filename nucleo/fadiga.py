@@ -52,7 +52,7 @@ def vida(cat: str, dsr: float) -> float:
 
 def pontos(s: dict) -> np.ndarray:
     """(k, 3): coeficientes de P, M2, M3 da tensão em cada ponto extremo da seção (σ = a·P + b·M2 + c·M3)."""
-    from .projeto import _props_tensao
+    from .projeto_rodadas import _props_tensao
     A, S33, S22, *_ = _props_tensao(s)
     a = 1 / A if A else 0.0
     b = 1 / S22 if S22 else 0.0

@@ -246,7 +246,7 @@ def grandeza_do_componente(comp: str) -> str:
 # ---- limites para a escala "pelo limite" (unidades internas: N, mm, MPa) ----------------------------------------------
 def capacidade_secao(s: dict, fy: float, comp: str) -> float:
     """Esforço de escoamento da seção (N ou N·mm): P = fy·A; V = 0,6·fy·Av; T = 0,6·fy·J/t; M = fy·Z (sem Z, S)."""
-    from nucleo.projeto import _props_tensao
+    from nucleo.projeto_rodadas import _props_tensao
     A, S33, S22, av2, av3, J, t = _props_tensao(s)
     z33 = float(s.get("Z33", 0.0) or 0.0) or S33
     z22 = float(s.get("Z22", 0.0) or 0.0) or S22

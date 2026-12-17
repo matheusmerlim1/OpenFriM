@@ -26,6 +26,16 @@ def catalogo() -> dict:
     return cat
 
 
+def precarregar():
+    """Lê o catálogo numa thread (rodada 2 de tempo, 17/dez): a janela não espera os ~25 MB do catálogo do
+    SOLIDWORKS (~0,6–0,8 s) para aparecer; a leitura corre enquanto a janela está parada, e quem pedir o catálogo
+    antes do fim espera a mesma leitura (perfis_sw.carregar)."""
+    import threading
+    t = threading.Thread(target=catalogo, name="catalogo-perfis", daemon=True)
+    t.start()
+    return t
+
+
 def _ret_props(rets):
     """rets = [(y0, y1, z0, z1)] (y = eixo 2 / altura, z = eixo 3 / largura) → A, yc, zc, I33 (em torno de z),
     I22 (em torno de y), Z33, Z22 (plásticos)."""

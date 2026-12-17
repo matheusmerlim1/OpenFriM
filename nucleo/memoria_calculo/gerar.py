@@ -4,7 +4,8 @@ import datetime as _dt
 from pathlib import Path
 import numpy as np
 from nucleo.memoria import br
-from nucleo.projeto import ANALISES, Projeto, _props_tensao
+from nucleo.projeto import ANALISES, Projeto
+from nucleo.projeto_rodadas import _props_tensao
 from nucleo.relatorio_analise import tem as _tem
 from nucleo.memoria_calculo.constantes import EQ_GERAIS, GDL, G_ACEL, PADRAO_DADOS
 from nucleo.memoria_calculo.documento import _Doc, _Numero, _n, imagens_analise

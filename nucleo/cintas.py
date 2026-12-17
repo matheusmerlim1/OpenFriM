@@ -120,7 +120,7 @@ def envolver(executar, m, mapa: dict):
 def tracao(proj, rod, k: int) -> float:
     """Força normal (N, tração > 0) da cinta k na rodada; frouxa = 0."""
     from nucleo.cabos import _axial
-    _, mapa = proj.malha(rod.combo)
+    mapa = proj.mapa(rod.combo)
     els = (mapa.get("cintas") or {}).get(k)
     if not els or rod.final.esforcos is None:
         return 0.0

@@ -157,7 +157,7 @@ class GraficoMixin:
         if len(m.barras) > 3000:
             return None
         g = self.proj.geometria(combo)
-        _, mapa = self.proj.malha(combo)
+        mapa = self.proj.mapa(combo)
         orig = g["pontos"]
         D = np.asarray(pts_def, float) - orig
         partes = []

@@ -38,28 +38,69 @@ def theta_elementos(info: dict) -> list[float]:
     return [float(t) for t in th] if isinstance(th, (list, tuple)) else [float(th)] * len(info["elementos"])
 
 
-def tabela_esforcos(msap, mapa, res, caso: str) -> list[dict]:
-    lin = []
-    for f in sorted(msap.barras):
-        info = mapa["barras"][f]
+_ESTR: dict = {}               # id(mapa["barras"]) → (barras, barras SAP, estrutura) — as combinações da mesma malha
+COLS = ("P", "V2", "V3", "T", "M2", "M3")
+_PONTA_I = ((0, -1.0), (1, -1.0), (2, -1.0), (3, -1.0), (4, 1.0), (5, -1.0))     # (coluna de esforcos, sinal)
+_PONTA_J = ((6, 1.0), (7, 1.0), (8, 1.0), (9, 1.0), (10, -1.0), (11, 1.0))
+
+
+def _estrutura(msap, mapa) -> dict:
+    """Estações da tabela de esforços (dependem só da malha): por linha, barra, estação, elemento, ponta e
+    cos/sen do ângulo do elemento (np.cos/np.sin de cada ângulo, como antes) — guardadas por malha."""
+    barras, fs = mapa["barras"], tuple(sorted(msap.barras))
+    g = _ESTR.get(id(barras))
+    if g is not None and g[0] is barras and g[1] == fs:
+        return g[2]
+    fr, xs, el, lado, th = [], [], [], [], []
+    for f in fs:
+        info = barras[f]
         est = info["estacoes"]
         ths = theta_elementos(info)
         for k, e in enumerate(info["elementos"]):
-            F = np.array(res.esforcos[e - 1], float)
-            th = ths[k]
-            c, sn = np.cos(th), np.sin(th)
-            if th:                                 # eixos principais do elemento → eixos 2, 3 do SAP2000
-                for a, b in ((1, 2), (4, 5), (7, 8), (10, 11)):
-                    F[a], F[b] = c * F[a] - sn * F[b], sn * F[a] + c * F[b]
-            pontos = [(est[k], -F[0], -F[1], -F[2], -F[3], F[4], -F[5])]
-            if k == len(info["elementos"]) - 1 or True:
-                pontos.append((est[k + 1], F[6], F[7], F[8], F[9], -F[10], F[11]))
-            for x, P, V2, V3, T, M2, M3 in pontos:
-                if lin and lin[-1]["Frame"] == f and abs(lin[-1]["Station"] - x) < 1e-6:
+            for x, ld in ((est[k], 0), (est[k + 1], 1)):
+                if fr and fr[-1] == f and abs(xs[-1] - x) < 1e-6:
                     continue          # estação interna repetida (mesmo valor dos dois lados, salvo carga concentrada)
-                lin.append(dict(Frame=f, Station=x, OutputCase=caso, P=P / 1e3, V2=V2 / 1e3, V3=V3 / 1e3,
-                                T=T / 1e6, M2=M2 / 1e6, M3=M3 / 1e6))
-    return lin
+                fr.append(f)
+                xs.append(x)
+                el.append(e - 1)
+                lado.append(ld)
+                th.append(ths[k])
+    trig = {t: (np.cos(t), np.sin(t)) for t in set(th) if t}
+    est = {"frame": fr, "x": xs, "el": np.array(el, int), "lado": np.array(lado, bool),
+           "gira": np.array([bool(t) for t in th], bool),
+           "c": np.array([trig[t][0] if t else 1.0 for t in th], float),
+           "s": np.array([trig[t][1] if t else 0.0 for t in th], float)}
+    _ESTR[id(barras)] = (barras, fs, est)
+    while len(_ESTR) > 4:
+        _ESTR.pop(next(iter(_ESTR)))
+    return est
+
+
+def esforcos_colunas(msap, mapa, res) -> tuple[dict, dict]:
+    """(estrutura, colunas P V2 V3 T M2 M3 em kN e kN·m) da tabela de esforços — a mesma conta de antes, em lote."""
+    est = _estrutura(msap, mapa)
+    F = np.array(res.esforcos, float)[est["el"]]
+    g = est["gira"]
+    if g.any():                                # eixos principais do elemento → eixos 2, 3 do SAP2000
+        c, sn = est["c"][g], est["s"][g]
+        Fg = F[g]
+        for a, b in ((1, 2), (4, 5), (7, 8), (10, 11)):
+            Fg[:, a], Fg[:, b] = c * Fg[:, a] - sn * Fg[:, b], sn * Fg[:, a] + c * Fg[:, b]
+        F[g] = Fg
+    j = est["lado"]
+    cols = {}
+    for nome, (ci, si), (cj, sj), div in zip(COLS, _PONTA_I, _PONTA_J, (1e3, 1e3, 1e3, 1e6, 1e6, 1e6)):
+        v = np.where(j, F[:, cj] if sj > 0 else -F[:, cj], F[:, ci] if si > 0 else -F[:, ci])
+        cols[nome] = v / div
+    return est, cols
+
+
+def tabela_esforcos(msap, mapa, res, caso: str) -> list[dict]:
+    """Esforços nas estações de cada barra (padrão SAP2000), em lote (esforcos_colunas)."""
+    est, cols = esforcos_colunas(msap, mapa, res)
+    vals = [list(cols[k]) for k in COLS]          # np.float64, como antes (divisão por zero dá inf, não exceção)
+    return [{"Frame": f, "Station": x, "OutputCase": caso, "P": P, "V2": V2, "V3": V3, "T": T, "M2": M2, "M3": M3}
+            for f, x, P, V2, V3, T, M2, M3 in zip(est["frame"], est["x"], *vals)]
 
 
 def envoltoria_barras(linhas: list[dict]) -> dict:

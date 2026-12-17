@@ -343,7 +343,7 @@ class PainelMembro(QWidget):
         from nucleo.modelador import catalogo
         if getattr(self, "bt_andaime", None) is not None and self.bt_andaime.isChecked():
             return                                             # tubo de andaime manda na seção
-        c = catalogo().get(nome)
+        c = catalogo().get(nome) if nome else None            # caixa vazia (janela abrindo): sem ler o catálogo
         sec = getattr(self, "_sec_modelo", {}).get(nome)
         if sec is not None and sec.get("Material") and hasattr(self, "lb_material"):   # seção do modelo
             self.definir_material(sec["Material"])

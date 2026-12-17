@@ -32,35 +32,77 @@ def em_paralelo(motor: str, analise: str) -> bool:
 def rodar_varias(proj, combos: list[str], analise: str, motor: str = "opensees", progresso=None) -> list:
     """proj.rodar de cada combinação → [Rodada ou exceção] na ordem de `combos` (a que falha não para as outras).
     As malhas são montadas antes, em sequência (Python puro, lê o modelo); as rodadas vão em até
-    paralelo.trabalhadores threads (1/6 da RAM livre). progresso(k, total, combo) a cada uma terminada."""
+    paralelo.trabalhadores threads (1/6 da RAM livre). progresso(k, total, combo) a cada uma terminada. OpenSees
+    1ª ordem: combinações com a mesma malha vão juntas num processo por trabalhador (nucleo/opensees_lote)."""
     combos = list(combos)
     if not combos:
         return []
+    feitos: dict = {}
+    if motor == "opensees" and analise == "1a" and len(combos) > 1:
+        from .opensees_lote import rodar_projeto as rodar_lote
+        feitos = rodar_lote(proj, combos, progresso)
+    resto = [c for c in combos if c not in feitos]
     n = 1
-    seguros = {proj._seguro(c) for c in combos}          # arquivos de trabalho por nome: sem colisão entre threads
-    if em_paralelo(motor, analise) and len(combos) > 1 and len(seguros) == len(combos):
-        malhas = {}
-        for c in combos:
+    seguros = {proj._seguro(c) for c in resto}          # arquivos de trabalho por nome: sem colisão entre threads
+    if em_paralelo(motor, analise) and len(resto) > 1 and len(seguros) == len(resto):
+        gdl = 0
+        for c in resto:
             try:
-                malhas[c] = proj.malha(c)[0]
+                gdl = max(gdl, 6 * len(proj.malha_geo(c).nos))   # só a geometria (sem montar o Modelo da combinação)
             except Exception:  # noqa: BLE001 — o erro volta pela rodada dessa combinação
                 pass
-        gdl = max((6 * len(m.nos) for m in malhas.values()), default=0)
-        n = PA.trabalhadores(len(combos), PA.mb_por_rodada(gdl, motor))
-    return PA.mapear(lambda c: proj.rodar(c, analise, motor), combos, n, progresso)
+        n = PA.trabalhadores(len(resto), PA.mb_por_rodada(gdl, motor))
+    base = len(feitos)
+    prog = (lambda k, tot, c: progresso(base + k, len(combos), c)) if progresso else None
+    out = dict(zip(resto, PA.mapear(lambda c: proj.rodar(c, analise, motor), resto, n, prog)))
+    out.update(feitos)
+    return [out[c] for c in combos]
 
 
-def esforcos_guardados(proj, rod, passo: int, tabela) -> list[dict]:
+def com_pronto(executar, mod, pronto: tuple):
+    """executar(modelo, combo, analise, motor) que devolve pronto = (passos, log) na 1ª chamada de 1ª ordem com a
+    própria malha mod (OpenSees em lote); as demais (cabos/cintas frouxos, outra análise) vão ao motor."""
+    usado = []
+
+    def ex(md, combo, analise, motor):
+        if md is mod and analise == "1a" and not usado:
+            usado.append(1)
+            return pronto[0], pronto[1], []
+        return executar(md, combo, analise, motor)
+    return ex
+
+
+def estacoes_norma(proj, rod, por_barra: dict) -> None:
+    """por_barra[barra][combo] = estações {"x", "P", "V2", "V3", "T", "M2", "M3"} (N, N·mm) para a norma: a linha da
+    tabela de esforços (kN, kN·m) × 1e3/1e6, como antes, mas em lote direto das colunas (saida_sap.esforcos_colunas),
+    sem montar as linhas da tabela; os números são np.float64, como os de antes."""
+    from .saida_sap import COLS, esforcos_colunas
+    est, cols = esforcos_colunas(proj.sap, proj.mapa(rod.combo), rod.final)
+    vals = [list(cols[k] * m) for k, m in zip(COLS, (1e3, 1e3, 1e3, 1e6, 1e6, 1e6))]
+    linhas = zip(est["x"], *vals)
+    fr = est["frame"]
+    k, n, c = 0, len(fr), rod.combo
+    while k < n:                                     # barras em ordem, estações de cada barra contíguas
+        f, j = fr[k], k
+        while j < n and fr[j] == f:
+            j += 1
+        por_barra[f].setdefault(c, []).extend(
+            {"x": x, "P": P, "V2": V2, "V3": V3, "T": T, "M2": M2, "M3": M3}
+            for x, P, V2, V3, T, M2, M3 in (next(linhas) for _ in range(j - k)))
+        k = j
+
+
+def esforcos_guardados(proj, rod, passo: int, tabela, copiar: bool = True) -> list[dict]:
     """tabela(sap, mapa, passo, combo) guardada na rodada: a verificação do aço, as abraçadeiras e as tabelas pedem a
     mesma tabela de cada combinação (16/dez); vale enquanto a malha e o passo forem os mesmos objetos. Devolve uma
-    cópia das linhas (quem chama pode mexer nelas)."""
-    _, mapa = proj.malha(rod.combo)
+    cópia das linhas (quem chama pode mexer nelas); copiar=False = as guardadas (só leitura: verificar_aisc)."""
+    mapa = proj.mapa(rod.combo)
     res = rod.passos[passo]
     guard = rod.__dict__.setdefault("_esforcos", {})
     g = guard.get(passo)
     if g is None or g[0] is not mapa or g[1] is not res:
         g = guard[passo] = (mapa, res, tabela(proj.sap, mapa, res, rod.combo))
-    return [dict(r) for r in g[2]]
+    return [dict(r) for r in g[2]] if copiar else g[2]
 
 
 def _props_tensao(s: dict) -> tuple:
@@ -78,3 +120,45 @@ def _props_tensao(s: dict) -> tuple:
     fechado = str(s.get("Shape", "")) in ("Pipe", "Box/Tube", "Box", "Tube")
     t = (max(t3, t2) / 2) if fechado else max(float(s.get("tf", 0.0) or 0.0), float(s.get("tw", 0.0) or 0.0))
     return A, S33, S22, av2, av3, J, t
+
+
+TENSOES = {"normal": "Tensão normal máx. (S11 = P/A + M3/S33 + M2/S22)", "axial": "Tensão axial (P/A)",
+           "flexao": "Tensão de flexão (M3/S33 + M2/S22)", "von_mises": "Tensão de von Mises (estimada)"}
+
+
+def tensao_elementos(proj, rod, tipo: str = "normal", passo: int = -1) -> np.ndarray:
+    """Tensão (MPa) em cada elemento da malha, a maior das duas pontas, pelas propriedades da seção da barra
+    (como o "Frame stresses" do SAP2000): normal = |P|/A + |M3|/S33 + |M2|/S22 (S = menor módulo elástico da
+    seção: fibra mais solicitada); von Mises = √(σ² + 3τ²) com τ = maior corte (V/Av) + torção (T·t/J; tubo:
+    T·r/J). Trechos rígidos e links (sem barra) = 0."""
+    if tipo not in TENSOES:
+        raise ValueError(f"tensão '{tipo}' desconhecida")
+    F = rod.passos[passo].esforcos
+    g = proj.geometria(rod.combo)
+    out = np.zeros(len(F))
+    props = {}
+    for e, f in enumerate(g["barra"]):
+        b = proj.sap.barras.get(int(f))
+        if b is None or e >= len(F):
+            continue
+        nm = b["secao"]
+        if nm not in props:
+            props[nm] = _props_tensao(proj.sap.secoes[nm])
+        A, S33, S22, Av2, Av3, J, t = props[nm]
+        val = 0.0
+        for o in (0, 6):
+            P, V2, V3, T, M2, M3 = np.abs(F[e, o:o + 6])
+            ax = P / A if A else 0.0
+            fl = (M3 / S33 if S33 else 0.0) + (M2 / S22 if S22 else 0.0)
+            if tipo == "axial":
+                v = ax
+            elif tipo == "flexao":
+                v = fl
+            elif tipo == "normal":
+                v = ax + fl
+            else:
+                tau = max(V2 / Av2 if Av2 else 0.0, V3 / Av3 if Av3 else 0.0) + (T * t / J if J else 0.0)
+                v = float(np.sqrt((ax + fl) ** 2 + 3 * tau ** 2))
+            val = max(val, v)
+        out[e] = val
+    return out
