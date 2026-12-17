@@ -4,9 +4,9 @@ aba Cargas (~3,8 s). Aqui as linhas ficam como estão (números crus) e o texto 
 célula aparece na tela (ou quando alguém pede texto()).
 
 Mesma interface que o editor e os testes usam da Tabela (QTableWidget): preencher, texto, item(i, j).text()/
-setText, setItem, cellWidget, setCurrentCell, caixa, linhas_selecionadas, removeRow, rowCount, cellChanged e
-horizontalHeaderItem (menu das colunas). Caixas de escolha (ComboAdiado) como na Tabela: na hora em tabela
-pequena, ao entrar na célula em tabela grande."""
+setText, setItem, cellWidget, setCurrentCell, caixa, linhas_selecionadas, removeRow, rowCount, cellChanged,
+itemSelectionChanged e horizontalHeaderItem (menu das colunas). Caixas de escolha (ComboAdiado) como na Tabela:
+na hora em tabela pequena, ao entrar na célula em tabela grande."""
 from __future__ import annotations
 
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, Signal
@@ -87,6 +87,7 @@ class _Item:
 class TabelaModelo(QTableView):
     cellChanged = Signal(int, int)
     currentCellChanged = Signal(int, int, int, int)
+    itemSelectionChanged = Signal()
 
     def __init__(self, colunas, so_leitura=(), formatos: dict | None = None):
         super().__init__()
@@ -101,6 +102,7 @@ class TabelaModelo(QTableView):
         self.setSelectionBehavior(QAbstractItemView.SelectRows)
         self._adiadas: dict = {}
         self.selectionModel().currentChanged.connect(self._mudou_atual)
+        self.selectionModel().selectionChanged.connect(lambda *_: self.itemSelectionChanged.emit())
 
     # ---- preencher / ler -------------------------------------------------------------------------------------
     def preencher(self, linhas) -> None:

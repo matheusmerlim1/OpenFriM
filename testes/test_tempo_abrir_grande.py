@@ -13,6 +13,7 @@ pytest.importorskip("pyvistaqt")
 from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtWidgets import QComboBox  # noqa: E402
 
+from nucleo import modelador as M  # noqa: E402
 from nucleo.modelador import escrever_s2k  # noqa: E402
 from testes.modelos_grandes import andaime_grande  # noqa: E402
 
@@ -117,3 +118,46 @@ def test_mesmo_modelo_que_a_leitura_direta(j, tmp_path):
     assert {f: (d["i"], d["j"], d["secao"]) for f, d in a.barras.items()} == \
         {f: (d["i"], d["j"], d["secao"]) for f, d in b.barras.items()}
     assert [(j_, F.tolist()) for j_, F in a.padroes["LIVE"].nos] == [(j_, F.tolist()) for j_, F in b.padroes["LIVE"].nos]
+
+
+def test_criar_janela_nao_le_o_catalogo(monkeypatch):
+    """Criar a janela não lê o catálogo de perfis (lento, do SOLIDWORKS): as listas de perfis das abas Seções e
+    Barras são montadas quando usadas. (Abrir um modelo pode ler, p. ex. para o contorno 3D dos perfis.)"""
+    n = {"cat": 0}
+    orig = M.catalogo
+
+    def conta():
+        n["cat"] += 1
+        return orig()
+    monkeypatch.setattr(M, "catalogo", conta)
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    from interface.app import Janela
+    j = Janela(fora_da_tela=True)
+    try:
+        assert n["cat"] == 0
+        j.editor.cb_secao_nova.count()                   # usar a lista monta (lê o catálogo)
+        j.editor.cb_perfil.count()
+        assert n["cat"] == 2
+    finally:
+        j.modificado = False
+        j.close()
+
+
+def test_aba_barras_texto_so_ao_mostrar(j, tmp_path):
+    from interface.editor_abas.tabela_modelo import TabelaModelo
+    from interface.editor_abas.util import fmt
+    j.abrir(str(_grande(tmp_path, 50)))
+    j.show()
+    j.mostrar_aba("Barras")
+    t = j.editor.t_barras
+    assert isinstance(t, TabelaModelo) and _caixas(t) == 0
+    f = int(t.texto(4, 0))
+    b = j.proj.sap.barras[f]
+    L = float(np.linalg.norm(j.proj.sap.juntas[b["j"]] - j.proj.sap.juntas[b["i"]]))
+    assert t.texto(4, 7) == fmt(L, 0) and t.texto(4, 3) == b["secao"]
+    from interface.editor_abas.nos_barras import ROTULAS
+    for i in range(0, t.rowCount(), max(t.rowCount() // 300, 1)):   # rótulas: o mesmo nome do next() antigo
+        b = j.proj.sap.barras[int(t.texto(i, 0))]
+        ri = next((k for k, v in ROTULAS.items() if tuple(x + "I" for x in v) == tuple(b["rel_i"])), "—")
+        rj = next((k for k, v in ROTULAS.items() if tuple(x + "J" for x in v) == tuple(b["rel_j"])), "—")
+        assert (t.texto(i, 4), t.texto(i, 5)) == (ri, rj)

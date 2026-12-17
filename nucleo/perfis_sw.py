@@ -14,6 +14,7 @@ import json
 import math
 import os
 import re
+import threading
 from functools import lru_cache
 from pathlib import Path
 
@@ -376,10 +377,23 @@ def catalogo_de_brutos(bruto: dict, existentes=()) -> tuple[dict, list[str]]:
     return cat, avisos
 
 
+_TRAVA = threading.Lock()
+
+
 @lru_cache(maxsize=1)
-def carregar() -> dict:
-    """Catálogo local dos perfis do SOLIDWORKS (vazio se não foi importado nesta máquina)."""
+def _ler() -> dict:
     try:
         return json.loads(ARQ_CATALOGO.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
+
+
+def carregar() -> dict:
+    """Catálogo local dos perfis do SOLIDWORKS (vazio se não foi importado nesta máquina). Lido uma vez só, mesmo
+    com a leitura em 2º plano (secoes.precarregar) em andamento: quem chega depois espera a mesma leitura."""
+    with _TRAVA:
+        return _ler()
+
+
+carregar.cache_clear = _ler.cache_clear
+carregar.cache_info = _ler.cache_info

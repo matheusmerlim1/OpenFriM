@@ -5,7 +5,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QComboBox, QCompleter, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit,
     QMessageBox, QVBoxLayout, QWidget)
 from nucleo import modelador as M
-from interface.editor_abas.util import Tabela, botao, combo, fmt, num
+from interface.editor_abas.util import ComboPreguicoso, Tabela, botao, combo, fmt, num
 
 
 class SecoesMateriaisMixin:
@@ -20,9 +20,7 @@ class SecoesMateriaisMixin:
         v.addWidget(self.t_secoes)
         c1 = QGroupBox("Do catálogo (AISC, Gerdau, DIN 1025, ArcelorMittal — perfis I, U e tubo redondo)")
         f1 = QHBoxLayout(c1)
-        self.cb_perfil = QComboBox()
-        self.cb_perfil.setEditable(True)
-        self.cb_perfil.addItems(sorted(M.catalogo(), key=self._ordem_perfil))
+        self.cb_perfil = ComboPreguicoso(lambda cb: cb.addItems(sorted(M.catalogo(), key=self._ordem_perfil)))   # lista ao usar
         self.cb_perfil.completer().setFilterMode(Qt.MatchContains)
         self.cb_perfil.completer().setCompletionMode(QCompleter.PopupCompletion)
         self.cb_perfil.setCurrentText("W150X29.8")

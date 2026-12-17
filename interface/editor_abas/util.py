@@ -125,6 +125,51 @@ def combo(itens, atual=None, ao_mudar=None) -> QComboBox:
     return c
 
 
+class ComboPreguicoso(QComboBox):
+    """Caixa editável cuja lista só é montada (preencher(caixa)) quando alguém vai usá-la — abrir a lista, entrar
+    na caixa ou pedir count/itemText. Rodada 2 de tempo (17/dez): as listas de ~9 000 perfis das abas Seções e Barras
+    liam o catálogo do SOLIDWORKS (~0,8 s) ao criar a janela e ordenavam tudo de novo a cada recarregar. O texto
+    digitado/definido vale sem a lista."""
+
+    def __init__(self, preencher=None):
+        super().__init__()
+        self.setEditable(True)
+        self._preencher = preencher
+
+    def adiar(self, preencher, texto: str = "") -> None:
+        """Troca a lista por outra, montada só quando for usada; texto atual = texto."""
+        self.clear()
+        self._preencher = preencher
+        self.setCurrentText(texto)
+
+    def garantir(self) -> None:
+        """Monta a lista agora (uma vez), mantendo o texto atual."""
+        if self._preencher is None:
+            return
+        f, self._preencher = self._preencher, None
+        txt = self.currentText()
+        self.blockSignals(True)
+        f(self)
+        self.setCurrentText(txt)
+        self.blockSignals(False)
+
+    def showPopup(self):
+        self.garantir()
+        super().showPopup()
+
+    def focusInEvent(self, ev):
+        self.garantir()
+        super().focusInEvent(ev)
+
+    def count(self) -> int:
+        self.garantir()
+        return super().count()
+
+    def itemText(self, i: int) -> str:
+        self.garantir()
+        return super().itemText(i)
+
+
 def botao(txt, func) -> QPushButton:
     b = QPushButton(txt)
     b.clicked.connect(func)
