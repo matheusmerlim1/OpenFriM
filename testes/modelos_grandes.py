@@ -167,3 +167,44 @@ def andaime_solto(nx: int = 6, ny: int = 2, nz: int = 4, n_combos: int = 6, feix
         casos = [("DEAD", 1.0 + 0.1 * (c % 3))] + [(p, round(float(rng.uniform(-1.5, 1.5)), 3)) for p in PADROES]
         M.definir_combinacao(m, f"C{c + 1}", [x for x in casos if x[1]])
     return m
+
+
+def portico_misto(casca: bool = False):
+    """Pórtico espacial com o que muda a malha ou a carga de cada combinação: trecho parcial de carga (corta a barra),
+    carga pontual na barra e em nó de link, recalque, deformação imposta, ponto de inserção, rótula, link rígido e
+    área de carga One way (vai às barras). K1 e K6 (e K4) têm os mesmos pontos de carga; K2, K3 e K5 não.
+    casca: mais uma área de casca (malha de cascas: sem malha reaproveitada)."""
+    from nucleo.conversor_sap import CargaPonto, DIRECOES
+    m = portico(1)
+    m.combos.clear()
+    b, c = 2, 3
+    e, f = M.adicionar_no(m, 4000, 3000, 3000), M.adicionar_no(m, 0, 3000, 3000)
+    g, h = M.adicionar_no(m, 4000, 3000, 0), M.adicionar_no(m, 0, 3000, 0)
+    for i, j in ((c, e), (e, f), (f, b), (g, e), (h, f)):
+        M.adicionar_barra(m, i, j, "W")
+    for n in (g, h):
+        M.definir_apoio(m, n, (True,) * 6)
+    m.barras[5]["cardinal"] = 2
+    M.definir_rotulas(m, 6, ("M2I", "M3I"), ())
+    k = M.adicionar_no(m, 2000, 1500, 3500)
+    M.adicionar_link(m, k, 2, M.prop_link_para(m, [True] * 6))
+    for p in ("T", "P", "R", "S", "A"):
+        m.padroes[p] = M.Padrao(p, 0.0)
+    M.carga_distribuida(m, "T", 4, "Gravity", 3.0, 5.0, a=500.0, b=2500.0)
+    m.padroes["P"].pontos.append(CargaPonto(2, DIRECOES["Gravity"], 1300.0, 8000.0))
+    m.padroes["P"].nos.append((k, np.array([0.0, 0.0, -2000.0, 0, 0, 0])))
+    m.padroes["R"].recalques.append((g, np.array([0.0, 0.0, -3.0, 0, 0, 0])))
+    m.padroes["S"].deformacoes.append((4, 2e-4))
+    M.definir_secao_area(m, "PISO", "carga", distribuicao="One way")
+    M.carga_area(m, "A", M.adicionar_area(m, [b, c, e, f], "PISO"), DIRECOES["Gravity"], 0.004)
+    if casca:
+        M.definir_secao_area(m, "CH", "casca", espessura=10.0)
+        M.adicionar_area(m, [1, 2, 6, 8], "CH")
+    for nome, casos in (("K1", [("DEAD", 1.0), ("H", 1.0), ("Q", 1.0)]),
+                        ("K2", [("DEAD", 1.2), ("T", 1.5), ("H", -1.0)]),
+                        ("K3", [("DEAD", 1.0), ("P", 1.4), ("Q", 0.7)]),
+                        ("K4", [("DEAD", 1.0), ("R", 1.0), ("S", 1.0), ("A", 1.0)]),
+                        ("K5", [("T", 0.8), ("P", 1.1), ("R", 0.5), ("S", -1.0), ("A", 1.2), ("Q", 0.3)]),
+                        ("K6", [("DEAD", 0.9), ("H", 1.0), ("Q", 1.0)])):
+        M.definir_combinacao(m, nome, casos)
+    return m

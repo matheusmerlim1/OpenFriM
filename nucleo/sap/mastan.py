@@ -5,17 +5,20 @@ from pathlib import Path
 import numpy as np
 from nucleo import areas as AR
 from nucleo.modelo import Barra, Ligacao, Material, Modelo, No, Secao
-from nucleo.sap.constantes import GRAVIDADE, MODS, SAP_PARA_MASTAN, _GDL_NULO_MASTAN, cruz
-from nucleo.sap.modelo_sap import LINK_FATOR, LINK_NULO, ModeloSAP, expandir, padrao
-from nucleo.sap.areas_sap import _areas_na_malha, _cargas_area_analise, _tipo_area
-from nucleo.sap.geometria import _ligacao, _media_trapezios, _offset_cardinal, angulo_principal, deslocamentos_no, nos_no_meio
+from nucleo.sap.constantes import MODS, SAP_PARA_MASTAN, _GDL_NULO_MASTAN, cruz
+from nucleo.sap.modelo_sap import LINK_FATOR, LINK_NULO, ModeloSAP, expandir
+from nucleo.sap import mastan_cargas as MC
+from nucleo.sap.areas_sap import _areas_na_malha, _tipo_area
+from nucleo.sap.geometria import _ligacao, _offset_cardinal, angulo_principal, deslocamentos_no, nos_no_meio
 
 
 def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool = False,
-                  rigido_fator: float = 30.0, transladar: bool = True) -> tuple[Modelo, dict]:
+                  rigido_fator: float = 30.0, transladar: bool = True, cargas: dict | None = None,
+                  registro: dict | None = None) -> tuple[Modelo, dict]:
     """Modelo do MASTAN2 (coordenadas MASTAN2) para uma combinação. Retorna (modelo, mapa) — mapa liga juntas/barras do
-    SAP aos nós/elementos do MASTAN2."""
-    casos = expandir(m, combo)
+    SAP aos nós/elementos do MASTAN2. cargas = as de mastan_cargas.cargas_da_combinacao (já calculadas); registro
+    (dict) recebe o que a malha reaproveitada precisa (nucleo.sap.mastan_cargas.com_molde)."""
+    cg = cargas if cargas is not None else MC.cargas_da_combinacao(m, expandir(m, combo))   # nucleo.sap.mastan_cargas
     mod = Modelo(titulo=f"{Path(m.arquivo).stem} — {combo}", unidades="N, mm")
     mapa = {"juntas": {}, "barras": {}, "ligacoes_rigidas": []}
 
@@ -123,49 +126,10 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
         mod.vinculos.append((mapa["juntas"][lk["i"]], mapa["juntas"][lk["j"]], gdl))
 
     # cargas por barra e nodais, já multiplicadas pelos fatores da combinação
-    cargas_barra: dict[int, list] = {}
-    pontuais: dict[int, list] = {}
-    nodais: dict[int, np.ndarray] = {}
-    recalques: dict[int, np.ndarray] = {}
-    deformacoes: dict[int, float] = {}
-    peso = 0.0
-    for caso, fc in casos:
-        p = padrao(m, caso)
-        peso += fc * p.peso_proprio
-        for j, F in p.nos:
-            nodais[j] = nodais.get(j, np.zeros(6)) + fc * np.asarray(F, float)   # carga salva como lista também
-        for cb in p.barras:
-            cargas_barra.setdefault(cb.barra, []).append((fc * cb.direcao, cb.trechos))
-        for cp in getattr(p, "pontos", []):
-            pontuais.setdefault(cp.barra, []).append((cp.dist, fc * cp.P * cp.direcao))
-        for j, U in getattr(p, "recalques", []):
-            recalques[j] = recalques.get(j, np.zeros(6)) + fc * U
-        for f, e in getattr(p, "deformacoes", []):
-            deformacoes[f] = deformacoes.get(f, 0.0) + fc * e
-    cargas_casca = _cargas_area_analise(m, casos, cargas_barra, nodais, peso_padrao=lambda c: padrao(m, c))
-    for f, b in m.barras.items():
-        if peso:
-            s, mt = m.secoes[b["secao"]], m.materiais[m.secoes[b["secao"]]["Material"]]
-            L = np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]])
-            wm = float(s.get("WMod", 1.0) or 1.0) * b.get("mod", {}).get("WMod", 1.0)
-            q = mt["gama"] * s["Area"] * wm
-            cargas_barra.setdefault(f, []).append((peso * GRAVIDADE, [(0.0, L, q, q)]))
-    if peso:                                         # tampas e cordões de solda: peso no nó (nucleo.acessorios)
-        from nucleo.acessorios import pesos as _pesos_acessorios
-        for j, w in _pesos_acessorios(m):
-            nodais[j] = nodais.get(j, np.zeros(6)) + np.r_[peso * w * GRAVIDADE, 0.0, 0.0, 0.0]
-    perdida = np.zeros(3)
-    for j, F in nodais.items():
-        if j not in ligados:      # carga em nó inativo: o SAP2000 também não a aplica
-            perdida += F[:3]
-            continue
-        n = mod.no(mapa["juntas"][j])
-        Fx, Fy, Fz, Mx, My, Mz = F
-        n.carga = (Fx, Fz, -Fy, Mx, Mz, -My)
-    for j, U in recalques.items():                 # deslocamento imposto no apoio (eixos MASTAN2)
-        n = mod.no(mapa["juntas"][j])
-        n.recalque = (U[0], U[2], -U[1], U[3], U[5], -U[4])
-    mapa["recalques"] = len(recalques)
+    cargas_barra, pontuais, cargas_casca = cg["barra"], cg["pontuais"], cg["casca"]
+    perdida = MC.aplicar_nodais(mod, mapa["juntas"], ligados, cg)
+    mapa["recalques"] = len(cg["recalques"])
+    plano = {}                                       # barra → (elementos, eixos, cortes, nós) para o molde
 
     # barras
     from nucleo import abracadeira_giro as AG       # abraçadeiras que giram: rótula na ponta do tubo 2 (padrão)
@@ -239,26 +203,16 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
         R = eixos_locais(np.zeros(3), xm, beta)      # o mesmo em todos os trechos (fora do laço: andaime grande)
         sec_b, mat_b = secao_de(b["secao"], b.get("mod")), mat_id[s["Material"]]
         for k in range(len(cortes) - 1):
-            a, c = cortes[k], cortes[k + 1]
-            q = np.zeros(3)
-            for dvec, tr in cargas_barra.get(f, []):
-                q += dvec * _media_trapezios(tr, a, c)
-            wloc = R @ (SAP_PARA_MASTAN @ q)
             lig_i = _ligacao(AG.liberacoes(m, f, "i", giro)) if k == 0 else Ligacao()
             lig_j = _ligacao(AG.liberacoes(m, f, "j", giro)) if k == len(cortes) - 2 else Ligacao()
             mod.barras.append(Barra(len(mod.barras) + 1, nos_b[k], nos_b[k + 1], sec_b, mat_b, beta=beta,
-                                    lig_i=lig_i, lig_j=lig_j,
-                                    carga_unif=tuple(float(v) for v in wloc),
-                                    temperatura=(deformacoes.get(f, 0.0), 0.0, 0.0, 1.0) if deformacoes.get(f) else
-                                    (0.0, 0.0, 0.0, 0.0)))
+                                    lig_i=lig_i, lig_j=lig_j))
             ids.append(len(mod.barras))
         mapa["barras"][f] = {"elementos": ids, "estacoes": cortes, "theta": theta}
-        for x, F in pontuais.get(f, []):           # força pontual → nó do corte (eixos MASTAN2)
-            k = int(np.argmin([abs(c - x) for c in cortes]))
-            n = mod.no(nos_b[k])
-            Fm = SAP_PARA_MASTAN @ F
-            n.carga = tuple(np.add(n.carga, [Fm[0], Fm[1], Fm[2], 0.0, 0.0, 0.0]))
-    AG.aplicar(mod, mapa, giro)
+        plano[f] = (list(ids), R, list(cortes), list(nos_b))
+        MC.aplicar_barra(mod, f, ids, R, cortes, nos_b, cg)      # cargas dos trechos e pontuais
+    giros = []
+    AG.aplicar(mod, mapa, giro, giros)
     # links com comprimento: barra rígida entre os dois nós; rotação livre (R2/R3) = rótula na ponta J
     mapa["links"] = {}
     from nucleo.solver import eixos_locais
@@ -286,6 +240,8 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
             n.x, n.y, n.z = n.x - o[0], n.y - o[1], n.z - o[2]
     mapa["origem"] = o.tolist()
     mapa["carga_perdida"] = perdida.tolist()
+    if registro is not None:
+        registro.update(barras=plano, giros=giros, ligados=ligados)
     return mod, mapa
 
 
