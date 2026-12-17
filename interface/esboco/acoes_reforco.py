@@ -181,6 +181,7 @@ class AcoesReforcoMixin:
         r = ACC.reforco(self.m, S.esboco_do_modelo(self.m), a["no"], a["barras"], a["d1"], a["d2"], a["espessura"],
                         nome=self._fs.get("editando"), **{k: a[k] for k in RF.PADRAO})
         self._ultimo_reforco = {k: a[k] for k, *_ in CAMPOS_REFORCO}
+        self._fs["editando"] = r["nome"]                     # Recarregar: o próximo troca este, não cria outro
         j.log(f"{r['nome']}: {RF.FORMAS[r['forma']].lower()}, {r['d1']:g} × {r['d2']:g} mm, {r['espessura']:g} mm, "
               f"{RF.POSICOES[r['posicao']].lower()}, no nó {r['no']} ({RF.massa(self.m, r):.2f} kg; casca na análise).")
         return True

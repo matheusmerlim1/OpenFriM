@@ -70,13 +70,6 @@ def _icone_extra(nome, p, pen, ponto, azul, cinza, laranja):
         pen(laranja, 2.0)
         p.drawEllipse(QPointF(6, 6), 3.6, 3.6)
         p.drawEllipse(QPointF(6, 16), 3.6, 3.6)
-    elif nome == "recarregar":                             # seta em círculo (aplicar e continuar)
-        pen(QColor("#2e7d32"), 2.6)
-        p.drawArc(QRectF(6, 6, 20, 20), 60 * 16, 290 * 16)
-        p.setBrush(QColor("#2e7d32"))
-        p.setPen(Qt.NoPen)
-        p.drawPolygon(QPolygonF([QPointF(17, 1), QPointF(25, 6.5), QPointF(17, 11.5)]))
-        p.setBrush(Qt.NoBrush)
     elif nome == "dividir":                                # linha partida em duas por um ponto
         pen(azul, 2.2)
         p.drawLine(QPointF(3, 22), QPointF(14, 14))

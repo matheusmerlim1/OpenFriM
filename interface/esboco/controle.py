@@ -44,9 +44,10 @@ from interface.esboco.painel_ferramenta import PainelFerramenta
 from interface.esboco.acoes_chapa import AcoesChapaMixin
 from interface.esboco.painel_chapa import PainelChapa
 from interface.esboco.tesoura import TesouraMixin
+from interface.esboco.recarregar import RecarregarMixin
 
 
-class ControleEsboco(PlanoMixin, PlanoPMMixin, TelaMixin, CliquesMixin, RelacoesMixin, AcoesMembroMixin, DesenhoEsbocoMixin,
+class ControleEsboco(RecarregarMixin, PlanoMixin, PlanoPMMixin, TelaMixin, CliquesMixin, RelacoesMixin, AcoesMembroMixin, DesenhoEsbocoMixin,
                      PreviaMixin, BarraContextoMixin, EsbocosMixin, AcoesChapaMixin, FaceChapaMixin, AcoesCantoMixin,
                      AcoesSoldagemMixin, AcoesReforcoMixin, DesenhoSoldagemMixin, PreviaSoldaMixin, ReferenciaArvoreMixin,
                      AcoesFuroMixin, Previa3DMixin, AcoesPegaVigaMixin, AcoesPlataformaMixin, AcoesMaoMixin, AcoesEnvolveMixin, AcoesTrelicaMixin, AcoesTubosMixin, TesouraMixin, QObject):
@@ -93,27 +94,27 @@ class ControleEsboco(PlanoMixin, PlanoPMMixin, TelaMixin, CliquesMixin, Relacoes
         self.pmp = PainelPlano()                                    # PropertyManager "Plano" (referências)
         self.area_pmp = rolagem(self.pmp)
         self.pmp.ok.connect(self.aplicar_plano_pm)
-        self.pmp.cancelar.connect(self.fechar_plano_pm)
+        self.pmp.cancelar.connect(lambda: self.cancelar_pm("plano"))
         self.pmp.mudou.connect(lambda: self.atualizar_plano_pm() if self.criando_plano else None)
         self.pep.cancelar.connect(lambda: self.cancelar_escolha())
         self.pep.passou.connect(lambda n: self.passar_plano(n) if self.escolhendo else None)
         self.pep.escolheu.connect(lambda n: self.escolher_plano(n))
         self.pep.editar.connect(lambda n: self.editar_esboco(n, self.escolhendo or "selecionar"))
         self.pe.ok.connect(lambda: self.sair(True))
-        self.pe.cancelar.connect(lambda: self.sair(False))
+        self.pe.cancelar.connect(lambda: self.cancelar_pm("esboco"))
         self.pfs = PainelFerramenta()                               # PropertyManager das ferramentas de soldagem
         self.area_pfs = rolagem(self.pfs)
         self.pfs.ok.connect(lambda: self.aplicar_solda() if self.ferr_solda != "aparar" else self.fechar_solda())
-        self.pfs.cancelar.connect(self.fechar_solda)
+        self.pfs.cancelar.connect(lambda: self.cancelar_pm("solda"))
         self.pfs.mudou.connect(self._fs_mudou)
         self.pch = PainelChapa()                                    # PropertyManager Chapa (Ressalto extrudado)
         self.area_pch = rolagem(self.pch)
         self.pch.ok.connect(self.aplicar_chapa)
-        self.pch.cancelar.connect(self.fechar_chapa)
+        self.pch.cancelar.connect(lambda: self.cancelar_pm("chapa"))
         self.pch.mudou.connect(lambda: self.j.desenhar() if self.chapa_pm else None)
         self.pch.esboco_mudou.connect(self.trocar_esboco_chapa)
         self.pmb.ok.connect(self.aplicar_membro)
-        self.pmb.cancelar.connect(self.fechar_membro)
+        self.pmb.cancelar.connect(lambda: self.cancelar_pm("membro"))
         self.pe.cb_plano.currentIndexChanged.connect(self._plano_escolhido)
         self.pe.bt_novo_plano.clicked.connect(lambda *_: self.abrir_plano_pm())
         self.pe.bt_normal.clicked.connect(lambda *_: self.normal_a())
@@ -153,5 +154,6 @@ class ControleEsboco(PlanoMixin, PlanoPMMixin, TelaMixin, CliquesMixin, Relacoes
         self.pmb.sp_ang.valueChanged.connect(lambda _: self.j.desenhar() if self.membro else None)
         self.pmb.ck_ver3d.toggled.connect(lambda _: self.j.desenhar() if self.membro else None)
         self.pmb.perfil_mudou.connect(lambda: self.j.desenhar() if self.membro else None)
+        self.ligar_recarregar()                                     # botão Recarregar (Ctrl+B) dos painéis
 
     PREVIA_COTA = ("cota_prev_seg", "cota_prev_tri", "cota_prev_txt")
