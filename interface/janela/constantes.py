@@ -3,7 +3,7 @@ from __future__ import annotations
 import numpy as np
 
 
-VERSAO = "0.6.0"
+VERSAO = "0.6.1"
 VISTAS = ["Modelo (seções)", "Cargas (todas)", "Cargas", "Deformada", "Esforço P", "Esforço V2", "Esforço V3", "Esforço T", "Esforço M2",
           "Esforço M3", "Tensão normal", "Tensão axial", "Tensão de flexão", "Tensão de von Mises", "Razão (norma)",
           "Modo de flambagem"]
