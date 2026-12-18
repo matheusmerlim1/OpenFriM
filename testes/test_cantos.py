@@ -77,3 +77,24 @@ def test_malha_dos_perfis_sai_cortada():
     K.definir(m, S.esboco_do_modelo(m), b, "topo2")
     depois = malha_modelo(m, [f1])
     assert antes.bounds[1] == pytest.approx(1000, abs=0.5) and depois.bounds[1] == pytest.approx(896.5, abs=0.5)
+
+
+def test_canto_em_t_com_viga_partida_corta_o_pilar():
+    """Bug de 18/dez ("o Canto do perfil não funciona"): onde o pilar chega a uma viga contínua, o nó tem 3 barras
+    (a viga partida + o pilar) e o acabamento 3D só era feito com exatamente 2 — o botão não mudava nada na vista.
+    Agora as duas metades da viga em linha reta contam como um perfil que passa (topo 1) ou que para (topo 2)."""
+    from nucleo.edicao.secoes import secao_para
+    m = MD.novo_modelo()
+    sec = secao_para(m, "W200X26.6", "A36")
+    n = [MD.adicionar_no(m, *p) for p in ((0, 0, 1000), (1000, 0, 1000), (2000, 0, 1000), (1000, 0, 0))]
+    v1, v2 = MD.adicionar_barra(m, n[0], n[1], sec), MD.adicionar_barra(m, n[1], n[2], sec)
+    pil = MD.adicionar_barra(m, n[3], n[1], sec)
+    e = S.esboco_do_modelo(m)
+    assert n[1] in K.encontros(m)
+    K.definir(m, e, n[1], "topo1", ordem=[v1, v2, pil])                  # a viga passa: o pilar para embaixo dela
+    assert np.allclose(_pontas(m, pil, "j")[:, 2], 1000 - 103.5, atol=0.5)
+    assert (v1, "j") not in K.planos_de_corte(m, e) and (v2, "i") not in K.planos_de_corte(m, e)
+    K.definir(m, e, n[1], "topo2", ordem=[v1, v2, pil])                  # o pilar passa: as metades da viga param
+    assert np.allclose(_pontas(m, v1, "j")[:, 0], 1000 - 103.5, atol=0.5)
+    assert np.allclose(_pontas(m, v2, "i")[:, 0], 1000 + 103.5, atol=0.5)
+    assert np.allclose(_pontas(m, pil, "j")[:, 2].max(), 1000 + 103.5, atol=0.5)   # e o pilar cobre a viga

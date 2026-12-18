@@ -77,7 +77,7 @@ class AcoesCantoMixin:
         j.canto.mostrar("canto_perfil")
         n = len(c["ordem"])
         j.log(f"Canto no nó {nomes['_no']} ({n} barras): escolha o acabamento; ✓ (Enter) grava, ✗ cancela." +
-              ("" if n == 2 else " O acabamento 3D só vale para 2 barras; a ligação vale para todas."))
+              ("" if n == 2 else " Barras em linha reta contam como um perfil que passa pelo nó (topo 1/2)."))
         self._previa_canto()
         self._posicionar_popup()
         return True

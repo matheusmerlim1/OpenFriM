@@ -124,10 +124,67 @@ def _alcance(aneis, eixo_ponto, d) -> float:
     return max(float(((np.asarray(r, float) - eixo_ponto) @ d).max()) for r in aneis)
 
 
+def _grupos(ordem, dirs, tol: float = 1e-6) -> list[list[int]]:
+    """Barras do nó agrupadas por membro: duas em linha reta (direções opostas) são o mesmo perfil que passa pelo nó
+    (ex.: viga partida onde o pilar chega). Na ordem de corte."""
+    grupos: list[list[int]] = []
+    for f in ordem:
+        g = next((g for g in grupos if len(g) == 1 and float(dirs[g[0]] @ dirs[f]) < -1 + tol), None)
+        if g is None:
+            grupos.append([f])
+        else:
+            g.append(f)
+    return grupos
+
+
+def planos_no(P, ordem, pontas, dirs, solidos, tratamento, folga=0.0) -> dict:
+    """{(barra, ponta): (origem, normal)} de um encontro no ponto P. dirs = {barra: direção do nó para dentro dela};
+    solidos = {barra: (anéis, eixo)}. 2 barras: meia-esquadria ou topo como antes. 3 ou mais (16→18/dez: em T, cruz,
+    K — antes nada acontecia e o canto parecia não funcionar): as barras em linha reta formam um membro; no topo o
+    membro da 1ª (topo1) ou da 2ª (topo2) passa e os outros param na face dele; meia-esquadria só com dois membros
+    de uma barra cada."""
+    g = float(folga)
+    grupos = _grupos(ordem, dirs)
+    out = {}
+    if tratamento == "esquadria":
+        if len(grupos) != 2 or any(len(x) != 1 for x in grupos):
+            return out
+        a, b = grupos[0][0], grupos[1][0]
+        n = dirs[a] - dirs[b]
+        if np.linalg.norm(n) < 1e-9:
+            return out
+        n = n / np.linalg.norm(n)                                   # plano bissetor (contém a + b e a × b)
+        out[(a, pontas[a])] = (P + n * g / 2, -n)                   # folga medida ⟂ ao corte
+        out[(b, pontas[b])] = (P - n * g / 2, n)
+        return out
+    if len(grupos) < 2:
+        return out
+    k = 0 if tratamento == "topo1" else 1
+    passa = grupos[k]
+    da = dirs[passa[0]]
+    cobre = 0.0
+    for gr in grupos:
+        if gr is passa:
+            continue
+        for f in gr:
+            db = dirs[f]
+            perp_p = db - (db @ da) * da                            # direção da que para, ⟂ à que passa
+            perp_q = da - (da @ db) * db
+            if np.linalg.norm(perp_p) < 1e-9:
+                continue
+            perp_p, perp_q = perp_p / np.linalg.norm(perp_p), perp_q / np.linalg.norm(perp_q)
+            cobre = max(cobre, _alcance(solidos[f][0], P, -perp_q))  # a que passa vai até a face de fora da outra
+            recua = max(_alcance(solidos[q][0], P, perp_p) for q in passa)   # a que para encosta na face da que passa
+            out[(f, pontas[f])] = (P + db * (recua + g), -db)
+    if len(passa) == 1 and cobre > 0:                               # membro que passa termina no nó: cobre o outro
+        out[(passa[0], pontas[passa[0]])] = (P - da * cobre, -da)
+    return out
+
+
 def planos_de_corte(m, e: dict, solidos: dict | None = None) -> dict:
     """{(barra, ponta): (origem, normal)} — plano onde o perfil termina naquela ponta (normal para fora da barra).
     solidos = {barra: (anéis na ponta i, vetor do eixo)} (perfil_3d.solido; os que faltam são calculados).
-    Só cantos de 2 barras."""
+    Depois dos cantos, os Aparar/Estender de perfil (nucleo.aparar_perfil) — o último vale."""
     from .perfil_3d import solido
     solidos = {} if solidos is None else solidos
     out = {}
@@ -135,8 +192,8 @@ def planos_de_corte(m, e: dict, solidos: dict | None = None) -> dict:
         if c["tratamento"] == "nenhum" or c["no"] not in m.juntas:
             continue
         pontas = dict(barras_no(m, c["no"]))
-        ordem = [f for f in c.get("ordem", []) if f in pontas]
-        if len(ordem) != 2 or len(pontas) != 2:
+        ordem = [f for f in c.get("ordem", []) if f in pontas] + [f for f in pontas if f not in c.get("ordem", [])]
+        if len(ordem) < 2:
             continue
         try:
             for f in ordem:
@@ -144,32 +201,15 @@ def planos_de_corte(m, e: dict, solidos: dict | None = None) -> dict:
                     solidos[f] = solido(m, f)
         except (KeyError, ZeroDivisionError, ValueError, FloatingPointError):
             continue
-        P = np.asarray(m.juntas[c["no"]], float)
         dirs = {}
         for f in ordem:
             u = np.asarray(solidos[f][1], float) / np.linalg.norm(solidos[f][1])
             dirs[f] = u if pontas[f] == "i" else -u                 # do nó para dentro da barra
-        a, b = ordem
-        g = float(c.get("folga", 0.0))
-        if c["tratamento"] == "esquadria":
-            n = dirs[a] - dirs[b]
-            if np.linalg.norm(n) < 1e-9:
-                continue
-            n /= np.linalg.norm(n)                                  # plano bissetor (contém a + b e a × b)
-            out[(a, pontas[a])] = (P + n * g / 2, -n)               # folga medida ⟂ ao corte
-            out[(b, pontas[b])] = (P - n * g / 2, n)
-            continue
-        passa, para = (a, b) if c["tratamento"] == "topo1" else (b, a)
-        da, db = dirs[passa], dirs[para]
-        perp_p = db - (db @ da) * da                                # direção da que para, ⟂ à que passa
-        perp_q = da - (da @ db) * db
-        if np.linalg.norm(perp_p) < 1e-9:
-            continue
-        perp_p, perp_q = perp_p / np.linalg.norm(perp_p), perp_q / np.linalg.norm(perp_q)
-        cobre = _alcance(solidos[para][0], P, -perp_q)              # a que passa vai até a face de fora da outra
-        recua = _alcance(solidos[passa][0], P, perp_p)              # a que para encosta na face da que passa
-        out[(passa, pontas[passa])] = (P - da * cobre, -da)
-        out[(para, pontas[para])] = (P + db * (recua + g), -db)
+        out.update(planos_no(np.asarray(m.juntas[c["no"]], float), ordem, pontas, dirs, solidos, c["tratamento"],
+                             c.get("folga", 0.0)))
+    if e.get("aparos"):
+        from .aparar_perfil import planos as _aparos
+        out.update(_aparos(m, e, solidos))
     return out
 
 
