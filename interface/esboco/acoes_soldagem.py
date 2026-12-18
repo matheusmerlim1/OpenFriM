@@ -227,7 +227,7 @@ class AcoesSoldagemMixin:
         """Furo: escolher o parafuso põe o diâmetro do furo de passagem (ISO 273). Treliça/torre: prévia acompanha."""
         if self.ferr_solda in MODOS_TRELICA:
             self.campos_trelica()
-            self.j.desenhar()
+            self.redesenhar_previa()
         elif self.ferr_solda in ("corte", "chanfro", "tampa"):
             self.j.desenhar()                               # prévia acompanha
         elif self.ferr_solda == "reforco":                # prévia acompanha cada valor
@@ -241,6 +241,22 @@ class AcoesSoldagemMixin:
                 w.setValue(d)
                 w.blockSignals(False)
             self.j.desenhar()
+
+    def redesenhar_previa(self):
+        """Campo mudado numa ferramenta de andaime/treliça/tubo: refaz SÓ a prévia (atores com nome, que se trocam
+        sozinhos) em vez da vista inteira — 0,4–0,6 s por campo no andaime de 6 900 barras (18/dez). Com a 2ª vista
+        aberta, fora do painel ou com j.desenhar trocado (recarregar.sem_desenhar), vai por j.desenhar como antes."""
+        j = self.j
+        pl = getattr(j, "vista", None)
+        if self.ferr_solda not in MODOS_TRELICA or pl is None or getattr(j, "vista2", None) is not None \
+                or not getattr(j, "proj", None) or "desenhar" in vars(j):
+            j.desenhar()
+            return
+        cam = pl.camera_position
+        self.desenhar_tubo_novo(pl)
+        self.desenhar_trelica(pl)
+        pl.camera_position = cam
+        pl.render()
 
     def fechar_solda(self):
         if self.ferr_solda is not None:
