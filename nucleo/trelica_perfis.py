@@ -155,7 +155,7 @@ def secao_dict(m, nome: str, material: str | None = None) -> dict:
 def secao(m, nome: str, material: str | None = None) -> str:
     """Seção do perfil no modelo (cria se preciso): do modelo/catálogo como antes (secao_para) ou paramétrica."""
     from nucleo.edicao.secoes import catalogo, garantir_material, material_padrao, secao_para
-    nome = canonico(nome)
+    nome = nome if nome in m.secoes else canonico(nome)
     if nome in m.secoes or nome in catalogo() or parametrico(nome) is None:
         return secao_para(m, nome, material)
     mat = garantir_material(m, material or material_padrao(m))
@@ -170,7 +170,7 @@ def secao(m, nome: str, material: str | None = None) -> str:
 def forma(m, nome: str) -> str:
     """Shape do SAP2000 do perfil ("" se não existe) — a interface habilita giro/inserção só nos perfis abertos."""
     try:
-        return str(secao_dict(m, canonico(nome)).get("Shape", ""))
+        return str(secao_dict(m, nome if m is not None and nome in m.secoes else canonico(nome)).get("Shape", ""))
     except (ValueError, KeyError):
         return ""
 

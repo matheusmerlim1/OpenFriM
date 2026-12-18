@@ -182,7 +182,8 @@ def previa(m, t: dict, segs: list) -> list:
     secs = {}
     for p in {p for _, _, p in segs}:
         try:
-            secs[p] = secao_dict(m, canonico(t.get(f"p_{p}", "")), mat)
+            nm = t.get(f"p_{p}", "")
+            secs[p] = secao_dict(m, nm if m is not None and nm in m.secoes else canonico(nm), mat)
         except (ValueError, KeyError):
             return []
     formas = {k: str(secs[p].get("Shape", "")) for k, (_, _, p) in enumerate(segs)}
