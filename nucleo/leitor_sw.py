@@ -134,28 +134,14 @@ def _encaixe_na_linha(contorno, pc, S, tam, girar) -> dict | None:
     """Encaixe com a linha num ponto cardinal (o caso comum): o contorno inteiro tem de cair sobre o corte (só nesse
     sentido — perfil vizinho encostado no mesmo corpo sólido sobra no corte e não atrapalha). None = não encaixou."""
     from scipy.spatial import cKDTree
+    from .sw_encaixe import buscar as _buscar
     arv = cKDTree(S)
     pontos = pontos_cardinais(contorno)
-
-    def erro(pk, teta):
-        return float(arv.query(_girar(pc - pk, teta))[0].mean())
-
     grade = np.radians(np.arange(0, 360, 3.0)) if girar else np.zeros(1)
     limite = max(0.003 * tam, 0.6)                      # a malha do SOLIDWORKS erra ~0,3 mm
 
-    def buscar(ancoras):
-        melhor = None
-        for pk in ancoras:
-            e = np.array([erro(pk, t) for t in grade])
-            i = int(np.argmin(e))
-            if melhor is None or e[i] < melhor[0] - 1e-6:
-                melhor = (float(e[i]), pk, float(grade[i]))
-        e0, pk, t0 = melhor
-        for h in ((np.radians(1.0), np.radians(0.2), np.radians(0.05)) if girar else ()):
-            cand = [t0 + j * h for j in range(-3, 4)]
-            ec = [erro(pk, t) for t in cand]
-            t0, e0 = cand[int(np.argmin(ec))], min(ec)
-        return e0, pk, t0
+    def buscar(ancoras):                                # grade âncora × ângulo + refino (nucleo.sw_encaixe)
+        return _buscar(arv, S, pc, ancoras, grade, girar)
 
     # 1º os pontos cardinais (o comum); depois os vértices do perfil ("Localizar perfil" do SOLIDWORKS: a linha
     # passa num vértice do esboço) → ponto cardinal mais perto + deslocamento do nó
