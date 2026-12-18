@@ -39,11 +39,11 @@ def test_desfazer_e_refazer_uma_carga(j):
     j.esb.historico.clear()
     j._atualizar_desfazer()
     assert not j.acoes_arquivo["desfazer"].isEnabled() and not j.acoes_arquivo["refazer"].isEnabled()
-    j.abrir_pm("dist")
-    j.pm.cb_padrao.setCurrentText("SC")
-    j.pm.definir_selecao([br["ab"]])
-    j.pm.sp_q.setValue(2.0)
-    assert j._pm_ok()
+    j.abrir_carga_clique("dist")
+    j.pcc.definir("padrao", "SC")
+    j.cc_definir_selecao([br["ab"]])
+    j.pcc.definir("valor", 2.0)
+    assert j.cc_aplicar()
     assert j.proj.sap.padroes["SC"].barras
     assert j.acoes_arquivo["desfazer"].isEnabled()
     j.acoes_arquivo["desfazer"].trigger()                         # ↶ volta: a carga some

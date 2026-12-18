@@ -43,13 +43,13 @@ class SimbolosMixin:
         if not m.restricoes:
             return 0
         s, desce = self._tam_apoio(set(m.restricoes))
-        em_previa = set(self.pm.nos_selecionados()) if self.pm_ativo and self.pm.modo == "fixacao" else set()
+        em_previa = self.cc_nos_em_previa()                # painel de fixação aberto: a prévia fica no lugar
         return desenhar_apoios(pl, [(r, m.juntas[j] - [0, 0, desce]) for j, r in m.restricoes.items()
                                     if j in m.juntas and j not in em_previa], s, nome="apoios")
 
     def _pontos_fixacao(self, pl):
-        """Acessório de fixação aberto: todos os nós aparecem como pontos que dá para escolher (os já fixados em azul),
-        e o nó ou a linha sob o cursor fica realçado — como os vértices e arestas no SOLIDWORKS."""
+        """Fixação (painel de cargas) ou Link abertos: todos os nós aparecem como pontos que dá para escolher (os já
+        fixados em azul), e o nó ou a linha sob o cursor fica realçado — como os vértices e arestas no SOLIDWORKS."""
         m = self.proj.sap
         livres = [m.juntas[j] for j in m.juntas if j not in m.restricoes]
         fixos = [m.juntas[j] for j in m.restricoes if j in m.juntas]
@@ -177,12 +177,11 @@ class SimbolosMixin:
         if ov is not None:
             ov.RemoveAllViewProps()
 
-    def _previa_apoio(self, pl):
-        """Acessório de fixação aberto: o símbolo do apoio escolhido em verde nos nós selecionados (muda com o tipo)."""
+    def _previa_apoio(self, pl, nos, r):
+        """Painel de fixação aberto: o símbolo do apoio escolhido (laranja) nos nós selecionados (muda com o tipo)."""
         from interface.simbolos_apoio import COR_PREVIA, desenhar_sap as desenhar_apoios
         m = self.proj.sap
-        nos = [j for j in self.pm.nos_selecionados() if j in m.juntas]
-        r = self.pm.restricao()
+        nos = [j for j in nos if j in m.juntas]
         if not nos or not any(r):
             return 0
         s, desce = self._tam_apoio(set(nos))

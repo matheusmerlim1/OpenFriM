@@ -39,10 +39,11 @@ CENAS: dict = {
     "membro": (D.MEMBRO, D.membro),
     "combinacao": (D.COMBINACAO, D.combinacao),
     "recarregar": (D.RECARREGAR, D.recarregar),
+    "cargas": (D.CARGAS, D.cargas),
 }
 POR_NOME: dict = {"Verificar abraçadeiras": "verificar_abrac", "Analisar abraçadeiras": "analisar_abrac",
                   "Cargas EN 12811-1": "cargas_en", "Verificar norma": "verificar_norma",
-                  "Dividir a tela": "dividir_tela"}
+                  "Dividir a tela": "dividir_tela", "Cargas": "cargas"}
 
 
 def tem_cena(chave) -> bool:

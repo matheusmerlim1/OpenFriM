@@ -1,37 +1,70 @@
-"""Carga por clique (aba 4 Fixações e cargas, pedido de 17/dez): painel no padrão das ferramentas (PainelFerramenta:
-✓ / Recarregar / ✗) com o tipo (força no nó, momento no nó, distribuída na barra, concentrada na barra a uma
-distância, apoio), o padrão, a direção e o valor; o clique nos nós/barras da vista põe/tira da seleção, Ctrl +
-arrastar abre uma janela de seleção, e a vista mostra ANTES de confirmar as setas com o valor (ou o símbolo do
-apoio). ✓ aplica e fecha, Recarregar aplica e continua (seleção limpa), Ctrl+Z desfaz. A regra de cada tipo fica
-em nucleo/carga_clique.py."""
+"""Painel de cargas e fixações (aba 4 Fixações e cargas; pedido de 17/dez, 18/dez: o botão Cargas ▾ — força no nó,
+momento no nó, distribuída na barra, concentrada na barra — e o botão Fixação abrem ESTE painel já no tipo; ele
+substituiu o PropertyManager antigo de força nos nós, distribuída e fixação). Padrão das ferramentas
+(PainelFerramenta: ✓ / Recarregar / ✗) com o tipo, o padrão, a direção (ou os componentes Fx … Mz), o valor, como
+repartir (por item, total repartido, pressão × área), o trecho da barra, a carga segundo a norma e, na fixação, o tipo
+de apoio, os GDL e o atrito. ✓ aplica e fecha, Recarregar aplica e continua (seleção limpa), Ctrl+Z desfaz. Duplo
+clique numa carga/fixação da árvore reabre o painel com ela (editar). A regra de cada tipo fica em
+nucleo/carga_clique.py; a parte da vista em interface/janela/carga_clique_vista.py."""
 from __future__ import annotations
 
-import numpy as np
-from PySide6.QtCore import QRect
-from PySide6.QtWidgets import QComboBox, QMessageBox, QRubberBand
+from PySide6.QtWidgets import QComboBox, QMessageBox, QPushButton
 
+from interface.janela.carga_clique_vista import CargaCliqueVistaMixin
 from nucleo import carga_clique as CC
 from nucleo.edicao.constantes import APOIOS
 
-COR_SEL = "#ff6d00"
-COR_PREVIA = "#2e7d32"
-ARRASTO_MIN = 5                                   # px: menos que isso é clique, não janela de seleção
+TITULO = "Cargas e fixações"
+SIM = {"": "Não", "sim": "Sim"}
+LIGADO = {"variavel": "trap", "trecho": "sim", "atrito": "sim"}     # campo de lista → bool em nucleo/carga_clique
 
 
-class CargaCliqueMixin:
-    """Carga por clique: painel, seleção por clique/janela, prévia e aplicação. (parte de Janela)."""
+class CargaCliqueMixin(CargaCliqueVistaMixin):
+    """Painel de cargas e fixações: abrir (tipo, padrão ou item a editar), campos, aplicar. (parte de Janela)."""
 
     cc_tipo = None                                # tipo aberto (None = fechado)
+    cc_editando = None                            # chave da árvore da carga/fixação sendo editada
 
     # ---- abrir / fechar ----------------------------------------------------------------------------------------
     def cc_ativo(self) -> bool:
         area = getattr(self, "area_cc", None)
         return self.cc_tipo is not None and area is not None and self.pilha.currentWidget() is area
 
-    def abrir_carga_clique(self, tipo: str = "no"):
-        """Abre o painel (fecha o PropertyManager/esboço que estiverem abertos) e mostra as cargas do padrão."""
+    def _cc_montar(self):
         from interface.esboco.paineis import rolagem
         from interface.esboco.painel_ferramenta import PainelFerramenta
+        from interface.janela.carga_clique_norma import GrupoNorma
+        from interface.recolher import tornar_recolhivel
+        self.pcc = PainelFerramenta()
+        self.cb_cc_tipo = QComboBox()
+        for k, t in CC.TIPOS.items():
+            self.cb_cc_tipo.addItem(t, k)
+        self.cb_cc_tipo.setToolTip("O que aplicar com o clique")
+        self.pcc.layout().insertWidget(2, self.cb_cc_tipo)
+        bt = QPushButton("Limpar seleção")
+        bt.setToolTip("Tira todos os nós/barras da seleção (clicar de novo num item tira só ele)")
+        bt.clicked.connect(lambda: self.cc_definir_selecao([]))
+        self.pcc.lb_sel.parentWidget().layout().addWidget(bt)
+        self.cc_norma = GrupoNorma()
+        self.pcc.layout().insertWidget(self.pcc.layout().indexOf(self.pcc.grupo) + 1, self.cc_norma)
+        tornar_recolhivel(self.cc_norma)
+        self.cc_norma.mudou.connect(self._cc_norma_mudou)
+        self.cb_cc_tipo.currentIndexChanged.connect(lambda *_: self._cc_trocar_tipo())
+        self.pcc.ok.connect(lambda: self.cc_aplicar(False))
+        self.pcc.recarregar.connect(lambda: self.cc_aplicar(True))
+        self.pcc.cancelar.connect(self.cc_fechar)
+        self.pcc.mudou.connect(self._cc_mudou)
+        self.area_cc = rolagem(self.pcc)
+        self._cc_par = {"padrao": "", "direcao": "Gravity", "valor": 1.0, "valor_fim": 1.0, "dist": 0.0,
+                        "medida": "abs", "variavel": "", "apoio": "Engaste", "gdl": "U1 U2 U3", "reparte": "item",
+                        "area": 1.0, "trecho": "", "a": 0.0, "b": 1000.0, "atrito": "", "mu": 0.3,
+                        **{k: 0.0 for k in CC.COMPONENTES["no"]}}
+
+    def abrir_carga_clique(self, tipo: str = "no", padrao: str | None = None, editando=None):
+        """Abre o painel no tipo (fecha o PropertyManager/esboço que estiverem abertos) e mostra as cargas do padrão.
+        editando = chave da árvore (("nodal", p, k), ("dist", p, k), ("pontual", p, k), ("fixacao", j)): o painel
+        vem preenchido com ela e ✓ troca a antiga pela nova."""
+        from nucleo import carga_clique_editar as E
         if not self.proj:
             self.novo()
         if self.pm_ativo:
@@ -42,52 +75,53 @@ class CargaCliqueMixin:
             self.esb.fechar_solda()
         self.voltar_ao_modelo()
         if getattr(self, "pcc", None) is None:
-            self.pcc = PainelFerramenta()
-            self.cb_cc_tipo = QComboBox()
-            for k, t in CC.TIPOS.items():
-                self.cb_cc_tipo.addItem(t, k)
-            self.cb_cc_tipo.setToolTip("O que aplicar com o clique")
-            self.pcc.layout().insertWidget(2, self.cb_cc_tipo)
-            self.cb_cc_tipo.currentIndexChanged.connect(lambda *_: self._cc_trocar_tipo())
-            self.pcc.ok.connect(lambda: self.cc_aplicar(False))
-            self.pcc.recarregar.connect(lambda: self.cc_aplicar(True))
-            self.pcc.cancelar.connect(self.cc_fechar)
-            self.pcc.mudou.connect(self._cc_mudou)
-            self.area_cc = rolagem(self.pcc)
-            self._cc_par = {"padrao": "", "direcao": "Gravity", "valor": 1.0, "valor_fim": 1.0, "dist": 0.0,
-                            "medida": "abs", "variavel": "", "apoio": "Engaste", "gdl": "U1 U2 U3"}
+            self._cc_montar()
         if self.pilha.indexOf(self.area_cc) < 0:
             self.pilha.addWidget(self.area_cc)
         m = self.proj.sap
-        if not self._cc_par["padrao"] or self._cc_par["padrao"] not in m.padroes:
+        sel = []
+        self._cc_par.update(reparte="item", trecho="", variavel="", atrito="")   # como abrir um painel novo
+        if editando is not None:
+            try:
+                tipo, sel, par = E.ler(m, editando)
+            except (ValueError, KeyError, IndexError) as e:
+                QMessageBox.warning(self, TITULO, f"Não dá para editar este item no painel: {e}")
+                return None
+            self._cc_par.update({k: (LIGADO[k] if v else "") if k in LIGADO else v for k, v in par.items()})
+        if padrao:
+            self._cc_par["padrao"] = padrao
+        if not padrao and (not self._cc_par["padrao"] or self._cc_par["padrao"] not in m.padroes):
             atual = self.cb_combo.currentText()
             self._cc_par["padrao"] = atual if atual in m.padroes else next(iter(m.padroes), "CARGA")
-        self.cc_tipo, self.cc_sel, self._cc_ini = tipo, [], None
+        self.cc_tipo, self.cc_sel, self._cc_ini, self.cc_editando = tipo, list(sel), None, editando
         self.cb_cc_tipo.blockSignals(True)
         self.cb_cc_tipo.setCurrentIndex(max(0, self.cb_cc_tipo.findData(tipo)))
         self.cb_cc_tipo.blockSignals(False)
+        self.cb_cc_tipo.setEnabled(editando is None)               # editando: o tipo é o do item
+        self.cc_norma.tipo = None                                   # abrir: a caixa da norma volta desmarcada
         self._cc_carregar()
         self.pilha.setCurrentWidget(self.area_cc)
         self._docks["Estudo"].show()
         self._docks["Estudo"].raise_()
         self._cc_mostrar_padrao()
-        self.log(f"Carga por clique — {CC.TIPOS[tipo]}: {self._cc_ajuda()}")
+        self.log(f"{TITULO} — {CC.TIPOS[tipo]}{' (editar)' if editando else ''}: {self._cc_ajuda()}")
         self.desenhar()
         return self.pcc
 
     def cc_fechar(self, redesenhar: bool = True):
         if self.cc_tipo is None:
             return
-        self.cc_tipo, self.cc_sel, self._cc_ini = None, [], None
+        self.cc_tipo, self.cc_sel, self._cc_ini, self.cc_editando, self._pm_sob = None, [], None, None, None
         self._cc_banda(None)
         self.pilha.setCurrentIndex(0)
         if redesenhar:
             self.desenhar()
 
     def _cc_ajuda(self) -> str:
-        alvo = "NÓS" if CC.alvo(self.cc_tipo) == "nos" else "BARRAS"
-        return (f"clique nos {alvo} da vista (clicar de novo tira); Ctrl + arrastar = janela de seleção. A vista mostra "
-                "a prévia com o valor. ✓ aplica e fecha, Recarregar aplica e continua, ✗ cancela, Ctrl+Z desfaz.")
+        alvo = "nos NÓS" if CC.alvo(self.cc_tipo) == "nos" else "nas BARRAS"
+        linha = " ou nas LINHAS (fixa as duas pontas)" if self.cc_tipo == "apoio" else ""
+        return (f"clique {alvo}{linha} da vista (clicar de novo tira); Ctrl + arrastar = janela de seleção. A "
+                "vista mostra a prévia. ✓ aplica e fecha, Recarregar aplica e continua, ✗ cancela, Ctrl+Z desfaz.")
 
     # ---- campos ------------------------------------------------------------------------------------------------
     def _cc_campos(self) -> list:
@@ -96,25 +130,42 @@ class CargaCliqueMixin:
             ops = {k: k for k in APOIOS if k != "Livre"}
             ops.update({"Livre": "Livre (tirar o apoio)", CC.APOIO_PERSONALIZADO: CC.APOIO_PERSONALIZADO})
             return [("apoio", "Tipo de apoio", "opcao", p["apoio"], ops),
-                    ("gdl", "GDL presos (Personalizado)", "texto", p["gdl"], "ex.: U1 U2 U3 R3")]
+                    ("gdl", "GDL presos (Personalizado)", "texto", p["gdl"], "ex.: U1 U2 U3 R3"),
+                    ("atrito", "Deslizante com atrito", "opcao", p["atrito"], SIM),
+                    ("mu", "Coeficiente de atrito μ", "num", p["mu"], (0.0, 2.0, "", 3))]
         un = CC.UNIDADE[t]
         dirs = dict(CC.DIRECOES) if t != "momento" else {k: f"Eixo {v.split()[0].replace('Gravidade', '−Z')}"
                                                          for k, v in CC.DIRECOES.items() if k != "Gravity"}
+        if t in CC.COMPONENTES:
+            dirs[CC.COMP] = "Componentes (" + ", ".join(k.capitalize() for k in CC.COMPONENTES[t]) + ")"
         d = p["direcao"] if p["direcao"] in dirs else next(iter(dirs))
         campos = [("padrao", "Padrão de carga", "perfil", p["padrao"], list(self.proj.sap.padroes)),
                   ("direcao", "Direção" if t != "momento" else "Eixo do momento", "opcao", d, dirs),
                   ("valor", "Valor" if t != "dist" else "Valor (início)", "num", p["valor"], (-1e6, 1e6, f" {un}", 3))]
+        for k in CC.COMPONENTES.get(t, ()):
+            campos.append((k, k.capitalize(), "num", p[k], (-1e6, 1e6, " kN" if k[0] == "f" else " kN·m", 3)))
         if t == "dist":
             campos += [("variavel", "Variação", "opcao", p["variavel"], {"": "Uniforme", "trap": "Trapézio"}),
-                       ("valor_fim", "Valor no fim", "num", p["valor_fim"], (-1e6, 1e6, f" {un}", 3))]
+                       ("valor_fim", "Valor no fim", "num", p["valor_fim"], (-1e6, 1e6, f" {un}", 3)),
+                       ("trecho", "Onde", "opcao", p["trecho"], {"": "Barra inteira", "sim": "Trecho (de / até)"}),
+                       ("a", "De (a partir do nó I)", "num", p["a"], (0, 1e7, " mm", 1)),
+                       ("b", "Até", "num", p["b"], (0, 1e7, " mm", 1))]
         if t == "ponto":
             campos += [("medida", "Distância medida em", "opcao", p["medida"],
                         {"abs": "mm a partir do nó I", "rel": "fração de L (0–1)"}),
                        ("dist", "Distância", "num", p["dist"], (0, 1e7, "", 3))]
+        reps = {k: v for k, v in CC.REPARTE.items() if k != "pressao" or t == "dist"}
+        campos.append(("reparte", "Aplicar", "opcao", p["reparte"] if p["reparte"] in reps else "item", reps))
+        if t == "dist":
+            campos.append(("area", "Área carregada", "num", p["area"], (0, 1e7, " m²", 3)))
         return campos
 
     def _cc_carregar(self):
-        self.pcc.carregar("Carga por clique", self._cc_ajuda()[0].upper() + self._cc_ajuda()[1:], self._cc_campos())
+        titulo = TITULO + (" — editar" if self.cc_editando else "")
+        self.pcc.carregar(titulo, self._cc_ajuda()[0].upper() + self._cc_ajuda()[1:], self._cc_campos())
+        self.cc_norma.setVisible(self.cc_tipo in CC.NORMA and not self.cc_editando)
+        if self.cc_tipo in CC.NORMA and self.cc_tipo != self.cc_norma.tipo:
+            self.cc_norma.preencher(self.cc_tipo)              # Recarregar não desmarca a norma escolhida
         self._cc_habilitar()
         self._cc_texto_sel()
 
@@ -133,12 +184,35 @@ class CargaCliqueMixin:
         self._cc_par.update(self.pcc.valores())
 
     def _cc_habilitar(self):
-        c = self.pcc.campos
+        """Liga/desliga e mostra/esconde os campos conforme as escolhas (componentes, trapézio, trecho, pressão,
+        Personalizado, atrito, norma)."""
+        c, v, f = self.pcc.campos, self.pcc.valores(), self.pcc.form
+        norma = bool(self.cc_norma.id()) if self.cc_tipo in CC.NORMA else False
+        comp = v.get("direcao") == CC.COMP
+        for k in CC.COMPONENTES["no"]:
+            if k in c:
+                f.setRowVisible(c[k], comp and not norma)
+        if "valor" in c:
+            f.setRowVisible(c["valor"], not comp or norma)
+            rep, un = v.get("reparte"), CC.UNIDADE[self.cc_tipo]
+            c["valor"].setSuffix(" kN/m² (pressão)" if rep == "pressao" else
+                                 f" {'kN' if self.cc_tipo == 'dist' else un} (total)" if rep == "total" else f" {un}")
+        for k in ("valor", "variavel", "valor_fim", "trecho", "a", "b", "reparte", "area", "medida", "dist"):
+            if k in c:
+                c[k].setEnabled(not norma)
         if "valor_fim" in c:
-            c["valor_fim"].setEnabled(c["variavel"].currentData() == "trap")
+            c["valor_fim"].setEnabled(not norma and v["variavel"] == "trap" and v.get("reparte") == "item")
+            c["variavel"].setEnabled(not norma and v.get("reparte") == "item")
+        if "trecho" in c:
+            parte = v["trecho"] == "sim" and v.get("reparte") == "item"
+            c["trecho"].setEnabled(not norma and v.get("reparte") == "item")
+            for k in ("a", "b"):
+                f.setRowVisible(c[k], parte)
+            f.setRowVisible(c["area"], v.get("reparte") == "pressao")
         if "gdl" in c:
-            c["gdl"].setEnabled(c["apoio"].currentData() == CC.APOIO_PERSONALIZADO)
-        if "padrao" in c and self.pcc.valores()["padrao"] in self.proj.sap.padroes:
+            c["gdl"].setEnabled(v["apoio"] == CC.APOIO_PERSONALIZADO)
+            c["mu"].setEnabled(v["atrito"] == "sim")
+        if "padrao" in c and v["padrao"] in self.proj.sap.padroes:
             self._cc_mostrar_padrao()
 
     def _cc_mudou(self):
@@ -147,10 +221,20 @@ class CargaCliqueMixin:
         self._cc_texto_sel()
         self.desenhar()
 
+    def _cc_norma_mudou(self):
+        """Carga da norma escolhida: a direção vai para a sugerida pela norma; os campos do valor desligam."""
+        c = self.cc_norma.carga()
+        if self.cc_norma.isChecked() and c is not None and "direcao" in self.pcc.campos:
+            self.pcc.definir("direcao", c.direcao)
+        self._cc_mudou()
+
     def cc_parametros(self) -> dict:
-        """Parâmetros do painel no formato de nucleo/carga_clique (variavel vira bool)."""
+        """Parâmetros do painel no formato de nucleo/carga_clique (listas Sim/Não viram bool; norma = id + params)."""
         par = {**self._cc_par, **self.pcc.valores()}
-        par["variavel"] = par.get("variavel") == "trap"
+        for k, lig in LIGADO.items():
+            par[k] = par.get(k) == lig
+        if self.cc_tipo in CC.NORMA and getattr(self, "cc_norma", None) is not None and self.cc_norma.id():
+            par["norma"], par["cn_par"] = self.cc_norma.id(), self.cc_norma.parametros()
         return par
 
     def _cc_mostrar_padrao(self):
@@ -160,87 +244,6 @@ class CargaCliqueMixin:
             self.cb_combo.setCurrentText(p)
             self.cb_vista.setCurrentText("Cargas")
 
-    # ---- seleção -----------------------------------------------------------------------------------------------
-    def cc_definir_selecao(self, ents):
-        self.cc_sel = list(dict.fromkeys(e for e in ents if e is not None))
-        self._cc_texto_sel()
-        self.desenhar()
-
-    def cc_alternar(self, ent):
-        """Clique na vista: entra na seleção; se já estava, sai."""
-        if ent is None:
-            return
-        self.cc_definir_selecao([e for e in self.cc_sel if e != ent] if ent in self.cc_sel else self.cc_sel + [ent])
-
-    def _cc_texto_sel(self):
-        from interface.esboco.paineis import acender_recarregar
-        nome = "nó(s)" if CC.alvo(self.cc_tipo) == "nos" else "barra(s)"
-        ids = ", ".join(map(str, self.cc_sel[:12])) + ("…" if len(self.cc_sel) > 12 else "")
-        txt = f"<b>{len(self.cc_sel)} {nome}</b>" + (f": {ids}" if ids else " — clique na vista")
-        try:
-            av = CC.avisos_parametros(self.cc_tipo, self.cc_parametros())
-        except ValueError as e:
-            av = [str(e)]
-        if av:
-            txt += "<br><span style='color:#e65100'>⚠ " + "<br>⚠ ".join(av) + "</span>"
-        self.pcc.definir_sel(txt)
-        acender_recarregar(self.pcc.bt_recarregar, bool(self.cc_sel))
-
-    def _cc_tela(self) -> dict:
-        ren, out = self.vista.renderer, {}
-        for j, p in self.proj.sap.juntas.items():
-            ren.SetWorldPoint(*p, 1.0)
-            ren.WorldToDisplay()
-            out[j] = np.array(ren.GetDisplayPoint()[:2])
-        return out
-
-    def cc_na_caixa(self, x0, y0, x1, y1) -> list:
-        """Nós dentro da janela (pixels da vista) ou barras com as duas pontas dentro."""
-        lo, hi = np.minimum([x0, y0], [x1, y1]), np.maximum([x0, y0], [x1, y1])
-        tela = self._cc_tela()
-        dentro = {j for j, q in tela.items() if np.all(q >= lo) and np.all(q <= hi)}
-        if CC.alvo(self.cc_tipo) == "nos":
-            return [j for j in self.proj.sap.juntas if j in dentro]
-        return [f for f, b in self.proj.sap.barras.items() if b["i"] in dentro and b["j"] in dentro]
-
-    # ---- mouse (chamado por interface/janela/mouse.py) ----------------------------------------------------------
-    def cc_apertou(self, x, y, ctrl: bool) -> bool:
-        """Botão esquerdo apertou. True = a vista não deve girar (Ctrl: começa a janela de seleção)."""
-        self._cc_ini = (x, y, ctrl)
-        return ctrl
-
-    def cc_moveu(self, x, y):
-        if self._cc_ini and self._cc_ini[2]:
-            self._cc_banda((self._cc_ini[0], self._cc_ini[1], x, y))
-
-    def cc_soltou(self, x, y):
-        """Soltou: sem arrastar = clique (põe/tira); Ctrl + arrastar = tudo o que está na janela entra."""
-        ini, self._cc_ini = self._cc_ini, None
-        self._cc_banda(None)
-        if ini is None:
-            return
-        x0, y0, ctrl = ini
-        if max(abs(x - x0), abs(y - y0)) < ARRASTO_MIN:
-            self.cc_alternar(self.entidade_na_tela(x, y, CC.alvo(self.cc_tipo)))
-        elif ctrl:
-            self.cc_definir_selecao(self.cc_sel + self.cc_na_caixa(x0, y0, x, y))
-
-    def _cc_banda(self, caixa):
-        """Retângulo da janela de seleção sobre a vista (coordenadas do VTK: origem embaixo, pixels físicos)."""
-        w = self.vista.interactor
-        if caixa is None:
-            if getattr(self, "_cc_rb", None) is not None:
-                self._cc_rb.hide()
-            return
-        if getattr(self, "_cc_rb", None) is None:
-            self._cc_rb = QRubberBand(QRubberBand.Rectangle, w)
-        r = w.devicePixelRatioF() or 1.0
-        x0, y0, x1, y1 = caixa
-        h = w.height()
-        self._cc_rb.setGeometry(QRect(int(min(x0, x1) / r), int(h - max(y0, y1) / r),
-                                      max(1, int(abs(x1 - x0) / r)), max(1, int(abs(y1 - y0) / r))))
-        self._cc_rb.show()
-
     # ---- aplicar -----------------------------------------------------------------------------------------------
     def cc_aplicar(self, continuar: bool = False) -> bool:
         """✓ (continuar=False) aplica e fecha; Recarregar (True) aplica e deixa aberto, seleção limpa."""
@@ -249,7 +252,7 @@ class CargaCliqueMixin:
             return False
         self.marco()                                                # Ctrl+Z desfaz
         try:
-            msg = CC.aplicar(self.proj.sap, self.cc_tipo, self.cc_sel, self.cc_parametros())
+            msg = CC.aplicar(self.proj.sap, self.cc_tipo, self.cc_sel, self.cc_parametros(), self.cc_editando)
         except ValueError as e:
             if self.esb.historico:
                 self.esb.historico.pop()
@@ -257,14 +260,16 @@ class CargaCliqueMixin:
             if getattr(self, "cc_erro_hook", None):
                 self.cc_erro_hook(str(e))
             else:
-                QMessageBox.warning(self, "Carga por clique", str(e))
+                QMessageBox.warning(self, TITULO, str(e))
             return False
         self.log(msg)
+        self.destaque = None
         p = self.cc_parametros().get("padrao", "").strip().replace(" ", "_")
         self.editor.recarregar()
         self._modelo_mudou()
         if continuar:
-            self.cc_sel = []
+            self.cc_sel, self.cc_editando = [], None
+            self.cb_cc_tipo.setEnabled(True)
             self._cc_par["padrao"] = p or self._cc_par["padrao"]
             self._cc_carregar()                                     # o padrão novo entra na lista
         else:
@@ -274,45 +279,3 @@ class CargaCliqueMixin:
             self.cb_vista.setCurrentText("Cargas")
         self.desenhar()
         return True
-
-    # ---- vista -------------------------------------------------------------------------------------------------
-    def cc_desenhar(self, pl):
-        """Seleção (laranja) e prévia (verde, com o valor) do Carga por clique; realce do Conferir entradas."""
-        from interface.janela.conferir_entradas import desenhar_destaque
-        desenhar_destaque(self, pl)
-        if not self.cc_ativo():
-            return
-        import pyvista as pv
-        m, tam = self.proj.sap, self._tam()
-        sel = [e for e in self.cc_sel if e in (m.juntas if CC.alvo(self.cc_tipo) == "nos" else m.barras)]
-        if sel and CC.alvo(self.cc_tipo) == "nos":
-            pl.add_mesh(pv.PolyData(np.array([m.juntas[j] for j in sel], float)), color=COR_SEL, point_size=16,
-                        render_points_as_spheres=True, pickable=False)
-        elif sel:
-            pts = np.array([[m.juntas[m.barras[f][k]] for k in ("i", "j")] for f in sel], float).reshape(-1, 3)
-            pl.add_mesh(self._linhas(pts, np.arange(len(pts)).reshape(-1, 2)), color=COR_SEL, line_width=8,
-                        pickable=False)
-        try:
-            pr = CC.previa(m, self.cc_tipo, sel, self.cc_parametros(), tam)
-        except ValueError:
-            pr = []
-        if not pr:
-            return
-        if self.cc_tipo == "apoio":
-            from interface.simbolos_apoio import desenhar_sap
-            s, desce = self._tam_apoio({x["no"] for x in pr})
-            desenhar_sap(pl, [(x["restricao"], x["ponto"] - [0, 0, desce]) for x in pr if any(x["restricao"])], s,
-                         cor=COR_PREVIA, nome="previa_cc_apoio", largura=3.0)
-            return
-        caudas = np.array([x["ponto"] for x in pr])
-        vetores = np.array([x["vetor"] for x in pr])
-        self._setas(pl, caudas, vetores, COR_PREVIA, 0.018 * tam)
-        if self.cc_tipo == "momento":                               # seta dupla = momento (regra da mão direita)
-            self._setas(pl, caudas, vetores * 0.82, COR_PREVIA, 0.018 * tam)
-        if self.cc_tipo == "dist":
-            for f in {x["barra"] for x in pr}:
-                pts = np.array([x["ponto"] for x in pr if x["barra"] == f])
-                pl.add_mesh(pv.lines_from_points(pts), color=COR_PREVIA, line_width=3, pickable=False)
-        rot = [(x["ponto"], x["texto"]) for x in pr if x["texto"]]
-        if rot:
-            self._rotulos(pl, np.array([p for p, _ in rot]), [t for _, t in rot], cor=COR_PREVIA)

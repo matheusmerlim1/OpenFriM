@@ -4,14 +4,16 @@ as Combinações caíam na animação genérica):
 - Membro estrutural: com o perfil escolhido no PropertyManager, os cliques nas linhas do esboço — cada linha vira
   barra com o perfil de verdade (mesas e alma), uma depois da outra;
 - Combinações: padrões de carga × fator — a combinação nova ganha os fatores linha a linha e o total aparece;
-- Recarregar (Ctrl+B, botão de setas dos PropertyManagers): o campo muda, o botão acende e o clique aplica."""
+- Recarregar (Ctrl+B, botão de setas dos PropertyManagers): o campo muda, o botão acende e o clique aplica;
+- Cargas ▾ (18/dez): a seta abre o menu dos tipos, o tipo escolhido abre o painel, o clique na viga mostra a prévia
+  (setas verdes com o valor) e o ✓ aplica (setas vermelhas, como as cargas do modelo)."""
 from __future__ import annotations
 
 from PySide6.QtCore import QPointF, QRectF
 from PySide6.QtGui import QColor
 
 from interface.dica_cena import Cena
-from interface.dica_quadro import ESBOCO, SELEC, alvo_recarregar, seta_painel
+from interface.dica_quadro import COR, ESBOCO, EXISTE, SELEC, alvo_recarregar, parte, seta_painel
 
 LEG = QPointF(130, 128)
 
@@ -92,3 +94,42 @@ def recarregar(q):
              destaque=e.tem("campo") and not e.tem("rec"))
     q.recarregar(*_PN_RE, aceso=e.tem("campo") and not e.tem("rec"), apertado=e.clicando and e.tem("campo"))
     q.rotulo([("campo", LEG, "campo mudou: Recarregar acende"), ("rec", LEG, "aplicado, painel continua aberto")])
+
+
+# ---- Cargas ▾ (força no nó, momento no nó, distribuída e concentrada na barra) ------------------------------------
+_MENU = ("Força no nó", "Momento no nó", "Distribuída na barra", "Concentrada na barra")
+_YM = (0.3, 0.42, 0.54, 0.66)
+CARGAS = Cena((("espera", 0.3), ("ir", 0.2, 0.1), ("clique",), ("mostra", "menu", 0.3), ("ir", 0.24, _YM[2]),
+               ("clique",), ("mostra", "tipo", 0.25), ("ir", 0.72, 0.6), ("clique",), ("mostra", "sel", 0.25),
+               ("mostra", "previa", 0.7), ("ir", 0.84, 0.38), ("clique",), ("mostra", "ok", 0.35)))
+
+
+def cargas(q):
+    """Quadro do Cargas ▾: menu dos tipos → painel → clique na viga → prévia → ✓ aplica."""
+    e = q.e
+    q.botao(0.2, 0.1, "Cargas ▾", apertado=e.tem("menu") and not e.tem("tipo"))
+    if e.tem("menu") and not e.tem("tipo"):                         # menu aberto: os quatro tipos
+        q.poligono([q.px(0.03, 0.22), q.px(0.47, 0.22), q.px(0.47, 0.73), q.px(0.03, 0.73)], "#ffffff", 255,
+                   "#90a4ae", 1.0)
+        for k, (txt, y) in enumerate(zip(_MENU, _YM)):
+            if k == 2 and e.cur[1] > 0.48:
+                q.poligono([q.px(0.04, y - 0.05), q.px(0.46, y - 0.05), q.px(0.46, y + 0.05), q.px(0.04, y + 0.05)],
+                           "#bbdefb", 255)
+            q.texto(q.px(0.06, y), txt, alinh="e", fundo=False)
+    if e.tem("tipo"):
+        q.painel(0.5, 0.04, "Distribuída na barra", "2 kN/m", 0.46, seta=False)
+        q.botao(0.84, 0.38, "✓", apertado=e.clicando and e.tem("previa"))
+    a, b = q.px(0.52, 0.6), q.px(0.94, 0.6)
+    for x in (0.52, 0.94):                                          # pilares
+        q.linha(q.px(x, 0.6), q.px(x, 0.92), EXISTE, 2.0)
+    q.linha(a, b, SELEC if e.tem("sel") and not e.tem("ok") else EXISTE, 3.0 if e.tem("sel") else 2.0)
+    cor = COR["carga"] if e.tem("ok") else COR["novo"]
+    for k in range(5):                                              # setas da prévia, uma depois da outra
+        s = parte(e.s("previa"), k, 5)
+        x = 0.52 + 0.105 * k
+        q.seta(q.px(x, 0.45), q.px(x, 0.59), cor, 1.6, s)
+    if e.tem("previa"):
+        q.linha(q.px(0.52, 0.45), q.px(0.94, 0.45), cor, 1.2, e.s("previa"))
+        q.texto(q.px(0.73, 0.4), "2 kN/m", cor)
+    q.rotulo([("tipo", LEG, "o tipo escolhido abre o painel"), ("previa", LEG, "prévia antes de aplicar"),
+              ("ok", LEG, "✓ aplica (Ctrl+Z desfaz)")])

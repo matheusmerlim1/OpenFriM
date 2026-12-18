@@ -135,22 +135,23 @@ def test_fixacao_mostra_previa_do_apoio(j):
     S.membro_estrutural(m, [0, 1, 2], "W250X32.7")
     j._modelo_mudou()
     no = min(m.juntas, key=lambda k: (m.juntas[k][2], m.juntas[k][0]))         # pé do pilar
-    j.abrir_pm("fixacao")
-    j.pm.definir_selecao([no])
+    j.abrir_carga_clique("apoio")                                              # botão Fixação (painel de cargas)
+    j.cc_definir_selecao([no])
     at = j.vista.renderer.actors
     assert "previa_apoio" in at                                                # estilo SAP2000: arame (09/dez)
     assert np.allclose(at["previa_apoio"].GetProperty().GetColor(), pv.Color(COR_PREVIA).float_rgb, atol=0.01)
     n_eng = at["previa_apoio"].GetMapper().GetInput().GetNumberOfPoints()
-    j.pm.cb_apoio.setCurrentText("Rolete Z")                                    # troca o tipo: a prévia muda
+    j.pcc.definir("apoio", "Rolete Z")                                         # troca o tipo: a prévia muda
     at = j.vista.renderer.actors
     assert at["previa_apoio"].GetMapper().GetInput().GetNumberOfPoints() != n_eng
     z = at["previa_apoio"].GetBounds()
     assert z[5] <= m.juntas[no][2] + 1e-6                                       # todo embaixo do nó
-    assert j._pm_ok()
+    assert j.cc_aplicar()
     assert "previa_apoio" not in j.vista.renderer.actors and "apoios" in j.vista.renderer.actors
-    j.abrir_pm("fixacao", editando=("fixacao", no))                            # editando: só a prévia no nó
+    j.abrir_carga_clique(editando=("fixacao", no))                             # editando: só a prévia no nó
     assert "previa_apoio" in j.vista.renderer.actors and "apoios" not in j.vista.renderer.actors
-    j.fechar_pm()
+    assert j.pcc.valores()["apoio"] == "Rolete Z"
+    j.cc_fechar()
 
 
 def test_membro_previa_3d_acompanha_tipo_e_tamanho(j):
@@ -210,22 +211,25 @@ def test_fixacao_em_linha_e_pontos_realcados(j, monkeypatch):
     m = _portico(j)
     S.membro_estrutural(m, [0, 1, 2], "W250X32.7")
     j._modelo_mudou()
-    j.abrir_pm("fixacao")
+    j.abrir_carga_clique("apoio")
     at = j.vista.renderer.actors
     assert "pontos_fixacao" in at                                              # todos os nós como pontos
     viga = next(f for f, b in m.barras.items()
                 if abs(m.juntas[b["i"]][2] - 3000) < 1 and abs(m.juntas[b["j"]][2] - 3000) < 1)
-    # clique longe dos nós, em cima da barra → a linha inteira
+    # clique longe dos nós, em cima da barra → a linha inteira (as duas pontas)
     monkeypatch.setattr(j, "entidade_na_tela", lambda x, y, alvo, tol_px=12.0: None if alvo == "nos" else viga)
-    assert j.entidade_pm(10, 10) == ("barra", viga)
-    j.pm.alternar(j.entidade_pm(10, 10))
+    assert j.cc_entidade(10, 10) == ("barra", viga)
+    j.cc_apertou(10, 10, False)
+    j.cc_soltou(10, 10)
     b = m.barras[viga]
-    assert j.pm.nos_selecionados() == [b["i"], b["j"]]
-    assert "Linha (barra" in j.pm.lista.item(0).text()
-    assert viga in j.barras_realcadas()
+    assert j.cc_sel == [b["i"], b["j"]]
+    assert "2 nó(s)" in j.pcc.lb_sel.text()
     assert "previa_apoio" in j.vista.renderer.actors                           # prévia nas duas pontas
-    j.pm.cb_apoio.setCurrentText("Rótula (fixo)")
-    assert j._pm_ok()
+    j.cc_alternar(("barra", viga))                                             # clicar de novo na linha tira as duas
+    assert j.cc_sel == []
+    j.cc_alternar(("barra", viga))
+    j.pcc.definir("apoio", "Rótula (fixo)")
+    assert j.cc_aplicar()
     from nucleo.modelador import APOIOS
     assert m.restricoes[b["i"]] == APOIOS["Rótula (fixo)"] == m.restricoes[b["j"]]
     monkeypatch.undo()
@@ -235,15 +239,15 @@ def test_fixacao_realca_o_que_esta_sob_o_cursor(j):
     m = _portico(j)
     S.membro_estrutural(m, [0, 1, 2], "W250X32.7")
     j._modelo_mudou()
-    j.abrir_pm("fixacao")
+    j.abrir_carga_clique("apoio")
     no = next(iter(m.juntas))
-    j._pm_sob = no
-    j.desenhar()
-    assert "sob_cursor" in j.vista.renderer.actors
+    t = j._cc_tela()[no]
+    j.cc_moveu(*t)                                                             # o mouse passa sobre o nó
+    assert j._pm_sob == no and "sob_cursor" in j.vista.renderer.actors
     j._pm_sob = ("barra", next(iter(m.barras)))
     j.desenhar()
     assert {"sob_cursor", "sob_cursor_pontas"} <= set(j.vista.renderer.actors)
-    j.fechar_pm()
+    j.cc_fechar()
     assert j._pm_sob is None and "sob_cursor" not in j.vista.renderer.actors
 
 
@@ -350,9 +354,9 @@ def test_membro_estrutural_depois_da_analise(j, tmp_path):
     assert j.esb.sel == [0]
     j.esb.fechar_membro()
     j.cb_vista.setCurrentText("Deformada")
-    j.abrir_pm("fixacao")                                                       # fixações também voltam ao modelo
+    j.abrir_carga_clique("apoio")                                              # fixações também voltam ao modelo
     assert j.cb_vista.currentText() == "Modelo (seções)"
-    j.fechar_pm()
+    j.cc_fechar()
 
 
 def test_importar_peca_soldada_do_solidworks(j, tmp_path, monkeypatch):

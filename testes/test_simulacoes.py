@@ -33,6 +33,15 @@ class _Clique:
     def GetEventPosition(self):
         return self.xy
 
+    def GetControlKey(self):
+        return 0
+
+    def GetCommand(self, _tag):
+        class _C:
+            def SetAbortFlag(self, _):
+                pass
+        return _C()
+
 
 @pytest.fixture()
 def j(app, tmp_path):
@@ -74,36 +83,41 @@ def clicar(j, p):
     ren = j.vista.renderer
     ren.SetWorldPoint(*p, 1.0)
     ren.WorldToDisplay()
-    j._clique_tela(_Clique(*ren.GetDisplayPoint()[:2]), None)
+    ev = _Clique(*ren.GetDisplayPoint()[:2])
+    j._clique_tela(ev, None)                       # apertar e soltar, como o mouse (o painel de cargas usa o soltar)
+    j._soltou(ev, None)
 
 
 def fixar(j, pontos, apoio):
-    j.abrir_pm("fixacao")
+    """Botão Fixação (painel de cargas no tipo apoio, 18/dez): clica nos nós, escolhe o apoio e ✓."""
+    j._acoes_cm["Fixação"].trigger()
     for p in pontos:
         clicar(j, p)
-    j.pm.cb_apoio.setCurrentText(apoio)
-    assert j._pm_ok(), "Fixação não aplicada"
+    j.pcc.definir("apoio", apoio)
+    assert j.cc_aplicar(), "Fixação não aplicada"
 
 
 def forca_nos(j, padrao, pontos, F):
-    """F = (Fx, Fy, Fz) em kN em CADA nó clicado."""
-    j.abrir_pm("nodal")
-    j.pm.cb_padrao.setCurrentText(padrao)
+    """F = (Fx, Fy, Fz) em kN em CADA nó clicado (Cargas ▾ › Força no nó, direção Componentes)."""
+    j.ac_cargas_menu["no"].trigger()
+    j.pcc.definir("padrao", padrao)
     for p in pontos:
         clicar(j, p)
-    for k, v in enumerate(F):
-        j.pm.sp_F[k].setValue(v)
-    assert j._pm_ok(), "Força não aplicada"
+    j.pcc.definir("direcao", "comp")
+    for k, v in zip(("fx", "fy", "fz"), F):
+        j.pcc.definir(k, v)
+    assert j.cc_aplicar(), "Força não aplicada"
 
 
 def distribuida(j, padrao, meios, q):
     """q em kN/m para baixo (gravidade) nas barras clicadas (clique no meio de cada uma)."""
-    j.abrir_pm("dist")
-    j.pm.cb_padrao.setCurrentText(padrao)
+    j.ac_cargas_menu["dist"].trigger()
+    j.pcc.definir("padrao", padrao)
     for p in meios:
         clicar(j, p)
-    j.pm.sp_q.setValue(q)
-    assert j._pm_ok(), "Distribuída não aplicada"
+    j.pcc.definir("direcao", "Gravity")
+    j.pcc.definir("valor", q)
+    assert j.cc_aplicar(), "Distribuída não aplicada"
 
 
 def combinacao(j, nome="C1"):

@@ -104,17 +104,37 @@ def test_atrito_gravado_no_2k_e_fora_do_arquivo_so_do_sap(tmp_path):
 
 
 def test_fixacao_com_atrito_na_interface(tmp_path):
+    """18/dez: o apoio deslizante com atrito está no painel de cargas (tipo Apoio): μ só liga com o atrito, as
+    translações ficam presas e o nó ganha o μ; editar pela árvore volta com o atrito marcado."""
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("pyvistaqt")
     from PySide6.QtWidgets import QApplication
     from interface.estudo_pm.textos import nome_apoio
     QApplication.instance() or QApplication([])
-    from interface.estudo import PainelPM
+    from interface.app import Janela
     assert "atrito μ = 0,25" in nome_apoio((True,) * 3 + (False,) * 3, 0.25)
-    pe = PainelPM()
-    pe.ck_gdl[0].setChecked(False)
-    pe.ck_atrito.setChecked(True)
-    assert pe.sp_mu.isEnabled() and all(ck.isChecked() for ck in pe.ck_gdl[:3])
-    pe.close()
+    p, _ = _viga(tmp_path, Fx=500.0)
+    j = Janela(fora_da_tela=True)
+    try:
+        j._carregar(p)
+        a = next(iter(p.sap.juntas))
+        j.abrir_carga_clique("apoio")
+        j.cc_definir_selecao([a])
+        j.pcc.definir("apoio", "Personalizado")
+        j.pcc.definir("gdl", "R1 R2 R3")
+        assert not j.pcc.campos["mu"].isEnabled()
+        j.pcc.definir("atrito", "sim")
+        assert j.pcc.campos["mu"].isEnabled()
+        j.pcc.definir("mu", 0.25)
+        assert j.cc_aplicar()
+        assert p.sap.atrito[a] == pytest.approx(0.25) and p.sap.restricoes[a] == (True,) * 6
+        j.abrir_carga_clique(editando=("fixacao", a))
+        assert j.pcc.valores()["atrito"] == "sim" and j.pcc.valores()["mu"] == pytest.approx(0.25)
+        j.pcc.definir("atrito", "")                                       # tirar o atrito pela edição
+        assert j.cc_aplicar() and a not in p.sap.atrito
+    finally:
+        j.modificado = False
+        j.close()
 
 
 @pytest.mark.skipif(not opensees_disponivel(), reason="OpenSees não instalado")

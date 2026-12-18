@@ -126,7 +126,7 @@ class MouseMixin:
             if self._tag_clique is not None and hasattr(obj, "GetCommand"):
                 obj.GetCommand(self._tag_clique).SetAbortFlag(1)
             return
-        if self.proj and self.cc_ativo():                          # Carga por clique: clique/Ctrl + arrastar (17/dez)
+        if self.proj and self.cc_ativo():                          # painel de cargas: clique/Ctrl + arrastar (17/dez)
             if self.cc_apertou(*obj.GetEventPosition(), bool(obj.GetControlKey())) and self._tag_clique is not None:
                 obj.GetCommand(self._tag_clique).SetAbortFlag(1)
             return
@@ -199,7 +199,7 @@ class MouseMixin:
                 pass
         if self.proj and self.cc_ativo():
             self.cc_moveu(*obj.GetEventPosition())
-        if self.proj and self.pm_ativo and self.pm.modo in ("fixacao", "link"):   # realça o nó/linha sob o cursor
+        if self.proj and self.pm_ativo and self.pm.modo == "link":   # realça o nó sob o cursor (fixação: carga_clique)
             try:
                 e = self.entidade_pm(*obj.GetEventPosition())
             except Exception:  # noqa: BLE001 — realce é só visual

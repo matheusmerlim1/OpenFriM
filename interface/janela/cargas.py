@@ -10,6 +10,7 @@ class CargasMixin:
 
     # ---- estudo (estilo SOLIDWORKS Simulation) --------------------------------------------------------------
     def abrir_pm(self, modo: str, padrao: str | None = None, editando=None):
+        """PropertyManager de link, área, vento e material (força, distribuída e fixação: abrir_carga_clique)."""
         if not self.proj:
             self.novo()
         if self.desenhando:
@@ -18,10 +19,10 @@ class CargasMixin:
             self.esb.sair(True)
         if self.esb.membro:
             self.esb.fechar_membro(redesenhar=False)
-        self.cc_fechar(redesenhar=False)                   # Carga por clique aberto: fecha
+        self.cc_fechar(redesenhar=False)                   # painel de cargas aberto: fecha
         self.voltar_ao_modelo()
         m = self.proj.sap
-        if modo not in ("fixacao", "link", "vento", "material") and padrao is None and not editando:
+        if modo == "area" and padrao is None and not editando:
             atual = self.cb_combo.currentText()
             padrao = atual if atual in m.padroes else next(iter(m.padroes), "DEAD")
         self.pm.abrir(modo, m, padrao, editando)
@@ -29,7 +30,7 @@ class CargasMixin:
         self._docks["Estudo"].show()
         self._docks["Estudo"].raise_()
         self.pm_ativo = True
-        if modo not in ("fixacao", "link", "vento", "material"):
+        if modo == "area":
             self._pm_padrao(self.pm.cb_padrao.currentText())
         self.desenhar()
 
@@ -108,8 +109,6 @@ class CargasMixin:
             self.pm.editando = None
             self.pm.lb_titulo.setText(self.pm.TITULOS[self.pm.modo])
             self.pm.definir_selecao([])
-            if self.pm.modo in ("nodal", "dist"):           # mostra as cargas do padrão, já com a nova
-                self._pm_padrao(self.pm.cb_padrao.currentText())
         else:
             self.fechar_pm(redesenhar=False)
         self.editor.recarregar()
@@ -244,8 +243,8 @@ class CargasMixin:
         if ch[0] == "membro":
             self.esb.editar_membro(ch[1], ch[2], ch[3])
             return
-        if ch[0] == "padrao":                              # duplo clique no padrão: painel Força nele (16/dez)
-            self.abrir_pm("nodal", ch[1])
+        if ch[0] == "padrao":                              # duplo clique no padrão: painel de cargas nele (16/dez)
+            self.abrir_carga_clique("no", ch[1])
             return
         if ch[0] == "grupo_nodal":                         # "Forças nos nós — N": tabela de todas
             from interface.janela.editar_cargas_nos import editar
@@ -272,6 +271,10 @@ class CargasMixin:
             return
         if ch[0] == "peso_proprio":
             self._arvore_acao("peso_proprio", ch[1])
+            return
+        from nucleo.carga_clique_editar import editavel
+        if editavel(ch):                                   # força, distribuída, pontual, fixação: painel de cargas
+            self.abrir_carga_clique(editando=ch)
             return
         self.abrir_pm(ch[0], editando=ch)
 

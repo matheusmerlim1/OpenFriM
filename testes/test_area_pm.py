@@ -88,14 +88,13 @@ def test_pressao_reparte_igual_e_arvore_mostra_forca(j):
     m, n, br = _grade()
     j.proj.sap.__dict__.update(m.__dict__)
     j._modelo_mudou()
-    j.abrir_pm("dist")
-    j.pm.cb_padrao.setCurrentText("PRESSAO")
-    j.pm.definir_selecao([br["ab"], br["bc"], br["fa"]])                    # 1,5 m; 1,5 m; 1,0 m
-    j.pm.rb_pressao.setChecked(True)
-    j.pm.sp_q.setValue(2.0)
-    j.pm.sp_area_press.setValue(6.0)                                         # F = 12 kN → 4 kN em cada
-    assert "<b>12 kN</b>" in j.pm.lb_pressao.text() and "4 kN em cada" in j.pm.lb_pressao.text()
-    assert j._pm_ok()
+    j.abrir_carga_clique("dist", "PRESSAO")                                  # 18/dez: painel de cargas
+    j.cc_definir_selecao([br["ab"], br["bc"], br["fa"]])                    # 1,5 m; 1,5 m; 1,0 m
+    j.pcc.definir("reparte", "pressao")
+    j.pcc.definir("valor", 2.0)
+    j.pcc.definir("area", 6.0)                                               # F = 12 kN → 4 kN em cada
+    assert "<b>12 kN</b>" in j.pcc.lb_sel.text() and "4 kN em cada" in j.pcc.lb_sel.text()
+    assert j.cc_aplicar()
     mm = j.proj.sap
     cs = mm.padroes["PRESSAO"].barras
     forcas = [sum((b - a) * (qa + qb) / 2 for a, b, qa, qb in c.trechos) / 1e3 for c in cs]
