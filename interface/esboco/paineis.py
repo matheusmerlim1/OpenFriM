@@ -39,6 +39,10 @@ def botao_recarregar(h: QHBoxLayout, sinal) -> QToolButton:
     b.setToolTip(DICA_RECARREGAR)
     acender_recarregar(b, False)
     b.clicked.connect(lambda *_: sinal.emit())
+    b.setText("Recarregar")                                 # só ícone na tela; título do balão animado
+    b.setProperty("demo", "recarregar")                     # balão: campo muda, acende, aplica (interface.dica_cenas)
+    from interface.dica_animada import instalar
+    instalar(b)
     h.insertWidget(h.count() - 2, b)                        # antes do ✓ e do ✗
     return b
 

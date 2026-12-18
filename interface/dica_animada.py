@@ -1,6 +1,7 @@
 """Balão com mini animação (pedido de 16/dez): parando o mouse num ícone do CommandManager, aparece um balão com o
 nome, uma animação do cursor usando a ferramenta (ex.: Linha — clica em dois pontos e a linha aparece) e a dica.
-Ícones sem roteiro próprio (interface.dica_roteiro) têm a animação genérica (interface.dica_generica)."""
+Ferramentas com cena (interface.dica_cenas, 17/dez) mostram o resultado aparecendo por partes; ícones sem cena nem
+roteiro próprio (interface.dica_roteiro) têm a animação genérica (interface.dica_generica)."""
 from __future__ import annotations
 
 import time
@@ -9,6 +10,7 @@ from PySide6.QtCore import QEvent, QObject, QPoint, QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import QApplication, QFrame, QLabel, QVBoxLayout, QWidget
 
+from interface import dica_cenas as C
 from interface import dica_desenho as D
 from interface import dica_generica as G
 from interface.dica_roteiro import ROTEIROS, cliques, estado, tem_demo
@@ -25,6 +27,7 @@ class _Tela(QWidget):
         super().__init__(parent)
         self.chave, self.icone, self.titulo = chave, icone, titulo
         self.t = 0.0
+        self.quadro = None                                     # último quadro de cena desenhado (testes)
         self.setFixedSize(LARG, ALT)
 
     def _px(self, x, y) -> QPointF:
@@ -33,6 +36,13 @@ class _Tela(QWidget):
     def paintEvent(self, _ev):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
+        if C.tem_cena(self.chave):                             # cena: o resultado aparecendo por partes
+            f = QFont(p.font())
+            f.setPointSizeF(8)
+            p.setFont(f)
+            self.quadro = C.desenhar(p, LARG, ALT, self.chave, self.t)
+            p.end()
+            return
         if self.chave not in ROTEIROS:                         # sem roteiro próprio: clica no ícone, painel, ✓
             p.fillRect(self.rect(), QColor("#fbfcfe"))
             f = QFont(p.font())
@@ -140,7 +150,8 @@ class FiltroDica(QObject):
         ch = chave_de(w)
         if w is None or not ch or not w.isVisible() or not w.underMouse():
             return
-        a = w.defaultAction()
+        a = w.defaultAction() if hasattr(w, "defaultAction") else None
+        a = a if a is not None else w                          # botão comum (ex.: Detalhes da verificação)
         self.fechar(manter_alvo=True)
         titulo = " ".join(a.text().replace("&", "").split())
         self.balao = BalaoDemo(ch, titulo, a.toolTip(), a.icon())
@@ -155,11 +166,15 @@ class FiltroDica(QObject):
 
 
 def chave_de(w) -> str | None:
+    """Chave da animação do botão: a cena pelo nome do botão (ícone repetido), a do ícone (propriedade "demo" da
+    ação — ou do próprio botão, se ele não tem ação) ou "generico:<ícone>"."""
     a = w.defaultAction() if hasattr(w, "defaultAction") else None
+    if a is None and w.property("demo"):
+        a = w
     if a is None or not a.text().strip():
         return None
-    ch = a.property("demo")
-    return ch if tem_demo(ch) else "generico:" + str(ch or "")
+    ch = C.POR_NOME.get(" ".join(a.text().replace("&", "").split())) or a.property("demo")
+    return ch if C.tem_cena(ch) or tem_demo(ch) else "generico:" + str(ch or "")
 
 
 _FILTRO: FiltroDica | None = None

@@ -65,10 +65,8 @@ def desenhar(p, chave, P, cur, n, fim, fundo):
             _pen(p, AZUL)
             p.drawLine(a, QPointF(meio, a.y()))
             continue
-        _pen(p, AZUL, 4.0 if chave == "membro" and n else 2.0,
+        _pen(p, AZUL, 2.0,
              Qt.DashDotLine if chave == "espelhar" and i == 0 else Qt.SolidLine)
-        if chave == "remover_tubo" and i == 2 and n:
-            continue                                       # tubo removido: o tracejado vermelho fica no lugar
         if chave == "selecionar" and n:
             _pen(p, "#4da6ff", 3.5)
         p.drawLine(a, b)
@@ -153,40 +151,6 @@ def desenhar(p, chave, P, cur, n, fim, fundo):
         _pen(p, "#37474f", 1.4)
         p.drawLine(QPointF(a.x(), y), QPointF(b.x(), y))
         _txt(p, QPointF((a.x() + b.x()) / 2, y), "2000", "#37474f")
-    elif chave == "trelica" and n >= 1:
-        a, b = F[0]
-        _pen(p, AZUL, 1.8)
-        h = 22
-        p.drawLine(a + QPointF(0, -h), b + QPointF(0, -h))
-        k = 6
-        for i in range(k + 1):
-            x = a.x() + (b.x() - a.x()) * i / k
-            p.drawLine(QPointF(x, a.y()), QPointF(x, a.y() - h))
-            if i < k:
-                x2 = a.x() + (b.x() - a.x()) * (i + 1) / k
-                p.drawLine(QPointF(x, a.y()), QPointF(x2, a.y() - h))
-    elif chave in ("torre", "andaime") and n >= 1:
-        a, b = F[0]
-        _pen(p, AZUL, 1.8)
-        niv, col = (4, 2) if chave == "torre" else (3, 4)
-        alt = 0.18 * p.window().height() if hasattr(p, "window") else 20
-        for j in range(niv + 1):
-            y = a.y() - alt * j
-            p.drawLine(QPointF(a.x(), y), QPointF(b.x(), y))
-        for i in range(col + 1):
-            x = a.x() + (b.x() - a.x()) * i / col
-            p.drawLine(QPointF(x, a.y()), QPointF(x, a.y() - alt * niv))
-        for j in range(niv):
-            p.drawLine(QPointF(a.x(), a.y() - alt * j), QPointF(a.x() + (b.x() - a.x()) / col, a.y() - alt * (j + 1)))
-    elif chave == "contrav" and n >= 2:
-        (a, b), (c, d) = F[0], F[1]
-        _pen(p, LARANJA, 1.8)
-        for j in range(3):
-            y0 = a.y() + (b.y() - a.y()) * j / 3
-            y1 = a.y() + (b.y() - a.y()) * (j + 1) / 3
-            p.drawLine(QPointF(a.x(), y0), QPointF(c.x(), y0))
-            p.drawLine(QPointF(a.x(), y0), QPointF(c.x(), y1))
-            p.drawLine(QPointF(c.x(), y0), QPointF(a.x(), y1))
     elif chave == "fixacao" and n >= 1:
         q = P[0]
         _pen(p, "#2e7d32", 2.0)
@@ -207,7 +171,7 @@ def desenhar(p, chave, P, cur, n, fim, fundo):
         from interface.dica_desenho_extra import desenhar_extra
         return desenhar_extra(p, chave, P, n, F)
     for q in P[:n]:
-        if chave not in ("tesoura", "aparar", "selecionar", "membro", "trelica", "torre", "andaime"):
+        if chave not in ("tesoura", "aparar", "selecionar"):
             _pt(p, q)
 
 
@@ -225,28 +189,8 @@ def cursor(p, q, clicando):
 
 
 def _ferramentas_tubo(p, chave, P, n, F):
-    """Andaime tubo a tubo, cabo, link, espelhar e animar (balões de 16/dez)."""
-    if chave == "incluir_tubo" and n >= 2:
-        _pen(p, "#1e88e5", 5.0)
-        p.drawLine(P[0], P[1])                             # o tubo novo entre os dois pontos
-    elif chave == "remover_tubo" and n >= 1:
-        _pen(p, VERMELHO, 1.6, Qt.DashLine)
-        p.drawLine(F[2][0], F[2][1])                       # a diagonal clicada sai (fica só o tracejado)
-    elif chave == "tubo" and n >= 1:
-        a, b = F[0]
-        _pen(p, AZUL, 2.0)
-        for d in (-5, 5):                                  # 3 tubos juntos (feixe)
-            p.drawLine(a + QPointF(0, d), b + QPointF(0, d))
-        _txt(p, (a + b) / 2 + QPointF(0, -10), "3 tubos")
-    elif chave == "cabo" and n >= 1:
-        alvo = P[1] if n >= 2 else P[0]
-        _pen(p, "#6d4c41", 1.6, Qt.DashLine if n < 2 else Qt.SolidLine)
-        p.drawLine(P[0], alvo)
-        if n >= 2:
-            p.setBrush(QColor("#ffca28"))
-            p.drawRect(QRectF(alvo.x() - 16, alvo.y(), 32, 14))
-            _txt(p, alvo + QPointF(0, 34), "só tração")
-    elif chave == "link" and n >= 2:
+    """Link, espelhar e animar (balões de 16/dez; as ferramentas de tubo têm cena própria — interface.dica_cenas)."""
+    if chave == "link" and n >= 2:
         _pen(p, "#8e24aa", 2.2, Qt.DashLine)
         p.drawLine(P[0], P[1])
         _txt(p, (P[0] + P[1]) / 2, "link")

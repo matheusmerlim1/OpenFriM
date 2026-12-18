@@ -1,0 +1,64 @@
+"""Registro das cenas do balão animado (interface.dica_cena): chave do ícone → (linha do tempo, desenho).
+Têm prioridade sobre os roteiros simples (interface.dica_roteiro) e sobre a animação genérica.
+
+Ícones repetidos em botões diferentes (ex.: a abraçadeira em Cargas EN 12811-1, Verificar e Analisar abraçadeiras)
+ganham a cena pelo NOME do botão (POR_NOME)."""
+from __future__ import annotations
+
+from interface import dica_cena_abrac as B
+from interface import dica_cena_andaime as A
+from interface import dica_cena_mao as M
+from interface import dica_cena_modelo as D
+from interface import dica_cena_res as R
+from interface import dica_cena_tubos as T
+from interface.dica_cena import estado
+from interface.dica_quadro import Quadro
+
+CENAS: dict = {
+    "mao": (M.MAO, M.mao),
+    "pega_viga": (M.PEGA_VIGA, M.pega_viga),
+    "andaime": (A.ANDAIME, A.andaime),
+    "torre": (A.TORRE, A.torre),
+    "plataforma": (A.PLATAFORMA, A.plataforma),
+    "trelica": (A.TRELICA, A.trelica),
+    "contrav": (A.CONTRAV, A.contrav),
+    "tubo": (T.TUBO, T.tubo),
+    "remover_tubo": (T.REMOVER, T.remover_tubo),
+    "incluir_tubo": (T.INCLUIR, T.incluir_tubo),
+    "cabo": (T.CABO, T.cabo),
+    "verificar_abrac": (T.VERIFICAR, T.verificar_abrac),
+    "analisar_abrac": (B.ANALISAR, B.analisar_abrac),
+    "detalhes_verif": (B.DETALHES, B.detalhes_verif),
+    "cargas_en": (B.CARGAS_EN, B.cargas_en),
+    "verificar_norma": (R.VERIFICAR_NORMA, R.verificar_norma),
+    "comparar": (R.COMPARAR, R.comparar),
+    "filtro": (R.FILTRO, R.filtro),
+    "sem_resultado": (R.SEM_RESULTADO, R.sem_resultado),
+    "dividir_tela": (R.DIVIDIR_TELA, R.dividir_tela),
+    "material": (R.MATERIAL, R.material),
+    "membro": (D.MEMBRO, D.membro),
+    "combinacao": (D.COMBINACAO, D.combinacao),
+    "recarregar": (D.RECARREGAR, D.recarregar),
+}
+POR_NOME: dict = {"Verificar abraçadeiras": "verificar_abrac", "Analisar abraçadeiras": "analisar_abrac",
+                  "Cargas EN 12811-1": "cargas_en", "Verificar norma": "verificar_norma",
+                  "Dividir a tela": "dividir_tela"}
+
+
+def tem_cena(chave) -> bool:
+    return bool(chave) and chave in CENAS
+
+
+def desenhar(p, largura: int, altura: int, chave: str, t: float) -> Quadro:
+    """Quadro da cena ``chave`` no instante t (s, em laço): fundo, desenho, cursor e borda. Devolve o Quadro (o que
+    foi desenhado: contagem e textos — para os testes)."""
+    from interface.dica_desenho import cursor
+    cena, func = CENAS[chave]
+    e = estado(cena, t)
+    q = Quadro(p, largura, altura, e)
+    q.fundo()
+    func(q)
+    if cena.cursor:
+        cursor(p, q.px(*e.cur), e.clicando)
+    q.borda()
+    return q

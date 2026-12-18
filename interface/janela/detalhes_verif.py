@@ -282,6 +282,9 @@ def botao_detalhes(j) -> QPushButton:
                              "como o Steel Design Details do SAP2000 (também: botão direito sobre a barra)")
     j.bt_detalhes.setEnabled(False)
     j.bt_detalhes.clicked.connect(lambda: abrir_detalhes(j))
+    j.bt_detalhes.setProperty("demo", "detalhes_verif")           # balão animado: as parcelas aparecendo (17/dez)
+    from interface.dica_animada import instalar
+    instalar(j.bt_detalhes)
     return j.bt_detalhes
 
 
