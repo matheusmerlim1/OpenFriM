@@ -63,7 +63,13 @@ from nucleo.esboco_modelo.membros import (  # noqa: F401
     mover_ponto,
     registrar_importadas,
     remover_linhas,
-    tabelas_s2k)
+    tabelas_s2k as _tabelas_s2k)
+
+
+def tabelas_s2k(m) -> list[tuple[str, list[dict]]]:
+    """Tabelas do esboço no .$2k (esboco_modelo.membros) + Aparar/Estender de perfil (nucleo.aparar_perfil)."""
+    from nucleo.aparar_perfil import TABELA, linhas_s2k
+    return _tabelas_s2k(m) + [(TABELA, linhas_s2k(esboco_do_modelo(m)))]
 
 
 def _pts(txt) -> list:
@@ -150,6 +156,9 @@ def ler_s2k(T: dict) -> dict:
     from nucleo.trelica3d import TABELA as _T_TRELICAS, ler_s2k as _ler_trelicas
     if T.get(_T_TRELICAS):
         e["trelicas"] = _ler_trelicas(T[_T_TRELICAS])
+    from nucleo.aparar_perfil import TABELA as _T_APAROS, ler_s2k as _ler_aparos
+    if T.get(_T_APAROS):
+        e["aparos"] = _ler_aparos(T[_T_APAROS])
     if T.get(T_ESBOCOS):
         e["esbocos"] = [{"nome": str(r["Nome"]), "plano": str(r["Plano"])} for r in T[T_ESBOCOS]]
     else:
