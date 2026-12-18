@@ -18,6 +18,7 @@ class CargasMixin:
             self.esb.sair(True)
         if self.esb.membro:
             self.esb.fechar_membro(redesenhar=False)
+        self.cc_fechar(redesenhar=False)                   # Carga por clique aberto: fecha
         self.voltar_ao_modelo()
         m = self.proj.sap
         if modo not in ("fixacao", "link", "vento", "material") and padrao is None and not editando:

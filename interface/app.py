@@ -43,6 +43,7 @@ from interface.janela.grafico import GraficoMixin
 from interface.janela.layout import LayoutMixin
 from interface.janela.mouse import MouseMixin
 from interface.janela.cargas import CargasMixin
+from interface.janela.carga_clique import CargaCliqueMixin
 from interface.janela.perfis import PerfisMixin
 from interface.janela.selecao import SelecaoMixin
 from interface.janela.barra_unica import BarraUnicaMixin
@@ -64,7 +65,7 @@ class Janela(MenusMixin, BarraArquivoMixin, RibbonMixin, ArquivoMixin, AnaliseMi
              CascasMixin, LegendaMixin, GraficoMixin, LayoutMixin, MouseMixin, CargasMixin, PerfisMixin, SelecaoMixin,
              FigurasMixin, RelatorioMixin, FadigaIcamentoMixin, AbracadeirasMixin, MemoriaAndaimeMixin,
              OrigemMixin, AnimacaoMixin, RecentesMixin, SemSolidworksMixin, ArvoreFlutuanteMixin, BarraUnicaMixin,
-             TituloVistaMixin,
+             TituloVistaMixin, CargaCliqueMixin,
              QMainWindow):
     """Janela principal. Cada assunto está num mixin de interface/janela/ (menus, arquivo, análise, desenho…);
     aqui ficam só a montagem (__init__) e os eventos de mostrar/fechar."""

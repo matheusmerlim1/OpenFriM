@@ -256,6 +256,19 @@ class SimbolosMixin:
                     rot_p.append(lin[len(lin) // 2])
                     rot_t.append(f"{val} kN/m")
                     rot_c.append(cor)
+            for c in m.padroes[p].pontos:                   # concentradas na barra (antes não apareciam, 17/dez)
+                b = m.barras.get(c.barra)
+                if b is None or not c.P * fc:
+                    continue
+                caudas, vetores, _ = g(cor_de(p))
+                pi, pj = m.juntas[b["i"]], m.juntas[b["j"]]
+                d = c.direcao * np.sign(c.P * fc)
+                ponta = pi + (pj - pi) * min(max(c.dist / (float(np.linalg.norm(pj - pi)) or 1.0), 0.0), 1.0)
+                caudas.append(ponta - d * 0.12 * tam)
+                vetores.append(d * 0.12 * tam)
+                rot_p.append(ponta - d * 0.12 * tam)
+                rot_t.append(f"{fmt(c.P * fc / 1e3, 2)} kN")
+                rot_c.append(cor_de(p))
             for k, (j, F) in enumerate(m.padroes[p].nos):
                 if j not in m.juntas:
                     continue
