@@ -108,7 +108,7 @@ def test_flambagem_opensees_modos_por_no(proj):
     rod = proj.rodar("C1", "flamb", "opensees")
     lam, phi = rod.modos[0]
     assert lam > 1 and phi.shape == (len(proj.malha("C1")[0].nos), 6)
-    assert not (proj.pasta_trabalho / "trabalho" / "C1 - flamb.out.K").exists()     # apagado depois de lido
+    assert not (proj.pasta_calculo / "C1 - flamb.out.K").exists()     # apagado depois de lido
 
 
 def test_aisc(proj):

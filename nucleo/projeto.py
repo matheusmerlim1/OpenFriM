@@ -6,7 +6,9 @@ com `para_sap()`.
 """
 from __future__ import annotations
 
+import atexit
 import shutil
+import tempfile
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -90,6 +92,7 @@ class Projeto:
     _moldes: list = field(default_factory=list)        # malhas reaproveitadas entre combinações (sap/mastan_cargas)
     _cargas: dict = field(default_factory=dict)        # cargas por padrão em arrays (mastan_cargas.cargas_da_combinacao)
     rodadas: dict = field(default_factory=dict)        # (combo, analise) → Rodada
+    _calc: Path | None = None                          # temporários das análises (pasta_calculo)
 
     @classmethod
     def abrir(cls, arquivo: str | Path, pasta_trabalho: str | Path | None = None, progresso=None) -> "Projeto":
@@ -262,11 +265,11 @@ class Projeto:
                 return [mod.resolver_1a()], log, avisos
             mod = mod.modelo()
         if motor == "opensees":
-            trab = self.pasta_trabalho / "trabalho"
+            trab = self.pasta_calculo
             passos = O.rodar(mod, analise, trab, self._seguro(combo), secoes_sap=self.sap.secoes)
             arq_log = trab / f"{self._seguro(combo)} - {analise}.log"
             log = arq_log.read_text(encoding="utf-8", errors="replace") if arq_log.exists() else ""
-            for ext in (".out", ".out.K"):          # já lidos; a inelástica deixa ~0,5 GB de texto
+            for ext in (".out", ".out.K", ".tcl", ".log"):   # já lidos; a inelástica deixa ~0,5 GB de texto
                 (trab / f"{self._seguro(combo)} - {analise}{ext}").unlink(missing_ok=True)
         elif motor == "interno":
             if analise == "1a":
@@ -282,7 +285,7 @@ class Projeto:
             passos, extra, log = PN.rodar(mod, analise)
             avisos += extra
         elif motor == "code_aster":
-            passos, log = CA.rodar(mod, analise, self.pasta_trabalho / "trabalho" / f"{self._seguro(combo)} - {analise} - aster")
+            passos, log = CA.rodar(mod, analise, self.pasta_calculo / f"{self._seguro(combo)} - {analise} - aster")
             if analise == "flamb":
                 avisos.append("Code_Aster: a rigidez geométrica inclui os momentos fletores (flambagem lateral com "
                               "torção, sem empenamento) — pode dar fator menor que o solver interno, que usa só o "
@@ -381,6 +384,16 @@ class Projeto:
                         "estacao": r.estacao, "detalhes": r.detalhes, "metodo": metodo, "norma": norma}
         return saida
 
+    @property
+    def pasta_calculo(self) -> Path:
+        """Temporários dos motores (scripts, saídas): pasta temporária do sistema, apagada em limpar_trabalho e ao sair.
+        Antes era "<projeto> - opensees/trabalho", criada ao lado do arquivo do usuário a cada análise (18/dez)."""
+        if self._calc is None:
+            self._calc = Path(tempfile.mkdtemp(prefix="openfrim-calculo-"))
+            atexit.register(shutil.rmtree, self._calc, True)
+        return self._calc
+
     def limpar_trabalho(self):
-        shutil.rmtree(self.pasta_trabalho / "trabalho", ignore_errors=True)
+        if self._calc is not None:
+            shutil.rmtree(self._calc, ignore_errors=True)
 
