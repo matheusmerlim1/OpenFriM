@@ -81,19 +81,53 @@ def pronta(dest: Path, versao: bytes, origem: Path | None = None) -> bool:
         return False
 
 
-def copiar(origem: Path, dest: Path, valida=None) -> Path:
+def tamanho(pasta: Path) -> int:
+    """Bytes dos ITENS (os.scandir: no Windows o tamanho vem com a listagem, sem abrir cada arquivo)."""
+    tot = 0
+    pilha = [pasta / i for i in ITENS]
+    while pilha:
+        p = pilha.pop()
+        try:
+            if p.is_dir():
+                with os.scandir(p) as it:
+                    for e in it:
+                        if e.is_dir():
+                            pilha.append(Path(e.path))
+                        else:
+                            tot += e.stat().st_size
+            elif p.exists():
+                tot += p.stat().st_size
+        except OSError:
+            pass
+    return tot
+
+
+def copiar(origem: Path, dest: Path, valida=None, progresso=None) -> Path:
     """Copia os ITENS de `origem` para `dest` (pasta temporária + renomear: outra instância nunca vê meia cópia).
-    `valida(dest)`: a cópia que já está lá serve (outra instância aberta ao mesmo tempo terminou antes) → fica."""
+    `valida(dest)`: a cópia que já está lá serve (outra instância aberta ao mesmo tempo terminou antes) → fica.
+    `progresso(bytes copiados, total)` a cada arquivo (o aviso de nucleo/aviso_copia)."""
     tmp = dest.with_name(f"{dest.name}.tmp{os.getpid()}")
     shutil.rmtree(tmp, ignore_errors=True)
     tmp.mkdir(parents=True)
+    total = tamanho(origem) if progresso else 0
+    feito = [0]
+
+    def copia(o, d):
+        r = shutil.copy2(o, d)
+        if progresso:
+            try:
+                feito[0] += os.path.getsize(d)
+                progresso(feito[0], total)
+            except OSError:
+                pass
+        return r
     try:
         for item in ITENS:
             o = origem / item
             if o.is_dir():
-                shutil.copytree(o, tmp / item)
+                shutil.copytree(o, tmp / item, copy_function=copia)
             else:
-                shutil.copy2(o, tmp / item)
+                copia(o, tmp / item)
         (tmp / MARCA).write_text(time.strftime("%Y-%m-%d %H:%M:%S"), encoding="utf-8")
         if dest.exists():
             if valida is not None and valida(dest):
@@ -128,8 +162,13 @@ def limpar_antigas(base: Path, manter: Path) -> None:
             _apagar_se_livre(p)
 
 
-def preparar(origem: Path, base: Path | None = None) -> Path | None:
-    """Pasta local pronta com a mesma versão de `origem` (copia se preciso); None se não há versao.json."""
+AVISO = "OpenFriM — 1ª abertura desta versão: copiando o programa da rede para este computador…"
+
+
+def preparar(origem: Path, base: Path | None = None, aviso=None) -> Path | None:
+    """Pasta local pronta com a mesma versão de `origem` (copia se preciso); None se não há versao.json.
+    `aviso(texto)` = gerenciador de contexto com .andamento(copiados, total), aberto só quando há cópia a fazer
+    (padrão nucleo.aviso_copia.Aviso: janela Win32 nativa, sem Qt — 18/dez: ~20 s sem retorno visual)."""
     try:
         versao = (origem / "versao.json").read_bytes()
     except OSError:
@@ -138,7 +177,10 @@ def preparar(origem: Path, base: Path | None = None) -> Path | None:
     dest = base / _nome(versao)
     if not pronta(dest, versao, origem):
         base.mkdir(parents=True, exist_ok=True)
-        copiar(origem, dest, lambda d: pronta(d, versao, origem))
+        if aviso is None:
+            from nucleo.aviso_copia import Aviso as aviso
+        with aviso(AVISO) as av:
+            copiar(origem, dest, lambda d: pronta(d, versao, origem), av.andamento)
         if not pronta(dest, versao, origem):
             raise OSError(f"cópia local incompleta: {dest}")
     try:
@@ -157,15 +199,32 @@ def deve_copiar(exe: str, frozen: bool | None = None) -> bool:
     return frozen and (modo == "1" or na_rede(Path(exe).parent))
 
 
+class _SemAviso:
+    """Aviso que não mostra nada (linha de comando --print)."""
+
+    def __init__(self, texto: str):
+        pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def andamento(self, copiados: int, total: int) -> None:
+        pass
+
+
 def lancar(argv: list[str], exe: str | None = None, frozen: bool | None = None, base: Path | None = None,
-           abrir=subprocess.Popen) -> int | None:
-    """Abre a cópia local. Devolve o código de saída (quem chamou termina) ou None = rodar aqui mesmo."""
+           abrir=subprocess.Popen, aviso=None) -> int | None:
+    """Abre a cópia local. Devolve o código de saída (quem chamou termina) ou None = rodar aqui mesmo.
+    aviso: ver preparar (--print: sem janela)."""
     exe = exe or sys.executable
     if not deve_copiar(exe, frozen):
         return None
     base = base or base_local()
     try:
-        dest = preparar(Path(exe).resolve().parent, base)
+        dest = preparar(Path(exe).resolve().parent, base, _SemAviso if "--print" in argv else aviso)
         if dest is None:
             return None
         env = dict(os.environ, **{ORIGEM: str(exe)})
