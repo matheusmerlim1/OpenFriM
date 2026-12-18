@@ -181,16 +181,17 @@ class RibbonMixin:
         p.grande(self.ac_fig_u)
         p.coluna([c("fadiga", "Fadiga…", self.fadiga, "Fadiga pela AISC 360 Apêndice 3: espectro de combinações e ciclos"),
                   c("icamento", "Içamento…", self.icamento, "Modelo pendurado no gancho (API RP 2A / DNV-ST-N001) e verificação")])
-        from interface.janela.abracadeiras import menu_abracadeiras
+        from interface.janela import abracadeiras as jab, diagnostico as jdg
         p.grande(c("abracadeira", "Analisar abraçadeiras", self.abracadeiras,
                    "Abraçadeiras do andaime pela EN 12811-1 (Tabela C.1): fator de 0 a 1 em cada conexão (seta: todas, "
-                   "só a maior, clicar num ponto ou verificar/editar)"), menu_abracadeiras(self, c))
+                   "só a maior, clicar num ponto ou verificar/editar)"), jab.menu_abracadeiras(self, c))
         p.separador()
         p.coluna([c("filtro", "Filtro do resultado…", self.abrir_filtro,
                     "Colorir só acima/abaixo de um valor ou numa região (o resto fica cinza), como no SOLIDWORKS"),
                   c("opcoes_grafico", "Opções do gráfico…", self.opcoes_grafico, "Unidades, casas decimais, legenda, escala"),
                   c("dividir", "Dividir a tela", lambda: self.dividir_tela("1" if self.vista2 is not None else "h"),
                     "Duas vistas do mesmo modelo, cada uma com o seu resultado (como no SAP2000)")])
+        p.grande(jdg.acao_diagnostico(self, c))                    # o que falha e o que fazer (18/dez)
         p.grande(c("relatorio", "Relatório", lambda: self.relatorio(), "Word, SMath e PowerPoint da análise"))
         p.grande(c("tabela", "Tabelas", self.mostrar_tabelas,
                    "Tabelas de resultados com os nomes e campos do SAP2000 (Display › Show Tables): deslocamentos, "
