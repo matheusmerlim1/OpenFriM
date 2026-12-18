@@ -1,0 +1,290 @@
+"""Diagnóstico da análise (pedido de 18/dez): depois de rodar e verificar, um parecer em português claro — qual o
+maior esforço e onde, o que falha (barras com razão > 1 e por qual verificação: flexão, compressão/flambagem,
+tração, cisalhamento, combinada; tubos e abraçadeiras da EN 12811-1; flechas acima do limite), os apoios com as
+maiores reações (e arrancamento) e O QUE FAZER (próximo perfil do catálogo que passa, travar a barra no meio,
+contraventar, perfil com inércia suficiente para a flecha, apoio intermediário).
+
+Sem Qt: diagnosticar(proj, aisc, abrac_res) → dict; o texto vem de nucleo.diagnostico_texto. Não roda análise
+nenhuma — usa as rodadas já feitas (proj.rodadas) e o resultado da verificação (Projeto.verificar_aisc)."""
+from __future__ import annotations
+
+import numpy as np
+
+from nucleo import detalhes_verificacao as DV
+from nucleo import diagnostico_sugestoes as SG
+from nucleo.detalhes_barra import _sec_mat
+
+LIMITE_ATENCAO = 0.90                    # razão a partir da qual a barra entra em "no limite"
+MAX_SUGESTOES = 20                       # barras (as piores) que recebem a busca de perfil no catálogo
+DOMINANTE = 0.70                         # parcela ≥ 70 % do total: a verificação "é" essa; abaixo: combinada
+
+
+def _b(v: float, casas: int = 2) -> str:
+    """Número com vírgula decimal (texto do diagnóstico)."""
+    return f"{float(v):.{casas}f}".replace(".", ",")
+
+
+def _rodadas(proj, analise: str) -> list:
+    return [rod for (c, a), rod in sorted(proj.rodadas.items()) if a == analise]
+
+
+def _nome_barra(m, f) -> str:
+    return m.nome_barra(f) if hasattr(m, "nome_barra") else str(f)
+
+
+def _nome_no(m, j) -> str:
+    return m.nome_junta(j) if hasattr(m, "nome_junta") else str(j)
+
+
+def maximos(proj, rods: list) -> list[dict]:
+    """Maiores esforços (envoltória das rodadas): compressão, tração, cortante, momento, torção e deslocamento.
+    [{grandeza, valor, unidade, onde, combo, barra|no, estacao}]."""
+    m = proj.sap
+    best: dict = {}
+
+    def ver(chave, valor, **onde):
+        if valor > best.get(chave, {"valor": 0.0})["valor"] + 1e-12:
+            best[chave] = {"valor": float(valor), **onde}
+    for rod in rods:
+        for r in proj.esforcos(rod):
+            on = {"barra": r["Frame"], "estacao": r["Station"], "combo": rod.combo}
+            ver("comp", -r["P"], **on)
+            ver("trac", r["P"], **on)
+            ver("V", float(np.hypot(r["V2"], r["V3"])), **on)
+            ver("M3", abs(r["M3"]), **on)
+            ver("M2", abs(r["M2"]), **on)
+            ver("T", abs(r["T"]), **on)
+        for d in proj.deslocamentos_juntas(rod):
+            ver("U", float(np.sqrt(d["U1"] ** 2 + d["U2"] ** 2 + d["U3"] ** 2)), no=d["Joint"], combo=rod.combo)
+            ver("Uh", float(np.hypot(d["U1"], d["U2"])), no=d["Joint"], combo=rod.combo)
+    nomes = {"comp": ("Força normal de compressão", "kN"), "trac": ("Força normal de tração", "kN"),
+             "V": ("Cortante resultante", "kN"), "M3": ("Momento fletor M3 (eixo forte)", "kN·m"),
+             "M2": ("Momento fletor M2 (eixo fraco)", "kN·m"), "T": ("Torção", "kN·m"),
+             "U": ("Deslocamento total de nó", "mm"), "Uh": ("Deslocamento horizontal de nó", "mm")}
+    out = []
+    for k, (g, u) in nomes.items():
+        if k in best:
+            b = best[k]
+            onde = (f"barra {_nome_barra(m, b['barra'])}, a {_b(b['estacao'], 0)} mm do nó I" if "barra" in b
+                    else f"nó {_nome_no(m, b['no'])}")
+            out.append({"grandeza": g, "unidade": u, "onde": onde, **b})
+    return out
+
+
+def reacoes(proj, rods: list, n: int = 5) -> dict:
+    """Apoios com as maiores reações (envoltória): {"maiores": [...], "arrancamento": [...]} — F em kN, M em kN·m.
+    Arrancamento = F3 < 0 (o apoio puxa a estrutura para baixo: chumbador/ancoragem tracionados)."""
+    m = proj.sap
+    por_no: dict = {}
+    arr: dict = {}
+    for rod in rods:
+        for d in proj.reacoes(rod):
+            F = float(np.sqrt(d["F1"] ** 2 + d["F2"] ** 2 + d["F3"] ** 2))
+            j = d["Joint"]
+            if F > por_no.get(j, {"F": -1.0})["F"]:
+                por_no[j] = {"no": j, "nome": _nome_no(m, j), "F": F, "combo": rod.combo,
+                             **{k: float(d[k]) for k in ("F1", "F2", "F3", "M1", "M2", "M3")}}
+            if d["F3"] < min(-1e-6, arr.get(j, {"F3": 0.0})["F3"]):           # o mais negativo do nó
+                arr[j] = {"no": j, "nome": _nome_no(m, j), "F3": float(d["F3"]), "combo": rod.combo}
+    maiores = sorted(por_no.values(), key=lambda x: -x["F"])[:n]
+    return {"maiores": maiores, "arrancamento": sorted(arr.values(), key=lambda x: x["F3"])}
+
+
+def flechas(proj, rods: list, limite: float = 360.0) -> list[dict]:
+    """Barras com flecha relativa acima de L/limite (envoltória). [{barra, flecha, L, limite_mm, razao, combo}]."""
+    from nucleo.memoria_calculo.calculos import flechas as fl
+    env: dict = {}
+    for rod in rods:
+        for f, (dlt, L, x) in fl(proj, rod).items():
+            lim = L / limite if limite else 0.0
+            rz = abs(dlt) / lim if lim else 0.0
+            if rz > env.get(f, {"razao": -1.0})["razao"]:
+                env[f] = {"barra": f, "flecha": abs(dlt), "L": L, "x": x, "limite_mm": lim, "razao": rz,
+                          "combo": rod.combo, "limite": limite}
+    return sorted((e for e in env.values() if e["razao"] > 1.0), key=lambda e: -e["razao"])
+
+
+def _vertical(m, f) -> bool:
+    b = m.barras[f]
+    d = np.asarray(m.juntas[b["j"]], float) - np.asarray(m.juntas[b["i"]], float)
+    L = float(np.linalg.norm(d))
+    return L > 0 and abs(d[2]) / L > 0.7
+
+
+def classificar(r: dict, sec=None, E=None, Fy=None) -> dict:
+    """Por qual verificação a barra falha: {"modo", "texto", "parcelas", "dominante"}. modo ∈ compressao,
+    flambagem, tracao, flexao_forte, flexao_fraca, flambagem_lateral, combinada."""
+    pc = DV.parcelas_norma(r, sec, E, Fy)
+    tot = pc["total"] or sum(t["valor"] for t in pc["termos"]) or 1.0
+    termos = [t for t in pc["termos"] if t["valor"] > 0]
+    dom = max(termos, key=lambda t: t["valor"]) if termos else None
+    d = r.get("detalhes", {}) or {}
+    comp = (d.get("Pr", 0.0) < 0) if "fa" not in d else (d["fa"] < 0)
+    out = {"parcelas": pc, "dominante": dom}
+    if dom is None:
+        return {**out, "modo": "combinada", "texto": "interação de esforços"}
+    frac = dom["valor"] / tot
+    nome = dom["nome"]
+    if frac < DOMINANTE:
+        partes = " + ".join(f"{t['nome'].split(' (')[0].lower()} ({_b(100 * t['valor'] / tot, 0)} %)"
+                            for t in sorted(termos, key=lambda t: -t["valor"]))
+        return {**out, "modo": "combinada", "texto": f"flexo-{'compressão' if comp else 'tração'} combinada: {partes}"}
+    if nome.startswith("Força normal"):
+        if not comp:
+            return {**out, "modo": "tracao", "texto": f"tração ({_b(100 * frac, 0)} % da razão)"}
+        dc = d.get("compressao", {}) or {}
+        fcr, modo_fl = dc.get("Fcr"), dc.get("modo", "")
+        if fcr and Fy and fcr < 0.75 * Fy:
+            return {**out, "modo": "flambagem", "texto": f"compressão com flambagem ({modo_fl}: Fcr = {_b(fcr, 0)} MPa, "
+                    f"{_b(100 * fcr / Fy, 0)} % de Fy) — {_b(100 * frac, 0)} % da razão"}
+        if "fa" in d and d.get("Fa") and Fy and d["Fa"] < 0.45 * Fy:
+            return {**out, "modo": "flambagem", "texto": f"compressão com flambagem (Fa = {_b(d['Fa'], 0)} MPa, "
+                    f"{_b(100 * d['Fa'] / Fy, 0)} % de Fy)"}
+        return {**out, "modo": "compressao", "texto": f"compressão ({_b(100 * frac, 0)} % da razão)"}
+    if "fraco" in nome:
+        return {**out, "modo": "flexao_fraca", "texto": f"flexão no eixo fraco M22 ({_b(100 * frac, 0)} % da razão)"}
+    dx = d.get("flexao_x", {}) or {}
+    if dx.get("Mp") and d.get("Mcx") and dx.get("Lp") is not None and r.get("L", 0) > dx["Lp"] \
+            and str(dx.get("eq", "")).startswith("F2"):
+        return {**out, "modo": "flambagem_lateral", "texto": f"flexão no eixo forte M33 com flambagem lateral com "
+                f"torção (L = {_b(r['L'], 0)} mm > Lp = {_b(dx['Lp'], 0)} mm) — {_b(100 * frac, 0)} % da razão"}
+    return {**out, "modo": "flexao_forte", "texto": f"{nome.split(' (')[0].lower()} ({_b(100 * frac, 0)} % da razão)"}
+
+
+def _sugestoes_barra(proj, f: int, r: dict, modo: str, pts: dict) -> list[dict]:
+    """[{acao, texto, ...}] para uma barra que não passa (pela norma de barras)."""
+    out = []
+    p = SG.proximo_perfil(proj, f, r, pts)
+    if p:
+        out.append({"acao": "trocar_perfil", **p, "texto": f"trocar {r['secao']} por {p['perfil']} ({p['familia']}): "
+                    f"razão {_b(r['razao'], 2)} → {_b(p['razao'], 2)}, área +{_b(p['acrescimo'], 0)} %"})
+    else:
+        out.append({"acao": "trocar_perfil", "perfil": None, "texto": "nenhum perfil da mesma família do catálogo "
+                    "passa com estes esforços: mudar de família (perfil mais alto/caixão) ou redistribuir a carga"})
+    if modo in ("flambagem", "compressao", "flambagem_lateral", "combinada", "flexao_fraca"):
+        t = SG.travamento(proj, f, r, pts)
+        if t and t["razao"] < r["razao"] * 0.97:
+            alvo = "o banzo comprimido (flambagem lateral)" if modo == "flambagem_lateral" else "a barra"
+            ok = "passa" if t["razao"] <= 1 else "ainda não passa"
+            out.append({"acao": "travar", **t, "texto": f"travar {alvo} no meio do vão (L {_b(t['L'], 0)} → "
+                        f"{_b(t['L2'], 0)} mm): razão estimada {_b(t['razao'], 2)} — {ok}"})
+    if modo in ("flexao_forte", "flexao_fraca", "flambagem_lateral", "combinada") and not _vertical(proj.sap, f):
+        out.append({"acao": "reduzir_vao", "texto": "reduzir o vão com um apoio/escora intermediário (o momento de "
+                    "viga biapoiada cai a ~1/4 com o vão pela metade)"})
+    return out
+
+
+def _falha_barra(proj, f: int, r: dict, pts: dict | None, sugerir: bool) -> dict:
+    sec, E, _, Fy = _sec_mat(proj.sap, f)
+    c = classificar(r, sec, E, Fy)
+    item = {"tipo": "barra", "barra": f, "nome": _nome_barra(proj.sap, f), "secao": r["secao"], "razao": r["razao"],
+            "combo": r["combo"], "estacao": r["estacao"], "eq": r["eq"], "norma": r.get("norma", ""),
+            "modo": c["modo"], "verificacao": c["texto"],
+            "parcelas": [(t["nome"], t["valor"]) for t in c["parcelas"]["termos"]], "sugestoes": []}
+    if sugerir:
+        item["sugestoes"] = _sugestoes_barra(proj, f, r, c["modo"], pts if pts is not None else SG.estacoes_todas(proj, f))
+    return item
+
+
+def _falhas_en12811(proj, abrac_res: dict | None) -> list[dict]:
+    """Tubos (EN 12811-1 eq. 9) e abraçadeiras com razão > 1."""
+    out = []
+    te = (abrac_res or {}).get("tubos_en") or {}
+    for x in te.get("tubos", []):
+        if x["razao"] > 1:
+            gov = "cortante (V/Vpl,d)" if x.get("governa") == "V" else "força normal + flexão (eq. 9)"
+            out.append({"tipo": "tubo", "barra": x["barra"], "nome": _nome_barra(proj.sap, x["barra"]),
+                        "razao": x["razao"], "combo": x["combo"], "verificacao": f"tubo de andaime — {gov}",
+                        "sugestoes": [{"acao": "travar", "texto": "reduzir o vão do tubo (travessa/abraçadeira a mais "
+                                       "no meio) ou usar tubo duplo no trecho"}]})
+    for a in (abrac_res or {}).get("abracadeiras", []):
+        if a["razao"] > 1:
+            g = a["governa"]
+            if str(g).startswith("Fs") or g == "(10)":
+                s = "acrescentar abraçadeira de segurança (encosto) junto a esta, ou abraçadeira de classe B"
+            elif g == "Fp":
+                s = "arrancamento: mudar a ligação para abraçadeira em cruz com encosto ou reduzir a força no nó"
+            else:
+                s = "momento na abraçadeira: travar o nó com diagonal para tirar o momento da ligação"
+            out.append({"tipo": "abracadeira", "no": a["no"], "nome": _nome_no(proj.sap, a["no"]), "razao": a["razao"],
+                        "combo": a["combo"], "verificacao": f"abraçadeira {a['tipo']} — governa {g}",
+                        "sugestoes": [{"acao": "abracadeira", "texto": s}]})
+    return out
+
+
+def diagnosticar(proj, aisc: dict | None = None, abrac_res: dict | None = None, analise: str = "1a",
+                 limite_flecha: float = 360.0, sugerir: bool = True, cortante: bool = True) -> dict:
+    """Diagnóstico completo: {"ok", "analise", "norma", "maximos", "falhas", "atencao", "flechas", "reacoes",
+    "gerais", "n_barras", "n_verificadas"}. falhas = barras (norma), cortante, tubos, abraçadeiras e flechas,
+    da maior razão para a menor, cada uma com "verificacao" (por que falha) e "sugestoes" (o que fazer)."""
+    m = proj.sap
+    rods = _rodadas(proj, analise)
+    aisc = aisc or {}
+    norma = next(iter(aisc.values()))["norma"] if aisc else None
+    metodo = next(iter(aisc.values())).get("metodo") if aisc else None
+    falhas, atencao = [], []
+    ordem = sorted(aisc.items(), key=lambda kv: -kv[1]["razao"])
+    cache_pts: dict = {}
+    for k, (f, r) in enumerate(ordem):
+        if r["razao"] > 1.0:
+            pts = cache_pts.setdefault(f, SG.estacoes_todas(proj, f, analise))
+            falhas.append(_falha_barra(proj, f, r, pts, sugerir and k < MAX_SUGESTOES))
+        elif r["razao"] >= LIMITE_ATENCAO:
+            atencao.append({"barra": f, "nome": _nome_barra(m, f), "secao": r["secao"], "razao": r["razao"],
+                            "combo": r["combo"]})
+    if cortante and aisc:
+        for f, r in ordem:
+            pts = cache_pts.get(f) or SG.estacoes_todas(proj, f, analise)
+            v = SG.cortante(proj, f, pts, norma, metodo)
+            if v and v["razao"] > 1.0:
+                falhas.append({"tipo": "cortante", "barra": f, "nome": _nome_barra(m, f), "secao": r["secao"],
+                               "razao": v["razao"], "combo": v["combo"], "estacao": v["estacao"],
+                               "verificacao": f"cisalhamento {v['eixo']} (estimativa {v['criterio']}): V = "
+                               f"{_b(v['V'], 1)} kN > Vc = {_b(v['Vc'], 1)} kN",
+                               "sugestoes": [{"acao": "trocar_perfil", "texto": "perfil de alma mais espessa/alta, "
+                                              "ou enrijecedor/chapa de reforço da alma no trecho"}]})
+    falhas += _falhas_en12811(proj, abrac_res)
+    fl = flechas(proj, rods, limite_flecha) if rods else []
+    for e in fl:
+        f = e["barra"]
+        sug = []
+        p = SG.inercia_para_flecha(proj, f, e["razao"]) if sugerir else None
+        if p:
+            sug.append({"acao": "trocar_perfil", **p, "texto": f"perfil com I ≥ {_b(p['I_necessario'] / 1e6, 1)}·10⁶ mm⁴ "
+                        f"(atual {_b(p['I_atual'] / 1e6, 1)}·10⁶): {p['perfil']}"})
+        sug.append({"acao": "contraventar", "texto": "contraventar o pilar (diagonal) para tirar o deslocamento "
+                    "lateral"} if _vertical(m, f) else {"acao": "reduzir_vao", "texto": "apoio intermediário: a flecha "
+                    "de viga cai ~16× com o vão pela metade (∝ L⁴)"})
+        falhas.append({"tipo": "flecha", "barra": f, "nome": _nome_barra(m, f),
+                       "secao": m.barras[f]["secao"], "razao": e["razao"], "combo": e["combo"],
+                       "verificacao": f"flecha {_b(e['flecha'], 1)} mm > L/{limite_flecha:g} = {_b(e['limite_mm'], 1)} mm",
+                       "sugestoes": sug})
+    falhas.sort(key=lambda x: -x["razao"])
+    mx = maximos(proj, rods) if rods else []
+    gerais = _gerais(proj, falhas, mx)
+    return {"ok": not falhas, "analise": analise, "norma": norma, "metodo": metodo, "maximos": mx, "falhas": falhas,
+            "atencao": atencao, "flechas": fl, "reacoes": reacoes(proj, rods) if rods else {"maiores": [],
+                                                                                             "arrancamento": []},
+            "gerais": gerais, "n_barras": len(m.barras), "n_verificadas": len(aisc), "limite_flecha": limite_flecha}
+
+
+def _gerais(proj, falhas: list, mx: list) -> list[str]:
+    """Sugestões para a estrutura como um todo (contraventamento, ancoragem, rodar de novo)."""
+    m = proj.sap
+    out = []
+    pil = [x for x in falhas if x["tipo"] == "barra" and _vertical(m, x["barra"])
+           and x["modo"] in ("flexao_forte", "flexao_fraca", "combinada", "flambagem", "flambagem_lateral")]
+    uh = next((x for x in mx if x["grandeza"].startswith("Deslocamento horizontal")), None)
+    zs = [p[2] for p in m.juntas.values()] if m.juntas else [0.0]
+    altura = max(zs) - min(zs)
+    deriva = bool(uh and altura > 0 and uh["valor"] > altura / 300)
+    if pil or deriva:
+        motivo = (f"{len(pil)} pilar(es) falham por flexão/flambagem" if pil else "") + \
+                 (" e " if pil and deriva else "") + \
+                 (f"deslocamento horizontal {_b(uh['valor'], 1)} mm > H/300 = {_b(altura / 300, 1)} mm" if deriva else "")
+        out.append(f"Acrescentar contraventamento (diagonais em X ou K) nos painéis dos pilares: {motivo}. A diagonal "
+                   "leva a força horizontal por tração/compressão e tira o momento dos pilares.")
+    if any(x["acao"] == "trocar_perfil" and x.get("perfil") for f in falhas for x in f.get("sugestoes", [])):
+        out.append("Depois de trocar perfis, rode a análise de novo: a rigidez muda e, em estrutura hiperestática, os "
+                   "esforços se redistribuem (as razões das sugestões usam os esforços atuais).")
+    return out

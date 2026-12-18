@@ -334,6 +334,8 @@ class AnaliseMixin:
         n_falha = sum(r["razao"] > 1 for r in aisc.values())
         self.log(f"{pior[1].get('norma') or norma_do_modelo(self.proj.sap)}: maior razão {pior[1]['razao']:.3f} na barra {pior[0]} ({pior[1]['secao']}, "
                  f"{pior[1]['combo']}, {pior[1]['eq']}); {n_falha} barra(s) acima de 1,0")
+        if n_falha:
+            self.log("O que falha e o que fazer: botão Diagnóstico (aba 6 Resultados).")
         self.cb_vista.setCurrentText("Razão (norma)")
         self.desenhar()
 
