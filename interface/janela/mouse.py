@@ -126,6 +126,10 @@ class MouseMixin:
             if self._tag_clique is not None and hasattr(obj, "GetCommand"):
                 obj.GetCommand(self._tag_clique).SetAbortFlag(1)
             return
+        if self.proj and self.cc_ativo():                          # Carga por clique: clique/Ctrl + arrastar (17/dez)
+            if self.cc_apertou(*obj.GetEventPosition(), bool(obj.GetControlKey())) and self._tag_clique is not None:
+                obj.GetCommand(self._tag_clique).SetAbortFlag(1)
+            return
         if self.pm_ativo and self.proj:
             x, y = obj.GetEventPosition()
             self.pm.alternar(self.entidade_pm(x, y))
@@ -135,6 +139,8 @@ class MouseMixin:
             self.clique_desenho(x, y)
 
     def _soltou(self, obj, ev):
+        if self.proj and self.cc_ativo():
+            self.cc_soltou(*obj.GetEventPosition())
         if getattr(self, "_arrasto_rot", None) is not None:
             k, self._arrasto_rot = self._arrasto_rot, None
             self.arrastar_rotulo(k, *obj.GetEventPosition(), soltar=True)
@@ -147,7 +153,8 @@ class MouseMixin:
     def eventFilter(self, obj, ev):
         from PySide6.QtCore import QEvent
         if ev.type() == QEvent.KeyPress and getattr(self, "esb", None) is not None and \
-                (self.esb.ativo or self.esb.membro or self.pm_ativo or self.esb.escolhendo or self.esb.chapa_pm or
+                (self.esb.ativo or self.esb.membro or self.pm_ativo or self.cc_ativo() or self.esb.escolhendo or
+                 self.esb.chapa_pm or
                  self.esb.canto_pm or self.esb.escolhendo_canto or self.esb.ferr_solda) and \
                 ev.key() in (Qt.Key_Escape, Qt.Key_Delete, Qt.Key_Return, Qt.Key_Enter):
             self.keyPressEvent(ev)                      # a vista 3D (VTK) engolia essas teclas
@@ -190,6 +197,8 @@ class MouseMixin:
                     return
             except Exception:  # noqa: BLE001 — realce é só visual
                 pass
+        if self.proj and self.cc_ativo():
+            self.cc_moveu(*obj.GetEventPosition())
         if self.proj and self.pm_ativo and self.pm.modo in ("fixacao", "link"):   # realça o nó/linha sob o cursor
             try:
                 e = self.entidade_pm(*obj.GetEventPosition())
@@ -285,6 +294,12 @@ class MouseMixin:
             if ev.key() in (Qt.Key_Return, Qt.Key_Enter):
                 self.esb.inserir_digitado()
                 return
+        if ev.key() == Qt.Key_Escape and self.cc_ativo():
+            self.cc_fechar()
+            return
+        if ev.key() in (Qt.Key_Return, Qt.Key_Enter) and self.cc_ativo():
+            self.cc_aplicar(continuar=bool(ev.modifiers() & Qt.ControlModifier))   # Ctrl+Enter = Recarregar
+            return
         if ev.key() == Qt.Key_Escape and self.pm_ativo:
             self.fechar_pm()
             return

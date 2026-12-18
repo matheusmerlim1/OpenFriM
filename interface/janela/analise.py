@@ -120,6 +120,8 @@ class AnaliseMixin:
         if err:
             QMessageBox.warning(self, "Modelo incompleto", "\n".join(err))
             return False
+        from interface.janela.conferir_entradas import avisar_ao_rodar
+        avisar_ao_rodar(self)                                    # só avisa no log (17/dez)
         return True
 
     def rodar(self, escolher=None):

@@ -1,0 +1,156 @@
+"""Conferir entradas na interface (pedido de 17/dez): janela com o que parece errado nas entradas (nucleo/
+conferir_entradas.py) — erros em vermelho, avisos em laranja; clicar numa linha destaca os nós/barras na vista e
+centraliza neles. Ao rodar a análise a conferência corre sozinha e só AVISA no log (não impede: o que impede a
+análise continua no validar)."""
+from __future__ import annotations
+
+import numpy as np
+from PySide6.QtCore import QTimer
+from PySide6.QtGui import QColor
+from PySide6.QtWidgets import (QAbstractItemView, QDialog, QHBoxLayout, QHeaderView, QLabel, QPushButton,
+                               QTableWidget, QTableWidgetItem, QVBoxLayout)
+
+from nucleo import conferir_entradas as CE
+
+COR = {"erro": "#c62828", "aviso": "#e65100"}
+NOME_TIPO = {"apoio": "Apoio", "ligacao": "Ligação", "carga": "Carga", "caso": "Caso/combinação",
+             "unidade": "Unidade", "geometria": "Geometria", "modelo": "Modelo"}
+COR_DESTAQUE = "#d500f9"
+MAX_LOG = 6                                       # itens escritos no log ao rodar (o resto: botão Conferir entradas)
+
+
+class DialogoConferir(QDialog):
+    """Lista das conferências; clicar numa linha destaca e centraliza na vista."""
+
+    def __init__(self, janela):
+        super().__init__(janela)
+        self.j = janela
+        self.itens: list = []
+        self.setWindowTitle("Conferir entradas")
+        self.resize(760, 460)
+        v = QVBoxLayout(self)
+        self.lb = QLabel()
+        self.lb.setWordWrap(True)
+        v.addWidget(self.lb)
+        self.tab = QTableWidget(0, 3)
+        self.tab.setHorizontalHeaderLabels(["Nível", "Tipo", "O que foi encontrado"])
+        self.tab.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.tab.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.tab.setSelectionMode(QAbstractItemView.SingleSelection)
+        self.tab.setWordWrap(True)
+        self.tab.verticalHeader().setVisible(False)
+        cab = self.tab.horizontalHeader()
+        cab.setSectionResizeMode(0, QHeaderView.ResizeToContents)
+        cab.setSectionResizeMode(1, QHeaderView.ResizeToContents)
+        cab.setSectionResizeMode(2, QHeaderView.Stretch)
+        cab.sectionResized.connect(lambda *_: self.tab.resizeRowsToContents())
+        self.tab.currentCellChanged.connect(lambda r, *_: self.escolher(r))
+        v.addWidget(self.tab, 1)
+        h = QHBoxLayout()
+        self.bt_de_novo = QPushButton("Conferir de novo")
+        self.bt_de_novo.clicked.connect(self.atualizar)
+        bt = QPushButton("Fechar")
+        bt.clicked.connect(self.close)
+        h.addWidget(self.bt_de_novo)
+        h.addStretch(1)
+        h.addWidget(bt)
+        v.addLayout(h)
+
+    def resizeEvent(self, ev):
+        """Coluna do texto mudou de largura: as linhas crescem com o texto quebrado (nada cortado)."""
+        super().resizeEvent(ev)
+        QTimer.singleShot(0, self.tab.resizeRowsToContents)
+
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        QTimer.singleShot(0, self.tab.resizeRowsToContents)
+
+    def atualizar(self):
+        self.itens = CE.conferir(self.j.proj.sap) if self.j.proj else []
+        self.lb.setText(f"<b>Entradas do modelo: {CE.resumo(self.itens)}.</b> Erros (vermelho) invalidam a análise; "
+                        "avisos (laranja) merecem uma olhada. Clique numa linha para ver na vista.")
+        self.tab.blockSignals(True)
+        self.tab.setRowCount(len(self.itens))
+        for r, x in enumerate(self.itens):
+            for c, txt in enumerate(("Erro" if x["nivel"] == "erro" else "Aviso", NOME_TIPO.get(x["tipo"], x["tipo"]),
+                                     x["texto"])):
+                it = QTableWidgetItem(txt)
+                if c == 0:
+                    it.setForeground(QColor(COR[x["nivel"]]))
+                it.setToolTip(x["texto"])
+                self.tab.setItem(r, c, it)
+        self.tab.blockSignals(False)
+        self.tab.resizeRowsToContents()
+        self.j.destaque = None
+        self.j.desenhar()
+
+    def escolher(self, r: int):
+        if 0 <= r < len(self.itens):
+            destacar(self.j, self.itens[r])
+
+
+def destacar(j, item: dict):
+    """Destaca os nós/barras do item na vista e leva o centro da vista até eles (a câmera só desliza)."""
+    m = j.proj.sap
+    nos = tuple(n for n in item["nos"] if n in m.juntas)
+    barras = tuple(f for f in item["barras"] if f in m.barras)
+    j.destaque = ("conferir", nos, barras) if nos or barras else None
+    pts = [m.juntas[n] for n in nos] + [m.juntas[m.barras[f][k]] for f in barras for k in ("i", "j")]
+    if pts:
+        c = np.mean(np.array(pts, float), axis=0)
+        cam = j.vista.camera
+        fp, pos = np.array(cam.focal_point, float), np.array(cam.position, float)
+        cam.focal_point = tuple(c)
+        cam.position = tuple(pos + (c - fp))
+    j.desenhar()
+
+
+def desenhar_destaque(j, pl):
+    """Realce do item escolhido no Conferir entradas (magenta: barras grossas e nós grandes)."""
+    d = j.destaque
+    if not d or d[0] != "conferir":
+        return
+    import pyvista as pv
+    m = j.proj.sap
+    barras = [f for f in d[2] if f in m.barras]
+    nos = [n for n in d[1] if n in m.juntas]
+    if barras:
+        pts = np.array([[m.juntas[m.barras[f][k]] for k in ("i", "j")] for f in barras], float).reshape(-1, 3)
+        pl.add_mesh(j._linhas(pts, np.arange(len(pts)).reshape(-1, 2)), color=COR_DESTAQUE, line_width=9,
+                    pickable=False)
+    if nos:
+        pl.add_mesh(pv.PolyData(np.array([m.juntas[n] for n in nos], float)), color=COR_DESTAQUE, point_size=18,
+                    render_points_as_spheres=True, pickable=False)
+
+
+def abrir_conferir(j) -> DialogoConferir | None:
+    """Botão "Conferir entradas" (aba 4): abre (ou reaproveita) a janela e confere de novo."""
+    if not j.proj:
+        return None
+    d = getattr(j, "dlg_conferir", None)
+    if d is None:
+        d = j.dlg_conferir = DialogoConferir(j)
+    d.atualizar()
+    d.show()
+    d.raise_()
+    j.log(f"Conferir entradas: {CE.resumo(d.itens)}.")
+    return d
+
+
+def avisar_ao_rodar(j) -> list:
+    """Chamado ao rodar a análise: escreve no log o resumo e os primeiros itens; não impede a análise."""
+    try:
+        itens = CE.conferir(j.proj.sap)
+    except Exception:  # noqa: BLE001 — a conferência nunca impede a análise
+        from nucleo import registro_erros as R
+        R.anotar("conferir entradas ao rodar")
+        return []
+    if itens:
+        j.log(f"⚠ Conferir entradas: {CE.resumo(itens)} — a análise roda assim mesmo; veja tudo em aba 4 › "
+              "Conferir entradas:")
+        for x in itens[:MAX_LOG]:
+            j.log(f"   {'ERRO' if x['nivel'] == 'erro' else 'aviso'}: {x['texto']}")
+        if len(itens) > MAX_LOG:
+            j.log(f"   … e mais {len(itens) - MAX_LOG}.")
+    return itens
+

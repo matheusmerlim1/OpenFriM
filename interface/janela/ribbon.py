@@ -7,7 +7,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDockWidget, QDoubleSpinBox
 from interface.editor import EditorModelo
 from interface.estudo import ArvoreEstudo, PainelPM
 from interface.estudo_pm.arvore_renomear import renomear_na_janela
-from interface.janela.ribbon_soldagem import aba_pau_de_carga, botoes as botoes_soldagem
+from interface.janela.ribbon_soldagem import aba_pau_de_carga, botoes as botoes_soldagem, botoes_entradas
 from interface.janela.constantes import TENSAO_VISTA, VISTAS
 
 
@@ -81,6 +81,7 @@ class RibbonMixin:
         p.grande(c("link", "Link", lambda: self.abrir_pm("link"),
                    "Prender uma peça a outra por nós que não se tocam (Link do SAP2000): rígido, rotulado, "
                    "personalizado ou cinta (só tração, com a cinta recomendada nos resultados)"))
+        botoes_entradas(self, p, c)                            # Carga por clique, Conferir entradas (17/dez)
         p.separador()
         p.grande(c("forca", "Força nos nós", lambda: self.abrir_pm("nodal"), "Força / momento nos nós"))
         p.grande(c("distribuida", "Carga distribuída", lambda: self.abrir_pm("dist"), "Carga distribuída nas barras"))
@@ -344,7 +345,6 @@ class RibbonMixin:
         self.pm.selecao_mudou.connect(self.desenhar)
         self.pm.apoio_mudou.connect(lambda: self.desenhar() if self.pm_ativo else None)
         self.pm.cb_padrao.currentTextChanged.connect(self._pm_padrao)
-
         # modelo (edição)
         self.editor = EditorModelo()
         self.editor.mudou.connect(self._modelo_mudou)
