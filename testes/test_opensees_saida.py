@@ -40,3 +40,20 @@ def test_binario_igual_ao_texto(modelo, analise, tmp_path, monkeypatch):
     monkeypatch.setattr(OS, "ANALISES", ())                            # o caminho antigo (texto)
     t = O.rodar(mod, analise, tmp_path / "t")
     _iguais(b, t)
+
+
+def test_eixos_z_em_lote_igual_ao_eixos_locais():
+    """opensees.eixos_z (script Tcl em lote) = solver.eixos_locais(...)[2], bit a bit: barras quaisquer, verticais
+    (subindo e descendo), horizontais em X/Z, com e sem β."""
+    from nucleo.solver import eixos_locais
+    rng = np.random.default_rng(3)
+    xi = rng.uniform(-5e3, 5e3, (400, 3))
+    xj = xi + rng.uniform(-3e3, 3e3, (400, 3))
+    xj[:40, [0, 2]] = xi[:40, [0, 2]]                                  # verticais
+    xj[40:60, [1, 2]] = xi[40:60, [1, 2]]                              # em X
+    xj[60:80, [0, 1]] = xi[60:80, [0, 1]]                              # em Z
+    beta = np.where(rng.random(400) < 0.4, rng.uniform(-np.pi, np.pi, 400), 0.0)
+    beta[:5] = np.pi / 2
+    z = O.eixos_z(xi, xj, beta)
+    ref = np.array([eixos_locais(a, b, t)[2] for a, b, t in zip(xi, xj, beta)])
+    assert np.array_equal(z.view(np.int64), ref.view(np.int64))

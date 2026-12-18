@@ -51,7 +51,7 @@ def rodar_varias(proj, combos: list[str], analise: str, motor: str = "opensees",
                 gdl = max(gdl, 6 * len(proj.malha_geo(c).nos))   # só a geometria (sem montar o Modelo da combinação)
             except Exception:  # noqa: BLE001 — o erro volta pela rodada dessa combinação
                 pass
-        n = PA.trabalhadores(len(resto), PA.mb_por_rodada(gdl, motor))
+        n = PA.trabalhadores(len(resto), PA.mb_por_rodada(gdl, motor, analise))
     base = len(feitos)
     prog = (lambda k, tot, c: progresso(base + k, len(combos), c)) if progresso else None
     out = dict(zip(resto, PA.mapear(lambda c: proj.rodar(c, analise, motor), resto, n, prog)))

@@ -28,19 +28,20 @@ MARCA = "OPENFRIM_COMBINACAO"
 def padrao(ids_nos, restr: np.ndarray, F: np.ndarray, pres: np.ndarray, ids_el, w: np.ndarray,
            temp: np.ndarray) -> list[str]:
     """Linhas do padrão de cargas de opensees.tcl (timeSeries … "}") a partir dos arrays da combinação."""
-    num = O._num
+    num = O._num                                    # repr(float): com os floats de tolist(), repr direto (o mesmo)
     o = ["timeSeries Linear 1", "pattern Plain 1 1 {"]
-    for k in np.flatnonzero((F != 0).any(axis=1)):
-        o.append(f"  load {ids_nos[k]} " + " ".join(num(v) for v in F[k].tolist()))
+    nz = np.flatnonzero((F != 0).any(axis=1))
+    for k, v in zip(nz.tolist(), F[nz].tolist()):
+        o.append(f"  load {ids_nos[k]} " + " ".join(map(repr, v)))
     for k in np.flatnonzero((restr & (pres != 0)).any(axis=1)):
         for g in range(6):
             if restr[k, g] and pres[k, g]:
                 o.append(f"  sp {ids_nos[k]} {g + 1} {num(pres[k, g])}")
     if (temp[:, 0] * temp[:, 3]).any():
         raise ValueError("deformação imposta nas barras (Strain do SAP2000): use o solver interno (1ª/2ª ordem)")
-    for e in np.flatnonzero((w != 0).any(axis=1)):
-        wx, wy, wz = w[e].tolist()
-        o.append(f"  eleLoad -ele {ids_el[e]} -type -beamUniform {num(wy)} {num(wz)} {num(wx)}")
+    nz = np.flatnonzero((w != 0).any(axis=1))
+    for e, (wx, wy, wz) in zip(nz.tolist(), w[nz].tolist()):
+        o.append(f"  eleLoad -ele {ids_el[e]} -type -beamUniform {wy!r} {wz!r} {wx!r}")
     o.append("}")
     return o
 
@@ -149,7 +150,7 @@ def rodar_projeto(proj, combos: list[str], progresso=None) -> dict:
     for c, lv in leves.items():
         grupos.setdefault(chave(lv), []).append(c)
     gdl = max(6 * len(lv.geometria().nos) for lv in leves.values())
-    n = PA.trabalhadores(len(leves), PA.mb_por_rodada(gdl, "opensees"))
+    n = PA.trabalhadores(len(leves), PA.mb_por_rodada(gdl, "opensees", "1a"))
     tam = max(1, math.ceil(len(leves) / n))
     tarefas = [cs[i:i + tam] for cs in grupos.values() for i in range(0, len(cs), tam)]
     pasta = proj.pasta_calculo
