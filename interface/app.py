@@ -168,8 +168,7 @@ class Janela(MenusMixin, BarraArquivoMixin, RibbonMixin, ArquivoMixin, AnaliseMi
             QTimer.singleShot(2500, lambda: self.procurar_atualizacao(manual=False))
         if not fora_da_tela:
             _atu.renovar_instalador()
-            from nucleo.edicao.secoes import precarregar
-            precarregar()                                        # catálogo de perfis em 2º plano (janela já pronta)
+        self._aquecer = not fora_da_tela                         # catálogo de perfis etc. depois da 1ª pintura (aquecer)
         if not opensees_disponivel():
             self.log("OpenSees.exe não encontrado — o instalador do OpenFriM baixa o OpenSees do site oficial; se já "
                      "tem um, use Arquivo › Configurar OpenSees. Até lá dá para usar o solver interno (1ª/2ª ordem e flambagem).")
@@ -199,6 +198,9 @@ class Janela(MenusMixin, BarraArquivoMixin, RibbonMixin, ArquivoMixin, AnaliseMi
         if not getattr(self, "_mostrada", False):         # larguras dos painéis só valem com a janela na tela
             self._mostrada = True
             self._tamanhos_docks()
+            if getattr(self, "_aquecer", False):
+                from interface import aquecer
+                aquecer.agendar(self)
 
     def closeEvent(self, ev):
         if self._descartar_ok():
@@ -265,20 +267,8 @@ def main():
     app.setApplicationName("opensees-interface")
     icone_app.aplicar(app)
     aplicar_estilo(app)
-    args = sys.argv[1:]
-    saida = None
-    if "--print" in args:              # sem abrir janela: modelo [--vista V] [--combo C] [--aisc] --print saída.png
-        k = args.index("--print")
-        saida = args[k + 1]
-        del args[k:k + 2]
-    opc = {}
-    for chave in ("--vista", "--combo", "--motor"):
-        if chave in args:
-            k = args.index(chave)
-            opc[chave] = args[k + 1]
-            del args[k:k + 2]
-    aisc = "--aisc" in args
-    args = [a for a in args if a != "--aisc"]
+    from interface import instancia
+    args, opc, aisc, saida = instancia.argumentos(sys.argv)   # [--vista V] [--combo C] [--aisc] --print saída.png
     if saida:                          # modo lote: erro vai para <saída>.erro.txt, nunca para uma janela
         try:
             _imprimir(args, opc, aisc, saida)
@@ -286,7 +276,6 @@ def main():
             Path(saida).with_suffix(".erro.txt").write_text(traceback.format_exc(), encoding="utf-8")
             sys.exit(1)
         sys.exit(0)
-    from interface import instancia
     if instancia.encaminhar(args):                 # já aberto: o arquivo vai para a janela que existe (17/dez)
         sys.exit(0)
     from interface import associacao

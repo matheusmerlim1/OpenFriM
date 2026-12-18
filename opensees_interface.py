@@ -10,5 +10,9 @@ if __name__ == "__main__":
     codigo = copia_local.lancar(sys.argv)
     if codigo is not None:
         sys.exit(codigo)
+    # já aberto: o arquivo vai para a janela que existe sem carregar a interface (PyVista/VTK) neste processo
+    from interface import instancia
+    if instancia.encaminhar_cedo(sys.argv):
+        sys.exit(0)
     from interface.app import main
     main()

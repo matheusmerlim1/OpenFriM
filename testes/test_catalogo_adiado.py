@@ -29,14 +29,14 @@ def catalogo_lento(tmp_path, monkeypatch):
     arq.write_text(json.dumps({"X1": {"d": 1.0, "A": 2.0}}), encoding="utf-8")
     monkeypatch.setattr(P, "ARQ_CATALOGO", arq)
     n = {"leituras": 0}
-    orig = P.json.loads
+    from nucleo import perfis_sw_indice as PI
+    orig = PI.ler_e_indexar
 
-    def loads(txt, *a, **k):
-        if '"X1"' in txt:                                 # só o catálogo do SOLIDWORKS (falso) deste teste
-            n["leituras"] += 1
-            time.sleep(0.2)
-        return orig(txt, *a, **k)
-    monkeypatch.setattr(P.json, "loads", loads)
+    def ler(a, *x, **k):                                  # a leitura do arquivo (perfis_sw._ler → ler_e_indexar)
+        n["leituras"] += 1
+        time.sleep(0.2)
+        return orig(a, *x, **k)
+    monkeypatch.setattr(PI, "ler_e_indexar", ler)
     P.carregar.cache_clear()
     M.catalogo.cache_clear()
     yield n

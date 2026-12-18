@@ -10,7 +10,6 @@ medidas no contorno; J e Cw por fórmulas de parede fina. Convenção do program
 """
 from __future__ import annotations
 
-import json
 import math
 import os
 import re
@@ -384,8 +383,9 @@ _TRAVA = threading.Lock()
 def _ler() -> dict:
     from nucleo.sem_gc import sem_gc            # coletor de lixo parado na leitura: 0,9 → 0,45 s (18/dez)
     try:
+        from nucleo.perfis_sw_indice import ler_e_indexar    # entrada a entrada (a janela responde) + índice
         with sem_gc():
-            return json.loads(ARQ_CATALOGO.read_text(encoding="utf-8"))
+            return ler_e_indexar(ARQ_CATALOGO)
     except (OSError, ValueError):
         return {}
 
