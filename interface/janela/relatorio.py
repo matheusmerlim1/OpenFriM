@@ -132,6 +132,8 @@ class RelatorioMixin:
                 self.camera(camera, off)
             else:
                 self._mesma_camera(off)
+            from interface.janela import legenda_faixa as LF
+            self._faixa_fig = LF.separar(off)             # legendas numa faixa, fora do modelo
             off.screenshot(str(arq))
             self.ultima_imagem = {"arquivo": str(arq), "cab": self._cab_fig, "legenda": self._legenda_dados}
         finally:

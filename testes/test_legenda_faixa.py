@@ -1,0 +1,71 @@
+"""Imagens geradas com a legenda de perfis numa faixa à parte — regressão de 18/dez: no --print, na Imagem da vista e
+nas imagens do relatório/memória a legenda das seções ficava POR CIMA do modelo."""
+from __future__ import annotations
+
+import pytest
+from PySide6.QtGui import QImage
+
+from interface.janela import legenda_caixa as LC
+from testes.test_simulacoes import app, j  # noqa: F401
+
+
+def _cruza(a, b) -> bool:
+    return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+
+def _pintados(png: str, caixa, H: int) -> int:
+    """Pixels não brancos dentro da caixa (x0, y0, x1, y1 em pixels VTK, origem embaixo)."""
+    im = QImage(png)
+    x0, y0, x1, y1 = (int(round(v)) for v in caixa)
+    n = 0
+    for x in range(max(x0, 0), min(x1, im.width())):
+        for y in range(max(H - y1, 0), min(H - y0, im.height())):
+            c = im.pixelColor(x, y)
+            n += min(c.red(), c.green(), c.blue()) < 200
+    return n
+
+
+def _confere(info, png=None, H=None):
+    assert info and info["modelo"] and info["legendas"]
+    for leg in info["legendas"]:
+        assert leg[0] >= info["faixa"] - 1                       # legenda dentro da faixa da direita
+        assert not _cruza(info["modelo"], leg), (info["modelo"], leg)
+        if png:
+            assert _pintados(png, leg, H) > 20                    # a legenda saiu na imagem
+    assert info["modelo"][2] <= info["faixa"] + 1                 # o modelo não entra na faixa
+    if png:
+        assert _pintados(png, info["modelo"], H) > 20             # e o modelo também
+
+
+@pytest.fixture
+def viga(j):  # noqa: F811
+    LC.esquecer(j.cfg)
+    LC.guardar(j.cfg, "legenda_secoes", 0.40, 0.45)               # na tela, arrastada para o meio do modelo
+    j.novo("viga")
+    j.cb_vista.setCurrentText("Modelo (seções)")
+    j.desenhar()
+    yield j
+    LC.esquecer(j.cfg)
+
+
+def test_imagem_da_vista_legenda_fora_do_modelo(viga, tmp_path):
+    png = viga.salvar_figura(str(tmp_path / "vista.png"), tamanho=(800, 500))
+    _confere(viga._faixa_fig, png, 500)
+
+
+def test_print_da_janela_legenda_fora_do_modelo(viga, tmp_path):
+    viga.print_janela(str(tmp_path / "janela.png"))
+    _confere(viga._faixa_fig)
+
+
+def test_imagem_do_relatorio_legenda_fora_do_modelo(viga, tmp_path):
+    png = viga.imagem_analise(tmp_path / "rel.png", viga.cb_combo.currentText(), "Modelo (seções)",
+                              tamanho=(900, 600), camera="iso")
+    _confere(viga._faixa_fig, png, 600)
+
+
+def test_sem_legenda_nao_muda_nada(viga, tmp_path):
+    viga.ck_legenda.setChecked(False)
+    viga.cb_vista.setCurrentText("Cargas")                        # sem legenda de caixa
+    viga.salvar_figura(str(tmp_path / "c.png"), tamanho=(400, 300))
+    assert viga._faixa_fig is None
