@@ -203,8 +203,8 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
         R = eixos_locais(np.zeros(3), xm, beta)      # o mesmo em todos os trechos (fora do laço: andaime grande)
         sec_b, mat_b = secao_de(b["secao"], b.get("mod")), mat_id[s["Material"]]
         for k in range(len(cortes) - 1):
-            lig_i = _ligacao(AG.liberacoes(m, f, "i", giro)) if k == 0 else Ligacao()
-            lig_j = _ligacao(AG.liberacoes(m, f, "j", giro)) if k == len(cortes) - 2 else Ligacao()
+            lig_i = _ligacao(AG.liberacoes(m, f, "i", giro), b.get("mola")) if k == 0 else Ligacao()
+            lig_j = _ligacao(AG.liberacoes(m, f, "j", giro), b.get("mola")) if k == len(cortes) - 2 else Ligacao()
             mod.barras.append(Barra(len(mod.barras) + 1, nos_b[k], nos_b[k + 1], sec_b, mat_b, beta=beta,
                                     lig_i=lig_i, lig_j=lig_j))
             ids.append(len(mod.barras))

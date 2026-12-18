@@ -12,7 +12,7 @@ Análises (mesmos nomes do MASTAN2 / ponte/rodar_lote.py):
          último fator convergido = carga limite. Plasticidade distribuída (fibras) ≠ rótula plástica do MASTAN2
          (superfície de Orbison) — é justamente a comparação.
 Barras com liberação de momento (4 no caso de validação): elasticBeamColumn -releasez/-releasey (sem cortante, elásticas na
-inelástica).
+inelástica). Ligação semirrígida (mola de rigidez finita na ponta): nó auxiliar + zeroLength (nucleo.opensees_molas).
 Saída: list[Resultados] (um por passo gravado) na convenção do MASTAN2 → serve a saida_sap, verificar_aisc, relatório.
 """
 from __future__ import annotations
@@ -38,8 +38,9 @@ def _num(v: float) -> str:
 
 
 def _liberada(b) -> bool:
-    """Barra com alguma rótula (math.isinf: o mesmo teste do np.isinf num número, sem o custo de chamada)."""
-    return not all(math.isinf(x) for x in (b.lig_i.kz, b.lig_i.ky, b.lig_j.kz, b.lig_j.ky))
+    """Barra com alguma rótula (k = 0). Mola (k finito) não é rótula: vai no zeroLength de nucleo.opensees_molas — antes
+    ela contava aqui e o -release saía 0 (k ≠ 0) → ligação RÍGIDA (18/dez)."""
+    return any(x == 0 for x in (b.lig_i.kz, b.lig_i.ky, b.lig_j.kz, b.lig_j.ky))
 
 
 def _fibras(sid: int, mat: int, s_sap: dict, GJ: float, n: int = 8) -> list[str]:
@@ -131,6 +132,8 @@ def tcl(mod: Modelo, analise: str, saida: Path, secoes_sap: dict | None = None, 
                      f"{_num(s.J)} {_num(s.Ayy / s.A)} {_num(s.Azz / s.A)}")
             o.append(f"beamIntegration Lobatto {tag} {tag} 3")
             elastica_cortante[(sid, mid)] = tag
+    from .opensees_molas import Molas, tem_mola
+    molas = Molas(_num)
     for b in mod.barras:
         ni, nj = mod.no(b.ni), mod.no(b.nj)
         R = eixos_locais(np.array([ni.x, ni.y, ni.z]), np.array([nj.x, nj.y, nj.z]), b.beta)
@@ -140,20 +143,24 @@ def tcl(mod: Modelo, analise: str, saida: Path, secoes_sap: dict | None = None, 
         tb = "PDelta" if analise == "2a" and transf == "Corotational" and _liberada(b) else transf
         o.append(f"geomTransf {tb} {b.id} {_num(vz[0])} {_num(vz[1])} {_num(vz[2])}")
         s, m = sec[b.secao], mat[b.material]
+        b_ni, b_nj = b.ni, b.nj
+        if tem_mola(b.lig_i) or tem_mola(b.lig_j):           # a barra termina nos nós auxiliares das molas
+            b_ni, b_nj, linhas = molas.pontas(mod, b, R, s, m)
+            o += linhas
         if _liberada(b):
             rz = (1 if b.lig_i.kz == 0 else 0) + (2 if b.lig_j.kz == 0 else 0)
             ry = (1 if b.lig_i.ky == 0 else 0) + (2 if b.lig_j.ky == 0 else 0)
-            o.append(f"element elasticBeamColumn {b.id} {b.ni} {b.nj} {_num(s.A)} {_num(m.E)} {_num(m.G)} {_num(s.J)} "
+            o.append(f"element elasticBeamColumn {b.id} {b_ni} {b_nj} {_num(s.A)} {_num(m.E)} {_num(m.G)} {_num(s.J)} "
                      f"{_num(s.Iyy)} {_num(s.Izz)} {b.id} -releasez {rz} -releasey {ry}")
         elif (b.secao, b.material) in fibra:
-            o.append(f"element forceBeamColumn {b.id} {b.ni} {b.nj} {b.id} {fibra[(b.secao, b.material)]}")
+            o.append(f"element forceBeamColumn {b.id} {b_ni} {b_nj} {b.id} {fibra[(b.secao, b.material)]}")
         elif (b.secao, b.material) in elastica_cortante:
-            o.append(f"element forceBeamColumn {b.id} {b.ni} {b.nj} {b.id} {elastica_cortante[(b.secao, b.material)]}")
+            o.append(f"element forceBeamColumn {b.id} {b_ni} {b_nj} {b.id} {elastica_cortante[(b.secao, b.material)]}")
         elif np.isfinite(s.Ayy) and np.isfinite(s.Azz):
-            o.append(f"element ElasticTimoshenkoBeam {b.id} {b.ni} {b.nj} {_num(m.E)} {_num(m.G)} {_num(s.A)} "
+            o.append(f"element ElasticTimoshenkoBeam {b.id} {b_ni} {b_nj} {_num(m.E)} {_num(m.G)} {_num(s.A)} "
                      f"{_num(s.J)} {_num(s.Iyy)} {_num(s.Izz)} {_num(s.Ayy)} {_num(s.Azz)} {b.id}")
         else:
-            o.append(f"element elasticBeamColumn {b.id} {b.ni} {b.nj} {_num(s.A)} {_num(m.E)} {_num(m.G)} {_num(s.J)} "
+            o.append(f"element elasticBeamColumn {b.id} {b_ni} {b_nj} {_num(s.A)} {_num(m.E)} {_num(m.G)} {_num(s.J)} "
                      f"{_num(s.Iyy)} {_num(s.Izz)} {b.id}")
     for a, c, gdl in getattr(mod, "vinculos", []):         # link de comprimento nulo: GDL iguais
         o.append(f"equalDOF {a} {c} " + " ".join(str(g + 1) for g, v in enumerate(gdl) if v))
