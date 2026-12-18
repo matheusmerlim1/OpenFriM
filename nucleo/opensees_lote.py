@@ -18,7 +18,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import opensees as O
+from . import opensees as O, opensees_saida as OS
 
 MARCA = "OPENFRIM_COMBINACAO"
 
@@ -64,11 +64,10 @@ def _script(grupo: list, saidas: list[str], base: tuple) -> str:
     for k, (leve, sai) in enumerate(zip(grupo, saidas)):
         o.append(f'puts stderr "{MARCA} {k}"')
         o += leve_padrao(leve)
-        resto = [x.replace(f'"{nome_saida}"', f'"{sai}"') for x in analise]
-        if k:                                       # o procedimento e as listas já existem
-            i = resto.index("proc gravar {} {")
-            del resto[i:resto.index("}", i) + 1]
+        resto = [x.replace(f'"{nome_saida}.', f'"{sai}.') for x in analise]   # recorders binários próprios
+        if k:                                       # as listas já existem
             resto = [x for x in resto if not x.startswith(("set NOS ", "set ELS ", "set FIB "))]
+        # "remove recorders" (fim de opensees.tcl) fecha os arquivos ANTES do reset
         o += resto + ["remove loadPattern 1", "remove timeSeries 1", "reset", "setTime 0.0", "wipeAnalysis"]
     return "\n".join(o) + "\n"
 
@@ -89,6 +88,8 @@ def rodar_grupo(grupo: list, nomes: list[str], pasta: Path, secoes_sap: dict | N
     if leve_padrao(grupo[0]) != pad:                # garantia: o padrão dos arrays é o do script completo
         return [None] * len(grupo)
     saidas = [f"{n} - 1a.out" for n in nomes]
+    for sai in saidas:                              # resto de uma rodada interrompida não passa por resultado
+        OS.apagar(pasta / sai)
     script = pasta / f"{nomes[0]} - 1a - lote.tcl"
     script.write_text(_script(grupo, saidas, (modelo, pad, analise, saidas[0])), encoding="utf-8")
     try:
@@ -102,13 +103,14 @@ def rodar_grupo(grupo: list, nomes: list[str], pasta: Path, secoes_sap: dict | N
     for k, (leve, sai) in enumerate(zip(grupo, saidas)):
         arq = pasta / sai
         seg = trechos[k + 1] if k + 1 < len(trechos) else ""
-        if p.returncode or "analyze failed" in seg or not arq.exists() or not O._tem_passo(arq):
+        if p.returncode or "analyze failed" in seg or not O._tem_passo(arq):
+            OS.apagar(arq)
             out.append(None)
             continue
         log = trechos[0] + MARCA + seg
         (pasta / f"{nomes[k]} - 1a.log").write_text(log, encoding="utf-8", errors="replace")
         out.append((O._ler(arq, leve.geometria(), O.TIPO["1a"]), log))
-        arq.unlink(missing_ok=True)
+        OS.apagar(arq)
     script.unlink(missing_ok=True)
     return out
 

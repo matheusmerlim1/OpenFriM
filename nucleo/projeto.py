@@ -270,7 +270,7 @@ class Projeto:
             passos = O.rodar(mod, analise, trab, self._seguro(combo), secoes_sap=self.sap.secoes)
             arq_log = trab / f"{self._seguro(combo)} - {analise}.log"
             log = arq_log.read_text(encoding="utf-8", errors="replace") if arq_log.exists() else ""
-            for ext in (".out", ".out.K", ".tcl", ".log"):   # já lidos; a inelástica deixa ~0,5 GB de texto
+            for ext in (".out", ".out.K", ".out.d", ".out.r", ".out.e", ".tcl", ".log"):   # já lidos; a inelástica deixa ~0,5 GB de texto
                 (trab / f"{self._seguro(combo)} - {analise}{ext}").unlink(missing_ok=True)
         elif motor == "interno":
             if analise == "1a":

@@ -25,6 +25,7 @@ from pathlib import Path
 import numpy as np
 
 from .modelo import Modelo, Resultados
+from . import opensees_saida as OS
 from .solver import eixos_locais
 
 OPENSEES = Path(os.environ.get("OPENSEES_EXE", Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" /
@@ -183,25 +184,32 @@ def tcl(mod: Modelo, analise: str, saida: Path, secoes_sap: dict | None = None, 
     nos = " ".join(str(n.id) for n in mod.nos)
     els = " ".join(str(b.id) for b in mod.barras)
     arq = str(saida).replace("\\", "/")
-    o += [f"set NOS {{{nos}}}", f"set ELS {{{els}}}", f"set FIB {{{fib}}}", f'set F [open "{arq}" w]',
-          "proc gravar {} {",
-          "  global F NOS ELS FIB",
-          "  reactions",
-          '  puts $F "PASSO [getTime]"',
-          '  foreach n $NOS { puts $F "N $n [nodeDisp $n] [nodeReaction $n]" }',
-          '  foreach e $ELS { puts $F "E $e [eleResponse $e localForce]" }',
-          '  foreach e $FIB { puts $F "P $e [eleResponse $e plasticDeformation]" }',
-          "}",
-          "system UmfPack", "numberer RCM", "constraints " + ("Transformation" if getattr(mod, "vinculos", None) or any(
+    binario = analise in OS.ANALISES                   # 1ª/2ª ordem: recorders binários (nucleo/opensees_saida)
+    o += [f"set NOS {{{nos}}}", f"set ELS {{{els}}}", f"set FIB {{{fib}}}"]
+    if binario:
+        o += OS.recorders(arq, bool(mod.barras))
+    else:
+        o += [f'set F [open "{arq}" w]',
+              "proc gravar {} {",
+              "  global F NOS ELS FIB",
+              "  reactions",
+              '  puts $F "PASSO [getTime]"',
+              '  foreach n $NOS { puts $F "N $n [nodeDisp $n] [nodeReaction $n]" }',
+              '  foreach e $ELS { puts $F "E $e [eleResponse $e localForce]" }',
+              '  foreach e $FIB { puts $F "P $e [eleResponse $e plasticDeformation]" }',
+              "}"]
+    o += ["system UmfPack", "numberer RCM", "constraints " + ("Transformation" if getattr(mod, "vinculos", None) or any(
                                                    r and v for n in mod.nos for r, v in zip(n.restricao, n.recalque))
                                                    else "Plain"),
           "test NormDispIncr 1.0e-8 50"]
     inc, nmax, rmax = passos
     if analise == "1a":
-        o += ["integrator LoadControl 1.0", "algorithm Linear", "analysis Static", "analyze 1", "gravar"]
-    elif analise == "2a":
+        o += ["integrator LoadControl 1.0", "algorithm Linear", "analysis Static", "analyze 1"] + ([] if binario else
+                                                                                                   ["gravar"])
+    elif analise == "2a":                              # os recorders gravam cada incremento convergido
+        g = "" if binario else "; gravar"
         o += [f"integrator LoadControl {_num(inc)}", "algorithm Newton", "analysis Static",
-              f"for {{set k 0}} {{$k < {nmax}}} {{incr k}} {{ if {{[analyze 1] != 0}} {{ break }}; gravar }}"]
+              f"for {{set k 0}} {{$k < {nmax}}} {{incr k}} {{ if {{[analyze 1] != 0}} {{ break }}{g} }}"]
     elif analise == "flamb":
         o[o.index("system UmfPack")] = "system FullGeneral"
         o[o.index("numberer RCM")] = "numberer Plain"
@@ -229,16 +237,23 @@ def tcl(mod: Modelo, analise: str, saida: Path, secoes_sap: dict | None = None, 
               "  }",
               "}",
               'puts $F "FIM $lam"']
-    o.append("close $F")
+    o.append("remove recorders" if binario else "close $F")
     return "\n".join(o) + "\n"
 
 
 def _tem_passo(arq: Path) -> bool:
+    """A saída (binária da 1ª/2ª ordem ou texto) tem ao menos um passo gravado."""
+    if OS.tem(arq):
+        return True
+    if not Path(arq).exists():
+        return False
     with open(arq, encoding="utf-8", errors="replace") as fh:
         return fh.read(4096).lstrip().startswith("PASSO")
 
 
 def _ler(arq: Path, mod: Modelo, tipo: str) -> list[Resultados]:
+    if OS.tem(arq):
+        return OS.ler(arq, mod, tipo)
     # lido linha a linha: a inelástica grava ~0,5 GB de texto (C7 do caso de validação); read_text() estourava o teto de RAM
     # de 1/6 (MemoryError, 08/dez)
     idx_no = {n.id: k for k, n in enumerate(mod.nos)}
@@ -282,11 +297,13 @@ def rodar(mod: Modelo, analise: str, pasta: Path, nome: str = "modelo", secoes_s
     script = pasta / f"{nome} - {analise}.tcl"
     # saída pelo nome relativo (o OpenSees roda na pasta): o Tcl não abre caminho com acento ("içamento", "Usuários")
     script.write_text(tcl(mod, analise, Path(saida.name), secoes_sap, passos, transf), encoding="utf-8")
+    OS.apagar(saida)                                   # resto de uma rodada interrompida não passa por resultado
     p = subprocess.run([str(OPENSEES), script.name], cwd=pasta, capture_output=True, text=True, timeout=timeout)
     (pasta / f"{nome} - {analise}.log").write_text(p.stdout + p.stderr, encoding="utf-8", errors="replace")
-    if not saida.exists() or not _tem_passo(saida):
+    falhou = analise in ("1a", "flamb") and "analyze failed" in (p.stdout + p.stderr)
+    if not falhou and not _tem_passo(saida):           # (o recorder binário não grava o passo que falhou)
         raise RuntimeError(f"OpenSees não gravou resultados ({script.name}):\n{p.stderr[-2000:]}")
-    if analise in ("1a", "flamb") and "analyze failed" in (p.stdout + p.stderr):
+    if falhou:
         # passo único que falhou: o arquivo de saída tem só zeros (14/dez: reações nulas mostradas como resultado)
         raise RuntimeError("OpenSees: a análise linear falhou (sistema singular) — a estrutura é instável: falta "
                            "apoio ou ligação em algum grau de liberdade (ex.: torção de uma viga só com rótulas).\n"
