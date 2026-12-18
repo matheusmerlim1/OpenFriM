@@ -9,9 +9,10 @@ from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
 
 from nucleo import fadiga as F
 from nucleo import icamento as I
+from interface.janela.icamento_vista import IcamentoVistaMixin
 
 
-class FadigaIcamentoMixin:
+class FadigaIcamentoMixin(IcamentoVistaMixin):
     """Fadiga e içamento (parte de Janela)."""
 
     # ---- fadiga ------------------------------------------------------------------------------------------------
@@ -51,11 +52,14 @@ class FadigaIcamentoMixin:
 
     # ---- içamento ----------------------------------------------------------------------------------------------
     def icamento(self, escolher=None):
-        """Içamento: num modelo comum, gera a cópia pendurada no gancho (e abre); num modelo de içamento, verifica.
+        """Içamento: num modelo comum, abre o painel com o modelo à vista (olhais por clique, prévia das lingas;
+        ✓ gera a cópia pendurada no gancho e abre); num modelo de içamento, verifica (diálogo).
         escolher(diálogo) → bool: testes (sem exec)."""
         from interface.icamento_ui import DialogoIcamento
         if not self._pode_rodar():
             return None
+        if I.config(self.proj.sap) is None:
+            return self.abrir_icamento()
         d = DialogoIcamento(self, self.proj.sap, self._nos_escolhidos())
         ok = escolher(d) if escolher is not None else d.exec() == QDialog.Accepted
         if not ok or not d.acao:

@@ -210,11 +210,9 @@ def test_botoes_fadiga_e_icamento_na_janela(j, tmp_path):
     j.abrir(str(tmp_path / "estrado.$2k"))
     _sincrono(j)
 
-    def gerar(d):
-        d.cb_norma.setCurrentText(I.NORMAS[0])
-        d._fim("gerar")
-        return True
-    arq = j.icamento(gerar)
+    p = j.icamento()                                     # modelo comum: painel com o modelo à vista (18/dez)
+    p.cb_norma.setCurrentText(I.NORMAS[0])
+    arq = j.ic_confirmar(gerar=True)
     assert Path(arq).name == "estrado - içamento.$2k" and j.proj.arquivo == Path(arq)
     assert I.config(j.proj.sap) is not None and I.SECAO in j.proj.sap.secoes
     _sincrono(j)

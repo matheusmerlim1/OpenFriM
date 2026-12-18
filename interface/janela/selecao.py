@@ -147,6 +147,7 @@ class SelecaoMixin:
             return
         m = self.proj.sap
         self.cc_desenhar(pl)                                    # Carga por clique e Conferir entradas (17/dez)
+        self.ic_desenhar(pl)                                    # Içamento: olhais, CG, gancho e lingas (18/dez)
         nos, barras, cor = [], [], "#ff6d00"
         if self.pm_ativo:
             if self.pm.modo == "fixacao":

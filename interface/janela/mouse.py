@@ -126,6 +126,9 @@ class MouseMixin:
             if self._tag_clique is not None and hasattr(obj, "GetCommand"):
                 obj.GetCommand(self._tag_clique).SetAbortFlag(1)
             return
+        if self.proj and self.ic_ativo():                          # Içamento: clique no nó põe/tira o olhal (18/dez)
+            self.ic_apertou(*obj.GetEventPosition())
+            return
         if self.proj and self.cc_ativo():                          # Carga por clique: clique/Ctrl + arrastar (17/dez)
             if self.cc_apertou(*obj.GetEventPosition(), bool(obj.GetControlKey())) and self._tag_clique is not None:
                 obj.GetCommand(self._tag_clique).SetAbortFlag(1)
@@ -139,6 +142,8 @@ class MouseMixin:
             self.clique_desenho(x, y)
 
     def _soltou(self, obj, ev):
+        if self.proj and self.ic_ativo():
+            self.ic_soltou(*obj.GetEventPosition())
         if self.proj and self.cc_ativo():
             self.cc_soltou(*obj.GetEventPosition())
         if getattr(self, "_arrasto_rot", None) is not None:
@@ -153,7 +158,8 @@ class MouseMixin:
     def eventFilter(self, obj, ev):
         from PySide6.QtCore import QEvent
         if ev.type() == QEvent.KeyPress and getattr(self, "esb", None) is not None and \
-                (self.esb.ativo or self.esb.membro or self.pm_ativo or self.cc_ativo() or self.esb.escolhendo or
+                (self.esb.ativo or self.esb.membro or self.pm_ativo or self.cc_ativo() or self.ic_ativo() or
+                 self.esb.escolhendo or
                  self.esb.chapa_pm or
                  self.esb.canto_pm or self.esb.escolhendo_canto or self.esb.ferr_solda) and \
                 ev.key() in (Qt.Key_Escape, Qt.Key_Delete, Qt.Key_Return, Qt.Key_Enter):
@@ -294,6 +300,9 @@ class MouseMixin:
             if ev.key() in (Qt.Key_Return, Qt.Key_Enter):
                 self.esb.inserir_digitado()
                 return
+        if ev.key() in (Qt.Key_Escape, Qt.Key_Return, Qt.Key_Enter) and self.ic_ativo():   # Içamento (18/dez)
+            return self.ic_fechar() if ev.key() == Qt.Key_Escape else self.ic_confirmar(
+                gerar=not ev.modifiers() & Qt.ControlModifier)
         if ev.key() == Qt.Key_Escape and self.cc_ativo():
             self.cc_fechar()
             return
