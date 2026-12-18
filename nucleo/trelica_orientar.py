@@ -68,14 +68,20 @@ class _Geo:
             n = vt[2]
             self.N = n if n[int(np.argmax(np.abs(n)))] > 0 else -n
         self.banzos = [(f, X[f][0], X[f][1]) for f in banzos]
+        self._U = None                                               # direções dos banzos (vizinhos)
 
     def vizinhos(self, f, xi, xj):
-        """(d1, d2): direções (unitárias, ⟂ à barra) para os banzos vizinhos mais perto — as duas faces do canto."""
+        """(d1, d2): direções (unitárias, ⟂ à barra) para os banzos vizinhos mais perto — as duas faces do canto.
+        (18/dez, tempo: direções dos banzos calculadas uma vez; o teste de paralelo em lote só decide longe do
+        limite 0,98 — perto dele, a conta de antes.)"""
         x1 = _un(xj - xi)
         M = (xi + xj) / 2
+        if self._U is None:
+            self._U = np.array([_un(b - a) for _, a, b in self.banzos], float).reshape(-1, 3)
+        c = np.abs(self._U @ x1)
         cand = []
-        for g, a, b in self.banzos:
-            if g == f or abs(float(_un(b - a) @ x1)) < 0.98:
+        for k, (g, a, b) in enumerate(self.banzos):
+            if g == f or c[k] < 0.98 - 1e-9 or (c[k] < 0.98 + 1e-9 and abs(float(self._U[k] @ x1)) < 0.98):
                 continue
             for q in (a, b):
                 v = _perp(q - M, x1)
@@ -108,13 +114,13 @@ class _Geo:
         return -n if n is not None and float(n @ w) < 0 else n
 
 
-def automatico(geo: _Geo, f, papel: str, sh: str, xi, xj) -> tuple[float, np.ndarray | None]:
-    """(ângulo automático, direção "para fora" da excentricidade) da barra."""
+def automatico(geo: _Geo, f, papel: str, sh: str, xi, xj, angulo: bool = True) -> tuple[float, np.ndarray | None]:
+    """(ângulo automático, direção "para fora" da excentricidade) da barra. angulo=False: só a direção (ângulo 0)."""
     banzo = papel == "banzo"
     if banzo:
         n = geo.dentro(xi, xj)
         fora = -n if n is not None else None
-        if n is None or sh not in ("Channel", "Angle", "Double Angle"):
+        if n is None or not angulo or sh not in ("Channel", "Angle", "Double Angle"):
             return 0.0, fora
         if sh == "Channel":
             return _angulo(xi, xj, e3=n), fora
@@ -132,16 +138,17 @@ def automatico(geo: _Geo, f, papel: str, sh: str, xi, xj) -> tuple[float, np.nda
     return _angulo(xi, xj, e3=-N if sh == "Channel" else N), N
 
 
-def calcular(t: dict, itens: list, formas: dict) -> dict:
+def calcular(t: dict, itens: list, formas: dict, angulos=None) -> dict:
     """itens = [(chave, xi, xj, papel)], formas = {chave: Shape} → {chave: (ângulo ou None, cardinal ou None,
-    deslocamento global ou None)} — None = não mexe (perfil redondo / sem excentricidade)."""
+    deslocamento global ou None)} — None = não mexe (perfil redondo / sem excentricidade). angulos: só essas chaves
+    precisam do ângulo (as outras: só a direção da excentricidade — o banzo dispensa a busca dos vizinhos)."""
     X = {k: (np.asarray(a, float), np.asarray(b, float)) for k, a, b, _ in itens}
     papel_de = {k: p for k, _, _, p in itens}
     geo = _Geo(X, [k for k in X if papel_de[k] == "banzo"])
     out = {}
     for k, (xi, xj) in X.items():
         p, sh = papel_de[k], formas.get(k, "")
-        ang, fora = automatico(geo, k, p, sh, xi, xj)
+        ang, fora = automatico(geo, k, p, sh, xi, xj, angulos is None or k in angulos)
         e = float(t.get(f"e_{p}", 0) or 0)
         off = e * fora if e and fora is not None else None
         if sh in REDONDAS:

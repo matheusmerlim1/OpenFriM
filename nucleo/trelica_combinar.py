@@ -97,9 +97,10 @@ def _sem_perfil_nas_linhas(m, fs) -> None:
     perfil — a feature passa a ser a dona delas (como em arvore_modelo.excluir_barras)."""
     from nucleo.esboco import esboco_do_modelo
     sai = set(fs)
+    pontas = _pontas_das_barras(m)                             # uma vez (18/dez, tempo: antes, por linha)
     for ln in esboco_do_modelo(m)["linhas"]:
         if ln.get("perfil"):
-            nela = barras_nas_linhas(m, [(ln["a"], ln["b"])])
+            nela = barras_nas_linhas(m, [(ln["a"], ln["b"])], pontas=pontas)
             if nela and set(nela) <= sai:
                 ln["perfil"] = ""
 
@@ -167,13 +168,19 @@ def combinar(m, barras, par: dict | None = None, a=None, b=None, nome: str | Non
     return t
 
 
-def barras_nas_linhas(m, linhas, tol: float = 1.0) -> list[int]:
-    """Barras do modelo com as duas pontas sobre uma das linhas (a, b) — a linha pode ter sido partida em várias."""
+def _pontas_das_barras(m) -> tuple:
+    """(barras, pontas i, pontas j) do modelo em matrizes (para barras_nas_linhas)."""
+    fs = list(m.barras)
+    return (fs, np.array([m.juntas[m.barras[f]["i"]] for f in fs], float),
+            np.array([m.juntas[m.barras[f]["j"]] for f in fs], float))
+
+
+def barras_nas_linhas(m, linhas, tol: float = 1.0, pontas=None) -> list[int]:
+    """Barras do modelo com as duas pontas sobre uma das linhas (a, b) — a linha pode ter sido partida em várias.
+    pontas: _pontas_das_barras(m) já calculado (o modelo não mudou)."""
     if not linhas or not m.barras:
         return []
-    fs = list(m.barras)
-    I = np.array([m.juntas[m.barras[f]["i"]] for f in fs], float)
-    Jp = np.array([m.juntas[m.barras[f]["j"]] for f in fs], float)
+    fs, I, Jp = pontas if pontas is not None else _pontas_das_barras(m)
     ok = np.zeros(len(fs), bool)
     for a, b in linhas:
         a, b = np.asarray(a, float), np.asarray(b, float)

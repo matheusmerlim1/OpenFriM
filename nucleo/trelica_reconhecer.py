@@ -37,6 +37,23 @@ def _canon(d):
     return d if d[k] > 0 else -d
 
 
+def _candidatos(A, B, D, Lk, tol: float) -> list[np.ndarray]:
+    """Por segmento i: índices k > i paralelos a ele (mesmo teste de fundir) e com as caixas envolventes, alargadas
+    de 1,5·tol, se tocando (18/dez, tempo: só esses podem juntar — ponto do segmento k a ≤ tol da reta de i e dentro
+    do trecho de i ± tol fica a ≤ tol·√2 de i). Em blocos de linhas (memória limitada)."""
+    lo, hi = np.minimum(A, B) - 1.5 * tol, np.maximum(A, B) + 1.5 * tol
+    n, out = len(A), []
+    bloco = max(1, 2_000_000 // max(n, 1))
+    for i0 in range(0, n, bloco):
+        i1 = min(n, i0 + bloco)
+        par = np.linalg.norm(np.cross(D[None, :, :], D[i0:i1, None, :]), axis=-1) < \
+            np.maximum(PARALELO, 2 * tol / np.minimum(Lk[None, :], Lk[i0:i1, None]))
+        par &= np.arange(n)[None, :] > np.arange(i0, i1)[:, None]
+        par &= np.all(lo[None, :, :] <= hi[i0:i1, None, :], axis=-1) & np.all(hi[None, :, :] >= lo[i0:i1, None, :], axis=-1)
+        out += [np.where(linha)[0] for linha in par]
+    return out
+
+
 def fundir(segs, tol: float = TOL) -> list[dict]:
     """Segmentos (a, b) → linhas contínuas {"a", "b", "idx": [índices], "u"}: colineares que se tocam/sobrepõem."""
     A = np.array([s[0] for s in segs], float).reshape(-1, 3)
@@ -53,13 +70,12 @@ def fundir(segs, tol: float = TOL) -> list[dict]:
             i = pai[i]
         return i
     Lk = np.linalg.norm(B - A, axis=1)
+    cands = _candidatos(A, B, D, Lk, tol)
     for i in range(n):
-        u = D[i]
-        par = np.linalg.norm(np.cross(D, u), axis=1) < np.maximum(PARALELO, 2 * tol / np.minimum(Lk, Lk[i]))
-        par[: i + 1] = False
-        if not par.any():
+        ks = cands[i]                                          # paralelos e perto (os únicos que podem juntar)
+        if not len(ks):
             continue
-        ks = np.where(par)[0]
+        u = D[i]
         da, db = A[ks] - A[i], B[ks] - A[i]
         perp = np.maximum(np.linalg.norm(da - np.outer(da @ u, u), axis=1),
                           np.linalg.norm(db - np.outer(db @ u, u), axis=1))

@@ -81,7 +81,9 @@ def perfis(m, gerados, papel_de: dict, tol: float = TOL) -> tuple[dict, list[str
     itens = [(gi, g[0], g[1], g[2]) for gi, g in enumerate(gerados) if gi in formas]
     um = {**{f"e_{p}": 1.0 for p in TO.PAPEIS}, **{f"g_{p}": 0.0 for p in TO.PAPEIS},
           **{f"i_{p}": "eixo" for p in TO.PAPEIS}}
-    auto = TO.calcular(um, itens, formas)                      # (giro automático, 10, direção "para fora")
+    amostras = {p: fs[:: max(1, len(fs) // AMOSTRA)][:AMOSTRA] for p, fs in por.items()}
+    auto = TO.calcular(um, itens, formas,                     # (giro automático, 10, direção "para fora");
+                       {papel_de[f] for a in amostras.values() for f in a})   # o giro só se usa na amostra
     for p, fs in por.items():
         s = m.secoes[sec_de[p]]
         sh = str(s.get("Shape", ""))
@@ -99,7 +101,7 @@ def perfis(m, gerados, papel_de: dict, tol: float = TOL) -> tuple[dict, list[str
         if sh in REDONDAS:
             par[f"g_{p}"], par[f"i_{p}"] = 0.0, "eixo"
             continue
-        amostra = fs[:: max(1, len(fs) // AMOSTRA)][:AMOSTRA]
+        amostra = amostras[p]
         giros = tuple(TO.GIROS)                                # as orientações que o painel da Treliça oferece
         insercoes = ("eixo", "vertice") if sh in COM_VERTICE else ("eixo",)
         melhor = None
