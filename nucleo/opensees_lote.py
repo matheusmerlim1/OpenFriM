@@ -5,8 +5,10 @@ Python gerava o script inteiro (~0,3 s) a partir do Modelo completo copiado (~0,
 malha (mesmo molde, nucleo.sap.malha_leve) e os mesmos apoios com recalque têm a MESMA parte do modelo no script:
 aqui ela é escrita uma vez e cada combinação acrescenta só o seu padrão de cargas (gerado direto dos arrays da
 malha leve, com a mesma formatação de opensees.tcl) e a análise; entre uma e outra, "remove loadPattern",
-"reset" (domínio ao estado inicial), "setTime 0.0" e "wipeAnalysis" (análise nova: numeração e fatoração do zero).
-A saída de cada combinação sai IGUAL, byte a byte, à de um processo só para ela (testes/test_opensees_lote.py).
+"reset" (domínio ao estado inicial) e "setTime 0.0". A análise (numeração RCM, sistema UmfPack) é declarada uma vez
+e serve a todas: o domínio é o mesmo, a rigidez é montada e fatorada de novo em cada "analyze" (algorithm Linear) —
+antes um "wipeAnalysis" por combinação refazia também a numeração e a análise simbólica (~0,25 s por combinação no
+andaime de 17 mil barras; 18/dez, rodada 6). A saída de cada combinação sai IGUAL, byte a byte, à de um processo só para ela (testes/test_opensees_lote.py).
 
 Qualquer coisa fora do normal num grupo (processo com erro, saída faltando, "analyze failed" no trecho de uma
 combinação, padrão que não bate com o do script completo) → essas combinações rodam sozinhas, como antes, e o erro
@@ -18,7 +20,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import opensees as O
+from . import opensees as O, opensees_saida as OS
 
 MARCA = "OPENFRIM_COMBINACAO"
 
@@ -26,19 +28,20 @@ MARCA = "OPENFRIM_COMBINACAO"
 def padrao(ids_nos, restr: np.ndarray, F: np.ndarray, pres: np.ndarray, ids_el, w: np.ndarray,
            temp: np.ndarray) -> list[str]:
     """Linhas do padrão de cargas de opensees.tcl (timeSeries … "}") a partir dos arrays da combinação."""
-    num = O._num
+    num = O._num                                    # repr(float): com os floats de tolist(), repr direto (o mesmo)
     o = ["timeSeries Linear 1", "pattern Plain 1 1 {"]
-    for k in np.flatnonzero((F != 0).any(axis=1)):
-        o.append(f"  load {ids_nos[k]} " + " ".join(num(v) for v in F[k].tolist()))
+    nz = np.flatnonzero((F != 0).any(axis=1))
+    for k, v in zip(nz.tolist(), F[nz].tolist()):
+        o.append(f"  load {ids_nos[k]} " + " ".join(map(repr, v)))
     for k in np.flatnonzero((restr & (pres != 0)).any(axis=1)):
         for g in range(6):
             if restr[k, g] and pres[k, g]:
                 o.append(f"  sp {ids_nos[k]} {g + 1} {num(pres[k, g])}")
     if (temp[:, 0] * temp[:, 3]).any():
         raise ValueError("deformação imposta nas barras (Strain do SAP2000): use o solver interno (1ª/2ª ordem)")
-    for e in np.flatnonzero((w != 0).any(axis=1)):
-        wx, wy, wz = w[e].tolist()
-        o.append(f"  eleLoad -ele {ids_el[e]} -type -beamUniform {num(wy)} {num(wz)} {num(wx)}")
+    nz = np.flatnonzero((w != 0).any(axis=1))
+    for e, (wx, wy, wz) in zip(nz.tolist(), w[nz].tolist()):
+        o.append(f"  eleLoad -ele {ids_el[e]} -type -beamUniform {wy!r} {wz!r} {wx!r}")
     o.append("}")
     return o
 
@@ -64,12 +67,13 @@ def _script(grupo: list, saidas: list[str], base: tuple) -> str:
     for k, (leve, sai) in enumerate(zip(grupo, saidas)):
         o.append(f'puts stderr "{MARCA} {k}"')
         o += leve_padrao(leve)
-        resto = [x.replace(f'"{nome_saida}"', f'"{sai}"') for x in analise]
-        if k:                                       # o procedimento e as listas já existem
-            i = resto.index("proc gravar {} {")
-            del resto[i:resto.index("}", i) + 1]
+        resto = [x.replace(f'"{nome_saida}.', f'"{sai}.') for x in analise]   # recorders binários próprios
+        if k:                                       # as listas e a análise já existem
             resto = [x for x in resto if not x.startswith(("set NOS ", "set ELS ", "set FIB "))]
-        o += resto + ["remove loadPattern 1", "remove timeSeries 1", "reset", "setTime 0.0", "wipeAnalysis"]
+            i, j = resto.index("system UmfPack"), resto.index("analysis Static")
+            del resto[i:j + 1]
+        # "remove recorders" (fim de opensees.tcl) fecha os arquivos ANTES do reset
+        o += resto + ["remove loadPattern 1", "remove timeSeries 1", "reset", "setTime 0.0"]
     return "\n".join(o) + "\n"
 
 
@@ -89,6 +93,8 @@ def rodar_grupo(grupo: list, nomes: list[str], pasta: Path, secoes_sap: dict | N
     if leve_padrao(grupo[0]) != pad:                # garantia: o padrão dos arrays é o do script completo
         return [None] * len(grupo)
     saidas = [f"{n} - 1a.out" for n in nomes]
+    for sai in saidas:                              # resto de uma rodada interrompida não passa por resultado
+        OS.apagar(pasta / sai)
     script = pasta / f"{nomes[0]} - 1a - lote.tcl"
     script.write_text(_script(grupo, saidas, (modelo, pad, analise, saidas[0])), encoding="utf-8")
     try:
@@ -102,55 +108,65 @@ def rodar_grupo(grupo: list, nomes: list[str], pasta: Path, secoes_sap: dict | N
     for k, (leve, sai) in enumerate(zip(grupo, saidas)):
         arq = pasta / sai
         seg = trechos[k + 1] if k + 1 < len(trechos) else ""
-        if p.returncode or "analyze failed" in seg or not arq.exists() or not O._tem_passo(arq):
+        if p.returncode or "analyze failed" in seg or not O._tem_passo(arq):
+            OS.apagar(arq)
             out.append(None)
             continue
         log = trechos[0] + MARCA + seg
         (pasta / f"{nomes[k]} - 1a.log").write_text(log, encoding="utf-8", errors="replace")
         out.append((O._ler(arq, leve.geometria(), O.TIPO["1a"]), log))
-        arq.unlink(missing_ok=True)
+        OS.apagar(arq)
     script.unlink(missing_ok=True)
     return out
 
 
-def elegiveis(proj, combos: list[str]) -> dict:
-    """combo → malha leve das combinações que podem ir em lote: malha leve, sem apoio com atrito (iterado por fora
-    do motor com modelos próprios desde a 1ª rodada). Cabos e cintas vão: a 1ª rodada da iteração é a da malha."""
+def _elegivel(proj, c: str):
+    """Malha leve da combinação se ela pode ir em lote: malha leve, sem apoio com atrito (iterado por fora do motor
+    com modelos próprios desde a 1ª rodada); senão None. Cabos e cintas vão: a 1ª rodada da iteração é a da malha."""
     from . import atrito as AT
     from .sap.malha_leve import MalhaLeve
+    try:
+        leve, mapa = proj._entrada(c)
+    except Exception:  # noqa: BLE001 — o erro volta pela rodada sozinha
+        return None
+    return leve if isinstance(leve, MalhaLeve) and not AT.apoios(proj.sap, mapa) else None
+
+
+def elegiveis(proj, combos: list[str]) -> dict:
+    """combo → malha leve das combinações que podem ir em lote (_elegivel)."""
     out = {}
     for c in combos:
-        try:
-            leve, mapa = proj._entrada(c)
-        except Exception:  # noqa: BLE001 — o erro volta pela rodada sozinha
-            continue
-        if isinstance(leve, MalhaLeve) and not AT.apoios(proj.sap, mapa):
-            out[c] = leve
+        lv = _elegivel(proj, c)
+        if lv is not None:
+            out[c] = lv
     return out
 
 
 def rodar_projeto(proj, combos: list[str], progresso=None) -> dict:
     """1ª ordem no OpenSees das combinações elegíveis, em grupos (mesma chave) divididos entre os trabalhadores
     (1/6 da RAM livre); cada resultado entra em Projeto.rodar(pronto=…) (cabos/cintas frouxos rodam lá, no motor).
-    Devolve combo → Rodada ou exceção; as que o lote não rodou ficam para Projeto.rodar."""
+    Devolve combo → Rodada ou exceção; as que o lote não rodou ficam para Projeto.rodar.
+
+    Em fluxo (18/dez, rodada 6): o OpenSees de um pedaço (tam combinações da mesma chave) começa assim que as malhas
+    dele ficam prontas, enquanto as das outras combinações ainda são montadas (montar_mastan de outro molde, ~2 s no
+    andaime de 17 mil barras); Projeto.rodar(pronto=…) só depois de todas montadas (mexe nas malhas guardadas).
+    Os pedaços são os mesmos de antes (por chave, na ordem, de tam em tam)."""
     import math
+    import sys
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
 
     from . import paralelo as PA
-    leves = elegiveis(proj, combos)
-    if len(leves) < 2 or len({proj._seguro(c) for c in leves}) < len(leves):
+    if len(combos) < 2 or len({proj._seguro(c) for c in combos}) < len(combos):
         return {}
-    grupos: dict = {}
-    for c, lv in leves.items():
-        grupos.setdefault(chave(lv), []).append(c)
-    gdl = max(6 * len(lv.geometria().nos) for lv in leves.values())
-    n = PA.trabalhadores(len(leves), PA.mb_por_rodada(gdl, "opensees"))
-    tam = max(1, math.ceil(len(leves) / n))
-    tarefas = [cs[i:i + tam] for cs in grupos.values() for i in range(0, len(cs), tam)]
     pasta = proj.pasta_calculo
     feitos: dict = {}
+    montadas = threading.Event()
+    leves: dict = {}
 
     def um(cs):
         res = rodar_grupo([leves[c] for c in cs], [proj._seguro(c) for c in cs], pasta, proj.sap.secoes)
+        montadas.wait()
         for c, r in zip(cs, res):
             if r is not None:
                 try:
@@ -158,12 +174,43 @@ def rodar_projeto(proj, combos: list[str], progresso=None) -> dict:
                 except Exception as e:  # noqa: BLE001 — devolvida no lugar da rodada (como rodar_varias)
                     feitos[c] = e
         return cs
-    cont = [0]
-
-    def prog(_k, _tot, cs):
-        for c in cs:
-            if c in feitos:
-                cont[0] += 1
-                progresso(cont[0], len(combos), c)
-    PA.mapear(um, tarefas, n, prog if progresso else None)   # grupo com erro inesperado: as combinações dele
-    return feitos                                             # ficam fora de feitos e rodam sozinhas
+    grupos: dict = {}
+    tarefas: list = []
+    n = tam = 0
+    ex = None
+    try:
+        for c in combos:
+            lv = _elegivel(proj, c)
+            if lv is None:
+                continue
+            leves[c] = lv
+            if not n:                                   # memória pela malha da 1ª (a geometria é a mesma)
+                n = PA.trabalhadores(len(combos), PA.mb_por_rodada(6 * len(lv.geometria().nos), "opensees", "1a"))
+                tam = max(1, math.ceil(len(combos) / n))
+                if sys.platform != "emscripten":
+                    ex = ThreadPoolExecutor(max_workers=n)
+            g = grupos.setdefault(chave(lv), [])
+            g.append(c)
+            if len(g) == tam:                           # pedaço cheio: já roda
+                tarefas.append((list(g), ex.submit(um, list(g)) if ex else None))
+                g.clear()
+        for g in grupos.values():
+            if g:
+                tarefas.append((list(g), ex.submit(um, list(g)) if ex else None))
+        montadas.set()
+        cont = 0
+        for cs, fut in tarefas:                         # na ordem das tarefas (como paralelo.mapear)
+            try:
+                fut.result() if fut else um(cs)
+            except Exception:  # noqa: BLE001 — pedaço com erro inesperado: as combinações dele rodam sozinhas
+                pass
+            if progresso:
+                for c in cs:
+                    if c in feitos:
+                        cont += 1
+                        progresso(cont, len(combos), c)
+        return feitos
+    finally:
+        montadas.set()
+        if ex:
+            ex.shutdown(wait=True)

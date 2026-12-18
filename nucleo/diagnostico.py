@@ -36,27 +36,56 @@ def _nome_no(m, j) -> str:
     return m.nome_junta(j) if hasattr(m, "nome_junta") else str(j)
 
 
+def _primeiro_maior(v: np.ndarray, tol: float = 1e-12) -> list[int]:
+    """Posições em que o laço "se v > melhor + tol: melhor = v" (melhor começa em 0) troca o melhor, em ordem —
+    sem passar por todos: melhor ≥ (maior anterior) − tol sempre, então só concorrem os v acima disso."""
+    if not len(v):
+        return []
+    antes = np.fmax.accumulate(np.r_[0.0, v[:-1]])      # maior valor antes de cada posição (0 = o inicial)
+    out, melhor = [], 0.0
+    for k in np.flatnonzero(v > antes - tol).tolist():
+        if v[k] > melhor + tol:
+            melhor = v[k]
+            out.append(k)
+    return out
+
+
 def maximos(proj, rods: list) -> list[dict]:
     """Maiores esforços (envoltória das rodadas): compressão, tração, cortante, momento, torção e deslocamento.
-    [{grandeza, valor, unidade, onde, combo, barra|no, estacao}]."""
+    [{grandeza, valor, unidade, onde, combo, barra|no, estacao}]. Em lote (18/dez, rodada 6: 6,3 milhões de chamadas
+    no andaime de 17 mil barras): por grandeza, as rodadas em ordem e as linhas da tabela em ordem — o mesmo
+    resultado do laço linha a linha (o 1º que passa o maior anterior + 1e-12)."""
+    from .saida_sap import esforcos_colunas, mastan_para_sap6
     m = proj.sap
     best: dict = {}
-
-    def ver(chave, valor, **onde):
-        if valor > best.get(chave, {"valor": 0.0})["valor"] + 1e-12:
-            best[chave] = {"valor": float(valor), **onde}
+    seq: dict = {k: [] for k in ("comp", "trac", "V", "M3", "M2", "T", "U", "Uh")}
     for rod in rods:
-        for r in proj.esforcos(rod):
-            on = {"barra": r["Frame"], "estacao": r["Station"], "combo": rod.combo}
-            ver("comp", -r["P"], **on)
-            ver("trac", r["P"], **on)
-            ver("V", float(np.hypot(r["V2"], r["V3"])), **on)
-            ver("M3", abs(r["M3"]), **on)
-            ver("M2", abs(r["M2"]), **on)
-            ver("T", abs(r["T"]), **on)
-        for d in proj.deslocamentos_juntas(rod):
-            ver("U", float(np.sqrt(d["U1"] ** 2 + d["U2"] ** 2 + d["U3"] ** 2)), no=d["Joint"], combo=rod.combo)
-            ver("Uh", float(np.hypot(d["U1"], d["U2"])), no=d["Joint"], combo=rod.combo)
+        mapa, res = proj.mapa(rod.combo), rod.passos[-1]
+        est, c = esforcos_colunas(m, mapa, res)
+        on = (est["frame"], est["x"], rod.combo)
+        for k, v in (("comp", -c["P"]), ("trac", c["P"]), ("V", np.hypot(c["V2"], c["V3"])), ("M3", np.abs(c["M3"])),
+                     ("M2", np.abs(c["M2"])), ("T", np.abs(c["T"]))):
+            seq[k].append((v, on))
+        js = sorted(m.juntas)
+        d = mastan_para_sap6(res.desloc[np.array([mapa["juntas"][j] - 1 for j in js], int)].T)
+        on = (js, None, rod.combo)
+        q = [np.power(x, np.full_like(x, 2.0)) for x in d[:3]]   # x ** 2 do escalar (pow da libm, não x·x)
+        seq["U"].append((np.sqrt(q[0] + q[1] + q[2]), on))
+        seq["Uh"].append((np.hypot(d[0], d[1]), on))
+    for k, partes in seq.items():
+        if not partes:
+            continue
+        v = np.concatenate([np.asarray(a, float) for a, _ in partes])
+        ks = _primeiro_maior(v)
+        if not ks:
+            continue
+        i = ks[-1]
+        for a, (ids, xs, combo) in partes:              # a rodada e a linha da posição i
+            if i < len(a):
+                break
+            i -= len(a)
+        best[k] = ({"valor": float(a[i]), "no": ids[i], "combo": combo} if xs is None else
+                   {"valor": float(a[i]), "barra": ids[i], "estacao": xs[i], "combo": combo})
     nomes = {"comp": ("Força normal de compressão", "kN"), "trac": ("Força normal de tração", "kN"),
              "V": ("Cortante resultante", "kN"), "M3": ("Momento fletor M3 (eixo forte)", "kN·m"),
              "M2": ("Momento fletor M2 (eixo fraco)", "kN·m"), "T": ("Torção", "kN·m"),

@@ -40,9 +40,14 @@ def ram_livre_mb() -> float:
     return 0.0
 
 
-def mb_por_rodada(n_gdl: int, motor: str) -> float:
+def mb_por_rodada(n_gdl: int, motor: str, analise: str | None = None) -> float:
     """Estimativa folgada da memória de UMA rodada: a fatoração esparsa de pórtico (SuperLU, COLAMD) ocupou ~5 kB
-    por GDL no andaime de 90 mil GDL (440 MB); 8 kB por GDL com a matriz e os vetores, mais o processo do motor."""
+    por GDL no andaime de 90 mil GDL (440 MB); 8 kB por GDL com a matriz e os vetores, mais o processo do motor.
+    OpenSees 1ª ordem (UmfPack, medido 18/dez no processo em lote): pico de memória física 185 MB com 48 mil GDL e
+    445 MB com 114 mil GDL (~3,9 kB por GDL) → 4,5 kB por GDL + 100 MB, ≥ 30 % de folga; com a estimativa geral
+    (1 063 MB) o andaime de 114 mil GDL rodava num trabalhador só com 7 GB livres."""
+    if motor == "opensees" and analise == "1a":
+        return 100.0 + 0.0045 * n_gdl
     base = {"opensees": 150.0, "code_aster": 600.0, "pynite": 300.0}.get(motor, 50.0)
     return base + 0.008 * n_gdl * (4.0 if motor == "pynite" else 1.0)
 

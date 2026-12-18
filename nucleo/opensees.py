@@ -25,6 +25,8 @@ from pathlib import Path
 import numpy as np
 
 from .modelo import Modelo, Resultados
+from . import opensees_saida as OS
+from .opensees_fibras import _fibras
 from .solver import eixos_locais
 
 OPENSEES = Path(os.environ.get("OPENSEES_EXE", Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" /
@@ -43,51 +45,28 @@ def _liberada(b) -> bool:
     return any(x == 0 for x in (b.lig_i.kz, b.lig_i.ky, b.lig_j.kz, b.lig_j.ky))
 
 
-def _fibras(sid: int, mat: int, s_sap: dict, GJ: float, n: int = 8) -> list[str]:
-    """Seção de fibras pelas dimensões do SAP (y = alma/altura = eixo 2 do SAP = y' do MASTAN2; z = mesas)."""
-    forma = s_sap.get("Shape")
-    L = [f"section Fiber {sid} -GJ {_num(GJ)} {{"]
-    if forma == "I/Wide Flange":
-        d, bf, tf, tw = s_sap["t3"], s_sap["t2"], s_sap["tf"], s_sap["tw"]
-        h = d / 2 - tf
-        L += [f"  patch rect {mat} 2 {n} {_num(h)} {_num(-bf / 2)} {_num(d / 2)} {_num(bf / 2)}",
-              f"  patch rect {mat} 2 {n} {_num(-d / 2)} {_num(-bf / 2)} {_num(-h)} {_num(bf / 2)}",
-              f"  patch rect {mat} {2 * n} 2 {_num(-h)} {_num(-tw / 2)} {_num(h)} {_num(tw / 2)}"]
-    elif forma == "Channel":
-        d, bf, tf, tw = s_sap["t3"], s_sap["t2"], s_sap["tf"], s_sap["tw"]
-        h = d / 2 - tf
-        # alma em z ∈ [0, tw], mesas de 0 a bf; centróide em z̄ → desloca para o centróide
-        A_m, A_a = 2 * bf * tf, 2 * h * tw
-        zb = (A_m * bf / 2 + A_a * tw / 2) / (A_m + A_a)
-        L += [f"  patch rect {mat} 2 {n} {_num(h)} {_num(-zb)} {_num(d / 2)} {_num(bf - zb)}",
-              f"  patch rect {mat} 2 {n} {_num(-d / 2)} {_num(-zb)} {_num(-h)} {_num(bf - zb)}",
-              f"  patch rect {mat} {2 * n} 2 {_num(-h)} {_num(-zb)} {_num(h)} {_num(tw - zb)}"]
-    elif forma == "Pipe":
-        D, t = s_sap["t3"], s_sap["tw"]
-        L += [f"  patch circ {mat} {4 * n} 2 0 0 {_num(D / 2 - t)} {_num(D / 2)} 0 360"]
-    else:                                          # caixão, cantoneira, tê, perfis do SOLIDWORKS…: malha no contorno
-        L += _fibras_contorno(mat, s_sap, 8 * n)
-    L.append("}")
-    return L
-
-
-def _fibras_contorno(mat: int, s_sap: dict, n: int = 32) -> list[str]:
-    """Fibras numa malha n × n (área de cada uma = área exata / nº de fibras) sobre o contorno real da seção (nucleo.perfil_3d.aneis), centradas no centroide."""
-    from .perfil_3d import aneis
-    from .perfis_sw import dentro
-    rs = aneis(s_sap)
-    tudo = np.vstack(rs)
-    (zmin, ymin), (zmax, ymax) = tudo.min(axis=0), tudo.max(axis=0)
-    dz, dy = (zmax - zmin) / n, (ymax - ymin) / n
-    cel = [(zmin + (i + 0.5) * dz, ymin + (j + 0.5) * dy) for i in range(n) for j in range(n)]
-    cel = [p for p in cel if dentro(p, rs[0]) and not any(dentro(p, f) for f in rs[1:])]
-    if not cel:
-        raise NotImplementedError(f"seção de fibras para '{s_sap.get('Shape')}'")
-    zc, yc = np.mean(cel, axis=0)
-    a = dz * dy
-    if s_sap.get("Area"):                          # paredes finas: a malha erra a área por pouco — acerta pela exata
-        a = float(s_sap["Area"]) / len(cel)
-    return [f"  fiber {_num(y - yc)} {_num(z - zc)} {_num(a)} {mat}" for z, y in cel]
+def eixos_z(xi: np.ndarray, xj: np.ndarray, beta: np.ndarray) -> np.ndarray:
+    """(m, 3) eixo z' de cada barra = solver.eixos_locais(xi, xj, β)[2] em lote, com AS MESMAS operações IEEE na
+    mesma ordem (soma, produto, divisão e raiz são exatas por elemento no numpy; cos/sin de β elemento a elemento,
+    como lá) — igual bit a bit, inclusive o sinal do zero (testes/test_opensees_saida.py)."""
+    d0, d1, d2 = (xj - xi).T
+    n = np.sqrt(d0 * d0 + d1 * d1 + d2 * d2)
+    x0, x1, x2 = d0 / n, d1 / n, d2 / n
+    t = 0.0 * x0 + 1.0 * x1 + 0.0 * x2
+    p0, p1, p2 = 0.0 - t * x0, 1.0 - t * x1, 0.0 - t * x2
+    npr = np.sqrt(p0 * p0 + p1 * p1 + p2 * p2)
+    vert = npr < 1e-9
+    with np.errstate(invalid="ignore", divide="ignore"):
+        y0 = np.where(vert, -1.0, p0 / npr)
+        y1 = np.where(vert, 0.0, p1 / npr)
+        y2 = np.where(vert, 0.0, p2 / npr)
+    z = np.stack([x1 * y2 - x2 * y1, x2 * y0 - x0 * y2, x0 * y1 - x1 * y0], axis=1)
+    for k in np.flatnonzero(beta != 0):                   # z' girado: −s·y' + c·z'
+        c, s = float(np.cos(beta[k])), float(np.sin(beta[k]))
+        ms = -s
+        z[k] = [ms * float(y0[k]) + c * float(z[k, 0]), ms * float(y1[k]) + c * float(z[k, 1]),
+                ms * float(y2[k]) + c * float(z[k, 2])]
+    return z
 
 
 def tcl(mod: Modelo, analise: str, saida: Path, secoes_sap: dict | None = None, passos: tuple = (1.0, 1, 1.0),
@@ -134,40 +113,47 @@ def tcl(mod: Modelo, analise: str, saida: Path, secoes_sap: dict | None = None, 
             elastica_cortante[(sid, mid)] = tag
     from .opensees_molas import Molas, tem_mola
     molas = Molas(_num)
-    for b in mod.barras:
-        ni, nj = mod.no(b.ni), mod.no(b.nj)
-        R = eixos_locais(np.array([ni.x, ni.y, ni.z]), np.array([nj.x, nj.y, nj.z]), b.beta)
-        vz = R[2]
+    xyz = {n.id: (n.x, n.y, n.z) for n in mod.nos}
+    vzs = eixos_z(np.array([xyz[b.ni] for b in mod.barras], float).reshape(-1, 3),
+                  np.array([xyz[b.nj] for b in mod.barras], float).reshape(-1, 3),
+                  np.array([b.beta for b in mod.barras], float)).tolist()
+    props: dict = {}                                       # (seção, material) → números do elemento, já formatados
+    for b, vz in zip(mod.barras, vzs):
         # barra com liberação na 2ª ordem: PDelta (Corotational + elasticBeamColumn -release não atualiza o modelo
         # e o laço parava no 1º incremento, ~10 % da carga, sem aviso — abraçadeiras que giram, 16/dez)
-        tb = "PDelta" if analise == "2a" and transf == "Corotational" and _liberada(b) else transf
-        o.append(f"geomTransf {tb} {b.id} {_num(vz[0])} {_num(vz[1])} {_num(vz[2])}")
+        lib = _liberada(b)
+        tb = "PDelta" if analise == "2a" and transf == "Corotational" and lib else transf
+        o.append(f"geomTransf {tb} {b.id} {vz[0]!r} {vz[1]!r} {vz[2]!r}")
+        sm = (b.secao, b.material)
         s, m = sec[b.secao], mat[b.material]
         b_ni, b_nj = b.ni, b.nj
         if tem_mola(b.lig_i) or tem_mola(b.lig_j):           # a barra termina nos nós auxiliares das molas
+            R = eixos_locais(np.array(xyz[b.ni]), np.array(xyz[b.nj]), b.beta)
             b_ni, b_nj, linhas = molas.pontas(mod, b, R, s, m)
             o += linhas
-        if _liberada(b):
+        if sm not in props:
+            props[sm] = (f"{_num(s.A)} {_num(m.E)} {_num(m.G)} {_num(s.J)} {_num(s.Iyy)} {_num(s.Izz)}",
+                         f"{_num(m.E)} {_num(m.G)} {_num(s.A)} {_num(s.J)} {_num(s.Iyy)} {_num(s.Izz)} {_num(s.Ayy)} "
+                         f"{_num(s.Azz)}", bool(np.isfinite(s.Ayy) and np.isfinite(s.Azz)))
+        p_ebc, p_tim, timo = props[sm]
+        if lib:
             rz = (1 if b.lig_i.kz == 0 else 0) + (2 if b.lig_j.kz == 0 else 0)
             ry = (1 if b.lig_i.ky == 0 else 0) + (2 if b.lig_j.ky == 0 else 0)
-            o.append(f"element elasticBeamColumn {b.id} {b_ni} {b_nj} {_num(s.A)} {_num(m.E)} {_num(m.G)} {_num(s.J)} "
-                     f"{_num(s.Iyy)} {_num(s.Izz)} {b.id} -releasez {rz} -releasey {ry}")
-        elif (b.secao, b.material) in fibra:
-            o.append(f"element forceBeamColumn {b.id} {b_ni} {b_nj} {b.id} {fibra[(b.secao, b.material)]}")
-        elif (b.secao, b.material) in elastica_cortante:
-            o.append(f"element forceBeamColumn {b.id} {b_ni} {b_nj} {b.id} {elastica_cortante[(b.secao, b.material)]}")
-        elif np.isfinite(s.Ayy) and np.isfinite(s.Azz):
-            o.append(f"element ElasticTimoshenkoBeam {b.id} {b_ni} {b_nj} {_num(m.E)} {_num(m.G)} {_num(s.A)} "
-                     f"{_num(s.J)} {_num(s.Iyy)} {_num(s.Izz)} {_num(s.Ayy)} {_num(s.Azz)} {b.id}")
+            o.append(f"element elasticBeamColumn {b.id} {b_ni} {b_nj} {p_ebc} {b.id} -releasez {rz} -releasey {ry}")
+        elif sm in fibra:
+            o.append(f"element forceBeamColumn {b.id} {b_ni} {b_nj} {b.id} {fibra[sm]}")
+        elif sm in elastica_cortante:
+            o.append(f"element forceBeamColumn {b.id} {b_ni} {b_nj} {b.id} {elastica_cortante[sm]}")
+        elif timo:
+            o.append(f"element ElasticTimoshenkoBeam {b.id} {b_ni} {b_nj} {p_tim} {b.id}")
         else:
-            o.append(f"element elasticBeamColumn {b.id} {b_ni} {b_nj} {_num(s.A)} {_num(m.E)} {_num(m.G)} {_num(s.J)} "
-                     f"{_num(s.Iyy)} {_num(s.Izz)} {b.id}")
+            o.append(f"element elasticBeamColumn {b.id} {b_ni} {b_nj} {p_ebc} {b.id}")
     for a, c, gdl in getattr(mod, "vinculos", []):         # link de comprimento nulo: GDL iguais
         o.append(f"equalDOF {a} {c} " + " ".join(str(g + 1) for g, v in enumerate(gdl) if v))
     o += ["timeSeries Linear 1", "pattern Plain 1 1 {"]
     for n in mod.nos:
         if any(n.carga):
-            o.append(f"  load {n.id} " + " ".join(_num(v) for v in n.carga))
+            o.append(f"  load {n.id} " + " ".join([repr(float(v)) for v in n.carga]))
     for n in mod.nos:
         for g, (r, v) in enumerate(zip(n.restricao, n.recalque)):
             if r and v:
@@ -177,31 +163,38 @@ def tcl(mod: Modelo, analise: str, saida: Path, secoes_sap: dict | None = None, 
     for b in mod.barras:
         wx, wy, wz = b.carga_unif
         if wx or wy or wz:
-            o.append(f"  eleLoad -ele {b.id} -type -beamUniform {_num(wy)} {_num(wz)} {_num(wx)}")
+            o.append(f"  eleLoad -ele {b.id} -type -beamUniform {float(wy)!r} {float(wz)!r} {float(wx)!r}")
     o.append("}")
     fib = " ".join(str(b.id) for b in mod.barras if not _liberada(b) and (b.secao, b.material) in fibra)
     nos = " ".join(str(n.id) for n in mod.nos)
     els = " ".join(str(b.id) for b in mod.barras)
     arq = str(saida).replace("\\", "/")
-    o += [f"set NOS {{{nos}}}", f"set ELS {{{els}}}", f"set FIB {{{fib}}}", f'set F [open "{arq}" w]',
-          "proc gravar {} {",
-          "  global F NOS ELS FIB",
-          "  reactions",
-          '  puts $F "PASSO [getTime]"',
-          '  foreach n $NOS { puts $F "N $n [nodeDisp $n] [nodeReaction $n]" }',
-          '  foreach e $ELS { puts $F "E $e [eleResponse $e localForce]" }',
-          '  foreach e $FIB { puts $F "P $e [eleResponse $e plasticDeformation]" }',
-          "}",
-          "system UmfPack", "numberer RCM", "constraints " + ("Transformation" if getattr(mod, "vinculos", None) or any(
+    binario = analise in OS.ANALISES                   # 1ª/2ª ordem: recorders binários (nucleo/opensees_saida)
+    o += [f"set NOS {{{nos}}}", f"set ELS {{{els}}}", f"set FIB {{{fib}}}"]
+    if binario:
+        o += OS.recorders(arq, bool(mod.barras))
+    else:
+        o += [f'set F [open "{arq}" w]',
+              "proc gravar {} {",
+              "  global F NOS ELS FIB",
+              "  reactions",
+              '  puts $F "PASSO [getTime]"',
+              '  foreach n $NOS { puts $F "N $n [nodeDisp $n] [nodeReaction $n]" }',
+              '  foreach e $ELS { puts $F "E $e [eleResponse $e localForce]" }',
+              '  foreach e $FIB { puts $F "P $e [eleResponse $e plasticDeformation]" }',
+              "}"]
+    o += ["system UmfPack", "numberer RCM", "constraints " + ("Transformation" if getattr(mod, "vinculos", None) or any(
                                                    r and v for n in mod.nos for r, v in zip(n.restricao, n.recalque))
                                                    else "Plain"),
           "test NormDispIncr 1.0e-8 50"]
     inc, nmax, rmax = passos
     if analise == "1a":
-        o += ["integrator LoadControl 1.0", "algorithm Linear", "analysis Static", "analyze 1", "gravar"]
-    elif analise == "2a":
+        o += ["integrator LoadControl 1.0", "algorithm Linear", "analysis Static", "analyze 1"] + ([] if binario else
+                                                                                                   ["gravar"])
+    elif analise == "2a":                              # os recorders gravam cada incremento convergido
+        g = "" if binario else "; gravar"
         o += [f"integrator LoadControl {_num(inc)}", "algorithm Newton", "analysis Static",
-              f"for {{set k 0}} {{$k < {nmax}}} {{incr k}} {{ if {{[analyze 1] != 0}} {{ break }}; gravar }}"]
+              f"for {{set k 0}} {{$k < {nmax}}} {{incr k}} {{ if {{[analyze 1] != 0}} {{ break }}{g} }}"]
     elif analise == "flamb":
         o[o.index("system UmfPack")] = "system FullGeneral"
         o[o.index("numberer RCM")] = "numberer Plain"
@@ -229,16 +222,23 @@ def tcl(mod: Modelo, analise: str, saida: Path, secoes_sap: dict | None = None, 
               "  }",
               "}",
               'puts $F "FIM $lam"']
-    o.append("close $F")
+    o.append("remove recorders" if binario else "close $F")
     return "\n".join(o) + "\n"
 
 
 def _tem_passo(arq: Path) -> bool:
+    """A saída (binária da 1ª/2ª ordem ou texto) tem ao menos um passo gravado."""
+    if OS.tem(arq):
+        return True
+    if not Path(arq).exists():
+        return False
     with open(arq, encoding="utf-8", errors="replace") as fh:
         return fh.read(4096).lstrip().startswith("PASSO")
 
 
 def _ler(arq: Path, mod: Modelo, tipo: str) -> list[Resultados]:
+    if OS.tem(arq):
+        return OS.ler(arq, mod, tipo)
     # lido linha a linha: a inelástica grava ~0,5 GB de texto (C7 do caso de validação); read_text() estourava o teto de RAM
     # de 1/6 (MemoryError, 08/dez)
     idx_no = {n.id: k for k, n in enumerate(mod.nos)}
@@ -282,11 +282,13 @@ def rodar(mod: Modelo, analise: str, pasta: Path, nome: str = "modelo", secoes_s
     script = pasta / f"{nome} - {analise}.tcl"
     # saída pelo nome relativo (o OpenSees roda na pasta): o Tcl não abre caminho com acento ("içamento", "Usuários")
     script.write_text(tcl(mod, analise, Path(saida.name), secoes_sap, passos, transf), encoding="utf-8")
+    OS.apagar(saida)                                   # resto de uma rodada interrompida não passa por resultado
     p = subprocess.run([str(OPENSEES), script.name], cwd=pasta, capture_output=True, text=True, timeout=timeout)
     (pasta / f"{nome} - {analise}.log").write_text(p.stdout + p.stderr, encoding="utf-8", errors="replace")
-    if not saida.exists() or not _tem_passo(saida):
+    falhou = analise in ("1a", "flamb") and "analyze failed" in (p.stdout + p.stderr)
+    if not falhou and not _tem_passo(saida):           # (o recorder binário não grava o passo que falhou)
         raise RuntimeError(f"OpenSees não gravou resultados ({script.name}):\n{p.stderr[-2000:]}")
-    if analise in ("1a", "flamb") and "analyze failed" in (p.stdout + p.stderr):
+    if falhou:
         # passo único que falhou: o arquivo de saída tem só zeros (14/dez: reações nulas mostradas como resultado)
         raise RuntimeError("OpenSees: a análise linear falhou (sistema singular) — a estrutura é instável: falta "
                            "apoio ou ligação em algum grau de liberdade (ex.: torção de uma viga só com rótulas).\n"
