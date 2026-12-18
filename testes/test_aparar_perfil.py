@@ -178,3 +178,16 @@ def test_regenerar_a_trelica_reaplica():
     xs = sorted(_ponta(m, g, k)[0] for k in ("i", "j"))
     assert xs[1] == pytest.approx(5900)                                       # a feature reaplicou
     assert any(k[0] == g for k in K.planos_de_corte(m, e))
+
+
+def test_clique_no_solido_do_perfil():
+    from nucleo.perfil_raio import perfil_no_raio
+    m = MD.novo_modelo()
+    viga = _barra(m, (0, 0, 0), (2000, 0, 0))
+    pil = _barra(m, (1000, 0, 500), (1000, 0, 2500))
+    topo = _alcance(m, viga, np.zeros(3), np.array([0.0, 0, 1]))
+    h = perfil_no_raio(m, (300, 0, 5000), (300, 0, -5000))                   # de cima: mesa de cima da viga
+    assert h["barra"] == viga and h["ponto"][2] == pytest.approx(topo) and np.allclose(h["normal"], [0, 0, 1])
+    h = perfil_no_raio(m, (1000, -5000, 1500), (1000, 5000, 1500))           # de frente, na altura do pilar
+    assert h["barra"] == pil and h["normal"][1] < -0.99
+    assert perfil_no_raio(m, (5000, 0, 5000), (5000, 0, -5000)) is None

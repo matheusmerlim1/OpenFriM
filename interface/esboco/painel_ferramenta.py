@@ -51,12 +51,25 @@ class PainelFerramenta(QWidget):
         self.form.setRowWrapPolicy(QFormLayout.WrapLongRows)
         v.addWidget(self.grupo)
         v.addStretch(1)
+        self._v, self._extra = v, None
         self.campos: dict = {}
+
+    def usar_extra(self, w):
+        """Grupos próprios de uma ferramenta (ex.: Aparar/Estender de perfil) abaixo dos parâmetros; o próximo
+        carregar() os esconde."""
+        if self._extra is not None and self._extra is not w:
+            self._extra.hide()
+        if w is not None and self._v.indexOf(w) < 0:
+            self._v.insertWidget(self._v.count() - 1, w)
+        self._extra = w
+        if w is not None:
+            w.show()
 
     def carregar(self, titulo: str, ajuda: str, campos: list[tuple], sel: str = "—"):
         """campos = [(chave, rótulo, "num", valor, (mín, máx, sufixo, casas)) | (chave, rótulo, "opcao", valor,
         {dado: texto}) | (chave, rótulo, "perfil", nome, [nomes sugeridos]) — perfil: lista editável (digita o nome)
         | (chave, rótulo, "texto", valor, dica)]."""
+        self.usar_extra(None)
         self.lb_titulo.setText(titulo)
         self.lb_ajuda.setText(ajuda)
         self.lb_sel.setText(sel)

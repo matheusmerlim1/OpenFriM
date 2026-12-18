@@ -107,6 +107,8 @@ def planos(m, e: dict, solidos: dict | None = None) -> dict:
     solidos = {} if solidos is None else solidos
     out = {}
     for a in e.get("aparos", []):
+        if a.get("_oculto"):
+            continue                                         # sendo editada: a prévia está no lugar
         try:
             out.update(_feature(m, a, solidos))
         except (KeyError, ValueError, ZeroDivisionError, FloatingPointError, IndexError):

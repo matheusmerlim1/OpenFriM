@@ -63,12 +63,12 @@ def _colinear(m, f, a, b, tol=TOL) -> bool:
     return all(np.linalg.norm(np.cross(q - a, u)) <= tol for q in (A, B))
 
 
-def candidatas(m, r: dict, tol: float = TOL) -> list[int]:
+def candidatas(m, r: dict, tol: float = TOL, todas: bool = False) -> list[int]:
     """Barras que são o corpo da referência: a própria (se continua na mesma reta) ou, depois de regenerar ou partir,
-    as barras na reta do eixo original que se sobrepõem a ele."""
+    as barras na reta do eixo original que se sobrepõem a ele (todas=True: sempre todas — o limite partido)."""
     a, b = np.asarray(r["a"], float), np.asarray(r["b"], float)
     f = r["barra"]
-    if f in m.barras and _colinear(m, f, a, b, tol):
+    if not todas and f in m.barras and _colinear(m, f, a, b, tol):
         return [f]
     L = float(np.linalg.norm(b - a))
     u = (b - a) / max(L, 1e-12)

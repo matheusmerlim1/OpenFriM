@@ -62,6 +62,7 @@ class DesenhoSoldagemMixin:
         self.desenhar_previa_solda(pl)                  # corte/furo/chanfro/tampa/reforço como vão ficar
         self.desenhar_trelica(pl)                       # prévia da treliça/torre com os valores do PropertyManager
         self.desenhar_previa_reforco(pl)                # prévia amarela do reforço (acoes_reforco)
+        self.desenhar_limites_aparo(pl)                 # Aparar/Estender de perfil: limite em rosa (acoes_aparo)
 
     def desenhar_barras_marcadas(self, pl) -> bool:
         """Barras já clicadas na ferramenta aberta (Ajustar/Remover tubo, Aparar…) mudam de cor, mais grossas — como
