@@ -157,7 +157,7 @@ class IcamentoVistaMixin:
                           for x in r["lingas"])
             txt = (f"<b>W = {r['W'] / 1e3:.2f} kN</b> — CG em X = {r['cg'][0]:.0f}, Y = {r['cg'][1]:.0f} mm<br>"
                    f"Gancho: Z = {r['gancho'][2]:.0f} mm ({r['altura'] / 1e3:.3f} m acima do olhal mais alto)"
-                   "<table cellspacing=4><tr><th>Olhal</th><th>c/ horiz.</th><th>c/ vert.</th><th>L (m)</th></tr>"
+                   "<table cellspacing=6><tr><th>Olhal</th><th>c/ horiz.</th><th>c/ vert.</th><th>L (m)</th></tr>"
                    f"{lin}</table>")
             if r["avisos"]:
                 txt += f"<span style='color:{COR_RUIM}'>⚠ " + "<br>⚠ ".join(r["avisos"]) + "</span>"
@@ -243,6 +243,6 @@ class IcamentoVistaMixin:
                     pickable=False)
         pts = [(np.asarray(x["a"]) + np.asarray(x["b"])) / 2 for x in ls]
         txt = [f"{x['ang_h']:.1f}° c/ horiz. ({x['ang_v']:.1f}° c/ vert.)\nL = {x['L'] / 1e3:.3f} m" for x in ls]
-        self._rotulos(pl, np.array(pts + [g + [0, 0, 0.03 * tam], pe]),
-                      txt + ["Gancho", f"CG: X = {cg[0]:.0f}, Y = {cg[1]:.0f} mm\nW = {W / 1e3:.2f} kN"],
-                      cor=COR_CG)
+        self._rotulos(pl, np.array(pts + [g + [0, 0, 0.03 * tam]]),        # um só rótulo no alto: não se sobrepõe
+                      txt + [f"Gancho na vertical do CG\nCG: X = {cg[0]:.0f}, Y = {cg[1]:.0f} mm\n"
+                             f"W = {W / 1e3:.2f} kN"], cor=COR_CG)

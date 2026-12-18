@@ -66,7 +66,6 @@ class PainelIcamento(QWidget):
         gv = QVBoxLayout(g)
         self.lista = QListWidget()
         self.lista.setSelectionMode(QListWidget.ExtendedSelection)
-        self.lista.setMaximumHeight(110)
         self.lista.setToolTip("Olhais escolhidos (clique no nó da vista põe/tira). Del ou Remover tira os marcados.")
         gv.addWidget(self.lista)
         h = QHBoxLayout()
@@ -117,10 +116,9 @@ class PainelIcamento(QWidget):
         self.sp_cont = _spin(1.0, 1.5, "", 2, 1.0)
         self.sp_cont.setToolTip("Contingência de peso (objeto não pesado): multiplica o peso em todas as combinações")
         self.sp_cont.valueChanged.connect(lambda *_: self.mudou.emit())
-        h = QHBoxLayout()
-        h.addWidget(_rotulo("Contingência de peso"), 1)
-        h.addWidget(self.sp_cont)
-        gv.addLayout(h)
+        f = QFormLayout()
+        f.addRow(_rotulo("Contingência de peso"), self.sp_cont)
+        gv.addLayout(f)
         return g
 
     def _grupo_fatores(self) -> QGroupBox:
@@ -173,6 +171,8 @@ class PainelIcamento(QWidget):
     def mostrar_olhais(self, linhas: list[str]):
         self.lista.clear()
         self.lista.addItems(linhas)
+        lin = self.lista.sizeHintForRow(0) if linhas else self.lista.fontMetrics().height() + 8
+        self.lista.setFixedHeight(lin * max(2, min(len(linhas), 6)) + 2 * self.lista.frameWidth() + 4)
 
     def definir_ligados(self, altura_mm: float, angulo: float, comprimento_mm: float):
         """Mostra os três campos ligados sem disparar o sinal gancho."""

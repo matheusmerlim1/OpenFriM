@@ -55,7 +55,7 @@ def test_avisos_de_angulo_e_de_olhais_alinhados():
     ls = IG.lingas(P4, IG.gancho(P4, CG4, R4))                               # 45°
     assert IG.avisos(P4, CG4, ls, 45) == []
     av = IG.avisos(P4, CG4, ls, 60)
-    assert len(av) == 4 and "45.0°" in av[0] and "< 60°" in av[0]
+    assert len(av) == 1 and av[0].count("(45.0°)") == 4 and "mínimo de 60°" in av[0]
     P = {1: (0, 0, 0), 2: (3000, 0, 0), 3: (6000, 0, 0)}
     ls = IG.lingas(P, IG.gancho(P, (3000, 600), 3000))
     assert any("gira" in a for a in IG.avisos(P, (3000, 600), ls, 45))
@@ -120,7 +120,7 @@ def test_clicar_nos_poe_olhais_previa_e_aviso(j, tmp_path):  # noqa: F811
     assert len(j.ic_olhais) == 3
     _clicar(j, *t[P[(0, 4000)]])
     assert p.lista.count() == 4 and "W = " in p.lb_previa.text() and "CG em X = 3000" in p.lb_previa.text()
-    assert any("60.0° c/ horiz." in x for x in rot) and any(x.startswith("CG:") for x in rot) and "Gancho" in rot
+    assert any("60.0° c/ horiz." in x for x in rot) and any("CG: X = 3000" in x and "W = " in x for x in rot)
     assert p.sp_ang.value() == pytest.approx(60.0)
     p.sp_alt.setValue(p.sp_alt.value() / 2)                                  # gancho mais baixo → ângulo cai
     assert p.sp_ang.value() < 45 and "⚠" in p.lb_previa.text() and "mínimo" in p.lb_previa.text()
@@ -185,3 +185,23 @@ def test_textos_do_painel_sem_corte(j, tmp_path):  # noqa: F811
             assert lb.wordWrap() or lb.width() >= lb.sizeHint().width() - 1, lb.text()
     for w in (p.sp_ang, p.sp_alt, p.sp_comp, p.sp_min, p.cb_norma, p.lista, p.ed_no):
         assert w.isVisible() and w.width() >= min(w.minimumSizeHint().width(), 50) - 1
+
+
+def test_memoria_tem_a_figura_e_a_tabela_do_esboco(j, tmp_path):  # noqa: F811
+    """O modelo de içamento leva o esboço: a memória (Word) ganha a figura com lingas, ângulos e CG e a tabela."""
+    from testes.test_memoria_mc import texto_docx
+    m, P = _abrir(j, tmp_path)
+    j._em_segundo_plano = lambda func, fim, *a, **k: fim(func(*a, **k))
+    j.icamento()
+    rot = []
+    orig = j._rotulos
+    j._rotulos = lambda pl, pts, txt, **k: (rot.extend(txt), orig(pl, pts, txt, **k))[1]
+    j.modificado = False
+    j.ic_confirmar(gerar=True)
+    j.proj.rodar(I.COMBOS["estatico"], "1a", "interno")
+    rot.clear()
+    feitos = j.gerar_relatorio({"word": tmp_path / "mc.docx"}, [I.COMBOS["estatico"]], [], {})
+    assert (tmp_path / "imagens" / "icamento.png").exists()
+    assert any("c/ horiz." in x for x in rot) and any("CG: X = " in x for x in rot)
+    x = texto_docx(feitos["word"])
+    assert "Içamento — lingas" in x and "Ângulo c/ horizontal" in x

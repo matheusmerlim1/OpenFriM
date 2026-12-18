@@ -111,8 +111,9 @@ def avisos(P, cg, ls: list[dict], ang_min: float, norma: str = "", g_atual=None)
     gancho (do esboço gravado) fora da vertical do CG."""
     out = []
     baixas = [x for x in ls if x["ang_h"] < ang_min - 0.05]
-    for x in baixas:
-        out.append(f"linga do olhal {x['olhal']} a {x['ang_h']:.1f}° da horizontal (< {ang_min:g}° mínimo)")
+    if baixas:
+        out.append(f"abaixo do mínimo de {ang_min:g}° com a horizontal: "
+                   + ", ".join(f"olhal {x['olhal']} ({x['ang_h']:.1f}°)" for x in baixas))
     if norma.startswith("DNV") and any(not 45 <= x["ang_h"] <= 80 for x in ls):
         out.append("DNV-ST-N001 16.2.6.2: linga fora de 45°–80° com a horizontal")
     e = desvio_alinhados(P, cg)
