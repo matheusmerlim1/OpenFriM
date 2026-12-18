@@ -68,14 +68,20 @@ class _Geo:
             n = vt[2]
             self.N = n if n[int(np.argmax(np.abs(n)))] > 0 else -n
         self.banzos = [(f, X[f][0], X[f][1]) for f in banzos]
+        self._U = None                                               # direções dos banzos (vizinhos)
 
     def vizinhos(self, f, xi, xj):
-        """(d1, d2): direções (unitárias, ⟂ à barra) para os banzos vizinhos mais perto — as duas faces do canto."""
+        """(d1, d2): direções (unitárias, ⟂ à barra) para os banzos vizinhos mais perto — as duas faces do canto.
+        (18/dez, tempo: direções dos banzos calculadas uma vez; o teste de paralelo em lote só decide longe do
+        limite 0,98 — perto dele, a conta de antes.)"""
         x1 = _un(xj - xi)
         M = (xi + xj) / 2
+        if self._U is None:
+            self._U = np.array([_un(b - a) for _, a, b in self.banzos], float).reshape(-1, 3)
+        c = np.abs(self._U @ x1)
         cand = []
-        for g, a, b in self.banzos:
-            if g == f or abs(float(_un(b - a) @ x1)) < 0.98:
+        for k, (g, a, b) in enumerate(self.banzos):
+            if g == f or c[k] < 0.98 - 1e-9 or (c[k] < 0.98 + 1e-9 and abs(float(self._U[k] @ x1)) < 0.98):
                 continue
             for q in (a, b):
                 v = _perp(q - M, x1)
