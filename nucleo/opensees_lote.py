@@ -5,8 +5,10 @@ Python gerava o script inteiro (~0,3 s) a partir do Modelo completo copiado (~0,
 malha (mesmo molde, nucleo.sap.malha_leve) e os mesmos apoios com recalque têm a MESMA parte do modelo no script:
 aqui ela é escrita uma vez e cada combinação acrescenta só o seu padrão de cargas (gerado direto dos arrays da
 malha leve, com a mesma formatação de opensees.tcl) e a análise; entre uma e outra, "remove loadPattern",
-"reset" (domínio ao estado inicial), "setTime 0.0" e "wipeAnalysis" (análise nova: numeração e fatoração do zero).
-A saída de cada combinação sai IGUAL, byte a byte, à de um processo só para ela (testes/test_opensees_lote.py).
+"reset" (domínio ao estado inicial) e "setTime 0.0". A análise (numeração RCM, sistema UmfPack) é declarada uma vez
+e serve a todas: o domínio é o mesmo, a rigidez é montada e fatorada de novo em cada "analyze" (algorithm Linear) —
+antes um "wipeAnalysis" por combinação refazia também a numeração e a análise simbólica (~0,25 s por combinação no
+andaime de 17 mil barras; 18/dez, rodada 6). A saída de cada combinação sai IGUAL, byte a byte, à de um processo só para ela (testes/test_opensees_lote.py).
 
 Qualquer coisa fora do normal num grupo (processo com erro, saída faltando, "analyze failed" no trecho de uma
 combinação, padrão que não bate com o do script completo) → essas combinações rodam sozinhas, como antes, e o erro
@@ -65,10 +67,12 @@ def _script(grupo: list, saidas: list[str], base: tuple) -> str:
         o.append(f'puts stderr "{MARCA} {k}"')
         o += leve_padrao(leve)
         resto = [x.replace(f'"{nome_saida}.', f'"{sai}.') for x in analise]   # recorders binários próprios
-        if k:                                       # as listas já existem
+        if k:                                       # as listas e a análise já existem
             resto = [x for x in resto if not x.startswith(("set NOS ", "set ELS ", "set FIB "))]
+            i, j = resto.index("system UmfPack"), resto.index("analysis Static")
+            del resto[i:j + 1]
         # "remove recorders" (fim de opensees.tcl) fecha os arquivos ANTES do reset
-        o += resto + ["remove loadPattern 1", "remove timeSeries 1", "reset", "setTime 0.0", "wipeAnalysis"]
+        o += resto + ["remove loadPattern 1", "remove timeSeries 1", "reset", "setTime 0.0"]
     return "\n".join(o) + "\n"
 
 
