@@ -25,8 +25,8 @@ class PlanoMixin:
     def _trocar_estado(self, de: list, para: list, nome: str):
         if not de or not self.j.proj:
             return False
-        para.append(copia(vars(self.m)))
-        vars(self.m).update(de.pop())
+        para.append(dict(vars(self.m)))     # os objetos atuais vão inteiros para a outra pilha (o modelo passa a usar
+        vars(self.m).update(de.pop())       # os da pilha): sem copiar o modelo (~0,2 s no grande, rodada 9 de tempo)
         getattr(self.j, "_atualizar_desfazer", lambda: None)()
         self.sel, self.ini, self.arrasto, self.cursor = [], None, None, None
         self.sel_ext, self.pts, self._cota_pend = [], [], []

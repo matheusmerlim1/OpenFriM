@@ -19,6 +19,21 @@ def comprimento(m, f) -> float:
     return float(np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]]))
 
 
+def _soma_em_ordem(F: np.ndarray, nos: list) -> np.ndarray:
+    """F + v1[:3] + v2[:3] + … somados um a um, na ordem (o `F += v[:3]` do laço de antes): np.cumsum ao longo das
+    cargas soma em sequência, então o número é o mesmo, bit a bit — sem uma conta numpy por carga (100 mil no
+    modelo grande, rodada 9 de tempo)."""
+    try:
+        V = np.array([v[:3] for _, v in nos], float)
+        if V.ndim != 2 or V.shape[1] != 3:
+            raise ValueError
+    except (ValueError, TypeError):              # carga de formato irregular: o laço de antes
+        for _, v in nos:
+            F += np.asarray(v[:3], float)
+        return F
+    return np.cumsum(np.vstack([F[None, :], V]), axis=0)[-1].copy()
+
+
 def resultantes_padrao(m, p) -> np.ndarray:
     """(Fx, Fy, Fz) total do padrão em kN (peso próprio, forças nos nós, distribuídas, pontuais e de área)."""
     pad = m.padroes[p]
@@ -28,8 +43,8 @@ def resultantes_padrao(m, p) -> np.ndarray:
             s = m.secoes[b["secao"]]
             g = m.materiais.get(s.get("Material"), {}).get("gama", 0.0)
             F[2] -= pad.peso_proprio * float(s.get("Area", 0.0)) * comprimento(m, f) * g
-    for _, v in pad.nos:
-        F += np.asarray(v[:3], float)
+    if pad.nos:
+        F = _soma_em_ordem(F, pad.nos)
     for c in pad.barras:
         for a, b, qa, qb in c.trechos:
             F += np.asarray(c.direcao, float) * (b - a) * (qa + qb) / 2
