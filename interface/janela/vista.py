@@ -217,9 +217,27 @@ class VistaMixin:
 
     @staticmethod
     def _espalhar(pts, valores, dist):
-        """Índices em ordem de |valor| decrescente, sem dois rótulos mais perto que dist (evita texto encavalado)."""
+        """Índices em ordem de |valor| decrescente, sem dois rótulos mais perto que dist (evita texto encavalado).
+        Os já escolhidos ficam numa grade de células de lado dist: só os das 27 células vizinhas podem estar mais
+        perto que dist — o mesmo teste de antes, só neles (18/dez: cada rótulo contra todos os escolhidos, 7–20 s
+        por desenho de resultado no andaime de 6 900 barras)."""
+        from itertools import product
+        ordem = np.argsort(-np.abs(np.asarray(valores)))
+        P = np.asarray(pts, float) if len(ordem) else np.empty((0, 3))
+        if not (dist > 0) or not np.all(np.isfinite(P)) or P.ndim != 2:
+            esc = []                                           # caso raro: a conta de antes, todos contra todos
+            for k in ordem:
+                if all(np.linalg.norm(pts[k] - pts[e]) >= dist for e in esc):
+                    esc.append(k)
+            return esc
+        cel = [tuple(c) for c in np.floor(P / (dist * 1.000001)).astype(np.int64).tolist()]   # lado > dist
+        viz = list(product((-1, 0, 1), repeat=P.shape[1]))
+        grade: dict = {}
         esc = []
-        for k in np.argsort(-np.abs(np.asarray(valores))):
-            if all(np.linalg.norm(pts[k] - pts[e]) >= dist for e in esc):
+        for k in ordem:
+            c = cel[k]
+            if all(np.linalg.norm(pts[k] - pts[e]) >= dist
+                   for d in viz for e in grade.get(tuple(a + b for a, b in zip(c, d)), ())):
                 esc.append(k)
+                grade.setdefault(c, []).append(k)
         return esc

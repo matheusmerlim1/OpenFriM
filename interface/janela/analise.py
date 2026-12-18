@@ -9,6 +9,8 @@ from nucleo.normas import norma_do_modelo
 from nucleo.projeto import ANALISES
 from nucleo import registro_erros as R
 from interface.janela.constantes import TENSAO_VISTA, VISTAS
+from contextlib import nullcontext as _nada
+from interface.esboco.recarregar import sem_desenhar
 
 
 class Trabalho(QObject):
@@ -51,8 +53,7 @@ class AnaliseMixin:
         self.lb_info.setText(txt)
 
     def _modelo_mudou(self, desenhar: bool = True):
-        """O modelo mudou: projeto, árvore, resultados velhos fora, combos, título e a vista (desenhar=False: quem
-        chama desenha logo depois — a vista era desenhada 2× a cada Ctrl+Z, 18/dez)."""
+        """O modelo mudou: projeto, árvore, resultados, combos, título e vista (desenhar=False: quem chama desenha)."""
         self.proj.atualizar()
         self.arvore.carregar(self.proj.sap)
         self._arvore_resultados()
@@ -67,11 +68,7 @@ class AnaliseMixin:
         if lim != self._lim_camera:                       # modelo cresceu/mudou de extensão: reenquadra
             self._lim_camera = lim
             self._sem_camera = True
-        if desenhar:
-            self._rodada_mudou()
-            return
-        from interface.esboco.recarregar import sem_desenhar
-        with sem_desenhar(self):
+        with sem_desenhar(self) if not desenhar else _nada():
             self._rodada_mudou()
 
     def _limites(self):
@@ -172,10 +169,11 @@ class AnaliseMixin:
             else:
                 self._rodou(r, redesenhar=False)
         if boas:
-            self.cb_combo.setCurrentText(boas[0].combo)           # mostra a 1ª; as outras pela caixa de combinação
-            vista = {"flamb": "Modo de flambagem", "inel2": "Deformada"}.get(boas[0].analise, "Deformada")
-            self._rodada_mudou()
-            self.cb_vista.setCurrentText(vista)
+            with sem_desenhar(self):                              # a vista é desenhada 1× no fim (eram 3)
+                self.cb_combo.setCurrentText(boas[0].combo)       # mostra a 1ª; as outras pela caixa de combinação
+                vista = {"flamb": "Modo de flambagem", "inel2": "Deformada"}.get(boas[0].analise, "Deformada")
+                self._rodada_mudou()
+                self.cb_vista.setCurrentText(vista)
         if len(rods) > 1:
             self.log(f"{len(boas)} de {len(rods)} combinação(ões) rodada(s) — troque a combinação na barra para ver "
                      "cada resultado")
@@ -345,7 +343,8 @@ class AnaliseMixin:
                  f"{pior[1]['combo']}, {pior[1]['eq']}); {n_falha} barra(s) acima de 1,0")
         if n_falha:
             self.log("O que falha e o que fazer: botão Diagnóstico (aba 6 Resultados).")
-        self.cb_vista.setCurrentText("Razão (norma)")
+        with sem_desenhar(self):                                  # a vista é desenhada 1× (eram 2)
+            self.cb_vista.setCurrentText("Razão (norma)")
         self.desenhar()
 
     def rodada(self):
