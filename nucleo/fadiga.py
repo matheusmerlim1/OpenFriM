@@ -133,6 +133,8 @@ def verificar(proj, cfg: dict | None = None, motor: str = "interno", analise: st
         raise ValueError("; ".join(err))
     combos = list(dict.fromkeys(c for a, b, _ in blocos for c in (a, b) if c))
     por_barra: dict = {}
+    from nucleo.projeto_rodadas import rodar_faltantes
+    rodar_faltantes(proj, combos, analise, motor)   # todas de uma vez (lote/paralelo), não uma a uma
     for k, c in enumerate(combos):
         rod = proj.rodadas.get((c, analise)) or proj.rodar(c, analise, motor)
         if progresso:

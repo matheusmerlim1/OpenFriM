@@ -79,9 +79,10 @@ class EditorModelo(NosBarrasMixin, SecoesMateriaisMixin, CargasEditorMixin, Comb
             f()
         self._carregar_pendente()
 
-    def _carregar_pendente(self):
-        """Preenche a aba atual se ela ficou para depois (só com o painel na tela)."""
-        if not self._pendentes or not self.isVisible():
+    def _carregar_pendente(self, forcar: bool = False):
+        """Preenche a aba atual se ela ficou para depois (só com o painel na tela, ou forcar=True: print da janela
+        sem mostrá-la — `--print` deixava a aba Nós vazia no modelo grande, 17/dez)."""
+        if not self._pendentes or not (forcar or self.isVisible()):
             return
         f = self._pendentes.pop(self.abas.tabText(self.abas.currentIndex()), None)
         if f is not None:

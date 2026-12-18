@@ -226,17 +226,17 @@ class MouseMixin:
             return
         if self.esb.ferr_solda and ev.key() in (Qt.Key_Escape, Qt.Key_Return, Qt.Key_Enter):
             esc = ev.key() == Qt.Key_Escape or self.esb.ferr_solda == "aparar"
-            self.esb.fechar_solda() if esc else self.esb.aplicar_solda()
+            self.esb.cancelar_pm("solda") if esc else self.esb.aplicar_solda()
             return
         if (self.esb.canto_pm or self.esb.escolhendo_canto) and ev.key() in (Qt.Key_Escape, Qt.Key_Return,
                                                                                Qt.Key_Enter):
             self.esb.fechar_canto() if ev.key() == Qt.Key_Escape or not self.esb.canto_pm else self.esb.aplicar_canto()
             return
         if self.esb.chapa_pm and ev.key() in (Qt.Key_Escape, Qt.Key_Return, Qt.Key_Enter):
-            self.esb.fechar_chapa() if ev.key() == Qt.Key_Escape else self.esb.aplicar_chapa()
+            self.esb.cancelar_pm("chapa") if ev.key() == Qt.Key_Escape else self.esb.aplicar_chapa()
             return
         if self.esb.criando_plano and ev.key() in (Qt.Key_Escape, Qt.Key_Return, Qt.Key_Enter):
-            self.esb.fechar_plano_pm() if ev.key() == Qt.Key_Escape else self.esb.aplicar_plano_pm()
+            self.esb.cancelar_pm("plano") if ev.key() == Qt.Key_Escape else self.esb.aplicar_plano_pm()
             return
         dest = getattr(self, "destaque", None)
         if ev.key() == Qt.Key_Delete and not self.esb.ativo and isinstance(dest, tuple) and dest[:1] == ("plano",):
@@ -261,7 +261,7 @@ class MouseMixin:
             return
         if self.esb.membro:
             if ev.key() == Qt.Key_Escape:
-                self.esb.fechar_membro()
+                self.esb.cancelar_pm("membro")
                 return
             if ev.key() in (Qt.Key_Return, Qt.Key_Enter):
                 self.esb.aplicar_membro()

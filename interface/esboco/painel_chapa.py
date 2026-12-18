@@ -8,7 +8,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (QComboBox, QFormLayout, QGroupBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
                                QPushButton, QToolButton, QVBoxLayout, QWidget)
 
-from interface.esboco.paineis import _cabecalho, _spin
+from interface.esboco.paineis import _cabecalho, botao_recarregar, _spin
 from nucleo import areas as AR
 from nucleo import chapas as CH
 
@@ -18,6 +18,7 @@ BARRAS = "__barras__"            # item de "De": a chapa sai das barras clicadas
 class PainelChapa(QWidget):
     ok = Signal()
     cancelar = Signal()
+    recarregar = Signal()            # Recarregar (Ctrl+B): aplica sem fechar
     mudou = Signal()                 # qualquer campo: a prévia na vista acompanha
     esboco_mudou = Signal(str)       # outro esboço escolhido em "De": recarregar os contornos
 
@@ -26,6 +27,7 @@ class PainelChapa(QWidget):
         v = QVBoxLayout(self)
         v.setContentsMargins(4, 4, 4, 4)
         h, self.lb_titulo = _cabecalho("Chapa / Área", self.ok, self.cancelar)
+        self.bt_recarregar = botao_recarregar(h, self.recarregar)
         v.addLayout(h)
         self.lb_ajuda = QLabel("Contornos fechados de um esboço (ou das barras clicadas) × espessura. Clique dentro "
                                "de uma região na vista para escolher ou tirar.")

@@ -14,6 +14,11 @@ from PySide6.QtWidgets import QAbstractItemView, QComboBox, QTableView, QTableWi
 
 from interface.editor_abas.util import LIMITE_COMBOS, ComboAdiado
 
+# papéis de texto já resolvidos: ler Qt.DisplayRole custa ~8 µs no PySide6 e o ajuste de colunas chama data() ~8×
+# por célula de 1 000 linhas (40 000 chamadas na aba Nós do modelo grande: 0,37 s → 0,03 s; rodada 3 de tempo)
+PAPEIS_TEXTO = (Qt.DisplayRole, Qt.EditRole)
+_EDITAR = Qt.EditRole
+
 
 class _Modelo(QAbstractTableModel):
     def __init__(self, tabela, colunas):
@@ -38,12 +43,12 @@ class _Modelo(QAbstractTableModel):
         return f(v) if f else str(v)
 
     def data(self, ix, role=Qt.DisplayRole):
-        if role in (Qt.DisplayRole, Qt.EditRole) and ix.isValid():
+        if role in PAPEIS_TEXTO and ix.isValid():
             return self.texto(ix.row(), ix.column())
         return None
 
     def setData(self, ix, valor, role=Qt.EditRole):
-        if role != Qt.EditRole or not ix.isValid():
+        if role != _EDITAR or not ix.isValid():
             return False
         self.linhas[ix.row()][ix.column()] = str(valor)
         self.dataChanged.emit(ix, ix)

@@ -27,6 +27,11 @@ def largura(m, f: int, passo: float = 50.0) -> float:
     return float(s.get("t3", 48.3)) + (int(s.get("Tubos", 1) or 1) - 1) * passo
 
 
+def _redonda(m, f: int) -> bool:
+    """Barra de tubo/barra redonda (abraçadeira só abraça perfil redondo)."""
+    return str(m.secoes.get(m.barras[f]["secao"], {}).get("Shape", "Pipe")) in ("Pipe", "Circle")
+
+
 def _outros(m, t: dict) -> list[tuple]:
     """[(a, b, barras vivas, dona)] — tubos das outras features (dona = a feature) e soltos (dona = None)."""
     from nucleo import andaime_exc as AE
@@ -43,6 +48,7 @@ def _outros(m, t: dict) -> list[tuple]:
         except ValueError:
             continue
         for (a, b, _), fs in zip(tb, AE.barras_por_tubo(m, tb, x.get("barras", []))):
+            fs = [f for f in fs if _redonda(m, f)]          # U/cantoneira de uma Treliça: abraçadeira não (17/dez)
             if fs:
                 out.append((np.asarray(a, float), np.asarray(b, float), fs, x))
     for (a, b, _), fs in tubos_soltos(m, usadas):

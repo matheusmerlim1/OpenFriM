@@ -12,7 +12,8 @@ import numpy as np
 
 from nucleo import andaime as A
 from nucleo import andaime_formas as AV, ligar_features as LF, mao_francesa as MF
-from nucleo import trelica_geo as TG
+from nucleo import trelica_geo as TG, trelica_orientar as TO, trelica_perfis as TP
+from nucleo.trelica_s2k import ler_s2k, linhas_s2k  # noqa: F401 — reexportados (.$2k)
 
 TABELA = "OPENSEES INTERFACE - TRELICAS"
 APOIOS_BASE = {"nenhum": "Sem apoio na base", "rotula": "Rotulado (só translações)", "engaste": "Engastado"}
@@ -21,7 +22,7 @@ PADRAO = dict(tipo="linha", pontas="ambas", tubos=3, b0=600.0, h0=600.0, b1=0.0,
               p_banzo="Pipe100STD", p_montante="Pipe50STD", p_diagonal="Pipe50STD", p_planta="Pipe50STD", material="",
               nivel=2000.0, vao_c=2500.0, vao_l=1200.0, diagonais="zigue", faces="todas", base=True,
               modo_c="iguais", modo_l="iguais", vaos_c="", vaos_l="", horiz="todas", linhas_tubo=False,
-              diametro=A.TUBO_D, parede=A.TUBO_T, afastados=False, **AV.PADRAO, **MF.PADRAO)
+              diametro=A.TUBO_D, parede=A.TUBO_T, afastados=False, **AV.PADRAO, **MF.PADRAO, **TO.PADRAO, **TG.PADRAO_LINHA)
 PADRAO_ANDAIME = dict(apoio="rotula", planta="nenhum", afastados=True)   # tubos afastados + abraçadeiras (16/dez)
 NOMES = {"linha": "Treliça", "torre": "Torre", "andaime": "Andaime", "contrav": "Contraventamento", **AV.NOMES, **MF.NOMES}
 CONTINUOS = {"linha": {"banzo"}, "torre": {"banzo"}, "andaime": {"montante"}, "contrav": {"montante"}, **AV.CONTINUOS, **MF.CONTINUOS}  # demais: rótula
@@ -68,7 +69,8 @@ def segmentos(m, t: dict, editados: bool = True) -> list:
             raise ValueError(f"{'o andaime' if t['tipo'] == 'andaime' else 'a torre'} precisa de um contorno FECHADO "
                              "(ex.: retângulo) — a linha clicada não fecha")
         if t["tipo"] == "torre":
-            segs = TG.torre(cantos, t["altura"], t["painel"], t["padrao"], t["planta"], bool(t["inverter"]))
+            segs = TG.torre(cantos, t["altura"], t["painel"], t["padrao"], t["planta"], bool(t["inverter"]),
+                            **TG.opcoes(t, recuo=False))
         else:
             segs = A.da_feature(cantos, t)
     elif t["tipo"] == "contrav":
@@ -81,7 +83,7 @@ def segmentos(m, t: dict, editados: bool = True) -> list:
         segs = []
         for k in ks:
             segs += TG.trelica_linha(ls[k]["a"], ls[k]["b"], int(t["tubos"]), t["b0"], t["h0"], t["b1"], t["h1"],
-                                     t["painel"], t["padrao"], t["rot"], t.get("pontas", "ambas"))
+                                     t["painel"], t["padrao"], t["rot"], t.get("pontas", "ambas"), **TG.opcoes(t))
     if not editados:
         return segs
     fora = set(t.get("removidos", []))
@@ -103,20 +105,19 @@ def remover_barras(m, t: dict):
     for j in nos - usados:
         if j in m.juntas:
             m.restricoes.pop(j, None)
-            remover_no(m, j)
+            remover_no(m, j, solto=True)                      # sem barra, área nem link (usados): não varre
     t["barras"] = []
 
 
 def _secao(m, t: dict, papel: str, k: str) -> str:
     """Seção do tubo k: ajuste do tubo (nº de tubos juntos, Ø, parede) > tubo do andaime > perfil do papel."""
-    from nucleo.modelador import secao_para
     mat = t.get("material") or None
     aj = t.get("ajustes", {}).get(k)
     if aj:
         return A.secao_tubo(m, aj[1], aj[2], int(aj[0]), mat)
     if t["tipo"] in ("andaime", "contrav", *AV.TIPOS):
         return A.secao_tubo(m, t["diametro"], t["parede"], A.n_feixe(t, papel, k), mat)
-    return MF.secao(m, t, papel, mat) if t["tipo"] == MF.TIPO else secao_para(m, t[f"p_{papel}"], mat)
+    return MF.secao(m, t, papel, mat) if t["tipo"] == MF.TIPO else TP.secao(m, t[f"p_{papel}"], mat)
 
 
 def afastado(t: dict) -> bool:
@@ -170,6 +171,8 @@ def gerar(m, t: dict) -> list[int]:
     from nucleo.modelador import APOIOS, definir_apoio, definir_rotulas, importar_linhas
     for k in ("vaos_c", "vaos_l"):                            # lista de vãos guardada limpa: "2000;2500;3000"
         t[k] = ";".join(f"{v:g}" for v in A.lista_vaos(t.get(k, "")))
+    for p in TG.PAPEIS:                                       # perfil digitado em polegadas → nome em mm
+        t[f"p_{p}"] = TP.canonico(t.get(f"p_{p}", PADRAO[f"p_{p}"]))
     inteiros = segmentos(m, t)                                # erro antes de mexer no modelo
     from nucleo.andaime_exc import mover
     desl = deslocamentos(t, inteiros)
@@ -185,7 +188,7 @@ def gerar(m, t: dict) -> list[int]:
     for a, b, p, k in segs:
         pontas.setdefault((p, _secao(m, t, p, k)), set()).update(tuple(np.round(q)) for q in reais[k])
     remover_barras(m, t)
-    novas = []
+    novas, papel_de = [], {}
     ordem = list(TG.PAPEIS) + [p for p in A.PAPEIS + MF.PAPEIS if p not in TG.PAPEIS]
     for (papel, sec), ss in sorted(grupos.items(), key=lambda kv: (ordem.index(kv[0][0]), kv[0][1])):
         fs = importar_linhas(m, ss, sec, tol=1.0)
@@ -195,6 +198,8 @@ def gerar(m, t: dict) -> list[int]:
                 ri, rj = (tuple(np.round(m.juntas[m.barras[f][q]])) in orig for q in ("i", "j"))
                 definir_rotulas(m, f, ("M2I", "M3I") if ri else (), ("M2J", "M3J") if rj else ())
         novas += fs
+        papel_de.update(dict.fromkeys(fs, papel))
+    TO.aplicar(m, t, papel_de)                                # perfis abertos: giro, inserção, excentricidade
     if desl:                                                  # abraçadeiras entre os tubos afastados
         from nucleo import andaime_exc as AE
         reais = [(a, b, p) for a, b, p, _ in tubos(m, t)]
@@ -212,12 +217,12 @@ def gerar(m, t: dict) -> list[int]:
         if t["tipo"] in ("andaime", *AV.TIPOS) and t["apoio"] != "engaste":
             rest = (True, True, True, False, False, True)    # pé rotulado sem girar no eixo do montante: com todas
             # as abraçadeiras rotuladas, o montante interno girava solto (matriz singular, andaime 3 × 3 m, 15/dez)
-        for j, c in m.juntas.items():
-            if any(np.linalg.norm(c - p) <= 1.0 for p in pes):
-                definir_apoio(m, j, rest)
-                if t.get("t"):
-                    from nucleo.linha_tempo import apoio
-                    apoio(m, j, t["t"])
+        from nucleo.edicao.filtro_geo import nos_perto_de          # filtro largo + o teste exato de antes
+        for j in nos_perto_de(m.juntas, pes, 1.0):
+            definir_apoio(m, j, rest)
+            if t.get("t"):
+                from nucleo.linha_tempo import apoio
+                apoio(m, j, t["t"])
     t["_perdidas"] = TC.restaurar(m, guardado, AV.depois_de_gerar(m, t, guardado))   # perdidas: avisadas
     return t["barras"]
 
@@ -345,54 +350,3 @@ def incluir_tubo(m, a, b, papel: str = "diagonal", n: int = 1, D: float = A.TUBO
         t["ajustes"][k] = [int(n), float(D), float(tw)]
     gerar(m, t)
     return t["nome"]
-
-
-# ---- .$2k ----------------------------------------------------------------------------------------------------------
-_NUM = ("tubos", "b0", "h0", "b1", "h1", "painel", "rot", "altura", "nivel", "vao_c", "vao_l", "diametro", "parede") + AV.NUM + MF.NUM
-_TXT = ("pontas", "padrao", "planta", "apoio", "p_banzo", "p_montante", "p_diagonal", "p_planta", "material",
-        "diagonais", "faces", "modo_c", "modo_l", "vaos_c", "vaos_l", "horiz") + AV.TXT + MF.TXT
-_SIM = ("inverter", "rotuladas", "base", "linhas_tubo", "afastados")
-
-
-def linhas_s2k(e: dict) -> list[dict]:
-    out = []
-    for t in lista(e):
-        d = {"Nome": t["nome"], "Tipo": t["tipo"], "Linhas": ";".join(map(str, t["linhas"])) or "-",
-             "Barras": ";".join(map(str, t["barras"])) or "-",
-             "Removidos": ";".join(t.get("removidos", [])) or "-",
-             "Ajustes": ";".join(f"{k}:{n:g}:{D:g}:{tw:g}" for k, (n, D, tw) in t.get("ajustes", {}).items()) or "-",
-             "Extras": ";".join(f"{k}:{p}" for k, p in t.get("extras", [])) or "-"}
-        d.update({k.capitalize(): "Yes" if t.get(k, PADRAO[k]) else "No" for k in _SIM})
-        d.update({k.capitalize(): float(t.get(k, PADRAO[k])) for k in _NUM})
-        d.update({k.capitalize(): str(t.get(k, PADRAO[k]) or "-") for k in _TXT})
-        out.append(d)
-    return out
-
-
-def _lista(v) -> list[str]:
-    return [x for x in str(v).split(";") if x not in ("", "-")]
-
-
-def ler_s2k(linhas: list[dict] | None) -> list[dict]:
-    out = []
-    for r in linhas or []:
-        try:
-            t = dict(PADRAO, nome=str(r["Nome"]), tipo=str(r["Tipo"]),
-                     linhas=[int(float(x)) for x in _lista(r["Linhas"])],
-                     barras=[int(float(x)) for x in _lista(r["Barras"])],
-                     removidos=_lista(r.get("Removidos", "-")),
-                     ajustes={x.split(":")[0]: [int(float(x.split(":")[1])), float(x.split(":")[2]),
-                                                float(x.split(":")[3])] for x in _lista(r.get("Ajustes", "-"))},
-                     extras=[x.split(":") for x in _lista(r.get("Extras", "-"))])
-            for k in _SIM:
-                t[k] = str(r.get(k.capitalize(), "Yes" if PADRAO[k] else "No")) == "Yes"
-            for k in _NUM:
-                t[k] = float(str(r.get(k.capitalize(), PADRAO[k])).replace(",", "."))
-            t["tubos"] = int(t["tubos"])
-            for k in _TXT:
-                v = str(r.get(k.capitalize(), PADRAO[k]))
-                t[k] = "" if v == "-" else v
-        except (KeyError, ValueError, IndexError):
-            continue
-        out.append(t)
-    return out

@@ -7,7 +7,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QSizePolicy, QSpinBox,
                                QToolButton, QVBoxLayout, QWidget)
 
-from interface.esboco.paineis import _cabecalho, _spin
+from interface.esboco.paineis import _cabecalho, botao_recarregar, _spin
 from nucleo.esboco_modelo.plano_ref import NOMES_REL, RELACOES
 
 CORES = ("#4da6ff", "#ff7fbf", "#9b30ff")          # 1ª azul, 2ª rosa, 3ª roxa — as cores das referências no SW
@@ -125,6 +125,7 @@ class CampoReferencia(QGroupBox):
 class PainelPlano(QWidget):
     ok = Signal()
     cancelar = Signal()
+    recarregar = Signal()            # Recarregar (Ctrl+B): aplica sem fechar
     mudou = Signal()
     campo_ativo = Signal(int)
 
@@ -133,6 +134,7 @@ class PainelPlano(QWidget):
         v = QVBoxLayout(self)
         v.setContentsMargins(4, 4, 4, 4)
         h, self.lb_titulo = _cabecalho("Plano", self.ok, self.cancelar)
+        self.bt_recarregar = botao_recarregar(h, self.recarregar)
         v.addLayout(h)
         g = QGroupBox("Mensagem")
         gv = QVBoxLayout(g)

@@ -5,13 +5,14 @@ from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QGroupBox, QHBoxLayout, QLabel,
     QListWidget, QPushButton, QSpinBox, QToolButton, QVBoxLayout, QWidget)
 from interface.esboco.constantes import NO_MODELO
-from interface.esboco.paineis import _cabecalho, _spin
+from interface.esboco.paineis import _cabecalho, botao_recarregar, _spin
 
 
 class PainelMembro(QWidget):
     """PropertyManager do Membro estrutural: perfil + linhas do esboço."""
     ok = Signal()
     cancelar = Signal()
+    recarregar = Signal()            # Recarregar (Ctrl+B): aplica sem fechar
     perfil_mudou = Signal()          # norma / tipo / tamanho trocou: a prévia 3D acompanha
 
     def __init__(self, parent=None):
@@ -19,6 +20,7 @@ class PainelMembro(QWidget):
         v = QVBoxLayout(self)
         v.setContentsMargins(4, 4, 4, 4)
         h, self.lb_titulo = _cabecalho("Membro estrutural", self.ok, self.cancelar)
+        self.bt_recarregar = botao_recarregar(h, self.recarregar)
         v.addLayout(h)
         lb = QLabel("Escolha o perfil e clique nas linhas do esboço na vista (clique de novo tira). Linha que já é "
                     "membro troca de perfil. ✓ cria as barras ligadas nas pontas e nos cruzamentos.")

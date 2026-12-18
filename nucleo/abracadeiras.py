@@ -285,6 +285,8 @@ def verificar(proj, combos: list[str] | None = None, classe: str = "B", gama_f: 
         raise ValueError("defina ao menos uma combinação (cargas características)")
     pior, pior_t, pior_pa, btub = {}, {}, {}, (TE.barras_tubo(m) if tubos else {})
     eix = Eixos(m)                              # eixos de cada barra uma vez só (não por combinação)
+    from nucleo.projeto_rodadas import rodar_faltantes
+    rodar_faltantes(proj, combos, analise, motor)   # todas de uma vez (lote/paralelo), não uma a uma
     for k, c in enumerate(combos):
         rod = proj.rodadas.get((c, analise)) or proj.rodar(c, analise, motor)
         if progresso:

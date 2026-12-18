@@ -153,7 +153,9 @@ class AcoesMembroMixin:
                 lst.addItem(f"{ref}  arco (vira barras retas de até 10°)")
         self.j.desenhar()
 
-    def aplicar_membro(self):
+    def aplicar_membro(self, fechar: bool = True):
+        """✓ (fechar=True) ou Recarregar (fechar=False: o painel fica aberto com as mesmas linhas — aplicar de novo
+        troca o perfil delas, não duplica)."""
         esb = S.esboco_do_modelo(self.m)
         arcos = [k for k, o in enumerate(esb["arcos"]) if f"A{o['id']}" in self.sel_ext]
         if not self.sel and not arcos:
@@ -180,10 +182,12 @@ class AcoesMembroMixin:
         atualizar_e_resolver(self.m)                    # arestas usadas como referência seguem o perfil novo
         self.j.log(f"Membro estrutural {r.get('secao', perfil)} ({self.pmb.material()}): {len(self.sel)} linha(s) → {len(r['novas'])} barra(s) nova(s), "
                    f"{len(r['trocadas'])} trocada(s) de perfil.")
-        self.fechar_membro(redesenhar=False)
+        if fechar:
+            self.fechar_membro(redesenhar=False)
         self.j.editor.recarregar()
         self.j._modelo_mudou()
-        self.j.desenhar()
+        if fechar:
+            self.j.desenhar()
         return r
 
     def fechar_membro(self, redesenhar: bool = True):

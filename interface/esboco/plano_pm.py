@@ -108,8 +108,16 @@ class PlanoPMMixin:
         return ref
 
     def atualizar_plano_pm(self, desenhar: bool = True):
+        """Prévia do plano com as referências do painel. Os planos já criados pelo Recarregar deste painel saem do
+        modelo enquanto resolve: a prévia fica com o mesmo nome (é o mesmo plano, refeito)."""
         nome = self.pmp.e_nome.text().strip() or None
-        self.previa_planos, msg = PR.resolver(self.m, self.pmp.itens(), self.pmp.ck_normal.isChecked(), nome)
+        ps = S.esboco_do_modelo(self.m)["planos"]
+        feitos, todos = set(self.planos_recarregados()), list(ps)
+        ps[:] = [p for p in todos if p.nome not in feitos]
+        try:
+            self.previa_planos, msg = PR.resolver(self.m, self.pmp.itens(), self.pmp.ck_normal.isChecked(), nome)
+        finally:
+            ps[:] = todos
         self.pmp.mensagem(msg, bool(self.previa_planos))
         if desenhar:
             self.j.desenhar()
@@ -119,7 +127,10 @@ class PlanoPMMixin:
         translúcido com contorno azul, 8 alças e a seta da normal."""
         cores = CORES
         fs = max(8, self.j._fonte() - 3)
+        feitos = set(self.planos_recarregados())                 # refeitos pelo Recarregar: a prévia mostra
         for p in self._planos():
+            if p.nome in feitos:
+                continue
             C4 = A.retangulo_plano(self.m, p)
             k = next((i for i, x in enumerate(self.pmp.refs) if x.ref and x.ref.get("nome") == p.nome), None)
             sob = p.nome == self.plano_sob

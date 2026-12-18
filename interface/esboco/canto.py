@@ -10,6 +10,9 @@ if TYPE_CHECKING:
     from interface.esboco.controle import ControleEsboco
 
 
+MODO_PAINEL = {"esboco": "esboco", "membro": "membro", "plano_pm": "plano", "chapa": "chapa", "soldagem": "solda"}
+
+
 class CantoConfirmacao(QObject):
     """Canto de confirmação do SOLIDWORKS: ✓ e ✗ grandes e esmaecidos desenhados na própria vista (sem caixa nem
     fundo), no canto superior direito; ficam fortes com o mouse em cima. Atores 2D do VTK ancorados no canto, então
@@ -18,6 +21,7 @@ class CantoConfirmacao(QObject):
     MARGEM = 18       # px da borda
     ESPACO = 14       # px entre os ícones
     OPACO = 0.45      # esmaecido (sem o mouse)
+    APAGADO = 0.15    # Recarregar sem alteração para aplicar
 
     def __init__(self, pai, esb: ControleEsboco):
         super().__init__(pai)
@@ -25,6 +29,7 @@ class CantoConfirmacao(QObject):
         self.modo = None
         self.sob = None                # "ok" | "x" | None — ícone sob o mouse
         self._atores = {}
+        self._rb_visto = None          # (mostra, aceso) do Recarregar da última pintura
 
     # geometria (pixels, origem no canto superior direito da vista; y para cima como no VTK)
     def _centros(self) -> dict:
@@ -33,7 +38,25 @@ class CantoConfirmacao(QObject):
         c = {"x": (cx_x, -mg - t / 2)}
         if self.modo in ("esboco", "membro", "plano_pm", "chapa", "canto_perfil", "soldagem"):
             c["ok"] = (cx_x - t - es, -mg - t / 2)
+        if self._com_recarregar():
+            c["rb"] = (cx_x - 2 * (t + es), -mg - t / 2)
         return c
+
+    def _com_recarregar(self) -> bool:
+        p = MODO_PAINEL.get(self.modo)
+        return p is not None and self.esb.pode_recarregar(p)
+
+    def _aceso(self) -> bool:
+        return self._com_recarregar() and self.esb._rb_est(MODO_PAINEL[self.modo])["sujo"]
+
+    def atualizar_recarregar(self):
+        """O painel mudou (ou recarregou): o ícone Recarregar acende/apaga — repinta só se mudou."""
+        v = getattr(self.esb.j, "vista", None)
+        estado = (self._com_recarregar(), self._aceso())
+        if v is None or estado == self._rb_visto:
+            return
+        self.desenhar(v)
+        v.render()
 
     def _tracos(self, nome) -> list:
         t = self.TAM / 2
@@ -41,10 +64,23 @@ class CantoConfirmacao(QObject):
         if nome == "ok":
             P = [(-0.8, 0.05), (-0.3, -0.5), (0.85, 0.7)]
             return [[(cx + a * t, cy + b * t) for a, b in P]]
+        if nome == "rb":                                   # duas setas em círculo (Recarregar)
+            out = []
+            for a0 in (30.0, 210.0):
+                ang = np.radians(np.linspace(a0, a0 + 120.0, 10))
+                arco = [(cx + 0.7 * t * np.cos(a), cy + 0.7 * t * np.sin(a)) for a in ang]
+                fim, d = np.array(arco[-1]), np.array([-np.sin(ang[-1]), np.cos(ang[-1])])
+                n = np.array([np.cos(ang[-1]), np.sin(ang[-1])])
+                out += [arco, [tuple(fim + 0.35 * t * (n - d)), tuple(fim), tuple(fim + 0.35 * t * (-n - d))]]
+            return out
         return [[(cx - 0.7 * t, cy + 0.7 * t), (cx + 0.7 * t, cy - 0.7 * t)],
                 [(cx - 0.7 * t, cy - 0.7 * t), (cx + 0.7 * t, cy + 0.7 * t)]]
 
     def dicas(self) -> dict:
+        rb = {"rb": "Recarregar (Ctrl+B) — aplica sem fechar" if self._aceso() else "Recarregar — nada mudou ainda"}
+        return {**self._dicas(), **rb}
+
+    def _dicas(self) -> dict:
         if self.modo == "esboco":
             return {"ok": "Sair do esboço (manter)", "x": "Descartar as alterações do esboço"}
         if self.modo == "membro":
@@ -64,7 +100,7 @@ class CantoConfirmacao(QObject):
         v = getattr(self.esb.j, "vista", None)
         if v is not None:
             if modo is None:
-                for n in ("canto_ok", "canto_x", "canto_dica"):
+                for n in ("canto_ok", "canto_x", "canto_rb", "canto_dica"):
                     v.remove_actor(n)
             else:
                 self.desenhar(v)
@@ -78,7 +114,10 @@ class CantoConfirmacao(QObject):
         from vtkmodules.vtkRenderingCore import vtkActor2D, vtkCoordinate, vtkPolyDataMapper2D, vtkTextActor
         if self.modo is None:
             return
-        cores = {"ok": (0.26, 0.63, 0.28), "x": (0.90, 0.30, 0.30)}
+        cores = {"ok": (0.26, 0.63, 0.28), "x": (0.90, 0.30, 0.30), "rb": (0.12, 0.53, 0.90)}
+        self._rb_visto = (self._com_recarregar(), self._aceso())
+        if not self._rb_visto[0]:
+            pl.remove_actor("canto_rb")
         for nome in self._centros():
             pts, linhas = [], []
             for tr in self._tracos(nome):
@@ -93,8 +132,9 @@ class CantoConfirmacao(QObject):
             at.GetPositionCoordinate().SetValue(1.0, 1.0)              # ancorado no canto superior direito
             pr = at.GetProperty()
             pr.SetColor(*cores[nome])
-            pr.SetLineWidth(6 if nome == "ok" else 5)
-            pr.SetOpacity(1.0 if self.sob == nome else self.OPACO)
+            pr.SetLineWidth(6 if nome == "ok" else 5 if nome == "x" else 4)
+            apagado = nome == "rb" and not self._rb_visto[1]
+            pr.SetOpacity(self.APAGADO if apagado else 1.0 if self.sob == nome else self.OPACO)
             pl.add_actor(at, name=f"canto_{nome}", reset_camera=False, pickable=False)
             self._atores[nome] = at
         if self.sob is not None:
@@ -146,6 +186,8 @@ class CantoConfirmacao(QObject):
             self._ok()
         elif nome == "x":
             self._x()
+        elif nome == "rb" and self._aceso():
+            self.esb.recarregar()
         return nome is not None
 
     def _ok(self):
@@ -163,17 +205,9 @@ class CantoConfirmacao(QObject):
             self.esb.aplicar_solda() if self.esb.ferr_solda != "aparar" else self.esb.fechar_solda()
 
     def _x(self):
-        if self.modo == "esboco":
-            self.esb.sair(False)
-        elif self.modo == "membro":
-            self.esb.fechar_membro()
-        elif self.modo == "plano_pm":
-            self.esb.fechar_plano_pm()
-        elif self.modo == "chapa":
-            self.esb.fechar_chapa()
+        if self.modo in MODO_PAINEL:                     # ✗ desfaz também o que o Recarregar aplicou
+            self.esb.cancelar_pm(MODO_PAINEL[self.modo])
         elif self.modo == "canto_perfil":
             self.esb.sair_canto()
-        elif self.modo == "soldagem":
-            self.esb.fechar_solda()
         elif self.modo == "plano":
             self.esb.cancelar_escolha()
