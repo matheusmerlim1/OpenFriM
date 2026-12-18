@@ -139,11 +139,12 @@ class SeletorInsercao(QWidget):
         self.mudou.emit(self.cardinal)
 
 
-def malha_perfis(itens) -> pv.PolyData | None:
-    """itens = [(anéis 3D na ponta i, vetor do eixo)] → superfície dos perfis (paredes laterais + tampas)."""
-    pts, faces = [], []
+def malha_perfis(itens, ids=None) -> pv.PolyData | None:
+    """itens = [(anéis 3D na ponta i, vetor do eixo)] → superfície dos perfis (paredes laterais + tampas). ids (um por
+    item, ex. o nº da barra): vão para cell_data["barra"] — clicar no sólido seleciona a barra (18/dez)."""
+    pts, faces, por_face = [], [], []
     n0 = 0
-    for item in itens:                                               # (anéis i, eixo) ou (anéis i, eixo, anéis j)
+    for q, item in enumerate(itens):                                               # (anéis i, eixo) ou (anéis i, eixo, anéis j)
         aneis3d, vet = item[0], np.asarray(item[1], float)
         fim = item[2] if len(item) > 2 else [np.asarray(r, float) + vet for r in aneis3d]
         for k, r in enumerate(aneis3d):
@@ -153,17 +154,24 @@ def malha_perfis(itens) -> pv.PolyData | None:
             for i in range(n):                                       # paredes
                 a, b = n0 + i, n0 + (i + 1) % n
                 faces += [4, a, b, b + n, a + n]
+            nf = n
             if k == 0 and len(aneis3d) == 1:                         # tampas (seção cheia)
                 faces += [n] + list(range(n0, n0 + n)) + [n] + list(range(n0 + n, n0 + 2 * n))
+                nf += 2
+            if ids is not None:
+                por_face += [ids[q]] * nf
             n0 += 2 * n
     if not pts:
         return None
-    return pv.PolyData(np.vstack(pts), faces=np.array(faces)).triangulate()
+    malha = pv.PolyData(np.vstack(pts), faces=np.array(faces))
+    if ids is not None:
+        malha.cell_data["barra"] = np.array(por_face, dtype=np.int64)
+    return malha.triangulate()
 
 
 def malha_modelo(m, barras=None) -> pv.PolyData | None:
     barras = list(m.barras) if barras is None else barras
-    itens = []
+    itens, ids = [], []
     e = getattr(m, "esboco", None) or {}
     from nucleo import cantos as K
     cortes = K.planos_de_corte(m, e) if e.get("cantos") else {}      # tratamento de canto (meia-esquadria, topo)
@@ -178,7 +186,8 @@ def malha_modelo(m, barras=None) -> pv.PolyData | None:
         else:
             ai, aj = K.cortar(rs, vet, ci, cj)
             itens.append((ai, vet, aj))
-    return malha_perfis(itens)
+        ids.append(f)
+    return malha_perfis(itens, ids)
 
 
 COR_SEL_SOLIDO = "#64b5f6"        # perfil selecionado: azul claro (contrasta com o laranja/cores das seções)
@@ -194,7 +203,7 @@ def desenhar_solido(pl, malha, cor, arestas=COR_ARESTA, opacidade=1.0, largura=1
     sol = malha.compute_normals(split_vertices=True, feature_angle=30.0, auto_orient_normals=False,
                                 consistent_normals=False)
     a = pl.add_mesh(sol, color=cor, opacity=opacidade, smooth_shading=True, ambient=0.28, diffuse=0.72,
-                    specular=0.12, pickable=False, name=nome)
+                    specular=0.12, pickable="barra" in malha.cell_data, name=nome)   # sólido do modelo: clicável
     ed = malha.extract_feature_edges(feature_angle=30.0, boundary_edges=True, non_manifold_edges=False,
                                      manifold_edges=False)
     if ed.n_points:

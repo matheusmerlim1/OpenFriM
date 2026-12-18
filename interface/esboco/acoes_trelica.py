@@ -16,7 +16,6 @@ from nucleo import ligar_features as LF
 from nucleo import trelica3d as T3
 from nucleo import trelica_geo as TG
 from nucleo import trelica_orientar as TO
-from nucleo import trelica_perfis as TP
 
 _MM = (10.0, 1e6, " mm", 0)
 _SIM_NAO = {True: "Diagonais e montantes rotulados nas pontas", False: "Tudo soldado (ligações rígidas)"}
@@ -33,7 +32,7 @@ def _perfis(papeis) -> list[tuple]:
     (nucleo/trelica_orientar.py) — orientação e ponto só valem para perfil aberto (campos_trelica habilita)."""
     out = []
     for p, r in papeis:
-        out += [(f"p_{p}", f"{r} — perfil", "perfil", T3.PADRAO[f"p_{p}"], None),
+        out += [(f"p_{p}", f"{r} — perfil", "secao", T3.PADRAO[f"p_{p}"], None),
                 (f"g_{p}", f"{r} — orientação", "opcao", 0.0, TO.GIROS),
                 (f"i_{p}", f"{r} — ponto no nó", "opcao", "eixo", TO.INSERCAO),
                 (f"e_{p}", f"{r} — excentricidade (+ para fora da face)", "num", 0.0, _EXC)]
@@ -134,11 +133,14 @@ class AcoesTrelicaMixin:
     def _carregar_trelica(self, modo: str):
         """Campos do PropertyManager com a lista de tubos (perfil: lista editável)."""
         titulo, ajuda, campos = {**CONF_TRELICA, **CONF_TUBOS}[modo]
-        lista = TP.sugestoes() if any(c[2] == "perfil" for c in campos) else []
-        self.pfs.carregar(titulo, ajuda, [(c[0], c[1], c[2], c[3], lista if c[2] == "perfil" else c[4])
+        grupos = None
+        if any(c[2] == "secao" for c in campos):               # Tipo › Norma › tamanho (interface/seletor_perfil)
+            from interface.seletor_grupos import grupos_por_tipo
+            grupos = grupos_por_tipo(self.m)
+        self.pfs.carregar(titulo, ajuda, [(c[0], c[1], c[2], c[3], grupos if c[2] == "secao" else c[4])
                                           for c in campos])
         for c in campos:
-            if c[2] == "perfil":
+            if c[2] == "secao":
                 self.pfs.campos[c[0]].setToolTip(_DICA_PERFIL)
         self.campos_trelica()
 

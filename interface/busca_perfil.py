@@ -26,8 +26,8 @@ def procurar(grupos: dict, texto: str, limite: int = MAX_ITENS) -> list[tuple[st
     for norma, tipos in grupos.items():
         for tipo, nomes in tipos.items():
             for n in nomes:
-                if q in normalizar(n) and (n not in vistos or vistos[n][1] != norma and norma != "No modelo"
-                                           and vistos[n][1] == "No modelo"):
+                modelo = "No modelo" in (norma, tipo)
+                if q in normalizar(n) and (n not in vistos or not modelo and "No modelo" in vistos[n][1:]):
                     vistos[n] = (n, norma, tipo)
     achados = sorted(vistos.values(), key=lambda t: (not normalizar(t[0]).startswith(q), len(t[0]), t[0]))
     return achados[:limite]

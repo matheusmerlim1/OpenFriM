@@ -6,6 +6,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QComboBox, QCompleter, QFormLayout, QGroupBox, QLabel, QLineEdit, QVBoxLayout, QWidget
 
 from interface.esboco.paineis import _cabecalho, botao_recarregar, _spin, estreitar
+from interface.seletor_perfil import SeletorPerfil
 
 
 class _Rotulo(QLabel):
@@ -56,6 +57,7 @@ class PainelFerramenta(QWidget):
     def carregar(self, titulo: str, ajuda: str, campos: list[tuple], sel: str = "—"):
         """campos = [(chave, rótulo, "num", valor, (mín, máx, sufixo, casas)) | (chave, rótulo, "opcao", valor,
         {dado: texto}) | (chave, rótulo, "perfil", nome, [nomes sugeridos]) — perfil: lista editável (digita o nome)
+        | (chave, rótulo, "secao", nome, {tipo: {norma: [nomes]}}) — seção: Tipo › Norma › tamanho (SeletorPerfil)
         | (chave, rótulo, "texto", valor, dica)]."""
         self.lb_titulo.setText(titulo)
         self.lb_ajuda.setText(ajuda)
@@ -72,6 +74,11 @@ class PainelFerramenta(QWidget):
                 w = QLineEdit(str(valor))
                 w.setPlaceholderText(str(extra or ""))
                 w.setToolTip(str(extra or ""))
+                w.textChanged.connect(lambda _: self.mudou.emit())
+            elif tipo == "secao":                               # Tipo › Norma/família › tamanho (18/dez)
+                w = SeletorPerfil(extra, str(valor))
+                for cb in (w.cb_grupo, w.cb_sub, w.cb_perfil):
+                    estreitar(cb)
                 w.textChanged.connect(lambda _: self.mudou.emit())
             elif tipo == "perfil":
                 w = QComboBox()
@@ -101,12 +108,12 @@ class PainelFerramenta(QWidget):
         self.lb_sel.setText(txt)
 
     def valores(self) -> dict:
-        return {k: (w.text().strip() if isinstance(w, QLineEdit) else w.value() if hasattr(w, "value") else
+        return {k: (w.text().strip() if isinstance(w, (QLineEdit, SeletorPerfil)) else w.value() if hasattr(w, "value") else
                     w.currentText().strip() if w.isEditable() else w.currentData()) for k, w in self.campos.items()}
 
     def definir(self, chave: str, valor):
         w = self.campos[chave]
-        if isinstance(w, QLineEdit):
+        if isinstance(w, (QLineEdit, SeletorPerfil)):
             w.setText(str(valor))
         elif hasattr(w, "setValue"):
             w.setValue(float(valor))

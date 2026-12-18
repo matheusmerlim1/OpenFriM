@@ -2,7 +2,7 @@
 from __future__ import annotations
 import numpy as np
 from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QGroupBox, QHBoxLayout, QLabel,
+from PySide6.QtWidgets import (QCheckBox, QDoubleSpinBox, QFormLayout, QGroupBox, QHBoxLayout, QLabel,
     QListWidget, QPushButton, QSpinBox, QToolButton, QVBoxLayout, QWidget)
 from interface.esboco.constantes import NO_MODELO
 from interface.esboco.paineis import _cabecalho, botao_recarregar, _spin
@@ -42,26 +42,18 @@ class PainelMembro(QWidget):
         v.addWidget(self.g_atual)
         g = QGroupBox("Seleção (como no SOLIDWORKS: norma › tipo › tamanho)")
         f = QFormLayout(g)
-        self.cb_norma, self.cb_tipo, self.cb_perfil = QComboBox(), QComboBox(), QComboBox()
-        for cb in (self.cb_norma, self.cb_tipo, self.cb_perfil):
-            cb.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
-            cb.setMinimumContentsLength(8)
-            cb.setMaxVisibleItems(25)
-        self.cb_perfil.setEditable(True)                       # dá para digitar o nome direto (ex. W250X32.7)
-        from interface.busca_perfil import BuscaPerfil
-        self.busca = BuscaPerfil(self)   # todas as normas
-        f.addRow("Buscar", self.busca)
-        f.addRow("Norma", self.cb_norma)
-        f.addRow("Tipo", self.cb_tipo)
-        ht = QHBoxLayout()
-        ht.addWidget(self.cb_perfil, 1)
         self.bt_editar = QPushButton("Editar…")
         self.bt_editar.setToolTip("Editar o perfil: forma, dimensões e raio de concordância — as propriedades (área, "
                                   "inércias, módulos, J, Cw) são recalculadas e o perfil vira uma seção nova do "
                                   "modelo")
         self.bt_editar.clicked.connect(lambda: self.editar_perfil())
-        ht.addWidget(self.bt_editar)
-        f.addRow("Tamanho", ht)
+        from interface.seletor_perfil import SeletorPerfil           # norma › tipo › tamanho + Buscar (18/dez)
+        self.sel = SeletorPerfil(rotulos=("Norma", "Tipo"), busca=True, forma="form", extra=self.bt_editar)
+        self.cb_norma, self.cb_tipo, self.cb_perfil = self.sel.cb_grupo, self.sel.cb_sub, self.sel.cb_perfil
+        for cb in (self.cb_norma, self.cb_tipo, self.cb_perfil):
+            cb.setMinimumContentsLength(8)
+        self.busca = self.sel.busca                            # todas as normas
+        f.addRow(self.sel)
         hm = QHBoxLayout()                                     # material: como no SW, abre o diálogo Material
         self.lb_material = QLabel("A36")
         self.lb_material.setWordWrap(True)
@@ -80,10 +72,7 @@ class PainelMembro(QWidget):
         f.addRow(self.lb_perfil)
         v.addWidget(g)
         self._criar_andaime(v)
-        self.grupos: dict = {}
-        self.cb_norma.currentTextChanged.connect(self._norma_mudou)
-        self.cb_tipo.currentTextChanged.connect(self._tipo_mudou)
-        self.cb_perfil.currentTextChanged.connect(self._perfil_mudou)
+        self.sel.textChanged.connect(self._perfil_mudou)
         # Localizar perfil (SOLIDWORKS): ponto da seção por onde passa a linha + ângulo de rotação
         from interface.perfil_ui import SeletorInsercao
         g = QGroupBox("Alinhamento do perfil")
@@ -297,49 +286,23 @@ class PainelMembro(QWidget):
         self.carregar_perfis(m, novo)
         return novo
 
+    @property
+    def grupos(self) -> dict:
+        """{norma: {tipo: [perfis]}} do seletor."""
+        return self.sel.grupos
+
     def carregar_perfis(self, m, atual: str = ""):
-        self.grupos = grupos_perfis(m)
         self._sec_modelo = dict(m.secoes)
         self.carregar_materiais(m, (m.secoes.get(atual) or {}).get("Material"))
-        self.cb_norma.blockSignals(True)
-        self.cb_norma.clear()
-        self.cb_norma.addItems(list(self.grupos))
-        self.cb_norma.blockSignals(False)
+        self.sel.carregar(grupos_perfis(m), "")
         self.definir_perfil(atual or next(iter(m.secoes), ""))
 
     def definir_perfil(self, nome: str):
         """Posiciona norma/tipo/tamanho no perfil dado (prefere o grupo do catálogo ao "No modelo")."""
-        alvo = None
-        for norma, tipos in self.grupos.items():
-            for tipo, nomes in tipos.items():
-                if nome in nomes and (alvo is None or alvo[0] == NO_MODELO):
-                    alvo = (norma, tipo)
-        if alvo is None:
-            alvo = (self.cb_norma.itemText(0), None)
-        self.cb_norma.setCurrentText(alvo[0])
-        self._norma_mudou(alvo[0])
-        if alvo[1]:
-            self.cb_tipo.setCurrentText(alvo[1])
-            self._tipo_mudou(alvo[1])
-        self.cb_perfil.setCurrentText(nome)
-
-    def _norma_mudou(self, norma):
-        self.cb_tipo.blockSignals(True)
-        self.cb_tipo.clear()
-        self.cb_tipo.addItems(list(self.grupos.get(norma, {})))
-        self.cb_tipo.blockSignals(False)
-        self._tipo_mudou(self.cb_tipo.currentText())
-
-    def _tipo_mudou(self, tipo):
-        nomes = self.grupos.get(self.cb_norma.currentText(), {}).get(tipo, [])
-        atual = self.cb_perfil.currentText()
-        self.cb_perfil.blockSignals(True)
-        self.cb_perfil.clear()
-        self.cb_perfil.addItems(nomes)
-        if atual in nomes:
-            self.cb_perfil.setCurrentText(atual)
-        self.cb_perfil.blockSignals(False)
-        self._perfil_mudou(self.cb_perfil.currentText())
+        antes = self.sel.text()
+        self.sel.setText(nome)
+        if self.sel.text() == antes:                           # mesmo nome: o seletor não avisa — atualiza aqui
+            self._perfil_mudou(antes)
 
     def _perfil_mudou(self, nome):
         from nucleo.modelador import catalogo

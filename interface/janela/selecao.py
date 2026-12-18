@@ -40,6 +40,10 @@ class SelecaoMixin:
     def entidade_na_tela(self, x, y, alvo: str, tol_px: float = 12.0):
         """Nó (alvo "nos") ou barra (alvo "barras") mais perto do clique, em pixels da vista; None se longe."""
         m, ren = self.proj.sap, self.vista.renderer
+        if alvo == "barras" and hasattr(self, "barra_na_tela"):
+            f = self.barra_na_tela(x, y)                     # o perfil 3D (sólido) ou a linha sob o cursor (18/dez:
+            if f is not None:                                # com inserção no vértice/excentricidade o sólido fica
+                return f                                     # longe do eixo e o clique nele não pegava a barra)
         tela = {}
         for j, p in m.juntas.items():
             ren.SetWorldPoint(*p, 1.0)
