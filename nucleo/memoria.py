@@ -21,14 +21,8 @@ def _tabela(d, cab, linhas, larg=None):
     t = d.add_table(rows=1 + len(linhas), cols=len(cab))
     t.style = "Table Grid"
     t.alignment = WD_TABLE_ALIGNMENT.CENTER
-    for i, lin in enumerate([cab] + linhas):
-        for j, v in enumerate(lin):
-            c = t.cell(i, j)
-            if larg:
-                c.width = Cm(larg[j])
-            r = c.paragraphs[0].add_run(str(v))
-            r.font.size = Pt(8.5)
-            r.bold = i == 0
+    from nucleo.docx_tabela import preencher       # mesmo XML, sem o O(n²) de t.cell (18/dez)
+    preencher(t, [cab] + linhas, 8.5, larg)
     d.add_paragraph()
     return t
 

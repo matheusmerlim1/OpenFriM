@@ -138,39 +138,67 @@ TENSOES = {"normal": "Tensão normal máx. (S11 = P/A + M3/S33 + M2/S22)", "axia
            "flexao": "Tensão de flexão (M3/S33 + M2/S22)", "von_mises": "Tensão de von Mises (estimada)"}
 
 
+def barras_dos_elementos(proj, combo: str) -> np.ndarray:
+    """Barra SAP de cada elemento da malha (0 = trecho rígido/link) — o geometria()["barra"], sem montar os pontos."""
+    mod, mapa = proj.malha_geo(combo), proj.mapa(combo)
+    barra_de = np.zeros(len(mod.barras), int)
+    for f, info in mapa["barras"].items():
+        for e in info["elementos"]:
+            barra_de[e - 1] = f
+    return barra_de
+
+
+def _div(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """a/b onde b ≠ 0, senão 0 (o `a / b if b else 0.0` de antes, elemento a elemento)."""
+    return np.divide(a, b, out=np.zeros_like(a), where=b != 0)
+
+
+def _quadrado(a: np.ndarray) -> np.ndarray:
+    """a² como o `x ** 2` de um número numpy (pow da biblioteca C): `array ** 2` usa a multiplicação x·x e pode
+    diferir no último bit — expoente em array evita esse atalho e dá os mesmos números de antes."""
+    return np.power(a, np.full_like(a, 2.0))
+
+
 def tensao_elementos(proj, rod, tipo: str = "normal", passo: int = -1) -> np.ndarray:
     """Tensão (MPa) em cada elemento da malha, a maior das duas pontas, pelas propriedades da seção da barra
     (como o "Frame stresses" do SAP2000): normal = |P|/A + |M3|/S33 + |M2|/S22 (S = menor módulo elástico da
     seção: fibra mais solicitada); von Mises = √(σ² + 3τ²) com τ = maior corte (V/Av) + torção (T·t/J; tubo:
-    T·r/J). Trechos rígidos e links (sem barra) = 0."""
+    T·r/J). Trechos rígidos e links (sem barra) = 0. Em lote (numpy), com as mesmas operações, na mesma ordem, do
+    laço por elemento de antes: os mesmos números (18/dez: 7 s → ~0,3 s no modelo de 17 mil barras)."""
     if tipo not in TENSOES:
         raise ValueError(f"tensão '{tipo}' desconhecida")
-    F = rod.passos[passo].esforcos
-    g = proj.geometria(rod.combo)
+    F = np.asarray(rod.passos[passo].esforcos, float)
+    barra = barras_dos_elementos(proj, rod.combo)
     out = np.zeros(len(F))
-    props = {}
-    for e, f in enumerate(g["barra"]):
+    props, idx, linhas = {}, [], []
+    for e, f in enumerate(barra[:len(F)]):
         b = proj.sap.barras.get(int(f))
-        if b is None or e >= len(F):
+        if b is None:
             continue
         nm = b["secao"]
         if nm not in props:
             props[nm] = _props_tensao(proj.sap.secoes[nm])
-        A, S33, S22, Av2, Av3, J, t = props[nm]
-        val = 0.0
-        for o in (0, 6):
-            P, V2, V3, T, M2, M3 = np.abs(F[e, o:o + 6])
-            ax = P / A if A else 0.0
-            fl = (M3 / S33 if S33 else 0.0) + (M2 / S22 if S22 else 0.0)
-            if tipo == "axial":
-                v = ax
-            elif tipo == "flexao":
-                v = fl
-            elif tipo == "normal":
-                v = ax + fl
-            else:
-                tau = max(V2 / Av2 if Av2 else 0.0, V3 / Av3 if Av3 else 0.0) + (T * t / J if J else 0.0)
-                v = float(np.sqrt((ax + fl) ** 2 + 3 * tau ** 2))
-            val = max(val, v)
-        out[e] = val
+        idx.append(e)
+        linhas.append(props[nm])
+    if not idx:
+        return out
+    idx = np.asarray(idx)
+    A, S33, S22, Av2, Av3, J, t = (np.asarray(c, float) for c in zip(*linhas))
+    val = np.zeros(len(idx))
+    for o in (0, 6):
+        P, V2, V3, T, M2, M3 = np.abs(F[idx, o:o + 6]).T
+        ax = _div(P, A)
+        fl = _div(M3, S33) + _div(M2, S22)
+        if tipo == "axial":
+            v = ax
+        elif tipo == "flexao":
+            v = fl
+        elif tipo == "normal":
+            v = ax + fl
+        else:
+            c2, c3 = _div(V2, Av2), _div(V3, Av3)
+            tau = np.where(c3 > c2, c3, c2) + _div(T * t, J)          # max(a, b) do Python: a, salvo b > a
+            v = np.sqrt(_quadrado(ax + fl) + 3 * _quadrado(tau))
+        val = np.where(v > val, v, val)
+    out[idx] = val
     return out

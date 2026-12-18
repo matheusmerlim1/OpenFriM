@@ -44,6 +44,7 @@ class _Abrir:
 def rede(tmp_path, monkeypatch):
     monkeypatch.delenv(C.ORIGEM, raising=False)
     monkeypatch.setenv(C.VARIAVEL, "1")                  # pasta temporária "é" a rede
+    monkeypatch.setenv("OPENFRIM_AVISO_COPIA", "0")      # sem a janela de aviso na tela durante a suíte
     return _programa(tmp_path / "rede"), tmp_path / "local"
 
 

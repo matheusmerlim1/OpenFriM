@@ -133,8 +133,9 @@ class Projeto:
         return combos_analisaveis(self.sap) or list(self.sap.padroes)
 
     def combos_aco(self) -> list[str]:
-        c = [k for k, d in self.sap.combos.items() if d.get("aco") == "Strength" and k in self.combos]
-        return c or self.combos
+        todas = self.combos                    # uma vez (antes: refeita para cada combinação — 18/dez)
+        c = [k for k, d in self.sap.combos.items() if d.get("aco") == "Strength" and k in todas]
+        return c or todas
 
     def _entrada(self, combo: str) -> tuple:
         """(Modelo ou MalhaLeve, mapa) guardado da combinação. Combinações com os mesmos pontos de carga usam a malha

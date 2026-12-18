@@ -229,16 +229,17 @@ def diagnosticar(proj, aisc: dict | None = None, abrac_res: dict | None = None, 
     falhas, atencao = [], []
     ordem = sorted(aisc.items(), key=lambda kv: -kv[1]["razao"])
     cache_pts: dict = {}
+    aco = proj.combos_aco()                  # uma vez: ~5 ms cada, × 11 mil barras no modelo grande (18/dez)
     for k, (f, r) in enumerate(ordem):
         if r["razao"] > 1.0:
-            pts = cache_pts.setdefault(f, SG.estacoes_todas(proj, f, analise))
+            pts = cache_pts.setdefault(f, SG.estacoes_todas(proj, f, analise, aco))
             falhas.append(_falha_barra(proj, f, r, pts, sugerir and k < MAX_SUGESTOES))
         elif r["razao"] >= LIMITE_ATENCAO:
             atencao.append({"barra": f, "nome": _nome_barra(m, f), "secao": r["secao"], "razao": r["razao"],
                             "combo": r["combo"]})
     if cortante and aisc:
         for f, r in ordem:
-            pts = cache_pts.get(f) or SG.estacoes_todas(proj, f, analise)
+            pts = cache_pts.get(f) or SG.estacoes_todas(proj, f, analise, aco)
             v = SG.cortante(proj, f, pts, norma, metodo)
             if v and v["razao"] > 1.0:
                 falhas.append({"tipo": "cortante", "barra": f, "nome": _nome_barra(m, f), "secao": r["secao"],

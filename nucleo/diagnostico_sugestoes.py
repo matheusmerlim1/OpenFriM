@@ -16,10 +16,11 @@ from nucleo.normas import NORMAS, opcoes_do_modelo
 MAX_CANDIDATOS = 60                      # perfis testados por barra (os mais leves acima do atual)
 
 
-def estacoes_todas(proj, f: int, analise: str = "1a") -> dict:
-    """{combo: estações da barra} das combinações de aço já rodadas (não roda nada)."""
+def estacoes_todas(proj, f: int, analise: str = "1a", combos: list[str] | None = None) -> dict:
+    """{combo: estações da barra} das combinações de aço já rodadas (não roda nada). combos = proj.combos_aco()
+    já calculado (o diagnóstico chama para todas as barras)."""
     out = {}
-    for c in proj.combos_aco():
+    for c in (proj.combos_aco() if combos is None else combos):
         rod = proj.rodadas.get((c, analise))
         if rod is not None:
             pts = estacoes_barra(proj, f, rod)

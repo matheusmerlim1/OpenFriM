@@ -30,10 +30,31 @@ def _sec_mat(m, f: int):
         return None, None, None, None
 
 
+def _estacao(r: dict) -> dict:
+    return {"x": r["Station"], "P": r["P"] * 1e3, "V2": r["V2"] * 1e3, "V3": r["V3"] * 1e3, "T": r["T"] * 1e6,
+            "M2": r["M2"] * 1e6, "M3": r["M3"] * 1e6}
+
+
+def estacoes_por_barra(proj, rod) -> dict:
+    """{barra: [estações]} da rodada, montado UMA vez e guardado na rodada enquanto a tabela de esforços guardada
+    (projeto_rodadas.esforcos_guardados) for a mesma. Antes cada barra filtrava a tabela inteira: o diagnóstico
+    (cortante de todas as barras) ficava quadrático — 18 s no andaime de 4 391 barras (18/dez)."""
+    from nucleo.projeto_rodadas import esforcos_guardados
+    from nucleo.saida_sap import tabela_esforcos
+    tab = esforcos_guardados(proj, rod, -1, tabela_esforcos, copiar=False)
+    g = rod.__dict__.get("_estacoes")
+    if g is None or g[0] is not tab:
+        idx: dict = {}
+        for r in tab:
+            idx.setdefault(r["Frame"], []).append(_estacao(r))
+        g = rod.__dict__["_estacoes"] = (tab, idx)
+    return g[1]
+
+
 def estacoes_barra(proj, f: int, rod) -> list[dict]:
-    """Estações da barra numa rodada, em N e N·mm (a entrada das funções de norma, como Projeto.verificar_aisc)."""
-    return [{"x": r["Station"], "P": r["P"] * 1e3, "V2": r["V2"] * 1e3, "V3": r["V3"] * 1e3, "T": r["T"] * 1e6,
-             "M2": r["M2"] * 1e6, "M3": r["M3"] * 1e6} for r in proj.esforcos(rod) if r["Frame"] == f]
+    """Estações da barra numa rodada, em N e N·mm (a entrada das funções de norma, como Projeto.verificar_aisc).
+    Cópias (quem chama pode mexer) do índice estacoes_por_barra."""
+    return [dict(p) for p in estacoes_por_barra(proj, rod).get(f, ())]
 
 
 def por_combo(proj, f: int, r: dict, analise: str = "1a") -> list[dict]:
