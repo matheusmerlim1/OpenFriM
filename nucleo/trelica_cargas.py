@@ -34,8 +34,15 @@ def guardar(m, barras, pes=()) -> dict:
     return g
 
 
-def _no(m, c):
-    return next((j for j, p in m.juntas.items() if np.linalg.norm(p - c) <= TOL), None)
+def _no(m, c, idx=None):
+    """Primeiro nó (na ordem do dicionário) a até TOL de c. idx = (chaves, matriz) dos nós feita uma vez por
+    restaurar: filtro largo numpy e o mesmo teste exato de antes só nos candidatos (antes: todos os nós em Python
+    para cada carga — 3 s ao refazer o andaime de 6 900 barras, 18/dez)."""
+    if idx is None:
+        return next((j for j, p in m.juntas.items() if np.linalg.norm(p - c) <= TOL), None)
+    from nucleo.edicao.filtro_geo import perto
+    ks, J = idx
+    return next((ks[k] for k in perto(J, c, TOL) if np.linalg.norm(m.juntas[ks[k]] - c) <= TOL), None)
 
 
 def _pedacos(m, barras, pi, pj):
@@ -53,16 +60,18 @@ def _pedacos(m, barras, pi, pj):
 
 def restaurar(m, g: dict, barras) -> int:
     """Põe de volta o que foi guardado; devolve quantas cargas/apoios ficaram sem lugar (o tubo saiu)."""
+    from nucleo.edicao.filtro_geo import pontos
     perdidas = 0
+    idx = (list(m.juntas), pontos(m.juntas.values())) if g["nos"] or g["recalques"] or g["apoios"] else None
     for chave, lista in (("nos", "nos"), ("recalques", "recalques")):
         for nome, c, F in g[chave]:
-            j = _no(m, c)
+            j = _no(m, c, idx)
             if j is None or nome not in m.padroes:
                 perdidas += 1
             else:
                 getattr(m.padroes[nome], lista).append((j, F))
     for c, r in g["apoios"]:
-        j = _no(m, c)
+        j = _no(m, c, idx)
         if j is None:
             perdidas += 1
         else:

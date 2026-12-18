@@ -46,7 +46,7 @@ class PerfisMixin:
         self.log(f"Material {mt.nome_modelo} ({mt.biblioteca} › {mt.nome}) em {len(barras)} barra(s): "
                  + ", ".join(sorted(set(novas.values()))))
         self.editor.recarregar()
-        self._modelo_mudou()
+        self._modelo_mudou(desenhar=False)
         self.desenhar()
         return novas
 
@@ -108,7 +108,7 @@ class PerfisMixin:
         self.log(f"Perfil editado {novo} (de {nome}) em {len(barras)} barra(s): A = {s['Area'] / 100:.2f} cm², "
                  f"I33 = {s['I33'] / 1e4:.4g} cm⁴, I22 = {s['I22'] / 1e4:.4g} cm⁴")
         self.editor.recarregar()
-        self._modelo_mudou()
+        self._modelo_mudou(desenhar=False)
         self.desenhar()
         return novo
 

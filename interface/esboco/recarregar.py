@@ -14,12 +14,29 @@ confirmação sobre a vista.
   perfil e refaz as chapas e o Furo do esboço (o ✗ do esboço já volta tudo ao que era ao entrar)."""
 from __future__ import annotations
 
+from contextlib import contextmanager
+
 from interface.esboco.paineis import acender_recarregar
 from nucleo import esboco as S
 from nucleo import trelica3d as T3
 
 SEM_RECARREGAR = {"aparar"}          # ferramentas que já aplicam a cada clique (nada a recarregar)
 PAINEIS = ("plano", "solda", "chapa", "membro", "esboco")
+
+
+@contextmanager
+def sem_desenhar(j):
+    """Enquanto dura, j.desenhar() não faz nada (o chamador desenha UMA vez no fim): cada campo preenchido ao abrir uma
+    feature redesenhava a vista inteira (14× no andaime de 6 900 barras: 9 s para abrir o painel, 18/dez)."""
+    proprio = j.__dict__.get("desenhar")                    # (testes podem ter trocado o método)
+    j.desenhar = lambda *a, **k: None
+    try:
+        yield
+    finally:
+        if proprio is None:
+            del j.desenhar
+        else:
+            j.desenhar = proprio
 
 
 class RecarregarMixin:
@@ -138,8 +155,10 @@ class RecarregarMixin:
         return r
 
     def _editar_feature(self, t: dict) -> bool:
-        r = super()._editar_feature(t)
+        with sem_desenhar(self.j):                              # campos preenchidos um a um: vista desenhada 1×
+            r = super()._editar_feature(t)
         self._rb_zerar("solda")
+        self.j.desenhar()
         return r
 
     def editar_acessorio(self, nome: str) -> bool:
@@ -189,17 +208,12 @@ class RecarregarMixin:
             return False
         antes = self.historico[-1] if self.historico else None
         j = self.j
-        proprio = j.__dict__.get("desenhar")                    # (testes podem ter trocado o método)
         self._rb_ocupado = True
-        j.desenhar = lambda *a, **k: None
         try:
-            ok = APLICAR[p](self)
+            with sem_desenhar(j):
+                ok = APLICAR[p](self)
         finally:
             self._rb_ocupado = False
-            if proprio is None:
-                del j.desenhar
-            else:
-                j.desenhar = proprio
         if not ok:
             return False
         st = self._rb_est(p)

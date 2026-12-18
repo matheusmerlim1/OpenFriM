@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from nucleo.edicao.filtro_geo import cruz
+
 from nucleo import andaime as A
 from nucleo import andaime_formas as AV, ligar_features as LF, mao_francesa as MF
 from nucleo import trelica_geo as TG, trelica_orientar as TO, trelica_perfis as TP
@@ -157,7 +159,7 @@ def _cortados(segs: list) -> list:
         L = float(np.linalg.norm(b - a))
         u = (b - a) / L
         s = (pts - a) @ u
-        dent = (s > 1.0) & (s < L - 1.0) & (np.linalg.norm(np.cross(pts - a, u), axis=1) <= 1.0)
+        dent = (s > 1.0) & (s < L - 1.0) & (np.linalg.norm(cruz(pts - a, u), axis=1) <= 1.0)
         ss = [0.0] + sorted({round(float(x), 3) for x in s[dent]}) + [L]
         out += [(a + u * s0, a + u * s1, papel, A.chave(a, b)) for s0, s1 in zip(ss[:-1], ss[1:]) if s1 - s0 > 1.0]
     return out
@@ -177,7 +179,8 @@ def gerar(m, t: dict) -> list[int]:
     from nucleo.andaime_exc import mover
     desl = deslocamentos(t, inteiros)
     segs = mover(_cortados(inteiros), desl, lambda k: _diametro(t, k))
-    reais = {k: (a, b) for a, b, _, k in tubos(m, t)}           # pontas reais de cada tubo inteiro (rótulas)
+    reais = {k: (a, b) for a, b, _, k in mover([(a, b, p, A.chave(a, b)) for a, b, p in inteiros], desl,
+                                                lambda k: _diametro(t, k))}   # = tubos(m, t), sem refazer as contas
     grupos: dict = {}
     for a, b, p, k in segs:                                   # seções antes de mexer (tubo inválido: erro)
         grupos.setdefault((p, _secao(m, t, p, k)), []).append((a, b))

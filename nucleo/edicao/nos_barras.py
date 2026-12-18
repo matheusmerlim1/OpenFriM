@@ -5,7 +5,7 @@ from nucleo.conversor_sap import DIRECOES, CargaBarra, ModeloSAP, Padrao
 from nucleo.edicao.constantes import MATERIAIS_PADRAO, _proximo
 from nucleo.edicao.areas import remover_area
 from nucleo.edicao.links_cargas import remover_link
-from nucleo.edicao.filtro_geo import eixos_com_ponto, no_vao, perto, pontos
+from nucleo.edicao.filtro_geo import IndiceEixos, cruz, no_vao, perto, pontos
 
 
 def novo_modelo() -> ModeloSAP:
@@ -56,13 +56,15 @@ class _NosNovos:
         return j
 
 
-def adicionar_barra(m: ModeloSAP, i: int, j: int, secao: str) -> int:
+def adicionar_barra(m: ModeloSAP, i: int, j: int, secao: str, numero: int | None = None) -> int:
+    """Barra nova i–j; numero = o número que _proximo daria (quem cria muitas seguidas passa o contador e não varre
+    o dicionário a cada uma — importar_linhas, 18/dez)."""
     if i == j or i not in m.juntas or j not in m.juntas:
         raise ValueError("barra precisa de dois nós diferentes e existentes")
     if secao not in m.secoes:
         raise ValueError(f"seção '{secao}' não definida")
     from nucleo.linha_tempo import agora
-    f = _proximo(m.barras)
+    f = numero if numero is not None and numero not in m.barras else _proximo(m.barras)
     m.barras[f] = dict(i=i, j=j, rel_i=(), rel_j=(), cardinal=10, secao=secao, t=agora(m))
     return f
 
@@ -191,20 +193,21 @@ def importar_linhas(m: ModeloSAP, linhas, secao: str, tol: float = 1.0) -> list[
     eixos = [(k, a, b) for k, (a, b) in enumerate(linhas)] + \
         [(-1, m.juntas[b["i"]], m.juntas[b["j"]]) for b in m.barras.values()]
     EA, EB = pontos(e[1] for e in eixos), pontos(e[2] for e in eixos)
+    IE = IndiceEixos(EA, EB, tol)                   # grade: as mesmas retas de eixos_com_ponto, sem varrer todas
     J = pontos(m.juntas.values())
     for k, ln in enumerate(linhas):
         for e in (0, 1):
             p = ln[e]
             if any(np.linalg.norm(p - J[q]) <= tol for q in perto(J, p, tol)):
                 continue
-            for c in eixos_com_ponto(EA, EB, p, tol):
+            for c in IE.com_ponto(p):
                 kk, a, b = eixos[c]
                 L = np.linalg.norm(b - a)
                 if kk == k or L <= tol:
                     continue
                 u = (b - a) / L
                 s = float((p - a) @ u)
-                if tol < s < L - tol and np.linalg.norm(np.cross(p - a, u)) <= tol:
+                if tol < s < L - tol and np.linalg.norm(cruz(p - a, u)) <= tol:
                     ln[e] = a + u * s
                     break
     pontos_ = [p for ln in linhas for p in ln] + list(m.juntas.values())
@@ -212,6 +215,7 @@ def importar_linhas(m: ModeloSAP, linhas, secao: str, tol: float = 1.0) -> list[
     pares = {frozenset((b_["i"], b_["j"])) for b_ in m.barras.values()}
     novas = []
     nos = _NosNovos(m)
+    prox = _proximo(m.barras)                        # só este laço cria barras: o contador = max + 1 de cada vez
     for a, b in linhas:
         a, b = np.asarray(a, float), np.asarray(b, float)
         L = np.linalg.norm(b - a)
@@ -220,14 +224,15 @@ def importar_linhas(m: ModeloSAP, linhas, secao: str, tol: float = 1.0) -> list[
         u = (b - a) / L
         cortes = []
         for s in sorted(float((p - a) @ u) for p in (pontos_[q] for q in no_vao(P, a, u, L, tol))
-                        if tol < (p - a) @ u < L - tol and np.linalg.norm(np.cross(p - a, u)) <= tol):
+                        if tol < (p - a) @ u < L - tol and np.linalg.norm(cruz(p - a, u)) <= tol):
             if not cortes or s - cortes[-1] > tol:
                 cortes.append(s)
         ss = [0.0] + cortes + [L]
         for s0, s1 in zip(ss[:-1], ss[1:]):
             i, j = nos.no(*(a + u * s0), tol=tol), nos.no(*(a + u * s1), tol=tol)
             if i != j and frozenset((i, j)) not in pares:
-                novas.append(adicionar_barra(m, i, j, secao))
+                novas.append(adicionar_barra(m, i, j, secao, prox))
+                prox = novas[-1] + 1
                 pares.add(frozenset((i, j)))
     lst = None                                       # barras antigas e pontas: refeitas só quando uma é partida
     for no in {m.barras[f][k] for f in novas for k in ("i", "j")}:
@@ -236,9 +241,10 @@ def importar_linhas(m: ModeloSAP, linhas, secao: str, tol: float = 1.0) -> list[
             lst = [f for f in m.barras if f in antigas]
             PI = pontos(m.juntas[m.barras[f]["i"]] for f in lst)
             PJ = pontos(m.juntas[m.barras[f]["j"]] for f in lst)
+            IA = IndiceEixos(PI, PJ, tol)
         if not lst:
             continue
-        for c in eixos_com_ponto(PI, PJ, p, tol):
+        for c in IA.com_ponto(p):
             f = lst[c]
             b = m.barras[f]
             if no in (b["i"], b["j"]):
@@ -246,7 +252,7 @@ def importar_linhas(m: ModeloSAP, linhas, secao: str, tol: float = 1.0) -> list[
             pi, pj = m.juntas[b["i"]], m.juntas[b["j"]]
             L = float(np.linalg.norm(pj - pi))
             s = float((p - pi) @ ((pj - pi) / L))
-            if tol < s < L - tol and np.linalg.norm(np.cross(p - pi, (pj - pi) / L)) <= tol:
+            if tol < s < L - tol and np.linalg.norm(cruz(p - pi, (pj - pi) / L)) <= tol:
                 antigas.add(partir_barra(m, f, no))
                 lst = None
                 break

@@ -55,4 +55,4 @@ from nucleo.relacoes.operacoes import (  # noqa: F401
     remover_relacao,
     resolver,
     valor_atual)
-from nucleo.relacoes.estado import ao_dividir_linha, arrastar, estado, glifos  # noqa: F401
+from nucleo.relacoes.estado import ao_dividir_linha, arrastar, estado, estado_guardado, glifos  # noqa: F401

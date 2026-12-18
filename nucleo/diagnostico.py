@@ -8,6 +8,9 @@ Sem Qt: diagnosticar(proj, aisc, abrac_res) → dict; o texto vem de nucleo.diag
 nenhuma — usa as rodadas já feitas (proj.rodadas) e o resultado da verificação (Projeto.verificar_aisc)."""
 from __future__ import annotations
 
+import copy
+import weakref
+
 import numpy as np
 
 from nucleo import detalhes_verificacao as DV
@@ -245,11 +248,44 @@ def _falhas_en12811(proj, abrac_res: dict | None) -> list[dict]:
     return out
 
 
+_CACHE: dict = {}             # id(projeto) → (referência fraca ao projeto, chave, diagnóstico) — só o último
+
+
+def _chave(proj, aisc, abrac_res, args) -> tuple:
+    """O que decide o diagnóstico: as MESMAS rodadas, verificação e abraçadeiras (objetos, por identidade — cada
+    análise/verificação nova é outro objeto), os mesmos parâmetros e o mesmo modelo."""
+    m = proj.sap
+    return (m, len(m.barras), len(m.juntas), aisc, abrac_res, args, tuple(proj.rodadas.items()))
+
+
+def _igual(a: tuple, b: tuple) -> bool:
+    return len(a) == len(b) and all(x is y or (type(x) in (int, tuple) and x == y) for x, y in zip(a[:6], b[:6])) \
+        and len(a[6]) == len(b[6]) and all(k1 == k2 and r1 is r2 for (k1, r1), (k2, r2) in zip(a[6], b[6]))
+
+
 def diagnosticar(proj, aisc: dict | None = None, abrac_res: dict | None = None, analise: str = "1a",
                  limite_flecha: float = 360.0, sugerir: bool = True, cortante: bool = True) -> dict:
     """Diagnóstico completo: {"ok", "analise", "norma", "maximos", "falhas", "atencao", "flechas", "reacoes",
     "gerais", "n_barras", "n_verificadas"}. falhas = barras (norma), cortante, tubos, abraçadeiras e flechas,
-    da maior razão para a menor, cada uma com "verificacao" (por que falha) e "sugestoes" (o que fazer)."""
+    da maior razão para a menor, cada uma com "verificacao" (por que falha) e "sugestoes" (o que fazer).
+    Guardado por rodada (18/dez): o botão Diagnóstico, a memória Word, o SMath e o PowerPoint da mesma análise
+    não refazem a conta (~7 s no modelo grande) — cada um recebe uma cópia."""
+    ch = _chave(proj, aisc, abrac_res, (analise, float(limite_flecha), bool(sugerir), bool(cortante)))
+    velho = _CACHE.get(id(proj))
+    if velho is not None and velho[0]() is proj and _igual(velho[1], ch):
+        return copy.deepcopy(velho[2])
+    d = _diagnosticar(proj, aisc, abrac_res, analise, limite_flecha, sugerir, cortante)
+    try:
+        ref = weakref.ref(proj, lambda _: _CACHE.clear())       # projeto fechado: solta o modelo guardado
+    except TypeError:                                     # objeto sem referência fraca: não guarda
+        return d
+    _CACHE.clear()
+    _CACHE[id(proj)] = (ref, ch, copy.deepcopy(d))
+    return d
+
+
+def _diagnosticar(proj, aisc, abrac_res, analise, limite_flecha, sugerir, cortante) -> dict:
+    """A conta do diagnóstico (diagnosticar guarda o resultado por rodada)."""
     m = proj.sap
     rods = _rodadas(proj, analise)
     aisc = aisc or {}

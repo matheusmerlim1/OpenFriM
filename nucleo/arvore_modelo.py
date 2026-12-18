@@ -168,11 +168,11 @@ def prefixo_definicao(ents: dict, st: dict | None) -> str:
 
 def estado_seguro(m) -> dict | None:
     """Estado de definição do esboço, sem derrubar quem chama (árvore)."""
-    from .esboco_rel import estado
+    from .esboco_rel import estado_guardado
     e = esboco_do_modelo(m)
     if not (e["linhas"] or e.get("arcos") or e.get("pontos")):
         return None
     try:
-        return estado(m)
+        return estado_guardado(m)
     except Exception:  # noqa: BLE001
         return None

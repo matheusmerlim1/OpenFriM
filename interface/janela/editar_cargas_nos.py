@@ -85,6 +85,6 @@ def editar(janela, p: str):
     janela.marco()
     pad.nos = novos
     janela.log(f"Padrão {p}: {len(novos)} carga(s) nos nós (editadas; antes {dlg.tab.rowCount()}).")
-    janela._modelo_mudou()
+    janela._modelo_mudou(desenhar=False)
     janela.desenhar()
     return novos

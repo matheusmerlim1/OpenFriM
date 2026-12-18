@@ -80,7 +80,7 @@ class RelacoesMixin:
                tuple(bool(ln.get("perfil")) for ln in e["linhas"]))
         if self._est[0] != ass:
             try:
-                self._est = (ass, R.estado(self.m))
+                self._est = (ass, R.estado_guardado(self.m))
             except Exception:                                       # nunca derruba o desenho
                 self._est = (ass, None)
         return self._est[1]
