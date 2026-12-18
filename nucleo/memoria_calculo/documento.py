@@ -115,19 +115,12 @@ class _Doc:
 
     def tabela(self, titulo, cab, linhas, larg=None, fonte=8):
         from docx.enum.table import WD_TABLE_ALIGNMENT
-        from docx.shared import Cm, Pt
         self.legenda("Tabela", titulo)
         t = self.d.add_table(rows=1 + len(linhas), cols=len(cab))
         t.style = "Table Grid"
         t.alignment = WD_TABLE_ALIGNMENT.CENTER
-        for i, lin in enumerate([cab] + linhas):
-            for j, v in enumerate(lin):
-                c = t.cell(i, j)
-                if larg:
-                    c.width = Cm(larg[j])
-                r = c.paragraphs[0].add_run(str(v))
-                r.font.size = Pt(fonte)
-                r.bold = i == 0
+        from nucleo.docx_tabela import preencher       # mesmo XML, sem o O(n²) de t.cell (18/dez)
+        preencher(t, [cab] + linhas, fonte, larg)
         self.d.add_paragraph()
         return t
 
