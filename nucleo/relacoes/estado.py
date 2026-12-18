@@ -34,6 +34,31 @@ def estado(m) -> dict:
     return out
 
 
+_GUARDADO: list = [None, None]              # [assinatura, estado] do último esboço calculado
+
+
+def assinatura(m) -> bytes:
+    """Tudo de que estado(m) depende, exato (pickle: números byte a byte): linhas, arcos, pontos, relações e cotas do
+    esboço e as coordenadas dos nós."""
+    import pickle
+    e = garantir(m.esboco)
+    nos = np.array(list(getattr(m, "juntas", {}).values()), float).tobytes()
+    return pickle.dumps([e[c] for c in ("linhas", "arcos", "pontos", "relacoes", "cotas")] + [nos], protocol=5)
+
+
+def estado_guardado(m) -> dict:
+    """estado(m), guardado pela assinatura: a árvore e a vista do esboço pedem o mesmo estado a cada desenho
+    (abrir, Ctrl+Z, ✓ de feature: ~0,2–0,4 s cada no modelo grande, 18/dez). Quem recebe não altera o dicionário."""
+    try:
+        a = assinatura(m)
+    except Exception:  # noqa: BLE001 — algo no esboço que o pickle não grava: calcula sem guardar
+        return estado(m)
+    if _GUARDADO[0] != a:
+        _GUARDADO[:] = [None, None]
+        _GUARDADO[:] = [a, estado(m)]
+    return _GUARDADO[1]
+
+
 def arrastar(m, antigo, novo) -> dict:
     """Arrasto de um ponto respeitando as relações e cotas (o resto do esboço se acomoda). Sem relação envolvida,
     é o mover simples. ValueError se o ponto está preso (fixo, membro) ou não dá para chegar lá."""

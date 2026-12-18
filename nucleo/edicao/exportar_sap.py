@@ -11,6 +11,14 @@ from nucleo.edicao.links_cargas import tipo_padrao
 
 
 def _v(x) -> str:
+    """Campo do .$2k; float/int/str pelo tipo exato (mesmo texto do caminho geral; 1,4 milhão no modelo grande)."""
+    t = type(x)
+    if t is float:
+        return f"{x:.10g}"
+    if t is int:
+        return str(x)
+    if t is str:
+        return f'"{x}"' if (" " in x or not x) else x
     if isinstance(x, (dict, list, tuple)):         # JSON compacto (sem espaço: o leitor separa campos por espaço)
         import json
         return json.dumps(x, separators=(",", ":"), ensure_ascii=True)
