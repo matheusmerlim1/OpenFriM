@@ -42,6 +42,30 @@ class _Memo(dict):
         return v
 
 
+_CHAVE = re.compile(r"\w+").fullmatch
+_CHAVES: dict = {}                               # nome de campo → é só \w? (poucos nomes distintos)
+
+
+def _campos(s: str, memo: dict) -> dict | None:
+    """Linha sem aspas: os mesmos campos de _PAR.findall separando por espaço e pelo 1º "=" (18/dez: ~2× mais
+    rápido nas 100 mil linhas de carga nodal do modelo grande). None (quem chama usa a expressão) se algum nome de
+    campo tem caractere fora de \w — a expressão pegaria só o pedaço depois dele."""
+    reg = {}
+    for tok in s.split():
+        c, sep, v = tok.partition("=")
+        if not c and "=" in v:                    # "=x=1": a expressão acharia x=1 no meio
+            return None
+        if not v or not c:
+            continue
+        ok = _CHAVES.get(c)
+        if ok is None:
+            ok = _CHAVES[c] = _CHAVE(c) is not None
+        if not ok:
+            return None
+        reg[c] = memo[v]
+    return reg
+
+
 def ler_tabelas(caminho: str | Path, progresso=None) -> dict[str, list[dict]]:
     """Tabelas do arquivo. progresso(k, n, etapa): chamado a cada 20 000 linhas (barra da janela, 17/dez)."""
     texto = Path(caminho).read_text(encoding="utf-8", errors="replace")
@@ -68,7 +92,9 @@ def ler_tabelas(caminho: str | Path, progresso=None) -> dict[str, list[dict]]:
         pendente = ""
         if not s.strip():
             continue
-        reg = {c: memo[v] for c, v, _ in _PAR.findall(s)}
+        reg = _campos(s, memo) if '"' not in s else None
+        if reg is None:
+            reg = {c: memo[v] for c, v, _ in _PAR.findall(s)}
         if reg:
             tabelas[atual].append(reg)
     return tabelas
