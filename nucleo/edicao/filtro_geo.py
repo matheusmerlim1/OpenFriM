@@ -10,6 +10,16 @@ import numpy as np
 FOLGA = 0.01                                     # mm — margem do filtro largo (o teste exato decide)
 
 
+def cruz(a, b) -> np.ndarray:
+    """np.cross de vetores de 3 (ou linhas n × 3) sem o custo fixo dela (moveaxis, broadcast: ~60 µs por chamada —
+    1 s ao refazer o andaime grande, 18/dez). As mesmas contas na mesma ordem (a1·b2 − a2·b1, …): resultado igual
+    bit a bit (testes/test_tempo_regerar.py)."""
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    a0, a1, a2 = a[..., 0], a[..., 1], a[..., 2]
+    b0, b1, b2 = b[..., 0], b[..., 1], b[..., 2]
+    return np.stack([a1 * b2 - a2 * b1, a2 * b0 - a0 * b2, a0 * b1 - a1 * b0], axis=-1)
+
+
 def pontos(seq) -> np.ndarray:
     """Lista de pontos (arrays/tuplas de 3) → matriz n × 3."""
     lst = list(seq)
@@ -125,3 +135,42 @@ class IndiceNos:
         self._por(j, p)
         self.prox = j + 1
         return j
+
+
+class IndiceEixos:
+    """Grade das retas A[k]→B[k] para eixos_com_ponto sem varrer todas a cada ponto (importar_linhas: ~7 000 pontos ×
+    ~7 000 barras ao refazer o andaime grande, 2,3 s, 18/dez). Cada reta entra nas células da sua caixa (folga
+    tol + 2·FOLGA): quem passa no filtro de eixos_com_ponto está nela. com_ponto devolve os MESMOS índices de
+    eixos_com_ponto(A, B, p, tol) — a mesma conta, só nas retas da célula do ponto (e nas longas demais, sempre)."""
+
+    MAX_CEL = 4096                               # reta com mais células que isso fica na lista "sempre"
+
+    def __init__(self, A: np.ndarray, B: np.ndarray, tol: float, tam: float = 500.0):
+        self.A, self.B, self.tol, self.tam = A, B, float(tol), float(tam)
+        self.grade: dict = {}
+        sempre = []
+        f = tol + 2 * FOLGA
+        if len(A):
+            lo = np.floor((np.minimum(A, B) - f) / tam).astype(int)
+            hi = np.floor((np.maximum(A, B) + f) / tam).astype(int)
+            for k in range(len(A)):
+                (x0, y0, z0), (x1, y1, z1) = lo[k], hi[k]
+                if (x1 - x0 + 1) * (y1 - y0 + 1) * (z1 - z0 + 1) > self.MAX_CEL:
+                    sempre.append(k)
+                    continue
+                for x in range(x0, x1 + 1):
+                    for y in range(y0, y1 + 1):
+                        for z in range(z0, z1 + 1):
+                            self.grade.setdefault((x, y, z), []).append(k)
+        self.sempre = sempre
+
+    def com_ponto(self, p) -> np.ndarray:
+        p = np.asarray(p, float)
+        cel = tuple(int(v) for v in np.floor(p / self.tam))
+        c = self.grade.get(cel, [])
+        if self.sempre:
+            c = sorted(set(c) | set(self.sempre))
+        if not c:
+            return np.empty(0, int)
+        c = np.asarray(c, int)                   # células preenchidas em ordem crescente de k: já ordenado
+        return c[eixos_com_ponto(self.A[c], self.B[c], p, self.tol)]

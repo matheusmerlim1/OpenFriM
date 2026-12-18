@@ -275,7 +275,11 @@ def pes(segs) -> list[np.ndarray]:
     """Pé de cada montante (início que não é fim de outro montante)."""
     ini = [np.asarray(a) for a, _, p in segs if p == "montante"]
     fim = [np.asarray(b) for _, b, p in segs if p == "montante"]
-    return [a for a in ini if not any(np.linalg.norm(a - b) <= 1.0 for b in fim)]
+    if not ini or not fim:
+        return ini
+    from nucleo.edicao.filtro_geo import perto, pontos      # filtro largo; o teste exato de antes decide (18/dez:
+    F = pontos(fim)                                          # montantes × montantes em Python, 1 s no andaime grande)
+    return [a for a in ini if not any(np.linalg.norm(a - fim[q]) <= 1.0 for q in perto(F, a, 1.0))]
 
 
 def contorno_barras(m, f: int, tol: float = 1.0) -> list[np.ndarray] | None:

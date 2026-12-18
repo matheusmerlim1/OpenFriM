@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from nucleo.edicao.filtro_geo import cruz
+
 # pares de papéis que levam abraçadeira (o 1º é o tubo 1 — o que passa)
 LIGA = {("montante", "longarina"), ("longarina", "travessa"), ("montante", "diagonal"), ("montante", "planta")}
 PRIORIDADE = ("montante", "longarina", "travessa", "diagonal", "planta")
@@ -39,7 +41,7 @@ def deslocamentos(tubos: dict, d_ref: float, diametro) -> dict:
     for k, (a, b, p) in tubos.items():
         a, b = np.asarray(a, float), np.asarray(b, float)
         e = (d_ref + float(diametro(k))) / 2
-        w = np.cross(n, (b - a) / np.linalg.norm(b - a))
+        w = cruz(n, (b - a) / np.linalg.norm(b - a))
         if p not in ("longarina", "travessa", "diagonal") or np.linalg.norm(w) < 1e-6:
             out[k] = np.zeros(3)
             continue
@@ -88,28 +90,37 @@ def _na_reta(m, f, a, u, L, tol=1.0) -> bool:
 
 def barras_por_tubo(m, tubos: list, barras, bloco: int = 32, tol: float = 1.0) -> list[list[int]]:
     """Barras de cada tubo (a, b, papel) — as que ficam sobre a reta dele, dentro do trecho (o mesmo teste de
-    _na_reta, na ordem de `barras`). Em blocos de tubos × todas as barras (numpy), como _tubos_das_barras em
-    nucleo.abracadeiras: a busca tubo a tubo, barra a barra, era O(barras × tubos) em Python (16/dez)."""
+    _na_reta, na ordem de `barras`). Por tubo, só as barras com a ponta I na caixa do tubo (folga 2·tol: quem passa
+    no teste exato está nela) — pela ordem em x, com searchsorted — e nelas o mesmo teste numpy de antes (16/dez:
+    blocos de tubos × todas as barras; 18/dez: 1 s por chamada no andaime de 6 900 barras). `bloco` ficou na
+    assinatura por compatibilidade."""
     fs = [f for f in barras if f in m.barras]
     if not tubos:
         return []
     if not fs:
         return [[] for _ in tubos]
     A = np.array([np.asarray(a, float) for a, _, _ in tubos])
-    D = np.array([np.asarray(b, float) for _, b, _ in tubos]) - A
+    B = np.array([np.asarray(b, float) for _, b, _ in tubos])
+    D = B - A
     L = np.linalg.norm(D, axis=1)
     U = D / L[:, None]
     P = np.array([[m.juntas[m.barras[f][q]] for q in ("i", "j")] for f in fs], float)      # (nb, 2, 3)
+    ordem = np.argsort(P[:, 0, 0], kind="stable")
+    xs = P[ordem, 0, 0]
+    folga = 2.0 * tol + 0.01
+    lo, hi = np.minimum(A, B) - folga, np.maximum(A, B) + folga
     out = []
-    for c in range(0, len(tubos), bloco):
-        a, u, l_ = A[c:c + bloco], U[c:c + bloco], L[c:c + bloco]
-        ok = np.ones((len(a), len(fs)), bool)
+    for k in range(len(tubos)):
+        c = ordem[np.searchsorted(xs, lo[k, 0], "left"):np.searchsorted(xs, hi[k, 0], "right")]
+        Pi = P[c, 0, :]
+        c = np.sort(c[np.all((Pi >= lo[k]) & (Pi <= hi[k]), axis=1)])
+        ok = np.ones(len(c), bool)
         for q in (0, 1):
-            d = P[None, :, q, :] - a[:, None, :]                                           # (nt, nb, 3)
-            s = np.einsum("tbx,tx->tb", d, u)
-            perp = np.linalg.norm(np.cross(d, u[:, None, :]), axis=2)
-            ok &= (perp <= tol) & (s >= -tol) & (s <= l_[:, None] + tol)
-        out += [[fs[i] for i in np.flatnonzero(linha)] for linha in ok]
+            d = P[c, q, :] - A[k]
+            s_ = np.einsum("bx,x->b", d, U[k])                                          # a conta de antes
+            perp = np.linalg.norm(cruz(d, U[k]), axis=1)
+            ok &= (perp <= tol) & (s_ >= -tol) & (s_ <= L[k] + tol)
+        out.append([fs[i] for i in c[ok]])
     return out
 
 
@@ -118,6 +129,7 @@ def ligar(m, tubos: list, barras, sobra: float = 1.0, tol: float = 1.0, liga=Non
     """Abraçadeiras entre os tubos afastados (a, b, papel): barra curta do tubo 1 ao tubo 2 nos pontos mais próximos,
     só nos pares de `liga` (padrão LIGA, do andaime; a mão francesa passa os seus pares, a ordem dos papéis e a
     distância máxima entre eixos). Devolve (barras de abraçadeira novas, pedaços novos dos tubos partidos)."""
+    from nucleo.edicao.filtro_geo import IndiceNos
     from nucleo.ligar_tubos import _no_no_tubo, _secao, pares
     from nucleo.modelador import adicionar_barra
     if not tubos:
@@ -127,6 +139,7 @@ def ligar(m, tubos: list, barras, sobra: float = 1.0, tol: float = 1.0, liga=Non
     liga, prio = liga or LIGA, prioridade or PRIORIDADE
     d_max = d_max or 1.25 * max(float(m.secoes[m.barras[g[0]]["secao"]].get("t3", 48.3)) for g in vivas if g)
     novas, feitas = [], set()
+    ind = None                                    # nós só entram por _no_no_tubo: grade (o mesmo nó de adicionar_no)
     for k1, s1, k2, s2, _ in pares([(a, b) for a, b, _ in tubos], d_max, max(sobra, 0.5 * d_max)):
         p1, p2 = tubos[k1][2], tubos[k2][2]
         if p1 not in prio or p2 not in prio:
@@ -139,7 +152,8 @@ def ligar(m, tubos: list, barras, sobra: float = 1.0, tol: float = 1.0, liga=Non
         for k, s in ((k1, s1), (k2, s2)):
             a, b = (np.asarray(x, float) for x in tubos[k][:2])
             pega = 0.8 * d_max if k == k1 and p2 == "diagonal" else tol       # diagonal: no nó do montante
-            nos.append(_no_no_tubo(m, vivas[k], a, (b - a) / np.linalg.norm(b - a), s, pega))
+            ind = ind or IndiceNos(m)
+            nos.append(_no_no_tubo(m, vivas[k], a, (b - a) / np.linalg.norm(b - a), s, pega, ind))
         if nos[0] != nos[1] and frozenset(nos) not in feitas:     # montante em trechos: o nó do nível é um só
             feitas.add(frozenset(nos))
             novas.append(adicionar_barra(m, nos[0], nos[1], _secao(m, m.barras[vivas[k1][0]]["secao"])))
