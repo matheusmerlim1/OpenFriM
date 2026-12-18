@@ -102,8 +102,9 @@ def test_caso_b_plana_banzo_U_abas_para_dentro_e_cantoneiras():
         if m.barras[f]["secao"].startswith("U"):                          # abas (+3) para o outro banzo
             assert e3[2] * -np.sign(xi[2]) == pytest.approx(1.0)
             assert abs(e2[1]) == pytest.approx(1.0)                        # alma deitada, ⟂ ao plano
-        else:                                                             # cantoneira: uma aba no plano
-            assert abs(e3[1]) == pytest.approx(1.0)
+        else:                                                             # cantoneira: uma aba no plano e a
+            assert max(abs(e3[1]), abs(e2[1])) == pytest.approx(1.0)       # outra ⟂ (2 ↔ 3 trocam com o sentido
+            # da barra: a forma no espaço é a mesma — test_trelica_giro_trechos, 18/dez)
     T3.editar(m, t["nome"], g_banzo=180.0)                                # virada: abas para fora
     f = next(f for f in t["barras"] if m.barras[f]["secao"].startswith("U"))
     xi, _, _, e3 = _eixos(m, f)

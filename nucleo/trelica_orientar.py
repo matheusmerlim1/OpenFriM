@@ -57,7 +57,10 @@ class _Geo:
 
     def __init__(self, X: dict, banzos: list):
         dirs = [X[f][1] - X[f][0] for f in banzos] or [X[f][1] - X[f][0] for f in X]
-        d0 = dirs[0]
+        d0 = _un(max(dirs, key=lambda d: float(d @ d)))
+        # eixo: só os trechos ~paralelos ao banzo mais longo — os da ponta fechada (do banzo ao pino no eixo) entravam
+        # na soma e entortavam u na treliça de 3 banzos inclinada: o giro do banzo mudava de trecho a trecho (18/dez)
+        dirs = [d for d in dirs if abs(float(_un(d) @ d0)) > 0.95] if d0 is not None else dirs
         self.u = _un(sum(d if d @ d0 >= 0 else -d for d in dirs))
         pts = np.array([p for f in (banzos or X) for p in X[f]], float)
         self.C = pts.mean(axis=0)
@@ -114,12 +117,40 @@ class _Geo:
         return -n if n is not None and float(n @ w) < 0 else n
 
 
+def _na_face(geo: _Geo, sh: str, xi, xj, N) -> float:
+    """Ângulo da barra encostada numa face de normal N (para fora): U com a alma na face e as abas para dentro;
+    cantoneira com uma aba na face e a outra para dentro; 2L com o afastamento no plano da face. A cantoneira não é
+    simétrica: com e3 = N, a aba da face iria para +2 local, que inverte com o sentido i→j da barra — dois trechos
+    colineares desenhados em sentidos opostos saíam espelhados (18/dez). A aba da face vai sempre para p (sentido
+    fixo da feature) e, na barra invertida, o par de abas é o mesmo com os eixos trocados (e3 = −p)."""
+    if sh != "Angle":
+        return _angulo(xi, xj, e3=-N if sh == "Channel" else N)
+    x1 = _un(xj - xi)
+    p = _un(np.cross(x1, N))                                       # ⟂ à barra, no plano da face
+    if p is None:
+        return _angulo(xi, xj, e3=N)
+    refs = [geo.u, geo.N, geo.C - (xi + xj) / 2, np.array([0.0, 0, 1]), np.array([1.0, 0, 0]), np.array([0, 1.0, 0])]
+    d = next((float(p @ r) for r in refs if r is not None and abs(float(p @ r)) > 1e-3), 1.0)
+    p = p if d > 0 else -p                                         # sentido que não depende de i→j
+    if float(x1 @ np.cross(p, N)) >= 0:
+        return _angulo(xi, xj, e3=N)
+    return _angulo(xi, xj, e3=-p)
+
+
 def automatico(geo: _Geo, f, papel: str, sh: str, xi, xj, angulo: bool = True) -> tuple[float, np.ndarray | None]:
     """(ângulo automático, direção "para fora" da excentricidade) da barra. angulo=False: só a direção (ângulo 0)."""
     banzo = papel == "banzo"
     if banzo:
         n = geo.dentro(xi, xj)
         fora = -n if n is not None else None
+        x1 = _un(xj - xi)
+        if angulo and sh in ("Channel", "Angle", "Double Angle") and abs(float(geo.u @ x1)) < 0.5:
+            # ponta fechada: o banzo desce até o pino no eixo, na seção da ponta — é a face da ponta (normal para
+            # fora da treliça, ao longo do eixo); antes saía 0° em cada trecho, e os dois trechos colineares de
+            # sentidos opostos (acima e abaixo do pino) ficavam girados um em relação ao outro (18/dez)
+            N = _un(_perp((xi + xj) / 2 - geo.C, x1))
+            if N is not None:
+                return _na_face(geo, sh, xi, xj, N), fora
         if n is None or not angulo or sh not in ("Channel", "Angle", "Double Angle"):
             return 0.0, fora
         if sh == "Channel":
@@ -135,7 +166,7 @@ def automatico(geo: _Geo, f, papel: str, sh: str, xi, xj, angulo: bool = True) -
     N = geo.fora_da_face(xi, xj, papel)
     if N is None or sh not in ("Channel", "Angle", "Double Angle"):
         return 0.0, N
-    return _angulo(xi, xj, e3=-N if sh == "Channel" else N), N
+    return _na_face(geo, sh, xi, xj, N), N
 
 
 def calcular(t: dict, itens: list, formas: dict, angulos=None) -> dict:
