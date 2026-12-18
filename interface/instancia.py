@@ -54,7 +54,9 @@ def enviar(arquivos: list[str], espera: float = 30.0) -> bool:
         if s.waitForConnected(500):
             s.write(dados)
             s.flush()
-            ok = s.waitForBytesWritten(3000)
+            # flush() pode já ter escrito tudo (sem QApplication, no início do programa): aí waitForBytesWritten
+            # devolve False sem nada pendente — e o arquivo ia de novo, abrindo 2× na janela (18/dez)
+            ok = s.waitForBytesWritten(3000) or s.bytesToWrite() == 0
             s.disconnectFromServer()
             if s.state() != QLocalSocket.UnconnectedState:
                 s.waitForDisconnected(1000)
@@ -69,6 +71,35 @@ def encaminhar(arquivos: list[str]) -> bool:
     if primeira():
         return False
     return bool(arquivos) and enviar(arquivos)
+
+
+def argumentos(argv: list[str]) -> tuple[list[str], dict, bool, str | None]:
+    """Linha de comando → (arquivos, {--vista/--combo/--motor: valor}, --aisc, saída do --print)."""
+    args = list(argv[1:])
+    saida = None
+    if "--print" in args:              # sem abrir janela: modelo [--vista V] [--combo C] [--aisc] --print saída.png
+        k = args.index("--print")
+        saida = args[k + 1]
+        del args[k:k + 2]
+    opc = {}
+    for chave in ("--vista", "--combo", "--motor"):
+        if chave in args:
+            k = args.index(chave)
+            opc[chave] = args[k + 1]
+            del args[k:k + 2]
+    aisc = "--aisc" in args
+    return [a for a in args if a != "--aisc"], opc, aisc, saida
+
+
+def encaminhar_cedo(argv: list[str]) -> bool:
+    """Ponto de entrada, antes de carregar a janela (rodada 8 de tempo, 18/dez): o 2º clique duplo num .$2k manda o
+    arquivo para a janela aberta sem carregar antes a interface inteira (PyVista/VTK, ~1,5–2 s só de importação).
+    Mesma decisão do encaminhar() de main(); o --print nunca encaminha (nem pega a trava)."""
+    try:
+        args, _, _, saida = argumentos(argv)
+    except IndexError:                 # linha de comando incompleta: main() decide (e mostra o erro)
+        return False
+    return saida is None and encaminhar(args)
 
 
 class Servidor:
