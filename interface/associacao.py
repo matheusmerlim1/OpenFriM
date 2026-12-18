@@ -85,7 +85,8 @@ def no_inicio() -> None:
     """Chamado pelo programa ao abrir: só o executável instalado (não o "python opensees_interface.py")."""
     if sys.platform != "win32" or not getattr(sys, "frozen", False):
         return
+    from nucleo.copia_local import executavel_origem
     try:
-        registrar(sys.executable)
+        registrar(executavel_origem())               # cópia local do exe da rede: o .$2k abre pela rede (versão nova)
     except OSError:
         pass

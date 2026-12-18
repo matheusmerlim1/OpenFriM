@@ -5,7 +5,6 @@ from pathlib import Path
 import pyvista as pv
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QMessageBox
-from nucleo import memoria
 from interface.janela.constantes import VISTAS
 
 
@@ -244,5 +243,6 @@ class RelatorioMixin:
             saida, _ = QFileDialog.getSaveFileName(self, "Memória de cálculo",
                                                    str(self.proj.pasta_trabalho / "memoria.docx"), "Word (*.docx)")
         if saida:
+            from nucleo import memoria         # python-docx só quando gera (abertura mais rápida)
             memoria.gerar(self.proj, saida, self.aisc, self.figuras)
             self.log(f"Memória gravada: {saida}")

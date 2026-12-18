@@ -144,11 +144,11 @@ class SimbolosMixin:
     @staticmethod
     def _camada_sobre(pl):
         """Renderer da camada de cima (mesma câmera): o que vai nele aparece sempre, mesmo dentro de um perfil 3D."""
-        import vtk
+        from vtkmodules.vtkRenderingCore import vtkRenderer   # não 'import vtk' (abertura lenta)
         ov = getattr(pl, "_ofm_sobre", None)
         cam = pl.renderer.GetActiveCamera()
         if ov is None:
-            ov = vtk.vtkRenderer()
+            ov = vtkRenderer()
             ov.SetLayer(1)
             ov.InteractiveOff()
             ov.SetPreserveDepthBuffer(False)

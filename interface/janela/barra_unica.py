@@ -26,8 +26,8 @@ class BarraUnicaMixin:
 
     def barra_na_tela(self, x: int, y: int) -> int | None:
         """Barra sob o ponto (x, y) da vista (coordenadas do VTK), ou None."""
-        import vtk
-        pk = vtk.vtkCellPicker()
+        from vtkmodules.vtkRenderingCore import vtkCellPicker   # não 'import vtk': carrega os ~150 módulos do VTK
+        pk = vtkCellPicker()
         pk.SetTolerance(0.004)
         if not pk.Pick(x, y, 0, self.vista.renderer) or pk.GetCellId() < 0:
             return None

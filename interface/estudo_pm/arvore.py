@@ -223,7 +223,7 @@ class ArvoreEstudo(ArvoreAdiadaMixin, QTreeWidget):
         for p, pad in m.padroes.items():
             npt = f", {len(pad.pontos)} pontual(is)" if pad.pontos else ""
             nar = f", {len(pad.areas)} de área" if getattr(pad, "areas", None) else ""
-            from nucleo.memoria_mc import resultantes_padrao
+            from nucleo.memoria_calculo.calculos import resultantes_padrao   # não memoria_mc: puxa docx/pptx
             try:
                 res = " — " + texto_resultante(resultantes_padrao(m, p))
             except Exception:  # noqa: BLE001 — só texto

@@ -107,14 +107,14 @@ class LegendaMixin:
 
     def _legenda_arrastavel(self, pl, barra, interactor=None):
         """vtkScalarBarWidget: clicar e arrastar move; arrastar a borda redimensiona (SOLIDWORKS)."""
-        import vtk
+        from vtkmodules.vtkInteractionWidgets import vtkScalarBarWidget   # não 'import vtk' (abertura lenta)
         self._soltar_legenda()
         if interactor is None:
             iren = getattr(pl, "iren", None)
             interactor = getattr(iren, "interactor", None) if iren is not None else None
         if interactor is None or barra is None:                # vista fora da tela (testes, imagens): sem mouse
             return
-        w = vtk.vtkScalarBarWidget()
+        w = vtkScalarBarWidget()
         w.SetInteractor(interactor)
         w.SetScalarBarActor(barra)
         w.SetRepositionable(True)

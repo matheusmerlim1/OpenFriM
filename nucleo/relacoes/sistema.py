@@ -31,8 +31,8 @@ class Sistema:
                 i = pai[i]
             return i
         if len(slots) > 1:
-            from scipy.spatial import cKDTree
-            for i, j in cKDTree(P).query_pairs(TOL):
+            from nucleo.proximidade import pares_proximos      # caso pequeno sem SciPy (abertura rápida)
+            for i, j in pares_proximos(P, TOL):
                 ri, rj = acha(i), acha(j)
                 if ri != rj:
                     pai[max(ri, rj)] = min(ri, rj)
@@ -56,9 +56,8 @@ class Sistema:
                     fixo[self.grupo[f"A{o['id']}.{x}"]] = True
         nos = np.array(list(getattr(m, "juntas", {}).values()), float).reshape(-1, 3)
         if len(nos) and len(self.X):
-            from scipy.spatial import cKDTree
-            d, _ = cKDTree(nos).query(self.X)
-            fixo |= d <= TOL
+            from nucleo.proximidade import perto_de
+            fixo |= perto_de(nos, self.X, TOL)
         for r in e["relacoes"]:
             if r["tipo"] == "fixa" and r.get("linha") is None:   # linha fixa: resíduo (pontas deslizam)
                 for g in self.grupos_de(r["refs"][0]):

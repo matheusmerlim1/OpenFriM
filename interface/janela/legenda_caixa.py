@@ -55,11 +55,11 @@ def legenda_caixa(jan, pl, entradas, face: str, tam, chave: str, interactor=None
         interactor = getattr(iren, "interactor", None) if iren is not None else None
     if interactor is None:                                   # vista fora da tela (testes, imagens): sem mouse
         return leg
-    import vtk
-    w = vtk.vtkBorderWidget()
+    from vtkmodules.vtkInteractionWidgets import vtkBorderRepresentation, vtkBorderWidget   # não 'import vtk'
+    w = vtkBorderWidget()
     w.SetInteractor(interactor)
     w.SetCurrentRenderer(pl.renderer)
-    rep = vtk.vtkBorderRepresentation()
+    rep = vtkBorderRepresentation()
     w.SetRepresentation(rep)
     rep.SetPosition(*leg.GetPosition())
     rep.SetPosition2(*leg.GetPosition2())
