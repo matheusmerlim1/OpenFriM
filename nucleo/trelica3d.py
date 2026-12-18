@@ -173,8 +173,9 @@ def gerar(m, t: dict) -> list[int]:
     from nucleo.modelador import APOIOS, definir_apoio, definir_rotulas, importar_linhas
     for k in ("vaos_c", "vaos_l"):                            # lista de vãos guardada limpa: "2000;2500;3000"
         t[k] = ";".join(f"{v:g}" for v in A.lista_vaos(t.get(k, "")))
-    for p in TG.PAPEIS:                                       # perfil digitado em polegadas → nome em mm
-        t[f"p_{p}"] = TP.canonico(t.get(f"p_{p}", PADRAO[f"p_{p}"]))
+    for p in TG.PAPEIS:                                       # perfil digitado em polegadas → nome em mm (seção que
+        v = t.get(f"p_{p}", PADRAO[f"p_{p}"])                 # já está no modelo, ex. do SOLIDWORKS: fica)
+        t[f"p_{p}"] = v if v in m.secoes else TP.canonico(v)
     inteiros = segmentos(m, t)                                # erro antes de mexer no modelo
     from nucleo.andaime_exc import mover
     desl = deslocamentos(t, inteiros)

@@ -1,6 +1,6 @@
 """Botões da aba 2 Perfil — soldagem (Chapa, Canto, ferramentas de solda, Lista de soldas) — e a aba própria
 3 Treliça e pau de carga (pedido de 16/dez): Treliça de N tubos, Torre, Andaime, Contraventamento entre duas linhas,
-Mão francesa, Plataforma e Pega viga (17/dez) | edição tubo a tubo | Cabo só à tração | Verificar abraçadeiras (17/dez)."""
+Mão francesa, Plataforma e Pega viga (17/dez), Combinar em treliça (18/dez) | edição tubo a tubo | Cabo só à tração | Verificar abraçadeiras (17/dez)."""
 from __future__ import annotations
 
 SOLDAGEM = (
@@ -68,6 +68,11 @@ def aba_pau_de_carga(j, cm, c):
     p = cm.aba("3 Treliça e pau de carga", "Pau de carga e andaime: treliça de N tubos, torre, andaime, "
                "contraventamento, ajuste tubo a tubo e cabos")
     _grandes(j, p, c, PAU_DE_CARGA[:3] + PLATAFORMA + PAU_DE_CARGA[3:5] + PEGA_VIGA)
+    j.ac_combinar = c("trelica", "Combinar em treliça", lambda: j.esb.iniciar_combinar(sorted(j.barras_realcadas())),
+                      "Barras soltas (ex.: os membros importados do SOLIDWORKS, um por perfil, linhas partidas) viram "
+                      "UMA Treliça editável: o programa reconhece banzos, montantes, diagonais, passo e perfis; escolha "
+                      "as barras (árvore ou clique na vista), confira a prévia e ✓ (Ctrl+Z desfaz)")
+    p.grande(j.ac_combinar)
     p.separador()
     _grandes(j, p, c, PAU_DE_CARGA[5:8])
     p.separador()

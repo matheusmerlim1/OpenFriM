@@ -26,15 +26,16 @@ def test_perfil_no_solidworks_fica_igual_ao_solido_do_programa():
     m = _galpao()
     pl = G.planejar(m)
     assert sum(len(v) for v in pl["membros"].values()) == len(m.barras)
-    usados = {n: 0 for n in pl["membros"]}
     erro = 0.0
-    for f in sorted(m.barras):
-        nome = m.barras[f]["secao"]
-        p1, p2, ang = pl["membros"][nome][usados[nome]]
-        usados[nome] += 1
-        for esperado, anel in zip(P3.solido(m, f)[0], pl["perfis"][nome]):
-            erro = max(erro, float(np.abs(esperado - G.vertices_previstos(p1, p2, anel, ang)).max()))
+    for mb, L in pl["membros"].items():
+        for f, (p1, p2, ang) in zip(pl["barras"][mb], L):
+            assert pl["secao_de"][mb] == m.barras[f]["secao"]
+            for esperado, anel in zip(P3.solido(m, f)[0], pl["perfis"][pl["perfil_de"][mb]]):
+                erro = max(erro, float(np.abs(esperado - G.vertices_previstos(p1, p2, anel, ang)).max()))
     assert erro < 1e-6
+    for mb, L in pl["membros"].items():                             # a linha do esboço fica no nó (18/dez)
+        for f, (p1, p2, _) in zip(pl["barras"][mb], L):
+            assert np.allclose(p1, m.juntas[m.barras[f]["i"]]) and np.allclose(p2, m.juntas[m.barras[f]["j"]])
 
 
 def test_base_do_perfil_tem_a_mao_do_solidworks():

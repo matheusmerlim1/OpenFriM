@@ -67,6 +67,10 @@ class BarraUnicaMixin:
         b = self.proj.sap.barras[f]
         m.addAction(f"Remover perfil (barra {f}, {b['secao']})", lambda: self.excluir_barras_vista([f]))
         m.addAction("Selecionar o membro inteiro", lambda: self._marcar_membro(f))
+        from interface.esboco.acoes_combinar import barras_ligadas
+        from nucleo.trelica3d import da_barra
+        if da_barra(self.proj.sap, f) is None:                  # barras soltas ligadas a ela → Combinar em treliça
+            m.addAction("Combinar em treliça…", lambda: self.esb.iniciar_combinar(barras_ligadas(self.proj.sap, f)))
         from interface.janela.detalhes_verif import acao_menu
         acao_menu(self, m, f)                                   # "Detalhes da verificação…" (17/dez), se verificada
         return m

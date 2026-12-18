@@ -126,6 +126,10 @@ class PerfisMixin:
             return
         if acao == "editar_perfil":
             return self.editar_perfil(p)
+        if acao == "combinar":                                   # vários membros marcados → Combinar em treliça
+            from nucleo.arvore_modelo import grupos_membros
+            gm = grupos_membros(self.proj.sap)
+            return self.esb.iniciar_combinar(sorted({f for ch in p[1] for f in gm.get(tuple(ch[1:]), [])}))
         if acao == "editar_nodais":
             from interface.janela.editar_cargas_nos import editar
             return editar(self, p)

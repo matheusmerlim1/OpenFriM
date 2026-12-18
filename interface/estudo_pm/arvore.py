@@ -338,6 +338,7 @@ class ArvoreEstudo(ArvoreAdiadaMixin, QTreeWidget):
         if len(varios) > 1:                                        # Shift/Ctrl: material ou exclusão de todos
             todos = ("membros", tuple(varios))
             mn.addAction(f"Editar material dos {len(varios)} perfis…", lambda: self.acao.emit("material", todos))
+            mn.addAction(f"Combinar os {len(varios)} perfis em treliça…", lambda: self.acao.emit("combinar", todos))
             mn.addAction(f"Excluir os {len(varios)} perfis (Del)", lambda: self.excluir.emit(todos))
             return mn
         if ch[0] == "membro":
