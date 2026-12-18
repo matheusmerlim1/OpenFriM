@@ -8,6 +8,15 @@ from nucleo import cantos as K
 DUPLO = ("cantos", "canto", "recurso_chapa", "acessorio", "area", "grupo_areas")
 EXCLUIVEIS = ("canto", "recurso_chapa")
 NOMES_RECURSO = {"cortes": "Corte", "furos_assist": "Furo", "chanfros": "Chanfro", "furos_esboco": "Furo"}
+ICONE_EXTRA = {"linha": "trelica", "envolve": "andaime"}    # treliça da linha; envolvente = forma do Andaime
+
+
+def nome_icone(tipo: str) -> str:
+    """Ícone da feature do pau de carga/andaime na árvore = o do botão que a cria (ribbon_soldagem: o tipo "pegaviga"
+    tem o ícone "pega_viga" — a árvore usava o tipo como nome e o Pega viga ficava sem ícone, 18/dez)."""
+    from interface.janela.ribbon_soldagem import PAU_DE_CARGA, PEGA_VIGA, PLATAFORMA
+    botoes = {modo: ic for modo, ic, *_ in PAU_DE_CARGA + PLATAFORMA + PEGA_VIGA}
+    return ICONE_EXTRA.get(tipo) or botoes.get(tipo, tipo)
 
 
 def itens(arv, m, e):
