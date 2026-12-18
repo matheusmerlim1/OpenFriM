@@ -118,9 +118,9 @@ class CargaCliqueMixin(CargaCliqueVistaMixin):
             self.desenhar()
 
     def _cc_ajuda(self) -> str:
-        alvo = "NÓS" if CC.alvo(self.cc_tipo) == "nos" else "BARRAS"
+        alvo = "nos NÓS" if CC.alvo(self.cc_tipo) == "nos" else "nas BARRAS"
         linha = " ou nas LINHAS (fixa as duas pontas)" if self.cc_tipo == "apoio" else ""
-        return (f"clique nos {alvo}{linha} da vista (clicar de novo tira); Ctrl + arrastar = janela de seleção. A "
+        return (f"clique {alvo}{linha} da vista (clicar de novo tira); Ctrl + arrastar = janela de seleção. A "
                 "vista mostra a prévia. ✓ aplica e fecha, Recarregar aplica e continua, ✗ cancela, Ctrl+Z desfaz.")
 
     # ---- campos ------------------------------------------------------------------------------------------------

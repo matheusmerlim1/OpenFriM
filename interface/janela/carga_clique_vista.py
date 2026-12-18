@@ -55,6 +55,11 @@ class CargaCliqueVistaMixin:
             av = CC.avisos_parametros(self.cc_tipo, self.cc_parametros())
         except ValueError as e:
             av = [str(e)]
+        par = self.cc_parametros()
+        if self.cc_tipo == "dist" and par.get("reparte") == "pressao" and not par.get("norma"):   # F = p·A antes
+            F, n = par["valor"] * par["area"], len(self.cc_sel)
+            txt += (f"<br>F = p·A = {CC._fmt(par['valor'])} × {CC._fmt(par['area'])} = <b>{CC._fmt(F)} kN</b>" +
+                    (f"; {CC._fmt(F / n)} kN em cada uma das {n} barra(s)" if n else ""))
         if av:
             txt += "<br><span style='color:#e65100'>⚠ " + "<br>⚠ ".join(av) + "</span>"
         self.pcc.definir_sel(txt)

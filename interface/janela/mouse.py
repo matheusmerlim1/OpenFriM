@@ -126,7 +126,7 @@ class MouseMixin:
             if self._tag_clique is not None and hasattr(obj, "GetCommand"):
                 obj.GetCommand(self._tag_clique).SetAbortFlag(1)
             return
-        if self.proj and self.cc_ativo():                          # Carga por clique: clique/Ctrl + arrastar (17/dez)
+        if self.proj and self.cc_ativo():                          # painel de cargas: clique/Ctrl + arrastar (17/dez)
             if self.cc_apertou(*obj.GetEventPosition(), bool(obj.GetControlKey())) and self._tag_clique is not None:
                 obj.GetCommand(self._tag_clique).SetAbortFlag(1)
             return
