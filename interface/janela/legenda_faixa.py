@@ -15,13 +15,13 @@ MARGEM = 0.012                     # fração da largura da imagem em volta das 
 
 def legendas(ren) -> list:
     """Legendas de caixa (vtkLegendBoxActor) visíveis no renderer."""
-    import vtk
+    from vtkmodules.vtkRenderingAnnotation import vtkLegendBoxActor   # não 'import vtk'
     props = ren.GetViewProps()
     props.InitTraversal()
     out = []
     for _ in range(props.GetNumberOfItems()):
         p = props.GetNextProp()
-        if isinstance(p, vtk.vtkLegendBoxActor) and p.GetVisibility():
+        if isinstance(p, vtkLegendBoxActor) and p.GetVisibility():
             out.append(p)
     return out
 
@@ -57,7 +57,7 @@ def separar(pl) -> dict | None:
     """Põe as legendas de caixa do plotter (fora da tela, câmera já posta) numa faixa à direita e reenquadra o modelo
     se preciso. Devolve {"modelo": caixa do modelo, "legendas": [caixas], "faixa": x inicial} em pixels, ou None
     se não houver legenda."""
-    import vtk
+    from vtkmodules.vtkRenderingCore import vtkRenderer   # não 'import vtk'
     ren = pl.renderer
     legs = legendas(ren)
     if not legs:
@@ -68,7 +68,7 @@ def separar(pl) -> dict | None:
     cabia = _dentro(caixa_modelo(ren), (0, 0, W, H))
     larg = min(max(leg.GetPosition2()[0] for leg in legs) + 2 * MARGEM, 0.45)
     ren.SetViewport(0.0, 0.0, 1.0 - larg, 1.0)
-    faixa = vtk.vtkRenderer()
+    faixa = vtkRenderer()
     faixa.SetViewport(1.0 - larg, 0.0, 1.0, 1.0)
     faixa.SetBackground(ren.GetBackground())
     faixa.InteractiveOff()
