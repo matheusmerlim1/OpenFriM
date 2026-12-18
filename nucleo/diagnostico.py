@@ -303,9 +303,12 @@ def _diagnosticar(proj, aisc, abrac_res, analise, limite_flecha, sugerir, cortan
             atencao.append({"barra": f, "nome": _nome_barra(m, f), "secao": r["secao"], "razao": r["razao"],
                             "combo": r["combo"]})
     if cortante and aisc:
+        lote = SG.cortantes_acima(proj, [f for f, _ in ordem], analise, aco, norma, metodo)   # em lote (18/dez)
         for f, r in ordem:
-            pts = cache_pts.get(f) or SG.estacoes_todas(proj, f, analise, aco)
-            v = SG.cortante(proj, f, pts, norma, metodo)
+            if lote is not None:
+                v = lote.get(f)
+            else:
+                v = SG.cortante(proj, f, cache_pts.get(f) or SG.estacoes_todas(proj, f, analise, aco), norma, metodo)
             if v and v["razao"] > 1.0:
                 falhas.append({"tipo": "cortante", "barra": f, "nome": _nome_barra(m, f), "secao": r["secao"],
                                "razao": v["razao"], "combo": v["combo"], "estacao": v["estacao"],

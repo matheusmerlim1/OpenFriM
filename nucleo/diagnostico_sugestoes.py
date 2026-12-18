@@ -57,9 +57,17 @@ def _familia(proj, f: int) -> tuple[str | None, dict, list[str]]:
     fam = cat[nome].get("familia") if nome else None
     from nucleo.edicao.constantes import FORMAS
     forma = str(s.get("Shape", ""))
-    cands = [k for k, p in cat.items() if "forma" in p and FORMAS.get(p["forma"]) == forma and "A" in p
-             and (fam is None or p.get("familia") == fam)]
-    return nome, s, cands
+    ch = (forma, fam)
+    if _CANDS.get("cat") is not cat or _CANDS.get("n") != len(cat):     # catálogo novo/mudado: esquece as listas
+        _CANDS.clear()
+        _CANDS.update(cat=cat, n=len(cat))
+    if ch not in _CANDS:                             # a mesma lista para todas as barras da família (18/dez)
+        _CANDS[ch] = [k for k, p in cat.items() if "forma" in p and FORMAS.get(p["forma"]) == forma and "A" in p
+                      and (fam is None or p.get("familia") == fam)]
+    return nome, s, list(_CANDS[ch])
+
+
+_CANDS: dict = {}                                    # {"cat": catálogo, "n": tamanho, (forma, família): [nomes]}
 
 
 def proximo_perfil(proj, f: int, r: dict, pts: dict | None = None, inercia_min: float | None = None) -> dict | None:
@@ -133,6 +141,65 @@ def cortante(proj, f: int, pts: dict, norma: str, metodo: str) -> dict | None:
                     melhor = {"razao": rz, "V": abs(p[eixo]) / 1e3, "Vc": Vc / 1e3, "eixo": eixo, "combo": c,
                               "estacao": p["x"], "criterio": f"0,6·Fy·Aw → {crit}"}
     return melhor
+
+
+def cortantes_acima(proj, fs: list, analise: str, combos: list[str], norma: str, metodo: str) -> dict | None:
+    """{barra: cortante(...)} das barras de fs com razão Vr/Vc > 1 — a mesma conta de cortante() com
+    estacoes_todas(), em lote por combinação (18/dez: ~2 s no modelo grande, barra a barra). Mesma ordem de busca
+    (eixo V2, V3; combinações; estações) e a mesma estação vencedora (a 1ª da maior razão); o dict da vencedora sai
+    da mesma linha da tabela. None (quem chama usa cortante()) se aparece NaN nos esforços."""
+    import numpy as np
+
+    from nucleo.abracadeiras_lote import colunas
+    from nucleo.detalhes_barra import _estacao
+    from nucleo.projeto_rodadas import esforcos_guardados
+    from nucleo.saida_sap import tabela_esforcos
+    m = proj.sap
+    k, crit = fator_cortante(norma, metodo)
+    fa = np.asarray(sorted(set(fs)), np.int64)
+    if not len(fa):
+        return {}
+    vc = np.full((len(fa), 2), np.nan)
+    for q, f in enumerate(fa.tolist()):
+        s = m.secoes.get(m.barras[f]["secao"], {})
+        Fy = m.materiais.get(s.get("Material"), {}).get("Fy")
+        for e, Aw in enumerate((s.get("AS2"), s.get("AS3"))):
+            if Fy and Aw:
+                vc[q, e] = k * 0.6 * Fy * float(Aw)
+    tem, best = np.zeros(len(fa), bool), np.zeros(len(fa))
+    info: dict = {}
+    for e, eixo in enumerate(("V2", "V3")):
+        for c in combos:
+            rod = proj.rodadas.get((c, analise))
+            if rod is None:
+                continue
+            fr, _, cols = colunas(proj, rod)
+            pos = np.minimum(np.searchsorted(fa, fr), len(fa) - 1)
+            linhas = np.flatnonzero((fa[pos] == fr) & ~np.isnan(vc[pos, e]))
+            if not len(linhas):
+                continue
+            g = pos[linhas]
+            rz = np.abs(cols[eixo][linhas] * 1e3) / vc[g, e]
+            if np.isnan(rz).any():
+                return None
+            mx = np.full(len(fa), -np.inf)
+            np.maximum.at(mx, g, rz)
+            pri = np.full(len(fa), len(fr))
+            eq = rz == mx[g]
+            np.minimum.at(pri, g[eq], linhas[eq])
+            presente = pri < len(fr)
+            upd = presente & (~tem | (mx > best))
+            for q in np.flatnonzero(upd).tolist():
+                info[q] = (c, eixo, int(pri[q]), float(vc[q, e]))
+            best = np.where(upd, mx, best)
+            tem |= presente
+    out = {}
+    for q in np.flatnonzero(tem & (best > 1.0)).tolist():
+        c, eixo, lin, Vc = info[q]
+        p = _estacao(esforcos_guardados(proj, proj.rodadas[(c, analise)], -1, tabela_esforcos, copiar=False)[lin])
+        out[int(fa[q])] = {"razao": abs(p[eixo]) / Vc, "V": abs(p[eixo]) / 1e3, "Vc": Vc / 1e3, "eixo": eixo,
+                           "combo": c, "estacao": p["x"], "criterio": f"0,6·Fy·Aw → {crit}"}
+    return out
 
 
 def inercia_para_flecha(proj, f: int, razao_flecha: float) -> dict | None:

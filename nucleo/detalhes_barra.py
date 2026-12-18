@@ -53,7 +53,24 @@ def estacoes_por_barra(proj, rod) -> dict:
 
 def estacoes_barra(proj, f: int, rod) -> list[dict]:
     """Estações da barra numa rodada, em N e N·mm (a entrada das funções de norma, como Projeto.verificar_aisc).
-    Cópias (quem chama pode mexer) do índice estacoes_por_barra."""
+    Cópias (quem chama pode mexer) do índice estacoes_por_barra — ou, sem o índice montado, só as linhas da barra
+    (18/dez: o diagnóstico de 2 barras montava o índice de todas, ~1 s no modelo grande): a tabela tem as barras em
+    ordem crescente e as estações de cada uma juntas, então a faixa sai por busca binária; as mesmas linhas, na
+    mesma ordem."""
+    g = rod.__dict__.get("_estacoes")
+    if g is None:
+        from nucleo.abracadeiras_lote import colunas
+        from nucleo.projeto_rodadas import esforcos_guardados
+        from nucleo.saida_sap import tabela_esforcos
+        tab = esforcos_guardados(proj, rod, -1, tabela_esforcos, copiar=False)
+        fr = colunas(proj, rod)[0]
+        h = rod.__dict__.get("_faixas")
+        if h is None or h[0] is not tab or h[1] is not fr:          # em ordem e do tamanho da tabela? (uma vez)
+            h = rod.__dict__["_faixas"] = (tab, fr, len(fr) == len(tab) and bool((np.diff(fr) >= 0).all()))
+        if h[2]:
+            a, b = (int(np.searchsorted(fr, f, side=s)) for s in ("left", "right"))
+            if all(tab[k]["Frame"] == f for k in range(a, b)):
+                return [_estacao(tab[k]) for k in range(a, b)]
     return [dict(p) for p in estacoes_por_barra(proj, rod).get(f, ())]
 
 
