@@ -57,3 +57,35 @@ def test_eixos_z_em_lote_igual_ao_eixos_locais():
     z = O.eixos_z(xi, xj, beta)
     ref = np.array([eixos_locais(a, b, t)[2] for a, b, t in zip(xi, xj, beta)])
     assert np.array_equal(z.view(np.int64), ref.view(np.int64))
+
+
+@sem_opensees
+@pytest.mark.parametrize("chave", ["predio", "galpao", "plataforma"])
+def test_modelos_prontos_iguais_ao_caminho_antigo(chave, tmp_path, monkeypatch):
+    """Regressão da rodada 6 de tempo (18/dez) nos modelos prontos do programa: 1ª ordem em lote (recorders binários,
+    análise declarada uma vez, em fluxo) e 2ª ordem = o caminho antigo (texto, uma combinação por processo), bit a bit."""
+    from nucleo import modelos_prontos as MP
+    from nucleo.projeto import Projeto
+    m = MP.gerar(chave)
+    a = Projeto(tmp_path / "a.$2k", tmp_path / "ta", m)
+    novos = {an: a.rodar_varias(a.combos, an, "opensees") for an in ("1a", "2a")}
+    monkeypatch.setattr(OS, "ANALISES", ())
+    b = Projeto(tmp_path / "b.$2k", tmp_path / "tb", m)
+    for an, rs in novos.items():
+        for c, r in zip(a.combos, rs):
+            rb = b.rodar(c, an, "opensees")
+            assert not isinstance(r, Exception), r
+            _iguais(r.passos, rb.passos)
+
+
+@sem_opensees
+def test_tempo_lote_1a_folgado(tmp_path):
+    """Tempo (limite folgado, máquina ocupada): 1ª ordem de 8 combinações num andaime de ~2 mil barras."""
+    import time
+
+    from nucleo.projeto import Projeto
+    p = Projeto(tmp_path / "a.$2k", tmp_path / "t", andaime_grande(6, 2, 5, 8))
+    t = time.perf_counter()
+    rs = p.rodar_varias(p.combos, "1a", "opensees")
+    assert not any(isinstance(r, Exception) for r in rs)
+    assert time.perf_counter() - t < 20.0
