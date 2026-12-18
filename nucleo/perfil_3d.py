@@ -38,8 +38,8 @@ def _contorno_catalogo(s: dict):
             return [np.asarray(a, float).reshape(-1, 2) for a in s["Contorno"]]
         except (ValueError, TypeError):
             return None
-    from .modelador import catalogo
-    c = catalogo().get(s.get("Perfil") or s.get("SectionName"))
+    from .edicao.secoes import entrada                # catálogo inteiro só se já lido (abrir logo ao iniciar)
+    c = entrada(s.get("Perfil") or s.get("SectionName"))
     if not c or "contorno" not in c:
         return None
     d, b = float(s.get("t3", 0) or 0), float(s.get("t2", 0) or 0)

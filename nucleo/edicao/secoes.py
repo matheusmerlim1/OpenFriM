@@ -26,6 +26,39 @@ def catalogo() -> dict:
     return cat
 
 
+def entrada(nome):
+    """= catalogo().get(nome), sem esperar o catálogo inteiro quando ele ainda não foi lido (rodada 8 de tempo):
+    catálogo próprio, depois o do SOLIDWORKS pelo índice (nucleo.perfis_sw_indice), depois Meus perfis — a mesma
+    precedência do catalogo(). Sem índice válido, lê o catálogo inteiro (como antes)."""
+    if catalogo.cache_info().currsize:
+        return catalogo().get(nome)
+    prop = catalogo_proprio()
+    if nome in prop:
+        return prop[nome]
+    from nucleo import perfis_sw as PS
+    from nucleo.perfis_sw_indice import SEM_INDICE, entrada as entrada_sw
+    e = entrada_sw(PS.ARQ_CATALOGO, nome)
+    if e is SEM_INDICE:
+        return catalogo().get(nome)
+    return e if e is not None else _meus_perfis().get(nome)
+
+
+def _meus_perfis() -> dict:
+    """Meus perfis (arquivo pequeno), relido só quando o arquivo muda."""
+    from nucleo import perfis_usuario as PU
+    try:
+        st = PU.arquivo().stat()
+        chave = (str(PU.arquivo()), st.st_size, st.st_mtime_ns)
+    except OSError:
+        chave = None
+    if _MEUS.get("chave") != chave or chave is None:
+        _MEUS.update(chave=chave, dados=PU.carregar())
+    return _MEUS["dados"]
+
+
+_MEUS: dict = {}
+
+
 def precarregar():
     """Lê o catálogo numa thread (rodada 2 de tempo, 17/dez): a janela não espera os ~25 MB do catálogo do
     SOLIDWORKS (~0,6–0,8 s) para aparecer; a leitura corre enquanto a janela está parada, e quem pedir o catálogo

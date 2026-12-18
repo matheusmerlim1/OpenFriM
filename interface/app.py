@@ -168,8 +168,7 @@ class Janela(MenusMixin, BarraArquivoMixin, RibbonMixin, ArquivoMixin, AnaliseMi
             QTimer.singleShot(2500, lambda: self.procurar_atualizacao(manual=False))
         if not fora_da_tela:
             _atu.renovar_instalador()
-            from nucleo.edicao.secoes import precarregar
-            precarregar()                                        # catálogo de perfis em 2º plano (janela já pronta)
+        self._aquecer = not fora_da_tela                         # catálogo de perfis etc. depois da 1ª pintura (aquecer)
         if not opensees_disponivel():
             self.log("OpenSees.exe não encontrado — o instalador do OpenFriM baixa o OpenSees do site oficial; se já "
                      "tem um, use Arquivo › Configurar OpenSees. Até lá dá para usar o solver interno (1ª/2ª ordem e flambagem).")
@@ -199,6 +198,9 @@ class Janela(MenusMixin, BarraArquivoMixin, RibbonMixin, ArquivoMixin, AnaliseMi
         if not getattr(self, "_mostrada", False):         # larguras dos painéis só valem com a janela na tela
             self._mostrada = True
             self._tamanhos_docks()
+            if getattr(self, "_aquecer", False):
+                from interface import aquecer
+                aquecer.agendar(self)
 
     def closeEvent(self, ev):
         if self._descartar_ok():
