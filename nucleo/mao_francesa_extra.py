@@ -84,9 +84,11 @@ def transversais(t: dict, L: float) -> list[float] | None:
     return xs
 
 
-def cabos_pos(t: dict, L: float) -> list[float]:
-    """Posições dos cabos (mm da raiz) — vazio = as dos pendurais."""
-    xs = _lista(t, "mf_cabo_pos") if _p(t, "mf_suporte") == "cabos" else []
+def cabos_pos(t: dict, L: float, R0=(0.0, 0.0, 0.0), d=(1.0, 0.0, 0.0)) -> list[float]:
+    """Posições dos cabos (mm da raiz) — vazio = as dos pendurais. Como nos pendurais, cada entrada pode ser um ponto
+    (x, y, z) projetado no eixo do braço (raiz R0, direção d)."""
+    from nucleo.mao_francesa_pos import posicoes
+    xs = posicoes(_p(t, "mf_cabo_pos"), R0, d) if _p(t, "mf_suporte") == "cabos" else []
     if any(x >= L for x in xs):
         raise ValueError(f"cabo fora do braço (até {L:.0f} mm)")
     if xs and not any(_p(t, k) for k in ("mf_anc_x", "mf_anc_y", "mf_anc_z")):
