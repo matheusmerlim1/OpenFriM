@@ -141,31 +141,42 @@ class IndiceEixos:
     """Grade das retas A[k]→B[k] para eixos_com_ponto sem varrer todas a cada ponto (importar_linhas: ~7 000 pontos ×
     ~7 000 barras ao refazer o andaime grande, 2,3 s, 18/dez). Cada reta entra nas células da sua caixa (folga
     tol + 2·FOLGA): quem passa no filtro de eixos_com_ponto está nela. com_ponto devolve os MESMOS índices de
-    eixos_com_ponto(A, B, p, tol) — a mesma conta, só nas retas da célula do ponto (e nas longas demais, sempre)."""
+    eixos_com_ponto(A, B, p, tol) — a mesma conta, só nas retas da célula do ponto (e nas longas demais, sempre).
+    A grade só é montada depois de POUCAS consultas varrendo tudo (montar custa ~100 varreduras: uma feature pequena
+    num modelo grande faz poucas consultas)."""
 
     MAX_CEL = 4096                               # reta com mais células que isso fica na lista "sempre"
+    VARRER = 100                                 # consultas antes de montar a grade
 
     def __init__(self, A: np.ndarray, B: np.ndarray, tol: float, tam: float = 500.0):
         self.A, self.B, self.tol, self.tam = A, B, float(tol), float(tam)
-        self.grade: dict = {}
-        sempre = []
-        f = tol + 2 * FOLGA
-        if len(A):
-            lo = np.floor((np.minimum(A, B) - f) / tam).astype(int)
-            hi = np.floor((np.maximum(A, B) + f) / tam).astype(int)
-            for k in range(len(A)):
-                (x0, y0, z0), (x1, y1, z1) = lo[k], hi[k]
-                if (x1 - x0 + 1) * (y1 - y0 + 1) * (z1 - z0 + 1) > self.MAX_CEL:
-                    sempre.append(k)
-                    continue
-                for x in range(x0, x1 + 1):
-                    for y in range(y0, y1 + 1):
-                        for z in range(z0, z1 + 1):
-                            self.grade.setdefault((x, y, z), []).append(k)
-        self.sempre = sempre
+        self.grade, self.sempre, self.n = None, [], 0
+
+    def _montar(self):
+        A, B, tam = self.A, self.B, self.tam
+        self.grade = {}
+        f = self.tol + 2 * FOLGA
+        if not len(A):
+            return
+        lo = np.floor((np.minimum(A, B) - f) / tam).astype(int)
+        hi = np.floor((np.maximum(A, B) + f) / tam).astype(int)
+        for k in range(len(A)):
+            (x0, y0, z0), (x1, y1, z1) = lo[k], hi[k]
+            if (x1 - x0 + 1) * (y1 - y0 + 1) * (z1 - z0 + 1) > self.MAX_CEL:
+                self.sempre.append(k)
+                continue
+            for x in range(x0, x1 + 1):
+                for y in range(y0, y1 + 1):
+                    for z in range(z0, z1 + 1):
+                        self.grade.setdefault((x, y, z), []).append(k)
 
     def com_ponto(self, p) -> np.ndarray:
         p = np.asarray(p, float)
+        self.n += 1
+        if self.grade is None:
+            if self.n <= self.VARRER:
+                return eixos_com_ponto(self.A, self.B, p, self.tol)
+            self._montar()
         cel = tuple(int(v) for v in np.floor(p / self.tam))
         c = self.grade.get(cel, [])
         if self.sempre:

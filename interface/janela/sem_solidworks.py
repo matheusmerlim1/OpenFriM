@@ -170,6 +170,6 @@ class SemSolidworksMixin:
         if not redesenhar:
             return r
         self.editor.recarregar()
-        self._modelo_mudou()
+        self._modelo_mudou(desenhar=False)
         self.desenhar()
         return r

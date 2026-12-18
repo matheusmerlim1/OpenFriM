@@ -36,7 +36,7 @@ class PlanoMixin:
         if self.membro:
             self._membro_sel([])
         self.j.editor.recarregar()
-        self.j._modelo_mudou()
+        self.j._modelo_mudou(desenhar=False)
         self.j.desenhar()
         self.j.log(f"{nome} ({len(self.historico)} para desfazer, {len(self.refazer)} para refazer)")
         return True

@@ -170,5 +170,5 @@ class AbracEditarMixin:
     def _abrac_mudou(self):
         self._abrac_cache = None
         self.editor.recarregar()
-        self._modelo_mudou()
+        self._modelo_mudou(desenhar=False)
         self.desenhar()

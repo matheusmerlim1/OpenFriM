@@ -36,7 +36,7 @@ def test_indice_eixos_igual_a_eixos_com_ponto(tol):
     B_[:5] = A_[:5] + np.array([1e6, 1e6, 1e6])                    # longas demais: lista "sempre"
     B_[5] = A_[5]                                                    # comprimento zero
     ie = FG.IndiceEixos(A_, B_, tol)
-    assert ie.sempre == [0, 1, 2, 3, 4]
+    ie.VARRER = 3                                                    # varre nas 3 primeiras, depois a grade
     u = (B_ - A_)[10:200] / np.maximum(np.linalg.norm((B_ - A_)[10:200], axis=1), 1e-9)[:, None]
     pts = list(A_[10:200] + u * r.uniform(0, 3000, (190, 1)) + r.uniform(-1.2, 1.2, (190, 3)) * tol) + \
         list(r.uniform(-5000, 5000, (200, 3))) + [A_[7], B_[8]]
@@ -45,7 +45,7 @@ def test_indice_eixos_igual_a_eixos_com_ponto(tol):
         a, b = FG.eixos_com_ponto(A_, B_, p, tol), ie.com_ponto(p)
         assert np.array_equal(a, b)
         n += len(a)
-    assert n > 50                                                    # o teste acha retas de verdade
+    assert n > 50 and ie.sempre == [0, 1, 2, 3, 4]                                                    # o teste acha retas de verdade
 
 
 def _pes_antigo(segs):
@@ -116,3 +116,37 @@ def test_refazer_andaime_com_cargas_e_tempo_folgado():
     assert (sorted(map(tuple, (np.round(m.juntas[j], 6) for j in m.juntas))), len(m.barras), len(m.restricoes)) \
         == antes
     assert len(m.padroes["DEAD"].nos) == 1 and m.padroes["DEAD"].barras and not t.get("_perdidas")
+
+
+def _barra_perto_antiga(m, p, fora, alcance):
+    melhor = None
+    for f, b in m.barras.items():
+        if f in fora:
+            continue
+        a, c = np.asarray(m.juntas[b["i"]], float), np.asarray(m.juntas[b["j"]], float)
+        L = float(np.linalg.norm(c - a))
+        if L < 1e-9:
+            continue
+        u = (c - a) / L
+        q = a + u * min(max(float((p - a) @ u), 0.0), L)
+        dist = float(np.linalg.norm(p - q))
+        if dist <= alcance and (melhor is None or dist < melhor[2]):
+            melhor = (f, q, dist)
+    return melhor
+
+
+def test_barra_perto_da_mao_francesa_igual_a_antiga():
+    from nucleo import mao_francesa as MF
+    m = M.novo_modelo()
+    t = _andaime(m)
+    j0, j1 = M.adicionar_no(m, 9000.0, 0, 0), M.adicionar_no(m, 9100.0, 0, 0)
+    f0 = M.adicionar_barra(m, j0, j1, m.barras[t["barras"][0]]["secao"])
+    m.juntas[j1] = m.juntas[j0].copy()                                           # barra de comprimento zero
+    r = np.random.default_rng(5)
+    for p in list(r.uniform(-500, 5500, (60, 3))) + [np.array([2500.0, -300.0, 2000.0]), m.juntas[j0]]:
+        for alc in (100.0, 400.0, 1e4):
+            fora = set(t["barras"][:40])
+            a, b = MF._barra_perto(m, p, fora, alc), _barra_perto_antiga(m, p, fora, alc)
+            assert (a is None) == (b is None) and (a is None or (a[0] == b[0] and np.array_equal(a[1], b[1])
+                                                                  and a[2] == b[2]))
+    assert f0 in m.barras

@@ -185,7 +185,7 @@ class AcoesMembroMixin:
         if fechar:
             self.fechar_membro(redesenhar=False)
         self.j.editor.recarregar()
-        self.j._modelo_mudou()
+        self.j._modelo_mudou(desenhar=not fechar)
         if fechar:
             self.j.desenhar()
         return r

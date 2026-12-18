@@ -78,3 +78,23 @@ def test_tempo_previa_folgado(j, monkeypatch, campo):
     for k in range(5):
         j.esb.pfs.definir(campo, 3000.0 + 500 * k)
     assert time.perf_counter() - t0 < 5.0                                   # medido: ~0,05 s (limite folgado)
+
+
+def test_desfazer_desenha_a_vista_uma_vez(j, monkeypatch):
+    """Ctrl+Z desenhava a vista 2× (_modelo_mudou já desenha; o desfazer desenhava de novo): agora 1×, com o modelo
+    de antes e a mesma imagem de um 2º desenho."""
+    t = _andaime(j, monkeypatch)
+    off = _vista_fora_da_tela(j, monkeypatch)
+    j.esb._editar_feature(t)
+    j.esb.pfs.definir("altura", 6000.0)
+    j.esb.aplicar_solda()
+    assert len(j.proj.sap.barras) > 62
+    n = []
+    orig = type(j).desenhar
+    monkeypatch.setattr(type(j), "desenhar", lambda self, *a, **k: (n.append(1), orig(self, *a, **k))[1])
+    j.desfazer()
+    assert len(n) == 1 and len(j.proj.sap.barras) == 62
+    uma = _imagem(j)
+    j.desenhar()
+    assert np.array_equal(uma, _imagem(j))
+    off.close()

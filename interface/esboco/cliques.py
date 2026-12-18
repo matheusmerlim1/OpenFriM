@@ -326,7 +326,7 @@ class CliquesMixin:
         if r["barras"]:
             self._barras_mudaram = True
             self.j.editor.recarregar()
-            self.j._modelo_mudou()
+            self.j._modelo_mudou(desenhar=False)
         self._lista()
         self.j.desenhar()
         return n

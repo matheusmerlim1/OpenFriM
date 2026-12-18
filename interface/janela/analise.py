@@ -50,7 +50,9 @@ class AnaliseMixin:
             txt += "<br><span style='color:#c62828'>Falta para rodar: " + "; ".join(err[:4]) + "</span>"
         self.lb_info.setText(txt)
 
-    def _modelo_mudou(self):
+    def _modelo_mudou(self, desenhar: bool = True):
+        """O modelo mudou: projeto, árvore, resultados velhos fora, combos, título e a vista (desenhar=False: quem
+        chama desenha logo depois — a vista era desenhada 2× a cada Ctrl+Z, 18/dez)."""
         self.proj.atualizar()
         self.arvore.carregar(self.proj.sap)
         self._arvore_resultados()
@@ -65,7 +67,12 @@ class AnaliseMixin:
         if lim != self._lim_camera:                       # modelo cresceu/mudou de extensão: reenquadra
             self._lim_camera = lim
             self._sem_camera = True
-        self._rodada_mudou()
+        if desenhar:
+            self._rodada_mudou()
+            return
+        from interface.esboco.recarregar import sem_desenhar
+        with sem_desenhar(self):
+            self._rodada_mudou()
 
     def _limites(self):
         if not self.proj or not self.proj.sap.juntas:

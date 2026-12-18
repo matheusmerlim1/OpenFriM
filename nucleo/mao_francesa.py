@@ -233,11 +233,23 @@ def _no_em(m, p, fs, tol: float = 1.0):
 
 
 def _barra_perto(m, p, fora: set, alcance: float):
-    """(barra, ponto mais perto nela, distância) da barra do modelo (fora da feature) mais perto de p até `alcance`."""
+    """(barra, ponto mais perto nela, distância) da barra do modelo (fora da feature) mais perto de p até `alcance`.
+    Filtro numpy largo (todas as barras de uma vez) e a mesma conta de antes, na ordem do dicionário, só nas
+    candidatas (18/dez: 0,08 s por raiz no andaime de 6 900 barras)."""
     melhor = None
-    for f, b in m.barras.items():
-        if f in fora:
-            continue
+    fs = [f for f in m.barras if f not in fora]
+    if not fs:
+        return None
+    P = np.array([[m.juntas[m.barras[f][q]] for q in ("i", "j")] for f in fs], float)
+    D = P[:, 1] - P[:, 0]
+    Lv = np.sqrt(np.einsum("ij,ij->i", D, D))
+    U = np.divide(D, Lv[:, None], out=np.zeros_like(D), where=Lv[:, None] > 0)
+    s = np.clip(np.einsum("ij,ij->i", np.asarray(p, float) - P[:, 0], U), 0.0, Lv)
+    W = np.asarray(p, float) - (P[:, 0] + U * s[:, None])
+    cand = np.flatnonzero(np.einsum("ij,ij->i", W, W) <= (alcance + 0.01) ** 2)
+    for k in cand:
+        f = fs[k]
+        b = m.barras[f]
         a, c = np.asarray(m.juntas[b["i"]], float), np.asarray(m.juntas[b["j"]], float)
         L = float(np.linalg.norm(c - a))
         if L < 1e-9:

@@ -56,13 +56,15 @@ class _NosNovos:
         return j
 
 
-def adicionar_barra(m: ModeloSAP, i: int, j: int, secao: str) -> int:
+def adicionar_barra(m: ModeloSAP, i: int, j: int, secao: str, numero: int | None = None) -> int:
+    """Barra nova i–j; numero = o número que _proximo daria (quem cria muitas seguidas passa o contador e não varre
+    o dicionário a cada uma — importar_linhas, 18/dez)."""
     if i == j or i not in m.juntas or j not in m.juntas:
         raise ValueError("barra precisa de dois nós diferentes e existentes")
     if secao not in m.secoes:
         raise ValueError(f"seção '{secao}' não definida")
     from nucleo.linha_tempo import agora
-    f = _proximo(m.barras)
+    f = numero if numero is not None and numero not in m.barras else _proximo(m.barras)
     m.barras[f] = dict(i=i, j=j, rel_i=(), rel_j=(), cardinal=10, secao=secao, t=agora(m))
     return f
 
@@ -213,6 +215,7 @@ def importar_linhas(m: ModeloSAP, linhas, secao: str, tol: float = 1.0) -> list[
     pares = {frozenset((b_["i"], b_["j"])) for b_ in m.barras.values()}
     novas = []
     nos = _NosNovos(m)
+    prox = _proximo(m.barras)                        # só este laço cria barras: o contador = max + 1 de cada vez
     for a, b in linhas:
         a, b = np.asarray(a, float), np.asarray(b, float)
         L = np.linalg.norm(b - a)
@@ -228,7 +231,8 @@ def importar_linhas(m: ModeloSAP, linhas, secao: str, tol: float = 1.0) -> list[
         for s0, s1 in zip(ss[:-1], ss[1:]):
             i, j = nos.no(*(a + u * s0), tol=tol), nos.no(*(a + u * s1), tol=tol)
             if i != j and frozenset((i, j)) not in pares:
-                novas.append(adicionar_barra(m, i, j, secao))
+                novas.append(adicionar_barra(m, i, j, secao, prox))
+                prox = novas[-1] + 1
                 pares.add(frozenset((i, j)))
     lst = None                                       # barras antigas e pontas: refeitas só quando uma é partida
     for no in {m.barras[f][k] for f in novas for k in ("i", "j")}:

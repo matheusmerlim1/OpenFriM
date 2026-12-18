@@ -79,7 +79,7 @@ def ligar(m, t: dict, barras: list) -> list[int]:
     W2 = np.array([largura(m, o[2][0]) for o in outros])
     lo, hi = np.minimum(A2, A2 + D2), np.maximum(A2, A2 + D2)
     ja = {frozenset((b["i"], b["j"])) for f, b in m.barras.items() if eh_ligacao(m, f)}
-    novas = []
+    novas, ind = [], None                          # ind: grade de nós (o mesmo nó de adicionar_no, sem varrer)
     for (a, b, _), fs in zip(meus, vivas):
         if not fs:
             continue
@@ -98,10 +98,13 @@ def ligar(m, t: dict, barras: list) -> list[int]:
             dona = outros[k][3]
             vivas_k = outros[k][2]
             n0 = set(vivas_k)
-            n2 = _no_no_tubo(m, vivas_k, A2[k], U2[k], s2, TOL)
+            if ind is None:
+                from nucleo.edicao.filtro_geo import IndiceNos
+                ind = IndiceNos(m)                     # daqui em diante os nós só entram por _no_no_tubo
+            n2 = _no_no_tubo(m, vivas_k, A2[k], U2[k], s2, TOL, ind)
             if dona is not None:
                 dona["barras"] += [f for f in vivas_k if f not in n0]
-            n1 = _no_no_tubo(m, fs, a, u, s, TOL)
+            n1 = _no_no_tubo(m, fs, a, u, s, TOL, ind)
             if n1 == n2 or frozenset((n1, n2)) in ja:
                 continue
             ja.add(frozenset((n1, n2)))
