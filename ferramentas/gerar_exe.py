@@ -39,6 +39,12 @@ cmd = [sys.executable, "-P", "-m", "PyInstaller", "--noconfirm", "--clean", "--d
        "--exclude-module", "Pynite", "--exclude-module", "prettytable",
        "--exclude-module", "tkinter", "--exclude-module", "IPython", "--exclude-module", "jupyter",
        "--exclude-module", "PyQt5", "--exclude-module", "PyQt6",
+       # opcionais de dependências, sem uso no programa (18/dez: −28 MB na pasta que se copia da rede)
+       "--exclude-module", "pandas", "--exclude-module", "cryptography",
+       # pkg_resources/setuptools traziam um gancho de início (pyi_rth_pkgres) que carregava ssl/asyncio antes do
+       # programa; pytest/pygments só entram por módulos de teste das bibliotecas
+       "--exclude-module", "pkg_resources", "--exclude-module", "setuptools", "--exclude-module", "_distutils_hack",
+       "--exclude-module", "pytest", "--exclude-module", "_pytest", "--exclude-module", "pygments",
        str(RAIZ / "opensees_interface.py")]
 cod = subprocess.call(cmd, cwd=RAIZ)
 if cod == 0:                                   # commit de onde o exe saiu → o programa sabe se há versão nova no GitHub

@@ -3,7 +3,12 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from interface.app import main  # noqa: E402
 
 if __name__ == "__main__":
+    # exe aberto da rede: roda da cópia local (nucleo/copia_local.py) — ANTES de carregar Qt/VTK pela rede
+    from nucleo import copia_local
+    codigo = copia_local.lancar(sys.argv)
+    if codigo is not None:
+        sys.exit(codigo)
+    from interface.app import main
     main()
