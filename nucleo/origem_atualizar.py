@@ -67,6 +67,8 @@ def _inverter(m, g: int):
     L = float(np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]]))
     b["i"], b["j"] = b["j"], b["i"]
     b["rel_i"], b["rel_j"] = b.get("rel_j", ()), b.get("rel_i", ())
+    if b.get("mola"):                              # molas das liberações: I ↔ J
+        b["mola"] = {k[:-1] + {"I": "J", "J": "I"}[k[-1]]: v for k, v in b["mola"].items()}
     if b.get("jt_off"):
         b["jt_off"]["i"], b["jt_off"]["j"] = b["jt_off"]["j"], b["jt_off"]["i"]
     for p in m.padroes.values():

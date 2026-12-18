@@ -131,8 +131,11 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
         b = barras[rf(r["Frame"])]
         b["rel_i"] = tuple(k for k in ("PI", "V2I", "V3I", "TI", "M2I", "M3I") if _sim(r.get(k)))
         b["rel_j"] = tuple(k for k in ("PJ", "V2J", "V3J", "TJ", "M2J", "M3J") if _sim(r.get(k)))
-    if T.get("FRAME RELEASE ASSIGNMENTS 2 - PARTIAL FIXITY"):
-        aviso("rigidez parcial de rótulas ignorada (rótula = liberada)")
+    for r in T.get("FRAME RELEASE ASSIGNMENTS 2 - PARTIAL FIXITY", []):
+        b = barras[rf(r["Frame"])]
+        mola = _molas_parciais(r, b["rel_i"] + b["rel_j"], fF, fL)
+        if mola:
+            b["mola"] = mola
     for r in T.get("FRAME INSERTION POINT ASSIGNMENTS", []):
         b = barras[rf(r["Frame"])]
         b["cardinal"] = int(float(str(r["CardinalPt"]).split()[0]))   # "8 (Top Center)" ou 8
@@ -312,3 +315,17 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
         from nucleo.acessorios import reconstruir as _reforcos
         _reforcos(m)
     return m
+
+
+def _molas_parciais(r: dict, liberados: tuple, fF: float, fL: float) -> dict:
+    """Linha da FRAME RELEASE ASSIGNMENTS 2 - PARTIAL FIXITY → {liberação: rigidez} em N·mm/rad (giros: T, M2, M3) ou
+    N/mm (P, V2, V3). Só as liberações marcadas na tabela 1 têm mola (o SAP2000 ignora as outras); 0 = rótula."""
+    out = {}
+    for k in liberados:
+        try:
+            v = float(r.get(k) or 0.0)
+        except (TypeError, ValueError):
+            continue
+        if v > 0:
+            out[k] = v * (fF * fL if k[0] in "TM" else fF / fL)
+    return out
