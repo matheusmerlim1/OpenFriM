@@ -52,6 +52,13 @@ EXTRA = {
 }
 for _n, _e in EXTRA.items():
     NORMAS[_n].update({"tensoes": False, "parametros": {}, "analise": None, **_e})
+# verificação em lote (nucleo.normas.lote): (preparar, razoes) de cada norma — 18/dez
+_AISC = (aisc360_16.preparar_lote, aisc360_16.razoes_lote)
+for _n, _l in {"AISC 360-16": _AISC, "AISC 360-22": _AISC, "NBR 8800:2008": (nbr8800.preparar_lote, nbr8800.razoes_lote),
+               "AISC ASD 1989": (asd89.preparar_lote, asd89.razoes_lote),
+               "API RP 2A-WSD": (partial(asd89.preparar_lote, api=True), asd89.razoes_lote),
+               "DNV-OS-C101 (LRFD)": (dnv_c101.preparar_lote, aisc360_16.razoes_lote)}.items():
+    NORMAS[_n]["lote"] = _l
 PARAMETROS_ROTULO = {"psi0_uso": "ψ0 do uso e ocupação (Tab. 2)", "gama_gq_a": "γf de G e Q na combinação a)",
                      "gama_e_b": "γf de E na combinação b)"}
 

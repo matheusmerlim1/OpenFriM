@@ -27,6 +27,8 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
+
 from .aisc360_16 import Resultado, Secao
 
 KSI = 6.894757          # MPa por ksi
@@ -172,3 +174,52 @@ def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estaco
                     "Cb": Cb, "Cm": cm, "acrescimo_1_3": k > 1, "eq_Fa": eq_a, "eq_Fbx": eq_x, "eq_Fby": eq_y,
                     "Fy_local": fy_fa})
     return melhor
+
+
+def preparar_lote(sec: Secao, E, nu, Fy, L, metodo: str = "", combos_13=(), cm: float = 0.85, api: bool = False,
+                  **_):
+    """Constantes de cada combinação para nucleo.normas.lote: (tubo, tubo API, A, Sx, Sy, Fa, Fbx, Fby, 0,60·Fy, F'ex,
+    F'ey, menor F'e, Cm), já com o acréscimo de 1/3 — as contas de verificar_barra. None = sem lote."""
+    if sec.forma not in ("I/Wide Flange", "Channel", "Pipe"):
+        return None
+    rx, ry = sec.rx, sec.ry
+    tubo_api_ = api and sec.forma == "Pipe"
+    fy_fa = Fy
+    if tubo_api_:
+        fy_fa, Fb_tubo, _eq = tubo_api(sec, E, Fy)
+    Fa = fa_aisc(E, fy_fa, L / min(rx, ry))[0]
+    Fex, Fey = _fe(E, L / rx), _fe(E, L / ry)
+    Fby = Fb_tubo if tubo_api_ else fb_y_asd(sec, Fy)[0]
+    tubo = 1.0 if sec.forma == "Pipe" and not sec.conjunto else 0.0
+    fixas = (tubo, 1.0 if tubo_api_ else 0.0, sec.A, sec.Sx, sec.Sy or 1e-9)
+
+    def linha(k, Fbx):
+        Fa_, Fbx_, Fby_, F06 = Fa * k, Fbx * k, Fby * k, 0.60 * Fy * k
+        Fex_, Fey_ = Fex * k, Fey * k
+        if not (Fa_ and Fbx_ and Fby_ and F06 and sec.Sx):
+            return None
+        return fixas + (Fa_, Fbx_, Fby_, F06, Fex_, Fey_, min(Fex_, Fey_), cm)
+    if tubo_api_ or sec.forma == "Pipe":            # Fbx sem Cb: uma linha com e outra sem o acréscimo
+        Fbx = Fb_tubo if tubo_api_ else fb_x_asd(sec, E, Fy, L, 1.0)[0]
+        lin = {False: linha(1.0, Fbx), True: linha(4 / 3, Fbx)}
+        return None if None in lin.values() else (lin, combos_13.__contains__)     # a linha pela chave da combinação
+
+    def por_combo(combo, xs, m3s):
+        Cb = _cb_asd([{"x": x, "M3": m} for x, m in zip(xs, m3s)])
+        return linha(4 / 3 if combo in combos_13 else 1.0, fb_x_asd(sec, E, Fy, L, Cb)[0])
+    return None, por_combo
+
+
+def razoes_lote(C, P, Mh, M2, M3):
+    """H1/H2 (API 6.20–6.22) de cada estação, como no laço de verificar_barra (mesmas operações, mesma ordem)."""
+    tubo, api, A, Sx, Sy, Fa_, Fbx_, Fby_, F06, Fex_, Fey_, Fmin, cm = C
+    t = tubo != 0
+    fa = np.abs(P) / A
+    fbx, fby = np.where(t, Mh, np.abs(M3)) / Sx, np.where(t, 0.0, np.abs(M2) / Sy)
+    t1, t2, t3 = fa / Fa_, fbx / Fbx_, fby / Fby_
+    r1a = np.where(fa < Fex_, t1 + cm * fbx / ((1 - fa / Fex_) * Fbx_), 9.99)
+    r2a = fa / F06 + t2
+    r1n = np.where(fa < Fmin, t1 + cm * fbx / ((1 - fa / Fex_) * Fbx_) + cm * fby / ((1 - fa / Fey_) * Fby_), 9.99)
+    r2n = fa / F06 + t2 + t3
+    flex = np.where(api != 0, np.where(r1a >= r2a, r1a, r2a), np.where(r1n >= r2n, r1n, r2n))
+    return np.where(P < 0, np.where(t1 <= 0.15, t1 + t2 + t3, flex), fa / F06 + t2 + t3)

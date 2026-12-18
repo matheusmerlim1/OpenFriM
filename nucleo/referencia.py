@@ -205,7 +205,7 @@ def _passo_a_passo(doc: DocHtml, proj, norma: str, aisc: dict | None):
             doc.par(f"(passo a passo indisponível para a barra {f}: {e})", italico=True)
         return
     m = proj.sap
-    from .projeto import FORMAS_VERIFICADAS
+    from .conversor_sap import FORMAS_VERIFICADAS
     cand = [f for f, b in m.barras.items() if str(m.secoes.get(b["secao"], {}).get("Shape", "")) in FORMAS_VERIFICADAS]
     if not cand:
         doc.par("Nenhuma barra com seção verificável (I, U ou tubo) no modelo.", italico=True)

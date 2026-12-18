@@ -185,7 +185,7 @@ def linhas_das_barras(m, tol: float = 1.0) -> int:
     """Toda barra do modelo (aberta do SAP2000, criada na aba Barras, importada) passa a ter uma linha de esboço
     com o perfil dela — assim dá para selecionar, trocar o perfil ou apagar pelo esboço. Devolve quantas entraram.
     Candidatas pela grade espacial (nucleo/esboco_modelo/grade.py, 17/dez); o teste exato é o mesmo de antes."""
-    from nucleo.esboco_modelo.grade import GradeSegmentos, tamanho_celula
+    from nucleo.esboco_modelo.grade import GradeSegmentos, barras_curtas, limites_celulas, tamanho_celula
     e = esboco_do_modelo(m)
     ls = e["linhas"]
     nb = len(m.barras)                                 # contas em lote (numpy): modelo grande abre rápido (16/dez)
@@ -198,10 +198,10 @@ def linhas_das_barras(m, tol: float = 1.0) -> int:
     r = np.sqrt(2.0) * tol * 1.001 + 1e-9               # ponto "na linha": a ≤ tol do eixo e ≤ tol além da ponta
     grade = GradeSegmentos(tamanho_celula(J[:, 0], J[:, 1], tol), r)
 
-    def poe(ln):
+    def poe(ln, lohi=None):
         nonlocal nc
         A[nc], B[nc] = ln["a"], ln["b"]
-        grade.por(nc, A[nc], B[nc])
+        grade.por(nc, A[nc], B[nc], lohi)
         nc += 1
     for ln in ls:
         if ln["perfil"]:
@@ -215,8 +215,10 @@ def linhas_das_barras(m, tol: float = 1.0) -> int:
     livre = np.ones(len(sem), bool)
     n = 0
     ja = _cobertas_lote(J, grade, A, B, nc, tol)       # já cobertas pelas linhas com perfil de antes (rodada 2)
-    for (f, b), (a, c), cob in zip(m.barras.items(), J, ja.tolist()):
-        if np.linalg.norm(c - a) <= tol or cob:
+    curta = barras_curtas(J, tol)
+    LO, HI = limites_celulas(J[:, 0], J[:, 1], grade.h, grade.r)     # células das linhas novas (= pontas da barra)
+    for kb, ((f, b), (a, c), cob, cu) in enumerate(zip(m.barras.items(), J, ja.tolist(), curta.tolist())):
+        if cu or cob:
             continue
         cand = grade.candidatos(a)
         if cand:
@@ -238,9 +240,10 @@ def linhas_das_barras(m, tol: float = 1.0) -> int:
               "plano": "Modelo", "perfil": b["secao"], "construcao": False, "centro": False}
         e["prox_id"] += 1                              # id direto: nova_linha chamaria garantir() a cada linha (O(n²))
         ls.append(ln)
-        poe(ln)
+        poe(ln, (LO[kb], HI[kb]))
         n += 1
     return n
+
 
 
 def _cobertas_lote(J, grade, A, B, nc0: int, tol) -> np.ndarray:

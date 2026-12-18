@@ -34,8 +34,8 @@ def estado(m) -> dict:
     return out
 
 
-_GUARDADO: list = [None, None]              # [assinatura, estado] do último esboço calculado
-
+_GUARDADO: dict = {}                    # assinatura → estado dos últimos esboços calculados (Ctrl+Z volta a um deles)
+_N_GUARDADOS = 6
 
 def assinatura(m) -> bytes:
     """Tudo de que estado(m) depende, exato (pickle: números byte a byte): linhas, arcos, pontos, relações e cotas do
@@ -48,15 +48,19 @@ def assinatura(m) -> bytes:
 
 def estado_guardado(m) -> dict:
     """estado(m), guardado pela assinatura: a árvore e a vista do esboço pedem o mesmo estado a cada desenho
-    (abrir, Ctrl+Z, ✓ de feature: ~0,2–0,4 s cada no modelo grande, 18/dez). Quem recebe não altera o dicionário."""
+    (abrir, Ctrl+Z, ✓ de feature: ~0,2–0,4 s cada no modelo grande, 18/dez). Guarda os últimos _N_GUARDADOS esboços:
+    desfazer/refazer volta a um estado já calculado (rodada 9). Quem recebe não altera o dicionário."""
     try:
         a = assinatura(m)
     except Exception:  # noqa: BLE001 — algo no esboço que o pickle não grava: calcula sem guardar
         return estado(m)
-    if _GUARDADO[0] != a:
-        _GUARDADO[:] = [None, None]
-        _GUARDADO[:] = [a, estado(m)]
-    return _GUARDADO[1]
+    st = _GUARDADO.pop(a, None)
+    if st is None:
+        st = estado(m)
+    _GUARDADO[a] = st                            # o mais recente no fim; sai o mais antigo
+    while len(_GUARDADO) > _N_GUARDADOS:
+        _GUARDADO.pop(next(iter(_GUARDADO)))
+    return st
 
 
 def arrastar(m, antigo, novo) -> dict:

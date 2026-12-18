@@ -19,13 +19,25 @@ def tamanho_celula(A, B, tol: float) -> float:
     return float(max(np.median(L) if len(L) else 0.0, 10.0 * tol, 1e-9))
 
 
-def celulas_perto(a, b, h: float, r: float) -> list[tuple]:
+def limites_celulas(A, B, h: float, r: float) -> tuple[np.ndarray, np.ndarray]:
+    """(lo, hi) das células de celulas_perto para vários segmentos de uma vez (as mesmas contas, elemento a
+    elemento): o laço de linhas_das_barras não refaz 4 contas numpy por barra (rodada 9 de tempo)."""
+    A = np.asarray(A, float).reshape(-1, 3)
+    B = np.asarray(B, float).reshape(-1, 3)
+    return (np.floor((np.minimum(A, B) - r) / h).astype(np.int64),
+            np.floor((np.maximum(A, B) + r) / h).astype(np.int64))
+
+
+def celulas_perto(a, b, h: float, r: float, lohi=None) -> list[tuple]:
     """Células (lado h) que encostam na cápsula de raio r em volta do segmento a–b (superconjunto: o teste usa a
-    distância do centro da célula ao segmento ≤ meia diagonal + r)."""
+    distância do centro da célula ao segmento ≤ meia diagonal + r). lohi = (lo, hi) já calculados (limites_celulas)."""
     a = np.asarray(a, float)
     b = np.asarray(b, float)
-    lo = np.floor((np.minimum(a, b) - r) / h).astype(np.int64)
-    hi = np.floor((np.maximum(a, b) + r) / h).astype(np.int64)
+    if lohi is None:
+        lo = np.floor((np.minimum(a, b) - r) / h).astype(np.int64)
+        hi = np.floor((np.maximum(a, b) + r) / h).astype(np.int64)
+    else:
+        lo, hi = lohi
     faixas = [range(int(lo[i]), int(hi[i]) + 1) for i in range(3)]
     n = len(faixas[0]) * len(faixas[1]) * len(faixas[2])
     if n <= 8:
@@ -80,9 +92,9 @@ class GradeSegmentos:
         self.h, self.r = float(h), float(r)
         self.celulas: dict[tuple, list[int]] = {}
 
-    def por(self, k: int, a, b) -> None:
+    def por(self, k: int, a, b, lohi=None) -> None:
         """Marca o segmento de índice ``k`` (pontas a, b) nas células que podem conter pontos a ≤ r dele."""
-        for c in celulas_perto(a, b, self.h, self.r):
+        for c in celulas_perto(a, b, self.h, self.r, lohi):
             self.celulas.setdefault(c, []).append(k)
 
     def candidatos(self, p) -> list[int]:
@@ -101,3 +113,14 @@ class GradeSegmentos:
             ip += [k] * len(ks)
             iseg += ks
         return np.array(ip, np.int64), np.array(iseg, np.int64)
+
+
+def barras_curtas(J, tol) -> np.ndarray:
+    """np.linalg.norm(c - a) <= tol de cada barra: comprimento em lote e, perto do limite (onde a conta em lote
+    poderia diferir no último bit), a mesma np.linalg.norm de antes — o mesmo resultado (rodada 9 de tempo)."""
+    D = J[:, 1] - J[:, 0]
+    L = np.sqrt(np.einsum("ij,ij->i", D, D))
+    out = L <= tol
+    for k in np.flatnonzero(np.abs(L - tol) <= 1e-9 * max(abs(tol), 1.0) + 1e-300).tolist():
+        out[k] = np.linalg.norm(D[k]) <= tol
+    return out

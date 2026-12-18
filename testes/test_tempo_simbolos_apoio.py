@@ -52,3 +52,46 @@ def test_um_simbolo_por_tipo(monkeypatch):
 
 def test_sem_apoio_desenhavel():
     assert S.simbolos_linhas([((False,) * 6, (0, 0, 0))], 100.0) == (None, 0)
+
+
+def _simbolos_linhas_17dez(apoios, s):
+    """simbolos_linhas de 17/dez (translate + pv.merge), copiada como referência da rodada 9."""
+    import pyvista as pv
+    base, partes = {}, []
+    for r, p in apoios:
+        ch = tuple(bool(x) for x in r)
+        if ch not in base:
+            base[ch] = S.simbolo_linhas(ch, (0.0, 0.0, 0.0), s)
+        b = base[ch]
+        if b is not None and b.n_points:
+            partes.append(b.translate(np.asarray(p, float), inplace=False))
+    if not partes:
+        return None, 0
+    return (partes[0] if len(partes) == 1 else pv.merge(partes, merge_points=False)), len(partes)
+
+
+@pytest.mark.parametrize("n", [1, 2, 3, 7, 600])
+def test_malha_igual_a_de_17dez_bit_a_bit(n):
+    """Rodada 9: pontos e linhas montados direto (sem translate/merge por apoio) — a MESMA malha (pontos, linhas,
+    tipo das células), então o desenho é o mesmo pixel a pixel; e bem mais rápido."""
+    import time
+    ap = _apoios(n)
+    a, na = _simbolos_linhas_17dez(ap, 300.0)
+    b, nb = S.simbolos_linhas(ap, 300.0)
+    assert na == nb and type(a) is type(b)
+    if a is None:
+        return
+    assert a.points.dtype == b.points.dtype and np.array_equal(a.points, b.points)
+    assert np.array_equal(np.asarray(a.lines), np.asarray(b.lines))
+    assert (a.n_verts, a.n_faces, a.n_strips, a.n_cells) == (b.n_verts, b.n_faces, b.n_strips, b.n_cells)
+    assert not a.point_data.keys() and not b.point_data.keys() and not b.cell_data.keys()
+    if n == 600:
+        ta = tb = 1e9
+        for _ in range(3):
+            t = time.perf_counter()
+            _simbolos_linhas_17dez(ap, 300.0)
+            ta = min(ta, time.perf_counter() - t)
+            t = time.perf_counter()
+            S.simbolos_linhas(ap, 300.0)
+            tb = min(tb, time.perf_counter() - t)
+        assert tb < 0.6 * ta, (tb, ta)

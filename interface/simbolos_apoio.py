@@ -211,20 +211,36 @@ def simbolo_linhas(r, p, s) -> pv.PolyData | None:
 
 def simbolos_linhas(apoios, s) -> tuple[pv.PolyData | None, int]:
     """Todos os símbolos [(r, p)] numa malha só: cada tipo de apoio é montado uma vez na origem e transladado (o
-    símbolo só depende do nó pela translação) e as malhas se juntam de uma vez — 544 apoios levavam ~1 s com um
-    merge por símbolo (17/dez). Devolve (malha, quantos símbolos)."""
-    base: dict[tuple, pv.PolyData | None] = {}
-    partes = []
+    símbolo só depende do nó pela translação) — 544 apoios levavam ~1 s com um merge por símbolo (17/dez). Os pontos
+    (base + p, o mesmo número do translate) e as linhas (índices + deslocamento) vão direto para uma PolyData, na
+    ordem do pv.merge de antes, sem um translate e um merge por apoio (rodada 9: ~0,15 → 0,02 s no modelo grande).
+    Devolve (malha, quantos símbolos)."""
+    base: dict[tuple, tuple | None] = {}
+    pts, lns, n0 = [], [], 0
     for r, p in apoios:
         ch = tuple(bool(x) for x in r)
         if ch not in base:
-            base[ch] = simbolo_linhas(ch, (0.0, 0.0, 0.0), s)
-        b = base[ch]
-        if b is not None and b.n_points:
-            partes.append(b.translate(np.asarray(p, float), inplace=False))
-    if not partes:
+            b = simbolo_linhas(ch, (0.0, 0.0, 0.0), s)
+            if b is None or not b.n_points:
+                base[ch] = None
+            else:
+                ln = np.asarray(b.lines, dtype=np.int64)
+                ind = np.ones(len(ln), bool)                 # posições de índice (não as contagens) no vetor lines
+                k = 0
+                while k < len(ln):
+                    ind[k] = False
+                    k += int(ln[k]) + 1
+                base[ch] = (np.asarray(b.points, float), ln, ind)
+        bb = base[ch]
+        if bb is None:
+            continue
+        P, ln, ind = bb
+        pts.append(P + np.asarray(p, float))
+        lns.append(np.where(ind, ln + n0, ln))
+        n0 += len(P)
+    if not pts:
         return None, 0
-    return (partes[0] if len(partes) == 1 else pv.merge(partes, merge_points=False)), len(partes)
+    return pv.PolyData(np.concatenate(pts), lines=np.concatenate(lns)), len(pts)
 
 
 def desenhar_sap(pl, apoios, s, cor=COR_SAP, nome=None, largura=1.6) -> int:

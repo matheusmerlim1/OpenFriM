@@ -172,3 +172,23 @@ def test_reabrir_nao_testa_barra_a_barra(monkeypatch):
     monkeypatch.setattr(MB, "_cobertas_lote", lote)
     assert MB.linhas_das_barras(m) == 0
     assert n == {"cobre": 0, "lote": 1}
+
+
+def test_limites_e_barras_curtas_iguais_as_contas_por_barra():
+    """Rodada 9: limites das células e o teste "barra curta" em lote dão o mesmo da conta por barra (copiada)."""
+    import numpy as np
+    from nucleo.esboco_modelo import grade as G
+    rng = np.random.default_rng(4)
+    J = rng.uniform(-5000, 5000, (3000, 2, 3))
+    J[:500, 1] = J[:500, 0] + rng.normal(size=(500, 3)) * 0.6          # perto da tolerância
+    J[500:510, 1] = J[500:510, 0]
+    J[510, 1] = J[510, 0] + np.array([1.0, 0.0, 0.0])                   # exatamente na tolerância
+    h, r = 777.0, np.sqrt(2.0) * 1.001 + 1e-9
+    LO, HI = G.limites_celulas(J[:, 0], J[:, 1], h, r)
+    curta = G.barras_curtas(J, 1.0)
+    for k, (a, b) in enumerate(J):
+        lo = np.floor((np.minimum(a, b) - r) / h).astype(np.int64)
+        hi = np.floor((np.maximum(a, b) + r) / h).astype(np.int64)
+        assert np.array_equal(lo, LO[k]) and np.array_equal(hi, HI[k])
+        assert G.celulas_perto(a, b, h, r) == G.celulas_perto(a, b, h, r, (LO[k], HI[k]))
+        assert bool(curta[k]) == bool(np.linalg.norm(b - a) <= 1.0)
