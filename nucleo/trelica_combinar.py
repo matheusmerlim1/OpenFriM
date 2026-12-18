@@ -96,15 +96,12 @@ def _sem_perfil_nas_linhas(m, fs) -> None:
     """Linhas do esboço com perfil (membro estrutural / SOLIDWORKS) cujas barras entram TODAS na treliça perdem o
     perfil — a feature passa a ser a dona delas (como em arvore_modelo.excluir_barras)."""
     from nucleo.esboco import esboco_do_modelo
-    from nucleo.esboco_modelo.membros import _no_segmento
     sai = set(fs)
     for ln in esboco_do_modelo(m)["linhas"]:
-        if not ln.get("perfil"):
-            continue
-        nela = [f for f, b in m.barras.items() if _no_segmento(m.juntas[b["i"]], ln["a"], ln["b"], 1.0)
-                and _no_segmento(m.juntas[b["j"]], ln["a"], ln["b"], 1.0)]
-        if nela and set(nela) <= sai:
-            ln["perfil"] = ""
+        if ln.get("perfil"):
+            nela = barras_nas_linhas(m, [(ln["a"], ln["b"])])
+            if nela and set(nela) <= sai:
+                ln["perfil"] = ""
 
 
 def _costurar(m, t: dict, externos: dict, tol: float) -> None:
@@ -170,14 +167,36 @@ def combinar(m, barras, par: dict | None = None, a=None, b=None, nome: str | Non
     return t
 
 
+def barras_nas_linhas(m, linhas, tol: float = 1.0) -> list[int]:
+    """Barras do modelo com as duas pontas sobre uma das linhas (a, b) — a linha pode ter sido partida em várias."""
+    if not linhas or not m.barras:
+        return []
+    fs = list(m.barras)
+    I = np.array([m.juntas[m.barras[f]["i"]] for f in fs], float)
+    Jp = np.array([m.juntas[m.barras[f]["j"]] for f in fs], float)
+    ok = np.zeros(len(fs), bool)
+    for a, b in linhas:
+        a, b = np.asarray(a, float), np.asarray(b, float)
+        L = float(np.linalg.norm(b - a))
+        if L <= tol:
+            continue
+        u = (b - a) / L
+        dentro = np.ones(len(fs), bool)
+        for P in (I, Jp):
+            s = (P - a) @ u
+            dentro &= (s >= -tol) & (s <= L + tol) & (np.linalg.norm(P - a - np.outer(s, u), axis=1) <= tol)
+        ok |= dentro
+    return [f for f, k in zip(fs, ok) if k]
+
+
 def reagrupar(m, por_recurso: dict, tol: float = TOL) -> tuple[list[str], list[str]]:
-    """Leitura do SOLIDWORKS: membros com marcador de treliça ({recurso: [barras]}) voltam a ser a feature Treliça.
-    Devolve (nomes das features criadas, avisos)."""
+    """Leitura do SOLIDWORKS: membros com marcador de treliça ({recurso: [linhas (a, b) do esboço]}) voltam a ser a
+    feature Treliça. Devolve (nomes das features criadas, avisos)."""
     grupos: dict = {}
-    for rec, fs in por_recurso.items():
+    for rec, linhas in por_recurso.items():
         mk = ler_marcador(rec)
         if mk:
-            grupos.setdefault(mk[0], {}).update({f: mk[1] for f in fs if f in m.barras})
+            grupos.setdefault(mk[0], {}).update(dict.fromkeys(barras_nas_linhas(m, linhas), mk[1]))
     feitas, avisos = [], []
     for nome, dica in grupos.items():
         try:

@@ -201,7 +201,7 @@ def corte_2d(barra: dict) -> np.ndarray:
 
 def nome_secao(perfil: str, biblioteca: str = "") -> str:
     """Nome curto da seção no modelo (SAP2000: até ~40 caracteres, sem aspas): a configuração do perfil."""
-    s = perfil or Path(biblioteca).stem
+    s = re.sub(r"\s*@-?[\d.]+,-?[\d.]+$", "", perfil or Path(biblioteca).stem)   # perfil deslocado (sw_gravar)
     s = re.sub(r"\s+", " ", s.replace('"', "").replace("'", "")).strip()
     return s[:40] or "PERFIL"
 
@@ -271,7 +271,7 @@ def aplicar(m, dados: dict, tol: float = 1.0, progresso=None) -> dict:
     from .modelador import importar_linhas
     from .edicao.filtro_geo import linhas_perto, na_reta as _na_linha
     from .sw_sem_perfil import so_esboco as _so_esboco, tubo_pelo_nome
-    avisos, cache, novas_tot, secoes, mats = [], {}, [], [], []
+    avisos, cache, novas_tot, secoes, mats, por_rec = [], {}, [], [], [], {}
     memo: dict = {}                    # mesmo perfil e mesmo corte (tubos iguais): o encaixe é o mesmo (16/dez)
     feitas, total = 0, sum(len(mb.get("barras") or []) for mb in dados.get("membros", []))
 
@@ -350,18 +350,21 @@ def aplicar(m, dados: dict, tol: float = 1.0, progresso=None) -> dict:
                 if off:
                     bb["jt_off"] = {"sis": "Local", "i": list(off), "j": list(off)}
             novas_tot += fs
+            por_rec.setdefault(mb.get("recurso", ""), []).append((a, b))
             # linha do esboço com o perfil (como o membro estrutural feito aqui); a mesma linha não repete
             e = esboco_do_modelo(m)
             if not any(min(np.linalg.norm(ln["a"] - a) + np.linalg.norm(ln["b"] - b),
                            np.linalg.norm(ln["a"] - b) + np.linalg.norm(ln["b"] - a)) <= 2 * tol
                        for ln in linhas_perto(e["linhas"], a, b, tol)):
                 nova_linha(e, a, b, "SOLIDWORKS", sec)
-            del antes
+    from .trelica_combinar import reagrupar
+    trelicas, av = reagrupar(m, por_rec)                       # membros "Treliça-1 · banzo · …" → feature Treliça
+    avisos += av
     from .sw_corpos import aplicar_corpos
     rc = aplicar_corpos(m, dados.get("corpos") or [], tol)     # chapas → Chapa; outros corpos → peso
     avisos += [a for a in rc["avisos"] if a not in avisos]
     return {"barras": novas_tot, "secoes": sorted(set(secoes)), "materiais": sorted(set(mats)), "avisos": avisos,
-            "chapas": rc["chapas"], "pesos": rc["pesos"]}
+            "chapas": rc["chapas"], "pesos": rc["pesos"], "trelicas": trelicas}
 
 
 def modelo_de_sw(dados: dict, tol: float = 1.0, progresso=None):

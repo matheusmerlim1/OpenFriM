@@ -52,31 +52,49 @@ def nome_arquivo(nome: str) -> str:
 
 
 def planejar(m) -> dict:
-    """{"perfis": {seção: [anéis (x = local 2, y = local 3), mm]}, "membros": {seção: [(p1, p2, ângulo), …] em mm},
-    "material": {seção: nome}, "comprimento": {seção: mm}} — barras de comprimento nulo ficam de fora."""
+    """{"perfis": {perfil: [anéis (x = local 2, y = local 3), mm]}, "membros": {membro: [(p1, p2, ângulo), …] em mm},
+    "perfil_de"/"secao_de"/"material": {membro: nome}, "barras": {membro: [barras]}, "comprimento": {membro: mm}} —
+    barras de comprimento nulo ficam de fora. A linha do esboço fica no NÓ (como o usuário modela): o ponto de inserção
+    e o deslocamento do nó vão para o desenho do perfil (perfil "<seção> @x,y"), e a peça volta ligada. Membro = um por
+    seção/perfil; barras de Treliça vão num membro com o nome da feature e da função (trelica_combinar.marcador), que a
+    leitura reagrupa na feature."""
     from .perfil_3d import aneis, deslocamento_caixa, eixos_barra
     from .sap.geometria import deslocamentos_no
-    perfis, membros, material, comp = {}, {}, {}, Counter()
+    from .trelica_combinar import marcadores
+    marc = marcadores(m)
+    perfis, membros, perfil_de, secao_de, material, barras, comp = {}, {}, {}, {}, {}, {}, Counter()
+    chave_membro: dict = {}
     for f in sorted(m.barras):
         b = m.barras[f]
         nome = b.get("secao")
         s = m.secoes.get(nome, {})
-        xi, xj = np.asarray(m.juntas[b["i"]], float), np.asarray(m.juntas[b["j"]], float)
-        if b.get("jt_off"):
-            oi, oj = deslocamentos_no(m, f)
-            xi, xj = xi + oi, xj + oj
+        ni, nj = np.asarray(m.juntas[b["i"]], float), np.asarray(m.juntas[b["j"]], float)
+        oi, oj = deslocamentos_no(m, f) if b.get("jt_off") else (np.zeros(3), np.zeros(3))
+        xi, xj = ni + oi, nj + oj
         if np.linalg.norm(xj - xi) < 1e-6:
             continue
-        if nome not in perfis:
-            rs = aneis(s)
-            perfis[nome] = [np.c_[r[:, 1], r[:, 0]] for r in rs]
-            material[nome] = s.get("Material") or ""
-        _, e2, e3 = eixos_barra(xi, xj, float(b.get("ang", 0.0) or 0.0))
+        x1, e2, e3 = eixos_barra(xi, xj, float(b.get("ang", 0.0) or 0.0))
         c = deslocamento_caixa(int(b.get("cardinal", 10) or 10), s)
-        d = c[0] * e3 + c[1] * e2
-        membros.setdefault(nome, []).append((xi + d, xj + d, angulo_grupo(xj - xi, e2)))
-        comp[nome] += float(np.linalg.norm(xj - xi))
-    return {"perfis": perfis, "membros": membros, "material": material, "comprimento": dict(comp)}
+        if np.allclose(oi, oj, atol=1e-6):                    # linha no nó; o resto no desenho do perfil
+            o2, o3 = round(float(c[1] + oi @ e2), 6), round(float(c[0] + oi @ e3), 6)
+            p1, p2 = ni + (oi @ x1) * x1, nj + (oi @ x1) * x1
+        else:                                                  # nós com deslocamentos diferentes: linha deslocada
+            o2 = o3 = 0.0
+            p1, p2 = xi + c[0] * e3 + c[1] * e2, xj + c[0] * e3 + c[1] * e2
+        pk = nome if abs(o2) < 1e-6 and abs(o3) < 1e-6 else f"{nome} @{round(o2, 3):g},{round(o3, 3):g}"
+        if pk not in perfis:
+            perfis[pk] = [np.c_[r[:, 1] + o2, r[:, 0] + o3] for r in aneis(s)]
+        rotulo = marc.get(f, nome)
+        if (rotulo, pk) not in chave_membro:
+            k = sum(1 for r, _ in chave_membro if r == rotulo)
+            chave_membro[(rotulo, pk)] = rotulo if not k else f"{rotulo} ({k + 1})"
+        mb = chave_membro[(rotulo, pk)]
+        perfil_de[mb], secao_de[mb], material[mb] = pk, nome, s.get("Material") or ""
+        membros.setdefault(mb, []).append((p1, p2, angulo_grupo(xj - xi, e2)))
+        barras.setdefault(mb, []).append(f)
+        comp[mb] += float(np.linalg.norm(xj - xi))
+    return {"perfis": perfis, "membros": membros, "perfil_de": perfil_de, "secao_de": secao_de, "material": material,
+            "barras": barras, "comprimento": dict(comp)}
 
 
 def vertices_previstos(p1, p2, anel, ang) -> np.ndarray:
@@ -176,7 +194,7 @@ def _datacard(doc, arquivo: Path, titulo: str, mat_txt: str | None, plano: dict)
     from .sw_com import prop
     nome = arquivo.name
     mat = f'"SW-Material@{nome}"' if mat_txt is None else mat_txt
-    spec = "Estrutura metálica — " + ", ".join(sorted(plano["membros"]))
+    spec = "Estrutura metálica — " + ", ".join(sorted(set(plano["secao_de"].values())))
     _props(doc.Extension.CustomPropertyManager(""), [
         ("Title", titulo), ("TitlePT", titulo), ("Spec", spec), ("SpecPT", spec), ("Material", mat), ("MaterialPT", mat),
         ("Mass", f'"SW-Mass@{nome}"'), ("Description", "Gerado pelo OpenFriM")])
@@ -208,10 +226,11 @@ def _perfil_do_item(pasta, plano: dict) -> str:
         for c in corpos:
             for fe in (prop(c, "GetFeatures") or ()):
                 if prop(fe, "GetTypeName2") == "WeldMemberFeat":
-                    return str(prop(fe, "Name"))
+                    nm = str(prop(fe, "Name"))
+                    return next((s for k, s in plano["secao_de"].items() if nome_arquivo(k) == nm), nm)
     except Exception:  # noqa: BLE001
         pass
-    return next(iter(plano["membros"]), "")
+    return next(iter(plano["secao_de"].values()), "")
 
 
 def gravar_sldprt(m, caminho: str | Path, log=lambda t: None, pid: int | None = None) -> dict:
@@ -232,9 +251,9 @@ def gravar_sldprt(m, caminho: str | Path, log=lambda t: None, pid: int | None = 
     try:
         pasta = caminho.parent / f"{caminho.stem} - perfis SOLIDWORKS"
         libs = {}
-        for nome, anel in plano["perfis"].items():
-            arq = pasta / (nome_arquivo(nome) + ".sldlfp")
-            libs[nome] = (arq, gravar_perfil(sw, anel, arq))
+        for pk, anel in plano["perfis"].items():
+            arq = pasta / (nome_arquivo(pk) + ".sldlfp")
+            libs[pk] = (arq, gravar_perfil(sw, anel, arq))
         log(f"{len(libs)} perfil(is) de soldagem gravados em {pasta.name}")
         for k in SNAPS:
             sw.SetUserPreferenceToggle(k, False)
@@ -261,7 +280,7 @@ def gravar_sldprt(m, caminho: str | Path, log=lambda t: None, pid: int | None = 
                         pass
                     grupos.append(g)
                 doc.ClearSelection2(True)
-                arq, cfg = libs[nome]
+                arq, cfg = libs[plano["perfil_de"][nome]]
                 fe = _call(fm, "InsertStructuralWeldment5", str(arq), 1, True, _arr(grupos), cfg)
                 if fe is None:
                     raise RuntimeError(f"o SOLIDWORKS não criou o membro estrutural {nome}")
@@ -298,5 +317,5 @@ def gravar_sldprt(m, caminho: str | Path, log=lambda t: None, pid: int | None = 
         if criado:
             sw_proprio.fechar(pid)
     return {"arquivo": str(caminho), "membros": len(plano["membros"]),
-            "barras": sum(len(v) for v in plano["membros"].values()), "perfis": sorted(plano["perfis"]),
+            "barras": sum(len(v) for v in plano["membros"].values()), "perfis": sorted(set(plano["secao_de"].values())),
             "material": (eq[1] if eq else mat_modelo)}

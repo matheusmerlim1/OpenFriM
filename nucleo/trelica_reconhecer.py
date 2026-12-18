@@ -52,9 +52,10 @@ def fundir(segs, tol: float = TOL) -> list[dict]:
             pai[i] = pai[pai[i]]
             i = pai[i]
         return i
+    Lk = np.linalg.norm(B - A, axis=1)
     for i in range(n):
         u = D[i]
-        par = np.linalg.norm(np.cross(D, u), axis=1) < PARALELO
+        par = np.linalg.norm(np.cross(D, u), axis=1) < np.maximum(PARALELO, 2 * tol / np.minimum(Lk, Lk[i]))
         par[: i + 1] = False
         if not par.any():
             continue
@@ -62,6 +63,9 @@ def fundir(segs, tol: float = TOL) -> list[dict]:
         da, db = A[ks] - A[i], B[ks] - A[i]
         perp = np.maximum(np.linalg.norm(da - np.outer(da @ u, u), axis=1),
                           np.linalg.norm(db - np.outer(db @ u, u), axis=1))
+        for P in (A, B):                                       # e as pontas de i na reta de cada uma
+            w = P[i] - A[ks]
+            perp = np.maximum(perp, np.linalg.norm(w - (w * D[ks]).sum(axis=1)[:, None] * D[ks], axis=1))
         s0i, s1i = sorted((0.0, float((B[i] - A[i]) @ u)))
         lo, hi = np.minimum(da @ u, db @ u), np.maximum(da @ u, db @ u)
         junta = (perp <= tol) & (lo <= s1i + tol) & (hi >= s0i - tol)
@@ -155,8 +159,10 @@ def _pontas(itens, cantos, eixo_p, u, tol):
     return None, []
 
 
-def _tentar(segs, linhas, banzos, tol):
-    """Uma hipótese de eixo (banzos = índices de linhas paralelas). Devolve o resultado ou levanta Falha."""
+def _tentar(segs, linhas, banzos, tol, planas: bool = True):
+    """Uma hipótese de eixo (banzos = índices de linhas paralelas). Devolve o resultado ou levanta Falha.
+    planas=False: barras dos cantos até o centro da PRÓPRIA seção da ponta não contam como ponta fechada (podem ser
+    o X do travamento em planta partido no meio)."""
     n = len(banzos)
     if n not in (2, 3, 4):
         raise Falha(f"{n} linhas paralelas como banzos — a treliça tem 2, 3 ou 4 banzos")
@@ -177,6 +183,11 @@ def _tentar(segs, linhas, banzos, tol):
     itens = [(ln["a"], ln["b"], ln["idx"]) for ln in linhas] + [(a, b, [k]) for k, (a, b) in enumerate(segs)]
     A0, ini = _pontas(itens, c0, eixo, u, tol)
     A1, fim = _pontas(itens, c1, eixo, u, tol)
+    if not planas:
+        if A0 is not None and abs(float((A0 - O) @ u) - S0) <= tol:
+            A0, ini = None, []
+        if A1 is not None and abs(float((A1 - O) @ u) - S1) <= tol:
+            A1, fim = None, []
     fora = nos_banzo | set(ini) | set(fim)
     pts = [p for k, s in enumerate(segs) if k not in fora for p in s
            if min(np.linalg.norm((p - c) - ((p - c) @ u) * u) for c in c0) <= tol]
@@ -206,7 +217,7 @@ def _planta_obs(linhas, h, tol):
         d = ln["b"] - ln["a"]
         if set(ln["idx"]) & h["pontas"]:
             continue
-        if abs(float(_un(d) @ h["u"])) < PARALELO and abs(float(np.linalg.norm(d)) - diag) <= 2 * tol:
+        if abs(float(_un(d) @ h["u"])) < max(PARALELO, 2 * tol / float(np.linalg.norm(d))) and abs(float(np.linalg.norm(d)) - diag) <= 2 * tol:
             est = round((float((ln["a"] - h["eixo"]) @ h["u"]) - h["S0"]) / h["passo"])
             out[est] = out.get(est, 0) + 1
             idx.append(k)
@@ -241,7 +252,9 @@ def geometria(segs, tol: float = TOL, banzos_dica=None) -> dict:
     linhas = fundir(segs, tol)
     classes: list = []
     for k, ln in enumerate(linhas):
-        c = next((c for c in classes if np.linalg.norm(np.cross(linhas[c[0]]["u"], ln["u"])) < PARALELO), None)
+        L = float(np.linalg.norm(ln["b"] - ln["a"]))
+        c = next((c for c in classes if np.linalg.norm(np.cross(linhas[c[0]]["u"], ln["u"])) < max(PARALELO, 2 * tol / L)),
+                 None)
         c.append(k) if c is not None else classes.append([k])
     comp = {id(c): sum(np.linalg.norm(linhas[k]["b"] - linhas[k]["a"]) for k in c) for c in classes}
     dica = set(banzos_dica or [])
@@ -249,12 +262,11 @@ def geometria(segs, tol: float = TOL, banzos_dica=None) -> dict:
     O = _vetores(linhas)
     motivos = []
     for c in classes[:6]:
-        try:
-            r = _encaixar(segs, linhas, O, _tentar(segs, linhas, c, tol), tol)
-        except Falha as ex:
-            motivos.append(str(ex))
-            continue
-        return r
+        for planas in (True, False):
+            try:
+                return _encaixar(segs, linhas, O, _tentar(segs, linhas, c, tol, planas), tol)
+            except Falha as ex:
+                motivos.append(str(ex))
     raise Falha(motivos[0] if motivos else "não há banzos (linhas paralelas)")
 
 
