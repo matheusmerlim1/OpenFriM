@@ -28,7 +28,7 @@ def test_trelica_de_3_tubos_previa_criar_editar_desfazer(j, monkeypatch):
     S.nova_linha(e, (0, 0, 0), (6000, 0, 0))
     j.ac_trelica.trigger()
     assert j.esb.ferr_solda == "trelica" and j.canto.modo == "soldagem"
-    assert j.esb.pfs.campos["p_banzo"].isEditable() and j.esb.pfs.campos["p_banzo"].count() > 5
+    assert j.esb.pfs.campos["p_banzo"].isEditable() and len(j.esb.pfs.campos["p_banzo"].perfis_da_lista()) > 5   # seletor tipo → perfil (18/dez)
     _linhas(j, monkeypatch, 0)
     assert j.esb.clique_trelica(0, 0)
     j.esb.pfs.definir("tubos", 3)
