@@ -55,16 +55,32 @@ class PainelFerramenta(QWidget):
         self._v, self._extra = v, None
         self.campos: dict = {}
 
-    def usar_extra(self, w):
-        """Grupos próprios de uma ferramenta (ex.: Aparar/Estender de perfil) abaixo dos parâmetros; o próximo
-        carregar() os esconde."""
-        if self._extra is not None and self._extra is not w:
-            self._extra.hide()
-        if w is not None and self._v.indexOf(w) < 0:
-            self._v.insertWidget(self._v.count() - 1, w)
+    def usar_extra(self, w, apos: str | None = None):
+        """Grupos próprios de uma ferramenta (ex.: Aparar/Estender de perfil) abaixo dos parâmetros — ou, com `apos`
+        (chave de um campo), dentro dos parâmetros logo depois desse campo (ex.: tabela dos pendurais da Mão
+        francesa); o próximo carregar() os tira e esconde."""
+        ant = self._extra
+        if ant is not None and ant is not w:
+            self._tirar_do_form(ant)
+            ant.hide()
+        if w is not None:
+            ref = self.campos.get(apos) if apos else None
+            if ref is not None:
+                if self.form.indexOf(w) < 0:
+                    self._v.removeWidget(w)
+                    self.form.insertRow(self.form.getWidgetPosition(ref)[0] + 1, w)
+            elif self._v.indexOf(w) < 0:
+                self._tirar_do_form(w)
+                self._v.insertWidget(self._v.count() - 1, w)
         self._extra = w
         if w is not None:
             w.show()
+
+    def _tirar_do_form(self, w):
+        """Tira o grupo extra das linhas dos parâmetros sem apagá-lo (carregar() apaga as linhas)."""
+        if self.form.indexOf(w) >= 0:
+            self.form.takeRow(w)
+            w.setParent(self)
 
     def carregar(self, titulo: str, ajuda: str, campos: list[tuple], sel: str = "—"):
         """campos = [(chave, rótulo, "num", valor, (mín, máx, sufixo, casas)) | (chave, rótulo, "opcao", valor,

@@ -15,6 +15,7 @@ import numpy as np
 
 from interface.esboco.acoes_soldagem import CONF
 from interface.esboco.acoes_trelica import TIPOS
+from interface.esboco.mao_pendurais import MaoPenduraisMixin
 from nucleo import andaime as A
 from nucleo import esboco as S
 from nucleo import ligar_features as LF
@@ -47,7 +48,8 @@ CAMPOS = [
     ("mf_n_inc", "Tubos no feixe da inclinada", "num", P["mf_n_inc"], _N),
     ("mf_passo", "Passo entre tubos do feixe", "num", P["mf_passo"], (10.0, 1000.0, " mm", 1)),
     ("mf_pendurais", "Pendurais (igualmente espaçados)", "num", P["mf_pendurais"], (0.0, 20.0, "", 0)),
-    ("mf_pend_pos", "Posição de cada pendural", "texto", "", "ex.: 600; 1200 (mm a partir da torre; vazio = iguais)"),
+    ("mf_pend_pos", "Posição de cada pendural", "texto", "",
+     "ex.: 600; (1500, -200, 3000); 2400 — mm a partir da torre ou ponto X, Y, Z (vazio = iguais; ou use a tabela)"),
     ("mf_n_pend", "Tubos em cada pendural", "num", P["mf_n_pend"], _N),
     ("mf_transv", "Transversais (ponto de carga)", "num", P["mf_transv"], (0.0, 20.0, "", 0)),
     ("mf_n_transv", "Tubos em cada transversal", "num", P["mf_n_transv"], _N),
@@ -67,7 +69,8 @@ CAMPOS = [
     ("diametro", "Diâmetro do tubo", "num", A.TUBO_D, (5.0, 2000.0, " mm", 1)),
     ("parede", "Parede do tubo", "num", A.TUBO_T, (0.5, 200.0, " mm", 1)),
     ("mf_sobra", "Pendural: ponta além do feixe", "num", P["mf_sobra"], (0.0, 5000.0, " mm", 0)),
-    ("mf_cabo_pos", "Cabos: posição de cada", "texto", "", "ex.: 1500; 3000 (mm da raiz; vazio = pendurais)"),
+    ("mf_cabo_pos", "Cabos: posição de cada", "texto", "",
+     "ex.: 1500; (3000, 0, 2500) — mm da raiz ou ponto X, Y, Z (vazio = pendurais)"),
     ("mf_anc_x", "Ancoragem dos cabos X", "num", 0.0, _COORD),
     ("mf_anc_y", "Ancoragem dos cabos Y", "num", 0.0, _COORD),
     ("mf_anc_z", "Ancoragem dos cabos Z", "num", 0.0, _COORD),
@@ -95,14 +98,15 @@ CONF.update(CONF_MAO)
 TIPOS[MODO] = MF.TIPO                          # clicar num tubo da feature (em qualquer ferramenta) abre ela aqui
 
 
-class AcoesMaoMixin:
-    """Mão francesa. (parte de ControleEsboco, antes de AcoesEnvolveMixin)."""
+class AcoesMaoMixin(MaoPenduraisMixin):
+    """Mão francesa. (parte de ControleEsboco, antes de AcoesEnvolveMixin; tabela dos pendurais: mao_pendurais)."""
 
     def _carregar_trelica(self, modo: str):
         if modo != MODO:
             return super()._carregar_trelica(modo)
         titulo, ajuda, campos = CONF_MAO[MODO]
         self.pfs.carregar(titulo, ajuda, campos)
+        self.mostrar_tabela_pend()
         self.campos_trelica()
 
     def _valores_mao(self) -> dict:
@@ -137,6 +141,7 @@ class AcoesMaoMixin:
         for k in ORIGEM:
             cs[k].setEnabled(not self._fs.get("linhas"))
         self.pfs.definir_sel(self.texto_mao())
+        self.atualizar_tabela_pend()
 
     def _feature_previa(self) -> dict:
         return {**T3.PADRAO, **self._valores_mao(), "tipo": MODO, "linhas": list(self._fs.get("linhas", [])),
@@ -165,6 +170,8 @@ class AcoesMaoMixin:
         (editando: marca o tubo, Delete tira)."""
         if self.ferr_solda != MODO:
             return super().clique_trelica(x, y)
+        if self.escolhendo_pend():                              # "Escolher na vista" ligado: clique = pendural
+            return self.clique_pend(x, y)
         j, m, fs = self.j, self.m, self._fs
         if fs.get("editar"):
             f = j.entidade_na_tela(x, y, "barras")

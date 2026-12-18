@@ -24,6 +24,7 @@ import math
 import numpy as np
 
 from nucleo import mao_francesa_extra as MX
+from nucleo import mao_francesa_pos as MP
 
 TIPO = "mao"
 NOMES = {TIPO: "Mão francesa"}
@@ -82,7 +83,8 @@ def braco(t: dict, linha: dict | None = None) -> tuple[np.ndarray, np.ndarray, f
 def geometria(t: dict, linha: dict | None = None) -> dict:
     """Medidas da mão francesa (mm, graus) — valida os parâmetros: comprimento L, início x0 e inclinadas (H na torre,
     encontro xe, ângulo — nucleo.mao_francesa_extra), posições dos pendurais, das transversais e dos cabos,
-    deslocamentos das repetições ao longo da torre. xe/H/ang = os da 1ª inclinada (texto do painel)."""
+    deslocamentos das repetições ao longo da torre. xe/H/ang = os da 1ª inclinada (texto do painel); pend_x = só os
+    pendurais (mm da torre, na ordem dada — mf_pend_pos aceita ponto X, Y, Z: nucleo.mao_francesa_pos)."""
     R0, d, L = braco(t, linha)
     x0 = float(_p(t, "mf_inc_ini"))
     if not 0 <= x0 < L:
@@ -90,8 +92,7 @@ def geometria(t: dict, linha: dict | None = None) -> dict:
     incs = MX.inclinadas(t, L, x0, float(_p(t, "mf_ponto")), _p(t, "mf_modo"), float(_p(t, "mf_altura")),
                          float(_p(t, "mf_angulo")))
     xe = max((x for _, x, _ in incs), default=L)
-    from nucleo.andaime import lista_vaos
-    pos = lista_vaos(_p(t, "mf_pend_pos"))
+    pos = MP.posicoes(_p(t, "mf_pend_pos"), R0, d)             # mm da torre ou ponto (x, y, z) projetado no eixo
     if not pos:
         n = _n(t, "mf_pendurais")
         if n < 0:
@@ -99,7 +100,8 @@ def geometria(t: dict, linha: dict | None = None) -> dict:
         pos = [x0 + (xe - x0) * k / (n + 1) for k in range(1, n + 1)]
     if any(x >= L - 1.0 for x in pos):
         raise ValueError(f"pendural fora do braço (até {L:.0f} mm da torre)")
-    cab = MX.cabos_pos(t, L)
+    cab = MX.cabos_pos(t, L, R0, d)
+    pend_x = list(pos)
     pos = sorted(set(pos) | {x for x in cab if all(abs(x - p) > 1.0 for p in pos)})
     nt, rec, pt = _n(t, "mf_transv"), float(_p(t, "mf_transv_recuo")), float(_p(t, "mf_transv_passo"))
     trans = MX.transversais(t, L)
@@ -124,8 +126,8 @@ def geometria(t: dict, linha: dict | None = None) -> dict:
     MX.guarda(t)                                                # valida o guarda-corpo
     H, ang = (incs[0][0], incs[0][2]) if incs else (0.0, 0.0)
     faces = [(R0, d)] + ([(R0 - d * float(_p(t, "mf_largura")), -d)] if duas else [])
-    return dict(R0=R0, d=d, L=L, x0=x0, xe=xe, H=H, ang=ang, incs=incs, pend=pos, trans=trans, cabos=cab, offs=offs,
-                duas=duas, faces=faces, sinal=1.0 if _p(t, "mf_inclinada") == "cima" else -1.0)
+    return dict(R0=R0, d=d, L=L, x0=x0, xe=xe, H=H, ang=ang, incs=incs, pend=pos, pend_x=pend_x, trans=trans,
+                cabos=cab, offs=offs, duas=duas, faces=faces, sinal=1.0 if _p(t, "mf_inclinada") == "cima" else -1.0)
 
 
 def segmentos(t: dict, linha: dict | None = None) -> list:
