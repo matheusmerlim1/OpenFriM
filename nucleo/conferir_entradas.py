@@ -157,12 +157,33 @@ def _liberacoes(m) -> list[dict]:
     return out
 
 
+def _normas_nos(nos: list):
+    """(|F| kN, |M| kN·m) de cada carga nodal, em lote — a conta do np.linalg.norm de cada uma (√ do produto escalar,
+    somado em sequência), np.float64 como antes; None se algum vetor não tem 6 componentes (vai pelo laço)."""
+    try:
+        F = np.array([np.asarray(f, float) for _, f in nos], float).reshape(len(nos), 6)
+    except ValueError:
+        return None
+    a = np.sqrt((F[:, 0] * F[:, 0] + F[:, 1] * F[:, 1]) + F[:, 2] * F[:, 2]) / 1e3
+    b = np.sqrt((F[:, 3] * F[:, 3] + F[:, 4] * F[:, 4]) + F[:, 5] * F[:, 5]) / 1e6
+    return a, b
+
+
 def _cargas(m, soltos: set) -> list[dict]:
     out = []
     for nome, p in m.padroes.items():
-        for j, F in p.nos:
-            F = np.asarray(F, float)
-            Fk, Mk = np.linalg.norm(F[:3]) / 1e3, np.linalg.norm(F[3:]) / 1e6
+        nrm = _normas_nos(p.nos) if len(p.nos) > 50 else None     # 100 mil cargas no modelo grande (18/dez)
+        if nrm is not None:                       # só as que podem dar aviso passam pelo laço (os mesmos itens)
+            a, b = nrm
+            mx = np.maximum(a, b)
+            ok = ~((a == 0) & (b == 0)) & ~(mx > LIMITE["no"]) & ~((mx > 0) & (mx < MINIMO_KN)) & ~np.isnan(mx)
+            idx = [k for k, (j, _) in enumerate(p.nos) if not ok[k] or j in soltos or j not in m.juntas]
+        for k, (j, F) in (enumerate(p.nos) if nrm is None else ((k, p.nos[k]) for k in idx)):
+            if nrm is None:
+                F = np.asarray(F, float)
+                Fk, Mk = np.linalg.norm(F[:3]) / 1e3, np.linalg.norm(F[3:]) / 1e6
+            else:
+                Fk, Mk = a[k], b[k]
             if j not in m.juntas:
                 continue                                   # validar() já acusa
             if j in soltos:
@@ -252,9 +273,12 @@ def _unidades(m) -> list[dict]:
             out.append(_item("aviso", "unidade", f"Material {nome}: E = {E:g} MPa fora do usual (aço ≈ 200 000 MPa)"))
         if Fy is not None and not 50 <= Fy <= 2000:
             out.append(_item("aviso", "unidade", f"Material {nome}: Fy = {Fy:g} MPa fora do usual (aço 250–450 MPa)"))
+    por_secao: dict = {}                                   # barras de cada seção, numa passada só (18/dez)
+    for f, b in m.barras.items():
+        por_secao.setdefault(b.get("secao"), []).append(f)
     for nome, s in m.secoes.items():
         A = s.get("Area")
-        fs = [f for f, b in m.barras.items() if b.get("secao") == nome]
+        fs = por_secao.get(nome, [])
         if fs and A is not None and not 1 <= A <= 1e6:
             out.append(_item("aviso", "unidade", f"Seção {nome}: área {A:g} mm² fora do usual", barras=fs))
     return out

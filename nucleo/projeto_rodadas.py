@@ -91,16 +91,15 @@ def estacoes_norma(proj, rod, por_barra: dict) -> None:
     from .saida_sap import COLS, esforcos_colunas
     est, cols = esforcos_colunas(proj.sap, proj.mapa(rod.combo), rod.final)
     vals = [list(cols[k] * m) for k, m in zip(COLS, (1e3, 1e3, 1e3, 1e6, 1e6, 1e6))]
-    linhas = zip(est["x"], *vals)
+    linhas = [{"x": x, "P": P, "V2": V2, "V3": V3, "T": T, "M2": M2, "M3": M3}      # todas de uma vez (18/dez)
+              for x, P, V2, V3, T, M2, M3 in zip(est["x"], *vals)]
     fr = est["frame"]
     k, n, c = 0, len(fr), rod.combo
     while k < n:                                     # barras em ordem, estações de cada barra contíguas
         f, j = fr[k], k
         while j < n and fr[j] == f:
             j += 1
-        por_barra[f].setdefault(c, []).extend(
-            {"x": x, "P": P, "V2": V2, "V3": V3, "T": T, "M2": M2, "M3": M3}
-            for x, P, V2, V3, T, M2, M3 in (next(linhas) for _ in range(j - k)))
+        por_barra[f].setdefault(c, []).extend(linhas[k:j])
         k = j
 
 

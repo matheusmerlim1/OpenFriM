@@ -183,9 +183,8 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
     tab("MASS SOURCE", [_linha(MassSource="MSSSRC1", **({"Elements": ms["elementos"], "Masses": False,
                                                          "Loads": bool(ms["cargas"]), "IsDefault": True} if k == 0 else {}),
                                **r) for k, r in enumerate(regs)])
-    tab("JOINT LOADS - FORCE", [_linha(Joint=J(j), LoadPat=p.nome, CoordSys="GLOBAL",
-                                       **dict(zip(("F1", "F2", "F3", "M1", "M2", "M3"), map(float, F_))))
-                                for p in m.padroes.values() for j, F_ in p.nos])
+    from nucleo.edicao.exportar_rapido import linhas_cargas_nos      # = _linha de cada carga, mais rápido (18/dez)
+    tab("JOINT LOADS - FORCE", linhas_cargas_nos(m, J))
     dist, pont = [], []
     for p in m.padroes.values():
         for c in p.barras:

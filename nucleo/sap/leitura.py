@@ -183,13 +183,16 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
               f"{', '.join(sorted({str(r.get('AutoLoad')) for r in T['LOAD PATTERN DEFINITIONS'] if r['LoadPat'] in auto}))}) "
               f"não são gerados pelo programa — ficam só com as cargas atribuídas à mão: {', '.join(auto[:6])}"
               f"{'…' if len(auto) > 6 else ''}")
-    for r in T.get("JOINT LOADS - FORCE", []):
+    jl = T.get("JOINT LOADS - FORCE", [])
+    for r in jl:
         if str(r.get("CoordSys", "GLOBAL")).upper() != "GLOBAL":
             aviso(f"carga nodal em sistema {r.get('CoordSys')} lida como global")
-        F = np.array([float(r.get(k, 0.0)) for k in ("F1", "F2", "F3", "M1", "M2", "M3")])
-        F[:3] *= fF
-        F[3:] *= fF * fL
-        m.padroes[r["LoadPat"]].nos.append((rj(r["Joint"]), F))
+    if jl:                                       # em lote (18/dez, 100 mil no modelo grande): as mesmas contas
+        FF = np.array([[float(r.get(k, 0.0)) for k in ("F1", "F2", "F3", "M1", "M2", "M3")] for r in jl], float)
+        FF[:, :3] *= fF
+        FF[:, 3:] *= fF * fL
+        for r, F in zip(jl, FF):
+            m.padroes[r["LoadPat"]].nos.append((rj(r["Joint"]), F.copy()))
     for r in T.get("FRAME LOADS - DISTRIBUTED", []):
         f = rf(r["Frame"])
         d = _direcao(m, f, r, aviso)

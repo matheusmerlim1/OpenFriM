@@ -191,20 +191,25 @@ def flexao_fraca(sec: Secao, E, Fy) -> tuple[float, dict]:
 
 def cb(momentos: list[tuple[float, float]], L: float) -> float:
     """Eq. F1-1 com M3 interpolado a 1/4, 1/2, 3/4 de [0, L]; momentos = [(x, M)]."""
-    xs = [x for x, _ in momentos]
     ms = [m for _, m in momentos]
-
-    def m_em(x):
-        for k in range(len(xs) - 1):
-            if xs[k] <= x <= xs[k + 1]:
-                t = 0 if xs[k + 1] == xs[k] else (x - xs[k]) / (xs[k + 1] - xs[k])
-                return ms[k] + t * (ms[k + 1] - ms[k])
-        return ms[-1]
-    Mmax = max(abs(m) for m in ms)
+    Mmax = max(map(abs, ms))
     if Mmax < 1e-9:
         return 1.0
-    MA, MB, MC = (abs(m_em(L * f)) for f in (0.25, 0.5, 0.75))
+    xs = [x for x, _ in momentos]
+    n1 = len(xs) - 1
+    MA, MB, MC = abs(_m_em(xs, ms, n1, L * 0.25)), abs(_m_em(xs, ms, n1, L * 0.5)), abs(_m_em(xs, ms, n1, L * 0.75))
     return min(12.5 * Mmax / (2.5 * Mmax + 3 * MA + 4 * MB + 3 * MC), 3.0)
+
+
+def _m_em(xs: list, ms: list, n1: int, x: float):
+    """M3 interpolado em x: o 1º trecho [xs[k], xs[k+1]] que contém x (fora de todos: o último valor). Função fora
+    do cb (18/dez: era recriada em cada chamada — 265 mil por verificação no modelo grande); a mesma conta."""
+    for k in range(n1):
+        a, b = xs[k], xs[k + 1]
+        if a <= x <= b:
+            t = 0 if b == a else (x - a) / (b - a)
+            return ms[k] + t * (ms[k + 1] - ms[k])
+    return ms[-1]
 
 
 def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estacoes: dict[str, list[dict]],

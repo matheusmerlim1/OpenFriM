@@ -24,6 +24,7 @@ import numpy as np
 
 from nucleo import trelica3d as T3
 from nucleo.sap.constantes import cruz
+from nucleo.tubos_busca import tubos_das_barras as _tubos_das_barras  # noqa: F401  (tubos_en12811 usa AB._tubos_das_barras)
 from nucleo.tubos_soltos import tubos_soltos as _tubos_soltos  # noqa: F401  (ligar_tubos usa AB._tubos_soltos)
 
 NORMA = "EN 12811-1:2003"
@@ -63,29 +64,6 @@ def eh_tubo(m, f) -> bool:
 def _tubos(m, t: dict) -> list[tuple]:
     """[(a, b, papel)] — tubos inteiros da feature (como desenhados, antes de partir nos cruzamentos)."""
     return [(np.asarray(a, float), np.asarray(b, float), p) for a, b, p, _ in T3.tubos(m, t)]   # afastados: no real
-
-
-def _tubos_das_barras(m, fs: list, tubos: list, bloco: int = 256) -> list:
-    """Tubo (índice em `tubos`) de cada barra de fs — o primeiro cujo eixo contém as duas pontas — ou None. Em blocos
-    de barras × todos os tubos (numpy): a busca barra a barra levava ~2 min num andaime de 17 mil barras (16/dez)."""
-    if not fs or not tubos:
-        return [None] * len(fs)
-    A = np.array([a for a, _, _ in tubos], float)
-    D = np.array([b for _, b, _ in tubos], float) - A
-    L = np.linalg.norm(D, axis=1)
-    U = D / L[:, None]
-    P = np.array([[m.juntas[m.barras[f][q]] for q in ("i", "j")] for f in fs], float)      # (nb, 2, 3)
-    out = []
-    for c in range(0, len(fs), bloco):
-        ok = np.ones((min(bloco, len(fs) - c), len(tubos)), bool)
-        for q in (0, 1):
-            d = P[c:c + bloco, q, None, :] - A[None]                                       # (nb, nt, 3)
-            s = np.einsum("bkx,kx->bk", d, U)
-            perp = np.linalg.norm(np.cross(d, U[None]), axis=2)
-            ok &= (perp <= _TOL) & (s >= -_TOL) & (s <= L[None] + _TOL)
-        tem = ok.any(axis=1)
-        out += [int(k) if t else None for k, t in zip(ok.argmax(axis=1), tem)]
-    return out
 
 
 def _pontas(linhas: list[dict]) -> dict:
@@ -285,17 +263,27 @@ def verificar(proj, combos: list[str] | None = None, classe: str = "B", gama_f: 
         raise ValueError("defina ao menos uma combinação (cargas características)")
     pior, pior_t, pior_pa, btub = {}, {}, {}, (TE.barras_tubo(m) if tubos else {})
     eix = Eixos(m)                              # eixos de cada barra uma vez só (não por combinação)
+    from nucleo import abracadeiras_lote as L   # em lote por combinação (18/dez): mesma conta, colunas da tabela
     from nucleo.projeto_rodadas import rodar_faltantes
     rodar_faltantes(proj, combos, analise, motor)   # todas de uma vez (lote/paralelo), não uma a uma
+    vet = [i for i, ab in enumerate(abs_) if giro and ab.get("ligacao") not in rig]      # as que giram: em lote
+    G, sv = L.Giram(m, abs_, vet, eix), set(vet)
+    esc = [i for i in range(len(abs_)) if i not in sv]                     # rígidas: conta escalar de antes
+    barras_esc = {f for i in esc for f in ([abs_[i]["ligacao"]] if abs_[i].get("ligacao") is not None
+                                           else [f for f, _ in abs_[i]["tubo2"]])}
+    TB, conj = L.Tubos(m, btub, gama_m), L.barras_conjunto(m)
     for k, c in enumerate(combos):
         rod = proj.rodadas.get((c, analise)) or proj.rodar(c, analise, motor)
         if progresso:
             progresso(k + 1, len(combos), c)
-        linhas = proj.esforcos(rod)
-        pontas = _pontas(linhas)
-        TE.acumular(pior_t, m, linhas, c, btub, gama_f, gama_m)
-        FC.acumular_pa(pior_pa, m, linhas, c, btub, classe, gama_f, gama_m)       # PA do feixe: V·Q/I × 250 mm
-        for i, ab in enumerate(abs_):
+        fr, xs, cols = L.colunas(proj, rod)
+        pts = L.pontas(fr, xs)
+        L.acumular_tubos(TB, pior_t, m, fr, xs, cols, c, gama_f, gama_m)
+        L.acumular_pa(conj, pior_pa, m, fr, xs, cols, c, btub, classe, gama_f, gama_m)   # PA do feixe: V·Q/I × 250 mm
+        L.acumular_giram(G, pior, abs_, fr, xs, cols, pts, c, classe, gama_f, gama_m)
+        pontas = L.pontas_dict(fr, xs, cols, pts, barras_esc) if esc else {}
+        for i in esc:
+            ab = abs_[i]
             gira = giro and ab.get("ligacao") not in rig
             e = esforcos(m, ab, pontas, momentos=not gira, eixos=eix)
             r = avaliar(ab["tipo"], e, classe, gama_f, gama_m, giro=gira)

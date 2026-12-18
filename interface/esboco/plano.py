@@ -1,12 +1,12 @@
 """Desfazer/refazer, escolher o plano, entrar/sair do esboço e esboço 3D."""
 from __future__ import annotations
-import copy
 import numpy as np
 import pyvista as pv
 from PySide6.QtCore import Qt
 from nucleo import arvore_modelo as A
 from nucleo import esboco as S
 from nucleo import esboco_cliques as C
+from nucleo.copia_rapida import copia
 from interface.esboco.util import _txt_ponto
 
 
@@ -15,8 +15,9 @@ class PlanoMixin:
 
     # ---- desfazer / refazer -------------------------------------------------------------------------------------
     def marco(self):
-        """Guarda o estado do modelo antes de uma operação (Ctrl+Z volta para ele)."""
-        self.historico.append(copy.deepcopy(vars(self.m)))
+        """Guarda o estado do modelo antes de uma operação (Ctrl+Z volta para ele). nucleo.copia_rapida = o mesmo
+        do copy.deepcopy, ~2× mais rápido (18/dez)."""
+        self.historico.append(copia(vars(self.m)))
         del self.historico[:-40]
         self.refazer.clear()
         getattr(self.j, "_atualizar_desfazer", lambda: None)()     # botões ↶ ↷ da barra
@@ -24,7 +25,7 @@ class PlanoMixin:
     def _trocar_estado(self, de: list, para: list, nome: str):
         if not de or not self.j.proj:
             return False
-        para.append(copy.deepcopy(vars(self.m)))
+        para.append(copia(vars(self.m)))
         vars(self.m).update(de.pop())
         getattr(self.j, "_atualizar_desfazer", lambda: None)()
         self.sel, self.ini, self.arrasto, self.cursor = [], None, None, None
@@ -198,8 +199,8 @@ class PlanoMixin:
         if plano is None and self.plano is None:            # 1ª vez: abre no plano com mais linhas do modelo
             sug = S.plano_sugerido(self.m)
             plano = sug.nome if sug is not None else None
-        self._copia = copy.deepcopy(S.esboco_do_modelo(self.m))
-        self._copia_modelo = copy.deepcopy({k: v for k, v in vars(self.m).items() if k != "esboco"})
+        self._copia = copia(S.esboco_do_modelo(self.m))
+        self._copia_modelo = copia({k: v for k, v in vars(self.m).items() if k != "esboco"})
         self._barras_mudaram = False
         self.ativo = True
         self._recarregar_planos(plano or (self.plano.nome if self.plano else None))
