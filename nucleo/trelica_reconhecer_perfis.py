@@ -100,8 +100,7 @@ def perfis(m, gerados, papel_de: dict, tol: float = TOL) -> tuple[dict, list[str
             par[f"g_{p}"], par[f"i_{p}"] = 0.0, "eixo"
             continue
         amostra = fs[:: max(1, len(fs) // AMOSTRA)][:AMOSTRA]
-        giros = {0.0, 90.0, 180.0, 270.0} | {round((float(m.barras[f].get("ang", 0) or 0) -
-                                                    (auto[papel_de[f]][0] or 0.0)) % 360.0, 2) for f in amostra}
+        giros = tuple(TO.GIROS)                                # as orientações que o painel da Treliça oferece
         insercoes = ("eixo", "vertice") if sh in COM_VERTICE else ("eixo",)
         melhor = None
         for g in sorted(giros):
