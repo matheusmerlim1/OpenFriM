@@ -92,7 +92,9 @@ def montar(mod: Modelo):
     FEModel3D = _exigir()
     faltas = nao_suportado(mod)
     if faltas:
-        raise ValueError("o PyNite não representa: " + "; ".join(faltas) + " — use o solver interno ou o OpenSees")
+        sug = ("troque o motor para OpenSees (Rodar → Motor), que tem a mola" if any("semirrígida" in f for f in faltas)
+               else "use o solver interno ou o OpenSees")
+        raise ValueError("o PyNite não representa: " + "; ".join(faltas) + " — " + sug)
     fe = FEModel3D()
     avisos = []
     plano = plano_xy(mod)

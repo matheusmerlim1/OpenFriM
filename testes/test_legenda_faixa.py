@@ -69,3 +69,57 @@ def test_sem_legenda_nao_muda_nada(viga, tmp_path):
     viga.cb_vista.setCurrentText("Cargas")                        # sem legenda de caixa
     viga.salvar_figura(str(tmp_path / "c.png"), tamanho=(400, 300))
     assert viga._faixa_fig is None
+
+
+# ---- barra de cores dos resultados (scalar bar) também na faixa (18/dez) -------------------------------------------
+@pytest.fixture
+def deformada(j):  # noqa: F811
+    from vtkmodules.vtkRenderingAnnotation import vtkScalarBarActor
+    j.novo("viga")
+    combo = j.cb_combo.currentText()
+    j._rodou(j.proj.rodar(combo, "1a", "interno"))
+    j.ck_legenda.setChecked(True)
+    j.cb_vista.setCurrentText("Deformada")
+    j.desenhar()
+    assert any(isinstance(a, vtkScalarBarActor) for a in j.vista.renderer.GetViewProps())   # na tela: na vista
+    yield j
+
+
+def _confere_barra(info, png=None, H=None):
+    _confere(info, png, H)
+    assert info["barras"], "a barra de cores não foi para a faixa"
+    for bc in info["barras"]:
+        assert bc[0] >= info["faixa"] - 1 and not _cruza(info["modelo"], bc), (info["modelo"], bc)
+
+
+def test_imagem_da_vista_barra_de_cores_fora_do_modelo(deformada, tmp_path):
+    png = deformada.salvar_figura(str(tmp_path / "def.png"), tamanho=(800, 500))
+    _confere_barra(deformada._faixa_fig, png, 500)
+
+
+def test_print_da_janela_barra_de_cores_fora_do_modelo(deformada, tmp_path):
+    deformada.print_janela(str(tmp_path / "janela_def.png"))
+    _confere_barra(deformada._faixa_fig)
+
+
+def test_imagem_do_relatorio_barra_de_cores_fora_do_modelo(deformada, tmp_path):
+    png = deformada.imagem_analise(tmp_path / "rel_def.png", deformada.cb_combo.currentText(), "Deformada",
+                                   tamanho=(900, 600), camera="iso")
+    _confere_barra(deformada._faixa_fig, png, 600)
+
+
+def test_barra_de_cores_maxmin_vai_junto(deformada, tmp_path):
+    """O texto 'Máx./Mín.' que fica embaixo da barra também sai do modelo (vai para o renderer da faixa)."""
+    import pyvista as pv
+    off = pv.Plotter(off_screen=True, window_size=(800, 500))
+    try:
+        deformada.desenhar(pl=off)
+        deformada._mesma_camera(off)
+        from interface.janela import legenda_faixa as LF
+        mm = off.actors.get("legenda_maxmin")
+        assert mm is not None and off.renderer.HasViewProp(mm)
+        info = LF.separar(off)
+        assert info and info["barras"]
+        assert off._faixa_legendas.HasViewProp(mm) and not off.renderer.HasViewProp(mm)
+    finally:
+        off.close()

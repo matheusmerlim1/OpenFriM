@@ -336,6 +336,9 @@ class MouseMixin:
         uL = g.unidade("comprimento")
         L = float(g.converter(np.linalg.norm(self.proj.sap.juntas[b["j"]] - self.proj.sap.juntas[b["i"]]), "comprimento"))
         txt = f"<b>Barra {frame}</b> — {b['secao']}, L = {L:.6g} {uL}".replace(".", ",") + f", nós {b['i']}→{b['j']}"
+        if b.get("rel_i") or b.get("rel_j"):                # liberações e molas, na unidade escolhida
+            from nucleo.molas_unidades import texto_barra
+            txt += "<br>Liberações: " + texto_barra(b, g, lambda x: f"{x:.4g}".replace(".", ","))
         if frame in self.aisc:
             r = self.aisc[frame]
             cor = "#c62828" if r["razao"] > 1 else "#2e7d32"
