@@ -25,12 +25,13 @@ FORMATOS = {"word": "Word (.docx)", "smath": "SMath Studio (.sm)", "pptx": "Powe
 
 # o que entra no relatório (10/dez: "se é completo ou só o deslocamento, por exemplo")
 CONTEUDOS = {"modelo": "Modelo (materiais, seções, cargas)", "desloc": "Deslocamentos", "esforcos": "Esforços",
-             "tensoes": "Tensões", "reacoes": "Reações", "verificacao": "Verificação pela norma", "imagens": "Imagens"}
+             "tensoes": "Tensões", "reacoes": "Reações", "verificacao": "Verificação pela norma",
+             "diagnostico": "Diagnóstico", "imagens": "Imagens"}          # diagnóstico: o que falha e o que fazer
 PRESETS = {"Completo": list(CONTEUDOS),
            "Só resultados (sem descrição do modelo)": [k for k in CONTEUDOS if k != "modelo"],
            "Só deslocamentos": ["desloc", "imagens"], "Só esforços": ["esforcos", "imagens"],
            "Só tensões": ["tensoes", "imagens"], "Só reações": ["reacoes"],
-           "Só verificação pela norma": ["verificacao", "imagens"]}
+           "Só verificação pela norma": ["verificacao", "diagnostico", "imagens"]}
 # imagens marcadas por padrão para cada conteúdo
 VISTAS_CONTEUDO = {"desloc": ["Deformada"], "esforcos": ["Esforço M3", "Esforço P", "Esforço V2"],
                    "tensoes": ["Tensão normal", "Tensão de von Mises"], "verificacao": ["Razão (norma)"]}

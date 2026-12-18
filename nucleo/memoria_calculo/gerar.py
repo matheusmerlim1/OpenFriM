@@ -334,6 +334,9 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
             except Exception as e:  # noqa: BLE001 — detalhe é complemento; a tabela já tem o resultado
                 doc.par(f"(detalhe não disponível: {e})", italico=True)
 
+    if aisc and _tem(conteudo, "diagnostico"):            # o que falha e o que fazer (nucleo.diagnostico, 18/dez)
+        from nucleo import diagnostico as DG, diagnostico_texto as DT
+        DT.secao_word(doc, num.sec("DIAGNÓSTICO"), DG.diagnosticar(proj, aisc, None, analise or "1a", lim))
     # 11 CONCLUSÃO
     doc.titulo(num.sec("CONCLUSÃO"))
     if aisc and _tem(conteudo, "verificacao"):
