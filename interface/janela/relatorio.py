@@ -187,6 +187,13 @@ class RelatorioMixin:
         img("secoes", base, "Modelo (seções)", camera="iso", marcar={"perfis": True})
         img("apoios", base, "Modelo (seções)", camera="iso", marcar={"apoios": True})
         img("numeracao", base, "Modelo (seções)", camera="iso", marcar={"rotulos": True})
+        from nucleo.icamento_geo import gancho_do_esboco
+        if gancho_do_esboco(self.proj.sap) is not None:   # esboço "Içamento": lingas, ângulos e CG (18/dez)
+            self._ic_fig = True
+            try:
+                img("icamento", base, "Modelo (seções)", camera="iso")
+            finally:
+                self._ic_fig = False
         nomes = {self.cb_combo.itemText(k) for k in range(self.cb_combo.count())}
         for p, pad in self.proj.sap.padroes.items():
             if p in nomes and (pad.nos or pad.barras or pad.pontos or pad.peso_proprio):

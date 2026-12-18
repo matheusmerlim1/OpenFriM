@@ -163,6 +163,13 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
         for k, leg in (("iso", "Modelo 3D — vista isométrica"), ("planta", "Vista em planta (XY)"),
                        ("elevacao", "Elevação (XZ)")):
             doc.figura(figuras.get(k), leg)
+        if figuras.get("icamento"):                       # esboço "Içamento" (painel do içamento, 18/dez)
+            from nucleo.icamento_geo import tabela as _tab_icamento
+            doc.figura(figuras["icamento"], "Içamento — lingas (ângulo com a horizontal e a vertical, comprimento), "
+                                            "gancho e vertical do CG")
+            t = _tab_icamento(m)
+            if t:
+                doc.tabela(t[0], t[1], [[o, br(a, 1), br(v, 1), br(L, 3)] for o, a, v, L in t[2]])
 
         # 8 CARREGAMENTOS
         doc.titulo(num.sec("CARREGAMENTOS"))

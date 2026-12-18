@@ -142,10 +142,8 @@ def peso_e_cg(m, olhais: list[int], padroes: list[str], motor: str = "interno") 
 
 def altura_automatica(m, olhais, cg, angulo: float = 60.0) -> float:
     """h (mm) acima do olhal mais alto para a linga mais aberta ficar a `angulo` graus da horizontal."""
-    P = np.array([m.juntas[j] for j in olhais], float)
-    zmax = P[:, 2].max()
-    req = [math.hypot(*(p[:2] - cg)) * math.tan(math.radians(angulo)) - (zmax - p[2]) for p in P]
-    return max(max(req), 100.0)
+    from .icamento_geo import altura_por_angulo
+    return altura_por_angulo([m.juntas[j] for j in olhais], cg, angulo)
 
 
 def montar(m, olhais: list[int], padroes: list[str], norma: str, altura: float = 0.0, local: str = "Offshore",
