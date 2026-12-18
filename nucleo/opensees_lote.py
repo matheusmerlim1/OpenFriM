@@ -120,44 +120,53 @@ def rodar_grupo(grupo: list, nomes: list[str], pasta: Path, secoes_sap: dict | N
     return out
 
 
-def elegiveis(proj, combos: list[str]) -> dict:
-    """combo → malha leve das combinações que podem ir em lote: malha leve, sem apoio com atrito (iterado por fora
-    do motor com modelos próprios desde a 1ª rodada). Cabos e cintas vão: a 1ª rodada da iteração é a da malha."""
+def _elegivel(proj, c: str):
+    """Malha leve da combinação se ela pode ir em lote: malha leve, sem apoio com atrito (iterado por fora do motor
+    com modelos próprios desde a 1ª rodada); senão None. Cabos e cintas vão: a 1ª rodada da iteração é a da malha."""
     from . import atrito as AT
     from .sap.malha_leve import MalhaLeve
+    try:
+        leve, mapa = proj._entrada(c)
+    except Exception:  # noqa: BLE001 — o erro volta pela rodada sozinha
+        return None
+    return leve if isinstance(leve, MalhaLeve) and not AT.apoios(proj.sap, mapa) else None
+
+
+def elegiveis(proj, combos: list[str]) -> dict:
+    """combo → malha leve das combinações que podem ir em lote (_elegivel)."""
     out = {}
     for c in combos:
-        try:
-            leve, mapa = proj._entrada(c)
-        except Exception:  # noqa: BLE001 — o erro volta pela rodada sozinha
-            continue
-        if isinstance(leve, MalhaLeve) and not AT.apoios(proj.sap, mapa):
-            out[c] = leve
+        lv = _elegivel(proj, c)
+        if lv is not None:
+            out[c] = lv
     return out
 
 
 def rodar_projeto(proj, combos: list[str], progresso=None) -> dict:
     """1ª ordem no OpenSees das combinações elegíveis, em grupos (mesma chave) divididos entre os trabalhadores
     (1/6 da RAM livre); cada resultado entra em Projeto.rodar(pronto=…) (cabos/cintas frouxos rodam lá, no motor).
-    Devolve combo → Rodada ou exceção; as que o lote não rodou ficam para Projeto.rodar."""
+    Devolve combo → Rodada ou exceção; as que o lote não rodou ficam para Projeto.rodar.
+
+    Em fluxo (18/dez, rodada 6): o OpenSees de um pedaço (tam combinações da mesma chave) começa assim que as malhas
+    dele ficam prontas, enquanto as das outras combinações ainda são montadas (montar_mastan de outro molde, ~2 s no
+    andaime de 17 mil barras); Projeto.rodar(pronto=…) só depois de todas montadas (mexe nas malhas guardadas).
+    Os pedaços são os mesmos de antes (por chave, na ordem, de tam em tam)."""
     import math
+    import sys
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
 
     from . import paralelo as PA
-    leves = elegiveis(proj, combos)
-    if len(leves) < 2 or len({proj._seguro(c) for c in leves}) < len(leves):
+    if len(combos) < 2 or len({proj._seguro(c) for c in combos}) < len(combos):
         return {}
-    grupos: dict = {}
-    for c, lv in leves.items():
-        grupos.setdefault(chave(lv), []).append(c)
-    gdl = max(6 * len(lv.geometria().nos) for lv in leves.values())
-    n = PA.trabalhadores(len(leves), PA.mb_por_rodada(gdl, "opensees", "1a"))
-    tam = max(1, math.ceil(len(leves) / n))
-    tarefas = [cs[i:i + tam] for cs in grupos.values() for i in range(0, len(cs), tam)]
     pasta = proj.pasta_calculo
     feitos: dict = {}
+    montadas = threading.Event()
+    leves: dict = {}
 
     def um(cs):
         res = rodar_grupo([leves[c] for c in cs], [proj._seguro(c) for c in cs], pasta, proj.sap.secoes)
+        montadas.wait()
         for c, r in zip(cs, res):
             if r is not None:
                 try:
@@ -165,12 +174,43 @@ def rodar_projeto(proj, combos: list[str], progresso=None) -> dict:
                 except Exception as e:  # noqa: BLE001 — devolvida no lugar da rodada (como rodar_varias)
                     feitos[c] = e
         return cs
-    cont = [0]
-
-    def prog(_k, _tot, cs):
-        for c in cs:
-            if c in feitos:
-                cont[0] += 1
-                progresso(cont[0], len(combos), c)
-    PA.mapear(um, tarefas, n, prog if progresso else None)   # grupo com erro inesperado: as combinações dele
-    return feitos                                             # ficam fora de feitos e rodam sozinhas
+    grupos: dict = {}
+    tarefas: list = []
+    n = tam = 0
+    ex = None
+    try:
+        for c in combos:
+            lv = _elegivel(proj, c)
+            if lv is None:
+                continue
+            leves[c] = lv
+            if not n:                                   # memória pela malha da 1ª (a geometria é a mesma)
+                n = PA.trabalhadores(len(combos), PA.mb_por_rodada(6 * len(lv.geometria().nos), "opensees", "1a"))
+                tam = max(1, math.ceil(len(combos) / n))
+                if sys.platform != "emscripten":
+                    ex = ThreadPoolExecutor(max_workers=n)
+            g = grupos.setdefault(chave(lv), [])
+            g.append(c)
+            if len(g) == tam:                           # pedaço cheio: já roda
+                tarefas.append((list(g), ex.submit(um, list(g)) if ex else None))
+                g.clear()
+        for g in grupos.values():
+            if g:
+                tarefas.append((list(g), ex.submit(um, list(g)) if ex else None))
+        montadas.set()
+        cont = 0
+        for cs, fut in tarefas:                         # na ordem das tarefas (como paralelo.mapear)
+            try:
+                fut.result() if fut else um(cs)
+            except Exception:  # noqa: BLE001 — pedaço com erro inesperado: as combinações dele rodam sozinhas
+                pass
+            if progresso:
+                for c in cs:
+                    if c in feitos:
+                        cont += 1
+                        progresso(cont, len(combos), c)
+        return feitos
+    finally:
+        montadas.set()
+        if ex:
+            ex.shutdown(wait=True)

@@ -63,3 +63,36 @@ def test_atrito_fica_fora_do_lote(tmp_path):
     m.atrito = {j: 0.3}
     p.atualizar()
     assert OL.elegiveis(p, p.combos) == {}
+
+
+@sem_opensees
+def test_lote_em_fluxo_roda_antes_de_montar_tudo(tmp_path, monkeypatch):
+    """18/dez (rodada 6): o OpenSees do 1º pedaço começa enquanto as malhas das outras combinações ainda são montadas;
+    resultados iguais, bit a bit, aos de um processo por combinação."""
+    import threading
+
+    from nucleo import paralelo as PA
+    m = MG.andaime_grande(3, 1, 2, 6)
+    a, b = _projetos(tmp_path, m)
+    monkeypatch.setattr(PA, "trabalhadores", lambda *x: 2)
+    rodando = threading.Event()
+    sobreposto = []
+    orig_g, orig_e = OL.rodar_grupo, OL._elegivel
+
+    def grupo(g, *x, **k):
+        rodando.set()
+        return orig_g(g, *x, **k)
+
+    def eleg(proj, c):
+        if c == proj.combos[-1]:                   # a última malha só é montada depois que um pedaço já rodou
+            sobreposto.append(rodando.wait(30))
+        return orig_e(proj, c)
+    monkeypatch.setattr(OL, "rodar_grupo", grupo)
+    monkeypatch.setattr(OL, "_elegivel", eleg)
+    ra = a.rodar_varias(a.combos, "1a", "opensees")
+    assert sobreposto == [True] and len(a.combos) >= 4
+    for c, r in zip(a.combos, ra):
+        assert not isinstance(r, Exception), r
+        rb = b.rodar(c, "1a", "opensees")
+        for k in ("desloc", "reacoes", "esforcos"):
+            assert np.array_equal(getattr(r.final, k), getattr(rb.final, k)), (c, k)
