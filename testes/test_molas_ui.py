@@ -198,3 +198,32 @@ def test_textos_da_caixa_de_molas_nao_cortam(viga):
         assert e.width() >= QFontMetrics(e.font()).horizontalAdvance("livre (0)") + 8
     nova = next(g for g in ed.findChildren(QGroupBox) if g.title().startswith("Nova barra"))
     assert cx.minimumSizeHint().width() <= nova.minimumSizeHint().width()
+
+
+def test_rotulas_em_excesso_nao_cobrem_o_modelo(monkeypatch):
+    """Andaime: centenas de pontas rotuladas (abraçadeiras) não viram bolinhas sobre o modelo; a mola continua."""
+    import numpy as np
+    from interface.janela import simbolos_molas as SM
+    rot = [np.zeros(3)] * (SM.MAX_ROTULAS + 1)
+    zig = [np.zeros((SM.DENTES + 3, 3))]
+    monkeypatch.setattr(SM, "geometria", lambda m, tam: (rot, zig, [np.zeros(3)]))
+    feitos = []
+
+    class _J:
+        proj = type("P", (), {"sap": None})()
+
+        def _tam(self):
+            return 1000.0
+
+        def _por_cima(self, pl, at):
+            feitos.append(at)
+
+        def _rotulos(self, pl, pts, txt, cor=None):
+            pass
+
+    class _PL:
+        def add_mesh(self, malha, **kw):
+            return kw.get("name")
+
+    assert SM.desenhar_liberacoes(_J(), _PL()) == (0, 1)
+    assert feitos == ["liberacoes_molas"]

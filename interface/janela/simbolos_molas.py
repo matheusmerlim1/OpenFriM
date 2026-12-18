@@ -1,7 +1,9 @@
 """Liberações das pontas de barra na vista (modelo): rótula = bolinha perto da ponta; mola (ligação semirrígida,
 Partial Fixity) = zigue-zague laranja ao longo da barra, a partir da ponta, com "k" ao lado — distinto da rótula.
 
-Só no modelo (não sobre a deformada) e com "Apoios" ligado. Fica na camada de cima: aparece mesmo com os perfis 3D."""
+Só no modelo (não sobre a deformada) e com "Apoios" ligado. Fica na camada de cima: aparece mesmo com os perfis 3D.
+Rótulas só quando são poucas (≤ MAX_ROTULAS): num andaime cada abraçadeira tem pontas rotuladas e as bolinhas
+cobririam o modelo inteiro; as molas (raras e importantes) aparecem sempre."""
 from __future__ import annotations
 
 import numpy as np
@@ -9,6 +11,7 @@ import numpy as np
 COR_ROTULA = "#00897b"
 COR_MOLA = "#ef6c00"
 DENTES = 6                        # trechos do zigue-zague
+MAX_ROTULAS = 200                 # acima disso as rótulas não são desenhadas (poluem a vista)
 
 
 def _perpendicular(u: np.ndarray) -> np.ndarray:
@@ -52,8 +55,10 @@ def desenhar_liberacoes(j, pl) -> tuple[int, int]:
     """Desenha rótulas e molas das pontas no plotter; devolve (nº de rótulas, nº de molas)."""
     import pyvista as pv
     rot, zig, ks = geometria(j.proj.sap, j._tam())
+    if len(rot) > MAX_ROTULAS:
+        rot = []
     if rot:
-        at = pl.add_mesh(pv.PolyData(np.array(rot)), color=COR_ROTULA, point_size=12, render_points_as_spheres=True,
+        at = pl.add_mesh(pv.PolyData(np.array(rot)), color=COR_ROTULA, point_size=8, render_points_as_spheres=True,
                          pickable=False, name="liberacoes_rotulas")
         j._por_cima(pl, at)
     if zig:
