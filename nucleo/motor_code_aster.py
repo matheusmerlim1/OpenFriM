@@ -145,7 +145,9 @@ def comandos(mod: Modelo, analise: str) -> str:
                        (getattr(mod, "restricoes_lin", None), "diafragma / corpo rígido"),
                        (semirrigida, "ligações semirrígidas (mola na ponta da barra)")):
         if falta:
-            raise ValueError(f"a exportação para o Code_Aster ainda não leva {txt} — use o solver interno ou o OpenSees")
+            sug = ("troque o motor para OpenSees (Rodar → Motor), que tem a mola" if "mola" in txt
+                   else "use o solver interno ou o OpenSees")
+            raise ValueError(f"a exportação para o Code_Aster ainda não leva {txt} — {sug}")
     plano = plano_xy(mod) and analise != "flamb"      # flambagem em todos os GDL, como o solver interno (eixo fraco)
     ligadas = {n for b in mod.barras for n in (b.ni, b.nj)}
     pdelta = analise == "2a"

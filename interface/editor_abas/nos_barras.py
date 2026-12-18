@@ -78,7 +78,8 @@ class NosBarrasMixin:
         v = QVBoxLayout(w)
         from interface.editor_abas.tabela_modelo import TabelaModelo   # 17 000 barras: texto só ao mostrar
         self.t_barras = TabelaModelo(["Barra", "Nó I", "Nó J", "Seção", "Rótula início", "Rótula fim",
-                                      "Inserção", "L (mm)"], so_leitura=(0, 7), formatos={7: lambda L: fmt(L, 0)})
+                                      "Inserção", "L (mm)", "Liberações / molas"], so_leitura=(0, 7, 8),
+                                     formatos={7: lambda L: fmt(L, 0), 8: self._texto_molas})
         self.t_barras.cellChanged.connect(self._barras_editadas)
         self.t_barras.itemSelectionChanged.connect(self._barra_sel)
         v.addWidget(self.t_barras)
@@ -109,6 +110,13 @@ class NosBarrasMixin:
         h.addWidget(self.sp_partes)
         h.addWidget(QLabel("partes"))
         v.addLayout(h)
+        from interface.editor_abas.molas_barra import CaixaMolas
+        self.cx_molas = CaixaMolas()
+        v.addWidget(self.cx_molas)
+        bt = botao("Aplicar liberações e molas às selecionadas", lambda: self.aplicar_molas())
+        bt.setToolTip("Grava na(s) barra(s) selecionada(s) as liberações marcadas e a rigidez k digitada (Ctrl+Z "
+                      "desfaz)")
+        v.addWidget(bt)
         self._aba(w, "Barras")
 
     def _carregar_barras(self):
@@ -128,7 +136,7 @@ class NosBarrasMixin:
             ins = next((k for k, v in M.INSERCAO.items() if v == b.get("cardinal", 10)), str(b.get("cardinal")))
             cins = ComboAdiado(list(M.INSERCAO) + ([ins] if ins not in M.INSERCAO else []), ins,
                          lambda t, f=f: self._barra_campo(f, "cardinal", t))
-            linhas.append([f, b["i"], b["j"], cs, ci, cj, cins, L])          # L formatado só ao mostrar
+            linhas.append([f, b["i"], b["j"], cs, ci, cj, cins, L, f])       # L e molas formatados só ao mostrar
         self.t_barras.preencher(linhas)
         atual = self.cb_secao_nova.currentText()
 
@@ -140,6 +148,7 @@ class NosBarrasMixin:
         self.cb_secao_nova.adiar(lista, atual if atual else (secoes[0] if secoes else "W150X29.8"))
 
     def _barra_campo(self, f, campo, valor):
+        self._marco_desfazer()
         b = self.m.barras[f]
         if campo == "secao":
             b["secao"] = valor
@@ -166,10 +175,14 @@ class NosBarrasMixin:
 
     def _barra_sel(self):
         sel = self.t_barras.linhas_selecionadas()
+        if sel:
+            self._mostrar_molas([int(self.t_barras.texto(i, 0)) for i in sel])
         if len(sel) == 1:
             self.barra_escolhida.emit(int(self.t_barras.texto(sel[0], 0)))
 
     def selecionar_barra(self, f):
+        if self.m is not None and f in self.m.barras and hasattr(self, "cx_molas"):
+            self._mostrar_molas([f])
         if "Barras" in getattr(self, "_pendentes", {}):     # aba ainda não preenchida (modelo grande)
             return
         for i in range(self.t_barras.rowCount()):
@@ -226,3 +239,65 @@ class NosBarrasMixin:
         for i in self.t_barras.linhas_selecionadas():
             M.dividir_barra(self.m, int(self.t_barras.texto(i, 0)), self.sp_partes.value())
         self._editou(True)
+
+    # ---- liberações e molas (Partial Fixity) ---------------------------------------------------------------------
+    def _janela_principal(self):
+        """A janela do programa (dona da pilha de desfazer e das unidades); None no editor solto (testes)."""
+        w = self.parentWidget()
+        while w is not None and not hasattr(w, "marco"):
+            w = w.parentWidget()
+        return w
+
+    def _opc_unidades(self):
+        return getattr(self._janela_principal(), "grafico", None)
+
+    def _marco_desfazer(self):
+        jan = self._janela_principal()
+        if jan is not None:
+            jan.marco()
+
+    def _texto_molas(self, f) -> str:
+        from nucleo.molas_unidades import texto_barra
+        b = self.m.barras.get(f) if self.m is not None else None
+        return texto_barra(b, self._opc_unidades(), lambda x: fmt(x, 4)) if b else "—"
+
+    def _mostrar_molas(self, fs):
+        self.cx_molas.unidades(self._opc_unidades())
+        self._molas_barras = [f for f in fs if f in self.m.barras]
+        if not self._molas_barras:
+            return self.cx_molas.mostrar(None)
+        n = len(self._molas_barras)
+        self.cx_molas.mostrar(self.m.barras[self._molas_barras[0]],
+                              f"Barra {self._molas_barras[0]}" if n == 1 else
+                              f"{n} barras selecionadas (mostra a {self._molas_barras[0]}; Aplicar grava em todas)")
+
+    def unidades_mudaram(self):
+        """Caixa "Unidades" da janela mudou: k na unidade nova (grade e coluna da tabela)."""
+        if hasattr(self, "cx_molas"):
+            self.cx_molas.unidades(self._opc_unidades())
+            self.t_barras.viewport().update()
+
+    def aplicar_molas(self, barras=None) -> int:
+        """Liberações e molas da grade → barras (as dadas, as selecionadas na tabela ou a mostrada). Ctrl+Z desfaz."""
+        fs = barras if barras is not None else (
+            [int(self.t_barras.texto(i, 0)) for i in self.t_barras.linhas_selecionadas()]
+            or list(getattr(self, "_molas_barras", [])))
+        fs = [f for f in fs if f in self.m.barras]
+        if not fs:
+            self._erro("selecione uma barra (tabela ou vista) para aplicar as liberações")
+            return 0
+        self.cx_molas.unidades(self._opc_unidades())
+        try:
+            ri, rj, molas = self.cx_molas.ler()
+        except ValueError as e:
+            self._erro(e)
+            return 0
+        self._marco_desfazer()
+        for f in fs:
+            M.definir_rotulas(self.m, f, ri, rj, molas=molas)
+        self._editou(True)
+        self._mostrar_molas(fs)
+        jan = self._janela_principal()
+        if jan is not None and getattr(jan, "barra_sel", None) in fs:
+            jan.selecionar(jan.barra_sel)                   # painel da barra selecionada com as molas novas
+        return len(fs)

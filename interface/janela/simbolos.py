@@ -37,6 +37,9 @@ class SimbolosMixin:
     def _apoios(self, pl):
         from interface.simbolos_apoio import desenhar_sap as desenhar_apoios
         m = self.proj.sap
+        if not self.mostrando_resultado():                 # rótulas e molas das pontas de barra (só no modelo)
+            from interface.janela.simbolos_molas import desenhar_liberacoes
+            desenhar_liberacoes(self, pl)
         if not m.restricoes:
             return 0
         s, desce = self._tam_apoio(set(m.restricoes))

@@ -127,7 +127,8 @@ def _liberados(mod: Modelo, molas: bool = False) -> list[tuple]:
                 elif math.isfinite(k) and molas:
                     rel.append((base + gdl, float(k)))
                 elif math.isfinite(k):              # math: sem o custo de chamada do numpy (25 mil barras)
-                    raise NotImplementedError(f"barra {b.id}: ligação semirrígida (k={k}) ainda não suportada")
+                    raise NotImplementedError(f"barra {b.id}: ligação semirrígida (mola k={k:g}) não suportada "
+                                          "pelo solver interno — troque o motor para OpenSees (Rodar → Motor), que tem a mola")
         out.append(tuple(rel))
     return out
 

@@ -34,6 +34,8 @@ class GraficoMixin:
         self.cfg.setValue("grafico/opcoes", opc.para_texto())
         self._sincronizar_unidades()
         self._atualizar_painel_resultados()                  # tabelas nas unidades novas
+        if getattr(self, "editor", None) is not None:
+            self.editor.unidades_mudaram()                   # rigidez das molas (aba Barras) na unidade nova
         if getattr(self, "barra_sel", None) is not None and self.proj and self.barra_sel in self.proj.sap.barras:
             self.selecionar(self.barra_sel)
         self.sp_escala.blockSignals(True)
