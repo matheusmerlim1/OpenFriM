@@ -69,11 +69,15 @@ def secoes(diag: dict, max_falhas: int = 30) -> list[tuple[str, list[str]]]:
             + "."]))
     re_ = diag["reacoes"]
     if re_["maiores"]:
-        pars = [(f"Nó {r['nome']}: |R| = {_n(r['F'], 1)} kN (F1 {_n(r['F1'], 1)}, F2 {_n(r['F2'], 1)}, "
-                         f"F3 {_n(r['F3'], 1)} kN) — {r['combo']}.") for r in re_["maiores"]]
+        pars = []
+        for r in re_["maiores"]:
+            pars.append(f"Nó {r['nome']}: |R| = {_n(r['F'], 1)} kN (F1 {_n(r['F1'], 1)}, F2 {_n(r['F2'], 1)}, "
+                        f"F3 {_n(r['F3'], 1)} kN) — {r['combo']}.")
+            pars += [f"   → {s['texto']}" for s in r.get("sugestoes", [])]          # pé de andaime
         for a in re_["arrancamento"][:10]:
             pars.append((f"Arrancamento no nó {a['nome']}: F3 = {_n(a['F3'], 1)} kN ({a['combo']}) — "
                                  "chumbadores/ancoragem têm de resistir a essa tração."))
+            pars += [f"   → {s['texto']}" for s in a.get("sugestoes", [])]
         out.append(("Apoios com as maiores reações", pars))
     if diag["gerais"]:
         out.append(("Recomendações gerais", list(diag["gerais"])))
@@ -116,3 +120,40 @@ def secao_word(doc, titulo_sec: str, diag: dict) -> None:
                 doc.item(p[5:])
             else:
                 doc.par(p, negrito=(k == 0))
+
+
+def _blocos(pars: list[str]) -> list[str]:
+    """Junta cada parágrafo com as suas sugestões ("   → …") num bloco só (menos regiões no SMath)."""
+    out: list[str] = []
+    for p in pars:
+        if p.startswith("   → ") and out:
+            out[-1] += "\n→ " + p[5:]
+        else:
+            out.append(p)
+    return out
+
+
+def secao_smath(r, titulo_sec: str, diag: dict, nivel: int = 1) -> None:
+    """Seção DIAGNÓSTICO no SMath Studio (r = nucleo.smath.Relatorio): o mesmo conteúdo da seção do Word."""
+    r.titulo(titulo_sec, nivel=nivel)
+    for k, (tit, pars) in enumerate(secoes(diag)):
+        if k:
+            r.titulo(tit, nivel=min(nivel + 1, 3))
+        for b in _blocos(pars):
+            r.texto(b, negrito=(k == 0), alinhamento="left")
+
+
+def secao_pptx(ap, titulo_sec: str, diag: dict) -> int:
+    """Slides do DIAGNÓSTICO no PowerPoint (ap = pptx.Presentation), paginados como o passo a passo
+    (nucleo.pptx_passo); o mesmo conteúdo da seção do Word. Devolve o nº de slides."""
+    from nucleo.pptx_passo import DocPptx, slides
+    doc = DocPptx()
+    for k, (tit, pars) in enumerate(secoes(diag)):
+        if k:
+            doc.titulo(tit, 2)
+        for p in pars:
+            if p.startswith("   → "):
+                doc.item(p[5:])
+            else:
+                doc.par(p, negrito=(k == 0))
+    return slides(ap, titulo_sec, doc)

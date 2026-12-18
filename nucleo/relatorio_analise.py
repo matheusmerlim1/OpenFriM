@@ -237,6 +237,9 @@ def gerar_smath(proj: Projeto, saida, res: list[dict], titulo: str = "Relatório
             r.atribuir("f.y", f"{_num(c['fy'], 1)}'MPa", "Tensão de escoamento do material")
             r.calcular("u", "σ/f.y", descricao="Utilização σ/fy", casas=3)
             r.verificar("σ <= f.y", "1 = atende (σ ≤ fy), 0 = não atende")
+    if aisc and tem(conteudo, "diagnostico"):         # o que falha e o que fazer (como no Word, 18/dez)
+        from .diagnostico_texto import secao_smath
+        secao_smath(r, "Diagnóstico", _diagnostico(proj, aisc, dados))
     if analises and tem(conteudo, "imagens"):
         from .pptx_analises import legenda_da_analise
         r.titulo("Imagens das análises", nivel=1)
@@ -252,6 +255,12 @@ def gerar_smath(proj: Projeto, saida, res: list[dict], titulo: str = "Relatório
     if tem(conteudo, "verificacao"):
         smath_passo.acrescentar(r, proj, aisc, passo)
     return r.salvar(saida)
+
+
+def _diagnostico(proj: Projeto, aisc: dict, dados: dict) -> dict:
+    """Diagnóstico (nucleo.diagnostico) com as abraçadeiras já analisadas (dados["abrac_res"]) e o limite de flecha."""
+    from .diagnostico import diagnosticar
+    return diagnosticar(proj, aisc, dados.get("abrac_res"), "1a", float(dados.get("limite_flecha", 360.0) or 360.0))
 
 
 # ---- PowerPoint -----------------------------------------------------------------------------------------------
@@ -316,6 +325,9 @@ def gerar_pptx(proj: Projeto, saida, res: list[dict], imagens: list[tuple[str, s
     if aisc and tem(conteudo, "verificacao"):
         from .pptx_passo import acrescentar
         acrescentar(ap, proj, aisc, passo)
+    if aisc and tem(conteudo, "diagnostico"):         # o que falha e o que fazer (como no Word, 18/dez)
+        from .diagnostico_texto import secao_pptx
+        secao_pptx(ap, "Diagnóstico", _diagnostico(proj, aisc, dados))
     saida.parent.mkdir(parents=True, exist_ok=True)
     ap.save(str(saida))
     return saida

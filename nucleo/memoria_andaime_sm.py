@@ -217,6 +217,9 @@ def _quadro(r, d: dict) -> None:
         ruins = [q["verificacao"] for q in d["quadro"] if q["situacao"] != "OK"]
         r.texto(f"NÃO ATENDE: {'; '.join(ruins)}. Rever a montagem (reforço, menor vão, abraçadeira dupla) ou as "
                 "cargas antes da liberação.")
+    if d.get("diagnostico"):                    # o que falha e o que fazer (nucleo.diagnostico, como no Word)
+        from nucleo.diagnostico_texto import secao_smath
+        secao_smath(r, "9.1 Diagnóstico — o que falha e o que fazer", d["diagnostico"], nivel=2)
 
 
 def gerar(proj, saida, d: dict, aisc: dict | None = None, analises: list[dict] | None = None,
@@ -226,6 +229,10 @@ def gerar(proj, saida, d: dict, aisc: dict | None = None, analises: list[dict] |
     from .smath import Relatorio
     dados = dados or {}
     r = Relatorio(dados.get("titulo") or "Memória de cálculo — Andaime", autor=dados.get("elaborado") or "OpenFriM")
+    if aisc and "diagnostico" not in d:
+        from nucleo.diagnostico import diagnosticar
+        d = {**d, "diagnostico": diagnosticar(proj, aisc, d.get("abrac"), "1a",
+                                              float(dados.get("limite_flecha", 360.0) or 360.0))}
     _cab(r, d, dados, proj)
     _dimensoes_materiais(r, d)
     _cargas(r, d)
