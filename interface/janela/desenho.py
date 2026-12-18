@@ -117,7 +117,6 @@ class DesenhoMixin:
             return "Modelo sem barras — desenhe no Esboço (S) e use Membro estrutural, ou crie na aba Barras"
         if self.ck_apoios.isChecked():
             self._apoios(pl)
-        m_ = self.proj.sap
         self._desenhar_links_modelo(pl, rod)                 # links (roxo) e links-cinta (rosa, com a força)
         sel = self.barra_sel if self.barra_sel in self.proj.sap.barras else None
         self.lb_passo.setText("–")
@@ -269,9 +268,11 @@ class DesenhoMixin:
             escalares, sv, titulo, cab = self._para_fator(vista, escalares, sv, cas, g, pts, tam, rot_p, rot_t, cab)
         todos =escalares if sv is None else (sv if escalares is None or not len(escalares) else np.r_[escalares, sv])
         diagrama_on = vista.startswith("Esforço") and self.ac_diagrama.isChecked() and rod is not None
-        # tensões e deslocamentos também como diagrama (faixa preenchida no eixo indeformado, como o SAP2000)
+        # tensões e deslocamentos também como diagrama (faixa preenchida no eixo indeformado, como o SAP2000); com o
+        # filtro ligado, barras coloridas: o diagrama não mostra o filtro e ele era ignorado sem aviso (18/dez)
         diag_geral = (self.ac_diagrama.isChecked() and rod is not None and escalares is not None and
-                      (vista in TENSAO_VISTA or vista == "Deformada") and len(escalares) == len(g["elementos"]))
+                      (vista in TENSAO_VISTA or vista == "Deformada") and len(escalares) == len(g["elementos"])
+                      and (getattr(self, "filtro", None) is None or self.filtro.parametros() is None))
         if diag_geral:
             if g_pts0 is not None:                               # diagrama no eixo indeformado
                 pts = g_pts0

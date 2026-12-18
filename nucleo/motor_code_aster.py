@@ -140,8 +140,10 @@ def comandos(mod: Modelo, analise: str) -> str:
     """Arquivo .comm (Python do Code_Aster) para a análise."""
     if analise not in ANALISES:
         raise ValueError("o Code_Aster faz 1ª e 2ª ordem elástica e flambagem — a inelástica por fibras é do OpenSees")
+    semirrigida = any(0 < k < np.inf for b in mod.barras for lg in (b.lig_i, b.lig_j) for k in (lg.kz, lg.ky))
     for falta, txt in ((getattr(mod, "vinculos", None), "vínculos entre nós"), (getattr(mod, "cascas", None), "cascas"),
-                       (getattr(mod, "restricoes_lin", None), "diafragma / corpo rígido")):
+                       (getattr(mod, "restricoes_lin", None), "diafragma / corpo rígido"),
+                       (semirrigida, "ligações semirrígidas (mola na ponta da barra)")):
         if falta:
             raise ValueError(f"a exportação para o Code_Aster ainda não leva {txt} — use o solver interno ou o OpenSees")
     plano = plano_xy(mod) and analise != "flamb"      # flambagem em todos os GDL, como o solver interno (eixo fraco)

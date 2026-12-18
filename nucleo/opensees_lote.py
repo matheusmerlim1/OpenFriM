@@ -146,7 +146,7 @@ def rodar_projeto(proj, combos: list[str], progresso=None) -> dict:
     n = PA.trabalhadores(len(leves), PA.mb_por_rodada(gdl, "opensees"))
     tam = max(1, math.ceil(len(leves) / n))
     tarefas = [cs[i:i + tam] for cs in grupos.values() for i in range(0, len(cs), tam)]
-    pasta = proj.pasta_trabalho / "trabalho"
+    pasta = proj.pasta_calculo
     feitos: dict = {}
 
     def um(cs):

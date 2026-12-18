@@ -11,6 +11,12 @@ import tempfile  # noqa: E402
 os.environ["OPENFRIM_CONFIG"] = os.path.join(tempfile.mkdtemp(prefix="openfrim_teste_"), "config.ini")
 # registro de erros dos testes fica numa pasta temporária, nunca no registro real do usuário
 os.environ["OPENFRIM_ERROS"] = tempfile.mkdtemp(prefix="openfrim_erros_")
+# QT_QPA_PLATFORM=offscreen não acha fonte nenhuma sozinho: o texto saía com a métrica de reserva (~70 % mais largo
+# que a Segoe UI) e os testes de "texto cortado"/"compacto" mediam uma tela que não existe (18/dez). Com a pasta de
+# fontes do sistema, a janela fora da tela usa a mesma fonte da tela do usuário (interface.app.aplicar_estilo).
+_FONTES = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts")
+if "QT_QPA_FONTDIR" not in os.environ and os.path.isdir(_FONTES):     # a plataforma do Windows não usa a variável
+    os.environ["QT_QPA_FONTDIR"] = _FONTES
 
 
 import pytest  # noqa: E402

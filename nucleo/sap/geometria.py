@@ -48,13 +48,18 @@ def nos_no_meio(m: ModeloSAP, tol: float = 1.0) -> dict[int, list[tuple[float, i
     return dict(out)
 
 
-def _ligacao(rel: tuple) -> Ligacao:
+def _ligacao(rel: tuple, molas: dict | None = None) -> Ligacao:
+    """Liberações de uma ponta (nomes do SAP2000) → Ligacao. molas = rigidez parcial (Partial Fixity, N·mm/rad) das
+    liberações M2/M3: liberação com mola = ligação semirrígida (k finito); sem mola = rótula (k = 0)."""
     outros = set(rel) - {"M2I", "M3I", "M2J", "M3J"}
     if outros:
         raise NotImplementedError(f"liberação {outros} não suportada pelo MASTAN2")
-    m2 = any(r.startswith("M2") for r in rel)
-    m3 = any(r.startswith("M3") for r in rel)
-    return Ligacao(kz=0.0 if m3 else np.inf, ky=0.0 if m2 else np.inf)
+    molas = molas or {}
+
+    def k(eixo: str) -> float:
+        r = next((r for r in rel if r.startswith(eixo)), None)
+        return np.inf if r is None else float(molas.get(r, 0.0) or 0.0)
+    return Ligacao(kz=k("M3"), ky=k("M2"))
 
 
 def angulo_principal(s: dict) -> float:

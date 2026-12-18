@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 import pyvista as pv
 from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QLabel, QMessageBox
+from interface.janela import legenda_faixa as LF
 from nucleo.normas import norma_do_modelo
 
 
@@ -56,6 +57,7 @@ class FigurasMixin:
             FV.pintar(off, self.cfg, self.tema)
             self.desenhar(pl=off)
             self._mesma_camera(off)
+            self._faixa_fig = LF.separar(off)             # legendas numa faixa, fora do modelo
             off.screenshot(tmp)
             off.close()
             pin = QPainter(img)
@@ -104,6 +106,7 @@ class FigurasMixin:
             self._tema_render = None
             self._titulo_fig = self._titulo_legenda_fig = None
         self._mesma_camera(off)
+        self._faixa_fig = LF.separar(off)                 # legendas numa faixa, fora do modelo
         off.screenshot(arq)
         off.close()
         legenda = legenda or f"{self.cb_combo.currentText()} — {self.cb_vista.currentText()}"

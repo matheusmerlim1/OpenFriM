@@ -114,7 +114,9 @@ def para_global(R: np.ndarray, v: np.ndarray) -> np.ndarray:
     return np.einsum("mpi,map->mai", R, v.reshape(len(R), 4, 3)).reshape(len(R), 12)
 
 
-def _liberados(mod: Modelo) -> list[tuple]:
+def _liberados(mod: Modelo, molas: bool = False) -> list[tuple]:
+    """GDL locais liberados (rótula) de cada barra. Ligação semirrígida (k finito): erro no solver interno; com
+    molas=True entra como (GDL, k) — só para a chave da malha (OpenSees, que tem a mola)."""
     out = []
     for b in mod.barras:
         rel = []
@@ -122,6 +124,8 @@ def _liberados(mod: Modelo) -> list[tuple]:
             for gdl, k in ((5, lig.kz), (4, lig.ky)):
                 if k == 0:
                     rel.append(base + gdl)
+                elif math.isfinite(k) and molas:
+                    rel.append((base + gdl, float(k)))
                 elif math.isfinite(k):              # math: sem o custo de chamada do numpy (25 mil barras)
                     raise NotImplementedError(f"barra {b.id}: ligação semirrígida (k={k}) ainda não suportada")
         out.append(tuple(rel))

@@ -51,7 +51,7 @@ def preparo(molde: dict) -> dict:
         "giro_e": np.array([g[0] for g in giros], int) - 1, "giro_f": np.array([g[1] for g in giros], int) - 1,
         "giro_R0": np.array([g[2] for g in giros], float).reshape(-1, 3, 3),
         "giro_R1": np.array([g[3] for g in giros], float).reshape(-1, 3, 3),
-        "chave": SL.chave(mod, SL._liberados(mod)), "frames": list(molde["barras"])}
+        "chave": SL.chave(mod, SL._liberados(mod, molas=True)), "frames": list(molde["barras"])}
     return pr
 
 

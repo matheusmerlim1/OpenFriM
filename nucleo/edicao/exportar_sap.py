@@ -126,6 +126,9 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
     tab("FRAME RELEASE ASSIGNMENTS 1 - GENERAL",
         [_linha(Frame=F(f), **{k: k in b["rel_i"] for k in REL_I}, **{k: k in b["rel_j"] for k in REL_J})
          for f, b in sorted(m.barras.items()) if b["rel_i"] or b["rel_j"]])
+    tab("FRAME RELEASE ASSIGNMENTS 2 - PARTIAL FIXITY",          # molas das liberações (N·mm/rad, N/mm)
+        [_linha(Frame=F(f), **{k: float(b["mola"].get(k, 0.0)) for k in REL_I + REL_J})
+         for f, b in sorted(m.barras.items()) if b.get("mola")])
     def _jt(b):
         o = b.get("jt_off")
         if not o:

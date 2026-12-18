@@ -120,11 +120,18 @@ def definir_atrito(m: ModeloSAP, j: int, mu: float | None):
     m.restricoes[j] = tuple(r)
 
 
-def definir_rotulas(m: ModeloSAP, f: int, inicio: tuple = (), fim: tuple = ()):
-    """inicio/fim com nomes do SAP2000: ("M2I", "M3I") / ("M2J", "M3J"), etc."""
+def definir_rotulas(m: ModeloSAP, f: int, inicio: tuple = (), fim: tuple = (), molas: dict | None = None):
+    """inicio/fim com nomes do SAP2000: ("M2I", "M3I") / ("M2J", "M3J"), etc. molas = {liberação: rigidez} (Partial
+    Fixity: N·mm/rad nos giros, N/mm nas translações); sem molas, ficam as que já havia nas liberações mantidas."""
     b = m.barras[f]
     b["rel_i"] = tuple(k for k in REL_I if k in inicio)
     b["rel_j"] = tuple(k for k in REL_J if k in fim)
+    base = b.get("mola", {}) if molas is None else molas
+    mola = {k: float(v) for k, v in base.items() if k in b["rel_i"] + b["rel_j"] and float(v) > 0}
+    if mola:
+        b["mola"] = mola
+    else:
+        b.pop("mola", None)
 
 
 def tipo_padrao(p) -> str:

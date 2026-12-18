@@ -18,7 +18,9 @@ class _B:
 
 
 def _antiga(b):
-    return not all(np.isinf(x) for x in (b.lig_i.kz, b.lig_i.ky, b.lig_j.kz, b.lig_j.ky))
+    """Referência em numpy. Desde 18/dez só k = 0 é rótula: mola finita (1e9) vai no zeroLength (nucleo.opensees_molas);
+    a antiga contava a mola como liberação e o -release saía 0 → ligação rígida."""
+    return bool(np.any(np.array([b.lig_i.kz, b.lig_i.ky, b.lig_j.kz, b.lig_j.ky], float) == 0))
 
 
 def test_liberada_igual_ao_np_isinf():
@@ -26,6 +28,7 @@ def test_liberada_igual_ao_np_isinf():
     for a, b, c, d in itertools.product(vals, repeat=4):
         br = _B(Ligacao(kz=a, ky=b), Ligacao(kz=c, ky=d))
         assert O._liberada(br) == _antiga(br)
+    assert not O._liberada(_B(Ligacao(kz=1e9), Ligacao()))                  # mola não é rótula
 
 
 def test_tcl_igual_com_o_teste_antigo(tmp_path, monkeypatch):

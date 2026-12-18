@@ -184,7 +184,7 @@ class ArvoreEstudo(ArvoreAdiadaMixin, QTreeWidget):
         for t in T3.lista(e):                           # Treliça-1, Torre-1, Andaime-1… (features do pau de carga)
             it = self._item(self, f"{t['nome']}  — {len([f for f in t.get('barras', []) if f in m.barras])} barra(s)",
                             ("trelica", t["nome"]))
-            it.setIcon(0, icone("trelica" if t["tipo"] == "linha" else t["tipo"], 16))
+            it.setIcon(0, icone(AF.nome_icone(t["tipo"]), 16))
             it.setToolTip(0, "Duplo clique: editar (abre a configuração ao lado). Del: excluir com as barras.")
         for a in e.get("acessorios", []):               # Reforço1, Tampa1, Solda1 (Weldments)
             ia = self._item(self, f"{a['nome']}  — " + texto_acessorio(a), ("acessorio", a["nome"]))
