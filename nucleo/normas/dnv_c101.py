@@ -12,3 +12,8 @@ GAMA_M = {"ULS (γm = 1,15)": 1.15, "ALS (γm = 1,00)": 1.00}
 
 def verificar_barra(sec, E, nu, Fy, L, estacoes, metodo: str = "ULS (γm = 1,15)", **_):
     return aisc360_16.verificar_barra(sec, E, nu, Fy, L, estacoes, "LRFD", gama_m=GAMA_M.get(metodo, 1.15))
+
+
+def preparar_lote(sec, E, nu, Fy, L, metodo: str = "ULS (γm = 1,15)", **_):
+    """O preparar_lote da AISC 360 com γm (nucleo.normas.lote)."""
+    return aisc360_16.preparar_lote(sec, E, nu, Fy, L, "LRFD", gama_m=GAMA_M.get(metodo, 1.15))

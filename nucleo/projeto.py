@@ -18,14 +18,14 @@ import numpy as np
 from . import motor_code_aster as CA
 from . import motor_pynite as PN
 from . import opensees as O
-from .conversor_sap import FORMAS_VERIFICADAS, ler_sap
+from .conversor_sap import ler_sap
 from .modelo import Modelo, Resultados
 from .normas import NORMAS, metodo_do_modelo, norma_do_modelo, opcoes_do_modelo
-from .normas.aisc360_16 import Secao
 from .sap.mastan_cargas import malha as malha_reaproveitada
 from .saida_sap import tabela_deslocamentos, tabela_esforcos, tabela_reacoes
 from .projeto_rodadas import esforcos_guardados, flambagem_interna as _flambagem_interna, rodar_varias
-from .projeto_rodadas import TENSOES, com_pronto, estacoes_norma, tensao_elementos
+from .projeto_rodadas import TENSOES, com_pronto, tensao_elementos
+from .normas.lote import combo_da_rodada, verificar_modelo
 from .sap.malha_leve import MalhaLeve, completo
 from .solver import resolver_1a_ordem, resolver_2a_ordem
 
@@ -355,13 +355,12 @@ class Projeto:
         norma = norma or norma_do_modelo(self.sap)
         metodo = metodo or (metodo_do_modelo(self.sap) if norma == norma_do_modelo(self.sap) else NORMAS[norma]["metodos"][0])
         opc = opcoes_do_modelo(self.sap) if opcoes is None else opcoes
-        func = NORMAS[norma]["func"]
-        por_barra: dict[int, dict] = {f: {} for f in self.sap.barras}
         faltam = [c for c in combos if (c, analise) not in self.rodadas] if rodar_faltantes else []
         if len(faltam) > 1:                     # todas de uma vez (paralelo / fatoração reaproveitada)
             erro = next((r for r in self.rodar_varias(faltam, analise, motor) if isinstance(r, Exception)), None)
             if erro is not None:
                 raise erro
+        dados = []
         for k, c in enumerate(combos):
             rod = self.rodadas.get((c, analise))
             if rod is None:
@@ -370,20 +369,8 @@ class Projeto:
                 rod = self.rodar(c, analise, motor)
             if progresso:
                 progresso(k + 1, len(combos), c)
-            estacoes_norma(self, rod, por_barra)
-        saida = {}
-        for f, b in sorted(self.sap.barras.items()):
-            if not por_barra[f]:
-                continue
-            s = self.sap.secoes[b["secao"]]
-            if str(s.get("Shape", "")) not in FORMAS_VERIFICADAS + (("Angle",) if norma.startswith("AISC 360") else ()):
-                continue
-            mat = self.sap.materiais[s["Material"]]
-            L = float(np.linalg.norm(self.sap.juntas[b["j"]] - self.sap.juntas[b["i"]]))
-            r = func(Secao.do_sap(s), mat["E"], mat["nu"], mat["Fy"], L, por_barra[f], metodo, **opc)
-            saida[f] = {"secao": b["secao"], "L": L, "razao": r.razao, "eq": r.tipo, "combo": r.combo,
-                        "estacao": r.estacao, "detalhes": r.detalhes, "metodo": metodo, "norma": norma}
-        return saida
+            dados.append(combo_da_rodada(self, rod))
+        return verificar_modelo(self.sap, dados, norma, metodo, opc)
 
     @property
     def pasta_calculo(self) -> Path:

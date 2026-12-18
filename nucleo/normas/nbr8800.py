@@ -18,6 +18,8 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
+
 from .aisc360_16 import Resultado, Secao, cb, eixo_fraco
 
 GAMA_A1 = {"Normais (γa1 = 1,10)": 1.10, "Excepcionais (γa1 = 1,00)": 1.00}
@@ -175,3 +177,35 @@ def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estaco
                     "Pr": P, "Pc": NR * (-1 if P < 0 else 1), "Mrx": Mx, "Mcx": Mrx, "Mry": My, "Mcy": Mry, "Cb": Cb,
                     "gama_a1": ga1, "compressao": dc, "flexao_x": dx, "flexao_y": dy})
     return melhor
+
+
+def preparar_lote(sec: Secao, E, nu, Fy, L, metodo: str = "Normais (γa1 = 1,10)", **_):
+    """Constantes da barra para nucleo.normas.lote: (tubo, Nc,Rd, Nt,Rd, Mx,Rd, My,Rd) — as contas de
+    verificar_barra; Mx,Rd de I e U depende do Cb de cada combinação. None = sem lote."""
+    if sec.forma not in ("I/Wide Flange", "Channel", "Pipe"):
+        return None
+    G = E / (2 * (1 + nu))
+    ga1 = GAMA_A1.get(metodo, 1.10)
+    Nc, Nt = compressao(sec, E, G, Fy, L, ga1)[0], sec.A * Fy / ga1
+    Mry = flexao_y(sec, E, Fy, ga1)[0]
+    if not (Nc and Nt):
+        return None
+    tubo = 1.0 if sec.forma == "Pipe" and not sec.conjunto else 0.0
+
+    def linha(Mrx):
+        return (tubo, Nc, Nt, Mrx, Mry) if Mrx else None
+    if sec.forma == "Pipe":                          # G.2.7: não depende do Cb
+        lin = linha(flexao_x(sec, E, G, Fy, L, 1.0, ga1)[0])
+        return None if lin is None else (lin, None)
+    return None, lambda combo, xs, m3s: linha(flexao_x(sec, E, G, Fy, L, cb(list(zip(xs, m3s)), L), ga1)[0])
+
+
+def razoes_lote(C, P, Mh, M2, M3):
+    """5.5.1.2 de cada estação, como no laço de verificar_barra (mesmas operações, mesma ordem)."""
+    tubo, Nc, Nt, Mrx, Mry = C
+    t = tubo != 0
+    Mx, My = np.where(t, Mh, np.abs(M3)), np.where(t, 0.0, np.abs(M2))
+    neg = P < 0
+    a = np.where(neg, -P, P) / np.where(neg, Nc, Nt)
+    m = Mx / Mrx + np.where(Mry != 0, My / Mry, 0.0)
+    return np.where(a >= 0.2, a + 8 / 9 * m, a / 2 + m)

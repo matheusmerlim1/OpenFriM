@@ -13,6 +13,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
+import numpy as np
+
 OMEGA = {"t": 1.67, "c": 1.67, "b": 1.67, "v": 1.67, "v_laminado_I": 1.50}
 PHI = {"t": 0.90, "c": 0.90, "b": 0.90, "v": 0.90, "v_laminado_I": 1.00}
 
@@ -212,15 +214,19 @@ def _m_em(xs: list, ms: list, n1: int, x: float):
     return ms[-1]
 
 
+def _fator(metodo: str, gama_m: float | None):
+    """Multiplicador da resistência nominal por estado-limite: 1/γm (DNV), 1/Ω (ASD) ou φ (LRFD)."""
+    if gama_m:
+        return lambda k: 1 / gama_m
+    return (lambda k: 1 / OMEGA[k]) if metodo == "ASD" else (lambda k: PHI[k])
+
+
 def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estacoes: dict[str, list[dict]],
                     metodo: str = "ASD", gama_m: float | None = None, **_) -> Resultado:
     """estacoes = {combo: [{"x", "P", "V2", "V3", "T", "M2", "M3"} em N, N·mm]} → razão PMM máxima (H1-1).
     gama_m: resistência nominal ÷ γm em todos os estados-limites (DNV-OS-C101 Tab. 2), no lugar de φ/Ω."""
     G = E / (2 * (1 + nu))
-    if gama_m:
-        fator = lambda k: 1 / gama_m  # noqa: E731
-    else:
-        fator = (lambda k: 1 / OMEGA[k]) if metodo == "ASD" else (lambda k: PHI[k])
+    fator = _fator(metodo, gama_m)
     if sec.forma == "Angle":                         # cantoneira simples: eixos principais (aisc_cantoneira)
         from nucleo.normas.aisc_cantoneira import verificar
         return verificar(sec, E, nu, Fy, L, estacoes, fator, Resultado, cb)
@@ -251,3 +257,36 @@ def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estaco
                     "Pr": P, "Pc": Pc * (-1 if P < 0 else 1), "Mrx": Mrx, "Mcx": Mcx, "Mry": Mry, "Mcy": Mcy, "Cb": Cb,
                     "compressao": dc, "flexao_x": dx, "flexao_y": dy})
     return melhor
+
+
+def preparar_lote(sec: Secao, E, nu, Fy, L, metodo: str = "ASD", gama_m: float | None = None, **_):
+    """Constantes da barra para nucleo.normas.lote: (tubo, Pc compressão, Pc tração, Mcx, Mcy) — as mesmas contas
+    de verificar_barra; Mcx de I e U depende do Cb de cada combinação. None = sem lote (cantoneira, divisor nulo)."""
+    if sec.forma not in ("I/Wide Flange", "Channel", "Pipe"):
+        return None
+    G = E / (2 * (1 + nu))
+    fator = _fator(metodo, gama_m)
+    Pc_c, Pc_t = fator("c") * compressao(sec, E, G, Fy, L)[0], fator("t") * (Fy * sec.A)
+    Mcy = fator("b") * flexao_fraca(sec, E, Fy)[0]
+    if not (Pc_c and Pc_t):
+        return None
+    tubo = 1.0 if sec.forma == "Pipe" and not sec.conjunto else 0.0
+
+    def linha(Mnx):
+        Mcx = fator("b") * Mnx
+        return (tubo, Pc_c, Pc_t, Mcx, Mcy) if Mcx else None
+    if sec.forma == "Pipe":                          # F8: Mnx não depende do Cb
+        lin = linha(flexao_forte(sec, E, G, Fy, L, 1.0)[0])
+        return None if lin is None else (lin, None)
+    return None, lambda combo, xs, m3s: linha(flexao_forte(sec, E, G, Fy, L, cb(list(zip(xs, m3s)), L))[0])
+
+
+def razoes_lote(C, P, Mh, M2, M3):
+    """H1-1 de cada estação, como no laço de verificar_barra (mesmas operações, mesma ordem)."""
+    tubo, Pc_c, Pc_t, Mcx, Mcy = C
+    t = tubo != 0
+    Mrx, Mry = np.where(t, Mh, np.abs(M3)), np.where(t, 0.0, np.abs(M2))
+    neg = P < 0
+    a = np.where(neg, -P, P) / np.where(neg, Pc_c, Pc_t)
+    mx, my = Mrx / Mcx, np.where(Mcy != 0, Mry / Mcy, 0.0)
+    return np.where(a >= 0.2, a + 8 / 9 * (mx + my), a / 2 + mx + my)
