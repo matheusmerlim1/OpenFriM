@@ -3,14 +3,15 @@ as Combinações caíam na animação genérica):
 
 - Membro estrutural: com o perfil escolhido no PropertyManager, os cliques nas linhas do esboço — cada linha vira
   barra com o perfil de verdade (mesas e alma), uma depois da outra;
-- Combinações: padrões de carga × fator — a combinação nova ganha os fatores linha a linha e o total aparece."""
+- Combinações: padrões de carga × fator — a combinação nova ganha os fatores linha a linha e o total aparece;
+- Recarregar (Ctrl+B, botão de setas dos PropertyManagers): o campo muda, o botão acende e o clique aplica."""
 from __future__ import annotations
 
 from PySide6.QtCore import QPointF, QRectF
 from PySide6.QtGui import QColor
 
 from interface.dica_cena import Cena
-from interface.dica_quadro import ESBOCO, SELEC
+from interface.dica_quadro import ESBOCO, SELEC, alvo_recarregar, seta_painel
 
 LEG = QPointF(130, 128)
 
@@ -67,3 +68,27 @@ def combinacao(q):
             q.n += 1
     if e.tem("total"):
         q.texto(QPointF(q.W / 2, 0.88 * q.H), "C1 = 1,25 PP + 1,50 SC + 0,84 V", "#2e7d32", negrito=True)
+
+
+# ---- Recarregar (Ctrl+B) ---------------------------------------------------------------------------------------------
+_PN_RE = (0.6, 0.04, 0.38)
+_XR = (0.08, 0.3, 0.52)
+RECARREGAR = Cena((("espera", 0.3), ("ir", *seta_painel(*_PN_RE)), ("clique",), ("mostra", "campo", 0.3),
+                   ("ir", *alvo_recarregar(*_PN_RE)), ("clique",), ("mostra", "rec", 0.15), ("mostra", "nivel", 0.8)))
+
+
+def recarregar(q):
+    """Quadro do Recarregar: o campo muda (Altura 1,8 → 2,7 m), o botão acende, o clique aplica no modelo — o
+    nível novo aparece com o painel ainda aberto (como o Reconstruir do SOLIDWORKS)."""
+    e = q.e
+    ys = [0.88, 0.6, 0.32]
+    s = e.s("nivel")
+    for x in _XR:                                                   # montantes crescem até o nível novo
+        q.linha(q.px(x, ys[0]), q.px(x, ys[-1] - 0.28 * s), "#455a64", 2.0)
+    for k, y in enumerate(ys + [0.04]):
+        for j in range(2):
+            q.linha(q.px(_XR[j], y), q.px(_XR[j + 1], y), "#1e88e5", 2.0, 1.0 if k < 3 else s)
+    q.painel(*_PN_RE[:2], "Altura", "2 700 mm" if e.tem("campo") else "1 800 mm", _PN_RE[2],
+             destaque=e.tem("campo") and not e.tem("rec"))
+    q.recarregar(*_PN_RE, aceso=e.tem("campo") and not e.tem("rec"), apertado=e.clicando and e.tem("campo"))
+    q.rotulo([("campo", LEG, "campo mudou: Recarregar acende"), ("rec", LEG, "aplicado, painel continua aberto")])

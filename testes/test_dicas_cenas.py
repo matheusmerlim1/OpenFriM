@@ -116,10 +116,10 @@ def _dist_seg(p, a, b):
 
 
 def test_mao_francesa_clica_no_braco_e_a_quantidade_sobe(app):
-    """O 1º clique cai na linha do braço; os outros no ▲ da Quantidade, que vai de 1 a 3 — e as mãos repetidas
-    aparecem com a transversal atravessando todas."""
+    """O 1º clique cai na linha do braço; os dois seguintes no ▲ da Quantidade (1 → 3) e o último no Recarregar — só
+    então as mãos repetidas aparecem, com a transversal atravessando todas."""
     from interface import dica_cena_mao as M
-    from interface.dica_quadro import seta_painel
+    from interface.dica_quadro import alvo_recarregar, seta_painel
     cena = M.MAO
     cliques, t, ant = [], 0.0, 0
     while t < duracao(cena) - SEGURAR:
@@ -127,11 +127,12 @@ def test_mao_francesa_clica_no_braco_e_a_quantidade_sobe(app):
         if e.cliques > ant:
             cliques.append(e.cur)
         ant, t = e.cliques, t + 0.01
-    assert len(cliques) == 3
+    assert len(cliques) == 4
     from PySide6.QtCore import QPointF
     c = QPointF(cliques[0][0] * 260, cliques[0][1] * 140)
     assert _dist_seg(c, M._MF(0, 0, 0), M._MF(M._L, 0, 0)) < 2.0
     assert all(abs(a - b) < 1e-9 for a, b in zip(cliques[1], seta_painel(*M._PAINEL)))
+    assert all(abs(a - b) < 1e-9 for a, b in zip(cliques[3], alvo_recarregar(*M._PAINEL)))
     q0, _ = _quadro(app, "mao", 2.0)
     q1, _ = _quadro(app, "mao", duracao(cena) - 0.5)
     assert ("1" in [s for _r, s, _a in q0.textos]) and ("3" in [s for _r, s, _a in q1.textos])
@@ -206,3 +207,58 @@ def test_cada_botao_tem_a_sua_cena(j):
         assert DA.chave_de(j.cm.paginas[aba].botoes[nome]) == chave, nome
     assert DA.chave_de(j.bt_detalhes) == "detalhes_verif"
     assert DA.chave_de(j.cm.paginas["5 Análise e ajustes"].botoes["Nós"]) == "generico:tabela"   # abre janela
+
+
+# ---- Recarregar: o campo muda, o botão acende, o modelo só muda depois do clique ------------------------------------
+COM_RECARREGAR = {"mao": "v3", "pega_viga": "lado", "andaime": "campo", "plataforma": "campo", "trelica": "campo",
+                  "tubo": "n3", "recarregar": "campo"}
+
+
+@pytest.mark.parametrize("chave", sorted(COM_RECARREGAR))
+def test_campo_muda_e_so_o_recarregar_aplica(app, chave):
+    """Entre a mudança do campo e o clique no Recarregar o modelo fica igual (o botão aceso); depois do clique, o
+    desenho muda (o efeito do campo aparece) — como no programa (interface/esboco/recarregar.py)."""
+    from interface.dica_cenas import CENAS
+    from interface.dica_quadro import alvo_recarregar
+    cena = CENAS[chave][0]
+    campo = COM_RECARREGAR[chave]
+    T = duracao(cena) - SEGURAR
+    ts = [k * 0.01 for k in range(int(T / 0.01))]
+    t_campo = next(t for t in ts if estado(cena, t).s(campo) >= 1)
+    n_cliques = estado(cena, t_campo).cliques
+    t_rec = next(t for t in ts if estado(cena, t).cliques > n_cliques)   # clique no Recarregar
+    e = estado(cena, t_rec)
+    painel = next(p for p in cena.passos if p[0] == "ir" and len(p) == 3 and e.cur == (p[1], p[2]))
+    assert painel and any(abs(e.cur[0] - alvo_recarregar(*pn)[0]) < 1e-9 for pn in _paineis(chave))
+    q_antes, img_antes = _quadro(app, chave, t_campo + 0.01)
+    q_depois, img_depois = _quadro(app, chave, T + 0.3)
+    assert q_depois.n != q_antes.n or img_depois != img_antes
+
+
+def _paineis(chave):
+    from interface import dica_cena_andaime as A
+    from interface import dica_cena_mao as M
+    from interface import dica_cena_modelo as D
+    from interface import dica_cena_tubos as T
+    return {"mao": [M._PAINEL], "pega_viga": [M._PN_PV], "andaime": [A._PN_AN], "plataforma": [A._PN_PL],
+            "trelica": [A._PN_TR], "tubo": [T._PN], "recarregar": [D._PN_RE]}[chave]
+
+
+def test_modelo_nao_muda_antes_do_recarregar(app):
+    """Mão francesa: com a Quantidade já em 3 e o botão aceso, ainda há uma só mão francesa desenhada."""
+    from interface.dica_cenas import CENAS
+    cena = CENAS["mao"][0]
+    T = duracao(cena) - SEGURAR
+    t3 = next(k * 0.01 for k in range(int(T / 0.01)) if estado(cena, k * 0.01).s("v3") >= 1)
+    q, _ = _quadro(app, "mao", t3 + 0.02)
+    q1, _ = _quadro(app, "mao", t3 - 0.6)                            # antes de mexer no campo
+    assert "3" in [s for _r, s, _a in q.textos] and abs(q.n - q1.n) <= 1  # só o botão aceso de diferença
+
+
+def test_botao_recarregar_dos_paineis_tem_balao(j):
+    from interface import dica_animada as DA
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QToolButton
+    bts = [b for b in j.findChildren(QToolButton) if b.objectName() == "recarregar"]
+    assert bts and all(DA.chave_de(b) == "recarregar" for b in bts)
+    assert all(b.toolButtonStyle() == Qt.ToolButtonIconOnly for b in bts)   # o texto "Recarregar" não aparece

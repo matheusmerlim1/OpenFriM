@@ -227,6 +227,33 @@ class Quadro:
         p.setFont(antes)
         return r
 
+    def recarregar(self, x: float, y: float, larg: float = 0.40, aceso: bool = False, apertado: bool = False):
+        """Botão Recarregar (Ctrl+B) logo abaixo da borda direita do painel desenhado por painel(x, y, …, larg):
+        apagado até haver alteração; aceso = fundo âmbar (como interface/esboco/paineis.py). Alvo do cursor:
+        alvo_recarregar(x, y, larg)."""
+        from interface.icones import icone
+        p = self.p
+        cx, cy = alvo_recarregar(x, y, larg, self.W, self.H)
+        r = QRectF(cx * self.W - 10, cy * self.H - 10, 20, 20)
+        if aceso or apertado:
+            p.setPen(QPen(QColor(255, 143, 0, 220), 1.0))
+            p.setBrush(QColor(255, 179, 0, 150 if apertado else 80))
+        else:
+            p.setPen(QPen(QColor("#b0bec5"), 1.0))
+            p.setBrush(QColor("#f5f7fa"))
+        p.drawRoundedRect(r, 3, 3)
+        p.setBrush(Qt.NoBrush)
+        if not (aceso or apertado):
+            p.setOpacity(0.35)
+        icone("recarregar", 24).paint(p, r.adjusted(2, 2, -2, -2).toRect())
+        p.setOpacity(1.0)
+        self.n += 1
+
+
+def alvo_recarregar(x: float, y: float, larg: float = 0.40, largura: int = 260, altura: int = 140) -> tuple:
+    """Ponto (0–1) do centro do botão Recarregar de Quadro.recarregar(x, y, larg)."""
+    return ((x + larg) * largura - 11) / largura, (y * altura + 43) / altura
+
 
 def seta_painel(x: float, y: float, larg: float = 0.40, largura: int = 260, altura: int = 140) -> tuple:
     """Ponto (0–1) do ▲ do painel desenhado por Quadro.painel(x, y, …, larg) — alvo do cursor na linha do tempo."""

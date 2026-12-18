@@ -12,7 +12,7 @@ from __future__ import annotations
 from PySide6.QtCore import QPointF
 
 from interface.dica_cena import Cena
-from interface.dica_quadro import COR, ESBOCO, EXISTE, SELEC, seta_painel
+from interface.dica_quadro import COR, ESBOCO, EXISTE, SELEC, alvo_recarregar, seta_painel
 
 LEG = QPointF(196, 128)
 _PN = (0.62, 0.06, 0.36)
@@ -31,7 +31,8 @@ def _quadro_andaime(q, xs, ys, cor=EXISTE, w=2.0, pular=()):
 
 # ---- Ajustar tubo ----------------------------------------------------------------------------------------------------
 TUBO = Cena((("espera", 0.2), ("ir", 0.35, 0.5), ("clique",), ("mostra", "sel", 0.25), ("ir", *seta_painel(*_PN)),
-             ("clique",), ("mostra", "n2", 0.4), ("clique",), ("mostra", "n3", 0.4)))
+             ("clique",), ("mostra", "n2", 0.2), ("clique",), ("mostra", "n3", 0.2), ("ir", *alvo_recarregar(*_PN)),
+             ("clique",), ("mostra", "rec", 0.5)))
 
 
 def tubo(q):
@@ -39,16 +40,18 @@ def tubo(q):
     e = q.e
     xs, ys = (0.12, 0.55), (0.88, 0.5, 0.14)
     _quadro_andaime(q, xs, ys, pular={(1, 0)})
-    n = 1 + (e.s("n2") > 0) + (e.s("n3") > 0)
+    v = 1 + (e.s("n2") > 0) + (e.s("n3") > 0)                     # no painel
+    n = v if e.tem("rec") else 1                                    # no modelo: só depois de Recarregar
     cor = SELEC if e.tem("sel") else EXISTE
     q.feixe(q.px(xs[0], ys[1]), q.px(xs[1], ys[1]), n, cor if n == 1 else COR["longarina"], 2.0, 1.0, 4.0)
     if e.cliques >= 1:
-        q.painel(*_PN[:2], "Tubos juntos", str(n), _PN[2], destaque=e.cliques >= 2)
-        c = QPointF(q.px(0.8, 0.62))                               # seção do feixe: n círculos
+        q.painel(*_PN[:2], "Tubos juntos", str(v), _PN[2], destaque=e.tem("n2") and not e.tem("rec"))
+        q.recarregar(*_PN, aceso=e.tem("n2") and not e.tem("rec"), apertado=e.clicando and e.tem("n3"))
+        c = QPointF(q.px(0.8, 0.72))                               # seção do feixe: n círculos
         q._pen(COR["longarina"], 1.6)
         for k in range(n):
             q.p.drawEllipse(c + QPointF((k - (n - 1) / 2) * 10, 0), 4.5, 4.5)
-    q.rotulo([("sel", LEG, "tubo escolhido"), ("n2", LEG, "feixe de 2 tubos"), ("n3", LEG, "feixe de 3 tubos")])
+    q.rotulo([("sel", LEG, "tubo escolhido"), ("n2", LEG, "campo mudou: Recarregar"), ("rec", LEG, "feixe de 3 tubos")])
 
 
 # ---- Remover tubo ----------------------------------------------------------------------------------------------------

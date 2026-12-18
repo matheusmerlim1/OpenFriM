@@ -12,7 +12,7 @@ from __future__ import annotations
 from PySide6.QtCore import QPointF
 
 from interface.dica_cena import Cena
-from interface.dica_quadro import COR, ESBOCO, EXISTE, SELEC, Proj, parte, seta_painel
+from interface.dica_quadro import COR, ESBOCO, EXISTE, SELEC, Proj, alvo_recarregar, parte, seta_painel
 
 # ---- Mão francesa --------------------------------------------------------------------------------------------------
 _MF = Proj((34, 40), (28, 9), (40, 0), (0, -36))       # braço para a frente, repetições lado a lado
@@ -20,11 +20,13 @@ _L, _H, _XP, _XT, _DIST = 1.5, 1.5, 0.75, 1.4, 1.5          # braço, altura da 
 _PAINEL = (0.63, 0.02, 0.36)
 _LEGENDA = QPointF(196, 126)
 _SETA = seta_painel(*_PAINEL)
+_REC = alvo_recarregar(*_PAINEL)                                 # Recarregar: aplica sem fechar o painel
 _BRACO = (_MF(0.75).x() / 260, _MF(0.75).y() / 140)
 
 MAO = Cena((("espera", 0.2), ("ir", *_BRACO), ("clique",), ("mostra", "sel", 0.2), ("ir", 0.93, 0.6, 0.35),
             ("mostra", "viga", 0.5), ("mostra", "inc", 0.6), ("mostra", "pend", 0.4), ("mostra", "trans", 0.4),
-            ("mostra", "abr", 0.35), ("ir", *_SETA), ("clique",), ("mostra", "q2", 0.6), ("clique",),
+            ("mostra", "abr", 0.35), ("ir", *_SETA), ("clique",), ("mostra", "v2", 0.2), ("clique",),
+            ("mostra", "v3", 0.2), ("ir", *_REC), ("clique",), ("mostra", "rec", 0.15), ("mostra", "q2", 0.6),
             ("mostra", "q3", 0.6)))
 
 
@@ -57,6 +59,7 @@ def mao(q):
     e, P = q.e, _MF
     _torre(q)
     n = 1 + (e.s("q2") > 0) + (e.s("q3") > 0)
+    v = 1 + e.tem("v2") + e.tem("v3")                               # valor no painel (antes de recarregar)
     for k, nome in ((2, "q3"), (1, "q2")):                          # as de trás primeiro
         if e.tem(nome):
             _mao(q, k * _DIST, e.s(nome), e.s(nome))
@@ -69,10 +72,12 @@ def mao(q):
         q.linha(P(0, 0, 0), P(_L, 0, 0), SELEC if e.tem("sel") else ESBOCO, 3.0 if e.tem("sel") else 1.6)
     _mao(q, 0.0, 1.0, e.s("abr"), (e.s("viga"), e.s("inc"), e.s("pend")))
     if e.cliques >= 1:
-        q.painel(*_PAINEL[:2], "Quantidade", str(n), _PAINEL[2], destaque=e.cliques >= 2)
+        q.painel(*_PAINEL[:2], "Quantidade", str(v), _PAINEL[2], destaque=e.tem("v2") and not e.tem("rec"))
+        q.recarregar(*_PAINEL, aceso=e.tem("v2") and not e.tem("rec"), apertado=e.clicando and e.tem("v3"))
     q.rotulo([("viga", _LEGENDA, "viga: feixe de 3 tubos"), ("inc", _LEGENDA, "inclinada (escora)"),
               ("pend", _LEGENDA, "pendural"), ("trans", _LEGENDA, "transversal no ponto de carga"),
-              ("abr", _LEGENDA, "abraçadeiras"), ("q2", _LEGENDA, "repetidas ao longo da torre")])
+              ("abr", _LEGENDA, "abraçadeiras"), ("v2", _LEGENDA, "Quantidade 3: Recarregar acende"),
+              ("q2", _LEGENDA, "repetidas ao longo da torre")])
 
 
 # ---- Pega viga -----------------------------------------------------------------------------------------------------
@@ -86,9 +91,13 @@ _YL = _BF / 2 + _PROJ - 0.12
 _YT = _BF / 2 + _PROJ
 _ALMA = (_PV(1.0, 0.25, 0.5).x() / 260, _PV(1.0, 0.25, 0.5).y() / 140)   # mesa de cima
 
+_PN_PV = (0.6, 0.56, 0.38)                                         # painel: Montantes
+
 PEGA_VIGA = Cena((("espera", 0.2), ("ir", *_ALMA), ("clique",), ("mostra", "sel", 0.25),
                   ("mostra", "fora", 0.7), ("mostra", "dentro", 0.7), ("mostra", "grampo", 0.5),
-                  ("mostra", "long", 0.6), ("mostra", "mont", 0.6), ("mostra", "abr", 0.4)))
+                  ("mostra", "long", 0.6), ("mostra", "abr", 0.4), ("ir", *seta_painel(*_PN_PV)), ("clique",),
+                  ("mostra", "lado", 0.2), ("ir", *alvo_recarregar(*_PN_PV)), ("clique",), ("mostra", "rec", 0.15),
+                  ("mostra", "mont", 0.6), ("mostra", "abr2", 0.3)))
 
 
 def _viga(q, sel: bool, secao: bool):
@@ -126,7 +135,7 @@ def _estacao(q, i: int, x: float):
             a, b = P(x, sg * _BF / 2, -_D / 2 - 0.12), P(x, sg * _BF / 2, -_D / 2 + _TF + 0.12)
             q.linha(a, b, COR["grampo"], 3.4, gr)
         q.ponto(P(x, sg * _YL, _ZL + _R), s=e.s("abr"), r=2.4)
-        q.ponto(P(x + 0.12, y, _ZF), s=e.s("abr"), r=2.4)
+        q.ponto(P(x + 0.12, y, _ZF), s=e.s("abr2"), r=2.4)
 
 
 def pega_viga(q):
@@ -139,7 +148,12 @@ def pega_viga(q):
     _viga(q, e.tem("sel"), False)
     _viga(q, e.tem("sel"), True)
     _estacao(q, 0, _XS[0])                                          # a da frente, na seção: em cima e embaixo da mesa
-    leg = QPointF(196, 126)
+    if e.tem("abr"):
+        q.painel(*_PN_PV[:2], "Montantes", "dois lados da alma" if e.tem("lado") else "nenhum", _PN_PV[2],
+                 destaque=e.tem("lado") and not e.tem("rec"))
+        q.recarregar(*_PN_PV, aceso=e.tem("lado") and not e.tem("rec"), apertado=e.clicando and e.tem("lado"))
+    leg = QPointF(70, 128)
     q.rotulo([("fora", leg, "transversais embaixo da mesa"), ("dentro", leg, "fileira de dentro (alma)"),
               ("grampo", leg, "grampos de viga"), ("long", leg, "longarinas ao longo da viga"),
-              ("mont", leg, "montantes ao lado da mesa"), ("abr", leg, "abraçadeiras")])
+              ("abr", leg, "abraçadeiras"), ("lado", leg, "campo mudou: Recarregar"),
+              ("mont", leg, "montantes ao lado da mesa")])

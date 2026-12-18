@@ -13,7 +13,7 @@ from __future__ import annotations
 from PySide6.QtCore import QPointF
 
 from interface.dica_cena import Cena
-from interface.dica_quadro import COR, ESBOCO, EXISTE, SELEC, Proj, parte, seta_painel
+from interface.dica_quadro import COR, ESBOCO, EXISTE, SELEC, Proj, alvo_recarregar, parte, seta_painel
 
 LEG = QPointF(200, 128)
 
@@ -31,7 +31,8 @@ _PN_AN = (0.55, 0.02, 0.43)
 ANDAIME = Cena((("espera", 0.2), ("ir", *_px(_AN, 1.5, 0, 0)), ("clique",), ("mostra", "sel", 0.2),
                 ("mostra", "mont", 0.5), ("mostra", "n1", 0.35), ("mostra", "n2", 0.35), ("mostra", "n3", 0.35),
                 ("mostra", "diag", 0.5), ("mostra", "abr", 0.3), ("espera", 0.4),
-                ("ir", *seta_painel(*_PN_AN)), ("clique",), ("mostra", "forma", 0.15),
+                ("ir", *seta_painel(*_PN_AN)), ("clique",), ("mostra", "campo", 0.2),
+                ("ir", *alvo_recarregar(*_PN_AN)), ("clique",), ("mostra", "forma", 0.15),
                 ("mostra", "env_m", 0.5), ("mostra", "env_a", 0.7), ("mostra", "env_d", 0.5)))
 
 
@@ -97,8 +98,9 @@ def andaime(q):
     e = q.e
     _envolve(q) if e.tem("forma") else _grade(q)
     if e.cliques >= 1:
-        q.painel(*_PN_AN[:2], "Forma", "Em volta de um objeto" if e.tem("forma") else "Retângulo em planta",
-                 _PN_AN[2], destaque=e.cliques >= 2)
+        q.painel(*_PN_AN[:2], "Forma", "Em volta de um objeto" if e.tem("campo") else "Retângulo em planta",
+                 _PN_AN[2], destaque=e.tem("campo") and not e.tem("forma"))
+        q.recarregar(*_PN_AN, aceso=e.tem("campo") and not e.tem("forma"), apertado=e.clicando and e.tem("campo"))
 
 
 # ---- Torre -----------------------------------------------------------------------------------------------------------
@@ -135,9 +137,12 @@ _PL = Proj((30, 92), (30, 7), (17, -11), (0, -26))
 _CONT = ((0, 0), (4, 0), (4, 1.5), (2, 1.5), (2, 3), (0, 3))
 _HP, _GC = 1.2, 0.6
 
+_PN_PL = (0.66, 0.02, 0.32)                                    # painel: Guarda-corpo
+
 PLATAFORMA = Cena((("espera", 0.2), ("ir", *_px(_PL, 0, 2.2, 0)), ("clique",), ("mostra", "sel", 0.25),
-                   ("mostra", "mont", 0.6), ("mostra", "long", 0.6), ("mostra", "trav", 0.8), ("mostra", "gc", 0.6),
-                   ("mostra", "diag", 0.5), ("mostra", "abr", 0.3)))
+                   ("mostra", "mont", 0.6), ("mostra", "long", 0.6), ("mostra", "trav", 0.8), ("mostra", "diag", 0.5),
+                   ("mostra", "abr", 0.3), ("ir", *seta_painel(*_PN_PL)), ("clique",), ("mostra", "campo", 0.2),
+                   ("ir", *alvo_recarregar(*_PN_PL)), ("clique",), ("mostra", "rec", 0.15), ("mostra", "gc", 0.7)))
 
 
 def plataforma(q):
@@ -151,7 +156,7 @@ def plataforma(q):
             q.linha(P(*a, 0), P(*b, 0), SELEC if e.tem("sel") else ESBOCO, 3.0 if e.tem("sel") else 1.6)
     mont = list(_CONT) + [(2, 0), (0, 1.5)]
     for s, t in sorted(mont, key=lambda m: -m[1]):
-        q.linha(P(s, t, 0), P(s, t, _HP + _GC), COR["montante"], 1.8, e.s("mont"))
+        q.linha(P(s, t, 0), P(s, t, _HP + _GC * e.s("gc")), COR["montante"], 1.8, e.s("mont"))
     for z in (0.0, _HP):
         for t, s0, s1 in ((0, 0, 4), (1.5, 0, 4), (3, 0, 2)):
             q.linha(P(s0, t, z), P(s1, t, z), COR["longarina"], 1.8, e.s("long"))
@@ -166,9 +171,14 @@ def plataforma(q):
         q.linha(P(*a, 0), P(*b, _HP), COR["diagonal"], 1.5, parte(e.s("diag"), k, 3))
     for s, t in mont:
         q.ponto(P(s, t, _HP), r=2.2, s=e.s("abr"))
+    if e.tem("abr"):
+        q.painel(*_PN_PL[:2], "Guarda-corpo", "com" if e.tem("campo") else "sem", _PN_PL[2],
+                 destaque=e.tem("campo") and not e.tem("rec"))
+        q.recarregar(*_PN_PL, aceso=e.tem("campo") and not e.tem("rec"), apertado=e.clicando and e.tem("campo"))
     q.rotulo([("mont", LEG, "montantes nos cantos e lados"), ("long", LEG, "longarinas (pé e plataforma)"),
-              ("trav", LEG, "travessas no espaçamento"), ("gc", LEG, "guarda-corpo"),
-              ("diag", LEG, "diagonais nas faces"), ("abr", LEG, "abraçadeiras")])
+              ("trav", LEG, "travessas no espaçamento"), ("diag", LEG, "diagonais nas faces"),
+              ("abr", LEG, "abraçadeiras"), ("campo", LEG, "campo mudou: Recarregar"),
+              ("gc", LEG, "guarda-corpo nos lados")])
 
 
 # ---- Treliça ---------------------------------------------------------------------------------------------------------
@@ -176,8 +186,13 @@ _TR = Proj((22, 92), (52, 4), (30, -14), (0, -44))
 _SEC = ((0.0, 0.0), (0.5, 0.0), (0.25, 0.55))                  # 3 tubos: triângulo (y, z)
 _PAIN = 6
 
+_SEC4 = ((0.0, 0.0), (0.5, 0.0), (0.5, 0.5), (0.0, 0.5))      # 4 tubos: retângulo
+_PN_TR = (0.62, 0.02, 0.36)
+
 TRELICA = Cena((("espera", 0.2), ("ir", *_px(_TR, 2.0, 0, 0)), ("clique",), ("mostra", "sel", 0.2),
-                ("mostra", "banzo", 0.6), ("mostra", "mont", 0.9), ("mostra", "diag", 0.9)))
+                ("mostra", "banzo", 0.5), ("mostra", "mont", 0.7), ("mostra", "diag", 0.7),
+                ("ir", *seta_painel(*_PN_TR)), ("clique",), ("mostra", "campo", 0.2),
+                ("ir", *alvo_recarregar(*_PN_TR)), ("clique",), ("mostra", "rec", 0.15), ("mostra", "novo", 0.9)))
 
 
 def trelica(q):
@@ -185,19 +200,24 @@ def trelica(q):
     e, P, L = q.e, _TR, 4.0
     if not e.tem("banzo"):
         q.linha(P(0, 0, 0), P(L, 0, 0), SELEC if e.tem("sel") else ESBOCO, 3.0 if e.tem("sel") else 1.6)
-    for y, z in (_SEC[1], _SEC[2], _SEC[0]):
-        q.linha(P(0, y, z), P(L, y, z), COR["viga"], 2.2, e.s("banzo"))
+    sec, sb, sm, sd = (_SEC4, *(parte(e.s("novo"), k, 3) for k in range(3))) if e.tem("rec") else \
+        (_SEC, e.s("banzo"), e.s("mont"), e.s("diag"))
+    for y, z in sorted(sec, key=lambda c: -c[0]):
+        q.linha(P(0, y, z), P(L, y, z), COR["viga"], 2.2, sb)
     for i in range(_PAIN + 1):
-        x, sv = L * i / _PAIN, parte(e.s("mont"), i, _PAIN + 1)
-        for a, b in zip(_SEC, _SEC[1:] + _SEC[:1]):
+        x, sv = L * i / _PAIN, parte(sm, i, _PAIN + 1)
+        for a, b in zip(sec, sec[1:] + sec[:1]):
             q.linha(P(x, *a), P(x, *b), COR["montante"], 1.3, sv)
     for i in range(_PAIN):
-        x0, x1, sv = L * i / _PAIN, L * (i + 1) / _PAIN, parte(e.s("diag"), i, _PAIN)
-        for a, b in zip(_SEC, _SEC[1:] + _SEC[:1]):
+        x0, x1, sv = L * i / _PAIN, L * (i + 1) / _PAIN, parte(sd, i, _PAIN)
+        for a, b in zip(sec, sec[1:] + sec[:1]):
             q.linha(P(x0, *a), P(x1, *b), COR["diagonal"], 1.2, sv)
     if e.cliques >= 1:
-        q.painel(0.62, 0.02, "Tubos na seção", "3 (triângulo)", 0.36, seta=False)
-    q.rotulo([("banzo", LEG, "3 banzos"), ("mont", LEG, "montantes em cada painel"), ("diag", LEG, "diagonais")])
+        q.painel(*_PN_TR[:2], "Tubos na seção", "4 (retângulo)" if e.tem("campo") else "3 (triângulo)", _PN_TR[2],
+                 destaque=e.tem("campo") and not e.tem("rec"))
+        q.recarregar(*_PN_TR, aceso=e.tem("campo") and not e.tem("rec"), apertado=e.clicando and e.tem("campo"))
+    q.rotulo([("banzo", LEG, "3 banzos"), ("mont", LEG, "montantes em cada painel"), ("diag", LEG, "diagonais"),
+              ("campo", LEG, "campo mudou: Recarregar"), ("novo", LEG, "refeita com 4 tubos")])
 
 
 # ---- Contraventamento ------------------------------------------------------------------------------------------------

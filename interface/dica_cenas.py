@@ -38,6 +38,7 @@ CENAS: dict = {
     "material": (R.MATERIAL, R.material),
     "membro": (D.MEMBRO, D.membro),
     "combinacao": (D.COMBINACAO, D.combinacao),
+    "recarregar": (D.RECARREGAR, D.recarregar),
 }
 POR_NOME: dict = {"Verificar abraçadeiras": "verificar_abrac", "Analisar abraçadeiras": "analisar_abrac",
                   "Cargas EN 12811-1": "cargas_en", "Verificar norma": "verificar_norma",
