@@ -153,15 +153,16 @@ def test_balao_da_cena_repete_em_laco(app):
 
 
 def test_cena_igual_no_tema_claro_e_no_escuro(app):
-    """O balão tem fundo e texto próprios: no tema escuro o desenho sai igual (legível) e o fundo continua claro.
-    O tema volta ao que estava (só a paleta do app; a configuração do usuário não é tocada)."""
+    """O balão tem fundo e texto próprios: com a paleta escura do programa o desenho sai igual (legível) e o fundo
+    continua claro. A paleta do app volta à de antes (a configuração do usuário não é tocada)."""
+    from PySide6.QtGui import QPalette
     from interface import dica_animada as DA
     from interface import tema
-    antes = "escuro" if tema.escuro_na_tela(app) else "claro"
+    antes = QPalette(app.palette())
     imgs = []
     try:
-        for nome in ("claro", "escuro"):
-            tema.aplicar_qt(app, nome)
+        for paleta in (QPalette(antes), tema.paleta_escura()):
+            app.setPalette(paleta)
             b = DA.BalaoDemo("mao", "Mão francesa", "Braço em balanço de tubos")
             b.timer.stop()
             b.tela.t = 4.0
@@ -170,7 +171,7 @@ def test_cena_igual_no_tema_claro_e_no_escuro(app):
             assert img.pixelColor(img.width() // 2, 3).lightness() > 200     # fundo do balão claro
             b.fechar()
     finally:
-        tema.aplicar_qt(app, antes)
+        app.setPalette(antes)
     assert imgs[0] == imgs[1]
 
 
