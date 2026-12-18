@@ -14,7 +14,9 @@ leva e0 até o eixo local 2 da barra; o ponto de inserção (cardinal) desloca a
 Datacard (padrão Friplan): Title/TitlePT, Spec/SpecPT, Material/MaterialPT, Mass, Description na peça; Title/TitlePT,
 Spec/SpecPT (com o comprimento), Material/MaterialPT e Mass em cada item da lista de corte. Material: o da biblioteca
 do SOLIDWORKS de mesmo nome (o OpenFriM aplica o material à PEÇA — a API não aplica por corpo); sem equivalente, o
-nome do material do modelo vai como texto nas propriedades."""
+nome do material do modelo vai como texto nas propriedades.
+
+Aparar/Estender de perfil: recurso nativo Aparar/Estender do SOLIDWORKS depois dos membros (nucleo/sw_aparar.py)."""
 from __future__ import annotations
 
 import math
@@ -93,8 +95,10 @@ def planejar(m) -> dict:
         membros.setdefault(mb, []).append((p1, p2, angulo_grupo(xj - xi, e2)))
         barras.setdefault(mb, []).append(f)
         comp[mb] += float(np.linalg.norm(xj - xi))
+    from .sw_aparar import plano_aparos
+    aparos, avisos = plano_aparos(m)                          # Aparar/Estender de perfil → recurso Trim/Extend do SW
     return {"perfis": perfis, "membros": membros, "perfil_de": perfil_de, "secao_de": secao_de, "material": material,
-            "barras": barras, "comprimento": dict(comp)}
+            "barras": barras, "comprimento": dict(comp), "aparos": aparos, "avisos_aparos": avisos}
 
 
 def vertices_previstos(p1, p2, anel, ang) -> np.ndarray:
@@ -289,6 +293,10 @@ def gravar_sldprt(m, caminho: str | Path, log=lambda t: None, pid: int | None = 
                 except Exception:  # noqa: BLE001
                     pass
                 log(f"membro estrutural {nome}: {len(L)} barra(s)")
+            from .sw_aparar import aplicar_sw
+            for t in plano["avisos_aparos"]:
+                log("aviso: " + t)
+            aplicar_sw(doc, fm, plano, _arr, log, _call)
             mats = Counter(plano["material"][n] for n in plano["membros"] for _ in plano["membros"][n])
             mat_modelo = mats.most_common(1)[0][0] if mats else ""
             eq = material_sw(mat_modelo) if mat_modelo else None

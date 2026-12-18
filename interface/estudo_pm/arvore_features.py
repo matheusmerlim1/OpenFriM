@@ -1,12 +1,13 @@
-"""Features de soldagem na árvore (FeatureManager do SOLIDWORKS): Tratamento de canto (um item por canto), áreas soltas
+"""Features de soldagem na árvore (FeatureManager do SOLIDWORKS): Tratamento de canto (um item por canto), Aparar/Estender
+de perfil (um item por feature), áreas soltas
 e os recursos de cada chapa (Corte, Furo, Chanfro). Itens, menu do botão direito e o que
 o duplo clique / Editar / Excluir fazem — usado por estudo_pm/arvore.py e janela/cargas.py."""
 from __future__ import annotations
 
 from nucleo import cantos as K
 
-DUPLO = ("cantos", "canto", "recurso_chapa", "acessorio", "area", "grupo_areas")
-EXCLUIVEIS = ("canto", "recurso_chapa")
+DUPLO = ("cantos", "canto", "recurso_chapa", "acessorio", "area", "grupo_areas", "aparo")
+EXCLUIVEIS = ("canto", "recurso_chapa", "aparo")
 NOMES_RECURSO = {"cortes": "Corte", "furos_assist": "Furo", "chanfros": "Chanfro", "furos_esboco": "Furo"}
 ICONE_EXTRA = {"linha": "trelica", "envolve": "andaime"}    # treliça da linha; envolvente = forma do Andaime
 
@@ -31,6 +32,14 @@ def itens(arv, m, e):
             it = arv._item(pai, K.texto(m, c), ("canto", c["no"]))
             it.setIcon(0, icone("canto", 14))
             it.setToolTip(0, "Duplo clique: editar este canto (popup na bolinha). Del: excluir.")
+    from nucleo import aparar_perfil as AP
+    for a in AP.lista(e):
+        if a.get("_previa"):
+            continue
+        it = arv._item(arv, AP.texto(a), ("aparo", a["nome"]))
+        it.setIcon(0, icone("aparar_perfil", 16))
+        it.setToolTip(0, "Aparar/Estender de perfil — duplo clique: editar (limite, tipo, extensão). Del: excluir "
+                         "(os perfis voltam ao comprimento de antes).")
     soltas = sorted(k for k, a in m.areas.items() if not a.get("chapa") and not a.get("reforco"))
     if soltas:                                          # áreas desenhadas com o botão Áreas (as das chapas ficam nelas)
         pai = arv._item(arv, f"Áreas (cascas) — {len(soltas)}", ("grupo_areas",))
@@ -66,6 +75,9 @@ def menu(arv, mn, ch) -> bool:
     elif ch[0] == "canto":
         mn.addAction("Editar tratamento de canto…", lambda: arv.editar.emit(ch))
         mn.addAction("Excluir (Del)", lambda: arv.excluir.emit(ch))
+    elif ch[0] == "aparo":
+        mn.addAction("Editar Aparar/Estender…", lambda: arv.editar.emit(ch))
+        mn.addAction("Excluir (Del)", lambda: arv.excluir.emit(ch))
     elif ch[0] == "recurso_chapa":
         mn.addAction(f"Editar {ch[1]}…", lambda: arv.editar.emit(ch))
         mn.addAction("Excluir (Del)", lambda: arv.excluir.emit(ch))
@@ -81,6 +93,8 @@ def editar(j, ch) -> bool:
         j.esb.escolher_canto()
     elif ch[0] == "canto":
         j.esb.escolher_canto(ch[1])
+    elif ch[0] == "aparo":
+        j.esb.editar_aparo(ch[1])
     elif ch[0] == "recurso_chapa" and ch[2] == "furos_esboco":     # Furo (Hole Wizard): esboço + painel
         j.esb.editar_furo(ch[1], ch[3])
     elif ch[0] == "recurso_chapa":
@@ -98,11 +112,14 @@ def excluir(j, ch) -> bool:
         return False
     m = j.proj.sap
     e = esboco_do_modelo(m)
-    j.marco()
-    if ch[0] == "canto":
+    if ch[0] == "aparo":
+        j.esb.excluir_aparo(ch[1])                       # com desfazer; as pontas voltam ao comprimento
+    elif ch[0] == "canto":
+        j.marco()
         K.remover(m, e, ch[1])
         j.log(f"Tratamento de canto do nó {ch[1]} excluído.")
     else:
+        j.marco()
         c = next(x for x in CH.lista(e) if x["nome"] == ch[1])
         c[ch[2]] = [x for k, x in enumerate(c.get(ch[2]) or []) if k != ch[3]]
         CH.reconstruir(m, c["nome"])

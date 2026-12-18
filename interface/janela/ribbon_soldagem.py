@@ -1,4 +1,4 @@
-"""Botões da aba 2 Perfil — soldagem (Chapa, Canto, ferramentas de solda, Lista de soldas) — e a aba própria
+"""Botões da aba 2 Perfil — soldagem (Chapa, Canto, Aparar/Estender de perfil, ferramentas de solda, Lista de soldas) — e a aba própria
 3 Treliça e pau de carga (pedido de 16/dez): Treliça de N tubos, Torre, Andaime, Contraventamento entre duas linhas,
 Mão francesa, Plataforma e Pega viga (17/dez), Combinar em treliça (18/dez) | edição tubo a tubo | Cabo só à tração | Verificar abraçadeiras (17/dez)."""
 from __future__ import annotations
@@ -51,10 +51,26 @@ def botoes(j, p, c):
                    "Tratamento de canto (Trim do SOLIDWORKS): bolinha em cada encontro de perfis; clique na bolinha — "
                    "meia-esquadria, topo 1/2, ordem de corte, folga e ligação rígida ou rotulada")
     p.grande(j.ac_canto)
+    j.ac_aparar_perfil = c("aparar_perfil", "Aparar/Estender", lambda: j.esb.iniciar_solda("aparar_perfil"),
+                           "Aparar/Estender de perfil (Trim/Extend do SOLIDWORKS): corta ou alonga os perfis até "
+                           "uma face/plano ou até outros perfis — aparar no limite, meia-esquadria, topo 1 ou 2; "
+                           "fica como feature na árvore (só com perfis no modelo)")
+    p.grande(j.ac_aparar_perfil)
     _grandes(j, p, c, SOLDAGEM)
     j.ac_lista_soldas = c("lista_soldas", "Lista de soldas", lambda: j.esb.mostrar_lista_soldas(),
                           "Cordões de solda do modelo: perna, garganta, comprimento e massa (Weld table)")
     p.grande(j.ac_lista_soldas)
+    habilitar_perfis(j)
+
+
+def habilitar_perfis(j):
+    """Canto e Aparar/Estender só ficam ativos com algum perfil (barra) modelado (pedido de 18/dez)."""
+    proj = getattr(j, "proj", None)
+    tem = bool(proj and proj.sap.barras)
+    for nome in ("ac_canto", "ac_aparar_perfil"):
+        ac = getattr(j, nome, None)
+        if ac is not None:
+            ac.setEnabled(tem)
 
 
 def _grandes(j, p, c, grupo):

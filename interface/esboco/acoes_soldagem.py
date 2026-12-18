@@ -14,6 +14,8 @@ _ESP = (0.5, 500.0, " mm", 1)
 CONF = {
     "aparar": ("Aparar/Estender", "Clique na barra que muda (a ponta mais perto do limite anda até ele) e depois na "
                "barra-limite. Repita para outras; ✓ ou Esc termina.", []),
+    "aparar_perfil": ("Aparar/Estender", "clique nos perfis a aparar e depois no limite (face, plano ou perfis).",
+                      []),                                      # painel próprio: acoes_aparo / painel_aparo
     "tampa": ("Tampa de extremidade", "Clique na barra, perto da ponta que leva a tampa.",
               [("espessura", "Espessura", "num", 6.0, _ESP),
                ("direcao", "Direção", "opcao", "fora", {"fora": "Para fora", "dentro": "Para dentro"}),
@@ -57,6 +59,8 @@ class AcoesSoldagemMixin:
             self._carregar_trelica(modo)
         elif modo == "reforco":
             self.carregar_reforco()
+        elif modo == "aparar_perfil":
+            self.carregar_aparo()
         else:
             self.pfs.carregar(titulo, ajuda, campos)
         if j.pilha.indexOf(self.area_pfs) < 0:
@@ -90,6 +94,8 @@ class AcoesSoldagemMixin:
         j, m, modo = self.j, self.m, self.ferr_solda
         if modo in MODOS_TRELICA:
             return self.clique_trelica(x, y)
+        if modo == "aparar_perfil":
+            return self.clique_aparo(x, y)
         if modo in ("aparar", "tampa"):
             f = j.entidade_na_tela(x, y, "barras")
             if f is None:
@@ -180,6 +186,9 @@ class AcoesSoldagemMixin:
         try:
             if modo == "aparar":
                 pass
+            elif modo == "aparar_perfil":
+                if not self.aplicar_aparo():
+                    return False
             elif modo == "tampa" and fs:
                 j.marco()
                 a = ACC.tampa(m, e, fs["barra"], fs["ponta"], v["espessura"], v["direcao"], v["recuo"],
@@ -230,6 +239,9 @@ class AcoesSoldagemMixin:
             self.redesenhar_previa()
         elif self.ferr_solda in ("corte", "chanfro", "tampa"):
             self.j.desenhar()                               # prévia acompanha
+        elif self.ferr_solda == "aparar_perfil":          # prévia: perfis aparados/estendidos ao vivo
+            self._listas_aparo()
+            self.previa_aparo()
         elif self.ferr_solda == "reforco":                # prévia acompanha cada valor
             self.habilitar_campos_reforco()
             self.j.desenhar()
@@ -268,6 +280,9 @@ class AcoesSoldagemMixin:
             self.j.desenhar()
 
     def _fechar_pm_solda(self):
+        if self.ferr_solda == "aparar_perfil":
+            self.limpar_previa_aparo()                      # ✗: a feature editada volta; ✓: já gravada
+            self.pfs.usar_extra(None)
         self.ferr_solda, self._fs, self._fs_pts = None, {}, []
         self.j.canto.mostrar(None)
         self.j.pilha.setCurrentIndex(0)

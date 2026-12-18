@@ -51,6 +51,8 @@ class AnaliseMixin:
         if err:
             txt += "<br><span style='color:#c62828'>Falta para rodar: " + "; ".join(err[:4]) + "</span>"
         self.lb_info.setText(txt)
+        from interface.janela.ribbon_soldagem import habilitar_perfis
+        habilitar_perfis(self)                              # Canto / Aparar só com perfil modelado
 
     def _modelo_mudou(self, desenhar: bool = True):
         """O modelo mudou: projeto, árvore, resultados, combos, título e vista (desenhar=False: quem chama desenha)."""

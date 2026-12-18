@@ -28,6 +28,7 @@ from interface.esboco.esbocos_ui import EsbocosMixin
 from interface.esboco.face_ui import FaceChapaMixin
 from interface.esboco.acoes_canto import AcoesCantoMixin
 from interface.esboco.acoes_soldagem import AcoesSoldagemMixin
+from interface.esboco.acoes_aparo import AcoesAparoMixin
 from interface.esboco.acoes_reforco import AcoesReforcoMixin
 from interface.esboco.desenho_soldagem import DesenhoSoldagemMixin
 from interface.esboco.previa_solda import PreviaSoldaMixin
@@ -50,7 +51,7 @@ from interface.esboco.recarregar import RecarregarMixin
 
 class ControleEsboco(RecarregarMixin, PlanoMixin, PlanoPMMixin, TelaMixin, CliquesMixin, RelacoesMixin, AcoesMembroMixin, DesenhoEsbocoMixin,
                      PreviaMixin, BarraContextoMixin, EsbocosMixin, AcoesChapaMixin, FaceChapaMixin, AcoesCantoMixin,
-                     AcoesSoldagemMixin, AcoesReforcoMixin, DesenhoSoldagemMixin, PreviaSoldaMixin, ReferenciaArvoreMixin,
+                     AcoesSoldagemMixin, AcoesAparoMixin, AcoesReforcoMixin, DesenhoSoldagemMixin, PreviaSoldaMixin, ReferenciaArvoreMixin,
                      AcoesFuroMixin, Previa3DMixin, AcoesCombinarMixin, AcoesPegaVigaMixin, AcoesPlataformaMixin, AcoesMaoMixin, AcoesEnvolveMixin, AcoesTrelicaMixin, AcoesTubosMixin, TesouraMixin, QObject):
     """Estado do esboço/membro estrutural ligado à janela principal (j)."""
 

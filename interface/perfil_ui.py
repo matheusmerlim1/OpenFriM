@@ -174,7 +174,7 @@ def malha_modelo(m, barras=None) -> pv.PolyData | None:
     itens, ids = [], []
     e = getattr(m, "esboco", None) or {}
     from nucleo import cantos as K
-    cortes = K.planos_de_corte(m, e) if e.get("cantos") else {}      # tratamento de canto (meia-esquadria, topo)
+    cortes = K.planos_de_corte(m, e) if e.get("cantos") or e.get("aparos") else {}   # canto e Aparar/Estender
     for f in barras:
         try:
             rs, vet = P.solido(m, f)

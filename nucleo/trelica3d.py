@@ -228,6 +228,8 @@ def gerar(m, t: dict) -> list[int]:
                 from nucleo.linha_tempo import apoio
                 apoio(m, j, t["t"])
     t["_perdidas"] = TC.restaurar(m, guardado, AV.depois_de_gerar(m, t, guardado))   # perdidas: avisadas
+    from nucleo.aparar_perfil import reaplicar
+    reaplicar(m)                                              # Aparar/Estender de perfil sobre as barras novas
     return t["barras"]
 
 
