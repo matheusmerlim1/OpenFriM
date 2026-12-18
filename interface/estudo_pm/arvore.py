@@ -12,7 +12,7 @@ class ArvoreEstudo(ArvoreAdiadaMixin, QTreeWidget):
     escolheu = Signal(object)          # chave do item clicado
     editar = Signal(object)            # duplo clique / menu Editar
     excluir = Signal(object)
-    acao = Signal(str, object)         # ("fixacao" | "nodal" | "dist" | "novo_padrao" | "peso_proprio", chave)
+    acao = Signal(str, object)         # ("fixacao" | "nodal" | "momento" | "dist" | "ponto" | "novo_padrao"…, chave)
     marcou = Signal()                  # padrões visíveis mudaram
     passou = Signal(object)            # chave do item sob o mouse (None ao sair) — realça o plano na vista
     renomear = Signal(object, str)     # (chave, nome novo): clique lento / F2 / menu Renomear (arvore_renomear)
@@ -295,8 +295,8 @@ class ArvoreEstudo(ArvoreAdiadaMixin, QTreeWidget):
     def _duplo(self, it, _c):
         from interface.estudo_pm.arvore_features import DUPLO
         ch = it.data(0, Qt.UserRole)
-        if ch and ch[0] in ("fixacao", "link", "nodal", "dist", "peso_proprio", "plano", "esboco", "chapa", "trelica",
-                            "linha", "arco", "membro", "grupo_nodal", "padrao", "material", "grupo_pecas", "secao",
+        if ch and ch[0] in ("fixacao", "link", "nodal", "dist", "pontual", "peso_proprio", "plano", "esboco", "chapa",
+                            "trelica", "linha", "arco", "membro", "grupo_nodal", "padrao", "material", "grupo_pecas", "secao",
                             "carga_area", "grupo_area", "area", "grupo_areas") + DUPLO:
             self.editar.emit(ch)
 
@@ -355,7 +355,9 @@ class ArvoreEstudo(ArvoreAdiadaMixin, QTreeWidget):
             mn.addAction("Novo link (prender nós sem barra)…", lambda: self.acao.emit("link", None))
         if ch[0] in ("grupo_cargas", "padrao", "grupo_nodal", "grupo_dist", "nodal", "dist", "peso_proprio"):
             mn.addAction("Força / momento nos nós…", lambda: self.acao.emit("nodal", p))
+            mn.addAction("Momento no nó…", lambda: self.acao.emit("momento", p))
             mn.addAction("Carga distribuída nas barras…", lambda: self.acao.emit("dist", p))
+            mn.addAction("Carga concentrada na barra…", lambda: self.acao.emit("ponto", p))
             mn.addAction("Novo padrão de carga…", lambda: self.acao.emit("novo_padrao", None))
         if ch[0] in ("padrao", "grupo_nodal"):              # editar a carga aplicada (pedido de 15/dez)
             mn.addAction("Editar cargas nos nós…", lambda: self.acao.emit("editar_nodais", p))
@@ -364,8 +366,7 @@ class ArvoreEstudo(ArvoreAdiadaMixin, QTreeWidget):
             mn.addAction("Mostrar só este padrão", lambda: self.acao.emit("so_este", p))
         if ch[0] in ("fixacao", "link", "nodal", "dist", "peso_proprio", "carga_area", "pontual"):
             mn.addSeparator()
-            if ch[0] != "pontual":
-                mn.addAction("Editar…", lambda: self.editar.emit(ch))
+            mn.addAction("Editar…", lambda: self.editar.emit(ch))
             mn.addAction("Excluir", lambda: self.excluir.emit(ch))
         if ch[0] == "padrao":
             mn.addSeparator()

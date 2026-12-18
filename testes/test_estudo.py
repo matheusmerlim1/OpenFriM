@@ -1,5 +1,5 @@
-"""Estudo no estilo do SOLIDWORKS Simulation, usado como o usuário usaria: comandos Fixação / Força nos nós / Carga
-distribuída, seleção clicando na vista 3D, ✓ (OK), árvore do estudo (editar, excluir, mostrar padrões) e análise."""
+"""Estudo no estilo do SOLIDWORKS Simulation, usado como o usuário usaria: Fixação e Cargas ▾ (painel de cargas, 18/dez),
+seleção clicando na vista 3D, ✓ (OK), árvore do estudo (editar, excluir, mostrar padrões) e análise."""
 import os
 
 import numpy as np
@@ -24,13 +24,24 @@ class _Clique:
     def GetEventPosition(self):
         return self.xy
 
+    def GetControlKey(self):
+        return 0
+
+    def GetCommand(self, _tag):
+        class _C:
+            def SetAbortFlag(self, _):
+                pass
+        return _C()
+
 
 def _clicar(j, p):
-    """Clique do mouse na vista 3D sobre o ponto p (mundo)."""
+    """Clique do mouse (apertar e soltar) na vista 3D sobre o ponto p (mundo)."""
     ren = j.vista.renderer
     ren.SetWorldPoint(*p, 1.0)
     ren.WorldToDisplay()
-    j._clique_tela(_Clique(*ren.GetDisplayPoint()[:2]), None)
+    ev = _Clique(*ren.GetDisplayPoint()[:2])
+    j._clique_tela(ev, None)
+    j._soltou(ev, None)
 
 
 def _portico(j, tmp_path):
@@ -54,39 +65,41 @@ def test_estudo_como_no_simulation(app, tmp_path):
     no = {tuple(np.round(p).astype(int)): k for k, p in m.juntas.items()}
 
     # 1) Fixação: engaste nas duas bases, escolhidas clicando nos nós
-    j.abrir_pm("fixacao")
-    assert j.pm_ativo and j.pilha.currentIndex() == 1
+    j._acoes_cm["Fixação"].trigger()
+    assert j.cc_ativo() and j.cc_tipo == "apoio" and not j.pm_ativo
     _clicar(j, (0, 0, 0))
     _clicar(j, (6000, 0, 0))
     _clicar(j, (6000, 0, 3000))                       # clicou errado…
     _clicar(j, (6000, 0, 3000))                       # …clicar de novo tira da seleção
-    assert j.pm.sel == [no[(0, 0, 0)], no[(6000, 0, 0)]]
-    j.pm.cb_apoio.setCurrentText("Engaste")
-    assert j._pm_ok() and not j.pm_ativo
+    assert j.cc_sel == [no[(0, 0, 0)], no[(6000, 0, 0)]]
+    j.pcc.definir("apoio", "Engaste")
+    assert j.cc_aplicar() and not j.cc_ativo()
     assert m.restricoes[no[(0, 0, 0)]] == (True,) * 6
 
     # 2) Força nos nós, padrão NOVO digitado, valor TOTAL repartido pelos dois nós do topo
-    j.abrir_pm("nodal")
-    j.pm.cb_padrao.setCurrentText("LIVE")
+    j.ac_cargas_menu["no"].trigger()
+    j.pcc.definir("padrao", "LIVE")
     _clicar(j, (0, 0, 3000))
     _clicar(j, (6000, 0, 3000))
-    j.pm.rb_total.setChecked(True)
-    j.pm.sp_F[2].setValue(-10)
-    assert j._pm_ok()
+    j.pcc.definir("reparte", "total")
+    j.pcc.definir("direcao", "Gravity")
+    j.pcc.definir("valor", 10)
+    assert j.cc_aplicar()
     assert [F[2] for _, F in m.padroes["LIVE"].nos] == [-5000, -5000]
 
     # 3) Carga distribuída na viga (clique no meio da barra), padrão DEAD, 2 kN/m para baixo
-    j.abrir_pm("dist", "DEAD")
-    assert j.pm.alvo == "barras"
+    j.abrir_carga_clique("dist", "DEAD")
+    assert j.cc_tipo == "dist"
     assert j.cb_vista.currentText() == "Cargas" and j.cb_combo.currentText() == "DEAD"   # mostra o padrão escolhido
-    j.pm.cb_padrao.setCurrentText("LIVE")
+    j.pcc.definir("padrao", "LIVE")
     assert j.cb_combo.currentText() == "LIVE"
-    j.pm.cb_padrao.setCurrentText("DEAD")
+    j.pcc.definir("padrao", "DEAD")
+    j.pcc.definir("reparte", "item")
     _clicar(j, (3000, 0, 3000))
-    viga = j.pm.sel[0]
+    viga = j.cc_sel[0]
     assert m.barras[viga]["i"] == no[(0, 0, 3000)] and m.barras[viga]["j"] == no[(6000, 0, 3000)]
-    j.pm.sp_q.setValue(2)
-    assert j._pm_ok()
+    j.pcc.definir("valor", 2)
+    assert j.cc_aplicar()
 
     # 4) Árvore do estudo mostra tudo; editar a distribuída pela árvore (PropertyManager vem preenchido)
     arv = j.arvore
@@ -95,9 +108,10 @@ def test_estudo_como_no_simulation(app, tmp_path):
     it = arv.item_de(("dist", "DEAD", 0))
     assert "2 kN/m" in it.text(0)
     arv.itemDoubleClicked.emit(it, 0)
-    assert j.pm_ativo and j.pm.editando == ("dist", "DEAD", 0) and j.pm.sp_q.value() == 2 and j.pm.sel == [viga]
-    j.pm.sp_q.setValue(3)
-    assert j._pm_ok()
+    assert j.cc_ativo() and j.cc_editando == ("dist", "DEAD", 0) and j.pcc.valores()["valor"] == 2
+    assert j.cc_sel == [viga] and "editar" in j.pcc.lb_titulo.text() and not j.cb_cc_tipo.isEnabled()
+    j.pcc.definir("valor", 3)
+    assert j.cc_aplicar()
     assert len(m.padroes["DEAD"].barras) == 1 and m.padroes["DEAD"].barras[0].trechos[0][2] == 3
 
     # 5) Vista com todas as cargas (cada padrão com sua cor) e esconder um padrão pela caixa da árvore
@@ -130,10 +144,10 @@ def test_pm_sem_selecao_avisa(app, tmp_path, monkeypatch):
     monkeypatch.setattr(QtWidgets.QMessageBox, "warning", lambda *a: avisos.append(a[2]))
     j = Janela(fora_da_tela=True)
     _portico(j, tmp_path)
-    j.abrir_pm("nodal", "DEAD")
-    j.pm.sp_F[2].setValue(-1)
-    assert not j._pm_ok() and j.pm_ativo and "Nada selecionado" in avisos[0]
-    j.fechar_pm()
+    j.abrir_carga_clique("no", "DEAD")
+    j.pcc.definir("valor", 1)
+    assert not j.cc_aplicar() and j.cc_ativo() and "Nada selecionado" in avisos[0]
+    j.cc_fechar()
     j.modificado = False
     j.close()
 
@@ -156,25 +170,28 @@ def test_padroes_de_carga_legiveis_no_tema_escuro(app, tmp_path):
 
 def test_aplicar_e_continuar_varias_cargas_no_mesmo_painel(app, tmp_path):
     """Pedido de 16/dez: ⟳ ao lado do ✓ ✗ aplica a carga e deixa o painel aberto (sem seleção) para a próxima; a vista
-    mostra as cargas do padrão. Ctrl+Enter faz o mesmo."""
+    mostra as cargas do padrão. Ctrl+Enter faz o mesmo. 18/dez: é o Recarregar do painel de cargas."""
     from PySide6.QtCore import QEvent, Qt
     from PySide6.QtGui import QKeyEvent
     from interface.app import Janela
     j = Janela(fora_da_tela=True)
     m = _portico(j, tmp_path)
     no = {tuple(map(float, c)): k for k, c in m.juntas.items()}
-    j.abrir_pm("nodal", "DEAD")
-    assert j.pm.bt_aplicar.isVisibleTo(j.pm)
+    j.abrir_carga_clique("no", "DEAD")
+    assert j.pcc.bt_recarregar.isVisibleTo(j.pcc)
     _clicar(j, (0, 0, 3000))
-    j.pm.sp_F[2].setValue(-10)
-    j.pm.bt_aplicar.click()
-    assert j.pm_ativo and j.pm.sel == [] and len(m.padroes["DEAD"].nos) == 1
+    j.pcc.definir("direcao", "Gravity")
+    j.pcc.definir("valor", 10)
+    j.pcc.bt_recarregar.click()
+    assert j.cc_ativo() and j.cc_sel == [] and len(m.padroes["DEAD"].nos) == 1
     assert j.cb_vista.currentText() == "Cargas"
     _clicar(j, (6000, 0, 3000))
     j.keyPressEvent(QKeyEvent(QEvent.KeyPress, Qt.Key_Return, Qt.ControlModifier))
-    assert j.pm_ativo and len(m.padroes["DEAD"].nos) == 2
+    assert j.cc_ativo() and len(m.padroes["DEAD"].nos) == 2
     _clicar(j, (0, 0, 3000))
-    assert j._pm_ok() and not j.pm_ativo and len(m.padroes["DEAD"].nos) == 3
+    assert j.cc_aplicar() and not j.cc_ativo() and len(m.padroes["DEAD"].nos) == 3
+    j.abrir_pm("link")
+    assert j.pm.bt_aplicar.isVisibleTo(j.pm)                              # o Link continua com o ⟳
     j.abrir_pm("material")
     assert not j.pm.bt_aplicar.isVisibleTo(j.pm)                          # só onde se aplica várias vezes
     j.fechar_pm()
@@ -189,8 +206,8 @@ def test_seta_de_recolher_a_direita_tambem_na_carga_da_norma(app, tmp_path):
     from interface.app import Janela
     j = Janela(fora_da_tela=True)
     _portico(j, tmp_path)
-    j.abrir_pm("nodal", "DEAD")
-    g = j.pm.g_norma
+    j.abrir_carga_clique("no", "DEAD")
+    g = j.cc_norma
     s = RC.seta(g)
     assert s is not None and g.title() == "Carga segundo a norma"        # título sem ▾ na frente
     marcada = g.isChecked()
@@ -201,13 +218,13 @@ def test_seta_de_recolher_a_direita_tambem_na_carga_da_norma(app, tmp_path):
     assert not any(w.isVisibleTo(g) for w in g.findChildren(QtWidgets.QComboBox))
     s.click()
     assert not RC.recolhida(g)
-    j.fechar_pm()
+    j.cc_fechar()
     j.modificado = False
     j.close()
 
 
 def test_duplo_clique_no_padrao_abre_a_forca(app, tmp_path):
-    """Pedido de 16/dez: duplo clique no padrão (ex.: DEAD) na árvore abre o painel Força / momento nos nós já nesse
+    """Pedido de 16/dez: duplo clique no padrão (ex.: DEAD) na árvore abre o painel de cargas (Força no nó) já nesse
     padrão, com a vista mostrando as cargas dele."""
     from interface.app import Janela
     j = Janela(fora_da_tela=True)
@@ -215,9 +232,9 @@ def test_duplo_clique_no_padrao_abre_a_forca(app, tmp_path):
     j.arvore.carregar(j.proj.sap)
     it = j.arvore.item_de(("padrao", "DEAD"))
     j.arvore.itemDoubleClicked.emit(it, 0)
-    assert j.pm_ativo and j.pm.modo == "nodal" and j.pm.cb_padrao.currentText() == "DEAD"
+    assert j.cc_ativo() and j.cc_tipo == "no" and j.pcc.valores()["padrao"] == "DEAD"
     assert j.cb_vista.currentText() == "Cargas"
-    j.fechar_pm()
+    j.cc_fechar()
     j.modificado = False
     j.close()
 
@@ -232,13 +249,13 @@ def test_carga_segundo_norma_mostra_o_nome_inteiro(tmp_path):
     from interface.app import Janela
     j = Janela(fora_da_tela=True)
     _portico(j, tmp_path)
-    j.abrir_pm("nodal", "DEAD")
-    cb = j.pm.cb_cn_carga
+    j.abrir_carga_clique("no", "DEAD")
+    cb = j.cc_norma.cb_carga
     assert cb.count()
     for k in range(cb.count()):
         cb.setCurrentIndex(k)
         titulo = cb.itemText(k).split(" — ", 1)[1]
-        assert titulo in j.pm.lb_cn_expl.text() and cb.toolTip() == cb.itemText(k)
+        assert titulo in j.cc_norma.lb_expl.text() and cb.toolTip() == cb.itemText(k)
     fm = cb.fontMetrics()
     assert cb.view().minimumWidth() >= max(fm.horizontalAdvance(cb.itemText(k)) for k in range(cb.count()))
     j.modificado = False

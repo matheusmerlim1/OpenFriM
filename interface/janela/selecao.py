@@ -9,14 +9,10 @@ class SelecaoMixin:
     """Seleção na vista (barras, nós, painéis) e realces do PropertyManager. (parte de Janela)."""
 
     def entidade_pm(self, x, y):
-        """Entidade do clique no PropertyManager. Fixação: o nó, ou, longe de nó, a linha (barra) inteira —
-        ("barra", f) — como fixar uma aresta no SOLIDWORKS."""
+        """Entidade do clique no PropertyManager (a fixação por linha ficou no painel de cargas, cc_entidade)."""
         e = self.entidade_na_tela(x, y, self.pm.alvo)
         if e is None and self.pm.modo == "area":                       # dentro de um painel fechado: o painel
             return self.painel_na_tela(x, y)
-        if e is None and self.pm.modo == "fixacao":
-            f = self.entidade_na_tela(x, y, "barras")
-            e = ("barra", f) if f is not None else None
         return e
 
     def painel_na_tela(self, x, y):
@@ -91,8 +87,6 @@ class SelecaoMixin:
         out = {self.barra_sel} if self.barra_sel in m.barras else set()
         if self.pm_ativo and self.pm.alvo != "nos":
             out |= set(self.pm.sel)
-        elif self.pm_ativo and self.pm.modo == "fixacao":                # linhas escolhidas para fixar
-            out |= {e[1] for e in self.pm.sel if isinstance(e, tuple)}
         elif self.destaque and self.destaque[0] == "secao":
             out |= {f for f, b in m.barras.items() if b["secao"] == self.destaque[1]}
         elif self.destaque and self.destaque[0] == "membro":
@@ -149,12 +143,7 @@ class SelecaoMixin:
         self.cc_desenhar(pl)                                    # Carga por clique e Conferir entradas (17/dez)
         nos, barras, cor = [], [], "#ff6d00"
         if self.pm_ativo:
-            if self.pm.modo == "fixacao":
-                self._pontos_fixacao(pl)
-                barras.extend(e[1] for e in self.pm.sel if isinstance(e, tuple))
-                nos.extend(e for e in self.pm.sel if not isinstance(e, tuple))
-                self._previa_apoio(pl)
-            elif self.pm.modo == "area":                         # barras do contorno + prévia das áreas fechadas
+            if self.pm.modo == "area":                         # barras do contorno + prévia das áreas fechadas
                 barras.extend(e for e in self.pm.sel if not isinstance(e, tuple))
                 cs, _ = self.pm.contornos_area()
                 for c in cs:
@@ -209,7 +198,6 @@ class SelecaoMixin:
                         render_points_as_spheres=True, pickable=False)
         if self.pm_ativo:
             qtd = (f"{len(self.pm.contornos_area()[0])} área(s) fechada(s)" if self.pm.modo == "area" else
-                   f"{len(self.pm.nos_selecionados())} nó(s)" if self.pm.modo == "fixacao" else
                    f"{len(self.pm.sel)} {'nó(s)' if self.pm.alvo == 'nos' else 'barra(s)'}")
             pl.add_text(f"{self.pm.lb_titulo.text()}: {qtd} selecionado(s) — clique na vista para "
                         "pôr/tirar; Enter = OK, Esc = cancelar", position="lower_left", font_size=max(8, self._fonte() - 5),

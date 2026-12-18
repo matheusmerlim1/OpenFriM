@@ -60,12 +60,11 @@ def test_trelica_pratt_metodo_dos_nos(j):
         j.editor._barra_campo(f, "rel_j", "M2 + M3 (rótula)")
     assert all(b["rel_i"] and b["rel_j"] for b in m.barras.values())
     fixar(j, [(0, 0, 0)], "Rótula (fixo)")
-    j.abrir_pm("fixacao")                                    # apoio móvel em X: Personalizado
+    j.abrir_carga_clique("apoio")                            # apoio móvel em X: Personalizado
     clicar(j, (12000, 0, 0))
-    j.pm.cb_apoio.setCurrentText("Personalizado")
-    for ck, v in zip(j.pm.ck_gdl, (False, True, True, True, False, False)):
-        ck.setChecked(v)
-    assert j._pm_ok()
+    j.pcc.definir("apoio", "Personalizado")
+    j.pcc.definir("gdl", "U2 U3 R1")
+    assert j.cc_aplicar()
     forca_nos(j, "P", [(3000, 0, H), (6000, 0, H), (9000, 0, H)], (0, 0, -P))
     combinacao(j)
     rod, = analisar(j)

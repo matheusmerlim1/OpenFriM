@@ -2,6 +2,9 @@
 from __future__ import annotations
 from PySide6.QtWidgets import QInputDialog
 
+# ação do menu da árvore → tipo do painel de cargas (interface/janela/carga_clique.py)
+CARGA_DA_ARVORE = {"fixacao": "apoio", "nodal": "no", "momento": "momento", "dist": "dist", "ponto": "ponto"}
+
 
 class PerfisMixin:
     """Materiais, Meus perfis, editor de perfil e ações da árvore. (parte de Janela)."""
@@ -136,8 +139,11 @@ class PerfisMixin:
         if acao == "material":
             self.editar_material(p)
             return
-        if acao in ("fixacao", "link", "nodal", "dist"):
+        if acao == "link":
             self.abrir_pm(acao, p)
+            return
+        if acao in CARGA_DA_ARVORE:                              # painel de cargas já no tipo (18/dez)
+            self.abrir_carga_clique(CARGA_DA_ARVORE[acao], p)
             return
         if not self.proj:
             self.novo()

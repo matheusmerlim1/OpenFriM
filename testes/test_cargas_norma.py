@@ -90,39 +90,44 @@ def app():
 
 
 def test_painel_carga_pela_norma_na_viga_e_no_no(app, tmp_path):
+    """18/dez: a caixa Carga segundo a norma está no painel de cargas (Distribuída na barra e Força no nó)."""
     from interface.app import Janela
     from testes.test_estudo import _portico
     j = Janela(fora_da_tela=True)
     try:
         m = _portico(j, tmp_path)
         viga = next(f for f, b in m.barras.items() if abs(m.juntas[b["i"]][2] - m.juntas[b["j"]][2]) < 1)
-        j.abrir_pm("dist", "DEAD")
-        assert j.pm.g_norma.isVisible() or not j.isVisible()
-        j.pm.definir_selecao([viga])
-        j.pm.g_norma.setChecked(True)
-        assert not j.pm.g_dist.isEnabled()
-        j.pm.cb_cn_norma.setCurrentText("Petrobras N-2891")
-        j.pm.cb_cn_carga.setCurrentIndex(j.pm.cb_cn_carga.findData("n2891-viga-principal"))
-        assert "válvulas" in j.pm.lb_cn_expl.text() and "6.1.1.1" in j.pm.lb_cn_expl.text()
-        j.pm.w_cn_par_ws["categoria"].setCurrentIndex(1)                   # II: 3,0
-        j.pm.w_cn_par_ws["a"].setValue(5.0)
-        assert "pl = 3,0 × a = 3,0 × 5,00 m = 15,000 kN/m" in j.pm.lb_cn_memo.text()
-        assert "barra" in j.pm.lb_cn_memo.text() and "6,00 m" in j.pm.lb_cn_memo.text()
-        assert j._pm_ok()
+        j.abrir_carga_clique("dist", "DEAD")
+        g = j.cc_norma
+        assert g.isVisibleTo(j.pcc) and not g.isChecked()
+        j.cc_definir_selecao([viga])
+        g.setChecked(True)
+        assert not j.pcc.campos["valor"].isEnabled() and not j.pcc.campos["reparte"].isEnabled()
+        g.cb_norma.setCurrentText("Petrobras N-2891")
+        g.cb_carga.setCurrentIndex(g.cb_carga.findData("n2891-viga-principal"))
+        assert "válvulas" in g.lb_expl.text() and "6.1.1.1" in g.lb_expl.text()
+        g.ws["categoria"].setCurrentIndex(1)                               # II: 3,0
+        g.ws["a"].setValue(5.0)
+        assert "pl = 3,0 × a = 3,0 × 5,00 m = 15,000 kN/m" in g.lb_memo.text()
+        assert "barra" in g.lb_memo.text() and "6,00 m" in g.lb_memo.text()
+        assert j.cc_aplicar()
         pad = m.padroes["DEAD"]
         assert pad.barras[-1].trechos[0][2] == pytest.approx(15.0)
         assert pad.pontos[-1].P == pytest.approx(0.2 * 15 * 6 * 1e3)
         # nó: só as forças fixas aparecem
-        j.abrir_pm("nodal", "LIVE")
-        ids = [c.id for c in j.pm.cargas_norma_disponiveis()]
+        j.abrir_carga_clique("no", "LIVE")
+        ids = [c.id for c in g.disponiveis()]
         assert "iso14122-2-pontual" in ids and "nbr8800-cobertura" not in ids
         topo = next(k for k, p in m.juntas.items() if p[2] > 2999)
-        j.pm.definir_selecao([topo])
-        j.pm.g_norma.setChecked(True)
-        j.pm.cb_cn_norma.setCurrentText("ISO 14122-2:2016")
-        assert j._pm_ok()
+        j.cc_definir_selecao([topo])
+        g.setChecked(True)
+        g.cb_norma.setCurrentText("ISO 14122-2:2016")
+        assert j.cc_aplicar()
         jj, F = m.padroes["LIVE"].nos[-1]
         assert jj == topo and F[2] == pytest.approx(-1500)
+        j.abrir_carga_clique("ponto")                                      # concentrada/momento/apoio: sem norma
+        assert not g.isVisibleTo(j.pcc)
+        j.cc_fechar()
     finally:
         j.modificado = False
         j.close()
@@ -130,38 +135,39 @@ def test_painel_carga_pela_norma_na_viga_e_no_no(app, tmp_path):
 
 def test_direcoes_negativas_na_carga(app, tmp_path):
     """Pedido (16/dez): a direção da carga tem −X, −Y e −Z (manual e segundo a norma). Grava como a direção global
-    com o valor negativo; ao editar, o combo volta a "−Y global" com o valor positivo."""
+    com o valor negativo; ao editar (18/dez: painel de cargas), a direção volta a "−Y" com o valor positivo."""
     from interface.app import Janela
-    from interface.estudo_pm.constantes import DIRECOES_TELA, nome_sinal, texto_direcao
+    from nucleo import carga_clique as CC
     from testes.test_estudo import _portico
-    assert {"−X global", "−Y global", "−Z global"} <= set(DIRECOES_TELA)
-    assert nome_sinal("-Y") == ("Y", -1.0) and nome_sinal("Gravity") == ("Gravity", 1.0)
-    assert texto_direcao("Y", -2.0) == "−Y global" and texto_direcao("Y", 2.0) == "Y global"
+    assert {"-X", "-Y", "-Z"} <= set(CC.DIRECOES)
     j = Janela(fora_da_tela=True)
     try:
         m = _portico(j, tmp_path)
         viga = next(f for f, b in m.barras.items() if abs(m.juntas[b["i"]][2] - m.juntas[b["j"]][2]) < 1)
-        j.abrir_pm("dist", "DEAD")
-        j.pm.definir_selecao([viga])
-        j.pm.g_norma.setChecked(True)
-        j.pm.cb_cn_norma.setCurrentText("Petrobras N-2891")
-        j.pm.cb_cn_carga.setCurrentIndex(j.pm.cb_cn_carga.findData("n2891-viga-principal"))
-        j.pm.cb_cn_dir.setCurrentText("−X global")
-        assert j.pm.cb_cn_dir.currentText() == "−X global" and j._pm_ok()
+        j.abrir_carga_clique("dist", "DEAD")
+        j.cc_definir_selecao([viga])
+        g = j.cc_norma
+        g.setChecked(True)
+        g.cb_norma.setCurrentText("Petrobras N-2891")
+        g.cb_carga.setCurrentIndex(g.cb_carga.findData("n2891-viga-principal"))
+        assert j.pcc.valores()["direcao"] == "Gravity"                     # a direção sugerida pela norma
+        j.pcc.definir("direcao", "-X")
+        assert j.cc_aplicar()
         pad = m.padroes["DEAD"]
         c = pad.barras[-1]
         assert np.allclose(c.direcao, (1, 0, 0)) and c.trechos[0][2] < 0
         assert np.allclose(pad.pontos[-1].direcao, (-1, 0, 0)) and pad.pontos[-1].P > 0
-        j.abrir_pm("dist", "LIVE")                                   # manual: 2 kN/m em −Y
-        j.pm.definir_selecao([viga])
-        j.pm.cb_dir.setCurrentText("−Y global")
-        j.pm.sp_q.setValue(2.0)
-        assert j._pm_ok()
+        j.abrir_carga_clique("dist", "LIVE")                               # manual: 2 kN/m em −Y
+        j.cc_definir_selecao([viga])
+        j.pcc.definir("direcao", "-Y")
+        j.pcc.definir("valor", 2.0)
+        assert j.cc_aplicar()
         k = len(m.padroes["LIVE"].barras) - 1
         c = m.padroes["LIVE"].barras[k]
         assert np.allclose(c.direcao, (0, 1, 0)) and c.trechos[0][2] == pytest.approx(-2.0)
-        j.pm.abrir("dist", m, "LIVE", editando=("dist", "LIVE", k))
-        assert j.pm.cb_dir.currentText() == "−Y global" and j.pm.sp_q.value() == pytest.approx(2.0)
+        j.abrir_carga_clique(editando=("dist", "LIVE", k))
+        assert j.pcc.valores()["direcao"] == "-Y" and j.pcc.valores()["valor"] == pytest.approx(2.0)
+        j.cc_fechar()
     finally:
         j.modificado = False
         j.close()

@@ -1,5 +1,5 @@
-"""Carga por clique — interface (pedido de 17/dez): botão da aba 4 abre o painel no padrão das ferramentas; clique
-nos nós/barras da vista (pelo mesmo caminho do mouse de verdade) põe/tira; Ctrl + arrastar = janela de seleção;
+"""Painel de cargas (antes "Carga por clique") — interface (pedido de 17/dez): botão da aba 4 abre o painel no padrão
+das ferramentas; clique nos nós/barras da vista (pelo mesmo caminho do mouse de verdade) põe/tira; Ctrl + arrastar = janela de seleção;
 prévia com setas e valor antes de aplicar; ✓ aplica e fecha, Recarregar aplica e continua, Ctrl+Z desfaz; Esc/Enter;
 textos do painel sem corte."""
 import pytest
@@ -61,9 +61,10 @@ def _meio(j, m, f):
 
 def test_forca_no_no_por_clique_com_previa_e_desfazer(j, tmp_path):  # noqa: F811
     m, n, fs = _modelo(j, tmp_path)
-    assert "Carga por clique" in j._acoes_cm and "Conferir entradas" in j._acoes_cm
-    j._acoes_cm["Carga por clique"].trigger()
-    assert j.cc_ativo() and j.pilha.currentWidget() is j.area_cc and j.pcc.lb_titulo.text() == "Carga por clique"
+    assert "Cargas" in j._acoes_cm and "Conferir entradas" in j._acoes_cm
+    j._acoes_cm["Cargas"].trigger()                          # corpo do botão Cargas ▾ = Força no nó
+    assert j.cc_ativo() and j.pilha.currentWidget() is j.area_cc and j.pcc.lb_titulo.text() == "Cargas e fixações"
+    assert j.cc_tipo == "no"
     j.pcc.definir("padrao", "SC")
     j.pcc.definir("valor", 5.0)
     setas = []
@@ -147,7 +148,7 @@ def test_erros_nao_deixam_marco_e_teclas(j, tmp_path):  # noqa: F811
     j.keyPressEvent(QKeyEvent(QEvent.KeyPress, Qt.Key_Escape, Qt.NoModifier))
     assert not j.cc_ativo()
     j.abrir_carga_clique("no")
-    j.abrir_pm("nodal")                                      # abrir o PropertyManager fecha o Carga por clique
+    j.abrir_pm("link")                                       # abrir o PropertyManager fecha o painel de cargas
     assert not j.cc_ativo() and j.pm_ativo
     j.fechar_pm()
 

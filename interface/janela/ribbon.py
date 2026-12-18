@@ -7,7 +7,8 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDockWidget, QDoubleSpinBox
 from interface.editor import EditorModelo
 from interface.estudo import ArvoreEstudo, PainelPM
 from interface.estudo_pm.arvore_renomear import renomear_na_janela
-from interface.janela.ribbon_soldagem import aba_pau_de_carga, botoes as botoes_soldagem, botoes_entradas
+from interface.janela.ribbon_cargas import botoes_entradas
+from interface.janela.ribbon_soldagem import aba_pau_de_carga, botoes as botoes_soldagem
 from interface.janela.constantes import TENSAO_VISTA, VISTAS
 
 
@@ -77,14 +78,8 @@ class RibbonMixin:
             self.tb_principal.insertAction(self.ac_mola_tb, a)
         aba_pau_de_carga(self, cm, c)                          # 3) TRELIÇA E PAU DE CARGA (aba própria, 16/dez)
         p = cm.aba("4 Fixações e cargas", "Apoios, cargas e combinações")
-        p.grande(c("fixacao", "Fixação", lambda: self.abrir_pm("fixacao"), "Apoios: engaste, rótula, rolete…"))
-        p.grande(c("link", "Link", lambda: self.abrir_pm("link"),
-                   "Prender uma peça a outra por nós que não se tocam (Link do SAP2000): rígido, rotulado, "
-                   "personalizado ou cinta (só tração, com a cinta recomendada nos resultados)"))
-        botoes_entradas(self, p, c)                            # Carga por clique, Conferir entradas (17/dez)
+        botoes_entradas(self, p, c)                            # Fixação, Link | Cargas ▾, Conferir entradas (18/dez)
         p.separador()
-        p.grande(c("forca", "Força nos nós", lambda: self.abrir_pm("nodal"), "Força / momento nos nós"))
-        p.grande(c("distribuida", "Carga distribuída", lambda: self.abrir_pm("dist"), "Carga distribuída nas barras"))
         p.grande(c("carga_area", "Carga de área", lambda: self.mostrar_aba("Áreas"),
                    "Carga uniforme nas áreas (kN/m²): vai às vigas (só carga / diafragma) ou à malha da casca"))
         p.grande(c("vento", "Vento NBR 6123", self.abrir_vento,

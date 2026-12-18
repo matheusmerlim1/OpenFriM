@@ -84,19 +84,3 @@ def aba_pau_de_carga(j, cm, c):
                              "(Ctrl+Z desfaz; Esc sai)")
     p.grande(j.ac_verificar_abrac)
 
-
-def botoes_entradas(j, p, c):
-    """Aba 4 (17/dez): separador + Carga por clique (força, momento, distribuída, concentrada, apoio — prévia na
-    vista antes de confirmar) e Conferir entradas (apoios, ligações, cargas, casos e unidades, com destaque)."""
-    from interface.janela.conferir_entradas import abrir_conferir
-    p.separador()
-    j.ac_carga_clique = c("forca", "Carga por clique", lambda: j.abrir_carga_clique(),
-                          "Escolha o tipo (força ou momento no nó, distribuída ou concentrada na barra, apoio), o "
-                          "padrão, a direção e o valor e clique nos nós/barras (Ctrl + arrastar = janela). A vista "
-                          "mostra as setas com o valor antes de aplicar; Ctrl+Z desfaz")
-    p.grande(j.ac_carga_clique)
-    j.ac_conferir = c("diagnostico", "Conferir entradas", lambda: abrir_conferir(j),
-                      "Lista e destaca na vista o que parece errado: nós soltos, apoio insuficiente (por direção), "
-                      "liberações instáveis, cargas fora da barra / zero / unidade suspeita, padrão sem carga, "
-                      "combinação vazia. Roda sozinho ao analisar (só avisa)")
-    p.grande(j.ac_conferir)

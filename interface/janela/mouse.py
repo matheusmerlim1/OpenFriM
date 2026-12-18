@@ -199,7 +199,7 @@ class MouseMixin:
                 pass
         if self.proj and self.cc_ativo():
             self.cc_moveu(*obj.GetEventPosition())
-        if self.proj and self.pm_ativo and self.pm.modo in ("fixacao", "link"):   # realça o nó/linha sob o cursor
+        if self.proj and self.pm_ativo and self.pm.modo == "link":   # realça o nó sob o cursor (fixação: carga_clique)
             try:
                 e = self.entidade_pm(*obj.GetEventPosition())
             except Exception:  # noqa: BLE001 — realce é só visual
