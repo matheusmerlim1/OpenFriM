@@ -209,6 +209,7 @@ class RelatorioMixin:
             if dados.pop("verificar", False) and not getattr(self, "aisc", None):   # Word, PowerPoint e SMath
                 self.aisc = self.proj.verificar_aisc("1a", True, self.cb_motor.currentData())
             cont = dados.get("conteudo")
+            dados.setdefault("abrac_res", getattr(self, "abrac_res", None))   # diagnóstico: sugestões de abraçadeira
             aisc = (getattr(self, "aisc", None) or None) if R.tem(cont, "verificacao") else None
             res = R.resumos(self.proj, combos, analise)
             imagens, figuras = [], {}

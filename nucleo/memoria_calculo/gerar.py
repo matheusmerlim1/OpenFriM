@@ -336,7 +336,8 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
 
     if aisc and _tem(conteudo, "diagnostico"):            # o que falha e o que fazer (nucleo.diagnostico, 18/dez)
         from nucleo import diagnostico as DG, diagnostico_texto as DT
-        DT.secao_word(doc, num.sec("DIAGNÓSTICO"), DG.diagnosticar(proj, aisc, None, analise or "1a", lim))
+        DT.secao_word(doc, num.sec("DIAGNÓSTICO"), DG.diagnosticar(proj, aisc, dados.get("abrac_res"),
+                                                                    analise or "1a", lim))
     # 11 CONCLUSÃO
     doc.titulo(num.sec("CONCLUSÃO"))
     if aisc and _tem(conteudo, "verificacao"):

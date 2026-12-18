@@ -87,7 +87,9 @@ def reacoes(proj, rods: list, n: int = 5) -> dict:
             if d["F3"] < min(-1e-6, arr.get(j, {"F3": 0.0})["F3"]):           # o mais negativo do nó
                 arr[j] = {"no": j, "nome": _nome_no(m, j), "F3": float(d["F3"]), "combo": rod.combo}
     maiores = sorted(por_no.values(), key=lambda x: -x["F"])[:n]
-    return {"maiores": maiores, "arrancamento": sorted(arr.values(), key=lambda x: x["F3"])}
+    media = float(np.mean([v["F"] for v in por_no.values()])) if por_no else 0.0     # reação "alta" (andaime)
+    return {"maiores": maiores, "arrancamento": sorted(arr.values(), key=lambda x: x["F3"]), "media": media,
+            "n_apoios": len(por_no)}
 
 
 def flechas(proj, rods: list, limite: float = 360.0) -> list[dict]:
@@ -208,6 +210,8 @@ def _falhas_en12811(proj, abrac_res: dict | None) -> list[dict]:
                 s = "momento na abraçadeira: travar o nó com diagonal para tirar o momento da ligação"
             out.append({"tipo": "abracadeira", "no": a["no"], "nome": _nome_no(proj.sap, a["no"]), "razao": a["razao"],
                         "combo": a["combo"], "verificacao": f"abraçadeira {a['tipo']} — governa {g}",
+                        "tipo_abr": a["tipo"], "governa": g, "tubos": a.get("tubos", 1), "feature": a.get("feature"),
+                        "papel2": a.get("papel2"),
                         "sugestoes": [{"acao": "abracadeira", "texto": s}]})
     return out
 
@@ -261,14 +265,19 @@ def diagnosticar(proj, aisc: dict | None = None, abrac_res: dict | None = None, 
                        "sugestoes": sug})
     falhas.sort(key=lambda x: -x["razao"])
     mx = maximos(proj, rods) if rods else []
-    gerais = _gerais(proj, falhas, mx)
-    return {"ok": not falhas, "analise": analise, "norma": norma, "metodo": metodo, "maximos": mx, "falhas": falhas,
-            "atencao": atencao, "flechas": fl, "reacoes": reacoes(proj, rods) if rods else {"maiores": [],
-                                                                                             "arrancamento": []},
-            "gerais": gerais, "n_barras": len(m.barras), "n_verificadas": len(aisc), "limite_flecha": limite_flecha}
+    d = {"ok": not falhas, "analise": analise, "norma": norma, "metodo": metodo, "maximos": mx, "falhas": falhas,
+         "atencao": atencao, "flechas": fl, "reacoes": reacoes(proj, rods) if rods else {"maiores": [],
+                                                                                         "arrancamento": []},
+         "n_barras": len(m.barras), "n_verificadas": len(aisc), "limite_flecha": limite_flecha}
+    andaime = False
+    if sugerir:                                   # tubo de andaime: feixe, travar, carga, abraçadeira, apoio (18/dez)
+        from nucleo import diagnostico_andaime as DA
+        andaime = DA.aplicar(proj, {**d, "falhas": falhas[:MAX_SUGESTOES * 2]}, aisc, abrac_res, cache_pts)
+    d["gerais"] = _gerais(proj, falhas, mx, andaime)
+    return d
 
 
-def _gerais(proj, falhas: list, mx: list) -> list[str]:
+def _gerais(proj, falhas: list, mx: list, andaime: bool = False) -> list[str]:
     """Sugestões para a estrutura como um todo (contraventamento, ancoragem, rodar de novo)."""
     m = proj.sap
     out = []
@@ -287,4 +296,8 @@ def _gerais(proj, falhas: list, mx: list) -> list[str]:
     if any(x["acao"] == "trocar_perfil" and x.get("perfil") for f in falhas for x in f.get("sugestoes", [])):
         out.append("Depois de trocar perfis, rode a análise de novo: a rigidez muda e, em estrutura hiperestática, os "
                    "esforços se redistribuem (as razões das sugestões usam os esforços atuais).")
+    if andaime:
+        out.append("Andaime: depois de mudar feixe, travamento, carga, abraçadeira ou apoio, rode a análise, Verificar "
+                   "norma (F6) e Analisar abraçadeiras de novo — tubo e abraçadeira a mais mudam a rigidez e os esforços "
+                   "se redistribuem (as razões estimadas usam os esforços atuais).")
     return out
