@@ -1,0 +1,75 @@
+"""Dados dos chumbadores (base em concreto): diâmetros comerciais, materiais, valores padrão e textos — fácil de mudar.
+
+Diâmetros: métricos M10…M30 (ISO 898-1, rosca grossa) e em polegadas 3/8"…1 1/4" (rosca UNC). Ase = área resistente
+à tração da rosca (tabelas de rosca: métrica π/4·(d − 0,9382·p)²; UNC π/4·(d − 0,9743/n)²). Abrg = área de apoio da
+cabeça/porca sextavada pesada do chumbador pré-concretado = 0,866·s² − π·d²/4 (s = abertura da chave da porca
+pesada; polegada: s = 1,5·d + 1/8"). Materiais: limite de escoamento fya e resistência à tração futa mínimos de cada
+especificação (ASTM F1554, ASTM A307, ISO 898-1); "dúctil" pelo alongamento mínimo (≥ 14 %, ACI 318-19 2.3)."""
+from __future__ import annotations
+
+import math
+
+POL = 25.4
+
+# diâmetro → (d nominal mm, Ase mm², s da porca pesada mm). Chave sem espaço (gravada no .$2k).
+_METRICOS = {"M10": (10.0, 58.0, 18.0), "M12": (12.0, 84.3, 22.0), "M16": (16.0, 157.0, 27.0),
+             "M20": (20.0, 245.0, 32.0), "M24": (24.0, 353.0, 41.0), "M27": (27.0, 459.0, 46.0),
+             "M30": (30.0, 561.0, 50.0)}
+_POLEGADAS = {"3/8": (3 / 8, 0.0775), "1/2": (1 / 2, 0.142), "5/8": (5 / 8, 0.226), "3/4": (3 / 4, 0.334),
+              "7/8": (7 / 8, 0.462), "1": (1.0, 0.606), "1-1/8": (9 / 8, 0.763), "1-1/4": (5 / 4, 0.969)}
+DIAMETROS = dict(_METRICOS)
+DIAMETROS.update({k: (d * POL, a * POL ** 2, (1.5 * d + 0.125) * POL) for k, (d, a) in _POLEGADAS.items()})
+METRICOS, POLEGADAS = tuple(_METRICOS), tuple(_POLEGADAS)
+
+# material → (texto, fya MPa | None, futa MPa, dúctil)
+MATERIAIS = {
+    "F1554-36": ("ASTM F1554 Gr 36", 248.0, 400.0, True),
+    "F1554-55": ("ASTM F1554 Gr 55", 380.0, 517.0, True),
+    "F1554-105": ("ASTM F1554 Gr 105", 724.0, 862.0, True),
+    "A307": ("ASTM A307 Gr A", None, 414.0, True),
+    "ISO-4.6": ("ISO 898-1 classe 4.6", 240.0, 400.0, True),
+    "ISO-5.8": ("ISO 898-1 classe 5.8", 400.0, 500.0, False),
+    "ISO-8.8": ("ISO 898-1 classe 8.8", 640.0, 800.0, False),
+}
+
+TIPOS = {"pos": "Pós-instalado (furo no concreto existente)", "pre": "Pré-concretado (com cabeça ou porca)"}
+TIPOS_CURTO = {"pos": "pós-instalado", "pre": "pré-concretado"}
+
+# profundidades efetivas (mm) testadas no automático, a partir da digitada
+HEF_POS = (50, 60, 70, 80, 90, 100, 110, 125, 140, 160, 180, 200, 250)
+HEF_PRE = (100, 125, 150, 200, 250, 300, 350, 400, 500, 600)
+
+PADRAO = {"tipo": "pos", "linhas": 2, "colunas": 2, "sx": 200.0, "sy": 200.0, "d": "M16", "material": "F1554-36",
+          "hef": 100.0, "fc": 25.0, "fissurado": True, "borda": None, "ha": None, "np": None, "auto": False,
+          "graute": False, "fator": None}
+
+FATOR_SERVICO = 1.6            # reação de serviço (ASD) → de cálculo para o ACI 318 (resistência), a favor da segurança
+
+NOTA = ("Chumbadores pelo ACI 318-19 Capítulo 17 (concreto de peso normal, condição B: sem armadura suplementar). "
+        "Placa de base rígida: tração dos chumbadores pela força de arrancamento e pelos momentos (distribuição "
+        "linear, lado comprimido desprezado); corte = resultante horizontal ÷ nº de chumbadores + parcela da torção. "
+        "Pós-instalado: φ da categoria 1 e resistência ao arrancamento (Np) do fabricante (ETA/ESR do produto).")
+
+
+def diametro(d: str) -> tuple[float, float, float]:
+    """(d mm, Ase mm², Abrg mm²) do diâmetro comercial."""
+    if d not in DIAMETROS:
+        raise ValueError(f"diâmetro de chumbador desconhecido: {d} (use {', '.join(DIAMETROS)})")
+    dn, ase, s = DIAMETROS[d]
+    return dn, ase, 0.866 * s * s - math.pi * dn * dn / 4
+
+
+def texto_diametro(d: str) -> str:
+    """'M16' ou '5/8"' / '1 1/4"' (texto da tela)."""
+    return d if d in _METRICOS else d.replace("-", " ") + '"'
+
+
+def familia(d: str) -> tuple[str, ...]:
+    """Diâmetros da mesma família (métrica ou polegada), do menor para o maior."""
+    return METRICOS if d in _METRICOS else POLEGADAS
+
+
+def material(chave: str) -> tuple[str, float | None, float, bool]:
+    if chave not in MATERIAIS:
+        raise ValueError(f"material de chumbador desconhecido: {chave} (use {', '.join(MATERIAIS)})")
+    return MATERIAIS[chave]

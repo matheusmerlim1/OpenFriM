@@ -152,6 +152,7 @@ def gerar_word(proj: Projeto, saida, res: list[dict], imagens: list[tuple[str, s
                 d.add_paragraph(f"{r['combo']}: soma das reações F1 = {br(rr['F1'])} kN, F2 = {br(rr['F2'])} kN, "
                                 f"F3 = {br(rr['F3'])} kN.")
         _cintas_word(proj, d)
+        _chumbadores_word(proj, d)
 
     return memoria.gerar(proj, saida, aisc, list(imagens), titulo=titulo, secoes_extra=extra)
 
@@ -170,6 +171,21 @@ def _cintas_word(proj: Projeto, d) -> None:
     _tabela(d, ["Link", "Fixação", "L (m)", "Âng. vert. (°)", "T k,máx (kN)", "Frouxa em", "WLL req (kN)", "Cinta",
                 "FU", "Compr. comercial"], lin, [1.1, 3.0, 1.2, 1.3, 2.4, 1.8, 1.7, 2.4, 1.0, 1.6])
     d.add_paragraph("WLL req = T k,máx / M; cinta = menor capacidade de catálogo ≥ WLL req; FU = WLL req / WLL. " + NOTA)
+
+
+def _chumbadores_word(proj: Projeto, d) -> None:
+    """Quadro "Chumbadores" (apoios em concreto, ACI 318-19 Cap. 17): o especificado e a verificação que governa."""
+    from .chumbadores import NOTA_RELATORIO, resultados
+    from .chumbadores_aci import ROTULOS
+    res = resultados(proj) if getattr(proj.sap, "chumbadores", None) else []
+    if not res:
+        return
+    d.add_heading("Chumbadores (base em concreto)", 1)
+    lin = [[r["nome"], r["texto"], f"{r['combo']} (× {br(r['fator'], 1)})", br(r["Nua"] / 1e3), br(r["Vua"] / 1e3),
+            br(r["razao"], 2), ROTULOS.get(r["governa"], "–"), "; ".join(r["avisos"]) or "–"] for r in res]
+    _tabela(d, ["Apoio", "Chumbador", "Combinação (fator)", "Nua (kN)", "Vua (kN)", "Razão", "Governa",
+                "Observação"], lin, [1.1, 3.6, 2.2, 1.4, 1.4, 1.1, 2.6, 3.0])
+    d.add_paragraph(NOTA_RELATORIO)
 
 
 # ---- SMath ----------------------------------------------------------------------------------------------------

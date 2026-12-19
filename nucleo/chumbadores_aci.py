@@ -1,0 +1,182 @@
+"""Resistência de um grupo de chumbadores em concreto pelo ACI 318-19 Capítulo 17 (unidades SI: N, mm, MPa).
+
+Concreto de peso normal (λa = 1,0), condição B (sem armadura suplementar). Uma borda livre só (do lado +X do grupo,
+paralela a Y), na distância ca,min do chumbador mais próximo; sem borda = longe de bordas. Placa de base rígida.
+
+Verificações (cada uma: força solicitante de cálculo ÷ φ·resistência nominal):
+- aço à tração, 17.6.1: Nsa = Ase,N·futa, com futa ≤ 1,9·fya e ≤ 860 MPa (17.6.1.2);
+- ruptura do cone de concreto à tração, 17.6.2: Ncbg = ANc/ANco·ψec,N·ψed,N·ψc,N·ψcp,N·Nb, ANco = 9·hef²,
+  Nb = kc·λa·√f'c·hef^1,5 (kc = 10 pré-concretado, 7 pós-instalado; pré-concretado com 280 ≤ hef ≤ 635 mm:
+  3,9·λa·√f'c·hef^(5/3)); ANc = retângulo dos chumbadores tracionados afastado 1,5·hef (limitado pela borda);
+  ψec,N = 1/(1 + e'N/(1,5·hef)) em cada direção; ψed,N = 0,7 + 0,3·ca,min/(1,5·hef) ≤ 1; ψc,N = 1,0 fissurado,
+  1,25 (pré) / 1,4 (pós) não fissurado; ψcp,N (pós não fissurado) = max(ca,min; 1,5·hef)/cac, cac = 4·hef;
+- arrancamento (pullout), 17.6.3: pré-concretado Np = 8·Abrg·f'c, Npn = ψc,P·Np (ψc,P = 1,4 não fissurado);
+  pós-instalado: Np do fabricante (ETA/ESR) na condição de fissuração escolhida — sem ele, não verificado;
+- ruptura lateral (side-face blowout), 17.6.4: pré-concretado com hef > 2,5·ca1: Nsb = 13·ca1·√Abrg·λa·√f'c,
+  grupo ao longo da borda (s < 6·ca1) × (1 + s/(6·ca1));
+- aço ao corte, 17.7.1: Vsa = 0,6·Ase,V·futa (× 0,8 com graute sob a placa, 17.7.1.2.1);
+- ruptura da borda ao corte, 17.7.2 (só com borda): Vb = min(0,6·(le/da)^0,2·√da; 3,7)·λa·√f'c·ca1^1,5,
+  le = hef ≤ 8·da; AVco = 4,5·ca1²; AVc com profundidade min(1,5·ca1; ha); ψc,V = 1,0 fissurado / 1,4;
+  ψh,V = √(1,5·ca1/ha) ≥ 1; a pior entre a fila perto da borda e a fila longe, cada uma com todo o corte;
+- pryout, 17.7.3: Vcpg = kcp·Ncpg (kcp = 1 se hef < 65 mm, senão 2; Ncpg = Ncbg de todo o grupo, ψec = 1);
+- interação, 17.8: razões de tração e de corte; se uma ≤ 0,2 vale a outra, senão (N + V)/1,2 ≤ 1 (17.8.3).
+φ (17.5.3): aço dúctil 0,75 tração / 0,65 corte, frágil 0,65 / 0,60; concreto à tração pré 0,70, pós categoria 1
+0,65; concreto ao corte e pryout 0,70. f'c limitado a 70 MPa (pré) e 55 MPa (pós), 17.3.1."""
+from __future__ import annotations
+
+import math
+
+import numpy as np
+
+from nucleo import chumbadores_dados as D
+
+ROTULOS = {"aco_tracao": "aço à tração (17.6.1)", "cone": "ruptura do cone de concreto (17.6.2)",
+           "pullout": "arrancamento (pullout, 17.6.3)", "lateral": "ruptura lateral (17.6.4)",
+           "aco_corte": "aço ao corte (17.7.1)", "borda": "ruptura da borda ao corte (17.7.2)",
+           "pryout": "pryout — alavanca (17.7.3)", "interacao": "interação tração × corte (17.8.3)"}
+TRACAO, CORTE = ("aco_tracao", "cone", "pullout", "lateral"), ("aco_corte", "borda", "pryout")
+FC_MAX = {"pre": 70.0, "pos": 55.0}
+
+
+def posicoes(ch: dict) -> np.ndarray:
+    """(n, 2) coordenadas (mm) dos chumbadores em relação ao centro do grupo: colunas em X, linhas em Y."""
+    nx, ny = int(ch["colunas"]), int(ch["linhas"])
+    xs = (np.arange(nx) - (nx - 1) / 2) * float(ch["sx"])
+    ys = (np.arange(ny) - (ny - 1) / 2) * float(ch["sy"])
+    return np.array([(x, y) for y in ys for x in xs], float)
+
+
+def forcas(ch: dict, R) -> dict:
+    """Forças nos chumbadores (N) pela reação do apoio R = [F1 F2 F3 M1 M2 M3] (N, N·mm; força do apoio na
+    estrutura, eixos globais). A placa recebe −R: arrancamento N = −F3; momentos repartidos linearmente pelos
+    chumbadores em torno do centro do grupo (lado comprimido desprezado: tração < 0 vira 0); corte = (−F1, −F2)/n
+    mais a torção −M3 repartida por r/Σr²."""
+    P = posicoes(ch)
+    n = len(P)
+    R = np.asarray(R, float)
+    N, Mx, My, Mz = -R[2], -R[3], -R[4], -R[5]
+    sx2, sy2 = float((P[:, 0] ** 2).sum()), float((P[:, 1] ** 2).sum())
+    T = np.full(n, N / n)
+    sem_braco = []
+    if sy2 > 1e-9:
+        T += Mx * P[:, 1] / sy2
+    elif abs(Mx) > 1.0:
+        sem_braco.append("Mx")
+    if sx2 > 1e-9:
+        T -= My * P[:, 0] / sx2
+    elif abs(My) > 1.0:
+        sem_braco.append("My")
+    T = np.maximum(T, 0.0)
+    r2 = sx2 + sy2
+    v = np.tile(-R[:2] / n, (n, 1))
+    if r2 > 1e-9:
+        v += (Mz / r2) * np.column_stack([-P[:, 1], P[:, 0]])
+    elif abs(Mz) > 1.0:
+        sem_braco.append("Mz")
+    V = np.hypot(v[:, 0], v[:, 1])
+    return {"P": P, "T": T, "V": V, "Nua": float(T.sum()), "Vua": float(V.sum()), "sem_braco": sem_braco}
+
+
+def _fc(ch) -> float:
+    return min(float(ch["fc"]), FC_MAX[ch["tipo"]])
+
+
+def _nb(ch, hef) -> float:
+    lam_fc = math.sqrt(_fc(ch))
+    if ch["tipo"] == "pre" and 280.0 <= hef <= 635.0:
+        return 3.9 * lam_fc * hef ** (5 / 3)
+    return (10.0 if ch["tipo"] == "pre" else 7.0) * lam_fc * hef ** 1.5
+
+
+def cone(ch: dict, P: np.ndarray, T: np.ndarray | None = None) -> float:
+    """Ncbg (N) dos chumbadores P (os tracionados); T = trações deles (excentricidade e'N) ou None = centrada.
+    A borda (se houver) fica do lado +X do grupo inteiro, a ca,min do chumbador mais próximo."""
+    hef = float(ch["hef"])
+    tudo = posicoes(ch)
+    borda = ch.get("borda")
+    lx = float(P[:, 0].max() - P[:, 0].min())
+    ly = float(P[:, 1].max() - P[:, 1].min())
+    ca = None if borda is None else float(borda) + float(tudo[:, 0].max() - P[:, 0].max())
+    dir_x = 1.5 * hef if ca is None else min(1.5 * hef, ca)
+    ANc = (lx + 1.5 * hef + dir_x) * (ly + 3.0 * hef)
+    ANco = 9.0 * hef * hef
+    psi_ec = 1.0
+    if T is not None and T.sum() > 0:
+        for k in (0, 1):
+            e = abs(float((T * P[:, k]).sum() / T.sum() - P[:, k].mean()))
+            psi_ec *= min(1.0, 1.0 / (1.0 + e / (1.5 * hef)))
+    psi_ed = 1.0 if ca is None or ca >= 1.5 * hef else 0.7 + 0.3 * ca / (1.5 * hef)
+    psi_c = 1.0 if ch["fissurado"] else (1.25 if ch["tipo"] == "pre" else 1.4)
+    psi_cp = 1.0
+    if ch["tipo"] == "pos" and not ch["fissurado"] and borda is not None:
+        cac = 4.0 * hef
+        cmin = float(borda)
+        psi_cp = 1.0 if cmin >= cac else max(cmin, 1.5 * hef) / cac
+    return min(ANc, len(P) * ANco) / ANco * psi_ec * psi_ed * psi_c * psi_cp * _nb(ch, hef)
+
+
+def _vcb(ch, ca1: float, da: float) -> float:
+    """Vcbg (N) de uma fila paralela à borda a ca1 da borda, todo o corte para a borda."""
+    fc = _fc(ch)
+    le = min(float(ch["hef"]), 8.0 * da)
+    Vb = min(0.6 * (le / da) ** 0.2 * math.sqrt(da), 3.7) * math.sqrt(fc) * ca1 ** 1.5
+    ny, sy = int(ch["linhas"]), float(ch["sy"])
+    ha = ch.get("ha")
+    prof = 1.5 * ca1 if not ha else min(1.5 * ca1, float(ha))
+    AVc = min((ny - 1) * sy + 3.0 * ca1, ny * 3.0 * ca1) * prof
+    psi_c = 1.0 if ch["fissurado"] else 1.4
+    psi_h = max(1.0, math.sqrt(1.5 * ca1 / float(ha))) if ha else 1.0
+    return AVc / (4.5 * ca1 * ca1) * psi_c * psi_h * Vb
+
+
+def resistencias(ch: dict, f: dict) -> dict:
+    """φ·resistência (N) de cada verificação para as forças f (de forcas()): {chave: φRn} — None = não se aplica
+    ou não dá para calcular (pullout pós-instalado sem Np do fabricante)."""
+    da, ase, abrg = D.diametro(ch["d"])
+    _, fya, futa, ductil = D.material(ch["material"])
+    futa = min(futa, 860.0, 1.9 * fya if fya else 860.0)
+    fc = _fc(ch)
+    pre = ch["tipo"] == "pre"
+    phi_n_aco, phi_v_aco = (0.75, 0.65) if ductil else (0.65, 0.60)
+    phi_n_conc = 0.70 if pre else 0.65
+    out = {"aco_tracao": phi_n_aco * ase * futa,
+           "aco_corte": phi_v_aco * 0.6 * ase * futa * (0.8 if ch.get("graute") else 1.0)}
+    P, T = f["P"], f["T"]
+    trac = T > 1e-9
+    out["cone"] = phi_n_conc * cone(ch, P[trac], T[trac]) if trac.any() else phi_n_conc * cone(ch, P)
+    if pre:
+        out["pullout"] = phi_n_conc * (1.0 if ch["fissurado"] else 1.4) * 8.0 * abrg * fc
+    else:
+        out["pullout"] = phi_n_conc * float(ch["np"]) * 1e3 if ch.get("np") else None
+    borda = ch.get("borda")
+    out["lateral"] = None
+    if pre and borda is not None and float(ch["hef"]) > 2.5 * float(borda):
+        ca1 = float(borda)
+        Nsb = 13.0 * ca1 * math.sqrt(abrg) * math.sqrt(fc)
+        s = (int(ch["linhas"]) - 1) * float(ch["sy"])
+        out["lateral"] = 0.70 * Nsb * ((1.0 + s / (6.0 * ca1)) if 0 < s < 6.0 * ca1 else 1.0)
+    out["borda"] = None
+    if borda is not None:
+        perto = _vcb(ch, float(borda), da)
+        longe = _vcb(ch, float(borda) + (int(ch["colunas"]) - 1) * float(ch["sx"]), da)
+        out["borda"] = 0.70 * min(perto, longe)
+    kcp = 1.0 if float(ch["hef"]) < 65.0 else 2.0
+    out["pryout"] = 0.70 * kcp * cone(ch, P)
+    return out
+
+
+def razoes(ch: dict, f: dict) -> dict:
+    """{chave: razão} de cada verificação (None = não verificada), com a interação 17.8."""
+    phi = resistencias(ch, f)
+    T, V, P = f["T"], f["V"], f["P"]
+    sol = {"aco_tracao": T.max(), "cone": T.sum(), "pullout": T.max(), "aco_corte": V.max(), "borda": V.sum(),
+           "pryout": V.sum()}
+    if phi["lateral"] is not None:
+        borda_col = np.isclose(P[:, 0], P[:, 0].max())
+        s = (int(ch["linhas"]) - 1) * float(ch["sy"])
+        sol["lateral"] = T[borda_col].sum() if 0 < s < 6.0 * float(ch["borda"]) else T[borda_col].max()
+    r = {k: (float(sol[k]) / phi[k] if phi.get(k) else None) for k in ROTULOS if k != "interacao"}
+    rN = max([r[k] for k in TRACAO if r[k] is not None], default=0.0)
+    rV = max([r[k] for k in CORTE if r[k] is not None], default=0.0)
+    r["interacao"] = (rN + rV) / 1.2 if rN > 0.2 and rV > 0.2 else None
+    return r

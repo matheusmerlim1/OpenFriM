@@ -39,7 +39,10 @@ def ler(m, ch) -> tuple[str, list, dict]:
         if mu is not None:                                    # com atrito: o que vale são as rotações
             nome = next((k for k, v in APOIOS.items() if tuple(v)[3:] == r[3:] and all(tuple(v)[:3])), None)
         par = {"apoio": nome or APOIO_PERSONALIZADO, "gdl": " ".join(g for g, x in zip(GDL, r) if x),
-               "atrito": mu is not None, "mu": mu if mu is not None else 0.3}
+               "atrito": mu is not None, "mu": mu if mu is not None else 0.3,
+               "chumbador": j in getattr(m, "chumbadores", {})}
+        if par["chumbador"]:
+            par["chumb"] = dict(m.chumbadores[j])
         return "apoio", [j], par
     p, k = ch[1], ch[2]
     pad = m.padroes[p]

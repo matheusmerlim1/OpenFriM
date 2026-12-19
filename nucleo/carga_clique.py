@@ -244,12 +244,12 @@ def aplicar(m, tipo: str, sel, par: dict, editando=None) -> str:
     if editando is None:
         return _aplicar(m, tipo, sel, par)
     from nucleo import carga_clique_editar as E
-    antes = copy.deepcopy((m.padroes, m.restricoes, m.atrito))
+    antes = copy.deepcopy((m.padroes, m.restricoes, m.atrito, m.chumbadores))
     try:
         E.retirar(m, editando, sel)
         return _aplicar(m, tipo, sel, par) + " (editada)"
     except ValueError:
-        for atual, velho in zip((m.padroes, m.restricoes, m.atrito), antes):
+        for atual, velho in zip((m.padroes, m.restricoes, m.atrito, m.chumbadores), antes):
             atual.clear()
             atual.update(velho)
         raise
@@ -270,12 +270,16 @@ def _aplicar(m, tipo: str, sel, par: dict) -> str:
         mu = _f(par, "mu") if par.get("atrito") and any(r) else None
         if mu is not None and not mu > 0:
             raise ValueError("o coeficiente de atrito μ tem de ser maior que zero")
+        from nucleo import chumbadores as CH
+        ch = CH.normalizar(par.get("chumb")) if par.get("chumbador") and any(r) else None   # erro antes de mudar
         for j in sel:
             definir_apoio(m, j, r)
             if any(r):
                 definir_atrito(m, j, mu)
+                CH.definir(m, j, ch)
         nome = next((k for k, v in APOIOS.items() if tuple(v) == r), " ".join(g for g, x in zip(GDL, r) if x))
         nome = f"deslizante com atrito μ = {_fmt(mu)}" if mu is not None else nome
+        nome += f", chumbador {CH.texto(ch)}" + (" (automático)" if ch["auto"] else "") if ch else ""
         return f"Apoio {nome} em {len(sel)} nó(s): {', '.join(map(str, sel))}"
     p = str(par.get("padrao", "")).strip().replace(" ", "_")
     if not p:

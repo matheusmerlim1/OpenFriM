@@ -112,6 +112,32 @@ class SimbolosMixin:
             self._rotulos(pl, np.array(pts), txt, cor=paleta(self)["cinta"])
         return len(pts)
 
+    def _desenhar_chumbadores(self, pl, rod=None) -> int:
+        """Com resultado estático: rótulo abaixo de cada apoio com chumbador — chumbador especificado e razão do
+        ACI 318-19 Cap. 17 (envoltória da análise), verde até 1,0 e vermelho acima (cores da Razão (norma)).
+        Devolve o nº de rótulos."""
+        from nucleo import chumbadores as CH
+        from nucleo.figura_razao import CORES
+        m = self.proj.sap
+        if not getattr(m, "chumbadores", None) or rod is None or rod.analise == "flamb" or rod.final.reacoes is None:
+            return 0
+        try:
+            res = CH.resultados(self.proj, [r for (_, a), r in self.proj.rodadas.items() if a == rod.analise])
+        except Exception:  # noqa: BLE001 — rótulo é só visual
+            R.anotar("rótulo dos chumbadores")
+            return 0
+        desce = np.array([0.0, 0.0, 0.06 * self._tam()])
+        grupos: dict = {}
+        for r in res:
+            if r["junta"] in m.juntas:
+                cor = CORES[1] if r["razao"] <= 1.0 else CORES[4]
+                grupos.setdefault(cor, ([], []))
+                grupos[cor][0].append(np.asarray(m.juntas[r["junta"]], float) - desce)
+                grupos[cor][1].append(CH.rotulo_vista(r))
+        for cor, (pts, txt) in grupos.items():
+            self._rotulos(pl, np.array(pts), txt, cor=cor)
+        return sum(len(t) for _, t in grupos.values())
+
     def _desenhar_links(self, pl, pares, cor=None, nome="links", largura=3):
         """Links (nós presos sem barra) em traço-tracejado roxo, como no SAP2000; nós no mesmo lugar: anel no nó."""
         from interface.esboco.cores import paleta

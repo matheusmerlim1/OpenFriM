@@ -202,6 +202,9 @@ def todas(proj, rodadas: list | None = None, aisc: dict | None = None, limite_fl
     from .cintas import cintas, tabela as tabela_cintas
     if estat and cintas(proj.sap):                    # links-cinta: tração máx. e cinta recomendada (16/dez)
         tabs.append(tabela_cintas(proj, estat))
+    if estat and getattr(proj.sap, "chumbadores", None):     # chumbador especificado por apoio (ACI 318-19, 19/dez)
+        from .chumbadores import tabela as tabela_chumb
+        tabs.append(tabela_chumb(proj, estat))
     return _junta(tabs)
 
 

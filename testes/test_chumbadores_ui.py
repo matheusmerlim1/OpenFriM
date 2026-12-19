@@ -1,0 +1,108 @@
+"""Chumbador na interface (19/dez): opção "Chumbador (base em concreto)" no painel de fixação, janela dos dados
+(vale para todos os nós selecionados, textos sem corte), árvore, e depois da análise o log, a tabela Chumbadores
+(Ctrl+T) e o rótulo colorido no apoio da vista 3D."""
+import os
+from pathlib import Path
+
+import pytest
+
+from nucleo import chumbadores as CH
+from nucleo import modelador as M
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+
+@pytest.fixture()
+def j(tmp_path):
+    QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+    pytest.importorskip("pyvistaqt")
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    from interface.app import Janela
+    from nucleo.projeto import Projeto
+    m = M.novo_modelo()
+    m.secoes["W"] = dict(M.secao_catalogo("W310X38.7", "A36"), SectionName="W")
+    pes = [M.adicionar_no(m, x, 0, 0) for x in (0, 4000)]
+    topo = [M.adicionar_no(m, x, 0, 3000) for x in (0, 4000)]
+    for a, b in zip(pes, topo):
+        M.adicionar_barra(m, a, b, "W")
+    M.adicionar_barra(m, topo[0], topo[1], "W")
+    m.padroes["DEAD"].peso_proprio = 0.0
+    m.padroes["DEAD"].tipo = "Dead"
+    M.carga_nodal(m, "DEAD", topo[0], (15e3, 0, 10e3, 0, 0, 0))
+    M.definir_combinacao(m, "C1", [("DEAD", 1.0)])
+    m.arquivo = str(tmp_path / "portico.$2k")
+    j = Janela(fora_da_tela=True)
+    j._carregar(Projeto(Path(m.arquivo), tmp_path / "trab", m))
+    j.logs = []
+    j.log = lambda t: j.logs.append(t)
+    j.pes = pes
+    yield j
+    j.modificado = False
+    j.close()
+
+
+def _sem_corte(w):
+    """Rótulos e caixas de seleção da janela cabem no texto (sem corte)."""
+    from PySide6.QtGui import QFontMetrics
+    from PySide6.QtWidgets import QCheckBox, QLabel
+    w.adjustSize()
+    for lb in w.findChildren(QLabel):
+        if lb.isVisibleTo(w) and lb.text() and not lb.wordWrap():
+            assert lb.width() >= QFontMetrics(lb.font()).horizontalAdvance(lb.text()) - 1, lb.text()
+    for ck in w.findChildren(QCheckBox):
+        assert ck.width() >= QFontMetrics(ck.font()).horizontalAdvance(ck.text()) + 16, ck.text()
+
+
+def test_chumbador_no_painel_de_fixacao_e_resultado(j):
+    m = j.proj.sap
+    j.abrir_carga_clique("apoio")
+    j.cc_definir_selecao(j.pes)
+    j.pcc.definir("apoio", "Engaste")
+    assert getattr(j, "w_cc_chumb", None) is None or not j.w_cc_chumb.isVisibleTo(j.pcc)
+    j.pcc.definir("chumbador", "sim")
+    assert j.w_cc_chumb.isVisibleTo(j.pcc) and "4 × M16" in j.lb_cc_chumb.text()
+    dlg = j.cc_chumb_editar(executar=False)
+    _sem_corte(dlg)
+    assert dlg.sp_np.isEnabled()                                        # pós-instalado (padrão): Np ligado
+    dlg.cb_tipo.setCurrentIndex(dlg.cb_tipo.findData("pre"))
+    assert not dlg.sp_np.isEnabled()
+    dlg.cb_d.setCurrentIndex(dlg.cb_d.findData("M20"))
+    dlg.sp_hef.setValue(250.0)
+    dlg.sp_sx.setValue(300.0)
+    dlg.sp_sy.setValue(300.0)
+    dlg.sp_borda.setValue(60.0)
+    assert "borda 60 mm" in dlg.lb_aviso.text()                         # mínimo da N-0134 avisado na hora
+    dlg.sp_borda.setValue(0.0)
+    assert dlg.lb_aviso.text() == "" and dlg.valores()["borda"] is None
+    j.cc_chumb_definir(dlg.valores())
+    assert "4 × M20" in j.lb_cc_chumb.text() and "pré-concretado" in j.lb_cc_chumb.text()
+    assert j.cc_aplicar()
+    assert set(m.chumbadores) == set(j.pes) and all(c["d"] == "M20" and c["hef"] == 250.0
+                                                    for c in m.chumbadores.values())
+    assert any("chumbador 4 × M20" in t for t in j.logs)
+    # editar pela árvore volta com o chumbador
+    j.abrir_carga_clique(editando=("fixacao", j.pes[0]))
+    assert j.pcc.valores()["chumbador"] == "sim" and "4 × M20" in j.lb_cc_chumb.text()
+    j.cc_fechar()
+    # análise: log, tabela e rótulo no apoio
+    j.logs.clear()
+    rod = j.proj.rodar("C1", "1a", "interno")
+    j._rodou(rod)
+    assert sum(t.startswith("Chumbador no apoio") for t in j.logs) == 2
+    tabs = {t[0]: t for t in j.tabelas_resultados()}
+    nome, cols, lin = tabs["Chumbadores"]
+    assert len(lin) == 2 and all(len(r) == len(cols) for r in lin) and "Razão" in cols
+    assert j._desenhar_chumbadores(j.vista, rod) == 2
+    res = CH.resultados(j.proj, [rod])
+    assert all(r["razao"] <= 1.0 and r["fator"] == pytest.approx(1.6) for r in res)
+
+
+def test_sem_a_opcao_o_chumbador_sai(j):
+    m = j.proj.sap
+    a = j.pes[0]
+    M.definir_apoio(m, a, (True,) * 6)
+    CH.definir(m, a, {"d": "M12"})
+    j.abrir_carga_clique(editando=("fixacao", a))
+    j.pcc.definir("chumbador", "")
+    assert not j.w_cc_chumb.isVisibleTo(j.pcc)
+    assert j.cc_aplicar() and a not in m.chumbadores and a in m.restricoes
