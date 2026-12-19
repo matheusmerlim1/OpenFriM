@@ -32,15 +32,21 @@ def em_paralelo(motor: str, analise: str) -> bool:
 def rodar_varias(proj, combos: list[str], analise: str, motor: str = "opensees", progresso=None) -> list:
     """proj.rodar de cada combinação → [Rodada ou exceção] na ordem de `combos` (a que falha não para as outras).
     As malhas são montadas antes, em sequência (Python puro, lê o modelo); as rodadas vão em até
-    paralelo.trabalhadores threads (1/6 da RAM livre). progresso(k, total, combo) a cada uma terminada. OpenSees
-    1ª ordem: combinações com a mesma malha vão juntas num processo por trabalhador (nucleo/opensees_lote)."""
+    paralelo.trabalhadores threads (1/6 da RAM livre). progresso(k, total, combo) a cada uma terminada. 1ª ordem
+    (interno e OpenSees): superposição dos padrões onde é exata (nucleo/superposicao); OpenSees 1ª ordem: as demais
+    combinações com a mesma malha vão juntas num processo por trabalhador (nucleo/opensees_lote)."""
     combos = list(combos)
     if not combos:
         return []
     feitos: dict = {}
-    if motor == "opensees" and analise == "1a" and len(combos) > 1:
+    if analise == "1a" and len(combos) > 1:
+        from .superposicao import rodar as superpor
+        feitos = superpor(proj, combos, motor, progresso)
+    if motor == "opensees" and analise == "1a" and len(combos) - len(feitos) > 1:
         from .opensees_lote import rodar_projeto as rodar_lote
-        feitos = rodar_lote(proj, combos, progresso)
+        n0 = len(feitos)
+        prog_l = (lambda k, tot, c: progresso(n0 + k, len(combos), c)) if progresso else None
+        feitos.update(rodar_lote(proj, [c for c in combos if c not in feitos], prog_l))
     resto = [c for c in combos if c not in feitos]
     n = 1
     seguros = {proj._seguro(c) for c in resto}          # arquivos de trabalho por nome: sem colisão entre threads
