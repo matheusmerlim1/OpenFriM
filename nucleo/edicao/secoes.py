@@ -222,6 +222,8 @@ def secao_de_entrada(p: dict, perfil: str, material: str) -> dict:
         s = {"SectionName": perfil, "Material": material, **p["secao"]}
         if p.get("Editado"):
             s["Editado"] = dict(p["Editado"])
+        if p.get("Composto"):                        # perfil composto (Meus perfis): as partes, para reabrir
+            s["Composto"] = [dict(q) for q in p["Composto"]]
         return s
     s = {"SectionName": perfil, "Material": material, "Shape": FORMAS[p["forma"]]}
     if p["forma"] == "Pipe":

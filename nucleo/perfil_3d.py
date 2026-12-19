@@ -99,11 +99,14 @@ def centroide(anel: np.ndarray) -> np.ndarray:
 
 
 def centroide_secao(rs: list[np.ndarray]) -> np.ndarray:
-    """Centroide da seção (externo menos furos)."""
+    """Centroide da seção (externos menos furos). Furo = anel dentro de outro (perfil_composto.sinais): 2
+    cantoneiras / perfil composto têm vários externos (antes o 2º anel contava sempre como furo)."""
+    from .perfil_composto import sinais
+
     def area(r):
         x, y = r[:, 0], r[:, 1]
         return abs((x * np.roll(y, -1) - np.roll(x, -1) * y).sum()) / 2
-    A = [area(r) * (1 if k == 0 else -1) for k, r in enumerate(rs)]
+    A = [area(r) * s for r, s in zip(rs, sinais(rs))]
     return sum(a * centroide(r) for a, r in zip(A, rs)) / sum(A)
 
 
