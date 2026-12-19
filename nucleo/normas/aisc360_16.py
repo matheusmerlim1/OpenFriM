@@ -5,7 +5,8 @@ frame, entre juntas), Cb pela eq. F1-1 com os momentos M3 a 1/4, 1/2 e 3/4 da ba
 seção circular: SRSS de M2 e M3 antes da interação. Esforços de entrada na convenção do SAP2000 (P > 0 tração),
 unidades N e mm.
 
-Seções: "I/Wide Flange", "Channel", "Pipe" e "Angle" (cantoneira simples: nucleo/normas/aisc_cantoneira.py). Classes: compacta/não compacta/esbelta (Tab. B4.1a/b); E7 para alma esbelta
+Seções: "I/Wide Flange", "Channel", "Pipe", "Angle" (cantoneira simples: nucleo/normas/aisc_cantoneira.py) e
+"Double Angle" (dupla cantoneira: nucleo/normas/aisc_dupla_cantoneira.py). Classes: compacta/não compacta/esbelta (Tab. B4.1a/b); E7 para alma esbelta
 em compressão; F2/F3 (I e U, eixo forte), F6 (eixo fraco), F8 (tubo circular).
 """
 from __future__ import annotations
@@ -41,6 +42,7 @@ class Secao:
     Aw3: float = 0.0
     I23: float = 0.0           # produto de inércia nos eixos 2-3 (cantoneira: eixos principais girados)
     conjunto: bool = False     # feixe de tubos em ação conjunta (nucleo.feixe_conjunto): I33 ≠ I22, flexão por eixo
+    dis: float = 0.0           # dupla cantoneira: afastamento entre as costas (mm)
 
     @property
     def rx(self):
@@ -59,6 +61,7 @@ class Secao:
                   tw=s.get("tw", 0.0), A=s["Area"], Ix=s["I33"], Iy=s["I22"], J=s["TorsConst"], Cw=s.get("Cw", 0.0) or 0.0,
                   Sx=sx, Sy=sy, Zx=s["Z33"], Zy=s["Z22"],
                   Aw2=s.get("AS2", 0.0), Aw3=s.get("AS3", 0.0), I23=float(s.get("I23", 0.0) or 0.0),
+                  dis=float(s.get("dis", 0.0) or 0.0),
                   conjunto=str(s.get("Conjunto", "")).lower() in ("sim", "yes", "true", "1"))
         if not sec.Cw and forma == "I/Wide Flange":
             sec.Cw = sec.Iy * (sec.d - sec.tf) ** 2 / 4          # .$2k sem Cw: perfil I duplamente simétrico
@@ -230,6 +233,9 @@ def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estaco
     if sec.forma == "Angle":                         # cantoneira simples: eixos principais (aisc_cantoneira)
         from nucleo.normas.aisc_cantoneira import verificar
         return verificar(sec, E, nu, Fy, L, estacoes, fator, Resultado, cb)
+    if sec.forma == "Double Angle":                  # dupla cantoneira: E3/E4/E6/E7, F9 (aisc_dupla_cantoneira)
+        from nucleo.normas.aisc_dupla_cantoneira import verificar as verificar_2l
+        return verificar_2l(sec, E, nu, Fy, L, estacoes, fator, Resultado, _.get("a_conector"))
     Pnc, dc = compressao(sec, E, G, Fy, L)
     Pnt = Fy * sec.A
     Mny, dy = flexao_fraca(sec, E, Fy)
@@ -261,7 +267,8 @@ def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estaco
 
 def preparar_lote(sec: Secao, E, nu, Fy, L, metodo: str = "ASD", gama_m: float | None = None, **_):
     """Constantes da barra para nucleo.normas.lote: (tubo, Pc compressão, Pc tração, Mcx, Mcy) — as mesmas contas
-    de verificar_barra; Mcx de I e U depende do Cb de cada combinação. None = sem lote (cantoneira, divisor nulo)."""
+    de verificar_barra; Mcx de I e U depende do Cb de cada combinação. None = sem lote (cantoneira simples ou
+    dupla, divisor nulo) → a barra vai pela verificar_barra inteira."""
     if sec.forma not in ("I/Wide Flange", "Channel", "Pipe"):
         return None
     G = E / (2 * (1 + nu))

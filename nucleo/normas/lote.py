@@ -181,11 +181,11 @@ def _combo(cd: Combo, ci: int, frs, tab, porc, itens, preps, inteira, razoes, me
 
 def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> dict:
     """{barra: razão, equação, combinação…} de Projeto.verificar_aisc: as barras com estações em alguma combinação,
-    em ordem, das formas verificadas pela norma (cantoneira só na AISC 360)."""
+    em ordem, das formas verificadas pela norma (cantoneira simples e dupla só na AISC 360, sem lote)."""
     from ..conversor_sap import FORMAS_VERIFICADAS
     from . import NORMAS
     from .aisc360_16 import Secao
-    formas = FORMAS_VERIFICADAS + (("Angle",) if norma.startswith("AISC 360") else ())
+    formas = FORMAS_VERIFICADAS + (("Angle", "Double Angle") if norma.startswith("AISC 360") else ())
     com = set().union(*(cd.pos for cd in dados)) if dados else set()
     itens, info, secs = [], [], {}
     for f, b in sorted(sap.barras.items()):
