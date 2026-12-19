@@ -123,3 +123,19 @@ def test_barra_de_cores_maxmin_vai_junto(deformada, tmp_path):
         assert off._faixa_legendas.HasViewProp(mm) and not off.renderer.HasViewProp(mm)
     finally:
         off.close()
+
+
+@pytest.mark.parametrize("modelo", ["predio", "galpao"])
+@pytest.mark.parametrize("pos", [(0.40, 0.45), (0.8, 0.9)])
+def test_figura_grande_legenda_fora_do_modelo(j, tmp_path, modelo, pos):  # noqa: F811
+    """17/dez: em figuras grandes (Imagem da vista no tamanho padrão, 2000 × 1250) a legenda das seções saía no meio
+    da imagem — modelos com várias seções e a legenda arrastada na tela para o meio ou para o canto."""
+    LC.esquecer(j.cfg)
+    LC.guardar(j.cfg, "legenda_secoes", *pos)
+    j.novo(modelo)
+    j.cb_vista.setCurrentText("Modelo (seções)")
+    j.desenhar()
+    png = j.salvar_figura(str(tmp_path / "grande.png"))           # tamanho padrão (grande)
+    assert QImage(png).width() == 2000
+    _confere(j._faixa_fig, png, 1250)
+    LC.esquecer(j.cfg)
