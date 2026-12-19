@@ -112,3 +112,42 @@ def test_sldprt_no_solidworks_volta_igual(tmp_path):
             f = min(m2.barras, key=lambda k: np.linalg.norm(m2.juntas[m2.barras[k]["i"]] - a)
                     + np.linalg.norm(m2.juntas[m2.barras[k]["j"]] - b))
             assert min(leitor_sw.erro_barra(m2, f, c) for c in br["cortes"]) < 0.5
+
+
+def test_nome_do_perfil_com_deslocamento_vira_nome_aceito():
+    """Regressão (19/dez): "TUBO 4 x 2mm @-1.228,-0.059.sldlfp" — o SOLIDWORKS recusava gravar (erro 8)."""
+    n = G.nome_arquivo("TUBO 4 x 2mm @-1.228,-0.059")
+    assert n == "TUBO 4 x 2mm desl -1p228_-0p059"
+    assert not any(c in n for c in '@,."/\\')
+
+
+def test_2lu_contornos_que_se_tocam_viram_um_so_contorno():
+    """Regressão (19/dez): 2LU = 2 cantoneiras ponta com ponta → dois contornos com a aresta das pontas em comum; o
+    SOLIDWORKS criava o membro sem corpo. A aresta comum sai e o esboço fica com o contorno externo do U."""
+    from nucleo import trelica_perfis as TP
+    s = TP.secao_parametrica("2LU 38.1 x 3.175", "A36")
+    aneis = P3.contorno_secao(s) if hasattr(P3, "contorno_secao") else None
+    if not aneis or len(aneis) < 2:
+        aneis = [np.array([[-38.1, -10.7], [-38.1, 27.4], [-34.925, 27.4], [-34.925, -7.525], [0, -7.525], [0, -10.7]]),
+                 np.array([[0, -10.7], [0, -7.525], [34.925, -7.525], [34.925, 27.4], [38.1, 27.4], [38.1, -10.7]])]
+    linhas, circ = G.segmentos_perfil(aneis)
+    assert not circ and len(linhas) == sum(len(a) for a in aneis) - 2      # só a aresta comum (nos 2 anéis) saiu
+    pontas = {}
+    for a, b in linhas:                                                  # contorno fechado: cada vértice com grau 2
+        for q in (tuple(np.round(a, 3)), tuple(np.round(b, 3))):
+            pontas[q] = pontas.get(q, 0) + 1
+    assert all(v == 2 for v in pontas.values())
+
+
+def test_tubo_continua_com_circulos():
+    t = np.linspace(0, 2 * np.pi, 49)[:-1]
+    ext = np.c_[30 * np.cos(t), 30 * np.sin(t)]
+    linhas, circ = G.segmentos_perfil([ext, ext * 0.8])
+    assert not linhas and len(circ) == 2 and abs(circ[0][1] - 30) < 0.1
+
+
+def test_nome_com_deslocamento_volta_a_ser_a_secao():
+    from nucleo import leitor_sw as LS
+    for nome in ("U 76.2x38.1x3.175 @0,8.353", "TUBO 4 x 2mm @-1.228,-0.059"):
+        arq = "c:/x/" + G.nome_arquivo(nome) + ".sldlfp"
+        assert LS.nome_secao("", arq) == nome.split(" @")[0]

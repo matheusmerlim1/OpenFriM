@@ -188,6 +188,7 @@ def corte_2d(barra: dict) -> np.ndarray:
 def nome_secao(perfil: str, biblioteca: str = "") -> str:
     """Nome curto da seção no modelo (SAP2000: até ~40 caracteres, sem aspas): a configuração do perfil."""
     s = re.sub(r"\s*@-?[\d.]+,-?[\d.]+$", "", perfil or Path(biblioteca).stem)   # perfil deslocado (sw_gravar)
+    s = re.sub(r"\s+desl\s+-?[\dp]+_-?[\dp]+$", "", s)                     # idem, nome de arquivo (19/dez)
     s = re.sub(r"\s+", " ", s.replace('"', "").replace("'", "")).strip()
     return s[:40] or "PERFIL"
 
