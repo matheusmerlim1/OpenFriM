@@ -9,7 +9,8 @@ from nucleo import cantos as K
 DUPLO = ("cantos", "canto", "recurso_chapa", "acessorio", "area", "grupo_areas", "aparo")
 EXCLUIVEIS = ("canto", "recurso_chapa", "aparo")
 NOMES_RECURSO = {"cortes": "Corte", "furos_assist": "Furo", "chanfros": "Chanfro", "furos_esboco": "Furo"}
-ICONE_EXTRA = {"linha": "trelica", "envolve": "andaime"}    # treliça da linha; envolvente = forma do Andaime
+ICONE_EXTRA = {"linha": "trelica", "envolve": "andaime", "tubos": "incluir_tubo"}   # treliça da linha; envolvente =
+# forma do Andaime; Tubos-N = feature do Incluir tubo
 
 
 def nome_icone(tipo: str) -> str:

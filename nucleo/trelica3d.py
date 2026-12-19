@@ -2,7 +2,8 @@
 painel, padrão, perfis/tubo por papel) e as barras que gerou — editar refaz as barras. Vive em m.esboco["trelicas"]
 e no .$2k na tabela "OPENSEES INTERFACE - TRELICAS". Tipos: "linha" (cada linha do esboço vira uma treliça com N
 tubos), "torre" (o contorno fechado sobe com a altura dada), "andaime" (o retângulo vira grade de vãos com níveis —
-nucleo/andaime.py), "envolve", "plataforma" e "pegaviga" (formas do andaime — nucleo/andaime_formas.py).
+nucleo/andaime.py), "envolve", "plataforma" e "pegaviga" (formas do andaime — nucleo/andaime_formas.py) e "tubos"
+(Tubos-N: só os tubos incluídos à mão — "extras" —, criada pelo Incluir tubo › "Nova feature", 19/dez).
 
 Edição tubo a tubo, que sobrevive a refazer a estrutura (cada tubo é identificado pela posição das pontas):
 "removidos" (tubos tirados), "ajustes" (tubo → [nº de tubos juntos, Ø, parede]) e "extras" (tubos incluídos)."""
@@ -26,8 +27,12 @@ PADRAO = dict(tipo="linha", pontas="ambas", tubos=3, b0=600.0, h0=600.0, b1=0.0,
               modo_c="iguais", modo_l="iguais", vaos_c="", vaos_l="", horiz="todas", linhas_tubo=False,
               diametro=A.TUBO_D, parede=A.TUBO_T, afastados=False, **AV.PADRAO, **MF.PADRAO, **TO.PADRAO, **TG.PADRAO_LINHA)
 PADRAO_ANDAIME = dict(apoio="rotula", planta="nenhum", afastados=True)   # tubos afastados + abraçadeiras (16/dez)
-NOMES = {"linha": "Treliça", "torre": "Torre", "andaime": "Andaime", "contrav": "Contraventamento", **AV.NOMES, **MF.NOMES}
-CONTINUOS = {"linha": {"banzo"}, "torre": {"banzo"}, "andaime": {"montante"}, "contrav": {"montante"}, **AV.CONTINUOS, **MF.CONTINUOS}  # demais: rótula
+TUBOS = "tubos"                                               # feature só de tubos incluídos (como os soltos: no eixo,
+PADRAO_TUBOS = dict(apoio="nenhum", planta="nenhum", afastados=False, rotuladas=False)   # sem rótula nem apoio)
+NOMES = {"linha": "Treliça", "torre": "Torre", "andaime": "Andaime", "contrav": "Contraventamento", TUBOS: "Tubos",
+         **AV.NOMES, **MF.NOMES}
+CONTINUOS = {"linha": {"banzo"}, "torre": {"banzo"}, "andaime": {"montante"}, "contrav": {"montante"},
+             TUBOS: {"montante"}, **AV.CONTINUOS, **MF.CONTINUOS}  # demais: rótula
 
 
 def lista(e: dict) -> list[dict]:
@@ -46,8 +51,9 @@ def nova(m, tipo: str, linhas: list[int], **par) -> dict:
     k = 1
     while any(t["nome"] == f"{base}-{k}" for t in ts):
         k += 1
-    t = {**PADRAO, **(PADRAO_ANDAIME if tipo in ("andaime", *AV.TIPOS) else {}), **par, "tipo": tipo, "nome": f"{base}-{k}",
-         "linhas": list(linhas), "barras": [], "removidos": [], "ajustes": {}, "extras": []}
+    extra = PADRAO_ANDAIME if tipo in ("andaime", *AV.TIPOS) else PADRAO_TUBOS if tipo == TUBOS else {}
+    t = {**PADRAO, **extra, "removidos": [], "ajustes": {}, "extras": [], **par, "tipo": tipo, "nome": f"{base}-{k}",
+         "linhas": list(linhas), "barras": []}                 # Tubos: já nasce com os extras (incluir_tubo)
     from nucleo.linha_tempo import agora
     t["t"] = agora(m)                                         # refazer não move a feature na linha do tempo
     gerar(m, t)
@@ -61,7 +67,7 @@ def segmentos(m, t: dict, editados: bool = True) -> list:
     ls = _e(m)["linhas"]
     por_id = {ln["id"]: k for k, ln in enumerate(ls)}
     ks = [por_id[i] for i in t["linhas"] if i in por_id]
-    if not ks and (t["tipo"] not in AV.SEM_LINHA or t["linhas"]):
+    if not ks and (t["tipo"] not in (*AV.SEM_LINHA, TUBOS) or t["linhas"]):
         raise ValueError(f"{t['nome']}: as linhas do esboço foram apagadas")
     if t["tipo"] in AV.COM_SEGMENTOS:                         # formas do andaime e mão francesa (andaime_formas)
         segs = AV.segmentos(t, ls, ks, m)
@@ -117,7 +123,7 @@ def _secao(m, t: dict, papel: str, k: str) -> str:
     aj = t.get("ajustes", {}).get(k)
     if aj:
         return A.secao_tubo(m, aj[1], aj[2], int(aj[0]), mat)
-    if t["tipo"] in ("andaime", "contrav", *AV.TIPOS):
+    if t["tipo"] in ("andaime", "contrav", TUBOS, *AV.TIPOS):
         return A.secao_tubo(m, t["diametro"], t["parede"], A.n_feixe(t, papel, k), mat)
     return MF.secao(m, t, papel, mat) if t["tipo"] == MF.TIPO else TP.secao(m, t[f"p_{papel}"], mat)
 
@@ -297,7 +303,10 @@ def remover_tubos(m, fs) -> int:
         t["extras"] = [x for x in t["extras"] if x[0] not in ks]
         for k in ks:
             t["ajustes"].pop(k, None)
-        gerar(m, t)
+        if t["tipo"] == TUBOS and not t["extras"]:            # Tubos-N sem tubo nenhum: a feature sai
+            apagar(m, t["nome"])
+        else:
+            gerar(m, t)
     return len(soltas) + sum(len(set(ks)) for _, ks in grupos.values())
 
 
@@ -332,15 +341,20 @@ def _na_barra(m, f: int, c) -> bool:
 
 
 def incluir_tubo(m, a, b, papel: str = "diagonal", n: int = 1, D: float = A.TUBO_D, tw: float = A.TUBO_T,
-                 nome: str | None = None, solta: bool = False) -> str | None:
+                 nome: str | None = None, solta: bool = False, nova_feature: bool = False) -> str | None:
     """Tubo novo entre os pontos a e b: entra na feature `nome` (ou na que tem barra passando por a ou b — nó ou meio
     da barra, que é dividida ali) e vale ao refazer;
-    sem feature (ou solta=True: escolhido "fora das features"), vira barra solta com o tubo pedido."""
+    sem feature (ou solta=True: escolhido "fora das features"), vira barra solta com o tubo pedido;
+    nova_feature=True: cria a feature Tubos-N com este tubo (Ø × parede dele = o padrão dela) e devolve o nome."""
     from nucleo.modelador import importar_linhas
     a, b = np.asarray(a, float), np.asarray(b, float)
     if float(np.linalg.norm(b - a)) < 1.0:
         raise ValueError("os dois pontos coincidem")
     k = A.chave(a, b)
+    if nova_feature:
+        A.secao_tubo(m, D, tw, n)                             # valida antes de criar
+        aj = {} if int(n) == 1 else {k: [int(n), float(D), float(tw)]}
+        return nova(m, TUBOS, [], diametro=float(D), parede=float(tw), extras=[[k, papel]], ajustes=aj)["nome"]
     ts = [] if solta else lista(_e(m))
     t = next((x for x in ts if x["nome"] == nome), None) if nome else None
     if nome and t is None and not solta:
@@ -355,7 +369,7 @@ def incluir_tubo(m, a, b, papel: str = "diagonal", n: int = 1, D: float = A.TUBO
     t["removidos"] = [x for x in t["removidos"] if x != k]
     if k not in {x[0] for x in t["extras"]} and k not in {A.chave(p, q) for p, q, _ in segmentos(m, t)}:
         t["extras"].append([k, papel])
-    padrao = t["tipo"] in ("andaime", "plataforma") and (int(n), float(D), float(tw)) == (1, float(t["diametro"]), float(t["parede"]))
+    padrao = t["tipo"] in ("andaime", "plataforma", TUBOS) and (int(n), float(D), float(tw)) == (1, float(t["diametro"]), float(t["parede"]))
     if not padrao:                                            # tubo diferente do padrão da feature: fica no ajuste
         t["ajustes"][k] = [int(n), float(D), float(tw)]
     gerar(m, t)
