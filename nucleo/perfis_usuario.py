@@ -4,7 +4,8 @@ Section Properties › Frame Sections › Add New Property, e a seção fica dis
 
 Arquivo meus_perfis.json na pasta local do programa (com OPENFRIM_CONFIG, ao lado do .ini — os testes ficam
 isolados). Cada perfil = entrada no formato do catálogo (perfil_editavel.entrada) + família "<tipo> (Meus perfis)" +
-"Editado" (forma e dimensões, para reabrir a edição).
+"Editado" (forma e dimensões, para reabrir a edição). Perfil COMPOSTO (várias partes soldadas, nucleo.perfil_composto):
+família "Composto (Meus perfis)" + "Composto" (as partes).
 """
 from __future__ import annotations
 
@@ -49,6 +50,20 @@ def salvar(nome: str, forma: str, v: dict) -> dict:
     e = E.entrada(forma, v)
     e["familia"] = f"{TIPO.get(forma, forma)} ({NORMA})"
     e["Editado"] = {"forma": forma, **{k: float(x) for k, x in v.items()}}
+    e["origem"] = NORMA
+    d = carregar()
+    d[nome] = e
+    _gravar(d)
+    return e
+
+
+def salvar_composto(nome: str, partes: list[dict]) -> dict:
+    """Cria/atualiza o perfil composto nome (partes de nucleo.perfil_composto). Devolve a entrada do catálogo."""
+    from . import perfil_composto as PC
+    nome = nome.strip()
+    if not nome:
+        raise ValueError("Dê um nome ao perfil.")
+    e = PC.entrada(partes, f"Composto ({NORMA})")
     e["origem"] = NORMA
     d = carregar()
     d[nome] = e

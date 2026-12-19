@@ -9,11 +9,11 @@ from nucleo import trelica_perfis as TP
 
 NO_MODELO = "No modelo"
 PARAM = "Paramétrico (pol./mm)"
-TUBO, CAIXAO, L, L2, L2U, U, I, T, CHATA, BARRA, OUTROS = (
+TUBO, CAIXAO, L, L2, L2U, U, I, T, CHATA, BARRA, COMPOSTO, OUTROS = (
     "Tubo redondo", "Tubo quadrado/retangular", "Cantoneira (L)", "Dupla cantoneira (2L)",
     "2 cantoneiras soldadas em U (2LU)", "U / C (canal)",
-    "I / W / H", "Tê (T)", "Chata / barra retangular", "Barra redonda", "Outros")
-TIPOS = (TUBO, CAIXAO, L, L2, L2U, U, I, T, CHATA, BARRA, OUTROS)
+    "I / W / H", "Tê (T)", "Chata / barra retangular", "Barra redonda", "Composto (soldado)", "Outros")
+TIPOS = (TUBO, CAIXAO, L, L2, L2U, U, I, T, CHATA, BARRA, COMPOSTO, OUTROS)
 DA_FORMA = {"Pipe": TUBO, "Box": CAIXAO, "L": L, "C": U, "I": I, "T": T, "R": CHATA, "O": BARRA}       # catálogo
 DO_SHAPE = {"Pipe": TUBO, "Box/Tube": CAIXAO, "Angle": L, "Double Angle": L2, "Channel": U, "I/Wide Flange": I,
             "Tee": T, "Rectangular": CHATA, "Circle": BARRA}                                              # SAP2000
@@ -74,7 +74,7 @@ def _do_catalogo() -> dict:
         return _CACHE["g"]
     por: dict = {}
     for nome, c in cat.items():
-        tipo = DA_FORMA.get(c.get("forma"), OUTROS)
+        tipo = COMPOSTO if c.get("Composto") else DA_FORMA.get(c.get("forma"), OUTROS)
         por.setdefault(tipo, {}).setdefault(c.get("familia", "Catálogo"), []).append(
             ((c.get("d", 0) or 0, c.get("bf", 0) or 0, c.get("A", 0) or 0), nome))
     par: dict = {}
@@ -98,7 +98,8 @@ def grupos_por_tipo(m=None) -> dict:
     mod: dict = {}
     for nome, s in (getattr(m, "secoes", None) or {}).items():
         p = TP.parametrico(str(s.get("Perfil") or ""))         # 2LU é "Channel" no SAP, mas fica no tipo dela
-        tipo = DA_FAMILIA[p[0]] if p is not None and p[0] == "2LU" else DO_SHAPE.get(str(s.get("Shape", "")), OUTROS)
+        tipo = (COMPOSTO if s.get("Composto") else DA_FAMILIA[p[0]] if p is not None and p[0] == "2LU"
+                else DO_SHAPE.get(str(s.get("Shape", "")), OUTROS))
         mod.setdefault(tipo, []).append(((float(s.get("t3", 0) or 0), float(s.get("Area", 0) or 0)), nome))
     g = {}
     for tipo in TIPOS:

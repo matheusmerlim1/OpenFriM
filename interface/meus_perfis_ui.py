@@ -24,7 +24,8 @@ class DialogoMeusPerfis(QDialog):
         self.lista = QListWidget()
         h.addWidget(self.lista, 1)
         col = QVBoxLayout()
-        for txt, fn in (("Novo…", self.novo), ("Editar…", self.editar_sel), ("Remover", self.remover_sel)):
+        for txt, fn in (("Novo…", self.novo), ("Novo perfil composto…", self.novo_composto),
+                        ("Editar…", self.editar_sel), ("Remover", self.remover_sel)):
             b = QPushButton(txt)
             b.clicked.connect(lambda *_, f=fn: f())
             col.addWidget(b)
@@ -69,10 +70,32 @@ class DialogoMeusPerfis(QDialog):
         self.atualizar()
         return d.resultado[0] if ok and d.resultado else None
 
+    def _composto(self, nome, partes, permitir=None):
+        from interface.perfil_composto_ui import DialogoPerfilComposto
+        d = DialogoPerfilComposto(self, nome, partes, permitir=permitir)
+        d.ck_catalogo.setChecked(True)
+        d.ck_catalogo.setEnabled(False)                    # aqui o perfil SEMPRE vai para o catálogo
+        return d
+
+    def novo_composto(self, preencher=None):
+        """Perfil composto (partes soldadas: 2 cantoneiras em U, 2L, caixões, I + chapa…)."""
+        d = self._composto(self._nome_livre("COMPOSTO"), None)
+        ok = preencher(d) if preencher is not None else d.exec() == QDialog.Accepted
+        self.atualizar()
+        return d.resultado[0] if ok and d.resultado else None
+
     def editar_sel(self, preencher=None):
         nome = self.selecionado()
         if nome is None:
             return None
+        e = PU.carregar()[nome]
+        if e.get("Composto"):                                    # composto: reabre a tabela de partes
+            d = self._composto(nome, [dict(p) for p in e["Composto"]], permitir=nome)
+            ok = preencher(d) if preencher is not None else d.exec() == QDialog.Accepted
+            if ok and d.resultado and d.resultado[0] != nome:
+                PU.remover(nome)
+            self.atualizar()
+            return d.resultado[0] if ok and d.resultado else None
         from nucleo.modelador import secao_de_entrada
         d = self._abrir(secao_de_entrada(PU.carregar()[nome], nome, "A36"), nome)
         ok = preencher(d) if preencher is not None else d.exec() == QDialog.Accepted

@@ -21,7 +21,7 @@ def _v(x) -> str:
         return f'"{x}"' if (" " in x or not x) else x
     if isinstance(x, (dict, list, tuple)):         # JSON compacto (sem espaço: o leitor separa campos por espaço)
         import json
-        return json.dumps(x, separators=(",", ":"), ensure_ascii=True)
+        return json.dumps(x, separators=(",", ":"), ensure_ascii=True).replace(" ", "\\u0020")  # espaço em nome
     if isinstance(x, bool):
         return "Yes" if x else "No"
     if isinstance(x, (int, np.integer)):

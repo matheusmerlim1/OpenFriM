@@ -98,22 +98,15 @@ def centroide(anel: np.ndarray) -> np.ndarray:
     return np.array([((x + x1) * c).sum(), ((y + y1) * c).sum()]) / (6 * A)
 
 
-def _dentro(p, anel: np.ndarray) -> bool:
-    """Ponto p estritamente dentro do polígono (raio horizontal)."""
-    x, y = anel[:, 0], anel[:, 1]
-    x1, y1 = np.roll(x, -1), np.roll(y, -1)
-    cruza = (y > p[1]) != (y1 > p[1])
-    xc = x[cruza] + (p[1] - y[cruza]) * (x1[cruza] - x[cruza]) / (y1[cruza] - y[cruza])
-    return int((xc > p[0]).sum()) % 2 == 1
-
-
 def centroide_secao(rs: list[np.ndarray]) -> np.ndarray:
-    """Centroide da seção (externo menos furos). Anel que não fica dentro do 1º é outra peça e SOMA — as 2
-    cantoneiras da 2L/2LU (18/dez: antes as duas áreas se anulavam e o centroide ia ao infinito, sólido sumia)."""
+    """Centroide da seção (externos menos furos). Furo = anel dentro de outro (perfil_composto.sinais): 2
+    cantoneiras / perfil composto têm vários externos (antes o 2º anel contava sempre como furo)."""
+    from .perfil_composto import sinais
+
     def area(r):
         x, y = r[:, 0], r[:, 1]
         return abs((x * np.roll(y, -1) - np.roll(x, -1) * y).sum()) / 2
-    A = [area(r) * (-1 if k and _dentro(centroide(r), rs[0]) else 1) for k, r in enumerate(rs)]
+    A = [area(r) * s for r, s in zip(rs, sinais(rs))]
     return sum(a * centroide(r) for a, r in zip(A, rs)) / sum(A)
 
 

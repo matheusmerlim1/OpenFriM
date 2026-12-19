@@ -46,7 +46,7 @@ def _fibras_contorno(mat: int, s_sap: dict, n: int = 32) -> list[str]:
     (zmin, ymin), (zmax, ymax) = tudo.min(axis=0), tudo.max(axis=0)
     dz, dy = (zmax - zmin) / n, (ymax - ymin) / n
     cel = [(zmin + (i + 0.5) * dz, ymin + (j + 0.5) * dy) for i in range(n) for j in range(n)]
-    cel = [p for p in cel if dentro(p, rs[0]) and not any(dentro(p, f) for f in rs[1:])]
+    cel = [p for p in cel if sum(dentro(p, r) for r in rs) % 2]      # paridade: furos e vários externos (composto)
     if not cel:
         raise NotImplementedError(f"seção de fibras para '{s_sap.get('Shape')}'")
     zc, yc = np.mean(cel, axis=0)
