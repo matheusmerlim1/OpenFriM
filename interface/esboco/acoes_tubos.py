@@ -1,7 +1,8 @@
 """Andaime tubo a tubo na vista: Ajustar tubo (os tubos clicados passam a N tubos juntos de Ø × parede — 3 tubos
 viram 2 ou 5 sem redesenhar), Remover tubo e Incluir tubo (entre dois pontos: nó, meio de barra ou
-coordenada X, Y, Z digitada — 19/dez —, na feature escolhida ou fora delas). Cada clique pega o TUBO inteiro da
-feature (mesmo partido em várias barras) e o que se muda fica guardado na feature: vale quando ela for refeita.
+coordenada X, Y, Z digitada — 19/dez —, na feature escolhida, numa feature NOVA "Tubos-N" ou fora delas). Cada
+clique pega o TUBO inteiro da feature (mesmo partido em várias barras) e o que se muda fica guardado na feature:
+vale quando ela for refeita.
 Mesmo PropertyManager e cliques/✓/✗ das ferramentas de soldagem (acoes_soldagem)."""
 from __future__ import annotations
 
@@ -15,15 +16,17 @@ _N = ("tubos", "Tubos juntos (feixe)", "num", 1, (1.0, 20.0, "", 0))
 _D = ("diametro", "Diâmetro do tubo", "num", A.TUBO_D, (5.0, 2000.0, " mm", 1))
 _T = ("parede", "Parede do tubo", "num", A.TUBO_T, (0.5, 200.0, " mm", 1))
 PAPEIS = {p: p.capitalize() for p in A.PAPEIS} | {"banzo": "Banzo"}
-AUTO, SOLTA = "auto", "solta"
+AUTO, SOLTA, NOVA = "auto", "solta", "nova"
 _DICA_PT = "X; Y; Z em mm (ou \"X, Y, Z\" colado) — ou clique num nó/barra na vista"
 PONTOS = ("ponto_a", "ponto_b")
 
 
 def destinos(m) -> dict:
-    """Opções de "Feature de destino": automática, cada feature de tubos do modelo e fora das features."""
+    """Opções de "Feature de destino": automática, cada feature de tubos do modelo, uma feature nova (Tubos-N, que
+    aparece na árvore e recebe os próximos tubos) e fora das features."""
     return {AUTO: "Automática (feature dos pontos)",
             **{t["nome"]: t["nome"] for t in T3.lista(T3._e(m))},
+            NOVA: "Nova feature (Tubos-N)",
             SOLTA: "Nenhuma: tubo solto (fora das features)"}
 
 
@@ -39,7 +42,7 @@ CONF_TUBOS = {
     "incluir_tubo": ("Incluir tubo", "Clique em dois pontos — nó ou barra (vale o MEIO da barra, que é dividida "
                      "ali): o tubo novo liga os dois e entra na feature desses pontos. Ex.: travessa intermediária "
                      "do meio de uma longarina ao meio da outra. Ou digite X; Y; Z de cada ponta e escolha a "
-                     "feature de destino.",
+                     "feature de destino (\"Nova feature\" cria a Tubos-N na árvore).",
                      [("destino", "Feature de destino", "opcao", AUTO, destinos),
                       ("ponto_a", "Ponto 1 (X; Y; Z)", "texto", "", _DICA_PT),
                       ("ponto_b", "Ponto 2 (X; Y; Z)", "texto", "", _DICA_PT),
@@ -129,12 +132,39 @@ class AcoesTubosMixin:
                 a, b = (q for _, q in fs["pontos"])
                 dest = v.get("destino") or AUTO
                 nome = T3.incluir_tubo(m, a, b, v["papel"], int(v["tubos"]), v["diametro"], v["parede"],
-                                       nome=None if dest in (AUTO, SOLTA) else dest, solta=dest == SOLTA)
+                                       nome=None if dest in (AUTO, SOLTA, NOVA) else dest, solta=dest == SOLTA,
+                                       nova_feature=dest == NOVA)
                 j.log(f"Incluir tubo: {int(v['tubos'])} × Ø{v['diametro']:g} × {v['parede']:g} mm"
                       + (f" em {nome}." if nome else " (barra solta)."))
+                if dest == NOVA:                              # os próximos tubos vão para a feature criada
+                    self.destino_tubos(nome)
         except ValueError as ex:
             j.log(f"{CONF_TUBOS[modo][0]}: {ex}.")
             return False
+        return True
+
+    def destino_tubos(self, nome: str):
+        """Relê a lista "Feature de destino" (com as features criadas) e escolhe `nome`."""
+        cb = self.pfs.campos.get("destino")
+        if cb is None:
+            return
+        cb.blockSignals(True)
+        cb.clear()
+        for dado, txt in destinos(self.m).items():
+            cb.addItem(txt, dado)
+        cb.setCurrentIndex(max(0, cb.findData(nome)))
+        cb.blockSignals(False)
+
+    def editar_tubos(self, t: dict) -> bool:
+        """Feature Tubos-N aberta (árvore ou clique num tubo dela): Incluir tubo com ela como destino."""
+        if self.ferr_solda != "incluir_tubo":
+            self.iniciar_solda("incluir_tubo")
+        self._fs, self._fs_pts = {}, []
+        self._escrever_pontos()
+        self.destino_tubos(t["nome"])
+        self.pfs.definir_sel(f"Editando {t['nome']} — clique em dois pontos (ou digite X; Y; Z) para incluir mais "
+                             "um tubo; Remover/Ajustar tubo mexem nos que ela tem")
+        self.j.desenhar()
         return True
 
     # ---- Incluir tubo: pontas digitadas (19/dez) -------------------------------------------------------------------

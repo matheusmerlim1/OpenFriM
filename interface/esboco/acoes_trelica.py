@@ -224,6 +224,8 @@ class AcoesTrelicaMixin:
 
     def _editar_feature(self, t: dict) -> bool:
         """Abre a feature no PropertyManager (troca de ferramenta se ela for de outro tipo)."""
+        if t["tipo"] == T3.TUBOS:                              # Tubos-N: Incluir tubo com ela de destino (acoes_tubos)
+            return self.editar_tubos(t)
         modo = {v: k for k, v in TIPOS.items()}[t["tipo"]]
         if modo != self.ferr_solda:
             self.iniciar_solda(modo)

@@ -74,7 +74,7 @@ def test_incluir_tubo_digitando_as_coordenadas(j, monkeypatch):
     t, pfs = _incluir(j, monkeypatch)
     assert {"destino", "ponto_a", "ponto_b"} <= set(pfs.campos)
     cb = pfs.campos["destino"]
-    assert [cb.itemData(k) for k in range(cb.count())] == ["auto", "Andaime-1", "solta"]
+    assert [cb.itemData(k) for k in range(cb.count())] == ["auto", "Andaime-1", "nova", "solta"]   # nova: Tubos-N
     n = len(t["barras"])
     pfs.definir("ponto_a", "0; 0; 2000")
     pfs.definir("ponto_b", "2500, 1200, 2000")                                # "X, Y, Z" colado
