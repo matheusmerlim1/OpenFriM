@@ -28,7 +28,7 @@ from nucleo import trelica3d as T3
 
 MODO = PV.TIPO
 P = PV.PADRAO
-_MM = (0.0, 1e5, " mm", 0)
+_MM = (0.0, 1e5, " mm", 1)
 _N = (1.0, 20.0, "", 0)
 INTEIROS = ("pv_n", "pv_long_n", "pv_n_fora", "pv_n_dentro", "pv_n_long", "pv_n_mont")
 MONT = ("pv_n_mont", "pv_mont_L", "pv_mont_ext", "pv_mont_y", "pv_mont_dx")
@@ -37,10 +37,10 @@ VIGA = ("pv_ax", "pv_ay", "pv_az", "pv_bx", "pv_by", "pv_bz", "pv_secao", "pv_fo
 CAMPOS = [
     ("pv_lado", "Lado da viga", "opcao", P["pv_lado"], PV.LADOS),
     ("pv_modo", "Transversais", "opcao", P["pv_modo"], PV.MODOS),
-    ("pv_ini", "Trecho: início (da ponta i)", "num", P["pv_ini"], (0.0, 1e6, " mm", 0)),
-    ("pv_fim", "Trecho: fim (0 = até o fim)", "num", P["pv_fim"], (0.0, 1e6, " mm", 0)),
+    ("pv_ini", "Trecho: início (da ponta i)", "num", P["pv_ini"], (0.0, 1e6, " mm", 1)),
+    ("pv_fim", "Trecho: fim (0 = até o fim)", "num", P["pv_fim"], (0.0, 1e6, " mm", 1)),
     ("pv_n", "Quantidade de transversais (0 = encher o trecho)", "num", P["pv_n"], (0.0, 200.0, "", 0)),
-    ("pv_esp", "Espaçamento das transversais", "num", P["pv_esp"], (10.0, 1e5, " mm", 0)),
+    ("pv_esp", "Espaçamento das transversais", "num", P["pv_esp"], (10.0, 1e5, " mm", 1)),
     ("pv_proj", "Ponta além da mesa (cada lado)", "num", P["pv_proj"], _MM),
     ("pv_proj_dentro", "Ponta da fileira de dentro (0 = igual)", "num", P["pv_proj_dentro"], _MM),
     ("pv_n_fora", "Tubos no feixe da fileira de fora", "num", P["pv_n_fora"], _N),
@@ -52,15 +52,15 @@ CAMPOS = [
     ("pv_long_pos", "Altura das longarinas", "opcao", P["pv_long_pos"], PG.LONG_POS),
     ("pv_n_long", "Tubos no feixe de cada longarina", "num", P["pv_n_long"], _N),
     ("pv_long_y", "1ª longarina: distância da alma (0 = na ponta)", "num", P["pv_long_y"], _MM),
-    ("pv_long_esp", "Distância entre longarinas", "num", P["pv_long_esp"], (10.0, 1e5, " mm", 0)),
+    ("pv_long_esp", "Distância entre longarinas", "num", P["pv_long_esp"], (10.0, 1e5, " mm", 1)),
     ("pv_long_sobra", "Longarina além da última transversal", "num", P["pv_long_sobra"], _MM),
     ("pv_mont_lado", "Montantes ao lado da mesa", "opcao", P["pv_mont_lado"], PG.MONT_LADOS),
     ("pv_n_mont", "Tubos no feixe de cada montante", "num", P["pv_n_mont"], _N),
-    ("pv_mont_L", "Comprimento do montante", "num", P["pv_mont_L"], (10.0, 1e5, " mm", 0)),
-    ("pv_mont_ext", "Montante além da fileira de fora", "num", P["pv_mont_ext"], (-1e5, 1e5, " mm", 0)),
+    ("pv_mont_L", "Comprimento do montante", "num", P["pv_mont_L"], (10.0, 1e5, " mm", 1)),
+    ("pv_mont_ext", "Montante além da fileira de fora", "num", P["pv_mont_ext"], (-1e5, 1e5, " mm", 1)),
     ("pv_mont_y", "Montante: distância da alma (0 = na mesa)", "num", P["pv_mont_y"], _MM),
-    ("pv_mont_dx", "Montante: ao longo da viga (0 = 1 Ø)", "num", P["pv_mont_dx"], (-1e5, 1e5, " mm", 0)),
-    ("pv_grampo", "Largura do grampo de viga", "num", P["pv_grampo"], (0.0, 1000.0, " mm", 0)),
+    ("pv_mont_dx", "Montante: ao longo da viga (0 = 1 Ø)", "num", P["pv_mont_dx"], (-1e5, 1e5, " mm", 1)),
+    ("pv_grampo", "Largura do grampo de viga", "num", P["pv_grampo"], (0.0, 1000.0, " mm", 1)),
     ("pv_ligacao", "Grampo de viga no modelo", "opcao", P["pv_ligacao"], PV.LIGACOES),
     ("diametro", "Diâmetro do tubo", "num", A.TUBO_D, (5.0, 2000.0, " mm", 1)),
     ("parede", "Parede do tubo", "num", A.TUBO_T, (0.5, 200.0, " mm", 1)),

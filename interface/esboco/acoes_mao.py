@@ -24,8 +24,8 @@ from nucleo import mao_francesa_extra as MX
 from nucleo import trelica3d as T3
 
 MODO = MF.TIPO
-_MM = (10.0, 1e6, " mm", 0)
-_COORD = (-1e7, 1e7, " mm", 0)
+_MM = (10.0, 1e6, " mm", 1)
+_COORD = (-1e7, 1e7, " mm", 1)
 _N = (1.0, 20.0, "", 0)
 P = MF.PADRAO
 ORIGEM = ("mf_comp", "mf_dir", "mf_ox", "mf_oy", "mf_oz")
@@ -40,8 +40,8 @@ CAMPOS = [
     ("mf_modo", "Inclinação definida por", "opcao", P["mf_modo"], MF.MODOS_INC),
     ("mf_altura", "Altura da inclinada na torre", "num", P["mf_altura"], _MM),
     ("mf_angulo", "Ângulo com a horizontal", "num", P["mf_angulo"], (1.0, 89.0, " °", 1)),
-    ("mf_ponto", "Encontro com a viga (da torre; 0 = ponta)", "num", P["mf_ponto"], (0.0, 1e6, " mm", 0)),
-    ("mf_inc_ini", "Início da inclinada (da raiz da viga)", "num", P["mf_inc_ini"], (0.0, 1e6, " mm", 0)),
+    ("mf_ponto", "Encontro com a viga (da torre; 0 = ponta)", "num", P["mf_ponto"], (0.0, 1e6, " mm", 1)),
+    ("mf_inc_ini", "Início da inclinada (da raiz da viga)", "num", P["mf_inc_ini"], (0.0, 1e6, " mm", 1)),
     ("mf_alturas", "Várias inclinadas: altura de cada", "texto", "", "ex.: 1500; 2000 (mm na torre; vazio = uma)"),
     ("mf_pontos", "Várias inclinadas: encontro de cada", "texto", "", "ex.: 3000; 4000 (mm da raiz)"),
     ("mf_n_viga", "Tubos no feixe da viga", "num", P["mf_n_viga"], _N),
@@ -53,35 +53,35 @@ CAMPOS = [
     ("mf_n_pend", "Tubos em cada pendural", "num", P["mf_n_pend"], _N),
     ("mf_transv", "Transversais (ponto de carga)", "num", P["mf_transv"], (0.0, 20.0, "", 0)),
     ("mf_n_transv", "Tubos em cada transversal", "num", P["mf_n_transv"], _N),
-    ("mf_transv_recuo", "1ª transversal: recuo da ponta", "num", P["mf_transv_recuo"], (0.0, 1e6, " mm", 0)),
+    ("mf_transv_recuo", "1ª transversal: recuo da ponta", "num", P["mf_transv_recuo"], (0.0, 1e6, " mm", 1)),
     ("mf_transv_passo", "Distância entre transversais", "num", P["mf_transv_passo"], _MM),
     ("mf_transv_pos", "Posição de cada transversal", "texto", "", "ex.: 1000; 2000 (mm da raiz; vazio = acima)"),
     ("mf_transv_lado", "Transversais", "opcao", P["mf_transv_lado"], MX.LADOS),
     ("mf_planta", "Diagonal em planta entre as mãos", "opcao", P["mf_planta"], MX.PLANTA),
-    ("mf_balanco", "Transversal além da última mão", "num", P["mf_balanco"], (0.0, 1e5, " mm", 0)),
+    ("mf_balanco", "Transversal além da última mão", "num", P["mf_balanco"], (0.0, 1e5, " mm", 1)),
     ("mf_qtd", "Quantidade de mãos francesas", "num", P["mf_qtd"], (1.0, 50.0, "", 0)),
     ("mf_dist", "Distância entre elas", "num", P["mf_dist"], _MM),
     ("mf_repetir", "Repetir", "opcao", P["mf_repetir"], MF.REPETIR),
     ("mf_faces", "Faces da torre", "opcao", P["mf_faces"], MF.FACES),
     ("mf_largura", "Largura da torre (duas faces)", "num", P["mf_largura"], _MM),
     ("mf_ligacao", "Ligação na torre", "opcao", P["mf_ligacao"], MF.LIGACOES),
-    ("mf_alcance", "Alcance até a barra da torre", "num", P["mf_alcance"], (1.0, 1e5, " mm", 0)),
+    ("mf_alcance", "Alcance até a barra da torre", "num", P["mf_alcance"], (1.0, 1e5, " mm", 1)),
     ("diametro", "Diâmetro do tubo", "num", A.TUBO_D, (5.0, 2000.0, " mm", 1)),
     ("parede", "Parede do tubo", "num", A.TUBO_T, (0.5, 200.0, " mm", 1)),
-    ("mf_sobra", "Pendural: ponta além do feixe", "num", P["mf_sobra"], (0.0, 5000.0, " mm", 0)),
+    ("mf_sobra", "Pendural: ponta além do feixe", "num", P["mf_sobra"], (0.0, 5000.0, " mm", 1)),
     ("mf_cabo_pos", "Cabos: posição de cada", "texto", "",
      "ex.: 1500; (3000, 0, 2500) — mm da raiz ou ponto X, Y, Z (vazio = pendurais)"),
     ("mf_anc_x", "Ancoragem dos cabos X", "num", 0.0, _COORD),
     ("mf_anc_y", "Ancoragem dos cabos Y", "num", 0.0, _COORD),
     ("mf_anc_z", "Ancoragem dos cabos Z", "num", 0.0, _COORD),
-    ("mf_anc_dz", "Ancoragem: sobe a cada cabo", "num", 0.0, (-1e5, 1e5, " mm", 0)),
+    ("mf_anc_dz", "Ancoragem: sobe a cada cabo", "num", 0.0, (-1e5, 1e5, " mm", 1)),
     ("mf_cabo_d", "Diâmetro do cabo", "num", P["mf_cabo_d"], (1.0, 500.0, " mm", 1)),
-    ("mf_coluna", "Coluna na raiz (abaixo da viga; 0 = sem)", "num", 0.0, (0.0, 1e5, " mm", 0)),
+    ("mf_coluna", "Coluna na raiz (abaixo da viga; 0 = sem)", "num", 0.0, (0.0, 1e5, " mm", 1)),
     ("mf_n_col", "Tubos na coluna", "num", 1, _N),
-    ("mf_gc_h", "Guarda-corpo: altura (0 = sem)", "num", 0.0, (0.0, 5000.0, " mm", 0)),
+    ("mf_gc_h", "Guarda-corpo: altura (0 = sem)", "num", 0.0, (0.0, 5000.0, " mm", 1)),
     ("mf_gc_alt", "Guarda-corpo: altura de cada corrimão", "texto", "", "ex.: 1000; 500 (mm acima da viga)"),
     ("mf_gc_onde", "Guarda-corpo: postes", "opcao", P["mf_gc_onde"], MX.GC_ONDE),
-    ("mf_gc_recuo", "Guarda-corpo: poste recuado da ponta", "num", 0.0, (0.0, 1e5, " mm", 0)),
+    ("mf_gc_recuo", "Guarda-corpo: poste recuado da ponta", "num", 0.0, (0.0, 1e5, " mm", 1)),
     ("lig_ext", "Outras peças", "opcao", "nao", LF.OPCOES),
     ("rotuladas", "Ligações", "opcao", True, {True: "Abraçadeiras rotuladas (viga contínua)", False: "Tudo rígido"}),
     ("afastados", "Tubos", "opcao", True, {True: "Afastados, com abraçadeira (como na obra)",

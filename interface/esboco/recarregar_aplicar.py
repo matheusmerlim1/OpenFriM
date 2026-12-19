@@ -37,6 +37,7 @@ def _solda(esb) -> bool:
         esb.pfs.definir_sel(f"{len(esb._fs['barras'])} cabo(s) — Recarregar troca o diâmetro e o E deles")
     elif modo in MODOS_TUBOS:                              # ajuste/inclusão/remoção feita: escolha os próximos tubos
         esb._fs, esb._fs_pts = {}, []
+        esb._escrever_pontos()                             # Incluir tubo: campos X; Y; Z limpos para o próximo
         esb.pfs.definir_sel("— aplicado; clique nos próximos tubos (✓ fecha)")
     else:
         nome = esb._fs.get("editar")

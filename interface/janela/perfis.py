@@ -22,6 +22,23 @@ class PerfisMixin:
                 return True
         return False
 
+    def barra_por_coordenadas(self):
+        """Faixa › Membro por coordenadas (19/dez): abre a aba Barras do painel Modelo na caixa "Nova barra por
+        coordenadas" (pontas X, Y, Z e perfil — a mesma do painel, sem lógica repetida), com o cursor no X do início."""
+        if not self.proj:
+            self.novo()
+        self.mostrar_aba("Barras")
+        ed = self.editor
+        ed._carregar_pendente(forcar=True)
+        sa = ed.abas.currentWidget()
+        if hasattr(sa, "ensureWidgetVisible"):
+            sa.ensureWidgetVisible(ed.cx_barra_nova)
+        ed.e_p1[0].setFocus()
+        ed.e_p1[0].selectAll()
+        self.log("Membro por coordenadas: digite início e fim (X, Y, Z em mm — ou cole \"X, Y, Z\" no X), escolha a "
+                 "seção e clique em Adicionar barra (a próxima começa onde esta acabou; Ctrl+Z desfaz).")
+        return True
+
     def editar_material(self, chave, escolher=None):
         """Editar material (SW): diálogo Material para as barras do membro (ou de todos os membros); OK troca."""
         from interface.material_ui import escolher_material

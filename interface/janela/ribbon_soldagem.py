@@ -29,8 +29,8 @@ PAU_DE_CARGA = (
     ("tubo", "tubo", "Ajustar tubo", "Os tubos clicados passam a N tubos juntos (feixe) de Ø × parede — "
      "3 viram 2 ou 5 sem redesenhar; fica guardado ao refazer o andaime/treliça"),
     ("remover_tubo", "remover_tubo", "Remover tubo", "Tira tubos do andaime/treliça (continuam fora ao refazer)"),
-    ("incluir_tubo", "incluir_tubo", "Incluir tubo", "Tubo novo entre dois pontos (nó ou meio de barra), dentro do "
-     "andaime/treliça"),
+    ("incluir_tubo", "incluir_tubo", "Incluir tubo", "Tubo novo entre dois pontos (nó, meio de barra ou X; Y; Z "
+     "digitado), na feature escolhida (andaime/treliça) ou solto"),
     ("cabo", "cabo", "Cabo", "Estai / cabo de içamento: barra que só trabalha à tração (frouxo se comprimido)"))
 PLATAFORMA = (("plataforma", "plataforma", "Plataforma", "Plataforma de trabalho de tubo e abraçadeira sobre um contorno "
                "FECHADO do esboço (qualquer polígono): montantes, longarinas, travessas, guarda-corpo e diagonais — "

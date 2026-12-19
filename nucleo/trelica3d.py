@@ -332,15 +332,19 @@ def _na_barra(m, f: int, c) -> bool:
 
 
 def incluir_tubo(m, a, b, papel: str = "diagonal", n: int = 1, D: float = A.TUBO_D, tw: float = A.TUBO_T,
-                 nome: str | None = None) -> str | None:
+                 nome: str | None = None, solta: bool = False) -> str | None:
     """Tubo novo entre os pontos a e b: entra na feature `nome` (ou na que tem barra passando por a ou b — nó ou meio
     da barra, que é dividida ali) e vale ao refazer;
-    sem feature, vira barra solta com o tubo pedido."""
+    sem feature (ou solta=True: escolhido "fora das features"), vira barra solta com o tubo pedido."""
     from nucleo.modelador import importar_linhas
     a, b = np.asarray(a, float), np.asarray(b, float)
+    if float(np.linalg.norm(b - a)) < 1.0:
+        raise ValueError("os dois pontos coincidem")
     k = A.chave(a, b)
-    ts = lista(_e(m))
+    ts = [] if solta else lista(_e(m))
     t = next((x for x in ts if x["nome"] == nome), None) if nome else None
+    if nome and t is None and not solta:
+        raise ValueError(f"a feature {nome} não existe mais")
     if t is None:
         t = next((x for x in ts if any(_na_barra(m, f, c) for f in x.get("barras", []) if f in m.barras
                                        for c in (a, b))), None)

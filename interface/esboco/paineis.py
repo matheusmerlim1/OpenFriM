@@ -55,7 +55,13 @@ def acender_recarregar(b: QToolButton, aceso: bool):
 
 
 def _spin(minimo=-1e7, maximo=1e7, sufixo=" mm", dec=1, valor=0.0):
-    s = QDoubleSpinBox()
+    """Campo numérico enxuto; em mm aceita vírgula ou ponto decimal e unidade ("2,5m", "1250.5") — SpinComprimento
+    (19/dez: no andaime só entravam mm inteiros pelo teclado com o ponto)."""
+    if sufixo.strip() == "mm":
+        from interface.spin_unidades import SpinComprimento
+        s = SpinComprimento()
+    else:
+        s = QDoubleSpinBox()
     s.setRange(minimo, maximo)
     s.setDecimals(dec)
     s.setSuffix(sufixo)

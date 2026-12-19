@@ -83,10 +83,14 @@ class NosBarrasMixin:
         self.t_barras.cellChanged.connect(self._barras_editadas)
         self.t_barras.itemSelectionChanged.connect(self._barra_sel)
         v.addWidget(self.t_barras)
-        caixa = QGroupBox("Nova barra por coordenadas (cria os nós que faltarem)")
+        caixa = self.cx_barra_nova = QGroupBox("Nova barra por coordenadas (cria os nós que faltarem)")
         g = QGridLayout(caixa)
         self.e_p1 = [QLineEdit("0") for _ in range(3)]
         self.e_p2 = [QLineEdit("0") for _ in range(3)]
+        for es in (self.e_p1, self.e_p2):                # "X, Y, Z" colado num campo: espalha nos três (19/dez)
+            for e in es:
+                e.setToolTip("mm — vírgula ou ponto decimal; cole \"X, Y, Z\" ou \"X; Y; Z\" num campo só")
+                e.editingFinished.connect(lambda es=es: self._colar_ponto(es))
         for c, rot in enumerate("XYZ"):
             g.addWidget(QLabel(f"{rot} (mm)"), 0, c + 1)
         g.addWidget(QLabel("Início"), 1, 0)
@@ -192,7 +196,26 @@ class NosBarrasMixin:
                 self.t_barras.blockSignals(False)
                 break
 
+    def _colar_ponto(self, es) -> bool:
+        """Um dos campos X/Y/Z com as três coordenadas ("1000, 0, 2500", "1000;0;2500", colado de planilha) → uma
+        em cada campo. Número só (mesmo com vírgula decimal) fica como está."""
+        from nucleo.unidades_texto import ponto_mm
+        for e in es:
+            t = e.text().strip()
+            if not (any(c in t for c in ";\t ") or t.count(",") >= 2):
+                continue
+            try:
+                p = ponto_mm(t)
+            except ValueError:
+                continue
+            for w, v in zip(es, p):
+                w.setText(fmt(v, 3))
+            return True
+        return False
+
     def _nova_barra(self):
+        self._colar_ponto(self.e_p1)
+        self._colar_ponto(self.e_p2)
         try:
             sec = self.cb_secao_nova.currentText().strip()
             if sec not in self.m.secoes:
@@ -203,8 +226,12 @@ class NosBarrasMixin:
                 mat = "A36" if "A36" in self.m.materiais else next(iter(self.m.materiais))
                 self.m.secoes[sec] = M.secao_catalogo(sec, mat)
                 self.cb_secao_nova.setCurrentText(sec)
-            i = M.adicionar_no(self.m, *(num(e.text()) for e in self.e_p1))
-            j = M.adicionar_no(self.m, *(num(e.text()) for e in self.e_p2))
+            p1, p2 = ([num(e.text()) for e in es] for es in (self.e_p1, self.e_p2))
+            if np.allclose(p1, p2):
+                raise ValueError("início e fim são o mesmo ponto")
+            self._marco_desfazer()                       # Ctrl+Z tira a barra (e os nós novos)
+            i = M.adicionar_no(self.m, *p1)
+            j = M.adicionar_no(self.m, *p2)
             M.adicionar_barra(self.m, i, j, sec)
             for a, b in zip(self.e_p1, self.e_p2):      # próxima barra começa onde esta acabou
                 a.setText(b.text())
