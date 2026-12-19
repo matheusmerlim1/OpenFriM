@@ -9,14 +9,16 @@ from nucleo import trelica_perfis as TP
 
 NO_MODELO = "No modelo"
 PARAM = "Paramétrico (pol./mm)"
-TUBO, CAIXAO, L, L2, U, I, T, CHATA, BARRA, OUTROS = (
-    "Tubo redondo", "Tubo quadrado/retangular", "Cantoneira (L)", "Dupla cantoneira (2L)", "U / C (canal)",
+TUBO, CAIXAO, L, L2, L2U, U, I, T, CHATA, BARRA, OUTROS = (
+    "Tubo redondo", "Tubo quadrado/retangular", "Cantoneira (L)", "Dupla cantoneira (2L)",
+    "2 cantoneiras soldadas em U (2LU)", "U / C (canal)",
     "I / W / H", "Tê (T)", "Chata / barra retangular", "Barra redonda", "Outros")
-TIPOS = (TUBO, CAIXAO, L, L2, U, I, T, CHATA, BARRA, OUTROS)
+TIPOS = (TUBO, CAIXAO, L, L2, L2U, U, I, T, CHATA, BARRA, OUTROS)
 DA_FORMA = {"Pipe": TUBO, "Box": CAIXAO, "L": L, "C": U, "I": I, "T": T, "R": CHATA, "O": BARRA}       # catálogo
 DO_SHAPE = {"Pipe": TUBO, "Box/Tube": CAIXAO, "Angle": L, "Double Angle": L2, "Channel": U, "I/Wide Flange": I,
             "Tee": T, "Rectangular": CHATA, "Circle": BARRA}                                              # SAP2000
-DA_FAMILIA = {"TUBO": TUBO, "RHS": CAIXAO, "SHS": CAIXAO, "L": L, "2L": L2, "U": U, "CHATA": CHATA, "BARRA": BARRA}
+DA_FAMILIA = {"TUBO": TUBO, "RHS": CAIXAO, "SHS": CAIXAO, "L": L, "2L": L2, "2LU": L2U, "U": U, "CHATA": CHATA,
+              "BARRA": BARRA}
 ORDEM_ORG = ("AISC", "Gerdau", "ArcelorMittal", "DIN 1025")
 _CACHE: dict = {}
 
@@ -38,7 +40,7 @@ def parametricos() -> list[str]:
     for b in (3 / 4, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5, 6):
         for t in ts:
             if t <= b / 4 + 1e-9:
-                out += [f"L {pol(b)}x{pol(t)}", f"2L {pol(b)}x{pol(t)}"]
+                out += [f"L {pol(b)}x{pol(t)}", f"2L {pol(b)}x{pol(t)}", f"2LU {pol(b)}x{pol(t)}"]
     for d, b in ((2, 1), (3, 1.5), (4, 1.5), (4, 2), (5, 2), (6, 2), (6, 3), (8, 2.5), (8, 3), (10, 3)):
         out += [f"U {pol(d)}x{pol(b)}x{pol(t)}" for t in ts[:4] if t <= b / 4 + 1e-9]
     out += [f"SHS {b}x{t:g}" for b in (20, 25, 30, 40, 50, 60, 70, 80, 100) for t in (2, 3, 4, 5, 6) if t <= b / 8]
@@ -95,7 +97,8 @@ def grupos_por_tipo(m=None) -> dict:
     base = _do_catalogo()
     mod: dict = {}
     for nome, s in (getattr(m, "secoes", None) or {}).items():
-        tipo = DO_SHAPE.get(str(s.get("Shape", "")), OUTROS)
+        p = TP.parametrico(str(s.get("Perfil") or ""))         # 2LU é "Channel" no SAP, mas fica no tipo dela
+        tipo = DA_FAMILIA[p[0]] if p is not None and p[0] == "2LU" else DO_SHAPE.get(str(s.get("Shape", "")), OUTROS)
         mod.setdefault(tipo, []).append(((float(s.get("t3", 0) or 0), float(s.get("Area", 0) or 0)), nome))
     g = {}
     for tipo in TIPOS:

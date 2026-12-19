@@ -7,6 +7,8 @@ Nomes paramétricos (mm ou polegadas: 76.2, 76,2, 3", 1.1/2", 1-1/2", 1/8"; sepa
 - "U d x b x t"   U de chapa dobrada (abas b, espessura t em tudo; sem raio de dobra); "U d x t" → b = d/2
 - "L b x t" (abas iguais) ou "L d x b x t"   cantoneira (sem raio de concordância)
 - "2L b x t + g" ou "2L d x b x t + g"   dupla cantoneira costas com costas, afastadas g (padrão 0)
+- "2LU b x t" ou "2LU d x b x t"   2 cantoneiras soldadas pelas pontas formando um U (18/dez): as abas b ficam lado a
+  lado e viram a alma (2·b), as abas d viram as mesas — o U de alma 2b, abas d e espessura t
 - "RHS d x b x t", "SHS b x t" (tubo retangular/quadrado), "TUBO D x t", "CHATA b x t", "BARRA D"
 O nome guardado na feature e o nome da seção no modelo são o nome canônico em mm (ex.: "U 76.2x38.1x3.175")."""
 from __future__ import annotations
@@ -17,9 +19,10 @@ import re
 import numpy as np
 
 POL = 25.4
-FAMILIAS = {"U": "U de chapa dobrada", "L": "Cantoneira", "2L": "Dupla cantoneira", "RHS": "Tubo retangular",
+FAMILIAS = {"U": "U de chapa dobrada", "L": "Cantoneira", "2L": "Dupla cantoneira",
+            "2LU": "2 cantoneiras soldadas em U", "RHS": "Tubo retangular",
             "SHS": "Tubo quadrado", "TUBO": "Tubo redondo", "CHATA": "Barra chata", "BARRA": "Barra redonda"}
-EXEMPLOS = ['U 3"x1.1/2"x1/8"', 'L 1.1/2"x1/8"', 'L 2"x3/16"', '2L 1.1/2"x1/8"+8', "SHS 50x3", "CHATA 50x6"]
+EXEMPLOS = ['U 3"x1.1/2"x1/8"', 'L 1.1/2"x1/8"', 'L 2"x3/16"', '2L 1.1/2"x1/8"+8', '2LU 1.1/2"x1/8"', "SHS 50x3", "CHATA 50x6"]
 ABERTAS = ("Channel", "Angle", "Double Angle", "Tee", "Rectangular", "I/Wide Flange", "Box/Tube")  # giro conta
 COM_VERTICE = ("Channel", "Angle", "Double Angle")                    # ponto de inserção no vértice/dorso
 REDONDAS = ("Pipe", "Circle")
@@ -47,7 +50,7 @@ def _fmt(v: float) -> str:
 
 def parametrico(nome: str) -> tuple[str, dict] | None:
     """(família, dimensões em mm) do nome paramétrico; None se o nome não segue o padrão."""
-    m = re.fullmatch(r"\s*(2L|U|L|RHS|SHS|TUBO|CHATA|BARRA)\s+(.+?)\s*", str(nome or ""), re.I)
+    m = re.fullmatch(r"\s*(2LU|2L|U|L|RHS|SHS|TUBO|CHATA|BARRA)\s+(.+?)\s*", str(nome or ""), re.I)
     if not m:
         return None
     fam, resto = m.group(1).upper(), m.group(2)
@@ -66,7 +69,7 @@ def parametrico(nome: str) -> tuple[str, dict] | None:
     if fam == "U" and n in (2, 3):
         d, b, t = (ds[0], ds[0] / 2, ds[1]) if n == 2 else ds
         return fam, {"d": d, "bf": b, "t": t}
-    if fam in ("L", "2L") and n in (2, 3):
+    if fam in ("L", "2L", "2LU") and n in (2, 3):
         d, b, t = (ds[0], ds[0], ds[1]) if n == 2 else ds
         return fam, {"d": d, "bf": b, "t": t, **({"g": gap} if fam == "2L" else {})}
     if fam == "RHS" and n == 3:
@@ -114,6 +117,25 @@ def _dupla_cantoneira(nome: str, material: str, d: float, b: float, t: float, g:
             "Cw": 0.0, "CGOffset2": cy, "CGOffset3": 0.0, "Contorno": [np.round(a, 3).tolist() for a in rs]}
 
 
+def _cantoneiras_em_u(nome: str, material: str, d: float, b: float, t: float) -> dict:
+    """2 cantoneiras d × b × t soldadas pelas pontas das abas b (lado a lado, formando a alma 2·b) — as abas d são as
+    mesas: é o U de alma 2b, abas d e espessura t (Shape "Channel", com orientação/inserção/verificação de U). As
+    propriedades saem do U de chapa (nucleo.perfil_editavel, sem raio; J = Σ b·t³/3 das placas, Cw de U) e o
+    "Contorno" guarda as 2 cantoneiras (a junta soldada no meio da alma) para a vista 3D, na convenção do U de
+    nucleo.perfil_3d: dorso (alma) em −3, abas para +3; coordenadas (a3, a2) no centro da caixa."""
+    from nucleo.perfil_editavel import secao
+    if not (0 < t < min(d, b)):
+        raise ValueError("2LU: dimensões inválidas")
+    s = secao(nome, material, "C", dict(d=2 * b, bf=d, tf=t, tw=t, r=0.0))
+    s.pop("Editado", None)                    # não é U de chapa: a vista 3D usa o contorno das 2 cantoneiras
+    w, h = d / 2, b
+    baixo = np.array([[-w, -h], [w, -h], [w, -h + t], [-w + t, -h + t], [-w + t, 0.0], [-w, 0.0]])
+    cima = (baixo * [1, -1])[::-1]                                # espelho, mantendo o sentido anti-horário
+    s["Contorno"] = [(np.round(a, 3) + 0.0).tolist() for a in (baixo, cima)]  # sem −0,0
+    s["Perfil"] = nome
+    return s
+
+
 def secao_parametrica(nome: str, material: str) -> dict | None:
     """Seção (campos do SAP2000) do perfil paramétrico, sem mexer no modelo; None se o nome não é paramétrico."""
     p = parametrico(nome)
@@ -122,6 +144,8 @@ def secao_parametrica(nome: str, material: str) -> dict | None:
     from nucleo.perfil_editavel import secao
     fam, v = p
     nm = canonico(nome)
+    if fam == "2LU":
+        return _cantoneiras_em_u(nm, material, v["d"], v["bf"], v["t"])
     if fam == "2L":
         return _dupla_cantoneira(nm, material, v["d"], v["bf"], v["t"], v["g"])
     forma, dims = {"U": ("C", dict(d=v["d"], bf=v.get("bf"), tf=v.get("t"), tw=v.get("t"))),

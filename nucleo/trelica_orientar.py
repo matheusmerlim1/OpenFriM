@@ -9,6 +9,8 @@ pela geometria da própria feature e depois soma o giro escolhido no painel (0/9
 - banzo em 2L: abas verticais para dentro, afastamento no plano da face;
 - montante/diagonal/planta em cantoneira: uma aba encostada na face (lado de fora), a outra para dentro; em U: alma
   na face, abas para dentro; em 2L: o afastamento no plano da face.
+- 2 cantoneiras soldadas em U (2LU, nucleo.trelica_perfis): a seção é um U (Shape "Channel", alma 2b) — orientação,
+  dorso no nó e excentricidade iguais às do U, sem regra própria (a alma de 2 abas encosta na face).
 Perfis I/W, caixão e chata: só o giro digitado (como antes, 0 = eixos do SAP2000).
 
 Inserção "vertice": o nó fica no vértice da cantoneira / dorso do U / costas da 2L (b × h da treliça = medidas
