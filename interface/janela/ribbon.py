@@ -84,8 +84,8 @@ class RibbonMixin:
         p = cm.aba("4 Fixações e cargas", "Apoios, cargas e combinações")
         botoes_entradas(self, p, c)                            # Fixação, Link | Cargas ▾, Conferir entradas (18/dez)
         p.separador()
-        p.grande(c("carga_area", "Carga de área", lambda: self.mostrar_aba("Áreas"),
-                   "Carga uniforme nas áreas (kN/m²): vai às vigas (só carga / diafragma) ou à malha da casca"))
+        p.grande(c("carga_area", "Carga de área", lambda: self.esb.abrir_carga_area(),
+                   "Clique nas barras que fecham o piso e dê a carga (kN/m²): vai às vigas (aba Áreas: a tabela)"))
         p.grande(c("vento", "Vento NBR 6123", self.abrir_vento,
                    "Vento pela NBR 6123 como força nas barras: direção, plano e perfis atingidos"))
         from interface.en12811_ui import abrir as abrir_en12811

@@ -33,9 +33,18 @@ class AcoesChapaMixin:
                 return nome
         return None
 
-    def abrir_chapa(self, esboco: str | None = None, editar: str | None = None, barras=None) -> bool:
+    def abrir_carga_area(self) -> bool:
+        """Botão "Carga de área" (4 Fixações e cargas): o PM Chapa / Área já como área que só leva a carga às barras
+        (tipo "carga") com a carga de área ligada — clicar nas barras que fecham o contorno (pode ter nós no meio dos
+        lados) e dar o valor (19/dez: o botão só abria a aba Áreas, onde não dava para clicar no modelo)."""
+        vivos = [n for n, p in self.m.padroes.items() if getattr(p, "tipo", "") == "Live"] if self.j.proj else []
+        return self.abrir_chapa(barras=[], extra={"tipo": "carga", "carga": {
+            "padrao": vivos[0] if vivos else "SC", "dir": "Gravidade (−Z)", "q": 0.002}}, titulo="Carga de área")
+
+    def abrir_chapa(self, esboco: str | None = None, editar: str | None = None, barras=None,
+                    extra: dict | None = None, titulo: str | None = None) -> bool:
         """PM Chapa / Área: no esboço dado (ou o aberto/marcado/último com contorno); sem nenhum, ou com barras=[…],
-        De = barras clicadas (a antiga Área)."""
+        De = barras clicadas (a antiga Área). extra = campos que já vêm preenchidos (tipo, carga)."""
         j = self.j
         if not j.proj:
             j.novo()
@@ -49,8 +58,8 @@ class AcoesChapaMixin:
             from nucleo.edicao.secoes import material_padrao
             c = {"nome": None, "esboco": esboco, "regioes": None, "espessura": ant.get("espessura", 9.5),
                  "direcao": "cego", "inverter": False, "material": ant.get("material") or material_padrao(self.m),
-                 "tipo": "casca", "malha": 0.0, **({} if esboco else {"barras": list(barras or [])})}
-            titulo = "Chapa / Área"
+                 "tipo": "casca", "malha": 0.0, **({} if esboco else {"barras": list(barras or [])}), **(extra or {})}
+            titulo = titulo or "Chapa / Área"
         if self.ativo:
             self.sair(True)
         if self.membro:

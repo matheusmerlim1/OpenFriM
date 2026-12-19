@@ -166,8 +166,8 @@ class RecarregarMixin:
         self._rb_zerar("solda")
         return r
 
-    def abrir_chapa(self, esboco: str | None = None, editar: str | None = None, barras=None) -> bool:
-        r = super().abrir_chapa(esboco, editar, barras)
+    def abrir_chapa(self, esboco: str | None = None, editar: str | None = None, barras=None, **kw) -> bool:
+        r = super().abrir_chapa(esboco, editar, barras, **kw)
         self._rb_zerar("chapa")
         return r
 
