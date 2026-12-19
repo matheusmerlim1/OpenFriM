@@ -24,7 +24,8 @@ FORMAS = {"grade": "Retângulo em planta (grade de vãos)", "envolve": "Em volta
 
 _EXC = (-1000.0, 1000.0, " mm", 1)
 _DICA_PERFIL = ('Perfil do catálogo (digite um trecho para filtrar) ou paramétrico em mm/pol: U 3"x1.1/2"x1/8", '
-                'L 1.1/2"x1/8", 2L 1.1/2"x1/8"+8, SHS 50x3, TUBO 48.3x3.2, CHATA 50x6')
+                'L 1.1/2"x1/8", 2L 1.1/2"x1/8"+8, 2LU 1.1/2"x1/8" (2 L soldadas em U), SHS 50x3, '
+                'TUBO 48.3x3.2, CHATA 50x6')
 
 
 def _perfis(papeis) -> list[tuple]:
