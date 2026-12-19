@@ -25,6 +25,8 @@ class SelecaoPMMixin:
             self._area_resumo()
         if self.modo == "material":
             self._mat_resumo()
+        if self.modo == "girar":
+            self._gir_resumo()
         self.selecao_mudou.emit()
 
     def contornos_area(self) -> tuple[list[list[int]], list[str]]:

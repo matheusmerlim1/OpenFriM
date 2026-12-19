@@ -74,9 +74,10 @@ def grupos_membros(m) -> dict:
 
 
 def chave_membro(m, f: int) -> tuple:
-    """Chave do Membro estrutural (grupo da árvore) da barra f."""
+    """Chave do Membro estrutural (grupo da árvore) da barra f — ângulo do membro, sem o giro próprio da barra."""
     b = m.barras[f]
-    return (b.get("secao", ""), int(b.get("cardinal", 10) or 10), round(float(b.get("ang", 0.0) or 0.0), 3))
+    ang = float(b.get("ang", 0.0) or 0.0) - float(b.get("giro", 0.0) or 0.0)
+    return (b.get("secao", ""), int(b.get("cardinal", 10) or 10), round(ang % 360.0, 3))
 
 
 def excluir_membro(m, chave) -> dict:

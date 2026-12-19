@@ -137,7 +137,8 @@ class AcoesMembroMixin:
                     continue
                 pi, pj = self.m.juntas[b["i"]], self.m.juntas[b["j"]]
                 if _no_segmento(pi, ln["a"], ln["b"], 1.0) and _no_segmento(pj, ln["a"], ln["b"], 1.0):
-                    ln["ang"], ln["cardinal"], ln["barra"] = b.get("ang", 0.0), b.get("cardinal", 10), f
+                    from nucleo.giro_barra import base               # ângulo do membro, sem o giro da barra
+                    ln["ang"], ln["cardinal"], ln["barra"] = base(self.m, f), b.get("cardinal", 10), f
                     break
         return ln
 

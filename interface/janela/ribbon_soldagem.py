@@ -1,4 +1,4 @@
-"""Botões da aba 2 Perfil — soldagem (Chapa, Canto, Aparar/Estender de perfil, ferramentas de solda, Lista de soldas) — e a aba própria
+"""Botões da aba 2 Perfil — soldagem (Chapa, Canto, Aparar/Estender de perfil, Girar perfil, ferramentas de solda, Lista de soldas) — e a aba própria
 3 Treliça e pau de carga (pedido de 16/dez): Treliça de N tubos, Torre, Andaime, Contraventamento entre duas linhas,
 Mão francesa, Plataforma e Pega viga (17/dez), Combinar em treliça (18/dez) | edição tubo a tubo | Cabo só à tração | Verificar abraçadeiras (17/dez)."""
 from __future__ import annotations
@@ -56,6 +56,12 @@ def botoes(j, p, c):
                            "uma face/plano ou até outros perfis — aparar no limite, meia-esquadria, topo 1 ou 2; "
                            "fica como feature na árvore (só com perfis no modelo)")
     p.grande(j.ac_aparar_perfil)
+    from interface.estudo_pm.pm_girar import abrir_girar
+    j.ac_girar_perfil = c("girar_perfil", "Girar perfil", lambda: abrir_girar(j),
+                          "Girar o perfil de cada barra em torno do eixo dela (Local Axes do SAP2000 / Ângulo de "
+                          "rotação do SOLIDWORKS): clique nos perfis, ângulo ou +90/−90/180°, prévia na vista — vale "
+                          "também para barras de treliça, torre e andaime (fica ao refazer a feature)")
+    p.grande(j.ac_girar_perfil)
     _grandes(j, p, c, SOLDAGEM)
     j.ac_lista_soldas = c("lista_soldas", "Lista de soldas", lambda: j.esb.mostrar_lista_soldas(),
                           "Cordões de solda do modelo: perna, garganta, comprimento e massa (Weld table)")
@@ -64,10 +70,10 @@ def botoes(j, p, c):
 
 
 def habilitar_perfis(j):
-    """Canto e Aparar/Estender só ficam ativos com algum perfil (barra) modelado (pedido de 18/dez)."""
+    """Canto, Aparar/Estender e Girar perfil só ficam ativos com algum perfil (barra) modelado (pedido de 18/dez)."""
     proj = getattr(j, "proj", None)
     tem = bool(proj and proj.sap.barras)
-    for nome in ("ac_canto", "ac_aparar_perfil"):
+    for nome in ("ac_canto", "ac_aparar_perfil", "ac_girar_perfil"):
         ac = getattr(j, nome, None)
         if ac is not None:
             ac.setEnabled(tem)

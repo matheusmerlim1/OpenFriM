@@ -67,6 +67,8 @@ class BarraUnicaMixin:
         b = self.proj.sap.barras[f]
         m.addAction(f"Remover perfil (barra {f}, {b['secao']})", lambda: self.excluir_barras_vista([f]))
         m.addAction("Selecionar o membro inteiro", lambda: self._marcar_membro(f))
+        from interface.estudo_pm.pm_girar import abrir_girar
+        m.addAction("Girar perfil…", lambda: abrir_girar(self, [f]))   # ângulo do eixo local (19/dez)
         from interface.esboco.acoes_combinar import barras_ligadas
         from nucleo.trelica3d import da_barra
         if da_barra(self.proj.sap, f) is None:                  # barras soltas ligadas a ela → Combinar em treliça
