@@ -160,27 +160,35 @@ class LegendaMixin:
             self.desenhar()
 
     def _ligar_alternancia_perfis(self):
-        """Botões Estrutura / Resultados: perfis ↔ linhas, sincronizados com as caixas da Exibição e gravados."""
-        for ac, ck, chave, nome in ((self.ac_perfis, self.ck_perfis, "vista/perfis", "Estrutura"),
-                                    (self.ac_perfis_res, self.ck_perfis_res, "vista/perfis_res", "Resultados")):
+        """Botões perfis ↔ linhas, sincronizados com as caixas da Exibição e gravados. O da aba Resultados muda só a
+        vista dos resultados; o da barra de cima muda o que está na tela: com resultado à mostra, a vista do
+        resultado (igual ao da aba Resultados — pedido de 19/dez: clicava nele com a deformada na tela e nada mudava);
+        sem resultado, a estrutura. Os dois mostram o estado do que está na tela."""
+        for ck, chave in ((self.ck_perfis, "vista/perfis"), (self.ck_perfis_res, "vista/perfis_res")):
+            ck.toggled.connect(lambda on, k=chave: self.cfg.setValue(k, "1" if on else "0"))
+            ck.toggled.connect(lambda _: self._sinc_botoes_perfis())
+        for ac in (self.ac_perfis, self.ac_perfis_res):
             ac.setCheckable(True)
+        self.ac_perfis.toggled.connect(lambda on: self._caixa_perfis_na_tela().setChecked(on))
+        self.ac_perfis_res.toggled.connect(self.ck_perfis_res.setChecked)
+        self._sinc_botoes_perfis()
 
-            def sinc(on, ac=ac, ck=ck, chave=chave, nome=nome):
-                ac.blockSignals(True)
-                ac.setChecked(on)
-                ac.blockSignals(False)
-                ac.setText(f"{nome}: {'perfis' if on else 'linhas'}")
-                ac.setIcon(icone(("estr_" if nome == "Estrutura" else "res_") + ("perfil" if on else "linha")))
-                if ck.isChecked() != on:
-                    ck.setChecked(on)
-                self.cfg.setValue(chave, "1" if on else "0")
-            ac.toggled.connect(sinc)
-            ck.toggled.connect(sinc)
-            sinc(ck.isChecked())
+    def _caixa_perfis_na_tela(self):
+        """Caixa (perfis ↔ linhas) que vale para o que está na tela: a dos resultados ou a da estrutura."""
+        return self.ck_perfis_res if self.mostrando_resultado() else self.ck_perfis
+
+    def _sinc_botoes_perfis(self):
+        """Estado, texto e ícone dos dois botões perfis ↔ linhas conforme as caixas e o que está na tela."""
+        res = self.mostrando_resultado()
+        for ac, on, nome in ((self.ac_perfis, self._caixa_perfis_na_tela().isChecked(),
+                              "Resultados" if res else "Estrutura"),
+                             (self.ac_perfis_res, self.ck_perfis_res.isChecked(), "Resultados")):
+            ac.blockSignals(True)
+            ac.setChecked(on)
+            ac.blockSignals(False)
+            ac.setText(f"{nome}: {'perfis' if on else 'linhas'}")
+            ac.setIcon(icone(("estr_" if nome == "Estrutura" else "res_") + ("perfil" if on else "linha")))
 
     def _perfis_visiveis(self) -> bool:
         """Os perfis 3D estão na vista? Com resultado à mostra vale a escolha dos resultados; senão, a da estrutura."""
-        vista = self.cb_vista.currentText()
-        if self.rodada() is not None and not vista.startswith(("Modelo", "Cargas")):
-            return self.ck_perfis_res.isChecked()
-        return self.ck_perfis.isChecked()
+        return self._caixa_perfis_na_tela().isChecked()

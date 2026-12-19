@@ -14,7 +14,7 @@ import traceback
 from pathlib import Path
 import pyvista as pv
 from pyvistaqt import QtInteractor
-from PySide6.QtCore import QSettings, Qt
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QMainWindow, QMessageBox, QGridLayout, QWidget  # noqa: F401 (reexportado)
 from interface.esboco.canto import CantoConfirmacao
 from interface.esboco.controle import ControleEsboco
@@ -75,12 +75,11 @@ class Janela(MenusMixin, BarraArquivoMixin, RibbonMixin, ArquivoMixin, AnaliseMi
         self.resize(1500, 900)
         from interface.icone_app import icone_app
         self.setWindowIcon(icone_app())                # ícone próprio (não o do Python)
-        import os
-        # OPENFRIM_CONFIG = arquivo .ini próprio (os testes usam um temporário: não mexem nas configurações do usuário)
-        if os.environ.get("OPENFRIM_CONFIG"):
-            self.cfg = QSettings(os.environ["OPENFRIM_CONFIG"], QSettings.IniFormat)
-        else:
-            self.cfg = QSettings("opensees-interface", "opensees-interface")
+        # OPENFRIM_CONFIG = .ini próprio (testes); fora da tela = cópia temporária (scripts não gravam no registro)
+        from interface import config_janela
+        self.cfg = config_janela.abrir(fora_da_tela)
+        from nucleo import pasta_trabalho as _PT           # figuras/relatórios: pasta local, ou ao lado (escolha)
+        _PT.AO_LADO = self.cfg.value("trabalho/ao_lado", "0") == "1"
         from nucleo.grafico import OpcoesGrafico
         self.grafico = OpcoesGrafico.de_texto(self.cfg.value("grafico/opcoes", ""))
         self._faixa_atual = None                  # (mín, máx, unidade) do resultado na tela — diálogo de opções

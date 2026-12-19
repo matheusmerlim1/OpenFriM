@@ -18,6 +18,7 @@ import numpy as np
 from . import motor_code_aster as CA
 from . import motor_pynite as PN
 from . import opensees as O
+from . import pasta_trabalho as PT
 from .conversor_sap import ler_sap
 from .modelo import Modelo, Resultados
 from .normas import NORMAS, metodo_do_modelo, norma_do_modelo, opcoes_do_modelo
@@ -98,7 +99,7 @@ class Projeto:
     def abrir(cls, arquivo: str | Path, pasta_trabalho: str | Path | None = None, progresso=None) -> "Projeto":
         """Lê o modelo. progresso(k, n, etapa): barra de progresso da janela (opcional)."""
         arquivo = Path(arquivo).resolve()          # caminho relativo quebrava o OpenSees (roda em outra pasta)
-        pasta = Path(pasta_trabalho).resolve() if pasta_trabalho else arquivo.parent / f"{arquivo.stem} - opensees"
+        pasta = Path(pasta_trabalho).resolve() if pasta_trabalho else PT.padrao(arquivo)   # não cria nada
         return cls(arquivo, pasta, ler_sap(arquivo) if progresso is None else ler_sap(arquivo, progresso=progresso))
 
     @classmethod
@@ -112,7 +113,7 @@ class Projeto:
         if arquivo:
             arquivo = Path(arquivo)
             if arquivo != self.arquivo:
-                self.pasta_trabalho = arquivo.parent / f"{arquivo.stem} - opensees"
+                self.pasta_trabalho = PT.padrao(arquivo)
             self.arquivo = arquivo
         self.arquivo.parent.mkdir(parents=True, exist_ok=True)
         return escrever_s2k(self.sap, self.arquivo)

@@ -7,7 +7,7 @@ from interface.editor import fmt
 from nucleo.projeto import ANALISES
 from nucleo.grafico import COR_ACIMA_FATOR
 from nucleo import registro_erros as R
-from interface.janela.constantes import FAIXAS_AISC, TENSAO_VISTA, faixa_aisc
+from interface.janela.constantes import TENSAO_VISTA
 from interface.janela import legenda_caixa as LC
 
 
@@ -21,6 +21,7 @@ class DesenhoMixin:
         cam = self.vista.camera_position
         if pl is self.vista:
             self._soltar_legenda()
+            self._sinc_botoes_perfis()                    # botão perfis ↔ linhas de cima: o que está na tela
         pl.clear()
         self._limpar_camada_sobre(pl)
         rod = self.rodada()
@@ -145,6 +146,9 @@ class DesenhoMixin:
                 pl.add_mesh(malha, scalars="cor", rgb=True, line_width=4, show_scalar_bar=False, pickable=True)
                 if self.ck_perfis.isChecked():
                     self._perfis_3d(pl, cores_g, md)
+                else:                                      # em linhas: barra que é feixe de tubos com contorno
+                    from interface.janela.feixe_vista import marcar_feixes
+                    marcar_feixes(self, pl, pts_s, elem_s, fs)
                 usados = [g for g in cores_g if g in set(grupo_f.values())]
                 if md != "unica":
                     LC.legenda_caixa(self, pl, [[g, CM.rgb(cores_g[g])] for g in usados][:12], "line",
@@ -171,33 +175,9 @@ class DesenhoMixin:
         rot_p, rot_t = [], []
         g_pts0 = None                                           # eixo indeformado (diagramas)
 
-        if vista == "Razão (norma)":
-            malha = self._linhas(pts, g["elementos"])
-            malha.cell_data["barra"] = g["barra"]
-            malha.cell_data["cor"] = np.array([pv.Color(faixa_aisc(self.aisc.get(f, {}).get("razao", 0.0))).int_rgb
-                                               for f in g["barra"]], np.uint8)
-            if self.ac_diagrama.isChecked():                    # razão como diagrama (faixa com as cores do SAP)
-                from nucleo.diagrama import diagrama_elementos
-                raz_e = np.array([self.aisc.get(f, {}).get("razao", 0.0) for f in g["barra"]])
-                Pd, Fd, Vd = diagrama_elementos(self.proj.sap, pts, g["elementos"], raz_e, g["barra"], tam)
-                pl.add_mesh(malha, color=self._cores()["texto"], line_width=2, pickable=True)
-                if len(Fd):
-                    dg = pv.PolyData(Pd, faces=Fd)
-                    dg.point_data["cor"] = np.array([pv.Color(faixa_aisc(v)).int_rgb for v in Vd], np.uint8)
-                    pl.add_mesh(dg, scalars="cor", rgb=True, opacity=0.9, pickable=False, name="diagrama")
-            else:
-                pl.add_mesh(malha, scalars="cor", rgb=True, line_width=6, pickable=True)
-            LC.legenda_caixa(self, pl, [[t, c] for _, c, t in FAIXAS_AISC], "rectangle", (0.14, 0.2),
-                             "legenda_razao")
-            if self.ck_valores.isChecked():
-                meio = pts_s[elem_s].mean(axis=1)
-                raz = np.array([self.aisc.get(f, {}).get("razao", 0.0) for f in fs])
-                for k in self._espalhar(meio, raz, 0.035 * tam):
-                    rot_p.append(meio[k])
-                    rot_t.append(fmt(raz[k], 2) if raz[k] >= 0.005 else "0")
-            f_pior, pior = max(self.aisc.items(), key=lambda kv: kv[1]["razao"])
-            cab = (f"Razão {pior.get('norma', 'AISC 360-16')} ({pior['metodo']}) — envoltória de {len(self.proj.combos_aco())} "
-                   f"combinação(ões); máxima {fmt(pior['razao'], 2)} na barra {f_pior}")
+        if vista == "Razão (norma)":                      # linhas, diagrama ou perfis 3D (interface.janela.vista_razao)
+            from interface.janela.vista_razao import desenhar_razao
+            cab, _ = desenhar_razao(self, pl, combo, pts, g, pts_s, elem_s, fs, tam, rot_p, rot_t)
         elif vista == "Modo de flambagem" and rod and rod.modos:
             k = max(self.cb_modo.currentIndex(), 0)
             lam, phi = rod.modos[k]
@@ -294,6 +274,9 @@ class DesenhoMixin:
             malha.cell_data["barra"] = g["barra"]
             if solidos is not None:                       # linhas finas só para o clique; o sólido mostra o resultado
                 pl.add_mesh(malha, color="#455a64", line_width=1, opacity=0.25, pickable=True)
+            elif not diagrama_on:                         # em linhas: barra que é feixe de tubos com contorno
+                from interface.janela.feixe_vista import marcar_feixes
+                marcar_feixes(self, pl, pts, g["elementos"], g["barra"])
             if escalares is None:
                 if solidos is not None:
                     from interface.perfil_ui import desenhar_solido
@@ -368,8 +351,8 @@ class DesenhoMixin:
                     ator = pl.add_mesh(alvo, scalars=titulo, cmap=est.mapa, line_width=5, pickable=solidos is None,
                                        clim=(lo, hi), n_colors=est.n_cores or 256, show_scalar_bar=False,
                                        **({"above_color": COR_ACIMA_FATOR} if est.modo == "fator" else {}),
-                                       **({"smooth_shading": True, "ambient": 0.3, "diffuse": 0.7}
-                                          if solidos is not None else {}))
+                                       **({"smooth_shading": True, "ambient": 0.3, "diffuse": 0.7,
+                                           "name": "perfil_resultado"} if solidos is not None else {}))
                     lim_tot = (None if est.modo == "fator" else
                                limite_resultado(self.proj.sap, vista, escalares, g["barra"], og)[0])
                     self._legenda(pl, ator, vista, titulo, est, (larg, alt), fs_leg, lo, hi, lim_tot,

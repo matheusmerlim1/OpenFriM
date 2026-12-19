@@ -7,6 +7,7 @@ from interface.editor import EditorModelo
 from nucleo.projeto import Projeto, definir_opensees
 from interface.janela.dialogo_iges import DialogoIGES
 from nucleo import registro_erros as R
+from nucleo import pasta_trabalho as PT
 from nucleo.esboco_modelo.adotar import adotar
 from interface.janela.constantes import VERSAO
 
@@ -192,7 +193,7 @@ class ArquivoMixin:
         self.lembrar_arquivo(arquivo)                      # recentes (seta do Abrir) e a pasta
         if sdb:                                            # o projeto é gravado em texto ao lado do .sdb
             proj.arquivo = Path(arquivo).with_suffix(".$2k")
-            proj.pasta_trabalho = proj.arquivo.parent / f"{proj.arquivo.stem} - opensees"
+            proj.pasta_trabalho = PT.padrao(proj.arquivo)
         try:
             self._carregar(proj, progresso=prog.trecho(0.55, 1.0, so_barra=True))
         finally:
@@ -207,7 +208,7 @@ class ArquivoMixin:
         externo = not m.origem and (sdb or not O.e_projeto_openfrim(arquivo))
         if externo and not sdb:                            # exportado pelo SAP2000: o projeto fica ao lado (16/dez)
             proj.arquivo = O.arquivo_projeto(arquivo)
-            proj.pasta_trabalho = proj.arquivo.parent / f"{proj.arquivo.stem} - opensees"
+            proj.pasta_trabalho = PT.padrao(proj.arquivo)
         if externo:                                        # o arquivo do SAP2000 vira documento de origem
             self.registrar_origem(arquivo, "sap2000")
             self.modificado = True

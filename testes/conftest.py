@@ -9,6 +9,8 @@ os.environ["OPENFRIM_PERFIS_SW"] = os.path.join(os.path.dirname(__file__), "_sem
 # configurações da janela (QSettings) num .ini temporário — os testes não gravam no registro do usuário
 import tempfile  # noqa: E402
 os.environ["OPENFRIM_CONFIG"] = os.path.join(tempfile.mkdtemp(prefix="openfrim_teste_"), "config.ini")
+# pastas de trabalho (figuras/relatórios) numa temporária, nunca em %LOCALAPPDATA%\OpenFriM do usuário
+os.environ["OPENFRIM_TRABALHO"] = tempfile.mkdtemp(prefix="openfrim_trabalho_")
 # registro de erros dos testes fica numa pasta temporária, nunca no registro real do usuário
 os.environ["OPENFRIM_ERROS"] = tempfile.mkdtemp(prefix="openfrim_erros_")
 # QT_QPA_PLATFORM=offscreen não acha fonte nenhuma sozinho: o texto saía com a métrica de reserva (~70 % mais largo
@@ -20,6 +22,55 @@ if "QT_QPA_FONTDIR" not in os.environ and os.path.isdir(_FONTES):     # a plataf
 
 
 import pytest  # noqa: E402
+
+
+CHAVE_REAL = r"Software\opensees-interface"       # QSettings("opensees-interface", ...) do usuário (registro)
+
+
+def config_real() -> dict:
+    """Tudo o que está gravado nas configurações REAIS do usuário (registro do Windows, só leitura; {} fora dele)."""
+    try:
+        import winreg
+    except ImportError:
+        return {}
+    out = {}
+
+    def ler(caminho):
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, caminho) as k:
+                n_sub, n_val, _ = winreg.QueryInfoKey(k)
+                for i in range(n_val):
+                    nome, valor, _ = winreg.EnumValue(k, i)
+                    out[caminho + "\\" + nome] = valor
+                subs = [winreg.EnumKey(k, i) for i in range(n_sub)]
+        except OSError:
+            return
+        for sub in subs:
+            ler(caminho + "\\" + sub)
+    ler(CHAVE_REAL)
+    return out
+
+
+@pytest.fixture(autouse=True)
+def _nao_tocar_config_real():
+    """Nenhum teste pode mudar as configurações reais do usuário (19/dez: a lista de recentes REAL tinha arquivos
+    de pastas temporárias). O teste que mudar falha aqui, com as chaves alteradas — nada é desfeito nem apagado."""
+    antes = config_real()
+    yield
+    depois = config_real()
+    if depois == antes:
+        return
+    mudou = sorted(k for k in set(antes) | set(depois) if antes.get(k) != depois.get(k))
+    # o OpenFriM do usuário, aberto ao mesmo tempo, também grava ali: só é do teste o que cita pasta temporária
+    temp = {os.path.normcase(p) for p in (tempfile.gettempdir(), os.path.realpath(tempfile.gettempdir()))}
+
+    def novas(k):                                    # linhas novas do valor (a lista de recentes é 1 por linha)
+        return set(str(depois.get(k, "")).splitlines()) - set(str(antes.get(k, "")).splitlines())
+    do_teste = [k for k in mudou if any(t in os.path.normcase(x) for x in novas(k) for t in temp)]
+    if do_teste:
+        pytest.fail(f"o teste gravou nas configurações REAIS do usuário (QSettings opensees-interface): {do_teste}")
+    import warnings
+    warnings.warn(f"configurações reais mudaram durante o teste (OpenFriM aberto?): {mudou}")
 
 
 @pytest.fixture(autouse=True)

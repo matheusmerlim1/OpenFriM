@@ -204,8 +204,11 @@ class SimbolosMixin:
 
     def _numeros(self, pl, pts, elem, fs, ids):
         self._rotulos(pl, pts, [str(j) for j in ids], cor="#6a1b9a", tam=self._fonte() - 2)
-        if len(fs):
-            self._rotulos(pl, pts[elem].mean(axis=1), [str(f) for f in fs], cor="#1b5e20", tam=self._fonte() - 2)
+        if len(fs):                                        # barra que é feixe de N tubos: "12 ×3" (19/dez)
+            from interface.janela.feixe_vista import sufixo, tubos_por_barra
+            fx = tubos_por_barra(self.proj.sap)
+            self._rotulos(pl, pts[elem].mean(axis=1), [f"{f}{sufixo(fx, f)}" for f in fs], cor="#1b5e20",
+                          tam=self._fonte() - 2)
 
     def _desenhar_cargas(self, pl, nome, padroes: list[str] | None = None):
         """Setas das cargas nodais e distribuídas: de um padrão, de uma combinação (já multiplicadas pelos fatores)

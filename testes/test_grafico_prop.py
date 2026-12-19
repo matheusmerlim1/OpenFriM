@@ -285,5 +285,9 @@ def test_botao_estrutura_e_resultados_em_linhas_ou_perfis(j):
     chamadas.clear()
     j.desenhar()
     assert not chamadas                                                   # só nas linhas
+    assert j.ac_perfis.text() == "Resultados: linhas"                     # 19/dez: o de cima mostra o que está na tela
+    j.ac_perfis.trigger()                                                 # e, com resultado, muda o resultado
+    assert j.ck_perfis_res.isChecked() and not j.ck_perfis.isChecked() and j.ac_perfis.text() == "Resultados: perfis"
+    j.mostrar_resultado("Modelo (seções)")
     j.ac_perfis.trigger()
     assert j.ck_perfis.isChecked() and j.ac_perfis.text() == "Estrutura: perfis"

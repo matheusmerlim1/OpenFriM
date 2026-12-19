@@ -11,10 +11,24 @@ class FigurasMixin:
     """Print da janela, figura da vista e figura de utilização. (parte de Janela)."""
 
     # ---- imagens -----------------------------------------------------------------------------------------------
-    def _pasta_figuras(self) -> Path:
+    def _pasta_figuras(self, criar: bool = True) -> Path:
+        """Pasta das figuras do projeto; criar=False só para sugerir o nome no diálogo (sem criar pasta nenhuma)."""
         pasta = self.proj.pasta_trabalho / "figuras"
-        pasta.mkdir(parents=True, exist_ok=True)
+        if criar:
+            pasta.mkdir(parents=True, exist_ok=True)
         return pasta
+
+    def trabalho_ao_lado(self) -> bool:
+        """Pasta de trabalho ao lado do arquivo do projeto (escolha do usuário; padrão: pasta local do programa)."""
+        return self.cfg.value("trabalho/ao_lado", "0") == "1"
+
+    def definir_trabalho_ao_lado(self, on: bool):
+        """⚙ › Pasta de trabalho ao lado do arquivo: grava a escolha e muda a pasta do projeto aberto."""
+        from nucleo import pasta_trabalho as PT
+        self.cfg.setValue("trabalho/ao_lado", "1" if on else "0")
+        PT.AO_LADO = bool(on)
+        if self.proj:
+            self.proj.pasta_trabalho = PT.padrao(self.proj.arquivo)
 
     def barra_estado(self, estado: str | None, editando: str = "", cor: str = "#1565c0"):
         """Barra de status do SOLIDWORKS (embaixo, à direita): estado do esboço e o que está sendo editado."""
@@ -33,7 +47,7 @@ class FigurasMixin:
     def print_janela(self, arq: str | None = None) -> str | None:
         """Print da janela inteira (painéis + vista 3D), como aparece na tela."""
         if arq is None:
-            sug = str(self._pasta_figuras() / "janela.png") if self.proj else "janela.png"
+            sug = str(self._pasta_figuras(criar=False) / "janela.png") if self.proj else "janela.png"
             arq, _ = QFileDialog.getSaveFileName(self, "Print da janela", sug, "PNG (*.png)")
             if not arq:
                 return None
@@ -51,7 +65,10 @@ class FigurasMixin:
             vi = self.vista.interactor                    # só o retângulo da vista (a alça do painel fica à vista)
             r = QRect(vi.mapTo(self, QPoint(0, 0)), vi.size())
             esc = img.width() / max(self.width(), 1)
-            tmp = str(self._pasta_figuras() / "_vista_tmp.png")
+            import tempfile                                # temporário do sistema: nada na pasta do usuário
+            fd, tmp = tempfile.mkstemp(suffix=".png", prefix="openfrim_vista_")
+            import os
+            os.close(fd)
             off = pv.Plotter(off_screen=True, window_size=(int(r.width() * esc), int(r.height() * esc)))
             from interface import fundo_vista as FV            # print da janela: o fundo escolhido (preto…)
             FV.pintar(off, self.cfg, self.tema)
@@ -91,7 +108,7 @@ class FigurasMixin:
                 if d.exec() != QDialog.Accepted:
                     return None
                 titulos = d.titulos()
-            arq, _ = QFileDialog.getSaveFileName(self, "Imagem da vista", str(self._pasta_figuras() /
+            arq, _ = QFileDialog.getSaveFileName(self, "Imagem da vista", str(self._pasta_figuras(criar=False) /
                                                  f"figura_{len(self.figuras) + 1:02d}.png"), "PNG (*.png)")
             if not arq:
                 return None
