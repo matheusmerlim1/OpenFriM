@@ -142,6 +142,8 @@ class Janela(MenusMixin, BarraArquivoMixin, RibbonMixin, ArquivoMixin, AnaliseMi
         self.esb = ControleEsboco(self)
         from interface.navegacao import Navegacao
         self.nav = Navegacao(self)                           # mouse e atalhos do SOLIDWORKS na vista 3D
+        from interface.giro_pivo import GiroPivo
+        self.giro_pivo = GiroPivo(self)                      # girar em torno do perfil/chapa clicado (19/dez)
         self.vista.interactor.installEventFilter(self)      # Esc/Del/Enter com o foco na vista 3D
         self._menus()
         self._barra_ferramentas()

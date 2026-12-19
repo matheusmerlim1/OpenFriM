@@ -1,6 +1,6 @@
 """Navegação e atalhos no estilo do SOLIDWORKS.
 
-Mouse (vista 3D):  botão do meio = girar · Ctrl + meio = mover (pan) · Shift + meio = zoom · roda = zoom ·
+Mouse (vista 3D):  botão do meio = girar (em torno do perfil/chapa sob o cursor — interface/giro_pivo.py) · Ctrl + meio = mover (pan) · Shift + meio = zoom · roda = zoom ·
                    esquerdo = selecionar/desenhar (fora do esboço também gira, como antes) · duplo clique = fim da linha.
 Teclado (com o foco na vista): setas = girar 15° (Shift: 90°) · Ctrl + setas = mover · Alt + ←/→ = rolar ·
                    F = enquadrar · Z / Shift+Z = afastar / aproximar · Espaço = menu de orientação.
@@ -28,7 +28,7 @@ TECLA_VISTA = {Qt.Key_1: "Frontal", Qt.Key_2: "Posterior", Qt.Key_3: "Esquerda",
                Qt.Key_5: "Superior", Qt.Key_6: "Inferior", Qt.Key_7: "Isométrica", Qt.Key_8: "Normal a"}
 
 ATALHOS = [
-    ("Mouse", "Botão do meio", "Girar a vista"), ("Mouse", "Ctrl + botão do meio", "Mover a vista (pan)"),
+    ("Mouse", "Botão do meio", "Girar a vista (em torno do perfil ou chapa sob o cursor)"), ("Mouse", "Ctrl + botão do meio", "Mover a vista (pan)"),
     ("Mouse", "Shift + botão do meio", "Zoom"), ("Mouse", "Roda", "Zoom"),
     ("Mouse", "Duplo clique / botão direito", "Terminar a linha"),
     ("Vista", "Setas / Shift + setas", "Girar 15° / 90°"), ("Vista", "Ctrl + setas", "Mover a vista"),
