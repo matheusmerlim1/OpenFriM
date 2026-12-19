@@ -21,8 +21,8 @@ from nucleo import trelica3d as T3
 MODO = AP.TIPO
 FORMAS[MODO] = "Plataforma sobre esboço (contorno fechado)"
 FERRAMENTA = {"grade": "andaime", "envolve": "envolve", MODO: MODO}       # forma → ferramenta (botão)
-_MM = (10.0, 1e6, " mm", 0)
-_ALT = (0.0, 5000.0, " mm", 0)
+_MM = (10.0, 1e6, " mm", 1)
+_ALT = (0.0, 5000.0, " mm", 1)
 GC = ("plat_gc_h", "plat_gc_meio", "plat_rodape")
 CAMPOS = [
     ("forma", "Forma", "opcao", MODO, FORMAS),
@@ -38,7 +38,7 @@ CAMPOS = [
     ("plat_modo_t", "Travessas da plataforma", "opcao", "espaco", AP.MODOS_TRAV),
     ("plat_esp_t", "Espaçamento máx. das travessas", "num", AP.PADRAO["plat_esp_t"], _MM),
     ("plat_n_t", "Travessas intermediárias por vão", "num", AP.PADRAO["plat_n_t"], (0.0, 20.0, "", 0)),
-    ("plat_ponta", "Pontas das travessas além do lado", "num", AP.PADRAO["plat_ponta"], (0.0, 1000.0, " mm", 0)),
+    ("plat_ponta", "Pontas das travessas além do lado", "num", AP.PADRAO["plat_ponta"], (0.0, 1000.0, " mm", 1)),
     ("plat_gc", "Guarda-corpo", "opcao", "com", AP.GUARDA),
     ("plat_gc_h", "Corrimão acima do piso", "num", AP.PADRAO["plat_gc_h"], _ALT),
     ("plat_gc_meio", "Travessão intermediário (0 = sem)", "num", AP.PADRAO["plat_gc_meio"], _ALT),

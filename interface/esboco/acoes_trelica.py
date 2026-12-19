@@ -17,7 +17,7 @@ from nucleo import trelica3d as T3
 from nucleo import trelica_geo as TG
 from nucleo import trelica_orientar as TO
 
-_MM = (10.0, 1e6, " mm", 0)
+_MM = (10.0, 1e6, " mm", 1)
 _SIM_NAO = {True: "Diagonais e montantes rotulados nas pontas", False: "Tudo soldado (ligações rígidas)"}
 FORMAS = {"grade": "Retângulo em planta (grade de vãos)", "envolve": "Em volta de um objeto (pilar, coluna…)"}
 
@@ -47,8 +47,8 @@ CONF_TRELICA = {
                   (1.0, 20.0, "", 0)),
                  ("b0", "Largura no início", "num", T3.PADRAO["b0"], _MM),
                  ("h0", "Altura no início", "num", T3.PADRAO["h0"], _MM),
-                 ("b1", "Largura no fim (0 = igual)", "num", 0.0, (0.0, 1e6, " mm", 0)),
-                 ("h1", "Altura no fim (0 = igual)", "num", 0.0, (0.0, 1e6, " mm", 0)),
+                 ("b1", "Largura no fim (0 = igual)", "num", 0.0, (0.0, 1e6, " mm", 1)),
+                 ("h1", "Altura no fim (0 = igual)", "num", 0.0, (0.0, 1e6, " mm", 1)),
                  ("painel", "Comprimento do painel", "num", T3.PADRAO["painel"], _MM),
                  ("padrao", "Diagonais", "opcao", "x", TG.PADROES),
                  ("rot", "Giro da seção", "num", 0.0, (-180.0, 180.0, " °", 1)),
@@ -56,8 +56,8 @@ CONF_TRELICA = {
                  ("planta", "Travamento em planta (4+ banzos)", "opcao", "nenhum", TG.PLANTA),
                  ("planta_n", "Planta a cada N painéis", "num", 1.0, (1.0, 1000.0, "", 0)),
                  ("pontas", "Pontas", "opcao", "ambas", TG.PONTAS),
-                 ("recuo0", "Recuo no início (− = balanço)", "num", 0.0, (-1e5, 1e5, " mm", 0)),
-                 ("recuo1", "Recuo no fim (− = balanço)", "num", 0.0, (-1e5, 1e5, " mm", 0)),
+                 ("recuo0", "Recuo no início (− = balanço)", "num", 0.0, (-1e5, 1e5, " mm", 1)),
+                 ("recuo1", "Recuo no fim (− = balanço)", "num", 0.0, (-1e5, 1e5, " mm", 1)),
                  ("rotuladas", "Ligações", "opcao", True, _SIM_NAO)]
                 + _perfis((("banzo", "Banzos"), ("montante", "Montantes"), ("diagonal", "Diagonais"),
                            ("planta", "Travamento em planta")))),
@@ -91,8 +91,8 @@ CONF_TRELICA = {
                  ("parede", "Parede do tubo", "num", A.TUBO_T, (0.5, 200.0, " mm", 1)),
                  ("diagonais", "Diagonais nas faces", "opcao", "zigue", A.DIAGONAIS),
                  ("faces", "Faces com diagonal", "opcao", "todas", A.FACES),
-                 ("ponta", "Pontas além do montante", "num", 0.0, (0.0, 5000.0, " mm", 0)),
-                 ("mont_topo", "Montantes acima do último nível", "num", 0.0, (0.0, 1e5, " mm", 0)),
+                 ("ponta", "Pontas além do montante", "num", 0.0, (0.0, 5000.0, " mm", 1)),
+                 ("mont_topo", "Montantes acima do último nível", "num", 0.0, (0.0, 1e5, " mm", 1)),
                  ("n_long", "Tubos em cada longarina", "num", 1, (1.0, 20.0, "", 0)),
                  ("n_trav", "Tubos em cada travessa", "num", 1, (1.0, 20.0, "", 0)),
                  ("n_long_topo", "Longarina do topo (0 = igual)", "num", 0, (0.0, 20.0, "", 0)),
@@ -138,8 +138,8 @@ class AcoesTrelicaMixin:
         if any(c[2] == "secao" for c in campos):               # Tipo › Norma › tamanho (interface/seletor_perfil)
             from interface.seletor_grupos import grupos_por_tipo
             grupos = grupos_por_tipo(self.m)
-        self.pfs.carregar(titulo, ajuda, [(c[0], c[1], c[2], c[3], grupos if c[2] == "secao" else c[4])
-                                          for c in campos])
+        self.pfs.carregar(titulo, ajuda, [(c[0], c[1], c[2], c[3], grupos if c[2] == "secao" else
+                                           c[4](self.m) if callable(c[4]) else c[4]) for c in campos])  # destinos
         for c in campos:
             if c[2] == "secao":
                 self.pfs.campos[c[0]].setToolTip(_DICA_PERFIL)
@@ -156,6 +156,7 @@ class AcoesTrelicaMixin:
                 cs[f"vaos_{s}"].setEnabled(lista)
         from interface.esboco.campos_trelica import habilitar
         habilitar(self.m, cs, self.pfs.valores())
+        self.pontos_digitados()                                # Incluir tubo: X; Y; Z digitados (acoes_tubos)
 
     def clique_trelica(self, x, y) -> bool:
         j, modo = self.j, self.ferr_solda

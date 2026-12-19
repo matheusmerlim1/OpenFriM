@@ -23,8 +23,8 @@ from nucleo import esboco as S
 from nucleo import trelica3d as T3
 
 MODO = AV.TIPO
-_MM = (10.0, 1e6, " mm", 0)
-_COORD = (-1e7, 1e7, " mm", 0)
+_MM = (10.0, 1e6, " mm", 1)
+_COORD = (-1e7, 1e7, " mm", 1)
 _DIR = (-1.0, 1.0, "", 3)
 EIXO = ("env_cx", "env_cy", "env_cz", "env_ux", "env_uy", "env_uz")
 CAMPOS = [
@@ -33,12 +33,12 @@ CAMPOS = [
     ("env_modo", "Raio definido por", "opcao", "raio", AV.MODOS_RAIO),
     ("env_raio", "Raio de atuação", "num", AV.PADRAO["env_raio"], _MM),
     ("env_obj_d", "Ø / largura do objeto", "num", AV.PADRAO["env_obj_d"], (0.0, 1e6, " mm", 1)),
-    ("env_folga", "Folga objeto → tubo", "num", AV.PADRAO["env_folga"], (0.0, 1e5, " mm", 0)),
+    ("env_folga", "Folga objeto → tubo", "num", AV.PADRAO["env_folga"], (0.0, 1e5, " mm", 1)),
     ("altura", "Altura (ao longo do eixo)", "num", 6000.0, _MM),
     ("env_base", "Início acima do pé do eixo", "num", 0.0, _COORD),
     ("nivel", "Passo entre anéis", "num", 1500.0, _MM),
     ("diagonais", "Diagonais nas faces", "opcao", "zigue", AV.DIAGONAIS),
-    ("env_prolong", "Pontas além do canto", "num", AV.PADRAO["env_prolong"], (0.0, 5000.0, " mm", 0)),
+    ("env_prolong", "Pontas além do canto", "num", AV.PADRAO["env_prolong"], (0.0, 5000.0, " mm", 1)),
     ("env_giro", "Giro do polígono", "num", AV.PADRAO["env_giro"], (-180.0, 180.0, " °", 1)),
     ("base", "Pé", "opcao", True, {True: "Anel no pé", False: "Pé livre"}),
     ("diametro", "Diâmetro do tubo", "num", A.TUBO_D, (5.0, 2000.0, " mm", 1)),

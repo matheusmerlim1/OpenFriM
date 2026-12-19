@@ -1,16 +1,35 @@
 """Andaime tubo a tubo na vista: Ajustar tubo (os tubos clicados passam a N tubos juntos de Ø × parede — 3 tubos
-viram 2 ou 5 sem redesenhar), Remover tubo e Incluir tubo (entre dois nós). Cada clique pega o TUBO inteiro da
+viram 2 ou 5 sem redesenhar), Remover tubo e Incluir tubo (entre dois pontos: nó, meio de barra ou
+coordenada X, Y, Z digitada — 19/dez —, na feature escolhida ou fora delas). Cada clique pega o TUBO inteiro da
 feature (mesmo partido em várias barras) e o que se muda fica guardado na feature: vale quando ela for refeita.
 Mesmo PropertyManager e cliques/✓/✗ das ferramentas de soldagem (acoes_soldagem)."""
 from __future__ import annotations
 
+import numpy as np
+
 from nucleo import andaime as A
 from nucleo import trelica3d as T3
+from nucleo.unidades_texto import ponto_mm
 
 _N = ("tubos", "Tubos juntos (feixe)", "num", 1, (1.0, 20.0, "", 0))
 _D = ("diametro", "Diâmetro do tubo", "num", A.TUBO_D, (5.0, 2000.0, " mm", 1))
 _T = ("parede", "Parede do tubo", "num", A.TUBO_T, (0.5, 200.0, " mm", 1))
 PAPEIS = {p: p.capitalize() for p in A.PAPEIS} | {"banzo": "Banzo"}
+AUTO, SOLTA = "auto", "solta"
+_DICA_PT = "X; Y; Z em mm (ou \"X, Y, Z\" colado) — ou clique num nó/barra na vista"
+PONTOS = ("ponto_a", "ponto_b")
+
+
+def destinos(m) -> dict:
+    """Opções de "Feature de destino": automática, cada feature de tubos do modelo e fora das features."""
+    return {AUTO: "Automática (feature dos pontos)",
+            **{t["nome"]: t["nome"] for t in T3.lista(T3._e(m))},
+            SOLTA: "Nenhuma: tubo solto (fora das features)"}
+
+
+def _fmt(p) -> str:
+    from interface.editor_abas.util import fmt
+    return "; ".join(fmt(float(c), 1) for c in p)
 
 CONF_TUBOS = {
     "tubo": ("Ajustar tubo", "Clique nos tubos (clique de novo tira). Todos passam a ter o nº de tubos juntos e o "
@@ -19,8 +38,12 @@ CONF_TUBOS = {
                      "quando o andaime/treliça for refeito.", []),
     "incluir_tubo": ("Incluir tubo", "Clique em dois pontos — nó ou barra (vale o MEIO da barra, que é dividida "
                      "ali): o tubo novo liga os dois e entra na feature desses pontos. Ex.: travessa intermediária "
-                     "do meio de uma longarina ao meio da outra.",
-                     [("papel", "Função", "opcao", "diagonal", PAPEIS), _N, _D, _T]),
+                     "do meio de uma longarina ao meio da outra. Ou digite X; Y; Z de cada ponta e escolha a "
+                     "feature de destino.",
+                     [("destino", "Feature de destino", "opcao", AUTO, destinos),
+                      ("ponto_a", "Ponto 1 (X; Y; Z)", "texto", "", _DICA_PT),
+                      ("ponto_b", "Ponto 2 (X; Y; Z)", "texto", "", _DICA_PT),
+                      ("papel", "Função", "opcao", "diagonal", PAPEIS), _N, _D, _T]),
 }
 MODOS_TUBOS = tuple(CONF_TUBOS)
 
@@ -52,6 +75,7 @@ class AcoesTubosMixin:
                 pts[:] = (pts + [(ref, p.copy())])[-2:]
             self._fs_pts = [q for _, q in pts]
             self.pfs.definir_sel(" → ".join(r for r, _ in pts) or "—")
+            self._escrever_pontos()
             j.desenhar()
             return True
         f = j.entidade_na_tela(x, y, "barras")
@@ -103,10 +127,59 @@ class AcoesTubosMixin:
                 j.log(f"Ajustar tubo: {n} tubo(s) → {int(v['tubos'])} × Ø{v['diametro']:g} × {v['parede']:g} mm.")
             else:
                 a, b = (q for _, q in fs["pontos"])
-                nome = T3.incluir_tubo(m, a, b, v["papel"], int(v["tubos"]), v["diametro"], v["parede"])
+                dest = v.get("destino") or AUTO
+                nome = T3.incluir_tubo(m, a, b, v["papel"], int(v["tubos"]), v["diametro"], v["parede"],
+                                       nome=None if dest in (AUTO, SOLTA) else dest, solta=dest == SOLTA)
                 j.log(f"Incluir tubo: {int(v['tubos'])} × Ø{v['diametro']:g} × {v['parede']:g} mm"
                       + (f" em {nome}." if nome else " (barra solta)."))
         except ValueError as ex:
             j.log(f"{CONF_TUBOS[modo][0]}: {ex}.")
             return False
         return True
+
+    # ---- Incluir tubo: pontas digitadas (19/dez) -------------------------------------------------------------------
+    def _escrever_pontos(self):
+        """Pontas clicadas → campos X; Y; Z (sem disparar a leitura de volta)."""
+        pts = self._fs.get("pontos", [])
+        for k, ch in enumerate(PONTOS):
+            w = self.pfs.campos.get(ch)
+            if w is not None:
+                w.blockSignals(True)
+                w.setText(_fmt(pts[k][1]) if k < len(pts) else "")
+                w.setStyleSheet("")
+                w.blockSignals(False)
+
+    def pontos_digitados(self):
+        """Campos X; Y; Z → pontas do tubo (a que bate com a clicada continua "nó N"/"meio da barra N"); campo que
+        não é ponto fica vermelho, com o erro na dica, e não muda a ponta."""
+        cs, fs = self.pfs.campos, self._fs
+        if self.ferr_solda != "incluir_tubo" or not all(ch in cs for ch in PONTOS):
+            return
+        velhos = list(fs.get("pontos", []))
+        novos = []
+        for k, ch in enumerate(PONTOS):
+            w, txt = cs[ch], cs[ch].text().strip()
+            w.setStyleSheet("")
+            w.setToolTip(_DICA_PT)
+            if not txt:
+                continue
+            try:
+                p = np.array(ponto_mm(txt), float)
+            except ValueError as ex:
+                w.setStyleSheet("QLineEdit { color: #c62828; }")
+                w.setToolTip(str(ex))
+                if k < len(velhos):
+                    novos.append(velhos[k])
+                continue
+            ant = velhos[k] if k < len(velhos) else None
+            novos.append(ant if ant is not None and np.linalg.norm(ant[1] - p) <= 0.06 else (f"({_fmt(p)})", p))
+        fs["pontos"] = novos
+        self._fs_pts = [q for _, q in novos]
+        self.pfs.definir_sel(" → ".join(r for r, _ in novos) or "—")
+        pl = getattr(self.j, "vista", None)
+        if pl is not None:                                    # bolinhas das pontas (a prévia do tubo vem depois)
+            pl.remove_actor("solda_sel")
+            if novos:
+                import pyvista as pv
+                pl.add_mesh(pv.PolyData(np.array(self._fs_pts, float)), color="#ff6f00", point_size=14,
+                            render_points_as_spheres=True, pickable=False, name="solda_sel", reset_camera=False)
