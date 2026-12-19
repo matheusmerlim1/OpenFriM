@@ -210,6 +210,8 @@ def gerar(m, t: dict) -> list[int]:
         novas += fs
         papel_de.update(dict.fromkeys(fs, papel))
     TO.aplicar(m, t, papel_de)                                # perfis abertos: giro, inserção, excentricidade
+    from nucleo.giro_barra import reaplicar as _giros
+    _giros(m, t, novas, reais)                                # giro barra a barra guardado na feature (19/dez)
     if desl:                                                  # abraçadeiras entre os tubos afastados
         from nucleo import andaime_exc as AE
         reais = [(a, b, p) for a, b, p, _ in tubos(m, t)]
@@ -303,6 +305,7 @@ def remover_tubos(m, fs) -> int:
         t["extras"] = [x for x in t["extras"] if x[0] not in ks]
         for k in ks:
             t["ajustes"].pop(k, None)
+            t.get("giros", {}).pop(k, None)
         if t["tipo"] == TUBOS and not t["extras"]:            # Tubos-N sem tubo nenhum: a feature sai
             apagar(m, t["nome"])
         else:

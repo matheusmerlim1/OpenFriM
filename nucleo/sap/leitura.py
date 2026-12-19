@@ -311,6 +311,8 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
     m.esboco = _ler_esboco(T)
     from nucleo.linha_tempo import TABELA as _T_TEMPO, ler_s2k as _ler_tempo
     _ler_tempo(m, T.get(_T_TEMPO), rf, rj)
+    from nucleo.giro_barra import TABELA as _T_GIRO, ler_s2k as _ler_giro
+    _ler_giro(m, T.get(_T_GIRO), rf)                   # giro barra a barra (19/dez)
     if m.esboco.get("chapas"):                         # furos e malha das chapas saem do esboço
         from nucleo.chapas import reconstruir
         reconstruir(m)

@@ -3,7 +3,7 @@
 - ArvoreEstudo: árvore do estudo (Peças por perfil, Acessórios de fixação, Cargas externas por padrão, Combinações).
   Clique = mostra/destaca na vista 3D; duplo clique ou botão direito › Editar = abre o PropertyManager;
   caixa de cada padrão = mostra ou esconde as cargas dele na vista "Cargas (todas)".
-- PainelPM: PropertyManager com ✓ / ✗ no topo para Link, Área, Vento (barras atingidas) e Material. Seleção feita
+- PainelPM: PropertyManager com ✓ / ✗ no topo para Link, Área, Vento (barras atingidas), Material e Girar perfil. Seleção feita
   clicando nos nós/barras da vista 3D (clicar de novo tira da lista). Força, momento, distribuída, concentrada e
   fixação ficam no painel de cargas (interface/janela/carga_clique.py, 18/dez).
 """
@@ -34,10 +34,11 @@ from interface.estudo_pm.pm_selecao import SelecaoPMMixin
 from interface.estudo_pm.pm_aplicar import AplicarPMMixin
 from interface.estudo_pm.pm_material import MaterialPMMixin
 from interface.estudo_pm.pm_cinta import CintaPMMixin
+from interface.estudo_pm.pm_girar import GirarPMMixin
 
 
-class PainelPM(AbrirPMMixin, SelecaoPMMixin, AplicarPMMixin, MaterialPMMixin, CintaPMMixin, QWidget):
-    """PropertyManager: um painel por comando (link, área, vento, material)."""
+class PainelPM(AbrirPMMixin, SelecaoPMMixin, AplicarPMMixin, MaterialPMMixin, CintaPMMixin, GirarPMMixin, QWidget):
+    """PropertyManager: um painel por comando (link, área, vento, material, girar perfil)."""
     ok = Signal()
     cancelar = Signal()
     aplicar_continuar = Signal()      # ⟳: aplica e deixa o painel aberto para a próxima carga (16/dez)
@@ -46,7 +47,7 @@ class PainelPM(AbrirPMMixin, SelecaoPMMixin, AplicarPMMixin, MaterialPMMixin, Ci
 
     TITULOS = {"link": "Link (prender nós sem barra)",
                "area": "Área (laje, piso, chapa)", "vento": "Vento — barras atingidas",
-               "material": "Material dos perfis"}
+               "material": "Material dos perfis", "girar": "Girar perfil"}
     GDL_LINK = ("U1 (axial)", "U2 (corte)", "U3 (corte)", "R1 (torção)", "R2 (flexão)", "R3 (flexão)")
 
     def __init__(self, parent=None):
@@ -131,6 +132,7 @@ class PainelPM(AbrirPMMixin, SelecaoPMMixin, AplicarPMMixin, MaterialPMMixin, Ci
         self.ck_area_carga.toggled.connect(lambda *_: self._area_habilitar())
         v.addWidget(self.g_area)
         self._montar_material(v)
+        self._montar_girar(v)                                  # Girar perfil barra a barra (19/dez)
 
         # link (como o Link do SAP2000: prende uma peça a outra por nós que não se tocam)
         self.g_link = QGroupBox("Tipo de link")
@@ -182,4 +184,4 @@ class PainelPM(AbrirPMMixin, SelecaoPMMixin, AplicarPMMixin, MaterialPMMixin, Ci
     # ---- estado ----------------------------------------------------------------------------------------------
     @property
     def alvo(self) -> str:
-        return "barras" if self.modo in ("area", "vento", "material") else "nos"
+        return "barras" if self.modo in ("area", "vento", "material", "girar") else "nos"

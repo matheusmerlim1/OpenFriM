@@ -272,6 +272,17 @@ def _icone_perfil(nome, p, pen, ponto, azul, cinza, laranja) -> bool:
         pen(azul, 1.2)
         p.drawPolygon(_pol((5, 10), (10, 3), (28, 3), (23, 10)))
         p.setBrush(Qt.NoBrush)
+    elif nome == "girar_perfil":                              # seção em L com a seta de giro em volta (19/dez)
+        p.setBrush(QColor(120, 170, 230, 160))
+        pen(azul, 1.4)
+        p.drawPolygon(_pol((11, 9), (15, 9), (15, 19), (23, 19), (23, 23), (11, 23)))
+        p.setBrush(Qt.NoBrush)
+        pen(laranja, 2.4)
+        p.drawArc(QRectF(4, 3, 24, 26), 40 * 16, 280 * 16)
+        p.setBrush(laranja)
+        p.setPen(Qt.NoPen)
+        p.drawPolygon(_pol((27, 3), (28.5, 11), (21, 8.5)))
+        p.setBrush(Qt.NoBrush)
     elif nome == "cores":                                     # três linhas de cores diferentes
         for k, c in enumerate(("#1565c0", "#ef6c00", "#2e7d32")):
             pen(QColor(c), 3.2)

@@ -164,6 +164,8 @@ class SelecaoMixin:
                 self._desenhar_links(pl, self.pm.pares_link(), cor="#43a047", nome="previa_link", largura=5)
             else:
                 (nos if self.pm.alvo == "nos" else barras).extend(self.pm.sel)
+                if self.pm.modo == "girar":                      # prévia do perfil girado (19/dez)
+                    self.pm.desenhar_previa_girar(pl)
         elif self.destaque:
             cor = "#00b8d4"
             if self.destaque[0] == "secao":

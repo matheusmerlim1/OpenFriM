@@ -5,7 +5,7 @@ import numpy as np
 from nucleo import modelador as M
 
 
-MODOS_CONTINUAR = ("link",)
+MODOS_CONTINUAR = ("link", "girar")
 
 
 class AbrirPMMixin:
@@ -23,11 +23,17 @@ class AbrirPMMixin:
                             "Clique nas BARRAS que recebem o vento (clicar de novo tira); ✓ volta à janela do vento."
                             if modo == "vento" else
                             "Escolha o material e clique nos PERFIS (barras) que o recebem — clicar de novo tira."
-                            if modo == "material" else "Clique nas BARRAS na vista 3D (clicar de novo tira).")}[self.alvo]
+                            if modo == "material" else
+                            "Clique nos PERFIS (barras) a girar — clicar de novo tira. A prévia laranja mostra o "
+                            "perfil girado." if modo == "girar" else
+                            "Clique nas BARRAS na vista 3D (clicar de novo tira).")}[self.alvo]
         self.lb_ajuda.setText(ajuda + " ✓ aplica, ✗ cancela.")
         self.g_link.setVisible(modo == "link")
         self.g_area.setVisible(modo == "area")
         self.g_mat.setVisible(modo == "material")
+        self.g_gir.setVisible(modo == "girar")
+        if modo == "girar":
+            self._gir_preencher()
         if modo == "material":
             self._mat_preencher()
         if modo == "area":

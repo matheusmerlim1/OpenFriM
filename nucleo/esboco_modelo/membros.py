@@ -87,7 +87,8 @@ def aplicar_perfil_trechos(m, trechos, perfil: str, tol: float = 1.0) -> tuple[l
 
 
 def alinhar_barras(m, barras, cardinal: int | None = None, ang: float | None = None):
-    """Ponto de inserção e rotação do perfil nas barras (None = não muda)."""
+    """Ponto de inserção e rotação do perfil nas barras (None = não muda); a rotação soma o giro próprio da barra
+    (b["giro"], nucleo.giro_barra) — editar o membro não desfaz o giro barra a barra."""
     from nucleo.modelador import INSERCAO
     if cardinal is not None and cardinal not in INSERCAO.values():
         raise ValueError(f"ponto de inserção inválido: {cardinal}")
@@ -95,7 +96,7 @@ def alinhar_barras(m, barras, cardinal: int | None = None, ang: float | None = N
         if cardinal is not None:
             m.barras[f]["cardinal"] = int(cardinal)
         if ang is not None:
-            m.barras[f]["ang"] = float(ang) % 360.0
+            m.barras[f]["ang"] = (float(ang) + float(m.barras[f].get("giro", 0.0) or 0.0)) % 360.0
 
 
 def registrar_importadas(m, linhas, grupos: list[dict], membros: set[int], perfil: str, tol: float,

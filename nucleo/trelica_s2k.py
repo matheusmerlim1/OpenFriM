@@ -3,7 +3,7 @@ as barras geradas e a edição tubo a tubo. Separado de nucleo/trelica3d.py (17/
 reexporta linhas_s2k e ler_s2k."""
 from __future__ import annotations
 
-from nucleo import andaime_formas as AV, mao_francesa as MF
+from nucleo import andaime_formas as AV, giro_barra as GB, mao_francesa as MF
 from nucleo import trelica_geo as TG, trelica_orientar as TO
 
 _NUM = ("tubos", "b0", "h0", "b1", "h1", "painel", "rot", "altura", "nivel", "vao_c", "vao_l", "diametro", "parede") \
@@ -21,7 +21,7 @@ def linhas_s2k(e: dict) -> list[dict]:
              "Barras": ";".join(map(str, t["barras"])) or "-",
              "Removidos": ";".join(t.get("removidos", [])) or "-",
              "Ajustes": ";".join(f"{k}:{n:g}:{D:g}:{tw:g}" for k, (n, D, tw) in t.get("ajustes", {}).items()) or "-",
-             "Extras": ";".join(f"{k}:{p}" for k, p in t.get("extras", [])) or "-"}
+             "Extras": ";".join(f"{k}:{p}" for k, p in t.get("extras", [])) or "-", "Giros": GB.texto_feature(t)}
         d.update({k.capitalize(): "Yes" if t.get(k, PADRAO[k]) else "No" for k in _SIM})
         d.update({k.capitalize(): float(t.get(k, PADRAO[k])) for k in _NUM})
         d.update({k.capitalize(): str(t.get(k, PADRAO[k]) or "-") for k in _TXT})
@@ -50,6 +50,8 @@ def ler_s2k(linhas: list[dict] | None) -> list[dict]:
             for k in _NUM:
                 t[k] = float(str(r.get(k.capitalize(), PADRAO[k])).replace(",", "."))
             t["tubos"] = int(t["tubos"])
+            if GB.ler_feature(r.get("Giros")):                # giro barra a barra (só se houver: feature igual à nova)
+                t["giros"] = GB.ler_feature(r.get("Giros"))
             for k in _TXT:
                 v = str(r.get(k.capitalize(), PADRAO[k]))
                 t[k] = "" if v == "-" else v
