@@ -133,6 +133,35 @@ def elementos(m) -> list[dict]:
         tipo = _tipo(m, U, ini, fim, p0, p1)
         if tipo:
             out.append({"barras": cadeia, "nos": [ini, fim], "L": L, "U": U, "balanco": bal, "tipo": tipo})
+    return _so_vigas_carregadas(m, out)
+
+
+def _carga_direta(m) -> tuple[set, set]:
+    """(barras, nós) com carga aplicada diretamente (barra, ponto, nó, área) em algum padrão — sem o peso próprio."""
+    bs, ns = set(), set()
+    for pad in getattr(m, "padroes", {}).values():
+        bs.update(c.barra for c in getattr(pad, "barras", []))
+        bs.update(c.barra for c in getattr(pad, "pontos", []))
+        ns.update(j for j, _ in getattr(pad, "nos", []))
+        for c in getattr(pad, "areas", []):
+            nos_a = set(getattr(m, "areas", {}).get(c.area, {}).get("nos", []))
+            bs.update(f for f, b in m.barras.items() if b["i"] in nos_a and b["j"] in nos_a)
+    return bs, ns
+
+
+def _so_vigas_carregadas(m, els: list) -> list:
+    """Viga = elemento que recebe carga (no vão ou nos nós internos); barra de treliçamento/travamento sem carga
+    própria (só peso próprio) não é viga da Tabela C.1 (20/dez: tubo de 250 mm do treliçado da coluna aparecia como
+    viga de piso). Modelo sem nenhuma carga além do peso próprio: todas as vigas ficam."""
+    bs, ns = _carga_direta(m)
+    if not bs and not ns:
+        return els
+    out = []
+    for el in els:
+        fs = [f for f, _ in el["barras"]]
+        internos = {m.barras[f][k] for f in fs for k in ("i", "j")} - set(el["nos"])
+        if el["tipo"] != "viga" or bs.intersection(fs) or ns & internos:
+            out.append(el)
     return out
 
 

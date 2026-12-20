@@ -87,3 +87,17 @@ def test_montante_e_diagonal_de_trelica_nao_sao_pilar():
     assert t((0, 0, 5000), (500, 0, 5600), 3, 4) is None              # diagonal ~50°
     assert t((0, 0, 5000), (6000, 0, 5000), 3, 4) == "viga"
     assert t((0, 0, 5000), (6000, 0, 6000), 3, 4) == "viga"           # cobertura inclinada ~9°
+
+
+def test_viga_so_com_carga_direta():
+    """20/dez: treliçamento sem carga própria não é viga da Tabela C.1; viga com carga no nó interno ou na barra é."""
+    import numpy as np
+    j = {1: (0, 0, 0), 2: (1000, 0, 0), 3: (2000, 0, 0), 4: (0, 500, 0), 5: (2000, 500, 0)}
+    barras = {1: {"i": 1, "j": 2}, 2: {"i": 2, "j": 3}, 3: {"i": 4, "j": 5}}
+    pad = SimpleNamespace(barras=[], pontos=[], nos=[(2, np.zeros(6))], areas=[])
+    m = SimpleNamespace(juntas={k: np.array(v, float) for k, v in j.items()}, barras=barras, padroes={"Q": pad},
+                        restricoes={1: (True,) * 6, 3: (True,) * 6, 4: (True,) * 6, 5: (True,) * 6}, links={})
+    els = FE.elementos(m)
+    assert [sorted(f for f, _ in e["barras"]) for e in els] == [[1, 2]]           # a 3 (sem carga) sai
+    pad.nos = []
+    assert len(FE.elementos(m)) == 2                                              # sem carga nenhuma: todas ficam
