@@ -291,3 +291,22 @@ def test_seta_concentrada_em_destaque_so_na_memoria(j, tmp_path):
     j.cb_vista.setCurrentText("Cargas")
     j.desenhar()
     assert j._setas_fig_info == []
+
+
+def test_conclusao_logo_depois_das_referencias(j, tmp_path):
+    """20/dez: a CONCLUSÃO vem no início (depois das REFERÊNCIAS): se atende, fatores aplicados e resumo por perfil."""
+    import docx
+    m, combos = portico(j, "NBR 8800:2008")
+    dados = {"numero": "MC-T", "titulo": "T", "verificar": True, "criterios": "Coeficiente dinâmico ψ = 1,15"}
+    feitos = j.gerar_relatorio({"word": tmp_path / "mc.docx"}, combos, ["Deformada"], dados)
+    d = docx.Document(str(feitos["word"]))
+    h1 = [p.text for p in d.paragraphs if p.style.name == "Heading 1"]
+    assert h1.index("3. CONCLUSÃO") == h1.index("2. REFERÊNCIAS") + 1 and "4. METODOLOGIA" in h1
+    assert sum("CONCLUSÃO" in t for t in h1) == 1                      # não repete no fim
+    ps = [p.text for p in d.paragraphs]
+    i = ps.index("3. CONCLUSÃO")
+    assert ps[i + 1].startswith("A estrutura ")
+    x = texto_docx(feitos["word"])
+    for t in ("Critérios e fatores aplicados", "γa1 = 1,10", "ψ = 1,15", "Resumo dos resultados", "W250X32.7"):
+        assert t in x, t
+    assert x.index("Critérios e fatores aplicados") < x.index("METODOLOGIA")

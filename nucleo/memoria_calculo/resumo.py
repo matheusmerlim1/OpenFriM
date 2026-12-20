@@ -1,0 +1,82 @@
+"""Conclusão no início da memória (20/dez, pedido do usuário): logo depois das REFERÊNCIAS, se a estrutura atende ou
+não, os fatores aplicados e o resumo dos resultados por perfil — em tabelas. Os resultados só existem no fim da
+geração; a seção é marcada no lugar certo (marcar) e preenchida no fim (escrever), movendo os elementos do Word."""
+from __future__ import annotations
+
+from nucleo.memoria import br
+from nucleo.memoria_calculo import criterios as CR
+
+
+def marcar(doc, num):
+    """Título da seção CONCLUSÃO e um parágrafo-âncora; devolve a âncora (onde o conteúdo entra depois)."""
+    doc.titulo(num.sec("CONCLUSÃO"))
+    return doc.d.add_paragraph()
+
+
+def _fatores(norma: str, metodo: str) -> str:
+    fat = list(CR.FATORES.get(CR._chave(norma, metodo), []))
+    if "14762" in norma:
+        fat += [(f"NBR 14762 — {d}", v, i) for d, v, i in CR.FATORES_14762]
+    vistos, out = set(), []
+    for d, v, i in fat:
+        if d != "Critério" and (v, d.startswith("NBR 14762")) not in vistos:
+            vistos.add((v, d.startswith("NBR 14762")))
+            out.append(f"{v} ({d.split(' — ')[-1].lower()}, {i})")
+    return "; ".join(out) or "—"
+
+
+def _por_secao(aisc: dict) -> list[list]:
+    pior: dict = {}
+    for f, r in aisc.items():
+        if r["razao"] > pior.get(r["secao"], (-1, None))[0]:
+            pior[r["secao"]] = (r["razao"], f)
+    return [[s, br(rz, 3), str(f), aisc[f]["combo"], "ATENDE" if rz <= 1 else "NÃO ATENDE"]
+            for s, (rz, f) in sorted(pior.items(), key=lambda kv: -kv[1][0])]
+
+
+def _flecha(flecha, lim: float):
+    """(razão, texto, ok) do deslocamento que governa; None sem verificação."""
+    if not flecha:
+        return None
+    g = flecha[0]
+    if isinstance(g, dict):
+        return g["razao"], f"{br(g['delta'], 2)} mm ≤ {g['limite']} = {br(g['adm'], 2)} mm" if g["ok"] else \
+            f"{br(g['delta'], 2)} mm > {g['limite']} = {br(g['adm'], 2)} mm", all(r["ok"] for r in flecha)
+    f0, (dlt, L, x, c) = g
+    adm = L / lim
+    return dlt / adm, f"{br(dlt, 2)} mm (barra {f0}) — L/{br(lim, 0)} = {br(adm, 2)} mm", dlt <= adm
+
+
+def escrever(doc, ancora, aisc: dict | None, flecha, pior_t: dict | None, lim: float, norma: str, metodo: str,
+             dados: dict, texto_norma: str, texto_flecha: str):
+    """Escreve a conclusão no fim do documento e a move para a âncora."""
+    corpo = doc.d.element.body
+    n0 = len(corpo) - (1 if len(corpo) and corpo[-1].tag.endswith("sectPr") else 0)   # novos entram antes do sectPr
+    nao = [f for f, r in (aisc or {}).items() if r["razao"] > 1]
+    fl = _flecha(flecha, lim)
+    ok = bool(aisc) and not nao and (fl is None or fl[2])
+    situacao = ("A estrutura ATENDE" if ok else "A estrutura NÃO ATENDE") + f" à {texto_norma}" + \
+        (" e ao limite de deslocamento em serviço." if fl else ".")
+    doc.par(situacao, negrito=True)
+    crit = [["Norma de verificação", texto_norma], ["Fatores de resistência", _fatores(norma, metodo)],
+            ["Combinações", CR.COMBOS.get(CR._chave(norma, metodo), "—")],
+            ["Deslocamento limite", texto_flecha]]
+    crit += [["Critério do projeto", x.strip()] for x in str(dados.get("criterios", "")).splitlines() if x.strip()]
+    doc.tabela("Critérios e fatores aplicados", ["Item", "Valor"], crit)
+    lin = _por_secao(aisc) if aisc else []
+    if fl:
+        lin.append(["Deslocamento em serviço", br(fl[0], 3), "—", fl[1], "ATENDE" if fl[2] else "NÃO ATENDE"])
+    if pior_t and pior_t.get("critica", {}).get("fy"):
+        c = pior_t["critica"]
+        lin.append(["Tensão normal (estimada)", br(c["sigma"] / c["fy"], 3), str(c["barra"]),
+                    f"{br(c['sigma'], 1)} MPa", "—"])
+    if lin:
+        doc.tabela("Resumo dos resultados (maior razão de cada perfil)",
+                   ["Perfil / verificação", "Razão", "Barra", "Combinação / valor", "Situação"], lin)
+    novos = [e for e in list(corpo)[n0:] if not e.tag.endswith("sectPr")]
+    alvo = ancora._p
+    for e in novos:                                   # na ordem, logo depois da âncora
+        alvo.addnext(e)
+        alvo = e
+    ancora._p.getparent().remove(ancora._p)
+    return ok

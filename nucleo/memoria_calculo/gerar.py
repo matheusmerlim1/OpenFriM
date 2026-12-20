@@ -13,7 +13,7 @@ from nucleo.memoria_calculo.constantes import EQ_GERAIS, EQ_KL_GLOBAL, GDL, G_AC
 from nucleo.memoria_calculo import flecha_secao as FS
 from nucleo.memoria_calculo.razao_rotulos import LIMITE_PADRAO, rotuladas
 from nucleo.memoria_calculo.documento import _Doc, _Numero, _n, imagens_analise
-from nucleo.memoria_calculo import criterios as CR, secao_memoria as SM
+from nucleo.memoria_calculo import criterios as CR, resumo as RS, secao_memoria as SM
 from nucleo.memoria_calculo.calculos import comprimento, nome_apoio, resultantes_padrao
 
 
@@ -69,7 +69,10 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
     for k, x in enumerate(refs, len(docs_ or [1]) + 1):
         doc.par(f"[{k}] {x}")
 
-    # 3 METODOLOGIA
+    # 3 CONCLUSÃO (resumo no início; preenchida no fim, quando os resultados existem — 20/dez)
+    ancora = RS.marcar(doc, num)
+
+    # 4 METODOLOGIA
     doc.titulo(num.sec("METODOLOGIA"))
     analises = sorted({ANALISES.get(r.analise, r.analise) for r in rods.values()})
     motores = sorted({"OpenSees" if r.motor == "opensees" else "solver interno do OpenFriM" for r in rods.values()})
@@ -320,23 +323,8 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
         diag = DG.diagnosticar(proj, aisc, dados.get("abrac_res"), analise or "1a", lim_d)   # deformação (por vão)
         if not diag["ok"]:                                # tudo atende: a memória não leva o "o que fazer" (20/dez)
             DT.secao_word(doc, num.sec("DIAGNÓSTICO"), diag)
-    # 11 CONCLUSÃO
-    doc.titulo(num.sec("CONCLUSÃO"))
-    if aisc and _tem(conteudo, "verificacao"):
-        pior_a = max(aisc.items(), key=lambda kv: kv[1]["razao"])
-        nao = [f for f, r_ in aisc.items() if r_["razao"] > 1]
-        doc.par(f"Maior razão de utilização: {br(pior_a[1]['razao'], 3)} na barra {pior_a[0]} ({pior_a[1]['secao']}, "
-                f"{pior_a[1]['combo']}). " + ("Todas as barras atendem à norma." if not nao else
-                                              f"{len(nao)} barra(s) NÃO atendem: {', '.join(map(str, sorted(nao)[:20]))}."))
-    if flecha:
-        doc.par(FS.conclusao(flecha, lim))
-    if pior_t and pior_t.get("critica", {}).get("fy"):
-        c_ = pior_t["critica"]
-        doc.par(f"Maior tensão normal estimada: {br(c_['sigma'], 1)} MPa ({br(c_['sigma'] / c_['fy'] * 100, 0)} % "
-                f"de fy) na barra {c_['barra']}.")
-
-    if not (flecha or pior_t or (aisc and _tem(conteudo, "verificacao"))):
-        doc.par("Os resultados escolhidos para este relatório estão nas tabelas e figuras acima.")
+    RS.escrever(doc, ancora, aisc if _tem(conteudo, "verificacao") else None, flecha, pior_t, lim, norma, metodo,
+                dados, NORMAS.get(norma, {}).get("titulo", norma), FS.texto_criterio(dados))
     # APÊNDICES
     doc.quebra()
     if _tem(conteudo, "modelo"):
