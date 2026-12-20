@@ -25,7 +25,7 @@ from pathlib import Path
 import numpy as np
 
 from .modelo import Modelo, Resultados
-from . import opensees_saida as OS
+from . import opensees_cisalhamento as CC, opensees_saida as OS
 from .opensees_fibras import _fibras
 from .solver import eixos_locais
 
@@ -118,6 +118,8 @@ def tcl(mod: Modelo, analise: str, saida: Path, secoes_sap: dict | None = None, 
                   np.array([xyz[b.nj] for b in mod.barras], float).reshape(-1, 3),
                   np.array([b.beta for b in mod.barras], float)).tolist()
     props: dict = {}                                       # (seção, material) → números do elemento, já formatados
+    acop = CC.acoplados(mod, analise)                      # U: centro de cisalhamento (nucleo/opensees_cisalhamento)
+    ids_acop = {b.id for b, _, _ in acop}
     for b, vz in zip(mod.barras, vzs):
         # barra com liberação na 2ª ordem: PDelta (Corotational + elasticBeamColumn -release não atualiza o modelo
         # e o laço parava no 1º incremento, ~10 % da carga, sem aviso — abraçadeiras que giram, 16/dez)
@@ -131,6 +133,10 @@ def tcl(mod: Modelo, analise: str, saida: Path, secoes_sap: dict | None = None, 
             R = eixos_locais(np.array(xyz[b.ni]), np.array(xyz[b.nj]), b.beta)
             b_ni, b_nj, linhas = molas.pontas(mod, b, R, s, m)
             o += linhas
+        if b.id in ids_acop:
+            o += CC.linhas(b, b_ni, b_nj, s, m, eixos_locais(np.array(xyz[b.ni]), np.array(xyz[b.nj]), b.beta), vz, tb,
+                           lib, _num)
+            continue
         if sm not in props:
             props[sm] = (f"{_num(s.A)} {_num(m.E)} {_num(m.G)} {_num(s.J)} {_num(s.Iyy)} {_num(s.Izz)}",
                          f"{_num(m.E)} {_num(m.G)} {_num(s.A)} {_num(s.J)} {_num(s.Iyy)} {_num(s.Izz)} {_num(s.Ayy)} "
@@ -167,7 +173,7 @@ def tcl(mod: Modelo, analise: str, saida: Path, secoes_sap: dict | None = None, 
     o.append("}")
     fib = " ".join(str(b.id) for b in mod.barras if not _liberada(b) and (b.secao, b.material) in fibra)
     nos = " ".join(str(n.id) for n in mod.nos)
-    els = " ".join(str(b.id) for b in mod.barras)
+    els = " ".join([str(b.id) for b in mod.barras] + ([CC.ids_extras(acop)] if acop else []))
     arq = str(saida).replace("\\", "/")
     binario = analise in OS.ANALISES                   # 1ª/2ª ordem: recorders binários (nucleo/opensees_saida)
     o += [f"set NOS {{{nos}}}", f"set ELS {{{els}}}", f"set FIB {{{fib}}}"]
@@ -242,7 +248,9 @@ def _ler(arq: Path, mod: Modelo, tipo: str) -> list[Resultados]:
     # lido linha a linha: a inelástica grava ~0,5 GB de texto (C7 do caso de validação); read_text() estourava o teto de RAM
     # de 1/6 (MemoryError, 08/dez)
     idx_no = {n.id: k for k, n in enumerate(mod.nos)}
-    idx_el = {b.id: k for k, b in enumerate(mod.barras)}
+    acop = CC.acoplados(mod, tipo)
+    idx_el = {b.id: k for k, b in enumerate(mod.barras)} | {CC.BASE + b.id: len(mod.barras) + x
+                                                            for x, (b, _, _) in enumerate(acop)}
     res, atual = [], None
     fh = open(arq, encoding="utf-8", errors="replace")
     for linha in fh:
@@ -251,7 +259,7 @@ def _ler(arq: Path, mod: Modelo, tipo: str) -> list[Resultados]:
             continue
         if p[0] == "PASSO":
             atual = Resultados(tipo=tipo, fator_carga=float(p[1]), desloc=np.zeros((len(mod.nos), 6)),
-                               reacoes=np.zeros((len(mod.nos), 6)), esforcos=np.zeros((len(mod.barras), 12)))
+                               reacoes=np.zeros((len(mod.nos), 6)), esforcos=np.zeros((len(idx_el), 12)))
             res.append(atual)
         elif p[0] == "N":
             v = [float(x) for x in p[2:]]
@@ -268,6 +276,7 @@ def _ler(arq: Path, mod: Modelo, tipo: str) -> list[Resultados]:
     fh.close()
     for r in res:
         r.reacoes[[not any(n.restricao) for n in mod.nos]] = 0.0
+        r.esforcos = CC.juntar(r.esforcos, mod, acop)
     return res
 
 

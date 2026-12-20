@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 
 from . import cache_disco as CD, motor_code_aster as CA, motor_pynite as PN, opensees as O, pasta_trabalho as PT
+from . import opensees_cisalhamento as CC
 from .conversor_sap import ler_sap
 from .modelo import Modelo, Resultados
 from .normas import NORMAS, metodo_do_modelo, norma_do_modelo, opcoes_do_modelo
@@ -266,6 +267,7 @@ class Projeto:
             if (motor, analise) == ("interno", "1a"):
                 return [mod.resolver_1a()], log, avisos
             mod = mod.modelo()
+        motor, avisos = CC.motor_para(mod, motor)      # U com centro de cisalhamento: PyNite/Code_Aster → interno
         if motor == "opensees":
             trab = self.pasta_calculo
             passos = O.rodar(mod, analise, trab, self._seguro(combo), secoes_sap=self.sap.secoes)

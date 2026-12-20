@@ -9,7 +9,9 @@ from nucleo.sap.constantes import MODS, SAP_PARA_MASTAN, _GDL_NULO_MASTAN, cruz
 from nucleo.sap.modelo_sap import LINK_FATOR, LINK_NULO, ModeloSAP, expandir
 from nucleo.sap import mastan_cargas as MC
 from nucleo.sap.areas_sap import _areas_na_malha, _tipo_area
-from nucleo.sap.geometria import _ligacao, _offset_cardinal, angulo_principal, deslocamentos_no, nos_no_meio
+from nucleo.sap.constantes import SINAL_ABAS_U
+from nucleo.sap.geometria import (_ligacao, _offset_cardinal, angulo_principal, centro_cisalhamento_u,
+                                  deslocamentos_no, nos_no_meio)
 
 
 def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool = False,
@@ -43,6 +45,9 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
             return sem_mod[nm]
         s = m.secoes[nm]
         md = {k: float(s.get(k, 1.0) or 1.0) * (mb or {}).get(k, 1.0) for k in MODS}
+        for k in ("A2Mod", "A3Mod"):            # área de cortante × 0 = sem deformação por cortante (SAP2000)
+            if s.get(k) is not None and float(s[k]) == 0.0:
+                md[k] = 0.0
         chave = (nm, tuple(round(md[k], 9) for k in MODS))
         if chave not in sec_id:
             A, I33, I22, J = s["Area"] * md["AMod"], s["I33"] * md["I3Mod"], s["I22"] * md["I2Mod"],                 s["TorsConst"] * md["JMod"]
@@ -52,10 +57,13 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
                 I33, I22 = (c * c * I33 + sn * sn * I22 + 2 * c * sn * I23, sn * sn * I33 + c * c * I22 - 2 * c * sn * I23)
             d, tf = s.get("t3", 0.0), s.get("tf", 0.0)
             cw = I22 * (d - tf) ** 2 / 4 if s.get("Shape") == "I/Wide Flange" else 0.0
-            as2, as3 = s.get("AS2") or np.inf, s.get("AS3") or np.inf
+            as2, as3 = (np.inf if md[mk] == 0 else (s.get(k) or np.inf) * md[mk]       # × 0: sem deformação
+                        for k, mk in (("AS2", "A2Mod"), ("AS3", "A3Mod")))
+            # U: o cortante na direção 2 passa pelo centro de cisalhamento (como o SAP2000 26, que só faz isso com
+            # deformação por cortante na direção 2 — AS2 = 0 tira o acoplamento com a torção)
+            zsc = SINAL_ABAS_U * centro_cisalhamento_u(s) if np.isfinite(as2) and as2 > 0 else 0.0
             mod.secoes.append(Secao(len(mod.secoes) + 1, nm if chave[1] == (1.0,) * len(MODS) else f"{nm} (mod.)",
-                                    A, I33, I22, J, cw, s.get("Z33", 0.0), s.get("Z22", 0.0),
-                                    as2 * md["A2Mod"], as3 * md["A3Mod"]))
+                                    A, I33, I22, J, cw, s.get("Z33", 0.0), s.get("Z22", 0.0), as2, as3, zsc=zsc))
             sec_id[chave] = len(mod.secoes)
         if not mb:
             sem_mod[nm] = sec_id[chave]

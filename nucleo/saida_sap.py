@@ -9,6 +9,9 @@ from __future__ import annotations
 
 import numpy as np
 
+from nucleo.sap.geometria import centro_cisalhamento_u
+from nucleo.sap.modelo_sap import gira_180
+
 
 def mastan_para_sap6(v: np.ndarray) -> np.ndarray:
     return np.array([v[0], -v[2], v[1], v[3], -v[5], v[4]])
@@ -51,9 +54,10 @@ def _estrutura(msap, mapa) -> dict:
     g = _ESTR.get(id(barras))
     if g is not None and g[0] is barras and g[1] == fs:
         return g[2]
-    fr, xs, el, lado, th = [], [], [], [], []
+    fr, xs, el, lado, th, gu = [], [], [], [], [], []
     for f in fs:
         info = barras[f]
+        u = centro_cisalhamento_u(msap.secoes[msap.barras[f]["secao"]]) if gira_180(msap, f) else None
         est = info["estacoes"]
         ths = theta_elementos(info)
         for k, e in enumerate(info["elementos"]):
@@ -65,9 +69,11 @@ def _estrutura(msap, mapa) -> dict:
                 el.append(e - 1)
                 lado.append(ld)
                 th.append(ths[k])
+                gu.append(u)
     trig = {t: (np.cos(t), np.sin(t)) for t in set(th) if t}
     est = {"frame": fr, "x": xs, "el": np.array(el, int), "lado": np.array(lado, bool),
-           "gira": np.array([bool(t) for t in th], bool),
+           "gira": np.array([bool(t) for t in th], bool), "u": np.array([e is not None for e in gu], bool),
+           "e": np.array([e or 0.0 for e in gu], float),
            "c": np.array([trig[t][0] if t else 1.0 for t in th], float),
            "s": np.array([trig[t][1] if t else 0.0 for t in th], float)}
     _ESTR[id(barras)] = (barras, fs, est)
@@ -87,6 +93,12 @@ def esforcos_colunas(msap, mapa, res) -> tuple[dict, dict]:
         for a, b in ((1, 2), (4, 5), (7, 8), (10, 11)):
             Fg[:, a], Fg[:, b] = c * Fg[:, a] - sn * Fg[:, b], sn * Fg[:, a] + c * Fg[:, b]
         F[g] = Fg
+    u = est["u"]
+    if u.any():                                # U: eixos 2 e 3 do SAP2000 = −2 e −3 daqui (ModeloSAP.eixos_sap)
+        F[np.ix_(u, (1, 2, 4, 5, 7, 8, 10, 11))] *= -1.0
+        e = est["e"][u]                        # T no centro de cisalhamento (+3 do SAP2000, e do centroide), como
+        F[u, 3] += e * F[u, 1]                 # o SAP2000 26 dá: T = T(centroide) + e·V2, com ou sem acoplamento
+        F[u, 9] += e * F[u, 7]
     j = est["lado"]
     cols = {}
     for nome, (ci, si), (cj, sj), div in zip(COLS, _PONTA_I, _PONTA_J, (1e3, 1e3, 1e3, 1e6, 1e6, 1e6)):

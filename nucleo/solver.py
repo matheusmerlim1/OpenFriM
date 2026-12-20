@@ -47,8 +47,15 @@ def eixos_locais(xi: np.ndarray, xj: np.ndarray, beta: float = 0.0) -> np.ndarra
     return np.array([[x0, x1, x2], [y0, y1, y2], [z0, z1, z2]])
 
 
-def _k_local(E, G, A, Iz, Iy, J, L, Ay=np.inf, Az=np.inf) -> np.ndarray:
-    """Rigidez local 12x12 (ordem u v w θx θy θz em i, depois em j)."""
+def _k_local(E, G, A, Iz, Iy, J, L, Ay=np.inf, Az=np.inf, ysc=0.0, zsc=0.0) -> np.ndarray:
+    """Rigidez local 12x12 (ordem u v w θx θy θz em i, depois em j). ysc, zsc = centro de cisalhamento em relação ao
+    centroide (eixos y', z'): flexão e torção referidas a ele, passadas para os GDL do centroide."""
+    return SL.centro_cisalhamento(_k_local_cc(E, G, A, Iz, Iy, J, L, Ay, Az)[None], np.array([ysc]),
+                                  np.array([zsc]))[0] if ysc or zsc else _k_local_cc(E, G, A, Iz, Iy, J, L, Ay, Az)
+
+
+def _k_local_cc(E, G, A, Iz, Iy, J, L, Ay=np.inf, Az=np.inf) -> np.ndarray:
+    """_k_local com o centro de cisalhamento no centroide."""
     phy = 12 * E * Iz / (G * Ay * L**2) if np.isfinite(Ay) and Ay > 0 else 0.0   # flexão no plano x'y' (cortante Vy)
     phz = 12 * E * Iy / (G * Az * L**2) if np.isfinite(Az) and Az > 0 else 0.0
     k = np.zeros((12, 12))
@@ -122,7 +129,7 @@ def dados_barra(mod: Modelo, b: Barra):
     L = float(np.linalg.norm(xj - xi))
     R = eixos_locais(xi, xj, b.beta)
     T = np.kron(np.eye(4), R)
-    k = _k_local(m.E, m.G, s.A, s.Izz, s.Iyy, s.J, L, s.Ayy, s.Azz)
+    k = _k_local(m.E, m.G, s.A, s.Izz, s.Iyy, s.J, L, s.Ayy, s.Azz, s.ysc, s.zsc)
     f = _fef_uniforme(*b.carga_unif, L)
     e0 = b.temperatura[0] * b.temperatura[3]       # deformação axial imposta (Strain11 do SAP2000 = α·ΔT)
     if e0:                                         # engastada: comprime se alonga (força do apoio sobre a barra)
@@ -237,7 +244,8 @@ def _kg_barra(mod: Modelo, b: Barra, N: float, torcao: bool = True) -> np.ndarra
     kg = _kg_local(N, L, s.A, s.Izz, s.Iyy)
     if not torcao:
         kg[[3, 3, 9, 9], [3, 9, 3, 9]] = 0.0
-    return _kg_condensada(_k_local(m.E, m.G, s.A, s.Izz, s.Iyy, s.J, L, s.Ayy, s.Azz), kg, _liberados(b))
+    return _kg_condensada(_k_local(m.E, m.G, s.A, s.Izz, s.Iyy, s.J, L, s.Ayy, s.Azz, s.ysc, s.zsc), kg,
+                         _liberados(b))
 
 
 def resolver_2a_ordem(mod: Modelo, tol: float = 1e-6, max_iter: int = 50, lote: bool = True) -> Resultados:

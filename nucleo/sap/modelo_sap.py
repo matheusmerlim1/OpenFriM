@@ -61,6 +61,11 @@ LINK_NULO = 1e-3
 LINK_FATOR = 1000.0             # link com comprimento = barra rigido_fator × LINK_FATOR mais rígida que a maior          # mm: link mais curto que isso = comprimento nulo (dois nós no mesmo lugar)
 
 
+def gira_180(m, f) -> bool:
+    """A barra é um U: eixos 2 e 3 do SAP2000 = −2 e −3 daqui (convenção do OpenFriM, 19/dez)."""
+    return (m.secoes.get(m.barras[f].get("secao"), {}) or {}).get("Shape") == "Channel"
+
+
 @dataclass
 class ModeloSAP:
     juntas: dict
@@ -111,6 +116,15 @@ class ModeloSAP:
         a = math.radians(b.get("ang", 0.0) or 0.0)
         if a:
             e2, e3 = math.cos(a) * e2 + math.sin(a) * e3, -math.sin(a) * e2 + math.cos(a) * e3
+        return x1, e2, e3
+
+    def eixos_sap(self, f: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Eixos 1, 2, 3 como o SAP2000 os vê: no U (Channel) o ângulo do SAP2000 é o daqui + 180°
+        (nucleo/sap/convencao_insercao), então 2 e 3 trocam de sentido — cargas em eixo local e esforços V2, V3,
+        M2, M3 vão/vêm nesses eixos."""
+        x1, e2, e3 = self.eixos(f)
+        if gira_180(self, f):
+            return x1, -e2, -e3
         return x1, e2, e3
 
     def local2(self, f: int) -> np.ndarray:

@@ -64,7 +64,7 @@ def _direcao(m: ModeloSAP, f: int, r: dict, aviso):
         aviso(f"carga de barra do tipo '{r.get('Type')}' (momento) ignorada")
         return None
     cs, d = str(r.get("CoordSys", "GLOBAL")).upper(), str(r["Dir"])
-    e1, e2, e3 = m.eixos(f)
+    e1, e2, e3 = m.eixos_sap(f)                   # Dir 2/3: eixos do SAP2000 (no U, girados 180°)
     if cs == "LOCAL" or d in ("1", "2", "3", "1.0", "2.0", "3.0"):
         return {"1": e1, "2": e2, "3": e3}[d[0]], 1.0
     if cs != "GLOBAL":
@@ -128,7 +128,7 @@ def _cargas_geradas(m: ModeloSAP, T: dict, rj, rf):
             m.padroes[p] = Padrao(p, 0.0, gerado=True, tipo=m.padroes[p].tipo)
     for r in rb:
         f = rf(r["Frame"])
-        e = dict(zip(("P", "V2", "V3"), m.eixos(f)))[r["Comp"]]
+        e = dict(zip(("P", "V2", "V3"), m.eixos_sap(f)))[r["Comp"]]           # eixos do SAP2000
         m.padroes[r["LoadPat"]].barras.append(CargaBarra(f, e, [(float(r["X0"]), float(r["X1"]), float(r["Q0"]), float(r["Q1"]))]))
     for r in rn:
         F = np.array([float(r.get(k, 0.0)) for k in ("F1", "F2", "F3", "M1", "M2", "M3")])
