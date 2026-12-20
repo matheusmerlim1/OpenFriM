@@ -3,17 +3,24 @@ pelas pontas formando um U, como o contraventamento de treliça real): várias p
 
 Cada parte = um perfil do catálogo / paramétrico da treliça ({"perfil": "L 1.1/2\\"x1/8\\""}) OU uma forma editável
 ({"forma": "L", "dims": {d, bf, tf, tw, r}} — nucleo.perfil_editavel), com espelho (x → −x no próprio perfil, antes de
-girar), rotação (0/90/180/270°, anti-horária) e deslocamento (x, y em mm) do centro da caixa da parte. Convenção do
-programa (nucleo.perfil_3d): x = eixo local 3 (largura), y = eixo local 2 (altura).
+girar), rotação em graus (QUALQUER ângulo desde 20/dez, anti-horária, em torno do centro da caixa do perfil antes de
+girar) e deslocamento (x, y em mm) desse centro. Convenção do programa (nucleo.perfil_3d): x = eixo local 3
+(largura), y = eixo local 2 (altura).
 
 Propriedades pelo contorno (nucleo.perfis_sw): área, inércias, produto de inércia, centroide, módulos elástico e
 plástico (os anéis de cada parte entram com sinal — externo +, furo − — e as integrais somam; partes que só se tocam
-não se sobrepõem). J = soma dos J das partes (seção ABERTA): uma célula fechada formada pelas partes (caixão de 2
-cantoneiras ou de 2 U pelas abas) NÃO é tratada como fechada — J fica do lado seguro e sai um aviso. Cw = 0 (aviso).
+não se sobrepõem). Torção:
+- seção ABERTA (padrão): J = soma dos J das partes; se as partes cercam uma célula (caixão de 2 cantoneiras, U com
+  cantoneira por cima…), sai um aviso — J fica do lado seguro;
+- opção "solda contínua (seção fechada)" (opcoes["solda_continua"], 20/dez): J = 4·Am²/∮ds/t de cada célula (Bredt,
+  nucleo.perfil_composto_celula) + o J aberto do que sobra das partes (abas fora da célula).
+Cw = 0 (aviso). Centro de cisalhamento (x0, y0 a partir do centroide, para a flexo-torção da norma): seção fechada →
+o da célula (aproximado); aberta → entrada do usuário (opcoes["x0"], ["y0"]; sem ela, 0 com aviso na verificação).
 Partes que se sobrepõem → erro; partes sem contato com as demais → aviso (só trabalham juntas com presilhas/solda).
 
 A seção vai para o SAP2000 como "General" com as propriedades (como os perfis "G" do SOLIDWORKS); "Contorno" (vista
-3D) e "Composto" (as partes, para reabrir a edição) ficam só no programa (constantes.GEOMETRIA).
+3D), "Composto" (as partes, para reabrir a edição) e "CompostoDados" (opções + dados da verificação: paredes b/t,
+célula, centro de cisalhamento) ficam só no programa (constantes.GEOMETRIA).
 """
 from __future__ import annotations
 
@@ -21,9 +28,11 @@ import math
 
 import numpy as np
 
+from . import perfil_composto_celula as CEL
 from . import perfis_sw as PS
 
-ROTACOES = (0, 90, 180, 270)
+ROTACOES = (0, 90, 180, 270)            # atalhos da tela; desde 20/dez vale qualquer ângulo
+celula_fechada = CEL.celula_fechada         # nome antigo (detecção por malha)
 TOL_CONTATO = 0.05                     # mm — partes a menos disto se tocam (solda)
 MATERIAL_PARTE = "A36"                 # o material não muda a geometria: as partes só dão contorno, J e áreas de corte
 
@@ -31,11 +40,15 @@ MATERIAL_PARTE = "A36"                 # o material não muda a geometria: as pa
 # ---------------------------------------------------------------- partes
 
 def normalizar(p: dict) -> dict:
-    """Parte com todos os campos e tipos certos (ValueError se faltar o perfil ou a rotação não for 0/90/180/270)."""
-    q = {"x": float(p.get("x", 0) or 0), "y": float(p.get("y", 0) or 0), "rot": int(round(float(p.get("rot", 0) or 0)))
-         % 360, "espelho": bool(p.get("espelho", False))}
-    if q["rot"] not in ROTACOES:
-        raise ValueError(f"rotação {p.get('rot')}°: use 0, 90, 180 ou 270")
+    """Parte com todos os campos e tipos certos (ValueError se faltar o perfil). Rotação em graus, qualquer valor
+    (0–360; múltiplo de 90 fica inteiro, como nos arquivos antigos)."""
+    try:
+        r = round(float(p.get("rot", 0) or 0), 6) % 360
+    except (TypeError, ValueError):
+        raise ValueError(f"rotação inválida: {p.get('rot')!r}") from None
+    r = 0.0 if abs(r - 360) < 1e-9 else r
+    q = {"x": float(p.get("x", 0) or 0), "y": float(p.get("y", 0) or 0), "rot": int(r) if r == int(r) else r,
+         "espelho": bool(p.get("espelho", False))}
     if p.get("forma"):
         q["forma"] = str(p["forma"])
         q["dims"] = {k: float(v) for k, v in dict(p.get("dims") or {}).items()}
@@ -107,6 +120,15 @@ def _orientar(rs, sg) -> list[np.ndarray]:
     return [r if (PS.area_assinada(r) > 0) == (s > 0) else r[::-1] for r, s in zip(rs, sg)]
 
 
+def matriz_rotacao(graus: float) -> np.ndarray:
+    """Rotação anti-horária; múltiplos de 90° exatos (sem 6e-17 de cos 90°)."""
+    a = math.radians(float(graus or 0))
+    c, s = math.cos(a), math.sin(a)
+    if abs(float(graus or 0) / 90 - round(float(graus or 0) / 90)) < 1e-12:
+        c, s = round(c), round(s)
+    return np.array([[c, -s], [s, c]], float)
+
+
 def aneis_parte(p: dict, sec: dict | None = None) -> list[np.ndarray]:
     """Anéis da parte já espelhada, girada e deslocada (orientados: externo +, furo −)."""
     from .perfil_3d import aneis
@@ -118,8 +140,7 @@ def aneis_parte(p: dict, sec: dict | None = None) -> list[np.ndarray]:
     sg = sinais(rs)
     if p.get("espelho"):
         rs = [a * [-1.0, 1.0] for a in rs]
-    a = math.radians(p.get("rot", 0))
-    R = np.array([[round(math.cos(a)), -round(math.sin(a))], [round(math.sin(a)), round(math.cos(a))]], float)
+    R = matriz_rotacao(p.get("rot", 0))
     rs = [a_ @ R.T + [p.get("x", 0.0), p.get("y", 0.0)] for a_ in rs]
     return _orientar(rs, sg)
 
@@ -220,48 +241,33 @@ def _grupos_ligados(n: int, ligado) -> list[list[int]]:
     return grupos
 
 
-def celula_fechada(rs: list[np.ndarray], n: int = 160) -> bool:
-    """A união das partes cerca um vazio (caixão)? Malha n × n na caixa: vazio que não chega à borda = célula."""
-    tudo = np.vstack(rs)
-    lo, hi = tudo.min(axis=0), tudo.max(axis=0)
-    xs = lo[0] + (np.arange(n) + 0.5) * (hi[0] - lo[0]) / n
-    ys = lo[1] + (np.arange(n) + 0.5) * (hi[1] - lo[1]) / n
-    X, Y = np.meshgrid(xs, ys)
-    pts = np.c_[X.ravel(), Y.ravel()]
-    cheio = np.zeros(len(pts), int)
-    for r in rs:                                              # paridade: conta quantos anéis contêm o ponto
-        x0, y0 = r[:, 0], r[:, 1]
-        x1, y1 = np.roll(x0, -1), np.roll(y0, -1)
-        dentro = np.zeros(len(pts), bool)
-        for a, b, c, d in zip(x0, y0, x1, y1):
-            if b == d:
-                continue
-            cruza = (b > pts[:, 1]) != (d > pts[:, 1])
-            xi = a + (pts[:, 1] - b) * (c - a) / (d - b)
-            dentro ^= cruza & (pts[:, 0] < xi)
-        cheio += dentro
-    vazio = (cheio % 2 == 0).reshape(n, n)
-    fora = np.zeros_like(vazio)
-    fora[0, :], fora[-1, :], fora[:, 0], fora[:, -1] = vazio[0, :], vazio[-1, :], vazio[:, 0], vazio[:, -1]
-    while True:                                               # inundação a partir da borda (4 vizinhos)
-        viz = fora.copy()
-        viz[1:, :] |= fora[:-1, :]
-        viz[:-1, :] |= fora[1:, :]
-        viz[:, 1:] |= fora[:, :-1]
-        viz[:, :-1] |= fora[:, 1:]
-        viz &= vazio
-        if (viz == fora).all():
-            break
-        fora = viz
-    return bool((vazio & ~fora).sum() > 4)
-
-
 # ---------------------------------------------------------------- seção
 
-def montar(partes: list[dict]) -> dict:
-    """Partes → {"partes", "secoes", "aneis" (por parte, no centro da caixa do composto), "avisos"}.
-    ValueError se não houver parte, se o perfil não existir ou se partes se sobrepuserem."""
+OPCOES = {"solda_continua": False, "formado_frio": False, "x0": None, "y0": None}
+
+
+def opcoes_de(dados: dict | None) -> dict:
+    """Opções do usuário (solda contínua, formado a frio, x0/y0 do centro de cisalhamento) com os padrões."""
+    d = dict(dados or {})
+    out = {k: d.get(k, v) for k, v in OPCOES.items()}
+    out["solda_continua"], out["formado_frio"] = bool(out["solda_continua"]), bool(out["formado_frio"])
+    for k in ("x0", "y0"):
+        out[k] = None if out[k] in (None, "") else float(out[k])
+    return out
+
+
+def _celulas(por: list) -> list:
+    try:
+        return CEL.celulas(por)
+    except (ValueError, IndexError, ZeroDivisionError, FloatingPointError):
+        return [None] if CEL.celula_fechada([a for rs in por for a in rs]) else []
+
+
+def montar(partes: list[dict], opcoes: dict | None = None) -> dict:
+    """Partes → {"partes", "secoes", "aneis" (por parte, no centro da caixa do composto), "celulas", "opcoes",
+    "avisos"}. ValueError se não houver parte, se o perfil não existir ou se partes se sobrepuserem."""
     partes = [normalizar(p) for p in partes]
+    opc = opcoes_de(opcoes)
     if not partes:
         raise ValueError("o perfil composto precisa de pelo menos uma parte")
     secs = [secao_parte(p) for p in partes]
@@ -283,41 +289,73 @@ def montar(partes: list[dict]) -> dict:
     tudo = np.vstack([a for rs in por for a in rs])
     c = (tudo.min(axis=0) + tudo.max(axis=0)) / 2
     por = [[a - c for a in rs] for rs in por]
-    if len(por) > 1 and celula_fechada([a for rs in por for a in rs]):
+    cels = _celulas(por) if len(por) > 1 else []
+    if cels and not opc["solda_continua"]:
         avisos.append("as partes formam uma célula fechada (caixão): J considerado como a soma das partes ABERTAS "
-                      "(a favor da segurança; com solda contínua o J real é bem maior)")
+                      "(a favor da segurança). Com solda contínua, marque \"Solda contínua (seção fechada)\" — J "
+                      "pela fórmula de Bredt")
+    elif any(k is None for k in cels):
+        avisos.append("célula fechada não delimitada com precisão: J aberto (a favor da segurança)")
+    elif opc["solda_continua"] and not cels:
+        avisos.append("solda contínua marcada, mas as partes não cercam nenhuma célula: seção aberta (J das partes)")
+    elif len(cels) > 1:
+        avisos.append(f"{len(cels)} células: J de Bredt somado célula a célula (a favor da segurança)")
     avisos.append("Cw (empenamento) = 0 — perfil composto (conservador na flambagem lateral com torção)")
-    return {"partes": partes, "secoes": secs, "aneis": por, "avisos": avisos}
+    return {"partes": partes, "secoes": secs, "aneis": por, "celulas": [k for k in cels if k is not None],
+            "opcoes": opc, "avisos": avisos}
 
 
-def secao(nome: str, material: str, partes: list[dict], montado: dict | None = None) -> dict:
-    """Seção do modelo (campos do SAP2000, Shape "General") com as propriedades pelo contorno, "Contorno" (vista 3D)
-    e "Composto" (as partes)."""
-    mt = montar(partes) if montado is None else montado
+def torcao(mt: dict, cx: float, cy: float) -> dict:
+    """J da seção e centro de cisalhamento (x0, y0 a partir do centroide (cx, cy)) — Bredt se fechada."""
+    aberto = sum(float(s.get("TorsConst", 0) or 0) for s in mt["secoes"])
+    opc = mt["opcoes"]
+    out = {"J": aberto, "J_aberto": aberto, "J_bredt": 0.0, "Am": [], "fechada": False, "x0_calc": None,
+           "y0_calc": None}
+    if opc["solda_continua"] and mt["celulas"]:
+        bs = [CEL.bredt(k, mt["aneis"]) for k in mt["celulas"]]
+        jb = sum(b["J"] for b in bs)
+        out.update(J=jb + max(aberto - sum(b["ab"] for b in bs), 0.0), J_bredt=jb, fechada=True,
+                   Am=[round(b["Am"], 3) for b in bs])
+        maior = max(bs, key=lambda b: b["J"])
+        xs, ys = CEL.centro_cisalhamento(maior["linha"], maior["t"])
+        out.update(x0_calc=round(float(xs - cx), 3), y0_calc=round(float(ys - cy), 3))
+    return out
+
+
+def secao(nome: str, material: str, partes: list[dict], montado: dict | None = None,
+          opcoes: dict | None = None) -> dict:
+    """Seção do modelo (campos do SAP2000, Shape "General") com as propriedades pelo contorno, "Contorno" (vista 3D),
+    "Composto" (as partes) e "CompostoDados" (opções + dados da verificação)."""
+    mt = montar(partes, opcoes) if montado is None else montado
     rs = [a for g in mt["aneis"] for a in g]
     p = PS.propriedades(rs)
     A, I33, I22, cx, cy = p["A"], p["I33"], p["I22"], p["cx"], p["cy"]
-    J = sum(float(s.get("TorsConst", 0) or 0) for s in mt["secoes"])
+    tor = torcao(mt, cx, cy)
     AS2 = AS3 = 0.0
-    for q, s in zip(mt["partes"], mt["secoes"]):              # corte: girada 90/270 troca as direções
+    for q, s in zip(mt["partes"], mt["secoes"]):              # corte: a parte girada reparte as duas direções
         a2, a3 = float(s.get("AS2", 0) or 0), float(s.get("AS3", 0) or 0)
-        if q["rot"] in (90, 270):
-            a2, a3 = a3, a2
-        AS2, AS3 = AS2 + a2, AS3 + a3
+        c2, s2 = math.cos(math.radians(q["rot"])) ** 2, math.sin(math.radians(q["rot"])) ** 2
+        if q["rot"] % 90 == 0:
+            c2, s2 = round(c2), round(s2)
+        AS2, AS3 = AS2 + a2 * c2 + a3 * s2, AS3 + a3 * c2 + a2 * s2
     s = {"SectionName": nome, "Material": material, "Shape": "General", "t3": p["ymax"] - p["ymin"],
-         "t2": p["xmax"] - p["xmin"], "Area": A, "I33": I33, "I22": I22, "I23": p["I23"], "TorsConst": J,
+         "t2": p["xmax"] - p["xmin"], "Area": A, "I33": I33, "I22": I22, "I23": p["I23"], "TorsConst": tor["J"],
          "S33Top": I33 / (p["ymax"] - cy), "S33Bot": I33 / (cy - p["ymin"]), "S22Left": I22 / (cx - p["xmin"]),
          "S22Right": I22 / (p["xmax"] - cx), "Z33": p["Z33"], "Z22": p["Z22"], "AS2": AS2 or 5 / 6 * A,
          "AS3": AS3 or 5 / 6 * A, "Cw": 0.0, "CGOffset2": cy, "CGOffset3": cx}
     s = {k: (round(float(v), 6) if isinstance(v, (float, np.floating)) else v) for k, v in s.items()}
     s["Contorno"] = [np.round(a, 3).tolist() for a in rs]
     s["Composto"] = [dict(q, dims=dict(q["dims"])) if "dims" in q else dict(q) for q in mt["partes"]]
+    from .normas.composto_elastico import paredes, wagner
+    s["CompostoDados"] = {**mt["opcoes"], **{k: (round(v, 3) if isinstance(v, float) else v) for k, v in tor.items()},
+                          "celulas": len(mt["celulas"]), "paredes": paredes(mt["secoes"]),
+                          "wagner3": round(wagner(rs, cx, cy, "3"), 1), "wagner2": round(wagner(rs, cx, cy, "2"), 1)}
     return s
 
 
-def entrada(partes: list[dict], familia: str = "Composto") -> dict:
+def entrada(partes: list[dict], familia: str = "Composto", opcoes: dict | None = None) -> dict:
     """Entrada no formato do catálogo (como perfis_sw.entrada para as formas "G"), com "Composto" para reabrir."""
-    s = secao("composto", MATERIAL_PARTE, partes)
+    s = secao("composto", MATERIAL_PARTE, partes, opcoes=opcoes)
     sec = {k: v for k, v in s.items() if k not in ("SectionName", "Material", "Composto")}
     return {"familia": familia, "forma": "G", "A": s["Area"], "d": s["t3"], "bf": s["t2"], "secao": sec,
             "Composto": s["Composto"]}

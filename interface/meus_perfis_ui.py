@@ -70,9 +70,9 @@ class DialogoMeusPerfis(QDialog):
         self.atualizar()
         return d.resultado[0] if ok and d.resultado else None
 
-    def _composto(self, nome, partes, permitir=None):
+    def _composto(self, nome, partes, permitir=None, opcoes=None):
         from interface.perfil_composto_ui import DialogoPerfilComposto
-        d = DialogoPerfilComposto(self, nome, partes, permitir=permitir)
+        d = DialogoPerfilComposto(self, nome, partes, permitir=permitir, opcoes=opcoes)
         d.ck_catalogo.setChecked(True)
         d.ck_catalogo.setEnabled(False)                    # aqui o perfil SEMPRE vai para o catálogo
         return d
@@ -90,7 +90,8 @@ class DialogoMeusPerfis(QDialog):
             return None
         e = PU.carregar()[nome]
         if e.get("Composto"):                                    # composto: reabre a tabela de partes
-            d = self._composto(nome, [dict(p) for p in e["Composto"]], permitir=nome)
+            d = self._composto(nome, [dict(p) for p in e["Composto"]], permitir=nome,
+                               opcoes=(e.get("secao") or {}).get("CompostoDados"))
             ok = preencher(d) if preencher is not None else d.exec() == QDialog.Accepted
             if ok and d.resultado and d.resultado[0] != nome:
                 PU.remover(nome)

@@ -188,6 +188,19 @@ def test_aba_norma_preenche_e_gera_combinacoes_e_compara(app, tmp_path):
     assert ed.e_combos13.text() == "C1" and "1/3 em: C1" in ed.lb_preset.text()  # preenchido pela norma
     ed.cb_norma.setCurrentText("NBR 8800:2008")
     assert set(ed.cb_par) == {"psi0_uso"} and ed.bt_gerar.isEnabled()
+    ed.cb_norma.setCurrentText("NBR 14762:2010")                                # formados a frio (20/dez)
+    assert set(ed.cb_par) == {"psi0_uso"} and j.proj.sap.verificacao["Norma"] == "NBR 14762:2010"
+    ed.ck_kl.setChecked(True)                                                   # KL pela flambagem global
+    assert j.proj.sap.verificacao["KLGlobal"] == "Sim"
+    ed.ck_kl.setChecked(False)
+    assert "KLGlobal" not in j.proj.sap.verificacao
+    ed.e_lz.setText("500")                                                      # Lz fixo (torção travada)
+    ed.e_lz.editingFinished.emit()
+    assert j.proj.sap.verificacao["Lz"] == "500"
+    ed.e_lz.setText("")
+    ed.e_lz.editingFinished.emit()
+    assert "Lz" not in j.proj.sap.verificacao
+    ed.cb_norma.setCurrentText("NBR 8800:2008")
     nomes = ed._gerar_combos()
     m2 = j.proj.sap
     assert nomes and all(m2.combos[n]["aco"] == "Strength" for n in nomes) and m2.combos["C1"]["aco"] is None

@@ -7,10 +7,14 @@ from nucleo.memoria import br
 from nucleo.projeto import ANALISES, Projeto
 from nucleo.projeto_rodadas import _props_tensao
 from nucleo.relatorio_analise import tem as _tem
-from nucleo.memoria_calculo.constantes import EQ_GERAIS, GDL, G_ACEL, PADRAO_DADOS
+from nucleo.memoria_calculo.blocos import (MAX_LINHAS_LADO, capa, criterios, justificar, lado_a_lado, onde,
+                                           resumo_links, tabela_por_perfil)
+from nucleo.memoria_calculo.constantes import EQ_GERAIS, EQ_KL_GLOBAL, GDL, G_ACEL, PADRAO_DADOS
+from nucleo.memoria_calculo import flecha_secao as FS
+from nucleo.memoria_calculo.razao_rotulos import LIMITE_PADRAO, rotuladas
 from nucleo.memoria_calculo.documento import _Doc, _Numero, _n, imagens_analise
 from nucleo.memoria_calculo import criterios as CR, secao_memoria as SM
-from nucleo.memoria_calculo.calculos import comprimento, flechas, nome_apoio, resultantes_padrao
+from nucleo.memoria_calculo.calculos import comprimento, nome_apoio, resultantes_padrao
 
 
 def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, aisc: dict | None = None,
@@ -19,8 +23,6 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
     aisc = resultado de Projeto.verificar_aisc (opcional); dados = capa e parâmetros (PADRAO_DADOS);
     analises = imagens de cada resultado em 4 ângulos (interface: imagens_pptx) — Apêndice B com as fotos de cada
     análise, a linha do resultado e a escala de cores."""
-    from docx.enum.text import WD_ALIGN_PARAGRAPH
-    from docx.shared import Pt
     from nucleo.conversor_sap import expandir
     from nucleo.normas import NORMAS, metodo_do_modelo, norma_do_modelo
     dados = {**PADRAO_DADOS, **(dados or {})}
@@ -39,27 +41,8 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
     usadas = sorted({b["secao"] for b in m.barras.values()})
     mats = sorted({m.secoes[s]["Material"] for s in usadas})
 
-    # ---- capa
-    t = d.add_paragraph()
-    t.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    rr = t.add_run("MEMÓRIA DE CÁLCULO")
-    rr.bold, rr.font.size = True, Pt(20)
-    capa = [("Nº", dados["numero"]), ("Título", dados["titulo"]), ("Cliente", dados["cliente"] or "—"),
-            ("Projeto", dados["projeto"] or "—"), ("Modelo", Path(str(proj.arquivo)).name),
-            ("Revisão", dados["revisao"]), ("Data de emissão", data), ("Autor", dados["elaborado"] or "—"),
-            ("Verificador", dados["verificado"] or "—"), ("Aprovador", dados["aprovado"] or "—")]
-    tc = d.add_table(rows=len(capa), cols=2)
-    tc.style = "Table Grid"
-    for i, (k, v) in enumerate(capa):
-        tc.cell(i, 0).text = k
-        tc.cell(i, 1).text = str(v)
-        tc.cell(i, 0).paragraphs[0].runs[0].bold = True
-    d.add_paragraph()
-    doc.par("Índice de revisões", negrito=True)
-    tr = d.add_table(rows=2, cols=3)
-    tr.style = "Table Grid"
-    for j, (a, b) in enumerate((("Rev.", dados["revisao"]), ("Descrição", "Emissão original"), ("Data", data))):
-        tr.cell(0, j).text, tr.cell(1, j).text = a, b
+    # ---- capa (folha de dados; índice de revisões só se houver revisão — 20/dez)
+    capa(doc, dados, data, Path(str(proj.arquivo)).name)
     doc.cabecalho()
     doc.quebra()
     # ---- listas e sumário (campos do Word)
@@ -94,15 +77,21 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
             f"por nó, deformação por cortante incluída — Timoshenko), com os perfis, materiais, apoios, liberações e "
             f"cargas descritos nos itens seguintes. Análise: {', '.join(analises) or '—'}; cálculo pelo "
             f"{' e '.join(motores) or '—'}. Unidades: N, mm (forças em kN, momentos em kN·m, tensões em MPa).")
-    doc.par(f"As barras foram verificadas pela {NORMAS.get(norma, {}).get('titulo', norma)} ({metodo}), com "
-            "comprimento destravado igual ao comprimento da barra (K = 1), como no Steel Frame Design do SAP2000. "
-            f"Os deslocamentos foram limitados a L/{br(dados['limite_flecha'], 0)}, medidos em relação à reta entre "
-            "as pontas de cada barra (deformação diferencial).")
+    kl = any((r.get("detalhes") or {}).get("kl_global") for r in (aisc or {}).values())
+    from nucleo.normas import opcoes_do_modelo
+    lz = opcoes_do_modelo(m).get("lz")
+    criterios(doc, [("Norma de verificação", NORMAS.get(norma, {}).get("titulo", norma)), ("Método", metodo),
+                    ("Comprimento de flambagem", "pela flambagem global da estrutura: KL = π·√(E·I/(λ·N)), "
+                     "λ do 1º modo positivo da mesma combinação (AISC 360 Apêndice 7; NBR 8800 Anexo E)" if kl else
+                     "K = 1, comprimento destravado = comprimento da barra (como o SAP2000)"),
+                    *([("Comprimento à torção e FLT (Lz)", f"{br(lz, 0)} mm em todas as barras")] if lz else []),
+                    ("Deslocamento limite", FS.texto_criterio(dados))])
     doc.par("Equações da norma usadas na verificação:", negrito=True)
-    for desc, e in EQ_GERAIS.get(norma, EQ_GERAIS["AISC 360"]):
+    for desc, e in EQ_GERAIS.get(norma, EQ_GERAIS["AISC 360"]) + ([EQ_KL_GLOBAL] if kl else []):
         if desc:
             doc.par(desc, italico=True)
         doc.eq(e)
+        onde(doc, e)
     CR.escrever(doc, num, m, norma, metodo, dados, analises, mats)
 
     if _tem(conteudo, "modelo"):
@@ -141,12 +130,8 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
                + ["Fixo" if x else "Livre" for x in r] for j, r in sorted(m.restricoes.items()) if any(r)]
         doc.par("Apoios do modelo (Fixo = deslocamento/giro impedido):")
         doc.tabela("Apoios", ["Nó", "Coordenadas (mm)", "Tipo"] + list(GDL), lin, fonte=7)
-        if m.links:
-            lin = []
-            for k, lk in sorted(m.links.items()):
-                gdl = m.props_link.get(lk.get("prop"), {}).get("gdl", [True] * 6)
-                lin.append([k, lk["i"], lk["j"], lk.get("prop", ""), " ".join(g for g, x in zip(GDL, gdl) if x is not None)])
-            doc.tabela("Links (nós presos sem barra)", ["Link", "Nó I", "Nó J", "Propriedade", "Graus ligados"], lin)
+        if m.links:                                   # resumo por grupo (20/dez), não um link por linha
+            doc.tabela("Ligações por link", ["Ligação", "Quantidade", "Conecta", "Restrição"], resumo_links(m))
         rot = [(f, b) for f, b in sorted(m.barras.items()) if b.get("rel_i") or b.get("rel_j")]
         if rot:
             doc.tabela("Barras com liberações (rótulas)", ["Barra", "Ponta I", "Ponta J"],
@@ -187,16 +172,22 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
             if pad.peso_proprio:
                 doc.par(f"Peso próprio dos perfis × {br(pad.peso_proprio, 2)} (gerado pelo programa a partir da área e "
                         f"da massa específica): {br(-R[2], 2) if not (pad.nos or pad.barras) else 'incluído'} kN.")
+            fz = [[j] + [br(v / 1e3, 2) for v in F[:3]] + [br(v / 1e6, 2) for v in F[3:]] for j, F in pad.nos]
+            cab_f = ["Nó", "Fx (kN)", "Fy (kN)", "Fz (kN)", "Mx (kN·m)", "My (kN·m)", "Mz (kN·m)"]
+            res_txt = f"Resultante: ΣFx = {br(R[0], 2)} kN; ΣFy = {br(R[1], 2)} kN; ΣFz = {br(R[2], 2)} kN."
+            if pad.nos and not pad.barras and not pad.peso_proprio and len(fz) <= MAX_LINHAS_LADO:
+                doc.d.paragraphs[-1].paragraph_format.keep_with_next = True      # título junto do caso
+                lado_a_lado(doc, figuras.get(f"cargas:{p}"), f"Carregamento {p}", f"{p} — forças nos nós", cab_f, fz,
+                            res_txt)
+                continue
             if pad.nos:
-                doc.tabela(f"{p} — forças nos nós", ["Nó", "Fx (kN)", "Fy (kN)", "Fz (kN)", "Mx (kN·m)", "My (kN·m)",
-                                                       "Mz (kN·m)"],
-                           [[j] + [br(v / 1e3, 2) for v in F[:3]] + [br(v / 1e6, 2) for v in F[3:]] for j, F in pad.nos])
+                doc.tabela(f"{p} — forças nos nós", cab_f, fz)
             if pad.barras:
                 doc.tabela(f"{p} — cargas distribuídas", ["Barra", "Direção", "Trecho (mm)", "q (kN/m)"],
                            [[c.barra, "(" + "; ".join(br(v, 2) for v in c.direcao) + ")",
                              f"{br(a, 0)} a {br(b_, 0)}", br(qa, 2) if abs(qa - qb) < 1e-9 else f"{br(qa, 2)} a {br(qb, 2)}"]
                             for c in pad.barras for a, b_, qa, qb in c.trechos])
-            doc.par(f"Resultante: ΣFx = {br(R[0], 2)} kN; ΣFy = {br(R[1], 2)} kN; ΣFz = {br(R[2], 2)} kN.")
+            doc.par(res_txt)
             doc.figura(figuras.get(f"cargas:{p}"), f"Carregamento {p}")
 
     # 9 COMBINAÇÕES
@@ -213,7 +204,7 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
     doc.tabela("Combinações (fatores)", ["Combinação"] + pads, lin, fonte=7)
 
     # 10 RESULTADOS
-    env, pior_t, lim = {}, None, float(dados["limite_flecha"])
+    flecha, pior_t, lim = None, None, float(dados["limite_flecha"])
     doc.titulo(num.sec("RESULTADOS"))
     if _tem(conteudo, "desloc"):
         doc.titulo(num.sub("Deslocamentos"), 2)
@@ -222,31 +213,11 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
         doc.tabela("Deslocamento máximo de cada combinação (mm)", ["Comb.", "Análise", "Nó", "U1", "U2", "U3", "|U|"], lin)
         pior_d = max((x for x in res if x.get("desloc")), key=lambda x: x["desloc"]["total"], default=None)
         if pior_d:
-            doc.figura(figuras.get(f"Deformada:{pior_d['combo']}"), f"Deformada — {pior_d['combo']} (maior deslocamento)")
+            doc.figura(figuras.get(f"Deformada:{pior_d['combo']}"),
+                       f"Deslocamento (mm) — geometria indeformada — {pior_d['combo']} (maior deslocamento)")
 
         doc.titulo(num.sub("Verificação de deformação"), 2)
-        lim = float(dados["limite_flecha"])
-        env = {}
-        for c, rod in rods.items():
-            if rod.passos[-1].desloc is None:
-                continue
-            for f, (dlt, L, x) in flechas(proj, rod).items():
-                if f not in env or dlt > env[f][0]:
-                    env[f] = (dlt, L, x, c)
-        if env:
-            pior = sorted(env.items(), key=lambda kv: kv[1][0] / (kv[1][1] / lim), reverse=True)
-            doc.par(f"Flecha relativa de cada barra na envoltória das combinações (deslocamento perpendicular ao eixo, "
-                    f"descontada a reta entre as pontas), limitada a L/{br(lim, 0)}:")
-            f0, (dlt, L, x, c) = pior[0]
-            doc.eq(f"Delta.adm = L/{_n(lim, 0)} = {_n(L, 0)}/{_n(lim, 0)} = {_n(L / lim, 2)}'mm", f"  (barra {f0})")
-            doc.eq(f"Delta = delta.x - ((1 - x/L)*delta.i + x/L*delta.j) = {_n(dlt, 2)}'mm",
-                   f"  ({c}, x = {br(x, 0)} mm)")
-            ok = dlt <= L / lim
-            doc.eq(f"{_n(dlt, 2)}'mm {'<=' if ok else '>'} {_n(L / lim, 2)}'mm", "  → OK" if ok else "  → NÃO ATENDE")
-            doc.tabela("Flechas relativas (as 15 maiores em relação ao limite)",
-                       ["Barra", "Seção", "L (mm)", "Δ (mm)", f"L/{br(lim, 0)} (mm)", "Δ/Δadm", "Comb.", "Situação"],
-                       [[f, m.barras[f]["secao"], br(L, 0), br(dl, 2), br(L / lim, 2), br(dl / (L / lim), 3), c,
-                         "OK" if dl <= L / lim else "NÃO ATENDE"] for f, (dl, L, x, c) in pior[:15]])
+        flecha = FS.secao(doc, proj, rods, dados, figuras, analise)
 
     if _tem(conteudo, "esforcos"):
         doc.titulo(num.sub("Esforços"), 2)
@@ -319,13 +290,16 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
         doc.titulo(num.sub(f"Verificação das barras — {NORMAS.get(norma, {}).get('titulo', norma)}"), 2)
         doc.par(f"Método {metodo}. Razão = maior valor da equação de interação entre as estações da barra e as "
                 "combinações de verificação; a barra atende com razão ≤ 1,00.")
-        doc.figura(figuras.get("razao"), "Razão de utilização das barras")
-        lin = [[f, r_["secao"], br(r_["L"], 0), br(r_["razao"], 3), r_["eq"], r_["combo"], br(r_["estacao"], 0),
-                "OK" if r_["razao"] <= 1 else "NÃO ATENDE"]
-               for f, r_ in sorted(aisc.items(), key=lambda kv: -kv[1]["razao"])]
-        doc.tabela("Razões de utilização por barra (ordem decrescente)", ["Barra", "Seção", "L (mm)", "Razão",
-                                                                          "Equação", "Comb.", "Estação", "Situação"],
-                   lin, fonte=7)
+        lim_r = float(dados.get("razao_rotulo") or LIMITE_PADRAO)
+        rot = rotuladas(aisc, lim_r)
+        doc.figura(figuras.get("razao"), f"Razão de utilização — rótulo \"barra: razão\" nas barras com razão > "
+                                         f"{br(lim_r, 2)}" if rot and rot[0][1] > lim_r else
+                   "Razão de utilização — rótulo \"barra: razão\" nas 5 maiores")
+        lin = [[f, aisc[f]["secao"], br(aisc[f]["L"], 0), br(r, 3), aisc[f]["eq"], aisc[f]["combo"],
+                br(aisc[f]["estacao"], 0), "OK" if r <= 1 else "NA"] for f, r in rot]
+        doc.tabela("Barras rotuladas na figura (OK = atende, NA = não atende)",
+                   ["Barra", "Seção", "L (mm)", "Razão", "Eq.", "Comb.", "x (mm)", "Sit."], lin)
+        tabela_por_perfil(doc, aisc)
         from nucleo.passo_a_passo import barras_do_passo, titulo_barra
         todos = dados.get("passo") == "todos"
         doc.titulo(num.sub("Verificação desenvolvida de cada elemento" if todos else
@@ -350,16 +324,14 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
         doc.par(f"Maior razão de utilização: {br(pior_a[1]['razao'], 3)} na barra {pior_a[0]} ({pior_a[1]['secao']}, "
                 f"{pior_a[1]['combo']}). " + ("Todas as barras atendem à norma." if not nao else
                                               f"{len(nao)} barra(s) NÃO atendem: {', '.join(map(str, sorted(nao)[:20]))}."))
-    if env:
-        f0, (dlt, L, x, c) = max(env.items(), key=lambda kv: kv[1][0] / (kv[1][1] / lim))
-        doc.par(f"Maior flecha relativa: {br(dlt, 2)} mm na barra {f0} (limite L/{br(lim, 0)} = {br(L / lim, 2)} mm) — "
-                + ("atende." if dlt <= L / lim else "NÃO atende."))
+    if flecha:
+        doc.par(FS.conclusao(flecha, lim))
     if pior_t and pior_t.get("critica", {}).get("fy"):
         c_ = pior_t["critica"]
         doc.par(f"Maior tensão normal estimada: {br(c_['sigma'], 1)} MPa ({br(c_['sigma'] / c_['fy'] * 100, 0)} % "
                 f"de fy) na barra {c_['barra']}.")
 
-    if not (env or pior_t or (aisc and _tem(conteudo, "verificacao"))):
+    if not (flecha or pior_t or (aisc and _tem(conteudo, "verificacao"))):
         doc.par("Os resultados escolhidos para este relatório estão nas tabelas e figuras acima.")
     # APÊNDICES
     doc.quebra()
@@ -381,5 +353,6 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
                 doc.figura(figuras[k], f"{k.split(':')[0]} — {c}", 14.0)
     saida = Path(saida)
     saida.parent.mkdir(parents=True, exist_ok=True)
+    justificar(doc)
     d.save(str(saida))
     return saida

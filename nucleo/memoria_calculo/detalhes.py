@@ -31,15 +31,29 @@ def detalhe_barra(doc: _Doc, proj: Projeto, f: int, r: dict):
     doc.eq(f"S.y = {_n(sec.Sy, 0)}'mm^3")
     doc.eq(f"r.x = sqrt(I.x/A) = sqrt({_n(sec.Ix, 0)}/{_n(sec.A, 1)}) = {_n(sec.rx, 2)}'mm")
     doc.eq(f"r.y = sqrt(I.y/A) = sqrt({_n(sec.Iy, 0)}/{_n(sec.A, 1)}) = {_n(sec.ry, 2)}'mm")
+    _kl_global(doc, sec, E, L, d.get("kl_global"))
     if norma in ("AISC ASD 1989", "API RP 2A-WSD"):
         _detalhe_asd(doc, sec, E, Fy, L, r, d)
-    elif norma == "NBR 8800:2008":
+    elif norma.startswith("NBR"):
         _detalhe_nbr(doc, sec, E, Fy, nu, L, r, d)
     else:
         _detalhe_aisc360(doc, sec, E, Fy, L, r, d, norma)
     ok = r["razao"] <= 1.0
     doc.par(f"Razão {br(r['razao'], 3)} {'≤' if ok else '>'} 1,00 → {'ATENDE' if ok else 'NÃO ATENDE'}.",
             negrito=True)
+
+
+def _kl_global(doc, sec, E, L, k):
+    """Comprimento de flambagem pela flambagem global (AISC 360 Ap. 7 / NBR 8800 Anexo E com Ne da análise)."""
+    if not k:
+        return
+    doc.par("Comprimento de flambagem pela análise de flambagem global da estrutura (Ne = λ·N):")
+    doc.eq(f"lambda = {_n(k['lambda'], 3)}", "  (1º modo positivo, mesma combinação)")
+    doc.eq(f"N = {_n(k['N'] / 1e3, 2)}'kN")
+    doc.eq(f"K.L3 = pi*sqrt(E*I.x/(lambda*N)) = pi*sqrt({_n(E, 0)}*{_n(sec.Ix, 0)}/({_n(k['lambda'], 3)}*"
+           f"{_n(k['N'], 0)})) = {_n(k['KL3'], 0)}'mm")
+    doc.eq(f"K.L2 = pi*sqrt(E*I.y/(lambda*N)) = pi*sqrt({_n(E, 0)}*{_n(sec.Iy, 0)}/({_n(k['lambda'], 3)}*"
+           f"{_n(k['N'], 0)})) = {_n(k['KL2'], 0)}'mm", f"  (K = 1: L = {_n(L, 0)} mm)")
 
 
 def _detalhe_asd(doc, sec, E, Fy, L, r, d):
@@ -156,7 +170,8 @@ def _detalhe_nbr(doc, sec, E, Fy, nu, L, r, d):
     ga1 = d.get("gama_a1", 1.10)
     N, NR = abs(d["Pr"]), abs(d["Pc"])
     if d["Pr"] < 0 and dc:
-        doc.par(f"Compressão — 5.3 (flambagem por {dc.get('modo', '')}; Anexo E com K = 1):")
+        doc.par(f"Compressão — {'9.7' if d.get('norma_composto') == 'NBR 14762:2010' else '5.3'} (flambagem por "
+                f"{dc.get('modo', '')}; Anexo E):")
         doc.eq(f"N.e = {_n(dc['Ne'] / 1e3, 1)}'kN")
         doc.eq(f"Q = {_n(dc['Q'], 3)}", f"  (Anexo F: {dc.get('Q_det', '')})")
         doc.eq(f"lambda.0 = sqrt(Q*A.g*f.y/N.e) = sqrt({_n(dc['Q'], 3)}*{_n(sec.A, 1)}*{_n(Fy, 1)}/{_n(dc['Ne'], 0)}) = "
@@ -165,8 +180,9 @@ def _detalhe_nbr(doc, sec, E, Fy, nu, L, r, d):
             doc.eq(f"chi = 0.658^(lambda.0^2) = 0.658^({_n(dc['lambda0'], 3)}^2) = {_n(dc['chi'], 3)}")
         else:
             doc.eq(f"chi = 0.877/lambda.0^2 = 0.877/{_n(dc['lambda0'], 3)}^2 = {_n(dc['chi'], 3)}")
-        doc.eq(f"N.cRd = chi*Q*A.g*f.y/gamma.a1 = {_n(dc['chi'], 3)}*{_n(dc['Q'], 3)}*{_n(sec.A, 1)}*{_n(Fy, 1)}/"
-               f"({_n(ga1, 2)}*1000) = {_n(NR / 1e3, 1)}'kN")
+        ga_c = dc.get("gama", ga1)
+        doc.eq(f"N.cRd = chi*Q*A.g*f.y/gamma = {_n(dc['chi'], 3)}*{_n(dc['Q'], 3)}*{_n(sec.A, 1)}*{_n(Fy, 1)}/"
+               f"({_n(ga_c, 2)}*1000) = {_n(NR / 1e3, 1)}'kN")
     else:
         doc.par("Tração — 5.2.2 (escoamento da seção bruta):")
         doc.eq(f"N.tRd = A.g*f.y/gamma.a1 = {_n(sec.A, 1)}*{_n(Fy, 1)}/({_n(ga1, 2)}*1000) = {_n(NR / 1e3, 1)}'kN")
@@ -182,7 +198,8 @@ def _detalhe_nbr(doc, sec, E, Fy, nu, L, r, d):
     doc.eq(f"M.xRd = {_n(d['Mcx'] / 1e6, 2)}'kN*'m")
     if d.get("Mcy"):
         doc.eq(f"M.yRd = {_n(d['Mcy'] / 1e6, 2)}'kN*'m", f"  ({dy.get('eq', '')})")
-    doc.par("Solicitações de cálculo e interação (5.5.1.2):")
+    doc.par("Solicitações de cálculo e interação (" + ("NBR 14762, 9.9" if d.get("norma_composto") == "NBR 14762:2010"
+                                                      else "5.5.1.2") + "):")
     doc.eq(f"N.Sd = {_n(N / 1e3, 2)}'kN")
     doc.eq(f"M.xSd = {_n(d['Mrx'] / 1e6, 3)}'kN*'m")
     doc.eq(f"M.ySd = {_n(d['Mry'] / 1e6, 3)}'kN*'m")
@@ -190,7 +207,10 @@ def _detalhe_nbr(doc, sec, E, Fy, nu, L, r, d):
     nr = "N.cRd" if d["Pr"] < 0 and dc else "N.tRd"
     mx = abs(d["Mrx"]) / d["Mcx"] if d["Mcx"] else 0.0
     my = abs(d["Mry"]) / d["Mcy"] if d.get("Mcy") else 0.0
-    if a >= 0.2:
+    if str(r.get("eq", "")).startswith("NBR 14762"):
+        doc.eq(f"N.Sd/{nr} + M.xSd/M.xRd + M.ySd/M.yRd = {_n(a, 3)} + {_n(mx, 3)} + {_n(my, 3)} = "
+               f"{_n(r['razao'], 3)}", "  (NBR 14762, 9.9)")
+    elif a >= 0.2:
         doc.eq(f"N.Sd/{nr} + 8/9*(M.xSd/M.xRd + M.ySd/M.yRd) = {_n(a, 3)} + 8/9*({_n(mx, 3)} + {_n(my, 3)}) = "
                f"{_n(r['razao'], 3)}", "  (5.5.1.2 a)")
     else:

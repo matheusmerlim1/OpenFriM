@@ -374,10 +374,15 @@ class Projeto:
                 progresso(k + 1, len(combos), c)
             dados.append(combo_da_rodada(self, rod))
         from .normas import sobrecarga_alternada as SA     # 2º conjunto das vigas, como o SAP2000 (20/dez)
+        from .normas.kl_global import preparar_opcoes
         extra = SA.combos(self, dados, norma, motor)
-        out = verificar_modelo(self.sap, dados + extra, norma, metodo, opc)
-        SA.desmarcar(out, SA.fator(self.sap))
-        return out
+        opc = preparar_opcoes(self, dados, extra, opc)      # KL pela flambagem global (opção, 20/dez)
+        res = verificar_modelo(self.sap, dados + extra, norma, metodo, opc)
+        SA.desmarcar(res, SA.fator(self.sap))
+        for f, r in res.items():
+            if opc.get("kl_avisos") and r.get("combo") and "kl_global" not in (r.get("detalhes") or {}):
+                r["aviso_kl"] = "; ".join(opc["kl_avisos"])
+        return res
 
     @property
     def pasta_calculo(self) -> Path:

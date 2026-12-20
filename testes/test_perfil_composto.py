@@ -62,8 +62,9 @@ def test_rotacao_e_espelho():
     s0, s90 = PC.secao("a", "A36", [L]), PC.secao("b", "A36", [dict(L, rot=90)])
     assert s90["I33"] == pytest.approx(s0["I22"]) and s90["I22"] == pytest.approx(s0["I33"])
     assert s90["AS2"] == pytest.approx(s0["AS3"])
+    assert PC.normalizar(dict(L, rot=45))["rot"] == 45 and PC.normalizar(dict(L, rot=-90))["rot"] == 270
     with pytest.raises(ValueError, match="rotação"):
-        PC.normalizar(dict(L, rot=45))
+        PC.normalizar(dict(L, rot="abc"))
 
 
 def test_modelos_prontos():

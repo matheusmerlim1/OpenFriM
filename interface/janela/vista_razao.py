@@ -47,7 +47,19 @@ def desenhar_razao(j, pl, combo, pts, g, pts_s, elem_s, fs, tam, rot_p, rot_t) -
             from interface.janela.feixe_vista import marcar_feixes
             marcar_feixes(j, pl, pts, g["elementos"], g["barra"])
     LC.legenda_caixa(j, pl, [[t, c] for _, c, t in FAIXAS_AISC], "rectangle", (0.14, 0.2), "legenda_razao")
-    if j.ck_valores.isChecked():
+    lim_fig = getattr(j, "_razao_limite_fig", None)        # figura da memória: "barra: razão" só acima do limite
+    if lim_fig is not None:
+        from nucleo.memoria_calculo.razao_rotulos import rotuladas
+        meio = pts_s[elem_s].mean(axis=1)
+        pos = {}
+        for k, f in enumerate(fs):
+            pos.setdefault(f, meio[k])
+        j._rotulos_razao = rotuladas(aisc, lim_fig)
+        for f, r in j._rotulos_razao:
+            if f in pos:
+                rot_p.append(pos[f])
+                rot_t.append(f"{f}: {fmt(r, 2)}")
+    elif j.ck_valores.isChecked():
         meio = pts_s[elem_s].mean(axis=1)
         raz = np.array([aisc.get(f, {}).get("razao", 0.0) for f in fs])
         for k in j._espalhar(meio, raz, 0.035 * tam):

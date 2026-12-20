@@ -139,3 +139,32 @@ def test_figura_grande_legenda_fora_do_modelo(j, tmp_path, modelo, pos):  # noqa
     assert QImage(png).width() == 2000
     _confere(j._faixa_fig, png, 1250)
     LC.esquecer(j.cfg)
+
+
+def test_memoria_deslocamento_na_geometria_indeformada(deformada, tmp_path):
+    """Memória (20/dez): resultado com escala de deformação 0 (geometria original), mapa de cores e barra mantidos,
+    título "deslocamento (mm) — geometria indeformada" sem "escala N×"; a tela não muda."""
+    c = deformada.cb_combo.currentText()
+    png = deformada.imagem_analise(tmp_path / "mem_def.png", c, "Deformada", tamanho=(900, 600), camera="iso",
+                                   escala_def=0.0)
+    _confere_barra(deformada._faixa_fig, png, 600)
+    cab = deformada.ultima_imagem["cab"]
+    assert "deslocamento (mm) — geometria indeformada" in cab and "escala" not in cab and "×" not in cab
+    assert deformada._fator_fig is None
+    deformada.desenhar()
+    assert deformada._txt_deformacao != "geometria indeformada"          # tela: escala dela
+
+
+def test_imagens_memoria_pedem_escala_zero(deformada, tmp_path, monkeypatch):
+    pedidos = []
+
+    def falso(arq, combo, vista, **kw):
+        pedidos.append((vista, kw.get("escala_def", "tela")))
+        return str(arq)
+    monkeypatch.setattr(deformada, "imagem_analise", falso)
+    deformada.imagens_memoria(tmp_path, [deformada.cb_combo.currentText()], ["Deformada", "Esforço M3"])
+    res = [e for v, e in pedidos if v in ("Deformada", "Esforço M3")]
+    assert res and all(e == 0.0 for e in res)
+    pedidos.clear()
+    deformada.imagens_memoria(tmp_path, [deformada.cb_combo.currentText()], ["Deformada"], deformada=True)
+    assert [e for v, e in pedidos if v == "Deformada"] == [None]

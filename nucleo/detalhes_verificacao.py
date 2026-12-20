@@ -61,7 +61,15 @@ def _parcelas_h1(r, d, sec, Fy) -> dict:
     mx = Mrx / Mcx if Mcx else 0.0
     my = Mry / Mcy if Mcy else 0.0
     eq = str(r.get("eq", ""))
-    nbr = eq.startswith("5.5.1.2")
+    nbr = eq.startswith(("5.5.1.2", "NBR 14762"))
+    if eq.startswith("NBR 14762"):                       # perfil composto formado a frio: soma linear (9.9)
+        termos = [_termo("Força normal", "NSd/NRd", a), _termo("Flexão M33", "MxSd/MxRd", mx),
+                  _termo("Flexão M22", "MySd/MyRd", my)]
+        ent = [("NSd", Pr / KN, "kN"), ("NRd", Pc / KN, "kN"), ("MxSd (M33)", Mrx / KNM, "kN·m"),
+               ("MxRd (M33)", Mcx / KNM, "kN·m"), ("MySd (M22)", Mry / KNM, "kN·m"), ("MyRd (M22)", Mcy / KNM, "kN·m"),
+               *entradas_kl(d)]
+        return _resultado(eq, "NSd/NRd + MxSd/MxRd + MySd/MyRd ≤ 1,0  (NBR 14762, 9.9)", termos,
+                          r.get("razao", a + mx + my), ent, d.get("avisos", []))
     forte = a >= 0.2 if eq not in ("H1-1a", "H1-1b", "5.5.1.2 a)", "5.5.1.2 b)") else eq.endswith(("a", "a)"))
     tubo = sec is not None and sec.forma == "Pipe" and not getattr(sec, "conjunto", False)
     nome_mx = "Flexão M resultante (√(M2² + M3²), tubo)" if tubo else "Flexão no eixo forte (M33)"
@@ -92,11 +100,25 @@ def _parcelas_h1(r, d, sec, Fy) -> dict:
         ent.append(("KL/r (K = 1)", klr, ""))
     if dc.get("Fcr"):
         ent.append((f"Fcr — compressão ({dc.get('modo', 'E3')})", dc["Fcr"], "MPa"))
+    ent += entradas_kl(d)
     ent.append((f"{simb} — fator de resistência", val, ""))
     if Fy:
         ent.append(("Fy", Fy, "MPa"))
     notas = ["Tubo circular: os dois momentos somados vetorialmente (SRSS) antes da interação."] if tubo else []
     return _resultado(eq, formula, termos, r.get("razao", sum(t["valor"] for t in termos)), ent, notas)
+
+
+def entradas_kl(d: dict) -> list:
+    """Razões pelas duas normas (opção NBR 8800 + NBR 14762) e λ, N e KL da flambagem global (opção da
+    verificação) comparados com K = 1 (comprimento do objeto)."""
+    out = [(f"Razão pela {n}", v, "") for n, v in (d.get("razoes_normas") or {}).items()]
+    k = d.get("kl_global")
+    if not k:
+        return out
+    return out + [("λ — 1º modo positivo da flambagem global", k["lambda"], ""), ("N — compressão na combinação",
+                                                                          k["N"] / KN, "kN"),
+            ("KL3 = π·√(E·I33/(λ·N))", k["KL3"], "mm"), ("KL2 = π·√(E·I22/(λ·N))", k["KL2"], "mm"),
+            ("L do objeto (K = 1)", k["L"], "mm")]
 
 
 def _nbr(txt: str) -> str:

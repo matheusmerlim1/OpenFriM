@@ -5,6 +5,32 @@ from pathlib import Path
 from nucleo.equacao_word import bloco
 
 
+LARGURA_UTIL_CM = 16.5          # A4 menos as margens (2,5 + 2,0 cm)
+MIN_LINHAS_DIVIDIR = 10         # acima disto, tabela estreita vira duas lado a lado
+
+
+def largura_estimada(cab, linhas, fonte: float) -> float:
+    """Largura (cm) da tabela pelo texto mais longo de cada coluna (Arial: ~0,155 cm por caractere a 8 pt)."""
+    cw = 0.155 * fonte / 8
+    return sum(max(len(str(x)) for x in col) * cw + 0.25 for col in zip(cab, *linhas))
+
+
+def fonte_para_dividir(cab, linhas, fonte: float) -> float | None:
+    """Fonte com que a tabela cabe em meia largura (a pedida ou 7 pt), ou None (fica inteira)."""
+    if len(linhas) <= MIN_LINHAS_DIVIDIR:
+        return None
+    for f in dict.fromkeys((fonte, min(fonte, 7))):
+        if largura_estimada(cab, linhas, f) <= LARGURA_UTIL_CM / 2 - 0.2:
+            return f
+    return None
+
+
+def _cabecalho_repetido(t):
+    from docx.oxml import OxmlElement
+    trPr = t.rows[0]._tr.get_or_add_trPr()
+    trPr.append(OxmlElement("w:tblHeader"))
+
+
 # ---- formatação do Word --------------------------------------------------------------------------------------------
 class _Doc:
     def __init__(self, titulo_doc: str, numero: str):
@@ -113,8 +139,13 @@ class _Doc:
         p.add_run().add_picture(str(arq), width=Cm(largura_cm))
         return self.legenda("Figura", texto)
 
-    def tabela(self, titulo, cab, linhas, larg=None, fonte=8):
+    def tabela(self, titulo, cab, linhas, larg=None, fonte=8, dividir: bool | None = None):
+        """Tabela com legenda. Longa e estreita (mais de MIN_LINHAS_DIVIDIR linhas e cabendo em meia largura):
+        duas tabelas lado a lado, metade das linhas em cada e cabeçalho repetido (dividir=False: sempre inteira)."""
         from docx.enum.table import WD_TABLE_ALIGNMENT
+        f2 = fonte_para_dividir(cab, linhas, fonte) if dividir is not False and not larg else None
+        if f2:
+            return self._tabela_dupla(titulo, cab, linhas, f2)
         self.legenda("Tabela", titulo)
         t = self.d.add_table(rows=1 + len(linhas), cols=len(cab))
         t.style = "Table Grid"
@@ -123,6 +154,21 @@ class _Doc:
         preencher(t, [cab] + linhas, fonte, larg)
         self.d.add_paragraph()
         return t
+
+    def _tabela_dupla(self, titulo, cab, linhas, fonte):
+        from docx.enum.table import WD_TABLE_ALIGNMENT
+        from nucleo.docx_tabela import preencher
+        self.legenda("Tabela", titulo)
+        meio = (len(linhas) + 1) // 2
+        fora = self.d.add_table(rows=1, cols=2)                    # sem estilo: sem borda
+        fora.alignment = WD_TABLE_ALIGNMENT.CENTER
+        for k, parte in enumerate((linhas[:meio], linhas[meio:])):
+            t = fora.cell(0, k).add_table(rows=1 + len(parte), cols=len(cab))
+            t.style = "Table Grid"
+            preencher(t, [cab] + parte, fonte)
+            _cabecalho_repetido(t)
+        self.d.add_paragraph()
+        return fora
 
     def quebra(self):
         from docx.enum.text import WD_BREAK

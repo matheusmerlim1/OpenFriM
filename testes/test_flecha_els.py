@@ -1,0 +1,61 @@
+"""Flecha em serviço pela NBR 8800 Anexo C (20/dez): elemento = barras colineares entre apoios (não cada trecho),
+combinações de serviço (geradas com fatores 1,0 e retiradas do modelo; ou as "Deflection" do modelo), limite da
+Tabela C.1 e balanço com L = 2 × comprimento."""
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from nucleo.memoria_calculo import flecha_els as FE
+from testes.test_simulacoes import XZ, G_de, app, desenhar, distribuida, fixar, j, props  # noqa: F401
+
+
+def _modelo(juntas, barras, apoios=(), links=None):
+    return SimpleNamespace(juntas={k: np.array(p, float) for k, p in juntas.items()},
+                           barras={f: {"i": i, "j": jj, "secao": "S"} for f, (i, jj) in barras.items()},
+                           restricoes={k: (True,) * 3 + (False,) * 3 for k in apoios}, links=links or {})
+
+
+def test_elemento_atravessa_no_de_trelica_e_para_no_apoio():
+    # banzo 1-2-3-4-5 com diagonal chegando no nó 3; apoios em 1 e 5; continua além do 5 (balanço 5-6)
+    m = _modelo({1: (0, 0, 0), 2: (500, 0, 0), 3: (1000, 0, 0), 4: (1500, 0, 0), 5: (2000, 0, 0), 6: (2500, 0, 0),
+                 7: (500, 0, 500), 8: (0, 0, 2000)},
+                {1: (1, 2), 2: (3, 2), 3: (3, 4), 4: (4, 5), 5: (5, 6), 6: (3, 7), 7: (1, 8)}, apoios=(1, 5))
+    els = {tuple(f for f, _ in e["barras"]): e for e in FE.elementos(m)}
+    vao = els[(1, 2, 3, 4)]
+    assert vao["L"] == pytest.approx(2000) and vao["balanco"] is None and vao["tipo"] == "viga"
+    assert [s for _, s in vao["barras"]] == [1, -1, 1, 1]                   # barra 2 desenhada ao contrário
+    assert els[(5,)]["balanco"] == "j"
+    assert els[(7,)]["tipo"] == "pilar"
+
+
+def test_gerar_servico_fatores_1():
+    pads = {"DEAD": SimpleNamespace(tipo="Dead", peso_proprio=1.0), "SC": SimpleNamespace(tipo="Live", peso_proprio=0),
+            "VENTO": SimpleNamespace(tipo="Wind", peso_proprio=0)}
+    g = FE.gerar_servico(pads)
+    assert g == {"ELS-01": [("DEAD", 1.0), ("SC", 1.0)], "ELS-02": [("DEAD", 1.0), ("SC", 1.0), ("VENTO", 1.0)]}
+
+
+def test_viga_em_4_barras_flecha_do_vao_inteiro(j):
+    L, q, n = 6000.0, 10.0, 4
+    m = desenhar(j, XZ, [((k * L / n, 0), L / n, 0) for k in range(n)])
+    fixar(j, [(0, 0, 0), (L, 0, 0)], "Garfo (U1 U2 U3 R1)")
+    distribuida(j, "Q", [((k + 0.5) * L / n, 0, 0) for k in range(n)], q)
+    j.editor._tipo_padrao("Q", "Live")
+    antes = dict(m.combos)
+    rods, geradas = FE.rodadas_servico(j.proj)
+    assert geradas and m.combos == antes and not any(c.startswith("ELS-") for c, _ in j.proj.rodadas)
+    lin = FE.verificar(j.proj, rods)
+    assert len(lin) == 1 and lin[0]["L"] == pytest.approx(L) and len(lin[0]["barras"]) == n
+    s, E, gama = props(m)
+    qt = q + s["Area"] * gama * sum(p.peso_proprio for p in m.padroes.values())     # todos com fator 1,0
+    esperado = 5 * qt * L ** 4 / (384 * E * s["I33"]) + qt * L ** 2 / (8 * G_de(m) * s["AS2"])
+    assert lin[0]["delta"] == pytest.approx(esperado, rel=5e-3)
+    assert lin[0]["x"] == pytest.approx(L / 2, abs=L / n)
+    assert lin[0]["adm"] == pytest.approx(L / 350) and lin[0]["limite"] == "L/350"
+    lin2 = FE.verificar(j.proj, rods, {"viga": "viga_cobertura"})
+    assert lin2[0]["adm"] == pytest.approx(L / 250)
+    # combinação de serviço do próprio modelo ("Deflection", como no SAP2000): é a usada
+    m.combos["SERV"] = {"tipo": "Linear Add", "aco": FE.SERVICO, "casos": [("Q", 1.0)]}
+    rods, geradas = FE.rodadas_servico(j.proj)
+    assert not geradas and list(rods) == ["SERV"]

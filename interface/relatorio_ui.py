@@ -14,7 +14,8 @@ from nucleo.relatorio_analise import CONTEUDOS, FORMATOS, PRESETS, VISTAS_CONTEU
 # identificação pedida ao usuário (10/dez): vai na capa do Word, no 1º slide do PowerPoint e no topo do SMath
 CAMPOS_ID = [("titulo", "Título do relatório"), ("elaborado", "Autor"), ("verificado", "Verificador"),
              ("aprovado", "Aprovador")]
-CAMPOS_CAPA = [("numero", "Nº do documento"), ("cliente", "Cliente"), ("projeto", "Projeto"), ("revisao", "Revisão")]
+CAMPOS_CAPA = [("numero", "Nº do documento"), ("cliente", "Cliente"), ("projeto", "Projeto"), ("revisao", "Revisão"),
+               ("registro", "Registro profissional"), ("art", "ART nº")]
 
 VISTAS_PADRAO = ["Deformada", "Esforço M3", "Tensão normal", "Tensão de von Mises"]
 
@@ -128,7 +129,29 @@ class DialogoRelatorio(QDialog):
         self.sp_flecha.setDecimals(0)
         self.sp_flecha.setPrefix("L / ")
         self.sp_flecha.setValue(float(dados.get("limite_flecha") or 360))
-        fm.addRow("Flecha admissível:", self.sp_flecha)
+        from nucleo.memoria_calculo import flecha_els as FE, flecha_secao as FS
+        self.cb_crit = QComboBox()
+        for k, t in FS.CRITERIOS.items():
+            self.cb_crit.addItem(t, k)
+        self.cb_crit.setCurrentIndex(max(self.cb_crit.findData(FS.criterio(dados)), 0))
+        fm.addRow("Critério de flecha:", self.cb_crit)
+        self.cb_viga = QComboBox()
+        for k, (t, d, g) in FE.TABELA_C1.items():
+            if g == "L":
+                self.cb_viga.addItem(f"{t} — L/{d}", k)
+        k0 = (dados.get("tipo_flecha") or {}).get("viga") or FE.AUTO["viga"]
+        self.cb_viga.setCurrentIndex(max(self.cb_viga.findData(k0), 0))
+        fm.addRow("Vigas (Anexo C):", self.cb_viga)
+        fm.addRow("Flecha admissível (por barra):", self.sp_flecha)
+        self.cb_crit.currentIndexChanged.connect(self._crit)
+        self._crit()
+        self.sp_razao = QDoubleSpinBox()
+        self.sp_razao.setRange(0.0, 2.0)
+        self.sp_razao.setDecimals(2)
+        self.sp_razao.setSingleStep(0.05)
+        self.sp_razao.setValue(float(dados.get("razao_rotulo") or 0.80))
+        self.sp_razao.setToolTip("Na figura da razão, número e razão só das barras acima deste valor")
+        fm.addRow("Rotular razão acima de:", self.sp_razao)
         self.ed_docs = QPlainTextEdit(str(dados.get("documentos", "")))
         self.ed_docs.setPlaceholderText("Documentos de referência (um por linha): desenhos, especificações…")
         self.ed_docs.setFixedHeight(60)
@@ -236,12 +259,19 @@ class DialogoRelatorio(QDialog):
 
     def dados(self) -> dict:
         d = {k: e.text().strip() for k, e in self.ed.items()}
+        d.update(criterio_flecha=self.cb_crit.currentData(), tipo_flecha={"viga": self.cb_viga.currentData()},
+                 razao_rotulo=self.sp_razao.value())
         d.update(limite_flecha=self.sp_flecha.value(), documentos=self.ed_docs.toPlainText().strip(),
                  introducao=self.ed_intro.toPlainText().strip(),
                  verificar=self.ck_verificar.isChecked() and "verificacao" in self.conteudo(),
                  passo=self.cb_passo.currentData(), data=self.dt_data.date().toString("dd/MM/yyyy"),
                  conteudo=self.conteudo())
         return d
+
+    def _crit(self):
+        anexo = self.cb_crit.currentData() == "anexo_c"
+        self.cb_viga.setEnabled(anexo)
+        self.sp_flecha.setEnabled(not anexo)
 
     def saidas(self) -> dict:
         base = Path(self.ed_pasta.text()) / (self.ed_nome.text().strip() or "relatorio")

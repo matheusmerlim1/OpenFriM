@@ -7,6 +7,10 @@ from interface.estudo import cor_padrao
 from nucleo import registro_erros as R
 
 
+COR_SETA_FIG = "#d50000"         # memória: força concentrada em vermelho forte
+COMP_SETA_FIG = 0.09            # comprimento da seta ≈ 9 % do tamanho do modelo (só na memória)
+
+
 class SimbolosMixin:
     """Símbolos do modelo na vista: apoios, fixações, links e setas de cargas. (parte de Janela)."""
 
@@ -189,13 +193,13 @@ class SimbolosMixin:
                                nome="previa_apoio", largura=3.0)       # prévia: laranja, mais grossa
 
     @staticmethod
-    def _setas(pl, caudas, vetores, cor, cabeca):
+    def _setas(pl, caudas, vetores, cor, cabeca, largura=2):
         """Setas finas como no SAP2000: haste em linha + ponta cônica de tamanho fixo."""
         n = len(caudas)
         pontas = caudas + vetores
         hastes = pv.PolyData(np.vstack([caudas, pontas]), lines=np.column_stack(
             [np.full(n, 2), np.arange(n), np.arange(n) + n]).ravel())
-        pl.add_mesh(hastes, color=cor, line_width=2, pickable=False)
+        pl.add_mesh(hastes, color=cor, line_width=largura, pickable=False)
         u = vetores / np.linalg.norm(vetores, axis=1)[:, None]
         nuvem = pv.PolyData(pontas - u * cabeca / 2)
         nuvem["u"] = u
@@ -232,6 +236,9 @@ class SimbolosMixin:
         dst = self.destaque if self.destaque and self.destaque[0] in ("nodal", "dist") else None
         grupos = {}                                          # cor → (caudas, vetores, linhas, largura)
         rot_p, rot_t, rot_c = [], [], []
+        fig = bool(getattr(self, "_setas_fig", False))       # figura da memória: concentradas em destaque
+        conc_c, conc_v = [], []
+        self._setas_fig_info = []
 
         def g(cor):
             return grupos.setdefault(cor, ([], [], []))
@@ -265,30 +272,36 @@ class SimbolosMixin:
                 b = m.barras.get(c.barra)
                 if b is None or not c.P * fc:
                     continue
-                caudas, vetores, _ = g(cor_de(p))
+                caudas, vetores, _ = (conc_c, conc_v, None) if fig else g(cor_de(p))
                 pi, pj = m.juntas[b["i"]], m.juntas[b["j"]]
                 d = c.direcao * np.sign(c.P * fc)
                 ponta = pi + (pj - pi) * min(max(c.dist / (float(np.linalg.norm(pj - pi)) or 1.0), 0.0), 1.0)
-                caudas.append(ponta - d * 0.12 * tam)
-                vetores.append(d * 0.12 * tam)
-                rot_p.append(ponta - d * 0.12 * tam)
-                rot_t.append(f"{fmt(c.P * fc / 1e3, 2)} kN")
-                rot_c.append(cor_de(p))
+                comp = (COMP_SETA_FIG if fig else 0.12) * tam
+                caudas.append(ponta - d * comp)
+                vetores.append(d * comp)
+                rot_p.append(ponta - d * comp)
+                rot_t.append(("Q = " if fig else "") + f"{fmt(abs(c.P * fc) / 1e3 if fig else c.P * fc / 1e3, 2)} kN")
+                rot_c.append(COR_SETA_FIG if fig else cor_de(p))
+                if fig:
+                    self._setas_fig_info.append((ponta, rot_t[-1]))
             for k, (j, F) in enumerate(m.padroes[p].nos):
                 if j not in m.juntas:
                     continue
                 cor = "#00b8d4" if dst == ("nodal", p, k) else cor_de(p)
-                caudas, vetores, _ = g(cor)
+                caudas, vetores, _ = (conc_c, conc_v, None) if fig else g(cor)
                 Fv = np.asarray(F[:3], float) * fc
                 if np.linalg.norm(Fv) > 0:
                     d = Fv / np.linalg.norm(Fv)
-                    comp = 0.12 * tam
+                    comp = (COMP_SETA_FIG if fig else 0.12) * tam
                     caudas.append(m.juntas[j] - d * comp)
                     vetores.append(d * comp)
                     rot_p.append(m.juntas[j] - d * comp)
-                    rot_t.append(", ".join(f"{e} = {fmt(v / 1e3, 2)}" for e, v in zip(("Fx", "Fy", "Fz"), Fv)
+                    rot_t.append(f"Q = {fmt(np.linalg.norm(Fv) / 1e3, 2)} kN" if fig else
+                                 ", ".join(f"{e} = {fmt(v / 1e3, 2)}" for e, v in zip(("Fx", "Fy", "Fz"), Fv)
                                            if abs(v) > 1e-9) + " kN")
-                    rot_c.append(cor)
+                    rot_c.append(COR_SETA_FIG if fig else cor)
+                    if fig:
+                        self._setas_fig_info.append((np.asarray(m.juntas[j], float), rot_t[-1]))
                 Mv = np.asarray(F[3:], float) * fc
                 if np.linalg.norm(Mv) > 0:
                     rot_p.append(m.juntas[j])
@@ -301,6 +314,10 @@ class SimbolosMixin:
             for lin in linhas:
                 pl.add_mesh(pv.lines_from_points(lin), color=cor, line_width=5 if cor == "#00b8d4" else 2,
                             pickable=False)
+        if conc_c:                                           # memória: vermelho forte, grossa, ponta cheia + nó
+            self._setas(pl, np.array(conc_c), np.array(conc_v), COR_SETA_FIG, 0.035 * tam, largura=6)
+            pl.add_mesh(pv.PolyData(np.array(conc_c) + np.array(conc_v)), color=COR_SETA_FIG, point_size=14,
+                        render_points_as_spheres=True, pickable=False, name="nos_carga_fig")
         from interface.janela.valores_cargas import mostrar
         if mostrar(self) and rot_p:                          # botão "Valores das cargas" da barra de cima
             P = np.array(rot_p)

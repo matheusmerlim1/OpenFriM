@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from functools import partial
 
-from . import aisc360_16, asd89, combinacoes, dnv_c101, nbr8800
+from . import aisc360_16, asd89, combinacoes, dnv_c101, nbr8800, nbr14762
 
 NORMAS = {
     "AISC 360-16": dict(func=aisc360_16.verificar_barra, metodos=["ASD", "LRFD"], titulo="ANSI/AISC 360-16",
@@ -17,6 +17,13 @@ NORMAS = {
     "NBR 8800:2008": dict(func=nbr8800.verificar_barra, metodos=list(nbr8800.GAMA_A1), titulo="ABNT NBR 8800:2008",
                           nota="Estados-limites últimos (5.2, 5.3, 5.4, 5.5.1.2; Anexos E, F, G). Use combinações "
                                "ÚLTIMAS (majoradas pela NBR 8681)."),
+    "NBR 14762:2010": dict(func=nbr14762.verificar_barra, metodos=list(nbr8800.GAMA_A1), titulo="ABNT NBR 14762:2010",
+                           nota="Perfis formados a frio (U, cantoneira, composto): 9.7 (γ = 1,20), 9.8 (γ = 1,10), "
+                                "9.9 (interação linear), largura efetiva 9.2.2. Tubos e laminados pela NBR 8800."),
+    "NBR 8800 + NBR 14762": dict(func=nbr14762.verificar_ambas, metodos=list(nbr8800.GAMA_A1),
+                                 titulo="ABNT NBR 8800:2008 e ABNT NBR 14762:2010 (a mais desfavorável)",
+                                 nota="Cada barra formada a frio pelas duas normas; vale a maior razão (as duas no "
+                                      "detalhe). Tubos e laminados só pela NBR 8800."),
     "AISC ASD 1989": dict(func=asd89.verificar_barra, metodos=["Tensões admissíveis"], titulo="AISC ASD (1989)",
                           nota="Tensões admissíveis (D1, E2, F1–F3, H1, H2). Combinações de serviço (sem "
                                "majoração); acréscimo de 1/3 nas combinações marcadas (A5.2)."),
@@ -40,6 +47,10 @@ EXTRA = {
                         analise="Direct Analysis"),
     "NBR 8800:2008": dict(gerar=combinacoes.nbr8800, prefixo="NBR", majoradas=lambda met: True,
                           parametros={"psi0_uso": combinacoes.NBR_PSI0_USO}),
+    "NBR 14762:2010": dict(gerar=combinacoes.nbr8800, prefixo="NBR", majoradas=lambda met: True,
+                           parametros={"psi0_uso": combinacoes.NBR_PSI0_USO}),
+    "NBR 8800 + NBR 14762": dict(gerar=combinacoes.nbr8800, prefixo="NBR", majoradas=lambda met: True,
+                                 parametros={"psi0_uso": combinacoes.NBR_PSI0_USO}),
     "AISC ASD 1989": dict(gerar=partial(combinacoes.tensoes_admissiveis, norma="AISC ASD 1989"), prefixo="ASD",
                           majoradas=lambda met: False, tensoes=True),
     "API RP 2A-WSD": dict(gerar=partial(combinacoes.tensoes_admissiveis, norma="API RP 2A-WSD"), prefixo="API",
@@ -55,6 +66,7 @@ for _n, _e in EXTRA.items():
 # verificação em lote (nucleo.normas.lote): (preparar, razoes) de cada norma — 18/dez
 _AISC = (aisc360_16.preparar_lote, aisc360_16.razoes_lote)
 for _n, _l in {"AISC 360-16": _AISC, "AISC 360-22": _AISC, "NBR 8800:2008": (nbr8800.preparar_lote, nbr8800.razoes_lote),
+               "NBR 14762:2010": (None, None), "NBR 8800 + NBR 14762": (None, None),
                "AISC ASD 1989": (asd89.preparar_lote, asd89.razoes_lote),
                "API RP 2A-WSD": (partial(asd89.preparar_lote, api=True), asd89.razoes_lote),
                "DNV-OS-C101 (LRFD)": (dnv_c101.preparar_lote, aisc360_16.razoes_lote)}.items():
@@ -87,7 +99,16 @@ def opcoes_do_modelo(m) -> dict:
         cm = float(str(v.get("Cm", 0.85)).replace(",", "."))
     except ValueError:
         cm = 0.85
-    return {"combos_13": c13, "cm": cm}
+    try:                                            # comprimento destravado à torção / FLT fixo (mm), 20/dez
+        lz = float(str(v.get("Lz", "") or 0).replace(",", "."))
+    except ValueError:
+        lz = 0.0
+    return {"combos_13": c13, "cm": cm, **({"kl_global": True} if _sim(v.get("KLGlobal")) else {}),
+            **({"lz": lz} if lz > 0 else {})}
+
+
+def _sim(v) -> bool:
+    return str(v).strip().lower() in ("sim", "yes", "true", "1")
 
 
 def gerar_combinacoes(norma: str, padroes: dict, **parametros) -> "combinacoes.Geracao":

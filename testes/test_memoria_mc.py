@@ -50,7 +50,7 @@ def test_memoria_completa_pela_janela(j, tmp_path, norma, marca, flamb):
     for t in ("MC-TESTE-001", "Cliente X", "Fulano", "DE-001 Arranjo", "INTRODUÇÃO", "REFERÊNCIAS", "METODOLOGIA",
               "MATERIAIS", "SEÇÕES", "CONDIÇÕES DE CONTORNO", "MODELO ESTRUTURAL", "CARREGAMENTOS",
               "COMBINAÇÕES", "RESULTADOS", "Verificação de deformação", "Reações de apoio", "CONCLUSÃO",
-              "APÊNDICE A", "APÊNDICE B", "W250X32.7", "Engaste", "L/300"):
+              "APÊNDICE A", "APÊNDICE B", "W250X32.7", "Engaste", "L/350", "Anexo C", "Barras rotuladas"):
         assert t in x, t
     assert 'TOC \\o "1-3"' in x and 'TOC \\h \\z \\c "Figura"' in x and "SEQ Tabela" in x
     assert x.count("<m:oMath>") > 30                                   # fórmulas como equações do Word
@@ -115,6 +115,20 @@ def test_dialogo_guarda_capa(j):
     assert d.dados()["cliente"] == "Y" and d.dados()["limite_flecha"] == 250
     d.ck["word"].setChecked(False)
     assert not d.gb_mc.isEnabled()
+
+
+def test_dialogo_registro_art_opcionais(j):
+    """Registro profissional e ART (fictícios) são opcionais e vão para os dados da capa."""
+    from interface.relatorio_ui import DialogoRelatorio
+    d = DialogoRelatorio(j, ["C1"], ["Deformada"], ".", "x", dados={"registro": "CREA-XX 000000"})
+    assert d.ed["registro"].text() == "CREA-XX 000000" and d.ed["art"].text() == ""
+    d.ed["art"].setText("0000000000")
+    assert d.dados()["art"] == "0000000000"
+    assert d.dados()["criterio_flecha"] == "anexo_c" and not d.sp_flecha.isEnabled() and d.cb_viga.isEnabled()
+    d.cb_crit.setCurrentIndex(d.cb_crit.findData("barra"))
+    assert d.sp_flecha.isEnabled() and not d.cb_viga.isEnabled() and d.dados()["criterio_flecha"] == "barra"
+    d.sp_razao.setValue(0.9)
+    assert d.dados()["razao_rotulo"] == pytest.approx(0.9)
 
 
 def test_numeros_inteiros_nao_perdem_zeros():
@@ -217,3 +231,63 @@ def test_aparar_margens(tmp_path):
     branco = tmp_path / "b.png"
     Image.new("RGB", (50, 40), "white").save(branco)
     assert aparar_margens(branco) == (50, 40)         # sem desenho: não corta
+
+
+def test_figura_da_razao_rotula_so_acima_do_limite(j, tmp_path):
+    """Memória (20/dez): rótulo "barra: razão" em cada barra com razão > limite e em nenhuma outra; a tela não muda."""
+    portico(j, "NBR 8800:2008")
+    j.aisc = j.proj.verificar_aisc("1a", True, "interno")
+    raz = sorted(r["razao"] for r in j.aisc.values())
+    lim = (raz[0] + raz[-1]) / 2
+    j.imagem_analise(tmp_path / "razao.png", j.cb_combo.currentText(), "Razão (norma)", (800, 500), "iso",
+                     razao_limite=lim)
+    acima = {f for f, r in j.aisc.items() if r["razao"] > lim}
+    assert acima and {f for f, _ in j._rotulos_razao} == acima
+    assert j._razao_limite_fig is None and j._tam_rotulo_fig is None
+
+
+def test_memoria_deformacao_anexo_c_lado_a_lado_sem_nota(j, tmp_path):
+    m, combos = portico(j, "NBR 8800:2008")
+    feitos = j.gerar_relatorio({"word": tmp_path / "mc.docx"}, combos, ["Deformada"],
+                               {"numero": "MC-1", "titulo": "T", "elaborado": "Fulano", "verificar": True})
+    assert any(c.startswith("ELS-") for c in m.combos)                 # combinação de serviço criada no modelo
+    import docx
+    d = docx.Document(str(feitos["word"]))
+    x = texto_docx(feitos["word"])
+    assert "Deslocamentos em serviço por elemento" in x and "NOTA" not in x and "rev." not in x
+    lado = [t for t in d.tables if len(t.columns) == 2 and "<m:oMath" in t.cell(0, 1)._element.xml
+            and "graphicData" in t.cell(0, 0)._element.xml]
+    assert lado                                                        # figura | contas
+    assert "Índice de revisões" not in x
+
+
+def test_dialogo_relatorio_combos_novos_nao_cortam(j):
+    """Critério de flecha e tipo de viga (Anexo C) cabem inteiros nos combos do diálogo do relatório."""
+    from PySide6.QtGui import QFontMetrics
+    from PySide6.QtWidgets import QApplication
+    from interface.relatorio_ui import DialogoRelatorio
+    d = DialogoRelatorio(j, ["C1"], ["Deformada"], ".", "x", dados={})
+    d.show()
+    QApplication.processEvents()
+    for cb in (d.cb_crit, d.cb_viga):
+        fm = QFontMetrics(cb.font())
+        larg = max(fm.horizontalAdvance(cb.itemText(k)) for k in range(cb.count()))
+        assert cb.width() >= larg + 20, (cb.width(), larg)
+    d.close()
+
+
+def test_seta_concentrada_em_destaque_so_na_memoria(j, tmp_path):
+    """Memória (20/dez): força concentrada em vermelho forte, grossa, comprimento ≈ 9 % do modelo, rótulo
+    "Q = … kN" e marca no nó; a tela continua com a seta fina."""
+    from interface.janela.simbolos import COR_SETA_FIG
+    portico(j, "NBR 8800:2008")
+    j.imagem_analise(tmp_path / "cargas.png", "VENTO", "Cargas", (800, 500), "iso", marcar={"valores": True},
+                     setas_memoria=True)
+    info = j._setas_fig_info
+    assert len(info) == 1 and info[0][1].startswith("Q = 10") and info[0][1].endswith("kN")
+    assert np.allclose(info[0][0], (0, 0, H)) and COR_SETA_FIG == "#d50000"
+    assert j._setas_fig is False
+    j.cb_combo.setCurrentText("VENTO")
+    j.cb_vista.setCurrentText("Cargas")
+    j.desenhar()
+    assert j._setas_fig_info == []

@@ -186,8 +186,9 @@ def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> 
     from . import NORMAS
     from .aisc360_16 import Secao
     from dataclasses import replace
+    from .composto import verificavel
     from .destravado import fatores
-    formas = FORMAS_VERIFICADAS + (("Angle",) if norma.startswith("AISC 360") else ())
+    formas = FORMAS_VERIFICADAS + (("Angle",) if norma.startswith("AISC 360") or "14762" in norma else ())
     com = set().union(*(cd.pos for cd in dados)) if dados else set()
     pelo_obj: set = set()
     ks = fatores(sap, pelo_obj)                      # comprimentos destravados por eixo, como o SAP2000 (19/dez)
@@ -196,7 +197,7 @@ def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> 
         if f not in com:
             continue
         s = sap.secoes[b["secao"]]
-        if str(s.get("Shape", "")) not in formas:
+        if str(s.get("Shape", "")) not in formas and not (norma.startswith("NBR") and verificavel(s)):
             continue
         mat = sap.materiais[s["Material"]]
         L = float(np.linalg.norm(sap.juntas[b["j"]] - sap.juntas[b["i"]]))
@@ -207,17 +208,27 @@ def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> 
             secs[(b["secao"], k)] = replace(base, kx=k[0], ky=k[1], kz=k[2])
         itens.append((secs[(b["secao"], k)], mat["E"], mat["nu"], mat["Fy"], L, f))
         info.append((f, b["secao"], L))
-    preparar, razoes = NORMAS[norma].get("lote", (None, None))
-    res = verificar(NORMAS[norma]["func"], preparar, razoes, itens, dados, metodo, opc)
+    lams, lz = opc.get("kl_global"), opc.get("lz")
+    opc = {k: v for k, v in opc.items() if k not in ("kl_global", "kl_avisos", "lz")}
+    if lz:                                           # Lz fixo (torção travada nos nós): kz = Lz / L de cada barra
+        itens = [(replace(sec, kz=float(lz) / L) if L > 0 else sec, E, nu, Fy, L, f)
+                 for sec, E, nu, Fy, L, f in itens]
+    if isinstance(lams, dict):                       # KL pela flambagem global (opção, nucleo.normas.kl_global)
+        from .kl_global import verificar as verificar_kl
+        res = verificar_kl(NORMAS[norma]["func"], itens, dados, metodo, opc, lams, lz)
+    else:
+        preparar, razoes = NORMAS[norma].get("lote", (None, None))
+        res = verificar(NORMAS[norma]["func"], preparar, razoes, itens, dados, metodo, opc)
     um = (1.0, 1.0, 1.0)
     out = {f: {"secao": sc, "L": L, "Lx": L * ks.get(f, um)[0], "Ly": L * ks.get(f, um)[1], "razao": r.razao,
                "eq": r.tipo, "combo": r.combo, "estacao": r.estacao, "detalhes": r.detalhes, "metodo": metodo,
                "norma": norma} for (f, sc, L), r in zip(info, res)}
     if norma.startswith("AISC 360"):
         _cortante(out, itens, dados, metodo)
-    from .destravado import AVISO
-    for f in pelo_obj & set(out):                    # Lb do objeto no SAP2000: pode estar sem travamento real (20/dez)
-        out[f]["aviso"] = AVISO
+    if not isinstance(lams, dict):                   # com KL global o comprimento vem da flambagem, não do Lb do SAP
+        from .destravado import AVISO
+        for f in pelo_obj & set(out):                # Lb do objeto no SAP2000: pode estar sem travamento real (20/dez)
+            out[f]["aviso"] = AVISO
     return out
 
 

@@ -99,7 +99,7 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
         secoes[r["SectionName"]] = s
     for r in T.get("OPENSEES INTERFACE - SECOES", []):     # propriedades exatas gravadas pelo programa
         s = dict(r)
-        for k in ("Editado", "Contorno", "Composto"):       # geometria do perfil: JSON (antes: repr do Python)
+        for k in ("Editado", "Contorno", "Composto", "CompostoDados"):       # geometria do perfil: JSON (antes: repr do Python)
             if isinstance(s.get(k), str):
                 s[k] = _geometria(s[k])
                 if s[k] is None:
