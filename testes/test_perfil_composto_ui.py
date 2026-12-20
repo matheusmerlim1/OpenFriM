@@ -54,7 +54,7 @@ def test_editar_parte_recalcula_e_sobreposicao_bloqueia(app):
     assert d.nova is None and "sobrepõem" in d.lb_erro.text()
     assert not d.bts.button(QtWidgets.QDialogButtonBox.Ok).isEnabled()
     d.tab.item(1, 1).setText("19.05")
-    d.tab.cellWidget(1, 3).setCurrentIndex(2)                                   # 180°: outra seção, ainda válida
+    d.tab.cellWidget(1, 3).setValue(180)                                        # 180°: outra seção, ainda válida
     assert d.nova is not None
     d.mais_parte({"forma": "R", "dims": {"d": 6, "bf": 76.2}, "x": 0, "y": -22.05})   # chapa embaixo
     assert d.tab.rowCount() == 3 and d.tab.item(2, 0).text().startswith("[R]")
@@ -115,3 +115,47 @@ def test_textos_nao_cortados(app):
         txt = d.tab.horizontalHeaderItem(c).text()
         assert d.tab.columnWidth(c) >= QFontMetrics(d.tab.font()).horizontalAdvance(txt), txt
     d.close()
+
+
+def test_angulo_livre_solda_continua_e_modelo_u_mais_cantoneira(app):
+    """20/dez: ângulo em graus livres, opção de seção fechada (Bredt), formado a frio e x0/y0; salvar e reabrir."""
+    from nucleo import perfis_usuario as PU
+    d = _dlg()
+    assert d.aplicar_modelo("U + cantoneira por cima (vértice para cima)", 'U 3"x1/8" + L 1.1/2"x1/8"')
+    assert d.tab.cellWidget(1, 3).value() == pytest.approx(135) and d.nova is not None
+    J_aberto = d.nova["TorsConst"]
+    assert "Solda contínua" in d.lb_aviso.text()                               # o aviso indica a opção
+    d.ck_solda.setChecked(True)
+    assert d.nova["TorsConst"] > 20 * J_aberto and "Seção fechada" in d.lb_aviso.text()
+    d.ck_frio.setChecked(True)
+    d.ed_y0.setText("15")
+    assert d.nova["CompostoDados"]["formado_frio"] and d.nova["CompostoDados"]["y0"] == 15
+    d.ed_y0.setText("x")
+    assert d.nova is None and "y0" in d.lb_erro.text()
+    d.ed_y0.setText("")
+    sp = d.tab.cellWidget(1, 3)
+    sp.setValue(137.5)                                                          # qualquer ângulo
+    assert d.partes()[1]["rot"] == pytest.approx(137.5)
+    sp.setValue(135)
+    d.ed_nome.setText("BANZO-UL")
+    d._ok()
+    assert d.resultado and PU.carregar()["BANZO-UL"]["secao"]["CompostoDados"]["solda_continua"]
+    from interface.perfil_composto_ui import editar_composto
+    d2 = editar_composto(None, d.resultado[1], "BANZO-UL", "A36", exec_=False)
+    assert d2.ck_solda.isChecked() and d2.ck_frio.isChecked() and d2.ed_y0.text() == ""
+    assert d2.nova["TorsConst"] == pytest.approx(d.nova["TorsConst"])
+    d2.show()
+    QtWidgets.QApplication.processEvents()
+    for w in (d2.ck_solda, d2.ck_frio):
+        assert w.width() >= QFontMetrics(w.font()).horizontalAdvance(w.text()) + 16, w.text()
+    d2.close()
+
+
+def test_arquivo_antigo_com_rotacao_inteira_abre_igual(app):
+    from interface.perfil_composto_ui import editar_composto
+    from nucleo import perfil_composto as PC
+    s = PC.secao("UX", "A36", [{"perfil": L1, "x": -19.05, "espelho": True, "rot": 0},
+                               {"perfil": L1, "x": 19.05, "rot": 90}][:1])
+    d = editar_composto(None, s, "UX", "A36", exec_=False)
+    assert d.tab.cellWidget(0, 3).value() == 0 and not d.ck_solda.isChecked()
+    assert d.nova["Area"] == pytest.approx(s["Area"])

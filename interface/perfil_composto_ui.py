@@ -1,6 +1,8 @@
 """Perfil composto (pedido de 18/dez: perfis que são combinações — 2 cantoneiras soldadas pelas pontas formando um
 U, 2L, caixões, I + chapa…): tabela de partes (perfil, x, y, rotação, espelho), modelos prontos que só preenchem as
-partes, prévia da seção e propriedades recalculadas pelo contorno (nucleo.perfil_composto) a cada mudança."""
+partes, prévia da seção e propriedades recalculadas pelo contorno (nucleo.perfil_composto) a cada mudança.
+20/dez: rotação em graus livres (as setas andam de 90°), opções "Solda contínua (seção fechada)" (J de Bredt),
+"Partes formadas a frio (NBR 14762)" e centro de cisalhamento x0, y0 (opcional) para a verificação pela norma."""
 from __future__ import annotations
 
 import numpy as np
@@ -81,7 +83,7 @@ class DialogoPerfilComposto(QDialog):
     """Ao OK, self.resultado = (nome, seção). catalogo=True: grava em Meus perfis (perfis_usuario)."""
 
     def __init__(self, pai=None, nome: str = "COMPOSTO-1", partes: list | None = None, material: str = "A36",
-                 gama: float = 7.849e-5, permitir: str | None = None):
+                 gama: float = 7.849e-5, permitir: str | None = None, opcoes: dict | None = None):
         super().__init__(pai)
         self.setWindowTitle("Perfil composto (partes soldadas)")
         self.material, self.gama, self.permitir = material, gama, permitir
@@ -115,6 +117,7 @@ class DialogoPerfilComposto(QDialog):
         hb.addStretch(1)
         gv.addLayout(hb)
         esq.addWidget(g, 1)
+        esq.addWidget(self._grupo_opcoes(PC.opcoes_de(opcoes)))
         meio.addLayout(esq, 3)
         dir_ = QVBoxLayout()
         self.desenho = DesenhoComposto()
@@ -176,6 +179,43 @@ class DialogoPerfilComposto(QDialog):
         self._modelo_mudou(self.cb_modelo.currentText())
         return g
 
+    def _grupo_opcoes(self, opc: dict) -> QGroupBox:
+        g = QGroupBox("Seção e verificação pela norma")
+        f = QFormLayout(g)
+        self.ck_solda = QCheckBox("Solda contínua (seção fechada)")
+        self.ck_solda.setToolTip("Partes que cercam uma célula, soldadas em todo o comprimento: J pela fórmula de "
+                                 "Bredt (4·Am²/∮ds/t) + o J aberto das abas fora da célula")
+        self.ck_frio = QCheckBox("Partes formadas a frio (verificar pela NBR 14762)")
+        self.ed_x0, self.ed_y0 = QLineEdit(), QLineEdit()
+        for ed, k in ((self.ed_x0, "x0"), (self.ed_y0, "y0")):
+            ed.setPlaceholderText("automático")
+            ed.setToolTip("Centro de cisalhamento a partir do centroide (mm). Vazio: o da célula (seção fechada) ou "
+                          "0 com aviso (seção aberta)")
+            ed.setText("" if opc[k] is None else f"{opc[k]:g}")
+            ed.textChanged.connect(self.calcular)
+        self.ck_solda.setChecked(opc["solda_continua"])
+        self.ck_frio.setChecked(opc["formado_frio"])
+        for ck in (self.ck_solda, self.ck_frio):
+            ck.toggled.connect(self.calcular)
+            f.addRow(ck)
+        h = QHBoxLayout()
+        for txt, ed in (("x0", self.ed_x0), ("y0", self.ed_y0)):
+            h.addWidget(QLabel(txt))
+            h.addWidget(ed)
+        f.addRow("Centro de cisalhamento (mm)", h)
+        return g
+
+    def opcoes(self) -> dict:
+        """Opções da seção (nucleo.perfil_composto.OPCOES) dos campos; ValueError se x0/y0 inválido."""
+        out = {"solda_continua": self.ck_solda.isChecked(), "formado_frio": self.ck_frio.isChecked()}
+        for k, ed in (("x0", self.ed_x0), ("y0", self.ed_y0)):
+            t = ed.text().strip().replace(",", ".")
+            try:
+                out[k] = float(t) if t else None
+            except ValueError:
+                raise ValueError(f"{k} inválido ('{ed.text()}')") from None
+        return out
+
     def _modelo_mudou(self, modelo: str):
         _, rot, usa_g, ex = PM.MODELOS[modelo]
         self.lb_base.setText(f"{rot} base")
@@ -204,12 +244,17 @@ class DialogoPerfilComposto(QDialog):
         self.tab.setItem(i, 0, QTableWidgetItem(PC.rotulo(p)))
         for c, k in ((1, "x"), (2, "y")):
             self.tab.setItem(i, c, QTableWidgetItem(f"{float(p.get(k, 0) or 0):g}"))
-        cb = QComboBox()
-        for r in PC.ROTACOES:
-            cb.addItem(f"{r}°", r)
-        cb.setCurrentIndex(PC.ROTACOES.index(int(p.get("rot", 0)) % 360))
-        cb.currentIndexChanged.connect(self.calcular)
-        self.tab.setCellWidget(i, 3, cb)
+        sp = QDoubleSpinBox()                                  # graus livres; as setas andam de 90°
+        sp.setRange(-360.0, 360.0)
+        sp.setDecimals(2)
+        sp.setSingleStep(90.0)
+        sp.setWrapping(True)
+        sp.setSuffix("°")
+        sp.setKeyboardTracking(False)
+        sp.setToolTip("Ângulo anti-horário em graus (qualquer valor; setas: 0/90/180/270)")
+        sp.setValue(float(p.get("rot", 0) or 0))
+        sp.valueChanged.connect(self.calcular)
+        self.tab.setCellWidget(i, 3, sp)
         it = QTableWidgetItem("")
         it.setFlags(Qt.ItemIsUserCheckable | Qt.ItemIsEnabled | Qt.ItemIsSelectable)
         it.setCheckState(Qt.Checked if p.get("espelho") else Qt.Unchecked)
@@ -233,7 +278,7 @@ class DialogoPerfilComposto(QDialog):
                     p[k] = float(txt(c).replace(",", ".") or 0)
                 except ValueError:
                     raise ValueError(f"parte {i + 1}: {k} inválido ('{txt(c)}')") from None
-            p["rot"] = self.tab.cellWidget(i, 3).currentData()
+            p["rot"] = self.tab.cellWidget(i, 3).value()
             p["espelho"] = self.tab.item(i, 4).checkState() == Qt.Checked
             out.append(p)
         return out
@@ -263,10 +308,16 @@ class DialogoPerfilComposto(QDialog):
         if self._enchendo:
             return self.nova
         try:
-            mt = PC.montar(self.partes())
+            mt = PC.montar(self.partes(), self.opcoes())
             self.nova = PC.secao(self.ed_nome.text().strip() or "COMPOSTO", self.material, mt["partes"], mt)
             self.lb_erro.setText("")
-            self.lb_aviso.setText("\n".join("Aviso: " + a for a in mt["avisos"]))
+            info = []
+            cd = self.nova.get("CompostoDados") or {}
+            if cd.get("fechada"):
+                info.append(f"Seção fechada: J = {cd['J']:,.0f} mm⁴ (Bredt {cd['J_bredt']:,.0f} + abas abertas; "
+                            f"aberto seria {cd['J_aberto']:,.0f}); centro de cisalhamento x0 = {cd['x0_calc']:g}, "
+                            f"y0 = {cd['y0_calc']:g} mm")
+            self.lb_aviso.setText("\n".join(info + ["Aviso: " + a for a in mt["avisos"]]))
             self.desenho.definir(mt["aneis"], (self.nova["CGOffset3"], self.nova["CGOffset2"]))
         except (ValueError, KeyError, ZeroDivisionError) as ex:
             self.nova = None
@@ -293,7 +344,7 @@ class DialogoPerfilComposto(QDialog):
                 self.lb_erro.setText(f"Já existe um perfil {nome} no catálogo — use outro nome.")
                 return
             from nucleo import perfis_usuario as PU
-            PU.salvar_composto(nome, self.nova["Composto"])
+            PU.salvar_composto(nome, self.nova["Composto"], self.opcoes())
         self.nova["SectionName"] = nome
         self.resultado = (nome, self.nova)
         self.accept()
@@ -302,7 +353,8 @@ class DialogoPerfilComposto(QDialog):
 def editar_composto(pai, secao: dict, nome: str, material: str, cat: dict | None = None, gama: float = 7.849e-5,
                     exec_: bool = True):
     """Como perfil_editar_ui.editar_perfil, para uma seção composta (com "Composto"): devolve (nome, seção)."""
-    dlg = DialogoPerfilComposto(pai, nome, [dict(p) for p in secao.get("Composto", [])], material, gama)
+    dlg = DialogoPerfilComposto(pai, nome, [dict(p) for p in secao.get("Composto", [])], material, gama,
+                                opcoes=secao.get("CompostoDados"))
     dlg.ck_catalogo.setChecked(False)
     if not exec_:
         return dlg
