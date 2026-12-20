@@ -8,7 +8,7 @@ from nucleo.projeto import ANALISES, Projeto
 from nucleo.projeto_rodadas import _props_tensao
 from nucleo.relatorio_analise import tem as _tem
 from nucleo.memoria_calculo.blocos import (MAX_LINHAS_LADO, capa, criterios, justificar, lado_a_lado, onde,
-                                           resumo_links, tabela_por_perfil)
+                                           paragrafos, resumo_links, tabela_combinacoes, tabela_por_perfil)
 from nucleo.memoria_calculo.constantes import EQ_GERAIS, EQ_KL_GLOBAL, GDL, G_ACEL, PADRAO_DADOS
 from nucleo.memoria_calculo import flecha_secao as FS
 from nucleo.memoria_calculo.razao_rotulos import LIMITE_PADRAO, rotuladas
@@ -23,7 +23,6 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
     aisc = resultado de Projeto.verificar_aisc (opcional); dados = capa e parâmetros (PADRAO_DADOS);
     analises = imagens de cada resultado em 4 ângulos (interface: imagens_pptx) — Apêndice B com as fotos de cada
     análise, a linha do resultado e a escala de cores."""
-    from nucleo.conversor_sap import expandir
     from nucleo.normas import NORMAS, metodo_do_modelo, norma_do_modelo
     dados = {**PADRAO_DADOS, **(dados or {})}
     figuras = figuras or {}
@@ -54,10 +53,11 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
 
     # 1 INTRODUÇÃO
     doc.titulo(num.sec("INTRODUÇÃO"))
-    doc.par(dados["introducao"] or
+    for x in paragrafos(dados["introducao"]) or [
             f"Apresentar a análise e o dimensionamento da estrutura do modelo {Path(str(proj.arquivo)).name}: "
             f"{len(m.barras)} barras, {len(m.juntas)} nós e {len(m.restricoes)} apoios, com os carregamentos e as "
-            f"combinações descritos a seguir, verificada pela {NORMAS.get(norma, {}).get('titulo', norma)}.")
+            f"combinações descritos a seguir, verificada pela {NORMAS.get(norma, {}).get('titulo', norma)}."]:
+        doc.par(x)
     # 2 REFERÊNCIAS
     doc.titulo(num.sec("REFERÊNCIAS"))
     doc.titulo(num.sub("Documentos de projeto"), 2)
@@ -195,16 +195,8 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
 
     # 9 COMBINAÇÕES
     doc.titulo(num.sec("COMBINAÇÕES DE CARREGAMENTO"))
-    pads = list(m.padroes)
-    lin = []
-    for c in combos:
-        try:
-            fat = dict(expandir(m, c))
-        except Exception:  # noqa: BLE001
-            fat = {}
-        lin.append([c] + [br(fat[p], 2) if p in fat else "0" for p in pads])
-    doc.par("Fatores de cada carregamento nas combinações analisadas:")
-    doc.tabela("Combinações (fatores)", ["Combinação"] + pads, lin, fonte=7)
+    doc.par("Carregamentos e fatores de cada combinação analisada:")
+    tabela_combinacoes(doc, m, combos)
 
     # 10 RESULTADOS
     flecha, pior_t, lim = None, None, float(dados["limite_flecha"])

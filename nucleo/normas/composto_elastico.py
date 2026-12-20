@@ -138,7 +138,9 @@ def ne(sec, E: float, G: float, L3: float, L2: float, Lz: float, x0: float, y0: 
     perto = min(cand, key=lambda c: abs(c[0] - Ne))
     modo = perto[1] if abs(perto[0] - Ne) <= 1e-6 * Ne else "flexo-torção"
     return Ne, modo, {"Ne1": N1, "Ne2": N2, "Nez": Nez, "r0": math.sqrt(r02), "x0": x0, "y0": y0,
-                      "eixos_girados": girado}
+                      "eixos_girados": girado, "I1": ps[0][0], "I2": ps[1][0], "e1": ps[0][1], "e2": ps[1][1],
+                      "s1": s1, "s2": s2, "Lk1": L3 if abs(ps[0][1][1]) >= abs(ps[0][1][0]) else L2,
+                      "Lk2": L3 if abs(ps[1][1][1]) >= abs(ps[1][1][0]) else L2, "nomes": nomes}
 
 
 def wagner(contorno: list, cx: float, cy: float, eixo: str) -> float:

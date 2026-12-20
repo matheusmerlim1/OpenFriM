@@ -23,7 +23,7 @@ BEER_MM = "Beer & Johnston, Mecânica dos Materiais"
 ROARK = "Roark's Formulas for Stress and Strain (Young & Budynas), torção"
 DG9 = "AISC Design Guide 9 – Torsional Analysis of Structural Steel Members (Seaburg & Carter, 1997)"
 REFERENCIAS = [BEER, BEER_MM, ROARK, DG9]
-FORMAS = ("Pipe", "Channel", "Angle", "I/Wide Flange", "Box/Tube", "Rectangular")
+FORMAS = ("Pipe", "Channel", "Angle", "I/Wide Flange", "Box/Tube", "Rectangular", "General")
 
 
 @dataclass
@@ -60,6 +60,9 @@ class Desenvolvimento:
     valores: dict = field(default_factory=dict)         # chave do SAP2000 → valor calculado
     tubo: tuple | None = None                           # (D, t)
     cotas: dict = field(default_factory=dict)           # para o desenho
+    poligonos: list = field(default_factory=list)       # perfil composto: anéis de cada parte (contorno real)
+    nomes: list = field(default_factory=list)           # perfil composto: nome de cada parte
+    linhas_media: list = field(default_factory=list)    # perfil composto: linha média de cada célula fechada
 
     def txt(self, s):
         self.passos.append(("txt", s))
@@ -121,12 +124,16 @@ def _partes(s: dict) -> tuple[str, list]:
 
 
 def desenvolver(s: dict) -> Desenvolvimento | None:
-    """Contas da seção (dicionário do SAP2000: Shape, t3, t2, tf, tw…). None = forma sem desenvolvimento."""
+    """Contas da seção (dicionário do SAP2000: Shape, t3, t2, tf, tw…; General = perfil composto, pelas partes).
+    None = forma sem desenvolvimento."""
     f = s.get("Shape")
     if f not in FORMAS:
         return None
     if f == "Pipe":
         return _tubo(s)
+    if f == "General":                                   # só o perfil composto (com as partes) tem desenvolvimento
+        from nucleo.memoria_calculo.secao_composto import desenvolver as composto
+        return composto(s) if s.get("Composto") else None
     desc, P = _partes(s)
     dv = Desenvolvimento(f, desc, P)
     dv.cotas = {k: s.get(k) for k in ("t3", "t2", "tf", "tw")}

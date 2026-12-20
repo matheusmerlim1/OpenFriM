@@ -11,6 +11,7 @@ from pathlib import Path
 
 from nucleo.memoria import br
 from nucleo.memoria_calculo import secao_props as SP
+from nucleo.memoria_calculo.simbolos import onde
 
 ROTULOS = [("Area", "A (mm²)", 1), ("I33", "I33 (mm⁴)", 0), ("I22", "I22 (mm⁴)", 0), ("S33", "S33 mín. (mm³)", 1),
            ("S22", "S22 mín. (mm³)", 1), ("Z33", "Z33 (mm³)", 1), ("Z22", "Z22 (mm³)", 1), ("r33", "r33 (mm)", 2),
@@ -44,6 +45,9 @@ def figura(nome: str, s: dict, dv: SP.Desenvolvimento, arq: Path) -> Path:
                     color="#1f4e79", arrowprops=dict(arrowstyle="->", color="#1f4e79", lw=0.8))
         ax.set_ylim(-0.95 * D, 0.8 * D)
         ax.set_xlim(-0.95 * D, 1.35 * D)
+    elif dv.poligonos:                                  # perfil composto: contorno real das partes (20/dez)
+        from nucleo.memoria_calculo.secao_composto import figura as figura_composto
+        xg, yg, L = figura_composto(ax, dv)
     else:
         P = dv.partes
         A = sum(r.A for r in P)
@@ -112,14 +116,21 @@ def escrever(doc, num, m, usadas: list[str]):
             doc.titulo(f"{nm}", 3)
             png = figura(nm, s, dv, Path(tmp) / f"s{k}.png")
             doc.figura(png, f"Seção {nm} — partes, cotas, centroide G e eixos 2 e 3 (desenho próprio)", 9.5)
-            if dv.linhas:
+            if dv.poligonos:
+                doc.tabela(f"{nm} — partes e Steiner até G (mm; centro da parte medido do canto inferior esquerdo)",
+                           ["Parte", "A (mm²)", "x", "y", "I33 própria", "A·dy²", "I22 própria", "A·dx²"],
+                           [[ln[0]] + [br(v, 1 if j < 3 else 0) for j, v in enumerate(ln[1:8])]
+                            for ln in dv.linhas], fonte=7)
+            elif dv.linhas:
                 doc.tabela(f"{nm} — decomposição (mm; centro da parte medido do canto inferior esquerdo)",
                            ["Parte", "b", "h", "A (mm²)", "x", "y", "b·h³/12", "A·dy²", "h·b³/12", "A·dx²"],
                            [[l[0]] + [br(v, 3 if j < 2 else (1 if j < 5 else 0)) for j, v in enumerate(l[1:])]
                             for l in dv.linhas], fonte=7)
+            vistos: set = set()
             for tipo, t in dv.passos:                  # só o nome da grandeza, a fórmula, a conta e o resultado (20/dez)
                 if tipo == "eq":
                     doc.eq(t)
+                    onde(doc, t, vistos)               # legenda "onde:" com os símbolos novos da seção
                 elif rotulo(t):
                     doc.par(rotulo(t), negrito=True)
             mo = SP.valores_modelo(s)
