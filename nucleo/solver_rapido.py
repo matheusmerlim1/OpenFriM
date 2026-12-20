@@ -93,16 +93,17 @@ def resolver_1a(mod: Modelo, tipo: str = "1a-elastica") -> Resultados:
     w = np.array([b.carga_unif for b in mod.barras], float).reshape(-1, 3)
     tmp = np.array([b.temperatura[0] * b.temperatura[3] for b in mod.barras], float)
     pres = np.array([v for no in mod.nos for v in no.recalque], float).reshape(-1)
-    return resolver_1a_arrays(mod, est, _restricoes(mod, SL.plano(mod)), F, pres, w, tmp, tipo)
+    dw = np.array([b.carga_var for b in mod.barras], float).reshape(-1, 3)
+    return resolver_1a_arrays(mod, est, _restricoes(mod, SL.plano(mod)), F, pres, w, tmp, tipo, dw)
 
 
 def resolver_1a_arrays(mod, est: SL.Estrutura, restr: np.ndarray, F: np.ndarray, pres: np.ndarray, w: np.ndarray,
-                       tmp: np.ndarray, tipo: str = "1a-elastica") -> Resultados:
+                       tmp: np.ndarray, tipo: str = "1a-elastica", dw: np.ndarray | None = None) -> Resultados:
     """resolver_1a com as cargas em arrays (F e pres: 6·n; w: (m, 3); tmp: (m)) — a mesma conta, também para a malha
     leve das combinações (nucleo/sap/malha_leve), que não monta o Modelo. mod = malha (ou molde) com os apoios e os
     vínculos (só a geometria é lida)."""
     livre, sem, resolve = _fatoracao(mod, est, restr)
-    F, f = est.cargas_arrays(F, w, tmp)
+    F, f = est.cargas_arrays(F, w, tmp, dw)
     d = np.zeros(est.ndof)
     d[restr] = pres[restr]
     rhs = F[livre] - _k_livre_restr(est, restr, livre) @ d[restr]

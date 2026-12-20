@@ -118,9 +118,9 @@ def montar(mod: Modelo):
         rz_i, ry_i, rz_j, ry_j = b.lig_i.kz == 0, b.lig_i.ky == 0, b.lig_j.kz == 0, b.lig_j.ky == 0
         if rz_i or ry_i or rz_j or ry_j:
             fe.def_releases(nome, Ryi=ry_i, Rzi=rz_i, Ryj=ry_j, Rzj=rz_j)
-        for k, w in enumerate(b.carga_unif):
-            if w:
-                fe.add_member_dist_load(nome, ("Fx", "Fy", "Fz")[k], w, w, case=CASO)
+        for k, (w, dw) in enumerate(zip(b.carga_unif, b.carga_var)):    # carga linear: w̄ ∓ Δw/2 nas pontas
+            if w or dw:
+                fe.add_member_dist_load(nome, ("Fx", "Fy", "Fz")[k], w - dw / 2, w + dw / 2, case=CASO)
     for no in mod.nos:
         r = list(no.restricao)
         if plano:

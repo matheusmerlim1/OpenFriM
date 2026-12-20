@@ -195,8 +195,12 @@ def comandos(mod: Modelo, analise: str) -> str:
     rot = _vinculos_rotula(mod, plano)
     c.append("BLOQ = AFFE_CHAR_MECA(MODELE=MO" + (",\n  DDL_IMPO=(" + "\n    ".join(imp) + ")" if imp else "")
              + (",\n  LIAISON_DDL=(" + "\n    ".join(rot) + ")" if rot else "") + ")")
-    fn = [f"_F(GROUP_NO='N{no.id}', {', '.join(f'{FORCA[g]}={_f(v)}' for g, v in enumerate(no.carga) if v)}),"
-          for no in mod.nos if any(no.carga)]
+    from . import carga_linear as CL                  # carga linear: a parte Δw vai nos nós (forças equivalentes)
+    Feq = CL.nodais_equivalentes(mod)[0] if CL.tem(mod) else None
+    cn = [no.carga if Feq is None else tuple((np.asarray(no.carga, float) + Feq[k]).tolist())
+          for k, no in enumerate(mod.nos)]
+    fn = [f"_F(GROUP_NO='N{no.id}', {', '.join(f'{FORCA[g]}={_f(v)}' for g, v in enumerate(c) if v)}),"
+          for no, c in zip(mod.nos, cn) if any(c)]
     # FORCE_POUTRE: N/VY/VZ = eixos LOCAIS (FX/FY/FZ seriam globais — erro achado com a escada inclinada, 14/dez)
     fp = [f"_F(GROUP_MA='G{b.id}', TYPE_CHARGE='FORCE', "
           f"{', '.join(f'{k}={_f(v)}' for k, v in zip(('N', 'VY', 'VZ'), b.carga_unif) if v)}),"
@@ -311,6 +315,10 @@ def rodar(mod: Modelo, analise: str, pasta: Path | None = None, timeout: float =
             raise RuntimeError("Code_Aster: a 2ª ordem (P-Δ) não convergiu em 50 iterações")
         if faltam or not ler_tabela(txt["desl"]):
             raise RuntimeError(f"Code_Aster não gravou resultados:\n{_erro(log)}")
-        return [resultados(mod, analise, txt)], log
+        res = [resultados(mod, analise, txt)]
+        from . import carga_linear as CL
+        if CL.tem(mod):                                # esforços de ponta + engaste da parte Δw
+            CL.corrigir_esforcos(res, CL.nodais_equivalentes(mod)[1])
+        return res, log
     finally:
         shutil.rmtree(trab, ignore_errors=True)

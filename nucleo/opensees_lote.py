@@ -27,7 +27,8 @@ MARCA = "OPENFRIM_COMBINACAO"
 
 def padrao(ids_nos, restr: np.ndarray, F: np.ndarray, pres: np.ndarray, ids_el, w: np.ndarray,
            temp: np.ndarray) -> list[str]:
-    """Linhas do padrão de cargas de opensees.tcl (timeSeries … "}") a partir dos arrays da combinação."""
+    """Linhas do padrão de cargas de opensees.tcl (timeSeries … "}") a partir dos arrays da combinação (F já com
+    as forças nodais equivalentes da carga linear, leve_padrao)."""
     num = O._num                                    # repr(float): com os floats de tolist(), repr direto (o mesmo)
     o = ["timeSeries Linear 1", "pattern Plain 1 1 {"]
     nz = np.flatnonzero((F != 0).any(axis=1))
@@ -78,9 +79,23 @@ def _script(grupo: list, saidas: list[str], base: tuple) -> str:
 
 
 def leve_padrao(leve) -> list[str]:
+    """Padrão de cargas da malha leve (com a parte Δw da carga linear nos nós, como opensees.tcl)."""
     geo = leve.geometria()
-    return padrao([n.id for n in geo.nos], leve.restricoes(), leve.F, leve.pres, [b.id for b in geo.barras],
+    F = leve.F
+    if leve.dw.any():
+        from .carga_linear import nodais_equivalentes
+        F = F + nodais_equivalentes(geo, leve.dw)[0]
+    return padrao([n.id for n in geo.nos], leve.restricoes(), F, leve.pres, [b.id for b in geo.barras],
                   leve.w, leve.temp)
+
+
+def _ler_leve(arq: Path, leve) -> list:
+    """Resultados da combinação + o engaste da parte Δw da carga linear (nucleo.carga_linear)."""
+    res = O._ler(arq, leve.geometria(), O.TIPO["1a"])
+    if leve.dw.any():
+        from .carga_linear import corrigir_esforcos, nodais_equivalentes
+        corrigir_esforcos(res, nodais_equivalentes(leve.geometria(), leve.dw)[1])
+    return res
 
 
 def rodar_grupo(grupo: list, nomes: list[str], pasta: Path, secoes_sap: dict | None,
@@ -114,7 +129,7 @@ def rodar_grupo(grupo: list, nomes: list[str], pasta: Path, secoes_sap: dict | N
             continue
         log = trechos[0] + MARCA + seg
         (pasta / f"{nomes[k]} - 1a.log").write_text(log, encoding="utf-8", errors="replace")
-        out.append((O._ler(arq, leve.geometria(), O.TIPO["1a"]), log))
+        out.append((_ler_leve(arq, leve), log))
         OS.apagar(arq)
     script.unlink(missing_ok=True)
     return out

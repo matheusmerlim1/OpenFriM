@@ -84,6 +84,7 @@ class Barra:
     lig_i: Ligacao = field(default_factory=Ligacao)
     lig_j: Ligacao = field(default_factory=Ligacao)
     carga_unif: tuple[float, float, float] = (0.0, 0.0, 0.0)   # wx wy wz locais
+    carga_var: tuple[float, float, float] = (0.0, 0.0, 0.0)    # Δw = w(j) − w(i) (nucleo.carga_linear)
     temperatura: tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0)  # dT, grad y', grad z', alfa
 
 

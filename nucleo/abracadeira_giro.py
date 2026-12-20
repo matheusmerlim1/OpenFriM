@@ -131,6 +131,8 @@ def _orientar(mod, b, y_alvo, registro: list | None = None) -> float:
     if registro is not None:
         registro.append((b.id, Ra, Rd))
     b.carga_unif = girar_carga(Ra, Rd, b.carga_unif)
+    if any(b.carga_var):
+        b.carga_var = girar_carga(Ra, Rd, b.carga_var)
     d, b.beta = beta - b.beta, beta
     return d
 
@@ -142,7 +144,7 @@ def _partir(mod, info: dict, b) -> None:
     mod.nos.append(No(len(mod.nos) + 1, (a.x + c.x) / 2, (a.y + c.y) / 2, (a.z + c.z) / 2))
     nj, b.nj = b.nj, len(mod.nos)
     mod.barras.append(Barra(len(mod.barras) + 1, b.nj, nj, b.secao, b.material, beta=b.beta, lig_j=b.lig_j,
-                            carga_unif=b.carga_unif))
+                            carga_unif=b.carga_unif, carga_var=b.carga_var))   # = malha leve (cópia do 1º trecho)
     b.lig_j = Ligacao()                                      # o meio é contínuo
     est = info["estacoes"]
     info["elementos"] = [b.id, len(mod.barras)]

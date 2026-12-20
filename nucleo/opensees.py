@@ -157,9 +157,12 @@ def tcl(mod: Modelo, analise: str, saida: Path, secoes_sap: dict | None = None, 
     for a, c, gdl in getattr(mod, "vinculos", []):         # link de comprimento nulo: GDL iguais
         o.append(f"equalDOF {a} {c} " + " ".join(str(g + 1) for g, v in enumerate(gdl) if v))
     o += ["timeSeries Linear 1", "pattern Plain 1 1 {"]
-    for n in mod.nos:
-        if any(n.carga):
-            o.append(f"  load {n.id} " + " ".join([repr(float(v)) for v in n.carga]))
+    from . import carga_linear as CL                   # carga linear: a parte Δw vai nos nós (forças equivalentes)
+    Feq = CL.nodais_equivalentes(mod)[0] if CL.tem(mod) else None
+    for k, n in enumerate(mod.nos):
+        c = n.carga if Feq is None else tuple((np.asarray(n.carga, float) + Feq[k]).tolist())
+        if any(c):
+            o.append(f"  load {n.id} " + " ".join([repr(float(v)) for v in c]))
     for n in mod.nos:
         for g, (r, v) in enumerate(zip(n.restricao, n.recalque)):
             if r and v:
@@ -303,6 +306,9 @@ def rodar(mod: Modelo, analise: str, pasta: Path, nome: str = "modelo", secoes_s
                            "apoio ou ligação em algum grau de liberdade (ex.: torção de uma viga só com rótulas).\n"
                            + (p.stdout + p.stderr)[-600:])
     res = _ler(saida, mod, TIPO[analise])
+    from . import carga_linear as CL
+    if CL.tem(mod):                                    # esforços de ponta + engaste da parte Δw (nucleo.carga_linear)
+        CL.corrigir_esforcos(res, CL.nodais_equivalentes(mod)[1])
     if analise == "2a" and len(res) < passos[1]:
         # o laço Tcl para no 1º incremento que não converge: o último passo gravado NÃO é a carga toda
         raise RuntimeError(f"OpenSees: a 2ª ordem não convergiu — parou em {len(res)} de {passos[1]} incrementos "

@@ -145,6 +145,15 @@ def carga_trecho(lst: list, R: np.ndarray, a: float, c: float) -> tuple:
     return tuple(float(v) for v in R @ (SAP_PARA_MASTAN @ q))
 
 
+def variacao_trecho(lst: list, R: np.ndarray, a: float, c: float) -> tuple:
+    """Δw = w(c) − w(a) da carga linear do trecho [a, c] nos eixos locais (nucleo.carga_linear; 0 se uniforme)."""
+    from nucleo.carga_linear import variacao_trapezios
+    q = np.zeros(3)
+    for dvec, tr in lst:
+        q += dvec * variacao_trapezios(tr, a, c)
+    return tuple(float(v) for v in R @ (SAP_PARA_MASTAN @ q))
+
+
 def temperatura(cg: dict, f: int) -> tuple:
     """Deformação imposta da barra no campo temperatura (dT = ε, α = 1)."""
     e = cg["deformacoes"].get(f)
@@ -158,6 +167,7 @@ def aplicar_barra(mod, f: int, ids: list, R: np.ndarray, cortes: list, nos_b: li
     for k, e in enumerate(ids):
         b = mod.barras[e - 1]
         b.carga_unif = carga_trecho(lst, R, cortes[k], cortes[k + 1])
+        b.carga_var = variacao_trecho(lst, R, cortes[k], cortes[k + 1]) if lst else (0.0, 0.0, 0.0)
         b.temperatura = tp
     for x, F in cg["pontuais"].get(f, []):         # força pontual → nó do corte (eixos MASTAN2)
         k = int(np.argmin([abs(c - x) for c in cortes]))

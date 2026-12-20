@@ -44,6 +44,7 @@ def preparo(molde: dict) -> dict:
         "el": np.array(ids, int) - 1, "a": np.array(a, float), "c": np.array(c, float),
         "R": np.array(R, float).reshape(-1, 3, 3), "slot": np.array(slot, int),
         "w0": np.array([b.carga_unif for b in mod.barras], float).reshape(-1, 3),
+        "dw0": np.array([b.carga_var for b in mod.barras], float).reshape(-1, 3),
         "t0": np.array([b.temperatura for b in mod.barras], float).reshape(-1, 4),
         "restr": np.array([r for no in mod.nos for r in no.restricao], bool).reshape(-1),
         "plano_geo": (SL.pode(mod) and all(no.z == 0 for no in mod.nos)
@@ -100,8 +101,10 @@ def _estrutura(pr: dict, entradas: list) -> dict | None:
     e_rep = np.repeat(np.arange(len(slot)), n_por_el)          # cada elemento × cada entrada da sua barra
     off = np.arange(len(e_rep)) - np.repeat(np.cumsum(n_por_el) - n_por_el, n_por_el)
     ent = primeiro[slot[e_rep]] + off
+    from nucleo.carga_linear import variacoes_lote
     return {"e": e_rep, "src": src[ent], "D": D[ent], "pos": pos[ent],
-            "media": _medias(a[e_rep], c[e_rep], tra[ent], nt[ent])}
+            "media": _medias(a[e_rep], c[e_rep], tra[ent], nt[ent]),
+            "var": variacoes_lote(a[e_rep], c[e_rep], tra[ent], nt[ent])}
 
 
 def estrutura_cg(pr: dict, cg: dict) -> dict | None:
@@ -136,9 +139,10 @@ def estrutura_casos(pr: dict, m, nomes: tuple, com_peso: bool, pesos: list) -> d
     return guard[ch]
 
 
-def cargas_distribuidas(pr: dict, est: dict | None, coef: np.ndarray) -> np.ndarray:
-    """(m, 3) carga uniforme local de cada elemento — aplicar_barra (carga_trecho) + giro das abraçadeiras."""
-    w = pr["w0"].copy()
+def cargas_distribuidas(pr: dict, est: dict | None, coef: np.ndarray, campo: str = "media") -> np.ndarray:
+    """(m, 3) carga uniforme local de cada elemento — aplicar_barra (carga_trecho) + giro das abraçadeiras.
+    campo="var": a variação Δw da carga linear (variacao_trecho, nucleo.carga_linear), com as mesmas contas."""
+    w = pr["w0" if campo == "media" else "dw0"].copy()
     el = pr["el"]
     q = np.zeros((len(el), 3))
     if len(el):
@@ -147,7 +151,7 @@ def cargas_distribuidas(pr: dict, est: dict | None, coef: np.ndarray) -> np.ndar
             for i in range(int(est["pos"].max()) + 1):     # q += dvec·média, entrada a entrada, na ordem da lista
                 sel = est["pos"] == i
                 qi = np.zeros((len(el), 3))
-                qi[est["e"][sel]] = dvec[sel] * est["media"][sel][:, None]
+                qi[est["e"][sel]] = dvec[sel] * est[campo][sel][:, None]
                 q = q + qi                                  # sem entrada: + 0,0 (q nunca é −0,0)
         v = np.matmul(SAP_PARA_MASTAN, q[:, :, None])
         w[el] = np.matmul(pr["R"], v)[:, :, 0]
@@ -209,6 +213,7 @@ class MalhaLeve:
         else:
             est, coef = estrutura_cg(pr, cg), np.ones(1)
         self.w = cargas_distribuidas(pr, est, coef)
+        self.dw = cargas_distribuidas(pr, est, coef, "var")         # carga linear (Δw); zeros se tudo uniforme
         temp = pr["t0"].copy()                             # deformação imposta (= mastan_cargas.temperatura)
         temp[pr["el"]] = 0.0
         barras = molde["barras"]
@@ -253,7 +258,7 @@ class MalhaLeve:
                 restr[g::6] = True
         tmp = self.temp[:, 0] * self.temp[:, 3]
         return SR.resolver_1a_arrays(mod, est, restr, self.F.reshape(-1).copy(), self.pres.reshape(-1), self.w,
-                                     tmp, tipo)
+                                     tmp, tipo, self.dw if self.dw.any() else None)
 
     def modelo(self):
         """O Modelo completo da combinação (o mesmo de com_molde), montado uma vez."""
@@ -262,8 +267,8 @@ class MalhaLeve:
             mod.titulo = self.titulo
             for no, c, r in zip(mod.nos, self.F.tolist(), self.pres.tolist()):
                 no.carga, no.recalque = tuple(c), tuple(r)
-            for b, w, t in zip(mod.barras, self.w.tolist(), self.temp.tolist()):
-                b.carga_unif, b.temperatura = tuple(w), tuple(t)
+            for b, w, dw, t in zip(mod.barras, self.w.tolist(), self.dw.tolist(), self.temp.tolist()):
+                b.carga_unif, b.carga_var, b.temperatura = tuple(w), tuple(dw), tuple(t)
             self._modelo = mod
         return self._modelo
 

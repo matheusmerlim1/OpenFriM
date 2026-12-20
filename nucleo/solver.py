@@ -131,6 +131,9 @@ def dados_barra(mod: Modelo, b: Barra):
     T = np.kron(np.eye(4), R)
     k = _k_local(m.E, m.G, s.A, s.Izz, s.Iyy, s.J, L, s.Ayy, s.Azz, s.ysc, s.zsc)
     f = _fef_uniforme(*b.carga_unif, L)
+    if any(b.carga_var):                           # carga linear: parte Δw·(ξ − ½) (nucleo.carga_linear)
+        from .carga_linear import fef_var, phi
+        f = f + fef_var(b.carga_var, L, phi(m.E, m.G, s.Izz, s.Ayy, L), phi(m.E, m.G, s.Iyy, s.Azz, L))[0]
     e0 = b.temperatura[0] * b.temperatura[3]       # deformação axial imposta (Strain11 do SAP2000 = α·ΔT)
     if e0:                                         # engastada: comprime se alonga (força do apoio sobre a barra)
         f = f.copy()

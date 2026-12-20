@@ -167,6 +167,9 @@ class Estrutura:
         xi, xj = xyz[con[:, 0] - 1], xyz[con[:, 1] - 1]
         self.L = np.linalg.norm(xj - xi, axis=1)
         self.R = eixos(xi, xj, np.array([b.beta for b in mod.barras], float))
+        from .carga_linear import phi
+        self.phy, self.phz = phi(mat[:, 0], mat[:, 1], sec[:, 1], sec[:, 4], self.L), phi(mat[:, 0], mat[:, 1],
+                                                                                         sec[:, 2], sec[:, 5], self.L)
         self.kraw = k_local(mat[:, 0], mat[:, 1], *sec[:, :4].T, self.L, sec[:, 4], sec[:, 5], sec[:, 6], sec[:, 7])
         self.k = self.kraw.copy()
         self.grupos = {}                       # rótulas → (barras, c, Mf = kcr·krr⁻¹, Tc da kg)
@@ -232,11 +235,14 @@ class Estrutura:
         F = np.array([c for no in mod.nos for c in no.carga], dtype=float)
         w = np.array([b.carga_unif for b in mod.barras], float).reshape(-1, 3)
         tmp = np.array([b.temperatura[0] * b.temperatura[3] for b in mod.barras], float)
-        return self.cargas_arrays(F, w, tmp)
+        dw = np.array([b.carga_var for b in mod.barras], float).reshape(-1, 3)
+        return self.cargas_arrays(F, w, tmp, dw if dw.any() else None)
 
-    def cargas_arrays(self, F: np.ndarray, w: np.ndarray, tmp: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    def cargas_arrays(self, F: np.ndarray, w: np.ndarray, tmp: np.ndarray,
+                      dw: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
         """cargas() com as cargas já em arrays: F (6·n) nodais globais, w (m, 3) distribuídas locais, tmp (m) = dT·α
-        (a malha leve das combinações, nucleo/sap/malha_leve, monta estes arrays sem o Modelo). F é alterado."""
+        (a malha leve das combinações, nucleo/sap/malha_leve, monta estes arrays sem o Modelo). F é alterado.
+        dw (m, 3): carga linear, Δw = w(j) − w(i) de cada barra (nucleo.carga_linear.fef_var); None/zeros = uniforme."""
         L = self.L
         f = np.zeros((len(L), 12))
         f[:, 0] = f[:, 6] = -w[:, 0] * L / 2
@@ -244,6 +250,9 @@ class Estrutura:
         f[:, 5], f[:, 11] = -w[:, 1] * L ** 2 / 12, w[:, 1] * L ** 2 / 12
         f[:, 2] = f[:, 8] = -w[:, 2] * L / 2
         f[:, 4], f[:, 10] = w[:, 2] * L ** 2 / 12, -w[:, 2] * L ** 2 / 12
+        if dw is not None and dw.any():
+            from .carga_linear import fef_var
+            f += fef_var(dw, L, self.phy, self.phz)
         ea = self.E * self.A * tmp
         f[:, 0] += ea
         f[:, 6] -= ea
