@@ -102,8 +102,9 @@ def test_escrever_no_word(tmp_path):
     doc.d.save(arq)
     import zipfile
     xml = zipfile.ZipFile(arq).read("word/document.xml").decode("utf-8")
-    for txt in ("Propriedades geométricas desenvolvidas", "calculado × modelo", "Steiner", "Design Guide 9",
-                "Ωc = 1,67", "B3.2", "ASCE/SEI 7-16", "ASTM A36", "ψ = 1,15", "Capítulo C"):
+    assert "Steiner" not in xml and "Design Guide 9" not in xml     # 20/dez: sem explicação nem [ref] nas seções
+    for txt in ("Propriedades geométricas desenvolvidas", "calculado × modelo",
+                "Ωc = 1,67", "B3.2", "ASCE/SEI 7-16", "ψ = 1,15", "Capítulo C"):
         assert txt in xml, txt
     assert xml.count("<m:oMath") > 15
     assert "word/media/" in str(zipfile.ZipFile(arq).namelist())
@@ -115,3 +116,53 @@ def test_referencias_incluem_bibliografia_das_secoes():
     assert refs[0] == "ABNT NBR 8800:2008" and CR.NBR8681 in refs
     assert any("NBR 8400" in r for r in refs)
     assert all(r in refs for r in SP.REFERENCIAS)
+
+
+def test_memoria_secao_sem_texto_explicativo():
+    """20/dez: na memória a seção mostra só nome da grandeza, fórmula, conta e resultado — sem explicação nem [ref]."""
+    class Doc:
+        def __init__(self):
+            self.pars = []
+
+        def titulo(self, *a, **k):
+            pass
+
+        def figura(self, *a, **k):
+            pass
+
+        def tabela(self, *a, **k):
+            pass
+
+        def eq(self, *a, **k):
+            pass
+
+        def par(self, t, **k):
+            self.pars.append(t)
+
+    class Num:
+        def sub(self, t):
+            return t
+
+    m = type("M", (), {"secoes": {"U 3 x 1/8": U3}})()
+    doc = Doc()
+    SM.escrever(doc, Num(), m, ["U 3 x 1/8"])
+    assert doc.pars and all("[" not in p and len(p) < 60 for p in doc.pars), doc.pars
+    assert SM.rotulo("Raios de giração, r = √(I/A) [AISC 360-16, E3]:") == "Raios de giração"
+    assert SM.rotulo("(e₀ medido a partir da linha média da alma, para fora da U.)") == ""
+
+
+def test_criterios_em_tabela_com_fatores_da_14762(tmp_path):
+    """20/dez: critérios só em tabelas; com NBR 8800 + NBR 14762 entram os γ das duas."""
+    from nucleo.memoria_calculo.documento import _Doc, _Numero
+    doc, num = _Doc("t", "MC-1"), _Numero()
+    num.sec("METODOLOGIA")
+    n0 = len(doc.d.paragraphs)
+    CR.escrever(doc, num, _M, "NBR 8800 + NBR 14762", "", {"criterios": "ψ = 1,15"}, ["1ª ordem"], ["A36"])
+    arq = tmp_path / "c.docx"
+    doc.d.save(arq)
+    import zipfile
+    xml = zipfile.ZipFile(arq).read("word/document.xml").decode("utf-8")
+    for txt in ("γa1 = 1,10", "NBR 14762 — Compressão", "γ = 1,20", "ψ = 1,15", "NBR 8681"):
+        assert txt in xml, txt
+    corpo = [p.text for p in doc.d.paragraphs[n0:] if len(p.text) > 80]
+    assert not corpo, corpo                                         # nada de parágrafo longo fora das tabelas

@@ -107,13 +107,15 @@ class RelatorioMixin:
 
     def imagem_analise(self, arq, combo: str, vista: str, tamanho=(1600, 1000), camera: str | None = None,
                        marcar: dict | None = None, limpa: bool = False, escala_def: float | None = None,
-                       razao_limite: float | None = None, setas_memoria: bool = False) -> str:
+                       razao_limite: float | None = None, setas_memoria: bool = False, nos_apoio: bool = False,
+                       caixa: tuple | None = None) -> str:
         """PNG da vista 3D (tema claro) mostrando `vista` da combinação `combo`, sem mexer na tela. camera = "iso" |
         "xy" | "xz" | "yz" | "isometrica" | "perspectiva" (None = a da tela); marcar = {"rotulos"|"apoios"|"perfis"|
         "valores": bool} só nesta imagem; escala_def = escala da deformada só nesta imagem (0 = geometria indeformada,
         colorida pelo deslocamento; None = a da tela); razao_limite = na vista da razão, rótulo "barra: razão" só nas
         barras acima dele (as 5 maiores se nenhuma; self._rotulos_razao); setas_memoria = forças concentradas em
-        destaque (vermelho, grossas, "Q = … kN", marca no nó). limpa = sem cabeçalho, sem legenda e sem
+        destaque (vermelho, grossas, "Q = … kN", marca no nó); nos_apoio = número dos nós com apoio (figura das
+        reações, 20/dez); caixa = enquadrar só essa região (vista ampliada). limpa = sem cabeçalho, sem legenda e sem
         nome da vista: o texto do cabeçalho
         e os dados da legenda ficam em self.ultima_imagem (o PowerPoint os põe como texto e formas editáveis)."""
         antes = (self.cb_combo.currentText(), self.cb_vista.currentText())
@@ -139,10 +141,14 @@ class RelatorioMixin:
         self._tam_rotulo_fig = TAM_ROTULO_FIG if razao_limite is not None else None
         try:
             self.desenhar(pl=off)
+            if nos_apoio:
+                self._numeros_apoio(off)
             if camera:
                 self.camera(camera, off)
             else:
                 self._mesma_camera(off)
+            if caixa is not None:
+                off.reset_camera(bounds=caixa)
             from interface.janela import legenda_faixa as LF
             self._faixa_fig = LF.separar(off)             # legendas numa faixa, fora do modelo
             off.screenshot(str(arq))
@@ -162,6 +168,14 @@ class RelatorioMixin:
                 ck.setChecked(ck_antes[k])
                 ck.blockSignals(False)
         return str(arq)
+
+    def _numeros_apoio(self, pl):
+        """Número de cada nó com apoio (algum grau restrito), em destaque, para a tabela de reações."""
+        m = self.proj.sap
+        nos = sorted(j for j, r in m.restricoes.items() if any(r) and j in m.juntas)
+        if nos:
+            self._rotulos(pl, [m.juntas[j] for j in nos], [f"Nó {j}" for j in nos], cor="#b71c1c",
+                          tam=TAM_ROTULO_FIG, fora=True)
 
     def imagens_pptx(self, pasta, combos: list[str], vistas: list[str]) -> list[dict]:
         """Imagens do PowerPoint: cada resultado de cada combinação de 4 ângulos (superior, frontal, perspectiva,
@@ -204,6 +218,7 @@ class RelatorioMixin:
         img("secoes", base, "Modelo (seções)", camera="iso", marcar={"perfis": True})
         img("apoios", base, "Modelo (seções)", camera="iso", marcar={"apoios": True})
         img("numeracao", base, "Modelo (seções)", camera="iso", marcar={"rotulos": True})
+        img("reacoes", base, "Modelo (seções)", camera="iso", marcar={"apoios": True}, nos_apoio=True)
         from nucleo.icamento_geo import gancho_do_esboco
         from nucleo.pptx_analises import aparar_margens
         if gancho_do_esboco(self.proj.sap) is not None:   # esboço "Içamento": lingas, ângulos e CG (18/dez)
@@ -220,6 +235,10 @@ class RelatorioMixin:
                     aparar_margens(fig[f"cargas:{p}"])             # recorte rente ao modelo
         if getattr(self, "aisc", None):
             img("razao", base, "Razão (norma)", camera="iso", razao_limite=razao_limite)
+            from nucleo.memoria_calculo.razao_rotulos import regiao_ampliada, rotuladas
+            cx = regiao_ampliada(self.proj.sap, [f for f, _ in rotuladas(self.aisc, razao_limite)])
+            if cx is not None:                            # rótulos juntos numa região: vista ampliada (20/dez)
+                img("razao_zoom", base, "Razão (norma)", camera="iso", razao_limite=razao_limite, caixa=cx)
         for c in servico or []:
             if c in nomes:
                 img(f"servico:{c}", c, "Deformada", camera="iso", escala_def=0.0)

@@ -196,8 +196,8 @@ def _cantoneira(dv, I33, I22, I23, A, v):
     dv.eq(f"I.w = (I.33 + I.22)/2 + sqrt(((I.33 - I.22)/2)^2 + I.23^2) = {_n(Im + R, 0)}'mm^4")
     dv.eq(f"I.z = (I.33 + I.22)/2 - sqrt(((I.33 - I.22)/2)^2 + I.23^2) = {_n(Im - R, 0)}'mm^4")
     dv.eq(f"r.z = sqrt(I.z/A) = sqrt({_n(Im - R, 0)}/{_n(A, 1)}) = {_n(math.sqrt((Im - R) / A), 2)}'mm")
-    dv.txt(f"Ângulo do eixo principal w com o eixo 3, tg 2α = −2·I23/(I33 − I22): α = {_n(alfa, 1).replace('.', ',')}° "
-           f"[{BEER}, cap. 9].")
+    dv.txt("Ângulo do eixo principal w com o eixo 3, em graus [" + BEER + ", cap. 9]:")
+    dv.eq(f"alpha = 1/2*atan(-2*I.23/(I.33 - I.22)) = {_n(alfa, 1)}")
     v.update(I23=I23, Iw=Im + R, Iz=Im - R, rz=math.sqrt((Im - R) / A))
 
 
