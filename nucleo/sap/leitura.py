@@ -108,6 +108,9 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
             if isinstance(s.get(k), float):
                 s[k] *= fL ** e
         secoes[r["SectionName"]] = s
+    from nucleo.edicao.secoes import normalizar_como_sap
+    for s in secoes.values():                               # cortante e tubo como o SAP2000 recalcula (20/dez)
+        normalizar_como_sap(s)
 
     # barras — seção "None" no SAP2000 = objeto sem propriedade, fora da análise: sai do modelo (com cargas, rótulas…)
     nulas = {str(r["Frame"]) for r in T.get("FRAME SECTION ASSIGNMENTS", []) if str(r.get("AnalSect")) == "None"}

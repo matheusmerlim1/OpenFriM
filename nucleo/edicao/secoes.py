@@ -101,6 +101,38 @@ def _ret_props(rets):
     return A, yc, zc, I33, I22, plastico("y"), plastico("z")
 
 
+def tubo_exato(D: float, t: float) -> dict:
+    """Tubo circular como o SAP2000 calcula pelo Ø externo e pela parede (20/dez): A, I, J = 2I, S, Z e a área de
+    cortante AS = I·2t/Q (Q = momento estático da meia seção, (D³ − di³)/12) — 0,50·A no tubo fino até 0,75·A na
+    barra maciça; conferido no SAP2000 26 (Ø33,4×4,76: AS = 218,05; Ø60,3×15: 1 142,6)."""
+    di = D - 2 * t
+    A, I, Q = math.pi / 4 * (D ** 2 - di ** 2), math.pi / 64 * (D ** 4 - di ** 4), (D ** 3 - di ** 3) / 12
+    return {"A": A, "I": I, "J": 2 * I, "S": 2 * I / D, "Z": (D ** 3 - di ** 3) / 6, "AS": I * 2 * t / Q}
+
+
+def as3_sap(forma: str, bf: float, tf: float) -> float:
+    """Área de cortante na direção das mesas como o SAP2000: U (Channel) = 2·bf·tf; I = 5/3·bf·tf (2·bf·tf·5/6)."""
+    return (2.0 if forma == "C" else 5 / 3) * bf * tf
+
+
+def normalizar_como_sap(s: dict) -> dict:
+    """Seção lida de arquivo: o que o SAP2000 recalcula pelas dimensões (tubo e U definidos por dimensão, fora da
+    biblioteca): áreas de cortante sempre; A, I, J, S, Z do tubo quando diferem < 1 % do círculo exato (tubo vindo
+    do SOLIDWORKS pelo polígono — o SAP2000 analisava o círculo e o OpenFriM o polígono)."""
+    if str(s.get("FromFile", "")).strip().lower() in ("yes", "true") or s.get("Composto"):
+        return s
+    forma, d, tw = s.get("Shape"), float(s.get("t3") or 0), float(s.get("tw") or 0)
+    if forma == "Pipe" and d > 0 and 0 < tw <= d / 2:
+        e = tubo_exato(d, tw)
+        s["AS2"] = s["AS3"] = e["AS"]
+        if all(abs(float(s.get(k) or 0) / e[v] - 1) < 0.01 for k, v in (("Area", "A"), ("I33", "I"), ("I22", "I"))):
+            s.update(Area=e["A"], I33=e["I"], I22=e["I"], TorsConst=e["J"], S33=e["S"], S22=e["S"], Z33=e["Z"],
+                     Z22=e["Z"])
+    elif forma == "Channel" and float(s.get("t2") or 0) > 0 and float(s.get("tf") or 0) > 0:
+        s["AS3"] = as3_sap("C", float(s["t2"]), float(s["tf"]))
+    return s
+
+
 def secao_parametrica(nome: str, forma: str, material: str, d: float, bf: float = 0.0, tf: float = 0.0,
                       tw: float = 0.0) -> dict:
     """Propriedades de seção (campos do SAP2000) a partir das dimensões, sem raios de concordância.
@@ -111,10 +143,9 @@ def secao_parametrica(nome: str, forma: str, material: str, d: float, bf: float 
         di = D - 2 * t
         if t <= 0 or di < 0:
             raise ValueError("tubo: parede inválida")
-        A = math.pi / 4 * (D ** 2 - di ** 2)
-        I = math.pi / 64 * (D ** 4 - di ** 4)
-        s.update(t2=D, tw=t, Area=A, I33=I, I22=I, TorsConst=2 * I, AS2=A / 2, AS3=A / 2, S33=2 * I / D, S22=2 * I / D,
-                 Z33=(D ** 3 - di ** 3) / 6, Z22=(D ** 3 - di ** 3) / 6, Cw=0.0)
+        e = tubo_exato(D, t)
+        s.update(t2=D, tw=t, Area=e["A"], I33=e["I"], I22=e["I"], TorsConst=e["J"], AS2=e["AS"], AS3=e["AS"],
+                 S33=e["S"], S22=e["S"], Z33=e["Z"], Z22=e["Z"], Cw=0.0)
         return s
     if min(d, bf, tf, tw) <= 0 or 2 * tf >= d or tw >= bf:
         raise ValueError("dimensões inválidas")
@@ -129,7 +160,7 @@ def secao_parametrica(nome: str, forma: str, material: str, d: float, bf: float 
     # conferidas contra as seções W150X29.8, W410X38.8 e C150X75X6.5 do caso de validação (08/dez)
     J = 2 * bf * tf ** 3 / 3 * (1 - 0.63 * tf / bf) + h * tw ** 3 / 3 * (1 - 0.63 * tw / h)
     s.update(t2=bf, tf=tf, tw=tw, t2b=bf, tfb=tf, Area=A, I33=I33, I22=I22, TorsConst=J, AS2=d * tw,
-             AS3=5 / 3 * bf * tf, S33Top=2 * I33 / d, S33Bot=2 * I33 / d, Z33=Z33, Z22=Z22)
+             AS3=as3_sap(forma, bf, tf), S33Top=2 * I33 / d, S33Bot=2 * I33 / d, Z33=Z33, Z22=Z22)
     if forma == "I":
         s.update(S22Left=2 * I22 / bf, S22Right=2 * I22 / bf, Cw=tf * bf ** 3 * (d - tf) ** 2 / 24)
     else:
@@ -227,14 +258,15 @@ def secao_de_entrada(p: dict, perfil: str, material: str) -> dict:
         return s
     s = {"SectionName": perfil, "Material": material, "Shape": FORMAS[p["forma"]]}
     if p["forma"] == "Pipe":
+        a_s = tubo_exato(p["D"], p["t"])["AS"]          # o SAP2000 recalcula a de cortante pelo Ø e pela parede
         s.update(t3=p["D"], t2=p["D"], tw=p["t"], Area=p["A"], I33=p["I"], I22=p["I"], TorsConst=p["J"],
-                 AS2=p["A"] / 2, AS3=p["A"] / 2, S33=p["S"], S22=p["S"], Z33=p["Z"], Z22=p["Z"], Cw=0.0)
+                 AS2=a_s, AS3=a_s, S33=p["S"], S22=p["S"], Z33=p["Z"], Z22=p["Z"], Cw=0.0)
         if p.get("Editado"):
             s["Editado"] = dict(p["Editado"])
         return s
     s.update(t3=p["d"], t2=p["bf"], tf=p["tf"], tw=p["tw"], t2b=p["bf"], tfb=p["tf"], Area=p["A"], I33=p["Ix"],
-             I22=p["Iy"], TorsConst=p["J"], AS2=p["d"] * p["tw"], AS3=5 / 3 * p["bf"] * p["tf"], S33Top=p["Sx"],
-             S33Bot=p["Sx"], Z33=p["Zx"], Z22=p["Zy"], Cw=p["Cw"])
+             I22=p["Iy"], TorsConst=p["J"], AS2=p["d"] * p["tw"], AS3=as3_sap(p["forma"], p["bf"], p["tf"]),
+             S33Top=p["Sx"], S33Bot=p["Sx"], Z33=p["Zx"], Z22=p["Zy"], Cw=p["Cw"])
     if p["forma"] == "C":
         s.update(S22Left=p["Iy"] / p["x"], S22Right=p["Iy"] / (p["bf"] - p["x"]))
     else:

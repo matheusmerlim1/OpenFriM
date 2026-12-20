@@ -82,3 +82,19 @@ def test_cortante_igual_ao_sap2000():
     assert Vc[0] == pytest.approx(21730.69, rel=1e-4) and Vc[1] == pytest.approx(21730.69, rel=1e-4)
     r, eq, _ = cortante.razao(Vc, 6.64, 13860.12)
     assert r == pytest.approx(0.637813, rel=1e-4) and "eixo 3" in eq
+
+
+@pytest.mark.parametrize("comp, trava", [(0.30, False), (0.33, True)])
+def test_barra_inclinada_so_trava_acima_de_raiz_de_0_1(comp, trava):
+    """Mão-francesa com componente fora do plano 0,30 não trava o banzo no SAP2000 26; 0,33 trava (limiar √0,1 =
+    0,316, medido variando a componente; 0,10 não trava — galpão de 20/dez)."""
+    m, topo, banzo = _banzo()
+    _, fora = _plano(m, banzo[0])
+    p = m.juntas[topo[2]]
+    h = 800.0                                            # mão-francesa do nó do meio para baixo, fora do plano XZ
+    dy = comp * h / (1 - comp ** 2) ** 0.5
+    base = M.adicionar_no(m, p[0], dy, p[2] - h)
+    M.adicionar_barra(m, base, topo[2], "T")
+    M.definir_apoio(m, base, M.APOIOS["Rótula (fixo)"])
+    k = fatores(m)
+    assert k[banzo[0]][fora] == pytest.approx(2.0 if trava else 4.0)

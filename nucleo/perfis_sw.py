@@ -5,9 +5,8 @@ máquina (pasta LOCAL, fora do repositório). Sem o arquivo, o programa segue s�
 
 Cada tamanho vem como o esboço do perfil (linhas e arcos, em mm). As propriedades saem EXATAS do contorno (com os
 raios de concordância): área, inércias, produto de inércia, módulos elástico e plástico; as espessuras (tf, tw) são
-medidas no contorno; J e Cw por fórmulas de parede fina. Convenção do programa (nucleo.perfil_3d): x = eixo local 3
-(largura), y = eixo local 2 (altura); U com o dorso em −3; cantoneira com o talão em (−2, +3); tê com a mesa em cima.
-"""
+medidas no contorno; J e Cw por fórmulas de parede fina; tubo redondo pelo Ø e parede (círculo exato, como o SAP2000).
+Programa (perfil_3d): x = local 3, y = local 2; U com dorso em −3; cantoneira com talão em (−2, +3); tê: mesa em cima."""
 from __future__ import annotations
 
 import math
@@ -302,9 +301,10 @@ def entrada(forma: str, aneis, familia: str, esp: dict | None = None) -> dict:
                    J=_j_aberto([(b, tf), (b, tf), (d - 2 * tf, tw)]),
                    Cw=tf * bp ** 3 * hp ** 2 / 12 * (3 * bp * tf + 2 * hp * tw) / (6 * bp * tf + hp * tw))
     elif forma == "Pipe":
-        r = sorted(float(np.linalg.norm(a - a.mean(axis=0), axis=1).mean()) for a in aneis)
+        from nucleo.edicao.secoes import tubo_exato             # círculo exato (o polígono erra 0,3–0,6 %; o SAP2000
+        r = sorted(float(np.linalg.norm(a - a.mean(axis=0), axis=1).mean()) for a in aneis)   # recalcula pelo Ø/parede)
         D, t = 2 * r[1], esp.get("t") or (r[1] - r[0])
-        ent.update(forma="Pipe", D=D, t=t, I=I33, S=2 * I33 / D, Z=p["Z33"], J=2 * I33)
+        ent.update(forma="Pipe", D=D, t=t, **{k: v for k, v in tubo_exato(D, t).items() if k != "AS"})
     else:
         s = {"t3": d, "t2": b, "Area": A, "I33": I33, "I22": I22, "S33Top": I33 / (p["ymax"] - cy),
              "S33Bot": I33 / (cy - p["ymin"]), "S22Left": I22 / (cx - p["xmin"]), "S22Right": I22 / (p["xmax"] - cx),

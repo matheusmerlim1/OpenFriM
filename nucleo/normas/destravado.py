@@ -23,7 +23,8 @@ from collections import defaultdict
 import numpy as np
 
 ALINHADO = 0.9998           # cos 1,15°: barra que continua o membro
-SENO_MIN = 0.1              # componente mínima na direção de flambagem para travar (≈ 6°)
+SENO_MIN = 0.1 ** 0.5       # (dir·d)² ≥ 0,1: componente ≥ 0,316 (18,4°) — medido no SAP2000 26 (20/dez: 0,316 não
+                            # trava, 0,3165 trava; mão-francesa com 0,10 não trava o banzo)
 
 
 def _unit(v):
