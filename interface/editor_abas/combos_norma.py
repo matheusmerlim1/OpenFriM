@@ -90,6 +90,12 @@ class CombosNormaMixin:
                               "Desmarcado: K = 1 e o comprimento da barra")
         self.ck_kl.toggled.connect(self._metodo)
         f.addRow(self.ck_kl)
+        self.e_lz = QLineEdit()
+        self.e_lz.setPlaceholderText("vazio = Lz = KL lateral (ou L da barra)")
+        self.e_lz.setToolTip("Comprimento destravado à torção e à flambagem lateral com torção (mm), igual para "
+                             "todas as barras — ex.: torção travada nos nós soldados da treliça")
+        self.e_lz.editingFinished.connect(self._metodo)
+        f.addRow("Lz fixo (mm)", self.e_lz)
         self.lb_nota_norma = QLabel()
         self.lb_nota_norma.setWordWrap(True)
         f.addRow(self.lb_nota_norma)
@@ -121,9 +127,10 @@ class CombosNormaMixin:
         from nucleo.normas import NORMAS, metodo_do_modelo, norma_do_modelo
         n = norma_do_modelo(self.m)
         v = self.m.verificacao
-        for w in (self.cb_norma, self.cb_metodo, self.cb_anal, self.e_combos13, self.e_cm, self.ck_kl):
+        for w in (self.cb_norma, self.cb_metodo, self.cb_anal, self.e_combos13, self.e_cm, self.ck_kl, self.e_lz):
             w.blockSignals(True)
         self.ck_kl.setChecked(str(v.get("KLGlobal", "")).lower() in ("sim", "yes", "true", "1"))
+        self.e_lz.setText(str(v.get("Lz", "")).replace(".", ","))
         self.cb_norma.setCurrentText(n)
         self.cb_metodo.clear()
         self.cb_metodo.addItems(NORMAS[n]["metodos"])
@@ -131,7 +138,7 @@ class CombosNormaMixin:
         self.cb_anal.setCurrentText(str(self.m.preferencias_aco.get("AnalMethod", "Direct Analysis")))
         self.e_combos13.setText(str(v.get("Combos13", "")))
         self.e_cm.setText(str(v.get("Cm", "0,85")).replace(".", ","))
-        for w in (self.cb_norma, self.cb_metodo, self.cb_anal, self.e_combos13, self.e_cm, self.ck_kl):
+        for w in (self.cb_norma, self.cb_metodo, self.cb_anal, self.e_combos13, self.e_cm, self.ck_kl, self.e_lz):
             w.blockSignals(False)
         aisc = n.startswith("AISC 360")
         self.cb_anal.setEnabled(aisc)
@@ -232,4 +239,13 @@ class CombosNormaMixin:
             self.m.verificacao["KLGlobal"] = "Sim"
         else:
             self.m.verificacao.pop("KLGlobal", None)
+        lz = self.e_lz.text().strip().replace(",", ".")
+        try:
+            ok_lz = float(lz) > 0
+        except ValueError:
+            ok_lz = False
+        if ok_lz:
+            self.m.verificacao["Lz"] = lz
+        else:
+            self.m.verificacao.pop("Lz", None)
         self._editou()

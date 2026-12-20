@@ -35,6 +35,25 @@ memória de cálculo em Word. O modelo volta para o SAP2000 com perfis, cargas e
 - Clique numa barra para ver os esforços por estação (padrão SAP2000: eixos 1-2-3, kN, kN·m) e a verificação AISC
   360-16 (ASD ou LRFD, conforme as preferências do modelo): razão, equação, combinação e estação que governam.
 - "Gerar memória": .docx com análises, reações, tabela de verificação e as figuras salvas.
+- Memória de cálculo automática (Word): texto justificado, critérios e dados em tabelas, legenda "onde:" das
+  variáveis de cada equação, folha de dados com autor/verificador/aprovador (a mesma pessoa se só o autor é
+  informado), registro profissional e ART opcionais, revisão e índice de revisões só se informados; figuras na
+  geometria indeformada (cor = resultado); carregamentos e deformação com figura à esquerda e tabela/contas à
+  direita; tabelas longas e estreitas em duas colunas; figura da razão com o número e a razão das barras acima de
+  0,80 (as 5 maiores se nenhuma) e a tabela só dessas barras.
+- Deslocamentos pela NBR 8800 Anexo C: combinações de serviço (as marcadas "Deflection" no modelo; sem elas, criadas
+  com fatores 1,0 — ELS-01…), flecha no vão do elemento (barras colineares entre apoios, não cada trecho) e limite
+  da Tabela C.1 por tipo (viga de piso L/350 automático; cobertura, terça, rolamento escolhidos no diálogo; pilar
+  H/300; balanço com L = 2 × comprimento). O critério anterior (cada barra, L/limite) continua como opção.
+- Normas de verificação: AISC 360-16/22, AISC ASD 89, API RP 2A, DNV-OS-C101, NBR 8800:2008, **NBR 14762:2010**
+  (U, cantoneira e perfil composto formados a frio: γ = 1,20 na compressão e 1,10 na flexão, largura efetiva,
+  flexo-torção, interação linear; tubos e laminados seguem pela NBR 8800) e "NBR 8800 + NBR 14762" (as duas razões,
+  vale a mais desfavorável). Opções: **KL pela flambagem global** (KL = π·√(E·I/(λ·N)), λ do 1º modo positivo da
+  mesma combinação; desligada = K = 1) e **Lz fixo** (mm) para torção e FLT, p. ex. torção travada nos nós soldados.
+- **Perfil composto** (Meus perfis › Composto): partes de catálogo ou paramétricas com rotação livre em graus e
+  espelho; modelo pronto "U + cantoneira por cima (vértice para cima)"; opção "solda contínua (seção fechada)" com
+  a torção de Bredt (J = 4·Am²/∮ds/t) e o centro de cisalhamento da célula; verificação pela NBR 8800 (Anexo E
+  com Ne da flexo-torção, Q do Anexo F, FLT de seção caixão) ou pela NBR 14762.
 - Relatório (Word, SMath Studio, PowerPoint) com fotos das análises (4 vistas + escala de cores) e o passo a passo
   da verificação da barra mais solicitada de cada seção (pior caso) ou de cada elemento; no SMath as contas ficam
   vivas (recalculáveis).
@@ -260,8 +279,9 @@ Caso de teste: passarelas de acesso a baleeiras, 44 barras, 11 combinações, co
 - Molas, links, constraints, trechos rígidos de extremidade e a rigidez das cascas não entram na análise (aviso ao abrir).
 - Cargas automáticas do SAP2000 (vento API 4F, ASCE…, sismo) não são geradas: o padrão fica só com as cargas
   atribuídas à mão (aviso ao abrir). A massa própria das chapas não entra nas cargas de aceleração.
-- Só perfis I, U (Channel) e tubo (Pipe) na verificação de norma.
-- O comprimento destravado na verificação é o comprimento da barra no SAP2000.
+- Verificação de norma: perfis I, U (Channel), tubo (Pipe), cantoneira (NBR 14762) e perfil composto (NBR).
+- O comprimento destravado é o comprimento da barra no SAP2000, salvo as opções KL pela flambagem global e Lz fixo.
+- Perfil composto aberto: o centro de cisalhamento não é calculado (x0 = y0 = 0, com aviso; pode ser informado).
 - A verificação é uma ferramenta de apoio: o engenheiro responsável confere os resultados.
 
 ## Arquitetura e estrutura
@@ -291,7 +311,7 @@ nucleo/                    sem interface gráfica
   sap/                     SAP2000: modelo em memória, leitura .$2k, áreas, conferência, montagem da análise
   edicao/                  edição do modelo: nós/barras, áreas, links/cargas, seções, combinações, exportar .$2k
   esboco_modelo/, geo_esboco/, relacoes/   esboço: planos/linhas/membros, geometria, relações e cotas
-  normas/                  AISC 360-16, ASD 89, NBR 8800, DNV, combinações
+  normas/                  AISC 360-16, ASD 89, NBR 8800, NBR 14762, DNV, KL global, composto, combinações
   memoria_calculo/, passo/ memória de cálculo (.docx) e passo a passo da verificação
   prontos/                 modelos prontos (pórtico, escada, plataforma, pipe rack…)
   opensees.py, solver.py   motores de análise (+ motor_pynite.py, motor_code_aster.py + aster_leitura.py)

@@ -187,15 +187,20 @@ class DesenhoMixin:
             cab = f"{combo} — modo {k + 1} de flambagem: fator de carga crítica = {fmt(lam, 2)}"
         elif rod and rod.final.desloc is not None:
             d = self.proj.deslocamentos_sap(rod, passo)[:, :3]
-            pl.add_mesh(self._linhas(pts, g["elementos"]), color="lightgray", line_width=1)
             og = self.grafico
             fator = og.fator_deformada(float(np.linalg.norm(d, axis=1).max()), tam) if og.escala_auto else \
                 self.sp_escala.value()
             fator = self.fator_animado(fator) if hasattr(self, "fator_animado") else fator
+            fig_fator = getattr(self, "_fator_fig", None)          # figura da memória: escala própria (0 = indeformada)
+            if fig_fator is not None:
+                fator = float(fig_fator)
+            if not (fig_fator is not None and fator == 0):        # na memória indeformada não há geometria cinza
+                pl.add_mesh(self._linhas(pts, g["elementos"]), color="lightgray", line_width=1)
             g_pts0 = pts
             pts = pts + d * fator
-            self._txt_deformacao = ("sem deformação" if fator == 0 else
-                                    "deformada (escala " + fmt(fator, 1 if fator < 10 else 0) + "×)")
+            txt_def = ("geometria indeformada" if fig_fator is not None and fator == 0 else "sem deformação"
+                       if fator == 0 else "deformada (escala " + fmt(fator, 1 if fator < 10 else 0) + "×)")
+            self._txt_deformacao = txt_def
             if vista in TENSAO_VISTA:
                 tp = TENSAO_VISTA[vista]
                 escalares = og.converter(self.proj.tensao_elementos(rod, tp, passo), "tensao")
@@ -230,7 +235,8 @@ class DesenhoMixin:
                 un = og.unidade("desloc")
                 escalares = og.converter(np.linalg.norm(d[g["elementos"]].mean(axis=1), axis=1), "desloc")
                 titulo = f"|δ| ({un})"
-                cab = (f"{combo} — {ANALISES[rod.analise]} — {'sem deformação' if fator == 0 else 'deformada (escala ' + fmt(fator, 1 if fator < 10 else 0) + '×)'}; "
+                cab = (f"{combo} — {ANALISES[rod.analise]} — "
+                       + (f"deslocamento ({un}) — {txt_def}" if fig_fator is not None else txt_def) + "; "
                        f"deslocamento máximo {og.texto(og.converter(np.linalg.norm(d, axis=1).max(), 'desloc'))} {un}")
                 if self.ck_valores.isChecked():
                     jn = [g["juntas"][j] for j in ids]
@@ -373,8 +379,9 @@ class DesenhoMixin:
                             render_points_as_spheres=True, pickable=False)
                 cab += f" — {len(locais)} seção(ões) escoada(s)"
         est = self.grafico.estilo(vista)                 # propriedades do gráfico deste resultado (texto)
-        self._rotulos(pl, rot_p, rot_t, cor=est.cor_texto or None, tam=int(est.tam_fonte) or None, fonte=est.fonte,
-                      fora=est.rotulos_fora, arrastavel=True)
+        tam_fig = getattr(self, "_tam_rotulo_fig", None)          # figura da memória: ≥ 9 pt no Word
+        self._rotulos(pl, rot_p, rot_t, cor=est.cor_texto or None, tam=tam_fig or int(est.tam_fonte) or None,
+                      fonte=est.fonte, fora=est.rotulos_fora or bool(tam_fig), arrastavel=not tam_fig)
         if self.ck_rotulos.isChecked():
             self._numeros(pl, pts_s, elem_s, fs, ids)
         if sel is not None:

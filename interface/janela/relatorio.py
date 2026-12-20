@@ -8,6 +8,9 @@ from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QMessageBox
 from interface.janela.constantes import VISTAS
 
 
+TAM_ROTULO_FIG = 30           # px no PNG de 1600 px que vai a 15,5 cm no Word ≈ 9 pt
+
+
 class RelatorioMixin:
     """Relatório, tabelas, imagens para PPTX/memória e memória de cálculo. (parte de Janela)."""
 
@@ -103,10 +106,14 @@ class RelatorioMixin:
             return {}
 
     def imagem_analise(self, arq, combo: str, vista: str, tamanho=(1600, 1000), camera: str | None = None,
-                       marcar: dict | None = None, limpa: bool = False) -> str:
+                       marcar: dict | None = None, limpa: bool = False, escala_def: float | None = None,
+                       razao_limite: float | None = None) -> str:
         """PNG da vista 3D (tema claro) mostrando `vista` da combinação `combo`, sem mexer na tela. camera = "iso" |
         "xy" | "xz" | "yz" | "isometrica" | "perspectiva" (None = a da tela); marcar = {"rotulos"|"apoios"|"perfis"|
-        "valores": bool} só nesta imagem. limpa = sem cabeçalho, sem legenda e sem nome da vista: o texto do cabeçalho
+        "valores": bool} só nesta imagem; escala_def = escala da deformada só nesta imagem (0 = geometria indeformada,
+        colorida pelo deslocamento; None = a da tela); razao_limite = na vista da razão, rótulo "barra: razão" só nas
+        barras acima dele (as 5 maiores se nenhuma; self._rotulos_razao). limpa = sem cabeçalho, sem legenda e sem
+        nome da vista: o texto do cabeçalho
         e os dados da legenda ficam em self.ultima_imagem (o PowerPoint os põe como texto e formas editáveis)."""
         antes = (self.cb_combo.currentText(), self.cb_vista.currentText())
         cks = {k: getattr(self, f"ck_{k}") for k in (marcar or {})}
@@ -125,6 +132,9 @@ class RelatorioMixin:
         self._titulo_fig = "" if limpa else None
         self._legenda_dados = None
         self._cab_fig = ""
+        self._fator_fig = escala_def
+        self._razao_limite_fig = razao_limite
+        self._tam_rotulo_fig = TAM_ROTULO_FIG if razao_limite is not None else None
         try:
             self.desenhar(pl=off)
             if camera:
@@ -140,6 +150,7 @@ class RelatorioMixin:
             self._tema_render = None
             self._limpa_fig = False
             self._titulo_fig = None
+            self._fator_fig = self._razao_limite_fig = self._tam_rotulo_fig = None
             off.close()
             for cb, t in zip((self.cb_combo, self.cb_vista), antes):
                 cb.setCurrentText(t)
@@ -161,7 +172,7 @@ class RelatorioMixin:
                 vis, info = [], {}
                 for cam, nome in ANGULOS:
                     arq = pasta / f"{self.proj._seguro(c)} - {self.proj._seguro(v)} - {nome}.png"
-                    self.imagem_analise(arq, c, v, TAMANHO_IMAGEM, cam, limpa=True)
+                    self.imagem_analise(arq, c, v, TAMANHO_IMAGEM, cam, limpa=True, escala_def=0.0)   # indeformada
                     aparar_margens(arq)
                     vis.append((nome, str(arq)))
                     info = self.ultima_imagem
@@ -169,9 +180,12 @@ class RelatorioMixin:
                             "legenda": info.get("legenda")})
         return out
 
-    def imagens_memoria(self, pasta, combos: list[str], vistas: list[str]) -> dict:
+    def imagens_memoria(self, pasta, combos: list[str], vistas: list[str], deformada: bool = False,
+                        razao_limite: float = 0.80, servico: list[str] | None = None) -> dict:
         """Figuras da memória de cálculo (nucleo/memoria_mc): modelo em 3 vistas, apoios, numeração, cargas de cada
-        padrão, razão pela norma e cada vista escolhida em cada combinação. {chave: arquivo}."""
+        padrão, razão pela norma e cada vista escolhida em cada combinação. {chave: arquivo}. Resultados na geometria
+        indeformada, só com as cores (20/dez); deformada=True usa a escala da tela. Razão: rótulo "barra: razão"
+        acima de razao_limite; servico = combinações de serviço (figura "servico:<combo>")."""
         pasta = Path(pasta)
         pasta.mkdir(parents=True, exist_ok=True)
         fig = {}
@@ -199,10 +213,13 @@ class RelatorioMixin:
             if p in nomes and (pad.nos or pad.barras or pad.pontos or pad.peso_proprio):
                 img(f"cargas:{p}", p, "Cargas", camera="iso", marcar={"valores": True})
         if getattr(self, "aisc", None):
-            img("razao", base, "Razão (norma)", camera="iso")
+            img("razao", base, "Razão (norma)", camera="iso", razao_limite=razao_limite)
+        for c in servico or []:
+            if c in nomes:
+                img(f"servico:{c}", c, "Deformada", camera="iso", escala_def=0.0)
         for c in combos:
             for v in vistas:
-                img(f"{v}:{c}", c, v, camera="iso")
+                img(f"{v}:{c}", c, v, camera="iso", escala_def=None if deformada else 0.0)
         return fig
 
     def gerar_relatorio(self, saidas: dict, combos: list[str], vistas: list[str], dados: dict | None = None) -> dict:
@@ -225,7 +242,9 @@ class RelatorioMixin:
                 pasta = Path(next(iter(saidas.values()))).parent / "imagens"
                 pasta.mkdir(parents=True, exist_ok=True)
                 if "word" in saidas:
-                    figuras = self.imagens_memoria(pasta, combos, vistas)
+                    serv = self._garantir_servico(dados, analise) if R.tem(cont, "desloc") else []
+                    figuras = self.imagens_memoria(pasta, combos, vistas, servico=serv,
+                                                   razao_limite=float(dados.get("razao_rotulo") or 0.80))
             # fotos de cada análise em 4 ângulos: no PowerPoint, no Word (Apêndice B) e no SMath
             pasta_an = Path(next(iter(saidas.values()))).parent / "imagens"
             analises = self.imagens_pptx(pasta_an, combos, vistas) if vistas else []
@@ -245,6 +264,24 @@ class RelatorioMixin:
         for k, a in feitos.items():
             self.log(f"Relatório {k}: {a}")
         return feitos
+
+    def _garantir_servico(self, dados: dict, analise) -> list[str]:
+        """Critério de flecha do Anexo C: sem combinações de serviço ("Deflection") no modelo, cria as de fatores
+        1,0 (ELS-01…, nucleo/memoria_calculo/flecha_els) e roda; devolve os nomes."""
+        from nucleo.memoria_calculo import flecha_els as FE, flecha_secao as FS
+        if FS.criterio(dados) != "anexo_c":
+            return []
+        m = self.proj.sap
+        if not FE.combos_servico(m):
+            novas = {c: k for c, k in FE.gerar_servico(m.padroes).items() if c not in m.combos}
+            for c, casos in novas.items():
+                m.combos[c] = {"tipo": "Linear Add", "aco": FE.SERVICO, "casos": casos}
+            if novas:
+                self._lista_combos()
+                self.modificado = True
+                self.log(f"Combinações de serviço criadas (fatores 1,0): {', '.join(novas)}")
+        rods, _ = FE.rodadas_servico(self.proj, analise or "1a")
+        return list(rods)
 
     def gerar_memoria(self, saida: str | None = None):
         if not self.proj:

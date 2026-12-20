@@ -73,3 +73,33 @@ def test_projeto_com_a_norma_nova(tmp_path):
         assert sum(t["valor"] for t in p["termos"]) == pytest.approx(r["razao"], rel=1e-6)
         if "+" in norma:
             assert sum(e[0].startswith("Razão pela") for e in p["entradas"]) == 2
+
+
+def _u_comprimido(tmp_path, ver):
+    m = M.novo_modelo()
+    m.padroes["DEAD"].peso_proprio = 0.0
+    m.secoes["U3"] = secao_parametrica('U 3"x1.1/2"x1/8"', "A36")
+    m.secoes["U3"]["SectionName"] = "U3"
+    a, b = M.adicionar_no(m, 0, 0, 0), M.adicionar_no(m, 1500, 0, 0)
+    M.adicionar_barra(m, a, b, "U3")
+    M.definir_apoio(m, a, M.APOIOS["Engaste"])
+    m.padroes["P"] = M.Padrao("P")
+    M.carga_nodal(m, "P", b, [-10e3, 0, 0, 0, 0, 0])
+    m.combos["C1"] = {"tipo": "Linear Add", "aco": "Strength", "casos": [("P", 1.0)]}
+    m.verificacao = {"Norma": "NBR 14762:2010", **ver}
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    pj = Projeto.abrir(M.escrever_s2k(m, tmp_path / "u.$2k"), tmp_path / "trab")
+    return next(iter(pj.verificar_aisc("1a", motor="interno").values()))
+
+
+def test_lz_configuravel_flexo_torcao(tmp_path):
+    """Lz = 500 mm (torção travada nos nós soldados): a flexo-torção usa 500 mm, o resto continua com o L da barra;
+    com a KL global, Lz fixo também vale (no lugar de Lz = KL2)."""
+    r0 = _u_comprimido(tmp_path / "a", {})
+    r1 = _u_comprimido(tmp_path / "b", {"Lz": "500"})
+    assert r1["detalhes"]["compressao"]["Lz"] == pytest.approx(500.0)
+    assert r0["detalhes"]["compressao"]["Lz"] == pytest.approx(1500.0)
+    assert r1["razao"] <= r0["razao"] * (1 + 1e-9)
+    r2 = _u_comprimido(tmp_path / "c", {"Lz": "500", "KLGlobal": "Sim"})
+    assert r2["detalhes"]["kl_global"]["Lz"] == pytest.approx(500.0)
+    assert r2["detalhes"]["compressao"]["Lz"] == pytest.approx(500.0)

@@ -85,3 +85,19 @@ def test_detalhe_e_memorial_mostram_lambda_e_kl(tmp_path):
     detalhe_barra(d, pj, next(iter(res)), r)
     tudo = "\n".join(d.txt)
     assert "flambagem global" in tudo and "K.L2 = pi*sqrt" in tudo and "K = 1: L = 3000 mm" in tudo
+
+
+def test_lz_fixo_nos_fatores():
+    from types import SimpleNamespace
+    from nucleo.normas.kl_global import fatores
+    sec = SimpleNamespace(Ix=1e6, Iy=2e5)
+    k = fatores(sec, 200000.0, 500.0, 3.86, 70.9e3, lz=500.0)
+    assert k["kz"] == 1.0 and k["Lz"] == 500.0 and k["ky"] > 1
+    assert fatores(sec, 200000.0, 500.0, 3.86, 70.9e3)["kz"] == k["ky"]
+
+
+def test_lz_do_modelo():
+    from types import SimpleNamespace
+    from nucleo.normas import opcoes_do_modelo
+    assert opcoes_do_modelo(SimpleNamespace(verificacao={"Lz": "500"}))["lz"] == 500.0
+    assert "lz" not in opcoes_do_modelo(SimpleNamespace(verificacao={}))

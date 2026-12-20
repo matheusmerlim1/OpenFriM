@@ -194,6 +194,12 @@ def test_aba_norma_preenche_e_gera_combinacoes_e_compara(app, tmp_path):
     assert j.proj.sap.verificacao["KLGlobal"] == "Sim"
     ed.ck_kl.setChecked(False)
     assert "KLGlobal" not in j.proj.sap.verificacao
+    ed.e_lz.setText("500")                                                      # Lz fixo (torção travada)
+    ed.e_lz.editingFinished.emit()
+    assert j.proj.sap.verificacao["Lz"] == "500"
+    ed.e_lz.setText("")
+    ed.e_lz.editingFinished.emit()
+    assert "Lz" not in j.proj.sap.verificacao
     ed.cb_norma.setCurrentText("NBR 8800:2008")
     nomes = ed._gerar_combos()
     m2 = j.proj.sap

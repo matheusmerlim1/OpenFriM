@@ -8,7 +8,8 @@ axial de flambagem elástica obtida da análise de estabilidade):
 
 λ = fator de carga do 1º modo POSITIVO da flambagem elástica da estrutura (solver interno, análise "flamb") na MESMA
 combinação; N = maior compressão da barra nessa combinação (1ª ordem). A torção e a FLT usam o comprimento do eixo
-lateral (KL2), como o XLLTB do SAP2000. Barra tracionada (ou sem λ) fica com K = 1 e o comprimento do objeto.
+lateral (KL2), como o XLLTB do SAP2000, ou o Lz fixo da opção (torção travada nos nós). Barra tracionada (ou sem
+λ) fica com K = 1 e o comprimento do objeto.
 Os autovalores negativos (carga invertida) não entram: o solver só devolve λ > 0 — sem λ positivo a combinação fica
 com K = 1 e aviso.
 """
@@ -34,16 +35,19 @@ def lambdas(proj, combos: list[str]) -> tuple[dict, list[str]]:
     return out, avisos
 
 
-def fatores(sec, E: float, L: float, lam: float | None, N: float) -> dict | None:
-    """{kx, ky, kz, KL3, KL2, lambda, N} da barra (N > 0 compressão, N); None = sem compressão / sem λ."""
+def fatores(sec, E: float, L: float, lam: float | None, N: float, lz: float | None = None) -> dict | None:
+    """{kx, ky, kz, KL3, KL2, Lz, lambda, N} da barra (N > 0 compressão, N); None = sem compressão / sem λ.
+    lz = comprimento à torção / FLT fixo (mm); sem ele, Lz = KL2."""
     if not lam or N <= 1e-9 or L <= 0:
         return None
     kl3 = math.pi * math.sqrt(E * sec.Ix / (lam * N))
     kl2 = math.pi * math.sqrt(E * sec.Iy / (lam * N))
-    return {"kx": kl3 / L, "ky": kl2 / L, "kz": kl2 / L, "KL3": kl3, "KL2": kl2, "lambda": lam, "N": N, "L": L}
+    lz_ = float(lz) if lz else kl2
+    return {"kx": kl3 / L, "ky": kl2 / L, "kz": lz_ / L, "KL3": kl3, "KL2": kl2, "Lz": lz_, "lambda": lam, "N": N,
+            "L": L}
 
 
-def verificar(func, itens: list, dados: list, metodo, opc: dict, lams: dict) -> list:
+def verificar(func, itens: list, dados: list, metodo, opc: dict, lams: dict, lz: float | None = None) -> list:
     """Como lote.verificar, combinação a combinação, com a Secao de cada barra levando os k da flambagem global.
     itens = [(sec, E, nu, Fy, L, f)]. O resultado guarda detalhes["kl_global"] da combinação que governou."""
     from .aisc360_16 import Resultado
@@ -56,7 +60,7 @@ def verificar(func, itens: list, dados: list, metodo, opc: dict, lams: dict) -> 
                 continue
             pts = cd.pontos(s)
             N = max((-float(p["P"]) for p in pts), default=0.0)
-            k = fatores(sec, E, L, lams.get(cd.nome), N)
+            k = fatores(sec, E, L, lams.get(cd.nome), N, lz)
             sc = sec if k is None else replace(sec, kx=k["kx"], ky=k["ky"], kz=k["kz"])
             r = func(sc, E, nu, Fy, L, {cd.nome: pts}, metodo, **opc)
             if r.razao > melhor.razao:

@@ -99,7 +99,12 @@ def opcoes_do_modelo(m) -> dict:
         cm = float(str(v.get("Cm", 0.85)).replace(",", "."))
     except ValueError:
         cm = 0.85
-    return {"combos_13": c13, "cm": cm, **({"kl_global": True} if _sim(v.get("KLGlobal")) else {})}
+    try:                                            # comprimento destravado à torção / FLT fixo (mm), 20/dez
+        lz = float(str(v.get("Lz", "") or 0).replace(",", "."))
+    except ValueError:
+        lz = 0.0
+    return {"combos_13": c13, "cm": cm, **({"kl_global": True} if _sim(v.get("KLGlobal")) else {}),
+            **({"lz": lz} if lz > 0 else {})}
 
 
 def _sim(v) -> bool:

@@ -201,11 +201,15 @@ def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> 
             secs[b["secao"]] = Secao.do_sap(s)
         itens.append((secs[b["secao"]], mat["E"], mat["nu"], mat["Fy"], L, f))
         info.append((f, b["secao"], L))
-    lams = opc.get("kl_global")
-    opc = {k: v for k, v in opc.items() if k not in ("kl_global", "kl_avisos")}
+    lams, lz = opc.get("kl_global"), opc.get("lz")
+    opc = {k: v for k, v in opc.items() if k not in ("kl_global", "kl_avisos", "lz")}
+    if lz:                                           # Lz fixo (torção travada nos nós): kz = Lz / L de cada barra
+        from dataclasses import replace
+        itens = [(replace(sec, kz=float(lz) / L) if L > 0 else sec, E, nu, Fy, L, f)
+                 for sec, E, nu, Fy, L, f in itens]
     if isinstance(lams, dict):                       # KL pela flambagem global (opção, nucleo.normas.kl_global)
         from .kl_global import verificar as verificar_kl
-        res = verificar_kl(NORMAS[norma]["func"], itens, dados, metodo, opc, lams)
+        res = verificar_kl(NORMAS[norma]["func"], itens, dados, metodo, opc, lams, lz)
     else:
         preparar, razoes = NORMAS[norma].get("lote", (None, None))
         res = verificar(NORMAS[norma]["func"], preparar, razoes, itens, dados, metodo, opc)
