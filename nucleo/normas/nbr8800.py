@@ -30,9 +30,10 @@ def _chi(l0):
 
 
 def _ne(sec: Secao, E, G, L):
-    """Anexo E com K = 1 em todos os eixos."""
-    Nex = math.pi**2 * E * sec.Ix / L**2
-    Ney = math.pi**2 * E * sec.Iy / L**2
+    """Anexo E com K = 1; comprimentos destravados por eixo (kx, ky, kz da Secao, como o SAP2000)."""
+    Nex = math.pi**2 * E * sec.Ix / (sec.kx * L)**2
+    Ney = math.pi**2 * E * sec.Iy / (sec.ky * L)**2
+    L = sec.kz * L
     if sec.forma == "Pipe":
         return min(Nex, Ney), "flexão"
     x0 = sec.xo if sec.forma == "Channel" else 0.0
@@ -161,7 +162,7 @@ def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estaco
     melhor = Resultado()
     for combo, pts in estacoes.items():
         Cb = cb([(p["x"], p["M3"]) for p in pts], L)
-        Mrx, dx = flexao_x(sec, E, G, Fy, L, Cb, ga1)
+        Mrx, dx = flexao_x(sec, E, G, Fy, sec.kz * L, Cb, ga1)
         for p in pts:
             P = p["P"]
             N, NR = (-P, Nc) if P < 0 else (P, Nt)
@@ -195,9 +196,9 @@ def preparar_lote(sec: Secao, E, nu, Fy, L, metodo: str = "Normais (γa1 = 1,10)
     def linha(Mrx):
         return (tubo, Nc, Nt, Mrx, Mry) if Mrx else None
     if sec.forma == "Pipe":                          # G.2.7: não depende do Cb
-        lin = linha(flexao_x(sec, E, G, Fy, L, 1.0, ga1)[0])
+        lin = linha(flexao_x(sec, E, G, Fy, sec.kz * L, 1.0, ga1)[0])
         return None if lin is None else (lin, None)
-    return None, lambda combo, xs, m3s: linha(flexao_x(sec, E, G, Fy, L, cb(list(zip(xs, m3s)), L), ga1)[0])
+    return None, lambda combo, xs, m3s: linha(flexao_x(sec, E, G, Fy, sec.kz * L, cb(list(zip(xs, m3s)), L), ga1)[0])
 
 
 def razoes_lote(C, P, Mh, M2, M3):

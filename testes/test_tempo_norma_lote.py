@@ -83,7 +83,7 @@ def _antigo(sap, combos, norma, metodo, opc):
                 j += 1
             por[f].setdefault(nome, []).extend(linhas[k:j])
             k = j
-    saida = {}
+    saida, itens = {}, []
     for f, b in sorted(sap.barras.items()):
         if not por[f]:
             continue
@@ -92,9 +92,13 @@ def _antigo(sap, combos, norma, metodo, opc):
             continue
         mat = sap.materiais[s["Material"]]
         L = float(np.linalg.norm(sap.juntas[b["j"]] - sap.juntas[b["i"]]))
-        r = func(Secao.do_sap(s), mat["E"], mat["nu"], mat["Fy"], L, por[f], metodo, **opc)
-        saida[f] = {"secao": b["secao"], "L": L, "razao": r.razao, "eq": r.tipo, "combo": r.combo,
+        sec = Secao.do_sap(s)
+        r = func(sec, mat["E"], mat["nu"], mat["Fy"], L, por[f], metodo, **opc)
+        saida[f] = {"secao": b["secao"], "L": L, "Lx": L, "Ly": L, "razao": r.razao, "eq": r.tipo, "combo": r.combo,
                     "estacao": r.estacao, "detalhes": r.detalhes, "metodo": metodo, "norma": norma}
+        itens.append((sec, mat["E"], mat["nu"], mat["Fy"], L, f))
+    if norma.startswith("AISC 360"):                  # cortante (cap. G): etapa comum depois da PMM, como no lote
+        LT._cortante(saida, itens, [LT.Combo(n, e, c) for n, e, c in combos], metodo)
     return saida
 
 

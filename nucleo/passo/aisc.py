@@ -9,22 +9,25 @@ def flambagem_aisc(doc, sec, E, nu, Fy, L, Cb, norma="AISC 360-16", metodo="ASD"
     fator, txt_f, _, gm = _fator_aisc(norma, metodo)
     G = E / (2 * (1 + nu))
     out = {}
-    doc.par("1. Compressão — flambagem (capítulo E). K = 1 e Lc = L da barra nos três eixos (padrão do SAP2000).",
-            negrito=True)
+    Lx, Ly, Lz = sec.kx * L, sec.ky * L, sec.kz * L
+    doc.par("1. Compressão — flambagem (capítulo E). K = 1; Lc = comprimento destravado de cada eixo (membro entre "
+            "nós travados, como o SAP2000: XLMajor, XLMinor, XLLTB).", negrito=True)
+    _eq(doc, f"L = {_n(L, 0)}'mm; L.cx = {_n(sec.kx, 3)}*L = {_n(Lx, 0)}'mm; L.cy = {_n(sec.ky, 3)}*L = "
+             f"{_n(Ly, 0)}'mm; L.cz = {_n(sec.kz, 3)}*L = {_n(Lz, 0)}'mm")
     _eq(doc, f"G = E/(2*(1 + nu)) = {_n(E, 0)}/(2*(1 + {_n(nu, 2)})) = {_n(G, 0)}'MPa")
-    _eq(doc, f"L.c/r.x = {_n(L, 0)}/{_n(sec.rx, 2)} = {_n(L / sec.rx, 1)}")
-    _eq(doc, f"L.c/r.y = {_n(L, 0)}/{_n(sec.ry, 2)} = {_n(L / sec.ry, 1)}")
-    esb = max(L / sec.rx, L / sec.ry)
+    _eq(doc, f"L.cx/r.x = {_n(Lx, 0)}/{_n(sec.rx, 2)} = {_n(Lx / sec.rx, 1)}")
+    _eq(doc, f"L.cy/r.y = {_n(Ly, 0)}/{_n(sec.ry, 2)} = {_n(Ly / sec.ry, 1)}")
+    esb = max(Lx / sec.rx, Ly / sec.ry)
     doc.par(f"Esbeltez máxima {_b(esb, 1)} {'≤' if esb <= 200 else '>'} 200 (recomendação da E2).", italico=True)
-    Fex = math.pi**2 * E / (L / sec.rx) ** 2
-    Fey = math.pi**2 * E / (L / sec.ry) ** 2
-    _eq(doc, f"F.ex = pi^2*E/(L.c/r.x)^2 = pi^2*{_n(E, 0)}/{_n(L / sec.rx, 1)}^2 = {_n(Fex, 1)}'MPa", "  (E3-4)")
-    _eq(doc, f"F.ey = pi^2*E/(L.c/r.y)^2 = pi^2*{_n(E, 0)}/{_n(L / sec.ry, 1)}^2 = {_n(Fey, 1)}'MPa", "  (E3-4)")
+    Fex = math.pi**2 * E / (Lx / sec.rx) ** 2
+    Fey = math.pi**2 * E / (Ly / sec.ry) ** 2
+    _eq(doc, f"F.ex = pi^2*E/(L.cx/r.x)^2 = pi^2*{_n(E, 0)}/{_n(Lx / sec.rx, 1)}^2 = {_n(Fex, 1)}'MPa", "  (E3-4)")
+    _eq(doc, f"F.ey = pi^2*E/(L.cy/r.y)^2 = pi^2*{_n(E, 0)}/{_n(Ly / sec.ry, 1)}^2 = {_n(Fey, 1)}'MPa", "  (E3-4)")
     cand = {"flexão em x (E3)": Fex, "flexão em y (E3)": Fey}
     simb = {}
     if sec.forma == "I/Wide Flange" and sec.Cw > 0:
-        Fet = (math.pi**2 * E * sec.Cw / L**2 + G * sec.J) / (sec.Ix + sec.Iy)
-        _eq(doc, f"F.ez = (pi^2*E*C.w/L.cz^2 + G*J)/(I.x + I.y) = (pi^2*{_n(E, 0)}*{_n(sec.Cw, 0)}/{_n(L, 0)}^2 + "
+        Fet = (math.pi**2 * E * sec.Cw / Lz**2 + G * sec.J) / (sec.Ix + sec.Iy)
+        _eq(doc, f"F.ez = (pi^2*E*C.w/L.cz^2 + G*J)/(I.x + I.y) = (pi^2*{_n(E, 0)}*{_n(sec.Cw, 0)}/{_n(Lz, 0)}^2 + "
                f"{_n(G, 0)}*{_n(sec.J, 0)})/({_n(sec.Ix, 0)} + {_n(sec.Iy, 0)}) = {_n(Fet, 1)}'MPa",
                "  (E4-2, torção)")
         cand["torção (E4)"] = Fet
@@ -32,7 +35,7 @@ def flambagem_aisc(doc, sec, E, nu, Fy, L, Cb, norma="AISC 360-16", metodo="ASD"
     elif sec.forma == "Channel":
         ro2 = sec.xo**2 + (sec.Ix + sec.Iy) / sec.A
         H = 1 - sec.xo**2 / ro2
-        Fez = (math.pi**2 * E * sec.Cw / L**2 + G * sec.J) / (sec.A * ro2)
+        Fez = (math.pi**2 * E * sec.Cw / Lz**2 + G * sec.J) / (sec.A * ro2)
         Fexz = (Fex + Fez) / (2 * H) * (1 - math.sqrt(1 - 4 * Fex * Fez * H / (Fex + Fez) ** 2))
         _eq(doc, f"r.o^2 = x.o^2 + (I.x + I.y)/A = {_n(sec.xo, 2)}^2 + ({_n(sec.Ix, 0)} + {_n(sec.Iy, 0)})/"
                f"{_n(sec.A, 1)} = {_n(ro2, 1)}'mm^2", "  (E4-9)")
@@ -127,17 +130,17 @@ def flambagem_aisc(doc, sec, E, nu, Fy, L, Cb, norma="AISC 360-16", metodo="ASD"
     _eq(doc, f"J*c/(S.x*h.0) = {_n(sec.J, 0)}*{_n(c, 3)}/({_n(sec.Sx, 0)}*{_n(h0, 1)}) = {_n(jc, 6)}")
     _eq(doc, f"L.r = 1.95*r.ts*E/(0.7*F.y)*sqrt(J*c/(S.x*h.0) + sqrt((J*c/(S.x*h.0))^2 + 6.76*(0.7*F.y/E)^2)) = "
            f"{_n(Lr, 0)}'mm", "  (F2-6)")
-    _eq(doc, f"L.b = {_n(L, 0)}'mm; C.b = {_n(Cb, 3)}", "  (Cb pela F1-1 com os momentos a 1/4, 1/2 e 3/4)")
-    if L <= Lp:
+    _eq(doc, f"L.b = L.cz = {_n(Lz, 0)}'mm; C.b = {_n(Cb, 3)}", "  (Cb pela F1-1 com os momentos a 1/4, 1/2 e 3/4)")
+    if Lz <= Lp:
         Mltb = Mp
         _eq(doc, f"M.LTB = M.p = {_n(Mp / 1e6, 2)}'kN*'m", "  (Lb ≤ Lp: sem flambagem lateral, F2-1)")
-    elif L <= Lr:
-        Mltb = min(Mp, Cb * (Mp - (Mp - 0.7 * Fy * sec.Sx) * (L - Lp) / (Lr - Lp)))
+    elif Lz <= Lr:
+        Mltb = min(Mp, Cb * (Mp - (Mp - 0.7 * Fy * sec.Sx) * (Lz - Lp) / (Lr - Lp)))
         _eq(doc, f"M.LTB = min(M.p, C.b*(M.p - (M.p - 0.7*F.y*S.x)*(L.b - L.p)/(L.r - L.p))) = {_n(Cb, 3)}*({_n(Mp / 1e6, 2)} - "
-               f"({_n(Mp / 1e6, 2)} - 0.7*{_n(Fy, 1)}*{_n(sec.Sx, 0)}/10^6)*({_n(L, 0)} - {_n(Lp, 0)})/({_n(Lr, 0)} - "
+               f"({_n(Mp / 1e6, 2)} - 0.7*{_n(Fy, 1)}*{_n(sec.Sx, 0)}/10^6)*({_n(Lz, 0)} - {_n(Lp, 0)})/({_n(Lr, 0)} - "
                f"{_n(Lp, 0)})) = {_n(Mltb / 1e6, 2)}'kN*'m", "  (F2-2, ≤ Mp; Lp < Lb ≤ Lr)")
     else:
-        Fcr_l = Cb * math.pi**2 * E / (L / rts) ** 2 * math.sqrt(1 + 0.078 * jc * (L / rts) ** 2)
+        Fcr_l = Cb * math.pi**2 * E / (Lz / rts) ** 2 * math.sqrt(1 + 0.078 * jc * (Lz / rts) ** 2)
         Mltb = min(Mp, Fcr_l * sec.Sx)
         _eq(doc, f"F.cr = C.b*pi^2*E/(L.b/r.ts)^2*sqrt(1 + 0.078*J*c/(S.x*h.0)*(L.b/r.ts)^2) = {_n(Fcr_l, 1)}'MPa",
                "  (F2-4)")

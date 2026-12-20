@@ -25,6 +25,10 @@ def flambagem(doc, proj, f: int, r: dict | None = None, norma: str | None = None
     b, s, mat, sec = _sec(proj, f)
     m = proj.sap
     L = float(math.dist(m.juntas[b["i"]], m.juntas[b["j"]]))
+    from dataclasses import replace
+    from .normas.destravado import fatores
+    k = fatores(m).get(f, (1.0, 1.0, 1.0))           # comprimentos destravados, os mesmos da verificação
+    sec = replace(sec, kx=k[0], ky=k[1], kz=k[2])
     norma = norma or (r or {}).get("norma") or norma_do_modelo(m)
     metodo = metodo or (r or {}).get("metodo") or metodo_do_modelo(m)
     d = (r or {}).get("detalhes", {})

@@ -1,5 +1,6 @@
 """Leitura do .$2k / tabelas do SAP2000 para o ModeloSAP."""
 from __future__ import annotations
+from nucleo.sap import convencao_insercao as CI
 from pathlib import Path
 import numpy as np
 from nucleo.leitor_s2k import ler_tabelas
@@ -160,6 +161,8 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
         mods = {k: float(r[k]) for k in MODS if k in r and abs(float(r[k]) - 1) > 1e-12}
         if mods:
             barras[rf(r["Frame"])]["mod"] = mods
+    if CI.precisa_traduzir(T):            # ponto de inserção/ângulo do SAP2000 → convenção do OpenFriM (19/dez)
+        CI.de_sap(barras, secoes)
     grupos = {}
     for r in T.get("GROUPS 2 - ASSIGNMENTS", []):
         if r["ObjectType"] == "Frame":

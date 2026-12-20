@@ -128,8 +128,8 @@ def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estaco
     fy_fa = Fy
     if tubo_api_:
         fy_fa, Fb_tubo, eq_tubo = tubo_api(sec, E, Fy)
-    Fa, eq_a = fa_aisc(E, fy_fa, L / min(rx, ry))
-    Fex, Fey = _fe(E, L / rx), _fe(E, L / ry)
+    Fa, eq_a = fa_aisc(E, fy_fa, max(sec.kx * L / rx, sec.ky * L / ry))
+    Fex, Fey = _fe(E, sec.kx * L / rx), _fe(E, sec.ky * L / ry)
     if tubo_api_:
         Fby, eq_y = Fb_tubo, eq_tubo
     else:
@@ -141,7 +141,7 @@ def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estaco
             Fbx, eq_x, Cb = Fb_tubo, eq_tubo, 1.0
         else:
             Cb = _cb_asd(pts)
-            Fbx, eq_x = fb_x_asd(sec, E, Fy, L, Cb)
+            Fbx, eq_x = fb_x_asd(sec, E, Fy, sec.kz * L, Cb)
         for p in pts:
             P = p["P"]
             fa = abs(P) / sec.A
@@ -187,8 +187,8 @@ def preparar_lote(sec: Secao, E, nu, Fy, L, metodo: str = "", combos_13=(), cm: 
     fy_fa = Fy
     if tubo_api_:
         fy_fa, Fb_tubo, _eq = tubo_api(sec, E, Fy)
-    Fa = fa_aisc(E, fy_fa, L / min(rx, ry))[0]
-    Fex, Fey = _fe(E, L / rx), _fe(E, L / ry)
+    Fa = fa_aisc(E, fy_fa, max(sec.kx * L / rx, sec.ky * L / ry))[0]
+    Fex, Fey = _fe(E, sec.kx * L / rx), _fe(E, sec.ky * L / ry)
     Fby = Fb_tubo if tubo_api_ else fb_y_asd(sec, Fy)[0]
     tubo = 1.0 if sec.forma == "Pipe" and not sec.conjunto else 0.0
     fixas = (tubo, 1.0 if tubo_api_ else 0.0, sec.A, sec.Sx, sec.Sy or 1e-9)
@@ -200,13 +200,13 @@ def preparar_lote(sec: Secao, E, nu, Fy, L, metodo: str = "", combos_13=(), cm: 
             return None
         return fixas + (Fa_, Fbx_, Fby_, F06, Fex_, Fey_, min(Fex_, Fey_), cm)
     if tubo_api_ or sec.forma == "Pipe":            # Fbx sem Cb: uma linha com e outra sem o acréscimo
-        Fbx = Fb_tubo if tubo_api_ else fb_x_asd(sec, E, Fy, L, 1.0)[0]
+        Fbx = Fb_tubo if tubo_api_ else fb_x_asd(sec, E, Fy, sec.kz * L, 1.0)[0]
         lin = {False: linha(1.0, Fbx), True: linha(4 / 3, Fbx)}
         return None if None in lin.values() else (lin, combos_13.__contains__)     # a linha pela chave da combinação
 
     def por_combo(combo, xs, m3s):
         Cb = _cb_asd([{"x": x, "M3": m} for x, m in zip(xs, m3s)])
-        return linha(4 / 3 if combo in combos_13 else 1.0, fb_x_asd(sec, E, Fy, L, Cb)[0])
+        return linha(4 / 3 if combo in combos_13 else 1.0, fb_x_asd(sec, E, Fy, sec.kz * L, Cb)[0])
     return None, por_combo
 
 

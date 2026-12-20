@@ -10,17 +10,19 @@ from nucleo.passo.base import _eq, _n
 def flambagem_nbr(doc, sec, E, nu, fy, L, Cb, ga1=1.10) -> dict:
     G = E / (2 * (1 + nu))
     out = {}
-    doc.par("1. Compressão — força axial de flambagem elástica (Anexo E), K = 1.", negrito=True)
+    Lx, Ly, Lz = sec.kx * L, sec.ky * L, sec.kz * L
+    doc.par("1. Compressão — força axial de flambagem elástica (Anexo E), K = 1; Lx, Ly, Lz = comprimentos "
+            "destravados de cada eixo (membro entre nós travados, como o SAP2000).", negrito=True)
     _eq(doc, f"G = E/(2*(1 + nu)) = {_n(G, 0)}'MPa")
-    Nex = math.pi**2 * E * sec.Ix / L**2
-    Ney = math.pi**2 * E * sec.Iy / L**2
-    _eq(doc, f"N.ex = pi^2*E*I.x/(K.x*L.x)^2 = pi^2*{_n(E, 0)}*{_n(sec.Ix, 0)}/{_n(L, 0)}^2 = {_n(Nex / 1e3, 1)}'kN", "  (E.1.1 a)")
-    _eq(doc, f"N.ey = pi^2*E*I.y/(K.y*L.y)^2 = pi^2*{_n(E, 0)}*{_n(sec.Iy, 0)}/{_n(L, 0)}^2 = {_n(Ney / 1e3, 1)}'kN", "  (E.1.1 b)")
+    Nex = math.pi**2 * E * sec.Ix / Lx**2
+    Ney = math.pi**2 * E * sec.Iy / Ly**2
+    _eq(doc, f"N.ex = pi^2*E*I.x/(K.x*L.x)^2 = pi^2*{_n(E, 0)}*{_n(sec.Ix, 0)}/{_n(Lx, 0)}^2 = {_n(Nex / 1e3, 1)}'kN", "  (E.1.1 a)")
+    _eq(doc, f"N.ey = pi^2*E*I.y/(K.y*L.y)^2 = pi^2*{_n(E, 0)}*{_n(sec.Iy, 0)}/{_n(Ly, 0)}^2 = {_n(Ney / 1e3, 1)}'kN", "  (E.1.1 b)")
     Ne, modo = nbr8800._ne(sec, E, G, L)
     if sec.forma != "Pipe":
         x0 = sec.xo if sec.forma == "Channel" else 0.0
         r02 = (sec.Ix + sec.Iy) / sec.A + x0**2
-        Nez = (math.pi**2 * E * sec.Cw / L**2 + G * sec.J) / r02
+        Nez = (math.pi**2 * E * sec.Cw / Lz**2 + G * sec.J) / r02
         _eq(doc, f"r.0^2 = (I.x + I.y)/A + x.0^2 = {_n(r02, 1)}'mm^2")
         _eq(doc, f"N.ez = (pi^2*E*C.w/(K.z*L.z)^2 + G*J)/r.0^2 = {_n(Nez / 1e3, 1)}'kN", "  (E.1.1 c)")
         if sec.forma == "Channel":
@@ -59,7 +61,7 @@ def flambagem_nbr(doc, sec, E, nu, fy, L, Cb, ga1=1.10) -> dict:
     doc.par("2. Momento fletor no eixo x — FLT, FLM e FLA (Anexo G).", negrito=True)
     W = sec.Sx
     if sec.forma == "Pipe":
-        M, d = nbr8800.flexao_x(sec, E, G, fy, L, Cb, ga1)
+        M, d = nbr8800.flexao_x(sec, E, G, fy, Lz, Cb, ga1)
         _eq(doc, f"D/t = {_n(sec.d / sec.tw, 1)}; M.Rd = {_n(M / 1e6, 2)}'kN*'m", f"  ({d['eq']})")
         out["Mcx"] = out["Mcy"] = M
         return out
@@ -69,16 +71,16 @@ def flambagem_nbr(doc, sec, E, nu, fy, L, Cb, ga1=1.10) -> dict:
     _eq(doc, f"M.pl = Z.x*f.y = {_n(sec.Zx, 0)}*{_n(fy, 1)}/10^6 = {_n(Mpl / 1e6, 2)}'kN*'m")
     _eq(doc, f"sigma.r = 0.3*f.y = {_n(sr, 1)}'MPa; M.r = (f.y - sigma.r)*W = {_n(Mr / 1e6, 2)}'kN*'m")
     b1 = (fy - sr) * W / (E * sec.J)
-    lam = L / sec.ry
+    lam = Lz / sec.ry
     lp = 1.76 * r_
     lr = 1.38 * math.sqrt(sec.Iy * sec.J) / (sec.ry * sec.J * b1) * math.sqrt(1 + math.sqrt(1 + 27 * sec.Cw * b1**2 / sec.Iy))
-    _eq(doc, f"lambda = L.b/r.y = {_n(L, 0)}/{_n(sec.ry, 2)} = {_n(lam, 1)}", "  (FLT)")
+    _eq(doc, f"lambda = L.b/r.y = {_n(Lz, 0)}/{_n(sec.ry, 2)} = {_n(lam, 1)}", "  (FLT)")
     _eq(doc, f"lambda.p = 1.76*sqrt(E/f.y) = {_n(lp, 1)}")
     _eq(doc, f"beta.1 = (f.y - sigma.r)*W/(E*J) = {_n(b1, 6)}", "  (1/mm)")
     _eq(doc, f"lambda.r = 1.38*sqrt(I.y*J)/(r.y*J*beta.1)*sqrt(1 + sqrt(1 + 27*C.w*beta.1^2/I.y)) = {_n(lr, 1)}")
 
     def mcr(_):
-        return Cb * math.pi**2 * E * sec.Iy / L**2 * math.sqrt(sec.Cw / sec.Iy * (1 + 0.039 * sec.J * L**2 / sec.Cw))
+        return Cb * math.pi**2 * E * sec.Iy / Lz**2 * math.sqrt(sec.Cw / sec.Iy * (1 + 0.039 * sec.J * Lz**2 / sec.Cw))
     if lam <= lp:
         M_flt = Mpl
         _eq(doc, f"M.FLT = M.pl = {_n(Mpl / 1e6, 2)}'kN*'m", "  (λ ≤ λp)")
@@ -119,6 +121,7 @@ def flambagem_nbr(doc, sec, E, nu, fy, L, Cb, ga1=1.10) -> dict:
 # ---- AISC ASD 1989 / API RP 2A-WSD -----------------------------------------------------------------------------------
 def flambagem_asd(doc, sec, E, nu, Fy, L, Cb, acrescimo=False, api=False) -> dict:
     out = {}
+    Lx, Ly, Lz = sec.kx * L, sec.ky * L, sec.kz * L
     k = 4 / 3 if acrescimo else 1.0
     tubo = api and sec.forma == "Pipe"
     fy_fa = Fy
@@ -130,10 +133,10 @@ def flambagem_asd(doc, sec, E, nu, Fy, L, Cb, acrescimo=False, api=False) -> dic
         if dt > 60:
             _eq(doc, f"F.xe = 2*C*E*t/D = 2*0.3*{_n(E, 0)}/{_n(dt, 1)} = {_n(0.6 * E / dt, 1)}'MPa", "  (6.2.2-3)")
             _eq(doc, f"F.y' = min(F.xe, F.xc) = {_n(fy_fa, 1)}'MPa", "  (Fy usado em Fa)")
-    rmin = min(sec.rx, sec.ry)
-    klr = L / rmin
+    klr = max(Lx / sec.rx, Ly / sec.ry)
     Cc = math.sqrt(2 * math.pi**2 * E / fy_fa)
-    _eq(doc, f"K*L/r = {_n(L, 0)}/{_n(rmin, 2)} = {_n(klr, 1)}")
+    _eq(doc, f"K*L/r = max(L.x/r.x, L.y/r.y) = max({_n(Lx, 0)}/{_n(sec.rx, 2)}, {_n(Ly, 0)}/{_n(sec.ry, 2)}) = "
+             f"{_n(klr, 1)}")
     _eq(doc, f"C.c = sqrt(2*pi^2*E/F.y) = sqrt(2*pi^2*{_n(E, 0)}/{_n(fy_fa, 1)}) = {_n(Cc, 1)}")
     Fa, eq_a = S.fa_aisc(E, fy_fa, klr)
     if eq_a == "E2-1":
@@ -141,7 +144,7 @@ def flambagem_asd(doc, sec, E, nu, Fy, L, Cb, acrescimo=False, api=False) -> dic
                "  (E2-1, KL/r < Cc)")
     else:
         _eq(doc, f"F.a = 12*pi^2*E/(23*(K*L/r)^2) = {_n(Fa, 1)}'MPa", "  (E2-2, KL/r ≥ Cc)")
-    Fex, Fey = S._fe(E, L / sec.rx), S._fe(E, L / sec.ry)
+    Fex, Fey = S._fe(E, Lx / sec.rx), S._fe(E, Ly / sec.ry)
     _eq(doc, f"F.ex' = 12*pi^2*E/(23*(L/r.x)^2) = {_n(Fex, 1)}'MPa; F.ey' = {_n(Fey, 1)}'MPa", "  (H1, amplificação)")
     out["Fa"] = Fa * k
     doc.par("2. Flexão — tensão admissível (capítulo F).", negrito=True)
@@ -150,7 +153,7 @@ def flambagem_asd(doc, sec, E, nu, Fy, L, Cb, acrescimo=False, api=False) -> dic
         _eq(doc, f"F.b = {_n(Fb_t, 1)}'MPa", f"  (API {eq_t})")
         out["Fbx"] = out["Fby"] = Fb_t * k
     elif sec.forma == "Pipe":
-        Fb, eq = S.fb_x_asd(sec, E, Fy, L, Cb)
+        Fb, eq = S.fb_x_asd(sec, E, Fy, Lz, Cb)
         _eq(doc, f"D/t = {_n(sec.d / sec.tw, 1)}; 3300/F.y = {_n(3300 / fk, 1)}; F.b = {_n(Fb, 1)}'MPa", f"  ({eq}; Fy em ksi)")
         out["Fbx"] = out["Fby"] = Fb * k
     else:
@@ -160,17 +163,17 @@ def flambagem_asd(doc, sec, E, nu, Fy, L, Cb, acrescimo=False, api=False) -> dic
                f"640/sqrt(F.y) = {_n(640 / math.sqrt(fk), 1)}", "  (B5.1, Fy em ksi)")
         Lc = min(76 * sec.bf / S.POL / math.sqrt(fk), 20000 / ((sec.d / Af * S.POL) * fk)) * S.POL
         _eq(doc, f"L.c = min(76*b.f/sqrt(F.y), 20000/((d/A.f)*F.y)) = {_n(Lc, 0)}'mm", "  (F1-2, em in e ksi)")
-        _eq(doc, f"L.b = {_n(L, 0)}'mm; C.b = {_n(Cb, 3)}", "  (F1.3)")
-        if L > Lc and sec.forma != "Channel":
+        _eq(doc, f"L.b = {_n(Lz, 0)}'mm; C.b = {_n(Cb, 3)}", "  (F1.3)")
+        if Lz > Lc and sec.forma != "Channel":
             h = sec.d - 2 * sec.tf
             rT = math.sqrt((sec.tf * sec.bf**3 / 12) / (sec.bf * sec.tf + h * sec.tw / 6))
-            _eq(doc, f"r.T = {_n(rT, 2)}'mm; L.b/r.T = {_n(L / rT, 1)}; sqrt(102000*C.b/F.y) = "
+            _eq(doc, f"r.T = {_n(rT, 2)}'mm; L.b/r.T = {_n(Lz / rT, 1)}; sqrt(102000*C.b/F.y) = "
                    f"{_n(math.sqrt(102e3 * Cb / fk), 1)}; sqrt(510000*C.b/F.y) = {_n(math.sqrt(510e3 * Cb / fk), 1)}",
                    "  (F1-6 / F1-7)")
-        if L > Lc:
-            _eq(doc, f"F.b = 12000*C.b/(L.b*d/A.f) = {_n(12e3 * Cb / (L * sec.d / Af) * S.KSI, 1)}'MPa", "  (F1-8)")
-        Fbx, eqx = S.fb_x_asd(sec, E, Fy, L, Cb)
-        _eq(doc, f"F.bx = {_n(Fbx, 1)}'MPa", f"  ({eqx}, ≤ 0,60·Fy)" if L > Lc else f"  ({eqx})")
+        if Lz > Lc:
+            _eq(doc, f"F.b = 12000*C.b/(L.b*d/A.f) = {_n(12e3 * Cb / (Lz * sec.d / Af) * S.KSI, 1)}'MPa", "  (F1-8)")
+        Fbx, eqx = S.fb_x_asd(sec, E, Fy, Lz, Cb)
+        _eq(doc, f"F.bx = {_n(Fbx, 1)}'MPa", f"  ({eqx}, ≤ 0,60·Fy)" if Lz > Lc else f"  ({eqx})")
         Fby, eqy = S.fb_y_asd(sec, Fy)
         _eq(doc, f"F.by = {_n(Fby, 1)}'MPa", f"  ({eqy})")
         out["Fbx"], out["Fby"] = Fbx * k, Fby * k

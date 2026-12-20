@@ -60,14 +60,15 @@ def _secao(m, nome: str) -> dict:
 
 
 def conta_barra(m, f: int, r: dict) -> dict:
-    """Números da verificação do pior tubo de um grupo — refeitos como na memória (K = 1, L = comprimento da barra
-    entre nós): λ, Fe, Fcr (E3), Pa = Fcr·A/Ωc ou Fy·A/Ωt, Ma = Mn/Ωb (Mn do programa, F8) e a interação H1-1."""
+    """Números da verificação do pior tubo de um grupo — refeitos como na memória (K = 1, L = comprimento destravado:
+    o maior de Lx e Ly da verificação, membro entre nós travados como no SAP2000; L_barra = entre nós): λ, Fe, Fcr
+    (E3), Pa = Fcr·A/Ωc ou Fy·A/Ωt, Ma = Mn/Ωb (Mn do programa, F8) e a interação H1-1."""
     sec = _secao(m, m.barras[f]["secao"])
     det = r.get("detalhes") or {}
     Pr = float(det.get("Pr", 0.0)) / 1e3                                # kN (+ tração)
     Mr = math.hypot(float(det.get("Mrx", 0.0)), float(det.get("Mry", 0.0))) / 1e6   # kN·m
     Mc = float(det.get("Mcx", 0.0) or 0.0) / 1e6                        # kN·m (= Mn/Ωb)
-    L = float(r["L"])
+    L = max(float(r.get("Lx", r["L"])), float(r.get("Ly", r["L"])))
     lam = L / sec["r"]
     Fe = math.pi ** 2 * sec["E"] / lam ** 2
     Fcr = (0.658 ** (sec["Fy"] / Fe)) * sec["Fy"] if sec["Fy"] / Fe <= 2.25 else 0.877 * Fe
@@ -76,7 +77,8 @@ def conta_barra(m, f: int, r: dict) -> dict:
     pr = abs(Pr) / Pa if Pa else 0.0
     mr = Mr / Mc if Mc else 0.0
     fu = pr + 8 / 9 * mr if pr >= 0.2 else pr / 2 + mr
-    return {"barra": f, "secao": sec, "L": L, "K": 1.0, "lam": lam, "Fe": Fe, "Fcr": Fcr, "compressao": comp,
+    return {"barra": f, "secao": sec, "L": L, "L_barra": float(r["L"]), "K": 1.0, "lam": lam, "Fe": Fe, "Fcr": Fcr,
+            "compressao": comp,
             "Pr": abs(Pr), "Pa": Pa, "Mr": Mr, "Ma": Mc, "fu": fu, "eq_h1": "H1-1a" if pr >= 0.2 else "H1-1b",
             "razao": float(r["razao"]), "eq": r.get("eq", ""), "combo": r.get("combo", ""), "norma": r.get("norma", ""),
             "metodo": r.get("metodo", "")}

@@ -1,0 +1,126 @@
+"""Memória de cálculo: desenho cotado de cada seção e as contas das propriedades geométricas (19/dez).
+
+Para cada perfil usado: figura própria (matplotlib, sem tela) com as partes numeradas, as cotas d, bf, tf, tw (ou
+D e t do tubo), o centroide G e os eixos 2 e 3; tabela da decomposição; as contas de nucleo/memoria_calculo/
+secao_props com a referência de cada fórmula; e a comparação com o valor do modelo (a diferença vem dos cantos
+arredondados, desprezados nas contas, ou do contorno poligonal do perfil importado)."""
+from __future__ import annotations
+
+import tempfile
+from pathlib import Path
+
+from nucleo.memoria import br
+from nucleo.memoria_calculo import secao_props as SP
+
+ROTULOS = [("Area", "A (mm²)", 1), ("I33", "I33 (mm⁴)", 0), ("I22", "I22 (mm⁴)", 0), ("S33", "S33 mín. (mm³)", 1),
+           ("S22", "S22 mín. (mm³)", 1), ("Z33", "Z33 (mm³)", 1), ("Z22", "Z22 (mm³)", 1), ("r33", "r33 (mm)", 2),
+           ("r22", "r22 (mm)", 2), ("TorsConst", "J (mm⁴)", 1), ("Cw", "Cw (mm⁶)", 0)]
+
+
+def _cota(ax, p, q, texto, desloc=(0, 0), cor="#1f4e79"):
+    ax.annotate("", xy=p, xytext=q, arrowprops=dict(arrowstyle="<->", color=cor, lw=0.9, shrinkA=0, shrinkB=0))
+    ax.text((p[0] + q[0]) / 2 + desloc[0], (p[1] + q[1]) / 2 + desloc[1], texto, color=cor, fontsize=8,
+            ha="center", va="center", bbox=dict(fc="white", ec="none", pad=0.6))
+
+
+def figura(nome: str, s: dict, dv: SP.Desenvolvimento, arq: Path) -> Path:
+    """Desenho cotado da seção (PNG)."""
+    import matplotlib
+    matplotlib.use("Agg")
+    from matplotlib import patches
+    from matplotlib import pyplot as plt
+    fig, ax = plt.subplots(figsize=(5.2, 4.6), dpi=170)
+    ax.set_aspect("equal")
+    ax.axis("off")
+    if dv.tubo:
+        D, t = dv.tubo
+        ax.add_patch(patches.Wedge((0, 0), D / 2, 0, 360, width=t, fc="#c9d3dd", ec="black", lw=1))
+        xg = yg = 0.0
+        L = D / 2
+        _cota(ax, (-D / 2, -0.75 * D), (D / 2, -0.75 * D), f"D = {br(D, 2)}")
+        ax.plot([-D / 2, -D / 2], [-0.05 * D, -0.8 * D], color="#888", lw=0.5)
+        ax.plot([D / 2, D / 2], [-0.05 * D, -0.8 * D], color="#888", lw=0.5)
+        ax.annotate(f"t = {br(t, 3)}", xy=(D / 2 - t / 2, 0.0), xytext=(0.85 * D, 0.45 * D), fontsize=8,
+                    color="#1f4e79", arrowprops=dict(arrowstyle="->", color="#1f4e79", lw=0.8))
+        ax.set_ylim(-0.95 * D, 0.8 * D)
+        ax.set_xlim(-0.95 * D, 1.35 * D)
+    else:
+        P = dv.partes
+        A = sum(r.A for r in P)
+        xg, yg = sum(r.A * r.xc for r in P) / A, sum(r.A * r.yc for r in P) / A
+        for k, r in enumerate(P, 1):
+            ax.add_patch(patches.Rectangle((r.x0, r.y0), r.b, r.h, fc="white" if r.sinal < 0 else "#c9d3dd",
+                                           ec="black", lw=1, zorder=2 if r.sinal < 0 else 1))
+            if len(P) > 1:                           # nº fora do eixo 2 (mesas a 80 % do comprimento, alma a 75 % da altura)
+                px, py = (r.x0 + 0.8 * r.b, r.yc) if r.b >= r.h else (r.xc, r.y0 + 0.75 * r.h)
+                ax.text(px, py, str(k), fontsize=7, ha="center", va="center", zorder=3,
+                        bbox=dict(boxstyle="circle,pad=0.15", fc="white", ec="#555", lw=0.6))
+        W, H = max(r.x0 + r.b for r in P), max(r.y0 + r.h for r in P)
+        L = max(W, H) / 2
+        c = dv.cotas
+        e = 0.16 * max(W, H)
+        _cota(ax, (-e, 0), (-e, H), f"d = {br(c['t3'], 2)}", (-0.09 * max(W, H), 0))
+        _cota(ax, (0, H + e), (W, H + e), f"bf = {br(c['t2'], 2)}", (0, 0.06 * max(W, H)))
+        if dv.forma in ("Channel", "I/Wide Flange", "Box/Tube", "Angle"):
+            topo = [r for r in P if r.nome in ("Mesa superior", "Aba horizontal", "Externo")][0]
+            y_tf = (topo.y0, topo.y0 + c["tf"]) if topo.nome != "Externo" else (H - c["tf"], H)
+            _cota(ax, (W + 0.4 * e, y_tf[0]), (W + 0.4 * e, y_tf[1]), f"tf = {br(c['tf'], 3)}", (0.2 * max(W, H), 0))
+            alma = [r for r in P if r.nome in ("Alma", "Aba vertical")]
+            x_tw = (alma[0].x0, alma[0].x0 + c["tw"]) if alma else (0, c["tw"])
+            yb = alma[0].y0 + 0.3 * alma[0].h if alma else 0.3 * H
+            _cota(ax, (x_tw[0], yb), (x_tw[1], yb), "", (0, 0))
+            ax.text(x_tw[1] + 0.05 * W, yb, f"tw = {br(c['tw'], 3)}", fontsize=8, color="#1f4e79", va="center")
+        if nome.upper().startswith("2L") and dv.forma == "Channel":
+            ax.plot([0, c["tw"]], [H / 2, H / 2], color="black", lw=1.6)     # junção das 2 cantoneiras
+        ax.set_xlim(-0.55 * max(W, H), W + 0.75 * max(W, H))
+        ax.set_ylim(-0.35 * max(W, H), H + 0.45 * max(W, H))
+    ax.plot([xg - 0.9 * L, xg + 1.15 * L], [yg, yg], ls="-.", color="#c0392b", lw=0.8)
+    ax.plot([xg, xg], [yg - 1.15 * L, yg + 0.9 * L], ls="-.", color="#c0392b", lw=0.8)
+    ax.text(xg + 1.18 * L, yg, "3", color="#c0392b", fontsize=9, va="center")
+    ax.text(xg, yg - 1.2 * L, "2", color="#c0392b", fontsize=9, ha="center", va="top")
+    ax.plot([xg], [yg], marker="o", ms=5, mfc="white", mec="#c0392b", zorder=4)
+    ax.text(xg + 0.04 * L, yg - 0.1 * L, "G", color="#c0392b", fontsize=8, zorder=4)
+    ax.set_title(f"{nome} — cotas em mm", fontsize=9)
+    fig.tight_layout()
+    fig.savefig(arq)
+    plt.close(fig)
+    return arq
+
+
+def escrever(doc, num, m, usadas: list[str]):
+    """Subseção 'Propriedades geométricas desenvolvidas' (dentro de SEÇÕES)."""
+    secs = [(nm, m.secoes[nm], SP.desenvolver(m.secoes[nm])) for nm in usadas]
+    secs = [x for x in secs if x[2] is not None]
+    if not secs:
+        return
+    doc.titulo(num.sub("Propriedades geométricas desenvolvidas"), 2)
+    doc.par("Cada perfil é decomposto em retângulos (ou tratado como coroa circular, no tubo). Os cantos "
+            "arredondados são desprezados. Fórmulas e referências entre colchetes; bibliografia no item REFERÊNCIAS. "
+            "Eixo 3 = horizontal no desenho (I33 = ∫y²dA); eixo 2 = vertical (I22 = ∫x²dA).")
+    with tempfile.TemporaryDirectory(prefix="openfrim-secoes-") as tmp:
+        for k, (nm, s, dv) in enumerate(secs, 1):
+            doc.titulo(f"{nm}", 3)
+            png = figura(nm, s, dv, Path(tmp) / f"s{k}.png")
+            doc.figura(png, f"Seção {nm} — partes, cotas, centroide G e eixos 2 e 3 (desenho próprio)", 9.5)
+            doc.par(f"Decomposição: {dv.descricao}." + (" Perfil formado por 2 cantoneiras unidas pelas pontas das abas "
+                    "(linha na alma = junção soldada); o contorno é o mesmo de uma U." if nm.upper().startswith("2L") else ""))
+            if dv.linhas:
+                doc.tabela(f"{nm} — decomposição (mm; centro da parte medido do canto inferior esquerdo)",
+                           ["Parte", "b", "h", "A (mm²)", "x", "y", "b·h³/12", "A·dy²", "h·b³/12", "A·dx²"],
+                           [[l[0]] + [br(v, 3 if j < 2 else (1 if j < 5 else 0)) for j, v in enumerate(l[1:])]
+                            for l in dv.linhas], fonte=7)
+            for tipo, t in dv.passos:
+                doc.par(t) if tipo == "txt" else doc.eq(t)
+            mo = SP.valores_modelo(s)
+            lin = []
+            for ch, rot, c in ROTULOS:
+                if ch in dv.valores and ch in mo:
+                    a, b = dv.valores[ch], mo[ch]
+                    lin.append([rot, br(a, c), br(b, c), (br(100 * (a - b) / b, 1) + " %") if b else "—"])
+            doc.tabela(f"{nm} — calculado × modelo", ["Propriedade", "Calculado", "Modelo (análise)", "Diferença"],
+                       lin, fonte=8)
+            if any(abs(dv.valores[ch] - mo[ch]) > 0.005 * abs(mo[ch]) for ch, *_ in ROTULOS
+                   if ch in dv.valores and mo.get(ch)):
+                doc.par("Diferença acima de 0,5 %: o modelo usa os cantos arredondados do perfil (raios de laminação) "
+                        "ou o contorno poligonal importado do SOLIDWORKS; a análise e a verificação usam o valor do "
+                        "modelo.", italico=True)

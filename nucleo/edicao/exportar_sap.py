@@ -1,5 +1,6 @@
 """Exportação para o SAP2000 (.$2k): seções, áreas, links e tabelas."""
 from __future__ import annotations
+from nucleo.sap import convencao_insercao as CI
 from functools import lru_cache
 from pathlib import Path
 import numpy as np
@@ -139,16 +140,15 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
          for f, b in sorted(m.barras.items()) if b.get("mola")])
     def _jt(b):
         o = b.get("jt_off")
-        if not o:
-            return {}
         return dict(CoordSys=o["sis"], **{f"JtOffset{k}I": v for k, v in zip("XYZ", o["i"])},
-                    **{f"JtOffset{k}J": v for k, v in zip("XYZ", o["j"])})
+                    **{f"JtOffset{k}J": v for k, v in zip("XYZ", o["j"])}) if o else {}
+    bs = CI.para_sap(m.barras, m.secoes)            # ponto de inserção/ângulo na convenção do SAP2000 (19/dez)
+    tab(CI.MARCA, [_linha(Insercao="SAP2000")])
     tab("FRAME INSERTION POINT ASSIGNMENTS",
         [_linha(Frame=F(f), CardinalPt=b["cardinal"], **_jt(b), Mirror2=False, Mirror3=False, StiffTransform=True,
-                Transform=True) for f, b in sorted(m.barras.items()) if b.get("cardinal", 10) != 10 or b.get("jt_off")])
+                Transform=True) for f, b in sorted(bs.items()) if b.get("cardinal", 10) != 10 or b.get("jt_off")])
     tab("FRAME LOCAL AXES ASSIGNMENTS 1 - TYPICAL",
-        [_linha(Frame=F(f), Angle=float(b["ang"]), AdvanceAxes=False) for f, b in sorted(m.barras.items())
-         if b.get("ang")])
+        [_linha(Frame=F(f), Angle=float(b["ang"]), AdvanceAxes=False) for f, b in sorted(bs.items()) if b.get("ang")])
     tab("FRAME AUTO MESH ASSIGNMENTS",
         [_linha(Frame=F(f), AutoMesh=b.get("malha_nos", True), AtJoints=b.get("malha_nos", True), AtFrames=False,
                 NumSegments=0, MaxLength=0, MaxDegrees=0) for f, b in sorted(m.barras.items())])

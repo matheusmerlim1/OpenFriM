@@ -47,7 +47,10 @@ def test_pior_caso_por_tipo_refaz_a_conta_do_programa(tmp_path):
     assert d["dim"] == {"C": 3000.0, "L": 1500.0, "H": 4000.0, "z0": 0.0}
     sw = d["quadro"][-1]
     assert sw["verificacao"].startswith("Abraçadeira giratória (SW)") and sw["situacao"] == "OK"
-    assert d["atende"] and d["fu_max"] == max(q["fu"] for q in d["quadro"])
+    # 20/dez: comprimento destravado como o SAP2000 — o montante de canto não tem travessa a 2 m (só a longarina),
+    # fica destravado nos 4 m na direção da largura e passa de 1,0: a memória tem de dizer que NÃO atende
+    assert d["fu_max"] == max(q["fu"] for q in d["quadro"])
+    assert d["atende"] == (d["fu_max"] <= 1.0) and not d["atende"]
     assert d["reacao"]["F3"] > 0 and d["peso"] == pytest.approx(MA.peso_tubos(p.sap, list(MA.papeis(p.sap))))
 
 

@@ -9,6 +9,7 @@ from nucleo.projeto_rodadas import _props_tensao
 from nucleo.relatorio_analise import tem as _tem
 from nucleo.memoria_calculo.constantes import EQ_GERAIS, GDL, G_ACEL, PADRAO_DADOS
 from nucleo.memoria_calculo.documento import _Doc, _Numero, _n, imagens_analise
+from nucleo.memoria_calculo import criterios as CR, secao_memoria as SM
 from nucleo.memoria_calculo.calculos import comprimento, flechas, nome_apoio, resultantes_padrao
 
 
@@ -81,13 +82,7 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
     for k, x in enumerate(docs_ or ["Modelo estrutural " + Path(str(proj.arquivo)).name], 1):
         doc.par(f"[{k}] {x}")
     doc.titulo(num.sub("Regras, códigos e normas"), 2)
-    refs = [NORMAS.get(norma, {}).get("titulo", norma)]
-    if norma.startswith("NBR"):
-        refs += ["ABNT NBR 8681 – Ações e segurança nas estruturas"]
-    if norma == "API RP 2A-WSD":
-        refs += ["AISC – Specification for Structural Steel Buildings, ASD (1989)"]
-    refs += ["OpenSees – Open System for Earthquake Engineering Simulation (PEER, UC Berkeley)",
-             "OpenFriM – interface de modelagem e análise (código aberto)"]
+    refs = CR.referencias(norma, NORMAS, dados)
     for k, x in enumerate(refs, len(docs_ or [1]) + 1):
         doc.par(f"[{k}] {x}")
 
@@ -108,6 +103,7 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
         if desc:
             doc.par(desc, italico=True)
         doc.eq(e)
+    CR.escrever(doc, num, m, norma, metodo, dados, analises, mats)
 
     if _tem(conteudo, "modelo"):
         # 4 MATERIAIS
@@ -136,6 +132,7 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
                                                "I22 (cm⁴)", "S33 (cm³)", "S22 (cm³)", "Z33 (cm³)", "J (cm⁴)", "kg/m"],
                    lin, fonte=7)
         doc.figura(figuras.get("secoes"), "Modelo — seções (cores) e perfis em 3D")
+        SM.escrever(doc, num, m, usadas)
 
         # 6 CONDIÇÕES DE CONTORNO
         doc.titulo(num.sec("CONDIÇÕES DE CONTORNO"))
