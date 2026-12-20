@@ -168,3 +168,36 @@ def test_imagens_memoria_pedem_escala_zero(deformada, tmp_path, monkeypatch):
     pedidos.clear()
     deformada.imagens_memoria(tmp_path, [deformada.cb_combo.currentText()], ["Deformada"], deformada=True)
     assert [e for v, e in pedidos if v == "Deformada"] == [None]
+
+
+def test_figura_das_reacoes_numera_os_nos_de_apoio(deformada, tmp_path, monkeypatch):
+    """20/dez: a tabela de reações cita nós — a memória ganha a figura "reacoes" com "Nó N" em cada apoio."""
+    rot = []
+    orig = deformada._rotulos
+
+    def espia(pl, pts, textos, **kw):
+        rot.extend(textos)
+        return orig(pl, pts, textos, **kw)
+    monkeypatch.setattr(deformada, "_rotulos", espia)
+    c = deformada.cb_combo.currentText()
+    png = deformada.imagem_analise(tmp_path / "reac.png", c, "Modelo (seções)", tamanho=(900, 600), camera="iso",
+                                   marcar={"apoios": True}, nos_apoio=True)
+    apoios = sorted(j for j, r in deformada.proj.sap.restricoes.items() if any(r))
+    assert apoios and all(f"Nó {j}" in rot for j in apoios)
+    assert (tmp_path / "reac.png").exists() and png
+    pedidos = []
+    monkeypatch.setattr(deformada, "imagem_analise", lambda arq, c_, v, **kw: pedidos.append(kw) or str(arq))
+    deformada.imagens_memoria(tmp_path, [c], [])
+    assert any(kw.get("nos_apoio") for kw in pedidos)
+
+
+def test_imagem_com_caixa_enquadra_a_regiao(deformada, tmp_path):
+    """Vista ampliada da razão (20/dez): caixa = região; a câmera da tela não muda."""
+    import numpy as np
+    j = sorted(deformada.proj.sap.juntas)[0]
+    p = np.asarray(deformada.proj.sap.juntas[j], float)
+    cam = deformada._camera
+    png = deformada.imagem_analise(tmp_path / "zoom.png", deformada.cb_combo.currentText(), "Modelo (seções)",
+                                   tamanho=(600, 400), camera="iso",
+                                   caixa=(p[0] - 100, p[0] + 100, p[1] - 100, p[1] + 100, p[2] - 100, p[2] + 100))
+    assert (tmp_path / "zoom.png").exists() and png and deformada._camera == cam

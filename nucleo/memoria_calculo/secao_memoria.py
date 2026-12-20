@@ -87,6 +87,19 @@ def figura(nome: str, s: dict, dv: SP.Desenvolvimento, arq: Path) -> Path:
     return arq
 
 
+def rotulo(t: str) -> str:
+    """Passo de texto do desenvolvimento → só o nome da grandeza (sem explicação nem referência entre colchetes)."""
+    t = t.strip()
+    if t.startswith("("):
+        return ""
+    corte = len(t)
+    for sep in (" — ", " [", ", ", ": ", " pelo ", " pela ", " (", ":"):
+        i = t.find(sep)
+        if 0 < i < corte:
+            corte = i
+    return t[:corte].strip()
+
+
 def escrever(doc, num, m, usadas: list[str]):
     """Subseção 'Propriedades geométricas desenvolvidas' (dentro de SEÇÕES)."""
     secs = [(nm, m.secoes[nm], SP.desenvolver(m.secoes[nm])) for nm in usadas]
@@ -94,23 +107,21 @@ def escrever(doc, num, m, usadas: list[str]):
     if not secs:
         return
     doc.titulo(num.sub("Propriedades geométricas desenvolvidas"), 2)
-    doc.par("Cada perfil é decomposto em retângulos (ou tratado como coroa circular, no tubo). Os cantos "
-            "arredondados são desprezados. Fórmulas e referências entre colchetes; bibliografia no item REFERÊNCIAS. "
-            "Eixo 3 = horizontal no desenho (I33 = ∫y²dA); eixo 2 = vertical (I22 = ∫x²dA).")
     with tempfile.TemporaryDirectory(prefix="openfrim-secoes-") as tmp:
         for k, (nm, s, dv) in enumerate(secs, 1):
             doc.titulo(f"{nm}", 3)
             png = figura(nm, s, dv, Path(tmp) / f"s{k}.png")
             doc.figura(png, f"Seção {nm} — partes, cotas, centroide G e eixos 2 e 3 (desenho próprio)", 9.5)
-            doc.par(f"Decomposição: {dv.descricao}." + (" Perfil formado por 2 cantoneiras unidas pelas pontas das abas "
-                    "(linha na alma = junção soldada); o contorno é o mesmo de uma U." if nm.upper().startswith("2L") else ""))
             if dv.linhas:
                 doc.tabela(f"{nm} — decomposição (mm; centro da parte medido do canto inferior esquerdo)",
                            ["Parte", "b", "h", "A (mm²)", "x", "y", "b·h³/12", "A·dy²", "h·b³/12", "A·dx²"],
                            [[l[0]] + [br(v, 3 if j < 2 else (1 if j < 5 else 0)) for j, v in enumerate(l[1:])]
                             for l in dv.linhas], fonte=7)
-            for tipo, t in dv.passos:
-                doc.par(t) if tipo == "txt" else doc.eq(t)
+            for tipo, t in dv.passos:                  # só o nome da grandeza, a fórmula, a conta e o resultado (20/dez)
+                if tipo == "eq":
+                    doc.eq(t)
+                elif rotulo(t):
+                    doc.par(rotulo(t), negrito=True)
             mo = SP.valores_modelo(s)
             lin = []
             for ch, rot, c in ROTULOS:
@@ -119,8 +130,3 @@ def escrever(doc, num, m, usadas: list[str]):
                     lin.append([rot, br(a, c), br(b, c), (br(100 * (a - b) / b, 1) + " %") if b else "—"])
             doc.tabela(f"{nm} — calculado × modelo", ["Propriedade", "Calculado", "Modelo (análise)", "Diferença"],
                        lin, fonte=8)
-            if any(abs(dv.valores[ch] - mo[ch]) > 0.005 * abs(mo[ch]) for ch, *_ in ROTULOS
-                   if ch in dv.valores and mo.get(ch)):
-                doc.par("Diferença acima de 0,5 %: o modelo usa os cantos arredondados do perfil (raios de laminação) "
-                        "ou o contorno poligonal importado do SOLIDWORKS; a análise e a verificação usam o valor do "
-                        "modelo.", italico=True)

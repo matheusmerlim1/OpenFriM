@@ -3,7 +3,6 @@ segurança/resistência com o item de cada um, origem das combinações, anális
 critérios próprios do projeto (dados["criterios"]: um por linha, ex. coeficiente dinâmico, cargas adotadas) (19/dez)."""
 from __future__ import annotations
 
-from nucleo.memoria import br
 from nucleo.memoria_calculo import secao_props as SP
 
 ASCE7 = "ASCE/SEI 7-16 – Minimum Design Loads and Associated Criteria for Buildings and Other Structures"
@@ -26,6 +25,11 @@ FATORES = {
                             ("Ruptura", "γa2 = 1,35", "4.8.2, Tabela 3"),
                             ("Critério", "Sd ≤ Rd", "4.8.1")],
 }
+FATORES_14762 = [("Tração — escoamento da seção bruta", "γ = 1,10", "9.6"),
+                 ("Tração — ruptura da seção líquida", "γ = 1,35", "9.6"),
+                 ("Compressão", "γ = 1,20", "9.7"),
+                 ("Flexão", "γ = 1,10", "9.8.2"),
+                 ("Cortante", "γ = 1,10", "9.8.3")]
 COMBOS = {
     ("AISC 360", "ASD"): "Combinações de serviço (ASD) da ASCE/SEI 7-16, 2.4.1, a que a AISC 360-16 remete em B2: "
                          "D; D + L; … (cargas com fator 1,0).",
@@ -65,26 +69,22 @@ def referencias(norma: str, normas: dict, dados: dict) -> list[str]:
 
 
 def escrever(doc, num, m, norma: str, metodo: str, dados: dict, analises: list[str], mats: list[str]):
-    """Subseção 'Critérios de projeto' (dentro de METODOLOGIA)."""
+    """Subseção 'Critérios de projeto' (dentro de METODOLOGIA), só em tabelas (20/dez): fatores com o item,
+    combinações e estabilidade, critérios próprios do projeto. Materiais ficam no item MATERIAIS."""
     doc.titulo(num.sub("Critérios de projeto — normas e fatores"), 2)
     ch = _chave(norma, metodo)
-    doc.par(f"Norma de verificação das barras: {norma} — método {metodo}.", negrito=True)
-    if ch in FATORES:
-        doc.tabela(f"Fatores de resistência/segurança ({norma}, {metodo})", ["Estado-limite", "Fator", "Item"],
-                   [list(x) for x in FATORES[ch]])
+    fat = [list(x) for x in FATORES.get(ch, [])]
+    if "14762" in norma:
+        fat += [[f"NBR 14762 — {d}", v, i] for d, v, i in FATORES_14762]
+    if fat:
+        doc.tabela(f"Fatores de resistência/segurança ({norma}{', ' + metodo if metodo else ''})",
+                   ["Estado-limite", "Fator", "Item"], fat)
+    lin = []
     if ch in COMBOS:
-        doc.par(COMBOS[ch])
+        lin.append(["Combinações", COMBOS[ch]])
     est = ESTABILIDADE.get(ch[0] if ch else "")
     if est:
-        doc.par(est + f" Análise usada nesta memória: {', '.join(analises) or '—'}.")
-    lin = []
-    for nm in mats:
-        x = m.materiais[nm]
-        lin.append([nm, ("ASTM " + nm) if nm.upper().startswith("A") and nm[1:3].isdigit() else nm,
-                    br(x.get("Fy") or 0, 0), br(x.get("Fu") or 0, 0), br(x["E"], 0), br(x.get("nu", 0.3), 2)])
-    doc.tabela("Materiais — valores nominais", ["Material", "Especificação", "fy (MPa)", "fu (MPa)", "E (MPa)", "ν"], lin)
-    crit = [x.strip() for x in str(dados.get("criterios", "")).splitlines() if x.strip()]
-    if crit:
-        doc.par("Critérios próprios deste projeto:", negrito=True)
-        for x in crit:
-            doc.item(x)
+        lin.append(["Estabilidade", est])
+    lin.append(["Análise", ", ".join(analises) or "—"])
+    lin += [["Critério do projeto", x.strip()] for x in str(dados.get("criterios", "")).splitlines() if x.strip()]
+    doc.tabela("Critérios de projeto", ["Item", "Critério"], lin)

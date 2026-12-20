@@ -273,6 +273,7 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
             for r_ in proj.reacoes(rod):
                 lin.append([r_["Joint"], c] + [br(r_[k], 2) for k in ("F1", "F2", "F3", "M1", "M2", "M3")])
         if lin:
+            doc.figura(figuras.get("reacoes"), "Apoios — número dos nós da tabela de reações")
             doc.tabela("Reações de apoio (kN, kN·m)", ["Nó", "Comb.", "F1", "F2", "F3", "M1", "M2", "M3"], lin, fonte=7)
             env_r = {}
             for c, rod in rods.items():
@@ -295,6 +296,7 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
         doc.figura(figuras.get("razao"), f"Razão de utilização — rótulo \"barra: razão\" nas barras com razão > "
                                          f"{br(lim_r, 2)}" if rot and rot[0][1] > lim_r else
                    "Razão de utilização — rótulo \"barra: razão\" nas 5 maiores")
+        doc.figura(figuras.get("razao_zoom"), "Razão de utilização — vista ampliada da região das barras rotuladas")
         lin = [[f, aisc[f]["secao"], br(aisc[f]["L"], 0), br(r, 3), aisc[f]["eq"], aisc[f]["combo"],
                 br(aisc[f]["estacao"], 0), "OK" if r <= 1 else "NA"] for f, r in rot]
         doc.tabela("Barras rotuladas na figura (OK = atende, NA = não atende)",

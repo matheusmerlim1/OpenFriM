@@ -161,3 +161,17 @@ def test_rotuladas_acima_do_limite_ou_5_maiores():
     aisc = {f: {"razao": r} for f, r in zip(range(1, 9), (0.9, 0.81, 0.8, 0.5, 0.4, 0.3, 0.2, 0.1))}
     assert [f for f, _ in rotuladas(aisc, 0.80)] == [1, 2]
     assert [f for f, _ in rotuladas(aisc, 0.95)] == [1, 2, 3, 4, 5]
+
+
+def test_regiao_ampliada_so_quando_rotulos_juntos():
+    """20/dez: rótulos da razão amontoados numa parte do modelo → vista ampliada; espalhados ou poucos → não."""
+    from types import SimpleNamespace
+    import numpy as np
+    from nucleo.memoria_calculo.razao_rotulos import regiao_ampliada
+    juntas = {k: np.array([1000.0 * k, 0.0, 0.0]) for k in range(11)}
+    barras = {k: {"i": k, "j": k + 1} for k in range(10)}
+    m = SimpleNamespace(juntas=juntas, barras=barras)
+    cx = regiao_ampliada(m, [0, 1, 2])
+    assert cx is not None and cx[0] < 0 < 3000 < cx[1] < 10000
+    assert regiao_ampliada(m, [0, 5, 9]) is None                     # espalhadas: a vista inteira basta
+    assert regiao_ampliada(m, [0, 1]) is None                        # poucos rótulos
