@@ -83,6 +83,13 @@ class CombosNormaMixin:
         self.e_cm.setToolTip("Cm das equações H1-1 (ASD 89) e 6.20 (API): 0,85 = caso a)")
         self.e_cm.editingFinished.connect(self._metodo)
         f.addRow("Cm (ASD / API)", self.e_cm)
+        from PySide6.QtWidgets import QCheckBox
+        self.ck_kl = QCheckBox("KL pela flambagem global (λ da combinação)")
+        self.ck_kl.setToolTip("Roda a flambagem elástica (solver interno) de cada combinação verificada e usa o λ do "
+                              "1º modo positivo com a compressão de cada barra (AISC 360 Ap. 7 / NBR 8800 Anexo E). "
+                              "Desmarcado: K = 1 e o comprimento da barra")
+        self.ck_kl.toggled.connect(self._metodo)
+        f.addRow(self.ck_kl)
         self.lb_nota_norma = QLabel()
         self.lb_nota_norma.setWordWrap(True)
         f.addRow(self.lb_nota_norma)
@@ -104,8 +111,8 @@ class CombosNormaMixin:
         self.lb_preset.setWordWrap(True)
         self.lb_preset.setStyleSheet("color: #555")
         f.addRow(self.lb_preset)
-        nota = QLabel("Barras de perfil I, U e tubo circular; K = 1 e comprimento destravado = comprimento da barra. "
-                      "São usadas as combinações marcadas 'Verificar aço' na aba Combinações.")
+        nota = QLabel("Barras de perfil I, U, tubo circular e perfil composto (NBR); cantoneira na AISC 360 e NBR "
+                      "14762. K = 1 e comprimento destravado = comprimento da barra, salvo a opção acima. São usadas as combinações marcadas 'Verificar aço' na aba Combinações.")
         nota.setWordWrap(True)
         f.addRow(nota)
         self._aba(w, "Norma")
@@ -114,8 +121,9 @@ class CombosNormaMixin:
         from nucleo.normas import NORMAS, metodo_do_modelo, norma_do_modelo
         n = norma_do_modelo(self.m)
         v = self.m.verificacao
-        for w in (self.cb_norma, self.cb_metodo, self.cb_anal, self.e_combos13, self.e_cm):
+        for w in (self.cb_norma, self.cb_metodo, self.cb_anal, self.e_combos13, self.e_cm, self.ck_kl):
             w.blockSignals(True)
+        self.ck_kl.setChecked(str(v.get("KLGlobal", "")).lower() in ("sim", "yes", "true", "1"))
         self.cb_norma.setCurrentText(n)
         self.cb_metodo.clear()
         self.cb_metodo.addItems(NORMAS[n]["metodos"])
@@ -123,7 +131,7 @@ class CombosNormaMixin:
         self.cb_anal.setCurrentText(str(self.m.preferencias_aco.get("AnalMethod", "Direct Analysis")))
         self.e_combos13.setText(str(v.get("Combos13", "")))
         self.e_cm.setText(str(v.get("Cm", "0,85")).replace(".", ","))
-        for w in (self.cb_norma, self.cb_metodo, self.cb_anal, self.e_combos13, self.e_cm):
+        for w in (self.cb_norma, self.cb_metodo, self.cb_anal, self.e_combos13, self.e_cm, self.ck_kl):
             w.blockSignals(False)
         aisc = n.startswith("AISC 360")
         self.cb_anal.setEnabled(aisc)
@@ -220,4 +228,8 @@ class CombosNormaMixin:
         self.m.verificacao["Norma"] = n
         self.m.verificacao["Combos13"] = self.e_combos13.text().strip()
         self.m.verificacao["Cm"] = self.e_cm.text().strip().replace(",", ".") or "0.85"
+        if self.ck_kl.isChecked():
+            self.m.verificacao["KLGlobal"] = "Sim"
+        else:
+            self.m.verificacao.pop("KLGlobal", None)
         self._editou()

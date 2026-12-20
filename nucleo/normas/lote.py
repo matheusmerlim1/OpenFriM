@@ -186,7 +186,7 @@ def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> 
     from . import NORMAS
     from .aisc360_16 import Secao
     from .composto import verificavel
-    formas = FORMAS_VERIFICADAS + (("Angle",) if norma.startswith("AISC 360") else ())
+    formas = FORMAS_VERIFICADAS + (("Angle",) if norma.startswith("AISC 360") or "14762" in norma else ())
     com = set().union(*(cd.pos for cd in dados)) if dados else set()
     itens, info, secs = [], [], {}
     for f, b in sorted(sap.barras.items()):

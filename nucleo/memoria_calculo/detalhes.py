@@ -34,7 +34,7 @@ def detalhe_barra(doc: _Doc, proj: Projeto, f: int, r: dict):
     _kl_global(doc, sec, E, L, d.get("kl_global"))
     if norma in ("AISC ASD 1989", "API RP 2A-WSD"):
         _detalhe_asd(doc, sec, E, Fy, L, r, d)
-    elif norma == "NBR 8800:2008":
+    elif norma.startswith("NBR"):
         _detalhe_nbr(doc, sec, E, Fy, nu, L, r, d)
     else:
         _detalhe_aisc360(doc, sec, E, Fy, L, r, d, norma)

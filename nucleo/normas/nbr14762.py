@@ -1,0 +1,69 @@
+"""Verificação pela ABNT NBR 14762:2010 (perfis formados a frio) e a opção "NBR 8800 + NBR 14762 (mais desfavorável)"
+— 20/dez. Unidades N e mm; esforços na convenção do SAP2000.
+
+Perfis tratados como formados a frio: U (Channel, inclui a 2LU), cantoneira (Angle) e o perfil composto (General com
+as partes). As contas são as de nucleo.normas.composto com formado a frio (9.7 compressão com γ = 1,20, χ e
+flexo-torção; 9.2.2 largura efetiva; 9.8 flexão W·fy e FLT com γ = 1,10; 9.9 interação linear): para U e cantoneira
+as paredes, o centro de cisalhamento e o coeficiente de Wagner saem das dimensões da seção.
+Tubos e perfis laminados/soldados (I, caixão, tubo) continuam pela NBR 8800 (aviso no resultado).
+"""
+from __future__ import annotations
+
+from dataclasses import replace
+
+from . import composto as C
+from . import composto_elastico as CE
+from . import nbr8800
+
+FRIO = ("Channel", "Angle")
+AVISO_8800 = "forma não formada a frio (tubo, I, caixão…): verificada pela NBR 8800"
+
+
+def _dados_aberto(sec) -> dict | None:
+    """CompostoDados equivalente de U / cantoneira (formado a frio, seção aberta)."""
+    s = {"Shape": sec.forma, "t3": sec.d, "t2": sec.bf, "tf": sec.tf, "tw": sec.tw}
+    if sec.forma == "Channel":                    # simetria no eixo 3 (x): centro de cisalhamento atrás da alma
+        x0, y0 = -sec.xo, 0.0
+    elif sec.forma == "Angle":                    # centro de cisalhamento no encontro das linhas médias das abas
+        A = sec.A or 1.0
+        bf, d, tf, tw = sec.bf, sec.d, sec.tf, sec.tw
+        xb = (bf * tf * bf / 2 + (d - tf) * tw * tw / 2) / A      # centroide a partir do talão, ao longo de cada aba
+        yb = (bf * tf * tf / 2 + (d - tf) * tw * (tf + (d - tf) / 2)) / A
+        x0, y0 = xb - tw / 2, -(yb - tf / 2)                       # talão em (+x, −y) (convenção do programa)
+    else:
+        return None
+    return {"paredes": CE.paredes([s]), "formado_frio": True, "fechada": False, "celulas": 0, "x0": x0, "y0": y0,
+            "wagner3": 0.0, "wagner2": 0.0}
+
+
+def secao_frio(sec):
+    """Secao com os dados de formado a frio (None se a forma não é formada a frio)."""
+    if sec.composto is not None:
+        return replace(sec, composto={**sec.composto, "formado_frio": True})
+    cd = _dados_aberto(sec)
+    return None if cd is None else replace(sec, composto=cd)
+
+
+def verificar_barra(sec, E: float, nu: float, Fy: float, L: float, estacoes: dict, metodo: str = "", **opc):
+    """NBR 14762 (U, cantoneira, composto); demais formas pela NBR 8800 com aviso."""
+    sf = secao_frio(sec)
+    if sf is None:
+        r = nbr8800.verificar_barra(sec, E, nu, Fy, L, estacoes, metodo, **opc)
+        r.detalhes = {**(r.detalhes or {}), "avisos": [*(r.detalhes or {}).get("avisos", []), AVISO_8800]}
+        return r
+    return C.verificar_barra(sf, E, nu, Fy, L, estacoes, metodo, nbr8800.GAMA_A1.get(metodo, 1.10))
+
+
+def verificar_ambas(sec, E: float, nu: float, Fy: float, L: float, estacoes: dict, metodo: str = "", **opc):
+    """Pelas duas normas; vale a mais desfavorável, com as duas razões em detalhes["razoes_normas"]."""
+    s88 = sec if sec.composto is None else replace(sec, composto={**sec.composto, "formado_frio": False})
+    r88 = nbr8800.verificar_barra(s88, E, nu, Fy, L, estacoes, metodo, **opc)
+    if secao_frio(sec) is None:
+        r88.detalhes = {**(r88.detalhes or {}), "razoes_normas": {C.N8800: r88.razao}}
+        return r88
+    r14 = verificar_barra(sec, E, nu, Fy, L, estacoes, metodo, **opc)
+    rz = {C.N8800: r88.razao, C.N14762: r14.razao}
+    r = r14 if r14.razao > r88.razao else r88
+    r.detalhes = {**(r.detalhes or {}), "razoes_normas": rz,
+                  "norma_governante": C.N14762 if r is r14 else C.N8800}
+    return r

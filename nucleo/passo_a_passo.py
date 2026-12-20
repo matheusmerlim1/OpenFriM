@@ -30,10 +30,13 @@ def flambagem(doc, proj, f: int, r: dict | None = None, norma: str | None = None
     d = (r or {}).get("detalhes", {})
     Cb = Cb if Cb is not None else d.get("Cb", 1.0)
     E, Fy, nu = mat["E"], mat["Fy"], mat.get("nu", 0.3)
-    if norma == "NBR 8800:2008" and sec.composto is not None:      # perfil composto (NBR 8800 / NBR 14762)
+    if norma.startswith("NBR") and "14762" in norma:          # NBR 14762 / as duas: contas do formado a frio
+        from .normas.nbr14762 import secao_frio
+        sec = secao_frio(sec) or sec
+    if norma.startswith("NBR") and sec.composto is not None:      # perfil composto (NBR 8800 / NBR 14762)
         from .passo.composto import flambagem_composto
         return flambagem_composto(doc, sec, E, nu, Fy, L, Cb, d.get("gama_a1", nbr8800.GAMA_A1.get(metodo, 1.10)))
-    if norma == "NBR 8800:2008":
+    if norma.startswith("NBR"):
         return flambagem_nbr(doc, sec, E, nu, Fy, L, Cb, d.get("gama_a1", nbr8800.GAMA_A1.get(metodo, 1.10)))
     if norma in ("AISC ASD 1989", "API RP 2A-WSD"):
         return flambagem_asd(doc, sec, E, nu, Fy, L, Cb, d.get("acrescimo_1_3", False), norma == "API RP 2A-WSD")

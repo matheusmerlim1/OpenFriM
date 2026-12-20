@@ -109,11 +109,13 @@ def _parcelas_h1(r, d, sec, Fy) -> dict:
 
 
 def entradas_kl(d: dict) -> list:
-    """λ, N e KL da flambagem global (opção da verificação) comparados com K = 1 (comprimento do objeto)."""
+    """Razões pelas duas normas (opção NBR 8800 + NBR 14762) e λ, N e KL da flambagem global (opção da
+    verificação) comparados com K = 1 (comprimento do objeto)."""
+    out = [(f"Razão pela {n}", v, "") for n, v in (d.get("razoes_normas") or {}).items()]
     k = d.get("kl_global")
     if not k:
-        return []
-    return [("λ — 1º modo positivo da flambagem global", k["lambda"], ""), ("N — compressão na combinação",
+        return out
+    return out + [("λ — 1º modo positivo da flambagem global", k["lambda"], ""), ("N — compressão na combinação",
                                                                           k["N"] / KN, "kN"),
             ("KL3 = π·√(E·I33/(λ·N))", k["KL3"], "mm"), ("KL2 = π·√(E·I22/(λ·N))", k["KL2"], "mm"),
             ("L do objeto (K = 1)", k["L"], "mm")]

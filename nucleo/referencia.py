@@ -105,7 +105,7 @@ def _fatores_norma(doc: DocHtml, norma: str, padroes: dict | None):
     """Fatores de carga (γ, ψ0) da norma, a regra de combinação e as combinações geradas para os padrões do modelo
     (ou de um exemplo PP + SOBRECARGA + VENTO), com a conta de cada fator."""
     doc.titulo("Fatores de carga e combinações")
-    if norma == "NBR 8800:2008":
+    if norma.startswith("NBR"):
         doc.par("Combinações últimas normais (4.7.7.2.1): cada ação variável é a principal uma vez; as demais entram "
                 "reduzidas por ψ0.")
         doc.eq("F.d = Σ(gamma.g*F.G) + gamma.q1*F.Q1 + Σ(gamma.qj*psi.0j*F.Qj)")
@@ -171,7 +171,7 @@ def _equacoes(doc: DocHtml, norma: str):
         if nome:
             doc.par(nome, negrito=True)
         doc.eq(expr)
-    if norma == "NBR 8800:2008":
+    if norma.startswith("NBR"):
         doc.tabela("γa1 (4.8.2, Tabela 3)", ["Combinação", "γa1"], [[k, _br(v)] for k, v in nbr8800.GAMA_A1.items()])
 
 
@@ -231,7 +231,12 @@ APLICACAO = {
                     "LRFD ou ASD). Para I, U e tubo as equações usadas aqui não mudaram."),
     "NBR 8800:2008": ("Estruturas de aço (perfis laminados e soldados) e mistas aço-concreto de EDIFÍCIOS no Brasil, "
                       "por estados-limites: ações majoradas (NBR 8681), resistências minoradas por γa1. Perfis "
-                      "formados a frio seguem a NBR 14762 (fora do programa)."),
+                      "formados a frio seguem a NBR 14762 (também no programa)."),
+    "NBR 14762:2010": ("Perfis de aço FORMADOS A FRIO (chapa dobrada: U, cantoneira, compostos) por estados-limites: "
+                       "γ = 1,20 na compressão e 1,10 na flexão, largura efetiva e interação linear. Tubos e perfis "
+                       "laminados ficam pela NBR 8800."),
+    "NBR 8800 + NBR 14762": ("Verifica cada perfil formado a frio pelas duas normas e adota a mais desfavorável "
+                             "(as duas razões aparecem no detalhe)."),
     "AISC ASD 1989": ("Especificação AISC de 1989 por tensões admissíveis — usada em projetos antigos, revisões de "
                       "estruturas existentes e quando a API RP 2A manda (AISC 335-89). Cargas sem majoração."),
     "API RP 2A-WSD": ("Plataformas FIXAS offshore de aço (jaquetas e torres), por tensões admissíveis. Membros "

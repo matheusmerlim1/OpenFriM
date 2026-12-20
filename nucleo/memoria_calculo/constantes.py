@@ -50,11 +50,24 @@ EQ_GERAIS = {
         ("Interação (5.5.1.2 b), NSd/NRd < 0,2", "N.Sd/(2*N.Rd) + (M.xSd/M.xRd + M.ySd/M.yRd) <= 1"),
     ],
 }
+EQ_GERAIS["NBR 14762:2010"] = [
+    ("Tração (9.6)", "N.tRd = A.g*f.y/gamma"),
+    ("Força de flambagem elástica (9.7.2.1)", "N.ex = pi^2*E*I.x/(K.x*L.x)^2"),
+    ("Índice de esbeltez reduzido (9.7.2)", "lambda.0 = sqrt(A*f.y/N.e)"),
+    ("λ0 ≤ 1,5", "chi = 0.658^(lambda.0^2)"),
+    ("λ0 > 1,5", "chi = 0.877/lambda.0^2"),
+    ("Compressão (9.7.2), γ = 1,20", "N.cRd = chi*A.ef*f.y/gamma"),
+    ("Largura efetiva (9.2.2.1), λp > 0,673", "b.ef = b*(1 - 0.22/lambda.p)/lambda.p"),
+    ("Flexão (9.8.2), γ = 1,10", "M.Rd = chi.FLT*W.ef*f.y/gamma"),
+    ("Interação (9.9)", "N.Sd/N.Rd + M.xSd/M.xRd + M.ySd/M.yRd <= 1"),
+]
+EQ_GERAIS["NBR 8800 + NBR 14762"] = EQ_GERAIS["NBR 8800:2008"] + EQ_GERAIS["NBR 14762:2010"]
+EQ_KL_GLOBAL = ("Comprimento de flambagem pela flambagem global (Ne = λ·N)", "K.L = pi*sqrt(E*I/(lambda*N))")
 EQ_GERAIS["API RP 2A-WSD"] = EQ_GERAIS["AISC ASD 1989"] + [
     ("Tubos (6.3.2.1, eq. 6.20)", "f.a/F.a + C.m*sqrt(f.bx^2 + f.by^2)/((1 - f.a/F.e')*F.b) <= 1")]
 EQ_GERAIS["AISC 360-16"] = EQ_GERAIS["AISC 360-22"] = EQ_GERAIS["AISC 360"]
 EQ_GERAIS["DNV-OS-C101 (LRFD)"] = EQ_GERAIS["AISC 360"] + [
     ("Resistência de cálculo (Sec.2 1.3.3.3)", "R.d = R.k/gamma.M")]
 PADRAO_DADOS = {"numero": "MC-0000", "titulo": "Memória de cálculo estrutural", "cliente": "", "projeto": "",
-                "elaborado": "", "verificado": "", "aprovado": "", "revisao": "0", "data": "",
+                "elaborado": "", "verificado": "", "aprovado": "", "revisao": "", "data": "", "registro": "", "art": "",
                 "introducao": "", "documentos": "", "limite_flecha": 360.0, "passo": "pior"}
