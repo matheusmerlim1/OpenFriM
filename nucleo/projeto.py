@@ -94,6 +94,7 @@ class Projeto:
     _cargas: dict = field(default_factory=dict)        # cargas por padrão em arrays (mastan_cargas.cargas_da_combinacao)
     rodadas: dict = field(default_factory=dict)        # (combo, analise) → Rodada
     _calc: Path | None = None                          # temporários das análises (pasta_calculo)
+    _vivos: dict = field(default_factory=dict)         # padrões vivos em 1ª ordem (normas/sobrecarga_alternada)
 
     @classmethod
     def abrir(cls, arquivo: str | Path, pasta_trabalho: str | Path | None = None, progresso=None) -> "Projeto":
@@ -125,6 +126,7 @@ class Projeto:
         self._moldes.clear()
         self._cargas.clear()
         self.rodadas.clear()
+        self._vivos.clear()
         limpar()
 
     # ---- modelo ------------------------------------------------------------------------------------------------
@@ -371,7 +373,11 @@ class Projeto:
             if progresso:
                 progresso(k + 1, len(combos), c)
             dados.append(combo_da_rodada(self, rod))
-        return verificar_modelo(self.sap, dados, norma, metodo, opc)
+        from .normas import sobrecarga_alternada as SA     # 2º conjunto das vigas, como o SAP2000 (20/dez)
+        extra = SA.combos(self, dados, norma, motor)
+        out = verificar_modelo(self.sap, dados + extra, norma, metodo, opc)
+        SA.desmarcar(out, SA.fator(self.sap))
+        return out
 
     @property
     def pasta_calculo(self) -> Path:
