@@ -201,7 +201,13 @@ def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> 
             secs[b["secao"]] = Secao.do_sap(s)
         itens.append((secs[b["secao"]], mat["E"], mat["nu"], mat["Fy"], L, f))
         info.append((f, b["secao"], L))
-    preparar, razoes = NORMAS[norma].get("lote", (None, None))
-    res = verificar(NORMAS[norma]["func"], preparar, razoes, itens, dados, metodo, opc)
+    lams = opc.get("kl_global")
+    opc = {k: v for k, v in opc.items() if k not in ("kl_global", "kl_avisos")}
+    if isinstance(lams, dict):                       # KL pela flambagem global (opção, nucleo.normas.kl_global)
+        from .kl_global import verificar as verificar_kl
+        res = verificar_kl(NORMAS[norma]["func"], itens, dados, metodo, opc, lams)
+    else:
+        preparar, razoes = NORMAS[norma].get("lote", (None, None))
+        res = verificar(NORMAS[norma]["func"], preparar, razoes, itens, dados, metodo, opc)
     return {f: {"secao": sc, "L": L, "razao": r.razao, "eq": r.tipo, "combo": r.combo, "estacao": r.estacao,
                 "detalhes": r.detalhes, "metodo": metodo, "norma": norma} for (f, sc, L), r in zip(info, res)}

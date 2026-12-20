@@ -31,6 +31,7 @@ def detalhe_barra(doc: _Doc, proj: Projeto, f: int, r: dict):
     doc.eq(f"S.y = {_n(sec.Sy, 0)}'mm^3")
     doc.eq(f"r.x = sqrt(I.x/A) = sqrt({_n(sec.Ix, 0)}/{_n(sec.A, 1)}) = {_n(sec.rx, 2)}'mm")
     doc.eq(f"r.y = sqrt(I.y/A) = sqrt({_n(sec.Iy, 0)}/{_n(sec.A, 1)}) = {_n(sec.ry, 2)}'mm")
+    _kl_global(doc, sec, E, L, d.get("kl_global"))
     if norma in ("AISC ASD 1989", "API RP 2A-WSD"):
         _detalhe_asd(doc, sec, E, Fy, L, r, d)
     elif norma == "NBR 8800:2008":
@@ -40,6 +41,19 @@ def detalhe_barra(doc: _Doc, proj: Projeto, f: int, r: dict):
     ok = r["razao"] <= 1.0
     doc.par(f"Razão {br(r['razao'], 3)} {'≤' if ok else '>'} 1,00 → {'ATENDE' if ok else 'NÃO ATENDE'}.",
             negrito=True)
+
+
+def _kl_global(doc, sec, E, L, k):
+    """Comprimento de flambagem pela flambagem global (AISC 360 Ap. 7 / NBR 8800 Anexo E com Ne da análise)."""
+    if not k:
+        return
+    doc.par("Comprimento de flambagem pela análise de flambagem global da estrutura (Ne = λ·N):")
+    doc.eq(f"lambda = {_n(k['lambda'], 3)}", "  (1º modo positivo, mesma combinação)")
+    doc.eq(f"N = {_n(k['N'] / 1e3, 2)}'kN")
+    doc.eq(f"K.L3 = pi*sqrt(E*I.x/(lambda*N)) = pi*sqrt({_n(E, 0)}*{_n(sec.Ix, 0)}/({_n(k['lambda'], 3)}*"
+           f"{_n(k['N'], 0)})) = {_n(k['KL3'], 0)}'mm")
+    doc.eq(f"K.L2 = pi*sqrt(E*I.y/(lambda*N)) = pi*sqrt({_n(E, 0)}*{_n(sec.Iy, 0)}/({_n(k['lambda'], 3)}*"
+           f"{_n(k['N'], 0)})) = {_n(k['KL2'], 0)}'mm", f"  (K = 1: L = {_n(L, 0)} mm)")
 
 
 def _detalhe_asd(doc, sec, E, Fy, L, r, d):

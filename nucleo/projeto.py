@@ -371,7 +371,15 @@ class Projeto:
             if progresso:
                 progresso(k + 1, len(combos), c)
             dados.append(combo_da_rodada(self, rod))
-        return verificar_modelo(self.sap, dados, norma, metodo, opc)
+        if opc.get("kl_global") is True:            # KL pela flambagem global (nucleo.normas.kl_global, 20/dez)
+            from .normas.kl_global import lambdas
+            lams, avisos = lambdas(self, [cd.nome for cd in dados])
+            opc = {**opc, "kl_global": lams, "kl_avisos": avisos}
+        res = verificar_modelo(self.sap, dados, norma, metodo, opc)
+        for f, r in res.items():
+            if opc.get("kl_avisos") and r.get("combo") and "kl_global" not in (r.get("detalhes") or {}):
+                r["aviso_kl"] = "; ".join(opc["kl_avisos"])
+        return res
 
     @property
     def pasta_calculo(self) -> Path:

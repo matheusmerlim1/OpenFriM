@@ -41,6 +41,10 @@ class Secao:
     Aw3: float = 0.0
     I23: float = 0.0           # produto de inércia nos eixos 2-3 (cantoneira: eixos principais girados)
     conjunto: bool = False     # feixe de tubos em ação conjunta (nucleo.feixe_conjunto): I33 ≠ I22, flexão por eixo
+    # comprimento destravado ÷ comprimento da barra (como XLMajor, XLMinor e XLLTB do SAP2000; nucleo.normas.destravado):
+    kx: float = 1.0            # flambagem em torno do eixo forte (x = 33)
+    ky: float = 1.0            # flambagem em torno do eixo fraco (y = 22)
+    kz: float = 1.0            # torção / flexo-torção e flambagem lateral com torção (FLT)
     composto: dict | None = None   # perfil composto (General com as partes): CompostoDados (nucleo.normas.composto)
 
     @property
@@ -105,9 +109,10 @@ def _area_efetiva_alma(sec: Secao, E, Fy, Fcr):
 
 
 def compressao(sec: Secao, E, G, Fy, L) -> tuple[float, dict]:
-    """Pn (cap. E), K = 1, Lcx = Lcy = Lcz = L."""
-    Fex = math.pi**2 * E / (L / sec.rx) ** 2
-    Fey = math.pi**2 * E / (L / sec.ry) ** 2
+    """Pn (cap. E), K = 1; Lcx = kx·L, Lcy = ky·L, Lcz = kz·L (comprimentos destravados por eixo, como o SAP2000)."""
+    Lx, Ly, L = sec.kx * L, sec.ky * L, sec.kz * L
+    Fex = math.pi**2 * E / (Lx / sec.rx) ** 2
+    Fey = math.pi**2 * E / (Ly / sec.ry) ** 2
     Fe = min(Fex, Fey)
     modo = "E3"
     if sec.forma == "I/Wide Flange" and sec.Cw > 0:
@@ -233,7 +238,7 @@ def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estaco
     fator = _fator(metodo, gama_m)
     if sec.forma == "Angle":                         # cantoneira simples: eixos principais (aisc_cantoneira)
         from nucleo.normas.aisc_cantoneira import verificar
-        return verificar(sec, E, nu, Fy, L, estacoes, fator, Resultado, cb)
+        return verificar(sec, E, nu, Fy, L * max(sec.kx, sec.ky, sec.kz), estacoes, fator, Resultado, cb)
     Pnc, dc = compressao(sec, E, G, Fy, L)
     Pnt = Fy * sec.A
     Mny, dy = flexao_fraca(sec, E, Fy)
@@ -241,7 +246,7 @@ def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estaco
     melhor = Resultado()
     for combo, pts in estacoes.items():
         Cb = cb([(p["x"], p["M3"]) for p in pts], L)
-        Mnx, dx = flexao_forte(sec, E, G, Fy, L, Cb)
+        Mnx, dx = flexao_forte(sec, E, G, Fy, sec.kz * L, Cb)
         Mcx = fator("b") * Mnx
         for p in pts:
             P = p["P"]
@@ -280,9 +285,9 @@ def preparar_lote(sec: Secao, E, nu, Fy, L, metodo: str = "ASD", gama_m: float |
         Mcx = fator("b") * Mnx
         return (tubo, Pc_c, Pc_t, Mcx, Mcy) if Mcx else None
     if sec.forma == "Pipe":                          # F8: Mnx não depende do Cb
-        lin = linha(flexao_forte(sec, E, G, Fy, L, 1.0)[0])
+        lin = linha(flexao_forte(sec, E, G, Fy, sec.kz * L, 1.0)[0])
         return None if lin is None else (lin, None)
-    return None, lambda combo, xs, m3s: linha(flexao_forte(sec, E, G, Fy, L, cb(list(zip(xs, m3s)), L))[0])
+    return None, lambda combo, xs, m3s: linha(flexao_forte(sec, E, G, Fy, sec.kz * L, cb(list(zip(xs, m3s)), L))[0])
 
 
 def razoes_lote(C, P, Mh, M2, M3):

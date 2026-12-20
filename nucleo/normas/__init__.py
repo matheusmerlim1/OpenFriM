@@ -87,7 +87,11 @@ def opcoes_do_modelo(m) -> dict:
         cm = float(str(v.get("Cm", 0.85)).replace(",", "."))
     except ValueError:
         cm = 0.85
-    return {"combos_13": c13, "cm": cm}
+    return {"combos_13": c13, "cm": cm, **({"kl_global": True} if _sim(v.get("KLGlobal")) else {})}
+
+
+def _sim(v) -> bool:
+    return str(v).strip().lower() in ("sim", "yes", "true", "1")
 
 
 def gerar_combinacoes(norma: str, padroes: dict, **parametros) -> "combinacoes.Geracao":
