@@ -20,7 +20,7 @@ def _caixa(base: dict) -> tuple[float, float, dict]:
     return float(b), float(d), s
 
 
-def _parte(base: dict, x=0.0, y=0.0, rot=0, espelho=False) -> dict:
+def _parte(base: dict, x=0.0, y=0.0, rot=0.0, espelho=False) -> dict:
     p = {k: v for k, v in base.items() if k in ("perfil", "forma", "dims")}
     return PC.normalizar({**p, "x": round(x, 4), "y": round(y, 4), "rot": rot, "espelho": espelho})
 
@@ -62,6 +62,21 @@ def i_mais_chapa(base: dict, largura: float, espessura: float, lado: str = "cima
     return [_parte(base), _parte(chapa, 0, y)]
 
 
+def u_cantoneira_por_cima(base: str) -> list[dict]:
+    """U com a alma em cima (abas para baixo) e cantoneira girada 45° por cima, vértice para cima, as duas pontas
+    apoiadas na face de cima da alma (banzo superior de treliça). base = "U … + L …"."""
+    u_txt, _, l_txt = str(base).partition("+")
+    if not l_txt.strip():
+        raise ValueError('informe "U … + L …" (ex.: U 3"x1/8" + L 1.1/2"x1/8")')
+    u = {k: v for k, v in PC.de_rotulo(u_txt.strip()).items()}
+    c = {k: v for k, v in PC.de_rotulo(l_txt.strip()).items()}
+    _, d, _ = _caixa(u)                                       # largura da U deitada = d; altura da caixa = bf
+    bu = _caixa({**u, "rot": 270})[1]
+    rs = PC.aneis_parte(PC.normalizar({**c, "rot": 135}))
+    y = bu / 2 - float(np.vstack(rs)[:, 1].min())             # ponto mais baixo da cantoneira na face da alma
+    return [_parte(u, 0, 0, rot=270), _parte(c, 0, y, rot=135)]
+
+
 # nome na tela → (função, rótulo do perfil base, usa afastamento?, exemplo de base)
 MODELOS = {
     "2 cantoneiras pelas pontas (U)": (u_de_cantoneiras, "Cantoneira", False, 'L 1.1/2"x1/8"'),
@@ -70,6 +85,7 @@ MODELOS = {
     "2 U formando caixão (pelas abas)": (lambda b, g=0.0: caixao_u(b, "abas"), "U", False, 'U 4"x2"x1/4"'),
     "2 U costas com costas": (lambda b, g=0.0: caixao_u(b, "costas", g), "U", True, 'U 4"x2"x1/4"'),
     "I + chapa na mesa": (None, "I", False, "W200X26.6"),
+    "U + cantoneira por cima (vértice para cima)": ("u+l", "U + L", False, 'U 3"x1/8" + L 1.1/2"x1/8"'),
 }
 
 
@@ -77,6 +93,8 @@ def aplicar(modelo: str, base: str, g: float = 0.0, chapa: tuple[float, float] |
     """Partes do modelo pronto com o perfil base (nome do catálogo ou paramétrico). chapa = (largura, espessura)
     do "I + chapa" (padrão: largura da mesa × 10 mm)."""
     fn, _, usa_g, _ = MODELOS[modelo]
+    if fn == "u+l":
+        return u_cantoneira_por_cima(base)
     b = PC.de_rotulo(base)
     if fn is None:
         if chapa is None:

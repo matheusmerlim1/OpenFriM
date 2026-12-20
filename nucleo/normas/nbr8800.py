@@ -13,6 +13,7 @@ Itens usados (texto da norma no acervo do Projeto Uva):
 - 5.5.1.2: NSd/NRd ≥ 0,2 → NSd/NRd + 8/9·(Mx/MxRd + My/MyRd) ≤ 1,0; senão NSd/(2NRd) + (Mx/MxRd + My/MyRd) ≤ 1,0.
 Tubo circular: momentos M2 e M3 somados vetorialmente (como no SAP2000) antes da interação.
 Os esforços de entrada têm de vir de combinações ÚLTIMAS (majoradas pela NBR 8681).
+Perfil composto (seção General com as partes, 20/dez): nucleo.normas.composto (NBR 8800 ou NBR 14762).
 """
 from __future__ import annotations
 
@@ -153,8 +154,11 @@ def flexao_y(sec: Secao, E, fy, ga1):
 
 def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estacoes: dict[str, list[dict]],
                     metodo: str = "Normais (γa1 = 1,10)", **_) -> Resultado:
-    G = E / (2 * (1 + nu))
     ga1 = GAMA_A1.get(metodo, 1.10)
+    if sec.composto is not None:                     # perfil composto (20/dez): NBR 8800 ou NBR 14762 (formado a frio)
+        from .composto import verificar_barra as vb
+        return vb(sec, E, nu, Fy, L, estacoes, metodo, ga1)
+    G = E / (2 * (1 + nu))
     Nc, dc = compressao(sec, E, G, Fy, L, ga1)
     Nt = sec.A * Fy / ga1
     Mry, dy = flexao_y(sec, E, Fy, ga1)
@@ -182,6 +186,9 @@ def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estaco
 def preparar_lote(sec: Secao, E, nu, Fy, L, metodo: str = "Normais (γa1 = 1,10)", **_):
     """Constantes da barra para nucleo.normas.lote: (tubo, Nc,Rd, Nt,Rd, Mx,Rd, My,Rd) — as contas de
     verificar_barra; Mx,Rd de I e U depende do Cb de cada combinação. None = sem lote."""
+    if sec.composto is not None:
+        from .composto import preparar_lote as pl
+        return pl(sec, E, nu, Fy, L, GAMA_A1.get(metodo, 1.10))
     if sec.forma not in ("I/Wide Flange", "Channel", "Pipe"):
         return None
     G = E / (2 * (1 + nu))

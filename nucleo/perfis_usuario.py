@@ -57,13 +57,13 @@ def salvar(nome: str, forma: str, v: dict) -> dict:
     return e
 
 
-def salvar_composto(nome: str, partes: list[dict]) -> dict:
+def salvar_composto(nome: str, partes: list[dict], opcoes: dict | None = None) -> dict:
     """Cria/atualiza o perfil composto nome (partes de nucleo.perfil_composto). Devolve a entrada do catálogo."""
     from . import perfil_composto as PC
     nome = nome.strip()
     if not nome:
         raise ValueError("Dê um nome ao perfil.")
-    e = PC.entrada(partes, f"Composto ({NORMA})")
+    e = PC.entrada(partes, f"Composto ({NORMA})", opcoes)
     e["origem"] = NORMA
     d = carregar()
     d[nome] = e

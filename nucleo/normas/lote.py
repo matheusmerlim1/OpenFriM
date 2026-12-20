@@ -185,6 +185,7 @@ def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> 
     from ..conversor_sap import FORMAS_VERIFICADAS
     from . import NORMAS
     from .aisc360_16 import Secao
+    from .composto import verificavel
     formas = FORMAS_VERIFICADAS + (("Angle",) if norma.startswith("AISC 360") else ())
     com = set().union(*(cd.pos for cd in dados)) if dados else set()
     itens, info, secs = [], [], {}
@@ -192,7 +193,7 @@ def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> 
         if f not in com:
             continue
         s = sap.secoes[b["secao"]]
-        if str(s.get("Shape", "")) not in formas:
+        if str(s.get("Shape", "")) not in formas and not (norma.startswith("NBR") and verificavel(s)):
             continue
         mat = sap.materiais[s["Material"]]
         L = float(np.linalg.norm(sap.juntas[b["j"]] - sap.juntas[b["i"]]))

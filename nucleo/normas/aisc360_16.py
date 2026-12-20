@@ -41,6 +41,7 @@ class Secao:
     Aw3: float = 0.0
     I23: float = 0.0           # produto de inércia nos eixos 2-3 (cantoneira: eixos principais girados)
     conjunto: bool = False     # feixe de tubos em ação conjunta (nucleo.feixe_conjunto): I33 ≠ I22, flexão por eixo
+    composto: dict | None = None   # perfil composto (General com as partes): CompostoDados (nucleo.normas.composto)
 
     @property
     def rx(self):
@@ -60,6 +61,9 @@ class Secao:
                   Sx=sx, Sy=sy, Zx=s["Z33"], Zy=s["Z22"],
                   Aw2=s.get("AS2", 0.0), Aw3=s.get("AS3", 0.0), I23=float(s.get("I23", 0.0) or 0.0),
                   conjunto=str(s.get("Conjunto", "")).lower() in ("sim", "yes", "true", "1"))
+        if forma == "General" and s.get("Composto"):
+            from .composto import dados
+            sec.composto = dados(s)
         if not sec.Cw and forma == "I/Wide Flange":
             sec.Cw = sec.Iy * (sec.d - sec.tf) ** 2 / 4          # .$2k sem Cw: perfil I duplamente simétrico
         if forma == "Channel":
