@@ -342,7 +342,8 @@ def secao(nome: str, material: str, partes: list[dict], montado: dict | None = N
          "t2": p["xmax"] - p["xmin"], "Area": A, "I33": I33, "I22": I22, "I23": p["I23"], "TorsConst": tor["J"],
          "S33Top": I33 / (p["ymax"] - cy), "S33Bot": I33 / (cy - p["ymin"]), "S22Left": I22 / (cx - p["xmin"]),
          "S22Right": I22 / (p["xmax"] - cx), "Z33": p["Z33"], "Z22": p["Z22"], "AS2": AS2 or 5 / 6 * A,
-         "AS3": AS3 or 5 / 6 * A, "Cw": 0.0, "CGOffset2": cy, "CGOffset3": cx}
+         "AS3": AS3 or 5 / 6 * A, "Cw": 0.0, "CGOffset2": cy, "CGOffset3": cx,
+         "R33": math.sqrt(I33 / A), "R22": math.sqrt(I22 / A)}     # sem eles o SAP2000 grava r = 0 (kl/r > 200)
     s = {k: (round(float(v), 6) if isinstance(v, (float, np.floating)) else v) for k, v in s.items()}
     s["Contorno"] = [np.round(a, 3).tolist() for a in rs]
     s["Composto"] = [dict(q, dims=dict(q["dims"])) if "dims" in q else dict(q) for q in mt["partes"]]
