@@ -15,10 +15,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import motor_code_aster as CA
-from . import motor_pynite as PN
-from . import opensees as O
-from . import pasta_trabalho as PT
+from . import cache_disco as CD, motor_code_aster as CA, motor_pynite as PN, opensees as O, pasta_trabalho as PT
 from .conversor_sap import ler_sap
 from .modelo import Modelo, Resultados
 from .normas import NORMAS, metodo_do_modelo, norma_do_modelo, opcoes_do_modelo
@@ -218,6 +215,7 @@ class Projeto:
                 f"{len(m.combos)} combinações — malha de cálculo {len(mod.nos)} nós / {len(mod.barras)} elementos")
 
     # ---- análise -----------------------------------------------------------------------------------------------
+    @CD.com_cache_rodada          # memória de novo: a rodada guardada em disco (nucleo/cache_disco)
     def rodar(self, combo: str, analise: str, motor: str = "opensees", pronto: tuple | None = None) -> Rodada:
         """motor = "opensees" (OpenSees.exe), "interno" (solver próprio), "pynite" (PyNiteFEA: 1a e 2a) ou
         "code_aster" (run_aster instalado pelo usuário: 1a, 2a e flamb) — ver MOTORES / ANALISES_MOTOR. pronto =
@@ -348,6 +346,7 @@ class Projeto:
         return tensao_elementos(self, rod, tipo, passo)
 
     # ---- norma -------------------------------------------------------------------------------------------------
+    @CD.com_cache_verificacao
     def verificar_aisc(self, analise: str = "1a", rodar_faltantes: bool = True, motor: str = "opensees",
                        progresso=None, norma: str | None = None, metodo: str | None = None,
                        combos: list[str] | None = None, opcoes: dict | None = None) -> dict:
