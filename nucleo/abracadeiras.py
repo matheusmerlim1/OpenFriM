@@ -82,7 +82,7 @@ def no_da_barra(m, f: int, ponta: str, r: dict, eixos=None) -> tuple[np.ndarray,
     """Força (kN) e momento (kN·m) que a barra f faz no nó da ponta "i" ou "j" (eixos globais), a partir dos
     esforços internos na convenção do SAP2000 (P > 0 tração): na ponta i o nó recebe (P, V2, V3) e (T, −M2, M3)
     nos eixos 1, 2, 3; na ponta j, o contrário. eixos: {barra: eixos} já calculados (Eixos)."""
-    e1, e2, e3 = m.eixos(f) if eixos is None else eixos[f]
+    e1, e2, e3 = m.eixos_sap(f) if eixos is None else eixos[f]
     s = 1.0 if ponta == "i" else -1.0
     F = s * (r["P"] * e1 + r["V2"] * e2 + r["V3"] * e3)
     M = s * (r["T"] * e1 - r["M2"] * e2 + r["M3"] * e3)
@@ -201,14 +201,14 @@ def esforcos(m, ab: dict, pontas: dict, momentos: bool = True, eixos=None) -> di
 
 
 class Eixos(dict):
-    """{barra: m.eixos(barra)} calculado na primeira vez que se pede."""
+    """{barra: m.eixos_sap(barra) (eixos do SAP2000, os dos esforços)} calculado na primeira vez que se pede."""
 
     def __init__(self, m):
         super().__init__()
         self.m = m
 
     def __missing__(self, f):
-        self[f] = v = self.m.eixos(f)
+        self[f] = v = self.m.eixos_sap(f)
         return v
 
 

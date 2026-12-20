@@ -1,0 +1,78 @@
+"""Centro de cisalhamento do U no OpenSees (20/dez) — o mesmo Tᵀ·k·T do solver interno (solver_lote.centro_cisalhamento),
+como o SAP2000 26: com deformação por cortante na direção 2, o cortante passa pelo centro de cisalhamento e a carga
+no centroide torce o perfil.
+
+Cada barra com centro de cisalhamento fora do centroide (Secao.ysc/zsc ≠ 0) vira DOIS elementos entre os mesmos nós:
+- o da barra (mesmo número): no centroide, só com o axial (A, E) — inércias e torção × EPS; recebe as cargas
+  distribuídas (no centroide, como no SAP2000) e dá a rigidez geométrica P-Δ;
+- o da flexão (BASE + número): no eixo do centro de cisalhamento (geomTransf -jntOffset, trecho rígido), com a flexão,
+  o cortante e a torção — axial × EPS. v_cc = v − zsc·θx, w_cc = w + ysc·θx: exatamente o T do interno.
+Os esforços voltam somados no centroide: f = f_axial + Tᵀ·f_flexão (juntar). A análise inelástica (fibras) fica como
+antes, sem o acoplamento."""
+from __future__ import annotations
+
+import numpy as np
+
+BASE = 800_000_000                # números dos elementos/transformações/seções de flexão (longe dos da malha)
+EPS = 1e-6                        # rigidez que sobra no elemento que não a carrega (axial na flexão e vice-versa)
+GRANDE = 1e12                     # αz da seção elástica quando a área de cortante é infinita
+
+
+def acoplados(mod, analise: str) -> list:
+    """Barras com centro de cisalhamento fora do centroide, na ordem de mod.barras: [(barra, ysc, zsc)]."""
+    if analise in ("inel2", "2a-inelastica"):
+        return []
+    sec = {s.id: s for s in mod.secoes}
+    return [(b, sec[b.secao].ysc, sec[b.secao].zsc) for b in mod.barras if sec[b.secao].ysc or sec[b.secao].zsc]
+
+
+def linhas(b, ni, nj, s, m, R, vz, transf: str, lib: bool, num) -> list[str]:
+    """Tcl dos dois elementos da barra (a transformação do elemento axial, de número b.id, já foi escrita)."""
+    sc = s.ysc * R[1] + s.zsc * R[2]                    # centroide → centro de cisalhamento, eixos globais
+    off = " ".join(repr(float(x)) for x in (*sc, *sc))
+    t = BASE + b.id
+    o = [f"geomTransf {transf} {t} {vz[0]!r} {vz[1]!r} {vz[2]!r} -jntOffset {off}",
+         f"element elasticBeamColumn {b.id} {ni} {nj} {num(s.A)} {num(m.E)} {num(m.G)} {num(s.J * EPS)} "
+         f"{num(s.Iyy * EPS)} {num(s.Izz * EPS)} {b.id}"]
+    a = s.A * EPS
+    if lib:
+        rz = (1 if b.lig_i.kz == 0 else 0) + (2 if b.lig_j.kz == 0 else 0)
+        ry = (1 if b.lig_i.ky == 0 else 0) + (2 if b.lig_j.ky == 0 else 0)
+        o.append(f"element elasticBeamColumn {t} {ni} {nj} {num(a)} {num(m.E)} {num(m.G)} {num(s.J)} {num(s.Iyy)} "
+                 f"{num(s.Izz)} {t} -releasez {rz} -releasey {ry}")
+        return o
+    ay = s.Ayy / a if np.isfinite(s.Ayy) else GRANDE
+    az = s.Azz / a if np.isfinite(s.Azz) else GRANDE
+    o += [f"section Elastic {t} {num(m.E)} {num(a)} {num(s.Izz)} {num(s.Iyy)} {num(m.G)} {num(s.J)} {num(ay)} {num(az)}",
+          f"beamIntegration Lobatto {t} {t} 3",
+          f"element forceBeamColumn {t} {ni} {nj} {t} {t}"]
+    return o
+
+
+def ids_extras(lista: list) -> str:
+    return " ".join(str(BASE + b.id) for b, _, _ in lista)
+
+
+def juntar(esf: np.ndarray, mod, lista: list) -> np.ndarray:
+    """(m + nº acoplados, 12) na ordem do recorder (barras, depois as de flexão) → (m, 12) no centroide."""
+    m = len(mod.barras)
+    if not lista:
+        return esf
+    out = esf[:m].copy()
+    pos = {b.id: k for k, b in enumerate(mod.barras)}
+    for x, (b, ys, zs) in enumerate(lista):
+        f = esf[m + x]
+        k = pos[b.id]
+        out[k] += f
+        for o in (0, 6):                                # Tᵀ: o momento de torção leva o cortante × braço
+            out[k, o + 3] += -zs * f[o + 1] + ys * f[o + 2]
+    return out
+
+
+def motor_para(mod, motor: str) -> tuple[str, list]:
+    """PyNite e Code_Aster não têm o centro de cisalhamento: modelo com U (AS2 > 0) roda no solver interno, com aviso."""
+    if motor in ("pynite", "code_aster") and any(s.ysc or s.zsc for s in mod.secoes):
+        return "interno", [f"{motor}: o modelo tem perfil U com deformação por cortante — a carga no centroide torce o "
+                           "perfil pelo centro de cisalhamento (como no SAP2000), o que este motor não representa; "
+                           "rodado no solver interno"]
+    return motor, []

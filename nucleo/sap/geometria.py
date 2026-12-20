@@ -102,6 +102,20 @@ def _offset_cardinal(cp: int, s: dict, e2: np.ndarray, e3: np.ndarray) -> np.nda
     return off
 
 
+def centro_cisalhamento_u(s: dict) -> float:
+    """Distância (mm) do centroide ao centro de cisalhamento do U (Channel), para o lado do dorso; 0 nas demais formas.
+    Medida no SAP2000 26 (balanço com força na alma, 20/dez): o giro sai F·e·L/GJ com e = x̄ − tw/2 + 3·b'²·tf /
+    (6·b'·tf + h'·tw), b' = t2 − tw/2, h' = t3 − tf (x̄ do dorso, seção de retângulos) — 76×38×3,2 → 22,803 mm,
+    102×38×3,2 → 20,358, 152×50×6×4 → 29,834, as três com 4 casas."""
+    if s.get("Shape") != "Channel" or not s.get("tf") or not s.get("tw"):
+        return 0.0
+    d, b, tf, tw = float(s["t3"]), float(s["t2"]), float(s["tf"]), float(s["tw"])
+    a_f, a_w = b * tf, (d - 2 * tf) * tw
+    xb = (a_f * b + a_w * tw / 2) / (2 * a_f + a_w)
+    b1, h1 = b - tw / 2, d - tf
+    return xb - tw / 2 + 3 * b1 ** 2 * tf / (6 * b1 * tf + h1 * tw)
+
+
 def _media_trapezios(trechos, a: float, c: float) -> float:
     """Valor médio em [a, c] da soma de trechos lineares (a, b, qa, qb)."""
     tot = 0.0

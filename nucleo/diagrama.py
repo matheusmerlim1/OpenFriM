@@ -64,7 +64,7 @@ def diagrama(m, linhas: list[dict], comp: str, tamanho: float, fracao: float = 0
     for f, est in sorted(por.items()):
         if f not in m.barras or len(est) < 2:
             continue
-        x1, e2, e3 = m.eixos(f)
+        x1, e2, e3 = m.eixos_sap(f)           # valores na convenção do SAP2000 (no U, 2 e 3 invertidos)
         w = lado * (e2 if eixo == 2 else e3)
         pi = np.asarray(m.juntas[m.barras[f]["i"]], float)
         pts, faces, vals = faixa(pi, x1, w, est, escala)

@@ -101,7 +101,7 @@ def cena() -> str:
     m = p.sap
     barras = {}
     for f, b in m.barras.items():
-        e1, e2, e3 = m.eixos(f)
+        e1, e2, e3 = m.eixos_sap(f)
         barras[f] = {"i": b["i"], "j": b["j"], "secao": b["secao"], "e1": e1, "e2": e2, "e3": e3,
                      "L": np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]])}
     return _json({"juntas": dict(m.juntas), "barras": barras, "apoios": dict(m.restricoes),

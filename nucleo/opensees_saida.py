@@ -99,10 +99,13 @@ def como_texto(a: np.ndarray) -> np.ndarray:
 def ler(saida: Path, mod, tipo: str) -> list:
     """list[Resultados] (um por passo gravado) — o mesmo que opensees._ler daria com o texto antigo."""
     from .modelo import Resultados
+    from .opensees_cisalhamento import acoplados, juntar
     n, m = len(mod.nos), len(mod.barras)
+    acop = acoplados(mod, tipo)                      # U: + elementos de flexão no centro de cisalhamento
+    me = m + len(acop)
     d = _blocos(Path(str(saida) + ".d"), 6 * n)
     r = _blocos(Path(str(saida) + ".r"), 6 * n)
-    e = _blocos(Path(str(saida) + ".e"), 12 * m) if m else np.zeros((len(d), 1))
+    e = _blocos(Path(str(saida) + ".e"), 12 * me) if m else np.zeros((len(d), 1))
     if not (len(d) == len(r) == len(e)):
         raise RuntimeError("OpenSees: saída binária com nº de passos diferente entre os arquivos")
     livres = np.array([not any(no.restricao) for no in mod.nos], bool)
@@ -113,5 +116,6 @@ def ler(saida: Path, mod, tipo: str) -> list:
         rea = como_texto(rea)
         res.append(Resultados(tipo=tipo, fator_carga=float("%f" % d[k, 0]), desloc=como_texto(d[k, 1:].reshape(n, 6)),
                               reacoes=rea,
-                              esforcos=como_texto(e[k, 1:].reshape(m, 12)) if m else np.zeros((0, 12))))
+                              esforcos=juntar(como_texto(e[k, 1:].reshape(me, 12)), mod, acop) if m else
+                              np.zeros((0, 12))))
     return res
