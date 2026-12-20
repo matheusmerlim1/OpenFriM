@@ -317,7 +317,7 @@ def _diagnosticar(proj, aisc, abrac_res, analise, limite_flecha, sugerir, cortan
                                "sugestoes": [{"acao": "trocar_perfil", "texto": "perfil de alma mais espessa/alta, "
                                               "ou enrijecedor/chapa de reforço da alma no trecho"}]})
     falhas += _falhas_en12811(proj, abrac_res)
-    fl = flechas(proj, rods, limite_flecha) if rods else []
+    fl = flechas(proj, rods, limite_flecha) if rods and limite_flecha > 0 else []   # 0 = flecha verificada à parte
     for e in fl:
         f = e["barra"]
         sug = []

@@ -31,11 +31,24 @@ def combos_servico(m) -> list[str]:
     return [c for c, d in m.combos.items() if d.get("aco") == SERVICO]
 
 
-def gerar_servico(padroes: dict) -> dict:
-    """{nome: casos} — permanentes + variáveis com fator 1,0; cada ação ambiental (vento…) numa combinação própria."""
+def gerar_servico(padroes: dict, combos: dict | None = None) -> dict:
+    """{nome: casos} das combinações de serviço com fator 1,0. Com combinações de projeto no modelo: uma por
+    combinação, com os mesmos padrões e fator 1,0 (posições de carga móvel e ações alternativas continuam separadas
+    — 20/dez: somar todas as variáveis punha a talha em todas as posições ao mesmo tempo). Sem combinações: permanentes
+    + variáveis com fator 1,0; cada ação ambiental (vento…) numa combinação própria."""
+    vistos, out = set(), {}
+    for d in (combos or {}).values():
+        if d.get("aco") == SERVICO or not d.get("casos"):
+            continue
+        casos = [(p, 1.0 if float(f) >= 0 else -1.0) for p, f in d["casos"] if p in padroes]
+        chave = tuple(sorted(casos))
+        if len(casos) == len(d["casos"]) and chave not in vistos:     # só padrões (combinação de combinações: fora)
+            vistos.add(chave)
+            out[f"{PREFIXO_GERADA}{len(out) + 1:02d}"] = casos
+    if out:
+        return out
     g = CB._grupos(padroes)
     base = [(p, 1.0) for p, _ in g["G"] + g["Q"] + g["T"]]
-    out = {}
     for amb in [None] + g["E"]:
         casos = base + ([(amb[0], 1.0)] if amb else [])
         if casos:
@@ -53,7 +66,7 @@ def rodadas_servico(proj, analise: str = "1a", motor: str = "interno") -> tuple[
         for c in nomes:
             rods[c] = proj.rodadas.get((c, analise)) or proj.rodar(c, analise, motor)
         return rods, False
-    novas = {c: casos for c, casos in gerar_servico(m.padroes).items() if c not in m.combos}
+    novas = {c: casos for c, casos in gerar_servico(m.padroes, m.combos).items() if c not in m.combos}
     rods = {}
     try:
         for c, casos in novas.items():

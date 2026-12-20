@@ -316,8 +316,10 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
 
     if aisc and _tem(conteudo, "diagnostico"):            # o que falha e o que fazer (nucleo.diagnostico, 18/dez)
         from nucleo import diagnostico as DG, diagnostico_texto as DT
-        DT.secao_word(doc, num.sec("DIAGNÓSTICO"), DG.diagnosticar(proj, aisc, dados.get("abrac_res"),
-                                                                    analise or "1a", lim))
+        lim_d = 0.0 if FS.criterio(dados) == "anexo_c" else lim    # Anexo C: a flecha já está na verificação de
+        diag = DG.diagnosticar(proj, aisc, dados.get("abrac_res"), analise or "1a", lim_d)   # deformação (por vão)
+        if not diag["ok"]:                                # tudo atende: a memória não leva o "o que fazer" (20/dez)
+            DT.secao_word(doc, num.sec("DIAGNÓSTICO"), diag)
     # 11 CONCLUSÃO
     doc.titulo(num.sec("CONCLUSÃO"))
     if aisc and _tem(conteudo, "verificacao"):

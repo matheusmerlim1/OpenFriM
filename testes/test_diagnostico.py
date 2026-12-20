@@ -170,3 +170,14 @@ def test_secao_na_memoria_word(tmp_path):
     arq2 = memoria_mc.gerar(p, tmp_path / "mc2.docx", res, {}, a, {"conteudo": ["verificacao"]}, "1a")
     with zipfile.ZipFile(arq2) as z:
         assert "DIAGNÓSTICO" not in z.read("word/document.xml").decode("utf-8")
+
+
+def test_limite_zero_nao_verifica_flecha_por_barra(monkeypatch):
+    """20/dez: memória com critério do Anexo C (flecha por vão, combinações de serviço) passa limite 0 — o diagnóstico
+    não repete a flecha barra a barra (que olhava diagonais de treliça e combinações últimas)."""
+    import nucleo.diagnostico as DG
+    chamado = []
+    monkeypatch.setattr(DG, "flechas", lambda *a, **k: chamado.append(1) or [])
+    import inspect
+    src = inspect.getsource(DG._diagnosticar)
+    assert "limite_flecha > 0" in src

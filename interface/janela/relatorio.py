@@ -298,7 +298,7 @@ class RelatorioMixin:
             return []
         m = self.proj.sap
         if not FE.combos_servico(m):
-            novas = {c: k for c, k in FE.gerar_servico(m.padroes).items() if c not in m.combos}
+            novas = {c: k for c, k in FE.gerar_servico(m.padroes, m.combos).items() if c not in m.combos}
             for c, casos in novas.items():
                 m.combos[c] = {"tipo": "Linear Add", "aco": FE.SERVICO, "casos": casos}
             if novas:

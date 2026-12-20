@@ -36,6 +36,19 @@ def test_gerar_servico_fatores_1():
     assert g == {"ELS-01": [("DEAD", 1.0), ("SC", 1.0)], "ELS-02": [("DEAD", 1.0), ("SC", 1.0), ("VENTO", 1.0)]}
 
 
+def test_servico_segue_as_combinacoes_do_modelo():
+    """20/dez: carga móvel em várias posições (um padrão por posição, uma combinação de projeto por posição) — o
+    serviço não pode somar todas as posições; sai uma combinação ELS por combinação de projeto, fatores 1,0."""
+    pads = {"DEAD": SimpleNamespace(tipo="Dead", peso_proprio=1.0)}
+    pads.update({f"Q{k}": SimpleNamespace(tipo="Live", peso_proprio=0) for k in range(3)})
+    combos = {f"ELU_Q{k}": {"tipo": "Linear Add", "casos": [("DEAD", 1.25), (f"Q{k}", 1.725)]} for k in range(3)}
+    combos["ELU_Q0_bis"] = {"tipo": "Linear Add", "casos": [("DEAD", 1.0), ("Q0", 1.2)]}        # mesmo conjunto
+    combos["ENV"] = {"tipo": "Envelope", "casos": [("ELU_Q0", 1.0), ("ELU_Q1", 1.0)]}           # de combinações: fora
+    g = FE.gerar_servico(pads, combos)
+    assert sorted(g.values()) == [[("DEAD", 1.0), (f"Q{k}", 1.0)] for k in range(3)]
+    assert all(len(c) == 2 for c in g.values())                                 # nunca as 3 posições juntas
+
+
 def test_viga_em_4_barras_flecha_do_vao_inteiro(j):
     L, q, n = 6000.0, 10.0, 4
     m = desenhar(j, XZ, [((k * L / n, 0), L / n, 0) for k in range(n)])
