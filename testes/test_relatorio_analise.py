@@ -131,7 +131,7 @@ def test_relatorio_pede_identificacao_e_escolhe_conteudo(j, tmp_path):
         assert v in capa
     assert "Deslocamentos" in texto and "Esforços" not in [p.text.split(". ", 1)[-1] for p in doc.paragraphs]
     assert "MATERIAIS" not in texto and "Tensões máximas" not in capa and "Reações de apoio" not in texto
-    assert "4. COMBINAÇÕES DE CARREGAMENTO" in texto and "5. RESULTADOS" in texto   # numeração refeita
+    assert "5. COMBINAÇÕES DE CARREGAMENTO" in texto and "6. RESULTADOS" in texto   # numeração refeita
 
 
 def test_smath_e_pptx_com_identificacao(j, tmp_path):
@@ -211,6 +211,6 @@ def test_passo_a_passo_pior_caso_ou_cada_elemento(j, tmp_path):
         feitos = j.gerar_relatorio(s, [], [], {"passo": modo})
         w = "\n".join(p.text for p in docx.Document(str(feitos["word"])).paragraphs)
         assert w.count("Resumo da verificação (como o Steel Stress Check Information") == n
-        assert ("10.7. Verificação desenvolvida de cada elemento" in w) == (modo == "todos")
+        assert ("11.7. Verificação desenvolvida de cada elemento" in w) == (modo == "todos")
         sm = feitos["smath"].read_text(encoding="utf-8-sig")
         assert sm.count("ficha, flambagem e interação") == n
