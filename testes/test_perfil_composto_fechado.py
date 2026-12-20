@@ -178,3 +178,39 @@ def test_composto_antigo_sem_dados_e_verificado():
     s = _banzo()
     s.pop("CompostoDados")
     assert C.dados(s)["paredes"] and Secao.do_sap(s).composto is not None
+
+
+def _projeto(tmp_path, frio=False):
+    from nucleo import modelador as M
+    from nucleo.projeto import Projeto
+    m = M.novo_modelo()
+    m.padroes["DEAD"].peso_proprio = 0.0
+    m.secoes["BANZO"] = _banzo(frio=frio)
+    a, b = M.adicionar_no(m, 0, 0, 0), M.adicionar_no(m, 1830, 0, 0)
+    M.adicionar_barra(m, a, b, "BANZO")
+    M.definir_apoio(m, a, M.APOIOS["Engaste"])
+    m.padroes["P"] = M.Padrao("P")
+    M.carga_nodal(m, "P", b, [-30e3, 0, -100.0, 0, 0, 0])
+    m.combos["C1"] = {"tipo": "Linear Add", "aco": "Strength", "casos": [("P", 1.0)]}
+    m.verificacao = {"Norma": "NBR 8800:2008"}
+    pj = Projeto.abrir(M.escrever_s2k(m, tmp_path / "b.$2k"), tmp_path / "trab")
+    return pj, pj.verificar_aisc("1a", motor="interno", norma="NBR 8800:2008")
+
+
+@pytest.mark.parametrize("frio", [False, True])
+def test_projeto_verifica_composto_e_gera_passo_a_passo(tmp_path, frio):
+    docx = pytest.importorskip("docx")
+    from nucleo import relatorio_analise as R
+    from nucleo.detalhes_verificacao import parcelas_norma
+    pj, res = _projeto(tmp_path, frio)
+    assert len(res) == 1
+    r = next(iter(res.values()))
+    assert r["razao"] > 0 and r["detalhes"]["norma_composto"] == (C.N14762 if frio else C.N8800)
+    p = parcelas_norma(r)
+    assert sum(t["valor"] for t in p["termos"]) == pytest.approx(r["razao"], rel=1e-6)
+    w = R.gerar_word(pj, tmp_path / "r.docx", R.resumos(pj), aisc=res)
+    texto = "\n".join(x.text for x in docx.Document(str(w)).paragraphs)
+    assert "BANZO" in texto
+    sm = R.gerar_smath(pj, tmp_path / "r.sm", R.resumos(pj), aisc=res)
+    xml = sm.read_text(encoding="utf-8")
+    assert "perfil composto" in xml and ("9.9" in xml if frio else "5.5.1.2" in xml)
