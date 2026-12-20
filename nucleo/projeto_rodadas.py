@@ -34,9 +34,18 @@ def rodar_varias(proj, combos: list[str], analise: str, motor: str = "opensees",
     As malhas são montadas antes, em sequência (Python puro, lê o modelo); as rodadas vão em até
     paralelo.trabalhadores threads (1/6 da RAM livre). progresso(k, total, combo) a cada uma terminada. OpenSees
     1ª ordem: combinações com a mesma malha vão juntas num processo por trabalhador (nucleo/opensees_lote)."""
+    from . import cache_disco as CD
     combos = list(combos)
     if not combos:
         return []
+    with CD.congelado(proj):                      # memória de novo: as guardadas em disco não vão ao motor
+        guardadas, resto = CD.separar_guardadas(proj, combos, analise, motor)
+        out = _rodar_varias(proj, resto, analise, motor, progresso) if resto else []
+    feitas = {**guardadas, **dict(zip(resto, out))}
+    return [feitas[c] for c in combos]
+
+
+def _rodar_varias(proj, combos: list[str], analise: str, motor: str, progresso) -> list:
     feitos: dict = {}
     if motor == "opensees" and analise == "1a" and len(combos) > 1:
         from .opensees_lote import rodar_projeto as rodar_lote

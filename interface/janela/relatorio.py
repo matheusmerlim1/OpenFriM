@@ -127,8 +127,6 @@ class RelatorioMixin:
         for k, ck in cks.items():
             ck.blockSignals(True)
             ck.setChecked(bool(marcar[k]))
-        off = pv.Plotter(off_screen=True, window_size=tamanho)
-        off.set_background("white")
         self._tema_render = "claro"
         cam_antes = self._camera
         self._limpa_fig = limpa
@@ -139,7 +137,15 @@ class RelatorioMixin:
         self._razao_limite_fig = razao_limite
         self._setas_fig = setas_memoria
         self._tam_rotulo_fig = TAM_ROTULO_FIG if razao_limite is not None else None
+        from interface.janela import cache_figuras as CF      # a mesma figura já desenhada: copia (20/dez)
+        ch = CF.chave(self, combo, vista, {"tamanho": tuple(tamanho), "camera": camera, "marcar": marcar,
+                                           "limpa": limpa, "escala_def": escala_def, "razao_limite": razao_limite,
+                                           "setas": setas_memoria, "nos_apoio": nos_apoio, "caixa": caixa})
+        off = None if CF.usar(self, ch, arq) else pv.Plotter(off_screen=True, window_size=tamanho)
         try:
+            if off is None:
+                return str(arq)
+            off.set_background("white")
             self.desenhar(pl=off)
             if nos_apoio:
                 self._numeros_apoio(off)
@@ -153,6 +159,7 @@ class RelatorioMixin:
             self._faixa_fig = LF.separar(off)             # legendas numa faixa, fora do modelo
             off.screenshot(str(arq))
             self.ultima_imagem = {"arquivo": str(arq), "cab": self._cab_fig, "legenda": self._legenda_dados}
+            CF.guardar(self, ch, arq)
         finally:
             self._camera = cam_antes
             self._tema_render = None
@@ -160,7 +167,8 @@ class RelatorioMixin:
             self._titulo_fig = None
             self._fator_fig = self._razao_limite_fig = self._tam_rotulo_fig = None
             self._setas_fig = False
-            off.close()
+            if off is not None:
+                off.close()
             for cb, t in zip((self.cb_combo, self.cb_vista), antes):
                 cb.setCurrentText(t)
                 cb.blockSignals(False)
@@ -252,8 +260,13 @@ class RelatorioMixin:
         "verificar" (rodar a verificação pela norma se ainda não rodou). Devolve {formato: arquivo gerado}."""
         from nucleo import memoria_mc
         from nucleo import relatorio_analise as R
+        from nucleo import cache_disco as CD
         analise = self.cb_analise.currentData()
         dados = dict(dados or {})
+        ativou = CD.pasta(self.proj) is None              # o que não mudou vem do disco (20/dez)
+        if ativou:
+            CD.ativar(self.proj, CD.pasta_padrao(next(iter(saidas.values()))))
+        CD.uso(self.proj, zerar=True)
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
             if dados.pop("verificar", False) and not getattr(self, "aisc", None):   # Word, PowerPoint e SMath
@@ -286,6 +299,11 @@ class RelatorioMixin:
                                               passo=dados.get("passo", "pior"), dados=dados)
         finally:
             QApplication.restoreOverrideCursor()
+            u = CD.uso(self.proj)
+            self.log(f"Memória: reaproveitado do cache ({CD.pasta(self.proj)}): {u.get('figuras', 0)} figura(s), "
+                     f"{u.get('rodadas', 0)} rodada(s), {u.get('verificacao', 0)} verificação(ões)")
+            if ativou:
+                CD.desativar(self.proj)
         for k, a in feitos.items():
             self.log(f"Relatório {k}: {a}")
         return feitos
