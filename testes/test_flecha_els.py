@@ -72,3 +72,18 @@ def test_viga_em_4_barras_flecha_do_vao_inteiro(j):
     m.combos["SERV"] = {"tipo": "Linear Add", "aco": FE.SERVICO, "casos": [("Q", 1.0)]}
     rods, geradas = FE.rodadas_servico(j.proj)
     assert not geradas and list(rods) == ["SERV"]
+
+
+def test_montante_e_diagonal_de_trelica_nao_sao_pilar():
+    """20/dez: Tabela C.1 só para viga (≤ 30°) e pilar nascendo em apoio — montante (vertical sem apoio na base) e
+    diagonal de treliça ficam fora (antes: montante de 600 mm verificado como pilar de galpão, H/300)."""
+    import numpy as np
+    m = SimpleNamespace(restricoes={1: (True,) * 6})
+    def t(a, b, ia=1, ib=2):
+        p0, p1 = np.array(a, float), np.array(b, float)
+        return FE._tipo(m, (p1 - p0) / np.linalg.norm(p1 - p0), ia, ib, p0, p1)
+    assert t((0, 0, 0), (0, 0, 5000)) == "pilar"                      # nasce no apoio 1
+    assert t((0, 0, 5000), (0, 0, 5600), 3, 4) is None                # montante da treliça
+    assert t((0, 0, 5000), (500, 0, 5600), 3, 4) is None              # diagonal ~50°
+    assert t((0, 0, 5000), (6000, 0, 5000), 3, 4) == "viga"
+    assert t((0, 0, 5000), (6000, 0, 6000), 3, 4) == "viga"           # cobertura inclinada ~9°

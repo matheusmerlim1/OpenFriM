@@ -130,9 +130,22 @@ def elementos(m) -> list[dict]:
         U = (p1 - p0) / L
         livre = {k: (len(no_barras[j]) == 1 and j not in trava) for k, j in (("i", ini), ("j", fim))}
         bal = "i" if livre["i"] and not livre["j"] else "j" if livre["j"] and not livre["i"] else None
-        out.append({"barras": cadeia, "nos": [ini, fim], "L": L, "U": U, "balanco": bal,
-                    "tipo": "pilar" if abs(U[2]) > 0.7 else "viga"})
+        tipo = _tipo(m, U, ini, fim, p0, p1)
+        if tipo:
+            out.append({"barras": cadeia, "nos": [ini, fim], "L": L, "U": U, "balanco": bal, "tipo": tipo})
     return out
+
+
+def _tipo(m, U, ini, fim, p0, p1) -> str | None:
+    """Tabela C.1 vale para viga (até 30° com a horizontal) e pilar (vertical nascendo num apoio). Montante e
+    diagonal de treliça / contraventamento (inclinado, ou vertical sem apoio na base) não entram (20/dez: o
+    montante de 600 mm da treliça era verificado como pilar de galpão, H/300)."""
+    if abs(U[2]) <= 0.5:
+        return "viga"
+    base = ini if p0[2] <= p1[2] else fim
+    if abs(U[2]) > 0.7 and any(m.restricoes.get(base, ())):
+        return "pilar"
+    return None
 
 
 def _pontos(proj, combo):
