@@ -98,3 +98,22 @@ def test_barra_inclinada_so_trava_acima_de_raiz_de_0_1(comp, trava):
     M.definir_apoio(m, base, M.APOIOS["Rótula (fixo)"])
     k = fatores(m)
     assert k[banzo[0]][fora] == pytest.approx(2.0 if trava else 4.0)
+
+
+def test_aviso_quando_o_sap_usa_o_comprimento_do_objeto():
+    """Banzo de 4 pedaços sem nó travado de um lado: a conta segue o SAP2000 (fator 1,0), mas as barras vão para o
+    aviso (galpão 20/dez: treliças do meio 'passavam' com Lb de 243 mm sem travamento real)."""
+    from nucleo.normas.destravado import AVISO, resumo_aviso
+    m, topo, banzo = _banzo(apoio_direita=False)
+    outro = M.adicionar_no(m, 2000, 0, 1000)
+    m.links = getattr(m, "links", {}) or {}
+    m.links[1] = {"i": topo[4], "j": outro}
+    sem: set = set()
+    fatores(m, sem)
+    assert set(banzo) <= sem
+    m2, _, banzo2 = _banzo()
+    sem2: set = set()
+    fatores(m2, sem2)
+    assert not sem2 & set(banzo2)                       # travado nas duas pontas: sem aviso
+    assert resumo_aviso({1: {"aviso": AVISO}, 2: {}}).startswith("Atenção: 1 barra(s)")
+    assert resumo_aviso({2: {}}) == ""

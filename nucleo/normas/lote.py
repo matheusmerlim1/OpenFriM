@@ -189,7 +189,8 @@ def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> 
     from .destravado import fatores
     formas = FORMAS_VERIFICADAS + (("Angle",) if norma.startswith("AISC 360") else ())
     com = set().union(*(cd.pos for cd in dados)) if dados else set()
-    ks = fatores(sap)                                # comprimentos destravados por eixo, como o SAP2000 (19/dez)
+    pelo_obj: set = set()
+    ks = fatores(sap, pelo_obj)                      # comprimentos destravados por eixo, como o SAP2000 (19/dez)
     itens, info, secs = [], [], {}
     for f, b in sorted(sap.barras.items()):
         if f not in com:
@@ -214,6 +215,9 @@ def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> 
                "norma": norma} for (f, sc, L), r in zip(info, res)}
     if norma.startswith("AISC 360"):
         _cortante(out, itens, dados, metodo)
+    from .destravado import AVISO
+    for f in pelo_obj & set(out):                    # Lb do objeto no SAP2000: pode estar sem travamento real (20/dez)
+        out[f]["aviso"] = AVISO
     return out
 
 

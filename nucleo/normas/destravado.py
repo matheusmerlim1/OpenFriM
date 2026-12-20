@@ -32,8 +32,14 @@ def _unit(v):
     return v / n if n > 0 else v
 
 
-def fatores(sap) -> dict:
-    """{barra: (kx, ky, kz)} de todas as barras do modelo ({} se o modelo não tem eixos locais: fator 1,0)."""
+AVISO = ("Lb pelo próprio objeto (regra do SAP2000: o membro não tem nó travado de um dos lados) — a estrutura "
+         "real pode estar sem travamento nesse trecho; conferir")
+
+
+def fatores(sap, pelo_objeto: set | None = None) -> dict:
+    """{barra: (kx, ky, kz)} de todas as barras do modelo ({} se o modelo não tem eixos locais: fator 1,0).
+    pelo_objeto (opcional) recebe as barras de membros com mais de 1 objeto em que algum eixo ficou sem nó travado de
+    um lado — o SAP2000 usa o comprimento do objeto, o que pode ser contra a segurança (aviso na verificação)."""
     if not hasattr(sap, "eixos"):
         return {}
     J = sap.juntas
@@ -108,5 +114,14 @@ def fatores(sap) -> dict:
                 c = min((p for p in t if p >= k + 1), default=None)
                 # sem ponto travado de um dos lados, o SAP2000 usa o comprimento do próprio objeto
                 ks.append(1.0 if a is None or c is None else (pos[c] - pos[a]) / Lg)
+                if (a is None or c is None) and len(cadeia) > 1 and pelo_objeto is not None:
+                    pelo_objeto.add(g)
             out[g] = (ks[0], ks[1], ks[1])
     return out
+
+
+def resumo_aviso(res: dict) -> str:
+    """Linha do registro depois da verificação ("" se nenhuma barra tem o aviso)."""
+    n = sum(1 for r in res.values() if r.get("aviso"))
+    return (f"Atenção: {n} barra(s) com Lb pelo próprio objeto (regra do SAP2000, sem nó travado de um lado) — "
+            "conferir o travamento real (Detalhes da barra).") if n else ""

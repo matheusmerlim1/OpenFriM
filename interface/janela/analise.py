@@ -5,7 +5,7 @@ import numpy as np
 from PySide6.QtCore import QObject, QThread, Signal
 from PySide6.QtWidgets import QDialog, QMessageBox
 from nucleo.modelador import validar
-from nucleo.normas import norma_do_modelo
+from nucleo.normas import destravado as DT, norma_do_modelo
 from nucleo.projeto import ANALISES
 from nucleo import registro_erros as R
 from interface.janela.constantes import TENSAO_VISTA, VISTAS
@@ -343,8 +343,8 @@ class AnaliseMixin:
         n_falha = sum(r["razao"] > 1 for r in aisc.values())
         self.log(f"{pior[1].get('norma') or norma_do_modelo(self.proj.sap)}: maior razão {pior[1]['razao']:.3f} na barra {pior[0]} ({pior[1]['secao']}, "
                  f"{pior[1]['combo']}, {pior[1]['eq']}); {n_falha} barra(s) acima de 1,0")
-        if n_falha:
-            self.log("O que falha e o que fazer: botão Diagnóstico (aba 6 Resultados).")
+        for t in ("O que falha e o que fazer: botão Diagnóstico (aba 6 Resultados)." if n_falha else "", DT.resumo_aviso(aisc)):
+            t and self.log(t)
         with sem_desenhar(self):                                  # a vista é desenhada 1× (eram 2)
             self.cb_vista.setCurrentText("Razão (norma)")
         self.desenhar()
