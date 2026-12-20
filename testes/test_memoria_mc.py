@@ -274,3 +274,20 @@ def test_dialogo_relatorio_combos_novos_nao_cortam(j):
         larg = max(fm.horizontalAdvance(cb.itemText(k)) for k in range(cb.count()))
         assert cb.width() >= larg + 20, (cb.width(), larg)
     d.close()
+
+
+def test_seta_concentrada_em_destaque_so_na_memoria(j, tmp_path):
+    """Memória (20/dez): força concentrada em vermelho forte, grossa, comprimento ≈ 9 % do modelo, rótulo
+    "Q = … kN" e marca no nó; a tela continua com a seta fina."""
+    from interface.janela.simbolos import COR_SETA_FIG
+    portico(j, "NBR 8800:2008")
+    j.imagem_analise(tmp_path / "cargas.png", "VENTO", "Cargas", (800, 500), "iso", marcar={"valores": True},
+                     setas_memoria=True)
+    info = j._setas_fig_info
+    assert len(info) == 1 and info[0][1].startswith("Q = 10") and info[0][1].endswith("kN")
+    assert np.allclose(info[0][0], (0, 0, H)) and COR_SETA_FIG == "#d50000"
+    assert j._setas_fig is False
+    j.cb_combo.setCurrentText("VENTO")
+    j.cb_vista.setCurrentText("Cargas")
+    j.desenhar()
+    assert j._setas_fig_info == []

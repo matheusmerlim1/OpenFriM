@@ -107,12 +107,13 @@ class RelatorioMixin:
 
     def imagem_analise(self, arq, combo: str, vista: str, tamanho=(1600, 1000), camera: str | None = None,
                        marcar: dict | None = None, limpa: bool = False, escala_def: float | None = None,
-                       razao_limite: float | None = None) -> str:
+                       razao_limite: float | None = None, setas_memoria: bool = False) -> str:
         """PNG da vista 3D (tema claro) mostrando `vista` da combinação `combo`, sem mexer na tela. camera = "iso" |
         "xy" | "xz" | "yz" | "isometrica" | "perspectiva" (None = a da tela); marcar = {"rotulos"|"apoios"|"perfis"|
         "valores": bool} só nesta imagem; escala_def = escala da deformada só nesta imagem (0 = geometria indeformada,
         colorida pelo deslocamento; None = a da tela); razao_limite = na vista da razão, rótulo "barra: razão" só nas
-        barras acima dele (as 5 maiores se nenhuma; self._rotulos_razao). limpa = sem cabeçalho, sem legenda e sem
+        barras acima dele (as 5 maiores se nenhuma; self._rotulos_razao); setas_memoria = forças concentradas em
+        destaque (vermelho, grossas, "Q = … kN", marca no nó). limpa = sem cabeçalho, sem legenda e sem
         nome da vista: o texto do cabeçalho
         e os dados da legenda ficam em self.ultima_imagem (o PowerPoint os põe como texto e formas editáveis)."""
         antes = (self.cb_combo.currentText(), self.cb_vista.currentText())
@@ -134,6 +135,7 @@ class RelatorioMixin:
         self._cab_fig = ""
         self._fator_fig = escala_def
         self._razao_limite_fig = razao_limite
+        self._setas_fig = setas_memoria
         self._tam_rotulo_fig = TAM_ROTULO_FIG if razao_limite is not None else None
         try:
             self.desenhar(pl=off)
@@ -151,6 +153,7 @@ class RelatorioMixin:
             self._limpa_fig = False
             self._titulo_fig = None
             self._fator_fig = self._razao_limite_fig = self._tam_rotulo_fig = None
+            self._setas_fig = False
             off.close()
             for cb, t in zip((self.cb_combo, self.cb_vista), antes):
                 cb.setCurrentText(t)
@@ -202,6 +205,7 @@ class RelatorioMixin:
         img("apoios", base, "Modelo (seções)", camera="iso", marcar={"apoios": True})
         img("numeracao", base, "Modelo (seções)", camera="iso", marcar={"rotulos": True})
         from nucleo.icamento_geo import gancho_do_esboco
+        from nucleo.pptx_analises import aparar_margens
         if gancho_do_esboco(self.proj.sap) is not None:   # esboço "Içamento": lingas, ângulos e CG (18/dez)
             self._ic_fig = True
             try:
@@ -211,7 +215,9 @@ class RelatorioMixin:
         nomes = {self.cb_combo.itemText(k) for k in range(self.cb_combo.count())}
         for p, pad in self.proj.sap.padroes.items():
             if p in nomes and (pad.nos or pad.barras or pad.pontos or pad.peso_proprio):
-                img(f"cargas:{p}", p, "Cargas", camera="iso", marcar={"valores": True})
+                img(f"cargas:{p}", p, "Cargas", camera="iso", marcar={"valores": True}, setas_memoria=True)
+                if Path(fig[f"cargas:{p}"]).exists():
+                    aparar_margens(fig[f"cargas:{p}"])             # recorte rente ao modelo
         if getattr(self, "aisc", None):
             img("razao", base, "Razão (norma)", camera="iso", razao_limite=razao_limite)
         for c in servico or []:
