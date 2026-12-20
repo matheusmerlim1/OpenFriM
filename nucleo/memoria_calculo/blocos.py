@@ -7,9 +7,10 @@ from __future__ import annotations
 from pathlib import Path
 
 from nucleo.memoria import br
-from nucleo.memoria_calculo.simbolos import simbolos_da_expressao
+from nucleo.memoria_calculo import simbolos as _simbolos
 
 ALTURA_FIG_CM = 7.5           # altura máxima da figura do carregamento (3 casos curtos por página)
+onde = _simbolos.onde       # legenda "onde:" de cada equação (em simbolos: sem dependências)
 MAX_LINHAS_LADO = 12          # forças nos nós: até isto, tabela ao lado da figura; mais, uma embaixo da outra
 
 
@@ -71,16 +72,6 @@ def justificar(doc):
 
 def criterios(doc, linhas: list[tuple[str, str]]):
     doc.tabela("Critérios de análise e verificação", ["Critério", "Adotado"], [list(x) for x in linhas])
-
-
-def onde(doc, expr: str):
-    """Legenda das variáveis da equação: "onde:" e uma linha por símbolo (símbolo — significado (unidade))."""
-    sims = simbolos_da_expressao(expr)
-    if not sims:
-        return
-    doc.par("onde:", italico=True)
-    for s, desc in sims:
-        doc.par(f"{s} — {desc};")
 
 
 def resumo_links(m) -> list[list]:
@@ -187,3 +178,42 @@ def figura_e_contas(doc, figura, legenda: str, contas: list[tuple[str, str]]):
     _tabela_inteira(t)
     doc.legenda("Figura", legenda)
     return t
+
+
+def paragrafos(texto: str) -> list[str]:
+    """Texto livre (introdução) → parágrafos: separa nas quebras de linha (simples ou em branco) e apara os
+    espaços — quebra manual dentro de parágrafo justificado estica a última linha no Word."""
+    import re
+    return [re.sub(r"[ \t]+", " ", x).strip() for x in re.split(r"\s*\n\s*", str(texto or "")) if x.strip()]
+
+
+def _fator(v: float) -> str:
+    s = f"{abs(v):.4f}".rstrip("0").rstrip(".")
+    return s.replace(".", ",")
+
+
+def expressao_combinacao(fatores) -> str:
+    """[(padrão, fator)] → "1,25 DEAD + 1,5 PISO − 0,9 VENTO" (só fatores ≠ 0; padrão repetido é somado)."""
+    soma: dict = {}
+    for p, f in fatores:
+        soma[p] = soma.get(p, 0.0) + float(f)
+    out = ""
+    for p, f in soma.items():
+        if abs(f) < 1e-12:
+            continue
+        txt = f"{_fator(f)} {p}"
+        out += (" − " if f < 0 else " + ") + txt if out else ("−" if f < 0 else "") + txt
+    return out or "—"
+
+
+def tabela_combinacoes(doc, m, combos: list[str]):
+    """Combinações legíveis: uma linha por combinação com a soma dos padrões de fator ≠ 0 (a tabela longa e
+    estreita vai lado a lado — _Doc.tabela)."""
+    from nucleo.conversor_sap import expandir
+    lin = []
+    for c in combos:
+        try:
+            lin.append([c, expressao_combinacao(expandir(m, c))])
+        except Exception:  # noqa: BLE001 — combinação não linear: só o nome
+            lin.append([c, "—"])
+    doc.tabela("Combinações (fatores dos carregamentos)", ["Combinação", "Fatores"], lin, fonte=8)

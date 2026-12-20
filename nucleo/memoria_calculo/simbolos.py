@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-FUNCOES = {"sqrt", "pi", "min", "max", "exp", "ln", "abs"}
+FUNCOES = {"sqrt", "pi", "min", "max", "exp", "ln", "abs", "atan", "sin", "cos"}
 
 _S = {
     "A": ("A", "área da seção", "mm²"), "A.g": ("Ag", "área bruta da seção", "mm²"),
@@ -74,10 +74,89 @@ _S = {
     "r.y": ("ry", "raio de giração no eixo y", "mm"),
 }
 
+# seções desenvolvidas e perfil composto (20/dez) — passo a passo da NBR 8800 / NBR 14762 com os números
+_S.update({
+    "x.G": ("xG", "abscissa do centroide G", "mm"),
+    "y.G": ("yG", "ordenada do centroide G", "mm"),
+    "I.33": ("I33", "momento de inércia em torno do eixo 3", "mm⁴"),
+    "I.22": ("I22", "momento de inércia em torno do eixo 2", "mm⁴"),
+    "I.23": ("I23", "produto de inércia", "mm⁴"),
+    "S.33sup": ("S33,sup", "módulo elástico, fibra superior", "mm³"),
+    "S.33inf": ("S33,inf", "módulo elástico, fibra inferior", "mm³"),
+    "S.22esq": ("S22,esq", "módulo elástico, fibra esquerda", "mm³"),
+    "S.22dir": ("S22,dir", "módulo elástico, fibra direita", "mm³"),
+    "y.p": ("yp", "posição da linha neutra plástica", "mm"),
+    "x.p": ("xp", "posição da linha neutra plástica", "mm"),
+    "Z.33": ("Z33", "módulo plástico em torno do eixo 3", "mm³"),
+    "Z.22": ("Z22", "módulo plástico em torno do eixo 2", "mm³"),
+    "y.i": ("yi", "LNP ao centroide da metade inferior", "mm"),
+    "y.s": ("ys", "LNP ao centroide da metade superior", "mm"),
+    "x.e": ("xe", "LNP ao centroide da metade esquerda", "mm"),
+    "x.d": ("xd", "LNP ao centroide da metade direita", "mm"),
+    "r.33": ("r33", "raio de giração em torno do eixo 3", "mm"),
+    "r.22": ("r22", "raio de giração em torno do eixo 2", "mm"),
+    "I.w": ("Iw", "momento de inércia principal máximo", "mm⁴"),
+    "I.z": ("Iz", "momento de inércia principal mínimo", "mm⁴"),
+    "r.z": ("rz", "raio de giração mínimo", "mm"),
+    "alpha": ("α", "ângulo do eixo principal com o eixo 3", "graus"),
+    "t.f": ("tf", "espessura da mesa", "mm"),
+    "t.w": ("tw", "espessura da alma", "mm"),
+    "b.m": ("bm", "largura na linha média das paredes", "mm"),
+    "h.m": ("hm", "altura na linha média das paredes", "mm"),
+    "b'": ("b′", "largura da mesa até a linha média da alma", "mm"),
+    "h'": ("h′", "distância entre as linhas médias das mesas", "mm"),
+    "C.w": ("Cw", "constante de empenamento", "mm⁶"),
+    "e.o": ("e0", "centro de cisalhamento à linha média da alma", "mm"),
+    "d.i": ("di", "diâmetro interno", "mm"),
+    "D": ("D", "diâmetro externo", "mm"),
+    "S": ("S", "módulo elástico", "mm³"),
+    "t": ("t", "espessura da parede", "mm"),
+    "A.m": ("Am", "área limitada pela linha média da célula", "mm²"),
+    "s.t": ("Σℓ/t", "soma de comprimento/espessura das paredes da célula", "—"),
+    "J.B": ("JB", "constante de torção da célula (Bredt)", "mm⁴"),
+    "J.p": ("Jp", "soma das constantes de torção das partes abertas", "mm⁴"),
+    "J.c": ("Jc", "parcela aberta das paredes da célula", "mm⁴"),
+    "G": ("G", "módulo de elasticidade transversal", "MPa"),
+    "nu": ("ν", "coeficiente de Poisson", "—"),
+    "L.1": ("L1", "comprimento de flambagem na direção principal 1", "mm"),
+    "L.2": ("L2", "comprimento de flambagem em torno do eixo 2", "mm"),
+    "L.3": ("L3", "comprimento de flambagem em torno do eixo 3", "mm"),
+    "L.z": ("Lz", "comprimento de flambagem por torção", "mm"),
+    "N.e1": ("Ne1", "força de flambagem elástica na direção principal 1", "kN"),
+    "N.e2": ("Ne2", "força de flambagem elástica em torno do eixo 2", "kN"),
+    "N.e3": ("Ne3", "força de flambagem elástica em torno do eixo 3", "kN"),
+    "N.ez": ("Nez", "força de flambagem elástica por torção", "kN"),
+    "I.1": ("I1", "momento de inércia principal 1", "mm⁴"),
+    "I.2": ("I2", "momento de inércia principal 2", "mm⁴"),
+    "s.1": ("s1", "centro de cisalhamento ao centroide, direção 1", "mm"),
+    "s.2": ("s2", "centro de cisalhamento ao centroide, direção 2", "mm"),
+    "x.0": ("x0", "centro de cisalhamento ao centroide, em x", "mm"),
+    "y.0": ("y0", "centro de cisalhamento ao centroide, em y", "mm"),
+    "r.0": ("r0", "raio de giração polar em relação ao centro de cisalhamento", "mm"),
+    "sigma": ("σ", "tensão no cálculo da largura efetiva", "MPa"),
+    "k": ("k", "coeficiente de flambagem local", "—"),
+    "Q.s": ("Qs", "fator de redução dos elementos AL", "—"),
+    "Q.a": ("Qa", "fator de redução dos elementos AA", "—"),
+    "M.e": ("Me", "momento fletor de flambagem lateral elástica", "kN·m"),
+    "beta": ("β", "coeficiente de Wagner", "mm"),
+    "M.r": ("Mr", "momento fletor no início do escoamento", "kN·m"),
+    "M.FLT": ("MFLT", "momento resistente característico à FLT", "kN·m"),
+    "lambda.FLT": ("λFLT", "esbeltez à FLT", "—"),
+    "lambda.0FLT": ("λ0,FLT", "índice de esbeltez reduzido da FLT", "—"),
+    "lambda.pFLT": ("λp,FLT", "esbeltez limite da plastificação (FLT)", "—"),
+    "lambda.rFLT": ("λr,FLT", "esbeltez limite da flambagem inelástica (FLT)", "—"),
+})
+_PARTE = {"A": ("área da parte", "mm²"), "x": ("abscissa do centro da parte", "mm"),
+          "y": ("ordenada do centro da parte", "mm"), "J": ("constante de torção da parte", "mm⁴")}
+
 
 def descricao(simbolo: str) -> tuple[str, str] | None:
     """(símbolo na tela, "significado (unidade)") ou None se não está no dicionário."""
     e = _S.get(simbolo)
+    m = re.fullmatch(r"([AxyJ])\.(\d+)", simbolo)
+    if e is None and m:                                   # grandeza da parte k da decomposição (A.1, y.2, J.3…)
+        nome, un = _PARTE[m.group(1)]
+        return f"{m.group(1)}{m.group(2)}", f"{nome} {m.group(2)} ({un})"
     return None if e is None else (e[0], f"{e[1]} ({e[2]})")
 
 
@@ -92,3 +171,18 @@ def tokens(expr: str) -> list[str]:
 
 def simbolos_da_expressao(expr: str) -> list[tuple[str, str]]:
     return [d for d in (descricao(t) for t in tokens(expr)) if d]
+
+
+def onde(doc, expr: str, vistos: set | None = None):
+    """Legenda das variáveis da equação: "onde:" e uma linha por símbolo (símbolo — significado (unidade)).
+    vistos: símbolos já explicados no mesmo bloco (seção, barra) — só os novos entram; o conjunto é atualizado.
+    Sem dependências (o passo a passo também roda na Referência e na web)."""
+    sims = simbolos_da_expressao(expr)
+    if vistos is not None:
+        sims = [(s, d) for s, d in sims if s not in vistos]
+        vistos.update(s for s, _ in sims)
+    if not sims:
+        return
+    doc.par("onde:", italico=True)
+    for s, desc in sims:
+        doc.par(f"{s} — {desc};")
