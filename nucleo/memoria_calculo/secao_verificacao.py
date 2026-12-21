@@ -125,16 +125,22 @@ def complementares(doc, num, proj, rods: dict, dados: dict, figuras: dict | None
         partes.append(("Abraçadeiras", "Abraçadeiras por nó", AB.tabela(dados["abrac_res"], proj.sap.nome_junta),
                        "Razão", "", None))
     if OP.verif(dados, "icamento") and dados.get("icamento_res"):
-        from nucleo import icamento as IC
-        partes.append(("Içamento", "Içamento — lingas e pontos de içamento",
-                       IC.tabela(dados["icamento_res"], proj.sap), None, "", None))
+        res_ic = dados["icamento_res"]
+        if "verificacoes" in res_ic:                 # pacote DNV-ST-N001 + AISC 360-16 (icamento_criterios)
+            from nucleo.memoria_calculo import secao_icamento as SI
+            partes.append(("Içamento", "", None, None, "",
+                           lambda: resumo.extend(SI.escrever(doc, None, proj, res_ic, pior))))
+        else:
+            from nucleo import icamento as IC
+            partes.append(("Içamento", "Içamento — lingas e pontos de içamento", IC.tabela(res_ic, proj.sap), None,
+                           "", None))
     if not partes:
         return []
     doc.titulo(num.sec("VERIFICAÇÕES COMPLEMENTARES"))
     resumo = []
     for nome, titulo, tab, col, nota, detalhe in partes:
         doc.titulo(num.sub(nome), 2)
-        r = _tabela(doc, titulo, tab, col, pior, nome)
+        r = _tabela(doc, titulo, tab, col, pior, nome) if tab else None
         if nota:
             doc.par(nota, italico=True)
         if detalhe is not None:

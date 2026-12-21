@@ -13,7 +13,8 @@ from .normas import NORMAS, combinacoes as C
 from .normas import aisc360_16, dnv_c101, nbr8800
 
 TOPICOS_GERAIS = ("Como o programa calcula", "Combinações e fatores de carga")
-COMPLEMENTARES = ("EN 12811-1:2003",)          # normas de avaliação do andaime, ao lado da norma das barras
+COMPLEMENTARES = ("EN 12811-1:2003",          # normas de avaliação do andaime, ao lado da norma das barras
+                  "Içamento — DNV-ST-N001 + AISC 360-16 (completo)")   # = icamento_criterios.TOPICO
 
 
 def topicos() -> list[str]:
@@ -356,6 +357,10 @@ def html_topico(topico: str, proj=None, aisc: dict | None = None) -> str:
             _fatores_norma(doc, n, getattr(m, "padroes", None) or None)
         if m is not None:
             _combos_do_modelo(doc, m)
+        return doc.html(topico)
+    if topico == COMPLEMENTARES[1]:
+        from .referencia_icamento import conteudo
+        conteudo(doc, proj)
         return doc.html(topico)
     if topico in COMPLEMENTARES:
         from .referencia_en12811 import conteudo
