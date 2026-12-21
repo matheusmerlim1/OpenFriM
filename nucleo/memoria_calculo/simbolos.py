@@ -178,6 +178,11 @@ def onde(doc, expr: str, vistos: set | None = None):
     vistos: símbolos já explicados no mesmo bloco (seção, barra) — só os novos entram; o conjunto é atualizado.
     Sem dependências (o passo a passo também roda na Referência e na web)."""
     sims = simbolos_da_expressao(expr)
+    lista = getattr(doc, "lista_simbolos", None)
+    if lista is not None:                     # Lista de símbolos no início (21/dez): junta lá, sem "onde:" aqui
+        for s, desc in sims:
+            lista.setdefault(s, desc)
+        return
     if vistos is not None:
         sims = [(s, d) for s, d in sims if s not in vistos]
         vistos.update(s for s, _ in sims)

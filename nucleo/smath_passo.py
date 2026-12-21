@@ -327,7 +327,7 @@ def acrescentar(r, proj, aisc: dict | None, modo: str = "pior") -> list:
     from .passo_a_passo import barras_do_passo, titulo_barra
     from .memoria_mc import detalhe_barra
     from .passo_a_passo import ficha_sap, flambagem
-    if not aisc:
+    if not aisc or modo == "nenhum":
         return []
     docs = []
     r.titulo("Verificação pela norma — passo a passo (contas vivas no SMath)", nivel=1)

@@ -141,3 +141,26 @@ def escrever(doc, num, m, usadas: list[str]):
                     lin.append([rot, br(a, c), br(b, c), (br(100 * (a - b) / b, 1) + " %") if b else "—"])
             doc.tabela(f"{nm} — calculado × modelo", ["Propriedade", "Calculado", "Modelo (análise)", "Diferença"],
                        lin, fonte=8)
+
+
+RESUMO = [("Area", "A (mm²)", 1), ("I33", "Ix = I33 (mm⁴)", 0), ("I22", "Iy = I22 (mm⁴)", 0),
+          ("S33", "Wx = S33 mín. (mm³)", 1), ("S22", "Wy = S22 mín. (mm³)", 1), ("r33", "rx = r33 (mm)", 2),
+          ("r22", "ry = r22 (mm)", 2), ("TorsConst", "J (mm⁴)", 1)]
+
+
+def resumido(doc, num, m, usadas: list[str]):
+    """Subseção 'Propriedades das seções' resumida (21/dez, opção do relatório): o desenho do perfil e uma tabela
+    com os valores finais do modelo (A, Ix, Iy, Wx, Wy, rx, ry, J) — sem as contas."""
+    if not usadas:
+        return
+    doc.titulo(num.sub("Propriedades das seções"), 2)
+    with tempfile.TemporaryDirectory(prefix="openfrim-secoes-") as tmp:
+        for k, nm in enumerate(usadas, 1):
+            s = m.secoes[nm]
+            doc.titulo(f"{nm}", 3)
+            dv = SP.desenvolver(s)
+            if dv is not None:
+                doc.figura(figura(nm, s, dv, Path(tmp) / f"s{k}.png"), f"Seção {nm} — desenho próprio", 7.5)
+            mo = SP.valores_modelo(s)
+            doc.tabela(f"{nm} — propriedades geométricas", ["Propriedade", "Valor"],
+                       [[rot, br(mo[ch], c)] for ch, rot, c in RESUMO if ch in mo], fonte=8)

@@ -2,19 +2,16 @@
 from __future__ import annotations
 import datetime as _dt
 from pathlib import Path
-import numpy as np
 from nucleo.memoria import br
 from nucleo.projeto import ANALISES, Projeto
-from nucleo.projeto_rodadas import _props_tensao
 from nucleo.relatorio_analise import tem as _tem
-from nucleo.memoria_calculo.blocos import (MAX_LINHAS_LADO, capa, criterios, justificar, lado_a_lado, onde,
-                                           paragrafos, resumo_links, tabela_combinacoes, tabela_por_perfil)
-from nucleo.memoria_calculo.constantes import EQ_GERAIS, EQ_KL_GLOBAL, GDL, G_ACEL, PADRAO_DADOS
+from nucleo.memoria_calculo.blocos import capa, criterios, justificar, onde, paragrafos, tabela_combinacoes
+from nucleo.memoria_calculo.constantes import EQ_GERAIS, EQ_KL_GLOBAL, PADRAO_DADOS
 from nucleo.memoria_calculo import flecha_secao as FS
-from nucleo.memoria_calculo.razao_rotulos import LIMITE_PADRAO, rotuladas
-from nucleo.memoria_calculo.documento import _Doc, _Numero, _n, imagens_analise
-from nucleo.memoria_calculo import criterios as CR, resumo as RS, secao_memoria as SM
-from nucleo.memoria_calculo.calculos import comprimento, nome_apoio, resultantes_padrao
+from nucleo.memoria_calculo.documento import _Doc, _Numero, imagens_analise
+from nucleo.memoria_calculo import criterios as CR, indices as IX, opcoes as OP, resumo as RS
+from nucleo.memoria_calculo import secao_modelo as SMO, secao_resultados as RES, secao_verificacao as SV
+from nucleo.memoria_calculo.calculos import comprimento
 
 
 def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, aisc: dict | None = None,
@@ -31,283 +28,101 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
     data = dados["data"] or _dt.date.today().strftime("%d/%m/%Y")
     conteudo = dados.get("conteudo")                 # None = completo; senão só as partes escolhidas (10/dez)
     num = _Numero()
-    doc = _Doc(dados["titulo"], dados["numero"])
+    on = lambda k: OP.on(dados, k)                    # noqa: E731 — seções escolhidas no relatório (21/dez)
+    doc = _Doc(dados["titulo"], dados["numero"], OP.formato(dados))
     d = doc.d
     combos = [x["combo"] for x in res]
     rods = {c: rod for (c, a), rod in proj.rodadas.items() if c in combos and (analise is None or a == analise)}
     norma = next(iter(aisc.values()))["norma"] if aisc else norma_do_modelo(m)
     metodo = next(iter(aisc.values()))["metodo"] if aisc else metodo_do_modelo(m)
+    if not OP.verif(dados, "barras"):                # verificação das barras desligada no relatório (21/dez)
+        aisc = None
     usadas = sorted({b["secao"] for b in m.barras.values()})
     mats = sorted({m.secoes[s]["Material"] for s in usadas})
 
     # ---- capa (folha de dados; índice de revisões só se houver revisão — 20/dez)
-    capa(doc, dados, data, Path(str(proj.arquivo)).name)
+    if on("capa"):
+        capa(doc, dados, data, Path(str(proj.arquivo)).name)
     doc.cabecalho()
-    doc.quebra()
-    # ---- listas e sumário (campos do Word)
-    for tit, cod in (("SUMÁRIO", 'TOC \\o "1-3" \\h \\z \\u'), ("LISTA DE FIGURAS", 'TOC \\h \\z \\c "Figura"'),
-                     ("LISTA DE TABELAS", 'TOC \\h \\z \\c "Tabela"')):
-        doc.par(tit, negrito=True)
-        doc.campo(d.add_paragraph(), cod, "(o Word monta esta lista ao abrir — se não aparecer, clique e tecle F9)")
-    doc.quebra()
+    if on("capa"):
+        doc.quebra()
+    # ---- sumário, listas de figuras/tabelas e de símbolos (cada um opcional — 21/dez)
+    anc_simb = IX.escrever(doc, on, bool(dados.get("lista_simbolos")))
 
     # 1 INTRODUÇÃO
-    doc.titulo(num.sec("INTRODUÇÃO"))
-    for x in paragrafos(dados["introducao"]) or [
-            f"Apresentar a análise e o dimensionamento da estrutura do modelo {Path(str(proj.arquivo)).name}: "
-            f"{len(m.barras)} barras, {len(m.juntas)} nós e {len(m.restricoes)} apoios, com os carregamentos e as "
-            f"combinações descritos a seguir, verificada pela {NORMAS.get(norma, {}).get('titulo', norma)}."]:
-        doc.par(x)
+    if on("introducao"):
+        doc.titulo(num.sec("INTRODUÇÃO"))
+        for x in paragrafos(dados["introducao"]) or [
+                f"Apresentar a análise e o dimensionamento da estrutura do modelo {Path(str(proj.arquivo)).name}: "
+                f"{len(m.barras)} barras, {len(m.juntas)} nós e {len(m.restricoes)} apoios, com os carregamentos e "
+                f"as combinações descritos a seguir, verificada pela {NORMAS.get(norma, {}).get('titulo', norma)}."]:
+            doc.par(x)
     # 2 REFERÊNCIAS
-    doc.titulo(num.sec("REFERÊNCIAS"))
-    doc.titulo(num.sub("Documentos de projeto"), 2)
-    docs_ = [x.strip() for x in str(dados["documentos"]).splitlines() if x.strip()]
-    for k, x in enumerate(docs_ or ["Modelo estrutural " + Path(str(proj.arquivo)).name], 1):
-        doc.par(f"[{k}] {x}")
-    doc.titulo(num.sub("Regras, códigos e normas"), 2)
-    refs = CR.referencias(norma, NORMAS, dados)
-    for k, x in enumerate(refs, len(docs_ or [1]) + 1):
-        doc.par(f"[{k}] {x}")
+    if on("referencias"):
+        doc.titulo(num.sec("REFERÊNCIAS"))
+        doc.titulo(num.sub("Documentos de projeto"), 2)
+        docs_ = [x.strip() for x in str(dados["documentos"]).splitlines() if x.strip()]
+        for k, x in enumerate(docs_ or ["Modelo estrutural " + Path(str(proj.arquivo)).name], 1):
+            doc.par(f"[{k}] {x}")
+        doc.titulo(num.sub("Regras, códigos e normas"), 2)
+        refs = CR.referencias(norma, NORMAS, dados)
+        for k, x in enumerate(refs, len(docs_ or [1]) + 1):
+            doc.par(f"[{k}] {x}")
 
     # 3 CONCLUSÃO (resumo no início; preenchida no fim, quando os resultados existem — 20/dez)
-    ancora = RS.marcar(doc, num)
+    ancora = RS.marcar(doc, num) if on("conclusao") else None
 
     # 4 METODOLOGIA
-    doc.titulo(num.sec("METODOLOGIA"))
     analises = sorted({ANALISES.get(r.analise, r.analise) for r in rods.values()})
+    if on("metodologia") or on("equacoes") or on("criterios"):
+        doc.titulo(num.sec("METODOLOGIA"))
     motores = sorted({"OpenSees" if r.motor == "opensees" else "solver interno do OpenFriM" for r in rods.values()})
-    doc.par(f"A estrutura foi modelada em três dimensões com elementos de barra (pórtico espacial, 6 graus de liberdade "
-            f"por nó, deformação por cortante incluída — Timoshenko), com os perfis, materiais, apoios, liberações e "
-            f"cargas descritos nos itens seguintes. Análise: {', '.join(analises) or '—'}; cálculo pelo "
-            f"{' e '.join(motores) or '—'}. Unidades: N, mm (forças em kN, momentos em kN·m, tensões em MPa).")
     kl = any((r.get("detalhes") or {}).get("kl_global") for r in (aisc or {}).values())
     from nucleo.normas import opcoes_do_modelo
     lz = opcoes_do_modelo(m).get("lz")
-    criterios(doc, [("Norma de verificação", NORMAS.get(norma, {}).get("titulo", norma)), ("Método", metodo),
-                    ("Comprimento de flambagem", "pela flambagem global da estrutura: KL = π·√(E·I/(λ·N)), "
-                     "λ do 1º modo positivo da mesma combinação (AISC 360 Apêndice 7; NBR 8800 Anexo E)" if kl else
-                     "K = 1, comprimento destravado = comprimento da barra (como o SAP2000)"),
-                    *([("Comprimento à torção e FLT (Lz)", f"{br(lz, 0)} mm em todas as barras")] if lz else []),
-                    ("Deslocamento limite", FS.texto_criterio(dados))])
-    doc.par("Equações da norma usadas na verificação:", negrito=True)
-    for desc, e in EQ_GERAIS.get(norma, EQ_GERAIS["AISC 360"]) + ([EQ_KL_GLOBAL] if kl else []):
-        if desc:
-            doc.par(desc, italico=True)
-        doc.eq(e)
-        onde(doc, e)
-    CR.escrever(doc, num, m, norma, metodo, dados, analises, mats)
+    if on("metodologia"):
+        doc.par(f"A estrutura foi modelada em três dimensões com elementos de barra (pórtico espacial, 6 graus de "
+                f"liberdade por nó, deformação por cortante incluída — Timoshenko), com os perfis, materiais, apoios, "
+                f"liberações e cargas descritos nos itens seguintes. Análise: {', '.join(analises) or '—'}; cálculo "
+                f"pelo {' e '.join(motores) or '—'}. Unidades: N, mm (forças em kN, momentos em kN·m, tensões em MPa).")
+        criterios(doc, [("Norma de verificação", NORMAS.get(norma, {}).get("titulo", norma)), ("Método", metodo),
+                        ("Comprimento de flambagem", "pela flambagem global da estrutura: KL = π·√(E·I/(λ·N)), "
+                         "λ do 1º modo positivo da mesma combinação (AISC 360 Apêndice 7; NBR 8800 Anexo E)" if kl else
+                         "K = 1, comprimento destravado = comprimento da barra (como o SAP2000)"),
+                        *([("Comprimento à torção e FLT (Lz)", f"{br(lz, 0)} mm em todas as barras")] if lz else []),
+                        ("Deslocamento limite", FS.texto_criterio(dados))])
+    if on("equacoes"):
+        doc.par("Equações da norma usadas na verificação:", negrito=True)
+        for desc, e in EQ_GERAIS.get(norma, EQ_GERAIS["AISC 360"]) + ([EQ_KL_GLOBAL] if kl else []):
+            if desc:
+                doc.par(desc, italico=True)
+            doc.eq(e)
+            onde(doc, e)
+    if on("criterios"):
+        CR.escrever(doc, num, m, norma, metodo, dados, analises, mats)
 
-    if _tem(conteudo, "modelo"):
-        # 4 MATERIAIS
-        doc.titulo(num.sec("MATERIAIS"))
-        lin = []
-        for nm in mats:
-            x = m.materiais[nm]
-            G = x["E"] / (2 * (1 + x.get("nu", 0.3)))
-            lin.append([nm, br(x["E"], 0), br(G, 0), br(x.get("nu", 0.3), 2), br(x.get("Fy"), 0) if x.get("Fy") else "–",
-                        br(x.get("Fu"), 0) if x.get("Fu") else "–", br(x.get("gama", 0) * 1e9 / G_ACEL, 0)])
-        doc.tabela("Propriedades dos materiais", ["Material", "E (MPa)", "G (MPa)", "ν", "fy (MPa)", "fu (MPa)",
-                                                  "ρ (kg/m³)"], lin)
-
-        # 5 SEÇÕES
-        doc.titulo(num.sec("SEÇÕES"))
-        doc.par("Perfis usados no modelo e suas propriedades geométricas (eixo 3 = maior inércia):")
-        lin = []
-        for nm in usadas:
-            s = m.secoes[nm]
-            A, S33, S22, *_ = _props_tensao(s)
-            g = m.materiais.get(s.get("Material"), {}).get("gama", 0.0)
-            lin.append([nm, s.get("Material", ""), br(s.get("t3", 0), 1), br(s.get("t2", 0), 1), br(A, 0),
-                        br(s.get("I33", 0) / 1e4, 0), br(s.get("I22", 0) / 1e4, 0), br(S33 / 1e3, 1), br(S22 / 1e3, 1),
-                        br(s.get("Z33", 0) / 1e3, 1), br(s.get("TorsConst", 0) / 1e4, 2), br(A * g * 1e3 / G_ACEL, 1)])
-        doc.tabela("Propriedades das seções", ["Seção", "Material", "d (mm)", "bf (mm)", "A (mm²)", "I33 (cm⁴)",
-                                               "I22 (cm⁴)", "S33 (cm³)", "S22 (cm³)", "Z33 (cm³)", "J (cm⁴)", "kg/m"],
-                   lin, fonte=7)
-        doc.figura(figuras.get("secoes"), "Modelo — seções (cores) e perfis em 3D")
-        SM.escrever(doc, num, m, usadas)
-
-        # 6 CONDIÇÕES DE CONTORNO
-        doc.titulo(num.sec("CONDIÇÕES DE CONTORNO"))
-        at = getattr(m, "atrito", {})
-        lin = [[j, f"({br(m.juntas[j][0], 0)}; {br(m.juntas[j][1], 0)}; {br(m.juntas[j][2], 0)})", nome_apoio(r, at.get(j))]
-               + ["Fixo" if x else "Livre" for x in r] for j, r in sorted(m.restricoes.items()) if any(r)]
-        doc.par("Apoios do modelo (Fixo = deslocamento/giro impedido):")
-        doc.tabela("Apoios", ["Nó", "Coordenadas (mm)", "Tipo"] + list(GDL), lin, fonte=7)
-        if m.links:                                   # resumo por grupo (20/dez), não um link por linha
-            doc.tabela("Ligações por link", ["Ligação", "Quantidade", "Conecta", "Restrição"], resumo_links(m))
-        rot = [(f, b) for f, b in sorted(m.barras.items()) if b.get("rel_i") or b.get("rel_j")]
-        if rot:
-            doc.tabela("Barras com liberações (rótulas)", ["Barra", "Ponta I", "Ponta J"],
-                       [[f, " ".join(b.get("rel_i") or ()) or "—", " ".join(b.get("rel_j") or ()) or "—"] for f, b in rot])
-        doc.figura(figuras.get("apoios"), "Condições de contorno")
-
-        # 7 MODELO
-        doc.titulo(num.sec("MODELO ESTRUTURAL"))
-        doc.par(f"{len(m.juntas)} nós, {len(m.barras)} barras ({len(usadas)} seções), {len(m.restricoes)} apoios, "
-                f"{len(m.links)} links. A numeração dos nós e barras está no Apêndice A.")
-        for k, leg in (("iso", "Modelo 3D — vista isométrica"), ("planta", "Vista em planta (XY)"),
-                       ("elevacao", "Elevação (XZ)")):
-            doc.figura(figuras.get(k), leg)
-        if figuras.get("icamento"):                       # esboço "Içamento" (painel do içamento, 18/dez)
-            from nucleo.icamento_geo import tabela as _tab_icamento
-            doc.figura(figuras["icamento"], "Içamento — lingas (ângulo com a horizontal e a vertical, comprimento), "
-                                            "gancho e vertical do CG")
-            t = _tab_icamento(m)
-            if t:
-                doc.tabela(t[0], t[1], [[o, br(a, 1), br(v, 1), br(L, 3)] for o, a, v, L in t[2]])
-
-        # 8 CARREGAMENTOS
-        doc.titulo(num.sec("CARREGAMENTOS"))
-        doc.titulo(num.sub("Carregamentos básicos"), 2)
-        lin = []
-        for p, pad in m.padroes.items():
-            R = resultantes_padrao(m, p)
-            lin.append([p, getattr(pad, "tipo", "") or ("Dead" if pad.peso_proprio else "—"),
-                        br(pad.peso_proprio, 2) if pad.peso_proprio else "–", len(pad.nos), len(pad.barras),
-                        len(pad.pontos), br(R[0], 2), br(R[1], 2), br(R[2], 2)])
-        doc.tabela("Lista de carregamentos (resultantes em kN)", ["Padrão", "Tipo", "Peso próprio ×", "Nodais",
-                                                                  "Distribuídas", "Pontuais", "ΣFx", "ΣFy", "ΣFz"], lin)
-        for k, (p, pad) in enumerate(m.padroes.items(), 2):
-            R = resultantes_padrao(m, p)
-            if not (pad.peso_proprio or pad.nos or pad.barras or pad.pontos):
-                continue
-            doc.titulo(num.sub(p), 2)
-            if pad.peso_proprio:
-                doc.par(f"Peso próprio dos perfis × {br(pad.peso_proprio, 2)} (gerado pelo programa a partir da área e "
-                        f"da massa específica): {br(-R[2], 2) if not (pad.nos or pad.barras) else 'incluído'} kN.")
-            fz = [[j] + [br(v / 1e3, 2) for v in F[:3]] + [br(v / 1e6, 2) for v in F[3:]] for j, F in pad.nos]
-            cab_f = ["Nó", "Fx (kN)", "Fy (kN)", "Fz (kN)", "Mx (kN·m)", "My (kN·m)", "Mz (kN·m)"]
-            res_txt = f"Resultante: ΣFx = {br(R[0], 2)} kN; ΣFy = {br(R[1], 2)} kN; ΣFz = {br(R[2], 2)} kN."
-            if pad.nos and not pad.barras and not pad.peso_proprio and len(fz) <= MAX_LINHAS_LADO:
-                doc.d.paragraphs[-1].paragraph_format.keep_with_next = True      # título junto do caso
-                lado_a_lado(doc, figuras.get(f"cargas:{p}"), f"Carregamento {p}", f"{p} — forças nos nós", cab_f, fz,
-                            res_txt)
-                continue
-            if pad.nos:
-                doc.tabela(f"{p} — forças nos nós", cab_f, fz)
-            if pad.barras:
-                doc.tabela(f"{p} — cargas distribuídas", ["Barra", "Direção", "Trecho (mm)", "q (kN/m)"],
-                           [[c.barra, "(" + "; ".join(br(v, 2) for v in c.direcao) + ")",
-                             f"{br(a, 0)} a {br(b_, 0)}", br(qa, 2) if abs(qa - qb) < 1e-9 else f"{br(qa, 2)} a {br(qb, 2)}"]
-                            for c in pad.barras for a, b_, qa, qb in c.trechos])
-            doc.par(res_txt)
-            doc.figura(figuras.get(f"cargas:{p}"), f"Carregamento {p}")
+    if _tem(conteudo, "modelo"):                       # materiais, seções, apoios, modelo e cargas
+        SMO.escrever(doc, num, m, mats, usadas, figuras, on, dados)
 
     # 9 COMBINAÇÕES
-    doc.titulo(num.sec("COMBINAÇÕES DE CARREGAMENTO"))
-    doc.par("Carregamentos e fatores de cada combinação analisada:")
-    tabela_combinacoes(doc, m, combos)
+    if on("combinacoes"):
+        doc.titulo(num.sec("COMBINAÇÕES DE CARREGAMENTO"))
+        doc.par("Carregamentos e fatores de cada combinação analisada:")
+        tabela_combinacoes(doc, m, combos)
 
     # 10 RESULTADOS
-    flecha, pior_t, lim = None, None, float(dados["limite_flecha"])
+    lim = float(dados["limite_flecha"])
     doc.titulo(num.sec("RESULTADOS"))
-    if _tem(conteudo, "desloc"):
-        doc.titulo(num.sub("Deslocamentos"), 2)
-        lin = [[x["combo"], x["analise"], x["desloc"]["junta"], br(x["desloc"]["U1"]), br(x["desloc"]["U2"]),
-                br(x["desloc"]["U3"]), br(x["desloc"]["total"])] for x in res if x.get("desloc")]
-        doc.tabela("Deslocamento máximo de cada combinação (mm)", ["Comb.", "Análise", "Nó", "U1", "U2", "U3", "|U|"], lin)
-        pior_d = max((x for x in res if x.get("desloc")), key=lambda x: x["desloc"]["total"], default=None)
-        if pior_d:
-            doc.figura(figuras.get(f"Deformada:{pior_d['combo']}"),
-                       f"Deslocamento (mm) — geometria indeformada — {pior_d['combo']} (maior deslocamento)")
-
-        doc.titulo(num.sub("Verificação de deformação"), 2)
-        flecha = FS.secao(doc, proj, rods, dados, figuras, analise)
-
-    if _tem(conteudo, "esforcos"):
-        doc.titulo(num.sub("Esforços"), 2)
-        lin = []
-        for x in res:
-            e = x.get("esforcos", {})
-            lin.append([x["combo"]] + [f"{br(abs(e[k]['valor']), 2)} (b{e[k]['barra']})" if k in e else "–"
-                                       for k in ("P", "V2", "V3", "T", "M2", "M3")])
-        doc.tabela("Esforços máximos (valor absoluto e barra) — kN e kN·m", ["Comb.", "P", "V2", "V3", "T", "M2", "M3"],
-                   lin, fonte=7)
-        pior_m = max((x for x in res if "M3" in x.get("esforcos", {})),
-                     key=lambda x: abs(x["esforcos"]["M3"]["valor"]), default=None)
-        if pior_m:
-            for v in ("Esforço M3", "Esforço P", "Esforço V2"):
-                doc.figura(figuras.get(f"{v}:{pior_m['combo']}"), f"{v} — {pior_m['combo']}")
-
-    if _tem(conteudo, "tensoes"):
-        doc.titulo(num.sub("Tensões"), 2)
-        doc.par("Tensão normal na fibra mais solicitada e tensão equivalente de von Mises, estimadas pelos esforços e "
-                "pelas propriedades da seção (como o \"Frame stresses\" do SAP2000):")
-        doc.eq("sigma = P/A + M.3/S.33 + M.2/S.22", "  (valores absolutos)")
-        doc.eq("sigma.vM = sqrt(sigma^2 + 3*tau^2)")
-        doc.eq("tau = V/A.v + T*t/J", "  (V/Av = maior entre as direções 2 e 3)")
-        lin = []
-        for x in res:
-            t_ = x.get("tensoes", {})
-            c_ = x.get("critica")
-            lin.append([x["combo"]] + [f"{br(t_[k]['valor'], 1)} (b{t_[k]['barra']})" if k in t_ else "–"
-                                       for k in ("normal", "von_mises")]
-                       + [br(c_["fy"], 0) if c_ and c_.get("fy") else "–",
-                          br(c_["sigma"] / c_["fy"], 3) if c_ and c_.get("fy") else "–"])
-        doc.tabela("Tensões máximas (MPa)", ["Comb.", "σ normal", "von Mises", "fy", "σ/fy"], lin)
-        pior_t = max((x for x in res if "von_mises" in x.get("tensoes", {})),
-                     key=lambda x: x["tensoes"]["von_mises"]["valor"], default=None)
-        if pior_t:
-            doc.figura(figuras.get(f"Tensão de von Mises:{pior_t['combo']}"), f"Tensão de von Mises — {pior_t['combo']}")
-            c_ = pior_t.get("critica")
-            if c_ and c_.get("fy"):
-                doc.par(f"Barra mais solicitada: {c_['barra']} ({c_['secao']}), {pior_t['combo']}, estação "
-                        f"{br(c_['estacao'], 0)} mm:")
-                doc.eq(f"sigma = {_n(abs(c_['P']), 2)}*1000/{_n(c_['A'], 1)} + {_n(abs(c_['M3']), 3)}*10^6/{_n(c_['S33'], 0)}"
-                       f" + {_n(abs(c_['M2']), 3)}*10^6/{_n(c_['S22'] or 1, 0)} = {_n(c_['sigma'], 1)}'MPa")
-                ok = c_["sigma"] <= c_["fy"]
-                doc.eq(f"sigma/f.y = {_n(c_['sigma'], 1)}/{_n(c_['fy'], 1)} = {_n(c_['sigma'] / c_['fy'], 3)}",
-                       "  → abaixo do escoamento" if ok else "  → acima do escoamento")
-
-    if _tem(conteudo, "reacoes"):
-        doc.titulo(num.sub("Reações de apoio"), 2)
-        lin = []
-        for c, rod in rods.items():
-            if rod.passos[-1].desloc is None:
-                continue
-            for r_ in proj.reacoes(rod):
-                lin.append([r_["Joint"], c] + [br(r_[k], 2) for k in ("F1", "F2", "F3", "M1", "M2", "M3")])
-        if lin:
-            doc.figura(figuras.get("reacoes"), "Apoios — número dos nós da tabela de reações")
-            doc.tabela("Reações de apoio (kN, kN·m)", ["Nó", "Comb.", "F1", "F2", "F3", "M1", "M2", "M3"], lin, fonte=7)
-            env_r = {}
-            for c, rod in rods.items():
-                if rod.passos[-1].desloc is None:
-                    continue
-                for r_ in proj.reacoes(rod):
-                    e_ = env_r.setdefault(r_["Joint"], {k: [np.inf, -np.inf] for k in ("F1", "F2", "F3")})
-                    for k in e_:
-                        e_[k][0], e_[k][1] = min(e_[k][0], r_[k]), max(e_[k][1], r_[k])
-            doc.tabela("Envoltória das reações (mín. / máx., kN)", ["Nó", "F1", "F2", "F3"],
-                       [[j] + [f"{br(v[k][0], 2)} / {br(v[k][1], 2)}" for k in ("F1", "F2", "F3")]
-                        for j, v in sorted(env_r.items())])
-
+    flecha, pior_t = RES.escrever(doc, num, proj, res, rods, dados, figuras, analise, conteudo)
+    titulo_norma = NORMAS.get(norma, {}).get("titulo", norma)
+    varias = {n: r for n, r in ((dados.get("normas_res") or {}).get("normas") or {}).items() if r.get("barras")}
+    varias = varias if aisc and len(varias) > 1 else {}       # relatório por várias normas (21/dez)
     if aisc and _tem(conteudo, "verificacao"):
-        doc.titulo(num.sub(f"Verificação das barras — {NORMAS.get(norma, {}).get('titulo', norma)}"), 2)
-        doc.par(f"Método {metodo}. Razão = maior valor da equação de interação entre as estações da barra e as "
-                "combinações de verificação; a barra atende com razão ≤ 1,00.")
-        lim_r = float(dados.get("razao_rotulo") or LIMITE_PADRAO)
-        rot = rotuladas(aisc, lim_r)
-        doc.figura(figuras.get("razao"), f"Razão de utilização — rótulo \"barra: razão\" nas barras com razão > "
-                                         f"{br(lim_r, 2)}" if rot and rot[0][1] > lim_r else
-                   "Razão de utilização — rótulo \"barra: razão\" nas 5 maiores")
-        doc.figura(figuras.get("razao_zoom"), "Razão de utilização — vista ampliada da região das barras rotuladas")
-        lin = [[f, aisc[f]["secao"], br(aisc[f]["L"], 0), br(r, 3), aisc[f]["eq"], aisc[f]["combo"],
-                br(aisc[f]["estacao"], 0), "OK" if r <= 1 else "NA"] for f, r in rot]
-        doc.tabela("Barras rotuladas na figura (OK = atende, NA = não atende)",
-                   ["Barra", "Seção", "L (mm)", "Razão", "Eq.", "Comb.", "x (mm)", "Sit."], lin)
-        tabela_por_perfil(doc, aisc)
-        from nucleo.passo_a_passo import barras_do_passo, titulo_barra
-        todos = dados.get("passo") == "todos"
-        doc.titulo(num.sub("Verificação desenvolvida de cada elemento" if todos else
-                           "Verificação desenvolvida da barra mais solicitada de cada seção (pior caso)"), 2)
-        for f, r_ in barras_do_passo(aisc, "todos" if todos else "pior"):
-            doc.titulo(titulo_barra(f, r_), 3)
-            try:                                      # ficha como a do SAP + flambagem + interação, passo a passo
-                from nucleo.passo_a_passo import barra_completa
-                barra_completa(doc, proj, f, r_)
-            except Exception as e:  # noqa: BLE001 — detalhe é complemento; a tabela já tem o resultado
-                doc.par(f"(detalhe não disponível: {e})", italico=True)
+        if not varias:
+            SV.barras(doc, num, proj, aisc, dados, figuras, titulo_norma, metodo)
+        for k, (n, r) in enumerate(varias.items()):
+            SV.barras(doc, num, proj, r["barras"], dados, figuras if k == 0 else {},
+                      NORMAS.get(n, {}).get("titulo", n), r["metodo"], n)
 
     if aisc and _tem(conteudo, "diagnostico"):            # o que falha e o que fazer (nucleo.diagnostico, 18/dez)
         from nucleo import diagnostico as DG, diagnostico_texto as DT
@@ -315,15 +130,19 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
         diag = DG.diagnosticar(proj, aisc, dados.get("abrac_res"), analise or "1a", lim_d)   # deformação (por vão)
         if not diag["ok"]:                                # tudo atende: a memória não leva o "o que fazer" (20/dez)
             DT.secao_word(doc, num.sec("DIAGNÓSTICO"), diag)
-    RS.escrever(doc, ancora, aisc if _tem(conteudo, "verificacao") else None, flecha, pior_t, lim, norma, metodo,
-                dados, NORMAS.get(norma, {}).get("titulo", norma), FS.texto_criterio(dados))
+    extras = SV.complementares(doc, num, proj, rods, dados) if _tem(conteudo, "verificacao") else []
+    lin_n, nota_n = SV.por_norma(varias) if varias and _tem(conteudo, "verificacao") else ([], "")
+    if ancora is not None:
+        RS.escrever(doc, ancora, aisc if _tem(conteudo, "verificacao") else None, flecha, pior_t, lim, norma, metodo,
+                    dados, titulo_norma, FS.texto_criterio(dados), lin_n + extras, nota_n)
     # APÊNDICES
     doc.quebra()
-    if _tem(conteudo, "modelo"):
+    if _tem(conteudo, "modelo") and on("apendice_a"):
         doc.titulo("APÊNDICE A – IDENTIFICAÇÃO DOS ELEMENTOS")
         doc.figura(figuras.get("numeracao"), "Numeração dos nós e das barras")
         doc.tabela("Barras do modelo", ["Barra", "Nó I", "Nó J", "Seção", "L (mm)"],
-                   [[f, b["i"], b["j"], b["secao"], br(comprimento(m, f), 0)] for f, b in sorted(m.barras.items())], fonte=7)
+                   [[f, b["i"], b["j"], b["secao"], br(comprimento(m, f), 0)] for f, b in sorted(m.barras.items())],
+                   fonte=7)
     if _tem(conteudo, "imagens"):
         doc.titulo("APÊNDICE B – RESULTADOS POR COMBINAÇÃO")
         for a in fotos:
@@ -335,6 +154,7 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
             doc.titulo(c, 2)
             for k in sorted(tem):
                 doc.figura(figuras[k], f"{k.split(':')[0]} — {c}", 14.0)
+    IX.preencher_simbolos(doc, anc_simb)
     saida = Path(saida)
     saida.parent.mkdir(parents=True, exist_ok=True)
     justificar(doc)

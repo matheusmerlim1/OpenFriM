@@ -48,13 +48,14 @@ def flambagem(doc, proj, f: int, r: dict | None = None, norma: str | None = None
 
 
 PASSO_MODOS = {"pior": "Pior caso — a barra mais solicitada de cada seção",
-               "todos": "Cada elemento — todas as barras verificadas"}
+               "todos": "Cada elemento — todas as barras verificadas",
+               "nenhum": "Nenhum — só as tabelas de resultado"}
 
 
 def barras_do_passo(aisc: dict, modo: str = "pior") -> list[tuple[int, dict]]:
     """Barras que ganham o passo a passo: "pior" = a de maior razão de cada seção (seções da pior para a melhor);
     "todos" = todas, em ordem de número (como o relatório por elemento do SAP2000)."""
-    if not aisc:
+    if not aisc or modo == "nenhum":
         return []
     if modo == "todos":
         return sorted(aisc.items())

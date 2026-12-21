@@ -63,11 +63,14 @@ def capa(doc, dados: dict, data: str, modelo: str):
 
 
 def justificar(doc):
-    """Texto corrido justificado (ABNT): parágrafos sem alinhamento próprio e que não são título nem legenda."""
-    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    """Texto corrido justificado (ABNT; ou o alinhamento escolhido no relatório): parágrafos sem alinhamento próprio
+    e que não são título nem legenda."""
+    from docx.enum.text import WD_ALIGN_PARAGRAPH as W
+    al = {"justificado": W.JUSTIFY, "esquerda": W.LEFT, "centro": W.CENTER, "direita": W.RIGHT}.get(
+        getattr(doc, "alinhamento", "justificado"), W.JUSTIFY)
     for p in doc.d.paragraphs:
         if p.alignment is None and not p.style.name.startswith(("Heading", "Caption", "Title", "TOC")) and p.text:
-            p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+            p.alignment = al
 
 
 def criterios(doc, linhas: list[tuple[str, str]]):

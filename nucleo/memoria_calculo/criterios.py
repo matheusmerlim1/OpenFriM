@@ -68,17 +68,23 @@ def referencias(norma: str, normas: dict, dados: dict) -> list[str]:
     return refs
 
 
-def escrever(doc, num, m, norma: str, metodo: str, dados: dict, analises: list[str], mats: list[str]):
-    """Subseção 'Critérios de projeto' (dentro de METODOLOGIA), só em tabelas (20/dez): fatores com o item,
-    combinações e estabilidade, critérios próprios do projeto. Materiais ficam no item MATERIAIS."""
-    doc.titulo(num.sub("Critérios de projeto — normas e fatores"), 2)
-    ch = _chave(norma, metodo)
-    fat = [list(x) for x in FATORES.get(ch, [])]
+def tabela_fatores(doc, norma: str, metodo: str) -> bool:
+    """Tabela dos fatores de resistência/segurança da norma (com o item); False se a norma não tem a lista."""
+    fat = [list(x) for x in FATORES.get(_chave(norma, metodo), [])]
     if "14762" in norma:
         fat += [[f"NBR 14762 — {d}", v, i] for d, v, i in FATORES_14762]
     if fat:
         doc.tabela(f"Fatores de resistência/segurança ({norma}{', ' + metodo if metodo else ''})",
                    ["Estado-limite", "Fator", "Item"], fat)
+    return bool(fat)
+
+
+def escrever(doc, num, m, norma: str, metodo: str, dados: dict, analises: list[str], mats: list[str]):
+    """Subseção 'Critérios de projeto' (dentro de METODOLOGIA), só em tabelas (20/dez): fatores com o item,
+    combinações e estabilidade, critérios próprios do projeto. Materiais ficam no item MATERIAIS."""
+    doc.titulo(num.sub("Critérios de projeto — normas e fatores"), 2)
+    ch = _chave(norma, metodo)
+    tabela_fatores(doc, norma, metodo)
     lin = []
     if ch in COMBOS:
         lin.append(["Combinações", COMBOS[ch]])

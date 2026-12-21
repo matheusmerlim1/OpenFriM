@@ -34,12 +34,18 @@ class RelatorioMixin:
             return None
         nome = Path(str(self.proj.arquivo)).stem if getattr(self.proj, "arquivo", None) else "relatorio"
         todos = [self.cb_combo.itemText(k) for k in range(self.cb_combo.count())]
+        from nucleo.memoria_calculo.opcoes import disponiveis
+        verifs = disponiveis(self.proj, getattr(self, "aisc", None),
+                             {"fadiga": getattr(self, "fadiga_res", None),
+                              "abracadeiras": getattr(self, "abrac_res", None),
+                              "icamento": getattr(self, "icamento_res", None)})
         d = DialogoRelatorio(self, combos, VISTAS[3:], self.proj.pasta_trabalho / "relatorio", f"{nome} - relatório",
                              formatos or ("word", "smath", "pptx"), self._dados_relatorio(),
-                             sem_analise=[c for c in todos if c and c not in combos])
+                             sem_analise=[c for c in todos if c and c not in combos], verificacoes=verifs)
         if d.exec() != QDialog.Accepted:
             return None
-        self.cfg.setValue("relatorio/dados", json.dumps(d.dados(), ensure_ascii=False))
+        self.cfg.setValue("relatorio/dados", json.dumps({k: v for k, v in d.dados().items() if k != "normas"},
+                                                        ensure_ascii=False))
         return self.gerar_relatorio(d.saidas(), d.combos(), d.vistas(), d.dados())
 
     def cores_linhas(self, preencher=None):
@@ -274,12 +280,18 @@ class RelatorioMixin:
             CD.ativar(self.proj, CD.pasta_padrao(next(iter(saidas.values()))))
         CD.uso(self.proj, zerar=True)
         QApplication.setOverrideCursor(Qt.WaitCursor)
+        aisc_antes, varias = getattr(self, "aisc", None), False
         try:
+            varias = self._verificar_normas(dados)          # normas escolhidas no relatório (21/dez)
             if dados.pop("verificar", False) and not getattr(self, "aisc", None):   # Word, PowerPoint e SMath
                 self.aisc = self.proj.verificar_aisc("1a", True, self.cb_motor.currentData())
             cont = dados.get("conteudo")
-            dados.setdefault("abrac_res", getattr(self, "abrac_res", None))   # diagnóstico: sugestões de abraçadeira
+            from nucleo.memoria_calculo import opcoes as OP
+            for k, v in (("abrac_res", "abracadeiras"), ("fadiga_res", "fadiga"), ("icamento_res", "icamento")):
+                dados.setdefault(k, getattr(self, k, None) if OP.verif(dados, v) else None)   # diagnóstico e tabelas
             aisc = (getattr(self, "aisc", None) or None) if R.tem(cont, "verificacao") else None
+            if not OP.verif(dados, "barras"):                 # verificação das barras desligada (21/dez)
+                aisc = None
             res = R.resumos(self.proj, combos, analise)
             imagens, figuras = [], {}
             if "word" in saidas or "pptx" in saidas:
@@ -288,6 +300,7 @@ class RelatorioMixin:
                 if "word" in saidas:
                     serv = self._garantir_servico(dados, analise) if R.tem(cont, "desloc") else []
                     figuras = self.imagens_memoria(pasta, combos, vistas, servico=serv,
+                                                   deformada=bool(dados.get("deformada_fig")),
                                                    razao_limite=float(dados.get("razao_rotulo") or 0.80))
             # fotos de cada análise em 4 ângulos: no PowerPoint, no Word (Apêndice B) e no SMath
             pasta_an = Path(next(iter(saidas.values()))).parent / "imagens"
@@ -304,6 +317,8 @@ class RelatorioMixin:
                 feitos["pptx"] = R.gerar_pptx(self.proj, saidas["pptx"], res, imagens, aisc=aisc, analises=analises,
                                               passo=dados.get("passo", "pior"), dados=dados)
         finally:
+            if varias:
+                self.aisc = aisc_antes                    # a tela continua com a verificação de antes
             QApplication.restoreOverrideCursor()
             u = CD.uso(self.proj)
             self.log(f"Memória: reaproveitado do cache ({CD.pasta(self.proj)}): {u.get('figuras', 0)} figura(s), "
@@ -313,6 +328,25 @@ class RelatorioMixin:
         for k, a in feitos.items():
             self.log(f"Relatório {k}: {a}")
         return feitos
+
+    def _verificar_normas(self, dados: dict) -> bool:
+        """Normas marcadas no relatório diferentes da do modelo: verifica por cada uma (nucleo.comparacao, o mesmo
+        do Comparar normas) e põe o resultado em dados["normas_res"]; a 1ª vira a verificação do relatório."""
+        from nucleo import relatorio_analise as R
+        from nucleo.memoria_calculo import opcoes as OP
+        from nucleo.normas import norma_do_modelo
+        normas = dados.pop("normas", None) or []
+        if (not normas or normas == [norma_do_modelo(self.proj.sap)] or not R.tem(dados.get("conteudo"), "verificacao")
+                or not OP.verif(dados, "barras")):
+            return False
+        from nucleo.comparacao import verificar_normas
+        cmp = verificar_normas(self.proj, normas, "1a", self.cb_motor.currentData(), "norma")
+        self.comparacao = cmp
+        for t in cmp["parecer"]:
+            self.log(t)
+        self.aisc = cmp["normas"][normas[0]]["barras"]
+        dados["normas_res"] = cmp
+        return True
 
     def _garantir_servico(self, dados: dict, analise) -> list[str]:
         """Critério de flecha do Anexo C: sem combinações de serviço ("Deflection") no modelo, cria as de fatores
