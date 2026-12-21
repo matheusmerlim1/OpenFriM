@@ -13,6 +13,9 @@ o automático escolhe o menor tamanho da família que passa. Genérico (produto 
 só com cargas últimas e fator de segurança do fabricante (Âncora): carga admissível do fabricante
 (nucleo/chumbadores_adm, reações de serviço × 1,0). produto "todos" (D.TODOS): automático entre o genérico e todos
 os produtos do catálogo — o mínimo que passa pelo critério escolhido (nucleo/chumbadores_auto).
+Ligação (21/dez, nucleo/chumbadores_geom): placa de base (linhas × colunas) ou ressalto de concreto com a barra
+soldada nos n chumbadores em circunferência (raio = meia seção da barra do apoio + d/2, posto aqui em resultados;
+bordas pelas 4 faces do ressalto; quantidade automática n_auto = a menor de G.QTDS que passa).
 
 Carga: a reação do apoio (F1 F2 F3 M1 M2 M3). O ACI é de estados-limites: reação de combinação de serviço (ASD,
 sem majoração) × 1,6; combinação já majorada × 1,0 (nucleo/comparacao.combos_majoradas; sem padrão permanente,
@@ -26,6 +29,7 @@ from nucleo import chumbadores_adm as ADM
 from nucleo import chumbadores_catalogo as K
 from nucleo import chumbadores_dados as D
 from nucleo import chumbadores_en1992 as E
+from nucleo import chumbadores_geom as G
 
 TABELA = "OPENSEES INTERFACE - CHUMBADORES"
 _NUM = ("sx", "sy", "hef", "fc")
@@ -84,6 +88,7 @@ def normalizar(ch: dict | None) -> dict:
         raise ValueError("espaçamento entre chumbadores tem de ser maior que zero")
     for k in ("fissurado", "auto", "graute"):
         c[k] = bool(c[k])
+    G.normalizar(c)
     if c["produto"] == D.TODOS:
         c["auto"] = True
     elif c["produto"]:
@@ -106,11 +111,16 @@ def definir(m, j: int, ch: dict | None):
 
 
 def n_chumbadores(ch: dict) -> int:
-    return int(ch["linhas"]) * int(ch["colunas"])
+    return G.n(ch)
 
 
 def texto(ch: dict) -> str:
-    """'4 × M16 ASTM F1554 Gr 36, hef 120 mm (pós-instalado)' ou '4 × Hilti HAS-D M16 (HIT-HY 200), hef 125 mm'."""
+    """'4 × M16 ASTM F1554 Gr 36, hef 120 mm (pós-instalado)' ou '4 × Hilti HAS-D M16 (HIT-HY 200), hef 125 mm';
+    ressalto: + ' em ressalto 300 × 300 × 300 mm (R 92 mm), soldados na barra'."""
+    return _texto(ch) + G.texto(ch)
+
+
+def _texto(ch: dict) -> str:
     p = ch.get("produto")
     if p == D.TODOS:
         return f"{n_chumbadores(ch)} × automático entre todos os produtos ({D.AUTO_TIPOS[ch['auto_tipos']]})"
@@ -130,25 +140,25 @@ def avisos_geometria(ch: dict) -> list[str]:
     if ch.get("produto") == D.TODOS:
         return []                                                   # avisos do escolhido, no resultado
     if ch.get("produto"):
-        return ADM.avisos(ch) if K.admissivel(ch["produto"]) else K.avisos(ch)   # mínimos do catálogo / ETA
+        return (ADM.avisos(ch) if K.admissivel(ch["produto"]) else K.avisos(ch)) + G.avisos(ch)   # catálogo / ETA
     d = D.diametro(ch["d"])[0]
     out = []
     if ch["tipo"] == "pos" and ch["hef"] < 5 * d - 1e-6:
         out.append(f"embutimento hef = {ch['hef']:.0f} mm < 5d = {5 * d:.0f} mm (N-0134)")
     smin = max(3 * d, 100.0)
-    for k, n in (("sx", "colunas"), ("sy", "linhas")):
-        if ch[n] > 1 and ch[k] < smin - 1e-6:
-            out.append(f"espaçamento {k} = {ch[k]:.0f} mm < {smin:.0f} mm (3d e 100 mm, N-0134)")
-    cmin = max(4 * d, 100.0)
-    if ch["borda"] is not None and ch["borda"] < cmin - 1e-6:
-        out.append(f"distância à borda {ch['borda']:.0f} mm < {cmin:.0f} mm (4d e 100 mm, N-0134)")
+    for k, s in G.espacamentos(ch):
+        if s < smin - 1e-6:
+            out.append(f"espaçamento {k} = {s:.0f} mm < {smin:.0f} mm (3d e 100 mm, N-0134)")
+    cmin, c = max(4 * d, 100.0), G.c_min(ch)
+    if c is not None and c < cmin - 1e-6:
+        out.append(f"distância à borda {c:.0f} mm < {cmin:.0f} mm (4d e 100 mm, N-0134)")
     if ch["tipo"] == "pos" and ch["ha"] and ch["hef"] > max(2 * ch["ha"] / 3, ch["ha"] - 100) + 1e-6:
         out.append(f"hef = {ch['hef']:.0f} mm grande para a espessura ha = {ch['ha']:.0f} mm (ACI 17.9.4)")
     if ch["fc"] > A.FC_MAX[ch["tipo"]]:
         out.append(f"f'c limitado a {A.FC_MAX[ch['tipo']]:.0f} MPa no cálculo (ACI 17.3.1)")
     if ch["tipo"] == "pos" and not ch["np"]:
         out.append("Np do fabricante (ETA/ESR) — não verificado")
-    return out
+    return out + G.avisos(ch)
 
 
 def fator(m, combo: str, ch: dict, adm: bool | None = None) -> float:
@@ -189,6 +199,8 @@ def hefs_genericos(ch: dict, d: str) -> list[float]:
     hefs = sorted({hmin, *[h for h in lista if h >= hmin]})
     if ch["tipo"] == "pos" and ch["ha"]:
         hefs = [h for h in hefs if h <= max(2 * ch["ha"] / 3, ch["ha"] - 100)] or hefs[:1]
+    elif G.ressalto(ch):                                            # cabeça com cobrimento no ressalto + laje
+        hefs = [h for h in hefs if h <= ch["ha"] - G.COBRIMENTO] or hefs[:1]
     return [float(h) for h in hefs]
 
 
@@ -196,7 +208,21 @@ def automatico(ch: dict, cargas: list, cargas_adm: list | None = None) -> tuple[
     """Menor diâmetro (da mesma família: métrica ou polegada) e, nele, a menor hef ≥ a digitada que passam
     (razão ≤ 1); no pós-instalado a hef começa em 5d. Nada passa: o maior diâmetro com a maior hef.
     Produto de catálogo: o menor tamanho da família que passa (hef do ETA / embutimento da tabela); nada passa: o
-    maior. produto "todos": nucleo/chumbadores_auto (cargas_adm = as mesmas reações com fator 1,0)."""
+    maior. produto "todos": nucleo/chumbadores_auto (cargas_adm = as mesmas reações com fator 1,0).
+    Ressalto com quantidade automática (n_auto): a menor quantidade de G.QTDS que passa (em cada uma, a busca de
+    diâmetro/hef acima); nada passa: a de menor razão."""
+    if G.ressalto(ch) and ch.get("n_auto"):
+        melhor = None
+        for q in G.QTDS:
+            c, res = automatico({**ch, "n": q, "n_auto": False}, cargas, cargas_adm)
+            c = {**c, "n_auto": True}
+            if res["razao"] <= 1.0:
+                return c, res
+            if melhor is None or res["razao"] < melhor[1]["razao"]:
+                melhor = (c, res)
+        return melhor
+    if not ch["auto"] and ch.get("produto") != D.TODOS:
+        return ch, verificar(ch, cargas)
     if ch.get("produto") == D.TODOS:
         from nucleo.chumbadores_auto import automatico_todos
         return automatico_todos(ch, cargas, cargas if cargas_adm is None else cargas_adm)
@@ -249,9 +275,12 @@ def resultados(proj, rodadas: list | None = None) -> list[dict]:
     out = []
     for j, ch in chs.items():
         ch = normalizar(ch)
+        if G.ressalto(ch):
+            ch["r_membro"] = G.meia_secao(m, j)                     # chumbadores encostados na barra do apoio
         cargas = _cargas(m, ch, j, reac)
         adm = _cargas(m, ch, j, reac, adm=True) if ch["produto"] == D.TODOS else None
-        esp, res = automatico(ch, cargas, adm) if ch["auto"] else (ch, verificar(ch, cargas))
+        auto = ch["auto"] or (G.ressalto(ch) and ch["n_auto"])
+        esp, res = automatico(ch, cargas, adm) if auto else (ch, verificar(ch, cargas))
         av = avisos_geometria(esp) + [f"momento {e} sem braço (uma fila de chumbadores): não resistido pelo grupo"
                                       for e in res["sem_braco"]]
         out.append({"junta": j, "nome": m.nome_junta(j), "ch": esp, "texto": texto(esp), **res, "avisos": av})
@@ -287,6 +316,8 @@ def nota_relatorio(res: list[dict]) -> str:
         base += " EN 1992-4: interação (7.2.3) = maior de (N/NRd,s)² + (V/VRd,s)² e βN^1,5 + βV^1,5."
     if any(not r["ch"].get("produto") for r in res):
         base += " ACI 318-19: interação (17.8.3) = (N + V)/1,2."
+    if any(G.ressalto(r["ch"]) for r in res):
+        base += " " + G.NOTA
     return " ".join([base, *notas(res)])
 
 
@@ -329,63 +360,21 @@ def rotulo_vista(r: dict) -> str:
     ch = r["ch"]
     p = ch.get("produto")
     if p:
-        hef = "" if K.admissivel(p) else f" hef {ch['hef']:.0f}"
+        hef = ("" if K.admissivel(p) else f" hef {ch['hef']:.0f}") + (" ressalto" if G.ressalto(ch) else "")
         return (f"{n_chumbadores(ch)}×{K.familia(p)['vista']} {K.texto_tamanho(p, ch['d'])}{hef} — "
                 f"{r['razao']:.2f}").replace(".", ",")
     mat = D.MATERIAIS[ch["material"]][0].replace("ASTM ", "").replace("ISO 898-1 classe", "ISO")
-    return f"{n_chumbadores(ch)}×{D.texto_diametro(ch['d'])} {mat} hef {ch['hef']:.0f} — {r['razao']:.2f}".replace(".", ",")
+    res = " ressalto" if G.ressalto(ch) else ""
+    return f"{n_chumbadores(ch)}×{D.texto_diametro(ch['d'])} {mat} hef {ch['hef']:.0f}{res} — {r['razao']:.2f}".replace(
+        ".", ",")
 
 
-# ---- gravação (.$2k) --------------------------------------------------------------------------------------------
+# ---- gravação (.$2k): nucleo/chumbadores_s2k ------------------------------------------------------------------
 def linhas_s2k(m, nome_junta) -> list[dict]:
-    out = []
-    for j, ch in sorted(getattr(m, "chumbadores", {}).items()):
-        out.append({"Joint": nome_junta(j), "Tipo": ch["tipo"], "Linhas": int(ch["linhas"]),
-                    "Colunas": int(ch["colunas"]), "Sx": float(ch["sx"]), "Sy": float(ch["sy"]), "Diametro": ch["d"],
-                    "Material": ch["material"], "Hef": float(ch["hef"]), "Fc": float(ch["fc"]),
-                    "Fissurado": bool(ch["fissurado"]), "Borda": float(ch["borda"] or 0.0),
-                    "Ha": float(ch["ha"] or 0.0), "Np": float(ch["np"] or 0.0), "Auto": bool(ch["auto"]),
-                    "Graute": bool(ch["graute"]), "Fator": float(ch["fator"] or 0.0),
-                    "Produto": ch.get("produto") or "Generico", "AutoCriterio": ch.get("auto_criterio", "diametro"),
-                    "AutoTipos": _sem_acento(ch.get("auto_tipos", "todos")),
-                    "CargaFs": ch.get("carga_fs", "estatica")})
-    return out
-
-
-def _sem_acento(t: str) -> str:
-    """'químico' → 'quimico' no .$2k (texto ASCII); _com_acento desfaz."""
-    return t.replace("í", "i").replace("â", "a")
-
-
-def _com_acento(t: str) -> str:
-    return {_sem_acento(k): k for k in D.AUTO_TIPOS}.get(str(t).strip(), "todos")
-
-
-def _sim(v) -> bool:
-    return v is True or str(v).strip().lower() in ("yes", "true", "sim", "1")
-
-
-def _diam(v) -> str:
-    """O leitor do .$2k devolve '1' como 1.0."""
-    return str(int(v)) if isinstance(v, float) and v.is_integer() else str(v).strip()
+    from nucleo.chumbadores_s2k import linhas_s2k as f
+    return f(m, nome_junta)
 
 
 def ler_s2k(linhas: list[dict] | None, junta) -> dict:
-    out = {}
-    for r in linhas or []:
-        try:
-            num = {k: float(str(r.get(c, 0)).replace(",", ".")) for k, c in
-                   (("sx", "Sx"), ("sy", "Sy"), ("hef", "Hef"), ("fc", "Fc"), ("borda", "Borda"), ("ha", "Ha"),
-                    ("np", "Np"), ("fator", "Fator"))}
-            ch = {"tipo": str(r["Tipo"]), "linhas": int(float(r["Linhas"])), "colunas": int(float(r["Colunas"])),
-                  "d": _diam(r["Diametro"]), "material": str(r["Material"]), "fissurado": _sim(r.get("Fissurado")),
-                  "auto": _sim(r.get("Auto")), "graute": _sim(r.get("Graute")), **num}
-            prod = str(r.get("Produto") or "").strip()            # coluna de 21/dez; arquivos antigos: genérico
-            ch["produto"] = prod if prod in K.familias() or prod == D.TODOS else None
-            ch["auto_criterio"] = str(r.get("AutoCriterio") or "diametro").strip()      # colunas de 21/dez (tarde)
-            ch["auto_tipos"] = _com_acento(r.get("AutoTipos") or "todos")
-            ch["carga_fs"] = str(r.get("CargaFs") or "estatica").strip()
-            out[junta(r["Joint"])] = normalizar(ch)
-        except (KeyError, ValueError, TypeError):
-            continue
-    return out
+    from nucleo.chumbadores_s2k import ler_s2k as f
+    return f(linhas, junta)

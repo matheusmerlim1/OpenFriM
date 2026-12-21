@@ -42,7 +42,11 @@ HEF_PRE = (100, 125, 150, 200, 250, 300, 350, 400, 500, 600)
 PADRAO = {"tipo": "pos", "linhas": 2, "colunas": 2, "sx": 200.0, "sy": 200.0, "d": "M16", "material": "F1554-36",
           "hef": 100.0, "fc": 25.0, "fissurado": True, "borda": None, "ha": None, "np": None, "auto": False,
           "graute": False, "fator": None, "produto": None, "auto_criterio": "diametro", "auto_tipos": "todos",
-          "carga_fs": "estatica"}
+          "carga_fs": "estatica", "ligacao": "placa", "n": 4, "n_auto": False, "raio": None, "r_membro": None,
+          "bx": 300.0, "by": 300.0, "hp": 300.0, "laje": 150.0}
+# ligação (nucleo/chumbadores_geom): "placa" = placa de base (linhas × colunas, sx, sy, borda, ha digitados);
+# "ressalto" = barra soldada nos n chumbadores em circunferência (raio None = meia seção da barra + d/2), ressalto
+# bx × by × hp sobre laje de espessura "laje" (ha = hp + laje; bordas pela geometria); n_auto = quantidade automática
 # produto: None = genérico (barra roscada, ACI 318-19 Cap. 17); id de família do catálogo de fabricante
 # (nucleo/chumbadores_catalogo: EN 1992-4 com os dados do ETA ou carga admissível do fabricante) — aí o diâmetro é o
 # tamanho do produto e a hef a dele; TODOS = automático entre o genérico e todos os produtos (nucleo/chumbadores_auto)

@@ -19,6 +19,7 @@ PCE. Não é verificação por norma (nem ACI 318 nem EN 1992-4): é a regra do 
 from __future__ import annotations
 
 from nucleo import chumbadores_catalogo as K
+from nucleo import chumbadores_geom as G
 
 KGF = 9.80665                      # N por kgf
 H_EMB = 1.5                        # espessura mínima do concreto = 1,5 × embutimento (Dados técnicos p. 144)
@@ -59,13 +60,13 @@ def limites(ch: dict) -> list[tuple[float, str]]:
     fam, it = K.familia(ch["produto"]), _it(ch)
     nome = f"{fam['curto']} {K.texto_tamanho(ch['produto'], ch['d'])}"
     out = []
-    for k, n in (("sx", "colunas"), ("sy", "linhas")):
-        if int(ch[n]) > 1:
-            out.append((it["s_min"] / max(float(ch[k]), 1e-9),
-                        f"espaçamento {k} = {float(ch[k]):.0f} mm < s mín = {it['s_min']:.0f} mm ({nome}, catálogo)"))
-    if ch.get("borda") is not None:
-        out.append((it["c_min"] / float(ch["borda"]),
-                    f"borda {float(ch['borda']):.0f} mm < c mín = {it['c_min']:.0f} mm ({nome}, catálogo)"))
+    for k, s in G.espacamentos(ch):
+        out.append((it["s_min"] / max(s, 1e-9),
+                    f"espaçamento {k} = {s:.0f} mm < s mín = {it['s_min']:.0f} mm ({nome}, catálogo)"))
+    c = G.c_min(ch)
+    if c is not None:
+        out.append((it["c_min"] / max(c, 1e-9),
+                    f"borda {c:.0f} mm < c mín = {it['c_min']:.0f} mm ({nome}, catálogo)"))
     out.append((float(fam["fck_ref"]) / float(ch["fc"]),
                 f"fck = {float(ch['fc']):.0f} MPa < {fam['fck_ref']:.0f} MPa do concreto dos ensaios do catálogo"))
     if ch.get("ha"):

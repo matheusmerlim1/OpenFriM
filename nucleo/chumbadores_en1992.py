@@ -1,9 +1,10 @@
 """Chumbador de catálogo (produto com ETA) pela EN 1992-4:2018, método de cálculo do ETA (unidades: N, mm, MPa).
 
 Mesmas forças do ACI (nucleo/chumbadores_aci.forcas: placa rígida, tração linear dos momentos com o lado comprimido
-desprezado, corte ÷ n + torção) e a mesma geometria (linhas × colunas, borda única do lado +X do grupo, a ca,min do
-chumbador mais próximo). Resistência de cálculo = característica do ETA ÷ γM. fck = f'c digitado, limitado à maior
-classe do ETA; ψc em degraus (maior classe do ETA com fck ≤ o informado).
+desprezado, corte ÷ n + torção) e a mesma geometria (nucleo/chumbadores_geom: placa = linhas × colunas, borda única
+do lado +X do grupo, a ca,min do chumbador mais próximo; ressalto = circunferência, as 4 faces do ressalto cortam
+Ac,N e Ac,V, peça estreita com h'ef (7.2.1.4(9)) e c1 limitado (7.2.2.5)). Resistência de cálculo = característica
+do ETA ÷ γM. fck = f'c digitado, limitado à maior classe do ETA; ψc em degraus (maior classe do ETA com fck ≤ o informado).
 
 Tração (7.2.1):
 - aço, 7.2.1.3: NRd,s = NRk,s/γMs,N, no chumbador mais tracionado;
@@ -37,6 +38,7 @@ import numpy as np
 
 from nucleo import chumbadores_aci as A
 from nucleo import chumbadores_catalogo as K
+from nucleo import chumbadores_geom as G
 
 ROTULOS = {"aco_tracao": "aço à tração (EN 1992-4 7.2.1.3)", "cone": "ruptura do cone de concreto (7.2.1.4)",
            "pullout": "arrancamento combinado com cone — aderência (7.2.1.6)",
@@ -65,12 +67,13 @@ def _largura(v: np.ndarray, scr: float, ccr_menos: float, ccr_mais: float) -> fl
 
 
 def fator_area(ch: dict, P: np.ndarray, T: np.ndarray | None, scr: float, ccr: float) -> float:
-    """Ac/A0 · ψs · ψec · ψre para os chumbadores P (os tracionados; T = trações ou None = centrado)."""
-    tudo = A.posicoes(ch)
-    borda = ch.get("borda")
-    c = None if borda is None else float(borda) + float(tudo[:, 0].max() - P[:, 0].max())
-    Ac = _largura(P[:, 0], scr, ccr, ccr if c is None else min(ccr, c)) * _largura(P[:, 1], scr, ccr, ccr)
-    psi_s = 1.0 if c is None else min(1.0, 0.7 + 0.3 * c / ccr)
+    """Ac/A0 · ψs · ψec · ψre para os chumbadores P (os tracionados; T = trações ou None = centrado). Bordas de
+    nucleo/chumbadores_geom (placa: só a do lado +X; ressalto: as 4 faces)."""
+    c = G.bordas(ch, P)
+    lado = {f: ccr if v is None else min(ccr, max(v, 0.0)) for f, v in c.items()}
+    Ac = _largura(P[:, 0], scr, lado["-x"], lado["+x"]) * _largura(P[:, 1], scr, lado["-y"], lado["+y"])
+    cm = G.c_min(ch, P)
+    psi_s = 1.0 if cm is None else min(1.0, 0.7 + 0.3 * max(cm, 0.0) / ccr)
     psi_ec = 1.0
     if T is not None and T.sum() > 0:
         for k in (0, 1):
@@ -80,11 +83,23 @@ def fator_area(ch: dict, P: np.ndarray, T: np.ndarray | None, scr: float, ccr: f
     return Ac / (scr * scr) * psi_s * psi_ec * psi_re
 
 
+def hef_estreita(ch: dict, P: np.ndarray, scr: float, ccr: float) -> float:
+    """hef do cone com três ou mais bordas a menos de ccr,N: h'ef = max(cmax/ccr,N; smax/scr,N)·hef (7.2.1.4(9))."""
+    hef = float(ch["hef"])
+    perto = [v for v in G.bordas(ch, P).values() if v is not None and v < ccr]
+    if len(perto) < 3:
+        return hef
+    return min(hef, max(max(perto) / ccr * hef, G.s_max(P) / scr * hef))
+
+
 def n_cone(ch: dict, P: np.ndarray, T: np.ndarray | None = None) -> float:
-    """NRk,c (N), 7.2.1.4."""
+    """NRk,c (N), 7.2.1.4 (peça estreita: h'ef, com scr,N e ccr,N na mesma proporção)."""
     it, hef = _it(ch), float(ch["hef"])
     k1 = it["kcr"] if ch["fissurado"] else it["kucr"]
-    return k1 * math.sqrt(_fck(ch)) * hef ** 1.5 * fator_area(ch, P, T, it["scrn_hef"] * hef, it["ccrn_hef"] * hef)
+    scr, ccr = it["scrn_hef"] * hef, it["ccrn_hef"] * hef
+    h = hef_estreita(ch, P, scr, ccr)
+    q = h / hef
+    return k1 * math.sqrt(_fck(ch)) * h ** 1.5 * fator_area({**ch, "hef": h}, P, T, scr * q, ccr * q)
 
 
 def scr_np(ch: dict) -> float:
@@ -112,7 +127,7 @@ def n_aderencia(ch: dict, P: np.ndarray, T: np.ndarray | None = None) -> float:
 
 def n_fendilhamento(ch: dict, P: np.ndarray, T: np.ndarray | None = None) -> float | None:
     """NRk,sp (N), 7.2.1.7, ou None quando a verificação é dispensada."""
-    it, hef, borda, ha = _it(ch), float(ch["hef"]), ch.get("borda"), ch.get("ha")
+    it, hef, borda, ha = _it(ch), float(ch["hef"]), G.c_min(ch), ch.get("ha")
     if ch["fissurado"] or borda is None:
         return None
     pad = ha is not None and ha >= it["h_std"] - 1e-6
@@ -143,6 +158,27 @@ def _v_borda(ch: dict, c1: float) -> float:
     return larg * prof / (4.5 * c1 * c1) * psi_h * V0
 
 
+def _v_fila(ch: dict, fila: dict) -> float:
+    """VRk,c (N) de uma fila do ressalto (nucleo/chumbadores_geom.linhas_corte), todo o corte para a face: Ac,V com
+    a largura cortada pelas faces laterais e vãos ≤ 3·c1, ψs,V = 0,7 + 0,3·c2/(1,5·c1) ≤ 1; peça estreita (c2 dos
+    dois lados e h < 1,5·c1): c1 = max(c2,max/1,5; h/1,5; s/3) (7.2.2.5(9))."""
+    it, ha = _it(ch), float(ch["ha"])
+    c1, (c2a, c2b), ao = fila["ca1"], fila["c2"], fila["ao_longo"]
+    u = np.unique(np.round(ao, 6))
+    if max(c2a, c2b) < 1.5 * c1 and ha < 1.5 * c1:
+        c1 = min(c1, max(max(c2a, c2b) / 1.5, ha / 1.5, float(np.diff(u).max()) / 3.0 if len(u) > 1 else 0.0))
+    dnom = float(it["dnom"])
+    lf = min(float(it["lf"]), float(ch["hef"]), 12.0 * dnom)
+    k9 = 1.7 if ch["fissurado"] else 2.4
+    a, b = 0.1 * (lf / c1) ** 0.5, 0.1 * (dnom / c1) ** 0.2
+    V0 = k9 * dnom ** a * lf ** b * math.sqrt(_fck(ch)) * c1 ** 1.5
+    larg = (float(np.minimum(np.diff(u), 3.0 * c1).sum()) + min(1.5 * c1, max(c2a, 0.0))
+            + min(1.5 * c1, max(c2b, 0.0)))
+    psi_s = min(1.0, 0.7 + 0.3 * max(min(c2a, c2b), 0.0) / (1.5 * c1))
+    psi_h = max(1.0, math.sqrt(1.5 * c1 / ha))
+    return larg * min(1.5 * c1, ha) / (4.5 * c1 * c1) * psi_s * psi_h * V0
+
+
 def resistencias(ch: dict, f: dict) -> dict:
     """Resistência de cálculo (N) de cada verificação: {chave: NRd/VRd} — None = não se aplica."""
     it = _it(ch)
@@ -157,7 +193,10 @@ def resistencias(ch: dict, f: dict) -> dict:
     out["pryout"] = it["k8"] * min(n_cone(ch, P), n_aderencia(ch, P)) / it["g_mc"]
     borda = ch.get("borda")
     out["borda"] = None
-    if borda is not None:
+    if G.ressalto(ch):
+        filas = G.linhas_corte(ch, P)
+        out["borda"] = min(_v_fila(ch, x) for x in filas) / it["g_mc"] if filas else None
+    elif borda is not None:
         longe = float(borda) + (int(ch["colunas"]) - 1) * float(ch["sx"])
         out["borda"] = min(_v_borda(ch, float(borda)), _v_borda(ch, longe)) / it["g_mc"]
     return out

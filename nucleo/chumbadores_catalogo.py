@@ -117,12 +117,14 @@ def avisos(ch: dict) -> list[str]:
     f, it = familia(fid), item(fid, d)
     suf = "cr" if ch["fissurado"] else "ucr"
     smin, cmin = it[f"smin_{suf}"], it[f"cmin_{suf}"]
+    from nucleo import chumbadores_geom as G
     out = []
-    for k, n in (("sx", "colunas"), ("sy", "linhas")):
-        if ch[n] > 1 and ch[k] < smin - 1e-6:
-            out.append(f"espaçamento {k} = {ch[k]:.0f} mm < smin = {smin:.0f} mm ({f['curto']} {d}, ETA)")
-    if ch["borda"] is not None and ch["borda"] < cmin - 1e-6:
-        out.append(f"distância à borda {ch['borda']:.0f} mm < cmin = {cmin:.0f} mm ({f['curto']} {d}, ETA)")
+    for k, s in G.espacamentos(ch):
+        if s < smin - 1e-6:
+            out.append(f"espaçamento {k} = {s:.0f} mm < smin = {smin:.0f} mm ({f['curto']} {d}, ETA)")
+    c = G.c_min(ch)
+    if c is not None and c < cmin - 1e-6:
+        out.append(f"distância à borda {c:.0f} mm < cmin = {cmin:.0f} mm ({f['curto']} {d}, ETA)")
     if ch["ha"] is None:
         out.append(f"espessura do concreto não informada: o ETA pede h ≥ hmin = {it['hmin']:.0f} mm")
     elif ch["ha"] < it["hmin"] - 1e-6:

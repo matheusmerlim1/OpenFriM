@@ -34,6 +34,8 @@ def linhas(res: list[dict]) -> list[list]:
     for r in res:
         auto = (" (automático entre todos os produtos: mínimo que passa)" if r["ch"].get("origem") == D.TODOS else
                 " (automático: mínimo que passa)" if r["ch"].get("auto") else "")
+        if r["ch"].get("ligacao") == "ressalto" and r["ch"].get("n_auto"):
+            auto += " (quantidade automática: a menor que passa)"
         out.append([r["nome"], r["texto"] + auto, r["combo"], round(r["Nua"] / 1e3, 2), round(r["Vua"] / 1e3, 2),
                     round(r["razao"], 3), CH.rotulo_governa(r).split(" (")[0],
                     "ATENDE" if r["razao"] <= 1.0 else "NÃO ATENDE", "; ".join(r["avisos"]) or "–"])

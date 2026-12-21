@@ -12,7 +12,9 @@ Tipo de chumbador = "Automático — todos os produtos" (produto D.TODOS). Testa
 "Mínimo" (critério escolhido na janela, D.CRITERIOS): "diametro" = menor diâmetro nominal e, no mesmo diâmetro, menor
 embutimento; "hef" = menor embutimento e, no mesmo, menor diâmetro. Empate: genérico, depois produto com ETA, depois
 carga admissível do fabricante, e na ordem do catálogo. O primeiro dessa ordem com razão ≤ 1 é o escolhido; se nada
-passa, sai o mais resistente (a menor razão) como NÃO ATENDE."""
+passa, sai o mais resistente (a menor razão) como NÃO ATENDE.
+Ressalto pré-concretado (chumbador concretado junto com o ressalto): só o genérico — os produtos do catálogo são
+pós-instalados (furo no concreto pronto) e entram só com o tipo pós-instalado escolhido."""
 from __future__ import annotations
 
 from nucleo import chumbadores as CH
@@ -37,7 +39,8 @@ def candidatos(ch: dict) -> list[tuple[tuple, dict, bool]]:
                 out.append(((D.diametro(d)[0], h, _RANK["generico"], n), {**base, "produto": None, "d": d, "hef": h},
                             False))
                 n += 1
-    for fid, fam in K.familias().items():
+    so_generico = ch.get("ligacao") == "ressalto" and ch["tipo"] == "pre"    # produtos são pós-instalados
+    for fid, fam in ({} if so_generico else K.familias()).items():
         if ch["auto_tipos"] != "todos" and fam["tipo"] != ch["auto_tipos"]:
             continue
         adm = K.admissivel(fid)

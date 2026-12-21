@@ -4,13 +4,16 @@ ACI 318-19 Cap. 17), "Automático — todos os produtos" (o mínimo que passa en
 critério e filtro químico/mecânico; nucleo/chumbadores_auto) ou um produto de catálogo, agrupados em químicos e
 mecânicos (nucleo/chumbadores_catalogo: com ETA pela EN 1992-4, ou carga admissível do fabricante com o Fs do tipo
 de carga) — no produto o automático escolhe o menor tamanho que passa. Tipo (pós-instalado em furo no concreto
-existente ou pré-concretado), arranjo linhas × colunas e espaçamentos, diâmetro, material, embutimento hef,
+existente ou pré-concretado), ligação (21/dez, nucleo/chumbadores_geom): placa de base — quantidade (atalho para
+a grade), arranjo linhas × colunas com o total e espaçamentos — ou ressalto de concreto com a barra soldada nos
+chumbadores — quantidade em circunferência (ou automática), raio (automático = barra/2 + d/2), ressalto B × L × H e
+laje (bordas e espessura pela geometria); diâmetro, material, embutimento hef,
 concreto (f'c, fissurado, borda, espessura), Np do fabricante (pós-instalado), automático, graute e fator das
 reações. A verificação sai depois da análise: tabela Chumbadores (Ctrl+T), log e rótulo na vista (nucleo/chumbadores)."""
 from __future__ import annotations
 
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout,
-                               QGroupBox, QHBoxLayout, QLabel, QSpinBox, QVBoxLayout)
+                               QGroupBox, QHBoxLayout, QLabel, QSpinBox, QVBoxLayout, QWidget)
 
 from interface.esboco.paineis import _spin, estreitar
 from nucleo import chumbadores as CH
@@ -19,6 +22,7 @@ from nucleo import chumbadores_auto as AU
 from nucleo import chumbadores_catalogo as K
 from nucleo import chumbadores_dados as D
 from nucleo import chumbadores_en1992 as E
+from nucleo import chumbadores_geom as G
 
 TITULO = "Chumbador (base em concreto)"
 AUTO = {False: ("Automático: menor diâmetro e hef que passam",
@@ -53,6 +57,9 @@ def _combo(itens: dict, atual) -> QComboBox:
         w.addItem(t, k)
     w.setCurrentIndex(max(0, w.findData(atual)))
     return w
+
+
+GRADES = {2: (1, 2), 4: (2, 2), 6: (2, 3), 8: (2, 4), 9: (3, 3), 12: (3, 4)}   # quantidade → linhas × colunas
 
 
 def _inteiro(v: int) -> QSpinBox:
@@ -91,18 +98,13 @@ class DialogoChumbador(QDialog):
         f1.addRow("Tipo de chumbador:", self.cb_prod)
         self.cb_tipo = _combo(D.TIPOS, d["tipo"])
         f1.addRow("Tipo:", self.cb_tipo)
-        self.sp_linhas, self.sp_colunas = _inteiro(d["linhas"]), _inteiro(d["colunas"])
-        lc = QHBoxLayout()
-        lc.addWidget(self.sp_linhas)
-        lc.addWidget(QLabel("linhas (em Y) ×"))
-        lc.addWidget(self.sp_colunas)
-        lc.addWidget(QLabel("colunas (em X)"))
-        lc.addStretch(1)
-        f1.addRow("Arranjo:", lc)
-        self.sp_sx = _spin(0, 1e5, " mm", 1, d["sx"])
-        self.sp_sy = _spin(0, 1e5, " mm", 1, d["sy"])
-        f1.addRow("Espaçamento em X (sx):", self.sp_sx)
-        f1.addRow("Espaçamento em Y (sy):", self.sp_sy)
+        self.cb_lig = _combo(G.LIGACOES, d["ligacao"])
+        self.cb_lig.setToolTip("Placa de base: chumbadores na chapa (linhas × colunas). Ressalto: a barra do apoio "
+                               "(em geral um tubo) é soldada direto nos chumbadores, concretados num ressalto sobre "
+                               "o piso — chumbadores em volta da barra; bordas pela geometria do ressalto")
+        f1.addRow("Ligação:", self.cb_lig)
+        self._linhas_placa(f1, d)
+        self._linhas_ressalto(f1, d)
         self.cb_d = QComboBox()
         self._encher_d(None if d["produto"] == D.TODOS else d["produto"], d["d"])
         f1.addRow("Diâmetro:", self.cb_d)
@@ -144,6 +146,13 @@ class DialogoChumbador(QDialog):
         self.sp_ha = _spin(0, 1e5, " mm", 1, d["ha"] or 0.0)
         self.sp_ha.setSpecialValueText("não informada")
         f2.addRow("Espessura do concreto ha:", self.sp_ha)
+        self.sp_bx, self.sp_by = _spin(1, 1e5, " mm", 1, d["bx"]), _spin(1, 1e5, " mm", 1, d["by"])
+        self.sp_hp, self.sp_laje = _spin(1, 1e5, " mm", 1, d["hp"]), _spin(0, 1e5, " mm", 1, d["laje"])
+        f2.addRow("Ressalto B (em X):", self.sp_bx)
+        f2.addRow("Ressalto L (em Y):", self.sp_by)
+        f2.addRow("Altura do ressalto H:", self.sp_hp)
+        f2.addRow("Laje sob o ressalto:", self.sp_laje)
+        self.sp_laje.setToolTip("Espessura da laje/piso sob o ressalto: espessura do concreto ha = H + laje")
         self.sp_np = QDoubleSpinBox()
         self.sp_np.setRange(0, 1e4)
         self.sp_np.setDecimals(2)
@@ -162,7 +171,8 @@ class DialogoChumbador(QDialog):
                                  "combinações de serviço (ASD) e 1,0 nas já majoradas.")
         f2.addRow("Fator das reações:", self.sp_fator)
         h.addWidget(g2)
-        for cb in (self.cb_prod, self.cb_tipo, self.cb_d, self.cb_mat, self.cb_crit, self.cb_tipos, self.cb_fs):
+        for cb in (self.cb_prod, self.cb_tipo, self.cb_lig, self.cb_qtd, self.cb_n, self.cb_d, self.cb_mat,
+                   self.cb_crit, self.cb_tipos, self.cb_fs):
             estreitar(cb)
         self.lb_nota = QLabel(D.NOTA)
         self.lb_nota.setWordWrap(True)
@@ -177,12 +187,89 @@ class DialogoChumbador(QDialog):
         bb.rejected.connect(self.reject)
         v.addWidget(bb)
         self.cb_prod.currentIndexChanged.connect(lambda *_: self._produto())
-        for w in (self.cb_tipo, self.cb_d, self.cb_mat):
+        self.cb_lig.currentIndexChanged.connect(lambda *_: self._ligacao(True))
+        self.cb_qtd.currentIndexChanged.connect(lambda *_: self._grade())
+        for w in (self.cb_tipo, self.cb_d, self.cb_mat, self.cb_n):
             w.currentIndexChanged.connect(lambda *_: self._atualizar())
         for w in (self.sp_linhas, self.sp_colunas, self.sp_sx, self.sp_sy, self.sp_hef, self.sp_fc, self.sp_borda,
-                  self.sp_ha, self.sp_np):
+                  self.sp_ha, self.sp_np, self.sp_raio, self.sp_bx, self.sp_by, self.sp_hp, self.sp_laje):
             w.valueChanged.connect(lambda *_: self._atualizar())
+        self.ck_nauto.toggled.connect(lambda *_: self._atualizar())
+        self._ligacao(False)
         self._produto()
+
+    def _linhas_placa(self, f1: QFormLayout, d: dict):
+        """Placa de base: quantidade (atalho para a grade), arranjo linhas × colunas com o total, sx e sy."""
+        self.cb_qtd = QComboBox()
+        self.cb_qtd.addItem("outra (linhas × colunas abaixo)", 0)
+        for q, (li, co) in GRADES.items():
+            self.cb_qtd.addItem(f"{q} chumbadores ({li} × {co})", q)
+        q = int(d["linhas"]) * int(d["colunas"])
+        self.cb_qtd.setCurrentIndex(max(0, self.cb_qtd.findData(q) if GRADES.get(q) == (d["linhas"], d["colunas"])
+                                        else 0))
+        f1.addRow("Quantidade:", self.cb_qtd)
+        self.sp_linhas, self.sp_colunas = _inteiro(d["linhas"]), _inteiro(d["colunas"])
+        lc = QHBoxLayout()
+        lc.addWidget(self.sp_linhas)
+        lc.addWidget(QLabel("linhas (em Y) ×"))
+        lc.addWidget(self.sp_colunas)
+        lc.addWidget(QLabel("colunas (em X)"))
+        self.lb_total = QLabel("")
+        self.lb_total.setMinimumWidth(self.lb_total.fontMetrics().horizontalAdvance("= 100 chumbadores") + 4)
+        lc.addWidget(self.lb_total)
+        lc.addStretch(1)
+        self.w_arranjo = QWidget()
+        self.w_arranjo.setLayout(lc)
+        lc.setContentsMargins(0, 0, 0, 0)
+        f1.addRow("Arranjo:", self.w_arranjo)
+        self.sp_sx = _spin(0, 1e5, " mm", 1, d["sx"])
+        self.sp_sy = _spin(0, 1e5, " mm", 1, d["sy"])
+        f1.addRow("Espaçamento em X (sx):", self.sp_sx)
+        f1.addRow("Espaçamento em Y (sy):", self.sp_sy)
+
+    def _linhas_ressalto(self, f1: QFormLayout, d: dict):
+        """Ressalto: quantidade em circunferência (ou automática) e o raio (automático = meia seção + d/2)."""
+        self.cb_n = QComboBox()
+        for q in G.QTDS:
+            self.cb_n.addItem(f"{q} chumbadores em volta da barra", q)
+        self.cb_n.setCurrentIndex(max(0, self.cb_n.findData(int(d["n"]))))
+        f1.addRow("Quantidade:", self.cb_n)
+        self.ck_nauto = QCheckBox("Quantidade automática (a menor que passa)")
+        self.ck_nauto.setToolTip(f"Testa {', '.join(map(str, G.QTDS))} chumbadores, do menor para o maior")
+        self.ck_nauto.setChecked(d["n_auto"])
+        f1.addRow(self.ck_nauto)
+        self.sp_raio = _spin(0, 1e4, " mm", 1, d["raio"] or 0.0)
+        self.sp_raio.setSpecialValueText("automático (barra/2 + d/2)")
+        self.sp_raio.setToolTip("Raio da circunferência dos centros dos chumbadores. Automático: meia seção da barra "
+                                "que chega no apoio (tubo: Ø/2) + metade do diâmetro do chumbador — chumbador "
+                                "encostado na parede, soldado nela")
+        f1.addRow("Raio dos chumbadores:", self.sp_raio)
+
+    def _grade(self):
+        q = self.cb_qtd.currentData()
+        if q:
+            for sp, v in zip((self.sp_linhas, self.sp_colunas), GRADES[q]):
+                sp.blockSignals(True)
+                sp.setValue(v)
+                sp.blockSignals(False)
+        self._atualizar()
+
+    def _ligacao(self, trocou: bool):
+        """Mostra os campos da placa ou do ressalto; ao trocar para ressalto, o tipo passa a pré-concretado."""
+        res = self.cb_lig.currentData() == "ressalto"
+        f1, f2 = self.f1, self.f2
+        for w in (self.cb_qtd, self.w_arranjo, self.sp_sx, self.sp_sy):
+            f1.setRowVisible(w, not res)
+        for w in (self.cb_n, self.ck_nauto, self.sp_raio):
+            f1.setRowVisible(w, res)
+        for w in (self.sp_borda, self.sp_ha):
+            f2.setRowVisible(w, not res)
+        for w in (self.sp_bx, self.sp_by, self.sp_hp, self.sp_laje):
+            f2.setRowVisible(w, res)
+        if res and trocou and not self._prod():
+            self.cb_tipo.setCurrentIndex(self.cb_tipo.findData("pre"))
+        self.f1.setRowVisible(self.ck_graute, not res and not self._prod())
+        self._atualizar()
 
     def _encher_d(self, produto: str | None, atual: str):
         """Diâmetros: todos os comerciais (genérico) ou os tamanhos da família do produto."""
@@ -212,6 +299,7 @@ class DialogoChumbador(QDialog):
         for lay, ws in ((self.f1, (self.cb_tipo, self.cb_mat, self.ck_graute)), (self.f2, (self.sp_np,))):
             for w in ws:
                 lay.setRowVisible(w, not prod)
+        self.f1.setRowVisible(self.ck_graute, not prod and self.cb_lig.currentData() != "ressalto")
         for w in (self.cb_crit, self.cb_tipos):
             self.f1.setRowVisible(w, todos)
         self.f1.setRowVisible(self.cb_fs, todos or K.admissivel(prod))
@@ -234,7 +322,11 @@ class DialogoChumbador(QDialog):
                 "np": self.sp_np.value() or None, "auto": self.ck_auto.isChecked(),
                 "graute": self.ck_graute.isChecked(), "fator": self.sp_fator.value() or None,
                 "produto": self.cb_prod.currentData() or None, "auto_criterio": self.cb_crit.currentData(),
-                "auto_tipos": self.cb_tipos.currentData(), "carga_fs": self.cb_fs.currentData()}
+                "auto_tipos": self.cb_tipos.currentData(), "carga_fs": self.cb_fs.currentData(),
+                "ligacao": self.cb_lig.currentData(), "n": self.cb_n.currentData(),
+                "n_auto": self.ck_nauto.isChecked(), "raio": self.sp_raio.value() or None,
+                "bx": self.sp_bx.value(), "by": self.sp_by.value(), "hp": self.sp_hp.value(),
+                "laje": self.sp_laje.value()}
 
     def _atualizar(self):
         """Liga o Np só no pós-instalado; mostra a hef do produto e os avisos de geometria (genérico: mínimos da
@@ -247,6 +339,8 @@ class DialogoChumbador(QDialog):
             self.sp_hef.blockSignals(False)
         self.sp_sx.setEnabled(self.sp_colunas.value() > 1)
         self.sp_sy.setEnabled(self.sp_linhas.value() > 1)
+        self.lb_total.setText(f"= {self.sp_linhas.value() * self.sp_colunas.value()} chumbadores")
+        self.cb_n.setEnabled(not self.ck_nauto.isChecked())
         try:
             av = CH.avisos_geometria(CH.normalizar(self.valores()))
         except ValueError as e:

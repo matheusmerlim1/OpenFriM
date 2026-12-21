@@ -104,7 +104,8 @@ def complementares(doc, num, proj, rods: dict, dados: dict) -> list[list]:
         except (ValueError, KeyError):
             tab = None
         if tab and tab[2]:
-            partes.append(("Chumbadores", "Chumbadores por apoio (kN)", tab, "Razão", CH.NOTA_RELATORIO))
+            nota = CH.nota_relatorio(CH.resultados(proj, list(rods.values())))   # normas usadas, ressalto
+            partes.append(("Chumbadores", "Chumbadores por apoio (kN)", tab, "Razão", nota))
     if OP.verif(dados, "fadiga") and dados.get("fadiga_res"):
         from nucleo import fadiga as F
         partes.append(("Fadiga", "Fadiga por barra", F.tabela(dados["fadiga_res"], proj.sap.nome_barra),
