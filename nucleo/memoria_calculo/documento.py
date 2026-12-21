@@ -8,6 +8,7 @@ from nucleo.equacao_word import bloco
 
 LARGURA_UTIL_CM = 16.5          # A4 menos as margens (2,5 + 2,0 cm)
 MIN_LINHAS_DIVIDIR = 10         # acima disto, tabela estreita vira duas lado a lado
+LINHAS_DUPLA_FOLHA = 45        # linhas de cada metade da tabela lado a lado que cabem numa folha
 LINHAS_CURTA = 25               # tabela até este nº de linhas não se divide entre folhas (21/dez)
 
 
@@ -256,6 +257,8 @@ class _Doc:
         from docx.enum.table import WD_TABLE_ALIGNMENT
         from nucleo.docx_tabela import preencher
         self.legenda("Tabela", titulo, junto=True)
+        if len(linhas) > 2 * LINHAS_DUPLA_FOLHA:          # longa: começa em folha nova (o cabeçalho não fica sozinho
+            self.d.paragraphs[-1].paragraph_format.page_break_before = True   # no pé da folha anterior)
         meio = (len(linhas) + 1) // 2
         larg = larguras_conteudo(cab, linhas, fonte, self.largura_util / 2 - 0.2)
         fora = self.d.add_table(rows=1, cols=2)                    # sem estilo: sem borda

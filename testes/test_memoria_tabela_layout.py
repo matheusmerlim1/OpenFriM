@@ -142,3 +142,14 @@ def test_tabela_dupla_longa_pode_quebrar():
     d = _Doc("x", "MC")
     fora = d.tabela("barras", ["Barra", "Nó I"], [[str(k), "1"] for k in range(200)])
     assert fora.rows[0]._tr.trPr is None or fora.rows[0]._tr.trPr.find(qn("w:cantSplit")) is None
+
+
+def test_tabela_dupla_longa_comeca_em_folha_nova():
+    """Regressão (21/dez): o cabeçalho da lista de barras ficava sozinho no pé da folha."""
+    d = _Doc("x", "MC")
+    d.tabela("barras", ["Barra", "Nó I"], [[str(k), "1"] for k in range(200)])
+    leg = [q for q in d.d.paragraphs if "barras" in q.text][-1]
+    assert leg.paragraph_format.page_break_before
+    d.tabela("curta", ["Barra", "Nó I"], [[str(k), "1"] for k in range(14)])
+    leg = [q for q in d.d.paragraphs if "curta" in q.text][-1]
+    assert not leg.paragraph_format.page_break_before
