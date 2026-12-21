@@ -86,7 +86,13 @@ def _tabela(doc, titulo: str, tab: tuple, col_razao: str | None, pior: bool, rot
         lin = sorted(lin, key=lambda x: -(x[k] if isinstance(x[k], (int, float)) else -1))
         if pior:
             lin = lin[:1]
-    doc.tabela(titulo, list(cols), [[_cel(v) for v in x] for x in lin], fonte=7)
+    from nucleo.memoria_calculo.tabela_compacta import compactar
+    blocos, legenda = compactar(list(cols), [[_cel(v) for v in x] for x in lin])   # legível em A4 (21/dez)
+    for i, (c, ls) in enumerate(blocos):
+        doc.tabela(titulo + (f" ({i + 1}/{len(blocos)})" if len(blocos) > 1 else ""), c, ls, fonte=7,
+                   dividir=False)
+    for t in legenda:
+        doc.par(t)
     if k is None or not isinstance(lin[0][k], (int, float)):
         return None
     rz = float(lin[0][k])
