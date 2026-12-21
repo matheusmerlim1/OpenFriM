@@ -137,3 +137,40 @@ def test_gerar_relatorio_usa_as_opcoes(j, tmp_path, monkeypatch):  # noqa: F811
     tit = [p.text for p in docx.Document(str(feitos["word"])).paragraphs if p.style.name.startswith("Heading")]
     if all(j.comparacao["normas"][n]["barras"] for n in j.comparacao["normas"]):
         assert sum("Verificação das barras —" in x for x in tit) == 2
+
+
+def test_varias_normas_nao_mexem_no_modelo_e_vao_ao_smath_e_pptx(j, tmp_path):  # noqa: F811
+    """Gerar por várias normas não deixa nada no modelo (combinações, Combos13, rodadas, modificado, desfazer) e o
+    SMath e o PowerPoint mostram cada norma marcada."""
+    import copy
+    import pptx
+    m, pj = j.proj.sap, j.proj
+    j.modificado = False
+    antes = (copy.deepcopy(m.combos), copy.deepcopy(m.verificacao), set(pj.rodadas), set(pj._malhas),
+             len(getattr(getattr(j, "esb", None), "historico", []) or []))
+    normas = ["AISC 360-16", "NBR 8800:2008"]
+    s = {"word": tmp_path / "v.docx", "smath": tmp_path / "v.sm", "pptx": tmp_path / "v.pptx"}
+    feitos = j.gerar_relatorio(s, ["C1"], [], {"normas": normas, "criterio_flecha": "barra"})
+    depois = (m.combos, m.verificacao, set(pj.rodadas), set(pj._malhas),
+              len(getattr(getattr(j, "esb", None), "historico", []) or []))
+    assert depois == antes and not j.modificado
+    if not all(j.comparacao["normas"][n]["barras"] for n in normas):
+        pytest.skip("modelo sem barras verificadas pelas duas normas")
+    sm = feitos["smath"].read_text(encoding="utf-8-sig")
+    tit = [sh.text for sl in pptx.Presentation(str(feitos["pptx"])).slides for sh in sl.shapes
+           if sh.has_text_frame and sh == sl.shapes.title]
+    for n in normas:
+        assert f"Verificação das barras — {n}" in sm
+        assert f"Verificação das barras — {n}" in tit
+    assert "Governa a" in sm or "Esta norma governa" in sm
+
+
+def test_por_norma_com_uma_norma_nao_muda_nada():
+    from nucleo.relatorio_normas import por_norma
+    aisc = {1: {"razao": 0.5, "secao": "S", "combo": "C"}}
+    assert por_norma(aisc, {}) == [(None, aisc, [])]
+    assert por_norma(aisc, {"normas_res": {"normas": {"A": {"barras": aisc}}}}) == [(None, aisc, [])]
+    dois = {"normas": {"A": {"barras": aisc, "metodo": "x"},
+                       "B": {"barras": {1: {"razao": 1.2, "secao": "S", "combo": "C"}}, "metodo": "y"}}}
+    out = por_norma(aisc, {"normas_res": dois})
+    assert [n for n, _, _ in out] == ["A", "B"] and "Governa a B" in out[0][2][-1] and "NÃO ATENDE" in out[1][2][2]

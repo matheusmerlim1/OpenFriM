@@ -208,7 +208,6 @@ def gerar_smath(proj: Projeto, saida, res: list[dict], titulo: str = "Relatório
     """aisc = verificação pela norma: acrescenta o passo a passo da barra mais solicitada de cada seção com as contas
     vivas (o SMath refaz; nucleo/smath_passo). analises = imagens de cada resultado em 4 ângulos (interface:
     imagens_pptx): uma seção com as fotos de cada análise e a escala de cores."""
-    from . import smath_passo
     from .smath import Relatorio
     dados = dados or {}
     conteudo = dados.get("conteudo")
@@ -269,8 +268,8 @@ def gerar_smath(proj: Projeto, saida, res: list[dict], titulo: str = "Relatório
             leg = legenda_da_analise(a)
             r.imagens(vistas[:4], colunas=2, lateral=(leg, 130) if leg else None)   # escala de cores à direita
     if tem(conteudo, "verificacao"):
-        from .memoria_calculo.opcoes import filtrar_razao      # só barras acima da razão escolhida (21/dez)
-        smath_passo.acrescentar(r, proj, filtrar_razao(aisc, (dados or {}).get("passo_min")), passo)
+        from .relatorio_normas import smath as _por_norma      # por norma e só barras acima da razão (21/dez)
+        _por_norma(r, proj, aisc, dados, passo)
     return r.salvar(saida)
 
 
@@ -340,9 +339,8 @@ def gerar_pptx(proj: Projeto, saida, res: list[dict], imagens: list[tuple[str, s
         lw, lh = int(w * esc), int(h * esc)
         s.shapes.add_picture(str(arq), Emu(int((ap.slide_width - lw) / 2)), Inches(1.6), Emu(lw), Emu(lh))
     if aisc and tem(conteudo, "verificacao"):
-        from .pptx_passo import acrescentar
-        from .memoria_calculo.opcoes import filtrar_razao
-        acrescentar(ap, proj, filtrar_razao(aisc, (dados or {}).get("passo_min")), passo)
+        from .relatorio_normas import pptx as _por_norma
+        _por_norma(ap, proj, aisc, dados, passo)
     if aisc and tem(conteudo, "diagnostico"):         # o que falha e o que fazer (como no Word, 18/dez)
         from .diagnostico_texto import secao_pptx
         secao_pptx(ap, "Diagnóstico", _diagnostico(proj, aisc, dados))

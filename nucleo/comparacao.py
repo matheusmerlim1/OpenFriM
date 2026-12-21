@@ -7,6 +7,8 @@ quanto as razões diferem em média.
 """
 from __future__ import annotations
 
+import copy
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -92,6 +94,26 @@ def preparar(proj, norma: str, fonte: str = "norma", parametros: dict | None = N
 
 
 # ---------------------------------------------------------------- verificação e parecer
+
+@contextmanager
+def modelo_intacto(proj):
+    """Tudo o que a verificação por várias normas mexe (combinações geradas, Combos13, rodadas e malhas) volta ao que
+    era na saída — o relatório por várias normas não deixa nada no modelo do usuário (21/dez)."""
+    m = proj.sap
+    combos, verif = copy.deepcopy(m.combos), copy.deepcopy(m.verificacao)
+    rods, malhas = dict(proj.rodadas), dict(proj._malhas)
+    try:
+        yield
+    finally:
+        m.combos.clear()
+        m.combos.update(combos)
+        m.verificacao.clear()
+        m.verificacao.update(verif)
+        proj.rodadas.clear()
+        proj.rodadas.update(rods)
+        proj._malhas.clear()
+        proj._malhas.update(malhas)
+
 
 def verificar_normas(proj, normas: list[str], analise: str = "1a", motor: str = "opensees", fonte: str = "norma",
                      parametros: dict | None = None, progresso=None) -> dict:
