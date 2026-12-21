@@ -72,7 +72,7 @@ def _janela(j, lin: list[list]) -> QDialog:
     falha = sum(r[7] != "ATENDE" for r in lin)
     dlg.lb_resumo = QLabel(f"{len(lin)} apoio(s) com chumbador — " +
                            ("todos ATENDEM." if not falha else f"{falha} NÃO ATENDE(M): troque o chumbador "
-                            "(maior diâmetro/embutimento) ou marque Automático no painel Fixação."))
+                            "(maior tamanho/embutimento ou outro produto) ou marque Automático no painel Fixação."))
     dlg.lb_resumo.setWordWrap(True)
     lay.addWidget(dlg.lb_resumo)
     tb = QTableWidget(len(lin), len(COLUNAS))
