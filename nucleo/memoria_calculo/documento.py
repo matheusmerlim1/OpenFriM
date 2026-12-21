@@ -15,12 +15,12 @@ def largura_estimada(cab, linhas, fonte: float) -> float:
     return sum(max(len(str(x)) for x in col) * cw + 0.25 for col in zip(cab, *linhas))
 
 
-def fonte_para_dividir(cab, linhas, fonte: float) -> float | None:
+def fonte_para_dividir(cab, linhas, fonte: float, largura: float = LARGURA_UTIL_CM) -> float | None:
     """Fonte com que a tabela cabe em meia largura (a pedida ou 7 pt), ou None (fica inteira)."""
     if len(linhas) <= MIN_LINHAS_DIVIDIR:
         return None
     for f in dict.fromkeys((fonte, min(fonte, 7))):
-        if largura_estimada(cab, linhas, f) <= LARGURA_UTIL_CM / 2 - 0.2:
+        if largura_estimada(cab, linhas, f) <= largura / 2 - 0.2:
             return f
     return None
 
@@ -33,17 +33,31 @@ def _cabecalho_repetido(t):
 
 # ---- formatação do Word --------------------------------------------------------------------------------------------
 class _Doc:
-    def __init__(self, titulo_doc: str, numero: str):
+    def __init__(self, titulo_doc: str, numero: str, formato: dict | None = None):
+        """formato = opcoes.formato(dados): papel, orientação, fonte, logo, tabelas e figuras (padrão = A4 retrato,
+        Arial 10, figuras de 15,5 cm, tabelas longas divididas)."""
         import docx
         from docx.shared import Cm, Pt
+        from nucleo.memoria_calculo import opcoes as OP
+        fm = {**OP.formato(None), **(formato or {})}
         self.d = docx.Document()
         st = self.d.styles["Normal"]
-        st.font.name = "Arial"
-        st.font.size = Pt(10)
+        st.font.name = fm["fonte"]
+        st.font.size = Pt(float(fm["fonte_tam"]))
         st.paragraph_format.space_after = Pt(4)
+        if float(fm["espacamento"]) != 1.0:                  # ABNT (padrão): espaço simples do estilo do Word
+            st.paragraph_format.line_spacing = float(fm["espacamento"])
+        esq, dir_, sup, inf = (float(x) for x in fm["margens"])
         for s in self.d.sections:
-            s.left_margin, s.right_margin = Cm(2.5), Cm(2.0)
-            s.top_margin, s.bottom_margin = Cm(2.0), Cm(2.0)
+            s.left_margin, s.right_margin = Cm(esq), Cm(dir_)
+            s.top_margin, s.bottom_margin = Cm(sup), Cm(inf)
+            if (fm["papel"], fm["orientacao"]) != ("A4", "retrato"):
+                _pagina(s, fm["papel"], fm["orientacao"])
+        self.largura_util = OP.largura_util(fm["papel"], fm["orientacao"], fm["margens"])
+        self.alinhamento = fm["alinhamento"]
+        self.lista_simbolos = None          # dict quando a memória tem a Lista de símbolos (sem "onde:" repetido)
+        self.largura_fig = float(fm["largura_fig"])
+        self.dividir, self.max_linhas, self.logo = bool(fm["dividir_tabelas"]), int(fm["max_linhas"] or 0), fm["logo"]
         self.n_fig = self.n_tab = 0
         self.titulo_doc, self.numero = titulo_doc, numero
         self._campos_ao_abrir()
@@ -83,6 +97,9 @@ class _Doc:
         h = sec.header.paragraphs[0]
         h.text = f"MEMÓRIA DE CÁLCULO   {self.numero}"
         h.runs[0].bold = True
+        if self.logo and Path(self.logo).is_file():          # logotipo escolhido pelo usuário, à esquerda
+            from docx.shared import Cm
+            h.insert_paragraph_before().add_run().add_picture(str(self.logo), height=Cm(1.2))
         h2 = sec.header.add_paragraph(self.titulo_doc)
         h2.runs[0].font.size = h.runs[0].font.size
         f = sec.footer.paragraphs[0]
@@ -129,21 +146,27 @@ class _Doc:
             pass
         return n
 
-    def figura(self, arq, texto, largura_cm=15.5):
+    def figura(self, arq, texto, largura_cm=None):
+        """largura_cm None = o tamanho escolhido no relatório (padrão 15,5 cm)."""
         from docx.enum.text import WD_ALIGN_PARAGRAPH
         from docx.shared import Cm
         if not arq or not Path(arq).exists():
             return None
         p = self.d.add_paragraph()
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        p.add_run().add_picture(str(arq), width=Cm(largura_cm))
+        p.add_run().add_picture(str(arq), width=Cm(largura_cm or self.largura_fig))
         return self.legenda("Figura", texto)
 
     def tabela(self, titulo, cab, linhas, larg=None, fonte=8, dividir: bool | None = None):
         """Tabela com legenda. Longa e estreita (mais de MIN_LINHAS_DIVIDIR linhas e cabendo em meia largura):
         duas tabelas lado a lado, metade das linhas em cada e cabeçalho repetido (dividir=False: sempre inteira)."""
         from docx.enum.table import WD_TABLE_ALIGNMENT
-        f2 = fonte_para_dividir(cab, linhas, fonte) if dividir is not False and not larg else None
+        from nucleo.memoria_calculo.opcoes import limitar
+        linhas, fora_ = limitar(linhas, self.max_linhas)
+        if fora_:
+            titulo = f"{titulo} — {len(linhas)} primeiras linhas ({fora_} omitidas)"
+        dividir = self.dividir if dividir is None else dividir
+        f2 = fonte_para_dividir(cab, linhas, fonte, self.largura_util) if dividir and not larg else None
         if f2:
             return self._tabela_dupla(titulo, cab, linhas, f2)
         self.legenda("Tabela", titulo)
@@ -173,6 +196,18 @@ class _Doc:
     def quebra(self):
         from docx.enum.text import WD_BREAK
         self.d.add_paragraph().add_run().add_break(WD_BREAK.PAGE)
+
+
+def _pagina(secao, papel: str, orientacao: str):
+    """Tamanho do papel e orientação da seção do Word."""
+    from docx.enum.section import WD_ORIENT
+    from docx.shared import Cm
+    from nucleo.memoria_calculo.opcoes import PAPEIS
+    w, h = PAPEIS.get(papel, PAPEIS["A4"])
+    if orientacao == "paisagem":
+        w, h = h, w
+        secao.orientation = WD_ORIENT.LANDSCAPE
+    secao.page_width, secao.page_height = Cm(w), Cm(h)
 
 
 # ---- fórmulas desenvolvidas de cada norma -----------------------------------------------------------------------

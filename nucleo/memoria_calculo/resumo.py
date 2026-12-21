@@ -48,16 +48,22 @@ def _flecha(flecha, lim: float):
 
 
 def escrever(doc, ancora, aisc: dict | None, flecha, pior_t: dict | None, lim: float, norma: str, metodo: str,
-             dados: dict, texto_norma: str, texto_flecha: str):
-    """Escreve a conclusão no fim do documento e a move para a âncora."""
+             dados: dict, texto_norma: str, texto_flecha: str, extras: list | None = None, nota: str = ""):
+    """Escreve a conclusão no fim do documento e a move para a âncora. extras = linhas das verificações
+    complementares (secao_verificacao.complementares): entram no resumo e na situação."""
     corpo = doc.d.element.body
     n0 = len(corpo) - (1 if len(corpo) and corpo[-1].tag.endswith("sectPr") else 0)   # novos entram antes do sectPr
     nao = [f for f, r in (aisc or {}).items() if r["razao"] > 1]
     fl = _flecha(flecha, lim)
-    ok = bool(aisc) and not nao and (fl is None or fl[2])
-    situacao = ("A estrutura ATENDE" if ok else "A estrutura NÃO ATENDE") + f" à {texto_norma}" + \
+    extras = extras or []
+    ok = (bool(aisc) or bool(extras)) and not nao and (fl is None or fl[2]) and \
+        all(x[-1] == "ATENDE" for x in extras)
+    objeto = f" à {texto_norma}" if aisc or not extras else " às verificações apresentadas"
+    situacao = ("A estrutura ATENDE" if ok else "A estrutura NÃO ATENDE") + objeto + \
         (" e ao limite de deslocamento em serviço." if fl else ".")
     doc.par(situacao, negrito=True)
+    if nota:                                          # várias normas: qual governa (21/dez)
+        doc.par(nota)
     crit = [["Norma de verificação", texto_norma], ["Fatores de resistência", _fatores(norma, metodo)],
             ["Combinações", CR.COMBOS.get(CR._chave(norma, metodo), "—")],
             ["Deslocamento limite", texto_flecha]]
@@ -66,6 +72,7 @@ def escrever(doc, ancora, aisc: dict | None, flecha, pior_t: dict | None, lim: f
     lin = _por_secao(aisc) if aisc else []
     if fl:
         lin.append(["Deslocamento em serviço", br(fl[0], 3), "—", fl[1], "ATENDE" if fl[2] else "NÃO ATENDE"])
+    lin += [list(x) for x in extras]
     if pior_t and pior_t.get("critica", {}).get("fy"):
         c = pior_t["critica"]
         lin.append(["Tensão normal (estimada)", br(c["sigma"] / c["fy"], 3), str(c["barra"]),

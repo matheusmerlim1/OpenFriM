@@ -269,7 +269,8 @@ def gerar_smath(proj: Projeto, saida, res: list[dict], titulo: str = "Relatório
             leg = legenda_da_analise(a)
             r.imagens(vistas[:4], colunas=2, lateral=(leg, 130) if leg else None)   # escala de cores à direita
     if tem(conteudo, "verificacao"):
-        smath_passo.acrescentar(r, proj, aisc, passo)
+        from .memoria_calculo.opcoes import filtrar_razao      # só barras acima da razão escolhida (21/dez)
+        smath_passo.acrescentar(r, proj, filtrar_razao(aisc, (dados or {}).get("passo_min")), passo)
     return r.salvar(saida)
 
 
@@ -340,7 +341,8 @@ def gerar_pptx(proj: Projeto, saida, res: list[dict], imagens: list[tuple[str, s
         s.shapes.add_picture(str(arq), Emu(int((ap.slide_width - lw) / 2)), Inches(1.6), Emu(lw), Emu(lh))
     if aisc and tem(conteudo, "verificacao"):
         from .pptx_passo import acrescentar
-        acrescentar(ap, proj, aisc, passo)
+        from .memoria_calculo.opcoes import filtrar_razao
+        acrescentar(ap, proj, filtrar_razao(aisc, (dados or {}).get("passo_min")), passo)
     if aisc and tem(conteudo, "diagnostico"):         # o que falha e o que fazer (como no Word, 18/dez)
         from .diagnostico_texto import secao_pptx
         secao_pptx(ap, "Diagnóstico", _diagnostico(proj, aisc, dados))
