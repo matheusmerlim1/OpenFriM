@@ -17,6 +17,8 @@ Fatores (conferidos no acervo):
   - DNV-ST-N001 (Sec. 16): DAF da Tabela 16-1 pelo peso no gancho e local; SKL (16.2.6: 1,0 determinado; 1,10;
     1,25 em 4 lingas indeterminado — aqui como multiplicador); γc da Tabela 16-5: 1,30 olhal, 1,15 barras que
     chegam ao olhal, 1,00 demais.
+  - PACOTE "DNV-ST-N001 + AISC 360-16 LRFD (completo)": as combinações levam também γf = 1,3 (16.8.2.4); a
+    verificação completa (barras, olhais, soldas, lingas e manilhas, tração) fica em nucleo/icamento_criterios.py.
 """
 from __future__ import annotations
 
@@ -30,8 +32,10 @@ import numpy as np
 G = 9.80665
 SECAO = "LINGA_ICAMENTO"
 COMBOS = {"estatico": "ICAM_ESTATICO", "geral": "ICAM_GERAL", "olhal": "ICAM_OLHAL"}
+PACOTE = "DNV-ST-N001 + AISC 360-16 LRFD (completo)"   # pacote de critérios (nucleo/icamento_criterios.py)
 NORMAS = ["API RP 2A-WSD 5.4.2 — mar aberto", "API RP 2A-WSD 5.4.2 — abrigado (loadout)",
-          "DNV-ST-N001 Sec. 16", "Manual"]
+          "DNV-ST-N001 Sec. 16", "Manual", PACOTE]
+GAMA_F = 1.30           # DNV-ST-N001 16.8.2.4: LRFD com os DAF padrão da Tab. 16-1 → fator de carga 1,3
 LOCAIS = ["Onshore", "Inshore", "Offshore"]
 # Tabela 16-1: peso estático no gancho (t) até → DAF (onshore, inshore, offshore)
 DAF = [(100, (1.10, 1.15, 1.30)), (300, (1.05, 1.12, 1.25)), (1000, (1.05, 1.10, 1.20)),
@@ -51,10 +55,16 @@ def fatores(norma: str, peso_kN: float, local: str = "Offshore", skl: float = 1.
         return {"olhal": 1.5, "geral": 1.15, "ponto": 1.5, "texto": "API RP 2A 5.4.2.3 (abrigado): 1,5 / 1,15"}
     if norma.startswith("API"):
         return {"olhal": 2.0, "geral": 1.35, "ponto": 2.0, "texto": "API RP 2A 5.4.2.3 (mar aberto): 2,0 / 1,35"}
+    if norma == PACOTE:
+        d = daf_dnv(max(peso_kN / G, 3.0), local)
+        base = GAMA_F * d * skl
+        return {"olhal": base * 1.15, "geral": base, "ponto": base * 1.30, "daf": d, "skl": skl,
+                "texto": f"DNV-ST-N001 (LRFD): γf {GAMA_F:.2f} (16.8.2.4) × DAF {d:.2f} (Tab. 16-1, {local}) × SKL "
+                         f"{skl:.2f}; γc pela distância ao olhal (1,00 / 1,15 / 1,30 — Tab. 16-5)"}
     if norma.startswith("DNV"):
         d = daf_dnv(max(peso_kN / G, 3.0), local)
         base = d * skl
-        return {"olhal": base * 1.15, "geral": base, "ponto": base * 1.30,
+        return {"olhal": base * 1.15, "geral": base, "ponto": base * 1.30, "daf": d, "skl": skl,
                 "texto": f"DNV-ST-N001: DAF {d:.2f} (Tab. 16-1, {local}) × SKL {skl:.2f} × γc (1,30 olhal; "
                          "1,15 barras do olhal; 1,00 demais — Tab. 16-5)"}
     o, g, p = (float(x) for x in manual)
@@ -201,6 +211,8 @@ def montar(m, olhais: list[int], padroes: list[str], norma: str, altura: float =
                           "IcLingas": ";".join(n.nome_barra(b) for b in lingas), "IcPonto": f"{f['ponto']:.4g}",
                           "IcLateral": f"{lateral:.4g}", "IcPeso": f"{W:.6g}", "IcFatores": f["texto"],
                           "IcEstab": ";".join(f"{J(j)}:{g}" for j, g in estab)})
+    if "daf" in f:                            # DNV: DAF e SKL separados (manilha: carga estática sem DAF, 16.5.2.5)
+        n.verificacao.update({"IcDAF": f"{f['daf']:.4g}", "IcSKL": f"{f['skl']:.4g}", "IcLocal": local})
     return n, {"W": W, "cg": cg, "h": h, "gancho": gancho, "lingas": lingas, "fatores": f}
 
 
@@ -239,6 +251,24 @@ def verificar(proj, motor: str = "interno", analise: str = "1a") -> dict:
     junto = {f for f, b in m.barras.items() if f not in cfg["lingas"] and (b["i"] in ol or b["j"] in ol)}
     barras = {f: (ro.get(f) if f in junto else rg.get(f)) for f in set(rg) | set(ro)}
     barras = {f: dict(r, combo=r["combo"] + (" (olhal)" if f in junto else "")) for f, r in barras.items() if r}
+    lingas, W, resid = forcas_lingas(proj, cfg, analise, motor)
+    avisos = []
+    if W and resid > 0.01 * W:
+        avisos.append(f"Estabilização com {resid / 1e3:.3g} kN ({100 * resid / W:.1f} % do peso): o gancho não está "
+                      "sobre o CG — gere o modelo de novo depois de mudar cargas ou olhais")
+    if cfg["norma"].startswith("DNV") and any(not 45 <= x["angulo"] <= 80 for x in lingas):
+        avisos.append("DNV-ST-N001 16.2.6.2: linga fora de 45°–80° com a horizontal — o SKL tem de ser calculado "
+                      "caso a caso")
+    if any(x["F"] < 0 for x in lingas):
+        avisos.append("Linga comprimida: o arranjo não funciona (gancho baixo demais ou olhais mal posicionados)")
+    return {"barras": barras, "lingas": lingas, "W": W, "residuo": resid, "avisos": avisos, "fatores": cfg["fatores"],
+            "olhal": sorted(junto)}
+
+
+def forcas_lingas(proj, cfg: dict, analise: str = "1a", motor: str = "interno") -> tuple[list, float, float]:
+    """(lingas, W no gancho em N, resíduo da estabilização em N) da combinação ICAM_ESTATICO: força de cada linga
+    (N, > 0 tração), comprimento, ângulo com a horizontal, carga de projeto do olhal e força lateral."""
+    m = proj.sap
     rod = proj.rodadas.get((COMBOS["estatico"], analise)) or proj.rodar(COMBOS["estatico"], analise, motor)
     esf = proj.esforcos(rod)
     gz = np.asarray(m.juntas[cfg["gancho"]], float)
@@ -258,17 +288,7 @@ def verificar(proj, motor: str = "interno", analise: str = "1a") -> dict:
             W = d["F3"] * 1e3
         elif j in cfg["estab"]:
             resid = max(resid, math.hypot(d["F1"], d["F2"], d["F3"]) * 1e3)
-    avisos = []
-    if W and resid > 0.01 * W:
-        avisos.append(f"Estabilização com {resid / 1e3:.3g} kN ({100 * resid / W:.1f} % do peso): o gancho não está "
-                      "sobre o CG — gere o modelo de novo depois de mudar cargas ou olhais")
-    if cfg["norma"].startswith("DNV") and any(not 45 <= x["angulo"] <= 80 for x in lingas):
-        avisos.append("DNV-ST-N001 16.2.6.2: linga fora de 45°–80° com a horizontal — o SKL tem de ser calculado "
-                      "caso a caso")
-    if any(x["F"] < 0 for x in lingas):
-        avisos.append("Linga comprimida: o arranjo não funciona (gancho baixo demais ou olhais mal posicionados)")
-    return {"barras": barras, "lingas": lingas, "W": W, "residuo": resid, "avisos": avisos, "fatores": cfg["fatores"],
-            "olhal": sorted(junto)}
+    return lingas, W, resid
 
 
 def tabela(res: dict, m) -> tuple:
