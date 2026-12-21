@@ -41,7 +41,10 @@ HEF_PRE = (100, 125, 150, 200, 250, 300, 350, 400, 500, 600)
 
 PADRAO = {"tipo": "pos", "linhas": 2, "colunas": 2, "sx": 200.0, "sy": 200.0, "d": "M16", "material": "F1554-36",
           "hef": 100.0, "fc": 25.0, "fissurado": True, "borda": None, "ha": None, "np": None, "auto": False,
-          "graute": False, "fator": None}
+          "graute": False, "fator": None, "produto": None}
+# produto: None = genérico (barra roscada, ACI 318-19 Cap. 17); id de família do catálogo de fabricante
+# (nucleo/chumbadores_catalogo, EN 1992-4 com os dados do ETA) — aí o diâmetro é o tamanho do produto e a hef a dele
+GENERICO = "Genérico — barra roscada (ACI 318-19)"
 
 FATOR_SERVICO = 1.6            # reação de serviço (ASD) → de cálculo para o ACI 318 (resistência), a favor da segurança
 

@@ -1,8 +1,10 @@
 """Janela "Chumbador (base em concreto)" (19/dez): aberta pelo botão do painel de fixação (Cargas e fixações › Apoio);
-os dados valem para todos os nós de apoio selecionados. Tipo (pós-instalado em furo no concreto existente ou
-pré-concretado), arranjo linhas × colunas e espaçamentos, diâmetro, material, embutimento hef, concreto (f'c,
-fissurado, borda, espessura), Np do fabricante (pós-instalado), automático, graute e fator das reações. A verificação
-(ACI 318-19 Cap. 17) sai depois da análise: tabela Chumbadores (Ctrl+T), log e rótulo na vista (nucleo/chumbadores)."""
+os dados valem para todos os nós de apoio selecionados. Tipo de chumbador (21/dez): genérico (barra roscada,
+ACI 318-19 Cap. 17) ou produto de catálogo (nucleo/chumbadores_catalogo: tamanhos do fabricante, hef do ETA,
+EN 1992-4) — no produto o automático escolhe o menor tamanho que passa. Tipo (pós-instalado em furo no concreto
+existente ou pré-concretado), arranjo linhas × colunas e espaçamentos, diâmetro, material, embutimento hef,
+concreto (f'c, fissurado, borda, espessura), Np do fabricante (pós-instalado), automático, graute e fator das
+reações. A verificação sai depois da análise: tabela Chumbadores (Ctrl+T), log e rótulo na vista (nucleo/chumbadores)."""
 from __future__ import annotations
 
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout,
@@ -10,9 +12,16 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, 
 
 from interface.esboco.paineis import _spin, estreitar
 from nucleo import chumbadores as CH
+from nucleo import chumbadores_catalogo as K
 from nucleo import chumbadores_dados as D
+from nucleo import chumbadores_en1992 as E
 
 TITULO = "Chumbador (base em concreto)"
+AUTO = {False: ("Automático: menor diâmetro e hef que passam",
+                "Testa os diâmetros da mesma família (métrica ou polegada), do menor para o maior, e em cada um a hef a "
+                "partir da digitada (pós-instalado: a partir de 5d)"),
+        True: ("Automático: menor tamanho do produto que passa",
+               "Testa os tamanhos do produto escolhido, do menor para o maior, cada um com a hef do ETA")}
 
 
 def _combo(itens: dict, atual) -> QComboBox:
@@ -38,8 +47,9 @@ class DialogoChumbador(QDialog):
         self.setWindowTitle(TITULO)
         d = CH.normalizar(dados)
         v = QVBoxLayout(self)
-        ajuda = QLabel("Os dados valem para todos os nós de apoio selecionados. A verificação (ACI 318-19, Capítulo 17) "
-                       "sai depois da análise: tabela Chumbadores (Ctrl+T), log e rótulo no apoio na vista 3D.")
+        ajuda = QLabel("Os dados valem para todos os nós de apoio selecionados. A verificação (genérico: ACI 318-19 "
+                       "Cap. 17; produto de catálogo: EN 1992-4 com os dados do ETA) sai depois da análise: botão "
+                       "Analisar chumbador (aba Resultados), tabela Chumbadores (Ctrl+T), log e rótulo na vista 3D.")
         ajuda.setWordWrap(True)
         self.setMinimumWidth(860)
         v.addWidget(ajuda)
@@ -48,6 +58,11 @@ class DialogoChumbador(QDialog):
         g1 = QGroupBox("Chumbadores")
         f1 = QFormLayout(g1)
         f1.setRowWrapPolicy(QFormLayout.WrapLongRows)
+        self.f1 = f1
+        self.cb_prod = _combo({"": D.GENERICO, **{k: f["nome"] for k, f in K.familias().items()}}, d["produto"] or "")
+        self.cb_prod.setToolTip("Genérico: barra roscada com diâmetro, material e hef livres (ACI 318-19). Produto: "
+                                "tamanhos do fabricante com a hef e as resistências do ETA (EN 1992-4)")
+        f1.addRow("Tipo de chumbador:", self.cb_prod)
         self.cb_tipo = _combo(D.TIPOS, d["tipo"])
         f1.addRow("Tipo:", self.cb_tipo)
         self.sp_linhas, self.sp_colunas = _inteiro(d["linhas"]), _inteiro(d["colunas"])
@@ -62,15 +77,14 @@ class DialogoChumbador(QDialog):
         self.sp_sy = _spin(0, 1e5, " mm", 1, d["sy"])
         f1.addRow("Espaçamento em X (sx):", self.sp_sx)
         f1.addRow("Espaçamento em Y (sy):", self.sp_sy)
-        self.cb_d = _combo({k: D.texto_diametro(k) for k in D.DIAMETROS}, d["d"])
+        self.cb_d = QComboBox()
+        self._encher_d(d["produto"], d["d"])
         f1.addRow("Diâmetro:", self.cb_d)
         self.cb_mat = _combo({k: t[0] for k, t in D.MATERIAIS.items()}, d["material"])
         f1.addRow("Material:", self.cb_mat)
         self.sp_hef = _spin(1, 5000, " mm", 1, d["hef"])
         f1.addRow("Embutimento efetivo hef:", self.sp_hef)
-        self.ck_auto = QCheckBox("Automático: menor diâmetro e hef que passam")
-        self.ck_auto.setToolTip("Testa os diâmetros da mesma família (métrica ou polegada), do menor para o maior, e "
-                                "em cada um a hef a partir da digitada (pós-instalado: a partir de 5d)")
+        self.ck_auto = QCheckBox(AUTO[False][0])
         self.ck_auto.setChecked(d["auto"])
         f1.addRow(self.ck_auto)
         self.ck_graute = QCheckBox("Graute sob a placa de base (corte do aço × 0,8)")
@@ -80,6 +94,7 @@ class DialogoChumbador(QDialog):
         g2 = QGroupBox("Concreto e cálculo")
         f2 = QFormLayout(g2)
         f2.setRowWrapPolicy(QFormLayout.WrapLongRows)
+        self.f2 = f2
         self.sp_fc = _spin(10, 120, " MPa", 1, d["fc"])
         f2.addRow("f'c (fck) do concreto:", self.sp_fc)
         self.ck_fiss = QCheckBox("Concreto fissurado (a favor da segurança)")
@@ -109,12 +124,12 @@ class DialogoChumbador(QDialog):
                                  "combinações de serviço (ASD) e 1,0 nas já majoradas.")
         f2.addRow("Fator das reações:", self.sp_fator)
         h.addWidget(g2)
-        for cb in (self.cb_tipo, self.cb_d, self.cb_mat):
+        for cb in (self.cb_prod, self.cb_tipo, self.cb_d, self.cb_mat):
             estreitar(cb)
-        nota = QLabel(D.NOTA)
-        nota.setWordWrap(True)
-        nota.setStyleSheet("color: #888;")
-        v.addWidget(nota)
+        self.lb_nota = QLabel(D.NOTA)
+        self.lb_nota.setWordWrap(True)
+        self.lb_nota.setStyleSheet("color: #888;")
+        v.addWidget(self.lb_nota)
         self.lb_aviso = QLabel("")
         self.lb_aviso.setWordWrap(True)
         self.lb_aviso.setStyleSheet("color: #b35900;")
@@ -123,11 +138,37 @@ class DialogoChumbador(QDialog):
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)
         v.addWidget(bb)
+        self.cb_prod.currentIndexChanged.connect(lambda *_: self._produto())
         for w in (self.cb_tipo, self.cb_d, self.cb_mat):
             w.currentIndexChanged.connect(lambda *_: self._atualizar())
         for w in (self.sp_linhas, self.sp_colunas, self.sp_sx, self.sp_sy, self.sp_hef, self.sp_fc, self.sp_borda,
                   self.sp_ha, self.sp_np):
             w.valueChanged.connect(lambda *_: self._atualizar())
+        self._produto()
+
+    def _encher_d(self, produto: str | None, atual: str):
+        """Diâmetros: todos os comerciais (genérico) ou os tamanhos da família do produto."""
+        self.cb_d.blockSignals(True)
+        self.cb_d.clear()
+        for k in (K.tamanhos(produto) if produto else D.DIAMETROS):
+            self.cb_d.addItem(D.texto_diametro(k), k)
+        self.cb_d.setCurrentIndex(max(0, self.cb_d.findData(atual)))
+        self.cb_d.blockSignals(False)
+
+    def _produto(self):
+        """Troca genérico × produto: lista de tamanhos, hef do ETA fixa, sem tipo/material/Np/graute no produto."""
+        prod = self.cb_prod.currentData() or None
+        atual = self.cb_d.currentData()
+        if prod and atual not in K.tamanhos(prod):
+            atual = K.tamanhos(prod)[1 if len(K.tamanhos(prod)) > 1 else 0]
+        self._encher_d(prod, atual)
+        for lay, ws in ((self.f1, (self.cb_tipo, self.cb_mat, self.ck_graute)), (self.f2, (self.sp_np,))):
+            for w in ws:
+                lay.setRowVisible(w, not prod)
+        self.sp_hef.setEnabled(not prod)
+        self.ck_auto.setText(AUTO[bool(prod)][0])
+        self.ck_auto.setToolTip(AUTO[bool(prod)][1])
+        self.lb_nota.setText(E.NOTA if prod else D.NOTA)
         self._atualizar()
 
     def valores(self) -> dict:
@@ -137,11 +178,18 @@ class DialogoChumbador(QDialog):
                 "fc": self.sp_fc.value(), "fissurado": self.ck_fiss.isChecked(),
                 "borda": self.sp_borda.value() or None, "ha": self.sp_ha.value() or None,
                 "np": self.sp_np.value() or None, "auto": self.ck_auto.isChecked(),
-                "graute": self.ck_graute.isChecked(), "fator": self.sp_fator.value() or None}
+                "graute": self.ck_graute.isChecked(), "fator": self.sp_fator.value() or None,
+                "produto": self.cb_prod.currentData() or None}
 
     def _atualizar(self):
-        """Liga o Np só no pós-instalado e mostra os avisos de geometria (mínimos da N-0134, ACI 17.9.4)."""
+        """Liga o Np só no pós-instalado; mostra a hef do produto e os avisos de geometria (genérico: mínimos da
+        N-0134 e ACI 17.9.4; produto: smin, cmin e hmin do ETA)."""
+        prod = self.cb_prod.currentData() or None
         self.sp_np.setEnabled(self.cb_tipo.currentData() == "pos")
+        if prod and self.cb_d.currentData():
+            self.sp_hef.blockSignals(True)
+            self.sp_hef.setValue(float(K.item(prod, self.cb_d.currentData())["hef"]))
+            self.sp_hef.blockSignals(False)
         self.sp_sx.setEnabled(self.sp_colunas.value() > 1)
         self.sp_sy.setEnabled(self.sp_linhas.value() > 1)
         try:

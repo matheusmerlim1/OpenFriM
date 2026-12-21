@@ -7,6 +7,9 @@ pós-instalado, furo no concreto existente; "pre" = pré-concretado com cabeça/
 espaçamentos sx, sy (mm), diâmetro, material, hef (mm), f'c (MPa), fissurado, borda ca,min (mm; None = longe de
 bordas), espessura ha (mm; None = não informada), Np do fabricante (kN; pós-instalado), automático (menor diâmetro e
 hef que passam), graute sob a placa e fator de majoração das reações (None = automático).
+Produto de catálogo (21/dez, "produto" = id da família em nucleo/chumbadores_catalogo, ex. Hilti HIT-HY 200 + HAS-D):
+o diâmetro é o tamanho do produto, a hef é a do ETA e a verificação é pela EN 1992-4 (nucleo/chumbadores_en1992);
+o automático escolhe o menor tamanho da família que passa. Genérico (produto None): ACI 318-19 Cap. 17.
 
 Carga: a reação do apoio (F1 F2 F3 M1 M2 M3). O ACI é de estados-limites: reação de combinação de serviço (ASD,
 sem majoração) × 1,6; combinação já majorada × 1,0 (nucleo/comparacao.combos_majoradas; sem padrão permanente,
@@ -16,12 +19,32 @@ from __future__ import annotations
 import json
 
 from nucleo import chumbadores_aci as A
+from nucleo import chumbadores_catalogo as K
 from nucleo import chumbadores_dados as D
+from nucleo import chumbadores_en1992 as E
 
 TABELA = "OPENSEES INTERFACE - CHUMBADORES"
 _NUM = ("sx", "sy", "hef", "fc")
 _OPC = ("borda", "ha", "np", "fator")
 _CACHE: dict = {}
+CHAVES = ("aco_tracao", "cone", "pullout", "lateral", "fendilhamento", "aco_corte", "borda", "pryout", "interacao")
+NOMES = {"aco_tracao": "Aço à tração", "cone": "Ruptura do cone de concreto", "pullout": "Arrancamento / aderência",
+         "lateral": "Ruptura lateral", "fendilhamento": "Fendilhamento", "aco_corte": "Aço ao corte",
+         "borda": "Ruptura da borda ao corte", "pryout": "Pryout — alavanca", "interacao": "Interação tração × corte"}
+
+
+def _norma(ch: dict):
+    """Módulo da verificação: EN 1992-4 (produto de catálogo) ou ACI 318-19 (genérico)."""
+    return E if ch.get("produto") else A
+
+
+def rotulos(ch: dict) -> dict:
+    return _norma(ch).ROTULOS
+
+
+def rotulo_governa(r: dict) -> str:
+    """Verificação que governa um resultado de resultados(), com o item da norma do chumbador."""
+    return rotulos(r["ch"]).get(r["governa"], "–")
 
 
 def normalizar(ch: dict | None) -> dict:
@@ -44,6 +67,13 @@ def normalizar(ch: dict | None) -> dict:
         raise ValueError("espaçamento entre chumbadores tem de ser maior que zero")
     for k in ("fissurado", "auto", "graute"):
         c[k] = bool(c[k])
+    c["produto"] = c.get("produto") or None
+    if c["produto"]:
+        if c["d"] not in K.tamanhos(c["produto"]):
+            if not c["auto"]:
+                K.item(c["produto"], c["d"])                       # ValueError com os tamanhos da família
+            c["d"] = K.tamanhos(c["produto"])[0]
+        c["tipo"], c["hef"] = "pos", float(K.item(c["produto"], c["d"])["hef"])
     return c
 
 
@@ -62,7 +92,9 @@ def n_chumbadores(ch: dict) -> int:
 
 
 def texto(ch: dict) -> str:
-    """'4 × M16 ASTM F1554 Gr 36, hef 120 mm (pós-instalado)'."""
+    """'4 × M16 ASTM F1554 Gr 36, hef 120 mm (pós-instalado)' ou '4 × Hilti HAS-D M16 (HIT-HY 200), hef 125 mm'."""
+    if ch.get("produto"):
+        return f"{n_chumbadores(ch)} × {K.texto_item(ch['produto'], ch['d'])}, hef {ch['hef']:.0f} mm"
     return (f"{n_chumbadores(ch)} × {D.texto_diametro(ch['d'])} {D.MATERIAIS[ch['material']][0]}, hef "
             f"{ch['hef']:.0f} mm ({D.TIPOS_CURTO[ch['tipo']]})")
 
@@ -70,6 +102,8 @@ def texto(ch: dict) -> str:
 def avisos_geometria(ch: dict) -> list[str]:
     """Mínimos de espaçamento, borda e embutimento (Petrobras N-0134: embutimento ≥ 5d no pós-instalado; espaçamento
     ≥ 3d e ≥ 100 mm; borda ≥ 4d e ≥ 100 mm) e hef ≤ max(2/3·ha; ha − 100 mm) no pós-instalado (ACI 17.9.4)."""
+    if ch.get("produto"):
+        return K.avisos(ch)                                         # mínimos do ETA do produto
     d = D.diametro(ch["d"])[0]
     out = []
     if ch["tipo"] == "pos" and ch["hef"] < 5 * d - 1e-6:
@@ -107,7 +141,7 @@ def verificar(ch: dict, cargas: list) -> dict:
     pior = None
     for combo, R, fat in cargas:
         f = A.forcas(ch, [fat * x for x in R])
-        r = A.razoes(ch, f)
+        r = _norma(ch).razoes(ch, f)
         k, v = max(((k, v) for k, v in r.items() if v is not None), key=lambda kv: kv[1], default=("aco_tracao", 0.0))
         if pior is None or v > pior["razao"]:
             pior = {"combo": combo, "fator": fat, "Nua": f["Nua"], "Vua": f["Vua"], "razoes": r, "governa": k,
@@ -118,7 +152,16 @@ def verificar(ch: dict, cargas: list) -> dict:
 
 def automatico(ch: dict, cargas: list) -> tuple[dict, dict]:
     """Menor diâmetro (da mesma família: métrica ou polegada) e, nele, a menor hef ≥ a digitada que passam
-    (razão ≤ 1); no pós-instalado a hef começa em 5d. Nada passa: o maior diâmetro com a maior hef."""
+    (razão ≤ 1); no pós-instalado a hef começa em 5d. Nada passa: o maior diâmetro com a maior hef.
+    Produto de catálogo: o menor tamanho da família que passa (hef do ETA); nada passa: o maior."""
+    if ch.get("produto"):
+        ult = None
+        for d in K.tamanhos(ch["produto"]):
+            c = normalizar({**ch, "d": d})
+            ult = (c, verificar(c, cargas))
+            if ult[1]["razao"] <= 1.0:
+                break
+        return ult
     lista = D.HEF_PRE if ch["tipo"] == "pre" else D.HEF_POS
     ult = None
     for d in D.familia(ch["d"]):
@@ -176,6 +219,25 @@ def resultados(proj, rodadas: list | None = None) -> list[dict]:
     return out
 
 
+def notas(res: list[dict]) -> list[str]:
+    """Notas das normas usadas nos resultados (ACI 318-19 para o genérico, EN 1992-4 + ETA para os produtos)."""
+    prods = {r["ch"].get("produto") for r in res}
+    out = [D.NOTA] if None in prods else []
+    for p in sorted(x for x in prods if x):
+        out.append(f"{E.NOTA} {K.familia(p)['nome']}: {K.familia(p)['fonte']}.")
+    return out
+
+
+def nota_relatorio(res: list[dict]) -> str:
+    base = ("Nua, Vua = tração e corte de cálculo do grupo (reação × fator: 1,6 nas combinações de serviço, 1,0 nas "
+            "majoradas); razão = solicitação ÷ resistência de cálculo.")
+    if any(r["ch"].get("produto") for r in res):
+        base += " EN 1992-4: interação (7.2.3) = maior de (N/NRd,s)² + (V/VRd,s)² e βN^1,5 + βV^1,5."
+    if any(not r["ch"].get("produto") for r in res):
+        base += " ACI 318-19: interação (17.8.3) = (N + V)/1,2."
+    return " ".join([base, *notas(res)])
+
+
 NOTA_RELATORIO = ("Nua, Vua = tração e corte de cálculo do grupo (reação × fator: 1,6 nas combinações de serviço, "
                   "1,0 nas majoradas); razão = solicitação ÷ φ·resistência; interação (17.8.3) = (N + V)/1,2. "
                   + D.NOTA)
@@ -183,21 +245,21 @@ NOTA_RELATORIO = ("Nua, Vua = tração e corte de cálculo do grupo (reação ×
 
 def resumo(r: dict) -> str:
     """'4 × M16 ASTM F1554 Gr 36, hef 120 mm (pós-instalado) — razão 0,63 (ruptura do cone de concreto)'."""
-    gov = A.ROTULOS.get(r["governa"], "–").split(" (")[0]
+    gov = rotulo_governa(r).split(" (")[0]
     return f"{r['texto']} — razão {r['razao']:.2f} ({gov})".replace(".", ",")
 
 
 COLUNAS = ["Apoio", "Chumbador especificado", "Combinação", "Fator", "Nua (kN)", "Vua (kN)",
-           *[f"{A.ROTULOS[k].split(' (')[0].capitalize()}" for k in A.ROTULOS], "Razão", "Governa", "Observação"]
+           *[NOMES[k] for k in CHAVES], "Razão", "Governa", "Observação"]
 
 
 def tabela(proj, rodadas: list | None = None):
     """Tabela "Chumbadores" no formato das Tabelas de resultados (Ctrl+T): (nome, colunas, linhas), kN."""
     lin = []
     for r in resultados(proj, rodadas):
-        rz = [round(r["razoes"][k], 3) if r["razoes"].get(k) is not None else "–" for k in A.ROTULOS]
+        rz = [round(r["razoes"][k], 3) if r["razoes"].get(k) is not None else "–" for k in CHAVES]
         lin.append([r["nome"], r["texto"], r["combo"], r["fator"], r["Nua"] / 1e3, r["Vua"] / 1e3, *rz,
-                    round(r["razao"], 3), A.ROTULOS.get(r["governa"], "–"), "; ".join(r["avisos"]) or "–"])
+                    round(r["razao"], 3), rotulo_governa(r), "; ".join(r["avisos"]) or "–"])
     return ("Chumbadores", list(COLUNAS), lin)
 
 
@@ -206,13 +268,16 @@ def linhas_log(proj, rodadas: list | None = None) -> list[str]:
            f"{r['Nua'] / 1e3:.3g} kN, Vua = {r['Vua'] / 1e3:.3g} kN"
            + (f" — atenção: {'; '.join(r['avisos'])}" if r["avisos"] else "") for r in resultados(proj, rodadas)]
     if out:
-        out.append("Chumbadores: " + D.NOTA)
+        out += ["Chumbadores: " + t for t in notas(resultados(proj, rodadas))]
     return out
 
 
 def rotulo_vista(r: dict) -> str:
     """Texto curto do rótulo na vista 3D: '4×M16 F1554 Gr 36 hef 120 — 0,63'."""
     ch = r["ch"]
+    if ch.get("produto"):
+        vista = K.familia(ch["produto"])["vista"]
+        return f"{n_chumbadores(ch)}×{vista} {ch['d']} hef {ch['hef']:.0f} — {r['razao']:.2f}".replace(".", ",")
     mat = D.MATERIAIS[ch["material"]][0].replace("ASTM ", "").replace("ISO 898-1 classe", "ISO")
     return f"{n_chumbadores(ch)}×{D.texto_diametro(ch['d'])} {mat} hef {ch['hef']:.0f} — {r['razao']:.2f}".replace(".", ",")
 
@@ -226,7 +291,8 @@ def linhas_s2k(m, nome_junta) -> list[dict]:
                     "Material": ch["material"], "Hef": float(ch["hef"]), "Fc": float(ch["fc"]),
                     "Fissurado": bool(ch["fissurado"]), "Borda": float(ch["borda"] or 0.0),
                     "Ha": float(ch["ha"] or 0.0), "Np": float(ch["np"] or 0.0), "Auto": bool(ch["auto"]),
-                    "Graute": bool(ch["graute"]), "Fator": float(ch["fator"] or 0.0)})
+                    "Graute": bool(ch["graute"]), "Fator": float(ch["fator"] or 0.0),
+                    "Produto": ch.get("produto") or "Generico"})
     return out
 
 
@@ -249,6 +315,8 @@ def ler_s2k(linhas: list[dict] | None, junta) -> dict:
             ch = {"tipo": str(r["Tipo"]), "linhas": int(float(r["Linhas"])), "colunas": int(float(r["Colunas"])),
                   "d": _diam(r["Diametro"]), "material": str(r["Material"]), "fissurado": _sim(r.get("Fissurado")),
                   "auto": _sim(r.get("Auto")), "graute": _sim(r.get("Graute")), **num}
+            prod = str(r.get("Produto") or "").strip()            # coluna de 21/dez; arquivos antigos: genérico
+            ch["produto"] = prod if prod in K.familias() else None
             out[junta(r["Joint"])] = normalizar(ch)
         except (KeyError, ValueError, TypeError):
             continue

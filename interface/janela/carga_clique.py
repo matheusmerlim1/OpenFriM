@@ -234,7 +234,8 @@ class CargaCliqueMixin(CargaCliqueVistaMixin):
             lay.setContentsMargins(0, 0, 0, 0)
             self.bt_cc_chumb = QPushButton("Dados do chumbador…")
             self.bt_cc_chumb.setToolTip("Tipo, arranjo, diâmetro, material, embutimento e concreto — vale para todos "
-                                        "os nós selecionados; a verificação (ACI 318-19 Cap. 17) sai na análise")
+                                        "os nós selecionados; genérico (ACI 318-19) ou produto de catálogo "
+                                        "(EN 1992-4 + ETA); a verificação sai na análise")
             self.bt_cc_chumb.clicked.connect(lambda *_: self.cc_chumb_editar())
             self.lb_cc_chumb = QLabel("")
             self.lb_cc_chumb.setWordWrap(True)

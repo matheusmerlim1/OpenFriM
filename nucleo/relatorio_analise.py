@@ -174,18 +174,18 @@ def _cintas_word(proj: Projeto, d) -> None:
 
 
 def _chumbadores_word(proj: Projeto, d) -> None:
-    """Quadro "Chumbadores" (apoios em concreto, ACI 318-19 Cap. 17): o especificado e a verificação que governa."""
-    from .chumbadores import NOTA_RELATORIO, resultados
-    from .chumbadores_aci import ROTULOS
+    """Quadro "Chumbadores" (apoios em concreto; genérico ACI 318-19 Cap. 17, produto EN 1992-4 + ETA): o
+    especificado e a verificação que governa."""
+    from .chumbadores import nota_relatorio, resultados, rotulo_governa
     res = resultados(proj) if getattr(proj.sap, "chumbadores", None) else []
     if not res:
         return
     d.add_heading("Chumbadores (base em concreto)", 1)
     lin = [[r["nome"], r["texto"], f"{r['combo']} (× {br(r['fator'], 1)})", br(r["Nua"] / 1e3), br(r["Vua"] / 1e3),
-            br(r["razao"], 2), ROTULOS.get(r["governa"], "–"), "; ".join(r["avisos"]) or "–"] for r in res]
+            br(r["razao"], 2), rotulo_governa(r), "; ".join(r["avisos"]) or "–"] for r in res]
     _tabela(d, ["Apoio", "Chumbador", "Combinação (fator)", "Nua (kN)", "Vua (kN)", "Razão", "Governa",
                 "Observação"], lin, [1.1, 3.6, 2.2, 1.4, 1.4, 1.1, 2.6, 3.0])
-    d.add_paragraph(NOTA_RELATORIO)
+    d.add_paragraph(nota_relatorio(res))
 
 
 # ---- SMath ----------------------------------------------------------------------------------------------------

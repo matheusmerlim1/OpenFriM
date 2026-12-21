@@ -1,7 +1,8 @@
 """Botão "Analisar chumbador" da aba 6 Resultados (pedido de 21/dez): mostra, para cada apoio com base em concreto
 (painel Fixação › Base em concreto (chumbadores)), se o chumbador escolhido — ou o mínimo achado pelo automático —
-atende ao ACI 318-19 Cap. 17 com as reações da análise: chumbador, combinação que governa, Nua/Vua, razão, a
-verificação que governa e ATENDE / NÃO ATENDE. A conta fica em nucleo/chumbadores.py; aqui só a janela."""
+atende (genérico: ACI 318-19 Cap. 17; produto de catálogo: EN 1992-4 com os dados do ETA) com as reações da
+análise: chumbador, combinação que governa, Nua/Vua, razão, a verificação que governa e ATENDE / NÃO ATENDE.
+A conta fica em nucleo/chumbadores.py; aqui só a janela."""
 from __future__ import annotations
 
 from PySide6.QtGui import QAction, QBrush, QColor
@@ -16,19 +17,20 @@ VERDE, VERMELHO = QColor("#c8e6c9"), QColor("#ffcdd2")
 def acao_chumbador(j, c) -> QAction:
     """Ação do botão da aba 6 Resultados (c = criador de ações do CommandManager: c(ícone, nome, função, dica))."""
     j.ac_chumbador = c("chumbador", "Analisar chumbador", lambda: analisar_chumbador(j),
-                       "Chumbadores dos apoios em concreto pelo ACI 318-19 Cap. 17 com as reações da análise: o "
-                       "escolhido (ou o mínimo do automático) atende ou não, razão e a verificação que governa")
+                       "Chumbadores dos apoios em concreto (genérico: ACI 318-19 Cap. 17; produto de catálogo: "
+                       "EN 1992-4 com o ETA) com as reações da análise: o escolhido (ou o mínimo do automático) "
+                       "atende ou não, razão e a verificação que governa")
     return j.ac_chumbador
 
 
 def linhas(res: list[dict]) -> list[list]:
     """Linhas da janela (uma por apoio) a partir de nucleo.chumbadores.resultados()."""
-    from nucleo import chumbadores_aci as A
+    from nucleo import chumbadores as CH
     out = []
     for r in res:
         auto = " (automático: mínimo que passa)" if r["ch"].get("auto") else ""
         out.append([r["nome"], r["texto"] + auto, r["combo"], round(r["Nua"] / 1e3, 2), round(r["Vua"] / 1e3, 2),
-                    round(r["razao"], 3), A.ROTULOS.get(r["governa"], "–").split(" (")[0],
+                    round(r["razao"], 3), CH.rotulo_governa(r).split(" (")[0],
                     "ATENDE" if r["razao"] <= 1.0 else "NÃO ATENDE", "; ".join(r["avisos"]) or "–"])
     return out
 
@@ -65,7 +67,7 @@ def _aviso(j, msg: str, executar: bool):
 
 def _janela(j, lin: list[list]) -> QDialog:
     dlg = QDialog(j)
-    dlg.setWindowTitle(TITULO + " — ACI 318-19 Cap. 17")
+    dlg.setWindowTitle(TITULO + " — ACI 318-19 Cap. 17 (genérico) / EN 1992-4 + ETA (produto)")
     lay = QVBoxLayout(dlg)
     falha = sum(r[7] != "ATENDE" for r in lin)
     dlg.lb_resumo = QLabel(f"{len(lin)} apoio(s) com chumbador — " +

@@ -164,3 +164,48 @@ def test_analisar_chumbador_na_aba_resultados(j):
     dlg = JR.analisar_chumbador(j, executar=False)
     assert all(dlg.tabela.item(i, 7).text() == "ATENDE" for i in range(2)), dlg.lb_resumo.text()
     assert "automático" in dlg.tabela.item(0, 1).text() and "todos ATENDEM" in dlg.lb_resumo.text()
+
+
+def test_tipo_de_chumbador_produto_de_catalogo(j):
+    """21/dez: na janela, "Tipo de chumbador" genérico (ACI 318-19) ou produto de catálogo (Hilti HIT-HY 200 + HAS-D,
+    EN 1992-4 + ETA): no produto a lista mostra só os tamanhos dele, a hef vem do ETA (sem editar), tipo/material/Np/
+    graute somem e o automático acha o menor tamanho que passa; o painel e o resultado dão o nome do produto."""
+    from interface.janela import chumbador_res as JR
+    from nucleo import chumbadores_dados as D
+    j.abrir_carga_clique("apoio")
+    j.cc_definir_selecao(j.pes)
+    j.pcc.definir("apoio", "Engaste")
+    j.pcc.definir("chumbador", "sim")
+    dlg = j.cc_chumb_editar(executar=False)
+    assert dlg.cb_prod.currentText() == D.GENERICO and dlg.cb_d.count() == len(D.DIAMETROS)
+    dlg.cb_prod.setCurrentIndex(dlg.cb_prod.findData("hilti-has-d"))
+    assert [dlg.cb_d.itemData(i) for i in range(dlg.cb_d.count())] == ["M12", "M16", "M20"]
+    assert dlg.cb_d.currentData() == "M16" and dlg.sp_hef.value() == 125.0 and not dlg.sp_hef.isEnabled()
+    assert not dlg.cb_mat.isVisibleTo(dlg) and not dlg.sp_np.isVisibleTo(dlg) and not dlg.cb_tipo.isVisibleTo(dlg)
+    assert "tamanho do produto" in dlg.ck_auto.text() and "EN 1992-4" in dlg.lb_nota.text()
+    _sem_corte(dlg)
+    dlg.cb_d.setCurrentIndex(dlg.cb_d.findData("M20"))
+    assert dlg.sp_hef.value() == 170.0
+    dlg.sp_borda.setValue(40.0)
+    assert "cmin = 80 mm" in dlg.lb_aviso.text()                                # mínimo do ETA avisado na hora
+    dlg.sp_borda.setValue(0.0)
+    dlg.cb_prod.setCurrentIndex(dlg.cb_prod.findData(""))                       # volta ao genérico
+    assert dlg.cb_d.count() == len(D.DIAMETROS) and dlg.sp_hef.isEnabled() and dlg.cb_mat.isVisibleTo(dlg)
+    dlg.cb_prod.setCurrentIndex(dlg.cb_prod.findData("hilti-has-d"))
+    dlg.cb_d.setCurrentIndex(dlg.cb_d.findData("M12"))
+    dlg.ck_auto.setChecked(True)
+    v = dlg.valores()
+    assert v["produto"] == "hilti-has-d" and v["d"] == "M12" and v["hef"] == 100.0
+    j.cc_chumb_definir(v)
+    assert "4 × Hilti HAS-D M12 (HIT-HY 200), hef 100 mm" in j.lb_cc_chumb.text()
+    assert j.cc_aplicar()
+    assert all(c["produto"] == "hilti-has-d" for c in j.proj.sap.chumbadores.values())
+    j._rodou(j.proj.rodar("C1", "1a", "interno"))
+    dlg = JR.analisar_chumbador(j, executar=False)
+    tb = dlg.tabela
+    assert all("Hilti HAS-D" in tb.item(i, 1).text() and "automático" in tb.item(i, 1).text() for i in range(2))
+    assert "EN 1992-4" in dlg.windowTitle()
+    falha = [i for i in range(2) if tb.item(i, 7).text() == "NÃO ATENDE"]       # engaste com momento: nada passa
+    assert falha and all("M20" in tb.item(i, 1).text() for i in falha)          # → o maior tamanho
+    assert all(tb.item(i, 6).text() not in ("", "–") for i in range(2))       # verificação que governa (EN)
+    assert "NÃO ATENDE" in dlg.lb_resumo.text()

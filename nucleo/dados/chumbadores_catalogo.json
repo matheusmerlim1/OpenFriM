@@ -1,0 +1,41 @@
+{
+ "_leia": "Catálogo de chumbadores de fabricante verificados pela EN 1992-4 com os dados do ETA (nucleo/chumbadores_catalogo.py). Para acrescentar uma família ou um fabricante basta acrescentar um item em 'familias' com as mesmas chaves (unidades: mm, kN, N·m). Fatores de distância dados no ETA como múltiplo de hef ficam como número (ccrn_hef = 1,5 → ccr,N = 1,5·hef); scr,sp = scr_sp_ccr × ccr,sp.",
+ "familias": [
+  {
+   "id": "hilti-has-d",
+   "nome": "Hilti HIT-HY 200 + HAS-D (ETA-18/0972)",
+   "curto": "Hilti HAS-D",
+   "vista": "HAS-D",
+   "sistema": "HIT-HY 200",
+   "tipo": "aderente",
+   "metodo": "EN 1992-4",
+   "fonte": "Hilti — ETA-18/0972 (26/09/2024): sistema de injeção HIT-HY 200-A, 200-R, 200-A V3 e 200-R V3 com HAS-D",
+   "fck_min": 20,
+   "fck_max": 50,
+   "classes": [[20, "C20/25", "psi20"], [30, "C30/37", "psi30"], [40, "C40/50", "psi40"], [50, "C50/60", "psi50"]],
+   "itens": [
+    {"d": "M12", "d_mm": 12, "dk": 12.5, "d0": 14, "hef": 100, "h0": 105, "hmin": 130, "hmin_r": null, "tinst": 30,
+     "smin_ucr": 80, "cmin_ucr": 55, "smin_cr": 50, "cmin_cr": 50,
+     "g_inst": 1.0, "nrks": 57, "g_msn": 1.5, "nrkp_ucr": 49.2, "nrkp_cr": 34.4,
+     "psi20": 1.0, "psi30": 1.22, "psi40": 1.41, "psi50": 1.58, "kucr": 11.0, "kcr": 7.7, "ccrn_hef": 1.5, "scrn_hef": 3.0,
+     "h_std": 200, "c1_ccrsp_hef": 1.5, "c1_n0": 40, "c2_ccrsp_hef": 2.0, "c2_n0": 49.2,
+     "hmin_sp": 130, "m1_ccrsp_hef": 1.5, "m1_n0": 30, "m2_ccrsp_hef": 3.0, "m2_n0": 49.2, "scr_sp_ccr": 2.0,
+     "vrks": 34, "g_msv": 1.25, "k7": 1.0, "mrks": 105, "k8": 2.0, "lf": 100, "dnom": 14, "g_mc": 1.5},
+    {"d": "M16", "d_mm": 16, "dk": 16.5, "d0": 18, "hef": 125, "h0": 133, "hmin": 170, "hmin_r": 160, "tinst": 50,
+     "smin_ucr": 60, "cmin_ucr": 60, "smin_cr": 60, "cmin_cr": 60,
+     "g_inst": 1.0, "nrks": 111, "g_msn": 1.5, "nrkp_ucr": 68.8, "nrkp_cr": 48.1,
+     "psi20": 1.0, "psi30": 1.22, "psi40": 1.41, "psi50": 1.58, "kucr": 11.0, "kcr": 7.7, "ccrn_hef": 1.5, "scrn_hef": 3.0,
+     "h_std": 250, "c1_ccrsp_hef": 1.5, "c1_n0": 50, "c2_ccrsp_hef": 2.0, "c2_n0": 68.8,
+     "hmin_sp": 160, "m1_ccrsp_hef": 1.5, "m1_n0": 40, "m2_ccrsp_hef": 3.0, "m2_n0": 68.8, "scr_sp_ccr": 2.0,
+     "vrks": 63, "g_msv": 1.25, "k7": 1.0, "mrks": 266, "k8": 2.0, "lf": 125, "dnom": 18, "g_mc": 1.5},
+    {"d": "M20", "d_mm": 20, "dk": 22.0, "d0": 24, "hef": 170, "h0": 180, "hmin": 230, "hmin_r": 220, "tinst": 80,
+     "smin_ucr": 80, "cmin_ucr": 80, "smin_cr": 80, "cmin_cr": 80,
+     "g_inst": 1.0, "nrks": 188, "g_msn": 1.5, "nrkp_ucr": 109, "nrkp_cr": 76.3,
+     "psi20": 1.0, "psi30": 1.22, "psi40": 1.41, "psi50": 1.58, "kucr": 11.0, "kcr": 7.7, "ccrn_hef": 1.5, "scrn_hef": 3.0,
+     "h_std": 340, "c1_ccrsp_hef": 1.5, "c1_n0": 109, "c2_ccrsp_hef": 1.5, "c2_n0": 109,
+     "hmin_sp": 220, "m1_ccrsp_hef": 1.5, "m1_n0": 75, "m2_ccrsp_hef": 2.6, "m2_n0": 109, "scr_sp_ccr": 2.0,
+     "vrks": 149, "g_msv": 1.25, "k7": 1.0, "mrks": 519, "k8": 2.0, "lf": 170, "dnom": 24, "g_mc": 1.5}
+   ]
+  }
+ ]
+}
