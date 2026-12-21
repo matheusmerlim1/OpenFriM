@@ -92,3 +92,46 @@ def test_secao_do_chumbador_com_profundidade_contas_e_fator(tmp_path):
     assert "entra 100 mm na laje" in texto and "Razão máxima" in texto
     assert any(c.startswith("aço à tração") for c in celulas)
     assert len(d.d.tables) == 2
+
+
+def test_tabela_de_barras_e_nos_em_ordem_crescente():
+    from nucleo.memoria_calculo.documento import ordenar
+    lin = [["943", "a"], ["7", "b"], ["54–1023 (48 barras)", "c"], ["130", "d"]]
+    assert [x[0] for x in ordenar(["Barra", "Seção"], lin)] == ["7", "54–1023 (48 barras)", "130", "943"]
+    assert ordenar(["Comb.", "x"], lin) == lin                       # outras tabelas: ordem de quem gerou
+    d = _Doc("x", "MC")
+    t = d.tabela("nós", ["Nó", "Fz"], [["12", "1"], ["3", "2"]], dividir=False)
+    assert [r.cells[0].text for r in t.rows[1:]] == ["3", "12"]
+
+
+def test_tabela_dupla_curta_nao_quebra():
+    d = _Doc("x", "MC")
+    fora = d.tabela("props", ["Propriedade", "Valor"], [[f"P{k}", "1"] for k in range(14)])
+    assert fora.rows[0]._tr.trPr.find(qn("w:cantSplit")) is not None
+
+
+def test_metades_do_modelo():
+    import numpy as np
+    from types import SimpleNamespace
+    from nucleo.figura_metades import metades, na_metade
+    m = SimpleNamespace(juntas={k: np.array([1000.0 * k, 0.0, 0.0]) for k in range(6)})
+    a, b = metades(m)
+    assert a["eixo"] == 0 and a["corte"] == 2500.0
+    P = np.array(list(m.juntas.values()))
+    assert na_metade(P, a).sum() == 3 and na_metade(P, b).sum() == 3
+    assert not (na_metade(P, a) & na_metade(P, b)).any()
+
+
+def test_apendices_cargas_e_identificacao():
+    from nucleo import modelador as M
+    from nucleo.memoria_calculo import secao_apendices as AP
+    m = M.novo_modelo()
+    m.secoes["S"] = dict(M.secao_catalogo("HSS168.3X6.4", "A36"), SectionName="S")
+    a, b = M.adicionar_no(m, 0, 0, 0), M.adicionar_no(m, 3000, 0, 0)
+    M.adicionar_barra(m, a, b, "S")
+    M.carga_nodal(m, "DEAD", b, (0, 0, -5e3, 0, 0, 0))
+    d = _Doc("x", "MC")
+    AP.aplicacao_cargas(d, m, {}, "APÊNDICE B – APLICAÇÃO DOS CARREGAMENTOS")
+    AP.identificacao(d, m, {}, "APÊNDICE A – IDENTIFICAÇÃO DOS ELEMENTOS")
+    texto = "\n".join(q.text for q in d.d.paragraphs)
+    assert "APLICAÇÃO DOS CARREGAMENTOS" in texto and "DEAD" in texto and "Resultante" in texto

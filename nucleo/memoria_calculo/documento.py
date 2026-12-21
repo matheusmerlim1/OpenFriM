@@ -1,6 +1,7 @@
 """Documento Word da memória (_Doc), numeração de seções e tabelas e imagens da análise."""
 from __future__ import annotations
 import math
+import re
 from pathlib import Path
 from nucleo.equacao_word import bloco
 
@@ -24,6 +25,21 @@ def fonte_para_dividir(cab, linhas, fonte: float, largura: float = LARGURA_UTIL_
         if largura_estimada(cab, linhas, f) <= largura / 2 - 0.2:
             return f
     return None
+
+
+ORDENAR = ("Barra", "Nó", "Apoio", "Elemento", "Junta", "Nó/Barra")   # 1ª coluna: linhas em ordem crescente
+
+
+def _num(x) -> float:
+    m = re.search(r"\d+", str(x))
+    return float(m.group()) if m else math.inf
+
+
+def ordenar(cab, linhas) -> list:
+    """Tabela de barras ou nós (1ª coluna em ORDENAR): linhas em ordem crescente do número (21/dez)."""
+    if not cab or str(cab[0]).split(" (")[0].strip() not in ORDENAR:
+        return list(linhas)
+    return sorted(linhas, key=lambda lin: _num(lin[0]) if lin else math.inf)
 
 
 def _cabecalho_repetido(t):
@@ -216,7 +232,7 @@ class _Doc:
         duas tabelas lado a lado, metade das linhas em cada e cabeçalho repetido (dividir=False: sempre inteira)."""
         from docx.enum.table import WD_TABLE_ALIGNMENT
         from nucleo.memoria_calculo.opcoes import limitar
-        linhas, fora_ = limitar(linhas, self.max_linhas)
+        linhas, fora_ = limitar(ordenar(cab, linhas), self.max_linhas)
         if fora_:
             titulo = f"{titulo} — {len(linhas)} primeiras linhas ({fora_} omitidas)"
         dividir = self.dividir if dividir is None else dividir
@@ -248,6 +264,8 @@ class _Doc:
             t.style = "Table Grid"
             preencher(t, [cab] + parte, fonte)
             _cabecalho_repetido(t)
+            _sem_quebra(t, len(parte) <= LINHAS_CURTA)
+        _sem_quebra(fora, len(linhas) <= 2 * LINHAS_CURTA)          # as duas metades na mesma folha do título
         self.d.add_paragraph()
         return fora
 

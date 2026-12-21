@@ -120,7 +120,7 @@ class RelatorioMixin:
     def imagem_analise(self, arq, combo: str, vista: str, tamanho=(1600, 1000), camera: str | None = None,
                        marcar: dict | None = None, limpa: bool = False, escala_def: float | None = None,
                        razao_limite: float | None = None, setas_memoria: bool = False, nos_apoio: bool = False,
-                       caixa: tuple | None = None, chumbadores: bool = False) -> str:
+                       caixa: tuple | None = None, chumbadores: bool = False, metade: dict | None = None) -> str:
         """PNG da vista 3D (tema claro) mostrando `vista` da combinação `combo`, sem mexer na tela. camera = "iso" |
         "xy" | "xz" | "yz" | "isometrica" | "perspectiva" (None = a da tela); marcar = {"rotulos"|"apoios"|"perfis"|
         "valores": bool} só nesta imagem; escala_def = escala da deformada só nesta imagem (0 = geometria indeformada,
@@ -128,7 +128,8 @@ class RelatorioMixin:
         barras acima dele (as 5 maiores se nenhuma; self._rotulos_razao); setas_memoria = forças concentradas em
         destaque (vermelho, grossas, "Q = … kN", marca no nó); nos_apoio = número dos nós com apoio (figura das
         reações, 20/dez); caixa = enquadrar só essa região (vista ampliada); chumbadores = rótulo do chumbador nos apoios
-        (só numa figura da memória, 21/dez: nas demais poluía o desenho). limpa = sem cabeçalho, sem legenda e sem
+        (só numa figura da memória, 21/dez: nas demais poluía o desenho); metade = numerar só essa metade do modelo
+        (nucleo/figura_metades). limpa = sem cabeçalho, sem legenda e sem
         nome da vista: o texto do cabeçalho
         e os dados da legenda ficam em self.ultima_imagem (o PowerPoint os põe como texto e formas editáveis)."""
         antes = (self.cb_combo.currentText(), self.cb_vista.currentText())
@@ -150,12 +151,13 @@ class RelatorioMixin:
         self._razao_limite_fig = razao_limite
         self._setas_fig = setas_memoria
         self._chumb_fig = chumbadores
+        self._metade_fig = metade
         self._tam_rotulo_fig = TAM_ROTULO_FIG if razao_limite is not None else None
         from interface.janela import cache_figuras as CF      # a mesma figura já desenhada: copia (20/dez)
         ch = CF.chave(self, combo, vista, {"tamanho": tuple(tamanho), "camera": camera, "marcar": marcar,
                                            "limpa": limpa, "escala_def": escala_def, "razao_limite": razao_limite,
                                            "setas": setas_memoria, "nos_apoio": nos_apoio, "caixa": caixa,
-                                           "chumbadores": chumbadores})
+                                           "chumbadores": chumbadores, "metade": metade})
         off = None if CF.usar(self, ch, arq) else pv.Plotter(off_screen=True, window_size=tamanho)
         try:
             if off is None:
@@ -182,7 +184,7 @@ class RelatorioMixin:
             self._titulo_fig = None
             self._fator_fig = self._razao_limite_fig = self._tam_rotulo_fig = None
             self._setas_fig = False
-            self._chumb_fig = None
+            self._chumb_fig = self._metade_fig = None
             if off is not None:
                 off.close()
             for cb, t in zip((self.cb_combo, self.cb_vista), antes):
@@ -244,6 +246,10 @@ class RelatorioMixin:
         if getattr(self.proj.sap, "chumbadores", None):           # figura única com o chumbador de cada apoio
             img("chumbadores", base, "Modelo (seções)", camera="iso", marcar={"apoios": True}, chumbadores=True)
         img("numeracao", base, "Modelo (seções)", camera="iso", marcar={"rotulos": True})
+        from nucleo.figura_metades import metades
+        for k, mt in enumerate(metades(self.proj.sap), 1):    # identificação em 2 figuras, metade em cada (21/dez)
+            img(f"numeracao_{k}", base, "Modelo (seções)", camera="iso", marcar={"rotulos": True}, metade=mt,
+                caixa=mt["caixa"])
         img("reacoes", base, "Modelo (seções)", camera="iso", marcar={"apoios": True}, nos_apoio=True)
         from nucleo.icamento_geo import gancho_do_esboco
         from nucleo.pptx_analises import aparar_margens

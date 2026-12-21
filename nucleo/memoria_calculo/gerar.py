@@ -11,7 +11,6 @@ from nucleo.memoria_calculo import flecha_secao as FS
 from nucleo.memoria_calculo.documento import _Doc, _Numero, imagens_analise
 from nucleo.memoria_calculo import criterios as CR, indices as IX, opcoes as OP, resumo as RS
 from nucleo.memoria_calculo import secao_modelo as SMO, secao_resultados as RES, secao_verificacao as SV
-from nucleo.memoria_calculo.calculos import comprimento
 
 
 def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, aisc: dict | None = None,
@@ -137,14 +136,14 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
                     dados, titulo_norma, FS.texto_criterio(dados), lin_n + extras, nota_n)
     # APÊNDICES
     doc.quebra()
+    from nucleo.memoria_calculo import secao_apendices as AP
+    letras = iter("ABCDEFG")
     if _tem(conteudo, "modelo") and on("apendice_a"):
-        doc.titulo("APÊNDICE A – IDENTIFICAÇÃO DOS ELEMENTOS")
-        doc.figura(figuras.get("numeracao"), "Numeração dos nós e das barras")
-        doc.tabela("Barras do modelo", ["Barra", "Nó I", "Nó J", "Seção", "L (mm)"],
-                   [[f, b["i"], b["j"], b["secao"], br(comprimento(m, f), 0)] for f, b in sorted(m.barras.items())],
-                   fonte=7)
+        AP.identificacao(doc, m, figuras, f"APÊNDICE {next(letras)} – IDENTIFICAÇÃO DOS ELEMENTOS")
+    if _tem(conteudo, "modelo") and on("cargas"):
+        AP.aplicacao_cargas(doc, m, figuras, f"APÊNDICE {next(letras)} – APLICAÇÃO DOS CARREGAMENTOS")
     if _tem(conteudo, "imagens"):
-        doc.titulo("APÊNDICE B – RESULTADOS POR COMBINAÇÃO")
+        doc.titulo(f"APÊNDICE {next(letras)} – RESULTADOS POR COMBINAÇÃO")
         for a in fotos:
             imagens_analise(doc, a)
         for c in ([] if fotos else combos):
