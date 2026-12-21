@@ -1,7 +1,8 @@
 """Tabelas das verificações do pacote de içamento (nucleo/icamento_criterios.py) que não dependem das barras:
 olhais (DNV-ST-N001 Anexo P), soldas (AISC 360-16 J2 / AWS D1.1), lingas e manilhas (16.4/16.5) e tração das lingas.
 Cada função recebe a lista de olhais montada em icamento_criterios.verificar ({x: linga, nome, linga, g, FSD, ol})
-e devolve (colunas, linhas, nota); a última coluna é o UF (inf = dado não informado ou não atende)."""
+e devolve (colunas, linhas, nota); a última coluna é o UF ("sem dados" = dado não informado; inf = lingas
+comprimidas)."""
 from __future__ import annotations
 
 import math
@@ -29,7 +30,7 @@ def olhais(dados: list, daf: float, skl: float) -> tuple:
     for d in dados:
         o = d["ol"]
         if o is None:
-            lin.append([d["nome"], d["linga"], _kn(d["FSD"])] + ["–"] * 8 + [SEM, math.inf])
+            lin.append([d["nome"], d["linga"], _kn(d["FSD"])] + ["–"] * 8 + [SEM, SEM])
             continue
         c, b = o["cargas"], o["base"]
         geo = max((u for _, u in o["requisitos"]), default=0.0)
@@ -55,7 +56,7 @@ def soldas(dados: list, daf: float, skl: float) -> tuple:
     for d in dados:
         o = d["ol"]
         if o is None:
-            lin.append([d["nome"], SEM, "–", "–", "–", "–", "–", "–", math.inf])
+            lin.append([d["nome"], SEM, "–", "–", "–", "–", "–", "–", SEM])
             continue
         sb = SD.solda_base(o["base"], d["g"])
         lin.append([d["nome"], "base — " + sb["tipo"], sb["perna"] or "–", sb["min"] or "–",
@@ -79,7 +80,7 @@ def lingas(dados: list, daf: float, skl: float) -> tuple:
     for d in dados:
         x, g = d["x"], d["g"]
         if g is None:
-            lin.append([d["linga"], d["nome"], x["angulo"], _kn(x["F"]), _kn(d["FSD"])] + ["–"] * 8 + [math.inf])
+            lin.append([d["linga"], d["nome"], x["angulo"], _kn(x["F"]), _kn(d["FSD"])] + ["–"] * 8 + [SEM])
             continue
         r = RG.verificar(x["F"], daf, skl, x["angulo"], g)
         ufs = [r["uf_linga"], r["uf_manilha_est"], r["uf_manilha_din"]]
@@ -87,7 +88,7 @@ def lingas(dados: list, daf: float, skl: float) -> tuple:
                     _kn(r["mbl_req"]), _kn(r["mbl"]) if r["mbl"] else SEM,
                     r["uf_linga"] if r["uf_linga"] is not None else SEM,
                     float(g.get("manilha_wll") or 0) or SEM,
-                    *(u if u is not None else SEM for u in ufs[1:]), max(_uf(u) for u in ufs)])
+                    *(u if u is not None else SEM for u in ufs[1:]), _uf_max(ufs)])
     nota = (f"FSD = força estática × DAF {_n(daf, 2)} × SKL {_n(skl, 2)} (16.3.4.1). Linga: FSD ≤ MBL/γsf "
             "(16.4.2.1), γsf = máx(1,30·1,30·γr·γw·γm; 2,3·γr·γw), γr = máx(γs; γb), γb = 1/(1 − 0,5/√(D/d)) "
             "(16.4.3 a 16.4.10). "
@@ -95,8 +96,10 @@ def lingas(dados: list, daf: float, skl: float) -> tuple:
     return cols, lin, nota
 
 
-def _uf(u) -> float:
-    return math.inf if u is None else float(u)
+def _uf_max(ufs) -> float | str:
+    """Maior UF entre os informados; nenhum informado = "sem dados" (a linha fica marcada como sem dados)."""
+    v = [float(u) for u in ufs if u is not None]
+    return max(v) if v else SEM
 
 
 def tracao(dados: list, daf: float, skl: float) -> tuple:

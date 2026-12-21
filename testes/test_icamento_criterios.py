@@ -144,6 +144,11 @@ def test_separado_e_em_conjunto(tmp_path):
     p2, _ = _modelo(tmp_path / "b", {"olhais_geo": {}})
     v2 = C.verificar(p2, {"verificacoes": ["olhais", "lingas"]})
     assert not v2["atende"] and any("sem dados" in a for a in v2["avisos"])
+    # 21/dez: sem dados ≠ ∞ / NÃO ATENDE — fica "SEM DADOS", fora do UF máximo
+    for k in ("olhais", "lingas"):
+        x = v2["verificacoes"][k]
+        assert x["sem_dados"] and C.situacao(x) == "SEM DADOS" and not math.isinf(x["razao_max"])
+    assert v2["sem_dados"] and C.situacao(v2) == "SEM DADOS" and not math.isinf(v2["razao_max"])
 
 
 def test_gama_c_pela_distancia(tmp_path):
@@ -193,3 +198,20 @@ def test_topico_da_referencia(tmp_path):
         assert txt in h, txt
     p, _ = _modelo(tmp_path, {"corrosao_mm": 2.5})
     assert "2,5 mm por face interna" in html_topico(C.TOPICO, p)
+
+
+def test_relatorio_sem_dados_nao_vira_infinito():
+    """Regressão (21/dez, basket): olhal sem geometria saía "UF máximo = ∞ — NÃO ATENDE" no relatório e no resumo."""
+    from nucleo.memoria_calculo import secao_icamento as SI
+    from nucleo.memoria_calculo.documento import _Doc
+    from nucleo.icamento_tabelas import SEM
+    ver = {"olhais": C._entrada("olhais", ["Olhal", "UF"], [["1", SEM], ["2", SEM]], ""),
+           "tracao": C._entrada("tracao", ["Linga", "UF"], [["9", 0.0]], ""),
+           "lingas": C._entrada("lingas", ["Linga", "MBL", "UF"], [["9", SEM, 0.4], ["8", 10.0, 0.5]], "")}
+    d = _Doc("x", "MC")
+    resumo = SI.escrever(d, None, None, {"verificacoes": ver, "criterios": [["Item", "x"]]})
+    txt = "\n".join(p.text for p in d.d.paragraphs)
+    assert "∞" not in txt and "SEM DADOS — geometria/acessórios não informados: 1, 2." in txt
+    assert "UF máximo = 0,500 — SEM DADOS" in txt and "(não verificados): 9." in txt
+    assert [r[-1] for r in resumo] == ["SEM DADOS", "ATENDE", "SEM DADOS"]
+    assert [r[1] for r in resumo] == ["–", "0,000", "0,500"]

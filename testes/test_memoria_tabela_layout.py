@@ -135,6 +135,11 @@ def test_apendices_cargas_e_identificacao():
     AP.identificacao(d, m, {}, "APÊNDICE A – IDENTIFICAÇÃO DOS ELEMENTOS")
     texto = "\n".join(q.text for q in d.d.paragraphs)
     assert "APLICAÇÃO DOS CARREGAMENTOS" in texto and "DEAD" in texto and "Resultante" in texto
+    m.padroes["DEAD"].peso_proprio = 1.0              # 21/dez: peso próprio + cargas → sem "incluído kN"
+    d2 = _Doc("x", "MC")
+    AP.aplicacao_cargas(d2, m, {}, "APÊNDICE B")
+    t2 = "\n".join(q.text for q in d2.d.paragraphs)
+    assert "incluído na resultante abaixo." in t2 and "incluído kN" not in t2
 
 
 def test_tabela_dupla_longa_pode_quebrar():

@@ -179,9 +179,20 @@ def _olhal_geo(op: dict, nome: str) -> dict | None:
 
 
 def _entrada(chave: str, colunas: list, linhas: list, nota: str) -> dict:
-    rz = max((float(x[-1]) for x in linhas), default=0.0)
+    """UF máximo só das linhas com número; linhas com "sem dados" vão para sem_dados (não atende em silêncio, mas
+    também não aparece como ∞ / NÃO ATENDE — 21/dez)."""
+    from .icamento_tabelas import SEM
+    rz = max((float(x[-1]) for x in linhas if isinstance(x[-1], numbers.Real)), default=0.0)
+    sem = [str(x[0]) for x in linhas if any(c == SEM for c in x)]
     return {"titulo": VERIFICACOES[chave], "colunas": colunas, "linhas": linhas, "razao_max": rz,
-            "atende": rz <= 1.0, "nota": nota}
+            "atende": rz <= 1.0 and not sem, "sem_dados": sem, "nota": nota}
+
+
+def situacao(v: dict) -> str:
+    """ATENDE / NÃO ATENDE / SEM DADOS de uma verificação (ou do resultado geral, com "sem_dados")."""
+    if float(v.get("razao_max", 0.0)) > 1.0:
+        return "NÃO ATENDE"
+    return "SEM DADOS" if v.get("sem_dados") else ("ATENDE" if v.get("atende") else "NÃO ATENDE")
 
 
 def verificar(proj, op: dict | None = None, motor: str = "interno", analise: str = "1a", progresso=None) -> dict:
@@ -238,6 +249,8 @@ def verificar(proj, op: dict | None = None, motor: str = "interno", analise: str
     texto = (f"{PACOTE}: γf {_n(IC.GAMA_F, 2)} × DAF {_n(daf, 2)} × SKL {_n(skl, 2)} = {_n(k_base, 3)}; "
              f"γc 1,00 / 1,15 (até {_n(op['distancia_gc'], 0)} mm do olhal) / 1,30 (olhais e ligações)")
     return {"verificacoes": ver, "criterios": criterios_tabela(op), "avisos": avisos, "razao_max": rz,
-            "atende": all(v["atende"] for v in ver.values()), "opcoes": op, "daf": daf, "skl": skl, "k": k_base,
+            "atende": all(v["atende"] for v in ver.values()), "opcoes": op,
+            "sem_dados": sorted({x for v in ver.values() for x in v.get("sem_dados", ())}),
+            "daf": daf, "skl": skl, "k": k_base,
             "barras": barras, "lingas": lingas, "W": W, "residuo": resid, "fatores": texto,
             "olhal": sorted(cfg["olhais"])}

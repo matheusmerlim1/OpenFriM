@@ -247,8 +247,8 @@ def tabelas_resultado(res: dict) -> list[tuple]:
     return [(ver[k]["titulo"], list(ver[k]["colunas"]), [list(x) for x in ver[k]["linhas"]]) for k in ordem]
 
 
-def _situacao(ok) -> str:
-    return "ATENDE" if ok else "NÃO ATENDE"
+def _situacao(v: dict) -> str:
+    return IC.situacao(v)
 
 
 def resumo(res: dict) -> list[str]:
@@ -258,10 +258,10 @@ def resumo(res: dict) -> list[str]:
         x = next(v for v in res["verificacoes"].values() if v["titulo"] == t[0])
         nota = f" — {x['nota']}" if x.get("nota") else ""
         out.append(f"Içamento ({IC.PACOTE}): {x['titulo']}: UF máx = {float(x['razao_max']):.3f} — "
-                   f"{_situacao(x['atende'])}{nota}")
+                   f"{_situacao(x)}{nota}")
     out += [f"Içamento: {a}" for a in res.get("avisos", [])]
     out.append(f"Içamento ({IC.PACOTE}): UF máx = {float(res.get('razao_max', 0.0)):.3f} — "
-               f"{_situacao(res.get('atende'))}")
+               f"{_situacao(res)}")
     return out
 
 

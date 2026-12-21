@@ -23,7 +23,7 @@ def _cel(v) -> str:
 def escrever(doc, num, proj, res: dict, pior: bool = False) -> list[list]:
     """num None = sem título numerado (a seção que chama já abriu o subtítulo). pior = só a linha de maior UF de
     cada verificação. → [[verificação, UF, item, texto, situação]] para o resumo."""
-    from nucleo.icamento_criterios import PACOTE
+    from nucleo.icamento_criterios import PACOTE, situacao
     if num is not None:
         doc.titulo(num.sub(f"Içamento — {PACOTE}"), 2)
     doc.tabela("Içamento — códigos e critérios adotados", ["Item", "Critério"], res.get("criterios") or [],
@@ -41,12 +41,21 @@ def escrever(doc, num, proj, res: dict, pior: bool = False) -> list[list]:
                        dividir=False)
         if v.get("nota"):
             doc.par(v["nota"], italico=True)
-        sit = "ATENDE" if v["atende"] else "NÃO ATENDE"
-        doc.par(f"UF máximo = {_cel(v['razao_max'])} — {sit} (UF ≤ 1,00).", negrito=True)
+        sit = situacao(v)
+        sem = v.get("sem_dados") or []
+        num = [x for x in lin if isinstance(x[-1], (int, float))]
+        uf = _cel(v["razao_max"]) if num else "–"
+        if not num:
+            txt = f"SEM DADOS — geometria/acessórios não informados: {', '.join(sem)}."
+        else:
+            txt = f"UF máximo = {uf} — {sit} (UF ≤ 1,00)."
+            if sem:
+                txt += f" Sem dados de geometria/acessórios (não verificados): {', '.join(sem)}."
+        doc.par(txt, negrito=True)
         item = str(lin[0][0]) if lin else "–"
         if lin and not pior:
-            item = str(max(lin, key=lambda x: x[-1] if isinstance(x[-1], (int, float)) else -1)[0])
-        resumo.append([f"Içamento — {v['titulo'].split(' — ')[0]}", _cel(v["razao_max"]), item, "maior UF", sit])
+            item = str(max(lin, key=lambda x: x[-1] if isinstance(x[-1], (int, float)) else -1)[0]) if num else "–"
+        resumo.append([f"Içamento — {v['titulo'].split(' — ')[0]}", uf, item, "maior UF", sit])
     for a in res.get("avisos") or ():
         doc.par(a, italico=True)
     return resumo
