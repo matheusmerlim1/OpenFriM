@@ -113,13 +113,17 @@ def test_tabela_dupla_curta_nao_quebra():
 def test_metades_do_modelo():
     import numpy as np
     from types import SimpleNamespace
-    from nucleo.figura_metades import metades, na_metade
-    m = SimpleNamespace(juntas={k: np.array([1000.0 * k, 0.0, 0.0]) for k in range(6)})
+    from nucleo.figura_metades import metades, na_metade, texto_metade
+    m = SimpleNamespace(juntas={k: np.array([1000.0 * k, 0.0, 0.0]) for k in range(6)}, barras={})
     a, b = metades(m)
-    assert a["eixo"] == 0 and a["corte"] == 2500.0
+    assert a["eixo"] == 0 and a["hi"] == 2500.0
     P = np.array(list(m.juntas.values()))
     assert na_metade(P, a).sum() == 3 and na_metade(P, b).sum() == 3
     assert not (na_metade(P, a) & na_metade(P, b)).any()
+    assert texto_metade(a) == "parte 1 de 2 (X até 2.500 mm)"
+    grande = SimpleNamespace(juntas={k: np.array([10.0 * k, 0.0, 0.0]) for k in range(900)}, barras={})
+    partes = metades(grande, max_rotulos=300)                  # muitos números: mais fatias
+    assert len(partes) == 3 and sum(na_metade(np.array(list(grande.juntas.values())), f).sum() for f in partes) == 900
 
 
 def test_apendices_cargas_e_identificacao():
@@ -135,3 +139,10 @@ def test_apendices_cargas_e_identificacao():
     AP.identificacao(d, m, {}, "APÊNDICE A – IDENTIFICAÇÃO DOS ELEMENTOS")
     texto = "\n".join(q.text for q in d.d.paragraphs)
     assert "APLICAÇÃO DOS CARREGAMENTOS" in texto and "DEAD" in texto and "Resultante" in texto
+
+
+def test_tabela_dupla_longa_pode_quebrar():
+    """Regressão (21/dez): a lista de 2 500 barras sumia do PDF com a linha externa presa numa folha."""
+    d = _Doc("x", "MC")
+    fora = d.tabela("barras", ["Barra", "Nó I"], [[str(k), "1"] for k in range(200)])
+    assert fora.rows[0]._tr.trPr is None or fora.rows[0]._tr.trPr.find(qn("w:cantSplit")) is None

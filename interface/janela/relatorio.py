@@ -247,7 +247,7 @@ class RelatorioMixin:
             img("chumbadores", base, "Modelo (seções)", camera="iso", marcar={"apoios": True}, chumbadores=True)
         img("numeracao", base, "Modelo (seções)", camera="iso", marcar={"rotulos": True})
         from nucleo.figura_metades import metades
-        for k, mt in enumerate(metades(self.proj.sap), 1):    # identificação em 2 figuras, metade em cada (21/dez)
+        for k, mt in enumerate(metades(self.proj.sap), 1):    # identificação em fatias (nucleo/figura_metades)
             img(f"numeracao_{k}", base, "Modelo (seções)", camera="iso", marcar={"rotulos": True}, metade=mt,
                 caixa=mt["caixa"])
         img("reacoes", base, "Modelo (seções)", camera="iso", marcar={"apoios": True}, nos_apoio=True)

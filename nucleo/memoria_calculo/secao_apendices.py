@@ -39,13 +39,13 @@ def aplicacao_cargas(doc, m, figuras: dict, titulo: str) -> None:
 
 
 def identificacao(doc, m, figuras: dict, titulo: str) -> None:
-    """Numeração dos nós e das barras em duas figuras (uma por metade) e a lista de barras."""
+    """Numeração dos nós e das barras em duas figuras (uma por fatia do modelo) e a lista de barras."""
     from nucleo.figura_metades import metades, texto_metade
     doc.titulo(titulo)
     partes = [(figuras.get(f"numeracao_{k}"), mt) for k, mt in enumerate(metades(m), 1)]
     if partes and all(f for f, _ in partes):
         for f, mt in partes:
-            doc.figura(f, f"Numeração dos nós e das barras — metade com {texto_metade(mt)}")
+            doc.figura(f, f"Numeração dos nós e das barras — {texto_metade(mt)}")
     else:
         doc.figura(figuras.get("numeracao"), "Numeração dos nós e das barras")
     doc.tabela("Barras do modelo", ["Barra", "Nó I", "Nó J", "Seção", "L (mm)"],

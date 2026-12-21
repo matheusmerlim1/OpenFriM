@@ -264,8 +264,10 @@ class _Doc:
             t.style = "Table Grid"
             preencher(t, [cab] + parte, fonte)
             _cabecalho_repetido(t)
-            _sem_quebra(t, len(parte) <= LINHAS_CURTA)
-        _sem_quebra(fora, len(linhas) <= 2 * LINHAS_CURTA)          # as duas metades na mesma folha do título
+            if len(linhas) <= 2 * LINHAS_CURTA:
+                _sem_quebra(t, True)
+        if len(linhas) <= 2 * LINHAS_CURTA:                          # curta: as duas metades na folha do título
+            _sem_quebra(fora, True)                                  # (longa: a linha externa tem de quebrar)
         self.d.add_paragraph()
         return fora
 

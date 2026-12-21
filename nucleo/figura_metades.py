@@ -1,41 +1,57 @@
-"""Identificação dos elementos em duas figuras (21/dez): o modelo é cortado ao meio na direção horizontal mais
-comprida (mediana das coordenadas dos nós); cada figura numera só os nós e as barras de uma metade e enquadra essa
-metade — os números ficam maiores e sem amontoar."""
+"""Identificação dos elementos em várias figuras (21/dez): o modelo é fatiado na direção horizontal mais comprida em
+partes com o mesmo número de nós (no mínimo 2; mais quando passa de MAX_ROTULOS números por figura). Cada figura
+numera só os nós e as barras da sua fatia e enquadra essa fatia — os números ficam maiores e sem amontoar."""
 from __future__ import annotations
+
+import math
 
 import numpy as np
 
+MAX_ROTULOS = 450          # nós + barras numerados por figura
 
-def metades(m) -> list[dict]:
-    """[{"eixo", "corte", "lado", "caixa"}] das duas metades; [] com menos de 2 nós."""
+
+def metades(m, max_rotulos: int = MAX_ROTULOS) -> list[dict]:
+    """[{"eixo", "lo", "hi", "k", "n", "caixa"}] das fatias; [] com menos de 2 nós."""
     if len(m.juntas) < 2:
         return []
     P = np.array([np.asarray(p, float) for p in m.juntas.values()])
     eixo = int(np.argmax(np.ptp(P[:, :2], axis=0)))
-    corte = float(np.median(P[:, eixo]))
+    n = max(2, math.ceil((len(m.juntas) + len(getattr(m, "barras", {}))) / max_rotulos))
+    cortes = sorted(set(float(x) for x in np.quantile(P[:, eixo], np.linspace(0, 1, n + 1)[1:-1])))
+    lims = [-math.inf, *cortes, math.inf]
     out = []
-    for lado in (0, 1):
-        sel = P[:, eixo] <= corte if lado == 0 else P[:, eixo] > corte
-        if not sel.any():
-            return []
-        Q = P[sel]
+    for k in range(len(lims) - 1):
+        f = {"eixo": eixo, "lo": lims[k], "hi": lims[k + 1], "k": k + 1, "n": len(lims) - 1}
+        Q = P[na_metade(P, f)]
+        if not len(Q):
+            continue
         lo, hi = Q.min(axis=0), Q.max(axis=0)
-        out.append({"eixo": eixo, "corte": corte, "lado": lado,
-                    "caixa": tuple(float(x) for x in (lo[0], hi[0], lo[1], hi[1], lo[2], hi[2]))})
-    return out
+        f["caixa"] = tuple(float(x) for x in (lo[0], hi[0], lo[1], hi[1], lo[2], hi[2]))
+        out.append(f)
+    for k, f in enumerate(out, 1):
+        f["k"], f["n"] = k, len(out)
+    return out if len(out) >= 2 else []
 
 
-def na_metade(pts, metade: dict | None) -> np.ndarray:
-    """Máscara dos pontos (n, 3) que caem na metade (None = todos)."""
+def na_metade(pts, parte: dict | None) -> np.ndarray:
+    """Máscara dos pontos (n, 3) que caem na fatia (lo < c ≤ hi; None = todos)."""
     pts = np.asarray(pts, float).reshape(-1, 3)
-    if metade is None:
+    if parte is None:
         return np.ones(len(pts), bool)
-    c = pts[:, metade["eixo"]]
-    return c <= metade["corte"] if metade["lado"] == 0 else c > metade["corte"]
+    c = pts[:, parte["eixo"]]
+    return (c > parte["lo"]) & (c <= parte["hi"])
 
 
-def texto_metade(metade: dict) -> str:
-    """'metade com X ≤ 3.000 mm' — legenda da figura."""
-    eixo = "XY"[metade["eixo"]]
-    sinal = "≤" if metade["lado"] == 0 else ">"
-    return f"{eixo} {sinal} {metade['corte']:,.0f} mm".replace(",", ".")
+def texto_metade(parte: dict) -> str:
+    """'parte 1 de 4 (X até 2.500 mm)' — legenda da figura."""
+    eixo = "XY"[parte["eixo"]]
+
+    def mm(v):
+        return f"{v:,.0f}".replace(",", ".")
+    if parte["lo"] == -math.inf:
+        faixa = f"{eixo} até {mm(parte['hi'])} mm"
+    elif parte["hi"] == math.inf:
+        faixa = f"{eixo} acima de {mm(parte['lo'])} mm"
+    else:
+        faixa = f"{eixo} de {mm(parte['lo'])} a {mm(parte['hi'])} mm"
+    return f"parte {parte['k']} de {parte['n']} ({faixa})"
