@@ -34,17 +34,23 @@ def _cabecalho_repetido(t):
         trPr.append(OxmlElement("w:tblHeader"))
 
 
+def _em(t: str) -> float:
+    """Largura do texto em em (Arial): maiúsculas, algarismos e símbolos ~0,67; minúsculas ~0,52; i/l/. ~0,28."""
+    return sum(0.28 if c in "il.,:;|'!" else 0.67 if (c.isupper() or c.isdigit() or not c.isalpha()) and c != " "
+               else 0.3 if c == " " else 0.52 for c in t)
+
+
 def larguras_conteudo(cab, linhas, fonte: float, util: float = LARGURA_UTIL_CM) -> list[float]:
     """Largura (cm) de cada coluna pelo conteúdo (21/dez): coluna de texto curto fica estreita e a de texto longo
     ganha o espaço, sem quebrar palavra. Cabe inteira: cada coluna no seu texto mais longo; não cabe: cada uma na
     sua palavra mais longa e a sobra repartida pelo que falta a cada uma para ficar numa linha só."""
-    cw, pad = 0.16 * fonte / 8, 0.4
+    em, pad = 0.0353 * fonte, 0.45                     # 1 em (cm) na fonte; margens da célula + folga
     nat, mini = [], []
     for j, h in enumerate(cab):
         corpo = [str(lin[j]) for lin in linhas if j < len(lin)]
-        trechos = [(t, 1.0) for c in corpo for t in c.split("\n")] + [(t, 1.08) for t in str(h).split("\n")]
-        nat.append(max(len(t) * k for t, k in trechos) * cw + pad)
-        mini.append(max((len(w) * k for t, k in trechos for w in t.split()), default=1) * cw + pad)
+        trechos = [(t, 1.0) for c in corpo for t in c.split("\n")] + [(t, 1.1) for t in str(h).split("\n")]
+        nat.append(max(_em(t) * k for t, k in trechos) * em + pad)
+        mini.append(max((_em(w) * k for t, k in trechos for w in t.split()), default=1) * em + pad)
     if sum(nat) <= util:
         return nat
     if sum(mini) >= util:

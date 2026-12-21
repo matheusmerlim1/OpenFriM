@@ -89,6 +89,9 @@ def _contas_aci(doc, ch: dict, f: dict, phi: dict) -> None:
     P = f["P"]
     hef = A.hef_efetiva(ch, P, G.bordas(ch, P))
     nb = A._nb(ch, hef)
+    if hef < float(ch["hef"]) - 0.5:                            # três ou mais bordas perto: hef' (17.6.2.1.2)
+        doc.par(f"Três ou mais bordas a menos de 1,5·hef: no cone vale hef' = max(ca,max/1,5; s/3) = "
+                f"{_br(hef, 1)} mm (ACI 318-19 17.6.2.1.2), no lugar de hef = {float(ch['hef']):.0f} mm.")
     if ch["tipo"] == "pre" and 280.0 <= hef <= 635.0 and not VG.e_vergalhao(ch):
         doc.eq(f"N.b = 3.9*sqrt(f.c)*h.ef^(5/3) = 3.9*sqrt({_n(fc, 0)})*{_n(hef, 0)}^(5/3)/1000 = "
                f"{_n(nb * kn, 2)}'kN")
@@ -109,7 +112,7 @@ def _contas_aci(doc, ch: dict, f: dict, phi: dict) -> None:
         kcp = 1 if float(ch["hef"]) < 65.0 else 2
         doc.eq(f"phi*V.cpg = 0.70*k.cp*N.cpg = 0.70*{kcp}*N.cpg = {_n(phi['pryout'] * kn, 2)}'kN")
     if phi.get("solda"):
-        doc.eq(f"F.w,Rd = {_n(phi['solda'] * kn, 2)}'kN")
+        doc.eq(f"F.wRd = {_n(phi['solda'] * kn, 2)}'kN")
 
 
 def _quadro(doc, r: dict, phi: dict, rot: dict) -> None:
