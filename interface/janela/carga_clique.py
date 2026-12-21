@@ -245,7 +245,7 @@ class CargaCliqueMixin(CargaCliqueVistaMixin):
             self.pcc.usar_extra(None)
             return
         ch = CH.normalizar(self._cc_par.get("chumb"))
-        self.lb_cc_chumb.setText(CH.texto(ch) + (" — automático" if ch["auto"] else ""))
+        self.lb_cc_chumb.setText(CH.texto(ch) + (" — automático" if ch["auto"] and ch["produto"] != "todos" else ""))
         self.pcc.usar_extra(self.w_cc_chumb, apos="fc")
 
     def cc_chumb_editar(self, executar: bool = True):

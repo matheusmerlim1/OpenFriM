@@ -2,6 +2,8 @@
 (painel Fixação › Base em concreto (chumbadores)), se o chumbador escolhido — ou o mínimo achado pelo automático —
 atende (genérico: ACI 318-19 Cap. 17; produto de catálogo: EN 1992-4 com os dados do ETA) com as reações da
 análise: chumbador, combinação que governa, Nua/Vua, razão, a verificação que governa e ATENDE / NÃO ATENDE.
+Produto só com cargas de catálogo: carga admissível do fabricante (dito no texto do chumbador); automático entre
+todos os produtos: o texto diz qual foi escolhido (nucleo/chumbadores_auto).
 A conta fica em nucleo/chumbadores.py; aqui só a janela."""
 from __future__ import annotations
 
@@ -17,18 +19,21 @@ VERDE, VERMELHO = QColor("#c8e6c9"), QColor("#ffcdd2")
 def acao_chumbador(j, c) -> QAction:
     """Ação do botão da aba 6 Resultados (c = criador de ações do CommandManager: c(ícone, nome, função, dica))."""
     j.ac_chumbador = c("chumbador", "Analisar chumbador", lambda: analisar_chumbador(j),
-                       "Chumbadores dos apoios em concreto (genérico: ACI 318-19 Cap. 17; produto de catálogo: "
-                       "EN 1992-4 com o ETA) com as reações da análise: o escolhido (ou o mínimo do automático) "
-                       "atende ou não, razão e a verificação que governa")
+                       "Chumbadores dos apoios em concreto (genérico: ACI 318-19 Cap. 17; produto com ETA: "
+                       "EN 1992-4; produto de catálogo: carga admissível do fabricante) com as reações da "
+                       "análise: o escolhido (ou o mínimo do automático) atende ou não, razão e a verificação que "
+                       "governa")
     return j.ac_chumbador
 
 
 def linhas(res: list[dict]) -> list[list]:
     """Linhas da janela (uma por apoio) a partir de nucleo.chumbadores.resultados()."""
     from nucleo import chumbadores as CH
+    from nucleo import chumbadores_dados as D
     out = []
     for r in res:
-        auto = " (automático: mínimo que passa)" if r["ch"].get("auto") else ""
+        auto = (" (automático entre todos os produtos: mínimo que passa)" if r["ch"].get("origem") == D.TODOS else
+                " (automático: mínimo que passa)" if r["ch"].get("auto") else "")
         out.append([r["nome"], r["texto"] + auto, r["combo"], round(r["Nua"] / 1e3, 2), round(r["Vua"] / 1e3, 2),
                     round(r["razao"], 3), CH.rotulo_governa(r).split(" (")[0],
                     "ATENDE" if r["razao"] <= 1.0 else "NÃO ATENDE", "; ".join(r["avisos"]) or "–"])
@@ -67,12 +72,14 @@ def _aviso(j, msg: str, executar: bool):
 
 def _janela(j, lin: list[list]) -> QDialog:
     dlg = QDialog(j)
-    dlg.setWindowTitle(TITULO + " — ACI 318-19 Cap. 17 (genérico) / EN 1992-4 + ETA (produto)")
+    dlg.setWindowTitle(TITULO + " — ACI 318-19 Cap. 17 (genérico) / EN 1992-4 + ETA / carga admissível do "
+                       "fabricante (catálogo)")
     lay = QVBoxLayout(dlg)
     falha = sum(r[7] != "ATENDE" for r in lin)
     dlg.lb_resumo = QLabel(f"{len(lin)} apoio(s) com chumbador — " +
                            ("todos ATENDEM." if not falha else f"{falha} NÃO ATENDE(M): troque o chumbador "
-                            "(maior tamanho/embutimento ou outro produto) ou marque Automático no painel Fixação."))
+                            "(maior tamanho/embutimento ou outro produto) ou use Automático (ou Automático — todos "
+                            "os produtos) no painel Fixação; no automático sem solução sai o mais resistente."))
     dlg.lb_resumo.setWordWrap(True)
     lay.addWidget(dlg.lb_resumo)
     tb = QTableWidget(len(lin), len(COLUNAS))

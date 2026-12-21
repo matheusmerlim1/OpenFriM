@@ -41,10 +41,22 @@ HEF_PRE = (100, 125, 150, 200, 250, 300, 350, 400, 500, 600)
 
 PADRAO = {"tipo": "pos", "linhas": 2, "colunas": 2, "sx": 200.0, "sy": 200.0, "d": "M16", "material": "F1554-36",
           "hef": 100.0, "fc": 25.0, "fissurado": True, "borda": None, "ha": None, "np": None, "auto": False,
-          "graute": False, "fator": None, "produto": None}
+          "graute": False, "fator": None, "produto": None, "auto_criterio": "diametro", "auto_tipos": "todos",
+          "carga_fs": "estatica"}
 # produto: None = genérico (barra roscada, ACI 318-19 Cap. 17); id de família do catálogo de fabricante
-# (nucleo/chumbadores_catalogo, EN 1992-4 com os dados do ETA) — aí o diâmetro é o tamanho do produto e a hef a dele
+# (nucleo/chumbadores_catalogo: EN 1992-4 com os dados do ETA ou carga admissível do fabricante) — aí o diâmetro é o
+# tamanho do produto e a hef a dele; TODOS = automático entre o genérico e todos os produtos (nucleo/chumbadores_auto)
 GENERICO = "Genérico — barra roscada (ACI 318-19)"
+TODOS = "todos"
+TEXTO_TODOS = "Automático — todos os produtos (o mínimo que passa)"
+# critério do "mínimo" no automático entre todos os produtos (empate: genérico, depois ETA, depois catálogo)
+CRITERIOS = {"diametro": "menor diâmetro; no empate, menor embutimento",
+             "hef": "menor embutimento; no empate, menor diâmetro"}
+AUTO_TIPOS = {"todos": "todos: genérico, químicos e mecânicos", "químico": "só chumbadores químicos",
+              "mecânico": "só chumbadores mecânicos"}
+# tipo de carga → fator de segurança do fabricante (carga admissível; valores na família do catálogo)
+CARGAS_FS = {"estatica": "estática / pouca variação", "variavel": "variável", "choque": "choque",
+             "dinamica": "dinâmica"}
 
 FATOR_SERVICO = 1.6            # reação de serviço (ASD) → de cálculo para o ACI 318 (resistência), a favor da segurança
 

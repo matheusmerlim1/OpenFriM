@@ -38,7 +38,7 @@ def test_um_m16_fissurado_c20_conferido_a_mao():
     pry-out = k8·min(NRk,c; NRk,p)/γMc = 2·48,1/1,5 = 64,13 kN."""
     ch = CH.normalizar({"produto": HASD, "d": "M16", "linhas": 1, "colunas": 1, "fc": 20, "ha": 300})
     assert ch["hef"] == 125.0 and ch["tipo"] == "pos"
-    assert CH.texto(ch) == "1 × Hilti HAS-D M16 (HIT-HY 200), hef 125 mm"
+    assert CH.texto(ch) == "1 × Hilti HAS-D M16 (HIT-HY 200), hef 125 mm — químico"
     f = A.forcas(ch, [0, 0, -30e3, 0, 0, 0])
     rd = E.resistencias(ch, f)
     assert rd["aco_tracao"] == pytest.approx(74.0e3)
@@ -143,7 +143,8 @@ def test_resultado_da_analise_com_produto_tabela_log_e_relatorio(tmp_path):
     p, a = _coluna(tmp_path, {"produto": HASD, "d": "M12", "sx": 300, "sy": 300, "fc": 30})
     rod = p.rodar("C1", "1a", "interno")
     (r,) = CH.resultados(p, [rod])
-    assert r["fator"] == pytest.approx(1.6) and r["texto"] == "4 × Hilti HAS-D M12 (HIT-HY 200), hef 100 mm"
+    assert r["fator"] == pytest.approx(1.6)
+    assert r["texto"] == "4 × Hilti HAS-D M12 (HIT-HY 200), hef 100 mm — químico"
     f = A.forcas(r["ch"], [1.6 * x for x in [-10e3, 0, -20e3, 0, 0, 0]])
     assert r["Vua"] == pytest.approx(f["Vua"], rel=1e-6)
     nome, cols, lin = CH.tabela(p, [rod])

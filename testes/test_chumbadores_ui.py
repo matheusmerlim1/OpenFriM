@@ -209,3 +209,47 @@ def test_tipo_de_chumbador_produto_de_catalogo(j):
     assert falha and all("M20" in tb.item(i, 1).text() for i in falha)          # → o maior tamanho
     assert all(tb.item(i, 6).text() not in ("", "–") for i in range(2))       # verificação que governa (EN)
     assert "NÃO ATENDE" in dlg.lb_resumo.text()
+
+
+def test_automatico_todos_os_produtos_e_produto_de_carga_admissivel(j):
+    """21/dez (tarde): lista de produtos agrupada (químicos, depois mecânicos, cada um com o tipo no nome),
+    "Automático — todos os produtos" (critério do mínimo e filtro químico/mecânico; o resultado diz o escolhido) e
+    produto Âncora pela carga admissível do fabricante (tipo de carga → Fs; tamanhos com o embutimento)."""
+    from interface.janela import chumbador_res as JR
+    from nucleo import chumbadores_catalogo as K
+    from nucleo import chumbadores_dados as D
+    j.abrir_carga_clique("apoio")
+    j.cc_definir_selecao(j.pes)
+    j.pcc.definir("apoio", "Engaste")
+    j.pcc.definir("chumbador", "sim")
+    dlg = j.cc_chumb_editar(executar=False)
+    cb = dlg.cb_prod
+    textos = [cb.itemText(i) for i in range(cb.count())]
+    assert textos[:2] == [D.GENERICO, D.TEXTO_TODOS] and "Hilti HIT-HY 200 + HAS-D — químico (ETA-18/0972)" in textos
+    tipos = [K.familia(cb.itemData(i))["tipo"] for i in range(cb.count()) if cb.itemData(i) in K.familias()]
+    assert tipos == sorted(tipos, key=lambda t: t != "químico") and set(tipos) == {"químico", "mecânico"}
+    cb.setCurrentIndex(cb.findData("ancora-pba"))
+    assert dlg.cb_d.itemText(0) == '1/4" hef 35' and dlg.cb_fs.isVisibleTo(dlg) and not dlg.cb_crit.isVisibleTo(dlg)
+    dlg.cb_d.setCurrentIndex(dlg.cb_d.findData("1/2h80"))
+    assert dlg.sp_hef.value() == 80.0 and "CARGA ADMISSÍVEL" in dlg.lb_nota.text()
+    _sem_corte(dlg)
+    cb.setCurrentIndex(cb.findData(D.TODOS))
+    assert dlg.ck_auto.isChecked() and not dlg.ck_auto.isEnabled() and "todos os produtos" in dlg.ck_auto.text()
+    assert dlg.cb_crit.isVisibleTo(dlg) and dlg.cb_tipos.isVisibleTo(dlg) and dlg.cb_mat.isVisibleTo(dlg)
+    assert dlg.cb_d.currentData() in D.DIAMETROS and dlg.sp_hef.isEnabled()
+    _sem_corte(dlg)
+    dlg.cb_tipos.setCurrentIndex(dlg.cb_tipos.findData("mecânico"))
+    dlg.cb_crit.setCurrentIndex(dlg.cb_crit.findData("hef"))
+    v = dlg.valores()
+    assert (v["produto"], v["auto_tipos"], v["auto_criterio"], v["auto"]) == (D.TODOS, "mecânico", "hef", True)
+    j.cc_chumb_definir(v)
+    assert j.lb_cc_chumb.text().startswith("4 × automático entre todos os produtos (só chumbadores mecânicos)")
+    assert j.cc_aplicar()
+    j._rodou(j.proj.rodar("C1", "1a", "interno"))
+    dlg = JR.analisar_chumbador(j, executar=False)
+    tb = dlg.tabela
+    assert all("automático entre todos os produtos" in tb.item(i, 1).text() and "mecânico" in tb.item(i, 1).text()
+               for i in range(2))
+    assert "carga admissível" in dlg.windowTitle()
+    dlg = j.cc_chumb_editar(executar=False)                                       # reabrir com "todos" gravado
+    assert dlg.cb_prod.currentData() == D.TODOS and dlg.cb_tipos.currentData() == "mecânico"
