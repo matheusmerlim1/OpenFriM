@@ -5,7 +5,9 @@ from __future__ import annotations
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout,
                                QGroupBox, QHBoxLayout, QLabel, QLineEdit, QVBoxLayout)
 
+from interface.icamento_criterios_ui import GrupoCriterios, abrir_referencia, eh_pacote, normas
 from nucleo import icamento as I
+from nucleo import icamento_criterios as IC
 
 
 def _spin(v, a, b, casas=2, suf=""):
@@ -20,7 +22,7 @@ class DialogoIcamento(QDialog):
 
     def __init__(self, pai, m, nos=None):
         super().__init__(pai)
-        self.m, self.acao, self.params = m, None, {}
+        self.m, self.acao, self.params, self.op, self.criterios = m, None, {}, None, None
         self.setWindowTitle("Içamento")
         self.resize(640, 520)
         v = QVBoxLayout(self)
@@ -28,6 +30,9 @@ class DialogoIcamento(QDialog):
         cfg = I.config(m)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         bb.rejected.connect(self.reject)
+        if cfg and eh_pacote(cfg["norma"]):
+            self._verificar_pacote(v, bb, cfg)
+            return
         if cfg:
             J = m.nome_junta
             v.addWidget(QLabel(
@@ -60,7 +65,7 @@ class DialogoIcamento(QDialog):
         gh.addStretch()
         f.addRow(g)
         self.cb_norma = QComboBox()
-        self.cb_norma.addItems(I.NORMAS)
+        self.cb_norma.addItems(normas())
         f.addRow("Fatores:", self.cb_norma)
         self.cb_local = QComboBox()
         self.cb_local.addItems(I.LOCAIS)
@@ -95,6 +100,25 @@ class DialogoIcamento(QDialog):
         self.cb_norma.currentTextChanged.connect(self._habilitar)
         self._habilitar()
 
+    def _verificar_pacote(self, v, bb, cfg):
+        """Modelo de içamento do pacote completo: escolher as verificações (uma, várias ou todas) e os parâmetros."""
+        J = self.m.nome_junta
+        self.resize(640, 760)
+        v.addWidget(QLabel(
+            f"<b>Modelo de içamento</b> — {cfg['norma']}<br>{cfg['fatores']}<br>Olhais: "
+            f"{', '.join(J(j) for j in cfg['olhais'])}; gancho: nó {J(cfg['gancho'])}; {len(cfg['lingas'])} lingas."
+            "<br>Marque as verificações a rodar (cada uma separada ou várias juntas).", wordWrap=True))
+        self.criterios = GrupoCriterios(IC.opcoes(self.m), [J(j) for j in cfg["olhais"]])
+        pai = self.parent()
+        self.criterios.referencia.connect(
+            lambda: abrir_referencia(self, lambda: (getattr(pai, "proj", None), getattr(pai, "aisc", None))))
+        from interface.esboco.paineis import rolagem
+        v.addWidget(rolagem(self.criterios), 1)
+        v.addWidget(self.lb_erro)
+        bb.button(QDialogButtonBox.Ok).setText("Verificar içamento")
+        bb.accepted.connect(lambda: self._fim("verificar"))
+        v.addWidget(bb)
+
     def _habilitar(self):
         n = self.cb_norma.currentText()
         self.cb_local.setEnabled(n.startswith("DNV"))
@@ -127,6 +151,11 @@ class DialogoIcamento(QDialog):
                 self.params = self.ler()
             except ValueError as e:
                 self.lb_erro.setText(str(e))
+                return
+        if self.criterios is not None:
+            self.op = self.criterios.opcoes()
+            if not self.op["verificacoes"]:
+                self.lb_erro.setText("marque ao menos uma verificação")
                 return
         self.acao = acao
         self.accept()
