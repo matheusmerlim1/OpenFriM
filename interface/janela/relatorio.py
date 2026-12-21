@@ -281,8 +281,10 @@ class RelatorioMixin:
         CD.uso(self.proj, zerar=True)
         QApplication.setOverrideCursor(Qt.WaitCursor)
         aisc_antes, varias = getattr(self, "aisc", None), False
+        from contextlib import ExitStack
+        pilha = ExitStack()                               # várias normas: o modelo volta intacto no fim
         try:
-            varias = self._verificar_normas(dados)          # normas escolhidas no relatório (21/dez)
+            varias = self._verificar_normas(dados, pilha, saidas, analise)   # normas do relatório (21/dez)
             if dados.pop("verificar", False) and not getattr(self, "aisc", None):   # Word, PowerPoint e SMath
                 self.aisc = self.proj.verificar_aisc("1a", True, self.cb_motor.currentData())
             cont = dados.get("conteudo")
@@ -317,6 +319,7 @@ class RelatorioMixin:
                 feitos["pptx"] = R.gerar_pptx(self.proj, saidas["pptx"], res, imagens, aisc=aisc, analises=analises,
                                               passo=dados.get("passo", "pior"), dados=dados)
         finally:
+            pilha.close()
             if varias:
                 self.aisc = aisc_antes                    # a tela continua com a verificação de antes
             QApplication.restoreOverrideCursor()
@@ -329,7 +332,7 @@ class RelatorioMixin:
             self.log(f"Relatório {k}: {a}")
         return feitos
 
-    def _verificar_normas(self, dados: dict) -> bool:
+    def _verificar_normas(self, dados: dict, pilha, saidas: dict, analise) -> bool:
         """Normas marcadas no relatório diferentes da do modelo: verifica por cada uma (nucleo.comparacao, o mesmo
         do Comparar normas) e põe o resultado em dados["normas_res"]; a 1ª vira a verificação do relatório."""
         from nucleo import relatorio_analise as R
@@ -339,7 +342,10 @@ class RelatorioMixin:
         if (not normas or normas == [norma_do_modelo(self.proj.sap)] or not R.tem(dados.get("conteudo"), "verificacao")
                 or not OP.verif(dados, "barras")):
             return False
-        from nucleo.comparacao import verificar_normas
+        from nucleo.comparacao import modelo_intacto, verificar_normas
+        if "word" in saidas and R.tem(dados.get("conteudo"), "desloc"):
+            self._garantir_servico(dados, analise)        # ELS do Anexo C ficam no modelo (como com uma norma)
+        pilha.enter_context(modelo_intacto(self.proj))    # combinações das normas só durante o relatório
         cmp = verificar_normas(self.proj, normas, "1a", self.cb_motor.currentData(), "norma")
         self.comparacao = cmp
         for t in cmp["parecer"]:
