@@ -35,7 +35,7 @@ def test_todas_tristate_e_opcoes(app):  # noqa: F811
     assert op["corrosao_mm"] == 2.0 and op["distancia_gc"] == 750.0 and op["verificacoes"] == ["soldas"]
     assert set(op["olhais_geo"]) == {"1", "7"}
     assert all(op["olhais_geo"]["1"][c] == p for c, _, _, p in IC.CAMPOS_OLHAL)     # padrões preenchidos
-    assert "750" in g.lb_criterios.text()                       # a tabela dos critérios acompanha as opções
+    assert "0,75 m" in g.lb_criterios.text()                       # a tabela dos critérios acompanha as opções
 
 
 def test_tabela_dos_olhais_guarda_valores_e_recusa_texto(app):  # noqa: F811
@@ -62,7 +62,10 @@ def test_tabela_dos_olhais_guarda_valores_e_recusa_texto(app):  # noqa: F811
 
 def test_resumo_e_tabelas_do_resultado():
     op = dict(IC.PADRAO, verificacoes=["lingas", "barras"])
-    res = IC.verificar(None, op)
+    ent = {k: {"titulo": IC.VERIFICACOES[k], "colunas": ["Item", "UF"], "linhas": [["a", 0.5]], "razao_max": 0.5,
+               "atende": True, "nota": ""} for k in ("barras", "lingas")}
+    res = {"verificacoes": ent, "criterios": IC.criterios_tabela(op), "avisos": [], "razao_max": 0.5,
+           "atende": True}                                      # resultado no formato do núcleo (sem rodar)
     tabs = U.tabelas_resultado(res)
     assert [t[0] for t in tabs] == [IC.VERIFICACOES["barras"], IC.VERIFICACOES["lingas"]]   # ordem do pacote
     linhas = U.resumo(res)
