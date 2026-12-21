@@ -64,6 +64,8 @@ class FadigaIcamentoMixin(IcamentoVistaMixin):
         ok = escolher(d) if escolher is not None else d.exec() == QDialog.Accepted
         if not ok or not d.acao:
             return None
+        if d.acao == "verificar" and d.op is not None:
+            return self._verificar_pacote(d.op)
         if d.acao == "verificar":
             self.log("Içamento: verificando (ICAM_GERAL, ICAM_OLHAL, ICAM_ESTATICO)…")
             self._em_segundo_plano(I.verificar, self._icamento_ok, self.proj, self.cb_motor.currentData())
@@ -111,6 +113,25 @@ class FadigaIcamentoMixin(IcamentoVistaMixin):
             self._verificou(res["barras"])
         self._mostrar_tabelas_extra([I.tabela(res, m)])
 
+    def _verificar_pacote(self, op: dict):
+        """Pacote DNV-ST-N001 + AISC 360-16 completo: grava as opções no modelo e roda as verificações marcadas."""
+        from nucleo import icamento_criterios as IC
+        IC.definir_opcoes(self.proj.sap, op)
+        self.modificado = True
+        self._titulo()
+        self.log(f"Içamento ({IC.PACOTE}): verificando — {'; '.join(IC.VERIFICACOES[k] for k in op['verificacoes'])}…")
+        self._em_segundo_plano(IC.verificar, self._icamento_pacote_ok, self.proj, op, self.cb_motor.currentData())
+        return "verificar"
+
+    def _icamento_pacote_ok(self, res: dict):
+        from interface.icamento_criterios_ui import resumo, tabelas_resultado
+        self.icamento_res = res
+        for t in resumo(res):
+            self.log(t)
+        if isinstance(res.get("barras"), dict) and res["barras"]:
+            self._verificou(res["barras"])               # razão das barras na vista, como na verificação comum
+        self._mostrar_tabelas_extra(tabelas_resultado(res))
+
     def _mostrar_tabelas_extra(self, tabs: list):
         from interface.tabelas_ui import DialogoTabelas
         from nucleo.unidades import converter_tabela
@@ -126,7 +147,11 @@ class FadigaIcamentoMixin(IcamentoVistaMixin):
         if getattr(self, "fadiga_res", None):
             out.append(F.tabela(self.fadiga_res, self.proj.sap.nome_barra))
         if getattr(self, "icamento_res", None):
-            out.append(I.tabela(self.icamento_res, self.proj.sap))
+            if "verificacoes" in self.icamento_res:      # pacote completo: uma tabela por verificação
+                from interface.icamento_criterios_ui import tabelas_resultado
+                out += tabelas_resultado(self.icamento_res)
+            else:
+                out.append(I.tabela(self.icamento_res, self.proj.sap))
         if getattr(self, "abrac_res", None):
             from nucleo import abracadeiras as AB
             out.append(AB.tabela(self.abrac_res, self.proj.sap.nome_junta))

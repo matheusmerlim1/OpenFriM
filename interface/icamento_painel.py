@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QGroupBox, QHB
                                QListWidget, QPushButton, QVBoxLayout, QWidget)
 
 from interface.esboco.paineis import _cabecalho, _spin, botao_recarregar, estreitar
+from interface.icamento_criterios_ui import GrupoCriterios, eh_pacote, normas
 from nucleo import icamento as I
 
 AJUDA = ("Clique nos NÓS da vista para pôr/tirar os pontos de amarração (olhais) — ou digite o nó. A vista mostra o "
@@ -56,6 +57,8 @@ class PainelIcamento(QWidget):
         v.addWidget(self._grupo_gancho())
         v.addWidget(self._grupo_peso(padroes, peso))
         v.addWidget(self._grupo_fatores())
+        self.criterios = GrupoCriterios()            # pacote DNV-ST-N001 + AISC 360-16 completo (21/dez)
+        v.addWidget(self.criterios)
         v.addStretch(1)
         self.cb_norma.currentTextChanged.connect(self._habilitar)
         self._habilitar()
@@ -126,7 +129,7 @@ class PainelIcamento(QWidget):
         f = QFormLayout(g)
         f.setRowWrapPolicy(QFormLayout.WrapLongRows)
         self.cb_norma = QComboBox()
-        self.cb_norma.addItems(I.NORMAS)
+        self.cb_norma.addItems(normas())
         self.cb_local = QComboBox()
         self.cb_local.addItems(I.LOCAIS)
         self.cb_local.setCurrentText("Offshore")
@@ -156,6 +159,7 @@ class PainelIcamento(QWidget):
         self.cb_skl.setEnabled(n.startswith("DNV"))
         for s in self.sp_man:
             s.setEnabled(n == "Manual")
+        self.criterios.setVisible(eh_pacote(n))
 
     def _digitou(self):
         t = self.ed_no.text().strip()

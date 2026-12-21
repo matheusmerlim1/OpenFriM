@@ -7,6 +7,7 @@ from __future__ import annotations
 import numpy as np
 
 from nucleo import icamento as I
+from nucleo import icamento_criterios as IC
 from nucleo import icamento_geo as IG
 
 COR_OLHAL = "#ff6d00"
@@ -57,6 +58,9 @@ class IcamentoVistaMixin:
             self.ic_olhais = self._nos_escolhidos() or I.olhais_sugeridos(m)
             self._ic_modo, self._ic_valor = "angulo", 60.0
         p = self.pic
+        p.criterios.carregar(IC.opcoes(m))                 # pacote completo: verificações e olhais gravados
+        p.criterios.mudou.connect(self._ic_criterios_mudou)
+        p.criterios.referencia.connect(self._ic_referencia)
         p.ok.connect(lambda: self.ic_confirmar(gerar=True))
         p.recarregar.connect(lambda: self.ic_confirmar(gerar=False))
         p.cancelar.connect(self.ic_fechar)
@@ -72,6 +76,14 @@ class IcamentoVistaMixin:
         self.log("Içamento: " + p.lb_ajuda.text())
         self._ic_mudou(alterou=False)
         return p
+
+    def _ic_criterios_mudou(self):
+        from interface.esboco.paineis import acender_recarregar
+        acender_recarregar(self.pic.bt_recarregar, True)    # só o Recarregar: a vista não muda
+
+    def _ic_referencia(self):
+        from interface.icamento_criterios_ui import TOPICO
+        return self.abrir_referencia(TOPICO)
 
     def ic_fechar(self, redesenhar: bool = True):
         if not self.ic_aberto:
@@ -146,6 +158,7 @@ class IcamentoVistaMixin:
         m, p = self.proj.sap, self.pic
         p.mostrar_olhais([f"nó {m.nome_junta(j)} — ({', '.join(f'{v:.0f}' for v in m.juntas[j])})"
                           for j in self.ic_olhais])
+        p.criterios.definir_olhais([m.nome_junta(j) for j in self.ic_olhais])
         try:
             r = self.ic_previa()
         except (ValueError, RuntimeError, NotImplementedError) as e:
@@ -191,6 +204,8 @@ class IcamentoVistaMixin:
         IG.gravar_parametros(m, prm, self._ic_modo, self.pic.sp_min.value(),
                              [m.nome_junta(j) for j in prm["olhais"]], r["W"])
         IG.gravar_esboco(m, r["lingas"], r["cg"])
+        if prm["norma"] == IC.PACOTE:                       # verificações e olhais do pacote vão com o modelo
+            IC.definir_opcoes(m, self.pic.criterios.opcoes())
         self.modificado = True
         self._titulo()
         self._ic_modo, self._ic_valor = "altura", r["altura"]
