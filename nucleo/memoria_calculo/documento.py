@@ -7,6 +7,7 @@ from nucleo.equacao_word import bloco
 
 LARGURA_UTIL_CM = 16.5          # A4 menos as margens (2,5 + 2,0 cm)
 MIN_LINHAS_DIVIDIR = 10         # acima disto, tabela estreita vira duas lado a lado
+LINHAS_CURTA = 25               # tabela até este nº de linhas não se divide entre folhas (21/dez)
 
 
 def largura_estimada(cab, linhas, fonte: float) -> float:
@@ -27,8 +28,52 @@ def fonte_para_dividir(cab, linhas, fonte: float, largura: float = LARGURA_UTIL_
 
 def _cabecalho_repetido(t):
     from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
     trPr = t.rows[0]._tr.get_or_add_trPr()
-    trPr.append(OxmlElement("w:tblHeader"))
+    if trPr.find(qn("w:tblHeader")) is None:
+        trPr.append(OxmlElement("w:tblHeader"))
+
+
+def larguras_conteudo(cab, linhas, fonte: float, util: float = LARGURA_UTIL_CM) -> list[float]:
+    """Largura (cm) de cada coluna pelo conteúdo (21/dez): coluna de texto curto fica estreita e a de texto longo
+    ganha o espaço, sem quebrar palavra. Cabe inteira: cada coluna no seu texto mais longo; não cabe: cada uma na
+    sua palavra mais longa e a sobra repartida pelo que falta a cada uma para ficar numa linha só."""
+    cw, pad = 0.16 * fonte / 8, 0.4
+    nat, mini = [], []
+    for j, h in enumerate(cab):
+        corpo = [str(lin[j]) for lin in linhas if j < len(lin)]
+        trechos = [(t, 1.0) for c in corpo for t in c.split("\n")] + [(t, 1.08) for t in str(h).split("\n")]
+        nat.append(max(len(t) * k for t, k in trechos) * cw + pad)
+        mini.append(max((len(w) * k for t, k in trechos for w in t.split()), default=1) * cw + pad)
+    if sum(nat) <= util:
+        return nat
+    if sum(mini) >= util:
+        return [x * util / sum(mini) for x in mini]
+    folga = (util - sum(mini)) / sum(n - m for n, m in zip(nat, mini))
+    return [m + (n - m) * folga for n, m in zip(nat, mini)]
+
+
+def _fixar_larguras(t, larg):
+    """Grade e largura da tabela iguais às das células (o Word e o LibreOffice usam a grade; layout fixo)."""
+    from docx.shared import Cm
+    t.autofit = False
+    for g, x in zip(t._tbl.tblGrid.gridCol_lst, larg):
+        g.w = Cm(x)
+
+
+def _sem_quebra(t, inteira: bool):
+    """Linha não se parte entre folhas; título, cabeçalho e 1ª linha juntos; inteira = a tabela toda na mesma folha."""
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    n = len(t.rows)
+    for i, row in enumerate(t.rows):
+        trPr = row._tr.get_or_add_trPr()
+        if trPr.find(qn("w:cantSplit")) is None:
+            trPr.append(OxmlElement("w:cantSplit"))
+        if i < n - 1 and (inteira or i == 0):
+            for c in row.cells:
+                for p in c.paragraphs:
+                    p.paragraph_format.keep_with_next = True
 
 
 # ---- formatação do Word --------------------------------------------------------------------------------------------
@@ -125,11 +170,14 @@ class _Doc:
     def eq(self, expr, sufixo=""):
         return bloco(self.d, expr, sufixo)
 
-    def legenda(self, tipo: str, texto: str):
-        """'Figura n – texto' / 'Tabela n – texto' com campo SEQ (para as listas automáticas)."""
+    def legenda(self, tipo: str, texto: str, junto: bool = False):
+        """'Figura n – texto' / 'Tabela n – texto' com campo SEQ (para as listas automáticas); junto = na mesma folha
+        do que vem depois (título da tabela)."""
         from docx.enum.text import WD_ALIGN_PARAGRAPH
         p = self.d.add_paragraph()
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        if junto:
+            p.paragraph_format.keep_with_next = True
         if tipo == "Figura":
             self.n_fig += 1
             n = self.n_fig
@@ -169,19 +217,23 @@ class _Doc:
         f2 = fonte_para_dividir(cab, linhas, fonte, self.largura_util) if dividir and not larg else None
         if f2:
             return self._tabela_dupla(titulo, cab, linhas, f2)
-        self.legenda("Tabela", titulo)
+        self.legenda("Tabela", titulo, junto=True)
         t = self.d.add_table(rows=1 + len(linhas), cols=len(cab))
         t.style = "Table Grid"
         t.alignment = WD_TABLE_ALIGNMENT.CENTER
+        larg = larg or larguras_conteudo(cab, linhas, fonte, self.largura_util)
         from nucleo.docx_tabela import preencher       # mesmo XML, sem o O(n²) de t.cell (18/dez)
         preencher(t, [cab] + linhas, fonte, larg)
+        _fixar_larguras(t, larg)
+        _cabecalho_repetido(t)                          # cabeçalho em toda folha em que a tabela continua
+        _sem_quebra(t, len(linhas) <= LINHAS_CURTA)
         self.d.add_paragraph()
         return t
 
     def _tabela_dupla(self, titulo, cab, linhas, fonte):
         from docx.enum.table import WD_TABLE_ALIGNMENT
         from nucleo.docx_tabela import preencher
-        self.legenda("Tabela", titulo)
+        self.legenda("Tabela", titulo, junto=True)
         meio = (len(linhas) + 1) // 2
         fora = self.d.add_table(rows=1, cols=2)                    # sem estilo: sem borda
         fora.alignment = WD_TABLE_ALIGNMENT.CENTER

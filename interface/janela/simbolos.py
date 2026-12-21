@@ -119,10 +119,12 @@ class SimbolosMixin:
     def _desenhar_chumbadores(self, pl, rod=None) -> int:
         """Com resultado estático: rótulo abaixo de cada apoio com chumbador — chumbador especificado e razão do
         ACI 318-19 Cap. 17 (envoltória da análise), verde até 1,0 e vermelho acima (cores da Razão (norma)).
-        Devolve o nº de rótulos."""
+        Devolve o nº de rótulos. Figura (imagem_analise): só com chumbadores=True (_chumb_fig; a tela sempre mostra)."""
         from nucleo import chumbadores as CH
         from nucleo.figura_razao import CORES
         m = self.proj.sap
+        if getattr(self, "_chumb_fig", None) is False:
+            return 0
         if not getattr(m, "chumbadores", None) or rod is None or rod.analise == "flamb" or rod.final.reacoes is None:
             return 0
         try:
