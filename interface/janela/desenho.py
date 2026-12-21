@@ -54,9 +54,11 @@ class DesenhoMixin:
             R.anotar("desenho do esboço")
             self.log(f"(esboço não desenhado: {e})")
         limpa = pl is not self.vista and getattr(self, "_limpa_fig", False)   # imagem do PowerPoint: só o modelo
-        if getattr(self, "canto", None) is not None and not limpa:
+        figura = pl is not self.vista and getattr(self, "_tema_render", None) is not None   # figura do relatório:
+        sem_hud = limpa or figura                         # sem ✓ ✗, barra de vista nem dica (21/dez)
+        if getattr(self, "canto", None) is not None and not sem_hud:
             self.canto.desenhar(pl)                       # ✓ ✗ do SOLIDWORKS, na própria vista (sem caixa)
-        if getattr(self, "hud", None) is not None and not limpa:
+        if getattr(self, "hud", None) is not None and not sem_hud:
             self.hud.desenhar(pl)
         if self.esb.ativo or self.esb.escolhendo or self.esb.membro:
             cab = ""                                      # no esboço o SW não escreve nada no alto da vista

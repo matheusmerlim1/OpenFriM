@@ -153,3 +153,11 @@ def test_tabela_dupla_longa_comeca_em_folha_nova():
     d.tabela("curta", ["Barra", "Nó I"], [[str(k), "1"] for k in range(14)])
     leg = [q for q in d.d.paragraphs if "curta" in q.text][-1]
     assert not leg.paragraph_format.page_break_before
+
+
+def test_figura_do_relatorio_sem_barra_de_vista():
+    """Regressão (21/dez): a barra de botões e a dica "Ajustar à seleção" saíam nas figuras da memória."""
+    from pathlib import Path
+    src = (Path(__file__).resolve().parents[1] / "interface" / "janela" / "desenho.py").read_text(encoding="utf-8")
+    assert "sem_hud = limpa or figura" in src and "self.hud.desenhar(pl)" in src
+    assert src.index("sem_hud = limpa or figura") < src.index("self.hud.desenhar(pl)")
