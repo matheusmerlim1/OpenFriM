@@ -54,7 +54,8 @@ def test_barra_reta_conferida_a_mao():
     assert A.razoes(ch, f)["pullout"] == pytest.approx(10e3 / 35215, rel=1e-4)
     assert CH.rotulos(ch)["pullout"] == VG.ROTULOS["reto"]
     av = CH.avisos_geometria(ch)
-    assert any("ld = 535 mm" in a for a in av) and VG.AVISO_SOLDA in av
+    assert any("ld = 535 mm" in a for a in av) and not any("solda" in a for a in av)
+    assert "CA-50 S" in VG.NOTA                                       # especificação afirmativa na nota
     longa = CH.normalizar({**PLACA, "hef": 600})                     # hef ≥ ld: limite = escoamento As·fy
     assert A.resistencias(longa, f)["pullout"] == pytest.approx(0.75 * As * 500)
     assert not any("ld =" in a for a in CH.avisos_geometria(longa))
@@ -100,7 +101,7 @@ def test_textos_ressalto_e_vista():
     assert CH.texto(ch).startswith("4 × vergalhão Ø16 CA-50 com gancho, embutimento 250 mm (pré-concretado) em "
                                    "ressalto 300 × 300 × 300 mm")
     av = CH.avisos_geometria(ch)
-    assert VG.AVISO_SOLDA in av and not any("solda chumbador–tubo" in a for a in av)   # um aviso de solda só
+    assert not any("solda" in a for a in av)                         # solda verificada (razão), sem aviso
     r = {"ch": ch, "razao": 0.5, "governa": "pullout"}
     assert CH.rotulo_vista(r) == "4×Ø16 CA-50 gancho hef 250 ressalto — 0,50"
     assert CH.rotulo_governa(r) == VG.ROTULOS["gancho"]
@@ -176,7 +177,7 @@ def test_janela_vergalhao():
     dlg.cb_ponta.setCurrentIndex(dlg.cb_ponta.findData("gancho"))
     dlg.sp_eh.setValue(60)
     _sem_corte(dlg)
-    assert dlg.sp_eh.isVisibleTo(dlg) and "CA-50 S" in dlg.lb_aviso.text()
+    assert dlg.sp_eh.isVisibleTo(dlg) and "solda" not in dlg.lb_aviso.text()
     v = CH.normalizar(dlg.valores())
     assert (v["material"], v["d"], v["tipo"], v["ponta"], v["eh"]) == ("CA-50", "V16", "pre", "gancho", 60.0)
     dlg2 = DialogoChumbador(None, v)                                  # reabrir mostra o vergalhão

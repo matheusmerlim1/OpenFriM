@@ -54,7 +54,10 @@ PADRAO = {"tipo": "pos", "linhas": 2, "colunas": 2, "sx": 200.0, "sy": 200.0, "d
           "hef": 100.0, "fc": 25.0, "fissurado": True, "borda": None, "ha": None, "np": None, "auto": False,
           "graute": False, "fator": None, "produto": None, "auto_criterio": "diametro", "auto_tipos": "todos",
           "carga_fs": "estatica", "ligacao": "placa", "n": 4, "n_auto": False, "raio": None, "r_membro": None,
-          "bx": 300.0, "by": 300.0, "hp": 300.0, "laje": 150.0, "ponta": "reto", "eh": None}
+          "bx": 300.0, "by": 300.0, "hp": 300.0, "laje": 150.0, "ponta": "reto", "eh": None, "n0134": False,
+          "solda_b": 5.0, "solda_lw": 100.0, "solda_eletrodo": "E70", "solda_linhas": 2}
+# n0134: aplicar também os mínimos da Petrobras N-0134 (nucleo/chumbadores_minimos; desligado = ACI 318-19 17.9)
+# solda_*: solda chumbador–membro no ressalto (perna, comprimento, eletrodo, filetes; nucleo/chumbadores_solda)
 # vergalhão (material CA-50): ponta "reto" ou "gancho" e eh (mm, comprimento do gancho; None = 4,5·d)
 # ligação (nucleo/chumbadores_geom): "placa" = placa de base (linhas × colunas, sx, sy, borda, ha digitados);
 # "ressalto" = barra soldada nos n chumbadores em circunferência (raio None = meia seção da barra + d/2), ressalto
@@ -76,10 +79,14 @@ CARGAS_FS = {"estatica": "estática / pouca variação", "variavel": "variável"
 
 FATOR_SERVICO = 1.6            # reação de serviço (ASD) → de cálculo para o ACI 318 (resistência), a favor da segurança
 
-NOTA = ("Chumbadores pelo ACI 318-19 Capítulo 17 (concreto de peso normal, condição B: sem armadura suplementar). "
-        "Placa de base rígida: tração dos chumbadores pela força de arrancamento e pelos momentos (distribuição "
-        "linear, lado comprimido desprezado); corte = resultante horizontal ÷ nº de chumbadores + parcela da torção. "
-        "Pós-instalado: φ da categoria 1 e resistência ao arrancamento (Np) do fabricante (ETA/ESR do produto).")
+# nota do memorial em partes: só entra o que se aplica aos resultados (nucleo/chumbadores_notas)
+NOTA_ACI = ("Chumbadores pelo ACI 318-19 Capítulo 17 (concreto de peso normal, condição B: sem armadura suplementar); "
+            "interação tração × corte (N + V)/1,2 ≤ 1 (17.8.3).")
+NOTA_PLACA = ("Placa de base rígida: tração dos chumbadores pela força de arrancamento e pelos momentos (distribuição "
+              "linear, lado comprimido desprezado); corte = resultante horizontal ÷ nº de chumbadores + parcela da "
+              "torção.")
+NOTA_POS = "Pós-instalado: φ da categoria 1 e resistência ao arrancamento Np do fabricante (ETA/ESR do produto)."
+NOTA = " ".join((NOTA_ACI, NOTA_PLACA, NOTA_POS))          # texto completo (janela do chumbador)
 
 
 def vergalhao(d: str) -> bool:

@@ -21,7 +21,9 @@ Vergalhão (21/dez, nucleo/chumbadores_vergalhao): material "CA-50" = barra nerv
 
 Carga: a reação do apoio (F1 F2 F3 M1 M2 M3). O ACI é de estados-limites: reação de combinação de serviço (ASD,
 sem majoração) × 1,6; combinação já majorada × 1,0 (nucleo/comparacao.combos_majoradas; sem padrão permanente,
-pela norma do modelo). No .$2k: tabela própria OPENSEES INTERFACE - CHUMBADORES (o arquivo só do SAP2000 não leva)."""
+pela norma do modelo). Ressalto: solda barra–membro verificada (nucleo/chumbadores_solda, chave "solda"); mínimos
+de geometria pelo ACI 318-19 17.9 ou, com a opção n0134, também pela N-0134 (nucleo/chumbadores_minimos).
+No .$2k: tabela própria OPENSEES INTERFACE - CHUMBADORES (o arquivo só do SAP2000 não leva)."""
 from __future__ import annotations
 
 import json
@@ -32,19 +34,23 @@ from nucleo import chumbadores_catalogo as K
 from nucleo import chumbadores_dados as D
 from nucleo import chumbadores_en1992 as E
 from nucleo import chumbadores_geom as G
+from nucleo import chumbadores_minimos as MIN
+from nucleo import chumbadores_solda as S
 from nucleo import chumbadores_vergalhao as VG
+from nucleo import chumbadores_notas as NT
 
 TABELA = "OPENSEES INTERFACE - CHUMBADORES"
 _NUM = ("sx", "sy", "hef", "fc")
 _OPC = ("borda", "ha", "np", "fator")
 _CACHE: dict = {}
 CHAVES = ("aco_tracao", "cone", "pullout", "lateral", "fendilhamento", "aco_corte", "borda", "pryout", "adm_tracao",
-          "adm_corte", "limites", "interacao")
+          "adm_corte", "limites", "interacao", "solda")
 NOMES = {"aco_tracao": "Aço à tração", "cone": "Ruptura do cone de concreto", "pullout": "Arrancamento / aderência",
          "lateral": "Ruptura lateral", "fendilhamento": "Fendilhamento", "aco_corte": "Aço ao corte",
          "borda": "Ruptura da borda ao corte", "pryout": "Pryout — alavanca",
          "adm_tracao": "Tração ÷ Nadm (fabricante)", "adm_corte": "Corte ÷ Vadm (fabricante)",
-         "limites": "Limites do catálogo", "interacao": "Interação tração × corte"}
+         "limites": "Limites do catálogo", "interacao": "Interação tração × corte",
+         "solda": "Solda barra–membro"}
 
 
 def _norma(ch: dict):
@@ -56,7 +62,9 @@ def _norma(ch: dict):
 
 
 def rotulos(ch: dict) -> dict:
-    return VG.rotulos(A.ROTULOS, ch) if VG.e_vergalhao(ch) else _norma(ch).ROTULOS
+    """Rótulos das verificações com o item da norma (a solda do ressalto pela norma do modelo)."""
+    base = VG.rotulos(A.ROTULOS, ch) if VG.e_vergalhao(ch) else _norma(ch).ROTULOS
+    return {**base, "solda": S.rotulo(ch)}
 
 
 def rotulo_governa(r: dict) -> str:
@@ -90,9 +98,10 @@ def normalizar(ch: dict | None) -> dict:
         raise ValueError("hef e f'c têm de ser maiores que zero")
     if (c["colunas"] > 1 and c["sx"] <= 0) or (c["linhas"] > 1 and c["sy"] <= 0):
         raise ValueError("espaçamento entre chumbadores tem de ser maior que zero")
-    for k in ("fissurado", "auto", "graute"):
+    for k in ("fissurado", "auto", "graute", "n0134"):
         c[k] = bool(c[k])
     G.normalizar(c)
+    S.normalizar(c)
     if c["produto"] == D.TODOS:
         c["auto"] = True
     elif c["produto"]:
@@ -141,32 +150,13 @@ def _texto(ch: dict) -> str:
 
 
 def avisos_geometria(ch: dict) -> list[str]:
-    """Mínimos de espaçamento, borda e embutimento (Petrobras N-0134: embutimento ≥ 5d no pós-instalado; espaçamento
-    ≥ 3d e ≥ 100 mm; borda ≥ 4d e ≥ 100 mm) e hef ≤ max(2/3·ha; ha − 100 mm) no pós-instalado (ACI 17.9.4)."""
+    """Mínimos de espaçamento, borda e embutimento: genérico pelo ACI 318-19 17.9 (e a N-0134 se pedida,
+    nucleo/chumbadores_minimos); produto: os do ETA / do catálogo. Mais os avisos do ressalto e do vergalhão."""
     if ch.get("produto") == D.TODOS:
         return []                                                   # avisos do escolhido, no resultado
     if ch.get("produto"):
         return (ADM.avisos(ch) if K.admissivel(ch["produto"]) else K.avisos(ch)) + G.avisos(ch)   # catálogo / ETA
-    d = D.diametro(ch["d"])[0]
-    out = []
-    if ch["tipo"] == "pos" and ch["hef"] < 5 * d - 1e-6:
-        out.append(f"embutimento hef = {ch['hef']:.0f} mm < 5d = {5 * d:.0f} mm (N-0134)")
-    smin = max(3 * d, 100.0)
-    for k, s in G.espacamentos(ch):
-        if s < smin - 1e-6:
-            out.append(f"espaçamento {k} = {s:.0f} mm < {smin:.0f} mm (3d e 100 mm, N-0134)")
-    cmin, c = max(4 * d, 100.0), G.c_min(ch)
-    if c is not None and c < cmin - 1e-6:
-        out.append(f"distância à borda {c:.0f} mm < {cmin:.0f} mm (4d e 100 mm, N-0134)")
-    if ch["tipo"] == "pos" and ch["ha"] and ch["hef"] > max(2 * ch["ha"] / 3, ch["ha"] - 100) + 1e-6:
-        out.append(f"hef = {ch['hef']:.0f} mm grande para a espessura ha = {ch['ha']:.0f} mm (ACI 17.9.4)")
-    if ch["fc"] > A.FC_MAX[ch["tipo"]]:
-        out.append(f"f'c limitado a {A.FC_MAX[ch['tipo']]:.0f} MPa no cálculo (ACI 17.3.1)")
-    if ch["tipo"] == "pos" and not ch["np"]:
-        out.append("Np do fabricante (ETA/ESR) — não verificado")
-    if VG.e_vergalhao(ch):                                          # a solda vai no aviso do vergalhão
-        return out + [a for a in G.avisos(ch) if a != G.NOTA_SOLDA] + VG.avisos(ch)
-    return out + G.avisos(ch)
+    return MIN.avisos(ch) + G.avisos(ch) + (VG.avisos(ch) if VG.e_vergalhao(ch) else [])
 
 
 def fator(m, combo: str, ch: dict, adm: bool | None = None) -> float:
@@ -189,7 +179,7 @@ def verificar(ch: dict, cargas: list) -> dict:
     pior = None
     for combo, R, fat in cargas:
         f = A.forcas(ch, [fat * x for x in R])
-        r = _norma(ch).razoes(ch, f)
+        r = {**_norma(ch).razoes(ch, f), "solda": S.razao(ch, f)}
         k, v = max(((k, v) for k, v in r.items() if v is not None), key=lambda kv: kv[1], default=("aco_tracao", 0.0))
         if pior is None or v > pior["razao"]:
             pior = {"combo": combo, "fator": fat, "Nua": f["Nua"], "Vua": f["Vua"], "razoes": r, "governa": k,
@@ -199,11 +189,11 @@ def verificar(ch: dict, cargas: list) -> dict:
 
 
 def hefs_genericos(ch: dict, d: str) -> list[float]:
-    """hef testadas no automático do genérico para o diâmetro d: a partir da digitada (pós-instalado: ≥ 5d), limitadas
-    pela espessura do concreto (ACI 17.9.4)."""
+    """hef testadas no automático do genérico para o diâmetro d: a partir da digitada, limitadas pela
+    espessura do concreto (ACI 17.9.4); com a N-0134 (n0134) o pós-instalado começa em 5d."""
     lista = D.HEF_PRE if ch["tipo"] == "pre" else D.HEF_POS
     dn = D.diametro(d)[0]
-    hmin = max(ch["hef"], 5 * dn if ch["tipo"] == "pos" else 0.0)
+    hmin = max(ch["hef"], 5 * dn if ch["tipo"] == "pos" and ch.get("n0134") else 0.0)
     hefs = sorted({hmin, *[h for h in lista if h >= hmin]})
     if ch["tipo"] == "pos" and ch["ha"]:
         hefs = [h for h in hefs if h <= max(2 * ch["ha"] / 3, ch["ha"] - 100)] or hefs[:1]
@@ -214,7 +204,7 @@ def hefs_genericos(ch: dict, d: str) -> list[float]:
 
 def automatico(ch: dict, cargas: list, cargas_adm: list | None = None) -> tuple[dict, dict]:
     """Menor diâmetro (da mesma família: métrica ou polegada) e, nele, a menor hef ≥ a digitada que passam
-    (razão ≤ 1); no pós-instalado a hef começa em 5d. Nada passa: o maior diâmetro com a maior hef.
+    (razão ≤ 1); com a N-0134 o pós-instalado começa em 5d. Nada passa: o maior diâmetro com a maior hef.
     Produto de catálogo: o menor tamanho da família que passa (hef do ETA / embutimento da tabela); nada passa: o
     maior. produto "todos": nucleo/chumbadores_auto (cargas_adm = as mesmas reações com fator 1,0).
     Ressalto com quantidade automática (n_auto): a menor quantidade de G.QTDS que passa (em cada uma, a busca de
@@ -285,6 +275,7 @@ def resultados(proj, rodadas: list | None = None) -> list[dict]:
         ch = normalizar(ch)
         if G.ressalto(ch):
             ch["r_membro"] = G.meia_secao(m, j)                     # chumbadores encostados na barra do apoio
+            ch["norma_solda"] = S.norma(m)                          # solda barra–membro pela norma do modelo
         cargas = _cargas(m, ch, j, reac)
         adm = _cargas(m, ch, j, reac, adm=True) if ch["produto"] == D.TODOS else None
         auto = ch["auto"] or (G.ressalto(ch) and ch["n_auto"])
@@ -298,42 +289,13 @@ def resultados(proj, rodadas: list | None = None) -> list[dict]:
 
 
 def notas(res: list[dict]) -> list[str]:
-    """Notas das normas usadas nos resultados (ACI 318-19 para o genérico, EN 1992-4 + ETA para os produtos com ETA,
-    carga admissível do fabricante para os de catálogo) e a regra do automático entre todos os produtos."""
-    prods = {r["ch"].get("produto") for r in res}
-    out = [D.NOTA] if None in prods else []
-    if any(VG.e_vergalhao(r["ch"]) for r in res):
-        out.append(VG.NOTA)
-    for p in sorted(x for x in prods if x and x != D.TODOS):
-        f = K.familia(p)
-        if K.admissivel(p):
-            out.append(f"{ADM.NOTA} {f['nome']} ({f['tipo']}): {f['fonte']}; Fs: {f['fs_fonte']}.")
-        else:
-            out.append(f"{E.NOTA} {f['nome']} ({f['tipo']}): {f['fonte']}.")
-    if any(r["ch"].get("origem") == D.TODOS for r in res):
-        from nucleo.chumbadores_auto import NOTA as NOTA_AUTO
-        out.append(NOTA_AUTO)
-    return out
+    """Partes da nota que se aplicam aos resultados (nucleo/chumbadores_notas)."""
+    return NT.notas(res)
 
 
 def nota_relatorio(res: list[dict]) -> str:
-    base = ("Nua, Vua = tração e corte de cálculo do grupo (reação × fator: 1,6 nas combinações de serviço, 1,0 nas "
-            "majoradas); razão = solicitação ÷ resistência de cálculo.")
-    if any(K.admissivel(r["ch"].get("produto")) for r in res):
-        base += (" Carga admissível do fabricante: reação de serviço × 1,0 por chumbador; razão = N/Nadm e V/Vadm "
-                 "(Nadm = Nult/Fs); interação linear N/Nadm + V/Vadm ≤ 1,0.")
-    if any(r["ch"].get("produto") and not K.admissivel(r["ch"]["produto"]) for r in res):
-        base += " EN 1992-4: interação (7.2.3) = maior de (N/NRd,s)² + (V/VRd,s)² e βN^1,5 + βV^1,5."
-    if any(not r["ch"].get("produto") for r in res):
-        base += " ACI 318-19: interação (17.8.3) = (N + V)/1,2."
-    if any(G.ressalto(r["ch"]) for r in res):
-        base += " " + G.NOTA
-    return " ".join([base, *notas(res)])
-
-
-NOTA_RELATORIO = ("Nua, Vua = tração e corte de cálculo do grupo (reação × fator: 1,6 nas combinações de serviço, "
-                  "1,0 nas majoradas); razão = solicitação ÷ φ·resistência; interação (17.8.3) = (N + V)/1,2. "
-                  + D.NOTA)
+    """Nota do quadro de chumbadores: definições + as partes que se aplicam (nucleo/chumbadores_notas)."""
+    return NT.nota_relatorio(res)
 
 
 def resumo(r: dict) -> str:

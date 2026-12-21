@@ -61,7 +61,7 @@ def test_janela_placa_quantidade_e_ressalto(j):
     assert not dlg.cb_n.isEnabled()
     v = CH.normalizar(dlg.valores())
     assert (v["ligacao"], v["n"], v["n_auto"], v["raio"], v["ha"]) == ("ressalto", 3, True, None, 450.0)
-    assert "solda" in dlg.lb_aviso.text()
+    assert "solda" not in dlg.lb_aviso.text() and dlg.sp_sb.isVisibleTo(dlg)   # solda verificada: dados na janela
     dlg2 = DialogoChumbador(j, v)                                          # reabrir mostra o ressalto
     assert dlg2.cb_lig.currentData() == "ressalto" and dlg2.ck_nauto.isChecked() and dlg2.sp_bx.isVisibleTo(dlg2)
 

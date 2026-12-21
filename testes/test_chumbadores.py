@@ -65,9 +65,14 @@ def test_borda_pos_instalado_nao_fissurado_e_np_do_fabricante():
     assert "Np do fabricante (ETA/ESR) — não verificado" in CH.avisos_geometria(ch)
     com_np = CH.normalizar({**ch, "np": 20})
     assert A.resistencias(com_np, f)["pullout"] == pytest.approx(0.65 * 20e3)
-    av = CH.avisos_geometria(CH.normalizar({"tipo": "pos", "d": "M20", "hef": 80, "sx": 50, "sy": 50, "borda": 60}))
+    geo = {"tipo": "pos", "d": "M20", "hef": 80, "sx": 50, "sy": 50, "borda": 60}
+    av = CH.avisos_geometria(CH.normalizar({**geo, "n0134": True}))           # N-0134 pedida (21/dez: opção)
     assert any("5d = 100 mm" in a for a in av) and any("espaçamento sx" in a for a in av)
     assert any("borda 60 mm" in a for a in av)
+    av = CH.avisos_geometria(CH.normalizar(geo))                              # padrão: só o ACI 318-19 17.9
+    assert not any("N-0134" in a for a in av)
+    assert "espaçamento sx = 50 mm < 120 mm (6d, ACI 318-19 17.9.2)" in av                 # pós: 6·20
+    assert "distância à borda 60 mm < 120 mm (6d, ACI 318-19 Tab. 17.9.2 b)" in av
 
 
 def test_automatico_escolhe_o_menor_que_passa():

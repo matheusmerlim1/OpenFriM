@@ -29,12 +29,11 @@ QTDS = (2, 3, 4, 6, 8)                     # quantidades do ressalto (circunfer�
 R_MEMBRO_PADRAO = 50.0                     # meia seção (mm) quando a barra do apoio não é conhecida
 COBRIMENTO = 50.0                          # cobrimento sob a cabeça do chumbador pré-concretado (aviso; automático)
 FACES = ("-x", "+x", "-y", "+y")
-NOTA_SOLDA = "solda chumbador–tubo não verificada aqui (verificar a solda à parte)"
-NOTA = ("Ressalto de concreto: a barra do apoio é soldada direto nos chumbadores (sem placa), dispostos em "
-        "circunferência em volta dela e concretados no ressalto; o grupo é tratado como rígido (mesma distribuição "
-        "de forças da placa). Distâncias às bordas pelas 4 faces do ressalto, que limitam as áreas projetadas dos "
-        "cones de tração e da ruptura da borda ao corte (cada face, todo o corte); espessura do concreto = altura "
-        "do ressalto + laje. A solda chumbador–barra não é verificada aqui.")
+NOTA = ("Ressalto de concreto: a barra do apoio é soldada nos chumbadores, dispostos em circunferência em volta "
+        "dela e concretados no ressalto; grupo rígido (tração pela força axial e pelos momentos, distribuição linear, "
+        "lado comprimido desprezado; corte = resultante horizontal ÷ nº de chumbadores + parcela da torção). As 4 "
+        "faces do ressalto limitam as áreas projetadas dos cones de tração e da ruptura da borda ao corte (cada "
+        "face com todo o corte); espessura do concreto = altura do ressalto + laje.")
 
 
 def ressalto(ch: dict) -> bool:
@@ -186,7 +185,7 @@ def normalizar(c: dict) -> None:
 
 
 def avisos(ch: dict) -> list[str]:
-    """Avisos próprios do ressalto: chumbador fora do ressalto, cabeça sem cobrimento, solda não verificada."""
+    """Avisos próprios do ressalto: chumbador fora do ressalto e cabeça sem cobrimento."""
     if not ressalto(ch):
         return []
     out = []
@@ -196,5 +195,4 @@ def avisos(ch: dict) -> list[str]:
     if ch["tipo"] == "pre" and float(ch["hef"]) > float(ch["ha"]) - COBRIMENTO + 1e-6:
         out.append(f"hef = {ch['hef']:.0f} mm sem cobrimento de {COBRIMENTO:.0f} mm na espessura "
                    f"{ch['ha']:.0f} mm (ressalto + laje)")
-    out.append(NOTA_SOLDA)
     return out

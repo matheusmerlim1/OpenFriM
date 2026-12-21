@@ -20,7 +20,8 @@ ACI 318-19 Cap. 17 do genérico (nucleo/chumbadores_aci), com estas diferenças:
     ≤ 2,5. A força que a barra ancora no embutimento hef é proporcional ao comprimento: φNp = φ·As·fy·min(1; hef/ld)
     com φ = 0,75 (o da armadura de ancoragem desenvolvida pelo Cap. 25, ACI 318-19 17.5.2.1). Com hef ≥ ld a
     barra está ancorada e o limite é o escoamento (As·fy).
-A solda barra–tubo (ou barra–chapa) não é verificada; CA-50 só é soldável se especificado (CA-50 S)."""
+Ligação soldada (barra–tubo no ressalto, barra–chapa na placa): vergalhão soldável CA-50 S, especificado na nota;
+a solda do ressalto é verificada em nucleo/chumbadores_solda."""
 from __future__ import annotations
 
 import math
@@ -29,13 +30,12 @@ from nucleo import chumbadores_dados as D
 from nucleo import chumbadores_geom as G
 
 PHI_ADERENCIA, PHI_GANCHO = 0.75, 0.70
-AVISO_SOLDA = "usar vergalhão soldável (CA-50 S) — solda barra–tubo não verificada"
 ROTULOS = {"reto": "arrancamento por aderência (ACI 25.4.2.4)", "gancho": "arrancamento do gancho (17.6.3.2.2 b)"}
 NOTA = ("Vergalhão CA-50 como chumbador (pré-concretado): ACI 318-19 Cap. 17 com Ase = área nominal, aço frágil "
         "(alongamento 8 % < 14 %), cone e pryout com hef = embutimento (kc = 10), sem ruptura lateral (barra sem "
         "cabeça). Arrancamento: gancho Np = 0,9·f'c·eh·da (17.6.3.2.2 b, 3·da ≤ eh ≤ 4,5·da, φ 0,70); barra reta "
         "pela aderência φ·As·fy·min(1; hef/ld), ld do ACI 318-19 25.4.2.4 (Ktr = 0, ψg 1,15, ≥ 300 mm; φ 0,75 "
-        "como armadura de ancoragem, 17.5.2.1). Usar vergalhão soldável (CA-50 S); solda não verificada.")
+        "como armadura de ancoragem, 17.5.2.1). Vergalhão soldável CA-50 S.")
 
 
 def e_vergalhao(ch: dict) -> bool:
@@ -116,7 +116,7 @@ def vista(ch: dict, n: int) -> str:
 
 
 def avisos(ch: dict) -> list[str]:
-    """Gancho curto (eh < 3·da), barra reta sem o comprimento de ancoragem e a solda (CA-50 S)."""
+    """Gancho curto (eh < 3·da) e barra reta sem o comprimento de ancoragem."""
     da = D.diametro(ch["d"])[0]
     out = []
     if ch.get("ponta") == "gancho" and eh_calculo(ch) is None:
@@ -125,5 +125,4 @@ def avisos(ch: dict) -> list[str]:
     if eh_calculo(ch) is None and float(ch["hef"]) < ld(ch) - 1e-6:
         out.append(f"embutimento {float(ch['hef']):.0f} mm < ld = {ld(ch):.0f} mm: barra reta ancorada só em parte "
                    "(aderência proporcional, ACI 318-19 25.4.2.4)")
-    out.append(AVISO_SOLDA)
     return out

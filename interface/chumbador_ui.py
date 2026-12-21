@@ -11,12 +11,14 @@ laje (bordas e espessura pela geometria); diâmetro, material, embutimento hef,
 concreto (f'c, fissurado, borda, espessura), Np do fabricante (pós-instalado), automático, graute e fator das
 reações. Vergalhão (21/dez): material "Vergalhão CA-50" troca os diâmetros pela série Ø8…Ø32, fixa o pré-concretado e
 mostra a ponta (reta / com gancho) e o eh do gancho (nucleo/chumbadores_vergalhao). A verificação sai depois da
-análise: tabela Chumbadores (Ctrl+T), log e rótulo na vista (nucleo/chumbadores)."""
+análise: tabela Chumbadores (Ctrl+T), log e rótulo na vista (nucleo/chumbadores). Solda barra–membro do ressalto e
+mínimos da N-0134 (opção): interface/chumbador_solda_ui."""
 from __future__ import annotations
 
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout,
                                QGroupBox, QHBoxLayout, QLabel, QSpinBox, QVBoxLayout, QWidget)
 
+from interface import chumbador_solda_ui as SU
 from interface.esboco.paineis import _spin, estreitar
 from nucleo import chumbadores as CH
 from nucleo import chumbadores_adm as ADM
@@ -28,8 +30,8 @@ from nucleo import chumbadores_geom as G
 
 TITULO = "Chumbador (base em concreto)"
 AUTO = {False: ("Automático: menor diâmetro e hef que passam",
-                "Testa os diâmetros da mesma família (métrica ou polegada), do menor para o maior, e em cada um a hef a "
-                "partir da digitada (pós-instalado: a partir de 5d)"),
+                "Testa os diâmetros da mesma família (métrica ou polegada), do menor para o maior, e em cada um a hef "
+                "a partir da digitada (com a N-0134, pós-instalado a partir de 5d)"),
         True: ("Automático: menor tamanho do produto que passa",
                "Testa os tamanhos do produto escolhido, do menor para o maior, cada um com a hef do ETA / o "
                "embutimento da tabela do catálogo"),
@@ -183,9 +185,10 @@ class DialogoChumbador(QDialog):
         self.sp_fator.setToolTip("Fator que leva a reação ao valor de cálculo do ACI 318. Automático: 1,6 nas "
                                  "combinações de serviço (ASD) e 1,0 nas já majoradas.")
         f2.addRow("Fator das reações:", self.sp_fator)
+        SU.criar(self, f1, f2, d)
         h.addWidget(g2)
         for cb in (self.cb_prod, self.cb_tipo, self.cb_lig, self.cb_qtd, self.cb_n, self.cb_d, self.cb_mat,
-                   self.cb_ponta, self.cb_crit, self.cb_tipos, self.cb_fs):
+                   self.cb_ponta, self.cb_crit, self.cb_tipos, self.cb_fs, self.cb_eletrodo):
             estreitar(cb)
         self.lb_nota = QLabel(D.NOTA)
         self.lb_nota.setWordWrap(True)
@@ -209,6 +212,7 @@ class DialogoChumbador(QDialog):
                   self.sp_ha, self.sp_np, self.sp_raio, self.sp_bx, self.sp_by, self.sp_hp, self.sp_laje, self.sp_eh):
             w.valueChanged.connect(lambda *_: self._atualizar())
         self.ck_nauto.toggled.connect(lambda *_: self._atualizar())
+        SU.conectar(self, self._atualizar)
         self._ligacao(False)
         self._produto()
 
@@ -278,7 +282,7 @@ class DialogoChumbador(QDialog):
             f1.setRowVisible(w, res)
         for w in (self.sp_borda, self.sp_ha):
             f2.setRowVisible(w, not res)
-        for w in (self.sp_bx, self.sp_by, self.sp_hp, self.sp_laje):
+        for w in (self.sp_bx, self.sp_by, self.sp_hp, self.sp_laje, *SU.widgets(self)):
             f2.setRowVisible(w, res)
         if res and trocou and not self._prod():
             self.cb_tipo.setCurrentIndex(self.cb_tipo.findData("pre"))
@@ -331,6 +335,7 @@ class DialogoChumbador(QDialog):
         self.f1.setRowVisible(self.ck_graute, not prod and self.cb_lig.currentData() != "ressalto")
         for w in (self.cb_crit, self.cb_tipos):
             self.f1.setRowVisible(w, todos)
+        self.f1.setRowVisible(self.ck_n0134, not prod)                # produto: mínimos do ETA / catálogo
         self.f1.setRowVisible(self.cb_fs, todos or K.admissivel(prod))
         self.sp_hef.setEnabled(not prod)
         chave = D.TODOS if todos else bool(prod)
@@ -355,11 +360,12 @@ class DialogoChumbador(QDialog):
                 "ligacao": self.cb_lig.currentData(), "n": self.cb_n.currentData(),
                 "n_auto": self.ck_nauto.isChecked(), "raio": self.sp_raio.value() or None,
                 "bx": self.sp_bx.value(), "by": self.sp_by.value(), "hp": self.sp_hp.value(),
-                "laje": self.sp_laje.value(), "ponta": self.cb_ponta.currentData(), "eh": self.sp_eh.value() or None}
+                "laje": self.sp_laje.value(), "ponta": self.cb_ponta.currentData(), "eh": self.sp_eh.value() or None,
+                **SU.valores(self)}
 
     def _atualizar(self):
-        """Liga o Np só no pós-instalado; mostra a hef do produto e os avisos de geometria (genérico: mínimos da
-        N-0134 e ACI 17.9.4; produto: smin, cmin e hmin do ETA)."""
+        """Liga o Np só no pós-instalado; mostra a hef do produto e os avisos de geometria (genérico: mínimos do
+        ACI 318-19 17.9 e, se marcada, da N-0134; produto: smin, cmin e hmin do ETA)."""
         prod = self._prod()
         self.sp_np.setEnabled(self.cb_tipo.currentData() == "pos")
         if prod and self.cb_d.currentData():

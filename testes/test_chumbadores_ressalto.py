@@ -106,7 +106,10 @@ def test_raio_pela_secao_do_tubo_e_resultado_da_analise(tmp_path):
     assert G.raio(r["ch"]) == pytest.approx(84.0 + 5 / 8 * 25.4 / 2)
     assert r["texto"] == ('4 × 5/8" ASTM F1554 Gr 36, hef 250 mm (pré-concretado) em ressalto 300 × 300 × 300 mm '
                           "(R 92 mm), soldados na barra")
-    assert G.NOTA_SOLDA in r["avisos"] and "ressalto" in CH.rotulo_vista(r) and G.NOTA in CH.nota_relatorio([r])
+    assert "ressalto" in CH.rotulo_vista(r) and G.NOTA in CH.nota_relatorio([r])
+    # 21/dez: a solda barra–membro é verificada (razão "solda"), não vira aviso de "verificar à parte"
+    assert not any("solda" in a for a in r["avisos"]) and r["razoes"]["solda"] > 0
+    assert "não é verificada" not in CH.nota_relatorio([r]) and "Solda barra–membro" in CH.nota_relatorio([r])
     assert "ressalto 300 × 300 × 300 mm" in CH.resumo(r)
     nome, cols, lin = CH.tabela(p, [rod])
     assert "ressalto" in lin[0][1]
@@ -135,7 +138,7 @@ def test_produto_de_catalogo_no_ressalto_usa_as_4_faces():
     longe = CH.normalizar({**ch, "bx": 5000, "by": 5000})
     from nucleo import chumbadores_en1992 as E
     assert E.n_cone(ch, f["P"]) < E.n_cone(longe, f["P"])            # as faces cortam Ac,N
-    assert any("solda" in a for a in CH.avisos_geometria(ch))
+    assert not any("solda" in a for a in CH.avisos_geometria(ch)) and r["razoes"]["solda"] > 0   # verificada
 
 
 def test_gravado_no_2k_e_arquivo_antigo_e_placa():

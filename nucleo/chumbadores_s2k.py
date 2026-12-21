@@ -1,7 +1,9 @@
 """Gravação dos chumbadores no .$2k (tabela OPENSEES INTERFACE - CHUMBADORES; o arquivo só do SAP2000 não leva).
 Colunas de 21/dez: Produto, AutoCriterio, AutoTipos, CargaFs; ligação (Ligacao, N, NAuto, Raio, Bx, By, Hp, Laje) —
 arquivo sem elas = placa de base, genérico. Vergalhão (21/dez): Ponta (reto/gancho), Eh (mm; 0 = 4,5·d) — arquivo sem
-elas = reto; Material "CA-50" e Diametro "V16" etc. nas colunas de sempre. Reexportado por nucleo/chumbadores."""
+elas = reto; Material "CA-50" e Diametro "V16" etc. nas colunas de sempre. Mínimos da N-0134 (N0134) e solda
+barra–membro do ressalto (SoldaB, SoldaLw, Eletrodo, SoldaLinhas), 21/dez — arquivo sem elas = sem N-0134 (mínimos do
+ACI 318-19 17.9) e a solda padrão. Reexportado por nucleo/chumbadores."""
 from __future__ import annotations
 
 from nucleo import chumbadores_catalogo as K
@@ -22,7 +24,11 @@ def linhas_s2k(m, nome_junta) -> list[dict]:
                     "CargaFs": ch.get("carga_fs", "estatica"), "Ligacao": ch.get("ligacao", "placa"),
                     "N": int(ch.get("n", D.PADRAO["n"])), "NAuto": bool(ch.get("n_auto")),
                     "Raio": float(ch.get("raio") or 0.0), "Ponta": ch.get("ponta") or "reto",
-                    "Eh": float(ch.get("eh") or 0.0),
+                    "Eh": float(ch.get("eh") or 0.0), "N0134": bool(ch.get("n0134")),
+                    "SoldaB": float(ch.get("solda_b", D.PADRAO["solda_b"])),
+                    "SoldaLw": float(ch.get("solda_lw", D.PADRAO["solda_lw"])),
+                    "Eletrodo": ch.get("solda_eletrodo", D.PADRAO["solda_eletrodo"]),
+                    "SoldaLinhas": int(ch.get("solda_linhas", D.PADRAO["solda_linhas"])),
                     **{c: float(ch.get(k, D.PADRAO[k])) for k, c in (("bx", "Bx"), ("by", "By"), ("hp", "Hp"),
                                                                        ("laje", "Laje"))}})
     return out
@@ -58,6 +64,16 @@ def _ligacao(r: dict) -> dict:
     return out
 
 
+def _solda(r: dict) -> dict:
+    """N-0134 e solda do ressalto (colunas de 21/dez; arquivo antigo = sem N-0134, solda padrão)."""
+    out = {"n0134": _sim(r.get("N0134"))}
+    for k, c in (("solda_b", "SoldaB"), ("solda_lw", "SoldaLw"), ("solda_linhas", "SoldaLinhas")):
+        v = r.get(c)
+        out[k] = D.PADRAO[k] if v in (None, "") else float(str(v).replace(",", "."))
+    out["solda_eletrodo"] = str(r.get("Eletrodo") or D.PADRAO["solda_eletrodo"]).strip()
+    return out
+
+
 def ler_s2k(linhas: list[dict] | None, junta) -> dict:
     from nucleo.chumbadores import normalizar
     out = {}
@@ -77,6 +93,7 @@ def ler_s2k(linhas: list[dict] | None, junta) -> dict:
             ch.update(_ligacao(r))
             ch["ponta"] = str(r.get("Ponta") or "reto").strip()                    # vergalhão (21/dez)
             ch["eh"] = float(str(r.get("Eh") or 0).replace(",", ".")) or None
+            ch.update(_solda(r))
             out[junta(r["Joint"])] = normalizar(ch)
         except (KeyError, ValueError, TypeError):
             continue

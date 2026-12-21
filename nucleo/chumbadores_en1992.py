@@ -47,7 +47,7 @@ ROTULOS = {"aco_tracao": "aço à tração (EN 1992-4 7.2.1.3)", "cone": "ruptur
            "interacao": "interação tração × corte (7.2.3)"}
 TRACAO, CORTE = ("aco_tracao", "cone", "pullout", "fendilhamento"), ("aco_corte", "borda", "pryout")
 NOTA = ("Chumbador de catálogo pela EN 1992-4 com os dados do ETA do fabricante (resistência característica ÷ γM do "
-        "ETA). Placa de base rígida (mesma distribuição de forças do chumbador genérico); fck = f'c informado, ψc "
+        "ETA); fck = f'c informado, ψc "
         "em degraus pela classe do concreto; carga permanente sem redução de aderência (ψsus = 1); corte sem braço "
         "de alavanca.")
 
