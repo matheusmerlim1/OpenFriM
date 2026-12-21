@@ -106,3 +106,34 @@ def test_sem_a_opcao_o_chumbador_sai(j):
     j.pcc.definir("chumbador", "")
     assert not j.w_cc_chumb.isVisibleTo(j.pcc)
     assert j.cc_aplicar() and a not in m.chumbadores and a in m.restricoes
+
+
+def test_fixacao_titulo_caixa_concreto_e_fc(j):
+    """21/dez: o botão Fixação abre o painel com o título "Fixação" (não aplica carga); a base em concreto com
+    chumbadores é uma caixa de marcar e, marcada, pede o f'c do concreto (MPa) no próprio painel."""
+    from PySide6.QtWidgets import QCheckBox
+    m = j.proj.sap
+    j.abrir_carga_clique("apoio")
+    assert j.pcc.lb_titulo.text() == "Fixação"
+    ck, fc = j.pcc.campos["chumbador"], j.pcc.campos["fc"]
+    assert isinstance(ck, QCheckBox) and not ck.isChecked()
+    assert not fc.isVisibleTo(j.pcc)                                    # f'c só com a caixa marcada
+    j.cc_definir_selecao(j.pes)
+    ck.setChecked(True)
+    assert fc.isVisibleTo(j.pcc) and j.w_cc_chumb.isVisibleTo(j.pcc)
+    assert fc.value() == pytest.approx(CH.normalizar(None)["fc"])
+    fc.setValue(30.0)
+    assert "fc" not in j.cc_parametros() and j.cc_parametros()["chumb"]["fc"] == 30.0
+    dlg = j.cc_chumb_editar(executar=False)
+    assert dlg.sp_fc.value() == pytest.approx(30.0)                     # a janela abre com o f'c do painel
+    dlg.sp_fc.setValue(35.0)
+    j.cc_chumb_definir(dlg.valores())
+    assert fc.value() == pytest.approx(35.0)                            # e o devolve ao painel
+    assert j.cc_aplicar()
+    assert all(c["fc"] == 35.0 for c in m.chumbadores.values()) and set(m.chumbadores) == set(j.pes)
+    j.abrir_carga_clique(editando=("fixacao", j.pes[0]))
+    assert j.pcc.lb_titulo.text() == "Fixação — editar"
+    assert j.pcc.campos["chumbador"].isChecked() and j.pcc.campos["fc"].value() == pytest.approx(35.0)
+    j.cc_fechar()
+    j.abrir_carga_clique("no")
+    assert j.pcc.lb_titulo.text() == "Cargas" and "fc" not in j.pcc.campos

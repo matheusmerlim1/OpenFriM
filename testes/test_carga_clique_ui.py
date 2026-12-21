@@ -63,7 +63,7 @@ def test_forca_no_no_por_clique_com_previa_e_desfazer(j, tmp_path):  # noqa: F81
     m, n, fs = _modelo(j, tmp_path)
     assert "Cargas" in j._acoes_cm and "Conferir entradas" in j._acoes_cm
     j._acoes_cm["Cargas"].trigger()                          # corpo do botão Cargas ▾ = Força no nó
-    assert j.cc_ativo() and j.pilha.currentWidget() is j.area_cc and j.pcc.lb_titulo.text() == "Cargas e fixações"
+    assert j.cc_ativo() and j.pilha.currentWidget() is j.area_cc and j.pcc.lb_titulo.text() == "Cargas"
     assert j.cc_tipo == "no"
     j.pcc.definir("padrao", "SC")
     j.pcc.definir("valor", 5.0)

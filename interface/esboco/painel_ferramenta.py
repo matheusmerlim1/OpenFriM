@@ -3,7 +3,8 @@ Chanfro, Aparar/Estender): título com ✓/✗, ajuda, o que foi selecionado na 
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QComboBox, QCompleter, QFormLayout, QGroupBox, QLabel, QLineEdit, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QCompleter, QFormLayout, QGroupBox, QLabel, QLineEdit,
+                               QVBoxLayout, QWidget)
 
 from interface.esboco.paineis import _cabecalho, botao_recarregar, _spin, estreitar
 from interface.seletor_perfil import SeletorPerfil
@@ -86,7 +87,8 @@ class PainelFerramenta(QWidget):
         """campos = [(chave, rótulo, "num", valor, (mín, máx, sufixo, casas)) | (chave, rótulo, "opcao", valor,
         {dado: texto}) | (chave, rótulo, "perfil", nome, [nomes sugeridos]) — perfil: lista editável (digita o nome)
         | (chave, rótulo, "secao", nome, {tipo: {norma: [nomes]}}) — seção: Tipo › Norma › tamanho (SeletorPerfil)
-        | (chave, rótulo, "texto", valor, dica)]."""
+        | (chave, rótulo, "texto", valor, dica) | (chave, rótulo, "marcar", valor, dado_ligado) — caixa de marcar:
+        valores() devolve dado_ligado marcada e "" desmarcada (21/dez)]."""
         self.usar_extra(None)
         self.lb_titulo.setText(titulo)
         self.lb_ajuda.setText(ajuda)
@@ -104,6 +106,11 @@ class PainelFerramenta(QWidget):
                 w.setPlaceholderText(str(extra or ""))
                 w.setToolTip(str(extra or ""))
                 w.textChanged.connect(lambda _: self.mudou.emit())
+            elif tipo == "marcar":                              # caixa de marcar (21/dez)
+                w = QCheckBox()
+                w.dado = extra
+                w.setChecked(valor == extra or valor is True)
+                w.toggled.connect(lambda _: self.mudou.emit())
             elif tipo == "secao":                               # Tipo › Norma/família › tamanho (18/dez)
                 w = SeletorPerfil(extra, str(valor))
                 for cb in (w.cb_grupo, w.cb_sub, w.cb_perfil):
@@ -137,12 +144,16 @@ class PainelFerramenta(QWidget):
         self.lb_sel.setText(txt)
 
     def valores(self) -> dict:
-        return {k: (w.text().strip() if isinstance(w, (QLineEdit, SeletorPerfil)) else w.value() if hasattr(w, "value") else
+        return {k: ((w.dado if w.isChecked() else "") if isinstance(w, QCheckBox) else
+                    w.text().strip() if isinstance(w, (QLineEdit, SeletorPerfil)) else
+                    w.value() if hasattr(w, "value") else
                     w.currentText().strip() if w.isEditable() else w.currentData()) for k, w in self.campos.items()}
 
     def definir(self, chave: str, valor):
         w = self.campos[chave]
-        if isinstance(w, (QLineEdit, SeletorPerfil)):
+        if isinstance(w, QCheckBox):
+            w.setChecked(valor == w.dado or valor is True)
+        elif isinstance(w, (QLineEdit, SeletorPerfil)):
             w.setText(str(valor))
         elif hasattr(w, "setValue"):
             w.setValue(float(valor))

@@ -14,9 +14,9 @@ from interface.janela.carga_clique_vista import CargaCliqueVistaMixin
 from nucleo import carga_clique as CC
 from nucleo.edicao.constantes import APOIOS
 
-TITULO = "Cargas e fixações"
+TITULO = "Cargas e fixações"            # mensagens; o título do painel é "Fixação" ou "Cargas" (21/dez)
 SIM = {"": "Não", "sim": "Sim"}
-LIGADO = {"variavel": "trap", "trecho": "sim", "atrito": "sim", "chumbador": "sim"}     # campo de lista → bool em nucleo/carga_clique
+LIGADO = {"variavel": "trap", "trecho": "sim", "atrito": "sim", "chumbador": "sim"}  # → bool em nucleo/carga_clique
 
 
 class CargaCliqueMixin(CargaCliqueVistaMixin):
@@ -134,7 +134,8 @@ class CargaCliqueMixin(CargaCliqueVistaMixin):
                     ("gdl", "GDL presos (Personalizado)", "texto", p["gdl"], "ex.: U1 U2 U3 R3"),
                     ("atrito", "Deslizante com atrito", "opcao", p["atrito"], SIM),
                     ("mu", "Coeficiente de atrito μ", "num", p["mu"], (0.0, 2.0, "", 3)),
-                    ("chumbador", "Chumbador (base em concreto)", "opcao", p["chumbador"], SIM)]
+                    ("chumbador", "Base em concreto (chumbadores)", "marcar", p["chumbador"], "sim"),
+                    ("fc", "Concreto f'c", "num", self._cc_fc(), (10.0, 120.0, " MPa", 1))]
         un = CC.UNIDADE[t]
         dirs = dict(CC.DIRECOES) if t != "momento" else {k: f"Eixo {v.split()[0].replace('Gravidade', '−Z')}"
                                                          for k, v in CC.DIRECOES.items() if k != "Gravity"}
@@ -163,7 +164,7 @@ class CargaCliqueMixin(CargaCliqueVistaMixin):
         return campos
 
     def _cc_carregar(self):
-        titulo = TITULO + (" — editar" if self.cc_editando else "")
+        titulo = ("Fixação" if self.cc_tipo == "apoio" else "Cargas") + (" — editar" if self.cc_editando else "")
         self.pcc.carregar(titulo, self._cc_ajuda()[0].upper() + self._cc_ajuda()[1:], self._cc_campos())
         self.cc_norma.setVisible(self.cc_tipo in CC.NORMA and not self.cc_editando)
         if self.cc_tipo in CC.NORMA and self.cc_tipo != self.cc_norma.tipo:
@@ -183,7 +184,10 @@ class CargaCliqueMixin(CargaCliqueVistaMixin):
         self.desenhar()
 
     def _cc_guardar(self):
-        self._cc_par.update(self.pcc.valores())
+        v = self.pcc.valores()
+        if "fc" in v:                                               # f'c do painel vai para os dados do chumbador
+            self._cc_par["chumb"] = {**(self._cc_par.get("chumb") or {}), "fc": float(v.pop("fc"))}
+        self._cc_par.update(v)
 
     def _cc_habilitar(self):
         """Liga/desliga e mostra/esconde os campos conforme as escolhas (componentes, trapézio, trecho, pressão,
@@ -215,12 +219,13 @@ class CargaCliqueMixin(CargaCliqueVistaMixin):
             c["gdl"].setEnabled(v["apoio"] == CC.APOIO_PERSONALIZADO)
             c["mu"].setEnabled(v["atrito"] == "sim")
             self._cc_chumb_mostrar(v["chumbador"] == "sim")
+            f.setRowVisible(c["fc"], v["chumbador"] == "sim")
         if "padrao" in c and v["padrao"] in self.proj.sap.padroes:
             self._cc_mostrar_padrao()
 
     # ---- chumbador (base em concreto) no apoio ----------------------------------------------------------------
     def _cc_chumb_mostrar(self, ligado: bool):
-        """Botão "Dados do chumbador…" e o resumo logo abaixo da opção Chumbador (só com a opção Sim)."""
+        """Botão "Dados do chumbador…" e o resumo logo abaixo do f'c (só com "Base em concreto" marcada)."""
         from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
         from nucleo import chumbadores as CH
         if getattr(self, "w_cc_chumb", None) is None:
@@ -240,7 +245,7 @@ class CargaCliqueMixin(CargaCliqueVistaMixin):
             return
         ch = CH.normalizar(self._cc_par.get("chumb"))
         self.lb_cc_chumb.setText(CH.texto(ch) + (" — automático" if ch["auto"] else ""))
-        self.pcc.usar_extra(self.w_cc_chumb, apos="chumbador")
+        self.pcc.usar_extra(self.w_cc_chumb, apos="fc")
 
     def cc_chumb_editar(self, executar: bool = True):
         """Abre a janela do chumbador; OK guarda os dados no painel (gravados no modelo com ✓ / Recarregar).
@@ -255,7 +260,14 @@ class CargaCliqueMixin(CargaCliqueVistaMixin):
 
     def cc_chumb_definir(self, dados: dict):
         self._cc_par["chumb"] = dict(dados)
+        if "fc" in self.pcc.campos:                                 # f'c da janela volta ao campo do painel
+            self.pcc.definir("fc", self._cc_fc())
         self._cc_mudou()
+
+    def _cc_fc(self) -> float:
+        """f'c do concreto (MPa) dos dados do chumbador (padrão de nucleo/chumbadores_dados se ainda não há)."""
+        from nucleo import chumbadores_dados as D
+        return float((self._cc_par.get("chumb") or {}).get("fc") or D.PADRAO["fc"])
 
     def _cc_mudou(self):
         self._cc_guardar()
@@ -272,7 +284,7 @@ class CargaCliqueMixin(CargaCliqueVistaMixin):
 
     def cc_parametros(self) -> dict:
         """Parâmetros do painel no formato de nucleo/carga_clique (listas Sim/Não viram bool; norma = id + params)."""
-        par = {**self._cc_par, **self.pcc.valores()}
+        par = {**self._cc_par, **{k: v for k, v in self.pcc.valores().items() if k != "fc"}}
         for k, lig in LIGADO.items():
             par[k] = par.get(k) == lig
         if self.cc_tipo in CC.NORMA and getattr(self, "cc_norma", None) is not None and self.cc_norma.id():
