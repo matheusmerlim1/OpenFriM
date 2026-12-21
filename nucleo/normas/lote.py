@@ -181,14 +181,15 @@ def _combo(cd: Combo, ci: int, frs, tab, porc, itens, preps, inteira, razoes, me
 
 def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> dict:
     """{barra: razão, equação, combinação…} de Projeto.verificar_aisc: as barras com estações em alguma combinação,
-    em ordem, das formas verificadas pela norma (cantoneira só na AISC 360)."""
+    em ordem, das formas verificadas pela norma (cantoneira simples e dupla só na AISC 360, sem lote)."""
     from ..conversor_sap import FORMAS_VERIFICADAS
     from . import NORMAS
     from .aisc360_16 import Secao
     from dataclasses import replace
     from .composto import verificavel
     from .destravado import fatores
-    formas = FORMAS_VERIFICADAS + (("Angle",) if norma.startswith("AISC 360") or "14762" in norma else ())
+    formas = FORMAS_VERIFICADAS + (("Angle",) if norma.startswith("AISC 360") or "14762" in norma else ()) + \
+        (("Double Angle",) if norma.startswith("AISC 360") else ())
     com = set().union(*(cd.pos for cd in dados)) if dados else set()
     pelo_obj: set = set()
     ks = fatores(sap, pelo_obj)                      # comprimentos destravados por eixo, como o SAP2000 (19/dez)

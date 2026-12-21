@@ -14,7 +14,8 @@ A leitura pelo COM fica em nucleo.sw_com (só com o SOLIDWORKS instalado); aqui 
 Propriedades: calculadas pelo contorno do esboço do perfil (exatas, também para perfis de biblioteca da empresa).
 Orientação e ponto de inserção de cada barra: o contorno do perfil é encaixado no corte do sólido (ângulo de
 rotação, espelhamento e posição da linha em relação ao perfil) → "ang", "cardinal" e, se a linha não passa por um
-ponto cardinal, "jt_off" (deslocamento do nó), como o SAP2000."""
+ponto cardinal, "jt_off" (deslocamento do nó), como o SAP2000. Duas cantoneiras na mesma linha (pontas ou costas
+encostadas) viram uma barra 2LU/2L (nucleo.sw_pares); nenhuma barra sobreposta some sem aviso."""
 from __future__ import annotations
 
 import math
@@ -256,24 +257,28 @@ def aplicar(m, dados: dict, tol: float = 1.0, progresso=None) -> dict:
     {"barras": [...], "secoes": [...], "materiais": [...], "avisos": [...]}. progresso(k, n, etapa): por barra."""
     from .esboco import esboco_do_modelo, nova_linha
     from .modelador import importar_linhas
-    from .edicao.filtro_geo import linhas_perto, na_reta as _na_linha
+    from .edicao.filtro_geo import linhas_perto
     from .sw_sem_perfil import so_esboco as _so_esboco, tubo_pelo_nome
+    from .sw_pares import linha_repetida, parear, secao_composta
     avisos, cache, novas_tot, secoes, mats, por_rec = [], {}, [], [], [], {}
     memo: dict = {}                    # mesmo perfil e mesmo corte (tubos iguais): o encaixe é o mesmo (16/dez)
-    feitas, total = 0, sum(len(mb.get("barras") or []) for mb in dados.get("membros", []))
+    dados, compostos, av0 = parear(dados, tol)       # 2 cantoneiras na mesma linha → 2LU / 2L (nucleo.sw_pares)
+    avisos += av0
+    membros = list(dados.get("membros", [])) + compostos
+    feitas, total = 0, sum(len(mb.get("barras") or []) for mb in membros)
 
     def encaixar(contorno, S, girar=True):
         k = (id(contorno), S.shape, S.tobytes(), girar)
         if k not in memo:
             memo[k] = _encaixar(contorno, S, girar)
         return {**memo[k], "linha": np.array(memo[k]["linha"], float)}
-    for mb in dados.get("membros", []):
-        if not mb.get("segs") and tubo_pelo_nome(mb.get("perfil", "")):
+    for mb in membros:
+        if not mb.get("segs") and not mb.get("parametrico") and tubo_pelo_nome(mb.get("perfil", "")):
             mb = {**mb, "segs": tubo_pelo_nome(mb["perfil"])}      # tubo sem esboço legível: Ø × parede do nome
         if not mb.get("barras"):
             avisos.append(f"{mb.get('recurso', '?')}: sem linhas — ignorado")
             continue
-        if not mb.get("segs"):
+        if not mb.get("segs") and not mb.get("parametrico"):
             avisos.append(f"{mb.get('recurso', '?')}: sem esboço do perfil — " + _so_esboco(m, mb, tol))
             continue
         mat, props, av = material_do_sw(mb.get("material") or dados.get("material", ""), m.materiais)
@@ -281,7 +286,8 @@ def aplicar(m, dados: dict, tol: float = 1.0, progresso=None) -> dict:
             avisos.append(av)
         familia = Path(mb.get("biblioteca", "")).stem or "SOLIDWORKS"
         try:
-            nome, ent, esp = _secao(m, mb, mat, props, familia, cache)
+            nome, ent, esp = (secao_composta(m, mb, mat, props, cache) if mb.get("parametrico") else
+                              _secao(m, mb, mat, props, familia, cache))
         except ValueError as ex:
             avisos.append(f"{mb.get('recurso', '?')} ({mb.get('perfil', '')}): perfil não lido ({ex}) — "
                           + _so_esboco(m, mb, tol))
@@ -325,19 +331,16 @@ def aplicar(m, dados: dict, tol: float = 1.0, progresso=None) -> dict:
             antes = set(m.barras)
             fs = importar_linhas(m, [(a, b)], sec, tol=tol)
             if not fs and not set(m.barras) - antes:        # a linha já tinha barra (outro membro no mesmo esboço)
-                ja = sorted({bb["secao"] for f, bb in m.barras.items() if _na_linha(m.juntas[bb["i"]], a, b, tol)
-                             and _na_linha(m.juntas[bb["j"]], a, b, tol)} - {sec})
-                if ja:
-                    avisos.append(f"{mb.get('recurso', '?')} ({sec}): linha {np.round(a).tolist()}→{np.round(b).tolist()} "
-                                  f"já é de outro membro ({', '.join(ja)}) — dois perfis sobrepostos no SOLIDWORKS; "
-                                  "ficou o primeiro")
+                fs, av = linha_repetida(m, mb, br, a, b, sec, tol)
+                avisos += av
             for f in fs:
                 bb = m.barras[f]
                 bb["cardinal"], bb["ang"] = card, ang
                 if off:
                     bb["jt_off"] = {"sis": "Local", "i": list(off), "j": list(off)}
             novas_tot += fs
-            por_rec.setdefault(mb.get("recurso", ""), []).append((a, b))
+            for rec in mb.get("recursos") or [mb.get("recurso", "")]:
+                por_rec.setdefault(rec, []).append((a, b))
             # linha do esboço com o perfil (como o membro estrutural feito aqui); a mesma linha não repete
             e = esboco_do_modelo(m)
             if not any(min(np.linalg.norm(ln["a"] - a) + np.linalg.norm(ln["b"] - b),

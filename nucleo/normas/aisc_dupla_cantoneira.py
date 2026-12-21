@@ -1,0 +1,170 @@
+"""AISC 360-16 para dupla cantoneira costas com costas (Shape "Double Angle", "2L d x b x t + g" de
+nucleo.trelica_perfis ou do .$2k), chamada por aisc360_16.verificar_barra (19/dez: os montantes/diagonais 2L da
+treliça eram analisados mas ficavam sem razão).
+
+Seção (convenção de trelica_perfis._dupla_cantoneira e do SAP2000): abas d verticais (eixo 2 = eixo de simetria =
+"y" da norma), abas b horizontais embaixo (face −2); x da norma = eixo 3. M3 > 0 comprime a face +2 (nucleo.saida_sap)
+= pontas das abas verticais ("web legs" em compressão); M3 < 0 comprime as abas horizontais.
+
+- Tração: D2 (escoamento da seção bruta, Fy·Ag); ruptura da seção líquida depende da ligação — não verificada.
+- Compressão (K = 1, Lc = L): E3 em x (flexão no plano das abas verticais) e E4 (dupla cantoneira: flexo-torção em
+  torno do eixo de simetria y, eq. E4-2 com Fcry de E3 em Lc/ry e Fcrz = G·J/(Ag·ro²)); centro de cisalhamento no
+  encontro das linhas médias das abas (xo = 0, yo = centroide − t/2). Peça composta (E6): sem o espaçamento dos
+  conectores a seção é tratada como UMA peça (soldada continuamente) — fica dito nos detalhes; com a_conector (mm)
+  usa a esbeltez modificada (Lc/r)m = √((Lc/r)² + (Ki·a/ri)²), Ki = 0,50, se a/ri > 40. Abas esbeltas: E7.1
+  (c1 = 0,22, c2 = 1,49; λr = 0,45√(E/Fy), aba horizontal em contato contínuo 0,56√(E/Fy)).
+- Flexão em x (F9, duplas cantoneiras), Cb = 1: abas verticais tracionadas (M3 < 0) — escoamento Mp = Fy·Zx ≤ 1,6·My
+  (F9-2), FLT F9-6/F9-7 (Lp, Lr, Mcr de F9-8 a F9-11) e flambagem local das abas horizontais (F10-6/F10-7, Sc até a
+  face comprimida); abas verticais comprimidas (M3 > 0, ou em alguma estação da combinação) — Mp = 1,5·My (F9-5),
+  Mcr com B negativo (F9-10/F9-13) e flambagem local das abas verticais (F10, Sc até as pontas).
+- Flexão em y (M2, eixo de simetria): a norma não tem seção própria — aproximação min(Fy·Zy, 1,6·Fy·Sy) reduzida pela
+  flambagem local das abas (F10-6/F10-7 com Sy).
+- Interação H1-1 (x = eixo 3, y = eixo 2). Sem lote (nucleo.normas.lote: preparar_lote devolve None → norma inteira)."""
+from __future__ import annotations
+
+import math
+
+KI = 0.50                    # E6: cantoneiras costas com costas
+
+
+def _fcr(Fy, Fe):
+    return Fy * 0.658 ** (Fy / Fe) if Fy / Fe <= 2.25 else 0.877 * Fe
+
+
+def geometria(sec) -> dict:
+    """b (aba horizontal), g, t, yc (centroide acima da face de baixo), yo (centroide − centro de cisalhamento)."""
+    t = sec.tf or sec.tw
+    g = float(getattr(sec, "dis", 0.0) or 0.0)
+    b = (sec.bf - g) / 2
+    d = sec.d
+    a_h, a_v = 2 * b * t, 2 * (d - t) * t
+    yc = (a_h * t / 2 + a_v * (t + (d - t) / 2)) / (a_h + a_v)
+    return {"b": b, "g": g, "t": t, "yc": yc, "yo": yc - t / 2}
+
+
+def compressao(sec, E, G, Fy, L, a_conector: float | None = None) -> tuple[float, dict]:
+    """Pn (E3 em x, E4 de dupla cantoneira, E6 se houver espaçamento, E7 abas esbeltas) e os detalhes."""
+    geo = geometria(sec)
+    rx, ry = math.sqrt(sec.Ix / sec.A), math.sqrt(sec.Iy / sec.A)
+    klx, kly = L / rx, L / ry
+    nota = "peça composta tratada como uma só (soldada continuamente; E6 sem espaçamento dos conectores)"
+    if a_conector:
+        t, b, d = geo["t"], geo["b"], sec.d                  # ri = menor raio de UMA cantoneira (aprox. de abas)
+        ri = _rz_cantoneira(d, b, t)
+        if a_conector / ri > 40:
+            kly = math.sqrt(kly ** 2 + (KI * a_conector / ri) ** 2)
+        nota = f"E6: a = {a_conector:g} mm, ri = {ri:.2f} mm, (Lc/r)m = {kly:.1f}"
+    Fcrx = _fcr(Fy, math.pi ** 2 * E / klx ** 2)
+    Fcry = _fcr(Fy, math.pi ** 2 * E / kly ** 2)
+    ro2 = geo["yo"] ** 2 + (sec.Ix + sec.Iy) / sec.A
+    H = 1 - geo["yo"] ** 2 / ro2
+    Fcrz = G * sec.J / (sec.A * ro2)
+    s = Fcry + Fcrz
+    Fcr_ft = s / (2 * H) * (1 - math.sqrt(max(1 - 4 * Fcry * Fcrz * H / s ** 2, 0.0)))
+    Fcr, modo = (Fcrx, "E3 (eixo x)") if Fcrx <= Fcr_ft else (Fcr_ft, "E4 (flexo-torção, dupla cantoneira)")
+    Ae = sec.A
+    raiz = math.sqrt(E / Fy)
+    for larg, lam_r, n in ((sec.d, 0.45 * raiz, 2), (geo["b"], (0.56 if geo["g"] <= 0 else 0.45) * raiz, 2)):
+        lam = larg / geo["t"]
+        if lam > lam_r * math.sqrt(Fy / Fcr):                # E7.1, elemento não enrijecido
+            Fel = (1.49 * lam_r / lam) ** 2 * Fy
+            be = larg * (1 - 0.22 * math.sqrt(Fel / Fcr)) * math.sqrt(Fel / Fcr)
+            Ae -= n * (larg - be) * geo["t"]
+    return Fcr * Ae, {"Fcr": Fcr, "Ae": Ae, "modo": modo, "KL/r": max(klx, kly), "Fcrx": Fcrx, "Fcry": Fcry,
+                      "Fcrz": Fcrz, "H": H, "ro2": ro2, "nota": nota}
+
+
+def _rz_cantoneira(d, b, t) -> float:
+    """Raio de giração mínimo de uma cantoneira de cantos vivos d × b × t (eixo principal menor)."""
+    A1, A2 = d * t, (b - t) * t
+    A = A1 + A2
+    xc = (A1 * t / 2 + A2 * (t + (b - t) / 2)) / A
+    yc = (A1 * d / 2 + A2 * t / 2) / A
+    Ix = t * d ** 3 / 12 + A1 * (d / 2 - yc) ** 2 + (b - t) * t ** 3 / 12 + A2 * (t / 2 - yc) ** 2
+    Iy = d * t ** 3 / 12 + A1 * (t / 2 - xc) ** 2 + t * (b - t) ** 3 / 12 + A2 * (t + (b - t) / 2 - xc) ** 2
+    Ixy = A1 * (t / 2 - xc) * (d / 2 - yc) + A2 * (t + (b - t) / 2 - xc) * (t / 2 - yc)
+    Imin = (Ix + Iy) / 2 - math.hypot((Ix - Iy) / 2, Ixy)
+    return math.sqrt(Imin / A)
+
+
+def _aba(Fy, E, lam, S) -> tuple[float, str] | None:
+    """F10-6/F10-7: flambagem local da aba (None = compacta)."""
+    lp, lr = 0.54 * math.sqrt(E / Fy), 0.91 * math.sqrt(E / Fy)
+    if lam <= lp:
+        return None
+    if lam <= lr:
+        return Fy * S * (2.43 - 1.72 * lam * math.sqrt(Fy / E)), "F10-6"
+    return 0.71 * E / lam ** 2 * S, "F10-7"
+
+
+def _mcr(E, sec, Lb, sinal: float) -> float:
+    B = sinal * 2.3 * (sec.d / Lb) * math.sqrt(sec.Iy / sec.J)
+    return 1.95 * E / Lb * math.sqrt(sec.Iy * sec.J) * (B + math.sqrt(1 + B ** 2))
+
+
+def flexao_x(sec, E, Fy, Lb, abas_v_comprimidas: bool, comprimidas_no_vao: bool = False) -> tuple[float, dict]:
+    """Mnx (F9). abas_v_comprimidas: M3 > 0 na estação; comprimidas_no_vao: em alguma estação da combinação."""
+    geo = geometria(sec)
+    St = sec.Ix / (sec.d - geo["yc"])                         # até as pontas das abas verticais (face +2)
+    Sb = sec.Ix / geo["yc"]                                   # até a face das abas horizontais (−2)
+    My = Fy * min(St, Sb)
+    if abas_v_comprimidas:
+        cands = [(1.5 * My, "F9-5"), (_mcr(E, sec, Lb, -1.0), "F9-10 (B < 0)")]
+        lb = _aba(Fy, E, sec.d / geo["t"], St)
+    else:
+        Mp = min(Fy * sec.Zx, 1.6 * My)
+        ry = math.sqrt(sec.Iy / sec.A)
+        Lp = 1.76 * ry * math.sqrt(E / Fy)
+        Lr = 1.95 * (E / Fy) * math.sqrt(sec.Iy * sec.J) / sec.Sx * math.sqrt(2.36 * Fy / E * sec.d * sec.Sx / sec.J + 1)
+        if Lb <= Lp:
+            cands = [(Mp, "F9-2")]
+        elif Lb <= Lr:
+            cands = [(Mp - (Mp - My) * (Lb - Lp) / (Lr - Lp), "F9-6")]
+        else:
+            cands = [(_mcr(E, sec, Lb, 1.0), "F9-7")]
+        if comprimidas_no_vao:
+            cands.append((_mcr(E, sec, Lb, -1.0), "F9-10 (B < 0)"))
+        lb = _aba(Fy, E, geo["b"] / geo["t"], Sb)
+    if lb is not None:
+        cands.append(lb)
+    Mn, eq = min(cands)
+    return Mn, {"eq": eq, "My": My, "S": St if abas_v_comprimidas else Sb}
+
+
+def flexao_y(sec, E, Fy) -> tuple[float, dict]:
+    """Eixo de simetria (M2): aproximação sem seção própria na norma."""
+    geo = geometria(sec)
+    Mn, eq = min(Fy * sec.Zy, 1.6 * Fy * sec.Sy), "Fy·Zy ≤ 1,6·My (aprox.)"
+    lb = _aba(Fy, E, max(sec.d, geo["b"]) / geo["t"], sec.Sy)
+    if lb is not None and lb[0] < Mn:
+        Mn, eq = lb
+    return Mn, {"eq": eq}
+
+
+def verificar(sec, E: float, nu: float, Fy: float, L: float, estacoes: dict, fator, resultado,
+              a_conector: float | None = None) -> object:
+    """Razão máxima (H1-1) da dupla cantoneira; fator(k) = 1/Ω, φ ou 1/γm; resultado = classe Resultado."""
+    G = E / (2 * (1 + nu))
+    Pnc, dc = compressao(sec, E, G, Fy, L, a_conector)
+    Pc_c, Pc_t = fator("c") * Pnc, fator("t") * Fy * sec.A
+    Mny, dy = flexao_y(sec, E, Fy)
+    Mcy = fator("b") * Mny
+    melhor = resultado()
+    for combo, pts in estacoes.items():
+        mmax = max((abs(p["M3"]) for p in pts), default=0.0)
+        comp = any(p["M3"] > 1e-6 * mmax for p in pts) if mmax > 0 else False
+        Mpos, dpos = flexao_x(sec, E, Fy, L, True)
+        Mneg, dneg = flexao_x(sec, E, Fy, L, False, comp)
+        for p in pts:
+            P = p["P"]
+            Pr, Pc = (-P, Pc_c) if P < 0 else (P, Pc_t)
+            Mcx, dx = (fator("b") * Mpos, dpos) if p["M3"] > 0 else (fator("b") * Mneg, dneg)
+            Mrx, Mry = abs(p["M3"]), abs(p["M2"])
+            a = Pr / Pc
+            mx, my = Mrx / Mcx, Mry / Mcy
+            r, eq = (a + 8 / 9 * (mx + my), "H1-1a") if a >= 0.2 else (a / 2 + mx + my, "H1-1b")
+            if r > melhor.razao:
+                melhor = resultado(r, eq, p["x"], combo, {
+                    "Pr": P, "Pc": Pc * (-1 if P < 0 else 1), "Mrx": Mrx, "Mcx": Mcx, "Mry": Mry, "Mcy": Mcy,
+                    "Cb": 1.0, "compressao": dc, "flexao_x": dx, "flexao_y": dy})
+    return melhor
