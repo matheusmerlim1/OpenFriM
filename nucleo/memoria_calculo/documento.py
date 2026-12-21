@@ -257,12 +257,14 @@ class _Doc:
         from nucleo.docx_tabela import preencher
         self.legenda("Tabela", titulo, junto=True)
         meio = (len(linhas) + 1) // 2
+        larg = larguras_conteudo(cab, linhas, fonte, self.largura_util / 2 - 0.2)
         fora = self.d.add_table(rows=1, cols=2)                    # sem estilo: sem borda
         fora.alignment = WD_TABLE_ALIGNMENT.CENTER
         for k, parte in enumerate((linhas[:meio], linhas[meio:])):
             t = fora.cell(0, k).add_table(rows=1 + len(parte), cols=len(cab))
             t.style = "Table Grid"
-            preencher(t, [cab] + parte, fonte)
+            preencher(t, [cab] + parte, fonte, larg)
+            _fixar_larguras(t, larg)
             _cabecalho_repetido(t)
             if len(linhas) <= 2 * LINHAS_CURTA:
                 _sem_quebra(t, True)

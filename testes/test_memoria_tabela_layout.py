@@ -111,19 +111,27 @@ def test_tabela_dupla_curta_nao_quebra():
 
 
 def test_metades_do_modelo():
+    """Identificação em elevação: passada A (fatias em X, vista YZ: nós e barras fora de X), passada B (fatias em
+    Y, vista XZ: só barras em X); cada nó/barra numerado numa figura só."""
     import numpy as np
     from types import SimpleNamespace
-    from nucleo.figura_metades import metades, na_metade, texto_metade
-    m = SimpleNamespace(juntas={k: np.array([1000.0 * k, 0.0, 0.0]) for k in range(6)}, barras={})
-    a, b = metades(m)
-    assert a["eixo"] == 0 and a["hi"] == 2500.0
-    P = np.array(list(m.juntas.values()))
-    assert na_metade(P, a).sum() == 3 and na_metade(P, b).sum() == 3
-    assert not (na_metade(P, a) & na_metade(P, b)).any()
-    assert texto_metade(a) == "parte 1 de 2 (X até 2.500 mm)"
-    grande = SimpleNamespace(juntas={k: np.array([10.0 * k, 0.0, 0.0]) for k in range(900)}, barras={})
-    partes = metades(grande, max_rotulos=300)                  # muitos números: mais fatias
-    assert len(partes) == 3 and sum(na_metade(np.array(list(grande.juntas.values())), f).sum() for f in partes) == 900
+    from nucleo.figura_metades import barras_na_metade, metades, na_metade, texto_metade
+    jn = {k: np.array([1000.0 * (k % 4), 1000.0 * (k // 4), 0.0]) for k in range(16)}
+    br_ = {}
+    for k in range(16):
+        if k % 4 < 3:
+            br_[len(br_) + 1] = {"i": k, "j": k + 1}                # em X
+        if k < 12:
+            br_[len(br_) + 1] = {"i": k, "j": k + 4}                # em Y
+    m = SimpleNamespace(juntas=jn, barras=br_)
+    partes = metades(m, max_rotulos=20)
+    assert {p["camera"] for p in partes} == {"yz", "xz"} and len(partes) >= 3
+    P = np.array(list(jn.values()))
+    assert sum(na_metade(P, f) for f in partes).tolist() == [1] * 16            # cada nó numa figura
+    a = np.array([jn[b["i"]] for b in br_.values()])
+    b = np.array([jn[b["j"]] for b in br_.values()])
+    assert sum(barras_na_metade(a, b, f) for f in partes).tolist() == [1] * len(br_)
+    assert "elevação" in texto_metade(partes[0])
 
 
 def test_apendices_cargas_e_identificacao():

@@ -127,9 +127,9 @@ class RelatorioMixin:
         colorida pelo deslocamento; None = a da tela); razao_limite = na vista da razão, rótulo "barra: razão" só nas
         barras acima dele (as 5 maiores se nenhuma; self._rotulos_razao); setas_memoria = forças concentradas em
         destaque (vermelho, grossas, "Q = … kN", marca no nó); nos_apoio = número dos nós com apoio (figura das
-        reações, 20/dez); caixa = enquadrar só essa região (vista ampliada); chumbadores = rótulo do chumbador nos apoios
-        (só numa figura da memória, 21/dez: nas demais poluía o desenho); metade = numerar só essa metade do modelo
-        (nucleo/figura_metades). limpa = sem cabeçalho, sem legenda e sem
+        reações, 20/dez); caixa = enquadrar só essa região (vista ampliada); chumbadores = rótulo do
+        chumbador nos apoios (só numa figura da memória, 21/dez: nas demais poluía o desenho); metade = numerar
+        só essa fatia do modelo (nucleo/figura_metades). limpa = sem cabeçalho, sem legenda e sem
         nome da vista: o texto do cabeçalho
         e os dados da legenda ficam em self.ultima_imagem (o PowerPoint os põe como texto e formas editáveis)."""
         antes = (self.cb_combo.currentText(), self.cb_vista.currentText())
@@ -248,7 +248,7 @@ class RelatorioMixin:
         img("numeracao", base, "Modelo (seções)", camera="iso", marcar={"rotulos": True})
         from nucleo.figura_metades import metades
         for k, mt in enumerate(metades(self.proj.sap), 1):    # identificação em fatias (nucleo/figura_metades)
-            img(f"numeracao_{k}", base, "Modelo (seções)", camera="iso", marcar={"rotulos": True}, metade=mt,
+            img(f"numeracao_{k}", base, "Modelo (seções)", camera=mt["camera"], marcar={"rotulos": True}, metade=mt,
                 caixa=mt["caixa"])
         img("reacoes", base, "Modelo (seções)", camera="iso", marcar={"apoios": True}, nos_apoio=True)
         from nucleo.icamento_geo import gancho_do_esboco
