@@ -1,5 +1,5 @@
 """Apêndices da memória (21/dez): aplicação de cada carregamento (saiu da seção CARREGAMENTOS, que fica só com a
-lista) e identificação dos elementos em duas figuras (metade do modelo em cada; nucleo/figura_metades)."""
+lista) e identificação dos elementos em duas figuras (números pares numa, ímpares na outra)."""
 from __future__ import annotations
 
 from nucleo.memoria import br
@@ -39,7 +39,7 @@ def aplicacao_cargas(doc, m, figuras: dict, titulo: str) -> None:
 
 
 def identificacao(doc, m, figuras: dict, titulo: str) -> None:
-    """Numeração dos nós e das barras em duas figuras (uma por fatia do modelo) e a lista de barras."""
+    """Numeração dos nós e das barras em duas figuras (números pares numa, ímpares na outra) e a lista de barras."""
     from nucleo.figura_metades import metades, texto_metade
     doc.titulo(titulo)
     partes = [(figuras.get(f"numeracao_{k}"), mt) for k, mt in enumerate(metades(m), 1)]

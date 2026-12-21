@@ -111,27 +111,15 @@ def test_tabela_dupla_curta_nao_quebra():
 
 
 def test_metades_do_modelo():
-    """Identificação em elevação: passada A (fatias em X, vista YZ: nós e barras fora de X), passada B (fatias em
-    Y, vista XZ: só barras em X); cada nó/barra numerado numa figura só."""
-    import numpy as np
+    """Identificação: duas figuras do modelo inteiro, números pares numa e ímpares na outra (cada número numa só)."""
     from types import SimpleNamespace
-    from nucleo.figura_metades import barras_na_metade, metades, na_metade, texto_metade
-    jn = {k: np.array([1000.0 * (k % 4), 1000.0 * (k // 4), 0.0]) for k in range(16)}
-    br_ = {}
-    for k in range(16):
-        if k % 4 < 3:
-            br_[len(br_) + 1] = {"i": k, "j": k + 1}                # em X
-        if k < 12:
-            br_[len(br_) + 1] = {"i": k, "j": k + 4}                # em Y
-    m = SimpleNamespace(juntas=jn, barras=br_)
-    partes = metades(m, max_rotulos=20)
-    assert {p["camera"] for p in partes} == {"yz", "xz"} and len(partes) >= 3
-    P = np.array(list(jn.values()))
-    assert sum(na_metade(P, f) for f in partes).tolist() == [1] * 16            # cada nó numa figura
-    a = np.array([jn[b["i"]] for b in br_.values()])
-    b = np.array([jn[b["j"]] for b in br_.values()])
-    assert sum(barras_na_metade(a, b, f) for f in partes).tolist() == [1] * len(br_)
-    assert "elevação" in texto_metade(partes[0])
+    from nucleo.figura_metades import metades, na_metade, texto_metade
+    par, impar = metades(SimpleNamespace(juntas={1: 0, 2: 0, 3: 0}))
+    ids = [1, 2, 3, 4, 943, 1046]
+    assert na_metade(ids, par).tolist() == [False, True, False, True, False, True]
+    assert (na_metade(ids, par) ^ na_metade(ids, impar)).all()
+    assert texto_metade(par) == "números pares" and texto_metade(impar) == "números ímpares"
+    assert metades(SimpleNamespace(juntas={1: 0})) == []
 
 
 def test_apendices_cargas_e_identificacao():

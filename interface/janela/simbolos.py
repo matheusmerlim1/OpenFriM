@@ -235,16 +235,16 @@ class SimbolosMixin:
         pl.add_mesh(nuvem.glyph(orient="u", scale=False, geom=cone), color=cor, pickable=False)
 
     def _numeros(self, pl, pts, elem, fs, ids):
-        """Números dos nós e das barras; figura da memória em metades (_metade_fig): só os da metade."""
-        from nucleo.figura_metades import barras_na_metade, na_metade
+        """Números dos nós e das barras; figura da memória (_metade_fig): só os pares ou só os ímpares."""
+        from nucleo.figura_metades import na_metade
         met = getattr(self, "_metade_fig", None)
-        k = na_metade(pts, met)
+        k = na_metade(ids, met)
         self._rotulos(pl, pts[k], [str(j) for j, x in zip(ids, k) if x], cor="#6a1b9a", tam=self._fonte() - 2)
         if len(fs):                                        # barra que é feixe de N tubos: "12 ×3" (19/dez)
             from interface.janela.feixe_vista import sufixo, tubos_por_barra
             fx = tubos_por_barra(self.proj.sap)
             meio = pts[elem].mean(axis=1)
-            kb = barras_na_metade(pts[elem[:, 0]], pts[elem[:, 1]], met)
+            kb = na_metade(fs, met)
             self._rotulos(pl, meio[kb], [f"{f}{sufixo(fx, f)}" for f, x in zip(fs, kb) if x], cor="#1b5e20",
                           tam=self._fonte() - 2)
 
