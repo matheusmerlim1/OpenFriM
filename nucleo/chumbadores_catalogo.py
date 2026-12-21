@@ -1,11 +1,18 @@
-"""Catálogo de chumbadores de fabricante (21/dez): famílias de produto com os dados do ETA para a verificação pela
-EN 1992-4 (nucleo/chumbadores_en1992.py). Os dados ficam em nucleo/dados/chumbadores_catalogo.json — acrescentar um
-fabricante ou uma família é só acrescentar dados lá (mesmas chaves). Hoje: Hilti HIT-HY 200 + HAS-D (ETA-18/0972,
-M12/M16/M20, chumbador químico aderente). Só entram produtos com resistências publicadas (ETA/ESR): chumbadores de
-catálogo só com dimensões não são verificáveis e ficam de fora."""
+"""Catálogo de chumbadores de fabricante (21/dez): famílias de produto, cada uma com o tipo (QUÍMICO = aderente,
+injeção ou ampola; MECÂNICO = expansão, jaqueta, parafuso para concreto) e o método de verificação:
+- "EN 1992-4": dados do ETA (resistências características e γM) → nucleo/chumbadores_en1992.py. Hoje: Hilti
+  HIT-HY 200 + HAS-D (ETA-18/0972, M12/M16/M20, químico).
+- "admissivel": só cargas últimas por chumbador e fator de segurança do fabricante → carga admissível do fabricante
+  (nucleo/chumbadores_adm.py). Hoje: Âncora (Catálogo Técnico 2019) — químicos QEP585, QEP400, AQI380PRO, QPO300,
+  AQA; mecânicos PBA (parabolt), CBA (jaqueta) e PCE (parafuso para concreto). Tamanho = rosca + embutimento da
+  tabela (chave '1/2h80').
+Os dados ficam em nucleo/dados/chumbadores_catalogo.json — acrescentar um fabricante ou uma família é só acrescentar
+dados lá (mesmas chaves; cada valor com a fonte). Chumbadores de catálogo só com dimensões (sem carga) não são
+verificáveis e ficam de fora."""
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 ARQUIVO = Path(__file__).resolve().parent / "dados" / "chumbadores_catalogo.json"
@@ -30,9 +37,41 @@ def familia(fid: str) -> dict:
     return fam
 
 
+TIPOS = ("químico", "mecânico")
+ADM = "admissivel"
+
+
+def metodo(fid: str) -> str:
+    """'EN 1992-4' ou 'admissivel' (carga admissível do fabricante)."""
+    return familia(fid).get("metodo", "EN 1992-4")
+
+
+def admissivel(fid: str | None) -> bool:
+    return bool(fid) and fid in familias() and metodo(fid) == ADM
+
+
+def rotulo(fid: str) -> str:
+    """Nome na lista da janela: 'Hilti HIT-HY 200 + HAS-D — químico (ETA-18/0972)' ou
+    'Âncora PBA (parabolt, expansão por torque) — mecânico (carga admissível do fabricante)'."""
+    f = familia(fid)
+    if metodo(fid) == ADM:
+        return f"{f['nome']} — {f['tipo']} (carga admissível do fabricante)"
+    m = re.match(r"^(.*) \((ETA[^)]*)\)$", f["nome"])
+    return f"{m.group(1)} — {f['tipo']} ({m.group(2)})" if m else f"{f['nome']} — {f['tipo']} ({metodo(fid)})"
+
+
+def por_tipo() -> dict[str, list[str]]:
+    """{'químico': [ids], 'mecânico': [ids]} na ordem do arquivo."""
+    out: dict[str, list[str]] = {t: [] for t in TIPOS}
+    for k, f in familias().items():
+        out.setdefault(f["tipo"], []).append(k)
+    return out
+
+
 def tamanhos(fid: str) -> tuple[str, ...]:
-    """Tamanhos da família, do menor para o maior ('M12', 'M16', 'M20')."""
-    return tuple(i["d"] for i in sorted(familia(fid)["itens"], key=lambda i: i["d_mm"]))
+    """Tamanhos da família, do menor para o maior: diâmetro e, no mesmo diâmetro, o menor embutimento
+    ('M12', 'M16', 'M20'; '1/2h50', '1/2h80', ...)."""
+    return tuple(i["d"] for i in sorted(familia(fid)["itens"], key=lambda i: (i["d_mm"], i["hef"])))
 
 
 def item(fid: str, d: str) -> dict:
@@ -55,10 +94,21 @@ def psi_c(fid: str, d: str, fck: float) -> float:
     return float(item(fid, d)[classe(fid, fck)[1]])
 
 
+def texto_tamanho(fid: str, d: str) -> str:
+    """Tamanho na tela: 'M16' (ETA) ou '1/2" hef 80' / 'Ø8 hef 45' / '1/2" prof. 80' (profundidade da tabela)."""
+    if metodo(fid) != ADM:
+        return d
+    it = item(fid, d)
+    r = it["rosca"]
+    rosca = f"Ø{r}" if r.isdigit() and int(r) > 1 else r.replace("-", " ") + '"'
+    emb = "hef" if familia(fid).get("embutimento", "").startswith("hef") else "prof."   # profundidade da tabela
+    return f"{rosca} {emb} {it['hef']:.0f}"
+
+
 def texto_item(fid: str, d: str) -> str:
-    """'Hilti HAS-D M16 (HIT-HY 200)'."""
+    """'Hilti HAS-D M16 (HIT-HY 200)' ou 'Âncora PBA 1/2" hef 80 (parabolt)'."""
     f = familia(fid)
-    return f"{f['curto']} {d} ({f['sistema']})"
+    return f"{f['curto']} {texto_tamanho(fid, d)} ({f['sistema']})"
 
 
 def avisos(ch: dict) -> list[str]:

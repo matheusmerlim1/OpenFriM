@@ -279,7 +279,8 @@ def _aplicar(m, tipo: str, sel, par: dict) -> str:
                 CH.definir(m, j, ch)
         nome = next((k for k, v in APOIOS.items() if tuple(v) == r), " ".join(g for g, x in zip(GDL, r) if x))
         nome = f"deslizante com atrito μ = {_fmt(mu)}" if mu is not None else nome
-        nome += f", chumbador {CH.texto(ch)}" + (" (automático)" if ch["auto"] else "") if ch else ""
+        auto = ch and ch["auto"] and ch["produto"] != "todos"             # "todos" já diz automático no texto
+        nome += f", chumbador {CH.texto(ch)}" + (" (automático)" if auto else "") if ch else ""
         return f"Apoio {nome} em {len(sel)} nó(s): {', '.join(map(str, sel))}"
     p = str(par.get("padrao", "")).strip().replace(" ", "_")
     if not p:
