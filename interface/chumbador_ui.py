@@ -9,7 +9,9 @@ a grade), arranjo linhas × colunas com o total e espaçamentos — ou ressalto 
 chumbadores — quantidade em circunferência (ou automática), raio (automático = barra/2 + d/2), ressalto B × L × H e
 laje (bordas e espessura pela geometria); diâmetro, material, embutimento hef,
 concreto (f'c, fissurado, borda, espessura), Np do fabricante (pós-instalado), automático, graute e fator das
-reações. A verificação sai depois da análise: tabela Chumbadores (Ctrl+T), log e rótulo na vista (nucleo/chumbadores)."""
+reações. Vergalhão (21/dez): material "Vergalhão CA-50" troca os diâmetros pela série Ø8…Ø32, fixa o pré-concretado e
+mostra a ponta (reta / com gancho) e o eh do gancho (nucleo/chumbadores_vergalhao). A verificação sai depois da
+análise: tabela Chumbadores (Ctrl+T), log e rótulo na vista (nucleo/chumbadores)."""
 from __future__ import annotations
 
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout,
@@ -105,11 +107,22 @@ class DialogoChumbador(QDialog):
         f1.addRow("Ligação:", self.cb_lig)
         self._linhas_placa(f1, d)
         self._linhas_ressalto(f1, d)
+        self.cb_mat = _combo({k: t[0] for k, t in D.MATERIAIS.items()}, d["material"])   # antes: lista de diâmetros
         self.cb_d = QComboBox()
         self._encher_d(None if d["produto"] == D.TODOS else d["produto"], d["d"])
         f1.addRow("Diâmetro:", self.cb_d)
-        self.cb_mat = _combo({k: t[0] for k, t in D.MATERIAIS.items()}, d["material"])
         f1.addRow("Material:", self.cb_mat)
+        self.cb_mat.setToolTip("Vergalhão CA-50: barra nervurada concretada junto (pré-concretado), série Ø8…Ø32 da "
+                               "NBR 7480, ponta reta ou com gancho — usar CA-50 soldável quando soldado no tubo")
+        self.cb_ponta = _combo(D.PONTAS, d["ponta"])
+        self.cb_ponta.setToolTip("Reta: arrancamento pela aderência no embutimento (ld do ACI 318-19 25.4.2.4). "
+                                 "Com gancho: Np = 0,9·f'c·eh·d (ACI 318-19 17.6.3.2.2 b)")
+        f1.addRow("Ponta do vergalhão:", self.cb_ponta)
+        self.sp_eh = _spin(0, 1000, " mm", 1, d["eh"] or 0.0)
+        self.sp_eh.setSpecialValueText("4,5·d (gancho padrão)")
+        self.sp_eh.setToolTip("Comprimento do gancho eh (da face interna da barra à ponta): de 3·d a 4,5·d no "
+                              "cálculo; abaixo de 3·d o gancho não vale e a barra é calculada como reta")
+        f1.addRow("Gancho eh:", self.sp_eh)
         self.sp_hef = _spin(1, 5000, " mm", 1, d["hef"])
         f1.addRow("Embutimento efetivo hef:", self.sp_hef)
         self.ck_auto = QCheckBox(AUTO[False][0])
@@ -172,7 +185,7 @@ class DialogoChumbador(QDialog):
         f2.addRow("Fator das reações:", self.sp_fator)
         h.addWidget(g2)
         for cb in (self.cb_prod, self.cb_tipo, self.cb_lig, self.cb_qtd, self.cb_n, self.cb_d, self.cb_mat,
-                   self.cb_crit, self.cb_tipos, self.cb_fs):
+                   self.cb_ponta, self.cb_crit, self.cb_tipos, self.cb_fs):
             estreitar(cb)
         self.lb_nota = QLabel(D.NOTA)
         self.lb_nota.setWordWrap(True)
@@ -189,10 +202,11 @@ class DialogoChumbador(QDialog):
         self.cb_prod.currentIndexChanged.connect(lambda *_: self._produto())
         self.cb_lig.currentIndexChanged.connect(lambda *_: self._ligacao(True))
         self.cb_qtd.currentIndexChanged.connect(lambda *_: self._grade())
-        for w in (self.cb_tipo, self.cb_d, self.cb_mat, self.cb_n):
+        self.cb_mat.currentIndexChanged.connect(lambda *_: self._material())
+        for w in (self.cb_tipo, self.cb_d, self.cb_n, self.cb_ponta):
             w.currentIndexChanged.connect(lambda *_: self._atualizar())
         for w in (self.sp_linhas, self.sp_colunas, self.sp_sx, self.sp_sy, self.sp_hef, self.sp_fc, self.sp_borda,
-                  self.sp_ha, self.sp_np, self.sp_raio, self.sp_bx, self.sp_by, self.sp_hp, self.sp_laje):
+                  self.sp_ha, self.sp_np, self.sp_raio, self.sp_bx, self.sp_by, self.sp_hp, self.sp_laje, self.sp_eh):
             w.valueChanged.connect(lambda *_: self._atualizar())
         self.ck_nauto.toggled.connect(lambda *_: self._atualizar())
         self._ligacao(False)
@@ -275,10 +289,25 @@ class DialogoChumbador(QDialog):
         """Diâmetros: todos os comerciais (genérico) ou os tamanhos da família do produto."""
         self.cb_d.blockSignals(True)
         self.cb_d.clear()
-        for k in (K.tamanhos(produto) if produto else D.DIAMETROS):
+        for k in (K.tamanhos(produto) if produto else self._lista()):
             self.cb_d.addItem(K.texto_tamanho(produto, k) if produto else D.texto_diametro(k), k)
         self.cb_d.setCurrentIndex(max(0, self.cb_d.findData(atual)))
         self.cb_d.blockSignals(False)
+
+    def _verg(self) -> bool:
+        """Vergalhão (material CA-50, sem produto de catálogo)?"""
+        return self.cb_mat.currentData() == D.VERGALHAO and not self._prod()
+
+    def _lista(self) -> tuple:
+        """Diâmetros do genérico: a série do vergalhão (CA-50) ou os comerciais da barra roscada."""
+        return D.VERGALHOES if self._verg() else tuple(D.DIAMETROS)
+
+    def _material(self):
+        """Troca barra roscada × vergalhão: lista de diâmetros (vergalhão: Ø16 se o atual não é da série)."""
+        if not self._prod():
+            atual = self.cb_d.currentData()
+            self._encher_d(None, atual if atual in self._lista() else ("V16" if self._verg() else D.PADRAO["d"]))
+        self._atualizar()
 
     def _prod(self) -> str | None:
         """Produto de catálogo escolhido (None = genérico ou automático entre todos)."""
@@ -293,8 +322,8 @@ class DialogoChumbador(QDialog):
         atual = self.cb_d.currentData()
         if prod and atual not in K.tamanhos(prod):
             atual = K.tamanhos(prod)[1 if len(K.tamanhos(prod)) > 1 else 0]
-        elif not prod and atual not in D.DIAMETROS:
-            atual = D.PADRAO["d"]
+        elif not prod and atual not in self._lista():
+            atual = "V16" if self._verg() else D.PADRAO["d"]
         self._encher_d(prod, atual)
         for lay, ws in ((self.f1, (self.cb_tipo, self.cb_mat, self.ck_graute)), (self.f2, (self.sp_np,))):
             for w in ws:
@@ -326,7 +355,7 @@ class DialogoChumbador(QDialog):
                 "ligacao": self.cb_lig.currentData(), "n": self.cb_n.currentData(),
                 "n_auto": self.ck_nauto.isChecked(), "raio": self.sp_raio.value() or None,
                 "bx": self.sp_bx.value(), "by": self.sp_by.value(), "hp": self.sp_hp.value(),
-                "laje": self.sp_laje.value()}
+                "laje": self.sp_laje.value(), "ponta": self.cb_ponta.currentData(), "eh": self.sp_eh.value() or None}
 
     def _atualizar(self):
         """Liga o Np só no pós-instalado; mostra a hef do produto e os avisos de geometria (genérico: mínimos da
@@ -341,6 +370,14 @@ class DialogoChumbador(QDialog):
         self.sp_sy.setEnabled(self.sp_linhas.value() > 1)
         self.lb_total.setText(f"= {self.sp_linhas.value() * self.sp_colunas.value()} chumbadores")
         self.cb_n.setEnabled(not self.ck_nauto.isChecked())
+        verg = self._verg()
+        if verg and self.cb_tipo.currentData() != "pre":                # vergalhão: sempre pré-concretado
+            self.cb_tipo.blockSignals(True)
+            self.cb_tipo.setCurrentIndex(self.cb_tipo.findData("pre"))
+            self.cb_tipo.blockSignals(False)
+        self.cb_tipo.setEnabled(not verg)
+        self.f1.setRowVisible(self.cb_ponta, verg)
+        self.f1.setRowVisible(self.sp_eh, verg and self.cb_ponta.currentData() == "gancho")
         try:
             av = CH.avisos_geometria(CH.normalizar(self.valores()))
         except ValueError as e:

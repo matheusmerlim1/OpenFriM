@@ -1,6 +1,7 @@
 """Gravação dos chumbadores no .$2k (tabela OPENSEES INTERFACE - CHUMBADORES; o arquivo só do SAP2000 não leva).
 Colunas de 21/dez: Produto, AutoCriterio, AutoTipos, CargaFs; ligação (Ligacao, N, NAuto, Raio, Bx, By, Hp, Laje) —
-arquivo sem elas = placa de base, genérico. Reexportado por nucleo/chumbadores."""
+arquivo sem elas = placa de base, genérico. Vergalhão (21/dez): Ponta (reto/gancho), Eh (mm; 0 = 4,5·d) — arquivo sem
+elas = reto; Material "CA-50" e Diametro "V16" etc. nas colunas de sempre. Reexportado por nucleo/chumbadores."""
 from __future__ import annotations
 
 from nucleo import chumbadores_catalogo as K
@@ -20,7 +21,8 @@ def linhas_s2k(m, nome_junta) -> list[dict]:
                     "AutoTipos": _sem_acento(ch.get("auto_tipos", "todos")),
                     "CargaFs": ch.get("carga_fs", "estatica"), "Ligacao": ch.get("ligacao", "placa"),
                     "N": int(ch.get("n", D.PADRAO["n"])), "NAuto": bool(ch.get("n_auto")),
-                    "Raio": float(ch.get("raio") or 0.0),
+                    "Raio": float(ch.get("raio") or 0.0), "Ponta": ch.get("ponta") or "reto",
+                    "Eh": float(ch.get("eh") or 0.0),
                     **{c: float(ch.get(k, D.PADRAO[k])) for k, c in (("bx", "Bx"), ("by", "By"), ("hp", "Hp"),
                                                                        ("laje", "Laje"))}})
     return out
@@ -73,6 +75,8 @@ def ler_s2k(linhas: list[dict] | None, junta) -> dict:
             ch["auto_tipos"] = _com_acento(r.get("AutoTipos") or "todos")
             ch["carga_fs"] = str(r.get("CargaFs") or "estatica").strip()
             ch.update(_ligacao(r))
+            ch["ponta"] = str(r.get("Ponta") or "reto").strip()                    # vergalhão (21/dez)
+            ch["eh"] = float(str(r.get("Eh") or 0).replace(",", ".")) or None
             out[junta(r["Joint"])] = normalizar(ch)
         except (KeyError, ValueError, TypeError):
             continue

@@ -4,7 +4,11 @@ Diâmetros: métricos M10…M30 (ISO 898-1, rosca grossa) e em polegadas 3/8"…
 à tração da rosca (tabelas de rosca: métrica π/4·(d − 0,9382·p)²; UNC π/4·(d − 0,9743/n)²). Abrg = área de apoio da
 cabeça/porca sextavada pesada do chumbador pré-concretado = 0,866·s² − π·d²/4 (s = abertura da chave da porca
 pesada; polegada: s = 1,5·d + 1/8"). Materiais: limite de escoamento fya e resistência à tração futa mínimos de cada
-especificação (ASTM F1554, ASTM A307, ISO 898-1); "dúctil" pelo alongamento mínimo (≥ 14 %, ACI 318-19 2.3)."""
+especificação (ASTM F1554, ASTM A307, ISO 898-1); "dúctil" pelo alongamento mínimo (≥ 14 %, ACI 318-19 2.3).
+Vergalhão (21/dez, "invés de chumbador pode ser um vergalhão afundado no concreto"): barra nervurada CA-50 (NBR 7480:
+fyk 500 MPa, fst ≥ 1,08·fyk = 540 MPa, alongamento mínimo 8 % < 14 % → elemento FRÁGIL pelo ACI 318-19 2.3) da série
+brasileira Ø8…Ø32 (chaves "V8"…"V32"; Ase = área nominal π·d²/4 da NBR 7480; sem cabeça: Abrg = 0). Material "CA-50"
+⇔ diâmetro da série do vergalhão; sempre pré-concretado. Conta em nucleo/chumbadores_vergalhao."""
 from __future__ import annotations
 
 import math
@@ -20,6 +24,12 @@ _POLEGADAS = {"3/8": (3 / 8, 0.0775), "1/2": (1 / 2, 0.142), "5/8": (5 / 8, 0.22
 DIAMETROS = dict(_METRICOS)
 DIAMETROS.update({k: (d * POL, a * POL ** 2, (1.5 * d + 0.125) * POL) for k, (d, a) in _POLEGADAS.items()})
 METRICOS, POLEGADAS = tuple(_METRICOS), tuple(_POLEGADAS)
+# vergalhão (NBR 7480): chave → d nominal mm; área nominal = π·d²/4 (0,503 / 0,785 / 1,227 / 2,011 / 3,142 / 4,909 /
+# 8,042 cm²)
+_VERGALHOES = {"V8": 8.0, "V10": 10.0, "V12.5": 12.5, "V16": 16.0, "V20": 20.0, "V25": 25.0, "V32": 32.0}
+VERGALHOES = tuple(_VERGALHOES)
+VERGALHAO = "CA-50"                        # material do vergalhão (o único)
+PONTAS = {"reto": "reto (aderência, ACI 318-19 25.4.2)", "gancho": "com gancho (ACI 318-19 17.6.3.2.2 b)"}
 
 # material → (texto, fya MPa | None, futa MPa, dúctil)
 MATERIAIS = {
@@ -30,6 +40,7 @@ MATERIAIS = {
     "ISO-4.6": ("ISO 898-1 classe 4.6", 240.0, 400.0, True),
     "ISO-5.8": ("ISO 898-1 classe 5.8", 400.0, 500.0, False),
     "ISO-8.8": ("ISO 898-1 classe 8.8", 640.0, 800.0, False),
+    VERGALHAO: ("Vergalhão CA-50 (NBR 7480)", 500.0, 540.0, False),
 }
 
 TIPOS = {"pos": "Pós-instalado (furo no concreto existente)", "pre": "Pré-concretado (com cabeça ou porca)"}
@@ -43,7 +54,8 @@ PADRAO = {"tipo": "pos", "linhas": 2, "colunas": 2, "sx": 200.0, "sy": 200.0, "d
           "hef": 100.0, "fc": 25.0, "fissurado": True, "borda": None, "ha": None, "np": None, "auto": False,
           "graute": False, "fator": None, "produto": None, "auto_criterio": "diametro", "auto_tipos": "todos",
           "carga_fs": "estatica", "ligacao": "placa", "n": 4, "n_auto": False, "raio": None, "r_membro": None,
-          "bx": 300.0, "by": 300.0, "hp": 300.0, "laje": 150.0}
+          "bx": 300.0, "by": 300.0, "hp": 300.0, "laje": 150.0, "ponta": "reto", "eh": None}
+# vergalhão (material CA-50): ponta "reto" ou "gancho" e eh (mm, comprimento do gancho; None = 4,5·d)
 # ligação (nucleo/chumbadores_geom): "placa" = placa de base (linhas × colunas, sx, sy, borda, ha digitados);
 # "ressalto" = barra soldada nos n chumbadores em circunferência (raio None = meia seção da barra + d/2), ressalto
 # bx × by × hp sobre laje de espessura "laje" (ha = hp + laje; bordas pela geometria); n_auto = quantidade automática
@@ -70,8 +82,16 @@ NOTA = ("Chumbadores pelo ACI 318-19 Capítulo 17 (concreto de peso normal, cond
         "Pós-instalado: φ da categoria 1 e resistência ao arrancamento (Np) do fabricante (ETA/ESR do produto).")
 
 
+def vergalhao(d: str) -> bool:
+    """Diâmetro da série do vergalhão (V8…V32)?"""
+    return d in _VERGALHOES
+
+
 def diametro(d: str) -> tuple[float, float, float]:
-    """(d mm, Ase mm², Abrg mm²) do diâmetro comercial."""
+    """(d mm, Ase mm², Abrg mm²) do diâmetro comercial (vergalhão: área nominal, Abrg = 0 — sem cabeça)."""
+    if d in _VERGALHOES:
+        dn = _VERGALHOES[d]
+        return dn, math.pi * dn * dn / 4, 0.0
     if d not in DIAMETROS:
         raise ValueError(f"diâmetro de chumbador desconhecido: {d} (use {', '.join(DIAMETROS)})")
     dn, ase, s = DIAMETROS[d]
@@ -79,12 +99,16 @@ def diametro(d: str) -> tuple[float, float, float]:
 
 
 def texto_diametro(d: str) -> str:
-    """'M16' ou '5/8"' / '1 1/4"' (texto da tela)."""
+    """'M16' ou '5/8"' / '1 1/4"' / 'Ø12,5' (texto da tela)."""
+    if d in _VERGALHOES:
+        return "Ø" + d[1:].replace(".", ",")
     return d if d in _METRICOS else d.replace("-", " ") + '"'
 
 
 def familia(d: str) -> tuple[str, ...]:
-    """Diâmetros da mesma família (métrica ou polegada), do menor para o maior."""
+    """Diâmetros da mesma família (métrica, polegada ou vergalhão), do menor para o maior."""
+    if d in _VERGALHOES:
+        return VERGALHOES
     return METRICOS if d in _METRICOS else POLEGADAS
 
 

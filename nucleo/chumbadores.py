@@ -16,6 +16,8 @@ os produtos do catálogo — o mínimo que passa pelo critério escolhido (nucle
 Ligação (21/dez, nucleo/chumbadores_geom): placa de base (linhas × colunas) ou ressalto de concreto com a barra
 soldada nos n chumbadores em circunferência (raio = meia seção da barra do apoio + d/2, posto aqui em resultados;
 bordas pelas 4 faces do ressalto; quantidade automática n_auto = a menor de G.QTDS que passa).
+Vergalhão (21/dez, nucleo/chumbadores_vergalhao): material "CA-50" = barra nervurada pré-concretada, ponta reta
+(aderência, ld do ACI 25.4.2.4) ou com gancho (eh, ACI 17.6.3.2.2 b); diâmetros da série V8…V32.
 
 Carga: a reação do apoio (F1 F2 F3 M1 M2 M3). O ACI é de estados-limites: reação de combinação de serviço (ASD,
 sem majoração) × 1,6; combinação já majorada × 1,0 (nucleo/comparacao.combos_majoradas; sem padrão permanente,
@@ -30,6 +32,7 @@ from nucleo import chumbadores_catalogo as K
 from nucleo import chumbadores_dados as D
 from nucleo import chumbadores_en1992 as E
 from nucleo import chumbadores_geom as G
+from nucleo import chumbadores_vergalhao as VG
 
 TABELA = "OPENSEES INTERFACE - CHUMBADORES"
 _NUM = ("sx", "sy", "hef", "fc")
@@ -53,7 +56,7 @@ def _norma(ch: dict):
 
 
 def rotulos(ch: dict) -> dict:
-    return _norma(ch).ROTULOS
+    return VG.rotulos(A.ROTULOS, ch) if VG.e_vergalhao(ch) else _norma(ch).ROTULOS
 
 
 def rotulo_governa(r: dict) -> str:
@@ -70,7 +73,8 @@ def normalizar(ch: dict | None) -> dict:
         if c[k] not in ops:
             raise ValueError(f"{k} desconhecido: {c[k]} (use {', '.join(ops)})")
     c["produto"] = c.get("produto") or None
-    if c["produto"] == D.TODOS and c["d"] not in D.DIAMETROS:
+    VG.normalizar(c)                                                # ponta/eh; CA-50 ⇔ série do vergalhão
+    if c["produto"] == D.TODOS and c["d"] not in D.DIAMETROS and not D.vergalhao(c["d"]):
         c["d"] = D.PADRAO["d"]                         # vindo de um produto: o genérico do automático volta ao padrão
     if c["produto"] in (None, D.TODOS):
         D.diametro(c["d"])                                           # genérico (também o do automático-todos)
@@ -130,6 +134,8 @@ def _texto(ch: dict) -> str:
             return (f"{n_chumbadores(ch)} × {K.texto_item(p, ch['d'])} — {tipo}, carga admissível do fabricante "
                     f"(Fs {ADM.fs(ch):g})")
         return f"{n_chumbadores(ch)} × {K.texto_item(p, ch['d'])}, hef {ch['hef']:.0f} mm — {tipo}"
+    if VG.e_vergalhao(ch):
+        return VG.texto(ch, n_chumbadores(ch))
     return (f"{n_chumbadores(ch)} × {D.texto_diametro(ch['d'])} {D.MATERIAIS[ch['material']][0]}, hef "
             f"{ch['hef']:.0f} mm ({D.TIPOS_CURTO[ch['tipo']]})")
 
@@ -158,6 +164,8 @@ def avisos_geometria(ch: dict) -> list[str]:
         out.append(f"f'c limitado a {A.FC_MAX[ch['tipo']]:.0f} MPa no cálculo (ACI 17.3.1)")
     if ch["tipo"] == "pos" and not ch["np"]:
         out.append("Np do fabricante (ETA/ESR) — não verificado")
+    if VG.e_vergalhao(ch):                                          # a solda vai no aviso do vergalhão
+        return out + [a for a in G.avisos(ch) if a != G.NOTA_SOLDA] + VG.avisos(ch)
     return out + G.avisos(ch)
 
 
@@ -294,6 +302,8 @@ def notas(res: list[dict]) -> list[str]:
     carga admissível do fabricante para os de catálogo) e a regra do automático entre todos os produtos."""
     prods = {r["ch"].get("produto") for r in res}
     out = [D.NOTA] if None in prods else []
+    if any(VG.e_vergalhao(r["ch"]) for r in res):
+        out.append(VG.NOTA)
     for p in sorted(x for x in prods if x and x != D.TODOS):
         f = K.familia(p)
         if K.admissivel(p):
@@ -363,6 +373,9 @@ def rotulo_vista(r: dict) -> str:
         hef = ("" if K.admissivel(p) else f" hef {ch['hef']:.0f}") + (" ressalto" if G.ressalto(ch) else "")
         return (f"{n_chumbadores(ch)}×{K.familia(p)['vista']} {K.texto_tamanho(p, ch['d'])}{hef} — "
                 f"{r['razao']:.2f}").replace(".", ",")
+    if VG.e_vergalhao(ch):
+        return f"{VG.vista(ch, n_chumbadores(ch))}{' ressalto' if G.ressalto(ch) else ''} — {r['razao']:.2f}".replace(
+            ".", ",")
     mat = D.MATERIAIS[ch["material"]][0].replace("ASTM ", "").replace("ISO 898-1 classe", "ISO")
     res = " ressalto" if G.ressalto(ch) else ""
     return f"{n_chumbadores(ch)}×{D.texto_diametro(ch['d'])} {mat} hef {ch['hef']:.0f}{res} — {r['razao']:.2f}".replace(

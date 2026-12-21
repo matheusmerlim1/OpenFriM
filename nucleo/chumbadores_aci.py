@@ -26,6 +26,7 @@ Verificações (cada uma: força solicitante de cálculo ÷ φ·resistência nom
   ψh,V = √(1,5·ca1/ha) ≥ 1; a pior entre a fila perto da borda e a fila longe, cada uma com todo o corte;
 - pryout, 17.7.3: Vcpg = kcp·Ncpg (kcp = 1 se hef < 65 mm, senão 2; Ncpg = Ncbg de todo o grupo, ψec = 1);
 - interação, 17.8: razões de tração e de corte; se uma ≤ 0,2 vale a outra, senão (N + V)/1,2 ≤ 1 (17.8.3).
+Vergalhão CA-50 (material D.VERGALHAO): arrancamento, kc e ruptura lateral em nucleo/chumbadores_vergalhao.
 φ (17.5.3): aço dúctil 0,75 tração / 0,65 corte, frágil 0,65 / 0,60; concreto à tração pré 0,70, pós categoria 1
 0,65; concreto ao corte e pryout 0,70. f'c limitado a 70 MPa (pré) e 55 MPa (pós), 17.3.1."""
 from __future__ import annotations
@@ -36,6 +37,7 @@ import numpy as np
 
 from nucleo import chumbadores_dados as D
 from nucleo import chumbadores_geom as G
+from nucleo import chumbadores_vergalhao as VG
 
 ROTULOS = {"aco_tracao": "aço à tração (17.6.1)", "cone": "ruptura do cone de concreto (17.6.2)",
            "pullout": "arrancamento (pullout, 17.6.3)", "lateral": "ruptura lateral (17.6.4)",
@@ -88,7 +90,7 @@ def _fc(ch) -> float:
 
 def _nb(ch, hef) -> float:
     lam_fc = math.sqrt(_fc(ch))
-    if ch["tipo"] == "pre" and 280.0 <= hef <= 635.0:
+    if ch["tipo"] == "pre" and 280.0 <= hef <= 635.0 and not VG.e_vergalhao(ch):      # só pino/parafuso com cabeça
         return 3.9 * lam_fc * hef ** (5 / 3)
     return (10.0 if ch["tipo"] == "pre" else 7.0) * lam_fc * hef ** 1.5
 
@@ -194,7 +196,9 @@ def resistencias(ch: dict, f: dict) -> dict:
     P, T = f["P"], f["T"]
     trac = T > 1e-9
     out["cone"] = phi_n_conc * cone(ch, P[trac], T[trac]) if trac.any() else phi_n_conc * cone(ch, P)
-    if pre:
+    if VG.e_vergalhao(ch):
+        out["pullout"] = VG.pullout(ch, fc)                         # gancho ou aderência da barra reta
+    elif pre:
         out["pullout"] = phi_n_conc * (1.0 if ch["fissurado"] else 1.4) * 8.0 * abrg * fc
     else:
         out["pullout"] = phi_n_conc * float(ch["np"]) * 1e3 if ch.get("np") else None
@@ -202,7 +206,7 @@ def resistencias(ch: dict, f: dict) -> dict:
         return _ressalto(ch, f, out, da, abrg, pre)
     borda = ch.get("borda")
     out["lateral"] = None
-    if pre and borda is not None and float(ch["hef"]) > 2.5 * float(borda):
+    if pre and abrg > 0 and borda is not None and float(ch["hef"]) > 2.5 * float(borda):
         ca1 = float(borda)
         Nsb = 13.0 * ca1 * math.sqrt(abrg) * math.sqrt(fc)
         s = (int(ch["linhas"]) - 1) * float(ch["sy"])
@@ -221,7 +225,7 @@ def _ressalto(ch, f, out, da, abrg, pre) -> dict:
     """Lateral (por chumbador, "lateral_vet") e borda ao corte (pior fila de cada face) no ressalto."""
     P = f["P"]
     out["lateral"] = None
-    if pre:
+    if pre and abrg > 0:                                            # vergalhão (sem cabeça): não se aplica
         vet = lateral_ressalto(ch, P, abrg)
         if np.isfinite(vet).any():
             out["lateral"], out["lateral_vet"] = float(vet.min()), vet
