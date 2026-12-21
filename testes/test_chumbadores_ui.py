@@ -137,3 +137,30 @@ def test_fixacao_titulo_caixa_concreto_e_fc(j):
     j.cc_fechar()
     j.abrir_carga_clique("no")
     assert j.pcc.lb_titulo.text() == "Cargas" and "fc" not in j.pcc.campos
+
+
+def test_analisar_chumbador_na_aba_resultados(j):
+    """21/dez: botão "Analisar chumbador" da aba 6 Resultados — sem chumbador / sem análise avisa o que fazer; com
+    análise mostra por apoio o chumbador, a razão e ATENDE / NÃO ATENDE (vermelho), e o automático acha o mínimo."""
+    from interface.janela import chumbador_res as JR
+    m = j.proj.sap
+    assert j.ac_chumbador.text() == "Analisar chumbador"
+    assert "Nenhum apoio com chumbador" in JR.analisar_chumbador(j, executar=False)
+    for a in j.pes:
+        M.definir_apoio(m, a, (True,) * 6)
+        CH.definir(m, a, {"d": "M12", "hef": 60.0, "fc": 20.0})
+    assert "Rode a análise" in JR.analisar_chumbador(j, executar=False)
+    j._rodou(j.proj.rodar("C1", "1a", "interno"))
+    dlg = JR.analisar_chumbador(j, executar=False)
+    tb = dlg.tabela
+    assert tb.rowCount() == 2 and tb.columnCount() == len(JR.COLUNAS)
+    sit = [tb.item(i, 7).text() for i in range(2)]
+    assert "NÃO ATENDE" in sit and "NÃO ATENDE" in dlg.lb_resumo.text()         # M12 hef 60 não aguenta 15 kN
+    assert tb.item(sit.index("NÃO ATENDE"), 7).background().color() == JR.VERMELHO
+    for a in j.pes:                                                             # automático: mínimo que passa
+        CH.definir(m, a, {"d": "M12", "hef": 60.0, "fc": 20.0, "auto": True, "tipo": "pre"})
+    m.padroes["DEAD"].nos[:] = [(k, F * 0.02) for k, F in m.padroes["DEAD"].nos]            # carga pequena
+    j._rodou(j.proj.rodar("C1", "1a", "interno"))
+    dlg = JR.analisar_chumbador(j, executar=False)
+    assert all(dlg.tabela.item(i, 7).text() == "ATENDE" for i in range(2)), dlg.lb_resumo.text()
+    assert "automático" in dlg.tabela.item(0, 1).text() and "todos ATENDEM" in dlg.lb_resumo.text()

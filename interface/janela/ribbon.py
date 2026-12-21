@@ -151,6 +151,7 @@ class RibbonMixin:
         p.widget(self.cb_combo_res, "Combinação")
         p.separador()
         self.ac_res = {}
+        from interface.janela import abracadeiras as jab, chumbador_res as jch, diagnostico as jdg
 
         def res(chave, icone_, nome, vista, dica, variantes=()):
             a = c(icone_, nome, lambda v=vista: self.mostrar_resultado(v), dica)
@@ -166,6 +167,7 @@ class RibbonMixin:
         res("tensao", "res_tensao", "Tensões", "Tensão de von Mises",
             "Tensões nas barras (seta: normal, axial, flexão, von Mises)",
             [(v, v) for v in TENSAO_VISTA])
+        p.grande(jch.acao_chumbador(self, c))                      # apoios em concreto: atende? (21/dez)
         res("razao", "razao", "Razão (norma)", "Razão (norma)", "Utilização de cada barra pela norma (rode Verificar norma)")
         res("modelo", "sem_resultado", "Sem resultado", "Modelo (seções)", "Volta a mostrar só o modelo")
         self.botao_animar(p, c)                                     # Animar a deformada (SW Simulation)
@@ -181,7 +183,6 @@ class RibbonMixin:
         p.grande(self.ac_fig_u)
         p.coluna([c("fadiga", "Fadiga…", self.fadiga, "Fadiga pela AISC 360 Apêndice 3: espectro de combinações e ciclos"),
                   c("icamento", "Içamento…", self.icamento, "Modelo pendurado no gancho (API RP 2A / DNV-ST-N001) e verificação")])
-        from interface.janela import abracadeiras as jab, diagnostico as jdg
         p.grande(c("abracadeira", "Analisar abraçadeiras", self.abracadeiras,
                    "Abraçadeiras do andaime pela EN 12811-1 (Tabela C.1): fator de 0 a 1 em cada conexão (seta: todas, "
                    "só a maior, clicar num ponto ou verificar/editar)"), jab.menu_abracadeiras(self, c))

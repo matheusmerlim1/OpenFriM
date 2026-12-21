@@ -1,0 +1,96 @@
+"""Botão "Analisar chumbador" da aba 6 Resultados (pedido de 21/dez): mostra, para cada apoio com base em concreto
+(painel Fixação › Base em concreto (chumbadores)), se o chumbador escolhido — ou o mínimo achado pelo automático —
+atende ao ACI 318-19 Cap. 17 com as reações da análise: chumbador, combinação que governa, Nua/Vua, razão, a
+verificação que governa e ATENDE / NÃO ATENDE. A conta fica em nucleo/chumbadores.py; aqui só a janela."""
+from __future__ import annotations
+
+from PySide6.QtGui import QAction, QBrush, QColor
+from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QHeaderView, QLabel, QMessageBox, QTableWidget,
+                               QTableWidgetItem, QVBoxLayout)
+
+TITULO = "Analisar chumbador"
+COLUNAS = ["Apoio", "Chumbador", "Combinação", "Nua (kN)", "Vua (kN)", "Razão", "Governa", "Situação", "Observação"]
+VERDE, VERMELHO = QColor("#c8e6c9"), QColor("#ffcdd2")
+
+
+def acao_chumbador(j, c) -> QAction:
+    """Ação do botão da aba 6 Resultados (c = criador de ações do CommandManager: c(ícone, nome, função, dica))."""
+    j.ac_chumbador = c("chumbador", "Analisar chumbador", lambda: analisar_chumbador(j),
+                       "Chumbadores dos apoios em concreto pelo ACI 318-19 Cap. 17 com as reações da análise: o "
+                       "escolhido (ou o mínimo do automático) atende ou não, razão e a verificação que governa")
+    return j.ac_chumbador
+
+
+def linhas(res: list[dict]) -> list[list]:
+    """Linhas da janela (uma por apoio) a partir de nucleo.chumbadores.resultados()."""
+    from nucleo import chumbadores_aci as A
+    out = []
+    for r in res:
+        auto = " (automático: mínimo que passa)" if r["ch"].get("auto") else ""
+        out.append([r["nome"], r["texto"] + auto, r["combo"], round(r["Nua"] / 1e3, 2), round(r["Vua"] / 1e3, 2),
+                    round(r["razao"], 3), A.ROTULOS.get(r["governa"], "–").split(" (")[0],
+                    "ATENDE" if r["razao"] <= 1.0 else "NÃO ATENDE", "; ".join(r["avisos"]) or "–"])
+    return out
+
+
+def analisar_chumbador(j, executar: bool = True):
+    """Abre a janela do resultado (executar=False devolve a janela sem abrir, ou a mensagem quando não dá)."""
+    from nucleo import chumbadores as CH
+    proj = j.proj
+    m = proj.sap if proj else None
+    if m is None or not any(k in m.restricoes for k in getattr(m, "chumbadores", {})):
+        msg = ("Nenhum apoio com chumbador. Na aba 4 Fixações e cargas › Fixação, marque \"Base em concreto "
+               "(chumbadores)\", informe o f'c do concreto e escolha o chumbador (ou deixe automático).")
+        return _aviso(j, msg, executar)
+    try:
+        res = CH.resultados(proj)
+    except ValueError as e:
+        return _aviso(j, f"Dados do chumbador inválidos: {e}", executar)
+    if not res:
+        return _aviso(j, "Rode a análise (aba 5) para ter as reações nos apoios.", executar)
+    for t in CH.linhas_log(proj):
+        j.log(t)
+    dlg = _janela(j, linhas(res))
+    if executar:
+        dlg.exec()
+    return dlg
+
+
+def _aviso(j, msg: str, executar: bool):
+    j.log(f"{TITULO}: {msg}")
+    if executar:
+        QMessageBox.information(j, TITULO, msg)
+    return msg
+
+
+def _janela(j, lin: list[list]) -> QDialog:
+    dlg = QDialog(j)
+    dlg.setWindowTitle(TITULO + " — ACI 318-19 Cap. 17")
+    lay = QVBoxLayout(dlg)
+    falha = sum(r[7] != "ATENDE" for r in lin)
+    dlg.lb_resumo = QLabel(f"{len(lin)} apoio(s) com chumbador — " +
+                           ("todos ATENDEM." if not falha else f"{falha} NÃO ATENDE(M): troque o chumbador "
+                            "(maior diâmetro/embutimento) ou marque Automático no painel Fixação."))
+    dlg.lb_resumo.setWordWrap(True)
+    lay.addWidget(dlg.lb_resumo)
+    tb = QTableWidget(len(lin), len(COLUNAS))
+    tb.setHorizontalHeaderLabels(COLUNAS)
+    tb.verticalHeader().setVisible(False)
+    tb.setEditTriggers(QTableWidget.NoEditTriggers)
+    for i, r in enumerate(lin):
+        cor = QBrush(VERDE if r[7] == "ATENDE" else VERMELHO)
+        for k, v in enumerate(r):
+            it = QTableWidgetItem(f"{v:.3f}".replace(".", ",") if k == 5 else
+                                  f"{v:.2f}".replace(".", ",") if isinstance(v, float) else str(v))
+            if k in (5, 7):
+                it.setBackground(cor)
+            tb.setItem(i, k, it)
+    tb.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+    tb.horizontalHeader().setStretchLastSection(True)
+    lay.addWidget(tb)
+    bt = QDialogButtonBox(QDialogButtonBox.Close)
+    bt.rejected.connect(dlg.reject)
+    lay.addWidget(bt)
+    dlg.tabela = tb
+    dlg.resize(min(1400, 160 + tb.horizontalHeader().length()), min(700, 160 + 30 * len(lin)))
+    return dlg

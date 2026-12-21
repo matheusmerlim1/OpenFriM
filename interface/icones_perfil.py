@@ -283,6 +283,18 @@ def _icone_perfil(nome, p, pen, ponto, azul, cinza, laranja) -> bool:
         p.setPen(Qt.NoPen)
         p.drawPolygon(_pol((27, 3), (28.5, 11), (21, 8.5)))
         p.setBrush(Qt.NoBrush)
+    elif nome == "chumbador":                                 # placa de base no bloco de concreto, 2 chumbadores
+        p.setBrush(QColor("#cfd8dc"))
+        pen(cinza, 1.2)
+        p.drawRect(QRectF(2, 17, 28, 13))                     # bloco de concreto
+        p.setBrush(QColor(120, 170, 230, 200))
+        pen(azul, 1.4)
+        p.drawRect(QRectF(6, 13, 20, 3.5))                    # placa de base
+        _tubo(p, pen, azul, 16, 2, 16, 13, 3.0)               # pilar
+        p.setBrush(Qt.NoBrush)
+        pen(laranja, 2.0)
+        for x in (9.5, 22.5):                                 # chumbadores com o gancho no concreto
+            p.drawPolyline(_pol((x, 10.5), (x, 27), (x + (2.5 if x < 16 else -2.5), 27)))
     elif nome == "cores":                                     # três linhas de cores diferentes
         for k, c in enumerate(("#1565c0", "#ef6c00", "#2e7d32")):
             pen(QColor(c), 3.2)
