@@ -61,6 +61,14 @@ def _norma(ch: dict):
     return ADM if K.admissivel(p) else E
 
 
+def resistencias(ch: dict, f: dict) -> dict:
+    """Resistência de cálculo (N) de cada verificação pela norma do chumbador, mais a da solda (por chumbador)."""
+    out = dict(_norma(ch).resistencias(ch, f))
+    if G.ressalto(ch):
+        out["solda"] = S.resistencia(ch) / S.escala(ch)
+    return out
+
+
 def rotulos(ch: dict) -> dict:
     """Rótulos das verificações com o item da norma (a solda do ressalto pela norma do modelo)."""
     base = VG.rotulos(A.ROTULOS, ch) if VG.e_vergalhao(ch) else _norma(ch).ROTULOS
@@ -183,7 +191,7 @@ def verificar(ch: dict, cargas: list) -> dict:
         k, v = max(((k, v) for k, v in r.items() if v is not None), key=lambda kv: kv[1], default=("aco_tracao", 0.0))
         if pior is None or v > pior["razao"]:
             pior = {"combo": combo, "fator": fat, "Nua": f["Nua"], "Vua": f["Vua"], "razoes": r, "governa": k,
-                    "razao": v, "sem_braco": f["sem_braco"]}
+                    "razao": v, "sem_braco": f["sem_braco"], "R": [fat * x for x in R]}
     return pior or {"combo": "–", "fator": 1.0, "Nua": 0.0, "Vua": 0.0, "razoes": {}, "governa": None,
                     "razao": 0.0, "sem_braco": []}
 

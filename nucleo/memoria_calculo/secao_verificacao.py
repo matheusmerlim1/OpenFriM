@@ -99,8 +99,9 @@ def _tabela(doc, titulo: str, tab: tuple, col_razao: str | None, pior: bool, rot
     return [rotulo, br(rz, 3), str(lin[0][0]), "maior razão", "ATENDE" if rz <= 1 else "NÃO ATENDE"]
 
 
-def complementares(doc, num, proj, rods: dict, dados: dict) -> list[list]:
-    """Seção VERIFICAÇÕES COMPLEMENTARES com o que o modelo tiver e o usuário escolher; [] se nada entrou."""
+def complementares(doc, num, proj, rods: dict, dados: dict, figuras: dict | None = None) -> list[list]:
+    """Seção VERIFICAÇÕES COMPLEMENTARES com o que o modelo tiver e o usuário escolher; [] se nada entrou.
+    Chumbadores: depois do quadro, a figura única, o chumbador adotado e as contas do apoio que governa."""
     pior = OP.valor(dados, "nivel") == "pior"
     partes = []
     if OP.verif(dados, "chumbadores") and getattr(proj.sap, "chumbadores", None):
@@ -110,29 +111,34 @@ def complementares(doc, num, proj, rods: dict, dados: dict) -> list[list]:
         except (ValueError, KeyError):
             tab = None
         if tab and tab[2]:
-            nota = CH.nota_relatorio(CH.resultados(proj, list(rods.values())))   # normas usadas, ressalto
-            partes.append(("Chumbadores", "Chumbadores por apoio (kN)", tab, "Razão", nota))
+            res_ch = CH.resultados(proj, list(rods.values()))
+            nota = CH.nota_relatorio(res_ch)                                    # normas usadas, ressalto
+            from nucleo.memoria_calculo import secao_chumbador as SC
+            partes.append(("Chumbadores", "Chumbadores por apoio (kN)", tab, "Razão", nota,
+                           lambda: SC.escrever(doc, proj, res_ch, figuras or {})))
     if OP.verif(dados, "fadiga") and dados.get("fadiga_res"):
         from nucleo import fadiga as F
         partes.append(("Fadiga", "Fadiga por barra", F.tabela(dados["fadiga_res"], proj.sap.nome_barra),
-                       "U = Δσ/F_SR", ""))
+                       "U = Δσ/F_SR", "", None))
     if OP.verif(dados, "abracadeiras") and dados.get("abrac_res"):
         from nucleo import abracadeiras as AB
         partes.append(("Abraçadeiras", "Abraçadeiras por nó", AB.tabela(dados["abrac_res"], proj.sap.nome_junta),
-                       "Razão", ""))
+                       "Razão", "", None))
     if OP.verif(dados, "icamento") and dados.get("icamento_res"):
         from nucleo import icamento as IC
         partes.append(("Içamento", "Içamento — lingas e pontos de içamento",
-                       IC.tabela(dados["icamento_res"], proj.sap), None, ""))
+                       IC.tabela(dados["icamento_res"], proj.sap), None, "", None))
     if not partes:
         return []
     doc.titulo(num.sec("VERIFICAÇÕES COMPLEMENTARES"))
     resumo = []
-    for nome, titulo, tab, col, nota in partes:
+    for nome, titulo, tab, col, nota, detalhe in partes:
         doc.titulo(num.sub(nome), 2)
         r = _tabela(doc, titulo, tab, col, pior, nome)
         if nota:
             doc.par(nota, italico=True)
+        if detalhe is not None:
+            detalhe()
         if r:
             resumo.append(r)
     return resumo

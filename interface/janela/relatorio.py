@@ -240,7 +240,9 @@ class RelatorioMixin:
         img("planta", base, "Modelo (seções)", camera="xy")
         img("elevacao", base, "Modelo (seções)", camera="xz")
         img("secoes", base, "Modelo (seções)", camera="iso", marcar={"perfis": True})
-        img("apoios", base, "Modelo (seções)", camera="iso", marcar={"apoios": True}, chumbadores=True)
+        img("apoios", base, "Modelo (seções)", camera="iso", marcar={"apoios": True})
+        if getattr(self.proj.sap, "chumbadores", None):           # figura única com o chumbador de cada apoio
+            img("chumbadores", base, "Modelo (seções)", camera="iso", marcar={"apoios": True}, chumbadores=True)
         img("numeracao", base, "Modelo (seções)", camera="iso", marcar={"rotulos": True})
         img("reacoes", base, "Modelo (seções)", camera="iso", marcar={"apoios": True}, nos_apoio=True)
         from nucleo.icamento_geo import gancho_do_esboco

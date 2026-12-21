@@ -1,0 +1,139 @@
+"""Detalhe dos chumbadores na memória (21/dez): a figura única com o chumbador e a razão de cada apoio, os dados
+adotados (com a profundidade de embutimento), as forças no apoio que governa, as contas de cada verificação e o
+fator aplicado às reações. As outras figuras do relatório não levam o rótulo do chumbador."""
+from __future__ import annotations
+
+import math
+
+from nucleo.memoria_calculo.documento import _n
+
+
+def _br(v: float, casas: int = 2) -> str:
+    return f"{v:.{casas}f}".replace(".", ",")
+
+
+def escrever(doc, proj, res: list[dict], figuras: dict) -> None:
+    """Figura, dados adotados, forças e contas do apoio que governa (maior razão)."""
+    if not res:
+        return
+    doc.figura((figuras or {}).get("chumbadores"), "Chumbadores especificados e razão em cada apoio")
+    r = max(res, key=lambda x: x["razao"])
+    ch = r["ch"]
+    doc.par(f"Apoio que governa: {r['nome']} — {r['texto']}; combinação {r['combo']}.")
+    _adotado(doc, r)
+    if r.get("R") is None:
+        return
+    from nucleo import chumbadores as CH, chumbadores_aci as A
+    f = A.forcas(ch, r["R"])
+    _forcas(doc, f)
+    phi = CH.resistencias(ch, f)
+    if not ch.get("produto"):
+        _contas_aci(doc, ch, f, phi)
+    _quadro(doc, r, phi, CH.rotulos(ch))
+
+
+def _adotado(doc, r: dict) -> None:
+    from nucleo import chumbadores as CH, chumbadores_dados as D, chumbadores_geom as G
+    ch = r["ch"]
+    lin = [["Chumbador", r["texto"]], ["Quantidade no apoio", str(CH.n_chumbadores(ch))]]
+    if not ch.get("produto"):
+        da, ase, abrg = D.diametro(ch["d"])
+        nome, fya, futa, _ = D.material(ch["material"])
+        lin += [["Diâmetro da", f"{_br(da, 1)} mm"], ["Área efetiva Ase", f"{_br(ase, 1)} mm²"]]
+        if abrg > 0:
+            lin.append(["Área de apoio da cabeça Abrg", f"{_br(abrg, 1)} mm²"])
+        lin.append(["Aço", f"{nome}: fya = {_br(fya or 0, 0)} MPa, futa = {_br(futa, 0)} MPa"])
+    lin.append(["Profundidade de embutimento adotada hef", f"{float(ch['hef']):.0f} mm"])
+    lin.append(["Concreto", f"f'c = {_br(float(ch['fc']), 0)} MPa, "
+                            f"{'fissurado' if ch.get('fissurado', True) else 'não fissurado'}"])
+    if G.ressalto(ch):
+        lin += [["Ressalto", f"{float(ch['bx']):.0f} × {float(ch['by']):.0f} × {float(ch['hp']):.0f} mm"],
+                ["Laje sob o ressalto",
+                 f"{float(ch.get('laje') or 0):.0f} mm (espessura ha = {float(ch['ha']):.0f} mm)"],
+                ["Raio dos chumbadores", f"{G.raio(ch):.0f} mm"]]
+    lin.append(["Fator aplicado às reações", _br(float(r["fator"]), 2)])
+    doc.tabela("Chumbador adotado", ["Parâmetro", "Valor"], lin, dividir=False)
+    if G.ressalto(ch):
+        hp, hef = float(ch["hp"]), float(ch["hef"])
+        txt = (f"O chumbador atravessa o ressalto de {hp:.0f} mm e entra {hef - hp:.0f} mm na laje, concretada "
+               f"junto com o ressalto." if hef > hp else f"O chumbador fica embutido {hef:.0f} mm no ressalto.")
+        doc.par(f"Profundidade de embutimento hef = {hef:.0f} mm. {txt}")
+
+
+def _forcas(doc, f: dict) -> None:
+    """Forças de cálculo do grupo e do chumbador mais carregado."""
+    kn = 1e-3
+    doc.par("Forças de cálculo no grupo (reação do apoio × fator; momentos repartidos linearmente pelos "
+            "chumbadores, lado comprimido desprezado):")
+    doc.eq(f"N.ua = {_n(f['Nua'] * kn, 2)}'kN")
+    doc.eq(f"V.ua = {_n(f['Vua'] * kn, 2)}'kN")
+    doc.eq(f"T.max = {_n(float(f['T'].max()) * kn, 2)}'kN")
+    doc.eq(f"V.max = {_n(float(f['V'].max()) * kn, 2)}'kN")
+
+
+def _contas_aci(doc, ch: dict, f: dict, phi: dict) -> None:
+    """Contas desenvolvidas do ACI 318-19 Cap. 17 (genérico)."""
+    from nucleo import chumbadores_aci as A, chumbadores_dados as D, chumbadores_geom as G
+    from nucleo import chumbadores_vergalhao as VG
+    da, ase, abrg = D.diametro(ch["d"])
+    _, fya, futa, ductil = D.material(ch["material"])
+    futa = min(futa, 860.0, 1.9 * fya if fya else 860.0)
+    fc = A._fc(ch)
+    pn, pv = (0.75, 0.65) if ductil else (0.65, 0.60)
+    kn = 1e-3
+    doc.par("Resistências de cálculo (ACI 318-19 Capítulo 17):")
+    doc.eq(f"phi*N.sa = phi*A.se*f.uta = {_n(pn, 2)}*{_n(ase, 1)}*{_n(futa, 0)}/1000 = "
+           f"{_n(phi['aco_tracao'] * kn, 2)}'kN")
+    doc.eq(f"phi*V.sa = phi*0.6*A.se*f.uta = {_n(pv, 2)}*0.6*{_n(ase, 1)}*{_n(futa, 0)}/1000 = "
+           f"{_n(phi['aco_corte'] * kn, 2)}'kN")
+    P = f["P"]
+    hef = A.hef_efetiva(ch, P, G.bordas(ch, P))
+    nb = A._nb(ch, hef)
+    if ch["tipo"] == "pre" and 280.0 <= hef <= 635.0 and not VG.e_vergalhao(ch):
+        doc.eq(f"N.b = 3.9*sqrt(f.c)*h.ef^(5/3) = 3.9*sqrt({_n(fc, 0)})*{_n(hef, 0)}^(5/3)/1000 = "
+               f"{_n(nb * kn, 2)}'kN")
+    else:
+        kc = 10 if ch["tipo"] == "pre" else 7
+        doc.eq(f"N.b = k.c*sqrt(f.c)*h.ef^1.5 = {kc}*sqrt({_n(fc, 0)})*{_n(hef, 0)}^1.5/1000 = {_n(nb * kn, 2)}'kN")
+    if phi.get("cone"):
+        doc.eq(f"phi*N.cbg = 0.70*(A.Nc/A.Nco)*psi.ec*psi.ed*psi.c*N.b = {_n(phi['cone'] * kn, 2)}'kN")
+    if phi.get("pullout") and not VG.e_vergalhao(ch) and abrg > 0:
+        psi = 1.0 if ch.get("fissurado", True) else 1.4
+        doc.eq(f"phi*N.pn = 0.70*psi.c*8*A.brg*f.c = 0.70*{_n(psi, 1)}*8*{_n(abrg, 1)}*{_n(fc, 0)}/1000 = "
+               f"{_n(phi['pullout'] * kn, 2)}'kN")
+    if phi.get("lateral"):
+        doc.eq(f"phi*N.sb = 0.70*13*c.a1*sqrt(A.brg)*sqrt(f.c) = {_n(phi['lateral'] * kn, 2)}'kN")
+    if phi.get("borda"):
+        doc.eq(f"phi*V.cbg = 0.70*(A.Vc/A.Vco)*psi.ed*psi.c*psi.h*V.b = {_n(phi['borda'] * kn, 2)}'kN")
+    if phi.get("pryout"):
+        kcp = 1 if float(ch["hef"]) < 65.0 else 2
+        doc.eq(f"phi*V.cpg = 0.70*k.cp*N.cpg = 0.70*{kcp}*N.cpg = {_n(phi['pryout'] * kn, 2)}'kN")
+    if phi.get("solda"):
+        doc.eq(f"F.w,Rd = {_n(phi['solda'] * kn, 2)}'kN")
+
+
+def _quadro(doc, r: dict, phi: dict, rot: dict) -> None:
+    """Solicitação, resistência e razão de cada verificação; interação e razão final."""
+    lin = []
+    for k, rz in r["razoes"].items():
+        if rz is None or k == "interacao":
+            continue
+        res = phi.get(k)
+        sol = rz * res if res else None
+        lin.append([rot.get(k, k), _br(sol / 1e3) if sol is not None else "–",
+                    _br(res / 1e3) if res else "–", _br(rz, 3), "ATENDE" if rz <= 1.0 else "NÃO ATENDE"])
+    ri = r["razoes"].get("interacao")
+    if ri is not None:
+        lin.append([rot.get("interacao", "interação"), "–", "–", _br(ri, 3),
+                    "ATENDE" if ri <= 1.0 else "NÃO ATENDE"])
+    doc.tabela(f"Verificações do chumbador do apoio {r['nome']}",
+               ["Verificação", "Solicitação (kN)", "Resistência de cálculo (kN)", "Razão", "Situação"], lin,
+               dividir=False)
+    if ri is not None:
+        doc.eq(f"(N.ua/(phi*N.n) + V.ua/(phi*V.n))/1.2 = {_n(ri, 3)} <= 1")
+    gov = rot.get(r["governa"], "–")
+    sit = "atende" if r["razao"] <= 1.0 else "não atende"
+    doc.par(f"Razão máxima = {_br(r['razao'], 3)} ({gov}) — o chumbador {sit}. Fator aplicado às reações da "
+            f"combinação {r['combo']}: {_br(float(r['fator']), 2)}.", negrito=True)
+    if not math.isfinite(r["razao"]):
+        doc.par("Razão não finita: confira os dados do chumbador.")

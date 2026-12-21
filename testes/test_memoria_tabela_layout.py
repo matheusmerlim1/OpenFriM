@@ -57,5 +57,38 @@ def test_rotulo_chumbador_so_na_figura_dos_apoios():
     from pathlib import Path
     src = Path(__file__).resolve().parents[1] / "interface" / "janela"
     rel = (src / "relatorio.py").read_text(encoding="utf-8")
-    assert rel.count("chumbadores=True") == 1 and 'img("apoios"' in rel.split("chumbadores=True")[0][-200:]
+    assert rel.count("chumbadores=True") == 1 and 'img("chumbadores"' in rel.split("chumbadores=True")[0][-200:]
     assert "_chumb_fig" in (src / "simbolos.py").read_text(encoding="utf-8")
+
+
+def test_secao_do_chumbador_com_profundidade_contas_e_fator(tmp_path):
+    """Detalhe do chumbador na memória: tabela do adotado (hef e fator), forças, contas do ACI e quadro de razões."""
+    import math
+    from pathlib import Path
+    from nucleo import chumbadores as CH, modelador as M
+    from nucleo.memoria_calculo import secao_chumbador as SC
+    from nucleo.projeto import Projeto
+    m = M.novo_modelo()
+    m.secoes["T"] = dict(M.secao_catalogo("HSS168.3X6.4", "A36"), SectionName="T")
+    a, b = M.adicionar_no(m, 0, 0, 0), M.adicionar_no(m, 0, 0, 3000)
+    M.adicionar_barra(m, a, b, "T")
+    M.definir_apoio(m, a, (True,) * 6)
+    m.padroes["DEAD"].peso_proprio = 0.0
+    m.padroes["DEAD"].tipo = "Dead"
+    M.carga_nodal(m, "DEAD", b, (2e3, 0, 5e3, 0, 0, 0))
+    M.definir_combinacao(m, "C1", [("DEAD", 1.0)])
+    CH.definir(m, a, {"ligacao": "ressalto", "n": 4, "tipo": "pre", "d": "5/8", "material": "F1554-36", "hef": 400,
+                      "fc": 25, "bx": 300, "by": 300, "hp": 300, "laje": 150})
+    m.arquivo = str(tmp_path / "tubo.$2k")
+    p = Projeto(Path(m.arquivo), tmp_path / "trab", m)
+    res = CH.resultados(p, [p.rodar("C1", "1a", "interno")])
+    assert res[0]["R"] and math.isfinite(res[0]["razao"])
+    d = _Doc("x", "MC")
+    SC.escrever(d, p, res, {})
+    texto = "\n".join(q.text for q in d.d.paragraphs)
+    celulas = [c.text for t in d.d.tables for row in t.rows for c in row.cells]
+    assert "Profundidade de embutimento adotada hef" in celulas and "400 mm" in celulas
+    assert "Fator aplicado às reações" in celulas
+    assert "entra 100 mm na laje" in texto and "Razão máxima" in texto
+    assert any(c.startswith("aço à tração") for c in celulas)
+    assert len(d.d.tables) == 2

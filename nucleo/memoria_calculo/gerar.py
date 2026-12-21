@@ -130,7 +130,7 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
         diag = DG.diagnosticar(proj, aisc, dados.get("abrac_res"), analise or "1a", lim_d)   # deformação (por vão)
         if not diag["ok"]:                                # tudo atende: a memória não leva o "o que fazer" (20/dez)
             DT.secao_word(doc, num.sec("DIAGNÓSTICO"), diag)
-    extras = SV.complementares(doc, num, proj, rods, dados) if _tem(conteudo, "verificacao") else []
+    extras = SV.complementares(doc, num, proj, rods, dados, figuras) if _tem(conteudo, "verificacao") else []
     lin_n, nota_n = SV.por_norma(varias) if varias and _tem(conteudo, "verificacao") else ([], "")
     if ancora is not None:
         RS.escrever(doc, ancora, aisc if _tem(conteudo, "verificacao") else None, flecha, pior_t, lim, norma, metodo,
