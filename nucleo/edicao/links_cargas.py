@@ -104,6 +104,7 @@ def definir_apoio(m: ModeloSAP, j: int, restricao: tuple):
     else:
         m.restricoes.pop(j, None)
         getattr(m, "atrito", {}).pop(j, None)                    # sem fixação não há apoio com atrito
+        getattr(m, "chumbadores", {}).pop(j, None)               # nem chumbador
 
 
 def definir_atrito(m: ModeloSAP, j: int, mu: float | None):

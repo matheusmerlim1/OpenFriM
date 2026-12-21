@@ -119,6 +119,7 @@ class DesenhoMixin:
         if self.ck_apoios.isChecked():
             self._apoios(pl)
         self._desenhar_links_modelo(pl, rod)                 # links (roxo) e links-cinta (rosa, com a força)
+        self._desenhar_chumbadores(pl, rod)                  # chumbador especificado e razão no apoio (19/dez)
         sel = self.barra_sel if self.barra_sel in self.proj.sap.barras else None
         self.lb_passo.setText("–")
 

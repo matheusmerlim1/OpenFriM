@@ -16,7 +16,7 @@ from nucleo.edicao.constantes import APOIOS
 
 TITULO = "Cargas e fixações"
 SIM = {"": "Não", "sim": "Sim"}
-LIGADO = {"variavel": "trap", "trecho": "sim", "atrito": "sim"}     # campo de lista → bool em nucleo/carga_clique
+LIGADO = {"variavel": "trap", "trecho": "sim", "atrito": "sim", "chumbador": "sim"}     # campo de lista → bool em nucleo/carga_clique
 
 
 class CargaCliqueMixin(CargaCliqueVistaMixin):
@@ -58,6 +58,7 @@ class CargaCliqueMixin(CargaCliqueVistaMixin):
         self._cc_par = {"padrao": "", "direcao": "Gravity", "valor": 1.0, "valor_fim": 1.0, "dist": 0.0,
                         "medida": "abs", "variavel": "", "apoio": "Engaste", "gdl": "U1 U2 U3", "reparte": "item",
                         "area": 1.0, "trecho": "", "a": 0.0, "b": 1000.0, "atrito": "", "mu": 0.3,
+                        "chumbador": "", "chumb": None,
                         **{k: 0.0 for k in CC.COMPONENTES["no"]}}
 
     def abrir_carga_clique(self, tipo: str = "no", padrao: str | None = None, editando=None):
@@ -80,7 +81,7 @@ class CargaCliqueMixin(CargaCliqueVistaMixin):
             self.pilha.addWidget(self.area_cc)
         m = self.proj.sap
         sel = []
-        self._cc_par.update(reparte="item", trecho="", variavel="", atrito="")   # como abrir um painel novo
+        self._cc_par.update(reparte="item", trecho="", variavel="", atrito="", chumbador="")   # como painel novo
         if editando is not None:
             try:
                 tipo, sel, par = E.ler(m, editando)
@@ -132,7 +133,8 @@ class CargaCliqueMixin(CargaCliqueVistaMixin):
             return [("apoio", "Tipo de apoio", "opcao", p["apoio"], ops),
                     ("gdl", "GDL presos (Personalizado)", "texto", p["gdl"], "ex.: U1 U2 U3 R3"),
                     ("atrito", "Deslizante com atrito", "opcao", p["atrito"], SIM),
-                    ("mu", "Coeficiente de atrito μ", "num", p["mu"], (0.0, 2.0, "", 3))]
+                    ("mu", "Coeficiente de atrito μ", "num", p["mu"], (0.0, 2.0, "", 3)),
+                    ("chumbador", "Chumbador (base em concreto)", "opcao", p["chumbador"], SIM)]
         un = CC.UNIDADE[t]
         dirs = dict(CC.DIRECOES) if t != "momento" else {k: f"Eixo {v.split()[0].replace('Gravidade', '−Z')}"
                                                          for k, v in CC.DIRECOES.items() if k != "Gravity"}
@@ -212,8 +214,48 @@ class CargaCliqueMixin(CargaCliqueVistaMixin):
         if "gdl" in c:
             c["gdl"].setEnabled(v["apoio"] == CC.APOIO_PERSONALIZADO)
             c["mu"].setEnabled(v["atrito"] == "sim")
+            self._cc_chumb_mostrar(v["chumbador"] == "sim")
         if "padrao" in c and v["padrao"] in self.proj.sap.padroes:
             self._cc_mostrar_padrao()
+
+    # ---- chumbador (base em concreto) no apoio ----------------------------------------------------------------
+    def _cc_chumb_mostrar(self, ligado: bool):
+        """Botão "Dados do chumbador…" e o resumo logo abaixo da opção Chumbador (só com a opção Sim)."""
+        from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
+        from nucleo import chumbadores as CH
+        if getattr(self, "w_cc_chumb", None) is None:
+            self.w_cc_chumb = QWidget()
+            lay = QVBoxLayout(self.w_cc_chumb)
+            lay.setContentsMargins(0, 0, 0, 0)
+            self.bt_cc_chumb = QPushButton("Dados do chumbador…")
+            self.bt_cc_chumb.setToolTip("Tipo, arranjo, diâmetro, material, embutimento e concreto — vale para todos "
+                                        "os nós selecionados; a verificação (ACI 318-19 Cap. 17) sai na análise")
+            self.bt_cc_chumb.clicked.connect(lambda *_: self.cc_chumb_editar())
+            self.lb_cc_chumb = QLabel("")
+            self.lb_cc_chumb.setWordWrap(True)
+            lay.addWidget(self.bt_cc_chumb)
+            lay.addWidget(self.lb_cc_chumb)
+        if not ligado:
+            self.pcc.usar_extra(None)
+            return
+        ch = CH.normalizar(self._cc_par.get("chumb"))
+        self.lb_cc_chumb.setText(CH.texto(ch) + (" — automático" if ch["auto"] else ""))
+        self.pcc.usar_extra(self.w_cc_chumb, apos="chumbador")
+
+    def cc_chumb_editar(self, executar: bool = True):
+        """Abre a janela do chumbador; OK guarda os dados no painel (gravados no modelo com ✓ / Recarregar).
+        executar=False devolve a janela sem abrir (testes)."""
+        from interface.chumbador_ui import DialogoChumbador
+        dlg = DialogoChumbador(self, self._cc_par.get("chumb"))
+        if not executar:
+            return dlg
+        if dlg.exec():
+            self.cc_chumb_definir(dlg.valores())
+        return dlg
+
+    def cc_chumb_definir(self, dados: dict):
+        self._cc_par["chumb"] = dict(dados)
+        self._cc_mudou()
 
     def _cc_mudou(self):
         self._cc_guardar()

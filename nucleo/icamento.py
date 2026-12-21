@@ -113,7 +113,7 @@ def peso_e_cg(m, olhais: list[int], padroes: list[str], motor: str = "interno") 
     from .modelador import definir_combinacao
     olhais = _olhais(m, olhais)
     w = copy.deepcopy(m)
-    w.restricoes, w.atrito = {}, {}
+    w.restricoes, w.atrito, w.chumbadores = {}, {}, {}
     for j in olhais:
         w.restricoes[j] = (True, True, True, False, False, False)
     g = _eixo_alinhados(w, olhais)
@@ -171,7 +171,7 @@ def montar(m, olhais: list[int], padroes: list[str], norma: str, altura: float =
     zmax = max(float(m.juntas[j][2]) for j in olhais)
     f = fatores(norma, W / 1e3, local, skl, manual)
     n = copy.deepcopy(m)
-    n.restricoes, n.atrito = {}, {}
+    n.restricoes, n.atrito, n.chumbadores = {}, {}, {}
     gancho = adicionar_no(n, float(cg[0]), float(cg[1]), zmax + h, tol=0.0)
     mat = SECAO                               # aço sem peso: o peso das lingas tiraria o gancho do CG
     n.materiais[mat] = dict(n.materiais[material_padrao(n)], gama=0.0)

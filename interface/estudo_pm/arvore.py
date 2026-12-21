@@ -212,7 +212,9 @@ class ArvoreEstudo(ArvoreAdiadaMixin, QTreeWidget):
         fix = self._item(self, f"Acessórios de fixação — {len(m.restricoes)}", ("grupo_fix",), S.SP_DirIcon)
         for j, r in sorted(m.restricoes.items()):
             if any(r):
-                self._item(fix, f"{nome_apoio(r, getattr(m, 'atrito', {}).get(j))} — nó {j}", ("fixacao", j))
+                ch = getattr(m, "chumbadores", {}).get(j)              # chumbador em concreto (nucleo/chumbadores)
+                cht = f" + chumbador {ch['linhas'] * ch['colunas']}×{ch['d']}" if ch else ""
+                self._item(fix, f"{nome_apoio(r, getattr(m, 'atrito', {}).get(j))}{cht} — nó {j}", ("fixacao", j))
         if m.links:
             lks = self._item(self, f"Links — {len(m.links)}", ("grupo_links",))
             lks.setIcon(0, icone("link", 16))

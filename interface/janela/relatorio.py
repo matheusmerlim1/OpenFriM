@@ -76,13 +76,19 @@ class RelatorioMixin:
                 + self.tabelas_fadiga_icamento()]
 
     def _log_cintas(self, rods: list) -> list[str]:
-        """Depois de rodar: tração máxima e cinta recomendada de cada link-cinta (envoltória da análise), no log."""
-        from nucleo import cintas as CI
-        if not self.proj or not rods or not CI.cintas(self.proj.sap):
+        """Depois de rodar: tração máxima e cinta recomendada de cada link-cinta e o chumbador especificado de cada
+        apoio com chumbador (nucleo/chumbadores), pela envoltória da análise, no log."""
+        from nucleo import chumbadores as CH, cintas as CI
+        if not self.proj or not rods:
             return []
         a = rods[0].analise
-        linhas = CI.linhas_log(self.proj, [r for (_, an), r in self.proj.rodadas.items() if an == a],
-                               getattr(self, "grafico", None))
+        todas = [r for (_, an), r in self.proj.rodadas.items() if an == a]
+        linhas = CI.linhas_log(self.proj, todas, getattr(self, "grafico", None)) if CI.cintas(self.proj.sap) else []
+        if getattr(self.proj.sap, "chumbadores", None):
+            try:
+                linhas += CH.linhas_log(self.proj, todas)
+            except (ValueError, KeyError) as e:
+                linhas.append(f"Chumbadores: não verificados — {e}")
         for t in linhas:
             self.log(t)
         return linhas
