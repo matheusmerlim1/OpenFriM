@@ -73,7 +73,7 @@ class MouseMixin:
             if self._tag_clique is not None and hasattr(obj, "GetCommand"):
                 obj.GetCommand(self._tag_clique).SetAbortFlag(1)
             return
-        if self.proj and self._arrastaveis():
+        if self.proj and not self._selecionando() and self._arrastaveis():
             k = self._rotulo_sob(*obj.GetEventPosition())
             if k is not None:                                    # pegou um valor: arrasta (não gira nem seleciona)
                 self._arrasto_rot = k
@@ -140,6 +140,10 @@ class MouseMixin:
         if self.desenhando and self.proj:
             x, y = obj.GetEventPosition()
             self.clique_desenho(x, y)
+
+    def _selecionando(self) -> bool:
+        """Painel que escolhe nós/barras na vista aberto: o clique seleciona, não arrasta rótulo de valor."""
+        return bool(self.pm_ativo or self.cc_ativo() or self.ic_ativo())
 
     def _soltou(self, obj, ev):
         if self.proj and self.ic_ativo():

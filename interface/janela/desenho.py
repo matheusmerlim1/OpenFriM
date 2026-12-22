@@ -23,6 +23,8 @@ class DesenhoMixin:
             self._soltar_legenda()
             self._sinc_botoes_perfis()                    # botão perfis ↔ linhas de cima: o que está na tela
         pl.clear()
+        if pl is self.vista:                              # rótulos arrastáveis: só os do desenho atual (22/dez: os do
+            self._rotulos_vista = []                      # resultado anterior roubavam o clique na fixação/carga)
         self._limpar_camada_sobre(pl)
         rod = self.rodada()
         passo = self.sl_passo.value() if rod else -1
