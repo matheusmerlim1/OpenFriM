@@ -5,6 +5,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QMessageBox, QTableWidgetItem
 from nucleo.projeto import ANALISES
 from interface.janela.detalhes_verif import tem_detalhes
+from interface.janela.soltar_estilo import ouvir_soltar
 
 
 COLUNAS_ESTACAO = ["Estação (mm)", "P (kN)", "V2 (kN)", "V3 (kN)", "T (kN·m)", "M2 (kN·m)", "M3 (kN·m)"]
@@ -128,10 +129,13 @@ class MouseMixin:
             return
         if self.proj and self.ic_ativo():                          # Içamento: clique no nó põe/tira o olhal (18/dez)
             self.ic_apertou(*obj.GetEventPosition())
+            ouvir_soltar(self, obj, self.ic_soltou)                # o estilo pega o foco: soltar vem por ele (22/dez)
             return
         if self.proj and self.cc_ativo():                          # painel de cargas: clique/Ctrl + arrastar (17/dez)
             if self.cc_apertou(*obj.GetEventPosition(), bool(obj.GetControlKey())) and self._tag_clique is not None:
                 obj.GetCommand(self._tag_clique).SetAbortFlag(1)
+            else:
+                ouvir_soltar(self, obj, self.cc_soltou)
             return
         if self.pm_ativo and self.proj:
             x, y = obj.GetEventPosition()
