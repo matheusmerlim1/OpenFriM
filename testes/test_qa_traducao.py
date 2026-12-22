@@ -33,3 +33,49 @@ def test_painel_de_avisos_do_concreto_traduz_o_texto_montado(cod, monkeypatch):
     p = PainelAvisos()
     p.definir([])
     assert "Detalhamento" not in p.rotulos[0].text() and p.rotulos[0].text().startswith("✔ ")
+
+
+@pytest.mark.parametrize("cod", ["en", "es"])
+@pytest.mark.parametrize("molas", [False, True])
+def test_memoria_da_sapata_sai_traduzida(cod, molas, tmp_path):
+    """Bug: a memória em inglês/espanhol saía com a seção de sapatas toda em português (parágrafos, tabela
+    'Sapata adotada', nota da seção) — e duas frases eram montadas por concatenação, que o tradutor não casa."""
+    from pathlib import Path
+    from nucleo import modelador as M
+    from nucleo import sapatas as SP
+    from nucleo.memoria_calculo import secao_sapata as SS
+    from nucleo.projeto import Projeto
+    m = M.novo_modelo()
+    m.secoes["W"] = dict(M.secao_catalogo("W310X38.7", "A36"), SectionName="W")
+    a, b = M.adicionar_no(m, 0, 0, 0), M.adicionar_no(m, 0, 0, 3000)
+    M.adicionar_barra(m, a, b, "W")
+    M.definir_apoio(m, a, (True,) * 6)
+    m.padroes["DEAD"].peso_proprio = 0.0
+    M.carga_nodal(m, "DEAD", b, (10e3, 0, -300e3, 0, 0, 0))
+    M.definir_combinacao(m, "C1", [("DEAD", 1.0)])
+    SP.definir(m, a, {"A": 1600, "B": 1600, "h": 500, "molas": molas, "kv": 30000})
+    m.arquivo = str(tmp_path / "p.$2k")
+    p = Projeto(Path(m.arquivo), tmp_path / "trab", m)
+    rod = p.rodar("C1", "1a", "interno")
+
+    class Doc:
+        def __init__(self):
+            self.txt = []
+
+        def par(self, t="", **_):
+            self.txt.append(t)
+
+        def tabela(self, titulo, cab, lin, **_):
+            self.txt += [titulo, *cab, *(c for li in lin for c in li if isinstance(c, str))]
+
+        def __getattr__(self, nome):
+            return lambda *a, **k: None
+    doc = Doc()
+    (_, sub, (tit, cols, _), _, nota, escrever), = SS.partes(doc, p, [rod])
+    escrever()
+    tr = I._ler(cod)
+    textos = [t for t in [sub, nota, *cols, *doc.txt] if t and any(ch.isalpha() for ch in t)]
+    import re
+    pt = re.compile(r"\b(da|de|do|em|na|no|com|sem|sapata|pilar|placa|padrão|digitado|Parâmetro|aterro)\b")
+    iguais = [t for t in textos if tr.t(t) == t and pt.search(t)]
+    assert not iguais, iguais

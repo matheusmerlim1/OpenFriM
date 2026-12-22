@@ -111,11 +111,12 @@ def _concreto(doc, r, s, c) -> None:
     if p["tsd1"] is not None:
         doc.par(f"Sapata flexível, contorno C' a 2d (NBR 6118 19.5.3.2), com o termo do momento: τSd = "
                 f"{_br(p['tsd1'], 3)} MPa ≤ τRd1 = {_br(p['trd1'], 3)} MPa.")
+    fim = "com gancho nas pontas" if s["gancho"] else "barras retas"     # frase inteira: o tradutor casa o modelo
     doc.par(f"Ancoragem (NBR 6118 9.4.2): lb,nec = {c['lb_a']:.0f} mm em A (disponível {c['disp_a']:.0f} mm) e "
-            f"{c['lb_b']:.0f} mm em B (disponível {c['disp_b']:.0f} mm)"
-            + (", com gancho nas pontas." if s["gancho"] else ", barras retas."))
+            f"{c['lb_b']:.0f} mm em B (disponível {c['disp_b']:.0f} mm), {fim}.")
     if c.get("lb_arr") is not None:
         doc.par(f"Arranques: lb,nec = {c['lb_arr']:.0f} mm na altura disponível de {c['disp_arr']:.0f} mm.")
-    doc.par(f"Razão máxima {_br(r['razao'], 2)} — a sapata "
-            + ("atende a todas as verificações." if r["razao"] <= 1.0 else "não atende: aumentar a sapata ou a "
-               "armadura."))
+    if r["razao"] <= 1.0:
+        doc.par(f"Razão máxima {_br(r['razao'], 2)} — a sapata atende a todas as verificações.")
+    else:
+        doc.par(f"Razão máxima {_br(r['razao'], 2)} — a sapata não atende: aumentar a sapata ou a armadura.")
