@@ -9,6 +9,8 @@ from interface.estudo import ArvoreEstudo, PainelPM
 from interface.estudo_pm.arvore_renomear import renomear_na_janela
 from interface.janela.ribbon_cargas import botoes_entradas
 from interface.janela.verificar_modelo import botao_verificar
+from interface.janela.otimizada import botao_otimizada
+from interface.janela.salvar_como import botao_relatorio
 from interface.janela.detalhes_verif import botao_detalhes
 from interface.janela.ribbon_soldagem import aba_pau_de_carga, botoes as botoes_soldagem
 from interface.janela.constantes import TENSAO_VISTA, VISTAS
@@ -99,7 +101,7 @@ class RibbonMixin:
                   c("tabela", "Ver todas as cargas", lambda: self.cb_vista.setCurrentText("Cargas (todas)"),
                     "Mostrar todas as cargas na vista")])
         # 5) ANÁLISE E AJUSTES
-        p = cm.aba("5 Análise e ajustes", "Rodar a análise e ajustar parâmetros")
+        p = cm.aba("5 Análise e ajustes", "Analisar o modelo e ajustar parâmetros")
         p.widget(self.cb_combo, "Combinação / padrão")
         self.ac_nova_combo = c("combinacao", "Combinações", lambda: self.nova_combinacao(),
                                "Criar combinação de cargas (padrões × fatores); a seta abre editar / gerar pela norma")
@@ -118,17 +120,10 @@ class RibbonMixin:
         p.widget(self.cb_analise, "Análise")
         p.widget(self.cb_motor, "Motor")
         p.separador()
-        botao_verificar(self, p, c)                            # Verificar modelo antes do Rodar (22/dez)
-        self.ac_rodar = c("rodar", "Rodar", self.rodar, "Rodar a análise", "F5")
+        botao_verificar(self, p, c)                            # Verificar modelo antes do Analisar (22/dez)
+        self.ac_rodar = c("rodar", "Analisar", self.rodar, "Analisar: rodar a análise das combinações escolhidas", "F5")
         p.grande(self.ac_rodar)
-        p.separador()
-        self.ac_relatorio = c("relatorio", "Relatório", lambda: self.relatorio(),
-                              "Relatório da análise: Word, SMath Studio e PowerPoint com imagens")
-        p.grande(self.ac_relatorio, [c("relatorio", f, lambda k=k: self.relatorio([k]), f"Só o {f}")
-                                     for k, f in (("word", "Word (.docx)…"), ("smath", "SMath Studio (.sm)…"),
-                                                  ("pptx", "PowerPoint com imagens (.pptx)…"))]
-                 + [c("relatorio", "Memória do andaime (SMath)…", lambda: self.memoria_andaime(), "Pior caso de cada tubo "
-                      "e abraçadeira, como a memória de andaime; no fim, as análises do programa")])
+        botao_otimizada(self, p, c)                            # Análise otimizada (22/dez); Relatório: só na aba 6
         p.separador()
         p.coluna([c("norma", "Norma e parâmetros", lambda: self.editor.editar("Norma"),
                     "Norma, método, parâmetros (presets) e geração de combinações (painel à esquerda)"),
@@ -193,7 +188,7 @@ class RibbonMixin:
                   c("dividir", "Dividir a tela", lambda: self.dividir_tela("1" if self.vista2 is not None else "h"),
                     "Duas vistas do mesmo modelo, cada uma com o seu resultado (como no SAP2000)")])
         p.grande(jdg.acao_diagnostico(self, c))                    # o que falha e o que fazer (18/dez)
-        p.grande(c("relatorio", "Relatório", lambda: self.relatorio(), "Word, SMath e PowerPoint da análise"))
+        botao_relatorio(self, p, c)                                # Relatório ▾ Salvar como (Word, SMath…)
         p.grande(c("tabela", "Tabelas", self.mostrar_tabelas,
                    "Tabelas de resultados com os nomes e campos do SAP2000 (Display › Show Tables): deslocamentos, "
                    "reações, reação na base, esforços, forças nas pontas, flambagem e aço; exporta para Excel", "Ctrl+T"))

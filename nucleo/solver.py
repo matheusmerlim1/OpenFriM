@@ -102,7 +102,7 @@ def _liberados(b: Barra) -> list[int]:
                 rel.append(base + gdl)
             elif np.isfinite(k):
                 raise NotImplementedError(f"barra {b.id}: ligação semirrígida (mola k={k:g}) não suportada "
-                                          "pelo solver interno — troque o motor para OpenSees (Rodar → Motor), que tem a mola")
+                                          "pelo solver interno — troque o motor para OpenSees (Analisar → Motor), que tem a mola")
     return rel
 
 
