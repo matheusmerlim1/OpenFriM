@@ -97,7 +97,8 @@ class LayoutMixin:
         w, h = tamanho_tela(pl)
         tx = vtkTextActor()
         tam = int(max(8, self._fonte() - 4) * 1.6)
-        tx.SetInput(quebrar_texto(cab, w - 12 - RESERVA_CANTO, tam))     # não passa por baixo do ✓ ✗ (16/dez)
+        from nucleo.idioma import texto as _idioma            # título no idioma escolhido (22/dez; pt: igual)
+        tx.SetInput(quebrar_texto(_idioma(cab), w - 12 - RESERVA_CANTO, tam))   # não passa por baixo do ✓ ✗
         tp = tx.GetTextProperty()
         tp.SetFontSize(tam)
         tp.SetColor(*self._cores()["texto_rgb"])

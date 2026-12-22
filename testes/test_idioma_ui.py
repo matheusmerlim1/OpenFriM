@@ -151,3 +151,12 @@ def test_atalhos_continuam_com_chaves_em_portugues(lingua, j):  # noqa: F811
     mostrado = exibido(d.lista.item(0), "text").lower()
     assert salvar in mostrado and "salvar" not in mostrado
     d.close()
+
+
+def test_titulo_da_vista_traduzido(j, lingua):
+    """22/dez: o título no alto da vista ("Modelo — cor por perfil") saía em português no exe em inglês."""
+    j.novo("portico")
+    j.desenhar()
+    tx = j.vista.actors["cabecalho"].GetInput()
+    assert "Modelo — cor por perfil" not in tx and tx.startswith({"en": "Model", "es": "Modelo"}[lingua])
+    assert tx != "Modelo — cor por perfil"
