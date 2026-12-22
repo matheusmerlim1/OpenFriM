@@ -125,6 +125,7 @@ class Projeto:
         self._cargas.clear()
         self.rodadas.clear()
         self._vivos.clear()
+        self.__dict__.pop("_geometrias", None)
         limpar()
 
     # ---- modelo ------------------------------------------------------------------------------------------------
@@ -174,19 +175,10 @@ class Projeto:
         return np.column_stack([p[:, 0], -p[:, 2], p[:, 1]])
 
     def geometria(self, combo: str | None = None) -> dict:
-        """Nós (SAP), elementos (pares de índices 0-based), barra SAP de cada elemento, seção, apoios."""
-        combo = combo or self.combos[0]
-        mod, mapa = self.malha_geo(combo), self.mapa(combo)
-        pts = self.para_sap(combo, np.array([[n.x, n.y, n.z] for n in mod.nos]))
-        elem = np.array([[b.ni - 1, b.nj - 1] for b in mod.barras], int)
-        barra_de = np.zeros(len(mod.barras), int)
-        for f, info in mapa["barras"].items():
-            for e in info["elementos"]:
-                barra_de[e - 1] = f
-        secao = [mod.secoes[b.secao - 1].nome for b in mod.barras]
-        apoios = [k for k, n in enumerate(mod.nos) if any(n.restricao)]
-        return {"pontos": pts, "elementos": elem, "barra": barra_de, "secao": secao, "apoios": apoios,
-                "juntas": {j: mapa["juntas"][j] - 1 for j in self.sap.juntas}}
+        """Nós (SAP), elementos (pares de índices 0-based), barra SAP de cada elemento, seção, apoios (guardada por
+        malha: nucleo/geometria_malha)."""
+        from .geometria_malha import geometria
+        return geometria(self, combo or self.combos[0])
 
     def cascas(self, combo: str, rod: Rodada | None = None, passo: int = -1) -> dict | None:
         """Elementos de casca da malha (nucleo/areas.py): quads (índices 0-based nos pontos de geometria()), área de
