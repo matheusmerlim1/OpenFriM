@@ -67,11 +67,12 @@ def test_cada_campo_muda_a_previa(j, monkeypatch):
     base = {**{k: T3.PADRAO[k] for k in cs if k in T3.PADRAO}, **CASO_A}
     trocas = [("tubos", 3), ("b0", 400.0), ("h0", 350.0), ("b1", 200.0), ("h1", 200.0), ("painel", 750.0),
               ("padrao", "pratt"), ("rot", 30.0), ("faces_d", "laterais"), ("planta", "todos"), ("planta_n", 3.0),
-              ("pontas", "ambas"), ("recuo0", 200.0), ("recuo1", -200.0)]
+              ("pontas", "ambas"), ("recuo0", 200.0), ("recuo1", -200.0), ("mont_pontas", False)]
     for p in TO.PAPEIS:
         trocas += [(f"p_{p}", "L 50x5" if p != "banzo" else U3), (f"g_{p}", 90.0), (f"e_{p}", 10.0),
-                   (f"i_{p}", "vertice" if p != "banzo" else "eixo")]
-    assert {k for k, _ in trocas} >= {k for k in cs if k != "rotuladas"}       # todos os campos geométricos
+                   (f"i_{p}", "vertice" if p != "banzo" else "eixo"), (f"l2_{p}", 15.0), (f"l3_{p}", -15.0)]
+    # ref_h só vale com 2 banzos (o caso A tem 4): test_trelica_canto_sentido.test_ref_h_baixo_* confere
+    assert {k for k, _ in trocas} >= {k for k in cs if k not in ("rotuladas", "ref_h")}   # campos geométricos
     for k, v in trocas:
         for kk, vv in base.items():
             esb.pfs.definir(kk, vv)

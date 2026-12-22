@@ -191,10 +191,26 @@ def secao(m, nome: str, material: str | None = None) -> str:
     return sec
 
 
+_BASE = {"C": "Channel", "L": "Angle"}
+
+
+def forma_orient(s: dict) -> str:
+    """Shape que manda na orientação: o do perfil, ou — composto ("General" com "Composto", 22/dez) — o da peça-base
+    (1ª peça na origem e sem giro: "U 4 + L 1½" se orienta como o U, abas para dentro)."""
+    sh = str(s.get("Shape", ""))
+    partes = s.get("Composto")
+    if sh == "General" and isinstance(partes, list) and partes:
+        p = partes[0]
+        if abs(float(p.get("x", 0) or 0)) < 1e-6 and abs(float(p.get("y", 0) or 0)) < 1e-6 \
+                and not float(p.get("rot", 0) or 0) and not p.get("espelho"):
+            return _BASE.get(str(p.get("forma", "")), sh)
+    return sh
+
+
 def forma(m, nome: str) -> str:
-    """Shape do SAP2000 do perfil ("" se não existe) — a interface habilita giro/inserção só nos perfis abertos."""
+    """Shape (para orientação) do perfil ("" se não existe) — a interface habilita giro/inserção só nos abertos."""
     try:
-        return str(secao_dict(m, nome if m is not None and nome in m.secoes else canonico(nome)).get("Shape", ""))
+        return forma_orient(secao_dict(m, nome if m is not None and nome in m.secoes else canonico(nome)))
     except (ValueError, KeyError):
         return ""
 

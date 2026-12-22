@@ -244,6 +244,8 @@ def gerar(m, t: dict) -> list[int]:
 def editar(m, nome: str, **par) -> dict:
     t = next(t for t in lista(_e(m)) if t["nome"] == nome)
     velho = {k: (list(v) if isinstance(v, list) else dict(v) if isinstance(v, dict) else v) for k, v in t.items()}
+    from nucleo.trelica_acompanhar import antes_de_editar
+    vizinhas = antes_de_editar(m, t, par)                     # colunas/tubos/cargas presos vão junto (22/dez)
     t.update(par)
     try:
         gerar(m, t)
@@ -251,6 +253,7 @@ def editar(m, nome: str, **par) -> dict:
         t.clear()
         t.update(velho)
         raise
+    t["_vizinhas"] = vizinhas
     return t
 
 

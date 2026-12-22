@@ -27,10 +27,33 @@ from nucleo.trelica_perfis import COM_VERTICE, REDONDAS
 
 PAPEIS = ("banzo", "montante", "diagonal", "planta")
 GIROS = {0.0: "Automática", 90.0: "Girada 90°", 180.0: "Virada (180°)", 270.0: "Girada 270°"}
-INSERCAO = {"eixo": "Eixo do perfil no nó (centroide)", "vertice": "Vértice / dorso no nó (b × h = medidas externas)"}
+INSERCAO = {"eixo": "Eixo do perfil no nó (centroide)", "vertice": "Vértice / dorso no nó (b × h = medidas externas)",
+            "canto3": "U: canto do dorso no nó (alma para um lado do plano)",
+            "canto9": "U: canto do dorso no nó (alma para o outro lado do plano)",
+            "cantoA": "U: canto do dorso — banzo de cima para um lado, o de baixo para o outro",
+            "cantoB": "U: canto do dorso — banzo de cima para o outro lado, o de baixo para um"}
 CARDINAL = {"Angle": 1, "Channel": 6, "Double Angle": 2}
-PADRAO = {**{f"g_{p}": 0.0 for p in PAPEIS}, **{f"e_{p}": 0.0 for p in PAPEIS}, **{f"i_{p}": "eixo" for p in PAPEIS}}
-NUM = tuple(f"{k}_{p}" for k in ("g", "e") for p in PAPEIS)
+# 22/dez: U com o nó num canto do dorso (como a linha do esboço no SOLIDWORKS — a alma toda de um lado do plano da
+# treliça); pontos cardinais 3 e 9 do SAP2000 (os dois cantos das costas da alma). Na treliça plana o lado é físico:
+# canto3 = alma para o lado + da normal do plano em TODAS as barras (banzo de cima e de baixo, virados 180° um em
+# relação ao outro, pedem cardinais trocados — calcular escolhe barra a barra)
+CANTOS = {"canto3": 3, "canto9": 9, "cantoA": 3, "cantoB": 9}
+_LADO = {"canto3": 1.0, "canto9": -1.0, "cantoA": 1.0, "cantoB": -1.0}     # lado da alma (+/− normal do plano)
+
+
+def cardinal(ins: str, sh: str) -> int:
+    """Ponto cardinal da barra pela inserção escolhida e a forma do perfil (10 = centroide)."""
+    if ins == "vertice" and sh in COM_VERTICE:
+        return CARDINAL.get(sh, 10)
+    if ins in CANTOS and sh == "Channel":
+        return CANTOS[ins]
+    return 10
+# l2_/l3_ (22/dez): deslocamento do eixo da barra a partir do nó nos eixos LOCAIS 2 e 3 da barra (mm) — o mesmo em
+# todas as barras da função mesmo quando o banzo de cima e o de baixo estão virados (ex.: U + L com o nó fora do
+# centroide, vindo de outro programa); soma-se à excentricidade e (para fora da face)
+PADRAO = {**{f"g_{p}": 0.0 for p in PAPEIS}, **{f"e_{p}": 0.0 for p in PAPEIS}, **{f"i_{p}": "eixo" for p in PAPEIS},
+          **{f"{k}_{p}": 0.0 for k in ("l2", "l3") for p in PAPEIS}}
+NUM = tuple(f"{k}_{p}" for k in ("g", "e", "l2", "l3") for p in PAPEIS)
 TXT = tuple(f"i_{p}" for p in PAPEIS)
 
 
@@ -171,6 +194,46 @@ def automatico(geo: _Geo, f, papel: str, sh: str, xi, xj, angulo: bool = True) -
     return _na_face(geo, sh, xi, xj, N), N
 
 
+def sentido(geo: _Geo, xi, xj, papel: str) -> float:
+    """+1 / −1 no giro do painel. Diagonal (22/dez): o giro é somado em torno do eixo da diagonal orientado para
+    CIMA (e3 da seção da feature) — as diagonais "/" e "\\" ficam com as abas para o mesmo lado, como as peças
+    cortadas iguais no SOLIDWORKS (antes, com 90°/270°, metade ficava virada). Banzo, montante e planta: +1 (como
+    antes, features já gravadas não mudam)."""
+    if papel != "diagonal" or geo.u is None:
+        return 1.0
+    x1 = _un(np.asarray(xj, float) - np.asarray(xi, float))
+    if x1 is None:
+        return 1.0
+    from nucleo.trelica_geo import base_local
+    c = float(x1 @ base_local(geo.u)[2])
+    return -1.0 if c < -1e-6 else 1.0
+
+
+def _canto(geo: _Geo, ins: str, papel: str, xi, xj, ang: float) -> int:
+    """Cardinal 3 ou 9 que põe a alma do U no lado pedido do plano (treliça plana). cantoA/B: o banzo de baixo
+    (abaixo do centro, no e3 da seção) fica do lado oposto ao de cima — banzos defasados, como sai do SOLIDWORKS quando
+    as linhas de cima e de baixo foram desenhadas em sentidos contrários."""
+    from nucleo.perfil_3d import eixos_barra
+    from nucleo.trelica_geo import base_local
+    lado = _LADO[ins]
+    if ins in ("cantoA", "cantoB") and papel == "banzo":
+        meio = (np.asarray(xi, float) + np.asarray(xj, float)) / 2
+        if float((meio - geo.C) @ base_local(geo.u)[2]) < 0:
+            lado = -lado
+    mais = float(eixos_barra(xi, xj, ang)[1] @ geo.N) >= 0          # cardinal 3: alma para +e2
+    return 3 if mais == (lado > 0) else 9
+
+
+def local(t: dict, p: str, xi, xj, ang: float):
+    """Deslocamento global vindo de l2_/l3_ (eixos locais da barra com o ângulo final); None se zero."""
+    l2, l3 = float(t.get(f"l2_{p}", 0) or 0), float(t.get(f"l3_{p}", 0) or 0)
+    if not (l2 or l3):
+        return None
+    from nucleo.perfil_3d import eixos_barra
+    _, e2, e3 = eixos_barra(xi, xj, ang)
+    return l2 * e2 + l3 * e3
+
+
 def calcular(t: dict, itens: list, formas: dict, angulos=None) -> dict:
     """itens = [(chave, xi, xj, papel)], formas = {chave: Shape} → {chave: (ângulo ou None, cardinal ou None,
     deslocamento global ou None)} — None = não mexe (perfil redondo / sem excentricidade). angulos: só essas chaves
@@ -184,11 +247,19 @@ def calcular(t: dict, itens: list, formas: dict, angulos=None) -> dict:
         ang, fora = automatico(geo, k, p, sh, xi, xj, angulos is None or k in angulos)
         e = float(t.get(f"e_{p}", 0) or 0)
         off = e * fora if e and fora is not None else None
+        g = float(t.get(f"g_{p}", 0) or 0) * sentido(geo, xi, xj, p)
+        ang_f = None if sh in REDONDAS else round((ang + g) % 360.0, 6)
+        loc = local(t, p, xi, xj, ang_f or 0.0)
+        if loc is not None:
+            off = loc if off is None else off + loc
         if sh in REDONDAS:
             out[k] = (None, None, off)
         else:
-            card = CARDINAL.get(sh, 10) if t.get(f"i_{p}") == "vertice" and sh in COM_VERTICE else 10
-            out[k] = (round((ang + float(t.get(f"g_{p}", 0) or 0)) % 360.0, 6), card, off)
+            ins = str(t.get(f"i_{p}", "eixo"))
+            card = cardinal(ins, sh)
+            if ins in CANTOS and sh == "Channel" and geo.N is not None:
+                card = _canto(geo, ins, p, xi, xj, ang_f)
+            out[k] = (ang_f, card, off)
     return out
 
 
@@ -196,8 +267,9 @@ def aplicar(m, t: dict, papel_de: dict) -> None:
     """Ângulo, ponto de inserção e excentricidade das barras {barra: papel} da feature (só perfis não redondos
     ganham ângulo/inserção; excentricidade vale para todos)."""
     fs = [f for f in papel_de if f in m.barras]
-    sh = {f: str(m.secoes.get(m.barras[f]["secao"], {}).get("Shape", "")) for f in fs}
-    usa_e = any(float(t.get(f"e_{p}", 0) or 0) for p in PAPEIS)
+    from nucleo.trelica_perfis import forma_orient
+    sh = {f: forma_orient(m.secoes.get(m.barras[f]["secao"], {})) for f in fs}
+    usa_e = any(float(t.get(f"{k}_{p}", 0) or 0) for k in ("e", "l2", "l3") for p in PAPEIS)
     if not fs or (all(sh[f] in REDONDAS for f in fs) and not usa_e):
         return
     J = m.juntas
@@ -226,8 +298,9 @@ def previa(m, t: dict, segs: list) -> list:
             secs[p] = secao_dict(m, nm if m is not None and nm in m.secoes else canonico(nm), mat)
         except (ValueError, KeyError):
             return []
-    formas = {k: str(secs[p].get("Shape", "")) for k, (_, _, p) in enumerate(segs)}
-    usa_e = any(float(t.get(f"e_{p}", 0) or 0) for p in PAPEIS)
+    from nucleo.trelica_perfis import forma_orient
+    formas = {k: forma_orient(secs[p]) for k, (_, _, p) in enumerate(segs)}
+    usa_e = any(float(t.get(f"{k}_{p}", 0) or 0) for k in ("e", "l2", "l3") for p in PAPEIS)
     if all(f in REDONDAS for f in formas.values()) and not usa_e:
         return []
     res = calcular(t, [(k, a, b, p) for k, (a, b, p) in enumerate(segs)], formas)

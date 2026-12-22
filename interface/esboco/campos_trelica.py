@@ -34,9 +34,12 @@ def habilitar(m, cs: dict, v: dict) -> None:
         _ativar(cs, f"g_{p}", ativo and sh in TP.ABERTAS)
         _ativar(cs, f"i_{p}", ativo and sh in TP.COM_VERTICE)
         _ativar(cs, f"e_{p}", ativo)
+        _ativar(cs, f"l2_{p}", ativo)
+        _ativar(cs, f"l3_{p}", ativo)
     _ativar(cs, "planta", n >= 4)
     _ativar(cs, "planta_n", n >= 4 and planta == "passo")
     _ativar(cs, "faces_d", n >= 3)
+    _ativar(cs, "ref_h", n == 2)
     if "tubos" in cs:
         for k in ("b0", "b1"):
             _ativar(cs, k, n >= 3)

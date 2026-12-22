@@ -36,7 +36,9 @@ def _perfis(papeis) -> list[tuple]:
         out += [(f"p_{p}", f"{r} — perfil", "secao", T3.PADRAO[f"p_{p}"], None),
                 (f"g_{p}", f"{r} — orientação", "opcao", 0.0, TO.GIROS),
                 (f"i_{p}", f"{r} — ponto no nó", "opcao", "eixo", TO.INSERCAO),
-                (f"e_{p}", f"{r} — excentricidade (+ para fora da face)", "num", 0.0, _EXC)]
+                (f"e_{p}", f"{r} — excentricidade (+ para fora da face)", "num", 0.0, _EXC),
+                (f"l2_{p}", f"{r} — deslocamento no eixo local 2", "num", 0.0, _EXC),
+                (f"l3_{p}", f"{r} — deslocamento no eixo local 3", "num", 0.0, _EXC)]
     return out
 
 
@@ -56,6 +58,8 @@ CONF_TRELICA = {
                  ("planta", "Travamento em planta (4+ banzos)", "opcao", "nenhum", TG.PLANTA),
                  ("planta_n", "Planta a cada N painéis", "num", 1.0, (1.0, 1000.0, "", 0)),
                  ("pontas", "Pontas", "opcao", "ambas", TG.PONTAS),
+                 ("mont_pontas", "Montantes nas pontas", "opcao", True, _SIM_NAO),
+                 ("ref_h", "Linha do esboço (2 banzos)", "opcao", "centro", TG.REF_H),
                  ("recuo0", "Recuo no início (− = balanço)", "num", 0.0, (-1e5, 1e5, " mm", 1)),
                  ("recuo1", "Recuo no fim (− = balanço)", "num", 0.0, (-1e5, 1e5, " mm", 1)),
                  ("rotuladas", "Ligações", "opcao", True, _SIM_NAO)]
@@ -345,6 +349,10 @@ class AcoesTrelicaMixin:
             return False
         j.log(f"{t['nome']}: {len(t['barras'])} barra(s) — " + (f"tubo Ø{t['diametro']:g} × {t['parede']:g} mm."
               if t["tipo"] in ("andaime", "contrav") else f"banzos/pilares {t['p_banzo']}, diagonais {t['p_diagonal']}."))
+        viz = t.pop("_vizinhas", None)
+        if viz:
+            j.log(f"{t['nome']}: os nós de ligação foram junto; a ponta de {', '.join(viz)} também mudou — edite "
+                  "para a mesma medida.")
         return True
 
     def _aplicar_cabo(self, v: dict) -> bool:

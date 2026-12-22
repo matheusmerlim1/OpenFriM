@@ -12,6 +12,7 @@ e excentricidade por função: nucleo/trelica_reconhecer_perfis.py. Se não bate
 criado."""
 from __future__ import annotations
 
+import itertools
 import math
 
 import numpy as np
@@ -306,10 +307,10 @@ def _encaixar(segs, linhas, O, h, tol) -> dict:
             (Ai is not None, Af is not None)]
         for rot, b0, h0 in _secoes(h["n"], r2, tol):
             for padrao in TG.PADROES:
-                for faces in (TG.FACES if h["n"] >= 3 else ("todas",)):
+                for faces, mp in itertools.product(TG.FACES if h["n"] >= 3 else ("todas",), (True, False)):
                     par = dict(tubos=h["n"], b0=b0 or 600.0, h0=h0, b1=0.0, h1=0.0, painel=h["passo"], padrao=padrao,
                                rot=rot, faces_d=faces, planta="nenhum", planta_n=1, pontas=pontas, recuo0=rec0,
-                               recuo1=rec1)
+                               recuo1=rec1, mont_pontas=mp)
                     try:
                         g = gerar(a, b, par)
                     except ValueError:
@@ -324,9 +325,28 @@ def _encaixar(segs, linhas, O, h, tol) -> dict:
                     g = gerar(a, b, par)
                     ok, _ = iguais(_vetores(fundir([(x, y) for x, y, _ in g], tol)), O, tol)
                     if ok:
-                        return {"a": np.asarray(a, float), "b": np.asarray(b, float), "par": par, "segs": g}
+                        return _no_banzo_de_baixo({"a": np.asarray(a, float), "b": np.asarray(b, float), "par": par,
+                                                   "segs": g}, O, tol)
     raise Falha("as diagonais/montantes não seguem um padrão da Treliça (X, Warren, Pratt, Howe, simples ou Warren "
                 "com montantes) em faces iguais" + (f" — {len(sobra_min)} linha(s) fora do padrão" if sobra_min else ""))
+
+
+def _no_banzo_de_baixo(r: dict, O, tol) -> dict:
+    """Treliça plana deitada, pontas abertas: a linha vai para o banzo de BAIXO (ref_h "baixo", 22/dez) — mudar a
+    altura no painel sobe só o banzo de cima, o de baixo (apoiado nas colunas) fica. Só se gerar igual."""
+    par, a, b = r["par"], r["a"], r["b"]
+    u = (b - a) / np.linalg.norm(b - a)
+    if int(par["tubos"]) != 2 or par.get("pontas") != "nenhuma" or abs(float(u[2])) > 0.7 \
+            or min(abs(par["rot"] % 360.0), abs(par["rot"] % 360.0 - 180.0)) > 1e-6:
+        return r
+    up = TG.base_local(u)[2]
+    a2, b2, p2 = a - 0.5 * par["h0"] * up, b - 0.5 * par["h0"] * up, {**par, "ref_h": "baixo"}
+    try:
+        g = gerar(a2, b2, p2)
+    except ValueError:
+        return r
+    ok, _ = iguais(_vetores(fundir([(x, y) for x, y, _ in g], tol)), O, tol)
+    return {"a": a2, "b": b2, "par": p2, "segs": g} if ok else r
 
 
 def gerar(a, b, par: dict) -> list:

@@ -20,7 +20,9 @@ U3 = 'U 3"x1.1/2"x1/8"'
 CASO_A = dict(tubos=4, b0=300.0, h0=300.0, planta="passo", planta_n=2, p_banzo=L1, p_montante=L1, p_diagonal=L1,
               p_planta=L1, i_banzo="vertice")
 CASO_B = dict(tubos=2, h0=300.0, p_banzo=U3, p_montante=L1, p_diagonal=L1)
-IGNORAR = ("barras", "linhas", "t", "nome", "_perdidas")
+# ref_h: a treliça plana deitada volta com a linha no banzo de baixo (22/dez) — mesma geometria, linha em outro lugar
+# (test_trelica_canto_sentido confere)
+IGNORAR = ("barras", "linhas", "t", "nome", "_perdidas", "ref_h")
 
 
 def trelica(comp=3000.0, **par):
