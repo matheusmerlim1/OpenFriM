@@ -82,6 +82,8 @@ class AcoesPegaVigaMixin:
             return super()._carregar_trelica(modo)
         titulo, ajuda, campos = CONF_PEGAVIGA[MODO]
         self.pfs.carregar(titulo, ajuda, campos)
+        from interface.esboco.cotas_outros import registrar_pv
+        registrar_pv(self)                                    # foco num campo de medida: cota na vista
         self.campos_trelica()
 
     def _viga_pv(self) -> dict | None:

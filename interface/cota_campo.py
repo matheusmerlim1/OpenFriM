@@ -4,6 +4,8 @@ a cota some; mudou o valor (Enter, setas ou digitando), a cota acompanha.
 
 Uso genérico: registrar(campo, geometria, plotter) — geometria(digitado=None) → {"p1", "p2", "dir", "off",
 "texto"} (pontos 3D em mm, direção do afastamento, afastamento, texto) ou None; plotter() → o pyvista onde desenhar.
+Cota de ângulo: {"arco": (vértice, direção 1, direção 2, raio), "texto"}; campo com lista de medidas (ex.: posição de
+cada pendural): as demais em g["mais"] (lista de cotas do mesmo formato).
 Só o ator da cota é trocado (nome fixo, não selecionável, sem mexer na câmera nem no modelo); ele vai para a camada
 de cima (SimbolosMixin._camada_sobre), visível mesmo dentro dos perfis 3D. reaplicar(pl) põe de volta depois de um
 redesenho completo da vista (pl.clear())."""
@@ -31,8 +33,35 @@ def _cota_do_widget(w):
     return None
 
 
+def partes(g: dict) -> list[dict]:
+    """A cota e as demais da lista (g["mais"])."""
+    return [g] + [c for c in g.get("mais", ()) if c is not None]
+
+
+def _arco(g: dict) -> tuple[np.ndarray, np.ndarray]:
+    """(segmentos, ponto do texto) da cota de ângulo: as duas linhas do vértice e o arco entre elas."""
+    c, a, b, r = (np.asarray(x, float) for x in g["arco"])
+    a, b = a / np.linalg.norm(a), b / np.linalg.norm(b)
+    th = float(np.arccos(np.clip(a @ b, -1.0, 1.0)))
+    w = b - (a @ b) * a
+    w = w / np.linalg.norm(w) if np.linalg.norm(w) > 1e-9 else np.cross(a, [0.0, 0.0, 1.0])
+    ts = np.linspace(0.0, th, 25)
+    arco = [c + float(r) * (np.cos(t) * a + np.sin(t) * w) for t in ts]
+    segs = [(c, c + 1.15 * float(r) * a), (c, c + 1.15 * float(r) * b)] + list(zip(arco[:-1], arco[1:]))
+    meio = c + 1.2 * float(r) * (np.cos(th / 2) * a + np.sin(th / 2) * w)
+    return np.array(segs, float).reshape(-1, 3), meio
+
+
+def ponto_texto(g: dict) -> np.ndarray:
+    if "arco" in g:
+        return _arco(g)[1]
+    return (np.asarray(g["p1"], float) + np.asarray(g["p2"], float)) / 2 + np.asarray(g["dir"], float) * g["off"]
+
+
 def linhas_da_cota(g: dict) -> np.ndarray:
-    """Segmentos (2k × 3) da cota: duas linhas de chamada, a linha de cota e as setas nas pontas."""
+    """Segmentos (2k × 3) da cota: duas linhas de chamada, a linha de cota e as setas nas pontas (ângulo: arco)."""
+    if "arco" in g:
+        return _arco(g)[0]
     p1, p2, d, off = (np.asarray(g[k], float) for k in ("p1", "p2", "dir", "off"))
     q1, q2 = p1 + d * off, p2 + d * off
     L = float(np.linalg.norm(q2 - q1))
@@ -116,11 +145,12 @@ class GerenteCota(QObject):
 def desenhar(pl, g: dict):
     """Linhas e texto da cota no plotter (troca os anteriores pelo nome; não mexe na câmera)."""
     tirar(pl, render=False)
-    P = linhas_da_cota(g)
+    cs = partes(g)
+    P = np.vstack([linhas_da_cota(c) for c in cs])
     ator = pl.add_mesh(pv.line_segments_from_points(P), color=COR, line_width=2.5, pickable=False, name=NOME,
                        reset_camera=False, render=False)
-    meio = (np.asarray(g["p1"], float) + np.asarray(g["p2"], float)) / 2 + np.asarray(g["dir"], float) * g["off"]
-    pl.add_point_labels(np.array([meio]), [g["texto"]], font_size=13, bold=True, text_color=COR_TEXTO,
+    pl.add_point_labels(np.array([ponto_texto(c) for c in cs]), [c["texto"] for c in cs], font_size=13, bold=True,
+                        text_color=COR_TEXTO,
                         shape_color=COR, shape_opacity=0.92, show_points=False, always_visible=True,
                         pickable=False, name=NOME + "_txt", reset_camera=False, render=False)
     try:
