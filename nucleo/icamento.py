@@ -167,7 +167,7 @@ def montar(m, olhais: list[int], padroes: list[str], norma: str, altura: float =
            skl: float = 1.0, contingencia: float = 1.0, diametro: float = 40.0, lateral: float = 0.05,
            manual=(2.0, 1.35, 2.0), motor: str = "interno", linga: dict | None = None) -> tuple:
     """Modelo de içamento (cópia) → (modelo, resumo dict). linga = dados do elemento linga (nucleo/lingas: tipo,
-    d, wll, mbl, EA); sem ela, cabo de aço do diâmetro dado."""
+    d, wll, mbl, EA, peso); sem ela, cabo de aço do diâmetro dado. O peso da linga não entra na análise."""
     from . import lingas as LG
     from .modelador import adicionar_barra, adicionar_no, definir_combinacao
     if not padroes:
@@ -191,12 +191,12 @@ def montar(m, olhais: list[int], padroes: list[str], norma: str, altura: float =
     n = copy.deepcopy(m)
     n.restricoes, n.atrito, n.chumbadores = {}, {}, {}
     gancho = adicionar_no(n, float(cg[0]), float(cg[1]), zmax + h, tol=0.0)
-    dados = LG.normalizar({"tipo": "cabo", "d": diametro, **(linga or {}), "peso": 0.0})   # sem peso: o peso
-    nome = LG.secao(n, dados, SECAO)                      # das lingas tiraria o gancho do CG
-    lingas = []
+    dados = LG.normalizar({"tipo": "cabo", "d": diametro, **(linga or {})})
+    nome = LG.secao(n, dados, SECAO, com_peso=False)      # sem peso na análise: tiraria o gancho do CG (o peso
+    lingas = []                                           # por metro fica nos dados, só informado)
     for j in olhais:                          # elemento linga: só tração (nucleo/cabos), pontas rotuladas
         b = adicionar_barra(n, gancho, j, nome)
-        LG.definir(n, b, dados, nome)
+        LG.definir(n, b, dados, nome, com_peso=False)
         lingas.append(b)
     n.restricoes[gancho] = (True,) * 6
     estab = _estabilizar(n, olhais, n.juntas[gancho])
@@ -297,9 +297,13 @@ def forcas_lingas(proj, cfg: dict, analise: str = "1a", motor: str = "interno") 
 
 
 def tabela(res: dict, m) -> tuple:
-    cols = ["Sling", "Lift point", "Length (mm)", "Angle (°)", "Static (kN)", "Design (kN)", "Lateral (kN)"]
+    """Lingas e olhais; "Sling weight (kg)" = comprimento × peso por metro, só informativo (fora da análise)."""
+    from .lingas import normalizar
+    cols = ["Sling", "Lift point", "Length (mm)", "Angle (°)", "Static (kN)", "Design (kN)", "Lateral (kN)",
+            "Sling weight (kg)"]
+    kgm = {x["linga"]: normalizar((m.barras.get(x["linga"]) or {}).get("linga"))["peso"] for x in res["lingas"]}
     lin = [[m.nome_barra(x["linga"]), m.nome_junta(x["olhal"]), x["L"], x["angulo"], x["F"] / 1e3,
-            x["F_proj"] / 1e3, x["lateral"] / 1e3] for x in res["lingas"]]
+            x["F_proj"] / 1e3, x["lateral"] / 1e3, x["L"] / 1e3 * kgm[x["linga"]]] for x in res["lingas"]]
     return ("Lifting - Slings and Lift Points", cols, lin)
 
 

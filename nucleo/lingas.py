@@ -13,6 +13,13 @@ EA típico (valores de referência, editáveis — o do fabricante prevalece):
   - cabo de aço: área metálica ≈ 0,5·π·d²/4 e módulo efetivo do cabo ≈ 100 GPa (cabo de 6 pernas com alma de aço);
   - corrente: 2 seções do elo (2·π·d²/4) com módulo efetivo ≈ 54 GPa (EA ≈ 85·d² kN, d em mm, corrente sem malhete);
   - cinta de poliéster: alongamento ≈ 3 % na WLL → EA = WLL·g / 0,03; sem WLL, 1 t a cada 30 mm de largura.
+
+Peso por metro (kg/m; 0 = sem peso). Típico (referência, editável — o do fabricante prevalece):
+  - cabo de aço ≈ 0,0040·d² (d em mm; Ø20 ≈ 1,6 kg/m); corrente grau 80 ≈ 0,022·d² (Ø13 ≈ 3,7 kg/m);
+  - cinta de poliéster ≈ 0,008 kg/m por mm de largura (60 mm ≈ 0,5 kg/m).
+Fora do modelo de içamento o peso entra na análise pelo material automático (γ = peso·g / A → padrão com peso
+próprio); no modelo de içamento a linga fica sem peso (o gancho tem de ficar sobre o CG) e o peso dela só é
+informado (tabela e memória do içamento). Arquivo sem a coluna Peso: 0 (resultados iguais aos de antes).
 Unidades N e mm."""
 from __future__ import annotations
 
@@ -23,10 +30,12 @@ G = 9.80665
 TABELA = "OPENSEES INTERFACE - LINGAS"
 PREFIXO = "LINGA-"
 TIPOS = {
-    "cabo": {"nome": "Cabo de aço", "sigla": "CA", "dim": "Diâmetro", "E": 100000.0, "fator_A": 0.5},
-    "corrente": {"nome": "Corrente", "sigla": "CR", "dim": "Diâmetro do elo", "E": 54400.0, "fator_A": 2.0},
-    "cinta": {"nome": "Cinta sintética (poliéster)", "sigla": "CS", "dim": "Largura", "alongamento": 0.03,
-              "mm_por_t": 30.0},
+    "cabo": {"nome": "Cabo de aço", "sigla": "CA", "dim": "Diâmetro do cabo de aço", "E": 100000.0, "fator_A": 0.5,
+             "kg_m": 0.0040},
+    "corrente": {"nome": "Corrente", "sigla": "CR", "dim": "Diâmetro do elo", "E": 54400.0, "fator_A": 2.0,
+                 "kg_m": 0.022},
+    "cinta": {"nome": "Cinta sintética (poliéster)", "sigla": "CS", "dim": "Largura da cinta", "alongamento": 0.03,
+              "mm_por_t": 30.0, "kg_m_largura": 0.008},
 }
 PADRAO = {"tipo": "cabo", "d": 20.0, "wll": 0.0, "mbl": 0.0, "EA": 0.0, "peso": 0.0}
 
@@ -58,6 +67,15 @@ def ea_tipico(dados: dict) -> float:
     return t["E"] * t["fator_A"] * math.pi * d["d"] ** 2 / 4
 
 
+def peso_tipico(dados: dict) -> float:
+    """Peso por metro típico (kg/m) pelo tipo e pela dimensão (ver o cabeçalho)."""
+    d = normalizar(dados)
+    t = TIPOS[d["tipo"]]
+    if d["tipo"] == "cinta":
+        return t["kg_m_largura"] * d["d"]
+    return t["kg_m"] * d["d"] ** 2
+
+
 def ea(dados: dict) -> float:
     """EA usado na análise (N): o informado ou o típico."""
     d = normalizar(dados)
@@ -80,9 +98,10 @@ def _d_geom(d: dict) -> float:
     return max(d["d"] / 4, 5.0) if d["tipo"] == "cinta" else d["d"]
 
 
-def secao(m, dados: dict, nome: str | None = None) -> str:
-    """Seção automática da linga (círculo maciço; material próprio com E = EA/A, peso = peso por metro).
-    Mesmo nome com outro EA ganha o sufixo -EA<kN>."""
+def secao(m, dados: dict, nome: str | None = None, com_peso: bool = True) -> str:
+    """Seção automática da linga (círculo maciço; material próprio com E = EA/A e γ = peso por metro / A — sem
+    peso com com_peso=False, no modelo de içamento). Mesmo nome com outro EA ganha o sufixo -EA<kN>; com outro
+    peso, -P<kg/m>."""
     from nucleo.modelador import material_padrao, secao_parametrica
     d = normalizar(dados)
     EA = ea(d)
@@ -92,8 +111,11 @@ def secao(m, dados: dict, nome: str | None = None) -> str:
     if s0 is not None and abs(_ea_secao(m, nome) - EA) > 1e-6 * EA:
         nome = f"{nome}-EA{EA / 1e3:.0f}"
     A = math.pi * dg ** 2 / 4
+    gama = d["peso"] * G / 1e3 / A if d["peso"] and com_peso else 0.0
+    g0 = float((m.materiais.get(nome) or {}).get("gama", 0.0))
+    if nome in m.secoes and abs(g0 - gama) > 1e-9 * max(gama, g0):
+        nome = f"{nome}-P{d['peso']:g}" if gama else f"{nome}-P0"
     base = m.materiais.get(material_padrao(m)) or {"E": 200000.0, "nu": 0.3, "gama": 0.0}
-    gama = d["peso"] * G / 1e3 / A if d["peso"] else 0.0
     m.materiais[nome] = {**copy.deepcopy(base), "E": EA / A, "gama": gama}
     s = secao_parametrica(nome, "Pipe", nome, dg, tw=dg / 2)
     s.update(Shape="Circle", t2=dg)
@@ -122,15 +144,22 @@ def lingas(m) -> list[int]:
     return [f for f, b in sorted(m.barras.items()) if b.get("linga")]
 
 
-def definir(m, f: int, dados: dict, nome_secao: str | None = None) -> str:
-    """Barra f vira linga (seção automática, só tração, pontas rotuladas). Devolve o nome da seção."""
+def _do_icamento(m, f: int) -> bool:
+    """f é uma das lingas do modelo de içamento (essas ficam sem peso: o gancho tem de ficar sobre o CG)."""
+    from nucleo.icamento import config
+    return f in ((config(m) or {}).get("lingas") or [])
+
+
+def definir(m, f: int, dados: dict, nome_secao: str | None = None, com_peso: bool | None = None) -> str:
+    """Barra f vira linga (seção automática, só tração, pontas rotuladas). Devolve o nome da seção.
+    com_peso None = com peso, menos nas lingas do modelo de içamento."""
     from nucleo import cabos as CB
     b = m.barras[f]
     antes = (b.get("linga") or {}).get("antes") or (b.get("secao") if not b.get("linga") else None)
     d = normalizar(dados)
     if antes and antes != nome_secao and not str(antes).startswith(PREFIXO):
         d["antes"] = antes
-    b["secao"] = secao(m, d, nome_secao)
+    b["secao"] = secao(m, d, nome_secao, not _do_icamento(m, f) if com_peso is None else com_peso)
     b["linga"] = d
     CB.definir(m, f, True)
     return b["secao"]
@@ -210,6 +239,25 @@ def completar_olhal(m, f: int, g: dict | None) -> dict | None:
     return g
 
 
+def peso_kg(m, f: int) -> float:
+    """Peso da linga f (kg) = comprimento × peso por metro."""
+    b = m.barras[f]
+    L = math.dist(m.juntas[b["i"]], m.juntas[b["j"]]) / 1e3
+    return L * normalizar(b.get("linga"))["peso"]
+
+
+def texto_peso_icamento(m) -> str | None:
+    """Frase informativa com o peso das lingas do modelo de içamento (None sem peso informado)."""
+    from nucleo.icamento import config
+    fs = [f for f in ((config(m) or {}).get("lingas") or []) if f in m.barras and m.barras[f].get("linga")]
+    kg = sum(peso_kg(m, f) for f in fs)
+    if kg <= 0:
+        return None
+    kn = f"{kg * G / 1e3:.2f}".replace(".", ",")
+    return (f"Peso das lingas: {kg:.1f} kg ({kn} kN)".replace(".", ",") + " — informativo: as lingas entram na "
+            "análise sem peso (o gancho fica sobre o CG) e este peso não é somado ao peso içado.")
+
+
 def tabela_memoria(m) -> tuple | None:
     """(título, colunas, linhas) das lingas para a memória de cálculo (None sem lingas)."""
     fs = lingas(m)
@@ -218,11 +266,11 @@ def tabela_memoria(m) -> tuple | None:
     grupos: dict = {}
     for f in fs:
         d = normalizar(m.barras[f]["linga"])
-        ch = (d["tipo"], d["d"], d["wll"], d["mbl"], round(ea(d)))
+        ch = (d["tipo"], d["d"], d["wll"], d["mbl"], round(ea(d)), d["peso"])
         grupos.setdefault(ch, []).append(m.nome_barra(f))
     lin = []
-    for (tipo, dd, wll, mbl, EA), nomes in grupos.items():
+    for (tipo, dd, wll, mbl, EA, peso), nomes in grupos.items():
         lin.append([", ".join(map(str, nomes)), TIPOS[tipo]["nome"], f"{dd:g}".replace(".", ","),
                     f"{wll:g}".replace(".", ",") if wll else "–", f"{mbl:g}".replace(".", ",") if mbl else "–",
-                    f"{EA / 1e3:,.0f}".replace(",", ".")])
-    return ("Lingas", ["Barras", "Tipo", "Ø / largura (mm)", "WLL (t)", "MBL (kN)", "EA (kN)"], lin)
+                    f"{EA / 1e3:,.0f}".replace(",", "."), f"{peso:.3g}".replace(".", ",") if peso else "–"])
+    return ("Lingas", ["Barras", "Tipo", "Ø / largura (mm)", "WLL (t)", "MBL (kN)", "EA (kN)", "Peso (kg/m)"], lin)

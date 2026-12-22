@@ -1,11 +1,14 @@
 """Diálogo do içamento: gerar o modelo de içamento (olhais, gancho, lingas, fatores da norma) ou, num modelo de
-içamento, verificar."""
+içamento, verificar. Na janela o botão Içamento abre o painel (interface/icamento_painel) num modelo comum; este
+diálogo fica para verificar o modelo de içamento. As lingas usam os mesmos campos do painel (GrupoLinga: tipo,
+Ø/largura, WLL, MBL, EA e peso por metro — 22/dez; antes só o diâmetro, sempre cabo de aço)."""
 from __future__ import annotations
 
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout,
                                QGroupBox, QHBoxLayout, QLabel, QLineEdit, QVBoxLayout)
 
 from interface.icamento_criterios_ui import GrupoCriterios, abrir_referencia, eh_pacote, normas
+from interface.lingas_ui import GrupoLinga
 from nucleo import icamento as I
 from nucleo import icamento_criterios as IC
 
@@ -24,7 +27,7 @@ class DialogoIcamento(QDialog):
         super().__init__(pai)
         self.m, self.acao, self.params, self.op, self.criterios = m, None, {}, None, None
         self.setWindowTitle("Içamento")
-        self.resize(640, 520)
+        self.resize(640, 720)
         v = QVBoxLayout(self)
         self.lb_erro = QLabel(styleSheet="color:#c62828", wordWrap=True)
         cfg = I.config(m)
@@ -87,8 +90,9 @@ class DialogoIcamento(QDialog):
         self.sp_h = _spin(0.0, 0.0, 200.0, 2, " m")
         self.sp_h.setSpecialValueText("automática (linga mais aberta a 60°)")
         f.addRow("Gancho acima do olhal mais alto:", self.sp_h)
-        self.sp_d = _spin(40.0, 5.0, 300.0, 0, " mm")
-        f.addRow("Diâmetro das lingas (rigidez):", self.sp_d)
+        self.linga = GrupoLinga()                 # os mesmos campos do painel do içamento
+        self.sp_d = self.linga.sp_d
+        f.addRow(self.linga)
         self.sp_lat = _spin(5.0, 0.0, 20.0, 1, " %")
         self.sp_lat.setToolTip("API RP 2A 5.4.2.1: força lateral no olhal = 5 % da carga estática da linga")
         f.addRow("Força lateral no olhal:", self.sp_lat)
@@ -143,7 +147,7 @@ class DialogoIcamento(QDialog):
         return dict(olhais=list(dict.fromkeys(olhais)), padroes=pads, norma=self.cb_norma.currentText(),
                     altura=self.sp_h.value() * 1000, local=self.cb_local.currentText(), skl=self.cb_skl.currentData(),
                     contingencia=self.sp_cont.value(), diametro=self.sp_d.value(), lateral=self.sp_lat.value() / 100,
-                    manual=tuple(s.value() for s in self.sp_man))
+                    manual=tuple(s.value() for s in self.sp_man), linga=self.linga.dados())
 
     def _fim(self, acao: str):
         if acao == "gerar":

@@ -1,0 +1,24 @@
+{
+ "exato": {
+  "Tipo de linga": "Tipo de eslinga",
+  "Diâmetro do cabo de aço": "Diámetro del cable de acero",
+  "Largura da cinta": "Ancho de la eslinga",
+  "Peso por metro": "Peso por metro",
+  "Peso (kg/m)": "Peso (kg/m)",
+  "Tipo da linga: define o EA e o peso típicos (a linga nunca trabalha à compressão)": "Tipo de eslinga: define el EA y el peso típicos (la eslinga nunca trabaja a compresión)",
+  "Peso por metro típico pelo tipo e pela dimensão (valor de referência: cabo de aço ≈ 0,0040·d² kg/m; corrente grau 80 ≈ 0,022·d² kg/m; cinta de poliéster ≈ 0,008 kg/m por mm de largura). Entra no peso próprio; no modelo de içamento só é informado. Marque \"editar\" para usar o do fabricante (0 = sem peso).": "Peso por metro típico según el tipo y la dimensión (valor de referencia: cable de acero ≈ 0,0040·d² kg/m; cadena grado 80 ≈ 0,022·d² kg/m; eslinga de poliéster ≈ 0,008 kg/m por mm de ancho). Entra en el peso propio; en el modelo de izaje solo se informa. Marque \"editar\" para usar el del fabricante (0 = sin peso).",
+  "Cabo de aço, corrente ou cinta sintética (poliéster). Define o EA e o peso por metro típicos; a linga só trabalha à tração (comprimida, fica frouxa e sem esforço).": "Cable de acero, cadena o eslinga sintética (poliéster). Define el EA y el peso por metro típicos; la eslinga solo trabaja a tracción (comprimida, queda floja y sin esfuerzo).",
+  "Diâmetro nominal do cabo (mm). Dá a seção automática, o EA típico (0,5·π·d²/4 × 100 GPa) e o peso típico (≈ 0,0040·d² kg/m; Ø20 ≈ 1,6 kg/m).": "Diámetro nominal del cable (mm). Da la sección automática, el EA típico (0,5·π·d²/4 × 100 GPa) y el peso típico (≈ 0,0040·d² kg/m; Ø20 ≈ 1,6 kg/m).",
+  "Diâmetro do arame do elo da corrente (mm). Dá o EA típico (≈ 85·d² kN) e o peso típico de corrente grau 80 (≈ 0,022·d² kg/m; Ø13 ≈ 3,7 kg/m).": "Diámetro del alambre del eslabón de la cadena (mm). Da el EA típico (≈ 85·d² kN) y el peso típico de cadena grado 80 (≈ 0,022·d² kg/m; Ø13 ≈ 3,7 kg/m).",
+  "Largura da cinta (mm). Sem WLL, conta 1 t a cada 30 mm para o EA típico; peso típico ≈ 0,008 kg/m por mm de largura (60 mm ≈ 0,5 kg/m).": "Ancho de la eslinga (mm). Sin WLL, se toma 1 t cada 30 mm para el EA típico; peso típico ≈ 0,008 kg/m por mm de ancho (60 mm ≈ 0,5 kg/m).",
+  "Carga de trabalho (t) da etiqueta/certificado. Usada na utilização T/WLL (no içamento, SKL·T estática / WLL). 0 = não informada.": "Carga de trabajo (t) de la etiqueta/certificado. Se usa en la utilización T/WLL (en el izaje, SKL·T estática / WLL). 0 = no informada.",
+  "Carga mínima de ruptura (kN) do certificado. Nos critérios DNV-ST-N001 completa a MBL da linga do olhal que não a traz. 0 = não informada.": "Carga mínima de rotura (kN) del certificado. En los criterios DNV-ST-N001 completa la MBL de la eslinga de la oreja que no la trae. 0 = no informada.",
+  "Rigidez axial da linga (kN): o típico do tipo e da dimensão; marque \"editar\" para usar o do fabricante. Só muda a divisão de forças entre as lingas, não a resistência.": "Rigidez axial de la eslinga (kN): la típica del tipo y la dimensión; marque \"editar\" para usar la del fabricante. Solo cambia el reparto de fuerzas entre las eslingas, no la resistencia.",
+  "Peso da linga (kg/m): o típico do tipo e da dimensão; marque \"editar\" para o do fabricante (0 = sem peso). Entra no peso próprio; no modelo de içamento só é informado (o gancho fica sobre o CG).": "Peso de la eslinga (kg/m): el típico del tipo y la dimensión; marque \"editar\" para el del fabricante (0 = sin peso). Entra en el peso propio; en el modelo de izaje solo se informa (el gancho queda sobre el CG)."
+ },
+ "modelos": {
+  "{} kg/m (típico)": "{0} kg/m (típico)",
+  "Linga: {} barra(s) — {}, EA = {} kN, {} kg/m, só tração (Ctrl+Z desfaz).": "Eslinga: {0} barra(s) — {1}, EA = {2} kN, {3} kg/m, solo tracción (Ctrl+Z deshace).",
+  "Peso das lingas: {} kg ({} kN) — informativo: as lingas entram na análise sem peso (o gancho fica sobre o CG) e este peso não é somado ao peso içado.": "Peso de las eslingas: {0} kg ({1} kN) — informativo: las eslingas entran en el análisis sin peso (el gancho queda sobre el CG) y este peso no se suma al peso izado."
+ }
+}

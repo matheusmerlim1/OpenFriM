@@ -107,6 +107,7 @@ class FadigaIcamentoMixin(IcamentoVistaMixin):
             self.log(f"  linga {m.nome_barra(x['linga'])} → olhal {m.nome_junta(x['olhal'])}: {x['angulo']:.1f}°, "
                      f"estática {x['F'] / 1e3:.2f} kN, projeto do olhal {x['F_proj'] / 1e3:.2f} kN, "
                      f"lateral {x['lateral'] / 1e3:.2f} kN")
+        self._log_peso_lingas()
         for a in res["avisos"]:
             self.log("Içamento: " + a)
         if res["barras"]:
@@ -128,9 +129,17 @@ class FadigaIcamentoMixin(IcamentoVistaMixin):
         self.icamento_res = res
         for t in resumo(res):
             self.log(t)
+        self._log_peso_lingas()
         if isinstance(res.get("barras"), dict) and res["barras"]:
             self._verificou(res["barras"])               # razão das barras na vista, como na verificação comum
         self._mostrar_tabelas_extra(tabelas_resultado(res))
+
+    def _log_peso_lingas(self):
+        """Peso das lingas do modelo de içamento (informativo: fora da análise e do peso içado — 22/dez)."""
+        from nucleo.lingas import texto_peso_icamento
+        t = texto_peso_icamento(self.proj.sap)
+        if t:
+            self.log("Içamento: " + t)
 
     def _mostrar_tabelas_extra(self, tabs: list):
         from interface.tabelas_ui import DialogoTabelas

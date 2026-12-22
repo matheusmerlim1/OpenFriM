@@ -165,10 +165,10 @@ def gravar_parametros(m, prm: dict, modo: str, angulo_min: float, olhais_nomes: 
               f"{PREFIXO}Modo": modo, f"{PREFIXO}AngMin": f"{angulo_min:.4g}",
               f"{PREFIXO}Diam": f"{prm['diametro']:.4g}", f"{PREFIXO}Lat": f"{prm['lateral']:.4g}",
               f"{PREFIXO}Manual": ";".join(f"{x:.4g}" for x in prm["manual"])})
-    lg = prm.get("linga")                     # elemento linga (22/dez): tipo;WLL;MBL;EA (o Ø fica em Diam)
+    lg = prm.get("linga")                     # elemento linga (22/dez): tipo;WLL;MBL;EA;peso (o Ø fica em Diam)
     if lg:
         v[f"{PREFIXO}Linga"] = (f"{lg.get('tipo', 'cabo')};{lg.get('wll', 0):.6g};{lg.get('mbl', 0):.6g};"
-                                f"{lg.get('EA', 0):.8g}")
+                                f"{lg.get('EA', 0):.8g};{lg.get('peso', 0):.6g}")
 
 
 def ler_parametros(m) -> dict | None:
@@ -196,9 +196,13 @@ def ler_parametros(m) -> dict | None:
 
 
 def _linga(txt: str, d: float) -> dict:
-    """Dados da linga gravados (tipo;WLL;MBL;EA); arquivo antigo: cabo de aço do diâmetro."""
-    p = (txt.split(";") + ["", "", "", ""])[:4] if txt else ["cabo", "", "", ""]
-    return {"tipo": p[0] or "cabo", "d": d, "wll": float(p[1] or 0), "mbl": float(p[2] or 0), "EA": float(p[3] or 0)}
+    """Dados da linga gravados (tipo;WLL;MBL;EA;peso); arquivo antigo: cabo de aço do diâmetro; sem o peso (antes
+    de 22/dez), sem a chave "peso" — o painel mostra o típico."""
+    p = (txt.split(";") + [""] * 5)[:5] if txt else ["cabo", "", "", "", ""]
+    out = {"tipo": p[0] or "cabo", "d": d, "wll": float(p[1] or 0), "mbl": float(p[2] or 0), "EA": float(p[3] or 0)}
+    if p[4]:
+        out["peso"] = float(p[4])
+    return out
 
 
 def do_esboco(m) -> dict | None:

@@ -1,7 +1,7 @@
-"""Linga (elemento próprio, nucleo/lingas.py) na interface: campos da linga (tipo, diâmetro/largura, WLL, MBL e EA só
-leitura com "editar") — no painel do içamento e no diálogo de converter barras —, o grupo "Lingas" da árvore com o
-menu (editar, voltar a barra comum, excluir; "Converter em linga" nos membros) e o desenho na vista 3D (cabo fino;
-frouxa = tracejado cinza depois da análise)."""
+"""Linga (elemento próprio, nucleo/lingas.py) na interface: campos da linga (tipo, diâmetro/largura, WLL, MBL; EA e
+peso por metro típicos, só leitura, com "editar") — no painel do içamento, no diálogo antigo do içamento e no de
+converter barras —, o grupo "Lingas" da árvore com o menu (editar, voltar a barra comum, excluir; "Converter em
+linga" nos membros) e o desenho na vista 3D (cabo fino; frouxa = tracejado cinza depois da análise)."""
 from __future__ import annotations
 
 import numpy as np
@@ -15,6 +15,10 @@ COR = "#6d4c41"                 # cabo (marrom), como o do pau de carga
 COR_FROUXA = "#9e9e9e"
 DICA_EA = ("EA típico pelo tipo e pela dimensão (valor de referência: cabo de aço 0,5·π·d²/4 × 100 GPa; corrente "
            "≈ 85·d² kN; cinta de poliéster WLL·g/3 %). Marque \"editar\" para usar o do fabricante.")
+DICA_PESO = ("Peso por metro típico pelo tipo e pela dimensão (valor de referência: cabo de aço ≈ 0,0040·d² kg/m; "
+             "corrente grau 80 ≈ 0,022·d² kg/m; cinta de poliéster ≈ 0,008 kg/m por mm de largura). Entra no peso "
+             "próprio; no modelo de içamento só é informado. Marque \"editar\" para usar o do fabricante (0 = sem "
+             "peso).")
 
 
 def _spin(a, b, suf, casas, v) -> QDoubleSpinBox:
@@ -41,7 +45,7 @@ class GrupoLinga(QGroupBox):
         self.cb_tipo = QComboBox()
         for k, t in LG.TIPOS.items():
             self.cb_tipo.addItem(t["nome"], k)
-        self.cb_tipo.setToolTip("Tipo da linga: define o EA típico (a linga nunca trabalha à compressão)")
+        self.cb_tipo.setToolTip("Tipo da linga: define o EA e o peso típicos (a linga nunca trabalha à compressão)")
         self.lb_d = _rotulo("Diâmetro")
         self.sp_d = _spin(1.0, 500.0, " mm", 1, 40.0)
         self.sp_wll = _spin(0.0, 5000.0, " t", 2, 0.0)
@@ -54,17 +58,25 @@ class GrupoLinga(QGroupBox):
         self.ck_ea.setToolTip(DICA_EA)
         self.sp_ea = _spin(1.0, 1e9, " kN", 0, 1000.0)
         self.sp_ea.setVisible(False)
-        f.addRow(_rotulo("Tipo"), self.cb_tipo)
+        self.lb_peso = _rotulo("")
+        self.lb_peso.setToolTip(DICA_PESO)
+        self.ck_peso = QCheckBox("editar")
+        self.ck_peso.setToolTip(DICA_PESO)
+        self.sp_peso = _spin(0.0, 1e4, " kg/m", 3, 0.0)
+        self.sp_peso.setVisible(False)
+        f.addRow(_rotulo("Tipo de linga"), self.cb_tipo)
         f.addRow(self.lb_d, self.sp_d)
         f.addRow(_rotulo("WLL / CMT"), self.sp_wll)
         f.addRow(_rotulo("MBL (opcional)"), self.sp_mbl)
         f.addRow(_rotulo("EA (rigidez axial)"), self.lb_ea)
         f.addRow(self.ck_ea, self.sp_ea)
-        for w in (self.cb_tipo,):
-            w.currentIndexChanged.connect(self._mexeu)
-        for w in (self.sp_d, self.sp_wll, self.sp_mbl, self.sp_ea):
+        f.addRow(_rotulo("Peso por metro"), self.lb_peso)
+        f.addRow(self.ck_peso, self.sp_peso)
+        self.cb_tipo.currentIndexChanged.connect(self._mexeu)
+        for w in (self.sp_d, self.sp_wll, self.sp_mbl, self.sp_ea, self.sp_peso):
             w.valueChanged.connect(self._mexeu)
         self.ck_ea.toggled.connect(self._mexeu)
+        self.ck_peso.toggled.connect(self._mexeu)
         self._mexeu()
 
     def _mexeu(self, *_):
@@ -78,16 +90,28 @@ class GrupoLinga(QGroupBox):
             self.sp_ea.blockSignals(False)
         txt = f"{LG.ea(d) / 1e3:,.0f} kN".replace(",", ".")
         self.lb_ea.setText(txt + ("" if self.ck_ea.isChecked() else " (típico)"))
+        self.sp_peso.setVisible(self.ck_peso.isChecked())
+        if not self.ck_peso.isChecked():
+            self.sp_peso.blockSignals(True)
+            self.sp_peso.setValue(LG.peso_tipico(d))
+            self.sp_peso.blockSignals(False)
+        txt = f"{d['peso']:.3g} kg/m".replace(".", ",")
+        self.lb_peso.setText(txt + ("" if self.ck_peso.isChecked() else " (típico)"))
         self.mudou.emit()
 
     def dados(self) -> dict:
-        return LG.normalizar({"tipo": self.cb_tipo.currentData(), "d": self.sp_d.value(), "wll": self.sp_wll.value(),
-                              "mbl": self.sp_mbl.value(),
-                              "EA": self.sp_ea.value() * 1e3 if self.ck_ea.isChecked() else 0.0})
+        """Dados da linga; peso = o editado ou o típico do tipo e da dimensão."""
+        d = {"tipo": self.cb_tipo.currentData(), "d": self.sp_d.value(), "wll": self.sp_wll.value(),
+             "mbl": self.sp_mbl.value(), "EA": self.sp_ea.value() * 1e3 if self.ck_ea.isChecked() else 0.0}
+        d["peso"] = self.sp_peso.value() if self.ck_peso.isChecked() else LG.peso_tipico(d)
+        return LG.normalizar(d)
 
     def carregar(self, dados: dict | None):
+        """Sem a chave "peso" (linga nova, esboço antigo): o típico; com ela (até 0, arquivo antigo): o gravado, em
+        "editar" se não é o típico."""
         d = LG.normalizar(dados)
-        ws = (self.cb_tipo, self.sp_d, self.sp_wll, self.sp_mbl, self.sp_ea, self.ck_ea)
+        tem_peso = (dados or {}).get("peso") is not None
+        ws = (self.cb_tipo, self.sp_d, self.sp_wll, self.sp_mbl, self.sp_ea, self.ck_ea, self.sp_peso, self.ck_peso)
         for w in ws:
             w.blockSignals(True)
         self.cb_tipo.setCurrentIndex(max(0, self.cb_tipo.findData(d["tipo"])))
@@ -96,6 +120,10 @@ class GrupoLinga(QGroupBox):
         self.sp_mbl.setValue(d["mbl"])
         self.ck_ea.setChecked(bool(d["EA"]))
         self.sp_ea.setValue((d["EA"] or LG.ea_tipico(d)) / 1e3)
+        tip = LG.peso_tipico(d)
+        editado = tem_peso and abs(d["peso"] - tip) > 1e-6 * max(tip, 1.0)
+        self.ck_peso.setChecked(editado)
+        self.sp_peso.setValue(d["peso"] if editado else tip)
         for w in ws:
             w.blockSignals(False)
         self._mexeu()
@@ -183,6 +211,7 @@ def converter(j, ch, escolher=None) -> list[int]:
         dados = b0["linga"]
     elif m.secoes.get(b0["secao"], {}).get("Shape") == "Circle":   # barra redonda: o diâmetro dela, EA típico
         dados = dict(LG.dados_da_secao(m, b0["secao"]), EA=0.0)
+        dados.pop("peso", None)                                      # (e o peso por metro típico)
     else:
         dados = None
     d = DialogoLinga(j, dados, len(fs), bool(b0.get("linga")))
@@ -193,7 +222,8 @@ def converter(j, ch, escolher=None) -> list[int]:
     novos = d.grupo.dados()
     for f in fs:
         LG.definir(m, f, novos)
-    j.log(f"Linga: {len(fs)} barra(s) — {LG.texto(novos)}, EA = {LG.ea(novos) / 1e3:.0f} kN, só tração "
+    pk = f"{novos['peso']:.3g}".replace(".", ",")
+    j.log(f"Linga: {len(fs)} barra(s) — {LG.texto(novos)}, EA = {LG.ea(novos) / 1e3:.0f} kN, {pk} kg/m, só tração "
           "(Ctrl+Z desfaz).")
     _recarregar(j)
     return fs

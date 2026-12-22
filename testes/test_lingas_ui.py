@@ -21,7 +21,7 @@ def test_grupo_linga_ea_tipico_e_editar(app):  # noqa: F811
     g.sp_ea.setValue(12345)
     assert g.dados()["EA"] == pytest.approx(12345e3) and "típico" not in g.lb_ea.text()
     g.carregar({"tipo": "cinta", "d": 60, "wll": 2})
-    assert g.lb_d.text() == "Largura" and not g.ck_ea.isChecked()
+    assert g.lb_d.text() == "Largura da cinta" and not g.ck_ea.isChecked()
 
 
 def test_painel_do_icamento_pede_a_linga_e_nao_perfil(j, tmp_path):  # noqa: F811

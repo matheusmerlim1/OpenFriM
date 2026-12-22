@@ -30,6 +30,10 @@ def escrever(doc, num, proj, res: dict, pior: bool = False) -> list[list]:
                dividir=False)
     if res.get("fatores"):
         doc.par(f"Fatores de carga: {res['fatores']}.")
+    from nucleo.lingas import texto_peso_icamento
+    peso = texto_peso_icamento(proj.sap) if proj is not None else None   # peso das lingas: informativo
+    if peso:
+        doc.par(peso)
     resumo = []
     for chave, v in (res.get("verificacoes") or {}).items():
         doc.titulo(v["titulo"], 3)

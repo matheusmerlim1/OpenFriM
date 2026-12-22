@@ -1,0 +1,24 @@
+{
+ "exato": {
+  "Tipo de linga": "Sling type",
+  "Diâmetro do cabo de aço": "Wire rope diameter",
+  "Largura da cinta": "Sling width",
+  "Peso por metro": "Weight per metre",
+  "Peso (kg/m)": "Weight (kg/m)",
+  "Tipo da linga: define o EA e o peso típicos (a linga nunca trabalha à compressão)": "Sling type: sets the typical EA and weight (the sling never works in compression)",
+  "Peso por metro típico pelo tipo e pela dimensão (valor de referência: cabo de aço ≈ 0,0040·d² kg/m; corrente grau 80 ≈ 0,022·d² kg/m; cinta de poliéster ≈ 0,008 kg/m por mm de largura). Entra no peso próprio; no modelo de içamento só é informado. Marque \"editar\" para usar o do fabricante (0 = sem peso).": "Typical weight per metre from the type and size (reference value: wire rope ≈ 0.0040·d² kg/m; grade 80 chain ≈ 0.022·d² kg/m; polyester sling ≈ 0.008 kg/m per mm of width). It enters the self-weight; in the lifting model it is only reported. Tick \"edit\" to use the manufacturer's value (0 = no weight).",
+  "Cabo de aço, corrente ou cinta sintética (poliéster). Define o EA e o peso por metro típicos; a linga só trabalha à tração (comprimida, fica frouxa e sem esforço).": "Wire rope, chain or synthetic (polyester) sling. Sets the typical EA and weight per metre; the sling only works in tension (in compression it goes slack with no force).",
+  "Diâmetro nominal do cabo (mm). Dá a seção automática, o EA típico (0,5·π·d²/4 × 100 GPa) e o peso típico (≈ 0,0040·d² kg/m; Ø20 ≈ 1,6 kg/m).": "Nominal rope diameter (mm). Gives the automatic section, the typical EA (0.5·π·d²/4 × 100 GPa) and the typical weight (≈ 0.0040·d² kg/m; Ø20 ≈ 1.6 kg/m).",
+  "Diâmetro do arame do elo da corrente (mm). Dá o EA típico (≈ 85·d² kN) e o peso típico de corrente grau 80 (≈ 0,022·d² kg/m; Ø13 ≈ 3,7 kg/m).": "Chain link wire diameter (mm). Gives the typical EA (≈ 85·d² kN) and the typical weight of grade 80 chain (≈ 0.022·d² kg/m; Ø13 ≈ 3.7 kg/m).",
+  "Largura da cinta (mm). Sem WLL, conta 1 t a cada 30 mm para o EA típico; peso típico ≈ 0,008 kg/m por mm de largura (60 mm ≈ 0,5 kg/m).": "Sling width (mm). Without WLL, 1 t per 30 mm is used for the typical EA; typical weight ≈ 0.008 kg/m per mm of width (60 mm ≈ 0.5 kg/m).",
+  "Carga de trabalho (t) da etiqueta/certificado. Usada na utilização T/WLL (no içamento, SKL·T estática / WLL). 0 = não informada.": "Working load limit (t) from the tag/certificate. Used in the utilization T/WLL (in lifting, SKL·static T / WLL). 0 = not given.",
+  "Carga mínima de ruptura (kN) do certificado. Nos critérios DNV-ST-N001 completa a MBL da linga do olhal que não a traz. 0 = não informada.": "Minimum breaking load (kN) from the certificate. In the DNV-ST-N001 criteria it fills the sling MBL of the padeye that does not give one. 0 = not given.",
+  "Rigidez axial da linga (kN): o típico do tipo e da dimensão; marque \"editar\" para usar o do fabricante. Só muda a divisão de forças entre as lingas, não a resistência.": "Sling axial stiffness (kN): the typical value for the type and size; tick \"edit\" to use the manufacturer's. It only changes how forces split between slings, not the strength.",
+  "Peso da linga (kg/m): o típico do tipo e da dimensão; marque \"editar\" para o do fabricante (0 = sem peso). Entra no peso próprio; no modelo de içamento só é informado (o gancho fica sobre o CG).": "Sling weight (kg/m): the typical value for the type and size; tick \"edit\" for the manufacturer's (0 = no weight). It enters the self-weight; in the lifting model it is only reported (the hook stays over the CG)."
+ },
+ "modelos": {
+  "{} kg/m (típico)": "{0} kg/m (typical)",
+  "Linga: {} barra(s) — {}, EA = {} kN, {} kg/m, só tração (Ctrl+Z desfaz).": "Sling: {0} member(s) — {1}, EA = {2} kN, {3} kg/m, tension only (Ctrl+Z undoes).",
+  "Peso das lingas: {} kg ({} kN) — informativo: as lingas entram na análise sem peso (o gancho fica sobre o CG) e este peso não é somado ao peso içado.": "Sling weight: {0} kg ({1} kN) — for information: the slings enter the analysis without weight (the hook stays over the CG) and this weight is not added to the lifted weight."
+ }
+}
