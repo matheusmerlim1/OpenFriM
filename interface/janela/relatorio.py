@@ -95,6 +95,8 @@ class RelatorioMixin:
                 linhas += CH.linhas_log(self.proj, todas)
             except (ValueError, KeyError) as e:
                 linhas.append(f"Chumbadores: não verificados — {e}")
+        from nucleo.lingas_res import linhas_log as _log_lingas       # lingas: tração máx., frouxa, WLL (22/dez)
+        linhas += _log_lingas(self.proj, todas)
         for t in linhas:
             self.log(t)
         return linhas

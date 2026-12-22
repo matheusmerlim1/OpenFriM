@@ -24,6 +24,7 @@ import numbers
 
 from . import icamento as IC
 from . import icamento_olhal as OL
+from . import lingas as LG
 
 PACOTE = IC.PACOTE
 TOPICO = "Içamento — DNV-ST-N001 + AISC 360-16 (completo)"      # tópico da Referência
@@ -223,7 +224,7 @@ def verificar(proj, op: dict | None = None, motor: str = "interno", analise: str
     dados = []
     for x in lingas:
         nome = m.nome_junta(x["olhal"])
-        g = _olhal_geo(op, nome)
+        g = LG.completar_olhal(m, x["linga"], _olhal_geo(op, nome))   # MBL/Ø do elemento linga se o olhal não traz
         if g is not None:
             g = OL.espessuras(g, op["corrosao_mm"], op["corrosao_faces"])
         FSD = x["F"] * daf * skl

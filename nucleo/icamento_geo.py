@@ -165,6 +165,10 @@ def gravar_parametros(m, prm: dict, modo: str, angulo_min: float, olhais_nomes: 
               f"{PREFIXO}Modo": modo, f"{PREFIXO}AngMin": f"{angulo_min:.4g}",
               f"{PREFIXO}Diam": f"{prm['diametro']:.4g}", f"{PREFIXO}Lat": f"{prm['lateral']:.4g}",
               f"{PREFIXO}Manual": ";".join(f"{x:.4g}" for x in prm["manual"])})
+    lg = prm.get("linga")                     # elemento linga (22/dez): tipo;WLL;MBL;EA (o Ø fica em Diam)
+    if lg:
+        v[f"{PREFIXO}Linga"] = (f"{lg.get('tipo', 'cabo')};{lg.get('wll', 0):.6g};{lg.get('mbl', 0):.6g};"
+                                f"{lg.get('EA', 0):.8g}")
 
 
 def ler_parametros(m) -> dict | None:
@@ -185,9 +189,16 @@ def ler_parametros(m) -> dict | None:
                 "contingencia": float(txt("Cont") or 1), "altura": float(txt("Altura") or 0),
                 "modo": txt("Modo") if txt("Modo") in MODOS else "angulo", "angulo_min": float(txt("AngMin") or 60),
                 "diametro": float(txt("Diam") or 40), "lateral": float(txt("Lat") or 0.05),
-                "manual": tuple(float(x) for x in txt("Manual").split(";")) if txt("Manual") else (2.0, 1.35, 2.0)}
+                "manual": tuple(float(x) for x in txt("Manual").split(";")) if txt("Manual") else (2.0, 1.35, 2.0),
+                "linga": _linga(txt("Linga"), float(txt("Diam") or 40))}
     except (KeyError, ValueError):
         return None
+
+
+def _linga(txt: str, d: float) -> dict:
+    """Dados da linga gravados (tipo;WLL;MBL;EA); arquivo antigo: cabo de aço do diâmetro."""
+    p = (txt.split(";") + ["", "", "", ""])[:4] if txt else ["cabo", "", "", ""]
+    return {"tipo": p[0] or "cabo", "d": d, "wll": float(p[1] or 0), "mbl": float(p[2] or 0), "EA": float(p[3] or 0)}
 
 
 def do_esboco(m) -> dict | None:

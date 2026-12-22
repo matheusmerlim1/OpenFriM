@@ -227,9 +227,9 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
     from nucleo import atrito as _AT, chumbadores as _CH           # apoio com atrito; chumbador em concreto
     for _md in (_AT, _CH):
         tab(_md.TABELA, [_linha(**d) for d in _md.linhas_s2k(m, J)])
-    from nucleo.cabos import TABELA as _T_CABOS, linhas_s2k as _cabos_s2k
-    tab(_T_CABOS, [_linha(**d) for d in _cabos_s2k(m, F)])
-    from nucleo import so_tracao as _ST                            # cabos e lingas: limite de compressão 0 (22/dez)
+    from nucleo import cabos as _CB, lingas as _LG, so_tracao as _ST   # lingas: elemento próprio; ST: compressão 0
+    for _md in (_CB, _LG):
+        tab(_md.TABELA, [_linha(**d) for d in _md.linhas_s2k(m, F)])
     tab(_ST.TABELA, [_linha(**d) for d in _ST.linhas_s2k(m, F)])
     from nucleo.cintas import TABELA as _T_CINTAS, linhas_s2k as _cintas_s2k
     tab(_T_CINTAS, [_linha(**d) for d in _cintas_s2k(m)])

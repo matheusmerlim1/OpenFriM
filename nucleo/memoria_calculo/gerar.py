@@ -36,7 +36,7 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
     metodo = next(iter(aisc.values()))["metodo"] if aisc else metodo_do_modelo(m)
     if not OP.verif(dados, "barras"):                # verificação das barras desligada no relatório (21/dez)
         aisc = None
-    usadas = sorted({b["secao"] for b in m.barras.values()})
+    usadas = sorted({b["secao"] for b in m.barras.values() if not b.get("linga")})   # lingas: tabela própria
     mats = sorted({m.secoes[s]["Material"] for s in usadas})
 
     # ---- capa (folha de dados; índice de revisões só se houver revisão — 20/dez)

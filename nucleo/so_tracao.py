@@ -1,11 +1,12 @@
-"""Barras que só trabalham à tração — cabos (nucleo/cabos.py, iterados à tração aqui) e lingas do modelo de
-içamento (nucleo/icamento.py, barras axiais lineares aqui) — na exportação para o SAP2000 e nos resultados.
+"""Barras que só trabalham à tração — cabos (nucleo/cabos.py) e lingas (elemento próprio, nucleo/lingas.py; as
+duas iteradas à tração aqui) — na exportação para o SAP2000 e nos resultados.
 
 - .$2k: tabela FRAME TENSION AND COMPRESSION LIMITS com limite de compressão 0 (TensLimit=No, CompLimit=Yes,
   Compression=0) nessas barras; o SAP2000 só aplica o limite em caso NÃO linear — nos lineares a barra trabalha
   nos dois sentidos, como aqui (comparação SAP2000 × OpenFriM de 22/dez: revisor exige elemento só de tração no
   rigging; com caso não linear e as 4 pernas tracionadas, forças iguais às do linear).
-- Resultados: linga comprimida numa análise linear = arranjo que não funciona (o cabo real afrouxa) → aviso.
+- Resultados: linga/cabo comprimido numa análise linear (barra listada em IcLingas sem a marca de cabo, que a
+  leitura já converte em linga) = arranjo que não funciona (o cabo real afrouxa) → aviso.
 """
 from __future__ import annotations
 

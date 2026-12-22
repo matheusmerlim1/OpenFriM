@@ -1,0 +1,41 @@
+{
+ "exato": {
+  "Lingas (elemento só de tração)": "Eslingas (elemento solo a tracción)",
+  "Cabo de aço": "Cable de acero",
+  "Corrente": "Cadena",
+  "Cinta sintética (poliéster)": "Eslinga sintética (poliéster)",
+  "Diâmetro do elo": "Diámetro del eslabón",
+  "Largura": "Ancho",
+  "WLL / CMT": "WLL / CMU",
+  "MBL (opcional)": "MBL (opcional)",
+  "EA (rigidez axial)": "EA (rigidez axial)",
+  "editar": "editar",
+  "Linga": "Eslinga",
+  "Editar linga": "Editar eslinga",
+  "Converter em linga": "Convertir en eslinga",
+  "Converter em linga…": "Convertir en eslinga…",
+  "Editar linga…": "Editar eslinga…",
+  "Voltar a barra comum (perfil)": "Volver a barra común (perfil)",
+  "Excluir linga (Del)": "Eliminar eslinga (Supr)",
+  "Fatores": "Factores",
+  "Tipo da linga: define o EA típico (a linga nunca trabalha à compressão)": "Tipo de eslinga: define el EA típico (la eslinga nunca trabaja a compresión)",
+  "Carga de trabalho (WLL/CMT) da linga; 0 = não informada": "Carga de trabajo (WLL/CMU) de la eslinga; 0 = no informada",
+  "Carga mínima de ruptura (MBL) do certificado; 0 = não informada": "Carga mínima de rotura (MBL) del certificado; 0 = no informada",
+  "Lingas (elemento só de tração, sem perfil). Duplo clique: editar todas.": "Eslingas (elemento solo a tracción, sin perfil). Doble clic: editar todas.",
+  "Duplo clique: editar. Botão direito: voltar a barra comum ou excluir.": "Doble clic: editar. Botón derecho: volver a barra común o eliminar.",
+  "EA típico pelo tipo e pela dimensão (valor de referência: cabo de aço 0,5·π·d²/4 × 100 GPa; corrente ≈ 85·d² kN; cinta de poliéster WLL·g/3 %). Marque \"editar\" para usar o do fabricante.": "EA típico según el tipo y la dimensión (valor de referencia: cable de acero 0,5·π·d²/4 × 100 GPa; cadena ≈ 85·d² kN; eslinga de poliéster WLL·g/3 %). Marque \"editar\" para usar el del fabricante.",
+  "Lingas (elemento só de tração: comprimida, fica frouxa e sem esforço; pontas sem momento):": "Eslingas (elemento solo a tracción: comprimida, queda floja y sin esfuerzo; extremos sin momento):",
+  "Lingas": "Eslingas",
+  "tracionada": "traccionada"
+ },
+ "modelos": {
+  "Lingas — {}": "Eslingas — {0}",
+  "{} barra(s). A linga não usa perfil: só trabalha à tração (comprimida, fica frouxa e sem esforço); pontas sem momento.": "{0} barra(s). La eslinga no usa perfil: solo trabaja a tracción (comprimida, queda floja y sin esfuerzo); extremos sin momento.",
+  "Linga: {} barra(s) — {}, EA = {} kN, só tração (Ctrl+Z desfaz).": "Eslinga: {0} barra(s) — {1}, EA = {2} kN, solo tracción (Ctrl+Z deshace).",
+  "Linga → barra comum: {} barra(s) com o perfil {} (trabalha à compressão de novo; Ctrl+Z desfaz).": "Eslinga → barra común: {0} barra(s) con el perfil {1} (trabaja a compresión de nuevo; Ctrl+Z deshace).",
+  "Linga(s) excluída(s): {} (Ctrl+Z desfaz).": "Eslinga(s) eliminada(s): {0} (Ctrl+Z deshace).",
+  "{} kN (típico)": "{0} kN (típico)",
+  "Linga {} ({} {} mm): T máx = {} kN ({}){} — {}": "Eslinga {0} ({1} {2} mm): T máx = {3} kN ({4}){5} — {6}",
+  "FROUXA em {}": "FLOJA en {0}"
+ }
+}

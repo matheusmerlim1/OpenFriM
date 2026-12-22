@@ -54,6 +54,9 @@ def test_aviso_de_linga_comprimida_na_analise_linear(tmp_path):
     rod = pj.rodar(I.COMBOS["estatico"], "1a", "interno")
     assert not any("comprimid" in x for x in rod.avisos)
     n2, r2 = _icamento()
+    for f in r2["lingas"]:                                 # barra comum na lista IcLingas (sem o elemento linga, que
+        n2.barras[f].pop("linga")                          # afrouxa — test_lingas): o aviso continua valendo
+        n2.barras[f].pop("cabo")
     _, P = _estrado()
     M.carga_nodal(n2, "DEAD", P[(3000, 4000)], (0, 0, 200000.0, 0, 0, 0))   # puxa a peça para cima do gancho
     pj2 = Projeto(tmp_path / "ic2.$2k", tmp_path / "t2", n2)

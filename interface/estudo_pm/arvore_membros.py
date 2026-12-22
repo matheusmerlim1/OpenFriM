@@ -24,6 +24,8 @@ def encher(arv, pecas, m):
     except Exception:  # noqa: BLE001 — a árvore nunca cai por causa dos grupos
         com_grupos = []
     nos_grupos = set().union(*(x["barras"] for x in com_grupos)) if com_grupos else set()
+    from nucleo.lingas import lingas
+    nos_grupos |= set(lingas(m))                       # lingas: grupo "Lingas" próprio (interface/lingas_ui)
     for x in com_grupos:
         ch0 = A.chave_membro(m, x["grupos"][0][2][0])
         im = arv._item(pecas, A.texto_membro(m, ch0, sorted(x["barras"])), ("membro",) + ch0)
@@ -41,3 +43,5 @@ def encher(arv, pecas, m):
         im = arv._item(pecas, A.texto_membro(m, ch, resto), ("membro",) + ch)
         im.setIcon(0, icone("membro", 14))
         im.setToolTip(0, DICA)
+    from interface.lingas_ui import itens_arvore
+    itens_arvore(arv, m)

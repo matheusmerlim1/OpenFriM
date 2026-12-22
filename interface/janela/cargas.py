@@ -284,6 +284,9 @@ class CargasMixin:
         self.abrir_pm(ch[0], editando=ch)
 
     def _arvore_excluir(self, ch):
+        if ch[0] == "linga":                              # linga (elemento próprio): interface/lingas_ui
+            from interface.lingas_ui import excluir
+            return excluir(self, ch)
         from interface.confirmar_exclusao import excluir_com_dependencias
         if excluir_com_dependencias(self, ch):            # com dependentes: "Confirmar exclusão" (como o SW)
             return

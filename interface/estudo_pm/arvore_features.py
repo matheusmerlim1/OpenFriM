@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from nucleo import cantos as K
 
-DUPLO = ("cantos", "canto", "recurso_chapa", "acessorio", "area", "grupo_areas", "aparo")
+DUPLO = ("cantos", "canto", "recurso_chapa", "acessorio", "area", "grupo_areas", "aparo", "linga", "grupo_lingas")
 EXCLUIVEIS = ("canto", "recurso_chapa", "aparo")
 NOMES_RECURSO = {"cortes": "Corte", "furos_assist": "Furo", "chanfros": "Chanfro", "furos_esboco": "Furo"}
 ICONE_EXTRA = {"linha": "trelica", "envolve": "andaime", "tubos": "incluir_tubo"}   # treliça da linha; envolvente =
@@ -68,6 +68,9 @@ def itens_chapa(arv, pai, c):
 def menu(arv, mn, ch) -> bool:
     """Entradas do botão direito; True se o item é daqui (esboço/perfil: só põe Ocultar/Mostrar e devolve False)."""
     from interface.estudo_pm.arvore_dependencias import menu_excluir
+    from interface import lingas_ui as LU
+    if LU.menu(arv, mn, ch):                             # linga (elemento próprio, 22/dez); membro: Converter em linga
+        return True
     menu_excluir(arv, mn, ch)                            # material, área, linha/arco: Excluir (22/dez)
     if ch[0] in ("esboco", "membro"):
         oculto = tuple(ch) in getattr(arv, "ocultos_vista", set())
@@ -102,6 +105,9 @@ def editar(j, ch) -> bool:
         j.esb.editar_furo(ch[1], ch[3])
     elif ch[0] == "recurso_chapa":
         j.esb.abrir_chapa(editar=ch[1])
+    elif ch[0] in ("linga", "grupo_lingas"):
+        from interface.lingas_ui import converter
+        converter(j, ch)
     else:
         return False
     return True
