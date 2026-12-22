@@ -245,7 +245,7 @@ class DialogoOtimizada(QDialog):
             self.cfg.setValue("otimizada/motor", self.cb_motor.currentData())
         self.resultados, self.normas_rodadas, self.fator_rodado = [], normas, self.sp_fator.value()
         self.variaveis_rodadas, self.faixas_rodadas = list(self.variaveis), self.faixas_texto()   # p/ o relatório
-        n = min(self.total(), F.LIMITE_RODADAS)
+        n = self._n_pedidas = min(self.total(), F.LIMITE_RODADAS)
         self.barra.setRange(0, n)
         self.barra.setValue(0)
         self._rod = Rodador(_foto(self.proj), self.variaveis, self.valores_por_variavel(), normas,
@@ -306,13 +306,15 @@ class DialogoOtimizada(QDialog):
         self.grafico.mostrar(res, fator)
         k = otimo(res, fator)
         tempo = sum(r.get("segundos", 0) for r in res)
+        pedidas = getattr(self, "_n_pedidas", len(res))
         self.lb_resumo.setText(f"{len(res)} variante(s) em {RL.br(tempo, 1)} s. " + (
             f"Ótima: {res[k]['nome']} — massa {RL.br(res[k]['massa'], 1)} kg, razão máxima "
             f"{RL.br(res[k]['razao_max'])}." if k is not None else
             f"Nenhuma variante atende todas as normas com razão ≤ {RL.br(fator, 2)}."))
         for b in (self.bt_aplicar, self.bt_relatorio):
             b.setEnabled(bool(res))
-        self.lb_eta.setText("")
+        self.lb_eta.setText(f"cancelado: {len(res)} de {pedidas} variantes (a ótima é só entre estas)"
+                            if len(res) < pedidas else "")
         self.barra.setValue(self.barra.maximum())
         self.abas.setCurrentIndex(1)
         self._atualizar_total()

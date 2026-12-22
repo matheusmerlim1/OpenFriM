@@ -64,6 +64,7 @@
   "Sapata {} × {} × {} mm — {}": "Footing {0} × {1} × {2} mm — {3}",
   "Sapata {} × {} × {} mm (chanfrada, h0 {}) — {}": "Footing {0} × {1} × {2} mm (sloped, h0 {3}) — {4}",
   "Sapata {} × {} × {} mm, molas kv — {}": "Footing {0} × {1} × {2} mm, kv springs — {3}",
-  "Sapata {} × {} × {} mm (chanfrada, h0 {}), molas kv — {}": "Footing {0} × {1} × {2} mm (sloped, h0 {3}), kv springs — {4}"
+  "Sapata {} × {} × {} mm (chanfrada, h0 {}), molas kv — {}": "Footing {0} × {1} × {2} mm (sloped, h0 {3}), kv springs — {4}",
+  "cancelado: {} de {} variantes (a ótima é só entre estas)": "cancelled: {0} of {1} variants (the optimum is only among these)"
  }
 }

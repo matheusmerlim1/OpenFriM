@@ -64,6 +64,7 @@
   "Sapata {} × {} × {} mm — {}": "Zapata {0} × {1} × {2} mm — {3}",
   "Sapata {} × {} × {} mm (chanfrada, h0 {}) — {}": "Zapata {0} × {1} × {2} mm (achaflanada, h0 {3}) — {4}",
   "Sapata {} × {} × {} mm, molas kv — {}": "Zapata {0} × {1} × {2} mm, resortes kv — {3}",
-  "Sapata {} × {} × {} mm (chanfrada, h0 {}), molas kv — {}": "Zapata {0} × {1} × {2} mm (achaflanada, h0 {3}), resortes kv — {4}"
+  "Sapata {} × {} × {} mm (chanfrada, h0 {}), molas kv — {}": "Zapata {0} × {1} × {2} mm (achaflanada, h0 {3}), resortes kv — {4}",
+  "cancelado: {} de {} variantes (a ótima é só entre estas)": "cancelado: {0} de {1} variantes (la óptima es solo entre estas)"
  }
 }

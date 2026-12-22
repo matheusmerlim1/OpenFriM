@@ -139,3 +139,36 @@ def test_fechar_o_programa_com_variantes_rodando_nao_cai(tmp_path):
     r = subprocess.run([sys.executable, "-P", "-c", _FECHAR], cwd=raiz, env=env, capture_output=True, text=True,
                        timeout=240)
     assert r.returncode == 0 and "OK" in r.stdout, (r.returncode, r.stderr[-800:])
+
+
+def test_cancelar_avisa_que_a_otima_e_so_entre_as_rodadas(app, tmp_path):
+    """Bug: depois de Cancelar, o resumo dizia 'Ótima: V1' como se todas as variantes tivessem rodado — nada dizia
+    que só 2 de 18 rodaram. Agora a linha de baixo avisa (traduzida)."""
+    import os
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("pyvistaqt")
+    from interface.app import Janela
+    from interface.janela.otimizada import abrir
+    from testes.test_otimizacao_nucleo import H0, trelica_pequena
+    j = Janela(fora_da_tela=True)
+    try:
+        j._carregar(trelica_pequena(tmp_path))
+        d = abrir(j)
+        for n, ck in d.ck_normas.items():
+            ck.setChecked(n == "AISC 360-16")
+        ln = next(x for x in d.linhas if x.var["chave"] == H0)
+        ln.ck.setChecked(True)
+        ln.barra.definir(2, 2)
+        d.cb_motor.setCurrentIndex(max(0, d.cb_motor.findData("interno")))
+        original = d._variante
+        d._variante = lambda k, r: (original(k, r), d.cancelar())   # cancela logo na 1ª variante
+        res = d.rodar(sincrono=True)
+        assert 0 < len(res) < 5
+        assert d.lb_eta.text().startswith(f"cancelado: {len(res)} de 5")
+        assert I._ler("en").t(d.lb_eta.text()).startswith("cancelled:")
+        d._variante = original
+        assert len(d.rodar(sincrono=True)) == 5 and d.lb_eta.text() == ""
+        d.close()
+    finally:
+        j.modificado = False
+        j.close()
