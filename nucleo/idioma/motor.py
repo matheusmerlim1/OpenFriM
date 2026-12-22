@@ -21,6 +21,15 @@ _TAG = re.compile(r"(<[A-Za-z/!][^>]*>)")          # texto rico do Qt (<b>…</b
 _PREFIXO = 4                                       # caracteres fixos do início que indexam os modelos
 
 
+_CAMPO = re.compile(r"(?<!\{)\{(?:\d*)(?::[^{}]*)?\}(?!\})")   # {} / {:g} / {0:.2f} (não {{ }})
+
+
+def _numerar(v: str) -> str:
+    """Campos do texto traduzido → {0}, {1}… na ordem (os já numerados ficam)."""
+    n = iter(range(100))
+    return _CAMPO.sub(lambda m: m.group(0) if re.match(r"\{\d", m.group(0)) else "{%d}" % next(n), v)
+
+
 def _regex_modelo(pt: str):
     """'Barra {} ({{x}})' → (regex ancorada, parte fixa inicial, partes fixas)."""
     partes, buf, i = [], "", 0
@@ -47,7 +56,11 @@ class Tradutor:
     def __init__(self, cod: str, exato: dict, modelos: dict, nomes: dict | None = None):
         self.cod = cod
         self.dec = DECIMAL.get(cod, ".")
-        self.exato = {k: v for k, v in exato.items() if isinstance(v, str) and v}
+        self.exato = {k: v for k, v in exato.items() if isinstance(v, str) and v and not _CAMPO.search(k)}
+        modelos = dict(modelos)
+        for k, v in exato.items():                     # "exato" com campo de format ("Ponto ({:g}, …)") → modelo
+            if isinstance(v, str) and v and _CAMPO.search(k) and "{}" not in k:
+                modelos.setdefault(_CAMPO.sub("{}", k), _numerar(v))
         self.reverso: dict = {}                    # texto exibido → original (getters do Qt)
         self._cache: dict = {}
         self._por_prefixo: dict = {}

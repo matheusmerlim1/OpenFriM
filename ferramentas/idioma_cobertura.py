@@ -96,8 +96,8 @@ def main(argv: list[str]) -> int:
     if "--json" in argv:
         i = argv.index("--json")
         saida = Path(argv[i + 1]) if i + 1 < len(argv) else Path(f"{cod}_faltando.json")
-        saida.write_text(json.dumps({"exato": dict.fromkeys(f["exato"], ""), "modelos": dict.fromkeys(f["modelos"], "")},
-                                    ensure_ascii=False, indent=1), encoding="utf-8")
+        bloco = {"exato": dict.fromkeys(f["exato"], ""), "modelos": dict.fromkeys(f["modelos"], "")}
+        saida.write_text(json.dumps(bloco, ensure_ascii=False, indent=1), encoding="utf-8")
         print("gravado:", saida)
     return 0
 

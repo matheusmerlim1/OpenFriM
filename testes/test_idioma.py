@@ -131,7 +131,7 @@ def test_word_traduzido_ao_gravar(lingua, tmp_path):
     doc.tabela("Reações de apoio", ["Nó", "Seção"], [["1", "TUBO RET. 100 x 50 x 3,2"]])
     assert traduzir_docx(doc.d) > 0
     corpo = "\n".join(p.text for p in doc.d.paragraphs)
-    assert "1. INTRODUCTION" in corpo and "Figure 1 – Model — sections (colors) and 3D profiles" in corpo
+    assert "1. INTRODUCTION" in corpo and f"Figure 1 – {I.t('Modelo — seções (cores) e perfis em 3D')}" in corpo
     assert "Table 1 – Support reactions" in corpo
     celulas = [c.text for c in doc.d.tables[0].rows[0].cells] + [c.text for c in doc.d.tables[0].rows[1].cells]
     assert celulas == ["Joint", "Section", "1", "RECT. TUBE 100 x 50 x 3.2"]

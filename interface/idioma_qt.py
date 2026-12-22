@@ -91,7 +91,7 @@ def mostrar(obj, s):
     if not isinstance(s, str) or not s:
         return s
     r = I.texto(s)
-    if r != s and obj is not None:
+    if obj is not None:              # também sem tradução: "33.5" digitado não pode voltar como "33,5" (mapa geral)
         try:
             d = obj.__dict__.setdefault("_idioma_pt", {})
             d[r] = s
