@@ -221,8 +221,8 @@ def test_janela_mostra_o_painel_na_esquerda(j):  # noqa: F811
     _duplo(ed.t_cd, 0)                                                           # distribuída: painel de cargas
     assert j.cc_ativo() and j.cc_editando == ("dist", "DEAD", 0)
     j.cc_fechar()
-    j.barra_por_coordenadas()                                                    # faixa › Membro por coordenadas
-    assert j.edicao_modelo_aberta() == "Barras" and ed.e_p1[0].hasFocus() or j.edicao_modelo_aberta() == "Barras"
+    ed.editar("Barras", ed.item_selecionado("Barras"))                          # painel Barras (nova barra por XYZ)
+    assert j.edicao_modelo_aberta() == "Barras"
     j.editar_padroes()
     assert j.edicao_modelo_aberta() == "Cargas"
     j.esb.abrir_membro()                                                         # outro PropertyManager por cima

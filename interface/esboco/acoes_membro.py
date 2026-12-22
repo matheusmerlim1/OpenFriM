@@ -86,7 +86,10 @@ class AcoesMembroMixin:
         return self._acao("Converter entidades", lambda: G.converter_entidades(self.m, self.plano, linhas=fora))
 
     # ---- membro estrutural ---------------------------------------------------------------------------------------
-    def abrir_membro(self, perfil: str | None = None):
+    def abrir_membro(self, perfil: str | None = None, modo: str | None = None):
+        """Membro estrutural (um botão só, 22/dez): modo "linhas" (linhas do esboço) ou "coord" (pontas X, Y, Z);
+        None = o último usado."""
+        from interface.esboco import membro_coordenadas as MC
         j = self.j
         if not j.proj:
             j.novo()
@@ -109,7 +112,14 @@ class AcoesMembroMixin:
         self._docs_direita_membro = j.esconder_direita(True)
         j.modo_tela_cheia_esboco(True)
         self._membro_sel(pre)
-        if not self.linhas:
+        if modo is not None:
+            MC.definir_modo(self.pmb, modo)
+        if MC.modo(self.pmb) == MC.COORD:
+            self.pmb.e_p1[0].setFocus()
+            self.pmb.e_p1[0].selectAll()
+            j.log("Membro estrutural por coordenadas: escolha o perfil, digite início e fim (X, Y, Z em mm — ou cole "
+                  "\"X, Y, Z\" no X) e clique em Adicionar barra (a próxima começa onde esta acabou; Ctrl+Z desfaz).")
+        elif not self.linhas:
             j.log("Membro estrutural: não há linhas de esboço — desenhe primeiro (Esboço › Linha) ou importe um IGES.")
 
     def editar_membro(self, secao: str, cardinal: int = 10, ang: float = 0.0):
@@ -157,6 +167,9 @@ class AcoesMembroMixin:
     def aplicar_membro(self, fechar: bool = True):
         """✓ (fechar=True) ou Recarregar (fechar=False: o painel fica aberto com as mesmas linhas — aplicar de novo
         troca o perfil delas, não duplica)."""
+        from interface.esboco import membro_coordenadas as MC
+        if MC.modo(self.pmb) == MC.COORD:
+            return self.adicionar_coord(fechar)
         esb = S.esboco_do_modelo(self.m)
         arcos = [k for k, o in enumerate(esb["arcos"]) if f"A{o['id']}" in self.sel_ext]
         if not self.sel and not arcos:
@@ -182,6 +195,44 @@ class AcoesMembroMixin:
         from nucleo.arestas_perfil import atualizar_e_resolver
         atualizar_e_resolver(self.m)                    # arestas usadas como referência seguem o perfil novo
         self.j.log(f"Membro estrutural {r.get('secao', perfil)} ({self.pmb.material()}): {len(self.sel)} linha(s) → {len(r['novas'])} barra(s) nova(s), "
+                   f"{len(r['trocadas'])} trocada(s) de perfil.")
+        if fechar:
+            self.fechar_membro(redesenhar=False)
+        self.j.editor.recarregar()
+        self.j._modelo_mudou(desenhar=not fechar)
+        if fechar:
+            self.j.desenhar()
+        return r
+
+    def adicionar_coord(self, fechar: bool = False):
+        """Por coordenadas: barra do início ao fim digitados com o perfil, material, alinhamento e rotação do painel.
+        ✓ (fechar=True) com início = fim só fecha (nada digitado depois da última barra)."""
+        import numpy as np
+        from interface.esboco import membro_coordenadas as MC
+        from nucleo.esboco_modelo.membro_pontas import membro_por_pontas
+        pm, marcou = self.pmb, False
+        try:
+            p1, p2 = MC.pontas(pm)
+            if fechar and np.allclose(p1, p2):
+                self.fechar_membro()
+                return None
+            perfil, mat = pm.perfil_escolhido(self.m), pm.material()
+            from nucleo.modelador import garantir_material
+            if np.allclose(p1, p2):
+                raise ValueError("início e fim são o mesmo ponto")
+            self.marco()
+            marcou = True
+            garantir_material(self.m, mat, pm.material_props())
+            r = membro_por_pontas(self.m, p1, p2, perfil, cardinal=pm.seletor.cardinal, ang=pm.sp_ang.value(),
+                                  material=mat)
+        except ValueError as e:
+            if marcou:                                   # volta ao estado de antes (o erro pode ter criado a seção)
+                vars(self.m).update(self.historico.pop())
+            QMessageBox.warning(self.j, "Membro estrutural", str(e))
+            return None
+        for a, b in zip(pm.e_p1, pm.e_p2):              # a próxima barra começa onde esta acabou
+            a.setText(b.text())
+        self.j.log(f"Membro estrutural {r['secao']} por coordenadas: {len(r['novas'])} barra(s) nova(s), "
                    f"{len(r['trocadas'])} trocada(s) de perfil.")
         if fechar:
             self.fechar_membro(redesenhar=False)

@@ -24,20 +24,11 @@ class PerfisMixin:
         return False
 
     def barra_por_coordenadas(self):
-        """Faixa › Membro por coordenadas (19/dez): abre o painel de edição Barras à ESQUERDA (22/dez; antes era a aba
-        Barras da direita) na caixa "Nova barra por coordenadas" (pontas X, Y, Z e perfil), com o cursor no X do
-        início."""
+        """Membro por coordenadas (19/dez; 22/dez: num botão só com o Membro estrutural, como no SOLIDWORKS): abre o
+        PropertyManager do Membro estrutural já no modo "Por coordenadas", com o cursor no X do início."""
         if not self.proj:
             self.novo()
-        ed = self.editor
-        ed.editar("Barras", ed.item_selecionado("Barras"))
-        sa = self._areas_edicao().get("Barras")
-        if sa is not None:
-            sa.ensureWidgetVisible(ed.cx_barra_nova)
-        ed.e_p1[0].setFocus()
-        ed.e_p1[0].selectAll()
-        self.log("Membro por coordenadas: digite início e fim (X, Y, Z em mm — ou cole \"X, Y, Z\" no X), escolha a "
-                 "seção e clique em Adicionar barra (a próxima começa onde esta acabou; Ctrl+Z desfaz).")
+        self.esb.abrir_membro(modo="coord")
         return True
 
     def editar_material(self, chave, escolher=None):
