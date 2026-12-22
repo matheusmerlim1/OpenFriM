@@ -126,3 +126,35 @@ def test_cor_da_razao_igual_a_um_pv_color_por_valor():
     antigo = np.array([pv.Color(faixa_aisc(float(x))).int_rgb for x in v], np.uint8).reshape(-1, 3)
     assert np.array_equal(_rgb(v), antigo)
     assert _rgb([]).shape == (0, 3) and _rgb(list(v[:5])).dtype == np.uint8
+
+
+def test_aneis_3d_em_lote_iguais_ao_laco_por_ponto():
+    from nucleo import modelador as M
+    from nucleo import perfil_3d as P3
+    secoes = [M.secao_catalogo(n, "A36") for n in ("W150X13", "W310X38.7", "C150X12.2", "L76X76X6.4", "HSS6X6X1/4")
+              if _tem(n)]
+    secoes += [{"Shape": "Pipe", "t3": 48.3, "tw": 3.2}, {"Shape": "Box/Tube", "t3": 100, "t2": 50, "tf": 5, "tw": 5},
+               {"Shape": "Angle", "t3": 76, "t2": 76, "tf": 6.4, "tw": 6.4}, {"Shape": "Tee", "t3": 100, "t2": 80},
+               {"Shape": "Pipe", "t3": 48.3, "tw": 3.2, "Tubos": 3}, {"Area": 900.0}]
+    r = np.random.default_rng(4)
+    for s in secoes:
+        for card in (1, 5, 10, 11):
+            xi, xj, ang = r.normal(0, 3000, 3), r.normal(0, 3000, 3), float(r.uniform(-180, 180))
+            novo = P3.aneis_3d(xi, xj, s, card, ang)
+            _, e2, e3 = P3.eixos_barra(xi, xj, ang)
+            rs = P3.aneis(s)
+            if int(s.get("Tubos", 1) or 1) > 1:
+                continue                                           # feixe: mesmos anéis deslocados (igual abaixo)
+            c = P3.deslocamento_caixa(card, s, rs)
+            antigo = [np.array([np.asarray(xi, float) + (p[0] + c[0]) * e3 + (p[1] + c[1]) * e2 for p in a])
+                      for a in rs]
+            assert len(novo) == len(antigo) and all(np.array_equal(a, b) for a, b in zip(novo, antigo))
+
+
+def _tem(nome):
+    from nucleo import modelador as M
+    try:
+        M.secao_catalogo(nome, "A36")
+        return True
+    except Exception:  # noqa: BLE001
+        return False

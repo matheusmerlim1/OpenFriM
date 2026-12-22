@@ -151,7 +151,15 @@ def aneis_3d(xi, xj, s: dict, cardinal: int = 10, ang: float = 0.0) -> list[np.n
     if s.get("FeixeOffsets") and int(cardinal or 10) in (10, 11):
         c = np.zeros(2)                              # offsets já em torno do centroide do feixe
     xi = np.asarray(xi, float)
-    return [np.array([xi + (p[0] + c[0]) * e3 + (p[1] + c[1]) * e2 for p in r]) for r in rs]
+    return [_no_espaco(xi, np.asarray(r), c, e2, e3) for r in rs]
+
+
+def _no_espaco(xi, r, c, e2, e3) -> np.ndarray:
+    """xi + (a3 + c3)·e3 + (a2 + c2)·e2 de cada ponto do anel — em lote (22/dez), as mesmas contas na mesma ordem
+    do laço por ponto de antes (resultado bit a bit igual)."""
+    if not len(r):
+        return np.array([])
+    return xi + (r[:, 0:1] + c[0]) * e3 + (r[:, 1:2] + c[1]) * e2
 
 
 def solido(m, f: int):
