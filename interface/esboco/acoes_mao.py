@@ -106,6 +106,8 @@ class AcoesMaoMixin(MaoPenduraisMixin):
             return super()._carregar_trelica(modo)
         titulo, ajuda, campos = CONF_MAO[MODO]
         self.pfs.carregar(titulo, ajuda, campos)
+        from interface.esboco.cotas_mao import registrar
+        registrar(self)                                    # foco num campo de medida: cota na vista
         self.mostrar_tabela_pend()
         self.campos_trelica()
 

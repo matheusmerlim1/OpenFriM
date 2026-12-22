@@ -68,6 +68,8 @@ class AcoesPlataformaMixin:
             return super()._carregar_trelica(modo)
         titulo, ajuda, campos = CONF_PLATAFORMA[MODO]
         self.pfs.carregar(titulo, ajuda, campos)
+        from interface.esboco.cotas_plataforma import registrar
+        registrar(self)                                    # foco num campo de medida: cota na vista
         self.campos_trelica()
 
     def _forma_trocada(self) -> bool:

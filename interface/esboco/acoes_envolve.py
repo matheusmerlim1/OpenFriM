@@ -77,6 +77,8 @@ class AcoesEnvolveMixin:
             return super()._carregar_trelica(modo)
         titulo, ajuda, campos = CONF_ENVOLVE[MODO]
         self.pfs.carregar(titulo, ajuda, campos)
+        from interface.esboco.cotas_outros import registrar_env
+        registrar_env(self)                                    # foco num campo de medida: cota na vista
         self.campos_trelica()
 
     def _valores(self) -> dict:

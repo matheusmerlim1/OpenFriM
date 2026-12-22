@@ -1,7 +1,9 @@
 """Cota do campo em foco na Treliça, Torre e Andaime (22/dez: "cliquei no comprimento que é 800, ele mostrar onde
 fica esse 800"). Para cada chave do PropertyManager, a geometria da cota (dois pontos 3D, direção do afastamento e
 texto) calculada com as mesmas fórmulas do gerador (nucleo.trelica_geo / nucleo.andaime) e os valores atuais do
-painel — sem gerar a prévia inteira (rápido enquanto digita). O desenho e o foco ficam em interface.cota_campo."""
+painel — sem gerar a prévia inteira (rápido enquanto digita). O desenho e o foco ficam em interface.cota_campo.
+Contraventamento: cotas_outros.cota_contrav; as demais ferramentas (cotas_mao, cotas_plataforma, cotas_outros) ligam
+os campos delas por ligar()."""
 from __future__ import annotations
 
 import math
@@ -199,7 +201,8 @@ def cota_andaime(chave: str, v: dict, cantos) -> dict | None:
 CHAVES = {"trelica": {"painel", "planta_n", "h0", "h1", "b0", "b1", "recuo0", "recuo1",
                       *(f"e_{p}" for p in TO.PAPEIS)},
           "torre": {"altura", "painel", "planta_n"},
-          "andaime": {"altura", "nivel", "mont_topo", "vao_c", "vaos_c", "vao_l", "vaos_l", "ponta"}}
+          "andaime": {"altura", "nivel", "mont_topo", "vao_c", "vaos_c", "vao_l", "vaos_l", "ponta"},
+          "contrav": {"painel"}}
 
 
 def _cantos(ls: list, ids: list):
@@ -224,6 +227,9 @@ def cota_do_campo(ctrl, chave: str, digitado=None) -> dict | None:
         v[chave] = digitado
     ls = ctrl.linhas
     try:
+        if modo == "contrav":
+            from interface.esboco.cotas_outros import cota_contrav
+            return cota_contrav(v, ls, ids)
         if modo == "trelica":
             ln = next((ln for ln in ls if ln["id"] == ids[0]), None)
             if ln is None:
@@ -238,13 +244,18 @@ def cota_do_campo(ctrl, chave: str, digitado=None) -> dict | None:
         return None
 
 
-def registrar(ctrl) -> int:
-    """Liga a cota em cada campo geométrico do PropertyManager da ferramenta aberta. Devolve quantos ligou."""
+def ligar(ctrl, chaves, cota) -> int:
+    """Liga a cota nos campos `chaves` do PropertyManager aberto; cota(ctrl, chave, digitado) → dict | None (as
+    outras ferramentas: cotas_mao, cotas_plataforma, cotas_outros). Devolve quantos ligou."""
     from interface import cota_campo as CC
     n = 0
     for chave, w in ctrl.pfs.campos.items():
-        if chave in CHAVES.get(ctrl.ferr_solda, ()):
-            CC.registrar(w, lambda dig=None, k=chave: cota_do_campo(ctrl, k, dig), lambda: getattr(ctrl.j, "vista",
-                                                                                                   None))
+        if chave in chaves:
+            CC.registrar(w, lambda dig=None, k=chave: cota(ctrl, k, dig), lambda: getattr(ctrl.j, "vista", None))
             n += 1
     return n
+
+
+def registrar(ctrl) -> int:
+    """Liga a cota em cada campo geométrico do PropertyManager da ferramenta aberta. Devolve quantos ligou."""
+    return ligar(ctrl, CHAVES.get(ctrl.ferr_solda, ()), cota_do_campo)
