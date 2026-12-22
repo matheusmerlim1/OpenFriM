@@ -27,6 +27,14 @@ from nucleo.otimizacao import relatorio as RL
 from nucleo.otimizacao import variaveis as V
 
 
+
+def _foto(proj):
+    """Cópia do modelo tirada AQUI, na linha da tela: a janela não é modal e o usuário pode editar (ou desfazer) o
+    modelo enquanto as variantes rodam — a linha de fundo copiava proj.sap a cada variante, no meio da edição
+    (dicionário mudando durante o deepcopy; variantes de modelos diferentes na mesma tabela)."""
+    from types import SimpleNamespace
+    return SimpleNamespace(sap=V.copiar(proj.sap), arquivo=proj.arquivo, pasta_trabalho=proj.pasta_trabalho)
+
 class DialogoOtimizada(QDialog):
     def __init__(self, pai, proj, aplicar=None, cfg=None, motor: str | None = None):
         """aplicar(variaveis, valores) → texto: põe a variante no modelo do usuário (a janela guarda o Ctrl+Z)."""
@@ -240,7 +248,7 @@ class DialogoOtimizada(QDialog):
         n = min(self.total(), F.LIMITE_RODADAS)
         self.barra.setRange(0, n)
         self.barra.setValue(0)
-        self._rod = Rodador(self.proj, self.variaveis, self.valores_por_variavel(), normas, self.sp_fator.value(),
+        self._rod = Rodador(_foto(self.proj), self.variaveis, self.valores_por_variavel(), normas, self.sp_fator.value(),
                             self.cb_motor.currentData() or "interno", self.cb_fonte.currentData(), F.LIMITE_RODADAS)
         self._rod.progresso.connect(self._progresso)
         self._rod.variante.connect(self._variante)

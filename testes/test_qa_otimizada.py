@@ -64,3 +64,33 @@ def test_relatorio_e_excel_sem_analise_dao_um_aviso_so(app, tmp_path, monkeypatc
     finally:
         j.modificado = False
         j.close()
+
+
+def test_variantes_rodam_numa_copia_tirada_ao_clicar_rodar(app, tmp_path):
+    """Bug: a janela não é modal e a linha de fundo copiava proj.sap a cada variante — editar/desfazer o modelo
+    durante a rodada mudava o dicionário no meio do deepcopy (erro na variante) ou misturava modelos na tabela.
+    Agora a cópia é tirada ao clicar Rodar; mexer no modelo depois não muda o que roda."""
+    import os
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("pyvistaqt")
+    from interface.app import Janela
+    from interface.janela.otimizada import abrir
+    from testes.test_otimizacao_nucleo import H0, trelica_pequena
+    j = Janela(fora_da_tela=True)
+    try:
+        j._carregar(trelica_pequena(tmp_path))
+        d = abrir(j)
+        for n, ck in d.ck_normas.items():
+            ck.setChecked(n == "AISC 360-16")
+        next(x for x in d.linhas if x.var["chave"] == H0).ck.setChecked(False)
+        d.cb_motor.setCurrentIndex(max(0, d.cb_motor.findData("interno")))
+        d.rodar(sincrono=True)
+        foto = d._rod.args[0]
+        assert foto.sap is not j.proj.sap and foto.arquivo == j.proj.arquivo
+        massa = d.resultados[0]["massa"]
+        j.proj.sap.esboco["trelicas"][0]["h0"] = 900.0          # mexer no modelo depois do clique
+        assert foto.sap.esboco["trelicas"][0]["h0"] == 600.0 and d.resultados[0]["massa"] == massa
+        d.close()
+    finally:
+        j.modificado = False
+        j.close()
