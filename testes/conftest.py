@@ -74,6 +74,16 @@ def _nao_tocar_config_real():
 
 
 @pytest.fixture(autouse=True)
+def _esquecer_estilo_grafico():
+    """O .ini de teste vale para a sessão toda: o estilo dos resultados ("% do limite", fonte…) que um teste grava
+    não pode passar para o seguinte (22/dez: a figura da memória herdava "escala até 80 % do limite"). Declarada
+    antes de _fechar_janelas_abertas para limpar depois que as janelas fecham (e gravam)."""
+    yield
+    from interface import config_janela
+    config_janela.abrir().remove("grafico/opcoes")
+
+
+@pytest.fixture(autouse=True)
 def _fechar_janelas_abertas():
     """Fecha toda janela do programa que o teste deixou aberta (cada uma segura um render do VTK; acumuladas, o
     Python caía ao sair — código 139)."""
