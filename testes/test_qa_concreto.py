@@ -95,3 +95,19 @@ def test_tabelas_de_resultados_tem_a_das_lajes_e_excel_com_infinito(tmp_path):
     pytest.importorskip("PySide6.QtWidgets")
     from interface.tabelas_ui import texto
     assert texto(math.inf) == "∞" and texto(float("nan")) == "—"
+
+
+def test_smath_com_barras_de_concreto_tem_o_capitulo_e_nao_a_ficha_do_aco(tmp_path):
+    """Bug: no relatório SMath cada barra de concreto caía no passo a passo do aço e saía
+    "(passo a passo indisponível: 'Fy')"; o capítulo de concreto (N–M, cortante, lajes) não ia para o SMath."""
+    from nucleo import relatorio_analise as R
+    from nucleo.projeto import Projeto
+    from testes.test_concreto import _portico
+    m, _ = _portico()
+    p = Projeto(tmp_path / "c.$2k", tmp_path / "t", m)
+    p.rodar("C1", "1a", motor="interno")
+    aisc = p.verificar_aisc("1a", motor="interno")
+    arq = R.gerar_smath(p, tmp_path / "r.sm", R.resumos(p, ["C1"], "1a"), aisc=aisc)
+    x = arq.read_text(encoding="utf-8")
+    assert "ESTRUTURAS DE CONCRETO" in x and "Verificação das barras de concreto" in x
+    assert "indisponível" not in x

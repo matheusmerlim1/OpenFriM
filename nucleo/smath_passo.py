@@ -144,7 +144,7 @@ class DocSmath:
     def item(self, texto):
         self.r.texto("• " + texto, alinhamento="left")
 
-    def tabela(self, titulo, cab, linhas):
+    def tabela(self, titulo, cab, linhas, **_layout):    # larg/fonte/dividir do Word não se aplicam
         if titulo:
             self.r.texto(titulo, negrito=True, alinhamento="left")
         for ln in linhas:
@@ -236,9 +236,9 @@ class DocSmath:
             if g.v < 0:
                 return False
             g = Grandeza(math.sqrt(g.v), tuple(x / 2 for x in g.d))
-            un_res, esperado = _raiz_unidade(un), math.sqrt(valor)
+            un_res = _raiz_unidade(un)
         else:
-            un_res, esperado = un, valor
+            un_res = un
         fator, dim = _unidade(un_res)
         if any(abs(a - b) > 1e-9 for a, b in zip(g.d, dim)):
             return False
@@ -328,6 +328,14 @@ def acrescentar(r, proj, aisc: dict | None, modo: str = "pior") -> list:
     from .memoria_mc import detalhe_barra
     from .passo_a_passo import ficha_sap, flambagem
     if not aisc or modo == "nenhum":
+        return []
+    from .concreto.tabelas import separar
+    aisc, conc = separar(aisc)                  # concreto: o capítulo da memória (a ficha do aço pede Fy, 22/dez)
+    if conc:
+        from .concreto.memoria import escrever
+        from .memoria_calculo.documento import _Numero
+        escrever(DocSmath(r), _Numero(), proj, conc)
+    if not aisc:
         return []
     docs = []
     r.titulo("Verificação pela norma — passo a passo (contas vivas no SMath)", nivel=1)
