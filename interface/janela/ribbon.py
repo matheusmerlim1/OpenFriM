@@ -314,6 +314,8 @@ class RibbonMixin:
         from interface.grafico_prop import PainelGrafico
         self.pg = PainelGrafico()                                   # propriedades do gráfico (clique no resultado)
         self.pilha.addWidget(rolagem(self.pg))
+        from interface.dica_campos import ligar_pilha
+        ligar_pilha(self.pilha)                                     # balão animado nos campos (22/dez)
         self._i_pg = self.pilha.count() - 1
         self.pg.ref_limite = lambda vista, est: self._txt_limite.get(vista, "")
         self.pg.mudou.connect(self._grafico_previa)
