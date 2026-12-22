@@ -60,8 +60,8 @@ class RibbonMixin:
         p.grande(c("membro", "Membro estrutural", lambda: self.esb.abrir_membro(),
                    "Linhas do esboço → barras: escolha o perfil, onde ele se alinha (topo, centro…) e a rotação", "M"))
         self.ac_membro_coord = c("membro", "Membro por coordenadas", lambda: self.barra_por_coordenadas(),
-                                 "Barra digitando as pontas: início X, Y, Z e fim X, Y, Z (mm) e o perfil (aba Barras)")
-        self.ac_membro_coord.setProperty("demo", "tabela")      # abre a aba Barras: balão genérico, não a cena do Membro
+                                 "Barra pelas pontas: início e fim X, Y, Z (mm) e o perfil (painel à esquerda)")
+        self.ac_membro_coord.setProperty("demo", "tabela")      # painel Barras: balão genérico, não a cena do Membro
         p.grande(self.ac_membro_coord)
         botoes_soldagem(self, p, c)                            # Chapa, Tratamento de canto
         p.separador()
@@ -95,8 +95,8 @@ class RibbonMixin:
         p.grande(c("gravidade", "Gravidade", lambda: self._arvore_acao("peso_proprio", None),
                    "Peso próprio num padrão de carga"))
         p.separador()
-        p.coluna([c("padrao", "Padrões de carga", lambda: self.mostrar_aba("Cargas"), "Padrões e tipos de carga"),
-                  c("combinacao", "Combinações", lambda: self.mostrar_aba("Combinações"), "Combinações de carga"),
+        p.coluna([c("padrao", "Padrões de carga", self.editar_padroes, "Padrões e tipos de carga (painel à esquerda)"),
+                  c("combinacao", "Combinações", lambda: self.editor.editar("Combinações"), "Combinações de carga"),
                   c("tabela", "Ver todas as cargas", lambda: self.cb_vista.setCurrentText("Cargas (todas)"),
                     "Mostrar todas as cargas na vista")])
         # 5) ANÁLISE E AJUSTES
@@ -115,7 +115,7 @@ class RibbonMixin:
               "Ver antes como ficariam as combinações da norma com os carregamentos do modelo (fator de cada "
               "padrão, de onde vem) e criar só as escolhidas"),
             c("tabela", "Tabela de combinações", lambda: self.mostrar_aba("Combinações"),
-              "Ver / editar todas as combinações no painel Modelo")])
+              "Ver todas as combinações no painel Modelo (consulta; duplo clique edita à esquerda)")])
         p.widget(self.cb_analise, "Análise")
         p.widget(self.cb_motor, "Motor")
         p.separador()
@@ -130,8 +130,8 @@ class RibbonMixin:
                  + [c("relatorio", "Memória do andaime (SMath)…", lambda: self.memoria_andaime(), "Pior caso de cada tubo "
                       "e abraçadeira, como a memória de andaime; no fim, as análises do programa")])
         p.separador()
-        p.coluna([c("norma", "Norma e parâmetros", lambda: self.mostrar_aba("Norma"),
-                    "Norma, método, parâmetros (presets) e geração de combinações"),
+        p.coluna([c("norma", "Norma e parâmetros", lambda: self.editor.editar("Norma"),
+                    "Norma, método, parâmetros (presets) e geração de combinações (painel à esquerda)"),
                   c("tabela", "Nós", lambda: self.mostrar_aba("Nós"), "Tabela de nós"),
                   c("tabela", "Exibição", lambda: (self._docks["Exibição"].show(), self._docks["Exibição"].raise_()),
                     "Vista, escala da deformada, textos"),

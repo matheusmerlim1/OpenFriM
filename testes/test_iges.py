@@ -113,7 +113,7 @@ def test_aplicar_perfil_pelo_botao():
     ed.recarregar()
     ed.t_barras.selectRow(0)
     ed.cb_secao_nova.setCurrentText("W200X15")
-    [b for b in ed.findChildren(QPushButton) if b.text() == "Aplicar perfil às selecionadas"][0].click()
+    [b for b in ed.forms["Barras"].findChildren(QPushButton) if b.text() == "Aplicar a seção acima"][0].click()
     assert m.barras[1]["secao"] == "W200X15"
 
 

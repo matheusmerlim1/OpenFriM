@@ -1,8 +1,11 @@
-"""Abas Combinações e Norma do editor do modelo."""
+"""Abas Combinações e Norma do editor do modelo: à direita só consulta (tabela de combinações e resumo da norma);
+incluir/remover combinações e o formulário da norma ficam no painel de edição da esquerda
+(interface/editor_abas/edicao.py, 22/dez)."""
 from __future__ import annotations
-from PySide6.QtWidgets import (QComboBox, QDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (QComboBox, QDialog, QFormLayout, QGridLayout, QGroupBox, QLabel, QLineEdit, QMessageBox,
     QVBoxLayout, QWidget)
-from interface.editor_abas.util import Tabela, botao, combo, escrever_fatores, ler_fatores
+from interface.editor_abas.util import Tabela, botao, combo, escrever_fatores
 
 
 class CombosNormaMixin:
@@ -12,43 +15,37 @@ class CombosNormaMixin:
     def _aba_combos(self):
         w = QWidget()
         v = QVBoxLayout(w)
-        v.addWidget(QLabel("Combinações: escreva os fatores, ex. '1,2 DEAD + 1,6 LIVE'. 'Verificar aço' = entra na "
-                           "verificação AISC (combinação de resistência)."))
-        self.t_comb = Tabela(["Combinação", "Verificar aço", "Fatores"])
-        self.t_comb.cellChanged.connect(lambda *_: self._combos_editados())
+        lb = QLabel("Combinações e fatores. 'Verificar aço' = entra na verificação da norma (combinação de "
+                    "resistência).")
+        lb.setWordWrap(True)
+        v.addWidget(lb)
+        self.t_comb = Tabela(["Combinação", "Verificar aço", "Fatores"], consulta=True)
         v.addWidget(self.t_comb)
-        h = QHBoxLayout()
+        self._consulta(v, "Combinações", [self.t_comb])
+        f = self._form("Combinações")
+        g = QGroupBox("Nova combinação")
+        gl = QGridLayout(g)
+        bt = botao("Escolher cargas e fatores…", self._nova_combo_dialogo)
+        bt.setToolTip("Diálogo Combinação: padrões (e outras combinações) marcados com o fator de cada um")
+        gl.addWidget(bt, 0, 0, 1, 2)
         self.e_comb = QLineEdit("C1")
-        h.addWidget(self.e_comb)
-        bt = botao("Nova combinação… (escolher cargas e fatores)",
-                   lambda: getattr(self.window(), "nova_combinacao", lambda *a: None)())
-        h.addWidget(bt)
-        h.addWidget(botao("Nova (todos os padrões × 1)", self._nova_combo))
-        h.addWidget(botao("Remover selecionadas", self._remover_combos))
-        v.addLayout(h)
+        gl.addWidget(self.e_comb, 1, 0)
+        bt = botao("Todos os padrões × 1", self._nova_combo)
+        bt.setToolTip("Combinação com o nome ao lado e todos os padrões com fator 1 (edite depois: duplo clique)")
+        gl.addWidget(bt, 1, 1)
+        f.addWidget(g)
+        bt = botao("Remover as combinações selecionadas", self._remover_combos)
+        bt.setToolTip("Remove as combinações selecionadas na tabela Combinações (à direita)")
+        f.addWidget(bt)
         self._aba(w, "Combinações")
 
-    def _carregar_combos(self):
-        self.t_comb.preencher([[c, combo(["Sim", "Não"], "Sim" if d.get("aco") == "Strength" else "Não",
-                                         lambda _: self._combos_editados()), escrever_fatores(d["casos"])]
-                               for c, d in self.m.combos.items()])
+    def _nova_combo_dialogo(self):
+        jan = self._janela_principal()
+        return jan.nova_combinacao() if jan is not None and hasattr(jan, "nova_combinacao") else None
 
-    def _combos_editados(self):
-        try:
-            novo = {}
-            for i in range(self.t_comb.rowCount()):
-                nm = self.t_comb.texto(i, 0).strip()
-                casos = ler_fatores(self.t_comb.texto(i, 2))
-                for c, _ in casos:
-                    if c not in self.m.padroes and c not in self.m.combos:
-                        raise ValueError(f"combinação {nm}: '{c}' não é padrão de carga")
-                velho = self.m.combos.get(nm, {})
-                novo[nm] = {"tipo": velho.get("tipo") or "Linear Add",
-                            "aco": "Strength" if self.t_comb.texto(i, 1) == "Sim" else None, "casos": casos}
-        except Exception as e:  # noqa: BLE001
-            return self._erro(e)
-        self.m.combos = novo
-        self._editou()
+    def _carregar_combos(self):
+        self.t_comb.preencher([[c, "Sim" if d.get("aco") == "Strength" else "Não", escrever_fatores(d["casos"])]
+                               for c, d in self.m.combos.items()])
 
     def _nova_combo(self):
         nm = self.e_comb.text().strip()
@@ -65,8 +62,19 @@ class CombosNormaMixin:
     # ---- norma -------------------------------------------------------------------------------------------------
     def _aba_norma(self):
         from nucleo.normas import NORMAS
-        w = QWidget()
+        r = QWidget()                                       # à direita: só o resumo (consulta)
+        v = QVBoxLayout(r)
+        self.lb_norma_resumo = QLabel()
+        self.lb_norma_resumo.setWordWrap(True)
+        self.lb_norma_resumo.setTextInteractionFlags(Qt.TextSelectableByMouse)      # copiar o texto
+        v.addWidget(self.lb_norma_resumo)
+        v.addStretch(1)
+        self._consulta(v, "Norma", [])
+        self._aba(r, "Norma")
+        w = QWidget()                                       # formulário: vai para o painel da esquerda
+        self._form("Norma").addWidget(w)
         f = QFormLayout(w)
+        f.setRowWrapPolicy(QFormLayout.WrapLongRows)
         self.cb_norma = combo(list(NORMAS), ao_mudar=self._norma_mudou)
         self.cb_norma.setToolTip("Norma usada em 'Verificar' (F6) para todas as barras")
         f.addRow("Norma de aço", self.cb_norma)
@@ -121,7 +129,6 @@ class CombosNormaMixin:
                       "14762. K = 1 e comprimento destravado = comprimento da barra, salvo a opção acima. São usadas as combinações marcadas 'Verificar aço' na aba Combinações.")
         nota.setWordWrap(True)
         f.addRow(nota)
-        self._aba(w, "Norma")
 
     def _carregar_norma(self):
         from nucleo.normas import NORMAS, metodo_do_modelo, norma_do_modelo
@@ -147,6 +154,25 @@ class CombosNormaMixin:
         self.e_cm.setEnabled(tensoes)
         self.lb_nota_norma.setText(f"<b>{NORMAS[n]['titulo']}</b> — {NORMAS[n]['nota']}")
         self._montar_parametros(n)
+        self._resumo_norma()
+
+    def _resumo_norma(self):
+        """Aba Norma da direita (consulta): o que está valendo no modelo."""
+        from nucleo.normas import NORMAS
+        n = self.cb_norma.currentText()
+        v = self.m.verificacao
+        lin = [f"<b>{n}</b> — {NORMAS[n]['titulo']}", f"Método: {self.cb_metodo.currentText()}"]
+        if self.cb_anal.isEnabled():
+            lin.append(f"Método de análise: {self.cb_anal.currentText()}")
+        if self.e_cm.isEnabled():
+            lin.append(f"Cm: {self.e_cm.text()}; acréscimo de 1/3 em: {v.get('Combos13') or 'nenhuma'}")
+        lin.append("KL pela flambagem global" if self.ck_kl.isChecked() else "K = 1 e L da barra")
+        if v.get("Lz"):
+            lin.append(f"Lz fixo: {str(v['Lz']).replace('.', ',')} mm")
+        from nucleo.normas import PARAMETROS_ROTULO
+        for k, cb in self.cb_par.items():
+            lin.append(f"{PARAMETROS_ROTULO.get(k, k)}: {cb.currentText()}")
+        self.lb_norma_resumo.setText("<br>".join(lin))
 
     def _montar_parametros(self, n):
         from nucleo.normas import NORMAS, PARAMETROS_ROTULO, parametros_do_modelo
@@ -167,6 +193,7 @@ class CombosNormaMixin:
 
     def _parametro(self, k, valor):
         self.m.verificacao["P_" + k] = valor
+        self._resumo_norma()
         self._editou()
 
     def _norma_mudou(self, nome):
@@ -248,4 +275,5 @@ class CombosNormaMixin:
             self.m.verificacao["Lz"] = lz
         else:
             self.m.verificacao.pop("Lz", None)
+        self._resumo_norma()
         self._editou()

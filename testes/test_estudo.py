@@ -124,7 +124,8 @@ def test_estudo_como_no_simulation(app, tmp_path):
 
     # 6) Combinação e análise: soma das reações = cargas aplicadas + peso próprio
     j.editor.e_comb.setText("C1")
-    [b for b in j.editor.findChildren(QtWidgets.QPushButton) if b.text() == "Nova (todos os padrões × 1)"][0].click()
+    [b for b in j.editor.forms["Combinações"].findChildren(QtWidgets.QPushButton)            # painel da esquerda
+     if b.text() == "Todos os padrões × 1"][0].click()
     rod = j.proj.rodar("C1", "1a", "interno")
     F3 = sum(r["F3"] for r in j.proj.reacoes(rod))
     s = m.secoes["W250X32.7"]

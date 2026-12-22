@@ -94,9 +94,12 @@ class TabelaModelo(QTableView):
     currentCellChanged = Signal(int, int, int, int)
     itemSelectionChanged = Signal()
 
-    def __init__(self, colunas, so_leitura=(), formatos: dict | None = None):
+    def __init__(self, colunas, so_leitura=(), formatos: dict | None = None, consulta: bool = False):
+        """consulta=True: só consulta (nenhuma célula editável pela tela — edição pelo painel da esquerda)."""
         super().__init__()
-        self.so_leitura = set(so_leitura)
+        self.so_leitura = set(range(len(colunas))) if consulta else set(so_leitura)
+        if consulta:
+            self.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.modelo = _Modelo(self, colunas)
         self.modelo.formatos = dict(formatos or {})
         self.setModel(self.modelo)

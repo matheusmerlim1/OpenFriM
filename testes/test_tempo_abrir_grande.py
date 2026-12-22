@@ -52,8 +52,8 @@ def test_abas_pesadas_so_quando_vistas(j, tmp_path):
     assert "Cargas" not in ed._pendentes and ed.t_cn.rowCount() == n
     assert _caixas(ed.t_cn) == 0                                   # caixas do padrão adiadas (texto na célula)
     assert ed.t_cn.texto(0, 0) == "LIVE"
-    ed.t_cn.setCurrentCell(5, 0)                                   # entrar na célula cria a caixa
-    assert isinstance(ed.t_cn.cellWidget(5, 0), QComboBox)
+    ed.t_cn.setCurrentCell(5, 0)                                   # tabela só de consulta (22/dez): sem caixa
+    assert ed.t_cn.cellWidget(5, 0) is None
     assert "Barras" in ed._pendentes                               # a aba que não apareceu continua para depois
     j.mostrar_aba("Barras")
     assert "Barras" not in ed._pendentes and ed.t_barras.rowCount() == len(j.proj.sap.barras)
@@ -65,9 +65,15 @@ def test_editar_carga_em_tabela_adiada_nao_perde_cargas(j, tmp_path):
     j.mostrar_aba("Cargas")
     ed = j.editor
     antes = sum(len(p.nos) for p in j.proj.sap.padroes.values())
-    ed.t_cn.item(3, 4).setText("-7")                               # Fz da 4ª carga nodal
+    chave = ed._cn_chaves[3]                                       # 4ª carga nodal: duplo clique → painel de cargas
+    no = j.proj.sap.padroes[chave[1]].nos[chave[2]][0]
+    ed.t_cn.doubleClicked.emit(ed.t_cn.model().index(3, 0))
+    assert j.cc_editando == chave
+    j.pcc.campos["direcao"].setCurrentIndex(j.pcc.campos["direcao"].findData("Gravity"))
+    j.pcc.campos["valor"].setValue(7.0)
+    assert j.cc_aplicar(False)
     assert sum(len(p.nos) for p in j.proj.sap.padroes.values()) == antes
-    assert j.proj.sap.padroes["LIVE"].nos[3][1][2] == pytest.approx(-7000.0)
+    assert any(n == no and F[2] == pytest.approx(-7000.0) for n, F in j.proj.sap.padroes[chave[1]].nos)
 
 
 def test_modelo_pequeno_preenche_tudo_na_hora(j, tmp_path):

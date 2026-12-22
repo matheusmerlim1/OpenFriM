@@ -1,12 +1,13 @@
-"""Abas Nós e Barras do editor do modelo."""
+"""Abas Nós e Barras do editor do modelo: tabelas só de consulta à direita; novo nó, nova barra por coordenadas,
+dividir, remover e liberações/molas no painel de edição da esquerda (interface/editor_abas/edicao.py, 22/dez)."""
 from __future__ import annotations
 import numpy as np
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QCompleter, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit,
+from PySide6.QtWidgets import (QCompleter, QGridLayout, QGroupBox, QLabel, QLineEdit,
     QSpinBox, QVBoxLayout, QWidget)
 from nucleo import modelador as M
 from interface.editor_abas.constantes import ROTULAS
-from interface.editor_abas.util import ComboAdiado, ComboPreguicoso, botao, fmt, num
+from interface.editor_abas.util import ComboPreguicoso, botao, fmt, num
 
 
 class NosBarrasMixin:
@@ -17,19 +18,23 @@ class NosBarrasMixin:
         v = QVBoxLayout(w)
         from interface.editor_abas.tabela_modelo import TabelaModelo   # 17 000 nós: texto só ao mostrar (tempo 3)
         um = lambda x: fmt(x, 1)  # noqa: E731
-        self.t_nos = TabelaModelo(["Nó", "X (mm)", "Y (mm)", "Z (mm)", "Apoio"], so_leitura=(0,),
-                                  formatos={1: um, 2: um, 3: um})
+        self.t_nos = TabelaModelo(["Nó", "X (mm)", "Y (mm)", "Z (mm)", "Apoio"], formatos={1: um, 2: um, 3: um},
+                                  consulta=True)
         self.t_nos.horizontalHeader().setStretchLastSection(False)
-        self.t_nos.cellChanged.connect(self._nos_editados)
         v.addWidget(self.t_nos)
-        g = QHBoxLayout()
+        self._consulta(v, "Nós", [self.t_nos])
+        f = self._form("Nós")
+        caixa = QGroupBox("Novo nó")
+        g = QGridLayout(caixa)
         self.e_xyz = [QLineEdit("0") for _ in range(3)]
-        for rot, e in zip("XYZ", self.e_xyz):
-            g.addWidget(QLabel(rot))
-            g.addWidget(e)
-        g.addWidget(botao("Adicionar nó", self._novo_no))
-        v.addLayout(g)
-        v.addWidget(botao("Remover nós selecionados (e as barras ligadas)", self._remover_nos))
+        for c, (rot, e) in enumerate(zip("XYZ", self.e_xyz)):
+            g.addWidget(QLabel(f"{rot} (mm)"), 0, c)
+            g.addWidget(e, 1, c)
+        g.addWidget(botao("Adicionar nó", self._novo_no), 2, 0, 1, 3)
+        f.addWidget(caixa)
+        bt = botao("Remover os nós selecionados", self._remover_nos)
+        bt.setToolTip("Remove os nós selecionados na tabela Nós (à direita) e as barras ligadas a eles")
+        f.addWidget(bt)
         self._aba(w, "Nós")
 
     def _carregar_nos(self):
@@ -42,18 +47,8 @@ class NosBarrasMixin:
                 if nome is None:                            # restrição própria (ex.: garfo): mostra os graus presos
                     nome = "Restrito: " + " ".join(g for g, x in zip(("U1", "U2", "U3", "R1", "R2", "R3"), r) if x)
                 nomes[r] = (nome, list(M.APOIOS) + ([nome] if nome not in M.APOIOS else []))
-            nome, opcoes = nomes[r]
-            c = ComboAdiado(list(opcoes), nome, lambda t, j=j: self._apoio(j, t))
-            linhas.append([j, p[0], p[1], p[2], c])                       # X, Y, Z formatados só ao mostrar
+            linhas.append([j, p[0], p[1], p[2], nomes[r][0]])               # X, Y, Z formatados só ao mostrar
         self.t_nos.preencher(linhas)
-
-    def _nos_editados(self, i, k):
-        try:
-            j = int(self.t_nos.texto(i, 0))
-            self.m.juntas[j][k - 1] = num(self.t_nos.texto(i, k))
-            self._editou()
-        except Exception as e:  # noqa: BLE001
-            self._erro(e)
 
     def _apoio(self, j, nome):
         if nome in M.APOIOS:
@@ -78,12 +73,14 @@ class NosBarrasMixin:
         v = QVBoxLayout(w)
         from interface.editor_abas.tabela_modelo import TabelaModelo   # 17 000 barras: texto só ao mostrar
         self.t_barras = TabelaModelo(["Barra", "Nó I", "Nó J", "Seção", "Rótula início", "Rótula fim",
-                                      "Inserção", "L (mm)", "Liberações / molas"], so_leitura=(0, 7, 8),
-                                     formatos={7: lambda L: fmt(L, 0), 8: self._texto_molas})
-        self.t_barras.cellChanged.connect(self._barras_editadas)
+                                      "Inserção", "L (mm)", "Liberações / molas"],
+                                     formatos={7: lambda L: fmt(L, 0), 8: self._texto_molas}, consulta=True)
         self.t_barras.itemSelectionChanged.connect(self._barra_sel)
         v.addWidget(self.t_barras)
-        caixa = self.cx_barra_nova = QGroupBox("Nova barra por coordenadas (cria os nós que faltarem)")
+        self._consulta(v, "Barras", [self.t_barras])
+        f = self._form("Barras")
+        caixa = self.cx_barra_nova = QGroupBox("Nova barra por coordenadas")
+        caixa.setToolTip("Início e fim em X, Y, Z (mm) e a seção; cria os nós que faltarem")
         g = QGridLayout(caixa)
         self.e_p1 = [QLineEdit("0") for _ in range(3)]
         self.e_p2 = [QLineEdit("0") for _ in range(3)]
@@ -102,30 +99,33 @@ class NosBarrasMixin:
         self.cb_secao_nova.completer().setFilterMode(Qt.MatchContains)
         self.cb_secao_nova.completer().setCompletionMode(QCompleter.PopupCompletion)
         g.addWidget(QLabel("Seção"), 3, 0)
-        g.addWidget(self.cb_secao_nova, 3, 1, 1, 2)
-        g.addWidget(botao("Adicionar barra", self._nova_barra), 3, 3)
-        v.addWidget(caixa)
-        h = QHBoxLayout()
+        g.addWidget(self.cb_secao_nova, 3, 1, 1, 3)
+        g.addWidget(botao("Adicionar barra", self._nova_barra), 4, 0, 1, 4)
+        f.addWidget(caixa)
+        caixa = QGroupBox("Barras selecionadas na tabela")
+        g = QGridLayout(caixa)
+        bt = botao("Aplicar a seção acima", lambda: self.aplicar_perfil())
+        bt.setToolTip("Dá às barras selecionadas na tabela Barras a seção escolhida em \"Nova barra por coordenadas\"")
+        g.addWidget(bt, 0, 0, 1, 3)
+        g.addWidget(botao("Remover", self._remover_barras), 1, 0, 1, 3)
         self.sp_partes = QSpinBox()
         self.sp_partes.setRange(2, 50)
-        h.addWidget(botao("Aplicar perfil às selecionadas", lambda: self.aplicar_perfil()))
-        h.addWidget(botao("Remover selecionadas", self._remover_barras))
-        h.addWidget(botao("Dividir selecionadas em", self._dividir))
-        h.addWidget(self.sp_partes)
-        h.addWidget(QLabel("partes"))
-        v.addLayout(h)
+        g.addWidget(botao("Dividir em", self._dividir), 2, 0)
+        g.addWidget(self.sp_partes, 2, 1)
+        g.addWidget(QLabel("partes"), 2, 2)
+        f.addWidget(caixa)
         from interface.editor_abas.molas_barra import CaixaMolas
         self.cx_molas = CaixaMolas()
-        v.addWidget(self.cx_molas)
-        bt = botao("Aplicar liberações e molas às selecionadas", lambda: self.aplicar_molas())
+        f.addWidget(self.cx_molas)
+        bt = botao("Aplicar liberações e molas", lambda: self.aplicar_molas())
         bt.setToolTip("Grava na(s) barra(s) selecionada(s) as liberações marcadas e a rigidez k digitada (Ctrl+Z "
                       "desfaz)")
-        v.addWidget(bt)
+        f.addWidget(bt)
         self._aba(w, "Barras")
 
     def _carregar_barras(self):
         secoes = list(self.m.secoes)
-        linhas = []
+        linhas = []                                      # só texto: a tabela é de consulta (edição à esquerda)
         rot_i, rot_j = {}, {}                            # rótula → nome (o 1º que bate, como o next() de antes)
         for k, v in ROTULAS.items():
             rot_i.setdefault(tuple(x + "I" for x in v), k)
@@ -134,13 +134,8 @@ class NosBarrasMixin:
             L = float(np.linalg.norm(self.m.juntas[b["j"]] - self.m.juntas[b["i"]]))
             ri = rot_i.get(tuple(b["rel_i"]), "—")
             rj = rot_j.get(tuple(b["rel_j"]), "—")
-            cs = ComboAdiado(secoes, b["secao"], lambda t, f=f: self._barra_campo(f, "secao", t))
-            ci = ComboAdiado(ROTULAS, ri, lambda t, f=f: self._barra_campo(f, "rel_i", t))
-            cj = ComboAdiado(ROTULAS, rj, lambda t, f=f: self._barra_campo(f, "rel_j", t))
             ins = next((k for k, v in M.INSERCAO.items() if v == b.get("cardinal", 10)), str(b.get("cardinal")))
-            cins = ComboAdiado(list(M.INSERCAO) + ([ins] if ins not in M.INSERCAO else []), ins,
-                         lambda t, f=f: self._barra_campo(f, "cardinal", t))
-            linhas.append([f, b["i"], b["j"], cs, ci, cj, cins, L, f])       # L e molas formatados só ao mostrar
+            linhas.append([f, b["i"], b["j"], b["secao"], ri, rj, ins, L, f])   # L e molas formatados só ao mostrar
         self.t_barras.preencher(linhas)
         atual = self.cb_secao_nova.currentText()
 
@@ -152,30 +147,24 @@ class NosBarrasMixin:
         self.cb_secao_nova.adiar(lista, atual if atual else (secoes[0] if secoes else "W150X29.8"))
 
     def _barra_campo(self, f, campo, valor):
+        """Um campo de uma barra (seção, rótula início/fim, inserção), com Ctrl+Z."""
         self._marco_desfazer()
+        if self._definir_campo_barra(f, campo, valor):
+            self._editou()
+
+    def _definir_campo_barra(self, f, campo, valor) -> bool:
         b = self.m.barras[f]
         if campo == "secao":
             b["secao"] = valor
         elif campo == "cardinal":
             if valor not in M.INSERCAO:
-                return
+                return False
             b["cardinal"] = M.INSERCAO[valor]
         elif campo == "rel_i":
             M.definir_rotulas(self.m, f, tuple(x + "I" for x in ROTULAS[valor]), b["rel_j"])
         else:
             M.definir_rotulas(self.m, f, b["rel_i"], tuple(x + "J" for x in ROTULAS[valor]))
-        self._editou()
-
-    def _barras_editadas(self, i, k):
-        try:
-            f = int(self.t_barras.texto(i, 0))
-            n = int(num(self.t_barras.texto(i, k)))
-            if n not in self.m.juntas:
-                raise ValueError(f"nó {n} não existe")
-            self.m.barras[f]["i" if k == 1 else "j"] = n
-            self._editou(True)
-        except Exception as e:  # noqa: BLE001
-            self._erro(e)
+        return True
 
     def _barra_sel(self):
         sel = self.t_barras.linhas_selecionadas()
@@ -187,6 +176,9 @@ class NosBarrasMixin:
     def selecionar_barra(self, f):
         if self.m is not None and f in self.m.barras and hasattr(self, "cx_molas"):
             self._mostrar_molas([f])
+        if self._edicao and self._edicao[0] == "Barras" and self.m is not None and f in self.m.barras \
+                and not self.edicao_alterada():
+            self._preencher_painel("Barras", ("barras", [f]))   # painel Barras aberto: barra clicada na vista
         if "Barras" in getattr(self, "_pendentes", {}):     # aba ainda não preenchida (modelo grande)
             return
         for i in range(self.t_barras.rowCount()):
