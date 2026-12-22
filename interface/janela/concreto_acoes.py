@@ -4,6 +4,8 @@ barras selecionadas), editar seção de concreto (árvore), Laje, Norma de concr
 Cada função recebe a janela j; preencher(diálogo) → bool substitui o exec() nos testes (como abrir_vento)."""
 from __future__ import annotations
 
+import math
+
 from PySide6.QtWidgets import QDialog, QMessageBox
 
 from nucleo.concreto import materiais as MA
@@ -154,7 +156,8 @@ def verificar_lajes(j, mostrar: bool = True) -> dict:
     if not any(r["combo"] for r in res.values()):
         j.log("Verificar lajes: rode a análise (F5) antes — sem momentos de casca ainda; só avisos de detalhamento")
     for nome, r in res.items():
-        j.log(f"Laje {nome}: razão {r['razao']:.3f} ({r['camada'] or '—'}, {r['combo'] or '—'}) — {r['norma']}")
+        rz = f"{r['razao']:.3f}" if math.isfinite(r["razao"]) else "∞"
+        j.log(f"Laje {nome}: razão {rz} ({r['camada'] or '—'}, {r['combo'] or '—'}) — {r['norma']}")
     j.lajes_res = res
     if mostrar:
         from interface.concreto_laje_ui import DialogoResultadoLajes

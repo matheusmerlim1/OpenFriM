@@ -192,3 +192,26 @@ def test_cancelar_pilar_ou_laje_nao_deixa_c30_nem_marco_vazio(tmp_path, monkeypa
     finally:
         j.modificado = False
         j.close()
+
+
+def test_log_do_verificar_lajes_nao_escreve_inf(tmp_path, monkeypatch):
+    """Bug: laje sem barras na face tracionada → o log do Verificar lajes dizia 'razão inf'."""
+    import os
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+    pytest.importorskip("pyvistaqt")
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    from interface.app import Janela
+    from interface.janela import concreto_acoes as A
+    p, c = _laje_sem_negativa(tmp_path)
+    j = Janela(fora_da_tela=True)
+    try:
+        j._carregar(p)
+        logs = []
+        j.log = logs.append
+        A.verificar_lajes(j, mostrar=False)
+        linha = next(t for t in logs if t.startswith(f"Laje {c['nome']}"))
+        assert "inf" not in linha and "∞" in linha
+    finally:
+        j.modificado = False
+        j.close()
