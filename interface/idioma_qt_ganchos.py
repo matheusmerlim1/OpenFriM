@@ -157,4 +157,6 @@ def instalar(trocar):
         for nome in nomes:
             trocar(cls, nome, _estatico(pos, itens, volta))
     from interface.editor_abas.tabela_modelo import _Modelo
-    trocar(_Modelo, "headerData", _cabecalho)
+    from interface.tabela_resultados import _Modelo as _ModeloRes
+    for modelo in (_Modelo, _ModeloRes):                 # tabelas sobre modelo de dados: título das colunas
+        trocar(modelo, "headerData", _cabecalho)

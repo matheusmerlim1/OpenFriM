@@ -130,3 +130,24 @@ def test_configuracoes_grava_o_idioma(lingua, j):  # noqa: F811
     idioma_ui.definir(j, "pt", perguntar=False)
     prog, args = idioma_ui.comando()
     assert prog and (args[:1] == ["-P"] or not args)
+
+
+def test_atalhos_continuam_com_chaves_em_portugues(lingua, j):  # noqa: F811
+    """Atalhos salvos ("atalhos/<categoria>/<comando>") e o mapa SW→OpenFriM usam o texto em português das
+    ações/menus: em outro idioma coletar() continua dando as mesmas chaves; Procurar comando mostra traduzido e acha
+    pelo nome traduzido."""
+    from interface.atalhos import coletar
+    from interface.idioma_qt import exibido
+    from interface.procurar_comando import ProcurarComando
+    from testes.test_atalhos_sw import test_mapa_so_aponta_comandos_que_existem_na_janela
+    chaves = {c.chave for c in coletar(j)}
+    assert "Arquivo/Salvar" in chaves and "Arquivo/Salvar como" in chaves
+    test_mapa_so_aponta_comandos_que_existem_na_janela()
+    d = ProcurarComando(j)
+    salvar = {"en": "save as", "es": "guardar como"}[lingua]
+    achados = [c.chave for c in d.encontrados(salvar)]
+    assert "Arquivo/Salvar como" in achados
+    d.filtrar(salvar)
+    mostrado = exibido(d.lista.item(0), "text").lower()
+    assert salvar in mostrado and "salvar" not in mostrado
+    d.close()

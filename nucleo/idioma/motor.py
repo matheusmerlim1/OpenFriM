@@ -16,7 +16,7 @@ _LETRA = re.compile(r"[A-Za-zÀ-ÿ]")
 _VIRGULA = re.compile(r"(?<![\w.,])(-?\d+),(\d+)(?![\w,]|\.\d)")
 _PONTAS = re.compile(r"^([\s&•·\-–—>*(\[]*)(.*?)([\s…:.;,!?)\]*]*)$", re.S)
 _NUMERACAO = re.compile(r"^(\d+(?:\.\d+)*\.?\s+)(\S.*)$", re.S)    # "1.2. Título" / "5 Análise"
-_SEPARADORES = ("\n", " — ", " – ", "; ", ": ", " | ", " · ", " / ")
+_SEPARADORES = ("\n", " — ", " – ", " › ", "; ", ": ", " | ", " · ", " / ", "   ")
 _TAG = re.compile(r"(<[A-Za-z/!][^>]*>)")          # texto rico do Qt (<b>…</b>, <br>): traduz entre as marcas
 _PREFIXO = 4                                       # caracteres fixos do início que indexam os modelos
 
@@ -175,6 +175,10 @@ class Tradutor:
                 return ini.replace("&", "") + r + fim
         if not _LETRA.search(s):
             return None
+        for suf in ("…", ":"):                     # "Salvar como" (sem as reticências do menu) → "Save as"
+            r = self.exato.get(meio + suf)
+            if r is not None and r.endswith(suf):
+                return ini.replace("&", "") + r[:-len(suf)] + fim
         n = _NUMERACAO.match(s)
         if n:
             r = self._traduzir(n.group(2), prof)
