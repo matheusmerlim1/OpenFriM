@@ -13,8 +13,11 @@ mensagem "onde"), ``excluir(m, item, modo)`` com modo "dependentes" | "quebrar" 
 (quebra a referência de um item com erro) e ``trocar_referencia`` (aponta o item para outro plano/esboço)."""
 from __future__ import annotations
 
-from .erros import erro_do_item, erros  # noqa: F401
-from .excluir import MODOS, excluir  # noqa: F401
-from .grafo import dependentes, diretos, mostra_dialogo  # noqa: F401
-from .itens import TIPOS, nome, rotulo, tipo  # noqa: F401
-from .reparar import opcoes_troca, reparar, trocar_referencia  # noqa: F401
+from .erros import erro_do_item, erros
+from .excluir import MODOS, excluir
+from .grafo import dependentes, diretos, mostra_dialogo
+from .itens import TIPOS, nome, rotulo, tipo
+from .reparar import opcoes_troca, reparar, trocar_referencia
+
+__all__ = ["erro_do_item", "erros", "MODOS", "excluir", "dependentes", "diretos", "mostra_dialogo", "TIPOS", "nome",
+           "rotulo", "tipo", "opcoes_troca", "reparar", "trocar_referencia"]
