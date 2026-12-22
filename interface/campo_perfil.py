@@ -3,7 +3,8 @@ escolher os perfis disponíveis, não só escrever o nome").
 
 [família ▾] [perfil ▾]: a família ("W (AISC)", "C (AISC)", "W (Gerdau)", "Meus perfis"…) filtra a lista de perfis,
 em ordem de altura/área. O perfil também aceita digitação, com sugestões do catálogo inteiro (contém, sem diferenciar
-maiúsculas). Mesma interface de um QLineEdit para quem usa: text(), setText() e o sinal textChanged."""
+maiúsculas). Mesma interface de um QLineEdit para quem usa: text(), setText() e o sinal textChanged. O botão com
+ícone de caixa abre "Escolher perfil pelas cotas" (interface.escolher_perfil_ui) com as famílias do catálogo."""
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
@@ -63,9 +64,22 @@ class CampoPerfil(QWidget):
             cb.view().setMinimumWidth(180)
         lay.addWidget(self.cb_familia, 2)
         lay.addWidget(self.cb_perfil, 3)
+        from interface.escolher_perfil_ui import botao_escolher
+        self.bt_escolher = botao_escolher(self.abrir_escolha)
+        lay.addWidget(self.bt_escolher)
         self.cb_familia.currentTextChanged.connect(self._familia_mudou)
         self.cb_perfil.currentTextChanged.connect(self._perfil_mudou)
         self.setText(valor)
+
+    def abrir_escolha(self, exec_: bool = True):
+        """Caixa Escolher perfil pelas cotas (nível 1 = "Catálogo", nível 2 = família); OK → setText."""
+        from interface.escolher_perfil_ui import escolher
+        dlg = escolher(self, {"Catálogo": self.grupos}, self.text(), rotulos=("Catálogo", "Família"), exec_=False)
+        if not exec_:
+            return dlg
+        if dlg.exec() and dlg.escolhido:
+            self.setText(dlg.escolhido)
+        return dlg.escolhido
 
     # ---- mesma interface de um QLineEdit
     def text(self) -> str:

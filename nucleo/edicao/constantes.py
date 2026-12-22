@@ -46,7 +46,8 @@ TIPOS_LINK = {"Rígido": [True] * 6,                                       # pe�
 NOMES_PROP_LINK = {"Rígido": "LINK_RIGIDO", "Rotulado": "LINK_ROTULADO"}
 
 
-GEOMETRIA = ("Editado", "Contorno", "Composto", "CompostoDados")                  # geometria do perfil só do programa (tabela própria, JSON)
+# geometria do perfil só do programa (tabela própria, JSON); "Desenho" = perfil desenhado (22/dez)
+GEOMETRIA = ("Editado", "Contorno", "Composto", "CompostoDados", "Desenho")
 
 
 TIPOS_COMBO = {"Linear Add": "Soma linear", "Envelope": "Envoltória", "Absolute Add": "Soma dos absolutos",

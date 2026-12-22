@@ -7,7 +7,9 @@
   SOLIDWORKS), tamanhos em ordem crescente;
 - Membro estrutural: Norma › Tipo › tamanho (interface.esboco.painel_membro.grupos_perfis), como antes.
 Mesma interface de um QLineEdit para quem usa: text(), setText() (posiciona os 3 combos no nome dado) e o sinal
-textChanged (uma vez por troca). Nome que não está em nenhuma lista (ex. paramétrico digitado) é aceito como está."""
+textChanged (uma vez por troca). Nome que não está em nenhuma lista (ex. paramétrico digitado) é aceito como está.
+Ao lado do tamanho, o botão com ícone de caixa abre "Escolher perfil pelas cotas" (interface.escolher_perfil_ui):
+tabela dos tamanhos + desenho cotado; o OK põe o perfil aqui (mesmo sinal textChanged da escolha no combo)."""
 from __future__ import annotations
 
 from PySide6.QtCore import Signal
@@ -39,6 +41,8 @@ class SeletorPerfil(QWidget):
         self.cb_perfil.setEditable(True)                        # dá para digitar o nome direto
         self.cb_perfil.setInsertPolicy(QComboBox.NoInsert)
         self.cb_perfil.setToolTip("Tamanho: escolha na lista ou digite o nome")
+        from interface.escolher_perfil_ui import botao_escolher
+        self.bt_escolher = botao_escolher(self.abrir_escolha)
         self.busca = None
         if busca:
             from interface.busca_perfil import BuscaPerfil
@@ -52,6 +56,7 @@ class SeletorPerfil(QWidget):
             f.addRow(self.rotulos[1], self.cb_sub)
             ht = QHBoxLayout()
             ht.addWidget(self.cb_perfil, 1)
+            ht.addWidget(self.bt_escolher)
             if extra is not None:
                 ht.addWidget(extra)
             f.addRow("Tamanho", ht)
@@ -65,7 +70,11 @@ class SeletorPerfil(QWidget):
                 col = 1
             g.addWidget(self.cb_grupo, col, 0)
             g.addWidget(self.cb_sub, col, 1)
-            g.addWidget(self.cb_perfil, col + 1, 0, 1, 2)
+            ht = QHBoxLayout()
+            ht.setSpacing(2)
+            ht.addWidget(self.cb_perfil, 1)
+            ht.addWidget(self.bt_escolher)
+            g.addLayout(ht, col + 1, 0, 1, 2)
             g.setColumnStretch(0, 1)
             g.setColumnStretch(1, 1)
         self.cb_grupo.currentTextChanged.connect(self._grupo_mudou)
@@ -85,6 +94,21 @@ class SeletorPerfil(QWidget):
         self.cb_grupo.addItems(list(grupos))
         self.cb_grupo.blockSignals(False)
         self.setText(valor)
+
+    def abrir_escolha(self, exec_: bool = True):
+        """Caixa Escolher perfil pelas cotas; OK → setText (dispara a mesma prévia do combo). exec_=False: o diálogo
+        aberto (testes; aplicar com aplicar_escolha)."""
+        from interface.escolher_perfil_ui import escolher
+        dlg = escolher(self, self.grupos, self.text(), rotulos=self.rotulos, exec_=False)
+        if not exec_:
+            return dlg
+        if dlg.exec():
+            self.aplicar_escolha(dlg)
+        return dlg.escolhido
+
+    def aplicar_escolha(self, dlg):
+        if dlg.escolhido:
+            self.setText(dlg.escolhido)
 
     # ---- mesma interface de um QLineEdit
     def text(self) -> str:

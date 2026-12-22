@@ -1,5 +1,8 @@
 """Editar perfil (como editar o esboço do perfil no SOLIDWORKS): forma e dimensões com o desenho cotado ao lado; a cada
-mudança TODAS as propriedades são recalculadas pelo contorno e comparadas com as do perfil original."""
+mudança TODAS as propriedades são recalculadas pelo contorno e comparadas com as do perfil original.
+
+Forma "Desenhado" / botão Criar perfil (desenhar) (22/dez): a área do desenho vira um esboço 2D com cotas
+(interface.perfil_esboco_painel); o perfil é a(s) região(ões) fechada(s) escolhida(s) (nucleo.perfil_desenho_secao)."""
 from __future__ import annotations
 
 import numpy as np
@@ -13,6 +16,7 @@ from nucleo import perfil_editavel as E
 from interface.cotas_perfil import desenhar_cotas
 
 CHAVES = ("d", "bf", "tf", "tw", "r")
+DESENHADO = "Desenhado"
 
 
 class DesenhoCotado(QWidget):
@@ -65,18 +69,29 @@ class DialogoEditarPerfil(QDialog):
         self.material, self.gama, self.resultado, self.nova = material, gama, None, None
         self.original = E.resumo(secao, gama)
         forma, v = E.dimensoes_de(secao, cat)
+        if secao.get("Desenho"):                             # perfil desenhado: reabre o esboço
+            forma = DESENHADO
         lay = QVBoxLayout(self)
         topo = QFormLayout()
         self.cb_forma = QComboBox()
         for k, (_, rot, _) in E.FORMAS.items():
             self.cb_forma.addItem(rot, k)
+        self.cb_forma.addItem("Desenhado (esboço com cotas)", DESENHADO)
         # o editado é SEMPRE um perfil novo (10/dez): nome livre, diferente do original e dos que já existem
         self.nome_original, self.permitir = nome, None
         self.ocupados = _nomes_ocupados(pai)
         base = nome[:-3] if nome.endswith("-ED") else nome
         self.ed_nome = QLineEdit(self._sugerir(f"{base}-ED"))
         self.ed_nome.setToolTip("Nome do perfil NOVO — o perfil original não é alterado")
-        topo.addRow("Forma", self.cb_forma)
+        from PySide6.QtWidgets import QPushButton
+        self.bt_criar = QPushButton("Criar perfil (desenhar)…")
+        self.bt_criar.setToolTip("Desenha a seção com linhas, retângulos, círculos e cotas; no fim escolhe a região "
+                                 "fechada (contorno dentro de contorno = furo: tubo = quadrado menos quadrado)")
+        self.bt_criar.clicked.connect(self.criar_desenho)
+        hf = QHBoxLayout()
+        hf.addWidget(self.cb_forma, 1)
+        hf.addWidget(self.bt_criar)
+        topo.addRow("Forma", hf)
         topo.addRow("Nome do perfil novo", self.ed_nome)
         from PySide6.QtWidgets import QCheckBox
         self.ck_catalogo = QCheckBox("Salvar também em Meus perfis (catálogo: usar em outros modelos, como no SAP2000)")
@@ -99,8 +114,17 @@ class DialogoEditarPerfil(QDialog):
             self.sp[k] = s
             self.form.addRow(E.ROTULOS[k], s)
         esq.addWidget(g)
+        self.g_dim = g
         self.desenho = DesenhoCotado()
         esq.addWidget(self.desenho, 1)
+        from interface.perfil_esboco_painel import PainelDesenho
+        from nucleo import perfil_desenho as PD
+        self.painel = PainelDesenho()
+        self.painel.setVisible(False)
+        if secao.get("Desenho"):
+            self.painel.carregar(PD.importar(secao["Desenho"]))
+        self.painel.mudou.connect(self.calcular)
+        esq.addWidget(self.painel, 1)
         meio.addLayout(esq, 1)
         g = QGroupBox("Propriedades (recalculadas pelo contorno)")
         gv = QVBoxLayout(g)
@@ -122,7 +146,7 @@ class DialogoEditarPerfil(QDialog):
         self.bts.accepted.connect(self._ok)
         self.bts.rejected.connect(self.reject)
         lay.addWidget(self.bts)
-        self.cb_forma.setCurrentIndex(list(E.FORMAS).index(forma))
+        self.cb_forma.setCurrentIndex(self.cb_forma.findData(forma))
         self.cb_forma.currentIndexChanged.connect(self._forma_mudou)
         self._forma_mudou()
         self.resize(820, 560)
@@ -131,7 +155,14 @@ class DialogoEditarPerfil(QDialog):
         return self.cb_forma.currentData()
 
     def valores(self) -> dict:
-        return {k: self.sp[k].value() for k in E.FORMAS[self.forma()][2]}
+        return {k: self.sp[k].value() for k in E.FORMAS.get(self.forma(), (0, 0, ()))[2]}
+
+    def criar_desenho(self):
+        """Forma Desenhado com o esboço vazio (ferramenta Retângulo pronta)."""
+        from nucleo import perfil_desenho as PD
+        self.painel.carregar(PD.vazio())
+        self.cb_forma.setCurrentIndex(self.cb_forma.findData(DESENHADO))
+        self.painel.modo("retangulo")
 
     def definir(self, **v):
         for k, x in v.items():
@@ -139,6 +170,13 @@ class DialogoEditarPerfil(QDialog):
 
     def _forma_mudou(self, *_):
         f = self.forma()
+        des = f == DESENHADO
+        self.g_dim.setVisible(not des)
+        self.desenho.setVisible(not des)
+        self.painel.setVisible(des)
+        if des:
+            self.resize(max(self.width(), 980), max(self.height(), 680))
+            return self.calcular()
         usadas = E.FORMAS[f][2]
         for k in CHAVES:
             vis = k in usadas
@@ -157,13 +195,19 @@ class DialogoEditarPerfil(QDialog):
     def calcular(self, *_):
         f, v = self.forma(), self.valores()
         try:
-            self.nova = E.secao(self.ed_nome.text().strip() or "Editado", self.material, f, v)
-            rs = E.aneis(f, v)
+            if f == DESENHADO:
+                from nucleo import perfil_desenho_secao as PDS
+                self.nova, rs = PDS.secao(self.ed_nome.text().strip() or "Desenhado", self.material,
+                                          self.painel.esboco.e), None
+            else:
+                self.nova = E.secao(self.ed_nome.text().strip() or "Editado", self.material, f, v)
+                rs = E.aneis(f, v)
             self.lb_erro.setText("")
         except ValueError as ex:
             self.nova, rs = None, None
-            self.lb_erro.setText(f"Dimensões inválidas: {ex}")
-        self.desenho.definir(f, v, rs)
+            self.lb_erro.setText(f"Perfil incompleto: {ex}" if f == DESENHADO else f"Dimensões inválidas: {ex}")
+        if f != DESENHADO:
+            self.desenho.definir(f, v, rs)
         ed = E.resumo(self.nova, self.gama) if self.nova else {}
         for i, (k, _, _, fat) in enumerate(E.PROPS):
             o, n = self.original.get(k, 0.0), ed.get(k)
@@ -200,7 +244,10 @@ class DialogoEditarPerfil(QDialog):
         if self.ck_catalogo.isChecked():
             from nucleo import perfis_usuario as PU
             try:
-                PU.salvar(nome, self.forma(), self.valores())
+                if self.forma() == DESENHADO:
+                    PU.salvar_desenho(nome, self.painel.esboco.e)
+                else:
+                    PU.salvar(nome, self.forma(), self.valores())
             except ValueError as e:
                 self.lb_erro.setText(str(e))
                 return
