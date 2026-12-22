@@ -5,6 +5,7 @@ from pathlib import Path
 import numpy as np
 from nucleo.leitor_s2k import ler_tabelas
 from nucleo.sap.constantes import ACEL, G_SAP, MODS
+from nucleo.edicao.constantes import GEOMETRIA
 from nucleo.sap.modelo_sap import CargaBarra, CargaPonto, ModeloSAP, Padrao, _Rotulos, _geometria, _sim, _unidades, combos_analisaveis
 from nucleo.sap.areas_sap import _areas_nativas, _cargas_de_area
 from nucleo.sap.conferencia import _cargas_geradas, _conferir_modelo, _direcao, _distancias, _ler_links
@@ -99,7 +100,7 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
         secoes[r["SectionName"]] = s
     for r in T.get("OPENSEES INTERFACE - SECOES", []):     # propriedades exatas gravadas pelo programa
         s = dict(r)
-        for k in ("Editado", "Contorno", "Composto", "CompostoDados"):       # geometria do perfil: JSON (antes: repr do Python)
+        for k in GEOMETRIA:                     # geometria do perfil: JSON (antes: repr do Python)
             if isinstance(s.get(k), str):
                 s[k] = _geometria(s[k])
                 if s[k] is None:
