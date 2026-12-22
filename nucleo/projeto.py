@@ -222,12 +222,11 @@ class Projeto:
         "code_aster" (run_aster instalado pelo usuário: 1a, 2a e flamb) — ver MOTORES / ANALISES_MOTOR. pronto =
         (passos, log) da 1ª ordem da malha da combinação já rodada (OpenSees em lote, nucleo/opensees_lote): vale
         para a 1ª rodada da malha sem mudança (cabos/cintas esticados); as outras rodam no motor."""
-        from . import atrito as AT, cabos as CB, cintas as CI
+        from . import atrito as AT, cabos as CB, cintas as CI, so_tracao as ST
         leve = (motor, analise) == ("interno", "1a") or pronto is not None
         mod, mapa = self._entrada(combo) if leve else self.malha(combo)
         avisos = list(mapa.get("avisos", []))
-        t = time.time()
-        aps = AT.apoios(self.sap, mapa)
+        t, aps = time.time(), AT.apoios(self.sap, mapa)
         estados = {}
         executar = self._executar if pronto is None else com_pronto(self._executar, mod, pronto)
         executar_motor = CI.envolver(CB.envolver(executar, CB.elementos(self.sap, mapa)), self.sap, mapa)  # só tração
@@ -249,7 +248,8 @@ class Projeto:
                                                          "análise inelástica (forças de atrito crescem com o fator de carga)"))
             log = saida.get("log", "")
             avisos += saida.get("avisos", []) + extra
-        rod = Rodada(combo, analise, motor, passos, time.time() - t, log, avisos)
+        rod = Rodada(combo, analise, motor, passos, time.time() - t, log,
+                     avisos + ST.avisos(self.sap, mapa, passos, analise))   # linga comprimida
         rod.atrito = estados if aps else {}
         self.rodadas[(combo, analise)] = rod
         return rod

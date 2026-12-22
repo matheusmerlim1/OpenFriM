@@ -136,7 +136,7 @@ def remover_no(m: ModeloSAP, j: int, solto: bool = False):
         for k in [k for k, lk in m.links.items() if j in (lk["i"], lk["j"])]:
             remover_link(m, k)
         for k in [k for k, a in m.areas.items() if j in a["nos"]]:
-            remover_area(m, k)
+            remover_area(m, k, chapa=False)
     m.juntas.pop(j)
     m.rotulos.get("juntas", {}).pop(j, None)
     m.restricoes.pop(j, None)

@@ -4,7 +4,7 @@ import math
 import re
 from dataclasses import dataclass, field
 import numpy as np
-from nucleo.sap.constantes import ACEL, COMPRIMENTO, DIRECOES, FORCA, G_SAP, cruz
+from nucleo.sap.constantes import ACEL, COMPRIMENTO, DIRECOES, FORCA, G_SAP, cruz, eixo2_padrao
 
 
 def _geometria(txt: str):
@@ -107,12 +107,7 @@ class ModeloSAP:
         b = self.barras[f]
         x1 = self.juntas[b["j"]] - self.juntas[b["i"]]
         x1 = x1 / np.linalg.norm(x1)
-        if abs(x1[2]) > 1 - 1e-6:
-            e2 = np.array([1.0, 0, 0])
-        else:
-            z = np.array([0, 0, 1.0])
-            e2 = z - (z @ x1) * x1
-            e2 /= np.linalg.norm(e2)
+        e2 = eixo2_padrao(x1)
         e3 = cruz(x1, e2)
         a = math.radians(b.get("ang", 0.0) or 0.0)
         if a:
@@ -151,12 +146,7 @@ class ModeloSAP:
             x1, e2 = np.array([0, 0, 1.0]), np.array([1.0, 0, 0])
         else:
             x1 = d / L
-            if abs(x1[2]) > 1 - 1e-6:
-                e2 = np.array([1.0, 0, 0])
-            else:
-                z = np.array([0, 0, 1.0])
-                e2 = z - (z @ x1) * x1
-                e2 /= np.linalg.norm(e2)
+            e2 = eixo2_padrao(x1)
         e3 = cruz(x1, e2)
         a = math.radians(lk.get("ang", 0.0) or 0.0)
         if a:

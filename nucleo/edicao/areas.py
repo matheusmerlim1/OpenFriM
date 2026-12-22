@@ -33,11 +33,17 @@ def adicionar_area(m: ModeloSAP, nos, secao: str) -> int:
     return k
 
 
-def remover_area(m: ModeloSAP, k: int):
-    m.areas.pop(k, None)
+def remover_area(m: ModeloSAP, k: int, chapa: bool = True):
+    """Tira a área e as cargas dela. chapa=True (remoção pedida pelo usuário): área de uma chapa do esboço tira a
+    região dela da chapa (nucleo.chapas.area_removida) — senão reabrir o .$2k a recriava (22/dez); o próprio
+    reconstruir das chapas e a remoção de nó passam chapa=False."""
+    a = m.areas.pop(k, None)
     m.rotulos.get("areas", {}).pop(k, None)
     for p in m.padroes.values():
         p.areas = [c for c in getattr(p, "areas", []) if c.area != k]
+    if chapa and a and a.get("chapa"):
+        from nucleo.chapas import area_removida
+        area_removida(m, a)
 
 
 def carga_area(m: ModeloSAP, padrao: str, area: int, direcao, q: float) -> None:

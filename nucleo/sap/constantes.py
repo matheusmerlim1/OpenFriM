@@ -1,5 +1,7 @@
 """Constantes do conversor SAP2000: unidades, direções, graus de liberdade e links."""
 from __future__ import annotations
+import math
+
 import numpy as np
 
 SAP_PARA_MASTAN = np.array([[1.0, 0, 0], [0, 0, 1.0], [0, -1.0, 0]])
@@ -24,3 +26,19 @@ _GDL_NULO_MASTAN = (1, 0, 2, 4, 3, 5)
 def cruz(a, b) -> np.ndarray:
     """Produto vetorial de dois vetores 3D — a mesma conta do np.cross, sem o custo de chamada (laços por barra)."""
     return np.array([a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]])
+
+
+SENO_VERTICAL = 1e-3            # SAP2000 (CSI Analysis Reference, Frame/Shell "Default Orientation"): elemento vertical
+#                                 (barra) ou horizontal (área) se o seno do ângulo com Z for menor que 10⁻³
+
+
+def eixo2_padrao(x1) -> np.ndarray:
+    """Eixo local 2 padrão (antes do ângulo) de uma barra com eixo 1 = x1 unitário, como o SAP2000: barra vertical
+    (sen(x1, Z) < 10⁻³) → +X global; demais → projeção de +Z perpendicular a x1 (2 "para cima"). A tolerância é a do
+    SAP2000: com 1 − cos < 10⁻⁶ (sen < 1,4·10⁻³), usada antes de 22/dez, uma coluna inclinada de sen = 1,06·10⁻³ era
+    vertical aqui e não no SAP2000 → V2/M2 daqui = V3/M3 do SAP2000 (comparação num modelo real, 22/dez)."""
+    if math.hypot(float(x1[0]), float(x1[1])) < SENO_VERTICAL:
+        return np.array([1.0, 0, 0])
+    z = np.array([0, 0, 1.0])
+    e2 = z - float(z @ x1) * x1
+    return e2 / np.linalg.norm(e2)

@@ -68,23 +68,21 @@ def secao_para_sap(nm: str, s: dict) -> dict:
         if base in lib or not lib:
             s.update(FromFile=True, SectInFile=base, FileName=lib.get(base, "AISC16M.xml"))
             return s
+    from nucleo.sap.props_sap import modificadores, props_sap      # tubo, cantoneira, chapa, círculo… (22/dez)
+    sap = props_sap(s)
+    if sap is None:
+        return s
+    s.update(modificadores(s, sap))
+    s.update(sap)                                    # o que o SAP2000 calcula; × modificadores = as do programa
+    par = {}
     forma = {v: k for k, v in FORMAS.items()}.get(s.get("Shape"))
-    if forma is None or not s.get("t3"):
-        return s
-    try:
-        par = secao_parametrica(nm, forma, s["Material"], s["t3"], s.get("t2", 0.0), s.get("tf", 0.0), s.get("tw", 0.0))
-    except ValueError:
-        return s
-    pares = {"AMod": "Area", "I3Mod": "I33", "I2Mod": "I22", "JMod": "TorsConst", "WMod": "Area"}
-    for mod, prop in pares.items():
-        if par.get(prop) and s.get(prop):
-            r = float(s.get(mod, 1.0) or 1.0) * s[prop] / par[prop]
-            if abs(r - 1) > 1e-6:
-                s[mod] = r
-    if "AMod" in s:
-        s["MMod"] = s["AMod"]
-    for k in ("Area", "I33", "I22", "TorsConst", "AS2", "AS3", "S33Top", "S33Bot", "S22Left", "S22Right", "Z33", "Z22",
-              "Cw", "S33", "S22"):
+    if forma is not None:                            # I/U/tubo: módulos resistentes e Cw coerentes com as dimensões
+        try:
+            par = secao_parametrica(nm, forma, s["Material"], s["t3"], s.get("t2", 0.0), s.get("tf", 0.0),
+                                    s.get("tw", 0.0))
+        except ValueError:
+            par = {}
+    for k in ("S33Top", "S33Bot", "S22Left", "S22Right", "Z33", "Z22", "Cw", "S33", "S22"):
         if k in par:
             s[k] = par[k]
     return s
@@ -231,6 +229,8 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
         tab(_md.TABELA, [_linha(**d) for d in _md.linhas_s2k(m, J)])
     from nucleo.cabos import TABELA as _T_CABOS, linhas_s2k as _cabos_s2k
     tab(_T_CABOS, [_linha(**d) for d in _cabos_s2k(m, F)])
+    from nucleo import so_tracao as _ST                            # cabos e lingas: limite de compressão 0 (22/dez)
+    tab(_ST.TABELA, [_linha(**d) for d in _ST.linhas_s2k(m, F)])
     from nucleo.cintas import TABELA as _T_CINTAS, linhas_s2k as _cintas_s2k
     tab(_T_CINTAS, [_linha(**d) for d in _cintas_s2k(m)])
     from nucleo.abracadeiras import TABELA_EXC as _T_EXC, linhas_s2k as _exc_s2k
