@@ -19,6 +19,8 @@ VERMELHO = "#d32f2f"                         # razão acima de 1 (colunas "Razã
 def texto(v) -> str:
     if isinstance(v, (float, np.floating)):
         v = float(v)
+        if not np.isfinite(v):
+            return "∞" if v > 0 else "-∞" if v < 0 else "—"
         if abs(v) < 5e-10:
             return "0"
         return f"{v:.6g}".replace(".", ",")

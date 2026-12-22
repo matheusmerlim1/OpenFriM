@@ -1,4 +1,6 @@
 """Regressões de QA do concreto (22/dez): o que se perdia ao salvar/reabrir o .$2k e contas conferidas à mão."""
+import math
+
 import pytest
 
 from nucleo import modelador as M
@@ -76,3 +78,20 @@ def test_excluir_aco_da_armadura_mostra_dependentes_e_verificar_modelo_avisa():
     excluir(m, ("material", "CA-50"))
     txt = [x["texto"] for x in verificar(m, rigidez=False)]
     assert any("aço da armadura CA-50 não definido" in t for t in txt)
+
+
+def test_tabelas_de_resultados_tem_a_das_lajes_e_excel_com_infinito(tmp_path):
+    """Bug: a tabela 'Concrete Design 3 - Slab Summary' existia mas nunca entrava nas Tabelas de resultados (todas()
+    chamava sem os resultados das lajes); e razão inf ia vazia para o Excel (openpyxl grava <v></v>)."""
+    import openpyxl
+    from nucleo import tabelas_sap as TS
+    p, c = _laje_sem_negativa(tmp_path)
+    tabs = TS.todas(p)
+    t = next(t for t in tabs if t[0].startswith("Concrete Design 3 - Slab"))
+    assert t[2][0][0] == c["nome"]
+    TS.exportar_excel(tabs, tmp_path / "t.xlsx")
+    ws = openpyxl.load_workbook(tmp_path / "t.xlsx")["Concrete Design 3 - Slab Summar"]
+    assert ws.cell(3, t[1].index("Ratio") + 1).value == "∞"
+    pytest.importorskip("PySide6.QtWidgets")
+    from interface.tabelas_ui import texto
+    assert texto(math.inf) == "∞" and texto(float("nan")) == "—"
