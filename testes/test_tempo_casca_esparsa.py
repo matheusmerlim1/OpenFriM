@@ -84,3 +84,25 @@ def test_rigidez_e_plano_guardados_iguais_a_conta():
         assert np.array_equal(xy, xy0) and np.array_equal(R, R0)
         d = r.normal(size=(4, 6))
         assert AR.tensoes(xyz, d, 30000.0, 0.2, 120.0, tipo) == AR.tensoes(xyz.copy(), d, 30000.0, 0.2, 120.0, tipo)
+
+
+def _nodais_antigo(P, elem, q_vetor):
+    from nucleo.areas import area_poligono
+    F = np.zeros((len(P), 3))
+    for e in elem:
+        unicos = list(dict.fromkeys(e))
+        A = area_poligono(P[unicos])
+        for k in unicos:
+            F[k] += np.asarray(q_vetor) * A / len(unicos)
+    return F
+
+
+def test_carga_nodal_da_casca_em_lote_igual_ao_laco():
+    from nucleo import areas as AR
+    r = np.random.default_rng(7)
+    pts, elem = AR.malha(np.array([[0, 0, 0], [3000, 0, 200], [3100, 2500, 0], [-100, 2400, 50]], float), 230.0)
+    elem = list(elem) + [(0, 1, 2, 2), (3, 4, 4, 5)]                     # triângulos (nó repetido)
+    pts = pts + r.normal(0, 3, pts.shape)
+    for q in ([0.0, 0.0, -0.004], np.array([1e-3, -2e-3, 5e-3]), [0, 0, 0]):
+        assert np.array_equal(AR.nodais_uniforme(pts, elem, q), _nodais_antigo(pts, elem, q))
+    assert np.array_equal(AR.nodais_uniforme(pts, [], [0, 0, 1.0]), np.zeros((len(pts), 3)))

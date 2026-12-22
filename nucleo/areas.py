@@ -359,9 +359,27 @@ def penalizar(K: np.ndarray, nos: list[int], eqs, fator: float = 1e5) -> None:
 def nodais_uniforme(P: np.ndarray, elem, q_vetor) -> np.ndarray:
     """Carga uniforme (vetor N/mm²) nos elementos da malha → forças nodais (k, 3) (consistente para Q4: ¼ por nó)."""
     F = np.zeros((len(P), 3))
-    for e in elem:
-        unicos = list(dict.fromkeys(e))
-        A = area_poligono(P[unicos])
-        for k in unicos:
-            F[k] += np.asarray(q_vetor) * A / len(unicos)
+    P, q = np.asarray(P, float), np.asarray(q_vetor)
+    grupos: dict = {}                                  # 22/dez: em lote por nº de nós distintos (era ~0,5 s por
+    for i, e in enumerate(elem):                       # combinação numa laje de 3 600 elementos) — mesmas contas
+        u = list(dict.fromkeys(e))
+        grupos.setdefault(len(u), []).append((i, u))
+    if not grupos:
+        return F
+    ordem, nos, val = [], [], []
+    for n, itens in grupos.items():
+        idx = np.array([u for _, u in itens], int).reshape(-1, n)
+        Q = P[idx]                                     # (m, n, 3)
+        c = Q.mean(axis=1)
+        s = np.cross(Q[:, 0] - c, Q[:, 1 % n] - c)
+        for k in range(1, n):
+            s = s + np.cross(Q[:, k] - c, Q[:, (k + 1) % n] - c)
+        A = 0.5 * np.linalg.norm(s, axis=1)
+        f = q * A[:, None] / n                         # (m, 3)
+        for j, (i, _) in enumerate(itens):
+            ordem.append(i)
+            nos.append(idx[j])
+            val.append(np.repeat(f[j][None, :], n, axis=0))
+    o = np.argsort(np.array(ordem), kind="stable")     # soma na ordem dos elementos, como o laço de antes
+    np.add.at(F, np.concatenate([nos[k] for k in o]), np.concatenate([val[k] for k in o]))
     return F
