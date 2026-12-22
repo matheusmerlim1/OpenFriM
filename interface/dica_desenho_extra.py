@@ -164,6 +164,12 @@ def _resultado(p, chave, P, F):
         cam.quadTo(F[2][1] + QPointF(4, -30), F[2][1])
         p.drawPath(cam)
         _txt(p, P[0] + QPointF(0, 26), "análise ok" if chave == "rodar" else "deslocamento", "#37474f")
+    elif chave == "verificar_modelo":                       # apoios, carga, perfil e material conferidos
+        _seta(p, (F[1][0] + F[1][1]) / 2 + QPointF(0, -40), (F[1][0] + F[1][1]) / 2 + QPointF(0, -4))
+        _pen(p, "#2e7d32", 3.0)
+        for a in (F[0][0], F[2][1]):
+            p.drawPolyline(QPolygonF([a + QPointF(-6, 0), a + QPointF(-1, 5), a + QPointF(8, -6)]))
+        _txt(p, P[0] + QPointF(0, 26), "modelo ok", "#2e7d32")
     elif chave in ("res_tensao", "razao", "figura_u"):
         for k, (a, b) in enumerate(F):
             _pen(p, CORES[(k * 2) % 5], 4.0)

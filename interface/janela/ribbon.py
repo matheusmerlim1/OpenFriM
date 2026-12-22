@@ -8,6 +8,8 @@ from interface.editor import EditorModelo
 from interface.estudo import ArvoreEstudo, PainelPM
 from interface.estudo_pm.arvore_renomear import renomear_na_janela
 from interface.janela.ribbon_cargas import botoes_entradas
+from interface.janela.verificar_modelo import botao_verificar
+from interface.janela.detalhes_verif import botao_detalhes
 from interface.janela.ribbon_soldagem import aba_pau_de_carga, botoes as botoes_soldagem
 from interface.janela.constantes import TENSAO_VISTA, VISTAS
 
@@ -116,6 +118,7 @@ class RibbonMixin:
         p.widget(self.cb_analise, "Análise")
         p.widget(self.cb_motor, "Motor")
         p.separador()
+        botao_verificar(self, p, c)                            # Verificar modelo antes do Rodar (22/dez)
         self.ac_rodar = c("rodar", "Rodar", self.rodar, "Rodar a análise", "F5")
         p.grande(self.ac_rodar)
         p.separador()
@@ -372,15 +375,13 @@ class RibbonMixin:
         self.bt_passo.setEnabled(False)
         self.bt_passo.clicked.connect(lambda: self.passo_a_passo())
         v.addWidget(self.bt_passo)
-        from interface.janela.detalhes_verif import botao_detalhes
         v.addWidget(botao_detalhes(self))                    # Detalhes da verificação (parcelas da razão, 17/dez)
         v.addWidget(self.tb_est)
         d_bar = self._dock("Barra selecionada", w2, Qt.RightDockWidgetArea)
         self.tabifyDockWidget(d_mod, d_bar)
         d_mod.raise_()
 
-        self.txt_log = QPlainTextEdit()
-        self.txt_log.setReadOnly(True)
+        self.txt_log = QPlainTextEdit(readOnly=True)
         self.txt_log.setMaximumBlockCount(5000)
         d_log = self._dock("Mensagens", self.txt_log, Qt.BottomDockWidgetArea)
         self.vista.interactor.setMinimumSize(500, 350)       # a vista 3D nunca some atrás dos painéis

@@ -251,6 +251,14 @@ def icone(nome: str, tam: int = 32) -> QIcon:
         p.drawRect(QRectF(4, 6, 24, 20))
         p.setBrush(QColor("#90caf9"))
         p.drawRect(QRectF(19, 6, 9, 20))
+    elif nome == "verificar_modelo":          # Verificar modelo (22/dez): pórtico com apoios + visto verde
+        pen(azul, 2.2)
+        p.drawPolyline(QPolygonF([QPointF(5, 26), QPointF(5, 8), QPointF(21, 8), QPointF(21, 26)]))
+        pen(cinza, 1.4)
+        for x in (5, 21):
+            p.drawPolygon(QPolygonF([QPointF(x, 26), QPointF(x - 4, 30), QPointF(x + 4, 30)]))
+        pen(QColor("#2e7d32"), 3.4)
+        p.drawPolyline(QPolygonF([QPointF(15, 18), QPointF(21, 24), QPointF(30, 12)]))
     elif not _icone_perfil(nome, p, pen, ponto, azul, cinza, laranja):
         _icone_extra(nome, p, pen, ponto, azul, cinza, laranja)
     p.end()
