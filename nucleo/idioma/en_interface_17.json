@@ -21,7 +21,10 @@
   "Apresentação com as imagens de cada análise em 4 ângulos e o resumo dos resultados": "Presentation with the images of each analysis from 4 angles and the results summary",
   "As mesmas Tabelas de resultados da aba 6, uma planilha por tabela": "The same Result tables of tab 6, one sheet per table",
   "Modelo para o SAP2000 (Arquivo › Exportar)": "Model for SAP2000 (File › Export)",
-  "Memória de cálculo de andaime (EN 12811) no SMath — para modelos de andaime": "Scaffold calculation report (EN 12811) in SMath — for scaffold models"
+  "Memória de cálculo de andaime (EN 12811) no SMath — para modelos de andaime": "Scaffold calculation report (EN 12811) in SMath — for scaffold models",
+  "Seção de concreto": "Concrete section",
+  "Laje de concreto": "Concrete slab",
+  "Material concreto": "Concrete material"
  },
  "modelos": {
   "Dados da sapata inválidos: {}": "Invalid footing data: {0}",
@@ -52,6 +55,15 @@
   "{}: perfil sem família no catálogo (seção do modelo, ex.: concreto) — não há perfis vizinhos para variar": "{0}: section without a family in the catalog (model section, e.g. concrete) — there are no neighbouring sections to vary",
   "fica {}": "stays {0}",
   "fica {} (sem perfis vizinhos)": "stays {0} (no neighbouring sections)",
-  "guarda-corpo: o valor de {} não é um número ({})": "guardrail: the value of {0} is not a number ({1})"
+  "guarda-corpo: o valor de {} não é um número ({})": "guardrail: the value of {0} is not a number ({1})",
+  "Sapatas — {}": "Footings — {0}",
+  "sapata no nó {}": "footing at node {0}",
+  "Sapata do nó {} excluída (o apoio continua; Ctrl+Z desfaz).": "Footing at node {0} deleted (the support remains; Ctrl+Z undoes).",
+  "já existe o material '{}' (não é concreto): dê outro nome": "material '{0}' already exists (it is not concrete): choose another name",
+  "{}: o modelo tem sapata com molas (apoio elástico) — rodado no solver interno": "{0}: the model has a footing with springs (elastic support) — run with the internal solver",
+  "Sapata {} × {} × {} mm — {}": "Footing {0} × {1} × {2} mm — {3}",
+  "Sapata {} × {} × {} mm (chanfrada, h0 {}) — {}": "Footing {0} × {1} × {2} mm (sloped, h0 {3}) — {4}",
+  "Sapata {} × {} × {} mm, molas kv — {}": "Footing {0} × {1} × {2} mm, kv springs — {3}",
+  "Sapata {} × {} × {} mm (chanfrada, h0 {}), molas kv — {}": "Footing {0} × {1} × {2} mm (sloped, h0 {3}), kv springs — {4}"
  }
 }

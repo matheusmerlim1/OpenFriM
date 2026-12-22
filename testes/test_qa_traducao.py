@@ -9,7 +9,12 @@ TEXTOS = ["pelo espaçamento", "Valor zero: ajuste o valor da carga.", "sapata m
           "Barras em A — bitola", "Barras em B — espaçamento", "Obra X - análise otimizada.docx",
           "Sapata no apoio 3: Sapata 1600 × 1600 × 500 mm — razão 0,85 (solo, C1) ok",
           "Seção de concreto P30X50: aço da armadura CA-50 não definido (Material concreto, aba 8)",
-          "Direção 1 — superior sem armadura e Md = 4,15 kN·m/m nessa face: ponha barras nessa camada"]
+          "Direção 1 — superior sem armadura e Md = 4,15 kN·m/m nessa face: ponha barras nessa camada",
+          "Seção de concreto", "Sapatas — 3", "sapata no nó 4",
+          "Sapata do nó 4 excluída (o apoio continua; Ctrl+Z desfaz).",
+          "já existe o material 'A36' (não é concreto): dê outro nome",
+          "Sapata 1500 × 1500 × 500 mm (chanfrada, h0 300), molas kv — Ø10 c/15 (A) / Ø10 c/15 (B)",
+          "pynite: o modelo tem sapata com molas (apoio elástico) — rodado no solver interno"]
 
 
 @pytest.mark.parametrize("cod", ["en", "es"])
