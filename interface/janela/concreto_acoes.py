@@ -58,7 +58,11 @@ def secao(j, elemento: str = "pilar", preencher=None, nome: str | None = None) -
     sel = [f for f in j.barras_realcadas() if f in m.barras] if nome is None else []
     if nome:
         sel = [f for f, b in m.barras.items() if b["secao"] == nome]
-    novo = d.aplicar(sel)
+    try:
+        novo = d.aplicar(sel)
+    except ValueError as e:                       # ex.: nome de uma seção de aço que já existe
+        QMessageBox.warning(j, "Seção de concreto", str(e))
+        return None
     from nucleo.concreto.secoes import resumo
     _mudou(j, f"Seção {novo}: {resumo(m.secoes[novo])}" + (f" — atribuída a {len(sel)} barra(s)" if sel else
                                                             " — selecione barras e use de novo para atribuir"))

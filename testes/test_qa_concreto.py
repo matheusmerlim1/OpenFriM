@@ -111,3 +111,32 @@ def test_smath_com_barras_de_concreto_tem_o_capitulo_e_nao_a_ficha_do_aco(tmp_pa
     x = arq.read_text(encoding="utf-8")
     assert "ESTRUTURAS DE CONCRETO" in x and "Verificação das barras de concreto" in x
     assert "indisponível" not in x
+
+
+def test_secao_de_concreto_com_nome_de_perfil_de_aco_avisa_sem_excecao(tmp_path, monkeypatch):
+    """Bug: dar a uma seção de concreto o nome de um perfil de aço do modelo levantava ValueError não tratado no
+    botão Pilar/Viga (a Laje já avisava). Agora: aviso, nada muda."""
+    import os
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+    pytest.importorskip("pyvistaqt")
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    from interface.app import Janela
+    from interface.janela import concreto_acoes as A
+    from nucleo.projeto import Projeto
+    avisos = []
+    monkeypatch.setattr(A.QMessageBox, "warning", lambda *a: avisos.append(a[-1]))
+    j = Janela(fora_da_tela=True)
+    try:
+        j._carregar(Projeto.novo(tmp_path))
+        m = j.proj.sap
+        m.secoes["W310X38.7"] = dict(M.secao_catalogo("W310X38.7", "A36"), SectionName="W310X38.7")
+
+        def preencher(d):
+            d.ed_nome.setText("W310X38.7")
+            return True
+        assert A.secao(j, "viga", preencher) is None
+        assert avisos and "de aço" in avisos[0] and "Concreto" not in m.secoes["W310X38.7"]
+    finally:
+        j.modificado = False
+        j.close()
