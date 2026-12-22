@@ -3,7 +3,9 @@
 Todo comando do programa (menus e CommandManager) aparece numa tabela com a categoria, o nome e o atalho; dá para
 criar atalho para comando que não tem, trocar, limpar e voltar ao padrão. Atalho repetido em dois comandos é
 avisado e, se o usuário confirmar, passa para o comando novo. Os atalhos ficam salvos nas configurações
-(chave "atalhos/<categoria>/<comando>") e são aplicados ao abrir o programa."""
+(chave "atalhos/<categoria>/<comando>") e são aplicados ao abrir o programa. "Importar do SOLIDWORKS…" traz os
+atalhos de teclado e de busca do SW (interface/atalhos_sw_ui.py); os de busca ficam em "atalhos_busca/<texto>" e
+valem na caixa Procurar comando (interface/procurar_comando.py)."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -13,6 +15,7 @@ from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QHBoxLayout, QHeaderVi
                                QLineEdit, QMessageBox, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout)
 
 PREFIXO = "atalhos/"
+PREFIXO_BUSCA = "atalhos_busca/"
 
 
 def limpar_nome(txt: str) -> str:
@@ -84,6 +87,21 @@ def aplicar_salvos(j, cfg) -> int:
     return n
 
 
+def ler_busca(cfg) -> dict[str, str]:
+    """Atalhos de busca salvos: {texto: chave do comando}."""
+    chaves = cfg.allKeys() if hasattr(cfg, "allKeys") else list(cfg)
+    return {k[len(PREFIXO_BUSCA):].lower(): str(cfg.value(k)) for k in chaves
+            if k.startswith(PREFIXO_BUSCA) and cfg.value(k)}
+
+
+def salvar_busca(cfg, busca: dict[str, str]):
+    """Grava os atalhos de busca (e apaga os que saíram)."""
+    for txt in set(ler_busca(cfg)) - {t.lower() for t in busca}:
+        cfg.remove(PREFIXO_BUSCA + txt)
+    for txt, ch in busca.items():
+        cfg.setValue(PREFIXO_BUSCA + txt.lower(), ch)
+
+
 def salvar(cfg, comandos: list[Comando], mapa: dict[str, str]):
     """Grava só o que difere do padrão (e apaga o que voltou ao padrão); aplica nas ações."""
     for c in comandos:
@@ -103,6 +121,7 @@ class DialogoAtalhos(QDialog):
         self.resize(760, 620)
         self.cmds = coletar(j)
         self.mapa = {c.chave: texto_seq(c.acao.shortcut()) for c in self.cmds}
+        self.atalhos_busca = ler_busca(cfg)                       # atalhos de busca ("pl" → Plano), como no SW
         v = QVBoxLayout(self)
         h = QHBoxLayout()
         h.addWidget(QLabel("Buscar:"))
@@ -110,6 +129,10 @@ class DialogoAtalhos(QDialog):
         self.busca.setPlaceholderText("nome do comando ou tecla (ex.: linha, Ctrl+S)")
         self.busca.textChanged.connect(self._filtrar)
         h.addWidget(self.busca, 1)
+        self.bt_sw = QPushButton("Importar do SOLIDWORKS…")
+        self.bt_sw.setToolTip("Traz os atalhos de teclado e de busca do SOLIDWORKS deste computador ou de um .sldreg")
+        self.bt_sw.clicked.connect(lambda: self.importar_sw())
+        h.addWidget(self.bt_sw)
         v.addLayout(h)
         self.t = QTableWidget(len(self.cmds), 3)
         self.t.setHorizontalHeaderLabels(["Categoria", "Comando", "Atalho"])
@@ -221,6 +244,15 @@ class DialogoAtalhos(QDialog):
             self.mapa[c.chave] = c.padrao
             self._mostrar(c.chave)
 
+    def importar_sw(self, exec_=True):
+        """Prévia e importação dos atalhos do SOLIDWORKS (deste computador ou de um .sldreg)."""
+        from interface.atalhos_sw_ui import DialogoImportarSW
+        d = DialogoImportarSW(self)
+        if exec_:
+            d.exec()
+        return d
+
     def aceitar(self):
         salvar(self.cfg, self.cmds, self.mapa)
+        salvar_busca(self.cfg, self.atalhos_busca)
         self.accept()
