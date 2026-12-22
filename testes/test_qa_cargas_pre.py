@@ -3,7 +3,12 @@ import pytest
 
 from interface import cargas_pre_anim as A
 from testes.test_cargas_pre_ui import _J, _definir, _modelo
-from testes.test_interface_solidworks import app  # noqa: F401
+
+
+@pytest.fixture()
+def app():
+    QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+    return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
 
 
 class _Esb:
@@ -23,7 +28,7 @@ class _JMarco(_J):
         self.esb.marco()
 
 
-def test_numero_invalido_nao_apaga_o_desfazer_do_usuario(app):  # noqa: F811
+def test_numero_invalido_nao_apaga_o_desfazer_do_usuario(app):
     """Bug: texto inválido em 'números' dava ValueError ANTES do marco, e o tratamento do erro tirava o último
     item do histórico — o Ctrl+Z da última ação do usuário sumia."""
     from interface.cargas_pre_ui import DialogoCargasPre
