@@ -215,3 +215,14 @@ def test_relatorio_sem_dados_nao_vira_infinito():
     assert "UF máximo = 0,500 — SEM DADOS" in txt and "(não verificados): 9." in txt
     assert [r[-1] for r in resumo] == ["SEM DADOS", "ATENDE", "SEM DADOS"]
     assert [r[1] for r in resumo] == ["–", "0,000", "0,500"]
+
+
+def test_daf_antigo_gravado_no_modelo_gera_aviso(tmp_path):
+    """22/dez: modelo de içamento montado com o DAF antigo (1,30 fixo até 100 t) avisa para gerar de novo."""
+    p, r = _modelo(tmp_path)
+    assert not any("DAF gravado" in a for a in C.verificar(p, {"verificacoes": ["tracao"]})["avisos"])
+    p.sap.verificacao["IcDAF"] = "1.3"
+    v = C.verificar(p, {"verificacoes": ["tracao"]})
+    assert v["daf"] == pytest.approx(1.3)
+    assert any("DAF gravado" in a and "gere o modelo de içamento de novo" in a for a in v["avisos"])
+

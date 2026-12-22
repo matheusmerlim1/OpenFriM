@@ -155,12 +155,23 @@ def nota_referencia(op: dict | None = None) -> str:
 # ---- verificação ------------------------------------------------------------------------------------------------
 def _daf_skl(m, cfg: dict, W: float) -> tuple[float, float, list[str]]:
     v = m.verificacao
-    try:
-        return float(v["IcDAF"]), float(v["IcSKL"]), []
-    except (KeyError, TypeError, ValueError):
-        pass
     local = str(v.get("IcLocal") or "Offshore")
     daf = IC.daf_dnv(max(W / 1e3 / IC.G, 3.0), local if local in IC.LOCAIS else "Offshore")
+    try:
+        gravado = float(v["IcDAF"])
+        out = gravado, float(v["IcSKL"]), []
+    except (KeyError, TypeError, ValueError):
+        out = None
+    if out is not None:
+        try:
+            t = float(v["IcPeso"]) / 1e3 / IC.G          # peso com que o modelo de içamento foi montado
+        except (KeyError, TypeError, ValueError):
+            t = W / 1e3 / IC.G
+        certo = IC.daf_dnv(max(t, 3.0), local if local in IC.LOCAIS else "Offshore")
+        if abs(gravado - certo) > 0.005:     # modelo gerado antes de 22/dez (1,15/1,30 fixos até 100 t)
+            out[2].append(f"DAF gravado no modelo de içamento ({_n(gravado, 2)}) difere da Tab. 16-1 para "
+                          f"{_n(t, 2)} t {local} ({_n(certo, 2)}) — gere o modelo de içamento de novo")
+        return out
     skl = 1.0
     if str(cfg["norma"]).startswith("DNV"):
         skl = max(1.0, cfg["ponto"] / 1.30 / daf)

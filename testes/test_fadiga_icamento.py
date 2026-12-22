@@ -96,7 +96,7 @@ def test_fadiga_grava_e_le_do_s2k(tmp_path):
 def test_fatores_api_e_dnv():
     assert I.fatores(I.NORMAS[0], 100)["olhal"] == 2.0 and I.fatores(I.NORMAS[0], 100)["geral"] == 1.35
     assert I.fatores(I.NORMAS[1], 100)["olhal"] == 1.5 and I.fatores(I.NORMAS[1], 100)["geral"] == 1.15
-    assert I.daf_dnv(50, "Offshore") == 1.30 and I.daf_dnv(200, "Inshore") == 1.12 and I.daf_dnv(3000, "Onshore") == 1.03
+    assert I.daf_dnv(200, "Inshore") == 1.12 and I.daf_dnv(3000, "Onshore") == 1.03
     f = I.fatores(I.NORMAS[2], 500 * I.G, "Offshore", 1.25)             # 500 t offshore: DAF 1,20
     assert f["geral"] == pytest.approx(1.2 * 1.25) and f["olhal"] == pytest.approx(1.2 * 1.25 * 1.15)
     assert f["ponto"] == pytest.approx(1.2 * 1.25 * 1.30)
@@ -219,3 +219,15 @@ def test_botoes_fadiga_e_icamento_na_janela(j, tmp_path):
     assert j.icamento(lambda d: (d._fim("verificar"), True)[1]) == "verificar"
     assert j.icamento_res["W"] > 20000 and j.aisc and j.cb_vista.currentText() == "Razão (norma)"
     j._dlg_tabelas.close()
+
+
+def test_daf_ate_100t_pela_formula_da_tabela_16_1():
+    """22/dez: até 100 t o DAF inshore/offshore é fórmula do peso no gancho (1,30 fixo subestimava peças leves)."""
+    assert I.daf_dnv(5, "Offshore") == pytest.approx(2.118, abs=1e-3)               # 1 + 0,25·√(100/5)
+    assert I.daf_dnv(5, "Inshore") == pytest.approx(1.07 + 0.05 * 20 ** 0.5)
+    assert I.daf_dnv(5, "Onshore") == 1.10
+    assert I.daf_dnv(1, "Offshore") == I.daf_dnv(3, "Offshore") == pytest.approx(1 + 0.25 * (100 / 3) ** 0.5)
+    assert I.daf_dnv(100, "Offshore") == pytest.approx(1.25) and I.daf_dnv(100, "Inshore") == pytest.approx(1.12)
+    assert I.daf_dnv(50, "Offshore") == pytest.approx(1 + 0.25 * 2 ** 0.5)
+    f = I.fatores(I.NORMAS[2], 5 * I.G, "Offshore")
+    assert f["daf"] == pytest.approx(2.118, abs=1e-3) and "2.12" in f["texto"]

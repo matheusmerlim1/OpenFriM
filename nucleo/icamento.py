@@ -37,8 +37,10 @@ NORMAS = ["API RP 2A-WSD 5.4.2 — mar aberto", "API RP 2A-WSD 5.4.2 — abrigad
           "DNV-ST-N001 Sec. 16", "Manual", PACOTE]
 GAMA_F = 1.30           # DNV-ST-N001 16.8.2.4: LRFD com os DAF padrão da Tab. 16-1 → fator de carga 1,3
 LOCAIS = ["Onshore", "Inshore", "Offshore"]
-# Tabela 16-1: peso estático no gancho (t) até → DAF (onshore, inshore, offshore)
-DAF = [(100, (1.10, 1.15, 1.30)), (300, (1.05, 1.12, 1.25)), (1000, (1.05, 1.10, 1.20)),
+# Tabela 16-1: peso estático no gancho (t) até → DAF (onshore, inshore, offshore). Na faixa 3 < SHL ≤ 100 t o
+# inshore e o offshore são fórmulas do SHL (daf_dnv), que crescem para peças leves (22/dez: o programa usava 1,15 e
+# 1,30 fixos; 5 t offshore dá 2,12).
+DAF = [(300, (1.05, 1.12, 1.25)), (1000, (1.05, 1.10, 1.20)),
        (2500, (1.03, 1.08, 1.15)), (math.inf, (1.03, 1.05, 1.10))]
 SKL = {"1,00 — içamento estaticamente determinado (16.2.6.9)": 1.0,
        "1,10 — pares casados com 2 ou mais balancins (16.2.6.10)": 1.10,
@@ -46,6 +48,10 @@ SKL = {"1,00 — içamento estaticamente determinado (16.2.6.9)": 1.0,
 
 
 def daf_dnv(peso_t: float, local: str) -> float:
+    """DAF da Tabela 16-1 (em ar, sem jack-up) pelo peso estático no gancho (t); abaixo de 3 t vale 3 t (nota 1)."""
+    if peso_t <= 100:
+        r = math.sqrt(100 / max(peso_t, 3.0))
+        return {"Onshore": 1.10, "Inshore": 1.07 + 0.05 * r, "Offshore": 1.0 + 0.25 * r}[local]
     return next(v[LOCAIS.index(local)] for lim, v in DAF if peso_t <= lim)
 
 
@@ -212,7 +218,7 @@ def montar(m, olhais: list[int], padroes: list[str], norma: str, altura: float =
                           "IcLateral": f"{lateral:.4g}", "IcPeso": f"{W:.6g}", "IcFatores": f["texto"],
                           "IcEstab": ";".join(f"{J(j)}:{g}" for j, g in estab)})
     if "daf" in f:                            # DNV: DAF e SKL separados (manilha: carga estática sem DAF, 16.5.2.5)
-        n.verificacao.update({"IcDAF": f"{f['daf']:.4g}", "IcSKL": f"{f['skl']:.4g}", "IcLocal": local})
+        n.verificacao.update({"IcDAF": f"{f['daf']:.10g}", "IcSKL": f"{f['skl']:.4g}", "IcLocal": local})
     return n, {"W": W, "cg": cg, "h": h, "gancho": gancho, "lingas": lingas, "fatores": f}
 
 
