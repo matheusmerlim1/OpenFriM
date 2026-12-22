@@ -2,7 +2,8 @@
 painel, padrão, perfis/tubo por papel) e as barras que gerou — editar refaz as barras. Vive em m.esboco["trelicas"]
 e no .$2k na tabela "OPENSEES INTERFACE - TRELICAS". Tipos: "linha" (cada linha do esboço vira uma treliça com N
 tubos), "torre" (o contorno fechado sobe com a altura dada), "andaime" (o retângulo vira grade de vãos com níveis —
-nucleo/andaime.py), "envolve", "plataforma" e "pegaviga" (formas do andaime — nucleo/andaime_formas.py) e "tubos"
+nucleo/andaime.py), "envolve", "plataforma" e "pegaviga" (formas do andaime — nucleo/andaime_formas.py),
+"guardacorpo" (nucleo/guarda_corpo.py) e "tubos"
 (Tubos-N: só os tubos incluídos à mão — "extras" —, criada pelo Incluir tubo › "Nova feature", 19/dez).
 
 Edição tubo a tubo, que sobrevive a refazer a estrutura (cada tubo é identificado pela posição das pontas):
@@ -15,6 +16,7 @@ from nucleo.edicao.filtro_geo import cruz
 
 from nucleo import andaime as A
 from nucleo import andaime_formas as AV, ligar_features as LF, mao_francesa as MF
+from nucleo import guarda_corpo as GC, guarda_corpo_peso as GCP
 from nucleo import trelica_geo as TG, trelica_orientar as TO, trelica_perfis as TP
 from nucleo.trelica_s2k import ler_s2k, linhas_s2k  # noqa: F401 — reexportados (.$2k)
 
@@ -183,6 +185,8 @@ def gerar(m, t: dict) -> list[int]:
         v = t.get(f"p_{p}", PADRAO[f"p_{p}"])                 # já está no modelo, ex. do SOLIDWORKS: fica)
         t[f"p_{p}"] = v if v in m.secoes else TP.canonico(v)
     inteiros = segmentos(m, t)                                # erro antes de mexer no modelo
+    if GC.so_peso(t):                                         # guarda-corpo "só como peso": carga, nenhuma barra
+        return GCP.aplicar(m, t, inteiros, GC.linhas_da_feature(m, t), remover_barras)
     from nucleo.andaime_exc import mover
     desl = deslocamentos(t, inteiros)
     segs = mover(_cortados(inteiros), desl, lambda k: _diametro(t, k))
@@ -199,7 +203,8 @@ def gerar(m, t: dict) -> list[int]:
         pontas.setdefault((p, _secao(m, t, p, k)), set()).update(tuple(np.round(q)) for q in reais[k])
     remover_barras(m, t)
     novas, papel_de = [], {}
-    ordem = list(TG.PAPEIS) + [p for p in A.PAPEIS + MF.PAPEIS if p not in TG.PAPEIS]
+    extra = dict.fromkeys(A.PAPEIS + MF.PAPEIS + AV.PAPEIS_EXTRA)
+    ordem = list(TG.PAPEIS) + [p for p in extra if p not in TG.PAPEIS]
     for (papel, sec), ss in sorted(grupos.items(), key=lambda kv: (ordem.index(kv[0][0]), kv[0][1])):
         fs = importar_linhas(m, ss, sec, tol=1.0)
         if papel not in continuos and t.get("rotuladas"):

@@ -11,13 +11,15 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from interface.dica_cena import SEGURAR, Cena, duracao, estado, nomes  # noqa: E402
 
 # ferramenta que GERA algo: no fim tem mais elementos desenhados que no começo (as outras recolorem ou tiram)
-GERAM = ("mao", "pega_viga", "plataforma", "andaime", "torre", "trelica", "contrav", "tubo", "incluir_tubo", "cabo",
+GERAM = ("mao", "pega_viga", "plataforma", "guarda_corpo",
+         "andaime", "torre", "trelica", "contrav", "tubo", "incluir_tubo", "cabo",
          "verificar_abrac", "detalhes_verif", "cargas_en", "comparar", "membro", "combinacao", "cargas")
 # botão da faixa → cena (aba, nome do botão)
 BOTOES = {("3 Treliça e pau de carga", "Mão francesa"): "mao", ("3 Treliça e pau de carga", "Pega viga"): "pega_viga",
           ("3 Treliça e pau de carga", "Plataforma"): "plataforma", ("3 Treliça e pau de carga", "Andaime"): "andaime",
           ("3 Treliça e pau de carga", "Torre"): "torre", ("3 Treliça e pau de carga", "Treliça"): "trelica",
           ("3 Treliça e pau de carga", "Contraventamento"): "contrav",
+          ("3 Treliça e pau de carga", "Guarda-corpo"): "guarda_corpo",
           ("3 Treliça e pau de carga", "Ajustar tubo"): "tubo",
           ("3 Treliça e pau de carga", "Remover tubo"): "remover_tubo",
           ("3 Treliça e pau de carga", "Incluir tubo"): "incluir_tubo", ("3 Treliça e pau de carga", "Cabo"): "cabo",
@@ -213,6 +215,7 @@ def test_cada_botao_tem_a_sua_cena(j):
 
 # ---- Recarregar: o campo muda, o botão acende, o modelo só muda depois do clique ------------------------------------
 COM_RECARREGAR = {"mao": "v3", "pega_viga": "lado", "andaime": "campo", "plataforma": "campo", "trelica": "campo",
+                  "guarda_corpo": "campo",
                   "tubo": "n3", "recarregar": "campo"}
 
 
@@ -239,11 +242,12 @@ def test_campo_muda_e_so_o_recarregar_aplica(app, chave):
 
 def _paineis(chave):
     from interface import dica_cena_andaime as A
+    from interface import dica_cena_gc as G
     from interface import dica_cena_mao as M
     from interface import dica_cena_modelo as D
     from interface import dica_cena_tubos as T
     return {"mao": [M._PAINEL], "pega_viga": [M._PN_PV], "andaime": [A._PN_AN], "plataforma": [A._PN_PL],
-            "trelica": [A._PN_TR], "tubo": [T._PN], "recarregar": [D._PN_RE]}[chave]
+            "trelica": [A._PN_TR], "guarda_corpo": [G._PN], "tubo": [T._PN], "recarregar": [D._PN_RE]}[chave]
 
 
 def test_modelo_nao_muda_antes_do_recarregar(app):
