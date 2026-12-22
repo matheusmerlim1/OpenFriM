@@ -14,6 +14,8 @@ class PainelMembro(QWidget):
     cancelar = Signal()
     recarregar = Signal()            # Recarregar (Ctrl+B): aplica sem fechar
     perfil_mudou = Signal()          # norma / tipo / tamanho trocou: a prévia 3D acompanha
+    adicionar = Signal()             # Por coordenadas: Adicionar barra (22/dez)
+    modo_mudou = Signal(str)         # "linhas" | "coord"
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -22,8 +24,9 @@ class PainelMembro(QWidget):
         h, self.lb_titulo = _cabecalho("Membro estrutural", self.ok, self.cancelar)
         self.bt_recarregar = botao_recarregar(h, self.recarregar)
         v.addLayout(h)
-        lb = QLabel("Escolha o perfil e clique nas linhas do esboço na vista (clique de novo tira). Linha que já é "
-                    "membro troca de perfil. ✓ cria as barras ligadas nas pontas e nos cruzamentos.")
+        from interface.esboco import membro_coordenadas as MC   # um botão só: linhas do esboço ou coordenadas
+        MC.criar_modo(self, v)
+        lb = self.lb_ajuda = QLabel(MC.AJUDA[MC.LINHAS])
         lb.setWordWrap(True)
         lb.setStyleSheet("color: #555;")
         v.addWidget(lb)
@@ -96,7 +99,7 @@ class PainelMembro(QWidget):
         gv.addWidget(self.ck_ver3d)
         v.addWidget(g)
         self.sp_ang.valueChanged.connect(lambda a: self.seletor.definir(ang=a))
-        g = QGroupBox("Linhas (grupo)")
+        g = self.g_linhas = QGroupBox("Linhas (grupo)")
         gv = QVBoxLayout(g)
         self.lista = QListWidget()
         gv.addWidget(self.lista, 1)
@@ -107,6 +110,10 @@ class PainelMembro(QWidget):
         hb.addWidget(self.bt_limpar)
         gv.addLayout(hb)
         v.addWidget(g, 1)
+        MC.criar_pontas(self, v)
+        MC.definir_modo(self, MC.LINHAS)
+        from interface.recolher import todas
+        todas(self)                                            # caixas recolhem pelo título, como no SOLIDWORKS
 
 
     def _criar_andaime(self, v):
@@ -114,7 +121,7 @@ class PainelMembro(QWidget):
         inércias somadas; troca 3 tubos por 2 ou 5 sem redesenhar."""
         from interface.icones import icone
         from nucleo import andaime as A
-        g = QGroupBox("Andaime — tubos na linha")
+        g = self.g_andaime = QGroupBox("Andaime — tubos na linha")
         f = QFormLayout(g)
         self.bt_andaime = QToolButton()
         self.bt_andaime.setCheckable(True)

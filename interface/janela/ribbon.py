@@ -58,11 +58,8 @@ class RibbonMixin:
         # 2) PERFIL
         p = cm.aba("2 Perfil", "Membro estrutural: perfil, ponto de inserção e rotação nas linhas do esboço")
         p.grande(c("membro", "Membro estrutural", lambda: self.esb.abrir_membro(),
-                   "Linhas do esboço → barras: escolha o perfil, onde ele se alinha (topo, centro…) e a rotação", "M"))
-        self.ac_membro_coord = c("membro", "Membro por coordenadas", lambda: self.barra_por_coordenadas(),
-                                 "Barra pelas pontas: início e fim X, Y, Z (mm) e o perfil (painel à esquerda)")
-        self.ac_membro_coord.setProperty("demo", "tabela")      # painel Barras: balão genérico, não a cena do Membro
-        p.grande(self.ac_membro_coord)
+                   "Barras com perfil: pelas linhas do esboço ou por coordenadas (escolha no topo do painel); perfil, "
+                   "alinhamento (topo, centro…) e rotação", "M"))      # 22/dez: Membro por coordenadas veio para cá
         botoes_soldagem(self, p, c)                            # Chapa, Tratamento de canto
         p.separador()
         # Seções, Barras e Tabela de áreas saíram da faixa (16/dez): são abas do painel direito (botão Painel direito)

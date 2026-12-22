@@ -153,27 +153,24 @@ def test_vao_maximo_com_virgula_ou_ponto(j, monkeypatch):
     assert S.esboco_do_modelo(j.proj.sap)["trelicas"][0]["vao_c"] == 1250.5
 
 
-# ---- interface: Membro por coordenadas -------------------------------------------------------------------------------
+# ---- interface: Membro por coordenadas (22/dez: dentro do Membro estrutural) --------------------------------------
 def test_membro_por_coordenadas_pela_faixa(j):
     m = j.proj.sap
-    bt = j.cm.paginas["2 Perfil"].botoes["Membro por coordenadas"]
-    from interface import dica_animada as DA
-    assert DA.chave_de(bt) == "generico:tabela"                              # não a cena do Membro estrutural
-    j.ac_membro_coord.trigger()
-    ed = j.editor
-    assert j.edicao_modelo_aberta() == "Barras"                              # painel da esquerda (22/dez)
-    assert ed.paineis["Barras"].isAncestorOf(ed.cx_barra_nova)
-    ed.e_p1[0].setText("0, 0, 0")
-    ed.e_p1[0].editingFinished.emit()                                        # colado num campo: vai para os três
-    assert [e.text() for e in ed.e_p1] == ["0", "0", "0"]
-    ed.e_p2[0].setText("1000; 0; 2500,5")                                    # sem sair do campo: o botão espalha
-    ed.cb_secao_nova.setCurrentText("W150X29.8")
+    assert "Membro por coordenadas" not in j.cm.paginas["2 Perfil"].botoes      # um botão só: Membro estrutural
+    j.barra_por_coordenadas()
+    pm = j.esb.pmb
+    assert j.esb.membro and pm.rb_coord.isChecked() and not pm.g_pontas.isHidden() and pm.g_linhas.isHidden()
+    pm.e_p1[0].setText("0, 0, 0")
+    pm.e_p1[0].editingFinished.emit()                                        # colado num campo: vai para os três
+    assert [e.text() for e in pm.e_p1] == ["0", "0", "0"]
+    pm.e_p2[0].setText("1000; 0; 2500,5")                                    # sem sair do campo: o botão espalha
+    pm.definir_perfil("W150X29.8")
     n = len(m.barras)
-    ed._nova_barra()
+    pm.bt_adicionar.click()
     assert len(m.barras) == n + 1
     f = max(m.barras)
-    assert np.allclose(m.juntas[m.barras[f]["j"]], (1000, 0, 2500.5)) and m.barras[f]["secao"] == "W150X29.8"
-    assert [e.text() for e in ed.e_p1] == ["1000", "0", "2500,5"]            # a próxima começa onde esta acabou
+    assert np.allclose(m.juntas[m.barras[f]["j"]], (1000, 0, 2500.5)) and m.barras[f]["secao"].startswith("W150X29.8")
+    assert [e.text() for e in pm.e_p1] == ["1000", "0", "2500,5"]            # a próxima começa onde esta acabou
     j.desfazer()
     assert len(j.proj.sap.barras) == n
 
@@ -199,8 +196,7 @@ def test_sem_texto_cortado(j, monkeypatch, tema):
         assert pfs.minimumSizeHint().width() < 520
         j.cm.mostrar("2 Perfil")
         QApplication.processEvents()
-        bt = j.cm.paginas["2 Perfil"].botoes["Membro por coordenadas"]
-        assert bt.text() == "Membro por\ncoordenadas"                        # 2 linhas, nada de "Membro…nadas"
-        assert bt.minimumSizeHint().width() >= bt.fontMetrics().horizontalAdvance("coordenadas")
+        bt = j.cm.paginas["2 Perfil"].botoes["Membro estrutural"]
+        assert bt.minimumSizeHint().width() >= bt.fontMetrics().horizontalAdvance("estrutural")
     finally:
         j.definir_tema(antes)

@@ -117,6 +117,8 @@ class ControleEsboco(RecarregarMixin, PlanoMixin, PlanoPMMixin, TelaMixin, Cliqu
         self.pch.esboco_mudou.connect(self.trocar_esboco_chapa)
         self.pmb.ok.connect(self.aplicar_membro)
         self.pmb.cancelar.connect(lambda: self.cancelar_pm("membro"))
+        self.pmb.adicionar.connect(lambda: self.adicionar_coord(False))
+        self.pmb.modo_mudou.connect(lambda _: self.j.desenhar() if self.membro else None)
         self.pe.cb_plano.currentIndexChanged.connect(self._plano_escolhido)
         self.pe.bt_novo_plano.clicked.connect(lambda *_: self.abrir_plano_pm())
         self.pe.bt_normal.clicked.connect(lambda *_: self.normal_a())
