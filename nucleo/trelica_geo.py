@@ -24,8 +24,8 @@ FACES = {"todas": "Diagonais em todas as faces", "laterais": "Só nas faces late
 # mont_pontas (22/dez): montante na 1ª e na última estação (não = as pontas ficam para a coluna/apoio de fora)
 # ref_h (22/dez): a linha do esboço é o eixo da seção ("centro") ou o banzo de baixo/de cima — mudar a altura mexe só
 # no outro banzo (o banzo de baixo apoiado nas colunas fica no nível)
-REF_H = {"centro": "Altura dividida em volta da linha (eixo)", "baixo": "Linha = banzo de baixo (a altura sobe)",
-         "cima": "Linha = banzo de cima (a altura desce)"}
+REF_H = {"centro": "Centralizada (linha no eixo da treliça)", "baixo": "Alinhada ao banzo inferior (linha embaixo)",
+         "cima": "Alinhada ao banzo superior (linha em cima)"}   # 22/dez: vale para qualquer nº de banzos
 PADRAO_LINHA = dict(faces_d="todas", planta_n=1.0, recuo0=0.0, recuo1=0.0, mont_pontas=True, ref_h="centro")
 NUM = ("planta_n", "recuo0", "recuo1")
 TXT = ("faces_d", "ref_h")
@@ -43,6 +43,16 @@ def base_local(d) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     e3 = cima - float(cima @ e1) * e1
     e3 /= np.linalg.norm(e3)
     return e1, np.cross(e3, e1), e3
+
+
+def sobe_ref(n: int, b: float, h: float, rot: float, ref_h: str) -> float:
+    """Quanto (mm, na vertical da seção antes do giro) a seção sobe para a linha do esboço ficar no eixo ("centro"),
+    no banzo de baixo ("baixo") ou no de cima ("cima") — para qualquer nº de banzos e giro da seção."""
+    if ref_h not in ("baixo", "cima") or n < 2:
+        return 0.0
+    t = math.radians(rot)
+    alt = [y * math.sin(t) + z * math.cos(t) for y, z in secao(n, b, h)]
+    return -min(alt) if ref_h == "baixo" else -max(alt)
 
 
 def secao(n: int, b: float, h: float) -> list[tuple[float, float]]:
@@ -140,7 +150,6 @@ def trelica_linha(a, b, n: int, b0: float, h0: float, b1: float | None = None, h
         raise ValueError("linha sem comprimento")
     e1, e2, e3 = base_local(b - a)
     a0, b0_ = a + e1 * float(recuo0), b - e1 * float(recuo1)
-    sobe = {"baixo": 0.5, "cima": -0.5}.get(ref_h, 0.0) if n == 2 else 0.0   # treliça plana: banzo na linha
     up = e3                                                                     # "para cima" antes do giro
     L = float((b0_ - a0) @ e1)
     if L < 1.0:
@@ -149,8 +158,9 @@ def trelica_linha(a, b, n: int, b0: float, h0: float, b1: float | None = None, h
     e2, e3 = math.cos(t) * e2 + math.sin(t) * e3, -math.sin(t) * e2 + math.cos(t) * e3
     b1 = b0 if not b1 else b1
     h1 = h0 if not h1 else h1
-    c0 = [a0 + y * e2 + z * e3 + sobe * h0 * up for y, z in secao(n, b0, h0)]
-    c1 = [b0_ + y * e2 + z * e3 + sobe * h1 * up for y, z in secao(n, b1, h1)]
+    s0, s1 = sobe_ref(n, b0, h0, rot, ref_h), sobe_ref(n, b1, h1, rot, ref_h)   # linha no eixo / banzo de baixo / cima
+    c0 = [a0 + y * e2 + z * e3 + s0 * up for y, z in secao(n, b0, h0)]
+    c1 = [b0_ + y * e2 + z * e3 + s1 * up for y, z in secao(n, b1, h1)]
     segs = estrutura(c0, c1, max(1, round(L / painel)), padrao, fechado=n >= 3, planta=planta, faces=faces,
                      planta_n=planta_n, mont_pontas=mont_pontas)
     if n > 1:

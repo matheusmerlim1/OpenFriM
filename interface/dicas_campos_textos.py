@@ -49,9 +49,9 @@ DICAS: dict[str, tuple[str, str]] = {
     "Montantes nas pontas": ("montantes",
         "Põe (ou tira) os montantes da primeira e da última seção. Sem eles, as pontas ficam só com banzos e "
         "diagonais."),
-    "Linha do esboço (2 banzos)": ("linha",
-        "Treliça plana: onde fica a linha desenhada — no eixo (altura dividida), no banzo de baixo (a altura "
-        "sobe) ou no de cima (a altura desce)."),
+    "Posição da treliça na linha": ("linha",
+        "Onde a linha desenhada fica na treliça: centralizada (no eixo, altura dividida), alinhada ao banzo "
+        "inferior (a treliça fica em cima da linha) ou ao banzo superior (a treliça fica embaixo)."),
     "Recuo no início (− = balanço)": ("recuo",
         "A primeira seção começa este tanto depois do início da linha (mm); negativo = passa da ponta em balanço."),
     "Recuo no fim (− = balanço)": ("recuo",

@@ -79,7 +79,12 @@
   "Largura (mm) da ponta reta do reforço na extremidade da perna 1 (forma poligonal).": "Width (mm) of the straight end of the stiffener at the end of leg 1 (polygonal shape).",
   "Largura (mm) da ponta reta do reforço na extremidade da perna 2 (forma poligonal).": "Width (mm) of the straight end of the stiffener at the end of leg 2 (polygonal shape).",
   "Recorte (mm) no canto interno do reforço, para passar o cordão de solda das barras.": "Corner snipe (mm) on the inner corner of the stiffener, to clear the members' weld.",
-  "Raio (mm) da borda livre do reforço quando a forma é curva.": "Radius (mm) of the free edge of the stiffener when the shape is curved."
+  "Raio (mm) da borda livre do reforço quando a forma é curva.": "Radius (mm) of the free edge of the stiffener when the shape is curved.",
+  "Posição da treliça na linha": "Truss position on the line",
+  "Centralizada (linha no eixo da treliça)": "Centred (line on the truss axis)",
+  "Alinhada ao banzo inferior (linha embaixo)": "Aligned with the bottom chord (line below)",
+  "Alinhada ao banzo superior (linha em cima)": "Aligned with the top chord (line on top)",
+  "Onde a linha desenhada fica na treliça: centralizada (no eixo, altura dividida), alinhada ao banzo inferior (a treliça fica em cima da linha) ou ao banzo superior (a treliça fica embaixo).": "Where the drawn line sits in the truss: centred (on the axis, height split), aligned with the bottom chord (the truss stands on the line) or with the top chord (the truss hangs below)."
  },
  "modelos": {}
 }

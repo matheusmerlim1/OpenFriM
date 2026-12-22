@@ -48,15 +48,16 @@ def geo_trelica(a, b, t: dict) -> dict:
     e1, e2, e3 = TG.base_local(b - a)
     up = e3
     a0, bf = a + e1 * float(t.get("recuo0", 0) or 0), b - e1 * float(t.get("recuo1", 0) or 0)
-    sobe = {"baixo": 0.5, "cima": -0.5}.get(str(t.get("ref_h", "centro")), 0.0) if n == 2 else 0.0
-    r = math.radians(float(t.get("rot", 0) or 0))
+    ref, rot = str(t.get("ref_h", "centro")), float(t.get("rot", 0) or 0)
+    s0, s1 = TG.sobe_ref(n, b0, h0, rot, ref), TG.sobe_ref(n, b1, h1, rot, ref)
+    r = math.radians(rot)
     e2, e3 = math.cos(r) * e2 + math.sin(r) * e3, -math.sin(r) * e2 + math.cos(r) * e3
     L = max(float((bf - a0) @ e1), 1.0)
     m = max(1, round(L / max(float(t["painel"]), 1e-6)))
-    c0 = [a0 + y * e2 + z * e3 + sobe * h0 * up for y, z in TG.secao(n, b0, h0)]
-    c1 = [bf + y * e2 + z * e3 + sobe * h1 * up for y, z in TG.secao(n, b1, h1)]
+    c0 = [a0 + y * e2 + z * e3 + s0 * up for y, z in TG.secao(n, b0, h0)]
+    c1 = [bf + y * e2 + z * e3 + s1 * up for y, z in TG.secao(n, b1, h1)]
     return dict(a=a, b=b, a0=a0, bf=bf, e1=e1, e2=e2, e3=e3, n=n, m=m, L=L, c0=c0, c1=c1, b0=b0, h0=h0, b1=b1,
-                h1=h1, up=up, sobe=sobe)
+                h1=h1, up=up, s0=s0, s1=s1)
 
 
 def _altura(g, fim: bool, off: float) -> dict:
@@ -64,7 +65,7 @@ def _altura(g, fim: bool, off: float) -> dict:
     b, h = (g["b1"], g["h1"]) if fim else (g["b0"], g["h0"])
     zs = [z for _, z in TG.secao(g["n"], b, h)]
     ys = [y for y, _ in TG.secao(g["n"], b, h)]
-    base = o + min(ys) * g["e2"] + min(zs) * g["e3"] + g["sobe"] * h * g["up"]
+    base = o + min(ys) * g["e2"] + min(zs) * g["e3"] + (g["s1"] if fim else g["s0"]) * g["up"]
     return _cota(base, base + g["e3"] * h, -g["e2"], f"h = {_txt(h)}", off)
 
 

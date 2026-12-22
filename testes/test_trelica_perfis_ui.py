@@ -71,8 +71,8 @@ def test_cada_campo_muda_a_previa(j, monkeypatch):
     for p in TO.PAPEIS:
         trocas += [(f"p_{p}", "L 50x5" if p != "banzo" else U3), (f"g_{p}", 90.0), (f"e_{p}", 10.0),
                    (f"i_{p}", "vertice" if p != "banzo" else "eixo"), (f"l2_{p}", 15.0), (f"l3_{p}", -15.0)]
-    # ref_h só vale com 2 banzos (o caso A tem 4): test_trelica_canto_sentido.test_ref_h_baixo_* confere
-    assert {k for k, _ in trocas} >= {k for k in cs if k not in ("rotuladas", "ref_h")}   # campos geométricos
+    trocas.append(("ref_h", "baixo"))                   # posição na linha vale para qualquer nº de banzos (22/dez)
+    assert {k for k, _ in trocas} >= {k for k in cs if k != "rotuladas"}   # campos geométricos
     for k, v in trocas:
         for kk, vv in base.items():
             esb.pfs.definir(kk, vv)

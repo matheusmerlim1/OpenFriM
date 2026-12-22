@@ -59,7 +59,7 @@ CONF_TRELICA = {
                  ("planta_n", "Planta a cada N painéis", "num", 1.0, (1.0, 1000.0, "", 0)),
                  ("pontas", "Pontas", "opcao", "ambas", TG.PONTAS),
                  ("mont_pontas", "Montantes nas pontas", "opcao", True, _SIM_NAO),
-                 ("ref_h", "Linha do esboço (2 banzos)", "opcao", "centro", TG.REF_H),
+                 ("ref_h", "Posição da treliça na linha", "opcao", "centro", TG.REF_H),
                  ("recuo0", "Recuo no início (− = balanço)", "num", 0.0, (-1e5, 1e5, " mm", 1)),
                  ("recuo1", "Recuo no fim (− = balanço)", "num", 0.0, (-1e5, 1e5, " mm", 1)),
                  ("rotuladas", "Ligações", "opcao", True, _SIM_NAO)]

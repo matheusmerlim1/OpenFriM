@@ -79,7 +79,12 @@
   "Largura (mm) da ponta reta do reforço na extremidade da perna 1 (forma poligonal).": "Ancho (mm) de la punta recta del refuerzo en el extremo del cateto 1 (forma poligonal).",
   "Largura (mm) da ponta reta do reforço na extremidade da perna 2 (forma poligonal).": "Ancho (mm) de la punta recta del refuerzo en el extremo del cateto 2 (forma poligonal).",
   "Recorte (mm) no canto interno do reforço, para passar o cordão de solda das barras.": "Recorte (mm) en la esquina interior del refuerzo, para dejar paso al cordón de soldadura de las barras.",
-  "Raio (mm) da borda livre do reforço quando a forma é curva.": "Radio (mm) del borde libre del refuerzo cuando la forma es curva."
+  "Raio (mm) da borda livre do reforço quando a forma é curva.": "Radio (mm) del borde libre del refuerzo cuando la forma es curva.",
+  "Posição da treliça na linha": "Posición de la celosía en la línea",
+  "Centralizada (linha no eixo da treliça)": "Centrada (línea en el eje de la celosía)",
+  "Alinhada ao banzo inferior (linha embaixo)": "Alineada con el cordón inferior (línea abajo)",
+  "Alinhada ao banzo superior (linha em cima)": "Alineada con el cordón superior (línea arriba)",
+  "Onde a linha desenhada fica na treliça: centralizada (no eixo, altura dividida), alinhada ao banzo inferior (a treliça fica em cima da linha) ou ao banzo superior (a treliça fica embaixo).": "Dónde queda la línea dibujada en la celosía: centrada (en el eje, altura dividida), alineada con el cordón inferior (la celosía queda sobre la línea) o con el superior (la celosía queda debajo)."
  },
  "modelos": {}
 }

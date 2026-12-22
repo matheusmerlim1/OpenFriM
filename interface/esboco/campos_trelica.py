@@ -39,7 +39,7 @@ def habilitar(m, cs: dict, v: dict) -> None:
     _ativar(cs, "planta", n >= 4)
     _ativar(cs, "planta_n", n >= 4 and planta == "passo")
     _ativar(cs, "faces_d", n >= 3)
-    _ativar(cs, "ref_h", n == 2)
+    _ativar(cs, "ref_h", n >= 2)
     if "tubos" in cs:
         for k in ("b0", "b1"):
             _ativar(cs, k, n >= 3)
