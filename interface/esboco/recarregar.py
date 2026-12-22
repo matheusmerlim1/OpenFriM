@@ -209,11 +209,14 @@ class RecarregarMixin:
         antes = self.historico[-1] if self.historico else None
         j = self.j
         self._rb_ocupado = True
+        reenquadrar = getattr(j, "_sem_camera", False)
         try:
             with sem_desenhar(j):
                 ok = APLICAR[p](self)
         finally:
             self._rb_ocupado = False
+            j._sem_camera = reenquadrar               # 22/dez: Recarregar mantém a câmera (o modelo mudar de tamanho
+            #                                           não reenquadra; quem estava enquadrando continua)
         if not ok:
             return False
         st = self._rb_est(p)
