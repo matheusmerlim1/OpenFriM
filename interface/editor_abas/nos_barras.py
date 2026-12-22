@@ -113,6 +113,13 @@ class NosBarrasMixin:
         g.addWidget(botao("Dividir em", self._dividir), 2, 0)
         g.addWidget(self.sp_partes, 2, 1)
         g.addWidget(QLabel("partes"), 2, 2)
+        bt = self.bt_linga = botao("Converter em linga…", lambda: self.linga_barras("converter"))
+        bt.setToolTip("Transforma as barras selecionadas em linga: elemento só de tração (cabo de aço, corrente ou "
+                      "cinta), sem perfil — tipo, Ø, WLL e EA no diálogo (Ctrl+Z desfaz)")
+        g.addWidget(bt, 3, 0, 1, 3)
+        bt = self.bt_linga_volta = botao("Voltar a barra comum", lambda: self.linga_barras("desfazer"))
+        bt.setToolTip("Linga selecionada volta a ser barra com perfil (trabalha à compressão de novo)")
+        g.addWidget(bt, 4, 0, 1, 3)
         f.addWidget(caixa)
         from interface.editor_abas.molas_barra import CaixaMolas
         self.cx_molas = CaixaMolas()
@@ -253,6 +260,24 @@ class NosBarrasMixin:
         from nucleo.trelica3d import remover_tubos
         remover_tubos(self.m, [int(self.t_barras.texto(i, 0)) for i in self.t_barras.linhas_selecionadas()])
         self._editou(True)
+
+    def linga_barras(self, modo: str, escolher=None) -> list[int]:
+        """Converter em linga / voltar a barra comum as barras selecionadas na tabela (mesmo caminho do menu da
+        árvore: diálogo, Ctrl+Z, árvore e vista atualizadas). escolher(diálogo) → bool: testes."""
+        from interface import lingas_ui as LU
+        jan = self._janela_principal()
+        ed = getattr(self, "_edicao", None)                    # painel Barras da esquerda aberto: as dele
+        if ed and ed[0] == "Barras" and ed[1] and ed[1][0] == "barras":
+            fs = list(ed[1][1])
+        else:
+            fs = [int(self.t_barras.texto(i, 0)) for i in self.t_barras.linhas_selecionadas()]
+        if jan is None or not fs:
+            if jan is not None:
+                jan.log("Linga: selecione as barras na tabela Barras (ou clique nelas na vista) antes.")
+            return []
+        if modo == "converter":
+            return LU.converter(jan, ("barras", fs), escolher)
+        return LU.desfazer(jan, ("barras", fs))
 
     def _dividir(self):
         for i in self.t_barras.linhas_selecionadas():

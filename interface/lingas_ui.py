@@ -155,6 +155,8 @@ def _barras(j, ch) -> list[int]:
     m = j.proj.sap
     if ch[0] == "linga":
         return [ch[1]] if ch[1] in m.barras else []
+    if ch[0] == "barras":                                  # painel Barras da esquerda: linhas da tabela (22/dez)
+        return [f for f in ch[1] if f in m.barras]
     if ch[0] == "grupo_lingas":
         return LG.lingas(m)
     if ch[0] == "membro":
