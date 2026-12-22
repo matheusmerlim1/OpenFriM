@@ -151,3 +151,44 @@ def test_material_concreto_nao_sobrescreve_o_aco(monkeypatch, tmp_path):
         MA.garantir_concreto(m, 30, nome="A36")
     assert m.materiais["A36"]["Fy"] == 250.0
     assert MA.garantir_concreto(m, 30) == "C30" and MA.garantir_concreto(m, 30, 1.2) == "C30"   # concreto: atualiza
+
+
+def test_cancelar_pilar_ou_laje_nao_deixa_c30_nem_marco_vazio(tmp_path, monkeypatch):
+    """Bug: Pilar/Viga/Laje de concreto num modelo sem concreto criava o C30 (e o marco do Ctrl+Z) ANTES do
+    diálogo; Cancelar (ou erro ao aplicar) deixava o C30 no modelo e um Ctrl+Z que não desfazia nada visível."""
+    import os
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+    pytest.importorskip("pyvistaqt")
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    from interface.app import Janela
+    from interface.janela import concreto_acoes as A
+    from nucleo.concreto import materiais as MA
+    from nucleo.projeto import Projeto
+    monkeypatch.setattr(A.QMessageBox, "warning", lambda *a: None)
+    j = Janela(fora_da_tela=True)
+    try:
+        j._carregar(Projeto.novo(tmp_path))
+        m = j.proj.sap
+        mats, hist = set(m.materiais), len(j.esb.historico)
+        assert A.secao(j, "pilar", lambda d: False) is None
+        assert A.laje(j, lambda d: False) is None
+        assert set(m.materiais) == mats and not MA.concretos(j.proj.sap) and len(j.esb.historico) == hist
+        m.secoes["W310X38.7"] = dict(M.secao_catalogo("W310X38.7", "A36"), SectionName="W310X38.7")
+        j.marco()
+        hist = len(j.esb.historico)
+
+        def nome_de_aco(d):
+            d.ed_nome.setText("W310X38.7")
+            return True
+        assert A.secao(j, "viga", nome_de_aco) is None                 # erro ao aplicar: volta igual
+        assert not MA.concretos(j.proj.sap) and len(j.esb.historico) == hist
+        logs = []
+        j.log = logs.append
+        assert A.secao(j, "pilar", lambda d: True)                       # confirmado: C30 fica e é avisado
+        assert MA.concretos(j.proj.sap) and any("C30 criado" in t for t in logs)
+        j.desfazer()
+        assert not MA.concretos(j.proj.sap)
+    finally:
+        j.modificado = False
+        j.close()
