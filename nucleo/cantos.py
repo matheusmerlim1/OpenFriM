@@ -71,8 +71,9 @@ def padrao(m, no: int) -> dict:
 
 
 def definir(m, e: dict, no: int, tratamento: str, folga: float = 0.0, ligacao: str = "rigida",
-            ordem: list[int] | None = None, juntar: bool = False) -> dict:
-    """Grava o canto do nó e aplica a ligação nas liberações das barras (rel_i/rel_j, como o SAP2000)."""
+            ordem: list[int] | None = None, juntar: bool = False, auto: bool = False) -> dict:
+    """Grava o canto do nó e aplica a ligação nas liberações das barras (rel_i/rel_j, como o SAP2000). auto = veio
+    do tratamento padrão de um grupo do Membro estrutural (o próximo ✓ dele acompanha; escolha específica tira)."""
     if tratamento not in TRATAMENTOS or ligacao not in LIGACOES:
         raise ValueError("tratamento ou ligação inválido")
     if not e_encontro(m, no):
@@ -87,6 +88,10 @@ def definir(m, e: dict, no: int, tratamento: str, folga: float = 0.0, ligacao: s
         lista(e).append(c)
     c.update(tratamento=tratamento, folga=float(folga), ligacao=ligacao, ordem=ordem,
              juntar=bool(juntar) and tratamento == "esquadria")
+    if auto:
+        c["auto"] = True
+    else:
+        c.pop("auto", None)
     aplicar_ligacao(m, c)
     return c
 

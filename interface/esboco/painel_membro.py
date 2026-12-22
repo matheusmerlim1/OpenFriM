@@ -3,7 +3,7 @@ from __future__ import annotations
 import numpy as np
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtWidgets import (QCheckBox, QDoubleSpinBox, QFormLayout, QGroupBox, QHBoxLayout, QLabel,
-    QListWidget, QPushButton, QSpinBox, QToolButton, QVBoxLayout, QWidget)
+    QPushButton, QSpinBox, QToolButton, QVBoxLayout, QWidget)
 from interface.esboco.constantes import NO_MODELO
 from interface.esboco.paineis import _cabecalho, botao_recarregar, _spin
 
@@ -16,6 +16,8 @@ class PainelMembro(QWidget):
     perfil_mudou = Signal()          # norma / tipo / tamanho trocou: a prévia 3D acompanha
     adicionar = Signal()             # Por coordenadas: Adicionar barra (22/dez)
     modo_mudou = Signal(str)         # "linhas" | "coord"
+    remover_segmentos = Signal(list) # Segmentos do caminho: tirar do grupo ativo (Del / botão direito)
+    segmento_clicado = Signal(int)   # item da lista clicado: destacar a linha na vista
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -30,19 +32,7 @@ class PainelMembro(QWidget):
         lb.setWordWrap(True)
         lb.setStyleSheet("color: #555;")
         v.addWidget(lb)
-        # perfil que a linha clicada JÁ tem (10/dez: ver antes de trocar)
-        self.g_atual = QGroupBox("Linha clicada — perfil atual")
-        ga = QVBoxLayout(self.g_atual)
-        self.lb_atual = QLabel("Clique numa linha na vista para ver o perfil que ela já tem.")
-        self.lb_atual.setWordWrap(True)
-        ga.addWidget(self.lb_atual)
-        self.bt_usar = QPushButton("Usar este perfil no seletor")
-        self.bt_usar.setToolTip("Põe o perfil (e o material) da linha clicada no seletor abaixo")
-        self.bt_usar.setEnabled(False)
-        self.bt_usar.clicked.connect(lambda: self.usar_atual())
-        ga.addWidget(self.bt_usar)
         self._atual = None
-        v.addWidget(self.g_atual)
         g = QGroupBox("Seleção (como no SOLIDWORKS: norma › tipo › tamanho)")
         f = QFormLayout(g)
         self.bt_editar = QPushButton("Editar…")
@@ -74,7 +64,11 @@ class PainelMembro(QWidget):
         self.lb_perfil.setStyleSheet("color: #9aa5ad; font-size: 8pt;")
         f.addRow(self.lb_perfil)
         v.addWidget(g)
+        from interface.esboco import membro_grupos as MGU      # grupos do mesmo perfil (22/dez, SOLIDWORKS)
+        MGU.criar_grupos(self, v)
         self._criar_andaime(v)
+        MGU.criar_configuracoes(self, v)
+        MGU.criar_canto(self, v)
         self.sel.textChanged.connect(self._perfil_mudou)
         # Localizar perfil (SOLIDWORKS): ponto da seção por onde passa a linha + ângulo de rotação
         from interface.perfil_ui import SeletorInsercao
@@ -94,22 +88,12 @@ class PainelMembro(QWidget):
             b.clicked.connect(lambda *_, a=a: self.sp_ang.setValue(a))
             h.addWidget(b)
         gv.addLayout(h)
+        MGU.criar_espelho(self, gv)
         self.ck_ver3d = QCheckBox("Mostrar o perfil em 3D (forma real)")
         self.ck_ver3d.setChecked(True)
         gv.addWidget(self.ck_ver3d)
         v.addWidget(g)
         self.sp_ang.valueChanged.connect(lambda a: self.seletor.definir(ang=a))
-        g = self.g_linhas = QGroupBox("Linhas (grupo)")
-        gv = QVBoxLayout(g)
-        self.lista = QListWidget()
-        gv.addWidget(self.lista, 1)
-        hb = QHBoxLayout()
-        self.bt_todas = QPushButton("Todas sem perfil")
-        self.bt_limpar = QPushButton("Limpar")
-        hb.addWidget(self.bt_todas)
-        hb.addWidget(self.bt_limpar)
-        gv.addLayout(hb)
-        v.addWidget(g, 1)
         MC.criar_pontas(self, v)
         MC.definir_modo(self, MC.LINHAS)
         from interface.recolher import todas
@@ -191,7 +175,7 @@ class PainelMembro(QWidget):
         """Mostra o perfil que a linha k já tem (nome, material, dimensões, rotação e alinhamento)."""
         self._atual = None
         if ln is None:
-            self.lb_atual.setText("Clique numa linha na vista para ver o perfil que ela já tem.")
+            self.lb_atual.setText("Clique numa linha (na vista ou na lista) para ver o perfil que ela já tem.")
             self.bt_usar.setEnabled(False)
             return
         L = float(np.linalg.norm(ln["b"] - ln["a"]))

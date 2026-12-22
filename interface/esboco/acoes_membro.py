@@ -1,6 +1,5 @@
 """Ações sobre a seleção (deslocar, espelhar, padrões) e membro estrutural."""
 from __future__ import annotations
-import numpy as np
 from PySide6.QtWidgets import QDialog, QMessageBox
 from interface.esboco_dialogos import DialogoDeslocar, DialogoPadraoCircular, DialogoPadraoLinear
 from nucleo import esboco as S
@@ -111,6 +110,7 @@ class AcoesMembroMixin:
             j.cm.mostrar("2 Perfil")
         self._docs_direita_membro = j.esconder_direita(True)
         j.modo_tela_cheia_esboco(True)
+        self.gr_iniciar()                                  # membro novo: Grupo1 (editar troca pelos grupos dele)
         self._membro_sel(pre)
         if modo is not None:
             MC.definir_modo(self.pmb, modo)
@@ -126,14 +126,18 @@ class AcoesMembroMixin:
         """Editar um membro estrutural da árvore: abre o PropertyManager com as linhas dele já escolhidas, o perfil e
         o alinhamento atuais (como Editar recurso no SOLIDWORKS)."""
         from nucleo.arvore_modelo import grupos_membros
+        from nucleo.esboco_modelo import membro_grupos as MG
         S.linhas_das_barras(self.m)
         alvo = set(grupos_membros(self.m).get((secao, int(cardinal), round(float(ang), 3)), []))
         ks = [k for k, ln in enumerate(self.linhas) if ln.get("perfil") and alvo & set(S.barras_das_linhas(self.m, [k]))]
         self.sel = ks
         self.abrir_membro(secao)
+        nome = MG.membro_das_barras(self.m, alvo)
+        if nome:                                           # membro com grupos (22/dez): reabre TODOS os grupos dele
+            ks = self.gr_carregar_membro(nome, alvo)
+        else:
+            self.gr_iniciar([MG.grupo_novo("Grupo1", cardinal, ang, linhas=list(ks))])
         self._membro_sel(ks)
-        self.pmb.seletor.definir(cardinal=cardinal)
-        self.pmb.sp_ang.setValue(float(ang))
         self.pmb.lb_titulo.setText(f"Membro estrutural — editar {secao}")
         return ks
 
@@ -154,14 +158,7 @@ class AcoesMembroMixin:
 
     def _membro_sel(self, idx):
         self.sel = sorted(set(idx))
-        lst = self.pmb.lista
-        lst.clear()
-        for k in self.sel:
-            ln = self.linhas[k]
-            lst.addItem(f"L{k + 1}  {np.linalg.norm(ln['b'] - ln['a']):.0f} mm  {ln['perfil'] or '(sem perfil)'}")
-        for ref in self.sel_ext:
-            if ref[0] == "A" and "." not in ref:
-                lst.addItem(f"{ref}  arco (vira barras retas de até 10°)")
+        self.gr_sel_mudou()                                # grupo ativo + Segmentos do caminho (acoes_grupos)
         self.j.desenhar()
 
     def aplicar_membro(self, fechar: bool = True):
@@ -170,20 +167,26 @@ class AcoesMembroMixin:
         from interface.esboco import membro_coordenadas as MC
         if MC.modo(self.pmb) == MC.COORD:
             return self.adicionar_coord(fechar)
+        from nucleo.esboco_modelo import membro_grupos as MG
         esb = S.esboco_do_modelo(self.m)
         arcos = [k for k, o in enumerate(esb["arcos"]) if f"A{o['id']}" in self.sel_ext]
-        if not self.sel and not arcos:
+        grupos = self.gr_grupos()
+        nlin = sum(len(g["linhas"]) for g in grupos)
+        if not nlin and not arcos:
             QMessageBox.information(self.j, "Membro estrutural", "Clique nas linhas do esboço que viram barra.")
             return None
         self.marco()
         try:
-            perfil = self.pmb.perfil_escolhido(self.m)
-            card, ang = self.pmb.seletor.cardinal, self.pmb.sp_ang.value()
-            mat = self.pmb.material()
+            pm = self.pmb
+            perfil = pm.perfil_escolhido(self.m)
+            mat = pm.material()
             from nucleo.modelador import garantir_material
-            garantir_material(self.m, mat, self.pmb.material_props())
-            r = S.membro_estrutural(self.m, self.sel, perfil, cardinal=card, ang=ang, material=mat) if self.sel \
+            garantir_material(self.m, mat, pm.material_props())
+            pm.membro_nome = pm.membro_nome or MG.nome_livre(esb)
+            r = MG.aplicar(self.m, pm.membro_nome, perfil, grupos, mat, self._cantos_membro) if nlin \
                 else {"novas": [], "trocadas": []}
+            card, ang = MG.efetivo(self.m.secoes.get(r.get("secao", perfil)), pm.seletor.cardinal, pm.sp_ang.value(),
+                                   pm.ck_esp_h.isChecked(), pm.ck_esp_v.isChecked())
             if arcos:
                 r["novas"] = list(r["novas"]) + list(G.membro_arcos(self.m, arcos, perfil, cardinal=card, ang=ang,
                                                                      material=mat))
@@ -194,8 +197,9 @@ class AcoesMembroMixin:
         self.sel_ext = []
         from nucleo.arestas_perfil import atualizar_e_resolver
         atualizar_e_resolver(self.m)                    # arestas usadas como referência seguem o perfil novo
-        self.j.log(f"Membro estrutural {r.get('secao', perfil)} ({self.pmb.material()}): {len(self.sel)} linha(s) → {len(r['novas'])} barra(s) nova(s), "
-                   f"{len(r['trocadas'])} trocada(s) de perfil.")
+        ng = len([g for g in grupos if g["linhas"]])
+        self.j.log(f"Membro estrutural {r.get('secao', perfil)} ({self.pmb.material()}): {nlin} linha(s) em {ng} "
+                   f"grupo(s) → {len(r['novas'])} barra(s) nova(s), {len(r['trocadas'])} trocada(s) de perfil.")
         if fechar:
             self.fechar_membro(redesenhar=False)
         self.j.editor.recarregar()
@@ -223,8 +227,12 @@ class AcoesMembroMixin:
             self.marco()
             marcou = True
             garantir_material(self.m, mat, pm.material_props())
-            r = membro_por_pontas(self.m, p1, p2, perfil, cardinal=pm.seletor.cardinal, ang=pm.sp_ang.value(),
-                                  material=mat)
+            from nucleo.esboco_modelo.membro_grupos import efetivo
+            from nucleo.modelador import secao_para
+            card, ang = efetivo(self.m.secoes.get(secao_para(self.m, perfil, mat)), pm.seletor.cardinal,
+                                pm.sp_ang.value(), pm.ck_esp_h.isChecked(), pm.ck_esp_v.isChecked())
+            r = membro_por_pontas(self.m, p1, p2, perfil, cardinal=card, ang=ang, material=mat)
+            self.gr_coord(r)                             # a barra entra no grupo ativo
         except ValueError as e:
             if marcou:                                   # volta ao estado de antes (o erro pode ter criado a seção)
                 vars(self.m).update(self.historico.pop())
@@ -247,6 +255,7 @@ class AcoesMembroMixin:
             self.j.esconder_direita(False, getattr(self, "_docs_direita_membro", None))
             self.j.modo_tela_cheia_esboco(False)
         self.membro, self.sel, self.sel_ext = False, [], []
+        self._fechar_popup_membro()
         self.j.pilha.setCurrentIndex(0)
         self.j.canto.mostrar(None)
         if redesenhar:

@@ -17,6 +17,8 @@ class CliquesMixin:
         if self.escolhendo:
             return self.escolher_plano(self.plano_na_tela(x, y))
         if self.membro:
+            if self.clique_bolinha_membro(x, y):                         # bolinha de canto: popup do canto
+                return
             k = self.linha_na_tela(x, y)
             if k is not None:
                 self.pmb.mostrar_atual(k, self._linha_com_barra(k), self.m)   # perfil que a linha já tem
