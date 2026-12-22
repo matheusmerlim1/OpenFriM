@@ -1,13 +1,15 @@
-"""Aba Cargas (padrões e cargas) do editor do modelo."""
+"""Aba Cargas (padrões e cargas) do editor do modelo: tabelas só de consulta à direita; padrões, cargas por clique,
+colar do Excel e remover no painel de edição da esquerda (interface/editor_abas/edicao.py, 22/dez). Duplo clique
+numa carga nodal/distribuída abre o painel de cargas com ela (interface/janela/carga_clique.py)."""
 from __future__ import annotations
 import re
 import numpy as np
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QMessageBox, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QGridLayout, QGroupBox, QLabel, QLineEdit, QMessageBox, QVBoxLayout, QWidget
 from nucleo import modelador as M
 from nucleo.conversor_sap import DIRECOES, CargaBarra, Padrao
 from interface.editor_abas.constantes import DIRS
 from interface.editor_abas.tabela_modelo import TabelaModelo
-from interface.editor_abas.util import ComboAdiado, Tabela, botao, combo, fmt, num
+from interface.editor_abas.util import Tabela, botao, fmt, num
 
 _KN = lambda v: fmt(v / 1e3)          # noqa: E731 — N → kN (formatado só quando a célula aparece)
 _KNM = lambda v: fmt(v / 1e6)         # noqa: E731 — N·mm → kN·m
@@ -21,60 +23,69 @@ class CargasEditorMixin:
     def _aba_cargas(self):
         w = QWidget()
         v = QVBoxLayout(w)
-        v.addWidget(QLabel("Padrões de carga (multiplicador do peso próprio: 1 no padrão de carga permanente). "
-                           "Tipo = Design Type do SAP2000 (Dead, Live, Wind…): é com ele que a aba Norma gera as "
-                           "combinações de cada norma."))
-        self.t_pad = Tabela(["Padrão", "Peso próprio ×", "Tipo"], so_leitura=(0,))
-        self.t_pad.cellChanged.connect(self._pad_editado)
+        lb = QLabel("Padrões de carga (peso próprio × : 1 no padrão de carga permanente; Tipo = Design Type do "
+                    "SAP2000, com que a aba Norma gera as combinações).")
+        lb.setWordWrap(True)
+        v.addWidget(lb)
+        self.t_pad = Tabela(["Padrão", "Peso próprio ×", "Tipo"], consulta=True)
         self.t_pad.setMaximumHeight(120)
         v.addWidget(self.t_pad)
-        h = QHBoxLayout()
-        self.e_pad = QLineEdit("LIVE")
-        h.addWidget(self.e_pad)
-        h.addWidget(botao("Novo padrão", self._novo_padrao))
-        h.addWidget(botao("Remover selecionado", self._remover_padrao))
-        v.addLayout(h)
         v.addWidget(QLabel("Cargas nodais (eixos globais; gravidade = −Z)"))
         self.t_cn = TabelaModelo(["Padrão", "Nó", "Fx (kN)", "Fy (kN)", "Fz (kN)", "Mx (kN·m)", "My (kN·m)", "Mz (kN·m)"],
-                                 formatos={2: _KN, 3: _KN, 4: _KN, 5: _KNM, 6: _KNM, 7: _KNM})
-        self.t_cn.cellChanged.connect(lambda *_: self._cargas_editadas())
+                                 formatos={2: _KN, 3: _KN, 4: _KN, 5: _KNM, 6: _KNM, 7: _KNM}, consulta=True)
         v.addWidget(self.t_cn)
-        h = QHBoxLayout()
-        h.addWidget(botao("Nova carga nodal", lambda: self._nova_linha_carga(self.t_cn)))
-        h.addWidget(botao("Colar do Excel", lambda: self.colar(self.t_cn)))
-        h.addWidget(botao("Remover", lambda: self._remover_linhas(self.t_cn)))
-        v.addLayout(h)
-        v.addWidget(QLabel("Cargas distribuídas nas barras (Gravity = para baixo; a/b a partir do nó I; b vazio = L)"))
+        v.addWidget(QLabel("Cargas distribuídas nas barras (a/b a partir do nó I)"))
         self.t_cd = TabelaModelo(["Padrão", "Barra", "Direção", "q início (kN/m)", "q fim (kN/m)", "a (mm)", "b (mm)"],
-                                 formatos={3: fmt, 4: fmt, 5: _MM, 6: _MM})
-        self.t_cd.cellChanged.connect(lambda *_: self._cargas_editadas())
+                                 formatos={3: fmt, 4: fmt, 5: _MM, 6: _MM}, consulta=True)
         v.addWidget(self.t_cd)
-        h = QHBoxLayout()
-        h.addWidget(botao("Nova carga distribuída", lambda: self._nova_linha_carga(self.t_cd)))
-        h.addWidget(botao("Colar do Excel", lambda: self.colar(self.t_cd)))
-        h.addWidget(botao("Remover", lambda: self._remover_linhas(self.t_cd)))
-        v.addLayout(h)
+        self._cn_chaves, self._cd_chaves = [], []        # linha → chave da árvore ("nodal"/"dist", padrão, índice…)
+        self._consulta(v, "Cargas", [self.t_pad, self.t_cn, self.t_cd])
+        f = self._form("Cargas")
+        g = QGroupBox("Padrões de carga")
+        gl = QGridLayout(g)
+        self.e_pad = QLineEdit("LIVE")
+        gl.addWidget(self.e_pad, 0, 0)
+        gl.addWidget(botao("Novo padrão", self._novo_padrao), 0, 1)
+        bt = botao("Remover o padrão selecionado", self._remover_padrao)
+        bt.setToolTip("Remove o padrão selecionado na tabela de padrões (à direita), se não estiver em combinação")
+        gl.addWidget(bt, 1, 0, 1, 2)
+        f.addWidget(g)
+        for t, titulo, tipo, rot in ((self.t_cn, "Cargas nodais", "no", "Força no nó… (painel de cargas)"),
+                                     (self.t_cd, "Cargas distribuídas", "dist", "Distribuída na barra…")):
+            g = QGroupBox(titulo)
+            gl = QGridLayout(g)
+            bt = botao(rot, lambda _=False, t=t, tipo=tipo: self._nova_carga_painel(t, tipo))
+            bt.setToolTip("Abre o painel de cargas: clique nos nós/barras da vista, direção e valor")
+            gl.addWidget(bt, 0, 0, 1, 2)
+            bt = botao("Colar do Excel", lambda _=False, t=t: self.colar(t))
+            bt.setToolTip("Linhas copiadas do Excel, colunas na ordem da tabela à direita (tabulação ou ';')")
+            gl.addWidget(bt, 1, 0)
+            bt = botao("Remover selecionadas", lambda _=False, t=t: self._remover_linhas(t))
+            bt.setToolTip("Remove as cargas selecionadas nesta tabela (à direita)")
+            gl.addWidget(bt, 1, 1)
+            f.addWidget(g)
         self._aba(w, "Cargas")
 
-    def _combo_pad(self, atual):
-        """Caixa do padrão da carga — adiada (Tabela.preencher): modelo com 100 000 cargas nodais criava 100 000
-        caixas ao abrir (~15 min, 17/dez)."""
-        return ComboAdiado(list(self.m.padroes), atual, lambda _: self._cargas_editadas())
+    def _nova_carga_painel(self, t, tipo: str):
+        """Carga nova pelo painel de cargas da janela; editor solto (sem janela): linha zerada, como antes."""
+        jan = self._janela_principal()
+        if jan is not None and hasattr(jan, "abrir_carga_clique"):
+            return jan.abrir_carga_clique(tipo)
+        return self._nova_linha_carga(t)
 
     def _carregar_cargas(self):
-        from nucleo.normas.combinacoes import TIPOS_SAP
-        self.t_pad.preencher([[p.nome, fmt(p.peso_proprio),
-                               combo(TIPOS_SAP, M.tipo_padrao(p), lambda t, nm=p.nome: self._tipo_padrao(nm, t))]
-                              for p in self.m.padroes.values()])
+        self.t_pad.preencher([[p.nome, fmt(p.peso_proprio), M.tipo_padrao(p)] for p in self.m.padroes.values()])
         cn, cd = [], []
+        self._cn_chaves, self._cd_chaves = [], []
         for p in self.m.padroes.values():
-            for j, F in p.nos:                     # números crus: a tabela formata só o que aparece (TabelaModelo)
-                cn.append([self._combo_pad(p.nome), j, *F[:6]])
-            for c in p.barras:
-                for a, b, qa, qb in c.trechos:
-                    cd.append([self._combo_pad(p.nome), c.barra,
-                               ComboAdiado(DIRS, M.direcao_nome(c.direcao), lambda _: self._cargas_editadas()),
-                               qa, qb, a, b])
+            for k, (j, F) in enumerate(p.nos):    # números crus: a tabela formata só o que aparece (TabelaModelo)
+                cn.append([p.nome, j, *F[:6]])
+                self._cn_chaves.append(("nodal", p.nome, k))
+            for k, c in enumerate(p.barras):
+                d = M.direcao_nome(c.direcao)
+                for t, (a, b, qa, qb) in enumerate(c.trechos):
+                    cd.append([p.nome, c.barra, d, qa, qb, a, b])
+                    self._cd_chaves.append(("dist", p.nome, k) + ((t,) if t else ()))
         self.t_cn.preencher(cn)
         self.t_cd.preencher(cd)
 
@@ -137,7 +148,7 @@ class CargasEditorMixin:
                 if c[0] not in self.m.padroes:
                     if n == 0:                                 # cabeçalho copiado junto
                         continue
-                    raise ValueError(f"linha {n + 1}: padrão '{c[0]}' não existe (crie na tabela de padrões)")
+                    raise ValueError(f"linha {n + 1}: padrão '{c[0]}' não existe (crie em Padrões de carga)")
                 if t is self.t_cn:
                     j = int(num(c[1]))
                     if j not in self.m.juntas:

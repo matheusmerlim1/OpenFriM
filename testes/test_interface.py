@@ -52,22 +52,26 @@ def test_modelar_na_tela_e_analisar(app, tmp_path):
     igs.write_text(_iges([(110, 0, [0, 0, 0, 0, 0, 3000], 0), (110, 0, [0, 0, 3000, 4000, 0, 3000], 0),
                           (110, 0, [4000, 0, 3000, 4000, 0, 0], 0)]), encoding="latin-1")
     assert len(j.importar_iges(str(igs), "W150X29.8", grupos=[], tol=1.0)) == 3
-    for i in range(ed.t_nos.rowCount()):                                  # apoios nos nós de cota 0
-        if ed.t_nos.texto(i, 3) == "0":
-            ed.t_nos.cellWidget(i, 4).setCurrentText("Engaste")
+    base = [int(ed.t_nos.texto(i, 0)) for i in range(ed.t_nos.rowCount()) if ed.t_nos.texto(i, 3) == "0"]
+    ed.editar("Nós", ("nos", base))                                      # apoios nos nós de cota 0 (painel esquerdo)
+    p = ed.paineis["Nós"]
+    p.campos["apoio"].setCurrentIndex(p.campos["apoio"].findData("Engaste"))
+    assert ed.aplicar_edicao()
     assert len(j.proj.sap.restricoes) == 2
     ed.e_pad.setText("LIVE")
     ed._novo_padrao()
-    ed._nova_linha_carga(ed.t_cd)                                        # carga distribuída na barra 1 …
-    linha = ed.t_cd.rowCount() - 1
-    ed.t_cd.cellWidget(linha, 0).setCurrentText("LIVE")
-    ed.t_cd.setItem(linha, 1, QtWidgets.QTableWidgetItem("2"))           # … trocada para a viga, 3 kN/m
-    ed.t_cd.setItem(linha, 3, QtWidgets.QTableWidgetItem("3"))
+    j.abrir_carga_clique("dist", "LIVE")                                 # carga distribuída na viga (barra 2), 3 kN/m
+    j.cc_definir_selecao([2])
+    j.pcc.campos["direcao"].setCurrentIndex(j.pcc.campos["direcao"].findData("Gravity"))
+    j.pcc.campos["valor"].setValue(3.0)
+    assert j.cc_aplicar(False)
     c = j.proj.sap.padroes["LIVE"].barras
     assert len(c) == 1 and c[0].barra == 2 and c[0].trechos[0][2] == 3.0
     ed.e_comb.setText("C1")
     ed._nova_combo()
-    ed.t_comb.setItem(0, 2, QtWidgets.QTableWidgetItem("1,2 DEAD + 1,6 LIVE"))
+    ed.editar("Combinações", ("combo", "C1"))                            # fatores pelo painel da esquerda
+    ed.paineis["Combinações"].campos["fatores"].setText("1,2 DEAD + 1,6 LIVE")
+    assert ed.aplicar_edicao()
     assert j.proj.sap.combos["C1"]["casos"] == [("DEAD", 1.2), ("LIVE", 1.6)]
     ed.cb_metodo.setCurrentText("LRFD")
     assert j.proj.sap.preferencias_aco["Provision"] == "LRFD"
@@ -183,7 +187,7 @@ def test_aba_norma_preenche_e_gera_combinacoes_e_compara(app, tmp_path):
     j = Janela(fora_da_tela=True)
     j._carregar(Projeto.abrir(M.escrever_s2k(m, tmp_path / "v.$2k"), tmp_path / "t"))
     ed = j.editor
-    assert ed.t_pad.cellWidget(1, 2).currentText() == "Wind"                    # coluna Tipo na aba Cargas
+    assert ed.t_pad.texto(1, 2) == "Wind"                                       # coluna Tipo na aba Cargas
     ed.cb_norma.setCurrentText("API RP 2A-WSD")
     assert ed.e_combos13.text() == "C1" and "1/3 em: C1" in ed.lb_preset.text()  # preenchido pela norma
     ed.cb_norma.setCurrentText("NBR 8800:2008")

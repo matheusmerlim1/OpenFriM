@@ -221,8 +221,10 @@ class CargasMixin:
         from interface.estudo_pm import arvore_features as AF
         if AF.editar(self, ch):
             return
-        if ch[0] in ("carga_area", "grupo_area", "area", "grupo_areas"):   # áreas e cargas de área: aba Áreas
-            self.mostrar_aba("Áreas")
+        if ch[0] in ("carga_area", "grupo_area", "area", "grupo_areas"):   # áreas e cargas de área: painel Áreas
+            item = (("area", ch[1]) if ch[0] == "area" else ("carga_area", ch[1], ch[2]) if ch[0] == "carga_area"
+                    else None)
+            self.editor.editar("Áreas", item)
             return
         if ch[0] in ("combo", "grupo_combos"):
             self.nova_combinacao(ch[1] if ch[0] == "combo" else None)
@@ -266,8 +268,8 @@ class CargasMixin:
         if ch[0] in ("grupo_pecas", "secao"):
             self.esb.abrir_membro()
             return
-        if ch[0] == "material":
-            self.mostrar_aba("Materiais")
+        if ch[0] == "material":                            # painel Materiais à esquerda (22/dez)
+            self.editor.editar("Materiais", ("material", ch[1]))
             return
         if ch[0] == "peso_proprio":
             self._arvore_acao("peso_proprio", ch[1])

@@ -1,7 +1,9 @@
-"""Painel "Modelo": edição por tabelas (nós, barras, seções, materiais, cargas, combinações, norma).
+"""Painel "Modelo" (coluna da direita): tabelas de nós, barras, seções, materiais, cargas, áreas, combinações e norma.
 
-Unidades na tela: mm, kN, kN/m, kN·m, MPa, kN/m³ (internamente N e mm). Toda edição vai direto para o ModeloSAP e
-emite `mudou`; a janela descarta resultados velhos e redesenha.
+22/dez (pedido do usuário): as tabelas são SÓ DE CONSULTA — seleção, ordenação, cópia e o sincronismo com a vista
+continuam; o que entra no modelo entra pelo painel de edição que aparece à esquerda (interface/editor_abas/edicao.py:
+duplo clique numa linha ou Editar…). Unidades na tela: mm, kN, kN/m, kN·m, MPa, kN/m³ (internamente N e mm). Toda
+edição vai direto para o ModeloSAP e emite `mudou`; a janela descarta resultados velhos e redesenha.
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ from interface.editor_abas.nos_barras import NosBarrasMixin
 from interface.editor_abas.secoes_materiais import SecoesMateriaisMixin
 from interface.editor_abas.cargas import CargasEditorMixin
 from interface.editor_abas.combos_norma import CombosNormaMixin
+from interface.editor_abas.edicao import EdicaoMixin
 
 
 LINHAS_GRANDE = 5000           # nós + barras + cargas: acima disto as abas pesadas carregam só quando vistas
@@ -28,13 +31,14 @@ def linhas_modelo(m) -> int:
     return n
 
 
-class EditorModelo(NosBarrasMixin, SecoesMateriaisMixin, CargasEditorMixin, CombosNormaMixin, QWidget):
+class EditorModelo(EdicaoMixin, NosBarrasMixin, SecoesMateriaisMixin, CargasEditorMixin, CombosNormaMixin, QWidget):
     mudou = Signal()
     barra_escolhida = Signal(int)
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.m = None
+        self.forms, self.paineis = {}, {}                 # comandos e painéis de edição da esquerda (por aba)
         v = QVBoxLayout(self)
         v.setContentsMargins(2, 2, 2, 2)
         self.abas = QTabWidget()
@@ -56,6 +60,8 @@ class EditorModelo(NosBarrasMixin, SecoesMateriaisMixin, CargasEditorMixin, Comb
 
     # ---- comum -------------------------------------------------------------------------------------------------
     def definir_modelo(self, m):
+        if self._edicao:                                   # outro modelo: painel de edição do anterior fecha
+            self.fechar_edicao()
         self.m = m
         self.setEnabled(m is not None)
         self.recarregar()
@@ -73,11 +79,12 @@ class EditorModelo(NosBarrasMixin, SecoesMateriaisMixin, CargasEditorMixin, Comb
             for f in (self._carregar_nos, self._carregar_barras, self._carregar_secoes, self._carregar_materiais,
                       self._carregar_cargas, self.aba_areas.carregar, self._carregar_combos, self._carregar_norma):
                 f()
-            return
-        self._pendentes = pesadas
-        for f in (self._carregar_secoes, self._carregar_materiais, self._carregar_combos, self._carregar_norma):
-            f()
-        self._carregar_pendente()
+        else:
+            self._pendentes = pesadas
+            for f in (self._carregar_secoes, self._carregar_materiais, self._carregar_combos, self._carregar_norma):
+                f()
+            self._carregar_pendente()
+        self._atualizar_edicao()
 
     def _carregar_pendente(self, forcar: bool = False):
         """Preenche a aba atual se ela ficou para depois (só com o painel na tela, ou forcar=True: print da janela

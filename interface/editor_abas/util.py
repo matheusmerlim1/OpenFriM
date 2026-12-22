@@ -36,7 +36,10 @@ def escrever_fatores(casos) -> str:
 
 
 class Tabela(QTableWidget):
-    def __init__(self, colunas, so_leitura=()):
+    """consulta=True (painel Modelo, 22/dez): tabela só de consulta — nenhuma célula editável; o que se insere no
+    modelo vai pelo painel de edição da esquerda (duplo clique na linha)."""
+
+    def __init__(self, colunas, so_leitura=(), consulta: bool = False):
         super().__init__(0, len(colunas))
         self.setHorizontalHeaderLabels(colunas)
         from interface.tabela_colunas import configurar
@@ -44,7 +47,9 @@ class Tabela(QTableWidget):
         self.horizontalHeader().setStretchLastSection(True)
         self.verticalHeader().setVisible(False)
         self.setSelectionBehavior(QAbstractItemView.SelectRows)
-        self.so_leitura = set(so_leitura)
+        self.so_leitura = set(range(len(colunas))) if consulta else set(so_leitura)
+        if consulta:
+            self.setEditTriggers(QAbstractItemView.NoEditTriggers)
 
     def preencher(self, linhas):
         """Linhas da tabela. ComboAdiado: em tabela grande (> LIMITE_COMBOS linhas) a célula mostra o texto e a

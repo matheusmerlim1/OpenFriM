@@ -161,7 +161,8 @@ def test_membro_por_coordenadas_pela_faixa(j):
     assert DA.chave_de(bt) == "generico:tabela"                              # não a cena do Membro estrutural
     j.ac_membro_coord.trigger()
     ed = j.editor
-    assert ed.abas.tabText(ed.abas.currentIndex()) == "Barras"
+    assert j.edicao_modelo_aberta() == "Barras"                              # painel da esquerda (22/dez)
+    assert ed.paineis["Barras"].isAncestorOf(ed.cx_barra_nova)
     ed.e_p1[0].setText("0, 0, 0")
     ed.e_p1[0].editingFinished.emit()                                        # colado num campo: vai para os três
     assert [e.text() for e in ed.e_p1] == ["0", "0", "0"]

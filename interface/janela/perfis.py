@@ -10,7 +10,8 @@ class PerfisMixin:
     """Materiais, Meus perfis, editor de perfil e ações da árvore. (parte de Janela)."""
 
     def mostrar_aba(self, titulo: str):
-        """Aba do painel Modelo (Nós, Barras, Seções, Materiais, Cargas, Combinações, Norma)."""
+        """Aba do painel Modelo (Nós, Barras, Seções, Materiais, Cargas, Combinações, Norma) — só consulta (22/dez);
+        editar: editor.editar(aba), painel da esquerda."""
         self.esconder_direita(False)
         d = self._docks["Modelo"]
         d.show()
@@ -23,15 +24,15 @@ class PerfisMixin:
         return False
 
     def barra_por_coordenadas(self):
-        """Faixa › Membro por coordenadas (19/dez): abre a aba Barras do painel Modelo na caixa "Nova barra por
-        coordenadas" (pontas X, Y, Z e perfil — a mesma do painel, sem lógica repetida), com o cursor no X do início."""
+        """Faixa › Membro por coordenadas (19/dez): abre o painel de edição Barras à ESQUERDA (22/dez; antes era a aba
+        Barras da direita) na caixa "Nova barra por coordenadas" (pontas X, Y, Z e perfil), com o cursor no X do
+        início."""
         if not self.proj:
             self.novo()
-        self.mostrar_aba("Barras")
         ed = self.editor
-        ed._carregar_pendente(forcar=True)
-        sa = ed.abas.currentWidget()
-        if hasattr(sa, "ensureWidgetVisible"):
+        ed.editar("Barras", ed.item_selecionado("Barras"))
+        sa = self._areas_edicao().get("Barras")
+        if sa is not None:
             sa.ensureWidgetVisible(ed.cx_barra_nova)
         ed.e_p1[0].setFocus()
         ed.e_p1[0].selectAll()

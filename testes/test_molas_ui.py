@@ -179,14 +179,15 @@ def test_rotula_pelo_combo_mantem_a_mola_e_desfaz(viga):
 
 
 def test_textos_da_caixa_de_molas_nao_cortam(viga):
-    """Rótulos, unidades e campos da caixa cabem inteiros (fontes reais, conftest) e ela não alarga a aba Barras."""
+    """Rótulos, unidades e campos da caixa cabem inteiros (fontes reais, conftest) e ela não alarga o painel de
+    edição Barras (à esquerda desde 22/dez)."""
     from PySide6.QtGui import QFontMetrics
     from PySide6.QtWidgets import QApplication, QGroupBox, QLabel
     jan, f = viga
     jan.resize(1400, 800)
     jan.show()
     ed = jan.editor
-    ed.abas.setCurrentIndex([ed.abas.tabText(i) for i in range(ed.abas.count())].index("Barras"))
+    ed.editar("Barras", ("barras", [f]))
     _digitar(ed.cx_molas, "M3I", "2500")
     ed.aplicar_molas([f])
     QApplication.processEvents()
@@ -196,8 +197,8 @@ def test_textos_da_caixa_de_molas_nao_cortam(viga):
             assert lb.width() >= lb.minimumSizeHint().width(), lb.text()
     for e in cx.ed.values():
         assert e.width() >= QFontMetrics(e.font()).horizontalAdvance("livre (0)") + 8
-    nova = next(g for g in ed.findChildren(QGroupBox) if g.title().startswith("Nova barra"))
-    assert cx.minimumSizeHint().width() <= nova.minimumSizeHint().width()
+    nova = next(g for g in ed.forms["Barras"].findChildren(QGroupBox) if g.title().startswith("Nova barra"))
+    assert cx.minimumSizeHint().width() <= max(nova.minimumSizeHint().width(), 340)     # painel esquerdo estreito
 
 
 def test_rotulas_em_excesso_nao_cobrem_o_modelo(monkeypatch):

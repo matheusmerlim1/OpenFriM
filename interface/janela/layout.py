@@ -199,7 +199,8 @@ class LayoutMixin:
         self._ponto_ini = None
         if self.desenhando:
             sec = self.editor.cb_secao_nova.currentText()
-            self.log(f"Desenhar barra: clique no início e no fim (perfil {sec}; troque na aba Barras). Perto de um nó "
-                     f"o clique gruda nele; fora, cai no plano Z = {self.sp_plano.value():.0f} mm, grade de "
-                     f"{self.sp_grade.value():.0f} mm. Botão direito ou Esc termina a sequência; D sai do modo.")
+            self.log(f"Desenhar barra: clique no início e no fim (perfil {sec}; troque em Membro por coordenadas). "
+                     f"Perto de um nó o clique gruda nele; fora, cai no plano Z = {self.sp_plano.value():.0f} mm, "
+                     f"grade de {self.sp_grade.value():.0f} mm. Botão direito ou Esc termina a sequência; D sai do "
+                     "modo.")
         self.desenhar()
