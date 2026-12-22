@@ -105,8 +105,9 @@ def _conferir_modelo(m: ModeloSAP, aviso, tol: float = 0.5):
                   + ", ".join(f"{m.nome_junta(a)}={m.nome_junta(b)}" for a, b in pares[:6]))
     formas = {}
     for f, b in m.barras.items():
-        sh = str(m.secoes.get(b.get("secao"), {}).get("Shape", ""))
-        if sh and sh not in FORMAS_VERIFICADAS:
+        sec = m.secoes.get(b.get("secao"), {}) or {}
+        sh = str(sec.get("Shape", ""))
+        if sh and sh not in FORMAS_VERIFICADAS and not sec.get("Concreto"):     # concreto: verificado na aba 8
             formas[sh] = formas.get(sh, 0) + 1
     if formas:
         aviso("barras analisadas mas SEM verificação de norma (só I, U e tubo): "
