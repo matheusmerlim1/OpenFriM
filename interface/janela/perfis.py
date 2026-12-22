@@ -127,6 +127,9 @@ class PerfisMixin:
         return novo
 
     def _arvore_acao(self, acao, p):
+        from interface.lingas_ui import acao as acao_linga
+        if acao_linga(self, acao, p):                            # converter em linga / voltar a barra (22/dez)
+            return None
         if acao == "ocultar":                                    # Ocultar / Mostrar esboço ou perfil
             return self.alternar_oculto(p)
         if acao == "chapa":                                      # Chapa com o esboço clicado na árvore

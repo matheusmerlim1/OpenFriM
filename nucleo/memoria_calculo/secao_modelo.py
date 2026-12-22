@@ -41,6 +41,11 @@ def escrever(doc, num, m, mats: list[str], usadas: list[str], figuras: dict, on,
         doc.tabela("Propriedades das seções", ["Seção", "Material", "d (mm)", "bf (mm)", "A (mm²)", "I33 (cm⁴)",
                                                "I22 (cm⁴)", "S33 (cm³)", "S22 (cm³)", "Z33 (cm³)", "J (cm⁴)", "kg/m"],
                    lin, fonte=7)
+        from nucleo.lingas import tabela_memoria       # lingas: dados do elemento, não perfil (22/dez)
+        tl = tabela_memoria(m)
+        if tl:
+            doc.par("Lingas (elemento só de tração: comprimida, fica frouxa e sem esforço; pontas sem momento):")
+            doc.tabela(*tl)
     if on("secoes") or on("secoes_props"):
         doc.figura(figuras.get("secoes"), "Modelo — seções (cores) e perfis em 3D")
         if on("secoes_props"):                     # detalhado (contas) ou resumido (figura e valores) — 21/dez

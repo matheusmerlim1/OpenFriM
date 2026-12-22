@@ -104,7 +104,7 @@ def _uf_max(ufs) -> float | str:
 
 def tracao(dados: list, daf: float, skl: float) -> tuple:
     cols = ["Linga", "Olhal", "F estática (kN)", "Situação", "UF"]
-    lin = [[d["linga"], d["nome"], _kn(d["x"]["F"]), "tracionada" if d["x"]["F"] > 0 else "COMPRIMIDA",
+    lin = [[d["linga"], d["nome"], _kn(d["x"]["F"]), "tracionada" if d["x"]["F"] > 0 else "FROUXA (comprimiria)",
             0.0 if d["x"]["F"] > 0 else math.inf] for d in dados]
     nota = ("Todas as lingas têm de ficar tracionadas na combinação ICAM_ESTATICO (os fatores multiplicam todas as "
             "forças igualmente, sem mudar o sinal). UF = 0 tracionada; ∞ comprimida.")

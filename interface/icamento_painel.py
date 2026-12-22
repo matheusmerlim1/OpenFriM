@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QGroupBox, QHB
 
 from interface.esboco.paineis import _cabecalho, _spin, botao_recarregar, estreitar
 from interface.icamento_criterios_ui import GrupoCriterios, eh_pacote, normas
+from interface.lingas_ui import GrupoLinga
 from nucleo import icamento as I
 
 AJUDA = ("Clique nos NÓS da vista para pôr/tirar os pontos de amarração (olhais) — ou digite o nó. A vista mostra o "
@@ -57,6 +58,10 @@ class PainelIcamento(QWidget):
         v.addWidget(self._grupo_gancho())
         v.addWidget(self._grupo_peso(padroes, peso))
         v.addWidget(self._grupo_fatores())
+        self.linga = GrupoLinga()                    # elemento linga (só tração, sem perfil — 22/dez)
+        self.linga.mudou.connect(self.mudou.emit)
+        self.sp_d = self.linga.sp_d
+        v.addWidget(self.linga)
         self.criterios = GrupoCriterios()            # pacote DNV-ST-N001 + AISC 360-16 completo (21/dez)
         v.addWidget(self.criterios)
         v.addStretch(1)
@@ -125,7 +130,7 @@ class PainelIcamento(QWidget):
         return g
 
     def _grupo_fatores(self) -> QGroupBox:
-        g = QGroupBox("Fatores e lingas")
+        g = QGroupBox("Fatores")
         f = QFormLayout(g)
         f.setRowWrapPolicy(QFormLayout.WrapLongRows)
         self.cb_norma = QComboBox()
@@ -144,9 +149,6 @@ class PainelIcamento(QWidget):
         self.sp_man = [_spin(1, 5, "", 2, x) for x in (2.0, 1.35, 2.0)]
         for t, s in zip(("Manual: barras do olhal", "Manual: demais barras", "Manual: olhal"), self.sp_man):
             f.addRow(_rotulo(t), s)
-        self.sp_d = _spin(5.0, 300.0, " mm", 0, 40.0)
-        self.sp_d.setToolTip("Diâmetro das lingas no modelo (só rigidez)")
-        f.addRow(_rotulo("Diâmetro das lingas (rigidez)"), self.sp_d)
         self.sp_lat = _spin(0.0, 20.0, " %", 1, 5.0)
         self.sp_lat.setToolTip("API RP 2A 5.4.2.1: força lateral no olhal = 5 % da carga estática da linga")
         f.addRow(_rotulo("Força lateral no olhal"), self.sp_lat)
@@ -197,7 +199,8 @@ class PainelIcamento(QWidget):
         """Parâmetros de nucleo/icamento.montar, menos olhais e altura (vêm da janela)."""
         return dict(padroes=self.padroes(), norma=self.cb_norma.currentText(), local=self.cb_local.currentText(),
                     skl=self.cb_skl.currentData(), contingencia=self.sp_cont.value(), diametro=self.sp_d.value(),
-                    lateral=self.sp_lat.value() / 100, manual=tuple(s.value() for s in self.sp_man))
+                    lateral=self.sp_lat.value() / 100, manual=tuple(s.value() for s in self.sp_man),
+                    linga=self.linga.dados())
 
     def carregar(self, prm: dict):
         """Campos a partir dos parâmetros gravados (nucleo/icamento_geo.ler_parametros)."""
@@ -207,10 +210,13 @@ class PainelIcamento(QWidget):
             ck.blockSignals(False)
         for w, f, x in ((self.cb_norma, "setCurrentText", prm["norma"]), (self.cb_local, "setCurrentText", prm["local"]),
                         (self.cb_skl, "setCurrentIndex", max(0, self.cb_skl.findData(prm["skl"]))),
-                        (self.sp_cont, "setValue", prm["contingencia"]), (self.sp_d, "setValue", prm["diametro"]),
+                        (self.sp_cont, "setValue", prm["contingencia"]),
                         (self.sp_lat, "setValue", prm["lateral"] * 100), (self.sp_min, "setValue", prm["angulo_min"]),
                         *((s, "setValue", x) for s, x in zip(self.sp_man, prm["manual"]))):
             w.blockSignals(True)
             getattr(w, f)(x)
             w.blockSignals(False)
+        self.linga.blockSignals(True)
+        self.linga.carregar(prm.get("linga") or {"tipo": "cabo", "d": prm["diametro"]})
+        self.linga.blockSignals(False)
         self._habilitar()

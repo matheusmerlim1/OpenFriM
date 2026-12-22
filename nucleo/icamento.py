@@ -4,7 +4,8 @@ Modelo de içamento (cópia do modelo; o original não muda):
   1. peso W e centro de gravidade: a estrutura apoiada (rótula) nos olhais com os padrões escolhidos; das reações
      saem W = ΣF3 e o CG em planta (equilíbrio de momentos);
   2. gancho na vertical do CG, a uma altura h acima do olhal mais alto (padrão: linga mais aberta a 60°);
-  3. uma linga (barra redonda, sem momento nas pontas) do gancho a cada olhal; gancho fixo;
+  3. uma linga (elemento linga, nucleo/lingas: só tração, sem momento nas pontas) do gancho a cada olhal;
+     gancho fixo;
   4. estabilização (sem isso o conjunto gira em torno do gancho — pêndulo e giro): translações horizontais de dois
      olhais escolhidas para travar os 3 giros (e o giro em torno da linha dos olhais, se só houver 2). Com o gancho
      sobre o CG estas reações dão ≈ 0 — o resíduo é conferido e informado;
@@ -164,10 +165,11 @@ def altura_automatica(m, olhais, cg, angulo: float = 60.0) -> float:
 
 def montar(m, olhais: list[int], padroes: list[str], norma: str, altura: float = 0.0, local: str = "Offshore",
            skl: float = 1.0, contingencia: float = 1.0, diametro: float = 40.0, lateral: float = 0.05,
-           manual=(2.0, 1.35, 2.0), motor: str = "interno") -> tuple:
-    """Modelo de içamento (cópia) → (modelo, resumo dict)."""
-    from .modelador import adicionar_barra, adicionar_no, definir_combinacao, definir_rotulas, secao_parametrica
-    from .modelador import material_padrao
+           manual=(2.0, 1.35, 2.0), motor: str = "interno", linga: dict | None = None) -> tuple:
+    """Modelo de içamento (cópia) → (modelo, resumo dict). linga = dados do elemento linga (nucleo/lingas: tipo,
+    d, wll, mbl, EA); sem ela, cabo de aço do diâmetro dado."""
+    from . import lingas as LG
+    from .modelador import adicionar_barra, adicionar_no, definir_combinacao
     if not padroes:
         raise ValueError("escolha os padrões de carga que formam o peso içado")
     if altura < 0:
@@ -189,15 +191,12 @@ def montar(m, olhais: list[int], padroes: list[str], norma: str, altura: float =
     n = copy.deepcopy(m)
     n.restricoes, n.atrito, n.chumbadores = {}, {}, {}
     gancho = adicionar_no(n, float(cg[0]), float(cg[1]), zmax + h, tol=0.0)
-    mat = SECAO                               # aço sem peso: o peso das lingas tiraria o gancho do CG
-    n.materiais[mat] = dict(n.materiais[material_padrao(n)], gama=0.0)
-    s = secao_parametrica(SECAO, "Pipe", mat, diametro, tw=diametro / 2)
-    s.update(Shape="Circle", t2=diametro)
-    n.secoes[SECAO] = s
+    dados = LG.normalizar({"tipo": "cabo", "d": diametro, **(linga or {}), "peso": 0.0})   # sem peso: o peso
+    nome = LG.secao(n, dados, SECAO)                      # das lingas tiraria o gancho do CG
     lingas = []
-    for j in olhais:
-        b = adicionar_barra(n, gancho, j, SECAO)
-        definir_rotulas(n, b, inicio=("M2I", "M3I"), fim=("M2J", "M3J"))
+    for j in olhais:                          # elemento linga: só tração (nucleo/cabos), pontas rotuladas
+        b = adicionar_barra(n, gancho, j, nome)
+        LG.definir(n, b, dados, nome)
         lingas.append(b)
     n.restricoes[gancho] = (True,) * 6
     estab = _estabilizar(n, olhais, n.juntas[gancho])

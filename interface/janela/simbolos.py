@@ -85,6 +85,8 @@ class SimbolosMixin:
         Devolve o nº de rótulos de cinta."""
         from interface.esboco.cores import paleta
         from nucleo import cintas as CI
+        from interface.lingas_ui import desenhar as desenhar_lingas      # lingas: cabo fino / frouxa tracejada
+        desenhar_lingas(self, pl, rod)
         m = self.proj.sap
         if not m.links:
             return 0

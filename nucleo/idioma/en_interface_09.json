@@ -1,0 +1,41 @@
+{
+ "exato": {
+  "Lingas (elemento só de tração)": "Slings (tension-only element)",
+  "Cabo de aço": "Steel wire rope",
+  "Corrente": "Chain",
+  "Cinta sintética (poliéster)": "Synthetic sling (polyester)",
+  "Diâmetro do elo": "Link diameter",
+  "Largura": "Width",
+  "WLL / CMT": "WLL / SWL",
+  "MBL (opcional)": "MBL (optional)",
+  "EA (rigidez axial)": "EA (axial stiffness)",
+  "editar": "edit",
+  "Linga": "Sling",
+  "Editar linga": "Edit sling",
+  "Converter em linga": "Convert to sling",
+  "Converter em linga…": "Convert to sling…",
+  "Editar linga…": "Edit sling…",
+  "Voltar a barra comum (perfil)": "Back to ordinary member (section)",
+  "Excluir linga (Del)": "Delete sling (Del)",
+  "Fatores": "Factors",
+  "Tipo da linga: define o EA típico (a linga nunca trabalha à compressão)": "Sling type: sets the typical EA (the sling never works in compression)",
+  "Carga de trabalho (WLL/CMT) da linga; 0 = não informada": "Sling working load limit (WLL/SWL); 0 = not given",
+  "Carga mínima de ruptura (MBL) do certificado; 0 = não informada": "Minimum breaking load (MBL) from the certificate; 0 = not given",
+  "Lingas (elemento só de tração, sem perfil). Duplo clique: editar todas.": "Slings (tension-only element, no section). Double-click: edit all.",
+  "Duplo clique: editar. Botão direito: voltar a barra comum ou excluir.": "Double-click: edit. Right-click: back to ordinary member or delete.",
+  "EA típico pelo tipo e pela dimensão (valor de referência: cabo de aço 0,5·π·d²/4 × 100 GPa; corrente ≈ 85·d² kN; cinta de poliéster WLL·g/3 %). Marque \"editar\" para usar o do fabricante.": "Typical EA from the type and size (reference value: wire rope 0.5·π·d²/4 × 100 GPa; chain ≈ 85·d² kN; polyester sling WLL·g/3 %). Tick \"edit\" to use the manufacturer's value.",
+  "Lingas (elemento só de tração: comprimida, fica frouxa e sem esforço; pontas sem momento):": "Slings (tension-only element: in compression it goes slack with no force; ends without moment):",
+  "Lingas": "Slings",
+  "tracionada": "in tension"
+ },
+ "modelos": {
+  "Lingas — {}": "Slings — {0}",
+  "{} barra(s). A linga não usa perfil: só trabalha à tração (comprimida, fica frouxa e sem esforço); pontas sem momento.": "{0} member(s). The sling uses no section: it only works in tension (in compression it goes slack with no force); ends without moment.",
+  "Linga: {} barra(s) — {}, EA = {} kN, só tração (Ctrl+Z desfaz).": "Sling: {0} member(s) — {1}, EA = {2} kN, tension only (Ctrl+Z undoes).",
+  "Linga → barra comum: {} barra(s) com o perfil {} (trabalha à compressão de novo; Ctrl+Z desfaz).": "Sling → ordinary member: {0} member(s) with section {1} (works in compression again; Ctrl+Z undoes).",
+  "Linga(s) excluída(s): {} (Ctrl+Z desfaz).": "Sling(s) deleted: {0} (Ctrl+Z undoes).",
+  "{} kN (típico)": "{0} kN (typical)",
+  "Linga {} ({} {} mm): T máx = {} kN ({}){} — {}": "Sling {0} ({1} {2} mm): T max = {3} kN ({4}){5} — {6}",
+  "FROUXA em {}": "SLACK in {0}"
+ }
+}

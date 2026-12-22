@@ -36,6 +36,8 @@ def abre_no_duplo(arv, ch) -> bool:
 def chave_del(arv, ch):
     """Chave para o sinal excluir no Del: vários perfis → ("membros", …); vários itens → ("varios", …); um → ele."""
     from PySide6.QtCore import Qt as _Qt
+    if ch and ch[0] == "linga":                    # linga: exclusão própria (interface/lingas_ui)
+        return ch
     sel = [it.data(0, _Qt.UserRole) for it in arv.selectedItems()]
     sel = [tuple(c) for c in sel if excluivel(c)]
     if len(sel) > 1:

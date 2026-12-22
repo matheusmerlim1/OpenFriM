@@ -195,7 +195,7 @@ def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> 
     ks = fatores(sap, pelo_obj)                      # comprimentos destravados por eixo, como o SAP2000 (19/dez)
     itens, info, secs = [], [], {}
     for f, b in sorted(sap.barras.items()):
-        if f not in com:
+        if f not in com or b.get("linga"):           # linga (nucleo/lingas): cabo/corrente/cinta, não é perfil
             continue
         s = sap.secoes[b["secao"]]
         if str(s.get("Shape", "")) not in formas and not (norma.startswith("NBR") and verificavel(s)):
