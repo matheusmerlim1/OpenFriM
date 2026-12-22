@@ -135,7 +135,7 @@ def verificar(e: dict) -> dict:
 def aneis(e: dict) -> list[np.ndarray]:
     """Anéis da seção (externos anti-horários, furos horários), na ordem: maior externo primeiro."""
     v = verificar(e)
-    if v["soltas"]:
+    if not v["fechado"]:
         raise ValueError(v["msg"])
     rs = regioes(e)
     sel = selecionadas(e, rs)
