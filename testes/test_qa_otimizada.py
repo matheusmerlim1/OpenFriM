@@ -94,3 +94,48 @@ def test_variantes_rodam_numa_copia_tirada_ao_clicar_rodar(app, tmp_path):
     finally:
         j.modificado = False
         j.close()
+
+
+_FECHAR = r'''
+import os, sys, time, tempfile
+from pathlib import Path
+sys.path.insert(0, os.getcwd())
+from PySide6.QtWidgets import QApplication
+app = QApplication([])
+from interface.app import Janela
+from interface.janela.otimizada import abrir
+from testes.test_otimizacao_nucleo import H0, trelica_pequena
+j = Janela(fora_da_tela=True)
+j._carregar(trelica_pequena(Path(tempfile.mkdtemp())))
+d = abrir(j)
+for n, ck in d.ck_normas.items():
+    ck.setChecked(n in ("AISC 360-16", "NBR 8800:2008"))
+ln = next(x for x in d.linhas if x.var["chave"] == H0)
+ln.ck.setChecked(True)
+ln.barra.definir(5, 5)
+d.rodar()
+t = time.time()
+while not d.resultados and time.time() - t < 60:
+    app.processEvents()
+    time.sleep(0.02)
+j.modificado = False
+j.close()
+import shiboken6
+shiboken6.delete(j)
+print("OK", flush=True)
+'''
+
+
+def test_fechar_o_programa_com_variantes_rodando_nao_cai(tmp_path):
+    """Bug: fechar a janela principal (ou reiniciar para trocar o idioma) com a Análise otimizada rodando deixava a
+    janela dela aberta e, ao sair, o QThread era destruído rodando — o programa caía (código 127). Agora a
+    janela principal fecha a da otimizada, que cancela e espera a linha de fundo."""
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+    raiz = Path(__file__).resolve().parent.parent
+    env = dict(os.environ, QT_QPA_PLATFORM="offscreen", PYTHONIOENCODING="utf-8")
+    r = subprocess.run([sys.executable, "-P", "-c", _FECHAR], cwd=raiz, env=env, capture_output=True, text=True,
+                       timeout=240)
+    assert r.returncode == 0 and "OK" in r.stdout, (r.returncode, r.stderr[-800:])

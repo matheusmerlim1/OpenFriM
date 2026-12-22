@@ -211,6 +211,9 @@ class Janela(MenusMixin, BarraArquivoMixin, RibbonMixin, ArquivoMixin, AnaliseMi
             ev.accept()
             if hasattr(self, "_anim_timer"):
                 self._anim_timer.stop()
+            otim = getattr(self, "dlg_otimizada", None)
+            if otim is not None:                    # variantes rodando: para a linha de fundo antes de sair
+                otim.close()
             if getattr(self, "_servidor_instancia", None) is not None:
                 self._servidor_instancia.fechar()           # 2º clique duplo não manda mais para esta janela
             try:

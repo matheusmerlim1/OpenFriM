@@ -248,8 +248,9 @@ class DialogoOtimizada(QDialog):
         n = min(self.total(), F.LIMITE_RODADAS)
         self.barra.setRange(0, n)
         self.barra.setValue(0)
-        self._rod = Rodador(_foto(self.proj), self.variaveis, self.valores_por_variavel(), normas, self.sp_fator.value(),
-                            self.cb_motor.currentData() or "interno", self.cb_fonte.currentData(), F.LIMITE_RODADAS)
+        self._rod = Rodador(_foto(self.proj), self.variaveis, self.valores_por_variavel(), normas,
+                            self.sp_fator.value(), self.cb_motor.currentData() or "interno",
+                            self.cb_fonte.currentData(), F.LIMITE_RODADAS)
         self._rod.progresso.connect(self._progresso)
         self._rod.variante.connect(self._variante)
         self._rod.terminou.connect(self._terminou)
@@ -355,7 +356,7 @@ class DialogoOtimizada(QDialog):
 
     def closeEvent(self, ev):
         self.cancelar()
-        if self._th is not None:
-            self._th.quit()
-            self._th.wait(5000)
+        if self._th is not None:                    # espera a norma que está rodando (cancelar é checado entre elas):
+            self._th.quit()                         # com timeout, o QThread era destruído rodando e o programa caía
+            self._th.wait()
         super().closeEvent(ev)
