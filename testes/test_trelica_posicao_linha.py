@@ -39,3 +39,8 @@ def test_sobe_ref_centro_e_um_banzo():
     assert TG.sobe_ref(1, 600, 800, 0, "baixo") == 0.0
     assert TG.sobe_ref(4, 600, 800, 0, "baixo") == pytest.approx(400.0)
     assert np.isclose(TG.sobe_ref(3, 600, 800, 0, "cima"), -800 * 2 / 3)
+
+
+def test_campo_posicao_e_o_primeiro_do_painel():
+    from interface.esboco.acoes_trelica import CONF_TRELICA
+    assert CONF_TRELICA["trelica"][2][0][0] == "ref_h"

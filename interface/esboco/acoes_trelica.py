@@ -45,7 +45,8 @@ def _perfis(papeis) -> list[tuple]:
 CONF_TRELICA = {
     "trelica": ("Treliça (N tubos)", "Clique nas linhas do esboço que viram treliça (clique de novo tira). Cada "
                 "linha é o eixo da treliça. Linha que já é treliça abre para editar.",
-                [("tubos", "Tubos na seção (2 plana, 3 triângulo, 4 retângulo, 5+ polígono)", "num", 3,
+                [("ref_h", "Posição da treliça na linha", "opcao", "centro", TG.REF_H),   # no alto (22/dez)
+                 ("tubos", "Tubos na seção (2 plana, 3 triângulo, 4 retângulo, 5+ polígono)", "num", 3,
                   (1.0, 20.0, "", 0)),
                  ("b0", "Largura no início", "num", T3.PADRAO["b0"], _MM),
                  ("h0", "Altura no início", "num", T3.PADRAO["h0"], _MM),
@@ -59,7 +60,6 @@ CONF_TRELICA = {
                  ("planta_n", "Planta a cada N painéis", "num", 1.0, (1.0, 1000.0, "", 0)),
                  ("pontas", "Pontas", "opcao", "ambas", TG.PONTAS),
                  ("mont_pontas", "Montantes nas pontas", "opcao", True, _SIM_NAO),
-                 ("ref_h", "Posição da treliça na linha", "opcao", "centro", TG.REF_H),
                  ("recuo0", "Recuo no início (− = balanço)", "num", 0.0, (-1e5, 1e5, " mm", 1)),
                  ("recuo1", "Recuo no fim (− = balanço)", "num", 0.0, (-1e5, 1e5, " mm", 1)),
                  ("rotuladas", "Ligações", "opcao", True, _SIM_NAO)]
