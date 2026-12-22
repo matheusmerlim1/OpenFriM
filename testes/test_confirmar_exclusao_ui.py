@@ -5,7 +5,7 @@ dependentes / quebrar / deixar com erro), o item com erro ganha o ícone "!" (e 
 import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFontMetrics
-from PySide6.QtWidgets import QMessageBox
+from PySide6.QtWidgets import QApplication, QMessageBox
 
 from interface import confirmar_exclusao as CE, corrigir_erro as CO
 from interface.estudo_pm.arvore_dependencias import PAPEL_ERRO, chave_del, excluivel
@@ -95,6 +95,7 @@ def test_modo_erro_icone_dica_e_corrigir_quebrando(j, monkeypatch):
     assert any("erro(s) de referência" in t for t in _log(j))          # aviso no registro
     monkeypatch.setattr(CO.DialogoCorrigir, "perguntar", lambda d: "quebrar")
     j.arvore.itemDoubleClicked.emit(it, 0)                            # duplo clique: corrigir
+    QApplication.processEvents()                                       # a árvore é refeita logo depois
     assert D.erros(j.proj.sap) == [] and j.arvore.item_de(("esboco", nome)).data(0, PAPEL_ERRO) is None
 
 
@@ -122,6 +123,7 @@ def test_erro_nos_pais_e_corrigir_trocando_o_plano(j, monkeypatch):
         return "trocar"
     monkeypatch.setattr(CO.DialogoCorrigir, "perguntar", trocar)
     j._arvore_editar(("chapa", "Chapa1"))
+    QApplication.processEvents()
     assert CH.lista(S.esboco_do_modelo(j.proj.sap))[0]["esboco"] == e2
     assert not any(x["item"] == ("chapa", "Chapa1") for x in D.erros(j.proj.sap))
 
@@ -192,8 +194,16 @@ def test_varios_itens_sim_para_todos(j, monkeypatch):
 
 @pytest.mark.parametrize("tema", ["claro", "escuro"])
 def test_dialogo_sem_texto_cortado(j, tema):
-    m, e, nome, fs, no0 = _montar(j)
+    antes = j.tema
     j.definir_tema(tema)
+    try:
+        _sem_corte(j)
+    finally:
+        j.definir_tema(antes)                         # o tema fica salvo: não contaminar os testes seguintes
+
+
+def _sem_corte(j):
+    m, e, nome, fs, no0 = _montar(j)
     d = CE.DialogoConfirmarExclusao(j, m, ("plano", PL), D.dependentes(m, ("plano", PL)), varios=True)
     d.show()
     for w in (d.cb_dep, d.cb_quebrar, d.lb_item, *d.botoes.values()):

@@ -86,8 +86,9 @@ def corrigir(j, ch) -> bool:
             j._arvore_acao("nova_combo", item[1])
             return True
         return False                                    # segue para o editor de sempre
-    if r == "excluir":
-        j._arvore_excluir(item)
+    from PySide6.QtCore import QTimer                   # a árvore é refeita depois do duplo clique (o item clicado
+    if r == "excluir":                                  # ainda está em uso pelo Qt durante o sinal)
+        QTimer.singleShot(0, lambda: j._arvore_excluir(item))
         return True
     j.marco()
     try:
@@ -101,5 +102,5 @@ def corrigir(j, ch) -> bool:
     except (ValueError, KeyError, IndexError) as e:
         QMessageBox.warning(j, "Corrigir erro de referência", str(e))
     from interface.confirmar_exclusao import _depois
-    _depois(j, [])
+    QTimer.singleShot(0, lambda: _depois(j, []))
     return True
