@@ -49,7 +49,7 @@ _CHAVES: dict = {}                               # nome de campo → é só \w? 
 def _campos(s: str, memo: dict) -> dict | None:
     """Linha sem aspas: os mesmos campos de _PAR.findall separando por espaço e pelo 1º "=" (18/dez: ~2× mais
     rápido nas 100 mil linhas de carga nodal do modelo grande). None (quem chama usa a expressão) se algum nome de
-    campo tem caractere fora de \w — a expressão pegaria só o pedaço depois dele."""
+    campo tem caractere fora de \\w — a expressão pegaria só o pedaço depois dele."""
     reg = {}
     for tok in s.split():
         c, sep, v = tok.partition("=")
