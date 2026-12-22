@@ -339,11 +339,32 @@ def _numero(p, W, H, t):
     cursor(p, _p(caixa.left() + 20, caixa.bottom() - 4), 0.4 < T < 0.6)
 
 
+def _faixa(p, W, H, t):
+    """Barra de faixa (Análise otimizada): as alças abrem e fecham; uma marca por valor que vai rodar."""
+    f = fase(t)
+    cy, x0, x1 = H / 2, 30.0, W - 30.0
+    menos, mais = 1 + round(3 * f), 1 + round(4 * f)
+    xk = lambda k: x0 + (x1 - x0) * (k + 6) / 12                      # noqa: E731
+    _pen(p, CINZA, 6.0)
+    p.drawLine(_p(x0, cy), _p(x1, cy))
+    _pen(p, AZUL, 8.0)
+    p.drawLine(_p(xk(-menos), cy), _p(xk(mais), cy))
+    for k in range(-menos, mais + 1):
+        _pen(p, COTA if k == 0 else "#37474f", 2.0 if k == 0 else 1.2)
+        p.drawLine(_p(xk(k), cy + 10), _p(xk(k), cy + (22 if k == 0 else 16)))
+    for k in (-menos, mais):
+        p.setBrush(QColor("#ffffff"))
+        _pen(p, AZUL, 1.6)
+        p.drawEllipse(_p(xk(k), cy), 8, 8)
+    p.setBrush(Qt.NoBrush)
+    cursor(p, _p(xk(mais), cy + 4), True)
+
+
 TIPOS = {"comprimento": _comprimento, "altura": _altura, "largura": _largura, "planta": _planta, "pontas": _pontas,
          "montantes": _montantes, "linha": _linha, "diagonais": _diagonais, "giro": _giro, "recuo": _recuo,
          "perfil": _perfil, "insercao": _insercao, "excentricidade": _excentricidade, "tubos": _tubos,
          "ligacoes": _ligacoes, "nivel": _nivel, "vao": _vao, "fixacao": _fixacao, "opcao": _opcao,
-         "numero": _numero}
+         "numero": _numero, "faixa": _faixa}
 
 
 def desenhar(p, largura: int, altura: int, chave: str, t: float) -> str:

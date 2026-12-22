@@ -142,7 +142,7 @@ class DialogoAnalise(QDialog):
         self.lb_erro.setStyleSheet("color: #c62828;")
         v.addWidget(self.lb_erro)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        bb.button(QDialogButtonBox.Ok).setText("Rodar")
+        bb.button(QDialogButtonBox.Ok).setText("Analisar")
         bb.accepted.connect(self._ok)
         bb.rejected.connect(self.reject)
         v.addWidget(bb)
