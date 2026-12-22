@@ -1,0 +1,80 @@
+"""Barras que só trabalham à tração — cabos (nucleo/cabos.py, iterados à tração aqui) e lingas do modelo de
+içamento (nucleo/icamento.py, barras axiais lineares aqui) — na exportação para o SAP2000 e nos resultados.
+
+- .$2k: tabela FRAME TENSION AND COMPRESSION LIMITS com limite de compressão 0 (TensLimit=No, CompLimit=Yes,
+  Compression=0) nessas barras; o SAP2000 só aplica o limite em caso NÃO linear — nos lineares a barra trabalha
+  nos dois sentidos, como aqui (comparação SAP2000 × OpenFriM de 22/dez: revisor exige elemento só de tração no
+  rigging; com caso não linear e as 4 pernas tracionadas, forças iguais às do linear).
+- Resultados: linga comprimida numa análise linear = arranjo que não funciona (o cabo real afrouxa) → aviso.
+"""
+from __future__ import annotations
+
+import numpy as np
+
+TABELA = "FRAME TENSION AND COMPRESSION LIMITS"
+TOL = 1.0                                          # N: compressão menor que isto é ruído numérico
+
+
+def lingas(m) -> list[int]:
+    """Lingas do modelo de içamento (config gravada em m.verificacao), [] se não for modelo de içamento."""
+    from nucleo.icamento import config
+    cfg = config(m)
+    return [f for f in (cfg or {}).get("lingas", []) if f in m.barras]
+
+
+def barras(m) -> list[int]:
+    """Cabos e lingas (sem repetição, em ordem)."""
+    return sorted({f for f, b in m.barras.items() if b.get("cabo")} | set(lingas(m)))
+
+
+def linhas_s2k(m, nome_barra) -> list[dict]:
+    return [{"Frame": nome_barra(f), "TensLimit": False, "CompLimit": True, "Compression": 0.0} for f in barras(m)]
+
+
+def proprias_s2k(T: dict) -> set[str]:
+    """Nomes das barras do .$2k que o próprio programa marca como só tração (tabela de cabos e lingas da
+    configuração de içamento) — a releitura não avisa do limite nelas."""
+    from nucleo.cabos import TABELA as T_CABOS
+    nomes = {str(r.get("Frame")) for r in T.get(T_CABOS) or []}
+    v = (T.get("OPENSEES INTERFACE - VERIFICACAO") or [{}])[0]
+    nomes |= {x for x in str(v.get("IcLingas", "") or "").split(";") if x}
+    return {n[:-2] if n.endswith(".0") else n for n in nomes}
+
+
+def limites_alheios(T: dict) -> list[str]:
+    """Barras com limite de tração/compressão no .$2k que não são cabo/linga do programa."""
+    proprias = proprias_s2k(T)
+    out = []
+    for r in T.get(TABELA) or []:
+        n = str(r.get("Frame"))
+        n = n[:-2] if n.endswith(".0") else n
+        if n not in proprias:
+            out.append(n)
+    return out
+
+
+def comprimidas(m, mapa: dict, res) -> list[tuple[int, float]]:
+    """[(barra, menor força normal em N, < 0)] das lingas/cabos comprimidos no resultado res da malha."""
+    E = np.asarray(res.esforcos, float)
+    out = []
+    for f in barras(m):
+        els = (mapa.get("barras", {}).get(f) or {}).get("elementos") or []
+        if not els:
+            continue
+        idx = np.asarray(els, int) - 1
+        P = np.minimum(-E[idx, 0], E[idx, 6]).min()         # tração > 0 (P na ponta i = −F0, na ponta j = F6)
+        if P < -TOL:
+            out.append((f, float(P)))
+    return out
+
+
+def avisos(m, mapa: dict, passos: list, analise: str) -> list[str]:
+    """Aviso de linga/cabo comprimido numa análise linear (1ª ou 2ª ordem elástica)."""
+    if analise not in ("1a", "2a") or not passos or not barras(m):
+        return []
+    c = comprimidas(m, mapa, passos[-1])
+    if not c:
+        return []
+    txt = ", ".join(f"{m.nome_barra(f)} ({P / 1e3:.3g} kN)" for f, P in c[:8]) + ("…" if len(c) > 8 else "")
+    return [f"Linga/cabo comprimido na análise linear: {txt} — elemento só de tração (o cabo real afrouxa): o "
+            "arranjo não funciona assim (gancho baixo, olhal mal posicionado) ou a barra devia ser cabo iterado"]

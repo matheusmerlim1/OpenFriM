@@ -46,7 +46,7 @@ def eixos_area(cantos: list, angulo: float = 0.0):
     for k in range(len(P)):
         n += np.cross(P[k], P[(k + 1) % len(P)])
     e3 = n / np.linalg.norm(n)
-    if abs(e3[2]) > 1 - 1e-3:
+    if math.hypot(float(e3[0]), float(e3[1])) < 1e-3:     # horizontal como o SAP2000: sen(3, Z) < 10⁻³
         e2 = np.array([0, 1.0, 0])
     else:
         z = np.array([0, 0, 1.0])

@@ -152,7 +152,7 @@ def reconstruir(m, nome: str | None = None) -> dict:
         velhas = sorted(k for k, a in m.areas.items() if a.get("chapa") == c["nome"])
         cargas = {pn: [x for x in getattr(pd, "areas", []) if x.area in velhas] for pn, pd in m.padroes.items()}
         for k in velhas:
-            remover_area(m, k)
+            remover_area(m, k, chapa=False)
         p, rs = regioes_da(m, c)
         sec = secao(m, c)
         novas = []
@@ -187,8 +187,34 @@ def reconstruir(m, nome: str | None = None) -> dict:
 def remover(m, nome: str) -> None:
     from .modelador import remover_area
     for k in [k for k, a in m.areas.items() if a.get("chapa") == nome]:
-        remover_area(m, k)
+        remover_area(m, k, chapa=False)
     m.esboco["chapas"] = [c for c in lista(m.esboco) if c["nome"] != nome]
+
+
+def area_removida(m, a: dict) -> None:
+    """Área de uma chapa removida pelo usuário: a região dela sai da seleção da chapa (c["regioes"]; [] = nenhuma,
+    a chapa fica sem área), para o reconstruir (ao reabrir o .$2k, ao sair do esboço) não a recriar (22/dez).
+    Região que ainda tem outra área da chapa (cortada em pedaços) continua escolhida."""
+    from .chapa_recursos import _no_anel
+    from .regioes_esboco import _interior
+    c = next((x for x in lista(m.esboco) if x["nome"] == a.get("chapa")), None)
+    p, todas = regioes_da(m, c, todas=True) if c is not None else (None, [])
+    if p is None:
+        return
+    sel = padrao(todas) if c.get("regioes") is None else [k for k in c["regioes"] if k < len(todas)]
+
+    def regiao(nos):
+        q = np.array([p.para_2d(np.asarray(m.juntas[j], float)) for j in nos if j in m.juntas])
+        if len(q) < 3:
+            return None
+        if float((q[:, 0] * np.roll(q[:, 1], -1) - np.roll(q[:, 0], -1) * q[:, 1]).sum()) < 0:
+            q = q[::-1]                                   # anti-horário (_interior anda para a esquerda do lado)
+        x = _interior({"anel": q, "furos": []})
+        return next((k for k in sel if _no_anel(x, todas[k])), None)
+    k = regiao(a["nos"])
+    if k is None or any(regiao(b["nos"]) == k for b in m.areas.values() if b.get("chapa") == c["nome"]):
+        return
+    c["regioes"] = [x for x in sel if x != k]
 
 
 def malha_solido(m, c: dict | None = None, prismas: list | None = None) -> tuple[np.ndarray, list[int]]:

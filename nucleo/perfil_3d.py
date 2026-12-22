@@ -11,6 +11,8 @@ import math
 
 import numpy as np
 
+from .sap.constantes import eixo2_padrao
+
 # posição do nó na caixa envolvente para os pontos 1–9 (fração de b/2 em 3 e de d/2 em 2), como no SAP2000:
 # 1 base-esquerda … 5 centro … 9 topo-direita (sinais conferidos contra o SAP2000 em conversor_sap)
 CAIXA = {1: (-1, -1), 2: (0, -1), 3: (1, -1), 4: (-1, 0), 5: (0, 0), 6: (1, 0), 7: (-1, 1), 8: (0, 1), 9: (1, 1)}
@@ -122,15 +124,11 @@ def deslocamento_caixa(cardinal: int, s: dict, rs: list[np.ndarray] | None = Non
 
 
 def eixos_barra(xi, xj, ang: float = 0.0):
-    """Eixos locais 1, 2, 3 como o SAP2000 (igual a ModeloSAP.eixos): 2 = projeção de +Z (vertical → +X), girado."""
+    """Eixos locais 1, 2, 3 como o SAP2000 (igual a ModeloSAP.eixos): 2 = projeção de +Z (vertical → +X,
+    com a tolerância do SAP2000: sen < 10⁻³), girado."""
     xi, xj = np.asarray(xi, float), np.asarray(xj, float)
     x1 = (xj - xi) / np.linalg.norm(xj - xi)
-    if abs(x1[2]) > 1 - 1e-6:
-        e2 = np.array([1.0, 0, 0])
-    else:
-        z = np.array([0, 0, 1.0])
-        e2 = z - (z @ x1) * x1
-        e2 /= np.linalg.norm(e2)
+    e2 = eixo2_padrao(x1)
     e3 = np.cross(x1, e2)
     a = math.radians(ang or 0.0)
     if a:

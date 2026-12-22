@@ -229,7 +229,8 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
                   "(só a axial uniforme, Strain11, é lida)")
             continue
         m.padroes[r["LoadPat"]].deformacoes.append((rf(r["Frame"]), float(r.get("Strain", 0.0) or 0.0)))
-    if T.get("FRAME TENSION AND COMPRESSION LIMITS"):
+    from nucleo.so_tracao import limites_alheios           # cabos/lingas do programa: gravados por ele (22/dez)
+    if limites_alheios(T):
         aviso("limites de tração/compressão de barra só valem em caso não linear no SAP2000 — nos casos lineares "
               "o resultado é o mesmo; aqui as barras trabalham nos dois sentidos")
     for r in T.get("FRAME LOADS - POINT", []):
