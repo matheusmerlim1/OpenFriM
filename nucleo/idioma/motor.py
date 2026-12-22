@@ -117,17 +117,20 @@ class Tradutor:
             return s
         return self.reverso.get(s, s)
 
-    def _exato_ou_nome(self, v: str) -> str:
+    def _exato_ou_nome(self, v: str, prof: int = 3) -> str:
+        """Valor capturado por um modelo: exato; senão (texto composto) pedaços; senão o glossário de nomes."""
         r = self.exato.get(v)
         if r is None:
             r = self.exato.get(v.strip())
             if r is not None:
                 r = v[:len(v) - len(v.lstrip())] + r + v[len(v.rstrip()):]
+        if r is None and prof < 3 and _LETRA.search(v) and (" " in v or "\n" in v):
+            r = self._traduzir(v, prof + 1)
         if r is None and self._nomes is not None:
             r = self.nome(v)
         return v if r is None else r
 
-    def _modelo(self, s: str):
+    def _modelo(self, s: str, prof: int = 3):
         cands = []
         for k in range(min(_PREFIXO, len(s)), 0, -1):
             cands.extend(self._por_prefixo.get(s[:k], ()))
@@ -137,7 +140,7 @@ class Tradutor:
                 continue
             m = rx.match(s)
             if m:
-                vals = [self._exato_ou_nome(g) for g in m.groups()]
+                vals = [self._exato_ou_nome(g, prof) for g in m.groups()]
                 try:
                     return tr.format(*vals)
                 except (IndexError, KeyError, ValueError):
@@ -168,9 +171,9 @@ class Tradutor:
             r = self._traduzir(s.replace("&", "", 1), prof)
             if r is not None:
                 return r
-        r = self._modelo(s)
+        r = self._modelo(s, prof)
         if r is None and meio and (ini or fim):
-            r2 = self._modelo(meio)
+            r2 = self._modelo(meio, prof)
             r = None if r2 is None else ini.replace("&", "") + r2 + fim
         if r is not None or prof >= 3:
             return r
