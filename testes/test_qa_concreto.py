@@ -61,3 +61,18 @@ def test_laje_sem_armadura_na_face_tracionada_explica_e_nao_gera_nan(tmp_path):
         assert d.barras[c["nome"]].rotulo.startswith("∞")
     finally:
         animacao_cfg.instantaneo(False)
+
+
+def test_excluir_aco_da_armadura_mostra_dependentes_e_verificar_modelo_avisa():
+    """Bug: excluir o material CA-50 (Rebar) não listava dependentes e saía calado; as seções de concreto ficavam
+    apontando para um RebarMatL que não existe (o .$2k vai assim para o SAP2000)."""
+    from nucleo.dependencias.excluir import excluir
+    from nucleo.dependencias.grafo import dependentes
+    from nucleo.verificar_modelo import verificar
+    from testes.test_concreto import _portico
+    m, _ = _portico()
+    deps = {d["item"] for d in dependentes(m, ("material", "CA-50")) if d["nivel"] == 1}
+    assert deps == {("secao", "P30X50"), ("secao", "V20X50")}
+    excluir(m, ("material", "CA-50"))
+    txt = [x["texto"] for x in verificar(m, rigidez=False)]
+    assert any("aço da armadura CA-50 não definido" in t for t in txt)

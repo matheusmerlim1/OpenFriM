@@ -146,8 +146,11 @@ def diretos(m, item) -> list[dict]:
         return _dep_barras(m, F)
     if t == "material":
         out = [_dep(("secao", s), f"material {item[1]}") for s, d in m.secoes.items() if d.get("Material") == item[1]]
+        out += [_dep(("secao", s), f"armadura {item[1]}") for s, d in m.secoes.items()          # aço de armadura
+                if d.get("Material") != item[1] and item[1] in {(d.get("Concreto") or {}).get(k)
+                                                                 for k in ("aco_long", "aco_estribo")}]
         return out + [_dep(("chapa", c["nome"]), f"material {item[1]}") for c in e.get("chapas", [])
-                      if c.get("material") == item[1]]
+                      if c.get("material") == item[1] or (c.get("laje") or {}).get("aco") == item[1]]
     if t == "padrao":
         out = [_dep(("combo", c), f"usa {item[1]}") for c, d in m.combos.items()
                if any(q == item[1] for q, _ in d["casos"])]

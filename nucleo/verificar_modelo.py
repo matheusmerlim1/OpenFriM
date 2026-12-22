@@ -78,6 +78,12 @@ def _materiais_secoes(m) -> list[dict]:
             fs = por_sec.get(nome, [])
             out.append(_item("erro", "material", f"Perfil {nome}: material '{s.get('Material')}' não definido"
                              + (f" — usado em {len(fs)} barra(s)" if fs else ""), barras=fs))
+        c = s.get("Concreto") or {}
+        falta = sorted({c[k] for k in ("aco_long", "aco_estribo") if c.get(k) and c[k] not in m.materiais})
+        if falta:                                       # armadura de seção de concreto (o .$2k aponta RebarMatL)
+            fs = por_sec.get(nome, [])
+            out.append(_item("erro", "material", f"Seção de concreto {nome}: aço da armadura "
+                             f"{', '.join(falta)} não definido (Material concreto, aba 8)", barras=fs))
     usados = {m.secoes[b["secao"]].get("Material") for b in m.barras.values() if b.get("secao") in m.secoes}
     usados |= {m.secoes_area[a["secao"]].get("Material") for a in areas_rig.values()}
     if m.materiais and (m.barras or areas_rig) and not usados & set(m.materiais):
