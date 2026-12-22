@@ -146,4 +146,10 @@ def verificar(proj, combos: list[str] | None = None, analise: str = "1a", gama_f
                 r = v / o["mrd"][cam] if o["mrd"][cam] > 0 else (np.inf if v > 1e-9 else 0.0)
                 if r > o["razao"]:
                     o.update(razao=r, camada=cam, combo=combo, elemento=k, Md=v, MRd=o["mrd"][cam])
+    from .normas.comum import aviso
+    rot = {k: r for k, r, _ in CHAVES}
+    for o in out.values():                                      # razão infinita: dizer por quê (22/dez)
+        if np.isinf(o["razao"]):
+            o["avisos"].append(aviso("erro", "Wood–Armer", f"{rot[o['camada']]} sem armadura e Md = "
+                                     f"{o['Md'] / 1e3:.2f} kN·m/m nessa face: ponha barras nessa camada"))
     return out

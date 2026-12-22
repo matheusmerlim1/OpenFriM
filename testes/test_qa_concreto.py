@@ -17,3 +17,47 @@ def test_agregado_e_eci_voltam_do_s2k(tmp_path):
     for k in ("CB", "CC"):
         assert m2.materiais[k]["alfaE"] == m.materiais[k]["alfaE"]
         assert m2.materiais[k]["Eci"] == pytest.approx(m.materiais[k]["Eci"])
+
+
+def _laje_sem_negativa(tmp_path):
+    from nucleo.concreto import armadura as AR, lajes as LJ, secoes as SC
+    from nucleo.projeto import Projeto
+    m = M.novo_modelo()
+    mat = MA.garantir_concreto(m, 30)
+    nos = [M.adicionar_no(m, x, y, 0) for x, y in ((0, 0), (4000, 0), (4000, 4000), (0, 4000))]
+    SC.criar(m, "V", "Rectangular", 200, 400, mat, AR.padrao("viga"))
+    fs = [M.adicionar_barra(m, nos[k], nos[(k + 1) % 4], "V") for k in range(4)]
+    for n in nos:
+        M.definir_apoio(m, n, M.APOIOS["Engaste"])
+    c = LJ.criar(m, 120, mat, barras=fs, malha=500)
+    M.definir_combinacao(m, "C1", [("DEAD", 1.4)])
+    p = Projeto(tmp_path / "l.$2k", tmp_path / "t", m)
+    p.rodar("C1", "1a", motor="interno")
+    return p, c
+
+
+def test_laje_sem_armadura_na_face_tracionada_explica_e_nao_gera_nan(tmp_path):
+    """Bug: momento numa face sem barras dava razão inf; a janela mostrava 'inf', sem aviso, e a barra animada
+    calculava inf·0 = NaN no 1º quadro."""
+    import math
+    import os
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    from interface import animacao_cfg
+    from interface.concreto_avisos import BarraRazao
+    from interface.concreto_laje_ui import DialogoResultadoLajes
+    from nucleo.concreto import lajes as LJ
+    p, c = _laje_sem_negativa(tmp_path)
+    r = LJ.verificar(p, ["C1"])[c["nome"]]
+    assert math.isinf(r["razao"])
+    assert any("sem armadura" in a["texto"] and a["nivel"] == "erro" for a in r["avisos"])
+    b = BarraRazao()
+    b.definir(math.inf, "x")
+    assert math.isfinite(b.valor) and b.valor > 1
+    animacao_cfg.instantaneo(True)
+    try:
+        d = DialogoResultadoLajes(None, {c["nome"]: r})
+        assert d.barras[c["nome"]].rotulo.startswith("∞")
+    finally:
+        animacao_cfg.instantaneo(False)
