@@ -63,6 +63,12 @@ def test_aba_concreto_tem_todos_os_botoes(j):
     assert set(j._encaixes_concreto) == {"sapata", "cargas"}            # pontos de encaixe consultados
 
 
+def test_aba_concreto_tem_sapata_e_cargas_encaixadas(j):
+    """Os encaixes engolem erro de importação: o teste garante que Sapata e Cargas aparecem na aba (merge 22/dez)."""
+    assert j._encaixes_concreto == {"sapata": True, "cargas": True}
+    assert hasattr(j, "ac_cargas_pre")
+
+
 def test_material_concreto_cria_classe_e_acos(j):
     from interface.janela import concreto_acoes as A
 
@@ -230,8 +236,7 @@ def test_seletor_de_perfil_agrupa_concreto():
 
 
 def test_tabelas_de_concreto_com_razao_acima_de_1_em_vermelho(app, tmp_path):
-    from PySide6.QtCore import Qt
-    from interface.tabelas_ui import DialogoTabelas
+    from interface.tabelas_ui import VERMELHO, DialogoTabelas
     from nucleo.concreto.tabelas import todas
     from testes.test_concreto import _portico as portico_concreto
     m, fs = portico_concreto()
@@ -243,6 +248,6 @@ def test_tabelas_de_concreto_com_razao_acima_de_1_em_vermelho(app, tmp_path):
     d.lista.setCurrentRow(k)
     t = d.tabela
     cr = next(c for c in range(t.columnCount()) if t.horizontalHeaderItem(c).text() == "Ratio")
-    vermelhas = [t.item(i, cr).foreground().color() == Qt.red for i in range(t.rowCount())]
+    vermelhas = [t.item(i, cr).foreground().color().name() == VERMELHO for i in range(t.rowCount())]
     assert any(vermelhas)                                              # viga 2Ø10 em cima: razão > 1
     d.close()
