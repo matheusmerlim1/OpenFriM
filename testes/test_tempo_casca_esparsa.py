@@ -67,3 +67,20 @@ def test_tempo_folgado(tmp_path):
     t0 = time.perf_counter()
     _rodar(tmp_path, "t", m, "C1")
     assert time.perf_counter() - t0 < 60.0          # medido: ~1 s (antes: matriz cheia de 1,5 GB, ~5 s)
+
+
+def test_rigidez_e_plano_guardados_iguais_a_conta():
+    from nucleo import areas as AR
+    r = np.random.default_rng(1)
+    for tipo in ("casca", "membrana", "placa"):
+        xyz = np.array([[0, 0, 0], [500, 10, 3], [520, 480, 0], [-5, 500, 2]], float) + r.normal(0, 1, (4, 3))
+        k1 = AR.k_casca(xyz, 30000.0, 0.2, 120.0, tipo)
+        k1[0, 0] = 1e99                                            # cópia: mexer não estraga o guardado
+        k2 = AR.k_casca(xyz.copy(), 30000.0, 0.2, 120.0, tipo)
+        assert np.array_equal(k2, AR._k_casca(xyz, 30000.0, 0.2, 120.0, tipo))
+        assert not np.array_equal(AR.k_casca(xyz, 30000.0, 0.2, 121.0, tipo), k2)   # outra espessura: outra k
+        xy, R = AR._local(xyz)
+        xy0, R0 = AR._local_calc(xyz)
+        assert np.array_equal(xy, xy0) and np.array_equal(R, R0)
+        d = r.normal(size=(4, 6))
+        assert AR.tensoes(xyz, d, 30000.0, 0.2, 120.0, tipo) == AR.tensoes(xyz.copy(), d, 30000.0, 0.2, 120.0, tipo)

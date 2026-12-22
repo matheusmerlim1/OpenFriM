@@ -130,8 +130,46 @@ def _dN(r, s):
     return np.array([0.25 * _RN * (1 + _SN * s), 0.25 * _SN * (1 + _RN * r)])     # (2, 4): d/dr, d/ds
 
 
+class _Guardados:
+    """Resultados guardados por entrada EXATA (bytes das coordenadas e propriedades), os mais recentes primeiro
+    (22/dez: cada combinação refazia o plano e a rigidez de todas as cascas — laje de 3 600 elementos, ~2,5 s por
+    combinação, mais o plano de novo nas tensões). Mesma entrada → o mesmo resultado, bit a bit."""
+
+    def __init__(self, maximo: int):
+        import threading
+        from collections import OrderedDict
+        self.d, self.maximo, self.trava = OrderedDict(), maximo, threading.Lock()
+
+    def obter(self, chave, calcular):
+        with self.trava:
+            v = self.d.get(chave)
+            if v is not None:
+                self.d.move_to_end(chave)
+                return v
+        v = calcular()
+        with self.trava:
+            self.d[chave] = v
+            while len(self.d) > self.maximo:
+                self.d.popitem(last=False)
+        return v
+
+
+_LOCAIS, _RIGIDEZES = _Guardados(100_000), _Guardados(12_000)          # ~40 MB e ~55 MB no máximo
+
+
+def _so_leitura(*arrs):
+    for a in arrs:
+        a.setflags(write=False)
+    return arrs
+
+
 def _local(xyz):
-    """Coordenadas locais 2D dos 4 nós e a matriz de rotação (linhas = e1, e2, e3)."""
+    """Coordenadas locais 2D dos 4 nós e a matriz de rotação (linhas = e1, e2, e3) — guardadas por coordenadas."""
+    P = np.ascontiguousarray(xyz, float)
+    return _LOCAIS.obter(P.tobytes() + str(P.shape).encode(), lambda: _so_leitura(*_local_calc(P)))
+
+
+def _local_calc(xyz):
     P = np.asarray(xyz, float)
     unicos = [P[0]] + [p for k, p in enumerate(P[1:], 1) if np.linalg.norm(p - P[k - 1]) > 1e-9]
     c, e1, e2, e3 = plano(np.array(unicos))
@@ -207,7 +245,14 @@ def _placa(xy, E, nu, t):
 
 
 def k_casca(xyz, E: float, nu: float, t: float, tipo: str = "casca") -> np.ndarray:
-    """Rigidez 24 × 24 nos eixos globais do modelo (GDL por nó: ux uy uz rx ry rz)."""
+    """Rigidez 24 × 24 nos eixos globais do modelo (GDL por nó: ux uy uz rx ry rz) — guardada por entrada exata
+    (cópia: quem chama pode mexer)."""
+    P = np.ascontiguousarray(xyz, float)
+    ch = (P.tobytes(), P.shape, float(E), float(nu), float(t), tipo)
+    return _RIGIDEZES.obter(ch, lambda: _k_casca(P, E, nu, t, tipo)).copy()
+
+
+def _k_casca(xyz, E: float, nu: float, t: float, tipo: str = "casca") -> np.ndarray:
     xy, R = _local(xyz)
     K = np.zeros((24, 24))
     mem = [6 * k + d for k in range(4) for d in (0, 1)]
