@@ -122,7 +122,8 @@ def distribuida(j, padrao, meios, q):
 
 def combinacao(j, nome="C1"):
     j.editor.e_comb.setText(nome)
-    [b for b in j.editor.findChildren(QtWidgets.QPushButton) if b.text() == "Nova (todos os padrões × 1)"][0].click()
+    [b for b in j.editor.forms["Combinações"].findChildren(QtWidgets.QPushButton)      # painel da esquerda (22/dez)
+     if b.text() == "Todos os padrões × 1"][0].click()
     assert nome in j.proj.sap.combos
 
 

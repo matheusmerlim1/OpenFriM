@@ -57,9 +57,11 @@ def test_editar_no_e_apoio_modelo_pequeno(j, tmp_path):
     t, m = j.editor.t_nos, j.proj.sap
     assert [[t.texto(i, k) for k in range(5)] for i in range(t.rowCount())] == _textos_antigos(m)
     n = int(t.texto(1, 0))
-    t.item(1, 3).setText("1234,5")                                 # Z do 2º nó
-    assert m.juntas[n][2] == pytest.approx(1234.5)
-    cx = t.cellWidget(1, 4)                                        # tabela pequena: caixa na hora
-    assert isinstance(cx, QComboBox)
-    cx.setCurrentText("Engaste")
-    assert all(m.restricoes[n])
+    assert t.cellWidget(1, 4) is None                              # só consulta (22/dez): sem caixa na tabela
+    t.doubleClicked.emit(t.model().index(1, 0))                    # duplo clique: painel Nós à esquerda
+    p = j.editor.paineis["Nós"]
+    p.campos["z"].setValue(1234.5)                                 # Z do 2º nó
+    p.campos["apoio"].setCurrentIndex(p.campos["apoio"].findData("Engaste"))
+    assert j.editor.aplicar_edicao()
+    assert m.juntas[n][2] == pytest.approx(1234.5) and all(m.restricoes[n])
+    assert t.texto(1, 3) == "1234,5"
