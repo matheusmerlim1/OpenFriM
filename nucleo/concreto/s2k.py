@@ -99,6 +99,18 @@ def tabelas_secoes(m, L) -> list:
             ("FRAME SECTION PROPERTIES 03 - CONCRETE BEAM", vig), (T_LAJES, lajes)]
 
 
+def _agregado(d: dict) -> None:
+    """αE e Eci de volta (o .$2k só guarda E1 = Ecs): αE = E/Ecs(αE = 1), na classe de agregado mais próxima."""
+    from .materiais import AGREGADOS, eci, ecs
+    fck, E = d["fck"], float(d.get("E") or 0.0)
+    if not (20 <= fck <= 90 and E > 0):
+        return
+    a = E / ecs(fck, 1.0)
+    perto = min(AGREGADOS.values(), key=lambda v: abs(v - a))
+    d.setdefault("alfaE", perto if abs(perto - a) <= 0.01 * perto else round(a, 4))
+    d.setdefault("Eci", eci(fck, d["alfaE"]))
+
+
 def ler(m, T: dict, tensao: float) -> None:
     """Depois de ler o modelo: tipo dos materiais, concreto/armadura, seções do SAP2000 sem a tabela própria e as
     lajes."""
@@ -110,6 +122,7 @@ def ler(m, T: dict, tensao: float) -> None:
         d = m.materiais.get(r.get("Material"))
         if d is not None:
             d.update(tipo="Concrete", fck=float(r["Fc"]) * tensao)
+            _agregado(d)
     for r in T.get("MATERIAL PROPERTIES 03E - REBAR DATA", []):
         d = m.materiais.get(r.get("Material"))
         if d is not None:
