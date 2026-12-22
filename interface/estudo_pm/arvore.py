@@ -50,17 +50,11 @@ class ArvoreEstudo(ArvoreAdiadaMixin, QTreeWidget):
             return
         it = self.currentItem()
         ch = it.data(0, Qt.UserRole) if it else None
-        varios = self.membros_marcados()
-        if ev.key() == Qt.Key_Delete and len(varios) > 1:
-            self.excluir.emit(("membros", tuple(varios)))
-            return
-        if ev.key() == Qt.Key_Delete and ch:
-            from nucleo.esboco_modelo.plano_ref import BASES
-            from interface.estudo_pm.arvore_features import EXCLUIVEIS
-            if (ch[0] == "plano" and ch[1] not in BASES and ch[1] != "Esboço 3D") or \
-                    ch[0] in ("esboco", "chapa", "trelica", "membro", "acessorio", "pontual", "carga_area") + EXCLUIVEIS or \
-                    ch[0] in ("fixacao", "link", "nodal", "dist", "peso_proprio", "padrao", "combo"):
-                self.excluir.emit(ch)
+        if ev.key() == Qt.Key_Delete:                          # um item, vários perfis ou vários itens marcados
+            from interface.estudo_pm.arvore_dependencias import chave_del
+            alvo = chave_del(self, ch)
+            if alvo is not None:
+                self.excluir.emit(alvo)
                 return
         super().keyPressEvent(ev)
 
@@ -264,6 +258,8 @@ class ArvoreEstudo(ArvoreAdiadaMixin, QTreeWidget):
             ch = it.data(0, Qt.UserRole)
             if ch in abertos or (primeira and ch[0] in ("grupo_pecas", "grupo_fix", "grupo_cargas", "grupo_combos")):
                 it.setExpanded(True)
+        from interface.estudo_pm.arvore_dependencias import marcar_erros
+        marcar_erros(self, m)                                  # ícone "!" e dica "onde" nos itens com erro
         self._carregando = False
 
     def _todos(self):
@@ -292,11 +288,9 @@ class ArvoreEstudo(ArvoreAdiadaMixin, QTreeWidget):
             self.marcou.emit()
 
     def _duplo(self, it, _c):
-        from interface.estudo_pm.arvore_features import DUPLO
+        from interface.estudo_pm.arvore_dependencias import abre_no_duplo
         ch = it.data(0, Qt.UserRole)
-        if ch and ch[0] in ("fixacao", "link", "nodal", "dist", "pontual", "peso_proprio", "plano", "esboco", "chapa",
-                            "trelica", "linha", "arco", "membro", "grupo_nodal", "padrao", "material", "grupo_pecas", "secao",
-                            "carga_area", "grupo_area", "area", "grupo_areas") + DUPLO:
+        if abre_no_duplo(self, ch):                            # item com erro de referência: abre a correção
             self.editar.emit(ch)
 
     def _menu(self, pos):

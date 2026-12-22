@@ -152,5 +152,21 @@ def avisar_ao_rodar(j) -> list:
             j.log(f"   {'ERRO' if x['nivel'] == 'erro' else 'aviso'}: {x['texto']}")
         if len(itens) > MAX_LOG:
             j.log(f"   … e mais {len(itens) - MAX_LOG}.")
+    _avisar_referencias(j)
     return itens
+
+
+def _avisar_referencias(j) -> None:
+    """Itens com erro de referência (excluiu sem quebrar): a análise roda com o que está no modelo e ignora a
+    referência que falta (nucleo.dependencias)."""
+    try:
+        from nucleo import dependencias as D
+        errs = D.erros(j.proj.sap)
+    except Exception:  # noqa: BLE001 — nunca impede a análise
+        return
+    if errs:
+        j.log(f"⚠ {len(errs)} item(ns) com erro de referência — a análise roda com o que é válido e ignora o que "
+              "falta (corrija pelo ícone vermelho da árvore):")
+        for x in errs[:MAX_LOG]:
+            j.log(f"   {x['msg']}")
 
