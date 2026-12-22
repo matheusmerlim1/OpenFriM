@@ -213,3 +213,36 @@ def test_todo_rotulo_tem_dica_e_traducao(j):  # noqa: F811
         assert dica(lb.text()) is not None, lb.text()
         assert tr["en"].t(lb.text()) != lb.text() or lb.text() == "Material", lb.text()   # igual em inglês
         assert tr["es"].t(lb.text()) != lb.text() or lb.text() in ("Material", "Postes — perfil"), lb.text()
+
+
+def test_ajustes_viga_emendada_ctrl_z_escada_e_vertical(j, monkeypatch):  # noqa: F811
+    """22/dez: passar para "só como peso" emenda a viga partida nos postes (Ctrl+Z volta a partida); o log conta a
+    carga concentrada do trecho sem barra; linha inclinada avisa no painel; linha vertical: erro claro, nada criado."""
+    from nucleo import modelador as M
+    from nucleo import trelica_perfis as TP
+    m = j.proj.sap
+    M.importar_linhas(m, [((0, 0, 0), (3000, 0, 0))], TP.secao(m, "Pipe100STD"))
+    _aberto(j, monkeypatch, [(0, 0, 0), (6000, 0, 0)])
+    t = _ok(j)
+    assert len([f for f in m.barras if f not in t["barras"]]) == 2           # viga partida no poste de 2000
+    msgs = []
+    monkeypatch.setattr(j, "log", msgs.append)
+    its = [it for it in j.arvore._todos() if it.data(0, 0x0100) == ("trelica", t["nome"])]
+    j.esb.ferr_solda = None
+    j.arvore._duplo(its[0], 0)                                               # abre para editar
+    j.esb.pfs.definir("gc_analise", "peso")
+    assert "trecho sem barra" in j.esb.pfs.lb_sel.text()
+    j.esb.aplicar_solda()
+    assert len(j.proj.sap.barras) == 1 and "concentrados em 1 ponto" in msgs[-1] and "sem barra" in msgs[-1]
+    j.desfazer()                                                              # Ctrl+Z: estrutura e viga partida
+    m = j.proj.sap
+    t = S.esboco_do_modelo(m)["trelicas"][-1]
+    assert t["gc_analise"] == "barras" and len([f for f in m.barras if f not in t["barras"]]) == 2
+    j.ac_guardacorpo.trigger()
+    j.esb.pfs.definir("gc_pontos", "0; 5000; 0 / 3000; 5000; 3000")
+    assert "inclinada (até 45°)" in j.esb.pfs.lb_sel.text() and j.esb.segmentos_previa()
+    j.esb.pfs.definir("gc_pontos", "0; 9000; 0 / 0; 9000; 3000")
+    assert "vertical" in j.esb.pfs.lb_sel.text() and not j.esb.segmentos_previa()
+    n = len(S.esboco_do_modelo(m)["trelicas"])
+    j.canto._ok()
+    assert len(S.esboco_do_modelo(j.proj.sap)["trelicas"]) == n and "escada" in msgs[-1]

@@ -117,6 +117,7 @@ def remover_barras(m, t: dict):
             m.restricoes.pop(j, None)
             remover_no(m, j, solto=True)                      # sem barra, área nem link (usados): não varre
     t["barras"] = []
+    AV.depois_de_remover(m, t)                                # guarda-corpo: viga partida nos postes emendada
 
 
 def _secao(m, t: dict, papel: str, k: str) -> str:
@@ -202,6 +203,8 @@ def gerar(m, t: dict) -> list[int]:
     for a, b, p, k in segs:
         pontas.setdefault((p, _secao(m, t, p, k)), set()).update(tuple(np.round(q)) for q in reais[k])
     remover_barras(m, t)
+    if t["tipo"] == GC.TIPO:                                  # nós de antes: os novos que partem outra barra
+        t["_nos0"] = set(m.juntas)                            # são emendados quando os postes saírem
     novas, papel_de = [], {}
     extra = dict.fromkeys(A.PAPEIS + MF.PAPEIS + AV.PAPEIS_EXTRA)
     ordem = list(TG.PAPEIS) + [p for p in extra if p not in TG.PAPEIS]
