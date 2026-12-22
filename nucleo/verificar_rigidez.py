@@ -144,8 +144,27 @@ def _quem_move(m, mapa, mod, u: np.ndarray) -> tuple[list, list]:
     return nos, sorted(barras)
 
 
+_GUARDADOS: dict = {}               # hash do modelo → resultado (os 4 últimos)
+
+
 def mecanismos(m) -> list[dict] | None:
-    """Modos sem rigidez da estrutura (ver o cabeçalho). None = não deu para conferir."""
+    """Modos sem rigidez da estrutura (ver o cabeçalho). None = não deu para conferir. Guardado pelo hash do
+    conteúdo do modelo (22/dez: o Analisar refazia a malha e a fatoração a cada F5 — ~0,4 s; o hash custa ~0,02 s
+    num andaime de 2 410 barras); devolve cópia."""
+    import copy
+    from types import SimpleNamespace
+    from nucleo import cache_disco as CD
+    ch = CD.chave_modelo(SimpleNamespace(sap=m))           # a mesma chave do cache em disco (esboço sem prox_id)
+    if ch is None:
+        return _mecanismos(m)
+    if ch not in _GUARDADOS:
+        _GUARDADOS[ch] = _mecanismos(m)
+        while len(_GUARDADOS) > 4:
+            _GUARDADOS.pop(next(iter(_GUARDADOS)))
+    return copy.deepcopy(_GUARDADOS[ch])
+
+
+def _mecanismos(m) -> list[dict] | None:
     if not m.barras or not m.restricoes:
         return []
     try:

@@ -123,10 +123,9 @@ class AnaliseMixin:
         if not self.proj:
             return False
         err = validar(self.proj.sap)
+        from interface.janela.verificar_modelo import avisar_incompleto, conferir_ao_rodar
         if err:
-            QMessageBox.warning(self, "Modelo incompleto", "\n".join(err))
-            return False
-        from interface.janela.verificar_modelo import conferir_ao_rodar
+            return avisar_incompleto(self, err)
         return conferir_ao_rodar(self)          # avisos só no log (17/dez); erro: "Analisar assim mesmo?" (22/dez)
 
     def rodar(self, escolher=None):

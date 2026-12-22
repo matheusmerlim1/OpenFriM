@@ -12,8 +12,14 @@ from interface.janela.constantes import FAIXAS_AISC, faixa_aisc
 
 
 def _rgb(valores) -> np.ndarray:
-    """Cor da faixa da razão (como no SAP2000) de cada valor, em RGB de 0 a 255."""
-    return np.array([pv.Color(faixa_aisc(float(v))).int_rgb for v in valores], np.uint8).reshape(-1, 3)
+    """Cor da faixa da razão (como no SAP2000) de cada valor, em RGB de 0 a 255 — a cor de cada valor DISTINTO uma vez
+    (22/dez: era um pv.Color por ponto do sólido, ~3 s por desenho num prédio de 438 barras)."""
+    v = np.asarray([float(x) for x in valores], float).reshape(-1)
+    if not len(v):
+        return np.zeros((0, 3), np.uint8)
+    uni, inv = np.unique(v, return_inverse=True)
+    cores = np.array([pv.Color(faixa_aisc(float(x))).int_rgb for x in uni], np.uint8).reshape(-1, 3)
+    return cores[inv.reshape(-1)]
 
 
 def desenhar_razao(j, pl, combo, pts, g, pts_s, elem_s, fs, tam, rot_p, rot_t) -> tuple[str, bool]:

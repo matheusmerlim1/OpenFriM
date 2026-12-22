@@ -300,9 +300,10 @@ def flambagem_elastica(mod: Modelo, n_modos: int = 5, lote: bool = True) -> tupl
         mu, vec = sla.eigh(G, M, subset_by_index=[max(0, n - n_modos), n - 1])
     else:
         from scipy.sparse import csc_matrix
-        from scipy.sparse.linalg import LinearOperator, eigsh, splu
+        from scipy.sparse.linalg import LinearOperator, eigsh
+        from .solver_rapido import lu_simetrica          # LU simétrica (22/dez): bem menos preenchimento
         M = csc_matrix(M)
-        inv = LinearOperator((n, n), splu(M).solve, dtype=float)
+        inv = LinearOperator((n, n), lu_simetrica(M), dtype=float)
         mu, vec = eigsh(csc_matrix(G), n_modos, M, which="LA", Minv=inv, v0=np.ones(n))
     ordem = [k for k in np.argsort(-mu) if mu[k] > 1e-12]
     modos = np.zeros((len(F), len(ordem)))

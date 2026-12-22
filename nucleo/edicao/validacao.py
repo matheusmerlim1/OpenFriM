@@ -25,7 +25,8 @@ def validar(m: ModeloSAP) -> list[str]:
             err.append(f"seção {nm}: material '{s.get('Material')}' não definido")
     em_uso = {m.secoes[b["secao"]].get("Material") for b in m.barras.values() if b.get("secao") in m.secoes}
     for nm in sorted(em_uso & set(m.materiais)):      # materiais não usados (concreto, cabo…) não importam
-        if "Fy" not in m.materiais[nm]:
+        mt = m.materiais[nm]
+        if "Fy" not in mt and not (mt.get("tipo") == "Concrete" or "fck" in mt):   # concreto: sem Fy (22/dez)
             err.append(f"material {nm}: sem Fy")
     usados = set(m.barras)
     ligados = {b[k] for b in m.barras.values() for k in ("i", "j")} | nos_com_link(m)

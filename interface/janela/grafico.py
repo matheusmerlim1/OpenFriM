@@ -153,55 +153,18 @@ class GraficoMixin:
         """Perfis 3D de todas as barras levados pela deformada da malha de cálculo (cada ponto do sólido anda como o
         eixo da barra naquela estação) e, com escalares por elemento, "resultado" em cada ponto (o do elemento em que
         ele cai) — para ver deformada, esforço e tensão no perfil, não só na linha."""
-        from interface.perfil_ui import malha_perfis
-        from nucleo import perfil_3d as P3
+        from interface.janela import solidos_base as SB
         m = self.proj.sap
         if len(m.barras) > 3000:
             return None
-        g = self.proj.geometria(combo)
         mapa = self.proj.mapa(combo)
-        orig = g["pontos"]
-        D = np.asarray(pts_def, float) - orig
-        partes = []
         if sum(len(i["elementos"]) for i in mapa["barras"].values()) > 8000:
             return None                                       # malha enorme: fica nas linhas
-        from nucleo.conversor_sap import deslocamentos_no
-        for f, info in mapa["barras"].items():
-            if f not in m.barras:
-                continue
-            b = m.barras[f]
-            sec = m.secoes.get(b.get("secao"), {})
-            xi, xj = m.juntas[b["i"]], m.juntas[b["j"]]
-            oi = oj = np.zeros(3)
-            if b.get("jt_off"):
-                oi, oj = deslocamentos_no(m, f)
-            L = float(np.linalg.norm(xj - xi))
-            if L <= 0:
-                continue
-            cortes = np.asarray(info["estacoes"], float)
-            for k, e in enumerate(info["elementos"]):
-                a, c = cortes[k] / L, cortes[k + 1] / L
-                pa = xi + (xj - xi) * a + oi + (oj - oi) * a      # um trecho do perfil por elemento: dobra com a
-                pc = xi + (xj - xi) * c + oi + (oj - oi) * c      # deformada e cada trecho tem o seu valor
-                try:
-                    sol = malha_perfis([(P3.aneis_3d(pa, pc, sec, int(b.get("cardinal", 10) or 10),
-                                                     float(b.get("ang", 0.0) or 0.0)), pc - pa)])
-                except (KeyError, ZeroDivisionError, ValueError, FloatingPointError):
-                    continue
-                if sol is None or not sol.n_points:
-                    continue
-                V = np.asarray(sol.points, float)
-                u = (pc - pa) / max(float(np.linalg.norm(pc - pa)), 1e-12)
-                t = np.clip(((V - pa) @ u) / max(float(np.linalg.norm(pc - pa)), 1e-12), 0.0, 1.0)[:, None]
-                ni, nj = g["elementos"][e - 1]
-                sol.points = V + D[ni] * (1 - t) + D[nj] * t
-                sol.point_data["resultado"] = np.full(len(V), float(escalares[e - 1]) if escalares is not None else 0.0)
-                sol.cell_data["elem"] = np.full(sol.n_cells, e - 1)      # filtro do resultado (por elemento)
-                partes.append(sol)
-        if not partes:
+        b = SB.base(self, combo)                              # trechos indeformados: uma vez por malha (22/dez)
+        if b is None:
             return None
-        out = partes[0].merge(partes[1:]) if len(partes) > 1 else partes[0]
-        return out.extract_surface() if not isinstance(out, pv.PolyData) else out
+        D = np.asarray(pts_def, float) - self.proj.geometria(combo)["pontos"]
+        return SB.deformados(b, D, escalares)
 
     @staticmethod
     def _linhas(pts, elem) -> pv.PolyData:

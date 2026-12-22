@@ -51,13 +51,50 @@ def fatorar(K, livre: np.ndarray, esparsa: bool):
             x, _ = dgetrs(lu, piv, b)
             return x
         return resolve
-    from scipy.sparse.linalg import splu
     Kl = K[livre]
+    return lu_simetrica(Kl[:, livre].tocsc())
+
+
+TOL_RESIDUO = 1e-9
+
+
+def lu_simetrica(A):
+    """Função b → A⁻¹·b da rigidez esparsa (simétrica): SuperLU em modo simétrico (ordem MMD de A + Aᵀ, pivô na
+    diagonal) — 22/dez: o mesmo sistema com muito menos preenchimento (andaime de 57 mil GDL: 1,5 → 0,13 s; de 178
+    mil: 17 s → ~1 s). Cada solução é conferida pelo resíduo (‖A·x − b‖ ≤ 1e-9·(‖A‖·‖x‖ + ‖b‖)); se não passar
+    (matriz indefinida, pivô ruim) ou a fatoração falhar, volta à LU com pivoteamento parcial de antes (COLAMD), que
+    fica para as soluções seguintes. A diferença para a LU de antes é de arredondamento (~1e-11 relativo).
+    Singular → numpy.linalg.LinAlgError, como antes."""
+    from scipy.sparse.linalg import splu
+    estado = {"lu": None, "antiga": None}
     try:
-        lu = splu(Kl[:, livre].tocsc())
-    except RuntimeError as e:
-        raise np.linalg.LinAlgError(str(e)) from None
-    return lu.solve
+        estado["lu"] = splu(A, permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0, options={"SymmetricMode": True})
+    except RuntimeError:
+        pass
+    norma_a = float(abs(A).sum(axis=1).max()) if A.shape[0] else 0.0
+
+    def antiga():
+        if estado["antiga"] is None:
+            try:
+                estado["antiga"] = splu(A)
+            except RuntimeError as e:
+                raise np.linalg.LinAlgError(str(e)) from None
+            estado["lu"] = None
+        return estado["antiga"].solve
+
+    def resolve(b):
+        lu = estado["lu"]
+        if lu is None:
+            return antiga()(b)
+        x = lu.solve(b)
+        r = A @ x - b
+        lim = TOL_RESIDUO * (norma_a * float(np.abs(x).max(initial=0.0)) + float(np.abs(b).max(initial=0.0)))
+        if np.all(np.isfinite(x)) and float(np.abs(r).max(initial=0.0)) <= lim:
+            return x
+        return antiga()(b)
+    if estado["lu"] is None:
+        antiga()                                 # singular: o erro sobe já na fatoração, como antes
+    return resolve
 
 
 def _fatoracao(mod: Modelo, est: SL.Estrutura, restr: np.ndarray):

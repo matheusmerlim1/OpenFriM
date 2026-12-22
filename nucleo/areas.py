@@ -130,8 +130,46 @@ def _dN(r, s):
     return np.array([0.25 * _RN * (1 + _SN * s), 0.25 * _SN * (1 + _RN * r)])     # (2, 4): d/dr, d/ds
 
 
+class _Guardados:
+    """Resultados guardados por entrada EXATA (bytes das coordenadas e propriedades), os mais recentes primeiro
+    (22/dez: cada combinação refazia o plano e a rigidez de todas as cascas — laje de 3 600 elementos, ~2,5 s por
+    combinação, mais o plano de novo nas tensões). Mesma entrada → o mesmo resultado, bit a bit."""
+
+    def __init__(self, maximo: int):
+        import threading
+        from collections import OrderedDict
+        self.d, self.maximo, self.trava = OrderedDict(), maximo, threading.Lock()
+
+    def obter(self, chave, calcular):
+        with self.trava:
+            v = self.d.get(chave)
+            if v is not None:
+                self.d.move_to_end(chave)
+                return v
+        v = calcular()
+        with self.trava:
+            self.d[chave] = v
+            while len(self.d) > self.maximo:
+                self.d.popitem(last=False)
+        return v
+
+
+_LOCAIS, _RIGIDEZES = _Guardados(100_000), _Guardados(12_000)          # ~40 MB e ~55 MB no máximo
+
+
+def _so_leitura(*arrs):
+    for a in arrs:
+        a.setflags(write=False)
+    return arrs
+
+
 def _local(xyz):
-    """Coordenadas locais 2D dos 4 nós e a matriz de rotação (linhas = e1, e2, e3)."""
+    """Coordenadas locais 2D dos 4 nós e a matriz de rotação (linhas = e1, e2, e3) — guardadas por coordenadas."""
+    P = np.ascontiguousarray(xyz, float)
+    return _LOCAIS.obter(P.tobytes() + str(P.shape).encode(), lambda: _so_leitura(*_local_calc(P)))
+
+
+def _local_calc(xyz):
     P = np.asarray(xyz, float)
     unicos = [P[0]] + [p for k, p in enumerate(P[1:], 1) if np.linalg.norm(p - P[k - 1]) > 1e-9]
     c, e1, e2, e3 = plano(np.array(unicos))
@@ -207,7 +245,14 @@ def _placa(xy, E, nu, t):
 
 
 def k_casca(xyz, E: float, nu: float, t: float, tipo: str = "casca") -> np.ndarray:
-    """Rigidez 24 × 24 nos eixos globais do modelo (GDL por nó: ux uy uz rx ry rz)."""
+    """Rigidez 24 × 24 nos eixos globais do modelo (GDL por nó: ux uy uz rx ry rz) — guardada por entrada exata
+    (cópia: quem chama pode mexer)."""
+    P = np.ascontiguousarray(xyz, float)
+    ch = (P.tobytes(), P.shape, float(E), float(nu), float(t), tipo)
+    return _RIGIDEZES.obter(ch, lambda: _k_casca(P, E, nu, t, tipo)).copy()
+
+
+def _k_casca(xyz, E: float, nu: float, t: float, tipo: str = "casca") -> np.ndarray:
     xy, R = _local(xyz)
     K = np.zeros((24, 24))
     mem = [6 * k + d for k in range(4) for d in (0, 1)]
@@ -314,9 +359,27 @@ def penalizar(K: np.ndarray, nos: list[int], eqs, fator: float = 1e5) -> None:
 def nodais_uniforme(P: np.ndarray, elem, q_vetor) -> np.ndarray:
     """Carga uniforme (vetor N/mm²) nos elementos da malha → forças nodais (k, 3) (consistente para Q4: ¼ por nó)."""
     F = np.zeros((len(P), 3))
-    for e in elem:
-        unicos = list(dict.fromkeys(e))
-        A = area_poligono(P[unicos])
-        for k in unicos:
-            F[k] += np.asarray(q_vetor) * A / len(unicos)
+    P, q = np.asarray(P, float), np.asarray(q_vetor)
+    grupos: dict = {}                                  # 22/dez: em lote por nº de nós distintos (era ~0,5 s por
+    for i, e in enumerate(elem):                       # combinação numa laje de 3 600 elementos) — mesmas contas
+        u = list(dict.fromkeys(e))
+        grupos.setdefault(len(u), []).append((i, u))
+    if not grupos:
+        return F
+    ordem, nos, val = [], [], []
+    for n, itens in grupos.items():
+        idx = np.array([u for _, u in itens], int).reshape(-1, n)
+        Q = P[idx]                                     # (m, n, 3)
+        c = Q.mean(axis=1)
+        s = np.cross(Q[:, 0] - c, Q[:, 1 % n] - c)
+        for k in range(1, n):
+            s = s + np.cross(Q[:, k] - c, Q[:, (k + 1) % n] - c)
+        A = 0.5 * np.linalg.norm(s, axis=1)
+        f = q * A[:, None] / n                         # (m, 3)
+        for j, (i, _) in enumerate(itens):
+            ordem.append(i)
+            nos.append(idx[j])
+            val.append(np.repeat(f[j][None, :], n, axis=0))
+    o = np.argsort(np.array(ordem), kind="stable")     # soma na ordem dos elementos, como o laço de antes
+    np.add.at(F, np.concatenate([nos[k] for k in o]), np.concatenate([val[k] for k in o]))
     return F
