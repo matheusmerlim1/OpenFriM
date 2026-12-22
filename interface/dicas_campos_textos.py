@@ -10,6 +10,8 @@ giro, recuo, perfil, insercao, excentricidade, tubos, ligacoes, nivel, vao, fixa
 Campos de perfil por função ("Banzos — perfil", "Pilares — orientação"…): SUFIXOS, para qualquer função."""
 from __future__ import annotations
 
+from interface.dicas_campos_ferramentas import DICAS_FERRAMENTAS
+
 DICAS: dict[str, tuple[str, str]] = {
     "Tubos na seção (2 plana, 3 triângulo, 4 retângulo, 5+ polígono)": ("tubos",
         "Quantos banzos (tubos longitudinais) a seção tem: 2 = treliça plana em pé, 3 = triangular, 4 = "
@@ -201,6 +203,9 @@ DICAS: dict[str, tuple[str, str]] = {
     "Espessura da aba vertical tw": ("perfil",
         "Espessura tw da aba vertical da cantoneira (mm)."),
 }
+
+for _k, _v in DICAS_FERRAMENTAS.items():                   # Mão francesa, Plataforma e soldagem (22/dez)
+    DICAS.setdefault(_k, _v)
 
 SUFIXOS: dict[str, tuple[str, str]] = {
     "perfil": ("perfil",
