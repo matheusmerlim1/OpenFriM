@@ -8,7 +8,7 @@ from PySide6.QtCore import QRect, Qt
 from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPixmap
 
 PAPEL_ERRO = Qt.UserRole + 7                       # mensagens de erro do item (lista de str)
-NOVOS = ("material", "area", "linha", "arco")      # passaram a ter Excluir (22/dez)
+NOVOS = ("material", "area", "linha", "arco", "sapata")      # passaram a ter Excluir (22/dez)
 EXCLUIVEIS = ("esboco", "chapa", "trelica", "membro", "acessorio", "pontual", "carga_area", "canto", "recurso_chapa",
               "aparo", "fixacao", "link", "nodal", "dist", "peso_proprio", "padrao", "combo") + NOVOS
 DUPLO = ("fixacao", "link", "nodal", "dist", "pontual", "peso_proprio", "plano", "esboco", "chapa", "trelica", "linha",

@@ -147,6 +147,8 @@ def _vinculos(mod: Modelo, K: np.ndarray, fator: float = 1e5) -> None:
     """GDL iguais entre dois nós (link de comprimento nulo) por penalidade: mola de rigidez fator × o maior termo da
     diagonal DESSE GDL nos dois nós (erro relativo ~1/fator). Com o maior termo da matriz toda (rotação, ~1e10) a
     translação ficava mal condicionada: 0,07 % de carga perdida no teste dos balanços rotulados (09/dez)."""
+    from .sapatas_molas import somar_denso
+    somar_denso(mod, K)                                  # molas de apoio (sapatas, 22/dez)
     if not getattr(mod, "vinculos", None):
         return
     d = np.abs(np.diag(K)).copy()

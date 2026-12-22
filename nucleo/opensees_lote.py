@@ -144,7 +144,8 @@ def _elegivel(proj, c: str):
         leve, mapa = proj._entrada(c)
     except Exception:  # noqa: BLE001 — o erro volta pela rodada sozinha
         return None
-    return leve if isinstance(leve, MalhaLeve) and not AT.apoios(proj.sap, mapa) else None
+    sem = not AT.apoios(proj.sap, mapa) and not mapa.get("molas")     # atrito / molas de sapata: rodada própria
+    return leve if isinstance(leve, MalhaLeve) and sem else None
 
 
 def elegiveis(proj, combos: list[str]) -> dict:

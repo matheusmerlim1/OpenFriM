@@ -147,7 +147,7 @@ class CargaCliqueVistaMixin:
         import pyvista as pv
         m, tam = self.proj.sap, self._tam()
         sel = [e for e in self.cc_sel if e in (m.juntas if CC.alvo(self.cc_tipo) == "nos" else m.barras)]
-        if self.cc_tipo == "apoio":
+        if self.cc_tipo in ("apoio", "sapata"):
             self._pontos_fixacao(pl)                                # todos os nós como pontos + o que está sob o cursor
         if sel and CC.alvo(self.cc_tipo) == "nos":
             pl.add_mesh(pv.PolyData(np.array([m.juntas[j] for j in sel], float)), color=COR_SEL, point_size=16,

@@ -142,6 +142,7 @@ def remover_no(m: ModeloSAP, j: int, solto: bool = False):
     m.restricoes.pop(j, None)
     getattr(m, "atrito", {}).pop(j, None)
     getattr(m, "chumbadores", {}).pop(j, None)
+    getattr(m, "sapatas", {}).pop(j, None)
     for p in m.padroes.values():
         p.nos = [(k, F) for k, F in p.nos if k != j]
         p.recalques = [(k, U) for k, U in p.recalques if k != j]

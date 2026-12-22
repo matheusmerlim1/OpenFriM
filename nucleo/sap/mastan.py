@@ -129,6 +129,8 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
         if not any(x in ligados for x in grupo[r0]):   # nó sem barra (canto de área, ponto solto): inativo
             mod.nos[-1].restricao = (True,) * 6
     mapa["inativos"] = sorted(j for j in m.juntas if not any(x in ligados for x in grupo[raiz(j)]))
+    from nucleo.sapatas_molas import aplicar as _molas_sapatas      # sapata com molas: apoio elástico (22/dez)
+    _molas_sapatas(m, mod, mapa)
     for k, gdl in links_vinc:                        # link de comprimento nulo que não prende tudo: GDL iguais
         lk = m.links[k]
         mod.vinculos.append((mapa["juntas"][lk["i"]], mapa["juntas"][lk["j"]], gdl))

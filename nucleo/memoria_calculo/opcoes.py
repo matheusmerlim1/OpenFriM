@@ -29,6 +29,7 @@ SECOES = {
 }
 # verificações que entram (as que o modelo tiver): desligar = a verificação some do Word, do SMath e do PowerPoint
 VERIFICACOES = {"barras": "Barras pela norma", "flechas": "Flechas (ELS)", "chumbadores": "Chumbadores",
+                "sapatas": "Fundações — sapatas",
                 "fadiga": "Fadiga", "abracadeiras": "Abraçadeiras", "icamento": "Içamento"}
 NIVEIS = {"todos": "Completo — todos os casos (combinações) nas tabelas",
           "pior": "Só o pior caso — a combinação que governa cada item"}
@@ -108,6 +109,8 @@ def disponiveis(proj, aisc=None, extras: dict | None = None) -> list[str]:
     out = ["barras", "flechas"]
     if getattr(m, "chumbadores", None):
         out.append("chumbadores")
+    if getattr(m, "sapatas", None):
+        out.append("sapatas")
     for k in ("fadiga", "abracadeiras", "icamento"):
         if (extras or {}).get(k):
             out.append(k)

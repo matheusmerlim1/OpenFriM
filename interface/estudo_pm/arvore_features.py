@@ -4,9 +4,11 @@ e os recursos de cada chapa (Corte, Furo, Chanfro). Itens, menu do botão direit
 o duplo clique / Editar / Excluir fazem — usado por estudo_pm/arvore.py e janela/cargas.py."""
 from __future__ import annotations
 
+from interface.estudo_pm import arvore_sapatas as AS
 from nucleo import cantos as K
 
-DUPLO = ("cantos", "canto", "recurso_chapa", "acessorio", "area", "grupo_areas", "aparo", "linga", "grupo_lingas")
+DUPLO = ("cantos", "canto", "recurso_chapa", "acessorio", "area", "grupo_areas", "aparo", "linga", "grupo_lingas",
+         "sapata", "grupo_sapatas")
 EXCLUIVEIS = ("canto", "recurso_chapa", "aparo")
 NOMES_RECURSO = {"cortes": "Corte", "furos_assist": "Furo", "chanfros": "Chanfro", "furos_esboco": "Furo"}
 ICONE_EXTRA = {"linha": "trelica", "envolve": "andaime", "tubos": "incluir_tubo"}   # treliça da linha; envolvente =
@@ -49,6 +51,7 @@ def itens(arv, m, e):
             a = m.areas[k]
             it = arv._item(pai, f"Área {k} — {a.get('secao', '?')}, {len(a.get('nos', []))} nós", ("area", k))
             it.setToolTip(0, "Duplo clique: tabela de áreas (seção, cargas).")
+    AS.itens(arv, m)                                    # Sapatas — N (22/dez)
 
 
 def itens_chapa(arv, pai, c):
@@ -69,6 +72,8 @@ def menu(arv, mn, ch) -> bool:
     """Entradas do botão direito; True se o item é daqui (esboço/perfil: só põe Ocultar/Mostrar e devolve False)."""
     from interface.estudo_pm.arvore_dependencias import menu_excluir
     from interface import lingas_ui as LU
+    if AS.menu(arv, mn, ch):                             # sapata: Editar / Excluir (22/dez)
+        return True
     if LU.menu(arv, mn, ch):                             # linga (elemento próprio, 22/dez); membro: Converter em linga
         return True
     menu_excluir(arv, mn, ch)                            # material, área, linha/arco: Excluir (22/dez)
@@ -95,6 +100,8 @@ def menu(arv, mn, ch) -> bool:
 # ---- ações (janela) -----------------------------------------------------------------------------------------------
 def editar(j, ch) -> bool:
     """Duplo clique / Editar: reabre o comando com os valores do item. False se o item não é daqui."""
+    if AS.editar(j, ch):
+        return True
     if ch[0] == "cantos":
         j.esb.escolher_canto()
     elif ch[0] == "canto":
@@ -117,6 +124,8 @@ def excluir(j, ch) -> bool:
     """Del / Excluir: tira o canto, o acessório ou o recurso da chapa (com desfazer). False se não é daqui."""
     from nucleo import chapas as CH
     from nucleo.esboco import esboco_do_modelo
+    if AS.excluir(j, ch):
+        return True
     if ch[0] not in EXCLUIVEIS:
         return False
     m = j.proj.sap

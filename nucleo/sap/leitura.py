@@ -68,7 +68,7 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
     restr = {j: r for j, r in restr.items() if any(r)}
     if T.get("JOINT LOCAL AXES ASSIGNMENTS 1 - TYPICAL"):
         aviso("eixos locais de nó ignorados: apoios e cargas nodais lidos nos eixos globais")
-    if T.get("JOINT SPRING ASSIGNMENTS 1 - UNCOUPLED"):
+    if T.get("JOINT SPRING ASSIGNMENTS 1 - UNCOUPLED") and not T.get("OPENSEES INTERFACE - SAPATAS"):
         aviso(f"{len(T['JOINT SPRING ASSIGNMENTS 1 - UNCOUPLED'])} mola(s) de nó ignorada(s) — dar apoio equivalente")
     if T.get("JOINT CONSTRAINT ASSIGNMENTS") and not T.get("OPENSEES INTERFACE - SECOES DE AREA"):
         aviso(f"{len(T['JOINT CONSTRAINT ASSIGNMENTS'])} nó(s) com constraint (body/diaphragm) ignorado(s)")
@@ -298,6 +298,8 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
     m.atrito = {j: mu for j, mu in _ler_atrito(T.get(_T_ATRITO), rj).items() if j in m.juntas}
     from nucleo.chumbadores import TABELA as _T_CHUMB, ler_s2k as _ler_chumb
     m.chumbadores = {j: c for j, c in _ler_chumb(T.get(_T_CHUMB), rj).items() if j in m.restricoes}
+    from nucleo.sapatas_s2k import aplicar_leitura as _ler_sapatas    # sapatas (+ apoio original sob as molas)
+    _ler_sapatas(m, T, rj)
     from nucleo.cabos import TABELA as _T_CABOS, ler_s2k as _ler_cabos
     for f in _ler_cabos(T.get(_T_CABOS), rf):
         if f in m.barras:

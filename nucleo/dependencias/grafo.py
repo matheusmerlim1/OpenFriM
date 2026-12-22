@@ -163,6 +163,8 @@ def diretos(m, item) -> list[dict]:
     if t == "area":
         return [_dep(("carga_area", p, k), f"na área {item[1]}", True) for p, pad in m.padroes.items()
                 for k, c in enumerate(getattr(pad, "areas", [])) if c.area == item[1]]
+    if t == "fixacao" and item[1] in (getattr(m, "sapatas", None) or {}):    # a sapata sai junto com o apoio
+        return [_dep(("sapata", item[1]), f"sapata no nó {item[1]}", True)]
     return []
 
 

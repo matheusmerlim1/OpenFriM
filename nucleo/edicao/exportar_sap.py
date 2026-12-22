@@ -99,8 +99,7 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
     """Grava o modelo no formato de texto do SAP2000 (N, mm) — abre no SAP2000 (File › Import ou Open) com perfis,
     padrões, casos, cargas e combinações; ler_sap() do arquivo devolve o mesmo modelo. Nós e barras voltam com o nome
     original do SAP2000; as propriedades exatas das seções ficam também na tabela própria OPENSEES INTERFACE - SECOES.
-    limpo: arquivo só para o SAP2000 — sem as tabelas próprias do OpenFriM (OPENSEES INTERFACE - …: verificação,
-    cores, seções exatas, esboço, tipos de área), que o SAP2000 não conhece; o arquivo do projeto não muda."""
+    limpo: só para o SAP2000 — sem as tabelas próprias (OPENSEES INTERFACE - …), que ele não conhece."""
     T: list[tuple[str, list[str]]] = []
     J, F = m.nome_junta, m.nome_barra
     if not limpo:                                   # gravado sobre o próprio documento de origem: sem vínculo com ele
@@ -115,8 +114,11 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
                                    SteelCode="AISC 360-16")])
     tab("JOINT COORDINATES", [_linha(Joint=J(j), CoordSys="GLOBAL", CoordType="Cartesian", XorR=p[0], Y=p[1], Z=p[2],
                                      SpecialJt=True) for j, p in sorted(m.juntas.items())])
-    tab("JOINT RESTRAINT ASSIGNMENTS", [_linha(Joint=J(j), **dict(zip(("U1", "U2", "U3", "R1", "R2", "R3"), r)))
+    from nucleo import sapatas_s2k as _SPS                      # sapata com molas: GDL soltos + JOINT SPRINGS
+    tab("JOINT RESTRAINT ASSIGNMENTS", [_linha(Joint=J(j), **dict(zip(("U1", "U2", "U3", "R1", "R2", "R3"),
+                                                                      _SPS.restricao_exportada(m, j, r))))
                                         for j, r in sorted(m.restricoes.items()) if any(r)])
+    tab(_SPS.T_MOLAS, [_linha(**d) for d in _SPS.molas_s2k(m, J)])
     tab("MATERIAL PROPERTIES 01 - GENERAL", [_linha(Material=k, Type="Steel" if "Fy" in d else "Other",
                                                     SymType="Isotropic") for k, d in m.materiais.items()])
     tab("MATERIAL PROPERTIES 02 - BASIC MECHANICAL PROPERTIES",
@@ -224,19 +226,17 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
     for nome, linhas in tabelas_s2k(m):
         if linhas:
             tab(nome, [_linha(**d) for d in linhas])
-    from nucleo import atrito as _AT, chumbadores as _CH           # apoio com atrito; chumbador em concreto
-    for _md in (_AT, _CH):
+    from nucleo import atrito as _AT, chumbadores as _CH, sapatas as _SP   # atrito; chumbador; sapata
+    for _md in (_AT, _CH, _SP):
         tab(_md.TABELA, [_linha(**d) for d in _md.linhas_s2k(m, J)])
     from nucleo import cabos as _CB, lingas as _LG, so_tracao as _ST   # lingas: elemento próprio; ST: compressão 0
     for _md in (_CB, _LG):
         tab(_md.TABELA, [_linha(**d) for d in _md.linhas_s2k(m, F)])
     tab(_ST.TABELA, [_linha(**d) for d in _ST.linhas_s2k(m, F)])
-    from nucleo.cintas import TABELA as _T_CINTAS, linhas_s2k as _cintas_s2k
-    tab(_T_CINTAS, [_linha(**d) for d in _cintas_s2k(m)])
-    from nucleo.abracadeiras import TABELA_EXC as _T_EXC, linhas_s2k as _exc_s2k
-    tab(_T_EXC, [_linha(**d) for d in _exc_s2k(m, F)])
-    from nucleo.linha_tempo import TABELA as _T_TEMPO, linhas_s2k as _tempo_s2k
-    tab(_T_TEMPO, [_linha(**d) for d in _tempo_s2k(m, F, J)])
+    from nucleo import abracadeiras as _ABR, cintas as _CIN, linha_tempo as _LT
+    tab(_CIN.TABELA, [_linha(**d) for d in _CIN.linhas_s2k(m)])
+    tab(_ABR.TABELA_EXC, [_linha(**d) for d in _ABR.linhas_s2k(m, F)])
+    tab(_LT.TABELA, [_linha(**d) for d in _LT.linhas_s2k(m, F, J)])
     from nucleo.fadiga import TABELA as _T_FADIGA, linhas_s2k as _fadiga_s2k
     tab(_T_FADIGA, [_linha(**d) for d in _fadiga_s2k(m, F)])
     if getattr(m, "verificacao", None):

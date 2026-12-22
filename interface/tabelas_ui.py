@@ -7,10 +7,13 @@ from pathlib import Path
 
 import numpy as np
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QBrush, QColor
 from PySide6.QtWidgets import (QComboBox, QDialog, QFileDialog, QHBoxLayout, QLabel, QListWidget, QPushButton,
                                QSplitter, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from nucleo import tabelas_sap as T
+
+VERMELHO = "#d32f2f"                         # razão acima de 1 (colunas "Razão …")
 
 
 def texto(v) -> str:
@@ -130,6 +133,8 @@ class DialogoTabelas(QDialog):
                 if isinstance(v, (int, float, np.integer, np.floating)):
                     it.setData(Qt.UserRole, float(v))
                     it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                    if str(cols[j]).startswith("Razão") and float(v) > 1.0:     # razão > 1: vermelho (22/dez)
+                        it.setForeground(QBrush(QColor(VERMELHO)))
                 t.setItem(i, j, it)
         t.setSortingEnabled(True)
         t.resizeColumnsToContents()

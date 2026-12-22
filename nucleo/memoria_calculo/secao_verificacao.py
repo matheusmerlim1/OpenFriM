@@ -116,6 +116,9 @@ def complementares(doc, num, proj, rods: dict, dados: dict, figuras: dict | None
             from nucleo.memoria_calculo import secao_chumbador as SC
             partes.append(("Chumbadores", "Chumbadores por apoio (kN)", tab, "Razão", nota,
                            lambda: SC.escrever(doc, proj, res_ch, figuras or {})))
+    if OP.verif(dados, "sapatas") and getattr(proj.sap, "sapatas", None):          # fundações (22/dez)
+        from nucleo.memoria_calculo import secao_sapata as SS
+        partes += SS.partes(doc, proj, list(rods.values()))
     if OP.verif(dados, "fadiga") and dados.get("fadiga_res"):
         from nucleo import fadiga as F
         partes.append(("Fadiga", "Fadiga por barra", F.tabela(dados["fadiga_res"], proj.sap.nome_barra),

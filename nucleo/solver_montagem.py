@@ -27,7 +27,9 @@ def _montar_esparsa(ndof: int, blocos: list, mod: Modelo, fator: float = 1e5):
                     pj += [ia, ib, ib, ia]
                     pv += [kp, kp, -kp, -kp]
         K = K + coo_matrix((pv, (pi, pj)), shape=(ndof, ndof)).tocsr()
-    return K
+    from .sapatas_molas import triplas
+    mi, mj, mv = triplas(mod)                            # molas de apoio (sapatas, 22/dez)
+    return K + coo_matrix((mv, (mi, mj)), shape=(ndof, ndof)).tocsr() if mv else K
 
 
 def _resolver(K: np.ndarray, F: np.ndarray) -> np.ndarray:

@@ -9,7 +9,8 @@ TIPOS = {"plano": "Plano", "esboco": "Esboço", "chapa": "Chapa", "recurso_chapa
          "nodal": "Carga nodal", "dist": "Carga distribuída", "pontual": "Carga pontual", "carga_area": "Carga de área",
          "peso_proprio": "Gravidade", "combo": "Combinação", "area": "Área", "linha": "Linha do esboço",
          "arco": "Arco do esboço", "aresta": "Aresta de perfil (referência)", "chapa_carga": "Carga de área da chapa",
-         "entidades_plano": "Esboço solto no plano"}
+         "entidades_plano": "Esboço solto no plano",
+         "sapata": "Sapata"}
 NOMES_RECURSO = {"cortes": "Corte", "furos_assist": "Furo", "chanfros": "Chanfro", "furos_esboco": "Furo"}
 
 
@@ -46,7 +47,7 @@ def nome(m, item) -> str:
     if t == "barras":
         secs = sorted({m.barras[f].get("secao", "") for f in item[1] if f in m.barras})
         return f"{', '.join(secs) or 'barras'} — {len(item[1])} barra(s)"
-    if t == "fixacao":
+    if t in ("fixacao", "sapata"):
         return f"nó {item[1]}"
     if t == "link":
         return m.nome_link(item[1]) if hasattr(m, "nome_link") else str(item[1])

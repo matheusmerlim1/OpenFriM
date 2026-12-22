@@ -90,6 +90,8 @@ def _remover(m, item, com_entidades: bool = False) -> None:
         m.restricoes.pop(item[1], None)
     elif t == "link":
         M.remover_link(m, item[1])
+    elif t == "sapata":
+        getattr(m, "sapatas", {}).pop(item[1], None)
     elif t in ("nodal", "dist", "pontual", "carga_area"):
         _remover_carga(m, item)
     elif t == "peso_proprio" and item[1] in m.padroes:
