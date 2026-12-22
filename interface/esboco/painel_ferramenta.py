@@ -139,6 +139,8 @@ class PainelFerramenta(QWidget):
             self.form.addRow(lb, w)
             self.campos[chave] = w
         self.grupo.setVisible(bool(campos))
+        from interface.dica_campos import instalar
+        instalar(self.grupo)                                    # balão animado nos rótulos (22/dez)
 
     def definir_sel(self, txt: str):
         self.lb_sel.setText(txt)

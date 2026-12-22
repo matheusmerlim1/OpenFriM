@@ -147,6 +147,8 @@ class AcoesTrelicaMixin:
         for c in campos:
             if c[2] == "secao":
                 self.pfs.campos[c[0]].setToolTip(_DICA_PERFIL)
+        from interface.esboco.cotas_trelica import registrar
+        registrar(self)                                        # foco num campo de medida: cota na vista (22/dez)
         self.campos_trelica()
 
     def campos_trelica(self):
@@ -326,6 +328,8 @@ class AcoesTrelicaMixin:
                         name="trelica_previa")
         from interface.esboco.campos_trelica import desenhar_perfis
         desenhar_perfis(self, pl, segs)
+        from interface.cota_campo import reaplicar
+        reaplicar(pl)                                          # cota do campo em foco volta após redesenhar
 
     def aplicar_trelica(self) -> bool:
         """✓: cria (ou refaz) a treliça/torre/andaime, ou transforma em cabo as linhas/barras escolhidas."""

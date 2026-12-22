@@ -36,6 +36,14 @@ class _Tela(QWidget):
     def paintEvent(self, _ev):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
+        if self.chave.startswith("campo:"):                    # campo de configuração (interface.dica_campos)
+            from interface.dica_campo_anim import desenhar as desenhar_campo
+            f = QFont(p.font())
+            f.setPointSizeF(8)
+            p.setFont(f)
+            self.quadro = desenhar_campo(p, LARG, ALT, self.chave, self.t)
+            p.end()
+            return
         if C.tem_cena(self.chave):                             # cena: o resultado aparecendo por partes
             f = QFont(p.font())
             f.setPointSizeF(8)
