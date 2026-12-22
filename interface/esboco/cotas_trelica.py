@@ -19,7 +19,7 @@ from nucleo import trelica_orientar as TO
 def _txt(v: float) -> str:
     from nucleo import idioma as I
     from nucleo.cota_geo import texto_valor
-    return I.numeros(texto_valor({"tipo": "comprimento", "valor": float(v)}))
+    return I.numeros(texto_valor({"tipo": "comprimento", "valor": round(float(v), 1)}))   # 1333,3 e não 1333,333
 
 
 def _real(real: float, pedido: float) -> str:

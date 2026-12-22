@@ -72,7 +72,7 @@ def test_plataforma_vaos_travessas_e_guarda_corpo():
     assert _dist(g) == pytest.approx(4000 / 3) and _tem_ponto(g["p2"], segs, "montante")
     assert _dist(CP.cota_plataforma("vao_l", v, RET)) == pytest.approx(1000.0)
     t = CP.cota_plataforma("plat_esp_t", v, RET)
-    assert _dist(t) == pytest.approx(4000 / 6) and t["texto"] == "666,667 ≈ 700"
+    assert _dist(t) == pytest.approx(4000 / 6) and t["texto"] == "666,7 ≈ 700"
     assert CP.cota_plataforma("altura", v, RET)["p2"][2] == pytest.approx(2000.0)
     gc = CP.cota_plataforma("plat_gc_h", v, RET)
     assert gc["p1"][2] == pytest.approx(2000.0) and gc["p2"][2] == pytest.approx(3000.0)
@@ -168,3 +168,8 @@ def test_plataforma_contrav_pegaviga_envolve_na_interface(app, j):  # noqa: F811
     G.foco(None, None)
     assert G.campo is None and pl.camera_position == cam
     assert len(m.barras) == 1                                       # só a viga: as cotas não mexem no modelo
+
+
+def test_valor_da_cota_com_no_maximo_uma_casa():
+    from interface.esboco.cotas_trelica import _txt
+    assert _txt(1333.3333) == "1333,3" and _txt(800.0) == "800" and _txt(812.5) == "812,5"
