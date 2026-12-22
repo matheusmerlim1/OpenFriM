@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, 
                                QGroupBox, QHBoxLayout, QLabel, QSpinBox, QVBoxLayout, QWidget)
 
 from interface import chumbador_solda_ui as SU
+from interface.chumbador_desenho import DesenhoChumbador
 from interface.esboco.paineis import _spin, estreitar
 from nucleo import chumbadores as CH
 from nucleo import chumbadores_adm as ADM
@@ -174,8 +175,9 @@ class DialogoChumbador(QDialog):
         self.sp_np.setSuffix(" kN")
         self.sp_np.setSpecialValueText("não informado")
         self.sp_np.setValue(d["np"] or 0.0)
-        self.sp_np.setToolTip("Resistência ao arrancamento (pullout) Np de UM chumbador, do documento do fabricante "
-                              "(ETA/ESR), na condição de fissuração escolhida. Sem ele o arrancamento não é verificado.")
+        self.sp_np.setToolTip("Resistência ao arrancamento (pullout) Np de UM chumbador, do documento do "
+                              "fabricante (ETA/ESR), na condição de fissuração escolhida. Sem ele o arrancamento "
+                              "não é verificado.")
         f2.addRow("Np do fabricante (pós-instalado):", self.sp_np)
         self.sp_fator = QDoubleSpinBox()
         self.sp_fator.setRange(0, 3)
@@ -186,6 +188,8 @@ class DialogoChumbador(QDialog):
                                  "combinações de serviço (ASD) e 1,0 nas já majoradas.")
         f2.addRow("Fator das reações:", self.sp_fator)
         SU.criar(self, f1, f2, d)
+        self.desenho = DesenhoChumbador()                       # planta + corte, refeito a cada mudança
+        f2.addRow(self.desenho)
         h.addWidget(g2)
         for cb in (self.cb_prod, self.cb_tipo, self.cb_lig, self.cb_qtd, self.cb_n, self.cb_d, self.cb_mat,
                    self.cb_ponta, self.cb_crit, self.cb_tipos, self.cb_fs, self.cb_eletrodo):
@@ -389,3 +393,4 @@ class DialogoChumbador(QDialog):
         except ValueError as e:
             av = [str(e)]
         self.lb_aviso.setText(("Atenção: " + "; ".join(av)) if av else "")
+        self.desenho.definir(self.valores())
