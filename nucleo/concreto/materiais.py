@@ -61,6 +61,9 @@ def armadura(nome: str = "CA-50") -> dict:
 def garantir_concreto(m, fck: float, alfa_e: float = 1.0, nome: str | None = None) -> str:
     """Põe (ou atualiza) o concreto no modelo; devolve o nome."""
     nome = nome or nome_concreto(fck)
+    velho = m.materiais.get(nome)
+    if velho is not None and not e_concreto(velho):          # não troca o aço do modelo por concreto
+        raise ValueError(f"já existe o material '{nome}' (não é concreto): dê outro nome")
     m.materiais[nome] = concreto(fck, alfa_e)
     return nome
 

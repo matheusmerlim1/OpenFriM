@@ -34,7 +34,15 @@ def material(j, preencher=None, nome: str | None = None) -> str | None:
     if not _ok(d, preencher):
         return None
     j.marco()
-    nome = d.aplicar()
+    try:
+        nome = d.aplicar()
+    except ValueError as e:                       # nome de um material de aço que já existe: nada mudou
+        hist = getattr(getattr(j, "esb", None), "historico", None)
+        if hist:
+            hist.pop()
+            j._atualizar_desfazer()
+        QMessageBox.warning(j, "Material concreto", str(e))
+        return None
     mt = m.materiais[nome]
     _mudou(j, f"Material {nome}: fck = {mt['fck']:g} MPa, Ecs = {mt['E']:.0f} MPa, γ = 25 kN/m³ (+ aços CA-50/CA-60)")
     return nome

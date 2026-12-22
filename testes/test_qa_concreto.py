@@ -140,3 +140,14 @@ def test_secao_de_concreto_com_nome_de_perfil_de_aco_avisa_sem_excecao(tmp_path,
     finally:
         j.modificado = False
         j.close()
+
+
+def test_material_concreto_nao_sobrescreve_o_aco(monkeypatch, tmp_path):
+    """Bug: 'Nome do material' = A36 no Material concreto trocava o aço A36 do modelo por concreto, calado (todos os
+    perfis de aço viravam concreto). Agora o núcleo recusa e o botão avisa."""
+    m = M.novo_modelo()
+    m.materiais["A36"] = {"E": 200000.0, "nu": 0.3, "gama": 7.849e-5, "Fy": 250.0, "Fu": 400.0}
+    with pytest.raises(ValueError):
+        MA.garantir_concreto(m, 30, nome="A36")
+    assert m.materiais["A36"]["Fy"] == 250.0
+    assert MA.garantir_concreto(m, 30) == "C30" and MA.garantir_concreto(m, 30, 1.2) == "C30"   # concreto: atualiza
