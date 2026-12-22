@@ -18,7 +18,8 @@ def _texto(p: Path) -> bytes:
 def arquivos() -> dict[str, bytes]:
     nucleo = RAIZ / "nucleo"
     return {p.relative_to(RAIZ).as_posix(): _texto(p) for p in sorted(nucleo.rglob("*"))
-            if p.suffix in (".py", ".json") and "__pycache__" not in p.parts}
+            if p.suffix in (".py", ".json") and "__pycache__" not in p.parts
+            and not (p.suffix == ".json" and p.parent.name == "idioma")}    # web em português: sem os dicionários
 
 
 def pacote() -> bytes:

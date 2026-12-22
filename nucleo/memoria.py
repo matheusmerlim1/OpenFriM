@@ -90,5 +90,7 @@ def gerar(proj: Projeto, saida: str | Path, aisc: dict | None = None, figuras: l
             d.add_picture(str(arq), width=Cm(16))
             d.add_paragraph(leg).runs[0].italic = True
     saida.parent.mkdir(parents=True, exist_ok=True)
+    from nucleo.idioma.documentos import traduzir_docx
+    traduzir_docx(d)                                   # outro idioma (nucleo/idioma); português: nada
     d.save(str(saida))
     return saida

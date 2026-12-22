@@ -186,8 +186,9 @@ class OpcoesGrafico:
         return f"%.{int(self.decimais)}{'e' if self.cientifico else 'f'}"
 
     def texto(self, v: float) -> str:
-        s = (self.fmt_printf() % float(v)).replace(".", ",")
-        return "0" if s.strip("-0,e+") == "" and not self.cientifico else s
+        from nucleo.idioma import decimal                 # vírgula (pt/es) ou ponto (en)
+        s = (self.fmt_printf() % float(v)).replace(".", decimal())
+        return "0" if s.strip("-0,.e+") == "" and not self.cientifico else s
 
     def faixa(self, valores) -> tuple[float, float]:
         if not self.auto:

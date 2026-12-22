@@ -53,7 +53,9 @@ class ProcurarComando(QDialog):
         self.cmds = [c for c in coletar(j) if c.acao is not getattr(j, "ac_procurar_comando", None)]
         cfg = getattr(j, "cfg", None)
         self.busca = ler_busca(cfg) if cfg is not None else {}
-        self._alvo = {c.chave: _sem_acento(f"{c.nome} {c.categoria}") for c in self.cmds}
+        from nucleo.idioma import texto as tr            # em inglês/espanhol acha também pelo nome traduzido
+        self._alvo = {c.chave: _sem_acento(f"{c.nome} {c.categoria} {tr(c.nome)} {tr(c.categoria)}")
+                      for c in self.cmds}
         v = QVBoxLayout(self)
         v.setContentsMargins(6, 6, 6, 6)
         self.ed = QLineEdit()

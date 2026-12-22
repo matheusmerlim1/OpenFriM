@@ -47,7 +47,8 @@ def _grade(y: float) -> int:
 
 def _paragrafos(texto: str, estilo: str = "") -> str:
     attr = f' style="{estilo}"' if estilo else ""
-    return "\n".join(f"<p{attr}>{escape(linha)}</p>" for linha in texto.split("\n"))
+    from nucleo.idioma import texto as _tr            # outro idioma (nucleo/idioma); português: o próprio texto
+    return "\n".join(f"<p{attr}>{escape(_tr(linha))}</p>" for linha in texto.split("\n"))
 
 
 def _altura_texto(texto: str, largura: int, tam_fonte: int = 10) -> int:

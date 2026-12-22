@@ -345,5 +345,7 @@ def gerar_pptx(proj: Projeto, saida, res: list[dict], imagens: list[tuple[str, s
         from .diagnostico_texto import secao_pptx
         secao_pptx(ap, "Diagnóstico", _diagnostico(proj, aisc, dados))
     saida.parent.mkdir(parents=True, exist_ok=True)
+    from nucleo.idioma.documentos import traduzir_pptx
+    traduzir_pptx(ap)                                  # outro idioma (nucleo/idioma); português: nada
     ap.save(str(saida))
     return saida

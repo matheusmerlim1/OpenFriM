@@ -85,6 +85,8 @@ def figura(nome: str, s: dict, dv: SP.Desenvolvimento, arq: Path) -> Path:
     ax.plot([xg], [yg], marker="o", ms=5, mfc="white", mec="#c0392b", zorder=4)
     ax.text(xg + 0.04 * L, yg - 0.1 * L, "G", color="#c0392b", fontsize=8, zorder=4)
     ax.set_title(f"{nome} — cotas em mm", fontsize=9)
+    from nucleo.idioma.documentos import traduzir_figura
+    traduzir_figura(fig)
     fig.tight_layout()
     fig.savefig(arq)
     plt.close(fig)

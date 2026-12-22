@@ -220,6 +220,15 @@ de todas as alterações desde a versão instalada e pergunta se deve atualizar:
 clone e reiniciar), **Agora não** ou **Ignorar esta versão**. À mão: *Ajuda › Procurar atualizações*. O executável compara
 com o último release e, havendo versão nova, chama o instalador, que troca os arquivos e abre o programa de novo. `OPENFRIM_SEM_ATUALIZACAO=1` desliga a consulta.
 
+## Idioma (Português / English / Español)
+*⚙ Configurações › Idioma / Language / Idioma* muda a tela, o relatório (Word, SMath, PowerPoint) e as figuras para
+inglês ou espanhol; vale ao reiniciar (o programa oferece reiniciar). `OPENFRIM_IDIOMA=en|es|pt` tem prioridade. O código
+continua em português: no outro idioma o que é exibido passa pelos dicionários `nucleo/idioma/<cod>_*.json`
+(`{"exato": {pt: tr}, "modelos": {"Barra {}": "Frame {0}"}}`) e os nomes do modelo (seções, perfis) pelo glossário
+`<cod>_nomes.json` só na exibição — o modelo/.$2k não muda. Em inglês a vírgula decimal vira ponto. Texto novo no código:
+`python -P ferramentas/idioma_cobertura.py en --json faltando.json` lista o que falta traduzir; preencha e salve como
+`nucleo/idioma/en_<bloco>.json`. Código: `nucleo/idioma/` + `interface/idioma_qt*.py` (ganchos do Qt).
+
 ## Registro de erros
 
 Todo erro do programa fica anotado para ser corrigido depois: erro não tratado (inclusive dentro de botões), erro em

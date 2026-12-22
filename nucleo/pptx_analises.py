@@ -147,6 +147,8 @@ def legenda_png(leg: dict, arq, altura_px: int = 520) -> str:
         if lo - 1e-9 <= v <= hi + 1e-9:
             ax.text(0.55, base + (v - lo) / ((hi - lo) or 1) * (topo - base), txt, va="center", fontsize=9)
     ax.text(0.1, base - 0.1, leg.get("maxmin_txt", ""), va="top", fontsize=9)
+    from nucleo.idioma.documentos import traduzir_figura
+    traduzir_figura(fig)
     fig.savefig(str(arq), dpi=dpi, facecolor="white")
     plt.close(fig)
     return str(arq)

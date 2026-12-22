@@ -271,6 +271,8 @@ def main():
     app.setApplicationName("opensees-interface")
     icone_app.aplicar(app)
     aplicar_estilo(app)
+    from interface import idioma_qt
+    idioma_qt.iniciar(app=app)                     # ⚙ › Idioma (inglês/espanhol: ganchos antes da janela)
     from interface import instancia
     args, opc, aisc, saida = instancia.argumentos(sys.argv)   # [--vista V] [--combo C] [--aisc] --print saída.png
     if saida:                          # modo lote: erro vai para <saída>.erro.txt, nunca para uma janela

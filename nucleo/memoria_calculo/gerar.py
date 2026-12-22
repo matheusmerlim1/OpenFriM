@@ -157,5 +157,7 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
     saida = Path(saida)
     saida.parent.mkdir(parents=True, exist_ok=True)
     justificar(doc)
+    from nucleo.idioma.documentos import traduzir_docx
+    traduzir_docx(d)                                   # outro idioma (nucleo/idioma); português: nada
     d.save(str(saida))
     return saida

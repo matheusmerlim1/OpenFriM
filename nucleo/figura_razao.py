@@ -221,6 +221,8 @@ def figura_utilizacao(m, razoes: dict, arquivo, vistas: list[dict] | None = None
     fig = montar_figura(m, razoes, vistas, plano, norma, metodo, combos, opcoes)
     arquivo = Path(arquivo)
     arquivo.parent.mkdir(parents=True, exist_ok=True)
+    from nucleo.idioma.documentos import traduzir_figura
+    traduzir_figura(fig)                               # outro idioma: títulos e legendas
     fig.savefig(arquivo, dpi=dpi or opcoes_completas(opcoes)["dpi"], facecolor="white")
     return arquivo
 

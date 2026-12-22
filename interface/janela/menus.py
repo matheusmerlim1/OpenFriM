@@ -245,6 +245,8 @@ class MenusMixin:
         m.addAction("Meus perfis (catálogo)…", lambda: self.meus_perfis())
         m.addAction("Atalhos de teclado…", lambda: self.mostrar_atalhos())
         m.addAction("Personalizar atalhos de teclado…", lambda: self.personalizar_atalhos())
+        from interface import idioma_ui
+        idioma_ui.menu(self, m)                            # Português / English / Español (vale ao reiniciar)
         a = m.addAction("Pasta de trabalho ao lado do arquivo (figuras, relatórios)")
         a.setCheckable(True)                               # padrão: pasta local do programa (nucleo.pasta_trabalho)
         a.setChecked(self.trabalho_ao_lado())
