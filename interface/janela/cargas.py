@@ -218,6 +218,9 @@ class CargasMixin:
 
     def _arvore_editar(self, ch):
         """Duplo clique na árvore (como no FeatureManager): abre o comando que edita o item."""
+        from interface.corrigir_erro import corrigir
+        if corrigir(self, ch):                              # item com erro de referência: corrigir (22/dez)
+            return
         from interface.estudo_pm import arvore_features as AF
         if AF.editar(self, ch):
             return
@@ -281,6 +284,9 @@ class CargasMixin:
         self.abrir_pm(ch[0], editando=ch)
 
     def _arvore_excluir(self, ch):
+        from interface.confirmar_exclusao import excluir_com_dependencias
+        if excluir_com_dependencias(self, ch):            # com dependentes: "Confirmar exclusão" (como o SW)
+            return
         from interface.pt import perguntar
         from interface.estudo_pm import arvore_features as AF
         if AF.excluir(self, ch):

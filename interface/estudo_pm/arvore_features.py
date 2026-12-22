@@ -67,6 +67,8 @@ def itens_chapa(arv, pai, c):
 
 def menu(arv, mn, ch) -> bool:
     """Entradas do botão direito; True se o item é daqui (esboço/perfil: só põe Ocultar/Mostrar e devolve False)."""
+    from interface.estudo_pm.arvore_dependencias import menu_excluir
+    menu_excluir(arv, mn, ch)                            # material, área, linha/arco: Excluir (22/dez)
     if ch[0] in ("esboco", "membro"):
         oculto = tuple(ch) in getattr(arv, "ocultos_vista", set())
         mn.addAction("Mostrar" if oculto else "Ocultar", lambda: arv.acao.emit("ocultar", ch))

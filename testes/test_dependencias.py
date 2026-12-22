@@ -15,10 +15,10 @@ from nucleo.sap.modelo_sap import CargaBarra, Padrao
 PL = "Plano XY (Z = 3000)"
 
 
-def _modelo():
+def _modelo(m=None):
     """Plano XY a 3 m; Esboço1 nele com um retângulo 2000 × 1000 de W200X26.6 (4 barras); canto no nó (0, 0, 3000);
     tampa na 1ª barra; Chapa1 do esboço; padrão LIVE com carga na 1ª barra; C1 = DEAD + LIVE; C2 = 1,0·C1."""
-    m = MD.novo_modelo()
+    m = MD.novo_modelo() if m is None else m
     e = S.esboco_do_modelo(m)
     e["planos"].append(plano_base("XY", 3000.0))
     nome = ES.novo(e, PL)
