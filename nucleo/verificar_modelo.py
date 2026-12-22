@@ -130,6 +130,8 @@ def verificar(m, rigidez: bool = True) -> list[dict]:
     itens = [x for x in CE.conferir(m) if not (x["tipo"] == "modelo" and _substituidos(x["texto"]))]
     itens = _apoios(m) + _cargas(m) + _materiais_secoes(m) + _onde_ha_carga(m) + itens
     itens += _mecanismo(m, itens, rigidez)
+    from nucleo.sapatas import avisos_modelo                     # sapatas sem apoio / sem pilar (22/dez)
+    itens += [_item("aviso", "apoio", t, [j], []) for t, j in avisos_modelo(m)]
     return sorted(itens, key=lambda x: x["nivel"] != "erro")
 
 

@@ -20,8 +20,8 @@ from nucleo.edicao.constantes import APOIOS
 from nucleo.sap.modelo_sap import GDL, CargaPonto, Padrao
 
 TIPOS = {"no": "Força no nó", "momento": "Momento no nó", "dist": "Distribuída na barra",
-         "ponto": "Concentrada na barra", "apoio": "Apoio (fixação)"}
-ALVO = {"no": "nos", "momento": "nos", "apoio": "nos", "dist": "barras", "ponto": "barras"}
+         "ponto": "Concentrada na barra", "apoio": "Apoio (fixação)", "sapata": "Sapata (fundação)"}
+ALVO = {"no": "nos", "momento": "nos", "apoio": "nos", "dist": "barras", "ponto": "barras", "sapata": "nos"}
 # direção na tela → (eixo global, sinal); "Gravity" = −Z, como o SAP2000
 DIRECOES = {"Gravity": "Gravidade (−Z)", "-Z": "−Z global", "Z": "+Z global", "X": "+X global", "-X": "−X global",
             "Y": "+Y global", "-Y": "−Y global"}
@@ -167,6 +167,13 @@ def avisos_parametros(tipo: str, par: dict) -> list[str]:
     if tipo == "apoio":
         av = [] if any(restricao(par)) else ["nenhum grau de liberdade preso: o apoio será RETIRADO dos nós"]
         return av + (["μ tem de ser maior que zero"] if par.get("atrito") and not _f(par, "mu") > 0 else [])
+    if tipo == "sapata":                         # dados conferidos por nucleo/sapatas_dados.normalizar
+        try:
+            from nucleo.sapatas_dados import normalizar
+            normalizar(par.get("sapata"))
+        except ValueError as e:
+            return [str(e)]
+        return []
     if tipo in NORMA and par.get("norma"):
         return []
     if par.get("direcao") == COMP and tipo in COMPONENTES:
@@ -194,6 +201,8 @@ def _seta(ponto, d, valor, comp, texto, **extra) -> dict:
 def previa(m, tipo: str, sel, par: dict, tam: float = 1000.0) -> list[dict]:
     """O que seria aplicado: [{"ponto", "vetor" (comprimento de desenho), "texto", "no"/"barra"}]. tam = tamanho
     do modelo (escala das setas). Apoio: [{"no", "restricao"}]. Entidades que não existem mais ficam de fora."""
+    if tipo == "sapata":                         # prévia da sapata: sólidos (interface/janela/sapata_vista)
+        return []
     if tipo == "apoio":
         r = restricao(par)
         return [{"no": j, "ponto": np.asarray(m.juntas[j], float), "restricao": r} for j in sel if j in m.juntas]
@@ -265,6 +274,9 @@ def _aplicar(m, tipo: str, sel, par: dict) -> str:
     if falta:
         raise ValueError(f"{'Nó(s)' if ALVO[tipo] == 'nos' else 'Barra(s)'} que não existe(m) mais: "
                          f"{', '.join(map(str, falta))}")
+    if tipo == "sapata":                         # sapata isolada nos apoios clicados (nucleo/sapatas, 22/dez)
+        from nucleo.sapatas import aplicar_clique
+        return aplicar_clique(m, sel, par)
     if tipo == "apoio":
         r = restricao(par)
         mu = _f(par, "mu") if par.get("atrito") and any(r) else None

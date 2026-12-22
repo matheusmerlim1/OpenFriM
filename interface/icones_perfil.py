@@ -295,6 +295,17 @@ def _icone_perfil(nome, p, pen, ponto, azul, cinza, laranja) -> bool:
         pen(laranja, 2.0)
         for x in (9.5, 22.5):                                 # chumbadores com o gancho no concreto
             p.drawPolyline(_pol((x, 10.5), (x, 27), (x + (2.5 if x < 16 else -2.5), 27)))
+    elif nome == "sapata":                                    # pilar no pedestal, sapata chanfrada e o solo (22/dez)
+        pen(QColor("#8d6e63"), 1.4, Qt.DashLine)
+        p.drawLine(QPointF(1, 30), QPointF(31, 30))           # solo
+        p.setBrush(QColor("#cfd8dc"))
+        pen(cinza, 1.3)
+        p.drawPolygon(_pol((3, 28), (3, 23), (12, 18), (20, 18), (29, 23), (29, 28)))   # sapata com chanfro
+        p.drawRect(QRectF(12.5, 13, 7, 5))                    # pedestal
+        _tubo(p, pen, azul, 16, 2, 16, 13, 3.0)               # pilar
+        p.setBrush(Qt.NoBrush)
+        pen(laranja, 1.6)
+        p.drawLine(QPointF(5, 26.5), QPointF(27, 26.5))       # armadura inferior
     elif nome == "guarda_corpo":                              # piso, postes, corrimão, travessa e rodapé (22/dez)
         pen(QColor("#1e88e5"), 2.0, Qt.DashLine)
         p.drawLine(QPointF(2, 29), QPointF(30, 29))           # linha do piso (esboço)

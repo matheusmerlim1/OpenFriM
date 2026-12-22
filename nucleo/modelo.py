@@ -115,6 +115,7 @@ class Modelo:
     vinculos: list = field(default_factory=list)
     cascas: list = field(default_factory=list)        # [{"nos": [4], "E", "nu", "t", "tipo", "area"}] (nucleo/areas.py)
     restricoes_lin: list = field(default_factory=list)  # [(nós, equações)] diafragma / corpo rígido
+    molas: list = field(default_factory=list)          # [(nó, GDL, k)] apoio elástico (nucleo/sapatas_molas)
 
     def no(self, i: int) -> No:
         return self.nos[i - 1]

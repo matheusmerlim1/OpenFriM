@@ -97,6 +97,8 @@ class RelatorioMixin:
                 linhas.append(f"Chumbadores: não verificados — {e}")
         from nucleo.lingas_res import linhas_log as _log_lingas       # lingas: tração máx., frouxa, WLL (22/dez)
         linhas += _log_lingas(self.proj, todas)
+        from nucleo.sapatas import linhas_log as _log_sapatas          # sapatas: razão e combinação (22/dez)
+        linhas += _log_sapatas(self.proj, todas)
         for t in linhas:
             self.log(t)
         return linhas

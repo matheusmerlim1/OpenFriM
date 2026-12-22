@@ -71,6 +71,8 @@ def juntar(esf: np.ndarray, mod, lista: list) -> np.ndarray:
 
 def motor_para(mod, motor: str) -> tuple[str, list]:
     """PyNite e Code_Aster não têm o centro de cisalhamento: modelo com U (AS2 > 0) roda no solver interno, com aviso."""
+    if motor in ("pynite", "code_aster") and getattr(mod, "molas", None):
+        return "interno", [f"{motor}: o modelo tem sapata com molas (apoio elástico) — rodado no solver interno"]
     if motor in ("pynite", "code_aster") and any(s.ysc or s.zsc for s in mod.secoes):
         return "interno", [f"{motor}: o modelo tem perfil U com deformação por cortante — a carga no centroide torce o "
                            "perfil pelo centro de cisalhamento (como no SAP2000), o que este motor não representa; "

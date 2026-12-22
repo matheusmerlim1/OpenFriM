@@ -211,6 +211,9 @@ def todas(proj, rodadas: list | None = None, aisc: dict | None = None, limite_fl
     if estat and getattr(proj.sap, "chumbadores", None):     # chumbador especificado por apoio (ACI 318-19, 19/dez)
         from .chumbadores import tabela as tabela_chumb
         tabs.append(tabela_chumb(proj, estat))
+    if estat and getattr(proj.sap, "sapatas", None):         # sapatas: verificações (22/dez)
+        from .sapatas import tabela as tabela_sapatas
+        tabs.append(tabela_sapatas(proj, estat))
     return _junta(tabs)
 
 

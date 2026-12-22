@@ -216,7 +216,9 @@ class Estrutura:
                         pj += [ia, ib, ib, ia]
                         pv += [kp, kp, -kp, -kp]
             K = K + coo_matrix((pv, (pi, pj)), shape=(self.ndof, self.ndof)).tocsr()
-        return K
+        from .sapatas_molas import triplas
+        mi, mj, mv = triplas(mod) if mod is not None else ([], [], [])      # molas de apoio (sapatas)
+        return K + coo_matrix((mv, (mi, mj)), shape=(self.ndof, self.ndof)).tocsr() if mv else K
 
     def _referencia(self, mod: Modelo) -> np.ndarray:
         """Rigidez de referência de cada GDL: o maior termo da diagonal (antes das rótulas) das barras que chegam
@@ -302,7 +304,8 @@ def chave(mod: Modelo, rel: list[tuple]) -> str:
               np.array([[s.A, s.Izz, s.Iyy, s.J, s.Ayy, s.Azz, s.ysc, s.zsc] for s in mod.secoes], float),
               np.array([[mt.E, mt.nu] for mt in mod.materiais], float)):
         h.update(a.tobytes() + str(a.shape).encode())
-    h.update(repr((rel, [(a, b, tuple(g)) for a, b, g in getattr(mod, "vinculos", None) or []])).encode())
+    h.update(repr((rel, [(a, b, tuple(g)) for a, b, g in getattr(mod, "vinculos", None) or []],
+                   getattr(mod, "molas", None) or [])).encode())
     return h.hexdigest()
 
 

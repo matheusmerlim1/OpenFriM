@@ -9,6 +9,7 @@ from nucleo.grafico import COR_ACIMA_FATOR
 from nucleo import registro_erros as R
 from interface.janela.constantes import TENSAO_VISTA
 from interface.janela import legenda_caixa as LC
+from interface.janela import sapata_vista as SV
 
 
 class DesenhoMixin:
@@ -124,6 +125,7 @@ class DesenhoMixin:
             self._apoios(pl)
         self._desenhar_links_modelo(pl, rod)                 # links (roxo) e links-cinta (rosa, com a força)
         self._desenhar_chumbadores(pl, rod)                  # chumbador especificado e razão no apoio (19/dez)
+        SV.desenhar(self, pl)                                # sólidos das sapatas e a prévia do painel (22/dez)
         sel = self.barra_sel if self.barra_sel in self.proj.sap.barras else None
         self.lb_passo.setText("–")
 

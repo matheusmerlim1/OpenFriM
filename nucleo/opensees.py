@@ -25,7 +25,7 @@ from pathlib import Path
 import numpy as np
 
 from .modelo import Modelo, Resultados
-from . import opensees_cisalhamento as CC, opensees_saida as OS
+from . import opensees_cisalhamento as CC, opensees_saida as OS, sapatas_molas as SM
 from .opensees_fibras import _fibras
 from .solver import eixos_locais
 
@@ -154,8 +154,8 @@ def tcl(mod: Modelo, analise: str, saida: Path, secoes_sap: dict | None = None, 
             o.append(f"element ElasticTimoshenkoBeam {b.id} {b_ni} {b_nj} {p_tim} {b.id}")
         else:
             o.append(f"element elasticBeamColumn {b.id} {b_ni} {b_nj} {p_ebc} {b.id}")
-    for a, c, gdl in getattr(mod, "vinculos", []):         # link de comprimento nulo: GDL iguais
-        o.append(f"equalDOF {a} {c} " + " ".join(str(g + 1) for g, v in enumerate(gdl) if v))
+    o += [f"equalDOF {a} {c} " + " ".join(str(g + 1) for g, v in enumerate(gdl) if v)   # link nulo: GDL iguais
+          for a, c, gdl in getattr(mod, "vinculos", [])] + SM.linhas_opensees(mod, _num)   # + molas das sapatas
     o += ["timeSeries Linear 1", "pattern Plain 1 1 {"]
     from . import carga_linear as CL                   # carga linear: a parte Δw vai nos nós (forças equivalentes)
     Feq = CL.nodais_equivalentes(mod)[0] if CL.tem(mod) else None

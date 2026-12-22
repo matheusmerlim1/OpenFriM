@@ -227,6 +227,9 @@ def _por_barra(velho, novo, cas: Casamento):
     for j, ch in (getattr(velho, "chumbadores", None) or {}).items():
         if j in cas.no and cas.no[j] in novo.restricoes:
             novo.chumbadores[cas.no[j]] = copy.deepcopy(ch)
+    for j, sp in (getattr(velho, "sapatas", None) or {}).items():       # sapatas (22/dez)
+        if j in cas.no and cas.no[j] in novo.restricoes:
+            novo.sapatas[cas.no[j]] = copy.deepcopy(sp)
     pares = {frozenset((lk["i"], lk["j"])) for lk in novo.links.values()}
     for lk in (getattr(velho, "links", None) or {}).values():
         i, j = cas.no.get(lk["i"]), cas.no.get(lk["j"])

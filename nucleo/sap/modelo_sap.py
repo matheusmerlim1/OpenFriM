@@ -99,6 +99,7 @@ class ModeloSAP:
     malha_area: float = 500.0
     atrito: dict = field(default_factory=dict)        # junta → μ: apoio deslizante com atrito (nucleo/atrito.py)
     chumbadores: dict = field(default_factory=dict)   # junta → chumbador em concreto (nucleo/chumbadores.py)
+    sapatas: dict = field(default_factory=dict)       # junta → sapata isolada (nucleo/sapatas.py)
     fadiga: dict = field(default_factory=dict)        # blocos do espectro e categorias (nucleo/fadiga.py)
     tempo: dict = field(default_factory=dict)         # carimbos de criação (nucleo/linha_tempo.py)
 

@@ -127,6 +127,9 @@ class CargaCliqueMixin(CargaCliqueVistaMixin):
     # ---- campos ------------------------------------------------------------------------------------------------
     def _cc_campos(self) -> list:
         t, p = self.cc_tipo, self._cc_par
+        if t == "sapata":                                           # sapata sob o apoio (22/dez)
+            from interface.janela import sapata_painel as SPP
+            return SPP.campos(self)
         if t == "apoio":
             ops = {k: k for k in APOIOS if k != "Livre"}
             ops.update({"Livre": "Livre (tirar o apoio)", CC.APOIO_PERSONALIZADO: CC.APOIO_PERSONALIZADO})
@@ -164,7 +167,8 @@ class CargaCliqueMixin(CargaCliqueVistaMixin):
         return campos
 
     def _cc_carregar(self):
-        titulo = ("Fixação" if self.cc_tipo == "apoio" else "Cargas") + (" — editar" if self.cc_editando else "")
+        titulo = {"apoio": "Fixação", "sapata": "Sapata"}.get(self.cc_tipo, "Cargas")
+        titulo += " — editar" if self.cc_editando else ""
         self.pcc.carregar(titulo, self._cc_ajuda()[0].upper() + self._cc_ajuda()[1:], self._cc_campos())
         self.cc_norma.setVisible(self.cc_tipo in CC.NORMA and not self.cc_editando)
         if self.cc_tipo in CC.NORMA and self.cc_tipo != self.cc_norma.tipo:
@@ -192,6 +196,9 @@ class CargaCliqueMixin(CargaCliqueVistaMixin):
     def _cc_habilitar(self):
         """Liga/desliga e mostra/esconde os campos conforme as escolhas (componentes, trapézio, trecho, pressão,
         Personalizado, atrito, norma)."""
+        if self.cc_tipo == "sapata":
+            from interface.janela import sapata_painel as SPP
+            return SPP.habilitar(self)
         c, v, f = self.pcc.campos, self.pcc.valores(), self.pcc.form
         norma = bool(self.cc_norma.id()) if self.cc_tipo in CC.NORMA else False
         comp = v.get("direcao") == CC.COMP
@@ -295,7 +302,7 @@ class CargaCliqueMixin(CargaCliqueVistaMixin):
     def _cc_mostrar_padrao(self):
         """A vista mostra as cargas que já existem no padrão escolhido (junto da prévia)."""
         p = self._cc_par.get("padrao")
-        if self.cc_tipo != "apoio" and p in self.proj.sap.padroes:
+        if self.cc_tipo not in ("apoio", "sapata") and p in self.proj.sap.padroes:
             self.cb_combo.setCurrentText(p)
             self.cb_vista.setCurrentText("Cargas")
 
@@ -329,7 +336,7 @@ class CargaCliqueMixin(CargaCliqueVistaMixin):
             self._cc_carregar()                                     # o padrão novo entra na lista
         else:
             self.cc_fechar(redesenhar=False)
-        if tipo != "apoio" and p in self.proj.sap.padroes:
+        if tipo not in ("apoio", "sapata") and p in self.proj.sap.padroes:
             self.cb_combo.setCurrentText(p)
             self.cb_vista.setCurrentText("Cargas")
         self.desenhar()

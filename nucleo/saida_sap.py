@@ -11,6 +11,7 @@ import numpy as np
 
 from nucleo.sap.geometria import centro_cisalhamento_u
 from nucleo.sap.modelo_sap import gira_180
+from nucleo.sapatas_molas import reacao
 
 
 def mastan_para_sap6(v: np.ndarray) -> np.ndarray:
@@ -28,7 +29,8 @@ def tabela_deslocamentos(msap, mapa, res, caso: str) -> list[dict]:
 def tabela_reacoes(msap, mapa, res, caso: str) -> list[dict]:
     lin = []
     for j in sorted(msap.restricoes):
-        r = mastan_para_sap6(res.reacoes[mapa["juntas"][j] - 1])
+        n = mapa["juntas"][j]
+        r = mastan_para_sap6(reacao(mapa, n, res.reacoes[n - 1], res.desloc[n - 1]))   # + molas das sapatas
         lin.append(dict(Joint=j, OutputCase=caso, F1=r[0] / 1e3, F2=r[1] / 1e3, F3=r[2] / 1e3,
                         M1=r[3] / 1e6, M2=r[4] / 1e6, M3=r[5] / 1e6))
     return lin
