@@ -39,6 +39,7 @@ from interface.esboco.acoes_mao import AcoesMaoMixin
 from interface.esboco.acoes_envolve import AcoesEnvolveMixin
 from interface.esboco.acoes_plataforma import AcoesPlataformaMixin
 from interface.esboco.acoes_pegaviga import AcoesPegaVigaMixin
+from interface.esboco.acoes_guarda_corpo import AcoesGuardaCorpoMixin
 from interface.esboco.acoes_combinar import AcoesCombinarMixin
 from interface.esboco.acoes_trelica import AcoesTrelicaMixin
 from interface.esboco.acoes_tubos import AcoesTubosMixin
@@ -54,7 +55,8 @@ class ControleEsboco(RecarregarMixin, PlanoMixin, PlanoPMMixin, TelaMixin, Cliqu
                      AcoesMembroMixin, AcoesGruposMixin, DesenhoEsbocoMixin, PreviaMixin, BarraContextoMixin,
                      EsbocosMixin, AcoesChapaMixin, FaceChapaMixin, AcoesCantoMixin, AcoesSoldagemMixin,
                      AcoesAparoMixin, AcoesReforcoMixin, DesenhoSoldagemMixin, PreviaSoldaMixin,
-                     ReferenciaArvoreMixin, AcoesFuroMixin, Previa3DMixin, AcoesCombinarMixin, AcoesPegaVigaMixin,
+                     ReferenciaArvoreMixin, AcoesFuroMixin, Previa3DMixin, AcoesCombinarMixin, AcoesGuardaCorpoMixin,
+                     AcoesPegaVigaMixin,
                      AcoesPlataformaMixin, AcoesMaoMixin, AcoesEnvolveMixin, AcoesTrelicaMixin, AcoesTubosMixin,
                      TesouraMixin, QObject):
     """Estado do esboço/membro estrutural ligado à janela principal (j)."""

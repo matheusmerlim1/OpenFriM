@@ -295,6 +295,18 @@ def _icone_perfil(nome, p, pen, ponto, azul, cinza, laranja) -> bool:
         pen(laranja, 2.0)
         for x in (9.5, 22.5):                                 # chumbadores com o gancho no concreto
             p.drawPolyline(_pol((x, 10.5), (x, 27), (x + (2.5 if x < 16 else -2.5), 27)))
+    elif nome == "guarda_corpo":                              # piso, postes, corrimão, travessa e rodapé (22/dez)
+        pen(QColor("#1e88e5"), 2.0, Qt.DashLine)
+        p.drawLine(QPointF(2, 29), QPointF(30, 29))           # linha do piso (esboço)
+        pen(cinza, 2.4)
+        for x in (4, 16, 28):
+            p.drawLine(QPointF(x, 29), QPointF(x, 5))
+        pen(azul, 2.6)
+        p.drawLine(QPointF(3, 5), QPointF(29, 5))             # corrimão
+        pen(azul, 1.8)
+        p.drawLine(QPointF(4, 17), QPointF(28, 17))           # travessa
+        pen(laranja, 2.6)
+        p.drawLine(QPointF(4, 26), QPointF(28, 26))           # rodapé
     elif nome == "cores":                                     # três linhas de cores diferentes
         for k, c in enumerate(("#1565c0", "#ef6c00", "#2e7d32")):
             pen(QColor(c), 3.2)

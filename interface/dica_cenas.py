@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from interface import dica_cena_abrac as B
 from interface import dica_cena_andaime as A
+from interface import dica_cena_gc as G
 from interface import dica_cena_mao as M
 from interface import dica_cena_modelo as D
 from interface import dica_cena_res as R
@@ -20,6 +21,7 @@ CENAS: dict = {
     "andaime": (A.ANDAIME, A.andaime),
     "torre": (A.TORRE, A.torre),
     "plataforma": (A.PLATAFORMA, A.plataforma),
+    "guarda_corpo": (G.GUARDA_CORPO, G.guarda_corpo),
     "trelica": (A.TRELICA, A.trelica),
     "contrav": (A.CONTRAV, A.contrav),
     "tubo": (T.TUBO, T.tubo),

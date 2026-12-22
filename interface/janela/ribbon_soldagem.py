@@ -1,6 +1,7 @@
 """Botões da aba 2 Perfil — soldagem (Chapa, Canto, Aparar/Estender de perfil, Girar perfil, ferramentas de solda, Lista de soldas) — e a aba própria
 3 Treliça e pau de carga (pedido de 16/dez): Treliça de N tubos, Torre, Andaime, Contraventamento entre duas linhas,
-Mão francesa, Plataforma e Pega viga (17/dez), Combinar em treliça (18/dez) | edição tubo a tubo | Cabo só à tração | Verificar abraçadeiras (17/dez)."""
+Mão francesa, Plataforma e Pega viga (17/dez), Guarda-corpo (22/dez), Combinar em treliça (18/dez)
+| edição tubo a tubo | Cabo só à tração | Verificar abraçadeiras (17/dez)."""
 from __future__ import annotations
 
 SOLDAGEM = (
@@ -39,6 +40,9 @@ PEGA_VIGA = (("pegaviga", "pega_viga", "Pega viga", "Tubos presos por grampo de 
               "modelado (clique na viga): transversais embaixo ou em cima da mesa, partidas na alma ou inteiras, "
               "longarinas com abraçadeira e um par de grampos por transversal — medidas reais do perfil, aviso de "
               "colisão e de falta de espaço para o grampo"),)
+GUARDA_CORPO = (("guardacorpo", "guarda_corpo", "Guarda-corpo", "Escolha a linha do piso no esboço (ou crie: clique "
+                 "em nós/barras ou digite os pontos): postes com vão máximo, corrimão, travessas e rodapé — altura, "
+                 "vão e perfis ajustáveis; na análise como estrutura ou só como peso (carga na linha)"),)
 
 
 def botoes(j, p, c):
@@ -89,7 +93,7 @@ def aba_pau_de_carga(j, cm, c):
     """Aba 3: gerar a estrutura (Treliça, Torre, Andaime, Contraventamento, Mão francesa) | mexer nos tubos | Cabo."""
     p = cm.aba("3 Treliça e pau de carga", "Pau de carga e andaime: treliça de N tubos, torre, andaime, "
                "contraventamento, ajuste tubo a tubo e cabos")
-    _grandes(j, p, c, PAU_DE_CARGA[:3] + PLATAFORMA + PAU_DE_CARGA[3:5] + PEGA_VIGA)
+    _grandes(j, p, c, PAU_DE_CARGA[:3] + PLATAFORMA + PAU_DE_CARGA[3:5] + PEGA_VIGA + GUARDA_CORPO)
     j.ac_combinar = c("trelica", "Combinar em treliça", lambda: j.esb.iniciar_combinar(sorted(j.barras_realcadas())),
                       "Barras soltas (ex.: os membros importados do SOLIDWORKS, um por perfil, linhas partidas) viram "
                       "UMA Treliça editável: o programa reconhece banzos, montantes, diagonais, passo e perfis; escolha "
