@@ -19,6 +19,12 @@ from PySide6.QtWidgets import QCheckBox, QDialog, QDialogButtonBox, QFileDialog,
 FORMATOS = {"word": "Word (.docx)", "smath": "SMath Studio (.sm)", "pptx": "PowerPoint com imagens (.pptx)",
             "excel": "Excel — tabelas de resultados (.xlsx)", "sap": "SAP2000 (.$2k / .sdb)",
             "andaime": "Memória do andaime (SMath)"}
+DICAS = {"word": "Memória de cálculo no Word: modelo, cargas, resultados, verificação pela norma e figuras",
+         "smath": "Relatório no SMath Studio com as contas vivas (os valores podem ser alterados para conferência)",
+         "pptx": "Apresentação com as imagens de cada análise em 4 ângulos e o resumo dos resultados",
+         "excel": "As mesmas Tabelas de resultados da aba 6, uma planilha por tabela",
+         "sap": "Modelo para o SAP2000 (Arquivo › Exportar)",
+         "andaime": "Memória de cálculo de andaime (EN 12811) no SMath — para modelos de andaime"}
 RELATORIO = ("word", "smath", "pptx")             # os que saem do diálogo do Relatório
 PADRAO = list(RELATORIO)
 CHAVE = "relatorio/formatos"
@@ -55,6 +61,7 @@ class DialogoSalvarComo(QDialog):
         for k, t in FORMATOS.items():
             self.ck[k] = QCheckBox(t)
             self.ck[k].setChecked(k in marcados)
+            self.ck[k].setToolTip(DICAS[k])
             v.addWidget(self.ck[k])
         self.lb_erro = QLabel("")
         self.lb_erro.setStyleSheet("color: #c62828;")

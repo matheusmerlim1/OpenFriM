@@ -26,3 +26,15 @@ def test_secao_de_concreto_nao_finge_que_varia(app):
 def test_fica_traduzido(cod):
     tr = I._ler(cod)
     assert not tr.t("fica 500 mm").startswith("fica ") and "fica" not in tr.t("fica P30X50 (sem perfis vizinhos)")
+
+
+def test_salvar_como_cada_formato_tem_dica_traduzida(app):
+    """Bug: as caixas do Salvar como (Word, SMath, PowerPoint, Excel, SAP2000, andaime) não tinham dica nem balão."""
+    from interface.janela.salvar_como import FORMATOS, DialogoSalvarComo
+    d = DialogoSalvarComo(None, ["word"])
+    for k in FORMATOS:
+        dica = d.ck[k].toolTip()
+        assert dica, k
+        for cod in ("en", "es"):
+            assert I._ler(cod).t(dica) != dica, (cod, k)
+    d.close()
