@@ -144,8 +144,9 @@ def test_so_peso_carga_na_viga_e_volta_a_estrutura():
     assert len(m.padroes["DEAD"].barras) == 2 and _carga_total(m) > W
     T3.editar(m, t["nome"], gc_analise="barras")
     assert not m.padroes["DEAD"].barras and t["barras"] and t["gc_cargas"] == ""
-    T3.editar(m, t["nome"], gc_analise="peso")                  # a viga ficou partida nos postes: carga em 4
-    assert len(m.padroes["DEAD"].barras) == 4 and _carga_total(m) == pytest.approx(t["gc_w"] * 6000.0)
+    T3.editar(m, t["nome"], gc_analise="peso")                  # a viga partida nos postes volta às 2 barras
+    assert len(m.barras) == n_viga and len(m.padroes["DEAD"].barras) == 2
+    assert _carga_total(m) == pytest.approx(t["gc_w"] * 6000.0)
     T3.apagar(m, t["nome"])
     assert not m.padroes["DEAD"].barras and {b["secao"] for b in m.barras.values()} == {_sec(m)}
 

@@ -55,9 +55,14 @@ def antes_de_remover(m, t: dict) -> None:
     """Gancho de nucleo.trelica3d.remover_barras: o pega viga tira os grampos de viga (links) e emenda a viga."""
     if t.get("tipo") == PV.TIPO:
         PV.remover_grampos(m, t)
-    elif t.get("tipo") == GC.TIPO:                     # guarda-corpo "só peso": a carga que ele pôs sai
-        from nucleo.guarda_corpo_peso import tirar
-        tirar(m, t)
+    elif t.get("tipo") == GC.TIPO:                     # guarda-corpo: a carga do "só peso" sai; nós a emendar
+        GC.antes_de_remover(m, t)
+
+
+def depois_de_remover(m, t: dict) -> None:
+    """Gancho do fim de nucleo.trelica3d.remover_barras: o guarda-corpo emenda as barras que partiu nos postes."""
+    if t.get("tipo") == GC.TIPO:
+        GC.emendar_partidos(m, t)
 
 
 def depois_de_gerar(m, t: dict, guardado: dict) -> list[int]:

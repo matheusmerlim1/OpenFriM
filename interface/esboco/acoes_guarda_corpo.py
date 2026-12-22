@@ -175,8 +175,13 @@ class AcoesGuardaCorpoMixin:
         txt = (f"{sel} — {L / 1000:.2f} m de linha\n{n.get('poste', 0)} postes · {n.get('corrimao', 0)} trechos de "
                f"corrimão · {n.get('travessao', 0)} de travessa · {n.get('rodape', 0)} de rodapé\n"
                f"Peso: {kgm:.1f} kg/m ({W / max(L, 1.0):.3f} kN/m)").replace(".", ",")
+        ang = GC.inclinacao_max(linhas)
+        if ang > 1.0:
+            txt += (f"\nLinha inclinada (até {ang:.0f}°): postes na vertical, corrimão paralelo à linha, vão medido "
+                    "ao longo dela")
         if t["gc_analise"] == "peso":
-            txt += "\nSó peso: carga distribuída nas barras sob a linha (nenhuma barra criada)"
+            txt += ("\nSó peso: carga distribuída nas barras sob a linha (nenhuma barra criada); trecho sem barra: "
+                    "concentrada nos apoios mais próximos")
         return txt
 
     def clique_trelica(self, x, y) -> bool:
@@ -259,10 +264,12 @@ class AcoesGuardaCorpoMixin:
         self._escrever_pontos_gc([])
         aviso = f" AVISO: {t.pop('_aviso')}." if t.get("_aviso") else ""
         if GC.so_peso(t):
-            un = "kN/m" if str(t.get("gc_cargas", "")).startswith("b:") else "kN por nó"
-            w = f"{t['gc_w']:.3f}".replace(".", ",")
-            j.log(f"{t['nome']}: só peso — {w} {un} no padrão {t['gc_padrao']} "
-                  f"({len(t['gc_cargas'].split(';'))} item(ns))." + aviso)
+            ids = [x for x in str(t.get("gc_cargas", "")).split(";") if x]
+            nb, nc = sum(x.startswith("b:") for x in ids), sum(not x.startswith("b:") for x in ids)
+            txt = f"{t['gc_w']:.3f} kN/m em {nb} barra(s)" if nb else ""
+            if nc:
+                txt += (" + " if txt else "") + f"{t.get('gc_conc', 0.0) / 1000:.3f} kN concentrados em {nc} ponto(s)"
+            j.log(f"{t['nome']}: só peso — {txt.replace('.', ',')} no padrão {t['gc_padrao']}." + aviso)
         else:
             j.log(f"{t['nome']}: {len(t['barras'])} barra(s) — postes {t['p_poste']}, corrimão {t['p_corrimao']}, "
                   f"altura {t['gc_h']:g} mm." + aviso)

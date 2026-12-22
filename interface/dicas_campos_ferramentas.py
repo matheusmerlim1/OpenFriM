@@ -193,10 +193,12 @@ DICAS_FERRAMENTAS: dict[str, tuple[str, str]] = {
     "Raio da borda": ("giro",
         "Raio (mm) da borda livre do reforço quando a forma é curva."),
     "Altura do guarda-corpo (corrimão)": ("altura",
-        "Altura do corrimão (mm) acima da linha do piso. Típico: 1 100 a 1 200 mm."),
+        "Altura do corrimão (mm) acima da linha do piso, medida na vertical (na escada: acima da linha inclinada, "
+        "com o corrimão paralelo a ela). Típico: 1 100 a 1 200 mm."),
     "Comprimento máximo entre postes": ("vao",
-        "Vão máximo (mm) entre postes. Cada trecho reto da linha é dividido em vãos iguais, sem passar deste "
-        "valor; sempre há poste nas pontas e nos cantos. Típico: 1 500 a 2 000 mm."),
+        "Vão máximo (mm) entre postes, medido ao longo da linha (na escada, na inclinação). Cada trecho reto da "
+        "linha é dividido em vãos iguais, sem passar deste valor; sempre há poste nas pontas e nos cantos. Os "
+        "postes ficam sempre na vertical. Típico: 1 500 a 2 000 mm."),
     "Travessas: altura de cada (vazio = meia altura; 0 = sem)": ("altura",
         "Altura de cada travessa intermediária (mm acima do piso), separadas por ponto e vírgula. Vazio = uma "
         "na meia altura do corrimão; 0 = sem travessa. Ex.: 400; 750."),
@@ -213,6 +215,8 @@ DICAS_FERRAMENTAS: dict[str, tuple[str, str]] = {
         "Apoio criado no pé de cada poste: nenhum (poste sobre uma barra fica ligado nela), rotulado ou "
         "engastado. Só vale como estrutura."),
     "Na análise": ("opcao",
-        "Como estrutura: cria as barras (postes, corrimão, travessas). Só como peso: nenhuma barra — o peso "
-        "dos perfis por metro de linha vira carga distribuída nas barras sob a linha, no peso próprio."),
+        "Como estrutura: cria as barras (postes, corrimão, travessas). Só como peso: nenhuma barra — o peso dos "
+        "perfis por metro de linha vira carga distribuída nas barras sob a linha, no peso próprio; o trecho sem "
+        "barra embaixo vai como carga concentrada nos apoios mais próximos ao longo da linha. Ao tirar os postes, "
+        "a viga que eles partiam volta a ser uma barra só."),
 }

@@ -10,14 +10,22 @@ cantos; o CORRIMÃO (papel "corrimao") fica no topo (`gc_h`), as TRAVESSAS (pape
 poste é contínuo (partido onde as travessas chegam). `gc_afast` desloca tudo em planta (+ à esquerda de quem anda do
 início para o fim da linha, − à direita; nos cantos, em esquadria). Para cima = +Z global.
 
+Linha inclinada (escada, rampa — 22/dez): os postes continuam na VERTICAL e o corrimão, as travessas e o rodapé
+ficam PARALELOS à linha, a gc_h etc. medidos na vertical acima dela (corrimão inclinado de escada); o vão entre
+postes é medido AO LONGO da linha (é o vão do corrimão). Linha vertical (|direção·Z| > COS_VERTICAL) não tem
+guarda-corpo: erro pedindo a linha do piso na horizontal ou ao longo da escada.
+
 É um tipo de feature do pau de carga (nucleo.trelica3d, tipo "guardacorpo"): perfil por papel (p_poste, p_corrimao,
 p_travessao, p_rodape — catálogo ou paramétrico, nucleo.trelica_perfis), edição tubo a tubo, cargas que sobrevivem a
 refazer, .$2k (tabela da treliça). O pé do poste que cai sobre uma barra existente parte a barra e fica ligado nela
-(nucleo.edicao.nos_barras.importar_linhas); senão fica livre (apoio opcional: "apoio").
+(nucleo.edicao.nos_barras.importar_linhas); senão fica livre (apoio opcional: "apoio"). Os nós que ele criou
+partindo outras barras ficam em gc_partidos ("x:y:z;…"); quando os postes saem (só peso, apagar, refazer) a barra
+volta a ser uma só (nucleo.edicao.emendar_barras — se nada mais usa o nó; senão o motivo vai no aviso).
 
 "Só como peso" (gc_analise = "peso"; prática do usuário no SAP2000 para plataformas — o guarda-corpo não é
 estrutura): nenhuma barra é criada; o peso próprio dos perfis (γ·A·L) vira carga distribuída por metro de linha nas
-barras que estão sob a linha, no padrão de peso próprio — nucleo.guarda_corpo_peso."""
+barras que estão sob a linha, no padrão de peso próprio; o trecho sem barra embaixo vai como carga concentrada
+nas pontas apoiadas mais próximas — nucleo.guarda_corpo_peso."""
 from __future__ import annotations
 
 import math
@@ -31,10 +39,14 @@ CONTINUOS = {TIPO: {"poste"}}
 ANALISE = {"barras": "Como estrutura (barras)", "peso": "Só como peso (carga distribuída na linha)"}
 PADRAO = dict(gc_h=1100.0, gc_vao=2000.0, gc_trav="", gc_rodape=0.0, gc_afast=0.0, gc_analise="barras",
               p_poste="Pipe40STD", p_corrimao="Pipe40STD", p_travessao="Pipe25STD", p_rodape="CHATA 150x6",
-              gc_w=0.0, gc_padrao="", gc_cargas="")
-TXT = ("gc_trav", "gc_analise", "p_poste", "p_corrimao", "p_travessao", "p_rodape", "gc_padrao", "gc_cargas")
+              gc_w=0.0, gc_padrao="", gc_cargas="", gc_partidos="")
+TXT = ("gc_trav", "gc_analise", "p_poste", "p_corrimao", "p_travessao", "p_rodape", "gc_padrao", "gc_cargas",
+       "gc_partidos")
 NUM = ("gc_h", "gc_vao", "gc_rodape", "gc_afast", "gc_w")
 TOL = 1.0                                   # mm: pontas que se tocam
+COS_VERTICAL = 0.999                        # |direção·Z| acima disto (≈ 87,4°): linha vertical, sem guarda-corpo
+VERTICAL = ("a linha do guarda-corpo está na vertical — desenhe a linha do piso na horizontal (plataforma) ou ao "
+            "longo da escada/rampa (inclinada): os postes ficam na vertical e o corrimão paralelo à linha")
 _Z = np.array([0.0, 0.0, 1.0])
 
 
@@ -113,7 +125,7 @@ def _normal(p, q) -> np.ndarray:
     n = np.cross(_Z, d)
     L = float(np.linalg.norm(n))
     if L < 1e-9:
-        raise ValueError("a linha do guarda-corpo não pode ser vertical")
+        raise ValueError(VERTICAL)
     return n / L
 
 
@@ -149,6 +161,26 @@ def postes_no_trecho(a, b, vao: float) -> list[np.ndarray]:
     return [a + (b - a) * (i / n) for i in range(n + 1)]
 
 
+def inclinacao(a, b) -> float:
+    """Ângulo (graus) do trecho a→b com a horizontal."""
+    d = np.asarray(b, float) - np.asarray(a, float)
+    L = float(np.linalg.norm(d))
+    return math.degrees(math.asin(min(1.0, abs(float(d[2])) / L))) if L > 0 else 0.0
+
+
+def inclinacao_max(linhas: list[tuple[list, bool]]) -> float:
+    return max((inclinacao(a, b) for pts, f in linhas for a, b in trechos([np.asarray(p, float) for p in pts], f)),
+               default=0.0)
+
+
+def _conferir_vertical(linhas: list[tuple[list, bool]]):
+    for pts, f in linhas:
+        for a, b in trechos([np.asarray(p, float) for p in pts], f):
+            L = float(np.linalg.norm(b - a))
+            if L > TOL and abs(float(b[2] - a[2])) / L > COS_VERTICAL:
+                raise ValueError(VERTICAL)
+
+
 def geometria(t: dict, linhas: list[tuple[list, bool]]) -> dict:
     """{"postes": [pé], "vaos": [(a, b)] entre postes, "alturas": {papel: [h]}} das polilinhas, já afastadas."""
     H, vao = _f(t, "gc_h"), _f(t, "gc_vao")
@@ -159,6 +191,7 @@ def geometria(t: dict, linhas: list[tuple[list, bool]]) -> dict:
     rod = _f(t, "gc_rodape")
     if rod >= H:
         raise ValueError(f"o rodapé ({rod:g} mm) tem de ser mais baixo que o corrimão ({H:g} mm)")
+    _conferir_vertical(linhas)
     postes, vaos = [], []
     for pts, fechada in linhas:
         if len(pts) < 2:
@@ -209,8 +242,47 @@ def so_peso(t: dict) -> bool:
     return t.get("tipo") == TIPO and str(t.get("gc_analise", "barras")) == "peso"
 
 
+def _chave(c) -> str:
+    return ":".join(f"{float(x):.1f}" for x in c)
+
+
+def registrar_partidos(m, t: dict):
+    """Depois de gerar: os nós NOVOS da feature (não estavam no modelo antes — t["_nos0"], posto por
+    trelica3d.gerar) que outras barras também usam = onde o guarda-corpo partiu uma barra existente."""
+    nos0 = t.pop("_nos0", None)
+    if nos0 is None:
+        return
+    meus = set(t.get("barras", []))
+    nos = {m.barras[f][q] for f in meus if f in m.barras for q in ("i", "j")} - nos0
+    outros = {b[q] for f, b in m.barras.items() if f not in meus for q in ("i", "j")}
+    t["gc_partidos"] = ";".join(_chave(m.juntas[j]) for j in sorted(nos & outros))
+
+
+def antes_de_remover(m, t: dict):
+    """Gancho antes de tirar as barras: a carga do "só peso" sai; guarda os nós onde ele partiu outra barra."""
+    from nucleo.guarda_corpo_peso import tirar
+    tirar(m, t)
+    chaves = {x for x in str(t.get("gc_partidos", "") or "").split(";") if x}
+    if chaves:
+        nos = {m.barras[f][q] for f in t.get("barras", []) if f in m.barras for q in ("i", "j")}
+        t["_emendar"] = [j for j in sorted(nos) if _chave(m.juntas[j]) in chaves]
+
+
+def emendar_partidos(m, t: dict):
+    """Gancho depois de tirar as barras: emenda de volta as barras que ele partiu (nucleo.edicao.emendar_barras);
+    as que não dá (o nó é usado por outra coisa, carga diferente…) ficam partidas e o motivo vai em t["_aviso"]."""
+    from nucleo.edicao.emendar_barras import emendar
+    ruins = [r for r in (emendar(m, j) for j in t.pop("_emendar", []) if j in m.juntas) if r]
+    t["gc_partidos"] = ""
+    if ruins:
+        t["_aviso"] = (f"{len(ruins)} barra(s) partida(s) pelos postes não voltaram a ser uma só: "
+                       + "; ".join(dict.fromkeys(ruins)))
+
+
 def apoios(m, t: dict) -> list[int]:
-    """Depois de gerar (como estrutura): apoio no pé dos postes, se pedido. Devolve as barras da feature."""
+    """Depois de gerar (como estrutura): guarda onde partiu barras; apoio no pé dos postes, se pedido. Devolve as
+    barras da feature."""
+    registrar_partidos(m, t)
     if t.get("apoio", "nenhum") == "nenhum" or not t.get("barras"):
         return t["barras"]
     from nucleo.edicao.filtro_geo import nos_perto_de
