@@ -177,3 +177,30 @@ def test_modo_invalido():
     except ValueError:
         return
     raise AssertionError("modo inválido não foi recusado")
+
+
+def test_modelo_com_erro_salva_abre_e_analisa(tmp_path):
+    """Modelo com erro de referência grava, reabre (o erro continua lá) e roda a análise com o que é válido."""
+    from nucleo.conversor_sap import ler_sap
+    from nucleo.edicao.exportar_sap import escrever_s2k
+    from nucleo.edicao.validacao import validar
+    from nucleo.projeto import Projeto
+    m, e, nome, fs, no0 = _modelo()
+    MD.definir_apoio(m, no0, MD.APOIOS["Engaste"])
+    for j in m.juntas:
+        if j != no0:
+            MD.definir_apoio(m, j, MD.APOIOS["Rótula (fixo)"])
+    D.excluir(m, ("plano", PL), "erro")
+    D.excluir(m, ("barras", (fs[0],)), "erro")
+    antes = {x["msg"] for x in D.erros(m)}
+    assert any("o plano" in x for x in antes) and any("Tratamento de canto" in x for x in antes)
+    arq = tmp_path / "erro.$2k"
+    escrever_s2k(m, arq)
+    m2 = ler_sap(arq)
+    depois = {x["msg"] for x in D.erros(m2)}
+    assert any(f"{nome}: o plano {PL} foi excluído" == x for x in depois)
+    assert validar(m2) == []
+    p = Projeto.novo(tmp_path / "p")
+    p.sap = m2
+    rod = p.rodar("DEAD", "1a", "interno")
+    assert rod is not None

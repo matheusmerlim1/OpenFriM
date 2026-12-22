@@ -192,8 +192,8 @@ def reparar(m, item) -> bool:
     t, e = item[0], esboco(m)
     if t == "esboco":
         s = next((x for x in e.get("esbocos", []) if x["nome"] == item[1]), None)
-        from nucleo.esboco import planos_do_modelo
-        if s is None or s["plano"] in {p.nome for p in planos_do_modelo(m)}:
+        from nucleo.esboco import ESBOCO_3D, planos_do_modelo
+        if s is None or s["plano"] in {p.nome for p in planos_do_modelo(m)} | {ESBOCO_3D}:
             if s is not None:
                 s.pop("_plano_perdido", None)
             return False

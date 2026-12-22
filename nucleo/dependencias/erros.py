@@ -21,7 +21,8 @@ def _plural(xs, um, varios) -> str:
 
 
 def _esbocos_chapas(m, e, out):
-    planos = {p.nome for p in _planos(m)}
+    from nucleo.esboco import ESBOCO_3D
+    planos = {p.nome for p in _planos(m)} | {ESBOCO_3D}
     nomes = {s["nome"] for s in e.get("esbocos", [])}
     for s in e.get("esbocos", []):
         if s["plano"] not in planos:
