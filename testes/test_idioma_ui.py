@@ -49,7 +49,8 @@ def test_portugues_nao_instala_nada():
               "app = QApplication([])\n"
               "from interface import idioma_qt\n"
               "assert idioma_qt.iniciar(app=app) == 'pt' and not idioma_qt.instalado()\n"
-              "assert (QLabel.__dict__['setText'], QComboBox.__dict__['currentText'], SignalInstance.connect) == antes\n"
+              "depois = (QLabel.__dict__['setText'], QComboBox.__dict__['currentText'], SignalInstance.connect)\n"
+              "assert depois == antes\n"
               "print('ok')\n")
     env = {**os.environ, "OPENFRIM_IDIOMA": "pt", "QT_QPA_PLATFORM": "offscreen"}
     r = subprocess.run([sys.executable, "-P", "-c", codigo], cwd=Path(__file__).resolve().parent.parent, env=env,

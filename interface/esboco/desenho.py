@@ -1,5 +1,6 @@
 """Desenho do esboço na vista: linhas, arcos, pontos, relações e cotas."""
 from __future__ import annotations
+from nucleo.idioma import texto  # dicas da vista no idioma escolhido (português: o próprio texto)
 import numpy as np
 import pyvista as pv
 from nucleo import cota_geo as CG
@@ -247,7 +248,7 @@ class DesenhoEsbocoMixin:
             q3 = p.para_3d(g["pos"])
             self._cotas_tela.append((k, q3, g["texto"]))
             tx = vtkTextActor()
-            tx.SetInput(g["texto"])
+            tx.SetInput(texto(g["texto"]))
             tp = tx.GetTextProperty()
             tp.SetFontFamilyToArial()
             tp.SetFontSize(fs + 3)

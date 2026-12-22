@@ -173,3 +173,21 @@ def test_numeros_do_grafico_seguem_o_idioma(lingua):
     pt = og.texto(1.5)
     lingua("en")
     assert "," in pt and og.texto(1.5) == pt.replace(",", ".")
+
+
+def test_ferramenta_de_cobertura_acha_o_que_falta(tmp_path):
+    """ferramentas/idioma_cobertura.py: textos fixos e modelos de f-string do código sem tradução."""
+    import importlib.util
+    from pathlib import Path
+    arq = Path(__file__).resolve().parent.parent / "ferramentas" / "idioma_cobertura.py"
+    spec = importlib.util.spec_from_file_location("idioma_cobertura", arq)
+    cob = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cob)
+    (tmp_path / "interface").mkdir()
+    (tmp_path / "interface" / "tela.py").write_text(
+        '"""Docstring fica de fora."""\nA = "Salvar como…"\nB = "Texto inédito do teste"\nC = "nome_interno"\n'
+        'def f(n):\n    return f"Barra {n}", f"Outra mensagem {n} nova"\n', encoding="utf-8")
+    ex, mo = cob.textos(tmp_path)
+    assert ex == ["Salvar como…", "Texto inédito do teste"] and mo == ["Barra {}", "Outra mensagem {} nova"]
+    f = cob.faltando("en", tmp_path)
+    assert f["exato"] == ["Texto inédito do teste"] and f["modelos"] == ["Outra mensagem {} nova"]

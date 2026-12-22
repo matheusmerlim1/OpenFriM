@@ -32,6 +32,7 @@ if em_uso(Path(DIST) / NOME / f"{NOME}.exe"):
 cmd = [sys.executable, "-P", "-m", "PyInstaller", "--noconfirm", "--clean", "--distpath", DIST, "--windowed", "--onedir",
        "--name", NOME, "--icon", str(ICONE),
        "--add-data", f"{RAIZ / 'nucleo' / 'dados'};nucleo/dados",
+       "--add-data", f"{RAIZ / 'nucleo' / 'idioma' / '*.json'};nucleo/idioma",     # dicionários en_/es_ (⚙ › Idioma)
        "--collect-submodules", "vtkmodules", "--collect-data", "pyvista",
        # todo módulo do programa entra, mesmo carregado por __import__("...") (16/dez: faltou interface.busca_perfil)
        "--collect-submodules", "interface", "--collect-submodules", "nucleo",

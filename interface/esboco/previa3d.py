@@ -3,6 +3,7 @@ esboço 3D, o símbolo do plano seguido (as duas setas vermelhas dos eixos do pl
 ponto), a projeção tracejada da linha nesse plano e a cota do comprimento saindo da própria linha."""
 from __future__ import annotations
 
+from nucleo.idioma import texto  # dicas da vista no idioma escolhido (português: o próprio texto)
 import math
 
 import numpy as np
@@ -113,7 +114,7 @@ class Previa3DMixin:
         while ang <= -90.0 + 1e-6:
             ang += 180.0
         tx = vtkTextActor()
-        tx.SetInput(g["texto"])
+        tx.SetInput(texto(g["texto"]))
         tp = tx.GetTextProperty()
         tp.SetFontFamilyToArial()
         tp.SetFontSize(max(8, self.j._fonte() - 4) + 3)

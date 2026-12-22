@@ -1,5 +1,6 @@
 """Prévias durante o desenho: cota, linha seguindo o mouse e valores digitados."""
 from __future__ import annotations
+from nucleo.idioma import texto  # dicas da vista no idioma escolhido (português: o próprio texto)
 import numpy as np
 import pyvista as pv
 from PySide6.QtWidgets import QDialog
@@ -47,7 +48,7 @@ class PreviaMixin:
             pl.add_mesh(pv.PolyData(V, faces=F), color=paleta(self.j)["previa"], pickable=False, lighting=False,
                         name=self.PREVIA_COTA[1])
         tx = vtkTextActor()
-        tx.SetInput(g["texto"])
+        tx.SetInput(texto(g["texto"]))
         tp = tx.GetTextProperty()
         tp.SetFontFamilyToArial()
         tp.SetFontSize(max(8, self.j._fonte() - 3) + 3)

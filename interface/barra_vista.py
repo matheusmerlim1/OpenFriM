@@ -5,6 +5,7 @@ A geometria (posição dos botões, qual botão está sob o mouse) é pura e tes
 acrescenta os atores à vista."""
 from __future__ import annotations
 
+from nucleo.idioma import texto  # dicas da vista no idioma escolhido (português: o próprio texto)
 import numpy as np
 
 # (chave, dica, letra da vista — só referência; o ícone marca a face vista)
@@ -136,7 +137,7 @@ class BarraVista:
             pl.add_actor(at, name=f"hud_{ch}", reset_camera=False, pickable=False)
         if self.sob is not None:
             tx = vtkTextActor()
-            tx.SetInput(dict((c, d) for c, d, _ in BOTOES)[self.sob])
+            tx.SetInput(texto(dict((c, d) for c, d, _ in BOTOES)[self.sob]))
             tp = tx.GetTextProperty()
             tp.SetFontSize(12)
             tp.SetColor(*self._cor())

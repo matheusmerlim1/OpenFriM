@@ -84,7 +84,8 @@ def chave(j, combo: str, vista: str, parametros: dict) -> str | None:
         h_rod = _hash_obj(rod, (rod.combo, rod.analise, rod.motor, rod.passos, rod.atrito)) if rod else None
         aisc = getattr(j, "aisc", None) or None
         h_aisc = _hash_obj(aisc, (aisc,)) if aisc else None
-        return CD.hash_conteudo(CD.FORMATO, "figura", CD.chave_codigo("nucleo", "interface"), mod,
+        from nucleo.idioma import atual as _idioma           # legendas/títulos mudam com o idioma
+        return CD.hash_conteudo(CD.FORMATO, "figura", _idioma(), CD.chave_codigo("nucleo", "interface"), mod,
                                 Path(str(proj.arquivo)).name, combo, vista, parametros, h_rod, h_aisc, estado_tela(j))
     except CD.NaoHashavel:
         return None

@@ -1,5 +1,6 @@
 """Canto de confirmação (✓ / ✗) sobre a vista, como no SOLIDWORKS."""
 from __future__ import annotations
+from nucleo.idioma import texto  # dicas da vista no idioma escolhido (português: o próprio texto)
 import numpy as np
 import pyvista as pv
 from typing import TYPE_CHECKING
@@ -139,7 +140,7 @@ class CantoConfirmacao(QObject):
             self._atores[nome] = at
         if self.sob is not None:
             tx = vtkTextActor()
-            tx.SetInput(self.dicas()[self.sob])
+            tx.SetInput(texto(self.dicas()[self.sob]))
             tp = tx.GetTextProperty()
             tp.SetFontSize(13)
             tp.SetColor(0.15, 0.2, 0.22)
