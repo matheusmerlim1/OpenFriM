@@ -38,3 +38,29 @@ def test_salvar_como_cada_formato_tem_dica_traduzida(app):
         for cod in ("en", "es"):
             assert I._ler(cod).t(dica) != dica, (cod, k)
     d.close()
+
+
+def test_relatorio_e_excel_sem_analise_dao_um_aviso_so(app, tmp_path, monkeypatch):
+    """Bug: Relatório (últimos formatos = Word + Excel) sem ter rodado mostrava 'Rode a análise primeiro' duas
+    vezes seguidas (uma do relatório, outra do Excel)."""
+    import os
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("pyvistaqt")
+    from interface.app import Janela
+    from interface.janela import relatorio as R
+    from interface.janela import salvar_como as S
+    from nucleo.projeto import Projeto
+    avisos = []
+    for mod in (R, S):
+        monkeypatch.setattr(mod.QMessageBox, "information", lambda *a: avisos.append(a[-1]))
+    j = Janela(fora_da_tela=True)
+    try:
+        j._carregar(Projeto.novo(tmp_path))
+        out = S.salvar(j, ["word", "excel"])
+        assert len(avisos) == 1 and "Rode a análise" in avisos[0] and out["excel"] is None
+        avisos.clear()
+        S.salvar(j, ["excel"])                       # só o Excel: o aviso continua
+        assert len(avisos) == 1
+    finally:
+        j.modificado = False
+        j.close()

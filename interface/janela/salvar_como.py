@@ -91,8 +91,9 @@ def salvar(j, formatos=None, perguntar=None) -> dict:
     rel = [k for k in RELATORIO if k in fs]
     if rel:
         out["relatorio"] = j.relatorio(rel)
-    if "excel" in fs:
-        out["excel"] = exportar_excel(j, perguntar)
+    if "excel" in fs:                             # sem análise o Relatório já avisou: um aviso só, não dois
+        sem = rel and (not j.proj or not j.proj.rodadas)
+        out["excel"] = None if sem else exportar_excel(j, perguntar)
     if "sap" in fs:
         out["sap"] = j.exportar_sap(perguntar(".s2k") if perguntar else None)
     if "andaime" in fs:
