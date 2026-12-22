@@ -50,11 +50,13 @@ from interface.esboco.recarregar import RecarregarMixin
 from interface.esboco.acoes_grupos import AcoesGruposMixin
 
 
-class ControleEsboco(RecarregarMixin, PlanoMixin, PlanoPMMixin, TelaMixin, CliquesMixin, RelacoesMixin, AcoesMembroMixin, AcoesGruposMixin,
-                     DesenhoEsbocoMixin,
-                     PreviaMixin, BarraContextoMixin, EsbocosMixin, AcoesChapaMixin, FaceChapaMixin, AcoesCantoMixin,
-                     AcoesSoldagemMixin, AcoesAparoMixin, AcoesReforcoMixin, DesenhoSoldagemMixin, PreviaSoldaMixin, ReferenciaArvoreMixin,
-                     AcoesFuroMixin, Previa3DMixin, AcoesCombinarMixin, AcoesPegaVigaMixin, AcoesPlataformaMixin, AcoesMaoMixin, AcoesEnvolveMixin, AcoesTrelicaMixin, AcoesTubosMixin, TesouraMixin, QObject):
+class ControleEsboco(RecarregarMixin, PlanoMixin, PlanoPMMixin, TelaMixin, CliquesMixin, RelacoesMixin,
+                     AcoesMembroMixin, AcoesGruposMixin, DesenhoEsbocoMixin, PreviaMixin, BarraContextoMixin,
+                     EsbocosMixin, AcoesChapaMixin, FaceChapaMixin, AcoesCantoMixin, AcoesSoldagemMixin,
+                     AcoesAparoMixin, AcoesReforcoMixin, DesenhoSoldagemMixin, PreviaSoldaMixin,
+                     ReferenciaArvoreMixin, AcoesFuroMixin, Previa3DMixin, AcoesCombinarMixin, AcoesPegaVigaMixin,
+                     AcoesPlataformaMixin, AcoesMaoMixin, AcoesEnvolveMixin, AcoesTrelicaMixin, AcoesTubosMixin,
+                     TesouraMixin, QObject):
     """Estado do esboço/membro estrutural ligado à janela principal (j)."""
 
     def __init__(self, j):

@@ -54,7 +54,7 @@ def test_espelho_vira_rotacao_e_ponto_de_insercao():
     from nucleo.modelador import catalogo, secao_catalogo
     u = next(n for n, c in catalogo().items() if c.get("familia", "").startswith("U") or n.startswith("C1"))
     s = secao_catalogo(u, "A36")
-    if s.get("Shape") == "Channel":                              # U: simétrico em cima/baixo → espelho vertical = 180°
+    if s.get("Shape") == "Channel":                    # U: simétrico em cima/baixo → espelho vertical = 180°
         assert MG.efetivo(s, 1, 0.0, esp_v=True) == (7, 180.0)
         assert MG.efetivo(s, 1, 0.0, esp_h=True) == (7, 0.0)
     w = secao_catalogo("W200X26.6", "A36")

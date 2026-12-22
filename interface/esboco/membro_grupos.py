@@ -1,5 +1,5 @@
-"""Caixas dos GRUPOS do Membro estrutural (22/dez, como Weldments › Structural Member do SOLIDWORKS): abaixo do perfil,
-a lista "Grupos" (Grupo1, Grupo2…) com Novo grupo / Excluir; a caixa "Configurações" do grupo selecionado com os
+"""Caixas dos GRUPOS do Membro estrutural (22/dez, como Weldments › Structural Member do SOLIDWORKS): abaixo do
+perfil, a lista "Grupos" (Grupo1, Grupo2…) com Novo grupo / Excluir; a caixa "Configurações" do grupo selecionado com os
 "Segmentos do caminho" (L1@Esboço1…: todas as linhas do grupo — clicar destaca na vista e mostra o perfil que ela
 já tem; Del / botão direito › Remover tira), o tratamento de canto padrão do grupo (aplicar, tipo, folgas G1/G2) e,
 na caixa Alinhamento, espelhar o perfil. O estado dos grupos (pm.gr, pm.gr_ativo) fica no painel; o controle

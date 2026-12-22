@@ -159,7 +159,7 @@ class DesenhoEsbocoMixin:
                 if sobre(self.m.juntas[br["i"]]) and sobre(self.m.juntas[br["j"]])}
 
     def _previa_perfil(self, pl):
-        """Membro estrutural: o perfil nas linhas de todos os grupos, cada um com a sua configuração (acoes_grupos)."""
+        """Membro estrutural: o perfil nas linhas de todos os grupos, cada um com a sua configuração."""
         self.previa_grupos(pl)
 
     def _desenhar_arcos_pontos(self, pl, esb, st, c=None):

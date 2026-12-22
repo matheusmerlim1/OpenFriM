@@ -1,7 +1,7 @@
-"""Membros estruturais na árvore (FeatureManager): os membros feitos com GRUPOS (22/dez, painel Membro estrutural)
-aparecem com os grupos como filhos — "W150X29.8 — Grupo1 (2 barras, 0°)" —; as demais barras continuam agrupadas por
-(perfil, ponto de inserção, ângulo), como antes. As chaves dos itens são as de sempre (("membro", perfil, ponto,
-ângulo)): clicar realça, duplo clique edita (reabre todos os grupos do membro), Del exclui."""
+"""Membros estruturais na árvore (FeatureManager): os membros feitos com GRUPOS (22/dez, painel Membro
+estrutural) aparecem com os grupos como filhos — "W150X29.8 — Grupo1 (2 barras, 0°)" —; as demais barras continuam
+agrupadas por (perfil, ponto de inserção, ângulo), como antes. As chaves dos itens são as de sempre (("membro",
+perfil, ponto, ângulo)): clicar realça, duplo clique edita (reabre todos os grupos do membro), Del exclui."""
 from __future__ import annotations
 
 from interface.icones import icone

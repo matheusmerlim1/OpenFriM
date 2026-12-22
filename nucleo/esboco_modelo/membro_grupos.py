@@ -1,7 +1,7 @@
 """Grupos do Membro estrutural (como Weldments › Structural Member do SOLIDWORKS, 22/dez): um membro (um perfil) tem
-vários grupos de linhas do esboço; cada grupo tem a sua configuração — ponto de inserção, rotação, espelhar o perfil
-(eixo horizontal/vertical) e o tratamento de canto padrão (aplicar, tipo, folga G1 dentro do grupo e G2 com outros
-grupos). Uma linha está em um grupo só do membro.
+vários grupos de linhas do esboço; cada grupo tem a sua configuração — ponto de inserção, rotação, espelhar o
+perfil (eixo horizontal/vertical) e o tratamento de canto padrão (aplicar, tipo, folga G1 dentro do grupo e G2
+com outros grupos). Uma linha está em um grupo só do membro.
 
 Guardado no esboço do modelo:
   linha: ln["membro"] = "Membro1", ln["grupo"] = "Grupo1" (sem os campos = linha fora de grupo: arquivos antigos e
@@ -9,8 +9,8 @@ Guardado no esboço do modelo:
   e["membros"] = [{"nome", "secao", "grupos": [{"nome", "cardinal", "ang", "esp_h", "esp_v", "canto", "tratamento",
                   "folga1", "folga2"}]}]
 .$2k: colunas Membro e Grupo na tabela das linhas do esboço + a tabela T_MEMBROS (uma linha por grupo).
-Os cantos (escolha específica na bolinha ou o padrão do grupo) vão para e["cantos"] (nucleo.cantos) — o mesmo dado do
-botão Canto; os do padrão do grupo ficam com "auto" (o próximo ✓ os acompanha; uma escolha específica tira o "auto")."""
+Os cantos (escolha específica na bolinha ou o padrão do grupo) vão para e["cantos"] (nucleo.cantos) — o mesmo
+dado do botão Canto; os do padrão do grupo ficam com "auto" (o próximo ✓ os acompanha; escolha específica tira)."""
 from __future__ import annotations
 
 import numpy as np
@@ -225,7 +225,7 @@ def gravar_cantos(m, e, grupos, de_linha: dict, cantos: dict, tol: float = 1.0):
 
 
 def canto_do_modelo(m, e, p, ks, tol: float = 1.0) -> dict | None:
-    """Canto já gravado no nó do ponto p (botão Canto ou ✓ anterior) com a ordem em LINHAS (ks) — para o popup."""
+    """Canto já gravado no nó do ponto p (botão Canto ou ✓ anterior), ordem em LINHAS (ks) — para o popup."""
     from nucleo import cantos as K
     no = no_em(m, p, tol)
     c = K.do_no(e, no) if no is not None else None
