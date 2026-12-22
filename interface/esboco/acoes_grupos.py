@@ -56,8 +56,8 @@ class AcoesGruposMixin:
         pm.membro_nome = membro
         self._cantos_membro, self._seg_destaque = {}, None
         self._fechar_popup_membro()
+        self.sel = list(pm.gr[pm.gr_ativo]["linhas"])         # antes dos campos: eles redesenham (gr_grupos)
         MGU.mostrar_config(pm, pm.gr[pm.gr_ativo])
-        self.sel = list(pm.gr[pm.gr_ativo]["linhas"])
         MGU.encher_grupos(pm)
 
     def gr_carregar_membro(self, nome: str, barras) -> list[int]:
@@ -127,13 +127,13 @@ class AcoesGruposMixin:
             return
         self.gr_grupos()
         pm.gr_ativo = i
+        self.sel, self._seg_destaque = list(pm.gr[i]["linhas"]), None
         ocup, self._rb_ocupado = self._rb_ocupado, True          # trocar de grupo não é alteração
         try:
             with sem_desenhar(self.j):
                 MGU.mostrar_config(pm, pm.gr[i])
         finally:
             self._rb_ocupado = ocup
-        self.sel, self._seg_destaque = list(pm.gr[i]["linhas"]), None
         self.gr_encher()
         self.j.desenhar()
 
@@ -158,8 +158,8 @@ class AcoesGruposMixin:
             return False
         nome = pm.gr.pop(i)["nome"]
         pm.gr_ativo = min(pm.gr_ativo if pm.gr_ativo < i else max(0, pm.gr_ativo - 1), len(pm.gr) - 1)
-        MGU.mostrar_config(pm, pm.gr[pm.gr_ativo])
         self.sel, self._seg_destaque = list(pm.gr[pm.gr_ativo]["linhas"]), None
+        MGU.mostrar_config(pm, pm.gr[pm.gr_ativo])
         self.gr_encher()
         self.marcar_mudanca()
         self.j.log(f"Membro estrutural: {nome} excluído (as linhas dele saem do membro no ✓).")
@@ -195,6 +195,8 @@ class AcoesGruposMixin:
                     ln["membro"], ln["grupo"] = pm.membro_nome, g["nome"]
                     if k not in g["linhas"]:
                         g["linhas"].append(k)
+                    if k not in self.sel:                     # self.sel = linhas do grupo ativo
+                        self.sel.append(k)
         reg = MG.do_membro(e, pm.membro_nome)
         if reg is None:
             reg = {"nome": pm.membro_nome}

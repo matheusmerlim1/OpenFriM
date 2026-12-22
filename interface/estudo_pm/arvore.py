@@ -199,13 +199,10 @@ class ArvoreEstudo(ArvoreAdiadaMixin, QTreeWidget):
             i3.setToolTip(0, f"{ESBOCO_3D}: duplo clique ou botão direito › Editar esboço.")
             for k in l3[:300]:
                 self._item(i3, A.texto_linha(e["linhas"][k]), ("linha", ESBOCO_3D, e["linhas"][k]["id"]))
-        gm = A.grupos_membros(m)
         pecas = self._item(self, f"Membros estruturais — {len(m.barras)} barra(s)", ("grupo_pecas",))
         pecas.setIcon(0, icone("membro", 16))
-        for ch, fs in gm.items():
-            im = self._item(pecas, A.texto_membro(m, ch, fs), ("membro",) + ch)
-            im.setIcon(0, icone("membro", 14))
-            im.setToolTip(0, "Clique: realça as barras. Duplo clique: editar (perfil, ponto de inserção, rotação).")
+        from interface.estudo_pm.arvore_membros import encher as encher_membros   # grupos como filhos (22/dez)
+        encher_membros(self, pecas, m)
         mats = self._item(self, f"Materiais — {len(m.materiais)}", ("grupo_mat",), S.SP_DirIcon)
         for nm in m.materiais:
             self._item(mats, nm, ("material", nm))

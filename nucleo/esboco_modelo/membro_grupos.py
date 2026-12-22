@@ -251,9 +251,16 @@ def linhas_do_membro(e: dict, nome: str) -> dict:
 def arvore(m) -> list[dict]:
     """[{"nome", "secao", "grupos": [(nome, cfg, [barras])], "barras": set}] dos membros com grupos que têm barras."""
     from nucleo.esboco_modelo.linhas import esboco_do_modelo
-    from nucleo.esboco_modelo.membros import barras_da_linha
     e = esboco_do_modelo(m)
     out = []
+    if not lista(e):
+        return out
+    ids = np.array(list(m.barras), int)
+    PI = np.array([m.juntas[b["i"]] for b in m.barras.values()], float).reshape(-1, 3)
+    PJ = np.array([m.juntas[b["j"]] for b in m.barras.values()], float).reshape(-1, 3)
+
+    def barras_da_linha(m_, ln):                       # em lote (modelo grande: a árvore não pode demorar)
+        return ids[_sobre(PI, ln) & _sobre(PJ, ln)].tolist()
     for reg in lista(e):
         por = linhas_do_membro(e, reg["nome"])
         gs, todas = [], set()
@@ -266,6 +273,18 @@ def arvore(m) -> list[dict]:
         if gs:
             out.append({"nome": reg["nome"], "secao": reg.get("secao", ""), "grupos": gs, "barras": todas})
     return out
+
+
+def _sobre(P, ln, tol: float = 1.0) -> np.ndarray:
+    """Pontos P (n×3) sobre o segmento da linha (mesmo teste de membros._no_segmento, em lote)."""
+    a, b = np.asarray(ln["a"], float), np.asarray(ln["b"], float)
+    L = float(np.linalg.norm(b - a))
+    if L < 1e-12 or not len(P):
+        return np.zeros(len(P), bool)
+    u = (b - a) / L
+    W = P - a
+    s = W @ u
+    return (s >= -tol) & (s <= L + tol) & (np.linalg.norm(W - s[:, None] * u, axis=1) <= tol)
 
 
 def membro_das_barras(m, barras) -> str | None:
