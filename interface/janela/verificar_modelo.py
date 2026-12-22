@@ -65,6 +65,15 @@ def _perguntar(j) -> bool:
     return QGuiApplication.platformName() not in ("offscreen", "minimal") if v is None else bool(v)
 
 
+def avisar_incompleto(j, err: list[str]) -> bool:
+    """Erros do validar (o modelo não roda): caixa de aviso na tela; sem tela (offscreen, testes) só o log — a caixa
+    modal travava o Analisar sem ninguém para fechá-la (22/dez). Sempre False (não roda)."""
+    if _perguntar(j):
+        QMessageBox.warning(j, "Modelo incompleto", "\n".join(err))
+    j.log("Modelo incompleto: " + "; ".join(err))
+    return False
+
+
 def conferir_ao_rodar(j) -> bool:
     """Chamado pelo Rodar depois do validar: log dos itens; com erro, pergunta se roda assim mesmo (False = não)."""
     m = j.proj.sap
