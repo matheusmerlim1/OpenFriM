@@ -38,6 +38,8 @@ class Comando:
 
 def _do_menu(menu, cat, out, vistos):
     for a in menu.actions():
+        if not isinstance(a, QAction):                 # 22/dez: objeto de janela já fechada (endereço reaproveitado)
+            continue
         if a.menu() is not None:
             _do_menu(a.menu(), f"{cat} › {limpar_nome(a.menu().title())}", out, vistos)
         elif not a.isSeparator() and a.text() and id(a) not in vistos:
@@ -49,7 +51,7 @@ def coletar(j) -> list[Comando]:
     """Comandos da janela: menus (com submenus) e as ferramentas do CommandManager."""
     brutos, vistos = [], set()
     for a in j.menuBar().actions():
-        if a.menu() is not None:
+        if isinstance(a, QAction) and a.menu() is not None:
             _do_menu(a.menu(), limpar_nome(a.menu().title()), brutos, vistos)
     for nome, a in getattr(j, "_acoes_cm", {}).items():
         if id(a) not in vistos:
