@@ -56,8 +56,9 @@ def as_necessaria(Md: float, b: float, d: float, P: dict) -> tuple[float, float]
     return Md / (fy * (d - y / 2)), y / lam / d
 
 
-def _pmm(cv, ctx, nm, N, M2, M3, L):
-    """Razão N–M de cada estação (pior dos casos de momento mínimo / 2ª ordem)."""
+def _pmm_casos(cv, ctx, nm, N, M2, M3, L):
+    """([(curvas, [momentos por eixo])], nota): os casos de momento (mínimo / 2ª ordem) cuja razão radial N–M de cada
+    estação é a da barra (o pior dos casos). As razões saem em _pmm_lote, de todas as combinações de uma vez."""
     if ctx["forma"] == "Circle":
         Mr = np.hypot(M2, M3)
         if ctx["elemento"] == "pilar":
@@ -65,10 +66,10 @@ def _pmm(cv, ctx, nm, N, M2, M3, L):
             Mt = np.array([nm.segunda_ordem(n, max(abs(m), mm), L, ctx["h"], ctx["Ac"], ctx["fck"])[0]
                            for n, m, mm in zip(N, Mr, Mmin)])
             Mr = np.maximum(Mr, Mt)
-        return I.razao_radial([cv["3"]], N, [Mr]), ""
+        return [([cv["3"]], [Mr])], ""
     if ctx["elemento"] != "pilar":
-        return I.razao_radial([cv["3"], cv["2"]], N, [M3, M2]), ""
-    piores, nota = [], ""
+        return [([cv["3"], cv["2"]], [M3, M2])], ""
+    casos, nota = [], ""
     for eixo, dim in (("3", ctx["h"]), ("2", ctx["b"])):
         Ms = {"3": M3.copy(), "2": M2.copy()}
         M = Ms[eixo]
@@ -79,8 +80,24 @@ def _pmm(cv, ctx, nm, N, M2, M3, L):
             nota = nota or nt
             tot.append(math.copysign(Mt, m if m else 1.0))
         Ms[eixo] = np.array(tot)
-        piores.append(I.razao_radial([cv["3"], cv["2"]], N, [Ms["3"], Ms["2"]]))
-    return np.maximum(*piores), nota
+        casos.append(([cv["3"], cv["2"]], [Ms["3"], Ms["2"]]))
+    return casos, nota
+
+
+def _pmm_lote(Ns: list, casos: list) -> list:
+    """Razão N–M de cada estação de cada combinação: uma razao_radial por caso com as estações de TODAS as barras
+    da seção × combinações juntas (22/dez: era uma por barra × combinação × caso, 70 bisseções cada — ~30 s num
+    prédio de concreto de 390 barras e 13 combinações). A bisseção é ponto a ponto: razões iguais bit a bit."""
+    if not Ns:
+        return []
+    corte = np.cumsum([len(n) for n in Ns])[:-1]
+    N = np.concatenate(Ns)
+    rp = None
+    for j, (curvas, _) in enumerate(casos[0]):
+        Ms = [np.concatenate([np.asarray(c[j][1][e], float) for c in casos]) for e in range(len(curvas))]
+        r = I.razao_radial(curvas, N, Ms)
+        rp = r if rp is None else np.maximum(rp, r)
+    return np.split(rp, corte)
 
 
 def _cortante(ctx, nm, V2, V3, N, xs, L):
@@ -118,7 +135,7 @@ def verificar(sap, dados: list, norma_aco: str = "", metodo=None, nome_norma: st
     """{barra: resultado} das barras de concreto (mesmo formato de Projeto.verificar_aisc, com "concreto": True)."""
     nm = obter_norma(nome_norma or norma_do_modelo(sap))
     gf = _gama_f(norma_aco, metodo, nm)
-    cache, out = {}, {}
+    cache, out, barras = {}, {}, []
     for f, b in sorted(sap.barras.items()):
         s = sap.secoes.get(b.get("secao"))
         if not e_concreto(s):
@@ -132,7 +149,18 @@ def verificar(sap, dados: list, norma_aco: str = "", metodo=None, nome_norma: st
         if cv is None:
             continue
         L = float(np.linalg.norm(np.asarray(sap.juntas[b["j"]]) - np.asarray(sap.juntas[b["i"]])))
-        r = _barra(cv, nm, dados, f, gf, L)
+        barras.append((f, b, s, cv, L, _preparar(cv, nm, dados, f, gf, L)))
+    por_secao: dict = {}                             # razões N–M de todas as barras da seção de uma vez
+    for k, (_f, b, _s, _cv, _L, pre) in enumerate(barras):
+        por_secao.setdefault(b["secao"], []).append(k)
+    rps: dict = {}
+    for ks in por_secao.values():
+        pres = [p for k in ks for p in barras[k][5]]
+        rs = iter(_pmm_lote([p[2] for p in pres], [p[7] for p in pres]))
+        for k in ks:
+            rps[k] = [next(rs) for _ in barras[k][5]]
+    for k, (f, b, s, cv, L, pre) in enumerate(barras):
+        r = _barra(cv, nm, pre, rps[k], gf, L)
         if r is not None:
             r.update(secao=b["secao"], L=L, Lx=L, Ly=L, norma=nm.NOME, metodo="ELU", concreto=True)
             r["detalhes"]["avisos"] = avisos(s, sap, nm.NOME)
@@ -140,9 +168,9 @@ def verificar(sap, dados: list, norma_aco: str = "", metodo=None, nome_norma: st
     return out
 
 
-def _barra(cv, nm, dados, f, gf, L):
-    ctx = cv["ctx"]
-    melhor = None
+def _preparar(cv, nm, dados, f, gf, L) -> list:
+    """Estações e casos de momento de cada combinação da barra (as razões N–M saem depois, em lote)."""
+    ctx, pre = cv["ctx"], []
     for cd in dados:
         k = cd.pos.get(f)
         if k is None:
@@ -152,7 +180,15 @@ def _barra(cv, nm, dados, f, gf, L):
         N = -np.asarray(cd.P[i0:i1], float) * gf
         M2, M3 = (np.asarray(getattr(cd, c)[i0:i1], float) * gf for c in ("M2", "M3"))
         V2, V3 = (np.asarray(getattr(cd, c)[i0:i1], float) * gf for c in ("V2", "V3"))
-        rp, nota = _pmm(cv, ctx, nm, N, M2, M3, L)
+        casos, nota = _pmm_casos(cv, ctx, nm, N, M2, M3, L)
+        pre.append((cd, xs, N, M2, M3, V2, V3, casos, nota))
+    return pre
+
+
+def _barra(cv, nm, pre, rps, gf, L):
+    ctx = cv["ctx"]
+    melhor = None
+    for (cd, xs, N, M2, M3, V2, V3, _casos, nota), rp in zip(pre, rps):
         rv, iv = _cortante(ctx, nm, V2, V3, N, xs, L)
         ip, iq = int(np.argmax(rp)), int(np.argmax(rv))
         cand = [(float(rp[ip]), "PMM", ip), (float(rv[iq]), "V", iq)]
