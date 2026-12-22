@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from nucleo import cantos as K
 
-DUPLO = ("cantos", "canto", "recurso_chapa", "acessorio", "area", "grupo_areas", "aparo", "linga", "grupo_lingas")
+DUPLO = ("cantos", "canto", "recurso_chapa", "acessorio", "area", "grupo_areas", "aparo", "linga", "grupo_lingas", "laje")
 EXCLUIVEIS = ("canto", "recurso_chapa", "aparo")
 NOMES_RECURSO = {"cortes": "Corte", "furos_assist": "Furo", "chanfros": "Chanfro", "furos_esboco": "Furo"}
 ICONE_EXTRA = {"linha": "trelica", "envolve": "andaime", "tubos": "incluir_tubo"}   # treliça da linha; envolvente =
@@ -72,6 +72,9 @@ def menu(arv, mn, ch) -> bool:
     if LU.menu(arv, mn, ch):                             # linga (elemento próprio, 22/dez); membro: Converter em linga
         return True
     menu_excluir(arv, mn, ch)                            # material, área, linha/arco: Excluir (22/dez)
+    from interface.estudo_pm.arvore_concreto import menu as menu_concreto
+    if menu_concreto(arv, mn, ch):                       # laje de concreto (22/dez)
+        return True
     if ch[0] in ("esboco", "membro"):
         oculto = tuple(ch) in getattr(arv, "ocultos_vista", set())
         mn.addAction("Mostrar" if oculto else "Ocultar", lambda: arv.acao.emit("ocultar", ch))
@@ -95,6 +98,9 @@ def menu(arv, mn, ch) -> bool:
 # ---- ações (janela) -----------------------------------------------------------------------------------------------
 def editar(j, ch) -> bool:
     """Duplo clique / Editar: reabre o comando com os valores do item. False se o item não é daqui."""
+    from interface.estudo_pm.arvore_concreto import editar as editar_concreto
+    if editar_concreto(j, ch):                          # seção de concreto, laje, material concreto (22/dez)
+        return True
     if ch[0] == "cantos":
         j.esb.escolher_canto()
     elif ch[0] == "canto":

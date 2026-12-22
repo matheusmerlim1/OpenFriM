@@ -78,7 +78,7 @@ def proximo_perfil(proj, f: int, r: dict, pts: dict | None = None, inercia_min: 
     from nucleo.normas.aisc360_16 import Secao
     pts = estacoes_todas(proj, f) if pts is None else pts
     nome, s, cands = _familia(proj, f)
-    if not cands or not s.get("Area"):
+    if not cands or not s.get("Area") or s.get("Concreto"):      # concreto: a saída é armadura, não perfil de aço
         return None
     cat = catalogo()
     a0 = float(s["Area"])
@@ -102,7 +102,7 @@ def travamento(proj, f: int, r: dict, pts: dict | None = None) -> dict | None:
     """Razão estimada com a barra travada no meio (L/2 para flambagem e flambagem lateral). {razao, L, L2} | None."""
     pts = estacoes_todas(proj, f) if pts is None else pts
     L = r.get("L")
-    if not L:
+    if not L or (r.get("detalhes") or {}).get("concreto"):
         return None
     rz = razao_com(proj, f, r, pts, L=L / 2)
     return None if rz is None else {"razao": rz, "L": L, "L2": L / 2}

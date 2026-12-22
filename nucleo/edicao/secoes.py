@@ -224,8 +224,8 @@ def secao_para(m, perfil: str, material: str | None = None) -> str:
         material = material_padrao(m)
     garantir_material(m, material)
     base = m.secoes.get(perfil)
-    if base is not None and base.get("Material") == material:
-        return perfil
+    if base is not None and (base.get("Material") == material or base.get("Concreto")):
+        return perfil                                # seção de concreto: material próprio (nucleo/concreto)
     if base is None and perfil not in catalogo():
         raise ValueError(f"perfil '{perfil}' não existe no modelo nem no catálogo")
     nome = perfil if base is None else f"{perfil}-{material}"

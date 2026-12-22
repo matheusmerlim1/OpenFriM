@@ -230,6 +230,8 @@ def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> 
         from .destravado import AVISO
         for f in pelo_obj & set(out):                # Lb do objeto no SAP2000: pode estar sem travamento real (20/dez)
             out[f]["aviso"] = AVISO
+    from ..concreto.verificacao import verificar as verificar_concreto     # barras de concreto (22/dez)
+    out.update(verificar_concreto(sap, dados, norma, metodo))
     return out
 
 

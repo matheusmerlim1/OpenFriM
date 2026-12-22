@@ -200,6 +200,8 @@ class ArvoreEstudo(ArvoreAdiadaMixin, QTreeWidget):
         mats = self._item(self, f"Materiais — {len(m.materiais)}", ("grupo_mat",), S.SP_DirIcon)
         for nm in m.materiais:
             self._item(mats, nm, ("material", nm))
+        from interface.estudo_pm.arvore_concreto import encher as encher_concreto
+        encher_concreto(self, m)                        # seções de concreto e lajes (22/dez)
         fix = self._item(self, f"Acessórios de fixação — {len(m.restricoes)}", ("grupo_fix",), S.SP_DirIcon)
         for j, r in sorted(m.restricoes.items()):
             if any(r):

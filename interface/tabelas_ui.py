@@ -130,6 +130,8 @@ class DialogoTabelas(QDialog):
                 if isinstance(v, (int, float, np.integer, np.floating)):
                     it.setData(Qt.UserRole, float(v))
                     it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                    if "Ratio" in str(cols[j]) and float(v) > 1.0:        # razão acima de 1: vermelho (22/dez)
+                        it.setForeground(Qt.red)
                 t.setItem(i, j, it)
         t.setSortingEnabled(True)
         t.resizeColumnsToContents()

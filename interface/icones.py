@@ -3,6 +3,7 @@ from __future__ import annotations
 import math
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
+from interface.icones_concreto import _icone_concreto
 from interface.icones_extra import _icone_extra
 from interface.icones_perfil import _icone_perfil
 
@@ -259,7 +260,8 @@ def icone(nome: str, tam: int = 32) -> QIcon:
             p.drawPolygon(QPolygonF([QPointF(x, 26), QPointF(x - 4, 30), QPointF(x + 4, 30)]))
         pen(QColor("#2e7d32"), 3.4)
         p.drawPolyline(QPolygonF([QPointF(15, 18), QPointF(21, 24), QPointF(30, 12)]))
-    elif not _icone_perfil(nome, p, pen, ponto, azul, cinza, laranja):
+    elif not _icone_perfil(nome, p, pen, ponto, azul, cinza, laranja) and \
+            not _icone_concreto(nome, p, pen, ponto, azul, cinza, laranja):
         _icone_extra(nome, p, pen, ponto, azul, cinza, laranja)
     p.end()
     return QIcon(px)

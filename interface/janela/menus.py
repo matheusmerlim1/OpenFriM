@@ -228,6 +228,8 @@ class MenusMixin:
             a.toggled.connect(self.ac_diagrama.setChecked)
         m.addAction("Valores: voltar à posição automática", self.rotulos_no_lugar)
         m.addSection("Aparência")
+        from interface.animacao_cfg import acao_menu
+        acao_menu(self, m)                                    # Animações liga/desliga (22/dez)
         from PySide6.QtGui import QActionGroup
         mt = m.addMenu("Tema")
         grupo = QActionGroup(mt)

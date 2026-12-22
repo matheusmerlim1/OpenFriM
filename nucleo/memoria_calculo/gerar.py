@@ -32,6 +32,8 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
     d = doc.d
     combos = [x["combo"] for x in res]
     rods = {c: rod for (c, a), rod in proj.rodadas.items() if c in combos and (analise is None or a == analise)}
+    from nucleo.concreto import memoria as MCO, tabelas as TCO             # concreto: seção própria (22/dez)
+    aisc, conc = TCO.separar(aisc)
     norma = next(iter(aisc.values()))["norma"] if aisc else norma_do_modelo(m)
     metodo = next(iter(aisc.values()))["metodo"] if aisc else metodo_do_modelo(m)
     if not OP.verif(dados, "barras"):                # verificação das barras desligada no relatório (21/dez)
@@ -123,6 +125,8 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
             SV.barras(doc, num, proj, r["barras"], dados, figuras if k == 0 else {},
                       NORMAS.get(n, {}).get("titulo", n), r["metodo"], n)
 
+    if _tem(conteudo, "verificacao") and MCO.tem_concreto(m):
+        MCO.escrever(doc, num, proj, conc, dados.get("lajes_res"))
     if aisc and _tem(conteudo, "diagnostico"):            # o que falha e o que fazer (nucleo.diagnostico, 18/dez)
         from nucleo import diagnostico as DG, diagnostico_texto as DT
         lim_d = 0.0 if FS.criterio(dados) == "anexo_c" else lim    # Anexo C: a flecha já está na verificação de

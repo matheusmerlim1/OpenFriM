@@ -9,11 +9,12 @@ from nucleo import trelica_perfis as TP
 
 NO_MODELO = "No modelo"
 PARAM = "Paramétrico (pol./mm)"
-TUBO, CAIXAO, L, L2, L2U, U, I, T, CHATA, BARRA, COMPOSTO, OUTROS = (
+TUBO, CAIXAO, L, L2, L2U, U, I, T, CHATA, BARRA, COMPOSTO, CONCRETO, OUTROS = (
     "Tubo redondo", "Tubo quadrado/retangular", "Cantoneira (L)", "Dupla cantoneira (2L)",
     "2 cantoneiras soldadas em U (2LU)", "U / C (canal)",
-    "I / W / H", "Tê (T)", "Chata / barra retangular", "Barra redonda", "Composto (soldado)", "Outros")
-TIPOS = (TUBO, CAIXAO, L, L2, L2U, U, I, T, CHATA, BARRA, COMPOSTO, OUTROS)
+    "I / W / H", "Tê (T)", "Chata / barra retangular", "Barra redonda", "Composto (soldado)",
+    "Concreto armado", "Outros")
+TIPOS = (TUBO, CAIXAO, L, L2, L2U, U, I, T, CHATA, BARRA, COMPOSTO, CONCRETO, OUTROS)
 DA_FORMA = {"Pipe": TUBO, "Box": CAIXAO, "L": L, "C": U, "I": I, "T": T, "R": CHATA, "O": BARRA}       # catálogo
 DO_SHAPE = {"Pipe": TUBO, "Box/Tube": CAIXAO, "Angle": L, "Double Angle": L2, "Channel": U, "I/Wide Flange": I,
             "Tee": T, "Rectangular": CHATA, "Circle": BARRA}                                              # SAP2000
@@ -98,7 +99,7 @@ def grupos_por_tipo(m=None) -> dict:
     mod: dict = {}
     for nome, s in (getattr(m, "secoes", None) or {}).items():
         p = TP.parametrico(str(s.get("Perfil") or ""))         # 2LU é "Channel" no SAP, mas fica no tipo dela
-        tipo = (COMPOSTO if s.get("Composto") else DA_FAMILIA[p[0]] if p is not None and p[0] == "2LU"
+        tipo = (CONCRETO if s.get("Concreto") else COMPOSTO if s.get("Composto") else DA_FAMILIA[p[0]] if p is not None and p[0] == "2LU"
                 else DO_SHAPE.get(str(s.get("Shape", "")), OUTROS))
         mod.setdefault(tipo, []).append(((float(s.get("t3", 0) or 0), float(s.get("Area", 0) or 0)), nome))
     g = {}

@@ -195,8 +195,11 @@ def todas(proj, rodadas: list | None = None, aisc: dict | None = None, limite_fl
     for rod in rodadas:
         if rod.modos:
             tabs.append(flambagem(rod))
+    from .concreto.tabelas import separar, todas as tabelas_concreto
+    aisc, conc = separar(aisc)
     if aisc:
         tabs += [aco_resumo(proj, aisc), aco_pmm(proj, aisc)]
+    tabs += tabelas_concreto(conc)                       # Concrete Design 1/2 (22/dez)
     if estat:
         tabs.append(aco_flechas(proj, estat, limite_flecha))
     from .cintas import cintas, tabela as tabela_cintas

@@ -1,0 +1,117 @@
+"""Ações da aba 8 Concreto na janela principal: Material concreto, Pilar/Viga de concreto (cria a seção e atribui às
+barras selecionadas), editar seção de concreto (árvore), Laje, Norma de concreto e Verificar lajes.
+
+Cada função recebe a janela j; preencher(diálogo) → bool substitui o exec() nos testes (como abrir_vento)."""
+from __future__ import annotations
+
+from PySide6.QtWidgets import QDialog, QMessageBox
+
+from nucleo.concreto import materiais as MA
+
+
+def _ok(d, preencher) -> bool:
+    return preencher(d) if preencher is not None else d.exec() == QDialog.Accepted
+
+
+def _mudou(j, texto: str):
+    j.modificado = True
+    j.log(texto)
+    j.editor.recarregar()
+    j._modelo_mudou(desenhar=False)
+    j.desenhar()
+
+
+def _modelo(j):
+    if not j.proj:
+        j.novo()
+    return j.proj.sap
+
+
+def material(j, preencher=None, nome: str | None = None) -> str | None:
+    from interface.concreto_dialogos import DialogoMaterialConcreto
+    m = _modelo(j)
+    d = DialogoMaterialConcreto(j, m, nome)
+    if not _ok(d, preencher):
+        return None
+    j.marco()
+    nome = d.aplicar()
+    mt = m.materiais[nome]
+    _mudou(j, f"Material {nome}: fck = {mt['fck']:g} MPa, Ecs = {mt['E']:.0f} MPa, γ = 25 kN/m³ (+ aços CA-50/CA-60)")
+    return nome
+
+
+def _garantir_concreto(j, m) -> None:
+    if not MA.concretos(m):                       # como o SAP2000 (4000Psi): parte de um C30
+        MA.garantir_concreto(m, 30.0)
+        j.log("Material C30 criado (nenhum concreto no modelo ainda)")
+
+
+def secao(j, elemento: str = "pilar", preencher=None, nome: str | None = None) -> str | None:
+    """Pilar/Viga de concreto: nova seção (ou edita a 'nome') e atribui às barras selecionadas."""
+    from interface.concreto_ui import DialogoSecaoConcreto
+    m = _modelo(j)
+    j.marco()
+    _garantir_concreto(j, m)
+    d = DialogoSecaoConcreto(j, m, elemento, m.secoes.get(nome) if nome else None)
+    if not _ok(d, preencher):
+        return None
+    sel = [f for f in j.barras_realcadas() if f in m.barras] if nome is None else []
+    if nome:
+        sel = [f for f, b in m.barras.items() if b["secao"] == nome]
+    novo = d.aplicar(sel)
+    from nucleo.concreto.secoes import resumo
+    _mudou(j, f"Seção {novo}: {resumo(m.secoes[novo])}" + (f" — atribuída a {len(sel)} barra(s)" if sel else
+                                                            " — selecione barras e use de novo para atribuir"))
+    return novo
+
+
+def laje(j, preencher=None, chapa: str | None = None) -> dict | None:
+    from interface.concreto_laje_ui import DialogoLaje, descricao
+    from nucleo import chapas as CH
+    m = _modelo(j)
+    j.marco()
+    _garantir_concreto(j, m)
+    c0 = next((c for c in CH.lista(m.esboco or {}) if c["nome"] == chapa), None) if chapa else None
+    d = DialogoLaje(j, m, [f for f in j.barras_realcadas() if f in m.barras], c0)
+    if not _ok(d, preencher):
+        return None
+    try:
+        c = d.aplicar()
+    except ValueError as e:
+        QMessageBox.warning(j, "Laje de concreto", str(e))
+        return None
+    _mudou(j, descricao(c))
+    return c
+
+
+def norma(j, preencher=None) -> str | None:
+    from interface.concreto_dialogos import DialogoNormaConcreto
+    from nucleo.concreto.normas import definir
+    m = _modelo(j)
+    d = DialogoNormaConcreto(j, m)
+    if not _ok(d, preencher):
+        return None
+    j.marco()
+    definir(m, d.norma())
+    j.modificado = True
+    j.log(f"Norma de concreto: {d.norma()} (pilares, vigas e lajes)")
+    return d.norma()
+
+
+def verificar_lajes(j, mostrar: bool = True) -> dict:
+    """Wood–Armer em cada laje com as rodadas já feitas (rode a análise antes)."""
+    from nucleo.concreto import lajes as LJ
+    if not j.proj or not LJ.lista(j.proj.sap):
+        QMessageBox.information(j, "Verificar lajes", "Nenhuma laje no modelo (aba 8 Concreto › Laje).")
+        return {}
+    res = LJ.verificar(j.proj)
+    if not any(r["combo"] for r in res.values()):
+        j.log("Verificar lajes: rode a análise (F5) antes — sem momentos de casca ainda; só avisos de detalhamento")
+    for nome, r in res.items():
+        j.log(f"Laje {nome}: razão {r['razao']:.3f} ({r['camada'] or '—'}, {r['combo'] or '—'}) — {r['norma']}")
+    j.lajes_res = res
+    if mostrar:
+        from interface.concreto_laje_ui import DialogoResultadoLajes
+        j._dlg_lajes = DialogoResultadoLajes(j, res)
+        j._dlg_lajes.show()
+    return res

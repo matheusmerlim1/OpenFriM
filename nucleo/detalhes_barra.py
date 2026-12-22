@@ -107,7 +107,10 @@ def detalhes(proj, f: int, aisc: dict | None = None, abrac_res: dict | None = No
     m = proj.sap
     out = {"info": info_secao(m, f), "norma": None, "tubo": None, "abracadeiras": []}
     r = (aisc or {}).get(f)
-    if r:
+    from nucleo.concreto import detalhes as DC
+    if r and DC.e_concreto(r):                           # barra de concreto: parcelas próprias (22/dez)
+        out["norma"] = {"resultado": r, "parcelas": DC.parcelas(r), "combos": []}
+    elif r:
         sec, E, _, Fy = _sec_mat(m, f)
         out["norma"] = {"resultado": r, "parcelas": DV.parcelas_norma(r, sec, E, Fy),
                         "combos": por_combo(proj, f, r) if combos else []}

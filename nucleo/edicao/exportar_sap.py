@@ -117,15 +117,12 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
                                      SpecialJt=True) for j, p in sorted(m.juntas.items())])
     tab("JOINT RESTRAINT ASSIGNMENTS", [_linha(Joint=J(j), **dict(zip(("U1", "U2", "U3", "R1", "R2", "R3"), r)))
                                         for j, r in sorted(m.restricoes.items()) if any(r)])
-    tab("MATERIAL PROPERTIES 01 - GENERAL", [_linha(Material=k, Type="Steel" if "Fy" in d else "Other",
-                                                    SymType="Isotropic") for k, d in m.materiais.items()])
-    tab("MATERIAL PROPERTIES 02 - BASIC MECHANICAL PROPERTIES",
-        [_linha(Material=k, UnitWeight=d.get("gama", 0.0), UnitMass=d.get("massa", d.get("gama", 0.0) / 9806.65), E1=d["E"],
-                G12=d["E"] / (2 * (1 + d["nu"])), U12=d["nu"], A1=1.17e-5) for k, d in m.materiais.items()])
-    tab("MATERIAL PROPERTIES 03A - STEEL DATA",
-        [_linha(Material=k, Fy=d["Fy"], Fu=d["Fu"], EffFy=1.1 * d["Fy"], EffFu=1.1 * d["Fu"])
-         for k, d in m.materiais.items() if "Fy" in d])
+    from nucleo.concreto import s2k as _CO                         # aço, concreto e armadura (22/dez)
+    for nome, linhas in _CO.tabelas_materiais(m, _linha):
+        tab(nome, linhas)
     tab("FRAME SECTION PROPERTIES 01 - GENERAL", [_linha(**secao_para_sap(nm, s)) for nm, s in m.secoes.items()])
+    for nome, linhas in _CO.tabelas_secoes(m, _linha):          # armadura (02/03 do SAP2000), lajes
+        tab(nome, linhas)
     tab("CONNECTIVITY - FRAME", [_linha(Frame=F(f), JointI=J(b["i"]), JointJ=J(b["j"]), IsCurved=False)
                                  for f, b in sorted(m.barras.items())])
     tab("FRAME SECTION ASSIGNMENTS", [_linha(Frame=F(f), AutoSelect="N.A.", AnalSect=b["secao"], MatProp="Default")
@@ -288,7 +285,7 @@ def tabelas_area(m: ModeloSAP) -> list[tuple[str, list[str]]]:
                                         **{f"Joint{i + 1}": J(j) for i, j in enumerate(a["nos"])})
                                   for k, a in sorted(m.areas.items())])]
     T.append(("AREA SECTION PROPERTIES", [_linha(Section=nm, Material=s["Material"], MatAngle=0, AreaType="Shell",
-                                                 Type=AR.SAP_TIPO[s["tipo"]], DrillDOF="Yes",
+                                                 Type=s.get("sap_tipo") or AR.SAP_TIPO[s["tipo"]], DrillDOF="Yes",
                                                  Thickness=s["espessura"], BendThick=s["espessura"])
                                           for nm, s in m.secoes_area.items() if s["tipo"] in AR.COM_RIGIDEZ]))
     T.append(("AREA SECTION ASSIGNMENTS", [_linha(Area=A(k), Section=a["secao"] if (m.secoes_area.get(a["secao"]) or {})

@@ -140,8 +140,7 @@ class RibbonMixin:
                     "Simulation)")])
         # 6) RESULTADOS (como a pasta Resultados do SOLIDWORKS Simulation): o que mostrar na vista
         p = cm.aba("6 Resultados", "Resultado mostrado (deslocamentos, esforços, tensões, razão da norma) e verificação pela norma")
-        self.cb_combo_res = QComboBox()
-        self.cb_combo_res.setToolTip("Combinação / caso cujo resultado aparece na vista")
+        self.cb_combo_res = QComboBox(toolTip="Combinação / caso cujo resultado aparece na vista")
         self.cb_combo_res.setSizeAdjustPolicy(QComboBox.AdjustToContents)
         self.cb_combo_res.setModel(self.cb_combo.model())      # mesma lista da aba 4 (sempre igual)
         self.cb_combo.currentIndexChanged.connect(
@@ -229,8 +228,9 @@ class RibbonMixin:
         from nucleo.normas import en12811 as _EN
         p.grande(c("norma", _EN.NOME, lambda: self.abrir_referencia(_EN.NOME),
                    f"{_EN.TITULO}: andaime de tubo e abraçadeira — coeficientes, abraçadeiras (Anexo C), tubos (9), flechas"))
-        tr = QToolBar("CommandManager")
-        tr.setObjectName("command_manager")
+        from interface.janela.ribbon_concreto import aba_concreto
+        aba_concreto(self, cm, c)                                  # 8) CONCRETO: tudo de concreto (22/dez)
+        tr = QToolBar("CommandManager", objectName="command_manager")
         tr.setMovable(False)
         tr.addWidget(cm)
         self.addToolBarBreak()

@@ -332,6 +332,8 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
     if m.esboco.get("acessorios"):                     # reforços: áreas de casca refeitas das barras
         from nucleo.acessorios import reconstruir as _reforcos
         _reforcos(m)
+    from nucleo.concreto.s2k import ler as _ler_concreto      # concreto, armadura, lajes (22/dez)
+    _ler_concreto(m, T, tensao)
     return m
 
 

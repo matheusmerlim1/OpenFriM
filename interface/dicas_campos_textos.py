@@ -11,6 +11,7 @@ Campos de perfil por função ("Banzos — perfil", "Pilares — orientação"�
 from __future__ import annotations
 
 from interface.dicas_campos_ferramentas import DICAS_FERRAMENTAS
+from interface.dicas_campos_concreto import DICAS_CONCRETO
 from interface.dicas_campos_lingas import DICAS_LINGAS
 
 DICAS: dict[str, tuple[str, str]] = {
@@ -208,6 +209,8 @@ DICAS: dict[str, tuple[str, str]] = {
 for _k, _v in DICAS_FERRAMENTAS.items():                   # Mão francesa, Plataforma e soldagem (22/dez)
     DICAS.setdefault(_k, _v)
 for _k, _v in DICAS_LINGAS.items():                        # campos da linga (22/dez)
+    DICAS.setdefault(_k, _v)
+for _k, _v in DICAS_CONCRETO.items():                      # concreto: pilar, viga, laje, material (22/dez)
     DICAS.setdefault(_k, _v)
 
 SUFIXOS: dict[str, tuple[str, str]] = {
