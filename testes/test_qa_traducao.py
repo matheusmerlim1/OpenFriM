@@ -18,3 +18,18 @@ def test_textos_novos_traduzidos(cod):
     for s in TEXTOS:
         assert tr.t(s) != s, (cod, s)
     assert "{" not in tr.t("Planta — 1 600 × 1 600 mm")
+
+
+@pytest.mark.parametrize("cod", ["en", "es"])
+def test_painel_de_avisos_do_concreto_traduz_o_texto_montado(cod, monkeypatch):
+    """Bug: '✔ Detalhamento atende às regras da norma.' (prefixo + texto num rótulo só) ficava em português."""
+    import os
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    from interface.concreto_avisos import PainelAvisos
+    tr = I._ler(cod)
+    monkeypatch.setattr(I, "t", tr.t)
+    p = PainelAvisos()
+    p.definir([])
+    assert "Detalhamento" not in p.rotulos[0].text() and p.rotulos[0].text().startswith("✔ ")

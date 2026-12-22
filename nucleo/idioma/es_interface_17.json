@@ -14,7 +14,8 @@
   "dê o espaçamento ou o nº de barras (≥ 2) de cada direção": "dé el espaciamiento o el nº de barras (≥ 2) de cada dirección",
   "sapata menor que o pilar": "zapata menor que el pilar",
   "Pilar a0 × b0 (mm)": "Pilar a0 × b0 (mm)",
-  "Rígida": "Rígida"
+  "Rígida": "Rígida",
+  "Detalhamento atende às regras da norma.": "El detallado cumple las reglas de la norma."
  },
  "modelos": {
   "Dados da sapata inválidos: {}": "Datos de la zapata inválidos: {0}",

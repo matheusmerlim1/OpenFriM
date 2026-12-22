@@ -14,7 +14,8 @@
   "dê o espaçamento ou o nº de barras (≥ 2) de cada direção": "give the spacing or the number of bars (≥ 2) in each direction",
   "sapata menor que o pilar": "footing smaller than the column",
   "Pilar a0 × b0 (mm)": "Column a0 × b0 (mm)",
-  "Rígida": "Rigid"
+  "Rígida": "Rigid",
+  "Detalhamento atende às regras da norma.": "Detailing meets the code rules."
  },
  "modelos": {
   "Dados da sapata inválidos: {}": "Invalid footing data: {0}",
