@@ -85,6 +85,8 @@ class DesenhoEsbocoMixin:
                     pl.add_mesh(pv.line_segments_from_points(np.array(P).reshape(-1, 3)), color=cor,
                                 line_width=1.5, pickable=False)
         self._desenhar_arcos_pontos(pl, esb, st, c)
+        if self.membro:
+            self.desenhar_grupos(pl)                  # outros grupos, segmento destacado, bolinhas de canto
         if self.membro and self.pmb.ck_ver3d.isChecked():
             self._previa_perfil(pl)
         if p is None:
@@ -128,7 +130,8 @@ class DesenhoEsbocoMixin:
                     render_points_as_spheres=True, pickable=False)
 
     def _segs_previa(self) -> list:
-        segs = [(self.linhas[k]["a"], self.linhas[k]["b"]) for k in self.sel if k < len(self.linhas)]
+        ks = sorted({k for g in self.gr_grupos() for k in g["linhas"]}) if self.membro else self.sel
+        segs = [(self.linhas[k]["a"], self.linhas[k]["b"]) for k in ks if k < len(self.linhas)]
         esb = S.esboco_do_modelo(self.m)
         for o in esb["arcos"]:
             if f"A{o['id']}" in self.sel_ext:
@@ -156,15 +159,8 @@ class DesenhoEsbocoMixin:
                 if sobre(self.m.juntas[br["i"]]) and sobre(self.m.juntas[br["j"]])}
 
     def _previa_perfil(self, pl):
-        """Membro estrutural: o perfil escolhido aparece nas linhas selecionadas, já no alinhamento e rotação."""
-        from interface.perfil_ui import desenhar_solido, malha_perfis
-        from nucleo import perfil_3d as P
-        sec = self.pmb.seletor.secao
-        card, ang = self.pmb.seletor.cardinal, self.pmb.sp_ang.value()
-        segs = self._segs_previa()
-        itens = [(P.aneis_3d(a, b, sec, card, ang), np.asarray(b) - np.asarray(a)) for a, b in segs
-                 if np.linalg.norm(np.asarray(b) - np.asarray(a)) > 1e-6]
-        desenhar_solido(pl, malha_perfis(itens), "#ffb74d", arestas="#4e342e", largura=1.6, nome="previa_perfil")
+        """Membro estrutural: o perfil nas linhas de todos os grupos, cada um com a sua configuração (acoes_grupos)."""
+        self.previa_grupos(pl)
 
     def _desenhar_arcos_pontos(self, pl, esb, st, c=None):
         """Arcos/círculos (cor do estado; construção tracejada) e pontos de esboço. c = paleta do fundo."""

@@ -47,9 +47,11 @@ from interface.esboco.acoes_chapa import AcoesChapaMixin
 from interface.esboco.painel_chapa import PainelChapa
 from interface.esboco.tesoura import TesouraMixin
 from interface.esboco.recarregar import RecarregarMixin
+from interface.esboco.acoes_grupos import AcoesGruposMixin
 
 
-class ControleEsboco(RecarregarMixin, PlanoMixin, PlanoPMMixin, TelaMixin, CliquesMixin, RelacoesMixin, AcoesMembroMixin, DesenhoEsbocoMixin,
+class ControleEsboco(RecarregarMixin, PlanoMixin, PlanoPMMixin, TelaMixin, CliquesMixin, RelacoesMixin, AcoesMembroMixin, AcoesGruposMixin,
+                     DesenhoEsbocoMixin,
                      PreviaMixin, BarraContextoMixin, EsbocosMixin, AcoesChapaMixin, FaceChapaMixin, AcoesCantoMixin,
                      AcoesSoldagemMixin, AcoesAparoMixin, AcoesReforcoMixin, DesenhoSoldagemMixin, PreviaSoldaMixin, ReferenciaArvoreMixin,
                      AcoesFuroMixin, Previa3DMixin, AcoesCombinarMixin, AcoesPegaVigaMixin, AcoesPlataformaMixin, AcoesMaoMixin, AcoesEnvolveMixin, AcoesTrelicaMixin, AcoesTubosMixin, TesouraMixin, QObject):
@@ -159,5 +161,6 @@ class ControleEsboco(RecarregarMixin, PlanoMixin, PlanoPMMixin, TelaMixin, Cliqu
         self.pmb.ck_ver3d.toggled.connect(lambda _: self.j.desenhar() if self.membro else None)
         self.pmb.perfil_mudou.connect(lambda: self.j.desenhar() if self.membro else None)
         self.ligar_recarregar()                                     # botão Recarregar (Ctrl+B) dos painéis
+        self.ligar_grupos()                                         # grupos + bolinhas do Membro estrutural
 
     PREVIA_COTA = ("cota_prev_seg", "cota_prev_tri", "cota_prev_txt")
