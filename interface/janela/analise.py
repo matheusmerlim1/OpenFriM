@@ -126,9 +126,8 @@ class AnaliseMixin:
         if err:
             QMessageBox.warning(self, "Modelo incompleto", "\n".join(err))
             return False
-        from interface.janela.conferir_entradas import avisar_ao_rodar
-        avisar_ao_rodar(self)                                    # só avisa no log (17/dez)
-        return True
+        from interface.janela.verificar_modelo import conferir_ao_rodar
+        return conferir_ao_rodar(self)          # avisos só no log (17/dez); erro: "Rodar assim mesmo?" (22/dez)
 
     def rodar(self, escolher=None):
         """Rodar (F5): diálogo com as combinações para marcar (uma ou várias), a análise, o motor e o botão que cria

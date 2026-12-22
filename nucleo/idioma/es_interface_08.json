@@ -1,0 +1,37 @@
+{
+ "exato": {
+  "modelo ok": "modelo ok",
+  "Perfil/chapa": "Perfil/placa",
+  "Verifica se o modelo está pronto para rodar: fixação (algum apoio; translações X, Y e Z presas; sem mecanismo — apoios alinhados, rótulas), carga aplicada, material e perfil / treliça / chapa escolhidos e atribuídos, e se onde há carga existe barra com perfil e material. Inclui o Conferir entradas; clique numa linha para ver na vista": "Verifica si el modelo está listo para ejecutar: apoyos (al menos uno; traslaciones X, Y y Z restringidas; sin mecanismo — apoyos alineados, rótulas), carga aplicada, material y perfil / celosía / placa elegidos y asignados, y si donde hay carga existe barra con perfil y material. Incluye Revisar entradas; haga clic en una fila para verla en la vista",
+  "Verificar modelo": "Verificar modelo",
+  "O modelo tem erros (Verificar modelo). Rodar assim mesmo?": "El modelo tiene errores (Verificar modelo). ¿Ejecutar de todos modos?",
+  "Verificar de novo": "Verificar de nuevo",
+  "Os avisos (laranja) merecem uma olhada.": "Las advertencias (naranja) merecen una mirada.",
+  "Nenhuma fixação (apoio): a estrutura fica solta no espaço. Use Fixação (aba 4) e prenda as translações X, Y e Z em pelo menos um nó (ou em vários).": "Ningún apoyo: la estructura queda suelta en el espacio. Use Apoyo (pestaña 4) y restrinja las traslaciones X, Y y Z en al menos un nudo (o en varios).",
+  "Nenhuma carga aplicada (nem peso próprio): a análise daria tudo zero. Use Cargas (aba 4) ou o peso próprio num padrão.": "Ninguna carga aplicada (ni peso propio): el análisis daría todo cero. Use Cargas (pestaña 4) o el peso propio en un patrón.",
+  "Modelo pronto para rodar": "Modelo listo para ejecutar",
+  "Só o peso próprio: nenhuma carga aplicada (nó, barra ou área). Se é isso mesmo, pode rodar; senão use Cargas (aba 4).": "Solo el peso propio: ninguna carga aplicada (nudo, barra o área). Si es así, puede ejecutar; si no, use Cargas (pestaña 4).",
+  "Nenhum material definido: escolha pelo menos um (Material, aba 2).": "Ningún material definido: elija al menos uno (Material, pestaña 2).",
+  "Nenhum perfil / treliça / chapa definido: escolha pelo menos um (aba 2).": "Ningún perfil / celosía / placa definido: elija al menos uno (pestaña 2).",
+  "Nenhum material atribuído: as barras/chapas não usam nenhum dos materiais definidos.": "Ningún material asignado: las barras/placas no usan ninguno de los materiales definidos.",
+  "Perfil definido mas não atribuído: o modelo não tem barras nem chapas.": "Perfil definido pero no asignado: el modelo no tiene barras ni placas.",
+  "Não deu para conferir a rigidez (modelo grande com casca/diafragma): o mecanismo interno não foi verificado.": "No se pudo revisar la rigidez (modelo grande con cáscara/diafragma): el mecanismo interno no fue verificado.",
+  "um movimento": "un movimiento",
+  "Erros (vermelho) invalidam a análise; avisos (laranja) merecem uma olhada. Clique numa linha para ver na vista.": "Los errores (rojo) invalidan el análisis; las advertencias (naranja) merecen una mirada. Haga clic en una fila para verla en la vista."
+ },
+ "modelos": {
+  "Verificar modelo: {}.": "Verificar modelo: {0}.",
+  "{} barra(s) sem perfil definido ({}; seção {}) — escolha o perfil.": "{0} barra(s) sin perfil definido ({1}; sección {2}) — elija el perfil.",
+  "Modelo pronto para rodar ({} aviso(s) para olhar)": "Modelo listo para ejecutar ({0} advertencia(s) para revisar)",
+  "Padrão {}: carga em barra(s) sem perfil ou material ({}) — a carga não tem onde agir.": "Patrón {0}: carga en barra(s) sin perfil o material ({1}) — la carga no tiene dónde actuar.",
+  "Padrão {}: carga no(s) nó(s) {}, ligados só a barra(s) sem perfil ou material.": "Patrón {0}: carga en el/los nudo(s) {1}, unidos solo a barra(s) sin perfil o material.",
+  "Perfil {}: material '{}' não definido": "Perfil {0}: material '{1}' no definido",
+  "Perfil {}: material '{}' não definido — usado em {} barra(s)": "Perfil {0}: material '{1}' no definido — usado en {2} barra(s)",
+  "giro dos nós em torno de {}": "giro de los nudos alrededor de {0}",
+  "move-se como corpo rígido ({})": "se mueve como cuerpo rígido ({0})",
+  "mecanismo interno (sobretudo {})": "mecanismo interno (sobre todo {0})",
+  "{} movimentos": "{0} movimientos",
+  "Mecanismo: a estrutura não tem rigidez para {} — {}. O solver acharia deslocamentos enormes. Confira apoios (alinhados?) e rótulas/liberações nos nós destacados.": "Mecanismo: la estructura no tiene rigidez para {0} — {1}. El solver hallaría desplazamientos enormes. Revise los apoyos (¿alineados?) y rótulas/liberaciones en los nudos resaltados.",
+  "Corrija antes de rodar: {} erro(s), {} aviso(s)": "Corrija antes de ejecutar: {0} error(es), {1} advertencia(s)"
+ }
+}

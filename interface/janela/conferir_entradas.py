@@ -14,7 +14,8 @@ from nucleo import conferir_entradas as CE
 
 COR = {"erro": "#c62828", "aviso": "#e65100"}
 NOME_TIPO = {"apoio": "Apoio", "ligacao": "Ligação", "carga": "Carga", "caso": "Caso/combinação",
-             "unidade": "Unidade", "geometria": "Geometria", "modelo": "Modelo"}
+             "unidade": "Unidade", "geometria": "Geometria", "modelo": "Modelo", "material": "Material",
+             "secao": "Perfil/chapa"}
 COR_DESTAQUE = "#d500f9"
 MAX_LOG = 6                                       # itens escritos no log ao rodar (o resto: botão Conferir entradas)
 
@@ -65,10 +66,17 @@ class DialogoConferir(QDialog):
         super().showEvent(ev)
         QTimer.singleShot(0, self.tab.resizeRowsToContents)
 
+    def conferir(self) -> list:
+        """Itens a listar (o Verificar modelo troca por nucleo.verificar_modelo)."""
+        return CE.conferir(self.j.proj.sap) if self.j.proj else []
+
+    def cabecalho(self) -> str:
+        return (f"<b>Entradas do modelo: {CE.resumo(self.itens)}.</b> Erros (vermelho) invalidam a análise; "
+                "avisos (laranja) merecem uma olhada. Clique numa linha para ver na vista.")
+
     def atualizar(self):
-        self.itens = CE.conferir(self.j.proj.sap) if self.j.proj else []
-        self.lb.setText(f"<b>Entradas do modelo: {CE.resumo(self.itens)}.</b> Erros (vermelho) invalidam a análise; "
-                        "avisos (laranja) merecem uma olhada. Clique numa linha para ver na vista.")
+        self.itens = self.conferir()
+        self.lb.setText(self.cabecalho())
         self.tab.blockSignals(True)
         self.tab.setRowCount(len(self.itens))
         for r, x in enumerate(self.itens):
@@ -137,10 +145,11 @@ def abrir_conferir(j) -> DialogoConferir | None:
     return d
 
 
-def avisar_ao_rodar(j) -> list:
-    """Chamado ao rodar a análise: escreve no log o resumo e os primeiros itens; não impede a análise."""
+def avisar_ao_rodar(j, itens: list | None = None) -> list:
+    """Chamado ao rodar a análise: escreve no log o resumo e os primeiros itens; não impede a análise. itens = os já
+    conferidos (o Rodar passa os do Verificar modelo, que inclui os do Conferir entradas)."""
     try:
-        itens = CE.conferir(j.proj.sap)
+        itens = CE.conferir(j.proj.sap) if itens is None else itens
     except Exception:  # noqa: BLE001 — a conferência nunca impede a análise
         from nucleo import registro_erros as R
         R.anotar("conferir entradas ao rodar")

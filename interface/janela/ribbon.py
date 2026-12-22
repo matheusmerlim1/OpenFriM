@@ -8,6 +8,7 @@ from interface.editor import EditorModelo
 from interface.estudo import ArvoreEstudo, PainelPM
 from interface.estudo_pm.arvore_renomear import renomear_na_janela
 from interface.janela.ribbon_cargas import botoes_entradas
+from interface.janela.verificar_modelo import botao_verificar
 from interface.janela.ribbon_soldagem import aba_pau_de_carga, botoes as botoes_soldagem
 from interface.janela.constantes import TENSAO_VISTA, VISTAS
 
@@ -116,6 +117,7 @@ class RibbonMixin:
         p.widget(self.cb_analise, "Análise")
         p.widget(self.cb_motor, "Motor")
         p.separador()
+        botao_verificar(self, p, c)                            # Verificar modelo antes do Rodar (22/dez)
         self.ac_rodar = c("rodar", "Rodar", self.rodar, "Rodar a análise", "F5")
         p.grande(self.ac_rodar)
         p.separador()

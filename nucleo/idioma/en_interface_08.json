@@ -1,0 +1,37 @@
+{
+ "exato": {
+  "modelo ok": "model ok",
+  "Perfil/chapa": "Section/plate",
+  "Verifica se o modelo está pronto para rodar: fixação (algum apoio; translações X, Y e Z presas; sem mecanismo — apoios alinhados, rótulas), carga aplicada, material e perfil / treliça / chapa escolhidos e atribuídos, e se onde há carga existe barra com perfil e material. Inclui o Conferir entradas; clique numa linha para ver na vista": "Checks whether the model is ready to run: supports (at least one; X, Y and Z translations restrained; no mechanism — aligned supports, hinges), applied load, material and section / truss / plate chosen and assigned, and whether every loaded place has a member with section and material. Includes Check inputs; click a row to see it in the view",
+  "Verificar modelo": "Check model",
+  "O modelo tem erros (Verificar modelo). Rodar assim mesmo?": "The model has errors (Check model). Run anyway?",
+  "Verificar de novo": "Check again",
+  "Os avisos (laranja) merecem uma olhada.": "The warnings (orange) deserve a look.",
+  "Nenhuma fixação (apoio): a estrutura fica solta no espaço. Use Fixação (aba 4) e prenda as translações X, Y e Z em pelo menos um nó (ou em vários).": "No support: the structure floats in space. Use Support (tab 4) and restrain the X, Y and Z translations at one node at least (or at several).",
+  "Nenhuma carga aplicada (nem peso próprio): a análise daria tudo zero. Use Cargas (aba 4) ou o peso próprio num padrão.": "No load applied (not even self-weight): the analysis would give all zeros. Use Loads (tab 4) or self-weight in a pattern.",
+  "Modelo pronto para rodar": "Model ready to run",
+  "Só o peso próprio: nenhuma carga aplicada (nó, barra ou área). Se é isso mesmo, pode rodar; senão use Cargas (aba 4).": "Self-weight only: no load applied (node, member or area). If that is intended, you can run; otherwise use Loads (tab 4).",
+  "Nenhum material definido: escolha pelo menos um (Material, aba 2).": "No material defined: choose at least one (Material, tab 2).",
+  "Nenhum perfil / treliça / chapa definido: escolha pelo menos um (aba 2).": "No section / truss / plate defined: choose at least one (tab 2).",
+  "Nenhum material atribuído: as barras/chapas não usam nenhum dos materiais definidos.": "No material assigned: the members/plates use none of the defined materials.",
+  "Perfil definido mas não atribuído: o modelo não tem barras nem chapas.": "Section defined but not assigned: the model has no members or plates.",
+  "Não deu para conferir a rigidez (modelo grande com casca/diafragma): o mecanismo interno não foi verificado.": "Could not check the stiffness (large model with shells/diaphragm): internal mechanisms were not checked.",
+  "um movimento": "one motion",
+  "Erros (vermelho) invalidam a análise; avisos (laranja) merecem uma olhada. Clique numa linha para ver na vista.": "Errors (red) invalidate the analysis; warnings (orange) deserve a look. Click a row to see it in the view."
+ },
+ "modelos": {
+  "Verificar modelo: {}.": "Check model: {0}.",
+  "{} barra(s) sem perfil definido ({}; seção {}) — escolha o perfil.": "{0} member(s) without a defined section ({1}; section {2}) — choose the section.",
+  "Modelo pronto para rodar ({} aviso(s) para olhar)": "Model ready to run ({0} warning(s) to look at)",
+  "Padrão {}: carga em barra(s) sem perfil ou material ({}) — a carga não tem onde agir.": "Pattern {0}: load on member(s) without section or material ({1}) — the load has nothing to act on.",
+  "Padrão {}: carga no(s) nó(s) {}, ligados só a barra(s) sem perfil ou material.": "Pattern {0}: load at node(s) {1}, connected only to member(s) without section or material.",
+  "Perfil {}: material '{}' não definido": "Section {0}: material '{1}' not defined",
+  "Perfil {}: material '{}' não definido — usado em {} barra(s)": "Section {0}: material '{1}' not defined — used in {2} member(s)",
+  "giro dos nós em torno de {}": "rotation of the nodes about {0}",
+  "move-se como corpo rígido ({})": "moves as a rigid body ({0})",
+  "mecanismo interno (sobretudo {})": "internal mechanism (mainly {0})",
+  "{} movimentos": "{0} motions",
+  "Mecanismo: a estrutura não tem rigidez para {} — {}. O solver acharia deslocamentos enormes. Confira apoios (alinhados?) e rótulas/liberações nos nós destacados.": "Mechanism: the structure has no stiffness for {0} — {1}. The solver would find huge displacements. Check the supports (aligned?) and hinges/releases at the highlighted nodes.",
+  "Corrija antes de rodar: {} erro(s), {} aviso(s)": "Fix before running: {0} error(s), {1} warning(s)"
+ }
+}

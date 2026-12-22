@@ -42,6 +42,7 @@ ROTEIROS_EXTRA = {
     "gravidade": Roteiro(((0.5, 0.3),), fundo=PORTICO),
     # 5/6 Análise e resultados
     "rodar": Roteiro(((0.5, 0.3),), fundo=PORTICO),
+    "verificar_modelo": Roteiro(((0.5, 0.3),), fundo=PORTICO),
     "res_desloc": Roteiro(((0.5, 0.3),), fundo=PORTICO),
     "res_esforco": Roteiro(((0.5, 0.5),), fundo=VIGA),
     "diagrama": Roteiro(((0.5, 0.5),), fundo=VIGA),
