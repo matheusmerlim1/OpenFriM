@@ -10,6 +10,7 @@ from interface import dica_cena_andaime as A
 from interface import dica_cena_gc as G
 from interface import dica_cena_mao as M
 from interface import dica_cena_modelo as D
+from interface import dica_cena_otim as O
 from interface import dica_cena_res as R
 from interface import dica_cena_tubos as T
 from interface.dica_cena import estado
@@ -42,6 +43,8 @@ CENAS: dict = {
     "combinacao": (D.COMBINACAO, D.combinacao),
     "recarregar": (D.RECARREGAR, D.recarregar),
     "cargas": (D.CARGAS, D.cargas),
+    "otimizada": (O.OTIMIZADA, O.otimizada),
+    "salvar_como": (O.SALVAR, O.salvar_como),
 }
 POR_NOME: dict = {"Verificar abraçadeiras": "verificar_abrac", "Analisar abraçadeiras": "analisar_abrac",
                   "Cargas EN 12811-1": "cargas_en", "Verificar norma": "verificar_norma",

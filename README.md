@@ -54,6 +54,17 @@ memória de cálculo em Word. O modelo volta para o SAP2000 com perfis, cargas e
   espelho; modelo pronto "U + cantoneira por cima (vértice para cima)"; opção "solda contínua (seção fechada)" com
   a torção de Bredt (J = 4·Am²/∮ds/t) e o centro de cisalhamento da célula; verificação pela NBR 8800 (Anexo E
   com Ne da flexo-torção, Q do Anexo F, FLT de seção caixão) ou pela NBR 14762.
+- **Análise otimizada** (aba 5, ao lado de Analisar): roda várias versões do modelo para achar o perfil e a altura
+  mais leves. Lista as variáveis do modelo (alturas/painel das treliças, perfil de banzo, montante, diagonal e
+  contraventamento, membros e seções); cada uma ganha uma barra de faixa com duas alças (como a de volume): N
+  valores abaixo e N acima do atual — cotas de passo em passo (50, 100 mm…), perfis N menores/maiores da mesma
+  família (por massa ou altura, opção "mesma série"). Escolhe as normas e o fator (ex.: 0,8 em todas); cada
+  variante é uma cópia analisada e verificada em segundo plano (progresso, tempo restante, cancelar; limite de 200
+  rodadas). Tabela ordenável com a ótima (a mais leve que atende) destacada, gráfico massa × razão, **Aplicar ao
+  modelo** (Ctrl+Z desfaz) e **relatório comparativo** (o que aumenta e o que diminui por norma) em Word, SMath
+  ou Excel.
+- **Relatório** fica na aba 6 Resultados; a seta abre **Salvar como…** para escolher os formatos (Word, SMath,
+  PowerPoint, Excel com as tabelas, SAP2000, memória do andaime) — a escolha fica guardada para o próximo clique.
 - Relatório (Word, SMath Studio, PowerPoint) com fotos das análises (4 vistas + escala de cores) e o passo a passo
   da verificação da barra mais solicitada de cada seção (pior caso) ou de cada elemento; no SMath as contas ficam
   vivas (recalculáveis).
@@ -103,7 +114,7 @@ memória de cálculo em Word. O modelo volta para o SAP2000 com perfis, cargas e
   escolhido. Com "Escolher na vista…", você clica nas barras e o ✓ volta ao diálogo. O perfil não é mais pedido.
 - Barra de arquivo no estilo do SOLIDWORKS: Início, Novo ▾, Abrir, Salvar ▾ (Salvar como, Exportar SAP2000, Exportar SOLIDWORKS),
   Imprimir ▾ (print, relatório), Desfazer/Refazer (Ctrl+Z/Ctrl+Y; valem para esboço, membros, cargas, vento e
-  exclusões na árvore), Selecionar e Rodar (semáforo).
+  exclusões na árvore), Selecionar e Analisar (semáforo).
 - Membro estrutural substitui o perfil anterior: uma linha ou arco nunca fica com dois perfis (as barras que já
   estão no trecho trocam de perfil; barra repetida é removida).
 - Novo modelo: o perfil é escolhido na lista do catálogo (família + perfil) ou digitado.
@@ -158,7 +169,7 @@ memória de cálculo em Word. O modelo volta para o SAP2000 com perfis, cargas e
 Sem o OpenSees, um solver interno faz 1ª e 2ª ordem elástica e flambagem (conferido com o OpenSees em todos os modelos prontos).
 
 ### Motores de análise
-O motor é escolhido no diálogo **Rodar** (F5) e na barra de ferramentas; a lista mostra só os motores instalados
+O motor é escolhido no diálogo **Analisar** (F5) e na barra de ferramentas; a lista mostra só os motores instalados
 nesta máquina. Na página de download o usuário marca quais motores quer (OpenSees, PyNite, Code_Aster, qualquer
 combinação): o botão baixa o instalador e os pacotes marcados (das fontes oficiais) e a escolha vai no nome do
 instalador (`OpenFriM-Instalador+opensees+pynite+codeaster.exe`), que já abre com ela marcada. O instalador usa os

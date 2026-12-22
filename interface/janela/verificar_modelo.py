@@ -3,7 +3,7 @@ Conferir entradas (interface/janela/conferir_entradas.py) com a verificação co
 fixação, mecanismo, carga, material, perfil e onde há carga). Sem erro: "Modelo pronto para rodar" em verde.
 
 Ao Rodar a verificação corre sozinha (a da rigidez só até VM.BARRAS_RODAR barras, para não atrasar): avisos só no
-log, como antes; com ERRO pergunta "Rodar assim mesmo?" — menos sem tela (testes, offscreen) ou com
+log, como antes; com ERRO pergunta "Analisar assim mesmo?" — menos sem tela (testes, offscreen) ou com
 janela.perguntar_ao_rodar = False."""
 from __future__ import annotations
 
@@ -77,7 +77,7 @@ def conferir_ao_rodar(j) -> bool:
     itens = avisar_ao_rodar(j, itens)
     if VM.pronto(itens) or not _perguntar(j):
         return True
-    r = QMessageBox.question(j, "Verificar modelo", "O modelo tem erros (Verificar modelo). Rodar assim mesmo?",
+    r = QMessageBox.question(j, "Verificar modelo", "O modelo tem erros (Verificar modelo). Analisar assim mesmo?",
                              QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
     if r == QMessageBox.Yes:
         return True

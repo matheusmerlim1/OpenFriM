@@ -42,7 +42,7 @@ ATALHOS = [
     ("Esboço", "Arrastar uma ponta (Selecionar)", "Mover o ponto"),
     ("Edição", "Ctrl+Z / Ctrl+Y", "Desfazer / refazer (esboço e membro estrutural)"),
     ("Edição", "Ctrl+B", "Recarregar: aplica o painel aberto (✓/✗) no modelo sem fechar"),
-    ("Arquivo", "Ctrl+N / Ctrl+O / Ctrl+S", "Novo / abrir / salvar"), ("Análise", "F5 / F6", "Rodar / verificar norma"),
+    ("Arquivo", "Ctrl+N / Ctrl+O / Ctrl+S", "Novo / abrir / salvar"), ("Análise", "F5 / F6", "Analisar / verificar norma"),
 ]
 
 

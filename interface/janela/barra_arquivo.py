@@ -1,5 +1,5 @@
 """Barra de arquivo no estilo do SOLIDWORKS: Início, Novo ▾, Abrir, Salvar ▾, Imprimir ▾, Desfazer, Refazer,
-Selecionar e Rodar (semáforo). Só ícones, com dica; ▾ = seta com as variações (Salvar como, Exportar…)."""
+Selecionar e Analisar (semáforo). Só ícones, com dica; ▾ = seta com as variações (Salvar como, Exportar…)."""
 from __future__ import annotations
 
 from PySide6.QtWidgets import QMenu, QToolBar, QToolButton
@@ -46,7 +46,7 @@ class BarraArquivoMixin:
         botao("refazer", "Refazer", self.refazer)
         ta.addSeparator()
         botao("selecionar", "Selecionar (sai da ferramenta atual)", self.modo_selecionar)
-        botao("rodar", "Rodar a análise", lambda: self.rodar())
+        botao("rodar", "Analisar (F5)", lambda: self.rodar())
         self._atualizar_desfazer()
         return ta
 

@@ -47,7 +47,7 @@ def test_botao_entre_motor_e_rodar_com_balao(j):  # noqa: F811
     from interface.dica_roteiro import tem_demo
     n = [x for x in _nomes(j) if x != "|"]
     k = n.index("Verificar modelo")
-    assert n[k - 1] == "Motor" and n[k + 1] == "Rodar"
+    assert n[k - 1] == "Motor" and n[k + 1] == "Analisar"
     bt = j.cm.paginas[ABA].botoes["Verificar modelo"]
     assert DA.chave_de(bt) == "verificar_modelo" and tem_demo("verificar_modelo")
     assert "fixação" in bt.toolTip() and not bt.icon().isNull()
@@ -76,7 +76,7 @@ def test_erro_lista_destaca_e_rodar_pergunta(j, tmp_path, monkeypatch):  # noqa:
     j.perguntar_ao_rodar = True
     perguntas = []
     monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: perguntas.append(a[2]) or QMessageBox.No)
-    assert not j._pode_rodar() and "Rodar assim mesmo?" in perguntas[0] and j.dlg_verificar.isVisible()
+    assert not j._pode_rodar() and "Analisar assim mesmo?" in perguntas[0] and j.dlg_verificar.isVisible()
     monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.Yes)
     assert j._pode_rodar()
     # corrigido: nem pergunta

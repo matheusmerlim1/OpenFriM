@@ -127,7 +127,7 @@ class AnaliseMixin:
             QMessageBox.warning(self, "Modelo incompleto", "\n".join(err))
             return False
         from interface.janela.verificar_modelo import conferir_ao_rodar
-        return conferir_ao_rodar(self)          # avisos só no log (17/dez); erro: "Rodar assim mesmo?" (22/dez)
+        return conferir_ao_rodar(self)          # avisos só no log (17/dez); erro: "Analisar assim mesmo?" (22/dez)
 
     def rodar(self, escolher=None):
         """Rodar (F5): diálogo com as combinações para marcar (uma ou várias), a análise, o motor e o botão que cria
@@ -196,7 +196,7 @@ class AnaliseMixin:
             return
         precisa = vista not in ("Modelo (seções)", "Razão (norma)")
         if precisa and self.rodada() is None:
-            self.log("Sem resultado para esta combinação — rode a análise (aba 4, Rodar / F5).")
+            self.log("Sem resultado para esta combinação — rode a análise (aba 5, Analisar / F5).")
             self.barra_estado("Rode a análise (F5) para ver deslocamentos, esforços e tensões", cor="#c62828")
         self.cb_vista.setCurrentText(vista)
         self._resultado_mudou()
