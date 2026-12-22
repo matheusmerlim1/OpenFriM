@@ -69,7 +69,17 @@ from nucleo.esboco_modelo.membros import (  # noqa: F401
 def tabelas_s2k(m) -> list[tuple[str, list[dict]]]:
     """Tabelas do esboço no .$2k (esboco_modelo.membros) + Aparar/Estender de perfil (nucleo.aparar_perfil)."""
     from nucleo.aparar_perfil import TABELA, linhas_s2k
-    return _tabelas_s2k(m) + [(TABELA, linhas_s2k(esboco_do_modelo(m)))]
+    from nucleo.esboco_modelo import membro_grupos as MG
+    e = esboco_do_modelo(m)
+    tabs = _tabelas_s2k(m)
+    for nome, rows in tabs:                        # grupos do Membro estrutural (22/dez): colunas novas, "-" = sem
+        if nome == T_LINHAS:
+            for r, ln in zip(rows, e["linhas"]):
+                r.update(MG.colunas_linha(ln))
+        elif nome == T_CANTOS:
+            for r, c in zip(rows, e.get("cantos", [])):
+                r["Auto"] = "Sim" if c.get("auto") else "Nao"
+    return tabs + [MG.tabela_s2k(e), (TABELA, linhas_s2k(e))]
 
 
 def _pts(txt) -> list:
@@ -92,6 +102,8 @@ def ler_s2k(T: dict) -> dict:
               "centro": str(r.get("Construcao", "Nao")) == "Centro"}
         if "Id" in r:
             ln["id"] = int(r["Id"])
+        if str(r.get("Membro", "-")) not in ("-", ""):          # grupo do Membro estrutural (arquivo antigo: sem)
+            ln["membro"], ln["grupo"] = str(r["Membro"]), str(r.get("Grupo", "Grupo1"))
         if str(r.get("RefPerfil", "-")) not in ("-", ""):
             from nucleo.arestas_perfil import ler
             ln["ref_perfil"] = ler(r["RefPerfil"])
@@ -149,7 +161,11 @@ def ler_s2k(T: dict) -> dict:
         e.setdefault("cantos", []).append({"no": int(float(r["No"])), "tratamento": str(r["Tratamento"]),
                                            "folga": float(r.get("Folga", 0) or 0), "ligacao": str(r["Ligacao"]),
                                            "ordem": [int(float(x)) for x in str(r["Ordem"]).split(";") if x],
-                                           "juntar": str(r.get("Juntar", "Nao")) == "Sim"})
+                                           "juntar": str(r.get("Juntar", "Nao")) == "Sim",
+                                           **({"auto": True} if str(r.get("Auto")) == "Sim" else {})})
+    from nucleo.esboco_modelo import membro_grupos as _MG
+    if T.get(_MG.T_MEMBROS):
+        e["membros"] = _MG.ler_s2k(T[_MG.T_MEMBROS])
     if T.get(T_ACESSORIOS):
         from nucleo.acessorios import ler_s2k as _ler_acessorios
         e["acessorios"] = _ler_acessorios(T[T_ACESSORIOS])
