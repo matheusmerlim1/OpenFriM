@@ -51,7 +51,10 @@ _Z = np.array([0.0, 0.0, 1.0])
 
 
 def _f(t: dict, k: str) -> float:
-    return float(t.get(k, PADRAO[k]) or 0.0)
+    v = float(t.get(k, PADRAO[k]) or 0.0)
+    if not math.isfinite(v):                # nan/inf (arquivo editado à mão) passavam por "H <= 0"
+        raise ValueError(f"guarda-corpo: o valor de {k} não é um número ({v})")
+    return v
 
 
 def alturas_travessas(t: dict) -> list[float]:

@@ -92,8 +92,8 @@ def _pilar(s, v, k):
 def _superior(s, a0, out, prd, pr) -> float | None:
     """Malha superior: com levantamento (base parcialmente comprimida ou tração) o peso da sapata e do aterro
     sobre a parte sem contato flete a sapata ao contrário."""
-    if pr["frac"] >= 1.0 - 1e-6 and prd["caso"] != "tracao":
-        return None
+    if pr["frac"] >= 1.0 - 1e-6 and not (prd["caso"] == "tracao" and out["Nd"] < -1e-9):
+        return None                                     # N = 0 (combinação sem carga no pilar) não é tração
     q = D.GAMA_F * (D.GAMA_C * s["h"] / 1e3 + s["gs"] * s["hs"] / 1e3)           # kPa
     c = s["A"] / 2e3 - 0.35 * a0 / 1e3
     Msup = q * s["B"] / 1e3 * c ** 2 / 2                                              # kN·m

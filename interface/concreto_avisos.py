@@ -2,6 +2,8 @@
 razão/taxa com o preenchimento animado — usados nos diálogos de concreto (interface.concreto_ui, concreto_laje_ui)."""
 from __future__ import annotations
 
+import math
+
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
@@ -21,8 +23,9 @@ class PainelAvisos(QWidget):
         self.rotulos: list[QLabel] = []
 
     def definir(self, avisos: list[dict]):
-        novos = [f"{a['item']}: {a['texto']}" if a.get("item") not in (None, "", "—") else a["texto"]
-                 for a in avisos] or ["Detalhamento atende às regras da norma."]
+        from nucleo import idioma as I                    # o texto vai montado (✔/⚠ + item): traduzir as partes
+        novos = [f"{a['item']}: {I.t(a['texto'])}" if a.get("item") not in (None, "", "—") else I.t(a["texto"])
+                 for a in avisos] or [I.t("Detalhamento atende às regras da norma.")]
         niveis = [a["nivel"] for a in avisos] or ["ok"]
         if novos == self.textos:
             return
@@ -62,6 +65,8 @@ class BarraRazao(QWidget):
     def definir(self, valor: float, rotulo: str = ""):
         de = self.mostrado
         self.valor, self.rotulo = float(valor), rotulo
+        if not math.isfinite(self.valor):                       # ∞ (sem armadura): barra cheia, sem NaN na animação
+            self.valor = 1.5 if self.valor > 0 else 0.0
 
         def passo(t):
             self.mostrado = de + (self.valor - de) * t

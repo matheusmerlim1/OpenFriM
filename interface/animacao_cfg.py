@@ -42,8 +42,12 @@ def instantaneo(sim: bool = True) -> None:
 
 def terminar_todas() -> None:
     for a in list(_vivas):
-        a.setCurrentTime(a.duration())
-        a.stop()
+        try:
+            a.setCurrentTime(a.duration())
+            a.stop()
+        except RuntimeError:                            # o alvo (pai) já foi destruído e levou a animação junto
+            if a in _vivas:
+                _vivas.remove(a)
 
 
 def animar(alvo, ms: int, ao_passo, ao_fim=None):
@@ -66,6 +70,7 @@ def animar(alvo, ms: int, ao_passo, ao_fim=None):
         if ao_fim:
             ao_fim()
     a.finished.connect(fim)
+    a.destroyed.connect(lambda *_: _vivas.remove(a) if a in _vivas else None)
     _vivas.append(a)
     a.start(QVariantAnimation.DeleteWhenStopped)
     return a

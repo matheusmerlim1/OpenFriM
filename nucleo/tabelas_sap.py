@@ -184,6 +184,19 @@ def _junta(tabs):
     return [(n, c, l) for n, (c, l) in out.items()]
 
 
+def _lajes(proj, estat) -> dict | None:
+    """Wood–Armer das lajes nas rodadas estáticas (sem laje ou sem rodada: None)."""
+    from .concreto import lajes as LJ
+    if not estat or not LJ.lista(proj.sap):
+        return None
+    res: dict = {}
+    for an in dict.fromkeys(r.analise for r in estat):
+        for nome, r in LJ.verificar(proj, [x.combo for x in estat if x.analise == an], an).items():
+            if nome not in res or r["razao"] > res[nome]["razao"]:
+                res[nome] = r
+    return res
+
+
 def todas(proj, rodadas: list | None = None, aisc: dict | None = None, limite_flecha: float = 360.0):
     """Todas as tabelas disponíveis para as rodadas (sem lista = todas as do projeto) e a verificação do aço."""
     rodadas = list(proj.rodadas.values()) if rodadas is None else rodadas
@@ -199,7 +212,7 @@ def todas(proj, rodadas: list | None = None, aisc: dict | None = None, limite_fl
     aisc, conc = separar(aisc)
     if aisc:
         tabs += [aco_resumo(proj, aisc), aco_pmm(proj, aisc)]
-    tabs += tabelas_concreto(conc)                       # Concrete Design 1/2 (22/dez)
+    tabs += tabelas_concreto(conc, _lajes(proj, estat))  # Concrete Design 1/2 e 3 (lajes) (22/dez)
     if estat:
         tabs.append(aco_flechas(proj, estat, limite_flecha))
     from .cintas import cintas, tabela as tabela_cintas
@@ -219,7 +232,8 @@ def todas(proj, rodadas: list | None = None, aisc: dict | None = None, limite_fl
 
 def _num(v):
     if isinstance(v, (float, np.floating)):
-        return float(v)
+        v = float(v)
+        return v if np.isfinite(v) else ("∞" if v > 0 else "-∞" if v < 0 else "")   # Excel não aceita inf/NaN
     if isinstance(v, (np.integer,)):
         return int(v)
     return v

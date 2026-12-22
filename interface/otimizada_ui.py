@@ -27,6 +27,14 @@ from nucleo.otimizacao import relatorio as RL
 from nucleo.otimizacao import variaveis as V
 
 
+
+def _foto(proj):
+    """Cópia do modelo tirada AQUI, na linha da tela: a janela não é modal e o usuário pode editar (ou desfazer) o
+    modelo enquanto as variantes rodam — a linha de fundo copiava proj.sap a cada variante, no meio da edição
+    (dicionário mudando durante o deepcopy; variantes de modelos diferentes na mesma tabela)."""
+    from types import SimpleNamespace
+    return SimpleNamespace(sap=V.copiar(proj.sap), arquivo=proj.arquivo, pasta_trabalho=proj.pasta_trabalho)
+
 class DialogoOtimizada(QDialog):
     def __init__(self, pai, proj, aplicar=None, cfg=None, motor: str | None = None):
         """aplicar(variaveis, valores) → texto: põe a variante no modelo do usuário (a janela guarda o Ctrl+Z)."""
@@ -237,11 +245,12 @@ class DialogoOtimizada(QDialog):
             self.cfg.setValue("otimizada/motor", self.cb_motor.currentData())
         self.resultados, self.normas_rodadas, self.fator_rodado = [], normas, self.sp_fator.value()
         self.variaveis_rodadas, self.faixas_rodadas = list(self.variaveis), self.faixas_texto()   # p/ o relatório
-        n = min(self.total(), F.LIMITE_RODADAS)
+        n = self._n_pedidas = min(self.total(), F.LIMITE_RODADAS)
         self.barra.setRange(0, n)
         self.barra.setValue(0)
-        self._rod = Rodador(self.proj, self.variaveis, self.valores_por_variavel(), normas, self.sp_fator.value(),
-                            self.cb_motor.currentData() or "interno", self.cb_fonte.currentData(), F.LIMITE_RODADAS)
+        self._rod = Rodador(_foto(self.proj), self.variaveis, self.valores_por_variavel(), normas,
+                            self.sp_fator.value(), self.cb_motor.currentData() or "interno",
+                            self.cb_fonte.currentData(), F.LIMITE_RODADAS)
         self._rod.progresso.connect(self._progresso)
         self._rod.variante.connect(self._variante)
         self._rod.terminou.connect(self._terminou)
@@ -297,13 +306,15 @@ class DialogoOtimizada(QDialog):
         self.grafico.mostrar(res, fator)
         k = otimo(res, fator)
         tempo = sum(r.get("segundos", 0) for r in res)
+        pedidas = getattr(self, "_n_pedidas", len(res))
         self.lb_resumo.setText(f"{len(res)} variante(s) em {RL.br(tempo, 1)} s. " + (
             f"Ótima: {res[k]['nome']} — massa {RL.br(res[k]['massa'], 1)} kg, razão máxima "
             f"{RL.br(res[k]['razao_max'])}." if k is not None else
             f"Nenhuma variante atende todas as normas com razão ≤ {RL.br(fator, 2)}."))
         for b in (self.bt_aplicar, self.bt_relatorio):
             b.setEnabled(bool(res))
-        self.lb_eta.setText("")
+        self.lb_eta.setText(f"cancelado: {len(res)} de {pedidas} variantes (a ótima é só entre estas)"
+                            if len(res) < pedidas else "")
         self.barra.setValue(self.barra.maximum())
         self.abas.setCurrentIndex(1)
         self._atualizar_total()
@@ -347,7 +358,7 @@ class DialogoOtimizada(QDialog):
 
     def closeEvent(self, ev):
         self.cancelar()
-        if self._th is not None:
-            self._th.quit()
-            self._th.wait(5000)
+        if self._th is not None:                    # espera a norma que está rodando (cancelar é checado entre elas):
+            self._th.quit()                         # com timeout, o QThread era destruído rodando e o programa caía
+            self._th.wait()
         super().closeEvent(ev)

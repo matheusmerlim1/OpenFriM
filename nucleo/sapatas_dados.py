@@ -47,6 +47,8 @@ def normalizar(d: dict | None) -> dict:
     s = {**PADRAO, **(d or {})}
     for k in _NUM:
         s[k] = float(s[k] or 0.0)
+        if not math.isfinite(s[k]):                     # nan/inf (arquivo editado): ValueError como os demais
+            raise ValueError(f"valor inválido em {k}: {s[k]}")
     for k in _INT:
         s[k] = int(float(s[k] or 0))
     for k in _BOOL:

@@ -5,6 +5,7 @@ resultados (Verificar lajes) com a barra de razão de cada laje enchendo animada
 from __future__ import annotations
 
 import copy
+import math
 
 from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout, QLabel, QVBoxLayout,
                                QWidget)
@@ -133,7 +134,7 @@ class DialogoResultadoLajes(QDialog):
             v.addWidget(QLabel(f"<b>{nome}</b> — {r['norma']} · pior: {cam}, combinação {r['combo'] or '—'} · "
                                f"Md = {r['Md'] / 1e3:.2f} kN·m/m, MRd = {r['MRd'] / 1e3:.2f} kN·m/m"))
             b = BarraRazao()
-            b.definir(r["razao"], f"{r['razao']:.3f}")
+            b.definir(r["razao"], "∞ — sem armadura" if math.isinf(r["razao"]) else f"{r['razao']:.3f}")
             self.barras[nome] = b
             v.addWidget(b)
             av = PainelAvisos()

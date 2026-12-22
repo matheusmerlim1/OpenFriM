@@ -164,10 +164,10 @@ def trelica_linha(a, b, n: int, b0: float, h0: float, b1: float | None = None, h
     segs = estrutura(c0, c1, max(1, round(L / painel)), padrao, fechado=n >= 3, planta=planta, faces=faces,
                      planta_n=planta_n, mont_pontas=mont_pontas)
     if n > 1:
-        if pontas in ("ambas", "inicio"):
-            segs += [(a, c, "banzo") for c in c0]
+        if pontas in ("ambas", "inicio"):                   # banzo já no ponto da linha (ref_h baixo/cima): sem
+            segs += [(a, c, "banzo") for c in c0 if np.linalg.norm(c - a) > 1e-6]      # barra de comprimento zero
         if pontas in ("ambas", "fim"):
-            segs += [(c, b, "banzo") for c in c1]
+            segs += [(c, b, "banzo") for c in c1 if np.linalg.norm(b - c) > 1e-6]
     return segs
 
 
