@@ -15,7 +15,7 @@ from nucleo import dependencias as D
 
 # tipos que já se excluíam pela árvore antes (sem dependente: mesmo fluxo, mesmas perguntas)
 ANTIGOS = ("plano", "esboco", "chapa", "trelica", "membro", "membros", "acessorio", "pontual", "carga_area", "canto",
-           "recurso_chapa", "aparo", "fixacao", "link", "nodal", "dist", "peso_proprio", "padrao", "combo")
+           "recurso_chapa", "aparo", "fixacao", "link", "nodal", "dist", "peso_proprio", "padrao", "combo", "sapata")
 EFEITO = {"dependentes": "O item e todos os dependentes acima serão excluídos.",
           "quebrar": "Só o item sai. Os dependentes ficam válidos e independentes (a referência é quebrada).",
           "erro": "Só o item sai. Os dependentes ficam com ERRO (ícone vermelho na árvore) até você abrir cada um "
