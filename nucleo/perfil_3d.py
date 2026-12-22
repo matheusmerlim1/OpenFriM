@@ -136,9 +136,17 @@ def eixos_barra(xi, xj, ang: float = 0.0):
     return x1, e2, e3
 
 
-def aneis_3d(xi, xj, s: dict, cardinal: int = 10, ang: float = 0.0) -> list[np.ndarray]:
-    """Contornos da seção na ponta i, já no espaço (ponto de inserção e rotação aplicados)."""
+def aneis_3d(xi, xj, s: dict, cardinal: int = 10, ang: float = 0.0, locais=None) -> list[np.ndarray]:
+    """Contornos da seção na ponta i, já no espaço (ponto de inserção e rotação aplicados). locais = aneis_locais(s,
+    cardinal) já calculado (vários trechos da mesma barra/seção: só os eixos mudam)."""
     _, e2, e3 = eixos_barra(xi, xj, ang)
+    rs, c = aneis_locais(s, cardinal) if locais is None else locais
+    xi = np.asarray(xi, float)
+    return [_no_espaco(xi, np.asarray(r), c, e2, e3) for r in rs]
+
+
+def aneis_locais(s: dict, cardinal: int = 10) -> tuple[list, np.ndarray]:
+    """(anéis da seção no plano 3–2, deslocamento do ponto de inserção) — o que aneis_3d usa e não depende da barra."""
     rs = aneis(s)
     n = int(s.get("Tubos", 1) or 1)
     if s.get("FeixeOffsets"):                        # feixe em ação conjunta: cada tubo onde está (d3, d2)
@@ -150,8 +158,7 @@ def aneis_3d(xi, xj, s: dict, cardinal: int = 10, ang: float = 0.0) -> list[np.n
     c = deslocamento_caixa(int(cardinal or 10), s, rs)
     if s.get("FeixeOffsets") and int(cardinal or 10) in (10, 11):
         c = np.zeros(2)                              # offsets já em torno do centroide do feixe
-    xi = np.asarray(xi, float)
-    return [_no_espaco(xi, np.asarray(r), c, e2, e3) for r in rs]
+    return rs, c
 
 
 def _no_espaco(xi, r, c, e2, e3) -> np.ndarray:

@@ -22,7 +22,7 @@ def _montar(m, g, mapa) -> dict | None:
     from interface.perfil_ui import malha_perfis
     from nucleo import perfil_3d as P3
     from nucleo.conversor_sap import deslocamentos_no
-    itens, info_e = [], []
+    itens, info_e, locais = [], [], {}
     for f, info in mapa["barras"].items():
         if f not in m.barras:
             continue
@@ -40,8 +40,12 @@ def _montar(m, g, mapa) -> dict | None:
             a, c = cortes[k] / L, cortes[k + 1] / L
             pa = xi + (xj - xi) * a + oi + (oj - oi) * a
             pc = xi + (xj - xi) * c + oi + (oj - oi) * c
+            card = int(b.get("cardinal", 10) or 10)
             try:
-                an = P3.aneis_3d(pa, pc, sec, int(b.get("cardinal", 10) or 10), float(b.get("ang", 0.0) or 0.0))
+                ch = (b.get("secao"), card)                    # anéis e inserção: uma vez por seção e cardinal
+                if ch not in locais:
+                    locais[ch] = P3.aneis_locais(sec, card)
+                an = P3.aneis_3d(pa, pc, sec, card, float(b.get("ang", 0.0) or 0.0), locais[ch])
             except (KeyError, ZeroDivisionError, ValueError, FloatingPointError):
                 continue
             n = 2 * sum(len(r) for r in an)
