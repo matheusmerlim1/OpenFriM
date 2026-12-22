@@ -42,6 +42,9 @@
   "sapata do nó {}: molas calculadas com o A × B digitado (o automático só sai depois da análise)": "zapata del nudo {0}: resortes calculados con el A × B digitado (el automático sale solo después del análisis)",
   "Seção de concreto {}: aço da armadura {} não definido (Material concreto, aba 8)": "Sección de hormigón {0}: acero de la armadura {1} no definido (Material hormigón, pestaña 8)",
   "barras em {}: espaço livre {} mm < {} mm (NBR 6118 18.3.2.2)": "barras en {0}: espacio libre {1} mm < {2} mm (NBR 6118 18.3.2.2)",
-  "barras em {}: espaçamento {} mm > 200 mm (usual)": "barras en {0}: espaciamiento {1} mm > 200 mm (usual)"
+  "barras em {}: espaçamento {} mm > 200 mm (usual)": "barras en {0}: espaciamiento {1} mm > 200 mm (usual)",
+  "{}: perfil sem família no catálogo (seção do modelo, ex.: concreto) — não há perfis vizinhos para variar": "{0}: perfil sin familia en el catálogo (sección del modelo, ej.: hormigón) — no hay perfiles vecinos para variar",
+  "fica {}": "queda {0}",
+  "fica {} (sem perfis vizinhos)": "queda {0} (sin perfiles vecinos)"
  }
 }

@@ -149,6 +149,11 @@ class LinhaVariavel(QObject):
         self.lb.setMinimumWidth(240)
         self.lb.setWordWrap(True)                         # lista longa de perfis: 2 linhas, nunca cortada
         self.ck.toggled.connect(lambda _: self._mudou())
+        self.fixa = var["tipo"] == "perfil" and len(F.vizinhos(var["atual"], 1, 1)) <= 1
+        if self.fixa:                                   # seção só do modelo (concreto, perfil próprio): sem vizinhos
+            self.ck.setEnabled(False)
+            self.ck.setToolTip(f"{var['rotulo']}: perfil sem família no catálogo (seção do modelo, ex.: concreto) "
+                               "— não há perfis vizinhos para variar")
         self._mudou(emitir=False)
 
     def celulas(self) -> list[QWidget]:
@@ -172,7 +177,9 @@ class LinhaVariavel(QObject):
         on = self.ck.isChecked()
         for w in (self.opcao, self.serie, self.barra):
             w.setEnabled(on)
-        self.lb.setText(self.texto() if on else f"fica {_txt(self.var['atual'], self.var['unidade'])}")
+        atual = _txt(self.var['atual'], self.var['unidade'])
+        fica = f"fica {atual} (sem perfis vizinhos)" if getattr(self, "fixa", False) else f"fica {atual}"
+        self.lb.setText(self.texto() if on else fica)
         self.lb.setToolTip(", ".join(str(x) for x in self.valores()) if on else "")
         if emitir:
             self.mudou.emit()

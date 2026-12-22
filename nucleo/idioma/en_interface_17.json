@@ -42,6 +42,9 @@
   "sapata do nó {}: molas calculadas com o A × B digitado (o automático só sai depois da análise)": "footing at joint {0}: springs computed with the typed A × B (the automatic size only comes after the analysis)",
   "Seção de concreto {}: aço da armadura {} não definido (Material concreto, aba 8)": "Concrete section {0}: reinforcement steel {1} not defined (Concrete material, tab 8)",
   "barras em {}: espaço livre {} mm < {} mm (NBR 6118 18.3.2.2)": "bars along {0}: clear spacing {1} mm < {2} mm (NBR 6118 18.3.2.2)",
-  "barras em {}: espaçamento {} mm > 200 mm (usual)": "bars along {0}: spacing {1} mm > 200 mm (usual)"
+  "barras em {}: espaçamento {} mm > 200 mm (usual)": "bars along {0}: spacing {1} mm > 200 mm (usual)",
+  "{}: perfil sem família no catálogo (seção do modelo, ex.: concreto) — não há perfis vizinhos para variar": "{0}: section without a family in the catalog (model section, e.g. concrete) — there are no neighbouring sections to vary",
+  "fica {}": "stays {0}",
+  "fica {} (sem perfis vizinhos)": "stays {0} (no neighbouring sections)"
  }
 }
