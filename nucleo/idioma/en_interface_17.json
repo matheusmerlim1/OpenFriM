@@ -51,6 +51,7 @@
   "barras em {}: espaçamento {} mm > 200 mm (usual)": "bars along {0}: spacing {1} mm > 200 mm (usual)",
   "{}: perfil sem família no catálogo (seção do modelo, ex.: concreto) — não há perfis vizinhos para variar": "{0}: section without a family in the catalog (model section, e.g. concrete) — there are no neighbouring sections to vary",
   "fica {}": "stays {0}",
-  "fica {} (sem perfis vizinhos)": "stays {0} (no neighbouring sections)"
+  "fica {} (sem perfis vizinhos)": "stays {0} (no neighbouring sections)",
+  "guarda-corpo: o valor de {} não é um número ({})": "guardrail: the value of {0} is not a number ({1})"
  }
 }

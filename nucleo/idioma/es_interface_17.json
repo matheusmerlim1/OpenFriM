@@ -51,6 +51,7 @@
   "barras em {}: espaçamento {} mm > 200 mm (usual)": "barras en {0}: espaciamiento {1} mm > 200 mm (usual)",
   "{}: perfil sem família no catálogo (seção do modelo, ex.: concreto) — não há perfis vizinhos para variar": "{0}: perfil sin familia en el catálogo (sección del modelo, ej.: hormigón) — no hay perfiles vecinos para variar",
   "fica {}": "queda {0}",
-  "fica {} (sem perfis vizinhos)": "queda {0} (sin perfiles vecinos)"
+  "fica {} (sem perfis vizinhos)": "queda {0} (sin perfiles vecinos)",
+  "guarda-corpo: o valor de {} não é um número ({})": "barandilla: el valor de {0} no es un número ({1})"
  }
 }
