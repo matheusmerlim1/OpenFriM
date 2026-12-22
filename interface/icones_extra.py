@@ -169,6 +169,12 @@ def _icone_extra(nome, p, pen, ponto, azul, cinza, laranja):
         p.setFont(f)
         pen(QColor("#ad1457"), 1.0)
         p.drawText(QRectF(2, 0, 28, 14), Qt.AlignCenter, "1,5")
+    elif nome == "legenda":                               # 3 traços coloridos com o texto ao lado (22/dez)
+        for y, cor in ((8, "#1f77b4"), (16, "#ff7f0e"), (24, "#2ca02c")):
+            pen(QColor(cor), 3.0)
+            p.drawLine(QPointF(3, y), QPointF(10, y))
+            pen(QColor("#607d8b"), 1.6)
+            p.drawLine(QPointF(14, y), QPointF(29, y))
     elif nome in ("area", "carga_area"):                  # painel em perspectiva (laje) entre vigas
         p.setBrush(QColor(102, 187, 106, 110))
         pen(QColor("#2e7d32"), 1.6)

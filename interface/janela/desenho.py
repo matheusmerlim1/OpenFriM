@@ -153,7 +153,8 @@ class DesenhoMixin:
                     from interface.janela.feixe_vista import marcar_feixes
                     marcar_feixes(self, pl, pts_s, elem_s, fs)
                 usados = [g for g in cores_g if g in set(grupo_f.values())]
-                if md != "unica":
+                from interface.janela.valores_cargas import legenda_perfis
+                if md != "unica" and legenda_perfis(self, pl):       # botão Legenda da barra de cima (22/dez)
                     LC.legenda_caixa(self, pl, [[g, CM.rgb(cores_g[g])] for g in usados][:12], "line",
                                      (0.2, min(0.045 * len(usados), 0.5)), "legenda_secoes")
                 cab = {"perfil": "Modelo — cor por perfil", "material": "Modelo — cor por material",
