@@ -189,16 +189,18 @@ class AcoesCargasPre:
         padrao, direcao = self.cb_padrao.currentText(), self.cb_dir.currentData()
         if self.cb_escolher.currentData() == "vista":
             return self._na_vista(i, r, padrao, direcao)
+        marcou = False
         try:
             ids = numeros(self.ed_ids.text())
             if not ids and r["alvo"] == "areas":
                 ids = sorted(m.areas)
             if hasattr(self.j, "marco"):
                 self.j.marco()                                  # Ctrl+Z desfaz
+                marcou = True
             msg = C.aplicar(m, r["alvo"], ids, r["valor"], r["unidade"], padrao, direcao, i.padrao, C.origem(i))
         except ValueError as e:
             hist = getattr(getattr(self.j, "esb", None), "historico", None)
-            if hist and hasattr(self.j, "marco"):
+            if hist and marcou:                                 # só o marco desta tentativa (não o do usuário)
                 hist.pop()
             self._erro(str(e))
             return False
