@@ -305,43 +305,6 @@ def flambagem_elastica(mod: Modelo, n_modos: int = 5, lote: bool = True) -> tupl
     Usa todos os GDL, também na estrutura plana: o atalho de _gdl_livres trava o que sai do plano e escondia a
     flambagem no eixo fraco (pilar em balanço: λ = 133 em vez de 43,6; corrigido em 13/dez). Só flambagem por flexão,
     como a do OpenSees; a torção da barra fica para a verificação da norma. lote=False: montagem densa (testes)."""
-    import scipy.linalg as sla
+    from .flambagem_esparsa import flambagem_normais    # K e KG esparsas, autovalores com pouca memória
     r1 = resolver_1a_ordem(mod, lote=lote)
-    N = -r1.esforcos[:, 0]
-    if lote and SL.pode(mod):                             # esparsas (a KG densa pedia 46 GiB num andaime real)
-        from .solver_rapido import matrizes_flambagem
-        K, KG, livre = matrizes_flambagem(mod, N)
-        F = np.zeros(K.shape[0])
-    else:
-        from .solver_montagem import _montar
-        K, _, F, cache = _montar(mod, None)
-        KG = np.zeros_like(K)
-        for e, b in enumerate(mod.barras):
-            _, _, _, T, dofs = cache[e]          # sem a torção: sem a rigidez ao empenamento (Cw) ela daria λ baixo
-            KG[np.ix_(dofs, dofs)] += T.T @ _kg_barra(mod, b, N[e], torcao=False) @ T
-        livre = ~np.array([r for no in mod.nos for r in no.restricao])
-        livre &= ~_sem_rigidez(mod, K, livre)
-    if hasattr(K, "tocsr"):
-        Kf, Gf = K[livre][:, livre], KG[livre][:, livre]
-    else:
-        Kf, Gf = K[np.ix_(livre, livre)], KG[np.ix_(livre, livre)]
-    n = Kf.shape[0]
-    if not n:
-        return np.zeros(0), np.zeros((len(F), 0))
-    # −KG φ = μ K φ, λ = 1/μ; só os λ > 0
-    G, M = -(Gf + Gf.T) / 2, (Kf + Kf.T) / 2
-    if n <= GDL_ESPARSO:
-        if hasattr(G, "toarray"):
-            G, M = G.toarray(), M.toarray()
-        mu, vec = sla.eigh(G, M, subset_by_index=[max(0, n - n_modos), n - 1])
-    else:
-        from scipy.sparse import csc_matrix
-        from scipy.sparse.linalg import LinearOperator, eigsh
-        from .solver_rapido import lu_simetrica          # LU simétrica (22/dez): bem menos preenchimento
-        M = csc_matrix(M)
-        inv = LinearOperator((n, n), lu_simetrica(M), dtype=float)
-        mu, vec = eigsh(csc_matrix(G), n_modos, M, which="LA", Minv=inv, v0=np.ones(n))
-    ordem = [k for k in np.argsort(-mu) if mu[k] > 1e-12]
-    modos = np.zeros((len(F), len(ordem)))
-    modos[livre] = vec[:, ordem]
-    return 1.0 / mu[ordem], modos
+    return flambagem_normais(mod, -r1.esforcos[:, 0], n_modos, lote)

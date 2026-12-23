@@ -13,12 +13,14 @@ import numpy as np
 import pytest
 
 from nucleo.conversor_sap import ler_sap
+from nucleo.opensees import OPENSEES
 from nucleo.projeto import Projeto
 from nucleo.sap.mastan import montar_mastan
 from nucleo.solver import flambagem_elastica, resolver_1a_ordem
 
 SEC = {"W200": "t3=200   t2=150   tf=10   tw=6   Area=4080   TorsConst=108487,84   I33=30016000   I22=5628240"
-                "   AS2=1200   AS3=2500",
+                "   AS2=1200   AS3=2500   S33Top=300160   S33Bot=300160   S22Left=75043,2   S22Right=75043,2"
+                "   Z33=333600   Z22=114120   R33=85,77215600122244   R22=37,1412249156553",
        "W150": "t3=150   t2=100   tf=8   tw=5   Area=2270   TorsConst=37865,0967   I33=9076676,667   I22=1334729,167"
                "   AS2=750   AS3=1333,333"}
 
@@ -133,6 +135,21 @@ def test_1a_igual_ao_sap(tmp_path):
     assert (float(va[0.0]["V2"]), float(va[2100.0]["M3"])) == pytest.approx((-37.25, 69.18), rel=1e-4)
 
 
+def test_cortante_dos_dois_lados_da_carga_pontual(tmp_path):
+    """Viga VA (6 m) com 20 kN a 0,35·L: o SAP2000 dá DUAS linhas em x = 2100 mm, V2 = −25,1 (antes da carga) e
+    −5,1 kN (depois), com o mesmo M3 = 69,18 kN·m; antes o programa dava só −25,1. Nas outras estações internas
+    (malha de 500 mm, sem força concentrada) segue uma linha só, como o SAP2000 sem malha."""
+    p = _proj(tmp_path, "cargas", CARGAS)
+    for motor in ("interno",) + (("opensees",) if OPENSEES.exists() else ()):
+        rod = p.rodar("C1", "1a", motor)
+        va = [e for e in p.esforcos(rod) if p.sap.nome_barra(e["Frame"]) == "VA"]
+        xs = [round(float(e["Station"]), 3) for e in va]
+        assert [x for x in xs if xs.count(x) > 1] == [2100.0, 2100.0]
+        a, b = (e for e in va if round(float(e["Station"]), 3) == 2100.0)
+        assert (float(a["V2"]), float(b["V2"])) == pytest.approx((-25.1, -5.1), abs=1e-3)
+        assert float(a["M3"]) == pytest.approx(float(b["M3"])) == pytest.approx(69.18, rel=1e-4)
+
+
 # λ do SAP2000 (caso Buckling com as cargas de C1): sem malha (AutoMesh só nos nós, como os modelos do usuário) e com
 # MaxLength = 500 mm (a malha do programa)
 LAMBDA_SAP = {"pilar": (2.56268, 2.1056022881), "portico": (5.7843972550, 3.8612253923),
@@ -142,10 +159,13 @@ LAMBDA_SAP = {"pilar": (2.56268, 2.1056022881), "portico": (5.7843972550, 3.8612
 @pytest.mark.parametrize("nome", sorted(LAMBDA_SAP))
 def test_flambagem_igual_ao_sap_com_a_mesma_malha(tmp_path, nome):
     """Malha do programa (500 mm) = SAP2000 com MaxLength 500 mm; sem subdividir = SAP2000 sem malha. A diferença
-    entre as duas é a discretização (o SAP2000 sem malha superestima λ), não o elemento."""
+    entre as duas é a discretização (o SAP2000 sem malha superestima λ), não o elemento. OpenSees (23/dez): era
+    +0,6 % a +2,3 % (KG só P-Δ do printA); agora N do OpenSees + KG consistente = SAP2000."""
     p = _proj(tmp_path, nome, {"pilar": PILAR, "portico": PORTICO, "cargas": CARGAS}[nome])
     sem, com = LAMBDA_SAP[nome]
     assert p.rodar("C1", "flamb", "interno").final.fator_carga == pytest.approx(com, rel=5e-3)
+    if OPENSEES.exists():
+        assert p.rodar("C1", "flamb", "opensees").final.fator_carga == pytest.approx(com, rel=5e-3)
     mod, _ = montar_mastan(p.sap, "C1", trecho_max=1e12)
     fat, _ = flambagem_elastica(mod)
     assert min(f for f in fat if f > 0) == pytest.approx(sem, rel=5e-3)
@@ -159,3 +179,54 @@ def test_2a_portico_igual_ao_sap_pdelta(tmp_path):
     R = _reacoes(p, rod)
     assert _juntas(p, rod)["2"]["U1"] == pytest.approx(17.384198178, rel=5e-3)
     assert (R["1"]["M2"], R["3"]["M2"]) == pytest.approx((-5.001417486, -49.942583744), abs=0.25)   # 0,5 % do maior
+
+
+BALANCO = _s2k({1: (0, 0, 0), 2: (3000, 0, 0)}, {1: ENG}, {1: (1, 2, "W200")},
+               nodais=[(2, (-100000, 1000, -10000))], dist=[(1, "Gravity", 0, 1, 2, 2)])
+
+
+@pytest.mark.parametrize("motor", ["interno", pytest.param("opensees", marks=pytest.mark.skipif(
+    not OPENSEES.exists(), reason="sem OpenSees.exe"))])
+def test_2a_igual_ao_sap_pdelta_nos_dois_motores(tmp_path, motor):
+    """P-Delta do SAP2000 (MaxLength 500 mm). O OpenSees usava Corotational na 2ª ordem: ponta do balanço (100 kN de
+    compressão + 1 kN lateral) 4,2 % acima, carga horizontal do pilar 8,4 % acima e torção que o SAP2000 não tem;
+    a cortante vinha com a parcela N·Δ/L (V3 de 1,09 a 1,59 kN contra 1,00). Agora PDelta + cortante sem N·Δ/L."""
+    p = _proj(tmp_path, "balanco", BALANCO)
+    rod = p.rodar("C1", "2a", motor)
+    d = _juntas(p, rod)["2"]
+    assert (d["U2"], d["U3"]) == pytest.approx((11.765280289, -19.998371719), rel=5e-3)
+    est = [e for e in p.esforcos(rod)]
+    assert max(abs(float(e["T"])) for e in est) < 1e-6
+    assert [float(e["V3"]) for e in est] == pytest.approx([-1.0] * len(est), abs=0.01)
+    assert float(est[0]["M3"]) == pytest.approx(-40.999810236, rel=1e-3)
+    p = _proj(tmp_path, "cargas", CARGAS)
+    rod = p.rodar("C1", "2a", motor)
+    assert _juntas(p, rod)["6"]["U1"] == pytest.approx(8.800853668, rel=2e-3)
+    assert _reacoes(p, rod)["5"]["M2"] == pytest.approx(-21.427330304, rel=2e-3)
+    p = _proj(tmp_path, "portico", PORTICO)
+    assert _juntas(p, p.rodar("C1", "2a", motor))["2"]["U1"] == pytest.approx(17.384198178, rel=5e-3)
+
+
+def _razoes(p, combo="C1"):
+    res = p.verificar_aisc("1a", motor="interno", norma="AISC 360-16", metodo="ASD", combos=[combo])
+    return {p.sap.nome_barra(f): v for f, v in res.items() if isinstance(v, dict) and "razao" in v}
+
+
+# Steel Frame Design do SAP2000 26.3 (ASD, estações padrão; PMM Details): Cb e razão. O programa usa a F1-1 com M3
+# nos pontos exatos 1/4, 1/2, 3/4. O SAP2000 dá Cb menor — e não é a F1-1 com os momentos das estações dele: com
+# estações de 50 mm a viga triangular V2 dá 1,136364 (= 12,5/11, o da carga uniforme) contra 1,1594 da F1-1; usar a
+# estação mais próxima do quarto acertava VA (1,1749) mas errava V1/V2. Regra do SAP2000 ainda não identificada.
+CB_SAP = {"VA": (1.174938, 1.777624)}
+
+
+@pytest.mark.xfail(strict=True, reason="Cb do SAP2000 ≠ F1-1 nos quartos (regra do SAP2000 não identificada)")
+def test_cb_igual_ao_sap(tmp_path):
+    """VA (6 m, pontual a 2100, trapezoidal e uniforme): SAP2000 Cb = 1,174938, razão 1,777624; programa 1,1933 e
+    1,7503. VB e PC (Cb sem efeito ou quartos simples) já são iguais: 0,158950 e 0,478347."""
+    p = _proj(tmp_path, "cargas", CARGAS)
+    p.rodar("C1", "1a", "interno")
+    r = _razoes(p)
+    assert (r["VB"]["razao"], r["PC"]["razao"]) == pytest.approx((0.158950158, 0.478347441), rel=1e-4)
+    cb, raz = CB_SAP["VA"]
+    assert r["VA"]["detalhes"]["Cb"] == pytest.approx(cb, rel=1e-3)
+    assert r["VA"]["razao"] == pytest.approx(raz, rel=1e-3)

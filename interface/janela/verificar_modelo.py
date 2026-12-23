@@ -29,7 +29,7 @@ class DialogoVerificar(DialogoConferir):
         self.bt_de_novo.setText("Verificar de novo")
 
     def conferir(self) -> list:
-        return VM.verificar(self.j.proj.sap) if self.j.proj else []
+        return VM.equilibrio(self.j.proj) + VM.verificar(self.j.proj.sap) if self.j.proj else []
 
     def cabecalho(self) -> str:
         """Resumo colorido; cada frase entre marcas (o tradutor traduz o texto entre elas)."""

@@ -214,10 +214,13 @@ def test_rotula_dupla_do_solidworks_nao_trava_nem_explode(tmp_path):
 
 def test_opensees_segunda_ordem_pdelta_nas_barras_liberadas(tmp_path):
     """Corotational com elasticBeamColumn -release não atualiza o modelo: o laço da 2ª ordem parava no 1º passo (10 %
-    da carga) sem aviso. Barra com liberação usa PDelta na 2ª ordem; as demais seguem Corotational."""
+    da carga) sem aviso. Barra com liberação usa PDelta na 2ª ordem; desde 23/dez todas (P-Delta do SAP2000); com
+    transf="Corotational" pedido, as liberadas seguem PDelta."""
     _, p = _andaime_vento(tmp_path)
     mod, _ = p.malha("D")
     txt = O.tcl(mod, "2a", tmp_path / "x.out", None, (0.1, 10, 1.0))
+    assert "geomTransf PDelta" in txt and "geomTransf Corotational" not in txt
+    txt = O.tcl(mod, "2a", tmp_path / "x.out", None, (0.1, 10, 1.0), transf="Corotational")
     assert "geomTransf PDelta" in txt and "geomTransf Corotational" in txt
     assert "geomTransf PDelta" not in O.tcl(mod, "1a", tmp_path / "y.out", None, (1.0, 1, 1.0))
 

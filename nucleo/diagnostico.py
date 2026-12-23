@@ -342,7 +342,8 @@ def _diagnosticar(proj, aisc, abrac_res, analise, limite_flecha, sugerir, cortan
     if sugerir:                                   # tubo de andaime: feixe, travar, carga, abraçadeira, apoio (18/dez)
         from nucleo import diagnostico_andaime as DA
         andaime = DA.aplicar(proj, {**d, "falhas": falhas[:MAX_SUGESTOES * 2]}, aisc, abrac_res, cache_pts)
-    d["gerais"] = _gerais(proj, falhas, mx, andaime)
+    from nucleo.equilibrio import das_rodadas            # ΣR ≠ ΣF numa rodada (23/dez): primeiro de tudo
+    d["gerais"] = das_rodadas(rods) + _gerais(proj, falhas, mx, andaime)
     return d
 
 

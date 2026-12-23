@@ -285,14 +285,15 @@ class _Rotulos:
             elif re.fullmatch(r"-?\d+(\.0+)?", s) and int(float(s)) > 0:
                 numericos[s] = int(float(s))
         prox = max(numericos.values(), default=0) + 1
-        for s in textos:
+        for n, s in zip(nomes, textos):
             if s in self.mapa:
                 continue
             if s in numericos:
                 self.mapa[s] = numericos[s]
             else:
                 self.mapa[s] = prox
-                self.nomes[prox] = s
+                # junta "0" (lida como 0.0) aparecia como "0.0" nas tabelas e no .$2k exportado (23/dez)
+                self.nomes[prox] = str(int(n)) if type(n) is float and n.is_integer() else s
                 prox += 1
 
     def __call__(self, n) -> int:

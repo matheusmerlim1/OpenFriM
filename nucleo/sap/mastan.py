@@ -231,7 +231,11 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
             mod.barras.append(Barra(len(mod.barras) + 1, nos_b[k], nos_b[k + 1], sec_b, mat_b, beta=beta,
                                     lig_i=lig_i, lig_j=lig_j))
             ids.append(len(mod.barras))
-        mapa["barras"][f] = {"elementos": ids, "estacoes": cortes, "theta": theta}
+        # saltos: estações internas com força concentrada (pontual na barra, nó intermediário) — a tabela de esforços
+        # dá os dois lados aí, como o SAP2000 (23/dez)
+        saltos = sorted({c for c in [min(max(float(x), 0.0), L) for x, _ in pontuais.get(f, [])] + [x for x, _ in meio]
+                         if 1e-6 < c < L - 1e-6})
+        mapa["barras"][f] = {"elementos": ids, "estacoes": cortes, "theta": theta, "saltos": saltos}
         plano[f] = (list(ids), R, list(cortes), list(nos_b))
         pend.append((f, ids, R, cortes, nos_b))
     from nucleo.sap.cargas_barras_lote import aplicar_barras

@@ -56,6 +56,7 @@ def _ler(arq: Path, mod: Modelo, tipo: str) -> list[Resultados]:
             atual.escoou[idx_el[int(p[1])]] = [max(v[1], v[3]) > 1e-4, max(v[2], v[4]) > 1e-4]
     fh.close()
     for r in res:
+        OS.transferir_vinculos(r.reacoes, mod)
         r.reacoes[[not any(n.restricao) for n in mod.nos]] = 0.0
         r.esforcos = CC.juntar(r.esforcos, mod, acop)
     return res
