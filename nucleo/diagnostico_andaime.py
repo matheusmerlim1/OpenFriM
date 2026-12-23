@@ -144,13 +144,6 @@ def feixe(proj, x: dict, mp: dict, aisc=None, abrac_res=None, pts=None) -> dict 
                      "rígido atrai mais esforço)."}
 
 
-def _vertical(m, f: int) -> bool:
-    b = m.barras[f]
-    d = np.asarray(m.juntas[b["j"]], float) - np.asarray(m.juntas[b["i"]], float)
-    L = float(np.linalg.norm(d))
-    return L > 0 and abs(d[2]) / L > 0.7
-
-
 def travar_montante(proj, x: dict, mp: dict, aisc=None, pts=None) -> dict | None:
     """Montante comprimido com flambagem: travessa/diagonal no meio (L → L/2), razão refeita pela norma."""
     m = proj.sap
@@ -159,7 +152,7 @@ def travar_montante(proj, x: dict, mp: dict, aisc=None, pts=None) -> dict | None
             or f not in aisc or f not in mp["tubo"]:
         return None
     _, _, papel, t = mp["tubos"][mp["tubo"][f]]
-    if papel not in VERTICAIS and not _vertical(m, f):
+    if papel not in VERTICAIS and not SG._vertical(m, f):
         return None
     tv = SG.travamento(proj, f, aisc[f], pts)
     if not tv or tv["razao"] >= x["razao"] * 0.97:
@@ -222,7 +215,7 @@ def carga_concentrada(proj, x: dict, mp: dict) -> list[dict]:
     acrescentar transversal no ponto de carga. [] se não houver."""
     m = proj.sap
     f = x["barra"]
-    if f not in mp["tubo"] or _vertical(m, f):
+    if f not in mp["tubo"] or SG._vertical(m, f):
         return []
     if x["tipo"] == "barra" and x.get("modo") not in ("flexao_forte", "flexao_fraca", "flambagem_lateral", "combinada"):
         return []

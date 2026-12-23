@@ -11,8 +11,6 @@ from __future__ import annotations
 import copy
 import weakref
 
-import numpy as np
-
 from nucleo import detalhes_verificacao as DV
 from nucleo import diagnostico_sugestoes as SG
 from nucleo import projeto_rodadas as PR
@@ -26,13 +24,6 @@ DOMINANTE = 0.70                         # parcela ≥ 70 % do total: a verifica
 
 def _rodadas(proj, analise: str) -> list:
     return [rod for (c, a), rod in PR.em_ordem(proj) if a == analise]
-
-
-def _vertical(m, f) -> bool:
-    b = m.barras[f]
-    d = np.asarray(m.juntas[b["j"]], float) - np.asarray(m.juntas[b["i"]], float)
-    L = float(np.linalg.norm(d))
-    return L > 0 and abs(d[2]) / L > 0.7
 
 
 def classificar(r: dict, sec=None, E=None, Fy=None) -> dict:
@@ -92,7 +83,7 @@ def _sugestoes_barra(proj, f: int, r: dict, modo: str, pts: dict) -> list[dict]:
             ok = "passa" if t["razao"] <= 1 else "ainda não passa"
             out.append({"acao": "travar", **t, "texto": f"travar {alvo} no meio do vão (L {_b(t['L'], 0)} → "
                         f"{_b(t['L2'], 0)} mm): razão estimada {_b(t['razao'], 2)} — {ok}"})
-    if modo in ("flexao_forte", "flexao_fraca", "flambagem_lateral", "combinada") and not _vertical(proj.sap, f):
+    if modo in ("flexao_forte", "flexao_fraca", "flambagem_lateral", "combinada") and not SG._vertical(proj.sap, f):
         out.append({"acao": "reduzir_vao", "texto": "reduzir o vão com um apoio/escora intermediário (o momento de "
                     "viga biapoiada cai a ~1/4 com o vão pela metade)"})
     return out
@@ -216,8 +207,8 @@ def _diagnosticar(proj, aisc, abrac_res, analise, limite_flecha, sugerir, cortan
             sug.append({"acao": "trocar_perfil", **p, "texto": f"perfil com I ≥ {_b(p['I_necessario'] / 1e6, 1)}·10⁶ mm⁴ "
                         f"(atual {_b(p['I_atual'] / 1e6, 1)}·10⁶): {p['perfil']}"})
         sug.append({"acao": "contraventar", "texto": "contraventar o pilar (diagonal) para tirar o deslocamento "
-                    "lateral"} if _vertical(m, f) else {"acao": "reduzir_vao", "texto": "apoio intermediário: a flecha "
-                    "de viga cai ~16× com o vão pela metade (∝ L⁴)"})
+                    "lateral"} if SG._vertical(m, f) else {"acao": "reduzir_vao", "texto": "apoio intermediário: a "
+                    "flecha de viga cai ~16× com o vão pela metade (∝ L⁴)"})
         falhas.append({"tipo": "flecha", "barra": f, "nome": _nome_barra(m, f),
                        "secao": m.barras[f]["secao"], "razao": e["razao"], "combo": e["combo"],
                        "verificacao": f"flecha {_b(e['flecha'], 1)} mm > L/{limite_flecha:g} = {_b(e['limite_mm'], 1)} mm",
@@ -241,7 +232,7 @@ def _gerais(proj, falhas: list, mx: list, andaime: bool = False) -> list[str]:
     """Sugestões para a estrutura como um todo (contraventamento, ancoragem, rodar de novo)."""
     m = proj.sap
     out = []
-    pil = [x for x in falhas if x["tipo"] == "barra" and _vertical(m, x["barra"])
+    pil = [x for x in falhas if x["tipo"] == "barra" and SG._vertical(m, x["barra"])
            and x["modo"] in ("flexao_forte", "flexao_fraca", "combinada", "flambagem", "flambagem_lateral")]
     uh = next((x for x in mx if x["grandeza"].startswith("Deslocamento horizontal")), None)
     zs = [p[2] for p in m.juntas.values()] if m.juntas else [0.0]

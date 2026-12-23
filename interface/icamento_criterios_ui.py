@@ -33,6 +33,7 @@ def _escolhas(chave: str, padrao) -> list[str] | None:
 
 
 def _rotulo(txt: str) -> QLabel:
+    """Texto com quebra de linha (painéis do içamento: critérios, lingas, painel)."""
     lb = QLabel(txt)
     lb.setWordWrap(True)
     return lb

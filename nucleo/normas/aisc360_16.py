@@ -203,6 +203,16 @@ def flexao_fraca(sec: Secao, E, Fy) -> tuple[float, dict]:
     return 0.69 * E / lam**2 * sec.Sy, {"eq": "F6-3"}
 
 
+def faixa_momento(lam, lp, lr, Mpl, Mr, Mcr_fn, Cb=1.0):
+    """Momento resistente pela esbeltez: Mpl até lp, reta Mpl → Mr (× Cb) até lr, Mcr_fn(lam) acima — sempre ≤ Mpl
+    (NBR 8800 Anexo G e caixão de nucleo/normas/composto)."""
+    if lam <= lp:
+        return Mpl
+    if lam <= lr:
+        return min(Cb * (Mpl - (Mpl - Mr) * (lam - lp) / (lr - lp)), Mpl)
+    return min(Mcr_fn(lam), Mpl)
+
+
 def cb(momentos: list[tuple[float, float]], L: float) -> float:
     """Eq. F1-1 com M3 interpolado a 1/4, 1/2, 3/4 de [0, L]; momentos = [(x, M)]."""
     ms = [m for _, m in momentos]

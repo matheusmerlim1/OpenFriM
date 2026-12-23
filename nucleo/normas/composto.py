@@ -26,7 +26,7 @@ import math
 from functools import lru_cache
 
 from . import composto_elastico as CE
-from .aisc360_16 import Resultado, cb
+from .aisc360_16 import Resultado, cb, faixa_momento as _faixa
 
 N14762 = "NBR 14762:2010"
 N8800 = "NBR 8800:2008"
@@ -102,14 +102,6 @@ def compressao(sec, E, G, fy, L, frio: bool, ga1: float = 1.10) -> tuple[float, 
     chi = _chi(l0)
     det.update(lambda0=l0, chi=chi, Q=Q, Q_det=q_txt, gama=ga1)
     return chi * Q * sec.A * fy / ga1, det
-
-
-def _faixa(lam, lp, lr, Mpl, Mr, Mcr_fn, Cb):
-    if lam <= lp:
-        return Mpl
-    if lam <= lr:
-        return min(Cb * (Mpl - (Mpl - Mr) * (lam - lp) / (lr - lp)), Mpl)
-    return min(Mcr_fn(lam), Mpl)
 
 
 def flexao(sec, E, G, fy, L, Cb, eixo: str, frio: bool, ga1: float = 1.10) -> tuple[float, dict]:

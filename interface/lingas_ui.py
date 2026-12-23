@@ -7,8 +7,9 @@ from __future__ import annotations
 import numpy as np
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout,
-                               QGroupBox, QLabel, QVBoxLayout)
+                               QGroupBox, QVBoxLayout)
 
+from interface.icamento_criterios_ui import _rotulo
 from nucleo import lingas as LG
 
 COR = "#6d4c41"                 # cabo (marrom), como o do pau de carga
@@ -26,12 +27,6 @@ def _spin(a, b, suf, casas, v) -> QDoubleSpinBox:
     s.setSuffix(suf)
     s.setKeyboardTracking(False)
     return s
-
-
-def _rotulo(txt: str) -> QLabel:
-    lb = QLabel(txt)
-    lb.setWordWrap(True)
-    return lb
 
 
 class GrupoLinga(QGroupBox):

@@ -154,7 +154,7 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
     from nucleo import abracadeira_giro as AG       # abraçadeiras que giram: rótula na ponta do tubo 2 (padrão)
     giro = _guardado(cache, "giro", lambda: AG.preparar(m))
     from nucleo.sap.eixos_lote import eixos_lote
-    eixos1, eixos2, _ = _guardado(cache, "eixos", lambda: eixos_lote(m, m.barras))   # = m.local2(f), em lote
+    eixos1, eixos2, _ = _guardado(cache, "eixos", lambda: eixos_lote(m, m.barras))   # = m.eixos(f)[1], em lote
     comps = _guardado(cache, "comprimentos", lambda: comprimentos_barras(m))   # = √(dx·dx), numa conta só
     th_sec: dict = {}                                # θ (eixos principais) por seção: só depende dela
     thetas = [th_sec[b["secao"]] if b["secao"] in th_sec else th_sec.setdefault(b["secao"],

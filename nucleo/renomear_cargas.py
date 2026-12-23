@@ -71,6 +71,7 @@ def motivo_bloqueio(m, chave) -> str | None:
 
 
 def _numero(txt: str) -> bool:
+    """O .$2k leria o nome como número (sem aspas): "12", "1,5", "inf", "nan"."""
     try:
         float(txt.replace(",", "."))
         return True

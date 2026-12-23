@@ -10,6 +10,8 @@ Tudo é estimativa com os esforços da análise já feita: trocar perfil muda a 
 estrutura hiperestática — rode a análise de novo para confirmar (o texto do diagnóstico avisa)."""
 from __future__ import annotations
 
+import numpy as np
+
 from nucleo.detalhes_barra import _sec_mat, estacoes_barra
 from nucleo.normas import NORMAS, opcoes_do_modelo
 
@@ -213,3 +215,11 @@ def inercia_para_flecha(proj, f: int, razao_flecha: float) -> dict | None:
         p["I_necessario"] = i0 * razao_flecha
         p["I_atual"] = i0
     return p
+
+
+def _vertical(m, f) -> bool:
+    """Barra mais vertical que horizontal (|dz|/L > 0,7): pilar/montante no texto e nas sugestões do diagnóstico."""
+    b = m.barras[f]
+    d = np.asarray(m.juntas[b["j"]], float) - np.asarray(m.juntas[b["i"]], float)
+    L = float(np.linalg.norm(d))
+    return L > 0 and abs(d[2]) / L > 0.7

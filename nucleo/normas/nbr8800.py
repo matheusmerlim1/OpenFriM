@@ -21,7 +21,7 @@ import math
 
 import numpy as np
 
-from .aisc360_16 import Resultado, Secao, cb, eixo_fraco
+from .aisc360_16 import Resultado, Secao, cb, eixo_fraco, faixa_momento as _faixa
 
 GAMA_A1 = {"Normais (γa1 = 1,10)": 1.10, "Excepcionais (γa1 = 1,00)": 1.00}
 
@@ -82,14 +82,6 @@ def compressao(sec: Secao, E, G, fy, L, ga1):
     l0 = math.sqrt(Q * sec.A * fy / Ne)
     chi = _chi(l0)
     return chi * Q * sec.A * fy / ga1, {"Ne": Ne, "modo": modo, "lambda0": l0, "chi": chi, "Q": Q, "Q_det": q_txt}
-
-
-def _faixa(lam, lp, lr, Mpl, Mr, Mcr_fn, Cb=1.0):
-    if lam <= lp:
-        return Mpl
-    if lam <= lr:
-        return min(Cb * (Mpl - (Mpl - Mr) * (lam - lp) / (lr - lp)), Mpl)
-    return min(Mcr_fn(lam), Mpl)
 
 
 def flexao_x(sec: Secao, E, G, fy, Lb, Cb, ga1):

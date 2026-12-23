@@ -24,6 +24,7 @@ from .esboco_modelo.linhas import esboco_do_modelo, planos_do_modelo
 from .esboco_modelo.plano_ref import BASES
 from .esboco_modelo.planos import ESBOCO_3D, plano_base
 from . import renomear_cargas as RC
+from .renomear_cargas import _numero
 
 TIPOS = ("plano", "esboco", "chapa", "trelica", "acessorio", "recurso_chapa") + RC.TIPOS
 RESERVADOS = BASES + (ESBOCO_3D, "Modelo", "-")
@@ -77,15 +78,6 @@ def motivo_bloqueio(m, chave) -> str | None:
     if nome_de(m, chave) is None:
         return "Este item não tem nome próprio para renomear."
     return None
-
-
-def _numero(txt: str) -> bool:
-    """O .$2k leria o nome como número (sem aspas): "12", "1,5", "inf", "nan"."""
-    try:
-        float(txt.replace(",", "."))
-        return True
-    except ValueError:
-        return False
 
 
 def _usados(m, chave) -> set[str]:

@@ -7,23 +7,17 @@ Só os campos: a conta e a vista ficam em interface/janela/icamento_vista.py."""
 from __future__ import annotations
 
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QGroupBox, QHBoxLayout, QLineEdit,
                                QListWidget, QPushButton, QVBoxLayout, QWidget)
 
 from interface.esboco.paineis import _cabecalho, _spin, botao_recarregar, estreitar
-from interface.icamento_criterios_ui import GrupoCriterios, eh_pacote, normas
+from interface.icamento_criterios_ui import GrupoCriterios, _rotulo, eh_pacote, normas
 from interface.lingas_ui import GrupoLinga
 from nucleo import icamento as I
 
 AJUDA = ("Clique nos NÓS da vista para pôr/tirar os pontos de amarração (olhais) — ou digite o nó. A vista mostra o "
          "CG, o gancho e as lingas com o ângulo e o comprimento. ✓ grava o esboço 3D \"Içamento\" e gera o modelo "
          "de içamento; Recarregar só grava o esboço; Ctrl+Z desfaz.")
-
-
-def _rotulo(txt: str) -> QLabel:
-    lb = QLabel(txt)
-    lb.setWordWrap(True)
-    return lb
 
 
 class PainelIcamento(QWidget):

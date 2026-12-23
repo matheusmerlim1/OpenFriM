@@ -128,10 +128,6 @@ class ModeloSAP:
             return x1, -e2, -e3
         return x1, e2, e3
 
-    def local2(self, f: int) -> np.ndarray:
-        """Eixo local 2 do SAP2000: vertical → +X; demais → projeção de +Z; girado pelo ângulo de eixos locais."""
-        return self.eixos(f)[1]
-
     def nome_junta(self, j) -> str:
         return str(self.rotulos.get("juntas", {}).get(j, j))
 
