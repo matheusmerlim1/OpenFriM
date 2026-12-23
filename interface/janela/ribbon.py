@@ -325,6 +325,8 @@ class RibbonMixin:
         self._txt_limite = {}
         d_est = self._dock("Estudo", self.pilha, Qt.LeftDockWidgetArea)
         d_est.setWindowTitle("Árvore do modelo")                   # FeatureManager: tudo o que foi modelado
+        from interface.ajuste_largura import ligar as ligar_largura
+        ligar_largura(self.pilha, d_est, d_exib)                    # painéis se ajustam até 270 px (23/dez)
         self.tabifyDockWidget(d_exib, d_est)
         d_est.raise_()
         self.arvore.escolheu.connect(self._arvore_escolheu)
