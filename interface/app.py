@@ -128,7 +128,8 @@ class Janela(MenusMixin, BarraArquivoMixin, RibbonMixin, ArquivoMixin, AnaliseMi
         self._tema_render = None                            # figuras exportadas: sempre no claro
         T.aplicar_qt(QApplication.instance(), self.tema)     # também o claro: o Windows em modo escuro não o segue
         T.aplicar_status(self.statusBar(), self.tema)
-        __import__("interface.fundo_vista", fromlist=["x"]).aplicar(self)   # tema ou o fundo escolhido
+        from interface import fundo_vista
+        fundo_vista.aplicar(self)                            # tema ou o fundo escolhido
         self._tag_clique = self._tag_direito = None
         if self.vista.iren is not None:                     # fora da tela (testes) não há interator
             self.vista.enable_element_picking(callback=self._clicou, mode="cell", show=False, show_message=False,

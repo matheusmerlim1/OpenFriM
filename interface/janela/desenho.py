@@ -2,7 +2,6 @@
 from __future__ import annotations
 import numpy as np
 import pyvista as pv
-from PySide6.QtCore import Qt
 from interface.editor import fmt
 from nucleo.projeto import ANALISES
 from nucleo.grafico import COR_ACIMA_FATOR
@@ -93,28 +92,9 @@ class DesenhoMixin:
                 self.log(f"(2ª vista não desenhada: {e})")
 
     def dividir_tela(self, modo: str = "h") -> None:
-        """Como o Options › Windows do SAP2000: "1" = uma vista; "h" = duas lado a lado; "v" = uma sobre a outra.
-        A 2ª vista tem o que mostrar, a combinação e a câmera próprios."""
-        from interface.vista_dupla import MODOS, VistaSecundaria
-        if modo not in MODOS:
-            raise ValueError(f"modo de tela inválido: {modo}")
-        if modo == "1":
-            if self.vista2 is not None:
-                v, self.vista2 = self.vista2, None
-                v.fechar()
-                v.setParent(None)
-                v.deleteLater()
-        else:
-            self.divisor.setOrientation(Qt.Horizontal if modo == "h" else Qt.Vertical)
-            if self.vista2 is None:
-                self.vista2 = VistaSecundaria(self, fora_da_tela=self._fora_da_tela)
-                self.divisor.addWidget(self.vista2)
-            tot = max(self.divisor.width() if modo == "h" else self.divisor.height(), 2)
-            self.divisor.setSizes([tot // 2, tot - tot // 2])
-            self.vista2.desenhar()
-        for k, a in getattr(self, "ac_tela", {}).items():
-            a.setChecked(k == modo)
-        self.log(f"Tela: {MODOS[modo].lower()}.")
+        """Uma vista ou duas (interface.vista_dupla.dividir_tela)."""
+        from interface.vista_dupla import dividir_tela
+        dividir_tela(self, modo)
 
     def _desenhar(self, pl, vista, combo, rod, passo) -> str:
         pts_s, elem_s, fs, ids = self._geo_sap()
@@ -146,8 +126,9 @@ class DesenhoMixin:
                 m_c = self.proj.sap
                 md = CM.modo(m_c)
                 cores_g = CM.mapa(m_c, md, self._cores().get("barra_perfil"))
-                cores_g = cores_g if getattr(self, "_tema_render", None) else __import__(
-                    "interface.fundo_vista", fromlist=["x"]).contrastar(cores_g, self.cfg, self.tema)   # fundo
+                if not getattr(self, "_tema_render", None):              # contraste com o fundo da vista
+                    from interface.fundo_vista import contrastar
+                    cores_g = contrastar(cores_g, self.cfg, self.tema)
                 grupo_f = {int(f): CM.grupo_da_barra(m_c, int(f), md) for f in set(np.asarray(fs).tolist())}
                 rgb_g = {g: [int(round(255 * x)) for x in CM.rgb(cores_g[g])] for g in set(grupo_f.values())}
                 malha.cell_data["cor"] = np.array([rgb_g[grupo_f[f]] for f in fs.tolist()],     # cor por grupo, 1 vez

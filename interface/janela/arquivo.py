@@ -248,7 +248,8 @@ class ArquivoMixin:
             QApplication.setOverrideCursor(Qt.WaitCursor)
             QApplication.processEvents()
         try:
-            p = exportar_sap(self.proj.sap, arq) if sdb else exportar_sap(__import__("copy").deepcopy(self.proj.sap), arq)
+            import copy
+            p = exportar_sap(self.proj.sap, arq) if sdb else exportar_sap(copy.deepcopy(self.proj.sap), arq)
         except Exception as e:  # noqa: BLE001
             R.anotar("exportar para o SAP2000", str(arq))
             QMessageBox.critical(self, "Erro ao exportar", str(e))
