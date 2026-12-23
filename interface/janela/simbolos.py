@@ -174,8 +174,8 @@ class SimbolosMixin:
             for at in (ator, ator_p):          # por cima dos perfis 3D: link curto fica dentro da alma/mesa
                 self._por_cima(pl, at)
         if nulos:
-            pl.add_mesh(pv.PolyData(np.array(nulos)), color=cor, point_size=14 + largura, render_points_as_spheres=False,
-                        style="points", pickable=False, name=nome + "_nulos")
+            pl.add_mesh(pv.PolyData(np.array(nulos)), color=cor, point_size=14 + largura,
+                        render_points_as_spheres=False, style="points", pickable=False, name=nome + "_nulos")
         return n_links
 
     @staticmethod
