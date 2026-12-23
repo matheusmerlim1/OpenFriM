@@ -1,6 +1,7 @@
 """Rodada 10 de tempo: 1ª ordem do solver interno em threads (projeto_rodadas.em_paralelo) — os mesmos números, BIT A
 BIT, da rodada em sequência, com cabos que afrouxam (estrutura e fatoração novas no meio) e rótulas."""
 import threading
+import time
 
 import pytest
 
@@ -55,3 +56,28 @@ def test_memoria_por_thread_da_1a_ordem(monkeypatch):
     monkeypatch.setattr(PA, "ram_livre_mb", lambda: 8400.0)          # 8,4 GB livres: 1/6 = 1,4 GB
     assert PA.trabalhadores(132, PA.mb_por_rodada(gdl, "interno", "1a")) >= 3
     assert PA.trabalhadores(132, PA.mb_por_rodada(gdl, "interno", "2a")) == 1
+
+
+def test_casca_em_threads_fatora_uma_vez(tmp_path, monkeypatch):
+    """Modelo com casca (solver_casca_cache) em 3 threads: a mesma matriz é fatorada uma vez só (as outras threads
+    esperam a 1ª) e os resultados são os da sequência."""
+    from nucleo import solver_casca_cache as CC
+    from nucleo import solver_rapido as SR
+    from testes.test_tempo_casca_fatoracao import _laje_combos
+    m = _laje_combos()
+    combos = ["C1", "K0", "K1", "K2"]
+    monkeypatch.setattr(PA, "trabalhadores", lambda n, mb: 1)
+    CC.limpar()
+    ref = _bits(Projeto(tmp_path / "a.$2k", tmp_path / "ta", m).rodar_varias(combos, "1a", "interno"))
+    feitas = []
+    orig = SR.lu_simetrica
+
+    def lenta(A):                                 # devagar: as threads chegam juntas na mesma matriz
+        feitas.append(1)
+        time.sleep(0.3)
+        return orig(A)
+    monkeypatch.setattr(SR, "lu_simetrica", lenta)
+    monkeypatch.setattr(PA, "trabalhadores", lambda n, mb: 3)
+    CC.limpar()
+    assert _bits(Projeto(tmp_path / "b.$2k", tmp_path / "tb", m).rodar_varias(combos, "1a", "interno")) == ref
+    assert len(feitas) == 1
