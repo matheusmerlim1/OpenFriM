@@ -299,7 +299,9 @@ def _limpa(rod):
 def ler_rodada(proj, combo: str, analise: str, motor: str):
     rod = ler(proj, "rodadas", chave_rodada(proj, combo, analise, motor))
     if rod is not None:
+        from .projeto_rodadas import ordenar
         proj.rodadas[(combo, analise)] = rod
+        ordenar(proj)                                   # na ordem do modelo (fora de um lote de rodar_varias)
     return rod
 
 

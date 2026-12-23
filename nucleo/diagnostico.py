@@ -15,6 +15,7 @@ import numpy as np
 
 from nucleo import detalhes_verificacao as DV
 from nucleo import diagnostico_sugestoes as SG
+from nucleo import projeto_rodadas as PR
 from nucleo.detalhes_barra import _sec_mat
 
 LIMITE_ATENCAO = 0.90                    # razão a partir da qual a barra entra em "no limite"
@@ -28,7 +29,7 @@ def _b(v: float, casas: int = 2) -> str:
 
 
 def _rodadas(proj, analise: str) -> list:
-    return [rod for (c, a), rod in sorted(proj.rodadas.items()) if a == analise]
+    return [rod for (c, a), rod in PR.em_ordem(proj) if a == analise]
 
 
 def _nome_barra(m, f) -> str:

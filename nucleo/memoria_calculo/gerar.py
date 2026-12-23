@@ -4,6 +4,7 @@ import datetime as _dt
 from pathlib import Path
 from nucleo.memoria import br
 from nucleo.projeto import ANALISES, Projeto
+from nucleo.projeto_rodadas import em_ordem
 from nucleo.relatorio_analise import tem as _tem
 from nucleo.memoria_calculo.blocos import capa, criterios, justificar, onde, paragrafos, tabela_combinacoes
 from nucleo.memoria_calculo.constantes import EQ_GERAIS, EQ_KL_GLOBAL, PADRAO_DADOS
@@ -31,7 +32,7 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
     doc = _Doc(dados["titulo"], dados["numero"], OP.formato(dados))
     d = doc.d
     combos = [x["combo"] for x in res]
-    rods = {c: rod for (c, a), rod in proj.rodadas.items() if c in combos and (analise is None or a == analise)}
+    rods = {c: rod for (c, a), rod in em_ordem(proj) if c in combos and (analise is None or a == analise)}
     from nucleo.concreto import memoria as MCO, tabelas as TCO             # concreto: seção própria (22/dez)
     aisc, conc = TCO.separar(aisc)
     norma = next(iter(aisc.values()))["norma"] if aisc else norma_do_modelo(m)

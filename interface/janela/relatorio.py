@@ -6,6 +6,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QMessageBox
 from interface.janela.constantes import VISTAS
 from interface.janela.imagens_figura import ImagensFiguraMixin
+from nucleo import projeto_rodadas as PR
 
 
 class RelatorioMixin(ImagensFiguraMixin):
@@ -71,7 +72,7 @@ class RelatorioMixin(ImagensFiguraMixin):
         if not self.proj:
             return []
         a = self.cb_analise.currentData()
-        rods = [r for (c, an), r in sorted(self.proj.rodadas.items()) if an == a] or list(self.proj.rodadas.values())
+        rods = [r for (c, an), r in PR.em_ordem(self.proj) if an == a] or list(self.proj.rodadas.values())
         lim = float(self._dados_relatorio().get("limite_flecha", 360.0) or 360.0)
         from nucleo.unidades import converter_tabela
         return [converter_tabela(t, getattr(self, "grafico", None))          # nas unidades escolhidas (canto da janela)
@@ -85,7 +86,7 @@ class RelatorioMixin(ImagensFiguraMixin):
         if not self.proj or not rods:
             return []
         a = rods[0].analise
-        todas = [r for (_, an), r in self.proj.rodadas.items() if an == a]
+        todas = [r for (_, an), r in PR.em_ordem(self.proj) if an == a]
         linhas = CI.linhas_log(self.proj, todas, getattr(self, "grafico", None)) if CI.cintas(self.proj.sap) else []
         if getattr(self.proj.sap, "chumbadores", None):
             try:

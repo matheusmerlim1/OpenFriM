@@ -9,6 +9,7 @@ from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.shared import Cm, Pt
 
 from .projeto import ANALISES, Projeto
+from . import projeto_rodadas as PR
 
 
 def br(v, casas: int = 2) -> str:
@@ -46,7 +47,7 @@ def gerar(proj: Projeto, saida: str | Path, aisc: dict | None = None, figuras: l
 
     d.add_heading("1. Análises", 1)
     lin = []
-    for (c, a), rod in sorted(proj.rodadas.items()):
+    for (c, a), rod in PR.em_ordem(proj):
         extra = ""
         if a == "flamb" and rod.modos:
             extra = "λ = " + "; ".join(br(l) for l, _ in rod.modos[:3])
@@ -61,7 +62,7 @@ def gerar(proj: Projeto, saida: str | Path, aisc: dict | None = None, figuras: l
     else:
         d.add_paragraph("Nenhuma análise rodada.")
 
-    reac = [(c, proj.reacoes(rod)) for (c, a), rod in sorted(proj.rodadas.items()) if a == "1a"]
+    reac = [(c, proj.reacoes(rod)) for (c, a), rod in PR.em_ordem(proj) if a == "1a"]
     if reac:
         d.add_heading("2. Reações de apoio (1ª ordem)", 1)
         for c, rr in reac:

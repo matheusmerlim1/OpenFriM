@@ -19,6 +19,7 @@ import numpy as np
 from .memoria import _tabela, br
 from .projeto import ANALISES, Projeto
 from .projeto_rodadas import _props_tensao
+from . import projeto_rodadas as PR
 
 ESFORCOS = (("P", "kN"), ("V2", "kN"), ("V3", "kN"), ("T", "kN·m"), ("M2", "kN·m"), ("M3", "kN·m"))
 FORMATOS = {"word": "Word (.docx)", "smath": "SMath Studio (.sm)", "pptx": "PowerPoint (.pptx)"}
@@ -92,7 +93,7 @@ def resumo_rodada(proj: Projeto, rod, passo: int = -1) -> dict:
 
 def resumos(proj: Projeto, combos: list[str] | None = None, analise: str | None = None) -> list[dict]:
     """Um resumo por rodada (na ordem das combinações pedidas; sem lista = todas as rodadas)."""
-    rods = sorted(proj.rodadas.items())
+    rods = PR.em_ordem(proj)
     out = []
     for (c, a), rod in rods:
         if combos is not None and c not in combos:

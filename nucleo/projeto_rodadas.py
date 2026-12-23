@@ -23,6 +23,36 @@ def flambagem_interna(mod: Modelo) -> Resultados:
     return res
 
 
+ORDEM_ANALISES = ("1a", "2a", "flamb", "inel2")
+
+
+def ordem(proj):
+    """(combo, analise) → chave de ordenação: a ordem das combinações do modelo (sap.combos, depois os padrões, como
+    no .$2k), depois a análise (ORDEM_ANALISES); combinação fora do modelo vai ao fim, pelo nome. Rodada 13 de tempo
+    (23/dez): desde a 1ª ordem em threads (rodada 10) proj.rodadas recebia as combinações na ordem em que terminavam
+    e a memória, as tabelas, o relatório e as exportações mudavam de uma rodada para outra igual."""
+    m = getattr(proj, "sap", None)
+    pos = {c: k for k, c in enumerate(dict.fromkeys([*(getattr(m, "combos", None) or {}),
+                                                      *(getattr(m, "padroes", None) or {})]))}
+    n, an = len(pos), {a: k for k, a in enumerate(ORDEM_ANALISES)}
+    return lambda k: (pos.get(k[0], n), "" if k[0] in pos else str(k[0]), an.get(k[1], len(an)), str(k[1]))
+
+
+def em_ordem(proj) -> list:
+    """[((combo, analise), Rodada)] de proj.rodadas na ordem do modelo (ordem)."""
+    return sorted(proj.rodadas.items(), key=lambda kv, o=ordem(proj): o(kv[0]))
+
+
+def ordenar(proj) -> None:
+    """proj.rodadas (o mesmo dicionário) na ordem do modelo; fora de um lote de rodar_varias (threads gravando)."""
+    if proj.__dict__.get("_em_lote") or len(proj.rodadas) < 2:
+        return
+    itens = em_ordem(proj)
+    if [k for k, _ in itens] != list(proj.rodadas):
+        proj.rodadas.clear()
+        proj.rodadas.update(itens)
+
+
 def em_paralelo(motor: str, analise: str) -> bool:
     """Vale rodar combinações em threads? Motores externos (processo próprio) e o interno (2ª ordem/flambagem: a
     fatoração fora do GIL; 1ª ordem — rodada 10 de tempo, 23/dez: a fatoração é a mesma, guardada, e a solução fica
@@ -48,9 +78,15 @@ def rodar_varias(proj, combos: list[str], analise: str, motor: str = "opensees",
     # memória de novo: as guardadas em disco não vão ao motor; o modelo não muda aqui (editor travado): cabos e
     # barras só de tração lembrados (nucleo/varredura_congelada)
     from .varredura_congelada import congelado
-    with CD.congelado(proj), sem_gc(), congelado(proj.sap):
-        guardadas, resto = CD.separar_guardadas(proj, combos, analise, motor)
-        out = _rodar_varias(proj, resto, analise, motor, progresso) if resto else []
+    lote = proj.__dict__.get("_em_lote", 0)
+    proj.__dict__["_em_lote"] = lote + 1                 # proj.rodar não reordena enquanto as threads gravam
+    try:
+        with CD.congelado(proj), sem_gc(), congelado(proj.sap):
+            guardadas, resto = CD.separar_guardadas(proj, combos, analise, motor)
+            out = _rodar_varias(proj, resto, analise, motor, progresso) if resto else []
+    finally:
+        proj.__dict__["_em_lote"] = lote
+        ordenar(proj)                                   # na ordem do modelo, não na em que as threads terminaram
     feitas = {**guardadas, **dict(zip(resto, out))}
     return [feitas[c] for c in combos]
 

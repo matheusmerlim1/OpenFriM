@@ -221,6 +221,8 @@ def renomear_resultados(proj, chave, antigo: str, novo: str, aisc: dict | None =
             rod = proj.rodadas.pop((c, a))
             rod.combo = novo
             proj.rodadas[(novo, a)] = rod
+        from .projeto_rodadas import ordenar
+        ordenar(proj)                                   # o renomeado no lugar dele na ordem do modelo
     campo = "secao" if t == "membro" else "combo"
     for r in (aisc or {}).values():
         if isinstance(r, dict) and r.get(campo) == antigo:

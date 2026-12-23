@@ -13,6 +13,7 @@ import math
 import numpy as np
 
 from nucleo import abracadeiras as AB
+from nucleo import projeto_rodadas as PR
 from nucleo import trelica3d as T3
 
 GRUPOS = {"montante": "Montantes (colunas)", "banzo": "Montantes (colunas)", "longarina": "Longarinas",
@@ -198,7 +199,7 @@ def dados(proj, aisc: dict, abrac: dict | None = None, analise: str = "1a") -> d
     barras = list(pap) or list(m.barras)
     piores = piores_por_grupo(m, aisc) if aisc else []
     q = quadro(piores, abrac)
-    combos = sorted({c for c, a in proj.rodadas if a == analise})
+    combos = list(dict.fromkeys(c for (c, a), _ in PR.em_ordem(proj) if a == analise))
     secs = sorted({m.barras[f]["secao"] for f in barras})
     mont = [f for f in barras if pap.get(f) in ("montante", "banzo")]     # dimensões pelos montantes (afastados: +1 Ø)
     return {"dim": dimensoes(m, mont or barras), "secoes": [_secao(m, s) for s in secs], "n_tubos": len(barras),

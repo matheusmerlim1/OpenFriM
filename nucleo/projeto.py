@@ -23,7 +23,7 @@ from .normas import NORMAS, metodo_do_modelo, norma_do_modelo, opcoes_do_modelo
 from .sap.mastan_cargas import malha as malha_reaproveitada
 from .saida_sap import tabela_deslocamentos, tabela_esforcos, tabela_reacoes
 from .projeto_rodadas import esforcos_guardados, flambagem_interna as _flambagem_interna, rodar_varias
-from .projeto_rodadas import TENSOES, com_pronto, tensao_elementos
+from .projeto_rodadas import TENSOES, com_pronto, ordenar as ordenar_rodadas, tensao_elementos
 from .normas.lote import combo_da_rodada, verificar_modelo
 from .sap.malha_leve import MalhaLeve, completo
 from .solver import resolver_1a_ordem, resolver_2a_ordem
@@ -246,6 +246,7 @@ class Projeto:
                      avisos + ST.avisos(self.sap, mapa, passos, analise))   # linga comprimida
         rod.atrito = estados if aps else {}
         self.rodadas[(combo, analise)] = rod
+        ordenar_rodadas(self)                   # na ordem do modelo (nucleo/projeto_rodadas.ordem)
         return rod
 
     def rodar_varias(self, combos: list[str], analise: str, motor: str = "opensees", progresso=None) -> list:
