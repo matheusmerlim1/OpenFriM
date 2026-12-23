@@ -207,12 +207,13 @@ def geometria(m, c: dict, plano, px: float) -> dict | None:
 
 
 def _txt_na_linha(a, b, d, off, pos):
-    """Texto na linha de cota: no meio, ou onde o usuário arrastou (projetado na linha)."""
+    """Texto na linha de cota: no meio, ou onde o usuário arrastou (projetado na linha). Lugar gravado fora do vão
+    da cota (ex.: no pé da coluna, cota posta no plano do piso) → no meio."""
     n = _perp(d)
     s = float(a @ n) + off
-    if pos is None:
-        t = (float(a @ d) + float(b @ d)) / 2
-    else:
+    t0, t1 = sorted((float(a @ d), float(b @ d)))
+    t = (t0 + t1) / 2
+    if pos is not None and t0 + 0.02 * (t1 - t0) < float(pos @ d) < t1 - 0.02 * (t1 - t0):
         t = float(pos @ d)
     return t * d + s * n
 
@@ -288,6 +289,15 @@ def _pts_refs(e, refs) -> list:
         elif "c" in o:
             pts.append(np.asarray(o["c"], float))
     return pts
+
+
+def no_plano(m, refs, plano, tol: float = 1e-3) -> bool:
+    """Todas as referências da cota (pontas, pontos, centros) estão no plano? Referência apagada conta como sim."""
+    try:
+        pts = _pts_refs(m.esboco, refs)
+    except Exception:  # noqa: BLE001
+        return True
+    return all(abs(plano.distancia(q)) <= tol for q in pts)
 
 
 def plano_cota(m, refs, base, pos=None):

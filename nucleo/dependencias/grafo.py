@@ -106,11 +106,22 @@ def _grupos_por_secao(m, F) -> list[tuple]:
     return [("barras", tuple(sorted(fs))) for _, fs in sorted(por.items())]
 
 
+def _planos_que_usam(e, usa, de) -> list[dict]:
+    """Planos por referências (regenerar.py) que usam o item."""
+    return [_dep(("plano", p.nome), f"referência em {de}") for p in e.get("planos", [])
+            if any(usa(x.get("ref") or {}) for x in (getattr(p, "refs", None) or []))]
+
+
 def _dep_linhas(m, e, linhas, de: str) -> list[dict]:
     """Treliças que usam as linhas e barras sobre as linhas com perfil."""
     ids = {ln["id"] for ln in linhas}
     out = [_dep(("trelica", t["nome"]), f"feita das linhas de {de}") for t in e.get("trelicas", [])
            if ids & set(t.get("linhas", []))]
+    out += [_dep(("convertida", ln.get("esboco") or ln.get("plano", ""), ln["id"]), f"convertida de {de}")
+            for ln in e["linhas"] if (ln.get("ref_linha") or {}).get("id") in ids]
+    out += _planos_que_usam(e, lambda r: (r.get("tipo") == "linha" and r.get("id") in ids) or
+                            (r.get("tipo") == "ponto" and str(r.get("ref", ""))[:1] == "L"
+                             and int(r["ref"][1:].split(".")[0]) in ids), de)
     F = barras_nas_linhas(m, [ln for ln in linhas if ln.get("perfil") and not ln.get("ref_perfil")])
     out += [_dep(g, f"perfil sobre as linhas de {de}") for g in _grupos_por_secao(m, F)]
     return out
@@ -127,7 +138,7 @@ def diretos(m, item) -> list[dict]:
         orf = entidades_orfas(m, item[1])
         if any(not e[k][i].get("esboco") for k, v in orf.items() for i in v):
             out.append(_dep(("entidades_plano", item[1]), "só existem neste plano"))
-        return out
+        return out + _planos_que_usam(e, lambda r: r.get("tipo") == "plano" and r.get("nome") == item[1], item[1])
     if t == "esboco":
         out = []
         for c in e.get("chapas", []):

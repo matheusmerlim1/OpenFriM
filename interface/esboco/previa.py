@@ -101,7 +101,8 @@ class PreviaMixin:
         if self.ativo and self.ferramenta in ("aparar", "tesoura"):
             self.previa_corte(x, y)                              # trecho que sai, em vermelho
             return
-        if self.ativo and self.ferramenta == "selecionar":
+        if self.ativo and (self.ferramenta == "selecionar" or self.convertendo):
+            self.passar_fora(x, y)                               # linha de outro esboço: pré-realce (Converter)
             self.realce_sob(x, y)                                # linha sob o cursor já muda de cor
             return
         if not self.ativo or self.ferramenta not in ("linha", "retangulo", *C.CLIQUES):

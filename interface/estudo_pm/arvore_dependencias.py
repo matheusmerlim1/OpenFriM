@@ -80,7 +80,7 @@ def chaves_arvore(m, item, idx) -> list[tuple]:
     """Itens da árvore onde aparece o erro do item (seção → membros dela; carga na pasta ainda fechada → a pasta)."""
     if item[0] == "secao":
         return [k for k in idx if k[0] == "membro" and k[1] == item[1]]
-    if item[0] == "aresta":
+    if item[0] in ("aresta", "convertida"):                  # linha de referência: o "!" na linha do esboço
         return [("linha", item[1], item[2])]
     if item[0] == "chapa_carga":
         return [("chapa", item[1])]

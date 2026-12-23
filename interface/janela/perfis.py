@@ -132,6 +132,9 @@ class PerfisMixin:
             return None
         if acao == "ocultar":                                    # Ocultar / Mostrar esboço ou perfil
             return self.alternar_oculto(p)
+        if acao == "referencias":                                # Referências externas do esboço (23/dez)
+            from interface.esboco.dialogo_referencias import abrir
+            return abrir(self, p[1])
         if acao == "chapa":                                      # Chapa com o esboço clicado na árvore
             return self.esb.abrir_chapa(esboco=p[1])
         if acao == "plano_ref":                                  # Plano a partir deste (1ª referência = ele)

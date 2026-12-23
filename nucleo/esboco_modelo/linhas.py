@@ -129,8 +129,9 @@ def cotar_linha(m, plano: Plano, k: int, comprimento: float | None = None, angul
     fixa = ponta_fixa(m, k, tol)
     livre = "b" if fixa == "a" else "a"
     F2, M2 = plano.para_2d(ln[fixa]), plano.para_2d(ln[livre])
-    d = (M2 - F2) / np.linalg.norm(M2 - F2)
-    L = float(np.linalg.norm(M2 - F2)) if comprimento is None else float(comprimento)
+    n2 = float(np.linalg.norm(M2 - F2))          # linha do esboço 3D fora do plano (coluna vista do piso): 0
+    d = (M2 - F2) / n2 if n2 > 1e-9 else np.array([1.0, 0.0])
+    L = float(np.linalg.norm(ln[livre] - ln[fixa])) if comprimento is None else float(comprimento)
     if L <= tol:
         raise ValueError("comprimento tem de ser positivo")
     if angulo is not None:

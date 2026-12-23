@@ -314,6 +314,7 @@ class ArvoreEstudo(ArvoreAdiadaMixin, QTreeWidget):
         if ch[0] == "esboco":
             mn.addAction("Excluir esboço (Del)", lambda: self.excluir.emit(ch))
             mn.addAction("Chapa com este esboço…", lambda: self.acao.emit("chapa", ch))
+            mn.addAction("Referências…", lambda: self.acao.emit("referencias", ch))   # SW List External Refs
         if ch[0] == "chapa":
             mn.addAction("Editar chapa…", lambda: self.editar.emit(ch))
             mn.addAction("Excluir chapa (Del)", lambda: self.excluir.emit(ch))

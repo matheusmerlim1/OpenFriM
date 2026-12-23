@@ -77,12 +77,7 @@ class AcoesMembroMixin:
             valores = d.valores()
         return self._acao("Padrão circular", lambda: G.padrao_circular(self.m, self.plano, refs, **valores))
 
-    def acao_converter(self):
-        fora = [k for k in self.sel if not self._no_plano(self.linhas[k]["a"], self.linhas[k]["b"])]
-        if not fora:
-            return self._aviso("Converter entidades", "selecione linhas/barras de OUTRO plano (vista 3D) para "
-                                                       "projetar neste plano")
-        return self._acao("Converter entidades", lambda: G.converter_entidades(self.m, self.plano, linhas=fora))
+    # Converter entidades: interface/esboco/converter_ui.py (com vínculo à origem, 23/dez)
 
     # ---- membro estrutural ---------------------------------------------------------------------------------------
     def abrir_membro(self, perfil: str | None = None, modo: str | None = None):
