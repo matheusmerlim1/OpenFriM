@@ -10,6 +10,7 @@ import pytest
 
 from nucleo import docx_tabela as DT
 from nucleo.memoria_calculo import documento as DOC
+from nucleo.memoria_calculo import tabela_layout as TL
 
 
 def _preencher_antigo(t, linhas, tamanho_pt, larg=None, negrito_cabecalho=True):
@@ -72,7 +73,8 @@ def test_tabelas_da_memoria_mesmo_document_xml(monkeypatch):
     novo = _memoria()
     monkeypatch.setattr(DT, "preencher", _preencher_antigo)
     monkeypatch.setattr(DOC, "_sem_quebra", _sem_quebra_antigo)
-    monkeypatch.setattr(DOC, "_em", _em_antigo)
+    monkeypatch.setattr(TL, "_sem_quebra", _sem_quebra_antigo)
+    monkeypatch.setattr(TL, "_em", _em_antigo)                    # larguras_conteudo (tabela_layout)
     antes = _memoria()
     assert novo.count(b"<w:tr>") > 130 and b"&lt;&amp;&gt;" in novo
     assert novo == antes
@@ -87,7 +89,7 @@ def test_linha_com_mais_valores_que_colunas():
 
 def test_largura_do_texto_igual_a_conta_de_antes():
     for s in ("", "Barra 12", "COMB-ULTIMA-01", "≤ 1,00 (b7)", "il.,:;|'!", "Ação é"):
-        assert DOC._em(s) == _em_antigo(s)
+        assert TL._em(s) == _em_antigo(s)
 
 
 def _doc_misto():

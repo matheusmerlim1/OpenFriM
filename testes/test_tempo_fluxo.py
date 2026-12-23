@@ -71,7 +71,7 @@ def test_diagnostico_monta_a_tabela_de_esforcos_uma_vez_por_rodada(tmp_path, mon
         n["k"] += 1
         return orig(*a_, **k)
     monkeypatch.setattr(SS, "tabela_esforcos", contar)
-    monkeypatch.setattr("nucleo.projeto.tabela_esforcos", contar)
+    monkeypatch.setattr("nucleo.projeto_resultados.tabela_esforcos", contar)
     assert D.diagnosticar(p, a) == ref                        # mesmo resultado
     assert n["k"] <= 2 * len(p.rodadas)                       # antes: uma por barra × combinação
 
