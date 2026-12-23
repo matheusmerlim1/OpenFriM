@@ -175,3 +175,29 @@ def test_2a_portico_igual_ao_sap_pdelta(tmp_path):
     R = _reacoes(p, rod)
     assert _juntas(p, rod)["2"]["U1"] == pytest.approx(17.384198178, rel=5e-3)
     assert (R["1"]["M2"], R["3"]["M2"]) == pytest.approx((-5.001417486, -49.942583744), abs=0.25)   # 0,5 % do maior
+
+
+BALANCO = _s2k({1: (0, 0, 0), 2: (3000, 0, 0)}, {1: ENG}, {1: (1, 2, "W200")},
+               nodais=[(2, (-100000, 1000, -10000))], dist=[(1, "Gravity", 0, 1, 2, 2)])
+
+
+@pytest.mark.parametrize("motor", ["interno", pytest.param("opensees", marks=pytest.mark.skipif(
+    not OPENSEES.exists(), reason="sem OpenSees.exe"))])
+def test_2a_igual_ao_sap_pdelta_nos_dois_motores(tmp_path, motor):
+    """P-Delta do SAP2000 (MaxLength 500 mm). O OpenSees usava Corotational na 2ª ordem: ponta do balanço (100 kN de
+    compressão + 1 kN lateral) 4,2 % acima, carga horizontal do pilar 8,4 % acima e torção que o SAP2000 não tem;
+    a cortante vinha com a parcela N·Δ/L (V3 de 1,09 a 1,59 kN contra 1,00). Agora PDelta + cortante sem N·Δ/L."""
+    p = _proj(tmp_path, "balanco", BALANCO)
+    rod = p.rodar("C1", "2a", motor)
+    d = _juntas(p, rod)["2"]
+    assert (d["U2"], d["U3"]) == pytest.approx((11.765280289, -19.998371719), rel=5e-3)
+    est = [e for e in p.esforcos(rod)]
+    assert max(abs(float(e["T"])) for e in est) < 1e-6
+    assert [float(e["V3"]) for e in est] == pytest.approx([-1.0] * len(est), abs=0.01)
+    assert float(est[0]["M3"]) == pytest.approx(-40.999810236, rel=1e-3)
+    p = _proj(tmp_path, "cargas", CARGAS)
+    rod = p.rodar("C1", "2a", motor)
+    assert _juntas(p, rod)["6"]["U1"] == pytest.approx(8.800853668, rel=2e-3)
+    assert _reacoes(p, rod)["5"]["M2"] == pytest.approx(-21.427330304, rel=2e-3)
+    p = _proj(tmp_path, "portico", PORTICO)
+    assert _juntas(p, p.rodar("C1", "2a", motor))["2"]["U1"] == pytest.approx(17.384198178, rel=5e-3)

@@ -3,8 +3,10 @@
 Análises (mesmos nomes do MASTAN2 / ponte/rodar_lote.py):
 - "1a"   elástica de 1ª ordem — ElasticTimoshenkoBeam (deformação por cortante, como o MASTAN2 com Ayy/Azz),
          transformação Linear;
-- "2a"   elástica de 2ª ordem — mesma barra, transformação Corotational (PDelta nas barras com liberação), 10
-         incrementos de 0,1 (Newton); parar antes do 10º = erro (nunca resultado de carga parcial);
+- "2a"   elástica de 2ª ordem — mesma barra, transformação PDelta (P-Δ por elemento; o P-δ vem da malha de 500 mm),
+         10 incrementos de 0,1 (Newton); parar antes do 10º = erro (nunca resultado de carga parcial). É o P-Delta
+         do SAP2000 (23/dez): com Corotational (grandes deslocamentos) o deslocamento passava até 8,4 % do SAP2000 e
+         aparecia torção que o P-Delta não tem; Corotational fica só na inelástica (inel2);
 - "flamb" flambagem elástica — K (carga zero) e K_T (carga da combinação, transformação PDelta) tirados do OpenSees
          com printA → Kg = K_T − K → autovalores de K·φ = λ·(−Kg)·φ (scipy);
 - "inel2" inelástica de 2ª ordem — forceBeamColumn com seção de FIBRAS (aço elastoplástico, Steel01 com b = 0,0005),
@@ -70,12 +72,45 @@ def eixos_z(xi: np.ndarray, xj: np.ndarray, beta: np.ndarray) -> np.ndarray:
     return z
 
 
+def eixos_lote(mod: Modelo) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """(x', y', z', L) de todas as barras, (m, 3) e (m,): x' = corda, z' = eixos_z, y' = z' × x'."""
+    xyz = {n.id: (n.x, n.y, n.z) for n in mod.nos}
+    xi = np.array([xyz[b.ni] for b in mod.barras], float).reshape(-1, 3)
+    xj = np.array([xyz[b.nj] for b in mod.barras], float).reshape(-1, 3)
+    d = xj - xi
+    L = np.sqrt((d * d).sum(axis=1))
+    x = d / np.where(L > 0, L, 1.0)[:, None]
+    z = eixos_z(xi, xj, np.array([b.beta for b in mod.barras], float))
+    return x, np.cross(z, x), z, L
+
+
+def cortante_pdelta(res: list[Resultados], mod: Modelo) -> None:
+    """Transformação PDelta: o OpenSees dá V = (Mi + Mj)/L (equilíbrio na corda), que inclui N·Δ/L; o SAP2000 (e o
+    solver interno) dão a força transversal sem essa parcela. V_i −= N·Δ/L, V_j += N·Δ/L (Δ = deslocamento
+    relativo das pontas nos eixos y', z' do elemento). Balanço de 3 m com 100 kN de compressão e 1 kN lateral: V3 =
+    1,089 → 1,591 kN ao longo da barra contra 1,000 constante do SAP2000 (23/dez)."""
+    if not mod.barras:
+        return
+    _, y, z, L = eixos_lote(mod)
+    idx = {n.id: k for k, n in enumerate(mod.nos)}
+    ii = np.array([idx[b.ni] for b in mod.barras])
+    jj = np.array([idx[b.nj] for b in mod.barras])
+    for r in res:
+        du = r.desloc[jj, :3] - r.desloc[ii, :3]
+        m = min(len(mod.barras), len(r.esforcos))
+        N = r.esforcos[:m, 6]
+        for col, eixo in ((1, y), (2, z)):
+            c = N * (du[:m] * eixo[:m]).sum(axis=1) / L[:m]
+            r.esforcos[:m, col] -= c
+            r.esforcos[:m, col + 6] += c
+
+
 def tcl(mod: Modelo, analise: str, saida: Path, secoes_sap: dict | None = None, passos: tuple = (1.0, 1, 1.0),
         transf: str | None = None) -> str:
     """Script Tcl. passos = (incremento, nº máx. de incrementos, razão máx.)."""
     if getattr(mod, "cascas", None) or getattr(mod, "restricoes_lin", None):
         raise ValueError("áreas de casca / diafragma / corpo rígido: rode com o motor interno")
-    transf = transf or {"1a": "Linear", "2a": "Corotational", "flamb": "PDelta", "inel2": "Corotational"}[analise]
+    transf = transf or {"1a": "Linear", "2a": "PDelta", "flamb": "PDelta", "inel2": "Corotational"}[analise]
     sec = {s.id: s for s in mod.secoes}
     mat = {m.id: m for m in mod.materiais}
     o = ["wipe", "model BasicBuilder -ndm 3 -ndf 6"]
@@ -268,6 +303,8 @@ def rodar(mod: Modelo, analise: str, pasta: Path, nome: str = "modelo", secoes_s
         raise RuntimeError(f"OpenSees: a 2ª ordem não convergiu — parou em {len(res)} de {passos[1]} incrementos "
                            f"(fator {len(res) * passos[0]:.2f} da carga); use o motor interno.\n"
                            + (p.stdout + p.stderr)[-600:])
+    if analise in ("2a", "flamb") and (transf or "PDelta") == "PDelta":
+        cortante_pdelta(res, mod)
     if analise == "flamb":
         res[-1].modos = _flambagem(Path(str(saida) + ".K"), mod)
         res[-1].fator_carga = res[-1].modos[0][0]

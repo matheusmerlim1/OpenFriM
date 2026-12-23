@@ -31,16 +31,8 @@ def _forcas_barras(geo, w: np.ndarray) -> np.ndarray:
     """(m, 3) resultante global w·L de cada barra (eixos de solver.eixos_locais, em lote)."""
     if not len(w) or not w.any():
         return np.zeros((len(w), 3))
-    from .opensees import eixos_z
-    xyz = np.array([(n.x, n.y, n.z) for n in geo.nos], float)
-    idx = {n.id: k for k, n in enumerate(geo.nos)}
-    ii = np.array([idx[b.ni] for b in geo.barras])
-    jj = np.array([idx[b.nj] for b in geo.barras])
-    d = xyz[jj] - xyz[ii]
-    L = np.linalg.norm(d, axis=1)
-    x = d / L[:, None]
-    z = eixos_z(xyz[ii], xyz[jj], np.array([b.beta for b in geo.barras], float))
-    y = np.cross(z, x)
+    from .opensees import eixos_lote
+    x, y, z, L = eixos_lote(geo)
     return (w[:, :1] * x + w[:, 1:2] * y + w[:, 2:3] * z) * L[:, None]
 
 
