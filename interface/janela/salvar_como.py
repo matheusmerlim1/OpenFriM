@@ -1,9 +1,10 @@
-"""Relatório ▾ Salvar como (aba 6 Resultados — pedido de 22/dez: "remova o ícone relatório da análise, já tem nos
-resultados; não faz sentido clicar no relatório se nem rodou a análise. Adicione na parte de resultado a questão de
-escolher como quer salvar: no Word, SMath…").
+"""Relatório ▾ Salvar resultados como (aba 6 Resultados — pedido de 22/dez: "remova o ícone relatório da análise,
+já tem nos resultados; não faz sentido clicar no relatório se nem rodou a análise. Adicione na parte de resultado a
+questão de escolher como quer salvar: no Word, SMath…").
 
 Um botão só, na aba 6: o corpo gera nos formatos da última escolha (guardada em "relatorio/formatos"); a seta abre
-"Salvar como…" (caixas de marcar com tudo o que o programa gera a partir da análise) e os atalhos de um formato só.
+"Salvar resultados como…" (nome próprio desde 23/dez: não confunde com Arquivo › Salvar como na tabela de atalhos e
+no Procurar comando; caixas de marcar com tudo o que o programa gera a partir da análise) e os atalhos de um formato só.
 Nada é gerado de novo aqui — cada formato chama o gerador que já existia:
 - Word, SMath Studio, PowerPoint → o Relatório da análise (janela.relatorio, que abre a personalização);
 - Excel → as Tabelas de resultados (nucleo.tabelas_sap.exportar_excel);
@@ -50,7 +51,7 @@ class DialogoSalvarComo(QDialog):
 
     def __init__(self, pai, marcados=None):
         super().__init__(pai)
-        self.setWindowTitle("Salvar como")
+        self.setWindowTitle("Salvar resultados como")
         v = QVBoxLayout(self)
         lb = QLabel("Em que formatos salvar o resultado da análise (a escolha fica guardada para o próximo "
                     "Relatório e para o relatório da Análise otimizada):")
@@ -104,7 +105,8 @@ def salvar(j, formatos=None, perguntar=None) -> dict:
 def exportar_excel(j, perguntar=None):
     """Tabelas de resultados (as mesmas do botão Tabelas) num .xlsx."""
     if not j.proj or not j.proj.rodadas:
-        QMessageBox.information(j, "Salvar como", "Rode a análise primeiro (F5) — as tabelas mostram os resultados.")
+        QMessageBox.information(j, "Salvar resultados como",
+                                "Rode a análise primeiro (F5) — as tabelas mostram os resultados.")
         return None
     from nucleo.tabelas_sap import exportar_excel as gravar_xlsx
     if perguntar is not None:
@@ -120,7 +122,8 @@ def exportar_excel(j, perguntar=None):
 
 
 def salvar_como(j, escolher=None) -> dict | None:
-    """Seta ▾ Salvar como…: escolhe os formatos (grava a escolha) e gera. escolher(diálogo) → bool: testes."""
+    """Seta ▾ Salvar resultados como…: escolhe os formatos (grava a escolha) e gera. escolher(diálogo) → bool:
+    testes."""
     d = DialogoSalvarComo(j)
     ok = escolher(d) if escolher is not None else d.exec() == QDialog.Accepted
     if not ok:
@@ -132,11 +135,11 @@ def salvar_como(j, escolher=None) -> dict | None:
 
 
 def botao_relatorio(j, p, c):
-    """Aba 6: Relatório ▾ (corpo = últimos formatos; seta = Salvar como… e um formato só)."""
+    """Aba 6: Relatório ▾ (corpo = últimos formatos; seta = Salvar resultados como… e um formato só)."""
     j.ac_relatorio = c("relatorio", "Relatório", lambda: salvar(j),
                        "Salvar o resultado da análise nos formatos escolhidos por último (Word, SMath, PowerPoint, "
-                       "Excel, SAP2000…); a seta abre Salvar como")
-    menu = [c("salvar_como", "Salvar como…", lambda: salvar_como(j),
+                       "Excel, SAP2000…); a seta abre Salvar resultados como")
+    menu = [c("salvar_como", "Salvar resultados como…", lambda: salvar_como(j),
               "Escolher os formatos: Word, SMath Studio, PowerPoint, Excel (tabelas), SAP2000, memória do andaime")]
     menu += [c("relatorio", f"Só {FORMATOS[k]}…", lambda k=k: salvar(j, [k]), f"Salvar só em {FORMATOS[k]}")
              for k in FORMATOS]

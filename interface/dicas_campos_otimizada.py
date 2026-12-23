@@ -1,4 +1,4 @@
-"""Textos das dicas animadas dos campos da Análise otimizada e do Salvar como (22/dez) — mesmo formato de
+"""Textos das dicas animadas dos campos da Análise otimizada e do Salvar resultados como (22/dez) — mesmo formato de
 interface.dicas_campos_textos (rótulo → (animação, explicação)); juntados lá em DICAS."""
 from __future__ import annotations
 

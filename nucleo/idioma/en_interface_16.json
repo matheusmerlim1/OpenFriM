@@ -35,7 +35,6 @@
   "Excel — tabelas de resultados (.xlsx)": "Excel — result tables (.xlsx)",
   "SAP2000 (.$2k / .sdb)": "SAP2000 (.$2k / .sdb)",
   "Memória do andaime (SMath)": "Scaffold calculation report (SMath)",
-  "Salvar o resultado da análise nos formatos escolhidos por último (Word, SMath, PowerPoint, Excel, SAP2000…); a seta abre Salvar como": "Save the analysis result in the last chosen formats (Word, SMath, PowerPoint, Excel, SAP2000…); the arrow opens Save as",
   "Em que formatos salvar o resultado da análise (a escolha fica guardada para o próximo Relatório e para o relatório da Análise otimizada):": "Formats in which to save the analysis result (the choice is kept for the next Report and for the Optimized analysis report):",
   "Salvar tabelas de resultados": "Save result tables",
   "Excel (*.xlsx)": "Excel (*.xlsx)",
@@ -68,7 +67,6 @@
   "Aplicar ao modelo": "Apply to model",
   "Põe no seu modelo os valores da variante escolhida na tabela (sem escolha: a ótima). Ctrl+Z desfaz.": "Puts the values of the variant chosen in the table into your model (no choice: the optimum). Ctrl+Z undoes.",
   "Gerar relatório comparativo…": "Generate comparative report…",
-  "O que aumenta e o que diminui em relação ao modelo atual, por norma, com tabelas e gráficos — nos formatos do Salvar como (aba 6): Word, SMath, Excel": "What increases and decreases compared with the current model, per code, with tables and charts — in the Save as formats (tab 6): Word, SMath, Excel",
   "só o modelo atual": "only the current model",
   "cancelando…": "cancelling…",
   "Erro ao rodar as variantes: ": "Error running the variants: ",
@@ -127,7 +125,11 @@
   "aumenta": "increases",
   "diminui": "decreases",
   "igual": "same",
-  "Governa": "Governs"
+  "Governa": "Governs",
+  "Salvar o resultado da análise nos formatos escolhidos por último (Word, SMath, PowerPoint, Excel, SAP2000…); a seta abre Salvar resultados como": "Save the analysis result in the last chosen formats (Word, SMath, PowerPoint, Excel, SAP2000…); the arrow opens Save results as",
+  "O que aumenta e o que diminui em relação ao modelo atual, por norma, com tabelas e gráficos — nos formatos do Salvar resultados como (aba 6): Word, SMath, Excel": "What increases and decreases compared with the current model, per code, with tables and charts — in the Save results as formats (tab 6): Word, SMath, Excel",
+  "Salvar resultados como…": "Save results as…",
+  "Salvar resultados como": "Save results as"
  },
  "modelos": {
   "barra {}: ligação semirrígida (mola k={}) não suportada pelo solver interno — troque o motor para OpenSees (Analisar → Motor), que tem a mola": "member {0}: semi-rigid connection (spring k={1}) not supported by the internal solver — switch the engine to OpenSees (Analyze → Engine), which has the spring",

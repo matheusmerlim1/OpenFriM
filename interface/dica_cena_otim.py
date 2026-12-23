@@ -1,8 +1,8 @@
-"""Cenas do balão animado da Análise otimizada e do Salvar como (22/dez):
+"""Cenas do balão animado da Análise otimizada e do Salvar resultados como (22/dez):
 
 - Análise otimizada: a treliça muda de altura (3 versões, uma após a outra), cada versão vira um ponto no gráfico
   massa × razão e a mais leve abaixo do fator ganha o círculo de "ótima";
-- Salvar como: a página do relatório sai em Word, SMath e Excel, um depois do outro."""
+- Salvar resultados como: a página do relatório sai em Word, SMath e Excel, um depois do outro."""
 from __future__ import annotations
 
 from PySide6.QtCore import QPointF
@@ -61,7 +61,7 @@ SALVAR = Cena((("espera", 0.2), ("mostra", "word", 0.5), ("mostra", "smath", 0.5
 
 
 def salvar_como(q):
-    """Quadro do Salvar como."""
+    """Quadro do Salvar resultados como."""
     e = q.e
     q.poligono([QPointF(20, 20), QPointF(80, 20), QPointF(80, 110), QPointF(20, 110)], "#eceff1", 255, "#90a4ae")
     for k in range(6):

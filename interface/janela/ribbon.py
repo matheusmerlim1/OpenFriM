@@ -187,7 +187,7 @@ class RibbonMixin:
                   c("dividir", "Dividir a tela", lambda: self.dividir_tela("1" if self.vista2 is not None else "h"),
                     "Duas vistas do mesmo modelo, cada uma com o seu resultado (como no SAP2000)")])
         p.grande(jdg.acao_diagnostico(self, c))                    # o que falha e o que fazer (18/dez)
-        botao_relatorio(self, p, c)                                # Relatório ▾ Salvar como (Word, SMath…)
+        botao_relatorio(self, p, c)                                # Relatório ▾ Salvar resultados como…
         p.grande(c("tabela", "Tabelas", self.mostrar_tabelas,
                    "Tabelas de resultados com os nomes e campos do SAP2000 (Display › Show Tables): deslocamentos, "
                    "reações, reação na base, esforços, forças nas pontas, flambagem e aço; exporta para Excel", "Ctrl+T"))
