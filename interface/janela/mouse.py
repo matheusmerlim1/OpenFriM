@@ -222,9 +222,9 @@ class MouseMixin:
                 self._pm_sob = e
                 self.desenhar()
             return
-        if self.proj and (self.esb.ativo or self.esb.escolhendo):
-            try:
-                self.esb.mover(*obj.GetEventPosition())
+        if self.proj and (self.esb.criando_plano or self.esb.ativo or self.esb.escolhendo):
+            try:                                     # Plano aberto: pré-realce do nó/ponto/linha (23/dez)
+                (self.esb.passar_plano_pm if self.esb.criando_plano else self.esb.mover)(*obj.GetEventPosition())
             except Exception:  # noqa: BLE001 — prévia é só visual
                 pass
 
