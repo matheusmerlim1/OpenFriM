@@ -153,9 +153,13 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
     from nucleo import abracadeira_giro as AG       # abraçadeiras que giram: rótula na ponta do tubo 2 (padrão)
     giro = _guardado(cache, "giro", lambda: AG.preparar(m))
     from nucleo.sap.eixos_lote import eixos_lote
-    from nucleo.solver import beta_eixos
     eixos1, eixos2, _ = _guardado(cache, "eixos", lambda: eixos_lote(m, m.barras))   # = m.local2(f), em lote
     comps = _guardado(cache, "comprimentos", lambda: comprimentos_barras(m))   # = √(dx·dx), numa conta só
+    th_sec: dict = {}                                # θ (eixos principais) por seção: só depende dela
+    thetas = [th_sec[b["secao"]] if b["secao"] in th_sec else th_sec.setdefault(b["secao"],
+              angulo_principal(m.secoes[b["secao"]])) for b in m.barras.values()]
+    from nucleo.sap.beta_lote import beta_eixos_lote
+    betas, eixos_el = beta_eixos_lote(eixos1, eixos2, thetas)   # = beta_eixos(M @ e1, M @ e2, θ), em lote
     for ib, (f, b) in enumerate(m.barras.items()):
         s = m.secoes[b["secao"]]
         xi, xj = m.juntas[b["i"]], m.juntas[b["j"]]
@@ -216,11 +220,9 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
                                         mat_id[s["Material"]]))
                 mapa["ligacoes_rigidas"].append(len(mod.barras))
         nos_b.append(nj)
-        # eixos locais do MASTAN2 para β
-        theta = angulo_principal(s)
         # β: y' no eixo 2 do SAP2000 + θ (y' do elemento = eixo principal, 2 girado de θ em torno de 1); R = os eixos
-        # do elemento, os mesmos em todos os trechos (nucleo.solver.beta_eixos: as contas de eixos_locais)
-        beta, R = beta_eixos(SAP_PARA_MASTAN @ e1, SAP_PARA_MASTAN @ e2, theta)
+        # do elemento, os mesmos em todos os trechos (nucleo.sap.beta_lote = nucleo.solver.beta_eixos, bit a bit)
+        theta, beta, R = thetas[ib], betas[ib], eixos_el[ib]
         ids = []
         sec_b, mat_b = secao_de(b["secao"], b.get("mod")), mat_id[s["Material"]]
         for k in range(len(cortes) - 1):
