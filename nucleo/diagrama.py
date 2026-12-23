@@ -146,6 +146,24 @@ def _eixos2(m, barras, k) -> dict:
     return out
 
 
+def _direcoes(U, cache: dict, chaves) -> np.ndarray:
+    """Direção da faixa de cada trecho: o eixo 2 da barra (cache) ou, sem eixos, uma perpendicular qualquer —
+    u × z (ou x, se u quase vertical) / |·|, em lote com as contas de np.cross e np.linalg.norm de um vetor (soma
+    ((0 + w0²) + w1²) + w2², a do produto escalar; 23/dez, testes/test_tempo_diagrama_lote)."""
+    ws = [cache.get(int(f)) for f in chaves] if chaves is not None else [None] * len(U)
+    W = np.empty_like(U)
+    tem = np.array([w is not None for w in ws], bool).reshape(-1)
+    if tem.any():
+        W[tem] = np.array([w for w in ws if w is not None], float).reshape(-1, 3)
+    j = np.flatnonzero(~tem)
+    if len(j):
+        u = U[j]
+        w = np.where((np.abs(u[:, 2]) < 0.99)[:, None], np.cross(u, [0, 0, 1.0]), np.array([1.0, 0, 0]))
+        n = np.sqrt(((0.0 + w[:, 0] * w[:, 0]) + w[:, 1] * w[:, 1]) + w[:, 2] * w[:, 2])
+        W[j] = w / n[:, None]
+    return W
+
+
 def diagrama_elementos(m, pontos, elementos, valores, barras, tamanho: float, fracao: float = 0.08):
     """Diagrama preenchido de um resultado por trecho de barra (tensão, deslocamento…), como o "Frame stresses" do
     SAP2000 em modo diagrama: em cada trecho, faixa no plano 1-2 da barra com altura proporcional ao valor (sinal
@@ -165,15 +183,7 @@ def diagrama_elementos(m, pontos, elementos, valores, barras, tamanho: float, fr
     ok = L >= 1e-9
     k = np.flatnonzero(ok)
     U = U[k] / L[k][:, None]
-    W = np.empty_like(U)
-    cache = _eixos2(m, barras, k)
-    for j, e in enumerate(k.tolist()):
-        w = cache.get(int(barras[e]) if barras is not None else None)
-        if w is None:                                            # sem eixos: perpendicular qualquer
-            u = U[j]
-            w = np.cross(u, [0, 0, 1.0]) if abs(u[2]) < 0.99 else np.array([1.0, 0, 0])
-            w = w / np.linalg.norm(w)
-        W[j] = w
+    W = _direcoes(U, _eixos2(m, barras, k), np.asarray(barras)[k].tolist() if barras is not None else None)
     base = P0[A[k]]
     b0, b1 = base + 0.0 * U, base + L[k][:, None] * U
     h = (v[k] * escala)[:, None] * W

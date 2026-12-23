@@ -90,3 +90,30 @@ def test_extremos_iguais_a_conta_por_barra():
                 antes.append((pi + x * X1[ib] + v * escala * w, v, f))
     assert len(ext) == len(antes) > 0
     assert all(_bits(p, q) and v == u and f == g for (p, v, f), (q, u, g) in zip(ext, antes))
+
+
+def _direcoes_antes(U, cache, chaves):
+    W = np.empty_like(U)
+    for j in range(len(U)):
+        w = cache.get(int(chaves[j]) if chaves is not None else None)
+        if w is None:
+            u = U[j]
+            w = np.cross(u, [0, 0, 1.0]) if abs(u[2]) < 0.99 else np.array([1.0, 0, 0])
+            w = w / np.linalg.norm(w)
+        W[j] = w
+    return W
+
+
+def test_direcoes_iguais_ao_laco():
+    rng = np.random.default_rng(3)
+    U = rng.normal(size=(4000, 3))
+    U[::7] = (0.0, 0.0, 1.0)
+    U[1::7] = (0.0, -0.0, -1.0)
+    U[2::7, 2] = 0.99 * np.linalg.norm(U[2::7, :2], axis=1) / np.sqrt(1 - 0.99 ** 2)
+    U[3::11] = (-0.0, 0.0, 0.5)
+    U /= np.linalg.norm(U, axis=1)[:, None]
+    chaves = rng.integers(0, 600, len(U))
+    cache = {int(f): rng.normal(size=3) for f in range(0, 600, 3)}
+    for c, ch in ((cache, chaves), ({}, chaves), ({}, None), (cache, chaves[:0])):
+        UU = U if ch is None or len(ch) else U[:0]
+        assert _bits(DG._direcoes(UU, c, ch), _direcoes_antes(UU, c, ch))
