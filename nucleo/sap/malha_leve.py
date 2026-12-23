@@ -78,18 +78,27 @@ def _estrutura(pr: dict, entradas: list) -> dict | None:
     entrada é coef[origem]·D — a mesma multiplicação fc·direção de cargas_da_combinacao."""
     if not entradas:
         return None
+    sl, D, tra, nt = _bloco(entradas)
+    return _estrutura_arrays(pr, sl, np.array([e[1] for e in entradas], int), D, tra, nt)
+
+
+def _bloco(entradas: list) -> tuple:
+    """(slot, D (k, 3), trechos (k, T, 4) com zeros depois dos nt válidos, nt) das entradas, na ordem delas."""
     sl = np.array([e[0] for e in entradas], int)
-    ordem = np.argsort(sl, kind="stable")
-    entradas = [entradas[k] for k in ordem]
-    sl = sl[ordem]
-    src = np.array([e[1] for e in entradas], int)
     D = np.array([e[2] for e in entradas], float).reshape(-1, 3)
-    T = max(max(len(e[3]) for e in entradas), 1)
+    T = max(max((len(e[3]) for e in entradas), default=0), 1)
     tra = np.zeros((len(entradas), T, 4))
     nt = np.array([len(e[3]) for e in entradas], int)
     for k, e in enumerate(entradas):
         if e[3]:
             tra[k, :len(e[3])] = e[3]
+    return sl, D, tra, nt
+
+
+def _estrutura_arrays(pr: dict, sl, src, D, tra, nt) -> dict:
+    """_estrutura a partir das entradas já em arrays (na ordem das listas): ordena por barra (estável) e segue."""
+    ordem = np.argsort(sl, kind="stable")
+    sl, src, D, tra, nt = sl[ordem], src[ordem], D[ordem], tra[ordem], nt[ordem]
     nf = len(pr["frames"])
     novo = np.r_[True, sl[1:] != sl[:-1]]
     primeiro = np.full(nf, -1, int)
@@ -126,17 +135,55 @@ def estrutura_casos(pr: dict, m, nomes: tuple, com_peso: bool, pesos: list) -> d
     ch = (nomes, com_peso)
     if ch not in guard:
         slot_de = pr.setdefault("slot_de", {f: k for k, f in enumerate(pr["frames"])})
-        ent = []
-        for k, nome in enumerate(nomes):
-            for cb in padrao(m, nome).barras:
-                if cb.barra in slot_de:
-                    ent.append((slot_de[cb.barra], k, cb.direcao, cb.trechos))
+        blocos = pr.setdefault("blocos", {})       # entradas de cada padrão em arrays, uma vez por molde (rodada 6)
+        lista = []
+        for nome in nomes:
+            if ("padrao", nome) not in blocos:
+                blocos["padrao", nome] = _bloco_est(pr, [(slot_de[cb.barra], 0, cb.direcao, cb.trechos)
+                                                         for cb in padrao(m, nome).barras if cb.barra in slot_de])
+            lista.append(blocos["padrao", nome])
         if com_peso:
-            for f, L, q in pesos:
-                if f in slot_de:
-                    ent.append((slot_de[f], len(nomes), GRAVIDADE, [(0.0, L, q, q)]))
-        guard[ch] = _estrutura(pr, ent)
+            if "peso" not in blocos:               # pesos = os do molde (cargas_da_combinacao, por barra)
+                blocos["peso"] = _bloco_est(pr, [(slot_de[f], 0, GRAVIDADE, [(0.0, L, q, q)]) for f, L, q in pesos
+                                                 if f in slot_de])
+            lista.append(blocos["peso"])
+        guard[ch] = _juntar(pr, lista)
     return guard[ch]
+
+
+def _juntar(pr: dict, lista: list) -> dict | None:
+    """_estrutura das entradas dos blocos em sequência (origem = posição do bloco), a partir da _estrutura de cada
+    bloco sozinho: média e variação de cada (elemento × entrada) não dependem das outras entradas (trechos a mais só
+    somam +0,0), então basta juntar — por elemento, os blocos na ordem e, dentro deles, a ordem do bloco (argsort
+    estável) — e somar à posição na lista da barra as entradas dos blocos anteriores. Os mesmos arrays, bit a bit,
+    que as entradas numa lista só dariam (testes/test_tempo_estrutura_blocos.py)."""
+    partes = [(k, b) for k, b in enumerate(lista) if b is not None]
+    if not partes:
+        return None
+    slot = pr["slot"]
+    antes = np.zeros(len(pr["frames"]), int)
+    e, src, D, pos, med, var = [], [], [], [], [], []
+    for k, (est, cont) in partes:
+        e.append(est["e"])
+        src.append(np.full(len(est["e"]), k, int))
+        D.append(est["D"])
+        pos.append(est["pos"] + antes[slot[est["e"]]])
+        med.append(est["media"])
+        var.append(est["var"])
+        antes = antes + cont
+    e = np.concatenate(e)
+    ordem = np.argsort(e, kind="stable")
+    return {"e": e[ordem], "src": np.concatenate(src)[ordem], "D": np.concatenate(D).reshape(-1, 3)[ordem],
+            "pos": np.concatenate(pos)[ordem], "media": np.concatenate(med)[ordem],
+            "var": np.concatenate(var)[ordem]}
+
+
+def _bloco_est(pr: dict, entradas: list):
+    """(_estrutura do bloco, nº de entradas por barra) ou None se o bloco não tem entrada."""
+    if not entradas:
+        return None
+    sl, D, tra, nt = _bloco(entradas)
+    return _estrutura_arrays(pr, sl, np.zeros(len(sl), int), D, tra, nt), np.bincount(sl, minlength=len(pr["frames"]))
 
 
 def cargas_distribuidas(pr: dict, est: dict | None, coef: np.ndarray, campo: str = "media") -> np.ndarray:
@@ -242,7 +289,8 @@ class MalhaLeve:
         return preparo(self.molde)["restr"].reshape(-1, 6)
 
     def geometria(self):
-        """O Modelo do molde: só a geometria vale (nós, elementos, seções, apoios); as cargas são de outra combinação."""
+        """O Modelo do molde: só a geometria vale (nós, elementos, seções, apoios); as cargas são de outra
+        combinação."""
         return self.molde["modelo"]
 
     def resolver_1a(self, tipo: str = "1a-elastica"):
