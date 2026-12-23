@@ -58,7 +58,8 @@ class DesenhoEsbocoMixin:
         esb = S.esboco_do_modelo(self.m)
         if ls:
             oc = self.j.esbocos_ocultos()                                     # ocultos na árvore (menos o aberto)
-            escondidas = {k for k, ln in enumerate(ls) if ln.get("esboco") in oc and not (self.ativo and self._meu(ln))}
+            from nucleo.visibilidade import linha_oculta                      # esboço ou plano (olho, 23/dez)
+            escondidas = {k for k, ln in enumerate(ls) if linha_oculta(ln, oc) and not (self.ativo and self._meu(ln))}
             outros = [k for k, ln in enumerate(ls) if not self._meu(ln) and k not in escondidas]   # outro esboço: cinza
             fora = set(outros) | escondidas
             cons = [k for k, ln in enumerate(ls) if ln.get("construcao") and not ln["perfil"] and k not in fora]

@@ -1,14 +1,12 @@
 """Árvore flutuante (flyout FeatureManager do SOLIDWORKS): com um PropertyManager aberto (esboço, membro, chapa,
 canto, soldagem, plano, cargas…) a árvore do modelo aparece compacta e semitransparente no canto superior esquerdo da
 vista 3D, recolhível pelo título. É a mesma ArvoreEstudo da árvore principal (mesmo conteúdo, sem duplicar lógica).
-Botão direito → Ocultar / Mostrar num esboço ou perfil; clicar num item o usa como referência no PM aberto."""
+Olho / botão direito → Mostrar / Ocultar; clicar num item o usa como referência no PM aberto."""
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QBrush, QColor
 from PySide6.QtWidgets import QFrame, QToolButton, QVBoxLayout
 
-OCULTAVEIS = ("esboco", "membro")
 
 
 class ArvoreFlutuante(QFrame):
@@ -32,7 +30,6 @@ class ArvoreFlutuante(QFrame):
         self.arvore = ArvoreEstudo()
         self.arvore.setSelectionMode(ArvoreEstudo.SingleSelection)
         v.addWidget(self.arvore)
-        self.arvore.ocultos_vista = j.ocultos_vista          # mesmo conjunto da janela (menu Ocultar/Mostrar)
         self.arvore.escolheu.connect(lambda ch: j.esb.referencia_da_arvore(ch) if ch else None)
         self.arvore.acao.connect(j._arvore_acao)
         self.aberta = True
@@ -46,10 +43,7 @@ class ArvoreFlutuante(QFrame):
 
     def carregar(self, m, titulo: str):
         self.titulo = titulo
-        self.arvore.carregar(m)
-        for it in self.arvore._todos():                        # oculto: texto cinza (como o SW)
-            if it.data(0, Qt.UserRole) in self.arvore.ocultos_vista:
-                it.setForeground(0, QBrush(QColor("#9e9e9e")))
+        self.arvore.carregar(m)                                # olho e texto cinza: arvore_olho.pintar
         self._ajustar()
 
     def _ajustar(self):
@@ -61,15 +55,28 @@ class ArvoreFlutuante(QFrame):
 
 
 class ArvoreFlutuanteMixin:
-    """Liga a árvore flutuante à janela: aparece com PM aberto, some ao fechar. (parte de Janela)."""
+    """Liga a árvore flutuante à janela: aparece com PM aberto, some ao fechar. (parte de Janela).
 
-    ocultos_vista: set = set()
+    Ocultar / mostrar (olho da árvore, 23/dez): o conjunto é do MODELO (m.ocultos_vista, nucleo/visibilidade) —
+    gravado no .$2k e o mesmo nas duas árvores; a janela só o lê."""
+
+    @property
+    def ocultos_vista(self) -> set:
+        proj = getattr(self, "proj", None)
+        if not proj:
+            return set()
+        from nucleo.visibilidade import ocultos
+        return ocultos(proj.sap)
+
+    @ocultos_vista.setter
+    def ocultos_vista(self, valor):
+        proj = getattr(self, "proj", None)
+        if proj:
+            proj.sap.ocultos_vista = set(valor or ())
 
     def arvore_flutuante(self) -> ArvoreFlutuante:
         af = getattr(self, "_arvore_flut", None)
         if af is None:
-            if not isinstance(self.__dict__.get("ocultos_vista"), set):
-                self.ocultos_vista = set()
             af = self._arvore_flut = ArvoreFlutuante(self.vista, self)
         return af
 
@@ -94,31 +101,69 @@ class ArvoreFlutuanteMixin:
             af.hide()
 
     # ---- ocultar / mostrar ------------------------------------------------------------------------------------------
-    def alternar_oculto(self, ch) -> bool:
-        """Ocultar ↔ mostrar o esboço ou o perfil (Membro estrutural) na vista. Devolve True se ficou oculto."""
-        if not isinstance(self.__dict__.get("ocultos_vista"), set):
-            self.ocultos_vista = set()
-        ch = tuple(ch)
-        if ch in self.ocultos_vista:
-            self.ocultos_vista.discard(ch)
+    def alternar_oculto(self, ch, ocultar: bool | None = None, filhos=()) -> bool:
+        """Ocultar ↔ mostrar o item da árvore na vista (olho, menu Mostrar / Ocultar). ocultar dado: define;
+        filhos (Ctrl+clique na pasta): o mesmo para cada um. Devolve True se ficou oculto. Não muda a análise."""
+        if not getattr(self, "proj", None):
+            return False
+        from nucleo import visibilidade as V
+        m, ch = self.proj.sap, tuple(ch)
+        filhos = [tuple(c) for c in filhos]
+        if filhos:                                                      # Ctrl na pasta: cada filho, a pasta não
+            alvo = (not all(V.oculto(m, c) for c in filhos)) if ocultar is None else bool(ocultar)
+            for c in filhos:
+                V.definir(m, c, alvo)
+            V.definir(m, ch, False)
         else:
-            self.ocultos_vista.add(ch)
-        self.arvore.ocultos_vista = self.ocultos_vista
-        if getattr(self, "_arvore_flut", None) is not None:
-            self._arvore_flut.arvore.ocultos_vista = self.ocultos_vista
-            if self._arvore_flut.isVisibleTo(self.vista):
-                self.atualizar_arvore_flutuante()
+            alvo = (not V.oculto(m, ch)) if ocultar is None else bool(ocultar)
+            pasta = V.pasta_de(ch)
+            if not alvo and pasta in V.ocultos(m):                     # mostrar 1 de uma pasta oculta: os outros
+                from interface.estudo_pm.arvore_olho import filhos_ocultaveis   # continuam ocultos
+                V.definir(m, pasta, False)
+                for c in filhos_ocultaveis(self.arvore, pasta):
+                    V.definir(m, c, c != ch)
+            V.definir(m, ch, alvo)
+        self.modificado = True
+        if ch == ("grupo_sapatas",) and getattr(self, "ac_mostrar_sapatas", None) is not None:
+            self.ac_mostrar_sapatas.blockSignals(True)                  # Mostrar sapatas (aba 4) = o olho da pasta
+            self.ac_mostrar_sapatas.setChecked(not alvo)
+            self.ac_mostrar_sapatas.blockSignals(False)
+            self.mostrar_sapatas = not alvo
+        from interface.estudo_pm.arvore_olho import pintar
+        pintar(self.arvore)
+        af = getattr(self, "_arvore_flut", None)
+        if af is not None:
+            pintar(af.arvore)
         self.desenhar()
-        return ch in self.ocultos_vista
+        return alvo
 
     def barras_ocultas(self) -> set:
-        """Barras dos Membros estruturais ocultos (o sólido não é desenhado)."""
-        oc = [c[1:] for c in getattr(self, "ocultos_vista", set()) if c[0] == "membro"]
-        if not oc or not getattr(self, "proj", None):
+        """Barras ocultas (membros, treliças, lingas): o sólido não é desenhado nem clicado."""
+        if not getattr(self, "proj", None):
             return set()
-        from nucleo.arvore_modelo import grupos_membros
-        g = grupos_membros(self.proj.sap)
-        return {f for c in oc for f in g.get(tuple(c), [])}
+        from nucleo.visibilidade import barras_ocultas
+        return barras_ocultas(self.proj.sap)
 
     def esbocos_ocultos(self) -> set:
-        return {c[1] for c in getattr(self, "ocultos_vista", set()) if c[0] == "esboco"}
+        """Nomes dos esboços e planos ocultos (as linhas deles não aparecem, menos as do esboço aberto)."""
+        if not getattr(self, "proj", None):
+            return set()
+        from nucleo.visibilidade import esbocos_ocultos
+        return esbocos_ocultos(self.proj.sap)
+
+    def esconder_ocultos(self, pl) -> None:
+        """Tira da vista os sólidos de chapas/lajes e acessórios ocultos (o esboço os desenha à parte)."""
+        from nucleo import visibilidade as V
+        m = self.proj.sap
+        nomes = [f"chapa_{n}" for n in V.chapas_ocultas(m)] + [f"acc_{n}" for n in V.acessorios_ocultos(m)]
+        if not nomes:
+            return
+        for k in list(pl.renderer.actors):
+            if any(k == n or k.startswith(n + "_") for n in nomes):
+                pl.remove_actor(k)
+
+    @staticmethod
+    def modelo_visivel(m):
+        """Cópia rasa do modelo sem o que está oculto (nucleo.visibilidade.filtrar) — só para desenhar."""
+        from nucleo.visibilidade import filtrar
+        return filtrar(m)

@@ -43,7 +43,8 @@
   "Linhas do esboço viram tubo de andaime (23/dez, saiu do Membro estrutural): Ø48,3 × 3,2 aço, Ø48,3 × 4,0 alumínio ou outro Ø × parede, e quantos tubos juntos na linha (feixe); grupos, material e ✓ como no Membro estrutural": "Las líneas del croquis se vuelven tubos de andamio: Ø48,3 × 3,2 acero, Ø48,3 × 4,0 aluminio u otro Ø × pared, y cuántos tubos juntos en la línea (haz); grupos, material y ✓ como en Miembro estructural",
   "linhas do esboço": "líneas del croquis",
   "2 tubos juntos": "2 tubos unidos",
-  "✓: tubos de andaime": "✓: tubos de andamio"
+  "✓: tubos de andaime": "✓: tubos de andamio",
+  "Mostrar / ocultar na vista (Ctrl+clique no olho da pasta: cada item dela)": "Mostrar / ocultar en la vista (Ctrl+clic en el ojo de la carpeta: cada elemento)"
  },
  "modelos": {
   "Dados da sapata inválidos: {}": "Datos de la zapata inválidos: {0}",

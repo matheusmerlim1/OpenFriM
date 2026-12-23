@@ -81,6 +81,7 @@ class ModeloSAP:
     verificacao: dict = field(default_factory=dict)   # norma escolhida na interface (tabela própria no .$2k)
     cores: dict = field(default_factory=dict)         # cor das linhas por perfil/material (nucleo/cores_modelo.py)
     titulos_vista: dict = field(default_factory=dict)  # títulos da vista editados (nucleo/titulos_vista.py)
+    ocultos_vista: set = field(default_factory=set)   # itens ocultos na vista — olho da árvore (nucleo/visibilidade)
     esboco: dict = field(default_factory=lambda: {"planos": [], "linhas": []})   # nucleo/esboco.py
     origem: dict | None = None                    # documento de onde o modelo saiu (nucleo/origem.py)
     casos: dict = field(default_factory=dict)         # caso de carga → {"tipo", "cargas": [(padrão, fator)]}

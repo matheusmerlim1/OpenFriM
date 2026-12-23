@@ -44,7 +44,8 @@
   "Linhas do esboço viram tubo de andaime (23/dez, saiu do Membro estrutural): Ø48,3 × 3,2 aço, Ø48,3 × 4,0 alumínio ou outro Ø × parede, e quantos tubos juntos na linha (feixe); grupos, material e ✓ como no Membro estrutural": "Sketch lines become scaffold tubes: Ø48.3 × 3.2 steel, Ø48.3 × 4.0 aluminium or any Ø × wall, and how many tubes together on the line (bundle); groups, material and ✓ as in Structural member",
   "linhas do esboço": "sketch lines",
   "2 tubos juntos": "2 tubes together",
-  "✓: tubos de andaime": "✓: scaffold tubes"
+  "✓: tubos de andaime": "✓: scaffold tubes",
+  "Mostrar / ocultar na vista (Ctrl+clique no olho da pasta: cada item dela)": "Show / hide in the view (Ctrl+click the folder's eye: each item in it)"
  },
  "modelos": {
   "Dados da sapata inválidos: {}": "Invalid footing data: {0}",

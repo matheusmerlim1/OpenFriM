@@ -80,9 +80,7 @@ def menu(arv, mn, ch) -> bool:
     from interface.estudo_pm.arvore_concreto import menu as menu_concreto
     if menu_concreto(arv, mn, ch):                       # laje de concreto (22/dez)
         return True
-    if ch[0] in ("esboco", "membro"):
-        oculto = tuple(ch) in getattr(arv, "ocultos_vista", set())
-        mn.addAction("Mostrar" if oculto else "Ocultar", lambda: arv.acao.emit("ocultar", ch))
+    if ch[0] in ("esboco", "membro"):                    # Mostrar / Ocultar: arvore_olho.menu (todos os tipos)
         return False
     if ch[0] == "cantos":
         mn.addAction("Editar tratamento de canto…", lambda: arv.editar.emit(ch))
