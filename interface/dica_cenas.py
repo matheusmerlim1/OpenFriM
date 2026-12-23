@@ -16,6 +16,14 @@ from interface import dica_cena_tubos as T
 from interface.dica_cena import estado
 from interface.dica_quadro import Quadro
 
+
+def _especificas():
+    from interface import (dica_cena_cargas_pre, dica_cena_concreto, dica_cena_ribbon_analise, dica_cena_ribbon_perfil,
+                           dica_cena_ribbon_res, dica_cena_sapata)
+    return (dica_cena_ribbon_perfil, dica_cena_concreto, dica_cena_sapata, dica_cena_cargas_pre,
+            dica_cena_ribbon_analise, dica_cena_ribbon_res)
+
+
 CENAS: dict = {
     "mao": (M.MAO, M.mao),
     "pega_viga": (M.PEGA_VIGA, M.pega_viga),
@@ -46,9 +54,26 @@ CENAS: dict = {
     "otimizada": (O.OTIMIZADA, O.otimizada),
     "salvar_como": (O.SALVAR, O.salvar_como),
 }
+for _m in _especificas():                          # cenas específicas dos botões que caíam na genérica (23/dez)
+    CENAS.update(_m.CENAS)
 POR_NOME: dict = {"Verificar abraçadeiras": "verificar_abrac", "Analisar abraçadeiras": "analisar_abrac",
                   "Cargas EN 12811-1": "cargas_en", "Verificar norma": "verificar_norma",
-                  "Dividir a tela": "dividir_tela", "Cargas": "cargas"}
+                  "Dividir a tela": "dividir_tela", "Cargas": "cargas",
+                  # 23/dez: ícones repetidos (tabela, norma, diagnóstico, distribuída) — cada botão com a sua cena
+                  "Conferir entradas": "conferir_entradas", "Diagnóstico": "diagnostico", "Ver todas as cargas":
+                  "ver_cargas", "Norma e parâmetros": "norma_param", "Nós": "tabela_nos", "Exibição": "exibicao",
+                  "Tabelas": "tabelas_res", "Como o programa calcula": "como_calcula",
+                  "Cargas pré-estabelecidas": "cargas_pre"}
+
+
+def _referencias():
+    from interface.dica_cena_ribbon_res import cenas_referencia
+    ref = cenas_referencia()
+    CENAS.update(ref)
+    POR_NOME.update({k.split(":", 1)[1]: k for k in ref})        # aba 8 Referência: uma cena por norma
+
+
+_referencias()
 
 
 def tem_cena(chave) -> bool:

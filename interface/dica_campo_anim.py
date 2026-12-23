@@ -47,7 +47,8 @@ def _cota(p, a: QPointF, b: QPointF, txt: str, lado: float = -10.0):
         p.drawLine(q, _p(q.x() + sg * (ux * s) - uy * s * 0.5, q.y() + sg * (uy * s) + ux * s * 0.5))
         p.drawLine(q, _p(q.x() + sg * (ux * s) + uy * s * 0.5, q.y() + sg * (uy * s) - ux * s * 0.5))
     m = _p((qa.x() + qb.x()) / 2 + nx * 0.9, (qa.y() + qb.y()) / 2 + ny * 0.9)
-    r = QRectF(m.x() - 24, m.y() - 8, 48, 16)
+    w = max(48.0, p.fontMetrics().horizontalAdvance(txt) + 8.0)         # caixa do tamanho do número (nunca corta)
+    r = QRectF(m.x() - w / 2, m.y() - 8, w, 16)
     p.setPen(Qt.NoPen)
     p.setBrush(QColor(COTA))
     p.drawRoundedRect(r, 3, 3)
@@ -367,10 +368,26 @@ TIPOS = {"comprimento": _comprimento, "altura": _altura, "largura": _largura, "p
          "numero": _numero, "faixa": _faixa}
 
 
+def _especificos() -> dict:
+    """Tipos específicos de cada ferramenta (23/dez): concreto, laje, sapata, cargas pré-estabelecidas…"""
+    from interface import (dica_campo_andaime, dica_campo_concreto, dica_campo_laje, dica_campo_perfil,
+                           dica_cena_cargas_pre, dica_cena_sapata)
+    d = {}
+    for m in (dica_campo_concreto, dica_campo_laje, dica_cena_sapata, dica_cena_cargas_pre, dica_campo_perfil,
+              dica_campo_andaime):
+        d.update(m.TIPOS)
+    return d
+
+
+TIPOS.update(_especificos())
+
+
 def desenhar(p, largura: int, altura: int, chave: str, t: float) -> str:
     """Quadro do tipo ("campo:<tipo>") no instante t (s, em laço). Devolve o tipo desenhado (testes)."""
     tipo = chave.split(":", 1)[-1]
     tipo = tipo if tipo in TIPOS else "numero"
+    from interface import dica_campo_pincel
+    dica_campo_pincel.ULTIMO = None                                   # tipos específicos guardam o quadro (testes)
     p.fillRect(QRectF(0, 0, largura, altura), QColor(FUNDO))
     TIPOS[tipo](p, largura, altura, t)
     _pen(p, "#b0bec5", 1.0)

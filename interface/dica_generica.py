@@ -4,7 +4,7 @@ barrinha, o painel da ferramenta abre ao lado do modelo, o cursor clica em ✓ e
 (resultados: barras coloridas/deformada; demais: barras realçadas)."""
 from __future__ import annotations
 
-from PySide6.QtCore import QPointF, QRectF
+from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QPen
 
 from interface import dica_desenho as D
@@ -78,7 +78,11 @@ def desenhar(p, largura: int, altura: int, t: float, chave: str, icone, titulo: 
         p.fillRect(caixa, QColor("#ffffff"))
         p.setPen(QPen(QColor("#90a4ae"), 1))
         p.drawRect(caixa)
-        D._txt(p, QPointF(x + 4, 41), titulo[:22], "#263238")
+        from interface.dica_texto import caber                     # título inteiro ou com "…", sem perder o começo
+        tit, antes = caber(p, titulo, pw - 40)
+        p.setPen(QColor("#263238"))
+        p.drawText(QRectF(x + 4, 33, pw - 40, 16), Qt.AlignLeft | Qt.AlignVCenter, tit)
+        p.setFont(antes)
         D._pen(p, "#43a047", 2.0)
         ok = QPointF(x + pw - 30, 44)
         p.drawLine(QPointF(ok.x() - 4, ok.y()), QPointF(ok.x() - 1, ok.y() + 3))

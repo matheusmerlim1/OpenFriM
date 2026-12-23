@@ -210,7 +210,7 @@ def test_cada_botao_tem_a_sua_cena(j):
     for (aba, nome), chave in BOTOES.items():
         assert DA.chave_de(j.cm.paginas[aba].botoes[nome]) == chave, nome
     assert DA.chave_de(j.bt_detalhes) == "detalhes_verif"
-    assert DA.chave_de(j.cm.paginas["6 Análise e ajustes"].botoes["Nós"]) == "generico:tabela"   # abre janela
+    assert DA.chave_de(j.cm.paginas["6 Análise e ajustes"].botoes["Nós"]) == "tabela_nos"   # cena própria (23/dez)
 
 
 # ---- Recarregar: o campo muda, o botão acende, o modelo só muda depois do clique ------------------------------------
