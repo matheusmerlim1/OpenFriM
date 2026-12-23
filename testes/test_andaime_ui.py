@@ -376,3 +376,26 @@ def test_incluir_tubo_mostra_o_tubo_antes_do_ok(j, monkeypatch):
     j.esb.aplicar_solda()
     j.desenhar()
     assert "tubo_novo" not in j.vista.renderer.actors
+
+
+def test_contraventamento_reaproveita_pilar_de_outro(j, monkeypatch):
+    """23/dez: "não consigo gerar um contraventamento com os dois tubos da frente porque ele seleciona o conjunto com
+    o contraventamento, não o tubo separado" — a linha (pilar) de um contraventamento serve para outro; editar é
+    clicando num tubo dele."""
+    m = j.proj.sap
+    e = S.esboco_do_modelo(m)
+    S.nova_linha(e, (0, 0, 0), (0, 0, 4000))
+    S.nova_linha(e, (2000, 0, 4000), (2000, 0, 0))
+    S.nova_linha(e, (0, 2000, 0), (0, 2000, 4000))
+    j.ac_contrav.trigger()
+    _cliques(j, monkeypatch, [0, 1])
+    j.esb.clique_trelica(0, 0)
+    j.esb.clique_trelica(0, 0)
+    j.canto._ok()
+    j.ac_contrav.trigger()
+    _cliques(j, monkeypatch, [0, 2])                       # o pilar 0 já é do 1º contraventamento
+    j.esb.clique_trelica(0, 0)
+    assert not j.esb._fs.get("editar") and len(j.esb._fs["linhas"]) == 1
+    j.esb.clique_trelica(0, 0)
+    j.canto._ok()
+    assert [t["tipo"] for t in e["trelicas"]] == ["contrav", "contrav"]

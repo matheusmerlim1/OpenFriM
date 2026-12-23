@@ -111,8 +111,8 @@ CONF_TRELICA = {
                                                        False: "No mesmo nó (eixos se cruzam)"}),
                  ("lig_ext", "Outras peças", "opcao", "nao", LF.OPCOES)]),
     "contrav": ("Contraventamento", "Clique em DUAS linhas do esboço (ex.: dois pilares): horizontais e diagonais "
-                "entre elas, divididas no mesmo nº de painéis. Contraventamento que já existe (ou um tubo dele) abre "
-                "para editar.",
+                "entre elas, divididas no mesmo nº de painéis. A mesma linha pode ter vários (um em cada face); para "
+                "editar um que já existe, clique num tubo dele (diagonal ou horizontal).",
                 [("painel", "Distância máx. entre horizontais", "num", 2000.0, _MM),
                  ("diagonais", "Diagonais", "opcao", "x", A.DIAGONAIS),
                  ("horiz", "Horizontais", "opcao", "todas", A.HORIZONTAIS),
@@ -193,7 +193,7 @@ class AcoesTrelicaMixin:
             lid = ls[k]["id"]
             tipo = TIPOS.get(modo)
             feita = next((t for t in T3.lista(S.esboco_do_modelo(self.m)) if t["tipo"] == tipo and lid in t["linhas"]),
-                         None) if tipo else None
+                         None) if tipo and modo != "contrav" else None    # 23/dez: pilar de um contrav. → outro
             if feita is not None:                                  # editar a que já existe
                 return self._editar_feature(feita)
             if modo in ("torre", "andaime"):                       # contorno fechado: 1 clique; senão linha a linha
