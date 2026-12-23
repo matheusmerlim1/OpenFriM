@@ -24,7 +24,8 @@ def tabela_antiga(msap, mapa, res, caso):
                     F[a], F[b] = c * F[a] - sn * F[b], sn * F[a] + c * F[b]
             for x, P, V2, V3, T, M2, M3 in ((est[k], -F[0], -F[1], -F[2], -F[3], F[4], -F[5]),
                                             (est[k + 1], F[6], F[7], F[8], F[9], -F[10], F[11])):
-                if lin and lin[-1]["Frame"] == f and abs(lin[-1]["Station"] - x) < 1e-6:
+                if lin and lin[-1]["Frame"] == f and abs(lin[-1]["Station"] - x) < 1e-6 and \
+                        not any(abs(x - y) < 1e-6 for y in info.get("saltos") or ()):    # 2 lados da força (23/dez)
                     continue
                 lin.append(dict(Frame=f, Station=x, OutputCase=caso, P=P / 1e3, V2=V2 / 1e3, V3=V3 / 1e3,
                                 T=T / 1e6, M2=M2 / 1e6, M3=M3 / 1e6))

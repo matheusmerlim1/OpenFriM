@@ -13,6 +13,7 @@ import numpy as np
 import pytest
 
 from nucleo.conversor_sap import ler_sap
+from nucleo.opensees import OPENSEES
 from nucleo.projeto import Projeto
 from nucleo.sap.mastan import montar_mastan
 from nucleo.solver import flambagem_elastica, resolver_1a_ordem
@@ -131,6 +132,21 @@ def test_1a_igual_ao_sap(tmp_path):
     assert (d["6"]["U1"], d["6"]["U3"]) == pytest.approx((8.548062367, -0.183823529), rel=1e-4)
     va = {round(float(e["Station"]), 3): e for e in p.esforcos(rod) if p.sap.nome_barra(e["Frame"]) == "VA"}
     assert (float(va[0.0]["V2"]), float(va[2100.0]["M3"])) == pytest.approx((-37.25, 69.18), rel=1e-4)
+
+
+def test_cortante_dos_dois_lados_da_carga_pontual(tmp_path):
+    """Viga VA (6 m) com 20 kN a 0,35·L: o SAP2000 dá DUAS linhas em x = 2100 mm, V2 = −25,1 (antes da carga) e
+    −5,1 kN (depois), com o mesmo M3 = 69,18 kN·m; antes o programa dava só −25,1. Nas outras estações internas
+    (malha de 500 mm, sem força concentrada) segue uma linha só, como o SAP2000 sem malha."""
+    p = _proj(tmp_path, "cargas", CARGAS)
+    for motor in ("interno",) + (("opensees",) if OPENSEES.exists() else ()):
+        rod = p.rodar("C1", "1a", motor)
+        va = [e for e in p.esforcos(rod) if p.sap.nome_barra(e["Frame"]) == "VA"]
+        xs = [round(float(e["Station"]), 3) for e in va]
+        assert [x for x in xs if xs.count(x) > 1] == [2100.0, 2100.0]
+        a, b = (e for e in va if round(float(e["Station"]), 3) == 2100.0)
+        assert (float(a["V2"]), float(b["V2"])) == pytest.approx((-25.1, -5.1), abs=1e-3)
+        assert float(a["M3"]) == pytest.approx(float(b["M3"])) == pytest.approx(69.18, rel=1e-4)
 
 
 # λ do SAP2000 (caso Buckling com as cargas de C1): sem malha (AutoMesh só nos nós, como os modelos do usuário) e com

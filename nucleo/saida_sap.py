@@ -62,10 +62,12 @@ def _estrutura(msap, mapa) -> dict:
         u = centro_cisalhamento_u(msap.secoes[msap.barras[f]["secao"]]) if gira_180(msap, f) else None
         est = info["estacoes"]
         ths = theta_elementos(info)
+        saltos = info.get("saltos") or ()
         for k, e in enumerate(info["elementos"]):
             for x, ld in ((est[k], 0), (est[k + 1], 1)):
-                if fr and fr[-1] == f and abs(xs[-1] - x) < 1e-6:
-                    continue          # estação interna repetida (mesmo valor dos dois lados, salvo carga concentrada)
+                if fr and fr[-1] == f and abs(xs[-1] - x) < 1e-6 and not any(abs(x - y) < 1e-6 for y in saltos):
+                    continue          # estação interna repetida: mesmo valor dos dois lados; com força concentrada
+                    # (pontual, nó intermediário) ficam as duas linhas, o lado de cá e o de lá, como no SAP2000
                 fr.append(f)
                 xs.append(x)
                 el.append(e - 1)
