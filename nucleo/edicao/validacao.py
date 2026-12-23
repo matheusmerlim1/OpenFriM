@@ -1,8 +1,8 @@
 """Validação do modelo antes da análise."""
 from __future__ import annotations
-import numpy as np
 from nucleo.conversor_sap import ModeloSAP
 from nucleo.edicao.links_cargas import nos_com_link
+from nucleo.sap.nos_meio_lote import comprimentos
 
 
 def validar(m: ModeloSAP) -> list[str]:
@@ -13,12 +13,16 @@ def validar(m: ModeloSAP) -> list[str]:
         err.append("modelo sem barras")
     if not m.restricoes:
         err.append("nenhum apoio definido")
-    for f, b in m.barras.items():
+    J = m.juntas                       # comprimentos numa conta só = np.linalg.norm bit a bit (rodada 7 de tempo:
+    com_nos = [b["i"] in J and b["j"] in J for b in m.barras.values()]          # 17 mil norm a cada edição)
+    ok = [b for b, c in zip(m.barras.values(), com_nos) if c]
+    nulo = iter((comprimentos([J[b["i"]] for b in ok], [J[b["j"]] for b in ok]) < 1e-6).tolist() if ok else [])
+    for (f, b), c in zip(m.barras.items(), com_nos):
         if b.get("secao") not in m.secoes:
             err.append(f"barra {f}: seção '{b.get('secao')}' não definida")
-        if b["i"] not in m.juntas or b["j"] not in m.juntas:
+        if not c:
             err.append(f"barra {f}: nó inexistente")
-        elif np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]]) < 1e-6:
+        elif next(nulo):
             err.append(f"barra {f}: comprimento nulo")
     for nm, s in m.secoes.items():
         if s.get("Material") not in m.materiais:
