@@ -50,7 +50,9 @@ def _arrays(leve) -> tuple:
 def _plano(leve) -> bool:
     """A mesma regra de MalhaLeve.resolver_1a: pórtico plano XY sem carga nem recalque fora do plano."""
     from .sap.malha_leve import preparo
-    return bool(preparo(leve.molde)["plano_geo"] and not (leve.F[:, 2:5].any() or leve.pres[:, 2:5].any()))
+    from .solver_lote import carga_fora_do_plano
+    return bool(preparo(leve.molde)["plano_geo"] and not (leve.F[:, 2:5].any() or leve.pres[:, 2:5].any())
+                and not carga_fora_do_plano(leve.molde["modelo"], leve.w, leve.dw))
 
 
 def soma_linear(leve, pats: list, fcs: list) -> bool:

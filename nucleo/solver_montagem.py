@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 
 from .modelo import Modelo, Resultados
+from .solver_lote import carga_fora_do_plano
 from .solver import GDL_ESPARSO, _areas, _kg_barra, _sem_rigidez, _vinculos, dados_barra
 
 
@@ -47,6 +48,15 @@ def _resolver(K: np.ndarray, F: np.ndarray) -> np.ndarray:
         raise np.linalg.LinAlgError(str(e)) from None
 
 
+def _plano(mod: Modelo) -> bool:
+    """Pórtico plano XY (como o MASTAN2): trava UZ, RX, RY. Eixo principal fora do plano (cantoneira), carga nodal,
+    recalque ou carga de barra fora do plano (solver_lote.carga_fora_do_plano): 3D."""
+    return (not getattr(mod, "cascas", None) and not getattr(mod, "restricoes_lin", None)
+            and all(no.z == 0 for no in mod.nos)
+            and not any(no.carga[g] or no.recalque[g] for no in mod.nos for g in (2, 3, 4))
+            and all(abs(np.sin(2 * b.beta)) < 1e-9 for b in mod.barras) and not carga_fora_do_plano(mod))
+
+
 def resolver_1a(mod: Modelo, tipo: str = "1a-elastica") -> Resultados:
     n = len(mod.nos)
     ndof = 6 * n
@@ -69,9 +79,7 @@ def resolver_1a(mod: Modelo, tipo: str = "1a-elastica") -> Resultados:
         _areas(mod, K)
         _vinculos(mod, K)
     restr = np.array([r for no in mod.nos for r in no.restricao])
-    if (not getattr(mod, "cascas", None) and not getattr(mod, "restricoes_lin", None)
-            and all(no.z == 0 for no in mod.nos) and not any(no.carga[g] or no.recalque[g] for no in mod.nos for g in (2, 3, 4))
-            and all(abs(np.sin(2 * b.beta)) < 1e-9 for b in mod.barras)):   # eixo principal fora do plano (cantoneira): 3D
+    if _plano(mod):
         restr = restr.copy()          # pórtico plano XY (como o MASTAN2): trava UZ, RX, RY
         for g in (2, 3, 4):
             restr[g::6] = True
@@ -121,9 +129,7 @@ def _montar(mod: Modelo, forcas_normais: np.ndarray | None):
 
 def _gdl_livres(mod: Modelo, K: np.ndarray):
     restr = np.array([r for no in mod.nos for r in no.restricao])
-    if (not getattr(mod, "cascas", None) and not getattr(mod, "restricoes_lin", None)
-            and all(no.z == 0 for no in mod.nos) and not any(no.carga[g] or no.recalque[g] for no in mod.nos for g in (2, 3, 4))
-            and all(abs(np.sin(2 * b.beta)) < 1e-9 for b in mod.barras)):   # eixo principal fora do plano (cantoneira): 3D
+    if _plano(mod):
         restr = restr.copy()
         for g in (2, 3, 4):
             restr[g::6] = True

@@ -313,7 +313,8 @@ class MalhaLeve:
         pr = preparo(self.molde)
         mod = self.molde["modelo"]
         est = SL.estrutura(mod, pr["chave"])
-        plano = pr["plano_geo"] and not (self.F[:, 2:5].any() or self.pres[:, 2:5].any())
+        plano = (pr["plano_geo"] and not (self.F[:, 2:5].any() or self.pres[:, 2:5].any())
+                 and not SL.carga_fora_do_plano(mod, self.w, self.dw))
         restr = pr["restr"].copy()
         if plano:
             for g in (2, 3, 4):

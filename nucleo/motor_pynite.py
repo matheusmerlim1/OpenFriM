@@ -54,10 +54,11 @@ def _exigir():
 
 def plano_xy(mod: Modelo) -> bool:
     """Pórtico plano XY (como o MASTAN2 e o solver interno): aí UZ, RX e RY ficam travados."""
+    from .solver_lote import carga_fora_do_plano
     return (not getattr(mod, "cascas", None) and not getattr(mod, "restricoes_lin", None)
             and all(no.z == 0 for no in mod.nos)
             and not any(no.carga[g] or no.recalque[g] for no in mod.nos for g in (2, 3, 4))
-            and all(abs(np.sin(2 * b.beta)) < 1e-9 for b in mod.barras))
+            and all(abs(np.sin(2 * b.beta)) < 1e-9 for b in mod.barras) and not carga_fora_do_plano(mod))
 
 
 def nao_suportado(mod: Modelo) -> list[str]:
