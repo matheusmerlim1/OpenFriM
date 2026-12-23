@@ -48,3 +48,14 @@ def test_espalhar_tempo_folgado():
     t0 = time.perf_counter()
     VistaMixin._espalhar(pts, val, 200.0)
     assert time.perf_counter() - t0 < 10.0                       # medido: ~0,1 s (antes: ~10 s)
+
+
+def test_espalhar_grade_enorme_e_grande_igual_ao_antigo():
+    """23/dez: célula da grade como um inteiro (sem tuplas) — dist minúscula (inteiros do Python) e modelo grande."""
+    r = np.random.default_rng(4)
+    pts = r.uniform(-3e6, 3e6, (300, 3))
+    val = r.normal(size=300)
+    assert VistaMixin._espalhar(pts, val, 1e-9) == _espalhar_antigo(pts, val, 1e-9)
+    pts = r.uniform(0, 4000, (1500, 3)).round(-1)
+    val = r.normal(size=1500)
+    assert VistaMixin._espalhar(pts, val, 120.0) == _espalhar_antigo(pts, val, 120.0)

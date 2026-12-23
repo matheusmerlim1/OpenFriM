@@ -230,14 +230,20 @@ class VistaMixin:
                 if all(np.linalg.norm(pts[k] - pts[e]) >= dist for e in esc):
                     esc.append(k)
             return esc
-        cel = [tuple(c) for c in np.floor(P / (dist * 1.000001)).astype(np.int64).tolist()]   # lado > dist
-        viz = list(product((-1, 0, 1), repeat=P.shape[1]))
+        C = np.floor(P / (dist * 1.000001)).astype(np.int64)                          # lado > dist
+        C -= C.min(axis=0, initial=0) - 1 if len(C) else 0                            # células ≥ 1
+        B = int(C.max(initial=0)) + 2
+        peso = [B ** (P.shape[1] - 1 - a) for a in range(P.shape[1])]
+        if B ** P.shape[1] < 2 ** 62:                     # célula → um inteiro (23/dez: sem tuplas)
+            cel = (C @ np.array(peso, np.int64)).tolist() if len(C) else []
+        else:                                             # grade enorme (dist minúscula): inteiros do Python
+            cel = [sum(x * w for x, w in zip(c, peso)) for c in C.tolist()]
+        viz = [sum(d * w for d, w in zip(dd, peso)) for dd in product((-1, 0, 1), repeat=P.shape[1])]
         grade: dict = {}
         esc = []
-        for k in ordem:
+        for k in ordem.tolist():
             c = cel[k]
-            if all(np.linalg.norm(pts[k] - pts[e]) >= dist
-                   for d in viz for e in grade.get(tuple(a + b for a, b in zip(c, d)), ())):
+            if all(np.linalg.norm(pts[k] - pts[e]) >= dist for d in viz for e in grade.get(c + d, ())):
                 esc.append(k)
                 grade.setdefault(c, []).append(k)
         return esc
