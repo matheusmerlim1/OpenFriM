@@ -90,15 +90,20 @@ def diagrama_elementos(m, pontos, elementos, valores, barras, tamanho: float, fr
     v = np.asarray(valores, float)
     vmax = float(np.max(np.abs(v))) if len(v) else 0.0
     escala = fracao * tamanho / vmax if vmax > 0 else 0.0
-    P, F, V = [], [], []
+    if not len(E):
+        return np.zeros((0, 3)), np.zeros(0, int), np.zeros(0)
+    # em lote (23/dez: ~0,5 s por desenho no andaime de 37 mil elementos): cada trecho tem o mesmo valor nas duas
+    # pontas, então faixa() dá sempre o retângulo b0, b1, b1 + v·e·w, b0 + v·e·w — as mesmas contas, por linha
+    A, B = E[:, 0], E[:, 1]
+    U = P0[B] - P0[A]
+    L = np.linalg.norm(U, axis=1)
+    ok = L >= 1e-9
+    k = np.flatnonzero(ok)
+    U = U[k] / L[k][:, None]
+    W = np.empty_like(U)
     cache = {}
-    for k, (a, b) in enumerate(E):
-        u = P0[b] - P0[a]
-        L = float(np.linalg.norm(u))
-        if L < 1e-9:
-            continue
-        u = u / L
-        f = int(barras[k]) if barras is not None else None
+    for j, e in enumerate(k.tolist()):
+        f = int(barras[e]) if barras is not None else None
         if f not in cache:
             try:
                 cache[f] = m.eixos(f)[1] if f in m.barras else None
@@ -106,14 +111,14 @@ def diagrama_elementos(m, pontos, elementos, valores, barras, tamanho: float, fr
                 cache[f] = None
         w = cache[f]
         if w is None:                                            # sem eixos: perpendicular qualquer
+            u = U[j]
             w = np.cross(u, [0, 0, 1.0]) if abs(u[2]) < 0.99 else np.array([1.0, 0, 0])
             w = w / np.linalg.norm(w)
-        pts, faces, vals = faixa(P0[a], u, w, [(0.0, v[k]), (L, v[k])], escala)
-        n0 = len(P)
-        P += pts
-        V += vals
-        i = 0
-        while i < len(faces):
-            F += [faces[i]] + [n0 + x for x in faces[i + 1:i + 1 + faces[i]]]
-            i += faces[i] + 1
-    return np.array(P, float).reshape(-1, 3), np.array(F, int), np.array(V, float)
+        W[j] = w
+    base = P0[A[k]]
+    b0, b1 = base + 0.0 * U, base + L[k][:, None] * U
+    h = (v[k] * escala)[:, None] * W
+    P = np.stack([b0, b1, b1 + h, b0 + h], axis=1).reshape(-1, 3)
+    n0 = 4 * np.arange(len(k))[:, None]
+    F = (np.array([3, 0, 1, 2, 3, 0, 2, 3])[None, :] + n0 * np.array([0, 1, 1, 1, 0, 1, 1, 1])[None, :]).ravel()
+    return P, F.astype(int), np.repeat(v[k], 4)
