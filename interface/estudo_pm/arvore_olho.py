@@ -19,6 +19,7 @@ COLUNA = 1
 CINZA = "#9e9e9e"
 DICA = "Mostrar / ocultar na vista (Ctrl+clique no olho da pasta: cada item dela)"
 _ICONES: dict = {}
+_CINZA_ROLE = Qt.UserRole + 7
 
 
 def icone_olho(aberto: bool, tam: int = 16) -> QIcon:
@@ -85,7 +86,12 @@ def pintar(arv):
             herdado = pai is not None and V.ocultavel(pai.data(0, Qt.UserRole) or ()) and \
                 V.oculto(m, pai.data(0, Qt.UserRole))
             cinza = oc or herdado
-            it.setForeground(0, QBrush(QColor(CINZA)) if cinza else QBrush())
+            if cinza:                                                  # só mexe na cor que ele mesmo pôs (o
+                it.setForeground(0, QBrush(QColor(CINZA)))             # vermelho do erro fica)
+                it.setData(COLUNA, _CINZA_ROLE, True)
+            elif it.data(COLUNA, _CINZA_ROLE):
+                it.setForeground(0, QBrush())
+                it.setData(COLUNA, _CINZA_ROLE, False)
     finally:
         arv._carregando = antes
 
