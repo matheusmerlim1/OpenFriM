@@ -69,7 +69,10 @@
   "Mostrar / ocultar na vista (Ctrl+clique no olho da pasta: cada item dela)": "Mostrar / ocultar en la vista (Ctrl+clic en el ojo de la carpeta: cada elemento)",
   "Membro estrutural — tubo de andaime": "Miembro estructural — tubo de andamio",
   "Seleção (tubo de andaime: tubo › tubos na linha)": "Selección (tubo de andamio: tubo › tubos en la línea)",
-  "Editar o tubo: Ø e parede quaisquer (Personalizado)": "Editar el tubo: Ø y pared cualesquiera (Personalizado)"
+  "Editar o tubo: Ø e parede quaisquer (Personalizado)": "Editar el tubo: Ø y pared cualesquiera (Personalizado)",
+  "já majorada: × 1,0": "ya mayorada: × 1,0",
+  "serviço: × γf 1,4": "servicio: × γf 1,4",
+  "M análise": "M análisis"
  },
  "modelos": {
   "Dados da sapata inválidos: {}": "Datos de la zapata inválidos: {0}",

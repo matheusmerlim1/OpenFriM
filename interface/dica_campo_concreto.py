@@ -296,6 +296,20 @@ def _fissurada(q, t):
     etiqueta(q, QPointF(130, 110), q.destaque, "#c51162")
 
 
+def _majorada(q, t):
+    """Combinação já majorada (ELU): desmarcada, o esforço da análise × γf 1,4; marcada, usado como sai (× 1,0)."""
+    ja = degrau(t, 2, 1.5) == 1
+    secao_concreto(q, QRectF(30, 22, 60, 92), 7, 3, 3)
+    x0, y = 130.0, 96.0
+    base = 60.0                                            # Md da análise (px)
+    q.linha(QPointF(x0, y), QPointF(x0 + base, y), "#90a4ae", 8.0)
+    if not ja:
+        q.linha(QPointF(x0 + base, y), QPointF(x0 + base * 1.4, y), "#c51162", 8.0)
+    etiqueta(q, QPointF(x0 + 45, y - 22), "M análise", "#455a64")
+    q.destaque = "já majorada: × 1,0" if ja else "serviço: × γf 1,4"
+    etiqueta(q, QPointF(180, 40), q.destaque, "#2e7d32" if ja else "#c51162")
+
+
 TIPOS = {"conc_b": campo(partial(_dim, var="b")), "conc_h": campo(partial(_dim, var="h")),
          "conc_D": campo(partial(_dim, var="D")), "conc_forma": campo(_forma),
          "conc_cob_sup": campo(partial(_cob, face="sup")), "conc_cob_inf": campo(partial(_cob, face="inf")),
@@ -310,4 +324,4 @@ TIPOS = {"conc_b": campo(partial(_dim, var="b")), "conc_h": campo(partial(_dim, 
          "conc_ramos2": campo(partial(_ramos, dirv="v")), "conc_ramos3": campo(partial(_ramos, dirv="h")),
          "conc_grampos": campo(partial(_ramos, dirv="g")), "conc_check": campo(_check),
          "conc_clique": campo(_clique), "conc_nome": campo(_nome), "conc_material": campo(_material),
-         "conc_fiss": campo(_fissurada)}
+         "conc_fiss": campo(_fissurada), "conc_majorada": campo(_majorada)}

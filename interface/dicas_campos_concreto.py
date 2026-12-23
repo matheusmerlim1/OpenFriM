@@ -85,7 +85,7 @@ DICAS_CONCRETO: dict[str, tuple[str, str]] = {
     "Barras da seção": ("conc_clique",
         "Clique no desenho: num ponto vazio põe uma barra (da bitola ao lado); numa barra, "
                         "tira. As barras a mais/a menos ficam guardadas junto com o arranjo."),
-    "Combinação já majorada (ELU)": ("opcao",
+    "Combinação já majorada (ELU)": ("conc_majorada",
         "Marque se os fatores desta combinação já são de cálculo (ex.: 1,4·G + 1,4·Q da NBR, 1,2·D + 1,6·L). "
         "Marcada: pilares, vigas, lajes e sapatas de concreto usam os esforços como saem da análise. Desmarcada "
         "(serviço): multiplicam por γf = 1,4. Solo, tombamento e escorregamento da sapata usam sempre a carga de "

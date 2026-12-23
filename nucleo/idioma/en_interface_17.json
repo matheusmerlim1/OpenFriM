@@ -70,7 +70,10 @@
   "Mostrar / ocultar na vista (Ctrl+clique no olho da pasta: cada item dela)": "Show / hide in the view (Ctrl+click the folder's eye: each item in it)",
   "Membro estrutural — tubo de andaime": "Structural member — scaffold tube",
   "Seleção (tubo de andaime: tubo › tubos na linha)": "Selection (scaffold tube: tube › tubes in the line)",
-  "Editar o tubo: Ø e parede quaisquer (Personalizado)": "Edit the tube: any Ø and wall (Custom)"
+  "Editar o tubo: Ø e parede quaisquer (Personalizado)": "Edit the tube: any Ø and wall (Custom)",
+  "já majorada: × 1,0": "already factored: × 1.0",
+  "serviço: × γf 1,4": "service: × γf 1.4",
+  "M análise": "M analysis"
  },
  "modelos": {
   "Dados da sapata inválidos: {}": "Invalid footing data: {0}",
