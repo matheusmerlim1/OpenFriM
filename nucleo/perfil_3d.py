@@ -169,8 +169,10 @@ def _no_espaco(xi, r, c, e2, e3) -> np.ndarray:
     return xi + (r[:, 0:1] + c[0]) * e3 + (r[:, 1:2] + c[1]) * e2
 
 
-def solido(m, f: int):
-    """(anéis 3D na ponta i, vetor do eixo) da barra f do modelo."""
+def solido(m, f: int, locais: dict | None = None):
+    """(anéis 3D na ponta i, vetor do eixo) da barra f do modelo. locais = {} levado de uma barra à outra (desenho do
+    modelo inteiro): os anéis e a inserção (aneis_locais) uma vez por seção e cardinal — as mesmas contas, só os
+    eixos mudam (rodada 15: ~40 % do abrir um modelo médio era o centroide da mesma seção barra a barra)."""
     b = m.barras[f]
     s = m.secoes.get(b.get("secao"), {})
     xi, xj = m.juntas[b["i"]], m.juntas[b["j"]]
@@ -178,4 +180,11 @@ def solido(m, f: int):
         from .conversor_sap import deslocamentos_no
         oi, oj = deslocamentos_no(m, f)
         xi, xj = xi + oi, xj + oj
-    return aneis_3d(xi, xj, s, int(b.get("cardinal", 10) or 10), float(b.get("ang", 0.0) or 0.0)), xj - xi
+    card = int(b.get("cardinal", 10) or 10)
+    loc = None
+    if locais is not None:
+        ch = (b.get("secao"), card)
+        if ch not in locais:
+            locais[ch] = aneis_locais(s, card)
+        loc = locais[ch]
+    return aneis_3d(xi, xj, s, card, float(b.get("ang", 0.0) or 0.0), loc), xj - xi

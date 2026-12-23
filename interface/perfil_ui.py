@@ -175,9 +175,10 @@ def malha_modelo(m, barras=None) -> pv.PolyData | None:
     e = getattr(m, "esboco", None) or {}
     from nucleo import cantos as K
     cortes = K.planos_de_corte(m, e) if e.get("cantos") or e.get("aparos") else {}   # canto e Aparar/Estender
+    locais = {}                                   # anéis por seção e cardinal, uma vez (P.solido)
     for f in barras:
         try:
-            rs, vet = P.solido(m, f)
+            rs, vet = P.solido(m, f, locais)
         except (KeyError, ZeroDivisionError, ValueError, FloatingPointError):
             continue
         ci, cj = cortes.get((f, "i")), cortes.get((f, "j"))
