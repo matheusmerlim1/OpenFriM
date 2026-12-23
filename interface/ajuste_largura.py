@@ -108,6 +108,7 @@ def _ajustar_combo(cb):
             larg = cb.minimumSizeHint().width()
         else:
             larg = min(_texto_combo(cb), _MIN_COMBO)
+        larg = max(larg, cb.property("aj_min_painel") or 0)            # mínimo que o próprio painel pôs
         if cb.currentText() and not cb.toolTip():
             cb.setToolTip(cb.currentText())
         if cb.minimumWidth() != larg:
@@ -241,6 +242,7 @@ def adaptar(pagina: QWidget) -> None:
             _encolher(w, min(_MIN_BOTAO, w.sizeHint().width()))         # texto quebra/abrevia com a dica
             w.installEventFilter(_FILTRO)
         elif isinstance(w, QComboBox):
+            w.setProperty("aj_min_painel", w.minimumWidth())            # ex.: Link › cinta: o maior nome
             if w.view().minimumWidth() < 260:
                 w.view().setMinimumWidth(260)
             if w.sizeAdjustPolicy() != QComboBox.AdjustToContents and w.sizeAdjustPolicy() != \
