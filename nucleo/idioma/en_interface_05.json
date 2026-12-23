@@ -36,7 +36,7 @@
   "Detalhes da verificação (parcelas da razão)…": "Check details (ratio terms)…",
   "Perfil da barra e quanto cada esforço (força normal, flexão M33 e M22) soma na razão, como o Steel Design Details do SAP2000 (também: botão direito sobre a barra)": "Member section and how much each internal force (axial force, bending M33 and M22) adds to the ratio, like SAP2000 Steel Design Details (also: right button on the member)",
   "Detalhes da verificação": "Check details",
-  "Clique numa barra verificada: rode a verificação pela norma (Razão (norma), aba 7 Resultados) ou Analisar abraçadeiras primeiro.": "Click a checked member: run the code check (Ratio (code), 7 Results tab) or Analyze couplers first.",
+  "Clique numa barra verificada: rode a verificação pela norma (Razão (norma), aba 7 Resultados) ou Analisar abraçadeiras (aba 3) primeiro.": "Click a checked member: run the code check (Ratio (code), 7 Results tab) or Analyze couplers (tab 3) first.",
   "Parcela": "Term",
   "Expressão": "Expression",
   "% do total": "% of total",

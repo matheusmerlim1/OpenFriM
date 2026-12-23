@@ -289,7 +289,8 @@ class DialogoEN12811(QDialog):
 
 
 def abrir(jan, preencher=None):
-    """Botão "Cargas EN 12811-1" (aba 5): diálogo → padrões e combinações; preencher(diálogo) → bool (testes)."""
+    """Botão "Cargas EN 12811-1" (aba 3, grupo Cargas de andaime): diálogo → padrões e combinações;
+    preencher(diálogo) → bool (testes)."""
     if not jan.proj:
         jan.novo()
     m = jan.proj.sap

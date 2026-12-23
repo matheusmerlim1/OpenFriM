@@ -233,7 +233,7 @@ def _link(j, item, preencher=None):
 
 def _abracadeira(j, item, preencher=None):
     nos, _ = _ids(j, item)
-    _aba(j, "7")
+    _aba(j, "3")                                                  # Analisar abraçadeiras: aba 3 (23/dez)
     if nos:
         j.escolher_abracadeira(nos[0])
     return j.abracadeiras(preencher)
@@ -256,7 +256,7 @@ ALVOS = {
     "barras": ("2 Perfil › painel Barras, com a barra do problema", _barras),
     "areas": ("2 Perfil › painel Áreas", _areas),
     "link": ("5 Fixações e cargas › Link", _link),
-    "abracadeira": ("7 Resultados › Analisar abraçadeiras, com a abraçadeira escolhida", _abracadeira),
+    "abracadeira": ("3 Treliça e pau de carga › Analisar abraçadeiras, com a abraçadeira escolhida", _abracadeira),
 }
 
 

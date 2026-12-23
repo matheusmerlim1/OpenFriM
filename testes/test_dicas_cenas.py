@@ -13,7 +13,7 @@ from interface.dica_cena import SEGURAR, Cena, duracao, estado, nomes  # noqa: E
 # ferramenta que GERA algo: no fim tem mais elementos desenhados que no começo (as outras recolorem ou tiram)
 GERAM = ("mao", "pega_viga", "plataforma", "guarda_corpo",
          "andaime", "torre", "trelica", "contrav", "tubo", "incluir_tubo", "cabo",
-         "verificar_abrac", "detalhes_verif", "cargas_en", "comparar", "membro", "combinacao", "cargas")
+         "verificar_abrac", "detalhes_verif", "cargas_en", "ligar_tubos", "comparar", "membro", "combinacao", "cargas")
 # botão da faixa → cena (aba, nome do botão)
 BOTOES = {("3 Treliça e pau de carga", "Mão francesa"): "mao", ("3 Treliça e pau de carga", "Pega viga"): "pega_viga",
           ("3 Treliça e pau de carga", "Plataforma"): "plataforma", ("3 Treliça e pau de carga", "Andaime"): "andaime",
@@ -24,8 +24,9 @@ BOTOES = {("3 Treliça e pau de carga", "Mão francesa"): "mao", ("3 Treliça e 
           ("3 Treliça e pau de carga", "Remover tubo"): "remover_tubo",
           ("3 Treliça e pau de carga", "Incluir tubo"): "incluir_tubo", ("3 Treliça e pau de carga", "Cabo"): "cabo",
           ("3 Treliça e pau de carga", "Verificar abraçadeiras"): "verificar_abrac",
-          ("5 Fixações e cargas", "Cargas EN 12811-1"): "cargas_en",
-          ("7 Resultados", "Analisar abraçadeiras"): "analisar_abrac",
+          ("3 Treliça e pau de carga", "Cargas EN 12811-1"): "cargas_en",
+          ("3 Treliça e pau de carga", "Analisar abraçadeiras"): "analisar_abrac",
+          ("3 Treliça e pau de carga", "Ligar tubos do andaime nas abraçadeiras"): "ligar_tubos",
           ("7 Resultados", "Verificar norma"): "verificar_norma", ("7 Resultados", "Comparar normas…"): "comparar",
           ("7 Resultados", "Filtro do resultado…"): "filtro", ("7 Resultados", "Sem resultado"): "sem_resultado",
           ("7 Resultados", "Dividir a tela"): "dividir_tela", ("2 Perfil", "Materiais"): "material",

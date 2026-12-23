@@ -125,8 +125,8 @@ def test_en12811_na_referencia(j):
         assert s in h, s
     assert "2,4·M" not in h.replace("trazia 2,4", "")
     assert "Ø 48,3 × 3,2 (exemplo" in h                                   # sem modelo: tubo de exemplo
-    bots = j.cm.paginas["8 Referência"].botoes
-    assert EN.NOME in bots
+    bots = j.cm.paginas["3 Treliça e pau de carga"].botoes     # norma de andaime: aba 3 (23/dez)
+    assert EN.NOME in bots and EN.NOME not in j.cm.paginas["8 Referência"].botoes
     w = j.abrir_referencia(EN.NOME)
     assert w.lista.currentItem().text() == EN.NOME and "equação (9)" in w.texto.toPlainText()
     w.close()

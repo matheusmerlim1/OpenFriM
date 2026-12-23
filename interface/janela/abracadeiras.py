@@ -15,8 +15,8 @@ MODOS_ABRAC = {"todas": "Todas as abraçadeiras com o fator", "maior": "Só a de
 
 
 def menu_abracadeiras(j, c) -> list:
-    """Seta do Analisar abraçadeiras: o que mostrar e, no fim, o modo Verificar abraçadeiras (o mesmo botão da aba 3:
-    mostrar todas, remover e adicionar — uma ferramenta só, 17/dez)."""
+    """Seta do Analisar abraçadeiras: o que mostrar e, no fim, o modo Verificar abraçadeiras (o botão ao lado, no
+    grupo Verificar da aba 3: mostrar todas, remover e adicionar — uma ferramenta só, 17/dez)."""
     return ([c("abracadeira", t, lambda k=k: j.mostrar_abracadeiras(k), f"Abraçadeiras: {t.lower()}")
              for k, t in MODOS_ABRAC.items()]
             + [c("abracadeira", "Verificar abraçadeiras (remover / adicionar)…", lambda: j.verificar_abracadeiras(),
@@ -24,7 +24,8 @@ def menu_abracadeiras(j, c) -> list:
 
 
 class AbracadeirasMixin(AbracadeirasVistaMixin, AbracEditarMixin):
-    """Botão Analisar abraçadeiras da aba Resultados (seta: o que mostrar) e o modo Verificar abraçadeiras."""
+    """Botão Analisar abraçadeiras da aba 3 Treliça e pau de carga (seta: o que mostrar) e o modo Verificar
+    abraçadeiras."""
 
     def abracadeiras(self, escolher=None):
         """escolher(diálogo) → bool: testes (sem exec)."""

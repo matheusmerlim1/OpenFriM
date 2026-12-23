@@ -36,7 +36,7 @@
   "Detalhes da verificação (parcelas da razão)…": "Detalles de la verificación (términos de la relación)…",
   "Perfil da barra e quanto cada esforço (força normal, flexão M33 e M22) soma na razão, como o Steel Design Details do SAP2000 (também: botão direito sobre a barra)": "Perfil de la barra y cuánto suma cada esfuerzo (fuerza axial, flexión M33 y M22) a la relación, como el Steel Design Details de SAP2000 (también: botón derecho sobre la barra)",
   "Detalhes da verificação": "Detalles de la verificación",
-  "Clique numa barra verificada: rode a verificação pela norma (Razão (norma), aba 7 Resultados) ou Analisar abraçadeiras primeiro.": "Haga clic en una barra verificada: ejecute la verificación por la norma (Relación (norma), pestaña 7 Resultados) o Analizar abrazaderas primero.",
+  "Clique numa barra verificada: rode a verificação pela norma (Razão (norma), aba 7 Resultados) ou Analisar abraçadeiras (aba 3) primeiro.": "Haga clic en una barra verificada: ejecute la verificación por la norma (Relación (norma), pestaña 7 Resultados) o Analizar abrazaderas (pestaña 3) primero.",
   "Parcela": "Término",
   "Expressão": "Expresión",
   "% do total": "% del total",

@@ -28,7 +28,6 @@ class MenusMixin:
         self._acao(m, "Abrir modelo (.$2k, .s2k ou .sdb do SAP2000)…", self._pedir_arquivo, "Ctrl+O")
         self._acao(m, "Importar linhas IGES (SOLIDWORKS)…", self.importar_iges, "Ctrl+I")
         self._acao(m, "Importar peça soldada ou montagem do SOLIDWORKS (.sldprt/.sldasm)…", self.importar_sw, "Ctrl+Shift+I")
-        self._acao(m, "Ligar tubos do andaime nas abraçadeiras", self.ligar_tubos)
         self._acao(m, "Atualizar do arquivo de origem (SOLIDWORKS, IGES ou SAP2000)…", self.atualizar_origem_manual)
         self._acao(m, "Atualizar do arquivo de origem usando os perfis do arquivo…", self.atualizar_origem_perfis_manual)
         self._acao(m, "Salvar", self.salvar, "Ctrl+S")
