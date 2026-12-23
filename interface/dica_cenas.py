@@ -16,6 +16,12 @@ from interface import dica_cena_tubos as T
 from interface.dica_cena import estado
 from interface.dica_quadro import Quadro
 
+
+def _especificas():
+    from interface import dica_cena_cargas_pre, dica_cena_concreto, dica_cena_ribbon_perfil, dica_cena_sapata
+    return (dica_cena_ribbon_perfil, dica_cena_concreto, dica_cena_sapata, dica_cena_cargas_pre)
+
+
 CENAS: dict = {
     "mao": (M.MAO, M.mao),
     "pega_viga": (M.PEGA_VIGA, M.pega_viga),
@@ -46,9 +52,12 @@ CENAS: dict = {
     "otimizada": (O.OTIMIZADA, O.otimizada),
     "salvar_como": (O.SALVAR, O.salvar_como),
 }
+for _m in _especificas():                          # cenas específicas dos botões que caíam na genérica (23/dez)
+    CENAS.update(_m.CENAS)
 POR_NOME: dict = {"Verificar abraçadeiras": "verificar_abrac", "Analisar abraçadeiras": "analisar_abrac",
                   "Cargas EN 12811-1": "cargas_en", "Verificar norma": "verificar_norma",
-                  "Dividir a tela": "dividir_tela", "Cargas": "cargas"}
+                  "Dividir a tela": "dividir_tela", "Cargas": "cargas",
+                  "Cargas pré-estabelecidas": "cargas_pre"}
 
 
 def tem_cena(chave) -> bool:
