@@ -7,8 +7,9 @@ Análises (mesmos nomes do MASTAN2 / ponte/rodar_lote.py):
          10 incrementos de 0,1 (Newton); parar antes do 10º = erro (nunca resultado de carga parcial). É o P-Delta
          do SAP2000 (23/dez): com Corotational (grandes deslocamentos) o deslocamento passava até 8,4 % do SAP2000 e
          aparecia torção que o P-Delta não tem; Corotational fica só na inelástica (inel2);
-- "flamb" flambagem elástica — K (carga zero) e K_T (carga da combinação, transformação PDelta) tirados do OpenSees
-         com printA → Kg = K_T − K → autovalores de K·φ = λ·(−Kg)·φ (scipy);
+- "flamb" flambagem elástica — esforços normais da 1ª ordem do OpenSees; K e KG (consistente, como o SAP2000)
+         esparsas do solver interno → nucleo.flambagem_esparsa (23/dez: o printA denso passava de 5 GB no galpão
+         e a KG só P-Δ dava λ 0,6–6,3 % acima do SAP2000);
 - "inel2" inelástica de 2ª ordem — forceBeamColumn com seção de FIBRAS (aço elastoplástico, Steel01 com b = 0,0005),
          Corotational, incrementos de 0,01 até 10 (como o MASTAN2), passo reduzido na falta de convergência; o
          último fator convergido = carga limite. Plasticidade distribuída (fibras) ≠ rótula plástica do MASTAN2
@@ -240,14 +241,6 @@ def tcl(mod: Modelo, analise: str, saida: Path, secoes_sap: dict | None = None, 
         g = "" if binario else "; gravar"
         o += [f"integrator LoadControl {_num(inc)}", "algorithm Newton", "analysis Static",
               f"for {{set k 0}} {{$k < {nmax}}} {{incr k}} {{ if {{[analyze 1] != 0}} {{ break }}{g} }}"]
-    elif analise == "flamb":
-        o[o.index("system UmfPack")] = "system FullGeneral"
-        o[o.index("numberer RCM")] = "numberer Plain"
-        o += ["integrator LoadControl 0.0", "algorithm Linear", "analysis Static", "analyze 1",
-              "set K0 [printA -ret]", "integrator LoadControl 1.0", "algorithm Newton", "analyze 1",
-              "set KT [printA -ret]", "gravar",
-              f'set G [open "{arq}.K" w]', 'puts $G "K0 $K0"', 'puts $G "KT $KT"',
-              'foreach n $NOS { puts $G "D $n [nodeDOFs $n]" }', "close $G"]
     elif analise == "inel2":
         o += ["algorithm Newton", "test NormDispIncr 1.0e-6 100",
               f"integrator LoadControl {_num(inc)}", "analysis Static",
@@ -282,7 +275,8 @@ def rodar(mod: Modelo, analise: str, pasta: Path, nome: str = "modelo", secoes_s
     saida = pasta / f"{nome} - {analise}.out"
     script = pasta / f"{nome} - {analise}.tcl"
     # saída pelo nome relativo (o OpenSees roda na pasta): o Tcl não abre caminho com acento ("içamento", "Usuários")
-    script.write_text(tcl(mod, analise, Path(saida.name), secoes_sap, passos, transf), encoding="utf-8")
+    an_tcl = "1a" if analise == "flamb" else analise     # flambagem: só os esforços normais da 1ª ordem
+    script.write_text(tcl(mod, an_tcl, Path(saida.name), secoes_sap, passos, transf), encoding="utf-8")
     OS.apagar(saida)                                   # resto de uma rodada interrompida não passa por resultado
     p = subprocess.run([str(OPENSEES), script.name], cwd=pasta, capture_output=True, text=True, timeout=timeout)
     (pasta / f"{nome} - {analise}.log").write_text(p.stdout + p.stderr, encoding="utf-8", errors="replace")
@@ -303,9 +297,12 @@ def rodar(mod: Modelo, analise: str, pasta: Path, nome: str = "modelo", secoes_s
         raise RuntimeError(f"OpenSees: a 2ª ordem não convergiu — parou em {len(res)} de {passos[1]} incrementos "
                            f"(fator {len(res) * passos[0]:.2f} da carga); use o motor interno.\n"
                            + (p.stdout + p.stderr)[-600:])
-    if analise in ("2a", "flamb") and (transf or "PDelta") == "PDelta":
+    if analise == "2a" and (transf or "PDelta") == "PDelta":
         cortante_pdelta(res, mod)
     if analise == "flamb":
-        res[-1].modos = _flambagem(Path(str(saida) + ".K"), mod)
+        from .flambagem_esparsa import flambagem_normais, modos_por_no
+        res[-1].modos = modos_por_no(*flambagem_normais(mod, -res[-1].esforcos[:len(mod.barras), 0]), len(mod.nos))
+        if not res[-1].modos:
+            raise RuntimeError("OpenSees: flambagem sem nenhum modo com fator de carga positivo")
         res[-1].fator_carga = res[-1].modos[0][0]
     return res

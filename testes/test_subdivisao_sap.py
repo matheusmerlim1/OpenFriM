@@ -158,10 +158,13 @@ LAMBDA_SAP = {"pilar": (2.56268, 2.1056022881), "portico": (5.7843972550, 3.8612
 @pytest.mark.parametrize("nome", sorted(LAMBDA_SAP))
 def test_flambagem_igual_ao_sap_com_a_mesma_malha(tmp_path, nome):
     """Malha do programa (500 mm) = SAP2000 com MaxLength 500 mm; sem subdividir = SAP2000 sem malha. A diferença
-    entre as duas é a discretização (o SAP2000 sem malha superestima λ), não o elemento."""
+    entre as duas é a discretização (o SAP2000 sem malha superestima λ), não o elemento. OpenSees (23/dez): era
+    +0,6 % a +2,3 % (KG só P-Δ do printA); agora N do OpenSees + KG consistente = SAP2000."""
     p = _proj(tmp_path, nome, {"pilar": PILAR, "portico": PORTICO, "cargas": CARGAS}[nome])
     sem, com = LAMBDA_SAP[nome]
     assert p.rodar("C1", "flamb", "interno").final.fator_carga == pytest.approx(com, rel=5e-3)
+    if OPENSEES.exists():
+        assert p.rodar("C1", "flamb", "opensees").final.fator_carga == pytest.approx(com, rel=5e-3)
     mod, _ = montar_mastan(p.sap, "C1", trecho_max=1e12)
     fat, _ = flambagem_elastica(mod)
     assert min(f for f in fat if f > 0) == pytest.approx(sem, rel=5e-3)
