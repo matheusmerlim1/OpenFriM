@@ -120,7 +120,7 @@ class PainelPM(AbrirPMMixin, SelecaoPMMixin, AplicarPMMixin, MaterialPMMixin, Ci
         self.sp_area_q = _spin("kN/m²", -1e4, 1e4, 3)
         self.sp_area_q.setValue(2.0)
         self.cb_area_dir = QComboBox()
-        self.cb_area_dir.addItems(list(AR.DIRECOES))
+        self.cb_area_dir.addItems(AR.OPCOES_DIRECAO)
         fa.addRow(self.ck_area_carga)
         fa.addRow("q", self.sp_area_q)
         fa.addRow("Direção", self.cb_area_dir)

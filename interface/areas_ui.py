@@ -118,7 +118,7 @@ class AbaAreas(QWidget):
         self.e_areas_carga = QLineEdit()
         self.e_areas_carga.setPlaceholderText("todas, ou 1, 3-5")
         self.cb_dir = QComboBox()
-        self.cb_dir.addItems(list(AR.DIRECOES))
+        self.cb_dir.addItems(AR.OPCOES_DIRECAO)
         self.sp_q = QDoubleSpinBox()
         self.sp_q.setRange(-1e4, 1e4)
         self.sp_q.setDecimals(3)

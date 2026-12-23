@@ -24,7 +24,8 @@
   "Memória de cálculo de andaime (EN 12811) no SMath — para modelos de andaime": "Scaffold calculation report (EN 12811) in SMath — for scaffold models",
   "Seção de concreto": "Concrete section",
   "Laje de concreto": "Concrete slab",
-  "Material concreto": "Concrete material"
+  "Material concreto": "Concrete material",
+  "Normal à área (eixo 3)": "Normal to area (axis 3)"
  },
  "modelos": {
   "Dados da sapata inválidos: {}": "Invalid footing data: {0}",

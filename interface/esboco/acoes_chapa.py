@@ -211,13 +211,17 @@ class AcoesChapaMixin:
                 continue
             self._solido_chapa(pl, c, COR_CHAPA, 1.0, f"chapa_{c['nome']}")
         from interface import previa as PV
+        from interface.janela import setas_area as SA
+        SA.limpar(pl, "chapa_previa_setas")
         if not self.chapa_pm:
             for nome in ("chapa_previa", "chapa_barras"):
                 PV.limpar(pl, nome)
             return
         c = self.chapa_atual()
         try:
-            PV.desenhar_previa(pl, CH.solido(self.m, c), "chapa_previa")
+            prismas = CH.solido(self.m, c)
+            PV.desenhar_previa(pl, prismas, "chapa_previa")
+            self._previa_setas_carga(pl, c, prismas)
         except ValueError:
             PV.limpar(pl, "chapa_previa")
         bs = [f for f in c.get("barras") or [] if f in self.m.barras] if c.get("esboco") is None else []
@@ -228,6 +232,28 @@ class AcoesChapaMixin:
                         name="chapa_barras", reset_camera=False)
         else:
             PV.limpar(pl, "chapa_barras")
+
+    def _previa_setas_carga(self, pl, c, prismas):
+        """Carga de área ligada no PropertyManager: as setas na prévia (valor e direção acompanham os campos)."""
+        from interface.janela import setas_area as SA
+        from nucleo import areas as AR
+        cg = c.get("carga") or {}
+        q = float(cg.get("q") or 0.0)
+        if not prismas or not abs(q) > 0:
+            return
+        p = cg.get("padrao")
+        cor = SA.cor_do_padrao(self.m, p) if p in self.m.padroes else SA.cor_do_padrao(self.m, None)
+        tam = self.j._tam()
+        grupos = ([], [])
+        for s in prismas:
+            d = (np.asarray(s["n"], float) if cg.get("dir") == AR.NORMAL else
+                 np.asarray(AR.DIRECOES.get(cg.get("dir"), (0.0, 0.0, -1.0)), float)) * np.sign(q)
+            n = np.asarray(s["n"], float)                    # a ponta na face em que a carga chega
+            dz = n * (s["ate"] if d @ n < 0 else s["de"])
+            cs, vs = SA.grade(s["anel"] + dz, d, SA.comprimento(q, q, tam), tam, [f + dz for f in s["furos"]])
+            grupos[0].append(cs)
+            grupos[1].append(vs)
+        SA.desenhar(pl, {cor: (np.vstack(grupos[0]), np.vstack(grupos[1]))}, tam, "chapa_previa_setas")
 
     def _solido_chapa(self, pl, c, cor, opac, nome):
         try:

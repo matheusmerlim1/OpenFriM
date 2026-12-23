@@ -24,7 +24,8 @@
   "Memória de cálculo de andaime (EN 12811) no SMath — para modelos de andaime": "Memoria de cálculo de andamio (EN 12811) en SMath — para modelos de andamio",
   "Seção de concreto": "Sección de hormigón",
   "Laje de concreto": "Losa de hormigón",
-  "Material concreto": "Material hormigón"
+  "Material concreto": "Material hormigón",
+  "Normal à área (eixo 3)": "Normal al área (eje 3)"
  },
  "modelos": {
   "Dados da sapata inválidos: {}": "Datos de la zapata inválidos: {0}",

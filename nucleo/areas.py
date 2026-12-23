@@ -36,6 +36,8 @@ DE_SAP = {"Membrane": "membrana", "Plate-Thin": "placa", "Plate-Thick": "placa",
           "Shell-Thick": "casca", "Shell-Layered": "casca"}
 DIRECOES = {"Gravidade (−Z)": (0.0, 0.0, -1.0), "+X": (1.0, 0.0, 0.0), "−X": (-1.0, 0.0, 0.0),
             "+Y": (0.0, 1.0, 0.0), "−Y": (0.0, -1.0, 0.0), "+Z": (0.0, 0.0, 1.0), "−Z": (0.0, 0.0, -1.0)}
+NORMAL = "Normal à área (eixo 3)"          # perpendicular ao plano da área (eixo local 3, regra da mão direita)
+OPCOES_DIRECAO = [*DIRECOES, NORMAL]       # o que os painéis oferecem (a normal vira vetor global ao aplicar)
 KAPPA = 5.0 / 6.0
 DRILL = 1e-4                    # mola do giro normal = DRILL · E·t·A (só para não ficar singular)
 
