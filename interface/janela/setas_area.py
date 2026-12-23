@@ -136,7 +136,10 @@ def desenhar(pl, grupos: dict, tam: float, nome: str = "setas_area") -> int:
 
 
 def limpar(pl, nome: str = "setas_area", n: int = 16) -> None:
+    # pl.actors monta o dicionário de TODOS os atores a cada acesso: uma vez só (rodada 11 de tempo — eram 32
+    # varreduras por chamada, ~0,5 s por figura da memória no andaime grande)
+    atores = getattr(pl, "actors", {})
     for i in range(n):
         for k in (f"{nome}_{i}", f"{nome}_hastes_{i}"):
-            if k in getattr(pl, "actors", {}):
+            if k in atores:
                 pl.remove_actor(k)
