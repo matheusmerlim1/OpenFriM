@@ -168,3 +168,12 @@ def test_modulo_documenta_a_heuristica():
     doc = CMJ.__doc__
     assert "1,2" in doc and "1,4" in doc and "origem" in doc
     assert Path(CMJ.__file__).read_text(encoding="utf-8").count("\n") <= 400
+
+
+def test_modelo_parcial_sem_combos_nem_padroes():
+    """Regressão: verificação em lote com modelo parcial (SimpleNamespace sem combos/padroes) não quebra."""
+    from types import SimpleNamespace
+    from nucleo import combos_majoradas as CM
+    m = SimpleNamespace(barras={}, secoes={})
+    assert CM.informada(m, "C1") is None
+    assert CM.gama_f(m, "C1", 1.4) == 1.4

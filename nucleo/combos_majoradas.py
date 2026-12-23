@@ -22,7 +22,7 @@ _TOL = 1e-6
 
 def _permanentes(m) -> set:
     from nucleo.normas.combinacoes import categoria
-    return {nm for nm, p in m.padroes.items() if categoria(getattr(p, "tipo", ""), p.peso_proprio) == "G"}
+    return {nm for nm, p in (getattr(m, "padroes", None) or {}).items() if categoria(getattr(p, "tipo", ""), p.peso_proprio) == "G"}
 
 
 def pelos_casos(m, casos) -> bool | None:
@@ -31,7 +31,7 @@ def pelos_casos(m, casos) -> bool | None:
     from nucleo.sap.modelo_sap import expandir
     try:
         base = [x for p, f in casos for x in expandir(m, p, f)]
-    except ValueError:
+    except (ValueError, AttributeError):          # modelo parcial (sem padrões/combinações)
         return None
     perm = _permanentes(m)
     if any(abs(f) >= QUALQUER_MIN - _TOL for _, f in base):
@@ -72,7 +72,7 @@ def padrao(m, nome: str, norma_majorada: bool | None = None) -> bool:
 
 def informada(m, nome: str) -> bool | None:
     """A marca gravada na combinação (None = não informada)."""
-    v = (m.combos.get(nome) or {}).get("majorada")
+    v = ((getattr(m, "combos", None) or {}).get(nome) or {}).get("majorada")
     return None if v is None else bool(v)
 
 
