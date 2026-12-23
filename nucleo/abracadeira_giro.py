@@ -135,6 +135,32 @@ def _orientar(mod, b, y_alvo, registro: list | None = None) -> float:
     return d
 
 
+def _orientar_lote(pend: list, giros: list | None) -> None:
+    """O fim de _orientar para vários elementos de uma vez (rodada 6 de tempo, 23/dez: ~0,3 s por montar_mastan no
+    andaime de 17 mil barras): pend = [(elemento, e de _eixos_base, β antes, β depois, elemento de onde veio a carga)]
+    já com o β novo gravado; aqui os eixos antes/depois (os mesmos 9 floats de _girar) e o giro das cargas pelo
+    produto 3×3 empilhado do numpy (o mesmo kernel de R0.T @ c e R1 @ q, igual bit a bit — teste), na mesma ordem."""
+    if not pend:
+        return
+    from nucleo.solver import _girar
+    Ra = np.array([_girar(e, b0) for _, e, b0, _, _ in pend], float).reshape(-1, 3, 3)
+    Rd = np.array([_girar(e, b1) for _, e, _, b1, _ in pend], float).reshape(-1, 3, 3)
+
+    def girar(k, cargas):
+        q = np.matmul(Ra[k].transpose(0, 2, 1), np.asarray(cargas, float).reshape(-1, 3, 1))
+        return [tuple(v) for v in np.matmul(Rd[k], q)[:, :, 0].tolist()]
+    k = np.arange(len(pend))
+    for (b, *_), c in zip(pend, girar(k, [b.carga_unif for b, *_ in pend])):
+        b.carga_unif = c
+    kv = [i for i, (b, *_) in enumerate(pend) if any(b.carga_var)]
+    if kv:
+        for i, c in zip(kv, girar(np.array(kv), [pend[i][0].carga_var for i in kv])):
+            pend[i][0].carga_var = c
+    if giros is not None:
+        giros += [(b.id, fonte, Ra[i], Rd[i]) for i, (b, _, _, _, fonte) in enumerate(pend)]
+    pend.clear()
+
+
 def _partir(mod, info: dict, b) -> None:
     """Abraçadeira de um elemento só: parte no meio (cada metade com os seus eixos locais)."""
     from nucleo.modelo import Barra, Ligacao, No
@@ -169,7 +195,8 @@ def aplicar(mod, mapa: dict, giro: dict | None, giros: list | None = None) -> No
                                       Zzz=s.Zzz * fator, Zyy=s.Zyy * fator, Ayy=s.Ayy * fator, Azz=s.Azz * fator))
             secoes[(sid, nome)] = len(mod.secoes)
         return secoes[(sid, nome)]
-    estab = []
+    from nucleo.solver import _eixos_base, beta_alvo
+    estab, pend, vistos = [], [], set()
     for f in giro["giram"]:
         info = mapa["barras"].get(f)
         if not info or not info["elementos"]:
@@ -179,23 +206,33 @@ def aplicar(mod, mapa: dict, giro: dict | None, giros: list | None = None) -> No
             u2 = np.cross(giro["n"][f], u1)
         partido = len(info["elementos"]) == 1
         if partido:
+            if id(mod.barras[info["elementos"][0] - 1]) in vistos:     # copia a carga: já girada, se girou antes
+                _orientar_lote(pend, giros)
+                vistos.clear()
             _partir(mod, info, mod.barras[info["elementos"][0] - 1])
         els = [mod.barras[e - 1] for e in info["elementos"]]
         sid, th = els[0].secao, float(info.get("theta", 0.0) or 0.0)
         thetas = []
         fonte = els[0].id                                    # a metade nova (_partir) tem a carga do 1º trecho
-        for k, b in enumerate(els):
+        for k, b in enumerate(els):            # = _orientar, com os eixos e a carga em lote no fim (_orientar_lote)
             b.secao = variante(b.secao, "(gira)", EPS, 1.0)
-            reg = []
-            thetas.append(th + _orientar(mod, b, SAP_PARA_MASTAN @ (u2 if k == len(els) - 1 else u1), reg))
-            if giros is not None:
-                giros += [(e, b.id if not partido else fonte, *r) for e, *r in reg]
+            if id(b) in vistos:                   # o mesmo elemento de novo: a carga já girada antes do próximo giro
+                _orientar_lote(pend, giros)
+                vistos.clear()
+            vistos.add(id(b))
+            ni, nj = mod.no(b.ni), mod.no(b.nj)
+            e = _eixos_base((ni.x, ni.y, ni.z), (nj.x, nj.y, nj.z))
+            beta = beta_alvo(e, SAP_PARA_MASTAN @ (u2 if k == len(els) - 1 else u1))
+            pend.append((b, e, b.beta, beta, b.id if not partido else fonte))
+            thetas.append(th + (beta - b.beta))
+            b.beta = beta
         info["theta"] = thetas
         els[0].lig_i = Ligacao(ky=0.0)                       # giro em torno do tubo 1
         els[-1].lig_j = Ligacao(ky=0.0)                      # giro em torno do tubo 2
         mod.barras.append(Barra(len(mod.barras) + 1, els[0].ni, els[-1].nj, variante(sid, "(estab.)", EPS, EPS),
                                 els[0].material, beta=els[0].beta))
         estab.append(len(mod.barras))
+    _orientar_lote(pend, giros)
     mapa["abracadeiras_giro"] = {"giram": list(giro["giram"]), "rigidas": list(giro["rigidas"]),
                                  "estabilizadores": estab}
     if giro["rigidas"]:
