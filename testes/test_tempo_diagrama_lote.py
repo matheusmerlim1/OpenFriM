@@ -67,3 +67,26 @@ def test_diagrama_grande_no_tempo():
     gasto = time.perf_counter() - t0
     assert len(P) == len(V) and F.size % 4 == 0 and ext
     assert gasto < 10.0                                   # medido: ~0,1 s (2 410 barras); laço antigo ~0,3 s
+
+
+def test_extremos_iguais_a_conta_por_barra():
+    from nucleo.sap.eixos_lote import eixos_sap_lote
+    m = MG.andaime_grande(3, 2, 3, 1)
+    linhas = [{"Frame": f, "Station": x, "M2": (k % 5 - 2) * (x - 300) + 0.5 * (k % 3)} for k, f in enumerate(m.barras)
+              for x in (0, 300, 700.0)]
+    P, F, V, ext = DG.diagrama(m, linhas, "M2", 1e4)
+    por = DG.estacoes_por_barra(linhas, "M2")
+    vmax = max(abs(v) for est in por.values() for _, v in est)
+    escala = 0.08 * 1e4 / vmax
+    eixo, lado = DG.PLANO["M2"]
+    fs = [f for f, est in sorted(por.items()) if f in m.barras and len(est) >= 2]
+    X1, E2, E3 = eixos_sap_lote(m, fs)
+    antes = []
+    for ib, f in enumerate(fs):
+        w = lado * (E2 if eixo == 2 else E3)[ib]
+        pi = np.asarray(m.juntas[m.barras[f]["i"]], float)
+        for x, v in {max(por[f], key=lambda t: t[1]), min(por[f], key=lambda t: t[1])}:
+            if abs(v) > 0.05 * vmax:
+                antes.append((pi + x * X1[ib] + v * escala * w, v, f))
+    assert len(ext) == len(antes) > 0
+    assert all(_bits(p, q) and v == u and f == g for (p, v, f), (q, u, g) in zip(ext, antes))

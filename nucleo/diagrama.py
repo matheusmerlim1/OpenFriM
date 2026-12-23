@@ -66,12 +66,21 @@ def diagrama(m, linhas: list[dict], comp: str, tamanho: float, fracao: float = 0
     X1, E2, E3 = eixos_sap_lote(m, fs)        # = m.eixos_sap(f) barra a barra (SAP2000: no U, 2 e 3 invertidos)
     W = lado * (E2 if eixo == 2 else E3)
     B = np.array([m.juntas[m.barras[f]["i"]] for f in fs], float).reshape(-1, 3)
-    for ib, f in enumerate(fs):
+    lim = 0.05 * vmax
+    for ib, f in enumerate(fs):                # máximo e mínimo de cada barra, na ordem do conjunto (como antes)
         est = por[f]
-        for x, v in {max(est, key=lambda t: t[1]), min(est, key=lambda t: t[1])}:
-            if abs(v) > 0.05 * vmax:
-                ext.append((B[ib] + x * X1[ib] + v * escala * W[ib], v, f))
+        for x, v in {max(est, key=_valor), min(est, key=_valor)}:
+            if abs(v) > lim:
+                ext.append((ib, x, v, f))
+    if ext:                                    # ponta = (I + x·u) + (v·escala)·w, a conta de antes, em lote
+        ib, x, v = (np.array(c) for c in list(zip(*ext))[:3])
+        pts = B[ib] + x[:, None] * X1[ib] + (v * escala)[:, None] * W[ib]
+        ext = [(p, e[2], e[3]) for p, e in zip(pts, ext)]
     return faixas_lote(B, X1, W, [por[f] for f in fs], escala) + (ext,)
+
+
+def _valor(t):
+    return t[1]
 
 
 def faixas_lote(B, U, W, ests: list, escala: float) -> tuple:
