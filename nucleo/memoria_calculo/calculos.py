@@ -24,8 +24,10 @@ def _soma_em_ordem(F: np.ndarray, nos: list) -> np.ndarray:
     """F + v1[:3] + v2[:3] + … somados um a um, na ordem (o `F += v[:3]` do laço de antes): np.cumsum ao longo das
     cargas soma em sequência, então o número é o mesmo, bit a bit — sem uma conta numpy por carga (100 mil no
     modelo grande, rodada 9 de tempo)."""
-    try:
-        V = np.array([v[:3] for _, v in nos], float)
+    from operator import itemgetter
+    try:                       # a carga inteira e depois as 3 primeiras colunas: ~2× mais rápido (rodada 8)
+        V = np.array(list(map(itemgetter(1), nos)), float)
+        V = V[:, :3] if V.ndim == 2 else V
         if V.ndim != 2 or V.shape[1] != 3:
             raise ValueError
     except (ValueError, TypeError):              # carga de formato irregular: o laço de antes
@@ -35,16 +37,28 @@ def _soma_em_ordem(F: np.ndarray, nos: list) -> np.ndarray:
     return np.cumsum(np.vstack([F[None, :], V]), axis=0)[-1].copy()
 
 
+def _peso_proprio(m, pp, Fz: float) -> float:
+    """Fz − pp·A·L·γ de cada barra, subtraídos um a um na ordem das barras (o laço de antes): os termos
+    ((pp·A)·L)·γ em colunas (as mesmas multiplicações IEEE) e a sequência por np.cumsum de −termo (x − y = x + (−y),
+    também no sinal do zero); área e γ uma vez por seção (rodada 8 de tempo: a árvore a cada edição). Comprimentos
+    em lote = comprimento(m, f), bit a bit (rodada 7)."""
+    por_secao: dict = {}
+    for b in m.barras.values():
+        nm = b["secao"]
+        if nm not in por_secao:
+            s = m.secoes[nm]
+            por_secao[nm] = (float(s.get("Area", 0.0)), m.materiais.get(s.get("Material"), {}).get("gama", 0.0))
+    AG = np.array([por_secao[b["secao"]] for b in m.barras.values()], float)
+    termos = ((pp * AG[:, 0]) * np.array(comprimentos_barras(m), float)) * AG[:, 1]
+    return float(np.cumsum(np.concatenate(([Fz], -termos)))[-1])
+
+
 def resultantes_padrao(m, p) -> np.ndarray:
     """(Fx, Fy, Fz) total do padrão em kN (peso próprio, forças nos nós, distribuídas, pontuais e de área)."""
     pad = m.padroes[p]
     F = np.zeros(3)
-    if pad.peso_proprio:                                     # comprimentos em lote (= comprimento(m, f), bit a bit;
-        Ls = comprimentos_barras(m)                          # rodada 7: 17 mil np.linalg.norm ao abrir a árvore)
-        for b, L in zip(m.barras.values(), Ls):
-            s = m.secoes[b["secao"]]
-            g = m.materiais.get(s.get("Material"), {}).get("gama", 0.0)
-            F[2] -= pad.peso_proprio * float(s.get("Area", 0.0)) * L * g
+    if pad.peso_proprio and m.barras:
+        F[2] = _peso_proprio(m, pad.peso_proprio, F[2])
     if pad.nos:
         F = _soma_em_ordem(F, pad.nos)
     for c in pad.barras:
