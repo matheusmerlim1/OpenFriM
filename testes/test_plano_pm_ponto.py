@@ -8,6 +8,7 @@ import os
 import numpy as np
 import pytest
 
+os.environ["OPENFRIM_SEM_ATUALIZACAO"] = "1"              # Janela() mostrada: sem procurar versão nova
 QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 pytest.importorskip("pyvistaqt")
 

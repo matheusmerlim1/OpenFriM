@@ -12,7 +12,8 @@ RELACOES = {
 }
 GLIFO = {"horizontal": "—", "vertical": "|", "ao_longo_x": "X", "ao_longo_y": "Y", "ao_longo_z": "Z",
          "coincidente": "◆", "ponto_medio": "M", "colinear": "≡", "paralela": "∥", "perpendicular": "⊥",
-         "igual": "=", "fixa": "⚓", "simetrica": "⇋", "tangente": "T", "concentrica": "◎", "coradial": "◎="}
+         "igual": "=", "fixa": "⚓", "simetrica": "⇋", "tangente": "T", "concentrica": "◎", "coradial": "◎=",
+         "em_aresta": "⊏"}                         # linha convertida (Converter entidades): "Em aresta" do SW
 COTAS = {"comprimento": "Comprimento", "distancia": "Distância", "distancia_h": "Distância horizontal",
          "distancia_v": "Distância vertical", "distancia_ponto_linha": "Distância ponto–linha",
          "distancia_linhas": "Distância entre linhas", "angulo": "Ângulo", "angulo_eixo": "Ângulo com o eixo u",

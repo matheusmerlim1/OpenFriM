@@ -124,6 +124,7 @@ def glifos(m) -> list[tuple[np.ndarray, str]]:
             else:
                 P.append(coord(e, ref + ".c"))
         out.append((np.mean(P, axis=0), GLIFO.get(r["tipo"], "?")))
+    out += [((ln["a"] + ln["b"]) / 2, GLIFO["em_aresta"]) for ln in e["linhas"] if ln.get("ref_linha")]
     return out
 
 
