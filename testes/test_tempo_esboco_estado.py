@@ -39,3 +39,30 @@ def test_igual_ao_estado_e_refaz_quando_muda(monkeypatch):
     d = E.estado_guardado(m)
     assert len(n) == 6 and d == orig(m)
     assert E.estado_guardado(m) is d and len(n) == 6
+
+
+def test_assinatura_sem_reduce_do_numpy(monkeypatch):
+    """Rodada 7: os vetores entram na assinatura como (tipo, forma, bytes), sem o __reduce_ex__ do numpy (um import
+    por vetor, caro com o PySide6 carregado). A assinatura continua exata: muda com 1 bit de qualquer coordenada,
+    com o tipo ou a forma, e é a mesma para cópias iguais."""
+    import copy
+    import pickle
+    m, _ = _modelo()
+    a = E.assinatura(m)
+    assert E.assinatura(copy.deepcopy(m)) == a
+    chamadas = []
+    orig = np.ndarray.__reduce_ex__
+    monkeypatch.setattr(pickle, "dumps", lambda *x, **k: chamadas.append(1) or orig)   # não usa pickle.dumps
+    assert E.assinatura(m) == a and not chamadas
+    monkeypatch.undo()
+    ln = m.esboco["linhas"][1]
+    ln["b"] = np.nextafter(ln["b"], np.inf)                           # 1 bit
+    assert E.assinatura(m) != a
+    m2, _ = _modelo()
+    m2.esboco["linhas"][1]["b"] = m2.esboco["linhas"][1]["b"].astype(np.float32)   # mesmo valor, outro tipo
+    assert E.assinatura(m2) != a
+    m3, _ = _modelo()
+    m3.esboco["linhas"][1]["b"] = m3.esboco["linhas"][1]["b"].reshape(1, 3)        # outra forma
+    assert E.assinatura(m3) != a
+    v = pickle.loads(E.assinatura(m))                                 # e volta (o pickle continua válido)
+    assert np.array_equal(v[0][1]["b"], ln["b"])

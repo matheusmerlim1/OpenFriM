@@ -2,6 +2,7 @@
 from __future__ import annotations
 import numpy as np
 from nucleo.projeto import Projeto
+from nucleo.sap.nos_meio_lote import comprimentos_barras
 from nucleo.memoria_calculo.constantes import APOIOS, GDL
 
 
@@ -38,11 +39,12 @@ def resultantes_padrao(m, p) -> np.ndarray:
     """(Fx, Fy, Fz) total do padrão em kN (peso próprio, forças nos nós, distribuídas, pontuais e de área)."""
     pad = m.padroes[p]
     F = np.zeros(3)
-    if pad.peso_proprio:
-        for f, b in m.barras.items():
+    if pad.peso_proprio:                                     # comprimentos em lote (= comprimento(m, f), bit a bit;
+        Ls = comprimentos_barras(m)                          # rodada 7: 17 mil np.linalg.norm ao abrir a árvore)
+        for b, L in zip(m.barras.values(), Ls):
             s = m.secoes[b["secao"]]
             g = m.materiais.get(s.get("Material"), {}).get("gama", 0.0)
-            F[2] -= pad.peso_proprio * float(s.get("Area", 0.0)) * comprimento(m, f) * g
+            F[2] -= pad.peso_proprio * float(s.get("Area", 0.0)) * L * g
     if pad.nos:
         F = _soma_em_ordem(F, pad.nos)
     for c in pad.barras:

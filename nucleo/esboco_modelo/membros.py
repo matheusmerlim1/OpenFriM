@@ -2,7 +2,8 @@
 from __future__ import annotations
 import numpy as np
 from nucleo.esboco_modelo.regenerar import texto_refs
-from nucleo.esboco_modelo.planos import T_ACESSORIOS, T_ARCOS, T_CANTOS, T_CHAPAS, T_COTAS, T_ESBOCOS, T_LINHAS, T_PLANOS, T_PONTOS, T_RELACOES
+from nucleo.esboco_modelo.planos import (T_ACESSORIOS, T_ARCOS, T_CANTOS, T_CHAPAS, T_COTAS, T_ESBOCOS, T_LINHAS,
+                                         T_PLANOS, T_PONTOS, T_RELACOES)
 from nucleo.esboco_modelo.linhas import adicionar_linha, esboco_do_modelo, nova_linha
 
 
@@ -180,117 +181,8 @@ def mover_ponto(m, antigo, novo, tol: float = 0.5) -> dict:
 
 def barras_da_linha(m, ln, tol: float = 1.0) -> list[int]:
     return [f for f, b in m.barras.items()
-            if _no_segmento(m.juntas[b["i"]], ln["a"], ln["b"], tol) and _no_segmento(m.juntas[b["j"]], ln["a"], ln["b"], tol)]
-
-
-def linhas_das_barras(m, tol: float = 1.0) -> int:
-    """Toda barra do modelo (aberta do SAP2000, criada na aba Barras, importada) passa a ter uma linha de esboço
-    com o perfil dela — assim dá para selecionar, trocar o perfil ou apagar pelo esboço. Devolve quantas entraram.
-    Candidatas pela grade espacial (nucleo/esboco_modelo/grade.py, 17/dez); o teste exato é o mesmo de antes."""
-    from nucleo.esboco_modelo.grade import GradeSegmentos, barras_curtas, limites_celulas, tamanho_celula
-    e = esboco_do_modelo(m)
-    ls = e["linhas"]
-    nb = len(m.barras)                                 # contas em lote (numpy): modelo grande abre rápido (16/dez)
-    if not nb:
-        return 0
-    A = np.zeros((len(ls) + nb, 3))
-    B = np.zeros((len(ls) + nb, 3))
-    nc = 0
-    J = np.array([m.juntas[b[k]] for b in m.barras.values() for k in ("i", "j")], float).reshape(-1, 2, 3)
-    r = np.sqrt(2.0) * tol * 1.001 + 1e-9               # ponto "na linha": a ≤ tol do eixo e ≤ tol além da ponta
-    grade = GradeSegmentos(tamanho_celula(J[:, 0], J[:, 1], tol), r)
-
-    def poe(ln, lohi=None):
-        nonlocal nc
-        A[nc], B[nc] = ln["a"], ln["b"]
-        grade.por(nc, A[nc], B[nc], lohi)
-        nc += 1
-    for ln in ls:
-        if ln["perfil"]:
-            poe(ln)
-    sem = [ln for ln in ls if not ln["perfil"]]
-    SA = np.array([ln["a"] for ln in sem], float).reshape(-1, 3)
-    SB = np.array([ln["b"] for ln in sem], float).reshape(-1, 3)
-    grade_sem = GradeSegmentos(grade.h, r)
-    for k in range(len(sem)):
-        grade_sem.por(k, SA[k], SB[k])
-    livre = np.ones(len(sem), bool)
-    n = 0
-    ja = _cobertas_lote(J, grade, A, B, nc, tol)       # já cobertas pelas linhas com perfil de antes (rodada 2)
-    curta = barras_curtas(J, tol)
-    LO, HI = limites_celulas(J[:, 0], J[:, 1], grade.h, grade.r)     # células das linhas novas (= pontas da barra)
-    for kb, ((f, b), (a, c), cob, cu) in enumerate(zip(m.barras.items(), J, ja.tolist(), curta.tolist())):
-        if cu or cob:
-            continue
-        cand = grade.candidatos(a)
-        if cand:
-            ci = np.asarray(cand)
-            if _cobre(a, c, A[ci], B[ci], tol).any():
-                continue
-        ks = []
-        cand = grade_sem.candidatos(a)
-        if cand:
-            ci = np.asarray(cand)
-            ks = ci[livre[ci] & _cobre(a, c, SA[ci], SB[ci], tol)]
-        if len(ks) and np.linalg.norm(SB[ks[0]] - SA[ks[0]]) - np.linalg.norm(c - a) <= tol:
-            sem[ks[0]]["perfil"] = b["secao"]          # a linha sem perfil era exatamente esta barra
-            livre[ks[0]] = False
-            poe(sem[ks[0]])
-            continue
-        ln = {"id": e["prox_id"], "a": np.asarray(m.juntas[b["i"]], float).copy(),
-              "b": np.asarray(m.juntas[b["j"]], float).copy(),
-              "plano": "Modelo", "perfil": b["secao"], "construcao": False, "centro": False}
-        e["prox_id"] += 1                              # id direto: nova_linha chamaria garantir() a cada linha (O(n²))
-        ls.append(ln)
-        poe(ln, (LO[kb], HI[kb]))
-        n += 1
-    return n
-
-
-
-def _cobertas_lote(J, grade, A, B, nc0: int, tol) -> np.ndarray:
-    """Barras (J[k] = pontas) cobertas por alguma das nc0 primeiras linhas da grade — o mesmo teste de _cobre, em
-    lote sobre todos os pares (barra, candidata). Linha nova só acrescenta cobertura: barra coberta aqui seria
-    pulada no laço; as outras seguem o laço como antes. 17 000 chamadas de _cobre → uma (rodada 2 de tempo)."""
-    ib, il = grade.candidatos_lote(J[:, 0], nc0)
-    out = np.zeros(len(J), bool)
-    if len(ib):
-        a, c, Ak, Bk = J[ib, 0], J[ib, 1], A[il], B[il]
-        lo = np.minimum(Ak, Bk) - tol
-        hi = np.maximum(Ak, Bk) + tol
-        k = np.flatnonzero(np.all((a >= lo) & (a <= hi) & (c >= lo) & (c <= hi), axis=1))
-        ok = _nos_segmentos(a[k], Ak[k], Bk[k], tol) & _nos_segmentos(c[k], Ak[k], Bk[k], tol)
-        out[ib[k[ok]]] = True
-    return out
-
-
-def _cobre(a, c, A, B, tol) -> np.ndarray:
-    """Segmentos A[k]–B[k] que contêm os dois pontos a e c. Antes, filtro pela caixa envolvente (barato), para o
-    teste exato só rodar nos poucos candidatos — andaime de milhares de tubos abre em fração de segundo."""
-    lo = np.minimum(A, B) - tol
-    hi = np.maximum(A, B) + tol
-    k = np.flatnonzero(np.all((a >= lo) & (a <= hi) & (c >= lo) & (c <= hi), axis=1))
-    out = np.zeros(len(A), bool)
-    if len(k):
-        out[k] = _nos_segmentos(a, A[k], B[k], tol) & _nos_segmentos(c, A[k], B[k], tol)
-    return out
-
-
-def _nos_segmentos(p, A, B, tol) -> np.ndarray:
-    """_no_segmento de um ponto contra vários segmentos A[k]–B[k] de uma vez (segmento nulo → False)."""
-    V = B - A
-    L = np.linalg.norm(V, axis=1)
-    with np.errstate(divide="ignore", invalid="ignore"):
-        U = V / L[:, None]
-        W = p - A
-        s = np.einsum("ij,ij->i", W, U)
-        # produto vetorial à mão: as mesmas contas do np.cross (bit a bit), sem o custo dele por chamada (17/dez)
-        C = np.empty_like(W)
-        C[:, 0] = W[:, 1] * U[:, 2] - W[:, 2] * U[:, 1]
-        C[:, 1] = W[:, 2] * U[:, 0] - W[:, 0] * U[:, 2]
-        C[:, 2] = W[:, 0] * U[:, 1] - W[:, 1] * U[:, 0]
-        d = np.linalg.norm(C, axis=1)
-        return (s >= -tol) & (s <= L + tol) & (d <= tol)
+            if _no_segmento(m.juntas[b["i"]], ln["a"], ln["b"], tol)
+            and _no_segmento(m.juntas[b["j"]], ln["a"], ln["b"], tol)]
 
 
 def remover_linhas(m, indices, apagar_barras: bool = False, tol: float = 1.0) -> dict:
@@ -347,7 +239,8 @@ def tabelas_s2k(m) -> list[tuple[str, list[dict]]]:
                Nz=o["n"][2], Circulo="Sim" if o.get("circulo") else "Nao",
                Construcao="Sim" if o.get("construcao") else "Nao", Perfil=o.get("perfil") or "-",
                Esboco=o.get("esboco") or "-") for o in e["arcos"]]
-    po = [dict(Id=o["id"], Plano=o["plano"] or "-", X=o["p"][0], Y=o["p"][1], Z=o["p"][2], Esboco=o.get("esboco") or "-")
+    po = [dict(Id=o["id"], Plano=o["plano"] or "-", X=o["p"][0], Y=o["p"][1], Z=o["p"][2],
+               Esboco=o.get("esboco") or "-")
           for o in e["pontos"]]
     es = [dict(Nome=s["nome"], Plano=s["plano"]) for s in e.get("esbocos", [])]
 

@@ -37,13 +37,30 @@ def estado(m) -> dict:
 _GUARDADO: dict = {}                    # assinatura → estado dos últimos esboços calculados (Ctrl+Z volta a um deles)
 _N_GUARDADOS = 6
 
+def _vetor(a: np.ndarray):
+    """ndarray no pickle da assinatura: (tipo, forma, bytes) — os mesmos números byte a byte, sem o __reduce_ex__
+    do numpy (que faz um import por vetor; com o PySide6 carregado cada import passa pelo gancho dele: 8 mil linhas
+    = 16 mil vetores, ~0,12 s por assinatura no andaime grande; rodada 7 de tempo)."""
+    return _de_bytes, (a.dtype.str, a.shape, a.tobytes())
+
+
+def _de_bytes(tipo, forma, dados):
+    return np.frombuffer(dados, tipo).reshape(forma)
+
+
 def assinatura(m) -> bytes:
     """Tudo de que estado(m) depende, exato (pickle: números byte a byte): linhas, arcos, pontos, relações e cotas do
     esboço e as coordenadas dos nós."""
+    import copyreg
+    import io
     import pickle
     e = garantir(m.esboco)
     nos = np.array(list(getattr(m, "juntas", {}).values()), float).tobytes()
-    return pickle.dumps([e[c] for c in ("linhas", "arcos", "pontos", "relacoes", "cotas")] + [nos], protocol=5)
+    buf = io.BytesIO()
+    p = pickle.Pickler(buf, protocol=5)
+    p.dispatch_table = {**copyreg.dispatch_table, np.ndarray: _vetor}
+    p.dump([e[c] for c in ("linhas", "arcos", "pontos", "relacoes", "cotas")] + [nos])
+    return buf.getvalue()
 
 
 def estado_guardado(m) -> dict:
@@ -133,7 +150,8 @@ def ao_dividir_linha(e: dict, id_velho: int, id_novo: int):
     novas = []
     for r in e.get("relacoes", []):
         if f"L{id_velho}" in r["refs"] and r["tipo"] in ("horizontal", "vertical", "ao_longo_x", "ao_longo_y",
-                                                          "ao_longo_z", "paralela", "perpendicular", "colinear", "fixa"):
+                                                          "ao_longo_z", "paralela", "perpendicular", "colinear",
+                                                          "fixa"):
             novas.append({**r, "refs": [f"L{id_novo}" if x == f"L{id_velho}" else x for x in r["refs"]]})
     e.setdefault("relacoes", []).extend(novas)
     e["relacoes"] = [r for r in e["relacoes"] if not (r["tipo"] in ("igual", "ponto_medio", "simetrica")

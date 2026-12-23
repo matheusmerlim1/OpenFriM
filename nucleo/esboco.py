@@ -49,6 +49,7 @@ from nucleo.esboco_modelo.linhas import (  # noqa: F401
     planos_do_modelo,
     ponta_fixa,
     pontos_do_esboco)
+from nucleo.esboco_modelo.linhas_barras import linhas_das_barras  # noqa: F401
 from nucleo.esboco_modelo.membros import (  # noqa: F401
     _no_segmento,
     _vec,
@@ -58,7 +59,6 @@ from nucleo.esboco_modelo.membros import (  # noqa: F401
     barras_da_linha,
     barras_das_linhas,
     ligar_ponto,
-    linhas_das_barras,
     membro_estrutural,
     mover_ponto,
     registrar_importadas,

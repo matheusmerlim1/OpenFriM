@@ -119,7 +119,8 @@ def excluir_barras(m, barras) -> dict:
 def texto_membro(m, chave, barras) -> str:
     s, card, ang = chave
     mat = m.secoes.get(s, {}).get("Material", "")
-    L = sum(float(np.linalg.norm(m.juntas[m.barras[f]["j"]] - m.juntas[m.barras[f]["i"]])) for f in barras)
+    from nucleo.sap.nos_meio_lote import comprimentos_barras
+    L = sum(comprimentos_barras(m, barras))                   # = a soma das np.linalg.norm, em lote (rodada 7)
     txt = f"{s}" + (f" ({mat})" if mat else "") + f" — {len(barras)} barra(s), {L / 1000:.2f} m"
     txt += f" · {NOME_INSERCAO.get(card, f'ponto {card}')}"
     if ang:
