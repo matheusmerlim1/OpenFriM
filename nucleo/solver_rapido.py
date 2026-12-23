@@ -179,7 +179,8 @@ def resolver_2a(mod: Modelo, tol: float = 1e-6, max_iter: int = 50) -> Resultado
     R = Kt @ d - F
     R[livre] = 0.0
     n = est.n
-    return Resultados(tipo="2a-elastica", fator_carga=1.0, desloc=d.reshape(n, 6), reacoes=R.reshape(n, 6), esforcos=esf)
+    return Resultados(tipo="2a-elastica", fator_carga=1.0, desloc=d.reshape(n, 6), reacoes=R.reshape(n, 6),
+                      esforcos=esf)
 
 
 def matrizes_flambagem(mod: Modelo, N: np.ndarray):
