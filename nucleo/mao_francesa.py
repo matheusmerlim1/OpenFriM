@@ -23,6 +23,7 @@ import math
 
 import numpy as np
 
+from nucleo import guarda_corpo as GC
 from nucleo import mao_francesa_extra as MX
 from nucleo import mao_francesa_pos as MP
 
@@ -173,12 +174,7 @@ def segmentos(t: dict, linha: dict | None = None) -> list:
     return segs
 
 
-def resumo(segs: list) -> dict:
-    """{papel: quantidade de tubos} — texto da prévia e testes."""
-    out: dict = {}
-    for _, _, p in segs:
-        out[p] = out.get(p, 0) + 1
-    return out
+resumo = GC.resumo                  # {papel: quantidade de tubos} (o mesmo do guarda-corpo)
 
 
 def n_tubos(t: dict, papel: str) -> int:

@@ -19,6 +19,8 @@ import math
 
 import numpy as np
 
+from nucleo import guarda_corpo as GC
+
 TIPO = "envolve"
 NOMES = {TIPO: "Envolvente"}
 CONTINUOS = {TIPO: {"montante"}}
@@ -115,12 +117,7 @@ def torre(centro, eixo, raio: float, n: int, altura: float, passo: float = 1500.
     return segs
 
 
-def resumo(segs: list) -> dict:
-    """{papel: quantidade de tubos} — para o texto da prévia e os testes."""
-    out: dict = {}
-    for _, _, p in segs:
-        out[p] = out.get(p, 0) + 1
-    return out
+resumo = GC.resumo                  # {papel: quantidade de tubos} (o mesmo do guarda-corpo)
 
 
 def eixo_da_feature(t: dict, linha: dict | None = None) -> tuple[np.ndarray, np.ndarray]:

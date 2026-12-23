@@ -143,12 +143,6 @@ def criterios_tabela(op: dict | None = None) -> list[list[str]]:
     ]
 
 
-def nota_referencia(op: dict | None = None) -> str:
-    """Texto corrido com todos os parâmetros (dica da interface e registro)."""
-    linhas = [f"{PACOTE}:"] + [f"- {a}: {b}." for a, b in criterios_tabela(op)]
-    return "\n".join(linhas)
-
-
 # ---- verificação ------------------------------------------------------------------------------------------------
 def _daf_skl(m, cfg: dict, W: float) -> tuple[float, float, list[str]]:
     v = m.verificacao

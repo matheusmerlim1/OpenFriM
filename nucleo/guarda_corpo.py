@@ -228,6 +228,8 @@ def segmentos(t: dict, ls: list, ks: list) -> list:
 
 
 def resumo(segs: list) -> dict:
+    """{papel: quantidade de tubos} dos segmentos (a, b, papel) — texto da prévia e testes; o mesmo do andaime
+    envolvendo objeto, da plataforma e da mão francesa."""
     out: dict = {}
     for _, _, p in segs:
         out[p] = out.get(p, 0) + 1
