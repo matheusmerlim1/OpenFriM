@@ -99,6 +99,24 @@ def _sem_quebra(t, inteira: bool):
                     p.paragraph_format.keep_with_next = True
 
 
+def ids_rapidos(doc) -> None:
+    """Id de cada figura nova sem varrer o documento inteiro (rodada 11 de tempo): o python-docx procura o maior
+    @id do XML (//@id) a cada imagem — no andaime grande, com tabelas de 17 mil barras, ~0,17 s por figura. Só as
+    imagens criam @id sem prefixo (o w:id dos marcadores é outro atributo), cada uma com o próximo número: guardar o
+    último dá os mesmos ids."""
+    parte = doc.part
+    base = type(parte)
+
+    class _ParteIds(base):
+        @property
+        def next_id(self) -> int:
+            n = self.__dict__.get("_prox_id")
+            n = base.next_id.fget(self) if n is None else n
+            self.__dict__["_prox_id"] = n + 1
+            return n
+    parte.__class__ = _ParteIds
+
+
 # ---- formatação do Word --------------------------------------------------------------------------------------------
 class _Doc:
     def __init__(self, titulo_doc: str, numero: str, formato: dict | None = None):
@@ -109,6 +127,7 @@ class _Doc:
         from nucleo.memoria_calculo import opcoes as OP
         fm = {**OP.formato(None), **(formato or {})}
         self.d = docx.Document()
+        ids_rapidos(self.d)
         st = self.d.styles["Normal"]
         st.font.name = fm["fonte"]
         st.font.size = Pt(float(fm["fonte_tam"]))
