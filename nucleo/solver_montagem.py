@@ -8,13 +8,16 @@ from .modelo import Modelo, Resultados
 from .solver import GDL_ESPARSO, _areas, _kg_barra, _sem_rigidez, _vinculos, dados_barra
 
 
-def _montar_esparsa(ndof: int, blocos: list, mod: Modelo, fator: float = 1e5):
-    """K esparsa (CSR) das barras + vínculos por penalidade (mesma regra de _vinculos)."""
+def _montar_esparsa(ndof: int, blocos: list, mod: Modelo, fator: float = 1e5, extra=None):
+    """K esparsa (CSR) das barras (+ extra: CSR das cascas já montada) + vínculos por penalidade (mesma regra de
+    _vinculos)."""
     from scipy.sparse import coo_matrix
     I = np.concatenate([np.repeat(d, len(d)) for d, _ in blocos]) if blocos else np.zeros(0, int)
     J = np.concatenate([np.tile(d, len(d)) for d, _ in blocos]) if blocos else np.zeros(0, int)
     V = np.concatenate([kg.ravel() for _, kg in blocos]) if blocos else np.zeros(0)
     K = coo_matrix((V, (I, J)), shape=(ndof, ndof)).tocsr()
+    if extra is not None:
+        K = K + extra
     if getattr(mod, "vinculos", None):
         d = np.abs(K.diagonal())
         pi, pj, pv = [], [], []
@@ -44,18 +47,6 @@ def _resolver(K: np.ndarray, F: np.ndarray) -> np.ndarray:
         raise np.linalg.LinAlgError(str(e)) from None
 
 
-def _blocos_casca(mod: Modelo) -> list:
-    """[(GDL, k global)] das cascas — a mesma k de solver._areas, para a montagem esparsa (22/dez: laje de 12 m com
-    malha de 200 mm, 22 mil GDL, montava a matriz CHEIA de 4 GB e a resolvia densa)."""
-    from . import areas as AR
-    out = []
-    for c in getattr(mod, "cascas", None) or []:
-        xyz = np.array([[mod.no(n).x, mod.no(n).y, mod.no(n).z] for n in c["nos"]])
-        k = AR.k_casca(xyz, c["E"], c["nu"], c["t"], c["tipo"])
-        out.append((np.r_[[6 * (n - 1) + g for n in c["nos"] for g in range(6)]], k))
-    return out
-
-
 def resolver_1a(mod: Modelo, tipo: str = "1a-elastica") -> Resultados:
     n = len(mod.nos)
     ndof = 6 * n
@@ -69,7 +60,8 @@ def resolver_1a(mod: Modelo, tipo: str = "1a-elastica") -> Resultados:
         F[dofs] -= T.T @ f
         cache.append((k, f, T, dofs))
     if esparsa:                 # andaime com milhares de nós: a matriz cheia não cabe na memória (andaime real: 22 GB)
-        K = _montar_esparsa(ndof, blocos + _blocos_casca(mod), mod)
+        from . import solver_casca_cache as CC     # cascas montadas e fatoração guardadas (rodada 5, 23/dez)
+        K = _montar_esparsa(ndof, blocos, mod, extra=CC.cascas_esparsa(mod, ndof))
     else:
         K = np.zeros((ndof, ndof))
         for dofs, kg in blocos:
@@ -91,9 +83,8 @@ def resolver_1a(mod: Modelo, tipo: str = "1a-elastica") -> Resultados:
     d = np.zeros(ndof)
     d[restr] = pres[restr]
     if esparsa:
-        from .solver_rapido import lu_simetrica
         Kl = K[livre]
-        d[livre] = lu_simetrica(Kl[:, livre].tocsc())(F[livre] - Kl[:, restr] @ d[restr])
+        d[livre] = CC.fatorada(Kl[:, livre].tocsc())(F[livre] - Kl[:, restr] @ d[restr])
     else:
         Kff = K[np.ix_(livre, livre)]
         d[livre] = _resolver(Kff, F[livre] - K[np.ix_(livre, restr)] @ d[restr])

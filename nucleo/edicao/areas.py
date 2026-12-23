@@ -47,11 +47,15 @@ def remover_area(m: ModeloSAP, k: int, chapa: bool = True):
 
 
 def carga_area(m: ModeloSAP, padrao: str, area: int, direcao, q: float) -> None:
-    """Carga uniforme q (N/mm²; 1 kN/m² = 0,001) na área; direcao = nome de areas.DIRECOES ou vetor global."""
+    """Carga uniforme q (N/mm²; 1 kN/m² = 0,001) na área; direcao = nome de areas.DIRECOES, areas.NORMAL (normal ao
+    plano da área, eixo local 3) ou vetor global."""
     from nucleo import areas as AR
     if area not in m.areas:
         raise ValueError(f"área {area} não existe")
-    v = np.asarray(AR.DIRECOES[direcao] if isinstance(direcao, str) else direcao, float)
+    if isinstance(direcao, str) and direcao == AR.NORMAL:
+        v = AR.plano(AR.cantos(m, area))[3]
+    else:
+        v = np.asarray(AR.DIRECOES[direcao] if isinstance(direcao, str) else direcao, float)
     v = v / np.linalg.norm(v)
     from nucleo.linha_tempo import carga
     m.padroes[padrao].areas.append(AR.CargaArea(area, v, float(q)))

@@ -2,18 +2,19 @@
 (aba 7 Resultados) mostra em português claro o maior esforço e onde, o que falha e por qual verificação, os apoios
 com as maiores reações e o que fazer (nucleo.diagnostico). A tabela lista cada item que não passa; clicar numa
 linha seleciona a barra na vista 3D e "Detalhes da verificação…" abre as parcelas da razão dela
-(interface.janela.detalhes_verif)."""
+(interface.janela.detalhes_verif); "Corrigir…" (ou o duplo clique na linha) abre o Membro estrutural da barra para
+trocar o perfil (interface/janela/ir_para_correcao.py, 23/dez)."""
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QColor
-from PySide6.QtWidgets import (QApplication, QDialog, QHBoxLayout, QLabel, QMessageBox, QPushButton, QSplitter,
-                               QTableWidget, QTableWidgetItem, QTextBrowser, QVBoxLayout)
+from PySide6.QtWidgets import (QApplication, QDialog, QHBoxLayout, QHeaderView, QLabel, QMessageBox, QPushButton,
+                               QSplitter, QTableWidget, QTableWidgetItem, QTextBrowser, QVBoxLayout)
 
 from nucleo import diagnostico as DG
 from nucleo import diagnostico_texto as DT
 
-COLUNAS = ["Tipo", "Onde", "Razão", "Combinação", "Por que falha", "O que fazer"]
+COLUNAS = ["Tipo", "Onde", "Razão", "Combinação", "Por que falha", "O que fazer", "Corrigir"]
 
 
 class DialogoDiagnostico(QDialog):
@@ -37,6 +38,7 @@ class DialogoDiagnostico(QDialog):
         self.tab.setSelectionBehavior(QTableWidget.SelectRows)
         self.tab.setSelectionMode(QTableWidget.SingleSelection)
         self.tab.currentCellChanged.connect(lambda lin, *_: self._selecionar(lin))
+        self.tab.cellDoubleClicked.connect(lambda lin, _c: self.corrigir(lin))
         sp = QSplitter(Qt.Vertical)
         sp.addWidget(self.txt)
         sp.addWidget(self.tab)
@@ -77,10 +79,11 @@ class DialogoDiagnostico(QDialog):
                     it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
                     it.setForeground(QColor("#c62828"))
                 self.tab.setItem(i, c, it)
+            self.tab.setCellWidget(i, len(COLUNAS) - 1, self._botao_corrigir(i, x))
         self.tab.resizeColumnsToContents()
         for c in (4, 5):                                 # textos longos: largura limitada, o resto no tooltip
             self.tab.setColumnWidth(c, min(self.tab.columnWidth(c), 380))
-        self.tab.horizontalHeader().setStretchLastSection(True)
+        self.tab.horizontalHeader().setSectionResizeMode(5, QHeaderView.Stretch)   # a última é o botão Corrigir…
         self.tab.setVisible(bool(fs))
         self._habilitar()
         return diag
@@ -101,6 +104,24 @@ class DialogoDiagnostico(QDialog):
         if x and "barra" in x and hasattr(self.janela, "selecionar"):
             self.janela.selecionar(x["barra"])
         self._habilitar()
+
+    def _botao_corrigir(self, lin: int, x: dict) -> QPushButton:
+        from interface.janela import ir_para_correcao as IR
+        b = QPushButton("Corrigir…")
+        onde = IR.destino(x)
+        b.setEnabled(bool(onde))
+        b.setToolTip(f"Ir para: {onde}" if onde else "")
+        b.clicked.connect(lambda _=False, lin=lin: self.corrigir(lin))
+        return b
+
+    def corrigir(self, lin: int, preencher=None) -> str | None:
+        """Leva à correção da falha da linha (Membro estrutural da barra; abraçadeira: a análise dela)."""
+        x = self._item(lin)
+        if x is None:
+            return None
+        from interface.janela import ir_para_correcao as IR
+        self.tab.setCurrentCell(lin, 0)
+        return IR.ir_para(self.janela, x, preencher)
 
     def detalhes(self):
         x = self._item()

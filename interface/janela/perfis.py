@@ -130,10 +130,15 @@ class PerfisMixin:
         from interface.lingas_ui import acao as acao_linga
         if acao_linga(self, acao, p):                            # converter em linga / voltar a barra (22/dez)
             return None
+        if acao == "cor_padrao":                                 # quadrado do padrão / Cor do padrão… (23/dez)
+            return self.cc_escolher_cor(p)
         if acao == "ocultar":                                    # olho / Mostrar / Ocultar (23/dez: todos os itens)
             return self.alternar_oculto(p)
         if acao == "ocultar_filhos":                             # Ctrl+clique no olho da pasta
             return self.alternar_oculto(p[0], filhos=p[1])
+        if acao == "referencias":                                # Referências externas do esboço (23/dez)
+            from interface.esboco.dialogo_referencias import abrir
+            return abrir(self, p[1])
         if acao == "chapa":                                      # Chapa com o esboço clicado na árvore
             return self.esb.abrir_chapa(esboco=p[1])
         if acao == "plano_ref":                                  # Plano a partir deste (1ª referência = ele)

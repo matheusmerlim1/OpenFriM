@@ -50,6 +50,8 @@ class Padrao:
     recalques: list = field(default_factory=list)  # [(junta, np.array(6))] deslocamento imposto no apoio (mm, rad)
     deformacoes: list = field(default_factory=list)  # [(barra, ε axial)] deformação imposta (Strain11)
     areas: list = field(default_factory=list)      # [areas.CargaArea] carga uniforme em área (N/mm²)
+    cor: str = ""                                  # cor das setas/da árvore escolhida pelo usuário ('' = paleta)
+    grupos: list = field(default_factory=list)     # grupos do painel de cargas (nucleo/carga_grupos.py)
 
 
 GDL = ("U1", "U2", "U3", "R1", "R2", "R3")
@@ -99,6 +101,7 @@ class ModeloSAP:
     secoes_area: dict = field(default_factory=dict)
     malha_area: float = 500.0
     atrito: dict = field(default_factory=dict)        # junta → μ: apoio deslizante com atrito (nucleo/atrito.py)
+    grupos_fixacao: list = field(default_factory=list)   # grupos do painel Fixação (nucleo/carga_grupos.py)
     chumbadores: dict = field(default_factory=dict)   # junta → chumbador em concreto (nucleo/chumbadores.py)
     sapatas: dict = field(default_factory=dict)       # junta → sapata isolada (nucleo/sapatas.py)
     fadiga: dict = field(default_factory=dict)        # blocos do espectro e categorias (nucleo/fadiga.py)

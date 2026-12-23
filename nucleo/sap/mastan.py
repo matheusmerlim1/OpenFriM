@@ -139,7 +139,7 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
     cargas_barra, pontuais, cargas_casca = cg["barra"], cg["pontuais"], cg["casca"]
     perdida = MC.aplicar_nodais(mod, mapa["juntas"], ligados, cg)
     mapa["recalques"] = len(cg["recalques"])
-    plano = {}                                       # barra → (elementos, eixos, cortes, nós) para o molde
+    plano, pend = {}, []                                     # barra → (elementos, eixos, cortes, nós) para o molde
 
     # barras
     from nucleo import abracadeira_giro as AG       # abraçadeiras que giram: rótula na ponta do tubo 2 (padrão)
@@ -220,7 +220,9 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
             ids.append(len(mod.barras))
         mapa["barras"][f] = {"elementos": ids, "estacoes": cortes, "theta": theta}
         plano[f] = (list(ids), R, list(cortes), list(nos_b))
-        MC.aplicar_barra(mod, f, ids, R, cortes, nos_b, cg)      # cargas dos trechos e pontuais
+        pend.append((f, ids, R, cortes, nos_b))
+    from nucleo.sap.cargas_barras_lote import aplicar_barras
+    aplicar_barras(mod, pend, cg)                    # cargas dos trechos (em lote) e pontuais, na ordem das barras
     giros = []
     AG.aplicar(mod, mapa, giro, giros)
     # links com comprimento: barra rígida entre os dois nós; rotação livre (R2/R3) = rótula na ponta J

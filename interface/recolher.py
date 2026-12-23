@@ -49,7 +49,7 @@ class _Posicionar(QObject):
         if ev.type() in (QEvent.Resize, QEvent.Show):
             s = seta(g)
             if s is not None:
-                s.move(max(g.width() - TAM - 4, 0), 0)
+                s.move(max(g.width() - TAM - 10, 0), 0)
                 s.raise_()
         return False
 
@@ -64,15 +64,17 @@ def tornar_recolhivel(g: QGroupBox) -> QGroupBox:
     s = QToolButton(g)
     s.setObjectName("seta_recolher")
     s.setAutoRaise(True)
-    s.setFixedSize(TAM, TAM)
+    s.setFixedSize(TAM + 6, TAM)
     s.setFocusPolicy(Qt.NoFocus)
+    s.setStyleSheet("QToolButton#seta_recolher { background: palette(window); border: none; "   # 23/dez: a borda
+                    "padding: 0 3px; }")                                                   # não cruza a seta
     g._seta_recolher = s
     s.clicked.connect(lambda *_, g=g: recolher(g, not recolhida(g)))
     g.installEventFilter(_FILTRO)
     s.installEventFilter(_FILTRO)             # desmarcada, o Qt desabilita os filhos — a seta continua ativa
     s.setEnabled(True)
     recolher(g, _nome(g) in _RECOLHIDAS)
-    s.move(max(g.width() - TAM - 4, 0), 0)
+    s.move(max(g.width() - TAM - 10, 0), 0)
     return g
 
 

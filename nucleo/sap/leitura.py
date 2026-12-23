@@ -330,6 +330,8 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
     _ler_tempo(m, T.get(_T_TEMPO), rf, rj)
     from nucleo.giro_barra import TABELA as _T_GIRO, ler_s2k as _ler_giro
     _ler_giro(m, T.get(_T_GIRO), rf)                   # giro barra a barra (19/dez)
+    from nucleo import carga_grupos_s2k as _GC         # grupos de carga/fixação e cor dos padrões (23/dez)
+    _GC.ler_s2k(m, T.get(_GC.TABELA), rj, rf)
     if m.esboco.get("chapas"):                         # furos e malha das chapas saem do esboço
         from nucleo.chapas import reconstruir
         reconstruir(m)

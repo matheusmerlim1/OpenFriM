@@ -112,7 +112,9 @@ def _alternada(cd, viva: list, unit: dict, vig: set, fat: float):
             ku, ju = int(u.ini[su]), int(u.fim[su])
             xu = np.asarray(u.xs[ku:ju], float)
             mu = u.M3[ku:ju]
-            ml += fp * (mu if len(xu) == len(x) and np.allclose(xu, x) else np.interp(x, xu, mu))
+            # np.allclose(xu, x) por extenso (23/dez: ~20 µs por barra só de chamada; finitos: o mesmo teste)
+            mesmas = len(xu) == len(x) and bool((np.abs(xu - x) <= 1e-8 + 1e-5 * np.abs(x)).all())
+            ml += fp * (mu if mesmas else np.interp(x, xu, mu))
         if not ml.any() or len(x) < 2 or x[-1] <= x[0]:
             continue
         lin = ml[0] + (ml[-1] - ml[0]) * (x - x[0]) / (x[-1] - x[0])

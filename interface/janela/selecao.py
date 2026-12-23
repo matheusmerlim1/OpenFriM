@@ -84,6 +84,27 @@ class SelecaoMixin:
             desenhar_solido(pl, malha_modelo(m, [f for f in sel if f in m.barras]), COR_SEL_SOLIDO,
                             arestas=COR_SEL_ARESTA, largura=2.0, nome="perfil_sel")
 
+    OPACO_CARGAS = 0.45
+
+    def perfis_nas_cargas(self, pl):
+        """Vista Cargas (23/dez: "contraventamento gerado não está mostrando os tubos"): com Estrutura: perfis ligado,
+        os perfis em 3D também aparecem — esmaecidos, para as setas das cargas continuarem à vista."""
+        if not self.ck_perfis.isChecked():
+            return
+        from nucleo import cores_modelo as CM
+        from interface.perfil_ui import desenhar_solido, malha_modelo
+        m = self.proj.sap
+        if len(m.barras) > 3000:
+            return
+        md = CM.modo(m)
+        cores_g = CM.mapa(m, md, self._cores().get("barra_perfil"))
+        fora = self.barras_ocultas() | {f for f, b in m.barras.items() if b.get("linga")}
+        for k, (g, cor) in enumerate(cores_g.items()):
+            fs_g = [f for f in m.barras if CM.grupo_da_barra(m, f, md) == g and f not in fora]
+            if fs_g:
+                desenhar_solido(pl, malha_modelo(m, fs_g), CM.rgb(cor), opacidade=self.OPACO_CARGAS,
+                                nome=f"perfil_carga_{k}")
+
     def barras_realcadas(self) -> set:
         """Barras selecionadas: a clicada na vista, a seleção do PropertyManager e o membro/seção escolhido na árvore."""
         if not self.proj:

@@ -29,6 +29,8 @@ class CliquesMixin:
                 self.sel_ext = [r for r in self.sel_ext if r != ref] if ref in self.sel_ext else self.sel_ext + [ref]
                 self._membro_sel(self.sel)
             return
+        if self.convertendo and self.clique_fora(x, y):           # Converter: modo de escolha (cada clique converte)
+            return
         kc = self.cota_na_tela(x, y) if self.ferramenta in ("selecionar", "cota") else None
         if kc is not None:                                          # clicou no valor: seleciona e arrasta a cota
             self.marco()
@@ -48,6 +50,8 @@ class CliquesMixin:
             ref = self.entidade_na_tela(x, y)
             if ref is not None:
                 self.alternar_ref(ref)
+            else:
+                self.clique_fora(x, y)                                # linha de outro esboço: para Converter
             return
         if self.ferramenta == "cota":
             return self._clique_cota(x, y)

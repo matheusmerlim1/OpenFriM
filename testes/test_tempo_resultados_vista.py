@@ -48,3 +48,26 @@ def test_espalhar_tempo_folgado():
     t0 = time.perf_counter()
     VistaMixin._espalhar(pts, val, 200.0)
     assert time.perf_counter() - t0 < 10.0                       # medido: ~0,1 s (antes: ~10 s)
+
+
+def test_espalhar_grade_enorme_e_grande_igual_ao_antigo():
+    """23/dez: célula da grade como um inteiro (sem tuplas) — dist minúscula (inteiros do Python) e modelo grande."""
+    r = np.random.default_rng(4)
+    pts = r.uniform(-3e6, 3e6, (300, 3))
+    val = r.normal(size=300)
+    assert VistaMixin._espalhar(pts, val, 1e-9) == _espalhar_antigo(pts, val, 1e-9)
+    pts = r.uniform(0, 4000, (1500, 3)).round(-1)
+    val = r.normal(size=1500)
+    assert VistaMixin._espalhar(pts, val, 120.0) == _espalhar_antigo(pts, val, 120.0)
+
+
+def test_espalhar_maximo_sao_os_primeiros_e_float32_igual():
+    """23/dez: maximo = os mesmos primeiros da lista completa; float32 (pontos do pyvista) segue a conta do numpy."""
+    r = np.random.default_rng(6)
+    pts, val = r.uniform(0, 3000, (2000, 3)), r.normal(size=2000)
+    tudo = VistaMixin._espalhar(pts, val, 90.0)
+    for n in (1, 12, 30, len(tudo) + 5):
+        assert VistaMixin._espalhar(pts, val, 90.0, maximo=n) == tudo[:n]
+    p32 = pts.astype(np.float32)
+    assert VistaMixin._espalhar(p32, val, 90.0) == _espalhar_antigo(p32, val, 90.0)
+    assert VistaMixin._espalhar(p32, val, 90.0, maximo=7) == _espalhar_antigo(p32, val, 90.0)[:7]

@@ -384,3 +384,4 @@ def test_incluir_tubo_mostra_o_tubo_antes_do_ok(j, monkeypatch):
     j.desenhar()
     assert "tubo_novo" not in j.vista.renderer.actors
     j.ck_perfis.setChecked(True)          # a janela é compartilhada: não deixar o perfil 3D desligado p/ outros testes
+

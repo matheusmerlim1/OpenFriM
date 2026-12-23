@@ -38,7 +38,7 @@ class CascasMixin:
             rot_p.clear()
             rot_t.clear()
             meio = pts[g["elementos"]].mean(axis=1)
-            for k in self._espalhar(meio, f, 0.05 * tam)[:30]:
+            for k in self._espalhar(meio, f, 0.05 * tam, maximo=30)[:30]:
                 if f[k] > 0.05 * max(f.max(), 1e-12):
                     rot_p.append(meio[k])
                     rot_t.append(og.texto(f[k]))
@@ -117,6 +117,7 @@ class CascasMixin:
         if not m.areas:
             return
         from nucleo import areas as AR
+        from interface.janela import setas_area as SA
         por_tipo: dict[str, list] = {}
         for k, a in m.areas.items():
             if a.get("chapa"):                            # chapa: o sólido dela é desenhado pelo esboço
@@ -151,8 +152,22 @@ class CascasMixin:
                 if k in m.areas and abs(q) > 0:
                     rp.append(AR.cantos(m, k).mean(axis=0))
                     rt.append(f"{q * 1e3:.2f} kN/m²".replace(".", ","))
+            itens = SA.itens_de(m, casos, self.destaque)
+        else:                                             # área/chapa escolhida: as setas das cargas dela
+            itens = [x for k in self._areas_escolhidas() for x in SA.da_area(m, k)]
+        if itens:                                         # setas das cargas de área (como no SAP2000, 23/dez)
+            SA.desenhar(pl, SA.setas_dos_itens(m, itens, self._tam()), self._tam())
         if rp:
             self._rotulos(pl, rp, rt, cor="#00695c")
+
+    def _areas_escolhidas(self) -> list[int]:
+        """Áreas do item escolhido na árvore (área, chapa) — as que mostram as setas das cargas na vista Modelo."""
+        d, m = tuple(self.destaque or ()), self.proj.sap
+        if len(d) >= 2 and d[0] == "area":
+            return [d[1]] if d[1] in m.areas else []
+        if len(d) >= 2 and d[0] == "chapa":
+            return [k for k, a in m.areas.items() if a.get("chapa") == d[1]]
+        return []
 
     def _diagrama_esforco(self, pl, rod, comp: str, passo: int, tam: float, rot_p: list, rot_t: list) -> str:
         """Diagrama do esforço como o SAP2000: faixa preenchida em cada barra (largura ∝ valor, momento do lado
@@ -188,7 +203,7 @@ class CascasMixin:
         if self.ck_valores.isChecked():
             pe = np.array([e[0] for e in ext]) if ext else np.zeros((0, 3))
             ve = np.array([e[1] * fator_un for e in ext])
-            for k in self._espalhar(pe, np.abs(ve), 0.04 * tam)[:40] if len(ext) else []:
+            for k in self._espalhar(pe, np.abs(ve), 0.04 * tam, maximo=40)[:40] if len(ext) else []:
                 rot_p.append(pe[k])
                 rot_t.append(og.texto(ve[k]))
         k = int(np.argmax(np.abs(V)))

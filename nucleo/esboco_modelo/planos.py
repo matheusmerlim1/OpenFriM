@@ -36,6 +36,9 @@ class Plano:
     origem: np.ndarray
     u: np.ndarray            # eixo horizontal do esboço (unitário)
     v: np.ndarray            # eixo vertical do esboço (unitário, ⟂ u)
+    refs: list | None = None  # plano por referências: os itens do PropertyManager (regenerar.py o refaz)
+    idx: int = 0              # qual dos n planos que as referências dão
+    inv: bool = False         # normal invertida
 
     @property
     def normal(self) -> np.ndarray:

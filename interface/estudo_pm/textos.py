@@ -12,6 +12,10 @@ def fmt(v, c=2) -> str:
 
 
 def cor_padrao(m, p) -> str:
+    """Cor do padrão: a escolhida pelo usuário (Padrao.cor, 23/dez) ou a da paleta pela ordem do padrão."""
+    pad = m.padroes.get(p) if p is not None else None
+    if pad is not None and getattr(pad, "cor", ""):
+        return str(pad.cor)
     return CORES_PADRAO[list(m.padroes).index(p) % len(CORES_PADRAO)] if p in m.padroes else "#d81b60"
 
 

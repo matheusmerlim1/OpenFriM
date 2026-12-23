@@ -31,23 +31,36 @@ def _malha(m):
 
 
 def _rigidez(mod):
-    """K global (cheia ou esparsa) e os GDL livres que o solver usaria (sem a simplificação de pórtico plano)."""
+    """K global (cheia ou esparsa) e os GDL livres que o solver usaria (sem a simplificação de pórtico plano). Só
+    barras: a rigidez em lote do solver interno (nucleo.solver_lote.Estrutura, a mesma montagem; 23/dez: o laço
+    barra a barra levava ~0,5 s num andaime de 8 mil barras) — sem guardar no cache das análises."""
     from nucleo import solver_montagem as SM
-    from nucleo.solver import _sem_rigidez, dados_barra
+    from nucleo.solver import _sem_rigidez
     ndof = 6 * len(mod.nos)
+    restr = np.array([r for no in mod.nos for r in no.restricao], bool).reshape(ndof)
     if getattr(mod, "cascas", None) or getattr(mod, "restricoes_lin", None):
         if ndof > CASCA_MAX:
             return None, None
         K = SM._montar(mod, None)[0]
-    else:
-        blocos = []
-        for b in mod.barras:
-            k, _, T, _ = dados_barra(mod, b)
-            blocos.append((np.r_[6 * (b.ni - 1):6 * b.ni, 6 * (b.nj - 1):6 * b.nj], T.T @ k @ T))
-        K = SM._montar_esparsa(ndof, blocos, mod)
-    livre = ~np.array([r for no in mod.nos for r in no.restricao], bool)
-    livre &= ~_sem_rigidez(mod, K, livre)
-    return K, livre
+        livre = ~restr
+        livre &= ~_sem_rigidez(mod, K, livre)
+        return K, livre
+    from nucleo import solver_lote as SL, solver_rapido as SR
+    est = SL.Estrutura(mod, SL._liberados(mod))
+    return est.K, SR.livres(mod, est, restr)[0]
+
+
+def _lu(A):
+    """SuperLU em modo simétrico (pivô na diagonal, ~3× mais rápido que a LU com pivoteamento num andaime de 14 mil
+    GDL livres); falhou ou deu não finito → a LU de antes (MMD de Aᵀ+A com pivoteamento parcial)."""
+    from scipy.sparse.linalg import splu
+    try:
+        lu = splu(A, permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0, options={"SymmetricMode": True})
+        if np.all(np.isfinite(lu.solve(np.ones(A.shape[0])))):
+            return lu
+    except RuntimeError:
+        pass
+    return splu(A, permc_spec="MMD_AT_PLUS_A")
 
 
 def _subespaco(Kr, s: np.ndarray, iteracoes: int = 4):
@@ -55,10 +68,9 @@ def _subespaco(Kr, s: np.ndarray, iteracoes: int = 4):
     deslocamento −1e-9, um modo sem rigidez cresce ~10⁴ vezes mais por iteração que o modo real mais flexível:
     4 iterações bastam para separá-los (o eigsh levava 4 s num modelo de 16 mil GDL; isto, ~0,2 s)."""
     from scipy.sparse import csc_matrix, diags, identity
-    from scipy.sparse.linalg import splu
     n = len(s)
     Ks = (diags(s) @ csc_matrix(Kr) @ diags(s)).tocsc()
-    lu = splu((Ks + 1e-9 * identity(n, format="csc")).tocsc(), permc_spec="MMD_AT_PLUS_A")   # simétrica: 20× + rápida
+    lu = _lu((Ks + 1e-9 * identity(n, format="csc")).tocsc())
     X = np.random.default_rng(0).standard_normal((n, min(N_MODOS, n)))
     for _ in range(iteracoes):
         X, _ = np.linalg.qr(lu.solve(X))

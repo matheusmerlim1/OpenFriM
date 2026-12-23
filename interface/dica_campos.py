@@ -26,11 +26,42 @@ def _rotulo(w) -> str:
         return ""
 
 
+CONTEXTOS = (("interface.sapata", "sapata"), ("interface.janela.sapata", "sapata"),
+             ("interface.cargas_pre", "cargas_pre"), ("interface.concreto", "concreto"))
+
+
+def contexto(w) -> str | None:
+    """Ferramenta do painel do widget (pelo módulo da janela/painel que o contém): o mesmo rótulo pode estar em
+    duas ferramentas com animações diferentes (ex.: "Cobrimento inferior" na viga de concreto e na sapata)."""
+    try:
+        while w is not None:
+            mod = type(w).__module__
+            for pref, nome in CONTEXTOS:
+                if mod.startswith(pref):
+                    return nome
+            w = w.parent()
+    except RuntimeError:
+        return None
+    return None
+
+
+def _dica_no_contexto(rot: str, ctx: str | None):
+    if ctx is not None:
+        from interface.dicas_campos_cargas_pre import DICAS_CARGAS_PRE
+        from interface.dicas_campos_concreto import DICAS_CONCRETO
+        from interface.dicas_campos_sapata import DICAS_SAPATA
+        d = {"sapata": DICAS_SAPATA, "cargas_pre": DICAS_CARGAS_PRE, "concreto": DICAS_CONCRETO}[ctx]
+        r = " ".join(str(rot or "").replace("&", "").split()).rstrip(":").strip()
+        if r in d:
+            return d[r]
+    return dica(rot)
+
+
 def conteudo(w) -> tuple[str, str, str] | None:
     """(título, animação, explicação) traduzidos do rótulo do widget; None sem dica."""
     from nucleo import idioma as I
     rot = _rotulo(w)
-    d = dica(rot)
+    d = _dica_no_contexto(rot, contexto(w))
     if d is None:
         return None
     anim, texto = d

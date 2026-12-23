@@ -357,9 +357,10 @@ def _areas_na_malha(m: ModeloSAP, mod: Modelo, mapa: dict, novo_no, mat_id: dict
         else:
             pts, elem = AR.malha(P, tam)
         ids = []
-        for p in pts:
-            canto = next((i for i, c in enumerate(P) if np.linalg.norm(p - c) < 1e-6), None)
-            ids.append(mapa["juntas"][a["nos"][canto]] if canto is not None else no_em(p))
+        perto = np.linalg.norm(np.asarray(pts, float)[:, None, :] - P[None, :, :], axis=2) < 1e-6   # (k, cantos)
+        canto = np.where(perto.any(axis=1), perto.argmax(axis=1), -1).tolist()    # 1º canto perto, como o next()
+        for p, c in zip(pts, canto):
+            ids.append(mapa["juntas"][a["nos"][c]] if c >= 0 else no_em(p))
         if ligacao_rotulada(m, a):                    # chapa rotulada: nó próprio, só as translações iguais às da viga
             for i, n in enumerate(ids):
                 if n in pre:
@@ -367,10 +368,10 @@ def _areas_na_malha(m: ModeloSAP, mod: Modelo, mapa: dict, novo_no, mat_id: dict
                     mod.vinculos.append((n, ids[i], (True,) * 3 + (False,) * 3))
         F = AR.nodais_uniforme(pts, elem, cargas_casca.get(k, np.zeros(3))) if k in cargas_casca else None
         if F is not None:
-            for i, f3 in enumerate(F):
+            for i, fm in enumerate((F @ SAP_PARA_MASTAN.T).tolist()):   # = SAP_PARA_MASTAN @ f3 (permutação/sinal)
                 n = mod.no(ids[i])
-                fm = SAP_PARA_MASTAN @ f3
-                n.carga = tuple(np.add(n.carga, [fm[0], fm[1], fm[2], 0.0, 0.0, 0.0]))
+                c = n.carga
+                n.carga = (c[0] + fm[0], c[1] + fm[1], c[2] + fm[2], c[3] + 0.0, c[4] + 0.0, c[5] + 0.0)
         lista = []
         for e in elem:
             mod.cascas.append({"nos": [ids[i] for i in e], "E": mt["E"], "nu": mt["nu"], "t": float(s["espessura"]),

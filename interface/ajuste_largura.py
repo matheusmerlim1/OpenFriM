@@ -186,6 +186,9 @@ def adaptar(pagina: QWidget) -> None:
             _encolher(w, _MIN_COMBO)
         elif isinstance(w, (QLineEdit, QAbstractSpinBox)):
             _encolher(w, _MIN_CAMPO)
+        elif isinstance(w, QAbstractItemView) and isinstance(w.parentWidget() and w.parentWidget().parentWidget(),
+                                                              QComboBox):
+            continue                                  # lista aberta da QComboBox: continua larga (23/dez)
         elif isinstance(w, (QAbstractItemView, QTabWidget)):
             if isinstance(w, QTabWidget):
                 w.tabBar().setUsesScrollButtons(True)

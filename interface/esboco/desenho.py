@@ -112,6 +112,7 @@ class DesenhoEsbocoMixin:
             pl.add_mesh(pv.PolyData(np.array(Q)), color=c["previa"], point_size=12,
                         render_points_as_spheres=True, pickable=False)
         self._desenhar_relacoes_cotas(pl, esb, fs, tam_pl, c)
+        self.desenhar_fora(pl)                          # Converter: linhas de outro esboço escolhidas / sob o cursor
         self.j.barra_estado(st["texto"] if st is not None else "Subdefinido",
                             f"Editando esboço — {p.nome}",
                             COR_ESTADO["conf"] if st is not None and st["conflitos"] else

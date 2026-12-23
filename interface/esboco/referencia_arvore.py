@@ -72,7 +72,9 @@ class ReferenciaArvoreMixin:
             return None
 
         def conv():
-            refs = converter_entidades(self.m, self.plano, barras=barras, linhas=linhas)
+            from nucleo.esboco_modelo.regenerar import converter
+            refs = converter(self.m, self.plano, linhas, self.esboco_nome) if linhas else \
+                converter_entidades(self.m, self.plano, barras=barras)    # linha: presa à origem (23/dez)
             alternar_construcao(self.m, refs, True)                 # referência: não vira membro
             e = S.esboco_do_modelo(self.m)
             for r in refs:

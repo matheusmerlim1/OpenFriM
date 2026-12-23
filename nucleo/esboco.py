@@ -90,10 +90,12 @@ def _pts(txt) -> list:
 def ler_s2k(T: dict) -> dict:
     from .esboco_rel import garantir
     e = esboco_vazio()
+    from .esboco_modelo.regenerar import ler_refs
     for r in T.get(T_PLANOS, []):
         e["planos"].append(Plano(str(r["Nome"]), np.array([r["Ox"], r["Oy"], r["Oz"]], float),
                                  np.array([r["Ux"], r["Uy"], r["Uz"]], float),
                                  np.array([r["Vx"], r["Vy"], r["Vz"]], float)))
+        ler_refs(e["planos"][-1], r.get("Refs", "-"))      # plano paramétrico (arquivo antigo: sem, fica parado)
     for r in T.get(T_LINHAS, []):
         ln = {"a": np.array([r["X1"], r["Y1"], r["Z1"]], float), "b": np.array([r["X2"], r["Y2"], r["Z2"]], float),
               "plano": "" if str(r.get("Plano", "-")) == "-" else str(r["Plano"]),
@@ -107,6 +109,8 @@ def ler_s2k(T: dict) -> dict:
         if str(r.get("RefPerfil", "-")) not in ("-", ""):
             from nucleo.arestas_perfil import ler
             ln["ref_perfil"] = ler(r["RefPerfil"])
+        if str(r.get("RefLinha", "-")) not in ("-", "", "nan"):   # Converter entidades: presa à origem
+            ln["ref_linha"] = {"id": int(float(r["RefLinha"]))}
         e["linhas"].append(ln)
     for r in T.get(T_ARCOS, []):
         e["arcos"].append({"id": int(r["Id"]), "plano": "" if str(r.get("Plano", "-")) == "-" else str(r["Plano"]),

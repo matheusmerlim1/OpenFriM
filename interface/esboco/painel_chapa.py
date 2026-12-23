@@ -109,7 +109,7 @@ class PainelChapa(QWidget):
         self.cb_padrao.setToolTip("Padrão de carga (um novo é criado se não existir)")
         f.addRow("Padrão", self.cb_padrao)
         self.cb_dir = QComboBox()
-        for k in AR.DIRECOES:
+        for k in AR.OPCOES_DIRECAO:
             self.cb_dir.addItem(k, k)
         self.cb_dir.setSizeAdjustPolicy(QComboBox.AdjustToContents)
         f.addRow("Direção", self.cb_dir)
@@ -118,12 +118,13 @@ class PainelChapa(QWidget):
         v.addWidget(self.g_carga)
         v.addStretch(1)
         self._material, self._mat_props = "A36", None
-        for w in (self.cb_direcao, self.cb_tipo):
+        for w in (self.cb_direcao, self.cb_tipo, self.cb_dir):      # direção da carga: as setas da prévia
             w.currentIndexChanged.connect(lambda *_: self.mudou.emit())
         for w in (self.sp_t, self.sp_malha, self.sp_q):
             w.valueChanged.connect(lambda *_: self.mudou.emit())
         self.bt_inverter.toggled.connect(lambda *_: self.mudou.emit())
         self.g_carga.toggled.connect(lambda *_: self.mudou.emit())
+        self.cb_padrao.currentTextChanged.connect(lambda *_: self.mudou.emit())
         self.lista.itemChanged.connect(lambda *_: self.mudou.emit())
 
     # ---- valores ---------------------------------------------------------------------------------------------------

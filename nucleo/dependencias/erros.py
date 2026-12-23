@@ -136,7 +136,22 @@ def erros(m) -> list[dict]:
     _features(m, e, out)
     _membros(m, out)
     _cargas(m, out)
+    _referencias(m, e, out)
     return out
+
+
+def _referencias(m, e, out):
+    """Plano por referências cuja referência sumiu; linha convertida cuja origem foi apagada (regenerar.py)."""
+    from nucleo.esboco_modelo import regenerar as RG
+    for p in e.get("planos", []):
+        msg = RG.erro_plano(m, p)
+        if msg:
+            out.append(_e(("plano", p.nome), msg))
+    for ln in e.get("linhas", []):
+        if ln.get("ref_linha") and RG.origem_da(m, ln) is None:
+            dono = ln.get("esboco") or ln.get("plano", "")
+            out.append(_e(("convertida", dono, ln["id"]),
+                          f"L{ln['id']} ({dono}): a linha de origem L{ln['ref_linha']['id']} não existe mais"))
 
 
 def erro_do_item(m, item, lista=None) -> list[str]:

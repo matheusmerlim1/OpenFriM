@@ -1,11 +1,10 @@
 """Árvore do estudo (como a do SOLIDWORKS Simulation): fixações, links, cargas e combinações."""
 from __future__ import annotations
-import numpy as np
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QMenu, QStyle, QTreeWidget, QTreeWidgetItem
 from interface.estudo_pm import arvore_olho as OL
 from interface.estudo_pm.arvore_adiada import ArvoreAdiadaMixin
-from interface.estudo_pm.textos import cor_padrao, fmt, nome_apoio, texto_area, texto_dist, texto_link, dica_link, texto_nodal, texto_ponto, texto_resultante
+from interface.estudo_pm.textos import cor_padrao, fmt, texto_area, texto_link, dica_link, texto_resultante
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -40,6 +39,8 @@ class ArvoreEstudo(ArvoreAdiadaMixin, QTreeWidget):
         self.m = None
         from interface.estudo_pm.arvore_renomear import Renomeador
         self.renomeador = Renomeador(self)
+        from interface.estudo_pm.arvore_grupos_carga import instalar_cor
+        instalar_cor(self)                                     # quadrado do padrão: cor (23/dez)
 
     @property
     def ocultos(self):
@@ -213,11 +214,8 @@ class ArvoreEstudo(ArvoreAdiadaMixin, QTreeWidget):
         from interface.estudo_pm.arvore_concreto import encher as encher_concreto
         encher_concreto(self, m)                        # seções de concreto e lajes (22/dez)
         fix = self._item(self, f"Acessórios de fixação — {len(m.restricoes)}", ("grupo_fix",), S.SP_DirIcon)
-        for j, r in sorted(m.restricoes.items()):
-            if any(r):
-                ch = getattr(m, "chumbadores", {}).get(j)              # chumbador em concreto (nucleo/chumbadores)
-                cht = f" + chumbador {ch['linhas'] * ch['colunas']}×{ch['d']}" if ch else ""
-                self._item(fix, f"{nome_apoio(r, getattr(m, 'atrito', {}).get(j))}{cht} — nó {j}", ("fixacao", j))
+        from interface.estudo_pm import arvore_grupos_carga as AG   # por grupo de configuração (23/dez)
+        AG.encher_fixacoes(self, fix, m)
         if m.links:
             lks = self._item(self, f"Links — {len(m.links)}", ("grupo_links",))
             lks.setIcon(0, icone("link", 16))
@@ -243,21 +241,7 @@ class ArvoreEstudo(ArvoreAdiadaMixin, QTreeWidget):
             ip.setIcon(0, QIcon(px))
             if pad.peso_proprio:
                 self._item(ip, f"Gravidade (peso próprio × {fmt(pad.peso_proprio)})", ("peso_proprio", p))
-            if pad.nos:
-                tot = np.sum([np.asarray(F[:3], float) for _, F in pad.nos], axis=0) / 1e3
-                g = self._item(ip, f"Forças nos nós — {len(pad.nos)} ({texto_resultante(tot)})", ("grupo_nodal", p))
-                self._adiar(g, len(pad.nos), lambda g, pad=pad, p=p: [
-                    self._item(g, texto_nodal(j, F), ("nodal", p, k)) for k, (j, F) in enumerate(pad.nos)])
-            if pad.barras:
-                tot = sum((b_ - a_) * (qa_ + qb_) / 2 for c in pad.barras for a_, b_, qa_, qb_ in c.trechos) / 1e3
-                g = self._item(ip, f"Distribuídas nas barras — {len(pad.barras)} (total {fmt(tot)} kN)",
-                               ("grupo_dist", p))
-                self._adiar(g, len(pad.barras), lambda g, pad=pad, p=p: [
-                    self._item(g, texto_dist(m, c), ("dist", p, k)) for k, c in enumerate(pad.barras)])
-            if pad.pontos:
-                g = self._item(ip, f"Pontuais nas barras — {len(pad.pontos)}", ("grupo_pontual", p))
-                self._adiar(g, len(pad.pontos), lambda g, pad=pad, p=p: [
-                    self._item(g, texto_ponto(m, c), ("pontual", p, k)) for k, c in enumerate(pad.pontos)])
+            AG.encher_padrao(self, ip, m, p, pad)       # grupos de carga com os nós/barras (23/dez)
             if getattr(pad, "areas", None):
                 g = self._item(ip, f"Cargas de área — {len(pad.areas)}", ("grupo_area", p))
                 for k, c in enumerate(pad.areas):
@@ -326,12 +310,16 @@ class ArvoreEstudo(ArvoreAdiadaMixin, QTreeWidget):
         if ch[0] == "esboco":
             mn.addAction("Excluir esboço (Del)", lambda: self.excluir.emit(ch))
             mn.addAction("Chapa com este esboço…", lambda: self.acao.emit("chapa", ch))
+            mn.addAction("Referências…", lambda: self.acao.emit("referencias", ch))   # SW List External Refs
         if ch[0] == "chapa":
             mn.addAction("Editar chapa…", lambda: self.editar.emit(ch))
             mn.addAction("Excluir chapa (Del)", lambda: self.excluir.emit(ch))
         from interface.estudo_pm import arvore_features as AF, arvore_renomear as AR
         AR.menu(self, mn, ch)
         if AF.menu(self, mn, ch):
+            return mn
+        from interface.estudo_pm.arvore_grupos_carga import menu as menu_grupos   # grupos de carga (23/dez)
+        if menu_grupos(self, mn, ch):
             return mn
         if ch[0] in ("trelica", "acessorio"):
             mn.addAction(f"Editar {ch[1]}…", lambda: self.editar.emit(ch))

@@ -17,7 +17,7 @@ import copy
 import numpy as np
 
 from nucleo.edicao.constantes import APOIOS
-from nucleo.sap.modelo_sap import GDL, CargaPonto, Padrao
+from nucleo.sap.modelo_sap import GDL, CargaBarra, CargaPonto, Padrao
 
 TIPOS = {"no": "Força no nó", "momento": "Momento no nó", "dist": "Distribuída na barra",
          "ponto": "Concentrada na barra", "apoio": "Apoio (fixação)", "sapata": "Sapata (fundação)"}
@@ -26,7 +26,8 @@ ALVO = {"no": "nos", "momento": "nos", "apoio": "nos", "dist": "barras", "ponto"
 DIRECOES = {"Gravity": "Gravidade (−Z)", "-Z": "−Z global", "Z": "+Z global", "X": "+X global", "-X": "−X global",
             "Y": "+Y global", "-Y": "−Y global"}
 COMP = "comp"                                    # direção "Componentes": Fx Fy Fz Mx My Mz de uma vez
-COMPONENTES = {"no": ("fx", "fy", "fz", "mx", "my", "mz"), "momento": ("mx", "my", "mz")}
+COMPONENTES = {"no": ("fx", "fy", "fz", "mx", "my", "mz"), "momento": ("mx", "my", "mz"),
+               "dist": ("fx", "fy", "fz"), "ponto": ("fx", "fy", "fz")}     # barra: qx qy qz / Px Py Pz (23/dez)
 EIXOS = {"X": np.array([1.0, 0, 0]), "Y": np.array([0, 1.0, 0]), "Z": np.array([0, 0, 1.0])}
 UNIDADE = {"no": "kN", "momento": "kN·m", "dist": "kN/m", "ponto": "kN"}
 REPARTE = {"item": "Por item", "total": "Total repartido", "pressao": "Pressão × área"}
@@ -91,6 +92,11 @@ def carga_norma(par: dict):
     return c
 
 
+def _modo(par: dict) -> str:
+    from nucleo.carga_direcoes import modo
+    return modo(par)
+
+
 def _f(par: dict, k: str, padrao: float = 0.0) -> float:
     return float(par.get(k, padrao) or 0.0)
 
@@ -107,7 +113,7 @@ def forca_no(tipo: str, sel, par: dict) -> np.ndarray:
             raise ValueError(f"{c.norma} {c.item} depende do vão: aplique na barra (Distribuída na barra)")
         F[:3] = vetor(par.get("direcao", "Gravity")) * P * 1e3
         return F
-    if par.get("direcao") == COMP:
+    if _modo(par) == "comp":
         for i, k in enumerate(("fx", "fy", "fz", "mx", "my", "mz")):
             if k in COMPONENTES[tipo]:
                 F[i] = _f(par, k) * (1e3 if i < 3 else 1e6)
@@ -176,7 +182,7 @@ def avisos_parametros(tipo: str, par: dict) -> list[str]:
         return []
     if tipo in NORMA and par.get("norma"):
         return []
-    if par.get("direcao") == COMP and tipo in COMPONENTES:
+    if _modo(par) == "comp" and tipo in COMPONENTES:
         return [] if any(_f(par, k) for k in COMPONENTES[tipo]) else ["todos os componentes são zero"]
     out = []
     v = _f(par, "valor")
@@ -218,30 +224,25 @@ def previa(m, tipo: str, sel, par: dict, tam: float = 1000.0) -> list[dict]:
         txt = f"{_fmt(mod)} {'kN' if forca else 'kN·m'}"
         return [_seta(np.asarray(m.juntas[j], float), V / mod, 1.0, comp, txt, no=j, momento=not forca)
                 for j in nos]
-    d = vetor(par.get("direcao", "Gravity"))
-    c = carga_norma(par) if tipo == "dist" else None
-    sel = [f for f in sel if f in m.barras]
-    todos_tr = trechos(m, sel, par) if tipo == "dist" and c is None else {}
-    todos_p = pontos(m, sel, par) if tipo == "ponto" else {}
+    from nucleo.carga_direcoes import entradas
     out = []
-    for f in sel:
+    for e in entradas(m, tipo, sel, par):
+        f = e[1]
         b = m.barras[f]
         pi, pj = np.asarray(m.juntas[b["i"]], float), np.asarray(m.juntas[b["j"]], float)
-        L = float(np.linalg.norm(pj - pi)) or 1.0
-        u = (pj - pi) / L
-        tr, ps = ([todos_tr[f]] if f in todos_tr else []), ([todos_p[f]] if f in todos_p else [])
-        if c is not None:
-            from nucleo import cargas_norma as CN
-            q, pts, _ = CN.calcular(c, L, par.get("cn_par") or {})
-            tr, ps = ([(0.0, L, q, q)] if q else []), [(x, P) for P, x in pts]
-        for x, P in ps:
-            out.append(_seta(pi + u * x, d, P, comp, f"{_fmt(P)} kN @ {_fmt(x, 0)} mm", barra=f))
-        for a, bb, qa, qb in tr:
-            for k, x in enumerate(np.linspace(a, bb, 5)):
-                q = qa + (qb - qa) * (x - a) / max(bb - a, 1e-9)
-                cq = (0.05 + 0.05 * abs(q) / max(abs(qa), abs(qb), 1e-9)) * tam
-                txt = (f"{_fmt(qa)}" + (f" a {_fmt(qb)}" if qb != qa else "") + " kN/m") if k == 2 else ""
-                out.append(_seta(pi + u * x, d, q, cq, txt, barra=f))
+        u = (pj - pi) / (float(np.linalg.norm(pj - pi)) or 1.0)
+        if e[0] == "pontual":
+            x, P = e[3], e[4] / 1e3
+            out.append(_seta(pi + u * x, e[2], P, comp, f"{_fmt(abs(P))} kN @ {_fmt(x, 0)} mm", barra=f))
+            continue
+        a, bb, qa, qb = e[3]
+        mesmo = qa * qb >= 0                       # mesmo sinal: o valor sem sinal (a seta já dá o sentido)
+        va, vb = (abs(qa), abs(qb)) if mesmo else (qa, qb)
+        for k, x in enumerate(np.linspace(a, bb, 5)):
+            q = qa + (qb - qa) * (x - a) / max(bb - a, 1e-9)
+            cq = (0.05 + 0.05 * abs(q) / max(abs(qa), abs(qb), 1e-9)) * tam
+            txt = (f"{_fmt(va)}" + (f" a {_fmt(vb)}" if qb != qa else "") + " kN/m") if k == 2 else ""
+            out.append(_seta(pi + u * x, e[2], q, cq, txt, barra=f))
     return out
 
 
@@ -265,8 +266,7 @@ def aplicar(m, tipo: str, sel, par: dict, editando=None) -> str:
 
 
 def _aplicar(m, tipo: str, sel, par: dict) -> str:
-    from nucleo.edicao.links_cargas import carga_distribuida, carga_nodal, definir_apoio, definir_atrito
-    from nucleo.linha_tempo import carga
+    from nucleo.edicao.links_cargas import definir_apoio, definir_atrito
     sel = list(dict.fromkeys(sel))
     if not sel:
         raise ValueError("Nada selecionado: clique nos " + ("nós" if ALVO[tipo] == "nos" else "barras") + " na vista.")
@@ -297,56 +297,80 @@ def _aplicar(m, tipo: str, sel, par: dict) -> str:
     p = str(par.get("padrao", "")).strip().replace(" ", "_")
     if not p:
         raise ValueError("Escolha ou digite o padrão de carga.")
+    from nucleo.carga_direcoes import entradas
     dirn = par.get("direcao", "Gravity")
-    rot = DIRECOES.get(dirn, "componentes")
+    rot = _rotulo_direcao(m, par)
     c = carga_norma(par) if tipo in NORMA else None
-    # tudo calculado e conferido ANTES de mexer no modelo (erro = nada muda)
-    if tipo in ("no", "momento"):
-        F = forca_no(tipo, sel, par)
-        if not np.any(F):
-            raise ValueError("Valor zero: digite o valor da carga." if dirn != COMP else "Todos os componentes são zero.")
-    elif tipo == "dist" and c is None:
-        tr = trechos(m, sel, par)
-        if not any(qa or qb for _, _, qa, qb in tr.values()):
-            raise ValueError("Valor zero: digite o valor da carga.")
-    elif tipo == "ponto":
-        ps = pontos(m, sel, par)
-        if not any(P for _, P in ps.values()):
-            raise ValueError("Valor zero: digite o valor da carga.")
+    ents = entradas(m, tipo, sel, par)             # tudo calculado e conferido ANTES de mexer no modelo
+    if c is None and not any(np.any(e[2]) if e[0] == "nodal" else (any(e[3][2:]) if e[0] == "dist" else e[4])
+                             for e in ents):
+        raise ValueError("Todos os componentes são zero." if _modo(par) == "comp" else
+                         "Valor zero: digite o valor da carga.")
     novo = p not in m.padroes
     if novo:
         m.padroes[p] = Padrao(p)
     n = len(sel)
-    if c is not None and tipo == "no":
-        for j in sel:
-            carga_nodal(m, p, j, F)
-        msg = f"{p}: {c.norma} {c.item} — {c.titulo}: {_fmt(F[:3] @ vetor(dirn) / 1e3)} kN ({rot}) em {n} nó(s)"
-    elif c is not None:
+    if c is not None and tipo == "dist":
         from nucleo import cargas_norma as CN
         memos = CN.aplicar(m, p, sel, c, par.get("cn_par") or {}, dirn)
-        msg = f"{p}: {c.norma} {c.item} — {c.titulo} ({rot}). " + "; ".join(memos)
+        return f"{p}: {c.norma} {c.item} — {c.titulo} ({rot}). " + "; ".join(memos) + (" — padrão novo" if novo else "")
+    gravar(m, p, ents)
+    if c is not None:
+        F = ents[0][2]
+        msg = f"{p}: {c.norma} {c.item} — {c.titulo}: {_fmt(F[:3] @ vetor(dirn) / 1e3)} kN ({rot}) em {n} nó(s)"
     elif tipo in ("no", "momento"):
-        for j in sel:
-            carga_nodal(m, p, j, F)
-        msg = f"{p}: {TIPOS[tipo].lower()} " + _texto_F(F) + (f" ({rot})" if dirn != COMP else "") + f" em {n} nó(s)"
+        msg = f"{p}: {TIPOS[tipo].lower()} " + _texto_F(ents[0][2]) + (f" ({rot})" if rot else "") + f" em {n} nó(s)"
     elif tipo == "dist":
-        nome, sinal = ("Gravity", 1.0) if dirn == "Gravity" else (dirn.lstrip("-"), -1.0 if dirn.startswith("-") else 1.0)
-        for f, (a, b, qa, qb) in tr.items():
-            carga_distribuida(m, p, f, nome, sinal * qa, sinal * qb, a, b)
-        a, b, qa, qb = next(iter(tr.values()))
-        varia = len({round(t[2], 9) for t in tr.values()}) > 1
-        msg = (f"{p}: {_fmt(qa)}" + (f" a {_fmt(qb)}" if qb != qa else "") + " kN/m" +
-               (" (por barra: varia com o comprimento)" if varia else "") + f" ({rot}) em {n} barra(s)")
+        e0 = ents[0]
+        a, b, qa, qb = e0[3]
+        varia = len({round(e[3][2], 9) for e in ents}) > 1 and _modo(par) != "comp"
+        msg = (f"{p}: {_fmt(abs(qa))}" + (f" a {_fmt(abs(qb))}" if qb != qa else "") + " kN/m" if _modo(par) != "comp"
+               else f"{p}: " + _texto_comp(par, "kN/m"))
+        msg += (" (por barra: varia com o comprimento)" if varia else "") + (f" ({rot})" if rot else "")
+        msg += f" em {n} barra(s)"
         if par.get("reparte") == "pressao":
             Ft = _f(par, "valor") * _f(par, "area")
             msg += (f" — pressão {_fmt(_f(par, 'valor'))} kN/m² × {_fmt(_f(par, 'area'))} m² = {_fmt(Ft)} kN, "
                     f"{_fmt(Ft / n)} kN em cada uma das {n} barra(s)")
     else:
-        for f, (x, P) in ps.items():
-            m.padroes[p].pontos.append(CargaPonto(f, vetor(dirn).copy(), x, P * 1e3))
-        carga(m, p)
-        msg = f"{p}: {_fmt(next(iter(ps.values()))[1])} kN ({rot}) concentrada em {n} barra(s)"
+        P = _texto_comp(par, "kN") if _modo(par) == "comp" else f"{_fmt(abs(ents[0][4]) / 1e3)} kN"
+        msg = f"{p}: {P}" + (f" ({rot})" if rot else "") + f" concentrada em {n} barra(s)"
     return msg + (" — padrão novo" if novo else "")
+
+
+def gravar(m, p: str, ents) -> None:
+    """Grava as entradas (nucleo/carga_direcoes.entradas) no padrão p, que já existe."""
+    from nucleo.linha_tempo import carga
+    pad = m.padroes[p]
+    for e in ents:
+        if e[0] == "nodal":
+            pad.nos.append((e[1], np.asarray(e[2], float).reshape(6).copy()))
+        elif e[0] == "dist":
+            pad.barras.append(CargaBarra(e[1], np.asarray(e[2], float).copy(), [tuple(map(float, e[3]))]))
+        else:
+            pad.pontos.append(CargaPonto(e[1], np.asarray(e[2], float).copy(), float(e[3]), float(e[4])))
+    carga(m, p)
+
+
+def _rotulo_direcao(m, par: dict) -> str:
+    """Texto da direção no log: "−X global", "+2 local", "normal ao Plano XY…"; componentes: vazio."""
+    from nucleo import carga_direcoes as CD
+    md = CD.modo(par)
+    if md == "comp":
+        return "local" if par.get("sistema") == "local" else ""
+    if md == "plano":
+        v = CD.vetor_plano(m, par)
+        s = "normal ao" if par.get("sentido", "normal") == "normal" else f"a {_fmt(_f(par, 'ang'))}° no"
+        return f"{s} {par.get('plano') or next(iter(CD.planos(m)))}, direção {CD.texto_vetor(v)}"
+    d = str(par.get("direcao", "Gravity"))
+    return DIRECOES.get(d) or CD.LOCAIS.get(d, d)
+
+
+def _texto_comp(par: dict, un: str) -> str:
+    eixos = ("1", "2", "3") if par.get("sistema") == "local" else ("x", "y", "z")
+    letra = "q" if un == "kN/m" else "P"
+    return ", ".join(f"{letra}{e} = {_fmt(_f(par, k))}" for e, k in zip(eixos, ("fx", "fy", "fz")) if _f(par, k)) + \
+        f" {un}"
 
 
 def _texto_F(F) -> str:
