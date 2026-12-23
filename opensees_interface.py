@@ -5,6 +5,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 if __name__ == "__main__":
+    from nucleo import blas_threads
+    blas_threads.limitar()      # antes do numpy: OpenBLAS com até 8 threads (~1,3 GB a menos de memória reservada)
     # exe aberto da rede: roda da cópia local (nucleo/copia_local.py) — ANTES de carregar Qt/VTK pela rede
     from nucleo import copia_local
     codigo = copia_local.lancar(sys.argv)

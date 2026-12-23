@@ -58,11 +58,11 @@ def test_combinacao_que_o_lote_nao_rodou_vai_sozinha(tmp_path, monkeypatch):
 def test_atrito_fica_fora_do_lote(tmp_path):
     m = MG.andaime_grande(3, 1, 2, 3)
     p = Projeto(tmp_path / "m.$2k", tmp_path / "t", m)
-    assert len(OL.elegiveis(p, p.combos)) == len(p.combos)
+    assert all(OL._elegivel(p, c) is not None for c in p.combos)
     j = next(j for j, r in m.restricoes.items() if any(r))
     m.atrito = {j: 0.3}
     p.atualizar()
-    assert OL.elegiveis(p, p.combos) == {}
+    assert all(OL._elegivel(p, c) is None for c in p.combos)
 
 
 @sem_opensees

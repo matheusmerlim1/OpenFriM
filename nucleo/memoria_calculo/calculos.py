@@ -1,4 +1,5 @@
-"""Cálculos auxiliares da memória: nome do apoio, comprimento, resultantes por padrão e flechas."""
+"""Cálculos auxiliares da memória: nome do apoio, resultantes por padrão e flechas (o comprimento da barra é o
+de nucleo/carga_clique)."""
 from __future__ import annotations
 import numpy as np
 from nucleo.projeto import Projeto
@@ -13,11 +14,6 @@ def nome_apoio(r, mu: float | None = None) -> str:
         return f"Deslizante com atrito (μ = {mu:g}; só compressão)".replace(".", ",")
     r = tuple(bool(x) for x in r)
     return APOIOS.get(r) or "Restrito em " + " ".join(g for g, x in zip(GDL, r) if x)
-
-
-def comprimento(m, f) -> float:
-    b = m.barras[f]
-    return float(np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]]))
 
 
 def _soma_em_ordem(F: np.ndarray, nos: list) -> np.ndarray:

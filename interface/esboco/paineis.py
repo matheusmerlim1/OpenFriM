@@ -82,6 +82,16 @@ def _grupo(titulo, layout_cls=QGridLayout):
     return g, lay
 
 
+def combo(itens: dict, atual) -> QComboBox:
+    """QComboBox com (texto, dado) de itens {dado: texto}, no dado atual (o 1º se não houver) — do Relatório e do
+    Chumbador (eram duas cópias iguais)."""
+    cb = QComboBox()
+    for k, t in itens.items():
+        cb.addItem(t, k)
+    cb.setCurrentIndex(max(0, cb.findData(atual)))
+    return cb
+
+
 def estreitar(cb) -> None:
     """Lista que não alarga o painel pelo maior item (texto longo cortava à direita, 15/dez): largura mínima pequena,
     a lista aberta mais larga e o texto inteiro na dica."""

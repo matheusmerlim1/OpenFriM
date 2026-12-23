@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, 
 from interface import chumbador_solda_ui as SU
 from interface.chumbador_desenho import DesenhoChumbador
 from interface.esboco.paineis import _spin, estreitar
+from interface.esboco.paineis import combo as _combo
 from nucleo import chumbadores as CH
 from nucleo import chumbadores_adm as ADM
 from nucleo import chumbadores_auto as AU
@@ -52,14 +53,6 @@ def _combo_produtos(atual) -> QComboBox:
             w.insertSeparator(w.count())
             for fid in ids:
                 w.addItem(K.rotulo(fid), fid)
-    w.setCurrentIndex(max(0, w.findData(atual)))
-    return w
-
-
-def _combo(itens: dict, atual) -> QComboBox:
-    w = QComboBox()
-    for k, t in itens.items():
-        w.addItem(t, k)
     w.setCurrentIndex(max(0, w.findData(atual)))
     return w
 

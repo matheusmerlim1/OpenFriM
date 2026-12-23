@@ -1,11 +1,13 @@
-"""Motor Code_Aster (EDF, licença GPL — https://code-aster.org): programa EXTERNO instalado pelo usuário, como o OpenSees.
+"""Motor Code_Aster (EDF, licença GPL — https://code-aster.org): programa EXTERNO instalado pelo usuário, como o
+OpenSees.
 
 O OpenFriM só escreve os arquivos de entrada (malha .mail no formato ASTER, comandos .comm e o .export), chama o
 `run_aster` e lê as tabelas que o .comm manda imprimir. Nada do Code_Aster vai junto com o programa.
 Análises: "1a" MECA_STATIQUE; "2a" P-Δ como o solver interno ((KE + KG(N))·d = F iterado no .comm;
 os esforços ganham KG·d em aster_leitura) — o STAT_NON_LINE GROT_GDEP divergia além da carga crítica e dava 11 %
 na passarela (grandes deslocamentos); "flamb" CALC_MODES MODE_FLAMB (a rigidez
-geométrica inclui os momentos → flambagem lateral com torção). Elemento POU_D_T se há área de cisalhamento, senão POU_D_E.
+geométrica inclui os momentos → flambagem lateral com torção). Elemento POU_D_T se há área de cisalhamento, senão
+POU_D_E.
 
 Eixos locais: ORIENTATION VECT_Y = o y' do solver interno → IY/IZ e os esforços saem nos mesmos eixos. Os esforços do
 Code_Aster são esforços INTERNOS (SIEF_ELNO: N VY VZ MT MFY MFZ, tração +); a força de extremidade sobre a barra é
@@ -119,7 +121,8 @@ def _vinculos_rotula(mod: Modelo, plano: bool) -> list[str]:
         a, c = mod.no(b.ni), mod.no(b.nj)
         R = eixos_locais(np.array([a.x, a.y, a.z]), np.array([c.x, c.y, c.z]), b.beta)
         for g in (0, 1) if plano else (0, 1, 2):
-            linhas.append(f"_F(GROUP_NO=('N{o}', 'N{n}'), DDL=('{DDL[g]}', '{DDL[g]}'), COEF_MULT=(1.0, -1.0), COEF_IMPO=0.0),")
+            linhas.append(f"_F(GROUP_NO=('N{o}', 'N{n}'), DDL=('{DDL[g]}', '{DDL[g]}'), "
+                          "COEF_MULT=(1.0, -1.0), COEF_IMPO=0.0),")
         eixos = [] if plano else [R[0]]
         if not ry and not plano:
             eixos.append(R[1])
@@ -217,11 +220,13 @@ def comandos(mod: Modelo, analise: str) -> str:
               "KE = ASSE_MATRICE(MATR_ELEM=RIGEL, NUME_DDL=NU)",
               f"FV = ASSE_VECTEUR(VECT_ELEM=CALC_VECT_ELEM(OPTION='CHAR_MECA', CHARGE={cargas}, CARA_ELEM=CE,"
               " CHAM_MATER=CM), NUME_DDL=NU)", "U0 = None", "for _k in range(50):",
-              "    SIG = CREA_CHAMP(TYPE_CHAM='ELGA_SIEF_R', OPERATION='EXTR', RESULTAT=RES, NOM_CHAM='SIEF_ELGA', NUME_ORDRE=1)",
+              "    SIG = CREA_CHAMP(TYPE_CHAM='ELGA_SIEF_R', OPERATION='EXTR', RESULTAT=RES, NOM_CHAM='SIEF_ELGA',"
+              " NUME_ORDRE=1)",
               # só o N: a KG dos momentos (flambagem lateral com torção) não entra no P-Δ do interno/SAP2000
               "    SIGN = CREA_CHAMP(TYPE_CHAM='ELGA_SIEF_R', OPERATION='ASSE', MODELE=MO, PROL_ZERO='OUI',"
               " ASSE=_F(TOUT='OUI', CHAM_GD=SIG, NOM_CMP=('N',)))",
-              "    KG = ASSE_MATRICE(MATR_ELEM=CALC_MATR_ELEM(OPTION='RIGI_GEOM', MODELE=MO, CARA_ELEM=CE, SIEF_ELGA=SIGN),"
+              "    KG = ASSE_MATRICE(MATR_ELEM=CALC_MATR_ELEM(OPTION='RIGI_GEOM', MODELE=MO, CARA_ELEM=CE,"
+              " SIEF_ELGA=SIGN),"
               " NUME_DDL=NU)",
               "    KT = COMB_MATR_ASSE(COMB_R=(_F(MATR_ASSE=KE, COEF_R=1.0), _F(MATR_ASSE=KG, COEF_R=1.0)))",
               "    KT = FACTORISER(reuse=KT, MATR_ASSE=KT, METHODE='MUMPS', NPREC=-1)",
@@ -230,7 +235,8 @@ def comandos(mod: Modelo, analise: str) -> str:
               " AFFE=_F(CHAM_GD=U, INST=0.0, MODELE=MO, CHAM_MATER=CM, CARA_ELEM=CE))",
               "    RES = CALC_CHAMP(reuse=RES, RESULTAT=RES, CONTRAINTE=('SIEF_ELGA',))",
               "    if U0 is not None and (U - U0).norm('NORM_INFINITY') <= 1e-8 * U.norm('NORM_INFINITY'):",
-              "        break", "    U0 = U.copy()", "else:", "    print('OPENFRIM_PDELTA_' + 'NAO_CONVERGIU')"]   # em 2 pedaços: o .mess repete o .comm
+              "        break", "    U0 = U.copy()", "else:",
+              "    print('OPENFRIM_PDELTA_' + 'NAO_CONVERGIU')"]   # em 2 pedaços: o .mess repete o .comm
     sel, campo = "NUME_ORDRE=1", "EFGE_ELNO"           # EFGE_ELNO: esforços da barra com a carga distribuída
     c += ["RES = CALC_CHAMP(reuse=RES, RESULTAT=RES, " + sel + ", CONTRAINTE=('" + campo + "',), FORCE=('REAC_NODA',))",
           f"TD = POST_RELEVE_T(ACTION=_F(INTITULE='DESL', OPERATION='EXTRACTION', RESULTAT=RES, {sel}, NOM_CHAM='DEPL',"
@@ -252,7 +258,8 @@ def comandos(mod: Modelo, analise: str) -> str:
               "KE = ASSE_MATRICE(MATR_ELEM=RIGEL, NUME_DDL=NU)",
               "KG = ASSE_MATRICE(MATR_ELEM=RIGGE, NUME_DDL=NU)",
               "MOD = CALC_MODES(TYPE_RESU='MODE_FLAMB', MATR_RIGI=KE, MATR_RIGI_GEOM=KG, OPTION='PLUS_PETITE',"
-              " CALC_CHAR_CRIT=_F(NMAX_CHAR_CRIT=5), SOLVEUR_MODAL=_F(DIM_SOUS_ESPACE=80),"  # 80: com o padrão não convergia
+              # DIM_SOUS_ESPACE=80: com o padrão não convergia
+              " CALC_CHAR_CRIT=_F(NMAX_CHAR_CRIT=5), SOLVEUR_MODAL=_F(DIM_SOUS_ESPACE=80),"
               # NPREC=14: com o 8 padrão as diagonais esbeltas do piperack (K mal condicionada, não singular) davam
               # ALGELINE3_81; o -1 da estática não é aceito aqui (o MUMPS conta os modos) — 14/dez
               " VERI_MODE=_F(STOP_ERREUR='NON'), SOLVEUR=_F(METHODE='MUMPS', NPREC=14))",
@@ -300,8 +307,10 @@ def rodar(mod: Modelo, analise: str, pasta: Path | None = None, timeout: float =
         (trab / "calculo.mail").write_text(malha(mod), encoding="utf-8")
         (trab / "calculo.comm").write_text(comandos(mod, analise), encoding="utf-8")
         (trab / "calculo.export").write_text(export(trab, analise), encoding="utf-8")
+        from nucleo.blas_threads import ambiente_filho       # sem o limite de threads do OpenBLAS do OpenFriM
         p = subprocess.run([str(exe), str(trab / "calculo.export")], cwd=trab, capture_output=True, text=True,
-                           encoding="utf-8", errors="replace", timeout=timeout)       # run_aster faz chcp 65001
+                           encoding="utf-8", errors="replace", timeout=timeout,       # run_aster faz chcp 65001
+                           env=ambiente_filho())
         mess = trab / "calculo.mess"
         log = (mess.read_text(encoding="utf-8", errors="replace") if mess.exists() else "") + p.stdout + p.stderr
         if pasta:

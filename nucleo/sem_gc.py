@@ -32,13 +32,6 @@ def sem_gc_em(funcao):
     return envolta
 
 
-def json_loads(texto: str):
-    """json.loads com o coletor parado."""
-    import json
-    with sem_gc():
-        return json.loads(texto)
-
-
 def congelar_programa() -> int:
     """gc.freeze() depois de abrir a janela (rodada 7 de tempo, 23/dez): os ~240 mil objetos do programa (módulos,
     funções, classes, widgets da janela) vivem até o fim e eram varridos em toda coleta completa (~0,3 s cada no

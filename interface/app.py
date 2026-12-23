@@ -12,7 +12,9 @@ from __future__ import annotations
 import sys
 import traceback
 from pathlib import Path
-import pyvista as pv
+from nucleo import blas_threads
+blas_threads.limitar()                  # antes do numpy (pyvista): OpenBLAS com até 8 threads (nucleo/blas_threads)
+import pyvista as pv  # noqa: E402
 from pyvistaqt import QtInteractor
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QMainWindow, QMessageBox, QGridLayout, QWidget  # noqa: F401 (reexportado)
@@ -62,9 +64,9 @@ from interface.janela.edicao_modelo import EdicaoModeloMixin
 pv.global_theme.allow_empty_mesh = True          # modelo só de cascas: malha de barras vazia
 
 
-class Janela(MenusMixin, BarraArquivoMixin, RibbonMixin, ArquivoMixin, AnaliseMixin, VistaMixin, SimbolosMixin, DesenhoMixin,
-             CascasMixin, LegendaMixin, GraficoMixin, LayoutMixin, MouseMixin, CargasMixin, PerfisMixin, SelecaoMixin,
-             FigurasMixin, RelatorioMixin, FadigaIcamentoMixin, AbracadeirasMixin, MemoriaAndaimeMixin,
+class Janela(MenusMixin, BarraArquivoMixin, RibbonMixin, ArquivoMixin, AnaliseMixin, VistaMixin, SimbolosMixin,
+             DesenhoMixin, CascasMixin, LegendaMixin, GraficoMixin, LayoutMixin, MouseMixin, CargasMixin, PerfisMixin,
+             SelecaoMixin, FigurasMixin, RelatorioMixin, FadigaIcamentoMixin, AbracadeirasMixin, MemoriaAndaimeMixin,
              OrigemMixin, AnimacaoMixin, RecentesMixin, SemSolidworksMixin, ArvoreFlutuanteMixin, BarraUnicaMixin,
              TituloVistaMixin, CargaCliqueMixin, EdicaoModeloMixin,
              QMainWindow):
@@ -173,10 +175,11 @@ class Janela(MenusMixin, BarraArquivoMixin, RibbonMixin, ArquivoMixin, AnaliseMi
             QTimer.singleShot(2500, lambda: self.procurar_atualizacao(manual=False))
         if not fora_da_tela:
             _atu.renovar_instalador()
-        self._aquecer = not fora_da_tela                         # catálogo de perfis etc. depois da 1ª pintura (aquecer)
+        self._aquecer = not fora_da_tela             # catálogo de perfis etc. depois da 1ª pintura (aquecer)
         if not opensees_disponivel():
             self.log("OpenSees.exe não encontrado — o instalador do OpenFriM baixa o OpenSees do site oficial; se já "
-                     "tem um, use Arquivo › Configurar OpenSees. Até lá dá para usar o solver interno (1ª/2ª ordem e flambagem).")
+                     "tem um, use Arquivo › Configurar OpenSees. Até lá dá para usar o solver interno (1ª/2ª ordem "
+                     "e flambagem).")
 
 
     # ---- escolher o resultado (aba 7 Resultados, pasta Resultados da árvore, lista Mostrar da Exibição) --------

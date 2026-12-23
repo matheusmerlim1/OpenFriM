@@ -66,7 +66,7 @@ class SelecaoMixin:
         """Forma real dos perfis (mesma cor da linha/legenda: por perfil, material ou única), no ponto de inserção e
         na rotação de cada barra."""
         from nucleo import cores_modelo as CM
-        from interface.perfil_ui import COR_SEL_ARESTA, COR_SEL_SOLIDO, desenhar_solido, malha_modelo
+        from interface.perfil_ui import COR_SEL_ARESTA, COR_SEL_SOLIDO, desenhar_solido
         m = self.proj.sap
         if len(m.barras) > 3000:                                   # modelo enorme: só as linhas
             return
@@ -78,10 +78,10 @@ class SelecaoMixin:
             fs_g = [f for f in m.barras if CM.grupo_da_barra(m, f, md) == g and f not in sel and f not in trocando]
             if not fs_g:
                 continue
-            desenhar_solido(pl, malha_modelo(m, fs_g), CM.rgb(cor), nome=f"perfil_{k}",
+            desenhar_solido(pl, None, CM.rgb(cor), nome=f"perfil_{k}", pronto=self._solido(m, fs_g),
                             opacidade=self.OPACO_NAO_SEL if sel else 1.0)      # com seleção, o resto esmaece
         if sel:                                                    # selecionados: azul claro com arestas azuis
-            desenhar_solido(pl, malha_modelo(m, [f for f in sel if f in m.barras]), COR_SEL_SOLIDO,
+            desenhar_solido(pl, None, COR_SEL_SOLIDO, pronto=self._solido(m, [f for f in sel if f in m.barras]),
                             arestas=COR_SEL_ARESTA, largura=2.0, nome="perfil_sel")
 
     OPACO_CARGAS = 0.45
@@ -92,7 +92,7 @@ class SelecaoMixin:
         if not self.ck_perfis.isChecked():
             return
         from nucleo import cores_modelo as CM
-        from interface.perfil_ui import desenhar_solido, malha_modelo
+        from interface.perfil_ui import desenhar_solido
         m = self.proj.sap
         if len(m.barras) > 3000:
             return
@@ -102,11 +102,25 @@ class SelecaoMixin:
         for k, (g, cor) in enumerate(cores_g.items()):
             fs_g = [f for f in m.barras if CM.grupo_da_barra(m, f, md) == g and f not in fora]
             if fs_g:
-                desenhar_solido(pl, malha_modelo(m, fs_g), CM.rgb(cor), opacidade=self.OPACO_CARGAS,
-                                nome=f"perfil_carga_{k}")
+                desenhar_solido(pl, None, CM.rgb(cor), opacidade=self.OPACO_CARGAS, nome=f"perfil_carga_{k}",
+                                pronto=self._solido(m, fs_g))
+
+    def _solido(self, m, fs):
+        """perfil_ui.solido_pronto das barras fs. Rodada 16 de tempo: nas figuras de um lote (memória, PowerPoint)
+        uma vez por conjunto de barras — eram a malha, as normais e as arestas de novo a cada figura (~20 % do
+        tempo da memória do andaime médio); o modelo não muda dentro do lote (plotter_lote.memo). Fora do lote,
+        sempre de novo, como antes. Sem malha: None (nada desenhado)."""
+        from interface.janela.plotter_lote import memo
+        from interface.perfil_ui import malha_modelo, solido_pronto
+        guardados = memo(self, "solidos_perfis", m, dict)
+        chave = tuple(fs)
+        if chave not in guardados:
+            guardados[chave] = solido_pronto(malha_modelo(m, fs))
+        return guardados[chave]
 
     def barras_realcadas(self) -> set:
-        """Barras selecionadas: a clicada na vista, a seleção do PropertyManager e o membro/seção escolhido na árvore."""
+        """Barras selecionadas: a clicada na vista, a seleção do PropertyManager e o membro/seção escolhido na
+        árvore."""
         if not self.proj:
             return set()
         m = self.proj.sap
@@ -229,5 +243,6 @@ class SelecaoMixin:
             qtd = (f"{len(self.pm.contornos_area()[0])} área(s) fechada(s)" if self.pm.modo == "area" else
                    f"{len(self.pm.sel)} {'nó(s)' if self.pm.alvo == 'nos' else 'barra(s)'}")
             pl.add_text(f"{self.pm.lb_titulo.text()}: {qtd} selecionado(s) — clique na vista para "
-                        "pôr/tirar; Enter = OK, Esc = cancelar", position="lower_left", font_size=max(8, self._fonte() - 5),
+                        "pôr/tirar; Enter = OK, Esc = cancelar", position="lower_left",
+                        font_size=max(8, self._fonte() - 5),
                         color="#e65100")
