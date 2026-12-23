@@ -1,7 +1,8 @@
 """Conferir entradas na interface (pedido de 17/dez): janela com o que parece errado nas entradas (nucleo/
 conferir_entradas.py) — erros em vermelho, avisos em laranja; clicar numa linha destaca os nós/barras na vista e
-centraliza neles. Ao rodar a análise a conferência corre sozinha e só AVISA no log (não impede: o que impede a
-análise continua no validar)."""
+centraliza neles; o botão "Corrigir…" da linha (ou o duplo clique) leva à aba e ao painel que resolvem o problema
+(interface/janela/ir_para_correcao.py, 23/dez). Ao rodar a análise a conferência corre sozinha e só AVISA no log
+(não impede: o que impede a análise continua no validar)."""
 from __future__ import annotations
 
 import numpy as np
@@ -33,8 +34,8 @@ class DialogoConferir(QDialog):
         self.lb = QLabel()
         self.lb.setWordWrap(True)
         v.addWidget(self.lb)
-        self.tab = QTableWidget(0, 3)
-        self.tab.setHorizontalHeaderLabels(["Nível", "Tipo", "O que foi encontrado"])
+        self.tab = QTableWidget(0, 4)
+        self.tab.setHorizontalHeaderLabels(["Nível", "Tipo", "O que foi encontrado", "Corrigir"])
         self.tab.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.tab.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.tab.setSelectionMode(QAbstractItemView.SingleSelection)
@@ -44,8 +45,10 @@ class DialogoConferir(QDialog):
         cab.setSectionResizeMode(0, QHeaderView.ResizeToContents)
         cab.setSectionResizeMode(1, QHeaderView.ResizeToContents)
         cab.setSectionResizeMode(2, QHeaderView.Stretch)
+        cab.setSectionResizeMode(3, QHeaderView.ResizeToContents)
         cab.sectionResized.connect(lambda *_: self.tab.resizeRowsToContents())
         self.tab.currentCellChanged.connect(lambda r, *_: self.escolher(r))
+        self.tab.cellDoubleClicked.connect(lambda r, _c: self.corrigir(r))     # duplo clique = Corrigir…
         v.addWidget(self.tab, 1)
         h = QHBoxLayout()
         self.bt_de_novo = QPushButton("Conferir de novo")
@@ -87,6 +90,7 @@ class DialogoConferir(QDialog):
                     it.setForeground(QColor(COR[x["nivel"]]))
                 it.setToolTip(x["texto"])
                 self.tab.setItem(r, c, it)
+            self.tab.setCellWidget(r, 3, self._botao_corrigir(r, x))
         self.tab.blockSignals(False)
         self.tab.resizeRowsToContents()
         self.j.destaque = None
@@ -95,6 +99,24 @@ class DialogoConferir(QDialog):
     def escolher(self, r: int):
         if 0 <= r < len(self.itens):
             destacar(self.j, self.itens[r])
+
+    def _botao_corrigir(self, r: int, x: dict) -> QPushButton:
+        """Botão "Corrigir…" da linha: a dica diz para onde vai; sem destino fica desabilitado."""
+        from interface.janela import ir_para_correcao as IR
+        b = QPushButton("Corrigir…")
+        onde = IR.destino(x)
+        b.setEnabled(bool(onde))
+        b.setToolTip(f"Ir para: {onde}" if onde else "Sem painel para corrigir este item: veja o texto.")
+        b.clicked.connect(lambda _=False, r=r: self.corrigir(r))
+        return b
+
+    def corrigir(self, r: int, preencher=None) -> str | None:
+        """Leva à aba/painel que corrige o item da linha r (a janela continua aberta para o próximo)."""
+        if not 0 <= r < len(self.itens):
+            return None
+        from interface.janela import ir_para_correcao as IR
+        self.tab.setCurrentCell(r, 2)
+        return IR.ir_para(self.j, self.itens[r], preencher)
 
 
 def destacar(j, item: dict):

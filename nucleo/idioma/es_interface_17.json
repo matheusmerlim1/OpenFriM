@@ -25,7 +25,28 @@
   "Seção de concreto": "Sección de hormigón",
   "Laje de concreto": "Losa de hormigón",
   "Material concreto": "Material hormigón",
-  "Normal à área (eixo 3)": "Normal al área (eje 3)"
+  "Normal à área (eixo 3)": "Normal al área (eje 3)",
+  "Corrigir…": "Corregir…",
+  "Corrigir": "Corregir",
+  "Sem painel para corrigir este item: veja o texto.": "Ningún panel corrige este ítem: lea el texto.",
+  "Corrigir… (ou duplo clique) abre a aba e o painel que resolvem.": "Corregir… (o doble clic) abre la pestaña y el panel que lo resuelven.",
+  "Verifica se o modelo está pronto para rodar: fixação (algum apoio; translações X, Y e Z presas; sem mecanismo — apoios alinhados, rótulas), carga aplicada, material e perfil / treliça / chapa escolhidos e atribuídos, e se onde há carga existe barra com perfil e material. Inclui o Conferir entradas; clique numa linha para ver na vista e em Corrigir… para ir ao painel que resolve": "Verifica si el modelo está listo para calcular: sujeciones (algún apoyo; traslaciones X, Y y Z fijas; sin mecanismo — apoyos alineados, rótulas), carga aplicada, material y perfil / celosía / chapa elegidos y asignados, y si donde hay carga hay barra con perfil y material. Incluye Revisar entradas; haga clic en una fila para verla en la vista y en Corregir… para ir al panel que lo resuelve",
+  "5 Fixações e cargas › Fixação, com os nós do problema selecionados": "5 Fijaciones y cargas › Sujeción, con los nudos del problema seleccionados",
+  "5 Fixações e cargas › Fixação, com os nós que se movem selecionados (confira também as rótulas/liberações das barras realçadas)": "5 Fijaciones y cargas › Sujeción, con los nudos que se mueven seleccionados (revise también las rótulas/liberaciones de las barras resaltadas)",
+  "2 Perfil › painel Barras: rótulas, liberações e molas das barras do problema": "2 Perfil › panel Barras: rótulas, liberaciones y resortes de las barras del problema",
+  "2 Perfil › Materiais, com as barras do problema escolhidas": "2 Perfil › Materiales, con las barras del problema elegidas",
+  "2 Perfil › painel Materiais: o material do problema": "2 Perfil › panel Materiales: el material del problema",
+  "2 Perfil › Membro estrutural, com as linhas das barras do problema escolhidas": "2 Perfil › Miembro estructural, con las líneas de las barras del problema elegidas",
+  "2 Perfil › Membro estrutural da barra, para trocar o perfil": "2 Perfil › Miembro estructural de la barra, para cambiar el perfil",
+  "5 Fixações e cargas › Cargas, no padrão do problema": "5 Fijaciones y cargas › Cargas, en el patrón del problema",
+  "6 Análise e ajustes › Combinações: editar a combinação": "6 Análisis y ajustes › Combinaciones: editar la combinación",
+  "4 Concreto › seção de concreto (armadura e materiais)": "4 Hormigón › sección de hormigón (armadura y materiales)",
+  "4 Concreto › Sapata do nó": "4 Hormigón › Zapata del nudo",
+  "1 Esboço › painel Nós, com os nós do problema": "1 Croquis › panel Nudos, con los nudos del problema",
+  "2 Perfil › painel Barras, com a barra do problema": "2 Perfil › panel Barras, con la barra del problema",
+  "2 Perfil › painel Áreas": "2 Perfil › panel Áreas",
+  "5 Fixações e cargas › Link": "5 Fijaciones y cargas › Enlace",
+  "7 Resultados › Analisar abraçadeiras, com a abraçadeira escolhida": "7 Resultados › Analizar abrazaderas, con la abrazadera elegida"
  },
  "modelos": {
   "Dados da sapata inválidos: {}": "Datos de la zapata inválidos: {0}",
@@ -66,6 +87,8 @@
   "Sapata {} × {} × {} mm (chanfrada, h0 {}) — {}": "Zapata {0} × {1} × {2} mm (achaflanada, h0 {3}) — {4}",
   "Sapata {} × {} × {} mm, molas kv — {}": "Zapata {0} × {1} × {2} mm, resortes kv — {3}",
   "Sapata {} × {} × {} mm (chanfrada, h0 {}), molas kv — {}": "Zapata {0} × {1} × {2} mm (achaflanada, h0 {3}), resortes kv — {4}",
-  "cancelado: {} de {} variantes (a ótima é só entre estas)": "cancelado: {0} de {1} variantes (la óptima es solo entre estas)"
+  "cancelado: {} de {} variantes (a ótima é só entre estas)": "cancelado: {0} de {1} variantes (la óptima es solo entre estas)",
+  "Ir para: {}": "Ir a: {0}",
+  "Ir para a correção: {}.": "Ir a la corrección: {0}."
  }
 }
