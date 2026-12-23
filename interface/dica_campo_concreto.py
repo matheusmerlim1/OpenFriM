@@ -171,9 +171,8 @@ def _aco(q, t, estribo=False):
     yy = y0 - fy / 6.5
     q.linha(QPointF(x0, y0), QPointF(x0 + 30, yy), ESTRIBO if estribo else "#1565c0", 2.4)
     q.linha(QPointF(x0 + 30, yy), QPointF(x0 + 160, yy), ESTRIBO if estribo else "#1565c0", 2.4)
-    q.destaque = ("CA-50", "CA-60")[k]
     destacar(q, QPointF(x0 + 150, y0), QPointF(x0 + 150, yy), f"fyk {fy}", -12)
-    etiqueta(q, QPointF(x0 + 60, 20), q.destaque, "#1565c0")
+    etiqueta(q, QPointF(x0 + 60, 20), ("CA-50", "CA-60")[k], "#1565c0")
 
 
 # ---- estribos em elevação --------------------------------------------------------------------------------------------

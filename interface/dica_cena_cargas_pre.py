@@ -63,7 +63,7 @@ CENAS = {"cargas_pre": (CARGAS_PRE, cargas_pre)}
 def _camada(q, t):
     """Espessura da camada: γ × e = kN/m² — a camada engrossa e as setas na viga crescem."""
     s = fase(t)
-    esp = 0.02 + 0.06 * s
+    esp = round(0.02 + 0.06 * s, 2)
     h = 6 + 24 * s
     q.poligono([QPointF(30, 70 - h), QPointF(230, 70 - h), QPointF(230, 70), QPointF(30, 70)], "#bcaaa4", 255)
     _viga(q, y=100)
@@ -85,7 +85,7 @@ def _valor(q, t):
 def _influencia(q, t, tipo):
     """Largura (kN/m na viga), área (kN no nó) ou comprimento (kN no nó) de influência."""
     s = fase(t)
-    P = Proj((40, 112), (0.7, -0.15), (0.45, 0.32), (0.0, -1.0))
+    P = Proj((20, 66), (0.75, -0.12), (0.25, 0.25), (0.0, -1.0))
     for y in (0, 100, 200):
         q.linha(P(0, y), P(240, y), COR["viga"], 2.0)
     if tipo == "larg":
@@ -146,7 +146,7 @@ def _vento(q, t, oque):
 def _aplicar(q, t):
     """Aplicar em: barras (kN/m) → nós (kN) → áreas (kN/m²)."""
     k = degrau(t, 3, 1.1)
-    P = Proj((40, 106), (0.7, -0.15), (0.45, 0.32), (0.0, -1.0))
+    P = Proj((20, 80), (0.75, -0.12), (0.25, 0.25), (0.0, -1.0))
     cantos = [P(0, 0), P(240, 0), P(240, 160), P(0, 160)]
     if k == 2:
         q.poligono(cantos, "#ffcc80", 170)

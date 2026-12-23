@@ -83,7 +83,7 @@ def viga_concreto(q):
 
 
 # ---- Laje ------------------------------------------------------------------------------------------------------------
-_PJ = Proj((22, 104), (0.5, -0.2), (0.4, 0.3), (0.0, -1.0))
+_PJ = Proj((22, 92), (0.5, -0.2), (0.4, 0.16), (0.0, -1.0))
 LAJE = Cena((("espera", 0.2), ("ir", 0.42, 0.55), ("clique",), ("mostra", "laje", 0.6), ("mostra", "dir1", 0.6),
              ("mostra", "dir2", 0.6)))
 
@@ -96,7 +96,8 @@ def laje_concreto(q):
     if e.tem("laje"):
         q.poligono(cantos, "#b0bec5", int(200 * e.s("laje")), borda="#78909c")
         k = 10 * e.s("laje")
-        q.poligono([P(240, 0), P(240, 0) + QPointF(0, k), P(0, 0) + QPointF(0, k), P(0, 0)], "#90a4ae", 255)
+        for a, b in ((cantos[0], cantos[3]), (cantos[3], cantos[2])):      # faces da frente (espessura)
+            q.poligono([a, b, b + QPointF(0, k), a + QPointF(0, k)], "#90a4ae", 255)
     for a, b in zip(cantos, cantos[1:] + cantos[:1]):
         q.linha(a, b, COR["viga"], 2.6)
     for nome, n, horiz in (("dir1", 7, True), ("dir2", 5, False)):

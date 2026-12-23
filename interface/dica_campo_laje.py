@@ -12,18 +12,18 @@ from interface.dica_campo_pincel import campo, dec, degrau, destacar, fase, mm
 from interface.dica_cena_util import ACO, CONCRETO, etiqueta, janela, tabela
 from interface.dica_quadro import COR, Proj
 
-_P = Proj((24, 92), (0.5, -0.2), (0.4, 0.3), (0.0, -1.0))
+_P = Proj((24, 80), (0.5, -0.2), (0.4, 0.18), (0.0, -1.0))
 
 
 def _laje(q, h=10.0):
     """Laje em perspectiva (contorno de vigas) com espessura h px; devolve os 4 cantos de cima."""
     P = _P
     c = [P(0, 0), P(240, 0), P(240, 160), P(0, 160)]
-    q.poligono([c[0], c[1], c[1] + QPointF(0, h), c[0] + QPointF(0, h)], "#90a4ae", 255)
-    q.poligono([c[0], c[3], c[3] + QPointF(0, h), c[0] + QPointF(0, h)], "#78909c", 255)
+    for a, b in ((c[0], c[3]), (c[3], c[2])):                         # faces da frente (espessura)
+        q.poligono([a, b, b + QPointF(0, h), a + QPointF(0, h)], "#90a4ae", 255, borda="#78909c", w=0.8)
     q.poligono(c, "#cfd8dc", 255, borda="#78909c")
     for a, b in zip(c, c[1:] + c[:1]):
-        q.linha(a + QPointF(0, h), b + QPointF(0, h), COR["viga"], 2.0)
+        q.linha(a, b, COR["viga"], 2.0)
     return c
 
 
@@ -32,7 +32,7 @@ def _espessura(q, t):
     s = fase(t)
     h = 6 + 20 * s
     c = _laje(q, h)
-    destacar(q, c[0], c[0] + QPointF(0, h), mm(80 + 170 * s), 12)
+    destacar(q, c[3], c[3] + QPointF(0, h), mm(80 + 170 * s), 12)
 
 
 def _uso(q, t):
@@ -40,7 +40,7 @@ def _uso(q, t):
     k = degrau(t, 3, 1.1)
     h = (8, 10, 16)[k]
     c = _laje(q, h * 1.2)
-    destacar(q, c[0], c[0] + QPointF(0, h * 1.2), mm(h * 10), 12)
+    destacar(q, c[3], c[3] + QPointF(0, h * 1.2), mm(h * 10), 12)
     etiqueta(q, QPointF(200, 120), ("piso", "balanço", "laje lisa")[k], "#1565c0")
 
 
