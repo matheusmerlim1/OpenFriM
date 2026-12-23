@@ -144,7 +144,7 @@ def malha_perfis(itens, ids=None) -> pv.PolyData | None:
     item, ex. o nº da barra): vão para cell_data["barra"] — clicar no sólido seleciona a barra (18/dez)."""
     pts, faces, por_face = [], [], []
     n0 = 0
-    for q, item in enumerate(itens):                                               # (anéis i, eixo) ou (anéis i, eixo, anéis j)
+    for q, item in enumerate(itens):                       # (anéis i, eixo) ou (anéis i, eixo, anéis j)
         aneis3d, vet = item[0], np.asarray(item[1], float)
         fim = item[2] if len(item) > 2 else [np.asarray(r, float) + vet for r in aneis3d]
         for k, r in enumerate(aneis3d):

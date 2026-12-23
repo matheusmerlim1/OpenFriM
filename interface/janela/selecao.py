@@ -119,7 +119,8 @@ class SelecaoMixin:
         return guardados[chave]
 
     def barras_realcadas(self) -> set:
-        """Barras selecionadas: a clicada na vista, a seleção do PropertyManager e o membro/seção escolhido na árvore."""
+        """Barras selecionadas: a clicada na vista, a seleção do PropertyManager e o membro/seção escolhido na
+        árvore."""
         if not self.proj:
             return set()
         m = self.proj.sap
@@ -242,5 +243,6 @@ class SelecaoMixin:
             qtd = (f"{len(self.pm.contornos_area()[0])} área(s) fechada(s)" if self.pm.modo == "area" else
                    f"{len(self.pm.sel)} {'nó(s)' if self.pm.alvo == 'nos' else 'barra(s)'}")
             pl.add_text(f"{self.pm.lb_titulo.text()}: {qtd} selecionado(s) — clique na vista para "
-                        "pôr/tirar; Enter = OK, Esc = cancelar", position="lower_left", font_size=max(8, self._fonte() - 5),
+                        "pôr/tirar; Enter = OK, Esc = cancelar", position="lower_left",
+                        font_size=max(8, self._fonte() - 5),
                         color="#e65100")
