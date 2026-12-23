@@ -86,9 +86,12 @@ def _bloco(entradas: list) -> tuple:
     """(slot, D (k, 3), trechos (k, T, 4) com zeros depois dos nt válidos, nt) das entradas, na ordem delas."""
     sl = np.array([e[0] for e in entradas], int)
     D = np.array([e[2] for e in entradas], float).reshape(-1, 3)
-    T = max(max((len(e[3]) for e in entradas), default=0), 1)
+    lens = [len(e[3]) for e in entradas]
+    T = max(max(lens, default=0), 1)
+    nt = np.array(lens, int)
+    if min(lens) == T:                      # todas com T trechos (peso próprio: 1): o mesmo array numa conta só
+        return sl, D, np.array([e[3] for e in entradas], float).reshape(len(entradas), T, 4), nt
     tra = np.zeros((len(entradas), T, 4))
-    nt = np.array([len(e[3]) for e in entradas], int)
     for k, e in enumerate(entradas):
         if e[3]:
             tra[k, :len(e[3])] = e[3]
@@ -188,9 +191,18 @@ def _bloco_est(pr: dict, entradas: list):
     return _estrutura_arrays(pr, sl, np.zeros(len(sl), int), D, tra, nt), np.bincount(sl, minlength=len(pr["frames"]))
 
 
-def cargas_distribuidas(pr: dict, est: dict | None, coef: np.ndarray, campo: str = "media") -> np.ndarray:
+def cargas_distribuidas(pr: dict, est: dict | None, coef: np.ndarray, campo: str = "media",
+                        _conta: bool = False) -> np.ndarray:
     """(m, 3) carga uniforme local de cada elemento — aplicar_barra (carga_trecho) + giro das abraçadeiras.
     campo="var": a variação Δw da carga linear (variacao_trecho, nucleo.carga_linear), com as mesmas contas."""
+    nula = est is None or not est[campo].any()
+    if not _conta and nula and np.isfinite(coef).all() and (est is None or np.isfinite(est["D"]).all()):
+        # sem carga neste campo (a variação Δw de quase toda combinação): q fica +0,0 em todo elemento (q + D·c·0
+        # = +0,0 com D·c finito) — a mesma conta de q = zeros, guardada no preparo do molde (rodada 9 de tempo)
+        guard = pr.setdefault("_sem_carga", {})
+        if campo not in guard:
+            guard[campo] = cargas_distribuidas(pr, None, np.ones(1), campo, _conta=True)
+        return guard[campo].copy()
     w = pr["w0" if campo == "media" else "dw0"].copy()
     el = pr["el"]
     q = np.zeros((len(el), 3))

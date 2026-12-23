@@ -25,6 +25,7 @@ GDL_ESPARSO = 600              # igual a solver.GDL_ESPARSO (lá é a referênci
 MAX_CACHE = 2                  # estruturas fatoradas guardadas (cada uma pode ter centenas de MB num andaime grande)
 _cache: OrderedDict = OrderedDict()
 _trava = threading.Lock()
+_INF = math.inf
 _Y = np.array([0.0, 1.0, 0.0])
 
 
@@ -135,6 +136,8 @@ def _liberados(mod: Modelo, molas: bool = False) -> list[tuple]:
     for b in mod.barras:
         rel = []
         for base, lig in ((0, b.lig_i), (6, b.lig_j)):
+            if lig.kz == _INF and lig.ky == _INF:   # rígida (quase todas): nada liberado, sem o laço (rodada 9)
+                continue
             for gdl, k in ((5, lig.kz), (4, lig.ky)):
                 if k == 0:
                     rel.append(base + gdl)
@@ -142,7 +145,8 @@ def _liberados(mod: Modelo, molas: bool = False) -> list[tuple]:
                     rel.append((base + gdl, float(k)))
                 elif math.isfinite(k):              # math: sem o custo de chamada do numpy (25 mil barras)
                     raise NotImplementedError(f"barra {b.id}: ligação semirrígida (mola k={k:g}) não suportada "
-                                          "pelo solver interno — troque o motor para OpenSees (Analisar → Motor), que tem a mola")
+                                              "pelo solver interno — troque o motor para OpenSees (Analisar → Motor), "
+                                              "que tem a mola")
         out.append(tuple(rel))
     return out
 

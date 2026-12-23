@@ -91,10 +91,11 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
                             maior.Izz * f_link, maior.Izz * f_link, 0.0, maior.Zzz * f_link, maior.Zzz * f_link))
     sec_link = len(mod.secoes)
 
+    nos_mod = mod.nos
+
     def novo_no(p_sap: np.ndarray) -> int:
-        x, y, z = SAP_PARA_MASTAN @ p_sap
-        mod.nos.append(No(len(mod.nos) + 1, float(x), float(y), float(z)))
-        return len(mod.nos)
+        nos_mod.append(No(len(nos_mod) + 1, *para_mastan(p_sap)))
+        return len(nos_mod)
 
     internos = _guardado(cache, "nos_no_meio", lambda: nos_no_meio(m))
     # chapas: malha feita antes das barras, que são partidas em todo nó de malha que cai no eixo delas
@@ -160,44 +161,31 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
               angulo_principal(m.secoes[b["secao"]])) for b in m.barras.values()]
     from nucleo.sap.beta_lote import beta_eixos_lote
     betas, eixos_el = beta_eixos_lote(eixos1, eixos2, thetas)   # = beta_eixos(M @ e1, M @ e2, θ), em lote
+    mj, rigidas, barras_mod = mapa["juntas"], mapa["ligacoes_rigidas"], mod.barras
     for ib, (f, b) in enumerate(m.barras.items()):
         s = m.secoes[b["secao"]]
+        mat_b = mat_id[s["Material"]]
         xi, xj = m.juntas[b["i"]], m.juntas[b["j"]]
         L = comps[ib]
-        e1 = eixos1[ib]                            # = dx / L (eixos_lote faz a mesma divisão)
-        e2 = eixos2[ib]
         if b["cardinal"] in (10, 11) and not b.get("jt_off"):   # no eixo e sem offset: card = oi = oj = 0
             di = dj = _ZERO3                       # (rodada 8: sem cruz/somas/produtos que dão 0,0 em toda barra)
             tem_desloc = False
         else:
+            e1, e2 = eixos1[ib], eixos2[ib]        # = dx / L (eixos_lote faz a mesma divisão)
             card = _offset_cardinal(b["cardinal"], s, e2, cruz(e1, e2))
             oi, oj = deslocamentos_no(m, f) if b.get("jt_off") else (_ZERO3, _ZERO3)   # sem offset: + 0,0 igual
             di, dj = card + oi, card + oj
             tem_desloc = float(di @ di) > 0 or float(dj @ dj) > 0
-        ni_j, nj_j = mapa["juntas"][b["i"]], mapa["juntas"][b["j"]]
+        ni_j, nj_j = mj[b["i"]], mj[b["j"]]
         if tem_desloc:
             ni, nj = novo_no(xi + di), novo_no(xj + dj)
             for a, c in ((ni_j, ni), (nj_j, nj)):
-                mod.barras.append(Barra(len(mod.barras) + 1, a, c, sec_rigida, mat_id[s["Material"]]))
-                mapa["ligacoes_rigidas"].append(len(mod.barras))
+                barras_mod.append(Barra(len(barras_mod) + 1, a, c, sec_rigida, mat_b))
+                rigidas.append(len(barras_mod))
         else:
             ni, nj = ni_j, nj_j
-        # pontos de corte: grade regular + quebras de carga
-        cortes = {0.0, L}
-        nseg = 1 if b.get("cabo") else max(1, math.ceil(L / trecho_max))   # cabo: um elemento (sem flexão no vão)
-        cortes |= {L * k / nseg for k in range(1, nseg)}
-        for _, tr in cargas_barra.get(f, []):
-            for a, c, _, _ in tr:
-                cortes |= {a, c}
-        for x, _ in pontuais.get(f, []):
-            cortes.add(min(max(float(x), 0.0), L))
-        meio = internos.get(f, [])
-        xs_j = [x for x, _ in meio]
-        meio = [(x, ("P", q)) for x, q in nas_barras.get(f, []) if all(abs(x - y) > 1e-3 for y in xs_j)] + meio
-        for x, _ in meio:                          # malha automática nos nós intermediários (AtJoints)
-            cortes = {c for c in cortes if abs(c - x) > 1e-3} | {x}
-        cortes = sorted(c for c in cortes if -1e-9 <= c <= L + 1e-9)
-        cortes = [c for k, c in enumerate(cortes) if k == 0 or c - cortes[k - 1] > 1e-6]
+        cortes = _cortes(b, f, L, trecho_max, cargas_barra, pontuais, internos, nas_barras)
+        meio = cortes.pop()
         no_meio = {x: j for x, j in meio}
         nos_b = [ni]
         for c in cortes[1:-1]:
@@ -205,32 +193,32 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
             if isinstance(j, tuple):                       # nó da malha de uma chapa sobre a barra
                 if tem_desloc:                             # barra fora do eixo: barra rígida até o nó da chapa
                     nos_b.append(novo_no(xi + di + (xj + dj - xi - di) * (c / L)))
-                    mod.barras.append(Barra(len(mod.barras) + 1, novo_no(j[1]), nos_b[-1], sec_rigida,
-                                            mat_id[s["Material"]]))
-                    mapa["ligacoes_rigidas"].append(len(mod.barras))
+                    barras_mod.append(Barra(len(barras_mod) + 1, novo_no(j[1]), nos_b[-1], sec_rigida, mat_b))
+                    rigidas.append(len(barras_mod))
                 else:
                     nos_b.append(novo_no(j[1]))
                 continue
             if j is not None and not tem_desloc:
-                nos_b.append(mapa["juntas"][j])            # o nó do SAP2000 que está sobre a barra
+                nos_b.append(mj[j])                        # o nó do SAP2000 que está sobre a barra
                 continue
             nos_b.append(novo_no(xi + di + (xj + dj - xi - di) * (c / L)))
             if j is not None:                              # com ponto de inserção: barra rígida até o eixo
-                mod.barras.append(Barra(len(mod.barras) + 1, mapa["juntas"][j], nos_b[-1], sec_rigida,
-                                        mat_id[s["Material"]]))
-                mapa["ligacoes_rigidas"].append(len(mod.barras))
+                barras_mod.append(Barra(len(barras_mod) + 1, mj[j], nos_b[-1], sec_rigida, mat_b))
+                rigidas.append(len(barras_mod))
         nos_b.append(nj)
         # β: y' no eixo 2 do SAP2000 + θ (y' do elemento = eixo principal, 2 girado de θ em torno de 1); R = os eixos
         # do elemento, os mesmos em todos os trechos (nucleo.sap.beta_lote = nucleo.solver.beta_eixos, bit a bit)
         theta, beta, R = thetas[ib], betas[ib], eixos_el[ib]
-        ids = []
-        sec_b, mat_b = secao_de(b["secao"], b.get("mod")), mat_id[s["Material"]]
-        for k in range(len(cortes) - 1):
-            lig_i = _ligacao(AG.liberacoes(m, f, "i", giro), b.get("mola")) if k == 0 else Ligacao()
-            lig_j = _ligacao(AG.liberacoes(m, f, "j", giro), b.get("mola")) if k == len(cortes) - 2 else Ligacao()
-            mod.barras.append(Barra(len(mod.barras) + 1, nos_b[k], nos_b[k + 1], sec_b, mat_b, beta=beta,
-                                    lig_i=lig_i, lig_j=lig_j))
-            ids.append(len(mod.barras))
+        sec_b = secao_de(b["secao"], b.get("mod"))
+        ult = len(cortes) - 2
+        # ponta sem liberação (quase todas): AG.liberacoes devolve () e _ligacao(()) = Ligacao(), sem as chamadas
+        lig_i = _ligacao(AG.liberacoes(m, f, "i", giro), b.get("mola")) if b.get("rel_i") else Ligacao()
+        lig_j = _ligacao(AG.liberacoes(m, f, "j", giro), b.get("mola")) if b.get("rel_j") else Ligacao()
+        n0 = len(barras_mod)
+        for k in range(ult + 1):
+            barras_mod.append(Barra(n0 + k + 1, nos_b[k], nos_b[k + 1], sec_b, mat_b, beta=beta,
+                                    lig_i=lig_i if k == 0 else Ligacao(), lig_j=lig_j if k == ult else Ligacao()))
+        ids = list(range(n0 + 1, n0 + ult + 2))
         mapa["barras"][f] = {"elementos": ids, "estacoes": cortes, "theta": theta}
         plano[f] = (list(ids), R, list(cortes), list(nos_b))
         pend.append((f, ids, R, cortes, nos_b))
@@ -268,6 +256,44 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
     if registro is not None:
         registro.update(barras=plano, giros=giros, ligados=ligados)
     return mod, mapa
+
+
+def para_mastan(p_sap) -> tuple[float, float, float]:
+    """SAP_PARA_MASTAN @ p_sap (X, Y = Zs, Z = −Ys) sem o produto do numpy: as entradas da matriz são 0 e ±1, então
+    cada coordenada é a do SAP exata — e o + 0.0 dá o mesmo sinal do zero que a soma com os produtos por 0 (rodada 9
+    de tempo; testes/test_tempo_mastan_r9.py confere bit a bit com o produto, zeros com sinal incluídos)."""
+    p0, p1, p2 = p_sap.tolist() if isinstance(p_sap, np.ndarray) else (float(v) for v in p_sap)
+    return p0 + 0.0, p2 + 0.0, -p1 + 0.0
+
+
+def _cortes(b: dict, f: int, L: float, trecho_max: float, cargas_barra: dict, pontuais: dict, internos: dict,
+            nas_barras: dict) -> list:
+    """Pontos de corte da barra (grade regular + quebras de carga + nós no meio), em ordem, e por último a lista
+    `meio` [(x, nó ou ("P", ponto da chapa))] que montar_mastan usa para ligar os nós."""
+    nseg = 1 if b.get("cabo") else max(1, math.ceil(L / trecho_max))   # cabo: um elemento (sem flexão no vão)
+    if L / nseg > 1e-3 and not (cargas_barra.get(f) or pontuais.get(f) or internos.get(f) or nas_barras.get(f)):
+        # só a grade (quase todas as barras): L·k/n já em ordem e afastados > 1e-6 — o mesmo que o conjunto
+        # ordenado e filtrado abaixo, sem montá-lo (rodada 9 de tempo)
+        return [0.0, *(L * k / nseg for k in range(1, nseg)), L, []]
+    cortes = {0.0, L}
+    cortes |= {L * k / nseg for k in range(1, nseg)}
+    for _, tr in cargas_barra.get(f, ()):
+        for a, c, _, _ in tr:
+            cortes.add(a)
+            cortes.add(c)
+    for x, _ in pontuais.get(f, ()):
+        cortes.add(min(max(float(x), 0.0), L))
+    meio = internos.get(f, [])
+    nb = nas_barras.get(f)
+    if nb:
+        xs_j = [x for x, _ in meio]
+        meio = [(x, ("P", q)) for x, q in nb if all(abs(x - y) > 1e-3 for y in xs_j)] + meio
+    for x, _ in meio:                          # malha automática nos nós intermediários (AtJoints)
+        cortes = {c for c in cortes if abs(c - x) > 1e-3} | {x}
+    cortes = sorted(c for c in cortes if -1e-9 <= c <= L + 1e-9)
+    cortes = [c for k, c in enumerate(cortes) if k == 0 or c - cortes[k - 1] > 1e-6]
+    cortes.append(meio)
+    return cortes
 
 
 def _guardado(cache: dict | None, nome: str, conta):
