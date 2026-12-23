@@ -153,6 +153,9 @@ class ArvoreFlutuanteMixin:
 
     def esconder_ocultos(self, pl) -> None:
         """Tira da vista os sólidos de chapas/lajes e acessórios ocultos (o esboço os desenha à parte)."""
+        from interface.janela.olho_vista import olho_vale
+        if not olho_vale(self, pl):                                     # figura de relatório: o modelo inteiro
+            return
         from nucleo import visibilidade as V
         m = self.proj.sap
         nomes = [f"chapa_{n}" for n in V.chapas_ocultas(m)] + [f"acc_{n}" for n in V.acessorios_ocultos(m)]
