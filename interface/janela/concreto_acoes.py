@@ -1,5 +1,6 @@
-"""Ações da aba 4 Concreto na janela principal: Material concreto, Pilar/Viga de concreto (cria a seção e atribui às
-barras selecionadas), editar seção de concreto (árvore), Laje, Norma de concreto e Verificar lajes.
+"""Ações da aba 4 Concreto na janela principal: Material concreto, Pilar/Viga de concreto (painel Membro estrutural
+em concreto; ou o diálogo da seção, que cria a seção e atribui às barras selecionadas), editar seção de concreto
+(árvore), Laje, Norma de concreto e Verificar lajes.
 
 Cada função recebe a janela j; preencher(diálogo) → bool substitui o exec() nos testes (como abrir_vento)."""
 from __future__ import annotations
@@ -82,6 +83,19 @@ def _desistir(j, estado) -> None:
 def _criou(j, criou: bool) -> None:
     if criou:
         j.log("Material C30 criado (nenhum concreto no modelo ainda)")
+
+
+def membro(j, elemento: str = "pilar", preencher=None) -> str | None:
+    """Botões Pilar / Viga de concreto (23/dez: "tem que mostrar a aba na esquerda igual os outros"): abrem o painel
+    Membro estrutural em Norma "Concreto armado" (linhas do esboço, grupos, rotação, ✓). Caminho antigo mantido:
+    barras já selecionadas e nenhuma linha de esboço → o diálogo da seção atribui direto a elas."""
+    from nucleo import esboco as S
+    m = _modelo(j)
+    sel = [f for f in j.barras_realcadas() if f in m.barras]
+    if sel and not S.esboco_do_modelo(m).get("linhas"):
+        return secao(j, elemento, preencher)
+    j.esb.abrir_membro(elemento=elemento)
+    return None
 
 
 def secao(j, elemento: str = "pilar", preencher=None, nome: str | None = None) -> str | None:

@@ -85,21 +85,29 @@ class AcoesMembroMixin:
         return self._acao("Converter entidades", lambda: G.converter_entidades(self.m, self.plano, linhas=fora))
 
     # ---- membro estrutural ---------------------------------------------------------------------------------------
-    def abrir_membro(self, perfil: str | None = None, modo: str | None = None):
+    def abrir_membro(self, perfil: str | None = None, modo: str | None = None, elemento: str | None = None):
         """Membro estrutural (um botão só, 22/dez): modo "linhas" (linhas do esboço) ou "coord" (pontas X, Y, Z);
-        None = o último usado."""
+        None = o último usado. elemento "pilar"/"viga" (aba 4 Concreto, 23/dez): o mesmo painel em Norma
+        "Concreto armado" com o tamanho típico do elemento."""
         from interface.esboco import membro_coordenadas as MC
         j = self.j
         if not j.proj:
             j.novo()
         pre = list(self.sel)
-        self.pmb.lb_titulo.setText("Membro estrutural")
+        from interface.esboco.membro_concreto import ELEMENTOS
+        self.pmb.lb_titulo.setText("Membro estrutural" + (f" — {ELEMENTOS[elemento]}" if elemento else ""))
+        if elemento:
+            from nucleo.concreto.biblioteca import primeiro
+            perfil = perfil or primeiro(elemento)
         if self.ativo:
             self.sair(True)
         S.linhas_das_barras(self.m)
         if j.pm_ativo:
             j.fechar_pm(redesenhar=False)
         atual = perfil or self.pmb.cb_perfil.currentText() or j.editor.cb_secao_nova.currentText()
+        from interface.esboco.membro_concreto import e_concreto
+        if not elemento and not perfil and e_concreto(self.pmb, atual):   # aba 2 Perfil: começa no aço
+            atual = j.editor.cb_secao_nova.currentText()
         self.pmb.carregar_perfis(self.m, atual)
         self.membro = True
         j.pilha.setCurrentWidget(self.area_pmb)
@@ -107,7 +115,7 @@ class AcoesMembroMixin:
         j._docks["Estudo"].raise_()
         j.canto.mostrar("membro")
         if getattr(j, "cm", None) is not None:
-            j.cm.mostrar("2 Perfil")
+            j.cm.mostrar("4 Concreto" if elemento else "2 Perfil")
         self._docs_direita_membro = j.esconder_direita(True)
         j.modo_tela_cheia_esboco(True)
         self.gr_iniciar()                                  # membro novo: Grupo1 (editar troca pelos grupos dele)

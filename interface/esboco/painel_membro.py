@@ -24,6 +24,7 @@ class PainelMembro(QWidget):
         v = QVBoxLayout(self)
         v.setContentsMargins(4, 4, 4, 4)
         h, self.lb_titulo = _cabecalho("Membro estrutural", self.ok, self.cancelar)
+        self.lb_titulo.setWordWrap(True)                       # "Membro estrutural — pilar de concreto" (23/dez)
         self.bt_recarregar = botao_recarregar(h, self.recarregar)
         v.addLayout(h)
         from interface.esboco import membro_coordenadas as MC   # um botão só: linhas do esboço ou coordenadas
@@ -169,7 +170,11 @@ class PainelMembro(QWidget):
         """Nome da seção que o ✓ usa: o tubo de andaime (criado no modelo) ou o perfil do seletor."""
         from nucleo import andaime as A
         tub = self.andaime()
-        return A.secao_tubo(m, tub[1], tub[2], tub[0]) if tub else self.cb_perfil.currentText().strip()
+        if tub:
+            return A.secao_tubo(m, tub[1], tub[2], tub[0])
+        from interface.esboco import membro_concreto as MCO
+        nome = self.cb_perfil.currentText().strip()
+        return MCO.perfil_escolhido(self, m, nome) or nome
 
     def mostrar_atual(self, k: int | None, ln: dict | None, m=None):
         """Mostra o perfil que a linha k já tem (nome, material, dimensões, rotação e alinhamento)."""
@@ -230,6 +235,9 @@ class PainelMembro(QWidget):
         from nucleo.materiais import procurar
         from nucleo.modelador import MATERIAIS_PADRAO
         self._material, self._mat_props = nome, props
+        from interface.esboco import membro_concreto as MCO
+        if MCO._e_mat_concreto(self, nome):                     # concreto: fck no lugar do Fy
+            return MCO.definir_material_concreto(self, nome)
         d = props or (self._m.materiais.get(nome) if self._m is not None else None) or MATERIAIS_PADRAO.get(nome)
         if d is None:
             mt = procurar(nome)
@@ -246,6 +254,9 @@ class PainelMembro(QWidget):
 
     def escolher_material(self, escolher=None):
         """Botão Material…: diálogo Material (biblioteca › classe › material); OK aplica ao membro."""
+        from interface.esboco import membro_concreto as MCO
+        if MCO.e_concreto(self):                                 # concreto: diálogo Material concreto
+            return MCO.escolher_material(self, escolher)
         from interface.material_ui import escolher_material
         mt = (escolher or escolher_material)(self, self._material, "Material do perfil")
         if mt is not None:
@@ -255,6 +266,9 @@ class PainelMembro(QWidget):
     def editar_perfil(self, editar=None):
         """Botão Editar…: diálogo Editar perfil sobre o tamanho escolhido; OK cria a seção editada no modelo e a
         escolhe (os membros criados depois usam ela)."""
+        from interface.esboco import membro_concreto as MCO
+        if MCO.e_concreto(self):                                 # concreto: diálogo Pilar/Viga de concreto
+            return MCO.editar(self, editar)
         from interface.perfil_editar_ui import editar_perfil, nome_livre
         from nucleo.modelador import catalogo, secao_catalogo
         m, nome = self._m, self.cb_perfil.currentText().strip()
@@ -299,6 +313,9 @@ class PainelMembro(QWidget):
         from nucleo.modelador import catalogo
         if getattr(self, "bt_andaime", None) is not None and self.bt_andaime.isChecked():
             return                                             # tubo de andaime manda na seção
+        from interface.esboco import membro_concreto as MCO
+        if hasattr(self, "seletor") and MCO.perfil_mudou(self, nome):     # concreto (23/dez)
+            return
         c = catalogo().get(nome) if nome else None            # caixa vazia (janela abrindo): sem ler o catálogo
         sec = getattr(self, "_sec_modelo", {}).get(nome)
         if sec is not None and sec.get("Material") and hasattr(self, "lb_material"):   # seção do modelo
@@ -343,4 +360,6 @@ def grupos_perfis(m=None) -> dict:
     ordem = ["AISC", "Gerdau", "ArcelorMittal", "DIN 1025"]
     for norma in sorted(por, key=lambda n: (ordem.index(n) if n in ordem else 99, n)):
         g[norma] = {t: [n for _, n in sorted(v)] for t, v in sorted(por[norma].items())}
+    from nucleo.concreto import biblioteca as B                  # pilares e vigas típicos (23/dez)
+    g[B.NORMA] = B.tipos()
     return g

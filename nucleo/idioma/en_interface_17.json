@@ -26,7 +26,15 @@
   "Laje de concreto": "Concrete slab",
   "Material concreto": "Concrete material",
   "Combinação já majorada (ELU)": "Combination already factored (ULS)",
-  "Marque se os fatores desta combinação já são de cálculo (ex.: 1,4·G + 1,4·Q da NBR, 1,2·D + 1,6·L). Marcada: pilares, vigas, lajes e sapatas de concreto usam os esforços como saem da análise. Desmarcada (serviço): multiplicam por γf = 1,4. Solo, tombamento e escorregamento da sapata usam sempre a carga de serviço (÷ 1,4 se marcada).": "Tick it if this combination's factors are already design factors (e.g. NBR 1.4·G + 1.4·Q, 1.2·D + 1.6·L). Ticked: concrete columns, beams, slabs and footings use the forces as they come out of the analysis. Unticked (service): they are multiplied by γf = 1.4. Footing soil bearing, overturning and sliding always use the service load (÷ 1.4 if ticked)."
+  "Marque se os fatores desta combinação já são de cálculo (ex.: 1,4·G + 1,4·Q da NBR, 1,2·D + 1,6·L). Marcada: pilares, vigas, lajes e sapatas de concreto usam os esforços como saem da análise. Desmarcada (serviço): multiplicam por γf = 1,4. Solo, tombamento e escorregamento da sapata usam sempre a carga de serviço (÷ 1,4 se marcada).": "Tick it if this combination's factors are already design factors (e.g. NBR 1.4·G + 1.4·Q, 1.2·D + 1.6·L). Ticked: concrete columns, beams, slabs and footings use the forces as they come out of the analysis. Unticked (service): they are multiplied by γf = 1.4. Footing soil bearing, overturning and sliding always use the service load (÷ 1.4 if ticked).",
+  "Membro estrutural — pilar de concreto": "Structural member — concrete column",
+  "Membro estrutural — viga de concreto": "Structural member — concrete beam",
+  "Pilar retangular": "Rectangular column",
+  "Pilar circular": "Circular column",
+  "Viga retangular": "Rectangular beam",
+  "Concreto armado": "Reinforced concrete",
+  "Pilar de concreto nas linhas do esboço: tamanhos típicos (P20X20, P30X50, PD40…) com armadura que passa no detalhamento; Editar… muda barras, estribos e cobrimentos": "Concrete column on the sketch lines: typical sizes (P20X20, P30X50, PD40…) with reinforcement that passes the detailing checks; Edit… changes bars, ties and covers",
+  "Viga de concreto nas linhas do esboço: tamanhos típicos (V15X40, V20X50…) com armadura que passa no detalhamento; Editar… muda camadas, bitolas e estribos": "Concrete beam on the sketch lines: typical sizes (V15X40, V20X50…) with reinforcement that passes the detailing checks; Edit… changes layers, bar sizes and stirrups"
  },
  "modelos": {
   "Dados da sapata inválidos: {}": "Invalid footing data: {0}",
@@ -68,6 +76,8 @@
   "Sapata {} × {} × {} mm, molas kv — {}": "Footing {0} × {1} × {2} mm, kv springs — {3}",
   "Sapata {} × {} × {} mm (chanfrada, h0 {}), molas kv — {}": "Footing {0} × {1} × {2} mm (sloped, h0 {3}), kv springs — {4}",
   "cancelado: {} de {} variantes (a ótima é só entre estas)": "cancelled: {0} of {1} variants (the optimum is only among these)",
-  "ρ = {} kg/m³ (NBR 6118 8.2.2 e NBR 8800 4.5.3.1 e)) adotado como {} kN/m³, o mesmo γ do material concreto do programa": "ρ = {0} kg/m³ (NBR 6118 8.2.2 and NBR 8800 4.5.3.1 e)) taken as {1} kN/m³, the same γ as the program's concrete material"
+  "ρ = {} kg/m³ (NBR 6118 8.2.2 e NBR 8800 4.5.3.1 e)) adotado como {} kN/m³, o mesmo γ do material concreto do programa": "ρ = {0} kg/m³ (NBR 6118 8.2.2 and NBR 8800 4.5.3.1 e)) taken as {1} kN/m³, the same γ as the program's concrete material",
+  "{} — cria {}; Editar… muda a armadura": "{0} — creates {1}; Edit… changes the reinforcement",
+  "<b>{}</b>  (fck {} MPa)": "<b>{0}</b>  (fck {1} MPa)"
  }
 }

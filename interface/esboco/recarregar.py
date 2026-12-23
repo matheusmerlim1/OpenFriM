@@ -171,8 +171,8 @@ class RecarregarMixin:
         self._rb_zerar("chapa")
         return r
 
-    def abrir_membro(self, perfil: str | None = None, modo: str | None = None):
-        r = super().abrir_membro(perfil, modo)
+    def abrir_membro(self, perfil: str | None = None, modo: str | None = None, **kw):
+        r = super().abrir_membro(perfil, modo, **kw)
         self._rb_zerar("membro")
         return r
 
