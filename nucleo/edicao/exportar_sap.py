@@ -226,6 +226,8 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
     from nucleo import atrito as _AT, chumbadores as _CH, sapatas as _SP   # atrito; chumbador; sapata
     for _md in (_AT, _CH, _SP):
         tab(_md.TABELA, [_linha(**d) for d in _md.linhas_s2k(m, J)])
+    from nucleo import carga_grupos_s2k as _GC                        # grupos de carga/fixação e cor (23/dez)
+    tab(_GC.TABELA, [_linha(**d) for d in _GC.linhas_s2k(m, J, F)])
     from nucleo import cabos as _CB, lingas as _LG, so_tracao as _ST   # lingas: elemento próprio; ST: compressão 0
     for _md in (_CB, _LG):
         tab(_md.TABELA, [_linha(**d) for d in _md.linhas_s2k(m, F)])
