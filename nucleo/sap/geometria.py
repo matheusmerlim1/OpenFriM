@@ -12,7 +12,8 @@ _MEIO: dict = {}                 # último resultado de nos_no_meio (montar_mast
 
 def nos_no_meio(m: ModeloSAP, tol: float = 1.0) -> dict[int, list[tuple[float, int]]]:
     """Nós que caem no meio de cada barra (a menos de tol mm do eixo) → [(distância ao nó I, nó)]. O SAP2000 divide a
-    barra internamente nesses nós (Frame Auto Mesh "AtJoints", padrão nos modelos da equipe) e ela fica ligada a eles."""
+    barra internamente nesses nós (Frame Auto Mesh "AtJoints", padrão nos modelos da equipe) e ela fica ligada a
+    eles."""
     if not m.juntas:
         return {}
     ids = np.array(list(m.juntas))

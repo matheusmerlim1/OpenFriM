@@ -39,7 +39,8 @@ def _eixos_base(xi, xj) -> tuple:
     npr = math.sqrt(p0 * p0 + p1 * p1 + p2 * p2)
     if npr < 1e-9:
         # barra vertical: o MASTAN2 usa y' = −X SEMPRE (subindo ou descendo) e depois gira por β — conferido no
-        # .mat que ele regrava (caso de validação, 03/dez: barras descendo tinham sido gravadas com +X → esforços com sinal trocado)
+        # .mat que ele regrava (caso de validação, 03/dez: barras descendo tinham sido gravadas com +X → esforços
+        # com sinal trocado)
         y0, y1, y2 = -1.0, 0.0, 0.0
     else:
         y0, y1, y2 = p0 / npr, p1 / npr, p2 / npr
@@ -137,7 +138,8 @@ def _liberados(b: Barra) -> list[int]:
                 rel.append(base + gdl)
             elif np.isfinite(k):
                 raise NotImplementedError(f"barra {b.id}: ligação semirrígida (mola k={k:g}) não suportada "
-                                          "pelo solver interno — troque o motor para OpenSees (Analisar → Motor), que tem a mola")
+                                          "pelo solver interno — troque o motor para OpenSees (Analisar → Motor), "
+                                          "que tem a mola")
     return rel
 
 
