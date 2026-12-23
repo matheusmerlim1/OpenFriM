@@ -19,7 +19,9 @@ TEXTOS = {"titulo": "Cabos (só tração)", "itens": "cabo(s)", "frouxos": "frou
 
 
 def cabos(m) -> list[int]:
-    return [f for f, b in m.barras.items() if b.get("cabo")]
+    """Barras marcadas como cabo (lembradas enquanto o modelo está congelado: nucleo/varredura_congelada)."""
+    from nucleo.varredura_congelada import lembrar
+    return lembrar(m, "cabos", lambda: [f for f, b in m.barras.items() if b.get("cabo")])
 
 
 def definir(m, f: int, sim: bool = True):

@@ -42,7 +42,10 @@ def rodar_varias(proj, combos: list[str], analise: str, motor: str = "opensees",
         return []
     # coletor de lixo cíclico parado (rodada 6 de tempo): malhas, cargas e resultados são centenas de milhares de
     # objetos novos que vivem até o fim — o coletor varria tudo dezenas de vezes sem achar nada para soltar
-    with CD.congelado(proj), sem_gc():            # memória de novo: as guardadas em disco não vão ao motor
+    # memória de novo: as guardadas em disco não vão ao motor; o modelo não muda aqui (editor travado): cabos e
+    # barras só de tração lembrados (nucleo/varredura_congelada)
+    from .varredura_congelada import congelado
+    with CD.congelado(proj), sem_gc(), congelado(proj.sap):
         guardadas, resto = CD.separar_guardadas(proj, combos, analise, motor)
         out = _rodar_varias(proj, resto, analise, motor, progresso) if resto else []
     feitas = {**guardadas, **dict(zip(resto, out))}
