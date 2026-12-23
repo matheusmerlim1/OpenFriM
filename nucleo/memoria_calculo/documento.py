@@ -1,5 +1,6 @@
 """Documento Word da memória (_Doc), numeração de seções e tabelas e imagens da análise."""
 from __future__ import annotations
+import functools
 import math
 import re
 from pathlib import Path
@@ -51,8 +52,10 @@ def _cabecalho_repetido(t):
         trPr.append(OxmlElement("w:tblHeader"))
 
 
+@functools.lru_cache(maxsize=1 << 16)
 def _em(t: str) -> float:
-    """Largura do texto em em (Arial): maiúsculas, algarismos e símbolos ~0,67; minúsculas ~0,52; i/l/. ~0,28."""
+    """Largura do texto em em (Arial): maiúsculas, algarismos e símbolos ~0,67; minúsculas ~0,52; i/l/. ~0,28.
+    Guardada por texto (rodada 13 de tempo: as tabelas de barras repetem os mesmos textos milhares de vezes)."""
     return sum(0.28 if c in "il.,:;|'!" else 0.67 if (c.isupper() or c.isdigit() or not c.isalpha()) and c != " "
                else 0.3 if c == " " else 0.52 for c in t)
 
@@ -64,7 +67,7 @@ def larguras_conteudo(cab, linhas, fonte: float, util: float = LARGURA_UTIL_CM) 
     em, pad = 0.0353 * fonte, 0.45                     # 1 em (cm) na fonte; margens da célula + folga
     nat, mini = [], []
     for j, h in enumerate(cab):
-        corpo = [str(lin[j]) for lin in linhas if j < len(lin)]
+        corpo = {str(lin[j]) for lin in linhas if j < len(lin)}     # cada texto uma vez: o máximo é o mesmo
         trechos = [(t, 1.0) for c in corpo for t in c.split("\n")] + [(t, 1.1) for t in str(h).split("\n")]
         nat.append(max(_em(t) * k for t, k in trechos) * em + pad)
         mini.append(max((_em(w) * k for t, k in trechos for w in t.split()), default=1) * em + pad)
@@ -88,13 +91,22 @@ def _sem_quebra(t, inteira: bool):
     """Linha não se parte entre folhas; título, cabeçalho e 1ª linha juntos; inteira = a tabela toda na mesma folha."""
     from docx.oxml import OxmlElement
     from docx.oxml.ns import qn
-    n = len(t.rows)
-    for i, row in enumerate(t.rows):
-        trPr = row._tr.get_or_add_trPr()
-        if trPr.find(qn("w:cantSplit")) is None:
-            trPr.append(OxmlElement("w:cantSplit"))
+    from copy import deepcopy
+    rows = t.rows
+    n = len(rows)
+    wtrpr, wtc, wcant = qn("w:trPr"), qn("w:tc"), qn("w:cantSplit")
+    molde = OxmlElement("w:trPr")
+    molde.append(OxmlElement("w:cantSplit"))
+    for i, tr in enumerate(t._tbl.iterchildren(qn("w:tr"))):
+        trPr = tr.find(wtrpr)
+        if trPr is None and len(tr) and tr[0].tag == wtc:     # = get_or_add_trPr (antes das células) + cantSplit
+            tr.insert(0, deepcopy(molde))                     # (rodada 13 de tempo: ~9 µs por linha a menos)
+        else:
+            trPr = tr.get_or_add_trPr()
+            if trPr.find(wcant) is None:
+                trPr.append(OxmlElement("w:cantSplit"))
         if i < n - 1 and (inteira or i == 0):
-            for c in row.cells:
+            for c in rows[i].cells:
                 for p in c.paragraphs:
                     p.paragraph_format.keep_with_next = True
 
@@ -261,7 +273,7 @@ class _Doc:
         if f2:
             return self._tabela_dupla(titulo, cab, linhas, f2)
         self.legenda("Tabela", titulo, junto=True)
-        t = self.d.add_table(rows=1 + len(linhas), cols=len(cab))
+        t = self.d.add_table(rows=1, cols=len(cab))   # as linhas: preencher
         t.style = "Table Grid"
         t.alignment = WD_TABLE_ALIGNMENT.CENTER
         larg = larg or larguras_conteudo(cab, linhas, fonte, self.largura_util)
@@ -284,7 +296,7 @@ class _Doc:
         fora = self.d.add_table(rows=1, cols=2)                    # sem estilo: sem borda
         fora.alignment = WD_TABLE_ALIGNMENT.CENTER
         for k, parte in enumerate((linhas[:meio], linhas[meio:])):
-            t = fora.cell(0, k).add_table(rows=1 + len(parte), cols=len(cab))
+            t = fora.cell(0, k).add_table(rows=1, cols=len(cab))
             t.style = "Table Grid"
             preencher(t, [cab] + parte, fonte, larg)
             _fixar_larguras(t, larg)

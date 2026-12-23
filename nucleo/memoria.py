@@ -19,7 +19,7 @@ def br(v, casas: int = 2) -> str:
 
 
 def _tabela(d, cab, linhas, larg=None):
-    t = d.add_table(rows=1 + len(linhas), cols=len(cab))
+    t = d.add_table(rows=1, cols=len(cab))     # as linhas: preencher
     t.style = "Table Grid"
     t.alignment = WD_TABLE_ALIGNMENT.CENTER
     from nucleo.docx_tabela import preencher       # mesmo XML, sem o O(n²) de t.cell (18/dez)
