@@ -37,6 +37,27 @@ def _soma_em_ordem(F: np.ndarray, nos: list) -> np.ndarray:
     return np.cumsum(np.vstack([F[None, :], V]), axis=0)[-1].copy()
 
 
+def _soma_produtos(F: np.ndarray, dirs: list, e1: list, e2: list | None = None, div=None) -> np.ndarray:
+    """F + t1 + t2 + … somados um a um, na ordem, com t = np.asarray(d, float) * e1 [* e2 / div] (o `F += …` do laço
+    de antes, da esquerda para a direita): os produtos em lote (as mesmas multiplicações, termo a termo) e a sequência
+    por np.cumsum — o mesmo número, bit a bit (rodada 9 de tempo: a árvore pedia ~3 µs por carga distribuída em cada
+    padrão). Direção irregular: o laço de antes."""
+    if not dirs:
+        return F
+    try:
+        D = np.array(dirs, float)
+        if D.ndim != 2 or D.shape[1] != 3:
+            raise ValueError
+    except (ValueError, TypeError):
+        for k, d in enumerate(dirs):
+            F = F + (np.asarray(d, float) * e1[k] if e2 is None else np.asarray(d, float) * e1[k] * e2[k] / div)
+        return F
+    T = D * np.array(e1, float)[:, None]
+    if e2 is not None:
+        T = T * np.array(e2, float)[:, None] / div
+    return np.cumsum(np.vstack([F[None, :], T]), axis=0)[-1].copy()
+
+
 def _peso_proprio(m, pp, Fz: float) -> float:
     """Fz − pp·A·L·γ de cada barra, subtraídos um a um na ordem das barras (o laço de antes): os termos
     ((pp·A)·L)·γ em colunas (as mesmas multiplicações IEEE) e a sequência por np.cumsum de −termo (x − y = x + (−y),
@@ -61,11 +82,16 @@ def resultantes_padrao(m, p) -> np.ndarray:
         F[2] = _peso_proprio(m, pad.peso_proprio, F[2])
     if pad.nos:
         F = _soma_em_ordem(F, pad.nos)
-    for c in pad.barras:
-        for a, b, qa, qb in c.trechos:
-            F += np.asarray(c.direcao, float) * (b - a) * (qa + qb) / 2
-    for c in pad.pontos:
-        F += np.asarray(c.direcao, float) * float(c.P)
+    if pad.barras:
+        dirs, ls, qs = [], [], []
+        for c in pad.barras:
+            for a, b, qa, qb in c.trechos:
+                dirs.append(c.direcao)
+                ls.append(b - a)
+                qs.append(qa + qb)
+        F = _soma_produtos(F, dirs, ls, qs, 2)        # = d·(b − a)·(qa + qb)/2, da esquerda para a direita
+    if pad.pontos:
+        F = _soma_produtos(F, [c.direcao for c in pad.pontos], [float(c.P) for c in pad.pontos])
     for c in getattr(pad, "areas", []):                      # cargas de área: q (N/mm²) × área (mm²)
         if c.area in m.areas:
             from nucleo.areas import area_poligono

@@ -1,6 +1,5 @@
-"""Rodada 9 de tempo (23/dez): atalhos da montagem da malha conferidos bit a bit contra as contas de antes.
-- mastan.para_mastan = SAP_PARA_MASTAN @ p (zeros com sinal incluídos);
-- mastan._cortes: barra só com a grade (sem carga, pontual nem nó no meio) sem montar o conjunto ordenado;
+"""Rodada 9 de tempo (23/dez): atalhos da malha conferidos bit a bit contra as contas de antes (nucleo/sap/mastan.py
+fica como estava: a subdivisão das barras está sendo mudada noutro ramo).
 - solver_lote._liberados: ponta rígida sem o laço dos GDL;
 - malha_leve._bloco: entradas com o mesmo nº de trechos num array só;
 - malha_leve.cargas_distribuidas: campo sem carga (Δw de quase toda combinação) guardado no preparo do molde."""
@@ -13,61 +12,12 @@ import pytest
 from nucleo import solver_lote as SL
 from nucleo.modelo import Barra, Ligacao
 from nucleo.sap import malha_leve as ML
-from nucleo.sap import mastan as MS
-from nucleo.sap.constantes import SAP_PARA_MASTAN
 from nucleo.sap.mastan_cargas import malha
 from testes import modelos_grandes as MG
 
 
 def _bits(v):
     return np.asarray(v, float).tobytes()
-
-
-def test_para_mastan_igual_ao_produto():
-    vals = [0.0, -0.0, 2.5, -2.5, 1e-300, -7.0e12]
-    for p in itertools.product(vals, repeat=3):
-        a = np.array(p)
-        assert _bits(MS.para_mastan(a)) == _bits(SAP_PARA_MASTAN @ a), p
-        assert _bits(MS.para_mastan(list(p))) == _bits(SAP_PARA_MASTAN @ a), p
-
-
-def _cortes_antes(b, f, L, trecho_max, cargas_barra, pontuais, internos, nas_barras):
-    """O trecho de montar_mastan antes da rodada 9."""
-    cortes = {0.0, L}
-    nseg = 1 if b.get("cabo") else max(1, math.ceil(L / trecho_max))
-    cortes |= {L * k / nseg for k in range(1, nseg)}
-    for _, tr in cargas_barra.get(f, []):
-        for a, c, _, _ in tr:
-            cortes |= {a, c}
-    for x, _ in pontuais.get(f, []):
-        cortes.add(min(max(float(x), 0.0), L))
-    meio = internos.get(f, [])
-    xs_j = [x for x, _ in meio]
-    meio = [(x, ("P", q)) for x, q in nas_barras.get(f, []) if all(abs(x - y) > 1e-3 for y in xs_j)] + meio
-    for x, _ in meio:
-        cortes = {c for c in cortes if abs(c - x) > 1e-3} | {x}
-    cortes = sorted(c for c in cortes if -1e-9 <= c <= L + 1e-9)
-    cortes = [c for k, c in enumerate(cortes) if k == 0 or c - cortes[k - 1] > 1e-6]
-    return cortes, meio
-
-
-def test_cortes_iguais():
-    rng = np.random.default_rng(9)
-    Ls = [1e-7, 5e-4, 1.0, 499.9, 500.0, 500.0000001, 1234.5, 3000.0, 2 ** 0.5 * 1000, 17999.3]
-    Ls += list(rng.uniform(1, 20000, 60))
-    casos = [({}, {}, {}, {}), ({1: [(None, [(0.0, 300.0, 1, 1), (250.0, 900.0, 1, 2)])]}, {}, {}, {}),
-             ({}, {1: [(-5.0, None), (120.0, None)]}, {}, {}), ({}, {}, {1: [(250.0, 7), (250.0005, 8)]}, {}),
-             ({}, {}, {1: [(400.0, 7)]}, {1: [(400.0002, (0, 0, 0)), (800.0, (1, 1, 1))]})]
-    for L in Ls:
-        for cabo in (False, True):
-            for tmax in (500.0, 250.0, L / 7, L / 3e3):        # até ~3 mil trechos (L/1e-8 seria 1e8)
-                for cg, pt, it, nb in casos:
-                    b = {"cabo": True} if cabo else {}
-                    novo = MS._cortes(b, 1, L, tmax, cg, pt, it, nb)
-                    meio = novo.pop()
-                    antes, meio_a = _cortes_antes(b, 1, L, tmax, cg, pt, it, nb)
-                    assert _bits(novo) == _bits(antes) and len(novo) == len(antes), (L, cabo, tmax)
-                    assert meio == meio_a
 
 
 def _liberados_antes(mod, molas=False):
@@ -142,3 +92,47 @@ def test_campo_sem_carga_guardado(fab):
         cg_leve = {"nodais": {}, "recalques": {}, "barra": {}, "deformacoes": {}, "pontuais": {}}
         ml = ML.MalhaLeve(molde, cg_leve, dict(molde["mapa"]), "t")
         assert not ml.dw.any() and not ml.w[ML.preparo(molde)["el"]].any()
+
+
+def _resultantes_antes(m, p):
+    """resultantes_padrao antes da rodada 9 (distribuídas e pontuais uma a uma)."""
+    from nucleo.memoria_calculo import calculos as CA
+    pad = m.padroes[p]
+    F = np.zeros(3)
+    if pad.peso_proprio and m.barras:
+        F[2] = CA._peso_proprio(m, pad.peso_proprio, F[2])
+    if pad.nos:
+        F = CA._soma_em_ordem(F, pad.nos)
+    for c in pad.barras:
+        for a, b, qa, qb in c.trechos:
+            F += np.asarray(c.direcao, float) * (b - a) * (qa + qb) / 2
+    for c in pad.pontos:
+        F += np.asarray(c.direcao, float) * float(c.P)
+    return F / 1e3
+
+
+def test_resultantes_iguais_bit_a_bit():
+    from nucleo import modelador as M
+    from nucleo.memoria_calculo.calculos import resultantes_padrao
+    m = MG.portico(3)
+    M.carga_distribuida(m, "Q", 1, "Gravity", 2.0, 7.0, a=300.0, b=2700.0)
+    M.carga_distribuida(m, "Q", 1, "Gravity", -1.0, 1.0, a=100.0, b=900.0)
+    M.carga_distribuida(m, "H", 3, "X", -1.0, 4.0)
+    M.carga_distribuida(m, "H", 1, "X", 0.1, 0.7, a=1000.0 / 3, b=2000.0)
+    for p in m.padroes:
+        assert resultantes_padrao(m, p).tobytes() == _resultantes_antes(m, p).tobytes(), p
+
+
+def test_soma_produtos_igual_ao_laco():
+    from nucleo.memoria_calculo.calculos import _soma_produtos
+    rng = np.random.default_rng(3)
+    dirs = [tuple(v) for v in rng.normal(size=(200, 3))] + [(0.0, -0.0, -1.0), (0, 0, 1)]
+    e1, e2 = list(rng.normal(size=202) * 1e3), [int(x) for x in rng.integers(-5, 5, 202)]
+    F = np.array([0.0, -0.0, 1e-3])
+    antes = F.copy()
+    for d, a, b in zip(dirs, e1, e2):
+        antes += np.asarray(d, float) * a * b / 2
+    assert _soma_produtos(F, dirs, e1, e2, 2).tobytes() == antes.tobytes()
+    irreg = [(1.0, 0.0, 0.0), (0.0, 1.0)]                 # direção irregular: o laço de antes (erro de forma igual)
+    with pytest.raises(ValueError):
+        _soma_produtos(F, irreg, [1.0, 2.0])
