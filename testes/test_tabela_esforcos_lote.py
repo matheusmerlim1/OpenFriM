@@ -61,3 +61,26 @@ def test_estrutura_guardada_por_malha(tmp_path, monkeypatch):
     for r in rods:
         SS.tabela_esforcos(p.sap, p.mapa(r.combo), r.final, r.combo)
     assert len(feitas) == len(p.sap.barras)                          # uma vez por barra, não por combinação
+
+
+def test_estacoes_de_muitas_malhas_ficam_guardadas(tmp_path, monkeypatch):
+    """Rodada 14: 8 malhas (cortes diferentes por combinação) — antes eram guardadas 4, FIFO, e cada passada pelas
+    combinações refazia todas. Agora LRU em MB: a 2ª passada não refaz nenhuma, com os mesmos números bit a bit."""
+    p = Projeto(tmp_path / "m.$2k", tmp_path / "t", MG.andaime_malhas(8))
+    rods = p.rodar_varias(p.combos, "1a", "interno")
+    assert len({id(p.mapa(r.combo)["barras"]) for r in rods}) == 8
+    SS._ESTR.clear()
+    primeira = [SS.esforcos_colunas(p.sap, p.mapa(r.combo), r.final)[1] for r in rods]
+    feitas = []
+    orig = SS.theta_elementos
+    monkeypatch.setattr(SS, "theta_elementos", lambda info: feitas.append(1) or orig(info))
+    segunda = [SS.esforcos_colunas(p.sap, p.mapa(r.combo), r.final)[1] for r in rods]
+    assert not feitas and len(SS._ESTR) == 8
+    assert all(a[k].tobytes() == b[k].tobytes() for a, b in zip(primeira, segunda) for k in SS.COLS)
+    monkeypatch.setattr(SS, "MAX_MB_ESTR", 0)                        # sem espaço: fica só a última montada
+    SS._ESTR.pop(id(p.mapa(rods[1].combo)["barras"]))
+    SS.esforcos_colunas(p.sap, p.mapa(rods[1].combo), rods[1].final)
+    assert next(iter(SS._ESTR.values()))[0] is p.mapa(rods[1].combo)["barras"]
+    assert len(SS._ESTR) == 1
+    p.atualizar()                                                    # malhas velhas não ficam presas
+    assert not SS._ESTR

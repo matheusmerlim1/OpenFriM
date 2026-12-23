@@ -119,7 +119,9 @@ class Projeto:
 
     def atualizar(self):
         """Depois de editar o modelo: descarta malhas e resultados (ficaram velhos)."""
+        from .saida_sap import limpar as limpar_estacoes
         from .solver_lote import limpar
+        limpar_estacoes()
         self._malhas.clear()
         self._moldes.clear()
         self._cargas.clear()

@@ -43,7 +43,10 @@ def theta_elementos(info: dict) -> list[float]:
     return [float(t) for t in th] if isinstance(th, (list, tuple)) else [float(th)] * len(info["elementos"])
 
 
-_ESTR: dict = {}               # id(mapa["barras"]) → (barras, barras SAP, estrutura) — as combinações da mesma malha
+_ESTR: dict = {}               # id(mapa["barras"]) → (barras, barras SAP, estrutura, bytes) — as combinações da mesma
+# malha; LRU limitado em MB (rodada 14 de tempo: eram 4, FIFO — com 8 malhas, apoios/cargas diferentes, cada passada
+# pelas combinações refazia todas). ~50 bytes por estação: 64 MB = ~20 malhas de 60 mil estações
+MAX_MB_ESTR = 64
 COLS = ("P", "V2", "V3", "T", "M2", "M3")
 _PONTA_I = ((0, -1.0), (1, -1.0), (2, -1.0), (3, -1.0), (4, 1.0), (5, -1.0))     # (coluna de esforcos, sinal)
 _PONTA_J = ((6, 1.0), (7, 1.0), (8, 1.0), (9, 1.0), (10, -1.0), (11, 1.0))
@@ -53,8 +56,9 @@ def _estrutura(msap, mapa) -> dict:
     """Estações da tabela de esforços (dependem só da malha): por linha, barra, estação, elemento, ponta e
     cos/sen do ângulo do elemento (np.cos/np.sin de cada ângulo, como antes) — guardadas por malha."""
     barras, fs = mapa["barras"], tuple(sorted(msap.barras))
-    g = _ESTR.get(id(barras))
+    g = _ESTR.pop(id(barras), None)
     if g is not None and g[0] is barras and g[1] == fs:
+        _ESTR[id(barras)] = g                  # a mais recente no fim
         return g[2]
     fr, xs, el, lado, th, gu = [], [], [], [], [], []
     for f in fs:
@@ -80,10 +84,15 @@ def _estrutura(msap, mapa) -> dict:
            "e": np.array([e or 0.0 for e in gu], float),
            "c": np.array([trig[t][0] if t else 1.0 for t in th], float),
            "s": np.array([trig[t][1] if t else 0.0 for t in th], float)}
-    _ESTR[id(barras)] = (barras, fs, est)
-    while len(_ESTR) > 4:
-        _ESTR.pop(next(iter(_ESTR)))
+    _ESTR[id(barras)] = (barras, fs, est, sum(v.nbytes for v in est.values() if hasattr(v, "nbytes")) + 16 * len(xs))
+    while len(_ESTR) > 1 and sum(g[3] for g in _ESTR.values()) > MAX_MB_ESTR * 1e6:
+        _ESTR.pop(next(iter(_ESTR)))           # a usada há mais tempo
     return est
+
+
+def limpar() -> None:
+    """Esquece as estações guardadas (Projeto.atualizar: as malhas ficaram velhas — e não ficam presas na memória)."""
+    _ESTR.clear()
 
 
 def esforcos_colunas(msap, mapa, res) -> tuple[dict, dict]:

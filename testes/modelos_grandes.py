@@ -208,3 +208,19 @@ def portico_misto(casca: bool = False):
                         ("K6", [("DEAD", 0.9), ("H", 1.0), ("Q", 1.0)])):
         M.definir_combinacao(m, nome, casos)
     return m
+
+
+def andaime_malhas(n_malhas: int = 8, nx: int = 3, ny: int = 1, nz: int = 2):
+    """andaime_grande sem combinações + n_malhas combinações K0…, cada uma com DEAD e um padrão próprio de carga
+    distribuída num trecho das barras horizontais em outra posição — os cortes mudam: uma malha por combinação."""
+    m = andaime_grande(nx, ny, nz, 0)
+    hor = [f for f, b in m.barras.items() if abs(m.juntas[b["i"]][2] - m.juntas[b["j"]][2]) < 1]
+    for k in range(n_malhas):
+        p = f"P{k}"
+        m.padroes[p] = M.Padrao(p, 0.0)
+        for f in hor:
+            L = float(np.linalg.norm(m.juntas[m.barras[f]["j"]] - m.juntas[m.barras[f]["i"]]))
+            a, c = L * (k + 1) / (n_malhas + 2), L * (k + 2) / (n_malhas + 2)
+            m.padroes[p].barras.append(M.CargaBarra(f, M.DIRECOES["Gravity"], [(a, c, 0.3, 0.3)]))
+        M.definir_combinacao(m, f"K{k}", [("DEAD", 1.2), (p, 1.0)])
+    return m
