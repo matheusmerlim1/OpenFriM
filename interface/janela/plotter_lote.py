@@ -26,6 +26,7 @@ def lote(j):
         yield
     finally:
         pool, j._plotters_lote = j._plotters_lote, None
+        j._memo_lote = {}
         for pl, *_ in pool.values():
             pl.close()
 
@@ -83,3 +84,17 @@ def zerar(pl, cam, camera_set: bool, camadas: int) -> None:
     pl._rendered = False
     if hasattr(pl, "_ofm_cota_ator"):
         delattr(pl, "_ofm_cota_ator")
+
+
+def memo(j, nome: str, obj, fazer):
+    """Dentro do lote, o valor de fazer() para o mesmo objeto (o modelo não muda entre as figuras: a memória
+    desenha com o editor parado) é feito uma vez só; fora do lote, fazer() sempre. Guarda o próprio objeto (não
+    o id, que pode ser reaproveitado)."""
+    if getattr(j, "_plotters_lote", None) is None:
+        return fazer()
+    guardado = j.__dict__.setdefault("_memo_lote", {}).get(nome)
+    if guardado is not None and guardado[0] is obj:
+        return guardado[1]
+    v = fazer()
+    j._memo_lote[nome] = (obj, v)
+    return v

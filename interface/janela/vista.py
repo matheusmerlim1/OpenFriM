@@ -58,6 +58,12 @@ class VistaMixin:
 
     # ---- desenho -----------------------------------------------------------------------------------------------
     def _tam(self) -> float:
+        """Tamanho do modelo (maior lado da caixa dos nós, ≥ 1 m); nas figuras de um lote, 1× por modelo
+        (plotter_lote.memo: ~9 chamadas por figura, 1,6 ms cada no andaime grande)."""
+        from interface.janela.plotter_lote import memo
+        return memo(self, "tam", self.proj.sap, self._tam_calc)
+
+    def _tam_calc(self) -> float:
         P = np.array(list(self.proj.sap.juntas.values())) if self.proj.sap.juntas else np.zeros((1, 3))
         return float(max(np.ptp(P, axis=0).max(), 1000.0))
 

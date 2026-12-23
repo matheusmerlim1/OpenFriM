@@ -96,3 +96,40 @@ def test_lote_aninhado_usa_o_de_fora_e_tamanhos_diferentes_tem_plotters_diferent
         assert c is not a
         PL.devolver(j, c)
     assert a.render_window is None and c.render_window is None
+
+
+def test_memo_uma_vez_por_objeto_dentro_do_lote():
+    j, n = _J(), []
+
+    def fazer():
+        n.append(1)
+        return len(n)
+    a, b = object(), object()
+    assert PL.memo(j, "x", a, fazer) == 1 and PL.memo(j, "x", a, fazer) == 2      # fora do lote: sempre
+    with PL.lote(j):
+        assert PL.memo(j, "x", a, fazer) == 3 and PL.memo(j, "x", a, fazer) == 3
+        assert PL.memo(j, "x", b, fazer) == 4                                   # outro modelo: de novo
+        assert PL.memo(j, "y", b, fazer) == 5
+    assert PL.memo(j, "x", b, fazer) == 6                                       # o lote acabou
+
+
+def test_tam_e_geometria_do_modelo_iguais_no_lote():
+    from types import SimpleNamespace
+    from interface.janela.simbolos import SimbolosMixin
+    from interface.janela.vista import VistaMixin
+
+    class _V(SimbolosMixin, VistaMixin):
+        pass
+    v = _V()
+    v.proj = SimpleNamespace(sap=SimpleNamespace(juntas={1: np.zeros(3), 2: np.array([4000.0, 0, 0]),
+                                                         3: np.array([0, 2500.0, 900.0])},
+                                                 barras={7: {"i": 1, "j": 2}, 9: {"i": 2, "j": 3}}))
+    fora = (v._tam(), v._geo_sap())
+    with PL.lote(v):
+        dentro = [(v._tam(), v._geo_sap()) for _ in range(2)]
+        assert dentro[0][1][0] is dentro[1][1][0] and not dentro[0][1][0].flags.writeable
+        dentro[0][1][3].append(99)                                  # a lista de nós é cópia
+        assert v._geo_sap()[3] == [1, 2, 3]
+    for t, g in dentro:
+        assert t == fora[0]
+        assert all(np.array_equal(x, y) for x, y in zip(g[:3], fora[1][:3])) and g[3][:3] == fora[1][3]

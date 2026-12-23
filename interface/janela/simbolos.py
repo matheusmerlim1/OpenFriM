@@ -15,7 +15,19 @@ class SimbolosMixin:
     """Símbolos do modelo na vista: apoios, fixações, links e setas de cargas. (parte de Janela)."""
 
     def _geo_sap(self):
-        """Barras do SAP (sem subdivisão): pontos, pares de índices, ids das barras, ids dos nós."""
+        """Barras do SAP (sem subdivisão): pontos, pares de índices, ids das barras, ids dos nós. Nas figuras de um
+        lote, feito 1× por modelo (plotter_lote.memo), com os arrays só de leitura e a lista de nós copiada."""
+        from interface.janela.plotter_lote import memo
+        pts, elem, fs, ids = memo(self, "geo_sap", self.proj.sap, self._geo_sap_fixo)
+        return pts, elem, fs, list(ids)
+
+    def _geo_sap_fixo(self):
+        pts, elem, fs, ids = self._geo_sap_calc()
+        for a in (pts, elem, fs):
+            a.setflags(write=False)
+        return pts, elem, fs, ids
+
+    def _geo_sap_calc(self):
         m = self.proj.sap
         ids = sorted(m.juntas)
         idx = {j: k for k, j in enumerate(ids)}
@@ -273,6 +285,7 @@ class SimbolosMixin:
         dst = self.destaque if self.destaque and self.destaque[0] in ("nodal", "dist") else None
         from interface.estudo_pm.arvore_grupos_carga import itens_do_grupo   # grupo escolhido na árvore (23/dez)
         from interface.janela.cargas_nodais import ciano, setas_nodais
+        from interface.janela.cargas_distribuidas import setas_trecho
         dgr = itens_do_grupo(m, self.destaque)
         dst = dst or (("grupo",) if dgr else None)
         grupos = {}                                          # cor → (caudas, vetores, linhas, largura)
@@ -293,18 +306,11 @@ class SimbolosMixin:
                 pi, pj = m.juntas[b["i"]], m.juntas[b["j"]]
                 L = float(np.linalg.norm(pj - pi))
                 u = (pj - pi) / L
-                for a, bb, qa, qb in c.trechos:
-                    n = max(2, int(round((bb - a) / (tam / 45))) + 1)
-                    lin = []
-                    for s in np.linspace(a, bb, n):
-                        q = (qa + (qb - qa) * (s - a) / (bb - a)) * fc
-                        comp = (0.04 + 0.06 * abs(q) / qmax) * tam
-                        d = c.direcao * (np.sign(q) or 1.0)
-                        ponta = pi + u * s
-                        caudas.append(ponta - d * comp)
-                        vetores.append(d * comp)
-                        lin.append(ponta - d * comp)
-                    linhas.append(np.array(lin))
+                for a, bb, qa, qb in c.trechos:                 # setas do trecho numa conta (cargas_distribuidas)
+                    lin, vet = setas_trecho(pi, u, c.direcao, a, bb, qa, qb, fc, qmax, tam)
+                    caudas.extend(lin)
+                    vetores.extend(vet)
+                    linhas.append(lin)
                     val = fmt(qa * fc, 2) if abs(qa - qb) < 1e-9 else f"{fmt(qa * fc, 2)} a {fmt(qb * fc, 2)}"
                     rot_p.append(lin[len(lin) // 2])
                     rot_t.append(f"{val} kN/m")

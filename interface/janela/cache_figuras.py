@@ -14,7 +14,8 @@ from nucleo import cache_disco as CD
 # o que é resultado do último desenho/interação (não muda a figura seguinte) ou da sessão, fora da chave
 VOLATEIS = {"modificado", "desenhando", "_cab_atual", "_cab_auto", "_faixa_atual", "_lim_camera", "_txt_deformacao",
             "_ponto_ini", "_tag_clique", "_tag_direito", "_procurador", "_w_legenda", "_aquecer", "_threads",
-            "_i_pg", "ultima_imagem", "_cache_fig_usadas", "_faixa_fig", "_legenda_dados", "_cab_fig"}
+            "_i_pg", "ultima_imagem", "_cache_fig_usadas", "_faixa_fig", "_legenda_dados", "_cab_fig",
+            "_plotters_lote", "_memo_lote"}
 CFG_FORA = ("arquivos/", "pasta", "relatorio/", "novo/", "janela/", "geometria", "estado", "sw/")
 _memo: dict = {}                   # id(objeto) → (objeto, hash): rodada/verificação já hasheadas nesta sessão
 
