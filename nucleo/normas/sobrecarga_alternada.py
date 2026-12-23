@@ -94,34 +94,68 @@ def combos(proj, dados: list, norma: str, motor: str) -> list:
     return out
 
 
+def _faixas(k: np.ndarray, n: np.ndarray) -> np.ndarray:
+    """Índices k[0]…k[0]+n[0]−1, k[1]…, juntos (estações de cada barra, em sequência)."""
+    ini = np.cumsum(n) - n
+    return np.repeat(k - ini, n) + np.arange(int(n.sum()))
+
+
 def _alternada(cd, viva: list, unit: dict, vig: set, fat: float):
-    """Cópia da combinação com M3' nas vigas (None se nenhuma viga mudou)."""
-    M3 = cd.M3.copy()
-    mudou = False
-    for f, s in cd.pos.items():
-        if f not in vig:
-            continue
-        k, j = int(cd.ini[s]), int(cd.fim[s])
-        x = np.asarray(cd.xs[k:j], float)
-        ml = np.zeros(j - k)
-        for p, fp in viva:
-            u = unit[p]
-            su = u.pos.get(f)
-            if su is None:
-                continue
-            ku, ju = int(u.ini[su]), int(u.fim[su])
-            xu = np.asarray(u.xs[ku:ju], float)
-            mu = u.M3[ku:ju]
-            # np.allclose(xu, x) por extenso (23/dez: ~20 µs por barra só de chamada; finitos: o mesmo teste)
-            mesmas = len(xu) == len(x) and bool((np.abs(xu - x) <= 1e-8 + 1e-5 * np.abs(x)).all())
-            ml += fp * (mu if mesmas else np.interp(x, xu, mu))
-        if not ml.any() or len(x) < 2 or x[-1] <= x[0]:
-            continue
-        lin = ml[0] + (ml[-1] - ml[0]) * (x - x[0]) / (x[-1] - x[0])
-        M3[k:j] = M3[k:j] - ml + fat * (ml - lin)
-        mudou = True
-    if not mudou:
+    """Cópia da combinação com M3' nas vigas (None se nenhuma viga mudou). Rodada 10 de tempo (23/dez): todas as
+    vigas de uma vez (eram ~0,3 s por combinação no laço barra a barra do andaime grande, 118 combinações) — as
+    mesmas contas elemento a elemento (ml += fp·mu padrão a padrão, a reta entre as pontas, M3 − ml + f·(ml − lin));
+    viga cujas estações não batem com as do padrão segue pelo np.interp de antes, uma a uma."""
+    fs = [f for f in cd.pos if f in vig]
+    if not fs:
         return None
+    sv = np.fromiter((cd.pos[f] for f in fs), np.int64, len(fs))
+    k = np.asarray(cd.ini, np.int64)[sv]
+    n = np.asarray(cd.fim, np.int64)[sv] - k
+    tem = n > 0                                     # viga sem estação: ml vazio, fica como está
+    if not tem.all():
+        fs, k, n = [f for f, t in zip(fs, tem.tolist()) if t], k[tem], n[tem]
+        if not fs:
+            return None
+    ini = np.cumsum(n) - n                          # 1ª posição de cada viga no vetor das estações juntas
+    idx = _faixas(k, n)
+    X = np.asarray(cd.xs, float)
+    x = X[idx]
+    loc = idx - np.repeat(k, n)                     # posição da estação dentro da viga
+    ml = np.zeros(len(idx))
+    for p, fp in viva:
+        u = unit[p]
+        su = np.fromiter((u.pos.get(f, -1) for f in fs), np.int64, len(fs))
+        ha = su >= 0
+        if not ha.any():
+            continue
+        s0 = np.where(ha, su, 0)
+        ku = np.where(ha, np.asarray(u.ini, np.int64)[s0], 0)
+        nu = np.where(ha, np.asarray(u.fim, np.int64)[s0] - ku, -1)
+        Xu = np.asarray(u.xs, float)
+        eq = ha & (nu == n)                         # mesmo nº de estações: confere as posições (np.allclose)
+        req = np.repeat(eq, n)
+        iu = np.where(req, np.repeat(ku, n) + loc, 0)
+        perto = np.abs(Xu[iu] - x) <= 1e-8 + 1e-5 * np.abs(x)
+        mesmas = eq & np.logical_and.reduceat(perto | ~req, ini)
+        rm = np.repeat(mesmas, n)
+        ml[rm] += fp * u.M3[iu[rm]]
+        for b in np.flatnonzero(ha & ~mesmas).tolist():     # estações diferentes: interpoladas, como antes
+            a0, kb, kub = int(ini[b]), int(k[b]), int(ku[b])
+            sl = slice(a0, a0 + int(n[b]))
+            ml[sl] += fp * np.interp(X[kb:kb + int(n[b])], Xu[kub:kub + int(nu[b])], u.M3[kub:kub + int(nu[b])])
+    fim = ini + n - 1
+    x0, x1 = x[ini], x[fim]
+    ok = np.logical_or.reduceat(ml != 0, ini) & (n >= 2) & ~(x1 <= x0)
+    if not ok.any():
+        return None
+    ro = np.repeat(ok, n)
+    m0, m1 = np.repeat(ml[ini], n)[ro], np.repeat(ml[fim], n)[ro]
+    xa, xb = np.repeat(x0, n)[ro], np.repeat(x1, n)[ro]
+    mo, xo = ml[ro], x[ro]
+    lin = m0 + (m1 - m0) * (xo - xa) / (xb - xa)
+    M3 = cd.M3.copy()
+    io = idx[ro]
+    M3[io] = M3[io] - mo + fat * (mo - lin)
     novo = copy.copy(cd)
     novo.nome, novo.M3, novo._mh = cd.nome + MARCA, M3, None
     return novo
