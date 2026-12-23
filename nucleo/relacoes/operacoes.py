@@ -83,6 +83,8 @@ def adicionar_relacao(m, tipo: str, refs: list[str], base=None, **extra) -> dict
     e = garantir(m.esboco)
     if tipo not in relacoes_possiveis(m, refs):
         raise ValueError(f"{RELACOES[tipo]} não se aplica a essa seleção ({', '.join(refs)})")
+    if len(refs) >= 3 and tipo in VARIAS_LINHAS:
+        return _em_varias_linhas(m, tipo, refs, base, extra)
     if tipo in ("horizontal", "vertical", "paralela", "colinear", "simetrica", "tangente") and base is None:
         base = base_de(m, refs[0].split(".")[0]) or next((base_de(m, r.split(".")[0]) for r in refs[1:]
                                                           if base_de(m, r.split(".")[0]) is not None), None)
@@ -101,6 +103,33 @@ def adicionar_relacao(m, tipo: str, refs: list[str], base=None, **extra) -> dict
         if r["tipo"] == tipo and sorted(r["refs"]) == sorted(refs):
             raise ValueError("essa relação já existe")
     return _testar_e_gravar(m, "relacoes", item)
+
+
+# 3+ linhas (SOLIDWORKS): as de uma linha valem para cada uma; as de duas ligam a 1ª a cada uma das outras
+SO_UMA = ("horizontal", "vertical", "ao_longo_x", "ao_longo_y", "ao_longo_z")
+VARIAS_LINHAS = SO_UMA + ("colinear", "paralela", "igual")
+
+
+def _em_varias_linhas(m, tipo, refs, base, extra) -> dict:
+    """Igual/paralela/colinear/H/V/ao longo em 3+ linhas: uma relação por linha (ou por par com a 1ª). O que já
+    vale (existe ou é redundante) é pulado; conflito desfaz tudo. Devolve a última gravada."""
+    import copy
+    e = garantir(m.esboco)
+    antes = copy.deepcopy(e)
+    grupos = [[r] for r in refs] if tipo in SO_UMA else [[refs[0], r] for r in refs[1:]]
+    feito = None
+    for g in grupos:
+        try:
+            feito = adicionar_relacao(m, tipo, g, base, **extra)
+        except ValueError as ex:
+            if "já existe" in str(ex) or "redundante" in str(ex):
+                continue
+            m.esboco.clear()
+            m.esboco.update(antes)
+            raise
+    if feito is None:
+        raise ValueError("redundante: as linhas já cumprem essa relação")
+    return feito
 
 
 def remover_relacao(m, k: int) -> dict:
@@ -229,6 +258,9 @@ def relacoes_possiveis(m, refs: list[str]) -> list[str]:
         out += ["coincidente", "concentrica"]
     if so_l and n == 2:
         out += ["colinear", "paralela", "perpendicular", "igual"]
+    if so_l and n >= 3:                                  # SOLIDWORKS: várias linhas → H/V, ao longo, colinear, ∥, =
+        out += (["horizontal", "vertical"] if plano else []) + ["ao_longo_x", "ao_longo_y", "ao_longo_z",
+                                                               "colinear", "paralela", "igual"]
     if so_a and n == 2:
         out += ["igual", "tangente", "concentrica", "coradial"]
     if sorted(tipos) == ["A", "L"]:
