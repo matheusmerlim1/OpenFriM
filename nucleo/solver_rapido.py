@@ -65,7 +65,7 @@ def lu_simetrica(A):
     (matriz indefinida, pivô ruim) ou a fatoração falhar, volta à LU com pivoteamento parcial de antes (COLAMD), que
     fica para as soluções seguintes. A diferença para a LU de antes é de arredondamento (~1e-11 relativo).
     Singular → numpy.linalg.LinAlgError, como antes."""
-    from scipy.sparse.linalg import splu
+    from .superlu_dono import splu                 # feita e solta na mesma thread (memória volta; rodada 11)
     estado = {"lu": None, "antiga": None}
     try:
         estado["lu"] = splu(A, permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0, options={"SymmetricMode": True})
