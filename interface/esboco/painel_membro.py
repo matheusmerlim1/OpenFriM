@@ -3,8 +3,9 @@ from __future__ import annotations
 import numpy as np
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtWidgets import (QCheckBox, QDoubleSpinBox, QFormLayout, QGroupBox, QHBoxLayout, QLabel,
-    QPushButton, QSpinBox, QToolButton, QVBoxLayout, QWidget)
+    QPushButton, QToolButton, QVBoxLayout, QWidget)
 from interface.esboco.constantes import NO_MODELO
+from interface.esboco import membro_andaime as MAN
 from interface.esboco.paineis import _cabecalho, botao_recarregar, _spin
 
 
@@ -67,7 +68,7 @@ class PainelMembro(QWidget):
         v.addWidget(g)
         from interface.esboco import membro_grupos as MGU      # grupos do mesmo perfil (22/dez, SOLIDWORKS)
         MGU.criar_grupos(self, v)
-        self._criar_andaime(v)
+        MAN.criar(self, v)                                     # só no Tubo de andaime (aba 3)
         MGU.criar_configuracoes(self, v)
         MGU.criar_canto(self, v)
         self.sel.textChanged.connect(self._perfil_mudou)
@@ -101,70 +102,17 @@ class PainelMembro(QWidget):
         todas(self)                                            # caixas recolhem pelo título, como no SOLIDWORKS
 
 
-    def _criar_andaime(self, v):
-        """Tubo de andaime (15/dez): a linha vira N tubos juntos (feixe) de Ø × parede — uma barra só, com área e
-        inércias somadas; troca 3 tubos por 2 ou 5 sem redesenhar."""
-        from interface.icones import icone
-        from nucleo import andaime as A
-        g = self.g_andaime = QGroupBox("Andaime — tubos na linha")
-        f = QFormLayout(g)
-        self.bt_andaime = QToolButton()
-        self.bt_andaime.setCheckable(True)
-        self.bt_andaime.setIcon(icone("andaime"))
-        self.bt_andaime.setIconSize(QSize(28, 28))
-        self.bt_andaime.setText("Tubo de andaime")
-        self.bt_andaime.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
-        self.bt_andaime.setToolTip("Ligado: as linhas viram tubo de andaime com o nº de tubos juntos, o diâmetro e a "
-                                   "parede abaixo (no lugar do perfil escolhido acima)")
-        f.addRow(self.bt_andaime)
-        self.sp_tubos = QSpinBox()
-        self.sp_tubos.setRange(1, 20)
-        self.sp_tubos.setSuffix(" tubo(s)")
-        self.sp_d = _spin(5.0, 2000.0, " mm", 1, A.TUBO_D)
-        self.sp_t = _spin(0.5, 200.0, " mm", 1, A.TUBO_T)
-        f.addRow("Tubos na linha", self.sp_tubos)
-        f.addRow("Diâmetro", self.sp_d)
-        f.addRow("Parede", self.sp_t)
-        self.bt_andaime.toggled.connect(self._andaime_mudou)
-        for w in (self.sp_tubos, self.sp_d, self.sp_t):
-            w.valueChanged.connect(self._andaime_mudou)
-        v.addWidget(g)
-        self._andaime_mudou()
-
+    # ---- tubo de andaime (interface/esboco/membro_andaime.py; botão da aba 3, 23/dez) ----------------------------
     def andaime(self) -> tuple | None:
         """(nº de tubos, Ø, parede) se o Tubo de andaime está ligado."""
-        if not self.bt_andaime.isChecked():
-            return None
-        return self.sp_tubos.value(), self.sp_d.value(), self.sp_t.value()
+        return MAN.andaime(self)
 
     def definir_andaime(self, n: int | None, D: float = 48.3, t: float = 3.2):
         """Liga o Tubo de andaime com n tubos Ø D × t (None desliga)."""
-        for w, x in ((self.sp_tubos, n or 1), (self.sp_d, D), (self.sp_t, t)):
-            w.blockSignals(True)
-            w.setValue(x)
-            w.blockSignals(False)
-        self.bt_andaime.setChecked(n is not None)
-        self._andaime_mudou()
+        MAN.definir_andaime(self, n, D, t)
 
     def _andaime_mudou(self, *_):
-        from nucleo import andaime as A
-        tub = self.andaime()
-        for w in (self.sp_tubos, self.sp_d, self.sp_t):
-            w.setEnabled(tub is not None)
-        for w in (self.cb_norma, self.cb_tipo, self.cb_perfil, self.bt_editar):
-            w.setEnabled(tub is None)
-        if tub is None:
-            self._perfil_mudou(self.cb_perfil.currentText())
-            return
-        try:
-            sec = A.dados_tubo(tub[1], tub[2], tub[0], self._material or "A36")
-        except ValueError as e:
-            self.lb_perfil.setText(str(e))
-            return
-        self.lb_perfil.setText(f"{sec['SectionName']}: {tub[0]} tubo(s) Ø{tub[1]:g} × {tub[2]:g} mm juntos — "
-                               f"A = {sec['Area'] / 100:.1f} cm²")
-        self.seletor.definir(secao=sec)
-        self.perfil_mudou.emit()
+        MAN.andaime_mudou(self)
 
     def perfil_escolhido(self, m) -> str:
         """Nome da seção que o ✓ usa: o tubo de andaime (criado no modelo) ou o perfil do seletor."""
@@ -217,6 +165,7 @@ class PainelMembro(QWidget):
             self.definir_material(mat)
         sec = (self._m.secoes.get(nome) if self._m is not None else None) or {}
         if sec.get("Shape") == "Pipe" and nome.startswith("TUBO "):            # tubo de andaime: nº de tubos
+            MAN.modo_tubo(self, True)
             self.definir_andaime(int(sec.get("Tubos", 1)), float(sec["t3"]), float(sec["tw"]))
         else:
             self.definir_andaime(None)
@@ -311,7 +260,7 @@ class PainelMembro(QWidget):
 
     def _perfil_mudou(self, nome):
         from nucleo.modelador import catalogo
-        if getattr(self, "bt_andaime", None) is not None and self.bt_andaime.isChecked():
+        if getattr(self, "_tubo_ligado", False):
             return                                             # tubo de andaime manda na seção
         from interface.esboco import membro_concreto as MCO
         if hasattr(self, "seletor") and MCO.perfil_mudou(self, nome):     # concreto (23/dez)

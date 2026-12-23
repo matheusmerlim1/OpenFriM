@@ -88,15 +88,19 @@ class AcoesMembroMixin:
     def abrir_membro(self, perfil: str | None = None, modo: str | None = None, elemento: str | None = None):
         """Membro estrutural (um botão só, 22/dez): modo "linhas" (linhas do esboço) ou "coord" (pontas X, Y, Z);
         None = o último usado. elemento "pilar"/"viga" (aba 4 Concreto, 23/dez): o mesmo painel em Norma
-        "Concreto armado" com o tamanho típico do elemento."""
+        "Concreto armado" com o tamanho típico do elemento; "tubo" (aba 3): só o Tubo de andaime."""
         from interface.esboco import membro_coordenadas as MC
         j = self.j
         if not j.proj:
             j.novo()
         pre = list(self.sel)
+        from interface.esboco.membro_andaime import modo_tubo
         from interface.esboco.membro_concreto import ELEMENTOS
-        self.pmb.lb_titulo.setText("Membro estrutural" + (f" — {ELEMENTOS[elemento]}" if elemento else ""))
-        if elemento:
+        tubo = elemento == "tubo"                          # Tubo de andaime (aba 3, 23/dez)
+        self.pmb.lb_titulo.setText("Tubo de andaime" if tubo else
+                                   "Membro estrutural" + (f" — {ELEMENTOS[elemento]}" if elemento else ""))
+        modo_tubo(self.pmb, tubo)
+        if elemento and not tubo:
             from nucleo.concreto.biblioteca import primeiro
             perfil = perfil or primeiro(elemento)
         if self.ativo:
@@ -115,7 +119,7 @@ class AcoesMembroMixin:
         j._docks["Estudo"].raise_()
         j.canto.mostrar("membro")
         if getattr(j, "cm", None) is not None:
-            j.cm.mostrar("4 Concreto" if elemento else "2 Perfil")
+            j.cm.mostrar("3 Treliça e pau de carga" if tubo else "4 Concreto" if elemento else "2 Perfil")
         self._docs_direita_membro = j.esconder_direita(True)
         j.modo_tela_cheia_esboco(True)
         self.gr_iniciar()                                  # membro novo: Grupo1 (editar troca pelos grupos dele)
@@ -139,7 +143,12 @@ class AcoesMembroMixin:
         alvo = set(grupos_membros(self.m).get((secao, int(cardinal), round(float(ang), 3)), []))
         ks = [k for k, ln in enumerate(self.linhas) if ln.get("perfil") and alvo & set(S.barras_das_linhas(self.m, [k]))]
         self.sel = ks
-        self.abrir_membro(secao)
+        sec = self.m.secoes.get(secao) or {}
+        tubo = sec.get("Shape") == "Pipe" and secao.startswith("TUBO ")           # tubo de andaime: painel da aba 3
+        conc = (sec.get("Concreto") or {}).get("elemento") if isinstance(sec.get("Concreto"), dict) else None
+        self.abrir_membro(secao, elemento="tubo" if tubo else conc)
+        if tubo:
+            self.pmb.definir_andaime(int(sec.get("Tubos", 1)), float(sec["t3"]), float(sec["tw"]))
         nome = MG.membro_das_barras(self.m, alvo)
         if nome:                                           # membro com grupos (22/dez): reabre TODOS os grupos dele
             ks = self.gr_carregar_membro(nome, alvo)

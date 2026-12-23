@@ -6,7 +6,8 @@ interface/janela/abrac_editar.py):
 - Incluir tubo: clique no meio de uma barra e no meio de outra → o tubo novo liga os dois, com abraçadeiras;
 - Cabo: a linha clicada vira cabo — tracionado trabalha; comprimido fica frouxo (sai do cálculo);
 - Verificar abraçadeiras: todas as abraçadeiras aparecem (bolinhas, com a contagem); clique numa remove; clique em
-  dois tubos que se cruzam adiciona uma no cruzamento."""
+  dois tubos que se cruzam adiciona uma no cruzamento;
+- Tubo de andaime: linhas do esboço clicadas, Tubos na linha 1 → 2 e ✓: as linhas viram feixes de tubo."""
 from __future__ import annotations
 
 from PySide6.QtCore import QPointF
@@ -167,3 +168,27 @@ def verificar_abrac(q):
     q.texto(q.px(0.98, 0.08), f"{n} abraçadeiras", "#37474f", alinh="d", negrito=True)
     q.rotulo([("todas", LEG, "todas no modelo"), ("tira", LEG, "clique na bolinha: remove"),
               ("t1", LEG, "dois tubos: adiciona"), ("poe", LEG, "nova no cruzamento")])
+
+
+# ---- Tubo de andaime (aba 3, 23/dez) ---------------------------------------------------------------------------------
+_YT = (0.25, 0.5, 0.75)
+TUBO_ANDAIME = Cena((("espera", 0.2), ("ir", 0.2, _YT[0]), ("clique",), ("mostra", "l1", 0.2), ("ir", 0.2, _YT[1]),
+                     ("clique",), ("mostra", "l2", 0.2), ("ir", *seta_painel(*_PN)), ("clique",),
+                     ("mostra", "n2", 0.25), ("espera", 0.2), ("mostra", "ok", 0.6)))
+
+
+def tubo_andaime(q):
+    """Quadro do Tubo de andaime: linhas do esboço clicadas, Tubos na linha 1 → 2, ✓ → feixes de tubo Ø48,3."""
+    e = q.e
+    n = 2 if e.tem("n2") else 1
+    for k, y in enumerate(_YT):
+        a, b = q.px(0.05, y), q.px(0.34, y)
+        escolhida = k < 2 and e.tem(("l1", "l2")[k])
+        if e.tem("ok") and escolhida:
+            q.feixe(a, b, n, COR["longarina"], 2.2, e.s("ok"), 3.2)
+        else:
+            q.linha(a, b, SELEC if escolhida else ESBOCO, 2.4 if escolhida else 1.4, tracejado=not escolhida)
+    if e.cliques >= 2:
+        q.painel(*_PN[:2], "Tubos na linha", str(n), _PN[2], destaque=e.tem("n2") and not e.tem("ok"))
+        q.painel(_PN[0], _PN[1] + 0.25, "Tubo", "Ø48,3 × 3,2", _PN[2], seta=False)
+    q.rotulo([("l1", LEG, "linhas do esboço"), ("n2", LEG, "2 tubos juntos"), ("ok", LEG, "✓: tubos de andaime")])

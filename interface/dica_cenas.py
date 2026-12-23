@@ -26,6 +26,7 @@ CENAS: dict = {
     "trelica": (A.TRELICA, A.trelica),
     "contrav": (A.CONTRAV, A.contrav),
     "tubo": (T.TUBO, T.tubo),
+    "tubo_andaime": (T.TUBO_ANDAIME, T.tubo_andaime),
     "remover_tubo": (T.REMOVER, T.remover_tubo),
     "incluir_tubo": (T.INCLUIR, T.incluir_tubo),
     "cabo": (T.CABO, T.cabo),

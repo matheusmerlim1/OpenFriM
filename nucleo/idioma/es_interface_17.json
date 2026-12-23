@@ -34,7 +34,16 @@
   "Viga retangular": "Viga rectangular",
   "Concreto armado": "Hormigón armado",
   "Pilar de concreto nas linhas do esboço: tamanhos típicos (P20X20, P30X50, PD40…) com armadura que passa no detalhamento; Editar… muda barras, estribos e cobrimentos": "Pilar de hormigón en las líneas del croquis: tamaños típicos (P20X20, P30X50, PD40…) con armadura que cumple el detallado; Editar… cambia barras, estribos y recubrimientos",
-  "Viga de concreto nas linhas do esboço: tamanhos típicos (V15X40, V20X50…) com armadura que passa no detalhamento; Editar… muda camadas, bitolas e estribos": "Viga de hormigón en las líneas del croquis: tamaños típicos (V15X40, V20X50…) con armadura que cumple el detallado; Editar… cambia capas, diámetros y estribos"
+  "Viga de concreto nas linhas do esboço: tamanhos típicos (V15X40, V20X50…) com armadura que passa no detalhamento; Editar… muda camadas, bitolas e estribos": "Viga de hormigón en las líneas del croquis: tamaños típicos (V15X40, V20X50…) con armadura que cumple el detallado; Editar… cambia capas, diámetros y estribos",
+  "Tubo de andaime": "Tubo de andamio",
+  "Tubos na linha": "Tubos en la línea",
+  "Ø48,3 × 3,2 — aço (EN 12811-1 4.2.1.2)": "Ø48,3 × 3,2 — acero (EN 12811-1 4.2.1.2)",
+  "Ø48,3 × 4,0 — alumínio (EN 12811-1 4.2.2.1)": "Ø48,3 × 4,0 — aluminio (EN 12811-1 4.2.2.1)",
+  "Tubos soltos de andaime de tubo e abraçadeira; Personalizado = Ø e parede abaixo": "Tubos sueltos de andamio de tubo y abrazadera; Personalizado = Ø y pared abajo",
+  "Linhas do esboço viram tubo de andaime (23/dez, saiu do Membro estrutural): Ø48,3 × 3,2 aço, Ø48,3 × 4,0 alumínio ou outro Ø × parede, e quantos tubos juntos na linha (feixe); grupos, material e ✓ como no Membro estrutural": "Las líneas del croquis se vuelven tubos de andamio: Ø48,3 × 3,2 acero, Ø48,3 × 4,0 aluminio u otro Ø × pared, y cuántos tubos juntos en la línea (haz); grupos, material y ✓ como en Miembro estructural",
+  "linhas do esboço": "líneas del croquis",
+  "2 tubos juntos": "2 tubos unidos",
+  "✓: tubos de andaime": "✓: tubos de andamio"
  },
  "modelos": {
   "Dados da sapata inválidos: {}": "Datos de la zapata inválidos: {0}",
