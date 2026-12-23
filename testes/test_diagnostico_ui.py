@@ -1,4 +1,4 @@
-"""Diagnóstico na interface (pedido de 18/dez): botão "Diagnóstico" da aba 6 Resultados → janela com o texto (o que
+"""Diagnóstico na interface (pedido de 18/dez): botão "Diagnóstico" da aba 7 Resultados → janela com o texto (o que
 falha e o que fazer) e a tabela dos itens acima do limite; clicar numa linha seleciona a barra na vista 3D e
 "Detalhes da verificação…" abre as parcelas da razão dela. Sem análise: aviso. Log depois de verificar."""
 import os

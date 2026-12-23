@@ -1,4 +1,4 @@
-"""Botão "Carga de área" (4 Fixações e cargas) — pedido de 19/dez: "clico no botão e não permite selecionar". Antes
+"""Botão "Carga de área" (5 Fixações e cargas) — pedido de 19/dez: "clico no botão e não permite selecionar". Antes
 ele só abria a aba Áreas (tabela, nós digitados); agora abre o PM Chapa / Área já como "Só carga" com a carga de
 área ligada, e o clique nas barras fecha o contorno — também com um lado partido por um pilar (5 barras)."""
 import pytest

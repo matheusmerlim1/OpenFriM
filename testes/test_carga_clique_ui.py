@@ -1,4 +1,4 @@
-"""Painel de cargas (antes "Carga por clique") — interface (pedido de 17/dez): botão da aba 4 abre o painel no padrão
+"""Painel de cargas (antes "Carga por clique") — interface (pedido de 17/dez): botão da aba 5 abre o painel no padrão
 das ferramentas; clique nos nós/barras da vista (pelo mesmo caminho do mouse de verdade) põe/tira; Ctrl + arrastar = janela de seleção;
 prévia com setas e valor antes de aplicar; ✓ aplica e fecha, Recarregar aplica e continua, Ctrl+Z desfaz; Esc/Enter;
 textos do painel sem corte."""

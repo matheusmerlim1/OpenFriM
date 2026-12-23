@@ -1,4 +1,4 @@
-"""Botões do começo da aba 4 Fixações e cargas (18/dez: "verifique a carga por clique se já tem a carga por nó —
+"""Botões do começo da aba 5 Fixações e cargas (18/dez: "verifique a carga por clique se já tem a carga por nó —
 talvez valha a pena juntar os dois"): Fixação e Cargas ▾ (força no nó, momento no nó, distribuída na barra,
 concentrada na barra) abrem o MESMO painel (interface/janela/carga_clique.py) já no tipo; Link; Conferir entradas.
 Os botões antigos Força nos nós, Carga distribuída e Carga por clique saíram."""
@@ -14,7 +14,7 @@ CARGAS = (("no", "forca", "Força no nó", "Força nos nós clicados: direção 
 
 
 def botoes_entradas(j, p, c):
-    """Aba 4: Fixação, Link | Cargas ▾ (o clique no corpo abre Força no nó), Conferir entradas."""
+    """Aba 5: Fixação, Link | Cargas ▾ (o clique no corpo abre Força no nó), Conferir entradas."""
     from interface.janela.conferir_entradas import abrir_conferir
     j.ac_fixacao = c("fixacao", "Fixação", lambda: j.abrir_carga_clique("apoio"),
                      "Apoios: engaste, rótula, rolete, personalizado (GDL) ou deslizante com atrito — clique nos nós "

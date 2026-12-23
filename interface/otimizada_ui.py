@@ -1,4 +1,4 @@
-"""Janela da Análise otimizada (aba 5, botão depois do Analisar — pedido de 22/dez: "abre uma janela que mostra todos
+"""Janela da Análise otimizada (aba 6, botão depois do Analisar — pedido de 22/dez: "abre uma janela que mostra todos
 os perfis e modelos que o usuário escolheu; ele roda várias versões tentando achar qual perfil, altura é mais
 otimizada; escolhe as normas e o fator — quero 0,8 de todas as normas — e o que deseja alterar").
 
@@ -187,7 +187,7 @@ class DialogoOtimizada(QDialog):
         self.bt_aplicar.clicked.connect(lambda: self.aplicar())
         self.bt_relatorio = QPushButton("Gerar relatório comparativo…")
         self.bt_relatorio.setToolTip("O que aumenta e o que diminui em relação ao modelo atual, por norma, com "
-                                     "tabelas e gráficos — nos formatos do Salvar como (aba 6): Word, SMath, Excel")
+                                     "tabelas e gráficos — nos formatos do Salvar como (aba 7): Word, SMath, Excel")
         self.bt_relatorio.clicked.connect(lambda: self.gerar_relatorio())
         for b in (self.bt_aplicar, self.bt_relatorio):
             b.setEnabled(False)

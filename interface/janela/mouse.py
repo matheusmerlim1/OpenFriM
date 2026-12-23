@@ -384,7 +384,7 @@ class MouseMixin:
         """Passo a passo da verificação da barra (a selecionada): ficha do SAP2000, flambagem e interação."""
         f = self.barra_sel if frame is None else frame
         if not self.proj or f not in getattr(self, "aisc", {}):
-            QMessageBox.information(self, "Passo a passo", "Verifique pela norma primeiro (F6, aba 6 Resultados).")
+            QMessageBox.information(self, "Passo a passo", "Verifique pela norma primeiro (F6, aba 7 Resultados).")
             return None
         from interface.referencia_ui import JanelaBarra
         if getattr(self, "janela_barra", None) is None:

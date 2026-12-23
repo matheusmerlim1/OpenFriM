@@ -1,4 +1,4 @@
-"""Botão "Analisar chumbador" da aba 6 Resultados (pedido de 21/dez): mostra, para cada apoio com base em concreto
+"""Botão "Analisar chumbador" da aba 7 Resultados (pedido de 21/dez): mostra, para cada apoio com base em concreto
 (painel Fixação › Base em concreto (chumbadores)), se o chumbador escolhido — ou o mínimo achado pelo automático —
 atende (genérico: ACI 318-19 Cap. 17; produto de catálogo: EN 1992-4 com os dados do ETA) com as reações da
 análise: chumbador, combinação que governa, Nua/Vua, razão, a verificação que governa e ATENDE / NÃO ATENDE.
@@ -17,7 +17,7 @@ VERDE, VERMELHO = QColor("#c8e6c9"), QColor("#ffcdd2")
 
 
 def acao_chumbador(j, c) -> QAction:
-    """Ação do botão da aba 6 Resultados (c = criador de ações do CommandManager: c(ícone, nome, função, dica))."""
+    """Ação do botão da aba 7 Resultados (c = criador de ações do CommandManager: c(ícone, nome, função, dica))."""
     j.ac_chumbador = c("chumbador", "Analisar chumbador", lambda: analisar_chumbador(j),
                        "Chumbadores dos apoios em concreto (genérico: ACI 318-19 Cap. 17; produto com ETA: "
                        "EN 1992-4; produto de catálogo: carga admissível do fabricante) com as reações da "
@@ -48,7 +48,7 @@ def analisar_chumbador(j, executar: bool = True):
     proj = j.proj
     m = proj.sap if proj else None
     if m is None or not any(k in m.restricoes for k in getattr(m, "chumbadores", {})):
-        msg = ("Nenhum apoio com chumbador. Na aba 4 Fixações e cargas › Fixação, marque \"Base em concreto "
+        msg = ("Nenhum apoio com chumbador. Na aba 5 Fixações e cargas › Fixação, marque \"Base em concreto "
                "(chumbadores)\", informe o f'c do concreto e escolha o chumbador (ou deixe automático).")
         return _aviso(j, msg, executar)
     try:
@@ -56,7 +56,7 @@ def analisar_chumbador(j, executar: bool = True):
     except ValueError as e:
         return _aviso(j, f"Dados do chumbador inválidos: {e}", executar)
     if not res:
-        return _aviso(j, "Rode a análise (aba 5) para ter as reações nos apoios.", executar)
+        return _aviso(j, "Rode a análise (aba 6) para ter as reações nos apoios.", executar)
     for t in CH.linhas_log(proj):
         j.log(t)
     dlg = _janela(j, linhas(res))

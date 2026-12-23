@@ -265,7 +265,7 @@ def abrir_detalhes(j, f: int | None = None):
     if not tem_detalhes(j, f):
         from PySide6.QtWidgets import QMessageBox
         QMessageBox.information(j, "Detalhes da verificação", "Clique numa barra verificada: rode a verificação pela "
-                                "norma (Razão (norma), aba 6 Resultados) ou Analisar abraçadeiras primeiro.")
+                                "norma (Razão (norma), aba 7 Resultados) ou Analisar abraçadeiras primeiro.")
         return None
     if getattr(j, "dlg_detalhes", None) is None:
         j.dlg_detalhes = DialogoDetalhes(j)

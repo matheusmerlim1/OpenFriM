@@ -198,8 +198,8 @@ def test_balao_animado_no_icone(j):
     from interface import dica_animada as DA
     b = j.cm.paginas["1 Esboço"].botoes["Linha"]
     assert DA.chave_de(b) == "linha"
-    assert DA.chave_de(j.cm.paginas["5 Análise e ajustes"].botoes["Analisar"]) == "rodar"
-    assert DA.chave_de(j.cm.paginas["5 Análise e ajustes"].botoes["Nós"]) == "generico:tabela"   # abre janela
+    assert DA.chave_de(j.cm.paginas["6 Análise e ajustes"].botoes["Analisar"]) == "rodar"
+    assert DA.chave_de(j.cm.paginas["6 Análise e ajustes"].botoes["Nós"]) == "generico:tabela"   # abre janela
     bal = DA.BalaoDemo("linha", "Linha", "Linha: clique em dois pontos")
     for t in (0.1, 0.8, 1.2, 2.5):
         bal.tela.t = t
@@ -341,11 +341,11 @@ def test_botoes_da_faixa_nao_sao_espremidos_em_tela_pequena(j):
         for b in j.cm.paginas[nome].findChildren(QToolButton):
             if b.isVisible() and b.toolButtonStyle() == Qt.ToolButtonTextUnderIcon:
                 assert b.width() >= b.sizeHint().width() - 1, (nome, b.text())
-    j.cm.mostrar("6 Resultados")
+    j.cm.mostrar("7 Resultados")
     QApplication.processEvents()
     rol = j.cm.pilha.currentWidget()
-    assert rol.widget() is j.cm.paginas["6 Resultados"]
-    assert j.cm.paginas["6 Resultados"].botoes["Deslocamentos"].text() == "Desloca-\nmentos"
+    assert rol.widget() is j.cm.paginas["7 Resultados"]
+    assert j.cm.paginas["7 Resultados"].botoes["Deslocamentos"].text() == "Desloca-\nmentos"
 
 
 def test_arvore_nao_corta_nome_longo(j):

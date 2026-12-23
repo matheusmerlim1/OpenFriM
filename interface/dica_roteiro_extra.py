@@ -36,7 +36,7 @@ ROTEIROS_EXTRA = {
     "chanfro": Roteiro(((0.75, 0.3),), fundo=RETANG),
     "area": Roteiro(((0.5, 0.55),), fundo=RETANG),
     "estr_perfil": Roteiro(((0.5, 0.5),), fundo=VIGA),
-    # 4 Fixações e cargas
+    # 5 Fixações e cargas
     "carga_area": Roteiro(((0.5, 0.55),), fundo=RETANG),
     "vento": Roteiro(((0.25, 0.55),), fundo=PORTICO),
     "gravidade": Roteiro(((0.5, 0.3),), fundo=PORTICO),

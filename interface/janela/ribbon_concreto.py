@@ -1,32 +1,23 @@
-"""Aba "8 Concreto" do CommandManager (pedido de 22/dez: "adicione um icone de concreto … toda estrutura que envolva
+"""Aba "4 Concreto" do CommandManager (pedido de 22/dez: "adicione um icone de concreto … toda estrutura que envolva
 concreto"): TUDO de concreto numa aba só — Material concreto, Pilar, Viga, Laje, Sapata, Cargas, Norma de concreto e
-Verificar lajes. A verificação de pilares e vigas roda junto com a do aço (Verificar norma, F6, aba 6).
+Verificar lajes. A verificação de pilares e vigas roda junto com a do aço (Verificar norma, F6, aba 7).
 
-A aba vai no fim (depois de "7 Referência") para não renumerar as abas que o usuário já conhece.
+Posição (23/dez, pedido do usuário): 4ª aba, depois de Treliça e antes de Fixações e cargas — primeiro se modela
+(esboço, perfil, treliça, concreto), depois se aplicam as cargas e se analisa.
 
 PONTOS DE ENCAIXE (outros módulos, feitos à parte):
     botoes_sapata(j, p, c)          — sapatas (interface/janela/sapata_ribbon.py ou onde o módulo de sapata expuser)
     botoes_cargas_concreto(j, p, c) — cargas de concreto (interface/janela/cargas_concreto_ribbon.py)
-Cada um recebe a janela, a página da aba e a fábrica de ações j._cmd; se o módulo ainda não existir, a aba fica sem
-esses botões."""
+Cada um recebe a janela, a página da aba e a fábrica de ações j._cmd. Import ESTÁTICO (23/dez): com importlib o
+PyInstaller não empacotava os módulos e o exe ficava sem Sapata e Cargas na aba."""
 from __future__ import annotations
 
-import importlib
-
 from interface.janela import concreto_acoes as A
+from interface.janela.cargas_concreto_ribbon import botoes_cargas_concreto
+from interface.janela.sapata_ribbon import botoes_sapata
 
-TITULO = "8 Concreto"
-ENCAIXES = (("interface.janela.sapata_ribbon", "botoes_sapata"),
-            ("interface.janela.cargas_concreto_ribbon", "botoes_cargas_concreto"))
-
-
-def _encaixe(j, p, c, modulo: str, funcao: str) -> bool:
-    try:
-        f = getattr(importlib.import_module(modulo), funcao)
-    except (ImportError, AttributeError):
-        return False
-    f(j, p, c)
-    return True
+TITULO = "4 Concreto"
+ENCAIXES = (botoes_sapata, botoes_cargas_concreto)
 
 
 def aba_concreto(j, cm, c) -> object:
@@ -46,9 +37,11 @@ def aba_concreto(j, cm, c) -> object:
                "Laje maciça (casca) sobre as barras do contorno ou um esboço: espessura, concreto e armadura por "
                "direção"))
     # ── ENCAIXE: SAPATAS — botoes_sapata(j, p, c) (outro módulo) ──────────────────────────────────────────────────
-    sapata = _encaixe(j, p, c, *ENCAIXES[0])
+    botoes_sapata(j, p, c)
+    sapata = True
     # ── ENCAIXE: CARGAS DE CONCRETO — botoes_cargas_concreto(j, p, c) (outro módulo) ──────────────────────────────
-    cargas = _encaixe(j, p, c, *ENCAIXES[1])
+    botoes_cargas_concreto(j, p, c)
+    cargas = True
     p.separador()
     p.grande(c("norma_concreto", "Norma de concreto", lambda: A.norma(j),
                "NBR 6118:2023 (padrão) ou ACI 318-19 para pilares, vigas e lajes; fica gravada no modelo e no .$2k"))

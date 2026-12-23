@@ -157,7 +157,7 @@ def test_mostrar_abracadeiras_todas_maior_e_ponto_clicado(j, tmp_path):
     p.salvar(tmp_path / "c.$2k")
     j.abrir(str(tmp_path / "c.$2k"))
     j._em_segundo_plano = lambda func, fim, *a, **k: fim(func(*a, **k))
-    bt = j.cm.paginas["6 Resultados"].botoes["Analisar abraçadeiras"]
+    bt = j.cm.paginas["7 Resultados"].botoes["Analisar abraçadeiras"]
     assert bt.menu() is not None and len(bt.menu().actions()) == 5          # +1 (17/dez): Verificar abraçadeiras (remover / adicionar)
     assert any("Verificar abraçadeiras" in a.text() for a in bt.menu().actions())
 

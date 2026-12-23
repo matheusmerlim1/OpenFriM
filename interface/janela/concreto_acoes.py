@@ -1,4 +1,4 @@
-"""Ações da aba 8 Concreto na janela principal: Material concreto, Pilar/Viga de concreto (cria a seção e atribui às
+"""Ações da aba 4 Concreto na janela principal: Material concreto, Pilar/Viga de concreto (cria a seção e atribui às
 barras selecionadas), editar seção de concreto (árvore), Laje, Norma de concreto e Verificar lajes.
 
 Cada função recebe a janela j; preencher(diálogo) → bool substitui o exec() nos testes (como abrir_vento)."""
@@ -150,7 +150,7 @@ def verificar_lajes(j, mostrar: bool = True) -> dict:
     """Wood–Armer em cada laje com as rodadas já feitas (rode a análise antes)."""
     from nucleo.concreto import lajes as LJ
     if not j.proj or not LJ.lista(j.proj.sap):
-        QMessageBox.information(j, "Verificar lajes", "Nenhuma laje no modelo (aba 8 Concreto › Laje).")
+        QMessageBox.information(j, "Verificar lajes", "Nenhuma laje no modelo (aba 4 Concreto › Laje).")
         return {}
     res = LJ.verificar(j.proj)
     if not any(r["combo"] for r in res.values()):

@@ -287,7 +287,7 @@
   "{} NÃO ATENDE(M): troque o chumbador (maior tamanho/embutimento ou outro produto) ou use Automático (ou Automático — todos os produtos) no painel Fixação; no automático sem solução sai o mais resistente.": "{0} FAIL: change the anchor bolt (larger size/embedment or another product) or use Automatic (or Automatic — all products) in the Restraint panel; in automatic with no solution the strongest is shown.",
   "Conferir entradas: {}.": "Check inputs: {0}.",
   "<b>Entradas do modelo: {}.</b> Erros (vermelho) invalidam a análise; avisos (laranja) merecem uma olhada. Clique numa linha para ver na vista.": "<b>Model inputs: {0}.</b> Errors (red) invalidate the analysis; warnings (orange) deserve a look. Click a row to see it in the view.",
-  "⚠ Conferir entradas: {} — a análise roda assim mesmo; veja tudo em aba 4 › Conferir entradas:": "⚠ Check inputs: {0} — the analysis runs anyway; see everything in tab 4 › Check inputs:",
+  "⚠ Conferir entradas: {} — a análise roda assim mesmo; veja tudo em aba 5 › Conferir entradas:": "⚠ Check inputs: {0} — the analysis runs anyway; see everything in tab 5 › Check inputs:",
   "   … e mais {}.": "   … and {0} more.",
   "Tela: {}.": "Screen: {0}.",
   " — casca: {}": " — shell: {0}",

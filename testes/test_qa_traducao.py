@@ -8,7 +8,7 @@ TEXTOS = ["pelo espaçamento", "Valor zero: ajuste o valor da carga.", "sapata m
           "Dados da sapata inválidos: A e B da sapata têm de ser maiores que zero",
           "Barras em A — bitola", "Barras em B — espaçamento", "Obra X - análise otimizada.docx",
           "Sapata no apoio 3: Sapata 1600 × 1600 × 500 mm — razão 0,85 (solo, C1) ok",
-          "Seção de concreto P30X50: aço da armadura CA-50 não definido (Material concreto, aba 8)",
+          "Seção de concreto P30X50: aço da armadura CA-50 não definido (Material concreto, aba 4)",
           "Direção 1 — superior sem armadura e Md = 4,15 kN·m/m nessa face: ponha barras nessa camada",
           "Seção de concreto", "Sapatas — 3", "sapata no nó 4",
           "Sapata do nó 4 excluída (o apoio continua; Ctrl+Z desfaz).",

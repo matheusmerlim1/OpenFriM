@@ -1,4 +1,4 @@
-"""Aba 8 Concreto (22/dez): botões, diálogos de Pilar/Viga (desenho animado, camadas, clique põe/tira barra, avisos,
+"""Aba 4 Concreto (22/dez): botões, diálogos de Pilar/Viga (desenho animado, camadas, clique põe/tira barra, avisos,
 atribuição às barras), Material, Norma, Laje e Verificar lajes; sólido 3D da seção de concreto; dicas dos campos e a
 chave de animações. Animações terminam na hora (animacao_cfg.instantaneo)."""
 import os
@@ -57,7 +57,7 @@ def _imagem(w) -> QImage:
 
 
 def test_aba_concreto_tem_todos_os_botoes(j):
-    bots = j.cm.paginas["8 Concreto"].botoes
+    bots = j.cm.paginas["4 Concreto"].botoes
     assert {"Material concreto", "Pilar de concreto", "Viga de concreto", "Laje", "Norma de concreto",
             "Verificar lajes"} <= set(bots)
     assert set(j._encaixes_concreto) == {"sapata", "cargas"}            # pontos de encaixe consultados
@@ -67,6 +67,16 @@ def test_aba_concreto_tem_sapata_e_cargas_encaixadas(j):
     """Os encaixes engolem erro de importação: o teste garante que Sapata e Cargas aparecem na aba (merge 22/dez)."""
     assert j._encaixes_concreto == {"sapata": True, "cargas": True}
     assert hasattr(j, "ac_cargas_pre")
+
+
+def test_aba_concreto_e_a_quarta_e_sem_import_dinamico(j):
+    """23/dez: Concreto é a 4ª aba (modelar → cargas → analisar) e os botões Sapata/Cargas vêm de import estático —
+    com importlib o PyInstaller não empacotava os módulos e o exe saía sem esses botões."""
+    from pathlib import Path
+    assert list(j.cm.paginas)[3] == "4 Concreto"
+    assert {"Sapata", "Cargas pré-estabelecidas"} <= set(j.cm.paginas["4 Concreto"].botoes)
+    fonte = (Path(__file__).parents[1] / "interface" / "janela" / "ribbon_concreto.py").read_text(encoding="utf-8")
+    assert "import_module(" not in fonte
 
 
 def test_material_concreto_cria_classe_e_acos(j):

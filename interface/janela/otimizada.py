@@ -1,4 +1,4 @@
-"""Análise otimizada na janela (aba 5, logo depois do Analisar — pedido de 22/dez): o botão, a janela
+"""Análise otimizada na janela (aba 6, logo depois do Analisar — pedido de 22/dez): o botão, a janela
 (interface/otimizada_ui) e o "Aplicar ao modelo" com Ctrl+Z (marco da pilha de desfazer antes de mudar)."""
 from __future__ import annotations
 

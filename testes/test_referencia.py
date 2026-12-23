@@ -1,4 +1,4 @@
-"""Aba 7 Referência (09/dez): cada norma com a matemática, os fatores de carga e o passo a passo das contas da barra
+"""Aba 8 Referência (09/dez): cada norma com a matemática, os fatores de carga e o passo a passo das contas da barra
 mais solicitada do modelo aberto."""
 import pytest
 
@@ -45,7 +45,7 @@ def test_passo_a_passo_da_barra_mais_solicitada(j):
 
 
 def test_aba_6_abre_a_janela_no_topico(j, tmp_path):
-    bots = j.cm.paginas["7 Referência"].botoes
+    bots = j.cm.paginas["8 Referência"].botoes
     assert {"Como o programa calcula", "Fatores de carga"} | set(NORMAS) <= set(bots)
     j.novo("viga")
     bots["NBR 8800:2008"].defaultAction().trigger() if hasattr(bots["NBR 8800:2008"], "defaultAction") else \
@@ -115,7 +115,7 @@ def test_passo_a_passo_da_barra_na_analise(j, tmp_path, monkeypatch):
 
 
 def test_en12811_na_referencia(j):
-    """Pedido (16/dez): EN 12811-1 nas normas de avaliação — tópico próprio e botão na aba 7, com os números usados
+    """Pedido (16/dez): EN 12811-1 nas normas de avaliação — tópico próprio e botão na aba 8, com os números usados
     (γF, γM, Tabela C.1 e expressão (10) com a errata do CEN, equação (9), flechas de 6.3)."""
     from nucleo.normas import en12811 as EN
     assert EN.NOME in topicos() and EN.NOME not in NORMAS                 # não é norma de barras (aba Norma)
@@ -125,7 +125,7 @@ def test_en12811_na_referencia(j):
         assert s in h, s
     assert "2,4·M" not in h.replace("trazia 2,4", "")
     assert "Ø 48,3 × 3,2 (exemplo" in h                                   # sem modelo: tubo de exemplo
-    bots = j.cm.paginas["7 Referência"].botoes
+    bots = j.cm.paginas["8 Referência"].botoes
     assert EN.NOME in bots
     w = j.abrir_referencia(EN.NOME)
     assert w.lista.currentItem().text() == EN.NOME and "equação (9)" in w.texto.toPlainText()

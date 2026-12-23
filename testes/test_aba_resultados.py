@@ -1,5 +1,5 @@
 """Onde trocar o resultado (09/dez: "deixe mais claro como alterar o resultado da análise para mostrar as forças,
-tensões e deslocamentos. não ficou claro onde muda"): aba 6 Resultados + pasta Resultados na árvore."""
+tensões e deslocamentos. não ficou claro onde muda"): aba 7 Resultados + pasta Resultados na árvore."""
 import os
 
 import pytest
@@ -45,7 +45,7 @@ def _folhas(it):
 
 
 def test_depois_de_rodar_abre_a_aba_resultados(j):
-    assert j.cm.atual() == "6 Resultados"
+    assert j.cm.atual() == "7 Resultados"
     assert j.cb_vista.currentText() == "Deformada" and j.ac_res["desloc"].isChecked()
 
 

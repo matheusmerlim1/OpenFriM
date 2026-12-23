@@ -190,12 +190,12 @@ class AnaliseMixin:
         return self.CATEGORIA.get(vista, "")
 
     def mostrar_resultado(self, vista: str) -> None:
-        """Botões da aba 5 / pasta Resultados: troca o que a vista mostra (sem análise: avisa)."""
+        """Botões da aba 6 / pasta Resultados: troca o que a vista mostra (sem análise: avisa)."""
         if not self.proj:
             return
         precisa = vista not in ("Modelo (seções)", "Razão (norma)")
         if precisa and self.rodada() is None:
-            self.log("Sem resultado para esta combinação — rode a análise (aba 5, Analisar / F5).")
+            self.log("Sem resultado para esta combinação — rode a análise (aba 6, Analisar / F5).")
             self.barra_estado("Rode a análise (F5) para ver deslocamentos, esforços e tensões", cor="#c62828")
         self.cb_vista.setCurrentText(vista)
         self._resultado_mudou()
@@ -240,13 +240,13 @@ class AnaliseMixin:
         self.arvore.resultados(tit, grupos, self.cb_vista.currentText())
 
     def _ir_para_resultados(self):
-        """Depois de rodar: aba 6 Resultados à vista e a dica de onde trocar o resultado."""
-        if getattr(self, "cm", None) is not None and "6 Resultados" in self.cm.paginas:
-            self.cm.mostrar("6 Resultados")
+        """Depois de rodar: aba 7 Resultados à vista e a dica de onde trocar o resultado."""
+        if getattr(self, "cm", None) is not None and "7 Resultados" in self.cm.paginas:
+            self.cm.mostrar("7 Resultados")
         self._resultado_mudou()
         self._atualizar_painel_resultados()
         self.mostrar_aba("Resultados")
-        self.log("Resultados: troque entre Deslocamentos, Esforços (P, V, T, M) e Tensões na aba 6 Resultados "
+        self.log("Resultados: troque entre Deslocamentos, Esforços (P, V, T, M) e Tensões na aba 7 Resultados "
                  "(ou na pasta Resultados da árvore).")
 
     def abrir_filtro(self):
@@ -341,7 +341,7 @@ class AnaliseMixin:
         n_falha = sum(r["razao"] > 1 for r in aisc.values())
         self.log(f"{pior[1].get('norma') or norma_do_modelo(self.proj.sap)}: maior razão {pior[1]['razao']:.3f} na barra {pior[0]} ({pior[1]['secao']}, "
                  f"{pior[1]['combo']}, {pior[1]['eq']}); {n_falha} barra(s) acima de 1,0")
-        for t in ("O que falha e o que fazer: botão Diagnóstico (aba 6 Resultados)." if n_falha else "", DT.resumo_aviso(aisc)):
+        for t in ("O que falha e o que fazer: botão Diagnóstico (aba 7 Resultados)." if n_falha else "", DT.resumo_aviso(aisc)):
             t and self.log(t)
         with sem_desenhar(self):                                  # a vista é desenhada 1× (eram 2)
             self.cb_vista.setCurrentText("Razão (norma)")

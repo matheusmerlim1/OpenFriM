@@ -37,7 +37,7 @@ def _solto(j, dz=300.0):
 
 
 def test_botao_e_menu_existem(j):
-    assert "Link" in j.cm.paginas["4 Fixações e cargas"].botoes
+    assert "Link" in j.cm.paginas["5 Fixações e cargas"].botoes
 
 
 def test_criar_link_rigido_clicando_dois_nos(j):

@@ -1,4 +1,4 @@
-"""Janela Referência (aba 6): tópicos à esquerda (como o programa calcula, combinações, cada norma) e o texto com as
+"""Janela Referência (aba 7): tópicos à esquerda (como o programa calcula, combinações, cada norma) e o texto com as
 equações e o passo a passo à direita. Atualiza com o modelo e a verificação mais recentes ao trocar de tópico."""
 from __future__ import annotations
 
