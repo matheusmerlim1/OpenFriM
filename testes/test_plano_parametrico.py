@@ -102,3 +102,15 @@ def test_ida_e_volta_no_s2k_e_arquivo_antigo(tmp_path):
     assert all(q.refs is None for q in e3["planos"])
     R.arrastar(m3, np.array([0.0, 0, 2000]), np.array([0.0, 0, 2400]))
     assert _z(e3, "Plano 1") == pytest.approx(2000)                              # fica parado
+
+
+def test_plano_pelo_no_do_modelo_segue_o_no(tmp_path):
+    """Nó do modelo como referência: o nó andou (tabela de nós → janela._modelo_mudou chama regenerar)."""
+    p = Projeto.novo(tmp_path)
+    m = p.sap
+    m.juntas[7] = np.array([0.0, 0, 1500])
+    ps, _ = PF.resolver(m, [{"ref": {"tipo": "no", "id": 7}},
+                            {"ref": {"tipo": "plano", "nome": XY}, "rel": "paralelo"}])
+    S.esboco_do_modelo(m)["planos"].extend(ps)
+    m.juntas[7] = np.array([0.0, 0, 1800])
+    assert RG.regenerar(m) == 1 and _z(S.esboco_do_modelo(m), "Plano 1") == pytest.approx(1800)
