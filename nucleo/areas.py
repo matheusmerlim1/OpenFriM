@@ -104,15 +104,12 @@ def malha(P: np.ndarray, tamanho: float) -> tuple[np.ndarray, list[tuple[int, in
     L1 = max(np.linalg.norm(P[1] - P[0]), np.linalg.norm(P[2] - P[3]))
     L2 = max(np.linalg.norm(P[3] - P[0]), np.linalg.norm(P[2] - P[1]))
     n1, n2 = max(1, math.ceil(L1 / tamanho - 1e-9)), max(1, math.ceil(L2 / tamanho - 1e-9))
-    pts = []
-    for j in range(n2 + 1):
-        s = j / n2
-        for i in range(n1 + 1):
-            r = i / n1
-            pts.append((1 - r) * (1 - s) * P[0] + r * (1 - s) * P[1] + r * s * P[2] + (1 - r) * s * P[3])
+    s = np.repeat(np.arange(n2 + 1) / n2, n1 + 1)[:, None]      # em lote: as mesmas contas do laço j, i (23/dez)
+    r = np.tile(np.arange(n1 + 1) / n1, n2 + 1)[:, None]
+    pts = (1 - r) * (1 - s) * P[0] + r * (1 - s) * P[1] + r * s * P[2] + (1 - r) * s * P[3]
     idx = lambda i, j: j * (n1 + 1) + i  # noqa: E731
     elem = [(idx(i, j), idx(i + 1, j), idx(i + 1, j + 1), idx(i, j + 1)) for j in range(n2) for i in range(n1)]
-    return np.array(pts), elem
+    return pts, elem
 
 
 # ---- elemento de casca ----------------------------------------------------------------------------------------------
