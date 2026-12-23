@@ -50,11 +50,14 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
                 md[k] = 0.0
         chave = (nm, tuple(round(md[k], 9) for k in MODS))
         if chave not in sec_id:
-            A, I33, I22, J = s["Area"] * md["AMod"], s["I33"] * md["I3Mod"], s["I22"] * md["I2Mod"],                 s["TorsConst"] * md["JMod"]
+            A, I33, I22 = s["Area"] * md["AMod"], s["I33"] * md["I3Mod"], s["I22"] * md["I2Mod"]
+            J = s["TorsConst"] * md["JMod"]
             th = angulo_principal(s)
             if th:                                 # cantoneira etc.: flexão nos eixos principais (o SAP2000 usa I23)
-                c, sn, I23 = math.cos(th), math.sin(th), float(s.get("I23", 0.0) or 0.0) * md["I3Mod"] ** 0.5 * md["I2Mod"] ** 0.5
-                I33, I22 = (c * c * I33 + sn * sn * I22 + 2 * c * sn * I23, sn * sn * I33 + c * c * I22 - 2 * c * sn * I23)
+                c, sn = math.cos(th), math.sin(th)
+                I23 = float(s.get("I23", 0.0) or 0.0) * md["I3Mod"] ** 0.5 * md["I2Mod"] ** 0.5
+                I33, I22 = (c * c * I33 + sn * sn * I22 + 2 * c * sn * I23,
+                            sn * sn * I33 + c * c * I22 - 2 * c * sn * I23)
             d, tf = s.get("t3", 0.0), s.get("tf", 0.0)
             cw = I22 * (d - tf) ** 2 / 4 if s.get("Shape") == "I/Wide Flange" else 0.0
             as2, as3 = (np.inf if md[mk] == 0 else (s.get(k) or np.inf) * md[mk]       # × 0: sem deformação
@@ -144,13 +147,15 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
     # barras
     from nucleo import abracadeira_giro as AG       # abraçadeiras que giram: rótula na ponta do tubo 2 (padrão)
     giro = AG.preparar(m)
-    for f, b in m.barras.items():
+    from nucleo.sap.eixos_lote import eixos_lote
+    eixos2 = eixos_lote(m, m.barras)[1]           # = m.local2(f), todas de uma vez (igual bit a bit)
+    for ib, (f, b) in enumerate(m.barras.items()):
         s = m.secoes[b["secao"]]
         xi, xj = m.juntas[b["i"]], m.juntas[b["j"]]
         dx = xj - xi
         L = math.sqrt(float(dx @ dx))               # = np.linalg.norm (vetor real), sem o custo de chamada
         e1 = dx / L
-        e2 = m.local2(f)
+        e2 = eixos2[ib]
         card = _offset_cardinal(b["cardinal"], s, e2, cruz(e1, e2))
         oi, oj = deslocamentos_no(m, f)
         di, dj = card + oi, card + oj

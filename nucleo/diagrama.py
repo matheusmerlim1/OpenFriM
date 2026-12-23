@@ -61,10 +61,12 @@ def diagrama(m, linhas: list[dict], comp: str, tamanho: float, fracao: float = 0
     escala = fracao * tamanho / vmax if vmax > 0 else 0.0
     eixo, lado = PLANO[comp]
     P, F, V, ext = [], [], [], []
-    for f, est in sorted(por.items()):
-        if f not in m.barras or len(est) < 2:
-            continue
-        x1, e2, e3 = m.eixos_sap(f)           # valores na convenção do SAP2000 (no U, 2 e 3 invertidos)
+    from nucleo.sap.eixos_lote import eixos_sap_lote
+    fs = [f for f, est in sorted(por.items()) if f in m.barras and len(est) >= 2]
+    X1, E2, E3 = eixos_sap_lote(m, fs)        # = m.eixos_sap(f) barra a barra (SAP2000: no U, 2 e 3 invertidos)
+    for ib, f in enumerate(fs):
+        est = por[f]
+        x1, e2, e3 = X1[ib], E2[ib], E3[ib]
         w = lado * (e2 if eixo == 2 else e3)
         pi = np.asarray(m.juntas[m.barras[f]["i"]], float)
         pts, faces, vals = faixa(pi, x1, w, est, escala)
@@ -79,6 +81,27 @@ def diagrama(m, linhas: list[dict], comp: str, tamanho: float, fracao: float = 0
             if abs(v) > 0.05 * vmax:
                 ext.append((pi + x * x1 + v * escala * w, v, f))
     return (np.array(P, float).reshape(-1, 3), np.array(F, int), np.array(V, float), ext)
+
+
+def _eixos2(m, barras, k) -> dict:
+    """{barra: eixo 2 (ou None)} das barras dos trechos k: todas de uma vez (eixos_lote, igual bit a bit a m.eixos;
+    rodada 6 de tempo: ~0,3 s por desenho no andaime de 17 mil barras); a que der erro sozinha fica sem eixos, como
+    antes."""
+    if barras is None:
+        return {}
+    fs = list(dict.fromkeys(int(f) for f in np.asarray(barras)[k].tolist()))
+    ok = [f for f in fs if f in m.barras]
+    out: dict = dict.fromkeys(fs)
+    try:
+        from nucleo.sap.eixos_lote import eixos_lote
+        out.update(zip(ok, eixos_lote(m, ok)[1]))
+    except Exception:  # noqa: BLE001 — barra com dado ruim: uma a uma, como antes
+        for f in ok:
+            try:
+                out[f] = m.eixos(f)[1]
+            except Exception:  # noqa: BLE001
+                out[f] = None
+    return out
 
 
 def diagrama_elementos(m, pontos, elementos, valores, barras, tamanho: float, fracao: float = 0.08):
@@ -101,15 +124,9 @@ def diagrama_elementos(m, pontos, elementos, valores, barras, tamanho: float, fr
     k = np.flatnonzero(ok)
     U = U[k] / L[k][:, None]
     W = np.empty_like(U)
-    cache = {}
+    cache = _eixos2(m, barras, k)
     for j, e in enumerate(k.tolist()):
-        f = int(barras[e]) if barras is not None else None
-        if f not in cache:
-            try:
-                cache[f] = m.eixos(f)[1] if f in m.barras else None
-            except Exception:  # noqa: BLE001
-                cache[f] = None
-        w = cache[f]
+        w = cache.get(int(barras[e]) if barras is not None else None)
         if w is None:                                            # sem eixos: perpendicular qualquer
             u = U[j]
             w = np.cross(u, [0, 0, 1.0]) if abs(u[2]) < 0.99 else np.array([1.0, 0, 0])
