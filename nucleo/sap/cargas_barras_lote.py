@@ -50,11 +50,12 @@ def aplicar_barras(mod, pend: list, cg: dict) -> None:
                 Qv += dvec[None, :] * var[i0:i0 + n, None]
         else:
             u0 = tuple((R @ (SAP_PARA_MASTAN @ zero)).tolist())   # carga_trecho sem entrada: R·(S·0)
+        if lst:                                            # R·(S·q) dos trechos da barra numa chamada (rodada 6)
+            Um, Uv = (np.matmul(R, np.matmul(SAP_PARA_MASTAN, Q[:, :, None]))[:, :, 0].tolist() for Q in (Qm, Qv))
         for k, e in enumerate(ids):
             b = mod.barras[e - 1]
             if lst:
-                b.carga_unif = tuple((R @ (SAP_PARA_MASTAN @ Qm[k])).tolist())
-                b.carga_var = tuple((R @ (SAP_PARA_MASTAN @ Qv[k])).tolist())
+                b.carga_unif, b.carga_var = tuple(Um[k]), tuple(Uv[k])
             else:
                 b.carga_unif, b.carga_var = u0, (0.0, 0.0, 0.0)
             b.temperatura = tp

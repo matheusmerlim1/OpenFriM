@@ -103,3 +103,67 @@ def test_tempo_folgado():
     EL.eixos_lote(m, fs)
     lote = time.perf_counter() - t0
     assert isinstance(m, ModeloSAP) and lote < 5.0                 # medido: ~5 ms (2 410 barras); laço ~40 ms
+
+
+def _beta_antes(xm, y_alvo, theta):
+    """O que montar_mastan fazia antes de beta_eixos: duas eixos_locais e dois produtos escalares numpy."""
+    from nucleo.solver import eixos_locais
+    R0 = eixos_locais(np.zeros(3), xm, 0.0)
+    beta = math.atan2(y_alvo @ R0[2], y_alvo @ R0[1])
+    beta += theta
+    return beta, eixos_locais(np.zeros(3), xm, beta)
+
+
+def test_beta_eixos_igual_bit_a_bit():
+    from nucleo.sap.constantes import SAP_PARA_MASTAN
+    from nucleo.solver import beta_eixos
+    rng = np.random.default_rng(5)
+    eixos = [np.array(v, float) for v in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))]
+    casos = [(a, b) for a in eixos for b in eixos if abs(a @ b) < 0.5]
+    casos += [(-0.0 * a + a, b) for a, b in casos]                         # zeros com sinal trocado
+    for _ in range(3000):
+        a = rng.normal(size=3)
+        a /= np.linalg.norm(a)
+        b = rng.normal(size=3)
+        b -= (b @ a) * a
+        casos.append((a, b / np.linalg.norm(b)))
+    for e1, e2 in casos:
+        for theta in (0.0, 0.3, -1.1):
+            xm, ya = SAP_PARA_MASTAN @ e1, SAP_PARA_MASTAN @ e2
+            b0, R0 = _beta_antes(xm, ya, theta)
+            b1, R1 = beta_eixos(xm, ya, theta)
+            assert _bits(b0, b1) and _bits(R0, R1)
+
+
+def _orientar_antes(mod, b, y_alvo, registro=None):
+    """abracadeira_giro._orientar de antes da rodada 6 (três eixos_locais e dois produtos escalares numpy)."""
+    from nucleo import abracadeira_giro as AG
+    from nucleo.solver import eixos_locais
+    ni, nj = mod.no(b.ni), mod.no(b.nj)
+    xi, xj = np.array([ni.x, ni.y, ni.z]), np.array([nj.x, nj.y, nj.z])
+    R0 = eixos_locais(xi, xj, 0.0)
+    beta = math.atan2(float(y_alvo @ R0[2]), float(y_alvo @ R0[1]))
+    Ra, Rd = eixos_locais(xi, xj, b.beta), eixos_locais(xi, xj, beta)
+    if registro is not None:
+        registro.append((b.id, Ra, Rd))
+    b.carga_unif = AG.girar_carga(Ra, Rd, b.carga_unif)
+    if any(b.carga_var):
+        b.carga_var = AG.girar_carga(Ra, Rd, b.carga_var)
+    d, b.beta = beta - b.beta, beta
+    return d
+
+
+def test_abracadeiras_que_giram_igual_ao_de_antes(monkeypatch):
+    import pickle
+    from nucleo import abracadeira_giro as AG
+    m = MG.andaime_solto(3, 1, 2, 2)
+    assert AG.preparar(m)                                          # o modelo tem abraçadeira que gira
+    for combo in list(m.combos)[:3]:
+        r1 = {}
+        novo = montar_mastan(m, combo, registro=r1)
+        monkeypatch.setattr(AG, "_orientar", _orientar_antes)
+        r0 = {}
+        velho = montar_mastan(m, combo, registro=r0)
+        monkeypatch.undo()
+        assert pickle.dumps(novo) == pickle.dumps(velho)
+        assert pickle.dumps(r1["giros"]) == pickle.dumps(r0["giros"]) and r1["giros"]

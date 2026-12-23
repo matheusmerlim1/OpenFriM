@@ -148,6 +148,7 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
     from nucleo import abracadeira_giro as AG       # abraçadeiras que giram: rótula na ponta do tubo 2 (padrão)
     giro = AG.preparar(m)
     from nucleo.sap.eixos_lote import eixos_lote
+    from nucleo.solver import beta_eixos
     eixos2 = eixos_lote(m, m.barras)[1]           # = m.local2(f), todas de uma vez (igual bit a bit)
     for ib, (f, b) in enumerate(m.barras.items()):
         s = m.secoes[b["secao"]]
@@ -207,15 +208,11 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
                 mapa["ligacoes_rigidas"].append(len(mod.barras))
         nos_b.append(nj)
         # eixos locais do MASTAN2 para β
-        xm = SAP_PARA_MASTAN @ e1
-        from nucleo.solver import eixos_locais
-        R0 = eixos_locais(np.zeros(3), xm, 0.0)
-        y_alvo = SAP_PARA_MASTAN @ e2
-        beta = math.atan2(y_alvo @ R0[2], y_alvo @ R0[1])
         theta = angulo_principal(s)
-        beta += theta                              # y' do elemento = eixo principal (2 girado de θ em torno de 1)
+        # β: y' no eixo 2 do SAP2000 + θ (y' do elemento = eixo principal, 2 girado de θ em torno de 1); R = os eixos
+        # do elemento, os mesmos em todos os trechos (nucleo.solver.beta_eixos: as contas de eixos_locais)
+        beta, R = beta_eixos(SAP_PARA_MASTAN @ e1, SAP_PARA_MASTAN @ e2, theta)
         ids = []
-        R = eixos_locais(np.zeros(3), xm, beta)      # o mesmo em todos os trechos (fora do laço: andaime grande)
         sec_b, mat_b = secao_de(b["secao"], b.get("mod")), mat_id[s["Material"]]
         for k in range(len(cortes) - 1):
             lig_i = _ligacao(AG.liberacoes(m, f, "i", giro), b.get("mola")) if k == 0 else Ligacao()

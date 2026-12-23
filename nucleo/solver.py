@@ -26,6 +26,11 @@ def eixos_locais(xi: np.ndarray, xj: np.ndarray, beta: float = 0.0) -> np.ndarra
     vetores numpy (d·d e Y·x' como o produto escalar do numpy: (a₀b₀ + a₁b₁) + a₂b₂; conferido bit a bit, também o
     sinal do zero, em testes/test_eixos_locais_rapido.py), sem criar 5 arrays por chamada: montar_mastan chama isto
     ~70 mil vezes num andaime de 17 mil barras (1,2 s → 0,2 s, 17/dez). cos/sin de β seguem pelo numpy."""
+    return np.array(_girar(_eixos_base(xi, xj), beta)).reshape(3, 3)
+
+
+def _eixos_base(xi, xj) -> tuple:
+    """x', y', z' (9 floats) antes do giro β."""
     d0, d1, d2 = float(xj[0]) - float(xi[0]), float(xj[1]) - float(xi[1]), float(xj[2]) - float(xi[2])
     n = math.sqrt(d0 * d0 + d1 * d1 + d2 * d2)
     x0, x1, x2 = d0 / n, d1 / n, d2 / n
@@ -39,12 +44,42 @@ def eixos_locais(xi: np.ndarray, xj: np.ndarray, beta: float = 0.0) -> np.ndarra
     else:
         y0, y1, y2 = p0 / npr, p1 / npr, p2 / npr
     z0, z1, z2 = x1 * y2 - x2 * y1, x2 * y0 - x0 * y2, x0 * y1 - x1 * y0
+    return x0, x1, x2, y0, y1, y2, z0, z1, z2
+
+
+def _girar(e: tuple, beta: float) -> tuple:
+    """Os 9 floats de _eixos_base com y', z' girados de β em torno de x'."""
+    x0, x1, x2, y0, y1, y2, z0, z1, z2 = e
     if beta:
         c, s = float(np.cos(beta)), float(np.sin(beta))
         ms = -s
         y0, y1, y2, z0, z1, z2 = (c * y0 + s * z0, c * y1 + s * z1, c * y2 + s * z2,
                                   ms * y0 + c * z0, ms * y1 + c * z1, ms * y2 + c * z2)
-    return np.array([[x0, x1, x2], [y0, y1, y2], [z0, z1, z2]])
+    return x0, x1, x2, y0, y1, y2, z0, z1, z2
+
+
+_ORIGEM = (0.0, 0.0, 0.0)
+
+
+def beta_eixos(xm, y_alvo, theta: float = 0.0) -> tuple[float, np.ndarray]:
+    """(β, eixos_locais(0, xm, β)) do elemento de eixo xm com y' no rumo de y_alvo, mais θ (eixo principal): o que
+    montar_mastan fazia com duas eixos_locais e dois produtos escalares numpy de 3 componentes — aqui uma base só e
+    os produtos na ordem do numpy, ((0 + a₀b₀) + a₁b₁) + a₂b₂ — o acumulador começa em +0,0: com todos os termos
+    −0,0 o numpy dá +0,0 e atan2(±0, −1) = ±π (rodada 6 de tempo; igual bit a bit, teste)."""
+    e = _eixos_base(_ORIGEM, xm)
+    beta = beta_alvo(e, y_alvo) + theta
+    return beta, np.array(_girar(e, beta)).reshape(3, 3)
+
+
+def beta_alvo(e: tuple, y_alvo) -> float:
+    """atan2(y_alvo·z', y_alvo·y') com x', y', z' = e (_eixos_base): o giro que leva y' para y_alvo."""
+    a0, a1, a2 = float(y_alvo[0]), float(y_alvo[1]), float(y_alvo[2])
+    return math.atan2(((0.0 + a0 * e[6]) + a1 * e[7]) + a2 * e[8], ((0.0 + a0 * e[3]) + a1 * e[4]) + a2 * e[5])
+
+
+def eixos_girados(e: tuple, beta: float) -> np.ndarray:
+    """eixos_locais(xi, xj, β) a partir de e = _eixos_base(xi, xj) já calculado (vários β no mesmo elemento)."""
+    return np.array(_girar(e, beta)).reshape(3, 3)
 
 
 def _k_local(E, G, A, Iz, Iy, J, L, Ay=np.inf, Az=np.inf, ysc=0.0, zsc=0.0) -> np.ndarray:

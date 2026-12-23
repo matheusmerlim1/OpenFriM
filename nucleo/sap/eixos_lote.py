@@ -3,9 +3,9 @@
 ModeloSAP.eixos(f) é chamado barra a barra em laços que passam por todas as barras: montar_mastan (uma vez por malha)
 e o diagrama por trecho (a cada desenho, ~0,5 s em 17 mil barras). eixos_lote faz as MESMAS operações IEEE, na mesma
 ordem, em colunas numpy:
-- norma = √((d₀d₀ + d₁d₁) + d₂d₂), a ordem do produto escalar do numpy em 3 componentes (np.linalg.norm);
-- eixo 2 padrão: barra vertical pelo math.hypot de antes (o mesmo teste, por barra); demais Z − (Z·x1)·x1 com
-  Z·x1 = (0·x₀ + 0·x₁) + 1·x₂ (o sinal do zero também igual);
+- produto escalar do numpy em 3 componentes = ((0 + a₀b₀) + a₁b₁) + a₂b₂ (acumulador em +0,0 — importa no sinal
+  do zero): norma = √(d·d) (np.linalg.norm; os quadrados nunca são −0,0, então sem o 0 inicial);
+- eixo 2 padrão: barra vertical pelo math.hypot de antes (o mesmo teste, por barra); demais Z − (Z·x1)·x1;
 - giro do ângulo com math.cos/math.sin de cada barra (não np.cos: pode diferir no último bit).
 Igual bit a bit a ModeloSAP.eixos (testes/test_tempo_eixos_lote.py)."""
 from __future__ import annotations
@@ -34,7 +34,7 @@ def eixos_lote(m, fs) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     d = xj - xi
     x1 = d / _norma(d)[:, None]
     vert = np.fromiter((math.hypot(float(a), float(b)) < SENO_VERTICAL for a, b in x1[:, :2].tolist()), bool, n)
-    t = (0.0 * x1[:, 0] + 0.0 * x1[:, 1]) + 1.0 * x1[:, 2]
+    t = ((0.0 + 0.0 * x1[:, 0]) + 0.0 * x1[:, 1]) + 1.0 * x1[:, 2]
     e2 = np.column_stack([0.0 - t * x1[:, 0], 0.0 - t * x1[:, 1], 1.0 - t * x1[:, 2]])
     with np.errstate(invalid="ignore", divide="ignore"):    # verticais: trocadas logo abaixo
         e2 = e2 / _norma(e2)[:, None]

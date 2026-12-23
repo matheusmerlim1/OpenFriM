@@ -134,7 +134,9 @@ def estrutura_casos(pr: dict, m, nomes: tuple, com_peso: bool, pesos: list) -> d
     guard = pr.setdefault("estruturas", {})
     ch = (nomes, com_peso)
     if ch not in guard:
-        slot_de = pr.setdefault("slot_de", {f: k for k, f in enumerate(pr["frames"])})
+        slot_de = pr.get("slot_de")
+        if slot_de is None:                         # (setdefault montava o dict de novo a cada chamada)
+            slot_de = pr["slot_de"] = {f: k for k, f in enumerate(pr["frames"])}
         blocos = pr.setdefault("blocos", {})       # entradas de cada padrão em arrays, uma vez por molde (rodada 6)
         lista = []
         for nome in nomes:

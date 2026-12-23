@@ -23,7 +23,6 @@ verificada também a momento (MB, MT, (10)).
 Caminho rígido (antigo): m.abracadeiras_rigidas = True (sem opção na interface; não é o padrão)."""
 from __future__ import annotations
 
-import math
 from dataclasses import replace
 
 import numpy as np
@@ -122,12 +121,11 @@ def _orientar(mod, b, y_alvo, registro: list | None = None) -> float:
     """Gira o elemento para o eixo local y' ficar em y_alvo (eixos MASTAN2; mesma conta de nucleo.sap.mastan),
     levando junto a carga distribuída (eixos locais); devolve o quanto girou (rad). registro recebe
     (elemento, eixos antes, eixos depois) — a malha reaproveitada gira a carga de cada combinação igual."""
-    from nucleo.solver import eixos_locais
+    from nucleo.solver import _eixos_base, beta_alvo, eixos_girados
     ni, nj = mod.no(b.ni), mod.no(b.nj)
-    xi, xj = np.array([ni.x, ni.y, ni.z]), np.array([nj.x, nj.y, nj.z])
-    R0 = eixos_locais(xi, xj, 0.0)
-    beta = math.atan2(float(y_alvo @ R0[2]), float(y_alvo @ R0[1]))
-    Ra, Rd = eixos_locais(xi, xj, b.beta), eixos_locais(xi, xj, beta)
+    e = _eixos_base((ni.x, ni.y, ni.z), (nj.x, nj.y, nj.z))       # = eixos_locais(xi, xj, 0) — uma conta, 3 usos
+    beta = beta_alvo(e, y_alvo)
+    Ra, Rd = eixos_girados(e, b.beta), eixos_girados(e, beta)
     if registro is not None:
         registro.append((b.id, Ra, Rd))
     b.carga_unif = girar_carga(Ra, Rd, b.carga_unif)
