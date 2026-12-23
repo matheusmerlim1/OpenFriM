@@ -85,6 +85,9 @@ class PainelMembro(QWidget):
         self.sp_ang.setButtonSymbols(QDoubleSpinBox.UpDownArrows)
         self.sp_ang.setSingleStep(90)
         h.addWidget(self.sp_ang, 1)
+        gv.addLayout(h)
+        h = QHBoxLayout()                                      # 2ª linha: na doca estreita nada passa da borda
+        h.addStretch(1)
         for a in (0, 90, 180, 270):
             b = QToolButton()
             b.setText(f"{a}°")

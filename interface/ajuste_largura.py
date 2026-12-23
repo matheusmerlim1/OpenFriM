@@ -6,21 +6,29 @@ painel), quando ela aparece e quando a largura muda:
 - QLabel com texto: quebra linha (wordWrap);
 - QCheckBox / QRadioButton: o texto quebra em linhas quando não cabe (o texto original volta quando cabe);
 - QPushButton / QToolButton com texto: encolhem com o texto abreviado ("Excluir gr…") e o texto inteiro na dica;
-- título de QGroupBox: abreviado do mesmo jeito (a caixa não fica mais larga que o título);
-- QComboBox, campos, listas, tabelas e abas: largura mínima pequena (a lista aberta continua larga);
+- título de QGroupBox: abreviado do mesmo jeito, mas a caixa nunca fica mais estreita que o conteúdo;
+- QLineEdit / spin: nunca abaixo da largura mínima deles (merge de 23/dez: SpinComprimento a 40 px com mínimo 48
+  cortava o número);
+- QComboBox: ocupa a linha; a doca abre larga o bastante para o texto escolhido inteiro; só no mínimo da doca
+  a lista abrevia (até _MIN_COMBO px), com o texto inteiro na dica e a lista aberta larga; lista que o painel
+  pediu "ajustada ao conteúdo" fica sempre com o maior item;
+- listas/tabelas: mínimo pequeno (elas rolam); abas: setas de rolagem;
 - QFormLayout: rótulo em cima do campo quando a linha não cabe (WrapLongRows) e, abaixo de ESTREITO px, em todas.
-A doca tem largura mínima LARGURA_MIN; abaixo disso, só escondendo a doca (◂ ou ×), como antes."""
+A doca tem largura mínima LARGURA_MIN — ou a do painel aberto, se ele não couber (o painel mais largo manda); abaixo
+disso, só escondendo a doca (◂ ou ×), como antes (piso e alargar: interface/ajuste_largura_doca). Regra do
+usuário: "texto nunca cortado"."""
 from __future__ import annotations
 
 from PySide6.QtCore import QEvent, QObject, Qt
-from PySide6.QtWidgets import (QAbstractItemView, QAbstractSpinBox, QCheckBox, QComboBox, QFormLayout, QGroupBox,
-                               QLabel, QLineEdit, QPushButton, QRadioButton, QSizePolicy, QStyle, QTabWidget,
-                               QToolButton, QWidget)
+from PySide6.QtWidgets import (QAbstractItemView, QAbstractSpinBox, QApplication, QCheckBox, QComboBox, QFormLayout,
+                               QGroupBox, QLabel, QLineEdit, QPushButton, QRadioButton, QSizePolicy, QStyle,
+                               QTabWidget, QToolButton, QWidget)
 
-LARGURA_MIN = 270              # px: a doca da esquerda não fica mais estreita que isto
-_MIN_CAMPO = 40
-_MIN_COMBO = 70
+LARGURA_MIN = 290              # px: a doca da esquerda não fica mais estreita que isto (270 até o merge de 23/dez:
+                               # o desenho do Alinhamento do perfil, 230 px, + margens + rolagem não cabia)
 _MIN_LISTA = 120
+_MIN_COMBO = 70                # px: lista no piso da doca (texto inteiro na dica)
+_SETA_COMBO = 30               # px: seta e margens da QComboBox além do texto
 _MIN_BOTAO = 36
 _ORIG, _FEITO = "aj_orig", "aj_feito"
 
@@ -84,6 +92,43 @@ def _ajustar_botao(w):
         w.setToolTip(orig)
 
 
+def _texto_combo(cb) -> int:
+    """px para o texto escolhido inteiro (texto + seta + ícone)."""
+    ico = cb.iconSize().width() + 4 if not cb.itemIcon(cb.currentIndex()).isNull() else 0
+    return cb.fontMetrics().horizontalAdvance(cb.currentText()) + _SETA_COMBO + ico
+
+
+def _ajustar_combo(cb):
+    """Largura mínima da QComboBox. Lista que o painel pediu "ajustada ao conteúdo": o maior item, sempre. As outras:
+    o texto escolhido até _MIN_COMBO px, com o texto inteiro na dica — a doca abre larga o bastante para o texto
+    inteiro (ajuste_largura_doca) e só no mínimo dela, arrastada pelo usuário, a lista abrevia."""
+    try:
+        pol = cb.sizeAdjustPolicy()
+        if pol in (QComboBox.AdjustToContents, QComboBox.AdjustToContentsOnFirstShow):
+            larg = cb.minimumSizeHint().width()
+        else:
+            larg = min(_texto_combo(cb), _MIN_COMBO)
+        if cb.currentText() and not cb.toolTip():
+            cb.setToolTip(cb.currentText())
+        if cb.minimumWidth() != larg:
+            cb.setMinimumWidth(larg)
+    except RuntimeError:                                                 # já destruída
+        pass
+
+
+def _lista_mudou(*_):
+    from interface.ajuste_largura_doca import pisos
+    pisos()
+
+
+def _ajustar_conteudo(g):
+    """A caixa (título abreviável) nunca fica mais estreita que o que está dentro dela."""
+    lay = g.layout()
+    larg = max(_MIN_LISTA, lay.totalMinimumSize().width() if lay is not None else 0)
+    if g.minimumWidth() != larg:
+        g.setMinimumWidth(larg)
+
+
 def _ajustar_caixa(g):
     orig = _original(g, g.title())
     fm = g.fontMetrics()
@@ -97,9 +142,16 @@ def _ajustar_caixa(g):
 
 
 class _Filtro(QObject):
+    docas: list = []                                                     # (pilha, doca) ligadas
+    outras: list = []                                                    # docas ao lado (abas): só o mínimo
+
     def eventFilter(self, w, ev):
         if ev.type() in (QEvent.LayoutRequest, QEvent.Show) and w.property("aj_pagina"):
             adaptar(w)                                                   # campos criados depois (outra ferramenta)
+            from interface.ajuste_largura_doca import pisos
+            pisos()
+        elif ev.type() == QEvent.LayoutRequest and isinstance(w, QGroupBox):
+            _ajustar_conteudo(w)
         elif ev.type() == QEvent.Resize:
             try:
                 if isinstance(w, (QCheckBox, QRadioButton)):
@@ -124,8 +176,14 @@ _FILTRO = _Filtro()
 
 
 def _encolher(w, minimo):
+    """Só para o que quebra linha, abrevia com a dica ou rola (rótulos, botões, listas)."""
     if w.minimumWidth() > minimo or w.minimumSizeHint().width() > minimo:
         w.setMinimumWidth(minimo)
+    _soltar(w)
+
+
+def _soltar(w):
+    """Política Fixed vira Preferred (o widget pode crescer/encolher até o mínimo dele)."""
     sp = w.sizePolicy()
     if sp.horizontalPolicy() == QSizePolicy.Fixed:
         sp.setHorizontalPolicy(QSizePolicy.Preferred)
@@ -168,32 +226,43 @@ def adaptar(pagina: QWidget) -> None:
         w.setProperty("aj_ok", True)
         if isinstance(w, QLabel):
             if w.wordWrap() or (w.text() and not w.pixmap() and " " in w.text().strip()):
-                w.setWordWrap(True)
+                w.setWordWrap(True)                                      # quebra linha: pode estreitar
                 _encolher(w, 40)
                 w.installEventFilter(_FILTRO)
             elif w.text() and "<" not in w.text():                       # uma palavra: nunca cortada
                 w.setMinimumWidth(w.fontMetrics().horizontalAdvance(w.text()) + 2)
-        elif isinstance(w, (QCheckBox, QRadioButton, QPushButton, QToolButton, QGroupBox)):
+        elif isinstance(w, QGroupBox):
+            _soltar(w)
+            _ajustar_conteudo(w)                                         # título abrevia; o conteúdo não
+            w.installEventFilter(_FILTRO)
+        elif isinstance(w, (QCheckBox, QRadioButton, QPushButton, QToolButton)):
             if isinstance(w, QToolButton) and not w.text():
                 continue
-            _encolher(w, min(_MIN_BOTAO, w.sizeHint().width()) if not isinstance(w, QGroupBox) else _MIN_LISTA)
+            _encolher(w, min(_MIN_BOTAO, w.sizeHint().width()))         # texto quebra/abrevia com a dica
             w.installEventFilter(_FILTRO)
         elif isinstance(w, QComboBox):
-            w.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
-            w.setMinimumContentsLength(min(w.minimumContentsLength() or 6, 6))
             if w.view().minimumWidth() < 260:
                 w.view().setMinimumWidth(260)
-            _encolher(w, _MIN_COMBO)
+            if w.sizeAdjustPolicy() != QComboBox.AdjustToContents and w.sizeAdjustPolicy() != \
+                    QComboBox.AdjustToContentsOnFirstShow:
+                w.setMinimumContentsLength(0)                            # o mínimo é o texto escolhido (abaixo)
+                QApplication.sendEvent(w, QEvent(QEvent.StyleChange))   # o Qt guarda o mínimo antigo em cache
+            sp = w.sizePolicy()
+            sp.setHorizontalPolicy(QSizePolicy.Expanding)               # ocupa a linha: texto inteiro se couber
+            w.setSizePolicy(sp)
+            _ajustar_combo(w)
+            w.currentTextChanged.connect(_lista_mudou)
         elif isinstance(w, (QLineEdit, QAbstractSpinBox)):
-            _encolher(w, _MIN_CAMPO)
+            _soltar(w)                                                   # nunca abaixo do mínimo dele
         elif isinstance(w, QAbstractItemView) and isinstance(w.parentWidget() and w.parentWidget().parentWidget(),
                                                               QComboBox):
             continue                                  # lista aberta da QComboBox: continua larga (23/dez)
-        elif isinstance(w, (QAbstractItemView, QTabWidget)):
-            if isinstance(w, QTabWidget):
-                w.tabBar().setUsesScrollButtons(True)
-                w.tabBar().setElideMode(Qt.ElideRight)
-            _encolher(w, _MIN_LISTA)
+        elif isinstance(w, QTabWidget):
+            w.tabBar().setUsesScrollButtons(True)
+            w.tabBar().setElideMode(Qt.ElideRight)
+            _soltar(w)
+        elif isinstance(w, QAbstractItemView):
+            _encolher(w, _MIN_LISTA)                                     # listas e tabelas rolam
         lay = w.layout()
         if isinstance(lay, QFormLayout):
             lay.setRowWrapPolicy(QFormLayout.WrapLongRows)
@@ -203,18 +272,20 @@ def adaptar(pagina: QWidget) -> None:
 
 
 def ligar(pilha, doca=None, *outras) -> None:
-    """Cada página da pilha da esquerda se ajusta ao aparecer; a doca não fica mais estreita que LARGURA_MIN.
-    outras: docas da mesma área (abas ao lado, ex. Exibição) — também se ajustam, senão seguram a largura."""
+    """Cada página da pilha da esquerda se ajusta ao aparecer; a doca não fica mais estreita que LARGURA_MIN (nem que
+    o painel aberto). outras: docas da mesma área (abas ao lado, ex. Exibição) — também se ajustam."""
+    from interface.ajuste_largura_doca import pagina_de as _alvo, pisos as _pisos
     def pagina(i):
-        w = pilha.widget(i)
-        alvo = w.widget() if hasattr(w, "widget") and callable(w.widget) and w.widget() is not None else w
-        adaptar(alvo)
+        adaptar(_alvo(pilha.widget(i)))
+        _pisos()
+    _Filtro.docas.append((pilha, doca))
+    _Filtro.outras.extend(d for d in outras if d is not None)
     pilha.currentChanged.connect(pagina)
     for i in range(pilha.count()):
-        pagina(i)
-    pilha.setMinimumWidth(LARGURA_MIN - 10)
+        adaptar(_alvo(pilha.widget(i)))
     for d in (doca, *outras):
         if d is not None:
             if d is not doca and d.widget() is not None:
                 adaptar(d.widget())
             d.setMinimumWidth(LARGURA_MIN)
+    _pisos()

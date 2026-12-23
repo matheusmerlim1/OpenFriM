@@ -249,7 +249,9 @@ def test_janela_abre_do_sap2000_e_exporta(tmp_path):
     j.abrir(str(arq))
     assert j.proj and len(j.proj.sap.barras) == 5
     textos = [it.text(0) for it in j.arvore._todos()]
-    assert any(t.startswith("Pontuais nas barras") for t in textos)
+    # cargas-grupos (23/dez): as pontuais aparecem no grupo "Concentrada" do padrão (antes: nó "Pontuais nas barras")
+    assert any("1 pontual(is)" in t for t in textos) and any("— Concentrada 10 kN" in t for t in textos)
+    assert any(t.startswith("Barra B1: 10 kN a 2000 mm do nó I") for t in textos)
     assert any("Barra B3" in t for t in textos)                       # nome original do SAP2000
     combos = [j.cb_combo.itemText(k) for k in range(j.cb_combo.count())]
     assert "C1" in combos and "C2" in combos and "ENV" not in combos

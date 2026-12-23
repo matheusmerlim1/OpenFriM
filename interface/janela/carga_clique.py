@@ -40,6 +40,8 @@ class CargaCliqueMixin(CargaGruposMixin, CargaCorMixin, CargaCliqueVistaMixin):
         from interface.recolher import todas
         registrar()                                                 # dicas dos campos novos (23/dez)
         self.pcc = PainelFerramenta()
+        # direção "comp" (antes de 23/dez) = modo componentes; outra direção pelo código = modo alinhado a eixo
+        self.pcc.apelidos.update({("direcao", CC.COMP): [("modo", "comp")], ("direcao", "*"): [("modo", "eixo")]})
         self.cb_cc_tipo = QComboBox()
         for k, t in CC.TIPOS.items():
             self.cb_cc_tipo.addItem(t, k)

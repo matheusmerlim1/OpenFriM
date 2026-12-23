@@ -55,6 +55,7 @@ class PainelFerramenta(QWidget):
         v.addStretch(1)
         self._v, self._extra = v, None
         self.campos: dict = {}
+        self.apelidos: dict = {}         # (campo, valor antigo) → [(campo, valor)] — ver definir
 
     def usar_extra(self, w, apos: str | None = None):
         """Grupos próprios de uma ferramenta (ex.: Aparar/Estender de perfil) abaixo dos parâmetros — ou, com `apos`
@@ -152,6 +153,18 @@ class PainelFerramenta(QWidget):
                     w.currentText().strip() if w.isEditable() else w.currentData()) for k, w in self.campos.items()}
 
     def definir(self, chave: str, valor):
+        """Põe o valor no campo. Valor antigo que virou outro campo (self.apelidos[(chave, valor)] = [(campo, v)],
+        ex.: direção "comp" → modo "comp", 23/dez) vai para os campos novos; (chave, "*") = o que acompanha
+        qualquer outro valor (ex.: direção "X" volta o modo para "eixo"). Sem o apelido, "comp" caía calado na 1ª
+        opção (Gravidade) e a carga saía com outra direção/valor."""
+        ap = getattr(self, "apelidos", {}) if isinstance(valor, str) else {}
+        if (chave, valor) in ap:
+            for k, v in ap[(chave, valor)]:
+                self.definir(k, v)
+            return
+        for k, v in ap.get((chave, "*"), ()):
+            if k in self.campos:
+                self.definir(k, v)
         w = self.campos[chave]
         if isinstance(w, QCheckBox):
             w.setChecked(valor == w.dado or valor is True)
@@ -162,4 +175,4 @@ class PainelFerramenta(QWidget):
         elif w.isEditable():
             w.setCurrentText(str(valor))
         else:
-            w.setCurrentIndex(max(0, w.findData(valor)))
+            w.setCurrentIndex(max(0, w.findData(valor)))      # sem a opção: a 1ª (as features antigas contam com isso)
