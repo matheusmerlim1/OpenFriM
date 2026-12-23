@@ -8,15 +8,11 @@ from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QPen
 
 from interface import dica_desenho as D
+from interface.dica_cena import _suave   # a mesma suavização (smoothstep) das cenas
 
 DURACAO = 3.8
 RESULTADOS = {"res_desloc", "res_esforco", "res_tensao", "razao", "diagrama", "figura_u", "valores", "legenda",
               "res_perfil", "fadiga", "icamento", "abracadeira", "comparar", "norma", "filtro"}
-
-
-def _suave(s: float) -> float:
-    s = min(max(s, 0.0), 1.0)
-    return s * s * (3 - 2 * s)
 
 
 def _entre(a: QPointF, b: QPointF, s: float) -> QPointF:

@@ -10,20 +10,10 @@ import math
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QPolygonF
 
+from interface.dica_campo_pincel import degrau, fase   # as mesmas de todas as animações de campo
 from interface.dica_desenho import _pen, _pt, cursor
 
 AZUL, COTA, ESBOCO, CINZA, FUNDO = "#1565c0", "#c51162", "#e53935", "#90a4ae", "#fbfcfe"
-CICLO = 3.0                                                  # s de ida e volta
-
-
-def fase(t: float) -> float:
-    """0 → 1 → 0 suave a cada CICLO segundos."""
-    return 0.5 - 0.5 * math.cos(2 * math.pi * (t % CICLO) / CICLO)
-
-
-def degrau(t: float, n: int, passo: float = 1.1) -> int:
-    """0, 1, … n-1 trocando a cada `passo` segundos."""
-    return int(t / passo) % n
 
 
 def _p(x, y) -> QPointF:

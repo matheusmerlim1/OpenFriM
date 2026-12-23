@@ -24,11 +24,9 @@ from __future__ import annotations
 
 import math
 
+from nucleo.normas.aisc360_16 import _fcr_flexao as _fcr   # E3-2/E3-3 (a mesma de lá)
+
 KI = 0.50                    # E6: cantoneiras costas com costas
-
-
-def _fcr(Fy, Fe):
-    return Fy * 0.658 ** (Fy / Fe) if Fy / Fe <= 2.25 else 0.877 * Fe
 
 
 def geometria(sec) -> dict:
@@ -115,7 +113,8 @@ def flexao_x(sec, E, Fy, Lb, abas_v_comprimidas: bool, comprimidas_no_vao: bool 
         Mp = min(Fy * sec.Zx, 1.6 * My)
         ry = math.sqrt(sec.Iy / sec.A)
         Lp = 1.76 * ry * math.sqrt(E / Fy)
-        Lr = 1.95 * (E / Fy) * math.sqrt(sec.Iy * sec.J) / sec.Sx * math.sqrt(2.36 * Fy / E * sec.d * sec.Sx / sec.J + 1)
+        Lr = (1.95 * (E / Fy) * math.sqrt(sec.Iy * sec.J) / sec.Sx
+              * math.sqrt(2.36 * Fy / E * sec.d * sec.Sx / sec.J + 1))
         if Lb <= Lp:
             cands = [(Mp, "F9-2")]
         elif Lb <= Lr:

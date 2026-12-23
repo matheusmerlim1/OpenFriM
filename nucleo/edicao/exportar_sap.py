@@ -4,38 +4,14 @@ from nucleo.sap import convencao_insercao as CI
 from functools import lru_cache
 from pathlib import Path
 import numpy as np
-from nucleo.conversor_sap import GDL, MODS, ModeloSAP
+from nucleo.conversor_sap import MODS, ModeloSAP
 from nucleo.edicao.constantes import FORMAS, GEOMETRIA, REL_I, REL_J
 from nucleo.edicao.secoes import catalogo, secao_parametrica
 from nucleo.edicao.nos_barras import direcao_nome
 from nucleo.edicao.links_cargas import tipo_padrao
 from nucleo import carga_grupos_s2k as _GC                     # grupos de carga/fixação e cor do padrão (23/dez)
-
-
-def _v(x) -> str:
-    """Campo do .$2k; float/int/str pelo tipo exato (mesmo texto do caminho geral; 1,4 milhão no modelo grande)."""
-    t = type(x)
-    if t is float:
-        return f"{x:.10g}"
-    if t is int:
-        return str(x)
-    if t is str:
-        return f'"{x}"' if (" " in x or not x) else x
-    if isinstance(x, (dict, list, tuple)):         # JSON compacto (sem espaço: o leitor separa campos por espaço)
-        import json
-        return json.dumps(x, separators=(",", ":"), ensure_ascii=True).replace(" ", "\\u0020")  # espaço em nome
-    if isinstance(x, bool):
-        return "Yes" if x else "No"
-    if isinstance(x, (int, np.integer)):
-        return str(int(x))
-    if isinstance(x, (float, np.floating)):
-        return f"{float(x):.10g}"
-    s = str(x)
-    return f'"{s}"' if (" " in s or not s) else s
-
-
-def _linha(**kw) -> str:
-    return "   " + "   ".join(f"{k}={_v(v)}" for k, v in kw.items())
+from nucleo.edicao.exportar_sap_tabelas import (  # noqa: F401 — reexportados (rodada 9)
+    _dir_area, _linha, _v, tabelas_area, tabelas_link)
 
 
 @lru_cache(maxsize=1)
@@ -49,7 +25,8 @@ def biblioteca_sap() -> dict:
     if not arq.exists():
         return {}
     import re
-    return {n: str(arq) for n in re.findall(r"<LABEL>([^<]+)</LABEL>", arq.read_text(encoding="utf-8", errors="replace"))}
+    txt = arq.read_text(encoding="utf-8", errors="replace")
+    return {n: str(arq) for n in re.findall(r"<LABEL>([^<]+)</LABEL>", txt)}
 
 
 def secao_para_sap(nm: str, s: dict) -> dict:
@@ -175,12 +152,12 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
     from nucleo.conversor_sap import ACEL
     tab("CASE - STATIC 1 - LOAD ASSIGNMENTS",
         [_linha(Case=c, LoadType="Accel", LoadName="Accel " + p[len(ACEL):], TransAccSF=fc) if p.startswith(ACEL) else
-         _linha(Case=c, LoadType="Load pattern", LoadName=p, LoadSF=fc) for c, d in casos.items() for p, fc in d["cargas"]])
+         _linha(Case=c, LoadType="Load pattern", LoadName=p, LoadSF=fc)
+         for c, d in casos.items() for p, fc in d["cargas"]])
     ms = getattr(m, "massa", None) or {"elementos": True, "cargas": []}
     regs = [dict(LoadPat=p, Multiplier=k) for p, k in ms["cargas"] if p in m.padroes] or [{}]
-    tab("MASS SOURCE", [_linha(MassSource="MSSSRC1", **({"Elements": ms["elementos"], "Masses": False,
-                                                         "Loads": bool(ms["cargas"]), "IsDefault": True} if k == 0 else {}),
-                               **r) for k, r in enumerate(regs)])
+    ms0 = {"Elements": ms["elementos"], "Masses": False, "Loads": bool(ms["cargas"]), "IsDefault": True}
+    tab("MASS SOURCE", [_linha(MassSource="MSSSRC1", **(ms0 if k == 0 else {}), **r) for k, r in enumerate(regs)])
     from nucleo.edicao.exportar_rapido import linhas_cargas_nos      # = _linha de cada carga, mais rápido (18/dez)
     tab("JOINT LOADS - FORCE", linhas_cargas_nos(m, J))
     dist, pont = [], []
@@ -205,8 +182,8 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
         [_linha(Joint=J(j), LoadPat=p.nome, CoordSys="GLOBAL", **dict(zip(("U1", "U2", "U3", "R1", "R2", "R3"),
                                                                        map(float, U))))
          for p in m.padroes.values() for j, U in p.recalques])
-    tab("FRAME LOADS - STRAIN", [_linha(Frame=F(f), LoadPat=p.nome, Component="Strain11", Strain=float(e), JtPattern="None")
-                                 for p in m.padroes.values() for f, e in p.deformacoes])
+    tab("FRAME LOADS - STRAIN", [_linha(Frame=F(f), LoadPat=p.nome, Component="Strain11", Strain=float(e),
+                                        JtPattern="None") for p in m.padroes.values() for f, e in p.deformacoes])
     comb = []
     for c, d in m.combos.items():
         for k, (caso, fc) in enumerate(d["casos"]):
@@ -265,115 +242,6 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
     if not limpo:
         m.arquivo = str(caminho)
     return caminho
-
-
-def _dir_area(v) -> list[tuple[str, float]]:
-    """Vetor unitário → [(Dir do SAP2000, fator)]: −Z = Gravity; senão componentes X, Y, Z."""
-    v = np.asarray(v, float)
-    if np.allclose(v, [0, 0, -1]):
-        return [("Gravity", 1.0)]
-    return [(e, float(c)) for e, c in zip("XYZ", v) if abs(c) > 1e-12]
-
-
-def tabelas_area(m: ModeloSAP) -> list[tuple[str, list[str]]]:
-    """Áreas no formato do SAP2000 (N, mm): conectividade, seções de casca (Shell/Membrane/Plate), atribuição
-    (None nas de carga/diafragma/corpo), cargas (Uniform to Frame nas None, Uniform nas cascas), diafragma e corpo
-    como constraints dos nós; o tipo de cada seção na tabela própria OPENSEES INTERFACE - SECOES DE AREA."""
-    from nucleo import areas as AR
-    if not m.areas and not m.secoes_area:
-        return []
-    A = lambda k: str(m.rotulos.get("areas", {}).get(k, k))     # noqa: E731
-    J = m.nome_junta
-    T = [("CONNECTIVITY - AREA", [_linha(Area=A(k), NumJoints=len(a["nos"]),
-                                        **{f"Joint{i + 1}": J(j) for i, j in enumerate(a["nos"])})
-                                  for k, a in sorted(m.areas.items())])]
-    T.append(("AREA SECTION PROPERTIES", [_linha(Section=nm, Material=s["Material"], MatAngle=0, AreaType="Shell",
-                                                 Type=s.get("sap_tipo") or AR.SAP_TIPO[s["tipo"]], DrillDOF="Yes",
-                                                 Thickness=s["espessura"], BendThick=s["espessura"])
-                                          for nm, s in m.secoes_area.items() if s["tipo"] in AR.COM_RIGIDEZ]))
-    T.append(("AREA SECTION ASSIGNMENTS", [_linha(Area=A(k), Section=a["secao"] if (m.secoes_area.get(a["secao"]) or {})
-                                                  .get("tipo") in AR.COM_RIGIDEZ else "None", MatProp="Default")
-                                           for k, a in sorted(m.areas.items())]))
-    frame, unif = [], []
-    for p in m.padroes.values():
-        for c in getattr(p, "areas", []):
-            a = m.areas.get(c.area)
-            if a is None:
-                continue
-            s = m.secoes_area.get(a["secao"]) or {}
-            for d, f in _dir_area(c.direcao):
-                if s.get("tipo") in AR.COM_RIGIDEZ:
-                    unif.append(_linha(Area=A(c.area), LoadPat=p.nome, CoordSys="GLOBAL", Dir=d, UnifLoad=c.q * f))
-                else:
-                    frame.append(_linha(Area=A(c.area), LoadPat=p.nome, CoordSys="GLOBAL", Dir=d, UnifLoad=c.q * f,
-                                        DistType=s.get("distribuicao", "Two way")))
-    T.append(("AREA LOADS - UNIFORM TO FRAME", frame))
-    T.append(("AREA LOADS - UNIFORM", unif))
-    diaf, corpo, atrib = [], [], []
-    for k, a in sorted(m.areas.items()):
-        tipo = (m.secoes_area.get(a["secao"]) or {}).get("tipo")
-        if tipo not in AR.RESTRICAO:
-            continue
-        nome = f"{'DIAPH' if tipo == 'diafragma' else 'BODY'}{A(k)}"
-        if tipo == "diafragma":
-            diaf.append(_linha(Name=nome, CoordSys="GLOBAL", Axis="Auto", MultiLevel="No"))
-        else:
-            corpo.append(_linha(Name=nome, CoordSys="GLOBAL", **{g: "Yes" for g in ("UX", "UY", "UZ", "RX", "RY", "RZ")}))
-        atrib += [_linha(Joint=J(j), Constraint=nome, Type="Diaphragm" if tipo == "diafragma" else "Body")
-                  for j in a["nos"]]
-    T.append(("CONSTRAINT DEFINITIONS - DIAPHRAGM", diaf))
-    T.append(("CONSTRAINT DEFINITIONS - BODY", corpo))
-    T.append(("JOINT CONSTRAINT ASSIGNMENTS", atrib))
-    T.append(("OPENSEES INTERFACE - SECOES DE AREA", [_linha(Secao=nm, Tipo=s["tipo"], Material=s.get("Material") or "-",
-                                                             Espessura=s.get("espessura", 0.0),
-                                                             Distribuicao=s.get("distribuicao", "Two way"))
-                                                      for nm, s in m.secoes_area.items()]))
-    T.append(("OPENSEES INTERFACE - AREAS", [_linha(Area=A(k), Secao=a["secao"], Chapa=a.get("chapa") or (f"reforco:{a['reforco']}" if a.get("reforco") else "-"),
-                                                    Malha=float(a.get("malha") or 0.0))
-                                             for k, a in sorted(m.areas.items())]
-              + [_linha(Area="_malha", Secao=str(m.malha_area))]))
-    return [(n, ls) for n, ls in T if ls]
-
-
-def tabelas_link(m: ModeloSAP) -> list[tuple[str, list[str]]]:
-    """Tabelas do SAP2000 dos links (N, mm): conectividade, propriedades (01 GENERAL, 02 LINEAR, 05 GAP, 06 HOOK),
-    atribuição e eixos locais. Link-cinta (nucleo/cintas) sai com propriedade Hook própria (só tração, EA/L)."""
-    if not m.links:
-        return []
-    from nucleo.cintas import tabelas_hook
-    L, J = m.nome_link, m.nome_junta
-    hook_de, hook = tabelas_hook(m)
-    prop_de = {k: lk["prop"] for k, lk in m.links.items()} | dict(hook_de)
-    usadas = [p for p in m.props_link if p in prop_de.values()]
-    lin, gap = [], []
-    for p in usadas:
-        pr = m.props_link[p]
-        for k, v in enumerate(pr["gdl"]):
-            if v is None:
-                continue                                   # GDL inativo (livre): sem linha, como no SAP2000
-            kk = 0.0 if v is True else float(v)
-            rig = {"TransKE": kk, "TransCE": 0.0} if k < 3 else {"RotKE": kk, "RotCE": 0.0}
-            if pr.get("tipo") == "Gap" and v is not True:
-                gap.append(_linha(Link=p, DOF=GDL[k], Fixed=False, NonLinear=True, TransKE=kk, TransCE=0.0, TransK=kk,
-                                  TransOpen=float((pr.get("abertura") or [0.0] * 6)[k])))
-            else:
-                lin.append(_linha(Link=p, DOF=GDL[k], Fixed=v is True, **({} if v is True else rig)))
-    return [
-        ("CONNECTIVITY - LINK", [_linha(Link=L(k), JointI=J(lk["i"]), JointJ=J(lk["j"]))
-                                 for k, lk in sorted(m.links.items())]),
-        ("LINK PROPERTY DEFINITIONS 01 - GENERAL",
-         [_linha(Link=p, LinkType=m.props_link[p].get("tipo", "Linear"), Mass=0.0, Weight=0.0, RotInert1=0.0,
-                 RotInert2=0.0, RotInert3=0.0, DefLength=1.0, DefArea=1.0) for p in usadas]
-         + [_linha(Link=d["Link"], LinkType="Hook", Mass=0.0, Weight=0.0, RotInert1=0.0, RotInert2=0.0,
-                   RotInert3=0.0, DefLength=1.0, DefArea=1.0) for d in hook]),
-        ("LINK PROPERTY DEFINITIONS 02 - LINEAR", lin),
-        ("LINK PROPERTY DEFINITIONS 05 - GAP", gap),
-        ("LINK PROPERTY DEFINITIONS 06 - HOOK", [_linha(**d) for d in hook]),
-        ("LINK PROPERTY ASSIGNMENTS", [_linha(Link=L(k), LinkProp=prop_de[k], LinkFDProp="None")
-                                       for k, lk in sorted(m.links.items())]),
-        ("LINK LOCAL AXES ASSIGNMENTS 1 - TYPICAL", [_linha(Link=L(k), Angle=float(lk["ang"]), AdvanceAxes=False)
-                                                     for k, lk in sorted(m.links.items()) if lk.get("ang")]),
-    ]
 
 
 def _componentes(v) -> list[tuple[str, float]]:

@@ -16,6 +16,8 @@ import math
 
 import numpy as np
 
+from nucleo.normas.aisc360_16 import _fcr_flexao as _fcr   # E3-2/E3-3 (a mesma de lá)
+
 
 def _contorno(sec):
     """Pontos do contorno (z ao longo de 3, y ao longo de 2) da cantoneira de cantos vivos, talão em (−2, +3), e o
@@ -41,10 +43,6 @@ def principais(sec, I23: float):
         dist = np.abs(pts[:, 1] * n3 - pts[:, 0] * n2)
         out.append((float(val[k]), float(val[k] / dist.max()), np.array([n2, n3])))
     return out
-
-
-def _fcr(Fy, Fe):
-    return Fy * 0.658 ** (Fy / Fe) if Fy / Fe <= 2.25 else 0.877 * Fe
 
 
 def compressao(sec, E, Fy, L, rz) -> tuple[float, dict]:

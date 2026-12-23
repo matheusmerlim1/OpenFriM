@@ -6,6 +6,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from interface.dica_cena import _suave   # a mesma suavização (smoothstep) das cenas
+
 MOVER = 0.7          # s do cursor até o próximo alvo
 CLICAR = 0.25        # s do clique (o círculo do clique aparece)
 SEGURAR = 1.3        # s com o resultado parado antes de recomeçar
@@ -29,11 +31,6 @@ def cliques(r: Roteiro) -> tuple:
     return tuple(r.alvos[r.passar:])
 
 
-def _suave(s: float) -> float:
-    s = min(max(s, 0.0), 1.0)
-    return s * s * (3 - 2 * s)
-
-
 def estado(r: Roteiro, t: float):
     """Tempo t (s, repete em laço) → (cursor (x, y), nº de cliques já dados, clicando agora, terminou). Os cliques
     contam só os alvos depois dos de ``passar``."""
@@ -42,7 +39,8 @@ def estado(r: Roteiro, t: float):
     for k, alvo in enumerate(r.alvos):
         if t < MOVER:
             s = _suave(t / MOVER)
-            return (ant[0] + (alvo[0] - ant[0]) * s, ant[1] + (alvo[1] - ant[1]) * s), max(k - r.passar, 0), False, False
+            pos = (ant[0] + (alvo[0] - ant[0]) * s, ant[1] + (alvo[1] - ant[1]) * s)
+            return pos, max(k - r.passar, 0), False, False
         t -= MOVER
         n = max(k - r.passar, 0)
         if k < r.passar:                                       # só passa o mouse: espera sem clicar
