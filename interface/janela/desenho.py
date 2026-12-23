@@ -7,6 +7,7 @@ from interface.editor import fmt
 from nucleo.projeto import ANALISES
 from nucleo.grafico import COR_ACIMA_FATOR
 from nucleo import registro_erros as R
+from nucleo.sem_gc import sem_gc_em
 from interface.janela.constantes import TENSAO_VISTA
 from interface.janela import legenda_caixa as LC
 from interface.janela import sapata_vista as SV
@@ -15,6 +16,7 @@ from interface.janela import sapata_vista as SV
 class DesenhoMixin:
     """Desenho da vista 3D: modelo, deformada, esforços, tensões, razão e modos. (parte de Janela)."""
 
+    @sem_gc_em                                            # coletor parado no desenho (nucleo.sem_gc)
     def desenhar(self, resetar_camera: bool = False, pl=None):
         if not self.proj:
             return

@@ -5,6 +5,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QDialog, QFileDialog, QMessageBox
 from interface.editor import EditorModelo
 from nucleo.projeto import Projeto, definir_opensees
+from nucleo.sem_gc import sem_gc_em
 from interface.janela.dialogo_iges import DialogoIGES
 from nucleo import registro_erros as R
 from nucleo import pasta_trabalho as PT
@@ -309,6 +310,7 @@ class ArquivoMixin:
         if self._descartar_ok():
             self.abrir(arquivo)
 
+    @sem_gc_em                                            # coletor parado na carga (nucleo.sem_gc)
     def _carregar(self, proj: Projeto, progresso=None):
         """Modelo novo na janela: esboço, tabelas, árvore e desenho. progresso(k, n, etapa): só redesenha a barra
         (sem processar eventos: o estado da janela fica pela metade até o fim)."""

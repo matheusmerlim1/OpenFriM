@@ -19,6 +19,19 @@ def sem_gc():
             gc.enable()
 
 
+def sem_gc_em(funcao):
+    """Decorador: a função inteira com o coletor parado (rodada 6 de tempo, 23/dez: leitura do .$2k, análise,
+    conferência do modelo, carga do modelo na janela e desenho da vista — centenas de milhares de objetos novos que
+    continuam vivos; no andaime de 17 mil barras o coletor gastava ~2 s numa abertura + F5 + trocas de vista)."""
+    from functools import wraps
+
+    @wraps(funcao)
+    def envolta(*a, **kw):
+        with sem_gc():
+            return funcao(*a, **kw)
+    return envolta
+
+
 def json_loads(texto: str):
     """json.loads com o coletor parado."""
     import json

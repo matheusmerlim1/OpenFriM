@@ -14,7 +14,14 @@ from nucleo.sap.conferencia import _cargas_geradas, _conferir_modelo, _direcao, 
 def ler_sap(caminho: str | Path, distribuicao_borda_livre: str = "canto", gerar_automaticas: bool = True,
             progresso=None) -> ModeloSAP:
     """.$2k / .s2k (texto) ou .sdb (pelo SAP2000 instalado, numa instância própria e oculta). progresso(k, n, etapa):
-    leitura das tabelas até 80 %, montagem do modelo no fim."""
+    leitura das tabelas até 80 %, montagem do modelo no fim. Coletor de lixo cíclico parado na leitura (nucleo.sem_gc:
+    milhões de dicts novos, nada para soltar — rodada 6 de tempo)."""
+    from nucleo.sem_gc import sem_gc
+    with sem_gc():
+        return _ler_sap(caminho, distribuicao_borda_livre, gerar_automaticas, progresso)
+
+
+def _ler_sap(caminho, distribuicao_borda_livre, gerar_automaticas, progresso) -> ModeloSAP:
     if str(caminho).lower().endswith(".sdb"):
         from nucleo.sap_api import ler_sdb
         T = ler_sdb(caminho)
