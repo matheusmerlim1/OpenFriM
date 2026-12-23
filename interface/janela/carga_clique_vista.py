@@ -12,6 +12,7 @@ from nucleo import carga_clique as CC
 
 COR_SEL = "#ff6d00"
 COR_PREVIA = "#2e7d32"
+COR_REALCE = "#00b8d4"                            # item clicado na lista do grupo (o ciano do item da árvore)
 ARRASTO_MIN = 5                                   # px: menos que isso é clique, não janela de seleção
 
 
@@ -20,7 +21,11 @@ class CargaCliqueVistaMixin:
 
     # ---- seleção -----------------------------------------------------------------------------------------------
     def cc_definir_selecao(self, ents):
-        self.cc_sel = list(dict.fromkeys(e for e in ents if e is not None))
+        novos = [e for e in dict.fromkeys(e for e in ents if e is not None)]
+        if self.cc_tipo == "apoio":                                 # fixação: o nó sai dos outros grupos (23/dez)
+            self.cc_gr_tirar_dos_outros([e for e in novos if e not in self.cc_sel])
+        self.cc_sel = novos
+        self._cc_gr_salvar(sujo=True)
         self._cc_texto_sel()
         self.desenhar()
 
@@ -60,14 +65,32 @@ class CargaCliqueVistaMixin:
             F, n = par["valor"] * par["area"], len(self.cc_sel)
             txt += (f"<br>F = p·A = {CC._fmt(par['valor'])} × {CC._fmt(par['area'])} = <b>{CC._fmt(F)} kN</b>" +
                     (f"; {CC._fmt(F / n)} kN em cada uma das {n} barra(s)" if n else ""))
+        txt += self._cc_texto_direcao(par)
         if av:
             txt += "<br><span style='color:#e65100'>⚠ " + "<br>⚠ ".join(av) + "</span>"
         self.pcc.definir_sel(txt)
+        self._cc_gr_encher()                                        # grupos e itens do grupo ativo (23/dez)
         acender_recarregar(self.pcc.bt_recarregar, bool(self.cc_sel))
         if self.cc_tipo in CC.NORMA:                               # memória da norma com o vão da 1ª barra
             m = self.proj.sap
             f = next((f for f in self.cc_sel if f in m.barras), None) if self.cc_tipo == "dist" else None
             self.cc_norma.definir_vao(CC.comprimento(m, f) if f is not None else None, f)
+
+    def _cc_texto_direcao(self, par: dict) -> str:
+        """Plano / eixo local: a direção global que a carga vai ter (uma barra: a 1ª da seleção)."""
+        from nucleo import carga_direcoes as CD
+        m = self.proj.sap
+        try:
+            md = CD.modo(par)
+            if md == "plano" and (CC.alvo(self.cc_tipo) == "nos" or not self.cc_sel):
+                return f"<br>Direção: {CD.texto_vetor(CD.vetor_plano(m, par))}"
+            f = next((f for f in self.cc_sel if f in m.barras), None) if CC.alvo(self.cc_tipo) == "barras" else None
+            if f is not None and (CD.modo(par) == "plano" or CD.eh_local(par.get("direcao", ""))):
+                d = CD.direcoes_barra(m, f, par)[0][0] * CD.direcoes_barra(m, f, par)[0][1]
+                return f"<br>Direção (barra {f}): {CD.texto_vetor(d)}"
+        except (ValueError, KeyError, IndexError):
+            return ""
+        return ""
 
     def _cc_tela(self) -> dict:
         ren, out = self.vista.renderer, {}
@@ -147,6 +170,14 @@ class CargaCliqueVistaMixin:
         import pyvista as pv
         m, tam = self.proj.sap, self._tam()
         sel = [e for e in self.cc_sel if e in (m.juntas if CC.alvo(self.cc_tipo) == "nos" else m.barras)]
+        rl = getattr(self, "cc_realce", None)                       # item clicado na lista do grupo (23/dez)
+        if rl in m.juntas and CC.alvo(self.cc_tipo) == "nos":
+            pl.add_mesh(pv.PolyData(np.array([m.juntas[rl]], float)), color=COR_REALCE, point_size=26,
+                        render_points_as_spheres=True, pickable=False, name="cc_realce")
+        elif rl in m.barras and CC.alvo(self.cc_tipo) == "barras":
+            b = m.barras[rl]
+            pl.add_mesh(self._linhas(np.array([m.juntas[b["i"]], m.juntas[b["j"]]], float), np.array([[0, 1]])),
+                        color=COR_REALCE, line_width=14, pickable=False, name="cc_realce")
         if self.cc_tipo in ("apoio", "sapata"):
             self._pontos_fixacao(pl)                                # todos os nós como pontos + o que está sob o cursor
         if sel and CC.alvo(self.cc_tipo) == "nos":

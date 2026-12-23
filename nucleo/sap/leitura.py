@@ -320,6 +320,8 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
         m.cores = _ler_cores(T["OPENSEES INTERFACE - CORES"])
     from nucleo.titulos_vista import TABELA as _T_TIT, ler_s2k as _ler_tit
     m.titulos_vista = _ler_tit(T.get(_T_TIT))
+    from nucleo.visibilidade import TABELA as _T_VIS, ler_s2k as _ler_vis
+    m.ocultos_vista = _ler_vis(T.get(_T_VIS))
     from nucleo.origem import TABELA as _T_ORIGEM, ler_s2k as _ler_origem
     m.origem = _ler_origem(T.get(_T_ORIGEM))
     from nucleo.esboco import ler_s2k as _ler_esboco
@@ -328,6 +330,8 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
     _ler_tempo(m, T.get(_T_TEMPO), rf, rj)
     from nucleo.giro_barra import TABELA as _T_GIRO, ler_s2k as _ler_giro
     _ler_giro(m, T.get(_T_GIRO), rf)                   # giro barra a barra (19/dez)
+    from nucleo import carga_grupos_s2k as _GC         # grupos de carga/fixação e cor dos padrões (23/dez)
+    _GC.ler_s2k(m, T.get(_GC.TABELA), rj, rf)
     if m.esboco.get("chapas"):                         # furos e malha das chapas saem do esboço
         from nucleo.chapas import reconstruir
         reconstruir(m)

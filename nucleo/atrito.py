@@ -19,6 +19,7 @@ import numpy as np
 TABELA = "OPENSEES INTERFACE - ATRITO"
 MAX_ITER = 40
 TOL = 1e-3                     # variação relativa das forças de atrito para parar
+MECANISMO = 1e6                # deslocamento ≥ 1e6 × tamanho do modelo = mecanismo (matriz quase singular)
 H, V = (0, 2), 1               # GDL horizontais e vertical na malha de análise
 ESTADOS = {"preso": "preso (aderente)", "desliza": "deslizou", "levanta": "levantou (sem contato)"}
 
@@ -118,16 +119,31 @@ def resolver(base, aps: list[Apoio], rodar) -> tuple[list, list[str]]:
     passos = None
     n_max = max(MAX_ITER, 4 * len(aps))
 
+    xyz = np.array([[no.x, no.y, no.z] for no in base.nos], float).reshape(-1, 3)
+    limite = MECANISMO * max(float(np.ptp(xyz, axis=0).max()) if len(xyz) else 0.0, 1.0)
+
+    def mecanismo(motivo, e=None):
+        soltos = ", ".join(str(a.junta) for a in aps if a.estado != "preso")
+        raise ValueError(f"Os apoios com atrito não seguram a estrutura nesta combinação (deslizaram ou "
+                         f"levantaram: {soltos}) — a força horizontal passa do atrito disponível μ·N e não "
+                         f"há outro apoio horizontal. ({motivo})") from e
+
     def rodar_seguro():
         try:
-            return rodar(_modelo(base, aps))
+            r = rodar(_modelo(base, aps))
         except Exception as e:  # noqa: BLE001 — sistema singular (OpenSees/solver): mecanismo
             if any(a.estado != "preso" for a in aps):
-                soltos = ", ".join(str(a.junta) for a in aps if a.estado != "preso")
-                raise ValueError(f"Os apoios com atrito não seguram a estrutura nesta combinação (deslizaram ou "
-                                 f"levantaram: {soltos}) — a força horizontal passa do atrito disponível μ·N e não "
-                                 f"há outro apoio horizontal. ({e})") from e
+                mecanismo(e, e)
             raise
+        # 23/dez: com E = 199 947,98 MPa (A36 do SAP2000) a matriz do mecanismo deixou de ser EXATAMENTE singular
+        # (arredondamento) e o solver devolvia deslocamento de 1e12 mm em vez do erro — o deslocamento absurdo
+        # (≥ MECANISMO × tamanho do modelo) também é mecanismo
+        d = getattr(r[-1], "desloc", None) if r else None
+        if d is not None and any(a.estado != "preso" for a in aps):
+            dmax = float(np.abs(np.asarray(d, float)[:, :3]).max(initial=0.0))
+            if not np.isfinite(dmax) or dmax >= limite:
+                mecanismo(f"deslocamento de {dmax:.3g} mm")
+        return r
     for it in range(1, n_max + 1):
         passos = rodar_seguro()
         mudou = _atualizar(aps, passos[-1], tolN)

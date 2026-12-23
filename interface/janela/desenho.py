@@ -35,6 +35,7 @@ class DesenhoMixin:
         if lim is not None:                               # editando esboço: só o que veio antes dele
             from nucleo.linha_tempo import ate
             self.proj.sap, rod = ate(real, lim), None
+        self.proj.sap = self.modelo_visivel(self.proj.sap)   # olho da árvore: o oculto não é desenhado/clicável
         try:
             cab = self._desenhar(pl, self.cb_vista.currentText(), self.cb_combo.currentText(), rod, passo)
         except Exception as e:  # noqa: BLE001 — modelo incompleto durante a edição: mostra só o que der
@@ -53,6 +54,7 @@ class DesenhoMixin:
             R.anotar("realce da seleção")
         try:
             self.esb.desenhar(pl)
+            self.esconder_ocultos(pl)                     # chapas, lajes e acessórios com o olho fechado
         except Exception as e:  # noqa: BLE001 — esboço é só visual
             R.anotar("desenho do esboço")
             self.log(f"(esboço não desenhado: {e})")

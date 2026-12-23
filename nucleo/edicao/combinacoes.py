@@ -5,9 +5,10 @@ from nucleo.edicao.constantes import TIPOS_COMBO
 
 
 def definir_combinacao(m, nome: str, casos, tipo: str = "Linear Add", aco: bool = True,
-                       antigo: str | None = None) -> str:
+                       antigo: str | None = None, majorada: bool | None = None) -> str:
     """Cria ou edita a combinação (como Define › Load Combinations do SAP2000). casos = [(padrão ou combinação,
-    fator)]; antigo = nome anterior (renomear: as combinações que a usam passam a usar o nome novo). Devolve o nome."""
+    fator)]; antigo = nome anterior (renomear: as combinações que a usam passam a usar o nome novo); majorada =
+    marca "combinação já majorada (ELU)" (None = mantém a que tinha; nucleo.combos_majoradas). Devolve o nome."""
     from nucleo.conversor_sap import expandir
     nome = (nome or "").strip()
     if not nome:
@@ -30,6 +31,10 @@ def definir_combinacao(m, nome: str, casos, tipo: str = "Linear Add", aco: bool 
             raise ValueError("a combinação não pode conter ela mesma")
     velho = m.combos.pop(antigo, None) if antigo else None
     novo = {"tipo": tipo, "aco": "Strength" if aco else None, "casos": casos}
+    if majorada is None and velho is not None:
+        majorada = velho.get("majorada")
+    if majorada is not None:
+        novo["majorada"] = bool(majorada)
     m.combos[nome] = novo
     try:
         if tipo == "Linear Add":

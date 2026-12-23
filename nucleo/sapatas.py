@@ -109,12 +109,10 @@ def molas(m, j: int) -> tuple[float, float, float] | None:
 
 
 def _majorada(m, combo: str) -> bool:
-    from nucleo.comparacao import combos_majoradas
-    maj = combos_majoradas(m, [combo])
-    if maj is None:
-        from nucleo.normas import NORMAS, metodo_do_modelo, norma_do_modelo
-        maj = NORMAS[norma_do_modelo(m)]["majoradas"](metodo_do_modelo(m))
-    return bool(maj)
+    """Marca "combinação já majorada (ELU)" (a mesma do concreto — nucleo.combos_majoradas): majorada → solo,
+    tombamento e escorregamento com a carga ÷ 1,4; de serviço → flexão, punção e ancoragem com a carga × 1,4."""
+    from nucleo.combos_majoradas import majorada
+    return majorada(m, combo)
 
 
 def resultados(proj, rodadas: list | None = None) -> list[dict]:

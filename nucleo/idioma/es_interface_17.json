@@ -46,7 +46,27 @@
   "2 Perfil › painel Barras, com a barra do problema": "2 Perfil › panel Barras, con la barra del problema",
   "2 Perfil › painel Áreas": "2 Perfil › panel Áreas",
   "5 Fixações e cargas › Link": "5 Fijaciones y cargas › Enlace",
-  "7 Resultados › Analisar abraçadeiras, com a abraçadeira escolhida": "7 Resultados › Analizar abrazaderas, con la abrazadera elegida"
+  "7 Resultados › Analisar abraçadeiras, com a abraçadeira escolhida": "7 Resultados › Analizar abrazaderas, con la abrazadera elegida",
+  "Combinação já majorada (ELU)": "Combinación ya mayorada (ELU)",
+  "Marque se os fatores desta combinação já são de cálculo (ex.: 1,4·G + 1,4·Q da NBR, 1,2·D + 1,6·L). Marcada: pilares, vigas, lajes e sapatas de concreto usam os esforços como saem da análise. Desmarcada (serviço): multiplicam por γf = 1,4. Solo, tombamento e escorregamento da sapata usam sempre a carga de serviço (÷ 1,4 se marcada).": "Márquela si los factores de esta combinación ya son de cálculo (p. ej. 1,4·G + 1,4·Q de la NBR, 1,2·D + 1,6·L). Marcada: pilares, vigas, losas y zapatas de hormigón usan los esfuerzos tal como salen del análisis. Desmarcada (servicio): se multiplican por γf = 1,4. Suelo, vuelco y deslizamiento de la zapata usan siempre la carga de servicio (÷ 1,4 si está marcada).",
+  "Membro estrutural — pilar de concreto": "Miembro estructural — pilar de hormigón",
+  "Membro estrutural — viga de concreto": "Miembro estructural — viga de hormigón",
+  "Pilar retangular": "Columna rectangular",
+  "Pilar circular": "Pilar circular ",
+  "Viga retangular": "Viga rectangular",
+  "Concreto armado": "Hormigón armado",
+  "Pilar de concreto nas linhas do esboço: tamanhos típicos (P20X20, P30X50, PD40…) com armadura que passa no detalhamento; Editar… muda barras, estribos e cobrimentos": "Pilar de hormigón en las líneas del croquis: tamaños típicos (P20X20, P30X50, PD40…) con armadura que cumple el detallado; Editar… cambia barras, estribos y recubrimientos",
+  "Viga de concreto nas linhas do esboço: tamanhos típicos (V15X40, V20X50…) com armadura que passa no detalhamento; Editar… muda camadas, bitolas e estribos": "Viga de hormigón en las líneas del croquis: tamaños típicos (V15X40, V20X50…) con armadura que cumple el detallado; Editar… cambia capas, diámetros y estribos",
+  "Tubo de andaime": "Tubo de andamio",
+  "Tubos na linha": "Tubos en la línea",
+  "Ø48,3 × 3,2 — aço (EN 12811-1 4.2.1.2)": "Ø48,3 × 3,2 — acero (EN 12811-1 4.2.1.2)",
+  "Ø48,3 × 4,0 — alumínio (EN 12811-1 4.2.2.1)": "Ø48,3 × 4,0 — aluminio (EN 12811-1 4.2.2.1)",
+  "Tubos soltos de andaime de tubo e abraçadeira; Personalizado = Ø e parede abaixo": "Tubos sueltos de andamio de tubo y abrazadera; Personalizado = Ø y pared abajo",
+  "Linhas do esboço viram tubo de andaime (23/dez, saiu do Membro estrutural): Ø48,3 × 3,2 aço, Ø48,3 × 4,0 alumínio ou outro Ø × parede, e quantos tubos juntos na linha (feixe); grupos, material e ✓ como no Membro estrutural": "Las líneas del croquis se vuelven tubos de andamio: Ø48,3 × 3,2 acero, Ø48,3 × 4,0 aluminio u otro Ø × pared, y cuántos tubos juntos en la línea (haz); grupos, material y ✓ como en Miembro estructural",
+  "linhas do esboço": "líneas del croquis",
+  "2 tubos juntos": "2 tubos unidos",
+  "✓: tubos de andaime": "✓: tubos de andamio",
+  "Mostrar / ocultar na vista (Ctrl+clique no olho da pasta: cada item dela)": "Mostrar / ocultar en la vista (Ctrl+clic en el ojo de la carpeta: cada elemento)"
  },
  "modelos": {
   "Dados da sapata inválidos: {}": "Datos de la zapata inválidos: {0}",
@@ -89,6 +109,9 @@
   "Sapata {} × {} × {} mm (chanfrada, h0 {}), molas kv — {}": "Zapata {0} × {1} × {2} mm (achaflanada, h0 {3}), resortes kv — {4}",
   "cancelado: {} de {} variantes (a ótima é só entre estas)": "cancelado: {0} de {1} variantes (la óptima es solo entre estas)",
   "Ir para: {}": "Ir a: {0}",
-  "Ir para a correção: {}.": "Ir a la corrección: {0}."
+  "Ir para a correção: {}.": "Ir a la corrección: {0}.",
+  "ρ = {} kg/m³ (NBR 6118 8.2.2 e NBR 8800 4.5.3.1 e)) adotado como {} kN/m³, o mesmo γ do material concreto do programa": "ρ = {0} kg/m³ (NBR 6118 8.2.2 y NBR 8800 4.5.3.1 e)) adoptado como {1} kN/m³, el mismo γ del material hormigón del programa",
+  "{} — cria {}; Editar… muda a armadura": "{0} — crea {1}; Editar… cambia la armadura",
+  "<b>{}</b>  (fck {} MPa)": "<b>{0}</b>  (fck {1} MPa)"
  }
 }

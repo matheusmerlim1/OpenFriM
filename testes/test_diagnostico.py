@@ -127,7 +127,8 @@ def test_cortante_estimativa(tmp_path):
     s = p.sap.secoes["S"]
     pts = {"C": [{"x": 0.0, "P": 0.0, "V2": 100e3, "V3": 0.0, "T": 0.0, "M2": 0.0, "M3": 0.0}]}
     v = SG.cortante(p, 1, pts, "AISC 360-16", "ASD")
-    assert v["eixo"] == "V2" and v["razao"] == pytest.approx(100e3 / (0.6 * 250 * s["AS2"] / 1.67), rel=1e-3)
+    fy = p.sap.materiais[s["Material"]]["Fy"]                     # A36 do SAP2000: 36 ksi = 248,21 MPa
+    assert v["eixo"] == "V2" and v["razao"] == pytest.approx(100e3 / (0.6 * fy * s["AS2"] / 1.67), rel=1e-3)
     assert SG.fator_cortante("AISC 360-16", "LRFD")[0] == 0.9
     assert SG.fator_cortante("NBR 8800:2008", "")[0] == pytest.approx(1 / 1.10)
 

@@ -18,7 +18,7 @@ import numpy as np
 
 from nucleo import guarda_corpo as GC
 
-GAMA_ACO = 7.849e-5                          # N/mm³ (o mesmo do aço da biblioteca)
+GAMA_ACO = 7.69729e-5                          # N/mm³ (o mesmo do aço da biblioteca)
 
 
 def _gama(m, s: dict) -> float:

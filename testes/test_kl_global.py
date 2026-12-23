@@ -50,7 +50,8 @@ def test_desligada_nao_muda_nada(tmp_path):
         sec = Secao.do_sap(pj.sap.secoes[SEC])
         assert (sec.kx, sec.ky, sec.kz) == (1.0, 1.0, 1.0)
         assert ("C1", "flamb") not in pj.rodadas
-        ref = NORMAS[norma]["func"](sec, 200000.0, 0.3, 250.0, L, {"C1": [{"x": 0.0, "P": -P, "M2": 0.0, "M3": 0.0,
+        a36 = pj.sap.materiais["A36"]                                   # A36 do SAP2000 (E 199 948, Fy 248,2)
+        ref = NORMAS[norma]["func"](sec, a36["E"], 0.3, a36["Fy"], L, {"C1": [{"x": 0.0, "P": -P, "M2": 0.0, "M3": 0.0,
                                                                           "V2": 0, "V3": 0, "T": 0}]},
                                     r["metodo"])
         assert r["razao"] == pytest.approx(ref.razao, rel=1e-6)

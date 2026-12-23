@@ -49,6 +49,8 @@ def aplicar_combinacoes(proj_ou_modelo, geracao, marcar: bool = False) -> list[s
                 proj.rodadas.pop(k)
         m.combos[c.nome] = {"tipo": "Linear Add", "aco": "Strength" if marcar else (velho or {}).get("aco"),
                             "casos": list(c.casos)}
+        if getattr(c, "majorada", None) is not None:          # origem: gerador de ELU ou de tensões admissíveis
+            m.combos[c.nome]["majorada"] = bool(c.majorada)
         nomes.append(c.nome)
     if marcar:
         for k, d in m.combos.items():

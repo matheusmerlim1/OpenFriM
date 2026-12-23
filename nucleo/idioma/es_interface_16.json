@@ -35,7 +35,6 @@
   "Excel — tabelas de resultados (.xlsx)": "Excel — tablas de resultados (.xlsx)",
   "SAP2000 (.$2k / .sdb)": "SAP2000 (.$2k / .sdb)",
   "Memória do andaime (SMath)": "Memoria del andamio (SMath)",
-  "Salvar o resultado da análise nos formatos escolhidos por último (Word, SMath, PowerPoint, Excel, SAP2000…); a seta abre Salvar como": "Guardar el resultado del análisis en los últimos formatos elegidos (Word, SMath, PowerPoint, Excel, SAP2000…); la flecha abre Guardar como",
   "Em que formatos salvar o resultado da análise (a escolha fica guardada para o próximo Relatório e para o relatório da Análise otimizada):": "En qué formatos guardar el resultado del análisis (la elección queda guardada para el próximo Informe y para el informe del Análisis optimizado):",
   "Salvar tabelas de resultados": "Guardar tablas de resultados",
   "Excel (*.xlsx)": "Excel (*.xlsx)",
@@ -68,7 +67,6 @@
   "Aplicar ao modelo": "Aplicar al modelo",
   "Põe no seu modelo os valores da variante escolhida na tabela (sem escolha: a ótima). Ctrl+Z desfaz.": "Pone en su modelo los valores de la variante elegida en la tabla (sin elección: la óptima). Ctrl+Z deshace.",
   "Gerar relatório comparativo…": "Generar informe comparativo…",
-  "O que aumenta e o que diminui em relação ao modelo atual, por norma, com tabelas e gráficos — nos formatos do Salvar como (aba 7): Word, SMath, Excel": "Qué aumenta y qué disminuye respecto al modelo actual, por norma, con tablas y gráficos — en los formatos de Guardar como (pestaña 7): Word, SMath, Excel",
   "só o modelo atual": "solo el modelo actual",
   "cancelando…": "cancelando…",
   "Erro ao rodar as variantes: ": "Error al ejecutar las variantes: ",
@@ -127,7 +125,11 @@
   "aumenta": "aumenta",
   "diminui": "disminuye",
   "igual": "igual",
-  "Governa": "Gobierna"
+  "Governa": "Gobierna",
+  "Salvar o resultado da análise nos formatos escolhidos por último (Word, SMath, PowerPoint, Excel, SAP2000…); a seta abre Salvar resultados como": "Guardar el resultado del análisis en los últimos formatos elegidos (Word, SMath, PowerPoint, Excel, SAP2000…); la flecha abre Guardar resultados como",
+  "O que aumenta e o que diminui em relação ao modelo atual, por norma, com tabelas e gráficos — nos formatos do Salvar resultados como (aba 7): Word, SMath, Excel": "Qué aumenta y qué disminuye respecto al modelo actual, por norma, con tablas y gráficos — en los formatos de Guardar resultados como (pestaña 7): Word, SMath, Excel",
+  "Salvar resultados como…": "Guardar resultados como…",
+  "Salvar resultados como": "Guardar resultados como"
  },
  "modelos": {
   "barra {}: ligação semirrígida (mola k={}) não suportada pelo solver interno — troque o motor para OpenSees (Analisar → Motor), que tem a mola": "barra {0}: conexión semirrígida (resorte k={1}) no soportada por el solver interno — cambie el motor a OpenSees (Analizar → Motor), que tiene el resorte",

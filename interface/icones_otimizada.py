@@ -1,5 +1,5 @@
-"""Ícones da Análise otimizada e do Salvar como (22/dez), no traço dos demais (interface/icones): traço simples,
-pontos laranja nas extremidades. _icone_novo devolve True quando desenhou."""
+"""Ícones da Análise otimizada e do Salvar resultados como (22/dez), no traço dos demais (interface/icones):
+traço simples, pontos laranja nas extremidades. _icone_novo devolve True quando desenhou."""
 from __future__ import annotations
 
 from PySide6.QtCore import QPointF, QRectF, Qt

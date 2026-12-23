@@ -19,7 +19,7 @@ def test_resumo_tem_maximos_e_barra_critica(tmp_path):
     S33 = min(s["S33Top"], s["S33Bot"])
     assert r["esforcos"]["M3"]["valor"] == pytest.approx(-P * L / 1e6, rel=1e-6)       # kN·m no engaste
     assert r["critica"]["sigma"] == pytest.approx(P * L / S33, rel=1e-6)
-    assert r["critica"]["fy"] == pytest.approx(250.0)                                # A36
+    assert r["critica"]["fy"] == pytest.approx(248.2113)                             # A36 do SAP (36 ksi)
     assert r["tensoes"]["von_mises"]["valor"] >= r["tensoes"]["normal"]["valor"]
     assert r["desloc"]["total"] > 0 and r["reacoes"]["F3"] == pytest.approx(P / 1e3, rel=1e-6)
 

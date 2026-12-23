@@ -50,7 +50,7 @@ def test_campos_aparecem_conforme_a_escolha(j, tmp_path):  # noqa: F811
     j.abrir_carga_clique("no")
     c, f = j.pcc.campos, j.pcc.form
     assert {"fx", "fy", "fz", "mx", "my", "mz", "reparte"} <= set(c) and not f.isRowVisible(c["fx"])
-    j.pcc.definir("direcao", "comp")
+    j.pcc.definir("modo", "comp")
     assert all(f.isRowVisible(c[k]) for k in ("fx", "fy", "fz", "mx", "my", "mz")) and not f.isRowVisible(c["valor"])
     j.pcc.definir("direcao", "X")
     j.pcc.definir("reparte", "total")
@@ -90,7 +90,7 @@ def test_limpar_selecao(j, tmp_path):  # noqa: F811
     m, n, fs = _modelo(j, tmp_path)
     j.abrir_carga_clique("no")
     j.cc_definir_selecao(n[:3])
-    bt = next(b for b in j.pcc.findChildren(QPushButton) if b.text() == "Limpar seleção")
+    bt = next(b for b in j.pcc.findChildren(QPushButton) if b.text() == "Limpar")
     bt.click()
     assert j.cc_sel == [] and "0 nó(s)" in j.pcc.lb_sel.text()
     j.cc_fechar()
@@ -130,7 +130,7 @@ def test_editar_pela_arvore_forca_pontual_e_fixacao(j, tmp_path):  # noqa: F811
     assert j.cc_aplicar()
     j.abrir_carga_clique("no", "P")
     j.cc_definir_selecao([n[1]])
-    j.pcc.definir("direcao", "comp")
+    j.pcc.definir("modo", "comp")
     j.pcc.definir("fx", 1.0)
     j.pcc.definir("mz", 2.0)
     assert j.cc_aplicar()
@@ -145,7 +145,7 @@ def test_editar_pela_arvore_forca_pontual_e_fixacao(j, tmp_path):  # noqa: F811
     menu = {a.text(): a for a in arv.montar_menu(None, arv.item_de(("pontual", "P", 0))).actions()}
     assert "Editar…" in menu
     arv.itemDoubleClicked.emit(arv.item_de(("nodal", "P", 0)), 0)           # força com 2 componentes
-    assert j.cc_tipo == "no" and j.pcc.valores()["direcao"] == "comp" and j.pcc.valores()["mz"] == 2.0
+    assert j.cc_tipo == "no" and j.pcc.valores()["modo"] == "comp" and j.pcc.valores()["mz"] == 2.0
     j.pcc.definir("mz", 0.0)
     assert j.cc_aplicar()
     assert list(m.padroes["P"].nos[0][1]) == [1000.0, 0, 0, 0, 0, 0]

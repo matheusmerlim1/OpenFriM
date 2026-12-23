@@ -6,7 +6,7 @@ Aba "Variáveis e faixas": as variáveis do modelo (nucleo/otimizacao/variaveis)
 cada uma com a caixa de variar, o passo (cotas) ou a ordem/série (perfis) e a barra de faixa (interface/
 otimizada_faixa); normas, fator, motor e combinações; o total de rodadas (produto) com aviso e limite.
 Aba "Resultados": tabela ordenável e gráfico (interface/otimizada_resultados); Aplicar ao modelo (com Ctrl+Z, pela
-janela principal) e Gerar relatório comparativo (nucleo/otimizacao/relatorio, nos formatos do Salvar como).
+janela principal) e Gerar relatório comparativo (nucleo/otimizacao/relatorio, nos formatos do Salvar resultados como).
 As variantes rodam numa linha de fundo (interface/otimizada_rodador) com barra de progresso, tempo restante e
 Cancelar."""
 from __future__ import annotations
@@ -187,7 +187,8 @@ class DialogoOtimizada(QDialog):
         self.bt_aplicar.clicked.connect(lambda: self.aplicar())
         self.bt_relatorio = QPushButton("Gerar relatório comparativo…")
         self.bt_relatorio.setToolTip("O que aumenta e o que diminui em relação ao modelo atual, por norma, com "
-                                     "tabelas e gráficos — nos formatos do Salvar como (aba 7): Word, SMath, Excel")
+                                     "tabelas e gráficos — nos formatos do Salvar resultados como (aba 7): Word, "
+                                     "SMath, Excel")
         self.bt_relatorio.clicked.connect(lambda: self.gerar_relatorio())
         for b in (self.bt_aplicar, self.bt_relatorio):
             b.setEnabled(False)

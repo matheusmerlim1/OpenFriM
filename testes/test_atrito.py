@@ -74,8 +74,12 @@ def test_apoio_tracionado_levanta(tmp_path):
     assert abs(_reacao(p, r, a)["M2"]) == pytest.approx(30.0, rel=1e-3)
 
 
-def test_atrito_que_nao_segura_a_estrutura_da_erro_claro(tmp_path):
+@pytest.mark.parametrize("E", [200000.0, 199947.9788])
+def test_atrito_que_nao_segura_a_estrutura_da_erro_claro(tmp_path, E):
+    """E = 199 947,98 MPa (A36 do SAP2000, 23/dez): a matriz do mecanismo não sai exatamente singular e o solver
+    devolvia deslocamento de 1e12 mm em vez do erro (regressão)."""
     p, (a, _, c) = _viga(tmp_path, Fx=3000.0)
+    p.sap.materiais["A36"]["E"] = E
     M.definir_atrito(p.sap, a, 0.2)                    # os dois apoios com atrito: 3 kN > μ·ΣN = 2 kN
     with pytest.raises(ValueError, match="não seguram a estrutura"):
         p.rodar(p.combos[0], "1a", "interno")

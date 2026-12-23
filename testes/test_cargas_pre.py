@@ -35,8 +35,8 @@ def test_todo_item_tem_valor_unidade_e_fonte_ou_marca_de_tipico():
 def test_valores_das_normas():
     P = CP.POR_ID
     assert P["pe-aco"].valor == pytest.approx(7850 * G / 1e3, abs=1e-3)            # NBR 8800 4.5.2.9 e)
-    assert P["pe-concreto-armado"].valor == pytest.approx(2500 * G / 1e3, abs=1e-3)  # NBR 8800 4.5.3.1 e)
-    assert P["pe-concreto-simples"].valor == pytest.approx(2400 * G / 1e3, abs=1e-3)
+    assert P["pe-concreto-armado"].valor == 25.0                            # NBR 6118 8.2.2 (decisão de 23/dez)
+    assert P["pe-concreto-simples"].valor == 24.0
     assert [P[f"pe-madeira-d{k}"].valor for k in (20, 30, 40, 50, 60)] == pytest.approx(
         [r * G / 1e3 for r in (500, 625, 750, 850, 1000)], abs=1e-3)                  # NBR 7190-1 Tabela 2
     assert P["pe-fluido-teste"].valor == 10.0 and P["pe-paralelepipedo"].valor == 23.5
@@ -163,3 +163,15 @@ def test_meus_itens_e_padrao_sugerido():
     assert C.padrao_sugerido(m, CP.POR_ID["cn-n0279-plataforma"]) == "LIVE"
     m.padroes["SC"] = M.Padrao("SC", tipo="Live")
     assert C.padrao_sugerido(m, CP.POR_ID["cn-n0279-plataforma"]) == "SC"           # o Live que já existe
+
+
+def test_concreto_armado_igual_ao_material_concreto():
+    """Decisão de 23/dez ("segue a norma"): o item da biblioteca = γ do material concreto (NBR 6118 8.2.2)."""
+    from nucleo import idioma as I
+    from nucleo.concreto.materiais import GAMA_CONCRETO
+    arm, simp = CP.POR_ID["pe-concreto-armado"], CP.POR_ID["pe-concreto-simples"]
+    assert arm.valor == pytest.approx(GAMA_CONCRETO * 1e6)                         # N/mm³ → kN/m³
+    assert arm.fonte() == "ABNT NBR 6118:2023, 8.2.2" == simp.fonte() and not arm.tipico
+    assert "2 500 kg/m³" in arm.nota and "2 400 kg/m³" in simp.nota
+    for cod in ("en", "es"):
+        assert I._ler(cod).t(arm.nota) != arm.nota, cod

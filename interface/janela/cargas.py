@@ -136,7 +136,8 @@ class CargasMixin:
         self.destaque = ch if len(varios) < 2 else ("membros", tuple(varios))   # Shift/Ctrl: todos realçados
         tipo = ch[0]
         if tipo in ("padrao", "grupo_nodal", "grupo_dist", "peso_proprio", "nodal", "dist", "grupo_area",
-                    "carga_area"):                         # carga de área: vista Cargas com as setas dela (23/dez)
+                    "carga_area", "grupo_carga", "grupos_padrao", "pontual"):
+            # carga de área: vista Cargas com as setas dela (23/dez); grupo de carga: o padrão dele
             self.cb_combo.setCurrentText(ch[1])
             self.cb_vista.setCurrentText("Cargas")
         elif tipo == "resultado":
@@ -225,6 +226,9 @@ class CargasMixin:
         from interface.estudo_pm import arvore_features as AF
         if AF.editar(self, ch):
             return
+        from interface.estudo_pm import arvore_grupos_carga as AG   # grupo de carga / de fixação (23/dez)
+        if AG.editar(self, ch):
+            return
         if ch[0] in ("carga_area", "grupo_area", "area", "grupo_areas"):   # áreas e cargas de área: painel Áreas
             item = (("area", ch[1]) if ch[0] == "area" else ("carga_area", ch[1], ch[2]) if ch[0] == "carga_area"
                     else None)
@@ -285,6 +289,9 @@ class CargasMixin:
         self.abrir_pm(ch[0], editando=ch)
 
     def _arvore_excluir(self, ch):
+        from interface.estudo_pm import arvore_grupos_carga as AG   # grupo de carga / de fixação (23/dez)
+        if AG.excluir(self, ch):
+            return
         if ch[0] == "linga":                              # linga (elemento próprio): interface/lingas_ui
             from interface.lingas_ui import excluir
             return excluir(self, ch)

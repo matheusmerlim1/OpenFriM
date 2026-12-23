@@ -265,12 +265,15 @@ class SimbolosMixin:
             except ValueError:
                 casos = []
             casos = [(p, f) for p, f in casos if p in m.padroes]
-        cor_de = (lambda p: cor_padrao(m, p)) if padroes is not None else (lambda p: "#d81b60")
+        cor_de = (lambda p: cor_padrao(m, p))              # a cor do padrão, a mesma do quadrado da árvore (23/dez)
         pp = [f"{fmt(f * m.padroes[p].peso_proprio)} × peso próprio ({p})" for p, f in casos
               if m.padroes[p].peso_proprio]
         qmax = max([abs(q * f) for p, f in casos for c in m.padroes[p].barras for t in c.trechos for q in t[2:]]
                    + [1e-9])
         dst = self.destaque if self.destaque and self.destaque[0] in ("nodal", "dist") else None
+        from interface.estudo_pm.arvore_grupos_carga import itens_do_grupo   # grupo escolhido na árvore (23/dez)
+        dgr = itens_do_grupo(m, self.destaque)
+        dst = dst or (("grupo",) if dgr else None)
         grupos = {}                                          # cor → (caudas, vetores, linhas, largura)
         rot_p, rot_t, rot_c = [], [], []
         fig = bool(getattr(self, "_setas_fig", False))       # figura da memória: concentradas em destaque
@@ -284,7 +287,7 @@ class SimbolosMixin:
                 b = m.barras.get(c.barra)
                 if b is None:
                     continue
-                cor = "#00b8d4" if dst == ("dist", p, k) else cor_de(p)
+                cor = "#00b8d4" if dst == ("dist", p, k) or ("dist", p, k) in dgr else cor_de(p)
                 caudas, vetores, linhas = g(cor)
                 pi, pj = m.juntas[b["i"]], m.juntas[b["j"]]
                 L = float(np.linalg.norm(pj - pi))
@@ -324,7 +327,7 @@ class SimbolosMixin:
             for k, (j, F) in enumerate(m.padroes[p].nos):
                 if j not in m.juntas:
                     continue
-                cor = "#00b8d4" if dst == ("nodal", p, k) else cor_de(p)
+                cor = "#00b8d4" if dst == ("nodal", p, k) or ("nodal", p, k) in dgr else cor_de(p)
                 caudas, vetores, _ = (conc_c, conc_v, None) if fig else g(cor)
                 Fv = np.asarray(F[:3], float) * fc
                 if np.linalg.norm(Fv) > 0:
@@ -364,8 +367,7 @@ class SimbolosMixin:
                     [k for k in ordem if rot_c[k] != "#00b8d4"]
             for cor in dict.fromkeys(rot_c[k] for k in ordem):
                 ks = [k for k in ordem if rot_c[k] == cor]
-                self._rotulos(pl, P[ks], [rot_t[k] for k in ks], cor="#006064" if cor == "#00b8d4" else
-                              ("#ad1457" if padroes is None else cor))
+                self._rotulos(pl, P[ks], [rot_t[k] for k in ks], cor="#006064" if cor == "#00b8d4" else cor)
         if padroes is not None:
             if casos:
                 pl.add_legend([[p, cor_padrao(m, p)] for p, _ in casos][:14], bcolor="white", face="rectangle",
