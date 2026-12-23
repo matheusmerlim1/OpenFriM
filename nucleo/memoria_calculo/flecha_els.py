@@ -59,19 +59,22 @@ def gerar_servico(padroes: dict, combos: dict | None = None) -> dict:
 def rodadas_servico(proj, analise: str = "1a", motor: str = "interno") -> tuple[dict, bool]:
     """({combo: Rodada}, geradas). Usa as combinações de serviço do modelo (rodando as que faltam); sem nenhuma, gera
     as de fatores 1,0, roda e as tira do modelo de novo (o modelo do usuário não muda)."""
+    from nucleo import cache_disco as CD
     m = proj.sap
     nomes = combos_servico(m)
     if nomes:
         rods = {}
-        for c in nomes:
-            rods[c] = proj.rodadas.get((c, analise)) or proj.rodar(c, analise, motor)
+        with CD.congelado(proj):      # o modelo não muda aqui: o hash dele (cache em disco) uma vez só (rodada 11)
+            for c in nomes:
+                rods[c] = proj.rodadas.get((c, analise)) or proj.rodar(c, analise, motor)
         return rods, False
     novas = {c: casos for c, casos in gerar_servico(m.padroes, m.combos).items() if c not in m.combos}
     rods = {}
     try:
         for c, casos in novas.items():
             m.combos[c] = {"tipo": "Linear Add", "aco": SERVICO, "casos": casos}
-            rods[c] = proj.rodar(c, analise, motor)
+            with CD.congelado(proj):
+                rods[c] = proj.rodar(c, analise, motor)
     finally:
         for c in novas:
             m.combos.pop(c, None)

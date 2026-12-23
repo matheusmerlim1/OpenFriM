@@ -285,9 +285,7 @@ class RelatorioMixin:
     def gerar_relatorio(self, saidas: dict, combos: list[str], vistas: list[str], dados: dict | None = None) -> dict:
         """saidas = {"word"|"smath"|"pptx": caminho}; dados = capa da memória (nucleo/memoria_mc.PADRAO_DADOS) e
         "verificar" (rodar a verificação pela norma se ainda não rodou). Devolve {formato: arquivo gerado}."""
-        from nucleo import memoria_mc
-        from nucleo import relatorio_analise as R
-        from nucleo import cache_disco as CD
+        from nucleo import cache_disco as CD, memoria_mc, relatorio_analise as R
         analise = self.cb_analise.currentData()
         dados = dict(dados or {})
         ativou = CD.pasta(self.proj) is None              # o que não mudou vem do disco (20/dez)
@@ -316,9 +314,11 @@ class RelatorioMixin:
                 pasta.mkdir(parents=True, exist_ok=True)
                 if "word" in saidas:
                     serv = self._garantir_servico(dados, analise) if R.tem(cont, "desloc") else []
+                    pilha.enter_context(CD.congelado(self.proj))   # modelo fixo até o fim: hash 1× (não 1×/figura)
                     figuras = self.imagens_memoria(pasta, combos, vistas, servico=serv,
                                                    deformada=bool(dados.get("deformada_fig")),
                                                    razao_limite=float(dados.get("razao_rotulo") or 0.80))
+            pilha.enter_context(CD.congelado(self.proj))          # sem Word: daqui (rodada 11 de tempo)
             # fotos de cada análise em 4 ângulos: no PowerPoint, no Word (Apêndice B) e no SMath
             pasta_an = Path(next(iter(saidas.values()))).parent / "imagens"
             analises = self.imagens_pptx(pasta_an, combos, vistas) if vistas else []
