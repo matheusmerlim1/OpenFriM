@@ -132,3 +132,24 @@ def test_arquivo_ilegivel_recalcula(tmp_path):
     q = _reaberto(p, tmp_path)
     CD.ativar(q, tmp_path / "cache")
     assert q.rodar("C1", "1a", "interno").final.desloc is not None and not CD.uso(q).get("rodadas")
+
+
+def test_hash_com_atalho_igual_ao_caminho_geral(monkeypatch):
+    """Rodada 7: itens comuns (número, texto, None, vetor, lista, tupla, dict) direto em _itens — os mesmos bytes do
+    caminho geral (_alimentar item a item, como antes)."""
+    import numpy as np
+    dados = [np.float64(1.5), np.int32(3), True, 1, None, "á\udcff", (1, [2.0, {3: np.arange(3), "x": (None,)}]),
+             {1, 2}, np.array([1, "a"], object), b"x", 2j, -0.0, float("nan"), [np.zeros((2, 3))[:, 1]], {(1, 2): [3]},
+             CD.Path("a/b")]
+    rapido = CD.hash_conteudo(dados)
+
+    def geral(h, seq, pilha):
+        for v in seq:
+            CD._alimentar(h, v, pilha)
+    monkeypatch.setattr(CD, "_itens", geral)
+    assert CD.hash_conteudo(dados) == rapido
+    lista = [1, 2]
+    lista.append(lista)
+    monkeypatch.undo()
+    with pytest.raises(CD.NaoHashavel):
+        CD.hash_conteudo(lista)

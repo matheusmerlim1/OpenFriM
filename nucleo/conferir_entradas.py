@@ -177,7 +177,8 @@ def _cargas(m, soltos: set) -> list[dict]:
             a, b = nrm
             mx = np.maximum(a, b)
             ok = ~((a == 0) & (b == 0)) & ~(mx > LIMITE["no"]) & ~((mx > 0) & (mx < MINIMO_KN)) & ~np.isnan(mx)
-            idx = [k for k, (j, _) in enumerate(p.nos) if not ok[k] or j in soltos or j not in m.juntas]
+            okl, J = ok.tolist(), m.juntas            # lista: ok[k] do numpy custava ~1 µs × 100 mil (rodada 7)
+            idx = [k for k, ((j, _), o) in enumerate(zip(p.nos, okl)) if not o or j in soltos or j not in J]
         for k, (j, F) in (enumerate(p.nos) if nrm is None else ((k, p.nos[k]) for k in idx)):
             if nrm is None:
                 F = np.asarray(F, float)
