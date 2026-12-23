@@ -31,9 +31,22 @@ def _forcas_barras(geo, w: np.ndarray) -> np.ndarray:
     """(m, 3) resultante global w·L de cada barra (eixos de solver.eixos_locais, em lote)."""
     if not len(w) or not w.any():
         return np.zeros((len(w), 3))
-    from .opensees import eixos_lote
-    x, y, z, L = eixos_lote(geo)
+    x, y, z, L = _eixos(geo)
     return (w[:, :1] * x + w[:, 1:2] * y + w[:, 2:3] * z) * L[:, None]
+
+
+def _eixos(geo):
+    """opensees.eixos_lote da malha, guardado nela: a geometria do molde é a mesma em todas as combinações (rodada
+    11 de tempo: eram 30 mil barras varridas por combinação no andaime grande). "_" = fora do hash do cache."""
+    from .opensees import eixos_lote
+    g = getattr(geo, "__dict__", None)
+    if g is None:
+        return eixos_lote(geo)
+    ch = (len(geo.nos), len(geo.barras))
+    c = g.get("_eixos_equilibrio")
+    if c is None or c[0] != ch:
+        c = g["_eixos_equilibrio"] = (ch, eixos_lote(geo))
+    return c[1]
 
 
 def cargas(mod) -> tuple[np.ndarray, float]:
@@ -47,8 +60,9 @@ def reacoes(mod, res) -> np.ndarray:
     """ΣR global (3,): apoios + molas de apoio."""
     geo = _geometria(mod)[0]
     R = np.asarray(res.reacoes, float)[:, :3].sum(axis=0).copy()
-    idx = {n.id: k for k, n in enumerate(geo.nos)}
-    for n, g, k in getattr(geo, "molas", None) or []:
+    molas = getattr(geo, "molas", None) or []
+    idx = {n.id: k for k, n in enumerate(geo.nos)} if molas else {}
+    for n, g, k in molas:
         if g < 3:
             R[g] -= k * float(res.desloc[idx.get(n, n - 1), g])
     return R
