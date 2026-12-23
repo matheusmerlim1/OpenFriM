@@ -165,7 +165,7 @@ def test_secao_para_cria_perfil_no_material_pedido():
     assert M.secao_para(m, "W250X32.7", "A36") == "W250X32.7"                    # já existe: reaproveita
     n = M.secao_para(m, "W250X32.7", "A572Gr50")                                # mesmo perfil, outro aço
     assert n == "W250X32.7-A572Gr50" and m.secoes[n]["Material"] == "A572Gr50"
-    assert m.materiais["A572Gr50"]["Fy"] == 345.0                               # material entrou no modelo
+    assert m.materiais["A572Gr50"]["Fy"] == pytest.approx(344.7379)             # entrou (o do SAP: 50 ksi)
     assert m.secoes[n]["I33"] == m.secoes["W250X32.7"]["I33"]
     assert M.secao_para(m, "W150X29.8", "A992Fy50") == "W150X29.8"               # perfil novo já no aço pedido
     with pytest.raises(ValueError):

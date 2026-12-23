@@ -25,6 +25,7 @@ DIST = ('TABLE:  "FRAME LOADS - DISTRIBUTED"\n' + "".join(
 
 def _projeto(tmp_path, a2mod=None):
     m = NB.novo_modelo()
+    m.materiais["A36"]["E"] = 200000.0            # o modelo medido no SAP2000 tinha E = 200 GPa (não o A36 padrão)
     m.padroes.clear()
     m.secoes["U3"] = secao_parametrica("U3", "C", "A36", 76.2, 38.1, 3.175, 3.175)
     if a2mod is not None:

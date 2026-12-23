@@ -23,7 +23,7 @@ def test_abre_no_material_atual_e_mostra_propriedades(app):
     from interface.material_ui import DialogoMaterial
     d = DialogoMaterial(None, "A572Gr50", bibliotecas=_bibs())
     assert d._mat(d.arvore.currentItem()).nome == "ASTM A572 Gr 50"
-    assert "345" in d.campos["Fy"].text() and "450" in d.campos["Fu"].text() and d.campos["modelo"].text() == "A572Gr50"
+    assert "345" in d.campos["Fy"].text() and "448" in d.campos["Fu"].text() and d.campos["modelo"].text() == "A572Gr50"
     d._ok()
     assert d.escolhido.nome_modelo == "A572Gr50"
 
