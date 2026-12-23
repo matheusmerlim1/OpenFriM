@@ -22,7 +22,8 @@ def _modelo():
         for k, f in enumerate(fs):
             b = m.barras[f]
             L = float(np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]]))
-            casos = [(0.0, L, 1.0, 1.0), (0.0, L, 0.0, 0.0), (0.0, L + 0.999999, 2.0, 2.0), (0.0, L + 1.000001, 2.0, 2.0),
+            casos = [(0.0, L, 1.0, 1.0), (0.0, L, 0.0, 0.0), (0.0, L + 0.999999, 2.0, 2.0),
+                     (0.0, L + 1.000001, 2.0, 2.0),
                      (-1.5, L / 2, 1e9, 1e9), (L / 2, L / 2, 1e-9, 1e-9)]
             p.barras.append(CargaBarra(f, d, [casos[(k + len(nome)) % len(casos)]]))
             p.pontos.append(CargaPonto(f, d, [L, L + 1.0, L + 1.0000001, -1.0, L / 3][k % 5], [0.0, 5e3, 1e12][k % 3]))

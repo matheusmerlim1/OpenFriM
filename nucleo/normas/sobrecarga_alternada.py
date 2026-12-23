@@ -11,8 +11,9 @@ SAP2000 "DESIGN FORCES FOR BEAMS" = 1 093 kN·mm em x = 1 500, contra 783 da an�
 esforços do OpenFriM (3 % = a diferença da própria análise). P, V2, V3, T e M2 não mudam.
 
 A parcela de sobrecarga sai da 1ª ordem de cada padrão vivo (superposição, M3_L = Σ fator·M3 do padrão) — as rodadas
-desses padrões são tiradas de proj.rodadas no fim (não aparecem no relatório); os esforços ficam em proj._vivos. As combinações a mais vão para o
-lote com o nome "<combo>" + MARCA; verificar_modelo devolve o nome original e marca o resultado."""
+desses padrões são tiradas de proj.rodadas no fim (não aparecem no relatório); os esforços ficam em proj._vivos. As
+combinações a mais vão para o lote com o nome "<combo>" + MARCA; verificar_modelo devolve o nome original e marca o
+resultado."""
 from __future__ import annotations
 
 import copy

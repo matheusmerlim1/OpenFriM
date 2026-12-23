@@ -138,7 +138,8 @@ def executar_cabos(base, cab: dict[int, list[int]], rodar, analise: str,
                 for e in cab[f]:
                     res.esforcos[e - 1, :] = 0.0
     txt = f"{tx['titulo']}: {len(cab)} {tx['itens']}, {it} iteração(ões)"
-    txt += f" — {tx['frouxos']}: {', '.join(tx['nome'](f) for f in sorted(frouxos))}" if frouxos else f" — {tx['todos']}"
+    txt += (f" — {tx['frouxos']}: {', '.join(tx['nome'](f) for f in sorted(frouxos))}" if frouxos
+            else f" — {tx['todos']}")
     return passos, [txt]
 
 
