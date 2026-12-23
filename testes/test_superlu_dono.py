@@ -77,3 +77,16 @@ def test_fatoracao_de_outra_thread_devolve_a_memoria():
     vaza = rodadas(splu_scipy)                       # o problema: splu direto não devolve
     assert vaza > 300, vaza                          # (se o SciPy corrigir, este teste avisa)
     assert rodadas(SD.splu) < 0.25 * vaza
+
+
+def test_programa_termina_limpo():
+    """As threads donas param no fim (antes: 'Exception ignored … TypeError' na saída e código 120)."""
+    import subprocess
+    from pathlib import Path
+    cod = ("import sys; sys.path.insert(0, '.')\nimport scipy.sparse as sp, numpy as np\n"
+           "from nucleo.superlu_dono import splu\n"
+           "lu = splu(sp.identity(5, format='csc'))\n"
+           "print(lu.solve(np.ones(5)).sum())\n")
+    r = subprocess.run([sys.executable, "-P", "-c", cod], cwd=Path(__file__).resolve().parent.parent,
+                       capture_output=True, text=True, timeout=120)
+    assert r.returncode == 0 and r.stdout.strip() == "5.0" and "Exception" not in r.stderr, r.stderr

@@ -12,6 +12,7 @@ de qualquer thread, como antes. Várias donas (criadas sob demanda, até o nº d
 paralelo. É a mesma fatoração do splu, com os mesmos números. Sem threads (navegador/Pyodide), o splu direto."""
 from __future__ import annotations
 
+import atexit
 import os
 import queue
 import sys
@@ -34,6 +35,8 @@ class _Dona:
     def _laco(self):
         while True:
             tarefa = self.fila.get()
+            if tarefa is None:                  # fim do programa (_parar)
+                return
             tarefa()
             del tarefa                      # a fatoração solta (no _soltar) morre aqui, nesta thread
 
@@ -54,6 +57,18 @@ class _Dona:
         if "e" in saida:
             raise saida["e"]
         return saida["r"]
+
+
+@atexit.register
+def _parar() -> None:
+    """Fim do programa: as donas terminam antes do interpretador (thread parada no meio do fim sujava a saída)."""
+    with _trava:
+        donas = list(_donas)
+        _donas.clear()
+    for d in donas:
+        d.fila.put(None)
+    for d in donas:
+        d.thread.join(timeout=2.0)
 
 
 def _escolher() -> _Dona:
