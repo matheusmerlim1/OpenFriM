@@ -1,8 +1,9 @@
 """Várias combinações ao mesmo tempo (16/dez: andaime real com ~25 combinações): quantas rodadas cabem em 1/6 da RAM
 livre (regra do projeto) e a execução em threads. Os motores externos (OpenSees, Code_Aster) rodam num processo
 próprio cada um — as threads só esperam; a 2ª ordem do solver interno passa quase todo o tempo na fatoração
-(SuperLU/LAPACK, fora do GIL). A 1ª ordem do solver interno fica em sequência: com a fatoração guardada por
-estrutura (nucleo/solver_lote), cada combinação a mais é só montar a carga e resolver.
+(SuperLU/LAPACK, fora do GIL). A 1ª ordem do solver interno também (rodada 10 de tempo): a fatoração guardada por
+estrutura (nucleo/solver_lote) é uma só e as soluções vão em fila na trava dela; o resto de cada combinação (cargas,
+esforços, cabos) anda em paralelo.
 
 Sem threads (navegador/Pyodide) ou com um só trabalhador, roda em sequência, como antes."""
 from __future__ import annotations

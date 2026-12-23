@@ -1,0 +1,48 @@
+"""Rodada 10 de tempo: 1ª ordem do solver interno em threads (projeto_rodadas.em_paralelo) — os mesmos números, BIT A
+BIT, da rodada em sequência, com cabos que afrouxam (estrutura e fatoração novas no meio) e rótulas."""
+import threading
+
+import pytest
+
+from nucleo import paralelo as PA
+from nucleo import projeto_rodadas as PR
+from nucleo import solver_lote as SL
+from nucleo.projeto import Projeto
+from testes import modelos_grandes as MG
+
+
+def _bits(rods):
+    out = []
+    for r in rods:
+        assert not isinstance(r, Exception), r
+        f = r.final
+        out.append((r.combo, f.desloc.tobytes(), f.reacoes.tobytes(), f.esforcos.tobytes(), tuple(r.avisos)))
+    return out
+
+
+def test_interno_1a_em_paralelo():
+    assert PR.em_paralelo("interno", "1a") and PR.em_paralelo("interno", "2a")
+    assert not PR.em_paralelo("pynite", "1a")
+
+
+@pytest.mark.parametrize("fab", [lambda: MG.andaime_grande(3, 1, 2, 6, cabos=True),
+                                 lambda: MG.andaime_grande(3, 1, 2, 5, rotulas=True)])
+def test_threads_iguais_a_sequencia(fab, tmp_path, monkeypatch):
+    m = fab()
+    monkeypatch.setenv("OPENFRIM_SEM_SUPERPOSICAO", "1")      # todas as combinações pelo motor (sem superpor)
+    SL.limpar()
+    seq = Projeto(tmp_path / "a.$2k", tmp_path / "ta", m)
+    monkeypatch.setattr(PA, "trabalhadores", lambda n, mb: 1)
+    ref = _bits(seq.rodar_varias(seq.combos, "1a", "interno"))
+    SL.limpar()
+    par = Projeto(tmp_path / "b.$2k", tmp_path / "tb", m)
+    monkeypatch.setattr(PA, "trabalhadores", lambda n, mb: 3)
+    nomes = set()
+    orig = Projeto.rodar
+
+    def rodar(self, *a, **k):
+        nomes.add(threading.current_thread().name)
+        return orig(self, *a, **k)
+    monkeypatch.setattr(Projeto, "rodar", rodar)
+    assert _bits(par.rodar_varias(par.combos, "1a", "interno")) == ref
+    assert len(nomes) > 1                         # rodou mesmo em várias threads

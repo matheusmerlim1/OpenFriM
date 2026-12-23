@@ -24,9 +24,12 @@ def flambagem_interna(mod: Modelo) -> Resultados:
 
 
 def em_paralelo(motor: str, analise: str) -> bool:
-    """Vale rodar combinações em threads? Motores externos (processo próprio) e a 2ª ordem/flambagem do interno
-    (fatoração fora do GIL). A 1ª ordem do interno reaproveita a fatoração em sequência; o PyNite é Python puro."""
-    return motor in ("opensees", "code_aster") or (motor == "interno" and analise != "1a")
+    """Vale rodar combinações em threads? Motores externos (processo próprio) e o interno (2ª ordem/flambagem: a
+    fatoração fora do GIL; 1ª ordem — rodada 10 de tempo, 23/dez: a fatoração é a mesma, guardada, e a solução fica
+    em fila na trava da estrutura, mas cargas, esforços, reações e as iterações dos cabos de uma combinação andam
+    junto com a solução da outra; andaime grande, 132 combinações em 3 threads: ~20 % menos, mesmos números). O PyNite
+    é Python puro."""
+    return motor in ("opensees", "code_aster", "interno")
 
 
 def rodar_varias(proj, combos: list[str], analise: str, motor: str = "opensees", progresso=None) -> list:
