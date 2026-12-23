@@ -39,16 +39,16 @@ def test_fixacao_dois_grupos_itens_remover_mover_e_desfazer(j, tmp_path):  # noq
     j.cc_itens.clicou.emit(n[3])                                           # clique na lista: realça na vista
     assert j.cc_realce == n[3]
     j.desenhar()
-    j.cc_caixa.bt_novo.click()                                             # Grupo 2: rotulados
+    j.cc_caixa.bt_novo.click()                                             # Grupo2: rotulados
     assert len(_grupos(j)) == 2 and j.cc_sel == []
     j.pcc.definir("apoio", "Rótula (fixo)")
-    j.cc_definir_selecao([n[1], n[3]])                                     # o nó 4 sai do Grupo 1
+    j.cc_definir_selecao([n[1], n[3]])                                     # o nó 4 sai do Grupo1
     j.cc_caixa.lista.setCurrentRow(0)
     assert j.cc_sel == [n[0]] and j.pcc.valores()["apoio"] == "Engaste"
     j.cc_caixa.lista.setCurrentRow(1)
     menu = {a.text(): a for a in j.cc_itens.montar_menu(j.cc_itens.item(0)).actions()}
     assert {"Remover", "Mover para", "Mostrar na vista"} <= set(menu)
-    j.cc_itens.mover.emit([n[1]], 0)                                       # Mover para › Grupo 1
+    j.cc_itens.mover.emit([n[1]], 0)                                       # Mover para › Grupo1
     assert j.cc_sel == [n[3]]
     j.cc_itens.remover.emit([n[3]])
     assert j.cc_sel == []
@@ -56,7 +56,7 @@ def test_fixacao_dois_grupos_itens_remover_mover_e_desfazer(j, tmp_path):  # noq
     assert j.cc_aplicar()
     assert m.restricoes[n[0]] == m.restricoes[n[1]] == (True,) * 6
     assert m.restricoes[n[3]] == (True, True, True, False, False, False)
-    assert [g["nome"] for g in m.grupos_fixacao] == ["Grupo 1", "Grupo 2"]
+    assert [g["nome"] for g in m.grupos_fixacao] == ["Grupo1", "Grupo2"]
     j.abrir_carga_clique("apoio")                                          # reabrir: os 2 grupos e um novo
     assert len(_grupos(j)) == 3 and "Engaste" in _grupos(j)[0] and "Rótula" in _grupos(j)[1]
     j.cc_caixa.lista.setCurrentRow(1)
@@ -64,7 +64,7 @@ def test_fixacao_dois_grupos_itens_remover_mover_e_desfazer(j, tmp_path):  # noq
     j.cc_caixa.pedir_nome(1)
     j.pcc.definir("apoio", "Engaste")                                      # ajustar todo o grupo de uma vez
     assert j.cc_aplicar()
-    assert m.restricoes[n[3]] == (True,) * 6 and [g["nome"] for g in m.grupos_fixacao] == ["Grupo 1", "Rotulados"]
+    assert m.restricoes[n[3]] == (True,) * 6 and [g["nome"] for g in m.grupos_fixacao] == ["Grupo1", "Rotulados"]
     j.desfazer()
     assert j.proj.sap.restricoes[n[3]] == (True, True, True, False, False, False)
 
@@ -169,16 +169,16 @@ def test_arvore_por_grupo_duplo_clique_menu_excluir_e_quadrado_da_cor(j, tmp_pat
     CC.aplicar(m, "apoio", [n[0], n[3]], {"apoio": "Engaste"})
     arv = j.arvore
     arv.carregar(m)
-    g = arv.item_de(("grupo_carga", "DEAD", "Grupo 1"))
+    g = arv.item_de(("grupo_carga", "DEAD", "Grupo1"))
     assert g is not None and "Força 10 kN" in g.text(0) and g.childCount() == 2
     assert g.child(0).data(0, Qt.UserRole) == ("nodal", "DEAD", 0)
-    fx = arv.item_de(("grupo_fixacao", "Grupo 1"))
+    fx = arv.item_de(("grupo_fixacao", "Grupo1"))
     assert fx is not None and "Engaste — nó(s) 1, 4" in fx.text(0)
     assert fx.child(1).data(0, Qt.UserRole) == ("fixacao", n[3])
     arv.itemDoubleClicked.emit(g, 0)                                       # duplo clique: o painel no grupo
-    assert j.cc_ativo() and j.cc_sel == [n[1], n[2]] and j.cc_gr_atual()["nome"] == "Grupo 1"
+    assert j.cc_ativo() and j.cc_sel == [n[1], n[2]] and j.cc_gr_atual()["nome"] == "Grupo1"
     j.cc_fechar()
-    menu = {a.text(): a for a in arv.montar_menu(None, arv.item_de(("grupo_carga", "DEAD", "Grupo 1"))).actions()}
+    menu = {a.text(): a for a in arv.montar_menu(None, arv.item_de(("grupo_carga", "DEAD", "Grupo1"))).actions()}
     assert {"Editar…", "Excluir grupo (Del)"} <= set(menu)
     menu["Excluir grupo (Del)"].trigger()
     assert not m.padroes["DEAD"].nos

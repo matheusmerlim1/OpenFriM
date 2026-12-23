@@ -1,10 +1,10 @@
 """Árvore do estudo: cargas e fixações POR GRUPO (pedido de 23/dez: "cada dead desse é único, ou seja todas as cargas
 eu aplico ele. e aí segue a mesma regra de mostrar o grupo e o ponto ou linha").
 
-Sob cada padrão (DEAD, DEAD2, SC…) os grupos do painel de cargas (nucleo/carga_grupos): "Grupo 1 — Força 10 kN
+Sob cada padrão (DEAD, DEAD2, SC…) os grupos do painel de cargas (nucleo/carga_grupos): "Grupo1 — Força 10 kN
 (Gravidade (−Z)) — 4 nó(s)", e dentro de cada um as cargas (nó/barra) com as chaves de sempre (("nodal", p, k)…).
 Padrão com muitas cargas: uma pasta "Cargas por grupo" criada só ao abrir (como a de antes, arvore_adiada).
-"Acessórios de fixação": um grupo por configuração ("Grupo 1 — Engaste — nós 1, 3, 5, 7"), com os nós dentro.
+"Acessórios de fixação": um grupo por configuração ("Grupo1 — Engaste — nós 1, 3, 5, 7"), com os nós dentro.
 Duplo clique no grupo reabre o painel nele; botão direito › Editar / Excluir; o quadrado do padrão abre a cor."""
 from __future__ import annotations
 
@@ -32,6 +32,21 @@ def _texto_item(arv, m, p, kd, k) -> str:
     return texto_dist(m, pad.barras[k]) if kd == "dist" else texto_ponto(m, pad.pontos[k])
 
 
+def _total(m, p, itens) -> str:
+    """Resultante do grupo, como as pastas de antes: ΣFx/ΣFy/ΣFz nos nós; "total X kN" nas barras."""
+    from interface.estudo_pm.textos import fmt, texto_resultante
+    pad = m.padroes[p]
+    F, tot = [0.0, 0.0, 0.0], 0.0
+    for kd, k in itens:
+        if kd == "nodal":
+            F = [a + float(b) / 1e3 for a, b in zip(F, pad.nos[k][1][:3])]
+        elif kd == "dist":
+            tot += sum((b_ - a_) * (qa + qb) / 2 for a_, b_, qa, qb in pad.barras[k].trechos) / 1e3
+        else:
+            tot += pad.pontos[k].P / 1e3
+    return texto_resultante(F) if any(kd == "nodal" for kd, _ in itens) else f"total {fmt(tot)} kN"
+
+
 def _grupos(arv, pai, m, p):
     from interface.icones import icone
     for g in G.grupos_padrao(m, p):
@@ -40,7 +55,8 @@ def _grupos(arv, pai, m, p):
             desc = G.descricao_carga(m, g["tipo"], g["par"])
         except (ValueError, KeyError, IndexError):
             desc = "—"
-        it = arv._item(pai, f"{g['nome']} — {desc} — {len(g['membros'])} {alvo}", ("grupo_carga", p, g["nome"]))
+        it = arv._item(pai, f"{g['nome']} — {desc} — {len(g['membros'])} {alvo} ({_total(m, p, g['itens'])})",
+                       ("grupo_carga", p, g["nome"]))
         it.setIcon(0, icone("forca" if g["tipo"] in ("no", "momento") else "distribuida", 16))
         it.setToolTip(0, "Duplo clique: abre o painel de cargas neste grupo. Botão direito: Editar / Excluir.")
         for kd, k in g["itens"]:

@@ -69,10 +69,10 @@ def _igual(e: tuple, it: tuple) -> bool:
 
 
 def _nome_livre(usados: set, k: int = 1) -> str:
-    while f"Grupo {k}" in usados:
+    while f"Grupo{k}" in usados:
         k += 1
-    usados.add(f"Grupo {k}")
-    return f"Grupo {k}"
+    usados.add(f"Grupo{k}")
+    return f"Grupo{k}"
 
 
 def ler_carga(m, p: str, kind: str, k: int) -> tuple[str, dict, bool]:
@@ -191,7 +191,8 @@ def _sig_par_fix(par: dict) -> tuple | None:
         ch = CH.normalizar(par.get("chumb")) if par.get("chumbador") and any(r) else None
     except (ValueError, KeyError):
         return None
-    return (tuple(r), None if mu is None else round(mu, 6), json.dumps(ch, sort_keys=True, default=float) if ch else None)
+    return (tuple(r), None if mu is None else round(mu, 6),
+            json.dumps(ch, sort_keys=True, default=float) if ch else None)
 
 
 def grupos_fixacao(m) -> list[dict]:

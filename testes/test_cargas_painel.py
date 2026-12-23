@@ -90,7 +90,7 @@ def test_limpar_selecao(j, tmp_path):  # noqa: F811
     m, n, fs = _modelo(j, tmp_path)
     j.abrir_carga_clique("no")
     j.cc_definir_selecao(n[:3])
-    bt = next(b for b in j.pcc.findChildren(QPushButton) if b.text() == "Limpar seleção")
+    bt = next(b for b in j.pcc.findChildren(QPushButton) if b.text() == "Limpar")
     bt.click()
     assert j.cc_sel == [] and "0 nó(s)" in j.pcc.lb_sel.text()
     j.cc_fechar()

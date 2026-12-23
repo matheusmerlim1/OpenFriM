@@ -1,9 +1,10 @@
 """Grupos no painel de cargas e no de Fixação (pedido de 23/dez: "todas as configurações tem que ter a parte de grupo
 e a parte de seleção, mostrando qual linha foi selecionada ou qual ponto foi selecionado, permitindo editar e remover
-ele depois"). Caixa Grupos (interface/grupos_caixa.CaixaGrupos) acima de Selecionado; em Selecionado, a lista dos
-nós/barras do grupo ativo (id + coordenadas / comprimento): clique realça na vista, Del / botão direito › Remover
-tira, Mover para › passa a outro grupo. Abrir mostra TODOS os grupos que já existem (fixações do modelo, cargas do
-padrão — nucleo/carga_grupos) e um grupo novo; ✓ grava todos os grupos mudados (nucleo/carga_grupos_aplicar).
+ele depois"). Mesma ordem de caixas do Membro estrutural: Tipo → Grupos (interface/grupos_caixa.CaixaGrupos) →
+"Configurações — <grupo>" (o antigo Selecionado) → Parâmetros. Em Configurações, a lista dos nós/barras do grupo
+ativo (id + coordenadas / comprimento): clique realça na vista, Del / botão direito › Remover tira, Mover para ›
+passa a outro grupo. Abrir mostra TODOS os grupos que já existem (fixações do modelo, cargas do padrão —
+nucleo/carga_grupos) e um grupo novo; ✓ grava todos os grupos mudados (nucleo/carga_grupos_aplicar).
 Um grupo só = o painel de antes. (parte de Janela)"""
 from __future__ import annotations
 
@@ -28,11 +29,27 @@ class CargaGruposMixin:
     # ---- montar ------------------------------------------------------------------------------------------------
     def _cc_gr_montar(self):
         from interface.grupos_caixa import CaixaGrupos, CaixaItens
+        from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton
         self.cc_caixa = CaixaGrupos()
+        g = self.cc_g_itens = self.pcc.lb_sel.parentWidget()       # "Selecionado" vira "Configurações — <grupo>"
+        g.setTitle("Configurações — Grupo1")                      # (como a do Membro estrutural)
         lay = self.pcc.layout()
-        lay.insertWidget(lay.indexOf(self.pcc.lb_sel.parentWidget()), self.cc_caixa)
+        lay.insertWidget(lay.indexOf(g), self.cc_caixa)
+        gv = g.layout()
+        self.cc_lb_itens = QLabel("Nós/barras do grupo")
+        gv.insertWidget(0, self.cc_lb_itens)
         self.cc_itens = CaixaItens()
-        self.pcc.lb_sel.parentWidget().layout().insertWidget(1, self.cc_itens)
+        gv.insertWidget(1, self.cc_itens)
+        h = QHBoxLayout()
+        bt_rem = QPushButton("Remover")
+        bt_rem.setToolTip("Tira do grupo os itens marcados na lista (Del)")
+        bt_rem.clicked.connect(lambda: self.cc_gr_remover(self.cc_itens.marcados()))
+        bt = QPushButton("Limpar")
+        bt.setToolTip("Tira todos os nós/barras do grupo (clicar de novo num item na vista tira só ele)")
+        bt.clicked.connect(lambda: self.cc_definir_selecao([]))
+        h.addWidget(bt_rem)
+        h.addWidget(bt)
+        gv.addLayout(h)
         self.cc_caixa.escolheu.connect(self.cc_gr_trocar)
         self.cc_caixa.novo.connect(self.cc_gr_novo)
         self.cc_caixa.excluir.connect(self.cc_gr_excluir)
@@ -75,9 +92,9 @@ class CargaGruposMixin:
     def _nome_novo(self) -> str:
         usados = {g["nome"] for g in self.cc_grupos}
         k = 1
-        while f"Grupo {k}" in usados:
+        while f"Grupo{k}" in usados:
             k += 1
-        return f"Grupo {k}"
+        return f"Grupo{k}"
 
     def _cc_gr_novo_dict(self, tipo: str, par: dict, sel=()) -> dict:
         return {"nome": self._nome_novo(), "cat": categoria(tipo), "tipo": tipo, "par": dict(par), "sel": list(sel),
@@ -259,11 +276,14 @@ class CargaGruposMixin:
         cat = categoria(self.cc_tipo)
         self.cc_caixa.setVisible(cat != "sapata")
         self.cc_itens.setVisible(cat != "sapata")
+        self.cc_lb_itens.setVisible(cat != "sapata")
         self._cc_gr_salvar()
         ks = self._cc_gr_da_cat(cat)
         nomes = [self.cc_grupos[k]["nome"] for k in ks]
         ativo = ks.index(self.cc_gr_ativo) if self.cc_gr_ativo in ks else 0
         self.cc_caixa.encher([self._cc_texto_grupo(self.cc_grupos[k]) for k in ks], ativo)
+        g = self.cc_gr_atual()
+        self.cc_g_itens.setTitle(f"Configurações — {g['nome']}" if g and cat != "sapata" else "Configurações")
         self.cc_itens.encher([(self._cc_texto_item(e), e) for e in self.cc_sel], nomes, ativo)
 
     # ---- aplicar -----------------------------------------------------------------------------------------------

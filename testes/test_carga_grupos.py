@@ -26,7 +26,7 @@ def test_sem_grupo_guardado_um_grupo_por_configuracao_identica():
     CC.aplicar(m, "dist", [fs[1], fs[3]], {"padrao": "DEAD", "direcao": "Gravity", "valor": 1.0})   # L 4000 e 2000
     gs = G.grupos_padrao(m, "DEAD")
     assert [(g["nome"], g["tipo"], g["membros"]) for g in gs] == [
-        ("Grupo 1", "no", [n[1], n[2]]), ("Grupo 2", "no", [n[4]]), ("Grupo 3", "dist", [fs[1], fs[3]])]
+        ("Grupo1", "no", [n[1], n[2]]), ("Grupo2", "no", [n[4]]), ("Grupo3", "dist", [fs[1], fs[3]])]
     assert gs[0]["par"]["direcao"] == "Gravity" and gs[0]["par"]["valor"] == 10.0 and gs[0]["lido"]
     assert "Força 10 kN (Gravidade (−Z))" == G.descricao_carga(m, "no", gs[0]["par"])
 
@@ -56,13 +56,13 @@ def test_aplicar_so_os_mudados_e_desfazer_no_erro():
     CC.aplicar(m, "no", [n[2]], {"padrao": "DEAD", "direcao": "X", "valor": 2.0})
     gs = _do_painel(G.grupos_padrao(m, "DEAD"), "DEAD")
     gs[1].update(sujo=True, sel=[n[2], n[4]], par=dict(gs[1]["par"], valor=5.0))
-    gs.append({"nome": "Grupo 3", "tipo": "dist", "par": {"padrao": "LIVE", "direcao": "-Y", "valor": 2.0},
+    gs.append({"nome": "Grupo3", "tipo": "dist", "par": {"padrao": "LIVE", "direcao": "-Y", "valor": 2.0},
                "sel": [fs[0]], "orig": {}, "sujo": True})
     msgs = aplicar_grupos(m, gs, ["DEAD"])
     nos = m.padroes["DEAD"].nos
     assert nos[0][1][2] == pytest.approx(-1234.567)                                    # o não mudado fica igual
     assert [(j, F[0]) for j, F in nos[1:]] == [(n[2], 5000.0), (n[4], 5000.0)] and len(msgs) == 2
-    assert [r["nome"] for r in m.padroes["DEAD"].grupos] == ["Grupo 1", "Grupo 2"]
+    assert [r["nome"] for r in m.padroes["DEAD"].grupos] == ["Grupo1", "Grupo2"]
     assert m.padroes["LIVE"].grupos[0]["membros"] == [fs[0]] and len(m.padroes["LIVE"].barras) == 1
     antes = [list(F) for _, F in m.padroes["DEAD"].nos]
     gs = _do_painel(G.grupos_padrao(m, "DEAD"), "DEAD")

@@ -10,7 +10,7 @@ interface/janela/carga_clique_campos.py; os GRUPOS (23/dez: vários grupos, cada
 lista dos nós/barras de cada um) em interface/janela/carga_grupos_ui.py; a cor do padrão em carga_cor.py."""
 from __future__ import annotations
 
-from PySide6.QtWidgets import QComboBox, QMessageBox, QPushButton
+from PySide6.QtWidgets import QComboBox, QGroupBox, QHBoxLayout, QMessageBox, QPushButton
 
 from interface.janela.carga_clique_vista import CargaCliqueVistaMixin
 from interface.janela.carga_cor import CargaCorMixin
@@ -36,20 +36,19 @@ class CargaCliqueMixin(CargaGruposMixin, CargaCorMixin, CargaCliqueVistaMixin):
         from interface.esboco.paineis import rolagem
         from interface.esboco.painel_ferramenta import PainelFerramenta
         from interface.janela.carga_clique_norma import GrupoNorma
-        from interface.recolher import tornar_recolhivel
+        from interface.dicas_campos_cargas import registrar
+        from interface.recolher import todas
+        registrar()                                                 # dicas dos campos novos (23/dez)
         self.pcc = PainelFerramenta()
         self.cb_cc_tipo = QComboBox()
         for k, t in CC.TIPOS.items():
             self.cb_cc_tipo.addItem(t, k)
         self.cb_cc_tipo.setToolTip("O que aplicar com o clique")
-        self.pcc.layout().insertWidget(2, self.cb_cc_tipo)
-        bt = QPushButton("Limpar seleção")
-        bt.setToolTip("Tira todos os nós/barras da seleção (clicar de novo num item tira só ele)")
-        bt.clicked.connect(lambda: self.cc_definir_selecao([]))
-        self.pcc.lb_sel.parentWidget().layout().addWidget(bt)
+        self.cc_g_tipo = QGroupBox("Tipo")                         # como "Tipo de membro" no Membro estrutural
+        QHBoxLayout(self.cc_g_tipo).addWidget(self.cb_cc_tipo)
+        self.pcc.layout().insertWidget(1, self.cc_g_tipo)
         self.cc_norma = GrupoNorma()
         self.pcc.layout().insertWidget(self.pcc.layout().indexOf(self.pcc.grupo) + 1, self.cc_norma)
-        tornar_recolhivel(self.cc_norma)
         self.cc_norma.mudou.connect(self._cc_norma_mudou)
         self.cb_cc_tipo.currentIndexChanged.connect(lambda *_: self._cc_trocar_tipo())
         self.pcc.ok.connect(lambda: self.cc_aplicar(False))
@@ -57,6 +56,8 @@ class CargaCliqueMixin(CargaGruposMixin, CargaCorMixin, CargaCliqueVistaMixin):
         self.pcc.cancelar.connect(self.cc_fechar)
         self.pcc.mudou.connect(self._cc_mudou)
         self._cc_gr_montar()                                        # caixa Grupos + itens do grupo (23/dez)
+        todas(self.pcc)                                             # caixas recolhem pelo título, como no Membro
+        self.cc_g_itens.setProperty("titulo_base", "Configurações")
         self.area_cc = rolagem(self.pcc)
         self._cc_par = {"padrao": "", "direcao": "Gravity", "valor": 1.0, "valor_fim": 1.0, "dist": 0.0,
                         "modo": "eixo", "sistema": "global", "plano": "", "sentido": "normal", "ang": 0.0,

@@ -9,6 +9,7 @@ from nucleo.edicao.constantes import FORMAS, GEOMETRIA, REL_I, REL_J
 from nucleo.edicao.secoes import catalogo, secao_parametrica
 from nucleo.edicao.nos_barras import direcao_nome
 from nucleo.edicao.links_cargas import tipo_padrao
+from nucleo import carga_grupos_s2k as _GC                     # grupos de carga/fixação e cor do padrão (23/dez)
 
 
 def _v(x) -> str:
@@ -220,13 +221,11 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
     tab(_T_DESC, [_linha(**d) for d in _desc_s2k(m)])
     tab("PREFERENCES - STEEL DESIGN - AISC 360-16", [_linha(**m.preferencias_aco)] if m.preferencias_aco else [])
     from nucleo.esboco import tabelas_s2k
-    for nome, linhas in tabelas_s2k(m):
-        if linhas:
-            tab(nome, [_linha(**d) for d in linhas])
+    for nome, linhas in tabelas_s2k(m):                          # tab() pula as vazias
+        tab(nome, [_linha(**d) for d in linhas])
     from nucleo import atrito as _AT, chumbadores as _CH, sapatas as _SP   # atrito; chumbador; sapata
     for _md in (_AT, _CH, _SP):
         tab(_md.TABELA, [_linha(**d) for d in _md.linhas_s2k(m, J)])
-    from nucleo import carga_grupos_s2k as _GC                        # grupos de carga/fixação e cor (23/dez)
     tab(_GC.TABELA, [_linha(**d) for d in _GC.linhas_s2k(m, J, F)])
     from nucleo import cabos as _CB, lingas as _LG, so_tracao as _ST   # lingas: elemento próprio; ST: compressão 0
     for _md in (_CB, _LG):
