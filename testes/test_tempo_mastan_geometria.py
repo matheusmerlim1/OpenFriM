@@ -31,9 +31,9 @@ def test_comprimentos_iguais_a_raiz_do_produto_escalar():
     for b in m.barras.values():
         dx = m.juntas[b["j"]] - m.juntas[b["i"]]
         ref.append(math.sqrt(float(dx @ dx)))
-    novo = MM._comprimentos(m)
+    novo = MM.comprimentos_barras(m)                  # o que montar_mastan usa (rodada 8)
     assert np.array_equal(np.array(novo).view(np.int64), np.array(ref).view(np.int64))
-    assert MM._comprimentos(M.novo_modelo()) == []
+    assert MM.comprimentos_barras(M.novo_modelo()) == []
 
 
 def test_barra_no_eixo_igual_ao_caminho_com_offset_nulo(tmp_path):

@@ -7,6 +7,7 @@ from nucleo import areas as AR
 from nucleo.modelo import Barra, Ligacao, Material, Modelo, No, Secao
 from nucleo.sap.constantes import MODS, SAP_PARA_MASTAN, _GDL_NULO_MASTAN, cruz
 from nucleo.sap.modelo_sap import LINK_FATOR, LINK_NULO, ModeloSAP, expandir
+from nucleo.sap.nos_meio_lote import comprimentos_barras
 from nucleo.sap import mastan_cargas as MC
 from nucleo.sap.areas_sap import _areas_na_malha, _tipo_area
 from nucleo.sap.constantes import SINAL_ABAS_U
@@ -154,7 +155,7 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
     from nucleo.sap.eixos_lote import eixos_lote
     from nucleo.solver import beta_eixos
     eixos1, eixos2, _ = _guardado(cache, "eixos", lambda: eixos_lote(m, m.barras))   # = m.local2(f), em lote
-    comps = _guardado(cache, "comprimentos", lambda: _comprimentos(m))   # = √(dx·dx) (rodada 8: numa conta só)
+    comps = _guardado(cache, "comprimentos", lambda: comprimentos_barras(m))   # = √(dx·dx), numa conta só
     for ib, (f, b) in enumerate(m.barras.items()):
         s = m.secoes[b["secao"]]
         xi, xj = m.juntas[b["i"]], m.juntas[b["j"]]
@@ -278,19 +279,6 @@ def _guardado(cache: dict | None, nome: str, conta):
     if ch not in cache:
         cache[ch] = conta()
     return cache[ch]
-
-
-def _comprimentos(m: ModeloSAP) -> list[float]:
-    """math.sqrt(float(dx @ dx)) de cada barra, na ordem de m.barras, numa conta só: o produto escalar do numpy em 3
-    componentes é ((0 + d₀d₀) + d₁d₁) + d₂d₂ e os quadrados nunca são −0,0, então (d₀d₀ + d₁d₁) + d₂d₂ dá os mesmos
-    bits (como nucleo.sap.eixos_lote._norma); np.sqrt e math.sqrt são ambos o arredondamento correto."""
-    from nucleo.sap.eixos_lote import _norma
-    if not m.barras:
-        return []
-    J = m.juntas
-    xi = np.array([J[b["i"]] for b in m.barras.values()], float).reshape(-1, 3)
-    xj = np.array([J[b["j"]] for b in m.barras.values()], float).reshape(-1, 3)
-    return _norma(xj - xi).tolist()
 
 
 def _links_para_analise(m: ModeloSAP):

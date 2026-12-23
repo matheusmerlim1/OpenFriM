@@ -85,7 +85,8 @@ def _conferir_modelo(m: ModeloSAP, aviso, tol: float = 0.5):
     sem = [f for f, b in m.barras.items() if "secao" not in b]
     if sem:
         aviso(f"{len(sem)} barra(s) sem seção atribuída: {', '.join(m.nome_barra(f) for f in sem[:6])}")
-    nulas = [f for f, b in m.barras.items() if np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]]) < 1e-6]
+    from nucleo.sap.nos_meio_lote import comprimentos_barras            # = np.linalg.norm de cada uma, em lote
+    nulas = [f for f, L in zip(m.barras, comprimentos_barras(m)) if L < 1e-6]
     if nulas:
         aviso(f"{len(nulas)} barra(s) de comprimento zero: {', '.join(m.nome_barra(f) for f in nulas[:6])}")
     # nós coincidentes (não são o mesmo nó: as barras de um não se ligam às do outro, como no SAP2000)
@@ -94,8 +95,7 @@ def _conferir_modelo(m: ModeloSAP, aviso, tol: float = 0.5):
         P = np.array([m.juntas[j] for j in ids])
         chave = {}
         pares = []
-        for j, q in zip(ids, np.round(P / tol).astype(np.int64)):
-            k = tuple(q)
+        for j, k in zip(ids, map(tuple, np.round(P / tol).astype(np.int64).tolist())):   # int = np.int64 na chave
             if k in chave:
                 pares.append((chave[k], j))
             else:
