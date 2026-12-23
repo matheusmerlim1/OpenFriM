@@ -33,3 +33,19 @@ def test_chi_do_composto_e_o_da_nbr8800():
     assert composto._chi is nbr8800._chi
     for l0 in np.linspace(0.0, 3.0, 61):
         assert composto._chi(l0) == (0.658 ** (l0 ** 2) if l0 <= 1.5 else 0.877 / l0 ** 2)
+
+
+def test_plano_dividido_mesmos_metodos_no_controle():
+    """interface/esboco/plano.py (397 linhas) dividido: esboço 3D e câmera em plano_camera.PlanoCameraMixin, base
+    do PlanoMixin — o ControleEsboco continua com todos os métodos, cada um num lugar só."""
+    pytest.importorskip("pyvista")
+    from interface.esboco.controle import ControleEsboco
+    from interface.esboco.plano import PlanoMixin
+    from interface.esboco.plano_camera import PlanoCameraMixin
+    assert issubclass(PlanoMixin, PlanoCameraMixin) and issubclass(ControleEsboco, PlanoMixin)
+    movidos = ("_ativar_3d", "_ancorar", "tab_3d", "_txt_base", "normal_a", "camera_normal", "_extensao")
+    for n in movidos:
+        assert n in vars(PlanoCameraMixin) and n not in vars(PlanoMixin)
+        assert getattr(ControleEsboco, n) is vars(PlanoCameraMixin)[n]
+    for n in ("marco", "desfazer", "entrar", "sair", "usar", "novo_plano", "_plano_escolhido"):
+        assert n in vars(PlanoMixin)
