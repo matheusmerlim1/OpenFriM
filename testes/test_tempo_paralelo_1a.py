@@ -46,3 +46,12 @@ def test_threads_iguais_a_sequencia(fab, tmp_path, monkeypatch):
     monkeypatch.setattr(Projeto, "rodar", rodar)
     assert _bits(par.rodar_varias(par.combos, "1a", "interno")) == ref
     assert len(nomes) > 1                         # rodou mesmo em várias threads
+
+
+def test_memoria_por_thread_da_1a_ordem(monkeypatch):
+    """A fatoração é uma só: cada thread da 1ª ordem conta ~2 kB/GDL (medido ~0,9), não os 8 kB/GDL da 2ª ordem."""
+    gdl = 112519
+    assert 2 * 0.0009 * gdl < PA.mb_por_rodada(gdl, "interno", "1a") < PA.mb_por_rodada(gdl, "interno", "2a") / 3
+    monkeypatch.setattr(PA, "ram_livre_mb", lambda: 8400.0)          # 8,4 GB livres: 1/6 = 1,4 GB
+    assert PA.trabalhadores(132, PA.mb_por_rodada(gdl, "interno", "1a")) >= 3
+    assert PA.trabalhadores(132, PA.mb_por_rodada(gdl, "interno", "2a")) == 1
