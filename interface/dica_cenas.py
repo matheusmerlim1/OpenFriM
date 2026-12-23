@@ -38,6 +38,7 @@ CENAS: dict = {
     "remover_tubo": (T.REMOVER, T.remover_tubo),
     "incluir_tubo": (T.INCLUIR, T.incluir_tubo),
     "cabo": (T.CABO, T.cabo),
+    "ligar_tubos": (T.LIGAR, T.ligar_tubos),
     "verificar_abrac": (T.VERIFICAR, T.verificar_abrac),
     "analisar_abrac": (B.ANALISAR, B.analisar_abrac),
     "detalhes_verif": (B.DETALHES, B.detalhes_verif),
@@ -59,6 +60,7 @@ for _m in _especificas():                          # cenas específicas dos bot�
     CENAS.update(_m.CENAS)
 POR_NOME: dict = {"Verificar abraçadeiras": "verificar_abrac", "Analisar abraçadeiras": "analisar_abrac",
                   "Cargas EN 12811-1": "cargas_en", "Verificar norma": "verificar_norma",
+                  "Ligar tubos do andaime nas abraçadeiras": "ligar_tubos",
                   "Dividir a tela": "dividir_tela", "Cargas": "cargas",
                   # 23/dez: ícones repetidos (tabela, norma, diagnóstico, distribuída) — cada botão com a sua cena
                   "Conferir entradas": "conferir_entradas", "Diagnóstico": "diagnostico", "Ver todas as cargas":

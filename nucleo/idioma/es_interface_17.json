@@ -72,7 +72,10 @@
   "Editar o tubo: Ø e parede quaisquer (Personalizado)": "Editar el tubo: Ø y pared cualesquiera (Personalizado)",
   "já majorada: × 1,0": "ya mayorada: × 1,0",
   "serviço: × γf 1,4": "servicio: × γf 1,4",
-  "M análise": "M análisis"
+  "M análise": "M análisis",
+  "3 Treliça e pau de carga › Analisar abraçadeiras, com a abraçadeira escolhida": "3 Cercha y pluma de carga › Analizar abrazaderas, con la abrazadera elegida",
+  "Pau de carga e andaime: treliça de N tubos, torre, andaime, contraventamento, ajuste tubo a tubo, cabos, cargas e verificação pela EN 12811-1": "Pluma de carga y andamio: cercha de N tubos, torre, andamio, arriostramiento, ajuste tubo a tubo, cables, cargas y verificación por la EN 12811-1",
+  "Tubos soltos do andaime (lidos do SOLIDWORKS, um ao lado do outro): nó em cada eixo e uma barra curta = abraçadeira em cada encontro de tubos encostados": "Tubos sueltos del andamio (leídos de SOLIDWORKS, uno al lado del otro): un nudo en cada eje y una barra corta = abrazadera en cada encuentro de tubos en contacto"
  },
  "modelos": {
   "Dados da sapata inválidos: {}": "Datos de la zapata inválidos: {0}",

@@ -96,7 +96,7 @@ def test_tema_escuro_desenha(j, tmp_path):
 
 
 def test_seta_do_analisar_abracadeiras_abre_o_mesmo_modo(j, tmp_path):
-    """Uma ferramenta só: a seta do Analisar abraçadeiras (aba Resultados) tem o Verificar abraçadeiras."""
+    """Uma ferramenta só: a seta do Analisar abraçadeiras (aba 3) tem o Verificar abraçadeiras."""
     from interface.janela.abracadeiras import MODOS_ABRAC, menu_abracadeiras
     _aberto(j, tmp_path)
     itens = menu_abracadeiras(j, lambda ic, t, f, d: (t, f))

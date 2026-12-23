@@ -1,5 +1,5 @@
-"""Diálogo "Cargas EN 12811-1" (pedido de 16/dez): botão na aba 5, campos com dica, cria padrões EN_ e combinações
-ENU/ENK, põe a análise em 2ª ordem, não corta texto e erro de entrada não mexe no modelo."""
+"""Diálogo "Cargas EN 12811-1" (pedido de 16/dez): botão na aba 3 (era a 5), campos com dica, cria padrões EN_ e
+combinações ENU/ENK, põe a análise em 2ª ordem, não corta texto e erro de entrada não mexe no modelo."""
 from PySide6.QtGui import QFontMetrics
 from PySide6.QtWidgets import QApplication, QCheckBox, QComboBox, QLabel, QMessageBox, QPushButton
 
@@ -24,7 +24,7 @@ def _andaime(j):
 
 
 def test_botao_e_dialogo_criam_padroes_e_combinacoes(j, monkeypatch):
-    assert "Cargas EN 12811-1" in j.cm.paginas["5 Fixações e cargas"].botoes
+    assert "Cargas EN 12811-1" in j.cm.paginas["3 Treliça e pau de carga"].botoes   # aba 3 (23/dez)
     avisos = []
     monkeypatch.setattr(QMessageBox, "information", lambda *a: avisos.append(a[2]))
     assert U.abrir(j, lambda d: True) is None and "Andaime" in avisos[0]   # sem andaime: avisa

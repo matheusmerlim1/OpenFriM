@@ -7,7 +7,8 @@ interface/janela/abrac_editar.py):
 - Cabo: a linha clicada vira cabo — tracionado trabalha; comprimido fica frouxo (sai do cálculo);
 - Verificar abraçadeiras: todas as abraçadeiras aparecem (bolinhas, com a contagem); clique numa remove; clique em
   dois tubos que se cruzam adiciona uma no cruzamento;
-- Tubo de andaime: linhas do esboço clicadas, Tubos na linha 1 → 2 e ✓: as linhas viram feixes de tubo."""
+- Tubo de andaime: linhas do esboço clicadas, Tubos na linha 1 → 2 e ✓: as linhas viram feixes de tubo;
+- Ligar tubos do andaime nas abraçadeiras: tubos soltos lado a lado ganham nó no eixo e abraçadeira em cada encontro."""
 from __future__ import annotations
 
 from PySide6.QtCore import QPointF
@@ -192,3 +193,31 @@ def tubo_andaime(q):
         q.painel(*_PN[:2], "Tubos na linha", str(n), _PN[2], destaque=e.tem("n2") and not e.tem("ok"))
         q.painel(_PN[0], _PN[1] + 0.25, "Tubo", "Ø48,3 × 3,2", _PN[2], seta=False)
     q.rotulo([("l1", LEG, "linhas do esboço"), ("n2", LEG, "2 tubos juntos"), ("ok", LEG, "✓: tubos de andaime")])
+
+
+# ---- Ligar tubos do andaime nas abraçadeiras (aba 3, grupo Ajustar; saiu do menu Arquivo, 23/dez) ------------------
+_XL, _YL = (0.12, 0.42), (0.2, 0.5, 0.8)
+LIGAR = Cena((("espera", 0.2), ("mostra", "soltos", 0.4), ("ir", 0.75, 0.45), ("clique",), ("mostra", "nos", 0.5),
+              ("mostra", "abrac", 0.8)))
+
+
+def ligar_tubos(q):
+    """Quadro do Ligar tubos: tubos soltos lado a lado (do SOLIDWORKS) → uma abraçadeira em cada encontro."""
+    e = q.e
+    d = 0.02                                                         # o tubo horizontal passa ao lado do montante
+    for x in _XL:
+        q.linha(q.px(x, 0.08), q.px(x, 0.92), EXISTE, 2.2)
+    n = 0
+    for y in _YL:
+        q.linha(q.px(0.04, y), q.px(0.5, y), COR["longarina"], 2.2, e.s("soltos"))
+        for k, x in enumerate(_XL):
+            if e.tem("nos"):
+                q.linha(q.px(x, y), q.px(x, y + d), SELEC, 1.6, e.s("nos"))
+            s = min(max(e.s("abrac") * len(_XL) * len(_YL) - n, 0.0), 1.0)
+            q.ponto(q.px(x, y), r=3.4, s=s)
+            n += 1
+    feitas = int(e.s("abrac") * len(_XL) * len(_YL) + 1e-9)
+    q.botao(0.75, 0.45, "Ligar tubos", apertado=e.cliques > 0)
+    q.texto(q.px(0.98, 0.08), f"{feitas} abraçadeiras", "#37474f", alinh="d", negrito=True)
+    q.rotulo([("soltos", LEG, "tubos soltos, lado a lado"), ("nos", LEG, "nó em cada eixo"),
+              ("abrac", LEG, "abraçadeira em cada encontro")])

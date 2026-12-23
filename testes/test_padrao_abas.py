@@ -3,7 +3,8 @@
 Pilar/Viga de concreto (aba 4) e Tubo de andaime (aba 3) abrem o MESMO painel do Membro estrutural (aba 2), com as
 mesmas caixas na mesma ordem (Tipo de membro → Seleção → Grupos → … → Alinhamento), o mesmo título "Membro
 estrutural — …", o "Editar…" ao lado do tamanho e ✓/✗ no cabeçalho; as abas 2, 3 e 4 têm os botões na ordem criar →
-editar/ajustar → verificar."""
+editar/ajustar → cargas → verificar → material/norma (23/dez: a aba 3 ganhou Cargas EN 12811-1, Analisar
+abraçadeiras e a norma EN 12811-1)."""
 import os
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -75,22 +76,49 @@ def _ordem(j, aba):
     return [b for b in j.cm.paginas[aba].botoes if b != "|"]
 
 
-ETAPAS = ("criar", "ajustar", "verificar", "biblioteca")
+ETAPAS = ("criar", "ajustar", "cargas", "verificar", "biblioteca")
 CRIAR = {"Membro estrutural", "Chapa / Área", "Treliça", "Torre", "Andaime", "Plataforma", "Contraventamento",
          "Mão francesa", "Pega viga", "Guarda-corpo", "Tubo de andaime", "Cabo", "Combinar em treliça",
          "Pilar de concreto", "Viga de concreto", "Laje", "Sapata"}
-VERIFICAR = {"Lista de soldas", "Verificar abraçadeiras", "Verificar lajes"}
-BIBLIOTECA = {"Materiais", "Meus perfis…", "Material concreto", "Norma de concreto"}
+CARGAS = {"Cargas EN 12811-1", "Cargas pré-estabelecidas"}
+VERIFICAR = {"Lista de soldas", "Verificar abraçadeiras", "Analisar abraçadeiras", "Verificar lajes"}
+BIBLIOTECA = {"Materiais", "Meus perfis…", "Material concreto", "Norma de concreto", "EN 12811-1:2003"}
 
 
 def _etapa(b):
-    return ("criar" if b in CRIAR else "verificar" if b in VERIFICAR else "biblioteca" if b in BIBLIOTECA
-            else "ajustar")
+    return ("criar" if b in CRIAR else "cargas" if b in CARGAS else "verificar" if b in VERIFICAR
+            else "biblioteca" if b in BIBLIOTECA else "ajustar")
 
 
 def test_botoes_criar_ajustar_verificar(j):
-    """Abas 2, 3 e 4 na mesma ordem: criar → editar/ajustar → verificar → material/biblioteca/norma."""
+    """Abas 2, 3 e 4 na mesma ordem: criar → editar/ajustar → cargas → verificar → material/biblioteca/norma (a 4
+    não tem botão de ajuste: os seus ajustes são o Editar… dos painéis)."""
     for aba in ("2 Perfil", "3 Treliça e pau de carga", "4 Concreto"):
         etapas = [_etapa(b) for b in _ordem(j, aba)]
         assert etapas == sorted(etapas, key=ETAPAS.index), (aba, list(zip(_ordem(j, aba), etapas)))
-        assert etapas[0] == "criar" and "ajustar" in etapas and "verificar" in etapas, (aba, etapas)
+        assert etapas[0] == "criar" and "verificar" in etapas, (aba, etapas)
+        assert "ajustar" in etapas or aba == "4 Concreto", (aba, etapas)
+    e3 = {_etapa(b) for b in _ordem(j, "3 Treliça e pau de carga")}
+    assert e3 == set(ETAPAS), e3                               # aba 3 tem os 5 grupos (23/dez)
+
+
+def _grupos_na_faixa(pg) -> list[list[str]]:
+    """Botões da página entre os traços (QFrame VLine), na ordem da faixa."""
+    from PySide6.QtWidgets import QFrame, QToolButton
+    grupos, atual = [], []
+    lay = pg.h
+    for k in range(lay.count()):
+        w = lay.itemAt(k).widget()
+        if isinstance(w, QFrame) and w.frameShape() == QFrame.VLine:
+            grupos.append(atual)
+            atual = []
+        elif w is not None:
+            atual += [b.defaultAction().text() for b in ([w] if isinstance(w, QToolButton) else
+                                                         w.findChildren(QToolButton))]
+    return grupos + [atual]
+
+
+def test_aba3_grupos_separados_por_traco(j):
+    """Aba 3: Criar | Ajustar | Cargas de andaime | Verificar | Norma — cada grupo entre traços, como as abas 2 e 4."""
+    from interface.janela.ribbon_trelica import GRUPOS
+    assert _grupos_na_faixa(j.cm.paginas["3 Treliça e pau de carga"]) == [list(v) for v in GRUPOS.values()]

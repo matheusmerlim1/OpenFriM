@@ -178,7 +178,7 @@ def test_diagnostico_barra_abre_o_membro_e_abracadeira(j, tmp_path, monkeypatch)
     chamadas = []
     monkeypatch.setattr(j, "escolher_abracadeira", lambda no: chamadas.append(("no", no)) or True)
     monkeypatch.setattr(j, "abracadeiras", lambda escolher=None: chamadas.append(("dlg", escolher)))
-    assert d.corrigir(1) == "abracadeira" and chamadas[0] == ("no", n[1]) and _aba(j).startswith("7 ")
+    assert d.corrigir(1) == "abracadeira" and chamadas[0] == ("no", n[1]) and _aba(j).startswith("3 ")
     d.close()
 
 

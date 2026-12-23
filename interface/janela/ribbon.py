@@ -12,7 +12,8 @@ from interface.janela.verificar_modelo import botao_verificar
 from interface.janela.otimizada import botao_otimizada
 from interface.janela.salvar_como import botao_relatorio
 from interface.janela.detalhes_verif import botao_detalhes
-from interface.janela.ribbon_soldagem import aba_pau_de_carga, botoes as botoes_soldagem
+from interface.janela.ribbon_soldagem import botoes as botoes_soldagem
+from interface.janela.ribbon_trelica import aba_pau_de_carga
 from interface.janela.constantes import TENSAO_VISTA, VISTAS
 
 
@@ -91,10 +92,7 @@ class RibbonMixin:
                    "Clique nas barras que fecham o piso e dê a carga (kN/m²): vai às vigas (aba Áreas: a tabela)"))
         p.grande(c("vento", "Vento NBR 6123", self.abrir_vento,
                    "Vento pela NBR 6123 como força nas barras: direção, plano e perfis atingidos"))
-        from interface.en12811_ui import abrir as abrir_en12811
-        p.grande(c("abracadeira", "Cargas EN 12811-1", lambda: abrir_en12811(self),
-                   "Andaime pela EN 12811-1: classe de carga, níveis de trabalho, vento, item içado, guarda-corpo e "
-                   "imperfeição → padrões EN_ e combinações ENU (cálculo) / ENK (característica)"))
+        # Cargas EN 12811-1 (só de andaime) foi para a aba 3 (23/dez)
         p.grande(c("gravidade", "Gravidade", lambda: self._arvore_acao("peso_proprio", None),
                    "Peso próprio num padrão de carga"))
         p.separador()
@@ -147,7 +145,7 @@ class RibbonMixin:
         p.widget(self.cb_combo_res, "Combinação")
         p.separador()
         self.ac_res = {}
-        from interface.janela import abracadeiras as jab, chumbador_res as jch, diagnostico as jdg
+        from interface.janela import chumbador_res as jch, diagnostico as jdg
 
         def res(chave, icone_, nome, vista, dica, variantes=()):
             a = c(icone_, nome, lambda v=vista: self.mostrar_resultado(v), dica)
@@ -179,9 +177,7 @@ class RibbonMixin:
         p.grande(self.ac_fig_u)
         p.coluna([c("fadiga", "Fadiga…", self.fadiga, "Fadiga pela AISC 360 Apêndice 3: espectro de combinações e ciclos"),
                   c("icamento", "Içamento…", self.icamento, "Modelo pendurado no gancho (API RP 2A / DNV-ST-N001) e verificação")])
-        p.grande(c("abracadeira", "Analisar abraçadeiras", self.abracadeiras,
-                   "Abraçadeiras do andaime pela EN 12811-1 (Tabela C.1): fator de 0 a 1 em cada conexão (seta: todas, "
-                   "só a maior, clicar num ponto ou verificar/editar)"), jab.menu_abracadeiras(self, c))
+        # Analisar abraçadeiras (só de andaime) foi para a aba 3, grupo Verificar (23/dez)
         p.separador()
         p.coluna([c("filtro", "Filtro do resultado…", self.abrir_filtro,
                     "Colorir só acima/abaixo de um valor ou numa região (o resto fica cinza), como no SOLIDWORKS"),
@@ -222,9 +218,7 @@ class RibbonMixin:
         for _n in _NORMAS:
             p.grande(c("norma", _n, lambda n=_n: self.abrir_referencia(n),
                        f"{_NORMAS[_n]['titulo']}: fatores, equações e o passo a passo da barra mais solicitada"))
-        from nucleo.normas import en12811 as _EN
-        p.grande(c("norma", _EN.NOME, lambda: self.abrir_referencia(_EN.NOME),
-                   f"{_EN.TITULO}: andaime de tubo e abraçadeira — coeficientes, abraçadeiras (Anexo C), tubos (9), flechas"))
+        # EN 12811-1 (norma de andaime) foi para a aba 3, grupo Norma (23/dez); a janela de referência lista todas
         tr = QToolBar("CommandManager", objectName="command_manager")
         tr.setMovable(False)
         tr.addWidget(cm)
