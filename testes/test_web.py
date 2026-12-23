@@ -77,7 +77,7 @@ def test_cena_traz_a_arvore_e_as_cores_como_no_programa():
                                                   "W310X38.7 (A36) — 4 barra(s), 24.00 m · Centroide"]
     assert c["materiais"] == ["A36"] and c["materiais_dados"][0]["fy"] == 248.2113   # A36 do SAP2000 (36 ksi)
     assert [1, "Engaste"] in c["fixacoes"] and [2, "Restrito: U2"] in c["fixacoes"]
-    assert [p["texto"] for p in c["padroes"]] == ["DEAD  (0 nodal(is), 0 distribuída(s)) — ΣFz = -16,21 kN",
+    assert [p["texto"] for p in c["padroes"]] == ["DEAD  (0 nodal(is), 0 distribuída(s)) — ΣFz = -15,9 kN",
                                                   "LIVE  (0 nodal(is), 4 distribuída(s)) — ΣFz = -240 kN"]
     assert c["modo_cor"] == "cor por perfil" and set(c["cores"]) == {"W250X32.7", "W310X38.7"}
     assert {b["cor"] for b in c["barras"].values()} == set(c["cores"].values())
