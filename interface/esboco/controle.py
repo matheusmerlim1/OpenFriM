@@ -21,6 +21,7 @@ from interface.esboco.tela import TelaMixin
 from interface.esboco.cliques import CliquesMixin
 from interface.esboco.relacoes import RelacoesMixin
 from interface.esboco.acoes_membro import AcoesMembroMixin
+from interface.esboco.converter_ui import ConverterMixin
 from interface.esboco.desenho import DesenhoEsbocoMixin
 from interface.esboco.previa import PreviaMixin
 from interface.esboco.barra_contexto import BarraContextoMixin
@@ -52,7 +53,7 @@ from interface.esboco.acoes_grupos import AcoesGruposMixin
 
 
 class ControleEsboco(RecarregarMixin, PlanoMixin, PlanoPMMixin, TelaMixin, CliquesMixin, RelacoesMixin,
-                     AcoesMembroMixin, AcoesGruposMixin, DesenhoEsbocoMixin, PreviaMixin, BarraContextoMixin,
+                     ConverterMixin, AcoesMembroMixin, AcoesGruposMixin, DesenhoEsbocoMixin, PreviaMixin, BarraContextoMixin,
                      EsbocosMixin, AcoesChapaMixin, FaceChapaMixin, AcoesCantoMixin, AcoesSoldagemMixin,
                      AcoesAparoMixin, AcoesReforcoMixin, DesenhoSoldagemMixin, PreviaSoldaMixin,
                      ReferenciaArvoreMixin, AcoesFuroMixin, Previa3DMixin, AcoesCombinarMixin, AcoesGuardaCorpoMixin,

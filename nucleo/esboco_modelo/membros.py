@@ -1,6 +1,7 @@
 """Membro estrutural: linhas ↔ barras, alinhar, importar, mover e remover linhas; tabelas .$2k."""
 from __future__ import annotations
 import numpy as np
+from nucleo.esboco_modelo.regenerar import texto_refs
 from nucleo.esboco_modelo.planos import T_ACESSORIOS, T_ARCOS, T_CANTOS, T_CHAPAS, T_COTAS, T_ESBOCOS, T_LINHAS, T_PLANOS, T_PONTOS, T_RELACOES
 from nucleo.esboco_modelo.linhas import adicionar_linha, esboco_do_modelo, nova_linha
 
@@ -335,11 +336,11 @@ def _pts(lst) -> str:
 def tabelas_s2k(m) -> list[tuple[str, list[dict]]]:
     e = esboco_do_modelo(m)
     pl = [dict(Nome=p.nome, Ox=p.origem[0], Oy=p.origem[1], Oz=p.origem[2], Ux=p.u[0], Uy=p.u[1], Uz=p.u[2],
-               Vx=p.v[0], Vy=p.v[1], Vz=p.v[2]) for p in e["planos"]]
+               Vx=p.v[0], Vy=p.v[1], Vz=p.v[2], Refs=texto_refs(p)) for p in e["planos"]]
     li = [dict(Linha=k + 1, Plano=ln["plano"] or "-", X1=ln["a"][0], Y1=ln["a"][1], Z1=ln["a"][2], X2=ln["b"][0],
                Y2=ln["b"][1], Z2=ln["b"][2], Perfil=ln["perfil"] or "-", Id=ln["id"], Esboco=ln.get("esboco") or "-",
                Construcao="Centro" if ln.get("centro") else ("Sim" if ln.get("construcao") else "Nao"),
-               RefPerfil=_ref_perfil(ln))
+               **_ref_perfil(ln))
           for k, ln in enumerate(e["linhas"])]
     ar = [dict(Id=o["id"], Plano=o["plano"] or "-", Cx=o["c"][0], Cy=o["c"][1], Cz=o["c"][2], Ax=o["a"][0],
                Ay=o["a"][1], Az=o["a"][2], Bx=o["b"][0], By=o["b"][1], Bz=o["b"][2], Nx=o["n"][0], Ny=o["n"][1],
@@ -385,10 +386,11 @@ def _furos_esboco(c) -> str:
     return texto(c)
 
 
-def _ref_perfil(ln) -> str:
-    """Aresta de perfil usada como referência (nucleo.arestas_perfil): "barra:k:n" ou "-"."""
+def _ref_perfil(ln) -> dict:
+    """Aresta de perfil (RefPerfil "barra:k:n") e linha convertida (RefLinha = id da origem), ou "-"."""
     from nucleo.arestas_perfil import texto
-    return texto(ln["ref_perfil"]) if ln.get("ref_perfil") else "-"
+    return {"RefPerfil": texto(ln["ref_perfil"]) if ln.get("ref_perfil") else "-",
+            "RefLinha": ln["ref_linha"]["id"] if ln.get("ref_linha") else "-"}
 
 
 def _trelicas(e) -> tuple[str, list[dict]]:

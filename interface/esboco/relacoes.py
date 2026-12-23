@@ -181,8 +181,10 @@ class RelacoesMixin:
         self.j.desenhar()
 
     def plano_da_cota(self, refs, pos=None):
-        """Plano em que a cota fica: o do esboço; no esboço 3D, um plano que passa pela própria entidade."""
-        if not self.modo3d or self.plano is None:
+        """Plano em que a cota fica: o do esboço; no esboço 3D — ou se a entidade sai do plano do esboço (cota do
+        esboço 3D vista num esboço 2D) — um plano que passa pela própria entidade (23/dez: a altura da coluna saía
+        achatada no pé dela, no plano do piso)."""
+        if self.plano is None or (not self.modo3d and CG.no_plano(self.m, refs, self.plano)):
             return self.plano
         return CG.plano_cota(self.m, refs, self.plano, pos)
 

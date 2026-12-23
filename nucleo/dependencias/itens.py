@@ -9,7 +9,7 @@ TIPOS = {"plano": "Plano", "esboco": "Esboço", "chapa": "Chapa", "recurso_chapa
          "nodal": "Carga nodal", "dist": "Carga distribuída", "pontual": "Carga pontual", "carga_area": "Carga de área",
          "peso_proprio": "Gravidade", "combo": "Combinação", "area": "Área", "linha": "Linha do esboço",
          "arco": "Arco do esboço", "aresta": "Aresta de perfil (referência)", "chapa_carga": "Carga de área da chapa",
-         "entidades_plano": "Esboço solto no plano",
+         "entidades_plano": "Esboço solto no plano", "convertida": "Linha convertida (referência)",
          "sapata": "Sapata"}
 NOMES_RECURSO = {"cortes": "Corte", "furos_assist": "Furo", "chanfros": "Chanfro", "furos_esboco": "Furo"}
 
@@ -57,7 +57,7 @@ def nome(m, item) -> str:
         return f"peso próprio de {item[1]}"
     if t == "area":
         return f"Área {item[1]}"
-    if t in ("linha", "arco", "aresta"):
+    if t in ("linha", "arco", "aresta", "convertida"):
         return f"{'A' if t == 'arco' else 'L'}{item[2]} ({item[1]})"
     if t == "chapa_carga":
         return f"carga de área de {item[1]}"

@@ -69,7 +69,10 @@ def arrastar(m, antigo, novo) -> dict:
     from nucleo.esboco import mover_ponto
     e = garantir(m.esboco)
     if not e["relacoes"] and not e["cotas"]:
-        return mover_ponto(m, antigo, novo)
+        from nucleo.esboco_modelo.regenerar import regenerar
+        r = mover_ponto(m, antigo, novo)
+        regenerar(m)                                        # plano pelo ponto / linha convertida vão junto
+        return r
     S = Sistema(m)
     g = S.grupo_em(antigo)
     if g is None:
@@ -121,6 +124,7 @@ def glifos(m) -> list[tuple[np.ndarray, str]]:
             else:
                 P.append(coord(e, ref + ".c"))
         out.append((np.mean(P, axis=0), GLIFO.get(r["tipo"], "?")))
+    out += [((ln["a"] + ln["b"]) / 2, GLIFO["em_aresta"]) for ln in e["linhas"] if ln.get("ref_linha")]
     return out
 
 

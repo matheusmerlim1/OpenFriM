@@ -31,7 +31,7 @@ class CampoReferencia(QGroupBox):
         h = QHBoxLayout()
         self.campo = QLineEdit()
         self.campo.setReadOnly(True)
-        self.campo.setPlaceholderText("clique num plano, nó ou linha")
+        self.campo.setPlaceholderText("clique num plano, nó/ponto ou linha")
         self.campo.mousePressEvent = lambda ev: self.ativar.emit()
         h.addWidget(self.campo, 1)
         self.bt_limpar = QToolButton()
@@ -163,7 +163,7 @@ class PainelPlano(QWidget):
         v.addStretch(1)
         self.ativo = 0
         self.ativar(0)
-        self.mensagem("Selecione as referências (plano, nó ou linha) na vista ou na árvore.", False)
+        self.mensagem("Selecione as referências (plano, nó/ponto ou linha) na vista ou na árvore.", False)
 
     def ativar(self, k: int):
         self.ativo = k

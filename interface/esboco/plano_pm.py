@@ -6,6 +6,7 @@ import numpy as np
 import pyvista as pv
 from PySide6.QtWidgets import QMessageBox
 
+from interface.esboco import pick_externo as PE
 from interface.esboco.painel_plano import CORES
 from nucleo import arvore_modelo as A
 from nucleo import esboco as S
@@ -17,6 +18,7 @@ class PlanoPMMixin:
 
     criando_plano = False
     previa_planos: list = []
+    ref_sob_pm = None            # nó/ponto/linha sob o cursor (pré-realce)
 
     # ---- abrir / fechar ------------------------------------------------------------------------------------------
     def abrir_plano_pm(self, ref: dict | None = None):
@@ -51,14 +53,14 @@ class PlanoPMMixin:
             self.pmp.receber(ref, PR.texto_ref(self.m, ref))
         else:
             self.atualizar_plano_pm()
-        j.log("Plano: escolha as referências (plano, nó ou linha) na vista ou na árvore; ✓ cria o plano.")
+        j.log("Plano: escolha as referências (plano, nó/ponto ou linha) na vista ou na árvore; ✓ cria o plano.")
         return self.pmp
 
     def fechar_plano_pm(self, redesenhar: bool = True):
         if not self.criando_plano:
             return
         j = self.j
-        self.criando_plano, self.previa_planos, self.plano_sob = False, [], None
+        self.criando_plano, self.previa_planos, self.plano_sob, self.ref_sob_pm = False, [], None, None
         volta = getattr(self, "_volta_pilha", None)
         j.pilha.setCurrentWidget(volta if volta is not None and j.pilha.indexOf(volta) >= 0 else j.pilha.widget(0))
         j.canto.mostrar(getattr(self, "_canto_antes", None) if self.ativo else None)
@@ -90,16 +92,33 @@ class PlanoPMMixin:
     def referencia_plano_pm(self, ref: dict):
         self.pmp.receber(ref, PR.texto_ref(self.m, ref))
 
-    def ref_na_tela(self, x, y) -> dict | None:
-        """O que está sob o clique: nó > linha do esboço > plano (o plano cobre a tela toda, fica por último)."""
+    def ref_na_tela(self, x, y, so_entidade: bool = False) -> dict | None:
+        """O que está sob o clique: nó do modelo > ponto de esboço (ponta de linha/arco, ponto — de qualquer esboço,
+        23/dez: "fala que pode clicar no nó mas não estou conseguindo") > linha > plano (cobre a tela, por último)."""
         jn = self.j.entidade_na_tela(x, y, "nos")
         if jn is not None:
             return {"tipo": "no", "id": jn}
-        k = self.linha_na_tela(x, y)
+        pts = PE.pontos_esboco(S.esboco_do_modelo(self.m))
+        if pts:
+            d = np.linalg.norm(self._tela([q for q, _ in pts]) - np.array([x, y], float), axis=1)
+            k = int(np.argmin(d))
+            if d[k] < PE.TOL_PX:
+                return {"tipo": "ponto", "ref": pts[k][1], "p": tuple(float(v) for v in pts[k][0])}
+        k = PE.linha_qualquer(self, x, y)
         if k is not None:
             return {"tipo": "linha", "id": self.linhas[k]["id"]}
+        if so_entidade:
+            return None
         nome = self.plano_na_tela(x, y)
         return {"tipo": "plano", "nome": nome} if nome else None
+
+    def passar_plano_pm(self, x, y) -> dict | None:
+        """Mouse parado sobre nó/ponto/linha com o PropertyManager Plano aberto: pré-realce (como o SW)."""
+        ref = self.ref_na_tela(x, y, so_entidade=True)
+        if ref != getattr(self, "ref_sob_pm", None):
+            self.ref_sob_pm = ref
+            self.j.desenhar()
+        return ref
 
     def clique_plano_pm(self, x, y):
         ref = self.ref_na_tela(x, y)
@@ -154,6 +173,7 @@ class PlanoPMMixin:
             else:
                 pl.add_mesh(pv.PolyData(np.array([g])), color=cores[k], point_size=16, render_points_as_spheres=True,
                             pickable=False)
+        PE.desenhar_sob(self, pl, getattr(self, "ref_sob_pm", None))
         for p in self.previa_planos:
             C4 = A.retangulo_plano(self.m, p)
             pl.add_mesh(pv.PolyData(C4, faces=[4, 0, 1, 2, 3]), color="#9e9e9e", opacity=0.45, lighting=False,

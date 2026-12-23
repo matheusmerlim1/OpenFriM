@@ -36,6 +36,8 @@ def texto_ref(m, ref: dict | None) -> str:
         e = esboco_do_modelo(m)
         k = next((i for i, ln in enumerate(e["linhas"]) if ln["id"] == ref["id"]), None)
         return f"Linha L{(k if k is not None else -1) + 1}"
+    if ref.get("ref"):                                   # ponto do esboço (ponta de linha, ponto): segue ele
+        return "Ponto {} ({:g}, {:g}, {:g})".format(ref["ref"], *np.round(ref["p"], 1))
     return "Ponto ({:g}, {:g}, {:g})".format(*np.round(ref["p"], 1))
 
 
@@ -56,6 +58,12 @@ def _geo(m, ref):
         if ln is None:
             raise ValueError("a linha escolhida não existe mais")
         return np.asarray(ln["a"], float), np.asarray(ln["b"], float)
+    if ref.get("ref"):
+        from nucleo.relacoes.referencias import coord, entidade
+        e = esboco_do_modelo(m)
+        if entidade(e, ref["ref"].split(".")[0]) is None:
+            raise ValueError(f"o ponto {ref['ref']} não existe mais")
+        return np.asarray(coord(e, ref["ref"]), float)
     return np.asarray(ref["p"], float)
 
 
@@ -97,7 +105,7 @@ def resolver(m, itens: list[dict], inverter_normal: bool = False, nome: str | No
     """(planos novos, mensagem). Lista vazia = não definido: a mensagem diz o que falta (como o amarelo do SW)."""
     itens = [x for x in itens if x and x.get("ref")]
     if not itens:
-        return [], "Selecione as referências (plano, nó ou linha) na vista ou na árvore."
+        return [], "Selecione as referências (plano, nó/ponto ou linha) na vista ou na árvore."
     try:
         geo = [_geo(m, x["ref"]) for x in itens]
         ps = _resolver(itens, geo)
@@ -109,8 +117,15 @@ def resolver(m, itens: list[dict], inverter_normal: bool = False, nome: str | No
     for k, p in enumerate(ps):                           # Plano 1, Plano 2… (o 1º pode ter o nome digitado)
         p = _inverter_normal(p) if inverter_normal else p
         p.nome = nome if (nome and k == 0) else proximo_nome(m, [q.nome for q in out])
+        p.refs, p.idx, p.inv = _so_refs(itens), k, bool(inverter_normal)    # paramétrico (regenerar.py)
         out.append(p)
     return out, "Totalmente definido"
+
+
+def _so_refs(itens) -> list[dict]:
+    import copy
+    return [{k: copy.deepcopy(v) for k, v in x.items() if k in ("ref", "rel", "valor", "inverter", "n")}
+            for x in itens]
 
 
 def _resolver(itens, geo) -> list[Plano]:
