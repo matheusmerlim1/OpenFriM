@@ -17,8 +17,6 @@ from __future__ import annotations
 from contextlib import contextmanager
 
 from interface.esboco.paineis import acender_recarregar
-from nucleo import esboco as S
-from nucleo import trelica3d as T3
 
 SEM_RECARREGAR = {"aparar"}          # ferramentas que já aplicam a cada clique (nada a recarregar)
 PAINEIS = ("plano", "solda", "chapa", "membro", "esboco")
@@ -313,6 +311,3 @@ class RecarregarMixin:
         return True
 
 
-def feature_nova(m, antes: set) -> dict | None:
-    """Feature (treliça/andaime/pega viga…) que apareceu no esboço depois de aplicar."""
-    return next((t for t in T3.lista(S.esboco_do_modelo(m)) if t["nome"] not in antes), None)

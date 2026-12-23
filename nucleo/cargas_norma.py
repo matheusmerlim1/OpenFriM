@@ -298,10 +298,6 @@ def normas() -> list[str]:
     return list(dict.fromkeys(c.norma for c in CARGAS))
 
 
-def da_norma(norma: str) -> list[CargaNorma]:
-    return [c for c in CARGAS if c.norma == norma]
-
-
 def padroes_parametros(c: CargaNorma) -> dict:
     return {p.chave: (next(iter(p.opcoes.values())) if p.opcoes else p.padrao) for p in c.parametros}
 

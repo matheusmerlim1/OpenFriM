@@ -196,9 +196,6 @@ class OpcoesGrafico:
         v = np.asarray(valores, float)
         return (float(v.min()), float(v.max())) if v.size else (0.0, 1.0)
 
-    def tamanho_legenda(self) -> tuple[float, float]:
-        return LEGENDA.get(self.legenda, LEGENDA["Média"])
-
     def fator_deformada(self, d_max: float, tam: float) -> float:
         if self.escala_auto:
             return 0.05 * tam / d_max if d_max > 1e-12 else 1.0

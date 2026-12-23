@@ -76,10 +76,6 @@ class SecoesMateriaisMixin:
             if atual in mats:
                 cb.setCurrentText(atual)
 
-    def _mat_secao(self, nm, mat):
-        self.m.secoes[nm]["Material"] = mat
-        self._editou()
-
     def _secao_catalogo(self):
         p = self.cb_perfil.currentText().strip().upper().replace("PIPE", "Pipe")
         if p not in M.catalogo():

@@ -136,15 +136,6 @@ def distribuir(m, linhas: list, w: float, fora=(), sem_nos=()) -> tuple[list, di
     return dist, conc, sem
 
 
-def trechos_sob_linha(m, linhas: list, fora=()) -> list[tuple[int, float, float]]:
-    """(barra, a, b) — trechos das barras do modelo que ficam sobre a linha (colinear, a ≤ 1 mm), em mm a partir do
-    nó I da barra."""
-    try:
-        return distribuir(m, linhas, 0.0, fora)[0]
-    except ValueError:
-        return []
-
-
 def aplicar(m, t: dict, segs: list, linhas: list, remover) -> list[int]:
     """Gera "só como peso": calcula e confere tudo (erro antes de mexer), tira as barras/cargas anteriores
     (remover = trelica3d.remover_barras — emenda a viga que os postes partiam) e põe a carga. Devolve []."""

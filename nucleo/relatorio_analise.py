@@ -37,15 +37,6 @@ VISTAS_CONTEUDO = {"desloc": ["Deformada"], "esforcos": ["Esforço M3", "Esforç
                    "tensoes": ["Tensão normal", "Tensão de von Mises"], "verificacao": ["Razão (norma)"]}
 
 
-def vista_do_conteudo(vista: str) -> str | None:
-    """Conteúdo a que uma imagem pertence ("Esforço M3" → "esforcos")."""
-    for pre, k in (("Deformada", "desloc"), ("Esforço", "esforcos"), ("Tensão", "tensoes"), ("Razão", "verificacao"),
-                   ("Modo de flambagem", "verificacao")):
-        if vista.startswith(pre):
-            return k
-    return None
-
-
 def tem(conteudo, k: str) -> bool:
     """conteudo None = completo."""
     return conteudo is None or k in conteudo

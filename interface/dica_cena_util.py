@@ -8,7 +8,7 @@ from __future__ import annotations
 import math
 
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QPen, QPolygonF
+from PySide6.QtGui import QColor, QFont, QPen
 
 from interface.dica_quadro import TEXTO
 from interface.dica_texto import caber
@@ -164,11 +164,3 @@ def secao_concreto(q, r: QRectF, cob: float, nb: int, nh: int, phi_c: float = 3.
     return e
 
 
-def seta_poli(q, pts, cor: str, alfa: int = 255):
-    """Polígono cheio (ex.: ponta de seta grossa)."""
-    c = QColor(cor)
-    c.setAlpha(alfa)
-    q.p.setPen(Qt.NoPen)
-    q.p.setBrush(c)
-    q.p.drawPolygon(QPolygonF(list(pts)))
-    q.p.setBrush(Qt.NoBrush)
