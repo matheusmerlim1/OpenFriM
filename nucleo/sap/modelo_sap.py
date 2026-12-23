@@ -265,6 +265,14 @@ def _unidades(T: dict) -> tuple[float, float, str]:
     return fF, fL, u
 
 
+def _nome_inteiro(n, s: str) -> str:
+    """Nome lido como float inteiro sai sem ".0" ("0.0" → "0"); -0.0, notação científica e |n| ≥ 1e15 ficam como
+    lidos (str(int(1e300)) seria um texto de 300 dígitos e -0.0 viraria o mesmo nome de 0.0)."""
+    if type(n) is float and n.is_integer() and abs(n) < 1e15 and "e" not in s and not s.startswith("-0"):
+        return str(int(n))
+    return s
+
+
 class _Rotulos:
     """Nome do SAP2000 (número ou texto) → nº interno; nomes de texto ganham números livres acima dos numéricos.
     Rodada 8 de tempo (23/dez): o nome lido como float (quase todos) é testado sem a expressão regular e lembrado
@@ -289,7 +297,7 @@ class _Rotulos:
             else:
                 self.mapa[s] = prox
                 # junta "0" (lida como 0.0) aparecia como "0.0" nas tabelas e no .$2k exportado (23/dez)
-                self.nomes[prox] = str(int(n)) if type(n) is float and n.is_integer() else s
+                self.nomes[prox] = _nome_inteiro(n, s)
                 prox += 1
 
     def __call__(self, n) -> int:

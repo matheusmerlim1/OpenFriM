@@ -8,6 +8,7 @@ import numpy as np
 
 from nucleo import arvore_modelo as A
 from nucleo.memoria_calculo import calculos as C
+from nucleo.carga_clique import comprimento
 from nucleo.sap.nos_meio_lote import comprimentos_barras
 from testes.modelos_grandes import andaime_grande
 
@@ -34,15 +35,15 @@ def _peso_antigo(m, p):
     for f, b in m.barras.items():
         s = m.secoes[b["secao"]]
         g = m.materiais.get(s.get("Material"), {}).get("gama", 0.0)
-        F[2] -= pad.peso_proprio * float(s.get("Area", 0.0)) * C.comprimento(m, f) * g
+        F[2] -= pad.peso_proprio * float(s.get("Area", 0.0)) * comprimento(m, f) * g
     return F / 1e3
 
 
 def test_comprimentos_iguais_ao_norm():
     m = _modelo()
-    assert comprimentos_barras(m) == [C.comprimento(m, f) for f in m.barras]
+    assert comprimentos_barras(m) == [comprimento(m, f) for f in m.barras]
     fs = list(m.barras)[::3]
-    assert comprimentos_barras(m, fs) == [C.comprimento(m, f) for f in fs]
+    assert comprimentos_barras(m, fs) == [comprimento(m, f) for f in fs]
     assert comprimentos_barras(m, []) == []
 
 

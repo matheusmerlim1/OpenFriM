@@ -29,7 +29,8 @@ class _Antigo:
                 self.mapa[s] = numericos[s]
             else:
                 self.mapa[s] = prox
-                self.nomes[prox] = s
+                self.nomes[prox] = s[:-2] if s.endswith(".0") and s[:-2].lstrip("-").isdigit() and \
+                    not s.startswith("-0") and len(s) < 18 else s   # 23/dez: junta "0.0" aparece como "0"
                 prox += 1
 
     def __call__(self, n) -> int:
@@ -52,6 +53,7 @@ def test_rotulos_iguais_aos_de_antes():
         with pytest.raises(KeyError):
             novo(n)
     assert novo(-0.0) != novo(0.0)                               # ±0,0: textos diferentes, nºs diferentes
+    assert novo.nomes[novo(0.0)] == "0" and novo.nomes[novo(-0.0)] == "-0.0"
 
 
 def test_cargas_nodais_e_sistema_local(tmp_path):
