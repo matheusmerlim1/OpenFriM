@@ -60,25 +60,108 @@ def diagrama(m, linhas: list[dict], comp: str, tamanho: float, fracao: float = 0
     vmax = max((abs(v) for est in por.values() for _, v in est), default=0.0)
     escala = fracao * tamanho / vmax if vmax > 0 else 0.0
     eixo, lado = PLANO[comp]
-    P, F, V, ext = [], [], [], []
-    for f, est in sorted(por.items()):
-        if f not in m.barras or len(est) < 2:
-            continue
-        x1, e2, e3 = m.eixos_sap(f)           # valores na convenção do SAP2000 (no U, 2 e 3 invertidos)
-        w = lado * (e2 if eixo == 2 else e3)
-        pi = np.asarray(m.juntas[m.barras[f]["i"]], float)
-        pts, faces, vals = faixa(pi, x1, w, est, escala)
-        n0 = len(P)
-        P += pts
-        k = 0
-        while k < len(faces):
-            F += [faces[k]] + [n0 + i for i in faces[k + 1:k + 1 + faces[k]]]
-            k += faces[k] + 1
-        V += vals
-        for x, v in {max(est, key=lambda t: t[1]), min(est, key=lambda t: t[1])}:
-            if abs(v) > 0.05 * vmax:
-                ext.append((pi + x * x1 + v * escala * w, v, f))
-    return (np.array(P, float).reshape(-1, 3), np.array(F, int), np.array(V, float), ext)
+    ext = []
+    from nucleo.sap.eixos_lote import eixos_sap_lote
+    fs = [f for f, est in sorted(por.items()) if f in m.barras and len(est) >= 2]
+    X1, E2, E3 = eixos_sap_lote(m, fs)        # = m.eixos_sap(f) barra a barra (SAP2000: no U, 2 e 3 invertidos)
+    W = lado * (E2 if eixo == 2 else E3)
+    B = np.array([m.juntas[m.barras[f]["i"]] for f in fs], float).reshape(-1, 3)
+    lim = 0.05 * vmax
+    for ib, f in enumerate(fs):                # máximo e mínimo de cada barra, na ordem do conjunto (como antes)
+        est = por[f]
+        for x, v in {max(est, key=_valor), min(est, key=_valor)}:
+            if abs(v) > lim:
+                ext.append((ib, x, v, f))
+    if ext:                                    # ponta = (I + x·u) + (v·escala)·w, a conta de antes, em lote
+        ib, x, v = (np.array(c) for c in list(zip(*ext))[:3])
+        pts = B[ib] + x[:, None] * X1[ib] + (v * escala)[:, None] * W[ib]
+        ext = [(p, e[2], e[3]) for p, e in zip(pts, ext)]
+    return faixas_lote(B, X1, W, [por[f] for f in fs], escala) + (ext,)
+
+
+def _valor(t):
+    return t[1]
+
+
+def faixas_lote(B, U, W, ests: list, escala: float) -> tuple:
+    """faixa() de todas as barras de uma vez (rodada 6 de tempo, 23/dez: ~0,6 s por desenho de esforço no andaime
+    de 17 mil barras): (pontos, faces VTK, valores) iguais aos da faixa de cada barra em sequência — as mesmas
+    contas por linha (base + x·u, base + (v·escala)·w, o zero xz = x0 + (x1 − x0)·v0 / (v0 − v1)), os pontos de cada
+    trecho na ordem de faixa() e os índices das faces somados ao nº de pontos antes (testes/test_tempo_diagrama_lote).
+    B, U, W: (barras, 3) ponto I, eixo 1 e direção da faixa; ests: [(x, valor)] de cada barra (≥ 2)."""
+    n_est = np.array([len(e) for e in ests], int)
+    xs = np.array([x for e in ests for x, _ in e], float)
+    vs = np.array([v for e in ests for _, v in e], float)
+    barra = np.repeat(np.arange(len(ests)), n_est)
+    s = np.flatnonzero(barra[:-1] == barra[1:]) if len(barra) > 1 else np.zeros(0, int)
+    x0, x1, v0, v1, b = xs[s], xs[s + 1], vs[s], vs[s + 1], barra[s]
+    ok = ~(np.abs(x1 - x0) < 1e-9)                       # salto (carga concentrada): só a linha vertical
+    x0, x1, v0, v1, b = x0[ok], x1[ok], v0[ok], v1[ok], b[ok]
+    cruza = v0 * v1 < 0
+    npt = np.where(cruza, 6, 4)
+    p = np.cumsum(npt) - npt                             # 1º ponto de cada trecho
+    base, u, w = B[b], U[b], W[b]
+    b0, b1 = base + x0[:, None] * u, base + x1[:, None] * u
+    t0, t1 = b0 + (v0 * escala)[:, None] * w, b1 + (v1 * escala)[:, None] * w
+    P = np.zeros((int(npt.sum()), 3))
+    V = np.zeros(len(P))
+    n, c = np.flatnonzero(~cruza), np.flatnonzero(cruza)
+    for k, (pt, val) in enumerate(((b0, v0), (b1, v1), (t1, v1), (t0, v0))):     # retângulo: a, b, c, d
+        P[p[n] + k], V[p[n] + k] = pt[n], val[n]
+    if len(c):
+        with np.errstate(divide="ignore", invalid="ignore"):
+            xz = x0[c] + (x1[c] - x0[c]) * v0[c] / (v0[c] - v1[c])
+        bz = base[c] + xz[:, None] * u[c]
+        zero = np.zeros(len(c))
+        for k, (pt, val) in enumerate(((b0[c], v0[c]), (t0[c], v0[c]), (bz, zero), (bz, zero), (t1[c], v1[c]),
+                                       (b1[c], v1[c]))):
+            P[p[c] + k], V[p[c] + k] = pt, val
+    F = np.empty((len(p), 8), int)
+    F[:, 0] = F[:, 4] = 3
+    F[:, 1], F[:, 2], F[:, 3] = p, p + 1, p + 2
+    F[:, 5] = np.where(cruza, p + 3, p)
+    F[:, 6] = np.where(cruza, p + 4, p + 2)
+    F[:, 7] = np.where(cruza, p + 5, p + 3)
+    return P, F.reshape(-1).astype(int), V
+
+
+def _eixos2(m, barras, k) -> dict:
+    """{barra: eixo 2 (ou None)} das barras dos trechos k: todas de uma vez (eixos_lote, igual bit a bit a m.eixos;
+    rodada 6 de tempo: ~0,3 s por desenho no andaime de 17 mil barras); a que der erro sozinha fica sem eixos, como
+    antes."""
+    if barras is None:
+        return {}
+    fs = list(dict.fromkeys(int(f) for f in np.asarray(barras)[k].tolist()))
+    ok = [f for f in fs if f in m.barras]
+    out: dict = dict.fromkeys(fs)
+    try:
+        from nucleo.sap.eixos_lote import eixos_lote
+        out.update(zip(ok, eixos_lote(m, ok)[1]))
+    except Exception:  # noqa: BLE001 — barra com dado ruim: uma a uma, como antes
+        for f in ok:
+            try:
+                out[f] = m.eixos(f)[1]
+            except Exception:  # noqa: BLE001
+                out[f] = None
+    return out
+
+
+def _direcoes(U, cache: dict, chaves) -> np.ndarray:
+    """Direção da faixa de cada trecho: o eixo 2 da barra (cache) ou, sem eixos, uma perpendicular qualquer —
+    u × z (ou x, se u quase vertical) / |·|, em lote com as contas de np.cross e np.linalg.norm de um vetor (soma
+    ((0 + w0²) + w1²) + w2², a do produto escalar; 23/dez, testes/test_tempo_diagrama_lote)."""
+    ws = [cache.get(int(f)) for f in chaves] if chaves is not None else [None] * len(U)
+    W = np.empty_like(U)
+    tem = np.array([w is not None for w in ws], bool).reshape(-1)
+    if tem.any():
+        W[tem] = np.array([w for w in ws if w is not None], float).reshape(-1, 3)
+    j = np.flatnonzero(~tem)
+    if len(j):
+        u = U[j]
+        w = np.where((np.abs(u[:, 2]) < 0.99)[:, None], np.cross(u, [0, 0, 1.0]), np.array([1.0, 0, 0]))
+        n = np.sqrt(((0.0 + w[:, 0] * w[:, 0]) + w[:, 1] * w[:, 1]) + w[:, 2] * w[:, 2])
+        W[j] = w / n[:, None]
+    return W
 
 
 def diagrama_elementos(m, pontos, elementos, valores, barras, tamanho: float, fracao: float = 0.08):
@@ -100,21 +183,7 @@ def diagrama_elementos(m, pontos, elementos, valores, barras, tamanho: float, fr
     ok = L >= 1e-9
     k = np.flatnonzero(ok)
     U = U[k] / L[k][:, None]
-    W = np.empty_like(U)
-    cache = {}
-    for j, e in enumerate(k.tolist()):
-        f = int(barras[e]) if barras is not None else None
-        if f not in cache:
-            try:
-                cache[f] = m.eixos(f)[1] if f in m.barras else None
-            except Exception:  # noqa: BLE001
-                cache[f] = None
-        w = cache[f]
-        if w is None:                                            # sem eixos: perpendicular qualquer
-            u = U[j]
-            w = np.cross(u, [0, 0, 1.0]) if abs(u[2]) < 0.99 else np.array([1.0, 0, 0])
-            w = w / np.linalg.norm(w)
-        W[j] = w
+    W = _direcoes(U, _eixos2(m, barras, k), np.asarray(barras)[k].tolist() if barras is not None else None)
     base = P0[A[k]]
     b0, b1 = base + 0.0 * U, base + L[k][:, None] * U
     h = (v[k] * escala)[:, None] * W

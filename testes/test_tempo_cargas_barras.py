@@ -21,8 +21,22 @@ def _trapezio():
     return m
 
 
+def _varias():
+    """Barras com 3, 2, 1 e nenhuma entrada de carga no mesmo padrão (a soma em lote vai entrada a entrada)."""
+    m = MG.portico(3)
+    for f, n in zip(list(m.barras)[:3], (3, 2, 1)):
+        for k in range(n):
+            M.carga_distribuida(m, "Q", f, ("Gravity", "X", "Y")[k], -1.5 + k, 2.0 * k - 0.0, a=100.0 * k)
+    return m
+
+
 MODELOS = {"grade": lambda: MG.andaime_grande(3, 1, 2, 3), "misto": MG.portico_misto, "trapezio": _trapezio,
-           "solto": lambda: MG.andaime_solto(3, 1, 2, 2)}
+           "solto": lambda: MG.andaime_solto(3, 1, 2, 2), "varias": _varias}
+
+
+def _bits(x, y) -> bool:
+    x, y = np.array(x, float), np.array(y, float)
+    return x.shape == y.shape and np.array_equal(x.view(np.int64), y.view(np.int64))
 
 
 def _laco(mod, pend, cg):
@@ -44,7 +58,7 @@ def test_igual_ao_laco_bit_a_bit(nome, monkeypatch):
         velho = _estado(montar_mastan(m, combo)[0])
         monkeypatch.undo()
         for a, b in zip(novo[0], velho[0]):
-            assert all(np.array_equal(np.array(x), np.array(y)) for x, y in zip(a, b))
+            assert all(_bits(x, y) for x, y in zip(a, b))                   # bit a bit (zero com sinal)
         assert novo[1] == velho[1]
 
 

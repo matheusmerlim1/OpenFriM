@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from nucleo import conferir_entradas as CE
 from nucleo.conferir_entradas import _item, _lista
+from nucleo.sem_gc import sem_gc_em
 
 BARRAS_RODAR = 1500          # ao Rodar, a rigidez só é conferida até aqui (~1 s; o botão confere sempre)
 COM_RIGIDEZ_AREA = ("membrana", "placa", "casca")
@@ -131,6 +132,7 @@ def _mecanismo(m, itens: list[dict], rigidez: bool) -> list[dict]:
     return [_item("erro", "apoio", x["texto"], x["nos"], x["barras"]) for x in r]
 
 
+@sem_gc_em
 def verificar(m, rigidez: bool = True) -> list[dict]:
     """Conferir entradas + fixação, carga, material, perfil e mecanismo pela rigidez; erros primeiro."""
     itens = [x for x in CE.conferir(m) if not (x["tipo"] == "modelo" and _substituidos(x["texto"]))]

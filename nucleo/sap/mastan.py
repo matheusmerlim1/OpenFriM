@@ -14,6 +14,9 @@ from nucleo.sap.geometria import (_ligacao, _offset_cardinal, angulo_principal, 
                                   deslocamentos_no, nos_no_meio)
 
 
+_ZERO3 = np.zeros(3)             # offset nulo (só leitura): card + 0,0, a mesma conta de deslocamentos_no
+
+
 def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool = False,
                   rigido_fator: float = 30.0, transladar: bool = True, cargas: dict | None = None,
                   registro: dict | None = None) -> tuple[Modelo, dict]:
@@ -50,11 +53,14 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
                 md[k] = 0.0
         chave = (nm, tuple(round(md[k], 9) for k in MODS))
         if chave not in sec_id:
-            A, I33, I22, J = s["Area"] * md["AMod"], s["I33"] * md["I3Mod"], s["I22"] * md["I2Mod"],                 s["TorsConst"] * md["JMod"]
+            A, I33, I22 = s["Area"] * md["AMod"], s["I33"] * md["I3Mod"], s["I22"] * md["I2Mod"]
+            J = s["TorsConst"] * md["JMod"]
             th = angulo_principal(s)
             if th:                                 # cantoneira etc.: flexão nos eixos principais (o SAP2000 usa I23)
-                c, sn, I23 = math.cos(th), math.sin(th), float(s.get("I23", 0.0) or 0.0) * md["I3Mod"] ** 0.5 * md["I2Mod"] ** 0.5
-                I33, I22 = (c * c * I33 + sn * sn * I22 + 2 * c * sn * I23, sn * sn * I33 + c * c * I22 - 2 * c * sn * I23)
+                c, sn = math.cos(th), math.sin(th)
+                I23 = float(s.get("I23", 0.0) or 0.0) * md["I3Mod"] ** 0.5 * md["I2Mod"] ** 0.5
+                I33, I22 = (c * c * I33 + sn * sn * I22 + 2 * c * sn * I23,
+                            sn * sn * I33 + c * c * I22 - 2 * c * sn * I23)
             d, tf = s.get("t3", 0.0), s.get("tf", 0.0)
             cw = I22 * (d - tf) ** 2 / 4 if s.get("Shape") == "I/Wide Flange" else 0.0
             as2, as3 = (np.inf if md[mk] == 0 else (s.get(k) or np.inf) * md[mk]       # × 0: sem deformação
@@ -144,15 +150,18 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
     # barras
     from nucleo import abracadeira_giro as AG       # abraçadeiras que giram: rótula na ponta do tubo 2 (padrão)
     giro = AG.preparar(m)
-    for f, b in m.barras.items():
+    from nucleo.sap.eixos_lote import eixos_lote
+    from nucleo.solver import beta_eixos
+    eixos2 = eixos_lote(m, m.barras)[1]           # = m.local2(f), todas de uma vez (igual bit a bit)
+    for ib, (f, b) in enumerate(m.barras.items()):
         s = m.secoes[b["secao"]]
         xi, xj = m.juntas[b["i"]], m.juntas[b["j"]]
         dx = xj - xi
         L = math.sqrt(float(dx @ dx))               # = np.linalg.norm (vetor real), sem o custo de chamada
         e1 = dx / L
-        e2 = m.local2(f)
+        e2 = eixos2[ib]
         card = _offset_cardinal(b["cardinal"], s, e2, cruz(e1, e2))
-        oi, oj = deslocamentos_no(m, f)
+        oi, oj = deslocamentos_no(m, f) if b.get("jt_off") else (_ZERO3, _ZERO3)   # sem offset: + 0,0 igual
         di, dj = card + oi, card + oj
         tem_desloc = float(di @ di) > 0 or float(dj @ dj) > 0
         ni_j, nj_j = mapa["juntas"][b["i"]], mapa["juntas"][b["j"]]
@@ -202,15 +211,11 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
                 mapa["ligacoes_rigidas"].append(len(mod.barras))
         nos_b.append(nj)
         # eixos locais do MASTAN2 para β
-        xm = SAP_PARA_MASTAN @ e1
-        from nucleo.solver import eixos_locais
-        R0 = eixos_locais(np.zeros(3), xm, 0.0)
-        y_alvo = SAP_PARA_MASTAN @ e2
-        beta = math.atan2(y_alvo @ R0[2], y_alvo @ R0[1])
         theta = angulo_principal(s)
-        beta += theta                              # y' do elemento = eixo principal (2 girado de θ em torno de 1)
+        # β: y' no eixo 2 do SAP2000 + θ (y' do elemento = eixo principal, 2 girado de θ em torno de 1); R = os eixos
+        # do elemento, os mesmos em todos os trechos (nucleo.solver.beta_eixos: as contas de eixos_locais)
+        beta, R = beta_eixos(SAP_PARA_MASTAN @ e1, SAP_PARA_MASTAN @ e2, theta)
         ids = []
-        R = eixos_locais(np.zeros(3), xm, beta)      # o mesmo em todos os trechos (fora do laço: andaime grande)
         sec_b, mat_b = secao_de(b["secao"], b.get("mod")), mat_id[s["Material"]]
         for k in range(len(cortes) - 1):
             lig_i = _ligacao(AG.liberacoes(m, f, "i", giro), b.get("mola")) if k == 0 else Ligacao()

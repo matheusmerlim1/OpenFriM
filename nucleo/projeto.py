@@ -126,6 +126,7 @@ class Projeto:
         self.rodadas.clear()
         self._vivos.clear()
         self.__dict__.pop("_geometrias", None)
+        self.__dict__.pop("_geometrias_malha", None)
         limpar()
 
     # ---- modelo ------------------------------------------------------------------------------------------------

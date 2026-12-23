@@ -63,8 +63,8 @@ class VistaSecundaria(QWidget):
         self.pl = QtInteractor(self, off_screen=fora_da_tela)
         self.pl.interactor.setMinimumSize(250, 200)
         lay.addWidget(self.pl.interactor, 1)
-        from interface import tema as T
-        __import__("interface.fundo_vista", fromlist=["x"]).pintar(self.pl, j.cfg, j.tema)
+        from interface.fundo_vista import pintar
+        pintar(self.pl, j.cfg, j.tema)
         self.sincronizar()
 
     # ---- listas iguais às da principal --------------------------------------------------------------------------
@@ -140,3 +140,29 @@ class VistaSecundaria(QWidget):
             self.pl.close()
         except Exception:  # noqa: BLE001
             pass
+
+
+def dividir_tela(j, modo: str = "h") -> None:
+    """Como o Options › Windows do SAP2000: "1" = uma vista; "h" = duas lado a lado; "v" = uma sobre a outra.
+    A 2ª vista tem o que mostrar, a combinação e a câmera próprios. (Janela.dividir_tela; saiu de
+    interface/janela/desenho.py, que chegava a 400 linhas.)"""
+    from PySide6.QtCore import Qt
+    if modo not in MODOS:
+        raise ValueError(f"modo de tela inválido: {modo}")
+    if modo == "1":
+        if j.vista2 is not None:
+            v, j.vista2 = j.vista2, None
+            v.fechar()
+            v.setParent(None)
+            v.deleteLater()
+    else:
+        j.divisor.setOrientation(Qt.Horizontal if modo == "h" else Qt.Vertical)
+        if j.vista2 is None:
+            j.vista2 = VistaSecundaria(j, fora_da_tela=j._fora_da_tela)
+            j.divisor.addWidget(j.vista2)
+        tot = max(j.divisor.width() if modo == "h" else j.divisor.height(), 2)
+        j.divisor.setSizes([tot // 2, tot - tot // 2])
+        j.vista2.desenhar()
+    for k, a in getattr(j, "ac_tela", {}).items():
+        a.setChecked(k == modo)
+    j.log(f"Tela: {MODOS[modo].lower()}.")
