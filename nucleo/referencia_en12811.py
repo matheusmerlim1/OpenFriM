@@ -7,10 +7,7 @@ from __future__ import annotations
 from nucleo import abracadeiras as AB
 from nucleo import feixe_conjunto as FC
 from nucleo.normas import en12811 as EN
-
-
-def _br(v, casas=2) -> str:
-    return f"{float(v):.{casas}f}".replace(".", ",")
+from .texto_br import num as _br
 
 
 def _escopo(doc) -> None:

@@ -3,12 +3,10 @@ pela janela Diagnóstico (interface.janela.diagnostico), pelo log e pela seção
 (nucleo.memoria_calculo.gerar → secao_word)."""
 from __future__ import annotations
 
+from .texto_br import num as _n
+
 TIPOS = {"barra": "Barra", "cortante": "Barra (cortante)", "tubo": "Tubo", "abracadeira": "Abraçadeira",
          "flecha": "Flecha"}
-
-
-def _n(v: float, casas: int = 2) -> str:
-    return f"{float(v):.{casas}f}".replace(".", ",")
 
 
 def onde(x: dict) -> str:

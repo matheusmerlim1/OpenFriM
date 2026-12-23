@@ -11,6 +11,7 @@ import html
 from .normas import NORMAS, combinacoes as C
 from .normas import aisc360_16, dnv_c101, nbr8800
 from .referencia_html import DocHtml, eq_html   # noqa: F401 — reexportados (pptx_passo usa referencia.eq_html)
+from .texto_br import num as _br
 
 TOPICOS_GERAIS = ("Como o programa calcula", "Combinações e fatores de carga")
 COMPLEMENTARES = ("EN 12811-1:2003",          # normas de avaliação do andaime, ao lado da norma das barras
@@ -19,11 +20,6 @@ COMPLEMENTARES = ("EN 12811-1:2003",          # normas de avaliação do andaime
 
 def topicos() -> list[str]:
     return list(TOPICOS_GERAIS) + list(NORMAS) + list(COMPLEMENTARES)
-
-
-def _br(v, casas=2) -> str:
-    s = f"{float(v):.{casas}f}".replace(".", ",")
-    return s
 
 
 # ---- conteúdo ---------------------------------------------------------------------------------------------------

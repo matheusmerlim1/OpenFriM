@@ -27,6 +27,7 @@ from functools import lru_cache
 
 from . import composto_elastico as CE
 from .aisc360_16 import Resultado, cb, faixa_momento as _faixa
+from .nbr8800 import _chi                 # χ da NBR 8800 (5.3.3): a mesma curva nos dois
 
 N14762 = "NBR 14762:2010"
 N8800 = "NBR 8800:2008"
@@ -70,10 +71,6 @@ def centro(cd: dict) -> tuple[float, float, str | None]:
         return float(cd["x0_calc"]), float(cd["y0_calc"]), None
     return 0.0, 0.0, ("centro de cisalhamento não calculado (seção aberta): x0 = y0 = 0 na flexo-torção — informe "
                       "x0, y0 no perfil composto")
-
-
-def _chi(l0):
-    return 0.658 ** (l0 ** 2) if l0 <= 1.5 else 0.877 / l0 ** 2
 
 
 def _chi_flt(l0):

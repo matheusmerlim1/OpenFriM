@@ -21,14 +21,11 @@ import math
 from dataclasses import replace
 
 import numpy as np
+from .texto_br import num as _n
 
 COMBO = "ICAM_ESTATICO"
 COLUNAS = ["Barra", "Seção", "L (mm)", "γc", "B1x", "B1y", "Pr (kN)", "Mrx (kN·m)", "Mry (kN·m)", "Eq.",
            "H1-1", "Cortante (G)", "UF"]
-
-
-def _n(v, casas=2) -> str:
-    return f"{float(v):.{casas}f}".replace(".", ",")
 
 
 def secao_corroida(s: dict, c: float, faces: str) -> dict:

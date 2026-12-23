@@ -11,12 +11,9 @@ from . import icamento as IC
 from . import icamento_olhal as OL
 from . import icamento_rigging as RG
 from . import icamento_soldas as SD
+from .texto_br import num as _n
 
 SEM = "sem dados"
-
-
-def _n(v, casas=2) -> str:
-    return f"{float(v):.{casas}f}".replace(".", ",")
 
 
 def _kn(v):

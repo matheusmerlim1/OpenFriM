@@ -4,10 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-
-def _b(v: float, casas: int = 2) -> str:
-    """Número com vírgula decimal (texto do diagnóstico)."""
-    return f"{float(v):.{casas}f}".replace(".", ",")
+from .texto_br import num as _b
 
 
 def _nome_barra(m, f) -> str:

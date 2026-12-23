@@ -12,15 +12,12 @@ from __future__ import annotations
 import math
 
 from nucleo import abracadeiras as AB
+from .texto_br import num as _b
 
 RODAR = "Estimativa com os esforços atuais: rode a análise e o Analisar abraçadeiras de novo para confirmar"
 FATOR_ALTA = 1.5                         # reação "alta": ≥ 1,5 × a média dos apoios
 CLASSE_MAIOR = "BB"                      # ortogonal de maior escorregamento na Tabela C.1 (Fs,k = 25 kN)
 G = 9.81
-
-
-def _b(v: float, casas: int = 2) -> str:
-    return f"{float(v):.{casas}f}".replace(".", ",")
 
 
 def _minusc(s: str) -> str:

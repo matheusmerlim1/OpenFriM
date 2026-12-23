@@ -24,6 +24,7 @@ import numbers
 from . import icamento as IC
 from . import icamento_olhal as OL
 from . import lingas as LG
+from .texto_br import num as _n
 
 PACOTE = IC.PACOTE
 TOPICO = "Içamento — DNV-ST-N001 + AISC 360-16 (completo)"      # tópico da Referência
@@ -115,10 +116,6 @@ def definir_opcoes(m, op: dict) -> None:
 
 
 # ---- critérios --------------------------------------------------------------------------------------------------
-def _n(v, casas=2) -> str:
-    return f"{float(v):.{casas}f}".replace(".", ",")
-
-
 def criterios_tabela(op: dict | None = None) -> list[list[str]]:
     op = completar(op)
     c, faces = op["corrosao_mm"], op["corrosao_faces"]

@@ -22,6 +22,7 @@ import numpy as np
 
 from nucleo import abracadeiras as AB
 from nucleo import diagnostico_sugestoes as SG
+from .texto_br import num as _b
 
 RODAR = "Estimativa com os esforços atuais: rode a análise de novo para confirmar"
 FEMININOS = {"longarina", "travessa", "diagonal", "viga", "transversal", "transv_inf", "coluna", "planta", "planta_inf"}
@@ -35,10 +36,6 @@ NIVEL_CAMPO = {"andaime": "Altura de cada nível", "plataforma": "Altura máx. d
 VERTICAIS = ("montante", "banzo", "coluna", "poste")
 MAX_TUBOS = 6                              # feixe: tenta até n + MAX_TUBOS - 1 tubos
 PERTO = 150.0                              # mm: carga "perto do nó" (abraçadeira encostada ao montante)
-
-
-def _b(v: float, casas: int = 2) -> str:
-    return f"{float(v):.{casas}f}".replace(".", ",")
 
 
 def mapa(m) -> dict | None:
