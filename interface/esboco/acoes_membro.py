@@ -97,8 +97,8 @@ class AcoesMembroMixin:
         from interface.esboco.membro_andaime import modo_tubo
         from interface.esboco.membro_concreto import ELEMENTOS
         tubo = elemento == "tubo"                          # Tubo de andaime (aba 3, 23/dez)
-        self.pmb.lb_titulo.setText("Tubo de andaime" if tubo else
-                                   "Membro estrutural" + (f" — {ELEMENTOS[elemento]}" if elemento else ""))
+        nome = "tubo de andaime" if tubo else ELEMENTOS.get(elemento)   # mesmo título nas abas 2, 3 e 4 (23/dez)
+        self.pmb.lb_titulo.setText("Membro estrutural" + (f" — {nome}" if nome else ""))
         modo_tubo(self.pmb, tubo)
         if elemento and not tubo:
             from nucleo.concreto.biblioteca import primeiro

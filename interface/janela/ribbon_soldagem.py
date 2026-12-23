@@ -90,8 +90,8 @@ def _grandes(j, p, c, grupo):
 
 
 def aba_pau_de_carga(j, cm, c):
-    """Aba 3: gerar a estrutura (Treliça, Torre, Andaime, Contraventamento, Mão francesa, Tubo de andaime) | mexer
-    nos tubos | Cabo."""
+    """Aba 3, na lógica das abas 2 e 4: criar (Treliça, Torre, Andaime, …, Tubo de andaime, Cabo, Combinar) | ajustar
+    os tubos | verificar (abraçadeiras)."""
     p = cm.aba("3 Treliça e pau de carga", "Pau de carga e andaime: treliça de N tubos, torre, andaime, "
                "contraventamento, ajuste tubo a tubo e cabos")
     _grandes(j, p, c, PAU_DE_CARGA[:3] + PLATAFORMA + PAU_DE_CARGA[3:5] + PEGA_VIGA + GUARDA_CORPO)
@@ -100,6 +100,7 @@ def aba_pau_de_carga(j, cm, c):
                           "aço, Ø48,3 × 4,0 alumínio ou outro Ø × parede, e quantos tubos juntos na linha (feixe); "
                           "grupos, material e ✓ como no Membro estrutural")
     p.grande(j.ac_tubo_andaime)
+    _grandes(j, p, c, PAU_DE_CARGA[8:])                     # Cabo: cria elemento → junto dos que criam (23/dez)
     j.ac_combinar = c("trelica", "Combinar em treliça", lambda: j.esb.iniciar_combinar(sorted(j.barras_realcadas())),
                       "Barras soltas (ex.: os membros importados do SOLIDWORKS, um por perfil, linhas partidas) viram "
                       "UMA Treliça editável: o programa reconhece banzos, montantes, diagonais, passo e perfis; escolha "
@@ -107,8 +108,6 @@ def aba_pau_de_carga(j, cm, c):
     p.grande(j.ac_combinar)
     p.separador()
     _grandes(j, p, c, PAU_DE_CARGA[5:8])
-    p.separador()
-    _grandes(j, p, c, PAU_DE_CARGA[8:])
     p.separador()
     j.ac_verificar_abrac = c("abracadeira", "Verificar abraçadeiras", lambda: j.verificar_abracadeiras(),
                              "Mostra todas as abraçadeiras do andaime (bolinhas, com a contagem): clique na bolinha "

@@ -1,7 +1,7 @@
 """Painel Membro estrutural: perfil, rotação, ponto de inserção e o perfil atual da linha."""
 from __future__ import annotations
 import numpy as np
-from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (QCheckBox, QDoubleSpinBox, QFormLayout, QGroupBox, QHBoxLayout, QLabel,
     QPushButton, QToolButton, QVBoxLayout, QWidget)
 from interface.esboco.constantes import NO_MODELO
@@ -35,7 +35,8 @@ class PainelMembro(QWidget):
         lb.setStyleSheet("color: #555;")
         v.addWidget(lb)
         self._atual = None
-        g = QGroupBox("Seleção (como no SOLIDWORKS: norma › tipo › tamanho)")
+        self.titulo_selecao = "Seleção (como no SOLIDWORKS: norma › tipo › tamanho)"
+        g = self.g_selecao = QGroupBox(self.titulo_selecao)
         f = QFormLayout(g)
         self.bt_editar = QPushButton("Editar…")
         self.bt_editar.setToolTip("Editar o perfil: forma, dimensões e raio de concordância — as propriedades (área, "
@@ -49,6 +50,7 @@ class PainelMembro(QWidget):
             cb.setMinimumContentsLength(8)
         self.busca = self.sel.busca                            # todas as normas
         f.addRow(self.sel)
+        MAN.criar(self, f)                                     # tubo no lugar do seletor: só no Tubo de andaime (aba 3)
         hm = QHBoxLayout()                                     # material: como no SW, abre o diálogo Material
         self.lb_material = QLabel("A36")
         self.lb_material.setWordWrap(True)
@@ -68,7 +70,6 @@ class PainelMembro(QWidget):
         v.addWidget(g)
         from interface.esboco import membro_grupos as MGU      # grupos do mesmo perfil (22/dez, SOLIDWORKS)
         MGU.criar_grupos(self, v)
-        MAN.criar(self, v)                                     # só no Tubo de andaime (aba 3)
         MGU.criar_configuracoes(self, v)
         MGU.criar_canto(self, v)
         self.sel.textChanged.connect(self._perfil_mudou)

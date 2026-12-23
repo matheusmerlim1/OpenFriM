@@ -45,7 +45,10 @@
   "linhas do esboço": "sketch lines",
   "2 tubos juntos": "2 tubes together",
   "✓: tubos de andaime": "✓: scaffold tubes",
-  "Mostrar / ocultar na vista (Ctrl+clique no olho da pasta: cada item dela)": "Show / hide in the view (Ctrl+click the folder's eye: each item in it)"
+  "Mostrar / ocultar na vista (Ctrl+clique no olho da pasta: cada item dela)": "Show / hide in the view (Ctrl+click the folder's eye: each item in it)",
+  "Membro estrutural — tubo de andaime": "Structural member — scaffold tube",
+  "Seleção (tubo de andaime: tubo › tubos na linha)": "Selection (scaffold tube: tube › tubes in the line)",
+  "Editar o tubo: Ø e parede quaisquer (Personalizado)": "Edit the tube: any Ø and wall (Custom)"
  },
  "modelos": {
   "Dados da sapata inválidos: {}": "Invalid footing data: {0}",

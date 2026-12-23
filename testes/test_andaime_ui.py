@@ -177,7 +177,8 @@ def test_membro_estrutural_tubo_de_andaime_com_n_tubos(j):
     assert esb.pmb.andaime() is None and esb.pmb.g_andaime.isHidden()        # aba 2: só estrutura metálica
     esb.fechar_membro()
     j.ac_tubo_andaime.trigger()
-    assert esb.membro and esb.pmb.lb_titulo.text() == "Tubo de andaime" and not esb.pmb.g_andaime.isHidden()
+    assert esb.membro and esb.pmb.lb_titulo.text() == "Membro estrutural — tubo de andaime"
+    assert not esb.pmb.g_andaime.isHidden()
     assert esb.pmb.andaime() == (1, 48.3, 3.2) and esb.pmb.sel.isHidden()
     esb.pmb.definir_andaime(3)
     assert not esb.pmb.cb_perfil.isEnabled() and esb.pmb.seletor.secao["Tubos"] == 3   # prévia 3D com 3 tubos
@@ -247,8 +248,8 @@ def test_botao_contraventamento_e_divisoria_dos_grupos(j, monkeypatch):
     n2, n3 = nomes("2 Perfil"), nomes("3 Treliça e pau de carga")   # pedido de 16/dez: aba própria
     assert "Treliça" not in n2 and n2[n2.index("Lista de soldas") + 1] == "|"
     assert n3 == ["Treliça", "Torre", "Andaime", "Plataforma", "Contraventamento", "Mão francesa", "Pega viga",
-                  "Guarda-corpo", "Tubo de andaime", "Combinar em treliça", "|", "Ajustar tubo", "Remover tubo",
-                  "Incluir tubo", "|", "Cabo", "|", "Verificar abraçadeiras"]
+                  "Guarda-corpo", "Tubo de andaime", "Cabo", "Combinar em treliça", "|", "Ajustar tubo",
+                  "Remover tubo", "Incluir tubo", "|", "Verificar abraçadeiras"]      # 23/dez: Cabo junto dos que criam
     # 17/dez: + Pega viga; 18/dez: + Combinar; 22/dez: + Guarda-corpo; 23/dez: + Tubo de andaime (saiu da aba 2)
 
 
@@ -382,3 +383,4 @@ def test_incluir_tubo_mostra_o_tubo_antes_do_ok(j, monkeypatch):
     j.esb.aplicar_solda()
     j.desenhar()
     assert "tubo_novo" not in j.vista.renderer.actors
+    j.ck_perfis.setChecked(True)          # a janela é compartilhada: não deixar o perfil 3D desligado p/ outros testes

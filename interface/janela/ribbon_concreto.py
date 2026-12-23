@@ -23,10 +23,6 @@ ENCAIXES = (botoes_sapata, botoes_cargas_concreto)
 def aba_concreto(j, cm, c) -> object:
     p = cm.aba(TITULO, "Concreto armado: material, pilares, vigas, lajes, sapatas, cargas e a norma "
                        "(NBR 6118 / ACI 318)")
-    p.grande(c("concreto_material", "Material concreto", lambda: A.material(j),
-               "Concreto pela classe (fck) e agregado: Eci e Ecs da NBR 6118 8.2.8, γ = 25 kN/m³, ν = 0,2; "
-               "cria também os aços CA-50 e CA-60"))
-    p.separador()
     p.grande(c("pilar_concreto", "Pilar de concreto", lambda: A.membro(j, "pilar"),
                "Pilar de concreto nas linhas do esboço: tamanhos típicos (P20X20, P30X50, PD40…) com armadura que "
                "passa no detalhamento; Editar… muda barras, estribos e cobrimentos"))
@@ -42,10 +38,15 @@ def aba_concreto(j, cm, c) -> object:
     # ── ENCAIXE: CARGAS DE CONCRETO — botoes_cargas_concreto(j, p, c) (outro módulo) ──────────────────────────────
     botoes_cargas_concreto(j, p, c)
     cargas = True
+    # mesma lógica das abas 2 e 3 (23/dez): criar → ajustar → verificar | material e norma (como Materiais na aba 2)
     p.separador()
-    p.grande(c("norma_concreto", "Norma de concreto", lambda: A.norma(j),
-               "NBR 6118:2023 (padrão) ou ACI 318-19 para pilares, vigas e lajes; fica gravada no modelo e no .$2k"))
     p.grande(c("verificar_lajes", "Verificar lajes", lambda: A.verificar_lajes(j),
                "Flexão de cada laje por direção e face (Wood–Armer) com os momentos da casca; rode a análise antes"))
+    p.separador()
+    p.grande(c("concreto_material", "Material concreto", lambda: A.material(j),
+               "Concreto pela classe (fck) e agregado: Eci e Ecs da NBR 6118 8.2.8, γ = 25 kN/m³, ν = 0,2; "
+               "cria também os aços CA-50 e CA-60"))
+    p.grande(c("norma_concreto", "Norma de concreto", lambda: A.norma(j),
+               "NBR 6118:2023 (padrão) ou ACI 318-19 para pilares, vigas e lajes; fica gravada no modelo e no .$2k"))
     j._encaixes_concreto = {"sapata": sapata, "cargas": cargas}
     return p

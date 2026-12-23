@@ -44,7 +44,10 @@
   "linhas do esboço": "líneas del croquis",
   "2 tubos juntos": "2 tubos unidos",
   "✓: tubos de andaime": "✓: tubos de andamio",
-  "Mostrar / ocultar na vista (Ctrl+clique no olho da pasta: cada item dela)": "Mostrar / ocultar en la vista (Ctrl+clic en el ojo de la carpeta: cada elemento)"
+  "Mostrar / ocultar na vista (Ctrl+clique no olho da pasta: cada item dela)": "Mostrar / ocultar en la vista (Ctrl+clic en el ojo de la carpeta: cada elemento)",
+  "Membro estrutural — tubo de andaime": "Miembro estructural — tubo de andamio",
+  "Seleção (tubo de andaime: tubo › tubos na linha)": "Selección (tubo de andamio: tubo › tubos en la línea)",
+  "Editar o tubo: Ø e parede quaisquer (Personalizado)": "Editar el tubo: Ø y pared cualesquiera (Personalizado)"
  },
  "modelos": {
   "Dados da sapata inválidos: {}": "Datos de la zapata inválidos: {0}",
