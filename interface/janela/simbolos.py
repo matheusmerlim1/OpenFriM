@@ -331,9 +331,9 @@ class SimbolosMixin:
         for cor, (caudas, vetores, linhas) in grupos.items():
             if caudas:
                 self._setas(pl, np.array(caudas), np.array(vetores), cor, 0.014 * tam)
-            for lin in linhas:
-                pl.add_mesh(pv.lines_from_points(lin), color=cor, line_width=5 if cor == "#00b8d4" else 2,
-                            pickable=False)
+            if linhas:                                      # todas as linhas da cor numa malha (linhas_lote)
+                from interface.janela.linhas_lote import polilinhas
+                pl.add_mesh(polilinhas(linhas), color=cor, line_width=5 if cor == "#00b8d4" else 2, pickable=False)
         if conc_c:                                           # memória: vermelho forte, grossa, ponta cheia + nó
             self._setas(pl, np.array(conc_c), np.array(conc_v), COR_SETA_FIG, 0.035 * tam, largura=6)
             pl.add_mesh(pv.PolyData(np.array(conc_c) + np.array(conc_v)), color=COR_SETA_FIG, point_size=14,
