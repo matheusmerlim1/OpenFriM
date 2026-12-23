@@ -249,7 +249,9 @@ def test_botao_contraventamento_e_divisoria_dos_grupos(j, monkeypatch):
     assert "Treliça" not in n2 and n2[n2.index("Lista de soldas") + 1] == "|"
     assert n3 == ["Treliça", "Torre", "Andaime", "Plataforma", "Contraventamento", "Mão francesa", "Pega viga",
                   "Guarda-corpo", "Tubo de andaime", "Cabo", "Combinar em treliça", "|", "Ajustar tubo",
-                  "Remover tubo", "Incluir tubo", "|", "Verificar abraçadeiras"]      # 23/dez: Cabo junto dos que criam
+                  "Remover tubo", "Incluir tubo", "Ligar tubos do andaime nas abraçadeiras", "|",
+                  "Cargas EN 12811-1", "|", "Verificar abraçadeiras", "Analisar abraçadeiras", "|",
+                  "EN 12811-1:2003"]      # 23/dez: Cabo junto dos que criam; itens de andaime todos na aba 3
     # 17/dez: + Pega viga; 18/dez: + Combinar; 22/dez: + Guarda-corpo; 23/dez: + Tubo de andaime (saiu da aba 2)
 
 
