@@ -70,4 +70,4 @@ def test_aba_3_em_ingles_e_espanhol():
     for cod in ("en", "es"):
         tr = _ler(cod)
         for s in [DICA_ABA] + [b for v in GRUPOS.values() for b in v if not b.startswith("EN 12811")]:
-            assert tr.t(s) != s, (cod, s)
+            assert s in tr.exato or tr.t(s) != s, (cod, s)         # "Torre" em espanhol é "Torre": basta a entrada

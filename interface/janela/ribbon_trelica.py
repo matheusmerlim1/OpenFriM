@@ -53,8 +53,8 @@ def _ajustar(j, p, c):
 
 
 def _cargas(j, p, c):
-    from interface.en12811_ui import abrir as abrir_en12811
-    j.ac_cargas_en = c("abracadeira", "Cargas EN 12811-1", lambda: abrir_en12811(j),
+    from interface import en12811_ui as EU                     # EU.abrir na hora do clique (testes trocam)
+    j.ac_cargas_en = c("abracadeira", "Cargas EN 12811-1", lambda: EU.abrir(j),
                        "Andaime pela EN 12811-1: classe de carga, níveis de trabalho, vento, item içado, guarda-corpo "
                        "e imperfeição → padrões EN_ e combinações ENU (cálculo) / ENK (característica)")
     p.grande(j.ac_cargas_en)
