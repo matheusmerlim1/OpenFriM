@@ -47,13 +47,10 @@ def _resolver(K: np.ndarray, F: np.ndarray) -> np.ndarray:
 def _blocos_casca(mod: Modelo) -> list:
     """[(GDL, k global)] das cascas — a mesma k de solver._areas, para a montagem esparsa (22/dez: laje de 12 m com
     malha de 200 mm, 22 mil GDL, montava a matriz CHEIA de 4 GB e a resolvia densa)."""
-    from . import areas as AR
-    out = []
-    for c in getattr(mod, "cascas", None) or []:
-        xyz = np.array([[mod.no(n).x, mod.no(n).y, mod.no(n).z] for n in c["nos"]])
-        k = AR.k_casca(xyz, c["E"], c["nu"], c["t"], c["tipo"])
-        out.append((np.r_[[6 * (n - 1) + g for n in c["nos"] for g in range(6)]], k))
-    return out
+    from .areas_lote import k_cascas_modelo
+    cascas = getattr(mod, "cascas", None) or []
+    ks = k_cascas_modelo(mod, cascas)                  # em lote (rodada 5, 23/dez)
+    return [(np.r_[[6 * (n - 1) + g for n in c["nos"] for g in range(6)]], k) for c, k in zip(cascas, ks)]
 
 
 def resolver_1a(mod: Modelo, tipo: str = "1a-elastica") -> Resultados:

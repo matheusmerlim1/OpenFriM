@@ -169,9 +169,8 @@ def _areas(mod: Modelo, K: np.ndarray) -> None:
     if not cascas and not restr:
         return
     from . import areas as AR
-    for c in cascas or []:
-        xyz = np.array([[mod.no(n).x, mod.no(n).y, mod.no(n).z] for n in c["nos"]])
-        k = AR.k_casca(xyz, c["E"], c["nu"], c["t"], c["tipo"])
+    from .areas_lote import k_cascas_modelo
+    for c, k in zip(cascas or [], k_cascas_modelo(mod, cascas or [])):
         dofs = np.r_[[6 * (n - 1) + g for n in c["nos"] for g in range(6)]]
         np.add.at(K, (dofs[:, None], dofs[None, :]), k)        # nó repetido (triângulo) soma
     for nos, eqs in restr or []:
