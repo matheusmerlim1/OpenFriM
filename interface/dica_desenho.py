@@ -24,9 +24,16 @@ def _pt(p, q, cor=LARANJA, r=3.2):
     p.setBrush(Qt.NoBrush)
 
 
-def _txt(p, q, s, cor="#004d40"):
+def _txt(p, q, s, cor="#004d40", alinh="c"):
+    """Texto centrado em (q.x, q.y − 10) — ou com a borda esquerda em q.x (alinh "e"). A caixa tem a largura do texto
+    (antes 80 px fixos: texto comprido saía cortado) e fica dentro da área do pintor (antes, um título centrado perto
+    da borda perdia o começo — "s perfis…" no lugar de "Meus perfis…"); se não cabe, a fonte diminui."""
+    from interface.dica_texto import caixa_dentro
+    r, antes = caixa_dentro(p, q, s, alinh)
     p.setPen(QColor(cor))
-    p.drawText(QRectF(q.x() - 40, q.y() - 18, 80, 16), Qt.AlignCenter, s)
+    p.drawText(r, Qt.AlignCenter, s)
+    p.setFont(antes)
+    return r
 
 
 def _circ(c, a, b):
