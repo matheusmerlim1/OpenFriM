@@ -61,6 +61,9 @@ def rho_min(fck: float) -> float:
     return float(np.interp(fck, xs, ys)) / 100
 
 
+CORTANTE_N_SINAL = True        # cortante() usa N só pelo sinal (concreto.cortante_lote agrupa por ele)
+
+
 def cortante(fck, fywk, bw, d, asw_s, N=0.0) -> dict:
     fcd = fck / GAMA_C
     av2 = 1 - fck / 250

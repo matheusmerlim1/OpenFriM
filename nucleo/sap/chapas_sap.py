@@ -12,6 +12,8 @@ Quadrilátero simples (4 nós, sem furo, sem barra por dentro, sem nó na borda)
 """
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 from nucleo import areas as AR
@@ -108,7 +110,8 @@ class Localizador:
         self.tol, self.cel = tol, {}
 
     def _k(self, p):
-        return tuple(int(np.floor(v / self.tol)) for v in p)
+        t = self.tol                                   # math.floor = int(np.floor(·)) (sem o custo do numpy)
+        return (math.floor(p[0] / t), math.floor(p[1] / t), math.floor(p[2] / t))
 
     def por(self, p, no: int):
         self.cel.setdefault(self._k(p), []).append((np.asarray(p, float), no))
@@ -116,10 +119,11 @@ class Localizador:
     def achar(self, p):
         k = self._k(p)
         melhor, dm = None, self.tol
+        cel = self.cel
         for dx in (-1, 0, 1):
             for dy in (-1, 0, 1):
                 for dz in (-1, 0, 1):
-                    for q, no in self.cel.get((k[0] + dx, k[1] + dy, k[2] + dz), ()):
+                    for q, no in cel.get((k[0] + dx, k[1] + dy, k[2] + dz), ()):
                         d = float(np.linalg.norm(q - p))
                         if d <= dm:
                             melhor, dm = no, d

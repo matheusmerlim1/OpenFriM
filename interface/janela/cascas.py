@@ -38,7 +38,7 @@ class CascasMixin:
             rot_p.clear()
             rot_t.clear()
             meio = pts[g["elementos"]].mean(axis=1)
-            for k in self._espalhar(meio, f, 0.05 * tam)[:30]:
+            for k in self._espalhar(meio, f, 0.05 * tam, maximo=30)[:30]:
                 if f[k] > 0.05 * max(f.max(), 1e-12):
                     rot_p.append(meio[k])
                     rot_t.append(og.texto(f[k]))
@@ -188,7 +188,7 @@ class CascasMixin:
         if self.ck_valores.isChecked():
             pe = np.array([e[0] for e in ext]) if ext else np.zeros((0, 3))
             ve = np.array([e[1] * fator_un for e in ext])
-            for k in self._espalhar(pe, np.abs(ve), 0.04 * tam)[:40] if len(ext) else []:
+            for k in self._espalhar(pe, np.abs(ve), 0.04 * tam, maximo=40)[:40] if len(ext) else []:
                 rot_p.append(pe[k])
                 rot_t.append(og.texto(ve[k]))
         k = int(np.argmax(np.abs(V)))

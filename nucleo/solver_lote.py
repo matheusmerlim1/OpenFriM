@@ -36,6 +36,8 @@ def pode(mod: Modelo) -> bool:
 def limpar():
     with _trava:
         _cache.clear()
+    from . import solver_casca_cache
+    solver_casca_cache.limpar()
 
 
 def eixos(xi: np.ndarray, xj: np.ndarray, beta: np.ndarray) -> np.ndarray:

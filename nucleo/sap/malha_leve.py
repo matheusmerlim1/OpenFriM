@@ -148,11 +148,11 @@ def cargas_distribuidas(pr: dict, est: dict | None, coef: np.ndarray, campo: str
     if len(el):
         if est is not None:
             dvec = coef[est["src"]][:, None] * est["D"]
-            for i in range(int(est["pos"].max()) + 1):     # q += dvec·média, entrada a entrada, na ordem da lista
-                sel = est["pos"] == i
-                qi = np.zeros((len(el), 3))
-                qi[est["e"][sel]] = dvec[sel] * est[campo][sel][:, None]
-                q = q + qi                                  # sem entrada: + 0,0 (q nunca é −0,0)
+            if "_sel" not in est:                           # por posição: (entradas, elementos) — guardado
+                est["_sel"] = [(sel, est["e"][sel]) for sel in
+                               (np.flatnonzero(est["pos"] == i) for i in range(int(est["pos"].max()) + 1))]
+            for sel, es in est["_sel"]:                     # q += dvec·média, entrada a entrada, na ordem da lista
+                q[es] = q[es] + dvec[sel] * est[campo][sel][:, None]   # sem entrada: q fica (era q + 0,0)
         v = np.matmul(SAP_PARA_MASTAN, q[:, :, None])
         w[el] = np.matmul(pr["R"], v)[:, :, 0]
     if len(pr["giro_e"]):                                   # abraçadeiras que giram: girar_carga em lote
