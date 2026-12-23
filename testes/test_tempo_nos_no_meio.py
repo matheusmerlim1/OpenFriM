@@ -93,3 +93,42 @@ def test_celulas_amostradas_cobrem_o_segmento():
         for t in np.linspace(0, 1, 400):
             q = a + t * (b - a) + rng.normal(size=3) * 0.8
             assert tuple(np.floor(q / 200.0).astype(int).tolist()) in cel
+
+
+def _perto_das_pontas():
+    """Nós a 1 mm ± 10⁻⁹ das pontas e do eixo (os limites do teste exato), em barras retas e inclinadas."""
+    m = _inclinado()
+    rng = np.random.default_rng(9)
+    for k in range(60):                                   # um nó por barra: cada limite decide a barra sozinho
+        a = rng.uniform(-2e4, 2e4, 3)
+        b = a + (rng.uniform(-5e3, 5e3, 3) if k % 2 else np.array([0.0, 0.0, 2000.0 + k]))
+        na, nb = len(m.juntas) + 1, len(m.juntas) + 2
+        m.juntas[na], m.juntas[nb] = a, b
+        m.barras[1000 + k] = dict(i=na, j=nb, rel_i=(), rel_j=(), cardinal=10, secao="T")
+        L = np.linalg.norm(b - a)
+        v = (b - a) / L
+        w = np.cross(v, [0.3, 0.5, 0.8])
+        w /= np.linalg.norm(w)
+        s, d = ((1.0 + 1e-9, 0.0), (1.0 - 1e-9, 0.0), (L - 1.0 - 1e-9, 0.0), (L - 1.0 + 1e-9, 0.0),
+                (L / 2, 1.0 - 1e-9), (L / 2 + 3, 1.0 + 1e-9), (L / 3, 1.0), (L / 4, 1.0 - 1e-12))[k % 8]
+        m.juntas[len(m.juntas) + 1] = a + s * v + d * w
+    return m
+
+
+def test_filtro_em_lote_nao_muda_nada(monkeypatch):
+    """O filtro barras_suspeitas (23/dez) é superconjunto: com ele ou com todas as barras na conta exata, o mesmo
+    resultado bit a bit; e comprimentos() = np.linalg.norm barra a barra."""
+    from nucleo.sap import nos_meio_lote as NL
+    casos = (andaime_solto(4, 2, 3, n_combos=1), andaime_grande(4, 2, 3, n_combos=1), _inclinado(), _perto_das_pontas())
+    novos = []
+    for m in casos:
+        G._MEIO.clear()
+        novos.append(G.nos_no_meio(m))
+        A = [m.juntas[b["i"]] for b in m.barras.values()]
+        B = [m.juntas[b["j"]] for b in m.barras.values()]
+        assert NL.comprimentos(A, B).tolist() == [float(np.linalg.norm(q - p)) for p, q in zip(A, B)]
+    monkeypatch.setattr(NL, "barras_suspeitas", lambda P, A, B, *a: np.ones(len(A), bool))
+    for m, novo in zip(casos, novos):
+        G._MEIO.clear()
+        assert G.nos_no_meio(m) == novo
+    assert novos[3]
