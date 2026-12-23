@@ -96,6 +96,36 @@ def como_texto(a: np.ndarray) -> np.ndarray:
     return a
 
 
+def pares_vinculo(mod) -> list[tuple[int, int, tuple]]:
+    """(retido, vinculado, gdl) do equalDOF de cada link nulo, com o nó APOIADO como retido: o OpenSees
+    (constraints Transformation) não aceita apoio no GDL vinculado."""
+    restr = {n.id: any(n.restricao) for n in mod.nos}
+    return [(c, a, gdl) if restr.get(c) and not restr.get(a) else (a, c, gdl)
+            for a, c, gdl in getattr(mod, "vinculos", None) or []]
+
+
+def transferir_vinculos(rea: np.ndarray, mod) -> np.ndarray:
+    """Reação do apoio com link nulo (23/dez): o comando/recorder "reaction" do OpenSees soma só as barras ligadas ao
+    próprio nó; a força que chega pelo equalDOF fica no nó VINCULADO (reação dele = força do vínculo). Sem passar
+    para o apoio, o andaime com pino no pé somava 0,9 kN de reação para 4,8 kN de carga (SAP2000 4,8). Aqui a parte
+    dos GDL vinculados vai para o nó retido, em cadeia até o apoio. rea (n_nos, 6) é alterada e devolvida."""
+    pares = pares_vinculo(mod)
+    if not pares:
+        return rea
+    idx = {n.id: k for k, n in enumerate(mod.nos)}
+    pai = {c: (a, gdl) for a, c, gdl in pares}
+    for _, c, _ in pares:
+        k, no, vistos = idx[c], c, set()
+        while no in pai and no not in vistos:          # sobe até o nó que não é vinculado a nenhum outro
+            vistos.add(no)
+            a, gdl = pai[no]
+            g = [i for i, v in enumerate(gdl) if v]
+            rea[idx[a], g] += rea[k, g]
+            rea[k, g] = 0.0
+            k, no = idx[a], a
+    return rea
+
+
 def ler(saida: Path, mod, tipo: str) -> list:
     """list[Resultados] (um por passo gravado) — o mesmo que opensees._ler daria com o texto antigo."""
     from .modelo import Resultados
@@ -111,7 +141,7 @@ def ler(saida: Path, mod, tipo: str) -> list:
     livres = np.array([not any(no.restricao) for no in mod.nos], bool)
     res = []
     for k in range(len(d)):
-        rea = r[k, 1:].reshape(n, 6).copy()
+        rea = transferir_vinculos(r[k, 1:].reshape(n, 6).copy(), mod)
         rea[livres] = 0.0
         rea = como_texto(rea)
         res.append(Resultados(tipo=tipo, fator_carga=float("%f" % d[k, 0]), desloc=como_texto(d[k, 1:].reshape(n, 6)),

@@ -156,7 +156,7 @@ def tcl(mod: Modelo, analise: str, saida: Path, secoes_sap: dict | None = None, 
         else:
             o.append(f"element elasticBeamColumn {b.id} {b_ni} {b_nj} {p_ebc} {b.id}")
     o += [f"equalDOF {a} {c} " + " ".join(str(g + 1) for g, v in enumerate(gdl) if v)   # link nulo: GDL iguais
-          for a, c, gdl in getattr(mod, "vinculos", [])] + SM.linhas_opensees(mod, _num)   # + molas das sapatas
+          for a, c, gdl in OS.pares_vinculo(mod)] + SM.linhas_opensees(mod, _num)   # + molas das sapatas
     o += ["timeSeries Linear 1", "pattern Plain 1 1 {"]
     from . import carga_linear as CL                   # carga linear: a parte Δw vai nos nós (forças equivalentes)
     Feq = CL.nodais_equivalentes(mod)[0] if CL.tem(mod) else None

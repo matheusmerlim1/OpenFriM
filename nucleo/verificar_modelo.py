@@ -143,6 +143,13 @@ def verificar(m, rigidez: bool = True) -> list[dict]:
     return sorted(itens, key=lambda x: x["nivel"] != "erro")
 
 
+def equilibrio(proj) -> list[dict]:
+    """Rodadas já feitas em que a soma das reações não fecha com a soma das cargas (nucleo/equilibrio): erro — o
+    resultado dessa análise não vale (23/dez)."""
+    from nucleo.equilibrio import das_rodadas
+    return [_item("erro", "carga", t) for t in das_rodadas(list(getattr(proj, "rodadas", {}).values()))]
+
+
 def pronto(itens: list[dict]) -> bool:
     return not any(x["nivel"] == "erro" for x in itens)
 
