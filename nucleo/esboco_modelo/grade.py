@@ -2,7 +2,7 @@
 
 Usada por ``linhas_das_barras`` (17/dez): para cada barra, o teste "alguma linha com perfil já cobre esta barra?"
 rodava contra todas as linhas — 17 000 barras × 17 000 linhas levavam ~7 s ao abrir um andaime grande. A grade
-devolve só os segmentos marcados na célula do ponto; o teste exato (``membros._cobre``) continua o mesmo, então o
+devolve só os segmentos marcados na célula do ponto; o teste exato (``linhas_barras._cobre``) continua o mesmo, então o
 resultado não muda: a marcação é conservadora (toda célula que encosta na cápsula de raio ``r`` em volta do segmento
 recebe o segmento).
 """

@@ -150,7 +150,7 @@ def _perfil_no_esboco(novo, trocadas: list[int], tol: float):
     ls = [ln for ln in (getattr(novo, "esboco", None) or {}).get("linhas", []) if ln.get("perfil")]
     if not ls or not trocadas:
         return
-    from nucleo.esboco_modelo.membros import _cobre
+    from nucleo.esboco_modelo.linhas_barras import _cobre
     A = np.array([ln["a"] for ln in ls], float)
     B = np.array([ln["b"] for ln in ls], float)
     for g in trocadas:

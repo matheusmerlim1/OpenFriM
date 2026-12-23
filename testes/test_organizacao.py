@@ -124,3 +124,25 @@ def test_saiba_mais_mostra_autor_e_github(app):
 def app():
     QtWidgets = pytest.importorskip("PySide6.QtWidgets")
     return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+
+
+def test_imports_internos_de_nucleo_resolvem():
+    """Todo "from nucleo.X import nome" aponta para um nome que existe (regressão 23/dez: _cobre saiu
+    de membros.py na rodada 7 e origem_atualizar.py ainda o importava de lá)."""
+    raiz = Path(__file__).resolve().parents[1]
+    ruins = []
+    for p in list((raiz / "nucleo").rglob("*.py")) + list((raiz / "interface").rglob("*.py")):
+        arv = ast.parse(p.read_text(encoding="utf-8"))
+        for n in ast.walk(arv):
+            if isinstance(n, ast.ImportFrom) and n.module and n.module.startswith("nucleo") and not n.level:
+                try:
+                    mod = importlib.import_module(n.module)
+                except Exception:
+                    continue
+                for a in n.names:
+                    if a.name != "*" and not hasattr(mod, a.name):
+                        try:
+                            importlib.import_module(f"{n.module}.{a.name}")
+                        except Exception:
+                            ruins.append(f"{p.relative_to(raiz)}: {n.module}.{a.name}")
+    assert not ruins, ruins
