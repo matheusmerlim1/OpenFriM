@@ -105,3 +105,43 @@ def test_padrao_sem_estacao_na_viga_da_o_mesmo_erro():
     for fn in (SA._alternada, _antes):
         with pytest.raises(ValueError):
             fn(cd, viva, unit, vig, 0.75)
+
+
+def _vmax_antes(dados):
+    vmax = {}
+    for cd in dados:
+        if not len(cd.ini):
+            continue
+        m2 = np.maximum.reduceat(np.abs(cd.V2), cd.ini)
+        m3 = np.maximum.reduceat(np.abs(cd.V3), cd.ini)
+        for f, s in cd.pos.items():
+            v = vmax.setdefault(f, [0.0, "", 0.0, ""])
+            if m2[s] > v[0]:
+                v[0], v[1] = float(m2[s]), cd.nome
+            if m3[s] > v[2]:
+                v[2], v[3] = float(m3[s]), cd.nome
+    return vmax
+
+
+def test_maximo_do_cortante_igual_ao_laco():
+    """lote.vmax_cortante (todas as barras de uma vez) = o laço barra a barra de antes, com empates (fica a 1ª
+    combinação), nan, zeros, combinação vazia e malhas com barras diferentes."""
+    from nucleo.normas.lote import vmax_cortante
+    rng = np.random.default_rng(5)
+    dados = []
+    for k in range(12):
+        frames = list(range(1, 30)) if k % 3 else list(range(10, 45))
+        c = _C(f"C{k}", frames, [int(v) for v in rng.integers(1, 6, len(frames))], rng)
+        n = len(c.M3)
+        c.V2 = np.round(rng.normal(size=n), 1)                       # arredondado: empates entre combinações
+        c.V3 = rng.normal(size=n)
+        c.V3[::17] = np.nan
+        if k == 4:
+            c.V2[:] = 0.0
+        dados.append(c)
+    vazio = _C("vazia", [], [], rng)
+    vazio.V2 = vazio.V3 = np.zeros(0)
+    dados.insert(3, vazio)
+    novo, ref = vmax_cortante(dados), _vmax_antes(dados)
+    assert novo == ref and all(type(a) is float and type(c) is float for a, _, c, _ in novo.values())
+    assert vmax_cortante([vazio]) == {} == _vmax_antes([vazio])
