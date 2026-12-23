@@ -171,6 +171,13 @@ def _normas_nos(nos: list):
 
 def _cargas(m, soltos: set) -> list[dict]:
     out = []
+    Lb: dict = {}                       # comprimento de cada barra, numa conta só (rodada 10: 71 mil norm no grande)
+
+    def comp(f):
+        if not Lb:
+            from nucleo.sap.nos_meio_lote import comprimentos_barras
+            Lb.update(zip(m.barras, comprimentos_barras(m)))   # = float(np.linalg.norm(xj − xi)) bit a bit
+        return Lb[f]
     for nome, p in m.padroes.items():
         nrm = _normas_nos(p.nos) if len(p.nos) > 50 else None     # 100 mil cargas no modelo grande (18/dez)
         if nrm is not None:                       # só as que podem dar aviso passam pelo laço (os mesmos itens)
@@ -202,7 +209,7 @@ def _cargas(m, soltos: set) -> list[dict]:
             if c.barra not in m.barras:
                 continue
             b = m.barras[c.barra]
-            L = float(np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]]))
+            L = comp(c.barra)
             for a, bb, qa, qb in c.trechos:
                 q = max(abs(qa), abs(qb))
                 if a < -1 or bb > L + 1 or bb <= a:
@@ -221,7 +228,7 @@ def _cargas(m, soltos: set) -> list[dict]:
             if c.barra not in m.barras:
                 continue
             b = m.barras[c.barra]
-            L = float(np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]]))
+            L = comp(c.barra)
             P = abs(c.P) / 1e3
             if not -1 <= c.dist <= L + 1:
                 out.append(_item("erro", "carga", f"Padrão {nome}: carga concentrada a {c.dist:.0f} mm do nó I, fora da "
