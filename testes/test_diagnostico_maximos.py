@@ -3,6 +3,7 @@ import numpy as np
 import pytest
 
 from nucleo import diagnostico as DG
+from nucleo import diagnostico_envoltoria as DE
 from nucleo.projeto import Projeto
 from testes.modelos_grandes import andaime_grande, portico
 
@@ -38,7 +39,7 @@ def test_primeiro_maior_igual_ao_laco():
             if x > melhor + 1e-12:
                 melhor = x
                 ks.append(k)
-        assert DG._primeiro_maior(v) == ks
+        assert DE._primeiro_maior(v) == ks
 
 
 @pytest.mark.parametrize("modelo", ["andaime", "portico"])
