@@ -62,3 +62,36 @@ def test_janela_tem_os_paineis_e_desenha_o_modelo(tmp_path):
     finally:
         j.modificado = False
         j.close()
+
+
+def test_escolha_do_resultado_fora_da_analise_mesmos_nomes():
+    """interface/janela/analise.py (387 linhas): escolha do resultado/rodada em escolha_resultado; a Janela acha os
+    mesmos métodos, e o que os testes trocam no analise (QMessageBox, R, _em_segundo_plano) continua lá."""
+    pytest.importorskip("PySide6")
+    from interface.janela import analise, escolha_resultado as ER
+    assert issubclass(analise.AnaliseMixin, ER.EscolhaResultadoMixin)
+    for n in ("categoria", "mostrar_resultado", "_resultado_mudou", "_arvore_resultados", "_ir_para_resultados",
+              "abrir_filtro", "rodada", "_rodada_mudou", "_atualizar_painel_resultados", "_no_escolhido"):
+        assert getattr(analise.AnaliseMixin, n) is ER.EscolhaResultadoMixin.__dict__[n], n
+    assert hasattr(analise, "QMessageBox") and hasattr(analise, "R") and hasattr(analise, "Trabalho")
+    assert "_em_segundo_plano" in analise.AnaliseMixin.__dict__
+
+
+def test_ligacao_do_chumbador_fora_do_dialogo_mesmos_campos():
+    """interface/chumbador_ui.py (389 linhas): linhas da placa e do ressalto em chumbador_ligacao_ui; o diálogo
+    devolve os mesmos valores e o atalho de quantidade preenche a grade como antes."""
+    QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    from interface import chumbador_ligacao_ui as L
+    from interface.chumbador_ui import DialogoChumbador
+    assert issubclass(DialogoChumbador, L.LigacaoChumbadorMixin)
+    assert L.GRADES == {2: (1, 2), 4: (2, 2), 6: (2, 3), 8: (2, 4), 9: (3, 3), 12: (3, 4)}
+    d = DialogoChumbador()
+    try:
+        d.cb_qtd.setCurrentIndex(d.cb_qtd.findData(6))
+        d._grade()
+        v = d.valores()
+        assert (v["linhas"], v["colunas"]) == (2, 3) and d.lb_total.text() == "= 6 chumbadores"
+        assert d.cb_n.count() and d.sp_raio.specialValueText().startswith("automático")
+    finally:
+        d.close()
