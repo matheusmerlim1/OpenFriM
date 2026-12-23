@@ -22,10 +22,12 @@ def matvec(M: np.ndarray, V: np.ndarray) -> np.ndarray:
     return np.column_stack([((0.0 + M[i, 0] * V[:, 0]) + M[i, 1] * V[:, 1]) + M[i, 2] * V[:, 2] for i in range(3)])
 
 
-def eixos_base_lote(XM: np.ndarray) -> list[tuple]:
-    """nucleo.solver._eixos_base((0, 0, 0), xm) de cada linha: os 9 floats x', y', z' antes do giro."""
+def eixos_base_lote(XM: np.ndarray, XI: np.ndarray | None = None) -> list[tuple]:
+    """nucleo.solver._eixos_base(xi, xm) de cada linha (xi = (0, 0, 0) sem XI): os 9 floats x', y', z' antes do
+    giro."""
     XM = np.asarray(XM, float).reshape(-1, 3)
-    d0, d1, d2 = XM[:, 0] - 0.0, XM[:, 1] - 0.0, XM[:, 2] - 0.0
+    XI = np.zeros_like(XM) if XI is None else np.asarray(XI, float).reshape(-1, 3)
+    d0, d1, d2 = XM[:, 0] - XI[:, 0], XM[:, 1] - XI[:, 1], XM[:, 2] - XI[:, 2]
     with np.errstate(invalid="ignore", divide="ignore"):
         n = np.sqrt((d0 * d0 + d1 * d1) + d2 * d2)
         x0, x1, x2 = d0 / n, d1 / n, d2 / n
@@ -40,6 +42,18 @@ def eixos_base_lote(XM: np.ndarray) -> list[tuple]:
     return list(zip(*(c.tolist() for c in (x0, x1, x2, y0, y1, y2, z0, z1, z2))))
 
 
+def beta_alvo_lote(es: list[tuple], YA: np.ndarray) -> list[float]:
+    """nucleo.solver.beta_alvo(e, y_alvo) de cada linha: atan2(y_alvo·z', y_alvo·y'), produtos na ordem do numpy."""
+    if not es:
+        return []
+    YA = np.asarray(YA, float).reshape(-1, 3)
+    a0, a1, a2 = (YA[:, k] for k in range(3))
+    E = np.array(es, float).reshape(-1, 9)
+    num = (((0.0 + a0 * E[:, 6]) + a1 * E[:, 7]) + a2 * E[:, 8]).tolist()
+    den = (((0.0 + a0 * E[:, 3]) + a1 * E[:, 4]) + a2 * E[:, 5]).tolist()
+    return [math.atan2(y, x) for y, x in zip(num, den)]
+
+
 def beta_eixos_lote(E1: np.ndarray, E2: np.ndarray, thetas: list[float]) -> tuple[list[float], list[np.ndarray]]:
     """([β], [R 3×3]) de cada barra = beta_eixos(SAP_PARA_MASTAN @ e1, SAP_PARA_MASTAN @ e2, θ)."""
     from nucleo.solver import _girar
@@ -47,9 +61,5 @@ def beta_eixos_lote(E1: np.ndarray, E2: np.ndarray, thetas: list[float]) -> tupl
         return [], []
     XM, YA = matvec(SAP_PARA_MASTAN, E1), matvec(SAP_PARA_MASTAN, E2)
     es = eixos_base_lote(XM)
-    a0, a1, a2 = (YA[:, k] for k in range(3))
-    E = np.array(es, float).reshape(-1, 9)
-    num = (((0.0 + a0 * E[:, 6]) + a1 * E[:, 7]) + a2 * E[:, 8]).tolist()      # = beta_alvo, em colunas
-    den = (((0.0 + a0 * E[:, 3]) + a1 * E[:, 4]) + a2 * E[:, 5]).tolist()
-    betas = [math.atan2(y, x) + th for y, x, th in zip(num, den, thetas)]
+    betas = [b + th for b, th in zip(beta_alvo_lote(es, YA), thetas)]
     return betas, [np.array(_girar(e, b)).reshape(3, 3) for e, b in zip(es, betas)]

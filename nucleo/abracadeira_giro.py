@@ -27,6 +27,8 @@ from dataclasses import replace
 
 import numpy as np
 
+from nucleo.sap.constantes import cruz
+
 EPS = 1e-6                     # torção da abraçadeira e seção do estabilizador, × a da barra de abraçadeira
 AVISO_RIGIDA = "abraçadeira rígida no modelo (o tubo só se prende nela): verificada também a momento"
 
@@ -175,6 +177,53 @@ def _partir(mod, info: dict, b) -> None:
     info["estacoes"] = [est[0], (est[0] + est[-1]) / 2, est[-1]]
 
 
+def _direcoes(giro: dict, f: int) -> tuple:
+    """(u1, u2) da abraçadeira f; paralela: u2 = n × u1 (a outra direção de giro)."""
+    u1, u2 = giro["u"][f]
+    if abs(float(u1 @ u2)) > 0.999:
+        u2 = cruz(giro["n"][f], u1)                 # = np.cross (mesma conta), sem o custo de chamada
+    return u1, u2
+
+
+def _geometria_lote(mod, mapa: dict, giro: dict):
+    """Iterador de (e, β) — _eixos_base e beta_alvo de cada elemento girado, na ordem do laço de aplicar — numa conta
+    só (nucleo.sap.beta_lote, igual bit a bit): pontas de cada trecho como o laço as vê (abraçadeira de um elemento:
+    o meio de _partir, (a + c)/2), alvo y' = u1 nos trechos e u2 no último. None se algum elemento aparece duas vezes
+    (aí o laço faz a conta um a um, na ordem). Rodada 8 de tempo: ~12 mil elementos no andaime grande."""
+    from nucleo.sap.beta_lote import beta_alvo_lote, eixos_base_lote, matvec
+    from nucleo.sap.constantes import SAP_PARA_MASTAN
+    vistos: set = set()
+    XI, XJ, alvos = [], [], []
+    for f in giro["giram"]:
+        info = mapa["barras"].get(f)
+        if not info or not info["elementos"]:
+            continue
+        els = info["elementos"]
+        if any(e in vistos for e in els):
+            return None
+        vistos.update(els)
+        u1, u2 = _direcoes(giro, f)
+        if len(els) == 1:                                # _partir: (a → meio) e (meio → c)
+            b = mod.barras[els[0] - 1]
+            a, c = mod.no(b.ni), mod.no(b.nj)
+            meio = ((a.x + c.x) / 2, (a.y + c.y) / 2, (a.z + c.z) / 2)
+            pares = [((a.x, a.y, a.z), meio), (meio, (c.x, c.y, c.z))]
+        else:
+            pares = []
+            for e in els:
+                b = mod.barras[e - 1]
+                ni, nj = mod.no(b.ni), mod.no(b.nj)
+                pares.append(((ni.x, ni.y, ni.z), (nj.x, nj.y, nj.z)))
+        for k, (p, q) in enumerate(pares):
+            XI.append(p)
+            XJ.append(q)
+            alvos.append(u2 if k == len(pares) - 1 else u1)
+    if not XI:
+        return iter(())
+    es = eixos_base_lote(np.array(XJ, float), np.array(XI, float))
+    return iter(list(zip(es, beta_alvo_lote(es, matvec(SAP_PARA_MASTAN, np.array(alvos, float))))))
+
+
 def aplicar(mod, mapa: dict, giro: dict | None, giros: list | None = None) -> None:
     """Na malha já montada, em cada abraçadeira que gira: a barra em dois trechos — o do tubo 1 com y' no tubo 1 e
     giro livre em y' na ponta i, o do tubo 2 com y' no tubo 2 e giro livre em y' na ponta j (paralela: na direção
@@ -196,14 +245,14 @@ def aplicar(mod, mapa: dict, giro: dict | None, giros: list | None = None) -> No
             secoes[(sid, nome)] = len(mod.secoes)
         return secoes[(sid, nome)]
     from nucleo.solver import _eixos_base, beta_alvo
+    pre = _geometria_lote(mod, mapa, giro)              # (e, β) de cada elemento, em lote (rodada 8)
     estab, pend, vistos = [], [], set()
     for f in giro["giram"]:
         info = mapa["barras"].get(f)
         if not info or not info["elementos"]:
             continue
-        u1, u2 = giro["u"][f]
-        if abs(float(u1 @ u2)) > 0.999:                     # paralela: a outra direção de giro (n × u1)
-            u2 = np.cross(giro["n"][f], u1)
+        if pre is None:
+            u1, u2 = _direcoes(giro, f)
         partido = len(info["elementos"]) == 1
         if partido:
             if id(mod.barras[info["elementos"][0] - 1]) in vistos:     # copia a carga: já girada, se girou antes
@@ -220,9 +269,12 @@ def aplicar(mod, mapa: dict, giro: dict | None, giros: list | None = None) -> No
                 _orientar_lote(pend, giros)
                 vistos.clear()
             vistos.add(id(b))
-            ni, nj = mod.no(b.ni), mod.no(b.nj)
-            e = _eixos_base((ni.x, ni.y, ni.z), (nj.x, nj.y, nj.z))
-            beta = beta_alvo(e, SAP_PARA_MASTAN @ (u2 if k == len(els) - 1 else u1))
+            if pre is not None:
+                e, beta = next(pre)
+            else:
+                ni, nj = mod.no(b.ni), mod.no(b.nj)
+                e = _eixos_base((ni.x, ni.y, ni.z), (nj.x, nj.y, nj.z))
+                beta = beta_alvo(e, SAP_PARA_MASTAN @ (u2 if k == len(els) - 1 else u1))
             pend.append((b, e, b.beta, beta, b.id if not partido else fonte))
             thetas.append(th + (beta - b.beta))
             b.beta = beta
