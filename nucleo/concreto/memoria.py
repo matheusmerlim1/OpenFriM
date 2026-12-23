@@ -65,9 +65,10 @@ def escrever(doc, num, proj, conc: dict | None, res_lajes: dict | None = None) -
             lin.append([str(f), r["secao"], r["combo"], _n(d["N"] / 1e3), _n(d["M2"] / 1e6), _n(d["M3"] / 1e6),
                         _n(d["razao_pmm"], 2), _n(v.get("V", 0.0) / 1e3), _n(d["razao_cortante"], 2),
                         _n(r["razao"], 2), "OK" if r["razao"] <= 1 else "NA"])
-        gf = next(iter(conc.values()))["detalhes"].get("gama_f", 1.0)
-        if gf != 1.0:
-            doc.par(f"As combinações do modelo são de serviço; os esforços foram multiplicados por γf = {_n(gf, 2)}.")
+        gfs = {r["combo"]: r["detalhes"].get("gama_f", 1.0) for r in conc.values()}     # combinações que governam
+        from nucleo.combos_majoradas import texto_memoria
+        for t in texto_memoria(gfs, lambda x: _n(x, 2)):
+            doc.par(t)
         doc.tabela("Verificação das barras de concreto (OK = atende, NA = não atende)",
                    ["Barra", "Seção", "Comb.", "NSd (kN)", "M2Sd (kN·m)", "M3Sd (kN·m)", "N–M", "VSd (kN)", "V",
                     "Razão", "Sit."], lin, fonte=7)

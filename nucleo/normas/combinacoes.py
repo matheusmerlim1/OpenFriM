@@ -38,6 +38,7 @@ class Combinacao:
     casos: list                       # [(padrão, fator)]
     mais_um_terco: bool = False       # tensões admissíveis × 4/3 (ASD 89 A5.2 / API 6.1.2)
     descricao: str = ""
+    majorada: bool | None = None      # já é de cálculo (ELU)? (concreto/sapata não aplicam γf = 1,4 de novo)
 
 
 @dataclass
@@ -63,9 +64,11 @@ def _limpa(casos):
     return tuple(sorted(out.items()))
 
 
-def _numerar(prefixo: str, lista: list[Combinacao]) -> list[Combinacao]:
+def _numerar(prefixo: str, lista: list[Combinacao], majorada: bool | None = None) -> list[Combinacao]:
     vistos, out = set(), []
     for c in lista:
+        if c.majorada is None:
+            c.majorada = majorada
         k = (_limpa(c.casos), c.mais_um_terco)
         if not k[0] or k in vistos:
             continue
@@ -117,7 +120,7 @@ def nbr8800(padroes: dict, psi0_uso: float = 0.7, prefixo: str = "NBR") -> Gerac
                     casos.append((p, y if (p, t) == princ else y * psi))
                 desc = f"principal {princ[0]}" + (", permanentes favoráveis" if fav else "")
                 lista.append(Combinacao("", casos, descricao=desc))
-    ger.combos = _numerar(prefixo, lista)
+    ger.combos = _numerar(prefixo, lista, majorada=True)
     return ger
 
 
@@ -151,7 +154,7 @@ def dnv_c101(padroes: dict, gama_gq_a: float = 1.2, gama_e_b: float = 1.2, prefi
                 lista.append(Combinacao("", casos, descricao="ULS b)" + ("" if com_q else ", Q = 0")))
     if not g["E"]:
         ger.avisos.append("DNV-OS-C101: sem padrão ambiental (Wind/Wave) — só a combinação a).")
-    ger.combos = _numerar(prefixo, lista)
+    ger.combos = _numerar(prefixo, lista, majorada=True)
     return ger
 
 
@@ -173,7 +176,7 @@ def tensoes_admissiveis(padroes: dict, prefixo: str = "WSD", norma: str = "API R
     if g["E"]:
         ger.avisos.append(f"{norma}: o acréscimo de 1/3 foi marcado em todas as combinações com carga ambiental; "
                           "desmarque as de condição de OPERAÇÃO (só a ambiental de PROJETO tem o acréscimo).")
-    ger.combos = _numerar(prefixo, lista)
+    ger.combos = _numerar(prefixo, lista, majorada=False)
     return ger
 
 

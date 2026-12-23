@@ -117,14 +117,16 @@ def verificar(proj, combos: list[str] | None = None, analise: str = "1a", gama_f
     if not lajes:
         return {}
     nm = obter_norma(norma_do_modelo(m))
-    if gama_f is None:
-        from .verificacao import _gama_f
+    combos = combos if combos is not None else proj.combos_aco()
+    if gama_f is None:                                          # γf por combinação (marca "já majorada (ELU)")
+        from .verificacao import gamas_f
         from nucleo.normas import metodo_do_modelo, norma_do_modelo as norma_aco
-        gama_f = _gama_f(norma_aco(m), metodo_do_modelo(m), nm)
+        gfs = gamas_f(m, combos, nm, norma_aco(m), metodo_do_modelo(m))
+    else:
+        gfs = {c: float(gama_f) for c in combos}
     out = {c["nome"]: {"razao": 0.0, "camada": "", "combo": "", "elemento": None, "Md": 0.0, "MRd": 0.0,
                        "avisos": avisos(m, c), "mrd": mrd(m, c), "norma": nm.NOME} for c in lajes}
     de_area = {k: a.get("chapa") for k, a in m.areas.items()}
-    combos = combos if combos is not None else proj.combos_aco()
     for combo in combos:
         rod = proj.rodadas.get((combo, analise))
         if rod is None:
@@ -136,7 +138,7 @@ def verificar(proj, combos: list[str] | None = None, analise: str = "1a", gama_f
             nome = de_area.get(int(area))
             if nome not in out:
                 continue
-            m11, m22, m12 = (float(cs[x][k]) * gama_f for x in ("m11", "m22", "m12"))
+            m11, m22, m12 = (float(cs[x][k]) * gfs[combo] for x in ("m11", "m22", "m12"))
             if ARE.plano(ARE.cantos(m, int(area)))[3][2] < 0:     # normal para baixo: topo e fundo trocam
                 m11, m22, m12 = -m11, -m22, -m12
             md = momentos_projeto(np.array(m11), np.array(m22), np.array(m12))
@@ -145,7 +147,8 @@ def verificar(proj, combos: list[str] | None = None, analise: str = "1a", gama_f
                 v = float(v)
                 r = v / o["mrd"][cam] if o["mrd"][cam] > 0 else (np.inf if v > 1e-9 else 0.0)
                 if r > o["razao"]:
-                    o.update(razao=r, camada=cam, combo=combo, elemento=k, Md=v, MRd=o["mrd"][cam])
+                    o.update(razao=r, camada=cam, combo=combo, elemento=k, Md=v, MRd=o["mrd"][cam],
+                             gama_f=gfs[combo])
     from .normas.comum import aviso
     rot = {k: r for k, r, _ in CHAVES}
     for o in out.values():                                      # razão infinita: dizer por quê (22/dez)

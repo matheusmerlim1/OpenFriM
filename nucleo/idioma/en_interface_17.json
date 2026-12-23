@@ -24,7 +24,9 @@
   "Memória de cálculo de andaime (EN 12811) no SMath — para modelos de andaime": "Scaffold calculation report (EN 12811) in SMath — for scaffold models",
   "Seção de concreto": "Concrete section",
   "Laje de concreto": "Concrete slab",
-  "Material concreto": "Concrete material"
+  "Material concreto": "Concrete material",
+  "Combinação já majorada (ELU)": "Combination already factored (ULS)",
+  "Marque se os fatores desta combinação já são de cálculo (ex.: 1,4·G + 1,4·Q da NBR, 1,2·D + 1,6·L). Marcada: pilares, vigas, lajes e sapatas de concreto usam os esforços como saem da análise. Desmarcada (serviço): multiplicam por γf = 1,4. Solo, tombamento e escorregamento da sapata usam sempre a carga de serviço (÷ 1,4 se marcada).": "Tick it if this combination's factors are already design factors (e.g. NBR 1.4·G + 1.4·Q, 1.2·D + 1.6·L). Ticked: concrete columns, beams, slabs and footings use the forces as they come out of the analysis. Unticked (service): they are multiplied by γf = 1.4. Footing soil bearing, overturning and sliding always use the service load (÷ 1.4 if ticked)."
  },
  "modelos": {
   "Dados da sapata inválidos: {}": "Invalid footing data: {0}",

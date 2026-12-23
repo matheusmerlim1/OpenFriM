@@ -1,5 +1,6 @@
 """Diálogo Combinação de cargas (como Define › Load Combinations do SAP2000): nome, cargas (padrões e outras
-combinações) marcadas com o fator de cada uma, tipo e se entra na verificação da norma."""
+combinações) marcadas com o fator de cada uma, tipo, se entra na verificação da norma e se já é majorada (ELU) —
+marca que decide o γf = 1,4 do concreto e da sapata (nucleo.combos_majoradas; balão animado ao parar o mouse)."""
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
@@ -38,7 +39,12 @@ class DialogoCombinacao(QDialog):
         self.ck_aco.setChecked(atual.get("aco") == "Strength" if editando else True)
         f.addRow("Nome", self.ed_nome)
         f.addRow("Tipo", self.cb_tipo)
+        from nucleo import combos_majoradas as CMJ
+        self.ck_majorada = QCheckBox("Combinação já majorada (ELU)")
+        self._mj_informada = CMJ.informada(m, editando) if editando else None
+        self.ck_majorada.clicked.connect(self._mj_clicada)
         f.addRow(self.ck_aco)
+        f.addRow(self.ck_majorada)
         v.addLayout(f)
         v.addWidget(QLabel("Cargas: marque as que entram e o fator de cada uma (negativo inverte o sentido)."))
         fat = dict(atual.get("casos", []))
@@ -91,6 +97,11 @@ class DialogoCombinacao(QDialog):
         bb.rejected.connect(self.reject)
         v.addWidget(bb)
         self._atualizar()
+        from interface.dica_campos import instalar
+        instalar(self)                                   # balão animado da caixa "já majorada"
+
+    def _mj_clicada(self, sim: bool):
+        self._mj_informada = bool(sim)                   # o usuário decidiu: os fatores não mudam mais a marca
 
     def casos(self) -> list[tuple[str, float]]:
         return [(p, self.fator[p].value()) for p, it in self.marca.items() if it.checkState() == Qt.Checked]
@@ -123,11 +134,17 @@ class DialogoCombinacao(QDialog):
 
     def _atualizar(self):
         self.lb_formula.setText(f"{self.ed_nome.text().strip() or '?'} = {formula_combinacao(self.casos())}")
+        if self._mj_informada is None:                   # sem decisão do usuário: a marca sugerida pelos fatores
+            from nucleo.combos_majoradas import sugerida_casos
+            self.ck_majorada.setChecked(sugerida_casos(self.m, self.casos()))
+        else:
+            self.ck_majorada.setChecked(self._mj_informada)
 
     def _ok(self):
         try:
             self.nome = definir_combinacao(self.m, self.ed_nome.text(), self.casos(), self.cb_tipo.currentData(),
-                                           self.ck_aco.isChecked(), antigo=self.editando)
+                                           self.ck_aco.isChecked(), antigo=self.editando,
+                                           majorada=self.ck_majorada.isChecked())
         except ValueError as e:
             self.lb_erro.setText(str(e))
             return

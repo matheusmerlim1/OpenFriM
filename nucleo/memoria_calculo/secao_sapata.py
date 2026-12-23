@@ -80,6 +80,7 @@ def _solo(doc, s, c) -> None:
     pr = c["pr"]
     doc.par("Cargas na base da sapata (reação do apoio de serviço + peso da sapata e do aterro; momentos somados ao "
             "da força horizontal pela altura até a base):")
+    doc.par(texto_majorada(c.get("fator", 1.4), _br))
     doc.eq(f"N = {_n(c['N'], 1)} + {_n(c['Gs'], 1)} + {_n(c['Gt'], 1)} = {_n(c['Nt'], 1)}'kN")
     doc.eq(f"M.x = {_n(c['Mx'], 2)}'kN*m")
     doc.eq(f"M.y = {_n(c['My'], 2)}'kN*m")
@@ -92,6 +93,14 @@ def _solo(doc, s, c) -> None:
             f"prática usual da NBR 6122).")
     doc.par(f"Estabilidade: tombamento FS = {_br(c['fs_t'], 2)} e escorregamento FS = {_br(c['fs_e'], 2)} "
             f"(mínimo de 1,5 nos dois).")
+
+
+def texto_majorada(fator: float, br) -> str:
+    """Frase da marca "combinação já majorada (ELU)" (nucleo.combos_majoradas) da combinação que governa."""
+    if fator == 1.0:
+        return ("Combinação já majorada (ELU): os esforços da análise já são de cálculo; para o solo, o tombamento "
+                "e o escorregamento a reação foi dividida por 1,4.")
+    return f"Combinação de serviço: esforços majorados por γf = {br(fator, 2)} na flexão, na punção e na ancoragem."
 
 
 def _concreto(doc, r, s, c) -> None:
