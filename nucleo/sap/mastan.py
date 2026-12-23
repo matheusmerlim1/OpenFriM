@@ -14,6 +14,9 @@ from nucleo.sap.geometria import (_ligacao, _offset_cardinal, angulo_principal, 
                                   deslocamentos_no, nos_no_meio)
 
 
+_ZERO3 = np.zeros(3)             # offset nulo (só leitura): card + 0,0, a mesma conta de deslocamentos_no
+
+
 def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool = False,
                   rigido_fator: float = 30.0, transladar: bool = True, cargas: dict | None = None,
                   registro: dict | None = None) -> tuple[Modelo, dict]:
@@ -158,7 +161,7 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
         e1 = dx / L
         e2 = eixos2[ib]
         card = _offset_cardinal(b["cardinal"], s, e2, cruz(e1, e2))
-        oi, oj = deslocamentos_no(m, f)
+        oi, oj = deslocamentos_no(m, f) if b.get("jt_off") else (_ZERO3, _ZERO3)   # sem offset: + 0,0 igual
         di, dj = card + oi, card + oj
         tem_desloc = float(di @ di) > 0 or float(dj @ dj) > 0
         ni_j, nj_j = mapa["juntas"][b["i"]], mapa["juntas"][b["j"]]

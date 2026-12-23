@@ -80,3 +80,22 @@ def test_janela_carregar_e_desenhar_sem_coletor(tmp_path, monkeypatch):
     finally:
         j.modificado = False
         j.close()
+
+
+def test_comprimentos_em_lote_iguais_a_norma():
+    import numpy as np
+    from nucleo.grafico import comprimentos, flecha_admissivel
+    for m in (MG.portico_misto(), MG.andaime_solto(3, 1, 2, 1), MG.portico(1)):
+        ref = [float(np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]])) for b in m.barras.values()]
+        assert comprimentos(m).tolist() == ref
+        assert flecha_admissivel(m, 250.0) == (max(ref) / 250.0, max(ref))
+    vazio = M.novo_modelo()
+    assert flecha_admissivel(vazio, 250.0) == (0.0, 0.0)
+
+
+def test_rodaram_e_pode_rodar_sem_coletor():
+    from interface.janela.analise import AnaliseMixin, Trabalho
+    from interface.janela.trabalho import Trabalho as T2
+    assert Trabalho is T2                                          # nome público continua em analise
+    for nome in ("_rodaram", "_pode_rodar"):
+        assert getattr(getattr(AnaliseMixin, nome), "__wrapped__", None) is not None, nome
