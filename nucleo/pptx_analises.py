@@ -10,17 +10,25 @@ TAMANHO_IMAGEM = (1400, 720)                     # proporção da célula 2×2 d
 
 def aparar_margens(arq, folga: float = 0.04) -> tuple[int, int]:
     """Corta o branco em volta do desenho (com uma folga), para o modelo ocupar a imagem no slide."""
-    from PIL import Image, ImageChops
+    from PIL import Image
     with Image.open(arq) as im:
         rgb = im.convert("RGB")
+    out = aparar(rgb, folga)
+    if out is not rgb:
+        out.save(arq)
+    return out.size
+
+
+def aparar(rgb, folga: float = 0.04):
+    """A imagem RGB (PIL) sem o branco em volta (com uma folga); a mesma imagem se for toda branca. Usada direto na
+    imagem da tela (interface: imagem_analise(aparar=True)) — o PNG é gravado uma vez só (rodada 13 de tempo)."""
+    from PIL import Image, ImageChops
     caixa = ImageChops.difference(rgb, Image.new("RGB", rgb.size, (255, 255, 255))).getbbox()
     if not caixa:
-        return rgb.size
+        return rgb
     x0, y0, x1, y1 = caixa
     f = int(folga * max(x1 - x0, y1 - y0)) + 4
-    rgb = rgb.crop((max(x0 - f, 0), max(y0 - f, 0), min(x1 + f, rgb.width), min(y1 + f, rgb.height)))
-    rgb.save(arq)
-    return rgb.size
+    return rgb.crop((max(x0 - f, 0), max(y0 - f, 0), min(x1 + f, rgb.width), min(y1 + f, rgb.height)))
 
 
 def _cores(mapa: str, n: int) -> list[tuple[int, int, int]]:

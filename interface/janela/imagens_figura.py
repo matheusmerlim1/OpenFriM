@@ -14,7 +14,8 @@ class ImagensFiguraMixin:
     def imagem_analise(self, arq, combo: str, vista: str, tamanho=(1600, 1000), camera: str | None = None,
                        marcar: dict | None = None, limpa: bool = False, escala_def: float | None = None,
                        razao_limite: float | None = None, setas_memoria: bool = False, nos_apoio: bool = False,
-                       caixa: tuple | None = None, chumbadores: bool = False, metade: dict | None = None) -> str:
+                       caixa: tuple | None = None, chumbadores: bool = False, metade: dict | None = None,
+                       aparar: bool = False) -> str:
         """PNG da vista 3D (tema claro) mostrando `vista` da combinação `combo`, sem mexer na tela. camera = "iso" |
         "xy" | "xz" | "yz" | "isometrica" | "perspectiva" (None = a da tela); marcar = {"rotulos"|"apoios"|"perfis"|
         "valores": bool} só nesta imagem; escala_def = escala da deformada só nesta imagem (0 = geometria indeformada,
@@ -23,7 +24,8 @@ class ImagensFiguraMixin:
         destaque (vermelho, grossas, "Q = … kN", marca no nó); nos_apoio = número dos nós com apoio (figura das
         reações, 20/dez); caixa = enquadrar só essa região (vista ampliada); chumbadores = rótulo do
         chumbador nos apoios (só numa figura da memória, 21/dez: nas demais poluía o desenho); metade = numerar
-        só os números pares ou ímpares (nucleo/figura_metades). limpa = sem cabeçalho, sem legenda e sem
+        só os números pares ou ímpares (nucleo/figura_metades); aparar = sem o branco em volta (pptx_analises.aparar,
+        na imagem da tela: o PNG gravado uma vez). limpa = sem cabeçalho, sem legenda e sem
         nome da vista: o texto do cabeçalho
         e os dados da legenda ficam em self.ultima_imagem (o PowerPoint os põe como texto e formas editáveis)."""
         antes = (self.cb_combo.currentText(), self.cb_vista.currentText())
@@ -51,7 +53,8 @@ class ImagensFiguraMixin:
         ch = CF.chave(self, combo, vista, {"tamanho": tuple(tamanho), "camera": camera, "marcar": marcar,
                                            "limpa": limpa, "escala_def": escala_def, "razao_limite": razao_limite,
                                            "setas": setas_memoria, "nos_apoio": nos_apoio, "caixa": caixa,
-                                           "chumbadores": chumbadores, "metade": metade})
+                                           "chumbadores": chumbadores, "metade": metade,
+                                           **({"aparar": True} if aparar else {})})
         off = None if CF.usar(self, ch, arq) else PL.novo(self, tamanho)   # do lote: reaproveitado
         try:
             if off is None:
@@ -68,7 +71,15 @@ class ImagensFiguraMixin:
                 off.reset_camera(bounds=caixa)
             from interface.janela import legenda_faixa as LF
             self._faixa_fig = LF.separar(off)             # legendas numa faixa, fora do modelo
-            off.screenshot(str(arq))
+            if aparar:                                    # recortada na memória e gravada uma vez (rodada 13)
+                from PIL import Image
+                from nucleo.pptx_analises import aparar as aparar_img
+                im = Image.fromarray(off.screenshot(None, return_img=True))
+                rgb = im.convert("RGB")
+                out = aparar_img(rgb)
+                (im if out is rgb else out).save(str(arq))     # toda branca: como o screenshot (sem recorte)
+            else:
+                off.screenshot(str(arq))
             self.ultima_imagem = {"arquivo": str(arq), "cab": self._cab_fig, "legenda": self._legenda_dados}
             CF.guardar(self, ch, arq)
         finally:
@@ -104,7 +115,7 @@ class ImagensFiguraMixin:
     def _imagens_pptx(self, pasta, combos: list[str], vistas: list[str]) -> list[dict]:
         """Imagens do PowerPoint: cada resultado de cada combinação de 4 ângulos (superior, frontal, perspectiva,
         isométrica), sem cabeçalho nem legenda na imagem — o texto e a escala de cores vão como peças editáveis."""
-        from nucleo.pptx_analises import ANGULOS, TAMANHO_IMAGEM, aparar_margens
+        from nucleo.pptx_analises import ANGULOS, TAMANHO_IMAGEM
         pasta = Path(pasta)
         pasta.mkdir(parents=True, exist_ok=True)
         out = []
@@ -113,8 +124,8 @@ class ImagensFiguraMixin:
                 vis, info = [], {}
                 for cam, nome in ANGULOS:
                     arq = pasta / f"{self.proj._seguro(c)} - {self.proj._seguro(v)} - {nome}.png"
-                    self.imagem_analise(arq, c, v, TAMANHO_IMAGEM, cam, limpa=True, escala_def=0.0)   # indeformada
-                    aparar_margens(arq)
+                    self.imagem_analise(arq, c, v, TAMANHO_IMAGEM, cam, limpa=True, escala_def=0.0,   # indeformada
+                                        aparar=True)
                     vis.append((nome, str(arq)))
                     info = self.ultima_imagem
                 out.append({"titulo": f"{c} — {v}", "cab": info.get("cab", ""), "vistas": vis,
@@ -154,7 +165,6 @@ class ImagensFiguraMixin:
             img(f"numeracao_{k}", base, "Modelo (seções)", camera=mt["camera"], marcar={"rotulos": True}, metade=mt)
         img("reacoes", base, "Modelo (seções)", camera="iso", marcar={"apoios": True}, nos_apoio=True)
         from nucleo.icamento_geo import gancho_do_esboco
-        from nucleo.pptx_analises import aparar_margens
         if gancho_do_esboco(self.proj.sap) is not None:   # esboço "Içamento": lingas, ângulos e CG (18/dez)
             self._ic_fig = True
             try:
@@ -164,9 +174,8 @@ class ImagensFiguraMixin:
         nomes = {self.cb_combo.itemText(k) for k in range(self.cb_combo.count())}
         for p, pad in self.proj.sap.padroes.items():
             if p in nomes and (pad.nos or pad.barras or pad.pontos or pad.peso_proprio):
-                img(f"cargas:{p}", p, "Cargas", camera="iso", marcar={"valores": True}, setas_memoria=True)
-                if Path(fig[f"cargas:{p}"]).exists():
-                    aparar_margens(fig[f"cargas:{p}"])             # recorte rente ao modelo
+                img(f"cargas:{p}", p, "Cargas", camera="iso", marcar={"valores": True}, setas_memoria=True,
+                    aparar=True)                                   # recorte rente ao modelo
         if getattr(self, "aisc", None):
             img("razao", base, "Razão (norma)", camera="iso", razao_limite=razao_limite)
             from nucleo.memoria_calculo.razao_rotulos import regiao_ampliada, rotuladas
