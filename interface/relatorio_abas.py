@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDateEdit, QD
                                QGroupBox, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QPushButton, QRadioButton,
                                QSpinBox, QVBoxLayout, QWidget)
 
+from interface.esboco.paineis import combo
 from nucleo.memoria_calculo import opcoes as OP
 from nucleo.memoria_mc import PADRAO_DADOS
 
@@ -15,15 +16,6 @@ CAMPOS_ID = [("titulo", "Título do relatório"), ("elaborado", "Autor"), ("veri
              ("aprovado", "Aprovador")]
 CAMPOS_CAPA = [("numero", "Nº do documento"), ("cliente", "Cliente"), ("projeto", "Projeto"), ("revisao", "Revisão"),
                ("registro", "Registro profissional"), ("art", "ART nº")]
-
-
-def combo(itens: dict, atual) -> QComboBox:
-    """QComboBox com (texto, dado) de itens {dado: texto}, no dado atual."""
-    cb = QComboBox()
-    for k, t in itens.items():
-        cb.addItem(t, k)
-    cb.setCurrentIndex(max(0, cb.findData(atual)))
-    return cb
 
 
 def spin(lo, hi, v, dec=2, passo=0.05, sufixo="", prefixo="") -> QDoubleSpinBox:

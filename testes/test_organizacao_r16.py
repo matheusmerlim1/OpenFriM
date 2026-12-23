@@ -38,3 +38,16 @@ def test_codigo_morto_removido():
     """Sem uso no programa (só nos próprios testes): sem_gc.json_loads e opensees_lote.elegiveis."""
     from nucleo import opensees_lote, sem_gc
     assert not hasattr(sem_gc, "json_loads") and not hasattr(opensees_lote, "elegiveis")
+
+
+def test_combo_do_relatorio_e_do_chumbador_e_um_so():
+    """A caixa (texto, dado) do Relatório e do Chumbador era a mesma função copiada: agora esboco/paineis.combo."""
+    pytest.importorskip("PySide6")
+    from PySide6.QtWidgets import QApplication
+    QApplication.instance() or QApplication([])
+    from interface import chumbador_ui, relatorio_abas
+    from interface.esboco import paineis
+    assert chumbador_ui._combo is paineis.combo is relatorio_abas.combo
+    cb = paineis.combo({"a": "Alfa", "b": "Beta"}, "b")
+    assert [(cb.itemText(k), cb.itemData(k)) for k in range(cb.count())] == [("Alfa", "a"), ("Beta", "b")]
+    assert cb.currentIndex() == 1 and paineis.combo({"a": "Alfa"}, "x").currentIndex() == 0
