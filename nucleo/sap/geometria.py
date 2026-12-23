@@ -12,7 +12,8 @@ _MEIO: dict = {}                 # último resultado de nos_no_meio (montar_mast
 
 def nos_no_meio(m: ModeloSAP, tol: float = 1.0) -> dict[int, list[tuple[float, int]]]:
     """Nós que caem no meio de cada barra (a menos de tol mm do eixo) → [(distância ao nó I, nó)]. O SAP2000 divide a
-    barra internamente nesses nós (Frame Auto Mesh "AtJoints", padrão nos modelos da equipe) e ela fica ligada a eles."""
+    barra internamente nesses nós (Frame Auto Mesh "AtJoints", padrão nos modelos da equipe) e ela fica ligada a
+    eles."""
     if not m.juntas:
         return {}
     ids = np.array(list(m.juntas))
@@ -24,12 +25,17 @@ def nos_no_meio(m: ModeloSAP, tol: float = 1.0) -> dict[int, list[tuple[float, i
         return dict(ultimo[1])
     out = {}
     from nucleo.esboco_modelo.grade import GradePontos
-    L_todas = [float(np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]])) for b in m.barras.values()]
+    from nucleo.sap.nos_meio_lote import barras_suspeitas, comprimentos
+    J, bs = m.juntas, list(m.barras.values())
+    A, B = [J[b["i"]] for b in bs], [J[b["j"]] for b in bs]
+    L_todas = comprimentos(A, B).tolist()      # = float(np.linalg.norm(xj − xi)) barra a barra
     h = max(float(np.median(L_todas)) / 2 if L_todas else 0.0, 10.0 * tol, 1e-9)
-    grade = GradePontos(P, h)                  # candidatos por célula (17/dez): antes, cada barra × todos os nós
     r = tol * 1.001 + 1e-9
-    for (f, b), L in zip(m.barras.items(), L_todas):
-        if not b.get("malha_nos", True):
+    suspeita = barras_suspeitas(P, A, B, h, tol, r).tolist()     # filtro em lote (superconjunto, 23/dez)
+    if any(suspeita):
+        grade = GradePontos(P, h)              # candidatos por célula (17/dez): antes, cada barra × todos os nós
+    for (f, b), L, s in zip(m.barras.items(), L_todas, suspeita):
+        if not s or not b.get("malha_nos", True):
             continue
         xi, xj = m.juntas[b["i"]], m.juntas[b["j"]]
         if L <= 2 * tol:
@@ -51,6 +57,8 @@ def nos_no_meio(m: ModeloSAP, tol: float = 1.0) -> dict[int, list[tuple[float, i
 def _ligacao(rel: tuple, molas: dict | None = None) -> Ligacao:
     """Liberações de uma ponta (nomes do SAP2000) → Ligacao. molas = rigidez parcial (Partial Fixity, N·mm/rad) das
     liberações M2/M3: liberação com mola = ligação semirrígida (k finito); sem mola = rótula (k = 0)."""
+    if not rel:                               # sem liberação (quase todas): rígida nos dois eixos, sem as contas
+        return Ligacao()
     outros = set(rel) - {"M2I", "M3I", "M2J", "M3J"}
     if outros:
         raise NotImplementedError(f"liberação {outros} não suportada pelo MASTAN2")

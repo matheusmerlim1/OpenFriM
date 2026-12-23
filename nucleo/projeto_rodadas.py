@@ -36,10 +36,13 @@ def rodar_varias(proj, combos: list[str], analise: str, motor: str = "opensees",
     (interno e OpenSees): superposição dos padrões onde é exata (nucleo/superposicao); OpenSees 1ª ordem: as demais
     combinações com a mesma malha vão juntas num processo por trabalhador (nucleo/opensees_lote)."""
     from . import cache_disco as CD
+    from .sem_gc import sem_gc
     combos = list(combos)
     if not combos:
         return []
-    with CD.congelado(proj):                      # memória de novo: as guardadas em disco não vão ao motor
+    # coletor de lixo cíclico parado (rodada 6 de tempo): malhas, cargas e resultados são centenas de milhares de
+    # objetos novos que vivem até o fim — o coletor varria tudo dezenas de vezes sem achar nada para soltar
+    with CD.congelado(proj), sem_gc():            # memória de novo: as guardadas em disco não vão ao motor
         guardadas, resto = CD.separar_guardadas(proj, combos, analise, motor)
         out = _rodar_varias(proj, resto, analise, motor, progresso) if resto else []
     feitas = {**guardadas, **dict(zip(resto, out))}

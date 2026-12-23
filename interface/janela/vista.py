@@ -81,7 +81,8 @@ class VistaMixin:
             self.ac_escuro.blockSignals(True)
             self.ac_escuro.setChecked(self.tema == "escuro")
             self.ac_escuro.blockSignals(False)
-        __import__("interface.fundo_vista", fromlist=["x"]).aplicar(self)   # o fundo escolhido vale em todo tema
+        from interface import fundo_vista
+        fundo_vista.aplicar(self)                        # o fundo escolhido vale em todo tema
         if self.proj:
             self.desenhar()
         self.log(f"Tema {T.cores(self.tema)['nome'].lower()}.")

@@ -54,11 +54,12 @@ def limites_alheios(T: dict) -> list[str]:
     return out
 
 
-def comprimidas(m, mapa: dict, res) -> list[tuple[int, float]]:
-    """[(barra, menor força normal em N, < 0)] das lingas/cabos comprimidos no resultado res da malha."""
+def comprimidas(m, mapa: dict, res, lista: list | None = None) -> list[tuple[int, float]]:
+    """[(barra, menor força normal em N, < 0)] das lingas/cabos comprimidos no resultado res da malha. lista = as
+    barras(m) já calculadas (avisos: uma varredura do modelo por rodada, não duas)."""
     E = np.asarray(res.esforcos, float)
     out = []
-    for f in barras(m):
+    for f in barras(m) if lista is None else lista:
         els = (mapa.get("barras", {}).get(f) or {}).get("elementos") or []
         if not els:
             continue
@@ -71,9 +72,12 @@ def comprimidas(m, mapa: dict, res) -> list[tuple[int, float]]:
 
 def avisos(m, mapa: dict, passos: list, analise: str) -> list[str]:
     """Aviso de linga/cabo comprimido numa análise linear (1ª ou 2ª ordem elástica)."""
-    if analise not in ("1a", "2a") or not passos or not barras(m):
+    if analise not in ("1a", "2a") or not passos:
         return []
-    c = comprimidas(m, mapa, passos[-1])
+    lista = barras(m)
+    if not lista:
+        return []
+    c = comprimidas(m, mapa, passos[-1], lista)
     if not c:
         return []
     txt = ", ".join(f"{m.nome_barra(f)} ({P / 1e3:.3g} kN)" for f, P in c[:8]) + ("…" if len(c) > 8 else "")

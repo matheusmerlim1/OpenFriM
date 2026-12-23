@@ -133,11 +133,12 @@ class MenusMixin:
         self.cb_analise = QComboBox()
         for k, v in ANALISES.items():
             self.cb_analise.addItem(v, k)
-        __import__("interface.dicas_analise", fromlist=["x"]).aplicar(self.cb_analise)   # o que é e quando usar
+        from interface.dicas_analise import aplicar as dicas_analise
+        dicas_analise(self.cb_analise)                   # o que é e quando usar
         self.cb_motor = QComboBox()
         for k, nome in motores_instalados().items():
             self.cb_motor.addItem(nome, k)
-        __import__("interface.dicas_analise", fromlist=["x"]).aplicar(self.cb_motor, motor=True)
+        dicas_analise(self.cb_motor, motor=True)
         tb.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         for nome, cam in CAMERAS.items():                       # ícone: cubo com a face vista e os eixos do plano
             a = self._acao(tb, nome, lambda c=cam: self.camera(c))
@@ -240,7 +241,8 @@ class MenusMixin:
             a.setChecked(self.tema == nome)
             grupo.addAction(a)
             a.triggered.connect(lambda _=False, n=nome: self.definir_tema(n))
-        __import__("interface.fundo_vista", fromlist=["x"]).menu(self, m)   # fundo da vista 3D (16/dez)
+        from interface import fundo_vista
+        fundo_vista.menu(self, m)                        # fundo da vista 3D (16/dez)
         m.addAction("Opções do gráfico (unidades, casas, legenda)…", lambda: self.opcoes_grafico())
         m.addAction("Cores das linhas (por perfil / material)…", lambda: self.cores_linhas())
         m.addSection("Catálogo e programa")

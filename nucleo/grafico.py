@@ -266,8 +266,19 @@ def fy_barra(m, f) -> float:
 def flecha_admissivel(m, div: float, L: float = 0.0) -> tuple[float, float]:
     """(δ adm em mm, L usado): L / div; L = 0 → a barra mais longa."""
     if not L:
-        L = max((float(np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]])) for b in m.barras.values()), default=0.0)
+        L = max(comprimentos(m).tolist(), default=0.0)
     return (L / div if div else 0.0), L
+
+
+def comprimentos(m) -> np.ndarray:
+    """Comprimento de cada barra (na ordem de m.barras), em lote: √(d·d) com o produto escalar na ordem do numpy
+    (((0 + d₀²) + d₁²) + d₂², = np.linalg.norm de cada uma; rodada 6 de tempo: 2× por desenho de resultado)."""
+    if not m.barras:
+        return np.zeros(0)
+    J = m.juntas
+    bs = list(m.barras.values())
+    d = (np.array([J[b["j"]] for b in bs], float) - np.array([J[b["i"]] for b in bs], float)).reshape(-1, 3)
+    return np.sqrt(((0.0 + d[:, 0] * d[:, 0]) + d[:, 1] * d[:, 1]) + d[:, 2] * d[:, 2])
 
 
 def limite_resultado(m, vista: str, valores, barra_elem, opc: "OpcoesGrafico") -> tuple[float | None, str]:

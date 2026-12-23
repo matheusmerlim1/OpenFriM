@@ -1,8 +1,7 @@
 """Rodar a análise (em segundo plano), verificação pela norma e escolha do resultado."""
 from __future__ import annotations
-import traceback
 import numpy as np
-from PySide6.QtCore import QObject, QThread, Signal
+from PySide6.QtCore import QThread
 from PySide6.QtWidgets import QDialog, QMessageBox
 from nucleo.modelador import validar
 from nucleo.normas import destravado as DT, norma_do_modelo
@@ -11,22 +10,8 @@ from nucleo import registro_erros as R
 from interface.janela.constantes import TENSAO_VISTA, VISTAS
 from contextlib import nullcontext as _nada
 from interface.esboco.recarregar import sem_desenhar
-
-
-class Trabalho(QObject):
-    """Roda uma função fora da tela (a janela não trava durante o OpenSees)."""
-    terminou = Signal(object)
-    falhou = Signal(str)
-
-    def __init__(self, func, *args, **kw):
-        super().__init__()
-        self.func, self.args, self.kw = func, args, kw
-
-    def executar(self):
-        try:
-            self.terminou.emit(self.func(*self.args, **self.kw))
-        except Exception:  # noqa: BLE001 — qualquer erro vai para o log da janela
-            self.falhou.emit(traceback.format_exc())
+from interface.janela.trabalho import Trabalho      # (continua importável daqui)
+from nucleo.sem_gc import sem_gc_em
 
 
 class AnaliseMixin:
@@ -121,6 +106,7 @@ class AnaliseMixin:
         self.ac_comparar.setEnabled(sim)
         self.editor.setEnabled(sim and self.proj is not None)
 
+    @sem_gc_em                                    # validar + Verificar modelo (nucleo.sem_gc)
     def _pode_rodar(self) -> bool:
         if not self.proj:
             return False
@@ -163,6 +149,7 @@ class AnaliseMixin:
                 out.append(r)
         return out
 
+    @sem_gc_em                                    # resultados na janela (nucleo.sem_gc)
     def _rodaram(self, rods):
         boas = [r for r in rods if not isinstance(r, tuple)]
         for r in rods:

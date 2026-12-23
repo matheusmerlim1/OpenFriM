@@ -45,3 +45,19 @@ def test_tempo_folgado(tmp_path):
     for _ in range(20):
         p.geometria(c)
     assert time.perf_counter() - t0 < 10.0          # medido: ~0,01 s as 20 (antes ~0,05 s cada)
+
+
+def test_combinacoes_da_mesma_malha_dividem_a_conta(tmp_path, monkeypatch):
+    """Rodada 6 (23/dez): combinações do mesmo molde (malha leve) fazem a conta uma vez; o resultado de cada uma é
+    o de _calcular dela, e a malha nova (modelo editado) refaz."""
+    p = Projeto(tmp_path / "m.$2k", tmp_path / "t", MG.andaime_grande(3, 1, 2, 4))
+    contas = []
+    orig = GM._calcular
+    monkeypatch.setattr(GM, "_calcular", lambda pr, c: contas.append(c) or orig(pr, c))
+    for c in p.combos:
+        _igual(p.geometria(c), orig(p, c))
+    moldes = {id(p.malha_geo(c)) for c in p.combos}
+    assert len(contas) == len(moldes) < len(p.combos)
+    p.atualizar()
+    p.geometria(p.combos[0])
+    assert len(contas) == len(moldes) + 1
