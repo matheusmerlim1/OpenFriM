@@ -144,3 +144,15 @@ def test_cantos_e_aparar_importam_em_qualquer_ordem():
         cod = (f"import sys; sys.path.insert(0, {str(raiz)!r}); import nucleo.{prim}; "
                "from nucleo import aparar_perfil_geo as A, cantos as C; assert A._alcance is C._alcance")
         assert subprocess.run([sys.executable, "-P", "-c", cod]).returncode == 0, prim
+
+
+def test_codigo_morto_removido():
+    """Sem uso no programa (só nos testes, que passam a fazer o mesmo ali): Janela.barra_por_coordenadas (o botão
+    saiu em 22/dez: Membro estrutural › Por coordenadas), EditorModelo.carregar_tudo, _tipo_padrao e _barra_campo."""
+    pytest.importorskip("PySide6")
+    from interface.editor import EditorModelo
+    from interface.janela.perfis import PerfisMixin
+    assert not hasattr(PerfisMixin, "barra_por_coordenadas")
+    for n in ("carregar_tudo", "_tipo_padrao", "_barra_campo"):
+        assert not hasattr(EditorModelo, n), n
+    assert hasattr(EditorModelo, "_definir_campo_barra") and hasattr(EditorModelo, "_marco_desfazer")

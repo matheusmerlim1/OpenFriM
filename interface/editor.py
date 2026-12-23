@@ -95,11 +95,6 @@ class EditorModelo(EdicaoMixin, NosBarrasMixin, SecoesMateriaisMixin, CargasEdit
         if f is not None:
             f()
 
-    def carregar_tudo(self):
-        """Preenche já as abas que ficaram para depois (exportar/ler todas as tabelas)."""
-        while self._pendentes:
-            self._pendentes.popitem()[1]()
-
     def showEvent(self, ev):
         super().showEvent(ev)
         self._carregar_pendente()

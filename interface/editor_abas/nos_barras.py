@@ -153,12 +153,6 @@ class NosBarrasMixin:
             cb.addItems([p for p in sorted(M.catalogo(), key=self._ordem_perfil) if p not in secoes])
         self.cb_secao_nova.adiar(lista, atual if atual else (secoes[0] if secoes else "W150X29.8"))
 
-    def _barra_campo(self, f, campo, valor):
-        """Um campo de uma barra (seção, rótula início/fim, inserção), com Ctrl+Z."""
-        self._marco_desfazer()
-        if self._definir_campo_barra(f, campo, valor):
-            self._editou()
-
     def _definir_campo_barra(self, f, campo, valor) -> bool:
         b = self.m.barras[f]
         if campo == "secao":

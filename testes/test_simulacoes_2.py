@@ -56,8 +56,9 @@ def test_trelica_pratt_metodo_dos_nos(j):
     assert len(m.barras) == len(barras)
     # rótulas M2 + M3 nas duas pontas de todas as barras, pela tabela Barras do painel Modelo
     for f in m.barras:
-        j.editor._barra_campo(f, "rel_i", "M2 + M3 (rótula)")
-        j.editor._barra_campo(f, "rel_j", "M2 + M3 (rótula)")
+        for campo in ("rel_i", "rel_j"):
+            j.editor._marco_desfazer()
+            j.editor._definir_campo_barra(f, campo, "M2 + M3 (rótula)") and j.editor._editou()
     assert all(b["rel_i"] and b["rel_j"] for b in m.barras.values())
     fixar(j, [(0, 0, 0)], "Rótula (fixo)")
     j.abrir_carga_clique("apoio")                            # apoio móvel em X: Personalizado
@@ -106,7 +107,8 @@ def test_portico_dois_vaos_dois_pavimentos_varias_cargas(j):
     forca_nos(j, "VENTO", [(0, 0, 2 * H)], (12.0, 0, 0))
     ed = j.editor
     for nm, t in (("DEAD", "Dead"), ("PERM", "Super Dead"), ("SC", "Live"), ("VENTO", "Wind")):
-        ed._tipo_padrao(nm, t)
+        ed.m.padroes[nm].tipo = t
+        ed._editou()
     ed.cb_norma.setCurrentText("NBR 8800:2008")
     combos = ed._gerar_combos()
     assert len(combos) >= 4

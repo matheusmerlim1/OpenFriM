@@ -21,7 +21,8 @@ def portico(j, norma):
     forca_nos(j, "VENTO", [(0, 0, H)], (10.0, 0, 0))
     ed = j.editor
     for nm, t in (("DEAD", "Dead"), ("SC", "Live"), ("VENTO", "Wind")):
-        ed._tipo_padrao(nm, t)
+        ed.m.padroes[nm].tipo = t
+        ed._editou()
     ed.cb_norma.setCurrentText(norma)
     if norma.startswith("AISC 360"):                                   # sem gerador: a combinação é do usuário
         combinacao(j, "C1")

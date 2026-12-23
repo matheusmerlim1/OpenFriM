@@ -26,7 +26,8 @@ def test_flecha_igual_as_contas_de_antes(j):  # noqa: F811
                  + [((0, 0), 3000.0, 90)])
     fixar(j, [(0, 0, 0), (L, 0, 0)], "Garfo (U1 U2 U3 R1)")
     distribuida(j, "Q", [((k + 0.5) * L / n, 0, 0) for k in range(n)] + [(L + 700.0, 0, 0)], 10.0)
-    j.editor._tipo_padrao("Q", "Live")
+    j.editor.m.padroes["Q"].tipo = "Live"
+    j.editor._editou()
     rods, _ = FE.rodadas_servico(j.proj)
     for c, rod in rods.items():
         por, _ = FE._pontos(j.proj, c)

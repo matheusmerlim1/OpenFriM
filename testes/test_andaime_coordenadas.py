@@ -157,7 +157,7 @@ def test_vao_maximo_com_virgula_ou_ponto(j, monkeypatch):
 def test_membro_por_coordenadas_pela_faixa(j):
     m = j.proj.sap
     assert "Membro por coordenadas" not in j.cm.paginas["2 Perfil"].botoes      # um botão só: Membro estrutural
-    j.barra_por_coordenadas()
+    j.esb.abrir_membro(modo="coord")                                         # o botão Membro estrutural, por coordenadas
     pm = j.esb.pmb
     assert j.esb.membro and pm.rb_coord.isChecked() and not pm.g_pontas.isHidden() and pm.g_linhas.isHidden()
     pm.e_p1[0].setText("0, 0, 0")

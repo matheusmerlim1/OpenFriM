@@ -184,10 +184,6 @@ class CargasEditorMixin:
         self._cargas_editadas()
         self.recarregar()
 
-    def _tipo_padrao(self, nm, tipo):
-        self.m.padroes[nm].tipo = tipo
-        self._editou()
-
     def _novo_padrao(self):
         nm = self.e_pad.text().strip().replace(" ", "_")
         if nm and nm not in self.m.padroes:
