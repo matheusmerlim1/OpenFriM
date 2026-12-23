@@ -23,7 +23,8 @@ def aplicacao_cargas(doc, m, figuras: dict, titulo: str) -> None:
         cab_f = ["Nó", "Fx (kN)", "Fy (kN)", "Fz (kN)", "Mx (kN·m)", "My (kN·m)", "Mz (kN·m)"]
         res_txt = f"Resultante: ΣFx = {br(R[0], 2)} kN; ΣFy = {br(R[1], 2)} kN; ΣFz = {br(R[2], 2)} kN."
         if pad.nos and not pad.barras and not pad.peso_proprio and len(fz) <= MAX_LINHAS_LADO:
-            doc.d.paragraphs[-1].paragraph_format.keep_with_next = True      # título junto do caso
+            from nucleo.docx_tabela import ultimos
+            ultimos(doc.d)[0].paragraph_format.keep_with_next = True         # título junto do caso
             lado_a_lado(doc, figuras.get(f"cargas:{p}"), f"Carregamento {p}", f"{p} — forças nos nós", cab_f, fz,
                         res_txt)
             continue

@@ -88,3 +88,35 @@ def test_linha_com_mais_valores_que_colunas():
 def test_largura_do_texto_igual_a_conta_de_antes():
     for s in ("", "Barra 12", "COMB-ULTIMA-01", "≤ 1,00 (b7)", "il.,:;|'!", "Ação é"):
         assert DOC._em(s) == _em_antigo(s)
+
+
+def _doc_misto():
+    d = DOC._Doc("T", "N")
+    d.titulo("Seção", 1)
+    d.par("texto corrido")
+    d.tabela("t", ["Nó", "F"], [[k, k] for k in range(30)])
+    d.legenda("Figura", "fig")
+    d.par("")
+    d.d.add_paragraph("centrado").alignment = 1
+    d.item("item da lista")
+    d.par("último")
+    return d
+
+
+def test_ultimos_paragrafos_iguais_aos_do_python_docx():
+    d = _doc_misto()
+    for n in (1, 2, 3):
+        assert [p._p for p in DT.ultimos(d.d, n)] == [p._p for p in d.d.paragraphs[-n:]]
+    d.d.add_table(rows=1, cols=1)                             # tabela no fim: o último parágrafo é o de antes
+    assert DT.ultimos(d.d)[0]._p is d.d.paragraphs[-1]._p
+
+
+def test_justificar_igual_ao_de_antes():
+    from docx.enum.text import WD_ALIGN_PARAGRAPH as W
+    from nucleo.memoria_calculo import blocos as BL
+    a, b = _doc_misto(), _doc_misto()
+    BL.justificar(a)
+    for p in b.d.paragraphs:                                  # o laço de antes
+        if p.alignment is None and not p.style.name.startswith(("Heading", "Caption", "Title", "TOC")) and p.text:
+            p.alignment = W.JUSTIFY
+    assert a.d.element.xml == b.d.element.xml and "both" in a.d.element.xml

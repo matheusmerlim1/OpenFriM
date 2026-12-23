@@ -12,6 +12,22 @@ caminho normal. Resultado: o mesmo XML (testes/test_tempo_fluxo, testes/test_tem
 from __future__ import annotations
 
 
+def ultimos(d, n: int = 1) -> list:
+    """d.paragraphs[-n:] (parágrafos do corpo do documento) sem montar a lista de todos — o python-docx cria um
+    Paragraph por parágrafo do corpo a cada d.paragraphs (rodada 13 de tempo: chamado a cada análise do Apêndice B,
+    centenas no andaime de 132 combinações)."""
+    from docx.oxml.ns import qn
+    from docx.text.paragraph import Paragraph
+    wp, out = qn("w:p"), []
+    corpo = d.element.body
+    for el in reversed(corpo):
+        if el.tag == wp:
+            out.append(el)
+            if len(out) == n:
+                break
+    return [Paragraph(p, d._body) for p in reversed(out)]
+
+
 def _simples(s: str) -> bool:
     """Texto que o python-docx grava num único <w:t> sem xml:space (sem tab/quebra, sem espaço nas pontas)."""
     return bool(s) and s == s.strip() and (s.isprintable() or all(ch >= " " for ch in s))   # isprintable: rápido

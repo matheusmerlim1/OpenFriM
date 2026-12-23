@@ -68,8 +68,14 @@ def justificar(doc):
     from docx.enum.text import WD_ALIGN_PARAGRAPH as W
     al = {"justificado": W.JUSTIFY, "esquerda": W.LEFT, "centro": W.CENTER, "direita": W.RIGHT}.get(
         getattr(doc, "alinhamento", "justificado"), W.JUSTIFY)
+    nomes: dict = {}                                 # estilo → nome (o python-docx procura o estilo a cada p.style)
     for p in doc.d.paragraphs:
-        if p.alignment is None and not p.style.name.startswith(("Heading", "Caption", "Title", "TOC")) and p.text:
+        if p.alignment is not None:
+            continue
+        sid = p._p.style
+        if sid not in nomes:
+            nomes[sid] = p.style.name
+        if not nomes[sid].startswith(("Heading", "Caption", "Title", "TOC")) and p.text:
             p.alignment = al
 
 

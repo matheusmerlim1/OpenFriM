@@ -287,10 +287,10 @@ class _Doc:
 
     def _tabela_dupla(self, titulo, cab, linhas, fonte):
         from docx.enum.table import WD_TABLE_ALIGNMENT
-        from nucleo.docx_tabela import preencher
+        from nucleo.docx_tabela import preencher, ultimos
         self.legenda("Tabela", titulo, junto=True)
         if len(linhas) > 2 * LINHAS_DUPLA_FOLHA:          # longa: começa em folha nova (o cabeçalho não fica sozinho
-            self.d.paragraphs[-1].paragraph_format.page_break_before = True   # no pé da folha anterior)
+            ultimos(self.d)[0].paragraph_format.page_break_before = True   # no pé da folha anterior)
         meio = (len(linhas) + 1) // 2
         larg = larguras_conteudo(cab, linhas, fonte, self.largura_util / 2 - 0.2)
         fora = self.d.add_table(rows=1, cols=2)                    # sem estilo: sem borda
@@ -354,7 +354,8 @@ def imagens_analise(doc: _Doc, a: dict):
     doc.titulo(a["titulo"], 2)
     if a.get("cab"):
         doc.par(a["cab"])
-    for p in doc.d.paragraphs[-2:]:                 # título e texto ficam na página das imagens
+    from nucleo.docx_tabela import ultimos
+    for p in ultimos(doc.d, 2):                     # título e texto ficam na página das imagens
         p.paragraph_format.keep_with_next = True
     leg = legenda_da_analise(a)
     linhas = (len(vistas[:4]) + 1) // 2
