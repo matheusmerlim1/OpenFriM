@@ -56,7 +56,7 @@ def test_grade_igual_as_larguras():
 def test_rotulo_chumbador_so_na_figura_dos_apoios():
     from pathlib import Path
     src = Path(__file__).resolve().parents[1] / "interface" / "janela"
-    rel = (src / "relatorio.py").read_text(encoding="utf-8")
+    rel = (src / "imagens_figura.py").read_text(encoding="utf-8")        # figuras saíram do relatorio.py (r12)
     assert rel.count("chumbadores=True") == 1 and 'img("chumbadores"' in rel.split("chumbadores=True")[0][-200:]
     assert "_chumb_fig" in (src / "simbolos.py").read_text(encoding="utf-8")
 

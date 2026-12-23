@@ -38,7 +38,8 @@ def sufixo(feixes: dict, f) -> str:
 def marcar_feixes(j, pl, pts, elem, barra_de) -> int:
     """Contorno das barras-feixe por baixo das linhas. barra_de[k] = barra do elemento k. Devolve quantos elementos
     foram marcados (0 = nenhum feixe; nada é desenhado)."""
-    feixes = tubos_por_barra(j.proj.sap)
+    from interface.janela.plotter_lote import memo        # figuras de um lote: 1× por modelo
+    feixes = memo(j, "tubos_por_barra", j.proj.sap, lambda: tubos_por_barra(j.proj.sap))
     if not feixes or not len(elem):
         return 0
     sel = np.array([int(f) in feixes for f in np.asarray(barra_de).tolist()], bool)

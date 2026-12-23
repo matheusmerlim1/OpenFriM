@@ -51,7 +51,6 @@ class SimbolosMixin:
         return s, desce
 
     def _apoios(self, pl):
-        from interface.simbolos_apoio import desenhar_sap as desenhar_apoios
         m = self.proj.sap
         if not self.mostrando_resultado():                 # rótulas e molas das pontas de barra (só no modelo)
             from interface.janela.simbolos_molas import desenhar_liberacoes
@@ -60,8 +59,14 @@ class SimbolosMixin:
             return 0
         s, desce = self._tam_apoio(set(m.restricoes))
         em_previa = self.cc_nos_em_previa()                # painel de fixação aberto: a prévia fica no lugar
-        return desenhar_apoios(pl, [(r, m.juntas[j] - [0, 0, desce]) for j, r in m.restricoes.items()
-                                    if j in m.juntas and j not in em_previa], s, nome="apoios")
+        from interface.janela.plotter_lote import memo        # figuras de um lote: a malha dos símbolos 1× só
+        from interface.simbolos_apoio import COR_SAP, simbolos_linhas
+        todas, n = memo(self, f"apoios:{s!r}:{desce!r}:{sorted(em_previa)}", m, lambda: simbolos_linhas(
+            [(r, m.juntas[j] - [0, 0, desce]) for j, r in m.restricoes.items() if j in m.juntas and j not in em_previa],
+            s))
+        if todas is not None:                              # como simbolos_apoio.desenhar_sap
+            pl.add_mesh(todas, color=COR_SAP, line_width=1.6, pickable=False, name="apoios")
+        return n
 
     def _pontos_fixacao(self, pl):
         """Fixação (painel de cargas) ou Link abertos: todos os nós aparecem como pontos que dá para escolher (os já
