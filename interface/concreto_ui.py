@@ -1,4 +1,4 @@
-"""Diálogo Pilar / Viga de concreto (aba 8 Concreto; como o "Frame Section Property › Concrete Rectangular /
+"""Diálogo Pilar / Viga de concreto (aba 4 Concreto; como o "Frame Section Property › Concrete Rectangular /
 Circular + Reinforcement" do SAP2000): forma e dimensões, concreto, seção fissurada, cobrimentos superior/inferior/
 lateral, armadura longitudinal (pilar: barras por face, Ø dos cantos ≠ Ø das faces; viga: camadas em cima e embaixo,
 2ª camada, bitolas misturadas; clique no desenho põe/tira barra) e estribos (Ø, s, pontas, ramos, grampos).

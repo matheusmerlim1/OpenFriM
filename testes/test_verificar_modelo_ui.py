@@ -1,4 +1,4 @@
-"""Verificar modelo — interface (pedido de 22/dez): botão grande entre o Motor e o Rodar (aba 5) com balão animado;
+"""Verificar modelo — interface (pedido de 22/dez): botão grande entre o Motor e o Rodar (aba 6) com balão animado;
 abre a lista do Conferir entradas com a verificação completa; modelo certo → "Modelo pronto para rodar"; clique na
 linha destaca na vista; o Rodar com erro pergunta "Rodar assim mesmo?" (só com tela; testes/offscreen não param);
 textos sem corte no tema claro e no escuro."""
@@ -10,7 +10,7 @@ from nucleo import modelador as M
 from nucleo.projeto import Projeto
 from testes.test_interface_solidworks import app, j  # noqa: F401
 
-ABA = "5 Análise e ajustes"
+ABA = "6 Análise e ajustes"
 
 
 def _carregar(j, tmp_path, apoio="Engaste"):

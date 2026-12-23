@@ -1,4 +1,4 @@
-"""Diálogos curtos da aba 8 Concreto: Material concreto (classe fck e agregado → Eci, Ecs pela NBR 6118 8.2.8, com
+"""Diálogos curtos da aba 4 Concreto: Material concreto (classe fck e agregado → Eci, Ecs pela NBR 6118 8.2.8, com
 a prévia dos valores) e Norma de concreto (NBR 6118:2023, ACI 318-19 — gravada no modelo e no .$2k)."""
 from __future__ import annotations
 

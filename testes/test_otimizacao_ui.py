@@ -1,5 +1,5 @@
-"""Análise otimizada e Salvar como — interface (pedido de 22/dez): na aba 5 o Rodar virou Analisar, o Relatório saiu
-(fica só na aba 6, com ▾ Salvar como) e a Análise otimizada entrou depois do Analisar, com balão animado; a barra
+"""Análise otimizada e Salvar como — interface (pedido de 22/dez): na aba 6 o Rodar virou Analisar, o Relatório saiu
+(fica só na aba 7, com ▾ Salvar como) e a Análise otimizada entrou depois do Analisar, com balão animado; a barra
 de faixa atualiza o texto e o total; a janela lista as variáveis; as variantes enchem a tabela; Aplicar com Ctrl+Z;
 relatório comparativo; textos sem corte no tema claro e no escuro."""
 import json
@@ -12,7 +12,7 @@ from interface.janela import salvar_como as SC
 from testes.test_interface_solidworks import app, j  # noqa: F401
 from testes.test_otimizacao_nucleo import BANZO, H0, trelica_pequena
 
-ABA5, ABA6 = "5 Análise e ajustes", "6 Resultados"
+ABA5, ABA6 = "6 Análise e ajustes", "7 Resultados"
 
 
 @pytest.fixture
@@ -54,7 +54,7 @@ def test_aba6_relatorio_com_salvar_como(j, monkeypatch):  # noqa: F811
 
 
 def test_salvar_resultados_como_nao_repete_o_salvar_como_do_arquivo(j):  # noqa: F811
-    """Decisão de 23/dez: o "Salvar como…" da aba 6 virou "Salvar resultados como…" — antes aparecia duas vezes na
+    """Decisão de 23/dez: o "Salvar como…" da aba 7 (Resultados) virou "Salvar resultados como…" — antes aparecia duas vezes na
     tabela de atalhos e no Procurar comando, junto com Arquivo › Salvar como (Ctrl+Shift+S)."""
     from interface.atalhos import coletar
     from interface.procurar_comando import ProcurarComando

@@ -21,7 +21,7 @@
   "Analisar (F5)": "Analizar (F5)",
   "Analisar o modelo e ajustar parâmetros": "Analizar el modelo y ajustar parámetros",
   "Analisar: rodar a análise das combinações escolhidas": "Analizar: ejecutar el análisis de las combinaciones elegidas",
-  "Sem resultado para esta combinação — rode a análise (aba 5, Analisar / F5).": "Sin resultado para esta combinación — ejecute el análisis (pestaña 5, Analizar / F5).",
+  "Sem resultado para esta combinação — rode a análise (aba 6, Analisar / F5).": "Sin resultado para esta combinación — ejecute el análisis (pestaña 6, Analizar / F5).",
   "O modelo tem erros (Verificar modelo). Analisar assim mesmo?": "El modelo tiene errores (Verificar modelo). ¿Analizar de todos modos?",
   "Analisar / verificar norma": "Analizar / verificar norma",
   "troque o motor para OpenSees (Analisar → Motor), que tem a mola": "cambie el motor a OpenSees (Analizar → Motor), que tiene el resorte",
@@ -127,7 +127,7 @@
   "igual": "igual",
   "Governa": "Gobierna",
   "Salvar o resultado da análise nos formatos escolhidos por último (Word, SMath, PowerPoint, Excel, SAP2000…); a seta abre Salvar resultados como": "Guardar el resultado del análisis en los últimos formatos elegidos (Word, SMath, PowerPoint, Excel, SAP2000…); la flecha abre Guardar resultados como",
-  "O que aumenta e o que diminui em relação ao modelo atual, por norma, com tabelas e gráficos — nos formatos do Salvar resultados como (aba 6): Word, SMath, Excel": "Qué aumenta y qué disminuye respecto al modelo actual, por norma, con tablas y gráficos — en los formatos de Guardar resultados como (pestaña 6): Word, SMath, Excel",
+  "O que aumenta e o que diminui em relação ao modelo atual, por norma, com tabelas e gráficos — nos formatos do Salvar resultados como (aba 7): Word, SMath, Excel": "Qué aumenta y qué disminuye respecto al modelo actual, por norma, con tablas y gráficos — en los formatos de Guardar resultados como (pestaña 7): Word, SMath, Excel",
   "Salvar resultados como…": "Guardar resultados como…",
   "Salvar resultados como": "Guardar resultados como"
  },

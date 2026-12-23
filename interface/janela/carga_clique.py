@@ -1,4 +1,4 @@
-"""Painel de cargas e fixações (aba 4 Fixações e cargas; pedido de 17/dez, 18/dez: o botão Cargas ▾ — força no nó,
+"""Painel de cargas e fixações (aba 5 Fixações e cargas; pedido de 17/dez, 18/dez: o botão Cargas ▾ — força no nó,
 momento no nó, distribuída na barra, concentrada na barra — e o botão Fixação abrem ESTE painel já no tipo; ele
 substituiu o PropertyManager antigo de força nos nós, distribuída e fixação). Padrão das ferramentas
 (PainelFerramenta: ✓ / Recarregar / ✗) com o tipo, o padrão, a direção (ou os componentes Fx … Mz), o valor, como

@@ -21,7 +21,7 @@
   "Analisar (F5)": "Analyze (F5)",
   "Analisar o modelo e ajustar parâmetros": "Analyze the model and adjust parameters",
   "Analisar: rodar a análise das combinações escolhidas": "Analyze: run the analysis of the chosen combinations",
-  "Sem resultado para esta combinação — rode a análise (aba 5, Analisar / F5).": "No result for this combination — run the analysis (tab 5, Analyze / F5).",
+  "Sem resultado para esta combinação — rode a análise (aba 6, Analisar / F5).": "No result for this combination — run the analysis (tab 6, Analyze / F5).",
   "O modelo tem erros (Verificar modelo). Analisar assim mesmo?": "The model has errors (Check model). Analyze anyway?",
   "Analisar / verificar norma": "Analyze / check code",
   "troque o motor para OpenSees (Analisar → Motor), que tem a mola": "switch the engine to OpenSees (Analyze → Engine), which has the spring",
@@ -127,7 +127,7 @@
   "igual": "same",
   "Governa": "Governs",
   "Salvar o resultado da análise nos formatos escolhidos por último (Word, SMath, PowerPoint, Excel, SAP2000…); a seta abre Salvar resultados como": "Save the analysis result in the last chosen formats (Word, SMath, PowerPoint, Excel, SAP2000…); the arrow opens Save results as",
-  "O que aumenta e o que diminui em relação ao modelo atual, por norma, com tabelas e gráficos — nos formatos do Salvar resultados como (aba 6): Word, SMath, Excel": "What increases and decreases compared with the current model, per code, with tables and charts — in the Save results as formats (tab 6): Word, SMath, Excel",
+  "O que aumenta e o que diminui em relação ao modelo atual, por norma, com tabelas e gráficos — nos formatos do Salvar resultados como (aba 7): Word, SMath, Excel": "What increases and decreases compared with the current model, per code, with tables and charts — in the Save results as formats (tab 7): Word, SMath, Excel",
   "Salvar resultados como…": "Save results as…",
   "Salvar resultados como": "Save results as"
  },

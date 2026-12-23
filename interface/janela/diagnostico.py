@@ -1,5 +1,5 @@
 """Janela Diagnóstico da análise (pedido de 18/dez): depois de rodar (F5) e verificar (F6), o botão "Diagnóstico"
-(aba 6 Resultados) mostra em português claro o maior esforço e onde, o que falha e por qual verificação, os apoios
+(aba 7 Resultados) mostra em português claro o maior esforço e onde, o que falha e por qual verificação, os apoios
 com as maiores reações e o que fazer (nucleo.diagnostico). A tabela lista cada item que não passa; clicar numa
 linha seleciona a barra na vista 3D e "Detalhes da verificação…" abre as parcelas da razão dela
 (interface.janela.detalhes_verif)."""
@@ -144,7 +144,7 @@ def abrir_diagnostico(j):
 
 
 def acao_diagnostico(j, c) -> QAction:
-    """Ação do botão da aba 6 Resultados (c = criador de ações do CommandManager: c(ícone, nome, função, dica))."""
+    """Ação do botão da aba 7 Resultados (c = criador de ações do CommandManager: c(ícone, nome, função, dica))."""
     j.ac_diagnostico = c("diagnostico", "Diagnóstico", lambda: abrir_diagnostico(j),
                          "O que falha e o que fazer: maior esforço e onde, barras acima de 1,0 e por qual "
                          "verificação, flechas, reações e sugestões (próximo perfil que passa, travamento, "

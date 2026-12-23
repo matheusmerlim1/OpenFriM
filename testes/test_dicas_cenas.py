@@ -24,13 +24,13 @@ BOTOES = {("3 Treliça e pau de carga", "Mão francesa"): "mao", ("3 Treliça e 
           ("3 Treliça e pau de carga", "Remover tubo"): "remover_tubo",
           ("3 Treliça e pau de carga", "Incluir tubo"): "incluir_tubo", ("3 Treliça e pau de carga", "Cabo"): "cabo",
           ("3 Treliça e pau de carga", "Verificar abraçadeiras"): "verificar_abrac",
-          ("4 Fixações e cargas", "Cargas EN 12811-1"): "cargas_en",
-          ("6 Resultados", "Analisar abraçadeiras"): "analisar_abrac",
-          ("6 Resultados", "Verificar norma"): "verificar_norma", ("6 Resultados", "Comparar normas…"): "comparar",
-          ("6 Resultados", "Filtro do resultado…"): "filtro", ("6 Resultados", "Sem resultado"): "sem_resultado",
-          ("6 Resultados", "Dividir a tela"): "dividir_tela", ("2 Perfil", "Materiais"): "material",
-          ("2 Perfil", "Membro estrutural"): "membro", ("4 Fixações e cargas", "Combinações"): "combinacao",
-          ("4 Fixações e cargas", "Cargas"): "cargas", ("4 Fixações e cargas", "Fixação"): "fixacao"}
+          ("5 Fixações e cargas", "Cargas EN 12811-1"): "cargas_en",
+          ("7 Resultados", "Analisar abraçadeiras"): "analisar_abrac",
+          ("7 Resultados", "Verificar norma"): "verificar_norma", ("7 Resultados", "Comparar normas…"): "comparar",
+          ("7 Resultados", "Filtro do resultado…"): "filtro", ("7 Resultados", "Sem resultado"): "sem_resultado",
+          ("7 Resultados", "Dividir a tela"): "dividir_tela", ("2 Perfil", "Materiais"): "material",
+          ("2 Perfil", "Membro estrutural"): "membro", ("5 Fixações e cargas", "Combinações"): "combinacao",
+          ("5 Fixações e cargas", "Cargas"): "cargas", ("5 Fixações e cargas", "Fixação"): "fixacao"}
 
 
 # ---- linha do tempo (sem Qt) -----------------------------------------------------------------------------------------
@@ -210,7 +210,7 @@ def test_cada_botao_tem_a_sua_cena(j):
     for (aba, nome), chave in BOTOES.items():
         assert DA.chave_de(j.cm.paginas[aba].botoes[nome]) == chave, nome
     assert DA.chave_de(j.bt_detalhes) == "detalhes_verif"
-    assert DA.chave_de(j.cm.paginas["5 Análise e ajustes"].botoes["Nós"]) == "generico:tabela"   # abre janela
+    assert DA.chave_de(j.cm.paginas["6 Análise e ajustes"].botoes["Nós"]) == "generico:tabela"   # abre janela
 
 
 # ---- Recarregar: o campo muda, o botão acende, o modelo só muda depois do clique ------------------------------------

@@ -105,7 +105,7 @@ class ArvoreEstudo(ArvoreAdiadaMixin, QTreeWidget):
         from interface.icones import icone
         raiz = self._item(self, titulo, ("grupo_resultados",))
         raiz.setIcon(0, icone("res_tensao", 16))
-        raiz.setToolTip(0, "Clique num resultado para mostrá-lo na vista (o mesmo que a aba 6 Resultados)")
+        raiz.setToolTip(0, "Clique num resultado para mostrá-lo na vista (o mesmo que a aba 7 Resultados)")
         for nome, itens in grupos:
             pai = raiz
             if nome:

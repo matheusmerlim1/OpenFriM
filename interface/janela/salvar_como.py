@@ -1,8 +1,8 @@
-"""Relatório ▾ Salvar resultados como (aba 6 Resultados — pedido de 22/dez: "remova o ícone relatório da análise,
+"""Relatório ▾ Salvar resultados como (aba 7 Resultados — pedido de 22/dez: "remova o ícone relatório da análise,
 já tem nos resultados; não faz sentido clicar no relatório se nem rodou a análise. Adicione na parte de resultado a
 questão de escolher como quer salvar: no Word, SMath…").
 
-Um botão só, na aba 6: o corpo gera nos formatos da última escolha (guardada em "relatorio/formatos"); a seta abre
+Um botão só, na aba 7: o corpo gera nos formatos da última escolha (guardada em "relatorio/formatos"); a seta abre
 "Salvar resultados como…" (nome próprio desde 23/dez: não confunde com Arquivo › Salvar como na tabela de atalhos e
 no Procurar comando; caixas de marcar com tudo o que o programa gera a partir da análise) e os atalhos de um formato só.
 Nada é gerado de novo aqui — cada formato chama o gerador que já existia:
@@ -23,7 +23,7 @@ FORMATOS = {"word": "Word (.docx)", "smath": "SMath Studio (.sm)", "pptx": "Powe
 DICAS = {"word": "Memória de cálculo no Word: modelo, cargas, resultados, verificação pela norma e figuras",
          "smath": "Relatório no SMath Studio com as contas vivas (os valores podem ser alterados para conferência)",
          "pptx": "Apresentação com as imagens de cada análise em 4 ângulos e o resumo dos resultados",
-         "excel": "As mesmas Tabelas de resultados da aba 6, uma planilha por tabela",
+         "excel": "As mesmas Tabelas de resultados da aba 7, uma planilha por tabela",
          "sap": "Modelo para o SAP2000 (Arquivo › Exportar)",
          "andaime": "Memória de cálculo de andaime (EN 12811) no SMath — para modelos de andaime"}
 RELATORIO = ("word", "smath", "pptx")             # os que saem do diálogo do Relatório
@@ -135,7 +135,7 @@ def salvar_como(j, escolher=None) -> dict | None:
 
 
 def botao_relatorio(j, p, c):
-    """Aba 6: Relatório ▾ (corpo = últimos formatos; seta = Salvar resultados como… e um formato só)."""
+    """Aba 7: Relatório ▾ (corpo = últimos formatos; seta = Salvar resultados como… e um formato só)."""
     j.ac_relatorio = c("relatorio", "Relatório", lambda: salvar(j),
                        "Salvar o resultado da análise nos formatos escolhidos por último (Word, SMath, PowerPoint, "
                        "Excel, SAP2000…); a seta abre Salvar resultados como")

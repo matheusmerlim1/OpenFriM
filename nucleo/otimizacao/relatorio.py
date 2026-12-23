@@ -3,7 +3,7 @@ para verificar normas — o que aumenta, diminui"): no estilo do relatório por 
 nucleo/relatorio_normas) — resumo por norma, tabelas e parecer — com cada variante comparada ao modelo atual.
 
 conteudo(...) monta os blocos (título, parágrafo, tabela, figura) uma vez; gerar(...) escreve nos formatos
-escolhidos (os da aba 6 Resultados › Salvar como): Word (.docx, ABNT, pelo mesmo _Doc da memória de cálculo),
+escolhidos (os da aba 7 Resultados › Salvar como): Word (.docx, ABNT, pelo mesmo _Doc da memória de cálculo),
 SMath Studio (.sm, pelo mesmo nucleo.smath.Relatorio) e Excel (.xlsx, pelo exportar_excel das Tabelas).
 Redação afirmativa; números com vírgula. Gráficos (matplotlib, sem tela): massa × razão máxima e razão por norma."""
 from __future__ import annotations

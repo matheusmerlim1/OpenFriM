@@ -1,4 +1,4 @@
-"""Referência (aba 6): o que cada norma usada no programa diz e como o programa faz as contas — fatores de carga e
+"""Referência (aba 7): o que cada norma usada no programa diz e como o programa faz as contas — fatores de carga e
 combinações, resistências e interação, o fator 0 a 1 da escala de cores — com o passo a passo da barra mais solicitada
 do modelo aberto (as mesmas contas da memória de cálculo, memoria_mc.detalhe_barra, aqui em HTML).
 

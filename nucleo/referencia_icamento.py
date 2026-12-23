@@ -1,4 +1,4 @@
-"""Referência (aba 7): tópico "Içamento — DNV-ST-N001 + AISC 360-16 (completo)" — os critérios do pacote de
+"""Referência (aba 8): tópico "Içamento — DNV-ST-N001 + AISC 360-16 (completo)" — os critérios do pacote de
 içamento (nucleo/icamento_criterios.py) com os valores escolhidos no modelo aberto e as fórmulas usadas, item a item."""
 from __future__ import annotations
 
