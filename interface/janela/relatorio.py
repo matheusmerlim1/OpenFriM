@@ -137,6 +137,9 @@ class RelatorioMixin(ImagensFiguraMixin):
             from interface.janela import plotter_lote as PL
             pilha.enter_context(PL.lote(self))            # figuras do Word e do PowerPoint: um plotter por tamanho
             varias = self._verificar_normas(dados, pilha, saidas, analise)   # normas do relatório (21/dez)
+            if dados.get("verificar") and not getattr(self, "aisc", None) and "word" in saidas \
+                    and R.tem(dados.get("conteudo"), "desloc"):
+                self._servico_antes(dados)                # ELS no modelo antes: a chave do cache é a do modelo final
             if dados.pop("verificar", False) and not getattr(self, "aisc", None):   # Word, PowerPoint e SMath
                 self.aisc = self.proj.verificar_aisc("1a", True, self.cb_motor.currentData())
             cont = dados.get("conteudo")
@@ -214,17 +217,36 @@ class RelatorioMixin(ImagensFiguraMixin):
         from nucleo.memoria_calculo import flecha_els as FE, flecha_secao as FS
         if FS.criterio(dados) != "anexo_c":
             return []
-        m = self.proj.sap
-        if not FE.combos_servico(m):
-            novas = {c: k for c, k in FE.gerar_servico(m.padroes, m.combos).items() if c not in m.combos}
-            for c, casos in novas.items():
-                m.combos[c] = {"tipo": "Linear Add", "aco": FE.SERVICO, "casos": casos}
-            if novas:
-                self._lista_combos()
-                self.modificado = True
-                self.log(f"Combinações de serviço criadas (fatores 1,0): {', '.join(novas)}")
+        self._criar_servico()
         rods, _ = FE.rodadas_servico(self.proj, analise or "1a")
         return list(rods)
+
+    def _criar_servico(self) -> dict:
+        """Combinações de serviço de fatores 1,0 (ELS-01…) no modelo, se ele não tem nenhuma; {nome: casos}."""
+        from nucleo.memoria_calculo import flecha_els as FE
+        m = self.proj.sap
+        if FE.combos_servico(m):
+            return {}
+        novas = {c: k for c, k in FE.gerar_servico(m.padroes, m.combos).items() if c not in m.combos}
+        for c, casos in novas.items():
+            m.combos[c] = {"tipo": "Linear Add", "aco": FE.SERVICO, "casos": casos}
+        if novas:
+            self._lista_combos()
+            self.modificado = True
+            self.log(f"Combinações de serviço criadas (fatores 1,0): {', '.join(novas)}")
+        return novas
+
+    def _servico_antes(self, dados: dict) -> None:
+        """Rodada 13 de tempo: as ELS do Anexo C entram no modelo ANTES da verificação pela norma da memória — antes
+        entravam depois, e a memória seguinte (modelo salvo com as ELS) não achava no cache a verificação nem as
+        rodadas (chave do modelo sem as ELS): no andaime grande com o OpenSees eram mais de 4 min de novo. Só quando
+        as ELS não mudam as combinações verificadas (combos_aco: sem nenhuma "Strength" no modelo seriam todas)."""
+        from nucleo.memoria_calculo import flecha_secao as FS
+        if FS.criterio(dados) != "anexo_c":
+            return
+        todas = self.proj.combos
+        if any(d.get("aco") == "Strength" and k in todas for k, d in self.proj.sap.combos.items()):
+            self._criar_servico()                         # sem "Strength", combos_aco = todas: as ELS entram depois
 
     def gerar_memoria(self, saida: str | None = None):
         if not self.proj:
