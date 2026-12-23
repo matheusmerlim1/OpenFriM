@@ -37,7 +37,7 @@ def test_traducoes_existem():
     from pathlib import Path
     base = Path(__file__).resolve().parents[1] / "nucleo" / "idioma"
     for l in ("en", "es"):
-        j = json.loads((base / f"{l}_relatorio_01.json").read_text(encoding="utf-8"))
+        j = json.loads((base / f"{l}_relatorio_01.json").read_text(encoding="utf-8"))["exato"]
         for k in ("Os perfis ATENDEM", "O deslocamento em serviço ATENDE ao limite.",
                   "O deslocamento em serviço NÃO ATENDE ao limite.", "NÃO ATENDE: "):
             assert k in j
