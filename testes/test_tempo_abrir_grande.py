@@ -87,14 +87,17 @@ def test_arvore_cria_cargas_ao_abrir_a_pasta(j, tmp_path):
     arv = j.arvore
     n_itens = sum(1 for _ in arv._todos())
     assert n_itens < 1000                                          # antes: um item por carga nodal (> 6 000)
-    g = next(it for it in arv._todos() if it.data(0, Qt.UserRole) == ("grupo_nodal", "LIVE"))
+    g = next(it for it in arv._todos() if it.data(0, Qt.UserRole) == ("grupos_padrao", "LIVE"))   # por grupo (23/dez)
     assert g.childCount() == 1 and g.child(0).data(0, Qt.UserRole)[0] == "adiado"
     g.setExpanded(True)
-    n = len(j.proj.sap.padroes["LIVE"].nos)
-    assert g.childCount() == n and g.child(n - 1).data(0, Qt.UserRole) == ("nodal", "LIVE", n - 1)
+    pad = j.proj.sap.padroes["LIVE"]
+    n = len(pad.nos) + len(pad.barras) + len(pad.pontos)
+    grupos = [g.child(i) for i in range(g.childCount())]
+    assert grupos and all(c.data(0, Qt.UserRole)[0] == "grupo_carga" for c in grupos)
+    assert sum(c.childCount() for c in grupos) == n                # cada carga num grupo, uma vez
     j.arvore.carregar(j.proj.sap)                                  # recarregar: a pasta aberta continua aberta
-    g = arv.item_de(("grupo_nodal", "LIVE"))
-    assert g.isExpanded() and g.childCount() == n
+    g = arv.item_de(("grupos_padrao", "LIVE"))
+    assert g.isExpanded() and sum(g.child(i).childCount() for i in range(g.childCount())) == n
 
 
 def test_item_de_acha_carga_em_pasta_fechada(j, tmp_path):

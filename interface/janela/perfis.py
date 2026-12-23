@@ -130,6 +130,8 @@ class PerfisMixin:
         from interface.lingas_ui import acao as acao_linga
         if acao_linga(self, acao, p):                            # converter em linga / voltar a barra (22/dez)
             return None
+        if acao == "cor_padrao":                                 # quadrado do padrão / Cor do padrão… (23/dez)
+            return self.cc_escolher_cor(p)
         if acao == "ocultar":                                    # Ocultar / Mostrar esboço ou perfil
             return self.alternar_oculto(p)
         if acao == "referencias":                                # Referências externas do esboço (23/dez)

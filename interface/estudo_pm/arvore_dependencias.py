@@ -10,10 +10,11 @@ from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPixmap
 PAPEL_ERRO = Qt.UserRole + 7                       # mensagens de erro do item (lista de str)
 NOVOS = ("material", "area", "linha", "arco", "secao", "sapata")   # passaram a ter Excluir (22/dez)
 EXCLUIVEIS = ("esboco", "chapa", "trelica", "membro", "acessorio", "pontual", "carga_area", "canto", "recurso_chapa",
-              "aparo", "fixacao", "link", "nodal", "dist", "peso_proprio", "padrao", "combo") + NOVOS
+              "aparo", "fixacao", "link", "nodal", "dist", "peso_proprio", "padrao", "combo", "grupo_carga",
+              "grupo_fixacao") + NOVOS
 DUPLO = ("fixacao", "link", "nodal", "dist", "pontual", "peso_proprio", "plano", "esboco", "chapa", "trelica", "linha",
          "arco", "membro", "grupo_nodal", "padrao", "material", "grupo_pecas", "secao", "carga_area", "grupo_area",
-         "area", "grupo_areas")
+         "area", "grupo_areas", "grupo_carga", "grupo_fixacao")
 PASTA = {"nodal": "grupo_nodal", "dist": "grupo_dist", "pontual": "grupo_pontual", "carga_area": "grupo_area"}
 MAX_LOG = 6
 
@@ -85,7 +86,7 @@ def chaves_arvore(m, item, idx) -> list[tuple]:
     if item[0] == "chapa_carga":
         return [("chapa", item[1])]
     if item not in idx and item[0] in PASTA:
-        return [(PASTA[item[0]], item[1])]
+        return [(PASTA[item[0]], item[1]), ("grupos_padrao", item[1])]   # pasta fechada (grupos, 23/dez)
     return [item]
 
 
