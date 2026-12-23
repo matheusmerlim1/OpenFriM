@@ -186,23 +186,31 @@ def _pontos(proj, combo):
     if prep is None:
         return None, None
     no, seg, barras, L, U, t, ni, nj = prep
-    por = {}
     o = np.lexsort((t, seg))
+    # seg[o] em ordem: os nós de cada barra são uma fatia contígua de o (a mesma de o[seg[o] == s], na mesma
+    # ordem; rodada 11 de tempo: a máscara por barra eram 17 mil × 30 mil comparações por combinação)
+    so = seg[o]
+    ini = np.searchsorted(so, np.arange(len(barras)), "left")
+    fim = np.searchsorted(so, np.arange(len(barras)), "right")
+    por = {}
     for s, f in enumerate(barras):
-        k = o[seg[o] == s]
+        k = o[ini[s]:fim[s]]
         por[int(f)] = (no[k], t[k])
     return por, prep
 
 
-def flecha(proj, rod, el: dict, por: dict) -> tuple[float, float]:
+def flecha(proj, rod, el: dict, por: dict, D: np.ndarray | None = None,
+           comps: dict | None = None) -> tuple[float, float]:
     """(Δ mm, x mm do início): viga = maior deslocamento perpendicular ao eixo descontada a reta entre as pontas
-    (balanço: descontado só o deslocamento da ponta apoiada); pilar = deslocamento horizontal do topo − base."""
-    D = proj.deslocamentos_sap(rod)[:, :3]
+    (balanço: descontado só o deslocamento da ponta apoiada); pilar = deslocamento horizontal do topo − base.
+    D = proj.deslocamentos_sap(rod)[:, :3] e comps = {barra: comprimento} já calculados (verificar: uma vez por
+    combinação, não por elemento — rodada 11 de tempo)."""
+    D = proj.deslocamentos_sap(rod)[:, :3] if D is None else D
     nos, xs, off = [], [], 0.0
     m = proj.sap
     for f, s in el["barras"]:
         idx, t = por[f]
-        Lf = _eixo(m, f)[1]
+        Lf = _eixo(m, f)[1] if comps is None else comps[f]
         if s < 0:
             idx, t = idx[::-1], 1 - t[::-1]
         nos.extend(idx.tolist())
@@ -237,16 +245,18 @@ def verificar(proj, rods: dict, escolha: dict | None = None) -> list[dict]:
     m = proj.sap
     els = elementos(m)
     pior: dict = {}
+    comps = {f: _eixo(m, f)[1] for el in els for f, _ in el["barras"]}
     for c, rod in rods.items():
         if rod.passos[-1].desloc is None:
             continue
         por, _ = _pontos(proj, c)
         if por is None:
             continue
+        D = proj.deslocamentos_sap(rod)[:, :3]
         for k, el in enumerate(els):
             if any(f not in por for f, _ in el["barras"]):
                 continue
-            dlt, x = flecha(proj, rod, el, por)
+            dlt, x = flecha(proj, rod, el, por, D, comps)
             if k not in pior or dlt > pior[k][0]:
                 pior[k] = (dlt, x, c)
     out = []
