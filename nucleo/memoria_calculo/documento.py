@@ -25,6 +25,31 @@ def ids_rapidos(doc) -> None:
     parte.__class__ = _ParteIds
 
 
+def imagens_rapidas(doc) -> None:
+    """Figura nova no Word sem o O(n²) do python-docx (rodada 16 de tempo): a cada imagem ele calcula o SHA1 de
+    TODAS as imagens já postas (procura repetida) e lista os números usados para achar o nome livre — 80 figuras =
+    3 mil SHA1; a memória de um modelo real tem centenas. O SHA1 de cada imagem guardado (fica a 1ª com o mesmo
+    SHA1, como no laço dele) e o próximo número pelo conjunto dos usados: as mesmas partes e os mesmos nomes."""
+    partes = doc.part.package.image_parts
+    base = type(partes)
+
+    class _Imagens(base):
+        def _get_by_sha1(self, sha1: str):
+            idx = self.__dict__.setdefault("_por_sha1", {})
+            lista = self._image_parts
+            for p in lista[self.__dict__.get("_n_sha1", 0):]:
+                idx.setdefault(p.sha1, p)
+            self._n_sha1 = len(lista)
+            return idx.get(sha1)
+
+        def _next_image_partname(self, ext: str):
+            from docx.opc.packuri import PackURI
+            usados = {p.partname.idx for p in self}
+            n = next((k for k in range(1, len(self) + 1) if k not in usados), len(self) + 1)
+            return PackURI("/word/media/image%d.%s" % (n, ext))
+    partes.__class__ = _Imagens
+
+
 # ---- formatação do Word --------------------------------------------------------------------------------------------
 class _Doc:
     def __init__(self, titulo_doc: str, numero: str, formato: dict | None = None):
@@ -36,6 +61,7 @@ class _Doc:
         fm = {**OP.formato(None), **(formato or {})}
         self.d = docx.Document()
         ids_rapidos(self.d)
+        imagens_rapidas(self.d)
         st = self.d.styles["Normal"]
         st.font.name = fm["fonte"]
         st.font.size = Pt(float(fm["fonte_tam"]))
