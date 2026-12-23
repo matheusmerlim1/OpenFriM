@@ -13,7 +13,6 @@ Nomes paramétricos (mm ou polegadas: 76.2, 76,2, 3", 1.1/2", 1-1/2", 1/8"; sepa
 O nome guardado na feature e o nome da seção no modelo são o nome canônico em mm (ex.: "U 76.2x38.1x3.175")."""
 from __future__ import annotations
 
-import math
 import re
 
 import numpy as np
@@ -230,11 +229,3 @@ def massa_linear(s: dict, gama: float = 7.69729e-5) -> float:
     return float(s.get("Area", 0) or 0) * gama * 1e3 / 9.80665 if s else 0.0
 
 
-def raio_min(s: dict) -> float:
-    """Raio de giração mínimo (eixo principal fraco, cantoneira incluída) — mm."""
-    A = float(s.get("Area", 0) or 0)
-    I33, I22, I23 = (float(s.get(k, 0) or 0) for k in ("I33", "I22", "I23"))
-    if A <= 0:
-        return 0.0
-    c, r = (I33 + I22) / 2, math.hypot((I33 - I22) / 2, I23)
-    return math.sqrt(max(c - r, 0.0) / A)

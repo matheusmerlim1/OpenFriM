@@ -30,9 +30,15 @@ def test_mesma_cor_por_perfil_e_por_material():
     CM.definir(m, "material")
     mats = {s["Material"] for s in m.secoes.values()}
     assert set(CM.mapa(m)) == mats
-    assert CM.cor_da_barra(m, 1) == CM.cor_da_barra(m, 2)                    # W150 e W250 em A36: mesma cor
+    assert _cor(m, 1) == _cor(m, 2)                                          # W150 e W250 em A36: mesma cor
     CM.definir(m, "unica", "Todas as barras", "#123456")
-    assert {CM.cor_da_barra(m, f) for f in m.barras} == {"#123456"}
+    assert {_cor(m, f) for f in m.barras} == {"#123456"}
+
+
+def _cor(m, f) -> str:
+    """Cor da barra no modo atual (como a vista: mapa do modo pelo grupo da barra)."""
+    md = CM.modo(m)
+    return CM.mapa(m, md)[CM.grupo_da_barra(m, f, md)]
 
 
 def test_paleta_nao_repete_ate_20_perfis():

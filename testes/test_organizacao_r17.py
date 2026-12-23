@@ -41,3 +41,43 @@ def test_texto_dos_pontos_e_um_so():
     pytest.importorskip("PySide6")
     from interface.esboco import acoes_guarda_corpo, acoes_tubos
     assert acoes_guarda_corpo._fmt is acoes_tubos._fmt
+
+
+def test_tubo_a_tubo_fora_da_trelica3d_mesmos_nomes():
+    """nucleo/trelica3d.py (390 linhas) dividido: a edição tubo a tubo em nucleo/trelica_tubos; T3.<nome> é a mesma
+    função, e qualquer um dos dois módulos pode ser importado primeiro (subprocesso limpo)."""
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    from nucleo import trelica3d as T3, trelica_tubos as TT
+    for n in ("da_barra", "chave_da_barra", "remover_tubos", "ajustar_tubos", "remover_tubo", "ajustar_tubo",
+              "incluir_tubo"):
+        assert getattr(T3, n) is getattr(TT, n) and n not in T3.__dict__.get("__annotations__", {})
+    raiz = Path(__file__).resolve().parents[1]
+    for prim in ("trelica_tubos", "trelica3d"):
+        cod = (f"import sys; sys.path.insert(0, {str(raiz)!r}); import nucleo.{prim}; "
+               "from nucleo import trelica3d as T3, trelica_tubos as TT; assert T3.incluir_tubo is TT.incluir_tubo")
+        assert subprocess.run([sys.executable, "-P", "-c", cod]).returncode == 0, prim
+
+
+def test_incluir_e_remover_tubo_pela_trelica3d():
+    """Os mesmos passos de antes pelos nomes de T3: tubo incluído numa feature Tubos-N nova e depois tirado."""
+    from nucleo import modelador as M
+    from nucleo import trelica3d as T3
+    m = M.novo_modelo()
+    nome = T3.incluir_tubo(m, (0, 0, 0), (1000, 0, 0), nova_feature=True)
+    t = next(x for x in T3.lista(T3._e(m)) if x["nome"] == nome)
+    assert t["tipo"] == T3.TUBOS and len(t["barras"]) == 1
+    f = t["barras"][0]
+    assert T3.da_barra(m, f) is t and T3.chave_da_barra(m, t, f) is not None
+    assert T3.remover_tubos(m, [f]) == 1
+    assert not any(x["nome"] == nome for x in T3.lista(T3._e(m)))          # Tubos-N sem tubo: a feature sai
+
+
+def test_codigo_morto_removido():
+    """Sem uso no programa (só nos próprios testes, que passam a fazer a conta ali): cores_modelo.cor_da_barra,
+    trelica_perfis.raio_min, tubos_en12811.piores_por_papel e icamento_criterios.nota_referencia."""
+    from nucleo import cores_modelo, icamento_criterios, trelica_perfis, tubos_en12811
+    assert not hasattr(cores_modelo, "cor_da_barra") and not hasattr(trelica_perfis, "raio_min")
+    assert not hasattr(tubos_en12811, "piores_por_papel") and not hasattr(icamento_criterios, "nota_referencia")

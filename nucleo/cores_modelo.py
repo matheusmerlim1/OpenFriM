@@ -65,11 +65,6 @@ def mapa(m, md: str | None = None, primeira: str | None = None) -> dict:
             for k, g in enumerate(grupos(m, md))}
 
 
-def cor_da_barra(m, f) -> str:
-    md = modo(m)
-    return mapa(m, md)[grupo_da_barra(m, f, md)]
-
-
 def definir(m, md: str, grupo: str | None = None, cor: str | None = None) -> None:
     """Muda o modo; com grupo/cor, grava a cor do grupo (cor None = volta à da paleta)."""
     if md not in MODOS:

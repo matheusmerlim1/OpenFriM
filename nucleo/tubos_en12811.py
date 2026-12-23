@@ -130,12 +130,3 @@ def tabela(res: dict, rotulo=str) -> tuple:
             x["V"] / 1e3, x["Npl_d"] / 1e3, x["Mpl_d"] / 1e6, x["MplN_d"] / 1e6, x["Vpl_d"] / 1e3, x["razao"],
             x["governa"], x["aviso"] or "-"] for x in sorted(res["tubos"], key=lambda x: -x["razao"])]
     return (f"Tubes - {res['norma']} eq. (9) (design values Ed = γF·E)", cols, lin)
-
-
-def piores_por_papel(res: dict | None) -> list[dict]:
-    """O tubo de maior razão de cada papel (montante, longarina, travessa, diagonal…)."""
-    por: dict = {}
-    for x in (res or {}).get("tubos") or []:
-        if x["papel"] not in por or x["razao"] > por[x["papel"]]["razao"]:
-            por[x["papel"]] = x
-    return list(por.values())

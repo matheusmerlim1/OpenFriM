@@ -123,7 +123,7 @@ def test_pacote_nas_normas_e_fatores():
     t = dict(C.criterios_tabela({"corrosao_mm": 1.5, "distancia_gc": 750}))
     assert "1,5 mm por face interna" in t["Corrosão"] and "0,75 m" in t["Fator de consequência γc"]
     assert "UF ≤ 1,00" in t["Aceitação"] and "Tab. 16-5" in t["Fator de consequência γc"]
-    assert "16.4" in C.nota_referencia() and set(C.ESCOLHAS_OLHAL) == {"solda_base"}
+    assert "16.4" in C.PACOTE + repr(C.criterios_tabela(None)) and set(C.ESCOLHAS_OLHAL) == {"solda_base"}
 
 
 def test_separado_e_em_conjunto(tmp_path):

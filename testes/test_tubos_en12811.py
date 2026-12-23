@@ -95,7 +95,6 @@ def test_junto_com_as_abracadeiras(tmp_path):
     assert [x["razao"] for x in te["tubos"]] == pytest.approx([x["razao"] for x in so["tubos"]])
     assert {x["papel"] for x in te["tubos"]} == {"montante", "travessa", "diagonal"}
     assert TE.mais_carregado(te)["razao"] == max(x["razao"] for x in te["tubos"])
-    assert {x["papel"] for x in TE.piores_por_papel(te)} == {"montante", "travessa", "diagonal"}
     assert AB.verificar(p, ["W"], tubos=False)["tubos_en"] is None
     with pytest.raises(ValueError, match="nenhum tubo"):
         TE.verificar(Projeto(tmp_path / "v.$2k", tmp_path / "t2", M.novo_modelo()), ["W"])

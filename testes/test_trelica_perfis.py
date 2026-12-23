@@ -2,6 +2,7 @@
 orientação automática + giro, inserção no vértice, excentricidade, opções de geometria (Pratt/Howe/Warren com
 montantes, faces com diagonal, planta a cada N, recuo) e os dois casos do pedido: (A) 4 cantoneiras nos cantos com
 travamentos em cantoneira; (B) treliça plana de banzos em U 3" × 1/8" e montantes/diagonais em L 1 1/2" × 1/8"."""
+import math
 from pathlib import Path
 
 import numpy as np
@@ -46,7 +47,8 @@ def test_propriedades_dos_parametricos():
     assert u["Shape"] == "Channel" and u["Area"] == pytest.approx((76.2 + 2 * (38.1 - 3.175)) * 3.175, rel=1e-3)
     ln = TP.secao_dict(None, TP.canonico(L1))
     assert ln["Shape"] == "Angle" and ln["I23"] > 0 and ln["Area"] == pytest.approx((2 * 38.1 - 3.175) * 3.175)
-    assert TP.raio_min(ln) == pytest.approx(7.52, abs=0.05)              # L1.5×1.5×1/8 (cantos vivos)
+    c, r = (ln["I33"] + ln["I22"]) / 2, math.hypot((ln["I33"] - ln["I22"]) / 2, ln["I23"])      # círculo de Mohr
+    assert math.sqrt((c - r) / ln["Area"]) == pytest.approx(7.52, abs=0.05)   # rz de L1.5×1.5×1/8 (cantos vivos)
     d = TP.secao_dict(None, TP.canonico('2L 1.1/2"x1/8"+8'))
     assert d["Shape"] == "Double Angle" and d["I23"] == 0 and d["Area"] == pytest.approx(2 * ln["Area"])
     assert len(d["Contorno"]) == 2 and d["t2"] == pytest.approx(2 * 38.1 + 8)
