@@ -47,6 +47,24 @@ def _flecha(flecha, lim: float):
     return dlt / adm, f"{br(dlt, 2)} mm (barra {f0}) — L/{br(lim, 0)} = {br(adm, 2)} mm", dlt <= adm
 
 
+def _situacao(ok: bool, nao: list, fl, extras: list, aisc: dict | None, texto_norma: str) -> str:
+    """Frase da conclusão. Quando não atende, diz o que reprova e o que passa (23/dez: a frase antiga dizia que o
+    deslocamento não atendia só porque um perfil reprovava)."""
+    objeto = f" à {texto_norma}" if aisc or not extras else " às verificações apresentadas"
+    if ok:
+        return "A estrutura ATENDE" + objeto + (" e ao limite de deslocamento em serviço." if fl else ".")
+    falhas = [x for x in extras if x[-1] != "ATENDE"]
+    partes = ["A estrutura NÃO ATENDE" + (objeto if nao else " às verificações apresentadas") + "."]
+    if aisc and not nao:
+        partes.append("Os perfis ATENDEM" + objeto + ".")
+    if fl:
+        partes.append("O deslocamento em serviço ATENDE ao limite." if fl[2] else
+                      "O deslocamento em serviço NÃO ATENDE ao limite.")
+    if falhas:
+        partes.append("NÃO ATENDE: " + ", ".join(str(x[0]) for x in falhas) + ".")
+    return " ".join(partes)
+
+
 def escrever(doc, ancora, aisc: dict | None, flecha, pior_t: dict | None, lim: float, norma: str, metodo: str,
              dados: dict, texto_norma: str, texto_flecha: str, extras: list | None = None, nota: str = ""):
     """Escreve a conclusão no fim do documento e a move para a âncora. extras = linhas das verificações
@@ -58,10 +76,7 @@ def escrever(doc, ancora, aisc: dict | None, flecha, pior_t: dict | None, lim: f
     extras = extras or []
     ok = (bool(aisc) or bool(extras)) and not nao and (fl is None or fl[2]) and \
         all(x[-1] == "ATENDE" for x in extras)
-    objeto = f" à {texto_norma}" if aisc or not extras else " às verificações apresentadas"
-    situacao = ("A estrutura ATENDE" if ok else "A estrutura NÃO ATENDE") + objeto + \
-        (" e ao limite de deslocamento em serviço." if fl else ".")
-    doc.par(situacao, negrito=True)
+    doc.par(_situacao(ok, nao, fl, extras, aisc, texto_norma), negrito=True)
     if nota:                                          # várias normas: qual governa (21/dez)
         doc.par(nota)
     crit = [["Norma de verificação", texto_norma], ["Fatores de resistência", _fatores(norma, metodo)],
