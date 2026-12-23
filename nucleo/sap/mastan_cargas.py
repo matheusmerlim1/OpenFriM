@@ -169,6 +169,11 @@ def aplicar_barra(mod, f: int, ids: list, R: np.ndarray, cortes: list, nos_b: li
         b.carga_unif = carga_trecho(lst, R, cortes[k], cortes[k + 1])
         b.carga_var = variacao_trecho(lst, R, cortes[k], cortes[k + 1]) if lst else (0.0, 0.0, 0.0)
         b.temperatura = tp
+    aplicar_pontuais(mod, f, cortes, nos_b, cg)
+
+
+def aplicar_pontuais(mod, f: int, cortes: list, nos_b: list, cg: dict) -> None:
+    """Forças pontuais da barra f → nó do corte mais próximo (eixos MASTAN2)."""
     for x, F in cg["pontuais"].get(f, []):         # força pontual → nó do corte (eixos MASTAN2)
         k = int(np.argmin([abs(c - x) for c in cortes]))
         n = mod.no(nos_b[k])

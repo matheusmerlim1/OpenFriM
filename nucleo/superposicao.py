@@ -164,11 +164,18 @@ def combinar(sols: dict, casos: list, tipo: str):
     """Resultados da combinação = Σ fator × padrão (na ordem dos casos expandidos)."""
     from .modelo import Resultados
     d = r = e = None
-    for nome, fc in casos:
+    tmp: dict = {}
+    for nome, fc in casos:                      # no lugar (23/dez): as mesmas somas, sem um array novo por parcela
         dp, rp, ep = sols[nome]
-        d = fc * dp if d is None else d + fc * dp
-        r = fc * rp if r is None else r + fc * rp
-        e = fc * ep if e is None else e + fc * ep
+        if d is None:
+            d, r, e = fc * dp, fc * rp, fc * ep
+            continue
+        for acc, x in ((d, dp), (r, rp), (e, ep)):
+            t = tmp.get(x.shape)
+            if t is None:
+                t = tmp[x.shape] = np.empty_like(x)
+            np.multiply(fc, x, out=t)
+            acc += t
     return Resultados(tipo=tipo, fator_carga=1.0, desloc=d, reacoes=r, esforcos=e)
 
 
