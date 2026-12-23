@@ -75,7 +75,7 @@ def test_cena_traz_a_arvore_e_as_cores_como_no_programa():
     c = _ler(W.gerar("portico", "{}"))
     assert [m["texto"] for m in c["membros"]] == ["W250X32.7 (A36) — 6 barra(s), 21.00 m · Centroide",
                                                   "W310X38.7 (A36) — 4 barra(s), 24.00 m · Centroide"]
-    assert c["materiais"] == ["A36"] and c["materiais_dados"][0]["fy"] == 250
+    assert c["materiais"] == ["A36"] and c["materiais_dados"][0]["fy"] == 248.2113   # A36 do SAP2000 (36 ksi)
     assert [1, "Engaste"] in c["fixacoes"] and [2, "Restrito: U2"] in c["fixacoes"]
     assert [p["texto"] for p in c["padroes"]] == ["DEAD  (0 nodal(is), 0 distribuída(s)) — ΣFz = -16,21 kN",
                                                   "LIVE  (0 nodal(is), 4 distribuída(s)) — ΣFz = -240 kN"]
