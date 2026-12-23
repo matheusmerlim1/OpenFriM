@@ -67,6 +67,7 @@
   "Sapata {} × {} × {} mm (chanfrada, h0 {}) — {}": "Footing {0} × {1} × {2} mm (sloped, h0 {3}) — {4}",
   "Sapata {} × {} × {} mm, molas kv — {}": "Footing {0} × {1} × {2} mm, kv springs — {3}",
   "Sapata {} × {} × {} mm (chanfrada, h0 {}), molas kv — {}": "Footing {0} × {1} × {2} mm (sloped, h0 {3}), kv springs — {4}",
-  "cancelado: {} de {} variantes (a ótima é só entre estas)": "cancelled: {0} of {1} variants (the optimum is only among these)"
+  "cancelado: {} de {} variantes (a ótima é só entre estas)": "cancelled: {0} of {1} variants (the optimum is only among these)",
+  "ρ = {} kg/m³ (NBR 6118 8.2.2 e NBR 8800 4.5.3.1 e)) adotado como {} kN/m³, o mesmo γ do material concreto do programa": "ρ = {0} kg/m³ (NBR 6118 8.2.2 and NBR 8800 4.5.3.1 e)) taken as {1} kN/m³, the same γ as the program's concrete material"
  }
 }

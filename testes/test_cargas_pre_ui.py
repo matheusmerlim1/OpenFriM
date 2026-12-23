@@ -57,7 +57,7 @@ def test_busca_filtra_e_cartao_mostra_fonte(app):  # noqa: F811
     folhas = [it.data(0, 0x0100) for it in d._folhas()]
     assert folhas == ["pe-concreto-armado"] and "1 de" in d.lb_total.text()
     d.selecionar("pe-concreto-armado")
-    assert "NBR 8800" in d.lb_fonte.text() and "4.5.3.1" in d.lb_fonte.text() and not d.lb_tipico.isVisibleTo(d)
+    assert "NBR 6118" in d.lb_fonte.text() and "8.2.2" in d.lb_fonte.text() and not d.lb_tipico.isVisibleTo(d)
     assert d.cartao.graphicsEffect() is None                   # fade terminou (nada parado)
     d.ed_busca.setText("")
     d.selecionar("uso-escritorio")

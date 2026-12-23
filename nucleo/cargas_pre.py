@@ -5,6 +5,10 @@ e de aço. A aplicação (conversões, barras/nós/áreas) fica em nucleo/cargas
 
 Origem dos números (texto das normas no acervo do Projeto Uva; descrições nossas, só valor + item):
 - ABNT NBR 8800:2008 4.5.2.9 e) (aço, ρa) e 4.5.3.1 e), 4.5.3.2 (concreto, ρc);
+- concreto armado e simples (decisão do usuário de 23/dez, "segue a norma"): ABNT NBR 6118 8.2.2 — ρ = 2 500 kg/m³
+  (armado) e 2 400 kg/m³ (simples), os mesmos da NBR 8800 4.5.3.1 e), adotados como 25 e 24 kN/m³, como o γ do
+  material concreto do programa (nucleo/concreto/materiais.GAMA_CONCRETO). A NBR 6118 não está no acervo do
+  Projeto Uva: o item é citado pelo número;
 - ABNT NBR 7190-1:2022 Tabela 2 (madeira, classes D20 a D60, densidade a 12 %);
 - Petrobras N-2891 Rev. A 6.3 (fluido de teste hidrostático); N-1602 Rev. C 5.6.2 e 5.6.3 a) (paralelepípedo de
   rocha, bloco de concreto intertravado);
@@ -68,10 +72,14 @@ def _tip(i, cat, sub, titulo, valor, un, padrao="DEAD", nota="", esp=0.0, direca
 
 CONC, METAL, MAD, FLU, ALV, SOLO, REV = ("Concreto", "Aço e metais", "Madeira", "Água e fluidos",
                                          "Alvenarias e argamassas", "Solos e agregados", "Pisos e pavimentos")
-NBR8800, NBR7190 = "ABNT NBR 8800:2008", "ABNT NBR 7190-1:2022"
+NBR8800, NBR7190, NBR6118 = "ABNT NBR 8800:2008", "ABNT NBR 7190-1:2022", "ABNT NBR 6118:2023"
+NOTA_6118 = ("ρ = {} kg/m³ (NBR 6118 8.2.2 e NBR 8800 4.5.3.1 e)) adotado como {} kN/m³, o mesmo γ do material "
+             "concreto do programa")
 _MATERIAIS = [
-    _pe("pe-concreto-armado", CONC, "Concreto armado", rho=2500, norma=NBR8800, item="4.5.3.1 e)"),
-    _pe("pe-concreto-simples", CONC, "Concreto simples (sem armadura)", rho=2400, norma=NBR8800, item="4.5.3.1 e)"),
+    _pe("pe-concreto-armado", CONC, "Concreto armado", kn=25.0, norma=NBR6118, item="8.2.2",
+        nota=NOTA_6118.format("2 500", "25")),
+    _pe("pe-concreto-simples", CONC, "Concreto simples (sem armadura)", kn=24.0, norma=NBR6118, item="8.2.2",
+        nota=NOTA_6118.format("2 400", "24")),
     _pe("pe-concreto-leve", CONC, "Concreto de baixa densidade (máximo)", rho=2200, norma=NBR8800, item="4.5.3.2",
         nota="faixa da norma: 1 500 a 2 200 kg/m³ sem armadura; ajuste ao traço"),
     _pe("pe-aco", METAL, "Aço estrutural", rho=7850, norma=NBR8800, item="4.5.2.9 e)"),
