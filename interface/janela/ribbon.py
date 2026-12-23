@@ -362,7 +362,8 @@ class RibbonMixin:
         self.lb_barra = QLabel("Clique numa barra na vista 3D.")
         self.lb_barra.setWordWrap(True)
         self.tb_est = QTableWidget(0, 7)
-        self.tb_est.setHorizontalHeaderLabels(__import__("interface.janela.mouse", fromlist=["x"]).COLUNAS_ESTACAO)
+        from interface.janela.mouse import COLUNAS_ESTACAO
+        self.tb_est.setHorizontalHeaderLabels(COLUNAS_ESTACAO)
         from interface.tabela_colunas import configurar as colunas
         colunas(self.tb_est)                                        # arrastar largura/ordem; botão direito
         v.addWidget(self.lb_barra)

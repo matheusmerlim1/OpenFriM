@@ -66,17 +66,48 @@ def _alimentar(h, x, pilha: set) -> None:
             pilha.discard(id(x))
 
 
+_SIMPLES = frozenset((bool, int, float, str, type(None)))   # tipos EXATOS (np.float64 é subclasse de float: fora)
+
+
+def _itens(h, seq, pilha: set) -> None:
+    """_alimentar de cada item, com o caso comum (número, texto, None, vetor numérico) direto aqui: os mesmos bytes
+    de _alimentar, sem uma chamada recursiva por item (rodada 7 de tempo: 660 mil chamadas no andaime grande)."""
+    up = h.update
+    for v in seq:
+        t = type(v)
+        if t in _SIMPLES:
+            up(f"{t.__name__}:{v!r};".encode("utf-8", "surrogatepass"))
+        elif t is np.ndarray and v.dtype != object:
+            a = np.ascontiguousarray(v)
+            up(f"nd:{a.dtype.str}:{a.shape};".encode())
+            up(a.tobytes())
+        elif t is tuple or t is list or t is dict:     # o mesmo de _alimentar → _composto, sem os isinstance
+            if id(v) in pilha:
+                raise NaoHashavel("referência circular")
+            pilha.add(id(v))
+            try:
+                if t is dict:
+                    up(f"dict{len(v)}{{".encode())
+                    _itens(h, (z for kv in v.items() for z in kv), pilha)
+                    up(b"}")
+                else:
+                    up(f"{t.__name__}{len(v)}[".encode())
+                    _itens(h, v, pilha)
+                    up(b"]")
+            finally:
+                pilha.discard(id(v))
+        else:
+            _alimentar(h, v, pilha)
+
+
 def _composto(h, x, pilha: set) -> None:
     if isinstance(x, dict):
         h.update(f"dict{len(x)}{{".encode())
-        for k, v in x.items():
-            _alimentar(h, k, pilha)
-            _alimentar(h, v, pilha)
+        _itens(h, (z for kv in x.items() for z in kv), pilha)    # chave, valor, chave, valor… (a mesma ordem)
         h.update(b"}")
     elif isinstance(x, (list, tuple)):
         h.update(f"{type(x).__name__}{len(x)}[".encode())
-        for v in x:
-            _alimentar(h, v, pilha)
+        _itens(h, x, pilha)
         h.update(b"]")
     elif isinstance(x, (set, frozenset)):                 # ordem de set muda entre execuções: ordena os hashes
         h.update(f"set{len(x)}[".encode() + b"".join(sorted(hash_conteudo(v).encode() for v in x)) + b"]")

@@ -7,7 +7,7 @@ import copy
 import numpy as np
 
 from nucleo import modelador as M
-from nucleo.esboco_modelo import membros as MB
+from nucleo.esboco_modelo import linhas_barras as MB
 from nucleo.esboco_modelo.linhas import esboco_do_modelo
 from testes.modelos_grandes import andaime_grande, andaime_solto
 
@@ -87,14 +87,14 @@ def test_mesmo_resultado_que_o_antigo():
 
 
 def test_testes_exatos_crescem_pouco(monkeypatch):
-    """Cada barra testa só as linhas da célula dela: o total de testes exatos fica perto de linear no tamanho."""
+    """Cada barra testa só os segmentos perto da ponta I: o total de testes exatos fica perto de linear no tamanho."""
     contagem = {"n": 0}
-    orig = MB._cobre
+    orig = MB._cobre_pares
 
     def contar(a, c, A, B, tol):
         contagem["n"] += len(A)
         return orig(a, c, A, B, tol)
-    monkeypatch.setattr(MB, "_cobre", contar)
+    monkeypatch.setattr(MB, "_cobre_pares", contar)
     n = {}
     for k in (6, 24):
         m = andaime_grande(k, 3, 4, n_combos=1)
@@ -139,39 +139,57 @@ def _com_esboco_parcial():
     return m
 
 
-def test_lote_das_ja_cobertas_igual_ao_laco(monkeypatch):
-    """Rodada 2 de tempo: as barras já cobertas pelas linhas de antes saem num teste em lote; o resultado é o mesmo
-    do laço barra a barra (lote desligado) e do algoritmo antigo."""
+def test_lote_das_ja_cobertas_igual_ao_antigo():
+    """Rodada 2 de tempo: as barras já cobertas pelas linhas de antes saem num teste em lote; rodada 7: as demais
+    também (pares em lote + laço só de decisões) — o mesmo resultado do algoritmo antigo."""
     for m in (_com_esboco_parcial(), andaime_grande(5, 2, 4, n_combos=1)):
         if not esboco_do_modelo(m)["linhas"]:
             MB.linhas_das_barras(m)                     # esboço completo: todas as barras saem pelo lote
-        laco, ref = copy.deepcopy(m), copy.deepcopy(m)
+        ref, antes = copy.deepcopy(m), len(esboco_do_modelo(m)["linhas"])
         n = MB.linhas_das_barras(m)
-        with monkeypatch.context() as mp:
-            mp.setattr(MB, "_cobertas_lote", lambda J, *a: np.zeros(len(J), bool))
-            assert MB.linhas_das_barras(laco) == n
         _referencia(ref)
-        assert _linhas(m) == _linhas(laco) == _linhas(ref)
+        assert _linhas(m) == _linhas(ref)
+        assert n == len(esboco_do_modelo(m)["linhas"]) - antes
 
 
 def test_reabrir_nao_testa_barra_a_barra(monkeypatch):
-    """Modelo com esboço completo (reaberto): nenhuma chamada de _cobre barra a barra, uma chamada em lote."""
+    """Modelo com esboço completo (reaberto): uma busca em lote só (contra as linhas de antes), nenhuma outra."""
     m = andaime_grande(6, 3, 4, n_combos=1)
     MB.linhas_das_barras(m)
-    n = {"cobre": 0, "lote": 0}
-    orig_c, orig_l = MB._cobre, MB._cobertas_lote
-
-    def cobre(*a):
-        n["cobre"] += 1
-        return orig_c(*a)
+    n = {"lote": 0}
+    orig = MB._cobertos
 
     def lote(*a):
         n["lote"] += 1
-        return orig_l(*a)
-    monkeypatch.setattr(MB, "_cobre", cobre)
-    monkeypatch.setattr(MB, "_cobertas_lote", lote)
+        return orig(*a)
+    monkeypatch.setattr(MB, "_cobertos", lote)
     assert MB.linhas_das_barras(m) == 0
-    assert n == {"cobre": 0, "lote": 1}
+    assert n == {"lote": 1}
+
+
+def test_pares_caixa_contem_todos_os_pares_da_caixa():
+    """Superconjunto: todo ponto dentro da caixa (± r) de um segmento sai como par — caixas pequenas, grandes
+    (acima de CAIXA_MAX células) e pontos na borda das células."""
+    rng = np.random.default_rng(5)
+    for h, escala in ((200.0, 3000.0), (50.0, 20000.0), (1000.0, 500.0)):
+        P = np.round(rng.uniform(-escala, escala, (400, 3)) / h) * h + rng.choice([0.0, 1e-9, -1e-9, 0.7], (400, 3))
+        A = P[rng.integers(0, 400, 150)]
+        B = A + rng.normal(size=(150, 3)) * rng.choice([1.0, h, 10 * h], (150, 1))
+        r = 1.5
+        ip, iseg = MB.pares_caixa(P, A, B, h, r)
+        dados = set(zip(ip.tolist(), iseg.tolist()))
+        lo, hi = np.minimum(A, B) - r, np.maximum(A, B) + r
+        dentro = np.all((P[:, None, :] >= lo[None]) & (P[:, None, :] <= hi[None]), axis=2)
+        assert set(zip(*np.nonzero(dentro))) <= dados
+        assert len(dados) == len(ip)                    # sem par repetido
+
+
+def test_membros_continua_com_as_mesmas_funcoes():
+    """membros.py dividido (rodada 7): nucleo.esboco e adotar usam linhas_barras; _no_segmento fica em membros."""
+    from nucleo import esboco as S
+    from nucleo.esboco_modelo import adotar, membros
+    assert S.linhas_das_barras is MB.linhas_das_barras is adotar.linhas_das_barras
+    assert callable(membros._no_segmento)
 
 
 def test_limites_e_barras_curtas_iguais_as_contas_por_barra():

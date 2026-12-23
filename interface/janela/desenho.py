@@ -10,6 +10,7 @@ from nucleo.sem_gc import sem_gc_em
 from interface.janela.constantes import TENSAO_VISTA
 from interface.janela import legenda_caixa as LC
 from interface.janela import sapata_vista as SV
+from interface.janela import olho_vista as OV
 
 
 class DesenhoMixin:
@@ -32,11 +33,14 @@ class DesenhoMixin:
         passo = self.sl_passo.value() if rod else -1
         self._txt_deformacao = ""
         lim = self.esb.limite_tempo() if getattr(self, "esb", None) is not None else None
-        real = self.proj.sap
+        real = self.proj                                  # o Projeto e o modelo NUNCA são trocados (olho_vista)
+        sap = real.sap
         if lim is not None:                               # editando esboço: só o que veio antes dele
             from nucleo.linha_tempo import ate
-            self.proj.sap, rod = ate(real, lim), None
-        self.proj.sap = self.modelo_visivel(self.proj.sap)   # olho da árvore: o oculto não é desenhado/clicável
+            sap, rod = ate(sap, lim), None
+        if OV.olho_vale(self, pl):
+            sap = self.modelo_visivel(sap)                # olho da árvore: o oculto não é desenhado/clicável
+        self.proj = OV.vista_de(self, real, sap)          # só este desenho vê o modelo filtrado
         try:
             cab = self._desenhar(pl, self.cb_vista.currentText(), self.cb_combo.currentText(), rod, passo)
         except Exception as e:  # noqa: BLE001 — modelo incompleto durante a edição: mostra só o que der
@@ -46,7 +50,7 @@ class DesenhoMixin:
             if len(elem):
                 pl.add_mesh(self._linhas(pts, elem), color="gray", line_width=3)
         finally:
-            self.proj.sap = real
+            self.proj = real
         try:
             self.desenhar_abracadeiras(pl, bool(getattr(self, "abrac_res", None)) and rod is not None)   # EN 12811-1
             cab = self.desenhar_abrac_edit(pl, cab)       # modo Verificar abraçadeiras: bolinhas + contagem
@@ -73,14 +77,14 @@ class DesenhoMixin:
             self._cab_atual = cab
         else:
             self._cab_fig = cab                           # imagem gerada: o texto vai para o slide, à parte
-        if pl is not self.vista and getattr(self, "_titulo_fig", None) is not None:  # imagem gerada: título editado pelo usuário
+        if pl is not self.vista and getattr(self, "_titulo_fig", None) is not None:  # imagem gerada: título do usuário
             cab = self._titulo_fig
         self._cabecalho(pl, cab)
         if not limpa:
             pl.add_axes(color=self._cores()["texto"])
         if not limpa:
             pl.add_text(self.nome_vista(), font_size=max(8, self._fonte() - 3), color=self._cores()["texto"],
-                        position=(6, 4), name="nome_vista")                    # como o "*Isometric" do SOLIDWORKS, embaixo à esquerda
+                        position=(6, 4), name="nome_vista")      # como o "*Isometric" do SOLIDWORKS, embaixo à esquerda
         if resetar_camera or self._sem_camera:
             self.camera(self._camera, pl)
             self._sem_camera = False
@@ -102,7 +106,8 @@ class DesenhoMixin:
         pts_s, elem_s, fs, ids = self._geo_sap()
         if not len(elem_s) and not self.proj.sap.areas:
             if len(pts_s):
-                pl.add_mesh(pv.PolyData(pts_s), color=self._cores()["texto"], point_size=8, render_points_as_spheres=True)
+                pl.add_mesh(pv.PolyData(pts_s), color=self._cores()["texto"], point_size=8,
+                            render_points_as_spheres=True)
                 self._rotulos(pl, pts_s, [str(j) for j in ids], cor="#6a1b9a")
             return "Modelo sem barras — desenhe no Esboço (S) e use Membro estrutural, ou crie na aba Barras"
         if self.ck_apoios.isChecked():
@@ -113,7 +118,8 @@ class DesenhoMixin:
         sel = self.barra_sel if self.barra_sel in self.proj.sap.barras else None
         self.lb_passo.setText("–")
 
-        sem_resultado = (rod is None and vista not in ("Razão (norma)",)) or (vista == "Razão (norma)" and not self.aisc)
+        sem_resultado = ((rod is None and vista not in ("Razão (norma)",))
+                         or (vista == "Razão (norma)" and not self.aisc))
         if vista in ("Modelo (seções)", "Cargas", "Cargas (todas)") or sem_resultado:
             malha = self._linhas(pts_s, elem_s)
             malha.cell_data["barra"] = fs

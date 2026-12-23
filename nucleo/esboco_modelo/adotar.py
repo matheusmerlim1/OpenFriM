@@ -19,7 +19,7 @@ import numpy as np
 
 from .esbocos import novo
 from .linhas import esboco_do_modelo, planos_do_modelo
-from .membros import linhas_das_barras
+from .linhas_barras import linhas_das_barras
 from .planos import ESBOCO_3D, plano_base
 
 

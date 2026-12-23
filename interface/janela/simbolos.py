@@ -174,8 +174,8 @@ class SimbolosMixin:
             for at in (ator, ator_p):          # por cima dos perfis 3D: link curto fica dentro da alma/mesa
                 self._por_cima(pl, at)
         if nulos:
-            pl.add_mesh(pv.PolyData(np.array(nulos)), color=cor, point_size=14 + largura, render_points_as_spheres=False,
-                        style="points", pickable=False, name=nome + "_nulos")
+            pl.add_mesh(pv.PolyData(np.array(nulos)), color=cor, point_size=14 + largura,
+                        render_points_as_spheres=False, style="points", pickable=False, name=nome + "_nulos")
         return n_links
 
     @staticmethod
@@ -272,6 +272,7 @@ class SimbolosMixin:
                    + [1e-9])
         dst = self.destaque if self.destaque and self.destaque[0] in ("nodal", "dist") else None
         from interface.estudo_pm.arvore_grupos_carga import itens_do_grupo   # grupo escolhido na árvore (23/dez)
+        from interface.janela.cargas_nodais import ciano, setas_nodais
         dgr = itens_do_grupo(m, self.destaque)
         dst = dst or (("grupo",) if dgr else None)
         grupos = {}                                          # cor → (caudas, vetores, linhas, largura)
@@ -324,30 +325,9 @@ class SimbolosMixin:
                 rot_c.append(COR_SETA_FIG if fig else cor_de(p))
                 if fig:
                     self._setas_fig_info.append((ponta, rot_t[-1]))
-            for k, (j, F) in enumerate(m.padroes[p].nos):
-                if j not in m.juntas:
-                    continue
-                cor = "#00b8d4" if dst == ("nodal", p, k) or ("nodal", p, k) in dgr else cor_de(p)
-                caudas, vetores, _ = (conc_c, conc_v, None) if fig else g(cor)
-                Fv = np.asarray(F[:3], float) * fc
-                if np.linalg.norm(Fv) > 0:
-                    d = Fv / np.linalg.norm(Fv)
-                    comp = (COMP_SETA_FIG if fig else 0.12) * tam
-                    caudas.append(m.juntas[j] - d * comp)
-                    vetores.append(d * comp)
-                    rot_p.append(m.juntas[j] - d * comp)
-                    rot_t.append(f"Q = {fmt(np.linalg.norm(Fv) / 1e3, 2)} kN" if fig else
-                                 ", ".join(f"{e} = {fmt(v / 1e3, 2)}" for e, v in zip(("Fx", "Fy", "Fz"), Fv)
-                                           if abs(v) > 1e-9) + " kN")
-                    rot_c.append(COR_SETA_FIG if fig else cor)
-                    if fig:
-                        self._setas_fig_info.append((np.asarray(m.juntas[j], float), rot_t[-1]))
-                Mv = np.asarray(F[3:], float) * fc
-                if np.linalg.norm(Mv) > 0:
-                    rot_p.append(m.juntas[j])
-                    rot_t.append(", ".join(f"{e} = {fmt(v / 1e6, 2)}" for e, v in zip(("Mx", "My", "Mz"), Mv)
-                                           if abs(v) > 1e-9) + " kN·m")
-                    rot_c.append(cor)
+            setas_nodais(m, p, fc, ciano(dst, dgr, "nodal", p), cor_de(p), (COMP_SETA_FIG if fig else 0.12) * tam,
+                         COR_SETA_FIG if fig else None, g, (conc_c, conc_v), (rot_p, rot_t, rot_c),
+                         self._setas_fig_info)
         for cor, (caudas, vetores, linhas) in grupos.items():
             if caudas:
                 self._setas(pl, np.array(caudas), np.array(vetores), cor, 0.014 * tam)

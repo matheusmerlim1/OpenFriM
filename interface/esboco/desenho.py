@@ -21,15 +21,15 @@ class DesenhoEsbocoMixin:
 
     # ---- desenho -------------------------------------------------------------------------------------------------
     def desenhar(self, pl):
-        """Linhas do esboço (sempre; cor do estado: preta totalmente definida, azul subdefinida, vermelha em conflito) e,
-        editando, grade do plano, pontas e cotas."""
+        """Linhas do esboço (sempre; cor do estado: preta totalmente definida, azul subdefinida, vermelha em
+        conflito) e, editando, grade do plano, pontas e cotas."""
         if not self.j.proj:
             return
         if not (self.ativo or self.membro or self.escolhendo or self.criando_plano) and self.j.mostrando_resultado():
             return                                    # resultado na tela: só o que foi modelado, sem o esboço
         self.desenhar_chapas(pl)
         self.desenhar_canto(pl)
-        self.desenhar_acessorios(pl)                  # tampas, reforços, cordões de solda                      # sólidos das chapas (e a prévia com o PropertyManager)
+        self.desenhar_acessorios(pl)                  # tampas, reforços, cordões de solda
         self._marcar_esboco()                         # o que foi desenhado agora é do esboço aberto
         ls = self.linhas
         c = paleta(self.j)                            # cores do fundo atual (claro/escuro), lidas a cada desenho
@@ -57,7 +57,8 @@ class DesenhoEsbocoMixin:
         st = self.estado()                            # dentro e fora da edição: preta definida, azul sub
         esb = S.esboco_do_modelo(self.m)
         if ls:
-            oc = self.j.esbocos_ocultos()                                     # ocultos na árvore (menos o aberto)
+            from interface.janela.olho_vista import olho_vale                 # figura de relatório: tudo
+            oc = self.j.esbocos_ocultos() if olho_vale(self.j, pl) else set()   # ocultos (menos o aberto)
             from nucleo.visibilidade import linha_oculta                      # esboço ou plano (olho, 23/dez)
             escondidas = {k for k, ln in enumerate(ls) if linha_oculta(ln, oc) and not (self.ativo and self._meu(ln))}
             outros = [k for k, ln in enumerate(ls) if not self._meu(ln) and k not in escondidas]   # outro esboço: cinza
@@ -66,7 +67,7 @@ class DesenhoEsbocoMixin:
             sem = [k for k, ln in enumerate(ls) if not ln["perfil"] and not ln.get("construcao") and k not in fora]
             com = [k for k, ln in enumerate(ls) if ln["perfil"] and k not in fora]
             grupos = [(outros, c["outro"], 2)]
-            if st is not None:                             # cores do SOLIDWORKS: azul sub, preto definido, vermelho conflito
+            if st is not None:                             # cores do SW: azul sub, preto definido, vermelho conflito
                 for chave in ("sub", "def", "conf"):
                     grupos.append(([k for k in sem if st["linhas"].get(k, "sub") == chave], c[chave], 3))
             else:
@@ -102,7 +103,8 @@ class DesenhoEsbocoMixin:
         if no_plano:
             por_cor = {}
             for k in no_plano:
-                cor = c["membro"] if ls[k]["perfil"] else (c[st["linhas"].get(k, "sub")] if st is not None else c["linha"])
+                cor = c["membro"] if ls[k]["perfil"] else (c[st["linhas"].get(k, "sub")] if st is not None
+                                                            else c["linha"])
                 por_cor.setdefault(cor, []).extend((ls[k]["a"], ls[k]["b"]))
             for cor, pts in por_cor.items():
                 pl.add_mesh(pv.PolyData(np.array(pts)), color=cor, point_size=6, render_points_as_spheres=True,

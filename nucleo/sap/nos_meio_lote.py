@@ -23,6 +23,16 @@ def comprimentos(A, B) -> np.ndarray:
     return np.sqrt(((0.0 + d[:, 0] * d[:, 0]) + d[:, 1] * d[:, 1]) + d[:, 2] * d[:, 2])
 
 
+def comprimentos_barras(m, barras=None) -> list[float]:
+    """[float(np.linalg.norm(xj − xi)) de cada barra] (todas, na ordem de m.barras, sem barras) numa conta só
+    (comprimentos): a árvore e as resultantes do peso próprio faziam 17 mil np.linalg.norm (rodada 7 de tempo)."""
+    bs = list(m.barras.values()) if barras is None else [m.barras[f] for f in barras]
+    if not bs:
+        return []
+    J = m.juntas
+    return comprimentos([J[b["i"]] for b in bs], [J[b["j"]] for b in bs]).tolist()
+
+
 def barras_suspeitas(P, A, B, h: float, tol: float, r: float) -> np.ndarray:
     """bool por barra (pontas A[k], B[k]): True = pode haver ponto de P a ≤ tol do eixo, longe das pontas."""
     P = np.asarray(P, float).reshape(-1, 3)

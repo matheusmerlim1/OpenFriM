@@ -3,6 +3,7 @@ docstring, todos os módulos importáveis (sem import circular), núcleo indepen
 nome indefinido (pyflakes)."""
 import ast
 import importlib
+import os
 import pkgutil
 import subprocess
 import sys
@@ -54,7 +55,7 @@ def test_todos_os_modulos_importam(pacote):
               "        falhas.append(f'{n}: {e!r}')\n"
               "print(chr(10).join(falhas))\n")
     r = subprocess.run([sys.executable, "-P", "-c", script, *nomes], cwd=RAIZ, capture_output=True, text=True,
-                       env={**__import__("os").environ, "QT_QPA_PLATFORM": "offscreen", "PYTHONPATH": str(RAIZ)},
+                       env={**os.environ, "QT_QPA_PLATFORM": "offscreen", "PYTHONPATH": str(RAIZ)},
                        timeout=300)
     assert r.returncode == 0, r.stderr[-2000:]
     assert not r.stdout.strip(), r.stdout
@@ -70,6 +71,18 @@ def test_nucleo_nao_depende_da_interface():
             if any(m.split(".")[0] in ("interface", "PySide6", "pyvistaqt") for m in mods):
                 ruins.append(f"{p.relative_to(RAIZ)}:{no.lineno}")
     assert not ruins, f"núcleo importando interface/Qt: {ruins}"
+
+
+def test_sem_import_dinamico_no_programa():
+    """Rodada 7 de organização: nada de __import__("…") no programa (interface, núcleo) — import normal, que o
+    leitor acha e o gerar_exe empacota."""
+    ruins = []
+    for pasta in ("interface", "nucleo"):
+        for p in (RAIZ / pasta).rglob("*.py"):
+            for no in ast.walk(ast.parse(p.read_text(encoding="utf-8"))):
+                if isinstance(no, ast.Call) and isinstance(no.func, ast.Name) and no.func.id == "__import__":
+                    ruins.append(f"{p.relative_to(RAIZ)}:{no.lineno}")
+    assert not ruins, f"__import__ no programa: {ruins}"
 
 
 def test_sem_nomes_indefinidos():
