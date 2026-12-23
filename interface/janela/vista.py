@@ -245,7 +245,9 @@ class VistaMixin:
             cel = (C @ np.array(peso, np.int64)).tolist() if len(C) else []
         else:                                             # grade enorme (dist minúscula): inteiros do Python
             cel = [sum(x * w for x, w in zip(c, peso)) for c in C.tolist()]
-        viz = [sum(d * w for d, w in zip(dd, peso)) for dd in product((-1, 0, 1), repeat=P.shape[1])]
+        viz = [sum(d * w for d, w in zip(dd, peso)) for dd in product((0, -1, 1), repeat=P.shape[1])]
+        # a própria célula primeiro (rodada 7): o rótulo recusado quase sempre tem vizinho nela — a decisão (algum
+        # escolhido a menos de dist?) não depende da ordem em que as células são olhadas
         grade: dict = {}
         esc = []
         if isinstance(pts, np.ndarray) and pts.dtype == np.float64 and P.shape[1] == 3:
