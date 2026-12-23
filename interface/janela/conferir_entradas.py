@@ -19,6 +19,9 @@ NOME_TIPO = {"apoio": "Apoio", "ligacao": "Ligação", "carga": "Carga", "caso":
              "secao": "Perfil/chapa"}
 COR_DESTAQUE = "#d500f9"
 MAX_LOG = 6                                       # itens escritos no log ao rodar (o resto: botão Conferir entradas)
+# lista longa (andaime de 17 mil barras: 27 mil itens): botão "Corrigir…" e altura pelo texto só nas linhas que
+# aparecem (e nas que forem aparecendo ao rolar) — eram ~6 s criando 27 mil botões e medindo 27 mil linhas
+LINHAS_DE_UMA_VEZ = 300
 
 
 class DialogoConferir(QDialog):
@@ -46,9 +49,11 @@ class DialogoConferir(QDialog):
         cab.setSectionResizeMode(1, QHeaderView.ResizeToContents)
         cab.setSectionResizeMode(2, QHeaderView.Stretch)
         cab.setSectionResizeMode(3, QHeaderView.ResizeToContents)
-        cab.sectionResized.connect(lambda *_: self.tab.resizeRowsToContents())
+        cab.sectionResized.connect(lambda *_: self._ajustar_linhas())
         self.tab.currentCellChanged.connect(lambda r, *_: self.escolher(r))
         self.tab.cellDoubleClicked.connect(lambda r, _c: self.corrigir(r))     # duplo clique = Corrigir…
+        self.tab.verticalScrollBar().valueChanged.connect(lambda *_: self._ajustar_linhas())
+        self._prontas: set = set()                # lista longa: linhas com botão e altura já feitos
         v.addWidget(self.tab, 1)
         h = QHBoxLayout()
         self.bt_de_novo = QPushButton("Conferir de novo")
@@ -63,11 +68,30 @@ class DialogoConferir(QDialog):
     def resizeEvent(self, ev):
         """Coluna do texto mudou de largura: as linhas crescem com o texto quebrado (nada cortado)."""
         super().resizeEvent(ev)
-        QTimer.singleShot(0, self.tab.resizeRowsToContents)
+        QTimer.singleShot(0, self._ajustar_linhas)
 
     def showEvent(self, ev):
         super().showEvent(ev)
-        QTimer.singleShot(0, self.tab.resizeRowsToContents)
+        QTimer.singleShot(0, self._ajustar_linhas)
+
+    def _longa(self) -> bool:
+        return len(self.itens) > LINHAS_DE_UMA_VEZ
+
+    def _ajustar_linhas(self):
+        """Altura das linhas pelo texto quebrado: todas (lista curta, como sempre) ou, na lista longa, as que estão
+        à vista — com o botão Corrigir… criado na hora."""
+        if not self._longa():
+            self.tab.resizeRowsToContents()
+            return
+        n = self.tab.rowCount()
+        de = max(0, self.tab.rowAt(0))
+        ate = self.tab.rowAt(max(0, self.tab.viewport().height() - 1))
+        ate = min(n - 1, (de + 60 if ate < 0 else ate) + 20)
+        for r in range(de, ate + 1):
+            if r not in self._prontas:
+                self._prontas.add(r)
+                self.tab.setCellWidget(r, 3, self._botao_corrigir(r, self.itens[r]))
+            self.tab.resizeRowToContents(r)
 
     def conferir(self) -> list:
         """Itens a listar (o Verificar modelo troca por nucleo.verificar_modelo)."""
@@ -81,7 +105,10 @@ class DialogoConferir(QDialog):
         self.itens = self.conferir()
         self.lb.setText(self.cabecalho())
         self.tab.blockSignals(True)
+        self.tab.setRowCount(0)                   # botões das linhas de antes saem
         self.tab.setRowCount(len(self.itens))
+        self._prontas = set()
+        longa = self._longa()
         for r, x in enumerate(self.itens):
             for c, txt in enumerate(("Erro" if x["nivel"] == "erro" else "Aviso", NOME_TIPO.get(x["tipo"], x["tipo"]),
                                      x["texto"])):
@@ -90,9 +117,10 @@ class DialogoConferir(QDialog):
                     it.setForeground(QColor(COR[x["nivel"]]))
                 it.setToolTip(x["texto"])
                 self.tab.setItem(r, c, it)
-            self.tab.setCellWidget(r, 3, self._botao_corrigir(r, x))
+            if not longa:
+                self.tab.setCellWidget(r, 3, self._botao_corrigir(r, x))
         self.tab.blockSignals(False)
-        self.tab.resizeRowsToContents()
+        self._ajustar_linhas()
         self.j.destaque = None
         self.j.desenhar()
 
