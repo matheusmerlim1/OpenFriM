@@ -188,8 +188,8 @@ def _preparar(cv, nm, dados, f, gf, L) -> list:
 def _barra(cv, nm, pre, rps, gf, L):
     ctx = cv["ctx"]
     melhor = None
-    for (cd, xs, N, M2, M3, V2, V3, _casos, nota), rp in zip(pre, rps):
-        rv, iv = _cortante(ctx, nm, V2, V3, N, xs, L)
+    from .cortante_lote import cortantes
+    for (cd, xs, N, M2, M3, V2, V3, _casos, nota), rp, (rv, iv) in zip(pre, rps, cortantes(ctx, nm, pre, L)):
         ip, iq = int(np.argmax(rp)), int(np.argmax(rv))
         cand = [(float(rp[ip]), "PMM", ip), (float(rv[iq]), "V", iq)]
         r, tipo, i = max(cand)

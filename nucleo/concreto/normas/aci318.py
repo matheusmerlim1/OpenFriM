@@ -42,6 +42,9 @@ def parametros(fck: float, fyk: float, forma: str = "Rectangular", espiral: bool
             "fcd": fck, "fyd": fyk}
 
 
+CORTANTE_N_SINAL = True        # cortante() usa N só pelo sinal (concreto.cortante_lote agrupa por ele)
+
+
 def cortante(fck, fywk, bw, d, asw_s, N=0.0) -> dict:
     r = math.sqrt(fck)
     vc = 0.17 * r * bw * d if N >= 0 else 0.0

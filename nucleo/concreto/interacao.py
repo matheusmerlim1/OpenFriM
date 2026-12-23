@@ -105,13 +105,18 @@ def razao_radial(curvas: list, N, Ms) -> np.ndarray:
     Ms[i] = momentos (com sinal) do eixo i. Vetorizado nas estações."""
     N = np.asarray(N, float)
     Ms = [np.asarray(m, float) for m in Ms]
+    pos = [M >= 0 for M in Ms]                  # cada estação só na curva do seu lado (23/dez: eram as duas)
+    neg = [~p for p in pos]
 
     def g(lam):
         tot = np.zeros_like(N)
-        for (cp, cn), M in zip(curvas, Ms):
-            Mr = np.where(M >= 0, momento_resistente(cp, lam * N), momento_resistente(cn, lam * N))
+        x = lam * N
+        for (cp, cn), M, p, n in zip(curvas, Ms, pos, neg):
+            Mr = np.empty_like(N)
+            Mr[p] = momento_resistente(cp, x[p])
+            Mr[n] = momento_resistente(cn, x[n])
             dem = lam * np.abs(M)
-            fora = (lam * N < cp["Nmin"] - 1e-9) | (lam * N > cp["Nmax"] + 1e-9)
+            fora = (x < cp["Nmin"] - 1e-9) | (x > cp["Nmax"] + 1e-9)
             with np.errstate(divide="ignore", invalid="ignore"):
                 q = np.where(dem <= 0, 0.0, np.where(Mr > 0, dem / Mr, np.inf))
             tot = tot + np.where(fora, np.inf, q)
