@@ -196,17 +196,28 @@ COR_SEL_ARESTA = "#0d47a1"
 COR_ARESTA = "#263238"
 
 
-def desenhar_solido(pl, malha, cor, arestas=COR_ARESTA, opacidade=1.0, largura=1.3, nome=None):
-    """Sólido do perfil como no SW: cada face com o seu tom (normais separadas nas quinas, então mesa e alma não se
-    confundem) e as arestas vivas em traço escuro — dá para ler as dimensões do perfil."""
+def solido_pronto(malha):
+    """O que desenhar_solido calcula antes do add_mesh: (malha, sólido com as normais separadas nas quinas, arestas
+    vivas); None sem malha. Rodada 16: as figuras da memória guardam isto por conjunto de barras (selecao._solido)."""
     if malha is None or not malha.n_points:
         return None
     sol = malha.compute_normals(split_vertices=True, feature_angle=30.0, auto_orient_normals=False,
                                 consistent_normals=False)
-    a = pl.add_mesh(sol, color=cor, opacity=opacidade, smooth_shading=True, ambient=0.28, diffuse=0.72,
-                    specular=0.12, pickable="barra" in malha.cell_data, name=nome)   # sólido do modelo: clicável
     ed = malha.extract_feature_edges(feature_angle=30.0, boundary_edges=True, non_manifold_edges=False,
                                      manifold_edges=False)
+    return malha, sol, ed
+
+
+def desenhar_solido(pl, malha, cor, arestas=COR_ARESTA, opacidade=1.0, largura=1.3, nome=None, pronto=None):
+    """Sólido do perfil como no SW: cada face com o seu tom (normais separadas nas quinas, então mesa e alma não se
+    confundem) e as arestas vivas em traço escuro — dá para ler as dimensões do perfil. pronto = solido_pronto(malha)
+    já calculado (o add_mesh não muda a malha: o sombreamento é um filtro do pipeline)."""
+    pronto = solido_pronto(malha) if pronto is None else pronto
+    if pronto is None:
+        return None
+    malha, sol, ed = pronto
+    a = pl.add_mesh(sol, color=cor, opacity=opacidade, smooth_shading=True, ambient=0.28, diffuse=0.72,
+                    specular=0.12, pickable="barra" in malha.cell_data, name=nome)   # sólido do modelo: clicável
     if ed.n_points:
         pl.add_mesh(ed, color=arestas, line_width=largura, pickable=False,
                     name=(nome + "_arestas") if nome else None)
