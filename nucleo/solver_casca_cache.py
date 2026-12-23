@@ -18,12 +18,14 @@ MAX = 2                           # entradas de cada guardado (uma fatoração d
 _cascas: OrderedDict = OrderedDict()
 _lus: OrderedDict = OrderedDict()
 _trava = threading.Lock()
+_fazendo: dict = {}             # chave → trava da fatoração em andamento
 
 
 def limpar() -> None:
     with _trava:
         _cascas.clear()
         _lus.clear()
+        _fazendo.clear()
 
 
 def _guardar(d: OrderedDict, ch, v):
@@ -81,11 +83,17 @@ def fatorada(A):
         if ch in _lus:
             _lus.move_to_end(ch)
             return _lus[ch]
-    resolve = lu_simetrica(A)
-    trava = threading.Lock()
+        vez = _fazendo.setdefault(ch, threading.Lock())
+    with vez:                                        # threads com a mesma matriz (1ª ordem em paralelo, rodada
+        with _trava:                                 # 10): a 1ª fatora, as outras esperam e usam a dela
+            if ch in _lus:
+                return _lus[ch]
+        resolve = lu_simetrica(A)
+        trava = threading.Lock()
 
-    def seguro(b):
-        with trava:                                  # SuperLU.solve não é garantidamente reentrante
-            return resolve(b)
-    with _trava:
-        return _guardar(_lus, ch, seguro)
+        def seguro(b):
+            with trava:                              # SuperLU.solve não é garantidamente reentrante
+                return resolve(b)
+        with _trava:
+            _fazendo.pop(ch, None)
+            return _guardar(_lus, ch, seguro)

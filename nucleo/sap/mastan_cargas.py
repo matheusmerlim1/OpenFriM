@@ -121,6 +121,33 @@ def assinatura(cg: dict) -> dict:
     return {f: frozenset(v) for f, v in out.items()}
 
 
+def assinatura_rapida(m, casos: list, cache: dict | None) -> dict | None:
+    """= assinatura(cargas_da_combinacao(m, casos, cache)) sem montar as listas por barra (rodada 10 de tempo, 23/dez:
+    ~0,1 s por combinação nova no andaime grande, contando a malha leve pelas listas). Os cortes só dependem de QUAIS
+    padrões têm carga em barra (trechos e distâncias, não o fator) e de haver peso próprio (trechos 0–L de todas as
+    barras) — a chave_rapida —, então a assinatura fica guardada por chave. None = sem cache, com áreas no modelo
+    (as bordas recebem trechos da conta das áreas) ou caso com carga de área."""
+    if cache is None or getattr(m, "areas", None):
+        return None
+    ch = chave_rapida(m, casos, cache)
+    if ch is None:
+        return None
+    k = ("assinatura", ch)
+    if k not in cache:
+        out: dict = {}
+        for nome in ch[0]:
+            p = _padrao(m, nome, cache)
+            for cb in p.barras:
+                out.setdefault(cb.barra, set()).update(x for a, c, _, _ in cb.trechos for x in (a, c))
+            for cp in getattr(p, "pontos", []):
+                out.setdefault(cp.barra, set()).add(("P", float(cp.dist)))
+        if ch[1]:
+            for f, L, _ in _pesos_barras(m, cache):
+                out.setdefault(f, set()).update((0.0, L))
+        cache[k] = {f: frozenset(v) for f, v in out.items()}
+    return cache[k]
+
+
 def aplicar_nodais(mod, juntas: dict, ligados: set, cg: dict) -> np.ndarray:
     """Cargas nodais e recalques (eixos MASTAN2) nos nós da malha; devolve a carga perdida (nó inativo)."""
     perdida = np.zeros(3)
@@ -214,6 +241,12 @@ def malha(m, combo: str, moldes: list, leve: bool = False, cache: dict | None = 
         if molde is not None and molde["sap"] is m and any(mo is molde for _, _, mo in moldes):
             ml = MalhaLeve(molde, cargas_da_combinacao(m, casos, cache, barras=False), dict(molde["mapa"]), titulo)
             return ml, ml.mapa
+        ass = assinatura_rapida(m, casos, cache)   # chave nova: molde com a mesma assinatura, sem as listas por barra
+        for a, o, molde in list(moldes) if ass is not None else ():
+            if molde["sap"] is m and o == opc and a == ass and not molde["modelo"].cascas:   # = molde_valido sem área
+                cache[("molde", ch, opc)] = molde
+                ml = MalhaLeve(molde, cargas_da_combinacao(m, casos, cache, barras=False), dict(molde["mapa"]), titulo)
+                return ml, ml.mapa
     cg = cargas_da_combinacao(m, casos, cache)
     ass = assinatura(cg)
     for a, o, molde in list(moldes):

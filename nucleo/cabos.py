@@ -19,7 +19,9 @@ TEXTOS = {"titulo": "Cabos (só tração)", "itens": "cabo(s)", "frouxos": "frou
 
 
 def cabos(m) -> list[int]:
-    return [f for f, b in m.barras.items() if b.get("cabo")]
+    """Barras marcadas como cabo (lembradas enquanto o modelo está congelado: nucleo/varredura_congelada)."""
+    from nucleo.varredura_congelada import lembrar
+    return lembrar(m, "cabos", lambda: [f for f, b in m.barras.items() if b.get("cabo")])
 
 
 def definir(m, f: int, sim: bool = True):
@@ -136,7 +138,8 @@ def executar_cabos(base, cab: dict[int, list[int]], rodar, analise: str,
                 for e in cab[f]:
                     res.esforcos[e - 1, :] = 0.0
     txt = f"{tx['titulo']}: {len(cab)} {tx['itens']}, {it} iteração(ões)"
-    txt += f" — {tx['frouxos']}: {', '.join(tx['nome'](f) for f in sorted(frouxos))}" if frouxos else f" — {tx['todos']}"
+    txt += (f" — {tx['frouxos']}: {', '.join(tx['nome'](f) for f in sorted(frouxos))}" if frouxos
+            else f" — {tx['todos']}")
     return passos, [txt]
 
 

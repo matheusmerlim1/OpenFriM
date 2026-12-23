@@ -235,23 +235,47 @@ def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> 
     return out
 
 
+def vmax_cortante(dados: list[Combo]) -> dict:
+    """barra → [máx |V2|, combinação, máx |V3|, combinação] (a 1ª combinação com o maior, como no laço de antes:
+    troca só com ">", começa em 0,0 e ""). Rodada 10 de tempo (23/dez): por combinação, todas as barras de uma vez
+    (eram 17 mil barras × 250 combinações no laço do Python, ~2,5 s no andaime grande)."""
+    ix: dict = {}                                    # barra → linha, na ordem em que aparecem
+    por_pos: dict = {}                               # id(cd.pos) → (linhas, estações) (combinações da mesma malha)
+    v2, c2, v3, c3, nomes = [], [], [], [], []
+    for cd in dados:
+        if not len(cd.ini):
+            continue
+        g = por_pos.get(id(cd.pos))
+        if g is None or g[0] is not cd.pos:
+            for f in cd.pos:
+                if f not in ix:
+                    ix[f] = len(ix)
+            g = por_pos[id(cd.pos)] = (cd.pos, np.fromiter((ix[f] for f in cd.pos), np.int64, len(cd.pos)),
+                                       np.fromiter(cd.pos.values(), np.int64, len(cd.pos)))
+        if len(v2) < len(ix):
+            n = len(ix) - len(v2)
+            v2, v3 = np.r_[v2, np.zeros(n)], np.r_[v3, np.zeros(n)]
+            c2, c3 = np.r_[c2, np.full(n, -1)].astype(np.int64), np.r_[c3, np.full(n, -1)].astype(np.int64)
+        _, li, es = g
+        nomes.append(cd.nome)
+        for col, (vv, cc) in ((cd.V2, (v2, c2)), (cd.V3, (v3, c3))):
+            m = np.maximum.reduceat(np.abs(col), cd.ini)[es]
+            up = m > vv[li]
+            vv[li[up]] = m[up]
+            cc[li[up]] = len(nomes) - 1
+    if not ix:
+        return {}
+    nm = [""] + nomes                                # −1 → "" (nunca trocou)
+    return {f: [a, nm[b + 1], c, nm[d + 1]] for f, a, b, c, d in
+            zip(ix, np.asarray(v2).tolist(), np.asarray(c2).tolist(), np.asarray(v3).tolist(), np.asarray(c3).tolist())}
+
+
 def _cortante(out: dict, itens: list, dados: list[Combo], metodo) -> None:
     """Cap. G (nucleo.normas.cortante): a razão da barra passa a ser o maior entre PMM e cortante, como no SAP2000."""
     from . import cortante
     from .aisc360_16 import _fator
     fator = _fator(metodo, None)
-    vmax = {}                                        # barra → [V2, combo, V3, combo]
-    for cd in dados:
-        if not len(cd.ini):
-            continue
-        m2 = np.maximum.reduceat(np.abs(cd.V2), cd.ini)
-        m3 = np.maximum.reduceat(np.abs(cd.V3), cd.ini)
-        for f, s in cd.pos.items():
-            v = vmax.setdefault(f, [0.0, "", 0.0, ""])
-            if m2[s] > v[0]:
-                v[0], v[1] = float(m2[s]), cd.nome
-            if m3[s] > v[2]:
-                v[2], v[3] = float(m3[s]), cd.nome
+    vmax = vmax_cortante(dados)
     for sec, E, _, Fy, L, f in itens:
         Vc, v = cortante.resistencias(sec, E, Fy, L, fator), vmax.get(f)
         if Vc is None or v is None:

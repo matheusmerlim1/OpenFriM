@@ -20,6 +20,7 @@ from collections import OrderedDict
 import numpy as np
 
 from .modelo import Modelo
+from .solver_lote_giro import para_global, para_local, transposta  # noqa: F401 — reexportadas
 
 GDL_ESPARSO = 600              # igual a solver.GDL_ESPARSO (lá é a referência; repetido para não importar em ciclo)
 MAX_CACHE = 2                  # estruturas fatoradas guardadas (cada uma pode ter centenas de MB num andaime grande)
@@ -119,16 +120,6 @@ def girar(R: np.ndarray, k: np.ndarray) -> np.ndarray:
     return np.einsum("maibq,mqj->maibj", out, R).reshape(m, 12, 12)
 
 
-def para_local(R: np.ndarray, v: np.ndarray) -> np.ndarray:
-    """T·v (v: (m, 12) global → local)."""
-    return np.einsum("mpi,mai->map", R, v.reshape(len(R), 4, 3)).reshape(len(R), 12)
-
-
-def para_global(R: np.ndarray, v: np.ndarray) -> np.ndarray:
-    """Tᵀ·v (v: (m, 12) local → global)."""
-    return np.einsum("mpi,map->mai", R, v.reshape(len(R), 4, 3)).reshape(len(R), 12)
-
-
 def _liberados(mod: Modelo, molas: bool = False) -> list[tuple]:
     """GDL locais liberados (rótula) de cada barra. Ligação semirrígida (k finito): erro no solver interno; com
     molas=True entra como (GDL, k) — só para a chave da malha (OpenSees, que tem a mola)."""
@@ -192,6 +183,7 @@ class Estrutura:
         xi, xj = xyz[con[:, 0] - 1], xyz[con[:, 1] - 1]
         self.L = np.linalg.norm(xj - xi, axis=1)
         self.R = eixos(xi, xj, np.array([b.beta for b in mod.barras], float))
+        self.Rt = transposta(self.R)                # (3, 3, m) para T·v / Tᵀ·v (solver_lote_giro)
         from .carga_linear import phi
         self.phy, self.phz = phi(mat[:, 0], mat[:, 1], sec[:, 1], sec[:, 4], self.L), phi(mat[:, 0], mat[:, 1],
                                                                                          sec[:, 2], sec[:, 5], self.L)
@@ -288,12 +280,12 @@ class Estrutura:
             ff = np.zeros_like(fe)
             ff[:, c] = fe[:, c] - np.einsum("mij,mj->mi", Mf, fe[:, list(r)])
             f[es] = ff
-        F -= np.bincount(self.dofs.ravel(), para_global(self.R, f).ravel(), minlength=self.ndof)
+        F -= np.bincount(self.dofs.ravel(), para_global(self.R, f, self.Rt).ravel(), minlength=self.ndof)
         return F, f
 
     def esforcos(self, d: np.ndarray, f: np.ndarray, kg: np.ndarray | None = None) -> np.ndarray:
         k = self.k if kg is None else self.k + kg
-        return np.einsum("mij,mj->mi", k, para_local(self.R, d[self.dofs])) + f
+        return np.einsum("mij,mj->mi", k, para_local(self.R, d[self.dofs], self.Rt)) + f
 
     def kg(self, N: np.ndarray, torcao: bool = True) -> np.ndarray:
         """Rigidez geométrica local de cada barra (condensada pelas rótulas como em solver._kg_condensada)."""

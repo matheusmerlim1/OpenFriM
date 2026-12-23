@@ -24,8 +24,10 @@ def lingas(m) -> list[int]:
 
 
 def barras(m) -> list[int]:
-    """Cabos e lingas (sem repetição, em ordem)."""
-    return sorted({f for f, b in m.barras.items() if b.get("cabo")} | set(lingas(m)))
+    """Cabos e lingas (sem repetição, em ordem; lembradas enquanto o modelo está congelado)."""
+    from nucleo.cabos import cabos
+    from nucleo.varredura_congelada import lembrar
+    return lembrar(m, "so_tracao", lambda: sorted(set(cabos(m)) | set(lingas(m))))
 
 
 def linhas_s2k(m, nome_barra) -> list[dict]:

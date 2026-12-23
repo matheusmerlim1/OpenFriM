@@ -171,6 +171,13 @@ def _normas_nos(nos: list):
 
 def _cargas(m, soltos: set) -> list[dict]:
     out = []
+    Lb: dict = {}                       # comprimento de cada barra, numa conta só (rodada 10: 71 mil norm no grande)
+
+    def comp(f):
+        if not Lb:
+            from nucleo.sap.nos_meio_lote import comprimentos_barras
+            Lb.update(zip(m.barras, comprimentos_barras(m)))   # = float(np.linalg.norm(xj − xi)) bit a bit
+        return Lb[f]
     for nome, p in m.padroes.items():
         nrm = _normas_nos(p.nos) if len(p.nos) > 50 else None     # 100 mil cargas no modelo grande (18/dez)
         if nrm is not None:                       # só as que podem dar aviso passam pelo laço (os mesmos itens)
@@ -202,7 +209,7 @@ def _cargas(m, soltos: set) -> list[dict]:
             if c.barra not in m.barras:
                 continue
             b = m.barras[c.barra]
-            L = float(np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]]))
+            L = comp(c.barra)
             for a, bb, qa, qb in c.trechos:
                 q = max(abs(qa), abs(qb))
                 if a < -1 or bb > L + 1 or bb <= a:
@@ -212,8 +219,8 @@ def _cargas(m, soltos: set) -> list[dict]:
                     out.append(_item("aviso", "carga", f"Padrão {nome}: carga distribuída ZERO na barra {c.barra}",
                                      barras=[c.barra]))
                 elif q > LIMITE["dist"]:
-                    out.append(_item("aviso", "unidade", f"Padrão {nome}: {q:.0f} kN/m na barra {c.barra} — valor muito "
-                                     "alto: N/m digitado como kN/m?", barras=[c.barra]))
+                    out.append(_item("aviso", "unidade", f"Padrão {nome}: {q:.0f} kN/m na barra {c.barra} — "
+                                     "valor muito alto: N/m digitado como kN/m?", barras=[c.barra]))
                 elif q < MINIMO_KN:
                     out.append(_item("aviso", "unidade", f"Padrão {nome}: {q * 1e3:.3g} N/m na barra {c.barra} — "
                                      "quase zero: unidade trocada?", barras=[c.barra]))
@@ -221,11 +228,11 @@ def _cargas(m, soltos: set) -> list[dict]:
             if c.barra not in m.barras:
                 continue
             b = m.barras[c.barra]
-            L = float(np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]]))
+            L = comp(c.barra)
             P = abs(c.P) / 1e3
             if not -1 <= c.dist <= L + 1:
-                out.append(_item("erro", "carga", f"Padrão {nome}: carga concentrada a {c.dist:.0f} mm do nó I, fora da "
-                                 f"barra {c.barra} (L = {L:.0f} mm)", [b["i"], b["j"]], [c.barra]))
+                out.append(_item("erro", "carga", f"Padrão {nome}: carga concentrada a {c.dist:.0f} mm do nó I, "
+                                 f"fora da barra {c.barra} (L = {L:.0f} mm)", [b["i"], b["j"]], [c.barra]))
             if P == 0:
                 out.append(_item("aviso", "carga", f"Padrão {nome}: carga concentrada ZERO na barra {c.barra}",
                                  barras=[c.barra]))
@@ -265,7 +272,8 @@ def _unidades(m) -> list[dict]:
             out.append(_item("aviso", "unidade", f"Modelo com só {tam:.3g} mm de tamanho — coordenadas em metros "
                              "digitadas como mm?"))
         elif tam > 1e6:
-            out.append(_item("aviso", "unidade", f"Modelo com {tam / 1e6:.3g} km — coordenadas em mm digitadas como m?"))
+            out.append(_item("aviso", "unidade",
+                             f"Modelo com {tam / 1e6:.3g} km — coordenadas em mm digitadas como m?"))
     usados = {m.secoes[b["secao"]].get("Material") for b in m.barras.values() if b.get("secao") in m.secoes}
     for nome in sorted(x for x in usados if x in m.materiais):
         mt = m.materiais[nome]
