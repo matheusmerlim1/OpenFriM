@@ -219,12 +219,9 @@ class ArquivoMixin:
         for a in m.avisos:
             self.log("Aviso da importação: " + a)
         if m.avisos:
-            cx = QMessageBox(QMessageBox.Information, "Importação do SAP2000",
-                             "O modelo foi lido. O que o programa não representa:\n\n• " + "\n• ".join(m.avisos),
-                             QMessageBox.Ok, self)
-            cx.setModal(False)
-            cx.show()
-            self._aviso_importacao = cx
+            from interface import aviso_nao_modal
+            aviso_nao_modal.mostrar(self, "_aviso_importacao", "Importação do SAP2000",
+                                    "O modelo foi lido. O que o programa não representa:\n\n• " + "\n• ".join(m.avisos))
         self.verificar_origem(getattr(self, "responder_origem", None))   # documento do SOLIDWORKS/IGES/SAP2000 mudou?
 
     def exportar_sap(self, arq: str | None = None) -> Path | None:

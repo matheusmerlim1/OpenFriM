@@ -58,11 +58,8 @@ class OrigemMixin:
 
     def _aviso_origem_caixa(self, titulo: str, texto: str):
         """Aviso sem travar a abertura (caixa não modal)."""
-        cx = QMessageBox(QMessageBox.Information, titulo, texto, QMessageBox.Ok, self)
-        cx.setModal(False)
-        cx.show()
-        self._aviso_origem = cx
-        return cx
+        from interface import aviso_nao_modal
+        return aviso_nao_modal.mostrar(self, "_aviso_origem", titulo, texto)
 
     def _sdb_sem_sap(self) -> bool:
         """Documento .sdb e o SAP2000 não está instalado: não dá para reler (avisa e segue com o modelo salvo)."""
