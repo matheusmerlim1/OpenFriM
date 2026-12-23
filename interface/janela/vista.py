@@ -1,5 +1,7 @@
 """Câmera, tema e rótulos de valores (arrastáveis, com linha de chamada, máx./mín.)."""
 from __future__ import annotations
+import math
+
 import numpy as np
 import pyvista as pv
 from PySide6.QtWidgets import QApplication
@@ -216,8 +218,10 @@ class VistaMixin:
                             always_visible=True, margin=3, pickable=False, name="maxmin_texto")
 
     @staticmethod
-    def _espalhar(pts, valores, dist):
+    def _espalhar(pts, valores, dist, maximo: int | None = None):
         """Índices em ordem de |valor| decrescente, sem dois rótulos mais perto que dist (evita texto encavalado).
+        maximo: para depois de escolher tantos (os mesmos primeiros da lista completa — quem mostra só 30 rótulos
+        não espera a lista dos 37 mil elementos, 23/dez).
         Os já escolhidos ficam numa grade de células de lado dist: só os das 27 células vizinhas podem estar mais
         perto que dist — o mesmo teste de antes, só neles (18/dez: cada rótulo contra todos os escolhidos, 7–20 s
         por desenho de resultado no andaime de 6 900 barras)."""
@@ -229,6 +233,8 @@ class VistaMixin:
             for k in ordem:
                 if all(np.linalg.norm(pts[k] - pts[e]) >= dist for e in esc):
                     esc.append(k)
+                    if maximo is not None and len(esc) >= maximo:
+                        break
             return esc
         C = np.floor(P / (dist * 1.000001)).astype(np.int64)                          # lado > dist
         C -= C.min(axis=0, initial=0) - 1 if len(C) else 0                            # células ≥ 1
@@ -241,9 +247,29 @@ class VistaMixin:
         viz = [sum(d * w for d, w in zip(dd, peso)) for dd in product((-1, 0, 1), repeat=P.shape[1])]
         grade: dict = {}
         esc = []
+        if isinstance(pts, np.ndarray) and pts.dtype == np.float64 and P.shape[1] == 3:
+            X = P.tolist()             # float64 em 3D: √(dx² + dy² + dz²) do Python = np.linalg.norm, bit a bit
+            for k in ordem.tolist():
+                c, (x, y, z) = cel[k], X[k]
+                for d in viz:
+                    for e in grade.get(c + d, ()):
+                        u, v, w = X[e]
+                        if math.sqrt((x - u) * (x - u) + (y - v) * (y - v) + (z - w) * (z - w)) < dist:
+                            break
+                    else:
+                        continue
+                    break
+                else:
+                    esc.append(k)
+                    grade.setdefault(c, []).append(k)
+                    if maximo is not None and len(esc) >= maximo:
+                        break
+            return esc
         for k in ordem.tolist():
             c = cel[k]
             if all(np.linalg.norm(pts[k] - pts[e]) >= dist for d in viz for e in grade.get(c + d, ())):
                 esc.append(k)
                 grade.setdefault(c, []).append(k)
+                if maximo is not None and len(esc) >= maximo:
+                    break
         return esc

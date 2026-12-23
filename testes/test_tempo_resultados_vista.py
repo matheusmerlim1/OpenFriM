@@ -59,3 +59,15 @@ def test_espalhar_grade_enorme_e_grande_igual_ao_antigo():
     pts = r.uniform(0, 4000, (1500, 3)).round(-1)
     val = r.normal(size=1500)
     assert VistaMixin._espalhar(pts, val, 120.0) == _espalhar_antigo(pts, val, 120.0)
+
+
+def test_espalhar_maximo_sao_os_primeiros_e_float32_igual():
+    """23/dez: maximo = os mesmos primeiros da lista completa; float32 (pontos do pyvista) segue a conta do numpy."""
+    r = np.random.default_rng(6)
+    pts, val = r.uniform(0, 3000, (2000, 3)), r.normal(size=2000)
+    tudo = VistaMixin._espalhar(pts, val, 90.0)
+    for n in (1, 12, 30, len(tudo) + 5):
+        assert VistaMixin._espalhar(pts, val, 90.0, maximo=n) == tudo[:n]
+    p32 = pts.astype(np.float32)
+    assert VistaMixin._espalhar(p32, val, 90.0) == _espalhar_antigo(p32, val, 90.0)
+    assert VistaMixin._espalhar(p32, val, 90.0, maximo=7) == _espalhar_antigo(p32, val, 90.0)[:7]

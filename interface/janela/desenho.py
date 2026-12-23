@@ -218,7 +218,7 @@ class DesenhoMixin:
                        f"{og.texto(float(escalares.max()) if len(escalares) else 0.0)} {un}")
                 if self.ck_valores.isChecked():
                     meio = pts[g["elementos"]].mean(axis=1)
-                    for k in self._espalhar(meio, escalares, 0.05 * tam)[:30]:
+                    for k in self._espalhar(meio, escalares, 0.05 * tam, maximo=30)[:30]:
                         if escalares[k] > 0.05 * escalares.max():
                             rot_p.append(meio[k])
                             rot_t.append(og.texto(escalares[k]))
@@ -235,7 +235,7 @@ class DesenhoMixin:
                 cab = f"{combo} — {ANALISES[rod.analise]} — esforço {comp} ({un})"
                 if self.ck_valores.isChecked():
                     meio = pts[g["elementos"]].mean(axis=1)
-                    for k in self._espalhar(meio, escalares, 0.05 * tam)[:30]:
+                    for k in self._espalhar(meio, escalares, 0.05 * tam, maximo=30)[:30]:
                         if escalares[k] > 0.05 * escalares.max():
                             rot_p.append(meio[k])
                             rot_t.append(og.texto(escalares[k]))
@@ -250,7 +250,7 @@ class DesenhoMixin:
                     jn = [g["juntas"][j] for j in ids]
                     dj = og.converter(d[jn], "desloc")
                     tot = np.linalg.norm(dj, axis=1)
-                    for k in self._espalhar(pts[jn], tot, 0.06 * tam)[:12]:
+                    for k in self._espalhar(pts[jn], tot, 0.06 * tam, maximo=12)[:12]:
                         rot_p.append(pts[jn[k]])
                         rot_t.append(f"{og.texto(tot[k])} {un} (Uz {og.texto(dj[k, 2])})")
         solidos = None
@@ -276,7 +276,7 @@ class DesenhoMixin:
                 if self.ck_valores.isChecked():
                     meio = pts[g["elementos"]].mean(axis=1)
                     ab = np.abs(escalares)
-                    for k in self._espalhar(meio, ab, 0.05 * tam)[:30]:
+                    for k in self._espalhar(meio, ab, 0.05 * tam, maximo=30)[:30]:
                         if ab[k] > 0.05 * ab.max():
                             rot_p.append(meio[k])
                             rot_t.append(self.grafico.texto(escalares[k]))
