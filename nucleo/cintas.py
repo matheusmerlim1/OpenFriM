@@ -258,8 +258,7 @@ def ler_s2k(m, linhas: list[dict] | None):
     """Volta as cintas gravadas: link Hook "CINTA_<link>" do SAP2000 → link-cinta com LINK_CINTA (tira o aviso)."""
     if not linhas:
         return
-    def nome(v) -> str:                                 # o leitor devolve "Link=1" como 1.0
-        return str(int(v)) if isinstance(v, float) and v.is_integer() else str(v).strip()
+    from nucleo.chumbadores_s2k import rotulo as nome     # o leitor devolve "Link=1" como 1.0
     por_nome = {nome(v): k for k, v in m.rotulos.get("links", {}).items()} or {nome(k): k for k in m.links}
     for r in linhas:
         k = por_nome.get(nome(r.get("Link", "")))

@@ -18,6 +18,7 @@ import numpy as np
 
 from interface.esboco.acoes_soldagem import CONF
 from interface.esboco.acoes_trelica import _DICA_PERFIL, TIPOS
+from interface.esboco.acoes_tubos import _fmt
 from nucleo import esboco as S
 from nucleo import guarda_corpo as GC
 from nucleo import trelica3d as T3
@@ -61,11 +62,6 @@ def ler_pontos(txt: str) -> list[np.ndarray]:
     """"0;0;0 / 6000;0;0" → pontos (mm). ValueError com o ponto ruim."""
     from nucleo.unidades_texto import ponto_mm
     return [np.array(ponto_mm(p), float) for p in str(txt or "").split("/") if p.strip()]
-
-
-def _fmt(p) -> str:
-    from interface.editor_abas.util import fmt
-    return "; ".join(fmt(float(c), 1) for c in p)
 
 
 class AcoesGuardaCorpoMixin:

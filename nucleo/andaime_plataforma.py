@@ -21,6 +21,7 @@ import math
 import numpy as np
 
 from nucleo import andaime as A
+from nucleo import guarda_corpo as GC
 
 TIPO = "plataforma"
 NOMES = {TIPO: "Plataforma"}
@@ -232,12 +233,7 @@ def plataforma(cantos, altura: float, nivel: float = 2000.0, vao_c: float = 2500
     return segs
 
 
-def resumo(segs: list) -> dict:
-    """{papel: quantidade de tubos}."""
-    out: dict = {}
-    for _, _, p in segs:
-        out[p] = out.get(p, 0) + 1
-    return out
+resumo = GC.resumo                  # {papel: quantidade de tubos} (o mesmo do guarda-corpo)
 
 
 def area(cantos) -> float:

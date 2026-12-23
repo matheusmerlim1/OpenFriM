@@ -47,8 +47,9 @@ def _sim(v) -> bool:
     return v is True or str(v).strip().lower() in ("yes", "true", "sim", "1")
 
 
-def _diam(v) -> str:
-    """O leitor do .$2k devolve '1' como 1.0."""
+def rotulo(v) -> str:
+    """Texto de um rótulo lido do .$2k: o leitor devolve '1' como 1.0 (diâmetro do chumbador, nome do link da
+    cinta)."""
     return str(int(v)) if isinstance(v, float) and v.is_integer() else str(v).strip()
 
 
@@ -83,7 +84,7 @@ def ler_s2k(linhas: list[dict] | None, junta) -> dict:
                    (("sx", "Sx"), ("sy", "Sy"), ("hef", "Hef"), ("fc", "Fc"), ("borda", "Borda"), ("ha", "Ha"),
                     ("np", "Np"), ("fator", "Fator"))}
             ch = {"tipo": str(r["Tipo"]), "linhas": int(float(r["Linhas"])), "colunas": int(float(r["Colunas"])),
-                  "d": _diam(r["Diametro"]), "material": str(r["Material"]), "fissurado": _sim(r.get("Fissurado")),
+                  "d": rotulo(r["Diametro"]), "material": str(r["Material"]), "fissurado": _sim(r.get("Fissurado")),
                   "auto": _sim(r.get("Auto")), "graute": _sim(r.get("Graute")), **num}
             prod = str(r.get("Produto") or "").strip()            # coluna de 21/dez; arquivos antigos: genérico
             ch["produto"] = prod if prod in K.familias() or prod == D.TODOS else None
