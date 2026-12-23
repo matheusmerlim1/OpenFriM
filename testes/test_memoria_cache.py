@@ -1,22 +1,21 @@
 """Memória de cálculo incremental pela janela (20/dez, pedido: "ao gerar o memorial, não gere do zero"): o botão
 Relatório guarda as figuras (e a verificação que ele roda) na pasta local do programa; gerar de novo com o mesmo modelo só
 reescreve o .docx — mudou só o texto da capa: nenhuma figura é desenhada; mudou o modelo: desenha e verifica de novo."""
-import pyvista as pv
-
-from interface.janela import relatorio as REL
+from interface.janela import plotter_lote as PL
 from nucleo import cache_disco as CD
 from testes.test_memoria_mc import portico, texto_docx
 from testes.test_simulacoes import analisar, app, j  # noqa: F401
 
 
 def _contar_desenhos(monkeypatch):
+    """Figuras desenhadas = plotters pedidos (plotter_lote.novo: reaproveitado dentro do lote, rodada 12)."""
     n = []
-    orig = pv.Plotter
+    orig = PL.novo
 
-    def plotter(*a, **k):
+    def novo(*a, **k):
         n.append(1)
         return orig(*a, **k)
-    monkeypatch.setattr(REL.pv, "Plotter", plotter)
+    monkeypatch.setattr(PL, "novo", novo)
     return n
 
 

@@ -1,0 +1,85 @@
+"""Plotter fora da tela reaproveitado nas figuras de um lote (rodada 12 de tempo, 23/dez).
+
+Cada figura da memória/PowerPoint abria um pv.Plotter novo: ~0,05 s para criar e ~0,08 s no 1º Render (contexto
+OpenGL), em centenas de figuras. Dentro de `lote(j)` o plotter de cada tamanho de imagem é um só; ao devolvê-lo,
+ele volta ao estado de um plotter novo: sem atores, luzes, legendas e barras de cores (clear), sem a faixa das
+legendas (legenda_faixa) nem a camada de cima (simbolos._camada_sobre), viewport inteiro, sem o widget dos eixos,
+com a câmera do plotter novo (cópia guardada ao criar) e "ainda não desenhado" (no pyvista, render() só desenha
+depois da 1ª imagem pedida: com o plotter já usado, os render() do meio do desenho desenhavam de verdade e o
+widget dos eixos saía 1 desenho adiantado — rótulos X/Y/Z 1 px fora do lugar). Fora do lote: plotter novo e
+fechado no fim, como antes."""
+from __future__ import annotations
+
+from contextlib import contextmanager
+
+import pyvista as pv
+
+
+@contextmanager
+def lote(j):
+    """Figuras dentro do bloco reaproveitam o plotter (aninhado: o de fora vale)."""
+    if getattr(j, "_plotters_lote", None) is not None:
+        yield
+        return
+    j._plotters_lote = {}
+    try:
+        yield
+    finally:
+        pool, j._plotters_lote = j._plotters_lote, None
+        for pl, *_ in pool.values():
+            pl.close()
+
+
+def novo(j, tamanho) -> pv.Plotter:
+    """Plotter fora da tela com window_size=tamanho: o do lote (estado de novo) ou um novo."""
+    pool = getattr(j, "_plotters_lote", None)
+    tam = tuple(int(x) for x in tamanho)
+    if pool is None:
+        return pv.Plotter(off_screen=True, window_size=tamanho)
+    if tam not in pool:
+        pl = pv.Plotter(off_screen=True, window_size=tamanho)
+        from vtkmodules.vtkRenderingCore import vtkCamera   # não 'import vtk'
+        cam = vtkCamera()
+        cam.DeepCopy(pl.renderer.GetActiveCamera())
+        pool[tam] = (pl, cam, pl.renderer.camera_set, pl.ren_win.GetNumberOfLayers())
+    return pool[tam][0]
+
+
+def devolver(j, pl) -> None:
+    """Fim da figura: fecha o plotter avulso; o do lote volta ao estado de novo."""
+    if pl is None:
+        return
+    pool = getattr(j, "_plotters_lote", None) or {}
+    item = next((v for v in pool.values() if v[0] is pl), None)
+    if item is None:
+        pl.close()
+        return
+    try:
+        zerar(*item)
+    except Exception:  # noqa: BLE001 — não voltou ao estado de novo: tira do lote e fecha
+        for k, v in list(pool.items()):
+            if v[0] is pl:
+                del pool[k]
+        pl.close()
+
+
+def zerar(pl, cam, camera_set: bool, camadas: int) -> None:
+    """O plotter volta ao estado de um pv.Plotter(off_screen=True) recém-criado (do que as figuras mudam)."""
+    pl.clear()
+    win, ren = pl.ren_win, pl.renderer
+    if ren.axes_widget is not None:
+        ren._remove_axes_widget()
+    for nome in ("_faixa_legendas", "_ofm_sobre"):
+        extra = getattr(pl, nome, None)
+        if extra is not None:
+            extra.RemoveAllViewProps()
+            win.RemoveRenderer(extra)
+            delattr(pl, nome)
+    win.SetNumberOfLayers(camadas)
+    ren.SetViewport(0.0, 0.0, 1.0, 1.0)
+    ren.GetActiveCamera().DeepCopy(cam)
+    ren.camera_set = camera_set
+    pl._first_time = True                 # pyvista: render() não desenha até a 1ª imagem pedida (como no novo)
+    pl._rendered = False
+    if hasattr(pl, "_ofm_cota_ator"):
+        delattr(pl, "_ofm_cota_ator")
