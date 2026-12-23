@@ -63,15 +63,21 @@ def _normal(u1, u2):
     return n
 
 
-def _secao_2d(m, f, N, n, p):
-    """Contorno de fora do perfil em coordenadas (s ao longo de n, t ao longo de p) a partir do nó."""
+def anel_externo(m, f):
+    """Contorno de fora do perfil na ponta i (3D, o de maior área) e o vetor do eixo (perfil_3d.solido) — o mesmo
+    para o reforço e os acessórios (tampa, solda)."""
     from .perfil_3d import solido
-    rs, _ = solido(m, f)
+    rs, vet = solido(m, f)
 
     def area(r):
         c = r - r.mean(axis=0)
         return float(np.linalg.norm(np.cross(c, np.roll(c, -1, axis=0)).sum(axis=0))) / 2
-    r = np.asarray(max(rs, key=area), float) - N
+    return max(rs, key=area), np.asarray(vet, float)
+
+
+def _secao_2d(m, f, N, n, p):
+    """Contorno de fora do perfil em coordenadas (s ao longo de n, t ao longo de p) a partir do nó."""
+    r = np.asarray(anel_externo(m, f)[0], float) - N
     return np.c_[r @ n, r @ p]
 
 

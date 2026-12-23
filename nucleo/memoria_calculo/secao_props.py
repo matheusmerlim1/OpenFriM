@@ -16,7 +16,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
-from nucleo.memoria_calculo.documento import _n
+from nucleo.passo.base import _n
 
 BEER = "Beer & Johnston, Mecânica Vetorial para Engenheiros: Estática"
 BEER_MM = "Beer & Johnston, Mecânica dos Materiais"

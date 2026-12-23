@@ -30,14 +30,9 @@ def _novo_nome(e, tipo):
 
 
 def _anel_externo(m, f):
-    """Contorno de fora do perfil na ponta i (3D) e o vetor do eixo (perfil_3d.solido)."""
-    from .perfil_3d import solido
-    rs, vet = solido(m, f)
-
-    def area(r):
-        c = r - r.mean(axis=0)
-        return float(np.linalg.norm(np.cross(c, np.roll(c, -1, axis=0)).sum(axis=0))) / 2
-    return max(rs, key=area), np.asarray(vet, float)
+    """Contorno de fora do perfil na ponta i (3D) e o vetor do eixo — reforco.anel_externo (uma conta só)."""
+    from .reforco import anel_externo
+    return anel_externo(m, f)
 
 
 def _ponta(m, f, no):

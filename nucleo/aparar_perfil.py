@@ -22,6 +22,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from .aparar import _eixo                      # pontas da barra (a mesma função do aparar)
+
 TIPOS = {"fim": "Aparar no limite (End Trim)", "esquadria": "Meia-esquadria (End Miter)",
          "topo1": "Topo 1 — o limite passa (End Butt 1)", "topo2": "Topo 2 — o corpo passa (End Butt 2)"}
 MODOS = {"plano": "Face / plano", "corpos": "Corpos"}
@@ -46,11 +48,6 @@ def novo_nome(e: dict) -> str:
 
 
 # ---- barras: referência e reencontro -------------------------------------------------------------------------------
-def _eixo(m, f):
-    b = m.barras[f]
-    return np.asarray(m.juntas[b["i"]], float), np.asarray(m.juntas[b["j"]], float)
-
-
 def ref(m, f: int) -> dict:
     """Referência de um corpo: a barra e o eixo dela agora (o eixo ORIGINAL quando a feature nasce)."""
     A, B = _eixo(m, f)

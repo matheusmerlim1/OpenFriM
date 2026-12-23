@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import math
 
-from nucleo.memoria_calculo.documento import _n
+from nucleo.passo.base import _n
 
 
 def _br(v: float, casas: int = 2) -> str:
