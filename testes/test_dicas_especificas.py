@@ -32,9 +32,11 @@ def _novas():
 
 
 def _tipos_novos():
-    from interface import dica_campo_concreto, dica_campo_laje, dica_cena_cargas_pre, dica_cena_sapata
+    from interface import (dica_campo_andaime, dica_campo_concreto, dica_campo_laje, dica_campo_perfil,
+                           dica_cena_cargas_pre, dica_cena_sapata)
     d = {}
-    for m in (dica_campo_concreto, dica_campo_laje, dica_cena_sapata, dica_cena_cargas_pre):
+    for m in (dica_campo_concreto, dica_campo_laje, dica_cena_sapata, dica_cena_cargas_pre, dica_campo_perfil,
+              dica_campo_andaime):
         d.update(m.TIPOS)
     return d
 
@@ -135,6 +137,25 @@ def test_todo_campo_dos_dialogos_tem_desenho_do_seu_tipo():
     for ctx, d in (("concreto", DICAS_CONCRETO), ("sapata", DICAS_SAPATA), ("cargas_pre", DICAS_CARGAS_PRE)):
         for rot, (tipo, _txt) in d.items():
             assert tipo in TIPOS and tipo.startswith(PREFIXOS[ctx]), (ctx, rot, tipo)
+
+
+TRELICA = {"comprimento", "altura", "largura", "planta", "pontas", "montantes", "linha", "diagonais", "giro", "recuo",
+           "excentricidade", "tubos", "ligacoes", "nivel", "vao"}
+
+
+def test_campos_fora_da_trelica_nao_usam_desenho_de_trelica():
+    """Revisão de todos os balões (23/dez): linga, solda, furo, chanfro, reforço, tampa, guarda-corpo, mão francesa
+    e as cotas do Meus perfis não mostram mais a treliça."""
+    from interface.dicas_campos_ferramentas import DICAS_FERRAMENTAS
+    from interface.dicas_campos_lingas import DICAS_LINGAS
+    from interface.dicas_campos_textos import DICAS
+    rotulos = list(DICAS_LINGAS) + ["Perna do filete", "Diâmetro do furo", "Distância", "d1 — perna na 1ª barra",
+                                    "Chanfro do canto", "Raio da borda", "Recuo", "Altura do guarda-corpo (corrimão)",
+                                    "Comprimento do braço (sem linha)", "Altura da inclinada na torre", "Altura d",
+                                    "Espessura da alma tw", "Diâmetro externo D", "Diâmetro do cabo"]
+    for rot in rotulos:
+        tipo = (DICAS_LINGAS.get(rot) or DICAS_FERRAMENTAS.get(rot) or DICAS[rot])[0]
+        assert tipo not in TRELICA and tipo in _tipos_novos(), (rot, tipo)
 
 
 def test_espacamento_s_mostra_o_pilar_com_estribos(app):
