@@ -199,7 +199,7 @@ def test_balao_animado_no_icone(j):
     b = j.cm.paginas["1 Esboço"].botoes["Linha"]
     assert DA.chave_de(b) == "linha"
     assert DA.chave_de(j.cm.paginas["6 Análise e ajustes"].botoes["Analisar"]) == "rodar"
-    assert DA.chave_de(j.cm.paginas["6 Análise e ajustes"].botoes["Nós"]) == "generico:tabela"   # abre janela
+    assert DA.chave_de(j.cm.paginas["6 Análise e ajustes"].botoes["Nós"]) == "tabela_nos"   # cena própria (23/dez)
     bal = DA.BalaoDemo("linha", "Linha", "Linha: clique em dois pontos")
     for t in (0.1, 0.8, 1.2, 2.5):
         bal.tela.t = t
