@@ -28,10 +28,6 @@ def cintas(m) -> list[int]:
     return [k for k, lk in m.links.items() if lk.get("cinta")]
 
 
-def eh_cinta(m, k) -> bool:
-    return bool(m.links.get(k, {}).get("cinta"))
-
-
 def comprimento(m, k) -> float:
     """Distância (mm) entre os dois pontos do link."""
     lk = m.links[k]

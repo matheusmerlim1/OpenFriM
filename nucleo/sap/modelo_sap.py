@@ -270,18 +270,22 @@ def _unidades(T: dict) -> tuple[float, float, str]:
 
 
 class _Rotulos:
-    """Nome do SAP2000 (número ou texto) → nº interno; nomes de texto ganham números livres acima dos numéricos."""
+    """Nome do SAP2000 (número ou texto) → nº interno; nomes de texto ganham números livres acima dos numéricos.
+    Rodada 8 de tempo (23/dez): o nome lido como float (quase todos) é testado sem a expressão regular e lembrado
+    pelo próprio valor — 200 mil chamadas na leitura do andaime grande (nós das cargas nodais); o mesmo número."""
 
     def __init__(self, nomes):
-        self.mapa, self.nomes = {}, {}
+        self.mapa, self.nomes, self._float = {}, {}, {}
         numericos = {}
-        for n in nomes:
-            s = str(n).strip()
-            if re.fullmatch(r"-?\d+(\.0+)?", s) and int(float(s)) > 0:
+        textos = [str(n).strip() for n in nomes]
+        for n, s in zip(nomes, textos):
+            if type(n) is float:                     # str(float): "12.0", "1e+16", "1.5", "-3.0", "nan"…
+                if s.endswith(".0") and s[:-2].isdigit() and int(s[:-2]) > 0:   # = a expressão com int(·) > 0
+                    numericos[s] = int(s[:-2])
+            elif re.fullmatch(r"-?\d+(\.0+)?", s) and int(float(s)) > 0:
                 numericos[s] = int(float(s))
         prox = max(numericos.values(), default=0) + 1
-        for n in nomes:
-            s = str(n).strip()
+        for s in textos:
             if s in self.mapa:
                 continue
             if s in numericos:
@@ -292,7 +296,14 @@ class _Rotulos:
                 prox += 1
 
     def __call__(self, n) -> int:
+        rapido = type(n) is float and n != 0           # ±0,0 são a mesma chave de dict mas textos diferentes
+        if rapido:
+            r = self._float.get(n)
+            if r is not None:
+                return r
         s = str(n).strip()
         if s not in self.mapa:
             raise KeyError(s)
+        if rapido:
+            self._float[n] = self.mapa[s]
         return self.mapa[s]

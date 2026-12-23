@@ -210,17 +210,6 @@ def pos_cota(e: dict, c: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     return a, b, (a + b) / 2
 
 
-def cota_em(e: dict, p, tol: float) -> int | None:
-    """Índice da cota cujo texto está a menos de tol do ponto (2D)."""
-    p = np.asarray(p, float)
-    melhor, k = tol, None
-    for i, c in enumerate(e["cotas"]):
-        d = float(np.linalg.norm(pos_cota(e, c)[2] - p))
-        if d <= melhor:
-            melhor, k = d, i
-    return k
-
-
 # ---------------------------------------------------------------- pontos e seleção
 
 def pontos(e: dict) -> list[np.ndarray]:

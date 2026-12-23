@@ -3,7 +3,8 @@ from __future__ import annotations
 import math
 from nucleo.memoria import br
 from nucleo.projeto import Projeto
-from nucleo.memoria_calculo.documento import _Doc, _n
+from nucleo.memoria_calculo.documento import _Doc
+from nucleo.passo.base import _n
 
 
 def _secao_norma(s):

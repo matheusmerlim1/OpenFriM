@@ -7,6 +7,7 @@ from nucleo import areas as AR
 from nucleo.modelo import Barra, Ligacao, Material, Modelo, No, Secao
 from nucleo.sap.constantes import MODS, SAP_PARA_MASTAN, _GDL_NULO_MASTAN, cruz
 from nucleo.sap.modelo_sap import LINK_FATOR, LINK_NULO, ModeloSAP, expandir
+from nucleo.sap.nos_meio_lote import comprimentos_barras
 from nucleo.sap import mastan_cargas as MC
 from nucleo.sap.areas_sap import _areas_na_malha, _tipo_area
 from nucleo.sap.constantes import SINAL_ABAS_U
@@ -19,10 +20,11 @@ _ZERO3 = np.zeros(3)             # offset nulo (só leitura): card + 0,0, a mesm
 
 def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool = False,
                   rigido_fator: float = 30.0, transladar: bool = True, cargas: dict | None = None,
-                  registro: dict | None = None) -> tuple[Modelo, dict]:
+                  registro: dict | None = None, cache: dict | None = None) -> tuple[Modelo, dict]:
     """Modelo do MASTAN2 (coordenadas MASTAN2) para uma combinação. Retorna (modelo, mapa) — mapa liga juntas/barras do
     SAP aos nós/elementos do MASTAN2. cargas = as de mastan_cargas.cargas_da_combinacao (já calculadas); registro
-    (dict) recebe o que a malha reaproveitada precisa (nucleo.sap.mastan_cargas.com_molde)."""
+    (dict) recebe o que a malha reaproveitada precisa (nucleo.sap.mastan_cargas.com_molde). cache = o de cargas do
+    Projeto (vale até Projeto.atualizar): guarda o que só depende da geometria (_geometria) para o próximo molde."""
     cg = cargas if cargas is not None else MC.cargas_da_combinacao(m, expandir(m, combo))   # nucleo.sap.mastan_cargas
     mod = Modelo(titulo=f"{Path(m.arquivo).stem} — {combo}", unidades="N, mm")
     mapa = {"juntas": {}, "barras": {}, "ligacoes_rigidas": []}
@@ -94,7 +96,7 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
         mod.nos.append(No(len(mod.nos) + 1, float(x), float(y), float(z)))
         return len(mod.nos)
 
-    internos = nos_no_meio(m)
+    internos = _guardado(cache, "nos_no_meio", lambda: nos_no_meio(m))
     # chapas: malha feita antes das barras, que são partidas em todo nó de malha que cai no eixo delas
     from nucleo.sap.chapas_sap import malhas_areas, pontos_nas_barras
     malhas, juntas_malha = malhas_areas(m, float(getattr(m, "malha_area", 0) or trecho_max),
@@ -149,21 +151,29 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
 
     # barras
     from nucleo import abracadeira_giro as AG       # abraçadeiras que giram: rótula na ponta do tubo 2 (padrão)
-    giro = AG.preparar(m)
+    giro = _guardado(cache, "giro", lambda: AG.preparar(m))
     from nucleo.sap.eixos_lote import eixos_lote
-    from nucleo.solver import beta_eixos
-    eixos2 = eixos_lote(m, m.barras)[1]           # = m.local2(f), todas de uma vez (igual bit a bit)
+    eixos1, eixos2, _ = _guardado(cache, "eixos", lambda: eixos_lote(m, m.barras))   # = m.local2(f), em lote
+    comps = _guardado(cache, "comprimentos", lambda: comprimentos_barras(m))   # = √(dx·dx), numa conta só
+    th_sec: dict = {}                                # θ (eixos principais) por seção: só depende dela
+    thetas = [th_sec[b["secao"]] if b["secao"] in th_sec else th_sec.setdefault(b["secao"],
+              angulo_principal(m.secoes[b["secao"]])) for b in m.barras.values()]
+    from nucleo.sap.beta_lote import beta_eixos_lote
+    betas, eixos_el = beta_eixos_lote(eixos1, eixos2, thetas)   # = beta_eixos(M @ e1, M @ e2, θ), em lote
     for ib, (f, b) in enumerate(m.barras.items()):
         s = m.secoes[b["secao"]]
         xi, xj = m.juntas[b["i"]], m.juntas[b["j"]]
-        dx = xj - xi
-        L = math.sqrt(float(dx @ dx))               # = np.linalg.norm (vetor real), sem o custo de chamada
-        e1 = dx / L
+        L = comps[ib]
+        e1 = eixos1[ib]                            # = dx / L (eixos_lote faz a mesma divisão)
         e2 = eixos2[ib]
-        card = _offset_cardinal(b["cardinal"], s, e2, cruz(e1, e2))
-        oi, oj = deslocamentos_no(m, f) if b.get("jt_off") else (_ZERO3, _ZERO3)   # sem offset: + 0,0 igual
-        di, dj = card + oi, card + oj
-        tem_desloc = float(di @ di) > 0 or float(dj @ dj) > 0
+        if b["cardinal"] in (10, 11) and not b.get("jt_off"):   # no eixo e sem offset: card = oi = oj = 0
+            di = dj = _ZERO3                       # (rodada 8: sem cruz/somas/produtos que dão 0,0 em toda barra)
+            tem_desloc = False
+        else:
+            card = _offset_cardinal(b["cardinal"], s, e2, cruz(e1, e2))
+            oi, oj = deslocamentos_no(m, f) if b.get("jt_off") else (_ZERO3, _ZERO3)   # sem offset: + 0,0 igual
+            di, dj = card + oi, card + oj
+            tem_desloc = float(di @ di) > 0 or float(dj @ dj) > 0
         ni_j, nj_j = mapa["juntas"][b["i"]], mapa["juntas"][b["j"]]
         if tem_desloc:
             ni, nj = novo_no(xi + di), novo_no(xj + dj)
@@ -210,11 +220,9 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
                                         mat_id[s["Material"]]))
                 mapa["ligacoes_rigidas"].append(len(mod.barras))
         nos_b.append(nj)
-        # eixos locais do MASTAN2 para β
-        theta = angulo_principal(s)
         # β: y' no eixo 2 do SAP2000 + θ (y' do elemento = eixo principal, 2 girado de θ em torno de 1); R = os eixos
-        # do elemento, os mesmos em todos os trechos (nucleo.solver.beta_eixos: as contas de eixos_locais)
-        beta, R = beta_eixos(SAP_PARA_MASTAN @ e1, SAP_PARA_MASTAN @ e2, theta)
+        # do elemento, os mesmos em todos os trechos (nucleo.sap.beta_lote = nucleo.solver.beta_eixos, bit a bit)
+        theta, beta, R = thetas[ib], betas[ib], eixos_el[ib]
         ids = []
         sec_b, mat_b = secao_de(b["secao"], b.get("mod")), mat_id[s["Material"]]
         for k in range(len(cortes) - 1):
@@ -260,6 +268,19 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
     if registro is not None:
         registro.update(barras=plano, giros=giros, ligados=ligados)
     return mod, mapa
+
+
+def _guardado(cache: dict | None, nome: str, conta):
+    """Resultado que só depende da geometria do modelo (nós no meio, abraçadeiras que giram, eixos, comprimentos),
+    guardado no cache de cargas do Projeto — o mesmo que já guarda os pesos das barras e é limpo em
+    Projeto.atualizar (rodada 8 de tempo: o 2º molde do F5 não refaz ~0,15 s no andaime grande). Só leitura depois
+    de guardado: montar_mastan não muda nenhum deles."""
+    if cache is None:
+        return conta()
+    ch = ("geometria", nome)
+    if ch not in cache:
+        cache[ch] = conta()
+    return cache[ch]
 
 
 def _links_para_analise(m: ModeloSAP):

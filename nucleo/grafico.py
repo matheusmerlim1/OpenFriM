@@ -196,9 +196,6 @@ class OpcoesGrafico:
         v = np.asarray(valores, float)
         return (float(v.min()), float(v.max())) if v.size else (0.0, 1.0)
 
-    def tamanho_legenda(self) -> tuple[float, float]:
-        return LEGENDA.get(self.legenda, LEGENDA["Média"])
-
     def fator_deformada(self, d_max: float, tam: float) -> float:
         if self.escala_auto:
             return 0.05 * tam / d_max if d_max > 1e-12 else 1.0
@@ -275,10 +272,10 @@ def comprimentos(m) -> np.ndarray:
     (((0 + d₀²) + d₁²) + d₂², = np.linalg.norm de cada uma; rodada 6 de tempo: 2× por desenho de resultado)."""
     if not m.barras:
         return np.zeros(0)
+    from nucleo.sap.nos_meio_lote import comprimentos as entre       # a mesma conta (uma só no programa)
     J = m.juntas
     bs = list(m.barras.values())
-    d = (np.array([J[b["j"]] for b in bs], float) - np.array([J[b["i"]] for b in bs], float)).reshape(-1, 3)
-    return np.sqrt(((0.0 + d[:, 0] * d[:, 0]) + d[:, 1] * d[:, 1]) + d[:, 2] * d[:, 2])
+    return entre([J[b["i"]] for b in bs], [J[b["j"]] for b in bs])
 
 
 def limite_resultado(m, vista: str, valores, barra_elem, opc: "OpcoesGrafico") -> tuple[float | None, str]:

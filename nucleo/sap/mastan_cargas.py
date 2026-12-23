@@ -225,7 +225,7 @@ def malha(m, combo: str, moldes: list, leve: bool = False, cache: dict | None = 
             ml = MalhaLeve(molde, cg, dict(molde["mapa"]), titulo)
             return ml, ml.mapa
     reg: dict = {}
-    mod, mapa = montar_mastan(m, combo, cargas=cg, registro=reg, **kw)
+    mod, mapa = montar_mastan(m, combo, cargas=cg, registro=reg, cache=cache, **kw)   # geometria guardada
     if molde_valido(mod, cg):
         reg.update(modelo=mod if leve else mod.copia(), mapa=dict(mapa), sap=m)   # leve: a malha vira o molde
         moldes.append((ass, opc, reg))

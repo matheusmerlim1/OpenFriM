@@ -66,10 +66,24 @@ def planos_com_esboco(m) -> list[tuple[Plano, dict]]:
 
 
 def grupos_membros(m) -> dict:
-    """{(perfil, ponto de inserção, ângulo): [barras]} — um 'Membro estrutural' por perfil e alinhamento."""
+    """{(perfil, ponto de inserção, ângulo): [barras]} — um 'Membro estrutural' por perfil e alinhamento. A chave é
+    lembrada pelos campos crus de que depende (rodada 8 de tempo: a árvore a cada edição; valores iguais como chave de
+    dict — 10/10.0, 0.0/−0.0/0 — dão a mesma chave_membro)."""
     out: dict = {}
-    for f in sorted(m.barras):
-        out.setdefault(chave_membro(m, f), []).append(f)
+    memo: dict = {}
+    B = m.barras
+    for f in sorted(B):
+        b = B[f]
+        cru = (b.get("secao", ""), b.get("cardinal", 10), b.get("ang", 0.0), b.get("giro", 0.0))
+        try:
+            ch = memo[cru]
+        except KeyError:
+            ch = chave_membro(m, f)
+            if ch[2] == ch[2]:                             # ângulo NaN: cada barra no seu grupo, como antes
+                memo[cru] = ch
+        except TypeError:                                  # campo que não vai em dict: a conta direta
+            ch = chave_membro(m, f)
+        out.setdefault(ch, []).append(f)
     return out
 
 

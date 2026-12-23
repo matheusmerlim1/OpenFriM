@@ -184,13 +184,6 @@ class CargasEditorMixin:
         self._cargas_editadas()
         self.recarregar()
 
-    def _pad_editado(self, i, k):
-        try:
-            self.m.padroes[self.t_pad.texto(i, 0)].peso_proprio = num(self.t_pad.texto(i, 1))
-            self._editou()
-        except Exception as e:  # noqa: BLE001
-            self._erro(e)
-
     def _tipo_padrao(self, nm, tipo):
         self.m.padroes[nm].tipo = tipo
         self._editou()

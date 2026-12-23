@@ -136,10 +136,6 @@ def dados_da_secao(m, nome: str, tipo: str = "cabo") -> dict:
     return normalizar({"tipo": tipo, "d": d, "EA": EA if EA > 0 else 0.0})
 
 
-def eh_linga(m, f: int) -> bool:
-    return bool((m.barras.get(f) or {}).get("linga"))
-
-
 def lingas(m) -> list[int]:
     return [f for f, b in sorted(m.barras.items()) if b.get("linga")]
 

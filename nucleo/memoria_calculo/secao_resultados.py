@@ -8,7 +8,7 @@ import numpy as np
 from nucleo.memoria import br
 from nucleo.relatorio_analise import tem as _tem
 from nucleo.memoria_calculo import flecha_secao as FS, opcoes as OP
-from nucleo.memoria_calculo.documento import _n
+from nucleo.passo.base import _n
 
 
 def _so(res: list[dict], pior: bool, *governam) -> list[dict]:

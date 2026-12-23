@@ -66,32 +66,42 @@ def _ocultavel(ch) -> bool:
 
 
 def pintar(arv):
-    """Olho de cada item e texto cinza no que está oculto (sem recarregar a árvore)."""
+    """Olho de cada item e texto cinza no que está oculto (sem recarregar a árvore). Rodada 8 de tempo (23/dez):
+    a árvore percorrida de cima para baixo levando "a pasta de cima está oculta" — o pai não é relido a cada filho
+    e, sem nada oculto no modelo, nenhuma conta de oculto (a cada edição no andaime grande); o mesmo resultado."""
     m = getattr(arv, "m", None)
     if m is None:
         return
+    algum = bool(getattr(m, "ocultos_vista", None))
+    aberto, fechado = icone_olho(True), icone_olho(False)
+
+    def item(it, herdado: bool) -> bool:
+        """Pinta o item; devolve o "herdado" dos filhos (o item é ocultável e está oculto)."""
+        ch = it.data(0, Qt.UserRole)
+        if not ch:
+            return False
+        ocv = V.ocultavel(ch)
+        oc = V.oculto(m, ch) if ocv and algum else False
+        if ocv and ch[0] != "padrao":                                  # = _ocultavel(ch)
+            it.setIcon(COLUNA, fechado if oc else aberto)
+            it.setToolTip(COLUNA, DICA)
+        if ch[0] == "padrao":
+            it.setCheckState(0, Qt.Unchecked if oc else Qt.Checked)
+        if oc or herdado:                                              # só mexe na cor que ele mesmo pôs (o
+            it.setForeground(0, QBrush(QColor(CINZA)))                 # vermelho do erro fica)
+            it.setData(COLUNA, _CINZA_ROLE, True)
+        elif it.data(COLUNA, _CINZA_ROLE):
+            it.setForeground(0, QBrush())
+            it.setData(COLUNA, _CINZA_ROLE, False)
+        return ocv and oc
+
     arv._carregando, antes = True, getattr(arv, "_carregando", False)
     try:
-        for it in arv._todos():
-            ch = it.data(0, Qt.UserRole)
-            if not ch:
-                continue
-            oc = V.oculto(m, ch) if V.ocultavel(ch) else False
-            if _ocultavel(ch):
-                it.setIcon(COLUNA, icone_olho(not oc))
-                it.setToolTip(COLUNA, DICA)
-            if ch[0] == "padrao":
-                it.setCheckState(0, Qt.Unchecked if oc else Qt.Checked)
-            pai = it.parent()
-            herdado = pai is not None and V.ocultavel(pai.data(0, Qt.UserRole) or ()) and \
-                V.oculto(m, pai.data(0, Qt.UserRole))
-            cinza = oc or herdado
-            if cinza:                                                  # só mexe na cor que ele mesmo pôs (o
-                it.setForeground(0, QBrush(QColor(CINZA)))             # vermelho do erro fica)
-                it.setData(COLUNA, _CINZA_ROLE, True)
-            elif it.data(COLUNA, _CINZA_ROLE):
-                it.setForeground(0, QBrush())
-                it.setData(COLUNA, _CINZA_ROLE, False)
+        pilha = [(arv.topLevelItem(k), False) for k in range(arv.topLevelItemCount())]
+        while pilha:
+            it, herdado = pilha.pop()
+            h = item(it, herdado)
+            pilha.extend((it.child(k), h) for k in range(it.childCount()))
     finally:
         arv._carregando = antes
 

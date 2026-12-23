@@ -294,19 +294,6 @@ def _pagina(secao, papel: str, orientacao: str):
     secao.page_width, secao.page_height = Cm(w), Cm(h)
 
 
-# ---- fórmulas desenvolvidas de cada norma -----------------------------------------------------------------------
-def _n(v, casas=3):
-    """Número para a equação (ponto decimal; o conversor troca por vírgula)."""
-    if v is None or not math.isfinite(v):
-        return "0"
-    if v and abs(v) < 10 ** (3 - casas):              # valor pequeno: pelo menos 4 algarismos significativos
-        casas = min(8, 3 - math.floor(math.log10(abs(v))))
-    s = f"{v:.{casas}f}"
-    if "." in s:
-        s = s.rstrip("0").rstrip(".")
-    return s if s not in ("-0", "") else "0"
-
-
 # ---- o documento ---------------------------------------------------------------------------------------------------
 class _Numero:
     """Numeração das seções da memória: só conta as que entram (o conteúdo do relatório é escolhido)."""

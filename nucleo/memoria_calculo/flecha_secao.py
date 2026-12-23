@@ -8,7 +8,7 @@ from nucleo.memoria import br
 from nucleo.memoria_calculo import flecha_els as FE
 from nucleo.memoria_calculo.blocos import figura_e_contas
 from nucleo.memoria_calculo.calculos import flechas
-from nucleo.memoria_calculo.documento import _n
+from nucleo.passo.base import _n
 
 CRITERIOS = {"anexo_c": "NBR 8800 Anexo C (serviço, vão do elemento)",
              "barra": "Por barra, L/limite nas combinações escolhidas"}

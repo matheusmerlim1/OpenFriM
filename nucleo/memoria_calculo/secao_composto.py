@@ -12,7 +12,7 @@ import math
 
 import numpy as np
 
-from nucleo.memoria_calculo.documento import _n
+from nucleo.passo.base import _n
 from nucleo.memoria_calculo.secao_props import BEER, BEER_MM, ROARK, Desenvolvimento
 
 

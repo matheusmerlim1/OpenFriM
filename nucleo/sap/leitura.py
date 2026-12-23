@@ -198,11 +198,12 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
               f"não são gerados pelo programa — ficam só com as cargas atribuídas à mão: {', '.join(auto[:6])}"
               f"{'…' if len(auto) > 6 else ''}")
     jl = T.get("JOINT LOADS - FORCE", [])
-    for r in jl:
-        if str(r.get("CoordSys", "GLOBAL")).upper() != "GLOBAL":
-            aviso(f"carga nodal em sistema {r.get('CoordSys')} lida como global")
+    for cs in dict.fromkeys(r.get("CoordSys", "GLOBAL") for r in jl):   # cada sistema uma vez, na ordem (rodada 8)
+        if str(cs).upper() != "GLOBAL":
+            aviso(f"carga nodal em sistema {cs} lida como global")
     if jl:                                       # em lote (18/dez, 100 mil no modelo grande): as mesmas contas
-        FF = np.array([[float(r.get(k, 0.0)) for k in ("F1", "F2", "F3", "M1", "M2", "M3")] for r in jl], float)
+        FF = np.array([[float(g("F1", 0.0)), float(g("F2", 0.0)), float(g("F3", 0.0)), float(g("M1", 0.0)),
+                        float(g("M2", 0.0)), float(g("M3", 0.0))] for g in (r.get for r in jl)], float)
         FF[:, :3] *= fF
         FF[:, 3:] *= fF * fL
         for r, F in zip(jl, FF):

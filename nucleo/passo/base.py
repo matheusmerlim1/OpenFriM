@@ -7,6 +7,7 @@ from nucleo.normas import dnv_c101
 
 
 def _n(v, casas=3):
+    """Número para a equação (ponto decimal; o conversor troca por vírgula) — a memória de cálculo usa esta mesma."""
     if v is None or not math.isfinite(v):
         return "0"
     if v and abs(v) < 10 ** (3 - casas):              # valor pequeno: pelo menos 4 algarismos significativos

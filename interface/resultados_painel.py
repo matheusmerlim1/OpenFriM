@@ -201,9 +201,6 @@ class PainelResultados(QWidget):
     def selecionar_barra(self, f: int):
         self._sel(self.t_barras, f)
 
-    def selecionar_no(self, j: int):
-        self._sel(self.t_nos, j)
-
     @staticmethod
     def _sel(t, valor):
         for i in range(t.rowCount()):

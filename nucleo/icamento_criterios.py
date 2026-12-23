@@ -19,7 +19,6 @@ from __future__ import annotations
 import base64
 import copy
 import json
-import math
 import numbers
 
 from . import icamento as IC
@@ -178,10 +177,6 @@ def _daf_skl(m, cfg: dict, W: float) -> tuple[float, float, list[str]]:
         skl = max(1.0, cfg["ponto"] / 1.30 / daf)
     return daf, skl, [f"Modelo de içamento sem DAF/SKL gravados: DAF {_n(daf, 2)} (Tab. 16-1, {local}) e SKL "
                       f"{_n(skl, 2)} adotados"]
-
-
-def _uf(x) -> float:
-    return math.inf if x is None else float(x)
 
 
 def _olhal_geo(op: dict, nome: str) -> dict | None:
