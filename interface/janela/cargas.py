@@ -135,7 +135,8 @@ class CargasMixin:
         varios = self.arvore.membros_marcados() if ch[0] == "membro" else []
         self.destaque = ch if len(varios) < 2 else ("membros", tuple(varios))   # Shift/Ctrl: todos realçados
         tipo = ch[0]
-        if tipo in ("padrao", "grupo_nodal", "grupo_dist", "peso_proprio", "nodal", "dist"):
+        if tipo in ("padrao", "grupo_nodal", "grupo_dist", "peso_proprio", "nodal", "dist", "grupo_area",
+                    "carga_area"):                         # carga de área: vista Cargas com as setas dela (23/dez)
             self.cb_combo.setCurrentText(ch[1])
             self.cb_vista.setCurrentText("Cargas")
         elif tipo == "resultado":

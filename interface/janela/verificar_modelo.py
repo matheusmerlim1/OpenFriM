@@ -17,7 +17,7 @@ COR_OK, COR_ERRO = "#2e7d32", "#c62828"
 DICA = ("Verifica se o modelo está pronto para rodar: fixação (algum apoio; translações X, Y e Z presas; sem "
         "mecanismo — apoios alinhados, rótulas), carga aplicada, material e perfil / treliça / chapa escolhidos e "
         "atribuídos, e se onde há carga existe barra com perfil e material. Inclui o Conferir entradas; clique "
-        "numa linha para ver na vista")
+        "numa linha para ver na vista e em Corrigir… para ir ao painel que resolve")
 
 
 class DialogoVerificar(DialogoConferir):
@@ -37,7 +37,8 @@ class DialogoVerificar(DialogoConferir):
             extra = " <span>Os avisos (laranja) merecem uma olhada.</span>" if self.itens else ""
             return f"<b style='color:{COR_OK}'>✔ <span>{VM.resumo(self.itens)}</span></b>{extra}"
         return (f"<b style='color:{COR_ERRO}'>✖ <span>{VM.resumo(self.itens)}</span></b> <span>Erros (vermelho) "
-                "invalidam a análise; avisos (laranja) merecem uma olhada. Clique numa linha para ver na vista.</span>")
+                "invalidam a análise; avisos (laranja) merecem uma olhada. Clique numa linha para ver na vista.</span> "
+                "<span>Corrigir… (ou duplo clique) abre a aba e o painel que resolvem.</span>")
 
 
 def abrir_verificar(j) -> DialogoVerificar | None:
