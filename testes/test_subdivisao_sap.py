@@ -19,7 +19,8 @@ from nucleo.sap.mastan import montar_mastan
 from nucleo.solver import flambagem_elastica, resolver_1a_ordem
 
 SEC = {"W200": "t3=200   t2=150   tf=10   tw=6   Area=4080   TorsConst=108487,84   I33=30016000   I22=5628240"
-                "   AS2=1200   AS3=2500",
+                "   AS2=1200   AS3=2500   S33Top=300160   S33Bot=300160   S22Left=75043,2   S22Right=75043,2"
+                "   Z33=333600   Z22=114120   R33=85,77215600122244   R22=37,1412249156553",
        "W150": "t3=150   t2=100   tf=8   tw=5   Area=2270   TorsConst=37865,0967   I33=9076676,667   I22=1334729,167"
                "   AS2=750   AS3=1333,333"}
 
@@ -204,3 +205,28 @@ def test_2a_igual_ao_sap_pdelta_nos_dois_motores(tmp_path, motor):
     assert _reacoes(p, rod)["5"]["M2"] == pytest.approx(-21.427330304, rel=2e-3)
     p = _proj(tmp_path, "portico", PORTICO)
     assert _juntas(p, p.rodar("C1", "2a", motor))["2"]["U1"] == pytest.approx(17.384198178, rel=5e-3)
+
+
+def _razoes(p, combo="C1"):
+    res = p.verificar_aisc("1a", motor="interno", norma="AISC 360-16", metodo="ASD", combos=[combo])
+    return {p.sap.nome_barra(f): v for f, v in res.items() if isinstance(v, dict) and "razao" in v}
+
+
+# Steel Frame Design do SAP2000 26.3 (ASD, estações padrão; PMM Details): Cb e razão. O programa usa a F1-1 com M3
+# nos pontos exatos 1/4, 1/2, 3/4. O SAP2000 dá Cb menor — e não é a F1-1 com os momentos das estações dele: com
+# estações de 50 mm a viga triangular V2 dá 1,136364 (= 12,5/11, o da carga uniforme) contra 1,1594 da F1-1; usar a
+# estação mais próxima do quarto acertava VA (1,1749) mas errava V1/V2. Regra do SAP2000 ainda não identificada.
+CB_SAP = {"VA": (1.174938, 1.777624)}
+
+
+@pytest.mark.xfail(strict=True, reason="Cb do SAP2000 ≠ F1-1 nos quartos (regra do SAP2000 não identificada)")
+def test_cb_igual_ao_sap(tmp_path):
+    """VA (6 m, pontual a 2100, trapezoidal e uniforme): SAP2000 Cb = 1,174938, razão 1,777624; programa 1,1933 e
+    1,7503. VB e PC (Cb sem efeito ou quartos simples) já são iguais: 0,158950 e 0,478347."""
+    p = _proj(tmp_path, "cargas", CARGAS)
+    p.rodar("C1", "1a", "interno")
+    r = _razoes(p)
+    assert (r["VB"]["razao"], r["PC"]["razao"]) == pytest.approx((0.158950158, 0.478347441), rel=1e-4)
+    cb, raz = CB_SAP["VA"]
+    assert r["VA"]["detalhes"]["Cb"] == pytest.approx(cb, rel=1e-3)
+    assert r["VA"]["razao"] == pytest.approx(raz, rel=1e-3)
