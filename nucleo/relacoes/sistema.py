@@ -48,7 +48,7 @@ class Sistema:
         fixo = np.zeros(len(ordem), bool)
         fixo[self.grupo["O"]] = True
         for o in e["linhas"]:
-            if o.get("perfil") or o.get("ref_perfil"):          # eixo de membro / aresta de perfil (referência)
+            if o.get("perfil") or o.get("ref_perfil") or o.get("ref_linha"):   # membro / aresta / convertida
                 fixo[self.grupo[f"L{o['id']}.a"]] = fixo[self.grupo[f"L{o['id']}.b"]] = True
         for o in e["arcos"]:
             if o.get("perfil"):
@@ -226,6 +226,8 @@ class Sistema:
                 o["p"] = novo
             else:
                 o[ext] = novo
+        from nucleo.esboco_modelo.regenerar import regenerar
+        regenerar(self.m)                                   # planos por referência e linhas convertidas seguem
         return andou
 
     # ---- estado (cores do SOLIDWORKS)

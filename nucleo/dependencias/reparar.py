@@ -216,6 +216,15 @@ def reparar(m, item) -> bool:
         return True
     if t == "aparo":
         return _reparar_aparo(m, item[1])
+    if t == "convertida":
+        from nucleo.esboco_modelo.regenerar import quebrar
+        return bool(quebrar(m, [item[2]]))
+    if t == "plano":                                      # plano por referências que sumiram: fica fixo onde está
+        p = next((q for q in e.get("planos", []) if q.nome == item[1]), None)
+        if p is None or not getattr(p, "refs", None):
+            return False
+        p.refs = None
+        return True
     if t == "aresta":
         for ln in e.get("linhas", []):
             if ln["id"] == item[2]:

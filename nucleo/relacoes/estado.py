@@ -69,7 +69,10 @@ def arrastar(m, antigo, novo) -> dict:
     from nucleo.esboco import mover_ponto
     e = garantir(m.esboco)
     if not e["relacoes"] and not e["cotas"]:
-        return mover_ponto(m, antigo, novo)
+        from nucleo.esboco_modelo.regenerar import regenerar
+        r = mover_ponto(m, antigo, novo)
+        regenerar(m)                                        # plano pelo ponto / linha convertida vão junto
+        return r
     S = Sistema(m)
     g = S.grupo_em(antigo)
     if g is None:

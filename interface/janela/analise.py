@@ -56,6 +56,8 @@ class AnaliseMixin:
 
     def _modelo_mudou(self, desenhar: bool = True):
         """O modelo mudou: projeto, árvore, resultados, combos, título e vista (desenhar=False: quem chama desenha)."""
+        from nucleo.esboco_modelo.regenerar import regenerar
+        regenerar(self.proj.sap)                     # nó movido: plano por referência / linha convertida vão junto
         self.proj.atualizar()
         self.arvore.carregar(self.proj.sap)
         self._arvore_resultados()
