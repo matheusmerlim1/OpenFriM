@@ -134,8 +134,8 @@ def comprimento_solda(m, a: dict) -> float:
 
 
 def _area_anel(P) -> float:
-    c = P - P.mean(axis=0)
-    return float(np.linalg.norm(np.cross(c, np.roll(c, -1, axis=0)).sum(axis=0))) / 2
+    from .reforco import area_anel                  # a mesma conta do maior anel do reforço (organização r16)
+    return area_anel(P)
 
 
 def prisma_tampa(m, a: dict) -> tuple[np.ndarray, np.ndarray]:

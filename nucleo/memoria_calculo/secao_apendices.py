@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from nucleo.memoria import br
 from nucleo.memoria_calculo.blocos import MAX_LINHAS_LADO, lado_a_lado
-from nucleo.memoria_calculo.calculos import comprimento, resultantes_padrao
+from nucleo.carga_clique import comprimento
+from nucleo.memoria_calculo.calculos import resultantes_padrao
 
 
 def aplicacao_cargas(doc, m, figuras: dict, titulo: str) -> None:

@@ -63,16 +63,19 @@ def _normal(u1, u2):
     return n
 
 
+def area_anel(P) -> float:
+    """Área de um anel 3D plano (metade da norma da soma dos produtos vetoriais em torno do centro) — também o peso
+    das tampas dos acessórios (acessorios._area_anel)."""
+    c = P - P.mean(axis=0)
+    return float(np.linalg.norm(np.cross(c, np.roll(c, -1, axis=0)).sum(axis=0))) / 2
+
+
 def anel_externo(m, f):
     """Contorno de fora do perfil na ponta i (3D, o de maior área) e o vetor do eixo (perfil_3d.solido) — o mesmo
     para o reforço e os acessórios (tampa, solda)."""
     from .perfil_3d import solido
     rs, vet = solido(m, f)
-
-    def area(r):
-        c = r - r.mean(axis=0)
-        return float(np.linalg.norm(np.cross(c, np.roll(c, -1, axis=0)).sum(axis=0))) / 2
-    return max(rs, key=area), np.asarray(vet, float)
+    return max(rs, key=area_anel), np.asarray(vet, float)
 
 
 def _secao_2d(m, f, N, n, p):

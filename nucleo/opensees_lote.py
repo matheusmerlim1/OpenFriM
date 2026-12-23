@@ -148,16 +148,6 @@ def _elegivel(proj, c: str):
     return leve if isinstance(leve, MalhaLeve) and sem else None
 
 
-def elegiveis(proj, combos: list[str]) -> dict:
-    """combo → malha leve das combinações que podem ir em lote (_elegivel)."""
-    out = {}
-    for c in combos:
-        lv = _elegivel(proj, c)
-        if lv is not None:
-            out[c] = lv
-    return out
-
-
 def rodar_projeto(proj, combos: list[str], progresso=None) -> dict:
     """1ª ordem no OpenSees das combinações elegíveis, em grupos (mesma chave) divididos entre os trabalhadores
     (1/6 da RAM livre); cada resultado entra em Projeto.rodar(pronto=…) (cabos/cintas frouxos rodam lá, no motor).

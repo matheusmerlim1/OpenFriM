@@ -131,11 +131,15 @@ def test_json_sem_coletor_mesmo_resultado_e_religa():
 
     import pytest
 
-    from nucleo.sem_gc import json_loads, sem_gc
+    from nucleo.sem_gc import sem_gc
     txt = json.dumps({"a": [[1.5, 2.0], [3.25, -4.0]], "b": {"c": "ç"}})
-    assert gc.isenabled() and json_loads(txt) == json.loads(txt) and gc.isenabled()
+
+    def ler(t):                                       # como o perfis_sw lê o catálogo
+        with sem_gc():
+            return json.loads(t)
+    assert gc.isenabled() and ler(txt) == json.loads(txt) and gc.isenabled()
     with pytest.raises(ValueError):
-        json_loads("{x")
+        ler("{x")
     assert gc.isenabled()
     gc.disable()
     try:
