@@ -95,3 +95,52 @@ def test_ligacao_do_chumbador_fora_do_dialogo_mesmos_campos():
         assert d.cb_n.count() and d.sp_raio.specialValueText().startswith("automático")
     finally:
         d.close()
+
+
+def _alcance_antes(aneis, P, d):
+    import numpy as np
+    return max(float(((np.asarray(r, float) - P) @ d).max()) for r in aneis)
+
+
+def test_copias_iguais_unidas():
+    """Cópias iguais (AST normalizado) unidas: o alcance do perfil no aparar = o dos cantos; a soma "a + (−b)" da
+    seção composta = a das propriedades da seção; os textos marcados da lista do relatório = CampoMulti.marcados."""
+    import numpy as np
+
+    from nucleo import aparar_perfil_geo, cantos
+    from nucleo.memoria_calculo import secao_composto, secao_props
+    assert aparar_perfil_geo._alcance is cantos._alcance
+    rng = np.random.default_rng(3)
+    aneis = [rng.normal(size=(7, 3)) for _ in range(3)]
+    P, d = rng.normal(size=3), np.array([0.0, 0.6, 0.8])
+    assert cantos._alcance(aneis, P, d) == _alcance_antes(aneis, P, d)
+    assert secao_composto._soma is secao_props._soma
+    from nucleo.passo.base import _n
+    for v, casas in (([1.25, -2.5, 3.0], 1), ([7.0, -1e6], 0), ([], 1)):
+        antes = " + ".join(f"({_n(t, casas)})" if t < 0 else _n(t, casas) for t in v)
+        assert secao_props._soma(v, casas) == antes
+    assert secao_props._soma([1.25, -2.5, 3.0]) == "1.25 + (-2.5) + 3"
+    QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    from PySide6.QtCore import Qt
+
+    from interface import campo_multi, relatorio_ui
+    assert relatorio_ui._marcados is campo_multi.CampoMulti.marcados
+    w = QtWidgets.QListWidget()
+    for t, on in (("C1", True), ("C2", False), ("C3", True)):
+        it = QtWidgets.QListWidgetItem(t)
+        it.setFlags(it.flags() | Qt.ItemIsUserCheckable)
+        it.setCheckState(Qt.Checked if on else Qt.Unchecked)
+        w.addItem(it)
+    assert relatorio_ui._marcados(w) == ["C1", "C3"]
+
+
+def test_cantos_e_aparar_importam_em_qualquer_ordem():
+    import subprocess
+    import sys
+    from pathlib import Path
+    raiz = Path(__file__).resolve().parents[1]
+    for prim in ("aparar_perfil_geo", "cantos", "aparar_perfil"):
+        cod = (f"import sys; sys.path.insert(0, {str(raiz)!r}); import nucleo.{prim}; "
+               "from nucleo import aparar_perfil_geo as A, cantos as C; assert A._alcance is C._alcance")
+        assert subprocess.run([sys.executable, "-P", "-c", cod]).returncode == 0, prim

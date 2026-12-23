@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, 
                                QWidget)
 
 from interface import relatorio_abas as AB
+from interface.campo_multi import CampoMulti
 from interface.relatorio_abas import CAMPOS_ID
 from interface.relatorio_predef import PADRAO_USUARIO, BarraPredef, padrao
 from nucleo.memoria_calculo import opcoes as OP
@@ -31,8 +32,7 @@ def _lista(itens, marcados) -> QListWidget:
     return w
 
 
-def _marcados(w: QListWidget) -> list[str]:
-    return [w.item(k).text() for k in range(w.count()) if w.item(k).checkState() == Qt.Checked]
+_marcados = CampoMulti.marcados          # textos marcados de uma lista (a mesma conta do CampoMulti)
 
 
 class DialogoRelatorio(QDialog):
@@ -303,7 +303,8 @@ class DialogoRelatorio(QDialog):
         """O que uma predefinição guarda: personalização, conteúdo, imagens, formatos, passo a passo e flecha."""
         d = self.dados()
         o = {k: d[k] for k in OP.PADRAO if k in d}
-        o.update(normas=d["normas"], conteudo=d["conteudo"], vistas=self.vistas(), formatos=self.formatos(), passo=d["passo"],
+        o.update(normas=d["normas"], conteudo=d["conteudo"], vistas=self.vistas(), formatos=self.formatos(),
+                 passo=d["passo"],
                  razao_rotulo=d["razao_rotulo"], criterio_flecha=d["criterio_flecha"],
                  tipo_flecha=d["tipo_flecha"], limite_flecha=d["limite_flecha"],
                  verificar=self.ck_verificar.isChecked())

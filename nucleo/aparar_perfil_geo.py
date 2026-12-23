@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .aparar_perfil import TOL, _eixo, _ponta_mais_perto, _perto_de_limites, achar, encontro_retas
+from .cantos import _alcance                    # quanto o perfil vai do eixo na direção d (o mesmo dos cantos)
 
 
 def _sol(m, f, solidos):
@@ -21,10 +21,6 @@ def _sol(m, f, solidos):
     if f not in solidos:
         solidos[f] = solido(m, f)
     return solidos[f]
-
-
-def _alcance(aneis, P, d) -> float:
-    return max(float(((np.asarray(r, float) - P) @ d).max()) for r in aneis)
 
 
 def _corte_ok(E, X2, o, nrm, estender) -> bool:
@@ -114,3 +110,7 @@ def planos(m, e: dict, solidos: dict | None = None) -> dict:
         except (KeyError, ValueError, ZeroDivisionError, FloatingPointError, IndexError):
             continue
     return out
+
+
+# no fim: o aparar_perfil importa planos daqui no fim dele — assim qualquer um dos dois pode ser importado primeiro
+from .aparar_perfil import TOL, _eixo, _ponta_mais_perto, _perto_de_limites, achar, encontro_retas  # noqa: E402

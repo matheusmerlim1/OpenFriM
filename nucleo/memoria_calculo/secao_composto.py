@@ -13,7 +13,7 @@ import math
 import numpy as np
 
 from nucleo.passo.base import _n
-from nucleo.memoria_calculo.secao_props import BEER, BEER_MM, ROARK, Desenvolvimento
+from nucleo.memoria_calculo.secao_props import BEER, BEER_MM, ROARK, Desenvolvimento, _soma
 
 
 def _plastico(aneis, eixo: int) -> tuple[float, float, float]:
@@ -30,10 +30,6 @@ def _plastico(aneis, eixo: int) -> tuple[float, float, float]:
     _, m_sup = PS._metade(aneis, eixo, c)
     m_tot = (tot[1] if eixo == 0 else tot[2]) - c * A
     return c, m_sup / (A / 2), (m_sup - m_tot) / (A / 2)
-
-
-def _soma(v, casas=1):
-    return " + ".join(f"({_n(t, casas)})" if t < 0 else _n(t, casas) for t in v)
 
 
 def desenvolver(s: dict) -> Desenvolvimento | None:
