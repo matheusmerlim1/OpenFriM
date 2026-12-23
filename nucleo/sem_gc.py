@@ -37,3 +37,12 @@ def json_loads(texto: str):
     import json
     with sem_gc():
         return json.loads(texto)
+
+
+def congelar_programa() -> int:
+    """gc.freeze() depois de abrir a janela (rodada 7 de tempo, 23/dez): os ~240 mil objetos do programa (módulos,
+    funções, classes, widgets da janela) vivem até o fim e eram varridos em toda coleta completa (~0,3 s cada no
+    andaime grande, ~1/3 disso eram eles). Congelados, a coleta só olha o que o modelo e os resultados criam. Não
+    muda nada no que o programa calcula. Devolve quantos objetos ficaram congelados."""
+    gc.freeze()
+    return gc.get_freeze_count()

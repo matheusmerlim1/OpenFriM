@@ -292,6 +292,8 @@ def main():
     associacao.no_inicio()                         # .$2k / .s2k abrem com dois cliques (HKCU, sem administrador)
     j = Janela()                                   # janela na tela já; o modelo carrega depois, com a barra
     j.show()
+    from nucleo.sem_gc import congelar_programa
+    congelar_programa()                            # o programa fora das coletas completas do coletor (rodada 7)
     if instancia.primeira():
         j._servidor_instancia = instancia.Servidor(j.receber_arquivo)
     if args:

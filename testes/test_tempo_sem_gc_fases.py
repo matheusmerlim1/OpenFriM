@@ -99,3 +99,30 @@ def test_rodaram_e_pode_rodar_sem_coletor():
     assert Trabalho is T2                                          # nome público continua em analise
     for nome in ("_rodaram", "_pode_rodar"):
         assert getattr(getattr(AnaliseMixin, nome), "__wrapped__", None) is not None, nome
+
+
+def test_congelar_programa_tira_os_objetos_das_coletas():
+    """Rodada 7: depois de abrir a janela, gc.freeze() — os objetos que já existem saem das coletas; os criados
+    depois continuam sendo coletados (ciclo novo some normalmente)."""
+    import weakref
+    from nucleo.sem_gc import congelar_programa
+    try:
+        assert congelar_programa() > 0
+
+        class C:
+            pass
+        a, b = C(), C()
+        a.b, b.a = b, a
+        r = weakref.ref(a)
+        del a, b
+        gc.collect()
+        assert r() is None
+    finally:
+        gc.unfreeze()
+
+
+def test_main_congela_depois_de_mostrar_a_janela():
+    import inspect
+    from interface import app
+    src = inspect.getsource(app.main)
+    assert src.index("j.show()") < src.index("congelar_programa()")
