@@ -31,8 +31,13 @@ def botoes_sapata(j, p, c):
 
 
 def _mostrar(j, ligado: bool):
+    """Mostrar sapatas = o olho da pasta Sapatas da árvore (23/dez): o mesmo estado, gravado no modelo."""
     j.mostrar_sapatas = bool(ligado)
     if getattr(j, "proj", None):
+        from nucleo import visibilidade as V
+        V.definir(j.proj.sap, ("grupo_sapatas",), not ligado)
+        from interface.estudo_pm.arvore_olho import pintar
+        pintar(j.arvore)
         j.desenhar()
 
 

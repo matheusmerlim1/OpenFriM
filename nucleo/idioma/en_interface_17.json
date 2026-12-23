@@ -46,7 +46,28 @@
   "2 Perfil › painel Barras, com a barra do problema": "2 Section › Bars panel, with the problem bar",
   "2 Perfil › painel Áreas": "2 Section › Areas panel",
   "5 Fixações e cargas › Link": "5 Fixtures and loads › Link",
-  "7 Resultados › Analisar abraçadeiras, com a abraçadeira escolhida": "7 Results › Analyze couplers, with the coupler chosen"
+  "7 Resultados › Analisar abraçadeiras, com a abraçadeira escolhida": "7 Results › Analyze couplers, with the coupler chosen",
+  "Combinação já majorada (ELU)": "Combination already factored (ULS)",
+  "Marque se os fatores desta combinação já são de cálculo (ex.: 1,4·G + 1,4·Q da NBR, 1,2·D + 1,6·L). Marcada: pilares, vigas, lajes e sapatas de concreto usam os esforços como saem da análise. Desmarcada (serviço): multiplicam por γf = 1,4. Solo, tombamento e escorregamento da sapata usam sempre a carga de serviço (÷ 1,4 se marcada).": "Tick it if this combination's factors are already design factors (e.g. NBR 1.4·G + 1.4·Q, 1.2·D + 1.6·L). Ticked: concrete columns, beams, slabs and footings use the forces as they come out of the analysis. Unticked (service): they are multiplied by γf = 1.4. Footing soil bearing, overturning and sliding always use the service load (÷ 1.4 if ticked).",
+  "Membro estrutural — pilar de concreto": "Structural member — concrete column",
+  "Membro estrutural — viga de concreto": "Structural member — concrete beam",
+  "Pilar retangular": "Rectangular column",
+  "Pilar circular": "Circular column",
+  "Viga retangular": "Rectangular beam",
+  "Concreto armado": "Reinforced concrete",
+  "Pilar de concreto nas linhas do esboço: tamanhos típicos (P20X20, P30X50, PD40…) com armadura que passa no detalhamento; Editar… muda barras, estribos e cobrimentos": "Concrete column on the sketch lines: typical sizes (P20X20, P30X50, PD40…) with reinforcement that passes the detailing checks; Edit… changes bars, ties and covers",
+  "Viga de concreto nas linhas do esboço: tamanhos típicos (V15X40, V20X50…) com armadura que passa no detalhamento; Editar… muda camadas, bitolas e estribos": "Concrete beam on the sketch lines: typical sizes (V15X40, V20X50…) with reinforcement that passes the detailing checks; Edit… changes layers, bar sizes and stirrups",
+  "Tubo de andaime": "Scaffold tube",
+  "Tubos na linha": "Tubes on the line",
+  "Personalizado": "Custom",
+  "Ø48,3 × 3,2 — aço (EN 12811-1 4.2.1.2)": "Ø48.3 × 3.2 — steel (EN 12811-1 4.2.1.2)",
+  "Ø48,3 × 4,0 — alumínio (EN 12811-1 4.2.2.1)": "Ø48.3 × 4.0 — aluminium (EN 12811-1 4.2.2.1)",
+  "Tubos soltos de andaime de tubo e abraçadeira; Personalizado = Ø e parede abaixo": "Loose tubes for tube-and-coupler scaffolds; Custom = Ø and wall below",
+  "Linhas do esboço viram tubo de andaime (23/dez, saiu do Membro estrutural): Ø48,3 × 3,2 aço, Ø48,3 × 4,0 alumínio ou outro Ø × parede, e quantos tubos juntos na linha (feixe); grupos, material e ✓ como no Membro estrutural": "Sketch lines become scaffold tubes: Ø48.3 × 3.2 steel, Ø48.3 × 4.0 aluminium or any Ø × wall, and how many tubes together on the line (bundle); groups, material and ✓ as in Structural member",
+  "linhas do esboço": "sketch lines",
+  "2 tubos juntos": "2 tubes together",
+  "✓: tubos de andaime": "✓: scaffold tubes",
+  "Mostrar / ocultar na vista (Ctrl+clique no olho da pasta: cada item dela)": "Show / hide in the view (Ctrl+click the folder's eye: each item in it)"
  },
  "modelos": {
   "Dados da sapata inválidos: {}": "Invalid footing data: {0}",
@@ -89,6 +110,9 @@
   "Sapata {} × {} × {} mm (chanfrada, h0 {}), molas kv — {}": "Footing {0} × {1} × {2} mm (sloped, h0 {3}), kv springs — {4}",
   "cancelado: {} de {} variantes (a ótima é só entre estas)": "cancelled: {0} of {1} variants (the optimum is only among these)",
   "Ir para: {}": "Go to: {0}",
-  "Ir para a correção: {}.": "Go to the fix: {0}."
+  "Ir para a correção: {}.": "Go to the fix: {0}.",
+  "ρ = {} kg/m³ (NBR 6118 8.2.2 e NBR 8800 4.5.3.1 e)) adotado como {} kN/m³, o mesmo γ do material concreto do programa": "ρ = {0} kg/m³ (NBR 6118 8.2.2 and NBR 8800 4.5.3.1 e)) taken as {1} kN/m³, the same γ as the program's concrete material",
+  "{} — cria {}; Editar… muda a armadura": "{0} — creates {1}; Edit… changes the reinforcement",
+  "<b>{}</b>  (fck {} MPa)": "<b>{0}</b>  (fck {1} MPa)"
  }
 }

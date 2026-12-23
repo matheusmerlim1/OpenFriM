@@ -38,7 +38,8 @@ def test_aba6_relatorio_com_salvar_como(j, monkeypatch):  # noqa: F811
     bt = j.cm.paginas[ABA6].botoes["Relatório"]
     assert bt.defaultAction() is j.ac_relatorio and j.ac_relatorio.text() == "Relatório"
     menu = [a.text() for a in bt.menu().actions()]
-    assert menu[0] == "Salvar como…" and "Só Word (.docx)…" in menu and "Só Memória do andaime (SMath)…" in menu
+    assert menu[0] == "Salvar resultados como…" and "Só Word (.docx)…" in menu
+    assert "Só Memória do andaime (SMath)…" in menu
     chamados = []
     monkeypatch.setattr(j, "relatorio", lambda f=None: chamados.append(f))
     j.cfg.remove(SC.CHAVE)
@@ -50,6 +51,27 @@ def test_aba6_relatorio_com_salvar_como(j, monkeypatch):  # noqa: F811
     assert json.loads(j.cfg.value(SC.CHAVE)) == ["word", "smath", "excel"]        # lembra a escolha
     assert SC.formatos_salvos(j.cfg) == ["word", "smath", "excel"]
     j.cfg.remove(SC.CHAVE)
+
+
+def test_salvar_resultados_como_nao_repete_o_salvar_como_do_arquivo(j):  # noqa: F811
+    """Decisão de 23/dez: o "Salvar como…" da aba 7 (Resultados) virou "Salvar resultados como…" — antes aparecia duas vezes na
+    tabela de atalhos e no Procurar comando, junto com Arquivo › Salvar como (Ctrl+Shift+S)."""
+    from interface.atalhos import coletar
+    from interface.procurar_comando import ProcurarComando
+    from nucleo import idioma as I
+    nomes = [c.nome for c in coletar(j)]
+    assert nomes.count("Salvar como") == 1 and nomes.count("Salvar resultados como") == 1
+    d = ProcurarComando(j)
+    achados = [c.nome for c in d.encontrados("salvar")]
+    assert achados.count("Salvar como") <= 1 and "Salvar resultados como" in achados
+    d.close()
+    sc = SC.DialogoSalvarComo(j)
+    assert sc.windowTitle() == "Salvar resultados como"
+    sc.close()
+    for cod, esperado in (("en", "Save results as…"), ("es", "Guardar resultados como…")):
+        tr = I._ler(cod)
+        assert tr.t("Salvar resultados como…") == esperado
+        assert "results" in tr.t(j.ac_relatorio.toolTip()) or "resultados" in tr.t(j.ac_relatorio.toolTip())
 
 
 def test_janela_lista_variaveis_e_faixa_atualiza(jt):

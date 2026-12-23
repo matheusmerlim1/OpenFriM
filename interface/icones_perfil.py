@@ -162,6 +162,15 @@ def _icone_perfil(nome, p, pen, ponto, azul, cinza, laranja) -> bool:
         p.drawLine(QPointF(6, 29), QPointF(26, 29))
     elif nome == "andaime":
         _andaime_mini(p, pen, cinza, azul)
+    elif nome == "tubo_andaime":                              # linha do esboço → feixe de tubos + seção (3 círculos)
+        pen(cinza, 1.2, Qt.DashLine)
+        p.drawLine(QPointF(3, 8), QPointF(29, 8))
+        for y in (15, 19.5):
+            _tubo(p, pen, azul, 3, y, 22, y, 3.4)
+        pen(cinza, 1.4)
+        for cx in (22, 26.5):
+            p.drawEllipse(QPointF(cx, 25), 2.4, 2.4)
+        p.drawEllipse(QPointF(24.25, 21), 2.4, 2.4)
     elif nome == "plataforma":                                # piso em perspectiva sobre montantes + guarda-corpo
         pen(cinza, 2.2)
         for x0, y0 in ((4, 17), (20, 17), (12, 11), (28, 11)):

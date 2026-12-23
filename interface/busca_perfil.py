@@ -1,5 +1,6 @@
 """Campo "Buscar perfil" (pedido de 16/dez): o usuário digita algumas letras (ex. "w250", "hp 310", "50x5") e a lista
-mostra, de TODAS as normas e tipos, os perfis que contêm o texto — sem precisar escolher norma › tipo antes. Escolher
+mostra, de TODAS as normas e tipos, os perfis que contêm o texto — sem precisar escolher norma › tipo antes. Palavra
+do nome do tipo filtra o tipo ("viga 20" → vigas de concreto com 20 no nome). Escolher
 um item posiciona norma, tipo e tamanho no painel. Espaços, hífens, pontos e maiúsculas não contam na comparação."""
 from __future__ import annotations
 
@@ -19,18 +20,33 @@ def normalizar(txt: str) -> str:
 def procurar(grupos: dict, texto: str, limite: int = MAX_ITENS) -> list[tuple[str, str, str]]:
     """[(nome, norma, tipo)] dos perfis cujo nome contém o texto (normalizado). Os que COMEÇAM com o texto vêm
     primeiro; nome repetido em vários grupos aparece uma vez (o primeiro grupo que não é "No modelo" ganha)."""
-    q = normalizar(texto)
-    if not q:
+    filtro, resto = _palavras_de_tipo(grupos, texto)
+    q = normalizar(resto)
+    if not q and not filtro:
         return []
     vistos: dict[str, tuple[str, str, str]] = {}
     for norma, tipos in grupos.items():
         for tipo, nomes in tipos.items():
+            if filtro and not all(f in normalizar(f"{norma} {tipo}") for f in filtro):
+                continue
             for n in nomes:
                 modelo = "No modelo" in (norma, tipo)
                 if q in normalizar(n) and (n not in vistos or not modelo and "No modelo" in vistos[n][1:]):
                     vistos[n] = (n, norma, tipo)
     achados = sorted(vistos.values(), key=lambda t: (not normalizar(t[0]).startswith(q), len(t[0]), t[0]))
     return achados[:limite]
+
+
+def _palavras_de_tipo(grupos: dict, texto: str) -> tuple[list[str], str]:
+    """Palavras que são parte do nome de um tipo/norma (ex. "viga 20": "viga" → só Viga retangular) viram filtro
+    (23/dez, concreto); o resto é procurado no nome. Só palavras de 3+ letras sem dígito."""
+    rotulos = " ".join(normalizar(f"{g} {t}") for g, ts in grupos.items() for t in ts)
+    filtro, resto = [], []
+    for p in str(texto).split():
+        w = normalizar(p)
+        (filtro if len(w) >= 3 and w.isalpha() and w in rotulos and len(str(texto).split()) > 1 else resto).append(
+            w if w in rotulos else p)
+    return filtro, " ".join(resto)
 
 
 def rotulo(item: tuple[str, str, str]) -> str:

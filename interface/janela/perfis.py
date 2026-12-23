@@ -106,7 +106,7 @@ class PerfisMixin:
         if sec is None:
             return None
         mat = sec.get("Material", "A36")
-        gama = float((m.materiais.get(mat) or {}).get("gama", 7.849e-5) or 7.849e-5)
+        gama = float((m.materiais.get(mat) or {}).get("gama", 7.69729e-5) or 7.69729e-5)
         if editar is None and sec.get("Composto"):          # perfil composto: tabela de partes
             from interface.perfil_composto_ui import editar_composto as editar
         r = (editar or editar_perfil)(self, sec, nome, mat, catalogo().get(sec.get("Perfil") or nome), gama)
@@ -132,8 +132,10 @@ class PerfisMixin:
             return None
         if acao == "cor_padrao":                                 # quadrado do padrão / Cor do padrão… (23/dez)
             return self.cc_escolher_cor(p)
-        if acao == "ocultar":                                    # Ocultar / Mostrar esboço ou perfil
+        if acao == "ocultar":                                    # olho / Mostrar / Ocultar (23/dez: todos os itens)
             return self.alternar_oculto(p)
+        if acao == "ocultar_filhos":                             # Ctrl+clique no olho da pasta
+            return self.alternar_oculto(p[0], filhos=p[1])
         if acao == "referencias":                                # Referências externas do esboço (23/dez)
             from interface.esboco.dialogo_referencias import abrir
             return abrir(self, p[1])

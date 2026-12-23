@@ -194,7 +194,7 @@ def area(P) -> float:
 def massa(m, a: dict) -> float:
     """Massa das chapas do reforço (kg)."""
     g = geometria(m, a)
-    gama = float(m.materiais[a["material"]]["gama"]) if a.get("material") in m.materiais else 7.849e-5
+    gama = float(m.materiais[a["material"]]["gama"]) if a.get("material") in m.materiais else 7.69729e-5
     return sum(area(anel) * float(np.linalg.norm(v)) for anel, v in g["chapas"]) * gama / 9.80665e-3
 
 

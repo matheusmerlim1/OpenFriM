@@ -166,14 +166,19 @@ def test_apagar_pilar_pela_tabela_de_barras_fica_fora_ao_refazer(j, monkeypatch)
 
 
 def test_membro_estrutural_tubo_de_andaime_com_n_tubos(j):
-    """Pedido de 15/dez: no Membro estrutural, o botão Tubo de andaime e quantos tubos a linha tem (feixe) — 3 tubos
-    viram 2 ou 5 clicando na linha de novo; "Usar este perfil" traz de volta o nº de tubos da linha."""
+    """Pedido de 15/dez: Tubo de andaime e quantos tubos a linha tem (feixe) — 3 tubos viram 2 ou 5 clicando na
+    linha de novo; "Usar este perfil" traz de volta o nº de tubos da linha. Desde 23/dez é o botão Tubo de andaime da
+    aba 3 (o Membro estrutural da aba 2 não tem mais a caixa do andaime)."""
     m = j.proj.sap
     e = S.esboco_do_modelo(m)
     S.nova_linha(e, (0, 0, 0), (0, 0, 3000))
     esb = j.esb
     esb.abrir_membro()
-    assert not esb.pmb.bt_andaime.isChecked() and not esb.pmb.sp_tubos.isEnabled()
+    assert esb.pmb.andaime() is None and esb.pmb.g_andaime.isHidden()        # aba 2: só estrutura metálica
+    esb.fechar_membro()
+    j.ac_tubo_andaime.trigger()
+    assert esb.membro and esb.pmb.lb_titulo.text() == "Tubo de andaime" and not esb.pmb.g_andaime.isHidden()
+    assert esb.pmb.andaime() == (1, 48.3, 3.2) and esb.pmb.sel.isHidden()
     esb.pmb.definir_andaime(3)
     assert not esb.pmb.cb_perfil.isEnabled() and esb.pmb.seletor.secao["Tubos"] == 3   # prévia 3D com 3 tubos
     esb._membro_sel([0])
@@ -242,8 +247,9 @@ def test_botao_contraventamento_e_divisoria_dos_grupos(j, monkeypatch):
     n2, n3 = nomes("2 Perfil"), nomes("3 Treliça e pau de carga")   # pedido de 16/dez: aba própria
     assert "Treliça" not in n2 and n2[n2.index("Lista de soldas") + 1] == "|"
     assert n3 == ["Treliça", "Torre", "Andaime", "Plataforma", "Contraventamento", "Mão francesa", "Pega viga",
-                  "Guarda-corpo", "Combinar em treliça", "|", "Ajustar tubo", "Remover tubo", "Incluir tubo", "|", "Cabo",
-                  "|", "Verificar abraçadeiras"]   # 17/dez: + Pega viga; 18/dez: + Combinar; 22/dez: + Guarda-corpo
+                  "Guarda-corpo", "Tubo de andaime", "Combinar em treliça", "|", "Ajustar tubo", "Remover tubo",
+                  "Incluir tubo", "|", "Cabo", "|", "Verificar abraçadeiras"]
+    # 17/dez: + Pega viga; 18/dez: + Combinar; 22/dez: + Guarda-corpo; 23/dez: + Tubo de andaime (saiu da aba 2)
 
 
 def test_feature_na_arvore_editar_e_excluir(j, monkeypatch):

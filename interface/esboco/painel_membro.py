@@ -3,8 +3,9 @@ from __future__ import annotations
 import numpy as np
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtWidgets import (QCheckBox, QDoubleSpinBox, QFormLayout, QGroupBox, QHBoxLayout, QLabel,
-    QPushButton, QSpinBox, QToolButton, QVBoxLayout, QWidget)
+    QPushButton, QToolButton, QVBoxLayout, QWidget)
 from interface.esboco.constantes import NO_MODELO
+from interface.esboco import membro_andaime as MAN
 from interface.esboco.paineis import _cabecalho, botao_recarregar, _spin
 
 
@@ -24,6 +25,7 @@ class PainelMembro(QWidget):
         v = QVBoxLayout(self)
         v.setContentsMargins(4, 4, 4, 4)
         h, self.lb_titulo = _cabecalho("Membro estrutural", self.ok, self.cancelar)
+        self.lb_titulo.setWordWrap(True)                       # "Membro estrutural — pilar de concreto" (23/dez)
         self.bt_recarregar = botao_recarregar(h, self.recarregar)
         v.addLayout(h)
         from interface.esboco import membro_coordenadas as MC   # um botão só: linhas do esboço ou coordenadas
@@ -66,7 +68,7 @@ class PainelMembro(QWidget):
         v.addWidget(g)
         from interface.esboco import membro_grupos as MGU      # grupos do mesmo perfil (22/dez, SOLIDWORKS)
         MGU.criar_grupos(self, v)
-        self._criar_andaime(v)
+        MAN.criar(self, v)                                     # só no Tubo de andaime (aba 3)
         MGU.criar_configuracoes(self, v)
         MGU.criar_canto(self, v)
         self.sel.textChanged.connect(self._perfil_mudou)
@@ -100,76 +102,27 @@ class PainelMembro(QWidget):
         todas(self)                                            # caixas recolhem pelo título, como no SOLIDWORKS
 
 
-    def _criar_andaime(self, v):
-        """Tubo de andaime (15/dez): a linha vira N tubos juntos (feixe) de Ø × parede — uma barra só, com área e
-        inércias somadas; troca 3 tubos por 2 ou 5 sem redesenhar."""
-        from interface.icones import icone
-        from nucleo import andaime as A
-        g = self.g_andaime = QGroupBox("Andaime — tubos na linha")
-        f = QFormLayout(g)
-        self.bt_andaime = QToolButton()
-        self.bt_andaime.setCheckable(True)
-        self.bt_andaime.setIcon(icone("andaime"))
-        self.bt_andaime.setIconSize(QSize(28, 28))
-        self.bt_andaime.setText("Tubo de andaime")
-        self.bt_andaime.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
-        self.bt_andaime.setToolTip("Ligado: as linhas viram tubo de andaime com o nº de tubos juntos, o diâmetro e a "
-                                   "parede abaixo (no lugar do perfil escolhido acima)")
-        f.addRow(self.bt_andaime)
-        self.sp_tubos = QSpinBox()
-        self.sp_tubos.setRange(1, 20)
-        self.sp_tubos.setSuffix(" tubo(s)")
-        self.sp_d = _spin(5.0, 2000.0, " mm", 1, A.TUBO_D)
-        self.sp_t = _spin(0.5, 200.0, " mm", 1, A.TUBO_T)
-        f.addRow("Tubos na linha", self.sp_tubos)
-        f.addRow("Diâmetro", self.sp_d)
-        f.addRow("Parede", self.sp_t)
-        self.bt_andaime.toggled.connect(self._andaime_mudou)
-        for w in (self.sp_tubos, self.sp_d, self.sp_t):
-            w.valueChanged.connect(self._andaime_mudou)
-        v.addWidget(g)
-        self._andaime_mudou()
-
+    # ---- tubo de andaime (interface/esboco/membro_andaime.py; botão da aba 3, 23/dez) ----------------------------
     def andaime(self) -> tuple | None:
         """(nº de tubos, Ø, parede) se o Tubo de andaime está ligado."""
-        if not self.bt_andaime.isChecked():
-            return None
-        return self.sp_tubos.value(), self.sp_d.value(), self.sp_t.value()
+        return MAN.andaime(self)
 
     def definir_andaime(self, n: int | None, D: float = 48.3, t: float = 3.2):
         """Liga o Tubo de andaime com n tubos Ø D × t (None desliga)."""
-        for w, x in ((self.sp_tubos, n or 1), (self.sp_d, D), (self.sp_t, t)):
-            w.blockSignals(True)
-            w.setValue(x)
-            w.blockSignals(False)
-        self.bt_andaime.setChecked(n is not None)
-        self._andaime_mudou()
+        MAN.definir_andaime(self, n, D, t)
 
     def _andaime_mudou(self, *_):
-        from nucleo import andaime as A
-        tub = self.andaime()
-        for w in (self.sp_tubos, self.sp_d, self.sp_t):
-            w.setEnabled(tub is not None)
-        for w in (self.cb_norma, self.cb_tipo, self.cb_perfil, self.bt_editar):
-            w.setEnabled(tub is None)
-        if tub is None:
-            self._perfil_mudou(self.cb_perfil.currentText())
-            return
-        try:
-            sec = A.dados_tubo(tub[1], tub[2], tub[0], self._material or "A36")
-        except ValueError as e:
-            self.lb_perfil.setText(str(e))
-            return
-        self.lb_perfil.setText(f"{sec['SectionName']}: {tub[0]} tubo(s) Ø{tub[1]:g} × {tub[2]:g} mm juntos — "
-                               f"A = {sec['Area'] / 100:.1f} cm²")
-        self.seletor.definir(secao=sec)
-        self.perfil_mudou.emit()
+        MAN.andaime_mudou(self)
 
     def perfil_escolhido(self, m) -> str:
         """Nome da seção que o ✓ usa: o tubo de andaime (criado no modelo) ou o perfil do seletor."""
         from nucleo import andaime as A
         tub = self.andaime()
-        return A.secao_tubo(m, tub[1], tub[2], tub[0]) if tub else self.cb_perfil.currentText().strip()
+        if tub:
+            return A.secao_tubo(m, tub[1], tub[2], tub[0])
+        from interface.esboco import membro_concreto as MCO
+        nome = self.cb_perfil.currentText().strip()
+        return MCO.perfil_escolhido(self, m, nome) or nome
 
     def mostrar_atual(self, k: int | None, ln: dict | None, m=None):
         """Mostra o perfil que a linha k já tem (nome, material, dimensões, rotação e alinhamento)."""
@@ -212,6 +165,7 @@ class PainelMembro(QWidget):
             self.definir_material(mat)
         sec = (self._m.secoes.get(nome) if self._m is not None else None) or {}
         if sec.get("Shape") == "Pipe" and nome.startswith("TUBO "):            # tubo de andaime: nº de tubos
+            MAN.modo_tubo(self, True)
             self.definir_andaime(int(sec.get("Tubos", 1)), float(sec["t3"]), float(sec["tw"]))
         else:
             self.definir_andaime(None)
@@ -230,12 +184,15 @@ class PainelMembro(QWidget):
         from nucleo.materiais import procurar
         from nucleo.modelador import MATERIAIS_PADRAO
         self._material, self._mat_props = nome, props
+        from interface.esboco import membro_concreto as MCO
+        if MCO._e_mat_concreto(self, nome):                     # concreto: fck no lugar do Fy
+            return MCO.definir_material_concreto(self, nome)
         d = props or (self._m.materiais.get(nome) if self._m is not None else None) or MATERIAIS_PADRAO.get(nome)
         if d is None:
             mt = procurar(nome)
             d = mt.props() if mt is not None and mt.estrutural else {}
         fy = d.get("Fy")
-        self.lb_material.setText(f"<b>{nome}</b>" + (f"  (Fy {fy:g} MPa)" if fy else ""))
+        self.lb_material.setText(f"<b>{nome}</b>" + (f"  (Fy {fy:.1f} MPa)" if fy else ""))
         self.lb_material.setToolTip(d.get("origem", ""))
 
     def material(self) -> str | None:
@@ -246,6 +203,9 @@ class PainelMembro(QWidget):
 
     def escolher_material(self, escolher=None):
         """Botão Material…: diálogo Material (biblioteca › classe › material); OK aplica ao membro."""
+        from interface.esboco import membro_concreto as MCO
+        if MCO.e_concreto(self):                                 # concreto: diálogo Material concreto
+            return MCO.escolher_material(self, escolher)
         from interface.material_ui import escolher_material
         mt = (escolher or escolher_material)(self, self._material, "Material do perfil")
         if mt is not None:
@@ -255,6 +215,9 @@ class PainelMembro(QWidget):
     def editar_perfil(self, editar=None):
         """Botão Editar…: diálogo Editar perfil sobre o tamanho escolhido; OK cria a seção editada no modelo e a
         escolhe (os membros criados depois usam ela)."""
+        from interface.esboco import membro_concreto as MCO
+        if MCO.e_concreto(self):                                 # concreto: diálogo Pilar/Viga de concreto
+            return MCO.editar(self, editar)
         from interface.perfil_editar_ui import editar_perfil, nome_livre
         from nucleo.modelador import catalogo, secao_catalogo
         m, nome = self._m, self.cb_perfil.currentText().strip()
@@ -266,7 +229,7 @@ class PainelMembro(QWidget):
         if sec is None:
             return None
         mat = sec.get("Material") or self._material or "A36"
-        gama = float((m.materiais.get(mat) or {}).get("gama", 7.849e-5) or 7.849e-5)
+        gama = float((m.materiais.get(mat) or {}).get("gama", 7.69729e-5) or 7.69729e-5)
         r = (editar or editar_perfil)(self, sec, nome, mat, catalogo().get(sec.get("Perfil") or nome), gama)
         if not r:
             return None
@@ -297,8 +260,11 @@ class PainelMembro(QWidget):
 
     def _perfil_mudou(self, nome):
         from nucleo.modelador import catalogo
-        if getattr(self, "bt_andaime", None) is not None and self.bt_andaime.isChecked():
+        if getattr(self, "_tubo_ligado", False):
             return                                             # tubo de andaime manda na seção
+        from interface.esboco import membro_concreto as MCO
+        if hasattr(self, "seletor") and MCO.perfil_mudou(self, nome):     # concreto (23/dez)
+            return
         c = catalogo().get(nome) if nome else None            # caixa vazia (janela abrindo): sem ler o catálogo
         sec = getattr(self, "_sec_modelo", {}).get(nome)
         if sec is not None and sec.get("Material") and hasattr(self, "lb_material"):   # seção do modelo
@@ -343,4 +309,6 @@ def grupos_perfis(m=None) -> dict:
     ordem = ["AISC", "Gerdau", "ArcelorMittal", "DIN 1025"]
     for norma in sorted(por, key=lambda n: (ordem.index(n) if n in ordem else 99, n)):
         g[norma] = {t: [n for _, n in sorted(v)] for t, v in sorted(por[norma].items())}
+    from nucleo.concreto import biblioteca as B                  # pilares e vigas típicos (23/dez)
+    g[B.NORMA] = B.tipos()
     return g

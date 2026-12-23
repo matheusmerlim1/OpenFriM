@@ -1,8 +1,8 @@
 """Verificação das barras de concreto (pilares e vigas) pela norma de concreto do modelo, junto com o "Verificar norma"
 do aço (nucleo.normas.lote.verificar_modelo junta os resultados; as barras de aço não mudam).
 
-Para cada combinação marcada e cada estação: esforços de cálculo (× γf se as combinações do modelo são de serviço —
-norma do aço ASD/tensões admissíveis — e × 1 se já são majoradas), então
+Para cada combinação marcada e cada estação: esforços de cálculo (× γf se a combinação é de serviço e × 1 se já é
+majorada — marca "combinação já majorada (ELU)" de cada combinação, nucleo.combos_majoradas), então
 - flexo-compressão/tração oblíqua: razão radial no diagrama N–M real (nucleo.concreto.interacao), com α = 1;
   pilar: momento mínimo de 1ª ordem e 2ª ordem local (pilar-padrão) pela norma, nos dois casos (mínimo/2ª ordem só
   em M2 ou só em M3), vale o pior;
@@ -23,12 +23,20 @@ from .normas import norma as obter_norma, norma_do_modelo
 from .secoes import e_concreto
 
 
-def _gama_f(norma_aco: str, metodo, nm) -> float:
+def _norma_majorada(norma_aco: str, metodo) -> bool | None:
+    """A norma do aço espera combinações majoradas? (None: norma desconhecida → a do modelo)."""
     try:
         from ..normas import NORMAS
-        return 1.0 if NORMAS[norma_aco]["majoradas"](metodo) else nm.GAMA_F
+        return bool(NORMAS[norma_aco]["majoradas"](metodo))
     except (KeyError, TypeError):
-        return 1.0
+        return None
+
+
+def gamas_f(sap, nomes, nm, norma_aco: str = "", metodo=None) -> dict:
+    """{combinação: γf} — 1 nas já majoradas (ELU), nm.GAMA_F (1,4) nas de serviço (nucleo.combos_majoradas)."""
+    from nucleo.combos_majoradas import gama_f
+    nmaj = _norma_majorada(norma_aco, metodo)
+    return {c: gama_f(sap, c, nm.GAMA_F, nmaj) for c in nomes}
 
 
 def curvas(s: dict, m, nm) -> dict:
@@ -134,7 +142,7 @@ def _altura_util_z(ctx) -> float:
 def verificar(sap, dados: list, norma_aco: str = "", metodo=None, nome_norma: str | None = None) -> dict:
     """{barra: resultado} das barras de concreto (mesmo formato de Projeto.verificar_aisc, com "concreto": True)."""
     nm = obter_norma(nome_norma or norma_do_modelo(sap))
-    gf = _gama_f(norma_aco, metodo, nm)
+    gf = gamas_f(sap, {cd.nome for cd in dados}, nm, norma_aco, metodo)       # γf por combinação
     cache, out, barras = {}, {}, []
     for f, b in sorted(sap.barras.items()):
         s = sap.secoes.get(b.get("secao"))
@@ -176,10 +184,11 @@ def _preparar(cv, nm, dados, f, gf, L) -> list:
         if k is None:
             continue
         i0, i1 = int(cd.ini[k]), int(cd.fim[k])
+        g = gf[cd.nome]
         xs = np.asarray(cd.xs[i0:i1], float)
-        N = -np.asarray(cd.P[i0:i1], float) * gf
-        M2, M3 = (np.asarray(getattr(cd, c)[i0:i1], float) * gf for c in ("M2", "M3"))
-        V2, V3 = (np.asarray(getattr(cd, c)[i0:i1], float) * gf for c in ("V2", "V3"))
+        N = -np.asarray(cd.P[i0:i1], float) * g
+        M2, M3 = (np.asarray(getattr(cd, c)[i0:i1], float) * g for c in ("M2", "M3"))
+        V2, V3 = (np.asarray(getattr(cd, c)[i0:i1], float) * g for c in ("V2", "V3"))
         casos, nota = _pmm_casos(cv, ctx, nm, N, M2, M3, L)
         pre.append((cd, xs, N, M2, M3, V2, V3, casos, nota))
     return pre
@@ -194,7 +203,7 @@ def _barra(cv, nm, pre, rps, gf, L):
         cand = [(float(rp[ip]), "PMM", ip), (float(rv[iq]), "V", iq)]
         r, tipo, i = max(cand)
         if melhor is None or r > melhor["razao"]:
-            det = {"concreto": True, "elemento": ctx["elemento"], "gama_f": gf, "razao_pmm": float(rp.max()),
+            det = {"concreto": True, "elemento": ctx["elemento"], "gama_f": gf[cd.nome], "razao_pmm": float(rp.max()),
                    "razao_cortante": float(rv.max()), "N": float(N[ip]), "M2": float(M2[ip]), "M3": float(M3[ip]),
                    "As": ctx["As"], "rho": ctx["As"] / ctx["Ac"], "d": ctx["d"], "nota": nota,
                    "cortante": iv, "legenda": AR.legenda(ctx["conc"], ctx["forma"], ctx["b"], ctx["h"])}

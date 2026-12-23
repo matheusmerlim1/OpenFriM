@@ -36,7 +36,7 @@ class BarraUnicaMixin:
         if arr is None:
             return None
         f = int(arr.GetValue(pk.GetCellId()))
-        return f if self.proj and f in self.proj.sap.barras else None
+        return f if self.proj and f in self.proj.sap.barras and f not in self.barras_ocultas() else None
 
     def _modo_livre(self) -> bool:
         e = self.esb

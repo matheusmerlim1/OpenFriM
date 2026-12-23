@@ -93,13 +93,14 @@ def modo(pm) -> str:
 
 
 def definir_modo(pm, md: str):
-    """Mostra só as caixas do modo: linhas → Configurações (segmentos), canto, Andaime; coordenadas → Pontas (os
-    Grupos ficam: a barra digitada entra no grupo ativo)."""
+    """Mostra só as caixas do modo: linhas → Configurações (segmentos), canto, Andaime (só no modo tubo);
+    coordenadas → Pontas (os Grupos ficam: a barra digitada entra no grupo ativo)."""
     (pm.rb_coord if md == COORD else pm.rb_linhas).setChecked(True)
     coord = md == COORD
-    for g in (pm.g_atual, pm.g_linhas, pm.g_andaime, getattr(pm, "g_canto", None)):
+    for g in (pm.g_atual, pm.g_linhas, getattr(pm, "g_canto", None)):
         if g is not None:
             g.setVisible(not coord)
+    pm.g_andaime.setVisible(not coord and getattr(pm, "modo_tubo", False))   # só no Tubo de andaime (aba 3)
     pm.g_pontas.setVisible(coord)
     pm.lb_ajuda.setText(AJUDA[md])
     pm.modo_mudou.emit(md)

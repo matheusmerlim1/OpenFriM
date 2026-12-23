@@ -225,7 +225,7 @@ def sugestoes(limite: int = 6000) -> list[str]:
     return list(dict.fromkeys(tubos + EXEMPLOS + [k for k in prop if not k.startswith("Pipe")] + outros))[:limite]
 
 
-def massa_linear(s: dict, gama: float = 7.849e-5) -> float:
+def massa_linear(s: dict, gama: float = 7.69729e-5) -> float:
     """kg/m do perfil (γ em N/mm³) — para o resumo no log."""
     return float(s.get("Area", 0) or 0) * gama * 1e3 / 9.80665 if s else 0.0
 

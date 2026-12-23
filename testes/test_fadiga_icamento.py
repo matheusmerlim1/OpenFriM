@@ -156,8 +156,10 @@ def test_icamento_olhais_alinhados_repetidos_e_entradas_erradas(tmp_path):
     alinhados = [P[(0, 0)], P[(3000, 0)], P[(6000, 0)]]
     W3, cg3 = I.peso_e_cg(m, alinhados, ["DEAD"])
     assert W3 == pytest.approx(W2, rel=1e-6)
-    assert cg3[1] == pytest.approx(635, abs=1)
-    with pytest.raises(ValueError, match="gira"):           # CG a 635 mm da reta dos olhais: a peça tomba
+    Ws = m.materiais["A36"]["gama"] * m.secoes["W"]["Area"] * 24000      # aço: 24 m de barra, CG em y = 2 000
+    assert cg3[1] == pytest.approx(Ws * 2000 / (Ws + 20000), rel=1e-6)    # 627 mm (γ do A36 do SAP; 635 com 78,49)
+    assert cg3[1] == pytest.approx(627, abs=1)
+    with pytest.raises(ValueError, match="gira"):           # CG a 627 mm da reta dos olhais: a peça tomba
         I.montar(m, alinhados, ["DEAD"], I.NORMAS[0])
     m2 = M.novo_modelo()                                   # viga com 3 olhais: CG sob a reta → estável e verificado
     m2.secoes["W"] = dict(M.secao_catalogo("W310X38.7", "A36"), SectionName="W")

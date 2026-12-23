@@ -126,7 +126,7 @@ def peso_tubos(m, barras) -> float:
     for f in barras:
         b = m.barras[f]
         s = m.secoes[b["secao"]]
-        g = float(m.materiais.get(s.get("Material"), {}).get("gama", 7.849e-05))       # N/mm³
+        g = float(m.materiais.get(s.get("Material"), {}).get("gama", 7.69729e-5))       # N/mm³
         L = float(np.linalg.norm(np.asarray(m.juntas[b["j"]], float) - np.asarray(m.juntas[b["i"]], float)))
         tot += float(s["Area"]) * L * g
     return tot / 1e3

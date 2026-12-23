@@ -27,12 +27,12 @@ def aba_concreto(j, cm, c) -> object:
                "Concreto pela classe (fck) e agregado: Eci e Ecs da NBR 6118 8.2.8, γ = 25 kN/m³, ν = 0,2; "
                "cria também os aços CA-50 e CA-60"))
     p.separador()
-    p.grande(c("pilar_concreto", "Pilar de concreto", lambda: A.secao(j, "pilar"),
-               "Seção de pilar (retangular ou circular) com as barras, estribos e cobrimentos; atribui às barras "
-               "selecionadas"))
-    p.grande(c("viga_concreto", "Viga de concreto", lambda: A.secao(j, "viga"),
-               "Seção de viga com camadas em cima e embaixo, bitolas misturadas e estribos; atribui às barras "
-               "selecionadas"))
+    p.grande(c("pilar_concreto", "Pilar de concreto", lambda: A.membro(j, "pilar"),
+               "Pilar de concreto nas linhas do esboço: tamanhos típicos (P20X20, P30X50, PD40…) com armadura que "
+               "passa no detalhamento; Editar… muda barras, estribos e cobrimentos"))
+    p.grande(c("viga_concreto", "Viga de concreto", lambda: A.membro(j, "viga"),
+               "Viga de concreto nas linhas do esboço: tamanhos típicos (V15X40, V20X50…) com armadura que passa no "
+               "detalhamento; Editar… muda camadas, bitolas e estribos"))
     p.grande(c("laje_concreto", "Laje", lambda: A.laje(j),
                "Laje maciça (casca) sobre as barras do contorno ou um esboço: espessura, concreto e armadura por "
                "direção"))

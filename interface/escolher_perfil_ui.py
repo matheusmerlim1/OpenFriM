@@ -109,7 +109,7 @@ class DialogoEscolherPerfil(QDialog):
     """grupos {nível 1: {nível 2: [nomes]}} (os do seletor); atual = nome escolhido agora; m = modelo (opcional)."""
 
     def __init__(self, pai, grupos: dict, atual: str = "", m=None, rotulos=("Tipo", "Norma / família"),
-                 gama: float = 7.849e-5):
+                 gama: float = 7.69729e-5):
         super().__init__(pai)
         self.setWindowTitle("Escolher perfil pelas cotas")
         self.grupos, self.m, self.gama, self.escolhido = grupos, m, gama, None

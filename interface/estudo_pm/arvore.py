@@ -2,6 +2,7 @@
 from __future__ import annotations
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QMenu, QStyle, QTreeWidget, QTreeWidgetItem
+from interface.estudo_pm import arvore_olho as OL
 from interface.estudo_pm.arvore_adiada import ArvoreAdiadaMixin
 from interface.estudo_pm.textos import cor_padrao, fmt, texto_area, texto_link, dica_link, texto_resultante
 
@@ -25,20 +26,29 @@ class ArvoreEstudo(ArvoreAdiadaMixin, QTreeWidget):
         self.setSelectionMode(QTreeWidget.ExtendedSelection)   # Shift/Ctrl: vários perfis de uma vez (16/dez)
         self.setContextMenuPolicy(Qt.CustomContextMenu)
         self.customContextMenuRequested.connect(self._menu)
-        self.itemClicked.connect(lambda it, _c: self.escolheu.emit(it.data(0, Qt.UserRole)))
+        self.itemClicked.connect(lambda it, c: OL.clicou(self, it, c) or self.escolheu.emit(it.data(0, Qt.UserRole)))
         self.itemDoubleClicked.connect(self._duplo)
         self.setMouseTracking(True)
         self.itemEntered.connect(self._entrou)
         self.itemChanged.connect(self._mudou)
         self.itemExpanded.connect(self._abriu)
         self._adiados = {}
-        self.ocultos: set[str] = set()
+        self._pad_oc = OL.PadroesOcultos(self)                 # padrões ocultos: no modelo (olho, 23/dez)
+        OL.preparar(self)
         self._carregando = False
         self.m = None
         from interface.estudo_pm.arvore_renomear import Renomeador
         self.renomeador = Renomeador(self)
         from interface.estudo_pm.arvore_grupos_carga import instalar_cor
         instalar_cor(self)                                     # quadrado do padrão: cor (23/dez)
+
+    @property
+    def ocultos(self):
+        return self._pad_oc
+
+    @ocultos.setter
+    def ocultos(self, nomes):
+        self._pad_oc.trocar(nomes)
 
     def _entrou(self, it, _c=0):
         if not it.toolTip(0):                                  # dica = o nome inteiro
@@ -246,6 +256,7 @@ class ArvoreEstudo(ArvoreAdiadaMixin, QTreeWidget):
                 it.setExpanded(True)
         from interface.estudo_pm.arvore_dependencias import marcar_erros
         marcar_erros(self, m)                                  # ícone "!" e dica "onde" nos itens com erro
+        OL.pintar(self)                                        # olho de mostrar / ocultar
         self._carregando = False
 
     def _todos(self):
@@ -289,6 +300,7 @@ class ArvoreEstudo(ArvoreAdiadaMixin, QTreeWidget):
         it = it if it is not None else self.itemAt(pos)
         ch = it.data(0, Qt.UserRole) if it else ("grupo_cargas",)
         mn = QMenu(self)
+        OL.menu(self, mn, ch)                                      # Mostrar / Ocultar (olho)
         p = ch[1] if len(ch) > 1 and ch[0] not in ("fixacao", "link", "secao", "combo") else None
         if ch[0] == "plano":                                       # o Esboço 3D é um só: abre ele
             mn.addAction("Editar esboço" if ch[1] == "Esboço 3D" else "Novo esboço neste plano",

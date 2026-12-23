@@ -246,6 +246,8 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
     tab(_T_CORES, [_linha(**d) for d in _cores_s2k(m)])                 # tab(): tabela vazia não entra
     from nucleo.titulos_vista import TABELA as _T_TIT, linhas_s2k as _tit_s2k
     tab(_T_TIT, [_linha(**d) for d in _tit_s2k(m)])
+    from nucleo.visibilidade import TABELA as _T_VIS, linhas_s2k as _vis_s2k
+    tab(_T_VIS, [_linha(**d) for d in _vis_s2k(m)])                 # olho da árvore (23/dez)
     from nucleo.giro_barra import TABELA as _T_GIRO, linhas_s2k as _giro_s2k
     tab(_T_GIRO, [_linha(**d) for d in _giro_s2k(m, F)])              # giro barra a barra (19/dez)
     tab("OPENSEES INTERFACE - SECOES", [_linha(**s) for s in m.secoes.values()

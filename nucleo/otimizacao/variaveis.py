@@ -21,7 +21,7 @@ from nucleo import trelica_perfis as TP
 from nucleo.esboco import esboco_do_modelo
 
 G = 9.80665
-GAMA_ACO = 7.849e-5                   # N/mm³ (aço sem γ no material)
+GAMA_ACO = 7.69729e-5                   # N/mm³ (aço sem γ no material)
 PAPEIS = {"linha": {"banzo": "banzos", "montante": "montantes", "diagonal": "diagonais",
                     "planta": "travamento em planta"},
           "torre": {"banzo": "pilares", "montante": "horizontais", "diagonal": "diagonais do contraventamento",

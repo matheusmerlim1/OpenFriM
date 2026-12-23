@@ -21,7 +21,8 @@
   "rígida (NBR 6118 22.6.1: h ≥ (A − a0)/3)": "rigid (NBR 6118 22.6.1: h ≥ (A − a0)/3)",
   "flexível (NBR 6118 22.6.1: h < (A − a0)/3)": "flexible (NBR 6118 22.6.1: h < (A − a0)/3)",
   "Pedestal": "Pedestal",
-  "Apoio na análise": "Support in the analysis"
+  "Apoio na análise": "Support in the analysis",
+  "Combinação já majorada (ELU): os esforços da análise já são de cálculo; para o solo, o tombamento e o escorregamento a reação foi dividida por 1,4.": "Combination already factored (ULS): the analysis forces are already design forces; for soil bearing, overturning and sliding the reaction was divided by 1.4."
  },
  "modelos": {
   "Sapata que governa: apoio {} — {}; combinação {}.": "Governing footing: support {0} — {1}; load combination {2}.",
@@ -45,6 +46,9 @@
   "{} × {} mm (pilar de concreto {})": "{0} × {1} mm (concrete column {2})",
   "{} × {} mm (placa de base estimada ({} + 100 mm))": "{0} × {1} mm (estimated base plate ({2} + 100 mm))",
   "{} × {} mm (padrão (sem pilar no nó))": "{0} × {1} mm (default (no column at the node))",
-  "{} mm, γs = {} kN/m³": "{0} mm, γs = {1} kN/m³"
+  "{} mm, γs = {} kN/m³": "{0} mm, γs = {1} kN/m³",
+  "Combinação de serviço: esforços majorados por γf = {} na flexão, na punção e na ancoragem.": "Service combination: forces factored by γf = {0} for bending, punching and anchorage.",
+  "Combinações de serviço ({}): esforços majorados por γf = {}.": "Service combinations ({0}): forces factored by γf = {1}.",
+  "Combinação já majorada (ELU) ({}): esforços usados como saem da análise.": "Combination already factored (ULS) ({0}): forces used as they come out of the analysis."
  }
 }

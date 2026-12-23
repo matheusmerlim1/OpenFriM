@@ -1,7 +1,9 @@
 """Biblioteca de materiais (como o diálogo Material do SOLIDWORKS): biblioteca › classe › material.
 
 - "OpenFriM — aços estruturais": lista própria com os valores mínimos das normas (Fy, Fu em MPa); E = 200 GPa,
-  ν = 0,3 e γ = 77 kN/m³ para aço carbono (os mesmos de MATERIAIS_PADRAO). Nomes no modelo sem espaço (SAP2000).
+  ν = 0,3 e γ = 76,97 kN/m³ (o do SAP2000) para aço carbono. Os que têm nome do SAP2000 (A36, A572Gr50, A992Fy50,
+  A53GrB, A500GrB) usam os valores do próprio SAP (MATERIAIS_PADRAO: Fy = 36 ksi = 248,2 MPa…) — o SAP é a
+  referência. Nomes no modelo sem espaço (SAP2000).
 - Bibliotecas do SOLIDWORKS instalado (*.sldmat, XML UTF-16): lidas na hora, nesta máquina. Não são copiadas para o
   repositório (são do SOLIDWORKS); quem não tem o SOLIDWORKS vê só a lista própria.
 
@@ -15,8 +17,10 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from functools import lru_cache
 
+from nucleo.edicao.constantes import GAMA_SAP, MATERIAIS_PADRAO
+
 G = 9.80665
-GAMA_ACO = 7.849e-5                       # N/mm³ (7 850 kg/m³ × g) — o mesmo de MATERIAIS_PADRAO
+GAMA_ACO = GAMA_SAP                      # N/mm³ (76,9729 kN/m³ = 7 849 kg/m³ × g, o do SAP2000)
 PROPRIA = "OpenFriM — aços estruturais"
 
 
@@ -59,6 +63,9 @@ def nome_modelo(nome: str) -> str:
 
 def _aco(nome, Fy, Fu, norma, sap=None, classe="Aço carbono", E=200000.0, nu=0.3, gama=GAMA_ACO):
     ex = {"sap": sap} if sap else {}
+    if sap in MATERIAIS_PADRAO:                       # material do SAP2000: os valores do SAP (referência)
+        d = MATERIAIS_PADRAO[sap]
+        E, nu, gama, Fy, Fu = d["E"], d["nu"], d["gama"], d["Fy"], d["Fu"]
     return Material(nome, classe, PROPRIA, E, nu, gama, Fy, Fu, norma, ex)
 
 
