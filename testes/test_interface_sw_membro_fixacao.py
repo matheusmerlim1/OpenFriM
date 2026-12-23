@@ -61,11 +61,11 @@ def test_membro_estrutural_com_material_escolhido(j):
     m = _portico(j)
     j.esb.abrir_membro("W250X32.7")
     pmb = j.esb.pmb
-    assert pmb.material() == "A36" and "Fy 250" in pmb.lb_material.text()
+    assert pmb.material() == "A36" and "Fy 248.2" in pmb.lb_material.text()          # A36 do SAP: 36 ksi
     a572 = next(x for x in MT.PROPRIOS if x.nome == "ASTM A572 Gr 50")
     vistos = []
     assert pmb.escolher_material(lambda pai, atual, tit: (vistos.append(atual), a572)[1]) is a572
-    assert vistos == ["A36"] and pmb.material() == "A572Gr50" and "Fy 345" in pmb.lb_material.text()
+    assert vistos == ["A36"] and pmb.material() == "A572Gr50" and "Fy 344.7" in pmb.lb_material.text()
     j.esb._membro_sel([0, 1, 2])
     r = j.esb.aplicar_membro()
     assert r["secao"] == "W250X32.7" and m.secoes["W250X32.7"]["Material"] == "A572Gr50"

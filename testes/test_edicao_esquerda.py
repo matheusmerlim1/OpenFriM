@@ -128,10 +128,10 @@ def test_secao_material_padrao_combinacao(ed):
     assert ed.m.secoes["W250X32.7"]["Material"] == "A572Gr50"
     ed.editar("Materiais", ("material", "A36"))
     p = ed.paineis["Materiais"]
-    assert p.campos["gama"].value() == pytest.approx(78.49)
+    assert p.campos["gama"].value() == pytest.approx(76.97, abs=0.01)        # γ do A36 do SAP2000
     p.campos["Fy"].setValue(300)
     ed.aplicar_edicao()
-    assert ed.m.materiais["A36"]["Fy"] == 300 and ed.m.materiais["A36"]["E"] == 200000
+    assert ed.m.materiais["A36"]["Fy"] == 300 and ed.m.materiais["A36"]["E"] == pytest.approx(199947.9788)
     _duplo(ed.t_pad, 1)                                                          # LIVE
     p = ed.paineis["Cargas"]
     p.campos["tipo"].setCurrentIndex(p.campos["tipo"].findData("Live"))

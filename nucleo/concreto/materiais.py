@@ -17,7 +17,7 @@ CLASSES = (20, 25, 30, 35, 40, 45, 50, 55, 60, 70, 80, 90)
 ACOS = {"CA-50": (500.0, 540.0), "CA-60": (600.0, 630.0)}
 ES = 210000.0
 GAMA_CONCRETO = 2.5e-5                     # N/mm³ (25 kN/m³)
-GAMA_ACO = 7.85e-5
+GAMA_ACO = 7.69729e-5                       # N/mm³ (aço da armadura: 76,97 kN/m³, o do SAP2000)
 GAMA_C, GAMA_S = 1.4, 1.15                  # 12.4.1 (combinações normais)
 
 

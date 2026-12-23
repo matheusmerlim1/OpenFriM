@@ -63,7 +63,7 @@ class DesenhoCotado(QWidget):
 class DialogoEditarPerfil(QDialog):
     """secao = a seção atual (do modelo ou do catálogo); ao OK, self.resultado = (nome, seção nova)."""
 
-    def __init__(self, pai, secao: dict, nome: str, material: str, cat: dict | None = None, gama: float = 7.849e-5):
+    def __init__(self, pai, secao: dict, nome: str, material: str, cat: dict | None = None, gama: float = 7.69729e-5):
         super().__init__(pai)
         self.setWindowTitle(f"Editar perfil — {nome}")
         self.material, self.gama, self.resultado, self.nova = material, gama, None, None
@@ -255,7 +255,7 @@ class DialogoEditarPerfil(QDialog):
         self.accept()
 
 
-def editar_perfil(pai, secao: dict, nome: str, material: str, cat: dict | None = None, gama: float = 7.849e-5,
+def editar_perfil(pai, secao: dict, nome: str, material: str, cat: dict | None = None, gama: float = 7.69729e-5,
                   exec_: bool = True):
     """Abre o diálogo; devolve (nome, seção) ou None. exec_=False devolve o diálogo aberto (testes)."""
     dlg = DialogoEditarPerfil(pai, secao, nome, material, cat, gama)

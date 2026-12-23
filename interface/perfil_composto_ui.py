@@ -83,7 +83,7 @@ class DialogoPerfilComposto(QDialog):
     """Ao OK, self.resultado = (nome, seção). catalogo=True: grava em Meus perfis (perfis_usuario)."""
 
     def __init__(self, pai=None, nome: str = "COMPOSTO-1", partes: list | None = None, material: str = "A36",
-                 gama: float = 7.849e-5, permitir: str | None = None, opcoes: dict | None = None):
+                 gama: float = 7.69729e-5, permitir: str | None = None, opcoes: dict | None = None):
         super().__init__(pai)
         self.setWindowTitle("Perfil composto (partes soldadas)")
         self.material, self.gama, self.permitir = material, gama, permitir
@@ -350,7 +350,7 @@ class DialogoPerfilComposto(QDialog):
         self.accept()
 
 
-def editar_composto(pai, secao: dict, nome: str, material: str, cat: dict | None = None, gama: float = 7.849e-5,
+def editar_composto(pai, secao: dict, nome: str, material: str, cat: dict | None = None, gama: float = 7.69729e-5,
                     exec_: bool = True):
     """Como perfil_editar_ui.editar_perfil, para uma seção composta (com "Composto"): devolve (nome, seção)."""
     dlg = DialogoPerfilComposto(pai, nome, [dict(p) for p in secao.get("Composto", [])], material, gama,

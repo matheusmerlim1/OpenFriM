@@ -31,7 +31,7 @@ def test_nomes_no_modelo_sem_espaco():
     assert all(" " not in x.nome_modelo for x in MT.PROPRIOS)
     assert len({x.nome_modelo for x in MT.PROPRIOS}) == len(MT.PROPRIOS)                     # sem repetidos
     a36 = MT.procurar("A36")
-    assert a36.Fy == 250 and a36.Fu == 400 and a36.estrutural
+    assert a36.Fy == pytest.approx(248.2113) and a36.Fu == pytest.approx(399.896) and a36.estrutural   # SAP
     for k, d in M.MATERIAIS_PADRAO.items():                                                    # os antigos batem
         mt = MT.procurar(k)
         assert mt is not None and (mt.Fy, mt.Fu) == (d["Fy"], d["Fu"]), k

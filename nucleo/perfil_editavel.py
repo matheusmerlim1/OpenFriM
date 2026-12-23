@@ -198,7 +198,7 @@ PROPS = [("Area", "A", "cm²", 1e-2), ("massa", "Massa", "kg/m", 1.0), ("I33", "
          ("r22", "r₂₂", "mm", 1.0), ("TorsConst", "J (torção)", "cm⁴", 1e-4), ("Cw", "Cw (empenamento)", "cm⁶", 1e-6)]
 
 
-def resumo(s: dict, gama: float = 7.849e-5) -> dict:
+def resumo(s: dict, gama: float = 7.69729e-5) -> dict:
     """Propriedades para a tabela (unidades do programa: mm; massa em kg/m com γ em N/mm³)."""
     A = float(s.get("Area", 0) or 0)
     I33, I22 = float(s.get("I33", 0) or 0), float(s.get("I22", 0) or 0)

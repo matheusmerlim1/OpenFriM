@@ -235,7 +235,7 @@ class PainelMembro(QWidget):
             mt = procurar(nome)
             d = mt.props() if mt is not None and mt.estrutural else {}
         fy = d.get("Fy")
-        self.lb_material.setText(f"<b>{nome}</b>" + (f"  (Fy {fy:g} MPa)" if fy else ""))
+        self.lb_material.setText(f"<b>{nome}</b>" + (f"  (Fy {fy:.1f} MPa)" if fy else ""))
         self.lb_material.setToolTip(d.get("origem", ""))
 
     def material(self) -> str | None:
@@ -266,7 +266,7 @@ class PainelMembro(QWidget):
         if sec is None:
             return None
         mat = sec.get("Material") or self._material or "A36"
-        gama = float((m.materiais.get(mat) or {}).get("gama", 7.849e-5) or 7.849e-5)
+        gama = float((m.materiais.get(mat) or {}).get("gama", 7.69729e-5) or 7.69729e-5)
         r = (editar or editar_perfil)(self, sec, nome, mat, catalogo().get(sec.get("Perfil") or nome), gama)
         if not r:
             return None

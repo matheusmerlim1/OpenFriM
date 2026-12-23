@@ -106,7 +106,7 @@ class PerfisMixin:
         if sec is None:
             return None
         mat = sec.get("Material", "A36")
-        gama = float((m.materiais.get(mat) or {}).get("gama", 7.849e-5) or 7.849e-5)
+        gama = float((m.materiais.get(mat) or {}).get("gama", 7.69729e-5) or 7.69729e-5)
         if editar is None and sec.get("Composto"):          # perfil composto: tabela de partes
             from interface.perfil_composto_ui import editar_composto as editar
         r = (editar or editar_perfil)(self, sec, nome, mat, catalogo().get(sec.get("Perfil") or nome), gama)

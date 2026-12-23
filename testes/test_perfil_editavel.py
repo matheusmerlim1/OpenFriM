@@ -95,5 +95,5 @@ def test_exportacao_sap_tira_a_geometria_editada():
 
 def test_resumo_massa_e_raios():
     r = E.resumo(E.secao("X", "A36", "R", dict(d=100, bf=10)))
-    assert r["massa"] == pytest.approx(1000 * 7.849e-5 * 1e3 / 9.80665)        # ≈ 7,85 kg/m
+    assert r["massa"] == pytest.approx(1000 * 7.69729e-5 * 1e3 / 9.80665)      # = 7,849 kg/m (γ do SAP)
     assert r["r33"] == pytest.approx(100 / math.sqrt(12))
