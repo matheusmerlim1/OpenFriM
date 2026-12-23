@@ -5,6 +5,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QMessageBox, QTableWidgetItem
 from nucleo.projeto import ANALISES
 from interface.janela.detalhes_verif import tem_detalhes
+from interface.janela.rodada_barra import rodada_da_barra
 from interface.janela.soltar_estilo import ouvir_soltar
 
 
@@ -364,11 +365,11 @@ class MouseMixin:
             txt += (f"<br>{r.get('norma', 'AISC 360-16')} ({r['metodo']}): <b style='color:{cor}'>razão {r['razao']:.3f}</b> — "
                     f"{r['eq']}, {r['combo']}, x = "
                     + f"{float(g.converter(r['estacao'], 'comprimento')):.6g} {uL}".replace(".", ","))
-        rod = self.rodada()
+        rod, passo = rodada_da_barra(self, frame)              # sem a combinação de cima: a que governa (23/dez)
         self.tb_est.setRowCount(0)
-        if rod and rod.final.esforcos is not None:
+        if rod is not None:
             txt += f"<br>Esforços: {rod.combo} — {ANALISES[rod.analise]}"
-            lin = self.proj.esforcos_barra(rod, frame, self.sl_passo.value())
+            lin = self.proj.esforcos_barra(rod, frame, passo)
             self.tb_est.setRowCount(len(lin))
             cols = [coluna(c, g) for c in COLUNAS_ESTACAO]
             self.tb_est.setHorizontalHeaderLabels([c for c, _ in cols])
