@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from nucleo import cache_disco as CD
+from nucleo import hash_estavel as HE
 from nucleo import projeto as PJ
 from nucleo.projeto import Projeto
 from testes.test_diagnostico import _balanco
@@ -59,6 +60,7 @@ def test_sem_cache_ativo_nao_grava_nada(tmp_path):
 
 
 def test_rodada_volta_do_disco_e_modelo_mudado_refaz(tmp_path, monkeypatch):
+    monkeypatch.setattr(CD, "PEQUENO_BARRAS", 0)                 # modelo pequeno também vai ao disco
     p = _balanco(tmp_path)
     CD.ativar(p, tmp_path / "cache")
     r1 = p.rodar("C1", "1a", "interno")
@@ -76,6 +78,7 @@ def test_rodada_volta_do_disco_e_modelo_mudado_refaz(tmp_path, monkeypatch):
 
 
 def test_rodar_varias_so_manda_ao_motor_as_que_faltam(tmp_path, monkeypatch):
+    monkeypatch.setattr(CD, "PEQUENO_BARRAS", 0)                 # modelo pequeno também vai ao disco
     p = _balanco(tmp_path)
     from nucleo import modelador as M
     M.definir_combinacao(p.sap, "C2", [("CARGA", 2.0)])
@@ -90,6 +93,7 @@ def test_rodar_varias_so_manda_ao_motor_as_que_faltam(tmp_path, monkeypatch):
 
 
 def test_verificacao_volta_do_disco_com_as_rodadas(tmp_path, monkeypatch):
+    monkeypatch.setattr(CD, "PEQUENO_BARRAS", 0)                 # modelo pequeno também vai ao disco
     p = _balanco(tmp_path)
     CD.ativar(p, tmp_path / "cache")
     args = dict(analise="1a", motor="interno", norma="AISC 360-16", metodo="ASD", combos=["C1"])
@@ -145,8 +149,8 @@ def test_hash_com_atalho_igual_ao_caminho_geral(monkeypatch):
 
     def geral(h, seq, pilha):
         for v in seq:
-            CD._alimentar(h, v, pilha)
-    monkeypatch.setattr(CD, "_itens", geral)
+            HE._alimentar(h, v, pilha)
+    monkeypatch.setattr(HE, "_itens", geral)
     assert CD.hash_conteudo(dados) == rapido
     lista = [1, 2]
     lista.append(lista)

@@ -66,6 +66,7 @@ def test_rodar_varias_congela(monkeypatch):
 
     class _P:
         sap = _modelo()
+        rodadas: dict = {}                     # projeto_rodadas.ordenar no fim (rodada 13)
     monkeypatch.setattr("nucleo.cache_disco.separar_guardadas", lambda proj, cs, a, mo: ({}, list(cs)))
     assert PR.rodar_varias(_P(), ["A"], "1a", "interno") == [None]
     assert vistos == [True] and not VC._guardados

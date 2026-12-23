@@ -18,115 +18,26 @@ from __future__ import annotations
 
 import contextlib
 import copy
-import dataclasses
 import hashlib
 import os
 import pickle
 import threading
 from pathlib import Path
 
-import numpy as np
+from .hash_estavel import NaoHashavel, hash_conteudo  # noqa: F401 (reexportados: CD.hash_conteudo)
 
 FORMATO = 1
 LIMITE_MB = 2000                  # acima disso os arquivos mais antigos (último uso) saem, ao ativar
+# 1ª ordem do solver interno em modelo pequeno (só barras): refazer (superposição: 20 combinações de 183 barras em
+# ~0,03 s) custa menos que a 1ª leitura dos .pkl novos (~5–10 ms por arquivo, antivírus: 20 rodadas 0,21 s) — a
+# rodada não vai ao disco; a verificação pela norma continua guardada e as rodadas dela são refeitas
+PEQUENO_BARRAS = 500
 # só escrevem o texto do relatório (Word, SMath, PowerPoint): fora da chave de código
 SO_TEXTO = ("memoria_calculo/", "memoria_mc.py", "memoria.py", "passo_a_passo.py", "diagnostico_texto.py",
             "docx_tabela.py", "equacao_word.py", "relatorio_analise.py", "smath_passo.py", "pptx_passo.py")
 FICA = ("memoria_calculo/razao_rotulos.py",)      # escolhe os rótulos da figura da razão: entra na chave
 _codigo: dict = {}
 _trava = threading.Lock()
-
-
-class NaoHashavel(Exception):
-    """Algo no objeto sem representação estável (função, objeto externo): não guarda."""
-
-
-# ---- hash de conteúdo -------------------------------------------------------------------------------------------
-def _alimentar(h, x, pilha: set) -> None:
-    if isinstance(x, np.generic):                         # antes de float (np.float64 é float): número puro
-        _alimentar(h, x.item(), pilha)
-    elif x is None or isinstance(x, (bool, int, float, complex, str, bytes)):
-        h.update(f"{type(x).__name__}:{x!r};".encode("utf-8", "surrogatepass"))
-    elif isinstance(x, np.ndarray):
-        if x.dtype == object:
-            _alimentar(h, x.tolist(), pilha)
-        else:
-            a = np.ascontiguousarray(x)
-            h.update(f"nd:{a.dtype.str}:{a.shape};".encode())
-            h.update(a.tobytes())
-    elif isinstance(x, Path):
-        _alimentar(h, str(x), pilha)
-    else:
-        if id(x) in pilha:
-            raise NaoHashavel("referência circular")
-        pilha.add(id(x))
-        try:
-            _composto(h, x, pilha)
-        finally:
-            pilha.discard(id(x))
-
-
-_SIMPLES = frozenset((bool, int, float, str, type(None)))   # tipos EXATOS (np.float64 é subclasse de float: fora)
-
-
-def _itens(h, seq, pilha: set) -> None:
-    """_alimentar de cada item, com o caso comum (número, texto, None, vetor numérico) direto aqui: os mesmos bytes
-    de _alimentar, sem uma chamada recursiva por item (rodada 7 de tempo: 660 mil chamadas no andaime grande)."""
-    up = h.update
-    for v in seq:
-        t = type(v)
-        if t in _SIMPLES:
-            up(f"{t.__name__}:{v!r};".encode("utf-8", "surrogatepass"))
-        elif t is np.ndarray and v.dtype != object:
-            a = np.ascontiguousarray(v)
-            up(f"nd:{a.dtype.str}:{a.shape};".encode())
-            up(a.tobytes())
-        elif t is tuple or t is list or t is dict:     # o mesmo de _alimentar → _composto, sem os isinstance
-            if id(v) in pilha:
-                raise NaoHashavel("referência circular")
-            pilha.add(id(v))
-            try:
-                if t is dict:
-                    up(f"dict{len(v)}{{".encode())
-                    _itens(h, (z for kv in v.items() for z in kv), pilha)
-                    up(b"}")
-                else:
-                    up(f"{t.__name__}{len(v)}[".encode())
-                    _itens(h, v, pilha)
-                    up(b"]")
-            finally:
-                pilha.discard(id(v))
-        else:
-            _alimentar(h, v, pilha)
-
-
-def _composto(h, x, pilha: set) -> None:
-    if isinstance(x, dict):
-        h.update(f"dict{len(x)}{{".encode())
-        _itens(h, (z for kv in x.items() for z in kv), pilha)    # chave, valor, chave, valor… (a mesma ordem)
-        h.update(b"}")
-    elif isinstance(x, (list, tuple)):
-        h.update(f"{type(x).__name__}{len(x)}[".encode())
-        _itens(h, x, pilha)
-        h.update(b"]")
-    elif isinstance(x, (set, frozenset)):                 # ordem de set muda entre execuções: ordena os hashes
-        h.update(f"set{len(x)}[".encode() + b"".join(sorted(hash_conteudo(v).encode() for v in x)) + b"]")
-    elif dataclasses.is_dataclass(x) or hasattr(x, "__dict__"):
-        campos = vars(x) if hasattr(x, "__dict__") else {f.name: getattr(x, f.name) for f in dataclasses.fields(x)}
-        if callable(x) and not dataclasses.is_dataclass(x):
-            raise NaoHashavel(type(x).__name__)
-        h.update(f"obj:{type(x).__module__}.{type(x).__qualname__}".encode())
-        _composto(h, {k: v for k, v in campos.items() if not k.startswith("_")}, pilha)   # "_": caches derivados
-    else:
-        raise NaoHashavel(type(x).__name__)
-
-
-def hash_conteudo(*partes) -> str:
-    """Hash estável (entre execuções) do conteúdo: números byte a byte, dicts na ordem, sets ordenados, objetos
-    pelos atributos públicos. NaoHashavel se houver algo sem representação estável."""
-    h = hashlib.blake2b(digest_size=20)
-    _alimentar(h, partes, set())
-    return h.hexdigest()
 
 
 def chave_codigo(*pastas: str, raiz: Path | None = None) -> str:
@@ -281,8 +192,14 @@ def _podar(pasta_: Path) -> None:
 
 
 # ---- rodadas -----------------------------------------------------------------------------------------------------
+def barata(proj, analise: str, motor: str) -> bool:
+    """Rodada que se refaz mais rápido do que se lê do disco (PEQUENO_BARRAS): fica fora do cache em disco."""
+    m = proj.sap
+    return (motor, analise) == ("interno", "1a") and len(m.barras) < PEQUENO_BARRAS and not getattr(m, "areas", None)
+
+
 def chave_rodada(proj, combo: str, analise: str, motor: str) -> str | None:
-    if pasta(proj) is None:
+    if pasta(proj) is None or barata(proj, analise, motor):
         return None
     mod = chave_modelo(proj)
     return None if mod is None else hash_conteudo(FORMATO, "rodada", chave_codigo("nucleo"), mod, combo, analise,
@@ -348,13 +265,12 @@ def com_cache_verificacao(verificar):
             except NaoHashavel:
                 ch = None
             guardado = ler(self, "verificacao", ch)
-            if guardado is not None:
-                res, usadas = guardado
-                faltou = [u for u in usadas if (u[0], u[1]) not in self.rodadas and ler_rodada(self, *u) is None]
-                if not faltou:
-                    return res
+            if guardado is not None and _rodadas_da_verificacao(self, guardado[1]):
+                return guardado[0]
+            antes = set(self.rodadas)
             res = verificar(self, *args)
-            usadas = [(c, a, r.motor) for (c, a), r in self.rodadas.items()]
+            cs = set(self.combos_aco() if combos is None else combos)
+            usadas = [(c, a, r.motor) for (c, a), r in self.rodadas.items() if c in cs or (c, a) not in antes]
             for (c, a), r in list(self.rodadas.items()):           # as de antes do cache também
                 ch_r = chave_rodada(self, c, a, r.motor)
                 if ch_r is not None and not _arq(self, "rodadas", ch_r).exists():
@@ -363,3 +279,20 @@ def com_cache_verificacao(verificar):
             return res
     envolto.__doc__, envolto.__name__ = verificar.__doc__, verificar.__name__
     return envolto
+
+
+def _rodadas_da_verificacao(proj, usadas: list) -> bool:
+    """Rodadas que a verificação guardada usou de volta em proj.rodadas: as do disco lidas, as baratas (fora do
+    disco) refeitas, todas de uma vez por análise. False = alguma faltou (a verificação é refeita)."""
+    refazer: dict = {}
+    for c, a, m in usadas:
+        if (c, a) in proj.rodadas:
+            continue
+        if barata(proj, a, m):
+            refazer.setdefault((a, m), []).append(c)
+        elif ler_rodada(proj, c, a, m) is None:
+            return False
+    for (a, m), cs in refazer.items():
+        if any(isinstance(r, Exception) for r in proj.rodar_varias(cs, a, m)):
+            return False
+    return True

@@ -14,7 +14,8 @@ def _uso(j):
 
 
 def test_segunda_memoria_reaproveita_a_verificacao(j, tmp_path, monkeypatch):  # noqa: F811
-    from nucleo import projeto as PJ
+    from nucleo import cache_disco as CD, projeto as PJ
+    monkeypatch.setattr(CD, "PEQUENO_BARRAS", 0)                     # as rodadas do pórtico vão ao disco
     portico(j, "NBR 8800:2008")
     saida = tmp_path / "mc.docx"
     combos = j.proj.combos_aco()
