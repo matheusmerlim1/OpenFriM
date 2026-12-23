@@ -255,6 +255,7 @@ class SimbolosMixin:
         ou, com padroes, de vários padrões ao mesmo tempo, cada um com sua cor (legenda). O item escolhido na
         árvore do estudo sai em ciano e mais grosso."""
         m, tam = self.proj.sap, self._tam()
+        self.perfis_nas_cargas(pl)                          # tubos/perfis esmaecidos sob as setas (23/dez)
         if padroes is not None:
             casos = [(p, 1.0) for p in padroes if p in m.padroes]
         else:
