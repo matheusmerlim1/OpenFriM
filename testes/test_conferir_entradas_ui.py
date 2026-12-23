@@ -1,4 +1,4 @@
-"""Conferir entradas — interface (pedido de 17/dez): botão da aba 4 abre a lista (erros em vermelho, avisos em
+"""Conferir entradas — interface (pedido de 17/dez): botão da aba 5 abre a lista (erros em vermelho, avisos em
 laranja); clicar numa linha destaca os nós/barras na vista e centraliza neles; ao rodar a análise a conferência
 corre sozinha e só avisa no log; textos sem corte."""
 import numpy as np

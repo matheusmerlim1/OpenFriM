@@ -1,4 +1,4 @@
-"""Laje de concreto (aba 8 Concreto): diálogo para criar a laje sobre as barras selecionadas (contornos fechados),
+"""Laje de concreto (aba 4 Concreto): diálogo para criar a laje sobre as barras selecionadas (contornos fechados),
 sobre um esboço (ex. retângulo desenhado na aba Esboço) ou transformar uma chapa existente; espessura, concreto,
 casca fina/espessa, malha, cobrimento, uso (espessura mínima) e a armadura por direção e face (Ø c/ s). E a janela de
 resultados (Verificar lajes) com a barra de razão de cada laje enchendo animada (vermelha acima de 1)."""
@@ -128,7 +128,7 @@ class DialogoResultadoLajes(QDialog):
         v = QVBoxLayout(self)
         self.barras: dict = {}
         if not res:
-            v.addWidget(QLabel("Nenhuma laje no modelo (aba 8 Concreto › Laje)."))
+            v.addWidget(QLabel("Nenhuma laje no modelo (aba 4 Concreto › Laje)."))
         for nome, r in res.items():
             cam = dict((k, rot) for k, rot, _ in LJ.CHAVES).get(r["camada"], "—")
             v.addWidget(QLabel(f"<b>{nome}</b> — {r['norma']} · pior: {cam}, combinação {r['combo'] or '—'} · "

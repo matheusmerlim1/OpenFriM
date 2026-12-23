@@ -132,7 +132,7 @@ def desenhar_destaque(j, pl):
 
 
 def abrir_conferir(j) -> DialogoConferir | None:
-    """Botão "Conferir entradas" (aba 4): abre (ou reaproveita) a janela e confere de novo."""
+    """Botão "Conferir entradas" (aba 5): abre (ou reaproveita) a janela e confere de novo."""
     if not j.proj:
         return None
     d = getattr(j, "dlg_conferir", None)
@@ -155,7 +155,7 @@ def avisar_ao_rodar(j, itens: list | None = None) -> list:
         R.anotar("conferir entradas ao rodar")
         return []
     if itens:
-        j.log(f"⚠ Conferir entradas: {CE.resumo(itens)} — a análise roda assim mesmo; veja tudo em aba 4 › "
+        j.log(f"⚠ Conferir entradas: {CE.resumo(itens)} — a análise roda assim mesmo; veja tudo em aba 5 › "
               "Conferir entradas:")
         for x in itens[:MAX_LOG]:
             j.log(f"   {'ERRO' if x['nivel'] == 'erro' else 'aviso'}: {x['texto']}")

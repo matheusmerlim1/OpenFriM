@@ -14,7 +14,7 @@ DICAS_CONCRETO: dict[str, tuple[str, str]] = {
     "Altura h da seção": ("altura", "Altura da seção (mm), na direção do eixo local 2 (o eixo do momento M3)."),
     "Diâmetro D da seção": ("largura", "Diâmetro da seção circular (mm)."),
     "Concreto": ("opcao", "Material concreto do modelo (fck, Ecs, γ = 25 kN/m³). Classe nova: botão "
-                            "Material concreto da aba 8 Concreto."),
+                            "Material concreto da aba 4 Concreto."),
     "Seção fissurada (modificadores)": ("opcao", "Multiplica a inércia na análise, como o Set Modifiers do SAP2000: "
                                         "nenhum (1,0), NBR 6118 15.7.3 (pilar 0,8, viga 0,4) ou ACI 318-19 (0,70 e "
                                         "0,35). Não muda a verificação da seção."),

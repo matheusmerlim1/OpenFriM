@@ -140,7 +140,7 @@ def test_fixacao_titulo_caixa_concreto_e_fc(j):
 
 
 def test_analisar_chumbador_na_aba_resultados(j):
-    """21/dez: botão "Analisar chumbador" da aba 6 Resultados — sem chumbador / sem análise avisa o que fazer; com
+    """21/dez: botão "Analisar chumbador" da aba 7 Resultados — sem chumbador / sem análise avisa o que fazer; com
     análise mostra por apoio o chumbador, a razão e ATENDE / NÃO ATENDE (vermelho), e o automático acha o mínimo."""
     from interface.janela import chumbador_res as JR
     m = j.proj.sap

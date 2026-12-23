@@ -32,7 +32,7 @@ def _substituidos(texto: str) -> bool:
 def _apoios(m) -> list[dict]:
     if m.restricoes:
         return []
-    return [_item("erro", "apoio", "Nenhuma fixação (apoio): a estrutura fica solta no espaço. Use Fixação (aba 4) "
+    return [_item("erro", "apoio", "Nenhuma fixação (apoio): a estrutura fica solta no espaço. Use Fixação (aba 5) "
                   "e prenda as translações X, Y e Z em pelo menos um nó (ou em vários).")]
 
 
@@ -46,9 +46,9 @@ def _cargas(m) -> list[dict]:
         return []
     if any(p.peso_proprio for p in m.padroes.values()):
         return [_item("aviso", "carga", "Só o peso próprio: nenhuma carga aplicada (nó, barra ou área). Se é isso "
-                      "mesmo, pode rodar; senão use Cargas (aba 4).")]
+                      "mesmo, pode rodar; senão use Cargas (aba 5).")]
     return [_item("erro", "carga", "Nenhuma carga aplicada (nem peso próprio): a análise daria tudo zero. Use "
-                  "Cargas (aba 4) ou o peso próprio num padrão.")]
+                  "Cargas (aba 5) ou o peso próprio num padrão.")]
 
 
 def _secao_ok(m, f) -> tuple[bool, bool]:
@@ -83,7 +83,7 @@ def _materiais_secoes(m) -> list[dict]:
         if falta:                                       # armadura de seção de concreto (o .$2k aponta RebarMatL)
             fs = por_sec.get(nome, [])
             out.append(_item("erro", "material", f"Seção de concreto {nome}: aço da armadura "
-                             f"{', '.join(falta)} não definido (Material concreto, aba 8)", barras=fs))
+                             f"{', '.join(falta)} não definido (Material concreto, aba 4)", barras=fs))
     usados = {m.secoes[b["secao"]].get("Material") for b in m.barras.values() if b.get("secao") in m.secoes}
     usados |= {m.secoes_area[a["secao"]].get("Material") for a in areas_rig.values()}
     if m.materiais and (m.barras or areas_rig) and not usados & set(m.materiais):

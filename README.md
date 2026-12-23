@@ -54,7 +54,7 @@ memória de cálculo em Word. O modelo volta para o SAP2000 com perfis, cargas e
   espelho; modelo pronto "U + cantoneira por cima (vértice para cima)"; opção "solda contínua (seção fechada)" com
   a torção de Bredt (J = 4·Am²/∮ds/t) e o centro de cisalhamento da célula; verificação pela NBR 8800 (Anexo E
   com Ne da flexo-torção, Q do Anexo F, FLT de seção caixão) ou pela NBR 14762.
-- **Análise otimizada** (aba 5, ao lado de Analisar): roda várias versões do modelo para achar o perfil e a altura
+- **Análise otimizada** (aba 6, ao lado de Analisar): roda várias versões do modelo para achar o perfil e a altura
   mais leves. Lista as variáveis do modelo (alturas/painel das treliças, perfil de banzo, montante, diagonal e
   contraventamento, membros e seções); cada uma ganha uma barra de faixa com duas alças (como a de volume): N
   valores abaixo e N acima do atual — cotas de passo em passo (50, 100 mm…), perfis N menores/maiores da mesma
@@ -63,12 +63,12 @@ memória de cálculo em Word. O modelo volta para o SAP2000 com perfis, cargas e
   rodadas). Tabela ordenável com a ótima (a mais leve que atende) destacada, gráfico massa × razão, **Aplicar ao
   modelo** (Ctrl+Z desfaz) e **relatório comparativo** (o que aumenta e o que diminui por norma) em Word, SMath
   ou Excel.
-- **Relatório** fica na aba 6 Resultados; a seta abre **Salvar como…** para escolher os formatos (Word, SMath,
+- **Relatório** fica na aba 7 Resultados; a seta abre **Salvar como…** para escolher os formatos (Word, SMath,
   PowerPoint, Excel com as tabelas, SAP2000, memória do andaime) — a escolha fica guardada para o próximo clique.
 - Relatório (Word, SMath Studio, PowerPoint) com fotos das análises (4 vistas + escala de cores) e o passo a passo
   da verificação da barra mais solicitada de cada seção (pior caso) ou de cada elemento; no SMath as contas ficam
   vivas (recalculáveis).
-- **Figura de utilização** (aba 6 Resultados), com **editor**: a figura do relatório na tela como sai no arquivo.
+- **Figura de utilização** (aba 7 Resultados), com **editor**: a figura do relatório na tela como sai no arquivo.
   Arraste os valores das barras (ganham linha de chamada), os títulos e a nota; duplo clique edita o texto; botão
   direito oculta um valor ou volta à posição automática; roda = zoom na vista, arrastar o fundo = mover. Ao lado:
   título da figura, títulos das vistas, nota, legenda das cores, tamanho (cm), dpi, fonte, espessura das barras, casas
@@ -92,7 +92,7 @@ memória de cálculo em Word. O modelo volta para o SAP2000 com perfis, cargas e
   próprio (SC_… área, PC_… pontual) e uma combinação COMBk = DEAD + caso. "Manual" usa o q e o P digitados.
 - Esforços como diagrama do SAP2000 (P, V2, V3, T, M2, M3): faixa preenchida ao longo de cada barra, com largura
   proporcional ao valor e o momento do lado tracionado. Para voltar às barras coloridas, use o botão "Esforços: diagrama".
-- Valores e legenda independentes (botões "Valores" e "Legenda" na aba 5): mostrar só a legenda, só os números, ou
+- Valores e legenda independentes (botões "Valores" e "Legenda" na aba 6): mostrar só a legenda, só os números, ou
   nenhum dos dois.
 - Botão **⚙ Configurações** no canto da barra de cima, que reúne as opções de exibição, as opções do gráfico, as cores
   das linhas, Meus perfis e os atalhos.
@@ -125,7 +125,7 @@ memória de cálculo em Word. O modelo volta para o SAP2000 com perfis, cargas e
   estações da barra selecionada e as tabelas do relatório; a escolha fica salva na configuração.
 - **Tema** (⚙ Configurações › Tema): Claro, Escuro ou **CAESAR II** — cores do CAESAR II (painéis cinza-claro,
   seleção azul, barra de status verde, vista 3D branca e barras azul-aço como os tubos).
-- **Fadiga** (aba 6 Resultados › Fadiga…), pela **AISC 360-16/-22 Apêndice 3**:
+- **Fadiga** (aba 7 Resultados › Fadiga…), pela **AISC 360-16/-22 Apêndice 3**:
   - espectro em blocos: combinação A ↔ combinação B (ou carga que entra e sai), com o nº de ciclos de cada bloco;
   - categoria de detalhe padrão (A a E′, Tabela A-3.1, com exemplos), com outra categoria por barra se precisar;
   - em cada estação, faixa de tensão nos cantos da seção (P/A ± M3/S33 ± M2/S22; no tubo, 16 pontos do contorno);
@@ -134,7 +134,7 @@ memória de cálculo em Word. O modelo volta para o SAP2000 com perfis, cargas e
   - também saem a vida em ciclos e o pico de tensão (≤ 0,66·Fy);
   - avisa quando o nº de ciclos é menor que 20 000 (a verificação não é obrigatória, 3.1);
   - o resultado vai para as Tabelas (Ctrl+T) e o relatório, e o espectro fica gravado no `.$2k`.
-- **Içamento** (aba 6 Resultados › Içamento…): gera uma **cópia** do modelo pendurada no gancho; o original não muda.
+- **Içamento** (aba 7 Resultados › Içamento…): gera uma **cópia** do modelo pendurada no gancho; o original não muda.
   - O peso e o CG saem dos padrões escolhidos (estrutura apoiada nos olhais).
   - O gancho fica na vertical do CG; a altura padrão deixa a linga mais aberta a 60°.
   - Cada olhal recebe uma linga sem momento e sem peso.

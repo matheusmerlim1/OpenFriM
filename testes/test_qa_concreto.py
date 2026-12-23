@@ -219,7 +219,7 @@ def test_log_do_verificar_lajes_nao_escreve_inf(tmp_path, monkeypatch):
 
 def test_ler_s2k_nao_diz_que_barra_de_concreto_fica_sem_verificacao():
     """Bug: ao abrir um .$2k com pilares/vigas de concreto, o aviso dizia 'barras analisadas mas SEM verificação de
-    norma (só I, U e tubo): Rectangular (n)' — mas elas são verificadas pelo concreto (aba 8). Retângulo de aço
+    norma (só I, U e tubo): Rectangular (n)' — mas elas são verificadas pelo concreto (aba 4). Retângulo de aço
     (sem dados de concreto) continua avisando."""
     from nucleo.concreto import armadura as AR, secoes as SC
     from nucleo.sap.conferencia import _conferir_modelo

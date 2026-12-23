@@ -178,7 +178,7 @@ class Janela(MenusMixin, BarraArquivoMixin, RibbonMixin, ArquivoMixin, AnaliseMi
                      "tem um, use Arquivo › Configurar OpenSees. Até lá dá para usar o solver interno (1ª/2ª ordem e flambagem).")
 
 
-    # ---- escolher o resultado (aba 6 Resultados, pasta Resultados da árvore, lista Mostrar da Exibição) --------
+    # ---- escolher o resultado (aba 7 Resultados, pasta Resultados da árvore, lista Mostrar da Exibição) --------
     CATEGORIA = {"Deformada": "desloc", "Razão (norma)": "razao", "Modelo (seções)": "modelo"}
 
 

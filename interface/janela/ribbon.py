@@ -82,7 +82,9 @@ class RibbonMixin:
         for a in (self.ac_perfis, self.ac_cores, acao_valores_cargas(self), acao_legenda_perfis(self)):  # barra de cima
             self.tb_principal.insertAction(self.ac_mola_tb, a)
         aba_pau_de_carga(self, cm, c)                          # 3) TRELIÇA E PAU DE CARGA (aba própria, 16/dez)
-        p = cm.aba("4 Fixações e cargas", "Apoios, cargas e combinações")
+        from interface.janela.ribbon_concreto import aba_concreto
+        aba_concreto(self, cm, c)                              # 4) CONCRETO: antes das cargas e da análise (23/dez)
+        p = cm.aba("5 Fixações e cargas", "Apoios, cargas e combinações")
         botoes_entradas(self, p, c)                            # Fixação, Link | Cargas ▾, Conferir entradas (18/dez)
         p.separador()
         p.grande(c("carga_area", "Carga de área", lambda: self.esb.abrir_carga_area(),
@@ -101,7 +103,7 @@ class RibbonMixin:
                   c("tabela", "Ver todas as cargas", lambda: self.cb_vista.setCurrentText("Cargas (todas)"),
                     "Mostrar todas as cargas na vista")])
         # 5) ANÁLISE E AJUSTES
-        p = cm.aba("5 Análise e ajustes", "Analisar o modelo e ajustar parâmetros")
+        p = cm.aba("6 Análise e ajustes", "Analisar o modelo e ajustar parâmetros")
         p.widget(self.cb_combo, "Combinação / padrão")
         self.ac_nova_combo = c("combinacao", "Combinações", lambda: self.nova_combinacao(),
                                "Criar combinação de cargas (padrões × fatores); a seta abre editar / gerar pela norma")
@@ -123,7 +125,7 @@ class RibbonMixin:
         botao_verificar(self, p, c)                            # Verificar modelo antes do Analisar (22/dez)
         self.ac_rodar = c("rodar", "Analisar", self.rodar, "Analisar: rodar a análise das combinações escolhidas", "F5")
         p.grande(self.ac_rodar)
-        botao_otimizada(self, p, c)                            # Análise otimizada (22/dez); Relatório: só na aba 6
+        botao_otimizada(self, p, c)                            # Análise otimizada (22/dez); Relatório: só na aba 7
         p.separador()
         p.coluna([c("norma", "Norma e parâmetros", lambda: self.editor.editar("Norma"),
                     "Norma, método, parâmetros (presets) e geração de combinações (painel à esquerda)"),
@@ -134,10 +136,10 @@ class RibbonMixin:
                     "Unidades, casas decimais, faixa e tamanho da legenda, escala da deformada (como o SOLIDWORKS "
                     "Simulation)")])
         # 6) RESULTADOS (como a pasta Resultados do SOLIDWORKS Simulation): o que mostrar na vista
-        p = cm.aba("6 Resultados", "Resultado mostrado (deslocamentos, esforços, tensões, razão da norma) e verificação pela norma")
+        p = cm.aba("7 Resultados", "Resultado mostrado (deslocamentos, esforços, tensões, razão da norma) e verificação pela norma")
         self.cb_combo_res = QComboBox(toolTip="Combinação / caso cujo resultado aparece na vista")
         self.cb_combo_res.setSizeAdjustPolicy(QComboBox.AdjustToContents)
-        self.cb_combo_res.setModel(self.cb_combo.model())      # mesma lista da aba 4 (sempre igual)
+        self.cb_combo_res.setModel(self.cb_combo.model())      # mesma lista da aba 5 (sempre igual)
         self.cb_combo.currentIndexChanged.connect(
             lambda k: self.cb_combo_res.setCurrentIndex(k) if self.cb_combo_res.currentIndex() != k else None)
         self.cb_combo_res.currentIndexChanged.connect(
@@ -210,7 +212,7 @@ class RibbonMixin:
             a.setCheckable(True)
             p.grande(a)
         # 7) REFERÊNCIA: cada norma (equações, fatores de carga, passo a passo das contas) — pedido 09/dez
-        p = cm.aba("7 Referência", "Normas usadas: a matemática, os fatores de carga e o passo a passo das contas")
+        p = cm.aba("8 Referência", "Normas usadas: a matemática, os fatores de carga e o passo a passo das contas")
         from nucleo.normas import NORMAS as _NORMAS
         p.grande(c("tabela", "Como o programa calcula", lambda: self.abrir_referencia("Como o programa calcula"),
                    "Análise, tensões e o fator 0 a 1 da escala de cores"))
@@ -223,8 +225,6 @@ class RibbonMixin:
         from nucleo.normas import en12811 as _EN
         p.grande(c("norma", _EN.NOME, lambda: self.abrir_referencia(_EN.NOME),
                    f"{_EN.TITULO}: andaime de tubo e abraçadeira — coeficientes, abraçadeiras (Anexo C), tubos (9), flechas"))
-        from interface.janela.ribbon_concreto import aba_concreto
-        aba_concreto(self, cm, c)                                  # 8) CONCRETO: tudo de concreto (22/dez)
         tr = QToolBar("CommandManager", objectName="command_manager")
         tr.setMovable(False)
         tr.addWidget(cm)
@@ -261,7 +261,7 @@ class RibbonMixin:
         self.sl_passo = QSlider(Qt.Horizontal)
         self.lb_passo = QLabel("–")
         self.cb_vista.setToolTip("O que a vista mostra: modelo, cargas, deslocamentos, esforços (P, V, T, M), tensões, razão "
-                                 "— o mesmo que os botões da aba 6 Resultados")
+                                 "— o mesmo que os botões da aba 7 Resultados")
         f.addRow("Mostrar (resultado)", self.cb_vista)
         f.addRow(self.ck_valores)
         f.addRow(self.ck_legenda)

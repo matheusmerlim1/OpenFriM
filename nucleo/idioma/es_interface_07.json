@@ -287,7 +287,7 @@
   "{} NÃO ATENDE(M): troque o chumbador (maior tamanho/embutimento ou outro produto) ou use Automático (ou Automático — todos os produtos) no painel Fixação; no automático sem solução sai o mais resistente.": "{0} NO CUMPLE(N): cambie el perno de anclaje (mayor tamaño/empotramiento u otro producto) o use Automático (o Automático — todos los productos) en el panel Sujeción; en el automático sin solución sale el más resistente.",
   "Conferir entradas: {}.": "Revisar entradas: {0}.",
   "<b>Entradas do modelo: {}.</b> Erros (vermelho) invalidam a análise; avisos (laranja) merecem uma olhada. Clique numa linha para ver na vista.": "<b>Entradas del modelo: {0}.</b> Los errores (rojo) invalidan el análisis; los avisos (naranja) merecen una mirada. Haga clic en una fila para verla en la vista.",
-  "⚠ Conferir entradas: {} — a análise roda assim mesmo; veja tudo em aba 4 › Conferir entradas:": "⚠ Revisar entradas: {0} — el análisis se ejecuta de todos modos; vea todo en la pestaña 4 › Revisar entradas:",
+  "⚠ Conferir entradas: {} — a análise roda assim mesmo; veja tudo em aba 5 › Conferir entradas:": "⚠ Revisar entradas: {0} — el análisis se ejecuta de todos modos; vea todo en la pestaña 5 › Revisar entradas:",
   "   … e mais {}.": "   … y {0} más.",
   "Tela: {}.": "Pantalla: {0}.",
   " — casca: {}": " — cáscara: {0}",

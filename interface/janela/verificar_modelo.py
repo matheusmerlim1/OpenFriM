@@ -1,4 +1,4 @@
-"""Verificar modelo na interface (pedido de 22/dez): botão grande antes do Rodar (aba 5) que abre a mesma lista do
+"""Verificar modelo na interface (pedido de 22/dez): botão grande antes do Rodar (aba 6) que abre a mesma lista do
 Conferir entradas (interface/janela/conferir_entradas.py) com a verificação completa (nucleo/verificar_modelo.py:
 fixação, mecanismo, carga, material, perfil e onde há carga). Sem erro: "Modelo pronto para rodar" em verde.
 
@@ -55,7 +55,7 @@ def abrir_verificar(j) -> DialogoVerificar | None:
 
 
 def botao_verificar(j, p, c):
-    """Aba 5: o botão grande entre o Motor e o Rodar."""
+    """Aba 6: o botão grande entre o Motor e o Rodar."""
     j.ac_verificar = c("verificar_modelo", "Verificar modelo", lambda: abrir_verificar(j), DICA)
     p.grande(j.ac_verificar)
 

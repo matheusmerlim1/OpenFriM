@@ -10,7 +10,7 @@ class GraficoMixin:
     """Opções do gráfico, propriedades do resultado, filtro e sólidos deformados. (parte de Janela)."""
 
     def abrir_referencia(self, topico: str = "Como o programa calcula"):
-        """Janela Referência (aba 6) aberta no tópico; uma só janela, reaproveitada."""
+        """Janela Referência (aba 8) aberta no tópico; uma só janela, reaproveitada."""
         from interface.referencia_ui import JanelaReferencia
         if getattr(self, "janela_ref", None) is None:
             self.janela_ref = JanelaReferencia(self, lambda: (self.proj, self.aisc))

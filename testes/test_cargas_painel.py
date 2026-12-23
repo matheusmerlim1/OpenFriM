@@ -1,5 +1,5 @@
 """Cargas unificadas (18/dez: "verifique a carga por clique se já tem a carga por nó — talvez valha a pena juntar os
-dois"): na aba 4 um botão Cargas ▾ (Força no nó, Momento no nó, Distribuída na barra, Concentrada na barra) e o botão
+dois"): na aba 5 um botão Cargas ▾ (Força no nó, Momento no nó, Distribuída na barra, Concentrada na barra) e o botão
 Fixação abrem o MESMO painel já no tipo; os botões Força nos nós, Carga distribuída e Carga por clique saíram. Tudo o
 que o PropertyManager antigo fazia continua possível no painel (um teste por item migrado), e árvore, menu de
 contexto e atalhos do menu Estudo abrem o painel novo."""
@@ -10,7 +10,7 @@ from nucleo import modelador as M
 from nucleo.projeto import Projeto
 from testes.test_interface_solidworks import app, j  # noqa: F401
 
-ABA = "4 Fixações e cargas"
+ABA = "5 Fixações e cargas"
 
 
 def _modelo(j, tmp_path):

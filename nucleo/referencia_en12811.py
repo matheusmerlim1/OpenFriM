@@ -1,4 +1,4 @@
-"""Referência (aba 7) da EN 12811-1:2003 (com a errata do CEN; UNE-EN 12811-1:2005): explicação PRÓPRIA (sem texto
+"""Referência (aba 8) da EN 12811-1:2003 (com a errata do CEN; UNE-EN 12811-1:2005): explicação PRÓPRIA (sem texto
 da norma) do que o programa usa no andaime de tubo e abraçadeira — escopo, coeficientes parciais, abraçadeiras
 (Anexo C, expressões (10) e (11) com a errata), tubos (equação (9)), flechas (6.3) e como se junta à AISC 360 da
 memória em SMath. Os números vêm de nucleo.normas.en12811 e nucleo.abracadeiras."""

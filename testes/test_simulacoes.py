@@ -2,7 +2,7 @@
 análises de estruturas, desde modelar no programa, aplicar carregamento e analisar os dados"):
 
 esboço (linhas digitadas) → Membro estrutural (perfil) → Fixação e cargas pelo PropertyManager (cliques nos nós e
-barras da vista 3D) → combinação no painel Modelo → análise (como o F5 termina) → resultados na aba 5 (deslocamento,
+barras da vista 3D) → combinação no painel Modelo → análise (como o F5 termina) → resultados na aba 6 (deslocamento,
 esforços, tensões) conferidos com as fórmulas clássicas da resistência dos materiais. O peso próprio do perfil entra
 na conta à mão (q_pp = A·γ).
 """
@@ -128,14 +128,14 @@ def combinacao(j, nome="C1"):
 
 
 def analisar(j, combos=("C1",), analise="1a", motor="interno"):
-    """O que acontece ao fim do F5 (Rodar): roda cada combinação e mostra a aba 6 Resultados."""
+    """O que acontece ao fim do F5 (Rodar): roda cada combinação e mostra a aba 7 Resultados."""
     i = j.cb_analise.findData(analise)
     j.cb_analise.setCurrentIndex(i)
     rods = j._rodar_varias(list(combos), analise, motor)
     erros = [r for r in rods if isinstance(r, tuple)]
     assert not erros, erros
     j._rodaram(rods)
-    assert j.cm.atual() == "6 Resultados"
+    assert j.cm.atual() == "7 Resultados"
     return rods
 
 
@@ -192,7 +192,7 @@ def test_viga_biapoiada_carga_distribuida(j, tmp_path):
     sig = j.proj.tensao_elementos(rod, "normal").max()
     S = min(s["S33Top"], s["S33Bot"])
     assert sig == pytest.approx(qt * L ** 2 / 8 / S, rel=1e-3)
-    # o usuário troca o resultado pela aba 5 e vê o número no cabeçalho
+    # o usuário troca o resultado pela aba 6 e vê o número no cabeçalho
     j.ac_res["esforco"].trigger()
     assert j.cb_vista.currentText() == "Esforço M3"
     j.ac_res["tensao"].trigger()

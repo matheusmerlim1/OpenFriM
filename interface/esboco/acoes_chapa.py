@@ -34,7 +34,7 @@ class AcoesChapaMixin:
         return None
 
     def abrir_carga_area(self) -> bool:
-        """Botão "Carga de área" (4 Fixações e cargas): o PM Chapa / Área já como área que só leva a carga às barras
+        """Botão "Carga de área" (5 Fixações e cargas): o PM Chapa / Área já como área que só leva a carga às barras
         (tipo "carga") com a carga de área ligada — clicar nas barras que fecham o contorno (pode ter nós no meio dos
         lados) e dar o valor (19/dez: o botão só abria a aba Áreas, onde não dava para clicar no modelo)."""
         vivos = [n for n, p in self.m.padroes.items() if getattr(p, "tipo", "") == "Live"] if self.j.proj else []
