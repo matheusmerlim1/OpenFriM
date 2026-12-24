@@ -159,3 +159,25 @@ def test_chamar_objeto_falso_sem_invoke():
         def GetType(self):
             return 3
     assert I.chamar(F(), "recurso", "Name") == "x" and I.chamar_sem_cache(F(), "GetType") == 3
+
+
+def test_perfil_igual_nao_e_regravado(tmp_path):
+    """Perfil com o mesmo contorno já gravado na pasta: gravar_perfil nem abre peça; contorno diferente: refaz."""
+    from nucleo import sw_gravar as G
+    from nucleo import sw_perfil_gravar as SP
+    anel = [np.array([[0.0, 0.0], [100.0, 0.0], [100.0, 50.0], [0.0, 50.0]])]
+    arq = tmp_path / "perfis" / "R100x50.sldlfp"
+    assert not G.perfil_igual(arq, anel)
+    arq.parent.mkdir()
+    arq.write_bytes(b"x")
+    SP._registrar_perfil(arq, anel)
+    assert G.perfil_igual(arq, anel) and G.perfil_igual(arq, [a + 1e-6 for a in anel])
+    assert not G.perfil_igual(arq, [anel[0] * 1.01])
+
+    class SWNaoUsar:
+        def __getattr__(self, n):
+            raise AssertionError(f"o SOLIDWORKS não devia ser chamado ({n})")
+    assert G.gravar_perfil(SWNaoUsar(), anel, arq) == ""
+    arq.unlink()
+    assert not G.perfil_igual(arq, anel)                     # o arquivo sumiu: refaz
+    assert G.gravar_perfil is SP.gravar_perfil and G.segmentos_perfil is SP.segmentos_perfil

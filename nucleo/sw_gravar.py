@@ -26,6 +26,11 @@ from pathlib import Path
 
 import numpy as np
 
+from .sw_perfil_gravar import (_nova_peca, _plano_frontal, gravar_perfil, perfil_igual,
+                               segmentos_perfil)
+
+__all__ = ["_nova_peca", "_plano_frontal", "gravar_perfil", "perfil_igual", "segmentos_perfil"]   # reexportados
+
 SNAPS = (9, 60, 249, 266, 275, 276)      # capturas do esboço desligadas durante a criação (como o Gerador NWD)
 SW_TEXTO, SW_SUBSTITUIR = 30, 1          # swCustomInfoText, swCustomPropertyReplaceValue
 EQUIVALENTES = {"A36": ("solidworks materials", "ASTM A36 Steel"),
@@ -146,70 +151,6 @@ def _arr(objs):
     import pythoncom
     from win32com.client import VARIANT
     return VARIANT(pythoncom.VT_ARRAY | pythoncom.VT_DISPATCH, [getattr(x, "_oleobj_", x) for x in objs])
-
-
-def _nova_peca(sw):
-    return sw.NewDocument(sw.GetUserPreferenceStringValue(8), 0, 0, 0)        # template de peça padrão
-
-
-def _plano_frontal(doc):
-    from .sw_com import prop
-    f = prop(doc, "FirstFeature")
-    while f is not None:
-        if prop(f, "GetTypeName2") == "RefPlane":
-            return f                                                         # 1º plano = frontal (XY)
-        f = prop(f, "GetNextFeature")
-    raise RuntimeError("peça sem plano frontal")
-
-
-def segmentos_perfil(anel_mm: list) -> tuple[list, list]:
-    """Contornos do perfil → (linhas [(a, b)], círculos [(centro, raio)]) em mm. Aresta que aparece em DOIS contornos
-    (2LU: as cantoneiras se tocam nas pontas) é interna e sai: o SOLIDWORKS não varre esboço com linhas sobrepostas
-    — criava o membro sem corpo nenhum (19/dez)."""
-    from .perfis_sw import _eh_circulo
-    linhas, circulos, conta = [], [], {}
-    for r in anel_mm:
-        r = np.asarray(r, float)
-        if _eh_circulo(r):
-            c = r.mean(axis=0)
-            circulos.append((c, float(np.linalg.norm(r - c, axis=1).mean())))
-            continue
-        for a, b in zip(r, np.roll(r, -1, axis=0)):
-            if np.linalg.norm(b - a) > 1e-4:
-                k = tuple(sorted((tuple(np.round(a, 3)), tuple(np.round(b, 3)))))
-                conta[k] = conta.get(k, 0) + 1
-                linhas.append((k, a, b))
-    return [(a, b) for k, a, b in linhas if conta[k] == 1], circulos
-
-
-def gravar_perfil(sw, anel_mm: list, arquivo: Path) -> str:
-    """Perfil de soldagem (.sldlfp) com o contorno no plano frontal (origem = linha do membro). Devolve a configuração
-    a passar ao membro: "" — com uma configuração só, o SOLIDWORKS não aceita o nome dela ("default")."""
-    from . import sw_invoca as I
-    from .sw_com import prop
-    doc = _nova_peca(sw)
-    try:
-        skm = doc.SketchManager
-        doc.ClearSelection2(True)
-        _plano_frontal(doc).Select2(False, 0)
-        skm.InsertSketch(True)
-        skm.AddToDB, skm.AutoSolve = True, False
-        linhas, circulos = segmentos_perfil(anel_mm)
-        for c, raio in circulos:
-            I.chamar(skm, "skm", "CreateCircleByRadius", float(c[0]) / 1000.0, float(c[1]) / 1000.0, 0.0,
-                     raio / 1000.0)
-        for a, b in linhas:
-            I.chamar(skm, "skm", "CreateLine", float(a[0]) / 1000.0, float(a[1]) / 1000.0, 0.0,
-                     float(b[0]) / 1000.0, float(b[1]) / 1000.0, 0.0)
-        skm.AddToDB, skm.AutoSolve = False, True
-        skm.InsertSketch(True)
-        arquivo.parent.mkdir(parents=True, exist_ok=True)
-        e = doc.SaveAs3(str(arquivo), 0, 1)
-        if e or not arquivo.exists():
-            raise RuntimeError(f"o SOLIDWORKS não gravou o perfil {arquivo.name} (erro {e})")
-        return ""
-    finally:
-        sw.CloseDoc(prop(doc, "GetTitle"))
 
 
 def _props(mgr, valores):
