@@ -22,7 +22,10 @@
   "flexível (NBR 6118 22.6.1: h < (A − a0)/3)": "flexible (NBR 6118 22.6.1: h < (A − a0)/3)",
   "Pedestal": "Pedestal",
   "Apoio na análise": "Apoyo en el análisis",
-  "Combinação já majorada (ELU): os esforços da análise já são de cálculo; para o solo, o tombamento e o escorregamento a reação foi dividida por 1,4.": "Combinación ya mayorada (ELU): los esfuerzos del análisis ya son de cálculo; para el suelo, el vuelco y el deslizamiento la reacción se dividió por 1,4."
+  "Combinação já majorada (ELU): os esforços da análise já são de cálculo; para o solo, o tombamento e o escorregamento a reação foi dividida por 1,4.": "Combinación ya mayorada (ELU): los esfuerzos del análisis ya son de cálculo; para el suelo, el vuelco y el deslizamiento la reacción se dividió por 1,4.",
+  "no eixo da barra": "en el eje de la barra",
+  "Posição da barra no ressalto (ex; ey)": "Posición de la barra en el pedestal (ex; ey)",
+  "Distância dos chumbadores às faces (−X; +X; −Y; +Y)": "Distancia de los pernos de anclaje a las caras (−X; +X; −Y; +Y)"
  },
  "modelos": {
   "Sapata que governa: apoio {} — {}; combinação {}.": "Zapata que gobierna: apoyo {0} — {1}; combinación {2}.",
@@ -49,6 +52,7 @@
   "{} mm, γs = {} kN/m³": "{0} mm, γs = {1} kN/m³",
   "Combinação de serviço: esforços majorados por γf = {} na flexão, na punção e na ancoragem.": "Combinación de servicio: esfuerzos mayorados por γf = {0} en la flexión, el punzonamiento y el anclaje.",
   "Combinações de serviço ({}): esforços majorados por γf = {}.": "Combinaciones de servicio ({0}): esfuerzos mayorados por γf = {1}.",
-  "Combinação já majorada (ELU) ({}): esforços usados como saem da análise.": "Combinación ya mayorada (ELU) ({0}): esfuerzos usados tal como salen del análisis."
+  "Combinação já majorada (ELU) ({}): esforços usados como saem da análise.": "Combinación ya mayorada (ELU) ({0}): esfuerzos usados tal como salen del análisis.",
+  ", barra a ({}; {}) mm do centro": ", barra a ({0}; {1}) mm del centro"
  }
 }

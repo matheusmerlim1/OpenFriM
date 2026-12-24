@@ -55,8 +55,10 @@ PADRAO = {"tipo": "pos", "linhas": 2, "colunas": 2, "sx": 200.0, "sy": 200.0, "d
           "graute": False, "fator": None, "produto": None, "auto_criterio": "diametro", "auto_tipos": "todos",
           "carga_fs": "estatica", "ligacao": "placa", "n": 4, "n_auto": False, "raio": None, "r_membro": None,
           "bx": 300.0, "by": 300.0, "hp": 300.0, "laje": 150.0, "ponta": "reto", "eh": None, "n0134": False,
-          "solda_b": 5.0, "solda_lw": 100.0, "solda_eletrodo": "E70", "solda_linhas": 2}
+          "solda_b": 5.0, "solda_lw": 100.0, "solda_eletrodo": "E70", "solda_linhas": 2,
+          "ex": 0.0, "ey": 0.0}
 # n0134: aplicar também os mínimos da Petrobras N-0134 (nucleo/chumbadores_minimos; desligado = ACI 318-19 17.9)
+# ex, ey: posição do eixo da barra em relação ao centro do ressalto (mm; 0 = centrado; ex. barra na quina)
 # solda_*: solda chumbador–membro no ressalto (perna, comprimento, eletrodo, filetes; nucleo/chumbadores_solda)
 # vergalhão (material CA-50): ponta "reto" ou "gancho" e eh (mm, comprimento do gancho; None = 4,5·d)
 # ligação (nucleo/chumbadores_geom): "placa" = placa de base (linhas × colunas, sx, sy, borda, ha digitados);

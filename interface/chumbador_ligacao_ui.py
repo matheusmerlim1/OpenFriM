@@ -53,6 +53,7 @@ class LigacaoChumbadorMixin:
     def _linhas_ressalto(self, f1: QFormLayout, d: dict):
         """Ressalto: quantidade em circunferência (ou automática) e o raio (automático = meia seção + d/2)."""
         self.cb_n = QComboBox()
+        self.cb_n.addItem("1 chumbador (no eixo da barra)", 1)
         for q in G.QTDS:
             self.cb_n.addItem(f"{q} chumbadores em volta da barra", q)
         self.cb_n.setCurrentIndex(max(0, self.cb_n.findData(int(d["n"]))))

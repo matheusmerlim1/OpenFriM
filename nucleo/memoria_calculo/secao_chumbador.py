@@ -51,6 +51,12 @@ def _adotado(doc, r: dict) -> None:
                 ["Laje sob o ressalto",
                  f"{float(ch.get('laje') or 0):.0f} mm (espessura ha = {float(ch['ha']):.0f} mm)"],
                 ["Raio dos chumbadores", f"{G.raio(ch):.0f} mm"]]
+        ex, ey = G.excentricidade(ch)
+        if ex or ey:                                       # barra fora do centro do ressalto (ex. na quina)
+            c = G.bordas(ch)
+            lin += [["Posição da barra no ressalto (ex; ey)", f"{ex:.0f}; {ey:.0f} mm"],
+                    ["Distância dos chumbadores às faces (−X; +X; −Y; +Y)",
+                     "; ".join(f"{c[k]:.0f}" for k in G.FACES) + " mm"]]
     elif G.laje(ch):
         lin += [["Ligação", "direto na laje, barra soldada nos chumbadores (sem chapa nem ressalto)"],
                 ["Laje", f"{float(ch['laje']):.0f} mm (espessura ha = {float(ch['ha']):.0f} mm)"],

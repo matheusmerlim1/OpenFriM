@@ -75,7 +75,10 @@
   "M análise": "M análisis",
   "3 Treliça e pau de carga › Analisar abraçadeiras, com a abraçadeira escolhida": "3 Cercha y pluma de carga › Analizar abrazaderas, con la abrazadera elegida",
   "Pau de carga e andaime: treliça de N tubos, torre, andaime, contraventamento, ajuste tubo a tubo, cabos, cargas e verificação pela EN 12811-1": "Pluma de carga y andamio: cercha de N tubos, torre, andamio, arriostramiento, ajuste tubo a tubo, cables, cargas y verificación por la EN 12811-1",
-  "Tubos soltos do andaime (lidos do SOLIDWORKS, um ao lado do outro): nó em cada eixo e uma barra curta = abraçadeira em cada encontro de tubos encostados": "Tubos sueltos del andamio (leídos de SOLIDWORKS, uno al lado del otro): un nudo en cada eje y una barra corta = abrazadera en cada encuentro de tubos en contacto"
+  "Tubos soltos do andaime (lidos do SOLIDWORKS, um ao lado do outro): nó em cada eixo e uma barra curta = abraçadeira em cada encontro de tubos encostados": "Tubos sueltos del andamio (leídos de SOLIDWORKS, uno al lado del otro): un nudo en cada eje y una barra corta = abrazadera en cada encuentro de tubos en contacto",
+  "1 chumbador (no eixo da barra)": "1 perno de anclaje (en el eje de la barra)",
+  "Barra no ressalto, ex (em X):": "Barra en el pedestal, ex (en X):",
+  "Barra no ressalto, ey (em Y):": "Barra en el pedestal, ey (en Y):"
  },
  "modelos": {
   "Dados da sapata inválidos: {}": "Datos de la zapata inválidos: {0}",
@@ -121,6 +124,7 @@
   "Ir para a correção: {}.": "Ir a la corrección: {0}.",
   "ρ = {} kg/m³ (NBR 6118 8.2.2 e NBR 8800 4.5.3.1 e)) adotado como {} kN/m³, o mesmo γ do material concreto do programa": "ρ = {0} kg/m³ (NBR 6118 8.2.2 y NBR 8800 4.5.3.1 e)) adoptado como {1} kN/m³, el mismo γ del material hormigón del programa",
   "{} — cria {}; Editar… muda a armadura": "{0} — crea {1}; Editar… cambia la armadura",
-  "<b>{}</b>  (fck {} MPa)": "<b>{0}</b>  (fck {1} MPa)"
+  "<b>{}</b>  (fck {} MPa)": "<b>{0}</b>  (fck {1} MPa)",
+  "Posição do eixo da barra em relação ao centro do ressalto, em {} (0 = centrada; ex. pilar treliçado num ressalto único: cada montante fora do centro)": "Posición del eje de la barra respecto al centro del pedestal, en {0} (0 = centrada; p. ej. columna reticulada sobre un pedestal único: cada montante fuera del centro)"
  }
 }

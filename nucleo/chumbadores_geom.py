@@ -20,6 +20,11 @@ soldado(ch): ressalto ou laje (chumbadores em circunferência soldados na barra)
 Meia seção da barra (r_membro, posto por nucleo/chumbadores.resultados a partir do modelo): tubo (Pipe) = t3/2;
 demais = max(t2, t3)/2. Sem barra conhecida (janela antes da análise): R_MEMBRO_PADRAO.
 
+Barra fora do centro do ressalto (24/dez, pedido "ressalto único 400 × 400 para o pilar treliçado, 1 vergalhão
+por montante, na quina"): ex, ey = posição do eixo da barra em relação ao centro do ressalto (0 = centrado). As
+bordas de cada face, as áreas projetadas, a ruptura da borda ao corte nas duas direções, a ruptura lateral e o
+cobrimento mínimo usam essa posição.
+
 bordas(ch, P): distância das extremidades do conjunto P de chumbadores a cada face ("-x", "+x", "-y", "+y"; None =
 longe). São elas que limitam as áreas projetadas dos cones (ANc, Ac,N) e das rupturas da borda ao corte (AVc)."""
 from __future__ import annotations
@@ -93,11 +98,19 @@ def posicoes(ch: dict) -> np.ndarray:
     return np.array([(x, y) for y in ys for x in xs], float)
 
 
+def excentricidade(ch: dict) -> np.ndarray:
+    """(ex, ey) mm: posição do eixo da barra em relação ao centro do ressalto (zeros fora do ressalto)."""
+    if not ressalto(ch):
+        return np.zeros(2)
+    return np.array([float(ch.get("ex") or 0.0), float(ch.get("ey") or 0.0)])
+
+
 def bordas(ch: dict, P: np.ndarray | None = None) -> dict:
     """{face: distância (mm) do chumbador de P mais perto dela | None = longe} (P = todos se None)."""
     tudo = posicoes(ch)
     P = tudo if P is None else P
     if ressalto(ch):
+        P = np.asarray(P, float) + excentricidade(ch)
         bx, by = float(ch["bx"]) / 2.0, float(ch["by"]) / 2.0
         return {"-x": bx + float(P[:, 0].min()), "+x": bx - float(P[:, 0].max()),
                 "-y": by + float(P[:, 1].min()), "+y": by - float(P[:, 1].max())}
@@ -146,6 +159,7 @@ def linhas_corte(ch: dict, P: np.ndarray) -> list[dict]:
     Laje: só a borda livre +X, se informada (c2 = infinito dos dois lados: laje contínua ao longo da borda)."""
     if laje(ch):
         return _linhas_corte_laje(ch, P)
+    P = np.asarray(P, float) + excentricidade(ch)
     out = []
     for face in FACES:
         k = 0 if face[1] == "x" else 1
@@ -157,7 +171,8 @@ def linhas_corte(ch: dict, P: np.ndarray) -> list[dict]:
             ao = fila[:, 1 - k]
             meia2 = (float(ch["by"]) if k == 0 else float(ch["bx"])) / 2.0
             c2 = (meia2 + float(ao.min()), meia2 - float(ao.max()))
-            out.append({"face": face, "ca1": float(alvo), "c2": c2, "ao_longo": ao, "n": len(fila)})
+            out.append({"face": face, "ca1": float(alvo), "c2": c2, "ao_longo": ao - excentricidade(ch)[1 - k],
+                        "n": len(fila)})
     return [x for x in out if x["ca1"] > 0]
 
 
@@ -195,8 +210,13 @@ def texto(ch: dict) -> str:
     if not soldado(ch):
         return ""
     r = f"R {raio(ch):.0f} mm" if ch.get("raio") or ch.get("r_membro") else "encostados na barra"
+    if int(ch.get("n") or 0) == 1:
+        r = "no eixo da barra"
     if laje(ch):
         return f" na laje de {float(ch['laje']):.0f} mm ({r}), soldados na barra"
+    ex, ey = excentricidade(ch)
+    if ex or ey:
+        r += f", barra a ({ex:.0f}; {ey:.0f}) mm do centro"
     return (f" em ressalto {float(ch['bx']):.0f} × {float(ch['by']):.0f} × {float(ch['hp']):.0f} mm "
             f"({r}), soldados na barra")
 
@@ -210,6 +230,8 @@ def normalizar(c: dict) -> None:
     c["n_auto"] = bool(c.get("n_auto"))
     for k in ("bx", "by", "hp", "laje"):
         c[k] = float(c[k])
+    for k in ("ex", "ey"):
+        c[k] = float(c.get(k) or 0.0)
     for k in ("raio", "r_membro"):
         c[k] = float(c[k]) if c.get(k) not in (None, "") and float(c[k]) > 0 else None
     if not soldado(c):

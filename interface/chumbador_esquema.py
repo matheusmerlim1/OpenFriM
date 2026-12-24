@@ -168,19 +168,20 @@ def _planta_ressalto(E, v, caixa, d, dt):
     tB, tL = f"B = {_n(B)}", f"L = {_n(L)}"
     topo, base, dir_ = E.th + 6, E.th + 12, E.medir(tL)[0] + 16
     inner = (bx + 6, by + topo, bw - 12 - dir_, bh - topo - base)
-    m = max(B, L, 2 * (R + d)) / 2
+    cx, cy = -G.excentricidade(ch)                                   # centro do ressalto (barra na origem)
+    m = max(abs(cx) + B / 2, abs(cy) + L / 2, R + d)
     V = _Vista(inner, -m, m, -m, m, False)
-    E.add("ret", e="concreto", r=(V.x(-B / 2), V.y(L / 2), B * V.k, L * V.k))
+    E.add("ret", e="concreto", r=(V.x(cx - B / 2), V.y(cy + L / 2), B * V.k, L * V.k))
     E.add("circ", e="barra", c=(V.x(0), V.y(0)), r=max(rm * V.k, 3.0))
     r = min(max(d / 2 * V.k, 2.5), 10.0)
     for x, y in P:
         E.add("circ", e="aco", c=(V.x(x), V.y(y)), r=r)
     if len(P):
         E.add("poli", e="cone", p=[(V.x(0), V.y(0)), (V.x(P[0][0]), V.y(P[0][1]))])
-    yc = V.y(-L / 2) + 7
-    E.cota("B", (V.x(-B / 2), yc), (V.x(B / 2), yc), tB, caixa, "abaixo")
-    xc = V.x(B / 2) + 7
-    E.cota("L", (xc, V.y(-L / 2)), (xc, V.y(L / 2)), tL, caixa, "dir")
+    yc = V.y(cy - L / 2) + 7
+    E.cota("B", (V.x(cx - B / 2), yc), (V.x(cx + B / 2), yc), tB, caixa, "abaixo")
+    xc = V.x(cx + B / 2) + 7
+    E.cota("L", (xc, V.y(cy - L / 2)), (xc, V.y(cy + L / 2)), tL, caixa, "dir")
 
 
 def _planta_laje(E, v, caixa, d, P, R, rm):
@@ -256,10 +257,11 @@ def _corte(E, v, caixa, d, dt):
         ch = dict(D.PADRAO, **v)
         xs = sorted({round(float(x), 3) for x in G.posicoes(ch)[:, 0]})
         B, Hp, laje = float(v.get("bx") or 1.0), float(v.get("hp") or 1.0), float(v.get("laje") or 0.0)
-        ha, lim_e, lim_d = Hp + laje, -B / 2, B / 2
+        c0 = -float(G.excentricidade(ch)[0])                        # centro do ressalto (barra no eixo 0)
+        ha, lim_e, lim_d = Hp + laje, c0 - B / 2, c0 + B / 2
         rm = float(ch.get("r_membro") or G.R_MEMBRO_PADRAO)
         topo = -max(float(v.get("solda_lw") or 100.0), 2 * d)
-        xl, xr = -B / 2 - (0.3 * B if laje else 0.05 * B), B / 2 + (0.3 * B if laje else 0.05 * B)
+        xl, xr = c0 - B / 2 - (0.3 * B if laje else 0.05 * B), c0 + B / 2 + (0.3 * B if laje else 0.05 * B)
         borda = bd = None
         quebra_fundo = False
         textos_dir = [f"H = {_n(Hp)}"] + ([f"laje = {_n(laje)}"] if laje else [])
@@ -301,7 +303,7 @@ def _corte(E, v, caixa, d, dt):
             E.add("ret", e="laje", r=(V.x(xl), V.y(Hp), (xr - xl) * V.k, laje * V.k))
             E.quebra_v(V.x(xl), V.y(Hp), V.y(ha))
             E.quebra_v(V.x(xr), V.y(Hp), V.y(ha))
-        E.add("ret", e="concreto", r=(V.x(-B / 2), V.y(0), B * V.k, Hp * V.k))
+        E.add("ret", e="concreto", r=(V.x(c0 - B / 2), V.y(0), B * V.k, Hp * V.k))
         E.add("ret", e="barra", r=(V.x(-rm), V.y(topo), 2 * rm * V.k, -topo * V.k))
     elif lj:
         E.add("ret", e="concreto", r=(V.x(xl), V.y(0), (xr - xl) * V.k, ha * V.k))
@@ -337,7 +339,7 @@ def _corte(E, v, caixa, d, dt):
     xd = V.x(xr) + 7
     if res:
         E.cota("H", (xd, V.y(0)), (xd, V.y(Hp)), textos_dir[0], caixa, "dir",
-               ref=[(V.x(B / 2), V.y(0)), (V.x(B / 2), V.y(Hp))])
+               ref=[(V.x(c0 + B / 2), V.y(0)), (V.x(c0 + B / 2), V.y(Hp))])
         if laje:
             E.cota("laje", (xd, V.y(Hp)), (xd, V.y(ha)), textos_dir[1], caixa, "dir")
     elif lj:

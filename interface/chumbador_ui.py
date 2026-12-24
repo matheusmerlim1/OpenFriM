@@ -152,6 +152,12 @@ class DialogoChumbador(LigacaoChumbadorMixin, QDialog):
         self.sp_hp, self.sp_laje = _spin(1, 1e5, " mm", 1, d["hp"]), _spin(0, 1e5, " mm", 1, d["laje"])
         f2.addRow("Ressalto B (em X):", self.sp_bx)
         f2.addRow("Ressalto L (em Y):", self.sp_by)
+        self.sp_ex, self.sp_ey = _spin(-1e5, 1e5, " mm", 1, d["ex"]), _spin(-1e5, 1e5, " mm", 1, d["ey"])
+        for w, eixo in ((self.sp_ex, "X"), (self.sp_ey, "Y")):
+            w.setToolTip(f"Posição do eixo da barra em relação ao centro do ressalto, em {eixo} (0 = centrada; "
+                         "ex. pilar treliçado num ressalto único: cada montante fora do centro)")
+        f2.addRow("Barra no ressalto, ex (em X):", self.sp_ex)
+        f2.addRow("Barra no ressalto, ey (em Y):", self.sp_ey)
         f2.addRow("Altura do ressalto H:", self.sp_hp)
         f2.addRow("Laje sob o ressalto:", self.sp_laje)
         self.sp_laje.setToolTip("Espessura da laje/piso sob o ressalto: espessura do concreto ha = H + laje")
@@ -199,7 +205,8 @@ class DialogoChumbador(LigacaoChumbadorMixin, QDialog):
         for w in (self.cb_tipo, self.cb_d, self.cb_n, self.cb_ponta):
             w.currentIndexChanged.connect(lambda *_: self._atualizar())
         for w in (self.sp_linhas, self.sp_colunas, self.sp_sx, self.sp_sy, self.sp_hef, self.sp_fc, self.sp_borda,
-                  self.sp_ha, self.sp_np, self.sp_raio, self.sp_bx, self.sp_by, self.sp_hp, self.sp_laje, self.sp_eh):
+                  self.sp_ha, self.sp_np, self.sp_raio, self.sp_bx, self.sp_by, self.sp_hp, self.sp_laje, self.sp_eh,
+                  self.sp_ex, self.sp_ey):
             w.valueChanged.connect(lambda *_: self._atualizar())
         self.ck_nauto.toggled.connect(lambda *_: self._atualizar())
         SU.conectar(self, self._atualizar)
@@ -219,7 +226,7 @@ class DialogoChumbador(LigacaoChumbadorMixin, QDialog):
             f1.setRowVisible(w, sold)
         f2.setRowVisible(self.sp_borda, not res)
         f2.setRowVisible(self.sp_ha, not sold)
-        for w in (self.sp_bx, self.sp_by, self.sp_hp):
+        for w in (self.sp_bx, self.sp_by, self.sp_hp, self.sp_ex, self.sp_ey):
             f2.setRowVisible(w, res)
         for w in (self.sp_laje, *SU.widgets(self)):
             f2.setRowVisible(w, sold)
@@ -304,7 +311,7 @@ class DialogoChumbador(LigacaoChumbadorMixin, QDialog):
                 "ligacao": self.cb_lig.currentData(), "n": self.cb_n.currentData(),
                 "n_auto": self.ck_nauto.isChecked(), "raio": self.sp_raio.value() or None,
                 "bx": self.sp_bx.value(), "by": self.sp_by.value(), "hp": self.sp_hp.value(),
-                "laje": self.sp_laje.value(), "ponta": self.cb_ponta.currentData(), "eh": self.sp_eh.value() or None,
+                "ex": self.sp_ex.value(), "ey": self.sp_ey.value(), "laje": self.sp_laje.value(), "ponta": self.cb_ponta.currentData(), "eh": self.sp_eh.value() or None,
                 **SU.valores(self)}
 
     def _atualizar(self):

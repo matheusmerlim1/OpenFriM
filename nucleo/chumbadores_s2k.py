@@ -1,7 +1,9 @@
 """Gravação dos chumbadores no .$2k (tabela OPENSEES INTERFACE - CHUMBADORES; o arquivo só do SAP2000 não leva).
 Colunas de 21/dez: Produto, AutoCriterio, AutoTipos, CargaFs; ligação (Ligacao, N, NAuto, Raio, Bx, By, Hp, Laje) —
 arquivo sem elas = placa de base, genérico; Ligacao=laje (24/dez) = direto na laje (ha = Laje). Vergalhão
-(21/dez): Ponta (reto/gancho), Eh (mm; 0 = 4,5·d) — arquivo sem elas = reto; Material "CA-50" e Diametro "V16" etc. nas colunas de sempre. Mínimos da N-0134 (N0134) e solda
+(21/dez): Ponta (reto/gancho), Eh (mm; 0 = 4,5·d) — arquivo sem elas = reto; Material "CA-50" e Diametro "V16"
+etc. nas colunas de sempre. Ex, Ey (24/dez): posição da barra no ressalto (mm; arquivo sem elas = centrada).
+Mínimos da N-0134 (N0134) e solda
 barra–membro do ressalto (SoldaB, SoldaLw, Eletrodo, SoldaLinhas), 21/dez — arquivo sem elas = sem N-0134 (mínimos do
 ACI 318-19 17.9) e a solda padrão. Reexportado por nucleo/chumbadores."""
 from __future__ import annotations
@@ -30,7 +32,8 @@ def linhas_s2k(m, nome_junta) -> list[dict]:
                     "Eletrodo": ch.get("solda_eletrodo", D.PADRAO["solda_eletrodo"]),
                     "SoldaLinhas": int(ch.get("solda_linhas", D.PADRAO["solda_linhas"])),
                     **{c: float(ch.get(k, D.PADRAO[k])) for k, c in (("bx", "Bx"), ("by", "By"), ("hp", "Hp"),
-                                                                       ("laje", "Laje"))}})
+                                                                       ("laje", "Laje"))},
+                    "Ex": float(ch.get("ex") or 0.0), "Ey": float(ch.get("ey") or 0.0)})
     return out
 
 
@@ -62,6 +65,8 @@ def _ligacao(r: dict) -> dict:
     for k, c in (("bx", "Bx"), ("by", "By"), ("hp", "Hp"), ("laje", "Laje")):
         v = r.get(c)
         out[k] = D.PADRAO[k] if v in (None, "") else float(str(v).replace(",", "."))
+    for k, c in (("ex", "Ex"), ("ey", "Ey")):                     # barra fora do centro do ressalto (24/dez)
+        out[k] = float(str(r.get(c) or 0).replace(",", "."))
     return out
 
 
