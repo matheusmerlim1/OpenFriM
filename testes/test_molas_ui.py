@@ -66,7 +66,8 @@ def test_motores_sem_mola_sugerem_opensees():
 def viga(j):  # noqa: F811
     j.novo("viga")
     j.escolher_unidades("kN, m")
-    j.editor.carregar_tudo()
+    while j.editor._pendentes:                                     # abas que ficaram para depois, já preenchidas
+        j.editor._pendentes.popitem()[1]()
     f = sorted(j.proj.sap.barras)[0]
     j.selecionar(f)
     yield j, f
@@ -171,7 +172,8 @@ def test_rotula_pelo_combo_mantem_a_mola_e_desfaz(viga):
     _digitar(jan.editor.cx_molas, "M3I", "2500")
     _digitar(jan.editor.cx_molas, "M2I", "")
     jan.editor.aplicar_molas([f])
-    jan.editor._barra_campo(f, "rel_j", "M2 + M3 (rótula)")         # combo "Rótula fim": a mola de I fica
+    jan.editor._marco_desfazer()
+    jan.editor._definir_campo_barra(f, "rel_j", "M2 + M3 (rótula)") and jan.editor._editou()         # combo "Rótula fim": a mola de I fica
     b = jan.proj.sap.barras[f]
     assert b["rel_j"] == ("M2J", "M3J") and b["mola"] == {"M3I": pytest.approx(2.5e9)}
     assert jan.desfazer()

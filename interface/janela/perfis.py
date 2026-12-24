@@ -23,14 +23,6 @@ class PerfisMixin:
                 return True
         return False
 
-    def barra_por_coordenadas(self):
-        """Membro por coordenadas (19/dez; 22/dez: num botão só com o Membro estrutural, como no SOLIDWORKS): abre o
-        PropertyManager do Membro estrutural já no modo "Por coordenadas", com o cursor no X do início."""
-        if not self.proj:
-            self.novo()
-        self.esb.abrir_membro(modo="coord")
-        return True
-
     def editar_material(self, chave, escolher=None):
         """Editar material (SW): diálogo Material para as barras do membro (ou de todos os membros); OK troca."""
         from interface.material_ui import escolher_material

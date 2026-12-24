@@ -54,7 +54,8 @@ def test_viga_em_4_barras_flecha_do_vao_inteiro(j):
     m = desenhar(j, XZ, [((k * L / n, 0), L / n, 0) for k in range(n)])
     fixar(j, [(0, 0, 0), (L, 0, 0)], "Garfo (U1 U2 U3 R1)")
     distribuida(j, "Q", [((k + 0.5) * L / n, 0, 0) for k in range(n)], q)
-    j.editor._tipo_padrao("Q", "Live")
+    j.editor.m.padroes["Q"].tipo = "Live"
+    j.editor._editou()
     antes = dict(m.combos)
     rods, geradas = FE.rodadas_servico(j.proj)
     assert geradas and m.combos == antes and not any(c.startswith("ELS-") for c, _ in j.proj.rodadas)
