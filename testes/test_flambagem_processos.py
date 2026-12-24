@@ -162,3 +162,19 @@ def test_galpao_medio_mais_rapido_em_processos(tmp_path, monkeypatch):
     t_ser = time.perf_counter() - t
     _iguais(rs, rp)
     assert t_par < 0.8 * t_ser, (t_par, t_ser)
+
+
+
+def test_falha_de_pool_ja_fechado_nao_trava_os_lotes_seguintes(monkeypatch):
+    """Thread de outro lote que pega o pool depois de fechado (RuntimeError no submit, e um lote novo já aberto)
+    não marca o lote novo como falho."""
+    novo = object()
+
+    class _Fechado(_Quebrado):
+        def submit(self, *a, **k):
+            FPR._ativo.clear()
+            FPR._ativo.update(ex=novo, falhou=False)     # o dono fechou e outro lote abriu o seu
+            raise RuntimeError("cannot schedule new futures after shutdown")
+    monkeypatch.setattr(FPR, "_ativo", {"ex": _Fechado(), "falhou": False})
+    assert FPR.resolver(None, None, None, 5, 600) is None
+    assert FPR._ativo == {"ex": novo, "falhou": False}

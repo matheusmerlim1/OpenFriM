@@ -61,8 +61,8 @@ def processos(n_tarefas: int, n_gdl: int, ram_mb: float | None = None, nucleos: 
     """Quantos processos: 1/6 da RAM livre no total, um núcleo livre, até n_tarefas; 1 = serial (modelo pequeno,
     navegador, OPENFRIM_SEM_PARALELO ou OPENFRIM_FLAMB_SERIAL)."""
     from . import paralelo as PA
-    if (n_tarefas <= 1 or n_gdl < GDL_MIN or n_gdl * n_tarefas < TOTAL_MIN or sys.platform == "emscripten" or os.environ.get("OPENFRIM_SEM_PARALELO")
-            or os.environ.get("OPENFRIM_FLAMB_SERIAL")):
+    if (n_tarefas <= 1 or n_gdl < GDL_MIN or n_gdl * n_tarefas < TOTAL_MIN or sys.platform == "emscripten"
+            or os.environ.get("OPENFRIM_SEM_PARALELO") or os.environ.get("OPENFRIM_FLAMB_SERIAL")):
         return 1
     ram = PA.ram_livre_mb() if ram_mb is None else ram_mb
     por_ram = int(ram / PA.FRACAO_RAM // mb_por_processo(n_gdl))
@@ -72,9 +72,9 @@ def processos(n_tarefas: int, n_gdl: int, ram_mb: float | None = None, nucleos: 
 
 def _aquecer() -> tuple[int, str | None]:
     """Tarefa de aquecimento: carrega o scipy no trabalhador; (pid, OPENBLAS_NUM_THREADS) para os testes."""
-    import importlib
-    for m in ("scipy.sparse.linalg", "nucleo.flambagem_esparsa", "nucleo.solver_rapido"):
-        importlib.import_module(m)
+    from scipy.sparse.linalg import eigsh
+    from . import flambagem_esparsa, solver_rapido
+    del eigsh, flambagem_esparsa, solver_rapido                # só carregados (import normal: o exe empacota)
     return os.getpid(), os.environ.get("OPENBLAS_NUM_THREADS")
 
 
@@ -150,7 +150,8 @@ def resolver(K, KG, livre, n_modos: int, gdl_esparso: int):
     try:
         lam, modos, pico = ex.submit(_tarefa, K, KG, livre, n_modos, gdl_esparso).result()
     except (BrokenExecutor, RuntimeError, OSError):   # pool quebrado/fechado: o resto do lote em série
-        _ativo["falhou"] = True
+        if _ativo.get("ex") is ex:                     # (fechado por outro lote que terminou: não marca o novo)
+            _ativo["falhou"] = True
         return None
     except Exception:  # noqa: BLE001 — erro da conta no trabalhador: refeita aqui (o mesmo erro sobe daqui)
         return None
