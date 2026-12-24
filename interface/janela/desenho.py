@@ -282,8 +282,8 @@ class DesenhoMixin(DesenhoModeloMixin):
                                     color="#37474f", line_width=1, pickable=False, name="diagrama_contorno")
                     cab += " — diagrama"
                 if solidos is not None:
-                    alvo = solidos.compute_normals(split_vertices=True, feature_angle=30.0, auto_orient_normals=False,
-                                                   consistent_normals=False)
+                    from interface.janela.solidos_base import com_normais
+                    alvo = com_normais(self, solidos)         # geometria das normais guardada (rodada 20)
                     alvo.point_data[titulo] = alvo.point_data["resultado"]
                 msk = None if diag_geral else self._mascara_filtro(escalares, g)
                 if msk is not None:                           # filtro: fora dele, cinza (como o SW Simulation)
