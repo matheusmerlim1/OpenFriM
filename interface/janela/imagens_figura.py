@@ -2,11 +2,40 @@
 (imagens_memoria) e as do PowerPoint (imagens_pptx). Saiu de janela/relatorio.py na rodada 12 de tempo (23/dez), com o
 plotter fora da tela reaproveitado entre as figuras de um lote (interface.janela.plotter_lote)."""
 from __future__ import annotations
+from collections.abc import Mapping
 from pathlib import Path
 from interface.janela import plotter_lote as PL
 
 
 TAM_ROTULO_FIG = 30           # px no PNG de 1600 px que vai a 15,5 cm no Word ≈ 9 pt
+
+
+class FigurasAdiadas(Mapping):
+    """{chave: arquivo} das figuras da memória em que parte só é desenhada quando lida (rodada 26 de tempo: as 140
+    figuras "vista:combinação" de 70 combinações eram todas desenhadas e a memória usava poucas). Ler a chave
+    desenha (uma vez); `in`, len e a ordem das chaves são as de antes."""
+
+    def __init__(self, prontas: dict):
+        self._prontas, self._adiadas, self._ordem = prontas, {}, list(prontas)
+
+    def adiar(self, chave: str, fazer) -> None:
+        self._adiadas[chave] = fazer
+        self._ordem.append(chave)
+
+    def __getitem__(self, chave):
+        fazer = self._adiadas.pop(chave, None)
+        if fazer is not None:
+            fazer()                                      # grava em _prontas (img)
+        return self._prontas[chave]
+
+    def __contains__(self, chave) -> bool:
+        return chave in self._prontas or chave in self._adiadas
+
+    def __iter__(self):
+        return iter(list(self._ordem))
+
+    def __len__(self) -> int:
+        return len(self._ordem)
 
 
 class ImagensFiguraMixin:
@@ -173,6 +202,7 @@ class ImagensFiguraMixin:
         def img(chave, combo, vista, **kw):
             arq = pasta / f"{self.proj._seguro(chave.replace(':', ' - '))}.png"
             fig[chave] = self.imagem_analise(arq, combo, vista, **kw)
+            return fig[chave]
 
         img("iso", base, "Modelo (seções)", camera="iso")
         img("planta", base, "Modelo (seções)", camera="xy")
@@ -207,7 +237,9 @@ class ImagensFiguraMixin:
         for c in servico or []:
             if c in nomes:
                 img(f"servico:{c}", c, "Deformada", camera="iso", escala_def=0.0)
-        for c in combos:
+        out = FigurasAdiadas(fig)                        # r26: cada vista × combinação só quando a memória a usa
+        for c in combos:                                 # (pior combinação, flechas; o Apêndice leva as 4 vistas)
             for v in vistas:
-                img(f"{v}:{c}", c, v, camera="iso", escala_def=None if deformada else 0.0)
-        return fig
+                out.adiar(f"{v}:{c}", lambda k=f"{v}:{c}", c=c, v=v: img(k, c, v, camera="iso",
+                                                                          escala_def=None if deformada else 0.0))
+        return out
