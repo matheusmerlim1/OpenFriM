@@ -106,8 +106,11 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
                                         lambda a: _tipo_area(m, a))
     nas_barras = pontos_nas_barras(m, malhas)
     ligados = {b[k] for b in m.barras.values() for k in ("i", "j")} | {j for v in internos.values() for _, j in v}
-    links_barra, links_vinc, unir, mapa["avisos"] = _links_para_analise(m)
+    from nucleo import links_mola as LM               # link de comprimento nulo com rigidez até o chão: mola
+    lks_mola = LM.links(m) if m.links else {}
+    links_barra, links_vinc, unir, mapa["avisos"] = _links_para_analise(m, lks_mola)
     ligados |= {m.links[k][c] for k, _ in links_barra + links_vinc for c in ("i", "j")}
+    ligados |= {j for par in lks_mola.values() for j in par}
     ligados |= {m.links[k][c] for k in m.links if m.links[k].get("cinta") for c in ("i", "j")}   # nucleo/cintas
     ligados |= {j for par in unir for j in par}
     ligados |= {j for a in m.areas.values() if _tipo_area(m, a) in AR.COM_RIGIDEZ for j in a["nos"]}
@@ -142,6 +145,7 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
     mapa["inativos"] = sorted(j for j in m.juntas if not any(x in ligados for x in grupo[raiz(j)]))
     from nucleo.sapatas_molas import aplicar as _molas_sapatas      # sapata com molas: apoio elástico (22/dez)
     _molas_sapatas(m, mod, mapa)
+    LM.aplicar(m, mod, mapa, lks_mola)
     for k, gdl in links_vinc:                        # link de comprimento nulo que não prende tudo: GDL iguais
         lk = m.links[k]
         mod.vinculos.append((mapa["juntas"][lk["i"]], mapa["juntas"][lk["j"]], gdl))
@@ -316,16 +320,17 @@ def _guardado(cache: dict | None, nome: str, conta):
     return cache[ch]
 
 
-def _links_para_analise(m: ModeloSAP):
+def _links_para_analise(m: ModeloSAP, molas=()):
     """Links → (com comprimento [(nº, 6 bool)], comprimento nulo parcial [(nº, 6 bool MASTAN2)], pares a unir,
-    avisos). Ligado = fixo ou com rigidez (o solver não tem mola: rigidez finita vira rígida)."""
+    avisos). Ligado = fixo ou com rigidez (rigidez finita vira rígida, menos no link até o chão — molas, os nºs dos
+    links de nucleo/links_mola, que ficam fora daqui)."""
     barra, vinc, unir, avisos = [], [], [], []
 
     def aviso(t):
         if t not in avisos:
             avisos.append(t)
     for k, lk in sorted(m.links.items()):
-        if lk["i"] not in m.juntas or lk["j"] not in m.juntas:
+        if lk["i"] not in m.juntas or lk["j"] not in m.juntas or k in molas:
             continue
         pr = m.props_link.get(lk.get("prop")) or {"tipo": "Linear", "gdl": [True] * 6}
         nome = m.nome_link(k)
