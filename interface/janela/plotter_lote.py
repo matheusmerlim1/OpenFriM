@@ -64,6 +64,20 @@ def devolver(j, pl) -> None:
         pl.close()
 
 
+def recomecar_camera(j, pl) -> bool:
+    """Mesmo desenho em outro ângulo (r26, imagens do PowerPoint em 4 ângulos): só a câmera volta à do plotter
+    novo e o plotter fica "ainda não desenhado", como depois de zerar + desenhar. False = plotter fora do lote."""
+    item = next((v for v in (getattr(j, "_plotters_lote", None) or {}).values() if v[0] is pl), None)
+    if item is None:
+        return False
+    _, cam, camera_set, _ = item
+    pl.renderer.GetActiveCamera().DeepCopy(cam)
+    pl.renderer.camera_set = camera_set
+    pl._first_time = True
+    pl._rendered = False
+    return True
+
+
 def zerar(pl, cam, camera_set: bool, camadas: int) -> None:
     """O plotter volta ao estado de um pv.Plotter(off_screen=True) recém-criado (do que as figuras mudam)."""
     pl.clear()
