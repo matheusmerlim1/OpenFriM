@@ -156,8 +156,37 @@ class _Doc:
         f.add_run(" de ")
         self.campo(f, "NUMPAGES", "1")
 
+    def estilo_id(self, nome: str, tipo):
+        """style_id do estilo pelo nome (None = o padrão do tipo), como o python-docx faz a cada p.style = nome —
+        lá uma busca XPath em todos os estilos (~1 ms cada, centenas por memória); aqui uma vez por documento (r28).
+        Estilo que não existe: KeyError, como lá."""
+        g = self.__dict__.setdefault("_estilos", {})
+        k = (nome, tipo)
+        if k not in g:
+            try:
+                g[k] = self.d.part.get_style_id(nome, tipo)
+            except KeyError as e:
+                g[k] = e
+        if isinstance(g[k], KeyError):
+            raise g[k]
+        return g[k]
+
+    def _par_estilo(self, texto, nome: str):
+        """document.add_paragraph(texto, style=nome) com o style_id guardado (mesmo XML)."""
+        from docx.enum.style import WD_STYLE_TYPE
+        p = self.d.add_paragraph(texto)
+        p._p.style = self.estilo_id(nome, WD_STYLE_TYPE.PARAGRAPH)
+        return p
+
+    def _tabela_grade(self, t):
+        """t.style = "Table Grid" com o style_id guardado."""
+        from docx.enum.style import WD_STYLE_TYPE
+        t._tbl.tblStyle_val = self.estilo_id("Table Grid", WD_STYLE_TYPE.TABLE)
+
     def titulo(self, texto, nivel=1):
-        return self.d.add_heading(texto, nivel)
+        if not 0 <= nivel <= 9:
+            return self.d.add_heading(texto, nivel)               # o erro do python-docx
+        return self._par_estilo(texto, "Title" if nivel == 0 else f"Heading {nivel}")
 
     def par(self, texto="", negrito=False, italico=False):
         p = self.d.add_paragraph()
@@ -167,7 +196,7 @@ class _Doc:
         return p
 
     def item(self, texto):
-        return self.d.add_paragraph(texto, style="List Bullet")
+        return self._par_estilo(texto, "List Bullet")
 
     def eq(self, expr, sufixo=""):
         return bloco(self.d, expr, sufixo)
@@ -191,7 +220,8 @@ class _Doc:
         self.campo(p, f"SEQ {tipo} \\* ARABIC", str(n)).bold = True
         p.add_run(f" – {texto}")
         try:
-            p.style = self.d.styles["Caption"]
+            from docx.enum.style import WD_STYLE_TYPE
+            p._p.style = self.estilo_id("Caption", WD_STYLE_TYPE.PARAGRAPH)
         except KeyError:
             pass
         return n
@@ -221,7 +251,7 @@ class _Doc:
             return self._tabela_dupla(titulo, cab, linhas, f2)
         self.legenda("Tabela", titulo, junto=True)
         t = self.d.add_table(rows=1, cols=len(cab))   # as linhas: preencher
-        t.style = "Table Grid"
+        self._tabela_grade(t)
         t.alignment = WD_TABLE_ALIGNMENT.CENTER
         larg = larg or larguras_conteudo(cab, linhas, fonte, self.largura_util)
         from nucleo.docx_tabela import preencher       # mesmo XML, sem o O(n²) de t.cell (18/dez)
@@ -244,7 +274,7 @@ class _Doc:
         fora.alignment = WD_TABLE_ALIGNMENT.CENTER
         for k, parte in enumerate((linhas[:meio], linhas[meio:])):
             t = fora.cell(0, k).add_table(rows=1, cols=len(cab))
-            t.style = "Table Grid"
+            self._tabela_grade(t)
             preencher(t, [cab] + parte, fonte, larg)
             _fixar_larguras(t, larg)
             _cabecalho_repetido(t)
