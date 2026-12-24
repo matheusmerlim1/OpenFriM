@@ -9,7 +9,7 @@ onde ele se afasta do texto da norma ou do manual dele:
   λr = 1,49·√(E/Fy), c1 = 0,18 e c2 = (1 − √(1 − 4·c1))/(2·c1) em cada parede (os coeficientes do elemento
   enrijecido genérico, não os 1,40 / 0,20 / 1,38 da parede de HSS da Tab. E7.1);
 - flexão (F7), nos dois eixos com as mesmas fórmulas: escoamento Mp = Fy·Z; mesa não compacta (λp = 1,12·√(E/Fy),
-  λr = 1,40·√(E/Fy)) Mp − (Mp − Fy·S)(3,57·λ·√(Fy/E) − 4,0); mesa esbelta Fy·Seff com
+  λr = 1,49·√(E/Fy), não 1,40) Mp − (Mp − Fy·S)(3,57·λ·√(Fy/E) − 4,0); mesa esbelta Fy·Seff com
   be = 1,92·t·√(E/Fy)·(1 − 0,34/λ·√(E/Fy)) ≤ b (o 0,34 da edição 2005) e Seff na fibra comprimida da seção sem a
   parte não efetiva da mesa (linha neutra deslocada); alma (λp = 2,42·√(E/Fy)) não compacta OU esbelta
   Mp − (Mp − Fy·S)(0,305·λ·√(Fy/E) − 0,738); sem flambagem lateral com torção;
@@ -39,14 +39,14 @@ def esbeltez(sec) -> tuple[float, float]:
 
 
 def classe(sec, E, Fy) -> dict:
-    """Classes da Tab. B4.1 como o SAP2000: compressão (λr 1,49) e flexão de mesa (1,12/1,40) e alma (2,42/5,70)."""
+    """Classes da Tab. B4.1 como o SAP2000: compressão (λr 1,49) e flexão de mesa (1,12/1,49) e alma (2,42/5,70)."""
     s = math.sqrt(E / Fy)
     lf, lw = esbeltez(sec)
 
     def c(lam, lp, lr):
         return "compacta" if lam <= lp * s else ("não compacta" if lam <= lr * s else "esbelta")
     return {"lam_mesa": lf, "lam_alma": lw, "compressao": "esbelta" if max(lf, lw) > LAMR_E7 * s else "não esbelta",
-            "mesa": c(lf, 1.12, 1.40), "alma": c(lw, 2.42, 5.70)}
+            "mesa": c(lf, 1.12, 1.49), "alma": c(lw, 2.42, 5.70)}
 
 
 def _fcr(Fy, Fe):
@@ -99,7 +99,7 @@ def flexao(sec, E, Fy, eixo: int = 3) -> tuple[float, dict]:
     lf, lw = b / tf, h / tw
     if lf <= 1.12 * s:
         Mf, eqf = Mp, "F7-1"
-    elif lf <= 1.40 * s:
+    elif lf <= 1.49 * s:
         Mf, eqf = min(Mp, Mp - (Mp - Fy * S) * (3.57 * lf / s - 4.0)), "F7-2"
     else:
         be = min(b, 1.92 * tf * s * (1 - 0.34 / lf * s))

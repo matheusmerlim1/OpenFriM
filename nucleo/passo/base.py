@@ -35,6 +35,9 @@ def _sec(proj, f):
     b = m.barras[f]
     s = m.secoes[b["secao"]]
     mat = m.materiais[s["Material"]]
+    if s.get("Shape") == "Box/Tube":                 # tubo retangular: propriedades com que o SAP2000 dimensiona
+        from nucleo.sap.props_sap import de_projeto
+        return b, s, mat, A.Secao.do_sap(de_projeto(s))
     return b, s, mat, A.Secao.do_sap(s)
 
 
@@ -78,7 +81,7 @@ def ficha_sap(doc, proj, f: int, r: dict):
     forte = eq.endswith("a") if eq.startswith(("H1-1", "H1.3a")) else a >= 0.2
     k = 8 / 9 if forte else 1.0
     pa = a if forte else a / 2
-    if eq == "H2-1":                                 # cantoneira simples: soma linear (eixos principais w, z)
+    if eq in ("H2-1", "H3-6"):                       # cantoneira simples (w, z) e torção (H3-6): soma linear
         k, pa = 1.0, a
     doc.tabela(f"Razão D/C ({r['eq']}) = parcela axial + parcela M33 + parcela M22",
                ["Parcela", "Solicitante", "Resistente", "Razão", "Parcela na soma"],
@@ -86,7 +89,17 @@ def ficha_sap(doc, proj, f: int, r: dict):
                 ["M33", _b(d["Mrx"] / 1e6, 3) + " kN·m", _b(d["Mcx"] / 1e6, 2) + " kN·m", _b(mx, 3), _b(k * mx, 3)],
                 ["M22", _b(d["Mry"] / 1e6, 3) + " kN·m", _b(d.get("Mcy", 0) / 1e6, 2) + " kN·m", _b(my, 3),
                  _b(k * my, 3)],
+                *_linha_torcao(d, eq),
                 ["Total", "", "", "", _b(r["razao"], 3) + (" OK" if r["razao"] <= 1 else " NÃO ATENDE")]])
+
+
+def _linha_torcao(d: dict, eq: str) -> list:
+    """H3-6 (tubo retangular com torção significativa): a parcela (Vr2/Vc2 + Vr3/Vc3 + Tr/Tc)²."""
+    if eq != "H3-6" or not d.get("Tc"):
+        return []
+    v = d["Vr2"] / d["Vc2"] + d["Vr3"] / d["Vc3"] + d["Tr"] / d["Tc"]
+    return [["Cortante + torção", _b(d["Tr"] / 1e6, 3) + " kN·m", _b(d["Tc"] / 1e6, 3) + " kN·m",
+             _b(d["Tr"] / d["Tc"], 3), _b(v * v, 3)]]
 
 
 # ---- AISC 360 (e DNV-OS-C101, que usa as resistências nominais da AISC ÷ γm) -------------------------------------

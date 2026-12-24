@@ -125,10 +125,13 @@ def de_projeto(s: dict, nome: str | None = None) -> dict:
     da própria seção no SAP2000 — perfil AISC da biblioteca (FromFile) = as tabeladas; os demais (Gerdau, VS, tubo
     retangular, cantoneira, U…) = as recalculadas pelas dimensões, sem raio de concordância (A, I, J, S, Z, Cw).
     24/dez: W200X26.6-GERDAU com Z e J do catálogo dava razão 7 % abaixo da do SAP2000 (contra a segurança).
-    Só perfil I (conferido contra o SAP2000 26: W Gerdau igual a 0,01 %); U, tubo retangular, cantoneira e tubo
+    Perfil I (conferido contra o SAP2000 26: W Gerdau igual a 0,01 %) e tubo retangular Box/Tube (24/dez: tubo do
+    catálogo com raio — A −2,2 %, Z −3,3 % — dava razão 3 % acima da do SAP2000); U, cantoneira e tubo circular
     continuam com as do catálogo até serem conferidos (no catálogo do SOLIDWORKS a mudança passaria de 50 % em U).
     Decisão do usuário (24/dez): perfil de MESA INCLINADA (I americano, S, IPN, J, RSJ…) e cartola/telha ficam com as
     propriedades do catálogo (o SAP2000 os superestima, a razão do pilar cairia até 57 %) — ver fora_do_sap."""
+    if isinstance(s, dict) and s.get("Shape") == "Box/Tube" and not s.get("FromFile"):
+        return _box_de_projeto(s)
     if not isinstance(s, dict) or s.get("Shape") != "I/Wide Flange" or fora_do_sap(s, nome):
         return s
     from nucleo.edicao.exportar_sap import secao_para_sap
@@ -142,6 +145,18 @@ def de_projeto(s: dict, nome: str | None = None) -> dict:
     out.update({k: p[k] for k in ("Area", "I33", "I22", "TorsConst", "AS2", "AS3", "S33Top", "S33Bot", "S22Left",
                                   "S22Right", "Z33", "Z22", "Cw", "S33", "S22") if k in p})
     return out
+
+
+def _box_de_projeto(s: dict) -> dict:
+    """Tubo retangular como o SAP2000 o dimensiona: A, I, J, AS de props_sap e S, Z de canto vivo pelas dimensões."""
+    p = props_sap(s)
+    if p is None:
+        return s
+    d, b, tf, tw = _f(s, "t3"), _f(s, "t2"), _f(s, "tf"), _f(s, "tw")
+    bi, di = b - 2 * tw, d - 2 * tf
+    s33, s22 = p["I33"] / (d / 2), p["I22"] / (b / 2)
+    return dict(s, **p, S33=s33, S33Top=s33, S33Bot=s33, S22=s22, S22Left=s22, S22Right=s22,
+                Z33=(b * d * d - bi * di * di) / 4, Z22=(d * b * b - di * bi * bi) / 4, Cw=0.0)
 
 
 # Famílias do catálogo (nucleo.edicao.secoes) que o SAP2000 dimensiona como I de mesas paralelas e espessura constante

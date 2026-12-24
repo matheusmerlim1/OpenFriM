@@ -331,7 +331,7 @@
 "carga uniforme em área-casca (sem barra para receber) distribuída às barras das bordas em duas direções": "uniform load on shell area (no member to receive it) distributed to the edge members in two directions",
 "carga de área Two way em área não retangular aproximada por metade em cada direção local": "Two way area load on non-rectangular area approximated as half in each local direction",
 "Chapa": "Plate",
-"barras analisadas mas SEM verificação de norma (só I, U e tubo): ": "members analyzed but WITHOUT code check (only I, channel and tube): ",
+"barras analisadas mas SEM verificação de norma (só I, U, tubo e tubo retangular): ": "members analyzed but WITHOUT code check (only I, channel, tube and rectangular tube): ",
 "eixos locais de nó ignorados: apoios e cargas nodais lidos nos eixos globais": "joint local axes ignored: supports and joint loads read in global axes",
 "trechos rígidos de extremidade (end offsets) ignorados — a barra vai de nó a nó": "rigid end offsets ignored — the member goes from joint to joint",
 "limites de tração/compressão de barra só valem em caso não linear no SAP2000 — nos casos lineares o resultado é o mesmo; aqui as barras trabalham nos dois sentidos": "member tension/compression limits only apply in nonlinear cases in SAP2000 — in linear cases the result is the same; here members work in both directions"

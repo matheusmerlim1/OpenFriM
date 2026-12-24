@@ -5,8 +5,9 @@ frame, entre juntas), Cb pela eq. F1-1 com os momentos M3 a 1/4, 1/2 e 3/4 da ba
 seção circular: SRSS de M2 e M3 antes da interação. Esforços de entrada na convenção do SAP2000 (P > 0 tração),
 unidades N e mm.
 
-Seções: "I/Wide Flange", "Channel", "Pipe", "Angle" (cantoneira simples: nucleo/normas/aisc_cantoneira.py) e
-"Double Angle" (dupla cantoneira: nucleo/normas/aisc_dupla_cantoneira.py). Classes: compacta/não compacta/esbelta (Tab. B4.1a/b); E7 para alma esbelta
+Seções: "I/Wide Flange", "Channel", "Pipe", "Angle" (cantoneira simples: nucleo/normas/aisc_cantoneira.py),
+"Double Angle" (dupla cantoneira: nucleo/normas/aisc_dupla_cantoneira.py) e "Box/Tube" (tubo retangular:
+nucleo/normas/aisc_tubo_ret.py). Classes: compacta/não compacta/esbelta (Tab. B4.1a/b); E7 para alma esbelta
 em compressão; F2/F3 (I e U, eixo forte), F6 (eixo fraco), F8 (tubo circular).
 """
 from __future__ import annotations
@@ -263,6 +264,9 @@ def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estaco
         from nucleo.normas.aisc_dupla_cantoneira import verificar as verificar_2l
         return verificar_2l(sec, E, nu, Fy, L * max(sec.kx, sec.ky, sec.kz), estacoes, fator, Resultado,
                             _.get("a_conector"))
+    if sec.forma == "Box/Tube":                      # tubo retangular: E3/E7, F7, G4, H3 (aisc_tubo_ret)
+        from nucleo.normas.aisc_tubo_ret import verificar as verificar_box
+        return verificar_box(sec, E, nu, Fy, L, estacoes, fator, Resultado)
     Pnc, dc = compressao(sec, E, G, Fy, L)
     Pnt = Fy * sec.A
     Mny, dy = flexao_fraca(sec, E, Fy)

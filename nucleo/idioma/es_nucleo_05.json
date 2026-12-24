@@ -331,7 +331,7 @@
 "carga uniforme em área-casca (sem barra para receber) distribuída às barras das bordas em duas direções": "carga uniforme en área-cáscara (sin barra que la reciba) distribuida a las barras de los bordes en dos direcciones",
 "carga de área Two way em área não retangular aproximada por metade em cada direção local": "carga de área Two way en área no rectangular aproximada como la mitad en cada dirección local",
 "Chapa": "Placa",
-"barras analisadas mas SEM verificação de norma (só I, U e tubo): ": "barras analizadas pero SIN verificación por norma (solo I, U y tubo): ",
+"barras analisadas mas SEM verificação de norma (só I, U, tubo e tubo retangular): ": "barras analizadas pero SIN verificación por norma (solo I, U, tubo y tubo rectangular): ",
 "eixos locais de nó ignorados: apoios e cargas nodais lidos nos eixos globais": "ejes locales de nudo ignorados: apoyos y cargas nodales leídos en los ejes globales",
 "trechos rígidos de extremidade (end offsets) ignorados — a barra vai de nó a nó": "tramos rígidos de extremo (end offsets) ignorados — la barra va de nudo a nudo",
 "limites de tração/compressão de barra só valem em caso não linear no SAP2000 — nos casos lineares o resultado é o mesmo; aqui as barras trabalham nos dois sentidos": "los límites de tracción/compresión de barra solo valen en casos no lineales en SAP2000 — en los casos lineales el resultado es el mismo; aquí las barras trabajan en ambos sentidos"

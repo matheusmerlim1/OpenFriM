@@ -8,9 +8,9 @@ bateria_sap_valores.json com as mesmas chaves):
   200 × 100 × 4,8, cargas distribuídas e laterais em X e Y;
 - viga_biaxial_w: viga W250X32.7 biapoiada de 5 m com carga vertical, lateral (eixo fraco) e compressão;
 - balanco_pipe: balanço de tubo Ø 168,3 × 7,1 com flexão nos dois eixos, compressão e torção na ponta.
-Razões só dos perfis que o OpenFriM verifica (I, U, tubo circular, cantoneira): o tubo retangular (Box/Tube) não
-tem verificação no programa (pendente) — nos dois casos dele compara-se a análise; as razões do SAP2000 deles ficam
-gravadas no .json (balanco_tubo_ret 1,2553; portico_tubo_ret 0,10–0,34) para quando o Box/Tube for verificado."""
+Razões em todos os casos: o tubo retangular (Box/Tube) passou a ser verificado em 24/dez (nucleo/normas/
+aisc_tubo_ret.py; balanco_tubo_ret 1,2553 e portico_tubo_ret 0,10–0,34 no SAP2000 — mais casos em
+testes/test_aisc_tubo_ret.py)."""
 from __future__ import annotations
 
 import numpy as np
@@ -118,4 +118,4 @@ def balanco_pipe():
 CASOS = {"portico_flt": portico_flt, "balanco_tubo_ret": balanco_tubo_ret, "portico_tubo_ret": portico_tubo_ret,
          "viga_biaxial_w": viga_biaxial_w, "balanco_pipe": balanco_pipe}
 FLAMB = ("portico_flt", "portico_tubo_ret")
-RAZOES = ("portico_flt", "viga_biaxial_w", "balanco_pipe")
+RAZOES = ("portico_flt", "viga_biaxial_w", "balanco_pipe", "balanco_tubo_ret", "portico_tubo_ret")
