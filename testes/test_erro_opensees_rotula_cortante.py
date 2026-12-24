@@ -83,3 +83,18 @@ def test_correcao_reacao_da_rotula():
     phi = 12 * m.E * s.Izz / (m.G * s.Ayy * L * L)
     assert df[0, 7] == pytest.approx(-q * L * ((3 + phi) / (8 + 2 * phi) - 3 / 8))    # f = −reação
     assert F.sum(axis=0)[:3] == pytest.approx(np.zeros(3), abs=1e-9)          # autoequilibrada
+
+
+@sem_opensees
+def test_galpao_terca_u_rotulada_como_o_interno(tmp_path):
+    """Galpão pronto: terças em U (centro de cisalhamento fora do centroide, nucleo/opensees_cisalhamento) rotuladas
+    nas pontas e com carga distribuída. A carga vai no elemento axial (sem rótula) do par: ele levava o momento de
+    engastamento q·L²/12 à ponta rotulada (esforços 9e-5 e deslocamento 2,7e-4 fora do interno); agora a diferença
+    para a condensação do interno é corrigida (nucleo/opensees_rotula) e sobra só o EPS do par de elementos."""
+    pj = Projeto.abrir(escrever_s2k(MP.gerar("galpao"), tmp_path / "g.$2k"), tmp_path / "t")
+    mod = pj.malha("COMB1")[0]
+    assert any((s.ysc or s.zsc) for s in mod.secoes)
+    a = pj.rodar("COMB1", "1a", "interno").passos[-1]
+    b = pj.rodar("COMB1", "1a", "opensees").passos[-1]
+    assert np.abs(b.desloc[:, :3] - a.desloc[:, :3]).max() <= 2e-5 * np.abs(a.desloc[:, :3]).max()
+    assert np.abs(b.esforcos - a.esforcos).max() <= 1e-5 * np.abs(a.esforcos).max()

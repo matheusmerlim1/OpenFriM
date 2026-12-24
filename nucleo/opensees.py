@@ -187,7 +187,7 @@ def tcl(mod: Modelo, analise: str, saida: Path, secoes_sap: dict | None = None, 
             o += linhas
         if b.id in ids_acop:
             o += CC.linhas(b, b_ni, b_nj, s, m, eixos_locais(np.array(xyz[b.ni]), np.array(xyz[b.nj]), b.beta), vz, tb,
-                           lib, _num)
+                           lib, _num, math.dist(xyz[b.ni], xyz[b.nj]))
             continue
         if sm not in props:
             props[sm] = (f"{_num(s.A)} {_num(m.E)} {_num(m.G)} {_num(s.J)} {_num(s.Iyy)} {_num(s.Izz)}",
@@ -214,7 +214,7 @@ def tcl(mod: Modelo, analise: str, saida: Path, secoes_sap: dict | None = None, 
     from . import carga_linear as CL                   # carga linear: a parte Δw vai nos nós (forças equivalentes)
     Feq = CL.nodais_equivalentes(mod)[0] if CL.tem(mod) else None
     from .opensees_rotula import correcao              # carga uniforme em barra rotulada com cortante
-    cr = correcao(mod)
+    cr = correcao(mod, analise=analise)
     if cr is not None:
         Feq = cr[0] if Feq is None else Feq + cr[0]
     for k, n in enumerate(mod.nos):
@@ -340,7 +340,7 @@ def _rodar(mod: Modelo, analise: str, pasta: Path, nome: str, secoes_sap: dict |
     if CL.tem(mod):                                    # esforços de ponta + engaste da parte Δw (nucleo.carga_linear)
         CL.corrigir_esforcos(res, CL.nodais_equivalentes(mod)[1])
     from .opensees_rotula import correcao
-    cr = correcao(mod)
+    cr = correcao(mod, analise=an_tcl)
     if cr is not None:
         CL.corrigir_esforcos(res, cr[1])
     if analise == "2a" and len(res) < passos[1]:

@@ -26,8 +26,9 @@ def acoplados(mod, analise: str) -> list:
     return [(b, sec[b.secao].ysc, sec[b.secao].zsc) for b in mod.barras if sec[b.secao].ysc or sec[b.secao].zsc]
 
 
-def linhas(b, ni, nj, s, m, R, vz, transf: str, lib: bool, num) -> list[str]:
-    """Tcl dos dois elementos da barra (a transformação do elemento axial, de número b.id, já foi escrita)."""
+def linhas(b, ni, nj, s, m, R, vz, transf: str, lib: bool, num, L: float = 0.0) -> list[str]:
+    """Tcl dos dois elementos da barra (a transformação do elemento axial, de número b.id, já foi escrita). L = comprimento
+    (barra rotulada: o I do elemento de flexão leva a deformação por cortante, 24/dez)."""
     sc = s.ysc * R[1] + s.zsc * R[2]                    # centroide → centro de cisalhamento, eixos globais
     off = " ".join(repr(float(x)) for x in (*sc, *sc))
     t = BASE + b.id
@@ -38,8 +39,12 @@ def linhas(b, ni, nj, s, m, R, vz, transf: str, lib: bool, num) -> list[str]:
     if lib:
         rz = (1 if b.lig_i.kz == 0 else 0) + (2 if b.lig_j.kz == 0 else 0)
         ry = (1 if b.lig_i.ky == 0 else 0) + (2 if b.lig_j.ky == 0 else 0)
-        o.append(f"element elasticBeamColumn {t} {ni} {nj} {num(a)} {num(m.E)} {num(m.G)} {num(s.J)} {num(s.Iyy)} "
-                 f"{num(s.Izz)} {t} -releasez {rz} -releasey {ry}")
+        izz, iyy = s.Izz, s.Iyy
+        if L and np.isfinite(s.Ayy) and np.isfinite(s.Azz):  # cortante (I/(1 + φ/4), opensees._ebc_rotula_cortante)
+            from .opensees import _ebc_rotula_cortante
+            _, _, _, _, iyy, izz = map(float, _ebc_rotula_cortante(s, m, L, rz, ry).split())
+        o.append(f"element elasticBeamColumn {t} {ni} {nj} {num(a)} {num(m.E)} {num(m.G)} {num(s.J)} {num(iyy)} "
+                 f"{num(izz)} {t} -releasez {rz} -releasey {ry}")
         return o
     ay = s.Ayy / a if np.isfinite(s.Ayy) else GRANDE
     az = s.Azz / a if np.isfinite(s.Azz) else GRANDE
