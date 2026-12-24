@@ -37,12 +37,17 @@ COLUNAS = ["Apoio", "Chumbador especificado", "Combinação", "Fator", "Nua (kN)
 
 def tabela(proj, rodadas: list | None = None):
     """Tabela "Chumbadores" no formato das Tabelas de resultados (Ctrl+T): (nome, colunas, linhas), kN."""
+    from nucleo.chumbadores_grupo import governante
     C = _C()
     lin = []
     for r in C.resultados(proj, rodadas):
-        rz = [round(r["razoes"][k], 3) if r["razoes"].get(k) is not None else "–" for k in CHAVES]
-        lin.append([r["nome"], r["texto"], r["combo"], r["fator"], r["Nua"] / 1e3, r["Vua"] / 1e3, *rz,
-                    round(r["razao"], 3), C.rotulo_governa(r), "; ".join(r["avisos"]) or "–"])
+        g = governante(r)                     # grupo que governa: combinação, forças e razões do grupo (24/dez)
+        rz = [round(g["razoes"][k], 3) if g["razoes"].get(k) is not None else "–" for k in CHAVES]
+        obs = list(r["avisos"])
+        if g["grupo"]:
+            obs.insert(0, "apoio sozinho: razão " + f"{r['razao_apoio']:.3f}".replace(".", ",") + f" ({r['combo_apoio']})")
+        lin.append([r["nome"], r["texto"], g["combo"], g["fator"], g["Nua"] / 1e3, g["Vua"] / 1e3, *rz,
+                    round(g["razao"], 3), C.rotulo_governa(r), "; ".join(obs) or "–"])
     return ("Chumbadores", list(COLUNAS), lin)
 
 

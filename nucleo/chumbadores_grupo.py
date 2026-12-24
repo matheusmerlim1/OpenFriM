@@ -70,7 +70,8 @@ def verificar(chs: list[dict], cargas: list[list]) -> dict:
 
 def aplicar(out: list[dict], chs: dict) -> None:
     """Verifica os grupos e junta o resultado aos apoios de out (no lugar): r["grupo"] e a razão adotada = a maior
-    entre a do apoio e a do grupo. Só genérico (ACI 318-19); produto de catálogo fica só com a do apoio."""
+    entre a do apoio e a do grupo (a do apoio sozinho fica em razao_apoio, governa_apoio e combo_apoio). Só genérico
+    (ACI 318-19); produto de catálogo fica só com a do apoio."""
     por_junta = {r["junta"]: r for r in out}
     for nome, js in grupos(chs).items():
         rs = [por_junta.get(j) for j in js]
@@ -81,6 +82,20 @@ def aplicar(out: list[dict], chs: dict) -> None:
         g.update(nome=nome, juntas=[r["nome"] for r in rs], ch=ch_grupo(chs_g))
         for r in rs:
             r["grupo"] = g
-            r["razao_apoio"] = r["razao"]
+            r["razao_apoio"], r["governa_apoio"], r["combo_apoio"] = r["razao"], r["governa"], r["combo"]
             if g["razao"] > r["razao"]:
                 r.update(razao=g["razao"], governa=g["governa"], por_grupo=True)
+
+
+def governante(r: dict) -> dict:
+    """O que governa o apoio r de resultados() — a verificação dele ou a do grupo: {combo, fator, Nua, Vua (N, do
+    apoio na combinação), razoes, razao, governa, grupo (nome ou None)}. É o que vai na linha do quadro."""
+    if not r.get("por_grupo"):
+        return {"combo": r["combo"], "fator": r["fator"], "Nua": r["Nua"], "Vua": r["Vua"], "razoes": r["razoes"],
+                "razao": r["razao"], "governa": r["governa"], "grupo": None}
+    g = r["grupo"]
+    i = g["juntas"].index(r["nome"])
+    f = A.forcas(r["ch"], g["Rs"][i])
+    fat = next((fa for c, _, fa in r.get("cargas") or [] if c == g["combo"]), r["fator"])
+    return {"combo": g["combo"], "fator": fat, "Nua": f["Nua"], "Vua": f["Vua"], "razoes": g["razoes"],
+            "razao": g["razao"], "governa": g["governa"], "grupo": g["nome"]}

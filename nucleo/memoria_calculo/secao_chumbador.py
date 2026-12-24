@@ -19,7 +19,7 @@ def escrever(doc, proj, res: list[dict], figuras: dict) -> None:
     doc.figura((figuras or {}).get("chumbadores"), "Chumbadores especificados e razão em cada apoio")
     r = max(res, key=lambda x: x["razao"])
     ch = r["ch"]
-    doc.par(f"Apoio que governa: {r['nome']} — {r['texto']}; combinação {r['combo']}.")
+    _governa(doc, r)
     _adotado(doc, r)
     if r.get("R") is None:
         return
@@ -31,6 +31,21 @@ def escrever(doc, proj, res: list[dict], figuras: dict) -> None:
         _contas_aci(doc, ch, f, phi)
     _quadro(doc, r, phi, CH.rotulos(ch))
     _grupos(doc, res, CH.rotulos(ch))
+
+
+def _governa(doc, r: dict) -> None:
+    """Quem governa: o grupo (razão e combinação do grupo; depois o apoio sozinho) ou o apoio (24/dez)."""
+    from nucleo import chumbadores as CH
+    rot = CH.rotulos(r["ch"])
+    if r.get("por_grupo"):
+        g = r["grupo"]
+        doc.par(f"Governa o grupo {g['nome']} (apoios {', '.join(g['juntas'])} no mesmo ressalto): razão "
+                f"{_br(g['razao'], 3)} — {rot.get(g['governa'], '–')}; combinação {g['combo']}.")
+        doc.par(f"Verificação de cada apoio sozinho — apoio {r['nome']}: {r['texto']}; razão "
+                f"{_br(r['razao_apoio'], 3)} ({rot.get(r['governa_apoio'], '–')}); combinação {r['combo']}.")
+        return
+    doc.par(f"Apoio que governa: {r['nome']} — {r['texto']}; razão {_br(r['razao'], 3)} "
+            f"({rot.get(r['governa'], '–')}); combinação {r['combo']}.")
 
 
 def _grupos(doc, res: list[dict], rot: dict) -> None:
@@ -187,9 +202,14 @@ def _quadro(doc, r: dict, phi: dict, rot: dict) -> None:
                dividir=False)
     if ri is not None:
         doc.eq(f"(N.ua/(phi*N.n) + V.ua/(phi*V.n))/1.2 = {_n(ri, 3)} <= 1")
-    gov = rot.get(r["governa"], "–")
-    sit = "atende" if r["razao"] <= 1.0 else "não atende"
-    doc.par(f"Razão máxima = {_br(r['razao'], 3)} ({gov}) — o chumbador {sit}. Fator aplicado às reações da "
+    rz = r.get("razao_apoio", r["razao"])
+    gov = rot.get(r.get("governa_apoio", r["governa"]), "–")
+    sit = "atende" if rz <= 1.0 else "não atende"
+    doc.par(f"Razão máxima = {_br(rz, 3)} ({gov}) — o chumbador {sit}. Fator aplicado às reações da "
             f"combinação {r['combo']}: {_br(float(r['fator']), 2)}.", negrito=True)
-    if not math.isfinite(r["razao"]):
+    if r.get("por_grupo"):
+        g = r["grupo"]
+        doc.par(f"A razão do grupo {g['nome']} ({_br(g['razao'], 3)}, combinação {g['combo']}) é maior e é a "
+                f"adotada para os apoios do grupo.", negrito=True)
+    if not math.isfinite(rz):
         doc.par("Razão não finita: confira os dados do chumbador.")

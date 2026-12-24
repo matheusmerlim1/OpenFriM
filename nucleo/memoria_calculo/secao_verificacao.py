@@ -108,13 +108,14 @@ def complementares(doc, num, proj, rods: dict, dados: dict, figuras: dict | None
     pior = OP.valor(dados, "nivel") == "pior"
     partes = []
     if OP.verif(dados, "chumbadores") and getattr(proj.sap, "chumbadores", None):
-        from nucleo import chumbadores as CH
+        from nucleo import chumbadores as CH, chumbadores_combos as CC
+        rods_ch = CC.rodadas(proj, list(rods.values()))       # todas as combinações de projeto, sem figuras a mais
         try:
-            tab = CH.tabela(proj, list(rods.values()))
+            tab = CH.tabela(proj, rods_ch)
         except (ValueError, KeyError):
             tab = None
         if tab and tab[2]:
-            res_ch = CH.resultados(proj, list(rods.values()))
+            res_ch = CH.resultados(proj, rods_ch)
             nota = CH.nota_relatorio(res_ch)                                    # normas usadas, ressalto
             from nucleo.memoria_calculo import secao_chumbador as SC
             partes.append(("Chumbadores", "Chumbadores por apoio (kN)", tab, "Razão", nota,
