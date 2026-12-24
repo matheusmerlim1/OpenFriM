@@ -17,9 +17,11 @@ from nucleo.sap.geometria import (_ligacao, _offset_cardinal, angulo_principal, 
 
 _ZERO3 = np.zeros(3)             # offset nulo (só leitura): card + 0,0, a mesma conta de deslocamentos_no
 
+RIGIDO_FATOR = 30.0      # trecho rígido = 30 × a maior barra (a flambagem usa flambagem_esparsa.RIGIDO_FLAMB)
+
 
 def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool = False,
-                  rigido_fator: float = 30.0, transladar: bool = True, cargas: dict | None = None,
+                  rigido_fator: float = RIGIDO_FATOR, transladar: bool = True, cargas: dict | None = None,
                   registro: dict | None = None, cache: dict | None = None) -> tuple[Modelo, dict]:
     """Modelo do MASTAN2 (coordenadas MASTAN2) para uma combinação. Retorna (modelo, mapa) — mapa liga juntas/barras do
     SAP aos nós/elementos do MASTAN2. cargas = as de mastan_cargas.cargas_da_combinacao (já calculadas); registro
