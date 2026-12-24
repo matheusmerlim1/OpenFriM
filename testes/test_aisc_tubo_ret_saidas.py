@@ -4,6 +4,9 @@ Box/Tube (só AISC 360 e DNV), aviso da conferência e sugestão de perfil do di
 import pytest
 
 from testes import bateria_sap_box as B
+from testes import test_simulacoes as _sim
+
+app = _sim.app                                       # fixture da aplicação Qt (offscreen)
 
 NORMAS_BOX = ("AISC 360-16", "AISC 360-22", "DNV-OS-C101 (LRFD)")
 
@@ -114,3 +117,28 @@ def test_diagnostico_sugere_tubo_retangular_do_catalogo(pj, monkeypatch):
     finally:
         pj.sap.secoes["A"]["SectionName"] = "A"
         SG._CANDS.clear()
+
+
+def test_secao_parametrica_box_igual_a_do_sap2000():
+    """Seção paramétrica "Box": as propriedades de canto vivo que o SAP2000 calcula (as da bateria)."""
+    from nucleo.edicao.secoes import secao_parametrica
+    from testes.bateria_sap_modelos_r25 import tubo_ret
+    s, ref = secao_parametrica("T", "Box", "A36", 200.0, 100.0, 6.3, 6.3), tubo_ret("T", 200.0, 100.0, 6.3)
+    for k in ("Area", "I33", "I22", "TorsConst", "AS2", "AS3", "Z33", "Z22"):
+        assert s[k] == pytest.approx(ref[k]), k
+    assert s["Shape"] == "Box/Tube" and s["S33Top"] == pytest.approx(ref["S33"])
+    with pytest.raises(ValueError):
+        secao_parametrica("T", "Box", "A36", 10.0, 100.0, 6.0, 6.0)
+
+
+def test_aba_secoes_cria_tubo_retangular_parametrico(app):
+    from interface.editor import EditorModelo
+    from nucleo import modelador as M
+    e = EditorModelo()
+    e.definir_modelo(M.novo_modelo())
+    e.e_sec_nome.setText("TR")
+    e.cb_forma.setCurrentText("Box")
+    for k, v in (("d", "150"), ("bf", "100"), ("tf", "5"), ("tw", "5")):
+        e.e_dim[k].setText(v)
+    e._secao_parametrica()
+    assert e.m.secoes["TR"]["Shape"] == "Box/Tube" and e.m.secoes["TR"]["Area"] == pytest.approx(150 * 100 - 140 * 90)

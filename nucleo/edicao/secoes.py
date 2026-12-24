@@ -136,7 +136,10 @@ def normalizar_como_sap(s: dict) -> dict:
 def secao_parametrica(nome: str, forma: str, material: str, d: float, bf: float = 0.0, tf: float = 0.0,
                       tw: float = 0.0) -> dict:
     """Propriedades de seção (campos do SAP2000) a partir das dimensões, sem raios de concordância.
-    forma: "I" (d, bf, tf, tw), "C" (d, bf, tf, tw; abas para +3) ou "Pipe" (d = Ø externo, tw = parede)."""
+    forma: "I" (d, bf, tf, tw), "C" (d, bf, tf, tw; abas para +3), "Pipe" (d = Ø externo, tw = parede) ou "Box"
+    (tubo retangular de canto vivo: d = altura, bf = largura, tf = parede das mesas, tw = das almas)."""
+    if forma == "Box":
+        return _box(nome, material, d, bf, tf or tw, tw or tf)
     s = {"SectionName": nome, "Material": material, "Shape": FORMAS[forma], "t3": d}
     if forma == "Pipe":
         D, t = d, tw
@@ -167,6 +170,21 @@ def secao_parametrica(nome: str, forma: str, material: str, d: float, bf: float 
         bp, hp = bf - tw / 2, d - tf
         s.update(S22Left=I22 / zc, S22Right=I22 / (bf - zc),
                  Cw=tf * bp ** 3 * hp ** 2 / 12 * (3 * bp * tf + 2 * hp * tw) / (6 * bp * tf + hp * tw))
+    return s
+
+
+def _box(nome: str, material: str, d: float, bf: float, tf: float, tw: float) -> dict:
+    """Tubo retangular (Box/Tube) de canto vivo: as propriedades que o SAP2000 calcula pelas dimensões."""
+    from nucleo.sap.props_sap import props_sap
+    s = {"SectionName": nome, "Material": material, "Shape": "Box/Tube", "t3": d, "t2": bf, "tf": tf, "tw": tw,
+         "Cw": 0.0}
+    p = props_sap(s)
+    if p is None:
+        raise ValueError("tubo retangular: dimensões inválidas")
+    bi, di = bf - 2 * tw, d - 2 * tf
+    s33, s22 = p["I33"] / (d / 2), p["I22"] / (bf / 2)
+    s.update(p, S33Top=s33, S33Bot=s33, S22Left=s22, S22Right=s22, Z33=(bf * d * d - bi * di * di) / 4,
+             Z22=(d * bf * bf - di * bi * bi) / 4)
     return s
 
 
