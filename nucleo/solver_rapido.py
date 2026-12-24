@@ -155,8 +155,12 @@ def resolver_1a_arrays(mod, est: SL.Estrutura, restr: np.ndarray, F: np.ndarray,
 
 
 def resolver_2a(mod: Modelo, tol: float = 1e-6, max_iter: int = 50) -> Resultados:
-    """P-Δ/P-δ iterado (K + KG(N)) até as forças normais convergirem — solver.resolver_2a_ordem com KG esparsa."""
+    """P-Δ/P-δ iterado (K + KG(N)) até as forças normais convergirem — solver.resolver_2a_ordem com KG esparsa;
+    trechos rígidos como na flambagem (nucleo/trecho_rigido) e KG sem o termo de torção (N·Ip/A), como o SAP2000:
+    com ele o U sem offset saía 2 % acima do SAP2000 na P-Δ (24/dez)."""
+    from .trecho_rigido import normais, preparar
     r1 = resolver_1a(mod)
+    mod, e_rig = preparar(mod)          # trecho rígido como na flambagem (SAP2000); sem ele, o mesmo modelo
     est = SL.estrutura(mod)
     restr = _restricoes(mod, SL.plano(mod))
     livre, _, _ = _fatoracao(mod, est, restr)
@@ -165,7 +169,7 @@ def resolver_2a(mod: Modelo, tol: float = 1e-6, max_iter: int = 50) -> Resultado
     N = -r1.esforcos[:, 0]
     esparsa = est.ndof > SL.GDL_ESPARSO
     for _ in range(max_iter):
-        kg = est.kg(N)
+        kg = est.kg(normais(N, e_rig), torcao=False)     # sem o termo de torção, como o SAP2000 (24/dez)
         Kt = est.K + est._esparsa(SL.girar(est.R, kg))
         d = np.zeros(est.ndof)
         d[~livre] = pres[~livre]

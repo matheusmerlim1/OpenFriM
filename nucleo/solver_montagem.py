@@ -119,7 +119,7 @@ def _montar(mod: Modelo, forcas_normais: np.ndarray | None):
         F[dofs] -= T.T @ f
         kg = np.zeros((12, 12))
         if forcas_normais is not None:
-            kg = _kg_barra(mod, b, forcas_normais[e])
+            kg = _kg_barra(mod, b, forcas_normais[e], torcao=False)     # P-Δ do SAP2000: sem a torção
             KG[np.ix_(dofs, dofs)] += T.T @ kg @ T
         cache.append((k, kg, f, T, dofs))
     _areas(mod, K)
@@ -139,12 +139,15 @@ def _gdl_livres(mod: Modelo, K: np.ndarray):
 
 
 def resolver_2a(mod: Modelo, tol: float = 1e-6, max_iter: int = 50) -> Resultados:
-    """2ª ordem elástica por iteração de P-Δ/P-δ (K + KG(N)) até convergir as forças normais (com recalques)."""
+    """2ª ordem elástica por iteração de P-Δ/P-δ (K + KG(N)) até convergir as forças normais (com recalques);
+    trechos rígidos como na flambagem (nucleo/trecho_rigido); KG sem o termo de torção (solver_rapido.resolver_2a)."""
+    from .trecho_rigido import normais, preparar
     r1 = resolver_1a(mod)
+    mod, e_rig = preparar(mod)
     pres = np.array([v for no in mod.nos for v in no.recalque], float)
     N = -r1.esforcos[:, 0]                       # tração positiva
     for it in range(max_iter):
-        K, KG, F, cache = _montar(mod, N)
+        K, KG, F, cache = _montar(mod, normais(N, e_rig))
         Kt = K + KG
         livre = _gdl_livres(mod, K)
         d = np.zeros(len(F))
@@ -159,4 +162,5 @@ def resolver_2a(mod: Modelo, tol: float = 1e-6, max_iter: int = 50) -> Resultado
     R = Kt @ d - F
     R[livre] = 0.0
     n = len(mod.nos)
-    return Resultados(tipo="2a-elastica", fator_carga=1.0, desloc=d.reshape(n, 6), reacoes=R.reshape(n, 6), esforcos=esf)
+    return Resultados(tipo="2a-elastica", fator_carga=1.0, desloc=d.reshape(n, 6), reacoes=R.reshape(n, 6),
+                      esforcos=esf)
