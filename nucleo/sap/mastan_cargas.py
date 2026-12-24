@@ -64,6 +64,20 @@ def cargas_da_combinacao(m, casos: list, cache: dict | None = None, barras: bool
             "peso": peso, "pesos": _pesos_barras(m, cache) if peso and not barras else []}
 
 
+SO_CARGAS = ("padroes", "combos", "casos")   # campos do ModeloSAP que só têm cargas (a malha não depende deles)
+
+
+def assinatura_estrutural(m) -> str | None:
+    """Hash do ModeloSAP sem as cargas (SO_CARGAS) nem o caminho do arquivo (r28): igual = a mesma malha para os
+    mesmos pontos de carga (a assinatura do molde cobre os pontos). None = algo sem hash estável (não reaproveita)."""
+    from nucleo.cache_disco import campos_modelo
+    from nucleo.hash_estavel import NaoHashavel, hash_conteudo
+    try:
+        return hash_conteudo(campos_modelo(m, SO_CARGAS))
+    except NaoHashavel:
+        return None
+
+
 def _validar(m, cache: dict | None) -> None:
     """O cache vale para um objeto de modelo só (a interface troca proj.sap ao reler a origem)."""
     if cache is not None and cache.get("sap") is not m:

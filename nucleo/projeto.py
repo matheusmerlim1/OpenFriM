@@ -123,7 +123,7 @@ class Projeto(ResultadosSAP):
         from .solver_lote import aparar
         limpar_estacoes()
         self._malhas.clear()
-        self._moldes.clear()
+        self.__dict__["_moldes_conferir"] = True        # r28: os moldes ficam se só as cargas mudaram (_entrada)
         self._cargas.clear()
         self.rodadas.clear()
         self._vivos.clear()
@@ -146,10 +146,19 @@ class Projeto(ResultadosSAP):
         """(Modelo ou MalhaLeve, mapa) guardado da combinação. Combinações com os mesmos pontos de carga usam a malha
         de uma já montada com outras cargas (nucleo.sap.mastan_cargas; malha leve = só as cargas, nucleo.sap.
         malha_leve). Sem nenhuma malha guardada (atualizar() ou _malhas esvaziado depois de editar o modelo) os
-        moldes também saem."""
+        moldes também saem — menos depois de atualizar() com o modelo igual fora das cargas (r28: mudar uma
+        carga não remonta a malha; mastan_cargas.assinatura_estrutural, a do modelo quando os moldes foram
+        feitos)."""
         if combo not in self._malhas:
             if not self._malhas:
-                self._moldes.clear()
+                from .sap.mastan_cargas import assinatura_estrutural
+                conferir = self.__dict__.pop("_moldes_conferir", False)
+                sig = assinatura_estrutural(self.sap)
+                if not (conferir and self._moldes and sig is not None and sig == self.__dict__.get("_moldes_sig")):
+                    self._moldes.clear()
+                for _, _, mo in self._moldes:            # o que a malha leve guardou das cargas velhas sai
+                    mo.pop("_leve", None)
+                self.__dict__["_moldes_sig"] = sig
                 self._cargas.clear()
             self._malhas[combo] = malha_reaproveitada(self.sap, combo, self._moldes, leve=True, cache=self._cargas)
         return self._malhas[combo]

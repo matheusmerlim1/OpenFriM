@@ -121,15 +121,19 @@ def chave_modelo(proj) -> str | None:
     fixo = proj.__dict__.get("_cache_modelo")
     if fixo is not None:
         return fixo
-    m = proj.sap
-    est = {k: v for k, v in vars(m).items() if k != "arquivo" and not k.startswith("_")}
-    if isinstance(est.get("esboco"), dict):            # listas vazias e o contador de ids que as ferramentas do
-        est["esboco"] = {k: v for k, v in est["esboco"].items()     # esboço criam quando abrem (mesmo modelo)
-                         if k != "prox_id" and v not in ([], {}, None)}
     try:
-        return hash_conteudo(est)
+        return hash_conteudo(campos_modelo(proj.sap))
     except NaoHashavel:
         return None
+
+
+def campos_modelo(m, fora: tuple = ()) -> dict:
+    """O que entra no hash do modelo: os campos do ModeloSAP menos o arquivo, os privados e `fora`; no esboço, sem
+    as listas vazias e o contador de ids que as ferramentas do esboço criam quando abrem (o mesmo modelo)."""
+    est = {k: v for k, v in vars(m).items() if k != "arquivo" and k not in fora and not k.startswith("_")}
+    if isinstance(est.get("esboco"), dict):
+        est["esboco"] = {k: v for k, v in est["esboco"].items() if k != "prox_id" and v not in ([], {}, None)}
+    return est
 
 
 @contextlib.contextmanager
