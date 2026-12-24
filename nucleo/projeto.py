@@ -243,6 +243,7 @@ class Projeto(ResultadosSAP):
                                                          "análise inelástica (forças de atrito crescem com o fator de carga)"))
             log = saida.get("log", "")
             avisos += saida.get("avisos", []) + extra
+        avisos += aviso_mecanismo(passos, mapa)                      # GDL de corpo rígido travado (nucleo/mecanismos)
         avisos += [] if aps else EQ.avisos(mod, passos, analise, combo)   # ΣR = ΣF (nucleo/equilibrio)
         rod = Rodada(combo, analise, motor, passos, time.time() - t, log,
                      avisos + ST.avisos(self.sap, mapa, passos, analise))   # linga comprimida
@@ -350,3 +351,11 @@ class Projeto(ResultadosSAP):
         if self._calc is not None:
             shutil.rmtree(self._calc, ignore_errors=True)
 
+
+def aviso_mecanismo(passos: list, mapa: dict) -> list[str]:
+    """Aviso dos GDL de mecanismo sem carga que o solver interno travou (nucleo/mecanismos), com os nomes das
+    juntas do modelo (nó interno da malha quando não é junta)."""
+    from .mecanismos import aviso
+    t = sorted({i for p in passos for i in getattr(p, "travados", None) or []})
+    nomes = {n: str(j) for j, n in (mapa.get("juntas") or {}).items()}
+    return aviso(t, lambda n: nomes.get(n, f"nó interno {n}"))

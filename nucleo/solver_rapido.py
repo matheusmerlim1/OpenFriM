@@ -37,22 +37,44 @@ def livres(mod: Modelo, est: SL.Estrutura, restr: np.ndarray) -> tuple[np.ndarra
 
 
 def fatorar(K, livre: np.ndarray, esparsa: bool):
-    """Função b → K[livre, livre]⁻¹·b. Singular → numpy.linalg.LinAlgError (como o numpy.linalg.solve/SuperLU)."""
+    """Função b → K[livre, livre]⁻¹·b. Mecanismo sem carga (pivô ~0) → GDL travado por mola (nucleo/mecanismos;
+    a função ganha .travados); singular de verdade → numpy.linalg.LinAlgError (como o numpy.linalg.solve/SuperLU)."""
     if not livre.any():
         return lambda b: np.zeros_like(b)
-    if not esparsa:
-        from scipy.linalg.lapack import dgetrf, dgetrs
+    if esparsa:
+        Kl = K[livre]
+        A = Kl[:, livre].tocsc()
+        fn = lu_simetrica
+    else:
         Kd = K.toarray() if hasattr(K, "toarray") else K
-        lu, piv, info = dgetrf(Kd[np.ix_(livre, livre)])
-        if info > 0:
-            raise np.linalg.LinAlgError("Singular matrix")
+        A = Kd[np.ix_(livre, livre)]
+        fn = _lu_densa
+    from .mecanismos import travado
+    try:
+        resolve = fn(A)
+    except np.linalg.LinAlgError:
+        return travado(A, fn)
+    if getattr(resolve, "pivo_pequeno", False):  # fatorou só por arredondamento: o mecanismo dá ruído no desloc.
+        try:
+            return travado(A, fn, reserva=resolve)
+        except np.linalg.LinAlgError:
+            return resolve
+    return resolve
 
-        def resolve(b):
-            x, _ = dgetrs(lu, piv, b)
-            return x
-        return resolve
-    Kl = K[livre]
-    return lu_simetrica(Kl[:, livre].tocsc())
+
+def _lu_densa(A):
+    """LU do LAPACK (zero exato no pivô → LinAlgError); pivô ~0 (mecanismo) → a função ganha .pivo_pequeno."""
+    from scipy.linalg.lapack import dgetrf, dgetrs
+    from .mecanismos import pivos_pequenos
+    lu, piv, info = dgetrf(A)
+    if info > 0:
+        raise np.linalg.LinAlgError("Singular matrix")
+
+    def resolve(b):
+        x, _ = dgetrs(lu, piv, b)
+        return x
+    resolve.pivo_pequeno = bool(pivos_pequenos(lu, A).size)
+    return resolve
 
 
 TOL_RESIDUO = 1e-9
@@ -150,8 +172,16 @@ def resolver_1a_arrays(mod, est: SL.Estrutura, restr: np.ndarray, F: np.ndarray,
     R[livre] = 0.0
     R[sem] = 0.0
     n = est.n
-    return Resultados(tipo=tipo, fator_carga=1.0, desloc=d.reshape(n, 6), reacoes=R.reshape(n, 6),
-                      esforcos=est.esforcos(d, f))
+    return _travados(Resultados(tipo=tipo, fator_carga=1.0, desloc=d.reshape(n, 6), reacoes=R.reshape(n, 6),
+                                esforcos=est.esforcos(d, f)), livre, resolve)
+
+
+def _travados(res: Resultados, livre: np.ndarray, resolve) -> Resultados:
+    """res.travados = GDL globais de mecanismo sem carga travados na fatoração (nucleo/mecanismos), para o aviso."""
+    t = getattr(resolve, "travados", None)
+    if t is not None and len(t):
+        res.travados = np.flatnonzero(livre)[t].tolist()
+    return res
 
 
 def resolver_2a(mod: Modelo, tol: float = 1e-6, max_iter: int = 50) -> Resultados:
@@ -174,7 +204,8 @@ def resolver_2a(mod: Modelo, tol: float = 1e-6, max_iter: int = 50) -> Resultado
         Kt = est.K + est._esparsa(SL.girar(est.R, kg))
         d = np.zeros(est.ndof)
         d[~livre] = pres[~livre]
-        d[livre] = fatorar(Kt, livre, esparsa)(F[livre] - Kt[livre][:, ~livre] @ d[~livre])
+        resolve = fatorar(Kt, livre, esparsa)
+        d[livre] = resolve(F[livre] - Kt[livre][:, ~livre] @ d[~livre])
         esf = est.esforcos(d, f, kg)
         N_novo = normais_medias(esf)
         if np.abs(N_novo - N).max(initial=0.0) <= tol * max(np.abs(N_novo).max(initial=0.0), 1.0):
@@ -184,8 +215,8 @@ def resolver_2a(mod: Modelo, tol: float = 1e-6, max_iter: int = 50) -> Resultado
     R = Kt @ d - F
     R[livre] = 0.0
     n = est.n
-    return Resultados(tipo="2a-elastica", fator_carga=1.0, desloc=d.reshape(n, 6), reacoes=R.reshape(n, 6),
-                      esforcos=esf)
+    return _travados(Resultados(tipo="2a-elastica", fator_carga=1.0, desloc=d.reshape(n, 6),
+                                reacoes=R.reshape(n, 6), esforcos=esf), livre, resolve)
 
 
 def matrizes_flambagem(mod: Modelo, N: np.ndarray):
