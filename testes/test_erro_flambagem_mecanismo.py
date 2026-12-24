@@ -98,3 +98,10 @@ def test_parte_sem_compressao_no_caminho_esparso():
     K = sp.diags([2.0 * np.ones(n), -np.ones(n - 1), -np.ones(n - 1)], [0, 1, -1]).tocsr()
     lam, modos = autovalores(K, sp.csr_matrix((n, n)), np.ones(n, bool), 5, gdl_esparso=10, _local=True)
     assert lam.size == 0 and modos.shape == (n, 0)
+
+
+def test_aviso_com_muitos_gdl_sem_portugues_no_meio():
+    """Mais de 8 GDL: a lista terminava em " e mais N" (português dentro do {} do modelo traduzido)."""
+    from nucleo import mecanismos as MC
+    txt = MC.aviso(list(range(0, 6 * 12, 6)), lambda n: f"N{n}")[0]
+    assert "e mais" not in txt and "… (+4)" in txt
