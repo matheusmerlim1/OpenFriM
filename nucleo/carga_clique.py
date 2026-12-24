@@ -168,84 +168,6 @@ def pontos(m, sel, par: dict) -> dict:
     return out
 
 
-def avisos_parametros(tipo: str, par: dict) -> list[str]:
-    """Problemas do que foi digitado antes de aplicar: valor zero, valor acima do plausível (unidade trocada?)."""
-    if tipo == "apoio":
-        av = [] if any(restricao(par)) else ["nenhum grau de liberdade preso: o apoio será RETIRADO dos nós"]
-        return av + (["μ tem de ser maior que zero"] if par.get("atrito") and not _f(par, "mu") > 0 else [])
-    if tipo == "sapata":                         # dados conferidos por nucleo/sapatas_dados.normalizar
-        try:
-            from nucleo.sapatas_dados import normalizar
-            normalizar(par.get("sapata"))
-        except ValueError as e:
-            return [str(e)]
-        return []
-    if tipo in NORMA and par.get("norma"):
-        return []
-    if _modo(par) == "comp" and tipo in COMPONENTES:
-        return [] if any(_f(par, k) for k in COMPONENTES[tipo]) else ["todos os componentes são zero"]
-    out = []
-    v = _f(par, "valor")
-    if v == 0 and not (tipo == "dist" and par.get("variavel") and _f(par, "valor_fim")):
-        out.append("valor zero")
-    vmax = max(abs(v), abs(_f(par, "valor_fim")) if par.get("variavel") else 0.0)
-    if vmax > LIMITE[tipo] and par.get("reparte") != "pressao":
-        out.append(f"{vmax:g} {UNIDADE[tipo]} é muito alto — unidade trocada (N em vez de kN)?")
-    if tipo == "ponto" and par.get("medida") == "rel" and not 0 <= _f(par, "dist") <= 1:
-        out.append("distância relativa fora de 0–1")
-    if tipo == "dist" and par.get("reparte") == "pressao" and not _f(par, "area") > 0:
-        out.append("área carregada zero")
-    return out
-
-
-def _seta(ponto, d, valor, comp, texto, **extra) -> dict:
-    """Seta com a ponta no ponto, no sentido d × sinal do valor, de comprimento comp."""
-    s = d * (np.sign(valor) or 1.0)
-    return {"ponto": ponto - s * comp, "vetor": s * comp, "texto": texto, **extra}
-
-
-def previa(m, tipo: str, sel, par: dict, tam: float = 1000.0) -> list[dict]:
-    """O que seria aplicado: [{"ponto", "vetor" (comprimento de desenho), "texto", "no"/"barra"}]. tam = tamanho
-    do modelo (escala das setas). Apoio: [{"no", "restricao"}]. Entidades que não existem mais ficam de fora."""
-    if tipo == "sapata":                         # prévia da sapata: sólidos (interface/janela/sapata_vista)
-        return []
-    if tipo == "apoio":
-        r = restricao(par)
-        return [{"no": j, "ponto": np.asarray(m.juntas[j], float), "restricao": r} for j in sel if j in m.juntas]
-    comp = 0.12 * tam
-    if tipo in ("no", "momento"):
-        nos = [j for j in sel if j in m.juntas]
-        F = forca_no(tipo, nos, par)
-        forca = bool(np.any(F[:3]))
-        V = F[:3] / 1e3 if forca else F[3:] / 1e6
-        mod = float(np.linalg.norm(V))
-        if not mod:
-            return []
-        txt = f"{_fmt(mod)} {'kN' if forca else 'kN·m'}"
-        return [_seta(np.asarray(m.juntas[j], float), V / mod, 1.0, comp, txt, no=j, momento=not forca)
-                for j in nos]
-    from nucleo.carga_direcoes import entradas
-    out = []
-    for e in entradas(m, tipo, sel, par):
-        f = e[1]
-        b = m.barras[f]
-        pi, pj = np.asarray(m.juntas[b["i"]], float), np.asarray(m.juntas[b["j"]], float)
-        u = (pj - pi) / (float(np.linalg.norm(pj - pi)) or 1.0)
-        if e[0] == "pontual":
-            x, P = e[3], e[4] / 1e3
-            out.append(_seta(pi + u * x, e[2], P, comp, f"{_fmt(abs(P))} kN @ {_fmt(x, 0)} mm", barra=f))
-            continue
-        a, bb, qa, qb = e[3]
-        mesmo = qa * qb >= 0                       # mesmo sinal: o valor sem sinal (a seta já dá o sentido)
-        va, vb = (abs(qa), abs(qb)) if mesmo else (qa, qb)
-        for k, x in enumerate(np.linspace(a, bb, 5)):
-            q = qa + (qb - qa) * (x - a) / max(bb - a, 1e-9)
-            cq = (0.05 + 0.05 * abs(q) / max(abs(qa), abs(qb), 1e-9)) * tam
-            txt = (f"{_fmt(va)}" + (f" a {_fmt(vb)}" if qb != qa else "") + " kN/m") if k == 2 else ""
-            out.append(_seta(pi + u * x, e[2], q, cq, txt, barra=f))
-    return out
-
-
 def aplicar(m, tipo: str, sel, par: dict, editando=None) -> str:
     """Grava no modelo (padrão par["padrao"], criado se não existir). Devolve a mensagem do log; ValueError se não
     der (nada selecionado, valor zero, fora da barra, entidade que sumiu) — e aí o modelo fica como estava.
@@ -381,3 +303,8 @@ def _texto_F(F) -> str:
 
 def _fmt(v: float, casas: int = 3) -> str:
     return f"{float(v):.{casas}f}".rstrip("0").rstrip(".").replace(".", ",") if casas else f"{float(v):.0f}"
+
+
+# conferência e prévia em nucleo/carga_clique_previa (r22); os mesmos objetos importáveis daqui
+from nucleo import carga_clique_previa as _PV  # noqa: E402
+avisos_parametros, _seta, previa = _PV.avisos_parametros, _PV._seta, _PV.previa

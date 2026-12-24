@@ -1,22 +1,22 @@
 """Diálogos e painel de relações do esboço (como os PropertyManagers do SOLIDWORKS): Adicionar relações (só as que se
 aplicam à seleção) + relações/cotas existentes, Cota inteligente entre duas entidades, Deslocar entidades, Padrão
-linear e Padrão circular."""
+linear e Padrão circular (dialogos_relacoes); a caixa Modificar da cota em interface/esboco/dialogo_modificar."""
 
 from __future__ import annotations
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import (QSizePolicy, QCheckBox, QDialog, QFormLayout, QHBoxLayout, QLabel, QListWidget,
-    QListWidgetItem, QPushButton, QToolButton, QVBoxLayout, QWidget)
-from nucleo import esboco_rel as R  # noqa: F401 (reexportado)
-from interface.esboco.dialogos_relacoes import (  # noqa: F401
-    COR_ESTADO,
-    DialogoCotaSel,
-    DialogoDeslocar,
-    DialogoPadraoCircular,
-    DialogoPadraoLinear,
-    PainelRelacoes,
-    _botoes,
-    _sp,
-    botoes_relacao)
+from PySide6.QtWidgets import (QSizePolicy, QCheckBox, QFormLayout, QHBoxLayout, QLabel, QListWidget,
+    QListWidgetItem, QPushButton, QVBoxLayout, QWidget)
+from nucleo import esboco_rel as R
+from interface.esboco import dialogo_modificar as _DM
+from interface.esboco import dialogos_relacoes as _DR
+from interface.esboco.dialogos_relacoes import COR_ESTADO, _sp, botoes_relacao
+
+# os mesmos objetos importáveis daqui (diálogos de relações em dialogos_relacoes; Modificar em dialogo_modificar, r22)
+(DialogoCotaSel, DialogoDeslocar, DialogoPadraoCircular, DialogoPadraoLinear, PainelRelacoes, _botoes) = (
+    _DR.DialogoCotaSel, _DR.DialogoDeslocar, _DR.DialogoPadraoCircular, _DR.DialogoPadraoLinear, _DR.PainelRelacoes,
+    _DR._botoes)
+ESTILO_MODIFICAR, DialogoModificar = _DM.ESTILO_MODIFICAR, _DM.DialogoModificar
+R = R                                           # nucleo.esboco_rel, reexportado
 
 
 LARG_CAMPO = 56     # px mínimos dos campos numéricos: o padrão do Qt vinha da faixa (±1e7) e alargava o painel
@@ -109,10 +109,7 @@ class PainelPropriedades(QWidget):
             b.setVisible(t in possiveis)
         self.lb_add.setVisible(bool(possiveis))
 
-    def _duplo(self, it):
-        tipo, k = it.data(Qt.UserRole)
-        if tipo == "cota":
-            self.editar_cota.emit(k)
+    _duplo = _DR.PainelRelacoes._duplo                     # duplo clique numa cota: editar (a mesma função)
 
     def _apagar(self):
         it = self.lista.currentItem()
@@ -220,88 +217,6 @@ class PainelPropriedades(QWidget):
             d["b"] = b
         if d:
             self.parametros.emit(d)
-
-
-ESTILO_MODIFICAR = """
-#modificar { background: #f2f2f2; border: 1px solid #8c8c8c; }
-#modificar QLabel#titulo { color: #1a1a1a; font-weight: 600; background: transparent; }
-#modificar QToolButton { background: transparent; border: 1px solid transparent; border-radius: 3px;
-                         min-width: 22px; min-height: 20px; font-weight: 700; font-size: 12pt; }
-#modificar QToolButton:hover { background: #dcebf8; border-color: #9cc3e6; }
-#modificar QToolButton#ok { color: #2e7d32; }
-#modificar QToolButton#x { color: #c62828; }
-#modificar QToolButton#volta { color: #37474f; }
-#modificar QDoubleSpinBox { background: #ffffff; color: #000000; border: 1px solid #8c8c8c; padding: 2px 4px;
-                            selection-background-color: #3399ff; selection-color: #ffffff; }
-"""
-
-
-class DialogoModificar(QDialog):
-    """Caixa "Modificar" do SOLIDWORKS: aparece junto da cota, com o valor já selecionado; ✓ (Enter) aplica,
-    ✗ (Esc) cancela, ↺ volta ao valor de antes."""
-
-    def __init__(self, pai, titulo: str, valor: float, sufixo: str = " mm"):
-        from PySide6.QtCore import QPoint
-        from PySide6.QtGui import QCursor
-        super().__init__(pai, Qt.Tool | Qt.FramelessWindowHint)
-        self.setObjectName("modificar")
-        self.setAttribute(Qt.WA_StyledBackground, True)
-        self.setStyleSheet(ESTILO_MODIFICAR)            # caixa clara do SW, texto escuro (não herda o tema escuro)
-        self.v0 = float(valor)
-        v = QVBoxLayout(self)
-        v.setContentsMargins(6, 4, 6, 6)
-        v.setSpacing(3)
-        lb = QLabel(f"Modificar — {titulo}")
-        lb.setObjectName("titulo")
-        v.addWidget(lb)
-        h = QHBoxLayout()
-        h.setSpacing(2)
-        self.bt_ok, self.bt_x, self.bt_volta = QToolButton(), QToolButton(), QToolButton()
-        for b, t, dica in ((self.bt_ok, "✓", "OK (Enter)"), (self.bt_x, "✗", "Cancelar (Esc)"),
-                           (self.bt_volta, "↺", "Voltar ao valor anterior")):
-            b.setText(t)
-            b.setToolTip(dica)
-            b.setAutoRaise(True)
-            h.addWidget(b)
-        self.bt_ok.setObjectName("ok")
-        self.bt_x.setObjectName("x")
-        self.bt_volta.setObjectName("volta")
-        h.addStretch(1)
-        v.addLayout(h)
-        self.sp = _sp(-1e7, 1e7, self.v0, sufixo, 3)
-        self.sp.setMinimumWidth(150)
-        v.addWidget(self.sp)
-        self.bt_ok.clicked.connect(self.accept)
-        self.bt_x.clicked.connect(self.reject)
-        self.bt_volta.clicked.connect(lambda *_: self.sp.setValue(self.v0))
-        self.sp.lineEdit().returnPressed.connect(self.accept)
-        self.sp.selectAll()
-        self.sp.setFocus()
-        self.adjustSize()
-        self.move(QCursor.pos() + QPoint(16, 10))
-
-    def showEvent(self, ev):
-        """Ao aparecer, a caixa pega o teclado: o valor já vem selecionado e os números digitados entram direto
-        (a caixa abre no meio do clique na vista 3D, que segurava o foco — antes era preciso clicar no campo).
-        Repete depois do clique terminar, que devolvia a ativação à vista."""
-        from PySide6.QtCore import QTimer
-        super().showEvent(ev)
-        self._focar()
-        for ms in (0, 60, 200):
-            QTimer.singleShot(ms, self._focar)
-
-    def _focar(self):
-        if not self.isVisible() or (self.sp.hasFocus() and self.isActiveWindow() and getattr(self, "_focado", False)):
-            return
-        self.raise_()
-        self.activateWindow()
-        self.sp.setFocus(Qt.OtherFocusReason)
-        if not getattr(self, "_focado", False):          # seleciona só na abertura (não apaga o que já foi digitado)
-            self.sp.selectAll()
-        self._focado = self.sp.hasFocus()
-
-    def valor(self) -> float:
-        return float(self.sp.value())
 
 
 class PainelMultiplo(QWidget):

@@ -67,3 +67,72 @@ def test_dica_campo_anim_dividido():
         assert getattr(DA, n) is getattr(DB, n), n
     for m in (DA, DB):
         assert _linhas(m) <= 400
+
+
+def test_acoes_trelica_dividido():
+    """interface/esboco/acoes_trelica.py (374 linhas): os campos do PropertyManager (CONF_TRELICA, TIPOS, FORMAS,
+    _DICA_PERFIL, _perfis…) em interface/esboco/conf_trelica; os mesmos objetos importáveis de acoes_trelica e o CONF
+    das ferramentas de soldagem com eles."""
+    from interface.esboco import acoes_trelica as AT
+    from interface.esboco import conf_trelica as CT
+    from interface.esboco.acoes_soldagem import CONF
+    for n in ("_MM", "_SIM_NAO", "FORMAS", "_EXC", "_DICA_PERFIL", "_perfis", "CONF_TRELICA", "TIPOS"):
+        assert getattr(AT, n) is getattr(CT, n), n
+    for k, v in CT.CONF_TRELICA.items():
+        assert CONF[k] is v, k
+    for m in (AT, CT):
+        assert _linhas(m) <= 400
+
+
+def test_esboco_dialogos_dividido():
+    """interface/esboco_dialogos.py (376 linhas): a caixa Modificar da cota em interface/esboco/dialogo_modificar; os
+    mesmos objetos importáveis de esboco_dialogos (também os de dialogos_relacoes, sem import sem uso)."""
+    from interface import esboco_dialogos as ED
+    from interface.esboco import dialogo_modificar as DM
+    from interface.esboco import dialogos_relacoes as DR
+    from nucleo import esboco_rel
+    assert ED.DialogoModificar is DM.DialogoModificar and ED.ESTILO_MODIFICAR is DM.ESTILO_MODIFICAR
+    for n in ("COR_ESTADO", "DialogoCotaSel", "DialogoDeslocar", "DialogoPadraoCircular", "DialogoPadraoLinear",
+              "PainelRelacoes", "_botoes", "_sp", "botoes_relacao"):
+        assert getattr(ED, n) is getattr(DR, n), n
+    assert ED.R is esboco_rel
+    for m in (ED, DM):
+        assert _linhas(m) <= 400
+
+
+def test_carga_clique_dividido():
+    """nucleo/carga_clique.py (383 linhas): conferência do que foi digitado (avisos_parametros) e prévia das setas
+    (previa, _seta) em nucleo/carga_clique_previa; os mesmos objetos em nucleo.carga_clique; qualquer um dos dois
+    pode ser importado primeiro (processo novo)."""
+    import subprocess
+    import sys
+    from nucleo import carga_clique as CC
+    from nucleo import carga_clique_previa as PV
+    for n in ("avisos_parametros", "_seta", "previa"):
+        assert getattr(CC, n) is getattr(PV, n), n
+    for m in (CC, PV):
+        assert _linhas(m) <= 400
+    for ordem in ("carga_clique_previa, carga_clique", "carga_clique, carga_clique_previa"):
+        r = subprocess.run([sys.executable, "-c", f"from nucleo import {ordem}; "
+                            "from nucleo.carga_clique_previa import previa; import nucleo.carga_clique as C; "
+                            "assert C.previa is previa"], cwd=RAIZ, capture_output=True, text=True)
+        assert r.returncode == 0, r.stderr
+
+
+def test_arvore_estudo_dividida():
+    """interface/estudo_pm/arvore.py (385 linhas): o menu do botão direito em interface/estudo_pm/arvore_menu
+    (MenuArvoreMixin, base da ArvoreEstudo); os mesmos métodos na árvore."""
+    from interface.estudo_pm import arvore as AV
+    from interface.estudo_pm import arvore_menu as AM
+    for n in ("_menu", "montar_menu"):
+        assert getattr(AV.ArvoreEstudo, n) is getattr(AM.MenuArvoreMixin, n), n
+        assert n not in vars(AV.ArvoreEstudo), n
+    for m in (AV, AM):
+        assert _linhas(m) <= 400
+
+
+def test_copias_unidas_r22():
+    """Cópias iguais unidas (AST normalizado): duplo clique numa cota da lista de relações do painel de propriedades
+    = o do PainelRelacoes."""
+    from interface import esboco_dialogos as ED
+    assert ED.PainelPropriedades._duplo is ED.PainelRelacoes._duplo
