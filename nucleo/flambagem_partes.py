@@ -60,10 +60,10 @@ def lambdas(mod, K, KG, livre: np.ndarray, n_modos: int = 5) -> dict | None:
 
 def flambagem(mod, n_modos: int = 5, lote: bool = True) -> tuple[np.ndarray, np.ndarray, dict | None]:
     """solver.flambagem_elastica (os mesmos λ e modos) + as partes (lambdas)."""
-    from .flambagem_esparsa import autovalores, matrizes
+    from .flambagem_esparsa import autovalores, matrizes, normais
     from .solver import GDL_ESPARSO, resolver_1a_ordem
     r1 = resolver_1a_ordem(mod, lote=lote)
-    K, KG, livre = matrizes(mod, -r1.esforcos[:, 0], lote)
+    K, KG, livre = matrizes(mod, normais(r1.esforcos), lote)
     lam, vec = autovalores(K, KG, livre, n_modos, GDL_ESPARSO)
     return lam, vec, lambdas(mod, K, KG, livre, n_modos)
 

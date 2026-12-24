@@ -312,6 +312,6 @@ def flambagem_elastica(mod: Modelo, n_modos: int = 5, lote: bool = True) -> tupl
     Usa todos os GDL, também na estrutura plana: o atalho de _gdl_livres trava o que sai do plano e escondia a
     flambagem no eixo fraco (pilar em balanço: λ = 133 em vez de 43,6; corrigido em 13/dez). Só flambagem por flexão,
     como a do OpenSees; a torção da barra fica para a verificação da norma. lote=False: montagem densa (testes)."""
-    from .flambagem_esparsa import flambagem_normais    # K e KG esparsas, autovalores com pouca memória
+    from .flambagem_esparsa import flambagem_normais, normais    # K e KG esparsas, autovalores com pouca memória
     r1 = resolver_1a_ordem(mod, lote=lote)
-    return flambagem_normais(mod, -r1.esforcos[:, 0], n_modos, lote)
+    return flambagem_normais(mod, normais(r1.esforcos), n_modos, lote)

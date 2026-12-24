@@ -28,6 +28,16 @@ def _livre_sim(A, idx: np.ndarray, sinal: float):
     return S
 
 
+def normais(esforcos: np.ndarray) -> np.ndarray:
+    """Esforço normal de cada elemento para a KG (tração +): a média das pontas I e J, como o SAP2000. Antes era o
+    da ponta I: com carga distribuída na direção da barra (peso próprio do pilar) o N varia no elemento e o da ponta
+    de baixo deixava o λ até ~1 % abaixo do SAP2000 (pórtico de tubos com peso próprio, 24/dez)."""
+    esforcos = np.asarray(esforcos)
+    if esforcos.ndim != 2 or esforcos.shape[1] < 7:
+        return -esforcos[:, 0]
+    return 0.5 * (esforcos[:, 6] - esforcos[:, 0])
+
+
 def autovalores(K, KG, livre: np.ndarray, n_modos: int = 5, gdl_esparso: int = 600) -> tuple[np.ndarray, np.ndarray]:
     """(λ crescentes > 0, modos (n_gdl, n)) de K φ = −λ KG φ nos GDL livres."""
     import scipy.linalg as sla
