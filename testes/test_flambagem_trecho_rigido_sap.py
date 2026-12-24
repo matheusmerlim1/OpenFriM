@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from nucleo import flambagem_esparsa as FE
+from nucleo import trecho_rigido as TR
 from nucleo.edicao import nos_barras as NB
 from nucleo.edicao.exportar_sap import escrever_s2k
 from nucleo.edicao.secoes import secao_parametrica
@@ -32,7 +33,8 @@ def _banzo(m, a, b, off):
     f = NB.adicionar_barra(m, a, b, "CP")
     m.barras[f]["ang"] = 90.0
     if off:
-        m.barras[f]["jt_off"] = {"sis": "GLOBAL", "i": list(OFF), "j": list(OFF)}
+        o = list(OFF if off is True else off)
+        m.barras[f]["jt_off"] = {"sis": "GLOBAL", "i": o, "j": list(o)}
 
 
 def _combo(m, p):
@@ -118,4 +120,37 @@ def test_sem_trecho_rigido_os_mesmos_objetos(tmp_path):
     mo, n2 = FE._sem_trecho_rigido(mod_o, No)
     rig = [b.secao for b in mod_o.barras if mod_o.secoes[b.secao - 1].nome.startswith("RIGIDO")]
     assert rig and mo is not mod_o and n2.sum() == len(mod_o.barras) - len(rig)
-    assert mo.secoes[rig[0] - 1].A == pytest.approx(mod_o.secoes[rig[0] - 1].A * FE.RIGIDO_FLAMB / 30.0)
+    novo = mo.secoes[mo.barras[[b.secao for b in mod_o.barras].index(rig[0])].secao - 1]
+    assert novo.A == pytest.approx(mod_o.secoes[rig[0] - 1].A * TR.RIGIDO_MAX / 30.0)   # offset de 50,8 mm: 1 000×
+
+
+# joint offset residual de ~1,2 mm (galpão de tubos, 24/dez): com 1 000× em todo trecho rígido a K ficava mal
+# condicionada — coluna de seção composta 2,1985 (+3,2 %), tubo 9,5140 (−0,27 %), galpão −0,8 a −2,3 %. Valores do
+# SAP2000 26 (instância própria oculta, OAPI, Buckling com C1, MaxLength 500 mm)
+CURTO = [0.0, -1.228, -0.059]
+CASOS_CURTO = {"composta": (2.129417, 10.655469, 19.055183), "tubo": (9.539704, 9.539704, 83.31009)}
+
+
+@pytest.mark.parametrize("sec", sorted(CASOS_CURTO))
+def test_offset_curto_igual_ao_sap2000(tmp_path, sec):
+    m = coluna(CURTO)
+    if sec == "tubo":
+        m.secoes["CP"] = secao_parametrica("CP", "Pipe", "A36", 101.6, 0, 0, 2.0)
+    pj = Projeto.abrir(escrever_s2k(m, tmp_path / "m.$2k"), tmp_path / "t")
+    lam = [x for x, _ in pj.rodar("C1", "flamb", "interno").modos][:3]
+    assert lam == pytest.approx(CASOS_CURTO[sec], rel=1e-3)
+
+
+def test_fator_pelo_comprimento_do_trecho():
+    """Trecho curto (1,2 mm) fica com 30× (o da 1ª ordem); o de 50,8 mm com 1 000×; potências de 2 no meio."""
+    from nucleo.modelo import Barra, Modelo, No, Secao
+    mod = Modelo()
+    mod.nos = [No(1, 0, 0, 0), No(2, 250, 0, 0), No(3, 250, 1.2, 0), No(4, 250, 50.8, 0), No(5, 250, 0, 20)]
+    mod.secoes = [Secao(1, "U", 1, 1, 1, 1, 0, 1, 1), Secao(2, "RIGIDO", 30, 30, 30, 30, 0, 30, 30)]
+    mod.barras = [Barra(1, 1, 2, 1, 1), Barra(2, 2, 3, 2, 1), Barra(3, 2, 4, 2, 1), Barra(4, 2, 5, 2, 1)]
+    e = np.array([False, True, True, True])
+    f = TR._fatores(mod, e)
+    assert f[0] == 1.0 and f[1] == pytest.approx(TR.RIGIDO_MAX / 30.0)
+    assert f[2] == 2.0 ** np.floor(np.log2(TR.R_RIGIDO * (20 / 250) ** 3 / 30))
+    novo, msk = TR.preparar(mod)
+    assert list(msk) == list(e) and len(novo.secoes) == 5 and mod.barras[1].secao == 2

@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from .trecho_rigido import sem_trecho_rigido as _sem_trecho_rigido
+
 
 def _livre_sim(A, idx: np.ndarray, sinal: float):
     """sinal·(A + Aᵀ)/2 nos GDL idx, em CSC; só uma cópia intermediária viva por vez."""
@@ -62,35 +64,9 @@ def flambagem_normais(mod, N: np.ndarray, n_modos: int = 5, lote: bool = True) -
     return autovalores(*matrizes(mod, N, lote), n_modos, S.GDL_ESPARSO)
 
 
-# trecho rígido (joint offset, ponto de inserção) na flambagem: o SAP2000 o trata como rígido e sem rigidez
-# geométrica. Na 1ª ordem ele é rigido_fator (30) × a maior barra; aqui RIGIDO_FLAMB (1 000) × — com 30× a coluna de
-# seção composta com joint offset de 50,8 mm saía 0,7 % abaixo do SAP2000 (24/dez; 1 000× e 100 000× = SAP2000).
-RIGIDO_FLAMB = 1000.0
-
-
-def _sem_trecho_rigido(mod, N: np.ndarray):
-    """(modelo, N) da flambagem: trechos rígidos (seções RIGIDO*) sem esforço normal na KG e o RIGIDO (30×) com
-    RIGIDO_FLAMB× a rigidez da maior barra. Sem trecho rígido: os mesmos objetos (bit a bit)."""
-    import copy
-    import dataclasses
-    rig = {s.id for s in mod.secoes if s.nome.startswith("RIGIDO")}
-    if not rig:
-        return mod, N
-    e_rig = np.array([b.secao in rig for b in mod.barras], bool)
-    if not e_rig.any():
-        return mod, N
-    N = np.where(e_rig, 0.0, np.asarray(N, float))
-    from .sap.mastan import RIGIDO_FATOR
-    f = RIGIDO_FLAMB / RIGIDO_FATOR
-    novo = copy.copy(mod)
-    novo.secoes = [dataclasses.replace(s, A=s.A * f, Izz=s.Izz * f, Iyy=s.Iyy * f, J=s.J * f)
-                   if s.nome == "RIGIDO" else s for s in mod.secoes]
-    return novo, N
-
-
 def matrizes(mod, N: np.ndarray, lote: bool = True) -> tuple:
     """(K, KG, livre) da flambagem com os esforços normais N (as de flambagem_normais); trechos rígidos como no
-    SAP2000 (_sem_trecho_rigido)."""
+    SAP2000 (nucleo/trecho_rigido)."""
     from . import solver as S, solver_lote as SL
     mod, N = _sem_trecho_rigido(mod, N)
     if lote and SL.pode(mod):                             # esparsas (a KG densa pedia 46 GiB num andaime real)
