@@ -31,3 +31,18 @@ def test_areas_sap_dividido_mesmos_nomes():
         assert getattr(AS, n) is getattr(AB, n) is getattr(CS, n), n
     for m in (AS, AB):
         assert _linhas(m) <= 400
+
+
+def test_relacoes_dividido_mesmos_metodos():
+    """interface/esboco/relacoes.py (386 linhas): as cotas do esboço em interface/esboco/cotas_esboco
+    (CotasEsbocoMixin, base do RelacoesMixin); os mesmos métodos no ControleEsboco, vindos do mesmo lugar."""
+    from interface.esboco import cotas_esboco as CE
+    from interface.esboco import relacoes as RL
+    from interface.esboco.controle import ControleEsboco
+    for n in ("plano_da_cota", "_base_pl", "editar_cota", "_cotar", "cotar_selecao", "medida_sel", "_clique_cota",
+              "cotar_em"):
+        assert getattr(ControleEsboco, n) is getattr(CE.CotasEsbocoMixin, n), n
+        assert n not in vars(RL.RelacoesMixin), n
+    assert issubclass(RL.RelacoesMixin, CE.CotasEsbocoMixin)
+    for m in (RL, CE):
+        assert _linhas(m) <= 400
