@@ -15,8 +15,7 @@ import os
 import shutil
 import subprocess
 import sys
-import urllib.error
-import urllib.request
+import urllib.error                 # urllib.request (http.client, ssl, email: ~7 ms) só ao baixar
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -162,6 +161,7 @@ def gravar_versao(destino: Path, commit: str, data: str = "") -> Path:
 
 
 def _baixar_json(url: str, abrir=None):
+    import urllib.request
     abrir = abrir or urllib.request.urlopen
     req = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json", "User-Agent": "OpenFriM"})
     with abrir(req, timeout=TIMEOUT) as r:
