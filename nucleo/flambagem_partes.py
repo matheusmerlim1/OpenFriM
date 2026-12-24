@@ -1,0 +1,78 @@
+"""Flambagem global por parte independente do modelo (23/dez).
+
+Um modelo com estruturas sem nó em comum (ex.: treliças e uma passarela de tubos ao lado, cada uma com os seus
+apoios) tem K e KG em blocos: os autovalores do modelo inteiro são os de cada parte juntos, e o 1º modo é o da parte
+mais "fraca". O KL pela flambagem global (nucleo.normas.kl_global) usava esse λ em TODAS as barras — o da outra
+parte inflava o KL. Aqui cada parte (componente conexa da malha: barras, links, vínculos e restrições entre nós
+ligam; apoio e mola ao chão não ligam) tem o seu λ, o mesmo problema K φ = −λ KG φ restrito aos GDL dela — igual
+ao do modelo só com aquela parte. Modelo de uma parte só: nada muda (partes = None)."""
+from __future__ import annotations
+
+import numpy as np
+
+
+def rotulos_nos(mod, K) -> np.ndarray:
+    """Parte de cada nó da malha (0, 1, …, na ordem dos elementos; −1 = nó sem elemento): componentes conexas do
+    grafo dos nós ligados por termos de K fora da diagonal de nó, pelos vínculos e pelas restrições lineares."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    n = len(mod.nos)
+    C = coo_matrix(K)
+    a, b = C.row[C.data != 0] // 6, C.col[C.data != 0] // 6
+    pares = [(int(r) - 1, int(v) - 1) for r, v, *_ in (getattr(mod, "vinculos", None) or [])]
+    for nos, *_ in getattr(mod, "restricoes_lin", None) or []:
+        nos = [int(x) - 1 for x in nos]
+        pares += [(nos[0], x) for x in nos[1:]]
+    pares += [(int(c["nos"][0]) - 1, int(x) - 1) for c in getattr(mod, "cascas", None) or [] for x in c["nos"][1:]]
+    if pares:
+        p = np.asarray(pares, np.int64)
+        a, b = np.concatenate([a, p[:, 0]]), np.concatenate([b, p[:, 1]])
+    G = coo_matrix((np.ones(len(a)), (a, b)), shape=(n, n))
+    _, lab = connected_components(G, directed=False)
+    out = np.full(n, -1, np.int64)
+    num: dict = {}
+    for br in mod.barras:                                  # numeração pela ordem dos elementos
+        for no in (br.ni, br.nj):
+            num.setdefault(int(lab[no - 1]), len(num))
+    for c in getattr(mod, "cascas", None) or []:
+        for no in c["nos"]:
+            num.setdefault(int(lab[int(no) - 1]), len(num))
+    for k in range(n):
+        out[k] = num.get(int(lab[k]), -1)
+    return out
+
+
+def lambdas(mod, K, KG, livre: np.ndarray, n_modos: int = 5) -> dict | None:
+    """{"no": parte de cada nó, "lambdas": [λ do 1º modo positivo de cada parte ou None]} — None com uma parte."""
+    from . import solver as S
+    from .flambagem_esparsa import autovalores
+    lab = rotulos_nos(mod, K)
+    n = int(lab.max()) + 1 if len(lab) else 0
+    if n <= 1:
+        return None
+    lams = []
+    gdl = np.repeat(lab, 6)
+    for p in range(n):
+        lam, _ = autovalores(K, KG, livre & (gdl == p), n_modos, S.GDL_ESPARSO)
+        lams.append(float(lam[0]) if len(lam) else None)
+    return {"no": lab, "lambdas": lams}
+
+
+def flambagem(mod, n_modos: int = 5, lote: bool = True) -> tuple[np.ndarray, np.ndarray, dict | None]:
+    """solver.flambagem_elastica (os mesmos λ e modos) + as partes (lambdas)."""
+    from .flambagem_esparsa import autovalores, matrizes
+    from .solver import GDL_ESPARSO, resolver_1a_ordem
+    r1 = resolver_1a_ordem(mod, lote=lote)
+    K, KG, livre = matrizes(mod, -r1.esforcos[:, 0], lote)
+    lam, vec = autovalores(K, KG, livre, n_modos, GDL_ESPARSO)
+    return lam, vec, lambdas(mod, K, KG, livre, n_modos)
+
+
+def parte_das_barras(mod, mapa: dict, partes: dict) -> dict:
+    """{barra SAP: parte} pelo 1º elemento de cada barra."""
+    out = {}
+    for f, info in mapa["barras"].items():
+        els = info.get("elementos") or []
+        if els:
+            out[f] = int(partes["no"][mod.barras[els[0] - 1].ni - 1])
+    return out

@@ -58,6 +58,12 @@ def autovalores(K, KG, livre: np.ndarray, n_modos: int = 5, gdl_esparso: int = 6
 def flambagem_normais(mod, N: np.ndarray, n_modos: int = 5, lote: bool = True) -> tuple[np.ndarray, np.ndarray]:
     """λ e modos com os esforços normais N (tração +, um por barra da malha) — K e KG esparsas do solver_lote quando
     o modelo cabe nele; senão a montagem densa do solver (modelos pequenos com o que o lote não trata)."""
+    from . import solver as S
+    return autovalores(*matrizes(mod, N, lote), n_modos, S.GDL_ESPARSO)
+
+
+def matrizes(mod, N: np.ndarray, lote: bool = True) -> tuple:
+    """(K, KG, livre) da flambagem com os esforços normais N (as de flambagem_normais)."""
     from . import solver as S, solver_lote as SL
     if lote and SL.pode(mod):                             # esparsas (a KG densa pedia 46 GiB num andaime real)
         from .solver_rapido import matrizes_flambagem
@@ -71,7 +77,7 @@ def flambagem_normais(mod, N: np.ndarray, n_modos: int = 5, lote: bool = True) -
             KG[np.ix_(dofs, dofs)] += T.T @ S._kg_barra(mod, b, N[e], torcao=False) @ T
         livre = ~np.array([r for no in mod.nos for r in no.restricao])
         livre &= ~S._sem_rigidez(mod, K, livre)
-    return autovalores(K, KG, livre, n_modos, S.GDL_ESPARSO)
+    return K, KG, livre
 
 
 def modos_por_no(lams: np.ndarray, modos: np.ndarray, n_nos: int, n: int = 5) -> list[tuple[float, np.ndarray]]:

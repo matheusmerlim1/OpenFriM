@@ -23,16 +23,46 @@ AVISO_SEM_LAMBDA = ("combinação sem autovalor positivo de flambagem global: K 
 
 
 def lambdas(proj, combos: list[str]) -> tuple[dict, list[str]]:
-    """{combinação: λ do 1º modo positivo} pela análise "flamb" do solver interno; avisos."""
+    """{combinação: λ do 1º modo positivo} pela análise "flamb" do solver interno; avisos. Modelo com partes
+    independentes (sem nó em comum, nucleo.flambagem_partes): {combinação: Partes} — cada barra com o λ da sua
+    parte (23/dez: o 1º modo de uma parte entrava no KL das barras da outra)."""
     out, avisos = {}, []
     for c in combos:
         rod = proj.rodadas.get((c, "flamb")) or proj.rodar(c, "flamb", "interno")
+        partes = getattr(rod.final, "partes", None) if rod.passos else None
+        if partes:
+            from ..flambagem_partes import parte_das_barras
+            lp = partes["lambdas"]
+            out[c] = Partes(lp, parte_das_barras(proj.malha(c)[0], proj.mapa(c), partes))
+            avisos += [f"{c}, parte {k + 1} de {len(lp)}: {AVISO_SEM_LAMBDA}" for k, x in enumerate(lp) if not x]
+            continue
         pos = [float(lam) for lam, _ in (rod.modos or []) if lam > 0]
         if pos:
             out[c] = min(pos)
         else:
             avisos.append(f"{c}: {AVISO_SEM_LAMBDA}")
     return out, avisos
+
+
+class Partes:
+    """λ de cada parte independente do modelo numa combinação e a parte de cada barra SAP."""
+    __slots__ = ("lambdas", "barra")
+
+    def __init__(self, lambdas: list, barra: dict):
+        self.lambdas, self.barra = list(lambdas), dict(barra)
+
+    def da_barra(self, f) -> tuple[float | None, int | None]:
+        """(λ da parte da barra, nº da parte 0-based)."""
+        p = self.barra.get(f)
+        return (None, None) if p is None else (self.lambdas[p], p)
+
+
+def _lam(v, f) -> tuple:
+    """(λ, extra do detalhe) da barra f: número (uma parte) ou Partes."""
+    if isinstance(v, Partes):
+        lam, p = v.da_barra(f)
+        return lam, ({} if p is None else {"parte": p + 1, "partes": len(v.lambdas)})
+    return v, {}
 
 
 def fatores(sec, E: float, L: float, lam: float | None, N: float, lz: float | None = None) -> dict | None:
@@ -60,7 +90,10 @@ def verificar(func, itens: list, dados: list, metodo, opc: dict, lams: dict, lz:
                 continue
             pts = cd.pontos(s)
             N = max((-float(p["P"]) for p in pts), default=0.0)
-            k = fatores(sec, E, L, lams.get(cd.nome), N, lz)
+            lam, extra = _lam(lams.get(cd.nome), f)
+            k = fatores(sec, E, L, lam, N, lz)
+            if k is not None and extra:
+                k.update(extra)
             sc = sec if k is None else replace(sec, kx=k["kx"], ky=k["ky"], kz=k["kz"])
             r = func(sc, E, nu, Fy, L, {cd.nome: pts}, metodo, **opc)
             if r.razao > melhor.razao:

@@ -161,7 +161,8 @@ def tabela_por_perfil(doc, aisc: dict):
         d = r.get("detalhes") or {}
         rz = d.get("razoes_normas") or {}
         k = d.get("kl_global")
-        crit = (f"flambagem global: λ = {br(k['lambda'], 2)}, KL2 = {br(k['KL2'] / 1e3, 2)} m" if k else
+        lam = br(k["lambda"], 2) + (f" (parte {k['parte']})" if k.get("partes") else "") if k else ""
+        crit = (f"flambagem global: λ = {lam}, KL2 = {br(k['KL2'] / 1e3, 2)} m" if k else
                 f"K = 1, L do objeto = {br(r['L'] / 1e3, 2)} m")
         lin.append([sec, f, r["combo"], br(r["razao"], 3), br(rz.get("NBR 8800:2008"), 3) if rz else "–",
                     br(rz.get("NBR 14762:2010"), 3) if "NBR 14762:2010" in rz else "–", crit])

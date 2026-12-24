@@ -94,3 +94,23 @@ def escrever(doc, num, m, norma: str, metodo: str, dados: dict, analises: list[s
     lin.append(["Análise", ", ".join(analises) or "—"])
     lin += [["Critério do projeto", x.strip()] for x in str(dados.get("criterios", "")).splitlines() if x.strip()]
     doc.tabela("Critérios de projeto", ["Item", "Critério"], lin)
+
+
+def kl_partes(aisc: dict | None) -> list[tuple[str, str]]:
+    """Linhas dos critérios com o λ de cada parte independente do modelo (estruturas sem nó em comum, cada uma com
+    a sua flambagem global — nucleo.flambagem_partes), nas combinações que governaram; [] com uma parte só."""
+    from nucleo.memoria import br
+    por: dict = {}
+    n = 0
+    for r in (aisc or {}).values():
+        k = (r.get("detalhes") or {}).get("kl_global") or {}
+        if k.get("partes"):
+            n = max(n, k["partes"])
+            por.setdefault(k["parte"], {})[r.get("combo")] = k["lambda"]
+    if not por:
+        return []
+    out = [("Partes independentes", f"{n} estruturas sem nó em comum: cada barra usa o λ da sua parte (a "
+                                    f"flambagem global de uma parte não entra no KL da outra)")]
+    for p in sorted(por):
+        out.append((f"λ da parte {p}", "; ".join(f"{c}: {br(v, 3)}" for c, v in sorted(por[p].items(), key=str))))
+    return out

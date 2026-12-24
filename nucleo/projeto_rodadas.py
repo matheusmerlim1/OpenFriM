@@ -6,12 +6,14 @@ import numpy as np
 
 from . import paralelo as PA
 from .modelo import Modelo, Resultados
-from .solver import flambagem_elastica, resolver_1a_ordem
+from .solver import resolver_1a_ordem
 
 
 def flambagem_interna(mod: Modelo) -> Resultados:
-    """Flambagem do solver interno no mesmo formato da do OpenSees: fator_carga = λ1, .modos = [(λ, φ(n_nos, 6))]."""
-    lam, vec = flambagem_elastica(mod)
+    """Flambagem do solver interno no mesmo formato da do OpenSees: fator_carga = λ1, .modos = [(λ, φ(n_nos, 6))];
+    .partes = λ de cada parte independente do modelo (nucleo.flambagem_partes; None com uma parte só)."""
+    from .flambagem_partes import flambagem
+    lam, vec, partes = flambagem(mod)
     if not len(lam):
         raise RuntimeError("nenhum modo de flambagem: nenhuma barra comprimida nesta combinação")
     modos = []
@@ -20,6 +22,7 @@ def flambagem_interna(mod: Modelo) -> Resultados:
         modos.append((float(v), d / (np.abs(d[:, :3]).max() or 1.0)))
     res = resolver_1a_ordem(mod)
     res.tipo, res.fator_carga, res.modos = "flambagem-elastica", modos[0][0], modos
+    res.partes = partes
     return res
 
 

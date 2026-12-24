@@ -136,7 +136,9 @@
   "esbeltez à FLT": "esbeltez al PLT",
   "índice de esbeltez reduzido da FLT": "índice de esbeltez reducido del PLT",
   "esbeltez limite da plastificação (FLT)": "esbeltez límite de plastificación (PLT)",
-  "esbeltez limite da flambagem inelástica (FLT)": "esbeltez límite del pandeo inelástico (PLT)"
+  "esbeltez limite da flambagem inelástica (FLT)": "esbeltez límite del pandeo inelástico (PLT)",
+  "Partes independentes": "Partes independientes",
+  "Parte independente do modelo (sem nó em comum)": "Parte independiente del modelo (sin nudo en común)"
  },
  "modelos": {
   "flambagem global: λ = {}, KL2 = {} m": "pandeo global: λ = {0}, KL2 = {1} m",
@@ -215,6 +217,11 @@
   "Verificação das barras — {}": "Verificación de las barras — {0}",
   "Razão de utilização — rótulo \"barra: razão\" nas barras com razão > {}": "Relación de utilización — etiqueta \"barra: relación\" en las barras con relación > {0}",
   "Barras — {}": "Barras — {0}",
-  "(detalhe não disponível: {})": "(detalle no disponible: {0})"
+  "(detalhe não disponível: {})": "(detalle no disponible: {0})",
+  " (parte {})": " (parte {0})",
+  "λ da parte {}": "λ de la parte {0}",
+  "{} estruturas sem nó em comum: cada barra usa o λ da sua parte (a flambagem global de uma parte não entra no KL da outra)": "{0} estructuras sin nudo en común: cada barra usa el λ de su parte (el pandeo global de una parte no entra en el KL de la otra)",
+  "Parte {} de {} do modelo (estruturas sem nó em comum): λ desta parte.": "Parte {0} de {1} del modelo (estructuras sin nudo en común): λ de esta parte.",
+  "{}, parte {} de {}: {}": "{0}, parte {1} de {2}: {3}"
  }
 }

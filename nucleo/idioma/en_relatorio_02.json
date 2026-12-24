@@ -136,7 +136,9 @@
   "esbeltez à FLT": "LTB slenderness",
   "índice de esbeltez reduzido da FLT": "reduced LTB slenderness ratio",
   "esbeltez limite da plastificação (FLT)": "limiting slenderness for plastification (LTB)",
-  "esbeltez limite da flambagem inelástica (FLT)": "limiting slenderness for inelastic buckling (LTB)"
+  "esbeltez limite da flambagem inelástica (FLT)": "limiting slenderness for inelastic buckling (LTB)",
+  "Partes independentes": "Independent parts",
+  "Parte independente do modelo (sem nó em comum)": "Independent part of the model (no common node)"
  },
  "modelos": {
   "flambagem global: λ = {}, KL2 = {} m": "global buckling: λ = {0}, KL2 = {1} m",
@@ -215,6 +217,11 @@
   "Verificação das barras — {}": "Member check — {0}",
   "Razão de utilização — rótulo \"barra: razão\" nas barras com razão > {}": "Utilization ratio — label \"member: ratio\" on members with ratio > {0}",
   "Barras — {}": "Members — {0}",
-  "(detalhe não disponível: {})": "(detail not available: {0})"
+  "(detalhe não disponível: {})": "(detail not available: {0})",
+  " (parte {})": " (part {0})",
+  "λ da parte {}": "λ of part {0}",
+  "{} estruturas sem nó em comum: cada barra usa o λ da sua parte (a flambagem global de uma parte não entra no KL da outra)": "{0} structures with no common node: each member uses the λ of its own part (the global buckling of one part does not enter the KL of the other)",
+  "Parte {} de {} do modelo (estruturas sem nó em comum): λ desta parte.": "Part {0} of {1} of the model (structures with no common node): λ of this part.",
+  "{}, parte {} de {}: {}": "{0}, part {1} of {2}: {3}"
  }
 }

@@ -93,6 +93,7 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
                          "λ do 1º modo positivo da mesma combinação (AISC 360 Apêndice 7; NBR 8800 Anexo E)" if kl else
                          "K = 1, comprimento destravado = comprimento da barra (como o SAP2000)"),
                         *([("Comprimento à torção e FLT (Lz)", f"{br(lz, 0)} mm em todas as barras")] if lz else []),
+                        *CR.kl_partes(aisc),
                         ("Deslocamento limite", FS.texto_criterio(dados))])
     if on("equacoes"):
         doc.par("Equações da norma usadas na verificação:", negrito=True)

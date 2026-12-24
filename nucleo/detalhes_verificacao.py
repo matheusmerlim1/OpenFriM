@@ -115,6 +115,8 @@ def entradas_kl(d: dict) -> list:
     k = d.get("kl_global")
     if not k:
         return out
+    if k.get("partes"):
+        out = out + [("Parte independente do modelo (sem nó em comum)", k["parte"], f"/ {k['partes']}")]
     return out + [("λ — 1º modo positivo da flambagem global", k["lambda"], ""), ("N — compressão na combinação",
                                                                           k["N"] / KN, "kN"),
             ("KL3 = π·√(E·I33/(λ·N))", k["KL3"], "mm"), ("KL2 = π·√(E·I22/(λ·N))", k["KL2"], "mm"),

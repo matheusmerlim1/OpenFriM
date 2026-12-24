@@ -49,6 +49,8 @@ def _kl_global(doc, sec, E, L, k):
     if not k:
         return
     doc.par("Comprimento de flambagem pela análise de flambagem global da estrutura (Ne = λ·N):")
+    if k.get("partes"):
+        doc.par(f"Parte {k['parte']} de {k['partes']} do modelo (estruturas sem nó em comum): λ desta parte.")
     doc.eq(f"lambda = {_n(k['lambda'], 3)}", "  (1º modo positivo, mesma combinação)")
     doc.eq(f"N = {_n(k['N'] / 1e3, 2)}'kN")
     doc.eq(f"K.L3 = pi*sqrt(E*I.x/(lambda*N)) = pi*sqrt({_n(E, 0)}*{_n(sec.Ix, 0)}/({_n(k['lambda'], 3)}*"
