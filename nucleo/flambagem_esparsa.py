@@ -28,6 +28,32 @@ def _livre_sim(A, idx: np.ndarray, sinal: float):
     return S
 
 
+def _mecanismo(M, fator) -> np.ndarray:
+    """Índices (em M) dos GDL de mecanismo da K livre M: densa → pivôs ~0 da LU (dgetrf, ~ms até GDL_ESPARSO);
+    esparsa → só olha a diagonal da LU simétrica (fator, a que vai para o eigsh) e, se ela falhou ou tem pivô ~0, localiza os
+    GDL com nucleo.mecanismos.gdl_mecanismo (só nesse caso uma fatoração a mais)."""
+    from . import mecanismos as MC
+    if not hasattr(M, "tocsc"):
+        from scipy.linalg.lapack import dgetrf
+        return MC.pivos_pequenos(dgetrf(M)[0], M)
+    lu = fator[0]
+    if lu is not None:
+        d = MC._diag(M)
+        col = np.asarray(lu.perm_c)
+        if not np.any(np.abs(lu.U.diagonal()) <= MC.TOL_PIVO * np.maximum(d[col], 1e-300)):
+            return np.zeros(0, int)
+    return MC.gdl_mecanismo(M)
+
+
+def _sem(K, KG, livre, gdl, n_modos, gdl_esparso, achados):
+    """autovalores sem os GDL de mecanismo gdl (globais)."""
+    livre = np.array(livre, bool, copy=True)
+    livre[gdl] = False
+    if achados is not None:
+        achados.extend(int(i) for i in gdl)
+    return autovalores(K, KG, livre, n_modos, gdl_esparso, True, achados)
+
+
 def normais(esforcos: np.ndarray) -> np.ndarray:
     """Esforço normal de cada elemento para a KG (tração +): a média das pontas I e J, como o SAP2000. Antes era o
     da ponta I: com carga distribuída na direção da barra (peso próprio do pilar) o N varia no elemento e o da ponta
@@ -39,9 +65,13 @@ def normais(esforcos: np.ndarray) -> np.ndarray:
 
 
 def autovalores(K, KG, livre: np.ndarray, n_modos: int = 5, gdl_esparso: int = 600,
-                _local: bool = False) -> tuple[np.ndarray, np.ndarray]:
+                _local: bool = False, achados: list | None = None) -> tuple[np.ndarray, np.ndarray]:
     """(λ crescentes > 0, modos (n_gdl, n)) de K φ = −λ KG φ nos GDL livres. Dentro de um lote de processos
-    (nucleo.flambagem_processos.pool) e problema grande, a conta vai a um trabalhador (a mesma, _local=True lá)."""
+    (nucleo.flambagem_processos.pool) e problema grande, a conta vai a um trabalhador (a mesma, _local=True lá).
+    GDL de mecanismo (pivô ~0 na K livre: nucleo/mecanismos) saem dos livres, como se presos num apoio — K e KG
+    nulas neles deixavam o problema singular ("not positive definite"/"Singular matrix"): ex. pilar birrotulado de
+    modelo plano, cuja torção a 1ª ordem trava pelo plano e a flambagem (todos os GDL) não (24/dez). achados =
+    lista que recebe esses GDL (índices globais), para o aviso."""
     import scipy.linalg as sla
     ntot = K.shape[0]
     idx = np.flatnonzero(livre)
@@ -54,19 +84,31 @@ def autovalores(K, KG, livre: np.ndarray, n_modos: int = 5, gdl_esparso: int = 6
                 return r
     if not n:
         return np.zeros(0), np.zeros((ntot, 0))
-    if n <= gdl_esparso:
+    if n <= max(gdl_esparso, n_modos + 1):           # eigsh pede k < n
         if hasattr(K, "toarray"):
             Kf, Gf = K.toarray()[np.ix_(idx, idx)], KG.toarray()[np.ix_(idx, idx)]
         else:
             Kf, Gf = K[np.ix_(idx, idx)], KG[np.ix_(idx, idx)]
         G, M = -(Gf + Gf.T) / 2, (Kf + Kf.T) / 2
+        mec = _mecanismo(M, None)
+        if mec.size:
+            return _sem(K, KG, livre, idx[mec], n_modos, gdl_esparso, achados)
         mu, vec = sla.eigh(G, M, subset_by_index=[max(0, n - n_modos), n - 1])
     else:
         from scipy.sparse.linalg import LinearOperator, eigsh
         from .solver_rapido import lu_simetrica          # LU simétrica (22/dez): bem menos preenchimento
         from .flambagem_fatores import k_livre
         G = _livre_sim(KG, idx, -1.0)
+        if not np.any(G.data):          # parte sem barra com esforço normal: nenhum λ (o eigsh parava em "Starting
+            return np.zeros(0), np.zeros((ntot, 0))    # vector is zero" — K⁻¹·KG·v0 = 0; 24/dez)
         M, fator = k_livre(K, livre, idx, _livre_sim)
+        if fator is None:                               # a mesma LU que lu_simetrica faria (sem fatoração a mais)
+            from .solver_rapido import fator_simetrico
+            fator = fator_simetrico(M)
+        mec = _mecanismo(M, fator)
+        if mec.size:
+            del G
+            return _sem(K, KG, livre, idx[mec], n_modos, gdl_esparso, achados)
         inv = LinearOperator((n, n), lu_simetrica(M, fator), dtype=float)
         mu, vec = eigsh(G, n_modos, M, which="LA", Minv=inv, v0=np.ones(n))
         del G, inv
@@ -76,16 +118,20 @@ def autovalores(K, KG, livre: np.ndarray, n_modos: int = 5, gdl_esparso: int = 6
     return 1.0 / mu[ordem], modos
 
 
-def flambagem_normais(mod, N: np.ndarray, n_modos: int = 5, lote: bool = True) -> tuple[np.ndarray, np.ndarray]:
+def flambagem_normais(mod, N: np.ndarray, n_modos: int = 5, lote: bool = True,
+                      travados=None) -> tuple[np.ndarray, np.ndarray]:
     """λ e modos com os esforços normais N (tração +, um por barra da malha) — K e KG esparsas do solver_lote quando
     o modelo cabe nele; senão a montagem densa do solver (modelos pequenos com o que o lote não trata)."""
     from . import solver as S
-    return autovalores(*matrizes(mod, N, lote), n_modos, S.GDL_ESPARSO)
+    return autovalores(*matrizes(mod, N, lote, travados=travados), n_modos, S.GDL_ESPARSO)
 
 
-def matrizes(mod, N: np.ndarray, lote: bool = True, est=None) -> tuple:
+def matrizes(mod, N: np.ndarray, lote: bool = True, est=None, travados=None) -> tuple:
     """(K, KG, livre) da flambagem com os esforços normais N (as de flambagem_normais); trechos rígidos como no
-    SAP2000 (nucleo/trecho_rigido). est = a Estrutura de mod (vale só se o trecho rígido não trocar o modelo)."""
+    SAP2000 (nucleo/trecho_rigido). est = a Estrutura de mod (vale só se o trecho rígido não trocar o modelo).
+    travados = GDL globais do mecanismo sem carga travados na 1ª ordem (Resultados.travados, nucleo/mecanismos): saem
+    dos livres também aqui — com K e KG nulas neles o problema de autovalores ficava singular ("not positive
+    definite"/"Singular matrix"; pilar com a torção livre nas duas pontas, 24/dez). Sem mecanismo: nada muda."""
     from . import solver as S, solver_lote as SL
     novo, N = _sem_trecho_rigido(mod, N)
     est, mod = (est if novo is mod else None), novo
@@ -101,6 +147,9 @@ def matrizes(mod, N: np.ndarray, lote: bool = True, est=None) -> tuple:
             KG[np.ix_(dofs, dofs)] += T.T @ S._kg_barra(mod, b, N[e], torcao=False) @ T
         livre = ~np.array([r for no in mod.nos for r in no.restricao])
         livre &= ~S._sem_rigidez(mod, K, livre)
+    if travados is not None and len(travados):
+        livre = np.array(livre, bool, copy=True)
+        livre[np.asarray(travados, int)] = False
     return K, KG, livre
 
 

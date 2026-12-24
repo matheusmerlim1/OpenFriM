@@ -11,9 +11,12 @@ from __future__ import annotations
 
 import numpy as np
 
-TOL_PIVO = 1e-11            # |U_ii| / |A_ii| abaixo disto: coluna dependente das anteriores (pivô de arredondamento)
+TOL_PIVO = 1e-14            # |U_ii| / |A_ii| abaixo disto: coluna dependente das anteriores (pivô de arredondamento).
+# Mecanismo de verdade: 0 ou 1e-18 a 2e-16 (barra inclinada com a torção livre). Era 1e-11: o joint offset de 1,2 mm
+# (trecho rígido 30× a maior barra) dá pivô legítimo de 8e-12 × a diagonal (a barra ao lado do trecho rígido) — virava
+# "mecanismo" falso com aviso na 1ª ordem e a flambagem perdia o 1º modo (24/dez, test_erro_flambagem_mecanismo)
 TOL_FORCA = 1e-6            # força nas molas do mecanismo / maior carga: acima disto a carga empurra o mecanismo
-EPS_ESPARSA = 1e-13         # regularização só para localizar os pivôs ~0 na LU esparsa (não entra na solução)
+EPS_ESPARSA = 1e-15         # regularização só para localizar os pivôs ~0 na LU esparsa (< TOL_PIVO; não entra na solução)
 NOMES_GDL = ("UX", "UZ", "UY", "RX", "RZ", "RY")   # GDL da malha (X, Z, −Y) com os nomes do modelo (X, Y, Z)
 
 
