@@ -60,7 +60,9 @@ def resumo_rodada(proj: Projeto, rod, passo: int = -1) -> dict:
         r = max(dj, key=lambda d: float(np.hypot(np.hypot(d["U1"], d["U2"]), d["U3"])))
         out["desloc"] = {"junta": r["Joint"], "U1": r["U1"], "U2": r["U2"], "U3": r["U3"],
                          "total": float(np.sqrt(r["U1"] ** 2 + r["U2"] ** 2 + r["U3"] ** 2))}
-    esf = proj.esforcos(rod, passo)
+    from .projeto_rodadas import esforcos_so_leitura
+    from .saida_sap import tabela_esforcos
+    esf = esforcos_so_leitura(proj, rod, passo, tabela_esforcos)   # só lê: sem cópia e sem prender a de todas (r26)
     out["esforcos"] = {}
     for k, un in ESFORCOS:
         if esf:

@@ -179,6 +179,16 @@ def esforcos_guardados(proj, rod, passo: int, tabela, copiar: bool = True) -> li
     return [dict(r) for r in g[2]] if copiar else g[2]
 
 
+def esforcos_so_leitura(proj, rod, passo: int, tabela) -> list[dict]:
+    """A tabela de esforços para só ler (resumo de cada combinação na memória, r26): a guardada na rodada, sem
+    cópia, se houver; senão feita e NÃO guardada — guardar a de todas as combinações (70 no galpão de 2 000 barras)
+    prendia ~600 MB até o fim; as de verificação continuam guardadas por esforcos_guardados."""
+    g = rod.__dict__.get("_esforcos", {}).get(passo)
+    if g is not None and g[0] is proj.mapa(rod.combo) and g[1] is rod.passos[passo]:
+        return g[2]
+    return tabela(proj.sap, proj.mapa(rod.combo), rod.passos[passo], rod.combo)
+
+
 def _props_tensao(s: dict) -> tuple:
     """(A, S33, S22, Av2, Av3, J, t) em mm: S = menor módulo elástico; sem S na seção, I/(altura/2)."""
     def menor(*ks):
