@@ -121,3 +121,12 @@ CONF_TRELICA = {
               ("E", "Módulo E (0 = o do aço)", "num", 0.0, (0.0, 3e5, " MPa", 0))]),
 }
 TIPOS = {"trelica": "linha", "torre": "torre", "andaime": "andaime", "contrav": "contrav"}
+
+
+def valores_inteiros(pfs, inteiros) -> dict:
+    """Valores do PropertyManager com os campos `inteiros` convertidos para int (mão francesa e pega viga: a mesma
+    conta que _valores_mao e _valores_pv repetiam — organização r23)."""
+    v = pfs.valores()
+    for k in inteiros:
+        v[k] = int(v[k])
+    return v

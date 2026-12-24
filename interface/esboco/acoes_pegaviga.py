@@ -4,7 +4,8 @@
 quantidade (ou encher o trecho) e espaçamento das transversais, pontas além da mesa (a fileira de dentro pode ter
 outra), feixes por papel, folgas, longarinas (quantidade, lado, posição, por fora ou na fileira de dentro),
 montantes ao lado da mesa (grelha trava-viga — nucleo/pega_viga_grelha.py), largura do grampo de viga, ligação do
-grampo, o tubo e "Outras peças" (abraçadeira onde cruza outra feature — a Mão francesa ancora nesses tubos). A prévia (verde) acompanha cada valor, com os grampos
+grampo, o tubo e "Outras peças" (abraçadeira onde cruza outra feature — a Mão francesa ancora nesses tubos). A prévia
+(verde) acompanha cada valor, com os grampos
 (bolinhas laranja) e os tubos que batem no perfil em vermelho; o texto diz o que vai ser criado e os avisos (colisão,
 sem espaço para o grampo). ✓ cria a feature (nucleo/trelica3d.py, tipo "pegaviga" — nucleo/pega_viga.py) com as
 abraçadeiras do andaime e os grampos (links até a viga). Clicar num tubo dela abre a feature para editar; editando, o
@@ -101,10 +102,8 @@ class AcoesPegaVigaMixin:
         return esboco_do_modelo(self.m)
 
     def _valores_pv(self) -> dict:
-        v = self.pfs.valores()
-        for k in INTEIROS:
-            v[k] = int(v[k])
-        return v
+        from interface.esboco.conf_trelica import valores_inteiros
+        return valores_inteiros(self.pfs, INTEIROS)
 
     def _feature_previa_pv(self) -> dict | None:
         """Feature como vai ficar: a viga + os valores do painel (editando: com os tubos tirados/incluídos dela)."""

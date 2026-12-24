@@ -112,10 +112,8 @@ class AcoesMaoMixin(MaoPenduraisMixin):
         self.campos_trelica()
 
     def _valores_mao(self) -> dict:
-        v = self.pfs.valores()
-        for k in INTEIROS:
-            v[k] = int(v[k])
-        return v
+        from interface.esboco.conf_trelica import valores_inteiros
+        return valores_inteiros(self.pfs, INTEIROS)
 
     def campos_trelica(self):
         """Altura OU ângulo; largura só com duas faces; alcance só ligando na torre; origem só sem linha; resumo."""
