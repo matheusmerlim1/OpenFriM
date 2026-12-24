@@ -1,6 +1,6 @@
 """Campos da ligação na janela do chumbador (interface/chumbador_ui): placa de base (quantidade, arranjo
-linhas × colunas, sx, sy) e ressalto de concreto (quantidade em circunferência ou automática, raio). Separado para o
-chumbador_ui.py caber em 400 linhas (rodada 18)."""
+linhas × colunas, sx, sy) e ressalto de concreto ou laje (quantidade em circunferência ou automática, raio).
+Separado para o chumbador_ui.py caber em 400 linhas (rodada 18)."""
 from __future__ import annotations
 
 from PySide6.QtWidgets import QCheckBox, QComboBox, QFormLayout, QHBoxLayout, QLabel, QSpinBox, QWidget

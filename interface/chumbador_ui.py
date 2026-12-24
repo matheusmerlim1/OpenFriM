@@ -90,7 +90,9 @@ class DialogoChumbador(LigacaoChumbadorMixin, QDialog):
         self.cb_lig = _combo(G.LIGACOES, d["ligacao"])
         self.cb_lig.setToolTip("Placa de base: chumbadores na chapa (linhas × colunas). Ressalto: a barra do apoio "
                                "(em geral um tubo) é soldada direto nos chumbadores, concretados num ressalto sobre "
-                               "o piso — chumbadores em volta da barra; bordas pela geometria do ressalto")
+                               "o piso — chumbadores em volta da barra; bordas pela geometria do ressalto. "
+                               "Direto na laje: a mesma barra soldada nos chumbadores, pré-concretados na laje, "
+                               "sem chapa nem ressalto (ha = espessura da laje)")
         f1.addRow("Ligação:", self.cb_lig)
         self._linhas_placa(f1, d)
         self._linhas_ressalto(f1, d)
@@ -205,20 +207,30 @@ class DialogoChumbador(LigacaoChumbadorMixin, QDialog):
         self._produto()
 
     def _ligacao(self, trocou: bool):
-        """Mostra os campos da placa ou do ressalto; ao trocar para ressalto, o tipo passa a pré-concretado."""
-        res = self.cb_lig.currentData() == "ressalto"
+        """Mostra os campos da placa, do ressalto ou da laje; ao trocar para ressalto/laje, o tipo passa a
+        pré-concretado. Laje: circunferência e solda do ressalto, borda digitada e ha = espessura da laje."""
+        lig = self.cb_lig.currentData()
+        res, lj = lig == "ressalto", lig == "laje"
+        sold = res or lj
         f1, f2 = self.f1, self.f2
         for w in (self.cb_qtd, self.w_arranjo, self.sp_sx, self.sp_sy):
-            f1.setRowVisible(w, not res)
+            f1.setRowVisible(w, not sold)
         for w in (self.cb_n, self.ck_nauto, self.sp_raio):
-            f1.setRowVisible(w, res)
-        for w in (self.sp_borda, self.sp_ha):
-            f2.setRowVisible(w, not res)
-        for w in (self.sp_bx, self.sp_by, self.sp_hp, self.sp_laje, *SU.widgets(self)):
+            f1.setRowVisible(w, sold)
+        f2.setRowVisible(self.sp_borda, not res)
+        f2.setRowVisible(self.sp_ha, not sold)
+        for w in (self.sp_bx, self.sp_by, self.sp_hp):
             f2.setRowVisible(w, res)
-        if res and trocou and not self._prod():
+        for w in (self.sp_laje, *SU.widgets(self)):
+            f2.setRowVisible(w, sold)
+        rot = f2.labelForField(self.sp_laje)
+        if rot is not None:
+            rot.setText("Espessura da laje:" if lj else "Laje sob o ressalto:")
+        self.sp_laje.setToolTip("Espessura da laje/piso: espessura do concreto ha = laje" if lj else
+                                "Espessura da laje/piso sob o ressalto: espessura do concreto ha = H + laje")
+        if sold and trocou and not self._prod():
             self.cb_tipo.setCurrentIndex(self.cb_tipo.findData("pre"))
-        self.f1.setRowVisible(self.ck_graute, not res and not self._prod())
+        self.f1.setRowVisible(self.ck_graute, not sold and not self._prod())
         self._atualizar()
 
     def _encher_d(self, produto: str | None, atual: str):
@@ -264,7 +276,7 @@ class DialogoChumbador(LigacaoChumbadorMixin, QDialog):
         for lay, ws in ((self.f1, (self.cb_tipo, self.cb_mat, self.ck_graute)), (self.f2, (self.sp_np,))):
             for w in ws:
                 lay.setRowVisible(w, not prod)
-        self.f1.setRowVisible(self.ck_graute, not prod and self.cb_lig.currentData() != "ressalto")
+        self.f1.setRowVisible(self.ck_graute, not prod and self.cb_lig.currentData() == "placa")
         for w in (self.cb_crit, self.cb_tipos):
             self.f1.setRowVisible(w, todos)
         self.f1.setRowVisible(self.ck_n0134, not prod)                # produto: mínimos do ETA / catálogo

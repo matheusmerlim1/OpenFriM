@@ -4,7 +4,8 @@ catálogo usam os do ETA / da tabela do fabricante — nucleo/chumbadores_catalo
 Padrão: ACI 318-19 17.9 (a norma da verificação):
 - 17.9.2 a): pré-concretado espaçamento s ≥ 4·da; pós-instalado s ≥ 6·da;
 - borda: pré-concretado com porca apertada (torqueado — placa de base) ca ≥ 6·da; pré-concretado sem torque
-  (soldado no ressalto, vergalhão) ca ≥ cobrimento (20.5.1.3; 50 mm, peça exposta ao tempo) + da/2 (ca vai ao eixo);
+  (soldado no ressalto ou na laje, vergalhão) ca ≥ cobrimento (20.5.1.3; 50 mm, peça exposta ao tempo) + da/2
+  (ca vai ao eixo);
   pós-instalado ca ≥ 6·da (Tabela 17.9.2 b: adesivo, undercut e parafuso para concreto; expansão pede 8·da a
   10·da — produto de catálogo);
 - 17.9.4: pós-instalado hef ≤ max(2/3·ha; ha − 100 mm).
@@ -21,7 +22,7 @@ COBRIMENTO = 50.0          # cobrimento de peça exposta ao tempo (ACI 318-19 20
 def _torqueado(ch: dict) -> bool:
     """Pré-concretado com porca apertada na placa de base (o vergalhão e o soldado no ressalto não levam torque)."""
     from nucleo import chumbadores_vergalhao as VG
-    return not G.ressalto(ch) and not VG.e_vergalhao(ch)
+    return not G.soldado(ch) and not VG.e_vergalhao(ch)
 
 
 def limites(ch: dict) -> tuple[tuple[float, str], tuple[float, str]]:

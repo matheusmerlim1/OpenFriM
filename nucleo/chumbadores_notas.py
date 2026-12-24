@@ -1,7 +1,7 @@
 """Notas dos chumbadores no log e no memorial (21/dez, pedido "nota concisa, só com o que se aplica"): cada parte entra
 só se algum resultado usa aquilo — ACI 318-19 (genérico), placa de base rígida (ligação placa), pós-instalado
 genérico (φ categoria 1 e Np), vergalhão, produto com ETA (EN 1992-4), carga admissível do fabricante, ressalto com
-a solda barra–membro (nucleo/chumbadores_solda) e o automático entre todos os produtos. Reexportado por
+a solda barra–membro, direto na laje (nucleo/chumbadores_solda) e o automático entre todos os produtos. Reexportado por
 nucleo/chumbadores (notas, nota_relatorio)."""
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ def notas(res: list[dict]) -> list[str]:
     out = []
     if any(_gen(c) for c in chs):
         out.append(D.NOTA_ACI)
-    if any(not G.ressalto(c) for c in chs):
+    if any(not G.soldado(c) for c in chs):
         out.append(D.NOTA_PLACA)
     if any(_gen(c) and c.get("tipo") == "pos" for c in chs):
         out.append(D.NOTA_POS)
@@ -45,7 +45,10 @@ def notas(res: list[dict]) -> list[str]:
             out.append(f"{E.NOTA} {f['nome']} ({f['tipo']}): {f['fonte']}.")
     if any(G.ressalto(c) for c in chs):
         out.append(G.NOTA)
-        for t in dict.fromkeys(S.nota(c) for c in chs if G.ressalto(c)):
+    if any(G.laje(c) for c in chs):
+        out.append(G.NOTA_LAJE)
+    if any(G.soldado(c) for c in chs):
+        for t in dict.fromkeys(S.nota(c) for c in chs if G.soldado(c)):
             out.append(t)
     if any(c.get("origem") == D.TODOS for c in chs):
         from nucleo.chumbadores_auto import NOTA as NOTA_AUTO

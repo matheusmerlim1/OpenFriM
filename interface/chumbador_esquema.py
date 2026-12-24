@@ -1,9 +1,9 @@
 """Geometria do desenho interativo da janela do chumbador (22/dez, pedido "adicione uma imagem interativa que
 conforme muda os valores a imagem vai alterando"): função pura esquema(v, W, H, medir) que, dos valores da janela
-(interface/chumbador_ui.valores()), devolve as primitivas em pixels — planta (placa com a grade linhas × colunas, ou
-ressalto com os chumbadores em volta da barra) e corte (concreto, placa, graute, chumbador com porca/cabeça, furo do
-pós-instalado, gancho do vergalhão e o cone de ruptura 1,5·hef tracejado), com as cotas sx, sy, ca,min, hef, ha,
-B, L, H e laje. Esquema ilustrativo (não é desenho de norma); não muda cálculo nem dados.
+(interface/chumbador_ui.valores()), devolve as primitivas em pixels — planta (placa com a grade linhas × colunas,
+ou ressalto ou laje com os chumbadores em volta da barra) e corte (concreto, placa, graute, chumbador com
+porca/cabeça, furo do pós-instalado, gancho do vergalhão e o cone de ruptura 1,5·hef tracejado), com as cotas sx,
+sy, ca,min, hef, ha, B, L, H e laje. Esquema ilustrativo (não é desenho de norma); não muda cálculo nem dados.
 
 Primitivas (dicts): {"t": "ret", "e": estilo, "r": (x, y, w, h)}; {"t": "poli", "e": estilo, "p": [(x, y), ...]};
 {"t": "circ", "e": estilo, "c": (x, y), "r": raio}; {"t": "cota", "nome": ..., "p": [p1, p2], "ref": [r1, r2],
@@ -155,11 +155,15 @@ def _planta_placa(E, v, caixa, d, dt):
 
 
 def _planta_ressalto(E, v, caixa, d, dt):
+    """Planta do ressalto (B × L cotados) ou da laje (concreto sem contorno; borda livre +X se informada)."""
     bx, by, bw, bh = caixa
     ch = dict(D.PADRAO, **v)
     P = G.posicoes(ch)
     R, rm = G.raio(ch), float(ch.get("r_membro") or G.R_MEMBRO_PADRAO)
     E.texto("titulo_planta", f"Planta — {len(P)} × {dt} em volta da barra, r = {_n(R)}", bx, by, caixa, "d")
+    if G.laje(v):
+        _planta_laje(E, v, caixa, d, P, R, rm)
+        return
     B, L = float(v.get("bx") or 1.0), float(v.get("by") or 1.0)
     tB, tL = f"B = {_n(B)}", f"L = {_n(L)}"
     topo, base, dir_ = E.th + 6, E.th + 12, E.medir(tL)[0] + 16
@@ -177,6 +181,30 @@ def _planta_ressalto(E, v, caixa, d, dt):
     E.cota("B", (V.x(-B / 2), yc), (V.x(B / 2), yc), tB, caixa, "abaixo")
     xc = V.x(B / 2) + 7
     E.cota("L", (xc, V.y(-L / 2)), (xc, V.y(L / 2)), tL, caixa, "dir")
+
+
+def _planta_laje(E, v, caixa, d, P, R, rm):
+    """Chumbadores em volta da barra direto na laje: concreto em toda a vista, borda livre +X (cota ca) se houver."""
+    bx, by, bw, bh = caixa
+    borda = float(v.get("borda") or 0.0) or None
+    topo = E.th + 6 + (E.th + 8 if borda else 0)
+    inner = (bx + 6, by + topo, bw - 12, bh - topo - 6)
+    m = 2.5 * (R + d)
+    xb = float(P[:, 0].max()) + borda if borda else None
+    xr = min(xb, 1.6 * m) if xb else m
+    V = _Vista(inner, -m, xr, -m, m, False)
+    E.add("ret", e="concreto", r=(V.x(-m), V.y(m), (xr + m) * V.k, 2 * m * V.k))
+    if xb:
+        E.add("poli", e="borda", p=[(V.x(xr), V.y(m)), (V.x(xr), V.y(-m))])
+    E.add("circ", e="barra", c=(V.x(0), V.y(0)), r=max(rm * V.k, 3.0))
+    r = min(max(d / 2 * V.k, 2.5), 10.0)
+    for x, y in P:
+        E.add("circ", e="aco", c=(V.x(x), V.y(y)), r=r)
+    if len(P):
+        E.add("poli", e="cone", p=[(V.x(0), V.y(0)), (V.x(P[0][0]), V.y(P[0][1]))])
+    if xb:
+        x0, yc = float(P[:, 0].max()), inner[1] - 5
+        E.cota("ca", (V.x(x0), yc), (V.x(xr), yc), f"ca,min = {_n(borda)}", caixa, "acima", escala=xr == xb)
 
 
 def _chumbador(E, V, x, d, hef, topo, v, pos):
@@ -211,14 +239,17 @@ def _cone(E, V, xa, xb, hef, lim_e, lim_d):
 
 def _corte(E, v, caixa, d, dt):
     bx, by, bw, bh = caixa
-    res = G.ressalto(v)
+    res, lj = G.ressalto(v), G.laje(v)
+    sold = res or lj
     prod = bool(v.get("produto")) and v.get("produto") != D.TODOS
     pos = prod or v.get("tipo") == "pos"
     hef = max(float(v.get("hef") or 1.0), 1.0)
-    graute = bool(v.get("graute")) and not res and not prod
+    graute = bool(v.get("graute")) and not sold and not prod
     tit = "Corte — " + ("pós-instalado" if pos else "pré-concretado") + (", com graute" if graute else "")
     if res:
         tit = "Corte — ressalto, barra soldada nos chumbadores"
+    elif lj:
+        tit = "Corte — direto na laje, barra soldada nos chumbadores"
     E.texto("titulo_corte", tit, bx, by, caixa, "d")
     t_hef = f"hef = {_n(hef)}"
     if res:
@@ -232,6 +263,19 @@ def _corte(E, v, caixa, d, dt):
         borda = bd = None
         quebra_fundo = False
         textos_dir = [f"H = {_n(Hp)}"] + ([f"laje = {_n(laje)}"] if laje else [])
+    elif lj:
+        ch = dict(D.PADRAO, **v)
+        xs = sorted({round(float(x), 3) for x in G.posicoes(ch)[:, 0]})
+        ha = max(float(v.get("laje") or 1.0), 1.0)
+        rm = float(ch.get("r_membro") or G.R_MEMBRO_PADRAO)
+        topo = -max(float(v.get("solda_lw") or 100.0), 2 * d)
+        borda = float(v.get("borda") or 0.0) or None
+        bd = min(borda, 3.0 * hef) if borda else None
+        lim_e, lim_d = None, (xs[-1] + bd if bd else None)
+        xl = min(xs[0], -rm) - 1.8 * hef
+        xr = lim_d if bd else max(xs[-1], rm) + 1.8 * hef
+        quebra_fundo = False
+        textos_dir = [f"laje = {_n(ha)}"]
     else:
         xs, _, sx, _ = _placa_xs(v)
         borda = float(v.get("borda") or 0.0) or None
@@ -259,6 +303,14 @@ def _corte(E, v, caixa, d, dt):
             E.quebra_v(V.x(xr), V.y(Hp), V.y(ha))
         E.add("ret", e="concreto", r=(V.x(-B / 2), V.y(0), B * V.k, Hp * V.k))
         E.add("ret", e="barra", r=(V.x(-rm), V.y(topo), 2 * rm * V.k, -topo * V.k))
+    elif lj:
+        E.add("ret", e="concreto", r=(V.x(xl), V.y(0), (xr - xl) * V.k, ha * V.k))
+        E.quebra_v(V.x(xl), V.y(0), V.y(ha))
+        if bd:
+            E.add("poli", e="borda", p=[(V.x(xr), V.y(0)), (V.x(xr), V.y(ha))])
+        else:
+            E.quebra_v(V.x(xr), V.y(0), V.y(ha))
+        E.add("ret", e="barra", r=(V.x(-rm), V.y(topo), 2 * rm * V.k, -topo * V.k))
     else:
         E.add("ret", e="concreto", r=(V.x(xl), V.y(0), (xr - xl) * V.k, ha * V.k))
         E.quebra_v(V.x(xl), V.y(0), V.y(ha))
@@ -274,7 +326,7 @@ def _corte(E, v, caixa, d, dt):
     verg = D.vergalhao(v.get("d") or "")
     for x in xs:
         _chumbador(E, V, x, d, hef, topo, v, pos)
-        if not res and not verg:                                    # porca sobre a placa
+        if not sold and not verg:                                   # porca sobre a placa
             w = max(1.6 * d * V.k, max(d * V.k, 3.0) + 4)
             E.add("ret", e="aco", r=(V.x(x) - w / 2, V.y(-(g + tp)) - max(0.8 * d * V.k, 3), w,
                                      max(0.8 * d * V.k, 3)))
@@ -288,6 +340,8 @@ def _corte(E, v, caixa, d, dt):
                ref=[(V.x(B / 2), V.y(0)), (V.x(B / 2), V.y(Hp))])
         if laje:
             E.cota("laje", (xd, V.y(Hp)), (xd, V.y(ha)), textos_dir[1], caixa, "dir")
+    elif lj:
+        E.cota("laje", (xd, V.y(0)), (xd, V.y(ha)), textos_dir[0], caixa, "dir")
     elif textos_dir:
         E.cota("ha", (xd, V.y(0)), (xd, V.y(ha)), textos_dir[0], caixa, "dir", escala=not quebra_fundo)
     if bd:
@@ -302,7 +356,7 @@ def esquema(v: dict, W: float, H: float, medir=None) -> list[dict]:
     d, dt = diametro(v)
     hp = round(H * TOPO_PLANTA)
     leg = E.th + 4
-    (_planta_ressalto if G.ressalto(v) else _planta_placa)(E, v, (4, 4, W - 8, hp - 8), d, dt)
+    (_planta_ressalto if G.soldado(v) else _planta_placa)(E, v, (4, 4, W - 8, hp - 8), d, dt)
     E.add("poli", e="divisa", p=[(4, hp - 1), (W - 4, hp - 1)])
     _corte(E, v, (4, hp + 4, W - 8, H - hp - leg - 8), d, dt)
     E.texto("legenda", LEGENDA, 4, H - 4 - E.th / 2, (4, 4, W - 8, H - 8), "d")

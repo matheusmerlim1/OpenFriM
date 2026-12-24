@@ -1,7 +1,7 @@
 """Gravação dos chumbadores no .$2k (tabela OPENSEES INTERFACE - CHUMBADORES; o arquivo só do SAP2000 não leva).
 Colunas de 21/dez: Produto, AutoCriterio, AutoTipos, CargaFs; ligação (Ligacao, N, NAuto, Raio, Bx, By, Hp, Laje) —
-arquivo sem elas = placa de base, genérico. Vergalhão (21/dez): Ponta (reto/gancho), Eh (mm; 0 = 4,5·d) — arquivo sem
-elas = reto; Material "CA-50" e Diametro "V16" etc. nas colunas de sempre. Mínimos da N-0134 (N0134) e solda
+arquivo sem elas = placa de base, genérico; Ligacao=laje (24/dez) = direto na laje (ha = Laje). Vergalhão
+(21/dez): Ponta (reto/gancho), Eh (mm; 0 = 4,5·d) — arquivo sem elas = reto; Material "CA-50" e Diametro "V16" etc. nas colunas de sempre. Mínimos da N-0134 (N0134) e solda
 barra–membro do ressalto (SoldaB, SoldaLw, Eletrodo, SoldaLinhas), 21/dez — arquivo sem elas = sem N-0134 (mínimos do
 ACI 318-19 17.9) e a solda padrão. Reexportado por nucleo/chumbadores."""
 from __future__ import annotations
@@ -56,7 +56,7 @@ def rotulo(v) -> str:
 def _ligacao(r: dict) -> dict:
     """Campos da ligação (colunas de 21/dez; arquivo antigo = placa de base com os padrões)."""
     lig = str(r.get("Ligacao") or "placa").strip()
-    out = {"ligacao": lig if lig in ("placa", "ressalto") else "placa", "n_auto": _sim(r.get("NAuto"))}
+    out = {"ligacao": lig if lig in ("placa", "ressalto", "laje") else "placa", "n_auto": _sim(r.get("NAuto"))}
     out["n"] = int(float(r.get("N") or D.PADRAO["n"]))
     out["raio"] = float(str(r.get("Raio") or 0).replace(",", ".")) or None
     for k, c in (("bx", "Bx"), ("by", "By"), ("hp", "Hp"), ("laje", "Laje")):

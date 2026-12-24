@@ -51,6 +51,10 @@ def _adotado(doc, r: dict) -> None:
                 ["Laje sob o ressalto",
                  f"{float(ch.get('laje') or 0):.0f} mm (espessura ha = {float(ch['ha']):.0f} mm)"],
                 ["Raio dos chumbadores", f"{G.raio(ch):.0f} mm"]]
+    elif G.laje(ch):
+        lin += [["Ligação", "direto na laje, barra soldada nos chumbadores (sem chapa nem ressalto)"],
+                ["Laje", f"{float(ch['laje']):.0f} mm (espessura ha = {float(ch['ha']):.0f} mm)"],
+                ["Raio dos chumbadores", f"{G.raio(ch):.0f} mm"]]
     lin.append(["Fator aplicado às reações", _br(float(r["fator"]), 2)])
     doc.tabela("Chumbador adotado", ["Parâmetro", "Valor"], lin, dividir=False)
     if G.ressalto(ch):
@@ -58,6 +62,10 @@ def _adotado(doc, r: dict) -> None:
         txt = (f"O chumbador atravessa o ressalto de {hp:.0f} mm e entra {hef - hp:.0f} mm na laje, concretada "
                f"junto com o ressalto." if hef > hp else f"O chumbador fica embutido {hef:.0f} mm no ressalto.")
         doc.par(f"Profundidade de embutimento hef = {hef:.0f} mm. {txt}")
+    elif G.laje(ch):
+        hef, ha = float(ch["hef"]), float(ch["ha"])
+        doc.par(f"Profundidade de embutimento hef = {hef:.0f} mm na laje de {ha:.0f} mm (cobrimento de "
+                f"{ha - hef:.0f} mm sob a cabeça); a barra apoia direto na laje e é soldada nos chumbadores.")
 
 
 def _forcas(doc, f: dict) -> None:

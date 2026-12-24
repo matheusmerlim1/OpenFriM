@@ -64,7 +64,7 @@ def _norma(ch: dict):
 def resistencias(ch: dict, f: dict) -> dict:
     """Resistência de cálculo (N) de cada verificação pela norma do chumbador, mais a da solda (por chumbador)."""
     out = dict(_norma(ch).resistencias(ch, f))
-    if G.ressalto(ch):
+    if G.soldado(ch):
         out["solda"] = S.resistencia(ch) / S.escala(ch)
     return out
 
@@ -205,7 +205,7 @@ def hefs_genericos(ch: dict, d: str) -> list[float]:
     hefs = sorted({hmin, *[h for h in lista if h >= hmin]})
     if ch["tipo"] == "pos" and ch["ha"]:
         hefs = [h for h in hefs if h <= max(2 * ch["ha"] / 3, ch["ha"] - 100)] or hefs[:1]
-    elif G.ressalto(ch):                                            # cabeça com cobrimento no ressalto + laje
+    elif G.soldado(ch):                                             # cabeça com cobrimento no ressalto/laje
         hefs = [h for h in hefs if h <= ch["ha"] - G.COBRIMENTO] or hefs[:1]
     return [float(h) for h in hefs]
 
@@ -217,7 +217,7 @@ def automatico(ch: dict, cargas: list, cargas_adm: list | None = None) -> tuple[
     maior. produto "todos": nucleo/chumbadores_auto (cargas_adm = as mesmas reações com fator 1,0).
     Ressalto com quantidade automática (n_auto): a menor quantidade de G.QTDS que passa (em cada uma, a busca de
     diâmetro/hef acima); nada passa: a de menor razão."""
-    if G.ressalto(ch) and ch.get("n_auto"):
+    if G.soldado(ch) and ch.get("n_auto"):
         melhor = None
         for q in G.QTDS:
             c, res = automatico({**ch, "n": q, "n_auto": False}, cargas, cargas_adm)
@@ -281,12 +281,12 @@ def resultados(proj, rodadas: list | None = None) -> list[dict]:
     out = []
     for j, ch in chs.items():
         ch = normalizar(ch)
-        if G.ressalto(ch):
+        if G.soldado(ch):
             ch["r_membro"] = G.meia_secao(m, j)                     # chumbadores encostados na barra do apoio
             ch["norma_solda"] = S.norma(m)                          # solda barra–membro pela norma do modelo
         cargas = _cargas(m, ch, j, reac)
         adm = _cargas(m, ch, j, reac, adm=True) if ch["produto"] == D.TODOS else None
-        auto = ch["auto"] or (G.ressalto(ch) and ch["n_auto"])
+        auto = ch["auto"] or (G.soldado(ch) and ch["n_auto"])
         esp, res = automatico(ch, cargas, adm) if auto else (ch, verificar(ch, cargas))
         av = avisos_geometria(esp) + [f"momento {e} sem braço (uma fila de chumbadores): não resistido pelo grupo"
                                       for e in res["sem_braco"]]
@@ -335,19 +335,23 @@ def linhas_log(proj, rodadas: list | None = None) -> list[str]:
     return out
 
 
+def _lig_vista(ch: dict) -> str:
+    """' ressalto' / ' laje' no rótulo da vista ('' na placa)."""
+    return " ressalto" if G.ressalto(ch) else (" laje" if G.laje(ch) else "")
+
+
 def rotulo_vista(r: dict) -> str:
     """Texto curto do rótulo na vista 3D: '4×M16 F1554 Gr 36 hef 120 — 0,63'."""
     ch = r["ch"]
     p = ch.get("produto")
     if p:
-        hef = ("" if K.admissivel(p) else f" hef {ch['hef']:.0f}") + (" ressalto" if G.ressalto(ch) else "")
+        hef = ("" if K.admissivel(p) else f" hef {ch['hef']:.0f}") + _lig_vista(ch)
         return (f"{n_chumbadores(ch)}×{K.familia(p)['vista']} {K.texto_tamanho(p, ch['d'])}{hef} — "
                 f"{r['razao']:.2f}").replace(".", ",")
     if VG.e_vergalhao(ch):
-        return f"{VG.vista(ch, n_chumbadores(ch))}{' ressalto' if G.ressalto(ch) else ''} — {r['razao']:.2f}".replace(
-            ".", ",")
+        return f"{VG.vista(ch, n_chumbadores(ch))}{_lig_vista(ch)} — {r['razao']:.2f}".replace(".", ",")
     mat = D.MATERIAIS[ch["material"]][0].replace("ASTM ", "").replace("ISO 898-1 classe", "ISO")
-    res = " ressalto" if G.ressalto(ch) else ""
+    res = _lig_vista(ch)
     return f"{n_chumbadores(ch)}×{D.texto_diametro(ch['d'])} {mat} hef {ch['hef']:.0f}{res} — {r['razao']:.2f}".replace(
         ".", ",")
 

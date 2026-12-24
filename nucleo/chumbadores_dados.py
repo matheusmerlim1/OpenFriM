@@ -61,7 +61,8 @@ PADRAO = {"tipo": "pos", "linhas": 2, "colunas": 2, "sx": 200.0, "sy": 200.0, "d
 # vergalhão (material CA-50): ponta "reto" ou "gancho" e eh (mm, comprimento do gancho; None = 4,5·d)
 # ligação (nucleo/chumbadores_geom): "placa" = placa de base (linhas × colunas, sx, sy, borda, ha digitados);
 # "ressalto" = barra soldada nos n chumbadores em circunferência (raio None = meia seção da barra + d/2), ressalto
-# bx × by × hp sobre laje de espessura "laje" (ha = hp + laje; bordas pela geometria); n_auto = quantidade automática
+# bx × by × hp sobre laje de espessura "laje" (ha = hp + laje; bordas pela geometria); n_auto = quantidade automática;
+# "laje" = a mesma circunferência soldada na barra, direto na laje de espessura "laje" (ha = laje; borda digitada)
 # produto: None = genérico (barra roscada, ACI 318-19 Cap. 17); id de família do catálogo de fabricante
 # (nucleo/chumbadores_catalogo: EN 1992-4 com os dados do ETA ou carga admissível do fabricante) — aí o diâmetro é o
 # tamanho do produto e a hef a dele; TODOS = automático entre o genérico e todos os produtos (nucleo/chumbadores_auto)

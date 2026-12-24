@@ -1,0 +1,18 @@
+{
+"exato": {
+"Corte — direto na laje, barra soldada nos chumbadores": "Corte — directo en la losa, barra soldada a los pernos de anclaje",
+"Espessura da laje/piso: espessura do concreto ha = laje": "Espesor de la losa/piso: espesor del hormigón ha = losa",
+"Espessura da laje:": "Espesor de la losa:",
+"Direto na laje: a barra do apoio apoia na laje e é soldada nos chumbadores, dispostos em circunferência em volta dela e pré-concretados na laje; grupo rígido (tração pela força axial e pelos momentos, distribuição linear, lado comprimido desprezado; corte = resultante horizontal ÷ nº de chumbadores + parcela da torção); espessura do concreto = espessura da laje; borda livre só se informada.": "Directo en la losa: la barra del apoyo se apoya en la losa y se suelda a los pernos de anclaje, dispuestos en circunferencia a su alrededor y hormigonados en la losa; grupo rígido (tracción por la fuerza axial y los momentos, distribución lineal, lado comprimido despreciado; corte = resultante horizontal ÷ n.º de pernos + parte de la torsión); espesor del hormigón = espesor de la losa; borde libre solo si se informa.",
+"Direto na laje (barra soldada nos chumbadores, sem chapa nem ressalto)": "Directo en la losa (barra soldada a los pernos de anclaje, sin placa ni pedestal)",
+"espessura da laje tem de ser maior que zero": "el espesor de la losa debe ser mayor que cero",
+"direto na laje, barra soldada nos chumbadores (sem chapa nem ressalto)": "directo en la losa, barra soldada a los pernos de anclaje (sin placa ni pedestal)",
+"Placa de base: chumbadores na chapa (linhas × colunas). Ressalto: a barra do apoio (em geral um tubo) é soldada direto nos chumbadores, concretados num ressalto sobre o piso — chumbadores em volta da barra; bordas pela geometria do ressalto. Direto na laje: a mesma barra soldada nos chumbadores, pré-concretados na laje, sem chapa nem ressalto (ha = espessura da laje)": "Placa base: pernos de anclaje en la placa (filas × columnas). Pedestal: la barra del apoyo (en general un tubo) se suelda directamente a los pernos, hormigonados en un pedestal sobre el piso — pernos alrededor de la barra; bordes por la geometría del pedestal. Directo en la losa: la misma barra soldada a los pernos, hormigonados en la losa, sin placa ni pedestal (ha = espesor de la losa)"
+},
+"modelos": {
+" na laje de {} mm ({}), soldados na barra": " en la losa de {0} mm ({1}), soldados a la barra",
+"chumbador além da borda da laje (raio {} mm)": "perno de anclaje más allá del borde de la losa (radio {0} mm)",
+"hef = {} mm sem cobrimento de {} mm na laje de {} mm": "hef = {0} mm sin recubrimiento de {1} mm en la losa de {2} mm",
+"Profundidade de embutimento hef = {} mm na laje de {} mm (cobrimento de {} mm sob a cabeça); a barra apoia direto na laje e é soldada nos chumbadores.": "Profundidad de empotramiento efectiva hef = {0} mm en la losa de {1} mm (recubrimiento de {2} mm bajo la cabeza); la barra se apoya directamente en la losa y se suelda a los pernos de anclaje."
+}
+}

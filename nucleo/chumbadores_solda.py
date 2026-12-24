@@ -84,8 +84,8 @@ def escala(ch: dict) -> float:
 
 
 def razao(ch: dict, f: dict) -> float | None:
-    """√(T² + V²) do chumbador mais carregado ÷ resistência da solda; None fora do ressalto."""
-    if ch.get("ligacao") != "ressalto":
+    """√(T² + V²) do chumbador mais carregado ÷ resistência da solda; None fora do ressalto e da laje."""
+    if ch.get("ligacao") not in ("ressalto", "laje"):
         return None
     s = max((math.hypot(float(t), float(v)) for t, v in zip(f["T"], f["V"])), default=0.0)
     return s * escala(ch) / resistencia(ch)
@@ -96,7 +96,7 @@ def rotulo(ch: dict) -> str:
 
 
 def nota(ch: dict) -> str:
-    """Texto da solda para o memorial (ressalto)."""
+    """Texto da solda para o memorial (ressalto e laje)."""
     b, lw = (f"{float(ch[k]):g}".replace(".", ",") for k in ("solda_b", "solda_lw"))
     el, fw = ch["solda_eletrodo"], ELETRODOS[ch["solda_eletrodo"]][1]
     nl = int(ch["solda_linhas"])

@@ -36,7 +36,7 @@ def criar(dlg, f1: QFormLayout, f2: QFormLayout, d: dict) -> None:
 
 
 def widgets(dlg) -> tuple:
-    """Campos da solda (visíveis só no ressalto)."""
+    """Campos da solda (visíveis só no ressalto e na laje)."""
     return dlg.sp_sb, dlg.sp_lw, dlg.cb_eletrodo, dlg.sp_filetes
 
 
