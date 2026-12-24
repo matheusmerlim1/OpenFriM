@@ -56,3 +56,14 @@ def test_dividir_a_tela_com_o_proprio_icone(app):
     desenhado e o botão mostrava o da linha partida do esboço. Agora é "dividir_tela"."""
     assert _imagem("dividir_tela") != _imagem("dividir")
     assert 'c("dividir_tela", "Dividir a tela"' in (RAIZ / "interface/janela/ribbon.py").read_text(encoding="utf-8")
+
+
+def test_dica_campo_anim_dividido():
+    """interface/dica_campo_anim.py (385 linhas): cores, cota, treliça plana, seção e número em
+    interface/dica_campo_anim_base; os mesmos objetos importáveis de interface.dica_campo_anim."""
+    from interface import dica_campo_anim as DA
+    from interface import dica_campo_anim_base as DB
+    for n in ("AZUL", "COTA", "ESBOCO", "CINZA", "FUNDO", "_p", "_cota", "_trelica", "_secao", "_num"):
+        assert getattr(DA, n) is getattr(DB, n), n
+    for m in (DA, DB):
+        assert _linhas(m) <= 400
