@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 
 from .modelo import Modelo, Resultados
-from .solver_lote import carga_fora_do_plano, plano_geometrico
+from .solver_lote_plano import plano as _plano   # pórtico plano XY: a mesma regra do solver em lote (r25)
 from .solver import GDL_ESPARSO, _areas, _kg_barra, _sem_rigidez, _vinculos, dados_barra
 
 
@@ -46,14 +46,6 @@ def _resolver(K: np.ndarray, F: np.ndarray) -> np.ndarray:
         return splu(csc_matrix(K)).solve(F)
     except RuntimeError as e:
         raise np.linalg.LinAlgError(str(e)) from None
-
-
-def _plano(mod: Modelo) -> bool:
-    """Pórtico plano XY (como o MASTAN2): trava UZ, RX, RY. Eixo principal fora do plano (cantoneira), centro de
-    cisalhamento fora do centroide (U), carga nodal, recalque ou carga de barra fora do plano: 3D."""
-    return (plano_geometrico(mod)
-            and not any(no.carga[g] or no.recalque[g] for no in mod.nos for g in (2, 3, 4))
-            and not carga_fora_do_plano(mod))
 
 
 def resolver_1a(mod: Modelo, tipo: str = "1a-elastica") -> Resultados:
