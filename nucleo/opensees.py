@@ -21,6 +21,7 @@ Saída: list[Resultados] (um por passo gravado) na convenção do MASTAN2 → se
 """
 from __future__ import annotations
 
+import math
 import os
 import subprocess
 from pathlib import Path
@@ -47,6 +48,20 @@ def _liberada(b) -> bool:
     """Barra com alguma rótula (k = 0). Mola (k finito) não é rótula: vai no zeroLength de nucleo.opensees_molas — antes
     ela contava aqui e o -release saía 0 (k ≠ 0) → ligação RÍGIDA (18/dez)."""
     return any(x == 0 for x in (b.lig_i.kz, b.lig_i.ky, b.lig_j.kz, b.lig_j.ky))
+
+
+def _ebc_rotula_cortante(s, m, L: float, rz: int, ry: int) -> str:
+    """Números do elasticBeamColumn -release com a deformação por cortante (24/dez). O -release não tem cortante (o
+    solver interno e o SAP2000 têm): na plataforma pronta (vigas rotuladas) o deslocamento saía 0,6 % menor. No plano
+    com rótula numa ponta só, a barra condensada tem um modo de deformação (o do balanço): com
+    I' = I / (1 + φ/4), φ = 12·E·I / (G·Av·L²), a flexibilidade L³/(3·E·I') = L³/(3·E·I) + L/(G·Av) — a mesma da
+    barra de Timoshenko, exata. Rótula nas duas pontas: sem rigidez à flexão (I não importa)."""
+    izz, iyy = s.Izz, s.Iyy
+    if rz in (1, 2):
+        izz = s.Izz / (1 + 3 * m.E * s.Izz / (m.G * s.Ayy * L * L))
+    if ry in (1, 2):
+        iyy = s.Iyy / (1 + 3 * m.E * s.Iyy / (m.G * s.Azz * L * L))
+    return f"{_num(s.A)} {_num(m.E)} {_num(m.G)} {_num(s.J)} {_num(iyy)} {_num(izz)}"
 
 
 def eixos_z(xi: np.ndarray, xj: np.ndarray, beta: np.ndarray) -> np.ndarray:
@@ -182,6 +197,8 @@ def tcl(mod: Modelo, analise: str, saida: Path, secoes_sap: dict | None = None, 
         if lib:
             rz = (1 if b.lig_i.kz == 0 else 0) + (2 if b.lig_j.kz == 0 else 0)
             ry = (1 if b.lig_i.ky == 0 else 0) + (2 if b.lig_j.ky == 0 else 0)
+            if timo and (rz in (1, 2) or ry in (1, 2)):
+                p_ebc = _ebc_rotula_cortante(s, m, math.dist(xyz[b.ni], xyz[b.nj]), rz, ry)
             o.append(f"element elasticBeamColumn {b.id} {b_ni} {b_nj} {p_ebc} {b.id} -releasez {rz} -releasey {ry}")
         elif sm in fibra:
             o.append(f"element forceBeamColumn {b.id} {b_ni} {b_nj} {b.id} {fibra[sm]}")
