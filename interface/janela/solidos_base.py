@@ -137,17 +137,31 @@ def com_normais(j, sol: pv.PolyData) -> pv.PolyData:
     a conta é feita uma vez com o nº de cada ponto no lugar do "resultado" e cada desenho só copia os valores."""
     if "resultado" not in sol.point_data.keys():
         return sol.compute_normals(**NORMAIS)
-    chave = _chave_geo(sol)
+    o = getattr(j, "_solido_origem", None)
+    if o is not None and o[0] is sol:             # saiu de deformados(b, D): a geometria é a de (b, D)
+        chave, ref = ("base", o[2]), o[1]
+    else:
+        chave, ref = ("geo", _chave_geo(sol)), None
     c = getattr(j, "_solidos_normais", None)
-    if c is None or c[0] != chave:
+    if c is None or c[0] != chave or c[1] is not ref:
         tmp = sol.copy(deep=False)
         tmp.point_data["resultado"] = np.arange(sol.n_points, dtype=float)
         nm = tmp.compute_normals(**NORMAIS)
-        c = (chave, nm, np.asarray(nm.point_data["resultado"]).astype(np.int64))
+        c = (chave, ref, nm, np.asarray(nm.point_data["resultado"]).astype(np.int64))
         j._solidos_normais = c                    # a última geometria (as figuras de uma vista vêm seguidas)
-    out = c[1].copy(deep=False)
-    out.point_data["resultado"] = np.asarray(sol.point_data["resultado"])[c[2]]
+    out = c[2].copy(deep=False)
+    out.point_data["resultado"] = np.asarray(sol.point_data["resultado"])[c[3]]
     return out
+
+
+def com_origem(j, b: dict, D: np.ndarray, escalares) -> pv.DataSet:
+    """deformados(b, D, escalares), anotado na janela com (sólido, b, hash de D) para o com_normais não ter de
+    ler os pontos do sólido para saber a geometria."""
+    sol = deformados(b, D, escalares)
+    d = np.ascontiguousarray(np.asarray(D, float))
+    h = hashlib.blake2b(repr(d.shape).encode() + d.tobytes(), digest_size=16).hexdigest()
+    j._solido_origem = (sol, b, h)
+    return sol
 
 
 def deformados(b: dict, D: np.ndarray, escalares) -> pv.DataSet:

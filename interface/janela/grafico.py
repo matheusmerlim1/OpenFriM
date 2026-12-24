@@ -164,7 +164,7 @@ class GraficoMixin:
         if b is None:
             return None
         D = np.asarray(pts_def, float) - self.proj.geometria(combo)["pontos"]
-        return SB.deformados(b, D, escalares)
+        return SB.com_origem(self, b, D, escalares)
 
     @staticmethod
     def _linhas(pts, elem) -> pv.PolyData:

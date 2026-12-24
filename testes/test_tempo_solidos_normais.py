@@ -83,3 +83,18 @@ def test_malhas_de_mesmo_conteudo_montam_uma_vez(tmp_path, monkeypatch):
     a = GraficoMixin.solidos_deformados(j, c, pts, esc)
     assert len(n) == 2
     _iguais(a, GraficoMixin.solidos_deformados(SimpleNamespace(proj=j.proj), c, pts, esc))
+
+
+def test_normais_de_solido_sem_origem_e_estado_da_tela_sem_os_guardados(tmp_path):
+    from interface.janela.cache_figuras import VOLATEIS
+    sap = MG.portico_misto()
+    j = _janela(tmp_path, sap)
+    c = j.proj.combos[0]
+    g = j.proj.geometria(c)
+    esc = np.arange(len(g["elementos"]), dtype=float)
+    GraficoMixin.solidos_deformados(j, c, g["pontos"], esc)
+    b = SB.base(j, c)
+    for D in (np.zeros_like(g["pontos"]), np.full_like(g["pontos"], 3.0)):   # sólido feito fora: pelos pontos
+        sol = SB.deformados(b, D, esc * 2)
+        _iguais(SB.com_normais(j, sol), sol.compute_normals(**SB.NORMAIS))
+    assert {"_solidos_base", "_solidos_conteudo", "_solidos_normais", "_solido_origem"} <= VOLATEIS
