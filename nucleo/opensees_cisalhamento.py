@@ -8,7 +8,14 @@ Cada barra com centro de cisalhamento fora do centroide (Secao.ysc/zsc ≠ 0) vi
 - o da flexão (BASE + número): no eixo do centro de cisalhamento (geomTransf -jntOffset, trecho rígido), com a flexão,
   o cortante e a torção — axial × EPS. v_cc = v − zsc·θx, w_cc = w + ysc·θx: exatamente o T do interno.
 Os esforços voltam somados no centroide: f = f_axial + Tᵀ·f_flexão (juntar). A análise inelástica (fibras) fica como
-antes, sem o acoplamento."""
+antes, sem o acoplamento.
+
+Barra com rótula num plano só e deformação por cortante (24/dez; sem centro de cisalhamento fora): o -release do
+elasticBeamColumn não tem cortante e o plano SEM rótula ficava sem ela (o interno e o SAP2000 têm). Também vira par
+(linhas_plano), com ysc = zsc = 0 em acoplados: o elasticBeamColumn -release (número da barra) leva axial, torção e o
+plano rotulado (I/(1 + φ/4)), com I = 0 no outro plano; o ElasticTimoshenkoBeam (BASE + número) leva SÓ a flexão do
+plano sem rótula, com cortante (A = J = 0 e I = 0 no plano rotulado: nada a mais nos outros GDL, exato). A P-Δ vem
+do elemento da barra (o axial está todo nele; a flambagem usa a K e a KG do interno)."""
 from __future__ import annotations
 
 import numpy as np
@@ -23,7 +30,37 @@ def acoplados(mod, analise: str) -> list:
     if analise in ("inel2", "2a-inelastica"):
         return []
     sec = {s.id: s for s in mod.secoes}
-    return [(b, sec[b.secao].ysc, sec[b.secao].zsc) for b in mod.barras if sec[b.secao].ysc or sec[b.secao].zsc]
+    return [(b, sec[b.secao].ysc, sec[b.secao].zsc) for b in mod.barras
+            if sec[b.secao].ysc or sec[b.secao].zsc or rotula_um_plano(b, sec[b.secao])]
+
+
+def _codigos(b) -> tuple[int, int]:
+    """(-releasez, -releasey) do elasticBeamColumn: 1 = ponta i, 2 = ponta j, 3 = as duas."""
+    return ((1 if b.lig_i.kz == 0 else 0) + (2 if b.lig_j.kz == 0 else 0),
+            (1 if b.lig_i.ky == 0 else 0) + (2 if b.lig_j.ky == 0 else 0))
+
+
+def rotula_um_plano(b, s) -> bool:
+    """Rótula num plano só, com cortante e sem mola (o par de linhas_plano)."""
+    from .opensees_molas import tem_mola
+    rz, ry = _codigos(b)
+    return ((rz == 0) != (ry == 0) and bool(np.isfinite(s.Ayy) and np.isfinite(s.Azz))
+            and not (tem_mola(b.lig_i) or tem_mola(b.lig_j)))
+
+
+def linhas_plano(b, ni, nj, s, m, L: float, num) -> list[str]:
+    """Tcl do par da barra rotulada num plano só (ver o cabeçalho); a transformação b.id já foi escrita."""
+    from .opensees import _ebc_rotula_cortante
+    rz, ry = _codigos(b)
+    _, _, _, _, iyy, izz = map(float, _ebc_rotula_cortante(s, m, L, rz, ry).split())
+    if rz == 0:                                         # plano sem rótula: flexão em torno de z' (Izz)
+        ia, ib = (iyy, 0.0), (0.0, s.Izz)
+    else:
+        ia, ib = (0.0, izz), (s.Iyy, 0.0)
+    return [f"element elasticBeamColumn {b.id} {ni} {nj} {num(s.A)} {num(m.E)} {num(m.G)} {num(s.J)} {num(ia[0])} "
+            f"{num(ia[1])} {b.id} -releasez {rz} -releasey {ry}",
+            f"element ElasticTimoshenkoBeam {BASE + b.id} {ni} {nj} {num(m.E)} {num(m.G)} {num(0.0)} {num(0.0)} "
+            f"{num(ib[0])} {num(ib[1])} {num(s.Ayy)} {num(s.Azz)} {b.id}"]
 
 
 def linhas(b, ni, nj, s, m, R, vz, transf: str, lib: bool, num, L: float = 0.0) -> list[str]:
