@@ -70,4 +70,5 @@ EQ_GERAIS["DNV-OS-C101 (LRFD)"] = EQ_GERAIS["AISC 360"] + [
     ("Resistência de cálculo (Sec.2 1.3.3.3)", "R.d = R.k/gamma.M")]
 PADRAO_DADOS = {"numero": "MC-0000", "titulo": "Memória de cálculo estrutural", "cliente": "", "projeto": "",
                 "elaborado": "", "verificado": "", "aprovado": "", "revisao": "", "data": "", "registro": "", "art": "",
+                "responsavel": "", "conselho": "", "titulo_cabecalho": True,
                 "introducao": "", "documentos": "", "limite_flecha": 360.0, "passo": "pior"}

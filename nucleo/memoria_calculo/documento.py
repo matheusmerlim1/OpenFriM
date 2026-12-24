@@ -81,6 +81,7 @@ class _Doc:
         self.dividir, self.max_linhas, self.logo = bool(fm["dividir_tabelas"]), int(fm["max_linhas"] or 0), fm["logo"]
         self.n_fig = self.n_tab = 0
         self.titulo_doc, self.numero = titulo_doc, numero
+        self.titulo_no_cabecalho = True
         self._campos_ao_abrir()
 
     def _campos_ao_abrir(self):
@@ -121,8 +122,9 @@ class _Doc:
         if self.logo and Path(self.logo).is_file():          # logotipo escolhido pelo usuário, à esquerda
             from docx.shared import Cm
             h.insert_paragraph_before().add_run().add_picture(str(self.logo), height=Cm(1.2))
-        h2 = sec.header.add_paragraph(self.titulo_doc)
-        if h2.runs:                                          # título vazio: parágrafo sem run (IndexError)
+        # 23/dez: com titulo_no_cabecalho falso, só "MEMÓRIA DE CÁLCULO  nº" (opção da capa)
+        h2 = sec.header.add_paragraph(self.titulo_doc) if self.titulo_no_cabecalho else None
+        if h2 is not None and h2.runs:                                          # título vazio: parágrafo sem run (IndexError)
             h2.runs[0].font.size = h.runs[0].font.size
         f = sec.footer.paragraphs[0]
         f.alignment = WD_ALIGN_PARAGRAPH.RIGHT

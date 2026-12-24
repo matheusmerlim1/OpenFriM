@@ -30,6 +30,7 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
     num = _Numero()
     on = lambda k: OP.on(dados, k)                    # noqa: E731 — seções escolhidas no relatório (21/dez)
     doc = _Doc(dados["titulo"], dados["numero"], OP.formato(dados))
+    doc.titulo_no_cabecalho = bool(dados.get("titulo_cabecalho", True))
     d = doc.d
     combos = [x["combo"] for x in res]
     rods = {c: rod for (c, a), rod in em_ordem(proj) if c in combos and (analise is None or a == analise)}

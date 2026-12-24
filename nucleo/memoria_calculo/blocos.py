@@ -15,8 +15,15 @@ MAX_LINHAS_LADO = 12          # forças nos nós: até isto, tabela ao lado da f
 
 
 def pessoas(dados: dict) -> list[tuple[str, str]]:
-    """[(papel, texto)] — verificador e aprovador = autor quando não informados; registro e ART junto do autor."""
-    autor = str(dados.get("elaborado") or "").strip()
+    """[(papel, texto)] — verificador e aprovador = autor quando não informados; registro e ART junto do autor.
+    Com engenheiro responsável informado (23/dez, capa ajustada pelo usuário): "Engenheiro Responsável" e o
+    registro numa linha própria com o conselho como rótulo (ex.: CREA-XX), no lugar de autor/verificador/aprovador."""
+    resp = str(dados.get("responsavel") or "").strip()
+    if resp:
+        reg, art = str(dados.get("registro") or "").strip(), str(dados.get("art") or "").strip()
+        rot = str(dados.get("conselho") or "").strip() or "Registro profissional"
+        return [("Engenheiro Responsável", resp), *([(rot, reg)] if reg else []), *([("ART nº", art)] if art else [])]
+    autor =str(dados.get("elaborado") or "").strip()
     reg = [x for x in (str(dados.get("registro") or "").strip(), (f"ART nº {dados['art']}" if str(dados.get("art") or
                                                                                                   "").strip() else ""))
            if x]
