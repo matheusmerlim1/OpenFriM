@@ -126,7 +126,7 @@ class CombosNormaMixin:
         self.lb_preset.setStyleSheet("color: #555")
         f.addRow(self.lb_preset)
         nota = QLabel("Barras de perfil I, U, tubo circular e perfil composto (NBR); cantoneira na AISC 360 e NBR "
-                      "14762. K = 1 e comprimento destravado = comprimento da barra, salvo a opção acima. São usadas as combinações marcadas 'Verificar aço' na aba Combinações.")
+                      "14762; tubo retangular na AISC 360 e DNV. K = 1 e comprimento destravado = comprimento da barra, salvo a opção acima. São usadas as combinações marcadas 'Verificar aço' na aba Combinações.")
         nota.setWordWrap(True)
         f.addRow(nota)
 

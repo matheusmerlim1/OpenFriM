@@ -1,0 +1,32 @@
+{
+"exato": {
+"não esbelta": "no esbelta",
+"não compacta": "no compacta",
+"  (E3-4, o menor dos dois eixos)": "  (E3-4, el menor de los dos ejes)",
+"  (E7.1; b = B − 2t e h = D − 2t, como o SAP2000)": "  (E7.1; b = B − 2t y h = D − 2t, como el SAP2000)",
+"  (A − Σ(b − be)·t nas 4 paredes)": "  (A − Σ(b − be)·t en las 4 paredes)",
+"  (mesa comprimida)": "  (ala comprimida)",
+"  (alma)": "  (alma)",
+"  (parede esbelta)": "  (pared esbelta)",
+"  (parede inteira)": "  (pared completa)",
+"maior (33)": "mayor (33)",
+"menor (22)": "menor (22)",
+"  (alma compacta)": "  (alma compacta)",
+"  (F7-5; o SAP2000 usa a mesma na alma esbelta)": "  (F7-5; el SAP2000 usa la misma en alma esbelta)",
+"  (F7-2, mesa não compacta)": "  (F7-2, ala no compacta)",
+"  (F7-3/F7-4, mesa esbelta; Seff na fibra comprimida)": "  (F7-3/F7-4, ala esbelta; Seff en la fibra comprimida)",
+"Tubo retangular (F7, sem flambagem lateral com torção): larguras planas b = B − 2t e h = D − 2t, como o SAP2000; torção só entra na interação (H3-6) com Tr > 0,2·Tc.": "Tubo rectangular (F7, sin pandeo lateral-torsional): anchos planos b = B − 2t y h = D − 2t, como el SAP2000; la torsión solo entra en la interacción (H3-6) con Tr > 0,2·Tc.",
+"(Pr/Pc + Mrx/Mcx + Mry/Mcy) + (Vr2/Vc2 + Vr3/Vc3 + Tr/Tc)²  (H3-6, Tr > 0,2·Tc)": "(Pr/Pc + Mrx/Mcx + Mry/Mcy) + (Vr2/Vc2 + Vr3/Vc3 + Tr/Tc)²  (H3-6, Tr > 0,2·Tc)",
+"Tr — torção na estação": "Tr — torsión en la estación",
+"Tc — resistência à torção (H3-1)": "Tc — resistencia a la torsión (H3-1)",
+"Cortante e torção": "Cortante y torsión",
+"Cortante + torção": "Cortante + torsión",
+"  (H3-1; Tr > 0,2·Tc)": "  (H3-1; Tr > 0,2·Tc)",
+"1. Compressão — flambagem por flexão (capítulo E; seção fechada: sem torção nem flexo-torção).": "1. Compresión — pandeo por flexión (capítulo E; sección cerrada: sin pandeo torsional ni flexotorsional).",
+"4. Cortante — G4 (Aw = 2·h·t, kv = 5, Cv2 pela G2-9 a G2-11).": "4. Cortante — G4 (Aw = 2·h·t, kv = 5, Cv2 por G2-9 a G2-11).",
+"5. Torção — H3.1 (interação H3-6 quando Tr > 0,2·Tc).": "5. Torsión — H3.1 (interacción H3-6 cuando Tr > 0,2·Tc)."
+},
+"modelos": {
+"{}. Flexão no eixo {} — F7 (escoamento, flambagem local da mesa e da alma; o tubo retangular não tem flambagem lateral com torção no SAP2000).": "{0}. Flexión en el eje {1} — F7 (fluencia, pandeo local del ala y del alma; el tubo rectangular no tiene pandeo lateral-torsional en el SAP2000)."
+}
+}

@@ -64,7 +64,8 @@ def _familia(proj, f: int) -> tuple[str | None, dict, list[str]]:
         _CANDS.clear()
         _CANDS.update(cat=cat, n=len(cat))
     if ch not in _CANDS:                             # a mesma lista para todas as barras da família (18/dez)
-        _CANDS[ch] = [k for k, p in cat.items() if "forma" in p and FORMAS.get(p["forma"]) == forma and "A" in p
+        formas = {**FORMAS, "Box": "Box/Tube"}       # tubo retangular do catálogo: verificado na AISC 360 (24/dez)
+        _CANDS[ch] = [k for k, p in cat.items() if "forma" in p and formas.get(p["forma"]) == forma and "A" in p
                       and (fam is None or p.get("familia") == fam)]
     return nome, s, list(_CANDS[ch])
 
