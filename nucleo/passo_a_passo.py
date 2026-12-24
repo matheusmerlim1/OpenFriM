@@ -26,8 +26,7 @@ def flambagem(doc, proj, f: int, r: dict | None = None, norma: str | None = None
     m = proj.sap
     L = float(math.dist(m.juntas[b["i"]], m.juntas[b["j"]]))
     from dataclasses import replace
-    from .normas.destravado import fatores
-    k = fatores(m).get(f, (1.0, 1.0, 1.0))           # comprimentos destravados, os mesmos da verificação
+    k = fatores_modelo(proj).get(f, (1.0, 1.0, 1.0))   # comprimentos destravados, os mesmos da verificação
     sec = replace(sec, kx=k[0], ky=k[1], kz=k[2])
     norma = norma or (r or {}).get("norma") or norma_do_modelo(m)
     metodo = metodo or (r or {}).get("metodo") or metodo_do_modelo(m)
@@ -48,6 +47,20 @@ def flambagem(doc, proj, f: int, r: dict | None = None, norma: str | None = None
         from .passo.box import flambagem_box
         return flambagem_box(doc, sec, E, nu, Fy, L, norma, metodo)
     return flambagem_aisc(doc, sec, E, nu, Fy, L, Cb, norma, metodo)
+
+
+def fatores_modelo(proj) -> dict:
+    """normas.destravado.fatores do modelo (os k de TODAS as barras: ~75 ms no galpão de 1 913 barras) — uma vez por
+    modelo congelado (nucleo/cache_disco.congelado, a memória inteira) em vez de uma vez por barra do passo a passo
+    (r28: no modo "todos" eram N × 75 ms). Fora de congelado (modelo podendo mudar), a conta de sempre."""
+    from .normas.destravado import fatores
+    ch = getattr(proj, "__dict__", {}).get("_cache_modelo")
+    if ch is None:
+        return fatores(proj.sap)
+    g = proj.__dict__.get("_fatores_destravados")
+    if g is None or g[0] != ch or g[1] is not proj.sap:
+        g = proj.__dict__["_fatores_destravados"] = (ch, proj.sap, fatores(proj.sap))
+    return g[2]
 
 
 PASSO_MODOS = {"pior": "Pior caso — a barra mais solicitada de cada seção",
