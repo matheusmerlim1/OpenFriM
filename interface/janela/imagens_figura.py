@@ -2,11 +2,40 @@
 (imagens_memoria) e as do PowerPoint (imagens_pptx). Saiu de janela/relatorio.py na rodada 12 de tempo (23/dez), com o
 plotter fora da tela reaproveitado entre as figuras de um lote (interface.janela.plotter_lote)."""
 from __future__ import annotations
+from collections.abc import Mapping
 from pathlib import Path
 from interface.janela import plotter_lote as PL
 
 
 TAM_ROTULO_FIG = 30           # px no PNG de 1600 px que vai a 15,5 cm no Word ≈ 9 pt
+
+
+class FigurasAdiadas(Mapping):
+    """{chave: arquivo} das figuras da memória em que parte só é desenhada quando lida (rodada 26 de tempo: as 140
+    figuras "vista:combinação" de 70 combinações eram todas desenhadas e a memória usava poucas). Ler a chave
+    desenha (uma vez); `in`, len e a ordem das chaves são as de antes."""
+
+    def __init__(self, prontas: dict):
+        self._prontas, self._adiadas, self._ordem = prontas, {}, list(prontas)
+
+    def adiar(self, chave: str, fazer) -> None:
+        self._adiadas[chave] = fazer
+        self._ordem.append(chave)
+
+    def __getitem__(self, chave):
+        fazer = self._adiadas.pop(chave, None)
+        if fazer is not None:
+            fazer()                                      # grava em _prontas (img)
+        return self._prontas[chave]
+
+    def __contains__(self, chave) -> bool:
+        return chave in self._prontas or chave in self._adiadas
+
+    def __iter__(self):
+        return iter(list(self._ordem))
+
+    def __len__(self) -> int:
+        return len(self._ordem)
 
 
 class ImagensFiguraMixin:
@@ -15,7 +44,7 @@ class ImagensFiguraMixin:
                        marcar: dict | None = None, limpa: bool = False, escala_def: float | None = None,
                        razao_limite: float | None = None, setas_memoria: bool = False, nos_apoio: bool = False,
                        caixa: tuple | None = None, chumbadores: bool = False, metade: dict | None = None,
-                       aparar: bool = False) -> str:
+                       aparar: bool = False, angulos: list | None = None) -> str:
         """PNG da vista 3D (tema claro) mostrando `vista` da combinação `combo`, sem mexer na tela. camera = "iso" |
         "xy" | "xz" | "yz" | "isometrica" | "perspectiva" (None = a da tela); marcar = {"rotulos"|"apoios"|"perfis"|
         "valores": bool} só nesta imagem; escala_def = escala da deformada só nesta imagem (0 = geometria indeformada,
@@ -25,7 +54,8 @@ class ImagensFiguraMixin:
         reações, 20/dez); caixa = enquadrar só essa região (vista ampliada); chumbadores = rótulo do
         chumbador nos apoios (só numa figura da memória, 21/dez: nas demais poluía o desenho); metade = numerar
         só os números pares ou ímpares (nucleo/figura_metades); aparar = sem o branco em volta (pptx_analises.aparar,
-        na imagem da tela: o PNG gravado uma vez). limpa = sem cabeçalho, sem legenda e sem
+        na imagem da tela: o PNG gravado uma vez); angulos = [(arq, camera)]: a mesma figura em vários ângulos,
+        desenhada uma vez só (r26; arq/camera ignorados). limpa = sem cabeçalho, sem legenda e sem
         nome da vista: o texto do cabeçalho
         e os dados da legenda ficam em self.ultima_imagem (o PowerPoint os põe como texto e formas editáveis)."""
         antes = (self.cb_combo.currentText(), self.cb_vista.currentText())
@@ -50,38 +80,59 @@ class ImagensFiguraMixin:
         self._metade_fig = metade
         self._tam_rotulo_fig = TAM_ROTULO_FIG if razao_limite is not None else None
         from interface.janela import cache_figuras as CF      # a mesma figura já desenhada: copia (20/dez)
-        ch = CF.chave(self, combo, vista, {"tamanho": tuple(tamanho), "camera": camera, "marcar": marcar,
-                                           "limpa": limpa, "escala_def": escala_def, "razao_limite": razao_limite,
-                                           "setas": setas_memoria, "nos_apoio": nos_apoio, "caixa": caixa,
-                                           "chumbadores": chumbadores, "metade": metade,
-                                           **({"aparar": True} if aparar else {})})
-        off = None if CF.usar(self, ch, arq) else PL.novo(self, tamanho)   # do lote: reaproveitado
+        itens = list(angulos) if angulos else [(arq, camera)]
+        prm = {"tamanho": tuple(tamanho), "marcar": marcar, "limpa": limpa, "escala_def": escala_def,
+               "razao_limite": razao_limite, "setas": setas_memoria, "nos_apoio": nos_apoio, "caixa": caixa,
+               "chumbadores": chumbadores, "metade": metade, **({"aparar": True} if aparar else {})}
+        chs = [CF.chave(self, combo, vista, {**prm, "camera": cam}) for _, cam in itens]
+        ultimas, off = [None] * len(itens), None
         try:
-            if off is None:
-                return str(arq)
-            off.set_background("white")
-            self.desenhar(pl=off)
-            if nos_apoio:
-                self._numeros_apoio(off)
-            if camera:
-                self.camera(camera, off)
-            else:
-                self._mesma_camera(off)
-            if caixa is not None:
-                off.reset_camera(bounds=caixa)
-            from interface.janela import legenda_faixa as LF
-            self._faixa_fig = LF.separar(off)             # legendas numa faixa, fora do modelo
-            if aparar:                                    # recortada na memória e gravada uma vez (rodada 13)
-                from PIL import Image
-                from nucleo.pptx_analises import aparar as aparar_img
-                im = Image.fromarray(off.screenshot(None, return_img=True))
-                rgb = im.convert("RGB")
-                out = aparar_img(rgb)
-                (im if out is rgb else out).save(str(arq))     # toda branca: como o screenshot (sem recorte)
-            else:
-                off.screenshot(str(arq))
-            self.ultima_imagem = {"arquivo": str(arq), "cab": self._cab_fig, "legenda": self._legenda_dados}
-            CF.guardar(self, ch, arq)
+            for k, (a, _) in enumerate(itens):
+                if CF.usar(self, chs[k], a):
+                    ultimas[k] = (self.ultima_imagem, self._faixa_fig)
+            desenhado = False
+            for k, (a, cam) in enumerate(itens):
+                if ultimas[k] is not None:
+                    continue
+                if off is None:
+                    off = PL.novo(self, tamanho)          # do lote: reaproveitado
+                elif not PL.recomecar_camera(self, off):  # já desenhado: só a câmera volta à de um plotter novo
+                    PL.devolver(self, off)
+                    off, desenhado = PL.novo(self, tamanho), False
+                self._camera = cam_antes
+                if not desenhado:
+                    off.set_background("white")
+                    self.desenhar(pl=off)
+                    if nos_apoio:
+                        self._numeros_apoio(off)
+                    desenhado = True
+                if cam:
+                    self.camera(cam, off)
+                else:
+                    self._mesma_camera(off)
+                if caixa is not None:
+                    off.reset_camera(bounds=caixa)
+                from interface.janela import legenda_faixa as LF
+                self._faixa_fig = LF.separar(off)         # legendas numa faixa, fora do modelo
+                if self._faixa_fig is not None:           # a faixa mexeu no plotter: o ângulo seguinte desenha de novo
+                    desenhado = None
+                img = off.screenshot(None, return_img=True)    # o array que o screenshot(arq) gravaria
+                if aparar:                                # recortada na memória e gravada uma vez (rodada 13)
+                    from PIL import Image
+                    from nucleo.pptx_analises import aparar as aparar_img
+                    im = Image.fromarray(img)
+                    rgb = im.convert("RGB")
+                    out = aparar_img(rgb)
+                    img = im if out is rgb else out       # toda branca: como o screenshot (sem recorte)
+                self.ultima_imagem = {"arquivo": str(a), "cab": self._cab_fig, "legenda": self._legenda_dados}
+                from nucleo import png_fundo as PF        # r26: comprimida 1× (arquivo + cache), 2º plano no lote
+                PF.gravar(img, a, CF.destino(self, chs[k]))
+                CF.guardar(self, chs[k], a)
+                ultimas[k] = (self.ultima_imagem, self._faixa_fig)
+                if desenhado is None:
+                    PL.devolver(self, off)
+                    off, desenhado = None, False
+            self.ultima_imagem, self._faixa_fig = ultimas[-1]
         finally:
             self._camera = cam_antes
             self._tema_render = None
@@ -97,7 +148,7 @@ class ImagensFiguraMixin:
             for k, ck in cks.items():
                 ck.setChecked(ck_antes[k])
                 ck.blockSignals(False)
-        return str(arq)
+        return str(itens[-1][0])
 
     def _numeros_apoio(self, pl):
         """Número de cada nó com apoio (algum grau restrito), em destaque, para a tabela de reações."""
@@ -109,7 +160,8 @@ class ImagensFiguraMixin:
 
     def imagens_pptx(self, pasta, combos: list[str], vistas: list[str]) -> list[dict]:
         """Imagens do PowerPoint (_imagens_pptx), com o plotter reaproveitado entre elas (plotter_lote)."""
-        with PL.lote(self):
+        from nucleo import png_fundo as PF                # PNG em 2º plano; no fim, todos gravados (r26)
+        with PL.lote(self), PF.lote():
             return self._imagens_pptx(pasta, combos, vistas)
 
     def _imagens_pptx(self, pasta, combos: list[str], vistas: list[str]) -> list[dict]:
@@ -121,20 +173,19 @@ class ImagensFiguraMixin:
         out = []
         for c in combos:
             for v in vistas:
-                vis, info = [], {}
-                for cam, nome in ANGULOS:
-                    arq = pasta / f"{self.proj._seguro(c)} - {self.proj._seguro(v)} - {nome}.png"
-                    self.imagem_analise(arq, c, v, TAMANHO_IMAGEM, cam, limpa=True, escala_def=0.0,   # indeformada
-                                        aparar=True)
-                    vis.append((nome, str(arq)))
-                    info = self.ultima_imagem
+                vis = [(nome, str(pasta / f"{self.proj._seguro(c)} - {self.proj._seguro(v)} - {nome}.png"))
+                       for _, nome in ANGULOS]
+                self.imagem_analise(None, c, v, TAMANHO_IMAGEM, limpa=True, escala_def=0.0, aparar=True,   # indeformada
+                                    angulos=[(a, cam) for (cam, _), (_, a) in zip(ANGULOS, vis)])   # 1 desenho (r26)
+                info = self.ultima_imagem
                 out.append({"titulo": f"{c} — {v}", "cab": info.get("cab", ""), "vistas": vis,
                             "legenda": info.get("legenda")})
         return out
 
     def imagens_memoria(self, pasta, combos: list[str], vistas: list[str], **kw) -> dict:
         """Figuras da memória (_imagens_memoria), com o plotter reaproveitado entre elas (plotter_lote)."""
-        with PL.lote(self):
+        from nucleo import png_fundo as PF                # PNG em 2º plano; no fim, todos gravados (r26)
+        with PL.lote(self), PF.lote():
             return self._imagens_memoria(pasta, combos, vistas, **kw)
 
     def _imagens_memoria(self, pasta, combos: list[str], vistas: list[str], deformada: bool = False,
@@ -151,6 +202,7 @@ class ImagensFiguraMixin:
         def img(chave, combo, vista, **kw):
             arq = pasta / f"{self.proj._seguro(chave.replace(':', ' - '))}.png"
             fig[chave] = self.imagem_analise(arq, combo, vista, **kw)
+            return fig[chave]
 
         img("iso", base, "Modelo (seções)", camera="iso")
         img("planta", base, "Modelo (seções)", camera="xy")
@@ -183,7 +235,9 @@ class ImagensFiguraMixin:
         for c in servico or []:
             if c in nomes:
                 img(f"servico:{c}", c, "Deformada", camera="iso", escala_def=0.0)
-        for c in combos:
+        out = FigurasAdiadas(fig)                        # r26: cada vista × combinação só quando a memória a usa
+        for c in combos:                                 # (pior combinação, flechas; o Apêndice leva as 4 vistas)
             for v in vistas:
-                img(f"{v}:{c}", c, v, camera="iso", escala_def=None if deformada else 0.0)
-        return fig
+                out.adiar(f"{v}:{c}", lambda k=f"{v}:{c}", c=c, v=v: img(k, c, v, camera="iso",
+                                                                          escala_def=None if deformada else 0.0))
+        return out

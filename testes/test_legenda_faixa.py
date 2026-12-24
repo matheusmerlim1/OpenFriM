@@ -162,11 +162,13 @@ def test_imagens_memoria_pedem_escala_zero(deformada, tmp_path, monkeypatch):
         pedidos.append((vista, kw.get("escala_def", "tela")))
         return str(arq)
     monkeypatch.setattr(deformada, "imagem_analise", falso)
-    deformada.imagens_memoria(tmp_path, [deformada.cb_combo.currentText()], ["Deformada", "Esforço M3"])
+    f = deformada.imagens_memoria(tmp_path, [deformada.cb_combo.currentText()], ["Deformada", "Esforço M3"])
+    [f[k] for k in f]                                  # r26: vista × combinação desenhada quando lida
     res = [e for v, e in pedidos if v in ("Deformada", "Esforço M3")]
     assert res and all(e == 0.0 for e in res)
     pedidos.clear()
-    deformada.imagens_memoria(tmp_path, [deformada.cb_combo.currentText()], ["Deformada"], deformada=True)
+    f = deformada.imagens_memoria(tmp_path, [deformada.cb_combo.currentText()], ["Deformada"], deformada=True)
+    [f[k] for k in f]
     assert [e for v, e in pedidos if v == "Deformada"] == [None]
 
 

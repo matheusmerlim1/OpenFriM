@@ -13,12 +13,12 @@ def test_png_recortado_uma_vez_igual_ao_de_antes(j, tmp_path, monkeypatch):  # n
     antes, novo = tmp_path / "antes.png", tmp_path / "novo.png"
     j.imagem_analise(antes, "SC", "Cargas", camera="iso", marcar={"valores": True}, setas_memoria=True)
     aparar_margens(antes)
+    from nucleo import png_fundo as PF               # r26: comprimido 1× por png_fundo (arquivo + cache)
     gravados = []
-    salvar = Image.Image.save
-    monkeypatch.setattr(Image.Image, "save",
-                        lambda im, fp, *a, **k: (gravados.append(str(fp)), salvar(im, fp, *a, **k)))
+    cod = PF.codificar
+    monkeypatch.setattr(PF, "codificar", lambda im: (gravados.append(1), cod(im))[1])
     j.imagem_analise(novo, "SC", "Cargas", camera="iso", marcar={"valores": True}, setas_memoria=True, aparar=True)
-    assert gravados.count(str(novo)) == 1
+    assert len(gravados) == 1
     assert novo.read_bytes() == antes.read_bytes()
     with Image.open(novo) as im:
         assert im.size != (1600, 1000)                                  # recortado

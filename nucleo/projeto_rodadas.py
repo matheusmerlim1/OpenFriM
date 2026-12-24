@@ -179,6 +179,16 @@ def esforcos_guardados(proj, rod, passo: int, tabela, copiar: bool = True) -> li
     return [dict(r) for r in g[2]] if copiar else g[2]
 
 
+def esforcos_so_leitura(proj, rod, passo: int, tabela) -> list[dict]:
+    """A tabela de esforços para só ler (resumo de cada combinação na memória, r26): a guardada na rodada, sem
+    cópia, se houver; senão feita e NÃO guardada — guardar a de todas as combinações (70 no galpão de 2 000 barras)
+    prendia ~600 MB até o fim; as de verificação continuam guardadas por esforcos_guardados."""
+    g = rod.__dict__.get("_esforcos", {}).get(passo)
+    if g is not None and g[0] is proj.mapa(rod.combo) and g[1] is rod.passos[passo]:
+        return g[2]
+    return tabela(proj.sap, proj.mapa(rod.combo), rod.passos[passo], rod.combo)
+
+
 def _props_tensao(s: dict) -> tuple:
     """(A, S33, S22, Av2, Av3, J, t) em mm: S = menor módulo elástico; sem S na seção, I/(altura/2)."""
     def menor(*ks):
@@ -232,20 +242,22 @@ def tensao_elementos(proj, rod, tipo: str = "normal", passo: int = -1) -> np.nda
     F = np.asarray(rod.passos[passo].esforcos, float)
     barra = barras_dos_elementos(proj, rod.combo)
     out = np.zeros(len(F))
-    props, idx, linhas = {}, [], []
-    for e, f in enumerate(barra[:len(F)]):
-        b = proj.sap.barras.get(int(f))
+    props = {}
+    uniq, inv = np.unique(np.asarray(barra[:len(F)], int), return_inverse=True)   # r26: por barra, não por
+    ok, tab = np.zeros(len(uniq), bool), np.zeros((len(uniq), 7))              # elemento (140×/memória)
+    for k, f in enumerate(uniq.tolist()):
+        b = proj.sap.barras.get(f)
         if b is None:
             continue
         nm = b["secao"]
         if nm not in props:
             props[nm] = _props_tensao(proj.sap.secoes[nm])
-        idx.append(e)
-        linhas.append(props[nm])
-    if not idx:
+        ok[k] = True
+        tab[k] = props[nm]
+    idx = np.flatnonzero(ok[inv])
+    if not len(idx):
         return out
-    idx = np.asarray(idx)
-    A, S33, S22, Av2, Av3, J, t = (np.asarray(c, float) for c in zip(*linhas))
+    A, S33, S22, Av2, Av3, J, t = tab[inv[idx]].T
     val = np.zeros(len(idx))
     for o in (0, 6):
         P, V2, V3, T, M2, M3 = np.abs(F[idx, o:o + 6]).T

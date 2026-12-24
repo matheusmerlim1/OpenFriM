@@ -22,8 +22,8 @@ def aparar_margens(arq, folga: float = 0.04) -> tuple[int, int]:
 def aparar(rgb, folga: float = 0.04):
     """A imagem RGB (PIL) sem o branco em volta (com uma folga); a mesma imagem se for toda branca. Usada direto na
     imagem da tela (interface: imagem_analise(aparar=True)) — o PNG é gravado uma vez só (rodada 13 de tempo)."""
-    from PIL import Image, ImageChops
-    caixa = ImageChops.difference(rgb, Image.new("RGB", rgb.size, (255, 255, 255))).getbbox()
+    from PIL import ImageChops                      # r26: |v − 255| = 255 − v (invert) — a mesma caixa, ~12× mais
+    caixa = ImageChops.invert(rgb).getbbox()        # rápido que a diferença com uma imagem branca nova
     if not caixa:
         return rgb
     x0, y0, x1, y1 = caixa
@@ -128,7 +128,18 @@ def slide_analise(ap, titulo: str, cab: str, vistas: list[tuple[str, str]], leg:
 
 def legenda_png(leg: dict, arq, altura_px: int = 520) -> str:
     """A mesma escala de cores (faixas, valores das marcas, '> 1', máx./mín.) como imagem PNG — para o Word e o
-    SMath, onde não há formas editáveis como no PowerPoint."""
+    SMath, onde não há formas editáveis como no PowerPoint. A mesma escala já feita vem do cache (nucleo.legenda_cache,
+    r26): os mesmos bytes."""
+    import io
+    from pathlib import Path
+    from . import legenda_cache as LC
+    from .png_fundo import _escrever, guardar_bytes
+    ch = LC.chave(leg, altura_px)
+    dados = LC.ler(ch)
+    if dados is not None:
+        _escrever(dados, Path(arq))
+        guardar_bytes(arq, dados)                      # o Word pega daqui (png_fundo.tomar)
+        return str(arq)
     import matplotlib
     matplotlib.use("Agg")
     from matplotlib import pyplot as plt
@@ -157,8 +168,12 @@ def legenda_png(leg: dict, arq, altura_px: int = 520) -> str:
     ax.text(0.1, base - 0.1, leg.get("maxmin_txt", ""), va="top", fontsize=9)
     from nucleo.idioma.documentos import traduzir_figura
     traduzir_figura(fig)
-    fig.savefig(str(arq), dpi=dpi, facecolor="white")
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=dpi, facecolor="white")
     plt.close(fig)
+    _escrever(buf.getvalue(), Path(arq))
+    guardar_bytes(arq, buf.getvalue())
+    LC.gravar(ch, buf.getvalue())
     return str(arq)
 
 

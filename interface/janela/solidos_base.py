@@ -157,24 +157,34 @@ def com_normais(j, sol: pv.PolyData) -> pv.PolyData:
 def com_origem(j, b: dict, D: np.ndarray, escalares) -> pv.DataSet:
     """deformados(b, D, escalares), anotado na janela com (sólido, b, hash de D) para o com_normais não ter de
     ler os pontos do sólido para saber a geometria."""
-    sol = deformados(b, D, escalares)
     d = np.ascontiguousarray(np.asarray(D, float))
     h = hashlib.blake2b(repr(d.shape).encode() + d.tobytes(), digest_size=16).hexdigest()
+    c = getattr(j, "_solidos_fundidos", None)              # r26: a mesma (malha, deformada) — nas figuras da memória
+    if c is None or c[0] is not b or c[1] != h:            # a indeformada de todas as combinações e vistas: os
+        geo = deformados(b, D, None, _indices=True)        # pontos fundidos uma vez; cada desenho só copia os valores
+        c = (b, h, geo, np.asarray(geo.point_data["resultado"]).astype(np.int64))
+        j._solidos_fundidos = c
+    sol = c[2].copy(deep=False)
+    sol.point_data["resultado"] = _valores(b, escalares)[c[3]]
     j._solido_origem = (sol, b, h)
     return sol
 
 
-def deformados(b: dict, D: np.ndarray, escalares) -> pv.DataSet:
+def _valores(b: dict, escalares) -> np.ndarray:
+    """Valor de cada ponto do sólido (antes de fundir): o do elemento dele; sem escalares, zero."""
+    if escalares is not None:
+        return np.asarray([float(x) for x in escalares], float)[b["elem_p"]]
+    return np.zeros(len(b["V"]))
+
+
+def deformados(b: dict, D: np.ndarray, escalares, _indices: bool = False) -> pv.DataSet:
     """Sólido pela deformada D (por nó da malha) com "resultado" por ponto e "elem" por célula — os trechos juntos e
-    os pontos iguais fundidos (PolyData.merge, como antes)."""
+    os pontos iguais fundidos (PolyData.merge, como antes). _indices: "resultado" = nº do ponto antes de fundir
+    (com_origem: de onde cada ponto fundido copia o valor)."""
     t = b["t"]
     pts = b["V"] + D[b["ni"]] * (1 - t) + D[b["nj"]] * t
     sol = pv.PolyData(pts, faces=b["F"])
-    if escalares is not None:
-        val = np.asarray([float(x) for x in escalares], float)[b["elem_p"]]
-    else:
-        val = np.zeros(len(pts))
-    sol.point_data["resultado"] = val
+    sol.point_data["resultado"] = np.arange(len(pts), dtype=float) if _indices else _valores(b, escalares)
     sol.cell_data["elem"] = b["elem_c"]
     if b["partes"] == 1:
         return sol

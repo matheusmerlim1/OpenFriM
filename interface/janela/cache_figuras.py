@@ -6,7 +6,6 @@ deslizadores da janela, atributos simples dela e as configurações de vista gra
 de novo. Sem câmera explícita (a da tela) não guarda."""
 from __future__ import annotations
 
-import shutil
 from pathlib import Path
 
 from nucleo import cache_disco as CD
@@ -16,7 +15,8 @@ VOLATEIS = {"modificado", "desenhando", "_cab_atual", "_cab_auto", "_faixa_atual
             "_ponto_ini", "_tag_clique", "_tag_direito", "_procurador", "_w_legenda", "_aquecer", "_threads",
             "_i_pg", "ultima_imagem", "_cache_fig_usadas", "_faixa_fig", "_legenda_dados", "_cab_fig",
             "_plotters_lote", "_memo_lote",
-            "_solidos_base", "_solidos_conteudo", "_solidos_normais", "_solido_origem"}   # guardados, nunca simples
+            "_solidos_base", "_solidos_conteudo", "_solidos_normais", "_solido_origem",
+            "_solidos_fundidos"}   # guardados, nunca simples
 CFG_FORA = ("arquivos/", "pasta", "relatorio/", "novo/", "janela/", "geometria", "estado", "sw/")
 _memo: dict = {}                   # id(objeto) → (objeto, hash): rodada/verificação já hasheadas nesta sessão
 
@@ -60,12 +60,14 @@ def estado_tela(j) -> dict:
                 est["w:" + k] = x
         elif k not in VOLATEIS and _simples(v):
             est["a:" + k] = v
-    for tipo in (QComboBox, QAbstractButton, QAbstractSpinBox, QAbstractSlider):
-        for w in j.findChildren(tipo):
-            if w.objectName() and not w.objectName().startswith("qt_"):
-                x = valor(w)
-                if x is not None:
-                    est["o:" + w.objectName()] = x
+    def nomeados():
+        return [(w.objectName(), w) for tipo in (QComboBox, QAbstractButton, QAbstractSpinBox, QAbstractSlider)
+                for w in j.findChildren(tipo) if w.objectName() and not w.objectName().startswith("qt_")]
+    from interface.janela import plotter_lote as PL        # r26: a lista de widgets 1× por lote (valores a cada figura)
+    for nome, w in PL.memo(j, "widgets_tela", j, nomeados):
+        x = valor(w)
+        if x is not None:
+            est["o:" + nome] = x
     cfg = getattr(j, "cfg", None)
     for k in sorted(cfg.allKeys()) if cfg is not None else ():
         if not k.startswith(CFG_FORA):
@@ -99,22 +101,30 @@ def usar(j, ch: str | None, arq) -> bool:
         return False
     meta = CD.ler(j.proj, "figuras", ch)
     png = CD.pasta(j.proj) / "figuras" / f"{ch}.png"
+    from nucleo import png_fundo as PF
+    PF.esperar(png)                                       # a mesma figura ainda sendo gravada neste lote
+    PF.esperar(arq)
     if meta is None or not png.exists():
         return False
-    shutil.copyfile(png, arq)
+    dados = png.read_bytes()                              # r26: os bytes ficam para o Word (png_fundo.tomar)
+    with open(arq, "wb") as f:
+        f.write(dados)
+    PF.guardar_bytes(arq, dados)
     j.ultima_imagem = {**meta["ultima"], "arquivo": str(arq)}
     j._faixa_fig = meta.get("faixa")
     j._cache_fig_usadas = getattr(j, "_cache_fig_usadas", 0) + 1
     return True
 
 
+def destino(j, ch: str | None) -> list:
+    """[PNG do cache] onde a figura nova é gravada junto com o arquivo dela (nucleo.png_fundo; [] = não guarda)."""
+    if ch is None or CD.pasta(j.proj) is None:
+        return []
+    return [CD.pasta(j.proj) / "figuras" / f"{ch}.png"]
+
+
 def guardar(j, ch: str | None, arq) -> None:
-    if ch is None or not Path(arq).exists():
-        return
-    png = CD.pasta(j.proj) / "figuras" / f"{ch}.png"
-    try:
-        png.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(arq, png)
-    except OSError:
+    """Metadados da figura (o PNG do cache vai por destino(), gravado junto com o arquivo — r26: antes copiado)."""
+    if ch is None or CD.pasta(j.proj) is None:
         return
     CD.gravar(j.proj, "figuras", ch, {"ultima": dict(j.ultima_imagem), "faixa": getattr(j, "_faixa_fig", None)})
