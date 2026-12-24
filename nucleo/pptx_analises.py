@@ -22,8 +22,8 @@ def aparar_margens(arq, folga: float = 0.04) -> tuple[int, int]:
 def aparar(rgb, folga: float = 0.04):
     """A imagem RGB (PIL) sem o branco em volta (com uma folga); a mesma imagem se for toda branca. Usada direto na
     imagem da tela (interface: imagem_analise(aparar=True)) — o PNG é gravado uma vez só (rodada 13 de tempo)."""
-    from PIL import Image, ImageChops
-    caixa = ImageChops.difference(rgb, Image.new("RGB", rgb.size, (255, 255, 255))).getbbox()
+    from PIL import ImageChops                      # r26: |v − 255| = 255 − v (invert) — a mesma caixa, ~12× mais
+    caixa = ImageChops.invert(rgb).getbbox()        # rápido que a diferença com uma imagem branca nova
     if not caixa:
         return rgb
     x0, y0, x1, y1 = caixa

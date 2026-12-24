@@ -53,3 +53,22 @@ def test_erro_de_gravacao_sobe_no_fim_do_lote(tmp_path):
         with PF.lote():
             PF.gravar(_img(), tmp_path / "pasta.png")
     assert not PF.em_lote()
+
+
+def test_aparar_mesma_caixa_da_diferenca_com_branco():
+    """r26: aparar acha a caixa por ImageChops.invert (255 − v) — a mesma da diferença com a imagem branca de antes."""
+    from PIL import ImageChops
+    from nucleo.pptx_analises import aparar
+    r = np.random.default_rng(5)
+    for k in range(20):
+        a = np.full((90, 160, 3), 255, np.uint8)
+        y, x = r.integers(0, 80), r.integers(0, 150)
+        a[y:y + r.integers(1, 10), x:x + r.integers(1, 10), r.integers(0, 3)] = r.integers(0, 255)
+        im = Image.fromarray(a)
+        antes = ImageChops.difference(im, Image.new("RGB", im.size, (255, 255, 255))).getbbox()
+        assert ImageChops.invert(im).getbbox() == antes
+        x0, y0, x1, y1 = antes
+        f = int(0.04 * max(x1 - x0, y1 - y0)) + 4
+        assert aparar(im).size == (min(x1 + f, 160) - max(x0 - f, 0), min(y1 + f, 90) - max(y0 - f, 0))
+    branca = Image.new("RGB", (20, 10), (255, 255, 255))
+    assert aparar(branca) is branca
