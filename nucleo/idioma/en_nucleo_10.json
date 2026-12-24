@@ -1,0 +1,32 @@
+{
+"exato": {
+"não esbelta": "non-slender",
+"não compacta": "noncompact",
+"  (E3-4, o menor dos dois eixos)": "  (E3-4, the lesser of the two axes)",
+"  (E7.1; b = B − 2t e h = D − 2t, como o SAP2000)": "  (E7.1; b = B − 2t and h = D − 2t, as in SAP2000)",
+"  (A − Σ(b − be)·t nas 4 paredes)": "  (A − Σ(b − be)·t over the 4 walls)",
+"  (mesa comprimida)": "  (compression flange)",
+"  (alma)": "  (web)",
+"  (parede esbelta)": "  (slender wall)",
+"  (parede inteira)": "  (full wall)",
+"maior (33)": "major (33)",
+"menor (22)": "minor (22)",
+"  (alma compacta)": "  (compact web)",
+"  (F7-5; o SAP2000 usa a mesma na alma esbelta)": "  (F7-5; SAP2000 uses the same for a slender web)",
+"  (F7-2, mesa não compacta)": "  (F7-2, noncompact flange)",
+"  (F7-3/F7-4, mesa esbelta; Seff na fibra comprimida)": "  (F7-3/F7-4, slender flange; Seff at the compression fiber)",
+"Tubo retangular (F7, sem flambagem lateral com torção): larguras planas b = B − 2t e h = D − 2t, como o SAP2000; torção só entra na interação (H3-6) com Tr > 0,2·Tc.": "Rectangular tube (F7, no lateral-torsional buckling): flat widths b = B − 2t and h = D − 2t, as in SAP2000; torsion enters the interaction (H3-6) only when Tr > 0.2·Tc.",
+"(Pr/Pc + Mrx/Mcx + Mry/Mcy) + (Vr2/Vc2 + Vr3/Vc3 + Tr/Tc)²  (H3-6, Tr > 0,2·Tc)": "(Pr/Pc + Mrx/Mcx + Mry/Mcy) + (Vr2/Vc2 + Vr3/Vc3 + Tr/Tc)²  (H3-6, Tr > 0.2·Tc)",
+"Tr — torção na estação": "Tr — torsion at the station",
+"Tc — resistência à torção (H3-1)": "Tc — torsional strength (H3-1)",
+"Cortante e torção": "Shear and torsion",
+"Cortante + torção": "Shear + torsion",
+"  (H3-1; Tr > 0,2·Tc)": "  (H3-1; Tr > 0.2·Tc)",
+"1. Compressão — flambagem por flexão (capítulo E; seção fechada: sem torção nem flexo-torção).": "1. Compression — flexural buckling (chapter E; closed section: no torsional or flexural-torsional buckling).",
+"4. Cortante — G4 (Aw = 2·h·t, kv = 5, Cv2 pela G2-9 a G2-11).": "4. Shear — G4 (Aw = 2·h·t, kv = 5, Cv2 per G2-9 to G2-11).",
+"5. Torção — H3.1 (interação H3-6 quando Tr > 0,2·Tc).": "5. Torsion — H3.1 (H3-6 interaction when Tr > 0.2·Tc)."
+},
+"modelos": {
+"{}. Flexão no eixo {} — F7 (escoamento, flambagem local da mesa e da alma; o tubo retangular não tem flambagem lateral com torção no SAP2000).": "{0}. Bending about the {1} axis — F7 (yielding, flange and web local buckling; the rectangular tube has no lateral-torsional buckling in SAP2000)."
+}
+}

@@ -85,6 +85,12 @@ def _parcelas_h1(r, d, sec, Fy) -> dict:
                    _termo(nome_mx, "(Mrx/(Cb·Mcx))²", mx * mx)] if fora >= mx else
                   [_termo("Força normal", "—", 0.0), _termo(nome_mx, "Mrx/(Cb·Mcx)", mx)])
         formula = "max[Pr/Pc·(1,5 − 0,5·Pr/Pc) + (Mrx/(Cb·Mcx))², Mrx/(Cb·Mcx)]  (H1.3b, H1-2)"
+    elif eq == "H3-6":                                   # tubo retangular com torção significativa (H3.2)
+        v = _parcela_torcao(d)
+        termos = [_termo("Força normal", "Pr/Pc", a), _termo(nome_mx, "Mrx/Mcx", mx),
+                  _termo("Flexão no eixo fraco (M22)", "Mry/Mcy", my),
+                  _termo("Cortante e torção", "(Vr2/Vc2 + Vr3/Vc3 + Tr/Tc)²", v * v)]
+        formula = "(Pr/Pc + Mrx/Mcx + Mry/Mcy) + (Vr2/Vc2 + Vr3/Vc3 + Tr/Tc)²  (H3-6, Tr > 0,2·Tc)"
     elif forte:
         termos = [_termo("Força normal", "Pr/Pc", a), _termo(nome_mx, "8/9·Mrx/Mcx", 8 / 9 * mx),
                   _termo("Flexão no eixo fraco (M22)", "8/9·Mry/Mcy", 8 / 9 * my)]
@@ -112,12 +118,23 @@ def _parcelas_h1(r, d, sec, Fy) -> dict:
         ent.append(("KL/r (K = 1)", klr, ""))
     if dc.get("Fcr"):
         ent.append((f"Fcr — compressão ({dc.get('modo', 'E3')})", dc["Fcr"], "MPa"))
+    if d.get("Tc"):                                      # tubo retangular: torção e cortante na estação
+        ent += [("Tr — torção na estação", d["Tr"] / KNM, "kN·m"), ("Tc — resistência à torção (H3-1)",
+                d["Tc"] / KNM, "kN·m"), ("Tr/Tc", d["Tr"] / d["Tc"], "")]
     ent += entradas_kl(d)
     ent.append((f"{simb} — fator de resistência", val, ""))
     if Fy:
         ent.append(("Fy", Fy, "MPa"))
     notas = ["Tubo circular: os dois momentos somados vetorialmente (SRSS) antes da interação."] if tubo else []
+    if sec is not None and sec.forma == "Box/Tube":
+        notas.append("Tubo retangular (F7, sem flambagem lateral com torção): larguras planas b = B − 2t e h = D − 2t, "
+                     "como o SAP2000; torção só entra na interação (H3-6) com Tr > 0,2·Tc.")
     return _resultado(eq, formula, termos, r.get("razao", sum(t["valor"] for t in termos)), ent, notas)
+
+
+def _parcela_torcao(d: dict) -> float:
+    """Vr2/Vc2 + Vr3/Vc3 + Tr/Tc da H3-6 (0 sem as resistências no detalhe)."""
+    return sum(d.get(r, 0.0) / d[c] for r, c in (("Vr2", "Vc2"), ("Vr3", "Vc3"), ("Tr", "Tc")) if d.get(c))
 
 
 def entradas_kl(d: dict) -> list:

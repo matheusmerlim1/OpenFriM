@@ -37,10 +37,10 @@ class SecoesMateriaisMixin:
         f1.setColumnStretch(1, 1)
         v.addWidget(c1)
         c2 = QGroupBox("Paramétrica")
-        c2.setToolTip("Perfil I, U ou tubo pelas dimensões (sem raios de concordância)")
+        c2.setToolTip("Perfil I, U, tubo ou tubo retangular (Box) pelas dimensões (sem raios de concordância)")
         g = QFormLayout(c2)
         self.e_sec_nome = QLineEdit("Perfil 1")
-        self.cb_forma = combo(["I", "C", "Pipe"])
+        self.cb_forma = combo(["I", "C", "Pipe", "Box"])
         self.cb_mat_par = QComboBox()
         self.e_dim = {k: QLineEdit(v) for k, v in (("d", "200"), ("bf", "100"), ("tf", "8"), ("tw", "6"))}
         g.addRow("Nome", self.e_sec_nome)

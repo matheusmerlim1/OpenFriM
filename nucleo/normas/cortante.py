@@ -9,6 +9,7 @@ Resistências nominais (Vn) por eixo local:
 - I e U, eixo 2 (alma, G2.1): Vn = 0,6 Fy Aw Cv1, Aw = d·tw, kv = 5,34; I laminado com h/tw ≤ 2,24 √(E/Fy):
   Cv1 = 1 e φ = 1,00 / Ω = 1,50 (G2.1(a)); demais φ = 0,90 / Ω = 1,67.
 - I e U, eixo 3 (mesas, G6): Vn = 0,6 Fy (2 bf tf) Cv2, kv = 1,2, b/t = bf/tf (U) ou bf/(2 tf) (I).
+- Tubo retangular (G4): Vn = 0,6 Fy (2 h t) Cv2, kv = 5, h = D − 2t (eixo 2) ou B − 2t (eixo 3), como o SAP2000.
 - Tubo (G5): Vn = Fcr·A/2, Fcr = máx(1,60E/(√(Lv/D)(D/t)^1,25); 0,78E/(D/t)^1,5) ≤ 0,6 Fy, Lv = comprimento da barra.
 Conferido no SAP2000 26: U 3" × 1/8" → Vc = 21 730,7 N nos dois eixos (ASD).
 """
@@ -39,6 +40,10 @@ def resistencias(sec, E: float, Fy: float, L: float, fator) -> tuple | None:
         bt = sec.bf / sec.tf if sec.forma == "Channel" else sec.bf / (2 * sec.tf)
         V3 = fator("v") * 0.6 * Fy * 2 * sec.bf * sec.tf * _cv(bt, 1.2, E, Fy)
         return V2, V3, eq2, "G6-1"
+    if sec.forma == "Box/Tube":                      # G4 (nucleo.normas.aisc_tubo_ret): h = D − 2t, kv = 5
+        from .aisc_tubo_ret import cortante as vn_box
+        Vn2, Vn3 = vn_box(sec, E, Fy)
+        return fator("v") * Vn2, fator("v") * Vn3, "G4-1", "G4-1"
     if sec.forma == "Pipe":
         D, t = sec.d, sec.tw
         if not (D and t):

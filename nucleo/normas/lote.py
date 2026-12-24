@@ -20,6 +20,8 @@ import numpy as np
 
 from .aisc360_16 import Resultado
 
+# formas verificadas só pela AISC 360 (e pela DNV, que usa as resistências dela): tubo retangular (aisc_tubo_ret)
+FORMAS_SO_AISC = {"AISC 360": ("Box/Tube",), "DNV-OS-C": ("Box/Tube",)}
 _SEG: dict = {}             # id(estrutura) → (estrutura, frames, ini, fim, posição de cada frame, segmento da estação)
 
 
@@ -190,7 +192,7 @@ def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> 
     from ..sap.props_sap import AVISO_SAP, de_projeto, fora_do_sap     # propriedades com que o SAP2000 dimensiona
     from .destravado import fatores
     formas = FORMAS_VERIFICADAS + (("Angle",) if norma.startswith("AISC 360") or "14762" in norma else ()) + \
-        (("Double Angle",) if norma.startswith("AISC 360") else ())
+        (("Double Angle",) if norma.startswith("AISC 360") else ()) + FORMAS_SO_AISC.get(norma[:8], ())
     com = set().union(*(cd.pos for cd in dados)) if dados else set()
     pelo_obj: set = set()
     ks = fatores(sap, pelo_obj)                      # comprimentos destravados por eixo, como o SAP2000 (19/dez)
