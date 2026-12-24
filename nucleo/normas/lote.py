@@ -171,7 +171,10 @@ def _combo(cd: Combo, ci: int, frs, tab, porc, itens, preps, inteira, razoes, me
     C = linhas[cd.seg].T
     mh = cd.mh() if (C[0] == 1.0).any() else np.zeros(len(cd.P))     # coluna 0 = tubo (momento resultante)
     with np.errstate(all="ignore"):
-        r = razoes(C, cd.P, mh, cd.M2, cd.M3)
+        if getattr(razoes, "torcao", False) and np.isfinite(C[-1]).any():     # tubo retangular: H3-6
+            r = razoes(C, cd.P, mh, cd.M2, cd.M3, cd.V2, cd.V3, cd.T)
+        else:
+            r = razoes(C, cd.P, mh, cd.M2, cd.M3)
     r = np.where(np.isnan(r), -np.inf, r)
     smax = np.maximum.reduceat(r, cd.ini)
     ok = ii < n

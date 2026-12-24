@@ -303,11 +303,19 @@ def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estaco
 def preparar_lote(sec: Secao, E, nu, Fy, L, metodo: str = "ASD", gama_m: float | None = None, **_):
     """Constantes da barra para nucleo.normas.lote: (tubo, Pc compressão, Pc tração, Mcx, Mcy) — as mesmas contas
     de verificar_barra; Mcx de I e U depende do Cb de cada combinação. None = sem lote (cantoneira simples ou
-    dupla, divisor nulo) → a barra vai pela verificar_barra inteira."""
+    dupla, divisor nulo) → a barra vai pela verificar_barra inteira. Colunas 12–14: Vc2, Vc3, Tc do tubo retangular
+    (H3-6 em razoes_lote; ∞ nas outras formas: a torção nunca é significativa)."""
+    fator = _fator(metodo, gama_m)
+    if sec.forma == "Box/Tube":                      # tubo retangular (aisc_tubo_ret): linha fixa, H3-6 no lote
+        from nucleo.normas.aisc_tubo_ret import capacidades
+        c = capacidades(sec, E, Fy, L, fator)
+        lin = tuple(float(c[k]) for k in ("Pc_c", "Pc_t", "Mcx", "Mcy", "Vc2", "Vc3", "Tc"))
+        if not all(lin):
+            return None
+        return (0.0,) + lin[:4] + H1.NEUTRA + lin[4:], None
     if sec.forma not in ("I/Wide Flange", "Channel", "Pipe"):
         return None
     G = E / (2 * (1 + nu))
-    fator = _fator(metodo, gama_m)
     Pc_c, Pc_t = fator("c") * compressao(sec, E, G, Fy, L)[0], fator("t") * (Fy * sec.A)
     Mcy = fator("b") * flexao_fraca(sec, E, Fy)[0]
     if not (Pc_c and Pc_t):
@@ -316,7 +324,7 @@ def preparar_lote(sec: Secao, E, nu, Fy, L, metodo: str = "ASD", gama_m: float |
 
     def linha(Mnx, h1=None):
         Mcx = fator("b") * Mnx
-        return (tubo, Pc_c, Pc_t, Mcx, Mcy) + (h1 or H1.NEUTRA) if Mcx else None
+        return (tubo, Pc_c, Pc_t, Mcx, Mcy) + (h1 or H1.NEUTRA) + SEM_TORCAO if Mcx else None
 
     def por_combo(combo, xs, m3s):
         Cb = cb(list(zip(xs, m3s)), L)
@@ -328,8 +336,12 @@ def preparar_lote(sec: Secao, E, nu, Fy, L, metodo: str = "ASD", gama_m: float |
     return None, por_combo
 
 
-def razoes_lote(C, P, Mh, M2, M3):
-    """H1-1 de cada estação, como no laço de verificar_barra (mesmas operações, mesma ordem)."""
+SEM_TORCAO = (math.inf, math.inf, math.inf)         # Vc2, Vc3, Tc da linha do lote fora do tubo retangular
+
+
+def razoes_lote(C, P, Mh, M2, M3, V2=None, V3=None, T=None):
+    """H1-1 de cada estação, como no laço de verificar_barra (mesmas operações, mesma ordem); com V2, V3, T, a H3-6
+    do tubo retangular onde |T| > 0,2·Tc (aisc_tubo_ret.razao_estacao)."""
     tubo, Pc_c, Pc_t, Mcx, Mcy = C[:5]
     t = tubo != 0
     Mrx, Mry = np.where(t, Mh, np.abs(M3)), np.where(t, 0.0, np.abs(M2))
@@ -337,4 +349,15 @@ def razoes_lote(C, P, Mh, M2, M3):
     a = np.where(neg, -P, P) / np.where(neg, Pc_c, Pc_t)
     mx, my = Mrx / Mcx, np.where(Mcy != 0, Mry / Mcy, 0.0)
     r = np.where(a >= 0.2, a + 8 / 9 * (mx + my), a / 2 + mx + my)
-    return H1.razoes(C[5:], P, Mrx, Mry, Mcy, my, a, r) if len(C) > 5 else r
+    r = H1.razoes(C[5:12], P, Mrx, Mry, Mcy, my, a, r) if len(C) > 5 else r
+    if len(C) > 12 and T is not None:
+        Vc2, Vc3, Tc = C[12:15]
+        At = np.abs(T)
+        h36 = At > 0.2 * Tc
+        if h36.any():
+            v = np.abs(V2) / Vc2 + np.abs(V3) / Vc3 + At / Tc
+            r = np.where(h36, a + mx + my + v * v, r)
+    return r
+
+
+razoes_lote.torcao = True                            # nucleo.normas.lote passa V2, V3, T
