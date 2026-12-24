@@ -5,6 +5,10 @@ teste de colinearidade é vetorizado e o último resultado fica guardado, com a 
 barras, seções e barras das features): qualquer edição muda a chave e a busca é refeita."""
 from __future__ import annotations
 
+from functools import partial
+
+from nucleo import uniao as UF
+
 from itertools import combinations
 
 import numpy as np
@@ -50,12 +54,7 @@ def _buscar(m, usadas: set) -> list[tuple]:
     fs = [f for f, b in m.barras.items() if f not in usadas and eh_tubo(m, f)
           and str(m.secoes.get(b["secao"], {}).get("Shape", "")) == "Pipe"]
     pai = list(range(len(fs)))
-
-    def raiz(k):
-        while pai[k] != k:
-            pai[k] = pai[pai[k]]
-            k = pai[k]
-        return k
+    raiz = partial(UF.raiz, pai)
 
     def direcao(f):
         a, b = (np.asarray(m.juntas[m.barras[f][k]], float) for k in ("i", "j"))

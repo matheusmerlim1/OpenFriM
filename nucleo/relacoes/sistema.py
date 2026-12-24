@@ -1,5 +1,7 @@
 """Sistema de equações das relações e cotas (solver do esboço)."""
 from __future__ import annotations
+from functools import partial
+from nucleo import uniao as UF
 import math
 import numpy as np
 from nucleo.relacoes.constantes import TOL, TOL_RES
@@ -24,12 +26,7 @@ class Sistema:
         P = np.array([s[1] for s in slots]) if slots else np.zeros((0, 3))
         # agrupar por proximidade (união-busca)
         pai = list(range(len(slots)))
-
-        def acha(i):
-            while pai[i] != i:
-                pai[i] = pai[pai[i]]
-                i = pai[i]
-            return i
+        acha = partial(UF.raiz, pai)
         if len(slots) > 1:
             from nucleo.proximidade import pares_proximos      # caso pequeno sem SciPy (abertura rápida)
             for i, j in pares_proximos(P, TOL):

@@ -12,6 +12,10 @@ e excentricidade por função: nucleo/trelica_reconhecer_perfis.py. Se não bate
 criado."""
 from __future__ import annotations
 
+from functools import partial
+
+from nucleo import uniao as UF
+
 import itertools
 import math
 
@@ -64,12 +68,7 @@ def fundir(segs, tol: float = TOL) -> list[dict]:
         return []
     D = np.array([_canon(_un(b - a)) for a, b in zip(A, B)])
     pai = list(range(n))
-
-    def raiz(i):
-        while pai[i] != i:
-            pai[i] = pai[pai[i]]
-            i = pai[i]
-        return i
+    raiz = partial(UF.raiz, pai)
     Lk = np.linalg.norm(B - A, axis=1)
     cands = _candidatos(A, B, D, Lk, tol)
     for i in range(n):

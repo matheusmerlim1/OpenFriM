@@ -9,6 +9,10 @@ AISC). Eixos que se cruzam de fato (distância ≤ `tol`) ficam no mesmo nó. nu
 barra como a força da abraçadeira; o tubo 1 (ponta i da barra) é o montante (vertical) ou o mais comprido."""
 from __future__ import annotations
 
+from functools import partial
+
+from nucleo import uniao as UF
+
 import numpy as np
 
 from nucleo.ligar_feixes import feixes  # noqa: F401  (feixes de tubos encostados; usado em ligar)
@@ -327,12 +331,7 @@ def ligar(m, dist_max: float | None = None, sobra: float = 200.0, tol: float = 1
 def grupos_soltos(m) -> list[list[int]]:
     """Barras de cada parte do modelo que não se liga à maior (ex.: par de tubos que só encosta um no outro)."""
     pai = {}
-
-    def raiz(n):
-        while pai.setdefault(n, n) != n:
-            pai[n] = pai[pai[n]]
-            n = pai[n]
-        return n
+    raiz = partial(UF.raiz_dict, pai)
     for b in m.barras.values():
         pai[raiz(b["i"])] = raiz(b["j"])
     grupos = {}

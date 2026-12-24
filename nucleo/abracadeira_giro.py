@@ -23,6 +23,10 @@ verificada também a momento (MB, MT, (10)).
 Caminho rígido (antigo): m.abracadeiras_rigidas = True (sem opção na interface; não é o padrão)."""
 from __future__ import annotations
 
+from functools import partial
+
+from nucleo import uniao as UF
+
 from dataclasses import replace
 
 import numpy as np
@@ -48,12 +52,7 @@ def _ligacoes(m) -> dict:
 def _componentes(m, fora: set) -> dict:
     """{nó: raiz} — partes do modelo ligadas sem passar pelas barras de `fora` (as de abraçadeira)."""
     pai: dict = {}
-
-    def raiz(n):
-        while pai.setdefault(n, n) != n:
-            pai[n] = pai[pai[n]]
-            n = pai[n]
-        return n
+    raiz = partial(UF.raiz_dict, pai)
     for f, b in m.barras.items():
         if f not in fora:
             pai[raiz(b["i"])] = raiz(b["j"])

@@ -4,6 +4,10 @@ ação conjunta (nucleo.feixe_conjunto — inércia do conjunto com Steiner); m.
 volta à seção só somada."""
 from __future__ import annotations
 
+from functools import partial
+
+from nucleo import uniao as UF
+
 import numpy as np
 
 
@@ -47,12 +51,7 @@ def feixes(m, tubos: list, dist_max: float, tol: float = 1.0, cobre: float = 0.8
     from nucleo.ligar_tubos import _no_no_tubo, _trocar_no, paralelos
     from nucleo.modelador import remover_barra, remover_no
     pai = list(range(len(tubos)))
-
-    def raiz(k):
-        while pai[k] != k:
-            pai[k] = pai[pai[k]]
-            k = pai[k]
-        return k
+    raiz = partial(UF.raiz, pai)
     comp = [float(np.linalg.norm(np.asarray(b, float) - np.asarray(a, float))) for a, b, *_ in tubos]
     for k1, k2, s0, s1 in (paralelos(tubos, dist_max, tol) if paral is None else paral):
         if s1 - s0 >= cobre * max(comp[k1], comp[k2]):
