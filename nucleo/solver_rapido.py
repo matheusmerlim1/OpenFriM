@@ -58,20 +58,28 @@ def fatorar(K, livre: np.ndarray, esparsa: bool):
 TOL_RESIDUO = 1e-9
 
 
-def lu_simetrica(A):
+def fator_simetrico(A) -> tuple:
+    """(LU simétrica ou None se a fatoração falhou, ‖A‖∞) — a 1ª parte de lu_simetrica, guardável: a mesma matriz
+    com outro lado direito (flambagem de várias combinações da mesma malha, nucleo.flambagem_esparsa) não refatora."""
+    from .superlu_dono import splu
+    try:
+        lu = splu(A, permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0, options={"SymmetricMode": True})
+    except RuntimeError:
+        lu = None
+    return lu, (float(abs(A).sum(axis=1).max()) if A.shape[0] else 0.0)
+
+
+def lu_simetrica(A, fator: tuple | None = None):
     """Função b → A⁻¹·b da rigidez esparsa (simétrica): SuperLU em modo simétrico (ordem MMD de A + Aᵀ, pivô na
     diagonal) — 22/dez: o mesmo sistema com muito menos preenchimento (andaime de 57 mil GDL: 1,5 → 0,13 s; de 178
     mil: 17 s → ~1 s). Cada solução é conferida pelo resíduo (‖A·x − b‖ ≤ 1e-9·(‖A‖·‖x‖ + ‖b‖)); se não passar
     (matriz indefinida, pivô ruim) ou a fatoração falhar, volta à LU com pivoteamento parcial de antes (COLAMD), que
     fica para as soluções seguintes. A diferença para a LU de antes é de arredondamento (~1e-11 relativo).
-    Singular → numpy.linalg.LinAlgError, como antes."""
+    Singular → numpy.linalg.LinAlgError, como antes. fator = fator_simetrico(A) já feito (o estado da volta à LU
+    antiga é sempre novo: igual a fatorar de novo)."""
     from .superlu_dono import splu                 # feita e solta na mesma thread (memória volta; rodada 11)
-    estado = {"lu": None, "antiga": None}
-    try:
-        estado["lu"] = splu(A, permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0, options={"SymmetricMode": True})
-    except RuntimeError:
-        pass
-    norma_a = float(abs(A).sum(axis=1).max()) if A.shape[0] else 0.0
+    lu, norma_a = fator_simetrico(A) if fator is None else fator
+    estado = {"lu": lu, "antiga": None}
 
     def antiga():
         if estado["antiga"] is None:
@@ -124,8 +132,8 @@ def _k_livre_restr(est: SL.Estrutura, restr: np.ndarray, livre: np.ndarray):
         return g[ch]
 
 
-def resolver_1a(mod: Modelo, tipo: str = "1a-elastica") -> Resultados:
-    est = SL.estrutura(mod)
+def resolver_1a(mod: Modelo, tipo: str = "1a-elastica", est: SL.Estrutura | None = None) -> Resultados:
+    est = SL.estrutura(mod) if est is None else est
     F = np.array([c for no in mod.nos for c in no.carga], dtype=float)
     w = np.array([b.carga_unif for b in mod.barras], float).reshape(-1, 3)
     tmp = np.array([b.temperatura[0] * b.temperatura[3] for b in mod.barras], float)
@@ -188,9 +196,9 @@ def resolver_2a(mod: Modelo, tol: float = 1e-6, max_iter: int = 50) -> Resultado
                       esforcos=esf)
 
 
-def matrizes_flambagem(mod: Modelo, N: np.ndarray):
+def matrizes_flambagem(mod: Modelo, N: np.ndarray, est: SL.Estrutura | None = None):
     """(K, KG, livre) esparsas para a flambagem: todos os GDL (sem o atalho do plano), KG sem torção."""
-    est = SL.estrutura(mod)
+    est = SL.estrutura(mod) if est is None else est
     KG = est._esparsa(SL.girar(est.R, est.kg(N, torcao=False)))
     livre, _ = livres(mod, est, _restricoes(mod, False))
     return est.K, KG, livre
