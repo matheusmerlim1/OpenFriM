@@ -8,11 +8,16 @@ from __future__ import annotations
 
 import os
 
-from PySide6.QtCore import QEasingCurve, QVariantAnimation
+from PySide6.QtCore import QEasingCurve, QTimer, QVariantAnimation
 
 CHAVE = "interface/animacoes"
 _estado = {"instantaneo": False}
 _vivas: list = []
+# alvos seguros pela animação: o passo (closure) costuma guardar o próprio widget; sem pai, a única referência ficava
+# na conexão da animação, que sai junto com ela — o widget era apagado DENTRO da destruição do filho (a animação) e o
+# Python caía (access violation, 24/dez: test_qa_concreto + test_renomear_cargas_ui, código 139). O alvo fica aqui e
+# só é solto depois que a animação já foi destruída, num timer à parte.
+_presos: list = []
 
 
 def _cfg():
@@ -70,7 +75,14 @@ def animar(alvo, ms: int, ao_passo, ao_fim=None):
         if ao_fim:
             ao_fim()
     a.finished.connect(fim)
-    a.destroyed.connect(lambda *_: _vivas.remove(a) if a in _vivas else None)
+    preso = [alvo]
+    _presos.append(preso)
+
+    def destruida(*_):
+        if a in _vivas:
+            _vivas.remove(a)
+        QTimer.singleShot(0, lambda: _presos.remove(preso) if preso in _presos else None)
+    a.destroyed.connect(destruida)
     _vivas.append(a)
     a.start(QVariantAnimation.DeleteWhenStopped)
     return a
