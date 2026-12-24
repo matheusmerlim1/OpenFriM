@@ -13,6 +13,7 @@ from PySide6.QtWidgets import QApplication, QFrame, QLabel, QVBoxLayout, QWidget
 from interface import dica_cenas as C
 from interface import dica_desenho as D
 from interface import dica_generica as G
+from interface.dica_campos import FechaBalao
 from interface.dica_roteiro import ROTEIROS, cliques, estado, tem_demo
 
 ESPERA_MS = 650           # mouse parado no ícone antes do balão
@@ -131,7 +132,7 @@ class BalaoDemo(QFrame):
         self.deleteLater()
 
 
-class FiltroDica(QObject):
+class FiltroDica(FechaBalao, QObject):
     """Event filter dos botões: espera o mouse parar, abre o balão; sai/clica, fecha. Troca a dica comum do Qt."""
 
     def __init__(self):
@@ -164,13 +165,6 @@ class FiltroDica(QObject):
         titulo = " ".join(a.text().replace("&", "").split())
         self.balao = BalaoDemo(ch, titulo, a.toolTip(), a.icon())
         self.balao.mostrar_perto(w)
-
-    def fechar(self, manter_alvo: bool = False):
-        if not manter_alvo:
-            self.espera.stop()
-        if self.balao is not None:
-            self.balao.fechar()
-            self.balao = None
 
 
 def chave_de(w) -> str | None:

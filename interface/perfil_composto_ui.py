@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QCompleter, QDialog, QDialo
 from nucleo import perfil_composto as PC
 from nucleo import perfil_composto_modelos as PM
 from nucleo import perfil_editavel as E
+from interface.cotas_perfil import na_tela
 
 CORES = ("#90caf9", "#a5d6a7", "#ffcc80", "#ce93d8", "#80cbc4", "#ef9a9a")
 COLUNAS = ("Perfil", "x (mm)", "y (mm)", "Rotação", "Espelho")
@@ -42,13 +43,7 @@ class DesenhoComposto(QWidget):
             p.end()
             return
         tudo = np.vstack([a for g in self.por for a in g])
-        (x0, y0), (x1, y1) = tudo.min(axis=0), tudo.max(axis=0)
-        mg = 34
-        esc = min((self.width() - 2 * mg) / max(x1 - x0, 1e-9), (self.height() - 2 * mg) / max(y1 - y0, 1e-9))
-        cx, cy = self.width() / 2, self.height() / 2
-
-        def T(x, y):
-            return QPointF(cx + (x - (x0 + x1) / 2) * esc, cy - (y - (y0 + y1) / 2) * esc)
+        T, esc, (x0, y0, x1, y1) = na_tela(tudo, self.width(), self.height(), 34)
         for k, g in enumerate(self.por):
             path = QPainterPath()
             path.setFillRule(Qt.OddEvenFill)

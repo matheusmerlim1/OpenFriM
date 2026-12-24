@@ -22,7 +22,7 @@ CAIXA_MAX = 64            # células na caixa do segmento; acima disso, o segmen
 def pares_caixa(P, A, B, h: float, r: float) -> tuple[np.ndarray, np.ndarray]:
     """Pares (ponto, segmento) com a célula do ponto (floor(P/h), a de GradeSegmentos.candidatos) dentro da caixa de
     células do segmento alargado de r (limites_celulas) — contém todo par em que o ponto fica a ≤ r do segmento."""
-    from nucleo.esboco_modelo.grade import limites_celulas
+    from nucleo.esboco_modelo.grade import chave_celulas, limites_celulas
     P = np.asarray(P, float).reshape(-1, 3)
     A = np.asarray(A, float).reshape(-1, 3)
     B = np.asarray(B, float).reshape(-1, 3)
@@ -33,13 +33,9 @@ def pares_caixa(P, A, B, h: float, r: float) -> tuple[np.ndarray, np.ndarray]:
     nn = hi - lo + 1
     n = np.prod(nn, axis=1)
     grande = n > CAIXA_MAX
-    mn = np.minimum(CP.min(0), lo.min(0))
-    D = np.maximum(CP.max(0), hi.max(0)) - mn + 1
-    if float(D[0]) * float(D[1]) * float(D[2]) > 2.0 ** 62:      # chave não cabe em int64: todos pela caixa
+    chave = chave_celulas(CP, lo, hi)
+    if chave is None:                                            # chave não cabe em int64: todos pela caixa
         grande[:] = True
-
-    def chave(c):
-        return ((c[:, 0] - mn[0]) * D[1] + (c[:, 1] - mn[1])) * D[2] + (c[:, 2] - mn[2])
     ip, iseg = [], []
     pq = np.flatnonzero(~grande)
     if len(pq):

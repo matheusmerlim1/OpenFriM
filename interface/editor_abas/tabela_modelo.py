@@ -13,6 +13,7 @@ from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, Signal
 from PySide6.QtWidgets import QAbstractItemView, QComboBox, QTableView, QTableWidgetItem
 
 from interface.editor_abas.util import LIMITE_COMBOS, ComboAdiado
+from interface.tabela_como_widget import ComoTabelaWidget
 
 # papéis de texto já resolvidos: ler Qt.DisplayRole custa ~8 µs no PySide6 e o ajuste de colunas chama data() ~8×
 # por célula de 1 000 linhas (40 000 chamadas na aba Nós do modelo grande: 0,37 s → 0,03 s; rodada 3 de tempo)
@@ -89,7 +90,8 @@ class _Item:
         m.setData(m.index(self.i, self.j), s)
 
 
-class TabelaModelo(QTableView):
+class TabelaModelo(ComoTabelaWidget, QTableView):
+    _ITEM = _Item
     cellChanged = Signal(int, int)
     currentCellChanged = Signal(int, int, int, int)
     itemSelectionChanged = Signal()
@@ -132,26 +134,14 @@ class TabelaModelo(QTableView):
         from interface.tabela_colunas import ajustar
         ajustar(self)
 
-    def rowCount(self) -> int:
-        return self.modelo.rowCount()
-
-    def columnCount(self) -> int:
-        return self.modelo.columnCount()
-
     def texto(self, i: int, j: int) -> str:
         w = self.cellWidget(i, j)
         if isinstance(w, QComboBox):
             return w.currentText()
         return self.modelo.texto(i, j)
 
-    def item(self, i: int, j: int):
-        return _Item(self, i, j) if 0 <= i < self.rowCount() and 0 <= j < self.columnCount() else None
-
     def setItem(self, i: int, j: int, it: QTableWidgetItem) -> None:
         self.modelo.setData(self.modelo.index(i, j), it.text())
-
-    def horizontalHeaderItem(self, c: int):
-        return QTableWidgetItem(self.modelo.colunas[c]) if 0 <= c < len(self.modelo.colunas) else None
 
     # ---- caixas ------------------------------------------------------------------------------------------------
     def cellWidget(self, i: int, j: int):

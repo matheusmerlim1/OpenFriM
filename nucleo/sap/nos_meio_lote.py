@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from nucleo.esboco_modelo.grade import limites_celulas
+from nucleo.esboco_modelo.grade import chave_celulas, limites_celulas
 
 CAIXA_MAX = 64            # células na caixa da barra; acima disso (barra longa e inclinada) vai direto à conta exata
 
@@ -46,13 +46,9 @@ def barras_suspeitas(P, A, B, h: float, tol: float, r: float) -> np.ndarray:
     n = np.prod(nn, axis=1)
     susp = n > CAIXA_MAX
     CP = np.floor(P / h).astype(np.int64)
-    mn = np.minimum(CP.min(0), lo.min(0))
-    D = np.maximum(CP.max(0), hi.max(0)) - mn + 1
-    if float(D[0]) * float(D[1]) * float(D[2]) > 2.0 ** 62:      # chave não cabe em int64: tudo na conta exata
+    chave = chave_celulas(CP, lo, hi)
+    if chave is None:                                            # chave não cabe em int64: tudo na conta exata
         return np.ones(n_b, bool)
-
-    def chave(c):
-        return ((c[:, 0] - mn[0]) * D[1] + (c[:, 1] - mn[1])) * D[2] + (c[:, 2] - mn[2])
     ordem = np.argsort(chave(CP), kind="stable")
     kp = chave(CP)[ordem]
     pq = np.flatnonzero(~susp)

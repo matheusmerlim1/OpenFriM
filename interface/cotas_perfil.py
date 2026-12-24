@@ -9,6 +9,19 @@ from PySide6.QtGui import QColor, QFont, QPen, QPolygonF
 SIMBOLO = {"d": "d", "bf": "b", "tf": "tf", "tw": "tw", "r": "r"}
 
 
+def na_tela(tudo, largura: float, altura: float, mg: float):
+    """Seção (pontos `tudo`, sistema do perfil) centrada e na maior escala que cabe no quadro largura × altura com
+    margem mg: (T(x, y) → QPointF, esc, caixa (x0, y0, x1, y1)). Era a mesma conta no Editar perfil e no perfil
+    composto (rodada 21)."""
+    (x0, y0), (x1, y1) = tudo.min(axis=0), tudo.max(axis=0)
+    esc = min((largura - 2 * mg) / max(x1 - x0, 1e-9), (altura - 2 * mg) / max(y1 - y0, 1e-9))
+    cx, cy = largura / 2, altura / 2
+
+    def T(x, y):
+        return QPointF(cx + (x - (x0 + x1) / 2) * esc, cy - (y - (y0 + y1) / 2) * esc)
+    return T, esc, (x0, y0, x1, y1)
+
+
 def desenhar_cotas(p, fm: str, v: dict, T, caixa, esc: float, fonte, largura: float, girar=lambda d: d):
     """T(x, y) → ponto na tela (sistema do perfil de nucleo.perfil_editavel); caixa = (x0, y0, x1, y1) da seção;
     girar(desl) gira o afastamento das cotas junto com o desenho (perfil girado)."""

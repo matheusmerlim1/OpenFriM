@@ -10,7 +10,9 @@ from __future__ import annotations
 import numpy as np
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, Signal
 from PySide6.QtGui import QBrush, QColor
-from PySide6.QtWidgets import QAbstractItemView, QTableView, QTableWidgetItem
+from PySide6.QtWidgets import QAbstractItemView, QTableView
+
+from interface.tabela_como_widget import ComoTabelaWidget
 
 _MOSTRAR = Qt.DisplayRole                       # ler Qt.X a cada chamada custa ~8 µs no PySide6
 _EDITAR = Qt.EditRole
@@ -84,7 +86,8 @@ class _Item:
         return str(self.t.modelo.valor(self.i, self.j))
 
 
-class TabelaResultados(QTableView):
+class TabelaResultados(ComoTabelaWidget, QTableView):
+    _ITEM = _Item
     cellClicked = Signal(int, int)
     cellDoubleClicked = Signal(int, int)
 
@@ -119,22 +122,10 @@ class TabelaResultados(QTableView):
         self.modelo.colunas = list(cols)
         self.modelo.headerDataChanged.emit(Qt.Horizontal, 0, max(len(cols) - 1, 0))
 
-    def horizontalHeaderItem(self, c: int):
-        return QTableWidgetItem(self.modelo.colunas[c]) if 0 <= c < len(self.modelo.colunas) else None
-
-    def rowCount(self) -> int:
-        return self.modelo.rowCount()
-
-    def columnCount(self) -> int:
-        return self.modelo.columnCount()
-
     def setRowCount(self, n: int) -> None:
         """Só para limpar (n = 0), como o painel usa."""
         if n == 0:
             self.preencher([])
-
-    def item(self, i: int, j: int):
-        return _Item(self, i, j) if 0 <= i < self.rowCount() and 0 <= j < self.columnCount() else None
 
     def currentRow(self) -> int:
         return self.currentIndex().row()

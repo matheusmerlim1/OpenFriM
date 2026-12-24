@@ -28,6 +28,20 @@ def limites_celulas(A, B, h: float, r: float) -> tuple[np.ndarray, np.ndarray]:
             np.floor((np.maximum(A, B) + r) / h).astype(np.int64))
 
 
+def chave_celulas(CP: np.ndarray, lo: np.ndarray, hi: np.ndarray):
+    """Função célula (n × 3, int64) → chave int64 única, para ordenar e procurar células (searchsorted) — as das
+    células dos pontos CP e das caixas lo..hi dos segmentos; None se a chave não cabe em int64. Era a mesma função
+    interna em linhas_barras.pares_caixa e sap.nos_meio_lote.barras_suspeitas (rodada 21)."""
+    mn = np.minimum(CP.min(0), lo.min(0))
+    D = np.maximum(CP.max(0), hi.max(0)) - mn + 1
+    if float(D[0]) * float(D[1]) * float(D[2]) > 2.0 ** 62:
+        return None
+
+    def chave(c):
+        return ((c[:, 0] - mn[0]) * D[1] + (c[:, 1] - mn[1])) * D[2] + (c[:, 2] - mn[2])
+    return chave
+
+
 def celulas_perto(a, b, h: float, r: float, lohi=None) -> list[tuple]:
     """Células (lado h) que encostam na cápsula de raio r em volta do segmento a–b (superconjunto: o teste usa a
     distância do centro da célula ao segmento ≤ meia diagonal + r). lohi = (lo, hi) já calculados (limites_celulas)."""

@@ -6,14 +6,14 @@ Forma "Desenhado" / botão Criar perfil (desenhar) (22/dez): a área do desenho 
 from __future__ import annotations
 
 import numpy as np
-from PySide6.QtCore import QPointF, Qt
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QPolygonF
 from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QGroupBox,
                                QHBoxLayout, QHeaderView, QLabel, QLineEdit, QTableWidget, QTableWidgetItem,
                                QVBoxLayout, QWidget)
 
 from nucleo import perfil_editavel as E
-from interface.cotas_perfil import desenhar_cotas
+from interface.cotas_perfil import desenhar_cotas, na_tela
 
 CHAVES = ("d", "bf", "tf", "tw", "r")
 DESENHADO = "Desenhado"
@@ -41,13 +41,7 @@ class DesenhoCotado(QWidget):
             p.end()
             return
         tudo = np.vstack(self.rs)
-        (x0, y0), (x1, y1) = tudo.min(axis=0), tudo.max(axis=0)
-        mg = 46
-        esc = min((self.width() - 2 * mg) / max(x1 - x0, 1e-9), (self.height() - 2 * mg) / max(y1 - y0, 1e-9))
-        cx, cy = self.width() / 2, self.height() / 2
-
-        def T(x, y):
-            return QPointF(cx + (x - (x0 + x1) / 2) * esc, cy - (y - (y0 + y1) / 2) * esc)
+        T, esc, (x0, y0, x1, y1) = na_tela(tudo, self.width(), self.height(), 46)
 
         path = QPainterPath()
         path.setFillRule(Qt.OddEvenFill)

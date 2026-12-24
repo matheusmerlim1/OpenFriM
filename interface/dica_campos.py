@@ -69,7 +69,19 @@ def conteudo(w) -> tuple[str, str, str] | None:
     return I.texto(titulo), anim, I.t(texto)
 
 
-class FiltroCampo(QObject):
+class FechaBalao:
+    """fechar() dos filtros de dica (FiltroCampo e dica_animada.FiltroDica — eram cópias iguais, rodada 21): para a
+    espera (a não ser que o mouse continue no alvo) e fecha o balão aberto."""
+
+    def fechar(self, manter_alvo: bool = False):
+        if not manter_alvo:
+            self.espera.stop()
+        if self.balao is not None:
+            self.balao.fechar()
+            self.balao = None
+
+
+class FiltroCampo(FechaBalao, QObject):
     """Event filter dos rótulos/caixas: espera o mouse parar, abre o balão; sai, clica ou esconde, fecha."""
 
     def __init__(self):
@@ -112,13 +124,6 @@ class FiltroCampo(QObject):
         self.balao = BalaoDemo("campo:" + anim, titulo, texto)
         self.balao.mostrar_perto(w)
         return self.balao
-
-    def fechar(self, manter_alvo: bool = False):
-        if not manter_alvo:
-            self.espera.stop()
-        if self.balao is not None:
-            self.balao.fechar()
-            self.balao = None
 
 
 _FILTRO: FiltroCampo | None = None
