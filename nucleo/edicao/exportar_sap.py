@@ -69,6 +69,21 @@ def secao_para_sap(nm: str, s: dict) -> dict:
 PROPRIAS = "OPENSEES INTERFACE"         # prefixo das tabelas próprias do OpenFriM no .$2k
 
 
+def _iguais(a: dict, b: dict) -> bool:
+    """Seções iguais a menos do arredondamento do .$2k (10 algarismos): sem isto a 2ª gravação de um modelo lido
+    de .$2k punha toda seção recalculada (tubo retangular, cantoneira…) na tabela própria (24/dez)."""
+    if a.keys() != b.keys():
+        return False
+    for k, x in a.items():
+        y = b[k]
+        if isinstance(x, (int, float)) and isinstance(y, (int, float)) and not isinstance(x, bool):
+            if abs(x - y) > 1e-9 * max(abs(x), abs(y)):
+                return False
+        elif x != y:
+            return False
+    return True
+
+
 def _sim_txt(v) -> bool:
     return v is True or str(v).strip().lower() == "yes"
 
@@ -227,7 +242,7 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
     from nucleo.giro_barra import TABELA as _T_GIRO, linhas_s2k as _giro_s2k
     tab(_T_GIRO, [_linha(**d) for d in _giro_s2k(m, F)])              # giro barra a barra (19/dez)
     tab("OPENSEES INTERFACE - SECOES", [_linha(**s) for s in m.secoes.values()
-                                         if secao_para_sap(s["SectionName"], s) != s])
+                                         if not _iguais(secao_para_sap(s["SectionName"], s), s)])
     for nome, linhas in tabelas_area(m):
         tab(nome, linhas)
 
