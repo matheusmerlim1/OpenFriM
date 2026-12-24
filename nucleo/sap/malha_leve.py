@@ -47,8 +47,7 @@ def preparo(molde: dict) -> dict:
         "dw0": np.array([b.carga_var for b in mod.barras], float).reshape(-1, 3),
         "t0": np.array([b.temperatura for b in mod.barras], float).reshape(-1, 4),
         "restr": np.array([r for no in mod.nos for r in no.restricao], bool).reshape(-1),
-        "plano_geo": (SL.pode(mod) and all(no.z == 0 for no in mod.nos)
-                      and all(abs(np.sin(2 * b.beta)) < 1e-9 for b in mod.barras)),
+        "plano_geo": SL.plano_geometrico(mod),
         "giro_e": np.array([g[0] for g in giros], int) - 1, "giro_f": np.array([g[1] for g in giros], int) - 1,
         "giro_R0": np.array([g[2] for g in giros], float).reshape(-1, 3, 3),
         "giro_R1": np.array([g[3] for g in giros], float).reshape(-1, 3, 3),

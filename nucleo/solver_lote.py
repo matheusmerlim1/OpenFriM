@@ -158,11 +158,22 @@ def _liberados(mod: Modelo, molas: bool = False) -> list[tuple]:
     return out
 
 
+def plano_geometrico(mod: Modelo) -> bool:
+    """Geometria de pórtico plano XY: nós em z = 0, eixos principais no plano e nenhuma barra com centro de
+    cisalhamento fora do centroide (U: a força no plano torce o perfil — RX acoplado a v —, então o atalho de travar
+    UZ, RX, RY tirava a torção; 24/dez: balanço de U com força só no plano, giro 0 contra R1 = 0,1984 rad do SAP2000)."""
+    if not (pode(mod) and all(no.z == 0 for no in mod.nos)
+            and all(abs(np.sin(2 * b.beta)) < 1e-9 for b in mod.barras)):
+        return False
+    usadas = {b.secao for b in mod.barras}
+    return not any(s.ysc or s.zsc for k, s in enumerate(mod.secoes, start=1) if k in usadas)
+
+
 def plano(mod: Modelo) -> bool:
     """Pórtico plano XY (como o MASTAN2): trava UZ, RX, RY — mesma regra do solver.py."""
-    return (pode(mod) and all(no.z == 0 for no in mod.nos)
+    return (plano_geometrico(mod)
             and not any(no.carga[g] or no.recalque[g] for no in mod.nos for g in (2, 3, 4))
-            and all(abs(np.sin(2 * b.beta)) < 1e-9 for b in mod.barras) and not carga_fora_do_plano(mod))
+            and not carga_fora_do_plano(mod))
 
 
 def carga_fora_do_plano(mod: Modelo, w=None, dw=None) -> bool:
