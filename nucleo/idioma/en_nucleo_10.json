@@ -27,6 +27,8 @@
 "5. Torção — H3.1 (interação H3-6 quando Tr > 0,2·Tc).": "5. Torsion — H3.1 (H3-6 interaction when Tr > 0.2·Tc)."
 },
 "modelos": {
+"Mecanismo sem carga travado pelo solver interno (nó e GDL: {}): o GDL só se move como corpo rígido (ex.: barra com a torção livre nas duas pontas). Nenhuma carga o empurra, então os resultados são os do SAP2000; para tirar o aviso, prenda esse GDL num apoio.": "Unloaded mechanism restrained by the internal solver (joint and DOF: {0}): the DOF only moves as a rigid body (e.g. member with torsion released at both ends). No load drives it, so the results are those of SAP2000; to remove the warning, restrain that DOF at a support.",
+"2ª ordem da combinação {}: a rigidez K + KG tem {} autovalor(es) negativo(s) — a carga passa da carga crítica de flambagem (λ < 1). O equilíbrio achado é instável e os resultados não valem; rode a flambagem e reforce/trave a estrutura.": "2nd order of combination {0}: the stiffness K + KG has {1} negative eigenvalue(s) — the load exceeds the critical buckling load (λ < 1). The equilibrium found is unstable and the results are not valid; run the buckling analysis and stiffen/brace the structure.",
 "{}. Flexão no eixo {} — F7 (escoamento, flambagem local da mesa e da alma; o tubo retangular não tem flambagem lateral com torção no SAP2000).": "{0}. Bending about the {1} axis — F7 (yielding, flange and web local buckling; the rectangular tube has no lateral-torsional buckling in SAP2000)."
 }
 }

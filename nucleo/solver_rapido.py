@@ -65,6 +65,7 @@ def fatorar(K, livre: np.ndarray, esparsa: bool):
 def _lu_densa(A):
     """LU do LAPACK (zero exato no pivô → LinAlgError); pivô ~0 (mecanismo) → a função ganha .pivo_pequeno."""
     from scipy.linalg.lapack import dgetrf, dgetrs
+    from .inercia import negativos_densa
     from .mecanismos import pivos_pequenos
     lu, piv, info = dgetrf(A)
     if info > 0:
@@ -74,6 +75,7 @@ def _lu_densa(A):
         x, _ = dgetrs(lu, piv, b)
         return x
     resolve.pivo_pequeno = bool(pivos_pequenos(lu, A).size)
+    resolve.negativos = lambda: negativos_densa(A)        # inércia, só quando pedida (2ª ordem: nucleo/inercia)
     return resolve
 
 
@@ -116,6 +118,8 @@ def lu_simetrica(A):
         return antiga()(b)
     if estado["lu"] is None:
         antiga()                                 # singular: o erro sobe já na fatoração, como antes
+    from .inercia import negativos_superlu
+    resolve.negativos = lambda: negativos_superlu(estado["lu"], A.shape[0])   # inércia, só quando pedida
     return resolve
 
 
@@ -215,8 +219,11 @@ def resolver_2a(mod: Modelo, tol: float = 1e-6, max_iter: int = 50) -> Resultado
     R = Kt @ d - F
     R[livre] = 0.0
     n = est.n
-    return _travados(Resultados(tipo="2a-elastica", fator_carga=1.0, desloc=d.reshape(n, 6),
-                                reacoes=R.reshape(n, 6), esforcos=esf), livre, resolve)
+    res = _travados(Resultados(tipo="2a-elastica", fator_carga=1.0, desloc=d.reshape(n, 6),
+                               reacoes=R.reshape(n, 6), esforcos=esf), livre, resolve)
+    neg = getattr(resolve, "negativos", None)    # K + KG indefinida = acima da carga crítica (nucleo/inercia)
+    res.negativos = neg() if neg is not None else None
+    return res
 
 
 def matrizes_flambagem(mod: Modelo, N: np.ndarray):

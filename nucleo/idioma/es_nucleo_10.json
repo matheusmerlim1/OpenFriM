@@ -27,6 +27,8 @@
 "5. Torção — H3.1 (interação H3-6 quando Tr > 0,2·Tc).": "5. Torsión — H3.1 (interacción H3-6 cuando Tr > 0,2·Tc)."
 },
 "modelos": {
+"Mecanismo sem carga travado pelo solver interno (nó e GDL: {}): o GDL só se move como corpo rígido (ex.: barra com a torção livre nas duas pontas). Nenhuma carga o empurra, então os resultados são os do SAP2000; para tirar o aviso, prenda esse GDL num apoio.": "Mecanismo sin carga trabado por el solver interno (nudo y GDL: {0}): el GDL solo se mueve como cuerpo rígido (ej.: barra con la torsión liberada en los dos extremos). Ninguna carga lo empuja, así que los resultados son los de SAP2000; para quitar el aviso, fije ese GDL en un apoyo.",
+"2ª ordem da combinação {}: a rigidez K + KG tem {} autovalor(es) negativo(s) — a carga passa da carga crítica de flambagem (λ < 1). O equilíbrio achado é instável e os resultados não valem; rode a flambagem e reforce/trave a estrutura.": "2º orden de la combinación {0}: la rigidez K + KG tiene {1} autovalor(es) negativo(s) — la carga supera la carga crítica de pandeo (λ < 1). El equilibrio hallado es inestable y los resultados no valen; ejecute el pandeo y refuerce/arriostre la estructura.",
 "{}. Flexão no eixo {} — F7 (escoamento, flambagem local da mesa e da alma; o tubo retangular não tem flambagem lateral com torção no SAP2000).": "{0}. Flexión en el eje {1} — F7 (fluencia, pandeo local del ala y del alma; el tubo rectangular no tiene pandeo lateral-torsional en el SAP2000)."
 }
 }

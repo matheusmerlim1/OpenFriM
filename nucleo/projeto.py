@@ -243,7 +243,7 @@ class Projeto(ResultadosSAP):
                                                          "análise inelástica (forças de atrito crescem com o fator de carga)"))
             log = saida.get("log", "")
             avisos += saida.get("avisos", []) + extra
-        avisos += aviso_mecanismo(passos, mapa)                      # GDL de corpo rígido travado (nucleo/mecanismos)
+        avisos += avisos_solver(passos, mapa, combo)   # mecanismo travado, 2ª ordem acima da crítica (solver interno)
         avisos += [] if aps else EQ.avisos(mod, passos, analise, combo)   # ΣR = ΣF (nucleo/equilibrio)
         rod = Rodada(combo, analise, motor, passos, time.time() - t, log,
                      avisos + ST.avisos(self.sap, mapa, passos, analise))   # linga comprimida
@@ -352,10 +352,12 @@ class Projeto(ResultadosSAP):
             shutil.rmtree(self._calc, ignore_errors=True)
 
 
-def aviso_mecanismo(passos: list, mapa: dict) -> list[str]:
-    """Aviso dos GDL de mecanismo sem carga que o solver interno travou (nucleo/mecanismos), com os nomes das
-    juntas do modelo (nó interno da malha quando não é junta)."""
+def avisos_solver(passos: list, mapa: dict, combo: str = "") -> list[str]:
+    """Avisos do solver interno: GDL de mecanismo sem carga travados (nucleo/mecanismos), com os nomes das juntas
+    do modelo (nó interno da malha quando não é junta), e 2ª ordem acima da carga crítica (nucleo/inercia)."""
+    from .inercia import aviso as aviso_inercia
     from .mecanismos import aviso
     t = sorted({i for p in passos for i in getattr(p, "travados", None) or []})
     nomes = {n: str(j) for j, n in (mapa.get("juntas") or {}).items()}
-    return aviso(t, lambda n: nomes.get(n, f"nó interno {n}"))
+    neg = max((getattr(p, "negativos", None) or 0 for p in passos), default=0)
+    return aviso(t, lambda n: nomes.get(n, f"nó interno {n}")) + aviso_inercia(neg, combo)
