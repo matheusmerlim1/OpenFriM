@@ -71,16 +71,17 @@ class ImagensFiguraMixin:
                 off.reset_camera(bounds=caixa)
             from interface.janela import legenda_faixa as LF
             self._faixa_fig = LF.separar(off)             # legendas numa faixa, fora do modelo
+            img = off.screenshot(None, return_img=True)    # o array que o screenshot(arq) gravaria
             if aparar:                                    # recortada na memória e gravada uma vez (rodada 13)
                 from PIL import Image
                 from nucleo.pptx_analises import aparar as aparar_img
-                im = Image.fromarray(off.screenshot(None, return_img=True))
+                im = Image.fromarray(img)
                 rgb = im.convert("RGB")
                 out = aparar_img(rgb)
-                (im if out is rgb else out).save(str(arq))     # toda branca: como o screenshot (sem recorte)
-            else:
-                off.screenshot(str(arq))
+                img = im if out is rgb else out           # toda branca: como o screenshot (sem recorte)
             self.ultima_imagem = {"arquivo": str(arq), "cab": self._cab_fig, "legenda": self._legenda_dados}
+            from nucleo import png_fundo as PF            # r26: comprimida 1× (arquivo + cache), em 2º plano no lote
+            PF.gravar(img, arq, CF.destino(self, ch))
             CF.guardar(self, ch, arq)
         finally:
             self._camera = cam_antes
@@ -109,7 +110,8 @@ class ImagensFiguraMixin:
 
     def imagens_pptx(self, pasta, combos: list[str], vistas: list[str]) -> list[dict]:
         """Imagens do PowerPoint (_imagens_pptx), com o plotter reaproveitado entre elas (plotter_lote)."""
-        with PL.lote(self):
+        from nucleo import png_fundo as PF                # PNG em 2º plano; no fim, todos gravados (r26)
+        with PL.lote(self), PF.lote():
             return self._imagens_pptx(pasta, combos, vistas)
 
     def _imagens_pptx(self, pasta, combos: list[str], vistas: list[str]) -> list[dict]:
@@ -134,7 +136,8 @@ class ImagensFiguraMixin:
 
     def imagens_memoria(self, pasta, combos: list[str], vistas: list[str], **kw) -> dict:
         """Figuras da memória (_imagens_memoria), com o plotter reaproveitado entre elas (plotter_lote)."""
-        with PL.lote(self):
+        from nucleo import png_fundo as PF                # PNG em 2º plano; no fim, todos gravados (r26)
+        with PL.lote(self), PF.lote():
             return self._imagens_memoria(pasta, combos, vistas, **kw)
 
     def _imagens_memoria(self, pasta, combos: list[str], vistas: list[str], deformada: bool = False,

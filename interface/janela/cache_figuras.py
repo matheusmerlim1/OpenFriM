@@ -99,6 +99,9 @@ def usar(j, ch: str | None, arq) -> bool:
         return False
     meta = CD.ler(j.proj, "figuras", ch)
     png = CD.pasta(j.proj) / "figuras" / f"{ch}.png"
+    from nucleo import png_fundo as PF
+    PF.esperar(png)                                       # a mesma figura ainda sendo gravada neste lote
+    PF.esperar(arq)
     if meta is None or not png.exists():
         return False
     shutil.copyfile(png, arq)
@@ -108,13 +111,15 @@ def usar(j, ch: str | None, arq) -> bool:
     return True
 
 
+def destino(j, ch: str | None) -> list:
+    """[PNG do cache] onde a figura nova é gravada junto com o arquivo dela (nucleo.png_fundo; [] = não guarda)."""
+    if ch is None or CD.pasta(j.proj) is None:
+        return []
+    return [CD.pasta(j.proj) / "figuras" / f"{ch}.png"]
+
+
 def guardar(j, ch: str | None, arq) -> None:
-    if ch is None or not Path(arq).exists():
-        return
-    png = CD.pasta(j.proj) / "figuras" / f"{ch}.png"
-    try:
-        png.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(arq, png)
-    except OSError:
+    """Metadados da figura (o PNG do cache vai por destino(), gravado junto com o arquivo — r26: antes copiado)."""
+    if ch is None or CD.pasta(j.proj) is None:
         return
     CD.gravar(j.proj, "figuras", ch, {"ultima": dict(j.ultima_imagem), "faixa": getattr(j, "_faixa_fig", None)})

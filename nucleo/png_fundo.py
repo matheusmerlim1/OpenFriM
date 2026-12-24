@@ -1,0 +1,126 @@
+"""PNG das figuras gravado em segundo plano (rodada 26 de tempo, 24/dez).
+
+Na memória de cálculo de um galpão de 2 000 barras (760 figuras) a compressão PNG levava ~7 s e a cópia de cada
+figura para o cache em disco (nucleo/cache_disco) mais ~3 s — tudo na mesma thread do desenho. Agora, dentro de um
+lote (`lote()`), a imagem já desenhada vai para uma thread que a comprime UMA vez e grava os mesmos bytes no
+arquivo da figura e no cache (troca atômica: quem procura no cache nunca acha um PNG pela metade), enquanto a
+figura seguinte é desenhada. Os bytes são os do Image.save(caminho) de antes (o mesmo PNG). Quem vai ler as
+figuras chama `esperar()` antes (fim de imagens_memoria / imagens_pptx). Fora de um lote: grava na hora, como antes.
+Fila limitada (MAX_FILA imagens na memória) para não crescer a RAM."""
+from __future__ import annotations
+
+import io
+import os
+import threading
+from concurrent.futures import Future, ThreadPoolExecutor
+from pathlib import Path
+
+MAX_FILA = 6                  # imagens esperando compressão (~3–5 MB cada)
+THREADS = 2
+
+_trava = threading.Lock()
+_estado: dict = {"pool": None, "nivel": 0, "pend": {}, "vagas": None}
+
+
+def _chave(p) -> str:
+    return os.path.normcase(os.path.abspath(str(p)))
+
+
+def _escrever(dados: bytes, destino: Path) -> None:
+    """Grava atômico (.tmp e troca) — um PNG lido por outro nunca está pela metade."""
+    destino = Path(destino)
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    tmp = destino.with_name(f"{destino.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    try:
+        with open(tmp, "wb") as f:
+            f.write(dados)
+        os.replace(tmp, destino)
+    except OSError:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
+def codificar(imagem) -> bytes:
+    """Bytes do PNG (os mesmos de Image.save("x.png")); imagem = PIL.Image ou array (H, W, 3|4)."""
+    from PIL import Image
+    im = imagem if isinstance(imagem, Image.Image) else Image.fromarray(imagem)
+    buf = io.BytesIO()
+    im.save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def _tarefa(imagem, destinos: list, extras: list) -> None:
+    dados = codificar(imagem)
+    _escrever(dados, destinos[0])
+    for d in extras:                                   # cache: falha de disco não para a memória
+        try:
+            _escrever(dados, d)
+        except OSError:
+            pass
+
+
+def em_lote() -> bool:
+    return _estado["nivel"] > 0
+
+
+def gravar(imagem, destino, extras=()) -> Future | None:
+    """Grava a imagem em `destino` (e nos `extras`, ex. o PNG do cache). Num lote: em segundo plano (Future);
+    fora: na hora (None)."""
+    destino = Path(destino)
+    extras = [Path(x) for x in extras]
+    if not em_lote():
+        _tarefa(imagem, [destino], extras)
+        return None
+    esperar(destino)                                   # o mesmo arquivo de novo: a gravação anterior termina antes
+    imagem = imagem.copy()                             # o array do VTK (ou a Image sobre ele) é reaproveitado
+    _estado["vagas"].acquire()
+    try:
+        fut = _estado["pool"].submit(_tarefa, imagem, [destino], extras)
+    except BaseException:
+        _estado["vagas"].release()
+        raise
+    fut.add_done_callback(lambda _f: _estado["vagas"].release())
+    with _trava:
+        _estado["pend"][_chave(destino)] = fut
+        for x in extras:
+            _estado["pend"][_chave(x)] = fut
+    return fut
+
+
+def esperar(caminho=None) -> None:
+    """Espera a gravação do arquivo (None = de todos). Erro de gravação sobe aqui."""
+    with _trava:
+        if caminho is None:
+            futs = list(dict.fromkeys(_estado["pend"].values()))
+            _estado["pend"].clear()
+        else:
+            f = _estado["pend"].pop(_chave(caminho), None)
+            futs = [f] if f is not None else []
+    for f in futs:
+        f.result()
+
+
+class lote:
+    """Bloco em que as figuras são gravadas em segundo plano (aninhável); no fim espera todas."""
+
+    def __enter__(self):
+        with _trava:
+            if _estado["nivel"] == 0:
+                _estado["pool"] = ThreadPoolExecutor(THREADS, thread_name_prefix="png")
+                _estado["vagas"] = threading.BoundedSemaphore(MAX_FILA)
+            _estado["nivel"] += 1
+        return self
+
+    def __exit__(self, *exc):
+        try:
+            esperar()
+        finally:
+            with _trava:
+                _estado["nivel"] -= 1
+                fim = _estado["nivel"] == 0
+                pool = _estado["pool"] if fim else None
+                if fim:
+                    _estado["pool"] = None
+            if pool is not None:
+                pool.shutdown(wait=True)
+        return False
