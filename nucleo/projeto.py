@@ -120,7 +120,7 @@ class Projeto(ResultadosSAP):
     def atualizar(self):
         """Depois de editar o modelo: descarta malhas e resultados (ficaram velhos)."""
         from .saida_sap import limpar as limpar_estacoes
-        from .solver_lote import limpar
+        from .solver_lote import aparar
         limpar_estacoes()
         self._malhas.clear()
         self._moldes.clear()
@@ -129,7 +129,7 @@ class Projeto(ResultadosSAP):
         self._vivos.clear()
         self.__dict__.pop("_geometrias", None)
         self.__dict__.pop("_geometrias_malha", None)
-        limpar()
+        aparar()                                     # rigidez/fatoração por conteúdo: carga mudou, servem (r28)
 
     # ---- modelo ------------------------------------------------------------------------------------------------
     @property

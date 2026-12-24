@@ -75,8 +75,8 @@ def test_combinacoes_reaproveitam_a_fatoracao(tmp_path):
     est = next(iter(SL._cache.values()))
     assert len(est.lu) == 1
     assert not np.allclose(rods[0].final.desloc, rods[1].final.desloc)
-    p.atualizar()                                       # modelo editado: a fatoração guardada sai também
-    assert not SL._cache
+    p.atualizar()                       # modelo editado: fica só a última (chave por conteúdo, r28 solver_lote.aparar)
+    assert list(SL._cache.values()) == [est]
 
 
 def test_estrutura_diferente_nao_usa_a_fatoracao_velha(tmp_path):
