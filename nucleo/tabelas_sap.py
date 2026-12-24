@@ -12,6 +12,7 @@ Unidades: kN, kN·m, mm, rad (as do relatório). Cada tabela = (nome, colunas, l
 from __future__ import annotations
 
 import csv
+import re
 from pathlib import Path
 
 import numpy as np
@@ -248,10 +249,11 @@ def exportar_excel(tabs, arq: str | Path) -> Path:
     wb.remove(wb.active)
     usados = set()
     for nome, cols, lin in tabs:
-        aba = nome.replace("/", "-")[:31]
+        limpo = re.sub(r"[\[\]:*?/\\]", "-", nome)     # caracteres que o Excel não aceita no nome da aba
+        aba = limpo[:31]
         k = 2
-        while aba in usados:
-            aba = f"{nome[:28]}~{k}"
+        while aba in usados:                            # (o "~k" cortava o nome original, com "/": ValueError)
+            aba = f"{limpo[:28]}~{k}"
             k += 1
         usados.add(aba)
         ws = wb.create_sheet(aba)
