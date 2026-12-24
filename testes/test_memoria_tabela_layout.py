@@ -53,11 +53,13 @@ def test_grade_igual_as_larguras():
     assert w[0] < w[1]
 
 
-def test_rotulo_chumbador_so_na_figura_dos_apoios():
+def test_rotulo_chumbador_fora_das_figuras_3d():
+    """24/dez: a isométrica com um rótulo por apoio (ilegível) saiu — a memória desenha a planta das bases
+    (nucleo/memoria_calculo/secao_chumbador_fig); nenhuma figura 3D leva o rótulo do chumbador."""
     from pathlib import Path
     src = Path(__file__).resolve().parents[1] / "interface" / "janela"
     rel = (src / "imagens_figura.py").read_text(encoding="utf-8")        # figuras saíram do relatorio.py (r12)
-    assert rel.count("chumbadores=True") == 1 and 'img("chumbadores"' in rel.split("chumbadores=True")[0][-200:]
+    assert rel.count("chumbadores=True") == 0 and 'img("chumbadores"' not in rel
     assert "_chumb_fig" in (src / "simbolos.py").read_text(encoding="utf-8")
 
 
@@ -91,7 +93,8 @@ def test_secao_do_chumbador_com_profundidade_contas_e_fator(tmp_path):
     assert "Fator aplicado às reações" in celulas
     assert "entra 100 mm na laje" in texto and "Razão máxima" in texto
     assert any(c.startswith("aço à tração") for c in celulas)
-    assert len(d.d.tables) == 2
+    assert len(d.d.tables) == 3                     # configurações (24/dez), chumbador adotado e verificações
+    assert "Specified anchor bolt" in celulas or "Chumbador especificado" in celulas
 
 
 def test_tabela_de_barras_e_nos_em_ordem_crescente():

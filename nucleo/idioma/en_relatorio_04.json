@@ -1,0 +1,23 @@
+{
+ "exato": {
+  "Planta das bases — chumbadores: grupo ou apoio (configuração) — razão adotada": "Base plan — anchor bolts: group or support (configuration) — adopted ratio",
+  "Planta (X–Y) — rótulo: grupo ou apoio (configuração) — razão adotada": "Plan (X–Y) — label: group or support (configuration) — adopted ratio",
+  "Configurações de chumbador (letra do rótulo na planta e do croqui)": "Anchor bolt configurations (letter of the plan label and of the sketch)",
+  "Chumbador especificado": "Specified anchor bolt",
+  "Razão máxima": "Maximum ratio",
+  "Config.": "Config.",
+  "Apoios": "Supports",
+  "Planta": "Plan",
+  "Corte": "Section"
+ },
+ "modelos": {
+  "Configuração {} — cotas em mm": "Configuration {0} — dimensions in mm",
+  "Configuração {} — planta e corte da base (desenho próprio, cotas em mm)": "Configuration {0} — base plan and section (own drawing, dimensions in mm)",
+  "Governa o grupo {} (apoios {} no mesmo ressalto): razão {} — {}; combinação {}.": "Group {0} governs (supports {1} on the same pedestal): ratio {2} — {3}; load combination {4}.",
+  "Verificação de cada apoio sozinho — apoio {}: {}; razão {} ({}); combinação {}.": "Check of each support alone — support {0}: {1}; ratio {2} ({3}); load combination {4}.",
+  "A razão do grupo {} ({}, combinação {}) é maior e é a adotada para os apoios do grupo.": "The ratio of group {0} ({1}, load combination {2}) is higher and is adopted for the supports of the group.",
+  "Apoio que governa: {} — {}; razão {} ({}); combinação {}.": "Governing support: {0} — {1}; ratio {2} ({3}); load combination {4}.",
+  "apoio sozinho: razão {} ({})": "support alone: ratio {0} ({1})",
+  "{} em ressalto comum {} × {} × {} mm ({} apoios, {} por apoio), soldados nas barras": "{0} in a shared pedestal {1} × {2} × {3} mm ({4} supports, {5} per support), welded to the members"
+ }
+}

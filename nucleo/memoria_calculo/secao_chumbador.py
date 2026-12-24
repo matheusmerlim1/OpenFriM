@@ -1,4 +1,5 @@
-"""Detalhe dos chumbadores na memória (21/dez): a figura única com o chumbador e a razão de cada apoio, os dados
+"""Detalhe dos chumbadores na memória (21/dez): a planta das bases com o chumbador e a razão de cada grupo/apoio, a
+tabela das configurações e o croqui de cada uma (24/dez, nucleo/memoria_calculo/secao_chumbador_fig), os dados
 adotados (com a profundidade de embutimento), as forças no apoio que governa, as contas de cada verificação e o
 fator aplicado às reações. As outras figuras do relatório não levam o rótulo do chumbador."""
 from __future__ import annotations
@@ -16,7 +17,7 @@ def escrever(doc, proj, res: list[dict], figuras: dict) -> None:
     """Figura, dados adotados, forças e contas do apoio que governa (maior razão)."""
     if not res:
         return
-    doc.figura((figuras or {}).get("chumbadores"), "Chumbadores especificados e razão em cada apoio")
+    _figuras(doc, proj, res)
     r = max(res, key=lambda x: x["razao"])
     ch = r["ch"]
     _governa(doc, r)
@@ -31,6 +32,41 @@ def escrever(doc, proj, res: list[dict], figuras: dict) -> None:
         _contas_aci(doc, ch, f, phi)
     _quadro(doc, r, phi, CH.rotulos(ch))
     _grupos(doc, res, CH.rotulos(ch))
+
+
+def _figuras(doc, proj, res: list[dict]) -> None:
+    """Planta das bases (um rótulo curto por grupo/apoio, sem sobreposição), a tabela das configurações (texto
+    completo de cada letra) e o croqui de cada configuração em planta e corte (24/dez)."""
+    import tempfile
+    from pathlib import Path
+    from nucleo import chumbadores_croqui as CQ
+    from nucleo.memoria_calculo import secao_chumbador_fig as F
+    cfgs = CQ.configuracoes(res)
+    if not cfgs:
+        return
+    with tempfile.TemporaryDirectory(prefix="openfrim-chumb-") as tmp:
+        try:
+            png, _ = F.planta(proj.sap, res, cfgs, Path(tmp) / "planta.png")
+        except (ValueError, KeyError, IndexError):
+            png = None
+        doc.figura(png, "Planta das bases — chumbadores: grupo ou apoio (configuração) — razão adotada")
+        doc.tabela("Configurações de chumbador (letra do rótulo na planta e do croqui)",
+                   ["Config.", "Chumbador especificado", "Apoios", "Razão máxima"],
+                   [[c["letra"], c["texto"], _apoios(c), _br(c["razao"], 3)] for c in cfgs], dividir=False)
+        for c in cfgs:
+            try:
+                png = F.croqui(c, Path(tmp) / f"croqui_{c['letra']}.png")
+            except (ValueError, KeyError, IndexError):
+                continue
+            doc.figura(png, f"Configuração {c['letra']} — planta e corte da base (desenho próprio, cotas em mm)",
+                       15.5)
+
+
+def _apoios(c: dict) -> str:
+    """'CT1: 9, 11, 13, 15; CT2: …' (grupos) ou '1, 3, 5' (apoios sozinhos)."""
+    if c["grupo"] is None:
+        return ", ".join(c["apoios"])
+    return "; ".join(f"{u['grupo']}: {', '.join(u['apoios'])}" for u in c["unidades"])
 
 
 def _governa(doc, r: dict) -> None:

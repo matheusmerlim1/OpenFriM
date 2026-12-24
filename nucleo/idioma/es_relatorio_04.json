@@ -1,0 +1,23 @@
+{
+ "exato": {
+  "Planta das bases — chumbadores: grupo ou apoio (configuração) — razão adotada": "Planta de bases — pernos de anclaje: grupo o apoyo (configuración) — razón adoptada",
+  "Planta (X–Y) — rótulo: grupo ou apoio (configuração) — razão adotada": "Planta (X–Y) — rótulo: grupo o apoyo (configuración) — razón adoptada",
+  "Configurações de chumbador (letra do rótulo na planta e do croqui)": "Configuraciones de perno de anclaje (letra del rótulo en la planta y del croquis)",
+  "Chumbador especificado": "Perno de anclaje especificado",
+  "Razão máxima": "Razón máxima",
+  "Config.": "Config.",
+  "Apoios": "Apoyos",
+  "Planta": "Planta",
+  "Corte": "Corte"
+ },
+ "modelos": {
+  "Configuração {} — cotas em mm": "Configuración {0} — cotas en mm",
+  "Configuração {} — planta e corte da base (desenho próprio, cotas em mm)": "Configuración {0} — planta y corte de la base (dibujo propio, cotas en mm)",
+  "Governa o grupo {} (apoios {} no mesmo ressalto): razão {} — {}; combinação {}.": "Gobierna el grupo {0} (apoyos {1} en el mismo pedestal): razón {2} — {3}; combinación {4}.",
+  "Verificação de cada apoio sozinho — apoio {}: {}; razão {} ({}); combinação {}.": "Verificación de cada apoyo solo — apoyo {0}: {1}; razón {2} ({3}); combinación {4}.",
+  "A razão do grupo {} ({}, combinação {}) é maior e é a adotada para os apoios do grupo.": "La razón del grupo {0} ({1}, combinación {2}) es mayor y es la adoptada para los apoyos del grupo.",
+  "Apoio que governa: {} — {}; razão {} ({}); combinação {}.": "Apoyo que gobierna: {0} — {1}; razón {2} ({3}); combinación {4}.",
+  "apoio sozinho: razão {} ({})": "apoyo solo: razón {0} ({1})",
+  "{} em ressalto comum {} × {} × {} mm ({} apoios, {} por apoio), soldados nas barras": "{0} en pedestal común {1} × {2} × {3} mm ({4} apoyos, {5} por apoyo), soldados a las barras"
+ }
+}

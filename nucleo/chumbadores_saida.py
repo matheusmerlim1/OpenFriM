@@ -45,7 +45,8 @@ def tabela(proj, rodadas: list | None = None):
         rz = [round(g["razoes"][k], 3) if g["razoes"].get(k) is not None else "–" for k in CHAVES]
         obs = list(r["avisos"])
         if g["grupo"]:
-            obs.insert(0, "apoio sozinho: razão " + f"{r['razao_apoio']:.3f}".replace(".", ",") + f" ({r['combo_apoio']})")
+            rz_ap = f"{r['razao_apoio']:.3f}".replace(".", ",")
+            obs.insert(0, f"apoio sozinho: razão {rz_ap} ({r['combo_apoio']})")
         lin.append([r["nome"], r["texto"], g["combo"], g["fator"], g["Nua"] / 1e3, g["Vua"] / 1e3, *rz,
                     round(g["razao"], 3), C.rotulo_governa(r), "; ".join(obs) or "–"])
     return ("Chumbadores", list(COLUNAS), lin)

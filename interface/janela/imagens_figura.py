@@ -157,8 +157,6 @@ class ImagensFiguraMixin:
         img("elevacao", base, "Modelo (seções)", camera="xz")
         img("secoes", base, "Modelo (seções)", camera="iso", marcar={"perfis": True})
         img("apoios", base, "Modelo (seções)", camera="iso", marcar={"apoios": True})
-        if getattr(self.proj.sap, "chumbadores", None):           # figura única com o chumbador de cada apoio
-            img("chumbadores", base, "Modelo (seções)", camera="iso", marcar={"apoios": True}, chumbadores=True)
         img("numeracao", base, "Modelo (seções)", camera="iso", marcar={"rotulos": True})
         from nucleo.figura_metades import metades
         for k, mt in enumerate(metades(self.proj.sap), 1):    # identificação: pares numa figura, ímpares na outra
