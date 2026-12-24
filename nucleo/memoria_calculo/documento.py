@@ -43,9 +43,18 @@ def imagens_rapidas(doc) -> None:
             return idx.get(sha1)
 
         def _next_image_partname(self, ext: str):
-            from docx.opc.packuri import PackURI
-            usados = {p.partname.idx for p in self}
-            n = next((k for k in range(1, len(self) + 1) if k not in usados), len(self) + 1)
+            from docx.opc.packuri import PackURI      # r26: números usados guardados (partes só entram), não
+            lista = self._image_parts                                # refeitos a cada figura (1,4 s em 720)
+            k = self.__dict__.get("_n_usados", 0)
+            if k and (len(lista) < k or lista[k - 1] is not self._ultima):   # alguma parte saiu: recomeça
+                self._usados, k, self._livre = set(), 0, 1
+            usados = self.__dict__.setdefault("_usados", set())
+            usados.update(p.partname.idx for p in lista[k:])
+            self._n_usados, self._ultima = len(lista), (lista[-1] if lista else None)
+            n = self.__dict__.get("_livre", 1)                      # o menor livre só cresce
+            while n in usados:
+                n += 1
+            self._livre = n
             return PackURI("/word/media/image%d.%s" % (n, ext))
     partes.__class__ = _Imagens
 

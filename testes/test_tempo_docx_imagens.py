@@ -62,3 +62,19 @@ def test_nome_livre_reaproveitado_como_no_python_docx():
     del partes._image_parts[1]                                  # image2 sai: o próximo nome é o 2 de novo
     assert str(partes._next_image_partname("png")) == "/word/media/image2.png"
     assert str(type(partes).__mro__[1]._next_image_partname(partes, "png")) == "/word/media/image2.png"
+
+
+def test_nome_livre_sem_varrer_todas_as_partes(monkeypatch):
+    """r26: os números usados ficam guardados — o nome da figura nova não varre todas as partes já postas (720
+    figuras = 1,4 s); os mesmos nomes do python-docx, conferidos no 1º teste."""
+    d = docx.Document()
+    imagens_rapidas(d)
+    partes = d.part.package.image_parts
+    base = type(partes).__mro__[1]
+    n = []
+    orig = base.__iter__
+    monkeypatch.setattr(base, "__iter__", lambda self: (n.append(1), orig(self))[1])
+    for k in range(60):
+        d.add_picture(io.BytesIO(_png(k)))
+    assert not n
+    assert [str(p.partname) for p in partes._image_parts] == [f"/word/media/image{k}.png" for k in range(1, 61)]
