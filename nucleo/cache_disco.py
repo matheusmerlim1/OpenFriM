@@ -181,14 +181,38 @@ def gravar(proj, tipo: str, ch: str | None, obj) -> None:
         tmp.unlink(missing_ok=True)
 
 
+def _arquivos(pasta_) -> list[tuple[float, int, str]]:
+    """[(data, tamanho, caminho)] dos arquivos da pasta e subpastas (menos formato.txt). os.scandir (r28): no
+    Windows o tamanho e a data vêm da própria listagem — antes 3 stat por arquivo (cache de ~5 mil arquivos:
+    0,75 s a cada memória)."""
+    out, pilha = [], [str(pasta_)]
+    while pilha:
+        try:
+            it = os.scandir(pilha.pop())
+        except OSError:
+            continue
+        with it:
+            for e in it:
+                try:
+                    if e.is_dir(follow_symlinks=False):
+                        pilha.append(e.path)
+                    elif e.is_file() and e.name != "formato.txt":
+                        st = e.stat()
+                        out.append((st.st_mtime, st.st_size, e.path))
+                except OSError:
+                    continue
+    return out
+
+
 def _podar(pasta_: Path) -> None:
-    arqs = [a for a in pasta_.rglob("*") if a.is_file() and a.name != "formato.txt"]
-    tam = sum(a.stat().st_size for a in arqs)
-    for a in sorted(arqs, key=lambda a: a.stat().st_mtime):
+    """Acima de LIMITE_MB, os arquivos de uso mais antigo saem até caber."""
+    arqs = _arquivos(pasta_)
+    tam = sum(t for _, t, _ in arqs)
+    for _, t, a in sorted(arqs, key=lambda x: x[0]):
         if tam <= LIMITE_MB * 1e6:
             break
-        tam -= a.stat().st_size
-        a.unlink(missing_ok=True)
+        tam -= t
+        Path(a).unlink(missing_ok=True)
 
 
 # ---- rodadas -----------------------------------------------------------------------------------------------------
