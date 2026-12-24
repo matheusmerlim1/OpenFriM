@@ -74,14 +74,15 @@ class SelecaoMixin:
         trocando = self.esb.barras_em_previa() | self.barras_ocultas()   # prévia do Membro / perfis ocultos
         trocando |= {f for f, b in m.barras.items() if b.get("linga")}       # linga: cabo fino, sem sólido
         sel -= trocando
+        base = self._base_solidos(m)
         for k, (g, cor) in enumerate(cores_g.items()):
             fs_g = [f for f in m.barras if CM.grupo_da_barra(m, f, md) == g and f not in sel and f not in trocando]
             if not fs_g:
                 continue
-            desenhar_solido(pl, None, CM.rgb(cor), nome=f"perfil_{k}", pronto=self._solido(m, fs_g),
+            desenhar_solido(pl, None, CM.rgb(cor), nome=f"perfil_{k}", pronto=self._solido(m, fs_g, base),
                             opacidade=self.OPACO_NAO_SEL if sel else 1.0)      # com seleção, o resto esmaece
         if sel:                                                    # selecionados: azul claro com arestas azuis
-            desenhar_solido(pl, None, COR_SEL_SOLIDO, pronto=self._solido(m, [f for f in sel if f in m.barras]),
+            desenhar_solido(pl, None, COR_SEL_SOLIDO, pronto=self._solido(m, [f for f in sel if f in m.barras], base),
                             arestas=COR_SEL_ARESTA, largura=2.0, nome="perfil_sel")
 
     OPACO_CARGAS = 0.45
@@ -99,24 +100,39 @@ class SelecaoMixin:
         md = CM.modo(m)
         cores_g = CM.mapa(m, md, self._cores().get("barra_perfil"))
         fora = self.barras_ocultas() | {f for f, b in m.barras.items() if b.get("linga")}
+        base = self._base_solidos(m)
         for k, (g, cor) in enumerate(cores_g.items()):
             fs_g = [f for f in m.barras if CM.grupo_da_barra(m, f, md) == g and f not in fora]
             if fs_g:
                 desenhar_solido(pl, None, CM.rgb(cor), opacidade=self.OPACO_CARGAS, nome=f"perfil_carga_{k}",
-                                pronto=self._solido(m, fs_g))
+                                pronto=self._solido(m, fs_g, base))
 
-    def _solido(self, m, fs):
+    def _solido(self, m, fs, base=None):
         """perfil_ui.solido_pronto das barras fs. Rodada 16 de tempo: nas figuras de um lote (memória, PowerPoint)
         uma vez por conjunto de barras — eram a malha, as normais e as arestas de novo a cada figura (~20 % do
         tempo da memória do andaime médio); o modelo não muda dentro do lote (plotter_lote.memo). Fora do lote,
-        sempre de novo, como antes. Sem malha: None (nada desenhado)."""
+        rodada 19: guardado pelo conteúdo do modelo (base = solidos_modelo.chave_base, calculada uma vez por
+        desenho) — trocar de combinação não refaz o sólido. Sem malha: None (nada desenhado)."""
+        from interface.janela import solidos_modelo as SM
         from interface.janela.plotter_lote import memo
         from interface.perfil_ui import malha_modelo, solido_pronto
+
+        def fazer():
+            return solido_pronto(malha_modelo(m, fs))
+        if getattr(self, "_plotters_lote", None) is None:
+            return SM.obter(self, m, fs, base, fazer)
         guardados = memo(self, "solidos_perfis", m, dict)
         chave = tuple(fs)
         if chave not in guardados:
-            guardados[chave] = solido_pronto(malha_modelo(m, fs))
+            guardados[chave] = fazer()
         return guardados[chave]
+
+    def _base_solidos(self, m):
+        """Chave do conteúdo do modelo para os sólidos fora do lote (no lote: None, vale o plotter_lote.memo)."""
+        if getattr(self, "_plotters_lote", None) is not None:
+            return None
+        from interface.janela.solidos_modelo import chave_base
+        return chave_base(m)
 
     def barras_realcadas(self) -> set:
         """Barras selecionadas: a clicada na vista, a seleção do PropertyManager e o membro/seção escolhido na
