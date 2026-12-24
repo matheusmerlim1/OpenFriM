@@ -60,12 +60,14 @@ def estado_tela(j) -> dict:
                 est["w:" + k] = x
         elif k not in VOLATEIS and _simples(v):
             est["a:" + k] = v
-    for tipo in (QComboBox, QAbstractButton, QAbstractSpinBox, QAbstractSlider):
-        for w in j.findChildren(tipo):
-            if w.objectName() and not w.objectName().startswith("qt_"):
-                x = valor(w)
-                if x is not None:
-                    est["o:" + w.objectName()] = x
+    def nomeados():
+        return [(w.objectName(), w) for tipo in (QComboBox, QAbstractButton, QAbstractSpinBox, QAbstractSlider)
+                for w in j.findChildren(tipo) if w.objectName() and not w.objectName().startswith("qt_")]
+    from interface.janela import plotter_lote as PL        # r26: a lista de widgets 1× por lote (valores a cada figura)
+    for nome, w in PL.memo(j, "widgets_tela", j, nomeados):
+        x = valor(w)
+        if x is not None:
+            est["o:" + nome] = x
     cfg = getattr(j, "cfg", None)
     for k in sorted(cfg.allKeys()) if cfg is not None else ():
         if not k.startswith(CFG_FORA):
