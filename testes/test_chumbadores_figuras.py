@@ -131,8 +131,7 @@ def test_png_da_planta_sem_textos_sobrepostos(caso, tmp_path):
 
     def espiar(fig, *a, **k):
         r = fig.canvas.get_renderer()
-        capturadas.extend(t.get_window_extent(r).extents for t in fig.axes[0].texts if "—" in t.get_text()
-                          and "Planta" not in t.get_text())
+        capturadas.extend(t.get_window_extent(r).extents for t in fig.axes[0].texts if "—" in t.get_text())
         return salvar(fig, *a, **k)
     plt.Figure.savefig = espiar
     try:
@@ -217,7 +216,6 @@ def test_idioma_dos_textos_novos(monkeypatch):
               "Configurações de chumbador (letra do rótulo na planta e do croqui)", "Chumbador especificado",
               "Razão máxima", "Planta", "Corte", "Configuração B — cotas em mm",
               "Configuração B — planta e corte da base (desenho próprio, cotas em mm)",
-              "Planta (X–Y) — rótulo: grupo ou apoio (configuração) — razão adotada",
               "Governa o grupo CT1 (apoios 1, 2 no mesmo ressalto): razão 0,190 — x; combinação C2.",
               "Verificação de cada apoio sozinho — apoio 1: y; razão 0,150 (x); combinação C1.",
               "A razão do grupo CT1 (0,190, combinação C2) é maior e é a adotada para os apoios do grupo.",

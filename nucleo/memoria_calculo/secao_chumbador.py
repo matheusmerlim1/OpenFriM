@@ -18,7 +18,7 @@ def escrever(doc, proj, res: list[dict], figuras: dict) -> None:
     if not res:
         return
     _figuras(doc, proj, res)
-    r = max(res, key=lambda x: x["razao"])
+    r = max(res, key=lambda x: (x["razao"], x.get("razao_apoio", x["razao"])))   # no grupo: o apoio mais carregado
     ch = r["ch"]
     _governa(doc, r)
     _adotado(doc, r)

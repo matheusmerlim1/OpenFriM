@@ -89,3 +89,18 @@ def test_linha_e_texto_do_grupo_que_governa(tmp_path):
     assert doc.pars[0].startswith("Governa o grupo CT1 (apoios ") and f"razão {rz}" in doc.pars[0]
     assert doc.pars[0].endswith("combinação C2.")
     assert "apoio sozinho" in doc.pars[1] and f"{r['razao_apoio']:.3f}".replace(".", ",") in doc.pars[1]
+
+
+def test_detalhe_do_grupo_mostra_o_apoio_mais_carregado(tmp_path):
+    """Grupo governa (mesma razão nos 4 apoios): o detalhe do apoio é o de maior razão sozinho, não o 1º da lista."""
+    from nucleo.memoria_calculo import secao_chumbador as SC
+    p = modelo(tmp_path)
+    m = p.sap
+    j = sorted(m.chumbadores)[2]
+    m.chumbadores[j] = {**m.chumbadores[j], "d": "1/2"}            # mais fraco sozinho: maior razão do apoio
+    res = CH.resultados(p, CC.rodadas(p, [p.rodar("C1", "1a", "interno")]))
+    alvo = max(res, key=lambda r: r["razao_apoio"])
+    assert alvo["junta"] == j and alvo is not res[0]
+    doc = Doc()
+    SC.escrever(doc, p, res, {})
+    assert any(t.startswith(f"Verificação de cada apoio sozinho — apoio {alvo['nome']}:") for t in doc.pars)

@@ -30,11 +30,11 @@ def planta(m, res: list[dict], cfgs: list[dict], arq) -> tuple[Path, dict]:
     from nucleo.idioma.documentos import traduzir_figura
     plt = _plt()
     L = layout(m, res, cfgs, medir)
-    W, H = L["W"], L["H"]
-    fig = plt.figure(figsize=(W / 72, H / 72), dpi=220)
+    x0, y0, x1, y1 = _conteudo(L)
+    fig = plt.figure(figsize=((x1 - x0) / 72, (y1 - y0) / 72), dpi=220)
     ax = fig.add_axes((0, 0, 1, 1))
-    ax.set_xlim(0, W)
-    ax.set_ylim(0, H)
+    ax.set_xlim(x0, x1)
+    ax.set_ylim(y0, y1)
     ax.set_aspect("equal")
     ax.axis("off")
     for p, q in L["linhas"]:
@@ -49,12 +49,27 @@ def planta(m, res: list[dict], cfgs: list[dict], arq) -> tuple[Path, dict]:
         ax.add_patch(plt.Rectangle((x0, y0), x1 - x0, y1 - y0, fc="white", ec=r["cor"], lw=0.7, zorder=4))
         ax.text((x0 + x1) / 2, (y0 + y1) / 2, r["texto"], fontsize=FONTE, ha="center", va="center_baseline",
                 color="black", zorder=5)
-    ax.text(4, 4, "Planta (X–Y) — rótulo: grupo ou apoio (configuração) — razão adotada", fontsize=6.5,
-            color="#555555", ha="left", va="bottom")
     traduzir_figura(fig)
     fig.savefig(arq)
     plt.close(fig)
     return Path(arq), L
+
+
+def _conteudo(L: dict, folga: float = 6.0) -> tuple[float, float, float, float]:
+    """Retângulo (pt) do que foi desenhado — rótulos, apoios e barras — com folga: sem branco sobrando em volta."""
+    xs, ys = [], []
+    for r in L["rotulos"]:
+        xs += [r["caixa"][0], r["caixa"][2]]
+        ys += [r["caixa"][1], r["caixa"][3]]
+    for a in L["apoios"]:
+        xs.append(a["p"][0])
+        ys.append(a["p"][1])
+    for p, q in L["linhas"]:
+        xs += [p[0], q[0]]
+        ys += [p[1], q[1]]
+    if not xs:
+        return 0.0, 0.0, L["W"], L["H"]
+    return min(xs) - folga, min(ys) - folga, max(xs) + folga, max(ys) + folga
 
 
 def _cota(ax, pr: dict, esc: float) -> None:

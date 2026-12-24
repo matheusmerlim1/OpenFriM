@@ -22,7 +22,7 @@ VERDE, VERMELHO = "#2e7d32", "#c62828"
 
 
 def _br(v: float) -> str:
-    return f"{v:.2f}".replace(".", ",")
+    return f"{v:.3f}".replace(".", ",")              # como nas tabelas da memória
 
 
 def itens(res: list[dict], cfgs: list[dict]) -> list[dict]:
