@@ -45,7 +45,8 @@ def _antes_do_numpy(arq: Path, funcao: str | None = None) -> None:
             ordem.append("limitar()")
     k = ordem.index("limitar()")
     assert ordem[k - 1] == "nucleo.blas_threads"
-    assert all(m.split(".")[0] in ("__future__", "sys", "traceback", "pathlib") for m in ordem[:k - 1]), ordem
+    assert all(m.split(".")[0] in ("__future__", "sys", "traceback", "pathlib", "multiprocessing")   # freeze_support
+               for m in ordem[:k - 1]), ordem
 
 
 def test_pontos_de_entrada_limitam_antes_do_numpy():

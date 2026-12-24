@@ -5,6 +5,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 if __name__ == "__main__":
+    # executável empacotado: um processo trabalhador (flambagem em processos, nucleo/flambagem_processos) roda o
+    # trabalho dele e sai aqui, antes de abrir cópia local, janela ou interface
+    import multiprocessing
+    multiprocessing.freeze_support()
     from nucleo import blas_threads
     blas_threads.limitar()      # antes do numpy: OpenBLAS com até 8 threads (~1,3 GB a menos de memória reservada)
     # exe aberto da rede: roda da cópia local (nucleo/copia_local.py) — ANTES de carregar Qt/VTK pela rede

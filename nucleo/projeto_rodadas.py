@@ -2,25 +2,25 @@
 flambagem do solver interno no formato da do OpenSees."""
 from __future__ import annotations
 
+from contextlib import contextmanager
+
 import numpy as np
 
 from . import paralelo as PA
 from .modelo import Modelo, Resultados
-from .solver import resolver_1a_ordem
 
 
 def flambagem_interna(mod: Modelo) -> Resultados:
     """Flambagem do solver interno no mesmo formato da do OpenSees: fator_carga = λ1, .modos = [(λ, φ(n_nos, 6))];
     .partes = λ de cada parte independente do modelo (nucleo.flambagem_partes; None com uma parte só)."""
-    from .flambagem_partes import flambagem
-    lam, vec, partes = flambagem(mod)
+    from .flambagem_partes import flambagem_e_1a
+    lam, vec, partes, res = flambagem_e_1a(mod)
     if not len(lam):
         raise RuntimeError("nenhum modo de flambagem: nenhuma barra comprimida nesta combinação")
     modos = []
     for k, v in enumerate(lam):
         d = vec[:, k].reshape(len(mod.nos), 6)
         modos.append((float(v), d / (np.abs(d[:, :3]).max() or 1.0)))
-    res = resolver_1a_ordem(mod)
     res.tipo, res.fator_carga, res.modos = "flambagem-elastica", modos[0][0], modos
     res.partes = partes
     return res
@@ -105,10 +105,9 @@ def _rodar_varias(proj, combos: list[str], analise: str, motor: str, progresso) 
         prog_l = (lambda k, tot, c: progresso(n0 + k, len(combos), c)) if progresso else None
         feitos.update(rodar_lote(proj, [c for c in combos if c not in feitos], prog_l))
     resto = [c for c in combos if c not in feitos]
-    n = 1
+    n, gdl = 1, 0
     seguros = {proj._seguro(c) for c in resto}          # arquivos de trabalho por nome: sem colisão entre threads
     if em_paralelo(motor, analise) and len(resto) > 1 and len(seguros) == len(resto):
-        gdl = 0
         for c in resto:
             try:
                 gdl = max(gdl, 6 * len(proj.malha_geo(c).nos))   # só a geometria (sem montar o Modelo da combinação)
@@ -117,9 +116,23 @@ def _rodar_varias(proj, combos: list[str], analise: str, motor: str, progresso) 
         n = PA.trabalhadores(len(resto), PA.mb_por_rodada(gdl, motor, analise))
     base = len(feitos)
     prog = (lambda k, tot, c: progresso(base + k, len(combos), c)) if progresso else None
-    out = dict(zip(resto, PA.mapear(lambda c: proj.rodar(c, analise, motor), resto, n, prog)))
+    with _lote_flambagem(motor, analise, len(resto), gdl, n) as n:
+        out = dict(zip(resto, PA.mapear(lambda c: proj.rodar(c, analise, motor), resto, n, prog)))
     out.update(feitos)
     return [out[c] for c in combos]
+
+
+@contextmanager
+def _lote_flambagem(motor: str, analise: str, n_combos: int, gdl: int, n: int):
+    """Flambagem do interno com várias combinações num modelo grande: os autovalores em processos
+    (nucleo.flambagem_processos; o ARPACK prende o GIL); devolve o nº de threads (uma por processo). Senão n."""
+    if (motor, analise) != ("interno", "flamb") or n <= 1:
+        yield n
+        return
+    from . import flambagem_processos as FPR
+    nproc = FPR.processos(n_combos, gdl)
+    with FPR.pool(nproc) as ex:
+        yield nproc if ex is not None else n
 
 
 def rodar_faltantes(proj, combos: list[str], analise: str, motor: str, progresso=None) -> None:

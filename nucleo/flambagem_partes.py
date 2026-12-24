@@ -60,12 +60,18 @@ def lambdas(mod, K, KG, livre: np.ndarray, n_modos: int = 5) -> dict | None:
 
 def flambagem(mod, n_modos: int = 5, lote: bool = True) -> tuple[np.ndarray, np.ndarray, dict | None]:
     """solver.flambagem_elastica (os mesmos λ e modos) + as partes (lambdas)."""
+    return flambagem_e_1a(mod, n_modos, lote)[:3]
+
+
+def flambagem_e_1a(mod, n_modos: int = 5, lote: bool = True) -> tuple:
+    """(λ, modos, partes, Resultados da 1ª ordem) — a 1ª ordem que deu os esforços normais da KG volta junto
+    (projeto_rodadas.flambagem_interna a resolvia de novo: 24/dez)."""
     from .flambagem_esparsa import autovalores, matrizes, normais
     from .solver import GDL_ESPARSO, resolver_1a_ordem
     r1 = resolver_1a_ordem(mod, lote=lote)
     K, KG, livre = matrizes(mod, normais(r1.esforcos), lote)
     lam, vec = autovalores(K, KG, livre, n_modos, GDL_ESPARSO)
-    return lam, vec, lambdas(mod, K, KG, livre, n_modos)
+    return lam, vec, lambdas(mod, K, KG, livre, n_modos), r1
 
 
 def parte_das_barras(mod, mapa: dict, partes: dict) -> dict:

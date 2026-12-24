@@ -38,12 +38,20 @@ def normais(esforcos: np.ndarray) -> np.ndarray:
     return 0.5 * (esforcos[:, 6] - esforcos[:, 0])
 
 
-def autovalores(K, KG, livre: np.ndarray, n_modos: int = 5, gdl_esparso: int = 600) -> tuple[np.ndarray, np.ndarray]:
-    """(λ crescentes > 0, modos (n_gdl, n)) de K φ = −λ KG φ nos GDL livres."""
+def autovalores(K, KG, livre: np.ndarray, n_modos: int = 5, gdl_esparso: int = 600,
+                _local: bool = False) -> tuple[np.ndarray, np.ndarray]:
+    """(λ crescentes > 0, modos (n_gdl, n)) de K φ = −λ KG φ nos GDL livres. Dentro de um lote de processos
+    (nucleo.flambagem_processos.pool) e problema grande, a conta vai a um trabalhador (a mesma, _local=True lá)."""
     import scipy.linalg as sla
     ntot = K.shape[0]
     idx = np.flatnonzero(livre)
     n = len(idx)
+    if not _local:
+        from . import flambagem_processos as FPR
+        if FPR.em_processo(n):
+            r = FPR.resolver(K, KG, livre, n_modos, gdl_esparso)
+            if r is not None:
+                return r
     if not n:
         return np.zeros(0), np.zeros((ntot, 0))
     if n <= gdl_esparso:

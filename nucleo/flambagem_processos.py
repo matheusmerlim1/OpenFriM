@@ -1,0 +1,163 @@
+"""Flambagem global de várias combinações em PROCESSOS (24/dez, rodada 27 de tempo).
+
+O custo da flambagem de uma combinação está nas ~300 iterações do ARPACK (eigsh: soluções com a LU de K e produtos
+por KG), em Python e com o GIL preso na maior parte — threads não ganham. Aqui, dentro de um lote (pool), cada
+chamada de autovalores (nucleo.flambagem_esparsa) vai a um processo trabalhador: a thread da combinação monta K e KG
+(rápido) e só espera o resultado; o trabalhador faz a MESMA conta (a mesma função autovalores, com o mesmo v0) e
+devolve λ e os modos. As matrizes vão por pickle (K e KG esparsas: ~10 MB num galpão de 64 mil GDL, ~20 ms).
+
+- Processos por spawn (Windows; o app empacotado chama multiprocessing.freeze_support no ponto de entrada), todos
+  criados de uma vez no início do lote e já com o scipy carregado (aquecimento); OpenBLAS de cada um com 1 thread.
+- Quantos: processos(), no máximo 1/6 da RAM livre no total (MB_BASE + MB_POR_GDL por processo, medido com o pico
+  de memória reservada de cada trabalhador), um núcleo livre, nunca mais que as combinações.
+- Modelo pequeno (GDL × combinações < TOTAL_MIN), só uma combinação ou problema com menos de GDL_MIN GDL livres
+  (parte pequena do modelo): no próprio processo (o custo de abrir processos e mandar as matrizes não paga).
+- Pool que falha (processo morto, erro ao abrir, erro no pickle): o lote segue em série, no processo principal.
+Resultado: o mesmo do serial a menos do arredondamento (BLAS com outro nº de threads) — λ com diferença relativa
+≤ 1e-9 e modos iguais a 1e-6 do maior termo (testes/test_flambagem_processos.py)."""
+from __future__ import annotations
+
+import os
+import sys
+import threading
+from contextlib import contextmanager
+
+GDL_MIN = 5000                  # problema (GDL livres) menor que isso roda no próprio processo (parte pequena)
+TOTAL_MIN = 60000               # GDL × combinações abaixo disso: serial (galpão, 7 combinações: 6 852 GDL empata,
+                                # 2,3 → 1,05 s com 11 460 GDL; abrir 7 processos aquecidos ~0,5 s)
+MB_BASE = 60.0                  # processo com numpy + scipy carregados (medido: 39 MB de memória reservada)
+MB_POR_GDL = 0.0075             # K e KG recebidas, LU simétrica de K, ARPACK: galpão de 64 mil GDL 395 MB de pico
+                                # medido (5,5 kB/GDL acima da base) → 540 MB estimados, ~35 % de folga
+TOL_LAMBDA = 1e-9               # diferença relativa de λ serial × processos aceita nos testes
+
+_ativo: dict = {}               # {"ex": ProcessPoolExecutor, "falhou": bool} do lote corrente
+_trava = threading.Lock()
+_picos: list = []               # pico de memória reservada (MB) de cada tarefa do último lote
+
+
+def pico_memoria_mb() -> tuple[float, float]:
+    """(pico do conjunto de trabalho, pico da memória reservada) deste processo, em MB; (0, 0) fora do Windows."""
+    if sys.platform != "win32":
+        return 0.0, 0.0
+    import ctypes
+    import ctypes.wintypes as w
+
+    class _PMC(ctypes.Structure):
+        _fields_ = [("cb", w.DWORD), ("PageFaultCount", w.DWORD)] + [(f"x{i}", ctypes.c_size_t) for i in range(8)]
+    c = _PMC()
+    c.cb = ctypes.sizeof(_PMC)
+    k = ctypes.windll.kernel32
+    k.GetCurrentProcess.restype = ctypes.c_void_p
+    ctypes.windll.psapi.GetProcessMemoryInfo(ctypes.c_void_p(k.GetCurrentProcess()), ctypes.byref(c), c.cb)
+    return c.x0 / 2 ** 20, c.x7 / 2 ** 20           # PeakWorkingSetSize, PeakPagefileUsage
+
+
+def mb_por_processo(n_gdl: int) -> float:
+    """Memória estimada (folgada) de um trabalhador com um problema de n_gdl GDL."""
+    return MB_BASE + MB_POR_GDL * n_gdl
+
+
+def processos(n_tarefas: int, n_gdl: int, ram_mb: float | None = None, nucleos: int | None = None) -> int:
+    """Quantos processos: 1/6 da RAM livre no total, um núcleo livre, até n_tarefas; 1 = serial (modelo pequeno,
+    navegador, OPENFRIM_SEM_PARALELO ou OPENFRIM_FLAMB_SERIAL)."""
+    from . import paralelo as PA
+    if (n_tarefas <= 1 or n_gdl < GDL_MIN or n_gdl * n_tarefas < TOTAL_MIN or sys.platform == "emscripten" or os.environ.get("OPENFRIM_SEM_PARALELO")
+            or os.environ.get("OPENFRIM_FLAMB_SERIAL")):
+        return 1
+    ram = PA.ram_livre_mb() if ram_mb is None else ram_mb
+    por_ram = int(ram / PA.FRACAO_RAM // mb_por_processo(n_gdl))
+    nuc = (os.cpu_count() or 2) if nucleos is None else nucleos
+    return max(1, min(n_tarefas, por_ram, nuc - 1))
+
+
+def _aquecer() -> tuple[int, str | None]:
+    """Tarefa de aquecimento: carrega o scipy no trabalhador; (pid, OPENBLAS_NUM_THREADS) para os testes."""
+    import importlib
+    for m in ("scipy.sparse.linalg", "nucleo.flambagem_esparsa", "nucleo.solver_rapido"):
+        importlib.import_module(m)
+    return os.getpid(), os.environ.get("OPENBLAS_NUM_THREADS")
+
+
+def _tarefa(K, KG, livre, n_modos: int, gdl_esparso: int):
+    """No trabalhador: autovalores (a função do processo principal) → (λ, modos, pico de memória reservada MB)."""
+    from .flambagem_esparsa import autovalores
+    lam, modos = autovalores(K, KG, livre, n_modos, gdl_esparso, _local=True)
+    return lam, modos, pico_memoria_mb()[1]
+
+
+@contextmanager
+def pool(n: int):
+    """Lote com n processos: dentro dele, autovalores() de qualquer thread vai aos trabalhadores. n ≤ 1, outro lote
+    já aberto ou falha ao abrir: nada muda (serial)."""
+    if n <= 1 or _ativo:
+        yield None
+        return
+    ex = _abrir(n)
+    if ex is None:
+        yield None
+        return
+    _picos.clear()
+    _ativo.update(ex=ex, falhou=False)
+    try:
+        yield ex
+    finally:
+        _ativo.clear()
+        ex.shutdown(wait=True, cancel_futures=True)
+
+
+def _abrir(n: int):
+    """ProcessPoolExecutor (spawn) com os n processos já criados e aquecidos; None se falhar."""
+    import multiprocessing as mp
+    from concurrent.futures import ProcessPoolExecutor
+    with _trava:                                   # o ambiente vale para os processos criados agora
+        antes = os.environ.get("OPENBLAS_NUM_THREADS")
+        os.environ["OPENBLAS_NUM_THREADS"] = "1"
+        ex = None
+        try:
+            ex = ProcessPoolExecutor(max_workers=n, mp_context=mp.get_context("spawn"))
+            futs = [ex.submit(_aquecer) for _ in range(n)]   # cada submit cria um processo (nenhum está livre ainda)
+        except Exception:  # noqa: BLE001 — sem processos: serial
+            futs = None
+        finally:
+            if antes is None:
+                os.environ.pop("OPENBLAS_NUM_THREADS", None)
+            else:
+                os.environ["OPENBLAS_NUM_THREADS"] = antes
+    if futs is None:
+        if ex is not None:
+            ex.shutdown(wait=False, cancel_futures=True)
+        return None
+    try:
+        for f in futs:
+            f.result(timeout=120)
+    except Exception:  # noqa: BLE001 — processo que não abre (exe sem freeze_support, antivírus): serial
+        ex.shutdown(wait=False, cancel_futures=True)
+        return None
+    return ex
+
+
+def em_processo(n_livres: int) -> bool:
+    """Esta chamada de autovalores vai a um trabalhador? (lote aberto, sem falha, problema grande)."""
+    return bool(_ativo) and not _ativo.get("falhou") and n_livres >= GDL_MIN
+
+
+def resolver(K, KG, livre, n_modos: int, gdl_esparso: int):
+    """(λ, modos) no trabalhador; None se o pool falhou (quem chamou faz a conta aqui)."""
+    ex = _ativo.get("ex")
+    if ex is None:
+        return None
+    from concurrent.futures import BrokenExecutor
+    try:
+        lam, modos, pico = ex.submit(_tarefa, K, KG, livre, n_modos, gdl_esparso).result()
+    except (BrokenExecutor, RuntimeError, OSError):   # pool quebrado/fechado: o resto do lote em série
+        _ativo["falhou"] = True
+        return None
+    except Exception:  # noqa: BLE001 — erro da conta no trabalhador: refeita aqui (o mesmo erro sobe daqui)
+        return None
+    _picos.append(pico)
+    return lam, modos
+
+
+def picos_mb() -> list[float]:
+    """Picos de memória reservada (MB) que os trabalhadores relataram no último lote (medição)."""
+    return list(_picos)

@@ -27,6 +27,9 @@ def lambdas(proj, combos: list[str]) -> tuple[dict, list[str]]:
     independentes (sem nó em comum, nucleo.flambagem_partes): {combinação: Partes} — cada barra com o λ da sua
     parte (23/dez: o 1º modo de uma parte entrava no KL das barras da outra)."""
     out, avisos = {}, []
+    faltam = [c for c in dict.fromkeys(combos) if (c, "flamb") not in proj.rodadas]
+    if len(faltam) > 1:              # de uma vez: em processos no modelo grande (nucleo.flambagem_processos, 24/dez);
+        proj.rodar_varias(faltam, "flamb", "interno")    # a que falhar roda de novo abaixo e o erro sobe como antes
     for c in combos:
         rod = proj.rodadas.get((c, "flamb")) or proj.rodar(c, "flamb", "interno")
         partes = getattr(rod.final, "partes", None) if rod.passos else None
