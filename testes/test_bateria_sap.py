@@ -9,9 +9,10 @@ Pendentes (decisão do usuário), marcados aqui:
   acoplamento cortante × torção do centro de cisalhamento de um jeito próprio (giro × √(JMod/A2Mod), flecha não) que
   o elemento do programa não reproduz sem área de cortante negativa → xfail. O mesmo modelo com U paramétrico bate;
 - trecho rígido do ponto de inserção com 30 × (decisão pendente desde a r23): cantoneira no ponto 1 até 0,74 %;
-- razões: tubo e U paramétrico iguais ao SAP2000; perfil I do catálogo 1–7 % abaixo (o SAP2000 dimensiona com as
-  propriedades que recalcula pelas dimensões — J, Z, S sem raio —; os modificadores só valem na análise) e
-  cantoneira simples com outra conta — fora deste teste até a decisão."""
+- razões (todas as de BM.RAZOES): iguais ao SAP2000 desde a r24 — perfil fora da biblioteca AISC dimensionado com as
+  propriedades recalculadas pelas dimensões, Cb/H1.2/H1.3 como o SAP2000 (testes/test_razoes_sap.py) e cantoneira
+  simples sem a E5, com flexo-torção, eixos w/z do SAP2000 e H2-1; resta na cantoneira o Mc do eixo maior (FLT),
+  até 2 % abaixo do SAP2000 (o SAP2000 relata Cb = 1 e usa outro Mcr — pendente)."""
 import json
 from pathlib import Path
 
@@ -48,7 +49,7 @@ def test_todos_os_casos_tem_valores_do_sap2000():
     assert all("lambda" in SAP[c] for c in BM.FLAMB)
 
 
-@pytest.mark.parametrize("nome", ["portico_tubos", "trelica_up_10_10"])
+@pytest.mark.parametrize("nome", list(BM.RAZOES))
 def test_razoes_iguais_ao_sap2000(tmp_path, nome):
     of = {"razoes": BU.razoes_of(BM.CASOS[nome](), tmp_path)}
     dif, onde = BU.diferencas(of, SAP[nome])["razao"]

@@ -74,8 +74,12 @@ def ficha_sap(doc, proj, f: int, r: dict):
     my = d["Mry"] / d["Mcy"] if d.get("Mcy") else 0.0
     doc.tabela("Esforços na estação (convenção do SAP: P > 0 tração)",
                ["P (kN)", "M33 (kN·m)", "M22 (kN·m)"], [[_b(Pr / 1e3, 3), _b(d["Mrx"] / 1e6, 3), _b(d["Mry"] / 1e6, 3)]])
-    k = 8 / 9 if a >= 0.2 else 1.0
-    pa = a if a >= 0.2 else a / 2
+    eq = str(r.get("eq", ""))
+    forte = eq.endswith("a") if eq.startswith(("H1-1", "H1.3a")) else a >= 0.2
+    k = 8 / 9 if forte else 1.0
+    pa = a if forte else a / 2
+    if eq == "H2-1":                                 # cantoneira simples: soma linear (eixos principais w, z)
+        k, pa = 1.0, a
     doc.tabela(f"Razão D/C ({r['eq']}) = parcela axial + parcela M33 + parcela M22",
                ["Parcela", "Solicitante", "Resistente", "Razão", "Parcela na soma"],
                [["Axial", _b(abs(Pr) / 1e3, 2) + " kN", _b(Pc / 1e3, 2) + " kN", _b(a, 3), _b(pa, 3)],

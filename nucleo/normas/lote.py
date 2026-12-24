@@ -187,13 +187,14 @@ def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> 
     from .aisc360_16 import Secao
     from dataclasses import replace
     from .composto import verificavel
+    from ..sap.props_sap import AVISO_SAP, de_projeto, fora_do_sap     # propriedades com que o SAP2000 dimensiona
     from .destravado import fatores
     formas = FORMAS_VERIFICADAS + (("Angle",) if norma.startswith("AISC 360") or "14762" in norma else ()) + \
         (("Double Angle",) if norma.startswith("AISC 360") else ())
     com = set().union(*(cd.pos for cd in dados)) if dados else set()
     pelo_obj: set = set()
     ks = fatores(sap, pelo_obj)                      # comprimentos destravados por eixo, como o SAP2000 (19/dez)
-    itens, info, secs = [], [], {}
+    itens, info, secs, fora = [], [], {}, set()
     for f, b in sorted(sap.barras.items()):
         if f not in com or b.get("linga"):           # linga (nucleo/lingas): cabo/corrente/cinta, não é perfil
             continue
@@ -204,7 +205,9 @@ def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> 
         L = float(np.linalg.norm(sap.juntas[b["j"]] - sap.juntas[b["i"]]))
         k = tuple(round(x, 6) for x in ks.get(f, (1.0, 1.0, 1.0)))
         if (b["secao"], k) not in secs:              # uma Secao por seção e fatores (ids iguais no lote)
-            base = secs.get(b["secao"]) or Secao.do_sap(s)
+            base = secs.get(b["secao"]) or Secao.do_sap(de_projeto(s, b["secao"]))
+            if b["secao"] not in secs and fora_do_sap(s, b["secao"]):
+                fora.add(b["secao"])                 # mesa inclinada/cartola/telha: catálogo, com aviso (24/dez)
             secs.setdefault(b["secao"], base)
             secs[(b["secao"], k)] = replace(base, kx=k[0], ky=k[1], kz=k[2])
         itens.append((secs[(b["secao"], k)], mat["E"], mat["nu"], mat["Fy"], L, f))
@@ -224,6 +227,9 @@ def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> 
     out = {f: {"secao": sc, "L": L, "Lx": L * ks.get(f, um)[0], "Ly": L * ks.get(f, um)[1], "razao": r.razao,
                "eq": r.tipo, "combo": r.combo, "estacao": r.estacao, "detalhes": r.detalhes, "metodo": metodo,
                "norma": norma} for (f, sc, L), r in zip(info, res)}
+    for f, sc, _ in info:
+        if sc in fora:
+            out[f]["aviso_sap"] = AVISO_SAP
     if norma.startswith("AISC 360"):
         _cortante(out, itens, dados, metodo)
     if not isinstance(lams, dict):                   # com KL global o comprimento vem da flambagem, não do Lb do SAP

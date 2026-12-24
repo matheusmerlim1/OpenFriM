@@ -15,6 +15,7 @@ from nucleo import perfil_editavel as PE
 from nucleo.normas import NORMAS
 from nucleo.normas import lote as LT
 from nucleo.normas.aisc360_16 import Secao
+from nucleo.sap.props_sap import de_projeto
 
 PERFIS = ["W150X13", "C75X6.1", "Pipe50XXS", "Pipe100XXS"]
 
@@ -31,7 +32,8 @@ def _modelo(nb: int, ncomb: int, seed: int, nula: bool = False, so: str | None =
     conj["Z22"] = conj["Z22"] * 2.0
     secoes["FEIXE"] = conj
     nomes = list(secoes)
-    secoes["NULA"] = dict(secoes["Pipe50XXS"], SectionName="NULA", Z33=0.0)       # Mn = 0: divisão por zero
+    secoes["NULA"] = dict(secoes["Pipe50XXS"], SectionName="NULA", Z33=0.0,       # Mn = 0: divisão por zero
+                          FromFile=True)       # como da biblioteca: o SAP2000 (e props_sap.de_projeto) não recalcula
     mats = {"A36": {"E": 200000.0, "nu": 0.3, "Fy": 250.0}}
     for s in secoes.values():
         s["Material"] = "A36"
@@ -93,7 +95,7 @@ def _antigo(sap, combos, norma, metodo, opc):
             continue
         mat = sap.materiais[s["Material"]]
         L = float(np.linalg.norm(sap.juntas[b["j"]] - sap.juntas[b["i"]]))
-        sec = Secao.do_sap(s)
+        sec = Secao.do_sap(de_projeto(s, b["secao"]))     # propriedades com que o SAP2000 dimensiona (r24)
         r = func(sec, mat["E"], mat["nu"], mat["Fy"], L, por[f], metodo, **opc)
         saida[f] = {"secao": b["secao"], "L": L, "Lx": L, "Ly": L, "razao": r.razao, "eq": r.tipo, "combo": r.combo,
                     "estacao": r.estacao, "detalhes": r.detalhes, "metodo": metodo, "norma": norma}

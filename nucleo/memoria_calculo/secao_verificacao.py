@@ -21,6 +21,9 @@ def barras(doc, num, proj, aisc: dict, dados: dict, figuras: dict, titulo_norma:
         tabela_fatores(doc, norma_fatores, metodo)
     doc.par(f"Método {metodo}. Razão = maior valor da equação de interação entre as estações da barra e as "
             "combinações de verificação; a barra atende com razão ≤ 1,00.")
+    from nucleo.sap.props_sap import resumo_aviso_sap     # mesa inclinada/cartola/telha (24/dez)
+    if resumo_aviso_sap(aisc):
+        doc.par(resumo_aviso_sap(aisc), italico=True)
     lim_r = float(dados.get("razao_rotulo") or LIMITE_PADRAO)
     rot = rotuladas(aisc, lim_r)
     doc.figura(figuras.get("razao"), f"Razão de utilização — rótulo \"barra: razão\" nas barras com razão > "

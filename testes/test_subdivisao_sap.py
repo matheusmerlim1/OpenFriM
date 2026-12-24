@@ -212,14 +212,11 @@ def _razoes(p, combo="C1"):
     return {p.sap.nome_barra(f): v for f, v in res.items() if isinstance(v, dict) and "razao" in v}
 
 
-# Steel Frame Design do SAP2000 26.3 (ASD, estações padrão; PMM Details): Cb e razão. O programa usa a F1-1 com M3
-# nos pontos exatos 1/4, 1/2, 3/4. O SAP2000 dá Cb menor — e não é a F1-1 com os momentos das estações dele: com
-# estações de 50 mm a viga triangular V2 dá 1,136364 (= 12,5/11, o da carga uniforme) contra 1,1594 da F1-1; usar a
-# estação mais próxima do quarto acertava VA (1,1749) mas errava V1/V2. Regra do SAP2000 ainda não identificada.
+# Steel Frame Design do SAP2000 26.3 (ASD, estações padrão; PMM Details): Cb e razão. Regra achada na r24: a F1-1
+# com MA, MB, MC nos quartos e Mmax = o maior entre as PONTAS e os quartos (não o pico das estações).
 CB_SAP = {"VA": (1.174938, 1.777624)}
 
 
-@pytest.mark.xfail(strict=True, reason="Cb do SAP2000 ≠ F1-1 nos quartos (regra do SAP2000 não identificada)")
 def test_cb_igual_ao_sap(tmp_path):
     """VA (6 m, pontual a 2100, trapezoidal e uniforme): SAP2000 Cb = 1,174938, razão 1,777624; programa 1,1933 e
     1,7503. VB e PC (Cb sem efeito ou quartos simples) já são iguais: 0,158950 e 0,478347."""

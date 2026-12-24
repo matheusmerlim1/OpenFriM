@@ -1,5 +1,7 @@
 {
-"exato": {},
+"exato": {
+"perfil de mesas inclinadas ou cartola/telha: verificado com as propriedades do catálogo — o SAP2000 o dimensiona pelas dimensões, como I de mesas paralelas, e a razão dele diverge nesta barra": "tapered-flange or hat/roofing-sheet section: checked with the catalog properties — SAP2000 designs it by its dimensions, as a parallel-flange I, and its ratio differs for this member"
+},
 "modelos": {
 "Atenção: {} barra(s) com Lb pelo próprio objeto (regra do SAP2000, sem nó travado de um lado) — conferir o travamento real (Detalhes da barra).": "Warning: {0} member(s) with Lb from the object itself (SAP2000 rule, no braced joint on one side) — verify the actual bracing (Member details).",
 "tubo Ø{} × {} mm inválido": "invalid tube Ø{0} × {1} mm",
@@ -228,6 +230,7 @@
 "modelo grande demais para o navegador ({} nós na malha de cálculo; limite {}). Use o programa instalado.": "model too large for the browser ({0} nodes in the analysis mesh; limit {1}). Use the installed program.",
 "{} barra(s) sem verificação (forma do perfil não coberta pela norma).": "{0} member(s) without check (section shape not covered by the code).",
 "{} nodal(is), {} distribuída(s)": "{0} joint load(s), {1} distributed",
-"{}: a carga passa da crítica de flambagem elástica (λ1 = {}); a 2ª ordem não tem solução estável. ": "{0}: the load exceeds the elastic buckling critical load (λ1 = {1}); second-order has no stable solution. "
+"{}: a carga passa da crítica de flambagem elástica (λ1 = {}); a 2ª ordem não tem solução estável. ": "{0}: the load exceeds the elastic buckling critical load (λ1 = {1}); second-order has no stable solution. ",
+"Atenção: {} barra(s) com perfil de mesas inclinadas ou cartola/telha, verificada(s) com as propriedades do catálogo — o SAP2000 dimensiona esses perfis pelas dimensões, como I de mesas paralelas, e a razão dele diverge nessas barras.": "Warning: {0} member(s) with a tapered-flange or hat/roofing-sheet section, checked with the catalog properties — SAP2000 designs these sections by their dimensions, as a parallel-flange I, and its ratio differs for these members."
 }
 }

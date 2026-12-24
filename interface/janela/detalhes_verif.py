@@ -182,7 +182,8 @@ class DialogoDetalhes(QDialog):
         r = (d["norma"] or {}).get("resultado")
         if r:
             txt += (f"\n{r.get('norma', '')} ({r.get('metodo', '')}): razão {_n(r['razao'])} — combinação {r['combo']}, "
-                    f"estação {_n(r['estacao'], 0)} mm, equação {r['eq']}." + (f"\n⚠ {r['aviso']}" if r.get("aviso") else ""))
+                    f"estação {_n(r['estacao'], 0)} mm, equação {r['eq']}."
+                    + "".join(f"\n⚠ {r[k]}" for k in ("aviso", "aviso_sap") if r.get(k)))
         self.lb_info.setText(txt)
         while self.abas.count():
             w = self.abas.widget(0)

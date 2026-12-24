@@ -53,6 +53,10 @@ def test_viga_sobrecarregada_falha_por_flexao_e_o_perfil_sugerido_passa(tmp_path
     assert troca["perfil"] and troca["razao"] <= 1 and troca["familia"] == "W (AISC)" and troca["acrescimo"] > 0
     # conferência independente: o modelo com o perfil sugerido, verificado de novo (isostático: mesmos esforços)
     p2 = _balanco(tmp_path / "b", perfil=troca["perfil"])
+    m2 = p2.sap                                      # seção com o nome do perfil, como a troca grava (r24: o nome
+    m2.secoes[troca["perfil"]] = m2.secoes.pop("S")  # decide se o SAP2000 lê da biblioteca — props_sap.de_projeto)
+    for b in m2.barras.values():
+        b["secao"] = troca["perfil"]
     r2 = next(iter(_verificar(p2).values()))
     assert r2["razao"] == pytest.approx(troca["razao"], rel=1e-6) and r2["razao"] <= 1
     # o perfil anterior da família (mais leve que o sugerido, mais pesado que o atual) não passaria

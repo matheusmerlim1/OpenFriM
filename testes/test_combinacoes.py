@@ -84,7 +84,8 @@ def test_todas_as_normas_tem_preset():
 def test_dnv_resistencia_nominal_sobre_gama_m():
     """Tab. 2: γm = 1,15 (ULS) → razão = razão com φ = 1/1,15 em tudo."""
     sec = aisc360_16.Secao.do_sap(M.secao_catalogo("W250X32.7", "A36"))
-    est = {"C": [{"x": x, "P": -2e5, "V2": 0, "V3": 0, "T": 0, "M2": 0, "M3": 3e7} for x in (0, 1500, 3000)]}
+    # M2 não desprezível: a AISC fica na H1.1 (sem a H1.3 que o SAP2000 aplica nos perfis I — nucleo.normas.aisc_h1)
+    est = {"C": [{"x": x, "P": -2e5, "V2": 0, "V3": 0, "T": 0, "M2": 4e6, "M3": 3e7} for x in (0, 1500, 3000)]}
     r_uls = dnv_c101.verificar_barra(sec, 2e5, 0.3, 250, 3000, est, "ULS (γm = 1,15)")
     r_als = dnv_c101.verificar_barra(sec, 2e5, 0.3, 250, 3000, est, "ALS (γm = 1,00)")
     r_lrfd = aisc360_16.verificar_barra(sec, 2e5, 0.3, 250, 3000, est, "LRFD")

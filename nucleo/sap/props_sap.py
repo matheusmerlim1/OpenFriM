@@ -118,3 +118,73 @@ def modificadores(s: dict, sap: dict) -> dict:
         if abs(r - 1) > 1e-6:
             out[mk] = r
     return out
+
+
+def de_projeto(s: dict, nome: str | None = None) -> dict:
+    """Seção como o SAP2000 a DIMENSIONA: os modificadores só valem na análise, o dimensionamento usa as propriedades
+    da própria seção no SAP2000 — perfil AISC da biblioteca (FromFile) = as tabeladas; os demais (Gerdau, VS, tubo
+    retangular, cantoneira, U…) = as recalculadas pelas dimensões, sem raio de concordância (A, I, J, S, Z, Cw).
+    24/dez: W200X26.6-GERDAU com Z e J do catálogo dava razão 7 % abaixo da do SAP2000 (contra a segurança).
+    Só perfil I (conferido contra o SAP2000 26: W Gerdau igual a 0,01 %); U, tubo retangular, cantoneira e tubo
+    continuam com as do catálogo até serem conferidos (no catálogo do SOLIDWORKS a mudança passaria de 50 % em U).
+    Decisão do usuário (24/dez): perfil de MESA INCLINADA (I americano, S, IPN, J, RSJ…) e cartola/telha ficam com as
+    propriedades do catálogo (o SAP2000 os superestima, a razão do pilar cairia até 57 %) — ver fora_do_sap."""
+    if not isinstance(s, dict) or s.get("Shape") != "I/Wide Flange" or fora_do_sap(s, nome):
+        return s
+    from nucleo.edicao.exportar_sap import secao_para_sap
+    try:
+        p = secao_para_sap(nome or str(s.get("SectionName", "")), s)
+    except (KeyError, TypeError, ValueError):
+        return s
+    if p.get("FromFile"):
+        return s
+    out = dict(s)
+    out.update({k: p[k] for k in ("Area", "I33", "I22", "TorsConst", "AS2", "AS3", "S33Top", "S33Bot", "S22Left",
+                                  "S22Right", "Z33", "Z22", "Cw", "S33", "S22") if k in p})
+    return out
+
+
+# Famílias do catálogo (nucleo.edicao.secoes) que o SAP2000 dimensiona como I de mesas paralelas e espessura constante
+# sem ser: mesa inclinada (I americano/Gerdau, S, IPN/I DIN 1025, J, RSJ, JIS I, GB double t, alumínio "standard")
+# e as chapas dobradas cartola/telha. Ficam com as propriedades do catálogo, com AVISO_SAP no resultado.
+FORA_DO_SAP = ("perfil i americano", "i (gerdau)", "s (aisc)", "s section", "s beam", "ipn ", "i (din 1025)",
+               "j (arcelormittal)", "rsj ", "i (solidworks jis)", "double t ", "al i beam standard", "perfil cartola",
+               "telha ")
+AVISO_SAP = ("perfil de mesas inclinadas ou cartola/telha: verificado com as propriedades do catálogo — o SAP2000 o "
+             "dimensiona pelas dimensões, como I de mesas paralelas, e a razão dele diverge nesta barra")
+
+
+def familia(s: dict, nome: str | None = None) -> str:
+    """Família do catálogo do perfil de origem da seção ("" se não for de catálogo)."""
+    from nucleo.edicao.secoes import entrada
+    for k in (s.get("Perfil"), nome, s.get("SectionName")):
+        if k:
+            try:
+                e = entrada(str(k))
+            except (KeyError, OSError, ValueError):
+                e = None
+            if e:
+                return str(e.get("familia", ""))
+    return ""
+
+
+def fora_do_sap(s: dict, nome: str | None = None) -> bool:
+    """Perfil I de mesa inclinada ou cartola/telha fora da biblioteca do SAP2000 (o S da AISC16M vai FromFile e o
+    SAP2000 usa as tabeladas: sem divergência)."""
+    if not isinstance(s, dict) or s.get("FromFile") or s.get("Shape") not in ("I/Wide Flange", "Channel"):
+        return False
+    f = familia(s, nome).lower() + " "
+    if f.startswith("s (aisc)"):
+        from nucleo.edicao.exportar_sap import biblioteca_sap
+        lib = biblioteca_sap()
+        if not lib or str(s.get("Perfil") or nome or s.get("SectionName")) in lib:
+            return False
+    return f.startswith(FORA_DO_SAP)
+
+
+def resumo_aviso_sap(res: dict) -> str:
+    """Linha do registro/diagnóstico/memória ("" se nenhuma barra tem o aviso)."""
+    n = sum(1 for r in res.values() if isinstance(r, dict) and r.get("aviso_sap"))
+    return (f"Atenção: {n} barra(s) com perfil de mesas inclinadas ou cartola/telha, verificada(s) com as propriedades "
+            "do catálogo — o SAP2000 dimensiona esses perfis pelas dimensões, como I de mesas paralelas, e a razão "
+            "dele diverge nessas barras.") if n else ""
