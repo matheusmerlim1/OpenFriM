@@ -166,5 +166,6 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
     justificar(doc)
     from nucleo.idioma.documentos import traduzir_docx
     traduzir_docx(d)                                   # outro idioma (nucleo/idioma); português: nada
-    d.save(str(saida))
+    from nucleo.docx_salvar import salvar
+    salvar(d, str(saida))                              # PNG sem recompressão (r28)
     return saida
