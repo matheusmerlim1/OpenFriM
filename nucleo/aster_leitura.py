@@ -126,7 +126,7 @@ def _parcela_kg(mod: Modelo, d: np.ndarray, R: np.ndarray, esf: np.ndarray):
     est = SL.estrutura(mod)                      # lote: a montagem densa pedia K e KG cheias (dezenas de GiB)
     dd = d.reshape(-1)
     preso = np.array([r for no in mod.nos for r in no.restricao], bool).reshape(-1)
-    g = np.einsum("mij,mj->mi", est.kg(-esf[:, 0]), SL.para_local(est.R, dd[est.dofs]))
+    g = np.einsum("mij,mj->mi", est.kg(-esf[:, 0], cortante=False), SL.para_local(est.R, dd[est.dofs]))
     esf += g
     Rf = R.reshape(-1)
     Rf += np.bincount(est.dofs.ravel(), SL.para_global(est.R, g).ravel(), minlength=len(Rf)) * preso

@@ -95,14 +95,30 @@ def centro_cisalhamento(k: np.ndarray, ysc: np.ndarray, zsc: np.ndarray) -> np.n
     return np.swapaxes(T, 1, 2) @ k @ T
 
 
-def kg_local(P, L, A, Iz, Iy) -> np.ndarray:
-    """(m, 12, 12) — solver._kg_local em lote (P > 0 = tração)."""
+def kg_timoshenko(L, sg: float, ph):
+    """Termos (4 × 4) da rigidez geométrica de flexão num plano (v, θ, v', θ'), ÷ P/L. Com deformação por cortante
+    (φ = 12·E·I/(G·As·L²) > 0) a consistente com o elemento de Timoshenko (Przemieniecki), como o SAP2000 26 — 23/dez:
+    o U (AS2 com o centro de cisalhamento) saía com λ até 15 % abaixo do SAP2000 na treliça do galpão; coluna U3
+    em balanço engastada: 17,40 × 20,42 (SAP2000) com malha de 100 mm. Sem cortante (φ = 0): os termos de antes,
+    as mesmas contas (bit a bit)."""
+    a, b, c, d = 6 / 5, L / 10, 2 * L ** 2 / 15, -L ** 2 / 30
+    ph = np.asarray(ph, float)
+    if np.any(ph):
+        q = (1 + ph) ** 2
+        a = np.where(ph > 0, (36 + 60 * ph + 30 * ph ** 2) / 30 / q, a)
+        b = np.where(ph > 0, L / 10 / q, b)
+        c = np.where(ph > 0, (4 + 5 * ph + 2.5 * ph ** 2) * L ** 2 / 30 / q, c)
+        d = np.where(ph > 0, -(1 + 5 * ph + 2.5 * ph ** 2) * L ** 2 / 30 / q, d)
+    return [[a, sg * b, -a, sg * b], [sg * b, c, -sg * b, d], [-a, -sg * b, a, -sg * b], [sg * b, d, -sg * b, c]]
+
+
+def kg_local(P, L, A, Iz, Iy, phy=0.0, phz=0.0) -> np.ndarray:
+    """(m, 12, 12) — solver._kg_local em lote (P > 0 = tração); phy, phz = φ de cada plano (kg_timoshenko)."""
     k = np.zeros((len(L), 12, 12))
     c = P / L
-    for v, t, sg in ((1, 5, 1.0), (2, 4, -1.0)):
+    for v, t, sg, ph in ((1, 5, 1.0, phy), (2, 4, -1.0, phz)):
         idx = (v, t, v + 6, t + 6)
-        sub = [[6 / 5, sg * L / 10, -6 / 5, sg * L / 10], [sg * L / 10, 2 * L ** 2 / 15, -sg * L / 10, -L ** 2 / 30],
-               [-6 / 5, -sg * L / 10, 6 / 5, -sg * L / 10], [sg * L / 10, -L ** 2 / 30, -sg * L / 10, 2 * L ** 2 / 15]]
+        sub = kg_timoshenko(L, sg, ph)
         for a in range(4):
             for b in range(4):
                 k[:, idx[a], idx[b]] += c * sub[a][b]
@@ -287,9 +303,10 @@ class Estrutura:
         k = self.k if kg is None else self.k + kg
         return np.einsum("mij,mj->mi", k, para_local(self.R, d[self.dofs], self.Rt)) + f
 
-    def kg(self, N: np.ndarray, torcao: bool = True) -> np.ndarray:
-        """Rigidez geométrica local de cada barra (condensada pelas rótulas como em solver._kg_condensada)."""
-        kg = kg_local(N, self.L, self.A, self.Iz, self.Iy)
+    def kg(self, N: np.ndarray, torcao: bool = True, cortante: bool = True) -> np.ndarray:
+        """Rigidez geométrica local de cada barra (condensada pelas rótulas como em solver._kg_condensada);
+        cortante=False: sem os termos de Timoshenko (o KG do Code_Aster, aster_leitura)."""
+        kg = kg_local(N, self.L, self.A, self.Iz, self.Iy, *((self.phy, self.phz) if cortante else (0.0, 0.0)))
         if not torcao:
             kg[:, [3, 3, 9, 9], [3, 9, 3, 9]] = 0.0
         for es, _, _, Tc in self.grupos.values():

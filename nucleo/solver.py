@@ -247,17 +247,22 @@ def resolver_1a_ordem(mod: Modelo, tipo: str = "1a-elastica", lote: bool = True)
 
 # ---------------------------------------------------------------- 2ª ordem elástica e flambagem elástica
 
-def _kg_local(P: float, L: float, A: float, Iz: float, Iy: float) -> np.ndarray:
-    """Rigidez geométrica 12x12 (McGuire, Gallagher & Ziemian, eq. 9.18 simplificada: só força normal; P>0 = tração)."""
+def _kg_local(P: float, L: float, A: float, Iz: float, Iy: float, phy: float = 0.0, phz: float = 0.0) -> np.ndarray:
+    """Rigidez geométrica 12x12 (McGuire, Gallagher & Ziemian, eq. 9.18 simplificada: só força normal; P>0 = tração);
+    com deformação por cortante (φ > 0) os termos de Timoshenko (solver_lote.kg_timoshenko), como o SAP2000."""
+    from .solver_lote import kg_timoshenko
     k = np.zeros((12, 12))
     c = P / L
     # translações transversais e rotações de flexão (plano x'y': v, θz; plano x'z': w, θy)
-    for (v, t, sg) in ((1, 5, 1.0), (2, 4, -1.0)):
+    for (v, t, sg, ph) in ((1, 5, 1.0, phy), (2, 4, -1.0, phz)):
         idx = [v, t, v + 6, t + 6]
-        sub = c * np.array([[6 / 5, sg * L / 10, -6 / 5, sg * L / 10],
-                            [sg * L / 10, 2 * L**2 / 15, -sg * L / 10, -L**2 / 30],
-                            [-6 / 5, -sg * L / 10, 6 / 5, -sg * L / 10],
-                            [sg * L / 10, -L**2 / 30, -sg * L / 10, 2 * L**2 / 15]])
+        if ph:
+            sub = c * np.array([[float(x) for x in lin] for lin in kg_timoshenko(L, sg, ph)])
+        else:
+            sub = c * np.array([[6 / 5, sg * L / 10, -6 / 5, sg * L / 10],
+                                [sg * L / 10, 2 * L**2 / 15, -sg * L / 10, -L**2 / 30],
+                                [-6 / 5, -sg * L / 10, 6 / 5, -sg * L / 10],
+                                [sg * L / 10, -L**2 / 30, -sg * L / 10, 2 * L**2 / 15]])
         k[np.ix_(idx, idx)] += sub
     # torção (Wagner, seção duplamente simétrica: r0² = (Iy+Iz)/A)
     r2 = (Iy + Iz) / A
@@ -282,7 +287,9 @@ def _kg_condensada(k: np.ndarray, kg: np.ndarray, rel: list[int]) -> np.ndarray:
 def _kg_barra(mod: Modelo, b: Barra, N: float, torcao: bool = True) -> np.ndarray:
     s, m = mod.secoes[b.secao - 1], mod.materiais[b.material - 1]
     L = mod.comprimento(b)
-    kg = _kg_local(N, L, s.A, s.Izz, s.Iyy)
+    from .carga_linear import phi
+    kg = _kg_local(N, L, s.A, s.Izz, s.Iyy, float(phi(m.E, m.G, s.Izz, s.Ayy, L)),
+                   float(phi(m.E, m.G, s.Iyy, s.Azz, L)))
     if not torcao:
         kg[[3, 3, 9, 9], [3, 9, 3, 9]] = 0.0
     return _kg_condensada(_k_local(m.E, m.G, s.A, s.Izz, s.Iyy, s.J, L, s.Ayy, s.Azz, s.ysc, s.zsc), kg,
