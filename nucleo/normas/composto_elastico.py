@@ -116,8 +116,24 @@ def eixos_principais(I33: float, I22: float, I23: float):
     return [(float(w[k]), (float(v[0, k]), float(v[1, k]))) for k in range(2)], True
 
 
+_NE: dict = {}             # entradas → (Ne, modo, detalhes): barras da mesma seção e comprimentos (rodada 20)
+
+
 def ne(sec, E: float, G: float, L3: float, L2: float, Lz: float, x0: float, y0: float) -> tuple[float, str, dict]:
-    """(Ne, modo, detalhes) — menor raiz positiva da cúbica (ver o cabeçalho)."""
+    """(Ne, modo, detalhes) — menor raiz positiva da cúbica (ver o cabeçalho). As barras de uma treliça repetem a
+    seção e o comprimento: a conta (cúbica pelo numpy, ~0,4 ms) é guardada pelas entradas — os mesmos floats dão o
+    mesmo resultado; cada chamada recebe a sua cópia dos detalhes."""
+    ch = (float(sec.Ix), float(sec.Iy), float(sec.I23), float(sec.A), float(sec.Cw), float(sec.J), float(E),
+          float(G), float(L3), float(L2), float(Lz), float(x0), float(y0))
+    r = _NE.get(ch)
+    if r is None:
+        if len(_NE) > 4096:
+            _NE.clear()
+        r = _NE[ch] = _ne(sec, E, G, L3, L2, Lz, x0, y0)
+    return r[0], r[1], {**r[2], "nomes": list(r[2]["nomes"])}
+
+
+def _ne(sec, E: float, G: float, L3: float, L2: float, Lz: float, x0: float, y0: float) -> tuple[float, str, dict]:
     ps, girado = eixos_principais(sec.Ix, sec.Iy, sec.I23)
     if girado:
         L3 = L2 = max(L2, L3)
