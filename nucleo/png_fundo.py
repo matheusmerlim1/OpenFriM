@@ -17,9 +17,11 @@ from pathlib import Path
 
 MAX_FILA = 6                  # imagens esperando compressão (~3–5 MB cada)
 THREADS = 2
+MAX_BYTES = 300e6             # PNG recém-gravados guardados para o Word não os ler do disco de novo
 
 _trava = threading.Lock()
 _estado: dict = {"pool": None, "nivel": 0, "pend": {}, "vagas": None}
+_bytes: dict = {}             # caminho → bytes do PNG gravado (lido 1× por tomar; r26)
 
 
 def _chave(p) -> str:
@@ -49,9 +51,32 @@ def codificar(imagem) -> bytes:
     return buf.getvalue()
 
 
+def guardar_bytes(caminho, dados: bytes) -> None:
+    """Os bytes que acabaram de ir para `caminho`: quem vai lê-lo logo (o Word) pega daqui (tomar), sem abrir o
+    arquivo — a 1ª leitura de um arquivo novo passa pelo antivírus (~3 ms; 720 figuras = ~2 s)."""
+    with _trava:
+        if sum(len(v) for v in _bytes.values()) + len(dados) <= MAX_BYTES:
+            _bytes[_chave(caminho)] = dados
+        else:
+            _bytes.pop(_chave(caminho), None)
+
+
+def tomar(caminho) -> bytes | None:
+    """Bytes guardados do arquivo (e os solta); None = ler do disco. Espera a gravação pendente dele."""
+    esperar(caminho)
+    with _trava:
+        return _bytes.pop(_chave(caminho), None)
+
+
+def soltar_bytes() -> None:
+    with _trava:
+        _bytes.clear()
+
+
 def _tarefa(imagem, destinos: list, extras: list) -> None:
     dados = codificar(imagem)
     _escrever(dados, destinos[0])
+    guardar_bytes(destinos[0], dados)
     for d in extras:                                   # cache: falha de disco não para a memória
         try:
             _escrever(dados, d)

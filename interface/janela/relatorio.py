@@ -179,6 +179,8 @@ class RelatorioMixin(ImagensFiguraMixin):
                                               passo=dados.get("passo", "pior"), dados=dados)
         finally:
             pilha.close()
+            from nucleo import png_fundo as PF
+            PF.soltar_bytes()                             # PNG guardados para o Word (r26)
             if varias:
                 self.aisc = aisc_antes                    # a tela continua com a verificação de antes
             QApplication.restoreOverrideCursor()

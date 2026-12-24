@@ -30,3 +30,13 @@ def test_resumo_igual_e_tabela_nao_fica_presa(proj):
     antes = [R.resumo_rodada(proj, r) for r in rods]                  # (agora lida da guardada, sem cópia)
     assert novo == antes and novo[0]["esforcos"] and novo[0]["critica"]
     assert all(len(proj.esforcos(r)) == len(r._esforcos[-1][2]) for r in rods)   # a guardada não mudou
+
+
+def test_maior_abs_igual_ao_max():
+    import numpy as np
+    r = np.random.default_rng(3)
+    v = list(r.normal(size=500)) + [3.5, -3.5, 3.5]                    # empate: a 1ª, como o max
+    linhas = [{"P": x, "i": n} for n, x in enumerate(v)]
+    assert R._maior_abs(linhas, "P") is max(linhas, key=lambda d: abs(d["P"]))
+    linhas[7]["P"] = float("nan")
+    assert R._maior_abs(linhas, "P") is max(linhas, key=lambda d: abs(d["P"]))

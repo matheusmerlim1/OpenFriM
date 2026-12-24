@@ -133,11 +133,12 @@ def legenda_png(leg: dict, arq, altura_px: int = 520) -> str:
     import io
     from pathlib import Path
     from . import legenda_cache as LC
-    from .png_fundo import _escrever
+    from .png_fundo import _escrever, guardar_bytes
     ch = LC.chave(leg, altura_px)
     dados = LC.ler(ch)
     if dados is not None:
         _escrever(dados, Path(arq))
+        guardar_bytes(arq, dados)                      # o Word pega daqui (png_fundo.tomar)
         return str(arq)
     import matplotlib
     matplotlib.use("Agg")
@@ -171,6 +172,7 @@ def legenda_png(leg: dict, arq, altura_px: int = 520) -> str:
     fig.savefig(buf, format="png", dpi=dpi, facecolor="white")
     plt.close(fig)
     _escrever(buf.getvalue(), Path(arq))
+    guardar_bytes(arq, buf.getvalue())
     LC.gravar(ch, buf.getvalue())
     return str(arq)
 

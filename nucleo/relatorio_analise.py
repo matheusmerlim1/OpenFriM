@@ -49,6 +49,15 @@ def _fy(proj: Projeto, secao: str) -> float | None:
     return float(fy) if fy else None
 
 
+def _maior_abs(linhas: list[dict], k: str) -> dict:
+    """max(linhas, key=lambda d: abs(d[k])) em numpy (r26: 6 esforços × 100 mil linhas por combinação) — a 1ª
+    linha com o maior |valor|, como o max; com NaN, o max do Python."""
+    v = np.abs(np.fromiter((d[k] for d in linhas), float, len(linhas)))
+    if np.isnan(v).any():
+        return max(linhas, key=lambda d: abs(d[k]))
+    return linhas[int(np.argmax(v))]
+
+
 def resumo_rodada(proj: Projeto, rod, passo: int = -1) -> dict:
     """Máximos de uma rodada: deslocamento (junta), esforços (barra/estação), tensões (barra) e a barra mais
     solicitada (maior tensão normal) com os esforços e as propriedades da seção para refazer a conta."""
@@ -66,7 +75,7 @@ def resumo_rodada(proj: Projeto, rod, passo: int = -1) -> dict:
     out["esforcos"] = {}
     for k, un in ESFORCOS:
         if esf:
-            r = max(esf, key=lambda d: abs(d[k]))
+            r = _maior_abs(esf, k)
             out["esforcos"][k] = {"valor": r[k], "barra": r["Frame"], "estacao": r["Station"], "unidade": un}
     reac = proj.reacoes(rod, passo)
     out["reacoes"] = {k: float(sum(r[k] for r in reac)) for k in ("F1", "F2", "F3")} if reac else {}

@@ -6,7 +6,6 @@ deslizadores da janela, atributos simples dela e as configurações de vista gra
 de novo. Sem câmera explícita (a da tela) não guarda."""
 from __future__ import annotations
 
-import shutil
 from pathlib import Path
 
 from nucleo import cache_disco as CD
@@ -107,7 +106,10 @@ def usar(j, ch: str | None, arq) -> bool:
     PF.esperar(arq)
     if meta is None or not png.exists():
         return False
-    shutil.copyfile(png, arq)
+    dados = png.read_bytes()                              # r26: os bytes ficam para o Word (png_fundo.tomar)
+    with open(arq, "wb") as f:
+        f.write(dados)
+    PF.guardar_bytes(arq, dados)
     j.ultima_imagem = {**meta["ultima"], "arquivo": str(arq)}
     j._faixa_fig = meta.get("faixa")
     j._cache_fig_usadas = getattr(j, "_cache_fig_usadas", 0) + 1
