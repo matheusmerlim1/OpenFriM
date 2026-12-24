@@ -15,9 +15,8 @@
 - vigas_longas: vigas biapoiadas de 12 a 15 m (sem flambagem lateral com torção no SAP2000);
 - mistos: mesa com λ entre 1,40 e 1,49·√(E/Fy) (F7-2, não Seff), paredes de espessuras diferentes (tf ≠ tw) e
   tubo do catálogo com raio (o SAP2000 dimensiona com as propriedades de canto vivo).
-(*) No SAP2000 o pilar curto de "mistos" tinha a torção livre nas duas pontas (sem carga de torção: o SAP2000
-resolve); o solver do programa acusa matriz singular nesse modelo, então o topo prende a rotação em torno do eixo —
-os esforços (só compressão) e as razões ficam os mesmos.
+O pilar curto de "mistos" tem a torção livre nas duas pontas, como no SAP2000 (sem carga de torção: o SAP2000
+resolve; o solver interno trava esse mecanismo sem carga com aviso — nucleo/mecanismos, testes/test_erro_mecanismo).
 """
 from __future__ import annotations
 
@@ -162,7 +161,6 @@ def mistos():
         cat = "RHS_140_x_80_x_5,4"
         m.secoes[cat] = dict(RHS_COM_RAIO, SectionName=cat)
         _pilar(m, p, "K0", 0.0, 200.0, -50000.0)
-        m.restricoes[max(m.juntas)] = (True, True, False, True, False, True)   # torção presa no topo (*)
         _viga(m, p, "K0", 2000.0, 3000.0, 2.0, 0.0)
         _viga(m, p, "K2", 4000.0, 4000.0, 10.0, -20000.0)
         p.barras.append(_dist(max(m.barras), 1.0, L=4000.0, dirv=np.array([0, 1.0, 0])))

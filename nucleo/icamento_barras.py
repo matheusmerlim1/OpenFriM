@@ -12,9 +12,10 @@ a peça pendurada não tem pórtico deslocável — o equilíbrio vem das lingas
 Com análise de 2ª ordem (analise ≠ "1a") os esforços já têm o efeito P-δ do motor e B1 = 1,0.
 
 Resistências: as funções de nucleo/normas/aisc360_16.py (E, F, H1-1) e nucleo/normas/cortante.py (G) com φ do
-LRFD — a verificação geral das barras (comparada ao SAP2000) não muda. Corrosão: seção fechada (tubo) perde
-corrosao_mm na face interna (faces = "internas") ou nas duas (faces = "todas", que também reduz I e U em todas as
-faces); propriedades da seção reduzida pelas fórmulas de nucleo/edicao/secoes.secao_parametrica (sem raios)."""
+LRFD — a verificação geral das barras (comparada ao SAP2000) não muda. Corrosão: seção fechada (tubo circular ou
+retangular Box/Tube) perde corrosao_mm na face interna (faces = "internas") ou nas duas (faces = "todas", que também
+reduz I e U em todas as faces); propriedades da seção reduzida pelas fórmulas de nucleo/edicao/secoes.
+secao_parametrica (sem raios; o tubo retangular de canto vivo, como o SAP2000 o dimensiona)."""
 from __future__ import annotations
 
 import math
@@ -41,6 +42,14 @@ def secao_corroida(s: dict, c: float, faces: str) -> dict:
         if t2 <= 0:
             raise ValueError(f"seção {nome}: a corrosão consome a parede do tubo")
         return dict(s, **secao_parametrica(nome, "Pipe", mat, D2, tw=t2))
+    if forma == "Box/Tube":                         # tubo retangular (24/dez): paredes −c (internas) ou −2c e
+        d, bf, tf, tw = (float(s[k]) for k in ("t3", "t2", "tf", "tw"))     # dimensões externas −2c (todas)
+        d, bf, tf, tw = (d, bf, tf - c, tw - c) if faces == "internas" else (d - 2 * c, bf - 2 * c, tf - 2 * c,
+                                                                              tw - 2 * c)
+        if min(tf, tw) <= 0:
+            raise ValueError(f"seção {nome}: a corrosão consome a parede do tubo")
+        out = {k: v for k, v in s.items() if k != "FromFile"}          # dimensões reduzidas: não é a tabelada
+        return dict(out, **secao_parametrica(nome, "Box", mat, d, bf, tf, tw))
     if faces == "todas" and forma in ("I/Wide Flange", "Channel"):
         d, bf, tf, tw = (float(s[k]) - 2 * c for k in ("t3", "t2", "tf", "tw"))
         return dict(s, **secao_parametrica(nome, "I" if forma.startswith("I") else "C", mat, d, bf, tf, tw))
@@ -109,7 +118,8 @@ def verificar(proj, cfg: dict, op: dict, k_base: float, analise: str = "1a", mot
     ks = fatores(m, set())
     olh = np.array([m.juntas[j] for j in cfg["olhais"]], float)
     dist, c, faces = float(op["distancia_gc"]), float(op["corrosao_mm"]), str(op["corrosao_faces"])
-    formas = FORMAS_VERIFICADAS + ("Angle", "Double Angle")
+    from nucleo.sap.props_sap import de_projeto
+    formas = FORMAS_VERIFICADAS + ("Angle", "Double Angle", "Box/Tube")
     barras, linhas, sem = {}, [], set()
     for f, b in sorted(m.barras.items()):
         if f in cfg["lingas"] or f not in est:
@@ -120,7 +130,9 @@ def verificar(proj, cfg: dict, op: dict, k_base: float, analise: str = "1a", mot
             continue
         mat = m.materiais[s["Material"]]
         kx, ky, kz = ks.get(f, (1.0, 1.0, 1.0))
-        sec = replace(Secao.do_sap(secao_corroida(s, c, faces)), kx=kx, ky=ky, kz=kz)
+        sc = secao_corroida(s, c, faces)
+        sc = de_projeto(sc, b["secao"]) if sc.get("Shape") == "Box/Tube" else sc   # como a verificação geral
+        sec = replace(Secao.do_sap(sc), kx=kx, ky=ky, kz=kz)
         Pi, Pj = (np.asarray(m.juntas[b[k]], float) for k in ("i", "j"))
         L = float(np.linalg.norm(Pj - Pi))
         pts, gcs = [], []

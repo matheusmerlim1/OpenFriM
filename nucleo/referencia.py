@@ -180,10 +180,15 @@ APLICACAO = {
                            "dos estados-limites. Cargas majoradas pela Tabela 1 (ULS a e b); a verificação de membros "
                            "pode seguir o AISC (Sec.4 1.3), com a resistência dividida por γm."),
 }
-COBERTURA = ("O programa verifica barras I, U e tubo circular à força axial (tração e compressão com flambagem), à "
-             "flexão nos dois eixos (com flambagem lateral e local) e à interação. Como o padrão do SAP2000 sem "
-             "sobrescritas: K = 1 e comprimento destravado = comprimento da barra entre nós. Não verifica cortante, "
-             "ligações, ruptura da seção líquida, fadiga nem barras de outras formas.")
+COBERTURA = ("O programa verifica as barras de aço à força axial (tração e compressão com flambagem), à flexão nos "
+             "dois eixos (com flambagem lateral e local) e à interação. Formas: I, U e tubo circular em todas as "
+             "normas; cantoneira simples na AISC 360 e na NBR 14762; dupla cantoneira na AISC 360; tubo retangular "
+             "(Box/Tube) na AISC 360 e na DNV-OS-C101; perfil composto nas NBR 8800 e 14762. Na AISC 360 a razão da "
+             "barra também cobre a força cortante (Cap. G) e a torção do tubo retangular (H3), como o SAP2000. Como o "
+             "padrão do SAP2000 sem sobrescritas: K = 1 e comprimentos destravados automáticos (o membro entre os nós "
+             "travados em cada eixo). Fadiga (AISC 360, Apêndice 3) e chumbadores têm verificação própria. Não "
+             "verifica ligações entre barras, ruptura da seção líquida nem barras de outras formas (barra maciça, "
+             "seção qualquer).")
 
 # fórmulas de flambagem de cada norma (o caminho das contas, sem números)
 FLAMBAGEM = {

@@ -36,6 +36,17 @@ def _dados_aberto(sec) -> dict | None:
             "wagner3": 0.0, "wagner2": 0.0}
 
 
+def _cantoneira_8800(sec):
+    """Cantoneira simples para a NBR 8800 pelas contas do perfil composto (laminado); Z que não veio na seção
+    (0 — a do SAP2000 traz Z33 = Z22 = 0) sai das duas abas de canto vivo."""
+    from ..edicao.secoes import _ret_props
+    s = replace(sec, composto={**_dados_aberto(sec), "formado_frio": False})
+    if sec.Zx > 0 and sec.Zy > 0:
+        return s
+    *_, z33, z22 = _ret_props([(0.0, sec.tf, 0.0, sec.bf), (sec.tf, sec.d, 0.0, sec.tw)])
+    return replace(s, Zx=sec.Zx if sec.Zx > 0 else z33, Zy=sec.Zy if sec.Zy > 0 else z22)
+
+
 def secao_frio(sec):
     """Secao com os dados de formado a frio (None se a forma não é formada a frio)."""
     if sec.composto is not None:
@@ -57,6 +68,8 @@ def verificar_barra(sec, E: float, nu: float, Fy: float, L: float, estacoes: dic
 def verificar_ambas(sec, E: float, nu: float, Fy: float, L: float, estacoes: dict, metodo: str = "", **opc):
     """Pelas duas normas; vale a mais desfavorável, com as duas razões em detalhes["razoes_normas"]."""
     s88 = sec if sec.composto is None else replace(sec, composto={**sec.composto, "formado_frio": False})
+    if sec.composto is None and sec.forma == "Angle":    # 24/dez: nbr8800 não tem cantoneira (dava razão ∞) —
+        s88 = _cantoneira_8800(sec)                      # paredes pelo Anexo F, como o perfil composto
     r88 = nbr8800.verificar_barra(s88, E, nu, Fy, L, estacoes, metodo, **opc)
     if secao_frio(sec) is None:
         r88.detalhes = {**(r88.detalhes or {}), "razoes_normas": {C.N8800: r88.razao}}

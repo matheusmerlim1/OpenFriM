@@ -10,7 +10,7 @@ from . import aisc360_16, asd89, combinacoes, dnv_c101, nbr8800, nbr14762
 
 NORMAS = {
     "AISC 360-16": dict(func=aisc360_16.verificar_barra, metodos=["ASD", "LRFD"], titulo="ANSI/AISC 360-16",
-                        nota="Capítulos E, F e H (igual ao Steel Frame Design do SAP2000)."),
+                        nota="Capítulos E, F, G e H (igual ao Steel Frame Design do SAP2000)."),
     "AISC 360-22": dict(func=aisc360_16.verificar_barra, metodos=["ASD", "LRFD"], titulo="ANSI/AISC 360-22",
                         nota="Para perfis I, U e tubo circular as equações usadas (E3, E4, E7-7, F2, F3, F6, F8, "
                              "H1-1) são as mesmas da 360-16."),

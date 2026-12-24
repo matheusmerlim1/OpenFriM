@@ -115,6 +115,9 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
         for k, e in dim.items():
             if isinstance(s.get(k), float):
                 s[k] *= fL ** e
+        for k in ("FromFile", "SectInFile", "FileName"):   # perfil da biblioteca do SAP2000 (HSS da AISC): o SAP2000
+            if k in secoes.get(r["SectionName"], {}) and k not in s:      # usa as tabeladas — sem isto o tubo virava
+                s[k] = secoes[r["SectionName"]][k]          # o círculo exato ao reabrir (A −0,3 %; 24/dez)
         secoes[r["SectionName"]] = s
     from nucleo.edicao.secoes import normalizar_como_sap
     for s in secoes.values():                               # cortante e tubo como o SAP2000 recalcula (20/dez)
