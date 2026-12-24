@@ -71,9 +71,21 @@ def _parcelas_h1(r, d, sec, Fy) -> dict:
         return _resultado(eq, "NSd/NRd + MxSd/MxRd + MySd/MyRd ≤ 1,0  (NBR 14762, 9.9)", termos,
                           r.get("razao", a + mx + my), ent, d.get("avisos", []))
     forte = a >= 0.2 if eq not in ("H1-1a", "H1-1b", "5.5.1.2 a)", "5.5.1.2 b)") else eq.endswith(("a", "a)"))
+    if eq.startswith("H1.3a,"):                          # H1.3a: H1-1 com o Mc no plano (aisc_h1)
+        forte = eq.endswith("a")
     tubo = sec is not None and sec.forma == "Pipe" and not getattr(sec, "conjunto", False)
     nome_mx = "Flexão M resultante (√(M2² + M3²), tubo)" if tubo else "Flexão no eixo forte (M33)"
-    if forte:
+    if eq == "H2-1":                                     # cantoneira simples (seção assimétrica): soma linear
+        termos = [_termo("Força normal", "Pr/Pc", a), _termo("Flexão no eixo principal maior (w)", "Mrw/Mcw", mx),
+                  _termo("Flexão no eixo principal menor (z)", "Mrz/Mcz", my)]
+        formula = "Pr/Pc + Mrw/Mcw + Mrz/Mcz  (H2-1)"
+    elif "H1-2" in eq:                                   # H1.3b: fora do plano (Mcx = Cb·Mc com Cb = 1, aisc_h1)
+        fora = a * (1.5 - 0.5 * a) + mx * mx
+        termos = ([_termo("Força normal", "Pr/Pc·(1,5 − 0,5·Pr/Pc)", a * (1.5 - 0.5 * a)),
+                   _termo(nome_mx, "(Mrx/(Cb·Mcx))²", mx * mx)] if fora >= mx else
+                  [_termo("Força normal", "—", 0.0), _termo(nome_mx, "Mrx/(Cb·Mcx)", mx)])
+        formula = "max[Pr/Pc·(1,5 − 0,5·Pr/Pc) + (Mrx/(Cb·Mcx))², Mrx/(Cb·Mcx)]  (H1.3b, H1-2)"
+    elif forte:
         termos = [_termo("Força normal", "Pr/Pc", a), _termo(nome_mx, "8/9·Mrx/Mcx", 8 / 9 * mx),
                   _termo("Flexão no eixo fraco (M22)", "8/9·Mry/Mcy", 8 / 9 * my)]
         formula = "Pr/Pc + 8/9·(Mrx/Mcx + Mry/Mcy)  (Pr/Pc ≥ 0,2)"

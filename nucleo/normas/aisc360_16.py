@@ -16,6 +16,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from . import aisc_h1 as H1
+
 OMEGA = {"t": 1.67, "c": 1.67, "b": 1.67, "v": 1.67, "v_laminado_I": 1.50}
 PHI = {"t": 0.90, "c": 0.90, "b": 0.90, "v": 0.90, "v_laminado_I": 1.00}
 
@@ -164,12 +166,12 @@ def flexao_forte(sec: Secao, E, G, Fy, Lb, Cb) -> tuple[float, dict]:
     jc = sec.J * c / (sec.Sx * h0)
     Lr = 1.95 * rts * E / (0.7 * Fy) * math.sqrt(jc + math.sqrt(jc**2 + 6.76 * (0.7 * Fy / E) ** 2))
     if Lb <= Lp:
-        Mltb, eq = Mp, "F2-1"
+        Mltb1, eq = Mp, "F2-1"
     elif Lb <= Lr:
-        Mltb, eq = min(Mp, Cb * (Mp - (Mp - 0.7 * Fy * sec.Sx) * (Lb - Lp) / (Lr - Lp))), "F2-2"
+        Mltb1, eq = Mp - (Mp - 0.7 * Fy * sec.Sx) * (Lb - Lp) / (Lr - Lp), "F2-2"
     else:
-        Fcr = Cb * math.pi**2 * E / (Lb / rts) ** 2 * math.sqrt(1 + 0.078 * jc * (Lb / rts) ** 2)
-        Mltb, eq = min(Mp, Fcr * sec.Sx), "F2-3"
+        Mltb1, eq = math.pi**2 * E / (Lb / rts) ** 2 * math.sqrt(1 + 0.078 * jc * (Lb / rts) ** 2) * sec.Sx, "F2-3"
+    Mltb = Mp if eq == "F2-1" else min(Mp, Cb * Mltb1)      # FLT com Cb = 1 (Mltb1) × Cb, limitada a Mp
     # flambagem local da mesa (F3)
     lp, lr = 0.38 * math.sqrt(E / Fy), 1.0 * math.sqrt(E / Fy)
     Mflb = Mp
@@ -181,7 +183,8 @@ def flexao_forte(sec: Secao, E, G, Fy, Lb, Cb) -> tuple[float, dict]:
             kc = min(max(4 / math.sqrt(h / sec.tw), 0.35), 0.76)
             Mflb = 0.9 * E * kc * sec.Sx / lam_f**2
     Mn = min(Mltb, Mflb)
-    return Mn, {"eq": eq if Mltb <= Mflb else "F3", "Lp": Lp, "Lr": Lr, "Cb": Cb, "Mp": Mp}
+    return Mn, {"eq": eq if Mltb <= Mflb else "F3", "Lp": Lp, "Lr": Lr, "Cb": Cb, "Mp": Mp, "Mltb1": Mltb1,
+                "Mflb": Mflb}
 
 
 def eixo_fraco(sec: Secao) -> Secao:
@@ -214,14 +217,18 @@ def faixa_momento(lam, lp, lr, Mpl, Mr, Mcr_fn, Cb=1.0):
 
 
 def cb(momentos: list[tuple[float, float]], L: float) -> float:
-    """Eq. F1-1 com M3 interpolado a 1/4, 1/2, 3/4 de [0, L]; momentos = [(x, M)]."""
+    """Eq. F1-1 com M3 interpolado a 1/4, 1/2, 3/4 de [0, L]; momentos = [(x, M)]. Mmax = o maior entre as pontas e
+    MA, MB, MC, como o SAP2000 (24/dez, medido no SAP2000 26: viga com o pico entre os quartos — Cb 1,1824 no SAP2000,
+    1,1998 com o pico das estações)."""
     ms = [m for _, m in momentos]
-    Mmax = max(map(abs, ms))
-    if Mmax < 1e-9:
+    if max(map(abs, ms)) < 1e-9:
         return 1.0
     xs = [x for x, _ in momentos]
     n1 = len(xs) - 1
     MA, MB, MC = abs(_m_em(xs, ms, n1, L * 0.25)), abs(_m_em(xs, ms, n1, L * 0.5)), abs(_m_em(xs, ms, n1, L * 0.75))
+    Mmax = max(abs(ms[0]), abs(ms[-1]), MA, MB, MC)
+    if Mmax < 1e-9:
+        return 1.0
     return min(12.5 * Mmax / (2.5 * Mmax + 3 * MA + 4 * MB + 3 * MC), 3.0)
 
 
@@ -265,6 +272,7 @@ def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estaco
         Cb = cb([(p["x"], p["M3"]) for p in pts], L)
         Mnx, dx = flexao_forte(sec, E, G, Fy, sec.kz * L, Cb)
         Mcx = fator("b") * Mnx
+        h1 = H1.constantes(sec, E, G, Fy, L, Cb, fator, metodo, gama_m)    # perfil I: H1.2/H1.3 como o SAP2000
         for p in pts:
             P = p["P"]
             Pr, Pc = (-P, Pc_c) if P < 0 else (P, Pc_t)
@@ -272,16 +280,19 @@ def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estaco
                 Mrx, Mry = math.hypot(p["M2"], p["M3"]), 0.0
             else:
                 Mrx, Mry = abs(p["M3"]), abs(p["M2"])
-            a = Pr / Pc
-            mx, my = Mrx / Mcx, (Mry / Mcy if Mcy else 0.0)
-            if a >= 0.2:
-                r, eq = a + 8 / 9 * (mx + my), "H1-1a"
+            if h1 is not None:
+                r, eq, Mce, Cbe = H1.razao(P, Mrx, Mry, Pc_c, Pc_t, Mcx, Mcy, h1, Cb)
             else:
-                r, eq = a / 2 + mx + my, "H1-1b"
+                a, Mce, Cbe = Pr / Pc, Mcx, Cb
+                mx, my = Mrx / Mcx, (Mry / Mcy if Mcy else 0.0)
+                if a >= 0.2:
+                    r, eq = a + 8 / 9 * (mx + my), "H1-1a"
+                else:
+                    r, eq = a / 2 + mx + my, "H1-1b"
             if r > melhor.razao:
                 melhor = Resultado(r, eq, p["x"], combo, {
-                    "Pr": P, "Pc": Pc * (-1 if P < 0 else 1), "Mrx": Mrx, "Mcx": Mcx, "Mry": Mry, "Mcy": Mcy, "Cb": Cb,
-                    "compressao": dc, "flexao_x": dx, "flexao_y": dy})
+                    "Pr": P, "Pc": Pc * (-1 if P < 0 else 1), "Mrx": Mrx, "Mcx": Mce, "Mry": Mry, "Mcy": Mcy,
+                    "Cb": Cbe, "compressao": dc, "flexao_x": dx, "flexao_y": dy})
     return melhor
 
 
@@ -299,21 +310,27 @@ def preparar_lote(sec: Secao, E, nu, Fy, L, metodo: str = "ASD", gama_m: float |
         return None
     tubo = 1.0 if sec.forma == "Pipe" and not sec.conjunto else 0.0
 
-    def linha(Mnx):
+    def linha(Mnx, h1=None):
         Mcx = fator("b") * Mnx
-        return (tubo, Pc_c, Pc_t, Mcx, Mcy) if Mcx else None
+        return (tubo, Pc_c, Pc_t, Mcx, Mcy) + (h1 or H1.NEUTRA) if Mcx else None
+
+    def por_combo(combo, xs, m3s):
+        Cb = cb(list(zip(xs, m3s)), L)
+        return linha(flexao_forte(sec, E, G, Fy, sec.kz * L, Cb)[0], H1.constantes(sec, E, G, Fy, L, Cb, fator,
+                                                                                    metodo, gama_m))
     if sec.forma == "Pipe":                          # F8: Mnx não depende do Cb
         lin = linha(flexao_forte(sec, E, G, Fy, sec.kz * L, 1.0)[0])
         return None if lin is None else (lin, None)
-    return None, lambda combo, xs, m3s: linha(flexao_forte(sec, E, G, Fy, sec.kz * L, cb(list(zip(xs, m3s)), L))[0])
+    return None, por_combo
 
 
 def razoes_lote(C, P, Mh, M2, M3):
     """H1-1 de cada estação, como no laço de verificar_barra (mesmas operações, mesma ordem)."""
-    tubo, Pc_c, Pc_t, Mcx, Mcy = C
+    tubo, Pc_c, Pc_t, Mcx, Mcy = C[:5]
     t = tubo != 0
     Mrx, Mry = np.where(t, Mh, np.abs(M3)), np.where(t, 0.0, np.abs(M2))
     neg = P < 0
     a = np.where(neg, -P, P) / np.where(neg, Pc_c, Pc_t)
     mx, my = Mrx / Mcx, np.where(Mcy != 0, Mry / Mcy, 0.0)
-    return np.where(a >= 0.2, a + 8 / 9 * (mx + my), a / 2 + mx + my)
+    r = np.where(a >= 0.2, a + 8 / 9 * (mx + my), a / 2 + mx + my)
+    return H1.razoes(C[5:], P, Mrx, Mry, Mcy, my, a, r) if len(C) > 5 else r

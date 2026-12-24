@@ -171,22 +171,22 @@ def test_analise_e_aisc_dos_dois_casos(tmp_path, caso):
     assert set(res) == set(m.barras)
     assert all(0 <= r["razao"] < 1 for r in res.values()) and max(r["razao"] for r in res.values()) > 0.01
     eqs = {r["detalhes"].get("compressao", {}).get("modo", "") for f, r in res.items() if m.barras[f]["secao"].startswith("L")}
-    assert any("E5" in e or "E3" in e for e in eqs)
+    assert any("E3" in e or "E4" in e for e in eqs)
 
 
 def test_aisc_cantoneira_compressao_pura_a_mao():
-    """L 1 1/2" × 1/8", L = 500 mm, Fy 250, ASD: E5 (a) governa — L/ra = 500/11,81 = 42,3 → Lc/r = 72 + 0,75·42,3;
-    Fe = π²E/(Lc/r)², Fcr = 0,658^(Fy/Fe)·Fy, Pc = Fcr·A/1,67."""
+    """L 1 1/2" × 1/8", L = 500 mm, Fy 250, ASD, como o SAP2000 (24/dez): sem a E5; Fe = o menor entre a E3 no eixo z
+    (π²E/(L/rz)²) e a flexo-torção E4; Fcr = 0,658^(Fy/Fe)·Fy, Pc = Fcr·A/1,67; H2-1 (soma linear)."""
     from nucleo.normas.aisc360_16 import Secao, verificar_barra
     s = TP.secao_dict(None, TP.canonico(L1))
     sec = Secao.do_sap(s)
-    ra = (s["I33"] / s["Area"]) ** 0.5
-    klr = 72 + 0.75 * 500 / ra
-    Fe = np.pi ** 2 * 200000 / klr ** 2
-    Pc = 250 * 0.658 ** (250 / Fe) * s["Area"] / 1.67
     est = {"C": [{"x": x, "P": -5000.0, "V2": 0, "V3": 0, "T": 0, "M2": 0.0, "M3": 0.0} for x in (0, 250, 500)]}
     r = verificar_barra(sec, 200000, 0.3, 250, 500, est, "ASD")
-    assert r.razao == pytest.approx(5000 / Pc, rel=1e-6) and "E5" in r.detalhes["compressao"]["modo"]
+    dc = r.detalhes["compressao"]
+    rz = r.detalhes["rz"]
+    assert dc["Fe"] <= np.pi ** 2 * 200000 / (500 / rz) ** 2 * (1 + 1e-12) and "E5" not in dc["modo"]
+    Pc = 250 * 0.658 ** (250 / dc["Fe"]) * dc["Ae"] / 1.67
+    assert r.razao == pytest.approx(5000 / Pc, rel=1e-6) and r.tipo == "H2-1"
     est = {"C": [{"x": x, "P": 0.0, "V2": 0, "V3": 0, "T": 0, "M2": 0.0, "M3": 1e5} for x in (0, 250, 500)]}
     r = verificar_barra(sec, 200000, 0.3, 250, 500, est, "ASD")                  # M3 se divide em w e z (45°)
     assert r.detalhes["Mrx"] == pytest.approx(1e5 / 2 ** 0.5, rel=1e-6)

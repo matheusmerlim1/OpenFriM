@@ -25,7 +25,8 @@ def _sec_mat(m, f: int):
     s = m.secoes.get(m.barras[f]["secao"])
     mat = m.materiais.get((s or {}).get("Material"), {})
     try:
-        return Secao.do_sap(s), mat["E"], mat.get("nu", 0.3), mat["Fy"]
+        from nucleo.sap.props_sap import de_projeto
+        return Secao.do_sap(de_projeto(s, m.barras[f]["secao"])), mat["E"], mat.get("nu", 0.3), mat["Fy"]
     except (KeyError, TypeError):
         return None, None, None, None
 

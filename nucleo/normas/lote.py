@@ -187,6 +187,7 @@ def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> 
     from .aisc360_16 import Secao
     from dataclasses import replace
     from .composto import verificavel
+    from ..sap.props_sap import de_projeto     # propriedades com que o SAP2000 dimensiona (24/dez)
     from .destravado import fatores
     formas = FORMAS_VERIFICADAS + (("Angle",) if norma.startswith("AISC 360") or "14762" in norma else ()) + \
         (("Double Angle",) if norma.startswith("AISC 360") else ())
@@ -204,7 +205,7 @@ def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> 
         L = float(np.linalg.norm(sap.juntas[b["j"]] - sap.juntas[b["i"]]))
         k = tuple(round(x, 6) for x in ks.get(f, (1.0, 1.0, 1.0)))
         if (b["secao"], k) not in secs:              # uma Secao por seção e fatores (ids iguais no lote)
-            base = secs.get(b["secao"]) or Secao.do_sap(s)
+            base = secs.get(b["secao"]) or Secao.do_sap(de_projeto(s, b["secao"]))
             secs.setdefault(b["secao"], base)
             secs[(b["secao"], k)] = replace(base, kx=k[0], ky=k[1], kz=k[2])
         itens.append((secs[(b["secao"], k)], mat["E"], mat["nu"], mat["Fy"], L, f))

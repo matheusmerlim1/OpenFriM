@@ -9,7 +9,8 @@ from nucleo.passo.base import _n
 
 def _secao_norma(s):
     from nucleo.normas.aisc360_16 import Secao
-    return Secao.do_sap(s)
+    from nucleo.sap.props_sap import de_projeto     # como o SAP2000 dimensiona (24/dez)
+    return Secao.do_sap(de_projeto(s))
 
 
 def detalhe_barra(doc: _Doc, proj: Projeto, f: int, r: dict):
@@ -160,12 +161,19 @@ def _detalhe_aisc360(doc, sec, E, Fy, L, r, d, norma):
     a = Pr / Pc if Pc else 0.0
     mx = abs(d["Mrx"]) / d["Mcx"] if d["Mcx"] else 0.0
     my = abs(d["Mry"]) / d["Mcy"] if d.get("Mcy") else 0.0
-    if a >= 0.2:
+    eq = str(r.get("eq", ""))
+    if eq == "H2-1":                                 # cantoneira simples: soma linear nos eixos principais
+        doc.eq(f"P.r/P.c + M.rx/M.cx + M.ry/M.cy = {_n(a, 3)} + {_n(mx, 3)} + {_n(my, 3)} = {_n(r['razao'], 3)}",
+               "  (H2-1; x, y = eixos principais w, z)")
+    elif "H1-2" in eq:                               # H1.3b (fora do plano), M.cx = Cb·Mc com Cb = 1
+        doc.eq(f"max(P.r/P.c*(1.5 - 0.5*P.r/P.c) + (M.rx/M.cx)^2, M.rx/M.cx) = max({_n(a, 3)}*(1.5 - 0.5*{_n(a, 3)}) + "
+               f"{_n(mx, 3)}^2, {_n(mx, 3)}) = {_n(r['razao'], 3)}", "  (H1.3b, H1-2)")
+    elif (eq.endswith("a") if eq.startswith(("H1-1", "H1.3a")) else a >= 0.2):
         doc.eq(f"P.r/P.c + 8/9*(M.rx/M.cx + M.ry/M.cy) = {_n(a, 3)} + 8/9*({_n(mx, 3)} + {_n(my, 3)}) = "
-               f"{_n(r['razao'], 3)}", "  (H1-1a)")
+               f"{_n(r['razao'], 3)}", f"  ({eq if eq.startswith('H1.3a') else 'H1-1a'})")
     else:
         doc.eq(f"P.r/(2*P.c) + (M.rx/M.cx + M.ry/M.cy) = {_n(a, 3)}/2 + {_n(mx, 3)} + {_n(my, 3)} = "
-               f"{_n(r['razao'], 3)}", "  (H1-1b)")
+               f"{_n(r['razao'], 3)}", f"  ({eq if eq.startswith(('H1.3a', 'H1-1b')) else 'H1-1b'})")
 
 
 def _detalhe_nbr(doc, sec, E, Fy, nu, L, r, d):

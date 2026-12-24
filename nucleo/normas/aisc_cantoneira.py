@@ -2,14 +2,14 @@
 cantoneiras — antes a cantoneira era analisada mas ficava sem verificação).
 
 - Tração: D2 (escoamento da seção bruta, Fy·Ag; ruptura da seção líquida depende da ligação — não verificada).
-- Compressão: E3 no eixo principal fraco (r = rz, K = 1) e E5 (a) — esbeltez efetiva de cantoneira ligada por uma aba
-  (barra isolada ou de treliça plana: Lc/r = 72 + 0,75 L/ra ou 32 + 1,25 L/ra, ra = raio geométrico); vale o menor
-  Fcr (conservador também para banzos ligados pelas duas abas). Aba esbelta: E7 (c1 = 0,22, c2 = 1,49).
-  Flexo-torção (E4) só entra para b/t > 0,71·√(E/Fy) — nesse caso fica uma nota (não calculada).
+- Compressão: E3 no eixo principal fraco (r = rz, K = 1) e E4 (flexo-torção nos eixos principais, menor raiz da
+  E4-4), como o SAP2000 — sem a E5 (esbeltez efetiva de cantoneira ligada por uma aba, que o SAP2000 não usa).
+  Aba esbelta: E7 (c1 = 0,22, c2 = 1,49).
 - Flexão nos eixos PRINCIPAIS (o momento M2/M3 da análise é projetado em w e z pelo I23): F10-1 escoamento 1,5·My,
   F10-2/3 flambagem lateral no eixo maior (abas iguais: Mcr = 9·E·A·rz·t·Cb/(8·Lb); abas desiguais: F10-5 com βw = 0,
   aproximação) e F10-6/7 flambagem local da aba (Sc = módulo elástico até a ponta).
-- Interação H1-1 com os momentos nos eixos principais (x = w maior, y = z menor)."""
+- Interação H2-1 (soma linear das razões; seção assimétrica) com os momentos nos eixos principais (x = w maior,
+  y = z menor), Cb ≤ 1,5 — como o SAP2000 (24/dez: compressão sem a E5, flexo-torção E4, eixos w/z do SAP2000)."""
 from __future__ import annotations
 
 import math
@@ -34,9 +34,11 @@ def _contorno(sec):
 
 def principais(sec, I23: float):
     """[(I, S até a fibra extrema, vetor do eixo em (n2, n3))] do eixo maior (w) e do menor (z)."""
-    K = np.array([[sec.Iy, -I23], [-I23, sec.Ix]])                 # I_n = nᵀ K n, n = (n2, n3)
+    # I_n = nᵀ K n, n = (n2, n3); I23 na convenção do SAP2000 (o do modelo), com o contorno espelhado em 2 — 24/dez:
+    # com −I23 e o contorno direto os eixos w e z saíam trocados em relação aos do SAP2000 (MrMajorDsgn/MrMinorDsgn)
+    K = np.array([[sec.Iy, I23], [I23, sec.Ix]])
     val, vec = np.linalg.eigh(K)
-    pts = _contorno(sec)
+    pts = _contorno(sec) * [1.0, -1.0]
     out = []
     for k in (1, 0):                                               # maior, depois menor
         n2, n3 = vec[:, k]
@@ -45,13 +47,39 @@ def principais(sec, I23: float):
     return out
 
 
-def compressao(sec, E, Fy, L, rz) -> tuple[float, dict]:
-    ra = math.sqrt(min(sec.Ix, sec.Iy) / sec.A)
-    lr = L / ra
-    ef = (72 + 0.75 * lr if lr <= 80 else 32 + 1.25 * lr)
-    cands = [(L / rz, "E3 (eixo z)"), (min(ef, 200.0), "E5 (a) (ligada por uma aba)")]
-    klr, modo = max(cands)
-    Fe = math.pi ** 2 * E / klr ** 2
+def _fe_flexo_torcao(sec, E, G, L, eixos) -> float:
+    """Fe de flexo-torção (E4-4: menor raiz da cúbica; abas iguais = E4-3) nos eixos principais, com KL = L nos dois
+    (o máximo de L22 e L33, como o SAP2000) e o centro de cisalhamento no encontro das linhas médias das abas."""
+    (Iw, _, nw), (Iz, _, nz) = eixos
+    d, b, tf, tw = sec.d, sec.bf or sec.d, sec.tf or sec.tw, sec.tw or sec.tf
+    h, w = d / 2, b / 2
+    a1, a2 = (b - tw) * tf, d * tw                               # aba de baixo (sem o canto) e a vertical inteira
+    zc = (a1 * (-w + (b - tw) / 2) + a2 * (w - tw / 2)) / (a1 + a2)
+    yc = (a1 * (-h + tf / 2) + a2 * 0.0) / (a1 + a2)
+    sc = np.array([w - tw / 2 - zc, -h + tf / 2 - yc])           # (z ao longo de 3, y ao longo de 2) − centroide
+    v = np.array([-sc[1], sc[0]])                                # (n2, n3), contorno espelhado em 2 (principais)
+    xo, yo = float(v @ nw), float(v @ nz)
+    A = sec.A
+    ro2 = xo ** 2 + yo ** 2 + (Iw + Iz) / A
+    Fex, Fey = math.pi ** 2 * E * Iw / (A * L ** 2), math.pi ** 2 * E * Iz / (A * L ** 2)
+    Fez = (math.pi ** 2 * E * (sec.Cw or 0.0) / L ** 2 + G * sec.J) / (A * ro2)
+    cx, cy = xo ** 2 / ro2, yo ** 2 / ro2
+    # (F − Fex)(F − Fey)(F − Fez) − F²(F − Fey)·cx − F²(F − Fex)·cy = 0
+    p = np.polysub(np.polymul(np.polymul([1, -Fex], [1, -Fey]), [1, -Fez]),
+                   np.polyadd(np.polymul([cx, 0, 0], [1, -Fey]), np.polymul([cy, 0, 0], [1, -Fex])))
+    raizes = [r.real for r in np.roots(p) if abs(r.imag) < 1e-9 * max(1.0, abs(r)) and r.real > 0]
+    return min(raizes) if raizes else math.inf
+
+
+def compressao(sec, E, Fy, L, rz, G=None, eixos=None) -> tuple[float, dict]:
+    """E3 no eixo principal fraco (r = rz) e E4 (flexo-torção), como o SAP2000 (24/dez: a E5 — esbeltez efetiva de
+    cantoneira ligada por uma aba — não entra no SAP2000; com ela a razão dos banzos saía até 30 % acima)."""
+    klr = L / rz
+    Fe, modo = math.pi ** 2 * E / klr ** 2, "E3 (eixo z)"
+    if G and eixos:
+        fet = _fe_flexo_torcao(sec, E, G, L, eixos)
+        if fet < Fe:
+            Fe, modo = fet, "E4 (flexo-torção)"
     Fcr = _fcr(Fy, Fe)
     Ae = sec.A
     lam_r = 0.45 * math.sqrt(E / Fy)
@@ -62,8 +90,6 @@ def compressao(sec, E, Fy, L, rz) -> tuple[float, dict]:
             be = b * (1 - 0.22 * math.sqrt(Fel / Fcr)) * math.sqrt(Fel / Fcr)
             Ae -= (b - be) * t
     dc = {"Fe": Fe, "Fcr": Fcr, "Ae": Ae, "modo": modo, "KL/r": klr}
-    if max(sec.d / sec.tw, sec.bf / sec.tf) > 0.71 * math.sqrt(E / Fy):
-        dc["nota"] = "b/t > 0,71·√(E/Fy): flexo-torção (E4) não calculada"
     return Fcr * Ae, dc
 
 
@@ -91,27 +117,26 @@ def flexao(sec, E, Fy, Lb, Cb, I, S, maior: bool, rz) -> tuple[float, dict]:
 
 
 def verificar(sec, E: float, nu: float, Fy: float, L: float, estacoes: dict, fator, resultado, cb) -> object:
-    """Razão máxima (H1-1 nos eixos principais) da cantoneira; fator(k) = 1/Ω ou φ; resultado = classe
+    """Razão máxima (H2-1 nos eixos principais) da cantoneira; fator(k) = 1/Ω ou φ; resultado = classe
     Resultado; cb = função Cb(momentos, L) de aisc360_16."""
     (Iw, Sw, nw), (Iz, Sz, nz) = principais(sec, getattr(sec, "I23", 0.0))
     rz = math.sqrt(Iz / sec.A)
-    Pnc, dc = compressao(sec, E, Fy, L, rz)
+    eixos = principais(sec, getattr(sec, "I23", 0.0))
+    Pnc, dc = compressao(sec, E, Fy, L, rz, E / (2 * (1 + nu)), eixos)
     Pc_c, Pc_t = fator("c") * Pnc, fator("t") * Fy * sec.A
     Mnz, dz = flexao(sec, E, Fy, L, 1.0, Iz, Sz, False, rz)
     Mcz = fator("b") * Mnz
     melhor = resultado()
     for combo, pts in estacoes.items():
         Mw_x = [(p["x"], p["M2"] * nw[0] + p["M3"] * nw[1]) for p in pts]
-        Cb = cb(Mw_x, L)
+        Cb = min(cb(Mw_x, L), 1.5)                   # F10: Cb ≤ 1,5 (o SAP2000 limita assim)
         Mnw, dw = flexao(sec, E, Fy, L, Cb, Iw, Sw, True, rz)
         Mcw = fator("b") * Mnw
         for p, (_, mw) in zip(pts, Mw_x):
             P = p["P"]
             Pr, Pc = (-P, Pc_c) if P < 0 else (P, Pc_t)
             Mrw, Mrz = abs(mw), abs(p["M2"] * nz[0] + p["M3"] * nz[1])
-            a = Pr / Pc
-            mx, my = Mrw / Mcw, Mrz / Mcz
-            r, eq = (a + 8 / 9 * (mx + my), "H1-1a") if a >= 0.2 else (a / 2 + mx + my, "H1-1b")
+            r, eq = Pr / Pc + Mrw / Mcw + Mrz / Mcz, "H2-1"     # seção assimétrica: H2-1 (soma linear), como o SAP2000
             if r > melhor.razao:
                 melhor = resultado(r, eq, p["x"], combo, {
                     "Pr": P, "Pc": Pc * (-1 if P < 0 else 1), "Mrx": Mrw, "Mcx": Mcw, "Mry": Mrz, "Mcy": Mcz,

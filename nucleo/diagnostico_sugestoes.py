@@ -78,6 +78,7 @@ def proximo_perfil(proj, f: int, r: dict, pts: dict | None = None, inercia_min: 
     {perfil, familia, razao, area_atual, area, acrescimo (%)} ou None."""
     from nucleo.edicao.secoes import catalogo, secao_catalogo
     from nucleo.normas.aisc360_16 import Secao
+    from nucleo.sap.props_sap import de_projeto
     pts = estacoes_todas(proj, f) if pts is None else pts
     nome, s, cands = _familia(proj, f)
     if not cands or not s.get("Area") or s.get("Concreto"):      # concreto: a saída é armadura, não perfil de aço
@@ -88,7 +89,7 @@ def proximo_perfil(proj, f: int, r: dict, pts: dict | None = None, inercia_min: 
     for k in acima[:MAX_CANDIDATOS]:
         try:
             sd = secao_catalogo(k, s.get("Material", ""))
-            sec = Secao.do_sap(sd)
+            sec = Secao.do_sap(de_projeto(sd, k))           # como o SAP2000 dimensiona o perfil trocado (r24)
         except (KeyError, TypeError, ValueError, ZeroDivisionError):
             continue
         if inercia_min and float(sd.get("I33", 0.0)) < inercia_min:

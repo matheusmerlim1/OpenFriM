@@ -19,10 +19,12 @@ def _cb_antigo(momentos, L):
                 t = 0 if xs[k + 1] == xs[k] else (x - xs[k]) / (xs[k + 1] - xs[k])
                 return ms[k] + t * (ms[k + 1] - ms[k])
         return ms[-1]
-    Mmax = max(abs(m) for m in ms)
-    if Mmax < 1e-9:
+    if max(abs(m) for m in ms) < 1e-9:
         return 1.0
     MA, MB, MC = (abs(m_em(L * f)) for f in (0.25, 0.5, 0.75))
+    Mmax = max(abs(ms[0]), abs(ms[-1]), MA, MB, MC)   # r24: Mmax nas pontas e nos quartos, como o SAP2000
+    if Mmax < 1e-9:
+        return 1.0
     return min(12.5 * Mmax / (2.5 * Mmax + 3 * MA + 4 * MB + 3 * MC), 3.0)
 
 

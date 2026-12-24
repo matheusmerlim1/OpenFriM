@@ -118,3 +118,26 @@ def modificadores(s: dict, sap: dict) -> dict:
         if abs(r - 1) > 1e-6:
             out[mk] = r
     return out
+
+
+def de_projeto(s: dict, nome: str | None = None) -> dict:
+    """Seção como o SAP2000 a DIMENSIONA: os modificadores só valem na análise, o dimensionamento usa as propriedades
+    da própria seção no SAP2000 — perfil AISC da biblioteca (FromFile) = as tabeladas; os demais (Gerdau, VS, tubo
+    retangular, cantoneira, U…) = as recalculadas pelas dimensões, sem raio de concordância (A, I, J, S, Z, Cw).
+    24/dez: W200X26.6-GERDAU com Z e J do catálogo dava razão 7 % abaixo da do SAP2000 (contra a segurança).
+    Só perfil I (conferido contra o SAP2000 26: W Gerdau igual a 0,01 %); U, tubo retangular, cantoneira e tubo
+    continuam com as do catálogo até serem conferidos (no catálogo do SOLIDWORKS a mudança passaria de 50 % em U e
+    perfis de mesa inclinada — pendente de decisão)."""
+    if not isinstance(s, dict) or s.get("Shape") != "I/Wide Flange":
+        return s
+    from nucleo.edicao.exportar_sap import secao_para_sap
+    try:
+        p = secao_para_sap(nome or str(s.get("SectionName", "")), s)
+    except (KeyError, TypeError, ValueError):
+        return s
+    if p.get("FromFile"):
+        return s
+    out = dict(s)
+    out.update({k: p[k] for k in ("Area", "I33", "I22", "TorsConst", "AS2", "AS3", "S33Top", "S33Bot", "S22Left",
+                                  "S22Right", "Z33", "Z22", "Cw", "S33", "S22") if k in p})
+    return out
