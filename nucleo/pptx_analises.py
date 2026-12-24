@@ -128,7 +128,17 @@ def slide_analise(ap, titulo: str, cab: str, vistas: list[tuple[str, str]], leg:
 
 def legenda_png(leg: dict, arq, altura_px: int = 520) -> str:
     """A mesma escala de cores (faixas, valores das marcas, '> 1', máx./mín.) como imagem PNG — para o Word e o
-    SMath, onde não há formas editáveis como no PowerPoint."""
+    SMath, onde não há formas editáveis como no PowerPoint. A mesma escala já feita vem do cache (nucleo.legenda_cache,
+    r26): os mesmos bytes."""
+    import io
+    from pathlib import Path
+    from . import legenda_cache as LC
+    from .png_fundo import _escrever
+    ch = LC.chave(leg, altura_px)
+    dados = LC.ler(ch)
+    if dados is not None:
+        _escrever(dados, Path(arq))
+        return str(arq)
     import matplotlib
     matplotlib.use("Agg")
     from matplotlib import pyplot as plt
@@ -157,8 +167,11 @@ def legenda_png(leg: dict, arq, altura_px: int = 520) -> str:
     ax.text(0.1, base - 0.1, leg.get("maxmin_txt", ""), va="top", fontsize=9)
     from nucleo.idioma.documentos import traduzir_figura
     traduzir_figura(fig)
-    fig.savefig(str(arq), dpi=dpi, facecolor="white")
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=dpi, facecolor="white")
     plt.close(fig)
+    _escrever(buf.getvalue(), Path(arq))
+    LC.gravar(ch, buf.getvalue())
     return str(arq)
 
 

@@ -136,6 +136,8 @@ class RelatorioMixin(ImagensFiguraMixin):
         try:
             from interface.janela import plotter_lote as PL
             pilha.enter_context(PL.lote(self))            # figuras do Word e do PowerPoint: um plotter por tamanho
+            from nucleo import legenda_cache as LC
+            pilha.enter_context(LC.ativa(CD.pasta(self.proj)))   # escalas de cores iguais: do cache (r26)
             varias = self._verificar_normas(dados, pilha, saidas, analise)   # normas do relatório (21/dez)
             if dados.get("verificar") and not getattr(self, "aisc", None) and "word" in saidas \
                     and R.tem(dados.get("conteudo"), "desloc"):
