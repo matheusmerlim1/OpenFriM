@@ -92,7 +92,9 @@ def aplicar_sw(doc, fm, plano: dict, arr, log=lambda t: None, chamar=_metodo) ->
     linhas = {f: (p1, p2) for mb, L in plano["membros"].items() for f, (p1, p2, _) in zip(plano["barras"][mb], L)}
     feitos = 0
     for ap in aparos:
-        corpos = [_disp(c) for c in (chamar(doc, "GetBodies2", 0, False) or [])]             # swSolidBody (de novo: o corte troca os corpos)
+        # swSolidBody (de novo: o corte troca os corpos); com sw_gravar._call (Invoke direto, r25) o corpo fica cru —
+        # embrulhar cada um pedia a informação de tipo dele ao SOLIDWORKS
+        corpos = [c if chamar is not _metodo else _disp(c) for c in (chamar(doc, "GetBodies2", 0, False) or [])]
         caixas = [list(chamar(c, "GetBodyBox")) for c in corpos]
 
         def sw(fs):

@@ -28,8 +28,10 @@ import numpy as np
 
 SNAPS = (9, 60, 249, 266, 275, 276)      # capturas do esboço desligadas durante a criação (como o Gerador NWD)
 SW_TEXTO, SW_SUBSTITUIR = 30, 1          # swCustomInfoText, swCustomPropertyReplaceValue
-EQUIVALENTES = {"A36": ("solidworks materials", "ASTM A36 Steel"), "S355": ("SolidWorks DIN Materials", "1.0045 (S355JR)"),
-                "S235": ("SolidWorks DIN Materials", "1.0038 (S235JRG2)"), "AISI1020": ("solidworks materials", "AISI 1020")}
+EQUIVALENTES = {"A36": ("solidworks materials", "ASTM A36 Steel"),
+                "S355": ("SolidWorks DIN Materials", "1.0045 (S355JR)"),
+                "S235": ("SolidWorks DIN Materials", "1.0038 (S235JRG2)"),
+                "AISI1020": ("solidworks materials", "AISI 1020")}
 
 
 # ---------------------------------------------------------------- geometria (sem SOLIDWORKS)
@@ -132,11 +134,11 @@ def material_sw(nome: str) -> tuple[str, str] | None:
 # ---------------------------------------------------------------- SOLIDWORKS (COM)
 
 def _call(obj, nome, *args):
-    """Chama MÉTODO mesmo quando o pywin32 o confunde com propriedade."""
-    import pythoncom
+    """Chama MÉTODO mesmo quando o pywin32 o confunde com propriedade (DISPID guardado por nome — sw_invoca, r25:
+    cada nome aqui é de uma interface só)."""
     import win32com.client
-    o = obj._oleobj_
-    r = o.Invoke(o.GetIDsOfNames(nome), 0, pythoncom.DISPATCH_METHOD, True, *args)
+    from . import sw_invoca as I
+    r = I.metodo(obj, "gravar", nome, *args)
     return win32com.client.Dispatch(r) if type(r).__name__ == "PyIDispatch" else r
 
 
@@ -183,6 +185,7 @@ def segmentos_perfil(anel_mm: list) -> tuple[list, list]:
 def gravar_perfil(sw, anel_mm: list, arquivo: Path) -> str:
     """Perfil de soldagem (.sldlfp) com o contorno no plano frontal (origem = linha do membro). Devolve a configuração
     a passar ao membro: "" — com uma configuração só, o SOLIDWORKS não aceita o nome dela ("default")."""
+    from . import sw_invoca as I
     from .sw_com import prop
     doc = _nova_peca(sw)
     try:
@@ -193,9 +196,11 @@ def gravar_perfil(sw, anel_mm: list, arquivo: Path) -> str:
         skm.AddToDB, skm.AutoSolve = True, False
         linhas, circulos = segmentos_perfil(anel_mm)
         for c, raio in circulos:
-            skm.CreateCircleByRadius(float(c[0]) / 1000.0, float(c[1]) / 1000.0, 0.0, raio / 1000.0)
+            I.chamar(skm, "skm", "CreateCircleByRadius", float(c[0]) / 1000.0, float(c[1]) / 1000.0, 0.0,
+                     raio / 1000.0)
         for a, b in linhas:
-            skm.CreateLine(float(a[0]) / 1000.0, float(a[1]) / 1000.0, 0.0, float(b[0]) / 1000.0, float(b[1]) / 1000.0, 0.0)
+            I.chamar(skm, "skm", "CreateLine", float(a[0]) / 1000.0, float(a[1]) / 1000.0, 0.0,
+                     float(b[0]) / 1000.0, float(b[1]) / 1000.0, 0.0)
         skm.AddToDB, skm.AutoSolve = False, True
         skm.InsertSketch(True)
         arquivo.parent.mkdir(parents=True, exist_ok=True)
@@ -222,7 +227,8 @@ def _datacard(doc, arquivo: Path, titulo: str, mat_txt: str | None, plano: dict)
     mat = f'"SW-Material@{nome}"' if mat_txt is None else mat_txt
     spec = "Estrutura metálica — " + ", ".join(sorted(set(plano["secao_de"].values())))
     _props(doc.Extension.CustomPropertyManager(""), [
-        ("Title", titulo), ("TitlePT", titulo), ("Spec", spec), ("SpecPT", spec), ("Material", mat), ("MaterialPT", mat),
+        ("Title", titulo), ("TitlePT", titulo), ("Spec", spec), ("SpecPT", spec),
+        ("Material", mat), ("MaterialPT", mat),
         ("Mass", f'"SW-Mass@{nome}"'), ("Description", "Gerado pelo OpenFriM")])
     n = 0
     f = prop(doc, "FirstFeature")
@@ -264,6 +270,7 @@ def gravar_sldprt(m, caminho: str | Path, log=lambda t: None, pid: int | None = 
     (aberto e fechado aqui se não estava aberto). Devolve {"arquivo", "membros", "barras", "perfis", "material"}."""
     import pythoncom
     from . import sw_com, sw_proprio
+    from . import sw_invoca as I
     from .sw_com import prop
     caminho = Path(caminho).resolve()
     plano = planejar(m)
@@ -285,54 +292,55 @@ def gravar_sldprt(m, caminho: str | Path, log=lambda t: None, pid: int | None = 
             sw.SetUserPreferenceToggle(k, False)
         doc = _nova_peca(sw)
         try:
-            fm, skm = doc.FeatureManager, doc.SketchManager
-            _call(fm, "InsertWeldmentFeature")
-            doc.ClearSelection2(True)
-            skm.Insert3DSketch(True)
-            skm.AddToDB, skm.AutoSolve = True, False
-            segs = {nome: [skm.CreateLine(*(p1 / 1000.0), *(p2 / 1000.0)) for p1, p2, _ in L]
-                    for nome, L in plano["membros"].items()}
-            skm.AddToDB, skm.AutoSolve = False, True
-            skm.Insert3DSketch(True)
-            for nome, L in plano["membros"].items():
-                grupos = []
-                for sg, (_, _, ang) in zip(segs[nome], L):
-                    g = _call(fm, "CreateStructuralMemberGroup")
-                    g.Segments = _arr([sg])
-                    g.Angle = float(ang)
+            with I.SemRedesenho(sw, doc):     # sem redesenhar vista/árvore durante a criação (r25)
+                fm, skm = doc.FeatureManager, doc.SketchManager
+                _call(fm, "InsertWeldmentFeature")
+                doc.ClearSelection2(True)
+                skm.Insert3DSketch(True)
+                skm.AddToDB, skm.AutoSolve = True, False
+                segs = {nome: [I.chamar(skm, "skm", "CreateLine", *(p1 / 1000.0), *(p2 / 1000.0))
+                               for p1, p2, _ in L] for nome, L in plano["membros"].items()}
+                skm.AddToDB, skm.AutoSolve = False, True
+                skm.Insert3DSketch(True)
+                for nome, L in plano["membros"].items():
+                    grupos = []
+                    for sg, (_, _, ang) in zip(segs[nome], L):
+                        g = _call(fm, "CreateStructuralMemberGroup")
+                        g.Segments = _arr([sg])
+                        g.Angle = float(ang)
+                        try:
+                            g.ApplyCornerTreatment = False
+                        except Exception:  # noqa: BLE001
+                            pass
+                        grupos.append(g)
+                    doc.ClearSelection2(True)
+                    arq, cfg = libs[plano["perfil_de"][nome]]
+                    fe = _call(fm, "InsertStructuralWeldment5", str(arq), 1, True, _arr(grupos), cfg)
+                    if fe is None:
+                        raise RuntimeError(f"o SOLIDWORKS não criou o membro estrutural {nome}")
                     try:
-                        g.ApplyCornerTreatment = False
+                        fe.Name = nome_arquivo(nome)
                     except Exception:  # noqa: BLE001
                         pass
-                    grupos.append(g)
-                doc.ClearSelection2(True)
-                arq, cfg = libs[plano["perfil_de"][nome]]
-                fe = _call(fm, "InsertStructuralWeldment5", str(arq), 1, True, _arr(grupos), cfg)
-                if fe is None:
-                    raise RuntimeError(f"o SOLIDWORKS não criou o membro estrutural {nome}")
-                try:
-                    fe.Name = nome_arquivo(nome)
-                except Exception:  # noqa: BLE001
-                    pass
-                log(f"membro estrutural {nome}: {len(L)} barra(s)")
-            from .sw_aparar import aplicar_sw
-            for t in plano["avisos_aparos"]:
-                log("aviso: " + t)
-            aplicar_sw(doc, fm, plano, _arr, log, _call)
-            mats = Counter(plano["material"][n] for n in plano["membros"] for _ in plano["membros"][n])
-            mat_modelo = mats.most_common(1)[0][0] if mats else ""
-            eq = material_sw(mat_modelo) if mat_modelo else None
-            mat_txt = None
-            if eq:
-                _call(doc, "SetMaterialPropertyName2", "", eq[0], eq[1])
-            else:
-                mat_txt = mat_modelo or "-"
-            if len(mats) > 1:
-                log("aviso: a peça leva um material só (" + (eq[1] if eq else mat_modelo) + "); no modelo há "
-                    + ", ".join(sorted(mats)))
-            _call(doc, "ForceRebuild3", False)
-            n_itens = _datacard(doc, caminho, caminho.stem, mat_txt, plano)
-            _call(doc, "ForceRebuild3", False)
+                    log(f"membro estrutural {nome}: {len(L)} barra(s)")
+                from .sw_aparar import aplicar_sw
+                for t in plano["avisos_aparos"]:
+                    log("aviso: " + t)
+                aplicar_sw(doc, fm, plano, _arr, log, _call)
+                mats = Counter(plano["material"][n] for n in plano["membros"] for _ in plano["membros"][n])
+                mat_modelo = mats.most_common(1)[0][0] if mats else ""
+                eq = material_sw(mat_modelo) if mat_modelo else None
+                mat_txt = None
+                if eq:
+                    _call(doc, "SetMaterialPropertyName2", "", eq[0], eq[1])
+                else:
+                    mat_txt = mat_modelo or "-"
+                if len(mats) > 1:
+                    log("aviso: a peça leva um material só (" + (eq[1] if eq else mat_modelo) + "); no modelo há "
+                        + ", ".join(sorted(mats)))
+                _call(doc, "ForceRebuild3", False)
+                n_itens = _datacard(doc, caminho, caminho.stem, mat_txt, plano)
+                _call(doc, "ForceRebuild3", False)
             caminho.parent.mkdir(parents=True, exist_ok=True)
             e = doc.SaveAs3(str(caminho), 0, 1)
             if e or not caminho.exists():

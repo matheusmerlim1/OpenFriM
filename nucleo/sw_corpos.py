@@ -33,7 +33,8 @@ def volume_centro(tri: np.ndarray) -> tuple[float, np.ndarray]:
 
 
 def faces_planas(tri: np.ndarray) -> list[dict]:
-    """Grupos de triângulos no mesmo plano com a mesma normal: [{"n", "d" (n·p), "area", "idx"}], maior área primeiro."""
+    """Grupos de triângulos no mesmo plano com a mesma normal: [{"n", "d" (n·p), "area", "idx"}], maior área
+    primeiro."""
     n, a = _normais_areas(tri)
     ok = a > 1e-9
     grupos: dict = {}
@@ -215,6 +216,8 @@ def corpos_do_doc(doc, log=lambda t: None, dos_membros: set | None = None) -> li
     """Corpos sólidos visíveis que não são de membro estrutural, já classificados. dos_membros = nomes dos corpos
     dos membros (lidos junto com a malha deles); sem ele, procura face a face (lento: ~40 s numa peça grande)."""
     from .sw_com import _material, prop
+    from . import sw_invoca as I
+    from .sw_malha import malha_corpo
     f = None if dos_membros is not None else prop(doc, "FirstFeature")
     dos_membros = set(dos_membros or ())
     while f is not None:
@@ -226,12 +229,11 @@ def corpos_do_doc(doc, log=lambda t: None, dos_membros: set | None = None) -> li
                     pass
         f = prop(f, "GetNextFeature")
     out = []
-    for b in prop(doc, "GetBodies2", 0, True) or ():                    # 0 = swSolidBody, só visíveis
-        nome = str(prop(b, "Name"))
+    for b in I.chamar(doc, "doc", "GetBodies2", 0, True) or ():        # 0 = swSolidBody, só visíveis (cru, r25)
+        nome = str(I.chamar(b, "corpo", "Name"))
         if nome in dos_membros:
             continue
-        ts = [np.asarray(t, float).reshape(-1, 3, 3) * 1000 for fc in prop(b, "GetFaces") or ()
-              for t in [prop(fc, "GetTessTriangles", True)] if t]
+        ts = malha_corpo(b)
         if not ts:
             continue
         try:

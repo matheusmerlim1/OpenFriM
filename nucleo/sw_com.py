@@ -9,14 +9,15 @@ contorno do sólido num plano perpendicular no meio dela (malha das faces do mem
 o espelhamento e a posição da linha no perfil. Material: o do corpo (lista de corte) ou o da peça."""
 from __future__ import annotations
 
-import math
 from pathlib import Path
 
-import numpy as np
+from . import sw_invoca as I
+from .sw_corte import caixas, corte, corte_corpos
+from .sw_malha import triangulos
+from .sw_membro import PASSO_ARCO, _esboco_para_modelo, _membro, _ponto, linhas_do_segmento, segmentos_perfil
 
-from .sw_corte import caixas, corte, corte_corpos   # noqa: F401 — corte reexportado (corte do sólido)
-
-PASSO_ARCO = 10.0                    # graus: arco do esboço vira trechos retos de até 10° (como membro_arcos)
+__all__ = ["caixas", "corte", "corte_corpos", "triangulos", "PASSO_ARCO", "_esboco_para_modelo", "_membro", "_ponto",
+           "linhas_do_segmento", "segmentos_perfil"]   # reexportados (corte e malha do sólido, leitura do membro)
 
 
 # ---------------------------------------------------------------- COM
@@ -94,105 +95,6 @@ def disponivel() -> bool:
         return False
 
 
-# ---------------------------------------------------------------- esboço do perfil
-
-def segmentos_perfil(sk) -> list:
-    """Linhas e arcos do esboço do perfil em mm (coordenadas do esboço), numa chamada cada (GetLines2/GetArcs2).
-    Estilo ≠ contínuo = linha de centro/construção → ignorada."""
-    out = []
-    L = prop(sk, "GetLines2", 1) or ()
-    for i in range(0, len(L), 12):
-        v = L[i:i + 12]
-        if v[2] != 0:
-            continue
-        out.append(["L"] + [round(x * 1000, 4) for x in (v[6], v[7], v[9], v[10])])
-    A = prop(sk, "GetArcs2") or ()
-    for i in range(0, len(A), 16):
-        v = A[i:i + 16]
-        if v[2] != 0:
-            continue
-        s, e, c = (v[6], v[7]), (v[9], v[10]), (v[12], v[13])
-        if abs(s[0] - e[0]) < 1e-9 and abs(s[1] - e[1]) < 1e-9:
-            r = math.hypot(s[0] - c[0], s[1] - c[1])
-            out.append(["C", round(c[0] * 1000, 4), round(c[1] * 1000, 4), round(r * 1000, 4)])
-        else:
-            out.append(["A"] + [round(x * 1000, 4) for x in (*s, *e, *c)] + [int(v[15])])
-    return out
-
-
-# ---------------------------------------------------------------- linhas dos grupos
-
-def _esboco_para_modelo(sk):
-    """Função ponto do esboço (m) → modelo (mm). Esboço 3D: identidade."""
-    try:
-        if prop(sk, "Is3D"):
-            return lambda p: np.asarray(p, float) * 1000
-        a = np.array(prop(prop(sk, "ModelToSketchTransform"), "ArrayData"), float)
-    except Exception:  # noqa: BLE001
-        return lambda p: np.asarray(p, float) * 1000
-    R, t, s = a[:9].reshape(3, 3), a[9:12], a[12] or 1.0
-    Ri = np.linalg.inv(R)
-    return lambda p: ((np.asarray(p, float) - t) @ Ri / s) * 1000
-
-
-def _ponto(p):
-    return (prop(p, "X"), prop(p, "Y"), prop(p, "Z"))
-
-
-def linhas_do_segmento(seg) -> list[tuple[np.ndarray, np.ndarray]]:
-    """Segmento do grupo → [(a, b)] em mm no modelo (arco: trechos retos de até PASSO_ARCO)."""
-    import win32com.client
-    d = win32com.client.dynamic.Dispatch(seg._oleobj_)
-    para = _esboco_para_modelo(prop(seg, "GetSketch"))
-    tipo = prop(seg, "GetType")
-    if tipo == 0:                                                       # linha
-        return [(para(_ponto(prop(d, "GetStartPoint2"))), para(_ponto(prop(d, "GetEndPoint2"))))]
-    if tipo == 1:                                                       # arco
-        c = para(_ponto(prop(d, "GetCenterPoint2")))
-        a = para(_ponto(prop(d, "GetStartPoint2")))
-        b = para(_ponto(prop(d, "GetEndPoint2")))
-        u, v = a - c, b - c
-        r = float(np.linalg.norm(u))
-        normal = np.cross(u, v)
-        if np.linalg.norm(normal) < 1e-9 * r * r:                     # semicírculo: normal pelo sentido do arco
-            normal = np.array(prop(d, "GetNormalVector") or (0, 0, 1), float)
-        normal /= np.linalg.norm(normal)
-        try:
-            sentido = int(prop(d, "Direction"))                       # 1 anti-horário em torno da normal do esboço
-        except Exception:  # noqa: BLE001
-            sentido = 1
-        ang = math.atan2(float(np.cross(u, v) @ normal), float(u @ v))
-        if sentido < 0:
-            ang = ang - 2 * math.pi if ang > 0 else ang
-        elif ang < 0:
-            ang += 2 * math.pi
-        k = max(1, int(math.ceil(abs(math.degrees(ang)) / PASSO_ARCO)))
-        w = np.cross(normal, u)
-        pts = [c + u * math.cos(ang * i / k) + w * math.sin(ang * i / k) for i in range(k + 1)]
-        return list(zip(pts[:-1], pts[1:]))
-    return []
-
-
-# ---------------------------------------------------------------- corte do sólido
-
-def triangulos(feat, nomes: set | None = None) -> list[np.ndarray]:
-    """Malha das faces do recurso, por corpo sólido: [(n, 3, 3) em mm] (cada linha do membro costuma virar um corpo).
-    nomes: recebe os nomes dos corpos (corpos_do_doc não precisa procurar face a face de novo)."""
-    por = {}
-    for fc in prop(feat, "GetFaces") or ():
-        t = prop(fc, "GetTessTriangles", True)
-        if not t:
-            continue
-        try:
-            chave = str(prop(prop(fc, "GetBody"), "Name"))
-        except Exception:  # noqa: BLE001
-            chave = ""
-        por.setdefault(chave, []).append(np.asarray(t, float).reshape(-1, 3, 3) * 1000)
-    if nomes is not None:
-        nomes |= set(por)
-    return [np.vstack(v) for v in por.values()]
-
-
 # ---------------------------------------------------------------- material
 
 def _material(obj, config: str = "") -> str:
@@ -200,7 +102,7 @@ def _material(obj, config: str = "") -> str:
     import win32com.client
     from win32com.client import VARIANT
     try:
-        d = win32com.client.dynamic.Dispatch(obj._oleobj_)
+        d = win32com.client.dynamic.Dispatch(getattr(obj, "_oleobj_", obj))
     except Exception:  # noqa: BLE001
         return ""
     for nome in ("GetMaterialPropertyName2", "GetMaterialPropertyName"):
@@ -257,11 +159,11 @@ def ler_doc(doc, log=lambda t: None, feitos: dict | None = None) -> dict:
     feitos = {} if feitos is None else feitos
     mat_peca = _material(doc)
     ordem = []
-    try:
-        f = prop(doc, "FirstFeature")
+    try:                                    # recursos crus pelo Invoke direto (sw_invoca, r25)
+        f = I.chamar(doc, "doc", "FirstFeature")
         while f is not None:
-            if prop(f, "GetTypeName2") == "WeldMemberFeat":
-                nome = prop(f, "Name")
+            if I.chamar(f, "recurso", "GetTypeName2") == "WeldMemberFeat":
+                nome = I.chamar(f, "recurso", "Name")
                 ordem.append(nome)
                 if nome not in feitos:
                     try:
@@ -272,7 +174,7 @@ def ler_doc(doc, log=lambda t: None, feitos: dict | None = None) -> dict:
                             raise SolidworksCaiu(nome) from ex
                         feitos[nome] = {"recurso": nome, "perfil": "", "segs": [], "barras": [], "erro": str(ex)}
                         log(f"{nome}: não lido ({ex})")
-            f = prop(f, "GetNextFeature")
+            f = I.chamar(f, "recurso", "GetNextFeature")
     except SolidworksCaiu:
         raise
     except Exception as ex:  # noqa: BLE001
@@ -290,50 +192,6 @@ def ler_doc(doc, log=lambda t: None, feitos: dict | None = None) -> dict:
         log(f"corpos que não são membros: não lidos ({ex})")
     return {"arquivo": str(prop(doc, "GetPathName")), "material": mat_peca,
             "membros": [feitos[n] for n in ordem if n in feitos], "corpos": corpos}
-
-
-def _membro(f, mat_peca, P) -> dict:
-    d = prop(f, "GetDefinition")
-    segs = []
-    sub = prop(f, "GetFirstSubFeature")
-    while sub is not None:
-        if prop(sub, "GetTypeName2") == "ProfileFeature":
-            segs = segmentos_perfil(prop(sub, "GetSpecificFeature2"))
-            break
-        sub = prop(sub, "GetNextSubFeature")
-    tam = 0.0
-    if segs:
-        try:
-            pts = np.vstack(P.aneis_de_segmentos(segs))
-            tam = float(np.linalg.norm(np.ptp(pts, axis=0)))
-        except ValueError:
-            tam = 0.0
-    corpos: set = set()
-    tri = triangulos(f, corpos)
-    mat = ""
-    faces = prop(f, "GetFaces") or ()
-    if faces:
-        try:
-            mat = _material(prop(faces[0], "GetBody"))
-        except Exception:  # noqa: BLE001
-            mat = ""
-    barras = []
-    cx = caixas(tri)
-    for g in prop(d, "Groups") or ():
-        for s in prop(g, "Segments") or ():
-            for a, b in linhas_do_segmento(s):
-                if np.linalg.norm(b - a) < 1e-6:
-                    continue
-                br = {"a": np.round(a, 4).tolist(), "b": np.round(b, 4).tolist()}
-                if tam:
-                    # 3 cortes: o do meio pode cair justo na face de outro membro que cruza ali
-                    br["corte"] = np.round(corte_corpos(tri, a, b, 1.05 * tam, cx=cx), 3).tolist()
-                    br["cortes"] = [np.round(corte_corpos(tri, a, b, 1.05 * tam, t, cx), 3).tolist()
-                                    for t in (0.3, 0.7)]
-                barras.append(br)
-    return {"recurso": prop(f, "Name"), "perfil": str(prop(d, "ConfigurationName") or ""),
-            "biblioteca": str(prop(d, "WeldmentProfilePath") or ""), "material": mat or "", "segs": segs,
-            "barras": barras, "_corpos": sorted(corpos)}
 
 
 def ler_peca(caminho: str | Path, pid: int | None = None, log=lambda t: None, tentativas: int = 3) -> dict:
