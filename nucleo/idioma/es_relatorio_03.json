@@ -25,7 +25,10 @@
   "Combinação já majorada (ELU): os esforços da análise já são de cálculo; para o solo, o tombamento e o escorregamento a reação foi dividida por 1,4.": "Combinación ya mayorada (ELU): los esfuerzos del análisis ya son de cálculo; para el suelo, el vuelco y el deslizamiento la reacción se dividió por 1,4.",
   "no eixo da barra": "en el eje de la barra",
   "Posição da barra no ressalto (ex; ey)": "Posición de la barra en el pedestal (ex; ey)",
-  "Distância dos chumbadores às faces (−X; +X; −Y; +Y)": "Distancia de los pernos de anclaje a las caras (−X; +X; −Y; +Y)"
+  "Distância dos chumbadores às faces (−X; +X; −Y; +Y)": "Distancia de los pernos de anclaje a las caras (−X; +X; −Y; +Y)",
+  "Razão do apoio": "Relación del apoyo",
+  "Razão do grupo": "Relación del grupo",
+  "Razão adotada": "Relación adoptada"
  },
  "modelos": {
   "Sapata que governa: apoio {} — {}; combinação {}.": "Zapata que gobierna: apoyo {0} — {1}; combinación {2}.",
@@ -53,6 +56,11 @@
   "Combinação de serviço: esforços majorados por γf = {} na flexão, na punção e na ancoragem.": "Combinación de servicio: esfuerzos mayorados por γf = {0} en la flexión, el punzonamiento y el anclaje.",
   "Combinações de serviço ({}): esforços majorados por γf = {}.": "Combinaciones de servicio ({0}): esfuerzos mayorados por γf = {1}.",
   "Combinação já majorada (ELU) ({}): esforços usados como saem da análise.": "Combinación ya mayorada (ELU) ({0}): esfuerzos usados tal como salen del análisis.",
-  ", barra a ({}; {}) mm do centro": ", barra a ({0}; {1}) mm del centro"
+  ", barra a ({}; {}) mm do centro": ", barra a ({0}; {1}) mm del centro",
+  "grupo {}: {}": "grupo {0}: {1}",
+  "Grupo {}: os apoios {} dividem o mesmo ressalto e são verificados também juntos (cones sobrepostos), com as forças de todos na mesma combinação; vale a maior razão.": "Grupo {0}: los apoyos {1} comparten el mismo pedestal y se verifican también juntos (conos superpuestos), con las fuerzas de todos en la misma combinación; vale la mayor relación.",
+  "Razão de cada apoio e do grupo {}": "Relación de cada apoyo y del grupo {0}",
+  "Grupo {}, combinação {}: Nua = {} kN, Vua = {} kN ({} chumbadores no ressalto comum).": "Grupo {0}, combinación {1}: Nua = {2} kN, Vua = {3} kN ({4} pernos de anclaje en el pedestal común).",
+  "Verificações do grupo {}": "Verificaciones del grupo {0}"
  }
 }

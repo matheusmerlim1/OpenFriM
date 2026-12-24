@@ -30,6 +30,45 @@ def escrever(doc, proj, res: list[dict], figuras: dict) -> None:
     if not ch.get("produto"):
         _contas_aci(doc, ch, f, phi)
     _quadro(doc, r, phi, CH.rotulos(ch))
+    _grupos(doc, res, CH.rotulos(ch))
+
+
+def _grupos(doc, res: list[dict], rot: dict) -> None:
+    """Apoios que dividem o mesmo ressalto (nucleo/chumbadores_grupo): razão de cada apoio, do grupo e a adotada;
+    forças e verificações do grupo na combinação que governa."""
+    from nucleo import chumbadores_aci as A, chumbadores_grupo as GR
+    vistos = {}
+    for r in res:
+        if r.get("grupo"):
+            vistos.setdefault(r["grupo"]["nome"], []).append(r)
+    for nome, rs in vistos.items():
+        g = rs[0]["grupo"]
+        doc.par(f"Grupo {nome}: os apoios {', '.join(g['juntas'])} dividem o mesmo ressalto e são verificados também "
+                f"juntos (cones sobrepostos), com as forças de todos na mesma combinação; vale a maior razão.")
+        doc.tabela(f"Razão de cada apoio e do grupo {nome}", ["Apoio", "Razão do apoio", "Razão do grupo",
+                                                             "Razão adotada"],
+                   [[r["nome"], _br(r["razao_apoio"], 3), _br(g["razao"], 3), _br(r["razao"], 3)] for r in rs],
+                   dividir=False)
+        if not g.get("Rs"):
+            continue
+        f = GR.forcas_grupo([r["ch"] for r in rs], g["Rs"])
+        phi = A.resistencias(g["ch"], f)
+        doc.par(f"Grupo {nome}, combinação {g['combo']}: Nua = {_br(f['Nua'] / 1e3)} kN, Vua = "
+                f"{_br(f['Vua'] / 1e3)} kN ({len(f['P'])} chumbadores no ressalto comum).")
+        lin = []
+        for k, rz in g["razoes"].items():
+            if rz is None or k == "interacao":
+                continue
+            res_k = phi.get(k)
+            lin.append([rot.get(k, k), _br(rz * res_k / 1e3) if res_k else "–", _br(res_k / 1e3) if res_k else "–",
+                        _br(rz, 3), "ATENDE" if rz <= 1.0 else "NÃO ATENDE"])
+        ri = g["razoes"].get("interacao")
+        if ri is not None:
+            lin.append([rot.get("interacao", "interação"), "–", "–", _br(ri, 3), "ATENDE" if ri <= 1.0 else
+                        "NÃO ATENDE"])
+        doc.tabela(f"Verificações do grupo {nome}", ["Verificação", "Solicitação (kN)",
+                                                     "Resistência de cálculo (kN)", "Razão", "Situação"], lin,
+                   dividir=False)
 
 
 def _adotado(doc, r: dict) -> None:

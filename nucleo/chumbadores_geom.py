@@ -82,7 +82,10 @@ def raio(ch: dict) -> float:
 
 def posicoes(ch: dict) -> np.ndarray:
     """(n, 2) coordenadas (mm) dos chumbadores em relação ao centro do apoio: placa = colunas em X, linhas em Y;
-    ressalto/laje = circunferência de raio raio(ch), 1º chumbador a π/n do eixo +X."""
+    ressalto/laje = circunferência de raio raio(ch), 1º chumbador a π/n do eixo +X; "pontos" = posições dadas
+    (grupo de apoios num ressalto comum, nucleo/chumbadores_grupo)."""
+    if ch.get("pontos") is not None:
+        return np.asarray(ch["pontos"], float).reshape(-1, 2)
     if soldado(ch):
         k = int(ch["n"])
         if k == 1:
@@ -140,6 +143,10 @@ def bordas_ponto(ch: dict, p) -> tuple[float | None, float | None]:
 
 def espacamentos(ch: dict) -> list[tuple[str, float]]:
     """[(nome, s mm)] dos espaçamentos entre chumbadores vizinhos (para os mínimos de espaçamento)."""
+    if ch.get("pontos") is not None:
+        P = posicoes(ch)
+        d = [float(np.hypot(*(P[i] - P[k]))) for i in range(len(P)) for k in range(i + 1, len(P))]
+        return [("entre chumbadores", min(d))] if d else []
     if soldado(ch):
         k = int(ch["n"])
         return [("entre chumbadores", 2.0 * raio(ch) * math.sin(math.pi / k))] if k > 1 else []
@@ -232,6 +239,7 @@ def normalizar(c: dict) -> None:
         c[k] = float(c[k])
     for k in ("ex", "ey"):
         c[k] = float(c.get(k) or 0.0)
+    c["grupo"] = str(c.get("grupo") or "").strip()
     for k in ("raio", "r_membro"):
         c[k] = float(c[k]) if c.get(k) not in (None, "") and float(c[k]) > 0 else None
     if not soldado(c):

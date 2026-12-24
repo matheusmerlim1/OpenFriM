@@ -79,7 +79,9 @@
   "Tubos soltos do andaime (lidos do SOLIDWORKS, um ao lado do outro): nó em cada eixo e uma barra curta = abraçadeira em cada encontro de tubos encostados": "Loose scaffold tubes (read from SOLIDWORKS, side by side): a joint on each axis and a short member = coupler at each meeting of touching tubes",
   "1 chumbador (no eixo da barra)": "1 anchor bolt (on the member axis)",
   "Barra no ressalto, ex (em X):": "Member in the pedestal, ex (in X):",
-  "Barra no ressalto, ey (em Y):": "Member in the pedestal, ey (in Y):"
+  "Barra no ressalto, ey (em Y):": "Member in the pedestal, ey (in Y):",
+  "Ressalto comum (grupo):": "Shared pedestal (group):",
+  "Apoios com o mesmo nome dividem o ressalto e são verificados também juntos (cones sobrepostos, soma das forças na mesma combinação)": "Supports with the same name share the pedestal and are also checked together (overlapping cones, forces added in the same combination)"
  },
  "modelos": {
   "Dados da sapata inválidos: {}": "Invalid footing data: {0}",

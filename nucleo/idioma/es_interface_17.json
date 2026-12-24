@@ -78,7 +78,9 @@
   "Tubos soltos do andaime (lidos do SOLIDWORKS, um ao lado do outro): nó em cada eixo e uma barra curta = abraçadeira em cada encontro de tubos encostados": "Tubos sueltos del andamio (leídos de SOLIDWORKS, uno al lado del otro): un nudo en cada eje y una barra corta = abrazadera en cada encuentro de tubos en contacto",
   "1 chumbador (no eixo da barra)": "1 perno de anclaje (en el eje de la barra)",
   "Barra no ressalto, ex (em X):": "Barra en el pedestal, ex (en X):",
-  "Barra no ressalto, ey (em Y):": "Barra en el pedestal, ey (en Y):"
+  "Barra no ressalto, ey (em Y):": "Barra en el pedestal, ey (en Y):",
+  "Ressalto comum (grupo):": "Pedestal común (grupo):",
+  "Apoios com o mesmo nome dividem o ressalto e são verificados também juntos (cones sobrepostos, soma das forças na mesma combinação)": "Los apoyos con el mismo nombre comparten el pedestal y se verifican también juntos (conos superpuestos, suma de las fuerzas en la misma combinación)"
  },
  "modelos": {
   "Dados da sapata inválidos: {}": "Datos de la zapata inválidos: {0}",

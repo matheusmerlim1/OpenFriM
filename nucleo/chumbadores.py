@@ -67,8 +67,10 @@ def rotulos(ch: dict) -> dict:
 
 
 def rotulo_governa(r: dict) -> str:
-    """Verificação que governa um resultado de resultados(), com o item da norma do chumbador."""
-    return rotulos(r["ch"]).get(r["governa"], "–")
+    """Verificação que governa um resultado de resultados(), com o item da norma do chumbador ('grupo X: …' quando
+    governa a verificação dos apoios que dividem o ressalto)."""
+    rot = rotulos(r["ch"]).get(r["governa"], "–")
+    return f"grupo {r['grupo']['nome']}: {rot}" if r.get("por_grupo") else rot
 
 
 def normalizar(ch: dict | None) -> dict:
@@ -281,7 +283,10 @@ def resultados(proj, rodadas: list | None = None) -> list[dict]:
         esp, res = automatico(ch, cargas, adm) if auto else (ch, verificar(ch, cargas))
         av = avisos_geometria(esp) + [f"momento {e} sem braço (uma fila de chumbadores): não resistido pelo grupo"
                                       for e in res["sem_braco"]]
-        out.append({"junta": j, "nome": m.nome_junta(j), "ch": esp, "texto": texto(esp), **res, "avisos": av})
+        out.append({"junta": j, "nome": m.nome_junta(j), "ch": esp, "texto": texto(esp), **res, "avisos": av,
+                    "cargas": cargas})
+    from nucleo import chumbadores_grupo as GR
+    GR.aplicar(out, chs)                                            # apoios no mesmo ressalto: também juntos
     _CACHE.clear()
     _CACHE[chave] = out
     return out

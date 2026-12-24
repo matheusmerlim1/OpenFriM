@@ -16,7 +16,7 @@ mínimos da N-0134 (opção): interface/chumbador_solda_ui."""
 from __future__ import annotations
 
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout,
-                               QGroupBox, QHBoxLayout, QLabel, QVBoxLayout)
+                               QGroupBox, QHBoxLayout, QLabel, QLineEdit, QVBoxLayout)
 
 from interface import chumbador_solda_ui as SU
 from interface.chumbador_desenho import DesenhoChumbador
@@ -158,6 +158,11 @@ class DialogoChumbador(LigacaoChumbadorMixin, QDialog):
                          "ex. pilar treliçado num ressalto único: cada montante fora do centro)")
         f2.addRow("Barra no ressalto, ex (em X):", self.sp_ex)
         f2.addRow("Barra no ressalto, ey (em Y):", self.sp_ey)
+        self.ed_grupo = QLineEdit(d["grupo"])
+        self.ed_grupo.setPlaceholderText("sozinho")
+        self.ed_grupo.setToolTip("Apoios com o mesmo nome dividem o ressalto e são verificados também juntos "
+                                 "(cones sobrepostos, soma das forças na mesma combinação)")
+        f2.addRow("Ressalto comum (grupo):", self.ed_grupo)
         f2.addRow("Altura do ressalto H:", self.sp_hp)
         f2.addRow("Laje sob o ressalto:", self.sp_laje)
         self.sp_laje.setToolTip("Espessura da laje/piso sob o ressalto: espessura do concreto ha = H + laje")
@@ -226,7 +231,7 @@ class DialogoChumbador(LigacaoChumbadorMixin, QDialog):
             f1.setRowVisible(w, sold)
         f2.setRowVisible(self.sp_borda, not res)
         f2.setRowVisible(self.sp_ha, not sold)
-        for w in (self.sp_bx, self.sp_by, self.sp_hp, self.sp_ex, self.sp_ey):
+        for w in (self.sp_bx, self.sp_by, self.sp_hp, self.sp_ex, self.sp_ey, self.ed_grupo):
             f2.setRowVisible(w, res)
         for w in (self.sp_laje, *SU.widgets(self)):
             f2.setRowVisible(w, sold)
@@ -311,7 +316,8 @@ class DialogoChumbador(LigacaoChumbadorMixin, QDialog):
                 "ligacao": self.cb_lig.currentData(), "n": self.cb_n.currentData(),
                 "n_auto": self.ck_nauto.isChecked(), "raio": self.sp_raio.value() or None,
                 "bx": self.sp_bx.value(), "by": self.sp_by.value(), "hp": self.sp_hp.value(),
-                "ex": self.sp_ex.value(), "ey": self.sp_ey.value(), "laje": self.sp_laje.value(), "ponta": self.cb_ponta.currentData(), "eh": self.sp_eh.value() or None,
+                "ex": self.sp_ex.value(), "ey": self.sp_ey.value(), "grupo": self.ed_grupo.text().strip(),
+                "laje": self.sp_laje.value(), "ponta": self.cb_ponta.currentData(), "eh": self.sp_eh.value() or None,
                 **SU.valores(self)}
 
     def _atualizar(self):
