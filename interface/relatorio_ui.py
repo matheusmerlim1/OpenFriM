@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, 
 
 from interface import relatorio_abas as AB
 from interface.campo_multi import CampoMulti
-from interface.relatorio_abas import CAMPOS_ID
+from interface.relatorio_abas import CAMPOS_ID, OPCIONAIS_COM_RESPONSAVEL
 from interface.relatorio_predef import PADRAO_USUARIO, BarraPredef, padrao
 from nucleo.memoria_calculo import opcoes as OP
 from nucleo.memoria_mc import PADRAO_DADOS
@@ -279,7 +279,7 @@ class DialogoRelatorio(QDialog):
                  introducao=self.ed_intro.toPlainText().strip(),
                  verificar=self.ck_verificar.isChecked() and "verificacao" in self.conteudo(),
                  passo=self.cb_passo.currentData(), data=self.dt_data.date().toString("dd/MM/yyyy"),
-                 conteudo=self.conteudo())
+                 conteudo=self.conteudo(), titulo_cabecalho=self.ck_titulo_cab.isChecked())
         d.update(self._personalizacao())
         return d
 
@@ -325,7 +325,8 @@ class DialogoRelatorio(QDialog):
         self.abas.setCurrentIndex(aba)
 
     def _ok(self):
-        falta = [t for k, t in CAMPOS_ID if not self.ed[k].text().strip()]
+        livres = OPCIONAIS_COM_RESPONSAVEL if self.ed["responsavel"].text().strip() else ()
+        falta = [t for k, t in CAMPOS_ID if k not in livres and not self.ed[k].text().strip()]
         if falta:
             self._erro("Informe: " + ", ".join(falta) + ".", 0)
             self.ed[next(k for k, t in CAMPOS_ID if t == falta[0])].setFocus()

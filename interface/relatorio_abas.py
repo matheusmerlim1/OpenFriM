@@ -15,7 +15,10 @@ from nucleo.memoria_mc import PADRAO_DADOS
 CAMPOS_ID = [("titulo", "Título do relatório"), ("elaborado", "Autor"), ("verificado", "Verificador"),
              ("aprovado", "Aprovador")]
 CAMPOS_CAPA = [("numero", "Nº do documento"), ("cliente", "Cliente"), ("projeto", "Projeto"), ("revisao", "Revisão"),
-               ("registro", "Registro profissional"), ("art", "ART nº")]
+               ("registro", "Registro profissional"), ("art", "ART nº"),
+               ("responsavel", "Engenheiro responsável"), ("conselho", "Conselho (ex.: CREA-UF)")]
+# com engenheiro responsável informado, autor/verificador/aprovador deixam de ser obrigatórios (capa de 23/dez)
+OPCIONAIS_COM_RESPONSAVEL = ("elaborado", "verificado", "aprovado")
 
 
 def spin(lo, hi, v, dec=2, passo=0.05, sufixo="", prefixo="") -> QDoubleSpinBox:
@@ -69,16 +72,20 @@ def aba_identificacao(dlg, dados: dict) -> QWidget:
         dlg.ed[k] = QLineEdit(str(dados.get(k, "")))
         fm.addWidget(QLabel(t + ":"), i // 2, 2 * (i % 2))
         fm.addWidget(dlg.ed[k], i // 2, 2 * (i % 2) + 1)
+    lin = (len(CAMPOS_CAPA) + 1) // 2
+    dlg.ck_titulo_cab = QCheckBox("Título do relatório também no cabeçalho de cada folha")
+    dlg.ck_titulo_cab.setChecked(bool(dados.get("titulo_cabecalho", True)))
+    fm.addWidget(dlg.ck_titulo_cab, lin, 0, 1, 4)
     dlg.ed_docs = QPlainTextEdit(str(dados.get("documentos", "")))
     dlg.ed_docs.setPlaceholderText("Documentos de referência (um por linha): desenhos, especificações…")
     dlg.ed_docs.setFixedHeight(60)
-    fm.addWidget(QLabel("Documentos:"), 3, 0)
-    fm.addWidget(dlg.ed_docs, 3, 1, 1, 3)
+    fm.addWidget(QLabel("Documentos:"), lin + 1, 0)
+    fm.addWidget(dlg.ed_docs, lin + 1, 1, 1, 3)
     dlg.ed_intro = QPlainTextEdit(str(dados.get("introducao", "")))
     dlg.ed_intro.setPlaceholderText("Objetivo da memória (vazio = texto automático)")
     dlg.ed_intro.setFixedHeight(50)
-    fm.addWidget(QLabel("Introdução:"), 4, 0)
-    fm.addWidget(dlg.ed_intro, 4, 1, 1, 3)
+    fm.addWidget(QLabel("Introdução:"), lin + 2, 0)
+    fm.addWidget(dlg.ed_intro, lin + 2, 1, 1, 3)
     v.addWidget(dlg.gb_mc)
     v.addStretch(1)
     return w
