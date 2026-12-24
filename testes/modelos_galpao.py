@@ -18,7 +18,7 @@ def galpao(n_porticos: int = 15, paineis: int = 20, n_combos: int = 70, n_streng
     """n_combos combinações lineares (todas com DEAD); as n_strength primeiras marcadas para verificação do aço
     ("Strength") — com kl_global, a flambagem global roda só nessas. Apoios engastados no pé dos pilares."""
     m = M.novo_modelo()
-    for nome in ("W310x52", "W150x22", "L65x65x6", "L75x75x6"):
+    for nome in ("W310X52", "W150X22.5", "Pipe65XS", "Pipe80XS"):
         m.secoes[nome] = dict(M.secao_catalogo(nome, "A36"), SectionName=nome)
     idx: dict = {}
 
@@ -39,27 +39,27 @@ def galpao(n_porticos: int = 15, paineis: int = 20, n_combos: int = 70, n_streng
     for p in range(n_porticos):
         y = p * passo
         for x in (0.0, vao):
-            pilares.append(barra(no(x, y, 0.0), no(x, y, h_pilar), "W310x52"))
+            pilares.append(barra(no(x, y, 0.0), no(x, y, h_pilar), "W310X52"))
             m.restricoes[no(x, y, 0.0)] = (True,) * 6
         for k in range(paineis):
             x0, x1 = k * dx, (k + 1) * dx
-            barra(no(x0, y, h_pilar), no(x1, y, h_pilar), "L75x75x6")                    # banzo inferior
-            barra(no(x0, y, h_pilar + h_tre), no(x1, y, h_pilar + h_tre), "L75x75x6")    # banzo superior
-            barra(no(x0, y, h_pilar), no(x0, y, h_pilar + h_tre), "L65x65x6")            # montante
+            barra(no(x0, y, h_pilar), no(x1, y, h_pilar), "Pipe80XS")                    # banzo inferior
+            barra(no(x0, y, h_pilar + h_tre), no(x1, y, h_pilar + h_tre), "Pipe80XS")    # banzo superior
+            barra(no(x0, y, h_pilar), no(x0, y, h_pilar + h_tre), "Pipe65XS")            # montante
             a, b = (x0, x1) if k < paineis // 2 else (x1, x0)
-            barra(no(a, y, h_pilar), no(b, y, h_pilar + h_tre), "L65x65x6")              # diagonal
-        barra(no(vao, y, h_pilar), no(vao, y, h_pilar + h_tre), "L65x65x6")
+            barra(no(a, y, h_pilar), no(b, y, h_pilar + h_tre), "Pipe65XS")              # diagonal
+        barra(no(vao, y, h_pilar), no(vao, y, h_pilar + h_tre), "Pipe65XS")
     for p in range(n_porticos - 1):
         y0, y1 = p * passo, (p + 1) * passo
         for k in range(paineis + 1):
             x = k * dx
-            barra(no(x, y0, h_pilar + h_tre), no(x, y1, h_pilar + h_tre), "W150x22")      # terça
-            barra(no(x, y0, h_pilar), no(x, y1, h_pilar), "L65x65x6")                    # linha do banzo inferior
+            barra(no(x, y0, h_pilar + h_tre), no(x, y1, h_pilar + h_tre), "W150X22.5")      # terça
+            barra(no(x, y0, h_pilar), no(x, y1, h_pilar), "Pipe65XS")                    # linha do banzo inferior
         if p in (0, n_porticos - 2):
             for k in range(paineis):
                 x0, x1 = k * dx, (k + 1) * dx
-                barra(no(x0, y0, h_pilar + h_tre), no(x1, y1, h_pilar + h_tre), "L65x65x6")
-                barra(no(x1, y0, h_pilar + h_tre), no(x0, y1, h_pilar + h_tre), "L65x65x6")
+                barra(no(x0, y0, h_pilar + h_tre), no(x1, y1, h_pilar + h_tre), "Pipe65XS")
+                barra(no(x1, y0, h_pilar + h_tre), no(x0, y1, h_pilar + h_tre), "Pipe65XS")
     for p in PADROES:
         m.padroes[p] = M.Padrao(p, 0.0)
     m.padroes["SC"].tipo = "Live"
