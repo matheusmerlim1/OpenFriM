@@ -96,6 +96,17 @@ def resultantes_padrao(m, p) -> np.ndarray:
     return F / 1e3
 
 
+def fmt(v, c=2) -> str:
+    """Número com vírgula, sem zeros à direita, c casas; "0" abaixo de meia unidade da última casa."""
+    return f"{v:.{c}f}".rstrip("0").rstrip(".").replace(".", ",") if abs(v) >= 10 ** -c / 2 else "0"
+
+
+def texto_resultante(F) -> str:
+    """ΣFx, ΣFy, ΣFz (kN) — só os componentes não nulos (árvore do estudo e página web)."""
+    t = [f"Σ{e} = {fmt(v)}" for e, v in zip(("Fx", "Fy", "Fz"), F) if abs(v) > 1e-6]
+    return ("; ".join(t) + " kN") if t else "resultante nula"
+
+
 def _geo_flechas(proj: Projeto, combo: str):
     """A parte de flechas() que só depende da malha (18/dez: era refeita em cada combinação — 0,15 s × 23 no modelo
     grande): guardada no projeto enquanto a malha, o mapa das barras, a origem e o modelo forem os mesmos objetos.

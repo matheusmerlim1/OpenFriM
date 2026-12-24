@@ -53,14 +53,9 @@ def dados_tubo(D: float, t: float, n: int = 1, mat: str = "A36") -> dict:
 def secao_tubo(m, D: float = TUBO_D, t: float = TUBO_T, n: int = 1, material: str | None = None) -> str:
     """Seção do tubo Ø D × t (mm); n > 1 = feixe de n tubos juntos (área e inércias somadas, sem ação conjunta —
     cada tubo flete sozinho). Cria no modelo se preciso e devolve o nome."""
-    from nucleo.modelador import garantir_material, material_padrao
+    from nucleo.modelador import material_padrao, registrar_secao
     s = dados_tubo(D, t, n, material or material_padrao(m))       # valida antes de mexer
-    garantir_material(m, s["Material"])
-    nome = s["SectionName"] + (f"-{material}" if material else "")
-    if nome not in m.secoes:
-        s["SectionName"] = nome
-        m.secoes[nome] = s
-    return nome
+    return registrar_secao(m, s, material)
 
 
 def chave(a, b) -> str:

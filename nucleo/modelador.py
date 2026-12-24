@@ -68,6 +68,7 @@ from nucleo.edicao.secoes import (  # noqa: F401
     garantir_material,
     material_padrao,
     perfil_base,
+    registrar_secao,
     secao_catalogo,
     secao_de_entrada,
     secao_para,

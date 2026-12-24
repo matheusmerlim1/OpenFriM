@@ -34,7 +34,7 @@ def _texto_item(arv, m, p, kd, k) -> str:
 
 def _total(m, p, itens) -> str:
     """Resultante do grupo, como as pastas de antes: ΣFx/ΣFy/ΣFz nos nós; "total X kN" nas barras."""
-    from interface.estudo_pm.textos import fmt, texto_resultante
+    from nucleo.memoria_calculo.calculos import fmt, texto_resultante
     pad = m.padroes[p]
     F, tot = [0.0, 0.0, 0.0], 0.0
     for kd, k in itens:

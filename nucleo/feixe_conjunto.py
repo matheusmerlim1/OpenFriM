@@ -82,14 +82,9 @@ def propriedades(D: float, t: float, offs: list[tuple[float, float]], mat: str =
 
 def secao(m, D: float, t: float, offs: list[tuple[float, float]], material: str | None = None) -> str:
     """Põe no modelo (se preciso) a seção do conjunto e devolve o nome."""
-    from nucleo.modelador import garantir_material, material_padrao
+    from nucleo.modelador import material_padrao, registrar_secao
     s = propriedades(D, t, offs, material or material_padrao(m))
-    garantir_material(m, s["Material"])
-    nome = s["SectionName"] + (f"-{material}" if material else "")
-    if nome not in m.secoes:
-        s["SectionName"] = nome
-        m.secoes[nome] = s
-    return nome
+    return registrar_secao(m, s, material)
 
 
 def offsets_locais(m, f: int, desl: list) -> list[tuple[float, float]]:

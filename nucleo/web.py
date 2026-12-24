@@ -16,7 +16,7 @@ from . import modelos_prontos as MP
 from .arvore_modelo import grupos_membros, texto_membro
 from .comparacao import aplicar_combinacoes
 from .edicao.constantes import APOIOS
-from .memoria_calculo.calculos import resultantes_padrao
+from .memoria_calculo.calculos import resultantes_padrao, texto_resultante
 from .conversor_sap import ler_sap
 from .diagrama import PLANO
 from .modelador import catalogo, formula_combinacao, secao_para, validar
@@ -117,20 +117,11 @@ def _apoio(r) -> str:
         "Restrito: " + " ".join(g for g, x in zip(("U1", "U2", "U3", "R1", "R2", "R3"), r) if x)
 
 
-def _fmt(v: float) -> str:
-    return f"{v:.2f}".rstrip("0").rstrip(".").replace(".", ",") if abs(v) >= 0.005 else "0"
-
-
-def _resultante(F) -> str:
-    t = [f"Σ{e} = {_fmt(v)}" for e, v in zip(("Fx", "Fy", "Fz"), F) if abs(v) > 1e-6]
-    return ("; ".join(t) + " kN") if t else "resultante nula"
-
-
 def _padroes(m) -> list[dict]:
     out = []
     for k, (p, pad) in enumerate(m.padroes.items()):
         try:
-            res = _resultante(resultantes_padrao(m, p))
+            res = texto_resultante(resultantes_padrao(m, p))
         except Exception:  # noqa: BLE001 — só texto
             res = ""
         conta = f"{len(pad.nos)} nodal(is), {len(pad.barras)} distribuída(s)" + \

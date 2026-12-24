@@ -4,7 +4,8 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QMenu, QStyle, QTreeWidget, QTreeWidgetItem
 from interface.estudo_pm import arvore_olho as OL
 from interface.estudo_pm.arvore_adiada import ArvoreAdiadaMixin
-from interface.estudo_pm.textos import cor_padrao, fmt, texto_area, texto_link, dica_link, texto_resultante
+from interface.estudo_pm.textos import cor_padrao, fmt, texto_area, texto_link, dica_link
+from nucleo.memoria_calculo.calculos import texto_resultante
 
 
 # ---------------------------------------------------------------------------------------------------------------

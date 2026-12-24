@@ -25,8 +25,8 @@ from interface.estudo_pm.textos import (  # noqa: F401
     texto_dist,
     texto_link,
     texto_nodal,
-    texto_ponto,
-    texto_resultante)
+    texto_ponto)
+from nucleo.memoria_calculo.calculos import texto_resultante  # noqa: F401 (reexportado)
 from interface.estudo_pm.arvore import ArvoreEstudo  # noqa: F401
 from interface.estudo_pm.arvore_excluir import excluir  # noqa: F401
 from interface.estudo_pm.pm_abrir import AbrirPMMixin

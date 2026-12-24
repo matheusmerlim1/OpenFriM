@@ -191,6 +191,17 @@ def garantir_material(m, material: str, props: dict | None = None) -> str:
     return material
 
 
+def registrar_secao(m, s: dict, material: str | None = None) -> str:
+    """Põe no modelo (se preciso) a seção s já calculada — material garantido; nome = SectionName + "-material"
+    quando o material foi pedido — e devolve o nome (tubo/feixe do andaime e feixe em ação conjunta)."""
+    garantir_material(m, s["Material"])
+    nome = s["SectionName"] + (f"-{material}" if material else "")
+    if nome not in m.secoes:
+        s["SectionName"] = nome
+        m.secoes[nome] = s
+    return nome
+
+
 def perfil_base(m, secao: str) -> str:
     """Perfil de uma seção (W250X32.7-A572Gr50 → W250X32.7), também depois de reabrir o .$2k (sufixo = material)."""
     sec = m.secoes.get(secao) or {}

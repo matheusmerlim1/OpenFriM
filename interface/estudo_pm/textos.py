@@ -4,11 +4,8 @@ import numpy as np
 from PySide6.QtWidgets import QDoubleSpinBox
 from nucleo import modelador as M
 from nucleo.conversor_sap import CargaBarra
+from nucleo.memoria_calculo.calculos import fmt
 from interface.estudo_pm.constantes import CORES_PADRAO, GDL
-
-
-def fmt(v, c=2) -> str:
-    return f"{v:.{c}f}".rstrip("0").rstrip(".").replace(".", ",") if abs(v) >= 10 ** -c / 2 else "0"
 
 
 def cor_padrao(m, p) -> str:
@@ -80,12 +77,6 @@ def texto_area(m, c) -> str:
     A = area_poligono(np.array([m.juntas[j] for j in m.areas[c.area]["nos"]])) if c.area in m.areas else 0.0
     return (f"Área {c.area}: {fmt(c.q * 1e3)} kN/m² × {fmt(A / 1e6)} m², {nome_direcao(c.direcao)} "
             f"→ força {fmt(c.q * A / 1e3)} kN")
-
-
-def texto_resultante(F) -> str:
-    """ΣFx, ΣFy, ΣFz (kN) — só os componentes não nulos."""
-    t = [f"Σ{e} = {fmt(v)}" for e, v in zip(("Fx", "Fy", "Fz"), F) if abs(v) > 1e-6]
-    return ("; ".join(t) + " kN") if t else "resultante nula"
 
 
 def nome_direcao(v) -> str:
