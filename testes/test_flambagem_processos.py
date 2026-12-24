@@ -178,3 +178,18 @@ def test_falha_de_pool_ja_fechado_nao_trava_os_lotes_seguintes(monkeypatch):
     monkeypatch.setattr(FPR, "_ativo", {"ex": _Fechado(), "falhou": False})
     assert FPR.resolver(None, None, None, 5, 600) is None
     assert FPR._ativo == {"ex": novo, "falhou": False}
+
+
+def test_sem_processos_a_flambagem_vai_em_serie(tmp_path, monkeypatch):
+    """Sem pool (modelo pequeno, pouca RAM, pool que não abre), uma combinação por vez: em threads a flambagem era
+    mais lenta e reservava ~1 GB a mais (galpões de 11 e 28 mil GDL, 24/dez). A 1ª ordem segue em threads."""
+    from nucleo import paralelo as PA
+    monkeypatch.delenv("OPENFRIM_SEM_PARALELO", raising=False)
+    monkeypatch.setenv("OPENFRIM_FLAMB_SERIAL", "1")
+    monkeypatch.setattr(PA, "trabalhadores", lambda n, mb: 3)
+    ns = []
+    orig = PA.mapear
+    monkeypatch.setattr(PA, "mapear", lambda f, itens, n, prog=None: (ns.append(n), orig(f, itens, n, prog))[1])
+    proj, combos = _projeto(tmp_path, "a", 2, 4, n_strength=3)
+    _flamb(proj, combos)
+    assert ns == [1]
