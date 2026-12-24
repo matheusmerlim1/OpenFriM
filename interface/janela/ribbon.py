@@ -185,7 +185,8 @@ class RibbonMixin(PaineisMixin):
                     "Colorir só acima/abaixo de um valor ou numa região (o resto fica cinza), como no SOLIDWORKS"),
                   c("opcoes_grafico", "Opções do gráfico…", self.opcoes_grafico,
                     "Unidades, casas decimais, legenda, escala"),
-                  c("dividir", "Dividir a tela", lambda: self.dividir_tela("1" if self.vista2 is not None else "h"),
+                  c("dividir_tela", "Dividir a tela",
+                    lambda: self.dividir_tela("1" if self.vista2 is not None else "h"),
                     "Duas vistas do mesmo modelo, cada uma com o seu resultado (como no SAP2000)")])
         p.grande(jdg.acao_diagnostico(self, c))                    # o que falha e o que fazer (18/dez)
         botao_relatorio(self, p, c)                                # Relatório ▾ Salvar resultados como…
