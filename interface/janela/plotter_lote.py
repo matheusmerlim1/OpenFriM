@@ -7,7 +7,11 @@ legendas (legenda_faixa) nem a camada de cima (simbolos._camada_sobre), viewport
 com a câmera do plotter novo (cópia guardada ao criar) e "ainda não desenhado" (no pyvista, render() só desenha
 depois da 1ª imagem pedida: com o plotter já usado, os render() do meio do desenho desenhavam de verdade e o
 widget dos eixos saía 1 desenho adiantado — rótulos X/Y/Z 1 px fora do lugar). Fora do lote: plotter novo e
-fechado no fim, como antes."""
+fechado no fim, como antes.
+Um tamanho por vez (rodada 27 de tempo): ao pedir outro tamanho, os plotters livres (devolvidos) dos outros
+tamanhos são fechados — cada um segura o contexto OpenGL e as imagens do tamanho dele (~100 MB a 1600 × 1000 px).
+A memória faz as figuras do Word (1600 × 1000), depois as do PowerPoint (1400 × 720) e mais 1–2 do Word: o pico
+de RAM da memória do galpão médio caiu ~100 MB, por ~0,1 s de um plotter recriado."""
 from __future__ import annotations
 
 from contextlib import contextmanager
@@ -21,11 +25,11 @@ def lote(j):
     if getattr(j, "_plotters_lote", None) is not None:
         yield
         return
-    j._plotters_lote = {}
+    j._plotters_lote, j._plotters_uso = {}, []
     try:
         yield
     finally:
-        pool, j._plotters_lote = j._plotters_lote, None
+        pool, j._plotters_lote, j._plotters_uso = j._plotters_lote, None, []
         j._memo_lote = {}
         for pl, *_ in pool.values():
             pl.close()
@@ -37,12 +41,18 @@ def novo(j, tamanho) -> pv.Plotter:
     tam = tuple(int(x) for x in tamanho)
     if pool is None:
         return pv.Plotter(off_screen=True, window_size=tamanho)
+    uso = j.__dict__.setdefault("_plotters_uso", [])
     if tam not in pool:
+        for t, v in list(pool.items()):           # um tamanho por vez: os livres dos outros tamanhos saem
+            if not any(v[0] is p for p in uso):
+                del pool[t]
+                v[0].close()
         pl = pv.Plotter(off_screen=True, window_size=tamanho)
         from vtkmodules.vtkRenderingCore import vtkCamera   # não 'import vtk'
         cam = vtkCamera()
         cam.DeepCopy(pl.renderer.GetActiveCamera())
         pool[tam] = (pl, cam, pl.renderer.camera_set, pl.ren_win.GetNumberOfLayers())
+    uso.append(pool[tam][0])
     return pool[tam][0]
 
 
@@ -55,6 +65,10 @@ def devolver(j, pl) -> None:
     if item is None:
         pl.close()
         return
+    uso = getattr(j, "_plotters_uso", None) or []
+    k = next((i for i, p in enumerate(uso) if p is pl), None)
+    if k is not None:
+        del uso[k]
     try:
         zerar(*item)
     except Exception:  # noqa: BLE001 — não voltou ao estado de novo: tira do lote e fecha

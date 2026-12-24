@@ -14,7 +14,7 @@ from nucleo import cache_disco as CD
 VOLATEIS = {"modificado", "desenhando", "_cab_atual", "_cab_auto", "_faixa_atual", "_lim_camera", "_txt_deformacao",
             "_ponto_ini", "_tag_clique", "_tag_direito", "_procurador", "_w_legenda", "_aquecer", "_threads",
             "_i_pg", "ultima_imagem", "_cache_fig_usadas", "_faixa_fig", "_legenda_dados", "_cab_fig",
-            "_plotters_lote", "_memo_lote",
+            "_plotters_lote", "_memo_lote", "_plotters_uso",
             "_solidos_base", "_solidos_conteudo", "_solidos_normais", "_solido_origem",
             "_solidos_fundidos"}   # guardados, nunca simples
 CFG_FORA = ("arquivos/", "pasta", "relatorio/", "novo/", "janela/", "geometria", "estado", "sw/")
