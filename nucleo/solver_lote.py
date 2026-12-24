@@ -161,7 +161,8 @@ def _liberados(mod: Modelo, molas: bool = False) -> list[tuple]:
 def plano_geometrico(mod: Modelo) -> bool:
     """Geometria de pórtico plano XY: nós em z = 0, eixos principais no plano e nenhuma barra com centro de
     cisalhamento fora do centroide (U: a força no plano torce o perfil — RX acoplado a v —, então o atalho de travar
-    UZ, RX, RY tirava a torção; 24/dez: balanço de U com força só no plano, giro 0 contra R1 = 0,1984 rad do SAP2000)."""
+    UZ, RX, RY tirava a torção; 24/dez: balanço de U com força só no plano, giro 0 contra R1 = 0,1984 rad do
+    SAP2000)."""
     if not (pode(mod) and all(no.z == 0 for no in mod.nos)
             and all(abs(np.sin(2 * b.beta)) < 1e-9 for b in mod.barras)):
         return False

@@ -144,6 +144,14 @@ def trelica_u(card_banzo=1, card_alma=7):
     return m
 
 
+def trelica_u_param(card_banzo=10, card_alma=10):
+    """trelica_u com U paramétricos (101,6 × 50,8 × 4,76 e 76,2 × 38,1 × 3,175): sem modificadores no SAP2000."""
+    m = trelica_u(card_banzo, card_alma)
+    for k, (d, b, t) in {"BS": (101.6, 50.8, 4.76), "AL": (76.2, 38.1, 3.175)}.items():
+        m.secoes[k] = secao_parametrica(k, "C", "A36", d, b, t, t)
+    return m
+
+
 def trelica_l(card=1):
     """Treliça espacial triangular de cantoneiras L 63,5 × 63,5 × 6,35 (banzos) e L 50,8 × 50,8 × 4,76 (alma),
     4 painéis de 1 m, base de 600 mm e altura de 600 mm; apoios nas pontas; cargas nos nós de cima e PP."""
@@ -245,7 +253,8 @@ def inclinada():
 
 
 def apoio_elastico():
-    """Pórtico com um pé em mola (link linear de comprimento nulo, de 5 000 N/mm e 2e10 N·mm/rad a um nó fixo) e o outro rotulado."""
+    """Pórtico com um pé em mola (link linear de comprimento nulo, de 5 000 N/mm e 2e10 N·mm/rad a um nó fixo) e o
+    outro rotulado."""
     m = _base()
     _sec(m, "P", "W200X26.6")
     a, b = NB.adicionar_no(m, 0, 0, 0), NB.adicionar_no(m, 5000, 0, 0)
@@ -289,10 +298,13 @@ def combinacao():
 
 CASOS = {"viga": viga, "portico_plano": portico_plano, "portico_espacial": portico_espacial,
          "trelica_u_1_7": lambda: trelica_u(1, 7), "trelica_u_10_10": lambda: trelica_u(10, 10),
-         "trelica_u_2_8": lambda: trelica_u(2, 8), "trelica_l_1": lambda: trelica_l(1),
+         "trelica_u_2_8": lambda: trelica_u(2, 8), "trelica_up_10_10": trelica_u_param,
+         "trelica_up_1_7": lambda: trelica_u_param(1, 7), "trelica_up_2_8": lambda: trelica_u_param(2, 8),
+         "trelica_l_1": lambda: trelica_l(1),
          "trelica_l_10": lambda: trelica_l(10), "portico_tubos": portico_tubos, "releases": releases,
          "releases_mola": lambda: releases(True),
          "inclinada": inclinada, "apoio_elastico": apoio_elastico, "combinacao": combinacao}
-FLAMB = ("portico_plano", "portico_espacial", "trelica_u_1_7", "trelica_u_10_10", "trelica_u_2_8", "trelica_l_1",
+FLAMB = ("portico_plano", "portico_espacial", "trelica_u_1_7", "trelica_u_10_10", "trelica_u_2_8", "trelica_up_10_10",
+         "trelica_up_1_7", "trelica_l_1",
          "trelica_l_10", "portico_tubos", "combinacao")
 MOTOR = {"releases_mola": "opensees"}          # ligação semirrígida: o solver interno não tem
