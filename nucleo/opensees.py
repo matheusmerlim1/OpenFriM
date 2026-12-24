@@ -268,7 +268,33 @@ def tcl(mod: Modelo, analise: str, saida: Path, secoes_sap: dict | None = None, 
 def rodar(mod: Modelo, analise: str, pasta: Path, nome: str = "modelo", secoes_sap: dict | None = None,
           passos: tuple | None = None, timeout: float = 3600, transf: str | None = None) -> list[Resultados]:
     """Roda no OpenSees.exe; devolve um Resultados por passo gravado (o último = final). Para "flamb", o único
-    Resultados traz fator_carga = λ1 e .modos = [(λ, φ(n_nos,6)), …] (5 primeiros)."""
+    Resultados traz fator_carga = λ1 e .modos = [(λ, φ(n_nos,6)), …] (5 primeiros). Sistema singular por mecanismo
+    sem carga (1a, 2a, flamb): os GDL do mecanismo são presos e o OpenSees roda de novo (nucleo/opensees_mecanismo;
+    os Resultados ganham .travados, para o aviso)."""
+    args = (pasta, nome, secoes_sap, passos, timeout, transf)
+    try:
+        return _rodar(mod, analise, *args)
+    except RuntimeError as erro:
+        if analise not in ("1a", "2a", "flamb") or ("singular" not in str(erro) and "convergiu" not in str(erro)):
+            raise
+        from . import opensees_mecanismo as OM
+        trav = OM.gdl(mod)
+        if not trav:
+            raise
+        mod2 = OM.preso(mod, trav)
+        try:
+            res = _rodar(mod2, analise, *args)
+        except RuntimeError:
+            raise erro from None
+        if not OM.reacao_ok(mod2, res, trav):
+            raise erro from None
+        for r in res:
+            r.travados = trav
+        return res
+
+
+def _rodar(mod: Modelo, analise: str, pasta: Path, nome: str, secoes_sap: dict | None, passos: tuple | None,
+           timeout: float, transf: str | None) -> list[Resultados]:
     pasta.mkdir(parents=True, exist_ok=True)
     passos = passos or {"1a": (1.0, 1, 1.0), "2a": (0.1, 10, 1.0), "flamb": (1.0, 1, 1.0),
                         "inel2": (0.01, 1000, 10.0)}[analise]

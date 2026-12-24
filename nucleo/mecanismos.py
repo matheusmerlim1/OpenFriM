@@ -94,6 +94,6 @@ def aviso(travados_malha: list[int], nome_no) -> list[str]:
         return []
     gdl = [f"{nome_no(i // 6 + 1)} {NOMES_GDL[i % 6]}" for i in sorted(set(travados_malha))]
     lista = ", ".join(gdl[:8]) + (f" e mais {len(gdl) - 8}" if len(gdl) > 8 else "")
-    return [f"Mecanismo sem carga travado pelo solver interno (nó e GDL: {lista}): o GDL só se move como corpo "
+    return [f"Mecanismo sem carga travado pelo programa (nó e GDL: {lista}): o GDL só se move como corpo "
             "rígido (ex.: barra com a torção livre nas duas pontas). Nenhuma carga o empurra, então os resultados "
             "são os do SAP2000; para tirar o aviso, prenda esse GDL num apoio."]
