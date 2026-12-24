@@ -34,7 +34,7 @@ LIMITE_MB = 2000                  # acima disso os arquivos mais antigos (últim
 PEQUENO_BARRAS = 500
 # só escrevem o texto do relatório (Word, SMath, PowerPoint): fora da chave de código
 SO_TEXTO = ("memoria_calculo/", "memoria_mc.py", "memoria.py", "passo_a_passo.py", "diagnostico_texto.py",
-            "docx_tabela.py", "docx_salvar.py",
+            "docx_tabela.py", "docx_salvar.py", "resumo_colunas.py",
             "equacao_word.py", "relatorio_analise.py", "smath_passo.py", "pptx_passo.py")
 FICA = ("memoria_calculo/razao_rotulos.py",)      # escolhe os rótulos da figura da razão: entra na chave
 _codigo: dict = {}

@@ -49,13 +49,10 @@ def _fy(proj: Projeto, secao: str) -> float | None:
     return float(fy) if fy else None
 
 
-def _maior_abs(linhas: list[dict], k: str) -> dict:
-    """max(linhas, key=lambda d: abs(d[k])) em numpy (r26: 6 esforços × 100 mil linhas por combinação) — a 1ª
-    linha com o maior |valor|, como o max; com NaN, o max do Python."""
-    v = np.abs(np.fromiter((d[k] for d in linhas), float, len(linhas)))
-    if np.isnan(v).any():
-        return max(linhas, key=lambda d: abs(d[k]))
-    return linhas[int(np.argmax(v))]
+def _maior_abs(linhas, k: str) -> dict:
+    """max(linhas, key=lambda d: abs(d[k])) em numpy (r26; r28: também a tabela em colunas, nucleo/resumo_colunas)."""
+    from .resumo_colunas import maior_abs
+    return maior_abs(linhas, k)
 
 
 def resumo_rodada(proj: Projeto, rod, passo: int = -1) -> dict:
@@ -70,8 +67,8 @@ def resumo_rodada(proj: Projeto, rod, passo: int = -1) -> dict:
         out["desloc"] = {"junta": r["Joint"], "U1": r["U1"], "U2": r["U2"], "U3": r["U3"],
                          "total": float(np.sqrt(r["U1"] ** 2 + r["U2"] ** 2 + r["U3"] ** 2))}
     from .projeto_rodadas import esforcos_so_leitura
-    from .saida_sap import tabela_esforcos
-    esf = esforcos_so_leitura(proj, rod, passo, tabela_esforcos)   # só lê: sem cópia e sem prender a de todas (r26)
+    from .resumo_colunas import Colunas, linhas_da_barra
+    esf = esforcos_so_leitura(proj, rod, passo, Colunas)   # só lê (r26), em colunas se não estava guardada (r28)
     out["esforcos"] = {}
     for k, un in ESFORCOS:
         if esf:
@@ -91,7 +88,7 @@ def resumo_rodada(proj: Projeto, rod, passo: int = -1) -> dict:
         f = crit["barra"]
         sec = proj.sap.barras[f]["secao"]
         A, S33, S22, *_ = _props_tensao(proj.sap.secoes[sec])
-        linhas = [r for r in esf if r["Frame"] == f]
+        linhas = linhas_da_barra(esf, f)
 
         def sig(r):
             return (abs(r["P"]) * 1e3 / A if A else 0) + (abs(r["M3"]) * 1e6 / S33 if S33 else 0) + \
