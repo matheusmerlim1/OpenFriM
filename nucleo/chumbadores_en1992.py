@@ -193,7 +193,7 @@ def resistencias(ch: dict, f: dict) -> dict:
     out["pryout"] = it["k8"] * min(n_cone(ch, P), n_aderencia(ch, P)) / it["g_mc"]
     borda = ch.get("borda")
     out["borda"] = None
-    if G.ressalto(ch):
+    if G.soldado(ch):
         filas = G.linhas_corte(ch, P)
         out["borda"] = min(_v_fila(ch, x) for x in filas) / it["g_mc"] if filas else None
     elif borda is not None:

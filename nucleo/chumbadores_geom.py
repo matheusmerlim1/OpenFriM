@@ -11,6 +11,11 @@ Ligação (campo "ligacao"):
   substitui), o 1º a π/n do eixo +X (4 → nas diagonais: 45°, 135°…). Ressalto bx × by (planta, centrado no apoio)
   e altura hp sobre uma laje de espessura "laje": espessura do concreto ha = hp + laje. A distância à borda de cada
   chumbador sai da geometria (às 4 faces do ressalto) — não é digitada.
+- "laje" (24/dez, pedido "vai direto no chão com vergalhão no chão") — sem chapa e sem ressalto: a barra apoia direto
+  na laje/piso e é SOLDADA nos chumbadores pré-concretados na laje, na mesma circunferência do ressalto. Espessura do
+  concreto ha = "laje"; uma borda livre do lado +X a ca,min ("borda") do chumbador mais próximo, ou longe de bordas
+  (laje contínua). Verificações e solda barra–membro iguais às do ressalto.
+soldado(ch): ressalto ou laje (chumbadores em circunferência soldados na barra).
 
 Meia seção da barra (r_membro, posto por nucleo/chumbadores.resultados a partir do modelo): tubo (Pipe) = t3/2;
 demais = max(t2, t3)/2. Sem barra conhecida (janela antes da análise): R_MEMBRO_PADRAO.
@@ -24,7 +29,8 @@ import math
 import numpy as np
 
 LIGACOES = {"placa": "Placa de base (chumbadores na chapa)",
-            "ressalto": "Ressalto / base de concreto (barra soldada nos chumbadores, sem chapa)"}
+            "ressalto": "Ressalto / base de concreto (barra soldada nos chumbadores, sem chapa)",
+            "laje": "Direto na laje (barra soldada nos chumbadores, sem chapa nem ressalto)"}
 QTDS = (2, 3, 4, 6, 8)                     # quantidades do ressalto (circunferência)
 R_MEMBRO_PADRAO = 50.0                     # meia seção (mm) quando a barra do apoio não é conhecida
 COBRIMENTO = 50.0                          # cobrimento sob a cabeça do chumbador pré-concretado (aviso; automático)
@@ -34,15 +40,28 @@ NOTA = ("Ressalto de concreto: a barra do apoio é soldada nos chumbadores, disp
         "lado comprimido desprezado; corte = resultante horizontal ÷ nº de chumbadores + parcela da torção). As 4 "
         "faces do ressalto limitam as áreas projetadas dos cones de tração e da ruptura da borda ao corte (cada "
         "face com todo o corte); espessura do concreto = altura do ressalto + laje.")
+NOTA_LAJE = ("Direto na laje: a barra do apoio apoia na laje e é soldada nos chumbadores, dispostos em circunferência "
+             "em volta dela e pré-concretados na laje; grupo rígido (tração pela força axial e pelos momentos, "
+             "distribuição linear, lado comprimido desprezado; corte = resultante horizontal ÷ nº de chumbadores + "
+             "parcela da torção); espessura do concreto = espessura da laje; borda livre só se informada.")
 
 
 def ressalto(ch: dict) -> bool:
     return ch.get("ligacao", "placa") == "ressalto"
 
 
+def laje(ch: dict) -> bool:
+    return ch.get("ligacao", "placa") == "laje"
+
+
+def soldado(ch: dict) -> bool:
+    """Ressalto ou laje: chumbadores em circunferência, soldados na barra do apoio (sem chapa)."""
+    return ch.get("ligacao", "placa") in ("ressalto", "laje")
+
+
 def n(ch: dict) -> int:
     """Quantidade de chumbadores do grupo."""
-    return int(ch["n"]) if ressalto(ch) else int(ch["linhas"]) * int(ch["colunas"])
+    return int(ch["n"]) if soldado(ch) else int(ch["linhas"]) * int(ch["colunas"])
 
 
 def raio(ch: dict) -> float:
@@ -58,8 +77,8 @@ def raio(ch: dict) -> float:
 
 def posicoes(ch: dict) -> np.ndarray:
     """(n, 2) coordenadas (mm) dos chumbadores em relação ao centro do apoio: placa = colunas em X, linhas em Y;
-    ressalto = circunferência de raio raio(ch), 1º chumbador a π/n do eixo +X."""
-    if ressalto(ch):
+    ressalto/laje = circunferência de raio raio(ch), 1º chumbador a π/n do eixo +X."""
+    if soldado(ch):
         k = int(ch["n"])
         if k == 1:
             return np.zeros((1, 2))
@@ -108,7 +127,7 @@ def bordas_ponto(ch: dict, p) -> tuple[float | None, float | None]:
 
 def espacamentos(ch: dict) -> list[tuple[str, float]]:
     """[(nome, s mm)] dos espaçamentos entre chumbadores vizinhos (para os mínimos de espaçamento)."""
-    if ressalto(ch):
+    if soldado(ch):
         k = int(ch["n"])
         return [("entre chumbadores", 2.0 * raio(ch) * math.sin(math.pi / k))] if k > 1 else []
     return [(k, float(ch[k])) for k, nn in (("sx", "colunas"), ("sy", "linhas")) if int(ch[nn]) > 1]
@@ -123,7 +142,10 @@ def s_max(P: np.ndarray) -> float:
 
 def linhas_corte(ch: dict, P: np.ndarray) -> list[dict]:
     """Ruptura da borda ao corte no ressalto: para cada face, a fila mais perto e a mais longe (cada uma com todo o
-    corte): {"face", "ca1", "c2": (de um lado, do outro), "ao_longo": coordenadas ao longo da face, "n"}."""
+    corte): {"face", "ca1", "c2": (de um lado, do outro), "ao_longo": coordenadas ao longo da face, "n"}.
+    Laje: só a borda livre +X, se informada (c2 = infinito dos dois lados: laje contínua ao longo da borda)."""
+    if laje(ch):
+        return _linhas_corte_laje(ch, P)
     out = []
     for face in FACES:
         k = 0 if face[1] == "x" else 1
@@ -136,6 +158,20 @@ def linhas_corte(ch: dict, P: np.ndarray) -> list[dict]:
             meia2 = (float(ch["by"]) if k == 0 else float(ch["bx"])) / 2.0
             c2 = (meia2 + float(ao.min()), meia2 - float(ao.max()))
             out.append({"face": face, "ca1": float(alvo), "c2": c2, "ao_longo": ao, "n": len(fila)})
+    return [x for x in out if x["ca1"] > 0]
+
+
+def _linhas_corte_laje(ch: dict, P: np.ndarray) -> list[dict]:
+    """Filas perto e longe da borda livre +X da laje (nenhuma se a borda não foi informada)."""
+    b = ch.get("borda")
+    if b is None:
+        return []
+    dist = float(b) + float(posicoes(ch)[:, 0].max()) - P[:, 0]
+    out = []
+    for alvo in sorted({round(float(dist.min()), 6), round(float(dist.max()), 6)}):
+        fila = P[np.isclose(dist, alvo, atol=1e-6)]
+        out.append({"face": "+x", "ca1": float(alvo), "c2": (math.inf, math.inf), "ao_longo": fila[:, 1],
+                    "n": len(fila)})
     return [x for x in out if x["ca1"] > 0]
 
 
@@ -154,17 +190,20 @@ def meia_secao(m, j: int) -> float | None:
 
 
 def texto(ch: dict) -> str:
-    """Complemento do texto do chumbador: '' na placa; ' pré-concretados em ressalto 300 × 300 × 300 mm, soldados
-    no tubo' no ressalto."""
-    if not ressalto(ch):
+    """Complemento do texto do chumbador: '' na placa; ' em ressalto 300 × 300 × 300 mm (R 59 mm), soldados na
+    barra' no ressalto; ' na laje de 150 mm (R 59 mm), soldados na barra' direto na laje."""
+    if not soldado(ch):
         return ""
     r = f"R {raio(ch):.0f} mm" if ch.get("raio") or ch.get("r_membro") else "encostados na barra"
+    if laje(ch):
+        return f" na laje de {float(ch['laje']):.0f} mm ({r}), soldados na barra"
     return (f" em ressalto {float(ch['bx']):.0f} × {float(ch['by']):.0f} × {float(ch['hp']):.0f} mm "
             f"({r}), soldados na barra")
 
 
 def normalizar(c: dict) -> None:
-    """Confere e completa os campos da ligação (no lugar); ressalto: ha = hp + laje e sem borda digitada."""
+    """Confere e completa os campos da ligação (no lugar); ressalto: ha = hp + laje e sem borda digitada;
+    laje: ha = laje (borda digitada ou longe)."""
     if c.get("ligacao") not in LIGACOES:
         raise ValueError(f"ligação desconhecida: {c.get('ligacao')} (use {', '.join(LIGACOES)})")
     c["n"] = int(c["n"])
@@ -173,10 +212,16 @@ def normalizar(c: dict) -> None:
         c[k] = float(c[k])
     for k in ("raio", "r_membro"):
         c[k] = float(c[k]) if c.get(k) not in (None, "") and float(c[k]) > 0 else None
-    if not ressalto(c):
+    if not soldado(c):
         return
     if c["n"] not in QTDS and not 1 <= c["n"] <= 12:
         raise ValueError("quantidade de chumbadores do ressalto: de 1 a 12")
+    c["graute"] = False
+    if laje(c):
+        if c["laje"] <= 0:
+            raise ValueError("espessura da laje tem de ser maior que zero")
+        c["ha"] = c["laje"]
+        return
     if c["bx"] <= 0 or c["by"] <= 0 or c["hp"] <= 0:
         raise ValueError("dimensões do ressalto (B, L, H) têm de ser maiores que zero")
     c["ha"] = c["hp"] + max(c["laje"], 0.0)
@@ -185,11 +230,19 @@ def normalizar(c: dict) -> None:
 
 
 def avisos(ch: dict) -> list[str]:
-    """Avisos próprios do ressalto: chumbador fora do ressalto e cabeça sem cobrimento."""
-    if not ressalto(ch):
+    """Avisos próprios do ressalto e da laje: chumbador fora do ressalto (ou além da borda) e cabeça sem
+    cobrimento."""
+    if not soldado(ch):
         return []
     out = []
     cm = c_min(ch)
+    if laje(ch):
+        if cm is not None and cm <= 0:
+            out.append(f"chumbador além da borda da laje (raio {raio(ch):.0f} mm)")
+        if ch["tipo"] == "pre" and float(ch["hef"]) > float(ch["ha"]) - COBRIMENTO + 1e-6:
+            out.append(f"hef = {ch['hef']:.0f} mm sem cobrimento de {COBRIMENTO:.0f} mm na laje de "
+                       f"{ch['ha']:.0f} mm")
+        return out
     if cm is not None and cm <= 0:
         out.append(f"chumbador fora do ressalto (raio {raio(ch):.0f} mm em {ch['bx']:.0f} × {ch['by']:.0f} mm)")
     if ch["tipo"] == "pre" and float(ch["hef"]) > float(ch["ha"]) - COBRIMENTO + 1e-6:

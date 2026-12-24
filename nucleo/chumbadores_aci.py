@@ -3,11 +3,12 @@
 Concreto de peso normal (λa = 1,0), condição B (sem armadura suplementar). Ligação (nucleo/chumbadores_geom):
 placa de base — uma borda livre só (do lado +X do grupo, paralela a Y), na distância ca,min do chumbador mais
 próximo, sem borda = longe de bordas; ressalto — barra soldada nos chumbadores em circunferência, as 4 faces do
-ressalto cortam as áreas projetadas (ANc, AVc), ha = ressalto + laje; três ou mais bordas a menos de 1,5·hef →
+ressalto cortam as áreas projetadas (ANc, AVc), ha = ressalto + laje; laje — a mesma circunferência direto na
+laje, ha = laje, só a borda +X se informada; três ou mais bordas a menos de 1,5·hef →
 hef' = max(ca,max/1,5; s/3) (17.6.2.1.2). Grupo rígido (placa ou barra soldada).
-Ressalto: ruptura lateral por chumbador (ca1 = menor distância às faces, × (1 + ca2/ca1)/4 com ca2 < 3·ca1); borda
-ao corte em cada face, fila perto e fila longe, todo o corte, ψed,V pela face lateral e ca1 limitado em peça
-estreita (17.7.2.1.2).
+Ressalto e laje: ruptura lateral por chumbador (ca1 = menor distância às faces, × (1 + ca2/ca1)/4 com
+ca2 < 3·ca1); borda ao corte em cada face, fila perto e fila longe, todo o corte, ψed,V pela face lateral e ca1
+limitado em peça estreita (17.7.2.1.2).
 
 Verificações (cada uma: força solicitante de cálculo ÷ φ·resistência nominal):
 - aço à tração, 17.6.1: Nsa = Ase,N·futa, com futa ≤ 1,9·fya e ≤ 860 MPa (17.6.1.2);
@@ -202,7 +203,7 @@ def resistencias(ch: dict, f: dict) -> dict:
         out["pullout"] = phi_n_conc * (1.0 if ch["fissurado"] else 1.4) * 8.0 * abrg * fc
     else:
         out["pullout"] = phi_n_conc * float(ch["np"]) * 1e3 if ch.get("np") else None
-    if G.ressalto(ch):
+    if G.soldado(ch):
         return _ressalto(ch, f, out, da, abrg, pre)
     borda = ch.get("borda")
     out["lateral"] = None
@@ -222,7 +223,7 @@ def resistencias(ch: dict, f: dict) -> dict:
 
 
 def _ressalto(ch, f, out, da, abrg, pre) -> dict:
-    """Lateral (por chumbador, "lateral_vet") e borda ao corte (pior fila de cada face) no ressalto."""
+    """Lateral (por chumbador, "lateral_vet") e borda ao corte (pior fila de cada face) no ressalto e na laje."""
     P = f["P"]
     out["lateral"] = None
     if pre and abrg > 0:                                            # vergalhão (sem cabeça): não se aplica

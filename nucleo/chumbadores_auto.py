@@ -46,7 +46,7 @@ def candidatos(ch: dict) -> list[tuple[tuple, dict, bool]]:
                 for h in CH.hefs_genericos(ch, d):
                     out.append(((D.diametro(d)[0], h, _RANK[rank], n), {**b, "d": d, "hef": h}, False))
                     n += 1
-    so_generico = ch.get("ligacao") == "ressalto" and ch["tipo"] == "pre"    # produtos são pós-instalados
+    so_generico = ch.get("ligacao") in ("ressalto", "laje") and ch["tipo"] == "pre"    # produtos são pós-instalados
     for fid, fam in ({} if so_generico else K.familias()).items():
         if ch["auto_tipos"] != "todos" and fam["tipo"] != ch["auto_tipos"]:
             continue
