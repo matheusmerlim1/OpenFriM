@@ -8,7 +8,10 @@ Pendentes (decisão do usuário), marcados aqui:
 - U do catálogo (o .$2k leva JMod ≈ 1,31 para o SAP2000 ter o J tabelado): o SAP2000 26 aplica os modificadores ao
   acoplamento cortante × torção do centro de cisalhamento de um jeito próprio (giro × √(JMod/A2Mod), flecha não) que
   o elemento do programa não reproduz sem área de cortante negativa → xfail. O mesmo modelo com U paramétrico bate;
-- trecho rígido do ponto de inserção com 30 × (decisão pendente desde a r23): cantoneira no ponto 1 até 0,74 %."""
+- trecho rígido do ponto de inserção com 30 × (decisão pendente desde a r23): cantoneira no ponto 1 até 0,74 %;
+- razões: tubo e U paramétrico iguais ao SAP2000; perfil I do catálogo 1–7 % abaixo (o SAP2000 dimensiona com as
+  propriedades que recalcula pelas dimensões — J, Z, S sem raio —; os modificadores só valem na análise) e
+  cantoneira simples com outra conta — fora deste teste até a decisão."""
 import json
 from pathlib import Path
 
@@ -43,3 +46,10 @@ def test_igual_ao_sap2000(tmp_path, nome):
 def test_todos_os_casos_tem_valores_do_sap2000():
     assert set(BM.CASOS) <= set(SAP)
     assert all("lambda" in SAP[c] for c in BM.FLAMB)
+
+
+@pytest.mark.parametrize("nome", ["portico_tubos", "trelica_up_10_10"])
+def test_razoes_iguais_ao_sap2000(tmp_path, nome):
+    of = {"razoes": BU.razoes_of(BM.CASOS[nome](), tmp_path)}
+    dif, onde = BU.diferencas(of, SAP[nome])["razao"]
+    assert dif < 0.005, f"{nome}: razão {dif:.3%} na barra {onde}"

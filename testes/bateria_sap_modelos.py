@@ -308,3 +308,5 @@ FLAMB = ("portico_plano", "portico_espacial", "trelica_u_1_7", "trelica_u_10_10"
          "trelica_up_1_7", "trelica_l_1",
          "trelica_l_10", "portico_tubos", "combinacao")
 MOTOR = {"releases_mola": "opensees"}          # ligação semirrígida: o solver interno não tem
+RAZOES = ("viga", "portico_plano", "portico_espacial", "portico_tubos", "combinacao", "inclinada", "trelica_up_10_10",
+          "trelica_l_10")

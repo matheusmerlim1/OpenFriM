@@ -36,6 +36,17 @@ def resultados_of(m, pasta, flamb: bool = False, motor: str = "interno") -> dict
     return out
 
 
+def razoes_of(m, pasta, motor: str = "interno") -> dict:
+    """{barra: razão} pela norma do modelo (AISC 360-16 ASD), combinação C1, 1ª ordem."""
+    from nucleo.edicao.exportar_sap import escrever_s2k
+    from nucleo.projeto import Projeto
+    pasta = Path(pasta)
+    pasta.mkdir(parents=True, exist_ok=True)
+    pj = Projeto.abrir(escrever_s2k(m, pasta / "m.$2k"), pasta / "t")
+    res = pj.verificar_aisc("1a", motor=motor, combos=["C1"])
+    return {pj.sap.nome_barra(f): float(r["razao"]) for f, r in res.items() if r.get("razao") is not None}
+
+
 def _vetores(d: dict, chave: str, ref: dict) -> tuple[np.ndarray, np.ndarray]:
     a, b = [], []
     for k, v in ref.get(chave, {}).items():
@@ -64,6 +75,12 @@ def diferencas(of: dict, sap: dict) -> dict:
             rel = np.abs(col_a - col_b) / esc
             i = int(np.argmax(rel.max(axis=1)))
             out[f"{chave}.{nome}"] = (float(rel.max()), ks[i])
+    rz = [(float(of["razoes"][k]), float(v), k) for k, v in (sap.get("razoes") or {}).items()
+          if v is not None and k in (of.get("razoes") or {})]
+    if rz:
+        esc = max(abs(b) for _, b, _ in rz) or 1.0
+        x = max(rz, key=lambda t: abs(t[0] - t[1]))
+        out["razao"] = (abs(x[0] - x[1]) / esc, x[2])
     if sap.get("lambda") and of.get("lambda"):
         for k, (x, y) in enumerate(zip(of["lambda"], sap["lambda"])):
             out[f"lambda{k + 1}"] = (abs(x / y - 1), k + 1)
