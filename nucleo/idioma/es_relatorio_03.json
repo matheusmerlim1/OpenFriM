@@ -28,7 +28,8 @@
   "Distância dos chumbadores às faces (−X; +X; −Y; +Y)": "Distancia de los pernos de anclaje a las caras (−X; +X; −Y; +Y)",
   "Razão do apoio": "Relación del apoyo",
   "Razão do grupo": "Relación del grupo",
-  "Razão adotada": "Relación adoptada"
+  "Razão adotada": "Relación adoptada",
+  "Ângulo do 1º chumbador": "Ángulo del 1.er perno de anclaje"
  },
  "modelos": {
   "Sapata que governa: apoio {} — {}; combinação {}.": "Zapata que gobierna: apoyo {0} — {1}; combinación {2}.",
@@ -61,6 +62,7 @@
   "Grupo {}: os apoios {} dividem o mesmo ressalto e são verificados também juntos (cones sobrepostos), com as forças de todos na mesma combinação; vale a maior razão.": "Grupo {0}: los apoyos {1} comparten el mismo pedestal y se verifican también juntos (conos superpuestos), con las fuerzas de todos en la misma combinación; vale la mayor relación.",
   "Razão de cada apoio e do grupo {}": "Relación de cada apoyo y del grupo {0}",
   "Grupo {}, combinação {}: Nua = {} kN, Vua = {} kN ({} chumbadores no ressalto comum).": "Grupo {0}, combinación {1}: Nua = {2} kN, Vua = {3} kN ({4} pernos de anclaje en el pedestal común).",
-  "Verificações do grupo {}": "Verificaciones del grupo {0}"
+  "Verificações do grupo {}": "Verificaciones del grupo {0}",
+  "{}° (de +X; os demais a cada {}°)": "{0}° (desde +X; los demás cada {1}°)"
  }
 }

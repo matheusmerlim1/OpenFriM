@@ -122,6 +122,15 @@ def _grupos(doc, res: list[dict], rot: dict) -> None:
                    dividir=False)
 
 
+def _angulo(ch: dict) -> list[list]:
+    """Linha do ângulo do 1º chumbador da circunferência (ressalto/laje com 2 ou mais)."""
+    from nucleo import chumbadores_geom as G
+    n = G.n(ch)
+    if n < 2:
+        return []
+    return [["Ângulo do 1º chumbador", f"{math.degrees(G.angulo0(ch)):.0f}° (de +X; os demais a cada {360 / n:.0f}°)"]]
+
+
 def _adotado(doc, r: dict) -> None:
     from nucleo import chumbadores as CH, chumbadores_dados as D, chumbadores_geom as G
     ch = r["ch"]
@@ -140,7 +149,7 @@ def _adotado(doc, r: dict) -> None:
         lin += [["Ressalto", f"{float(ch['bx']):.0f} × {float(ch['by']):.0f} × {float(ch['hp']):.0f} mm"],
                 ["Laje sob o ressalto",
                  f"{float(ch.get('laje') or 0):.0f} mm (espessura ha = {float(ch['ha']):.0f} mm)"],
-                ["Raio dos chumbadores", f"{G.raio(ch):.0f} mm"]]
+                ["Raio dos chumbadores", f"{G.raio(ch):.0f} mm"], *_angulo(ch)]
         ex, ey = G.excentricidade(ch)
         if ex or ey:                                       # barra fora do centro do ressalto (ex. na quina)
             c = G.bordas(ch)
@@ -150,7 +159,7 @@ def _adotado(doc, r: dict) -> None:
     elif G.laje(ch):
         lin += [["Ligação", "direto na laje, barra soldada nos chumbadores (sem chapa nem ressalto)"],
                 ["Laje", f"{float(ch['laje']):.0f} mm (espessura ha = {float(ch['ha']):.0f} mm)"],
-                ["Raio dos chumbadores", f"{G.raio(ch):.0f} mm"]]
+                ["Raio dos chumbadores", f"{G.raio(ch):.0f} mm"], *_angulo(ch)]
     lin.append(["Fator aplicado às reações", _br(float(r["fator"]), 2)])
     doc.tabela("Chumbador adotado", ["Parâmetro", "Valor"], lin, dividir=False)
     if G.ressalto(ch):

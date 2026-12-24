@@ -3,7 +3,8 @@ Colunas de 21/dez: Produto, AutoCriterio, AutoTipos, CargaFs; ligação (Ligacao
 arquivo sem elas = placa de base, genérico; Ligacao=laje (24/dez) = direto na laje (ha = Laje). Vergalhão
 (21/dez): Ponta (reto/gancho), Eh (mm; 0 = 4,5·d) — arquivo sem elas = reto; Material "CA-50" e Diametro "V16"
 etc. nas colunas de sempre. Ex, Ey (24/dez): posição da barra no ressalto (mm; arquivo sem elas = centrada);
-Grupo (24/dez): apoios no mesmo ressalto ("-" ou sem a coluna = sozinho).
+Grupo (24/dez): apoios no mesmo ressalto ("-" ou sem a coluna = sozinho); Ang0 (24/dez): ângulo do
+1º chumbador em graus ("-" ou sem a coluna = π/n).
 Mínimos da N-0134 (N0134) e solda
 barra–membro do ressalto (SoldaB, SoldaLw, Eletrodo, SoldaLinhas), 21/dez — arquivo sem elas = sem N-0134 (mínimos do
 ACI 318-19 17.9) e a solda padrão. Reexportado por nucleo/chumbadores."""
@@ -35,7 +36,8 @@ def linhas_s2k(m, nome_junta) -> list[dict]:
                     **{c: float(ch.get(k, D.PADRAO[k])) for k, c in (("bx", "Bx"), ("by", "By"), ("hp", "Hp"),
                                                                        ("laje", "Laje"))},
                     "Ex": float(ch.get("ex") or 0.0), "Ey": float(ch.get("ey") or 0.0),
-                    "Grupo": ch.get("grupo") or "-"})
+                    "Grupo": ch.get("grupo") or "-",
+                    "Ang0": "-" if ch.get("ang0") is None else float(ch["ang0"])})
     return out
 
 
@@ -71,6 +73,8 @@ def _ligacao(r: dict) -> dict:
         out[k] = float(str(r.get(c) or 0).replace(",", "."))
     g = rotulo(r.get("Grupo") or "")                              # ressalto comum (24/dez); "-" = sozinho
     out["grupo"] = "" if g in ("-", "") else g
+    a = str(r.get("Ang0") if r.get("Ang0") is not None else "-").strip().replace(",", ".")   # 24/dez; "-" = π/n
+    out["ang0"] = None if a in ("-", "") else float(a)
     return out
 
 

@@ -8,7 +8,8 @@ Ligação (campo "ligacao"):
 - "ressalto" — base (ressalto) de concreto sobre o piso, sem chapa: a barra que chega no apoio (em geral um tubo) é
   SOLDADA direto nos chumbadores, que ficam concretados no ressalto. n chumbadores (QTDS) numa circunferência em
   volta da barra, de raio = meia seção da barra + d/2 (chumbador encostado na parede do tubo; "raio" digitado
-  substitui), o 1º a π/n do eixo +X (4 → nas diagonais: 45°, 135°…). Ressalto bx × by (planta, centrado no apoio)
+  substitui), o 1º a π/n do eixo +X (4 → nas diagonais: 45°, 135°…) ou no ângulo "ang0" (graus, a partir de +X,
+  anti-horário; 24/dez: 0 → 4 chumbadores a 0°, 90°, 180°, 270°). Ressalto bx × by (planta, centrado no apoio)
   e altura hp sobre uma laje de espessura "laje": espessura do concreto ha = hp + laje. A distância à borda de cada
   chumbador sai da geometria (às 4 faces do ressalto) — não é digitada.
 - "laje" (24/dez, pedido "vai direto no chão com vergalhão no chão") — sem chapa e sem ressalto: a barra apoia direto
@@ -80,6 +81,12 @@ def raio(ch: dict) -> float:
     return float(ch.get("r_membro") or R_MEMBRO_PADRAO) + d / 2.0
 
 
+def angulo0(ch: dict) -> float:
+    """Ângulo (rad) do 1º chumbador da circunferência a partir de +X: "ang0" em graus ou π/n (None, o padrão)."""
+    a = ch.get("ang0")
+    return math.radians(float(a)) if a is not None else math.pi / max(int(ch.get("n") or 1), 1)
+
+
 def posicoes(ch: dict) -> np.ndarray:
     """(n, 2) coordenadas (mm) dos chumbadores em relação ao centro do apoio: placa = colunas em X, linhas em Y;
     ressalto/laje = circunferência de raio raio(ch), 1º chumbador a π/n do eixo +X; "pontos" = posições dadas
@@ -91,7 +98,7 @@ def posicoes(ch: dict) -> np.ndarray:
         if k == 1:
             return np.zeros((1, 2))
         r = raio(ch)
-        a = math.pi / k + 2.0 * math.pi * np.arange(k) / k
+        a = angulo0(ch) + 2.0 * math.pi * np.arange(k) / k
         P = np.column_stack([r * np.cos(a), r * np.sin(a)])
         P[np.abs(P) < 1e-9] = 0.0
         return P
@@ -239,6 +246,8 @@ def normalizar(c: dict) -> None:
         c[k] = float(c[k])
     for k in ("ex", "ey"):
         c[k] = float(c.get(k) or 0.0)
+    a = c.get("ang0")
+    c["ang0"] = None if a in (None, "", "-") or float(a) < 0 else float(a) % 360.0
     c["grupo"] = str(c.get("grupo") or "").strip()
     for k in ("raio", "r_membro"):
         c[k] = float(c[k]) if c.get(k) not in (None, "") and float(c[k]) > 0 else None

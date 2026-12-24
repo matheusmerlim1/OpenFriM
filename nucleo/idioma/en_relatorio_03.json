@@ -28,7 +28,8 @@
   "Distância dos chumbadores às faces (−X; +X; −Y; +Y)": "Anchor bolt distance to the faces (−X; +X; −Y; +Y)",
   "Razão do apoio": "Support ratio",
   "Razão do grupo": "Group ratio",
-  "Razão adotada": "Adopted ratio"
+  "Razão adotada": "Adopted ratio",
+  "Ângulo do 1º chumbador": "Angle of the 1st anchor bolt"
  },
  "modelos": {
   "Sapata que governa: apoio {} — {}; combinação {}.": "Governing footing: support {0} — {1}; load combination {2}.",
@@ -61,6 +62,7 @@
   "Grupo {}: os apoios {} dividem o mesmo ressalto e são verificados também juntos (cones sobrepostos), com as forças de todos na mesma combinação; vale a maior razão.": "Group {0}: supports {1} share the same pedestal and are also checked together (overlapping cones), with the forces of all of them in the same combination; the larger ratio governs.",
   "Razão de cada apoio e do grupo {}": "Ratio of each support and of group {0}",
   "Grupo {}, combinação {}: Nua = {} kN, Vua = {} kN ({} chumbadores no ressalto comum).": "Group {0}, combination {1}: Nua = {2} kN, Vua = {3} kN ({4} anchor bolts in the shared pedestal).",
-  "Verificações do grupo {}": "Checks of group {0}"
+  "Verificações do grupo {}": "Checks of group {0}",
+  "{}° (de +X; os demais a cada {}°)": "{0}° (from +X; the others every {1}°)"
  }
 }

@@ -68,6 +68,11 @@ class LigacaoChumbadorMixin:
                                 "que chega no apoio (tubo: Ø/2) + metade do diâmetro do chumbador — chumbador "
                                 "encostado na parede, soldado nela")
         f1.addRow("Raio dos chumbadores:", self.sp_raio)
+        self.sp_ang0 = _spin(-1, 359.9, "°", 1, -1.0 if d.get("ang0") is None else d["ang0"])
+        self.sp_ang0.setSpecialValueText("automático (180°/n: 4 nas diagonais)")
+        self.sp_ang0.setToolTip("Ângulo do 1º chumbador a partir do eixo +X, anti-horário; os outros a cada 360°/n "
+                                "(0° com 4 chumbadores: 0°, 90°, 180°, 270°)")
+        f1.addRow("Ângulo do 1º chumbador:", self.sp_ang0)
 
     def _grade(self):
         q = self.cb_qtd.currentData()
