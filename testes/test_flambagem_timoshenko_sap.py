@@ -126,3 +126,28 @@ def test_sem_cortante_os_termos_de_antes_bit_a_bit():
     lote = SL.kg_local(P, L, A, Iz, Iy, ph, ph * 0.5)
     for k in range(7):
         assert np.allclose(S._kg_local(P[k], L[k], A[k], Iz[k], Iy[k], ph[k], ph[k] * 0.5), lote[k], rtol=1e-14)
+
+
+def _cg_sap(s: dict) -> float:
+    """CGOffset3 que o SAP2000 26 grava para um Channel no .$2k salvo por ele: +(b/2 − x̄) (galpão: U 4" × 1/8" →
+    9,70138888888889 = b/2 − x̄ pelas dimensões)."""
+    b, d, tf, tw = s["t2"], s["t3"], s["tf"], s["tw"]
+    a_f, a_w = b * tf, (d - 2 * tf) * tw
+    return b / 2 - (2 * a_f * b / 2 + a_w * tw / 2) / (2 * a_f + a_w)
+
+
+@pytest.mark.parametrize("card", [8, 10])
+def test_u_do_arquivo_salvo_pelo_sap2000_com_cgoffset(tmp_path, card):
+    """Regressão (24/dez): o .$2k salvo pelo SAP2000 traz CGOffset2/CGOffset3 nos Channel; o CGOffset3 = +(b/2 − x̄)
+    era somado em +3 e punha o centroide do U do lado das abas (galpão: λ 7,707 × 8,132 do SAP2000 no mesmo arquivo).
+    O U vai sempre pelas dimensões: mesmo λ do arquivo sem CGOffset, bit a bit, e o do SAP2000 (TRELICAS)."""
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    sem = [x for x, _ in _trelica(tmp_path / "a", "U", card).rodar("C1", "flamb", "interno").modos][:3]
+    pj = _trelica(tmp_path / "b", "U", card)
+    for s in pj.sap.secoes.values():
+        s.update(CGOffset2=0.0, CGOffset3=_cg_sap(s))
+    assert abs(_cg_sap({"t2": 38.1, "t3": 101.6, "tf": 3.175, "tw": 3.175}) - 9.70138888888889) < 1e-9
+    com = [x for x, _ in pj.rodar("C1", "flamb", "interno").modos][:3]
+    assert com == sem
+    assert com == pytest.approx(TRELICAS[("U", card, 0.0)][0], rel=TRELICAS[("U", card, 0.0)][1])

@@ -97,11 +97,14 @@ def _offset_cardinal(cp: int, s: dict, e2: np.ndarray, e3: np.ndarray) -> np.nda
     v = {1: (-1, -1), 2: (0, -1), 3: (1, -1), 4: (-1, 0), 5: (0, 0), 6: (1, 0), 7: (-1, 1), 8: (0, 1), 9: (1, 1)}[cp]
     # cardinal 8 = topo: o nó está d/2 acima do centroide → centroide = nó − (d/2)·e2
     off = -(v[1] * d / 2) * e2 - (v[0] * b / 2) * (-e3)
-    if "CGOffset2" in s or "CGOffset3" in s:
-        # o SAP2000 dá a posição do centroide em relação ao centro da caixa envolvente (cantoneira, tê, U…);
+    if ("CGOffset2" in s or "CGOffset3" in s) and s.get("Shape") != "Channel":
+        # o SAP2000 dá a posição do centroide em relação ao centro da caixa envolvente (cantoneira, tê…);
         # L76X76X6.4: CGOffset2 = −16,9, CGOffset3 = +16,9 → talão no canto (−2, +3), coerente com I23 > 0
         return off + float(s.get("CGOffset2", 0.0) or 0.0) * e2 + float(s.get("CGOffset3", 0.0) or 0.0) * e3
     if s.get("Shape") == "Channel":
+        # U (Channel): sempre pelas dimensões. O .$2k salvo pelo SAP2000 traz CGOffset3 = +(b/2 − x̄), que somado
+        # em +3 punha o centroide do lado das abas (24/dez: galpão com U no ponto cardinal 9, λ 7,707 × 8,132 do
+        # SAP2000 no mesmo arquivo; pelas dimensões 8,131)
         # pontos cardinais usam a caixa envolvente; o centroide do U fica a x̄ do dorso da alma
         tf, tw = s["tf"], s["tw"]
         a_f, a_w = b * tf, (d - 2 * tf) * tw
