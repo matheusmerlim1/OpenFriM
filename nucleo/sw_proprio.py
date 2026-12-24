@@ -161,9 +161,15 @@ def parar_vigia(pid: int) -> None:
 
 # ---------------------------------------------------------------- instância
 
-def _rot() -> dict:
+def _rot(pids=None) -> dict:
+    """{pid: SldWorks} da ROT — só dos pids pedidos (o objeto do SOLIDWORKS do usuário nem é pedido)."""
     from . import sw_com
-    return sw_com.instancias()
+    return sw_com.instancias(pids)
+
+
+def _pids_rot() -> set[int]:
+    from . import sw_com
+    return sw_com.pids_abertos()
 
 
 def executavel() -> str:
@@ -175,7 +181,7 @@ def executavel() -> str:
 
 def abrir(espera: float = 300.0, log=lambda t: None) -> int:
     """Abre um SOLIDWORKS só do OpenFriM na área virtual própria e devolve o PID quando ele responder."""
-    antes = set(_rot())
+    antes = _pids_rot()
     si = subprocess.STARTUPINFO()
     si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
     si.wShowWindow = 7                                               # SW_SHOWMINNOACTIVE: não rouba o foco
@@ -184,11 +190,12 @@ def abrir(espera: float = 300.0, log=lambda t: None) -> int:
     vigiar(lancado)                                                  # tela de abertura já vai para a área própria
     t0 = time.time()
     while time.time() - t0 < espera:
-        for pid, sw in _rot().items():
-            if pid in antes:
-                continue
+        for pid in sorted(_pids_rot() - antes):
             p = processo(pid)
             if not p or not (pid == lancado or p[1] == lancado):     # só o processo que EU lancei
+                continue
+            sw = _rot({pid}).get(pid)
+            if sw is None:
                 continue
             try:
                 sw.GetUserPreferenceStringValue(8)                   # responde = terminou de carregar
@@ -207,13 +214,14 @@ def abrir(espera: float = 300.0, log=lambda t: None) -> int:
 
 def conectar(log=lambda t: None):
     """(sw, pid, criado): a instância própria viva, ou uma nova. Nunca o SOLIDWORKS do usuário."""
-    rot = _rot()
-    for pid in sorted(meus()):
+    proprios = meus()
+    rot = _rot(proprios) if proprios else {}
+    for pid in sorted(proprios):
         if pid in rot:
             vigiar(pid)
             return rot[pid], pid, False
     pid = abrir(log=log)
-    return _rot()[pid], pid, True
+    return _rot({pid})[pid], pid, True
 
 
 def fechar(pid: int) -> bool:
@@ -221,7 +229,7 @@ def fechar(pid: int) -> bool:
     if pid not in meus():
         return False
     inicio = ler_registro().get(pid)
-    sw = _rot().get(pid)
+    sw = _rot({pid}).get(pid)
     if sw is not None:
         try:
             sw.CloseAllDocuments(True)

@@ -27,14 +27,14 @@ def test_conectar_sem_pid_nunca_usa_o_solidworks_do_usuario(registro, monkeypatc
         abertos[22] = proprio
         sw_proprio.gravar_registro({22: 5.0})
         return 22
-    monkeypatch.setattr(sw_proprio, "_rot", lambda: dict(abertos))
+    monkeypatch.setattr(sw_proprio, "_rot", lambda pids=None: dict(abertos))
     monkeypatch.setattr(sw_proprio, "processo", lambda pid: (5.0, 1) if pid == 22 else (1.0, 1))
     monkeypatch.setattr(sw_proprio, "abrir", abrir)
     monkeypatch.setattr(sw_proprio, "vigiar", lambda pid: None)
     sw, pid, criado = sw_proprio.conectar()
     assert (sw, pid, criado) == (proprio, 22, True)
     assert sw_proprio.conectar() == (proprio, 22, False)               # reaproveita a própria, não abre outra
-    monkeypatch.setattr(sw_com, "instancias", lambda: dict(abertos))
+    monkeypatch.setattr(sw_com, "instancias", lambda pids=None: dict(abertos))
     assert sw_com.conectar() is proprio
 
 
@@ -50,7 +50,7 @@ def test_fechar_so_a_instancia_registrada(registro, monkeypatch):
 
         def ExitApp(self):
             fechadas.append(self.pid)
-    monkeypatch.setattr(sw_proprio, "_rot", lambda: {11: SW(11), 22: SW(22)})
+    monkeypatch.setattr(sw_proprio, "_rot", lambda pids=None: {11: SW(11), 22: SW(22)})
     monkeypatch.setattr(sw_proprio, "processo", lambda pid: (5.0, 1))
     sw_proprio.gravar_registro({22: 5.0})
     encerrados = []
@@ -71,7 +71,7 @@ def test_fechar_nao_encerra_quem_ja_saiu(registro, monkeypatch):
 
         def ExitApp(self):
             saiu.append(True)
-    monkeypatch.setattr(sw_proprio, "_rot", lambda: {22: SW()})
+    monkeypatch.setattr(sw_proprio, "_rot", lambda pids=None: {22: SW()})
     monkeypatch.setattr(sw_proprio, "processo", lambda pid: None if saiu else (5.0, 1))
     monkeypatch.setattr(sw_proprio, "_encerrar", encerrados.append)
     sw_proprio.gravar_registro({22: 5.0})

@@ -14,7 +14,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .sw_corte import corte, corte_corpos   # noqa: F401 — reexportados (corte do sólido)
+from .sw_corte import caixas, corte, corte_corpos   # noqa: F401 — corte reexportado (corte do sólido)
 
 PASSO_ARCO = 10.0                    # graus: arco do esboço vira trechos retos de até 10° (como membro_arcos)
 
@@ -34,8 +34,25 @@ def prop(o, nome, *a):
     return v(*a) if callable(v) else v
 
 
-def instancias() -> dict:
-    """{pid: SldWorks} dos SOLIDWORKS abertos (cada um registra 'SolidWorks_PID_<pid>' na Running Object Table)."""
+def pids_abertos() -> set[int]:
+    """PIDs dos SOLIDWORKS abertos, só pelos nomes da Running Object Table (sem pegar o objeto de nenhum)."""
+    pc = _pc()
+    out = set()
+    try:
+        rot, ctx = pc.GetRunningObjectTable(), pc.CreateBindCtx(0)
+        for mk in rot.EnumRunning():
+            n = mk.GetDisplayName(ctx, None)
+            if n.startswith("SolidWorks_PID_"):
+                out.add(int(n.rsplit("_", 1)[1]))
+    except Exception:  # noqa: BLE001 — sem ROT (sem COM): nenhum
+        pass
+    return out
+
+
+def instancias(pids=None) -> dict:
+    """{pid: SldWorks} dos SOLIDWORKS abertos (cada um registra 'SolidWorks_PID_<pid>' na Running Object Table).
+    pids: só esses — o objeto dos outros (o SOLIDWORKS do usuário, o de outro programa) nem é pedido: com um deles
+    ocupado, pegar todos levava 1,8 s a cada conexão (rodada 24 de tempo)."""
     import win32com.client
     pc = _pc()
     out = {}
@@ -44,6 +61,8 @@ def instancias() -> dict:
         for mk in rot.EnumRunning():
             n = mk.GetDisplayName(ctx, None)
             if n.startswith("SolidWorks_PID_"):
+                if pids is not None and int(n.rsplit("_", 1)[1]) not in pids:
+                    continue
                 try:
                     out[int(n.rsplit("_", 1)[1])] = win32com.client.Dispatch(
                         rot.GetObject(mk).QueryInterface(pc.IID_IDispatch))
@@ -58,7 +77,7 @@ def conectar(pid: int | None = None):
     """O SOLIDWORKS do PID (testes: OPENFRIM_SW_PID); sem PID, a instância PRÓPRIA do OpenFriM, numa área de trabalho
     virtual separada (nucleo/sw_proprio.py) — nunca o SOLIDWORKS em que o usuário está trabalhando."""
     if pid:
-        sw = instancias().get(int(pid))
+        sw = instancias({int(pid)}).get(int(pid))
         if sw is None:
             raise RuntimeError(f"o SOLIDWORKS de PID {pid} não está aberto")
         return sw
@@ -299,6 +318,7 @@ def _membro(f, mat_peca, P) -> dict:
         except Exception:  # noqa: BLE001
             mat = ""
     barras = []
+    cx = caixas(tri)
     for g in prop(d, "Groups") or ():
         for s in prop(g, "Segments") or ():
             for a, b in linhas_do_segmento(s):
@@ -307,8 +327,9 @@ def _membro(f, mat_peca, P) -> dict:
                 br = {"a": np.round(a, 4).tolist(), "b": np.round(b, 4).tolist()}
                 if tam:
                     # 3 cortes: o do meio pode cair justo na face de outro membro que cruza ali
-                    br["corte"] = np.round(corte_corpos(tri, a, b, 1.05 * tam), 3).tolist()
-                    br["cortes"] = [np.round(corte_corpos(tri, a, b, 1.05 * tam, t), 3).tolist() for t in (0.3, 0.7)]
+                    br["corte"] = np.round(corte_corpos(tri, a, b, 1.05 * tam, cx=cx), 3).tolist()
+                    br["cortes"] = [np.round(corte_corpos(tri, a, b, 1.05 * tam, t, cx), 3).tolist()
+                                    for t in (0.3, 0.7)]
                 barras.append(br)
     return {"recurso": prop(f, "Name"), "perfil": str(prop(d, "ConfigurationName") or ""),
             "biblioteca": str(prop(d, "WeldmentProfilePath") or ""), "material": mat or "", "segs": segs,

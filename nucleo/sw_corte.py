@@ -8,14 +8,27 @@ import math
 import numpy as np
 
 
-def corte_corpos(corpos: list[np.ndarray], a, b, raio: float, t: float = 0.5) -> np.ndarray:
+def caixas(corpos: list[np.ndarray]) -> list[tuple[np.ndarray, np.ndarray]]:
+    """(mínimo, máximo) dos vértices de cada corpo — para corte_corpos pular de cara os corpos longe do corte."""
+    return [(tri.reshape(-1, 3).min(axis=0), tri.reshape(-1, 3).max(axis=0)) if len(tri) else
+            (np.full(3, np.inf), np.full(3, -np.inf)) for tri in corpos]
+
+
+def corte_corpos(corpos: list[np.ndarray], a, b, raio: float, t: float = 0.5, cx=None) -> np.ndarray:
     """Corte no meio da linha só do corpo que está nela (o mais perto da linha): membro paralelo vizinho do mesmo
-    recurso não entra."""
+    recurso não entra. cx = caixas(corpos): corpo cuja caixa fica a mais de `raio` do meio da linha não tem ponto do
+    corte a até `raio` da linha (os pontos do corte estão no plano pelo meio, onde a distância à linha é a distância
+    ao meio) — pulado sem mudar o resultado (rodada 24 de tempo: membro de 36 barras, 35 corpos cortados à toa por
+    corte, 3 vezes por barra)."""
     a, b = np.asarray(a, float), np.asarray(b, float)
     e1 = (b - a) / np.linalg.norm(b - a)
     meio = a + (b - a) * t
     melhor, dist = np.zeros((0, 3)), np.inf
-    for tri in corpos:
+    for k, tri in enumerate(corpos):
+        if cx is not None:
+            lo, hi = cx[k]
+            if float(np.linalg.norm(np.maximum(np.maximum(lo - meio, meio - hi), 0.0))) > raio * (1 + 1e-9) + 1e-9:
+                continue
         P = corte(tri, a, b, raio, t)
         if not len(P):
             continue
