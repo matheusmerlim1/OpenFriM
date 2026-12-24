@@ -93,5 +93,6 @@ def gerar(proj: Projeto, saida: str | Path, aisc: dict | None = None, figuras: l
     saida.parent.mkdir(parents=True, exist_ok=True)
     from nucleo.idioma.documentos import traduzir_docx
     traduzir_docx(d)                                   # outro idioma (nucleo/idioma); português: nada
-    d.save(str(saida))
+    from nucleo.docx_salvar import salvar
+    salvar(d, str(saida))                              # PNG sem recompressão (r28)
     return saida

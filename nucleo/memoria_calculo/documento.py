@@ -2,75 +2,10 @@
 from __future__ import annotations
 from pathlib import Path
 from nucleo.equacao_word import bloco
+from nucleo.memoria_calculo.docx_rapido import corpo_rapido, ids_rapidos, imagens_rapidas, largura_rapida  # noqa: F401
 from nucleo.memoria_calculo.tabela_layout import (
     _cabecalho_repetido, _fixar_larguras, _sem_quebra, _tabela_inteira, fonte_para_dividir, larguras_conteudo,
     LINHAS_CURTA, LINHAS_DUPLA_FOLHA, ordenar)
-
-
-def ids_rapidos(doc) -> None:
-    """Id de cada figura nova sem varrer o documento inteiro (rodada 11 de tempo): o python-docx procura o maior
-    @id do XML (//@id) a cada imagem — no andaime grande, com tabelas de 17 mil barras, ~0,17 s por figura. Só as
-    imagens criam @id sem prefixo (o w:id dos marcadores é outro atributo), cada uma com o próximo número: guardar o
-    último dá os mesmos ids."""
-    parte = doc.part
-    base = type(parte)
-
-    class _ParteIds(base):
-        @property
-        def next_id(self) -> int:
-            n = self.__dict__.get("_prox_id")
-            n = base.next_id.fget(self) if n is None else n
-            self.__dict__["_prox_id"] = n + 1
-            return n
-    parte.__class__ = _ParteIds
-
-
-def imagens_rapidas(doc) -> None:
-    """Figura nova no Word sem o O(n²) do python-docx (rodada 16 de tempo): a cada imagem ele calcula o SHA1 de
-    TODAS as imagens já postas (procura repetida) e lista os números usados para achar o nome livre — 80 figuras =
-    3 mil SHA1; a memória de um modelo real tem centenas. O SHA1 de cada imagem guardado (fica a 1ª com o mesmo
-    SHA1, como no laço dele) e o próximo número pelo conjunto dos usados: as mesmas partes e os mesmos nomes."""
-    partes = doc.part.package.image_parts
-    base = type(partes)
-
-    class _Imagens(base):
-        def _get_by_sha1(self, sha1: str):
-            idx = self.__dict__.setdefault("_por_sha1", {})
-            lista = self._image_parts
-            for p in lista[self.__dict__.get("_n_sha1", 0):]:
-                idx.setdefault(p.sha1, p)
-            self._n_sha1 = len(lista)
-            return idx.get(sha1)
-
-        def get_or_add_image_part(self, image_descriptor):
-            """r26: o PNG recém-gravado pelas figuras vem da memória (png_fundo.tomar), não do disco — a mesma
-            Image (bytes e nome do arquivo) do Image.from_file(caminho)."""
-            from nucleo import png_fundo as PF
-            dados = PF.tomar(image_descriptor) if isinstance(image_descriptor, str) else None
-            if dados is None:
-                return base.get_or_add_image_part(self, image_descriptor)
-            import io
-            import os
-            from docx.image.image import Image
-            image = Image._from_stream(io.BytesIO(dados), dados, os.path.basename(image_descriptor))
-            igual = self._get_by_sha1(image.sha1)
-            return igual if igual is not None else self._add_image_part(image)
-
-        def _next_image_partname(self, ext: str):
-            from docx.opc.packuri import PackURI      # r26: números usados guardados (partes só entram), não
-            lista = self._image_parts                                # refeitos a cada figura (1,4 s em 720)
-            k = self.__dict__.get("_n_usados", 0)
-            if k and (len(lista) < k or lista[k - 1] is not self._ultima):   # alguma parte saiu: recomeça
-                self._usados, k, self._livre = set(), 0, 1
-            usados = self.__dict__.setdefault("_usados", set())
-            usados.update(p.partname.idx for p in lista[k:])
-            self._n_usados, self._ultima = len(lista), (lista[-1] if lista else None)
-            n = self.__dict__.get("_livre", 1)                      # o menor livre só cresce
-            while n in usados:
-                n += 1
-            self._livre = n
-            return PackURI("/word/media/image%d.%s" % (n, ext))
-    partes.__class__ = _Imagens
 
 
 # ---- formatação do Word --------------------------------------------------------------------------------------------
@@ -85,6 +20,8 @@ class _Doc:
         self.d = docx.Document()
         ids_rapidos(self.d)
         imagens_rapidas(self.d)
+        largura_rapida(self.d)
+        corpo_rapido(self.d)
         st = self.d.styles["Normal"]
         st.font.name = fm["fonte"]
         st.font.size = Pt(float(fm["fonte_tam"]))
@@ -156,8 +93,37 @@ class _Doc:
         f.add_run(" de ")
         self.campo(f, "NUMPAGES", "1")
 
+    def estilo_id(self, nome: str, tipo):
+        """style_id do estilo pelo nome (None = o padrão do tipo), como o python-docx faz a cada p.style = nome —
+        lá uma busca XPath em todos os estilos (~1 ms cada, centenas por memória); aqui uma vez por documento (r28).
+        Estilo que não existe: KeyError, como lá."""
+        g = self.__dict__.setdefault("_estilos", {})
+        k = (nome, tipo)
+        if k not in g:
+            try:
+                g[k] = self.d.part.get_style_id(nome, tipo)
+            except KeyError as e:
+                g[k] = e
+        if isinstance(g[k], KeyError):
+            raise g[k]
+        return g[k]
+
+    def _par_estilo(self, texto, nome: str):
+        """document.add_paragraph(texto, style=nome) com o style_id guardado (mesmo XML)."""
+        from docx.enum.style import WD_STYLE_TYPE
+        p = self.d.add_paragraph(texto)
+        p._p.style = self.estilo_id(nome, WD_STYLE_TYPE.PARAGRAPH)
+        return p
+
+    def _tabela_grade(self, t):
+        """t.style = "Table Grid" com o style_id guardado."""
+        from docx.enum.style import WD_STYLE_TYPE
+        t._tbl.tblStyle_val = self.estilo_id("Table Grid", WD_STYLE_TYPE.TABLE)
+
     def titulo(self, texto, nivel=1):
-        return self.d.add_heading(texto, nivel)
+        if not 0 <= nivel <= 9:
+            return self.d.add_heading(texto, nivel)               # o erro do python-docx
+        return self._par_estilo(texto, "Title" if nivel == 0 else f"Heading {nivel}")
 
     def par(self, texto="", negrito=False, italico=False):
         p = self.d.add_paragraph()
@@ -167,7 +133,7 @@ class _Doc:
         return p
 
     def item(self, texto):
-        return self.d.add_paragraph(texto, style="List Bullet")
+        return self._par_estilo(texto, "List Bullet")
 
     def eq(self, expr, sufixo=""):
         return bloco(self.d, expr, sufixo)
@@ -191,7 +157,8 @@ class _Doc:
         self.campo(p, f"SEQ {tipo} \\* ARABIC", str(n)).bold = True
         p.add_run(f" – {texto}")
         try:
-            p.style = self.d.styles["Caption"]
+            from docx.enum.style import WD_STYLE_TYPE
+            p._p.style = self.estilo_id("Caption", WD_STYLE_TYPE.PARAGRAPH)
         except KeyError:
             pass
         return n
@@ -221,7 +188,7 @@ class _Doc:
             return self._tabela_dupla(titulo, cab, linhas, f2)
         self.legenda("Tabela", titulo, junto=True)
         t = self.d.add_table(rows=1, cols=len(cab))   # as linhas: preencher
-        t.style = "Table Grid"
+        self._tabela_grade(t)
         t.alignment = WD_TABLE_ALIGNMENT.CENTER
         larg = larg or larguras_conteudo(cab, linhas, fonte, self.largura_util)
         from nucleo.docx_tabela import preencher       # mesmo XML, sem o O(n²) de t.cell (18/dez)
@@ -244,7 +211,7 @@ class _Doc:
         fora.alignment = WD_TABLE_ALIGNMENT.CENTER
         for k, parte in enumerate((linhas[:meio], linhas[meio:])):
             t = fora.cell(0, k).add_table(rows=1, cols=len(cab))
-            t.style = "Table Grid"
+            self._tabela_grade(t)
             preencher(t, [cab] + parte, fonte, larg)
             _fixar_larguras(t, larg)
             _cabecalho_repetido(t)

@@ -41,6 +41,18 @@ def limpar():
     solver_casca_cache.limpar()
 
 
+def aparar(n: int = 1):
+    """Depois de editar o modelo (Projeto.atualizar, r28): fica só a estrutura usada por último (e o mesmo nas
+    cascas). As chaves são pelo CONTEÚDO: mudou só carga/combinação, a mesma estrutura volta com a rigidez e a
+    fatoração prontas (andaime de 9 mil barras: ~1 s a menos por análise); mudou a estrutura, a nova entra e a velha
+    sai na seguinte — no máximo uma velha guardada (antes: limpar tudo)."""
+    with _trava:
+        while len(_cache) > n:
+            _cache.popitem(last=False)
+    from . import solver_casca_cache
+    solver_casca_cache.aparar(n)
+
+
 def eixos(xi: np.ndarray, xj: np.ndarray, beta: np.ndarray) -> np.ndarray:
     """(m, 3, 3) com linhas x', y', z' de cada barra — solver.eixos_locais em lote."""
     d = xj - xi

@@ -100,8 +100,9 @@ def test_moldes_saem_ao_editar_ou_trocar_o_modelo(tmp_path, monkeypatch):
     p.malha("C1")
     m.juntas[max(m.juntas)] = m.juntas[max(m.juntas)] + np.array([0.0, 0.0, 300.0])   # edição
     p.atualizar()
-    assert not p._moldes
+    velhos = [mo for _, _, mo in p._moldes]             # r28: conferidos na próxima malha (a estrutura mudou: saem)
     assert _iguais(_dados(*p.malha("C2")), _dados(*montar_mastan(m, "C2")))
+    assert not any(mo is v for _, _, mo in p._moldes for v in velhos)
     p._malhas.clear()                                   # quem edita e só esvazia as malhas: moldes também saem
     assert _iguais(_dados(*p.malha("C3")), _dados(*montar_mastan(m, "C3")))
     assert feitas == ["C1", "C2", "C3"]

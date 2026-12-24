@@ -216,7 +216,8 @@ def _word(blocos, arq: Path) -> Path:
             doc.figura(bl[1], bl[2])
     from nucleo.idioma.documentos import traduzir_docx
     traduzir_docx(doc.d)
-    doc.d.save(str(arq))
+    from nucleo.docx_salvar import salvar
+    salvar(doc.d, str(arq))                            # PNG sem recompressão (r28)
     return arq
 
 

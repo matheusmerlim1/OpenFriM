@@ -28,6 +28,14 @@ def limpar() -> None:
         _fazendo.clear()
 
 
+def aparar(n: int = 1) -> None:
+    """Só as n entradas usadas por último de cada guardado (chaves por conteúdo; solver_lote.aparar)."""
+    with _trava:
+        for d in (_cascas, _lus):
+            while len(d) > n:
+                d.popitem(last=False)
+
+
 def _guardar(d: OrderedDict, ch, v):
     d[ch] = v
     while len(d) > MAX:

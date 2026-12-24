@@ -102,7 +102,11 @@ def test_flechas_com_malha_guardada_iguais_as_de_antes(tmp_path):
     for rod in p.rodadas.values():                                          # 2ª vez: a mesma parte da malha
         assert C.flechas(p, rod) == _flechas_antigo(p, rod)
     assert p.__dict__["_flechas_geo"] is g
-    p.sap.juntas[next(iter(p.sap.juntas))] = p.sap.juntas[next(iter(p.sap.juntas))] + 0.0
+    p.atualizar()                                       # edição sem mudar a estrutura (r28): a mesma malha
+    rod = p.rodar("C1", "1a", "interno")
+    assert C.flechas(p, rod) == _flechas_antigo(p, rod) and p.__dict__["_flechas_geo"] is g
+    j = next(iter(p.sap.juntas))
+    p.sap.juntas[j] = p.sap.juntas[j] + np.array([0.0, 0.0, 1.0])
     p.atualizar()                                                           # modelo mudou: malha nova, conta nova
     rod = p.rodar("C1", "1a", "interno")
     assert C.flechas(p, rod) == _flechas_antigo(p, rod) and p.__dict__["_flechas_geo"] is not g

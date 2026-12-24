@@ -34,7 +34,8 @@ LIMITE_MB = 2000                  # acima disso os arquivos mais antigos (últim
 PEQUENO_BARRAS = 500
 # só escrevem o texto do relatório (Word, SMath, PowerPoint): fora da chave de código
 SO_TEXTO = ("memoria_calculo/", "memoria_mc.py", "memoria.py", "passo_a_passo.py", "diagnostico_texto.py",
-            "docx_tabela.py", "equacao_word.py", "relatorio_analise.py", "smath_passo.py", "pptx_passo.py")
+            "docx_tabela.py", "docx_salvar.py", "resumo_colunas.py",
+            "equacao_word.py", "relatorio_analise.py", "smath_passo.py", "pptx_passo.py")
 FICA = ("memoria_calculo/razao_rotulos.py",)      # escolhe os rótulos da figura da razão: entra na chave
 _codigo: dict = {}
 _trava = threading.Lock()
@@ -120,15 +121,19 @@ def chave_modelo(proj) -> str | None:
     fixo = proj.__dict__.get("_cache_modelo")
     if fixo is not None:
         return fixo
-    m = proj.sap
-    est = {k: v for k, v in vars(m).items() if k != "arquivo" and not k.startswith("_")}
-    if isinstance(est.get("esboco"), dict):            # listas vazias e o contador de ids que as ferramentas do
-        est["esboco"] = {k: v for k, v in est["esboco"].items()     # esboço criam quando abrem (mesmo modelo)
-                         if k != "prox_id" and v not in ([], {}, None)}
     try:
-        return hash_conteudo(est)
+        return hash_conteudo(campos_modelo(proj.sap))
     except NaoHashavel:
         return None
+
+
+def campos_modelo(m, fora: tuple = ()) -> dict:
+    """O que entra no hash do modelo: os campos do ModeloSAP menos o arquivo, os privados e `fora`; no esboço, sem
+    as listas vazias e o contador de ids que as ferramentas do esboço criam quando abrem (o mesmo modelo)."""
+    est = {k: v for k, v in vars(m).items() if k != "arquivo" and k not in fora and not k.startswith("_")}
+    if isinstance(est.get("esboco"), dict):
+        est["esboco"] = {k: v for k, v in est["esboco"].items() if k != "prox_id" and v not in ([], {}, None)}
+    return est
 
 
 @contextlib.contextmanager
@@ -181,14 +186,38 @@ def gravar(proj, tipo: str, ch: str | None, obj) -> None:
         tmp.unlink(missing_ok=True)
 
 
+def _arquivos(pasta_) -> list[tuple[float, int, str]]:
+    """[(data, tamanho, caminho)] dos arquivos da pasta e subpastas (menos formato.txt). os.scandir (r28): no
+    Windows o tamanho e a data vêm da própria listagem — antes 3 stat por arquivo (cache de ~5 mil arquivos:
+    0,75 s a cada memória)."""
+    out, pilha = [], [str(pasta_)]
+    while pilha:
+        try:
+            it = os.scandir(pilha.pop())
+        except OSError:
+            continue
+        with it:
+            for e in it:
+                try:
+                    if e.is_dir(follow_symlinks=False):
+                        pilha.append(e.path)
+                    elif e.is_file() and e.name != "formato.txt":
+                        st = e.stat()
+                        out.append((st.st_mtime, st.st_size, e.path))
+                except OSError:
+                    continue
+    return out
+
+
 def _podar(pasta_: Path) -> None:
-    arqs = [a for a in pasta_.rglob("*") if a.is_file() and a.name != "formato.txt"]
-    tam = sum(a.stat().st_size for a in arqs)
-    for a in sorted(arqs, key=lambda a: a.stat().st_mtime):
+    """Acima de LIMITE_MB, os arquivos de uso mais antigo saem até caber."""
+    arqs = _arquivos(pasta_)
+    tam = sum(t for _, t, _ in arqs)
+    for _, t, a in sorted(arqs, key=lambda x: x[0]):
         if tam <= LIMITE_MB * 1e6:
             break
-        tam -= a.stat().st_size
-        a.unlink(missing_ok=True)
+        tam -= t
+        Path(a).unlink(missing_ok=True)
 
 
 # ---- rodadas -----------------------------------------------------------------------------------------------------
