@@ -236,11 +236,12 @@ def _sem_rigidez(mod: Modelo, K: np.ndarray, livre: np.ndarray) -> np.ndarray:
 GDL_ESPARSO = 600          # acima disto a fatoração esparsa ganha (muito, no navegador: versão web)
 
 
-def resolver_1a_ordem(mod: Modelo, tipo: str = "1a-elastica", lote: bool = True) -> Resultados:
-    """1ª ordem elástica. lote=False: montagem densa barra a barra (referência dos testes)."""
+def resolver_1a_ordem(mod: Modelo, tipo: str = "1a-elastica", lote: bool = True, est=None) -> Resultados:
+    """1ª ordem elástica. lote=False: montagem densa barra a barra (referência dos testes). est = a
+    solver_lote.Estrutura desta malha já em mãos (flambagem: sem refazer o hash do modelo; rodada 27)."""
     if lote and SL.pode(mod):
         from .solver_rapido import resolver_1a
-        return resolver_1a(mod, tipo)
+        return resolver_1a(mod, tipo, est)
     from .solver_montagem import resolver_1a
     return resolver_1a(mod, tipo)
 

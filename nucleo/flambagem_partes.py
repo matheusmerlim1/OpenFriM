@@ -28,18 +28,16 @@ def rotulos_nos(mod, K) -> np.ndarray:
         p = np.asarray(pares, np.int64)
         a, b = np.concatenate([a, p[:, 0]]), np.concatenate([b, p[:, 1]])
     G = coo_matrix((np.ones(len(a)), (a, b)), shape=(n, n))
-    _, lab = connected_components(G, directed=False)
-    out = np.full(n, -1, np.int64)
-    num: dict = {}
-    for br in mod.barras:                                  # numeração pela ordem dos elementos
-        for no in (br.ni, br.nj):
-            num.setdefault(int(lab[no - 1]), len(num))
-    for c in getattr(mod, "cascas", None) or []:
-        for no in c["nos"]:
-            num.setdefault(int(lab[int(no) - 1]), len(num))
-    for k in range(n):
-        out[k] = num.get(int(lab[k]), -1)
-    return out
+    nc, lab = connected_components(G, directed=False)
+    # numeração pela ordem dos elementos (nós I, J de cada barra, depois os das cascas): a ordem da 1ª aparição de
+    # cada componente — em numpy (r27: era um laço por nó e por ponta de barra, ~25 ms por combinação no galpão)
+    seq = [np.fromiter((no for br in mod.barras for no in (br.ni, br.nj)), np.int64, 2 * len(mod.barras))]
+    seq += [np.asarray([int(no) for c in getattr(mod, "cascas", None) or [] for no in c["nos"]], np.int64)]
+    comp = lab[np.concatenate(seq) - 1] if n else np.zeros(0, np.int64)
+    uni, pri = np.unique(comp, return_index=True)
+    num = np.full(max(int(nc), 1), -1, np.int64)
+    num[uni[np.argsort(pri, kind="stable")]] = np.arange(len(uni))
+    return num[lab].astype(np.int64) if n else np.full(0, -1, np.int64)
 
 
 def lambdas(mod, K, KG, livre: np.ndarray, n_modos: int = 5) -> dict | None:
@@ -63,13 +61,17 @@ def flambagem(mod, n_modos: int = 5, lote: bool = True) -> tuple[np.ndarray, np.
     return flambagem_e_1a(mod, n_modos, lote)[:3]
 
 
-def flambagem_e_1a(mod, n_modos: int = 5, lote: bool = True) -> tuple:
+def flambagem_e_1a(mod, n_modos: int = 5, lote: bool = True, est=None) -> tuple:
     """(λ, modos, partes, Resultados da 1ª ordem) — a 1ª ordem que deu os esforços normais da KG volta junto
-    (projeto_rodadas.flambagem_interna a resolvia de novo: 24/dez)."""
+    (projeto_rodadas.flambagem_interna a resolvia de novo: 24/dez). A Estrutura do solver_lote (est, ou a do cache)
+    é buscada uma vez e vale para a 1ª ordem e para K/KG: o hash do modelo era refeito em cada uma (rodada 27)."""
+    from . import solver_lote as SL
     from .flambagem_esparsa import autovalores, matrizes, normais
     from .solver import GDL_ESPARSO, resolver_1a_ordem
-    r1 = resolver_1a_ordem(mod, lote=lote)
-    K, KG, livre = matrizes(mod, normais(r1.esforcos), lote)
+    if est is None and lote and SL.pode(mod):
+        est = SL.estrutura(mod)
+    r1 = resolver_1a_ordem(mod, lote=lote, est=est)
+    K, KG, livre = matrizes(mod, normais(r1.esforcos), lote, est)
     lam, vec = autovalores(K, KG, livre, n_modos, GDL_ESPARSO)
     return lam, vec, lambdas(mod, K, KG, livre, n_modos), r1
 

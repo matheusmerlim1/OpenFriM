@@ -127,14 +127,19 @@ def _lote_flambagem(motor: str, analise: str, n_combos: int, gdl: int, n: int):
     """Flambagem do interno com várias combinações num modelo grande: os autovalores em processos
     (nucleo.flambagem_processos; o ARPACK prende o GIL); devolve o nº de threads (uma por processo). Sem processos
     (modelo pequeno, pouca RAM, pool que não abre) a flambagem vai em série: em threads era mais lenta no galpão de
-    28 mil e no de 11 mil GDL (4,3 × 3,4 s; 2,2 × 1,9 s) e reservava ~1 GB a mais (medido 24/dez). Outra análise: n."""
-    if (motor, analise) != ("interno", "flamb") or n <= 1:
+    28 mil e no de 11 mil GDL (4,3 × 3,4 s; 2,2 × 1,9 s) e reservava ~1 GB a mais (medido 24/dez). Em série, a K
+    livre e a LU dela são feitas uma vez para todas as combinações (nucleo.flambagem_fatores). Outra análise: n."""
+    if (motor, analise) != ("interno", "flamb"):
         yield n
         return
-    from . import flambagem_processos as FPR
-    nproc = FPR.processos(n_combos, gdl)
+    from . import flambagem_fatores as FF, flambagem_processos as FPR
+    nproc = FPR.processos(n_combos, gdl) if n > 1 else 1
     with FPR.pool(nproc) as ex:
-        yield nproc if ex is not None else 1
+        if ex is not None:
+            yield nproc
+            return
+        with FF.guardados():                         # em série: a K livre e a LU da 1ª combinação valem (r27)
+            yield 1
 
 
 def rodar_faltantes(proj, combos: list[str], analise: str, motor: str, progresso=None) -> None:

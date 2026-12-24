@@ -64,9 +64,10 @@ def autovalores(K, KG, livre: np.ndarray, n_modos: int = 5, gdl_esparso: int = 6
     else:
         from scipy.sparse.linalg import LinearOperator, eigsh
         from .solver_rapido import lu_simetrica          # LU simétrica (22/dez): bem menos preenchimento
+        from .flambagem_fatores import k_livre
         G = _livre_sim(KG, idx, -1.0)
-        M = _livre_sim(K, idx, 1.0)
-        inv = LinearOperator((n, n), lu_simetrica(M), dtype=float)
+        M, fator = k_livre(K, livre, idx, _livre_sim)
+        inv = LinearOperator((n, n), lu_simetrica(M, fator), dtype=float)
         mu, vec = eigsh(G, n_modos, M, which="LA", Minv=inv, v0=np.ones(n))
         del G, inv
     ordem = [k for k in np.argsort(-mu) if mu[k] > 1e-12]
@@ -82,14 +83,15 @@ def flambagem_normais(mod, N: np.ndarray, n_modos: int = 5, lote: bool = True) -
     return autovalores(*matrizes(mod, N, lote), n_modos, S.GDL_ESPARSO)
 
 
-def matrizes(mod, N: np.ndarray, lote: bool = True) -> tuple:
+def matrizes(mod, N: np.ndarray, lote: bool = True, est=None) -> tuple:
     """(K, KG, livre) da flambagem com os esforços normais N (as de flambagem_normais); trechos rígidos como no
-    SAP2000 (nucleo/trecho_rigido)."""
+    SAP2000 (nucleo/trecho_rigido). est = a Estrutura de mod (vale só se o trecho rígido não trocar o modelo)."""
     from . import solver as S, solver_lote as SL
-    mod, N = _sem_trecho_rigido(mod, N)
+    novo, N = _sem_trecho_rigido(mod, N)
+    est, mod = (est if novo is mod else None), novo
     if lote and SL.pode(mod):                             # esparsas (a KG densa pedia 46 GiB num andaime real)
         from .solver_rapido import matrizes_flambagem
-        K, KG, livre = matrizes_flambagem(mod, N)
+        K, KG, livre = matrizes_flambagem(mod, N, est)
     else:
         from .solver_montagem import _montar
         K, _, _, cache = _montar(mod, None)
