@@ -2,75 +2,10 @@
 from __future__ import annotations
 from pathlib import Path
 from nucleo.equacao_word import bloco
+from nucleo.memoria_calculo.docx_rapido import corpo_rapido, ids_rapidos, imagens_rapidas, largura_rapida  # noqa: F401
 from nucleo.memoria_calculo.tabela_layout import (
     _cabecalho_repetido, _fixar_larguras, _sem_quebra, _tabela_inteira, fonte_para_dividir, larguras_conteudo,
     LINHAS_CURTA, LINHAS_DUPLA_FOLHA, ordenar)
-
-
-def ids_rapidos(doc) -> None:
-    """Id de cada figura nova sem varrer o documento inteiro (rodada 11 de tempo): o python-docx procura o maior
-    @id do XML (//@id) a cada imagem — no andaime grande, com tabelas de 17 mil barras, ~0,17 s por figura. Só as
-    imagens criam @id sem prefixo (o w:id dos marcadores é outro atributo), cada uma com o próximo número: guardar o
-    último dá os mesmos ids."""
-    parte = doc.part
-    base = type(parte)
-
-    class _ParteIds(base):
-        @property
-        def next_id(self) -> int:
-            n = self.__dict__.get("_prox_id")
-            n = base.next_id.fget(self) if n is None else n
-            self.__dict__["_prox_id"] = n + 1
-            return n
-    parte.__class__ = _ParteIds
-
-
-def imagens_rapidas(doc) -> None:
-    """Figura nova no Word sem o O(n²) do python-docx (rodada 16 de tempo): a cada imagem ele calcula o SHA1 de
-    TODAS as imagens já postas (procura repetida) e lista os números usados para achar o nome livre — 80 figuras =
-    3 mil SHA1; a memória de um modelo real tem centenas. O SHA1 de cada imagem guardado (fica a 1ª com o mesmo
-    SHA1, como no laço dele) e o próximo número pelo conjunto dos usados: as mesmas partes e os mesmos nomes."""
-    partes = doc.part.package.image_parts
-    base = type(partes)
-
-    class _Imagens(base):
-        def _get_by_sha1(self, sha1: str):
-            idx = self.__dict__.setdefault("_por_sha1", {})
-            lista = self._image_parts
-            for p in lista[self.__dict__.get("_n_sha1", 0):]:
-                idx.setdefault(p.sha1, p)
-            self._n_sha1 = len(lista)
-            return idx.get(sha1)
-
-        def get_or_add_image_part(self, image_descriptor):
-            """r26: o PNG recém-gravado pelas figuras vem da memória (png_fundo.tomar), não do disco — a mesma
-            Image (bytes e nome do arquivo) do Image.from_file(caminho)."""
-            from nucleo import png_fundo as PF
-            dados = PF.tomar(image_descriptor) if isinstance(image_descriptor, str) else None
-            if dados is None:
-                return base.get_or_add_image_part(self, image_descriptor)
-            import io
-            import os
-            from docx.image.image import Image
-            image = Image._from_stream(io.BytesIO(dados), dados, os.path.basename(image_descriptor))
-            igual = self._get_by_sha1(image.sha1)
-            return igual if igual is not None else self._add_image_part(image)
-
-        def _next_image_partname(self, ext: str):
-            from docx.opc.packuri import PackURI      # r26: números usados guardados (partes só entram), não
-            lista = self._image_parts                                # refeitos a cada figura (1,4 s em 720)
-            k = self.__dict__.get("_n_usados", 0)
-            if k and (len(lista) < k or lista[k - 1] is not self._ultima):   # alguma parte saiu: recomeça
-                self._usados, k, self._livre = set(), 0, 1
-            usados = self.__dict__.setdefault("_usados", set())
-            usados.update(p.partname.idx for p in lista[k:])
-            self._n_usados, self._ultima = len(lista), (lista[-1] if lista else None)
-            n = self.__dict__.get("_livre", 1)                      # o menor livre só cresce
-            while n in usados:
-                n += 1
-            self._livre = n
-            return PackURI("/word/media/image%d.%s" % (n, ext))
-    partes.__class__ = _Imagens
 
 
 # ---- formatação do Word --------------------------------------------------------------------------------------------
@@ -85,6 +20,8 @@ class _Doc:
         self.d = docx.Document()
         ids_rapidos(self.d)
         imagens_rapidas(self.d)
+        largura_rapida(self.d)
+        corpo_rapido(self.d)
         st = self.d.styles["Normal"]
         st.font.name = fm["fonte"]
         st.font.size = Pt(float(fm["fonte_tam"]))
