@@ -40,3 +40,17 @@ def test_modulos_usam_a_uniao():
     for mod in (abracadeira_giro, ligar_feixes, ligar_tubos, trelica_reconhecer, tubos_soltos, sistema):
         src = inspect.getsource(mod)
         assert "partial(UF.raiz" in src and "pai[pai[" not in src, mod.__name__
+
+
+def test_areas_dividido_mesmos_nomes():
+    """nucleo/areas.py (384 linhas) dividido: o elemento de casca e o plano médio em nucleo/areas_elemento, os
+    mesmos objetos importáveis de nucleo.areas (AR.k_casca, AR._LOCAIS, …)."""
+    from pathlib import Path
+
+    from nucleo import areas as AR
+    from nucleo import areas_elemento as AE
+    for n in ("KAPPA", "DRILL", "plano", "_LOCAIS", "_RIGIDEZES", "_local", "_local_calc", "k_casca", "_k_casca",
+              "tensoes", "_N", "_dN", "_GAUSS"):
+        assert getattr(AR, n) is getattr(AE, n), n
+    for m in (AR, AE):
+        assert len(Path(m.__file__).read_text(encoding="utf-8").splitlines()) <= 400
