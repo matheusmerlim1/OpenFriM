@@ -1,5 +1,7 @@
 {
-"exato": {},
+"exato": {
+"perfil de mesas inclinadas ou cartola/telha: verificado com as propriedades do catálogo — o SAP2000 o dimensiona pelas dimensões, como I de mesas paralelas, e a razão dele diverge nesta barra": "perfil de alas inclinadas o tipo sombrero/teja: verificado con las propiedades del catálogo — SAP2000 lo dimensiona por sus dimensiones, como I de alas paralelas, y su razón difiere en esta barra"
+},
 "modelos": {
 "Atenção: {} barra(s) com Lb pelo próprio objeto (regra do SAP2000, sem nó travado de um lado) — conferir o travamento real (Detalhes da barra).": "Atención: {0} barra(s) con Lb por el propio objeto (regla de SAP2000, sin nudo arriostrado en un lado) — verificar el arriostramiento real (Detalles de la barra).",
 "tubo Ø{} × {} mm inválido": "tubo Ø{0} × {1} mm no válido",
@@ -228,6 +230,7 @@
 "modelo grande demais para o navegador ({} nós na malha de cálculo; limite {}). Use o programa instalado.": "modelo demasiado grande para el navegador ({0} nodos en la malla de cálculo; límite {1}). Use el programa instalado.",
 "{} barra(s) sem verificação (forma do perfil não coberta pela norma).": "{0} barra(s) sin verificación (forma del perfil no cubierta por la norma).",
 "{} nodal(is), {} distribuída(s)": "{0} nodal(es), {1} distribuida(s)",
-"{}: a carga passa da crítica de flambagem elástica (λ1 = {}); a 2ª ordem não tem solução estável. ": "{0}: la carga supera la crítica de pandeo elástico (λ1 = {1}); el segundo orden no tiene solución estable. "
+"{}: a carga passa da crítica de flambagem elástica (λ1 = {}); a 2ª ordem não tem solução estável. ": "{0}: la carga supera la crítica de pandeo elástico (λ1 = {1}); el segundo orden no tiene solución estable. ",
+"Atenção: {} barra(s) com perfil de mesas inclinadas ou cartola/telha, verificada(s) com as propriedades do catálogo — o SAP2000 dimensiona esses perfis pelas dimensões, como I de mesas paralelas, e a razão dele diverge nessas barras.": "Atención: {0} barra(s) con perfil de alas inclinadas o tipo sombrero/teja, verificada(s) con las propiedades del catálogo — SAP2000 dimensiona estos perfiles por sus dimensiones, como I de alas paralelas, y su razón difiere en estas barras."
 }
 }

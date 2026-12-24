@@ -224,7 +224,9 @@ def _diagnosticar(proj, aisc, abrac_res, analise, limite_flecha, sugerir, cortan
         from nucleo import diagnostico_andaime as DA
         andaime = DA.aplicar(proj, {**d, "falhas": falhas[:MAX_SUGESTOES * 2]}, aisc, abrac_res, cache_pts)
     from nucleo.equilibrio import das_rodadas            # ΣR ≠ ΣF numa rodada (23/dez): primeiro de tudo
-    d["gerais"] = das_rodadas(rods) + _gerais(proj, falhas, mx, andaime)
+    from nucleo.sap.props_sap import resumo_aviso_sap     # mesa inclinada/cartola/telha: diverge do SAP2000 (24/dez)
+    sap_av = resumo_aviso_sap(aisc)
+    d["gerais"] = das_rodadas(rods) + _gerais(proj, falhas, mx, andaime) + ([sap_av] if sap_av else [])
     return d
 
 

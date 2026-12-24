@@ -272,8 +272,9 @@ class AnaliseMixin(EscolhaResultadoMixin):
         self.log(f"{pior[1].get('norma') or norma_do_modelo(self.proj.sap)}: maior razão {pior[1]['razao']:.3f} "
                  f"na barra {pior[0]} ({pior[1]['secao']}, "
                  f"{pior[1]['combo']}, {pior[1]['eq']}); {n_falha} barra(s) acima de 1,0")
+        from nucleo.sap.props_sap import resumo_aviso_sap
         for t in ("O que falha e o que fazer: botão Diagnóstico (aba 7 Resultados)." if n_falha else "",
-                  DT.resumo_aviso(aisc)):
+                  DT.resumo_aviso(aisc), resumo_aviso_sap(aisc)):
             t and self.log(t)
         with sem_desenhar(self):                                  # a vista é desenhada 1× (eram 2)
             self.cb_vista.setCurrentText("Razão (norma)")
