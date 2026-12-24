@@ -60,3 +60,22 @@ def test_normais_media_das_pontas():
     esf[1, 0], esf[1, 6] = -5.0, 5.0            # tração constante 5
     assert FE.normais(esf).tolist() == [-11.0, 5.0]
     assert FE.normais(esf[:, :6]).tolist() == [-10.0, 5.0]
+
+
+@pytest.mark.parametrize("lote", [True, False])
+def test_pdelta_com_peso_proprio_igual_ao_sap2000(lote):
+    """2ª ordem com o mesmo N médio: pórtico com peso próprio × 30, 2 kN laterais e 20 kN em cada topo, 10 kN na
+    viga. U1 dos topos no SAP2000 26 (P-Delta não linear, tolerância 1e-8): 57,96862/57,80185 mm; com o N da ponta
+    I o programa dava 58,544 (+0,99 %)."""
+    from nucleo import solver as S
+    from nucleo.sap.leitura import ler_sap
+    from nucleo.sap.mastan import montar_mastan
+    import tempfile
+    from pathlib import Path
+    m = portico(pp=30.0, P=10000.0)
+    m.padroes["P"].nos = [(j, np.array([2000.0, 0, -20000.0, 0, 0, 0])) for j, _ in m.padroes["P"].nos]
+    with tempfile.TemporaryDirectory() as d:
+        mod, mapa = montar_mastan(ler_sap(escrever_s2k(m, Path(d) / "m.$2k")), "C1")
+    r = S.resolver_2a_ordem(mod, tol=1e-10, max_iter=200, lote=lote)
+    u = [r.desloc[mapa["juntas"][j] - 1, 0] for j in (2, 3)]
+    assert u == pytest.approx([57.96862, 57.80185], rel=2e-6)

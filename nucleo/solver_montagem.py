@@ -141,11 +141,12 @@ def _gdl_livres(mod: Modelo, K: np.ndarray):
 def resolver_2a(mod: Modelo, tol: float = 1e-6, max_iter: int = 50) -> Resultados:
     """2ª ordem elástica por iteração de P-Δ/P-δ (K + KG(N)) até convergir as forças normais (com recalques);
     trechos rígidos como na flambagem (nucleo/trecho_rigido); KG sem o termo de torção (solver_rapido.resolver_2a)."""
+    from .flambagem_esparsa import normais as normais_medias   # média das pontas I e J (SAP2000)
     from .trecho_rigido import normais, preparar
     r1 = resolver_1a(mod)
     mod, e_rig = preparar(mod)
     pres = np.array([v for no in mod.nos for v in no.recalque], float)
-    N = -r1.esforcos[:, 0]                       # tração positiva
+    N = normais_medias(r1.esforcos)                       # tração positiva
     for it in range(max_iter):
         K, KG, F, cache = _montar(mod, normais(N, e_rig))
         Kt = K + KG
@@ -154,7 +155,7 @@ def resolver_2a(mod: Modelo, tol: float = 1e-6, max_iter: int = 50) -> Resultado
         d[~livre] = pres[~livre]                 # recalques de apoio (zero nos demais GDL presos)
         d[livre] = _resolver(Kt[np.ix_(livre, livre)], F[livre] - Kt[np.ix_(livre, ~livre)] @ d[~livre])
         esf = np.array([(k + kg) @ (T @ d[dofs]) + f for k, kg, f, T, dofs in cache])
-        N_novo = -esf[:, 0]
+        N_novo = normais_medias(esf)
         if np.abs(N_novo - N).max() <= tol * max(np.abs(N_novo).max(), 1.0):
             N = N_novo
             break

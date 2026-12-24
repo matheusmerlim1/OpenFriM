@@ -158,6 +158,7 @@ def resolver_2a(mod: Modelo, tol: float = 1e-6, max_iter: int = 50) -> Resultado
     """P-Δ/P-δ iterado (K + KG(N)) até as forças normais convergirem — solver.resolver_2a_ordem com KG esparsa;
     trechos rígidos como na flambagem (nucleo/trecho_rigido) e KG sem o termo de torção (N·Ip/A), como o SAP2000:
     com ele o U sem offset saía 2 % acima do SAP2000 na P-Δ (24/dez)."""
+    from .flambagem_esparsa import normais as normais_medias   # média das pontas I e J (SAP2000)
     from .trecho_rigido import normais, preparar
     r1 = resolver_1a(mod)
     mod, e_rig = preparar(mod)          # trecho rígido como na flambagem (SAP2000); sem ele, o mesmo modelo
@@ -166,7 +167,7 @@ def resolver_2a(mod: Modelo, tol: float = 1e-6, max_iter: int = 50) -> Resultado
     livre, _, _ = _fatoracao(mod, est, restr)
     F, f = est.cargas(mod)
     pres = np.array([v for no in mod.nos for v in no.recalque], float).reshape(-1)
-    N = -r1.esforcos[:, 0]
+    N = normais_medias(r1.esforcos)
     esparsa = est.ndof > SL.GDL_ESPARSO
     for _ in range(max_iter):
         kg = est.kg(normais(N, e_rig), torcao=False)     # sem o termo de torção, como o SAP2000 (24/dez)
@@ -175,7 +176,7 @@ def resolver_2a(mod: Modelo, tol: float = 1e-6, max_iter: int = 50) -> Resultado
         d[~livre] = pres[~livre]
         d[livre] = fatorar(Kt, livre, esparsa)(F[livre] - Kt[livre][:, ~livre] @ d[~livre])
         esf = est.esforcos(d, f, kg)
-        N_novo = -esf[:, 0]
+        N_novo = normais_medias(esf)
         if np.abs(N_novo - N).max(initial=0.0) <= tol * max(np.abs(N_novo).max(initial=0.0), 1.0):
             N = N_novo
             break
