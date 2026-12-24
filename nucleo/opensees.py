@@ -213,6 +213,10 @@ def tcl(mod: Modelo, analise: str, saida: Path, secoes_sap: dict | None = None, 
     o += ["timeSeries Linear 1", "pattern Plain 1 1 {"]
     from . import carga_linear as CL                   # carga linear: a parte Δw vai nos nós (forças equivalentes)
     Feq = CL.nodais_equivalentes(mod)[0] if CL.tem(mod) else None
+    from .opensees_rotula import correcao              # carga uniforme em barra rotulada com cortante
+    cr = correcao(mod)
+    if cr is not None:
+        Feq = cr[0] if Feq is None else Feq + cr[0]
     for k, n in enumerate(mod.nos):
         c = n.carga if Feq is None else tuple((np.asarray(n.carga, float) + Feq[k]).tolist())
         if any(c):
@@ -335,6 +339,10 @@ def _rodar(mod: Modelo, analise: str, pasta: Path, nome: str, secoes_sap: dict |
     from . import carga_linear as CL
     if CL.tem(mod):                                    # esforços de ponta + engaste da parte Δw (nucleo.carga_linear)
         CL.corrigir_esforcos(res, CL.nodais_equivalentes(mod)[1])
+    from .opensees_rotula import correcao
+    cr = correcao(mod)
+    if cr is not None:
+        CL.corrigir_esforcos(res, cr[1])
     if analise == "2a" and len(res) < passos[1]:
         # o laço Tcl para no 1º incremento que não converge: o último passo gravado NÃO é a carga toda
         raise RuntimeError(f"OpenSees: a 2ª ordem não convergiu — parou em {len(res)} de {passos[1]} incrementos "

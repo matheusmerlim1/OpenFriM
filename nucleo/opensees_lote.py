@@ -85,6 +85,10 @@ def leve_padrao(leve) -> list[str]:
     if leve.dw.any():
         from .carga_linear import nodais_equivalentes
         F = F + nodais_equivalentes(geo, leve.dw)[0]
+    from .opensees_rotula import correcao           # carga uniforme em barra rotulada com cortante (como tcl)
+    cr = correcao(geo, leve.w)
+    if cr is not None:
+        F = F + cr[0]
     return padrao([n.id for n in geo.nos], leve.restricoes(), F, leve.pres, [b.id for b in geo.barras],
                   leve.w, leve.temp)
 
@@ -95,6 +99,11 @@ def _ler_leve(arq: Path, leve) -> list:
     if leve.dw.any():
         from .carga_linear import corrigir_esforcos, nodais_equivalentes
         corrigir_esforcos(res, nodais_equivalentes(leve.geometria(), leve.dw)[1])
+    from .opensees_rotula import correcao
+    cr = correcao(leve.geometria(), leve.w)
+    if cr is not None:
+        from .carga_linear import corrigir_esforcos
+        corrigir_esforcos(res, cr[1])
     return res
 
 
