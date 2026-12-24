@@ -80,31 +80,59 @@ def fatores(sec, E: float, L: float, lam: float | None, N: float, lz: float | No
             "L": L}
 
 
-def verificar(func, itens: list, dados: list, metodo, opc: dict, lams: dict, lz: float | None = None) -> list:
+def verificar(func, itens: list, dados: list, metodo, opc: dict, lams: dict, lz: float | None = None,
+              lote: tuple | None = None) -> list:
     """Como lote.verificar, combinação a combinação, com a Secao de cada barra levando os k da flambagem global.
-    itens = [(sec, E, nu, Fy, L, f)]. O resultado guarda detalhes["kl_global"] da combinação que governou."""
+    itens = [(sec, E, nu, Fy, L, f)]. O resultado guarda detalhes["kl_global"] da combinação que governou.
+    lote = (preparar, razoes) da norma: a combinação que governa é escolhida em lote (nucleo.normas.kl_global_lote,
+    r29) e a verificar_barra roda só nela; sem lote, 1 combinação ou linhas incompatíveis: o laço barra a barra."""
     from .aisc360_16 import Resultado
+    esc = None
+    if lote and lote[0] is not None and len(dados) > 1:
+        from .kl_global_lote import _com_k, escolher
+        esc = escolher(lote[0], lote[1], itens, dados, metodo, opc, lams, lz, fatores, _lam)
+    if esc is None:
+        return [_laco(func, it, dados, metodo, opc, lams, lz) for it in itens]
+    venc, kv, inteira = esc
     out = []
-    for sec, E, nu, Fy, L, f in itens:
-        melhor, kl_m = Resultado(), None
-        for cd in dados:
-            s = cd.pos.get(f)
-            if s is None:
-                continue
-            pts = cd.pontos(s)
-            N = max((-float(p["P"]) for p in pts), default=0.0)
-            lam, extra = _lam(lams.get(cd.nome), f)
-            k = fatores(sec, E, L, lam, N, lz)
-            if k is not None and extra:
-                k.update(extra)
-            sc = sec if k is None else replace(sec, kx=k["kx"], ky=k["ky"], kz=k["kz"])
-            r = func(sc, E, nu, Fy, L, {cd.nome: pts}, metodo, **opc)
-            if r.razao > melhor.razao:
-                melhor, kl_m = r, k
-        if kl_m is not None:
-            melhor.detalhes = {**(melhor.detalhes or {}), "kl_global": kl_m}
-        out.append(melhor)
+    for i, it in enumerate(itens):
+        if inteira[i]:
+            out.append(_laco(func, it, dados, metodo, opc, lams, lz))
+            continue
+        if venc[i] < 0:
+            out.append(Resultado())
+            continue
+        sec, E, nu, Fy, L, f = it
+        cd, k = dados[venc[i]], kv[i]
+        r = func(sec if k is None else _com_k(sec, k), E, nu, Fy, L, {cd.nome: cd.pontos(cd.pos[f])}, metodo, **opc)
+        if k is not None:
+            r.detalhes = {**(r.detalhes or {}), "kl_global": k}
+        out.append(r)
     return out
+
+
+def _laco(func, item, dados: list, metodo, opc: dict, lams: dict, lz):
+    """Uma barra combinação a combinação (o laço de antes da r29)."""
+    from .aisc360_16 import Resultado
+    sec, E, nu, Fy, L, f = item
+    melhor, kl_m = Resultado(), None
+    for cd in dados:
+        s = cd.pos.get(f)
+        if s is None:
+            continue
+        pts = cd.pontos(s)
+        N = max((-float(p["P"]) for p in pts), default=0.0)
+        lam, extra = _lam(lams.get(cd.nome), f)
+        k = fatores(sec, E, L, lam, N, lz)
+        if k is not None and extra:
+            k.update(extra)
+        sc = sec if k is None else replace(sec, kx=k["kx"], ky=k["ky"], kz=k["kz"])
+        r = func(sc, E, nu, Fy, L, {cd.nome: pts}, metodo, **opc)
+        if r.razao > melhor.razao:
+            melhor, kl_m = r, k
+    if kl_m is not None:
+        melhor.detalhes = {**(melhor.detalhes or {}), "kl_global": kl_m}
+    return melhor
 
 
 def preparar_opcoes(proj, dados: list, extra: list, opc: dict) -> dict:

@@ -168,21 +168,24 @@ def _combo(cd: Combo, ci: int, frs, tab, porc, itens, preps, inteira, razoes, me
     linhas[inteira[np.minimum(ii, n - 1)] & (ii < n)] = math.nan
     if np.isnan(linhas[:, 0]).all():
         return tab
-    C = linhas[cd.seg].T
-    mh = cd.mh() if (C[0] == 1.0).any() else np.zeros(len(cd.P))     # coluna 0 = tubo (momento resultante)
-    with np.errstate(all="ignore"):
-        if getattr(razoes, "torcao", False) and np.isfinite(C[-1]).any():     # tubo retangular: H3-6
-            r = razoes(C, cd.P, mh, cd.M2, cd.M3, cd.V2, cd.V3, cd.T)
-        else:
-            r = razoes(C, cd.P, mh, cd.M2, cd.M3)
-    r = np.where(np.isnan(r), -np.inf, r)
-    smax = np.maximum.reduceat(r, cd.ini)
+    smax = np.maximum.reduceat(razoes_estacoes(cd, linhas[cd.seg].T, razoes), cd.ini)
     ok = ii < n
     b, v = ii[ok], smax[ok]
     sobe = v > melhor[b]
     melhor[b[sobe]] = v[sobe]
     venc[b[sobe]] = ci
     return tab
+
+def razoes_estacoes(cd: Combo, C: np.ndarray, razoes) -> np.ndarray:
+    """Razão de cada estação da combinação com as colunas C (uma linha da barra por estação); NaN → −∞."""
+    mh = cd.mh() if (C[0] == 1.0).any() else np.zeros(len(cd.P))     # coluna 0 = tubo (momento resultante)
+    with np.errstate(all="ignore"):
+        if getattr(razoes, "torcao", False) and np.isfinite(C[-1]).any():     # tubo retangular: H3-6
+            r = razoes(C, cd.P, mh, cd.M2, cd.M3, cd.V2, cd.V3, cd.T)
+        else:
+            r = razoes(C, cd.P, mh, cd.M2, cd.M3)
+    return np.where(np.isnan(r), -np.inf, r)
+
 
 def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> dict:
     """{barra: razão, equação, combinação…} de Projeto.verificar_aisc: as barras com estações em alguma combinação,
@@ -224,7 +227,7 @@ def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> 
                  for sec, E, nu, Fy, L, f in itens]
     if isinstance(lams, dict):                       # KL pela flambagem global (opção, nucleo.normas.kl_global)
         from .kl_global import verificar as verificar_kl
-        res = verificar_kl(NORMAS[norma]["func"], itens, dados, metodo, opc, lams, lz)
+        res = verificar_kl(NORMAS[norma]["func"], itens, dados, metodo, opc, lams, lz, NORMAS[norma].get("lote"))
     else:
         preparar, razoes = NORMAS[norma].get("lote", (None, None))
         res = verificar(NORMAS[norma]["func"], preparar, razoes, itens, dados, metodo, opc)
