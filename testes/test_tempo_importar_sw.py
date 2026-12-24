@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 
 from nucleo import leitor_sw as LS
+from nucleo import leitor_sw_encaixe as LE
 from nucleo import sw_encaixe as E
 from nucleo import trelica_orientar as TO
 from nucleo import trelica_reconhecer as R
@@ -145,7 +146,7 @@ def test_encaixe_igual_ao_antigo_com_e_sem_reaproveitar(caso, monkeypatch):
     E._VISTOS.clear()
     novos = [LS._encaixar(c, S) for c, S in cortes]                      # 1ª vez: limites calculados
     ruido = [LS._encaixar(c, S + 1e-7) for c, S in cortes]               # quase iguais: limites reaproveitados
-    monkeypatch.setattr(LS, "_encaixe_na_linha", _na_linha_antigo)
+    monkeypatch.setattr(LE, "_encaixe_na_linha", _na_linha_antigo)
     for (c, S), r, rr in zip(cortes, novos, ruido):
         for r1, r0 in ((r, LS._encaixar(c, S)), (rr, LS._encaixar(c, S + 1e-7))):
             assert r1["ang"] == r0["ang"] and r1["erro"] == r0["erro"] and np.array_equal(r1["linha"], r0["linha"])
@@ -154,7 +155,7 @@ def test_encaixe_igual_ao_antigo_com_e_sem_reaproveitar(caso, monkeypatch):
 def test_encaixe_sem_girar_e_contorno_pequeno_igual_ao_antigo(monkeypatch):
     c, S = _cortes("B", 1)[0]
     novos = [LS._encaixar(c, S, girar=False), LS._encaixar(c, S + 5.0)]  # sem girar; corte longe (não encaixa)
-    monkeypatch.setattr(LS, "_encaixe_na_linha", _na_linha_antigo)
+    monkeypatch.setattr(LE, "_encaixe_na_linha", _na_linha_antigo)
     antigos = [LS._encaixar(c, S, girar=False), LS._encaixar(c, S + 5.0)]
     for r1, r0 in zip(novos, antigos):
         assert r1["ang"] == r0["ang"] and r1["erro"] == r0["erro"] and np.array_equal(r1["linha"], r0["linha"])
