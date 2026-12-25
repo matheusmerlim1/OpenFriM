@@ -172,7 +172,7 @@ class Janela(MenusMixin, BarraArquivoMixin, RibbonMixin, ArquivoMixin, AnaliseMi
         from nucleo import atualizacao as _atu
         if not fora_da_tela and not _atu.desligada():          # ao abrir: procura versão nova no GitHub (2º plano)
             from PySide6.QtCore import QTimer
-            QTimer.singleShot(2500, lambda: self.procurar_atualizacao(manual=False))
+            QTimer.singleShot(2500, self, lambda: self.procurar_atualizacao(manual=False))   # preso à janela
         if not fora_da_tela:
             _atu.renovar_instalador()
         self._aquecer = not fora_da_tela             # catálogo de perfis etc. depois da 1ª pintura (aquecer)
@@ -213,6 +213,7 @@ class Janela(MenusMixin, BarraArquivoMixin, RibbonMixin, ArquivoMixin, AnaliseMi
     def closeEvent(self, ev):
         if self._descartar_ok():
             ev.accept()
+            self._fechada = True                    # respostas em 2º plano (atualização) não abrem caixa depois
             if hasattr(self, "_anim_timer"):
                 self._anim_timer.stop()
             self.esperar_trabalhos()                # QThread rodando não pode ser apagado com a janela
@@ -302,7 +303,7 @@ def main():
         j._servidor_instancia = instancia.Servidor(j.receber_arquivo)
     if args:
         from PySide6.QtCore import QTimer
-        QTimer.singleShot(0, lambda: j.abrir(args[0]))
+        QTimer.singleShot(0, j, lambda: j.abrir(args[0]))
     sys.exit(app.exec())
 
 

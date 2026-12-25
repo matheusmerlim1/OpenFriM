@@ -88,7 +88,7 @@ class AcoesPlataformaMixin:
             return False
         from PySide6.QtCore import QTimer
         novo = FERRAMENTA.get(w.currentData(), "andaime")
-        QTimer.singleShot(0, lambda: self.ferr_solda in FERRAMENTA.values() and self.iniciar_solda(novo))
+        QTimer.singleShot(0, self, lambda: self.ferr_solda in FERRAMENTA.values() and self.iniciar_solda(novo))
         return True
 
     def campos_trelica(self):

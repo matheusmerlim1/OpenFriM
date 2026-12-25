@@ -100,7 +100,7 @@ class GerenteCota(QObject):
     def mudou(self, campo):
         if campo is self.campo:
             self._digitado = None
-            QTimer.singleShot(0, lambda: self.mostrar() if campo is self.campo else None)   # depois do redesenho
+            QTimer.singleShot(0, self, lambda: self.mostrar() if campo is self.campo else None)   # depois do redesenho
 
     def digitando(self, campo, texto: str):
         if campo is not self.campo or not isinstance(campo, QAbstractSpinBox):

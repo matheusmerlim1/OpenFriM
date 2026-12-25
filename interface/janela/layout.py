@@ -111,12 +111,20 @@ class LayoutMixin:
     # ---- atualização -------------------------------------------------------------------------------------------
     def procurar_atualizacao(self, manual: bool = False, procurar=None):
         """Pergunta ao GitHub se há versão nova; se houver, mostra o diálogo com o log das alterações."""
-        from interface.atualizacao_ui import Procurador, mostrar_resultado
-        self._procurador = Procurador(self)
-        self._procurador.achou.connect(lambda res: mostrar_resultado(self, res, self.cfg, manual=manual))
+        from interface.atualizacao_ui import Procurador
+        self._atualizacao_manual = manual
+        self._procurador = Procurador()                     # sem pai: a thread pode emitir depois da janela sumir
+        self._procurador.achou.connect(self._atualizacao_achou)   # método da janela: desligado quando ela é apagada
         if manual:
             self.log("Procurando atualizações no GitHub…")
         self._procurador.iniciar(procurar)
+
+    def _atualizacao_achou(self, res):
+        """Resposta do GitHub (linha da tela). Janela já fechada: não abre caixa nenhuma sobre ela."""
+        if getattr(self, "_fechada", False):
+            return
+        from interface import atualizacao_ui
+        atualizacao_ui.mostrar_resultado(self, res, self.cfg, manual=getattr(self, "_atualizacao_manual", False))
 
     def _abrir_pagina(self):
         from PySide6.QtCore import QUrl

@@ -51,7 +51,8 @@ class _Delegado(QStyledItemDelegate):
         ch = self.ren.editando[0] if self.ren.editando else None
         self.ren.editando = None
         if ch is not None:
-            QTimer.singleShot(0, lambda: self.ren.confirmar(ch, ed.text()))
+            txt = ed.text()                          # o editor é apagado logo depois deste método (destroyEditor)
+            QTimer.singleShot(0, self.ren, lambda: self.ren.confirmar(ch, txt))
 
 
 class Renomeador(QObject):

@@ -46,7 +46,7 @@ class Aviso:
             self.vistos.add(a)
             return
         self.vistos.add(a)
-        QTimer.singleShot(0, lambda: self._caixa(reg))
+        QTimer.singleShot(0, j, lambda: self._caixa(reg))   # preso à janela
 
     def _caixa(self, reg: dict):
         cx = QMessageBox(QMessageBox.Warning, "Erro no OpenFriM",

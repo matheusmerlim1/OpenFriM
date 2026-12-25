@@ -299,7 +299,7 @@ class ArquivoMixin:
         meio de outra abertura (a barra processa eventos na leitura): espera ela terminar."""
         if getattr(self, "_abrindo", False):
             from PySide6.QtCore import QTimer
-            QTimer.singleShot(300, lambda: self.receber_arquivo(arquivo))
+            QTimer.singleShot(300, self, lambda: self.receber_arquivo(arquivo))
             return
         if self.isMinimized():
             self.showNormal()

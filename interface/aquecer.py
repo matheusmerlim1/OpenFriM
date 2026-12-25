@@ -13,7 +13,7 @@ ATRASO_MS = 300          # depois do 1º showEvent: a 1ª pintura da janela já 
 def agendar(j) -> None:
     """Chamado no 1º showEvent da janela na tela (não na fora da tela dos testes e do --print)."""
     from PySide6.QtCore import QTimer
-    QTimer.singleShot(ATRASO_MS, lambda: comecar(j))
+    QTimer.singleShot(ATRASO_MS, j, lambda: comecar(j))   # janela fechada antes: nada
 
 
 def comecar(j) -> list:

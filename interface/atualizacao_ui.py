@@ -14,12 +14,24 @@ from nucleo import atualizacao as A
 
 
 class Procurador(QObject):
-    """Roda A.procurar() numa thread (a janela não trava sem rede) e devolve o Resultado pelo sinal."""
+    """Roda A.procurar() numa thread (a janela não trava sem rede) e devolve o Resultado pelo sinal.
+
+    Sem pai (25/dez): filho da janela, ele era apagado junto com ela enquanto a thread ainda podia emitir (a resposta
+    do GitHub chega segundos depois) — emitir num objeto que o Qt está destruindo em outra linha é acesso a memória
+    liberada. A thread segura o objeto Python (e o C++, dono do Python) até emitir; quem recebe é um método da janela,
+    que o Qt desliga quando ela é apagada."""
     achou = Signal(object)
 
     def iniciar(self, procurar=None):
         procurar = procurar or A.procurar
-        threading.Thread(target=lambda: self.achou.emit(procurar()), daemon=True).start()
+        threading.Thread(target=self._rodar, args=(procurar,), daemon=True).start()
+
+    def _rodar(self, procurar):
+        res = procurar()
+        try:
+            self.achou.emit(res)
+        except RuntimeError:                         # objeto já destruído (fim do programa): ninguém espera a resposta
+            pass
 
 
 class DialogoAtualizacao(QDialog):

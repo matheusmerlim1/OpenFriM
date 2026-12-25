@@ -118,7 +118,7 @@ def _piso(pilha, doca) -> None:
         doca._aj_sig = sig                                              # só quando o conteúdo muda: não briga
         larg = (_alargar(doca, cheio) or doca.width(),)                 # com quem arrasta a borda da doca
         from PySide6.QtCore import QTimer                               # e de novo com o layout já assentado
-        QTimer.singleShot(0, lambda: _depois(pilha, doca, sig, larg))
+        QTimer.singleShot(0, doca, lambda: _depois(pilha, doca, sig, larg))
 
 
 def _alargar(doca, cheio: int) -> int:
@@ -144,6 +144,6 @@ def _depois(pilha, doca, sig, larg: tuple, vezes: int = 3) -> None:
                      if cb.isVisibleTo(alvo) and not cb.isEditable()), default=0)
         nova = (_alargar(doca, doca.width() + 2 * falta),) if falta > 0 else (0,)
         if nova[0] and vezes > 1:
-            QTimer.singleShot(0, lambda: _depois(pilha, doca, sig, nova, vezes - 1))
+            QTimer.singleShot(0, doca, lambda: _depois(pilha, doca, sig, nova, vezes - 1))
     except RuntimeError:                                                 # janela fechada
         pass

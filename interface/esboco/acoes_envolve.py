@@ -123,7 +123,7 @@ class AcoesEnvolveMixin:
             return False
         from PySide6.QtCore import QTimer
         novo = MODO if w.currentData() == MODO else "andaime"
-        QTimer.singleShot(0, lambda: self.ferr_solda in ("andaime", MODO) and self.iniciar_solda(novo))
+        QTimer.singleShot(0, self, lambda: self.ferr_solda in ("andaime", MODO) and self.iniciar_solda(novo))
         return True
 
     def texto_envolve(self) -> str:
