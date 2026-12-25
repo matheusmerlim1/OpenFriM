@@ -215,8 +215,41 @@ def _grupo(proj, itens: list, motor: str, rotulo: str) -> list[tuple] | None:
             return None
         (sols, log), tipo = r, "1a-elastica"
     por = dict(zip(usados, sols))
+    _guardar_vivos(proj, motor, bons[0][0], molde, por)
     cab = f"Superposição: {len(usados)} padrões resolvidos uma vez para {len(bons)} combinações.\n"
     return [(c, combinar(por, casos, tipo), f"{cab}{c} = {_texto(casos)}\n{log}") for c, _, casos in bons]
+
+
+def _guardar_vivos(proj, motor: str, combo: str, molde: dict, por: dict) -> None:
+    """Guarda (na sessão, até Projeto.atualizar) a solução dos padrões de sobrecarga resolvidos aqui, com o mapa da
+    malha em que foram resolvidos: a sobrecarga alternada (nucleo.normas.sobrecarga_alternada) usa a 1ª ordem de
+    cada padrão vivo e não precisa resolvê-lo de novo (r29: no OpenSees ~0,5–0,8 s no galpão). Só os vivos."""
+    from .normas.sobrecarga_alternada import VIVOS
+    vivos = {n: v for n, v in por.items()
+             if str(getattr(proj.sap.padroes.get(n), "tipo", "") or "").lower() in VIVOS}
+    if vivos:
+        g = proj.__dict__.setdefault("_sup_vivos", {})
+        g.setdefault((motor, id(molde)), (molde, proj._entrada(combo)[1], {}))[2].update(vivos)
+
+
+def vivo_guardado(proj, nome: str, motor: str, combo: str):
+    """Esforços (nucleo.normas.lote.Combo) do padrão `nome` com fator 1, da solução guardada na superposição das
+    combinações da mesma malha de `combo`; None = não guardado (o padrão roda no motor, como antes). Iguais aos do
+    padrão analisado sozinho a menos do arredondamento da superposição, nas estações da malha das combinações."""
+    g = proj.__dict__.get("_sup_vivos")
+    if not g or not ativa():
+        return None
+    try:
+        molde = getattr(proj._entrada(combo)[0], "molde", None)
+    except Exception:  # noqa: BLE001 — o padrão roda no motor
+        return None
+    e = g.get((motor, id(molde)))
+    if e is None or e[0] is not molde or nome not in e[2]:
+        return None
+    from .normas.lote import Combo
+    from .saida_sap import esforcos_colunas
+    est, cols = esforcos_colunas(proj.sap, e[1], combinar({nome: e[2][nome]}, [(nome, 1.0)], "1a-elastica"))
+    return Combo(nome, est, cols)
 
 
 def rodar(proj, combos: list[str], motor: str, progresso=None) -> dict:

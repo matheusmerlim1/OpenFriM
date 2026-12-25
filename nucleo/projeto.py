@@ -127,6 +127,7 @@ class Projeto(ResultadosSAP):
         self._cargas.clear()
         self.rodadas.clear()
         self._vivos.clear()
+        self.__dict__.pop("_sup_vivos", None)          # padrões vivos da superposição (nucleo.superposicao)
         self.__dict__.pop("_geometrias", None)
         self.__dict__.pop("_geometrias_malha", None)
         aparar()                                     # rigidez/fatoração por conteúdo: carga mudou, servem (r28)

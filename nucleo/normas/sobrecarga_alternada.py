@@ -74,7 +74,14 @@ def combos(proj, dados: list, norma: str, motor: str) -> list:
     cache = proj.__dict__.setdefault("_vivos", {})    # (padrão, motor) → Combo; Projeto.atualizar esvazia
     faltam = [p for p in padroes if (p, motor) not in cache]
     if faltam:
+        from ..superposicao import vivo_guardado
         from .lote import combo_da_rodada
+        for p in faltam:                            # já resolvidos na superposição das combinações (r29)
+            if (p, "1a") not in proj.rodadas:
+                cd = vivo_guardado(proj, p, motor, next(iter(vivas)))
+                if cd is not None:
+                    cache[(p, motor)] = cd
+        faltam = [p for p in faltam if (p, motor) not in cache]
         antes = set(proj.rodadas)
         try:
             if len(faltam) > 1:
