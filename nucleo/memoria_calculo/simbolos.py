@@ -156,7 +156,8 @@ def descricao(simbolo: str) -> tuple[str, str] | None:
     m = re.fullmatch(r"([AxyJ])\.(\d+)", simbolo)
     if e is None and m:                                   # grandeza da parte k da decomposição (A.1, y.2, J.3…)
         nome, un = _PARTE[m.group(1)]
-        return f"{m.group(1)}{m.group(2)}", f"{nome} {m.group(2)} ({un})"
+        from nucleo.idioma import t                       # traduzido aqui: no Word o modelo "área da parte {}"
+        return f"{m.group(1)}{m.group(2)}", t(f"{nome} {m.group(2)}") + f" ({un})"   # levava a unidade junto
     return None if e is None else (e[0], f"{e[1]} ({e[2]})")
 
 

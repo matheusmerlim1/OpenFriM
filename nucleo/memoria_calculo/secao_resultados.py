@@ -33,7 +33,8 @@ def escrever(doc, num, proj, res: list[dict], rods: dict, dados: dict, figuras: 
         pior_d = _maior(res, lambda x: x["desloc"]["total"] if x.get("desloc") else None)
         lin = [[x["combo"], x["analise"], x["desloc"]["junta"], br(x["desloc"]["U1"]), br(x["desloc"]["U2"]),
                 br(x["desloc"]["U3"]), br(x["desloc"]["total"])] for x in _so(res, pior, pior_d) if x.get("desloc")]
-        doc.tabela("Deslocamento máximo " + ("(combinação que governa, mm)" if pior else "de cada combinação (mm)"),
+        doc.tabela("Deslocamento máximo (combinação que governa, mm)" if pior else       # frases inteiras: o
+                   "Deslocamento máximo de cada combinação (mm)",                       # pedaço não traduzia
                    ["Comb.", "Análise", "Nó", "U1", "U2", "U3", "|U|"], lin)
         if pior_d:
             doc.figura(figuras.get(f"Deformada:{pior_d['combo']}"),

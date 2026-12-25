@@ -14,6 +14,7 @@ def marcar(doc, num):
 
 
 def _fatores(norma: str, metodo: str) -> str:
+    from nucleo.idioma import t
     fat = list(CR.FATORES.get(CR._chave(norma, metodo), []))
     if "14762" in norma:
         fat += [(f"NBR 14762 — {d}", v, i) for d, v, i in CR.FATORES_14762]
@@ -21,7 +22,8 @@ def _fatores(norma: str, metodo: str) -> str:
     for d, v, i in fat:
         if d != "Critério" and (v, d.startswith("NBR 14762")) not in vistos:
             vistos.add((v, d.startswith("NBR 14762")))
-            out.append(f"{v} ({d.split(' — ')[-1].lower()}, {i})")
+            d = t(d).split(" — ")[-1]                 # traduzido antes (o pedaço minúsculo não tinha tradução)
+            out.append(f"{v} ({d[:1].lower() + d[1:]}, {t(i)})")      # só a 1ª letra: "perfil I", "Ωv", "G2.1(a)"
     return "; ".join(out) or "—"
 
 
@@ -50,18 +52,20 @@ def _flecha(flecha, lim: float):
 def _situacao(ok: bool, nao: list, fl, extras: list, aisc: dict | None, texto_norma: str) -> str:
     """Frase da conclusão. Quando não atende, diz o que reprova e o que passa (23/dez: a frase antiga dizia que o
     deslocamento não atendia só porque um perfil reprovava)."""
-    objeto = f" à {texto_norma}" if aisc or not extras else " às verificações apresentadas"
+    # pedaços traduzidos aqui (25/dez): a frase montada não tinha tradução inteira e saía em português no en/es
+    from nucleo.idioma import t
+    objeto = t(f" à {texto_norma}") if aisc or not extras else t(" às verificações apresentadas")
     if ok:
-        return "A estrutura ATENDE" + objeto + (" e ao limite de deslocamento em serviço." if fl else ".")
+        return t("A estrutura ATENDE") + objeto + (t(" e ao limite de deslocamento em serviço.") if fl else ".")
     falhas = [x for x in extras if x[-1] != "ATENDE"]
-    partes = ["A estrutura NÃO ATENDE" + (objeto if nao else " às verificações apresentadas") + "."]
+    partes = [t("A estrutura NÃO ATENDE") + (objeto if nao else t(" às verificações apresentadas")) + "."]
     if aisc and not nao:
-        partes.append("Os perfis ATENDEM" + objeto + ".")
+        partes.append(t("Os perfis ATENDEM") + objeto + ".")
     if fl:
-        partes.append("O deslocamento em serviço ATENDE ao limite." if fl[2] else
-                      "O deslocamento em serviço NÃO ATENDE ao limite.")
+        partes.append(t("O deslocamento em serviço ATENDE ao limite.") if fl[2] else
+                      t("O deslocamento em serviço NÃO ATENDE ao limite."))
     if falhas:
-        partes.append("NÃO ATENDE: " + ", ".join(str(x[0]) for x in falhas) + ".")
+        partes.append(t("NÃO ATENDE: ") + ", ".join(str(x[0]) for x in falhas) + ".")
     return " ".join(partes)
 
 

@@ -26,8 +26,14 @@ def texto_criterio(dados: dict, proj=None) -> str:
     esc = dados.get("tipo_flecha") or {}
     v = FE.TABELA_C1[esc.get("viga") or FE.AUTO["viga"]]
     p = FE.TABELA_C1[esc.get("pilar") or FE.AUTO["pilar"]]
-    return (f"NBR 8800 Anexo C, combinações de serviço; {v[0].lower()}: L/{v[1]} (balanço: L = 2 × comprimento); "
-            f"{p[0].lower()}: H/{p[1]}")
+    # nome do elemento traduzido antes de passar a minúsculas (25/dez: em minúsculas não tinha tradução no en/es)
+    return (f"NBR 8800 Anexo C, combinações de serviço; {_min(v[0])}: L/{v[1]} (balanço: L = 2 × comprimento); "
+            f"{_min(p[0])}: H/{p[1]}")
+
+
+def _min(nome: str) -> str:
+    from nucleo.idioma import t
+    return t(nome).lower()
 
 
 def _sit(ok: bool) -> str:
@@ -43,7 +49,7 @@ def secao(doc, proj, rods_escolhidas: dict, dados: dict, figuras: dict, analise:
         return None
     g = lin[0]
     contas = [(f"Delta.adm = {g['gr']}/{g['div']} = {_n(g['Lref'], 0)}/{g['div']} = {_n(g['adm'], 2)}'mm",
-               f"  ({g['tipo'].lower()})"),
+               f"  ({_min(g['tipo'])})"),
               (f"Delta = {_n(g['delta'], 2)}'mm", f"  ({g['combo']}, elemento {g['elemento']})"),
               (f"{_n(g['delta'], 2)}'mm {'<=' if g['ok'] else '>'} {_n(g['adm'], 2)}'mm", "  → " + _sit(g["ok"]))]
     figura_e_contas(doc, figuras.get(f"servico:{g['combo']}"),

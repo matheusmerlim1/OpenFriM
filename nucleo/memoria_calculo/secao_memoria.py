@@ -117,7 +117,10 @@ def _desenhar(nome: str, s: dict, dv: SP.Desenvolvimento, arq: Path) -> None:
 
 
 def rotulo(t: str) -> str:
-    """Passo de texto do desenvolvimento → só o nome da grandeza (sem explicação nem referência entre colchetes)."""
+    """Passo de texto do desenvolvimento → só o nome da grandeza (sem explicação nem referência entre colchetes).
+    O nome cortado é traduzido aqui (25/dez): a frase inteira montada com as referências não tinha tradução e o
+    pedaço ("Raios de giração") saía em português no en/es (traduções em nucleo/idioma/*_nucleo_13.json)."""
+    from nucleo import idioma as I
     t = t.strip()
     if t.startswith("("):
         return ""
@@ -126,7 +129,7 @@ def rotulo(t: str) -> str:
         i = t.find(sep)
         if 0 < i < corte:
             corte = i
-    return t[:corte].strip()
+    return I.t(t[:corte].strip())
 
 
 def escrever(doc, num, m, usadas: list[str]):

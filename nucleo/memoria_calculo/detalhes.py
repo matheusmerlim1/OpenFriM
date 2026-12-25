@@ -215,8 +215,8 @@ def _detalhe_nbr(doc, sec, E, Fy, nu, L, r, d):
     doc.eq(f"M.xRd = {_n(d['Mcx'] / 1e6, 2)}'kN*'m")
     if d.get("Mcy"):
         doc.eq(f"M.yRd = {_n(d['Mcy'] / 1e6, 2)}'kN*'m", f"  ({dy.get('eq', '')})")
-    doc.par("Solicitações de cálculo e interação (" + ("NBR 14762, 9.9" if d.get("norma_composto") == "NBR 14762:2010"
-                                                      else "5.5.1.2") + "):")
+    item = "NBR 14762, 9.9" if d.get("norma_composto") == "NBR 14762:2010" else "5.5.1.2"
+    doc.par(f"Solicitações de cálculo e interação ({item}):")     # modelo inteiro (o pedaço não traduzia)
     doc.eq(f"N.Sd = {_n(N / 1e3, 2)}'kN")
     doc.eq(f"M.xSd = {_n(d['Mrx'] / 1e6, 3)}'kN*'m")
     doc.eq(f"M.ySd = {_n(d['Mry'] / 1e6, 3)}'kN*'m")

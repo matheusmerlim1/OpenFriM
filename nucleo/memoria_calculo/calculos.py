@@ -13,7 +13,8 @@ def nome_apoio(r, mu: float | None = None) -> str:
     if mu is not None:
         return f"Deslizante com atrito (μ = {mu:g}; só compressão)".replace(".", ",")
     r = tuple(bool(x) for x in r)
-    return APOIOS.get(r) or "Restrito em " + " ".join(g for g, x in zip(GDL, r) if x)
+    gdl = " ".join(g for g, x in zip(GDL, r) if x)
+    return APOIOS.get(r) or f"Restrito em {gdl}"           # modelo inteiro: "Restrito em " + … não traduzia (en/es)
 
 
 def _soma_em_ordem(F: np.ndarray, nos: list) -> np.ndarray:

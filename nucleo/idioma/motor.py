@@ -15,7 +15,23 @@ _LETRA = re.compile(r"[A-Za-zÀ-ÿ]")
 # vírgula decimal: número isolado (não "1,2,3", não "x1,5"); listas do programa usam ", " (com espaço)
 _VIRGULA = re.compile(r"(?<![\w.,])(-?\d+),(\d+)(?![\w,]|\.\d)")
 _PONTAS = re.compile(r"^([\s&•·\-–—>*(\[]*)(.*?)([\s…:.;,!?)\]*]*)$", re.S)
-_NUMERACAO = re.compile(r"^(\d+(?:\.\d+)*\.?\s+)(\S.*)$", re.S)    # "1.2. Título" / "5 Análise"
+# "1.2. Título" / "5 Análise" / "[4] Livro" (referência da memória)
+_NUMERACAO = re.compile(r"^((?:\d+(?:\.\d+)*\.?|\[\d+\])\s+)(\S.*)$", re.S)
+# "significado (unidade);" / "área efetiva (alma esbelta) (mm²)": o texto antes do último parêntese e o de dentro
+# à parte
+_ENVOLTO = re.compile(r"^(\s*)\((.*)\)([\s;:.,]*)$", re.S)
+
+
+def _equilibrado(t: str) -> bool:
+    n = 0
+    for c in t:
+        n += (c == "(") - (c == ")")
+        if n < 0:
+            return False
+    return n == 0
+
+
+_PARENTESE_FIM = re.compile(r"^(.*?\S)(\s*)\(((?:[^()]|\([^()]*\))*)\)([\s;:.,]*)$", re.S)
 _SEPARADORES = ("\n", " — ", " – ", " › ", "; ", ": ", " | ", " · ", " / ", "   ")
 _TAG = re.compile(r"(<[A-Za-z/!][^>]*>)")          # texto rico do Qt (<b>…</b>, <br>): traduz entre as marcas
 _PREFIXO = 4                                       # caracteres fixos do início que indexam os modelos
@@ -206,7 +222,24 @@ class Tradutor:
                 novos = [self._traduzir(p, prof + 1) if p.strip() else None for p in pedacos]
                 if any(n is not None for n in novos):
                     return sep.join(p if n is None else n for p, n in zip(pedacos, novos))
-        return None
+        return self._parentese_fim(s, prof)
+
+    def _parentese_fim(self, s: str, prof: int):
+        """"tensão crítica (MPa);" → "critical stress (MPa);" — legenda "onde:" da memória (25/dez: saía em
+        português no en/es). O de dentro do parêntese só muda se tiver tradução (unidades ficam)."""
+        e = _ENVOLTO.match(s)                     # "  (E3 (eixo z))": o texto todo entre parênteses
+        if e and _equilibrado(e.group(2)):
+            r = self._traduzir(e.group(2), prof + 1)
+            return None if r is None else f"{e.group(1)}({r}){e.group(3)}"
+        m = _PARENTESE_FIM.match(s)
+        if not m:
+            return None
+        cab, esp, dentro, fim = m.groups()
+        r = self._traduzir(cab, prof + 1)
+        if r is None:
+            return None
+        d = self._traduzir(dentro, prof + 1) if _LETRA.search(dentro) else None
+        return f"{r}{esp}({dentro if d is None else d}){fim}"
 
 
 class Identidade:

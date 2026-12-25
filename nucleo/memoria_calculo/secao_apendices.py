@@ -17,9 +17,11 @@ def aplicacao_cargas(doc, m, figuras: dict, titulo: str) -> None:
             continue
         doc.titulo(p, 2)
         if pad.peso_proprio:
-            doc.par(f"Peso próprio dos perfis × {br(pad.peso_proprio, 2)} (gerado pelo programa a partir da área e "
-                    f"da massa específica): " + (f"{br(-R[2], 2)} kN." if not (pad.nos or pad.barras)
-                                                  else "incluído na resultante abaixo."))
+            from nucleo.idioma import t                 # pedaços traduzidos aqui: a frase montada não traduzia
+            pp = br(pad.peso_proprio, 2)
+            doc.par(t(f"Peso próprio dos perfis × {pp} (gerado pelo programa a partir da área e "
+                      f"da massa específica): ") + (f"{br(-R[2], 2)} kN." if not (pad.nos or pad.barras)
+                                                    else t("incluído na resultante abaixo.")))
         fz = [[j] + [br(v / 1e3, 2) for v in F[:3]] + [br(v / 1e6, 2) for v in F[3:]] for j, F in pad.nos]
         cab_f = ["Nó", "Fx (kN)", "Fy (kN)", "Fz (kN)", "Mx (kN·m)", "My (kN·m)", "Mz (kN·m)"]
         res_txt = f"Resultante: ΣFx = {br(R[0], 2)} kN; ΣFy = {br(R[1], 2)} kN; ΣFz = {br(R[2], 2)} kN."
