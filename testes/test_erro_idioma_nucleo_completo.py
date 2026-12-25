@@ -41,3 +41,19 @@ def test_simbolos_e_nomes_externos_sao_internos():
     cob = _cob()
     for s in ("Mcx", "Npl,d", "NSd/NRd", "Smart Dimension", "Station (mm)", "Table Grid", "Viridis", "kN, kN·m, mm, MPa"):
         assert cob.interno(s, "nucleo/x_novo.py"), s
+
+
+def test_memorias_nao_sao_formato_de_troca(monkeypatch):
+    """As memórias estavam em "formatos" e escondiam texto visível sem acento: "ASD (D2, escoamento)" no SMath do
+    andaime e "(H2-1; x, y = eixos principais w, z)" na memória do Word saíam em português no en/es."""
+    cob = _cob()
+    for rel in ("nucleo/memoria_calculo/detalhes.py", "nucleo/passo/base.py", "nucleo/memoria_andaime_sm.py"):
+        assert rel not in cob._IGN[1], rel
+    from nucleo import idioma as I
+    for cod, esperado in (("en", "ASD (D2, yielding)"), ("es", "ASD (D2, fluencia)")):
+        monkeypatch.setenv("OPENFRIM_IDIOMA", cod)
+        I.carregar()
+        assert I.texto("ASD (D2, escoamento)") == esperado
+        assert "princip" in I.texto("  (H2-1; x, y = eixos principais w, z)")
+    monkeypatch.delenv("OPENFRIM_IDIOMA")
+    I.carregar()
