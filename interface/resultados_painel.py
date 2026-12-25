@@ -23,7 +23,8 @@ def _vetor(v, fator: float = 1.0) -> str:
     v = np.asarray(v, float) / 1e3 * fator
     if not np.any(np.abs(v) > 1e-6):
         return ""
-    return " / ".join(f"{e} {c:.2f}".replace(".", ",").replace("-", "−")
+    from interface.numero_tela import num
+    return " / ".join(f"{e} {num(c, 2)}".replace("-", "−")
                       for e, c in zip("XYZ", v) if abs(c) > 1e-6)
 
 
@@ -129,6 +130,10 @@ class PainelResultados(QWidget):
             return
         opc = opc if opc is not None else (self._ult[5] if self._ult else None)
         self._ult = (proj, rod, passo, aisc, titulo, opc)
+        if opc is not self.t_nos.opc:                         # casas decimais das Opções do gráfico (UX A12)
+            self.t_nos.opc = self.t_barras.opc = opc
+            self.t_nos.viewport().update()
+            self.t_barras.viewport().update()
         chave = _chave(proj, rod, passo, aisc, titulo, opc, self.ck_carregadas.isChecked())
         if _mesma(chave, self._chave):                       # rodada 3 de tempo (17/dez): depois de rodar o painel era
             self._pendente = False                     # refeito 3× igual (~2,7 s cada no andaime de 17 000 barras)

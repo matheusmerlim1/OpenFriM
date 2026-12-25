@@ -7,6 +7,7 @@ import re
 from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QFormLayout, QGroupBox, QHBoxLayout,
                                QHeaderView, QLabel, QLineEdit, QPushButton, QTableWidget, QVBoxLayout)
 
+from interface.numero_tela import sig
 from nucleo import fadiga as F
 
 SEM_B = "— (a carga entra e sai)"
@@ -52,7 +53,7 @@ class DialogoFadiga(QDialog):
         self.cb_cat = QComboBox()
         for c in F.CATEGORIAS:
             cf, fth = F.CATEGORIAS[c]
-            self.cb_cat.addItem(f"{c} — Cf = {cf:g}, F_TH = {fth:g} MPa", c)
+            self.cb_cat.addItem(f"{c} — Cf = {sig(cf)}, F_TH = {sig(fth)} MPa", c)   # separador do idioma (UX A12)
         self.cb_cat.setCurrentIndex(list(F.CATEGORIAS).index(cfg["categoria"]))
         self.lb_ex = QLabel(wordWrap=True)
         self.cb_cat.currentIndexChanged.connect(self._exemplo)

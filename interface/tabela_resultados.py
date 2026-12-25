@@ -95,6 +95,9 @@ class TabelaResultados(ComoTabelaWidget, QTableView):
         super().__init__()
         self.modelo = _Modelo(self, colunas)
         self.setModel(self.modelo)
+        from interface.numero_tela import DelegadoNumero
+        self.opc = None                                # Opções do gráfico: casas dos números exibidos (UX A12)
+        self.setItemDelegate(DelegadoNumero(lambda: self.opc, self))
         from interface.tabela_colunas import configurar
         configurar(self)                               # arrastar largura/ordem; botão direito no cabeçalho
         self.verticalHeader().setVisible(False)
