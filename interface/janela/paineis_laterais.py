@@ -108,6 +108,8 @@ class PaineisMixin:
         self._txt_limite = {}
         d_est = self._dock("Estudo", self.pilha, Qt.LeftDockWidgetArea)
         d_est.setWindowTitle("Árvore do modelo")                   # FeatureManager: tudo o que foi modelado
+        from interface.janela.titulo_dock import ligar as ligar_titulo
+        ligar_titulo(self.pilha, d_est)                             # painel aberto: o título é o dele (UX A05)
         from interface.ajuste_largura import ligar as ligar_largura
         ligar_largura(self.pilha, d_est, d_exib)                    # painéis se ajustam até LARGURA_MIN (23/dez)
         self.tabifyDockWidget(d_exib, d_est)
