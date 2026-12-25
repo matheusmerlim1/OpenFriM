@@ -39,7 +39,7 @@ LARGURA_PAGINA = 750      # largura útil de uma A4 retrato com margens padrão
 ESPACO = 9                # espaço vertical entre regiões
 VERSAO_SMATH = "1.5.0.9678"
 VERSAO_PLUGINS = "1.75.9678.0"
-MAX_THREADS_FIGURA = 4    # figuras reduzidas/comprimidas em paralelo (r34; Pillow solta o GIL)
+MAX_THREADS_FIGURA = 8    # figuras em paralelo (r34; Pillow solta o GIL; 800 figuras: 4 → 2,4 s, 8 → 1,6 s)
 MB_FIGURA = 60.0          # memória de uma figura em trabalho (1600 × 1000 RGBA + reduzida + PNG)
 
 
