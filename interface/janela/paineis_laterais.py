@@ -81,14 +81,14 @@ class PaineisMixin:
         self._ligar_alternancia_perfis()                       # botões Estrutura / Resultados: perfis ↔ linhas
         self.sp_escala.editingFinished.connect(self._escala_mudou)
         self.sp_fonte.editingFinished.connect(self.desenhar)
-        d_exib = self._dock("Exibição", w, Qt.LeftDockWidgetArea)
+        from interface.esboco.paineis import rolagem
+        d_exib = self._dock("Exibição", rolagem(w), Qt.LeftDockWidgetArea)    # rola: sem 592 px fixos (UX A01)
         self.arvore = ArvoreEstudo()
         self.pm = PainelPM()
         from interface.recolher import todas as _recolhiveis
         _recolhiveis(self.pm)                                # caixas do PropertyManager recolhem pelo título
         self.pilha = QStackedWidget()
         self.pilha.addWidget(self.arvore)
-        from interface.esboco.paineis import rolagem
         self.pilha.addWidget(rolagem(self.pm))
         self.pilha.addWidget(self.esb.area_pe)
         self.pilha.addWidget(self.esb.area_pmb)
@@ -165,7 +165,7 @@ class PaineisMixin:
         self.txt_log = QPlainTextEdit(readOnly=True)
         self.txt_log.setMaximumBlockCount(5000)
         d_log = self._dock("Mensagens", self.txt_log, Qt.BottomDockWidgetArea)
-        self.vista.interactor.setMinimumSize(500, 350)       # a vista 3D nunca some atrás dos painéis
+        self.vista.interactor.setMinimumSize(480, 260)       # a vista nunca some; cabe em 1280×720
         self._tamanhos_docks = lambda: (self.resizeDocks([self._docks["Exibição"], d_mod], [360, 380], Qt.Horizontal),
                                         self.resizeDocks([d_log], [80], Qt.Vertical))
         self._tamanhos_docks()
