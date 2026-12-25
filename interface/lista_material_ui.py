@@ -42,6 +42,12 @@ def texto_tabela(cols, linhas) -> str:
     return "\n".join(["\t".join(cols)] + ["\t".join(cel(v, c) for v, c in zip(l, cols)) for l in linhas])
 
 
+def _cabecalho(c: str) -> str:
+    """Cabeçalho em 2 linhas ("Comprimento / unitário (mm)"): a tabela cabe sem rolar de lado."""
+    from interface.command_manager import duas_linhas
+    return duas_linhas(c, 12)
+
+
 class JanelaLista(QDialog):
     def __init__(self, pai, m, pasta: Path | None = None, opc=None):
         super().__init__(pai)
@@ -63,6 +69,7 @@ class JanelaLista(QDialog):
             t.setEditTriggers(QTableWidget.NoEditTriggers)
             t.setSelectionBehavior(QTableWidget.SelectRows)
             t.setAlternatingRowColors(True)
+            t.verticalHeader().setVisible(False)                 # o nº do item já é a 1ª coluna
             self.abas.addTab(t, "")
         v.addWidget(self.abas, 1)
         self.lb = QLabel()
@@ -104,7 +111,7 @@ class JanelaLista(QDialog):
         t.clear()
         t.setColumnCount(len(cols))
         t.setRowCount(len(lin))
-        t.setHorizontalHeaderLabels(cols)
+        t.setHorizontalHeaderLabels([_cabecalho(c) for c in cols])
         for i, l in enumerate(lin):
             total = i == len(lin) - 1                               # a linha de total fecha as duas tabelas
             for j, v in enumerate(l):
