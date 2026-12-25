@@ -133,7 +133,8 @@ class PainelResultados(QWidget):
         if _mesma(chave, self._chave):                       # rodada 3 de tempo (17/dez): depois de rodar o painel era
             self._pendente = False                     # refeito 3× igual (~2,7 s cada no andaime de 17 000 barras)
             return
-        if not forcar and not self.isVisible() and _grande(proj):     # e só quando a aba aparece (como as abas pesadas do editor)
+        # modelo grande: só quando a aba aparece (como as abas pesadas do editor)
+        if not forcar and not self.isVisible() and _grande(proj):
             self._pendente = True
             self.lb.setText(titulo or f"<b>{rod.combo}</b>")
             return
@@ -166,7 +167,8 @@ class PainelResultados(QWidget):
         lin = []
         for f in sorted(m.barras):
             b = m.barras[f]
-            qd, qp = _vetor(dist.get(f, 0), ff), _vetor(pont.get(f, 0), ff)
+            qd = _vetor(dist[f], ff) if f in dist else ""           # sem carga: "" (o _vetor de zero), sem numpy
+            qp = _vetor(pont[f], ff) if f in pont else ""
             if so and not qd and not qp:
                 continue
             L = float(np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]]))
@@ -203,6 +205,19 @@ class PainelResultados(QWidget):
 
     @staticmethod
     def _sel(t, valor):
+        """Seleciona e mostra a linha cuja 1ª célula é `valor`. Tabela sobre modelo de dados: procura nas linhas
+        guardadas (r30: andaime de 18 000 barras, ~0,16 → ~0,01 s por clique; era uma célula de cada vez)."""
+        mod = getattr(t, "modelo", None)
+        if mod is not None and hasattr(mod, "linhas") and hasattr(mod, "ordem"):
+            from interface.tabela_resultados import valor_celula
+            origs = [k for k, ln in enumerate(mod.linhas) if ln and valor_celula(ln[0]) == valor]
+            if origs:                                        # a 1ª na ordem da tela, como antes
+                i = min(mod.ordem.index(k) for k in origs)
+                t.blockSignals(True)
+                t.selectRow(i)
+                t.blockSignals(False)
+                t.scrollToItem(t.item(i, 0))
+            return
         for i in range(t.rowCount()):
             it = t.item(i, 0)
             if it is not None and it.data(Qt.DisplayRole) == valor:
