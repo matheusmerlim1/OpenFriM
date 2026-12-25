@@ -8,7 +8,13 @@ import os
 
 import pytest
 
-from testes.test_chapas import app  # noqa: F401
+
+@pytest.fixture(scope="module")
+def app():
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6 import QtWidgets
+    return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+
 
 LIMITE_MS = 3000                     # folgado: a meta de Doherty (400 ms) é medida no relatório, não aqui
 QUEBRAS = ("beco_sem_saida", "comando_sem_caminho", "roteiro_quebrou", "resultado_errado", "campo_escondido",
