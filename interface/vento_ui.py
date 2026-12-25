@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDialog, QDia
                                QFormLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QRadioButton,
                                QVBoxLayout)
 
+from interface.numero_tela import num, sig
 from nucleo import vento_nbr6123 as V
 
 TODOS = "Todas as barras atingidas"
@@ -143,6 +144,8 @@ class DialogoVento(QDialog):
             cb.setMinimumContentsLength(24)
         self._modo()
         self._direcao()
+        from interface.ordem_tab import ligar as ligar_tab
+        ligar_tab(self)                                             # Tab na ordem da tela (UX A18)
 
     # ---- leitura
     def secoes(self) -> list[str]:
@@ -203,7 +206,7 @@ class DialogoVento(QDialog):
         self.cb_plano.clear()
         self.cb_plano.addItem(TODOS, None)
         for c in V.planos(self.m, dir_, set(self.secoes())):
-            self.cb_plano.addItem(f"Plano {eixo} = {c:g} mm", c)
+            self.cb_plano.addItem(f"Plano {eixo} = {sig(c)} mm", c)
         k = self.cb_plano.findData(atual)
         self.cb_plano.setCurrentIndex(max(k, 0))
         self.cb_plano.blockSignals(False)
@@ -221,7 +224,7 @@ class DialogoVento(QDialog):
         expostas = [f for f in fs if V.largura_exposta(self.m, f, w)[0] > 0]
         self.lb_sel.setText(f"{len(self.escolhidas)} barra(s) escolhida(s) na vista." if self.escolhidas else
                             "Nenhuma barra escolhida — use “Escolher na vista…”.")
-        self.lb_previa.setText(f"No topo (z = {ztopo:.2f} m): S2 = {S2:.3f}, Vk = {Vk:.2f} m/s, "
+        self.lb_previa.setText(f"No topo (z = {num(ztopo, 2)} m): S2 = {num(S2, 3)}, Vk = {num(Vk, 2)} m/s, "
                                f"q = {q:.0f} N/m².  Barras atingidas: {len(expostas)} de {len(fs)} escolhidas "
                                "(as paralelas ao vento não recebem carga).")
         self.bt_ok.setEnabled(bool(expostas))

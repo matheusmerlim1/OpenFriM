@@ -10,6 +10,7 @@ from nucleo import esboco_rel as R
 from interface.esboco import dialogo_modificar as _DM
 from interface.esboco import dialogos_relacoes as _DR
 from interface.esboco.dialogos_relacoes import COR_ESTADO, _sp, botoes_relacao
+from interface.tema import ajuda as ajuda_tema
 
 # os mesmos objetos importáveis daqui (diálogos de relações em dialogos_relacoes; Modificar em dialogo_modificar, r22)
 (DialogoCotaSel, DialogoDeslocar, DialogoPadraoCircular, DialogoPadraoLinear, PainelRelacoes, _botoes) = (
@@ -256,7 +257,7 @@ class PainelMultiplo(QWidget):
         self.caixa_add.setSpacing(1)
         v.addLayout(self.caixa_add)
         self.lb_nenhuma = QLabel("(nenhuma relação se aplica a esta seleção)")
-        self.lb_nenhuma.setStyleSheet("color: #9aa5ad; font-size: 8pt;")
+        ajuda_tema(self.lb_nenhuma, "font-size: 8pt;")
         v.addWidget(self.lb_nenhuma)
         self.bt_add = botoes_relacao(self.caixa_add, self.relacao.emit)
         titulo("Opções")

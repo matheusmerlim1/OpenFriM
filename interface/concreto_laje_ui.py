@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QFormLayout
 
 from interface.concreto_avisos import BarraRazao, PainelAvisos
 from interface.concreto_campos import bitola, numero
+from interface.numero_tela import num
 from nucleo.concreto import armadura as AR, lajes as LJ, materiais as MA
 from nucleo.concreto.normas import nbr6118
 
@@ -98,7 +99,7 @@ class DialogoLaje(QDialog):
         if not hasattr(self, "avisos") or not self.cb_conc.currentText():
             return
         c = {"espessura": self.sp_h.value(), "material": self.cb_conc.currentText(), "laje": self.laje()}
-        self.lb.setText(f"{LJ.legenda(c['laje'])} — peso próprio {25 * self.sp_h.value() / 1000:.2f} kN/m²")
+        self.lb.setText(f"{LJ.legenda(c['laje'])} — peso próprio {num(25 * self.sp_h.value() / 1000, 2)} kN/m²")
         self.avisos.definir(LJ.avisos(self.m, c))
 
     def aplicar(self) -> dict:
@@ -132,9 +133,9 @@ class DialogoResultadoLajes(QDialog):
         for nome, r in res.items():
             cam = dict((k, rot) for k, rot, _ in LJ.CHAVES).get(r["camada"], "—")
             v.addWidget(QLabel(f"<b>{nome}</b> — {r['norma']} · pior: {cam}, combinação {r['combo'] or '—'} · "
-                               f"Md = {r['Md'] / 1e3:.2f} kN·m/m, MRd = {r['MRd'] / 1e3:.2f} kN·m/m"))
+                               f"Md = {num(r['Md'] / 1e3, 2)} kN·m/m, MRd = {num(r['MRd'] / 1e3, 2)} kN·m/m"))
             b = BarraRazao()
-            b.definir(r["razao"], "∞ — sem armadura" if math.isinf(r["razao"]) else f"{r['razao']:.3f}")
+            b.definir(r["razao"], "∞ — sem armadura" if math.isinf(r["razao"]) else num(r["razao"]))
             self.barras[nome] = b
             v.addWidget(b)
             av = PainelAvisos()

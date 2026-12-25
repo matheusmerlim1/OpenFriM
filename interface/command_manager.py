@@ -10,6 +10,8 @@ from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QMenu, QScrollArea, 
                                QToolButton, QVBoxLayout, QWidget)
 
 
+# fim do fluxo e comandos principais: os últimos a perder o rótulo quando a faixa compacta (UX A04)
+MANTER_ROTULO = ("Relatório", "Tabelas", "Verificar norma", "Analisar", "Membro estrutural", "Fixação", "Cargas")
 HIFENIZAR = {"Contraventamento": "Contra-\nventamento", "Deslocamentos": "Desloca-\nmentos"}   # senão o Qt corta no meio ("Con…nto")
 
 
@@ -25,7 +27,23 @@ def duas_linhas(texto: str, max_linha: int = 10) -> str:
 
 
 def _rotular(b: QToolButton, acao: QAction):
-    b.setText(duas_linhas(acao.text()))
+    """Texto do botão grande em 2 linhas. Fora do português traduz a frase INTEIRA e só depois quebra (UX A02)."""
+    from nucleo import idioma as I
+    txt = acao.text()
+    if I.ativo():
+        from interface import idioma_qt
+        idioma_qt.exibir(b, "setText", duas_linhas(I.texto(txt)), duas_linhas(txt))
+    else:
+        b.setText(duas_linhas(txt))
+
+
+def _compacto(b: QToolButton, sim: bool):
+    """Só ícone (texto na dica) ou o estilo normal do botão (grande: texto embaixo; pequeno: texto ao lado)."""
+    normal = Qt.ToolButtonTextUnderIcon if isinstance(b, _BotaoGrande) else Qt.ToolButtonTextBesideIcon
+    b.setToolButtonStyle(Qt.ToolButtonIconOnly if sim else normal)
+    b.setProperty("compacto", sim)
+    if sim and b.defaultAction() is not None and not b.defaultAction().toolTip():
+        b.defaultAction().setToolTip(b.defaultAction().text())
 
 
 class _BotaoGrande(QToolButton):
@@ -34,7 +52,8 @@ class _BotaoGrande(QToolButton):
 
     def minimumSizeHint(self) -> QSize:
         h = self.sizeHint()
-        return QSize(max(58, h.width()), super().minimumSizeHint().height())
+        piso = h.width() if self.property("compacto") else max(58, h.width())     # só ícone: largura do ícone
+        return QSize(piso, super().minimumSizeHint().height())
 
 
 class _Rolagem(QScrollArea):
@@ -58,6 +77,24 @@ class _Rolagem(QScrollArea):
     def minimumSizeHint(self) -> QSize:
         return QSize(100, self.widget().sizeHint().height() + self.BARRA)
 
+    def resizeEvent(self, ev):
+        super().resizeEvent(ev)
+        self.compactar()
+
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        self.compactar()
+
+    def compactar(self):
+        """Faixa mais larga que a janela: botões viram só ícone (com a dica) até caber, os pequenos primeiro e, entre
+        eles, os de texto mais largo (UX A04, 25/dez: com ~1100 px, Relatório/Tabelas/Valores ficavam atrás da
+        rolagem). Nada some; a rolagem fica só para o que nem assim couber."""
+        pagina, livre = self.widget(), self.viewport().width() or self.width()
+        if livre <= 0 or getattr(self, "_livre", None) == livre:
+            return
+        self._livre = livre
+        pagina.compactar(livre)
+
     def wheelEvent(self, ev):
         barra = self.horizontalScrollBar()
         if barra.maximum() > 0:                                # roda do mouse anda na faixa
@@ -80,6 +117,37 @@ class Pagina(QWidget):
 
     def _inserir(self, w):
         self.h.insertWidget(self.h.count() - 1, w)
+
+    def compactar(self, livre: int) -> list[QToolButton]:
+        """Botões só com ícone até a página caber em 'livre' px; devolve os que ficaram só com ícone."""
+        bts = list(dict.fromkeys(self.botoes.values()))
+        for b in bts:
+            _compacto(b, False)
+        if self.largura() <= livre:
+            return []
+        def ganho(b):
+            antes = b.sizeHint().width()
+            _compacto(b, True)
+            g = antes - b.sizeHint().width()
+            _compacto(b, False)
+            return g
+        manter = {b for k, b in self.botoes.items() if k in MANTER_ROTULO}
+        ordem = sorted(bts, key=lambda b: (b in manter, isinstance(b, _BotaoGrande), -ganho(b)))
+        feitos = []
+        for b in ordem:
+            _compacto(b, True)
+            feitos.append(b)
+            if self.largura() <= livre:
+                break
+        return feitos
+
+    def largura(self) -> int:
+        """Largura pedida agora (as colunas de botões pequenos guardam a medida: invalida antes)."""
+        for c in self.findChildren(QWidget):
+            if c.layout() is not None:
+                c.layout().invalidate()
+        self.h.invalidate()
+        return self.sizeHint().width()
 
     def _botao(self, acao: QAction, grande: bool) -> QToolButton:
         b = _BotaoGrande() if grande else QToolButton()

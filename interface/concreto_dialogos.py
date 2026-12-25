@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from PySide6.QtWidgets import QComboBox, QDialog, QDialogButtonBox, QFormLayout, QLabel, QLineEdit
 
+from interface.numero_tela import milhar, num, sig
 from nucleo.concreto import materiais as MA
 from nucleo.concreto.normas import NORMAS, norma_do_modelo
 
@@ -32,7 +33,7 @@ class DialogoMaterialConcreto(QDialog):
         f.addRow("Classe (fck)", self.cb_fck)
         self.cb_ag = QComboBox()
         for rot, a in MA.AGREGADOS.items():
-            self.cb_ag.addItem(f"{rot} (αE = {a:g})", a)
+            self.cb_ag.addItem(f"{rot} (αE = {sig(a)})", a)
         k = self.cb_ag.findData(float(atual.get("alfaE", 1.0)))
         self.cb_ag.setCurrentIndex(k if k >= 0 else 1)
         f.addRow("Agregado (αE)", self.cb_ag)
@@ -52,8 +53,10 @@ class DialogoMaterialConcreto(QDialog):
 
     def _previa(self):
         fck, a = self.fck(), float(self.cb_ag.currentData())
-        self.lb.setText(f"Eci = {MA.eci(fck, a):,.0f} MPa · Ecs = {MA.ecs(fck, a):,.0f} MPa (módulo da análise) · "
-                        f"fctm = {MA.fctm(fck):.2f} MPa · γ = 25 kN/m³ · ν = 0,2".replace(",", " "))
+        # separador do idioma; o de milhar trocado por espaço apagava também a vírgula de ν (UX A12)
+        self.lb.setText(f"Eci = {milhar(MA.eci(fck, a))} MPa · Ecs = {milhar(MA.ecs(fck, a))} MPa "
+                        f"(módulo da análise) · fctm = {num(MA.fctm(fck), 2)} MPa · γ = 25 kN/m³ · "
+                        "ν = 0,2")
 
     def aplicar(self) -> str:
         nome = MA.garantir_concreto(self.m, self.fck(), float(self.cb_ag.currentData()),

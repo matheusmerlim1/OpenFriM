@@ -14,6 +14,7 @@ from __future__ import annotations
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from interface.editor_abas.util import botao
+from interface.tema import ajuda as ajuda_tema
 
 ABAS_EDICAO = ("Nós", "Barras", "Seções", "Materiais", "Cargas", "Áreas", "Combinações", "Norma")
 AVISO = "Só consulta — duplo clique numa linha (ou Editar…) abre a edição no painel da esquerda."
@@ -39,7 +40,7 @@ class EdicaoMixin:
         h = QHBoxLayout()
         lb = QLabel(AVISO)
         lb.setWordWrap(True)
-        lb.setStyleSheet("color: #8a949c;")
+        ajuda_tema(lb)
         h.addWidget(lb, 1)
         b = botao("Editar…", lambda: self.editar(aba, self.item_selecionado(aba)))
         b.setToolTip(f"Abre a edição de {aba} no painel da esquerda (com o item selecionado na tabela)")
@@ -57,7 +58,7 @@ class EdicaoMixin:
             from interface.esboco.paineis import acender_recarregar
             p = PainelFerramenta()
             p.grupo.setTitle("Propriedades do item")
-            p.lb_ajuda.setStyleSheet("color: #8a949c;")          # legível no tema claro e no escuro
+            ajuda_tema(p.lb_ajuda)                # legível no tema claro e no escuro
             p.ok.connect(lambda: self.aplicar_edicao(True))
             p.recarregar.connect(lambda: self.aplicar_edicao(False))
             p.cancelar.connect(self.cancelar_edicao)

@@ -9,6 +9,7 @@ import math
 
 from PySide6.QtWidgets import QDialog, QMessageBox
 
+from interface.numero_tela import num
 from nucleo.concreto import materiais as MA
 
 
@@ -170,7 +171,7 @@ def verificar_lajes(j, mostrar: bool = True) -> dict:
     if not any(r["combo"] for r in res.values()):
         j.log("Verificar lajes: rode a análise (F5) antes — sem momentos de casca ainda; só avisos de detalhamento")
     for nome, r in res.items():
-        rz = f"{r['razao']:.3f}" if math.isfinite(r["razao"]) else "∞"
+        rz = num(r["razao"]) if math.isfinite(r["razao"]) else "∞"
         j.log(f"Laje {nome}: razão {rz} ({r['camada'] or '—'}, {r['combo'] or '—'}) — {r['norma']}")
     j.lajes_res = res
     if mostrar:

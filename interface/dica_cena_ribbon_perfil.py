@@ -4,7 +4,8 @@
 - Aparar/Estender: a viga que passa do pilar fica vermelha e é cortada na face do pilar;
 - Girar perfil: a seção na ponta da barra gira 0 → 90° com o ângulo no painel;
 - Lista de soldas: os cordões aparecem no encontro e a tabela ganha perna, garganta e comprimento;
-- Cores das linhas…: as barras ganham uma cor por perfil, com a legenda."""
+- Cores das linhas…: as barras ganham uma cor por perfil, com a legenda;
+- Seções: a tabela de seções do modelo; troca o perfil de uma seção e as barras dela mudam juntas (25/dez)."""
 from __future__ import annotations
 
 from PySide6.QtCore import QPointF
@@ -124,6 +125,22 @@ def cores(q):
         q.texto(LEG, "todas da mesma cor", "#37474f")
 
 
-CENAS = {"meus_perfis": (MEUS_PERFIS, meus_perfis), "aparar_perfil": (APARAR_PERFIL, aparar_perfil),
+# ---- Seções ---------------------------------------------------------------------------------------------------------
+SECOES = Cena((("espera", 0.2), ("mostra", "lista", 0.5), ("ir", 0.45, 0.52), ("clique",), ("mostra", "escolhe", 0.4),
+               ("mostra", "troca", 0.6)))
+
+
+def secoes(q):
+    """Quadro do Seções: a tabela das seções do modelo; a escolhida troca de perfil."""
+    e = q.e
+    area = janela(q, 30, 8, 210, 96, "Seções", e.s("lista"))
+    if area is not None:
+        linhas = [["V1", "W150x13", "12"], ["P1", "W200x19" if e.tem("troca") else "W200x15", "8"]]
+        tabela(q, area.x(), area.y() + 2, [44, 80, 50], ["Seção", "Perfil", "Barras"], linhas,
+               destaque=1 if e.tem("escolhe") else None)
+    q.rotulo([("escolhe", LEG, "clique na seção para editar"), ("troca", LEG, "as barras dela mudam juntas")])
+
+
+CENAS = {"meus_perfis": (MEUS_PERFIS, meus_perfis), "secoes": (SECOES, secoes), "aparar_perfil": (APARAR_PERFIL, aparar_perfil),
          "girar_perfil": (GIRAR_PERFIL, girar_perfil), "lista_soldas": (LISTA_SOLDAS, lista_soldas),
          "cores": (CORES, cores)}

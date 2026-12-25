@@ -71,6 +71,7 @@ def test_janela_procura_em_segundo_plano_e_abre_o_dialogo(app, tmp_path, monkeyp
             break
         time.sleep(0.02)
     assert vistos and vistos[0][0].ha_nova and vistos[0][1] is True
-    assert any(a.text() == "Procurar atualizações…" for a in j.menuBar().actions()[2].menu().actions())
+    ajuda = next(a.menu() for a in j.menuBar().actions() if a.text() == "Aj&uda")      # Ajuda no fim (UX A13)
+    assert any(a.text() == "Procurar atualizações…" for a in ajuda.actions())
     j.modificado = False
     j.close()
