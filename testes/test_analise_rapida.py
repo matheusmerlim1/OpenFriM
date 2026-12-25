@@ -164,6 +164,7 @@ def test_rodar_varias_em_paralelo_igual_a_uma_por_vez(tmp_path, monkeypatch):
 
 def test_trabalhadores_respeitam_um_sexto_da_ram(monkeypatch):
     monkeypatch.setattr(PA, "ram_livre_mb", lambda: 6000.0)
+    monkeypatch.setattr(PA, "job_livre_mb", lambda: None)               # fora do Job Object (limitador)
     assert PA.trabalhadores(10, 1000.0) == 1             # 1/6 de 6 GB = 1 GB: uma rodada de 1 GB
     assert PA.trabalhadores(10, 300.0) == min(3, PA.os.cpu_count() - 1)
     assert PA.trabalhadores(1, 1.0) == 1

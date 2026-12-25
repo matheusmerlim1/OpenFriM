@@ -54,6 +54,7 @@ def test_memoria_por_thread_da_1a_ordem(monkeypatch):
     gdl = 112519
     assert 2 * 0.0009 * gdl < PA.mb_por_rodada(gdl, "interno", "1a") < PA.mb_por_rodada(gdl, "interno", "2a") / 3
     monkeypatch.setattr(PA, "ram_livre_mb", lambda: 8400.0)          # 8,4 GB livres: 1/6 = 1,4 GB
+    monkeypatch.setattr(PA, "job_livre_mb", lambda: None)            # fora do Job Object (limitador)
     assert PA.trabalhadores(132, PA.mb_por_rodada(gdl, "interno", "1a")) >= 3
     assert PA.trabalhadores(132, PA.mb_por_rodada(gdl, "interno", "2a")) == 1
 
