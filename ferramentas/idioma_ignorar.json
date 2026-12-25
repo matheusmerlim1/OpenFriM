@@ -49,6 +49,7 @@
   "nucleo/tabelas_sap.py"
  ],
  "exato": [
+  "Basica",
   "tab{};",
   "   Joint={}",
   "  (NBR 14762, 9.9)",
