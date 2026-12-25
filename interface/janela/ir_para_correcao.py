@@ -11,7 +11,8 @@ faixa de comandos, abre o painel certo e já deixa os nós/barras do item escolh
 - liberações (rótulas) → as barras no painel Barras (liberações e molas);
 - material → Materiais com as barras escolhidas; material sem Fy → o material no painel Materiais;
 - perfil / seção (e carga em barra sem perfil) → Membro estrutural com as linhas dessas barras escolhidas;
-- carga → Cargas no padrão do item (nós ou barras escolhidos); combinação → o editor da combinação;
+- carga → Cargas no padrão do item (nós ou barras escolhidos); combinação → o editor da combinação; padrão fora
+  de toda combinação → Norma e parâmetros (gerar as combinações de novo);
 - concreto (armadura) → o diálogo da seção de concreto; sapata → o painel Sapata do nó;
 - nós soltos / unidades do modelo → painel Nós; áreas → painel Áreas; link → Link;
 - falha de barra no Diagnóstico → Membro estrutural da barra (trocar o perfil); abraçadeira → a abraçadeira.
@@ -58,6 +59,8 @@ def alvo(item: dict) -> str | None:
     """Chave de ALVOS para o item (None = nada a abrir)."""
     t, txt = item.get("tipo"), str(item.get("texto", ""))
     baixo = txt.lower()
+    if item.get("alvo") in ALVOS:                                 # o próprio item diz (padrão fora das combinações)
+        return item["alvo"]
     if t in ("barra", "cortante", "tubo", "flecha"):              # falhas do Diagnóstico
         return "perfil_barra"
     if t == "abracadeira":
@@ -187,6 +190,12 @@ def _combinacao(j, item, preencher=None):
     return j.nova_combinacao(nome, preencher=preencher)
 
 
+def _norma(j, item, preencher=None):
+    """Padrão fora de toda combinação: o painel Norma e parâmetros (Gerar combinações da norma) — 25/dez."""
+    _aba(j, "2")
+    return j.editor.editar("Norma")
+
+
 def _concreto(j, item, preencher=None):
     from interface.janela import concreto_acoes as A
     k = _PERFIL.match(str(item.get("texto", "")))
@@ -250,6 +259,7 @@ ALVOS = {
     "perfil_barra": ("2 Perfil › Membro estrutural da barra, para trocar o perfil", _perfil_barra),
     "cargas": ("5 Fixações e cargas › Cargas, no padrão do problema", _cargas),
     "combinacao": ("6 Análise e ajustes › Combinações: editar a combinação", _combinacao),
+    "norma": ("2 Perfil › Norma e parâmetros: gerar as combinações da norma de novo", _norma),
     "concreto": ("4 Concreto › seção de concreto (armadura e materiais)", _concreto),
     "sapata": ("4 Concreto › Sapata do nó", _sapata),
     "nos": ("1 Esboço › painel Nós, com os nós do problema", _nos),

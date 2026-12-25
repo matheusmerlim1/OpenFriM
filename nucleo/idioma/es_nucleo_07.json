@@ -92,6 +92,7 @@
 "Apoio em nó sem barra: {}": "Apoyo en nudo sin barra: {0}",
 "{} nó(s) solto(s), sem barra: {}": "{0} nudo(s) suelto(s), sin barra: {1}",
 "Padrão de carga {} sem nenhuma carga": "Patrón de carga {0} sin ninguna carga",
+"Padrão de carga {} com carga fora de toda combinação — as combinações foram geradas antes dele? Gere de novo em Norma e parâmetros ou inclua-o numa combinação": "Patrón de carga {0} con carga fuera de toda combinación — ¿las combinaciones se generaron antes de él? Genérelas de nuevo en Norma y parámetros o inclúyalo en una combinación",
 "Padrão {}: recalque em nó sem apoio ({})": "Patrón {0}: asentamiento en nudo sin apoyo ({1})",
 "Barra {}: {} liberada nas DUAS pontas — a barra fica instável (gira/desliza solta). Libere só uma ponta.": "Barra {0}: {1} liberada en AMBOS extremos — la barra queda inestable (gira/desliza suelta). Libere solo un extremo.",
 "Nó {}: todas as {} barra(s) rotuladas nele e nada segura o giro do nó (mecanismo local) — deixe uma barra contínua ou prenda a rotação.": "Nudo {0}: todas las {1} barra(s) articuladas en él y nada sujeta el giro del nudo (mecanismo local) — deje una barra continua o restrinja la rotación.",

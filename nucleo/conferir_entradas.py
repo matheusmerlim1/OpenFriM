@@ -260,7 +260,32 @@ def _casos(m) -> list[dict]:
             out.append(_item("aviso", "caso", f"Combinação {nome}: todos os fatores são zero"))
         elif all(cs in vazios for cs, _ in casos):
             out.append(_item("aviso", "caso", f"Combinação {nome}: só tem padrões sem carga"))
+    for nome in fora_das_combinacoes(m):
+        out.append({**_item("aviso", "caso", f"Padrão de carga {nome} com carga fora de toda combinação — as "
+                                             "combinações foram geradas antes dele? Gere de novo em Norma e "
+                                             "parâmetros ou inclua-o numa combinação"), "alvo": "norma"})
     return out
+
+
+def fora_das_combinacoes(m) -> list[str]:
+    """Padrões com carga aplicada (nó, barra, área… — só o peso próprio não conta) que nenhuma combinação usa, direta
+    ou por outra combinação (25/dez: combinações da norma geradas antes de criar o LIVE não o incluíam e nada
+    avisava). Sem combinação nenhuma: [] (roda padrão por padrão). O item leva "alvo": "norma" (Corrigir…)."""
+    if not m.combos:
+        return []
+    usados, pilha = set(), [c for d in m.combos.values() for c, _ in d.get("casos") or []]
+    while pilha:
+        c = pilha.pop()
+        if c in usados:
+            continue
+        usados.add(c)
+        pilha += [x for x, _ in (m.combos.get(c) or {}).get("casos") or []]
+    return [nome for nome, p in m.padroes.items() if nome not in usados and _aplicada(p)]
+
+
+def _aplicada(p) -> bool:
+    return bool(p.nos or p.barras or p.pontos or getattr(p, "areas", None) or p.recalques or p.deformacoes
+                or p.gerado)
 
 
 def _unidades(m) -> list[dict]:

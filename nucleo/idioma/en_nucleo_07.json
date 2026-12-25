@@ -92,6 +92,7 @@
 "Apoio em nó sem barra: {}": "Support at joint without member: {0}",
 "{} nó(s) solto(s), sem barra: {}": "{0} loose joint(s), without member: {1}",
 "Padrão de carga {} sem nenhuma carga": "Load pattern {0} without any load",
+"Padrão de carga {} com carga fora de toda combinação — as combinações foram geradas antes dele? Gere de novo em Norma e parâmetros ou inclua-o numa combinação": "Load pattern {0} has load but is in no combination — were the combinations generated before it? Generate them again in Code and parameters or add it to a combination",
 "Padrão {}: recalque em nó sem apoio ({})": "Pattern {0}: settlement at joint without support ({1})",
 "Barra {}: {} liberada nas DUAS pontas — a barra fica instável (gira/desliza solta). Libere só uma ponta.": "Member {0}: {1} released at BOTH ends — the member is unstable (rotates/slides free). Release one end only.",
 "Nó {}: todas as {} barra(s) rotuladas nele e nada segura o giro do nó (mecanismo local) — deixe uma barra contínua ou prenda a rotação.": "Joint {0}: all {1} member(s) pinned at it and nothing restrains the joint rotation (local mechanism) — keep one member continuous or restrain the rotation.",
