@@ -1,0 +1,41 @@
+{
+ "exato": {
+  "Lista de material": "Bill of materials",
+  "Qtd": "Qty",
+  "Total 225 kg · 8,9 m²": "Total 225 kg · 8.9 m²",
+  "Pilar W150": "Column W150",
+  "Viga W150": "Beam W150",
+  "Lista de material do modelo, como a lista de corte do SOLIDWORKS: quantidade, especificação, título, comprimento, massa e área de pintura de cada item (perfis, chapas, soldas e acessórios), com os totais; não precisa de análise": "Bill of materials of the model, like the SOLIDWORKS cut list: quantity, specification, title, length, mass and painting area of each item (sections, plates, welds and accessories), with the totals; no analysis needed",
+  "O modelo não tem barras nem chapas: desenhe o modelo primeiro.": "The model has no members or plates: draw the model first.",
+  "Mostrar lista de material": "Show bill of materials",
+  "Abre a lista numa janela (ordenar, copiar, exportar para Excel ou CSV)": "Opens the list in a window (sort, copy, export to Excel or CSV)",
+  "Exportar lista de material para Excel…": "Export bill of materials to Excel…",
+  "Salva a lista e o comprimento por perfil num .xlsx, sem abrir a janela": "Saves the list and the length per section to an .xlsx, without opening the window",
+  "Juntar trechos alinhados numa peça só": "Join aligned segments into a single piece",
+  "Barras alinhadas da mesma seção, ligadas num nó onde só as duas chegam com essa seção, contam como uma peça (a linha do esboço que a análise dividiu); desligado, cada barra da análise é uma peça": "Aligned members of the same section, joined at a node where only those two arrive with that section, count as one piece (the sketch line the analysis split); off, each analysis member is a piece",
+  "Copiar": "Copy",
+  "Copia as linhas marcadas (ou a tabela inteira) com o cabeçalho, para colar no Excel (Ctrl+C)": "Copies the selected rows (or the whole table) with the header, to paste in Excel (Ctrl+C)",
+  "Exportar para Excel…": "Export to Excel…",
+  "Exportar para CSV…": "Export to CSV…",
+  "Exportar lista de material": "Export bill of materials",
+  "O modelo não tem barras nem chapas.": "The model has no members or plates.",
+  "Perfil U": "Channel",
+  "Perfil T": "Tee",
+  "Diagonal": "Brace",
+  "Sapata de concreto": "Concrete footing",
+  "Comprimento por perfil": "Length per section",
+  "Especificação": "Specification",
+  "Comprimento unitário (mm)": "Unit length (mm)",
+  "Comprimento total (mm)": "Total length (mm)",
+  "Massa unitária (kg)": "Unit mass (kg)",
+  "Massa total (kg)": "Total mass (kg)",
+  "Área unitária (m²)": "Unit area (m²)",
+  "Área total (m²)": "Total area (m²)",
+  "perna": "leg"
+ },
+ "modelos": {
+  "Lista de material salva: {} — {}": "Bill of materials saved: {0} — {1}",
+  "{} × {} × {} mm, fck {} MPa": "{0} × {1} × {2} mm, fck {3} MPa",
+  "Massa total {} kg · área de pintura {} m² · {} peça(s) de perfil, {} m": "Total mass {0} kg · painting area {1} m² · {2} section piece(s), {3} m"
+ }
+}

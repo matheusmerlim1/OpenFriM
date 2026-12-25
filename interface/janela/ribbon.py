@@ -6,6 +6,7 @@ from interface.janela.ribbon_cargas import botoes_entradas
 from interface.janela.verificar_modelo import botao_verificar
 from interface.janela.otimizada import botao_otimizada
 from interface.janela.salvar_como import botao_relatorio
+from interface.janela.lista_material import botao_lista
 from interface.janela.ribbon_soldagem import botoes as botoes_soldagem
 from interface.janela.ribbon_trelica import aba_pau_de_carga
 from interface.janela.constantes import TENSAO_VISTA
@@ -193,6 +194,7 @@ class RibbonMixin(PaineisMixin):
                     "Duas vistas do mesmo modelo, cada uma com o seu resultado (como no SAP2000)")])
         p.grande(jdg.acao_diagnostico(self, c))                    # o que falha e o que fazer (18/dez)
         botao_relatorio(self, p, c)                                # Relatório ▾ Salvar resultados como…
+        botao_lista(self, p, c)                                    # Lista de material ▾ (25/dez, ao lado)
         p.grande(c("tabela", "Tabelas", self.mostrar_tabelas,
                    "Tabelas de resultados com os nomes e campos do SAP2000 (Display › Show Tables): deslocamentos, "
                    "reações, reação na base, esforços, forças nas pontas, flambagem e aço; exporta para Excel",
