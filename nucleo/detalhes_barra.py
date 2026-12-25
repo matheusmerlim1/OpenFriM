@@ -85,6 +85,10 @@ def por_combo(proj, f: int, r: dict, analise: str = "1a") -> list[dict]:
     sec, E, nu, Fy = _sec_mat(m, f)
     if sec is None:
         return []
+    from dataclasses import replace
+    from nucleo.passo_a_passo import fatores_barra
+    k = fatores_barra(proj, f, norma)                # destravados (× K na ASD 89/API), os mesmos da verificação
+    sec = replace(sec, kx=k[0], ky=k[1], kz=k[2])
     func, opc, L = NORMAS[norma]["func"], opcoes_do_modelo(m), r.get("L") or info_secao(m, f)["L"]
     out = []
     for c in proj.combos_aco():

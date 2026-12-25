@@ -125,7 +125,9 @@ def flambagem_asd(doc, sec, E, nu, Fy, L, Cb, acrescimo=False, api=False) -> dic
     k = 4 / 3 if acrescimo else 1.0
     tubo = api and sec.forma == "Pipe"
     fy_fa = Fy
-    doc.par("1. Compressão — tensão admissível (AISC E2), K = 1, r = menor raio de giração.", negrito=True)
+    doc.par("1. Compressão — tensão admissível (AISC E2). Lx, Ly = K × comprimento destravado; K do pilar no "
+            "pórtico deslocável (ábaco de alinhamento, como o SAP2000), 1,0 nas vigas e nos contraventamentos.",
+            negrito=True)
     if tubo:
         dt = sec.d / sec.tw
         _eq(doc, f"D/t = {_n(dt, 1)}", "  (API 6.2.2: flambagem local se D/t > 60)")

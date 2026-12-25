@@ -26,9 +26,9 @@ def flambagem(doc, proj, f: int, r: dict | None = None, norma: str | None = None
     m = proj.sap
     L = float(math.dist(m.juntas[b["i"]], m.juntas[b["j"]]))
     from dataclasses import replace
-    k = fatores_modelo(proj).get(f, (1.0, 1.0, 1.0))   # comprimentos destravados, os mesmos da verificação
-    sec = replace(sec, kx=k[0], ky=k[1], kz=k[2])
     norma = norma or (r or {}).get("norma") or norma_do_modelo(m)
+    k = fatores_barra(proj, f, norma)                # comprimentos destravados (× K), os mesmos da verificação
+    sec = replace(sec, kx=k[0], ky=k[1], kz=k[2])
     metodo = metodo or (r or {}).get("metodo") or metodo_do_modelo(m)
     d = (r or {}).get("detalhes", {})
     Cb = Cb if Cb is not None else d.get("Cb", 1.0)
@@ -64,6 +64,23 @@ def fatores_modelo(proj) -> dict:
     if g is None or g[0] != ch or g[1] is not proj.sap:
         g = proj.__dict__["_fatores_destravados"] = (ch, proj.sap, fatores(proj.sap))
     return g[2]
+
+
+def fatores_barra(proj, f: int, norma: str) -> tuple:
+    """(kx, ky, kz) da barra como na verificação: comprimento destravado ÷ L e, na AISC ASD 89 / API RP 2A-WSD, × o K
+    do pilar no pórtico deslocável (nucleo.normas.fator_k, como o SAP2000; erros-11)."""
+    from .normas.fator_k import NORMAS_K, fatores_k
+    k = fatores_modelo(proj).get(f, (1.0, 1.0, 1.0))
+    if norma not in NORMAS_K:
+        return k
+    ch = getattr(proj, "__dict__", {}).get("_cache_modelo")
+    g = proj.__dict__.get("_fatores_k") if ch is not None else None
+    if g is None or g[0] != ch or g[1] is not proj.sap:
+        g = (ch, proj.sap, fatores_k(proj.sap))
+        if ch is not None:
+            proj.__dict__["_fatores_k"] = g
+    kk = g[2].get(f, (1.0, 1.0))
+    return tuple(round(x, 6) for x in (k[0] * kk[0], k[1] * kk[1], k[2]))     # como em normas.lote
 
 
 PASSO_MODOS = {"pior": "Pior caso — a barra mais solicitada de cada seção",

@@ -1,0 +1,11 @@
+{
+"exato": {
+"1. Compressão — tensão admissível (AISC E2). Lx, Ly = K × comprimento destravado; K do pilar no pórtico deslocável (ábaco de alinhamento, como o SAP2000), 1,0 nas vigas e nos contraventamentos.": "1. Compression — allowable stress (AISC E2). Lx, Ly = K × unbraced length; K of the column in a sway frame (alignment chart, as SAP2000), 1.0 for beams and braces.",
+"Cm (eixo fraco)": "Cm (weak axis)",
+"KL/r (K do pórtico deslocável, como o SAP2000)": "KL/r (K of the sway frame, as SAP2000)",
+"fbx/Fbx + fby/Fby  (H2-1: só a flexão, com a FLT)": "fbx/Fbx + fby/Fby  (H2-1: bending only, with LTB)",
+"fa/(0,60·Fy) + fbx/máx(Fbx; 0,60·Fy) + fby/máx(Fby; 0,60·Fy)": "fa/(0.60·Fy) + fbx/max(Fbx; 0.60·Fy) + fby/max(Fby; 0.60·Fy)",
+"fbx/máx(Fbx; 0,60·Fy)": "fbx/max(Fbx; 0.60·Fy)",
+"fby/máx(Fby; 0,60·Fy)": "fby/max(Fby; 0.60·Fy)"
+}
+}

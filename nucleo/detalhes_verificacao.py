@@ -172,10 +172,10 @@ def _parcelas_asd(r, d, sec, E, Fy) -> dict:
         if total >= 9.99 - 1e-9:
             termos = [_termo("Barra instável (fa ≥ F'e): convenção 9,99", "—", total)]
         elif sec is not None and E and r.get("L"):
-            fex = 12 * math.pi ** 2 * E / (23 * (r["L"] / sec.rx) ** 2) * k
-            fey = 12 * math.pi ** 2 * E / (23 * (r["L"] / sec.ry) ** 2) * k
+            fex = d.get("Fex") or 12 * math.pi ** 2 * E / (23 * (r["L"] / sec.rx) ** 2) * k
+            fey = d.get("Fey") or 12 * math.pi ** 2 * E / (23 * (r["L"] / sec.ry) ** 2) * k
             tx = cm * fbx / ((1 - fa / fex) * Fbx)
-            ty = cm * fby / ((1 - fa / fey) * Fby) if eq == "H1-1" else 0.0
+            ty = d.get("Cmy", cm) * fby / ((1 - fa / fey) * Fby) if eq == "H1-1" else 0.0
             termos = [ta, _termo("Flexão no eixo forte (amplificada)", "Cm·fbx/((1 − fa/F'ex)·Fbx)", tx),
                       _termo("Flexão no eixo fraco (amplificada)", "Cm·fby/((1 − fa/F'ey)·Fby)", ty)]
         else:
@@ -185,7 +185,16 @@ def _parcelas_asd(r, d, sec, E, Fy) -> dict:
         termos = [_termo("Força normal", "fa/Fa", fa / Fa), _termo("Flexão no eixo forte", "fbx/Fbx", fbx / Fbx),
                   _termo("Flexão no eixo fraco", "fby/Fby", fby / Fby)]
         formula = "fa/Fa + fbx/Fbx + fby/Fby  (fa/Fa ≤ 0,15)"
-    else:                                               # H1-2, H2-1, 6.21: fa/(0,60·Fy)
+    elif eq == "H2-1" and fa / F06 + fbx / max(Fbx, F06) + fby / max(Fby, F06) < fbx / Fbx + fby / Fby - 1e-12:
+        termos = [_termo("Flexão no eixo forte", "fbx/Fbx", fbx / Fbx), _termo("Flexão no eixo fraco", "fby/Fby",
+                                                                               fby / Fby)]
+        formula = "fbx/Fbx + fby/Fby  (H2-1: só a flexão, com a FLT)"
+    elif eq == "H2-1":                                  # tração: Fb ≥ 0,60·Fy (como o SAP2000)
+        termos = [_termo("Força normal", "fa/(0,60·Fy)", fa / F06 if F06 else 0.0),
+                  _termo("Flexão no eixo forte", "fbx/máx(Fbx; 0,60·Fy)", fbx / max(Fbx, F06)),
+                  _termo("Flexão no eixo fraco", "fby/máx(Fby; 0,60·Fy)", fby / max(Fby, F06))]
+        formula = "fa/(0,60·Fy) + fbx/máx(Fbx; 0,60·Fy) + fby/máx(Fby; 0,60·Fy)"
+    else:                                               # H1-2, 6.21: fa/(0,60·Fy)
         termos = [_termo("Força normal", "fa/(0,60·Fy)", fa / F06 if F06 else 0.0),
                   _termo("Flexão no eixo forte", "fbx/Fbx", fbx / Fbx),
                   _termo("Flexão no eixo fraco", "fby/Fby", fby / Fby)]
@@ -196,8 +205,12 @@ def _parcelas_asd(r, d, sec, E, Fy) -> dict:
            ("fbx — tensão de flexão (eixo forte)", fbx, "MPa"), ("Fbx — admissível", Fbx, "MPa"),
            ("fby — tensão de flexão (eixo fraco)", fby, "MPa"), ("Fby — admissível", d.get("Fby", 0.0), "MPa"),
            ("Cm", cm, ""), ("Cb", d.get("Cb", 1.0), "")]
+    if d.get("Cmy") is not None and d["Cmy"] != cm:
+        ent.append(("Cm (eixo fraco)", d["Cmy"], ""))
     klr = _klr(sec, r.get("L"))
-    if klr is not None:
+    if d.get("KLr") is not None:
+        ent.append(("KL/r (K do pórtico deslocável, como o SAP2000)", d["KLr"], ""))
+    elif klr is not None:
         ent.append(("KL/r (K = 1)", klr, ""))
     ent.append(("Acréscimo de 1/3 (carga ambiental)", "sim" if k > 1 else "não", ""))
     if Fy:

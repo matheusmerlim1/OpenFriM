@@ -248,7 +248,6 @@
 "  (FLA)": "  (WLB)",
 "  (menor dos três e o limite)": "  (least of the three and the limit)",
 "3. Momento fletor no eixo y (FLM; na U também FLA da alma).": "3. Bending moment about y (FLB; for channel also web WLB).",
-"1. Compressão — tensão admissível (AISC E2), K = 1, r = menor raio de giração.": "1. Compression — allowable stress (AISC E2), K = 1, r = least radius of gyration.",
 "  (H1, amplificação)": "  (H1, amplification)",
 "2. Flexão — tensão admissível (capítulo F).": "2. Bending — allowable stress (chapter F).",
 "  (F.2 b, mesa AL)": "  (F.2 b, unstiffened flange)",
