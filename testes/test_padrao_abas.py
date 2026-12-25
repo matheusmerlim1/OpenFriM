@@ -82,7 +82,8 @@ CRIAR = {"Membro estrutural", "Chapa / Área", "Treliça", "Torre", "Andaime", "
          "Pilar de concreto", "Viga de concreto", "Laje", "Sapata"}
 CARGAS = {"Cargas EN 12811-1", "Cargas pré-estabelecidas"}
 VERIFICAR = {"Lista de soldas", "Verificar abraçadeiras", "Analisar abraçadeiras", "Verificar lajes"}
-BIBLIOTECA = {"Materiais", "Meus perfis…", "Material concreto", "Norma de concreto", "EN 12811-1:2003"}
+BIBLIOTECA = {"Materiais", "Seções", "Norma e parâmetros", "Meus perfis…", "Material concreto", "Norma de concreto",
+              "EN 12811-1:2003"}                     # Seções e Norma na aba 2 (UX A16, 25/dez)
 
 
 def _etapa(b):
