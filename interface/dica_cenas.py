@@ -66,7 +66,7 @@ POR_NOME: dict = {"Verificar abraçadeiras": "verificar_abrac", "Analisar abraç
                   "Conferir entradas": "conferir_entradas", "Diagnóstico": "diagnostico", "Ver todas as cargas":
                   "ver_cargas", "Norma e parâmetros": "norma_param", "Nós": "tabela_nos", "Exibição": "exibicao",
                   "Tabelas": "tabelas_res", "Como o programa calcula": "como_calcula",
-                  "Cargas pré-estabelecidas": "cargas_pre"}
+                  "Cargas pré-estabelecidas": "cargas_pre", "Seções": "secoes"}
 
 
 def _referencias():
