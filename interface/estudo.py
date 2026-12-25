@@ -35,6 +35,7 @@ from interface.estudo_pm.pm_aplicar import AplicarPMMixin
 from interface.estudo_pm.pm_material import MaterialPMMixin
 from interface.estudo_pm.pm_cinta import CintaPMMixin
 from interface.estudo_pm.pm_girar import GirarPMMixin
+from interface.tema import ajuda as ajuda_tema
 
 
 class PainelPM(AbrirPMMixin, SelecaoPMMixin, AplicarPMMixin, MaterialPMMixin, CintaPMMixin, GirarPMMixin, QWidget):
@@ -80,7 +81,7 @@ class PainelPM(AbrirPMMixin, SelecaoPMMixin, AplicarPMMixin, MaterialPMMixin, Ci
         v.addLayout(topo)
         self.lb_ajuda = QLabel()
         self.lb_ajuda.setWordWrap(True)
-        self.lb_ajuda.setStyleSheet("color: #555;")
+        ajuda_tema(self.lb_ajuda)
         v.addWidget(self.lb_ajuda)
 
         g = QGroupBox("Seleção")
@@ -152,7 +153,7 @@ class PainelPM(AbrirPMMixin, SelecaoPMMixin, AplicarPMMixin, MaterialPMMixin, Ci
         kl.addLayout(grade)
         lb = QLabel("Marcado = preso (rígido); desmarcado = livre. Eixo 1 = do 1º ao 2º nó.")
         lb.setWordWrap(True)
-        lb.setStyleSheet("color: #555;")
+        ajuda_tema(lb)
         kl.addWidget(lb)
         self._montar_cinta(kl)                                   # opção Cinta (só tração), 16/dez
         self.rb_pares = QRadioButton("Em pares (1º com 2º, 3º com 4º…)")

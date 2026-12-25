@@ -17,12 +17,9 @@ CORES_PARCELAS = ["#4e79a7", "#f28e2b", "#59a14f", "#e15759", "#b07aa1", "#9c755
 
 
 def _n(v, casas: int = 3) -> str:
-    """Número com vírgula; texto passa direto."""
-    if isinstance(v, str):
-        return v
-    if isinstance(v, int) and not isinstance(v, bool):
-        return str(v)
-    return f"{float(v):.{casas}f}".replace(".", ",")
+    """Número com o separador decimal do idioma (UX A12); texto passa direto."""
+    from interface.numero_tela import num
+    return num(v, casas)
 
 
 class BarraParcelas(QWidget):

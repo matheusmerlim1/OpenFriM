@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QCompleter, QFormLayout, QG
 
 from interface.esboco.paineis import _cabecalho, botao_recarregar, _spin, estreitar
 from interface.seletor_perfil import SeletorPerfil
+from interface.tema import ajuda as ajuda_tema
 
 
 class _Rotulo(QLabel):
@@ -40,7 +41,7 @@ class PainelFerramenta(QWidget):
         v.addLayout(h)
         self.lb_ajuda = QLabel("")
         self.lb_ajuda.setWordWrap(True)
-        self.lb_ajuda.setStyleSheet("color: #555;")
+        ajuda_tema(self.lb_ajuda)
         v.addWidget(self.lb_ajuda)
         g = QGroupBox("Selecionado")
         gv = QVBoxLayout(g)

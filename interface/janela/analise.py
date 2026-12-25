@@ -293,8 +293,9 @@ class AnaliseMixin(EscolhaResultadoMixin):
         self.aisc = aisc
         self._atualizar_painel_resultados()
         pior = max(aisc.items(), key=lambda kv: kv[1]["razao"])
+        from interface.numero_tela import num                     # separador do idioma (UX A12)
         n_falha = sum(r["razao"] > 1 for r in aisc.values())
-        self.log(f"{pior[1].get('norma') or norma_do_modelo(self.proj.sap)}: maior razão {pior[1]['razao']:.3f} "
+        self.log(f"{pior[1].get('norma') or norma_do_modelo(self.proj.sap)}: maior razão {num(pior[1]['razao'])} "
                  f"na barra {pior[0]} ({pior[1]['secao']}, "
                  f"{pior[1]['combo']}, {pior[1]['eq']}); {n_falha} barra(s) acima de 1,0")
         from nucleo.sap.props_sap import resumo_aviso_sap

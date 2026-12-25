@@ -1,0 +1,1274 @@
+File andaime.$2k gravado pelo opensees-interface (N, mm)
+
+TABLE:  "PROGRAM CONTROL"
+   ProgramName=SAP2000   Version=24.0.0   CurrUnits="N, mm, C"   SteelCode="AISC 360-16"
+
+TABLE:  "JOINT COORDINATES"
+   Joint=1   CoordSys=GLOBAL   CoordType=Cartesian   XorR=0   Y=0   Z=0   SpecialJt=Yes
+   Joint=2   CoordSys=GLOBAL   CoordType=Cartesian   XorR=0   Y=0   Z=2000   SpecialJt=Yes
+   Joint=3   CoordSys=GLOBAL   CoordType=Cartesian   XorR=0   Y=0   Z=4000   SpecialJt=Yes
+   Joint=4   CoordSys=GLOBAL   CoordType=Cartesian   XorR=0   Y=1200   Z=0   SpecialJt=Yes
+   Joint=5   CoordSys=GLOBAL   CoordType=Cartesian   XorR=0   Y=1200   Z=2000   SpecialJt=Yes
+   Joint=6   CoordSys=GLOBAL   CoordType=Cartesian   XorR=0   Y=1200   Z=4000   SpecialJt=Yes
+   Joint=7   CoordSys=GLOBAL   CoordType=Cartesian   XorR=2500   Y=0   Z=0   SpecialJt=Yes
+   Joint=8   CoordSys=GLOBAL   CoordType=Cartesian   XorR=2500   Y=0   Z=2000   SpecialJt=Yes
+   Joint=9   CoordSys=GLOBAL   CoordType=Cartesian   XorR=2500   Y=0   Z=4000   SpecialJt=Yes
+   Joint=10   CoordSys=GLOBAL   CoordType=Cartesian   XorR=2500   Y=1200   Z=0   SpecialJt=Yes
+   Joint=11   CoordSys=GLOBAL   CoordType=Cartesian   XorR=2500   Y=1200   Z=2000   SpecialJt=Yes
+   Joint=12   CoordSys=GLOBAL   CoordType=Cartesian   XorR=2500   Y=1200   Z=4000   SpecialJt=Yes
+   Joint=13   CoordSys=GLOBAL   CoordType=Cartesian   XorR=9.428990874   Y=-48.3   Z=7.543192699   SpecialJt=Yes
+   Joint=14   CoordSys=GLOBAL   CoordType=Cartesian   XorR=2490.571009   Y=-48.3   Z=1992.456807   SpecialJt=Yes
+   Joint=15   CoordSys=GLOBAL   CoordType=Cartesian   XorR=2490.571009   Y=-48.3   Z=2007.543193   SpecialJt=Yes
+   Joint=16   CoordSys=GLOBAL   CoordType=Cartesian   XorR=9.428990874   Y=-48.3   Z=3992.456807   SpecialJt=Yes
+   Joint=17   CoordSys=GLOBAL   CoordType=Cartesian   XorR=2490.571009   Y=1248.3   Z=7.543192699   SpecialJt=Yes
+   Joint=18   CoordSys=GLOBAL   CoordType=Cartesian   XorR=9.428990874   Y=1248.3   Z=1992.456807   SpecialJt=Yes
+   Joint=19   CoordSys=GLOBAL   CoordType=Cartesian   XorR=9.428990874   Y=1248.3   Z=2007.543193   SpecialJt=Yes
+   Joint=20   CoordSys=GLOBAL   CoordType=Cartesian   XorR=2490.571009   Y=1248.3   Z=3992.456807   SpecialJt=Yes
+   Joint=21   CoordSys=GLOBAL   CoordType=Cartesian   XorR=-48.3   Y=6.212536247   Z=10.35422708   SpecialJt=Yes
+   Joint=22   CoordSys=GLOBAL   CoordType=Cartesian   XorR=-48.3   Y=1193.787464   Z=1989.645773   SpecialJt=Yes
+   Joint=23   CoordSys=GLOBAL   CoordType=Cartesian   XorR=-48.3   Y=1193.787464   Z=2010.354227   SpecialJt=Yes
+   Joint=24   CoordSys=GLOBAL   CoordType=Cartesian   XorR=-48.3   Y=6.212536247   Z=3989.645773   SpecialJt=Yes
+   Joint=25   CoordSys=GLOBAL   CoordType=Cartesian   XorR=2548.3   Y=1193.787464   Z=10.35422708   SpecialJt=Yes
+   Joint=26   CoordSys=GLOBAL   CoordType=Cartesian   XorR=2548.3   Y=6.212536247   Z=1989.645773   SpecialJt=Yes
+   Joint=27   CoordSys=GLOBAL   CoordType=Cartesian   XorR=2548.3   Y=6.212536247   Z=2010.354227   SpecialJt=Yes
+   Joint=28   CoordSys=GLOBAL   CoordType=Cartesian   XorR=2548.3   Y=1193.787464   Z=3989.645773   SpecialJt=Yes
+   Joint=29   CoordSys=GLOBAL   CoordType=Cartesian   XorR=0   Y=48.3   Z=0   SpecialJt=Yes
+   Joint=30   CoordSys=GLOBAL   CoordType=Cartesian   XorR=2500   Y=48.3   Z=0   SpecialJt=Yes
+   Joint=31   CoordSys=GLOBAL   CoordType=Cartesian   XorR=0   Y=1151.7   Z=0   SpecialJt=Yes
+   Joint=32   CoordSys=GLOBAL   CoordType=Cartesian   XorR=2500   Y=1151.7   Z=0   SpecialJt=Yes
+   Joint=33   CoordSys=GLOBAL   CoordType=Cartesian   XorR=0   Y=48.3   Z=2000   SpecialJt=Yes
+   Joint=34   CoordSys=GLOBAL   CoordType=Cartesian   XorR=2500   Y=48.3   Z=2000   SpecialJt=Yes
+   Joint=35   CoordSys=GLOBAL   CoordType=Cartesian   XorR=0   Y=1151.7   Z=2000   SpecialJt=Yes
+   Joint=36   CoordSys=GLOBAL   CoordType=Cartesian   XorR=2500   Y=1151.7   Z=2000   SpecialJt=Yes
+   Joint=37   CoordSys=GLOBAL   CoordType=Cartesian   XorR=0   Y=48.3   Z=4000   SpecialJt=Yes
+   Joint=38   CoordSys=GLOBAL   CoordType=Cartesian   XorR=2500   Y=48.3   Z=4000   SpecialJt=Yes
+   Joint=39   CoordSys=GLOBAL   CoordType=Cartesian   XorR=0   Y=1151.7   Z=4000   SpecialJt=Yes
+   Joint=40   CoordSys=GLOBAL   CoordType=Cartesian   XorR=2500   Y=1151.7   Z=4000   SpecialJt=Yes
+   Joint=41   CoordSys=GLOBAL   CoordType=Cartesian   XorR=48.3   Y=0   Z=48.3   SpecialJt=Yes
+   Joint=42   CoordSys=GLOBAL   CoordType=Cartesian   XorR=48.3   Y=1200   Z=48.3   SpecialJt=Yes
+   Joint=43   CoordSys=GLOBAL   CoordType=Cartesian   XorR=2451.7   Y=0   Z=48.3   SpecialJt=Yes
+   Joint=44   CoordSys=GLOBAL   CoordType=Cartesian   XorR=2451.7   Y=1200   Z=48.3   SpecialJt=Yes
+   Joint=45   CoordSys=GLOBAL   CoordType=Cartesian   XorR=48.3   Y=0   Z=2048.3   SpecialJt=Yes
+   Joint=46   CoordSys=GLOBAL   CoordType=Cartesian   XorR=48.3   Y=1200   Z=2048.3   SpecialJt=Yes
+   Joint=47   CoordSys=GLOBAL   CoordType=Cartesian   XorR=2451.7   Y=0   Z=2048.3   SpecialJt=Yes
+   Joint=48   CoordSys=GLOBAL   CoordType=Cartesian   XorR=2451.7   Y=1200   Z=2048.3   SpecialJt=Yes
+   Joint=49   CoordSys=GLOBAL   CoordType=Cartesian   XorR=48.3   Y=0   Z=4048.3   SpecialJt=Yes
+   Joint=50   CoordSys=GLOBAL   CoordType=Cartesian   XorR=48.3   Y=1200   Z=4048.3   SpecialJt=Yes
+   Joint=51   CoordSys=GLOBAL   CoordType=Cartesian   XorR=2451.7   Y=0   Z=4048.3   SpecialJt=Yes
+   Joint=52   CoordSys=GLOBAL   CoordType=Cartesian   XorR=2451.7   Y=1200   Z=4048.3   SpecialJt=Yes
+   Joint=53   CoordSys=GLOBAL   CoordType=Cartesian   XorR=48.3   Y=48.3   Z=0   SpecialJt=Yes
+   Joint=54   CoordSys=GLOBAL   CoordType=Cartesian   XorR=48.3   Y=48.3   Z=48.3   SpecialJt=Yes
+   Joint=55   CoordSys=GLOBAL   CoordType=Cartesian   XorR=2451.7   Y=48.3   Z=0   SpecialJt=Yes
+   Joint=56   CoordSys=GLOBAL   CoordType=Cartesian   XorR=2451.7   Y=48.3   Z=48.3   SpecialJt=Yes
+   Joint=57   CoordSys=GLOBAL   CoordType=Cartesian   XorR=48.3   Y=1151.7   Z=0   SpecialJt=Yes
+   Joint=58   CoordSys=GLOBAL   CoordType=Cartesian   XorR=48.3   Y=1151.7   Z=48.3   SpecialJt=Yes
+   Joint=59   CoordSys=GLOBAL   CoordType=Cartesian   XorR=2451.7   Y=1151.7   Z=0   SpecialJt=Yes
+   Joint=60   CoordSys=GLOBAL   CoordType=Cartesian   XorR=2451.7   Y=1151.7   Z=48.3   SpecialJt=Yes
+   Joint=61   CoordSys=GLOBAL   CoordType=Cartesian   XorR=48.3   Y=48.3   Z=2000   SpecialJt=Yes
+   Joint=62   CoordSys=GLOBAL   CoordType=Cartesian   XorR=48.3   Y=48.3   Z=2048.3   SpecialJt=Yes
+   Joint=63   CoordSys=GLOBAL   CoordType=Cartesian   XorR=2451.7   Y=48.3   Z=2000   SpecialJt=Yes
+   Joint=64   CoordSys=GLOBAL   CoordType=Cartesian   XorR=2451.7   Y=48.3   Z=2048.3   SpecialJt=Yes
+   Joint=65   CoordSys=GLOBAL   CoordType=Cartesian   XorR=48.3   Y=1151.7   Z=2000   SpecialJt=Yes
+   Joint=66   CoordSys=GLOBAL   CoordType=Cartesian   XorR=48.3   Y=1151.7   Z=2048.3   SpecialJt=Yes
+   Joint=67   CoordSys=GLOBAL   CoordType=Cartesian   XorR=2451.7   Y=1151.7   Z=2000   SpecialJt=Yes
+   Joint=68   CoordSys=GLOBAL   CoordType=Cartesian   XorR=2451.7   Y=1151.7   Z=2048.3   SpecialJt=Yes
+   Joint=69   CoordSys=GLOBAL   CoordType=Cartesian   XorR=48.3   Y=48.3   Z=4000   SpecialJt=Yes
+   Joint=70   CoordSys=GLOBAL   CoordType=Cartesian   XorR=48.3   Y=48.3   Z=4048.3   SpecialJt=Yes
+   Joint=71   CoordSys=GLOBAL   CoordType=Cartesian   XorR=2451.7   Y=48.3   Z=4000   SpecialJt=Yes
+   Joint=72   CoordSys=GLOBAL   CoordType=Cartesian   XorR=2451.7   Y=48.3   Z=4048.3   SpecialJt=Yes
+   Joint=73   CoordSys=GLOBAL   CoordType=Cartesian   XorR=48.3   Y=1151.7   Z=4000   SpecialJt=Yes
+   Joint=74   CoordSys=GLOBAL   CoordType=Cartesian   XorR=48.3   Y=1151.7   Z=4048.3   SpecialJt=Yes
+   Joint=75   CoordSys=GLOBAL   CoordType=Cartesian   XorR=2451.7   Y=1151.7   Z=4000   SpecialJt=Yes
+   Joint=76   CoordSys=GLOBAL   CoordType=Cartesian   XorR=2451.7   Y=1151.7   Z=4048.3   SpecialJt=Yes
+
+TABLE:  "JOINT RESTRAINT ASSIGNMENTS"
+   Joint=1   U1=Yes   U2=Yes   U3=Yes   R1=No   R2=No   R3=Yes
+   Joint=4   U1=Yes   U2=Yes   U3=Yes   R1=No   R2=No   R3=Yes
+   Joint=7   U1=Yes   U2=Yes   U3=Yes   R1=No   R2=No   R3=Yes
+   Joint=10   U1=Yes   U2=Yes   U3=Yes   R1=No   R2=No   R3=Yes
+
+TABLE:  "MATERIAL PROPERTIES 01 - GENERAL"
+   Material=A36   Type=Steel   SymType=Isotropic
+
+TABLE:  "MATERIAL PROPERTIES 02 - BASIC MECHANICAL PROPERTIES"
+   Material=A36   UnitWeight=7.69729e-05   UnitMass=7.849051409e-09   E1=199947.9788   G12=76903.06877   U12=0.3   A1=1.17e-05
+
+TABLE:  "MATERIAL PROPERTIES 03A - STEEL DATA"
+   Material=A36   Fy=248.2113   Fu=399.896   EffFy=273.03243   EffFu=439.8856
+
+TABLE:  "FRAME SECTION PROPERTIES 01 - GENERAL"
+   SectionName="TUBO 48.3x3.2"   Material=A36   Shape=Pipe   t3=48.3   t2=48.3   tw=3.2   Area=453.3946518   I33=115856.5021   I22=115856.5021   TorsConst=231713.0042   AS2=227.4569064   AS3=227.4569064   S33=4797.370688   S22=4797.370688   Z33=6519.754667   Z22=6519.754667   Cw=0
+   SectionName="ABRACADEIRA TUBO 48.3x3.2"   Material=A36   Shape=Circle   t3=48.3   t2=48.3   tw=3.2   Area=1832.247521   I33=267151.995   I22=267151.995   TorsConst=534303.99   AS2=1649.022769   AS3=1649.022769   S33=4797.370688   S22=4797.370688   Z33=6519.754667   Z22=6519.754667   Cw=0   AMod=0.2474527303   A2Mod=0.1379343637   A3Mod=0.1379343637   JMod=0.4336726069   I2Mod=0.4336726069   I3Mod=0.4336726069   MMod=0.2474527303   WMod=0.2474527303
+
+TABLE:  "CONNECTIVITY - FRAME"
+   Frame=1   JointI=1   JointJ=2   IsCurved=No
+   Frame=2   JointI=2   JointJ=3   IsCurved=No
+   Frame=3   JointI=4   JointJ=5   IsCurved=No
+   Frame=4   JointI=5   JointJ=6   IsCurved=No
+   Frame=5   JointI=7   JointJ=8   IsCurved=No
+   Frame=6   JointI=8   JointJ=9   IsCurved=No
+   Frame=7   JointI=10   JointJ=11   IsCurved=No
+   Frame=8   JointI=11   JointJ=12   IsCurved=No
+   Frame=9   JointI=13   JointJ=14   IsCurved=No
+   Frame=10   JointI=15   JointJ=16   IsCurved=No
+   Frame=11   JointI=17   JointJ=18   IsCurved=No
+   Frame=12   JointI=19   JointJ=20   IsCurved=No
+   Frame=13   JointI=21   JointJ=22   IsCurved=No
+   Frame=14   JointI=23   JointJ=24   IsCurved=No
+   Frame=15   JointI=25   JointJ=26   IsCurved=No
+   Frame=16   JointI=27   JointJ=28   IsCurved=No
+   Frame=17   JointI=29   JointJ=53   IsCurved=No
+   Frame=18   JointI=31   JointJ=57   IsCurved=No
+   Frame=19   JointI=33   JointJ=61   IsCurved=No
+   Frame=20   JointI=35   JointJ=65   IsCurved=No
+   Frame=21   JointI=37   JointJ=69   IsCurved=No
+   Frame=22   JointI=39   JointJ=73   IsCurved=No
+   Frame=23   JointI=41   JointJ=54   IsCurved=No
+   Frame=24   JointI=43   JointJ=56   IsCurved=No
+   Frame=25   JointI=45   JointJ=62   IsCurved=No
+   Frame=26   JointI=47   JointJ=64   IsCurved=No
+   Frame=27   JointI=49   JointJ=70   IsCurved=No
+   Frame=28   JointI=51   JointJ=72   IsCurved=No
+   Frame=29   JointI=1   JointJ=29   IsCurved=No
+   Frame=30   JointI=2   JointJ=33   IsCurved=No
+   Frame=31   JointI=1   JointJ=13   IsCurved=No
+   Frame=32   JointI=1   JointJ=21   IsCurved=No
+   Frame=33   JointI=3   JointJ=37   IsCurved=No
+   Frame=34   JointI=3   JointJ=16   IsCurved=No
+   Frame=35   JointI=3   JointJ=24   IsCurved=No
+   Frame=36   JointI=4   JointJ=31   IsCurved=No
+   Frame=37   JointI=5   JointJ=35   IsCurved=No
+   Frame=38   JointI=5   JointJ=18   IsCurved=No
+   Frame=39   JointI=5   JointJ=19   IsCurved=No
+   Frame=40   JointI=5   JointJ=22   IsCurved=No
+   Frame=41   JointI=5   JointJ=23   IsCurved=No
+   Frame=42   JointI=6   JointJ=39   IsCurved=No
+   Frame=43   JointI=7   JointJ=30   IsCurved=No
+   Frame=44   JointI=8   JointJ=34   IsCurved=No
+   Frame=45   JointI=8   JointJ=14   IsCurved=No
+   Frame=46   JointI=8   JointJ=15   IsCurved=No
+   Frame=47   JointI=8   JointJ=26   IsCurved=No
+   Frame=48   JointI=8   JointJ=27   IsCurved=No
+   Frame=49   JointI=9   JointJ=38   IsCurved=No
+   Frame=50   JointI=10   JointJ=32   IsCurved=No
+   Frame=51   JointI=11   JointJ=36   IsCurved=No
+   Frame=52   JointI=10   JointJ=17   IsCurved=No
+   Frame=53   JointI=10   JointJ=25   IsCurved=No
+   Frame=54   JointI=12   JointJ=40   IsCurved=No
+   Frame=55   JointI=12   JointJ=20   IsCurved=No
+   Frame=56   JointI=12   JointJ=28   IsCurved=No
+   Frame=57   JointI=53   JointJ=55   IsCurved=No
+   Frame=58   JointI=54   JointJ=58   IsCurved=No
+   Frame=59   JointI=53   JointJ=54   IsCurved=No
+   Frame=60   JointI=55   JointJ=30   IsCurved=No
+   Frame=61   JointI=56   JointJ=60   IsCurved=No
+   Frame=62   JointI=55   JointJ=56   IsCurved=No
+   Frame=63   JointI=57   JointJ=59   IsCurved=No
+   Frame=64   JointI=58   JointJ=42   IsCurved=No
+   Frame=65   JointI=57   JointJ=58   IsCurved=No
+   Frame=66   JointI=59   JointJ=32   IsCurved=No
+   Frame=67   JointI=60   JointJ=44   IsCurved=No
+   Frame=68   JointI=59   JointJ=60   IsCurved=No
+   Frame=69   JointI=61   JointJ=63   IsCurved=No
+   Frame=70   JointI=62   JointJ=66   IsCurved=No
+   Frame=71   JointI=61   JointJ=62   IsCurved=No
+   Frame=72   JointI=63   JointJ=34   IsCurved=No
+   Frame=73   JointI=64   JointJ=68   IsCurved=No
+   Frame=74   JointI=63   JointJ=64   IsCurved=No
+   Frame=75   JointI=65   JointJ=67   IsCurved=No
+   Frame=76   JointI=66   JointJ=46   IsCurved=No
+   Frame=77   JointI=65   JointJ=66   IsCurved=No
+   Frame=78   JointI=67   JointJ=36   IsCurved=No
+   Frame=79   JointI=68   JointJ=48   IsCurved=No
+   Frame=80   JointI=67   JointJ=68   IsCurved=No
+   Frame=81   JointI=69   JointJ=71   IsCurved=No
+   Frame=82   JointI=70   JointJ=74   IsCurved=No
+   Frame=83   JointI=69   JointJ=70   IsCurved=No
+   Frame=84   JointI=71   JointJ=38   IsCurved=No
+   Frame=85   JointI=72   JointJ=76   IsCurved=No
+   Frame=86   JointI=71   JointJ=72   IsCurved=No
+   Frame=87   JointI=73   JointJ=75   IsCurved=No
+   Frame=88   JointI=74   JointJ=50   IsCurved=No
+   Frame=89   JointI=73   JointJ=74   IsCurved=No
+   Frame=90   JointI=75   JointJ=40   IsCurved=No
+   Frame=91   JointI=76   JointJ=52   IsCurved=No
+   Frame=92   JointI=75   JointJ=76   IsCurved=No
+
+TABLE:  "FRAME SECTION ASSIGNMENTS"
+   Frame=1   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=2   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=3   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=4   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=5   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=6   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=7   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=8   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=9   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=10   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=11   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=12   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=13   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=14   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=15   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=16   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=17   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=18   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=19   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=20   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=21   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=22   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=23   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=24   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=25   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=26   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=27   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=28   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=29   AutoSelect=N.A.   AnalSect="ABRACADEIRA TUBO 48.3x3.2"   MatProp=Default
+   Frame=30   AutoSelect=N.A.   AnalSect="ABRACADEIRA TUBO 48.3x3.2"   MatProp=Default
+   Frame=31   AutoSelect=N.A.   AnalSect="ABRACADEIRA TUBO 48.3x3.2"   MatProp=Default
+   Frame=32   AutoSelect=N.A.   AnalSect="ABRACADEIRA TUBO 48.3x3.2"   MatProp=Default
+   Frame=33   AutoSelect=N.A.   AnalSect="ABRACADEIRA TUBO 48.3x3.2"   MatProp=Default
+   Frame=34   AutoSelect=N.A.   AnalSect="ABRACADEIRA TUBO 48.3x3.2"   MatProp=Default
+   Frame=35   AutoSelect=N.A.   AnalSect="ABRACADEIRA TUBO 48.3x3.2"   MatProp=Default
+   Frame=36   AutoSelect=N.A.   AnalSect="ABRACADEIRA TUBO 48.3x3.2"   MatProp=Default
+   Frame=37   AutoSelect=N.A.   AnalSect="ABRACADEIRA TUBO 48.3x3.2"   MatProp=Default
+   Frame=38   AutoSelect=N.A.   AnalSect="ABRACADEIRA TUBO 48.3x3.2"   MatProp=Default
+   Frame=39   AutoSelect=N.A.   AnalSect="ABRACADEIRA TUBO 48.3x3.2"   MatProp=Default
+   Frame=40   AutoSelect=N.A.   AnalSect="ABRACADEIRA TUBO 48.3x3.2"   MatProp=Default
+   Frame=41   AutoSelect=N.A.   AnalSect="ABRACADEIRA TUBO 48.3x3.2"   MatProp=Default
+   Frame=42   AutoSelect=N.A.   AnalSect="ABRACADEIRA TUBO 48.3x3.2"   MatProp=Default
+   Frame=43   AutoSelect=N.A.   AnalSect="ABRACADEIRA TUBO 48.3x3.2"   MatProp=Default
+   Frame=44   AutoSelect=N.A.   AnalSect="ABRACADEIRA TUBO 48.3x3.2"   MatProp=Default
+   Frame=45   AutoSelect=N.A.   AnalSect="ABRACADEIRA TUBO 48.3x3.2"   MatProp=Default
+   Frame=46   AutoSelect=N.A.   AnalSect="ABRACADEIRA TUBO 48.3x3.2"   MatProp=Default
+   Frame=47   AutoSelect=N.A.   AnalSect="ABRACADEIRA TUBO 48.3x3.2"   MatProp=Default
+   Frame=48   AutoSelect=N.A.   AnalSect="ABRACADEIRA TUBO 48.3x3.2"   MatProp=Default
+   Frame=49   AutoSelect=N.A.   AnalSect="ABRACADEIRA TUBO 48.3x3.2"   MatProp=Default
+   Frame=50   AutoSelect=N.A.   AnalSect="ABRACADEIRA TUBO 48.3x3.2"   MatProp=Default
+   Frame=51   AutoSelect=N.A.   AnalSect="ABRACADEIRA TUBO 48.3x3.2"   MatProp=Default
+   Frame=52   AutoSelect=N.A.   AnalSect="ABRACADEIRA TUBO 48.3x3.2"   MatProp=Default
+   Frame=53   AutoSelect=N.A.   AnalSect="ABRACADEIRA TUBO 48.3x3.2"   MatProp=Default
+   Frame=54   AutoSelect=N.A.   AnalSect="ABRACADEIRA TUBO 48.3x3.2"   MatProp=Default
+   Frame=55   AutoSelect=N.A.   AnalSect="ABRACADEIRA TUBO 48.3x3.2"   MatProp=Default
+   Frame=56   AutoSelect=N.A.   AnalSect="ABRACADEIRA TUBO 48.3x3.2"   MatProp=Default
+   Frame=57   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=58   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=59   AutoSelect=N.A.   AnalSect="ABRACADEIRA TUBO 48.3x3.2"   MatProp=Default
+   Frame=60   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=61   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=62   AutoSelect=N.A.   AnalSect="ABRACADEIRA TUBO 48.3x3.2"   MatProp=Default
+   Frame=63   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=64   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=65   AutoSelect=N.A.   AnalSect="ABRACADEIRA TUBO 48.3x3.2"   MatProp=Default
+   Frame=66   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=67   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=68   AutoSelect=N.A.   AnalSect="ABRACADEIRA TUBO 48.3x3.2"   MatProp=Default
+   Frame=69   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=70   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=71   AutoSelect=N.A.   AnalSect="ABRACADEIRA TUBO 48.3x3.2"   MatProp=Default
+   Frame=72   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=73   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=74   AutoSelect=N.A.   AnalSect="ABRACADEIRA TUBO 48.3x3.2"   MatProp=Default
+   Frame=75   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=76   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=77   AutoSelect=N.A.   AnalSect="ABRACADEIRA TUBO 48.3x3.2"   MatProp=Default
+   Frame=78   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=79   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=80   AutoSelect=N.A.   AnalSect="ABRACADEIRA TUBO 48.3x3.2"   MatProp=Default
+   Frame=81   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=82   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=83   AutoSelect=N.A.   AnalSect="ABRACADEIRA TUBO 48.3x3.2"   MatProp=Default
+   Frame=84   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=85   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=86   AutoSelect=N.A.   AnalSect="ABRACADEIRA TUBO 48.3x3.2"   MatProp=Default
+   Frame=87   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=88   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=89   AutoSelect=N.A.   AnalSect="ABRACADEIRA TUBO 48.3x3.2"   MatProp=Default
+   Frame=90   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=91   AutoSelect=N.A.   AnalSect="TUBO 48.3x3.2"   MatProp=Default
+   Frame=92   AutoSelect=N.A.   AnalSect="ABRACADEIRA TUBO 48.3x3.2"   MatProp=Default
+
+TABLE:  "FRAME RELEASE ASSIGNMENTS 1 - GENERAL"
+   Frame=9   PI=No   V2I=No   V3I=No   TI=No   M2I=Yes   M3I=Yes   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes
+   Frame=10   PI=No   V2I=No   V3I=No   TI=No   M2I=Yes   M3I=Yes   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes
+   Frame=11   PI=No   V2I=No   V3I=No   TI=No   M2I=Yes   M3I=Yes   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes
+   Frame=12   PI=No   V2I=No   V3I=No   TI=No   M2I=Yes   M3I=Yes   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes
+   Frame=13   PI=No   V2I=No   V3I=No   TI=No   M2I=Yes   M3I=Yes   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes
+   Frame=14   PI=No   V2I=No   V3I=No   TI=No   M2I=Yes   M3I=Yes   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes
+   Frame=15   PI=No   V2I=No   V3I=No   TI=No   M2I=Yes   M3I=Yes   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes
+   Frame=16   PI=No   V2I=No   V3I=No   TI=No   M2I=Yes   M3I=Yes   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes
+   Frame=17   PI=No   V2I=No   V3I=No   TI=No   M2I=Yes   M3I=Yes   PJ=No   V2J=No   V3J=No   TJ=No   M2J=No   M3J=No
+   Frame=18   PI=No   V2I=No   V3I=No   TI=No   M2I=Yes   M3I=Yes   PJ=No   V2J=No   V3J=No   TJ=No   M2J=No   M3J=No
+   Frame=19   PI=No   V2I=No   V3I=No   TI=No   M2I=Yes   M3I=Yes   PJ=No   V2J=No   V3J=No   TJ=No   M2J=No   M3J=No
+   Frame=20   PI=No   V2I=No   V3I=No   TI=No   M2I=Yes   M3I=Yes   PJ=No   V2J=No   V3J=No   TJ=No   M2J=No   M3J=No
+   Frame=21   PI=No   V2I=No   V3I=No   TI=No   M2I=Yes   M3I=Yes   PJ=No   V2J=No   V3J=No   TJ=No   M2J=No   M3J=No
+   Frame=22   PI=No   V2I=No   V3I=No   TI=No   M2I=Yes   M3I=Yes   PJ=No   V2J=No   V3J=No   TJ=No   M2J=No   M3J=No
+   Frame=58   PI=No   V2I=No   V3I=No   TI=No   M2I=Yes   M3I=Yes   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes
+   Frame=60   PI=No   V2I=No   V3I=No   TI=No   M2I=No   M3I=No   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes
+   Frame=61   PI=No   V2I=No   V3I=No   TI=No   M2I=Yes   M3I=Yes   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes
+   Frame=66   PI=No   V2I=No   V3I=No   TI=No   M2I=No   M3I=No   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes
+   Frame=70   PI=No   V2I=No   V3I=No   TI=No   M2I=Yes   M3I=Yes   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes
+   Frame=72   PI=No   V2I=No   V3I=No   TI=No   M2I=No   M3I=No   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes
+   Frame=73   PI=No   V2I=No   V3I=No   TI=No   M2I=Yes   M3I=Yes   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes
+   Frame=78   PI=No   V2I=No   V3I=No   TI=No   M2I=No   M3I=No   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes
+   Frame=82   PI=No   V2I=No   V3I=No   TI=No   M2I=Yes   M3I=Yes   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes
+   Frame=84   PI=No   V2I=No   V3I=No   TI=No   M2I=No   M3I=No   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes
+   Frame=85   PI=No   V2I=No   V3I=No   TI=No   M2I=Yes   M3I=Yes   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes
+   Frame=90   PI=No   V2I=No   V3I=No   TI=No   M2I=No   M3I=No   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes
+
+TABLE:  "FRAME AUTO MESH ASSIGNMENTS"
+   Frame=1   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=2   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=3   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=4   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=5   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=6   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=7   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=8   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=9   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=10   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=11   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=12   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=13   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=14   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=15   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=16   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=17   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=18   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=19   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=20   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=21   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=22   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=23   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=24   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=25   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=26   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=27   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=28   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=29   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=30   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=31   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=32   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=33   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=34   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=35   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=36   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=37   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=38   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=39   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=40   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=41   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=42   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=43   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=44   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=45   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=46   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=47   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=48   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=49   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=50   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=51   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=52   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=53   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=54   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=55   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=56   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=57   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=58   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=59   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=60   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=61   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=62   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=63   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=64   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=65   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=66   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=67   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=68   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=69   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=70   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=71   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=72   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=73   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=74   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=75   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=76   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=77   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=78   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=79   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=80   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=81   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=82   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=83   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=84   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=85   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=86   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=87   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=88   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=89   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=90   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=91   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=92   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+
+TABLE:  "LOAD PATTERN DEFINITIONS"
+   LoadPat=DEAD   DesignType=Dead   SelfWtMult=1
+   LoadPat=EN_Q1_N1   DesignType=Live   SelfWtMult=0
+   LoadPat=EN_H_N1_U   DesignType=Other   SelfWtMult=0
+   LoadPat=EN_H50_N1_U   DesignType=Other   SelfWtMult=0
+   LoadPat=EN_H_N1_V   DesignType=Other   SelfWtMult=0
+   LoadPat=EN_H50_N1_V   DesignType=Other   SelfWtMult=0
+   LoadPat=EN_Q1_N2   DesignType=Live   SelfWtMult=0
+   LoadPat=EN_H_N2_U   DesignType=Other   SelfWtMult=0
+   LoadPat=EN_H50_N2_U   DesignType=Other   SelfWtMult=0
+   LoadPat=EN_H_N2_V   DesignType=Other   SelfWtMult=0
+   LoadPat=EN_H50_N2_V   DesignType=Other   SelfWtMult=0
+   LoadPat=EN_VSPU   DesignType=Wind   SelfWtMult=0
+   LoadPat=EN_VSNU   DesignType=Wind   SelfWtMult=0
+   LoadPat=EN_VSPV   DesignType=Wind   SelfWtMult=0
+   LoadPat=EN_VSNV   DesignType=Wind   SelfWtMult=0
+   LoadPat=EN_IMP_G_U   DesignType=Notional   SelfWtMult=0
+   LoadPat=EN_IMP_G_V   DesignType=Notional   SelfWtMult=0
+   LoadPat=EN_IMP_Q1_N1_U   DesignType=Notional   SelfWtMult=0
+   LoadPat=EN_IMP_Q1_N1_V   DesignType=Notional   SelfWtMult=0
+   LoadPat=EN_IMP_Q1_N2_U   DesignType=Notional   SelfWtMult=0
+   LoadPat=EN_IMP_Q1_N2_V   DesignType=Notional   SelfWtMult=0
+
+TABLE:  "LOAD CASE DEFINITIONS"
+   Case=DEAD   Type=LinStatic   InitialCond=Zero   DesTypeOpt="Prog Det"   DesignType=Dead   RunCase=Yes
+   Case=EN_Q1_N1   Type=LinStatic   InitialCond=Zero   DesTypeOpt="Prog Det"   DesignType=Other   RunCase=Yes
+   Case=EN_H_N1_U   Type=LinStatic   InitialCond=Zero   DesTypeOpt="Prog Det"   DesignType=Other   RunCase=Yes
+   Case=EN_H50_N1_U   Type=LinStatic   InitialCond=Zero   DesTypeOpt="Prog Det"   DesignType=Other   RunCase=Yes
+   Case=EN_H_N1_V   Type=LinStatic   InitialCond=Zero   DesTypeOpt="Prog Det"   DesignType=Other   RunCase=Yes
+   Case=EN_H50_N1_V   Type=LinStatic   InitialCond=Zero   DesTypeOpt="Prog Det"   DesignType=Other   RunCase=Yes
+   Case=EN_Q1_N2   Type=LinStatic   InitialCond=Zero   DesTypeOpt="Prog Det"   DesignType=Other   RunCase=Yes
+   Case=EN_H_N2_U   Type=LinStatic   InitialCond=Zero   DesTypeOpt="Prog Det"   DesignType=Other   RunCase=Yes
+   Case=EN_H50_N2_U   Type=LinStatic   InitialCond=Zero   DesTypeOpt="Prog Det"   DesignType=Other   RunCase=Yes
+   Case=EN_H_N2_V   Type=LinStatic   InitialCond=Zero   DesTypeOpt="Prog Det"   DesignType=Other   RunCase=Yes
+   Case=EN_H50_N2_V   Type=LinStatic   InitialCond=Zero   DesTypeOpt="Prog Det"   DesignType=Other   RunCase=Yes
+   Case=EN_VSPU   Type=LinStatic   InitialCond=Zero   DesTypeOpt="Prog Det"   DesignType=Other   RunCase=Yes
+   Case=EN_VSNU   Type=LinStatic   InitialCond=Zero   DesTypeOpt="Prog Det"   DesignType=Other   RunCase=Yes
+   Case=EN_VSPV   Type=LinStatic   InitialCond=Zero   DesTypeOpt="Prog Det"   DesignType=Other   RunCase=Yes
+   Case=EN_VSNV   Type=LinStatic   InitialCond=Zero   DesTypeOpt="Prog Det"   DesignType=Other   RunCase=Yes
+   Case=EN_IMP_G_U   Type=LinStatic   InitialCond=Zero   DesTypeOpt="Prog Det"   DesignType=Other   RunCase=Yes
+   Case=EN_IMP_G_V   Type=LinStatic   InitialCond=Zero   DesTypeOpt="Prog Det"   DesignType=Other   RunCase=Yes
+   Case=EN_IMP_Q1_N1_U   Type=LinStatic   InitialCond=Zero   DesTypeOpt="Prog Det"   DesignType=Other   RunCase=Yes
+   Case=EN_IMP_Q1_N1_V   Type=LinStatic   InitialCond=Zero   DesTypeOpt="Prog Det"   DesignType=Other   RunCase=Yes
+   Case=EN_IMP_Q1_N2_U   Type=LinStatic   InitialCond=Zero   DesTypeOpt="Prog Det"   DesignType=Other   RunCase=Yes
+   Case=EN_IMP_Q1_N2_V   Type=LinStatic   InitialCond=Zero   DesTypeOpt="Prog Det"   DesignType=Other   RunCase=Yes
+
+TABLE:  "CASE - STATIC 1 - LOAD ASSIGNMENTS"
+   Case=DEAD   LoadType="Load pattern"   LoadName=DEAD   LoadSF=1
+   Case=EN_Q1_N1   LoadType="Load pattern"   LoadName=EN_Q1_N1   LoadSF=1
+   Case=EN_H_N1_U   LoadType="Load pattern"   LoadName=EN_H_N1_U   LoadSF=1
+   Case=EN_H50_N1_U   LoadType="Load pattern"   LoadName=EN_H50_N1_U   LoadSF=1
+   Case=EN_H_N1_V   LoadType="Load pattern"   LoadName=EN_H_N1_V   LoadSF=1
+   Case=EN_H50_N1_V   LoadType="Load pattern"   LoadName=EN_H50_N1_V   LoadSF=1
+   Case=EN_Q1_N2   LoadType="Load pattern"   LoadName=EN_Q1_N2   LoadSF=1
+   Case=EN_H_N2_U   LoadType="Load pattern"   LoadName=EN_H_N2_U   LoadSF=1
+   Case=EN_H50_N2_U   LoadType="Load pattern"   LoadName=EN_H50_N2_U   LoadSF=1
+   Case=EN_H_N2_V   LoadType="Load pattern"   LoadName=EN_H_N2_V   LoadSF=1
+   Case=EN_H50_N2_V   LoadType="Load pattern"   LoadName=EN_H50_N2_V   LoadSF=1
+   Case=EN_VSPU   LoadType="Load pattern"   LoadName=EN_VSPU   LoadSF=1
+   Case=EN_VSNU   LoadType="Load pattern"   LoadName=EN_VSNU   LoadSF=1
+   Case=EN_VSPV   LoadType="Load pattern"   LoadName=EN_VSPV   LoadSF=1
+   Case=EN_VSNV   LoadType="Load pattern"   LoadName=EN_VSNV   LoadSF=1
+   Case=EN_IMP_G_U   LoadType="Load pattern"   LoadName=EN_IMP_G_U   LoadSF=1
+   Case=EN_IMP_G_V   LoadType="Load pattern"   LoadName=EN_IMP_G_V   LoadSF=1
+   Case=EN_IMP_Q1_N1_U   LoadType="Load pattern"   LoadName=EN_IMP_Q1_N1_U   LoadSF=1
+   Case=EN_IMP_Q1_N1_V   LoadType="Load pattern"   LoadName=EN_IMP_Q1_N1_V   LoadSF=1
+   Case=EN_IMP_Q1_N2_U   LoadType="Load pattern"   LoadName=EN_IMP_Q1_N2_U   LoadSF=1
+   Case=EN_IMP_Q1_N2_V   LoadType="Load pattern"   LoadName=EN_IMP_Q1_N2_V   LoadSF=1
+
+TABLE:  "MASS SOURCE"
+   MassSource=MSSSRC1   Elements=Yes   Masses=No   Loads=No   IsDefault=Yes
+
+TABLE:  "JOINT LOADS - FORCE"
+   Joint=2   LoadPat=EN_H_N1_U   CoordSys=GLOBAL   F1=75   F2=0   F3=0   M1=0   M2=0   M3=0
+   Joint=8   LoadPat=EN_H_N1_U   CoordSys=GLOBAL   F1=75   F2=0   F3=0   M1=0   M2=0   M3=0
+   Joint=5   LoadPat=EN_H_N1_U   CoordSys=GLOBAL   F1=75   F2=0   F3=0   M1=0   M2=0   M3=0
+   Joint=11   LoadPat=EN_H_N1_U   CoordSys=GLOBAL   F1=75   F2=0   F3=0   M1=0   M2=0   M3=0
+   Joint=2   LoadPat=EN_H50_N1_U   CoordSys=GLOBAL   F1=75   F2=0   F3=0   M1=0   M2=0   M3=0
+   Joint=8   LoadPat=EN_H50_N1_U   CoordSys=GLOBAL   F1=75   F2=0   F3=0   M1=0   M2=0   M3=0
+   Joint=5   LoadPat=EN_H50_N1_U   CoordSys=GLOBAL   F1=75   F2=0   F3=0   M1=0   M2=0   M3=0
+   Joint=11   LoadPat=EN_H50_N1_U   CoordSys=GLOBAL   F1=75   F2=0   F3=0   M1=0   M2=0   M3=0
+   Joint=2   LoadPat=EN_H_N1_V   CoordSys=GLOBAL   F1=0   F2=75   F3=0   M1=0   M2=0   M3=0
+   Joint=8   LoadPat=EN_H_N1_V   CoordSys=GLOBAL   F1=0   F2=75   F3=0   M1=0   M2=0   M3=0
+   Joint=5   LoadPat=EN_H_N1_V   CoordSys=GLOBAL   F1=0   F2=75   F3=0   M1=0   M2=0   M3=0
+   Joint=11   LoadPat=EN_H_N1_V   CoordSys=GLOBAL   F1=0   F2=75   F3=0   M1=0   M2=0   M3=0
+   Joint=2   LoadPat=EN_H50_N1_V   CoordSys=GLOBAL   F1=0   F2=75   F3=0   M1=0   M2=0   M3=0
+   Joint=8   LoadPat=EN_H50_N1_V   CoordSys=GLOBAL   F1=0   F2=75   F3=0   M1=0   M2=0   M3=0
+   Joint=5   LoadPat=EN_H50_N1_V   CoordSys=GLOBAL   F1=0   F2=75   F3=0   M1=0   M2=0   M3=0
+   Joint=11   LoadPat=EN_H50_N1_V   CoordSys=GLOBAL   F1=0   F2=75   F3=0   M1=0   M2=0   M3=0
+   Joint=3   LoadPat=EN_H_N2_U   CoordSys=GLOBAL   F1=75   F2=0   F3=0   M1=0   M2=0   M3=0
+   Joint=9   LoadPat=EN_H_N2_U   CoordSys=GLOBAL   F1=75   F2=0   F3=0   M1=0   M2=0   M3=0
+   Joint=6   LoadPat=EN_H_N2_U   CoordSys=GLOBAL   F1=75   F2=0   F3=0   M1=0   M2=0   M3=0
+   Joint=12   LoadPat=EN_H_N2_U   CoordSys=GLOBAL   F1=75   F2=0   F3=0   M1=0   M2=0   M3=0
+   Joint=3   LoadPat=EN_H50_N2_U   CoordSys=GLOBAL   F1=75   F2=0   F3=0   M1=0   M2=0   M3=0
+   Joint=9   LoadPat=EN_H50_N2_U   CoordSys=GLOBAL   F1=75   F2=0   F3=0   M1=0   M2=0   M3=0
+   Joint=6   LoadPat=EN_H50_N2_U   CoordSys=GLOBAL   F1=75   F2=0   F3=0   M1=0   M2=0   M3=0
+   Joint=12   LoadPat=EN_H50_N2_U   CoordSys=GLOBAL   F1=75   F2=0   F3=0   M1=0   M2=0   M3=0
+   Joint=3   LoadPat=EN_H_N2_V   CoordSys=GLOBAL   F1=0   F2=75   F3=0   M1=0   M2=0   M3=0
+   Joint=9   LoadPat=EN_H_N2_V   CoordSys=GLOBAL   F1=0   F2=75   F3=0   M1=0   M2=0   M3=0
+   Joint=6   LoadPat=EN_H_N2_V   CoordSys=GLOBAL   F1=0   F2=75   F3=0   M1=0   M2=0   M3=0
+   Joint=12   LoadPat=EN_H_N2_V   CoordSys=GLOBAL   F1=0   F2=75   F3=0   M1=0   M2=0   M3=0
+   Joint=3   LoadPat=EN_H50_N2_V   CoordSys=GLOBAL   F1=0   F2=75   F3=0   M1=0   M2=0   M3=0
+   Joint=9   LoadPat=EN_H50_N2_V   CoordSys=GLOBAL   F1=0   F2=75   F3=0   M1=0   M2=0   M3=0
+   Joint=6   LoadPat=EN_H50_N2_V   CoordSys=GLOBAL   F1=0   F2=75   F3=0   M1=0   M2=0   M3=0
+   Joint=12   LoadPat=EN_H50_N2_V   CoordSys=GLOBAL   F1=0   F2=75   F3=0   M1=0   M2=0   M3=0
+
+TABLE:  "FRAME LOADS - DISTRIBUTED"
+   Frame=25   LoadPat=EN_Q1_N1   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=2.5   FOverLB=2.5
+   Frame=70   LoadPat=EN_Q1_N1   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=1103.4   FOverLA=2.5   FOverLB=2.5
+   Frame=76   LoadPat=EN_Q1_N1   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=2.5   FOverLB=2.5
+   Frame=26   LoadPat=EN_Q1_N1   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=2.5   FOverLB=2.5
+   Frame=73   LoadPat=EN_Q1_N1   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=1103.4   FOverLA=2.5   FOverLB=2.5
+   Frame=79   LoadPat=EN_Q1_N1   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=2.5   FOverLB=2.5
+   Frame=27   LoadPat=EN_Q1_N2   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=2.5   FOverLB=2.5
+   Frame=82   LoadPat=EN_Q1_N2   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=1103.4   FOverLA=2.5   FOverLB=2.5
+   Frame=88   LoadPat=EN_Q1_N2   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=2.5   FOverLB=2.5
+   Frame=28   LoadPat=EN_Q1_N2   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=2.5   FOverLB=2.5
+   Frame=85   LoadPat=EN_Q1_N2   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=1103.4   FOverLA=2.5   FOverLB=2.5
+   Frame=91   LoadPat=EN_Q1_N2   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=2.5   FOverLB=2.5
+   Frame=1   LoadPat=EN_VSPU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=0.012558   FOverLB=0.012558
+   Frame=2   LoadPat=EN_VSPU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=0.012558   FOverLB=0.012558
+   Frame=3   LoadPat=EN_VSPU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=0.012558   FOverLB=0.012558
+   Frame=4   LoadPat=EN_VSPU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=0.012558   FOverLB=0.012558
+   Frame=5   LoadPat=EN_VSPU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=0.012558   FOverLB=0.012558
+   Frame=6   LoadPat=EN_VSPU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=0.012558   FOverLB=0.012558
+   Frame=7   LoadPat=EN_VSPU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=0.012558   FOverLB=0.012558
+   Frame=8   LoadPat=EN_VSPU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=0.012558   FOverLB=0.012558
+   Frame=9   LoadPat=EN_VSPU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=3177.412119   FOverLA=0.007844920407   FOverLB=0.007844920407
+   Frame=10   LoadPat=EN_VSPU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=3177.412119   FOverLA=0.007844920407   FOverLB=0.007844920407
+   Frame=11   LoadPat=EN_VSPU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=3177.412119   FOverLA=0.007844920407   FOverLB=0.007844920407
+   Frame=12   LoadPat=EN_VSPU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=3177.412119   FOverLA=0.007844920407   FOverLB=0.007844920407
+   Frame=13   LoadPat=EN_VSPU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2308.230758   FOverLA=0.012558   FOverLB=0.012558
+   Frame=14   LoadPat=EN_VSPU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2308.230758   FOverLA=0.012558   FOverLB=0.012558
+   Frame=15   LoadPat=EN_VSPU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2308.230758   FOverLA=0.012558   FOverLB=0.012558
+   Frame=16   LoadPat=EN_VSPU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2308.230758   FOverLA=0.012558   FOverLB=0.012558
+   Frame=23   LoadPat=EN_VSPU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.012558   FOverLB=0.012558
+   Frame=24   LoadPat=EN_VSPU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.012558   FOverLB=0.012558
+   Frame=25   LoadPat=EN_VSPU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.012558   FOverLB=0.012558
+   Frame=26   LoadPat=EN_VSPU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.012558   FOverLB=0.012558
+   Frame=27   LoadPat=EN_VSPU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.012558   FOverLB=0.012558
+   Frame=28   LoadPat=EN_VSPU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.012558   FOverLB=0.012558
+   Frame=58   LoadPat=EN_VSPU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=1103.4   FOverLA=0.012558   FOverLB=0.012558
+   Frame=64   LoadPat=EN_VSPU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.012558   FOverLB=0.012558
+   Frame=61   LoadPat=EN_VSPU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=1103.4   FOverLA=0.012558   FOverLB=0.012558
+   Frame=67   LoadPat=EN_VSPU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.012558   FOverLB=0.012558
+   Frame=70   LoadPat=EN_VSPU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=1103.4   FOverLA=0.012558   FOverLB=0.012558
+   Frame=76   LoadPat=EN_VSPU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.012558   FOverLB=0.012558
+   Frame=73   LoadPat=EN_VSPU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=1103.4   FOverLA=0.012558   FOverLB=0.012558
+   Frame=79   LoadPat=EN_VSPU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.012558   FOverLB=0.012558
+   Frame=82   LoadPat=EN_VSPU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=1103.4   FOverLA=0.012558   FOverLB=0.012558
+   Frame=88   LoadPat=EN_VSPU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.012558   FOverLB=0.012558
+   Frame=85   LoadPat=EN_VSPU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=1103.4   FOverLA=0.012558   FOverLB=0.012558
+   Frame=91   LoadPat=EN_VSPU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.012558   FOverLB=0.012558
+   Frame=25   LoadPat=EN_VSPU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.104   FOverLB=0.104
+   Frame=70   LoadPat=EN_VSPU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=1103.4   FOverLA=0.104   FOverLB=0.104
+   Frame=76   LoadPat=EN_VSPU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.104   FOverLB=0.104
+   Frame=27   LoadPat=EN_VSPU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.104   FOverLB=0.104
+   Frame=82   LoadPat=EN_VSPU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=1103.4   FOverLA=0.104   FOverLB=0.104
+   Frame=88   LoadPat=EN_VSPU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.104   FOverLB=0.104
+   Frame=1   LoadPat=EN_VSNU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=2   LoadPat=EN_VSNU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=3   LoadPat=EN_VSNU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=4   LoadPat=EN_VSNU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=5   LoadPat=EN_VSNU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=6   LoadPat=EN_VSNU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=7   LoadPat=EN_VSNU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=8   LoadPat=EN_VSNU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=9   LoadPat=EN_VSNU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=3177.412119   FOverLA=-0.007844920407   FOverLB=-0.007844920407
+   Frame=10   LoadPat=EN_VSNU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=3177.412119   FOverLA=-0.007844920407   FOverLB=-0.007844920407
+   Frame=11   LoadPat=EN_VSNU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=3177.412119   FOverLA=-0.007844920407   FOverLB=-0.007844920407
+   Frame=12   LoadPat=EN_VSNU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=3177.412119   FOverLA=-0.007844920407   FOverLB=-0.007844920407
+   Frame=13   LoadPat=EN_VSNU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2308.230758   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=14   LoadPat=EN_VSNU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2308.230758   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=15   LoadPat=EN_VSNU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2308.230758   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=16   LoadPat=EN_VSNU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2308.230758   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=23   LoadPat=EN_VSNU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=24   LoadPat=EN_VSNU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=25   LoadPat=EN_VSNU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=26   LoadPat=EN_VSNU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=27   LoadPat=EN_VSNU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=28   LoadPat=EN_VSNU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=58   LoadPat=EN_VSNU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=1103.4   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=64   LoadPat=EN_VSNU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=61   LoadPat=EN_VSNU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=1103.4   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=67   LoadPat=EN_VSNU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=70   LoadPat=EN_VSNU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=1103.4   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=76   LoadPat=EN_VSNU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=73   LoadPat=EN_VSNU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=1103.4   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=79   LoadPat=EN_VSNU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=82   LoadPat=EN_VSNU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=1103.4   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=88   LoadPat=EN_VSNU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=85   LoadPat=EN_VSNU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=1103.4   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=91   LoadPat=EN_VSNU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=26   LoadPat=EN_VSNU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=-0.104   FOverLB=-0.104
+   Frame=73   LoadPat=EN_VSNU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=1103.4   FOverLA=-0.104   FOverLB=-0.104
+   Frame=79   LoadPat=EN_VSNU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=-0.104   FOverLB=-0.104
+   Frame=28   LoadPat=EN_VSNU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=-0.104   FOverLB=-0.104
+   Frame=85   LoadPat=EN_VSNU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=1103.4   FOverLA=-0.104   FOverLB=-0.104
+   Frame=91   LoadPat=EN_VSNU   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=-0.104   FOverLB=-0.104
+   Frame=1   LoadPat=EN_VSPV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=0.012558   FOverLB=0.012558
+   Frame=2   LoadPat=EN_VSPV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=0.012558   FOverLB=0.012558
+   Frame=3   LoadPat=EN_VSPV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=0.012558   FOverLB=0.012558
+   Frame=4   LoadPat=EN_VSPV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=0.012558   FOverLB=0.012558
+   Frame=5   LoadPat=EN_VSPV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=0.012558   FOverLB=0.012558
+   Frame=6   LoadPat=EN_VSPV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=0.012558   FOverLB=0.012558
+   Frame=7   LoadPat=EN_VSPV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=0.012558   FOverLB=0.012558
+   Frame=8   LoadPat=EN_VSPV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=0.012558   FOverLB=0.012558
+   Frame=9   LoadPat=EN_VSPV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=3177.412119   FOverLA=0.012558   FOverLB=0.012558
+   Frame=10   LoadPat=EN_VSPV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=3177.412119   FOverLA=0.012558   FOverLB=0.012558
+   Frame=11   LoadPat=EN_VSPV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=3177.412119   FOverLA=0.012558   FOverLB=0.012558
+   Frame=12   LoadPat=EN_VSPV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=3177.412119   FOverLA=0.012558   FOverLB=0.012558
+   Frame=13   LoadPat=EN_VSPV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2308.230758   FOverLA=0.01076839616   FOverLB=0.01076839616
+   Frame=14   LoadPat=EN_VSPV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2308.230758   FOverLA=0.01076839616   FOverLB=0.01076839616
+   Frame=15   LoadPat=EN_VSPV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2308.230758   FOverLA=0.01076839616   FOverLB=0.01076839616
+   Frame=16   LoadPat=EN_VSPV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2308.230758   FOverLA=0.01076839616   FOverLB=0.01076839616
+   Frame=17   LoadPat=EN_VSPV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.012558   FOverLB=0.012558
+   Frame=18   LoadPat=EN_VSPV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.012558   FOverLB=0.012558
+   Frame=19   LoadPat=EN_VSPV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.012558   FOverLB=0.012558
+   Frame=20   LoadPat=EN_VSPV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.012558   FOverLB=0.012558
+   Frame=21   LoadPat=EN_VSPV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.012558   FOverLB=0.012558
+   Frame=22   LoadPat=EN_VSPV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.012558   FOverLB=0.012558
+   Frame=57   LoadPat=EN_VSPV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2403.4   FOverLA=0.012558   FOverLB=0.012558
+   Frame=60   LoadPat=EN_VSPV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.012558   FOverLB=0.012558
+   Frame=63   LoadPat=EN_VSPV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2403.4   FOverLA=0.012558   FOverLB=0.012558
+   Frame=66   LoadPat=EN_VSPV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.012558   FOverLB=0.012558
+   Frame=69   LoadPat=EN_VSPV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2403.4   FOverLA=0.012558   FOverLB=0.012558
+   Frame=72   LoadPat=EN_VSPV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.012558   FOverLB=0.012558
+   Frame=75   LoadPat=EN_VSPV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2403.4   FOverLA=0.012558   FOverLB=0.012558
+   Frame=78   LoadPat=EN_VSPV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.012558   FOverLB=0.012558
+   Frame=81   LoadPat=EN_VSPV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2403.4   FOverLA=0.012558   FOverLB=0.012558
+   Frame=84   LoadPat=EN_VSPV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.012558   FOverLB=0.012558
+   Frame=87   LoadPat=EN_VSPV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2403.4   FOverLA=0.012558   FOverLB=0.012558
+   Frame=90   LoadPat=EN_VSPV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.012558   FOverLB=0.012558
+   Frame=19   LoadPat=EN_VSPV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.104   FOverLB=0.104
+   Frame=69   LoadPat=EN_VSPV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2403.4   FOverLA=0.104   FOverLB=0.104
+   Frame=72   LoadPat=EN_VSPV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.104   FOverLB=0.104
+   Frame=21   LoadPat=EN_VSPV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.104   FOverLB=0.104
+   Frame=81   LoadPat=EN_VSPV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2403.4   FOverLA=0.104   FOverLB=0.104
+   Frame=84   LoadPat=EN_VSPV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.104   FOverLB=0.104
+   Frame=1   LoadPat=EN_VSNV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=2   LoadPat=EN_VSNV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=3   LoadPat=EN_VSNV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=4   LoadPat=EN_VSNV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=5   LoadPat=EN_VSNV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=6   LoadPat=EN_VSNV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=7   LoadPat=EN_VSNV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=8   LoadPat=EN_VSNV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=9   LoadPat=EN_VSNV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=3177.412119   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=10   LoadPat=EN_VSNV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=3177.412119   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=11   LoadPat=EN_VSNV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=3177.412119   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=12   LoadPat=EN_VSNV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=3177.412119   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=13   LoadPat=EN_VSNV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2308.230758   FOverLA=-0.01076839616   FOverLB=-0.01076839616
+   Frame=14   LoadPat=EN_VSNV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2308.230758   FOverLA=-0.01076839616   FOverLB=-0.01076839616
+   Frame=15   LoadPat=EN_VSNV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2308.230758   FOverLA=-0.01076839616   FOverLB=-0.01076839616
+   Frame=16   LoadPat=EN_VSNV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2308.230758   FOverLA=-0.01076839616   FOverLB=-0.01076839616
+   Frame=17   LoadPat=EN_VSNV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=18   LoadPat=EN_VSNV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=19   LoadPat=EN_VSNV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=20   LoadPat=EN_VSNV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=21   LoadPat=EN_VSNV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=22   LoadPat=EN_VSNV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=57   LoadPat=EN_VSNV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2403.4   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=60   LoadPat=EN_VSNV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=63   LoadPat=EN_VSNV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2403.4   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=66   LoadPat=EN_VSNV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=69   LoadPat=EN_VSNV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2403.4   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=72   LoadPat=EN_VSNV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=75   LoadPat=EN_VSNV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2403.4   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=78   LoadPat=EN_VSNV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=81   LoadPat=EN_VSNV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2403.4   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=84   LoadPat=EN_VSNV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=87   LoadPat=EN_VSNV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2403.4   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=90   LoadPat=EN_VSNV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=-0.012558   FOverLB=-0.012558
+   Frame=20   LoadPat=EN_VSNV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=-0.104   FOverLB=-0.104
+   Frame=75   LoadPat=EN_VSNV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2403.4   FOverLA=-0.104   FOverLB=-0.104
+   Frame=78   LoadPat=EN_VSNV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=-0.104   FOverLB=-0.104
+   Frame=22   LoadPat=EN_VSNV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=-0.104   FOverLB=-0.104
+   Frame=87   LoadPat=EN_VSNV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2403.4   FOverLA=-0.104   FOverLB=-0.104
+   Frame=90   LoadPat=EN_VSNV   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=-0.104   FOverLB=-0.104
+   Frame=1   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=2   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=3   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=4   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=5   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=6   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=7   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=8   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=9   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=3177.412119   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=10   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=3177.412119   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=11   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=3177.412119   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=12   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=3177.412119   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=13   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2308.230758   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=14   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2308.230758   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=15   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2308.230758   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=16   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2308.230758   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=17   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=18   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=19   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=20   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=21   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=22   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=23   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=24   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=25   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=26   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=27   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=28   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=29   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=30   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=31   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=49.78650043   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=32   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=49.78650043   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=33   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=34   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=49.78650043   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=35   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=49.78650043   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=36   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=37   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=38   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=49.78650043   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=39   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=49.78650043   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=40   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=49.78650043   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=41   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=49.78650043   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=42   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=43   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=44   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=45   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=49.78650043   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=46   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=49.78650043   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=47   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=49.78650043   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=48   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=49.78650043   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=49   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=50   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=51   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=52   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=49.78650043   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=53   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=49.78650043   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=54   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=55   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=49.78650043   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=56   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=49.78650043   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=57   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2403.4   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=58   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=1103.4   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=59   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=60   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=61   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=1103.4   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=62   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=63   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2403.4   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=64   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=65   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=66   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=67   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=68   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=69   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2403.4   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=70   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=1103.4   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=71   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=72   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=73   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=1103.4   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=74   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=75   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2403.4   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=76   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=77   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=78   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=79   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=80   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=81   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2403.4   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=82   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=1103.4   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=83   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=84   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=85   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=1103.4   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=86   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=87   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2403.4   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=88   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=89   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=90   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=91   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=92   LoadPat=EN_IMP_G_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=1   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=2   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=3   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=4   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=5   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=6   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=7   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=8   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2000   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=9   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=3177.412119   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=10   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=3177.412119   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=11   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=3177.412119   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=12   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=3177.412119   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=13   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2308.230758   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=14   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2308.230758   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=15   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2308.230758   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=16   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2308.230758   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=17   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=18   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=19   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=20   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=21   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=22   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=23   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=24   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=25   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=26   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=27   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=28   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=29   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=30   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=31   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=49.78650043   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=32   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=49.78650043   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=33   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=34   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=49.78650043   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=35   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=49.78650043   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=36   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=37   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=38   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=49.78650043   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=39   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=49.78650043   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=40   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=49.78650043   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=41   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=49.78650043   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=42   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=43   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=44   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=45   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=49.78650043   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=46   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=49.78650043   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=47   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=49.78650043   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=48   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=49.78650043   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=49   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=50   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=51   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=52   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=49.78650043   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=53   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=49.78650043   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=54   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=55   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=49.78650043   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=56   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=49.78650043   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=57   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2403.4   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=58   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=1103.4   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=59   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=60   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=61   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=1103.4   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=62   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=63   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2403.4   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=64   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=65   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=66   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=67   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=68   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=69   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2403.4   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=70   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=1103.4   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=71   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=72   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=73   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=1103.4   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=74   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=75   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2403.4   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=76   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=77   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=78   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=79   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=80   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=81   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2403.4   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=82   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=1103.4   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=83   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=84   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=85   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=1103.4   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=86   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=87   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=2403.4   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=88   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=89   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=90   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=91   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=92   LoadPat=EN_IMP_G_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.0003489910119   FOverLB=0.0003489910119
+   Frame=25   LoadPat=EN_IMP_Q1_N1_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.025   FOverLB=0.025
+   Frame=70   LoadPat=EN_IMP_Q1_N1_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=1103.4   FOverLA=0.025   FOverLB=0.025
+   Frame=76   LoadPat=EN_IMP_Q1_N1_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.025   FOverLB=0.025
+   Frame=26   LoadPat=EN_IMP_Q1_N1_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.025   FOverLB=0.025
+   Frame=73   LoadPat=EN_IMP_Q1_N1_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=1103.4   FOverLA=0.025   FOverLB=0.025
+   Frame=79   LoadPat=EN_IMP_Q1_N1_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.025   FOverLB=0.025
+   Frame=25   LoadPat=EN_IMP_Q1_N1_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.025   FOverLB=0.025
+   Frame=70   LoadPat=EN_IMP_Q1_N1_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=1103.4   FOverLA=0.025   FOverLB=0.025
+   Frame=76   LoadPat=EN_IMP_Q1_N1_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.025   FOverLB=0.025
+   Frame=26   LoadPat=EN_IMP_Q1_N1_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.025   FOverLB=0.025
+   Frame=73   LoadPat=EN_IMP_Q1_N1_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=1103.4   FOverLA=0.025   FOverLB=0.025
+   Frame=79   LoadPat=EN_IMP_Q1_N1_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.025   FOverLB=0.025
+   Frame=27   LoadPat=EN_IMP_Q1_N2_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.025   FOverLB=0.025
+   Frame=82   LoadPat=EN_IMP_Q1_N2_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=1103.4   FOverLA=0.025   FOverLB=0.025
+   Frame=88   LoadPat=EN_IMP_Q1_N2_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.025   FOverLB=0.025
+   Frame=28   LoadPat=EN_IMP_Q1_N2_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.025   FOverLB=0.025
+   Frame=85   LoadPat=EN_IMP_Q1_N2_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=1103.4   FOverLA=0.025   FOverLB=0.025
+   Frame=91   LoadPat=EN_IMP_Q1_N2_U   CoordSys=GLOBAL   Type=Force   Dir=X   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.025   FOverLB=0.025
+   Frame=27   LoadPat=EN_IMP_Q1_N2_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.025   FOverLB=0.025
+   Frame=82   LoadPat=EN_IMP_Q1_N2_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=1103.4   FOverLA=0.025   FOverLB=0.025
+   Frame=88   LoadPat=EN_IMP_Q1_N2_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.025   FOverLB=0.025
+   Frame=28   LoadPat=EN_IMP_Q1_N2_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.025   FOverLB=0.025
+   Frame=85   LoadPat=EN_IMP_Q1_N2_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=1103.4   FOverLA=0.025   FOverLB=0.025
+   Frame=91   LoadPat=EN_IMP_Q1_N2_V   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=48.3   FOverLA=0.025   FOverLB=0.025
+
+TABLE:  "COMBINATION DEFINITIONS"
+   ComboName=ENU01   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1.5
+   ComboName=ENU01   CaseType="Linear Static"   CaseName=EN_IMP_G_U   ScaleFactor=1.5
+   ComboName=ENU01   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_U   ScaleFactor=1.5
+   ComboName=ENU01   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_U   ScaleFactor=0.75
+   ComboName=ENU01   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=1.5
+   ComboName=ENU01   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=0.75
+   ComboName=ENU01   CaseType="Linear Static"   CaseName=EN_VSPU   ScaleFactor=1.5
+   ComboName=ENK01   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1
+   ComboName=ENK01   CaseType="Linear Static"   CaseName=EN_IMP_G_U   ScaleFactor=1
+   ComboName=ENK01   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_U   ScaleFactor=1
+   ComboName=ENK01   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_U   ScaleFactor=0.5
+   ComboName=ENK01   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=1
+   ComboName=ENK01   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=0.5
+   ComboName=ENK01   CaseType="Linear Static"   CaseName=EN_VSPU   ScaleFactor=1
+   ComboName=ENU02   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1.5
+   ComboName=ENU02   CaseType="Linear Static"   CaseName=EN_H50_N2_U   ScaleFactor=1.5
+   ComboName=ENU02   CaseType="Linear Static"   CaseName=EN_H_N1_U   ScaleFactor=1.5
+   ComboName=ENU02   CaseType="Linear Static"   CaseName=EN_IMP_G_U   ScaleFactor=1.5
+   ComboName=ENU02   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_U   ScaleFactor=1.5
+   ComboName=ENU02   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_U   ScaleFactor=0.75
+   ComboName=ENU02   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=1.5
+   ComboName=ENU02   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=0.75
+   ComboName=ENK02   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1
+   ComboName=ENK02   CaseType="Linear Static"   CaseName=EN_H50_N2_U   ScaleFactor=1
+   ComboName=ENK02   CaseType="Linear Static"   CaseName=EN_H_N1_U   ScaleFactor=1
+   ComboName=ENK02   CaseType="Linear Static"   CaseName=EN_IMP_G_U   ScaleFactor=1
+   ComboName=ENK02   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_U   ScaleFactor=1
+   ComboName=ENK02   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_U   ScaleFactor=0.5
+   ComboName=ENK02   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=1
+   ComboName=ENK02   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=0.5
+   ComboName=ENU03   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1.5
+   ComboName=ENU03   CaseType="Linear Static"   CaseName=EN_IMP_G_U   ScaleFactor=1.5
+   ComboName=ENU03   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_U   ScaleFactor=0.75
+   ComboName=ENU03   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_U   ScaleFactor=1.5
+   ComboName=ENU03   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=0.75
+   ComboName=ENU03   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=1.5
+   ComboName=ENU03   CaseType="Linear Static"   CaseName=EN_VSPU   ScaleFactor=1.5
+   ComboName=ENK03   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1
+   ComboName=ENK03   CaseType="Linear Static"   CaseName=EN_IMP_G_U   ScaleFactor=1
+   ComboName=ENK03   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_U   ScaleFactor=0.5
+   ComboName=ENK03   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_U   ScaleFactor=1
+   ComboName=ENK03   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=0.5
+   ComboName=ENK03   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=1
+   ComboName=ENK03   CaseType="Linear Static"   CaseName=EN_VSPU   ScaleFactor=1
+   ComboName=ENU04   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1.5
+   ComboName=ENU04   CaseType="Linear Static"   CaseName=EN_H50_N1_U   ScaleFactor=1.5
+   ComboName=ENU04   CaseType="Linear Static"   CaseName=EN_H_N2_U   ScaleFactor=1.5
+   ComboName=ENU04   CaseType="Linear Static"   CaseName=EN_IMP_G_U   ScaleFactor=1.5
+   ComboName=ENU04   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_U   ScaleFactor=0.75
+   ComboName=ENU04   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_U   ScaleFactor=1.5
+   ComboName=ENU04   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=0.75
+   ComboName=ENU04   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=1.5
+   ComboName=ENK04   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1
+   ComboName=ENK04   CaseType="Linear Static"   CaseName=EN_H50_N1_U   ScaleFactor=1
+   ComboName=ENK04   CaseType="Linear Static"   CaseName=EN_H_N2_U   ScaleFactor=1
+   ComboName=ENK04   CaseType="Linear Static"   CaseName=EN_IMP_G_U   ScaleFactor=1
+   ComboName=ENK04   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_U   ScaleFactor=0.5
+   ComboName=ENK04   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_U   ScaleFactor=1
+   ComboName=ENK04   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=0.5
+   ComboName=ENK04   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=1
+   ComboName=ENU05   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1.5
+   ComboName=ENU05   CaseType="Linear Static"   CaseName=EN_IMP_G_U   ScaleFactor=1.5
+   ComboName=ENU05   CaseType="Linear Static"   CaseName=EN_VSPU   ScaleFactor=1.5
+   ComboName=ENK05   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1
+   ComboName=ENK05   CaseType="Linear Static"   CaseName=EN_IMP_G_U   ScaleFactor=1
+   ComboName=ENK05   CaseType="Linear Static"   CaseName=EN_VSPU   ScaleFactor=1
+   ComboName=ENU06   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1.5
+   ComboName=ENU06   CaseType="Linear Static"   CaseName=EN_IMP_G_U   ScaleFactor=-1.5
+   ComboName=ENU06   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_U   ScaleFactor=-1.5
+   ComboName=ENU06   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_U   ScaleFactor=-0.75
+   ComboName=ENU06   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=1.5
+   ComboName=ENU06   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=0.75
+   ComboName=ENU06   CaseType="Linear Static"   CaseName=EN_VSNU   ScaleFactor=1.5
+   ComboName=ENK06   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1
+   ComboName=ENK06   CaseType="Linear Static"   CaseName=EN_IMP_G_U   ScaleFactor=-1
+   ComboName=ENK06   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_U   ScaleFactor=-1
+   ComboName=ENK06   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_U   ScaleFactor=-0.5
+   ComboName=ENK06   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=1
+   ComboName=ENK06   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=0.5
+   ComboName=ENK06   CaseType="Linear Static"   CaseName=EN_VSNU   ScaleFactor=1
+   ComboName=ENU07   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1.5
+   ComboName=ENU07   CaseType="Linear Static"   CaseName=EN_H50_N2_U   ScaleFactor=-1.5
+   ComboName=ENU07   CaseType="Linear Static"   CaseName=EN_H_N1_U   ScaleFactor=-1.5
+   ComboName=ENU07   CaseType="Linear Static"   CaseName=EN_IMP_G_U   ScaleFactor=-1.5
+   ComboName=ENU07   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_U   ScaleFactor=-1.5
+   ComboName=ENU07   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_U   ScaleFactor=-0.75
+   ComboName=ENU07   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=1.5
+   ComboName=ENU07   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=0.75
+   ComboName=ENK07   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1
+   ComboName=ENK07   CaseType="Linear Static"   CaseName=EN_H50_N2_U   ScaleFactor=-1
+   ComboName=ENK07   CaseType="Linear Static"   CaseName=EN_H_N1_U   ScaleFactor=-1
+   ComboName=ENK07   CaseType="Linear Static"   CaseName=EN_IMP_G_U   ScaleFactor=-1
+   ComboName=ENK07   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_U   ScaleFactor=-1
+   ComboName=ENK07   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_U   ScaleFactor=-0.5
+   ComboName=ENK07   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=1
+   ComboName=ENK07   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=0.5
+   ComboName=ENU08   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1.5
+   ComboName=ENU08   CaseType="Linear Static"   CaseName=EN_IMP_G_U   ScaleFactor=-1.5
+   ComboName=ENU08   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_U   ScaleFactor=-0.75
+   ComboName=ENU08   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_U   ScaleFactor=-1.5
+   ComboName=ENU08   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=0.75
+   ComboName=ENU08   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=1.5
+   ComboName=ENU08   CaseType="Linear Static"   CaseName=EN_VSNU   ScaleFactor=1.5
+   ComboName=ENK08   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1
+   ComboName=ENK08   CaseType="Linear Static"   CaseName=EN_IMP_G_U   ScaleFactor=-1
+   ComboName=ENK08   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_U   ScaleFactor=-0.5
+   ComboName=ENK08   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_U   ScaleFactor=-1
+   ComboName=ENK08   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=0.5
+   ComboName=ENK08   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=1
+   ComboName=ENK08   CaseType="Linear Static"   CaseName=EN_VSNU   ScaleFactor=1
+   ComboName=ENU09   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1.5
+   ComboName=ENU09   CaseType="Linear Static"   CaseName=EN_H50_N1_U   ScaleFactor=-1.5
+   ComboName=ENU09   CaseType="Linear Static"   CaseName=EN_H_N2_U   ScaleFactor=-1.5
+   ComboName=ENU09   CaseType="Linear Static"   CaseName=EN_IMP_G_U   ScaleFactor=-1.5
+   ComboName=ENU09   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_U   ScaleFactor=-0.75
+   ComboName=ENU09   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_U   ScaleFactor=-1.5
+   ComboName=ENU09   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=0.75
+   ComboName=ENU09   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=1.5
+   ComboName=ENK09   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1
+   ComboName=ENK09   CaseType="Linear Static"   CaseName=EN_H50_N1_U   ScaleFactor=-1
+   ComboName=ENK09   CaseType="Linear Static"   CaseName=EN_H_N2_U   ScaleFactor=-1
+   ComboName=ENK09   CaseType="Linear Static"   CaseName=EN_IMP_G_U   ScaleFactor=-1
+   ComboName=ENK09   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_U   ScaleFactor=-0.5
+   ComboName=ENK09   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_U   ScaleFactor=-1
+   ComboName=ENK09   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=0.5
+   ComboName=ENK09   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=1
+   ComboName=ENU10   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1.5
+   ComboName=ENU10   CaseType="Linear Static"   CaseName=EN_IMP_G_U   ScaleFactor=-1.5
+   ComboName=ENU10   CaseType="Linear Static"   CaseName=EN_VSNU   ScaleFactor=1.5
+   ComboName=ENK10   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1
+   ComboName=ENK10   CaseType="Linear Static"   CaseName=EN_IMP_G_U   ScaleFactor=-1
+   ComboName=ENK10   CaseType="Linear Static"   CaseName=EN_VSNU   ScaleFactor=1
+   ComboName=ENU11   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1.5
+   ComboName=ENU11   CaseType="Linear Static"   CaseName=EN_IMP_G_V   ScaleFactor=1.5
+   ComboName=ENU11   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_V   ScaleFactor=1.5
+   ComboName=ENU11   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_V   ScaleFactor=0.75
+   ComboName=ENU11   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=1.5
+   ComboName=ENU11   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=0.75
+   ComboName=ENU11   CaseType="Linear Static"   CaseName=EN_VSPV   ScaleFactor=1.5
+   ComboName=ENK11   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1
+   ComboName=ENK11   CaseType="Linear Static"   CaseName=EN_IMP_G_V   ScaleFactor=1
+   ComboName=ENK11   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_V   ScaleFactor=1
+   ComboName=ENK11   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_V   ScaleFactor=0.5
+   ComboName=ENK11   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=1
+   ComboName=ENK11   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=0.5
+   ComboName=ENK11   CaseType="Linear Static"   CaseName=EN_VSPV   ScaleFactor=1
+   ComboName=ENU12   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1.5
+   ComboName=ENU12   CaseType="Linear Static"   CaseName=EN_H50_N2_V   ScaleFactor=1.5
+   ComboName=ENU12   CaseType="Linear Static"   CaseName=EN_H_N1_V   ScaleFactor=1.5
+   ComboName=ENU12   CaseType="Linear Static"   CaseName=EN_IMP_G_V   ScaleFactor=1.5
+   ComboName=ENU12   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_V   ScaleFactor=1.5
+   ComboName=ENU12   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_V   ScaleFactor=0.75
+   ComboName=ENU12   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=1.5
+   ComboName=ENU12   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=0.75
+   ComboName=ENK12   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1
+   ComboName=ENK12   CaseType="Linear Static"   CaseName=EN_H50_N2_V   ScaleFactor=1
+   ComboName=ENK12   CaseType="Linear Static"   CaseName=EN_H_N1_V   ScaleFactor=1
+   ComboName=ENK12   CaseType="Linear Static"   CaseName=EN_IMP_G_V   ScaleFactor=1
+   ComboName=ENK12   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_V   ScaleFactor=1
+   ComboName=ENK12   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_V   ScaleFactor=0.5
+   ComboName=ENK12   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=1
+   ComboName=ENK12   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=0.5
+   ComboName=ENU13   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1.5
+   ComboName=ENU13   CaseType="Linear Static"   CaseName=EN_IMP_G_V   ScaleFactor=1.5
+   ComboName=ENU13   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_V   ScaleFactor=0.75
+   ComboName=ENU13   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_V   ScaleFactor=1.5
+   ComboName=ENU13   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=0.75
+   ComboName=ENU13   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=1.5
+   ComboName=ENU13   CaseType="Linear Static"   CaseName=EN_VSPV   ScaleFactor=1.5
+   ComboName=ENK13   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1
+   ComboName=ENK13   CaseType="Linear Static"   CaseName=EN_IMP_G_V   ScaleFactor=1
+   ComboName=ENK13   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_V   ScaleFactor=0.5
+   ComboName=ENK13   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_V   ScaleFactor=1
+   ComboName=ENK13   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=0.5
+   ComboName=ENK13   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=1
+   ComboName=ENK13   CaseType="Linear Static"   CaseName=EN_VSPV   ScaleFactor=1
+   ComboName=ENU14   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1.5
+   ComboName=ENU14   CaseType="Linear Static"   CaseName=EN_H50_N1_V   ScaleFactor=1.5
+   ComboName=ENU14   CaseType="Linear Static"   CaseName=EN_H_N2_V   ScaleFactor=1.5
+   ComboName=ENU14   CaseType="Linear Static"   CaseName=EN_IMP_G_V   ScaleFactor=1.5
+   ComboName=ENU14   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_V   ScaleFactor=0.75
+   ComboName=ENU14   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_V   ScaleFactor=1.5
+   ComboName=ENU14   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=0.75
+   ComboName=ENU14   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=1.5
+   ComboName=ENK14   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1
+   ComboName=ENK14   CaseType="Linear Static"   CaseName=EN_H50_N1_V   ScaleFactor=1
+   ComboName=ENK14   CaseType="Linear Static"   CaseName=EN_H_N2_V   ScaleFactor=1
+   ComboName=ENK14   CaseType="Linear Static"   CaseName=EN_IMP_G_V   ScaleFactor=1
+   ComboName=ENK14   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_V   ScaleFactor=0.5
+   ComboName=ENK14   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_V   ScaleFactor=1
+   ComboName=ENK14   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=0.5
+   ComboName=ENK14   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=1
+   ComboName=ENU15   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1.5
+   ComboName=ENU15   CaseType="Linear Static"   CaseName=EN_IMP_G_V   ScaleFactor=1.5
+   ComboName=ENU15   CaseType="Linear Static"   CaseName=EN_VSPV   ScaleFactor=1.5
+   ComboName=ENK15   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1
+   ComboName=ENK15   CaseType="Linear Static"   CaseName=EN_IMP_G_V   ScaleFactor=1
+   ComboName=ENK15   CaseType="Linear Static"   CaseName=EN_VSPV   ScaleFactor=1
+   ComboName=ENU16   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1.5
+   ComboName=ENU16   CaseType="Linear Static"   CaseName=EN_IMP_G_V   ScaleFactor=-1.5
+   ComboName=ENU16   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_V   ScaleFactor=-1.5
+   ComboName=ENU16   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_V   ScaleFactor=-0.75
+   ComboName=ENU16   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=1.5
+   ComboName=ENU16   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=0.75
+   ComboName=ENU16   CaseType="Linear Static"   CaseName=EN_VSNV   ScaleFactor=1.5
+   ComboName=ENK16   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1
+   ComboName=ENK16   CaseType="Linear Static"   CaseName=EN_IMP_G_V   ScaleFactor=-1
+   ComboName=ENK16   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_V   ScaleFactor=-1
+   ComboName=ENK16   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_V   ScaleFactor=-0.5
+   ComboName=ENK16   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=1
+   ComboName=ENK16   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=0.5
+   ComboName=ENK16   CaseType="Linear Static"   CaseName=EN_VSNV   ScaleFactor=1
+   ComboName=ENU17   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1.5
+   ComboName=ENU17   CaseType="Linear Static"   CaseName=EN_H50_N2_V   ScaleFactor=-1.5
+   ComboName=ENU17   CaseType="Linear Static"   CaseName=EN_H_N1_V   ScaleFactor=-1.5
+   ComboName=ENU17   CaseType="Linear Static"   CaseName=EN_IMP_G_V   ScaleFactor=-1.5
+   ComboName=ENU17   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_V   ScaleFactor=-1.5
+   ComboName=ENU17   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_V   ScaleFactor=-0.75
+   ComboName=ENU17   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=1.5
+   ComboName=ENU17   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=0.75
+   ComboName=ENK17   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1
+   ComboName=ENK17   CaseType="Linear Static"   CaseName=EN_H50_N2_V   ScaleFactor=-1
+   ComboName=ENK17   CaseType="Linear Static"   CaseName=EN_H_N1_V   ScaleFactor=-1
+   ComboName=ENK17   CaseType="Linear Static"   CaseName=EN_IMP_G_V   ScaleFactor=-1
+   ComboName=ENK17   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_V   ScaleFactor=-1
+   ComboName=ENK17   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_V   ScaleFactor=-0.5
+   ComboName=ENK17   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=1
+   ComboName=ENK17   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=0.5
+   ComboName=ENU18   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1.5
+   ComboName=ENU18   CaseType="Linear Static"   CaseName=EN_IMP_G_V   ScaleFactor=-1.5
+   ComboName=ENU18   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_V   ScaleFactor=-0.75
+   ComboName=ENU18   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_V   ScaleFactor=-1.5
+   ComboName=ENU18   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=0.75
+   ComboName=ENU18   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=1.5
+   ComboName=ENU18   CaseType="Linear Static"   CaseName=EN_VSNV   ScaleFactor=1.5
+   ComboName=ENK18   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1
+   ComboName=ENK18   CaseType="Linear Static"   CaseName=EN_IMP_G_V   ScaleFactor=-1
+   ComboName=ENK18   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_V   ScaleFactor=-0.5
+   ComboName=ENK18   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_V   ScaleFactor=-1
+   ComboName=ENK18   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=0.5
+   ComboName=ENK18   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=1
+   ComboName=ENK18   CaseType="Linear Static"   CaseName=EN_VSNV   ScaleFactor=1
+   ComboName=ENU19   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1.5
+   ComboName=ENU19   CaseType="Linear Static"   CaseName=EN_H50_N1_V   ScaleFactor=-1.5
+   ComboName=ENU19   CaseType="Linear Static"   CaseName=EN_H_N2_V   ScaleFactor=-1.5
+   ComboName=ENU19   CaseType="Linear Static"   CaseName=EN_IMP_G_V   ScaleFactor=-1.5
+   ComboName=ENU19   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_V   ScaleFactor=-0.75
+   ComboName=ENU19   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_V   ScaleFactor=-1.5
+   ComboName=ENU19   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=0.75
+   ComboName=ENU19   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=1.5
+   ComboName=ENK19   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1
+   ComboName=ENK19   CaseType="Linear Static"   CaseName=EN_H50_N1_V   ScaleFactor=-1
+   ComboName=ENK19   CaseType="Linear Static"   CaseName=EN_H_N2_V   ScaleFactor=-1
+   ComboName=ENK19   CaseType="Linear Static"   CaseName=EN_IMP_G_V   ScaleFactor=-1
+   ComboName=ENK19   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_V   ScaleFactor=-0.5
+   ComboName=ENK19   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_V   ScaleFactor=-1
+   ComboName=ENK19   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=0.5
+   ComboName=ENK19   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=1
+   ComboName=ENU20   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1.5
+   ComboName=ENU20   CaseType="Linear Static"   CaseName=EN_IMP_G_V   ScaleFactor=-1.5
+   ComboName=ENU20   CaseType="Linear Static"   CaseName=EN_VSNV   ScaleFactor=1.5
+   ComboName=ENK20   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1
+   ComboName=ENK20   CaseType="Linear Static"   CaseName=EN_IMP_G_V   ScaleFactor=-1
+   ComboName=ENK20   CaseType="Linear Static"   CaseName=EN_VSNV   ScaleFactor=1
+   ComboName=ELS-01   ComboType="Linear Add"   AutoDesign=No   SteelDesign=Deflection   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1
+   ComboName=ELS-01   CaseType="Linear Static"   CaseName=EN_IMP_G_U   ScaleFactor=1
+   ComboName=ELS-01   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_U   ScaleFactor=1
+   ComboName=ELS-01   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_U   ScaleFactor=1
+   ComboName=ELS-01   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=1
+   ComboName=ELS-01   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=1
+   ComboName=ELS-01   CaseType="Linear Static"   CaseName=EN_VSPU   ScaleFactor=1
+   ComboName=ELS-02   ComboType="Linear Add"   AutoDesign=No   SteelDesign=Deflection   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1
+   ComboName=ELS-02   CaseType="Linear Static"   CaseName=EN_H50_N2_U   ScaleFactor=1
+   ComboName=ELS-02   CaseType="Linear Static"   CaseName=EN_H_N1_U   ScaleFactor=1
+   ComboName=ELS-02   CaseType="Linear Static"   CaseName=EN_IMP_G_U   ScaleFactor=1
+   ComboName=ELS-02   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_U   ScaleFactor=1
+   ComboName=ELS-02   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_U   ScaleFactor=1
+   ComboName=ELS-02   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=1
+   ComboName=ELS-02   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=1
+   ComboName=ELS-03   ComboType="Linear Add"   AutoDesign=No   SteelDesign=Deflection   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1
+   ComboName=ELS-03   CaseType="Linear Static"   CaseName=EN_H50_N1_U   ScaleFactor=1
+   ComboName=ELS-03   CaseType="Linear Static"   CaseName=EN_H_N2_U   ScaleFactor=1
+   ComboName=ELS-03   CaseType="Linear Static"   CaseName=EN_IMP_G_U   ScaleFactor=1
+   ComboName=ELS-03   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_U   ScaleFactor=1
+   ComboName=ELS-03   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_U   ScaleFactor=1
+   ComboName=ELS-03   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=1
+   ComboName=ELS-03   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=1
+   ComboName=ELS-04   ComboType="Linear Add"   AutoDesign=No   SteelDesign=Deflection   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1
+   ComboName=ELS-04   CaseType="Linear Static"   CaseName=EN_IMP_G_U   ScaleFactor=1
+   ComboName=ELS-04   CaseType="Linear Static"   CaseName=EN_VSPU   ScaleFactor=1
+   ComboName=ELS-05   ComboType="Linear Add"   AutoDesign=No   SteelDesign=Deflection   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1
+   ComboName=ELS-05   CaseType="Linear Static"   CaseName=EN_IMP_G_U   ScaleFactor=-1
+   ComboName=ELS-05   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_U   ScaleFactor=-1
+   ComboName=ELS-05   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_U   ScaleFactor=-1
+   ComboName=ELS-05   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=1
+   ComboName=ELS-05   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=1
+   ComboName=ELS-05   CaseType="Linear Static"   CaseName=EN_VSNU   ScaleFactor=1
+   ComboName=ELS-06   ComboType="Linear Add"   AutoDesign=No   SteelDesign=Deflection   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1
+   ComboName=ELS-06   CaseType="Linear Static"   CaseName=EN_H50_N2_U   ScaleFactor=-1
+   ComboName=ELS-06   CaseType="Linear Static"   CaseName=EN_H_N1_U   ScaleFactor=-1
+   ComboName=ELS-06   CaseType="Linear Static"   CaseName=EN_IMP_G_U   ScaleFactor=-1
+   ComboName=ELS-06   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_U   ScaleFactor=-1
+   ComboName=ELS-06   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_U   ScaleFactor=-1
+   ComboName=ELS-06   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=1
+   ComboName=ELS-06   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=1
+   ComboName=ELS-07   ComboType="Linear Add"   AutoDesign=No   SteelDesign=Deflection   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1
+   ComboName=ELS-07   CaseType="Linear Static"   CaseName=EN_H50_N1_U   ScaleFactor=-1
+   ComboName=ELS-07   CaseType="Linear Static"   CaseName=EN_H_N2_U   ScaleFactor=-1
+   ComboName=ELS-07   CaseType="Linear Static"   CaseName=EN_IMP_G_U   ScaleFactor=-1
+   ComboName=ELS-07   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_U   ScaleFactor=-1
+   ComboName=ELS-07   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_U   ScaleFactor=-1
+   ComboName=ELS-07   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=1
+   ComboName=ELS-07   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=1
+   ComboName=ELS-08   ComboType="Linear Add"   AutoDesign=No   SteelDesign=Deflection   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1
+   ComboName=ELS-08   CaseType="Linear Static"   CaseName=EN_IMP_G_U   ScaleFactor=-1
+   ComboName=ELS-08   CaseType="Linear Static"   CaseName=EN_VSNU   ScaleFactor=1
+   ComboName=ELS-09   ComboType="Linear Add"   AutoDesign=No   SteelDesign=Deflection   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1
+   ComboName=ELS-09   CaseType="Linear Static"   CaseName=EN_IMP_G_V   ScaleFactor=1
+   ComboName=ELS-09   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_V   ScaleFactor=1
+   ComboName=ELS-09   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_V   ScaleFactor=1
+   ComboName=ELS-09   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=1
+   ComboName=ELS-09   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=1
+   ComboName=ELS-09   CaseType="Linear Static"   CaseName=EN_VSPV   ScaleFactor=1
+   ComboName=ELS-10   ComboType="Linear Add"   AutoDesign=No   SteelDesign=Deflection   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1
+   ComboName=ELS-10   CaseType="Linear Static"   CaseName=EN_H50_N2_V   ScaleFactor=1
+   ComboName=ELS-10   CaseType="Linear Static"   CaseName=EN_H_N1_V   ScaleFactor=1
+   ComboName=ELS-10   CaseType="Linear Static"   CaseName=EN_IMP_G_V   ScaleFactor=1
+   ComboName=ELS-10   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_V   ScaleFactor=1
+   ComboName=ELS-10   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_V   ScaleFactor=1
+   ComboName=ELS-10   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=1
+   ComboName=ELS-10   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=1
+   ComboName=ELS-11   ComboType="Linear Add"   AutoDesign=No   SteelDesign=Deflection   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1
+   ComboName=ELS-11   CaseType="Linear Static"   CaseName=EN_H50_N1_V   ScaleFactor=1
+   ComboName=ELS-11   CaseType="Linear Static"   CaseName=EN_H_N2_V   ScaleFactor=1
+   ComboName=ELS-11   CaseType="Linear Static"   CaseName=EN_IMP_G_V   ScaleFactor=1
+   ComboName=ELS-11   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_V   ScaleFactor=1
+   ComboName=ELS-11   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_V   ScaleFactor=1
+   ComboName=ELS-11   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=1
+   ComboName=ELS-11   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=1
+   ComboName=ELS-12   ComboType="Linear Add"   AutoDesign=No   SteelDesign=Deflection   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1
+   ComboName=ELS-12   CaseType="Linear Static"   CaseName=EN_IMP_G_V   ScaleFactor=1
+   ComboName=ELS-12   CaseType="Linear Static"   CaseName=EN_VSPV   ScaleFactor=1
+   ComboName=ELS-13   ComboType="Linear Add"   AutoDesign=No   SteelDesign=Deflection   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1
+   ComboName=ELS-13   CaseType="Linear Static"   CaseName=EN_IMP_G_V   ScaleFactor=-1
+   ComboName=ELS-13   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_V   ScaleFactor=-1
+   ComboName=ELS-13   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_V   ScaleFactor=-1
+   ComboName=ELS-13   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=1
+   ComboName=ELS-13   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=1
+   ComboName=ELS-13   CaseType="Linear Static"   CaseName=EN_VSNV   ScaleFactor=1
+   ComboName=ELS-14   ComboType="Linear Add"   AutoDesign=No   SteelDesign=Deflection   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1
+   ComboName=ELS-14   CaseType="Linear Static"   CaseName=EN_H50_N2_V   ScaleFactor=-1
+   ComboName=ELS-14   CaseType="Linear Static"   CaseName=EN_H_N1_V   ScaleFactor=-1
+   ComboName=ELS-14   CaseType="Linear Static"   CaseName=EN_IMP_G_V   ScaleFactor=-1
+   ComboName=ELS-14   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_V   ScaleFactor=-1
+   ComboName=ELS-14   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_V   ScaleFactor=-1
+   ComboName=ELS-14   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=1
+   ComboName=ELS-14   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=1
+   ComboName=ELS-15   ComboType="Linear Add"   AutoDesign=No   SteelDesign=Deflection   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1
+   ComboName=ELS-15   CaseType="Linear Static"   CaseName=EN_H50_N1_V   ScaleFactor=-1
+   ComboName=ELS-15   CaseType="Linear Static"   CaseName=EN_H_N2_V   ScaleFactor=-1
+   ComboName=ELS-15   CaseType="Linear Static"   CaseName=EN_IMP_G_V   ScaleFactor=-1
+   ComboName=ELS-15   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N1_V   ScaleFactor=-1
+   ComboName=ELS-15   CaseType="Linear Static"   CaseName=EN_IMP_Q1_N2_V   ScaleFactor=-1
+   ComboName=ELS-15   CaseType="Linear Static"   CaseName=EN_Q1_N1   ScaleFactor=1
+   ComboName=ELS-15   CaseType="Linear Static"   CaseName=EN_Q1_N2   ScaleFactor=1
+   ComboName=ELS-16   ComboType="Linear Add"   AutoDesign=No   SteelDesign=Deflection   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1
+   ComboName=ELS-16   CaseType="Linear Static"   CaseName=EN_IMP_G_V   ScaleFactor=-1
+   ComboName=ELS-16   CaseType="Linear Static"   CaseName=EN_VSNV   ScaleFactor=1
+
+TABLE:  "PREFERENCES - STEEL DESIGN - AISC 360-16"
+   Provision=ASD   AnalMethod="Direct Analysis"
+
+END TABLE DATA

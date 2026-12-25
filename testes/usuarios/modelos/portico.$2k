@@ -1,0 +1,72 @@
+File portico.$2k gravado pelo opensees-interface (N, mm)
+
+TABLE:  "PROGRAM CONTROL"
+   ProgramName=SAP2000   Version=24.0.0   CurrUnits="N, mm, C"   SteelCode="AISC 360-16"
+
+TABLE:  "JOINT COORDINATES"
+   Joint=1   CoordSys=GLOBAL   CoordType=Cartesian   XorR=0   Y=0   Z=0   SpecialJt=Yes
+   Joint=2   CoordSys=GLOBAL   CoordType=Cartesian   XorR=0   Y=0   Z=4000   SpecialJt=Yes
+   Joint=3   CoordSys=GLOBAL   CoordType=Cartesian   XorR=6000   Y=0   Z=4000   SpecialJt=Yes
+   Joint=4   CoordSys=GLOBAL   CoordType=Cartesian   XorR=6000   Y=0   Z=0   SpecialJt=Yes
+
+TABLE:  "JOINT RESTRAINT ASSIGNMENTS"
+   Joint=1   U1=Yes   U2=Yes   U3=Yes   R1=Yes   R2=Yes   R3=Yes
+   Joint=4   U1=Yes   U2=Yes   U3=Yes   R1=Yes   R2=Yes   R3=Yes
+
+TABLE:  "MATERIAL PROPERTIES 01 - GENERAL"
+   Material=A36   Type=Steel   SymType=Isotropic
+
+TABLE:  "MATERIAL PROPERTIES 02 - BASIC MECHANICAL PROPERTIES"
+   Material=A36   UnitWeight=7.69729e-05   UnitMass=7.849051409e-09   E1=199947.9788   G12=76903.06877   U12=0.3   A1=1.17e-05
+
+TABLE:  "MATERIAL PROPERTIES 03A - STEEL DATA"
+   Material=A36   Fy=248.2113   Fu=399.896   EffFy=273.03243   EffFu=439.8856
+
+TABLE:  "FRAME SECTION PROPERTIES 01 - GENERAL"
+   SectionName=W150X29.8   Material=A36   Shape="I/Wide Flange"   t3=157   t2=153   tf=9.27   tw=6.6   t2b=153   tfb=9.27   Area=3790   I33=17200000   I22=5540000   TorsConst=99900   AS2=1036.2   AS3=2363.85   S33Top=220000   S33Bot=220000   Z33=246000   Z22=110000   Cw=3.03e+10   S22Left=72300   S22Right=72300   FromFile=Yes   SectInFile=W150X29.8   FileName="C:\Program Files\Computers and Structures\SAP2000 26\Property Libraries\Sections\AISC16M.xml"
+
+TABLE:  "CONNECTIVITY - FRAME"
+   Frame=1   JointI=1   JointJ=2   IsCurved=No
+   Frame=2   JointI=2   JointJ=3   IsCurved=No
+   Frame=3   JointI=3   JointJ=4   IsCurved=No
+
+TABLE:  "FRAME SECTION ASSIGNMENTS"
+   Frame=1   AutoSelect=N.A.   AnalSect=W150X29.8   MatProp=Default
+   Frame=2   AutoSelect=N.A.   AnalSect=W150X29.8   MatProp=Default
+   Frame=3   AutoSelect=N.A.   AnalSect=W150X29.8   MatProp=Default
+
+TABLE:  "FRAME AUTO MESH ASSIGNMENTS"
+   Frame=1   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=2   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=3   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+
+TABLE:  "LOAD PATTERN DEFINITIONS"
+   LoadPat=DEAD   DesignType=Live   SelfWtMult=1
+   LoadPat=LIVE   DesignType=Other   SelfWtMult=0
+
+TABLE:  "LOAD CASE DEFINITIONS"
+   Case=DEAD   Type=LinStatic   InitialCond=Zero   DesTypeOpt="Prog Det"   DesignType=Dead   RunCase=Yes
+   Case=LIVE   Type=LinStatic   InitialCond=Zero   DesTypeOpt="Prog Det"   DesignType=Other   RunCase=Yes
+
+TABLE:  "CASE - STATIC 1 - LOAD ASSIGNMENTS"
+   Case=DEAD   LoadType="Load pattern"   LoadName=DEAD   LoadSF=1
+   Case=LIVE   LoadType="Load pattern"   LoadName=LIVE   LoadSF=1
+
+TABLE:  "MASS SOURCE"
+   MassSource=MSSSRC1   Elements=Yes   Masses=No   Loads=No   IsDefault=Yes
+
+TABLE:  "FRAME LOADS - DISTRIBUTED"
+   Frame=2   LoadPat=LIVE   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=AbsDist   RelDistA=0   RelDistB=1   AbsDistA=0   AbsDistB=6000   FOverLA=1   FOverLB=1
+
+TABLE:  "COMBINATION DEFINITIONS"
+   ComboName=NBR-01   ComboType="Linear Add"   AutoDesign=No   SteelDesign=Strength   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1.5
+   ComboName=NBR-01   CaseType="Linear Static"   CaseName=LIVE   ScaleFactor=0.75
+   ComboName=NBR-02   ComboType="Linear Add"   AutoDesign=No   SteelDesign=Strength   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=0.75
+   ComboName=NBR-02   CaseType="Linear Static"   CaseName=LIVE   ScaleFactor=1.5
+   ComboName=ELS-01   ComboType="Linear Add"   AutoDesign=No   SteelDesign=Deflection   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1
+   ComboName=ELS-01   CaseType="Linear Static"   CaseName=LIVE   ScaleFactor=1
+
+TABLE:  "PREFERENCES - STEEL DESIGN - AISC 360-16"
+   Provision=ASD   AnalMethod="Direct Analysis"
+
+END TABLE DATA

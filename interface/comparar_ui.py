@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, 
                                QVBoxLayout)
 
 from nucleo.normas import NORMAS, metodo_do_modelo, norma_do_modelo
+from interface.tema import ajuda as ajuda_tema
 
 
 class DialogoVerificar(QDialog):
@@ -37,7 +38,7 @@ class DialogoVerificar(QDialog):
         v.addLayout(f)
         self.lb_nota = QLabel()
         self.lb_nota.setWordWrap(True)
-        self.lb_nota.setStyleSheet("color: #555")
+        ajuda_tema(self.lb_nota)
         v.addWidget(self.lb_nota)
         self._m, self._atual = m, atual
         self.lista.currentItemChanged.connect(lambda *_: self._norma_mudou())

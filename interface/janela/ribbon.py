@@ -62,9 +62,14 @@ class RibbonMixin(PaineisMixin):
                    "alinhamento (topo, centro…) e rotação", "M"))      # 22/dez: Membro por coordenadas veio para cá
         botoes_soldagem(self, p, c)                            # Chapa, Tratamento de canto
         p.separador()
-        # Seções, Barras e Tabela de áreas saíram da faixa (16/dez): são abas do painel direito (botão Painel direito)
+        # Barras e Tabela de áreas saíram da faixa (16/dez): são abas do painel direito (botão Painel direito)
         p.grande(c("material", "Materiais", lambda: self.abrir_pm("material"),
                    "Escolha o material e clique nos perfis"))
+        # Seções e Norma na ordem do projeto (UX A16, 25/dez): geometria → seções/material → norma → apoios → cargas
+        p.grande(c("secao", "Seções", lambda: self.editor.editar("Seções"),
+                   "Seções (perfis) do modelo: criar, editar e trocar (painel à esquerda; tabela no painel Modelo)"))
+        p.grande(c("norma", "Norma e parâmetros", lambda: self.editor.editar("Norma"),
+                   "Norma, método, parâmetros (presets) e geração de combinações (painel à esquerda)"))
         # Áreas virou a Chapa / Área (16/dez): De = esboço ou barras clicadas; tipo na análise vai de só carga a casca
         p.separador()
         self.ac_perfis = c("estr_perfil", "Estrutura: perfis", lambda: None,
@@ -122,9 +127,7 @@ class RibbonMixin(PaineisMixin):
         p.grande(self.ac_rodar)
         botao_otimizada(self, p, c)                            # Análise otimizada (22/dez); Relatório: só na aba 7
         p.separador()
-        p.coluna([c("norma", "Norma e parâmetros", lambda: self.editor.editar("Norma"),
-                    "Norma, método, parâmetros (presets) e geração de combinações (painel à esquerda)"),
-                  c("tabela", "Nós", lambda: self.mostrar_aba("Nós"), "Tabela de nós"),
+        p.coluna([c("tabela", "Nós", lambda: self.mostrar_aba("Nós"), "Tabela de nós"),
                   c("tabela", "Exibição", lambda: (self._docks["Exibição"].show(), self._docks["Exibição"].raise_()),
                     "Vista, escala da deformada, textos"),
                   c("opcoes_grafico", "Opções do gráfico", self.opcoes_grafico,

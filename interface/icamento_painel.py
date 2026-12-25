@@ -14,6 +14,7 @@ from interface.esboco.paineis import _cabecalho, _spin, botao_recarregar, estrei
 from interface.icamento_criterios_ui import GrupoCriterios, _rotulo, eh_pacote, normas
 from interface.lingas_ui import GrupoLinga
 from nucleo import icamento as I
+from interface.tema import ajuda as ajuda_tema
 
 AJUDA = ("Clique nos NÓS da vista para pôr/tirar os pontos de amarração (olhais) — ou digite o nó. A vista mostra o "
          "CG, o gancho e as lingas com o ângulo e o comprimento. ✓ grava o esboço 3D \"Içamento\" e gera o modelo "
@@ -41,7 +42,7 @@ class PainelIcamento(QWidget):
         self.bt_recarregar = botao_recarregar(h, self.recarregar)
         v.addLayout(h)
         self.lb_ajuda = _rotulo(AJUDA)
-        self.lb_ajuda.setStyleSheet("color: #9aa5ad; font-size: 8pt;")
+        ajuda_tema(self.lb_ajuda, "font-size: 8pt;")
         v.addWidget(self.lb_ajuda)
         v.addWidget(self._grupo_olhais())
         g = QGroupBox("Prévia")

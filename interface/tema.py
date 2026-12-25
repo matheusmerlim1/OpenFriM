@@ -16,6 +16,9 @@ TEMAS = {
     "caesar": {"nome": "CAESAR II", "fundo": "white", "fundo_topo": None, "texto": "black", "rotulo_fundo": "white",
                "texto_rgb": (0.0, 0.0, 0.0), "barra": "#7b9cc2", "barra_perfil": "#8eaacb"},
 }
+# texto de ajuda dos painéis (UX A08/A09, 25/dez): #555 fixo dava 1,85:1 no escuro e #8a949c/#9aa5ad 2,3–2,8:1 no
+# claro; estas cores dão ≥ 4,5:1 (WCAG AA) nos fundos de janela de cada tema (test_ux_contraste)
+AJUDA = {"claro": "#56606a", "escuro": "#b4bdc3"}
 ESTILO_STATUS_CAESAR = "QStatusBar { background: #8dc63f; color: white; } QStatusBar QLabel { color: white; }"
 PADRAO = "claro"
 
@@ -58,6 +61,30 @@ def refazer_paleta(app) -> None:
     for w in app.allWidgets():
         if not w.testAttribute(Qt.WidgetAttribute.WA_SetPalette):
             QApplication.sendEvent(w, QEvent(QEvent.Type.ApplicationPaletteChange))
+    repintar_ajudas(app)
+
+
+def cor_ajuda(app=None) -> str:
+    """Cor do texto de ajuda para o tema que está na tela."""
+    from PySide6.QtWidgets import QApplication
+    app = app or QApplication.instance()
+    return AJUDA["escuro" if app is not None and escuro_na_tela(app) else "claro"]
+
+
+def ajuda(lb, extra: str = ""):
+    """Rótulo de ajuda na cor do tema (refeita ao trocar de tema). 'extra' = mais estilo (ex. 'font-size: 8pt;')."""
+    lb.setProperty("ajuda_tema", extra)
+    lb.setStyleSheet(f"color: {cor_ajuda()}; {extra}".strip())
+    return lb
+
+
+def repintar_ajudas(app) -> None:
+    """Rótulos marcados por ajuda() com a cor do tema atual."""
+    cor = cor_ajuda(app)
+    for w in app.allWidgets():
+        extra = w.property("ajuda_tema")
+        if extra is not None:
+            w.setStyleSheet(f"color: {cor}; {extra}".strip())
 
 
 def paleta_escura():

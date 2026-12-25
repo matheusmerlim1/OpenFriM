@@ -8,6 +8,7 @@ from interface.janela.detalhes_verif import tem_detalhes
 from interface.janela.rodada_barra import rodada_da_barra
 from interface.janela.soltar_estilo import ouvir_soltar
 from interface.janela.teclado import TecladoMixin
+from interface.numero_tela import num, pela_opcao, sig
 
 
 COLUNAS_ESTACAO = ["Estação (mm)", "P (kN)", "V2 (kN)", "V3 (kN)", "T (kN·m)", "M2 (kN·m)", "M3 (kN·m)"]
@@ -268,18 +269,18 @@ class MouseMixin(TecladoMixin):
         uL = g.unidade("comprimento")
         jt = self.proj.sap.juntas
         L = float(g.converter(np.linalg.norm(jt[b["j"]] - jt[b["i"]]), "comprimento"))
-        txt = (f"<b>Barra {frame}</b> — {b['secao']}, L = {L:.6g} {uL}".replace(".", ",")
-               + f", nós {b['i']}→{b['j']}")
+        txt = (f"<b>Barra {frame}</b> — {b['secao']}, L = {sig(L)} {uL}"     # separador do idioma (UX A12);
+               + f", nós {b['i']}→{b['j']}")                          # o nome da seção fica como está
         if b.get("rel_i") or b.get("rel_j"):                # liberações e molas, na unidade escolhida
             from nucleo.molas_unidades import texto_barra
-            txt += "<br>Liberações: " + texto_barra(b, g, lambda x: f"{x:.4g}".replace(".", ","))
+            txt += "<br>Liberações: " + texto_barra(b, g, lambda x: sig(x, 4))
         if frame in self.aisc:
             r = self.aisc[frame]
             cor = "#c62828" if r["razao"] > 1 else "#2e7d32"
             txt += (f"<br>{r.get('norma', 'AISC 360-16')} ({r['metodo']}): "
-                    f"<b style='color:{cor}'>razão {r['razao']:.3f}</b> — "
+                    f"<b style='color:{cor}'>razão {num(r['razao'])}</b> — "
                     f"{r['eq']}, {r['combo']}, x = "
-                    + f"{float(g.converter(r['estacao'], 'comprimento')):.6g} {uL}".replace(".", ","))
+                    + f"{sig(float(g.converter(r['estacao'], 'comprimento')))} {uL}")
         rod, passo = rodada_da_barra(self, frame)              # sem a combinação de cima: a que governa (23/dez)
         self.tb_est.setRowCount(0)
         if rod is not None:
@@ -290,7 +291,7 @@ class MouseMixin(TecladoMixin):
             self.tb_est.setHorizontalHeaderLabels([c for c, _ in cols])
             for i, r in enumerate(lin):
                 for j, k in enumerate(("Station", "P", "V2", "V3", "T", "M2", "M3")):
-                    self.tb_est.setItem(i, j, QTableWidgetItem(f"{r[k] * cols[j][1]:.6g}".replace(".", ",")))
+                    self.tb_est.setItem(i, j, QTableWidgetItem(pela_opcao(r[k] * cols[j][1], g)))
             from interface.tabela_colunas import ajustar
             ajustar(self.tb_est)
         self.lb_barra.setText(txt)

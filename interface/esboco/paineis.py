@@ -8,6 +8,7 @@ from interface.esboco_dialogos import PainelMultiplo, PainelPropriedades, Painel
 from nucleo import esboco as S
 from interface.esboco.constantes import ACOES, FERRAMENTAS
 from interface.icones import icone
+from interface.tema import ajuda as ajuda_tema
 
 
 def _cabecalho(titulo: str, ok, cancelar) -> tuple[QHBoxLayout, QLabel]:
@@ -132,7 +133,7 @@ class PainelEsboco(QWidget):
         v.addLayout(h)
         self.lb_ajuda = QLabel()
         self.lb_ajuda.setWordWrap(True)
-        self.lb_ajuda.setStyleSheet("color: #9aa5ad; font-size: 8pt;")
+        ajuda_tema(self.lb_ajuda, "font-size: 8pt;")
         v.addWidget(self.lb_ajuda)
 
         self.g_prop, gv = _grupo("Propriedades", QVBoxLayout)        # clicou numa entidade: Propriedades da linha

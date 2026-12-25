@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, 
     QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton, QSpinBox,
     QToolButton, QVBoxLayout, QWidget)
 from nucleo import esboco_rel as R
+from interface.tema import ajuda as ajuda_tema
 
 
 COR_ESTADO = {k: PALETA_CLARA[k] for k in ("sub", "def", "conf")}   # fundo escuro: esboco/cores.py
@@ -50,7 +51,7 @@ class PainelRelacoes(QWidget):
         v.addWidget(self.lb_estado)
         self.lb_sel = QLabel("Seleção: —")
         self.lb_sel.setWordWrap(True)
-        self.lb_sel.setStyleSheet("color: #9aa5ad; font-size: 8pt;")
+        ajuda_tema(self.lb_sel, "font-size: 8pt;")
         v.addWidget(self.lb_sel)
         self.grade = QGridLayout()
         self.grade.setSpacing(2)
@@ -177,7 +178,7 @@ class DialogoDeslocar(QDialog):
         v.addLayout(f)
         dica = QLabel("Linhas encadeadas: os cantos do contorno deslocado ficam unidos; arcos mudam de raio.")
         dica.setWordWrap(True)
-        dica.setStyleSheet("color: #9aa5ad; font-size: 8pt;")
+        ajuda_tema(dica, "font-size: 8pt;")
         v.addWidget(dica)
         _botoes(self, v)
 
@@ -244,7 +245,7 @@ class DialogoPadraoCircular(QDialog):
         v.addLayout(f)
         dica = QLabel("Centro: o ponto selecionado (se houver) ou a origem do plano. 360° = volta inteira.")
         dica.setWordWrap(True)
-        dica.setStyleSheet("color: #9aa5ad; font-size: 8pt;")
+        ajuda_tema(dica, "font-size: 8pt;")
         v.addWidget(dica)
         _botoes(self, v)
 

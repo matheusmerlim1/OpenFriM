@@ -58,6 +58,7 @@ def desinstalar():
     para a função errada (_Modelo.headerData chamando QTreeWidget.setHeaderLabel) e o processo caía."""
     _ligado[0] = False
     I.definir("pt")
+    _tradutor_qt(None, "pt")
 
 
 def trocar(cls, nome: str, fabrica):
@@ -100,6 +101,23 @@ def mostrar(obj, s):
     return r
 
 
+def exibir(obj, nome: str, tela: str, original: str):
+    """Põe 'tela' (já traduzido e formatado) pelo método original do Qt, sem traduzir de novo, e guarda 'original'
+    para o getter (UX A02: rótulo da faixa quebrado em 2 linhas ANTES de traduzir saía traduzido por linha —
+    "Cota\ninteligente" → "Dimension\ninteligente")."""
+    for cls in type(obj).__mro__:
+        f = _originais.get((cls, nome))
+        if f is not None:
+            break
+    else:
+        f = getattr(type(obj), nome)
+    f(obj, tela)
+    try:
+        obj.__dict__.setdefault("_idioma_pt", {})[tela] = original
+    except (AttributeError, TypeError):
+        pass
+
+
 def voltar(obj, s):
     """Texto exibido → original em português (do objeto; senão o mapa geral)."""
     if not isinstance(s, str) or not s:
@@ -111,22 +129,11 @@ def voltar(obj, s):
 
 
 def _tradutor_qt(app, cod: str):
-    """Botões padrão do Qt (OK/Cancel…) no idioma: tira o tradutor pt_BR e põe o do idioma, se houver."""
+    """Botões padrão do Qt (OK/Cancel…) no idioma (interface/tradutor_qt.py)."""
     try:
-        from PySide6.QtCore import QLibraryInfo, QTranslator
         from PySide6.QtWidgets import QApplication
-        app = app or QApplication.instance()
-        if app is None:
-            return
-        velho = getattr(app, "_tradutor", None)
-        if velho is not None:
-            app.removeTranslator(velho)
-            app._tradutor = None
-        if cod != "en":
-            tr = QTranslator(app)
-            if tr.load(f"qtbase_{cod}", QLibraryInfo.path(QLibraryInfo.TranslationsPath)):
-                app.installTranslator(tr)
-                app._tradutor = tr
+        from interface import tradutor_qt
+        tradutor_qt.instalar(app or QApplication.instance(), cod)
     except Exception:  # noqa: BLE001 — só os botões padrão do Qt
         pass
 

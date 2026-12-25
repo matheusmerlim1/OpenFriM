@@ -288,6 +288,6 @@ def ligar(pilha, doca=None, *outras) -> None:
     for d in (doca, *outras):
         if d is not None:
             if d is not doca and d.widget() is not None:
-                adaptar(d.widget())
+                adaptar(_alvo(d.widget()))                # dentro da rolagem (Exibição, UX A01)
             d.setMinimumWidth(LARGURA_MIN)
     _pisos()

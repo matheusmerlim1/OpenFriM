@@ -6,6 +6,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QComboBox, QDialog, QFormLayout, QGridLayout, QGroupBox, QLabel, QLineEdit, QMessageBox,
     QVBoxLayout, QWidget)
 from interface.editor_abas.util import Tabela, botao, combo, escrever_fatores
+from interface.tema import ajuda as ajuda_tema
 
 
 class CombosNormaMixin:
@@ -123,7 +124,7 @@ class CombosNormaMixin:
         f.addRow(self.bt_sugestao)
         self.lb_preset = QLabel()
         self.lb_preset.setWordWrap(True)
-        self.lb_preset.setStyleSheet("color: #555")
+        ajuda_tema(self.lb_preset)
         f.addRow(self.lb_preset)
         nota = QLabel("Barras de perfil I, U, tubo circular e perfil composto (NBR); cantoneira na AISC 360 e NBR "
                       "14762; tubo retangular na AISC 360 e DNV. K = 1 e comprimento destravado = comprimento da barra, salvo a opção acima. São usadas as combinações marcadas 'Verificar aço' na aba Combinações.")

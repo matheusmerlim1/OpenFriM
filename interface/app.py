@@ -243,11 +243,8 @@ def aplicar_estilo(app: QApplication) -> str:
     familia = next((f for f in ("Segoe UI Variable Text", "Segoe UI") if f in QFontDatabase.families()), None)
     if familia:
         app.setFont(QFont(familia, 9))
-    from PySide6.QtCore import QLibraryInfo, QTranslator
-    tr = QTranslator(app)                                 # botões padrão do Qt em português (Salvar, Descartar…)
-    if tr.load("qtbase_pt_BR", QLibraryInfo.path(QLibraryInfo.TranslationsPath)):
-        app.installTranslator(tr)
-        app._tradutor = tr
+    from interface import tradutor_qt                     # botões padrão do Qt em português (Cancelar, Fechar…)
+    tradutor_qt.instalar(app, "pt")
     return estilo
 
 

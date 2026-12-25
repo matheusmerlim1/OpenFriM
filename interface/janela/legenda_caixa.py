@@ -3,6 +3,11 @@
 A caixa é o vtkLegendBoxActor do pyvista (add_legend); por cima vai um vtkBorderWidget: clicar dentro da legenda e
 arrastar move a caixa, e a posição solta fica salva em cfg "grafico/<chave>_pos" (fração da vista, canto inferior
 esquerdo). Imagens geradas e vistas fora da tela só desenham a caixa, na posição salva.
+
+Contraste (UX A10, 25/dez): o texto de cada entrada saía na cor da entrada (amarelo sobre branco 1,35:1, azul-claro
+2,31:1) e a caixa era branca também no tema escuro. Agora a cor fica só no símbolo (escalares do símbolo) e o texto
+e o fundo seguem o fundo da vista (texto/rotulo_fundo do tema claro ou escuro de interface.tema: vista, print da
+janela e figuras exportadas acertam sozinhos).
 """
 from __future__ import annotations
 
@@ -40,11 +45,37 @@ def soltar(jan) -> None:
     jan._w_caixas = {}
 
 
+def _fundo_escuro(pl) -> bool:
+    try:
+        r, g, b = pl.renderer.GetBackground()
+    except Exception:  # noqa: BLE001 — sem renderer: claro
+        return False
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.4
+
+
+def cor_so_no_simbolo(leg, entradas, face: str, texto) -> None:
+    """Símbolo com a cor da entrada (escalares RGB) e texto na cor do tema, legível em qualquer cor de entrada."""
+    import numpy as np
+    from pyvista import Color
+    from pyvista.plotting.renderer import make_legend_face
+    for i, (_, cor) in enumerate(entradas):
+        simb = make_legend_face(face).copy()
+        simb.point_data["cor"] = np.tile(np.array(Color(cor).int_rgb, dtype=np.uint8), (simb.n_points, 1))
+        simb.point_data.active_scalars_name = "cor"
+        leg.SetEntrySymbol(i, simb)
+        leg.SetEntryColor(i, -1.0, -1.0, -1.0)             # cor negativa: o texto usa a propriedade de texto
+    leg.ScalarVisibilityOn()
+    leg.GetEntryTextProperty().SetColor(*Color(texto).float_rgb)
+
+
 def legenda_caixa(jan, pl, entradas, face: str, tam, chave: str, interactor=None):
     """Desenha a legenda de caixa e, na vista principal com mouse, a deixa arrastável. Devolve o ator (ou None)."""
-    leg = pl.add_legend(entradas, bcolor="white", face=face, size=tam, loc="lower right")
+    from interface import tema as T
+    cores = T.cores("escuro" if _fundo_escuro(pl) else "claro")
+    leg = pl.add_legend(entradas, bcolor=cores["rotulo_fundo"], face=face, size=tam, loc="lower right")
     if leg is None:
         return None
+    cor_so_no_simbolo(leg, entradas, face, cores["texto"])
     pos = posicao(jan.cfg, chave)
     if pos:
         leg.SetPosition(*pos)

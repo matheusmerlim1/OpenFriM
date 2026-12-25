@@ -11,6 +11,8 @@ from PySide6.QtGui import QAction, QBrush, QColor
 from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QHeaderView, QLabel, QMessageBox, QTableWidget,
                                QTableWidgetItem, QVBoxLayout)
 
+from interface.numero_tela import num
+
 TITULO = "Analisar chumbador"
 COLUNAS = ["Apoio", "Chumbador", "Combinação", "Nua (kN)", "Vua (kN)", "Razão", "Governa", "Situação", "Observação"]
 VERDE, VERMELHO = QColor("#c8e6c9"), QColor("#ffcdd2")
@@ -91,8 +93,7 @@ def _janela(j, lin: list[list]) -> QDialog:
     for i, r in enumerate(lin):
         cor = QBrush(VERDE if r[7] == "ATENDE" else VERMELHO)
         for k, v in enumerate(r):
-            it = QTableWidgetItem(f"{v:.3f}".replace(".", ",") if k == 5 else
-                                  f"{v:.2f}".replace(".", ",") if isinstance(v, float) else str(v))
+            it = QTableWidgetItem(num(v, 3) if k == 5 else num(v, 2) if isinstance(v, float) else str(v))
             if k in (5, 7):
                 it.setBackground(cor)
             tb.setItem(i, k, it)

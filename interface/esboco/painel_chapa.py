@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QComboBox, QFormLayout, QGroupBox, QHBoxLayout, Q
 from interface.esboco.paineis import _cabecalho, botao_recarregar, _spin
 from nucleo import areas as AR
 from nucleo import chapas as CH
+from interface.tema import ajuda as ajuda_tema
 
 BARRAS = "__barras__"            # item de "De": a chapa sai das barras clicadas (a antiga Área)
 
@@ -32,7 +33,7 @@ class PainelChapa(QWidget):
         self.lb_ajuda = QLabel("Contornos fechados de um esboço (ou das barras clicadas) × espessura. Clique dentro "
                                "de uma região na vista para escolher ou tirar.")
         self.lb_ajuda.setWordWrap(True)
-        self.lb_ajuda.setStyleSheet("color: #555;")
+        ajuda_tema(self.lb_ajuda)
         v.addWidget(self.lb_ajuda)
         g = QGroupBox("De")
         f = QFormLayout(g)
@@ -43,7 +44,7 @@ class PainelChapa(QWidget):
         f.addRow("Esboço", self.cb_esboco)
         self.lb_barras = QLabel("Clique nas barras que fecham o contorno.")
         self.lb_barras.setWordWrap(True)
-        self.lb_barras.setStyleSheet("color: #555;")
+        ajuda_tema(self.lb_barras)
         f.addRow(self.lb_barras)
         v.addWidget(g)
         g = QGroupBox("Direção 1")
