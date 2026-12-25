@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import re
 import uuid
+from collections import deque
 from contextlib import contextmanager
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -38,6 +39,8 @@ LARGURA_PAGINA = 750      # largura útil de uma A4 retrato com margens padrão
 ESPACO = 9                # espaço vertical entre regiões
 VERSAO_SMATH = "1.5.0.9678"
 VERSAO_PLUGINS = "1.75.9678.0"
+MAX_THREADS_FIGURA = 4    # figuras reduzidas/comprimidas em paralelo (r34; Pillow solta o GIL)
+MB_FIGURA = 60.0          # memória de uma figura em trabalho (1600 × 1000 RGBA + reduzida + PNG)
 
 
 def _grade(y: float) -> int:
@@ -60,6 +63,19 @@ def _altura_texto(texto: str, largura: int, tam_fonte: int = 10) -> int:
     return int(8 + linhas * int(tam_fonte * 1.6))
 
 
+def _figura_b64(dados: bytes, w: int, h: int) -> str:
+    """O XML interno da região de figura: a imagem em RGB reduzida a w × h (LANCZOS) e em PNG otimizado, base64."""
+    import base64
+    import io
+    from PIL import Image
+    with Image.open(io.BytesIO(dados)) as im:
+        im = im.convert("RGB").resize((w, h), Image.LANCZOS)
+    buf = io.BytesIO()
+    im.save(buf, "PNG", optimize=True)
+    b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+    return f'<picture><raw format="png" encoding="base64">{b64}</raw></picture>'
+
+
 class _Regiao:
     """Uma região já posicionada; sabe se serializar em XML."""
 
@@ -72,6 +88,8 @@ class _Regiao:
         self.filhos = filhos
 
     def xml(self) -> str:
+        if not isinstance(self.xml_interno, str):       # figura comprimida numa thread (r34): espera o texto
+            self.xml_interno = self.xml_interno.result()
         if self.filhos is not None:  # área: só top, conteúdo aninhado
             corpo = self.xml_interno + "".join(f.xml() for f in self.filhos)
             return f'<region top="{self.top}" color="#000000">{corpo}</region>'
@@ -100,6 +118,8 @@ class Relatorio:
         self._y = 0
         self._pilha: list[list[_Regiao]] = [[]]   # pilha de listas (uma por área aberta)
         self._tem_figura = False
+        self._pool = None                         # threads das figuras (r34), criadas na 1ª figura
+        self._pend: deque = deque()               # figuras ainda em compressão, na ordem
         if titulo:
             self.titulo(titulo, nivel=1)
 
@@ -235,22 +255,41 @@ class Relatorio:
             self._y = max(self._y, _grade(fim_lateral + ESPACO))
 
     def _figura(self, arq, left: int, topo: int, larg: int) -> tuple[int, int]:
-        """Uma região de figura (PNG em base64) com no máximo `larg` px de largura. Devolve (largura, altura)."""
-        import base64
+        """Uma região de figura (PNG em base64) com no máximo `larg` px de largura. Devolve (largura, altura).
+        r34: o tamanho sai do cabeçalho na hora (a posição das regiões seguintes depende dele); reduzir e comprimir
+        (~15 ms por figura, 800 no relatório do andaime) vai para threads e o texto entra no xml() — os mesmos
+        bytes de antes."""
         import io
         from PIL import Image
-        with Image.open(arq) as im:
-            im = im.convert("RGB")
-            w = min(larg, im.width)
-            h = max(1, round(im.height * w / im.width))
-            im = im.resize((w, h), Image.LANCZOS)
-            buf = io.BytesIO()
-            im.save(buf, "PNG", optimize=True)
-        dados = base64.b64encode(buf.getvalue()).decode("ascii")
-        interno = f'<picture><raw format="png" encoding="base64">{dados}</raw></picture>'
+        dados = Path(arq).read_bytes()                   # uma leitura só (a thread usa estes bytes)
+        with Image.open(io.BytesIO(dados)) as im:
+            largura, altura = im.size
+        w = min(larg, largura)
+        h = max(1, round(altura * w / largura))
+        n = self._threads_figura()
+        if n <= 1:
+            interno = _figura_b64(dados, w, h)
+        else:
+            pend = self._pend
+            while pend and (pend[0].done() or len(pend) >= 2 * n):   # fila curta: os bytes lidos não acumulam
+                pend.popleft().result()
+            interno = self._pool_figura(n).submit(_figura_b64, dados, w, h)
+            pend.append(interno)
         self._pilha[-1].append(_Regiao(topo, h, interno, left=left, largura=w))
         self._tem_figura = True
         return w, h
+
+    def _threads_figura(self) -> int:
+        if self._pool is not None:                     # já decidido na 1ª figura
+            return MAX_THREADS_FIGURA
+        from nucleo.paralelo import trabalhadores
+        return min(MAX_THREADS_FIGURA, trabalhadores(MAX_THREADS_FIGURA, MB_FIGURA))
+
+    def _pool_figura(self, n: int):
+        if self._pool is None:
+            from concurrent.futures import ThreadPoolExecutor
+            self._pool = ThreadPoolExecutor(n, thread_name_prefix="smath_fig")
+        return self._pool
 
     # ------------------------------------------------------------ áreas
     @contextmanager
@@ -281,7 +320,13 @@ class Relatorio:
     def xml(self) -> str:
         if len(self._pilha) != 1:
             raise RuntimeError("há uma área aberta (with r.area(...)) que não foi fechada")
-        regioes = "".join(r.xml() for r in self._pilha[0])
+        try:
+            regioes = "".join(r.xml() for r in self._pilha[0])
+        finally:
+            if self._pool is not None:                 # figuras prontas: threads soltas
+                self._pool.shutdown(wait=True, cancel_futures=True)
+                self._pool = None
+                self._pend.clear()
         figura = (f'\n      <assembly name="PictureRegion" version="{VERSAO_PLUGINS}" '
                   'guid="06b5df04-393e-4be7-9107-305196fcb861" />') if self._tem_figura else ""
         # sem autor, NÃO gravar <metadata lang="por" /> vazio: o SMath abre a folha em branco (conferido no SMath 1.5)
