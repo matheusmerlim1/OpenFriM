@@ -12,6 +12,9 @@ DIRECOES = {"Gravity": GRAVIDADE, "X": np.array([1.0, 0, 0]), "Y": np.array([0, 
 FORCA = {"N": 1.0, "KN": 1e3, "KGF": 9.80665, "TONF": 9806.65, "LB": 4.4482216152605, "KIP": 4448.2216152605}
 COMPRIMENTO = {"MM": 1.0, "CM": 10.0, "M": 1000.0, "IN": 25.4, "FT": 304.8, "MICRON": 1e-3}
 MODS = ("AMod", "A2Mod", "A3Mod", "JMod", "I2Mod", "I3Mod", "MMod", "WMod")
+# os mesmos na tabela FRAME PROPERTY MODIFIERS do SAP2000 (a de seção usa os nomes de MODS): com os de MODS o SAP2000
+# só lia AMod e JMod da barra e a leitura perdia I22/I33/AS2/AS3/massa/peso de um .$2k do SAP2000 (25/dez)
+MODS_BARRA_SAP = ("AMod", "AS2Mod", "AS3Mod", "JMod", "I22Mod", "I33Mod", "MassMod", "WeightMod")
 G_SAP = 9806.65                     # mm/s² (o SAP2000 converte carga em massa com esta g)
 ACEL = "@acel:"                     # caso de aceleração: ("@acel:UX", aceleração em mm/s²)
 GDL = ("U1", "U2", "U3", "R1", "R2", "R3")

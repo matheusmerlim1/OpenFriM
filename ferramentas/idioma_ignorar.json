@@ -39,6 +39,7 @@
   "nucleo/opensees_molas.py",
   "nucleo/opensees_saida.py",
   "nucleo/sap/areas_sap.py",
+  "nucleo/sap/constantes.py",
   "nucleo/sap/leitura.py",
   "nucleo/sap/props_sap.py",
   "nucleo/sap_api.py",
