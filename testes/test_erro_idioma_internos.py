@@ -62,3 +62,15 @@ def test_interface_sem_texto_visivel_sem_traducao():
         falta = set(f["exato"]) | set(f["modelos"])
         ex, mo = cob.textos(raiz, pastas=("interface",))
         assert [s for s in ex + mo if s in falta] == [], cod
+
+
+def test_erros_de_referencia_traduzidos(monkeypatch):
+    """Mensagens de erro de referência do núcleo (nucleo/dependencias) em en/es (24/dez)."""
+    from nucleo import idioma as I
+    for cod, esperado in (("en", "Member M1: L3 was deleted (2 member(s) without the line)"),
+                          ("es", "Miembro M1: L3 fue eliminada (2 barra(s) sin la línea)")):
+        monkeypatch.setenv("OPENFRIM_IDIOMA", cod)
+        I.carregar()
+        assert I._tr().t("Membro M1: L3 foi excluída (2 barra(s) sem a linha)") == esperado
+    monkeypatch.delenv("OPENFRIM_IDIOMA")
+    I.carregar()
