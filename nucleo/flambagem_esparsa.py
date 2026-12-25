@@ -79,7 +79,7 @@ def autovalores(K, KG, livre: np.ndarray, n_modos: int = 5, gdl_esparso: int = 6
     if not _local:
         from . import flambagem_processos as FPR
         if FPR.em_processo(n):
-            r = FPR.resolver(K, KG, livre, n_modos, gdl_esparso)
+            r = FPR.resolver(K, KG, livre, n_modos, gdl_esparso, achados)
             if r is not None:
                 return r
     if not n:

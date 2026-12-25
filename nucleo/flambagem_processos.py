@@ -79,10 +79,12 @@ def _aquecer() -> tuple[int, str | None]:
 
 
 def _tarefa(K, KG, livre, n_modos: int, gdl_esparso: int):
-    """No trabalhador: autovalores (a função do processo principal) → (λ, modos, pico de memória reservada MB)."""
+    """No trabalhador: autovalores (a função do processo principal) → (λ, modos, pico de memória reservada MB, GDL de
+    mecanismo achados só na flambagem — voltam para o aviso, como no serial)."""
     from .flambagem_esparsa import autovalores
-    lam, modos = autovalores(K, KG, livre, n_modos, gdl_esparso, _local=True)
-    return lam, modos, pico_memoria_mb()[1]
+    achados: list = []
+    lam, modos = autovalores(K, KG, livre, n_modos, gdl_esparso, _local=True, achados=achados)
+    return lam, modos, pico_memoria_mb()[1], achados
 
 
 @contextmanager
@@ -141,14 +143,15 @@ def em_processo(n_livres: int) -> bool:
     return bool(_ativo) and not _ativo.get("falhou") and n_livres >= GDL_MIN
 
 
-def resolver(K, KG, livre, n_modos: int, gdl_esparso: int):
-    """(λ, modos) no trabalhador; None se o pool falhou (quem chamou faz a conta aqui)."""
+def resolver(K, KG, livre, n_modos: int, gdl_esparso: int, achados: list | None = None):
+    """(λ, modos) no trabalhador; None se o pool falhou (quem chamou faz a conta aqui). achados recebe os GDL de
+    mecanismo que o trabalhador tirou dos livres (o aviso não voltava do processo: 24/dez)."""
     ex = _ativo.get("ex")
     if ex is None:
         return None
     from concurrent.futures import BrokenExecutor
     try:
-        lam, modos, pico = ex.submit(_tarefa, K, KG, livre, n_modos, gdl_esparso).result()
+        lam, modos, pico, mec = ex.submit(_tarefa, K, KG, livre, n_modos, gdl_esparso).result()
     except (BrokenExecutor, RuntimeError, OSError):   # pool quebrado/fechado: o resto do lote em série
         if _ativo.get("ex") is ex:                     # (fechado por outro lote que terminou: não marca o novo)
             _ativo["falhou"] = True
@@ -156,6 +159,8 @@ def resolver(K, KG, livre, n_modos: int, gdl_esparso: int):
     except Exception:  # noqa: BLE001 — erro da conta no trabalhador: refeita aqui (o mesmo erro sobe daqui)
         return None
     _picos.append(pico)
+    if achados is not None:
+        achados.extend(mec)
     return lam, modos
 
 

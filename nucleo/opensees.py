@@ -185,6 +185,9 @@ def tcl(mod: Modelo, analise: str, saida: Path, secoes_sap: dict | None = None, 
             R = eixos_locais(np.array(xyz[b.ni]), np.array(xyz[b.nj]), b.beta)
             b_ni, b_nj, linhas = molas.pontas(mod, b, R, s, m)
             o += linhas
+        if b.id in ids_acop and not (s.ysc or s.zsc):     # rótula num plano só: par com o Timoshenko (cortante)
+            o += CC.linhas_plano(b, b_ni, b_nj, s, m, math.dist(xyz[b.ni], xyz[b.nj]), _num)
+            continue
         if b.id in ids_acop:
             o += CC.linhas(b, b_ni, b_nj, s, m, eixos_locais(np.array(xyz[b.ni]), np.array(xyz[b.nj]), b.beta), vz, tb,
                            lib, _num, math.dist(xyz[b.ni], xyz[b.nj]))

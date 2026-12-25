@@ -6,6 +6,8 @@ import os
 
 import pytest
 
+from testes import janela_modulo as JM
+
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from interface.dica_cena import SEGURAR, Cena, duracao, estado, nomes  # noqa: E402
@@ -199,9 +201,9 @@ def j(app, tmp_path_factory):
     from nucleo.projeto import Projeto
     w = Janela(fora_da_tela=True)
     w._carregar(Projeto.novo(tmp_path_factory.mktemp("dicas")))
+    JM.marcar(w)                                    # o conftest não a apaga entre os testes do módulo
     yield w
-    w.modificado = False
-    w.close()
+    JM.apagar(w)
 
 
 def test_cada_botao_tem_a_sua_cena(j):
