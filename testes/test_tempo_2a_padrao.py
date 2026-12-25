@@ -45,7 +45,7 @@ def test_2a_padrao_da_1a_e_igual():
     """A matriz fatorada na 2ª ordem tem o padrão da K da 1ª ordem; o resultado é o de antes (K + KG do scipy) e o
     da montagem densa."""
     SL.limpar()
-    m = MG.andaime_grande(6, 2, 3, 2)
+    m = MG.andaime_grande(3, 2, 2, 1)                   # 2 520 GDL: a densa (lote=False) cabe em 1/6 da RAM (r31)
     mod, _ = montar_mastan(m, "C1")
     assert SL.estrutura(mod).ndof > SL.GDL_ESPARSO
     vistos = []

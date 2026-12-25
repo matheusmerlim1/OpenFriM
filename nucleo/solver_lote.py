@@ -217,8 +217,12 @@ class Estrutura:
         self.trava = threading.Lock()
 
     def _esparsa(self, kgl: np.ndarray, mod: Modelo | None = None, fator: float = 1e5):
-        """K esparsa (CSR) — mesma montagem e mesmos vínculos por penalidade de solver._montar_esparsa."""
+        """K esparsa (CSR) — mesma montagem e mesmos vínculos por penalidade de solver._montar_esparsa. Vínculos e
+        molas somados com solver_rapido.soma_com_zeros (r31): o K + P do scipy tirava os zeros explícitos dos blocos
+        12×12 de TODA a matriz (uma mola de sapata bastava) e a ordem MMD da LU simétrica preenchia bem mais
+        (andaime de 119 mil GDL: 9,3 → 5,8 milhões de termos na LU, 0,63 → 0,33 s); mesmos valores."""
         from scipy.sparse import coo_matrix
+        from .solver_rapido import soma_com_zeros
         d = self.dofs
         K = coo_matrix((kgl.ravel(), (np.repeat(d, 12, axis=1).ravel(), np.tile(d, (1, 12)).ravel())),
                        shape=(self.ndof, self.ndof)).tocsr()
@@ -233,10 +237,10 @@ class Estrutura:
                         pi += [ia, ib, ia, ib]
                         pj += [ia, ib, ib, ia]
                         pv += [kp, kp, -kp, -kp]
-            K = K + coo_matrix((pv, (pi, pj)), shape=(self.ndof, self.ndof)).tocsr()
+            K = soma_com_zeros(K, coo_matrix((pv, (pi, pj)), shape=(self.ndof, self.ndof)).tocsr())
         from .sapatas_molas import triplas
         mi, mj, mv = triplas(mod) if mod is not None else ([], [], [])      # molas de apoio (sapatas)
-        return K + coo_matrix((mv, (mi, mj)), shape=(self.ndof, self.ndof)).tocsr() if mv else K
+        return soma_com_zeros(K, coo_matrix((mv, (mi, mj)), shape=(self.ndof, self.ndof)).tocsr()) if mv else K
 
     def _referencia(self, mod: Modelo) -> np.ndarray:
         """Rigidez de referência de cada GDL: o maior termo da diagonal (antes das rótulas) das barras que chegam

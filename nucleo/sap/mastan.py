@@ -17,6 +17,7 @@ from nucleo.sap.geometria import (_ligacao, _offset_cardinal, angulo_principal, 
 
 _ZERO3 = np.zeros(3)             # offset nulo (só leitura): card + 0,0, a mesma conta de deslocamentos_no
 
+EM_LOTE = True           # r31: nós dos trechos feitos juntos e grade direta com carga de 0 a L; False = como antes
 RIGIDO_FATOR = 30.0      # trecho rígido = 30 × a maior barra (a flambagem usa flambagem_esparsa.RIGIDO_FLAMB)
 
 
@@ -168,6 +169,8 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
     from nucleo.sap.beta_lote import beta_eixos_lote
     betas, eixos_el = beta_eixos_lote(eixos1, eixos2, thetas)   # = beta_eixos(M @ e1, M @ e2, θ), em lote
     mj, rigidas, barras_mod = mapa["juntas"], mapa["ligacoes_rigidas"], mod.barras
+    adiados: list = []                               # nós dos trechos: (id, barra, c, L), feitos juntos depois
+    desl: dict = {}                                  # barra → (xi, xj, di, dj) das que têm nó adiado
     for ib, (f, b) in enumerate(m.barras.items()):
         s = m.secoes[b["secao"]]
         mat_b = mat_id[s["Material"]]
@@ -207,7 +210,12 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
             if j is not None and not tem_desloc:
                 nos_b.append(mj[j])                        # o nó do SAP2000 que está sobre a barra
                 continue
-            nos_b.append(novo_no(xi + di + (xj + dj - xi - di) * (c / L)))
+            if EM_LOTE:
+                nos_mod.append(None)                       # lugar do nó (_nos_adiados: a mesma conta, em lote)
+                adiados.append((len(nos_mod), ib, c, L))
+                nos_b.append(len(nos_mod))
+            else:                                          # um a um, como antes da r31 (referência dos testes)
+                nos_b.append(novo_no(xi + di + (xj + dj - xi - di) * (c / L)))
             if j is not None:                              # com ponto de inserção: barra rígida até o eixo
                 barras_mod.append(Barra(len(barras_mod) + 1, mj[j], nos_b[-1], sec_rigida, mat_b))
                 rigidas.append(len(barras_mod))
@@ -233,6 +241,9 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
         mapa["barras"][f] = {"elementos": ids, "estacoes": cortes, "theta": theta, "saltos": saltos}
         plano[f] = (list(ids), R, list(cortes), list(nos_b))
         pend.append((f, ids, R, cortes, nos_b))
+        if adiados and adiados[-1][1] == ib:
+            desl[ib] = (xi, xj, di, dj)
+    _nos_adiados(nos_mod, adiados, desl)
     from nucleo.sap.cargas_barras_lote import aplicar_barras
     aplicar_barras(mod, pend, cg)                    # cargas dos trechos (em lote) e pontuais, na ordem das barras
     giros = []
@@ -269,6 +280,22 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
     return mod, mapa
 
 
+def _nos_adiados(nos: list, adiados: list, desl: dict) -> None:
+    """Nós dos trechos das barras (r31): os mesmos No que novo_no(xi + di + (xj + dj − xi − di)·(c / L)) faria um a
+    um, feitos de uma vez — a mesma conta em numpy, termo a termo e na mesma ordem (bit a bit), e o para_mastan em
+    colunas (+ 0.0 nas três, o sinal do zero igual); nos[id − 1] era o lugar guardado (None)."""
+    if not adiados:
+        return
+    ids, ibs, cs, ls = zip(*adiados)
+    linha = {ib: k for k, ib in enumerate(desl)}
+    lin = np.array([linha[ib] for ib in ibs])
+    xi, xj, di, dj = (np.array([v[k] for v in desl.values()], float)[lin] for k in range(4))
+    t = (np.array(cs, float) / np.array(ls, float))[:, None]
+    p = xi + di + (xj + dj - xi - di) * t
+    for k, x, y, z in zip(ids, (p[:, 0] + 0.0).tolist(), (p[:, 2] + 0.0).tolist(), (-p[:, 1] + 0.0).tolist()):
+        nos[k - 1] = No(k, x, y, z)
+
+
 def para_mastan(p_sap) -> tuple[float, float, float]:
     """SAP_PARA_MASTAN @ p_sap (X, Y = Zs, Z = −Ys) sem o produto do numpy: as entradas da matriz são 0 e ±1, então
     cada coordenada é a do SAP exata — e o + 0.0 dá o mesmo sinal do zero que a soma com os produtos por 0 (rodada 9
@@ -282,9 +309,12 @@ def _cortes(b: dict, f: int, L: float, trecho_max: float, cargas_barra: dict, po
     """Pontos de corte da barra (grade regular + quebras de carga + nós no meio), em ordem, e por último a lista
     `meio` [(x, nó ou ("P", ponto da chapa))] que montar_mastan usa para ligar os nós."""
     nseg = 1 if b.get("cabo") else max(1, math.ceil(L / trecho_max))   # cabo: um elemento (sem flexão no vão)
-    if L / nseg > 1e-3 and not (cargas_barra.get(f) or pontuais.get(f) or internos.get(f) or nas_barras.get(f)):
+    cb = cargas_barra.get(f)
+    if L / nseg > 1e-3 and not (pontuais.get(f) or internos.get(f) or nas_barras.get(f)) and (
+            not cb or EM_LOTE and all(a in (0.0, L) and c in (0.0, L) for _, tr in cb for a, c, _, _ in tr)):
         # só a grade (quase todas as barras): L·k/n já em ordem e afastados > 1e-6 — o mesmo que o conjunto
-        # ordenado e filtrado abaixo, sem montá-lo (rodada 9 de tempo)
+        # ordenado e filtrado abaixo, sem montá-lo (rodada 9 de tempo); carga distribuída na barra inteira (de 0 a
+        # L) não acrescenta corte (r31)
         return [0.0, *(L * k / nseg for k in range(1, nseg)), L, []]
     cortes = {0.0, L}
     cortes |= {L * k / nseg for k in range(1, nseg)}
