@@ -8,15 +8,19 @@ Dicionário = {"exato": {pt: tr}, "modelos": {pt_com_{}: tr_com_{0}}}. Ordem de 
   5. sem tradução: o original. Por último, a vírgula decimal vira o separador do idioma (tabela DECIMAL)."""
 from __future__ import annotations
 
+import heapq
 import re
 
 DECIMAL = {"pt": ",", "en": ".", "es": ","}        # separador decimal exibido em cada idioma
 _LETRA = re.compile(r"[A-Za-zÀ-ÿ]")
 # vírgula decimal: número isolado (não "1,2,3", não "x1,5"); listas do programa usam ", " (com espaço)
-_VIRGULA = re.compile(r"(?<![\w.,])(-?\d+),(\d+)(?![\w,]|\.\d)")
-_PONTAS = re.compile(r"^([\s&•·\-–—>*(\[]*)(.*?)([\s…:.;,!?)\]*]*)$", re.S)
+# (seguido de ", " também: "(F1 -0,1, F2 0,0, F3 …)" ficava com vírgula no en — 25/dez)
+_VIRGULA = re.compile(r"(?<![\w.,])(-?\d+),(\d+)(?!\w|,\S|\.\d)")
+_PONTAS = re.compile(r"^([\s&•·\-–—>→⇒*(\[]*)(.*?)([\s…:.;,!?)\]*]*)$", re.S)
 # "1.2. Título" / "5 Análise" / "[4] Livro" (referência da memória)
 _NUMERACAO = re.compile(r"^((?:\d+(?:\.\d+)*\.?|\[\d+\])\s+)(\S.*)$", re.S)
+# "1,841 NÃO ATENDE" / "  → NÃO ATENDE" / "0,95 → ATENDE" (status da verificação): número decimal e/ou seta antes
+_NUM_SETA = re.compile(r"^(\s*(?:[-−]?\d+(?:[.,]\d+)+\s*)?(?:[→⇒]\s*)?)(\S.*)$", re.S)
 # "significado (unidade);" / "área efetiva (alma esbelta) (mm²)": o texto antes do último parêntese e o de dentro
 # à parte
 _ENVOLTO = re.compile(r"^(\s*)\((.*)\)([\s;:.,]*)$", re.S)
@@ -164,7 +168,9 @@ class Tradutor:
         for k in range(min(_PREFIXO, len(s)), 0, -1):
             cands.extend(self._por_prefixo.get(s[:k], ()))
         cands.sort(key=lambda x: -x[0])
-        for _, rx, tr, fixas in [*cands, *self._sem_prefixo]:
+        # o mais específico primeiro também entre os que começam por campo ("{} — {}: razão {} ({}). Falha por {}."):
+        # antes eles vinham depois de todos os de prefixo e "Barra {}" pegava a frase do diagnóstico inteira (25/dez)
+        for _, rx, tr, fixas in heapq.merge(cands, self._sem_prefixo, key=lambda x: -x[0]):
             if not all(f in s for f in fixas):
                 continue
             m = rx.match(s)
@@ -197,6 +203,11 @@ class Tradutor:
                 return ini.replace("&", "") + r[:-len(suf)] + fim
         n = _NUMERACAO.match(s)
         if n:
+            r = self._traduzir(n.group(2), prof)
+            if r is not None:
+                return n.group(1) + r
+        n = _NUM_SETA.match(s)
+        if n and n.group(1).strip():
             r = self._traduzir(n.group(2), prof)
             if r is not None:
                 return n.group(1) + r

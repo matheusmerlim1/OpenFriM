@@ -2,7 +2,8 @@
 
 Chave = código do programa (nucleo + interface), modelo, parâmetros da imagem (combinação, vista, câmera, marcas,
 tamanho, escala…), CONTEÚDO da rodada mostrada e da verificação (hash dos números), estado da tela (caixas, botões,
-deslizadores da janela, atributos simples dela e as configurações de vista gravadas). Mudou qualquer coisa: desenha
+deslizadores da janela, botões marcáveis da faixa (QAction), filtro do resultado, atributos simples dela e as
+configurações de vista gravadas). Mudou qualquer coisa: desenha
 de novo. Sem câmera explícita (a da tela) não guarda.
 
 Sessão (rodada 29 de tempo): os metadados e os bytes do PNG de cada figura gravada ou lida ficam também na memória
@@ -24,7 +25,11 @@ VOLATEIS = {"modificado", "desenhando", "_cab_atual", "_cab_auto", "_faixa_atual
             "_i_pg", "ultima_imagem", "_cache_fig_usadas", "_faixa_fig", "_legenda_dados", "_cab_fig",
             "_plotters_lote", "_memo_lote", "_plotters_uso",
             "_solidos_base", "_solidos_conteudo", "_solidos_normais", "_solido_origem",
-            "_solidos_fundidos"}   # guardados, nunca simples
+            "_solidos_fundidos",   # guardados, nunca simples
+            # postos por imagem_analise a partir dos parâmetros da figura (já na chave) e zerados no fim: antes da 1ª
+            # figura não existiam e a 1ª chave da janela não batia com a das memórias seguintes (25/dez)
+            "_tema_render", "_limpa_fig", "_titulo_fig", "_fator_fig", "_razao_limite_fig", "_tam_rotulo_fig",
+            "_setas_fig", "_chumb_fig", "_metade_fig"}
 CFG_FORA = ("arquivos/", "pasta", "relatorio/", "novo/", "janela/", "geometria", "estado", "sw/")
 _memo: dict = {}                   # id(objeto) → (objeto, hash): rodada/verificação já hasheadas nesta sessão
 MAX_SESSAO = 256e6                 # bytes de PNG guardados na sessão
@@ -90,14 +95,19 @@ def estado_tela(j) -> dict:
         if isinstance(w, QAbstractSlider):
             return w.value()
         return None
+    from PySide6.QtGui import QAction
     est = {}
     for k, v in vars(j).items():
         if isinstance(v, QWidget):
             x = valor(v)
             if x is not None:
                 est["w:" + k] = x
+        elif isinstance(v, QAction):                      # botões marcáveis da faixa/menus (não são QWidget)
+            if v.isCheckable():
+                est["q:" + k] = v.isChecked()
         elif k not in VOLATEIS and _simples(v):
             est["a:" + k] = v
+    est["f:filtro"] = _filtro(j)
     def nomeados():
         return [(w.objectName(), w) for tipo in (QComboBox, QAbstractButton, QAbstractSpinBox, QAbstractSlider)
                 for w in j.findChildren(tipo) if w.objectName() and not w.objectName().startswith("qt_")]
@@ -111,6 +121,16 @@ def estado_tela(j) -> dict:
         if not k.startswith(CFG_FORA):
             est["c:" + k] = str(cfg.value(k))
     return dict(sorted(est.items()))
+
+
+def _filtro(j):
+    """Filtro do resultado (painel "Filtro do resultado", interface/filtro_resultado) — vale também nas figuras;
+    QGroupBox marcável com campos sem nome e o conjunto de barras: fora das caixas lidas acima (25/dez)."""
+    f = getattr(j, "filtro", None)
+    pf = f.parametros() if f is not None and hasattr(f, "parametros") else None
+    if pf is None:
+        return None
+    return repr(sorted((k, tuple(sorted(v)) if isinstance(v, (set, frozenset)) else v) for k, v in pf.items()))
 
 
 def chave(j, combo: str, vista: str, parametros: dict) -> str | None:

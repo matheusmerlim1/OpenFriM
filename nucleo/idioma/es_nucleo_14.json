@@ -1,0 +1,14 @@
+{
+"exato": {
+" e ": " y ",
+"Flexão M resultante": "Flexión M resultante",
+"Flexão no eixo principal menor": "Flexión en el eje principal menor",
+"Flexão no eixo principal maior": "Flexión en el eje principal mayor",
+"flechas": "flechas",
+"barra (cortante)": "barra (cortante)"
+},
+"modelos": {
+"nó {}": "nudo {0}",
+"barra {}": "barra {0}"
+}
+}

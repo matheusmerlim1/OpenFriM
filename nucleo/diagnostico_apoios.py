@@ -12,6 +12,9 @@ from __future__ import annotations
 import math
 
 from nucleo import abracadeiras as AB
+from nucleo import diagnostico_papeis as PP
+from .idioma import formatar as _f
+from .idioma import t as _t
 from .texto_br import num as _b
 
 RODAR = "Estimativa com os esforços atuais: rode a análise e o Analisar abraçadeiras de novo para confirmar"
@@ -37,40 +40,44 @@ def sugestoes_abracadeira(x: dict, abrac_res: dict | None) -> list[dict]:
         return []
     r, tipo = float(x["razao"]), x.get("tipo_abr", "RA")
     classe = (abrac_res or {}).get("classe", "B")
-    from nucleo.diagnostico_andaime import FEMININOS, do
     n, papel2 = int(x.get("tubos", 1) or 1), x.get("papel2") or "tubo"
-    feat = x.get("feature") or "andaime"
+    feat = x.get("feature") or _t("andaime")
     tubo1 = g in ("Fs1", "Fs", "(10)")
-    lado = ("logo abaixo desta, no tubo que passa (montante/tubo 1)" if tubo1 else
-            f"encostada a esta, n{do(papel2)[1:]} (tubo 2), do lado para onde ele escorrega")
-    out = [{"acao": "abracadeira_seguranca", "razao": r / 2, "onde": "montagem (anotar na memória/desenho)",
-            "texto": f"abraçadeira de segurança encostada {lado}: as duas resistem juntas ao escorregamento "
-                     f"(2·Fs,d) — razão {_b(r)} → {_b(r / 2)}. Onde: na montagem (o programa não modela a "
-                     f"abraçadeira de segurança: anote na memória e no desenho). {RODAR}."}]
+    lado = (_t("logo abaixo desta, no tubo que passa (montante/tubo 1)") if tubo1 else
+            _f("encostada a esta, {} (tubo 2), do lado para onde ele escorrega", PP.frase(papel2, "n")))
+    out = [{"acao": "abracadeira_seguranca", "razao": r / 2, "onde": _t("montagem (anotar na memória/desenho)"),
+            "texto": _f("abraçadeira de segurança encostada {}: as duas resistem juntas ao escorregamento (2·Fs,d) — "
+                        "razão {} → {}. Onde: na montagem (o programa não modela a abraçadeira de segurança: anote "
+                        "na memória e no desenho). {}.", lado, _b(r), _b(r / 2), _t(RODAR))}]
     fs0 = _fsk(tipo, classe)
     fs1 = _fsk("RA", CLASSE_MAIOR)
     if fs0 and fs1 and fs1 > fs0:
         r2 = r * fs0 / fs1
         if tipo == "SW":
             igual = _fsk("RA", classe)
-            obs = (f" (na mesma classe {classe} a fixa tem o mesmo Fs,k = {_b(igual, 0)} kN: o ganho vem da classe "
-                   f"{CLASSE_MAIOR})" if igual == fs0 else "")
-            out.append({"acao": "abracadeira_fixa", "razao": r2, "onde": "Analisar abraçadeiras → 'Classe da "
-                        "abraçadeira'", "texto": f"trocar a giratória (SW) por ortogonal/fixa (RA) classe "
-                        f"{CLASSE_MAIOR} (Fs,k {_b(fs0, 0)} → {_b(fs1, 0)} kN, Tabela C.1){obs}: razão {_b(r)} → "
-                        f"{_b(r2)}. Onde: {do(papel2, '')} passa a ser {'presa' if papel2 in FEMININOS else 'preso'} por abraçadeira fixa num tubo ortogonal; "
-                        f"Analisar abraçadeiras → 'Classe da abraçadeira' = {CLASSE_MAIOR}. {RODAR}."})
+            obs = (" " + _f("(na mesma classe {} a fixa tem o mesmo Fs,k = {} kN: o ganho vem da classe {})", classe,
+                            _b(igual, 0), CLASSE_MAIOR) if igual == fs0 else "")
+            preso = _f("{} passa a ser presa por abraçadeira fixa num tubo ortogonal" if PP.feminino(papel2) else
+                       "{} passa a ser preso por abraçadeira fixa num tubo ortogonal", PP.frase(papel2, "o"))
+            out.append({"acao": "abracadeira_fixa", "razao": r2, "onde": _t("Analisar abraçadeiras → 'Classe da "
+                        "abraçadeira'"), "texto": _f("trocar a giratória (SW) por ortogonal/fixa (RA) classe {} (Fs,k "
+                                                     "{} → {} kN, Tabela C.1){}: razão {} → {}. Onde: {}; Analisar "
+                                                     "abraçadeiras → 'Classe da abraçadeira' = {}. {}.", CLASSE_MAIOR,
+                                                     _b(fs0, 0), _b(fs1, 0), obs, _b(r), _b(r2), preso, CLASSE_MAIOR,
+                                                     _t(RODAR))})
         else:
-            out.append({"acao": "abracadeira_classe", "razao": r2, "onde": "Analisar abraçadeiras → 'Classe da "
-                        "abraçadeira'", "texto": f"abraçadeira {_minusc(AB.TIPOS.get(tipo, tipo))} classe "
-                        f"{CLASSE_MAIOR} (Fs,k {_b(fs0, 0)} → {_b(fs1, 0)} kN, EN 74-1 / Tabela C.1): razão "
-                        f"{_b(r)} → {_b(r2)}. Onde: Analisar abraçadeiras → 'Classe da abraçadeira' = "
-                        f"{CLASSE_MAIOR} (vale para todas). {RODAR}."})
+            out.append({"acao": "abracadeira_classe", "razao": r2, "onde": _t("Analisar abraçadeiras → 'Classe da "
+                        "abraçadeira'"), "texto": _f("abraçadeira {} classe {} (Fs,k {} → {} kN, EN 74-1 / Tabela "
+                                                     "C.1): razão {} → {}. Onde: Analisar abraçadeiras → 'Classe da "
+                                                     "abraçadeira' = {} (vale para todas). {}.",
+                                                     _minusc(_t(AB.TIPOS.get(tipo, tipo))), CLASSE_MAIOR, _b(fs0, 0),
+                                                     _b(fs1, 0), _b(r), _b(r2), CLASSE_MAIOR, _t(RODAR))})
     r3 = r * n / (n + 1)
-    out.append({"acao": "dividir_carga", "razao": r3, "n": n, "n2": n + 1, "onde": "Ajustar tubo",
-                "texto": f"dividir a carga com mais uma abraçadeira: mais um tubo no feixe {do(papel2)} ({n} → "
-                         f"{n + 1}), cada tubo com a sua abraçadeira — razão {_b(r)} → {_b(r3)}. Onde: Ajustar tubo "
-                         f"(aba 3) → clique n{do(papel2)[1:]} ({feat}) → 'Tubos juntos (feixe)' = {n + 1}. {RODAR}."})
+    out.append({"acao": "dividir_carga", "razao": r3, "n": n, "n2": n + 1, "onde": _t("Ajustar tubo"),
+                "texto": _f("dividir a carga com mais uma abraçadeira: mais um tubo no feixe {} ({} → {}), cada tubo "
+                            "com a sua abraçadeira — razão {} → {}. Onde: Ajustar tubo (aba 3) → clique {} ({}) → "
+                            "'Tubos juntos (feixe)' = {}. {}.", PP.frase(papel2, "d"), n, n + 1, _b(r), _b(r3),
+                            PP.frase(papel2, "n"), feat, n + 1, _t(RODAR))})
     return out
 
 
