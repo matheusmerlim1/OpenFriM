@@ -19,6 +19,7 @@ decimal) estão em nucleo/lista_material_tabela.py."""
 from __future__ import annotations
 
 import math
+import re
 
 import numpy as np
 
@@ -261,8 +262,11 @@ def pecas_acessorios(m) -> list[dict]:
         from nucleo import chumbadores as CH
         for j, ch in sorted(m.chumbadores.items()):
             try:
-                txt = CH._texto(ch).split(" × ", 1)[-1]
-                out += [_acessorio("Chumbador", txt, no=j) for _ in range(CH.n_chumbadores(ch))]
+                txt = CH._texto(ch)
+                q = re.match(r"^\d+(\s*×\s*)", txt)                   # "4 × M16 …" → "M16 …" (por unidade)
+                pre = "1" + q.group(1) if q else ""             # para traduzir com o modelo do texto inteiro
+                txt = txt[q.end():] if q else txt
+                out += [_acessorio("Chumbador", txt, no=j, prefixo=pre) for _ in range(CH.n_chumbadores(ch))]
             except (KeyError, ValueError, TypeError):
                 continue
     if any(str(s.get("Shape")) == "Pipe" for s in m.secoes.values()):

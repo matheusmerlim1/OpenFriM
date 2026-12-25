@@ -31,7 +31,7 @@ def _soma(a, b):
 
 
 CAMPOS = {"perfil": ("secao", "perfil", "forma", "t3", "tw", "material"), "chapa": ("esp", "material"),
-          "solda": ("perna", "material"), "acessorio": ("nome", "espec")}
+          "solda": ("perna", "material"), "acessorio": ("nome", "espec", "prefixo")}
 
 
 def consolidar(pcs: list[dict]) -> list[dict]:

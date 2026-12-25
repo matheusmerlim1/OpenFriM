@@ -115,6 +115,28 @@ class JanelaLista(QDialog):
             self.abas.setTabText(k, f"{nome} ({sum(not e_total(l) for l in lin)})")
             self._preencher(self.tabelas[k], cols, lin)
         self.lb.setText(resumo(self.res) if self.res["itens"] else "O modelo não tem barras nem chapas.")
+        self._alargar()
+
+    def _alargar(self):
+        """Especificação comprida (ex. chumbador) não faz a tabela rolar de lado: a janela cresce até caber (no máximo
+        95 % da largura útil da tela); se ainda não couber, Especificação e Título estreitam e quebram a linha."""
+        from nucleo import idioma as I
+
+        def larg(t):
+            return t.horizontalHeader().length() + 2 * t.frameWidth() + t.verticalScrollBar().sizeHint().width() + 4
+        vp = self.width() - 30                                      # margens da janela e moldura das abas
+        tela = self.screen().availableGeometry().width() if self.screen() else self.width()
+        novo = min(self.width() + max(larg(t) for t in self.tabelas) - vp, int(tela * 0.95))
+        if novo > self.width():
+            vp += novo - self.width()
+            self.resize(novo, self.height())
+        for t, (_, cols, _) in zip(self.tabelas, self.tabs):
+            for nome, minimo in (("Especificação", 140), ("Título", 100)):
+                sobra = larg(t) - vp
+                if sobra > 0 and I.t(nome) in cols:
+                    c = cols.index(I.t(nome))
+                    t.setColumnWidth(c, max(minimo, t.columnWidth(c) - sobra))
+            t.resizeRowsToContents()
 
     def _preencher(self, t: QTableWidget, cols, lin):
         from nucleo.lista_material_tabela import e_total

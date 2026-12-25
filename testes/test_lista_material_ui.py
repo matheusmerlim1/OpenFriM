@@ -156,3 +156,17 @@ def test_ingles_espanhol_sem_portugues(j, cod):
         if velho:
             os.environ["OPENFRIM_IDIOMA"] = velho
         idioma_qt.desinstalar()
+
+
+def test_especificacao_comprida_nao_rola_de_lado(j):
+    """Chumbador (especificação comprida): a janela cresce até a tela deixar e, se não couber, Especificação e Título
+    quebram a linha — a lista de corte (10 colunas) cabe sem rolagem horizontal."""
+    from nucleo import chumbadores as CH
+    from interface.lista_material_ui import JanelaLista
+    m = j.proj.sap
+    m.chumbadores = {j0: CH.normalizar({}) for j0 in list(m.juntas)[:1]}
+    d = JanelaLista(j, m)
+    for t in d.tabelas:
+        assert t.horizontalHeader().length() + 2 * t.frameWidth() + t.verticalScrollBar().sizeHint().width() + 4 \
+            <= d.width() - 30
+    d.close()

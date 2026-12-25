@@ -174,9 +174,24 @@ def test_massa_igual_ao_peso_proprio_da_analise():
     assert sum(l[5] for l in compl[2][:-1]) * 9.80665 == pytest.approx(Rz, rel=1e-6)
 
 
+def test_chumbadores_uma_linha_por_unidade():
+    from nucleo import chumbadores as CH
+    m, n, _ = _portico()
+    m.chumbadores = {n[0]: CH.normalizar({}), n[4]: CH.normalizar({})}
+    res = LM.lista(m)
+    ch = [p for p in res["pecas"] if p["nome"] == "Chumbador"]
+    k = CH.n_chumbadores(m.chumbadores[n[0]])
+    assert len(ch) == 2 * k and {p["no"] for p in ch} == {n[0], n[4]}
+    g = [g for g in res["consolidada"] if g.get("nome") == "Chumbador"]
+    assert len(g) == 1 and g[0]["qtd"] == 2 * k
+    assert LT.especificacao(g[0]).startswith("M16") and "×" not in LT.especificacao(g[0])
+
+
 def test_ingles_sem_portugues(monkeypatch):
+    from nucleo import chumbadores as CH
     from nucleo import idioma as I
-    m, _, _ = _portico()
+    m, n, _ = _portico()
+    m.chumbadores = {n[0]: CH.normalizar({})}
     monkeypatch.setenv("OPENFRIM_IDIOMA", "en")
     I.carregar()
     try:
@@ -185,7 +200,7 @@ def test_ingles_sem_portugues(monkeypatch):
             txt += " ".join(map(str, [nome, *cols, *[v for l in lin for v in l if isinstance(v, str)]]))
         txt += LT.resumo(LM.lista(m))
         for pt in ("Pilar", "Viga", "Tubo", "Chapa", "Quantidade", "Especificação", "Massa", "Comprimento", "peça",
-                   "Barra", "Área", "Total geral", "perfis", "Lista"):
+                   "Barra", "Área", "Total geral", "perfis", "Lista", "Chumbador", "instalado"):
             assert pt not in txt, (pt, txt)
         assert "101.6" in txt
     finally:

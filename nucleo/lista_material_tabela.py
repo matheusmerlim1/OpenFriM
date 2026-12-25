@@ -4,6 +4,8 @@
 comprimento escolhida (nucleo.unidades.converter_tabela, na interface)."""
 from __future__ import annotations
 
+import re
+
 from nucleo import idioma as I
 from nucleo.lista_material import NOMES_FORMA, lista
 
@@ -39,6 +41,8 @@ def especificacao(it: dict) -> str:
         return f"{I.t(e[0])} Ø {_n(e[1])} mm"
     if isinstance(e, tuple) and len(e) == 4:                                    # sapata: A, B, h, fck
         return f"{_n(e[0])} × {_n(e[1])} × {_n(e[2])} mm, fck {_n(e[3])} MPa"
+    if it.get("prefixo"):                                                     # chumbador: "1 × " só para traduzir
+        return re.sub(r"^1\s*×\s*", "", I.texto(it["prefixo"] + str(e)))
     return I.texto(str(e or ""))
 
 
