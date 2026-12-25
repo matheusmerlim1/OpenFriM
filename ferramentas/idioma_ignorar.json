@@ -18,7 +18,11 @@
   "^<[a-z/]",
   "^Q[A-Z]\\w+\\s*\\{",
   "^\\d+px ",
-  "^\\{\\}( - [a-z]+|-\\{\\}|\\{\\} — OpenFriM \\{\\})$|^OpenFriM-\\{\\}$|^https?://"
+  "^\\{\\}( - [a-z]+|-\\{\\}|\\{\\} — OpenFriM \\{\\})$|^OpenFriM-\\{\\}$|^https?://",
+  "^[A-Z][a-z0-9]+(?:[A-Z][A-Za-z0-9]*)+$",
+  "^[a-z]+(,[a-z]+)*->[a-z]+$",
+  "^\\{\\}[A-Z][A-Za-z]+$",
+  "^<[A-Z]\\w*\\s+\\w+=\""
  ],
  "formatos": [
   "nucleo/chumbadores_s2k.py",
@@ -163,11 +167,17 @@
   "{} - opensees",
   "{} MPa",
   "σ > σadm",
-  "σ ≤ σadm ✓"
+  "σ ≤ σadm ✓",
+  "@CARGAS GERADAS - NOS",
+  "@CARGAS GERADAS - BARRAS",
+  "tubo|tube|pipe|Ø",
+  ": seção '",
+  "SEÇÃO {} {}"
  ],
- "_exato": "nomes do SAP2000 (tipos de padrão, de combinação, de seção, direções; ficam em inglês como no SAP2000), fontes, fabricantes",
+ "_exato": "nomes do SAP2000 (tipos de padrão, de combinação, de seção, direções; ficam em inglês como no SAP2000), fontes, fabricantes; tabelas sintéticas @CARGAS GERADAS, regex de tubo, trecho procurado em mensagem (': seção '), nome de seção lida do SLDPRT (SEÇÃO {} {}), XML da lista de corte do SLDPRT sintético",
  "por_arquivo": {
   "nucleo/atalhos_sw_mapa.py": "^[^\\s/][^/]*/"
  },
- "_por_arquivo": "regex que vale só no arquivo: chaves internas (atalhos_sw_mapa: \"Categoria/Nome\" do diálogo de atalhos — a tela mostra o nome e a categoria do próprio diálogo)"
+ "_por_arquivo": "regex que vale só no arquivo: chaves internas (atalhos_sw_mapa: \"Categoria/Nome\" do diálogo de atalhos — a tela mostra o nome e a categoria do próprio diálogo)",
+ "_padroes": "identificadores CamelCase sem espaço (chaves do QSettings/.$2k, métodos da API do SOLIDWORKS: TorsConst, GetBodies2, IcNorma), expressões do numpy.einsum, prefixo + chave ({}Peso); 24/dez"
 }
