@@ -298,8 +298,8 @@ class ArquivoMixin:
         """Arquivo mandado por outro clique duplo (interface/instancia.py): janela à frente e abre aqui. Chegou no
         meio de outra abertura (a barra processa eventos na leitura): espera ela terminar."""
         if getattr(self, "_abrindo", False):
-            from PySide6.QtCore import QTimer
-            QTimer.singleShot(300, self, lambda: self.receber_arquivo(arquivo))
+            from interface.temporizador import depois
+            depois(300, self, lambda: self.receber_arquivo(arquivo))
             return
         if self.isMinimized():
             self.showNormal()

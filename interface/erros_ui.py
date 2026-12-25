@@ -5,12 +5,13 @@ from __future__ import annotations
 import os
 import sys
 
-from PySide6.QtCore import QObject, QTimer, QUrl, Signal
+from PySide6.QtCore import QObject, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QGuiApplication
 from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit,
                                QPushButton, QSplitter, QTreeWidget, QTreeWidgetItem, QVBoxLayout)
 
 from nucleo import registro_erros as R
+from interface.temporizador import depois
 
 
 class _Ponte(QObject):
@@ -46,7 +47,7 @@ class Aviso:
             self.vistos.add(a)
             return
         self.vistos.add(a)
-        QTimer.singleShot(0, j, lambda: self._caixa(reg))   # preso à janela
+        depois(0, j, lambda: self._caixa(reg))   # preso à janela
 
     def _caixa(self, reg: dict):
         cx = QMessageBox(QMessageBox.Warning, "Erro no OpenFriM",
@@ -60,22 +61,38 @@ class Aviso:
             DialogoErros(self.j).exec()
 
 
-def instalar(janela) -> Aviso:
-    """Liga o registro global (nucleo) e o aviso na janela. Chamado uma vez, ao abrir a janela."""
-    aviso = Aviso(janela)
-    anterior = sys.excepthook if getattr(sys.excepthook, "_openfrim", False) else R.instalar()
+_avisos: list = []          # referências fracas aos avisos das janelas abertas (a mais nova por último)
 
-    def gancho(tipo, exc, tb):
-        if issubclass(tipo, KeyboardInterrupt):
-            return sys.__excepthook__(tipo, exc, tb)
-        reg = R.registrar(exc, "não tratado", tb=tb)
-        sys.__excepthook__(tipo, exc, tb)                 # também no console (quem roda pelo python vê)
+
+def instalar(janela) -> Aviso:
+    """Liga o registro global (nucleo) e o aviso na janela. Chamado uma vez, ao abrir a janela.
+
+    Um gancho só no processo (r33, 25/dez): antes cada janela punha um gancho novo que guardava o aviso dela (e a
+    janela) e o gancho anterior em _anterior — uma corrente que segurava TODA janela já aberta, com modelo,
+    resultados e objetos do VTK, até o fim do processo (a suíte de testes chegava a ~2,8 GB e caía no teto do
+    limitador). Agora o gancho guarda os avisos por referência fraca e avisa a janela mais nova ainda viva, como
+    antes (o gancho da janela mais nova era o único chamado)."""
+    import weakref
+    aviso = Aviso(janela)
+    _avisos[:] = [r for r in _avisos if r() is not None] + [weakref.ref(aviso)]
+    if not getattr(sys.excepthook, "_openfrim", False):
+        R.instalar()
+        sys.excepthook = _gancho
+    return aviso
+
+
+def _gancho(tipo, exc, tb):
+    """sys.excepthook do OpenFriM: registra, mostra no console e avisa a janela mais nova ainda aberta."""
+    if issubclass(tipo, KeyboardInterrupt):
+        return sys.__excepthook__(tipo, exc, tb)
+    reg = R.registrar(exc, "não tratado", tb=tb)
+    sys.__excepthook__(tipo, exc, tb)                 # também no console (quem roda pelo python vê)
+    aviso = next((a for a in (r() for r in reversed(_avisos)) if a is not None), None)
+    if aviso is not None:
         aviso(reg)
 
-    gancho._openfrim = True
-    gancho._anterior = anterior
-    sys.excepthook = gancho
-    return aviso
+
+_gancho._openfrim = True
 
 
 class DialogoErros(QDialog):

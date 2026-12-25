@@ -190,8 +190,9 @@ class LayoutMixin:
                 docs[0].raise_()
             if hasattr(self, "_tamanhos_docks"):
                 self._tamanhos_docks()
-                from PySide6.QtCore import QTimer
-                QTimer.singleShot(0, self, self._tamanhos_docks)  # (preso à janela) de novo depois que o layout refaz os painéis
+                from interface.temporizador import depois
+                depois(0, self, lambda: self._tamanhos_docks())   # de novo depois que o layout refaz os painéis
+                # (lambda: com contexto + método ligado o PySide 6.12 nunca solta o método — prendia a janela fechada)
         if hasattr(self, "bt_alca_direita"):
             self.bt_alca_direita.setText("◂" if sim else "▸")
         if hasattr(self, "ac_direita"):

@@ -8,8 +8,9 @@ from __future__ import annotations
 
 import os
 
-from PySide6.QtCore import QEasingCurve, QPropertyAnimation, Qt, QTimer
+from PySide6.QtCore import QEasingCurve, QPropertyAnimation, Qt
 from PySide6.QtWidgets import QGraphicsOpacityEffect, QLabel
+from interface.temporizador import depois
 
 CHAVE = "geral/animacoes"
 INSTANTANEO = False                    # testes: termina as animações na hora
@@ -111,5 +112,5 @@ def toast(pai, texto: str, cfg=None, ms: int = TOAST_MS):
             a.start()
         except RuntimeError:                                  # janela já fechada
             pass
-    QTimer.singleShot(ms, t, sair)
+    depois(ms, t, sair)
     return t

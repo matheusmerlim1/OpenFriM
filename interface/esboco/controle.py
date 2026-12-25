@@ -167,5 +167,7 @@ class ControleEsboco(RecarregarMixin, PlanoMixin, PlanoPMMixin, TelaMixin, Cliqu
         self.pmb.perfil_mudou.connect(lambda: self.j.desenhar() if self.membro else None)
         self.ligar_recarregar()                                     # botão Recarregar (Ctrl+B) dos painéis
         self.ligar_grupos()                                         # grupos + bolinhas do Membro estrutural
+        for area in (self.pep, self.area_pmp, self.area_pfs, self.area_pch):   # vão para a pilha só quando abertos:
+            j.destroyed.connect(area.deleteLater)       # sem dono, os lambdas deles prendiam a janela fechada (r33)
 
     PREVIA_COTA = ("cota_prev_seg", "cota_prev_tri", "cota_prev_txt")

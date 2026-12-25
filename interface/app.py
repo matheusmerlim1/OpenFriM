@@ -171,8 +171,8 @@ class Janela(MenusMixin, BarraArquivoMixin, RibbonMixin, ArquivoMixin, AnaliseMi
         aplicar_salvos(self, self.cfg)                           # atalhos personalizados pelo usuário
         from nucleo import atualizacao as _atu
         if not fora_da_tela and not _atu.desligada():          # ao abrir: procura versão nova no GitHub (2º plano)
-            from PySide6.QtCore import QTimer
-            QTimer.singleShot(2500, self, lambda: self.procurar_atualizacao(manual=False))   # preso à janela
+            from interface.temporizador import depois
+            depois(2500, self, lambda: self.procurar_atualizacao(manual=False))   # preso à janela
         if not fora_da_tela:
             _atu.renovar_instalador()
         self._aquecer = not fora_da_tela             # catálogo de perfis etc. depois da 1ª pintura (aquecer)
@@ -302,8 +302,8 @@ def main():
     if instancia.primeira():
         j._servidor_instancia = instancia.Servidor(j.receber_arquivo)
     if args:
-        from PySide6.QtCore import QTimer
-        QTimer.singleShot(0, j, lambda: j.abrir(args[0]))
+        from interface.temporizador import depois
+        depois(0, j, lambda: j.abrir(args[0]))
     sys.exit(app.exec())
 
 

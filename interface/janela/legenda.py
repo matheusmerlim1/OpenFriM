@@ -128,8 +128,9 @@ class LegendaMixin:
         def soltou(*_):
             p1, p2 = rep.GetPosition(), rep.GetPosition2()
             self.mover_legenda(p1[0], p1[1], p2[0], p2[1], redesenhar=False)
-            from PySide6.QtCore import QTimer
-            QTimer.singleShot(0, self, self.desenhar)         # fora do callback do widget (ele é desligado no redesenho)
+            from interface.temporizador import depois
+            depois(0, self, lambda: self.desenhar())   # fora do callback do widget (desligado no redesenho);
+            # lambda: contexto + método ligado prende a janela no PySide 6.12 (r33)
 
         w.AddObserver("EndInteractionEvent", soltou)
         w.On()

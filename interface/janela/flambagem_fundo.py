@@ -7,10 +7,11 @@ comparar normas…) espera a conta em curso antes de começar (esperar) — não
 tempo; fechar a janela também espera (o QThread entra em janela._threads, AnaliseMixin.esperar_trabalhos)."""
 from __future__ import annotations
 
-from PySide6.QtCore import QObject, QThread, QTimer
+from PySide6.QtCore import QObject, QThread
 
 from interface.janela.trabalho import Trabalho
 from nucleo import flambagem_fundo as NF
+from interface.temporizador import depois
 
 ATRASO_MS = 50                  # depois do desenho do resultado da análise
 
@@ -64,7 +65,7 @@ def rodando(j) -> bool:
 
 def agendar(j) -> None:
     """Depois do resultado da análise na tela: começa a flambagem de fundo (ou só os sólidos) logo em seguida."""
-    QTimer.singleShot(ATRASO_MS, _receptor(j), lambda: iniciar(j))
+    depois(ATRASO_MS, _receptor(j), lambda: iniciar(j))
 
 
 def iniciar(j) -> bool:
@@ -129,7 +130,7 @@ def esperar(j) -> None:
 def agendar_solidos(j) -> None:
     """Sólidos dos perfis (solidos_base.base) montados quando a tela parar — a vista Razão/Deformada com "Resultados:
     perfis" depois do F6 não paga a montagem (~0,2 s no galpão de 278 barras)."""
-    QTimer.singleShot(0, _receptor(j), lambda: aquecer_solidos(j))
+    depois(0, _receptor(j), lambda: aquecer_solidos(j))
 
 
 def aquecer_solidos(j) -> bool:

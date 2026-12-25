@@ -86,9 +86,9 @@ class AcoesPlataformaMixin:
             w.setCurrentIndex(max(0, w.findData(alvo)))
             w.blockSignals(False)
             return False
-        from PySide6.QtCore import QTimer
+        from interface.temporizador import depois
         novo = FERRAMENTA.get(w.currentData(), "andaime")
-        QTimer.singleShot(0, self, lambda: self.ferr_solda in FERRAMENTA.values() and self.iniciar_solda(novo))
+        depois(0, self, lambda: self.ferr_solda in FERRAMENTA.values() and self.iniciar_solda(novo))
         return True
 
     def campos_trelica(self):

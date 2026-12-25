@@ -107,7 +107,8 @@ def _fechar_janelas_abertas():
             if not getattr(w, "_ofm_fixture_modulo", False):     # janela de fixture de módulo: apaga no fim dela
                 w.deleteLater()
     from PySide6.QtCore import QCoreApplication, QEvent
-    QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+    for _ in range(2):                    # 2ª passada: painéis sem dono que a janela apaga quando é destruída (r33)
+        QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
 
 
 def pytest_sessionfinish(session, exitstatus):
