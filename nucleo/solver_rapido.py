@@ -100,7 +100,8 @@ def lu_simetrica(A, fator: tuple | None = None):
     mil: 17 s → ~1 s). Cada solução é conferida pelo resíduo (‖A·x − b‖ ≤ 1e-9·(‖A‖·‖x‖ + ‖b‖)); se não passar
     (matriz indefinida, pivô ruim) ou a fatoração falhar, volta à LU com pivoteamento parcial de antes (COLAMD), que
     fica para as soluções seguintes. Depois de CONFERIDAS soluções aprovadas (lado direito não nulo) a LU é estável
-    e as seguintes só conferem se são finitas (r29: o A·x de cada iteração do ARPACK na flambagem, ~13 % do resolver). A diferença para a LU de antes é de arredondamento (~1e-11 relativo).
+    e as seguintes só conferem se são finitas (r29: o A·x de cada iteração do ARPACK na flambagem, ~13 % do
+    resolver). A diferença para a LU de antes é de arredondamento (~1e-11 relativo).
     Singular → numpy.linalg.LinAlgError, como antes. fator = fator_simetrico(A) já feito (o estado da volta à LU
     antiga é sempre novo: igual a fatorar de novo)."""
     from .superlu_dono import splu                 # feita e solta na mesma thread (memória volta; rodada 11)
@@ -204,6 +205,45 @@ def _travados(res: Resultados, livre: np.ndarray, resolve) -> Resultados:
     return res
 
 
+def soma_com_zeros(K, G, guardado: dict | None = None):
+    """K + G (CSR) com os mesmos valores da soma do scipy, mas guardando os zeros explícitos dos blocos 12×12 das
+    barras (o K + G do scipy os tira): com o padrão completo dos blocos a ordem MMD da LU simétrica acha os nós
+    indistinguíveis e preenche bem menos (r30: andaime de 213 mil GDL, 21 → 12 milhões de termos na LU, 1,7 → 0,7 s
+    por iteração da 2ª ordem; o mesmo padrão da K da 1ª ordem). Padrão de G dentro do de K (o caso da KG das
+    barras): os valores de G somados nas posições de K (guardado = dict da estrutura: as posições ficam para as
+    iterações seguintes); senão, a união dos dois padrões."""
+    K, G = K.tocsr(), G.tocsr()
+    if K.has_canonical_format and G.has_canonical_format:
+        pos = _posicoes(K, G, guardado if guardado is not None else {})
+        if pos is not None:
+            T = K.copy()
+            T.data[pos] += G.data                       # o mesmo a + b da soma do scipy, posição a posição
+            return T
+    from scipy.sparse import coo_matrix
+    linhas = np.concatenate([np.repeat(np.arange(K.shape[0]), np.diff(K.indptr)),
+                             np.repeat(np.arange(G.shape[0]), np.diff(G.indptr))])
+    return coo_matrix((np.concatenate([K.data, G.data]), (linhas, np.concatenate([K.indices, G.indices]))),
+                      shape=K.shape).tocsr()
+
+
+def _posicoes(K, G, guardado: dict):
+    """Posição em K.data de cada termo de G (None = G tem termo fora do padrão de K)."""
+    ch = (K.shape, K.nnz, G.nnz)
+    g = guardado.get("soma")
+    if g is not None and g[0] == ch and np.array_equal(g[1], K.indptr) and np.array_equal(g[2], K.indices) \
+            and np.array_equal(g[3], G.indptr) and np.array_equal(g[4], G.indices):
+        return g[5]
+    n = np.int64(K.shape[1])
+    chave_k = np.repeat(np.arange(K.shape[0], dtype=np.int64), np.diff(K.indptr)) * n + K.indices
+    chave_g = np.repeat(np.arange(G.shape[0], dtype=np.int64), np.diff(G.indptr)) * n + G.indices
+    pos = np.searchsorted(chave_k, chave_g)
+    if len(pos) and (pos[-1] >= len(chave_k) or not np.array_equal(chave_k[np.minimum(pos, len(chave_k) - 1)],
+                                                                    chave_g)):
+        return None
+    guardado["soma"] = (ch, K.indptr.copy(), K.indices.copy(), G.indptr.copy(), G.indices.copy(), pos)
+    return pos
+
+
 def resolver_2a(mod: Modelo, tol: float = 1e-6, max_iter: int = 50) -> Resultados:
     """P-Δ/P-δ iterado (K + KG(N)) até as forças normais convergirem — solver.resolver_2a_ordem com KG esparsa;
     trechos rígidos como na flambagem (nucleo/trecho_rigido) e KG sem o termo de torção (N·Ip/A), como o SAP2000:
@@ -221,7 +261,7 @@ def resolver_2a(mod: Modelo, tol: float = 1e-6, max_iter: int = 50) -> Resultado
     esparsa = est.ndof > SL.GDL_ESPARSO
     for _ in range(max_iter):
         kg = est.kg(normais(N, e_rig), torcao=False)     # sem o termo de torção, como o SAP2000 (24/dez)
-        Kt = est.K + est._esparsa(SL.girar(est.R, kg))
+        Kt = soma_com_zeros(est.K, est._esparsa(SL.girar(est.R, kg)), est.__dict__.setdefault("_soma_kg", {}))
         d = np.zeros(est.ndof)
         d[~livre] = pres[~livre]
         resolve = fatorar(Kt, livre, esparsa)

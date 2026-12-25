@@ -130,13 +130,45 @@ def tabela_esforcos(msap, mapa, res, caso: str) -> list[dict]:
             for f, x, P, V2, V3, T, M2, M3 in zip(est["frame"], est["x"], *vals)]
 
 
+_COLS_ENV = ("P", "V2", "V3", "T", "M2", "M3")
+ENV_LOTE = 2000                     # linhas a partir das quais a envoltória vai em numpy (r30)
+
+
 def envoltoria_barras(linhas: list[dict]) -> dict:
-    """Máximos absolutos por barra e caso: {(frame, caso): {P, V2, V3, T, M2, M3}}."""
+    """Máximos absolutos por barra e caso: {(frame, caso): {P, V2, V3, T, M2, M3}} — o valor (o próprio objeto da
+    linha) da 1ª estação com o maior |valor| (NaN nunca), 0.0 se todos são nulos. Muitas linhas: em numpy, o mesmo
+    resultado (r30: andaime de 18 000 barras, ~97 mil estações, ~0,24 → ~0,08 s a cada troca de combinação)."""
+    if len(linhas) >= ENV_LOTE:
+        try:
+            return _envoltoria_lote(linhas)
+        except (TypeError, ValueError):            # valor que não vira número: o laço de sempre
+            pass
     env = {}
     for r in linhas:
         k = (r["Frame"], r["OutputCase"])
-        e = env.setdefault(k, {c: 0.0 for c in ("P", "V2", "V3", "T", "M2", "M3")})
+        e = env.setdefault(k, {c: 0.0 for c in _COLS_ENV})
         for c in e:
             if abs(r[c]) > abs(e[c]):
                 e[c] = r[c]
+    return env
+
+
+def _envoltoria_lote(linhas: list[dict]) -> dict:
+    """envoltoria_barras em numpy: por grupo, a 1ª linha com o maior |valor| (lexsort: grupo, −|v|, linha)."""
+    grupos: dict = {}
+    g = np.fromiter((grupos.setdefault((r["Frame"], r["OutputCase"]), len(grupos)) for r in linhas), np.int64,
+                    len(linhas))
+    ordem_linha = np.arange(len(linhas))
+    inicio = None
+    env = {k: {} for k in grupos}
+    chaves = list(grupos)
+    for c in _COLS_ENV:
+        a = np.abs(np.fromiter((r[c] for r in linhas), float, len(linhas)))
+        a[np.isnan(a)] = -1.0                       # NaN: abs(nan) > x é sempre falso
+        o = np.lexsort((ordem_linha, -a, g))
+        if inicio is None:
+            inicio = np.flatnonzero(np.r_[True, g[o][1:] != g[o][:-1]])
+        melhor = o[inicio]
+        for k, i, v in zip(chaves, melhor.tolist(), (a[melhor] > 0.0).tolist()):
+            env[k][c] = linhas[i][c] if v else 0.0
     return env
