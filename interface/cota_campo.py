@@ -15,6 +15,7 @@ import numpy as np
 import pyvista as pv
 from PySide6.QtCore import QObject, QTimer
 from PySide6.QtWidgets import QAbstractSpinBox, QApplication, QComboBox, QLineEdit
+from interface.temporizador import depois
 
 NOME = "cota_campo"
 COR = "#c51162"                 # magenta forte: lê no fundo claro e no escuro, diferente da prévia (verde) e da seleção
@@ -100,7 +101,7 @@ class GerenteCota(QObject):
     def mudou(self, campo):
         if campo is self.campo:
             self._digitado = None
-            QTimer.singleShot(0, self, lambda: self.mostrar() if campo is self.campo else None)   # depois do redesenho
+            depois(0, self, lambda: self.mostrar() if campo is self.campo else None)   # depois do redesenho
 
     def digitando(self, campo, texto: str):
         if campo is not self.campo or not isinstance(campo, QAbstractSpinBox):

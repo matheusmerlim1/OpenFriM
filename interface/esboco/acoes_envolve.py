@@ -121,9 +121,9 @@ class AcoesEnvolveMixin:
             w.setCurrentIndex(max(0, w.findData(alvo)))
             w.blockSignals(False)
             return False
-        from PySide6.QtCore import QTimer
+        from interface.temporizador import depois
         novo = MODO if w.currentData() == MODO else "andaime"
-        QTimer.singleShot(0, self, lambda: self.ferr_solda in ("andaime", MODO) and self.iniciar_solda(novo))
+        depois(0, self, lambda: self.ferr_solda in ("andaime", MODO) and self.iniciar_solda(novo))
         return True
 
     def texto_envolve(self) -> str:

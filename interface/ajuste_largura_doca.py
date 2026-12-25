@@ -117,8 +117,8 @@ def _piso(pilha, doca) -> None:
     if getattr(doca, "_aj_sig", None) != sig and hasattr(janela, "resizeDocks"):
         doca._aj_sig = sig                                              # só quando o conteúdo muda: não briga
         larg = (_alargar(doca, cheio) or doca.width(),)                 # com quem arrasta a borda da doca
-        from PySide6.QtCore import QTimer                               # e de novo com o layout já assentado
-        QTimer.singleShot(0, doca, lambda: _depois(pilha, doca, sig, larg))
+        from interface.temporizador import depois                       # e de novo com o layout já assentado
+        depois(0, doca, lambda: _depois(pilha, doca, sig, larg))
 
 
 def _alargar(doca, cheio: int) -> int:
@@ -134,7 +134,7 @@ def _alargar(doca, cheio: int) -> int:
 def _depois(pilha, doca, sig, larg: tuple, vezes: int = 3) -> None:
     """Confere com o layout assentado: falta para alguma lista? alarga pelo que falta (até 3 vezes). Se a doca
     mudou de largura nesse meio-tempo (o usuário arrastou), não mexe."""
-    from PySide6.QtCore import QTimer
+    from interface.temporizador import depois
     try:
         pag = pilha.currentWidget()
         if pag is None or getattr(doca, "_aj_sig", None) != sig or min(abs(doca.width() - x) for x in larg) > 2:
@@ -144,6 +144,6 @@ def _depois(pilha, doca, sig, larg: tuple, vezes: int = 3) -> None:
                      if cb.isVisibleTo(alvo) and not cb.isEditable()), default=0)
         nova = (_alargar(doca, doca.width() + 2 * falta),) if falta > 0 else (0,)
         if nova[0] and vezes > 1:
-            QTimer.singleShot(0, doca, lambda: _depois(pilha, doca, sig, nova, vezes - 1))
+            depois(0, doca, lambda: _depois(pilha, doca, sig, nova, vezes - 1))
     except RuntimeError:                                                 # janela fechada
         pass

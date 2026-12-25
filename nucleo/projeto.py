@@ -122,6 +122,7 @@ class Projeto(ResultadosSAP):
         from .saida_sap import limpar as limpar_estacoes
         from .solver_lote import aparar
         limpar_estacoes()
+        self.__dict__["_versao"] = self.__dict__.get("_versao", 0) + 1    # flamb. em 2º plano (flambagem_fundo)
         self._malhas.clear()
         self.__dict__["_moldes_conferir"] = True        # r28: os moldes ficam se só as cargas mudaram (_entrada)
         self._cargas.clear()

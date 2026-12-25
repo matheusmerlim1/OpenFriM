@@ -56,7 +56,7 @@ def job_livre_mb() -> float | None:
                         ("g", w.DWORD), ("h", w.DWORD)]
 
         class _Estendida(ctypes.Structure):
-            _fields_ = [("Basica", _Basica), ("io", ctypes.c_uint64 * 6), ("ProcessMemoryLimit", ctypes.c_size_t),
+            _fields_ = [("basica", _Basica), ("io", ctypes.c_uint64 * 6), ("ProcessMemoryLimit", ctypes.c_size_t),
                         ("JobMemoryLimit", ctypes.c_size_t), ("PeakProcess", ctypes.c_size_t),
                         ("PeakJob", ctypes.c_size_t)]
 
@@ -70,12 +70,12 @@ def job_livre_mb() -> float | None:
         if not k.QueryInformationJobObject(None, 9, ctypes.byref(info), ctypes.sizeof(info), None):
             return None
         tetos = []
-        if info.Basica.LimitFlags & 0x200:               # JOB_OBJECT_LIMIT_JOB_MEMORY
+        if info.basica.LimitFlags & 0x200:               # JOB_OBJECT_LIMIT_JOB_MEMORY
             uso = _Uso()                                  # JobObjectMemoryUsageInformation (Windows 10+)
             usado = uso.JobMemory if k.QueryInformationJobObject(None, 28, ctypes.byref(uso), ctypes.sizeof(uso),
                                                                  None) else info.PeakJob
             tetos.append((info.JobMemoryLimit - min(usado, info.JobMemoryLimit)) / 2 ** 20)
-        if info.Basica.LimitFlags & 0x100:               # JOB_OBJECT_LIMIT_PROCESS_MEMORY (cada processo)
+        if info.basica.LimitFlags & 0x100:               # JOB_OBJECT_LIMIT_PROCESS_MEMORY (cada processo)
             tetos.append(info.ProcessMemoryLimit / 2 ** 20)
         return min(tetos) if tetos else None
     except Exception:  # noqa: BLE001 — sem a informação, vale só a RAM livre

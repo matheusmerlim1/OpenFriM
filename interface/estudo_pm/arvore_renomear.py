@@ -16,6 +16,7 @@ from PySide6.QtCore import QObject, Qt, QTimer
 from PySide6.QtWidgets import QApplication, QLineEdit, QStyledItemDelegate, QToolTip
 
 from nucleo import renomear as R
+from interface.temporizador import depois
 
 LENTO_MAX = 1500                       # ms entre o 1º clique e o 2º para ainda ser "clique lento"
 
@@ -52,7 +53,7 @@ class _Delegado(QStyledItemDelegate):
         self.ren.editando = None
         if ch is not None:
             txt = ed.text()                          # o editor é apagado logo depois deste método (destroyEditor)
-            QTimer.singleShot(0, self.ren, lambda: self.ren.confirmar(ch, txt))
+            depois(0, self.ren, lambda: self.ren.confirmar(ch, txt))
 
 
 class Renomeador(QObject):

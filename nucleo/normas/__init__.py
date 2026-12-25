@@ -109,6 +109,18 @@ def opcoes_do_modelo(m) -> dict:
             **({"lz": lz} if lz > 0 else {})}
 
 
+def estado_norma(m) -> tuple:
+    """O que a verificação lê da aba Norma (norma, método, opções, preferências do aço e as demais chaves da
+    verificação), sem a grafia ("Yes"/"Sim", "0.85"/vazio): igual antes e depois de regravar a aba = nada mudou
+    (r33: o F6 regrava a aba e descartava as análises e a flambagem já feitas)."""
+    o = opcoes_do_modelo(m)
+    o = {**o, "combos_13": tuple(sorted(o["combos_13"]))}
+    fixas = {"Norma", "Metodo", "Combos13", "Cm", "KLGlobal", "Lz"}
+    resto = tuple(sorted((str(k), repr(v)) for k, v in getattr(m, "verificacao", {}).items() if k not in fixas))
+    pref = tuple(sorted((str(k), repr(v)) for k, v in (getattr(m, "preferencias_aco", None) or {}).items()))
+    return norma_do_modelo(m), metodo_do_modelo(m), tuple(sorted(o.items())), pref, resto
+
+
 def _sim(v) -> bool:
     return str(v).strip().lower() in ("sim", "yes", "true", "1")
 
