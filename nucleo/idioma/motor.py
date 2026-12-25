@@ -14,9 +14,11 @@ DECIMAL = {"pt": ",", "en": ".", "es": ","}        # separador decimal exibido e
 _LETRA = re.compile(r"[A-Za-zÀ-ÿ]")
 # vírgula decimal: número isolado (não "1,2,3", não "x1,5"); listas do programa usam ", " (com espaço)
 _VIRGULA = re.compile(r"(?<![\w.,])(-?\d+),(\d+)(?![\w,]|\.\d)")
-_PONTAS = re.compile(r"^([\s&•·\-–—>*(\[]*)(.*?)([\s…:.;,!?)\]*]*)$", re.S)
+_PONTAS = re.compile(r"^([\s&•·\-–—>→⇒*(\[]*)(.*?)([\s…:.;,!?)\]*]*)$", re.S)
 # "1.2. Título" / "5 Análise" / "[4] Livro" (referência da memória)
 _NUMERACAO = re.compile(r"^((?:\d+(?:\.\d+)*\.?|\[\d+\])\s+)(\S.*)$", re.S)
+# "1,841 NÃO ATENDE" / "  → NÃO ATENDE" / "0,95 → ATENDE" (status da verificação): número decimal e/ou seta antes
+_NUM_SETA = re.compile(r"^(\s*(?:[-−]?\d+(?:[.,]\d+)+\s*)?(?:[→⇒]\s*)?)(\S.*)$", re.S)
 # "significado (unidade);" / "área efetiva (alma esbelta) (mm²)": o texto antes do último parêntese e o de dentro
 # à parte
 _ENVOLTO = re.compile(r"^(\s*)\((.*)\)([\s;:.,]*)$", re.S)
@@ -197,6 +199,11 @@ class Tradutor:
                 return ini.replace("&", "") + r[:-len(suf)] + fim
         n = _NUMERACAO.match(s)
         if n:
+            r = self._traduzir(n.group(2), prof)
+            if r is not None:
+                return n.group(1) + r
+        n = _NUM_SETA.match(s)
+        if n and n.group(1).strip():
             r = self._traduzir(n.group(2), prof)
             if r is not None:
                 return n.group(1) + r
