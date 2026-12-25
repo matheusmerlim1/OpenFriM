@@ -235,6 +235,8 @@ class CargaCliqueMixin(CargaGruposMixin, CargaCorMixin, CargaCliqueVistaMixin):
         return float((self._cc_par.get("chumb") or {}).get("fc") or D.PADRAO["fc"])
 
     def _cc_mudou(self):
+        if self.cc_tipo is None:                                    # sinal atrasado de um campo do painel já fechado
+            return
         self._cc_guardar()
         self._cc_gr_salvar(sujo=True)
         self._cc_habilitar()
