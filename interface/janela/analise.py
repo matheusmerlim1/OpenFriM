@@ -1,10 +1,10 @@
 """Rodar a análise (em segundo plano), verificação pela norma e escolha do resultado."""
 from __future__ import annotations
 import numpy as np
-from PySide6.QtCore import QThread
+from PySide6.QtCore import QSignalBlocker, QThread
 from PySide6.QtWidgets import QDialog, QMessageBox
 from nucleo.modelador import validar
-from nucleo.normas import destravado as DT, norma_do_modelo
+from nucleo.normas import destravado as DT, estado_norma, norma_do_modelo
 from nucleo.projeto import ANALISES
 from nucleo import registro_erros as R
 from contextlib import nullcontext as _nada
@@ -12,6 +12,7 @@ from interface.esboco.recarregar import sem_desenhar
 from interface.janela.trabalho import Trabalho      # (continua importável daqui)
 from nucleo.sem_gc import sem_gc_em
 from interface.janela.escolha_resultado import EscolhaResultadoMixin
+from interface.janela import flambagem_fundo as FF
 
 
 class AnaliseMixin(EscolhaResultadoMixin):
@@ -68,6 +69,7 @@ class AnaliseMixin(EscolhaResultadoMixin):
 
     # ---- análise -----------------------------------------------------------------------------------------------
     def _em_segundo_plano(self, func, ao_terminar, *args, **kw):
+        FF.esperar(self)                             # flambagem do KL em 2º plano em curso: termina antes (r33)
         th = QThread(self)
         tr = Trabalho(func, *args, **kw)
         tr.moveToThread(th)
@@ -90,6 +92,7 @@ class AnaliseMixin(EscolhaResultadoMixin):
         0xC0000409, sem traceback) — 25/dez: fechar logo depois de "Razão (norma)" (verificação automática) derrubava
         o programa (na suíte, test_animacao no apagamento da janela). O resultado que chegar depois é descartado:
         a janela fechada não desenha nem abre caixa de erro."""
+        FF.esperar(self)                             # flambagem do KL em 2º plano (sem caixa de erro, r33)
         rodando = [(th, tr) for th, tr in list(getattr(self, "_threads", [])) if th.isRunning()]
         if not rodando:
             return
@@ -195,6 +198,7 @@ class AnaliseMixin(EscolhaResultadoMixin):
         if boas:
             self._ir_para_resultados()
         self.desenhar()
+        FF.agendar(self)                             # flambagem do KL e sólidos da vista com a tela parada (r33)
 
     def verificar_automatico(self) -> bool:
         """Razão (norma) sem verificação feita (16/dez: o botão só avisava "rode a verificação primeiro"): roda a
@@ -252,7 +256,11 @@ class AnaliseMixin(EscolhaResultadoMixin):
             ed.cb_norma.setCurrentText(norma)                      # dispara o preenchimento da aba Norma
         if metodo and ed.cb_metodo.currentText() != metodo:
             ed.cb_metodo.setCurrentText(metodo)
-        ed._metodo()
+        antes = estado_norma(self.proj.sap)
+        with QSignalBlocker(ed):                                   # regravar a aba igual não descarta as análises
+            ed._metodo()
+        if estado_norma(self.proj.sap) != antes:
+            self._modelo_mudou()
         m = self.cb_motor.currentData()
         self.log(f"Verificação {norma_do_modelo(self.proj.sap)} — 1ª ordem em {len(self.proj.combos_aco())} "
                  "combinações de resistência…")
