@@ -158,6 +158,7 @@ def usar(j, ch: str | None, arq) -> bool:
     if ch is None:
         return False
     from nucleo import png_fundo as PF
+    PF.esperar(_meta(j, ch))                              # metadados ainda sendo gravados neste lote (r35)
     e = _na_sessao(j, ch)
     if e is not None and e[0] is not None and e[1] is not None and CD.existe(j.proj, "figuras", ch):
         meta, dados = pickle.loads(e[0]), e[1]
@@ -195,12 +196,18 @@ def destino(j, ch: str | None) -> list:
     return [CD.pasta(j.proj) / "figuras" / f"{ch}.png"]
 
 
+def _meta(j, ch: str) -> Path:
+    return CD._arq(j.proj, "figuras", ch)                 # o .pkl dos metadados (cache_disco.gravar)
+
+
 def guardar(j, ch: str | None, arq) -> None:
     """Metadados da figura (o PNG do cache vai por destino(), gravado junto com o arquivo — r26: antes copiado)."""
     if ch is None or CD.pasta(j.proj) is None:
         return
+    from nucleo import png_fundo as PF
     meta = {"ultima": dict(j.ultima_imagem), "faixa": getattr(j, "_faixa_fig", None)}
-    CD.gravar(j.proj, "figuras", ch, meta)
+    proj = j.proj                                         # r35: o .pkl vai na thread das gravações (num lote)
+    PF.em_fundo(lambda: CD.gravar(proj, "figuras", ch, meta), _meta(j, ch))
     try:
         _na_sessao(j, ch, meta=pickle.dumps(meta, protocol=5))
     except (pickle.PicklingError, TypeError, AttributeError):
