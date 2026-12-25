@@ -24,8 +24,32 @@ def _cota(ax, p, q, texto, desloc=(0, 0), cor="#1f4e79"):
             ha="center", va="center", bbox=dict(fc="white", ec="none", pad=0.6))
 
 
+_FEITAS: dict = {}           # chave do conteúdo → bytes do PNG (sessão; r29: a memória seguinte não redesenha)
+_MAX_FEITAS = 64
+
+
 def figura(nome: str, s: dict, dv: SP.Desenvolvimento, arq: Path) -> Path:
-    """Desenho cotado da seção (PNG)."""
+    """Desenho cotado da seção (PNG). O mesmo nome, seção e idioma na sessão: os bytes do desenho já feito (o
+    desenvolvimento dv sai da própria seção; ~70 ms por figura no matplotlib, rodada 29 de tempo)."""
+    from nucleo.hash_estavel import NaoHashavel, hash_conteudo
+    from nucleo.idioma import atual
+    try:
+        ch = hash_conteudo("secao_memoria", nome, s, dv, atual())
+    except NaoHashavel:
+        ch = None
+    dados = _FEITAS.get(ch) if ch is not None else None
+    if dados is not None:
+        Path(arq).write_bytes(dados)
+        return arq
+    _desenhar(nome, s, dv, arq)
+    if ch is not None:
+        if len(_FEITAS) >= _MAX_FEITAS:
+            _FEITAS.pop(next(iter(_FEITAS)))
+        _FEITAS[ch] = Path(arq).read_bytes()
+    return arq
+
+
+def _desenhar(nome: str, s: dict, dv: SP.Desenvolvimento, arq: Path) -> None:
     import matplotlib
     matplotlib.use("Agg")
     from matplotlib import patches
@@ -90,7 +114,6 @@ def figura(nome: str, s: dict, dv: SP.Desenvolvimento, arq: Path) -> Path:
     fig.tight_layout()
     fig.savefig(arq)
     plt.close(fig)
-    return arq
 
 
 def rotulo(t: str) -> str:
