@@ -11,8 +11,10 @@ from nucleo.edicao.secoes import catalogo, secao_parametrica
 from nucleo.edicao.nos_barras import direcao_nome
 from nucleo.edicao.links_cargas import tipo_padrao
 from nucleo import carga_grupos_s2k as _GC                     # grupos de carga/fixação e cor do padrão (23/dez)
-from nucleo.edicao.exportar_sap_tabelas import (  # noqa: F401 — reexportados (rodada 9)
+from nucleo.edicao.exportar_sap_tabelas import (  # reexportados (rodada 9)
     _dir_area, _linha, _v, tabelas_area, tabelas_link)
+
+REEXPORTADOS = (_dir_area, _v)      # nomes de antes da rodada 9 (exportar_rapido, testes): usados por fora daqui
 
 
 @lru_cache(maxsize=1)
@@ -39,6 +41,10 @@ def secao_para_sap(nm: str, s: dict) -> dict:
     for k in GEOMETRIA:                              # geometria do perfil (editado / lido do SOLIDWORKS): só do
         s.pop(k, None)                               # programa (vista 3D, edição, encaixe)
     base = s.pop("Perfil", nm)                       # W250X32.7-A572Gr50 → perfil W250X32.7 (não vai para o arquivo)
+    if s.get("Shape") == "Double Angle" and s.get("t2") and "SngAngWid" not in s:
+        # o SAP2000 26 lê a largura da 2L pela de UMA cantoneira (SngAngWid); sem ela, t2 = dis (8 mm): área pela
+        # metade e I22 ÷ 29 no SAP2000 (treliça de 2L 52 % mais flexível, λ ÷ 3, razão × 8; erros-8, 25/dez)
+        s["SngAngWid"] = (float(s["t2"]) - float(s.get("dis", 0.0) or 0.0)) / 2
     if _sim_txt(s.get("FromFile")):
         return s
     cat = catalogo().get(base)
