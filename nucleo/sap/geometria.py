@@ -127,6 +127,31 @@ def centro_cisalhamento_u(s: dict) -> float:
     return xb - tw / 2 + 3 * b1 ** 2 * tf / (6 * b1 * tf + h1 * tw)
 
 
+def acoplamento_u(s: dict, zsc: float, as2: float, J: float) -> tuple[float, float]:
+    """(zsc, acop) do U como o SAP2000 26 os aplica: J e AS2 da análise = os da seção no SAP2000 (calculados pelas
+    dimensões; FromFile: os da biblioteca) × JMod e A2Mod (perfil de catálogo fora da biblioteca: modificadores
+    gravados no .$2k). Balanço C150X12.2 (JMod 1,23 e 2, A2Mod 2): giro sob V2 = o do centro de cisalhamento a
+    e·√(JMod/A2Mod) e deslocamento sob V2 = o de e/√A2Mod — distância e/√A2Mod e flexibilidade cruzada × √JMod
+    (solver_lote.acoplamento_sap); com JMod = A2Mod = 1, o de antes."""
+    if not zsc:
+        return zsc, 1.0
+    from nucleo.edicao.exportar_sap import secao_para_sap
+    try:                                            # como a seção vai para o SAP2000 (perfil AISC → biblioteca)
+        ff = secao_para_sap(str(s.get("SectionName", "")), s).get("FromFile", "")
+        biblioteca = str(ff).lower() in ("yes", "true")
+    except (KeyError, TypeError, ValueError):
+        biblioteca = False
+    if biblioteca:
+        p = {"TorsConst": s.get("TorsConst"), "AS2": s.get("AS2")}
+    else:
+        from nucleo.sap.props_sap import props_sap
+        p = props_sap(s) or {}
+    if not p.get("TorsConst") or not p.get("AS2"):
+        return zsc, 1.0
+    ma, mj = (r if abs(r - 1) > 1e-6 else 1.0 for r in (as2 / float(p["AS2"]), J / float(p["TorsConst"])))
+    return zsc / math.sqrt(ma), math.sqrt(mj)       # 1e-6: o arredondamento do .$2k (10 algarismos) não conta
+
+
 def _media_trapezios(trechos, a: float, c: float) -> float:
     """Valor médio em [a, c] da soma de trechos lineares (a, b, qa, qb)."""
     tot = 0.0

@@ -5,9 +5,9 @@ e λ1–3 contra os valores gravados do SAP2000 26 (bateria_sap_valores.json; o 
 Diferença de cada grandeza relativa ao maior valor absoluto dela no modelo (bateria_sap_util.diferencas).
 
 Pendentes (decisão do usuário), marcados aqui:
-- U do catálogo (o .$2k leva JMod ≈ 1,31 para o SAP2000 ter o J tabelado): o SAP2000 26 aplica os modificadores ao
-  acoplamento cortante × torção do centro de cisalhamento de um jeito próprio (giro × √(JMod/A2Mod), flecha não) que
-  o elemento do programa não reproduz sem área de cortante negativa → xfail. O mesmo modelo com U paramétrico bate;
+- U do catálogo (JMod ≈ 1,31): acoplamento cortante × torção como o SAP2000 desde a erros-8
+  (test_erro_acoplamento_u_jmod); com ponto de inserção fora do centroide (1_7, 2_8) sobra até 0,86 % na torção
+  e no V2 — a tolerância de 1 % é a do trecho rígido abaixo;
 - trecho rígido do ponto de inserção com 30 × (decisão pendente desde a r23): cantoneira no ponto 1 até 0,74 %;
 - razões (todas as de BM.RAZOES): iguais ao SAP2000 desde a r24 — perfil fora da biblioteca AISC dimensionado com as
   propriedades recalculadas pelas dimensões, Cb/H1.2/H1.3 como o SAP2000 (testes/test_razoes_sap.py) e cantoneira
@@ -22,15 +22,12 @@ from testes import bateria_sap_modelos as BM
 from testes import bateria_sap_util as BU
 
 SAP = json.loads((Path(__file__).with_name("bateria_sap_valores.json")).read_text(encoding="utf-8"))
-TOL = {"trelica_l_1": 0.01, "releases_mola": 0.006}
-PENDENTE_U_CATALOGO = ("trelica_u_1_7", "trelica_u_10_10", "trelica_u_2_8")
+TOL = {"trelica_l_1": 0.01, "releases_mola": 0.006, "trelica_u_1_7": 0.01, "trelica_u_2_8": 0.01}
 
 
 def _casos():
     for nome in BM.CASOS:
         marcas = []
-        if nome in PENDENTE_U_CATALOGO:
-            marcas.append(pytest.mark.xfail(strict=True, reason="U com JMod: acoplamento do SAP2000 (pendente)"))
         if BM.MOTOR.get(nome) == "opensees":
             from nucleo import opensees as O
             marcas.append(pytest.mark.skipif(not O.OPENSEES.exists(), reason="OpenSees.exe não instalado"))

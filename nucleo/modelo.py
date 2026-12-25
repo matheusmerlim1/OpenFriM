@@ -41,6 +41,7 @@ class Secao:
     Azz: float = np.inf
     ysc: float = 0.0                                    # centro de cisalhamento
     zsc: float = 0.0
+    acop: float = 1.0                                   # × flexibilidade cruzada V–T (solver_lote.acoplamento_sap)
     sup_escoamento: tuple[float, float, float] = (1.0, 1.0, 1.0)   # P/Py, Mz/Mpz, My/Mpy máximos
 
 

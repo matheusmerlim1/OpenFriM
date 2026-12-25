@@ -108,7 +108,7 @@ def nodais_equivalentes(mod, dw: np.ndarray | None = None) -> tuple[np.ndarray, 
         rel = [base + g for base, lig in ((0, b.lig_i), (6, b.lig_j)) for g, k in ((5, lig.kz), (4, lig.ky))
                if k == 0]
         if rel:
-            k = _k_local(m.E, m.G, s.A, s.Izz, s.Iyy, s.J, L, s.Ayy, s.Azz, s.ysc, s.zsc)
+            k = _k_local(m.E, m.G, s.A, s.Izz, s.Iyy, s.J, L, s.Ayy, s.Azz, s.ysc, s.zsc, s.acop)
             _, fe = _condensa(k, fe, rel)
         f[e] = fe
         R = eixos_locais(xi, xj, b.beta)

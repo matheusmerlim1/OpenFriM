@@ -45,6 +45,25 @@ def _mecanismo(M, fator) -> np.ndarray:
     return MC.gdl_mecanismo(M)
 
 
+def _nao_definida_lu(lu) -> bool:
+    """Pivô negativo de verdade na LU simétrica da K livre (os de arredondamento de um mecanismo, ~0, não contam:
+    galpão sem contraventamento continua com λ ≈ 0)."""
+    if lu is None:
+        return False
+    d = lu.U.diagonal()
+    return bool(d.size) and bool(np.any(d < -1e-6 * np.abs(d).max()))
+
+
+def _nao_definida(r: tuple, n_modos: int) -> tuple[np.ndarray, np.ndarray]:
+    """(μ, modos) reais dos n_modos maiores μ de um eig/eigs não simétrico (K não definida: o elemento de U com
+    JMod ≠ 1 do SAP2000 26 tem a flexibilidade cortante–torção indefinida em trechos curtos — solver_lote.
+    acoplamento_sap; o SAP2000 resolve assim mesmo). Os complexos (parte imaginária relevante) ficam de fora."""
+    w, v = r
+    ok = np.flatnonzero(np.isfinite(w) & (np.abs(w.imag) <= 1e-9 * np.maximum(np.abs(w.real), 1e-300)))
+    ok = ok[np.argsort(w.real[ok])][-n_modos:]
+    return w.real[ok], np.real(v[:, ok])
+
+
 def _sem(K, KG, livre, gdl, n_modos, gdl_esparso, achados):
     """autovalores sem os GDL de mecanismo gdl (globais)."""
     livre = np.array(livre, bool, copy=True)
@@ -93,7 +112,10 @@ def autovalores(K, KG, livre: np.ndarray, n_modos: int = 5, gdl_esparso: int = 6
         mec = _mecanismo(M, None)
         if mec.size:
             return _sem(K, KG, livre, idx[mec], n_modos, gdl_esparso, achados)
-        mu, vec = sla.eigh(G, M, subset_by_index=[max(0, n - n_modos), n - 1])
+        try:
+            mu, vec = sla.eigh(G, M, subset_by_index=[max(0, n - n_modos), n - 1])
+        except np.linalg.LinAlgError:                 # K não definida (U de catálogo: acoplamento_sap)
+            mu, vec = _nao_definida(sla.eig(G, M), n_modos)
     else:
         from scipy.sparse.linalg import LinearOperator, eigsh
         from .solver_rapido import lu_simetrica          # LU simétrica (22/dez): bem menos preenchimento
@@ -109,9 +131,16 @@ def autovalores(K, KG, livre: np.ndarray, n_modos: int = 5, gdl_esparso: int = 6
         if mec.size:
             del G
             return _sem(K, KG, livre, idx[mec], n_modos, gdl_esparso, achados)
-        inv = LinearOperator((n, n), lu_simetrica(M, fator), dtype=float)
-        mu, vec = eigsh(G, n_modos, M, which="LA", Minv=inv, v0=np.ones(n))
-        del G, inv
+        resolve = lu_simetrica(M, fator)
+        if _nao_definida_lu(fator[0]):                                    # K não definida: o eigsh (modo 2)
+            from scipy.sparse.linalg import eigs                          # pede M definida → K⁻¹·(−KG) geral
+            op = LinearOperator((n, n), lambda v: resolve(G @ v), dtype=float)
+            mu, vec = _nao_definida(eigs(op, n_modos, which="LR", v0=np.ones(n)), n_modos)
+        else:
+            inv = LinearOperator((n, n), resolve, dtype=float)
+            mu, vec = eigsh(G, n_modos, M, which="LA", Minv=inv, v0=np.ones(n))
+            del inv
+        del G
     ordem = [k for k in np.argsort(-mu) if mu[k] > 1e-12]
     modos = np.zeros((ntot, len(ordem)))
     modos[idx] = vec[:, ordem]

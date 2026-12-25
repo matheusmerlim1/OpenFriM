@@ -68,8 +68,8 @@ def eixos(xi: np.ndarray, xj: np.ndarray, beta: np.ndarray) -> np.ndarray:
     return np.stack([ex, ey, ez], axis=1)
 
 
-def k_local(E, G, A, Iz, Iy, J, L, Ay, Az, ysc=0.0, zsc=0.0) -> np.ndarray:
-    """(m, 12, 12) — solver._k_local em lote."""
+def k_local(E, G, A, Iz, Iy, J, L, Ay, Az, ysc=0.0, zsc=0.0, acop=1.0) -> np.ndarray:
+    """(m, 12, 12) — solver._k_local em lote (acop: centro_cisalhamento)."""
     def fi(I, Ac):
         ok = np.isfinite(Ac) & (Ac > 0)
         return np.where(ok, 12 * E * I / (G * np.where(ok, Ac, 1.0) * L ** 2), 0.0)
@@ -91,19 +91,47 @@ def k_local(E, G, A, Iz, Iy, J, L, Ay, Az, ysc=0.0, zsc=0.0) -> np.ndarray:
             k[:, p, q] += a * x
             if p != q:
                 k[:, q, p] += a * x
-    return centro_cisalhamento(k, np.broadcast_to(ysc, L.shape), np.broadcast_to(zsc, L.shape))
+    return centro_cisalhamento(k, np.broadcast_to(ysc, L.shape), np.broadcast_to(zsc, L.shape),
+                               np.broadcast_to(acop, L.shape), L)
 
 
-def centro_cisalhamento(k: np.ndarray, ysc: np.ndarray, zsc: np.ndarray) -> np.ndarray:
+def centro_cisalhamento(k: np.ndarray, ysc: np.ndarray, zsc: np.ndarray, acop=None, L=None) -> np.ndarray:
     """(m, 12, 12) com o centro de cisalhamento em (ysc, zsc) do centroide: v_cc = v − zsc·θx, w_cc = w + ysc·θx
-    nas duas pontas, K = Tᵀ·k·T (o axial e os momentos continuam no centroide; carga no centroide torce o perfil)."""
+    nas duas pontas, K = Tᵀ·k·T (o axial e os momentos continuam no centroide; carga no centroide torce o perfil).
+    acop (m,) ≠ 1: flexibilidade cruzada cortante–torção do balanço × acop (acoplamento_sap), L (m,) necessário."""
     if not (np.any(ysc) or np.any(zsc)):
         return k
     T = np.broadcast_to(np.eye(12), k.shape).copy()
     for o in (0, 6):
         T[:, o + 1, o + 3] = -zsc
         T[:, o + 2, o + 3] = ysc
-    return np.swapaxes(T, 1, 2) @ k @ T
+    K = np.swapaxes(T, 1, 2) @ k @ T
+    if acop is not None:
+        acop = np.asarray(acop, float)
+        sel = np.flatnonzero((acop != 1.0) & ((ysc != 0) | (zsc != 0)))
+        if len(sel):
+            K[sel] = acoplamento_sap(K[sel], np.asarray(L, float)[sel], acop[sel])
+    return K
+
+
+def acoplamento_sap(K: np.ndarray, L: np.ndarray, s: np.ndarray) -> np.ndarray:
+    """U com modificador de torção (JMod ≠ 1, p. ex. perfil de catálogo: J tabelado ÷ J das dimensões) como o SAP2000
+    26 (balanço C150X12.2, 25/dez): as flexibilidades do balanço cortante V2 → V2 e torção → torção são as da barra
+    com o centro de cisalhamento (Tᵀ·k·T), mas a cruzada V2 ↔ T sai × √JMod (e ÷ √A2Mod, já no zsc de mastan) —
+    giro sob V2 e deslocamento sob T 11 % maiores com JMod = 1,23, iguais com JMod = 1. Aqui: F = (K_jj)⁻¹ da ponta
+    j com i engastada, F[v|w, θx] × s, K_jj' = F⁻¹ e K = Bᵀ·K_jj'·B, B = [−Γ | I] (movimento de corpo rígido)."""
+    F = np.linalg.inv(K[:, 6:, 6:])
+    for a, b in ((1, 3), (2, 3)):
+        F[:, a, b] *= s
+        F[:, b, a] *= s
+    Kjj = np.linalg.inv(F)
+    m = len(L)
+    B = np.zeros((m, 6, 12))
+    B[:, :, 6:] = np.eye(6)
+    B[:, :, :6] = -np.eye(6)
+    B[:, 1, 5] = -L                                  # v_j de corpo rígido = v_i + L·θz_i
+    B[:, 2, 4] = L                                   # w_j = w_i − L·θy_i
+    return np.swapaxes(B, 1, 2) @ Kjj @ B
 
 
 def kg_timoshenko(L, sg: float, ph):
@@ -177,8 +205,8 @@ class Estrutura:
         self.n, self.ndof = n, 6 * n
         xyz = np.array([[no.x, no.y, no.z] for no in mod.nos], float).reshape(n, 3)
         con = np.array([[b.ni, b.nj, b.secao, b.material] for b in mod.barras], int).reshape(m, 4)
-        sec = np.array([[s.A, s.Izz, s.Iyy, s.J, s.Ayy, s.Azz, s.ysc, s.zsc] for s in mod.secoes],
-                       float).reshape(-1, 8)[con[:, 2] - 1]
+        sec = np.array([[s.A, s.Izz, s.Iyy, s.J, s.Ayy, s.Azz, s.ysc, s.zsc, s.acop] for s in mod.secoes],
+                       float).reshape(-1, 9)[con[:, 2] - 1]
         mat = np.array([[mt.E, mt.G] for mt in mod.materiais], float).reshape(-1, 2)[con[:, 3] - 1]
         self.E, self.A, self.Iz, self.Iy = mat[:, 0], sec[:, 0], sec[:, 1], sec[:, 2]
         xi, xj = xyz[con[:, 0] - 1], xyz[con[:, 1] - 1]
@@ -188,7 +216,8 @@ class Estrutura:
         from .carga_linear import phi
         self.phy, self.phz = phi(mat[:, 0], mat[:, 1], sec[:, 1], sec[:, 4], self.L), phi(mat[:, 0], mat[:, 1],
                                                                                          sec[:, 2], sec[:, 5], self.L)
-        self.kraw = k_local(mat[:, 0], mat[:, 1], *sec[:, :4].T, self.L, sec[:, 4], sec[:, 5], sec[:, 6], sec[:, 7])
+        self.kraw = k_local(mat[:, 0], mat[:, 1], *sec[:, :4].T, self.L, sec[:, 4], sec[:, 5], sec[:, 6], sec[:, 7],
+                            sec[:, 8])
         self.k = self.kraw.copy()
         self.grupos = {}                       # rótulas → (barras, c, Mf = kcr·krr⁻¹, Tc da kg)
         por: dict[tuple, list] = {}
@@ -324,7 +353,7 @@ def chave(mod: Modelo, rel: list[tuple]) -> str:
               np.array([no.restricao for no in mod.nos], bool),
               np.array([[b.ni, b.nj, b.secao, b.material] for b in mod.barras], int),
               np.array([b.beta for b in mod.barras], float),
-              np.array([[s.A, s.Izz, s.Iyy, s.J, s.Ayy, s.Azz, s.ysc, s.zsc] for s in mod.secoes], float),
+              np.array([[s.A, s.Izz, s.Iyy, s.J, s.Ayy, s.Azz, s.ysc, s.zsc, s.acop] for s in mod.secoes], float),
               np.array([[mt.E, mt.nu] for mt in mod.materiais], float)):
         h.update(a.tobytes() + str(a.shape).encode())
     h.update(repr((rel, [(a, b, tuple(g)) for a, b, g in getattr(mod, "vinculos", None) or []],

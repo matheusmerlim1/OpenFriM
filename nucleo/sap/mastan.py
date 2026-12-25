@@ -11,7 +11,7 @@ from nucleo.sap.nos_meio_lote import comprimentos_barras
 from nucleo.sap import mastan_cargas as MC
 from nucleo.sap.areas_sap import _areas_na_malha, _tipo_area
 from nucleo.sap.constantes import SINAL_ABAS_U
-from nucleo.sap.geometria import (_ligacao, _offset_cardinal, angulo_principal, centro_cisalhamento_u,
+from nucleo.sap.geometria import (_ligacao, _offset_cardinal, acoplamento_u, angulo_principal, centro_cisalhamento_u,
                                   deslocamentos_no, nos_no_meio)
 
 
@@ -73,8 +73,10 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
             # U: o cortante na direção 2 passa pelo centro de cisalhamento (como o SAP2000 26, que só faz isso com
             # deformação por cortante na direção 2 — AS2 = 0 tira o acoplamento com a torção)
             zsc = SINAL_ABAS_U * centro_cisalhamento_u(s) if np.isfinite(as2) and as2 > 0 else 0.0
+            zsc, acop = acoplamento_u(s, zsc, as2, J)
             mod.secoes.append(Secao(len(mod.secoes) + 1, nm if chave[1] == (1.0,) * len(MODS) else f"{nm} (mod.)",
-                                    A, I33, I22, J, cw, s.get("Z33", 0.0), s.get("Z22", 0.0), as2, as3, zsc=zsc))
+                                    A, I33, I22, J, cw, s.get("Z33", 0.0), s.get("Z22", 0.0), as2, as3, zsc=zsc,
+                                    acop=acop))
             sec_id[chave] = len(mod.secoes)
         if not mb:
             sem_mod[nm] = sec_id[chave]

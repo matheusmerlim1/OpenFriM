@@ -44,7 +44,7 @@ def correcao(mod, w: np.ndarray | None = None, analise: str = "1a") -> tuple[np.
         xi, xj = np.array([ni.x, ni.y, ni.z]), np.array([nj.x, nj.y, nj.z])
         L = float(np.linalg.norm(xj - xi))
         fe = _fef_uniforme(*w[e], L)
-        _, ft = _condensa(_k_local(m.E, m.G, s.A, s.Izz, s.Iyy, s.J, L, s.Ayy, s.Azz, s.ysc, s.zsc), fe, rel)
+        _, ft = _condensa(_k_local(m.E, m.G, s.A, s.Izz, s.Iyy, s.J, L, s.Ayy, s.Azz, s.ysc, s.zsc, s.acop), fe, rel)
         f0 = fe if u else _condensa(_k_local(m.E, m.G, s.A, s.Izz, s.Iyy, s.J, L), fe, rel)[1]
         d = ft - f0
         if not d.any():

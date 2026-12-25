@@ -83,11 +83,13 @@ def eixos_girados(e: tuple, beta: float) -> np.ndarray:
     return np.array(_girar(e, beta)).reshape(3, 3)
 
 
-def _k_local(E, G, A, Iz, Iy, J, L, Ay=np.inf, Az=np.inf, ysc=0.0, zsc=0.0) -> np.ndarray:
+def _k_local(E, G, A, Iz, Iy, J, L, Ay=np.inf, Az=np.inf, ysc=0.0, zsc=0.0, acop=1.0) -> np.ndarray:
     """Rigidez local 12x12 (ordem u v w θx θy θz em i, depois em j). ysc, zsc = centro de cisalhamento em relação ao
-    centroide (eixos y', z'): flexão e torção referidas a ele, passadas para os GDL do centroide."""
+    centroide (eixos y', z'): flexão e torção referidas a ele, passadas para os GDL do centroide; acop =
+    solver_lote.acoplamento_sap."""
     return SL.centro_cisalhamento(_k_local_cc(E, G, A, Iz, Iy, J, L, Ay, Az)[None], np.array([ysc]),
-                                  np.array([zsc]))[0] if ysc or zsc else _k_local_cc(E, G, A, Iz, Iy, J, L, Ay, Az)
+                                  np.array([zsc]), np.array([acop]), np.array([L]))[0] if ysc or zsc \
+        else _k_local_cc(E, G, A, Iz, Iy, J, L, Ay, Az)
 
 
 def _k_local_cc(E, G, A, Iz, Iy, J, L, Ay=np.inf, Az=np.inf) -> np.ndarray:
@@ -166,7 +168,7 @@ def dados_barra(mod: Modelo, b: Barra):
     L = float(np.linalg.norm(xj - xi))
     R = eixos_locais(xi, xj, b.beta)
     T = np.kron(np.eye(4), R)
-    k = _k_local(m.E, m.G, s.A, s.Izz, s.Iyy, s.J, L, s.Ayy, s.Azz, s.ysc, s.zsc)
+    k = _k_local(m.E, m.G, s.A, s.Izz, s.Iyy, s.J, L, s.Ayy, s.Azz, s.ysc, s.zsc, s.acop)
     f = _fef_uniforme(*b.carga_unif, L)
     if any(b.carga_var):                           # carga linear: parte Δw·(ξ − ½) (nucleo.carga_linear)
         from .carga_linear import fef_var, phi
@@ -293,7 +295,7 @@ def _kg_barra(mod: Modelo, b: Barra, N: float, torcao: bool = True) -> np.ndarra
                    float(phi(m.E, m.G, s.Iyy, s.Azz, L)))
     if not torcao:
         kg[[3, 3, 9, 9], [3, 9, 3, 9]] = 0.0
-    return _kg_condensada(_k_local(m.E, m.G, s.A, s.Izz, s.Iyy, s.J, L, s.Ayy, s.Azz, s.ysc, s.zsc), kg,
+    return _kg_condensada(_k_local(m.E, m.G, s.A, s.Izz, s.Iyy, s.J, L, s.Ayy, s.Azz, s.ysc, s.zsc, s.acop), kg,
                          _liberados(b))
 
 

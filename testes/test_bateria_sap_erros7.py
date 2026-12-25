@@ -11,24 +11,25 @@ from testes import bateria_sap_erros7 as B
 from testes import bateria_sap_util as BU
 
 SAP = json.loads((Path(__file__).with_name("bateria_sap_erros7.json")).read_text(encoding="utf-8"))
-# U (Channel) de catálogo: o acoplamento cortante–torção do SAP2000 26 com JMod ≠ 1 não é o de e nem o de e·√JMod
-# (balanço C150X12.2: giro do SAP = e·√JMod, deslocamento = e; pórtico: 10 % na translação) — pendente (25/dez)
+# U (Channel) de catálogo fora da biblioteca do SAP2000 (aqui com o nome "U"): análise igual desde a erros-8
+# (acoplamento com JMod, test_erro_acoplamento_u_jmod); a RAZÃO não — o SAP2000 dimensiona pelas dimensões (I22
+# +23 %) e o programa pelo catálogo (props_sap.de_projeto; U de mesa inclinada → decisão do usuário): 1,375 × 1,245
 PENDENTE = {"portico_u"}
 
 
-def _caso(nome):
-    return pytest.param(nome, marks=pytest.mark.xfail(reason="U de catálogo: acoplamento × SAP2000 pendente",
-                                                       strict=True)) if nome in PENDENTE else nome
+def _caso(nome, pend=()):
+    return pytest.param(nome, marks=pytest.mark.xfail(reason="U fora da biblioteca: dimensionado pelo catálogo",
+                                                       strict=True)) if nome in pend else nome
 
 
-@pytest.mark.parametrize("nome", [_caso(n) for n in B.CASOS])
+@pytest.mark.parametrize("nome", list(B.CASOS))
 def test_igual_ao_sap2000(tmp_path, nome):
     of = BU.resultados_of(B.CASOS[nome](), tmp_path, nome in B.FLAMB)
     chave, dif, onde = BU.pior(of, SAP[nome])
     assert dif < 0.005, f"{nome}: {chave} {dif:.3%} em {onde}"
 
 
-@pytest.mark.parametrize("nome", [_caso(n) for n in B.RAZOES])
+@pytest.mark.parametrize("nome", [_caso(n, PENDENTE) for n in B.RAZOES])
 def test_razoes_iguais_ao_sap2000(tmp_path, nome):
     of = {"razoes": BU.razoes_of(B.CASOS[nome](), tmp_path)}
     dif, onde = BU.diferencas(of, SAP[nome])["razao"]
