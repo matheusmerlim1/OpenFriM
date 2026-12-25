@@ -78,10 +78,12 @@ def test_trabalhadores_com_uma_thread_do_openblas():
     ex = FPR._abrir(2)
     assert ex is not None
     try:
+        assert FPR._aquecido(ex) and ex.aquecimento is None    # r32: o aquecimento é esperado no 1º resolver()
         r = [ex.submit(FPR._aquecer).result() for _ in range(4)]
+        pids = set(ex._processes)                              # os 2 processos abertos de uma vez
     finally:
         ex.shutdown()
-    assert {b for _, b in r} == {"1"} and len({p for p, _ in r}) == 2 and os.getpid() not in {p for p, _ in r}
+    assert {b for _, b in r} == {"1"} and len(pids) == 2 and os.getpid() not in pids | {p for p, _ in r}
     assert os.environ.get("OPENBLAS_NUM_THREADS") == antes                 # o processo principal fica como estava
 
 

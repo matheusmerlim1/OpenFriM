@@ -7,7 +7,9 @@ chamada de autovalores (nucleo.flambagem_esparsa) vai a um processo trabalhador:
 devolve λ e os modos. As matrizes vão por pickle (K e KG esparsas: ~10 MB num galpão de 64 mil GDL, ~20 ms).
 
 - Processos por spawn (Windows; o app empacotado chama multiprocessing.freeze_support no ponto de entrada), todos
-  criados de uma vez no início do lote e já com o scipy carregado (aquecimento); OpenBLAS de cada um com 1 thread.
+  criados de uma vez no início do lote, que carregam o scipy (aquecimento) enquanto as threads montam K e KG — o 1º
+  resolver() espera o aquecimento (r32: antes o lote só começava com todos aquecidos, ~0,4 s parado); OpenBLAS de
+  cada um com 1 thread.
 - Quantos: processos(), no máximo 1/6 da RAM livre no total (MB_BASE + MB_POR_GDL por processo, medido com o pico
   de memória reservada de cada trabalhador), um núcleo livre, nunca mais que as combinações.
 - Modelo pequeno (GDL × combinações < TOTAL_MIN), só uma combinação ou problema com menos de GDL_MIN GDL livres
@@ -28,6 +30,7 @@ TOTAL_MIN = 60000               # GDL × combinações abaixo disso: serial (gal
 MB_BASE = 60.0                  # processo com numpy + scipy carregados (medido: 39 MB de memória reservada)
 MB_POR_GDL = 0.0075             # K e KG recebidas, LU simétrica de K, ARPACK: galpão de 64 mil GDL 395 MB de pico
                                 # medido (5,5 kB/GDL acima da base) → 540 MB estimados, ~35 % de folga
+AQUECER_S = 120.0               # espera máxima pela abertura dos processos (antivírus, exe sem freeze_support)
 TOL_LAMBDA = 1e-9               # diferença relativa de λ serial × processos aceita nos testes
 
 _ativo: dict = {}               # {"ex": ProcessPoolExecutor, "falhou": bool} do lote corrente
@@ -106,7 +109,7 @@ def pool(n: int):
 
 
 def _abrir(n: int):
-    """ProcessPoolExecutor (spawn) com os n processos já criados e aquecidos; None se falhar."""
+    """ProcessPoolExecutor (spawn) com os n processos criados e aquecendo (ex.aquecimento); None se falhar."""
     import multiprocessing as mp
     from concurrent.futures import ProcessPoolExecutor
     with _trava:                                   # o ambiente vale para os processos criados agora
@@ -127,13 +130,22 @@ def _abrir(n: int):
         if ex is not None:
             ex.shutdown(wait=False, cancel_futures=True)
         return None
+    ex.aquecimento = futs              # r32: não espera aqui — o 1º resolver() espera (aquecido), e enquanto os
+    return ex                          # processos carregam o scipy as threads já montam K e KG
+
+
+def _aquecido(ex) -> bool:
+    """Os processos do pool abriram e carregaram o scipy? (espera até AQUECER_S; uma vez só por lote)"""
+    futs = getattr(ex, "aquecimento", None)
+    if not futs:
+        return True
     try:
         for f in futs:
-            f.result(timeout=120)
+            f.result(timeout=AQUECER_S)
     except Exception:  # noqa: BLE001 — processo que não abre (exe sem freeze_support, antivírus): serial
-        ex.shutdown(wait=False, cancel_futures=True)
-        return None
-    return ex
+        return False
+    ex.aquecimento = None
+    return True
 
 
 def em_processo(n_livres: int) -> bool:
@@ -147,6 +159,10 @@ def resolver(K, KG, livre, n_modos: int, gdl_esparso: int):
     if ex is None:
         return None
     from concurrent.futures import BrokenExecutor
+    if not _aquecido(ex):
+        if _ativo.get("ex") is ex:
+            _ativo["falhou"] = True
+        return None
     try:
         lam, modos, pico = ex.submit(_tarefa, K, KG, livre, n_modos, gdl_esparso).result()
     except (BrokenExecutor, RuntimeError, OSError):   # pool quebrado/fechado: o resto do lote em série
