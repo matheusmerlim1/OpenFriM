@@ -3,14 +3,20 @@
 Cada análise do Apêndice da memória leva a escala de cores ao lado das 4 vistas: 140 PNG do matplotlib (~37 ms
 cada, ~5 s) refeitos a cada memória. Agora a mesma escala (mesmos dados, altura, idioma e código) sai da memória
 da sessão ou do cache em disco da memória (pasta ativada por `ativa(pasta)` — interface: gerar_relatorio) e é só
-copiada: os mesmos bytes do PNG feito na hora."""
+copiada: os mesmos bytes do PNG feito na hora.
+
+Memória da sessão: no máximo MAX_MEMO escalas, descartando as usadas há mais tempo (LRU). Antes (até 25/dez) ao
+chegar a 400 apagava todas — a memória seguinte, com as mesmas escalas, refazia as 140 do zero."""
 from __future__ import annotations
 
+from collections import OrderedDict
+import threading
 from contextlib import contextmanager
 from pathlib import Path
 
 MAX_MEMO = 400
-_memo: dict = {}
+_memo: OrderedDict = OrderedDict()
+_trava = threading.Lock()                   # figuras da memória feitas em threads
 _pasta: list = [None]
 
 
@@ -37,8 +43,11 @@ def chave(leg: dict, altura_px: int) -> str | None:
 def ler(ch: str | None) -> bytes | None:
     if ch is None:
         return None
-    if ch in _memo:
-        return _memo[ch]
+    with _trava:
+        dados = _memo.get(ch)
+        if dados is not None:
+            _memo.move_to_end(ch)                   # usada agora: a última a sair
+            return dados
     p = _pasta[0] / f"{ch}.png" if _pasta[0] is not None else None
     if p is not None and p.exists():
         try:
@@ -49,9 +58,11 @@ def ler(ch: str | None) -> bytes | None:
 
 
 def _guardar_memo(ch: str, dados: bytes) -> bytes:
-    if len(_memo) >= MAX_MEMO:
-        _memo.clear()
-    _memo[ch] = dados
+    with _trava:
+        _memo[ch] = dados
+        _memo.move_to_end(ch)
+        while len(_memo) > MAX_MEMO:
+            _memo.popitem(last=False)               # a usada há mais tempo
     return dados
 
 
