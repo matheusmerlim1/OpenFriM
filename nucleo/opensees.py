@@ -6,7 +6,10 @@ Análises (mesmos nomes do MASTAN2 / ponte/rodar_lote.py):
 - "2a"   elástica de 2ª ordem — mesma barra, transformação PDelta (P-Δ por elemento; o P-δ vem da malha de 500 mm),
          10 incrementos de 0,1 (Newton); parar antes do 10º = erro (nunca resultado de carga parcial). É o P-Delta
          do SAP2000 (23/dez): com Corotational (grandes deslocamentos) o deslocamento passava até 8,4 % do SAP2000 e
-         aparecia torção que o P-Delta não tem; Corotational fica só na inelástica (inel2);
+         aparecia torção que o P-Delta não tem; Corotational fica só na inelástica (inel2). A PDelta é só da corda:
+         sem o P-δ dentro do elemento, que a KG consistente do solver interno tem (e o SAP2000 confirma: coluna de U
+         perto da crítica, interno 2e-6 × OpenSees −0,32 %); a diferença cai com 1/n² ao dividir a barra
+         (pórtico de teste 2,4e-5 → 1,1e-6 com 8 trechos; testes/test_erro_opensees_pdelta_malha.py, 24/dez);
 - "flamb" flambagem elástica — esforços normais da 1ª ordem do OpenSees; K e KG (consistente, como o SAP2000)
          esparsas do solver interno → nucleo.flambagem_esparsa (23/dez: o printA denso passava de 5 GB no galpão
          e a KG só P-Δ dava λ 0,6–6,3 % acima do SAP2000);
@@ -14,9 +17,9 @@ Análises (mesmos nomes do MASTAN2 / ponte/rodar_lote.py):
          Corotational, incrementos de 0,01 até 10 (como o MASTAN2), passo reduzido na falta de convergência; o
          último fator convergido = carga limite. Plasticidade distribuída (fibras) ≠ rótula plástica do MASTAN2
          (superfície de Orbison) — é justamente a comparação.
-Barras com liberação de momento (4 no caso de validação): elasticBeamColumn -releasez/-releasey (sem cortante,
-elásticas na inelástica). Ligação semirrígida (mola de rigidez finita na ponta): nó auxiliar + zeroLength
-(nucleo.opensees_molas).
+Barras com liberação de momento (4 no caso de validação): elasticBeamColumn -releasez/-releasey (cortante pelo
+I/(1 + φ/4) e pelo par de opensees_cisalhamento; U: rótula em zeroLength; elásticas na inelástica).
+Ligação semirrígida (mola de rigidez finita na ponta): nó auxiliar + zeroLength (nucleo.opensees_molas).
 Saída: list[Resultados] (um por passo gravado) na convenção do MASTAN2 → serve a saida_sap, verificar_aisc, relatório.
 """
 from __future__ import annotations
