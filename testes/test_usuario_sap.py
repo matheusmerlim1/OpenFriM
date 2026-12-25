@@ -5,6 +5,7 @@ programa, testes/usuarios/modelos/*.$2k) contra os valores do SAP2000 26 gravado
 - galpão (treliça plana sobre pilares): reações, razões e λ iguais ao SAP rodando o .$2k como está (1 elemento por
   barra). Com a malha de 500 mm aplicada no SAP o resultado do SAP muda (ver xfail) — o OpenFriM, que também divide
   em 500 mm, fica com o do SAP sem malha.
+- pórtico: igual ao SAP (reações e λ com a malha de 500 mm; razões com o SAP sem malha).
 - andaime: com a abraçadeira rígida (o que o .$2k leva) reações e λ iguais ao SAP com a malha de 500 mm; com a
   abraçadeira que gira (padrão do programa) não — o .$2k exportado não leva a hipótese (ver xfail)."""
 import json
@@ -70,3 +71,22 @@ def test_andaime_padrao_igual_ao_sap(tmp_path):
     sap = _ref("andaime")
     of = _of("andaime", tmp_path, so=sap["combos"][:3])
     assert _dif_reacoes(of, sap) < 0.01
+
+
+def test_portico_igual_ao_sap(tmp_path):
+    sap, sap0 = _ref("portico"), _ref("portico_sem_malha")
+    of = _of("portico", tmp_path)
+    assert _dif_reacoes(of, sap) < TOL
+    assert of["lambda"][0] == pytest.approx(sap["lambda"][0], rel=TOL)            # malha de 500 mm nos dois
+    assert max(abs(of["razoes"][f] - r) for f, r in sap0["razoes"].items()) < TOL
+
+
+def test_padrao_fora_das_combinacoes(tmp_path):
+    """Combinações geradas antes de criar o padrão LIVE (perfil SAP2000): o roteiro acusa o padrão esquecido."""
+    from nucleo.projeto import Projeto
+    from testes.usuarios.roteiro_comum import padroes_fora_das_combinacoes
+    m = Projeto.abrir(str(AQUI / "modelos" / "portico.$2k"), tmp_path).sap
+    assert padroes_fora_das_combinacoes(m) == []
+    for cb in m.combos.values():
+        cb["casos"] = [c for c in cb["casos"] if c[0] != "LIVE"]
+    assert padroes_fora_das_combinacoes(m) == ["LIVE"]

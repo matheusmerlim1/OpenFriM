@@ -67,8 +67,8 @@ def QApplicationProc():
 
 
 def roteiros() -> dict:
-    from testes.usuarios import roteiro_andaime, roteiro_galpao
-    return {"galpao": roteiro_galpao.rodar, "andaime": roteiro_andaime.rodar}
+    from testes.usuarios import roteiro_andaime, roteiro_galpao, roteiro_portico
+    return {"galpao": roteiro_galpao.rodar, "andaime": roteiro_andaime.rodar, "portico": roteiro_portico.rodar}
 
 
 def rodar(roteiro: str, perfil: str, pasta=None, prints: bool = False) -> dict:

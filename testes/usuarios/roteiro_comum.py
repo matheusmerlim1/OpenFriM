@@ -10,8 +10,18 @@ def _aceitar(u):
     return lambda d: u.ok(raiz=d)
 
 
+def padroes_fora_das_combinacoes(m) -> list:
+    """Padrões com carga que nenhuma combinação usa (ex.: combinações geradas antes de criar o padrão)."""
+    usados = {c for cb in m.combos.values() for c, _ in cb.get("casos", [])}
+    com_carga = [k for k, p in m.padroes.items() if p.peso_proprio or p.nos or p.barras or p.pontos or p.areas]
+    return [k for k in com_carga if k not in usados]
+
+
 def analise(u):
     u.etapa("analise")
+    fora = padroes_fora_das_combinacoes(u.j.proj.sap)
+    u.confere(not fora, f"análise: padrão(ões) com carga fora de toda combinação: {fora} — as combinações foram "
+                        "geradas antes e não se atualizaram, e nada avisou")
     u.comando("Verificar modelo")
 
     def escolher_combos(d):
