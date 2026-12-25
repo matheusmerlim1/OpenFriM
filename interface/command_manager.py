@@ -27,7 +27,14 @@ def duas_linhas(texto: str, max_linha: int = 10) -> str:
 
 
 def _rotular(b: QToolButton, acao: QAction):
-    b.setText(duas_linhas(acao.text()))
+    """Texto do botão grande em 2 linhas. Fora do português traduz a frase INTEIRA e só depois quebra (UX A02)."""
+    from nucleo import idioma as I
+    txt = acao.text()
+    if I.ativo():
+        from interface import idioma_qt
+        idioma_qt.exibir(b, "setText", duas_linhas(I.texto(txt)), duas_linhas(txt))
+    else:
+        b.setText(duas_linhas(txt))
 
 
 def _compacto(b: QToolButton, sim: bool):

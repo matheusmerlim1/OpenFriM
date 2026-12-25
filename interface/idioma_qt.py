@@ -101,6 +101,23 @@ def mostrar(obj, s):
     return r
 
 
+def exibir(obj, nome: str, tela: str, original: str):
+    """Põe 'tela' (já traduzido e formatado) pelo método original do Qt, sem traduzir de novo, e guarda 'original'
+    para o getter (UX A02: rótulo da faixa quebrado em 2 linhas ANTES de traduzir saía traduzido por linha —
+    "Cota\ninteligente" → "Dimension\ninteligente")."""
+    for cls in type(obj).__mro__:
+        f = _originais.get((cls, nome))
+        if f is not None:
+            break
+    else:
+        f = getattr(type(obj), nome)
+    f(obj, tela)
+    try:
+        obj.__dict__.setdefault("_idioma_pt", {})[tela] = original
+    except (AttributeError, TypeError):
+        pass
+
+
 def voltar(obj, s):
     """Texto exibido → original em português (do objeto; senão o mapa geral)."""
     if not isinstance(s, str) or not s:
