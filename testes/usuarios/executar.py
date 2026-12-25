@@ -124,7 +124,7 @@ def rodar(roteiro: str, perfil: str, pasta=None, prints: bool = False) -> dict:
 def main(argv=None):
     import faulthandler
     faulthandler.enable()
-    faulthandler.dump_traceback_later(float(os.environ.get("USIM_LIMITE_S", "240")), exit=True)   # travou: mostra onde
+    limite = float(os.environ.get("USIM_LIMITE_S", "240"))   # por roteiro × perfil; travou: mostra onde e sai
     a = list(argv if argv is not None else sys.argv[1:])
     prints = "--prints" in a
     pasta = os.environ.get("OPENFRIM_USIM", "usim_saida")
@@ -136,7 +136,9 @@ def main(argv=None):
     ps = list(PERFIS) if len(pos) < 2 or pos[1] == "todos" else pos[1].split(",")
     for r in rs:
         for p in ps:
+            faulthandler.dump_traceback_later(limite, exit=True)
             d = rodar(r, p, pasta, prints)
+            faulthandler.cancel_dump_traceback_later()
             s = d["resumo"]
             print(f"{r:9s} {p:10s} passos={s['passos']:3d} cliques={s['cliques']:3d} teclas={s['teclas']:4d} "
                   f"saltos={s['ordem']['saltos_cima_esq']:2d} achados={len(d['achados']):2d} "

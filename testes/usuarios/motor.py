@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (QAbstractButton, QAbstractSpinBox, QApplication, 
                                QListWidget, QRadioButton, QScrollArea, QToolButton, QWidget)
 
 from testes.usuarios import localizar as L
+from testes.usuarios import vista as V
 from testes.usuarios.perfis import Perfil, ordem_de_busca
 
 
@@ -158,8 +159,7 @@ class Usuario:
         return p
 
     def foto(self, nome: str):
-        from testes.usuarios.vista import foto
-        foto(self, nome)
+        V.foto(self, nome)
 
     def _clicar(self, w: QWidget, pos: QPoint | None = None):
         QTest.mouseClick(w, Qt.LeftButton, Qt.NoModifier, pos if pos is not None else w.rect().center())
@@ -289,6 +289,7 @@ class Usuario:
         self.pe()
         if isinstance(w, QAbstractSpinBox) and QApplication.focusWidget() is foco_ant:
             w.editingFinished.emit()                       # janela sem foco do sistema: o Tab não saiu do campo
+        V.conferir_valor(self, w, txt, rotulo)
         prox = QApplication.focusWidget()
         chave = f"{L.norm(rotulo)}={txt}"
         self._digitados.setdefault(L.norm(txt), []).append((len(self.passos) + 1, rotulo, self._etapa))
@@ -373,21 +374,17 @@ class Usuario:
         return self._registrar("tecla", w, nome or str(tecla), (time.perf_counter() - t) * 1000, teclas=1)
 
     def _com_vigia(self, fn):
-        from testes.usuarios.vista import com_vigia
-        return com_vigia(self, fn)
+        return V.com_vigia(self, fn)
 
     # ---- vista 3D (clique num ponto do modelo) -------------------------------------------------------------------
     def vista(self, ponto, nome: str = ""):
-        from testes.usuarios.vista import clicar_vista
-        return clicar_vista(self, ponto, nome)
+        return V.clicar_vista(self, ponto, nome)
 
     def dialogo(self, preencher, titulo: str = ""):
-        from testes.usuarios.vista import Dialogo
-        return Dialogo(self, preencher, titulo)
+        return V.Dialogo(self, preencher, titulo)
 
     def esperar(self, nome: str, limite_s: float = 120.0):
-        from testes.usuarios.vista import esperar
-        return esperar(self, nome, limite_s)
+        return V.esperar(self, nome, limite_s)
 
     def confere(self, ok: bool, texto: str):
         """O passo deu o resultado esperado no modelo? (senão o fluxo 'pareceu' funcionar e não funcionou)."""

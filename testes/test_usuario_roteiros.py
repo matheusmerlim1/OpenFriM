@@ -62,3 +62,12 @@ def test_roteiro_completo(app, roteiro):
     mod = {"galpao": roteiro_galpao, "andaime": roteiro_andaime}[roteiro]
     u = _rodar(app, roteiro, "iniciante", [e for e in mod.ETAPAS])
     _sem_quebra(u)
+
+
+@pytest.mark.xfail(reason="25/dez: 'Novo padrão' não seleciona o padrão criado (Tipo vai para o DEAD); a distribuída "
+                          "digitada 2,5 sai 1,0 kN/m (KeyError cc_tipo None ao editar o valor); clique no banzo da "
+                          "treliça centrada cai nas diagonais", strict=False)
+def test_galpao_cargas_ficam_como_digitadas(app):
+    u = _rodar(app, "galpao", "iniciante", ("geometria", "secoes", "apoios", "cargas"))
+    ruins = [a["texto"] for a in u.achados if a["tipo"] in ("resultado_errado", "excecao_programa")]
+    assert not ruins, ruins

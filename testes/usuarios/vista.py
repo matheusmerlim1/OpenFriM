@@ -256,3 +256,22 @@ def esperar(u, nome: str, limite_s: float = 120.0):
                     "classe": "", "painel": "trabalho", "aba_faixa": u.aba_faixa(), "x": 0, "y": 0,
                     "w": 0, "h": 0, "dist_px": 0, "fitts_id": 0, "opcoes": 0, "t_ms": round(dt, 1),
                     "cliques": 0, "teclas": 0, "progresso": viu_progresso})
+
+
+def _numero(s: str):
+    s = str(s).strip().replace("\u00a0", "").split(" ")[0]
+    if "," in s:
+        s = s.replace(".", "").replace(",", ".")
+    try:
+        return float(s)
+    except ValueError:
+        return None
+
+
+def conferir_valor(u, w, txt: str, rotulo: str):
+    """O campo ficou com o que foi digitado? (vírgula decimal recusada, valor que volta ao padrão, limite do campo)."""
+    if not hasattr(w, "cleanText"):
+        return
+    esperado, ficou = _numero(txt), _numero(w.cleanText())
+    if esperado is not None and ficou is not None and abs(ficou - esperado) > 1e-9 * max(1.0, abs(esperado)):
+        u.achado("valor_nao_ficou", f"'{rotulo}': digitado {txt}, o campo ficou com {w.text()}")

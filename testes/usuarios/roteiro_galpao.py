@@ -7,6 +7,7 @@ from __future__ import annotations
 from testes.usuarios.roteiro_comum import _aceitar, analise, relatorio, verificacao
 
 VAO, PILAR, H_TRELICA = 12000.0, 5000.0, 1200.0
+Q_KN_M = 2.5                                                  # kN/m = N/mm (o modelo fica em N, mm)
 
 
 def geometria(u):
@@ -72,7 +73,7 @@ def cargas(u):
     for k in range(8):
         u.vista((750 + 1500 * k, 0, PILAR), f"banzo superior, barra {k + 1}")
     u.escolher("Padrão de carga", "LIVE")
-    u.campo("Valor (início)", "2,5")
+    u.campo("Valor (início)", f"{Q_KN_M:g}".replace(".", ","))
     u.ok()
     conferir_cargas(u)
 
@@ -88,6 +89,8 @@ def conferir_cargas(u):
     barras = [c.barra for c in getattr(m.padroes.get("LIVE"), "barras", [])]
     topo = max(float(x[2]) for x in m.juntas.values())
     fora = [f for f in barras if min(float(m.juntas[m.barras[f][k]][2]) for k in "ij") < topo - 1]
+    qs = sorted({round(t[2], 4) for c in getattr(m.padroes.get("LIVE"), "barras", []) for t in c.trechos})
+    u.confere(qs == [Q_KN_M], f"cargas: digitado {Q_KN_M} kN/m, a distribuída ficou com {qs} kN/m")
     u.confere(barras and not fora, f"cargas: a distribuída caiu em {len(fora)} de {len(barras)} barra(s) fora do "
                                    f"banzo superior (z = {topo:.0f}): {fora[:8]}")
 
