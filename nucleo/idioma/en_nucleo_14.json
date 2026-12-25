@@ -13,7 +13,7 @@
 "flechas": "deflections"
 },
 "modelos": {
-"{} abraçadeira(s) gravada(s) para o SAP2000 RÍGIDA(S) (barra maciça, sem liberações); no OpenFriM elas giram em torno dos tubos (hipótese padrão) — no SAP2000 os esforços e deslocamentos do andaime saem os do modelo com abraçadeiras rígidas": "{0} coupler(s) written to SAP2000 as RIGID (solid bar, no releases); in OpenFriM they rotate about the tubes (default assumption) — in SAP2000 the scaffold forces and displacements are those of the model with rigid couplers",
+"Abraçadeiras que giram gravadas para o SAP2000: {} — partidas no meio, com o giro liberado em torno de cada tubo e torção nula (como no OpenFriM); aberto de novo no OpenFriM, o arquivo é lido com as abraçadeiras rígidas (o giro já está nas barras)": "Swivel couplers written to SAP2000: {0} — split at mid-length, with the rotation about each tube released and zero torsion (as in OpenFriM); reopened in OpenFriM, the file is read with rigid couplers (the rotation is already in the members)",
 "nó {}": "joint {0}",
 "barra {}": "member {0}"
 }

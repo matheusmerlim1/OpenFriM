@@ -101,6 +101,9 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
     original do SAP2000; as propriedades exatas das seções ficam também na tabela própria OPENSEES INTERFACE - SECOES.
     limpo: só para o SAP2000 — sem as tabelas próprias (OPENSEES INTERFACE - …), que ele não conhece."""
     T: list[tuple[str, list[str]]] = []
+    if limpo:                                       # abraçadeira que gira: partida e liberada (cópia; erros-10)
+        from nucleo.abracadeira_sap import para_sap
+        m = para_sap(m)
     J, F = m.nome_junta, m.nome_barra
     if not limpo:                                   # gravado sobre o próprio documento de origem: sem vínculo com ele
         from nucleo.origem import desvincular_se_mesmo

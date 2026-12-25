@@ -8,7 +8,7 @@
 "barra (cortante)": "barra (cortante)"
 },
 "modelos": {
-"{} abraçadeira(s) gravada(s) para o SAP2000 RÍGIDA(S) (barra maciça, sem liberações); no OpenFriM elas giram em torno dos tubos (hipótese padrão) — no SAP2000 os esforços e deslocamentos do andaime saem os do modelo com abraçadeiras rígidas": "{0} abrazadera(s) grabada(s) para SAP2000 como RÍGIDA(S) (barra maciza, sin liberaciones); en OpenFriM giran alrededor de los tubos (hipótesis por defecto) — en SAP2000 los esfuerzos y desplazamientos del andamio son los del modelo con abrazaderas rígidas",
+"Abraçadeiras que giram gravadas para o SAP2000: {} — partidas no meio, com o giro liberado em torno de cada tubo e torção nula (como no OpenFriM); aberto de novo no OpenFriM, o arquivo é lido com as abraçadeiras rígidas (o giro já está nas barras)": "Abrazaderas que giran grabadas para SAP2000: {0} — partidas por la mitad, con el giro liberado alrededor de cada tubo y torsión nula (como en OpenFriM); abierto de nuevo en OpenFriM, el archivo se lee con las abrazaderas rígidas (el giro ya está en las barras)",
 "nó {}": "nudo {0}",
 "barra {}": "barra {0}"
 }
