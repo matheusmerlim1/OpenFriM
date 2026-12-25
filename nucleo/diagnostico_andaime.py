@@ -21,11 +21,13 @@ from __future__ import annotations
 import numpy as np
 
 from nucleo import abracadeiras as AB
+from nucleo import diagnostico_papeis as PP
 from nucleo import diagnostico_sugestoes as SG
+from .idioma import formatar as _f
+from .idioma import t as _t
 from .texto_br import num as _b
 
 RODAR = "Estimativa com os esforços atuais: rode a análise de novo para confirmar"
-FEMININOS = {"longarina", "travessa", "diagonal", "viga", "transversal", "transv_inf", "coluna", "planta", "planta_inf"}
 FEIXE_CAMPO = {("andaime", "longarina"): "Tubos em cada longarina", ("andaime", "travessa"): "Tubos em cada travessa",
                ("plataforma", "longarina"): "Tubos em cada longarina",
                ("plataforma", "travessa"): "Tubos em cada travessa",
@@ -74,13 +76,13 @@ def mapa(m) -> dict | None:
 
 
 def do(papel: str, prep: str = "d") -> str:
-    """'do montante' / 'da longarina' (prep "d"); 'neste montante' / 'nesta longarina' (prep "nest")."""
-    fem = papel in FEMININOS
-    return f"{prep}{'a' if fem else ('e' if prep == 'nest' else 'o')} {papel}"
+    """'do montante' / 'da longarina' (prep "d"), 'neste montante' (prep "nest"), 'o montante' (prep "" ou "o")… —
+    frase inteira no idioma da tela (nucleo.diagnostico_papeis; antes artigo + papel concatenados em português)."""
+    return PP.frase(papel, prep or "o")
 
 
-def nome_feature(t: dict | None) -> str:
-    return t["nome"] if t else "tubo solto"
+def nome_feature(tb: dict | None) -> str:
+    return tb["nome"] if tb else _t("tubo solto")
 
 
 def _secao_tubo(m, f: int) -> dict | None:
@@ -131,14 +133,14 @@ def feixe(proj, x: dict, mp: dict, aisc=None, abrac_res=None, pts=None) -> dict 
         if rz <= 1.0:
             break
     campo = FEIXE_CAMPO.get((t["tipo"], papel)) if t else None
-    onde = (f"Ajustar tubo (aba 3) → clique {do(papel, 'nest')} → 'Tubos juntos (feixe)' = {n2}"
-            + (f"; ou, para todos os tubos iguais, {nome_feature(t)} → '{campo}' = {n2}" if campo else
-               f" ({nome_feature(t)})"))
-    ok = "passa" if rz <= 1 else "ainda não passa"
+    onde = _f("Ajustar tubo (aba 3) → clique {} → 'Tubos juntos (feixe)' = {}", do(papel, 'nest'), n2) + (
+        "; " + _f("ou, para todos os tubos iguais, {} → '{}' = {}", nome_feature(t), _t(campo), n2) if campo else
+        f" ({nome_feature(t)})")
+    ok = _t("passa" if rz <= 1 else "ainda não passa")
     return {"acao": "feixe", "n": n, "n2": n2, "razao": rz, "onde": onde, "feature": nome_feature(t), "papel": papel,
-            "texto": f"acrescentar tubo no feixe {do(papel)}: {n} → {n2} tubo(s) juntos — razão {_b(x['razao'])} → "
-                     f"{_b(rz)} ({ok}; resistência e rigidez ∝ nº de tubos). Onde: {onde}. {RODAR} (o feixe mais "
-                     "rígido atrai mais esforço)."}
+            "texto": _f("acrescentar tubo no feixe {}: {} → {} tubo(s) juntos — razão {} → {} ({}; resistência e "
+                        "rigidez ∝ nº de tubos). Onde: {}. {} (o feixe mais rígido atrai mais esforço).", do(papel),
+                        n, n2, _b(x['razao']), _b(rz), ok, onde, _t(RODAR))}
 
 
 def travar_montante(proj, x: dict, mp: dict, aisc=None, pts=None) -> dict | None:
@@ -155,15 +157,15 @@ def travar_montante(proj, x: dict, mp: dict, aisc=None, pts=None) -> dict | None
     if not tv or tv["razao"] >= x["razao"] * 0.97:
         return None
     campo = NIVEL_CAMPO.get(t["tipo"]) if t else None
-    nivel = f"; ou {nome_feature(t)} → '{campo}' {_b(t.get('nivel', 0), 0)} → {_b(t.get('nivel', 0) / 2, 0)} mm" \
-        if campo and t.get("nivel") else ""
-    onde = ("Contraventamento (aba 3: clique nas linhas de dois montantes, 'Distância máx. entre horizontais' ≤ "
-            f"{_b(tv['L2'], 0)} mm) ou Incluir tubo (Função: Travessa, do meio deste montante ao vizinho){nivel}")
-    ok = "passa" if tv["razao"] <= 1 else "ainda não passa"
+    nivel = "; " + _f("ou {} → '{}' {} → {} mm", nome_feature(t), _t(campo), _b(t.get('nivel', 0), 0),
+                      _b(t.get('nivel', 0) / 2, 0)) if campo and t.get("nivel") else ""
+    onde = _f("Contraventamento (aba 3: clique nas linhas de dois montantes, 'Distância máx. entre horizontais' ≤ "
+              "{} mm) ou Incluir tubo (Função: Travessa, do meio deste montante ao vizinho)", _b(tv['L2'], 0)) + nivel
+    ok = _t("passa" if tv["razao"] <= 1 else "ainda não passa")
     return {"acao": "travar", **tv, "onde": onde, "feature": nome_feature(t), "papel": papel,
-            "texto": f"travar {do(papel, '')} no meio com transversal/diagonal (comprimento de flambagem {_b(tv['L'], 0)} → "
-                     f"{_b(tv['L2'], 0)} mm): razão {_b(x['razao'])} → {_b(tv['razao'])} ({ok}). Onde: {onde}. "
-                     f"{RODAR}."}
+            "texto": _f("travar {} no meio com transversal/diagonal (comprimento de flambagem {} → {} mm): razão {} → "
+                        "{} ({}). Onde: {}. {}.", do(papel, "o"), _b(tv['L'], 0), _b(tv['L2'], 0), _b(x['razao']),
+                        _b(tv['razao']), ok, onde, _t(RODAR))}
 
 
 def _cargas_no_tubo(m, fs: list, u: np.ndarray, a: np.ndarray) -> list[tuple[float, float, str]]:
@@ -245,17 +247,18 @@ def carga_concentrada(proj, x: dict, mp: dict) -> list[dict]:
     M2 = P * PERTO * (Lv - PERTO) / Lv / 1e3
     red = 100 * (1 - M2 / pior["M"])
     feat = nome_feature(t)
-    base = (f"carga concentrada de {_b(P, 2)} kN (padrão {pior['padrao']}) a {_b(pior['a'], 0)} mm do apoio mais "
-            f"próximo, num vão de {_b(Lv, 0)} mm {do(papel)}: momento P·a·b/L = {_b(pior['M'], 3)} kN·m")
+    base = _f("carga concentrada de {} kN (padrão {}) a {} mm do apoio mais próximo, num vão de {} mm {}: momento "
+              "P·a·b/L = {} kN·m", _b(P, 2), pior['padrao'], _b(pior['a'], 0), _b(Lv, 0), do(papel),
+              _b(pior['M'], 3))
     return [{"acao": "mover_carga", "M": pior["M"], "M2": M2, "reducao": red, "P": P, "Lv": Lv,
-             "onde": f"Cargas → padrão {pior['padrao']}", "feature": feat,
-             "texto": f"{base}. Mudar a carga para perto do nó/montante (≤ {_b(PERTO, 0)} mm): momento → "
-                      f"{_b(M2, 3)} kN·m (−{_b(red, 0)} % da parcela desta carga). Onde: Cargas → padrão "
-                      f"{pior['padrao']} (mover a carga para o nó da abraçadeira junto ao montante). {RODAR}."},
-            {"acao": "transversal", "feature": feat, "onde": "Incluir tubo (Função: Travessa)",
-             "texto": f"ou acrescentar transversal no ponto de carga: Incluir tubo (aba 3, Função: Travessa) do ponto "
-                      f"de carga {do(papel, 'dest')} ao tubo paralelo ({feat}) — a carga passa a ir direto para a "
-                      f"transversal e o vão {do(papel)} se divide em dois. {RODAR}."}]
+             "onde": _f("Cargas → padrão {}", pior['padrao']), "feature": feat,
+             "texto": _f("{}. Mudar a carga para perto do nó/montante (≤ {} mm): momento → {} kN·m (−{} % da parcela "
+                         "desta carga). Onde: Cargas → padrão {} (mover a carga para o nó da abraçadeira junto ao "
+                         "montante). {}.", base, _b(PERTO, 0), _b(M2, 3), _b(red, 0), pior['padrao'], _t(RODAR))},
+            {"acao": "transversal", "feature": feat, "onde": _t("Incluir tubo (Função: Travessa)"),
+             "texto": _f("ou acrescentar transversal no ponto de carga: Incluir tubo (aba 3, Função: Travessa) do "
+                         "ponto de carga {} ao tubo paralelo ({}) — a carga passa a ir direto para a transversal e o vão {} "
+                         "se divide em dois. {}.", do(papel, 'dest'), feat, do(papel), _t(RODAR))}]
 
 
 def sugestoes_tubo(proj, x: dict, mp: dict, aisc=None, abrac_res=None, pts=None) -> list[dict]:
