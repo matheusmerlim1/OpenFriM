@@ -138,3 +138,22 @@ def memo(j, nome: str, obj, fazer):
     v = fazer()
     j._memo_lote[nome] = (obj, v)
     return v
+
+
+def atores(j, pl, nome: str, chave: tuple, fazer) -> None:
+    """Atores que fazer() põe em pl, feitos uma vez por lote para a mesma chave (r36: marcas e rótulos das
+    abraçadeiras refeitos em cada uma das 160 figuras do relatório do andaime, ~2,5 s). Na 2ª figura com a mesma
+    chave, os MESMOS atores (mesmo nome, na mesma ordem) voltam ao plotter — a cena é a do desenho de antes. Na
+    vista da tela ou fora do lote: fazer() sempre. chave = tudo o que muda o desenho (o modelo não muda no lote)."""
+    if getattr(j, "_plotters_lote", None) is None or pl is getattr(j, "vista", None):
+        fazer()
+        return
+    memo = j.__dict__.setdefault("_memo_lote", {})
+    g = memo.get("atores:" + nome)
+    if g is not None and g[0] == chave:
+        for k, a in g[1]:
+            pl.add_actor(a, reset_camera=False, name=k, pickable=bool(a.GetPickable()), render=False)
+        return
+    antes = dict(pl.renderer.actors)
+    fazer()
+    memo["atores:" + nome] = (chave, [(k, a) for k, a in pl.renderer.actors.items() if antes.get(k) is not a])

@@ -123,10 +123,25 @@ class AbracadeirasMixin(AbracadeirasVistaMixin, AbracEditarMixin):
 
     def desenhar_abracadeiras(self, pl, ativo=True):
         """Bolinha em cada conexão na cor da faixa da pior razão dela; o valor ao lado conforme o modo. O pior caso
-        (ou a conexão clicada) ganha só o marcador e um rótulo curto fora do modelo, arrastável (16/dez)."""
+        (ou a conexão clicada) ganha só o marcador e um rótulo curto fora do modelo, arrastável (16/dez). Nas figuras
+        de um lote os atores são feitos 1× e reaproveitados (r36, plotter_lote.atores)."""
+        from interface.janela import plotter_lote as PL
+        self._limpar_marcas_abrac(pl)
+        PL.atores(self, pl, "abrac", self._chave_abrac(ativo), lambda: self._desenhar_abracadeiras(pl, ativo))
+
+    def _chave_abrac(self, ativo) -> tuple:
+        """O que muda o desenho das abraçadeiras numa figura: resultado, modo, conexão escolhida, fonte e, para o
+        lugar dos rótulos (posto pela vista da tela, _lugar_fora), a câmera, o tamanho e os arrastes da vista."""
+        res = getattr(self, "abrac_res", None)
+        v = self.vista
+        return (res, id(res), self.proj.sap, bool(ativo), getattr(self, "abrac_modo", "todas"),
+                getattr(self, "abrac_sel", None), self._fonte_abrac(), self.cb_vista.currentText(),
+                tuple(map(tuple, v.camera_position)), tuple(v.renderer.GetSize()),
+                repr(sorted(getattr(self, "_rot_desloc", {}).items(), key=repr)))
+
+    def _desenhar_abracadeiras(self, pl, ativo):
         import pyvista as pv
         from interface.janela.constantes import faixa_aisc
-        self._limpar_marcas_abrac(pl)
         modo = getattr(self, "abrac_modo", "todas")
         if not ativo or modo == "nenhum":
             return
@@ -167,7 +182,8 @@ class AbracadeirasMixin(AbracadeirasVistaMixin, AbracEditarMixin):
         """Texto DETALHADO da conexão n (log e dica do marcador): fator de cada abraçadeira dela (a pior primeiro)
         com as forças de cálculo."""
         lst = sorted(self._da_conexao(n), key=lambda a: -a["razao"])
-        linhas = [("MAIOR FATOR — " if maior else "") + f"nó {self.proj.sap.nome_junta(n)}: fator {lst[0]['razao']:.2f}"]
+        linhas = [("MAIOR FATOR — " if maior else "")
+                  + f"nó {self.proj.sap.nome_junta(n)}: fator {lst[0]['razao']:.2f}"]
         for a in lst:
             ed = a["Ed"]
             linhas.append(f"{AB.TIPOS[a['tipo']]} ({a['papel2']}): {a['razao']:.2f} — Fs1 {ed['Fs1']:.1f} · "
