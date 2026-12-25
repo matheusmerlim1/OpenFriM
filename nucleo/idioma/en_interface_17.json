@@ -42,6 +42,9 @@
   "6 Análise e ajustes › Combinações: editar a combinação": "6 Analysis and settings › Combinations: edit the combination",
   "2 Perfil › Norma e parâmetros: gerar as combinações da norma de novo": "2 Section › Code and parameters: generate the code combinations again",
   "Treliça: linha no alto dos pilares — a treliça fica embaixo dela (linha = banzo superior). Para outra posição: Posição da treliça na linha.": "Truss: line on top of the columns — the truss goes below it (line = top chord). For another position: Truss position on the line.",
+  "relatório": "report",
+  "Relatório pronto.": "Report ready.",
+  "janela fechada durante o relatório": "window closed during the report",
   "4 Concreto › seção de concreto (armadura e materiais)": "4 Concrete › concrete section (reinforcement and materials)",
   "4 Concreto › Sapata do nó": "4 Concrete › Footing of the node",
   "1 Esboço › painel Nós, com os nós do problema": "1 Sketch › Nodes panel, with the problem nodes",
@@ -89,6 +92,7 @@
   "Ângulo do 1º chumbador a partir do eixo +X, anti-horário; os outros a cada 360°/n (0° com 4 chumbadores: 0°, 90°, 180°, 270°)": "Angle of the 1st anchor bolt from the +X axis, counterclockwise; the others every 360°/n (0° with 4 anchor bolts: 0°, 90°, 180°, 270°)"
  },
  "modelos": {
+  "Relatório: figura {}…": "Report: figure {0}…",
   "Dados da sapata inválidos: {}": "Invalid footing data: {0}",
   "{} - análise otimizada.docx": "{0} - optimized analysis.docx",
   "Planta — {} × {} mm": "Plan — {0} × {1} mm",
