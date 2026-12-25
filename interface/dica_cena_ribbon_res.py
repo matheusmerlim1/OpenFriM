@@ -3,6 +3,7 @@
 - Analisar chumbador: a placa de base nos chumbadores, as reações (tração e cortante) e a razão;
 - Diagnóstico: a barra que não passa fica vermelha e a lista diz por quê e o que fazer;
 - Relatório: o resultado vira documento (Word, SMath, Excel) com tabela e figura;
+- Lista de material: as peças do pórtico viram itens com quantidade, título, comprimento e massa;
 - Tabelas: as tabelas do SAP2000 (Joint Displacements: Joint, OutputCase, U1, U2, U3);
 - Como o programa calcula: esforço ÷ resistência → o fator 0 a 1 da escala de cores;
 - Cada norma da aba Referência: a página daquela norma (título, método/γ e a equação de interação) e o passo a
@@ -100,6 +101,22 @@ def relatorio(q):
     q.texto(LEG, "nos formatos escolhidos por último", "#37474f")
 
 
+# ---- Lista de material -----------------------------------------------------------------------------------------------
+LISTA = Cena((("espera", 0.2), ("mostra", "tab", 1.0), ("mostra", "total", 0.5)), cursor=False)
+
+
+def lista_material(q):
+    """Quadro da Lista de material: as peças do pórtico viram itens (quantidade, título, comprimento, massa)."""
+    e = q.e
+    _portico(q, lambda i, r: EXISTE, esc=0.45, w=2.2)
+    area = janela(q, 92, 6, 162, 92, "Lista de material", 1.0)
+    tabela(q, area.x(), area.y() + 2, [18, 58, 40, 42], ["Qtd", "Título", "L (mm)", "kg"],
+           [["2", "Pilar W150", "3000", "67,5"], ["1", "Viga W150", "4000", "90,0"]], vis=e.s("tab"), h=12)
+    if e.tem("total"):
+        etiqueta(q, QPointF(200, 112), "Total 225 kg · 8,9 m²", "#2e7d32")
+    q.texto(QPointF(10, 124), "como a lista de corte do SOLIDWORKS", "#37474f", fundo=False)
+
+
 # ---- Tabelas ---------------------------------------------------------------------------------------------------------
 TABELAS = Cena((("espera", 0.2), ("mostra", "tab", 1.0), ("mostra", "excel", 0.5)), cursor=False)
 
@@ -176,4 +193,5 @@ def cenas_referencia() -> dict:
 
 CENAS = {"chumbador": (CHUMBADOR, chumbador), "diagnostico": (DIAGNOSTICO, diagnostico),
          "relatorio": (RELATORIO, relatorio), "tabelas_res": (TABELAS, tabelas_res),
+         "lista_material": (LISTA, lista_material),
          "como_calcula": (COMO, como_calcula)}

@@ -1,0 +1,42 @@
+{
+ "exato": {
+  "Lista de material": "Lista de materiales",
+  "como a lista de corte do SOLIDWORKS": "como la lista de cortes de SOLIDWORKS",
+  "Qtd": "Cant.",
+  "Total 225 kg · 8,9 m²": "Total 225 kg · 8,9 m²",
+  "Pilar W150": "Columna W150",
+  "Viga W150": "Viga W150",
+  "Lista de material do modelo, como a lista de corte do SOLIDWORKS: quantidade, especificação, título, comprimento, massa e área de pintura de cada item (perfis, chapas, soldas e acessórios), com os totais; não precisa de análise": "Lista de materiales del modelo, como la lista de cortes de SOLIDWORKS: cantidad, especificación, título, longitud, masa y área de pintura de cada ítem (perfiles, placas, soldaduras y accesorios), con los totales; no necesita análisis",
+  "O modelo não tem barras nem chapas: desenhe o modelo primeiro.": "El modelo no tiene barras ni placas: dibuje el modelo primero.",
+  "Mostrar lista de material": "Mostrar lista de materiales",
+  "Abre a lista numa janela (ordenar, copiar, exportar para Excel ou CSV)": "Abre la lista en una ventana (ordenar, copiar, exportar a Excel o CSV)",
+  "Exportar lista de material para Excel…": "Exportar lista de materiales a Excel…",
+  "Salva a lista e o comprimento por perfil num .xlsx, sem abrir a janela": "Guarda la lista y la longitud por perfil en un .xlsx, sin abrir la ventana",
+  "Juntar trechos alinhados numa peça só": "Unir tramos alineados en una sola pieza",
+  "Barras alinhadas da mesma seção, ligadas num nó onde só as duas chegam com essa seção, contam como uma peça (a linha do esboço que a análise dividiu); desligado, cada barra da análise é uma peça": "Barras alineadas de la misma sección, unidas en un nudo al que solo llegan esas dos con esa sección, cuentan como una pieza (la línea del croquis que el análisis dividió); desactivado, cada barra del análisis es una pieza",
+  "Copiar": "Copiar",
+  "Copia as linhas marcadas (ou a tabela inteira) com o cabeçalho, para colar no Excel (Ctrl+C)": "Copia las filas seleccionadas (o la tabla entera) con el encabezado, para pegar en Excel (Ctrl+C)",
+  "Exportar para Excel…": "Exportar a Excel…",
+  "Exportar para CSV…": "Exportar a CSV…",
+  "Exportar lista de material": "Exportar lista de materiales",
+  "O modelo não tem barras nem chapas.": "El modelo no tiene barras ni placas.",
+  "Perfil U": "Perfil U",
+  "Perfil T": "Perfil T",
+  "Diagonal": "Diagonal",
+  "Sapata de concreto": "Zapata de hormigón",
+  "Comprimento por perfil": "Longitud por perfil",
+  "Especificação": "Especificación",
+  "Comprimento unitário (mm)": "Longitud unitaria (mm)",
+  "Comprimento total (mm)": "Longitud total (mm)",
+  "Massa unitária (kg)": "Masa unitaria (kg)",
+  "Massa total (kg)": "Masa total (kg)",
+  "Área unitária (m²)": "Área unitaria (m²)",
+  "Área total (m²)": "Área total (m²)",
+  "perna": "cateto"
+ },
+ "modelos": {
+  "Lista de material salva: {} — {}": "Lista de materiales guardada: {0} — {1}",
+  "{} × {} × {} mm, fck {} MPa": "{0} × {1} × {2} mm, fck {3} MPa",
+  "Massa total {} kg · área de pintura {} m² · {} peça(s) de perfil, {} m": "Masa total {0} kg · área de pintura {1} m² · {2} pieza(s) de perfil, {3} m"
+ }
+}

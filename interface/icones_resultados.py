@@ -194,6 +194,26 @@ def _icone_resultados(nome, p, pen, ponto, azul, cinza, laranja) -> bool:
         pen(QColor("#c62828"), 2.4)
         p.drawLine(QPointF(17, 8), QPointF(17, 14.5))
         ponto(17, 18, QColor("#c62828"))
+    elif nome in ("lista_material", "excel_lista"):        # lista de corte: perfil I no topo + linhas com quantidade
+        p.setBrush(QColor("white"))
+        pen(cinza, 1.6)
+        p.drawRect(QRectF(5, 3, 22, 26))
+        p.setBrush(QColor("#90a4ae"))
+        pen(cinza, 0.9)
+        p.drawPolygon(QPolygonF([QPointF(9, 6), QPointF(23, 6), QPointF(23, 8), QPointF(17, 8), QPointF(17, 10),
+                                 QPointF(23, 10), QPointF(23, 12), QPointF(9, 12), QPointF(9, 10), QPointF(15, 10),
+                                 QPointF(15, 8), QPointF(9, 8)]))
+        for y in (16, 20.5, 25):
+            ponto(9.5, y, laranja)
+            pen(azul, 1.6)
+            p.drawLine(QPointF(12.5, y), QPointF(24, y))
+        if nome == "excel_lista":                          # selo verde do Excel
+            p.setBrush(QColor("#2e7d32"))
+            p.setPen(Qt.NoPen)
+            p.drawRoundedRect(QRectF(17, 17, 14, 14), 2, 2)
+            pen(QColor("white"), 2.0)
+            p.drawLine(QPointF(20.5, 20.5), QPointF(27.5, 27.5))
+            p.drawLine(QPointF(27.5, 20.5), QPointF(20.5, 27.5))
     else:
         return False
     return True
