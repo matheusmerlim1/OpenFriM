@@ -163,12 +163,28 @@ def ler(proj, tipo: str, ch: str | None):
         with open(a, "rb") as f:
             obj = pickle.load(f)
         os.utime(a)                                       # último uso (poda)
-        with _trava:
-            uso = proj.__dict__.setdefault("_cache_uso", {})
-            uso[tipo] = uso.get(tipo, 0) + 1
+        contar(proj, tipo)
         return obj
     except (OSError, pickle.PickleError, EOFError, AttributeError, ImportError, TypeError, ValueError):
         return None
+
+
+def contar(proj, tipo: str) -> None:
+    """Mais um item do tipo reaproveitado (uso())."""
+    with _trava:
+        uso_ = proj.__dict__.setdefault("_cache_uso", {})
+        uso_[tipo] = uso_.get(tipo, 0) + 1
+
+
+def existe(proj, tipo: str, ch: str | None) -> bool:
+    """O item ainda está no cache em disco (não foi podado nem apagado)? Marca o último uso (poda)."""
+    if ch is None or pasta(proj) is None:
+        return False
+    try:
+        os.utime(_arq(proj, tipo, ch))
+        return True
+    except OSError:
+        return False
 
 
 def gravar(proj, tipo: str, ch: str | None, obj) -> None:

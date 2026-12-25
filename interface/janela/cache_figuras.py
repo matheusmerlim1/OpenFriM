@@ -3,9 +3,17 @@
 Chave = código do programa (nucleo + interface), modelo, parâmetros da imagem (combinação, vista, câmera, marcas,
 tamanho, escala…), CONTEÚDO da rodada mostrada e da verificação (hash dos números), estado da tela (caixas, botões,
 deslizadores da janela, atributos simples dela e as configurações de vista gravadas). Mudou qualquer coisa: desenha
-de novo. Sem câmera explícita (a da tela) não guarda."""
+de novo. Sem câmera explícita (a da tela) não guarda.
+
+Sessão (rodada 29 de tempo): os metadados e os bytes do PNG de cada figura gravada ou lida ficam também na memória
+do processo (até MAX_SESSAO bytes, as mais antigas saem) — a memória seguinte na mesma sessão não abre o .pkl nem o
+.png do cache: arquivos recém-gravados passam pelo antivírus na 1ª leitura (~3 ms cada; galpão de 624 figuras:
+6,8 s). O que vale é o mesmo do disco: a figura só é usada se o .pkl dela ainda existe no cache."""
 from __future__ import annotations
 
+import pickle
+import threading
+from collections import OrderedDict
 from pathlib import Path
 
 from nucleo import cache_disco as CD
@@ -19,6 +27,36 @@ VOLATEIS = {"modificado", "desenhando", "_cab_atual", "_cab_auto", "_faixa_atual
             "_solidos_fundidos"}   # guardados, nunca simples
 CFG_FORA = ("arquivos/", "pasta", "relatorio/", "novo/", "janela/", "geometria", "estado", "sw/")
 _memo: dict = {}                   # id(objeto) → (objeto, hash): rodada/verificação já hasheadas nesta sessão
+MAX_SESSAO = 256e6                 # bytes de PNG guardados na sessão
+_sessao: OrderedDict = OrderedDict()   # (pasta do cache, chave) → [metadados (pickle), bytes do PNG]
+_trava = threading.Lock()
+
+
+def _na_sessao(j, ch: str, meta: bytes | None = None, dados: bytes | None = None) -> list | None:
+    """Entrada da sessão da figura (com meta/dados: grava; as mais antigas saem acima de MAX_SESSAO)."""
+    k = (str(CD.pasta(j.proj)), ch)
+    with _trava:
+        e = _sessao.get(k)
+        if meta is None and dados is None:
+            if e is not None:
+                _sessao.move_to_end(k)
+            return e
+        e = _sessao.setdefault(k, [None, None])
+        _sessao.move_to_end(k)
+        if meta is not None:
+            e[0] = meta
+        if dados is not None:
+            e[1] = dados
+            total = sum(len(x[1] or b"") for x in _sessao.values())
+            while total > MAX_SESSAO and len(_sessao) > 1:
+                _, velho = _sessao.popitem(last=False)
+                total -= len(velho[1] or b"")
+        return e
+
+
+def limpar_sessao() -> None:
+    with _trava:
+        _sessao.clear()
 
 
 def _hash_obj(obj, partes) -> str:
@@ -99,14 +137,21 @@ def usar(j, ch: str | None, arq) -> bool:
     """Copia a figura guardada para arq e repõe o que o desenho deixaria (ultima_imagem, faixa). False = não há."""
     if ch is None:
         return False
-    meta = CD.ler(j.proj, "figuras", ch)
-    png = CD.pasta(j.proj) / "figuras" / f"{ch}.png"
     from nucleo import png_fundo as PF
-    PF.esperar(png)                                       # a mesma figura ainda sendo gravada neste lote
-    PF.esperar(arq)
-    if meta is None or not png.exists():
-        return False
-    dados = png.read_bytes()                              # r26: os bytes ficam para o Word (png_fundo.tomar)
+    e = _na_sessao(j, ch)
+    if e is not None and e[0] is not None and e[1] is not None and CD.existe(j.proj, "figuras", ch):
+        meta, dados = pickle.loads(e[0]), e[1]
+        CD.contar(j.proj, "figuras")
+        PF.esperar(arq)
+    else:
+        meta = CD.ler(j.proj, "figuras", ch)
+        png = CD.pasta(j.proj) / "figuras" / f"{ch}.png"
+        PF.esperar(png)                                   # a mesma figura ainda sendo gravada neste lote
+        PF.esperar(arq)
+        if meta is None or not png.exists():
+            return False
+        dados = png.read_bytes()                          # r26: os bytes ficam para o Word (png_fundo.tomar)
+        _na_sessao(j, ch, pickle.dumps(meta, protocol=5), dados)
     with open(arq, "wb") as f:
         f.write(dados)
     PF.guardar_bytes(arq, dados)
@@ -114,6 +159,13 @@ def usar(j, ch: str | None, arq) -> bool:
     j._faixa_fig = meta.get("faixa")
     j._cache_fig_usadas = getattr(j, "_cache_fig_usadas", 0) + 1
     return True
+
+
+def ao_gravar(j, ch: str | None):
+    """Função que guarda na sessão os bytes do PNG da figura nova (png_fundo.gravar(…, aviso=)); None = não guarda."""
+    if ch is None or CD.pasta(j.proj) is None:
+        return None
+    return lambda dados: _na_sessao(j, ch, dados=dados)
 
 
 def destino(j, ch: str | None) -> list:
@@ -127,4 +179,9 @@ def guardar(j, ch: str | None, arq) -> None:
     """Metadados da figura (o PNG do cache vai por destino(), gravado junto com o arquivo — r26: antes copiado)."""
     if ch is None or CD.pasta(j.proj) is None:
         return
-    CD.gravar(j.proj, "figuras", ch, {"ultima": dict(j.ultima_imagem), "faixa": getattr(j, "_faixa_fig", None)})
+    meta = {"ultima": dict(j.ultima_imagem), "faixa": getattr(j, "_faixa_fig", None)}
+    CD.gravar(j.proj, "figuras", ch, meta)
+    try:
+        _na_sessao(j, ch, meta=pickle.dumps(meta, protocol=5))
+    except (pickle.PicklingError, TypeError, AttributeError):
+        pass                                              # não guardável: só pelo disco (gravar também não guardou)

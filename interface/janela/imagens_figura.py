@@ -126,7 +126,7 @@ class ImagensFiguraMixin:
                     img = im if out is rgb else out       # toda branca: como o screenshot (sem recorte)
                 self.ultima_imagem = {"arquivo": str(a), "cab": self._cab_fig, "legenda": self._legenda_dados}
                 from nucleo import png_fundo as PF        # r26: comprimida 1× (arquivo + cache), 2º plano no lote
-                PF.gravar(img, a, CF.destino(self, chs[k]))
+                PF.gravar(img, a, CF.destino(self, chs[k]), CF.ao_gravar(self, chs[k]))
                 CF.guardar(self, chs[k], a)
                 ultimas[k] = (self.ultima_imagem, self._faixa_fig)
                 if desenhado is None:

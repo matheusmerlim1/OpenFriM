@@ -73,10 +73,12 @@ def soltar_bytes() -> None:
         _bytes.clear()
 
 
-def _tarefa(imagem, destinos: list, extras: list) -> None:
+def _tarefa(imagem, destinos: list, extras: list, aviso=None) -> None:
     dados = codificar(imagem)
     _escrever(dados, destinos[0])
     guardar_bytes(destinos[0], dados)
+    if aviso is not None:                              # os bytes para quem os guarda (cache_figuras, sessão)
+        aviso(dados)
     for d in extras:                                   # cache: falha de disco não para a memória
         try:
             _escrever(dados, d)
@@ -88,19 +90,19 @@ def em_lote() -> bool:
     return _estado["nivel"] > 0
 
 
-def gravar(imagem, destino, extras=()) -> Future | None:
+def gravar(imagem, destino, extras=(), aviso=None) -> Future | None:
     """Grava a imagem em `destino` (e nos `extras`, ex. o PNG do cache). Num lote: em segundo plano (Future);
-    fora: na hora (None)."""
+    fora: na hora (None). aviso(bytes do PNG), se dado, depois da compressão."""
     destino = Path(destino)
     extras = [Path(x) for x in extras]
     if not em_lote():
-        _tarefa(imagem, [destino], extras)
+        _tarefa(imagem, [destino], extras, aviso)
         return None
     esperar(destino)                                   # o mesmo arquivo de novo: a gravação anterior termina antes
     imagem = imagem.copy()                             # o array do VTK (ou a Image sobre ele) é reaproveitado
     _estado["vagas"].acquire()
     try:
-        fut = _estado["pool"].submit(_tarefa, imagem, [destino], extras)
+        fut = _estado["pool"].submit(_tarefa, imagem, [destino], extras, aviso)
     except BaseException:
         _estado["vagas"].release()
         raise
