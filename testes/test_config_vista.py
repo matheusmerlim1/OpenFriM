@@ -126,9 +126,11 @@ def test_estrutura_e_cores_na_barra_de_cima(j):
 
 
 def test_secoes_barras_e_tabela_de_areas_so_no_painel_direito(j):
-    """16/dez: Seções, Barras e Tabela de áreas saíram da faixa — os dados ficam nas abas do painel direito."""
-    b2 = j.cm.paginas["2 Perfil"].botoes
-    assert not {"Seções", "Barras", "Tabela de áreas"} & {t.replace("\n", " ") for t in b2}
+    """16/dez: Seções, Barras e Tabela de áreas saíram da faixa — os dados ficam nas abas do painel direito. UX A16
+    (645e60f) trouxe de volta o botão grande Seções na aba 2, de propósito (editor à esquerda, na ordem do projeto;
+    test_ux_fluxo_faixa) — o teste continuava cobrando a faixa de 16/dez e falhava na base (erros-10)."""
+    b2 = {t.replace("\n", " ") for t in j.cm.paginas["2 Perfil"].botoes}
+    assert not {"Barras", "Tabela de áreas"} & b2 and "Seções" in b2
     abas = [j.editor.abas.tabText(k) for k in range(j.editor.abas.count())]
     assert {"Seções", "Barras", "Áreas"} <= set(abas)
     j.ac_direita.setChecked(False)
