@@ -4,6 +4,8 @@ caixa de texto, cada imagem com a sua legenda e a escala de cores desenhada com 
 (faixas coloridas, valores, máx./mín.), agrupadas, em vez de "queimada" na imagem."""
 from __future__ import annotations
 
+import threading
+
 ANGULOS = (("xy", "Superior"), ("xz", "Frontal"), ("perspectiva", "Perspectiva"), ("isometrica", "Isométrica"))
 TAMANHO_IMAGEM = (1400, 720)                     # proporção da célula 2×2 do slide
 
@@ -56,14 +58,30 @@ def _texto(shapes, x, y, w, h, txt, tam=11, negrito=False, alinhar=None, nome=No
 
 
 def legenda(slide, leg: dict, x, y, h):
-    """Escala de cores como formas agrupadas: título, faixas, valores das marcas, '> 1' (fator) e máx./mín."""
+    """Escala de cores como formas agrupadas: título, faixas, valores das marcas, '> 1' (fator) e máx./mín.
+    r34: a caixa do grupo é recalculada uma vez, no fim (o python-pptx a refazia a cada forma, varrendo todas as
+    anteriores: ~2/3 do tempo do PowerPoint do andaime) — a mesma caixa, que só depende das formas."""
+    g = slide.shapes.add_group_shape()
+    g.name = "Legenda (escala de cores)"
+    sh = g.shapes
+    sh._recalculate_extents = _nada                       # atributo da instância: só neste grupo
+    try:
+        _legenda_formas(sh, leg, x, y, h)
+    finally:
+        del sh._recalculate_extents
+        sh._recalculate_extents()
+    return g
+
+
+def _nada() -> None:
+    return None
+
+
+def _legenda_formas(sh, leg: dict, x, y, h) -> None:
     from pptx.dml.color import RGBColor
     from pptx.enum.shapes import MSO_SHAPE
     from pptx.enum.text import MSO_ANCHOR
     from pptx.util import Emu, Inches
-    g = slide.shapes.add_group_shape()
-    g.name = "Legenda (escala de cores)"
-    sh = g.shapes
     _texto(sh, x, y, Inches(2.2), Inches(0.55), leg["titulo"], 11, True, nome="Legenda — título")
     topo = y + Inches(0.75)
     larg = Inches(0.35)
@@ -93,8 +111,8 @@ def legenda(slide, leg: dict, x, y, h):
         cx.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
         cx.text_frame.margin_top = cx.text_frame.margin_bottom = 0
         cx.name = f"Legenda — valor {txt}"
-    _texto(sh, x, topo + hf * n + Inches(0.12), Inches(2.2), Inches(0.5), leg["maxmin_txt"], 10, nome="Legenda — máx./mín.")
-    return g
+    _texto(sh, x, topo + hf * n + Inches(0.12), Inches(2.2), Inches(0.5), leg["maxmin_txt"], 10,
+           nome="Legenda — máx./mín.")
 
 
 def slide_analise(ap, titulo: str, cab: str, vistas: list[tuple[str, str]], leg: dict | None):
@@ -130,7 +148,6 @@ def legenda_png(leg: dict, arq, altura_px: int = 520) -> str:
     """A mesma escala de cores (faixas, valores das marcas, '> 1', máx./mín.) como imagem PNG — para o Word e o
     SMath, onde não há formas editáveis como no PowerPoint. A mesma escala já feita vem do cache (nucleo.legenda_cache,
     r26): os mesmos bytes."""
-    import io
     from pathlib import Path
     from . import legenda_cache as LC
     from .png_fundo import _escrever, guardar_bytes
@@ -140,28 +157,32 @@ def legenda_png(leg: dict, arq, altura_px: int = 520) -> str:
         _escrever(dados, Path(arq))
         guardar_bytes(arq, dados)                      # o Word pega daqui (png_fundo.tomar)
         return str(arq)
-    import matplotlib
-    matplotlib.use("Agg")
-    from matplotlib import pyplot as plt
-    from matplotlib.patches import Rectangle
     n = min(int(leg.get("n_cores") or 0) or 16, 24)
     cores = _cores(leg["mapa"], n)
     lo, hi = leg["lo"], leg["hi"]
     dpi = 100
-    fig = plt.figure(figsize=(2.6, altura_px / dpi), dpi=dpi)
-    ax = fig.add_axes((0, 0, 1, 1))
-    ax.set_xlim(0, 2.6)
-    ax.set_ylim(0, altura_px / dpi)
-    ax.axis("off")
+    with _TRAVA:                               # figura compartilhada: uma escala por vez (relatório em 2º plano)
+        dados = _desenhar_legenda(leg, altura_px, dpi, n, cores, lo, hi)
+    _escrever(dados, Path(arq))
+    guardar_bytes(arq, dados)
+    LC.gravar(ch, dados)
+    return str(arq)
+
+
+def _desenhar_legenda(leg: dict, altura_px: int, dpi: int, n: int, cores: list, lo: float, hi: float) -> bytes:
+    """PNG da escala (matplotlib) na figura reaproveitada; no fim a figura volta vazia."""
+    import io
+    from matplotlib.patches import Rectangle
+    fig, ax = _eixos_legenda(altura_px, dpi)
     H = altura_px / dpi
     ax.text(0.1, H - 0.08, leg["titulo"], va="top", ha="left", fontsize=10, fontweight="bold")
     topo, base = H - 0.85, 0.75
     hf = (topo - base) / n
-    if leg.get("acima"):
-        ax.add_patch(Rectangle((0.1, topo + 0.08), 0.35, 0.2, color=(1, 0, 1)))
+    if leg.get("acima"):                       # add_artist = add_patch sem o limite dos dados (eixos fixos; r34)
+        ax.add_artist(Rectangle((0.1, topo + 0.08), 0.35, 0.2, color=(1, 0, 1)))
         ax.text(0.55, topo + 0.18, "> 1", va="center", fontsize=9)
     for k in range(n):
-        ax.add_patch(Rectangle((0.1, base + k * hf), 0.35, hf, color=tuple(c / 255 for c in cores[k])))
+        ax.add_artist(Rectangle((0.1, base + k * hf), 0.35, hf, color=tuple(c / 255 for c in cores[k])))
     for v, txt in sorted(leg.get("notas", {}).items()):
         if lo - 1e-9 <= v <= hi + 1e-9:
             ax.text(0.55, base + (v - lo) / ((hi - lo) or 1) * (topo - base), txt, va="center", fontsize=9)
@@ -169,12 +190,31 @@ def legenda_png(leg: dict, arq, altura_px: int = 520) -> str:
     from nucleo.idioma.documentos import traduzir_figura
     traduzir_figura(fig)
     buf = io.BytesIO()
-    fig.savefig(buf, format="png", dpi=dpi, facecolor="white")
-    plt.close(fig)
-    _escrever(buf.getvalue(), Path(arq))
-    guardar_bytes(arq, buf.getvalue())
-    LC.gravar(ch, buf.getvalue())
-    return str(arq)
+    try:
+        fig.savefig(buf, format="png", dpi=dpi, facecolor="white")
+    finally:
+        for a in [*ax.patches, *ax.texts]:     # a figura fica para a próxima escala, vazia
+            a.remove()
+    return buf.getvalue()
+
+
+_TRAVA = threading.Lock()
+_EIXOS: dict = {}          # (altura, dpi) → (figura, eixos) da escala de cores, reaproveitados (r34)
+
+
+def _eixos_legenda(altura_px: int, dpi: int):
+    """Figura e eixos da escala em PNG, criados uma vez por tamanho (criar eixos custava ~7 ms por escala; 160 no
+    relatório do andaime) — sem o pyplot (nada fica registrado); o PNG é o mesmo da figura nova de antes."""
+    e = _EIXOS.get((altura_px, dpi))
+    if e is None:
+        from matplotlib.figure import Figure
+        fig = Figure(figsize=(2.6, altura_px / dpi), dpi=dpi)
+        ax = fig.add_axes((0, 0, 1, 1))
+        ax.set_xlim(0, 2.6)
+        ax.set_ylim(0, altura_px / dpi)
+        ax.axis("off")
+        e = _EIXOS[(altura_px, dpi)] = (fig, ax)
+    return e
 
 
 def legenda_da_analise(a: dict) -> str | None:
