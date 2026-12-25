@@ -25,7 +25,7 @@ from testes.usuarios import localizar as L
 from testes.usuarios.perfis import Perfil, ordem_de_busca
 
 
-VERBOSO = bool(os.environ.get("USIM_VERBOSO"))
+VERBOSO = os.environ.get("USIM_VERBOSO", "")
 
 
 class NaoAchou(LookupError):
@@ -149,6 +149,9 @@ class Usuario:
         self.cursor = (cx, cy)
         if VERBOSO:
             print(f"  passo {p['n']} {acao} {rotulo} ({p['painel']}) {p['t_ms']} ms", flush=True)
+            if VERBOSO == "2" and acao in ("comando", "clique_vista", "dialogo_modal", "botao"):
+                for c in L.controles(self._raizes()[0], habilitados=False):
+                    print(f"      {type(c).__name__} {L.rotulo(c)[:60]!r} {L.geometria(c)}", flush=True)
         if self.prints:
             self.foto(f"{p['n']:03d}_{acao}")
         return p
@@ -236,6 +239,7 @@ class Usuario:
     def procurar(self, nome: str, variante=None, erros: int = 0):
         """Ctrl+Shift+P, digita o nome, Enter (o caminho de quem conhece a busca)."""
         from interface import procurar_comando as PC
+        em = len(self.passos)
         t = time.perf_counter()
         d = PC.abrir(self.j, exec_=False)
         d.show()
@@ -245,12 +249,26 @@ class Usuario:
         self.pe()
         lst = d.findChild(QListWidget)
         n = lst.count()
+        alvo = L.norm(variante or nome)
+        topo = lst.currentItem().text() if lst.currentItem() is not None else ""
+        extra = 0
+        def nome_item(t):                                   # "★ Analisar — Análise   [F5]" → "analisar"
+            return L.norm(t).lstrip("★ ").split(" — ")[0].strip()
+        if nome_item(topo) != alvo:                          # 1º da lista não é o comando procurado
+            certo = next((lst.item(i) for i in range(n) if nome_item(lst.item(i).text()) == alvo), None)
+            self.achado("busca_ordem", f"Procurar '{variante or nome}': 1º resultado é '{topo}'"
+                        + (" — o certo está mais abaixo" if certo is not None else " — o comando não aparece"))
+            if certo is not None:                          # quem lê a lista desce até o certo (setas)
+                extra = lst.row(certo)
+                lst.setCurrentItem(certo)
         self._com_vigia(lambda: QTest.keyClick(ed, Qt.Key_Return))
         self.pe()
         d.close()
         self.achado("usou_busca", f"'{nome}': não achou em {erros} aba(s); usou Procurar comando", n=erros)
         return self._registrar("procurar_comando", ed, nome, (time.perf_counter() - t) * 1000, cliques=0,
-                               teclas=3 + len(variante or nome), opcoes=n, erros_caminho=erros)
+                               teclas=3 + len(variante or nome) + extra, opcoes=n, erros_caminho=erros,
+                               pre={"painel": "diálogo: Procurar comando", "opcoes": n, "geo": L.geometria(ed),
+                                    "em": em})
 
     def campo(self, rotulo: str, valor, idx: int = 0, raiz=None, tab: bool = True):
         """Clica no campo, seleciona tudo, digita, Tab (o foco vai para o próximo — anotado p/ ordem do Tab)."""
