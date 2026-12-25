@@ -185,10 +185,21 @@ class CargasEditorMixin:
         self.recarregar()
 
     def _novo_padrao(self):
+        """Cria o padrão e o deixa ESCOLHIDO no painel (25/dez: Peso próprio e Tipo, logo acima do botão, continuavam
+        editando o padrão anterior — o DEAD virava Live e o padrão novo ficava sem tipo). Alteração pendente do padrão
+        anterior é gravada antes da troca."""
         nm = self.e_pad.text().strip().replace(" ", "_")
-        if nm and nm not in self.m.padroes:
+        if not nm:
+            return
+        aberto = bool(self._edicao) and self._edicao[0] == "Cargas"
+        if aberto and self.edicao_alterada() and not self.aplicar_edicao(False):
+            return
+        if nm not in self.m.padroes:
+            self._marco_desfazer()
             self.m.padroes[nm] = Padrao(nm)
             self._editou(True)
+        if aberto:
+            self._preencher_painel("Cargas", ("padrao", nm))
 
     def _remover_padrao(self):
         for i in self.t_pad.linhas_selecionadas():
