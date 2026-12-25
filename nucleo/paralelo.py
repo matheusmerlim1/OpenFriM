@@ -48,11 +48,15 @@ def mb_por_rodada(n_gdl: int, motor: str, analise: str | None = None) -> float:
     445 MB com 114 mil GDL (~3,9 kB por GDL) → 4,5 kB por GDL + 100 MB, ≥ 30 % de folga; com a estimativa geral
     (1 063 MB) o andaime de 114 mil GDL rodava num trabalhador só com 7 GB livres. Interno 1ª ordem: a fatoração é
     a mesma para todas (nucleo/solver_lote) — pico do F5 de 132 combinações do andaime de 112 mil GDL 2,55 GB em
-    sequência, 2,85 GB em 3 e em 5 threads (medido 23/dez)."""
+    sequência, 2,85 GB em 3 e em 5 threads (medido 23/dez). Interno 2ª ordem (r31, memória reservada — a que o
+    limite de 1/6 conta — de uma rodada acima da base, andaimes de 8,8 a 60 mil GDL): ~15,6 kB por GDL (o SuperLU
+    reserva conforme os termos de K + KG, que guarda os zeros dos blocos desde a r30) → 18 kB por GDL + 50 MB."""
     if motor == "opensees" and analise == "1a":
         return 100.0 + 0.0045 * n_gdl
     if motor == "interno" and analise == "1a":   # a fatoração é uma só (guardada na estrutura): cada thread a mais
         return 50.0 + 0.002 * n_gdl            # ~100 MB no andaime de 112 mil GDL (medido 23/dez; 2 kB/GDL ≥ 2×)
+    if motor == "interno" and analise == "2a":   # uma LU de K + KG por thread (a da iteração anterior já solta)
+        return 50.0 + 0.018 * n_gdl
     base = {"opensees": 150.0, "code_aster": 600.0, "pynite": 300.0}.get(motor, 50.0)
     return base + 0.008 * n_gdl * (4.0 if motor == "pynite" else 1.0)
 
