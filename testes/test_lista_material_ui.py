@@ -61,7 +61,7 @@ def test_janela_sem_analise_ordenavel_e_copia(j):
         "Lista consolidada (3)", "Lista completa (5)", "Lista de corte (4)"]
     c = d.tabelas[0]                                                    # consolidada: I200, tubo, chapa + 2 totais
     assert c.rowCount() == 5 and c.item(0, 0).text() == "I200 — ASTM A36" and c.item(0, 2).text() == "3"
-    assert c.item(0, 4).text() == "10,000" and c.item(2, 0).text() == "Total de perfis" and c.item(2, 0).font().bold()
+    assert c.item(0, 4).text() == "10,00" and c.item(2, 0).text() == "Total de perfis" and c.item(2, 0).font().bold()
     assert d.copiar().splitlines()[0].startswith("Especificação\tTítulo\tQuantidade de peças")
     d.abas.setCurrentIndex(1)                                           # completa: 1 linha por peça
     p = d.tabelas[1]
@@ -72,7 +72,9 @@ def test_janela_sem_analise_ordenavel_e_copia(j):
     assert t.isSortingEnabled() and t.rowCount() == 5                  # 4 itens + total
     cols = [t.horizontalHeaderItem(c).text() for c in range(t.columnCount())]
     assert cols[:4] == ["Item", "Quantidade", "Especificação", "Título"]
-    assert t.item(0, 3).text() == "Pilar I200" and t.item(0, 4).text() == "3000,0"
+    assert t.item(0, 3).text() == "Pilar I200" and t.item(0, 4).text() == "3000"        # mm: 0 casas
+    assert [t.item(0, c).text() for c in (6, 8)] == ["59,3", "2,37"]               # kg: 1 casa; m²: 2 casas
+    assert [t.item(4, c).text() for c in (7, 9)] == ["278,3", "10,05"]   # total: mesmas casas
     assert "kg" in d.lb.text()
     txt = d.copiar()
     assert txt.splitlines()[0].startswith("Item\tQuantidade") and len(txt.splitlines()) == 6
@@ -104,6 +106,11 @@ def test_exporta_xlsx_e_csv(j, tmp_path):
     d.abas.setCurrentIndex(0)
     linhas = d.exportar_csv(str(tmp_path / "b.csv")).read_text(encoding="utf-8-sig").splitlines()
     assert linhas[1].startswith("Especificação;Título") and len(linhas) == 7
+    assert linhas[2].split(";")[2:] == ["3", "10000", "10,00", "197,8", "7,90"]      # mesmas casas da tela
+    ws = wb["Lista consolidada"]                                         # Excel: número exato, formato com as casas
+    assert ws["D3"].value == pytest.approx(10000) and ws["D3"].number_format == "0"
+    assert ws["E3"].number_format == "0.00" and ws["F3"].number_format == "0.0" and ws["G3"].number_format == "0.00"
+    assert ws["F3"].value == pytest.approx(197.796, abs=1e-3)
     d.close()
     y = JL.exportar_excel(j, str(tmp_path / "direto.xlsx"))          # seta ▾ Exportar: sem abrir a janela
     assert y.exists() and load_workbook(y).sheetnames == FOLHAS
@@ -148,8 +155,8 @@ def test_ingles_espanhol_sem_portugues(j, cod):
                 continue
             assert not re.search(rf"\b{pt}\b", junto), (cod, pt, junto)
         assert I.decimal() == ("." if cod == "en" else ",")
-        assert ("3000.0" if cod == "en" else "3000,0") in exibido(d.tabelas[2].item(0, 4), "text")
-        assert ("10.000" if cod == "en" else "10,000") in exibido(d.tabelas[0].item(0, 4), "text")
+        assert exibido(d.tabelas[2].item(0, 6), "text") == ("59.3" if cod == "en" else "59,3")
+        assert ("10.00" if cod == "en" else "10,00") in exibido(d.tabelas[0].item(0, 4), "text")
         d.close()
     finally:
         os.environ.pop("OPENFRIM_IDIOMA", None)
@@ -170,3 +177,11 @@ def test_especificacao_comprida_nao_rola_de_lado(j):
         assert t.horizontalHeader().length() + 2 * t.frameWidth() + t.verticalScrollBar().sizeHint().width() + 4 \
             <= d.width() - 30
     d.close()
+
+
+def test_casas_pela_unidade():
+    """Poucas casas (25/dez): mm/cm 0, m 2, pol 1, pé 2, kg 1, m² 2; sem unidade, 2."""
+    from interface.lista_material_ui import casas
+    got = [casas(f"Comprimento total ({u})") for u in ("mm", "cm", "m", "in", "ft")]
+    assert got == [0, 0, 2, 1, 2]
+    assert [casas("Massa (kg)"), casas("Área total (m²)"), casas("Outra")] == [1, 2, 2]

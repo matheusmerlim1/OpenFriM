@@ -17,12 +17,36 @@ from PySide6.QtWidgets import (QCheckBox, QDialog, QFileDialog, QHBoxLayout, QLa
 from interface.numero_tela import num
 from interface.tabelas_ui import _Item
 
-CASAS = {"(kg)": 2, "(m²)": 3, "(mm)": 1}
+CASAS = {"mm": 0, "cm": 0, "m": 2, "in": 1, "ft": 2, "kg": 1, "m²": 2}     # pedido de 25/dez: poucas casas
 
 
 def casas(coluna: str) -> int:
-    """Casas decimais da coluna pela unidade (comprimento em m/in/ft: 3)."""
-    return next((c for k, c in CASAS.items() if coluna.endswith(k)), 3)
+    """Casas decimais da coluna pela unidade: mm/cm 0, m 2, pol 1, pé 2, kg 1, m² 2 (a mesma na tela, no Copiar,
+    no CSV e no Excel; os totais são somados dos valores exatos)."""
+    un = coluna.rsplit("(", 1)[-1].rstrip(")") if coluna.endswith(")") else ""
+    return CASAS.get(un, 2)
+
+
+def formatada(tab: tuple) -> tuple:
+    """A tabela com os números já no texto (casas da coluna e separador do idioma) — para o CSV."""
+    nome, cols, lin = tab
+    return nome, cols, [[num(v, casas(c)) if isinstance(v, float) else v for v, c in zip(l, cols)] for l in lin]
+
+
+def formatar_xlsx(arq, tabs) -> None:
+    """Formato de célula com as casas de cada coluna (o valor na célula continua o número exato)."""
+    from openpyxl import load_workbook
+    wb = load_workbook(arq)
+    for ws, (_, cols, lin) in zip(wb.worksheets, tabs):
+        for j, c in enumerate(cols, 1):
+            if not c.endswith(")"):                                  # Item, Quantidade: inteiros, sem formato
+                continue
+            fmt = "0" if casas(c) == 0 else "0." + "0" * casas(c)
+            for i in range(3, 3 + len(lin)):
+                cel = ws.cell(i, j)
+                if isinstance(cel.value, (int, float)) and not isinstance(cel.value, bool):
+                    cel.number_format = fmt
+    wb.save(arq)
 
 
 def montar(m, juntar: bool = True, opc=None) -> tuple[list, dict]:
@@ -188,7 +212,7 @@ class JanelaLista(QDialog):
             if not arq:
                 return None
         from nucleo.tabelas_sap import exportar_csv
-        return exportar_csv((nome, cols, lin), arq)
+        return exportar_csv(formatada((nome, cols, lin)), arq)
 
 
 def exportar_excel(pai, tabs, pasta: Path, arq: str | None = None) -> Path | None:
@@ -199,4 +223,6 @@ def exportar_excel(pai, tabs, pasta: Path, arq: str | None = None) -> Path | Non
         if not arq:
             return None
     from nucleo.tabelas_sap import exportar_excel as gravar
-    return gravar(tabs, arq)
+    r = gravar(tabs, arq)
+    formatar_xlsx(r, tabs)
+    return r
