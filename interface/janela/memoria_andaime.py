@@ -41,6 +41,8 @@ class MemoriaAndaimeMixin:
             analises = self.imagens_pptx(Path(saida).parent / "imagens", combos[:1], list(vistas)) if vistas else []
             arq = MS.gerar(self.proj, saida, d, self.aisc, analises, self._dados_relatorio())
         finally:
+            from nucleo import png_fundo as PF
+            PF.soltar_bytes()                     # PNG guardados para o Word: o SMath não os toma (até 300 MB)
             QApplication.restoreOverrideCursor()
         self.log(f"Memória do andaime: {arq} — FU máximo {d['fu_max']:.2f} "
                  f"({'atende' if d['atende'] else 'NÃO ATENDE'}; {len(d['quadro'])} verificações do pior caso)")

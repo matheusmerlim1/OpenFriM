@@ -6,7 +6,9 @@ lote (`lote()`), a imagem já desenhada vai para uma thread que a comprime UMA v
 arquivo da figura e no cache (troca atômica: quem procura no cache nunca acha um PNG pela metade), enquanto a
 figura seguinte é desenhada. Os bytes são os do Image.save(caminho) de antes (o mesmo PNG). Quem vai ler as
 figuras chama `esperar()` antes (fim de imagens_memoria / imagens_pptx). Fora de um lote: grava na hora, como antes.
-Fila limitada (MAX_FILA imagens na memória) para não crescer a RAM."""
+Fila limitada (MAX_FILA imagens na memória) para não crescer a RAM.
+Bytes guardados para o Word (guardar_bytes/tomar) levam o tamanho e a data do arquivo gravado: arquivo regravado
+depois por outro caminho (savefig, cópia) não devolve os bytes velhos (25/dez)."""
 from __future__ import annotations
 
 import io
@@ -21,7 +23,7 @@ MAX_BYTES = 300e6             # PNG recém-gravados guardados para o Word não o
 
 _trava = threading.Lock()
 _estado: dict = {"pool": None, "nivel": 0, "pend": {}, "vagas": None}
-_bytes: dict = {}             # caminho → bytes do PNG gravado (lido 1× por tomar; r26)
+_bytes: dict = {}             # caminho → (bytes do PNG gravado, (tamanho, data) do arquivo) (lido 1× por tomar; r26)
 
 
 def _chave(p) -> str:
@@ -51,21 +53,33 @@ def codificar(imagem) -> bytes:
     return buf.getvalue()
 
 
+def _marca(caminho):
+    """(tamanho, data) do arquivo; None = não existe. stat não abre o arquivo (sem passar pelo antivírus)."""
+    try:
+        st = os.stat(caminho)
+    except OSError:
+        return None
+    return st.st_size, st.st_mtime_ns
+
+
 def guardar_bytes(caminho, dados: bytes) -> None:
     """Os bytes que acabaram de ir para `caminho`: quem vai lê-lo logo (o Word) pega daqui (tomar), sem abrir o
     arquivo — a 1ª leitura de um arquivo novo passa pelo antivírus (~3 ms; 720 figuras = ~2 s)."""
+    k, marca = _chave(caminho), _marca(caminho)
     with _trava:
-        if sum(len(v) for v in _bytes.values()) + len(dados) <= MAX_BYTES:
-            _bytes[_chave(caminho)] = dados
-        else:
-            _bytes.pop(_chave(caminho), None)
+        _bytes.pop(k, None)
+        if marca is not None and marca[0] == len(dados) and \
+                sum(len(v[0]) for v in _bytes.values()) + len(dados) <= MAX_BYTES:
+            _bytes[k] = (dados, marca)
 
 
 def tomar(caminho) -> bytes | None:
-    """Bytes guardados do arquivo (e os solta); None = ler do disco. Espera a gravação pendente dele."""
+    """Bytes guardados do arquivo (e os solta); None = ler do disco (também se o arquivo foi regravado depois:
+    outro tamanho ou data). Espera a gravação pendente dele."""
     esperar(caminho)
     with _trava:
-        return _bytes.pop(_chave(caminho), None)
+        e = _bytes.pop(_chave(caminho), None)
+    return e[0] if e is not None and _marca(caminho) == e[1] else None
 
 
 def soltar_bytes() -> None:

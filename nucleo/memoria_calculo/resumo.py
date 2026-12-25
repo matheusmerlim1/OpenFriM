@@ -14,17 +14,22 @@ def marcar(doc, num):
 
 
 def _fatores(norma: str, metodo: str) -> str:
+    """Fatores da norma com o uso de cada um; o mesmo fator em vários usos (γ = 1,10 de tração, flexão e cortante
+    da NBR 14762) uma vez, com todos os usos (25/dez: só o 1º uso saía, os outros eram descartados)."""
     from nucleo.idioma import t
-    fat = list(CR.FATORES.get(CR._chave(norma, metodo), []))
-    if "14762" in norma:
-        fat += [(f"NBR 14762 — {d}", v, i) for d, v, i in CR.FATORES_14762]
-    vistos, out = set(), []
-    for d, v, i in fat:
-        if d != "Critério" and (v, d.startswith("NBR 14762")) not in vistos:
-            vistos.add((v, d.startswith("NBR 14762")))
-            d = t(d).split(" — ")[-1]                 # traduzido antes (o pedaço minúsculo não tinha tradução)
-            out.append(f"{v} ({d[:1].lower() + d[1:]}, {t(i)})")      # só a 1ª letra: "perfil I", "Ωv", "G2.1(a)"
-    return "; ".join(out) or "—"
+    fat = [(x, False) for x in CR.FATORES.get(CR._chave(norma, metodo), [])]
+    if "14762" in norma:                              # γa1 da NBR 8800 e γ da 14762 de mesmo valor: separados
+        fat += [(x, True) for x in CR.FATORES_14762]
+    grupos: dict = {}
+    for (d, v, i), de_14762 in fat:
+        if d == "Critério":
+            continue
+        d = t(d)                                      # traduzido antes (o pedaço minúsculo não tinha tradução)
+        uso = f"{d[:1].lower() + d[1:]}, {t(i)}"      # só a 1ª letra: "perfil I", "Ωv", "G2.1(a)"
+        usos = grupos.setdefault((v, de_14762), [])
+        if uso not in usos:
+            usos.append(uso)
+    return "; ".join(f"{v} ({'; '.join(us)})" for (v, _), us in grupos.items()) or "—"
 
 
 def _por_secao(aisc: dict) -> list[list]:

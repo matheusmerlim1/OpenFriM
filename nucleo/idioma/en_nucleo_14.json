@@ -1,0 +1,19 @@
+{
+"exato": {
+" e ": " and ",
+"Flexão M resultante": "Resultant bending M",
+"Flexão no eixo principal menor": "Bending about the minor principal axis",
+"Flexão no eixo principal maior": "Bending about the major principal axis",
+"barra (cortante)": "member (shear)",
+"barra": "member",
+"barras": "members",
+"tubo": "tube",
+"tubos": "tubes",
+"flecha": "deflection",
+"flechas": "deflections"
+},
+"modelos": {
+"nó {}": "joint {0}",
+"barra {}": "member {0}"
+}
+}
