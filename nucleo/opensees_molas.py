@@ -30,14 +30,17 @@ class Molas:
         self.prox += 1
         return self.prox
 
-    def pontas(self, mod, b, R, s, m) -> tuple[int, int, list[str]]:
-        """(nó i, nó j efetivos da barra, linhas Tcl). R = eixos locais (linhas x', y', z'); s, m = seção e material."""
+    def pontas(self, mod, b, R, s, m, rotulas: bool = False) -> tuple[int, int, list[str]]:
+        """(nó i, nó j efetivos da barra, linhas Tcl). R = eixos locais (linhas x', y', z'); s, m = seção e material.
+        rotulas: a rótula (k = 0) também vai no zeroLength, com rigidez nula — U com centro de cisalhamento fora
+        (nucleo/opensees_cisalhamento), em que o -release no elemento de flexão com -jntOffset dava 0,2–0,3 %
+        (24/dez)."""
         L = math.dist(*[(mod.no(n).x, mod.no(n).y, mod.no(n).z) for n in (b.ni, b.nj)])
         rot = FATOR * max(4 * m.E * s.Izz / L, 4 * m.E * s.Iyy / L, m.G * s.J / L)
         tra = FATOR * max(m.E * s.A / L, 12 * m.E * max(s.Izz, s.Iyy) / L ** 3)
         nos, linhas = [b.ni, b.nj], []
         for k, lig in enumerate((b.lig_i, b.lig_j)):
-            if not tem_mola(lig):
+            if not (tem_mola(lig) or rotulas and 0 in (lig.kz, lig.ky)):
                 continue
             no = mod.no(nos[k])
             aux = self._id()
@@ -45,8 +48,8 @@ class Molas:
             # GDL locais do zeroLength: 1–3 translações x', y', z'; 4–6 giros x', y', z'. Rótula (k = 0) fica no
             # elemento (-release); aqui o GDL liberado fica rígido para o nó auxiliar não ficar sem rigidez.
             rig = [tra, tra, tra, rot,
-                   lig.ky if 0 < lig.ky < math.inf else rot,
-                   lig.kz if 0 < lig.kz < math.inf else rot]
+                   lig.ky if 0 < lig.ky < math.inf or rotulas and lig.ky == 0 else rot,
+                   lig.kz if 0 < lig.kz < math.inf or rotulas and lig.kz == 0 else rot]
             mats = []
             for v in rig:
                 mats.append(self._id())

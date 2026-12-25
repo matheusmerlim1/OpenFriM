@@ -5,10 +5,11 @@ as forças de engastamento da carga uniforme (eleLoad -beamUniform) pela barra S
 SAP2000 condensam pela barra de Timoshenko (ex.: reação na rótula do elemento engastado–rotulado 3/8·q·L sem
 cortante, q·L·(3 + φ)/(8 + 2φ) com). A diferença Δf = f(Timoshenko) − f(sem cortante), em eixos locais, vai como
 forças nodais −Tᵀ·Δf e é somada aos esforços de ponta lidos (o mesmo arranjo da carga linear, nucleo/carga_linear).
-Barra com centro de cisalhamento fora do centroide (U; nucleo/opensees_cisalhamento): a carga vai no elemento
-axial, que não tem rótula — as forças de engastamento dele são as da barra engastada (momento q·L²/12 na ponta
-rotulada, que ia para o nó e para os esforços); aí Δf = f(interno: Tᵀ·k·T condensada) − f(engastada).
-Sem rótula ou sem carga uniforme no elemento: nada muda."""
+Barra com centro de cisalhamento fora do centroide (U; nucleo/opensees_cisalhamento): desde 24/dez a rótula vai num
+zeroLength de rigidez nula (o -release no elemento com -jntOffset ficava 0,2–0,3 % fora do interno) e a carga no
+elemento axial, sem rótula, chega certa ao nó auxiliar — nada a corrigir.
+Barra com mola (zeroLength) e rótula noutro plano: a correção vale no plano rotulado se ele não tem mola (o momento
+vai ao nó da estrutura pelo zeroLength rígido nesse giro). Sem rótula ou sem carga uniforme: nada muda."""
 from __future__ import annotations
 
 import numpy as np
@@ -29,14 +30,16 @@ def correcao(mod, w: np.ndarray | None = None, analise: str = "1a") -> tuple[np.
             continue
         s, m = mod.secoes[b.secao - 1], mod.materiais[b.material - 1]
         u = bool(s.ysc or s.zsc)
-        if u and not cc:                            # inelástica: o U vai sem o acoplamento (barra comum)
-            continue
-        if not u and not (np.isfinite(s.Ayy) and np.isfinite(s.Azz)):
+        if u and cc:                                # U: a rótula vai no zeroLength (opensees_molas, rotulas=True) e a
+            continue                                # carga no elemento axial sem -release — nada a corrigir
+        if u or not (np.isfinite(s.Ayy) and np.isfinite(s.Azz)):   # inelástica: o U vai como barra comum
             continue
         try:
             rel = _liberados(b)
-        except NotImplementedError:                 # mola: a barra vai no zeroLength (sem -release)
-            continue
+        except NotImplementedError:                 # mola: a barra vai entre os nós do zeroLength
+            rel = _rotulas_sem_mola(b)
+            if rel is None:
+                continue
         ni, nj = mod.no(b.ni), mod.no(b.nj)
         xi, xj = np.array([ni.x, ni.y, ni.z]), np.array([nj.x, nj.y, nj.z])
         L = float(np.linalg.norm(xj - xi))
@@ -55,3 +58,16 @@ def correcao(mod, w: np.ndarray | None = None, analise: str = "1a") -> tuple[np.
         F[idx[b.ni]] -= g[:6]
         F[idx[b.nj]] -= g[6:]
     return (F, df) if algum else None
+
+
+def _rotulas_sem_mola(b) -> list[int] | None:
+    """GDL rotulados (k = 0) da barra com mola, se nenhum plano rotulado tem mola (senão None: sem correção)."""
+    import math
+    rel = []
+    for gdl, (ki, kj) in ((5, (b.lig_i.kz, b.lig_j.kz)), (4, (b.lig_i.ky, b.lig_j.ky))):
+        if 0 not in (ki, kj):
+            continue
+        if any(0 < k < math.inf for k in (ki, kj)):
+            return None
+        rel += [o + gdl for o, k in ((0, ki), (6, kj)) if k == 0]
+    return sorted(rel) or None

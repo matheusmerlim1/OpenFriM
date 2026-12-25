@@ -15,7 +15,10 @@ elasticBeamColumn não tem cortante e o plano SEM rótula ficava sem ela (o inte
 (linhas_plano), com ysc = zsc = 0 em acoplados: o elasticBeamColumn -release (número da barra) leva axial, torção e o
 plano rotulado (I/(1 + φ/4)), com I = 0 no outro plano; o ElasticTimoshenkoBeam (BASE + número) leva SÓ a flexão do
 plano sem rótula, com cortante (A = J = 0 e I = 0 no plano rotulado: nada a mais nos outros GDL, exato). A P-Δ vem
-do elemento da barra (o axial está todo nele; a flambagem usa a K e a KG do interno)."""
+do elemento da barra (o axial está todo nele; a flambagem usa a K e a KG do interno).
+U rotulado (24/dez): a rótula sai do elemento de flexão (o -release com -jntOffset ficava 0,2–0,3 % fora do interno,
+mesmo sem cortante) e vai num zeroLength de rigidez nula (opensees_molas, rotulas=True); o par fica sem -release
+(ramo lib de linhas só para quem chamar com lib=True)."""
 from __future__ import annotations
 
 import numpy as np
@@ -41,11 +44,10 @@ def _codigos(b) -> tuple[int, int]:
 
 
 def rotula_um_plano(b, s) -> bool:
-    """Rótula num plano só, com cortante e sem mola (o par de linhas_plano)."""
-    from .opensees_molas import tem_mola
+    """Rótula num plano só, com cortante (o par de linhas_plano). Com mola no outro plano também (24/dez: o plano da
+    mola ficava sem cortante, 2,2 % no deslocamento) — a barra vai entre os nós auxiliares do zeroLength."""
     rz, ry = _codigos(b)
-    return ((rz == 0) != (ry == 0) and bool(np.isfinite(s.Ayy) and np.isfinite(s.Azz))
-            and not (tem_mola(b.lig_i) or tem_mola(b.lig_j)))
+    return (rz == 0) != (ry == 0) and bool(np.isfinite(s.Ayy) and np.isfinite(s.Azz))
 
 
 def linhas_plano(b, ni, nj, s, m, L: float, num) -> list[str]:
