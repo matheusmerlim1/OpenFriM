@@ -70,10 +70,10 @@ def test_roteiro_completo(app, roteiro):
     _sem_quebra(u)
 
 
-@pytest.mark.xfail(reason="25/dez: 'Novo padrão' não seleciona o padrão criado (Tipo vai para o DEAD); a distribuída "
-                          "digitada 2,5 sai 1,0 kN/m (KeyError cc_tipo None ao editar o valor); clique no banzo da "
-                          "treliça centrada cai nas diagonais", strict=False)
 def test_galpao_cargas_ficam_como_digitadas(app):
+    """Era xfail até 25/dez (erros-9): 'Novo padrão' sem escolher o padrão criado, distribuída digitada que não
+    entrava com o ✓ e treliça centrada na linha dos pilares (clique no banzo nas diagonais)."""
     u = _rodar(app, "galpao", "iniciante", ("geometria", "secoes", "apoios", "cargas"))
+    assert not [a for a in u.achados if a["texto"].startswith("treliça: a linha clicada")]
     ruins = [a["texto"] for a in u.achados if a["tipo"] in ("resultado_errado", "excecao_programa")]
     assert not ruins, ruins

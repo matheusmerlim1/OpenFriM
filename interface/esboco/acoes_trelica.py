@@ -41,6 +41,9 @@ class AcoesTrelicaMixin:
                 self.pfs.campos[c[0]].setToolTip(_DICA_PERFIL)
         from interface.esboco.cotas_trelica import registrar
         registrar(self)                                        # foco num campo de medida: cota na vista (22/dez)
+        self._ref_h_mexido = False                             # o usuário escolheu a posição? (25/dez)
+        if "ref_h" in self.pfs.campos:
+            self.pfs.campos["ref_h"].activated.connect(lambda *_: setattr(self, "_ref_h_mexido", True))
         self.campos_trelica()
 
     def campos_trelica(self):
@@ -99,12 +102,26 @@ class AcoesTrelicaMixin:
                 ids.remove(lid) if lid in ids else ids.append(lid)
                 if modo == "contrav":
                     ids[:] = ids[-2:]                              # contraventamento: as 2 últimas linhas
+                elif modo == "trelica" and ids == [lid]:
+                    self._ref_h_pilares(lid)
         self._fs_pts = self._pts_trelica()
         n_l, n_b = len(fs.get("linhas", [])), len(fs.get("barras", []))
         self.pfs.definir_sel((f"Editando {fs['editar']}" if fs.get("editar") else
                               f"{n_l} linha(s)" + (f", {n_b} barra(s)" if n_b else "")) or "—")
         j.desenhar()
         return True
+
+    def _ref_h_pilares(self, lid) -> None:
+        """Treliça nova na linha horizontal do alto dos pilares: a linha vira o banzo SUPERIOR (25/dez — centralizada,
+        os banzos ficavam meia altura acima e abaixo e o clique "no banzo" caía nas diagonais). Só se o usuário não
+        escolheu a posição; o log diz como mudar."""
+        c = self.pfs.campos.get("ref_h")
+        if c is None or getattr(self, "_ref_h_mexido", False) or self.pfs.valores().get("ref_h") != "centro":
+            return
+        if TG.sobre_pilares(self.linhas, lid):
+            self.pfs.definir("ref_h", "cima")
+            self.j.log("Treliça: linha no alto dos pilares — a treliça fica embaixo dela (linha = banzo superior). "
+                       "Para outra posição: Posição da treliça na linha.")
 
     def _base_escolhida(self, ids: list) -> str:
         """Situação das linhas escolhidas para a base do andaime/torre (16/dez: sem desenhar o retângulo — as linhas
