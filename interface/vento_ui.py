@@ -143,6 +143,8 @@ class DialogoVento(QDialog):
             cb.setMinimumContentsLength(24)
         self._modo()
         self._direcao()
+        from interface.ordem_tab import ligar as ligar_tab
+        ligar_tab(self)                                             # Tab na ordem da tela (UX A18)
 
     # ---- leitura
     def secoes(self) -> list[str]:
