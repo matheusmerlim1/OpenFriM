@@ -44,7 +44,8 @@ def nova_janela(largura: int = 1500, altura: int = 900):
     j = Janela(fora_da_tela=True)
     j._usim_janela = True
     from PySide6.QtCore import Qt
-    j.setAttribute(Qt.WA_DontShowOnScreen, True)             # nunca aparece na tela do usuário (o grab desenha)
+    if os.environ.get("QT_QPA_PLATFORM") != "offscreen":
+        j.setAttribute(Qt.WA_DontShowOnScreen, True)         # nunca aparece na tela do usuário (o grab desenha)
     j.resize(largura, altura)
     j.show()
     j._carregar(Projeto.novo(tempfile.mkdtemp(prefix="usim_proj_")))
@@ -99,6 +100,12 @@ def rodar(roteiro: str, perfil: str, pasta=None, prints: bool = False) -> dict:
         erro = traceback.format_exc()[-1500:]
         u.achado("roteiro_quebrou", erro.splitlines()[-1] if erro else "")
     sys.excepthook = ganchos
+    if sub is not None and not erro:                          # o modelo do projeto, para comparar com o SAP2000
+        from testes.usuarios.sap_comparar import exportar
+        try:
+            exportar(u, sub)
+        except Exception as e:
+            u.achado("exportar_falhou", f"{type(e).__name__}: {e}")
     if prints and sub is not None:
         u.foto("999_fim")
     dados = {"roteiro": roteiro, "perfil": perfil, "perfil_nome": u.perfil.nome, "erro": erro,
