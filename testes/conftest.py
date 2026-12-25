@@ -85,8 +85,12 @@ def _esquecer_estilo_grafico():
 
 @pytest.fixture(autouse=True)
 def _fechar_janelas_abertas():
-    """Fecha toda janela do programa que o teste deixou aberta (cada uma segura um render do VTK; acumuladas, o
-    Python caía ao sair — código 139)."""
+    """Fecha e APAGA (no fim do teste, na thread principal, com o objeto Python ainda vivo) toda janela do programa
+    que o teste deixou (cada uma segura um render do VTK; acumuladas, o Python caía ao sair — código 139). Só fechar
+    não bastava (24/dez): as janelas fechadas ficavam com o apagamento adiado pendente e eram todas destruídas de uma
+    vez no fim da sessão (sendPostedEvents em pytest_sessionfinish), já sem o objeto Python — access violation em
+    ~2 de cada 3 execuções do lote 01 da suíte, depois de todos os testes passarem. Janela de fixture de módulo
+    (_ofm_fixture_modulo = True): só fecha aqui; a fixture dela apaga no fim (testes/janela_modulo.apagar)."""
     yield
     try:
         from PySide6.QtWidgets import QApplication
@@ -100,6 +104,10 @@ def _fechar_janelas_abertas():
         if isinstance(w, Janela):
             w.modificado = False
             w.close()
+            if not getattr(w, "_ofm_fixture_modulo", False):     # janela de fixture de módulo: apaga no fim dela
+                w.deleteLater()
+    from PySide6.QtCore import QCoreApplication, QEvent
+    QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
 
 
 def pytest_sessionfinish(session, exitstatus):
