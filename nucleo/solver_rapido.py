@@ -80,6 +80,7 @@ def _lu_densa(A):
 
 
 TOL_RESIDUO = 1e-9
+CONFERIDAS = 3          # soluções conferidas pelo resíduo antes de confiar na LU simétrica (r29)
 
 
 def fator_simetrico(A) -> tuple:
@@ -98,12 +99,13 @@ def lu_simetrica(A, fator: tuple | None = None):
     diagonal) — 22/dez: o mesmo sistema com muito menos preenchimento (andaime de 57 mil GDL: 1,5 → 0,13 s; de 178
     mil: 17 s → ~1 s). Cada solução é conferida pelo resíduo (‖A·x − b‖ ≤ 1e-9·(‖A‖·‖x‖ + ‖b‖)); se não passar
     (matriz indefinida, pivô ruim) ou a fatoração falhar, volta à LU com pivoteamento parcial de antes (COLAMD), que
-    fica para as soluções seguintes. A diferença para a LU de antes é de arredondamento (~1e-11 relativo).
+    fica para as soluções seguintes. Depois de CONFERIDAS soluções aprovadas (lado direito não nulo) a LU é estável
+    e as seguintes só conferem se são finitas (r29: o A·x de cada iteração do ARPACK na flambagem, ~13 % do resolver). A diferença para a LU de antes é de arredondamento (~1e-11 relativo).
     Singular → numpy.linalg.LinAlgError, como antes. fator = fator_simetrico(A) já feito (o estado da volta à LU
     antiga é sempre novo: igual a fatorar de novo)."""
     from .superlu_dono import splu                 # feita e solta na mesma thread (memória volta; rodada 11)
     lu, norma_a = fator_simetrico(A) if fator is None else fator
-    estado = {"lu": lu, "antiga": None}
+    estado = {"lu": lu, "antiga": None, "ok": 0}
 
     def antiga():
         if estado["antiga"] is None:
@@ -119,9 +121,15 @@ def lu_simetrica(A, fator: tuple | None = None):
         if lu is None:
             return antiga()(b)
         x = lu.solve(b)
+        if estado["ok"] >= CONFERIDAS:           # a LU já passou na conferência: só os números finitos
+            if np.all(np.isfinite(x)):
+                return x
+            return antiga()(b)
         r = A @ x - b
-        lim = TOL_RESIDUO * (norma_a * float(np.abs(x).max(initial=0.0)) + float(np.abs(b).max(initial=0.0)))
+        bmax = float(np.abs(b).max(initial=0.0))
+        lim = TOL_RESIDUO * (norma_a * float(np.abs(x).max(initial=0.0)) + bmax)
         if np.all(np.isfinite(x)) and float(np.abs(r).max(initial=0.0)) <= lim:
+            estado["ok"] += 1 if bmax > 0 else 0
             return x
         return antiga()(b)
     if estado["lu"] is None:
