@@ -215,6 +215,7 @@ class Janela(MenusMixin, BarraArquivoMixin, RibbonMixin, ArquivoMixin, AnaliseMi
             ev.accept()
             if hasattr(self, "_anim_timer"):
                 self._anim_timer.stop()
+            self.esperar_trabalhos()                # QThread rodando não pode ser apagado com a janela
             otim = getattr(self, "dlg_otimizada", None)
             if otim is not None:                    # variantes rodando: para a linha de fundo antes de sair
                 otim.close()

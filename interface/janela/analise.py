@@ -84,6 +84,31 @@ class AnaliseMixin(EscolhaResultadoMixin):
         self._liberar(False)
         th.start()
 
+    def esperar_trabalhos(self) -> None:
+        """Ao fechar a janela: espera as análises/verificações em segundo plano terminarem. O QThread é filho da
+        janela e apagá-lo rodando é fatal no Qt ("QThread: Destroyed while thread is still running" → abort,
+        0xC0000409, sem traceback) — 25/dez: fechar logo depois de "Razão (norma)" (verificação automática) derrubava
+        o programa (na suíte, test_animacao no apagamento da janela). O resultado que chegar depois é descartado:
+        a janela fechada não desenha nem abre caixa de erro."""
+        rodando = [(th, tr) for th, tr in list(getattr(self, "_threads", [])) if th.isRunning()]
+        if not rodando:
+            return
+        from PySide6.QtCore import Qt
+        from PySide6.QtGui import QCursor
+        from PySide6.QtWidgets import QApplication
+        QApplication.setOverrideCursor(QCursor(Qt.WaitCursor))
+        try:
+            for th, tr in rodando:
+                for sinal, slot in ((tr.terminou, self._trabalho_terminou), (tr.falhou, self._trabalho_falhou)):
+                    try:
+                        sinal.disconnect(slot)
+                    except (RuntimeError, TypeError):  # já desligado
+                        pass
+                th.quit()                            # o laço de eventos do QThread sai assim que a função voltar
+                th.wait()
+        finally:
+            QApplication.restoreOverrideCursor()
+
     def _trabalho_terminou(self, r):
         self.sender().ao_terminar(r)                 # ao_terminar pode ser lambda: chamado daqui, na linha da tela
 
