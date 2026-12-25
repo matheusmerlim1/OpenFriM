@@ -24,6 +24,7 @@ def correcao(mod, w: np.ndarray | None = None, analise: str = "1a") -> tuple[np.
     if w is None:
         w = np.array([b.carga_unif for b in mod.barras], float).reshape(-1, 3)
     F, df, idx, algum = None, None, None, False
+    feitos: dict = {}                               # mesmos dados → mesmo Δf (a mesma conta, feita uma vez)
     for e in np.flatnonzero(np.asarray(w)[:, 1:].any(axis=1)):
         b = mod.barras[e]
         if not any(k == 0 for k in (b.lig_i.kz, b.lig_i.ky, b.lig_j.kz, b.lig_j.ky)):
@@ -43,10 +44,15 @@ def correcao(mod, w: np.ndarray | None = None, analise: str = "1a") -> tuple[np.
         ni, nj = mod.no(b.ni), mod.no(b.nj)
         xi, xj = np.array([ni.x, ni.y, ni.z]), np.array([nj.x, nj.y, nj.z])
         L = float(np.linalg.norm(xj - xi))
-        fe = _fef_uniforme(*w[e], L)
-        _, ft = _condensa(_k_local(m.E, m.G, s.A, s.Izz, s.Iyy, s.J, L, s.Ayy, s.Azz, s.ysc, s.zsc, s.acop), fe, rel)
-        f0 = fe if u else _condensa(_k_local(m.E, m.G, s.A, s.Izz, s.Iyy, s.J, L), fe, rel)[1]
-        d = ft - f0
+        chave = (m.E, m.G, s.A, s.Izz, s.Iyy, s.J, L, s.Ayy, s.Azz, s.ysc, s.zsc, s.acop, u, tuple(rel),
+                 *(float(v) for v in w[e]))
+        d = feitos.get(chave)
+        if d is None:                               # r34: barras iguais (andaime: mesmo tubo, vão e vento) 1× só
+            fe = _fef_uniforme(*w[e], L)
+            _, ft = _condensa(_k_local(m.E, m.G, s.A, s.Izz, s.Iyy, s.J, L, s.Ayy, s.Azz, s.ysc, s.zsc, s.acop),
+                              fe, rel)
+            f0 = fe if u else _condensa(_k_local(m.E, m.G, s.A, s.Izz, s.Iyy, s.J, L), fe, rel)[1]
+            d = feitos[chave] = ft - f0
         if not d.any():
             continue
         if not algum:
