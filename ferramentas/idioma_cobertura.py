@@ -7,7 +7,9 @@ uso: python -P ferramentas/idioma_cobertura.py [en|es] [--json faltando.json] [-
 Fluxo para texto novo: escrever o texto em português no código → rodar esta ferramenta → acrescentar ao dicionário.
 
 Textos fixos (constantes) e modelos de f-string ("Barra {}" para f"Barra {n}") são extraídos pela árvore sintática;
-docstrings, identificadores, chaves e unidades soltas ficam de fora."""
+docstrings, identificadores, chaves e unidades soltas ficam de fora; os textos internos (formatos de arquivo, comandos
+de outros programas, fórmulas do SMath, nomes de norma, atalhos…) são ignorados pelas regras de
+ferramentas/idioma_ignorar.json (interno())."""
 from __future__ import annotations
 
 import ast
@@ -22,6 +24,29 @@ PASTAS = ("interface", "nucleo")
 _PAL = re.compile(r"[a-zA-ZÀ-ÿ]{3,}")
 _IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_.\-/\\]*$")
 _ACENTO = re.compile(r"[À-ÿ]")
+_PT = re.compile(r"(^|\s)(de|da|do|das|dos|sem|com|para|no|na|nos|nas|um|uma|ou|ao|se|em|por|que|foi|deu|tem)(\s|$)",
+                 re.IGNORECASE)
+
+
+def _regras() -> tuple[list, set, set]:
+    try:
+        d = json.loads((Path(__file__).resolve().parent / "idioma_ignorar.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return [], set(), set()
+    return ([re.compile(p) for p in d.get("padroes") or []], set(d.get("formatos") or []), set(d.get("exato") or []))
+
+
+_IGN = _regras()
+
+
+def interno(s: str, arquivo: str = "") -> bool:
+    """Texto interno (idioma_ignorar.json): nunca é mostrado traduzido — fica fora da cobertura. arquivo = caminho
+    relativo à raiz com "/" (nos arquivos de formato, texto sem acento e sem palavra portuguesa comum é do formato)."""
+    pad, formatos, exato = _IGN
+    s2 = s.replace("{}", "").strip()
+    if s in exato or any(p.search(s2) or p.search(s) for p in pad):
+        return True
+    return arquivo in formatos and not _ACENTO.search(s2) and not _PT.search(s2)
 
 
 def util(s: str) -> bool:
@@ -43,6 +68,7 @@ def textos(raiz: Path = RAIZ) -> tuple[list[str], list[str]]:
         for p in sorted((raiz / pasta).rglob("*.py")):
             if "idioma" in p.parts or "__pycache__" in p.parts:
                 continue
+            rel = p.relative_to(raiz).as_posix()
             try:
                 arv = ast.parse(p.read_text(encoding="utf-8"))
             except (SyntaxError, UnicodeDecodeError):
@@ -57,12 +83,13 @@ def textos(raiz: Path = RAIZ) -> tuple[list[str], list[str]]:
                         dentro.add(id(v))
                     k = "".join(v.value.replace("{", "{{").replace("}", "}}") if isinstance(v, ast.Constant)
                                 else "{}" for v in n.values)
-                    if util(k.replace("{}", "")) and k not in visto:
+                    if util(k.replace("{}", "")) and k not in visto and not interno(k, rel):
                         visto.add(k)
                         mo.append(k)
             for n in ast.walk(arv):
                 if (isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docs
-                        and id(n) not in dentro and util(n.value) and n.value not in visto):
+                        and id(n) not in dentro and util(n.value) and n.value not in visto
+                        and not interno(n.value, rel)):
                     visto.add(n.value)
                     ex.append(n.value)
     return ex, mo
