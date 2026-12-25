@@ -138,3 +138,12 @@ def test_janela_com_analise_e_esboco_e_solta(app, tmp_path):
     del j
     gc.collect()
     assert ref() is None
+
+
+def test_suite_com_openblas_limitado_como_o_programa():
+    """conftest chama blas_threads.limitar() antes do 1º numpy (o programa faz o mesmo em interface/app.py): com 20
+    núcleos o numpy e o scipy comprometiam ~1,3 GB sem uso, metade do teto do limitador da suíte."""
+    from nucleo import blas_threads as BT
+    n = os.environ.get(BT.VARIAVEL)
+    assert n is not None if (os.cpu_count() or 1) > BT.TETO else True
+    assert n is None or int(n) <= max(BT.TETO, os.cpu_count() or 1)

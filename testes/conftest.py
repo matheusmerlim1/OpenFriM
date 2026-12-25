@@ -1,5 +1,11 @@
 import os
 
+# OpenBLAS com até 8 threads como no programa (interface/app.py, nucleo/blas_threads) — antes de qualquer numpy: com
+# 20 núcleos o numpy e o scipy reservavam ~1,3 GB de memória comprometida sem uso, metade do teto do limitador da
+# suíte (r33: o lote caía sem mensagem na casa de 2,7 GB com ~1 GB de working set).
+from nucleo import blas_threads  # noqa: E402
+blas_threads.limitar()
+
 # A suíte não abre o SAP2000 por conta própria (leitura de vento automático etc.); os testes que o usam ligam
 # TESTE_SAP2000=1 e apagam esta variável.
 if os.environ.get("TESTE_SAP2000") != "1":
