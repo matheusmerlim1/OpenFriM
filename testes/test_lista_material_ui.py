@@ -1,6 +1,7 @@
-"""Botão "Lista de material" (aba 7, logo ao lado do Relatório — 25/dez): corpo = janela não modal com a lista
-(ordenável, Copiar, Exportar para Excel/CSV); seta = Mostrar lista de material e Exportar para Excel… (salva sem abrir
-a janela). Funciona sem análise. Em inglês/espanhol nada em português na janela."""
+"""Botão "Lista de material" (aba 7, logo ao lado do Relatório — 25/dez): corpo = janela não modal com as listas
+consolidada (abre primeiro), completa e de corte (ordenáveis; Copiar e CSV da aba visível; Excel com uma planilha por
+lista); seta = Mostrar lista de material e Exportar para Excel… (salva sem abrir a janela). Funciona sem análise. Em
+inglês/espanhol nada em português na janela."""
 import os
 import re
 
@@ -13,10 +14,12 @@ pytest.importorskip("pyvistaqt")
 from testes.test_lista_material import _portico  # noqa: E402
 
 PT = ("Lista de material", "Quantidade", "Especificação", "Título", "Comprimento", "Massa", "Pilar", "Viga",
-      "Chapa", "Juntar", "Copiar", "Exportar para", "Fechar", "peça", "pintura")
+      "Chapa", "Juntar", "Copiar", "Exportar para", "Fechar", "peça", "pintura", "Peça no modelo", "Barra", "Barras",
+      "Total de perfis", "Total geral", "Perfil", "Lista de corte")
 
 
-IGUAL_ES = ("Pilar", "Viga", "Copiar", "Título", "pintura")              # iguais em espanhol
+IGUAL_ES = ("Pilar", "Viga", "Copiar", "Título", "pintura", "Perfil", "Barra", "Barras")          # iguais em espanhol
+FOLHAS = ["Lista consolidada", "Lista completa", "Lista de corte"]
 
 
 @pytest.fixture()
@@ -54,7 +57,18 @@ def test_janela_sem_analise_ordenavel_e_copia(j):
     j.cm.paginas["7 Resultados"].botoes["Lista de material"].defaultAction().trigger()
     d = j._dlg_lista_material
     assert d.isVisible() and not d.isModal()
-    t = d.tabelas[0]
+    assert d.abas.currentIndex() == 0 and [d.abas.tabText(k) for k in range(3)] == [
+        "Lista consolidada (3)", "Lista completa (5)", "Lista de corte (4)"]
+    c = d.tabelas[0]                                                    # consolidada: I200, tubo, chapa + 2 totais
+    assert c.rowCount() == 5 and c.item(0, 0).text() == "I200 — ASTM A36" and c.item(0, 2).text() == "3"
+    assert c.item(0, 4).text() == "10,000" and c.item(2, 0).text() == "Total de perfis" and c.item(2, 0).font().bold()
+    assert d.copiar().splitlines()[0].startswith("Especificação\tTítulo\tQuantidade de peças")
+    d.abas.setCurrentIndex(1)                                           # completa: 1 linha por peça
+    p = d.tabelas[1]
+    assert p.rowCount() == 6 and [p.item(r, 1).text() for r in range(3)] == ["Barra 1", "Barras 2, 3", "Barra 4"]
+    assert d.copiar().splitlines()[0].startswith("Item\tPeça no modelo")
+    d.abas.setCurrentIndex(2)
+    t = d.tabelas[2]
     assert t.isSortingEnabled() and t.rowCount() == 5                  # 4 itens + total
     cols = [t.horizontalHeaderItem(c).text() for c in range(t.columnCount())]
     assert cols[:4] == ["Item", "Quantidade", "Especificação", "Título"]
@@ -65,6 +79,7 @@ def test_janela_sem_analise_ordenavel_e_copia(j):
     assert QtWidgets.QApplication.clipboard().text() == txt
     d.ck_juntar.setChecked(False)                                     # viga em 2 trechos: 2 peças de 2 m
     assert any(t.item(r, 3).text() == "Viga I200" and t.item(r, 1).text() == "2" for r in range(t.rowCount()))
+    assert p.rowCount() == 7 and d.abas.tabText(1) == "Lista completa (6)"
     from interface.janela import lista_material as JL
     assert JL.mostrar(j) is d                                        # 2º clique: a mesma janela, refeita
 
@@ -75,15 +90,23 @@ def test_exporta_xlsx_e_csv(j, tmp_path):
     d = JL.mostrar(j)
     x = d.exportar_excel(str(tmp_path / "a.xlsx"))
     wb = load_workbook(x)
-    assert len(wb.sheetnames) == 2
-    ws = wb[wb.sheetnames[0]]
+    assert wb.sheetnames == FOLHAS
+    assert [c.value for c in wb["Lista consolidada"][2]][:3] == ["Especificação", "Título", "Quantidade de peças"]
+    assert wb["Lista consolidada"].max_row == 2 + 5
+    assert [c.value for c in wb["Lista completa"][2]][:2] == ["Item", "Peça no modelo"]
+    assert wb["Lista completa"].max_row == 2 + 6
+    ws = wb["Lista de corte"]
     assert [c.value for c in ws[2]][:4] == ["Item", "Quantidade", "Especificação", "Título"]
+    d.abas.setCurrentIndex(2)                                           # CSV: a aba visível
     c = d.exportar_csv(str(tmp_path / "a.csv"))
     linhas = c.read_text(encoding="utf-8-sig").splitlines()
     assert linhas[1].startswith("Item;Quantidade") and len(linhas) == 7
+    d.abas.setCurrentIndex(0)
+    linhas = d.exportar_csv(str(tmp_path / "b.csv")).read_text(encoding="utf-8-sig").splitlines()
+    assert linhas[1].startswith("Especificação;Título") and len(linhas) == 7
     d.close()
     y = JL.exportar_excel(j, str(tmp_path / "direto.xlsx"))          # seta ▾ Exportar: sem abrir a janela
-    assert y.exists() and len(load_workbook(y).sheetnames) == 2
+    assert y.exists() and load_workbook(y).sheetnames == FOLHAS
 
 
 def test_modelo_vazio_avisa(tmp_path, monkeypatch):
@@ -115,17 +138,18 @@ def test_ingles_espanhol_sem_portugues(j, cod):
         d = JanelaLista(j, j.proj.sap)
         textos = [exibido(d, "windowTitle"), exibido(d.lb, "text")]
         textos += [exibido(w, "text") for w in (d.ck_juntar, d.bt_copiar, d.bt_excel, d.bt_csv)]
-        textos += [exibido(d.abas, "tabText", k) for k in range(2)]
+        textos += [exibido(d.abas, "tabText", k) for k in range(3)]
         for t in d.tabelas:
             textos += [exibido(t.horizontalHeaderItem(c), "text") for c in range(t.columnCount())]
-            textos += [exibido(t.item(r, c), "text") for r in range(t.rowCount()) for c in (2, 3) if t.item(r, c)]
+            textos += [exibido(t.item(r, c), "text") for r in range(t.rowCount()) for c in range(4) if t.item(r, c)]
         junto = " | ".join(textos)
         for pt in PT:
             if cod == "es" and pt in IGUAL_ES:
                 continue
             assert not re.search(rf"\b{pt}\b", junto), (cod, pt, junto)
         assert I.decimal() == ("." if cod == "en" else ",")
-        assert ("3000.0" if cod == "en" else "3000,0") in exibido(d.tabelas[0].item(0, 4), "text")
+        assert ("3000.0" if cod == "en" else "3000,0") in exibido(d.tabelas[2].item(0, 4), "text")
+        assert ("10.000" if cod == "en" else "10,000") in exibido(d.tabelas[0].item(0, 4), "text")
         d.close()
     finally:
         os.environ.pop("OPENFRIM_IDIOMA", None)

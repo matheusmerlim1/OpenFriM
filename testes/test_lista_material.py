@@ -1,10 +1,10 @@
 """Lista de material (nucleo/lista_material, pedido de 25/dez: "algo similar ao do SOLIDWORKS, com quantidade,
 especificação, título, massa, comprimento, área"): pórtico pequeno de perfil I + tubo + chapa conferido à mão —
 agrupamento (peças iguais a menos de 1 mm), trechos alinhados juntados, massa = γ·A·L/g, área de pintura = perímetro
-externo × L, chapa = área da face, totais, e a soma das massas = peso próprio da análise (reações / g)."""
+externo × L, chapa = área da face, totais, e a soma das massas = peso próprio da análise (reações / g). Lista
+completa (uma linha por peça, com a barra) e consolidada (por perfil; chapas por espessura): somas iguais."""
 import math
 
-import numpy as np
 import pytest
 
 from nucleo import acessorios as AC
@@ -64,7 +64,7 @@ def test_portico_conferido_a_mao():
     assert tot["massa"] == pytest.approx(2 * _kg(A_I, 3000) + _kg(A_I, 4000) + _kg(At, Lt) + _kg(1e6, 8))
     assert tot["area"] == pytest.approx((P_I * 10000 + math.pi * 101.6 * Lt) / 1e6 + 1.0)
     assert tot["qtd_perfis"] == 4 and tot["comprimento_perfis"] == pytest.approx(10000 + Lt)
-    pp = {p["perfil"]: p for p in res["por_perfil"]}
+    pp = {g["perfil"]: g for g in res["consolidada"] if g["tipo"] == "perfil"}
     assert pp["I200"]["L"] == pytest.approx(10000) and pp["I200"]["qtd"] == 3
     assert pp["T100"]["L"] == pytest.approx(Lt)
 
@@ -94,15 +94,63 @@ def test_cruzamento_com_tres_barras_da_mesma_secao_nao_junta():
 
 def test_material_com_norma_e_titulos():
     m, _, _ = _portico()
-    tab, perfis = LT.tabelas(m)
-    nome, cols, lin = tab
-    assert nome == "Lista de material" and cols[:4] == ["Item", "Quantidade", "Especificação", "Título"]
+    cons, compl, corte = LT.tabelas(m)
+    assert [cons[0], compl[0], corte[0]] == ["Lista consolidada", "Lista completa", "Lista de corte"]
+    nome, cols, lin = corte
+    assert cols[:4] == ["Item", "Quantidade", "Especificação", "Título"]
     assert lin[0][2] == "I200 — ASTM A36" and lin[0][3] == "Pilar I200"
     assert any(l[3] == "Tubo Ø 101,6 × 2" for l in lin)
     assert any(l[2] == "Chapa 8 mm — ASTM A36" for l in lin)
     assert lin[-1][2] == "Total" and lin[-1][7] == pytest.approx(sum(l[7] for l in lin[:-1]))
-    assert perfis[2][-1][0] == "Total" and perfis[2][-1][2] == 4
     assert "kg" in LT.resumo(LM.lista(m))
+
+
+def test_completa_uma_linha_por_peca_com_a_barra():
+    m, _, _ = _portico()
+    nome, cols, lin = LT.tabelas(m)[1]
+    assert cols == ["Item", "Peça no modelo", "Especificação", "Título", "Comprimento (mm)", "Massa (kg)",
+                    "Área (m²)"]
+    assert [l[1] for l in lin[:-1]] == ["Barra 1", "Barras 2, 3", "Barra 4", "Barra 5", "Área 1"]
+    assert [l[0] for l in lin[:-1]] == [1, 2, 3, 4, 5]                 # 2 pilares iguais = 2 linhas
+    assert lin[0][3] == "Pilar I200" and lin[0][4] == pytest.approx(3000) and lin[2][3] == "Pilar I200"
+    assert lin[-1][2] == "Total" and LT.e_total(lin[-1]) and not LT.e_total(lin[0])
+    sem = LT.tabelas(m, juntar=False)[1][2]                            # sem juntar: os 2 trechos da viga separados
+    assert [l[1] for l in sem[:-1]][:3] == ["Barra 1", "Barra 2", "Barra 3"] and len(sem) == len(lin) + 1
+
+
+def test_consolidada_por_perfil_e_chapa_por_espessura():
+    m, _, _ = _portico()
+    MD.definir_secao_area(m, "CH8b", "placa", "A36", 8.0)            # outra seção de área, mesma espessura
+    q = [MD.adicionar_no(m, *p) for p in [(0, 0, 3000), (0, 500, 3000), (500, 500, 3000), (500, 0, 3000)]]
+    MD.adicionar_area(m, q, "CH8b")
+    nome, cols, lin = LT.tabelas(m)[0]
+    assert cols == ["Especificação", "Título", "Quantidade de peças", "Comprimento total (mm)",
+                    "Comprimento total (m)", "Massa total (kg)", "Área total (m²)"]
+    d = {l[0]: l for l in lin}
+    assert d["I200 — ASTM A36"][1:5] == ["Perfil I200", 3, pytest.approx(10000), pytest.approx(10.0)]
+    assert d["I200 — ASTM A36"][5] == pytest.approx(_kg(A_I, 10000))
+    assert d["Chapa 8 mm — ASTM A36"][2] == 2 and d["Chapa 8 mm — ASTM A36"][6] == pytest.approx(1.25)
+    tp = d["Total de perfis"]
+    assert tp[2] == 4 and tp[3] == pytest.approx(10000 + math.hypot(2000, 3000))
+    assert [l[0] for l in lin].index("Total de perfis") == 2 and lin[-1][0] == "Total geral" and lin[-1][2] == 6
+
+
+@pytest.mark.parametrize("juntar", [True, False])
+def test_soma_completa_igual_consolidada_igual_total(juntar):
+    m, n, _ = _portico()
+    AC.tampa(m, m.esboco, next(iter(m.barras)), "j", 12.0)
+    res = LM.lista(m, juntar)
+    cons, compl, corte = LT.tabelas(m, juntar, res)
+    tot = res["totais"]
+    for col_c, col_k in ((5, 5), (6, 6)):                              # massa e área (mesmas colunas)
+        s_compl = sum(l[col_c] for l in compl[2] if not LT.e_total(l))
+        s_cons = sum(l[col_k] for l in cons[2] if not LT.e_total(l) and l[col_k] != "")
+        assert s_compl == pytest.approx(s_cons) == pytest.approx(cons[2][-1][col_k])
+        assert s_compl == pytest.approx(compl[2][-1][col_c])
+    assert compl[2][-1][5] == pytest.approx(tot["massa"]) == pytest.approx(corte[2][-1][7])
+    assert sum(g["qtd"] for g in res["consolidada"]) == len(res["pecas"]) == sum(it["qtd"] for it in res["itens"])
+    perf = [l for l in compl[2] if l[4] != "" and not LT.e_total(l)]
+    assert sum(l[4] for l in perf) == pytest.approx(next(l for l in cons[2] if l[0] == "Total de perfis")[3])
 
 
 def test_massa_igual_ao_peso_proprio_da_analise():
@@ -121,6 +169,9 @@ def test_massa_igual_ao_peso_proprio_da_analise():
     r = resolver_1a_ordem(mod)
     Rz = sum(mastan_para_sap6(r.reacoes[k - 1])[2] for k in mapa["juntas"].values())
     assert res["totais"]["massa"] * 9.80665 == pytest.approx(Rz, rel=1e-6)
+    cons, compl, _ = LT.tabelas(m, True, res)                           # Total geral e Σ da completa também
+    assert cons[2][-1][0] == "Total geral" and cons[2][-1][5] * 9.80665 == pytest.approx(Rz, rel=1e-6)
+    assert sum(l[5] for l in compl[2][:-1]) * 9.80665 == pytest.approx(Rz, rel=1e-6)
 
 
 def test_ingles_sem_portugues(monkeypatch):
@@ -129,10 +180,12 @@ def test_ingles_sem_portugues(monkeypatch):
     monkeypatch.setenv("OPENFRIM_IDIOMA", "en")
     I.carregar()
     try:
-        tab, perfis = LT.tabelas(m)
-        txt = " ".join(map(str, [tab[0], *tab[1], *np.ravel([l[2:4] for l in tab[2]]), perfis[0], *perfis[1]]))
+        txt = ""
+        for nome, cols, lin in LT.tabelas(m):
+            txt += " ".join(map(str, [nome, *cols, *[v for l in lin for v in l if isinstance(v, str)]]))
         txt += LT.resumo(LM.lista(m))
-        for pt in ("Pilar", "Viga", "Tubo", "Chapa", "Quantidade", "Especificação", "Massa", "Comprimento", "peça"):
+        for pt in ("Pilar", "Viga", "Tubo", "Chapa", "Quantidade", "Especificação", "Massa", "Comprimento", "peça",
+                   "Barra", "Área", "Total geral", "perfis", "Lista"):
             assert pt not in txt, (pt, txt)
         assert "101.6" in txt
     finally:

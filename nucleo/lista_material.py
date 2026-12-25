@@ -1,6 +1,6 @@
-"""Lista de material do modelo, como a lista de corte de soldagem (Cut list / Weldment cut list) do SOLIDWORKS.
+"""Lista de material do modelo; a de corte como a lista de corte de soldagem (Weldment cut list) do SOLIDWORKS.
 
-Itens (dicionários, unidades internas: mm, kg, m²), agrupando peças iguais como os itens da lista de corte do SW:
+Itens de corte (dicionários, unidades internas: mm, kg, m²), agrupando peças iguais como os itens do SW:
 - perfis: mesma seção, material e comprimento de corte (tolerância TOL = 1 mm) — quantidade, comprimento, massa e
   área de pintura (perímetro externo da seção × comprimento; tubo redondo = π·D);
 - chapas (áreas de casca com rigidez: membrana, placa, casca — os reforços também) e tampas de extremidade: mesma
@@ -12,8 +12,10 @@ seção, ligados num nó onde só os dois chegam com essa seção, viram uma pe�
 esboço que a análise divide nos cruzamentos. A massa é γ·V/g, a mesma conta do peso próprio (nucleo.sap.
 mastan_cargas): a soma da lista = peso próprio / g (sem o modificador de peso WMod da seção).
 
-Textos em português; a tabela para a tela/Excel (com o idioma e o separador decimal) está em
-nucleo/lista_material_tabela.py."""
+Três listas (lista()): a COMPLETA, uma entrada por peça (com as barras/nó/área do modelo); a CONSOLIDADA, por perfil
+(seção + material), chapa (espessura + material) e tipo de acessório (nucleo/lista_material_soma); e a de CORTE, as
+peças iguais agrupadas como acima. Textos em português; as tabelas para a tela/Excel (com o idioma e o separador
+decimal) estão em nucleo/lista_material_tabela.py."""
 from __future__ import annotations
 
 import math
@@ -162,7 +164,8 @@ def _agrupar(lst: list[dict], chave, valor, tol: float) -> list[dict]:
     return out
 
 
-def itens_perfis(m, juntar: bool = True) -> list[dict]:
+def pecas_perfis(m, juntar: bool = True) -> list[dict]:
+    """Uma entrada por peça de perfil (qtd 1), com as barras do modelo que a formam."""
     pap = _papeis(m)
     soltos = []
     for g in pecas(m, juntar):
@@ -177,7 +180,12 @@ def itens_perfis(m, juntar: bool = True) -> list[dict]:
                        "nome": nome_peca(s, _direcao(m, g[0]), pap.get(g[0]), bool(b.get("cabo"))),
                        "qtd": 1, "L": L, "massa": gama(m, mat) * A * L / G, "area": perimetro_externo(s) * L / 1e6,
                        "barras": list(g)})
-    return _agrupar(soltos, lambda it: (it["secao"], it["nome"]), lambda it: it["L"], TOL)
+    return sorted(soltos, key=lambda it: min(it["barras"]))
+
+
+def itens_perfis(m, juntar: bool = True) -> list[dict]:
+    """Peças de perfil iguais agrupadas (mesma seção, nome e comprimento a menos de TOL)."""
+    return agrupar(pecas_perfis(m, juntar))
 
 
 def _chapa(nome, esp, mat_modelo, m, area_mm2, extra=None) -> dict:
@@ -186,8 +194,8 @@ def _chapa(nome, esp, mat_modelo, m, area_mm2, extra=None) -> dict:
             "area": area_mm2 / 1e6, **(extra or {})}
 
 
-def itens_chapas(m) -> list[dict]:
-    """Áreas de casca com rigidez (chapas e reforços) e tampas de extremidade."""
+def pecas_chapas(m) -> list[dict]:
+    """Áreas de casca com rigidez (chapas e reforços) e tampas de extremidade, uma entrada por chapa."""
     from nucleo import areas as AR
     soltos = []
     for k, a in sorted((getattr(m, "areas", None) or {}).items()):
@@ -195,7 +203,8 @@ def itens_chapas(m) -> list[dict]:
         if s.get("tipo") not in AR.COM_RIGIDEZ or float(s.get("espessura", 0) or 0) <= 0:
             continue
         nome = "Reforço" if a.get("reforco") else "Chapa"
-        soltos.append(_chapa(nome, s["espessura"], s.get("Material", ""), m, AR.area_poligono(AR.cantos(m, k))))
+        soltos.append(_chapa(nome, s["espessura"], s.get("Material", ""), m, AR.area_poligono(AR.cantos(m, k)),
+                             {"area_id": k}))
     from nucleo import acessorios as AC
     for a in AC.lista(getattr(m, "esboco", None) or {}):
         if a.get("tipo") != "tampa":
@@ -204,13 +213,19 @@ def itens_chapas(m) -> list[dict]:
             f = a["barras"][0]
             anel, _ = AC._anel_externo(m, f)
             soltos.append(_chapa("Tampa de extremidade", a["espessura"], m.secoes[m.barras[f]["secao"]]["Material"],
-                                 m, AC._area_anel(anel)))
+                                 m, AC._area_anel(anel), {"barras": [f]}))
         except (KeyError, ValueError, IndexError, ZeroDivisionError):
             continue
-    return _agrupar(soltos, lambda it: (it["nome"], it["esp"], it["material"]), lambda it: it["area_face"], TOL_AREA)
+    return soltos
 
 
-def itens_soldas(m) -> list[dict]:
+def itens_chapas(m) -> list[dict]:
+    """Chapas iguais agrupadas (nome, espessura, material e área da face a menos de TOL_AREA)."""
+    return agrupar(pecas_chapas(m))
+
+
+def pecas_soldas(m) -> list[dict]:
+    """Um cordão de solda por entrada."""
     from nucleo import acessorios as AC
     soltos = []
     for s in AC.lista_soldas(m):
@@ -218,78 +233,93 @@ def itens_soldas(m) -> list[dict]:
         mat = m.secoes[m.barras[f]["secao"]]["Material"]
         soltos.append({"tipo": "solda", "nome": "Cordão de solda", "perna": float(s["perna"]),
                        "material": nome_material(m, mat), "qtd": 1, "L": float(s["comprimento"]),
-                       "massa": float(s["massa"]), "area": None})
-    return _agrupar(soltos, lambda it: (it["perna"], it["material"]), lambda it: it["L"], TOL)
+                       "massa": float(s["massa"]), "area": None, "barras": list(s["barras"])})
+    return soltos
 
 
-def _acessorio(nome, espec, qtd, L=None, massa=None) -> dict:
-    return {"tipo": "acessorio", "nome": nome, "espec": espec, "qtd": qtd, "L": L, "massa": massa, "area": None}
+def itens_soldas(m) -> list[dict]:
+    """Cordões iguais agrupados (perna, material e comprimento a menos de TOL)."""
+    return agrupar(pecas_soldas(m))
 
 
-def itens_acessorios(m) -> list[dict]:
-    """Lingas, chumbadores, abraçadeiras e sapatas (o que o modelo tiver), por quantidade."""
+def _acessorio(nome, espec, L=None, massa=None, **onde) -> dict:
+    return {"tipo": "acessorio", "nome": nome, "espec": espec, "qtd": 1, "L": L, "massa": massa, "area": None, **onde}
+
+
+def pecas_acessorios(m) -> list[dict]:
+    """Lingas, chumbadores, abraçadeiras e sapatas (o que o modelo tiver), uma entrada por unidade, com o nó ou a
+    barra onde está."""
     out = []
     lingas = [f for f, b in sorted(m.barras.items()) if b.get("linga")]
     if lingas:
         from nucleo import lingas as LG
-        sol = []
         for f in lingas:
             d = LG.normalizar(m.barras[f]["linga"])
-            sol.append(dict(_acessorio("Linga", (LG.TIPOS[d["tipo"]]["nome"], d["d"]), 1, _comprimento(m, f),
-                                       LG.peso_kg(m, f)), chave=(d["tipo"], d["d"])))
-        out += _agrupar(sol, lambda it: it["chave"], lambda it: it["L"], TOL)
-    chs: dict = {}
+            out.append(_acessorio("Linga", (LG.TIPOS[d["tipo"]]["nome"], d["d"]), _comprimento(m, f),
+                                  LG.peso_kg(m, f), barras=[f]))
     if getattr(m, "chumbadores", None):
         from nucleo import chumbadores as CH
         for j, ch in sorted(m.chumbadores.items()):
             try:
                 txt = CH._texto(ch).split(" × ", 1)[-1]
-                chs[txt] = chs.get(txt, 0) + CH.n_chumbadores(ch)
+                out += [_acessorio("Chumbador", txt, no=j) for _ in range(CH.n_chumbadores(ch))]
             except (KeyError, ValueError, TypeError):
                 continue
-    out += [_acessorio("Chumbador", txt, n) for txt, n in chs.items()]
     if any(str(s.get("Shape")) == "Pipe" for s in m.secoes.values()):
         try:
             from nucleo import abracadeiras as AB
-            n: dict = {}
-            for ab in AB.abracadeiras(m):
-                n[ab["tipo"]] = n.get(ab["tipo"], 0) + 1
-            out += [_acessorio("Abraçadeira", AB.TIPOS.get(k, k), q) for k, q in sorted(n.items())]
+            out += [_acessorio("Abraçadeira", AB.TIPOS.get(ab["tipo"], ab["tipo"]), no=ab.get("no"))
+                    for ab in AB.abracadeiras(m)]
         except (KeyError, ValueError, IndexError, AttributeError, TypeError):
             pass
-    sps: dict = {}
     for j, s in sorted((getattr(m, "sapatas", None) or {}).items()):
         k = (float(s.get("A", 0)), float(s.get("B", 0)), float(s.get("h", 0)), float(s.get("fck", 0)))
-        sps[k] = sps.get(k, 0) + 1
-    out += [_acessorio("Sapata de concreto", k, q) for k, q in sps.items()]
+        out.append(_acessorio("Sapata de concreto", k, no=j))
     return out
 
 
-# ---- lista completa --------------------------------------------------------------------------------------------
+def chave_acessorio(it: dict) -> tuple:
+    """Tipo do acessório: nome + especificação (linga: tipo e diâmetro)."""
+    return it["nome"], repr(it["espec"])
+
+
+def itens_acessorios(m) -> list[dict]:
+    """Acessórios iguais agrupados por quantidade (lingas também pelo comprimento)."""
+    return agrupar(pecas_acessorios(m))
+
+
+_CORTE = {"perfil": (lambda it: (it["secao"], it["nome"]), lambda it: it["L"], TOL),
+          "chapa": (lambda it: (it["nome"], it["esp"], it["material"]), lambda it: it["area_face"], TOL_AREA),
+          "solda": (lambda it: (it["perna"], it["material"]), lambda it: it["L"], TOL),
+          "acessorio": (chave_acessorio, lambda it: it["L"] or 0.0, TOL)}
+
+
+def agrupar(pcs: list[dict]) -> list[dict]:
+    """Lista de corte: peças iguais de cada tipo num item só (quantidade), na ordem perfis → chapas → soldas →
+    acessórios (as peças não são alteradas)."""
+    out = []
+    for tp, (chave, valor, tol) in _CORTE.items():
+        out += _agrupar([p for p in pcs if p["tipo"] == tp], chave, valor, tol)
+    return out
+
+
+# ---- as três listas --------------------------------------------------------------------------------------------
 def _vezes(v, q):
     return None if v is None else v * q
 
 
 def lista(m, juntar: bool = True) -> dict:
-    """{"itens": [...], "totais": {...}, "por_perfil": [...]}: itens numerados (1, 2, …) na ordem perfis → chapas →
-    soldas → acessórios; em cada item os valores unitários e os totais (× quantidade)."""
-    its = itens_perfis(m, juntar) + itens_chapas(m) + itens_soldas(m) + itens_acessorios(m)
+    """{"pecas": lista completa (uma entrada por peça), "consolidada": por perfil/espessura/tipo, "itens": lista de
+    corte (peças iguais agrupadas, como a do SOLIDWORKS), "totais"}. Ordem perfis → chapas → soldas → acessórios;
+    "item" numera a completa e a de corte (1, 2, …); nos itens de corte, unitários e totais (× quantidade)."""
+    from nucleo.lista_material_soma import consolidar, totais
+    pcs = pecas_perfis(m, juntar) + pecas_chapas(m) + pecas_soldas(m) + pecas_acessorios(m)
+    for k, it in enumerate(pcs, 1):
+        it["item"] = k
+    its = agrupar(pcs)
     for k, it in enumerate(its, 1):
         it["item"] = k
         it["comprimento_total"] = _vezes(it["L"], it["qtd"])
         it["massa_total"] = _vezes(it["massa"], it["qtd"])
         it["area_total"] = _vezes(it["area"], it["qtd"])
-    por: dict = {}
-    for it in its:
-        if it["tipo"] != "perfil":
-            continue
-        p = por.setdefault((it["perfil"], it["material"]), {"perfil": it["perfil"], "material": it["material"],
-                                                            "qtd": 0, "L": 0.0, "massa": 0.0, "area": 0.0})
-        p["qtd"] += it["qtd"]
-        p["L"] += it["comprimento_total"]
-        p["massa"] += it["massa_total"]
-        p["area"] += it["area_total"]
-    tot = {"massa": sum(it["massa_total"] or 0.0 for it in its), "area": sum(it["area_total"] or 0.0 for it in its),
-           "qtd_perfis": sum(it["qtd"] for it in its if it["tipo"] == "perfil"),
-           "comprimento_perfis": sum(it["comprimento_total"] for it in its if it["tipo"] == "perfil")}
-    return {"itens": its, "totais": tot, "por_perfil": sorted(por.values(), key=lambda p: (p["perfil"], p["material"]))}
+    return {"pecas": pcs, "consolidada": consolidar(pcs), "itens": its, "totais": totais(pcs)}

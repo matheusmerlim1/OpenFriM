@@ -1,7 +1,8 @@
 """Botão "Lista de material" da aba 7 Resultados, logo ao lado do Relatório (pedido de 25/dez: "ao lado do relatório
 adicione um botão para gerar uma lista de material utilizado … similar ao do SOLIDWORKS"). Como os outros botões
-grandes com menu: o corpo mostra a lista numa janela não modal (interface/lista_material_ui); a seta tem "Mostrar
-lista de material" e "Exportar para Excel…" (pede o arquivo e salva, sem abrir a janela). Não precisa de análise:
+grandes com menu: o corpo mostra a lista numa janela não modal (interface/lista_material_ui: consolidada, completa
+e de corte); a seta tem "Mostrar lista de material" e "Exportar lista de material para Excel…" (pede o arquivo e
+salva as listas, uma planilha cada, sem abrir a janela). Não precisa de análise:
 é só a geometria, as seções e os materiais do modelo (nucleo/lista_material)."""
 from __future__ import annotations
 
@@ -47,7 +48,7 @@ def mostrar(j):
 
 
 def exportar_excel(j, arq: str | None = None):
-    """Seta ▾ Exportar para Excel…: as duas tabelas num .xlsx, sem abrir a janela."""
+    """Seta ▾ Exportar para Excel…: as três listas num .xlsx, sem abrir a janela."""
     m = _modelo(j)
     if m is None:
         return None
@@ -63,12 +64,13 @@ def exportar_excel(j, arq: str | None = None):
 def botao_lista(j, p, c):
     """Aba 7: Lista de material ▾ (corpo = mostrar; seta = mostrar / exportar para Excel)."""
     j.ac_lista_material = c("lista_material", TITULO, lambda: mostrar(j),
-                            "Lista de material do modelo, como a lista de corte do SOLIDWORKS: quantidade, "
-                            "especificação, título, comprimento, massa e área de pintura de cada item (perfis, "
-                            "chapas, soldas e acessórios), com os totais; não precisa de análise")
+                            "Lista de material do modelo: consolidada (por perfil, com quantidade, comprimento, "
+                            "massa e área totais), completa (cada peça separada) e de corte (como a do SOLIDWORKS), "
+                            "com os totais; não precisa de análise")
     menu = [c("lista_material", "Mostrar lista de material", lambda: mostrar(j),
               "Abre a lista numa janela (ordenar, copiar, exportar para Excel ou CSV)"),
             c("excel_lista", "Exportar lista de material para Excel…", lambda: exportar_excel(j),
-              "Salva a lista e o comprimento por perfil num .xlsx, sem abrir a janela")]
+              "Salva as listas consolidada, completa e de corte num .xlsx (uma planilha cada), sem abrir a "
+              "janela")]
     j.bt_lista_material = p.grande(j.ac_lista_material, menu)
     return j.bt_lista_material

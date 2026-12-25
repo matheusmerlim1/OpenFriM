@@ -1,9 +1,10 @@
-"""Janela "Lista de material" (aba 7 Resultados, ao lado do Relatório — pedido de 25/dez): a lista de corte do
-modelo como a do SOLIDWORKS (Item, Quantidade, Especificação, Título, comprimento, massa e área unitários e totais)
-e o comprimento por perfil, em duas abas. Não modal; colunas ordenáveis; Copiar (Ctrl+C: as linhas marcadas, ou a
-tabela inteira, com o cabeçalho, separadas por tabulação — cola direto no Excel); Exportar para Excel (as duas
-tabelas, uma planilha cada) e para CSV (a tabela mostrada). Números com o separador decimal do idioma e o
-comprimento na unidade escolhida no canto da janela."""
+"""Janela "Lista de material" (aba 7 Resultados, ao lado do Relatório — pedidos de 25/dez), em três abas:
+"Lista consolidada" (abre primeiro: uma linha por perfil, chapa e tipo de acessório, com quantidade de peças e
+comprimento, massa e área totais), "Lista completa" (uma linha por peça, com a barra/nó/área do modelo) e "Lista de
+corte" (peças iguais agrupadas, como a do SOLIDWORKS). Não modal; colunas ordenáveis; Copiar (Ctrl+C: as linhas
+marcadas, ou a tabela inteira, com o cabeçalho, separadas por tabulação — cola direto no Excel) e Exportar para CSV
+valem para a aba visível; Exportar para Excel leva as três listas, uma planilha cada. Números com o separador
+decimal do idioma e o comprimento na unidade escolhida no canto da janela."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -30,7 +31,16 @@ def montar(m, juntar: bool = True, opc=None) -> tuple[list, dict]:
     from nucleo.lista_material_tabela import tabelas
     from nucleo.unidades import converter_tabela
     res = lista(m, juntar)
-    return [converter_tabela(t, opc) for t in tabelas(m, juntar, res)], res
+    return [_sem_repetir(converter_tabela(t, opc)) for t in tabelas(m, juntar, res)], res
+
+
+def _sem_repetir(tab: tuple) -> tuple:
+    """Tira a coluna repetida: "Comprimento total (m)" quando a unidade escolhida já é o metro."""
+    nome, cols, lin = tab
+    ks = [k for k, c in enumerate(cols) if c not in cols[:k]]
+    if len(ks) == len(cols):
+        return tab
+    return nome, [cols[k] for k in ks], [[l[k] for k in ks] for l in lin]
 
 
 def texto_tabela(cols, linhas) -> str:
@@ -64,7 +74,7 @@ class JanelaLista(QDialog):
                                   "cada barra da análise é uma peça")
         v.addWidget(self.ck_juntar)
         self.abas = QTabWidget()
-        self.tabelas = [QTableWidget(), QTableWidget()]
+        self.tabelas = [QTableWidget(), QTableWidget(), QTableWidget()]
         for t in self.tabelas:
             t.setEditTriggers(QTableWidget.NoEditTriggers)
             t.setSelectionBehavior(QTableWidget.SelectRows)
@@ -99,21 +109,22 @@ class JanelaLista(QDialog):
 
     def atualizar(self):
         """Refaz a lista (modelo editado, unidade trocada, juntar ligado/desligado)."""
-        from nucleo.lista_material_tabela import resumo
+        from nucleo.lista_material_tabela import e_total, resumo
         self.tabs, self.res = montar(self.m, self.ck_juntar.isChecked(), self.opc)
         for k, (nome, cols, lin) in enumerate(self.tabs):
-            self.abas.setTabText(k, f"{nome} ({max(len(lin) - 1, 0)})")
+            self.abas.setTabText(k, f"{nome} ({sum(not e_total(l) for l in lin)})")
             self._preencher(self.tabelas[k], cols, lin)
         self.lb.setText(resumo(self.res) if self.res["itens"] else "O modelo não tem barras nem chapas.")
 
     def _preencher(self, t: QTableWidget, cols, lin):
+        from nucleo.lista_material_tabela import e_total
         t.setSortingEnabled(False)
         t.clear()
         t.setColumnCount(len(cols))
         t.setRowCount(len(lin))
         t.setHorizontalHeaderLabels([_cabecalho(c) for c in cols])
         for i, l in enumerate(lin):
-            total = i == len(lin) - 1                               # a linha de total fecha as duas tabelas
+            total = e_total(l)                                      # linhas de total em negrito
             for j, v in enumerate(l):
                 if isinstance(v, (int, float)) and not isinstance(v, bool):
                     it = _Item(num(v, casas(cols[j])) if isinstance(v, float) else str(v))
@@ -159,7 +170,7 @@ class JanelaLista(QDialog):
 
 
 def exportar_excel(pai, tabs, pasta: Path, arq: str | None = None) -> Path | None:
-    """As duas tabelas (lista e comprimento por perfil) num .xlsx, uma planilha cada."""
+    """As três listas (consolidada, completa e de corte) num .xlsx, uma planilha cada."""
     if arq is None:
         arq, _ = QFileDialog.getSaveFileName(pai, "Exportar lista de material", str(Path(pasta) / "lista de material"
                                                                                        ".xlsx"), "Excel (*.xlsx)")
