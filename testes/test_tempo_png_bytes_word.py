@@ -51,6 +51,8 @@ def test_word_igual_lendo_da_memoria(tmp_path, monkeypatch):
 def test_limite_de_bytes(tmp_path, monkeypatch):
     PF.soltar_bytes()
     monkeypatch.setattr(PF, "MAX_BYTES", 10)
+    for n in ("a.png", "b.png"):                                   # os bytes que acabaram de ir para o arquivo
+        (tmp_path / n).write_bytes(b"12345678")
     PF.guardar_bytes(tmp_path / "a.png", b"12345678")
     PF.guardar_bytes(tmp_path / "b.png", b"12345678")              # passou do limite: não guarda
     assert PF.tomar(tmp_path / "a.png") == b"12345678" and PF.tomar(tmp_path / "b.png") is None
