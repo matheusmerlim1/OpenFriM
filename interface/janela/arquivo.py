@@ -262,6 +262,9 @@ class ArquivoMixin:
         from nucleo.cintas import aviso_sap
         if aviso_sap(m):                                  # link-cinta → Hook do SAP2000
             self.log("  atenção: " + aviso_sap(m))
+        from nucleo.abracadeira_giro import aviso_sap as aviso_abr
+        if aviso_abr(m):                                  # abraçadeira que gira → rígida no .$2k
+            self.log("  atenção: " + aviso_abr(m))
         return p
 
     def exportar_sw(self, arq: str | None = None) -> None:

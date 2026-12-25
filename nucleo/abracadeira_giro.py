@@ -42,6 +42,23 @@ def giram(m) -> bool:
     return not getattr(m, "abracadeiras_rigidas", False)
 
 
+def aviso_sap(m) -> str | None:
+    """Aviso ao exportar para o SAP2000: o .$2k leva a barra de abraçadeira rígida (seção maciça, sem liberações) e o
+    programa a considera girando (hipótese padrão) — no SAP2000 os resultados são os do caminho rígido (usuários
+    simulados, andaime: reações até 43 %, torção dos tubos ≠ 0; rígida nos dois, iguais em 0,00 %)."""
+    if not giram(m):
+        return None
+    n = len(set(_ligacoes(m)) - rigidas(m))
+    if not n:
+        return None
+    return MODELO_AVISO_SAP.format(n)
+
+
+MODELO_AVISO_SAP = ("{} abraçadeira(s) gravada(s) para o SAP2000 RÍGIDA(S) (barra maciça, sem liberações); no OpenFriM "
+                    "elas giram em torno dos tubos (hipótese padrão) — no SAP2000 os esforços e deslocamentos do "
+                    "andaime saem os do modelo com abraçadeiras rígidas")
+
+
 def _ligacoes(m) -> dict:
     """{barra de abraçadeira: (u1, u2)} — as que nucleo.abracadeiras reconhece (cabo e cinta fora)."""
     from nucleo.abracadeiras import abracadeiras
