@@ -84,7 +84,7 @@ class ImagensFiguraMixin:
         prm = {"tamanho": tuple(tamanho), "marcar": marcar, "limpa": limpa, "escala_def": escala_def,
                "razao_limite": razao_limite, "setas": setas_memoria, "nos_apoio": nos_apoio, "caixa": caixa,
                "chumbadores": chumbadores, "metade": metade, **({"aparar": True} if aparar else {})}
-        chs = [CF.chave(self, combo, vista, {**prm, "camera": cam}) for _, cam in itens]
+        chs = CF.chaves(self, combo, vista, prm, [cam for _, cam in itens])   # r35: comum 1× por figura
         ultimas, off = [None] * len(itens), None
         try:
             for k, (a, _) in enumerate(itens):
@@ -116,17 +116,12 @@ class ImagensFiguraMixin:
                 self._faixa_fig = LF.separar(off)         # legendas numa faixa, fora do modelo
                 if self._faixa_fig is not None:           # a faixa mexeu no plotter: o ângulo seguinte desenha de novo
                     desenhado = None
-                img = off.screenshot(None, return_img=True)    # o array que o screenshot(arq) gravaria
-                if aparar:                                # recortada na memória e gravada uma vez (rodada 13)
-                    from PIL import Image
-                    from nucleo.pptx_analises import aparar as aparar_img
-                    im = Image.fromarray(img)
-                    rgb = im.convert("RGB")
-                    out = aparar_img(rgb)
-                    img = im if out is rgb else out       # toda branca: como o screenshot (sem recorte)
+                from interface.janela import captura as CA   # r35: RGBA (mais rápido); recorte e PNG no 2º plano
+                img = CA.imagem(off)                      # os pixels do screenshot(arq) (vista do array novo)
                 self.ultima_imagem = {"arquivo": str(a), "cab": self._cab_fig, "legenda": self._legenda_dados}
                 from nucleo import png_fundo as PF        # r26: comprimida 1× (arquivo + cache), 2º plano no lote
-                PF.gravar(img, a, CF.destino(self, chs[k]), CF.ao_gravar(self, chs[k]))
+                PF.gravar(img, a, CF.destino(self, chs[k]), CF.ao_gravar(self, chs[k]),
+                          preparar=CA.aparada if aparar else CA.continua, copiar=False)
                 CF.guardar(self, chs[k], a)
                 ultimas[k] = (self.ultima_imagem, self._faixa_fig)
                 if desenhado is None:

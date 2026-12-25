@@ -290,7 +290,8 @@ def gerar_pptx(proj: Projeto, saida, res: list[dict], imagens: list[tuple[str, s
     from pptx import Presentation
     from pptx.util import Emu, Inches, Pt
     saida = Path(saida)
-    ap = Presentation()
+    from .pptx_rapido import acelerar
+    ap = acelerar(Presentation())                     # imagens sem busca quadrática no pacote (r34)
     ap.slide_width, ap.slide_height = Inches(13.333), Inches(7.5)          # 16:9
     s = ap.slides.add_slide(ap.slide_layouts[0])
     dados = dados or {}

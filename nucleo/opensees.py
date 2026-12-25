@@ -125,8 +125,9 @@ def cortante_pdelta(res: list[Resultados], mod: Modelo) -> None:
 
 
 def tcl(mod: Modelo, analise: str, saida: Path, secoes_sap: dict | None = None, passos: tuple = (1.0, 1, 1.0),
-        transf: str | None = None) -> str:
-    """Script Tcl. passos = (incremento, nº máx. de incrementos, razão máx.)."""
+        transf: str | None = None, rotula=False) -> str:
+    """Script Tcl. passos = (incremento, nº máx. de incrementos, razão máx.). rotula = opensees_rotula.correcao(mod,
+    analise) já feita (r34: _rodar a usa de novo nos esforços; False = fazer aqui)."""
     if getattr(mod, "cascas", None) or getattr(mod, "restricoes_lin", None):
         raise ValueError("áreas de casca / diafragma / corpo rígido: rode com o motor interno")
     transf = transf or {"1a": "Linear", "2a": "PDelta", "flamb": "PDelta", "inel2": "Corotational"}[analise]
@@ -221,7 +222,7 @@ def tcl(mod: Modelo, analise: str, saida: Path, secoes_sap: dict | None = None, 
     from . import carga_linear as CL                   # carga linear: a parte Δw vai nos nós (forças equivalentes)
     Feq = CL.nodais_equivalentes(mod)[0] if CL.tem(mod) else None
     from .opensees_rotula import correcao              # carga uniforme em barra rotulada com cortante
-    cr = correcao(mod, analise=analise)
+    cr = correcao(mod, analise=analise) if rotula is False else rotula
     if cr is not None:
         Feq = cr[0] if Feq is None else Feq + cr[0]
     for k, n in enumerate(mod.nos):
@@ -330,7 +331,9 @@ def _rodar(mod: Modelo, analise: str, pasta: Path, nome: str, secoes_sap: dict |
     script = pasta / f"{nome} - {analise}.tcl"
     # saída pelo nome relativo (o OpenSees roda na pasta): o Tcl não abre caminho com acento ("içamento", "Usuários")
     an_tcl = "1a" if analise == "flamb" else analise     # flambagem: só os esforços normais da 1ª ordem
-    script.write_text(tcl(mod, an_tcl, Path(saida.name), secoes_sap, passos, transf), encoding="utf-8")
+    from .opensees_rotula import correcao
+    cr = correcao(mod, analise=an_tcl)                 # 1× para o script e os esforços (r34; o modelo não muda)
+    script.write_text(tcl(mod, an_tcl, Path(saida.name), secoes_sap, passos, transf, rotula=cr), encoding="utf-8")
     OS.apagar(saida)                                   # resto de uma rodada interrompida não passa por resultado
     p = subprocess.run([str(OPENSEES), script.name], cwd=pasta, capture_output=True, text=True, timeout=timeout)
     (pasta / f"{nome} - {analise}.log").write_text(p.stdout + p.stderr, encoding="utf-8", errors="replace")
@@ -346,8 +349,6 @@ def _rodar(mod: Modelo, analise: str, pasta: Path, nome: str, secoes_sap: dict |
     from . import carga_linear as CL
     if CL.tem(mod):                                    # esforços de ponta + engaste da parte Δw (nucleo.carga_linear)
         CL.corrigir_esforcos(res, CL.nodais_equivalentes(mod)[1])
-    from .opensees_rotula import correcao
-    cr = correcao(mod, analise=an_tcl)
     if cr is not None:
         CL.corrigir_esforcos(res, cr[1])
     if analise == "2a" and len(res) < passos[1]:

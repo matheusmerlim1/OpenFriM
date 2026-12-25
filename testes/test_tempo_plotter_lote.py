@@ -83,7 +83,7 @@ def test_fora_do_lote_plotter_novo_e_fechado():
     PL.devolver(j, b)
 
 
-def test_lote_aninhado_usa_o_de_fora_e_tamanhos_diferentes_tem_plotters_diferentes():
+def test_lote_aninhado_usa_o_de_fora_e_outro_tamanho_muda_o_tamanho():
     j = _J()
     with PL.lote(j):
         a = PL.novo(j, TAM)
@@ -93,7 +93,7 @@ def test_lote_aninhado_usa_o_de_fora_e_tamanhos_diferentes_tem_plotters_diferent
             PL.devolver(j, a)
         assert j._plotters_lote is not None
         c = PL.novo(j, (320, 200))
-        assert c is not a
+        assert c is a and tuple(c.window_size) == (320, 200)      # r34: o livre muda de tamanho
         PL.devolver(j, c)
     assert a.render_window is None and c.render_window is None
 
@@ -133,3 +133,22 @@ def test_tam_e_geometria_do_modelo_iguais_no_lote():
     for t, g in dentro:
         assert t == fora[0]
         assert all(np.array_equal(x, y) for x, y in zip(g[:3], fora[1][:3])) and g[3][:3] == fora[1][3]
+
+
+def test_figura_do_plotter_que_mudou_de_tamanho_igual_a_de_um_novo():
+    """r34: o plotter do lote muda de tamanho (Word 1600 × 1000 → PowerPoint 1400 × 720 → Word) em vez de ser
+    fechado e recriado — a figura do tamanho novo é a de um plotter novo daquele tamanho."""
+    outro = (1400, 720)
+    refs = {}
+    for tam in (TAM, outro):
+        pl = pv.Plotter(off_screen=True, window_size=tam)
+        refs[tam] = [_figura(pl, *s) for s in SEQ[:1]][0]
+        pl.close()
+    j = _J()
+    with PL.lote(j):
+        for tam in (TAM, outro, TAM, outro):
+            pl = PL.novo(j, tam)
+            img = _figura(pl, *SEQ[0])
+            PL.devolver(j, pl)
+            assert img.shape == refs[tam].shape
+            assert np.abs(img - refs[tam]).max() <= 2 and (np.abs(img - refs[tam]).max(axis=2) > 0).sum() < 50, tam

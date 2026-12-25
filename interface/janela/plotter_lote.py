@@ -11,7 +11,10 @@ fechado no fim, como antes.
 Um tamanho por vez (rodada 27 de tempo): ao pedir outro tamanho, os plotters livres (devolvidos) dos outros
 tamanhos são fechados — cada um segura o contexto OpenGL e as imagens do tamanho dele (~100 MB a 1600 × 1000 px).
 A memória faz as figuras do Word (1600 × 1000), depois as do PowerPoint (1400 × 720) e mais 1–2 do Word: o pico
-de RAM da memória do galpão médio caiu ~100 MB, por ~0,1 s de um plotter recriado."""
+de RAM da memória do galpão médio caiu ~100 MB, por ~0,1 s de um plotter recriado.
+Rodada 34: o plotter livre de outro tamanho não é fechado — muda de tamanho (window_size) e serve. Criar um plotter
+custa ~0,3 s (contexto OpenGL) e fechá-lo ~0,14 s: eram 3 criações e 3 fechamentos por relatório (~1,2 s); as
+imagens saem as mesmas (conferido nos usuários simulados: galpão, pórtico e andaime, todas as figuras)."""
 from __future__ import annotations
 
 from contextlib import contextmanager
@@ -43,10 +46,19 @@ def novo(j, tamanho) -> pv.Plotter:
         return pv.Plotter(off_screen=True, window_size=tamanho)
     uso = j.__dict__.setdefault("_plotters_uso", [])
     if tam not in pool:
+        livre = None
         for t, v in list(pool.items()):           # um tamanho por vez: os livres dos outros tamanhos saem
             if not any(v[0] is p for p in uso):
                 del pool[t]
-                v[0].close()
+                if livre is None:
+                    livre = v                     # r34: o 1º livre muda de tamanho (criar ~0,3 s, fechar ~0,14 s)
+                else:
+                    v[0].close()
+        if livre is not None:
+            livre[0].window_size = tam
+            pool[tam] = livre
+            uso.append(livre[0])
+            return livre[0]
         pl = pv.Plotter(off_screen=True, window_size=tamanho)
         from vtkmodules.vtkRenderingCore import vtkCamera   # não 'import vtk'
         cam = vtkCamera()

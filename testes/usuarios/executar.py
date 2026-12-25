@@ -20,7 +20,9 @@ from pathlib import Path
 
 def preparar_app():
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    os.environ.setdefault("OPENFRIM_CONFIG", str(Path(tempfile.mkdtemp(prefix="usim_")) / "cfg.ini"))
+    if "OPENFRIM_CONFIG" not in os.environ:                 # apagada no fim do processo (temporarias: atexit)
+        from testes.usuarios.temporarias import nova
+        os.environ["OPENFRIM_CONFIG"] = str(nova("usim_") / "cfg.ini")
     from PySide6.QtCore import Qt
     from PySide6.QtWidgets import QApplication, QDialog, QMenu, QWidget
     app = QApplication.instance() or QApplication(sys.argv[:1])
@@ -38,7 +40,9 @@ def preparar_app():
     return app
 
 
-def nova_janela(largura: int = 1500, altura: int = 900):
+def nova_janela(largura: int = 1500, altura: int = 900, pasta_projeto=None):
+    """Janela do programa fora da tela com um projeto novo: em `pasta_projeto` (fica: relatório, modelo) ou numa
+    pasta temporária usim_proj_ (apagada por temporarias.limpar())."""
     from interface.app import Janela
     from nucleo.projeto import Projeto
     j = Janela(fora_da_tela=True)
@@ -48,7 +52,11 @@ def nova_janela(largura: int = 1500, altura: int = 900):
         j.setAttribute(Qt.WA_DontShowOnScreen, True)         # nunca aparece na tela do usuário (o grab desenha)
     j.resize(largura, altura)
     j.show()
-    j._carregar(Projeto.novo(tempfile.mkdtemp(prefix="usim_proj_")))
+    from testes.usuarios.temporarias import nova
+    if pasta_projeto is not None:
+        Path(pasta_projeto).mkdir(parents=True, exist_ok=True)
+        pasta_projeto = tempfile.mkdtemp(prefix="projeto_", dir=pasta_projeto)
+    j._carregar(Projeto.novo(str(pasta_projeto or nova("usim_proj_"))))
     j.activateWindow()
     try:
         j._tamanhos_docks()
@@ -76,12 +84,13 @@ def rodar(roteiro: str, perfil: str, pasta=None, prints: bool = False) -> dict:
     from testes.usuarios.motor import NaoAchou, Usuario
     from testes.usuarios.perfis import PERFIS
     preparar_app()
-    j = nova_janela()
     sub = Path(pasta) / f"{roteiro}_{perfil}" if pasta else None
+    j = nova_janela(pasta_projeto=sub)                        # com --pasta o projeto (e o relatório) fica nela
     u = Usuario(j, PERFIS[perfil], roteiro, pasta=sub, prints=prints)
     from testes.usuarios import vista as V
     V.ATUAL["u"] = u
-    V.instalar_arquivos(Path(tempfile.mkdtemp(prefix="usim_arq_")))
+    from testes.usuarios import temporarias
+    V.instalar_arquivos(sub / "arquivos" if sub is not None else temporarias.nova("usim_arq_"))  # com --pasta: ficam
     ganchos = sys.excepthook
 
     def excecao(tipo, valor, tb):                        # erro dentro de um slot do Qt: o programa seguiu, mas falhou
@@ -118,6 +127,8 @@ def rodar(roteiro: str, perfil: str, pasta=None, prints: bool = False) -> dict:
     j.modificado = False
     j.close()
     j.deleteLater()
+    QApplicationProc()
+    temporarias.limpar()                                      # projeto, arquivos sem --pasta, cópia do SAP2000
     return dados
 
 

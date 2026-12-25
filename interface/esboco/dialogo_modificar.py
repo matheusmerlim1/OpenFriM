@@ -70,11 +70,11 @@ class DialogoModificar(QDialog):
         """Ao aparecer, a caixa pega o teclado: o valor já vem selecionado e os números digitados entram direto
         (a caixa abre no meio do clique na vista 3D, que segurava o foco — antes era preciso clicar no campo).
         Repete depois do clique terminar, que devolvia a ativação à vista."""
-        from PySide6.QtCore import QTimer
+        from interface.temporizador import depois
         super().showEvent(ev)
         self._focar()
-        for ms in (0, 60, 200):
-            QTimer.singleShot(ms, self._focar)
+        for ms in (0, 60, 200):                      # filho da caixa (r34): fechada antes, nada dispara nem fica preso
+            depois(ms, self, self._focar)
 
     def _focar(self):
         if not self.isVisible() or (self.sp.hasFocus() and self.isActiveWindow() and getattr(self, "_focado", False)):

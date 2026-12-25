@@ -6,11 +6,11 @@ centraliza neles; o botão "Corrigir…" da linha (ou o duplo clique) leva à ab
 from __future__ import annotations
 
 import numpy as np
-from PySide6.QtCore import QTimer
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (QAbstractItemView, QDialog, QHBoxLayout, QHeaderView, QLabel, QPushButton,
                                QTableWidget, QTableWidgetItem, QVBoxLayout)
 
+from interface.temporizador import depois
 from nucleo import conferir_entradas as CE
 
 COR = {"erro": "#c62828", "aviso": "#e65100"}
@@ -68,11 +68,11 @@ class DialogoConferir(QDialog):
     def resizeEvent(self, ev):
         """Coluna do texto mudou de largura: as linhas crescem com o texto quebrado (nada cortado)."""
         super().resizeEvent(ev)
-        QTimer.singleShot(0, self._ajustar_linhas)
+        depois(0, self, self._ajustar_linhas)       # filho da janela (r34): fechada antes, nada fica preso
 
     def showEvent(self, ev):
         super().showEvent(ev)
-        QTimer.singleShot(0, self._ajustar_linhas)
+        depois(0, self, self._ajustar_linhas)
 
     def _longa(self) -> bool:
         return len(self.itens) > LINHAS_DE_UMA_VEZ
