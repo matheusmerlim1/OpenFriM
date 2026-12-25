@@ -37,7 +37,8 @@ NORMAS = {
 }
 
 # ---- o que vem preenchido ao escolher a norma (aba Norma) -----------------------------------------------------------
-# gerar: combinações a partir do tipo dos padrões (combinacoes.py); parametros: opções do gerador {chave: {rótulo: valor}};
+# gerar: combinações a partir do tipo dos padrões (combinacoes.py);
+# parametros: opções do gerador {chave: {rótulo: valor}};
 # tensoes: usa o acréscimo de 1/3 e Cm; majoradas(metodo): espera combinações majoradas (estados-limites) ou de serviço.
 _LRFD = lambda met: met != "ASD"  # noqa: E731
 EXTRA = {
@@ -65,7 +66,8 @@ for _n, _e in EXTRA.items():
     NORMAS[_n].update({"tensoes": False, "parametros": {}, "analise": None, **_e})
 # verificação em lote (nucleo.normas.lote): (preparar, razoes) de cada norma — 18/dez
 _AISC = (aisc360_16.preparar_lote, aisc360_16.razoes_lote)
-for _n, _l in {"AISC 360-16": _AISC, "AISC 360-22": _AISC, "NBR 8800:2008": (nbr8800.preparar_lote, nbr8800.razoes_lote),
+for _n, _l in {"AISC 360-16": _AISC, "AISC 360-22": _AISC,
+               "NBR 8800:2008": (nbr8800.preparar_lote, nbr8800.razoes_lote),
                "NBR 14762:2010": (None, None), "NBR 8800 + NBR 14762": (None, None),
                "AISC ASD 1989": (asd89.preparar_lote, asd89.razoes_lote),
                "API RP 2A-WSD": (partial(asd89.preparar_lote, api=True), asd89.razoes_lote),
@@ -118,7 +120,8 @@ def gerar_combinacoes(norma: str, padroes: dict, **parametros) -> "combinacoes.G
     falta = combinacoes.tipos_faltando(padroes)
     if falta and ger.combos:
         ger.avisos.insert(0, f"{len(falta)} padrão(ões) sem tipo (Dead/Live/Wind…): {', '.join(falta[:6])} — "
-                             "tratados como permanente se têm peso próprio, senão como sobrecarga. Ajuste na aba Cargas.")
+                             "tratados como permanente se têm peso próprio, senão como sobrecarga. "
+                             "Ajuste na aba Cargas.")
     return ger
 
 

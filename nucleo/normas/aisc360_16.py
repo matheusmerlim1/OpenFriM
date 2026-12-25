@@ -40,12 +40,14 @@ class Secao:
     Sy: float = 0.0
     Zx: float = 0.0
     Zy: float = 0.0
-    xo: float = 0.0            # U: distância centroide–centro de cisalhamento (ao longo do eixo de simetria? não: perpendicular)
+    # U: distância centroide–centro de cisalhamento (perpendicular ao eixo de simetria)
+    xo: float = 0.0
     Aw2: float = 0.0           # área de cisalhamento (eixo 2)
     Aw3: float = 0.0
     I23: float = 0.0           # produto de inércia nos eixos 2-3 (cantoneira: eixos principais girados)
     conjunto: bool = False     # feixe de tubos em ação conjunta (nucleo.feixe_conjunto): I33 ≠ I22, flexão por eixo
-    # comprimento destravado ÷ comprimento da barra (como XLMajor, XLMinor e XLLTB do SAP2000; nucleo.normas.destravado):
+    # comprimento destravado ÷ comprimento da barra (como XLMajor, XLMinor e XLLTB do SAP2000;
+    # nucleo.normas.destravado):
     kx: float = 1.0            # flambagem em torno do eixo forte (x = 33)
     ky: float = 1.0            # flambagem em torno do eixo fraco (y = 22)
     kz: float = 1.0            # torção / flexo-torção e flambagem lateral com torção (FLT)
@@ -66,7 +68,8 @@ class Secao:
         sy = min(s.get("S22Left") or 0, s.get("S22Right") or 0) or s.get("S22Left") or s.get("S22") or 0
         sx = min(s["S33Top"], s["S33Bot"]) if "S33Top" in s else s["S33"]     # versões do SAP sem Top/Bot
         sec = cls(nome=s["SectionName"], forma=forma, d=s["t3"], bf=s.get("t2", 0.0), tf=s.get("tf", 0.0),
-                  tw=s.get("tw", 0.0), A=s["Area"], Ix=s["I33"], Iy=s["I22"], J=s["TorsConst"], Cw=s.get("Cw", 0.0) or 0.0,
+                  tw=s.get("tw", 0.0), A=s["Area"], Ix=s["I33"], Iy=s["I22"], J=s["TorsConst"],
+                  Cw=s.get("Cw", 0.0) or 0.0,
                   Sx=sx, Sy=sy, Zx=s["Z33"], Zy=s["Z22"],
                   Aw2=s.get("AS2", 0.0), Aw3=s.get("AS3", 0.0), I23=float(s.get("I23", 0.0) or 0.0),
                   dis=float(s.get("dis", 0.0) or 0.0),
