@@ -89,7 +89,7 @@ class Projeto(ResultadosSAP):
     sap: object = None
     _malhas: dict = field(default_factory=dict)
     _moldes: list = field(default_factory=list)        # malhas reaproveitadas entre combinações (sap/mastan_cargas)
-    _cargas: dict = field(default_factory=dict)        # cargas por padrão em arrays (mastan_cargas.cargas_da_combinacao)
+    _cargas: dict = field(default_factory=dict)        # cargas por padrão (mastan_cargas.cargas_da_combinacao)
     rodadas: dict = field(default_factory=dict)        # (combo, analise) → Rodada
     _calc: Path | None = None                          # temporários das análises (pasta_calculo)
     _vivos: dict = field(default_factory=dict)         # padrões vivos em 1ª ordem (normas/sobrecarga_alternada)
@@ -248,9 +248,10 @@ class Projeto(ResultadosSAP):
             estados = getattr(passos[-1], "atrito", {})
             if analise in ("flamb", "inel"):    # estados da 1ª ordem; a análise pedida roda com eles
                 passos, saida["log"], saida["avisos"] = executar_motor(AT._modelo(mod, aps), combo, analise, motor)
+                fim = ("flambagem" if analise == "flamb" else
+                       "análise inelástica (forças de atrito crescem com o fator de carga)")
                 extra.append("Atrito: estado dos apoios (preso, deslizando, levantado) e forças de atrito da 1ª ordem "
-                             "elástica, mantidos na " + ("flambagem" if analise == "flamb" else
-                                                         "análise inelástica (forças de atrito crescem com o fator de carga)"))
+                             "elástica, mantidos na " + fim)
             log = saida.get("log", "")
             avisos += saida.get("avisos", []) + extra
         avisos += avisos_solver(passos, mapa, combo)   # mecanismo travado, 2ª ordem acima da crítica (solver interno)
@@ -281,7 +282,8 @@ class Projeto(ResultadosSAP):
             passos = O.rodar(mod, analise, trab, self._seguro(combo), secoes_sap=self.sap.secoes)
             arq_log = trab / f"{self._seguro(combo)} - {analise}.log"
             log = arq_log.read_text(encoding="utf-8", errors="replace") if arq_log.exists() else ""
-            for ext in (".out", ".out.K", ".out.d", ".out.r", ".out.e", ".tcl", ".log"):   # já lidos; a inelástica deixa ~0,5 GB de texto
+            # já lidos; a inelástica deixa ~0,5 GB de texto
+            for ext in (".out", ".out.K", ".out.d", ".out.r", ".out.e", ".tcl", ".log"):
                 (trab / f"{self._seguro(combo)} - {analise}{ext}").unlink(missing_ok=True)
         elif motor == "interno":
             if analise == "1a":
@@ -320,7 +322,8 @@ class Projeto(ResultadosSAP):
         explícitos = outra norma sem mexer no modelo (comparação entre normas)."""
         combos = self.combos_aco() if combos is None else combos
         norma = norma or norma_do_modelo(self.sap)
-        metodo = metodo or (metodo_do_modelo(self.sap) if norma == norma_do_modelo(self.sap) else NORMAS[norma]["metodos"][0])
+        if not metodo:
+            metodo = metodo_do_modelo(self.sap) if norma == norma_do_modelo(self.sap) else NORMAS[norma]["metodos"][0]
         opc = opcoes_do_modelo(self.sap) if opcoes is None else opcoes
         faltam = [c for c in combos if (c, analise) not in self.rodadas] if rodar_faltantes else []
         if len(faltam) > 1:                     # todas de uma vez (paralelo / fatoração reaproveitada)
