@@ -40,6 +40,55 @@ def ram_livre_mb() -> float:
         pass
     return 0.0
 
+def job_livre_mb() -> float | None:
+    """Memória que ainda cabe no Job Object do processo (MB: limite de memória do job menos o uso atual de todos os
+    processos dele), quando ele roda dentro de um job com teto de memória (ex.: o limitador de 1/6 da RAM); None
+    fora de job, sem teto ou fora do Windows. O limite do job já é o teto: não se divide de novo por FRACAO_RAM."""
+    if sys.platform != "win32":
+        return None
+    try:
+        import ctypes
+        import ctypes.wintypes as w
+
+        class _Basica(ctypes.Structure):
+            _fields_ = [("a", ctypes.c_int64), ("b", ctypes.c_int64), ("LimitFlags", w.DWORD),
+                        ("c", ctypes.c_size_t), ("d", ctypes.c_size_t), ("e", w.DWORD), ("f", ctypes.c_size_t),
+                        ("g", w.DWORD), ("h", w.DWORD)]
+
+        class _Estendida(ctypes.Structure):
+            _fields_ = [("Basica", _Basica), ("io", ctypes.c_uint64 * 6), ("ProcessMemoryLimit", ctypes.c_size_t),
+                        ("JobMemoryLimit", ctypes.c_size_t), ("PeakProcess", ctypes.c_size_t),
+                        ("PeakJob", ctypes.c_size_t)]
+
+        class _Uso(ctypes.Structure):
+            _fields_ = [("JobMemory", ctypes.c_uint64), ("PeakJobMemoryUsed", ctypes.c_uint64)]
+        k = ctypes.windll.kernel32
+        dentro = w.BOOL()
+        if not k.IsProcessInJob(ctypes.c_void_p(k.GetCurrentProcess()), None, ctypes.byref(dentro)) or not dentro:
+            return None
+        info = _Estendida()
+        if not k.QueryInformationJobObject(None, 9, ctypes.byref(info), ctypes.sizeof(info), None):
+            return None
+        tetos = []
+        if info.Basica.LimitFlags & 0x200:               # JOB_OBJECT_LIMIT_JOB_MEMORY
+            uso = _Uso()                                  # JobObjectMemoryUsageInformation (Windows 10+)
+            usado = uso.JobMemory if k.QueryInformationJobObject(None, 28, ctypes.byref(uso), ctypes.sizeof(uso),
+                                                                 None) else info.PeakJob
+            tetos.append((info.JobMemoryLimit - min(usado, info.JobMemoryLimit)) / 2 ** 20)
+        if info.Basica.LimitFlags & 0x100:               # JOB_OBJECT_LIMIT_PROCESS_MEMORY (cada processo)
+            tetos.append(info.ProcessMemoryLimit / 2 ** 20)
+        return min(tetos) if tetos else None
+    except Exception:  # noqa: BLE001 — sem a informação, vale só a RAM livre
+        return None
+
+
+def orcamento_mb() -> float:
+    """Memória que o paralelismo pode usar: 1/6 da RAM livre, ou o que resta no Job Object do processo se for menor
+    (rodando dentro do limitador de 1/6 a RAM livre do sistema não conta o teto do job: dava MemoryError)."""
+    ram = ram_livre_mb() / FRACAO_RAM
+    job = job_livre_mb()
+    return ram if job is None else min(ram, job)
+
 
 def mb_por_rodada(n_gdl: int, motor: str, analise: str | None = None) -> float:
     """Estimativa folgada da memória de UMA rodada: a fatoração esparsa de pórtico (SuperLU, COLAMD) ocupou ~5 kB
@@ -50,22 +99,24 @@ def mb_por_rodada(n_gdl: int, motor: str, analise: str | None = None) -> float:
     a mesma para todas (nucleo/solver_lote) — pico do F5 de 132 combinações do andaime de 112 mil GDL 2,55 GB em
     sequência, 2,85 GB em 3 e em 5 threads (medido 23/dez). Interno 2ª ordem (r31, memória reservada — a que o
     limite de 1/6 conta — de uma rodada acima da base, andaimes de 8,8 a 60 mil GDL): ~15,6 kB por GDL (o SuperLU
-    reserva conforme os termos de K + KG, que guarda os zeros dos blocos desde a r30) → 18 kB por GDL + 50 MB."""
+    reserva conforme os termos de K + KG, que guarda os zeros dos blocos desde a r30); r32, LU pela ordem dos nós
+    sem os zeros (nucleo/ordem_nos): ~6,8 kB por GDL (17 e 46 mil GDL) → 9 kB por GDL + 50 MB."""
     if motor == "opensees" and analise == "1a":
         return 100.0 + 0.0045 * n_gdl
     if motor == "interno" and analise == "1a":   # a fatoração é uma só (guardada na estrutura): cada thread a mais
         return 50.0 + 0.002 * n_gdl            # ~100 MB no andaime de 112 mil GDL (medido 23/dez; 2 kB/GDL ≥ 2×)
     if motor == "interno" and analise == "2a":   # uma LU de K + KG por thread (a da iteração anterior já solta)
-        return 50.0 + 0.018 * n_gdl
+        return 50.0 + 0.009 * n_gdl
     base = {"opensees": 150.0, "code_aster": 600.0, "pynite": 300.0}.get(motor, 50.0)
     return base + 0.008 * n_gdl * (4.0 if motor == "pynite" else 1.0)
 
 
 def trabalhadores(n_tarefas: int, mb: float) -> int:
-    """Quantas rodadas em paralelo: cabe em 1/6 da RAM livre, deixa um núcleo livre, nunca mais que as tarefas."""
+    """Quantas rodadas em paralelo: cabe em 1/6 da RAM livre (e no que resta no Job Object, se houver), deixa um
+    núcleo livre, nunca mais que as tarefas."""
     if n_tarefas <= 1 or sys.platform == "emscripten" or os.environ.get("OPENFRIM_SEM_PARALELO"):
         return 1
-    por_ram = int(ram_livre_mb() / FRACAO_RAM // max(mb, 1.0))
+    por_ram = int(orcamento_mb() // max(mb, 1.0))
     return max(1, min(n_tarefas, por_ram, (os.cpu_count() or 2) - 1))
 
 

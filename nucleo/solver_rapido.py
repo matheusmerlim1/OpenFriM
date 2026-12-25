@@ -81,16 +81,27 @@ def _lu_densa(A):
 
 TOL_RESIDUO = 1e-9
 CONFERIDAS = 3          # soluções conferidas pelo resíduo antes de confiar na LU simétrica (r29)
+ORDEM_NOS = True        # r32: ordem no grafo dos nós (nucleo.ordem_nos); False = MMD direto na matriz (testes)
 
 
 def fator_simetrico(A) -> tuple:
     """(LU simétrica ou None se a fatoração falhou, ‖A‖∞) — a 1ª parte de lu_simetrica, guardável: a mesma matriz
-    com outro lado direito (flambagem de várias combinações da mesma malha, nucleo.flambagem_esparsa) não refatora."""
+    com outro lado direito (flambagem de várias combinações da mesma malha, nucleo.flambagem_esparsa) não refatora.
+    Matriz grande com nós: ordem MMD no grafo dos nós e a matriz sem os zeros explícitos (nucleo.ordem_nos, r32:
+    metade da memória reservada pelo SuperLU)."""
+    from .ordem_nos import fatorar as fatorar_nos
     from .superlu_dono import splu
-    try:
-        lu = splu(A, permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0, options={"SymmetricMode": True})
-    except RuntimeError:
-        lu = None
+    lu = None
+    if ORDEM_NOS:
+        try:
+            lu = fatorar_nos(A, splu)
+        except RuntimeError:                       # pivô nulo nessa ordem: a de antes decide
+            lu = None
+    if lu is None:
+        try:
+            lu = splu(A, permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0, options={"SymmetricMode": True})
+        except RuntimeError:
+            lu = None
     return lu, (float(abs(A).sum(axis=1).max()) if A.shape[0] else 0.0)
 
 

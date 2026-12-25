@@ -29,7 +29,7 @@ def guardados(teto_mb: float | None = None):
         else:
             if teto_mb is None:
                 from . import paralelo as PA
-                teto_mb = PA.ram_livre_mb() / PA.FRACAO_RAM
+                teto_mb = PA.orcamento_mb()
             _estado.update(thread=threading.get_ident(), itens={}, mb=0.0, teto=float(teto_mb), usos=0)
             dono = True
     try:
