@@ -264,6 +264,7 @@ def resolver_2a(mod: Modelo, tol: float = 1e-6, max_iter: int = 50) -> Resultado
         Kt = soma_com_zeros(est.K, est._esparsa(SL.girar(est.R, kg)), est.__dict__.setdefault("_soma_kg", {}))
         d = np.zeros(est.ndof)
         d[~livre] = pres[~livre]
+        resolve = None                  # a LU da iteração anterior sai antes da nova (r31: não ficam 2 juntas)
         resolve = fatorar(Kt, livre, esparsa)
         d[livre] = resolve(F[livre] - Kt[livre][:, ~livre] @ d[~livre])
         esf = est.esforcos(d, f, kg)

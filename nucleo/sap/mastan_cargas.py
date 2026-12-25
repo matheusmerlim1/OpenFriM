@@ -69,11 +69,12 @@ SO_CARGAS = ("padroes", "combos", "casos")   # campos do ModeloSAP que só têm 
 
 def assinatura_estrutural(m) -> str | None:
     """Hash do ModeloSAP sem as cargas (SO_CARGAS) nem o caminho do arquivo (r28): igual = a mesma malha para os
-    mesmos pontos de carga (a assinatura do molde cobre os pontos). None = algo sem hash estável (não reaproveita)."""
+    mesmos pontos de carga (a assinatura do molde cobre os pontos). None = algo sem hash estável (não reaproveita).
+    r31: dicionários grandes (juntas, barras, rótulos…) por colunas (nucleo/hash_tabela), sem um f-string por número."""
     from nucleo.cache_disco import campos_modelo
-    from nucleo.hash_estavel import NaoHashavel, hash_conteudo
+    from nucleo.hash_tabela import NaoHashavel, hash_campos
     try:
-        return hash_conteudo(campos_modelo(m, SO_CARGAS))
+        return hash_campos(campos_modelo(m, SO_CARGAS))
     except NaoHashavel:
         return None
 
