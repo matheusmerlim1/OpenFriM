@@ -61,10 +61,10 @@ def util(s: str) -> bool:
     return True
 
 
-def textos(raiz: Path = RAIZ) -> tuple[list[str], list[str]]:
+def textos(raiz: Path = RAIZ, pastas: tuple = PASTAS) -> tuple[list[str], list[str]]:
     """(exatos, modelos) do código, sem repetição, na ordem dos arquivos."""
     visto, ex, mo = set(), [], []
-    for pasta in PASTAS:
+    for pasta in pastas:
         for p in sorted((raiz / pasta).rglob("*.py")):
             if "idioma" in p.parts or "__pycache__" in p.parts:
                 continue

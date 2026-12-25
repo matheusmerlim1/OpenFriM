@@ -21,7 +21,7 @@ INTERNOS = ["#b0bec5", "JOINT COORDINATES", "Ctrl+Shift+S", "C:\\Program Files\\
             "NBR 8800:2008", "ABNT NBR 7190-1:2022", "DNV-ST-N001 Sec. 16", "AISC 360-16"]
 VISIVEIS = ["removido no SOLIDWORKS (sem equivalente)", "O arquivo não tem configurações do SOLIDWORKS (chaves "
             "Software\\SolidWorks\\SOLIDWORKS <ano>).", "SOLIDWORKS {} ({}): {} atalho(s) de teclado",
-            "clique dentro do contorno", "pilares, vigas e lajes por esta norma", "Salvar como…", "Mouse",
+            "clique dentro do contorno", "pilares, vigas e lajes por esta norma", "Salvar como…", "Teclado",
             "ATENÇÃO"]
 
 
@@ -34,8 +34,8 @@ def test_internos_e_visiveis():
 def test_arquivo_de_formato_so_ignora_texto_sem_portugues():
     cob = _cob()
     fmt = "nucleo/sap/leitura.py"
-    assert cob.interno("Joint Displacements", fmt) and cob.interno("LinStatic", fmt)
-    assert not cob.interno("Joint Displacements", "interface/tela.py")
+    assert cob.interno("Frame Loads Distributed", fmt) and cob.interno("LinStatic", fmt)
+    assert not cob.interno("Frame Loads Distributed", "interface/tela.py")
     assert not cob.interno("seção sem material no arquivo", fmt) and not cob.interno("barra sem secao", fmt)
 
 
@@ -47,3 +47,15 @@ def test_textos_nao_lista_os_internos(tmp_path):
         'def f(n):\n    return f"E.x = sqrt({n}/2) = {n}\'mm", f"Outra mensagem {n} nova"\n', encoding="utf-8")
     ex, mo = cob.textos(tmp_path)
     assert ex == ["Texto inédito do teste"] and mo == ["Outra mensagem {} nova"]
+
+
+def test_interface_sem_texto_visivel_sem_traducao():
+    """Tudo o que a interface mostra tem tradução en/es (24/dez: 286 textos da interface traduzidos — atalhos do
+    SOLIDWORKS, exclusão com dependentes, referências externas, membro estrutural, desenho de perfil…)."""
+    cob = _cob()
+    raiz = ARQ.parent.parent
+    for cod in ("en", "es"):
+        f = cob.faltando(cod)
+        falta = set(f["exato"]) | set(f["modelos"])
+        ex, mo = cob.textos(raiz, pastas=("interface",))
+        assert [s for s in ex + mo if s in falta] == [], cod
