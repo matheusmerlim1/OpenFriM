@@ -1,11 +1,13 @@
 """Opção "Cinta (só tração)" do PropertyManager do Link (16/dez): fixação (fator de modo M), rigidez axial EA e
 fator de segurança 7:1 — a cinta recomendada sai nos resultados (nucleo/cintas.py, tabela em nucleo/cintas_tabela.py)."""
 from __future__ import annotations
+
 import numpy as np
 from PySide6.QtWidgets import QCheckBox, QComboBox, QFormLayout, QLabel, QWidget
 from nucleo import cintas as CI
 from nucleo import cintas_tabela as TB
 from interface.estudo_pm.textos import _spin, fmt
+from interface.tema import ajuda as ajuda_tema
 
 DICA_CINTA = ("Cinta (só tração): o link vira uma cinta de elevação entre os dois pontos — só trabalha esticada. "
               "Comprimida, fica frouxa (sem força) e a análise repete até estabilizar, como os cabos. Nos resultados "
@@ -43,7 +45,7 @@ class CintaPMMixin:
         self.lb_cinta = QLabel(f"Fator de segurança {TB.FATOR_SEGURANCA}:1 ({TB.NORMA}). A cinta recomendada (cor e "
                                "capacidade) sai nos resultados.")
         self.lb_cinta.setWordWrap(True)
-        self.lb_cinta.setStyleSheet("color: #555;")
+        ajuda_tema(self.lb_cinta)
         f.addRow("Fixação", self.cb_cinta_fix)
         f.addRow("Rigidez axial EA", self.sp_cinta_ea)
         f.addRow(self.lb_cinta)

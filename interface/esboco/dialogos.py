@@ -1,10 +1,12 @@
 """Diálogos do esboço: plano novo e cota (comprimento/ângulo)."""
 from __future__ import annotations
+
 import numpy as np
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QLabel,
     QLineEdit, QRadioButton, QVBoxLayout)
 from nucleo import esboco as S
 from interface.esboco.paineis import _spin
+from interface.tema import ajuda as ajuda_tema
 
 
 # ---- diálogos e painéis -------------------------------------------------------------------------------------------
@@ -98,7 +100,7 @@ class DialogoCota(QDialog):
         dica = QLabel(f"A ponta ligada a outras linhas fica parada ({'início' if fixa == 'a' else 'fim'} da linha); "
                       "a outra anda e leva junto as linhas presas nela.")
         dica.setWordWrap(True)
-        dica.setStyleSheet("color: #9aa5ad; font-size: 8pt;")
+        ajuda_tema(dica, "font-size: 8pt;")
         v.addWidget(dica)
         self.sp_ang.valueChanged.connect(lambda _: self.ck_ang.setChecked(True))
         self.cb_ref.currentIndexChanged.connect(self._ref_mudou)

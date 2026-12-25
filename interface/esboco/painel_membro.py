@@ -1,5 +1,6 @@
 """Painel Membro estrutural: perfil, rotação, ponto de inserção e o perfil atual da linha."""
 from __future__ import annotations
+
 import numpy as np
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (QCheckBox, QDoubleSpinBox, QFormLayout, QGroupBox, QHBoxLayout, QLabel,
@@ -7,6 +8,7 @@ from PySide6.QtWidgets import (QCheckBox, QDoubleSpinBox, QFormLayout, QGroupBox
 from interface.esboco.constantes import NO_MODELO
 from interface.esboco import membro_andaime as MAN
 from interface.esboco.paineis import _cabecalho, botao_recarregar, _spin
+from interface.tema import ajuda as ajuda_tema
 
 
 class PainelMembro(QWidget):
@@ -32,7 +34,7 @@ class PainelMembro(QWidget):
         MC.criar_modo(self, v)
         lb = self.lb_ajuda = QLabel(MC.AJUDA[MC.LINHAS])
         lb.setWordWrap(True)
-        lb.setStyleSheet("color: #555;")
+        ajuda_tema(lb)
         v.addWidget(lb)
         self._atual = None
         self.titulo_selecao = "Seleção (como no SOLIDWORKS: norma › tipo › tamanho)"
@@ -65,7 +67,7 @@ class PainelMembro(QWidget):
         self._material, self._mat_props, self._m = "A36", None, None
         self.lb_perfil = QLabel()
         self.lb_perfil.setWordWrap(True)
-        self.lb_perfil.setStyleSheet("color: #9aa5ad; font-size: 8pt;")
+        ajuda_tema(self.lb_perfil, "font-size: 8pt;")
         f.addRow(self.lb_perfil)
         v.addWidget(g)
         from interface.esboco import membro_grupos as MGU      # grupos do mesmo perfil (22/dez, SOLIDWORKS)
