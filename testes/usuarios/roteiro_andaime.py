@@ -48,7 +48,8 @@ def abracadeiras(u):
     u.confere(bool(getattr(u.j, "abrac_res", None)), "abraçadeiras: sem resultado")
 
 
-ETAPAS = {"geometria": (geometria,), "secoes": (andaime,), "cargas": (cargas,), "analise": (analise,), "verificacao": (verificacao, abracadeiras),
+ETAPAS = {"geometria": (geometria,), "secoes": (andaime,), "cargas": (cargas,), "analise": (analise,),
+          "verificacao": (verificacao, abracadeiras),
           "relatorio": (relatorio,)}
 
 

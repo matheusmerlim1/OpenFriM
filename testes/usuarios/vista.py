@@ -14,7 +14,9 @@ from __future__ import annotations
 import time
 
 from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QApplication, QDialog, QDialogButtonBox, QMessageBox
+from PySide6.QtWidgets import QApplication, QDialog, QDialogButtonBox, QMessageBox, QProgressBar
+
+from testes.usuarios import localizar as L
 
 VERBOS_CORRECAO = ("clique", "escolha", "abra", "use ", "marque", "digite", "selecione", "rode", "defina", "crie",
                    "aba ", "painel", "botão", "→", "›", "ajuste", "aumente", "diminua", "confira", "troque", "informe")
@@ -230,3 +232,27 @@ def instalar_arquivos(pasta):
     QFileDialog.getSaveFileName = staticmethod(salvar)
     QFileDialog.getOpenFileName = staticmethod(lambda *a, **k: ("", ""))
     QFileDialog.getExistingDirectory = staticmethod(lambda *a, **k: str(ATUAL["pasta"]))
+
+
+def esperar(u, nome: str, limite_s: float = 120.0):
+    """Espera o trabalho em 2º plano (análise, verificação, relatório) — mede o tempo e se havia barra de
+    progresso/aviso de que está trabalhando (Nielsen: visibilidade do estado)."""
+    t = time.perf_counter()
+    viu_progresso = False
+    while time.perf_counter() - t < limite_s:
+        u.pe(1)
+        rodando = [th for th, _ in getattr(u.j, "_threads", []) if th.isRunning()]
+        msg = L.norm(u.j.statusBar().currentMessage())
+        viu_progresso |= any(L.visivel(b) for b in u.j.findChildren(QProgressBar)) or \
+            any(k in msg for k in ("rodando", "verificando", "analisando", "gerando", "aguarde", "%"))
+        if not rodando:
+            break
+        time.sleep(0.02)
+    u.pe()
+    dt = (time.perf_counter() - t) * 1000
+    if dt > 1000 and not viu_progresso:
+        u.achado("espera_sem_progresso", f"'{nome}': {dt / 1000:.1f} s sem barra de progresso visível")
+    u.passos.append({"n": len(u.passos) + 1, "etapa": u._etapa, "acao": "espera", "alvo": nome,
+                    "classe": "", "painel": "trabalho", "aba_faixa": u.aba_faixa(), "x": 0, "y": 0,
+                    "w": 0, "h": 0, "dist_px": 0, "fitts_id": 0, "opcoes": 0, "t_ms": round(dt, 1),
+                    "cliques": 0, "teclas": 0, "progresso": viu_progresso})

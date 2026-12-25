@@ -14,12 +14,16 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
 NORMA, METODO = "AISC 360-16", "ASD"
+# o programa divide as barras em trechos ≤ 500 mm; sem malha o SAP superestima λ (12/π² = +21,6 %)
+MALHA_MM = float(os.environ.get("USIM_MALHA_MM", "500"))
 
 
 def exportar(u, pasta) -> Path:
@@ -29,11 +33,15 @@ def exportar(u, pasta) -> Path:
     return escrever_s2k(u.j.proj.sap, pasta / f"{u.projeto}.$2k", limpo=True)
 
 
-def resultados_of(s2k, pasta, motor: str = "interno") -> dict:
+def resultados_of(s2k, pasta, motor: str = "interno", abr_rigidas: bool = False, so=None) -> dict:
+    """abr_rigidas=True: abraçadeiras rígidas (o que o .$2k exportado representa); o padrão do programa é a abraçadeira
+    que gira e escorrega (nucleo.abracadeira_giro), que o .$2k não leva — ver o relatório. so = só essas combinações
+    (testes rápidos)."""
     from nucleo.projeto import Projeto
     from nucleo.saida_sap import tabela_deslocamentos, tabela_esforcos, tabela_reacoes
     pj = Projeto.abrir(str(s2k), Path(pasta) / "of")
-    combos = list(pj.sap.combos) or list(pj.sap.padroes)
+    pj.sap.abracadeiras_rigidas = abr_rigidas
+    combos = [c for c in (list(pj.sap.combos) or list(pj.sap.padroes)) if so is None or c in so]
     nj, nb = pj.sap.nome_junta, pj.sap.nome_barra
     out = {"combos": combos, "reacoes": {}, "desloc": {}, "pontas": {}}
     for c in combos:
@@ -70,9 +78,14 @@ def rodar_sap(s2k, saida) -> dict:
     with SAP(visivel=False) as s:
         meus = sorted(_pids_sap() - antes)
         saida.with_suffix(".pid.json").write_text(json.dumps({"pids": meus, "inicio": time.time()}))
-        s.abrir(s2k)
-        m = s.m
+        copia = Path(tempfile.mkdtemp(prefix="usim_sap_")) / Path(s2k).name
+        shutil.copy2(s2k, copia)                              # o SAP regrava o .$2k que abre: nunca o original
+        s.abrir(copia)
         from System import Array, Double, String
+        m = s.m
+        m.SetModelIsLocked(False)
+        for b in list(m.FrameObj.GetNameList(0, Array[String]([]))[2]) if MALHA_MM > 0 else []:
+            m.FrameObj.SetAutoMesh(b, True, True, False, 0, MALHA_MM)    # a malha do programa: trechos ≤ 500 mm
         g = m.RespCombo.GetNameList(0, Array[String]([]))
         combos = list(g[2]) if g[1] else []
         if combos:                                          # flambagem com as cargas da 1ª combinação
@@ -96,6 +109,7 @@ def rodar_sap(s2k, saida) -> dict:
     vivos = _pids_sap() & set(meus)
     for p in vivos:                                           # só a instância aberta aqui, nunca a do usuário
         subprocess.run(["taskkill", "/PID", str(p), "/F"], capture_output=True)
+    saida.with_suffix(".pid.json").unlink(missing_ok=True)   # fechada: o PID não serve mais
     out = converter(T, combos)
     saida.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     return out
@@ -123,11 +137,16 @@ def converter(T: dict, combos: list) -> dict:
         e[1] = v
     lam = [x.get("ScaleFactor") for x in T.get("BUCKLING FACTORS", []) if x.get("OutputCase") == "USIM_FLAMB"]
     if lam:
-        out["lambda"] = [float(v) for v in lam[:3]]
+        out["lambda_todos"] = [float(v) for v in lam]          # o SAP lista também os negativos (carga invertida)
+        out["lambda"] = [v for v in out["lambda_todos"] if v > 0][:3]
     for x in T.get("STEEL", []):
         if x.get("Ratio") is not None:
             out["razoes"][_nome(x["Frame"])] = float(x["Ratio"])
     return out
+
+
+def _tem_abracadeira(s2k) -> bool:
+    return "ABRACADEIRA" in Path(s2k).read_text(encoding="utf-8", errors="replace").upper()
 
 
 def comparar(of: dict, sap: dict) -> dict:
@@ -135,19 +154,39 @@ def comparar(of: dict, sap: dict) -> dict:
     return {k: [round(v[0], 4), v[1]] for k, v in diferencas(of, sap).items()}
 
 
+def _sap(s2k, ref: Path, malha_mm: float, pasta: Path) -> dict:
+    """Roda o SAP2000 num processo à parte (pythonnet isolado; um por vez). O JSON completo fica em <pasta>; em
+    testes/usuarios (ref) vai o resumo que os testes usam: reações, razões e λ (deslocamentos/esforços ficam fora,
+    são megabytes)."""
+    amb = dict(os.environ, USIM_MALHA_MM=str(malha_mm))
+    completo = pasta / ref.name
+    subprocess.run([sys.executable, "-P", "-m", "testes.usuarios.sap_comparar", "sap", str(s2k), str(completo)],
+                   check=True, timeout=900, env=amb)
+    time.sleep(5)                                            # a instância fechada some antes da próxima abrir
+    d = json.loads(completo.read_text(encoding="utf-8"))
+    resumo = {k: d[k] for k in ("combos", "reacoes", "razoes", "lambda", "lambda_todos") if k in d}
+    resumo["reacoes"] = {k: [round(x, 6) for x in v] for k, v in resumo["reacoes"].items()}
+    resumo["malha_mm"] = malha_mm
+    ref.write_text(json.dumps(resumo, ensure_ascii=False, indent=0), encoding="utf-8")
+    return d
+
+
 def projeto(s2k, nome: str, pasta) -> dict:
-    """OpenFriM × SAP2000 de um projeto: SAP num processo à parte (pythonnet isolado), valores do SAP gravados em
-    testes/usuarios/sap_<nome>.json, comparação em <pasta>/sap_<nome>_comparacao.json."""
+    """OpenFriM × SAP2000 de um projeto. Duas rodadas do SAP: com a malha do programa (trechos ≤ 500 mm; vale para λ)
+    → testes/usuarios/sap_<nome>.json; e o .$2k como o usuário o abriria no SAP (1 elemento por barra) →
+    sap_<nome>_sem_malha.json. Comparação em <pasta>/sap_<nome>_comparacao.json."""
     pasta = Path(pasta)
     pasta.mkdir(parents=True, exist_ok=True)
-    ref = Path(__file__).with_name(f"sap_{nome}.json")
-    subprocess.run([sys.executable, "-P", "-m", "testes.usuarios.sap_comparar", "sap", str(s2k), str(ref)],
-                   check=True, timeout=900)
-    sap = json.loads(ref.read_text(encoding="utf-8"))
+    sap = _sap(s2k, Path(__file__).with_name(f"sap_{nome}.json"), MALHA_MM, pasta)
+    sap0 = _sap(s2k, Path(__file__).with_name(f"sap_{nome}_sem_malha.json"), 0, pasta)
     of = resultados_of(s2k, pasta / f"of_{nome}")
-    d = {"diferencas": comparar(of, sap), "n": {k: [len(of.get(k, {})), len(sap.get(k, {}))]
-                                                for k in ("reacoes", "desloc", "pontas", "razoes")},
-         "lambda": [of.get("lambda"), sap.get("lambda")], "lambda_erro": of.get("lambda_erro")}
+    d = {"diferencas": comparar(of, sap), "sem_malha": comparar(of, sap0),
+         "n": {k: [len(of.get(k, {})), len(sap.get(k, {}))] for k in ("reacoes", "desloc", "pontas", "razoes")},
+         "lambda": [of.get("lambda"), sap.get("lambda"), sap0.get("lambda")], "lambda_erro": of.get("lambda_erro")}
+    if _tem_abracadeira(s2k):    # o mesmo modelo com a abraçadeira rígida do .$2k
+        ofr = resultados_of(s2k, pasta / f"of_{nome}_rig", abr_rigidas=True)
+        d["abracadeiras_rigidas"] = {"diferencas": comparar(ofr, sap), "sem_malha": comparar(ofr, sap0),
+                                     "lambda": ofr.get("lambda")}
     (pasta / f"sap_{nome}_comparacao.json").write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
     (pasta / f"of_{nome}.json").write_text(json.dumps(of, ensure_ascii=False), encoding="utf-8")
     return d

@@ -31,6 +31,10 @@ def trelica(u):
     u.campo("Altura no início", H_TRELICA)
     u.campo("Comprimento do painel", 1500)
     u.ok()
+    zs = [float(x[2]) for x in u.j.proj.sap.juntas.values()]
+    if zs and abs(max(zs) - PILAR) > 1:                       # quem clica no banzo espera a treliça abaixo dele
+        u.achado("surpresa", f"treliça: a linha clicada ({PILAR:.0f}) não virou o banzo superior — banzos em "
+                             f"{min(z for z in zs if z > 1):.0f} e {max(zs):.0f} (altura centrada na linha?)")
 
 
 def pilares(u):
@@ -70,6 +74,22 @@ def cargas(u):
     u.escolher("Padrão de carga", "LIVE")
     u.campo("Valor (início)", "2,5")
     u.ok()
+    conferir_cargas(u)
+
+
+def conferir_cargas(u):
+    """Tipo dos padrões (o NBR 8800 gera as combinações por ele) e onde a carga distribuída caiu."""
+    m = u.j.proj.sap
+    tipos = {k: (p.tipo or "").lower() for k, p in m.padroes.items()}
+    u.confere(tipos.get("LIVE") == "live", f"cargas: o padrão LIVE ficou com tipo '{tipos.get('LIVE')}' "
+                                           f"(escolhido: Live) — tipos: {tipos}")
+    u.confere(all(t != "live" for k, t in tipos.items() if k != "LIVE"),
+              f"cargas: outro padrão ficou com o tipo Live escolhido para o LIVE — tipos: {tipos}")
+    barras = [c.barra for c in getattr(m.padroes.get("LIVE"), "barras", [])]
+    topo = max(float(x[2]) for x in m.juntas.values())
+    fora = [f for f in barras if min(float(m.juntas[m.barras[f][k]][2]) for k in "ij") < topo - 1]
+    u.confere(barras and not fora, f"cargas: a distribuída caiu em {len(fora)} de {len(barras)} barra(s) fora do "
+                                   f"banzo superior (z = {topo:.0f}): {fora[:8]}")
 
 
 def combinacoes(u):

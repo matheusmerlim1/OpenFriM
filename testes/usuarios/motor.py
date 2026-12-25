@@ -19,7 +19,7 @@ from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (QAbstractButton, QAbstractSpinBox, QApplication, QCheckBox, QComboBox,
                                QDialogButtonBox, QLineEdit,
-                               QListWidget, QProgressBar, QRadioButton, QScrollArea, QToolButton, QWidget)
+                               QListWidget, QRadioButton, QScrollArea, QToolButton, QWidget)
 
 from testes.usuarios import localizar as L
 from testes.usuarios.perfis import Perfil, ordem_de_busca
@@ -135,7 +135,8 @@ class Usuario:
         larg = max(1.0, min(lw, lh))
         p = {"n": len(self.passos) + 1, "etapa": self._etapa, "acao": acao, "alvo": rotulo,
              "classe": type(w).__name__ if w is not None else "vista3d",
-             "painel": pre["painel"] if pre else (self.painel_de(w) if w is not None else "vista 3D"), "aba_faixa": self.aba_faixa(),
+             "painel": pre["painel"] if pre else (self.painel_de(w) if w is not None else "vista 3D"),
+             "aba_faixa": self.aba_faixa(),
              "x": round(x), "y": round(y), "w": lw, "h": lh, "dist_px": round(dist, 1),
              "fitts_id": round(math.log2(dist / larg + 1), 2) if dist else 0.0,
              "opcoes": opcoes if opcoes is not None else (self._opcoes(w) if w is not None else 0),
@@ -385,27 +386,8 @@ class Usuario:
         return Dialogo(self, preencher, titulo)
 
     def esperar(self, nome: str, limite_s: float = 120.0):
-        """Espera o trabalho em 2º plano (análise, verificação, relatório) — mede o tempo e se havia barra de
-        progresso/aviso de que está trabalhando (Nielsen: visibilidade do estado)."""
-        t = time.perf_counter()
-        viu_progresso = False
-        while time.perf_counter() - t < limite_s:
-            self.pe(1)
-            rodando = [th for th, _ in getattr(self.j, "_threads", []) if th.isRunning()]
-            msg = L.norm(self.j.statusBar().currentMessage())
-            viu_progresso |= any(L.visivel(b) for b in self.j.findChildren(QProgressBar)) or \
-                any(k in msg for k in ("rodando", "verificando", "analisando", "gerando", "aguarde", "%"))
-            if not rodando:
-                break
-            time.sleep(0.02)
-        self.pe()
-        dt = (time.perf_counter() - t) * 1000
-        if dt > 1000 and not viu_progresso:
-            self.achado("espera_sem_progresso", f"'{nome}': {dt / 1000:.1f} s sem barra de progresso visível")
-        self.passos.append({"n": len(self.passos) + 1, "etapa": self._etapa, "acao": "espera", "alvo": nome,
-                            "classe": "", "painel": "trabalho", "aba_faixa": self.aba_faixa(), "x": 0, "y": 0,
-                            "w": 0, "h": 0, "dist_px": 0, "fitts_id": 0, "opcoes": 0, "t_ms": round(dt, 1),
-                            "cliques": 0, "teclas": 0, "progresso": viu_progresso})
+        from testes.usuarios.vista import esperar
+        return esperar(self, nome, limite_s)
 
     def confere(self, ok: bool, texto: str):
         """O passo deu o resultado esperado no modelo? (senão o fluxo 'pareceu' funcionar e não funcionou)."""
