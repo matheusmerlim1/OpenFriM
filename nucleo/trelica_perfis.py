@@ -97,23 +97,29 @@ def canonico(nome: str) -> str:
 
 
 def _dupla_cantoneira(nome: str, material: str, d: float, b: float, t: float, g: float) -> dict:
-    """2L costas com costas (abas verticais afastadas g, abas horizontais para fora, embaixo — em −2), com o
-    contorno real para a vista 3D e as propriedades pelo contorno (nucleo.perfis_sw)."""
+    """2L costas com costas (abas verticais afastadas g, abas horizontais para fora, EM CIMA — em +2, como o
+    SAP2000 desenha a Double Angle: CGOffset2 > 0), com o contorno real para a vista 3D e as propriedades pelo
+    contorno (nucleo.perfis_sw). J e Cw como o SAP2000 26 (GetSectProps, erros-10): 2 × o J de Roark da cantoneira
+    (props_sap._cantoneira) e 2 × t³/36·(b'³ + d'³), b' = b − t/2, d' = d − t/2 (2L 2"×3/16" + 8: J 6 721,5,
+    Cw 1,36·10⁶). Até 25/dez as abas horizontais ficavam embaixo: a F9 saía trocada (razão até 35 % abaixo da do
+    SAP2000) — arquivos antigos são virados na leitura (migrar_2l)."""
     from nucleo import perfis_sw as PS
+    from nucleo.sap.props_sap import _cantoneira
     if not (0 < t < min(d, b)) or g < 0:
         raise ValueError("2L: dimensões inválidas")
     h, x0 = d / 2, g / 2
-    dir_ = np.array([[x0, -h], [x0 + b, -h], [x0 + b, -h + t], [x0 + t, -h + t], [x0 + t, h], [x0, h]])
+    dir_ = np.array([[x0, h], [x0, -h], [x0 + t, -h], [x0 + t, h - t], [x0 + b, h - t], [x0 + b, h]])
     esq = (dir_ * [-1, 1])[::-1]                                  # espelho, mantendo o sentido anti-horário
     rs = [esq, dir_]
     p = PS.propriedades(rs)
     B, cy = 2 * b + g, p["cy"]
-    Jl = PS._j_aberto([(b, t), (d - t, t)])
+    J = 2 * _cantoneira(d, b, t, t)["TorsConst"]
+    Cw = 2 * t ** 3 / 36 * ((b - t / 2) ** 3 + (d - t / 2) ** 3)
     return {"SectionName": nome, "Material": material, "Shape": "Double Angle", "t3": d, "t2": B, "tf": t, "tw": t,
-            "dis": g, "Area": p["A"], "I33": p["I33"], "I22": p["I22"], "I23": 0.0, "TorsConst": 2 * Jl,
+            "dis": g, "Area": p["A"], "I33": p["I33"], "I22": p["I22"], "I23": 0.0, "TorsConst": J,
             "S33Top": p["I33"] / (h - cy), "S33Bot": p["I33"] / (cy + h), "S22Left": 2 * p["I22"] / B,
             "S22Right": 2 * p["I22"] / B, "Z33": p["Z33"], "Z22": p["Z22"], "AS2": 2 * d * t, "AS3": 2 * b * t,
-            "Cw": 0.0, "CGOffset2": cy, "CGOffset3": 0.0, "Contorno": [np.round(a, 3).tolist() for a in rs]}
+            "Cw": Cw, "CGOffset2": cy, "CGOffset3": 0.0, "Contorno": [np.round(a, 3).tolist() for a in rs]}
 
 
 def _cantoneiras_em_u(nome: str, material: str, d: float, b: float, t: float) -> dict:

@@ -30,7 +30,7 @@
   "nucleo/edicao/exportar_sap.py",
   "nucleo/edicao/exportar_sap_tabelas.py",
   "nucleo/esboco.py",
-  "nucleo/materiais.py",
+  "nucleo/materiais.py", "nucleo/migrar_2l.py",
   "nucleo/motor_code_aster.py",
   "nucleo/opensees.py",
   "nucleo/opensees_cisalhamento.py",

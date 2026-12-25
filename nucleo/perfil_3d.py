@@ -85,6 +85,11 @@ def aneis(s: dict) -> list[np.ndarray]:
     if sh == "Tee":                                           # mesa em cima (+2)
         return [np.array([[-tw / 2, -h], [tw / 2, -h], [tw / 2, h - tf], [w, h - tf], [w, h], [-w, h], [-w, h - tf],
                           [-tw / 2, h - tf]])]
+    if sh == "Double Angle":                                  # 2 cantoneiras, abas horizontais em cima (SAP2000)
+        x0 = float(s.get("dis", 0) or 0) / 2
+        if 0 < tf < d and x0 < w - tw:
+            dir_ = np.array([[x0, h], [x0, -h], [x0 + tw, -h], [x0 + tw, h - tf], [w, h - tf], [w, h]])
+            return [(dir_ * [-1, 1])[::-1], dir_]
     if sh in ("Angle", "Double Angle"):                       # talão em (−2, +3)
         return [np.array([[w, -h], [w, h], [w - tw, h], [w - tw, -h + tf], [-w, -h + tf], [-w, -h]])]
     return [np.array([[-w, -h], [w, -h], [w, h], [-w, h]])]   # retangular / desconhecida: caixa
