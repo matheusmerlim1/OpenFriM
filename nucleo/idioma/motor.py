@@ -14,7 +14,8 @@ import re
 DECIMAL = {"pt": ",", "en": ".", "es": ","}        # separador decimal exibido em cada idioma
 _LETRA = re.compile(r"[A-Za-zÀ-ÿ]")
 # vírgula decimal: número isolado (não "1,2,3", não "x1,5"); listas do programa usam ", " (com espaço)
-_VIRGULA = re.compile(r"(?<![\w.,])(-?\d+),(\d+)(?![\w,]|\.\d)")
+# (seguido de ", " também: "(F1 -0,1, F2 0,0, F3 …)" ficava com vírgula no en — 25/dez)
+_VIRGULA = re.compile(r"(?<![\w.,])(-?\d+),(\d+)(?!\w|,\S|\.\d)")
 _PONTAS = re.compile(r"^([\s&•·\-–—>→⇒*(\[]*)(.*?)([\s…:.;,!?)\]*]*)$", re.S)
 # "1.2. Título" / "5 Análise" / "[4] Livro" (referência da memória)
 _NUMERACAO = re.compile(r"^((?:\d+(?:\.\d+)*\.?|\[\d+\])\s+)(\S.*)$", re.S)
