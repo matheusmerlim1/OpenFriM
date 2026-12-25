@@ -55,6 +55,31 @@ def sobe_ref(n: int, b: float, h: float, rot: float, ref_h: str) -> float:
     return -min(alt) if ref_h == "baixo" else -max(alt)
 
 
+def sobre_pilares(linhas: list[dict], lid, tol: float = 1.0) -> bool:
+    """A linha `lid` do esboço é horizontal e cada ponta encontra outra linha que DESCE dali (pilar)? (25/dez: no
+    galpão a linha no alto dos pilares é o banzo superior — a treliça vai embaixo dela, ref_h "cima".)"""
+    por_id = {ln["id"]: ln for ln in linhas}
+    ln = por_id.get(lid)
+    if ln is None:
+        return False
+    a, b = np.asarray(ln["a"], float), np.asarray(ln["b"], float)
+    L = float(np.linalg.norm(b - a))
+    if L <= tol or abs(b[2] - a[2]) > 1e-3 * L:
+        return False
+
+    def desce(p) -> bool:
+        for o in linhas:
+            if o["id"] == lid:
+                continue
+            for q, r in ((o["a"], o["b"]), (o["b"], o["a"])):
+                q, r = np.asarray(q, float), np.asarray(r, float)
+                d = r - q
+                if np.linalg.norm(q - p) <= tol and d[2] < -0.7 * float(np.linalg.norm(d)):
+                    return True
+        return False
+    return desce(a) and desce(b)
+
+
 def secao(n: int, b: float, h: float) -> list[tuple[float, float]]:
     """Posição (y, z) de cada banzo na seção, em relação ao eixo da linha (centroide dos banzos)."""
     if n == 1:

@@ -85,14 +85,25 @@ class ProcurarComando(QDialog):
         return f"{topo}{c.nome} — {c.categoria}" + (f"   {'  '.join(marcas)}" if marcas else "")
 
     def encontrados(self, txt: str) -> list:
-        """Comandos que casam com o texto: o do atalho de busca exato primeiro, depois os que têm todas as palavras."""
+        """Comandos que casam com o texto: o do atalho de busca exato primeiro, depois os que têm todas as palavras —
+        nome igual ao digitado, nome que começa por ele, nome que tem as palavras e, por fim, só a dica (25/dez:
+        "Analisar" trazia "Analisar abraçadeiras" antes de "Analisar")."""
         bruto = txt.strip().lower()
-        palavras = _sem_acento(bruto).split()
+        q = _sem_acento(bruto)
+        palavras = q.split()
         por_chave = {c.chave: c for c in self.cmds}
         topo = por_chave.get(self.busca.get(bruto)) if bruto else None
         out = [topo] if topo else []
-        out += [c for c in self.cmds if c is not topo and all(p in self._alvo[c.chave] for p in palavras)]
-        return out
+        achados = [c for c in self.cmds if c is not topo and all(p in self._alvo[c.chave] for p in palavras)]
+
+        from nucleo.idioma import texto as tr            # nome traduzido também (inglês/espanhol)
+        q1 = " ".join(palavras)
+
+        def ordem(c) -> int:
+            nomes = {" ".join(_sem_acento(str(n).lower()).split()) for n in (c.nome, tr(c.nome))}
+            return min(0 if n == q1 else 1 if n.startswith(q1) else 2 if all(p in n for p in palavras) else 3
+                       for n in nomes)
+        return out + sorted(achados, key=ordem) if palavras else out + achados
 
     def filtrar(self, txt: str):
         self.lista.clear()

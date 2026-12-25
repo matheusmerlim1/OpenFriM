@@ -2,8 +2,7 @@
 from __future__ import annotations
 import json
 from pathlib import Path
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QMessageBox
+from PySide6.QtWidgets import QDialog, QFileDialog, QMessageBox
 from interface.janela.constantes import VISTAS
 from interface.janela.imagens_figura import ImagensFiguraMixin
 from nucleo import projeto_rodadas as PR
@@ -44,7 +43,7 @@ class RelatorioMixin(ImagensFiguraMixin):
             return None
         self.cfg.setValue("relatorio/dados", json.dumps({k: v for k, v in d.dados().items() if k != "normas"},
                                                         ensure_ascii=False))
-        return self.gerar_relatorio(d.saidas(), d.combos(), d.vistas(), d.dados())
+        return self.gerar_relatorio(d.saidas(), d.combos(), d.vistas(), d.dados(), fundo=True)
 
     def cores_linhas(self, preencher=None):
         """Cores das linhas/perfis na vista do modelo (por perfil, por material ou única), gravadas no modelo.
@@ -119,79 +118,17 @@ class RelatorioMixin(ImagensFiguraMixin):
         except (TypeError, ValueError):
             return {}
 
-    def gerar_relatorio(self, saidas: dict, combos: list[str], vistas: list[str], dados: dict | None = None) -> dict:
+    def gerar_relatorio(self, saidas: dict, combos: list[str], vistas: list[str], dados: dict | None = None,
+                        fundo: bool = False) -> dict:
         """saidas = {"word"|"smath"|"pptx": caminho}; dados = capa da memória (nucleo/memoria_mc.PADRAO_DADOS) e
-        "verificar" (rodar a verificação pela norma se ainda não rodou). Devolve {formato: arquivo gerado}."""
-        from nucleo import cache_disco as CD, memoria_mc, relatorio_analise as R
-        analise = self.cb_analise.currentData()
-        dados = dict(dados or {})
-        ativou = CD.pasta(self.proj) is None              # o que não mudou vem do disco (20/dez)
-        if ativou:
-            CD.ativar(self.proj, CD.pasta_padrao(next(iter(saidas.values()))))
-        CD.uso(self.proj, zerar=True)
-        QApplication.setOverrideCursor(Qt.WaitCursor)
-        aisc_antes, varias = getattr(self, "aisc", None), False
-        from contextlib import ExitStack
-        pilha = ExitStack()                               # várias normas: o modelo volta intacto no fim
-        try:
-            from interface.janela import plotter_lote as PL
-            pilha.enter_context(PL.lote(self))            # figuras do Word e do PowerPoint: um plotter por tamanho
-            from nucleo import legenda_cache as LC
-            pilha.enter_context(LC.ativa(CD.pasta(self.proj)))   # escalas de cores iguais: do cache (r26)
-            varias = self._verificar_normas(dados, pilha, saidas, analise)   # normas do relatório (21/dez)
-            if dados.get("verificar") and not getattr(self, "aisc", None) and "word" in saidas \
-                    and R.tem(dados.get("conteudo"), "desloc"):
-                self._servico_antes(dados)                # ELS no modelo antes: a chave do cache é a do modelo final
-            if dados.pop("verificar", False) and not getattr(self, "aisc", None):   # Word, PowerPoint e SMath
-                self.aisc = self.proj.verificar_aisc("1a", True, self.cb_motor.currentData())
-            cont = dados.get("conteudo")
-            from nucleo.memoria_calculo import opcoes as OP
-            for k, v in (("abrac_res", "abracadeiras"), ("fadiga_res", "fadiga"), ("icamento_res", "icamento")):
-                dados.setdefault(k, getattr(self, k, None) if OP.verif(dados, v) else None)   # diagnóstico e tabelas
-            aisc = (getattr(self, "aisc", None) or None) if R.tem(cont, "verificacao") else None
-            if not OP.verif(dados, "barras"):                 # verificação das barras desligada (21/dez)
-                aisc = None
-            res = R.resumos(self.proj, combos, analise)
-            imagens, figuras = [], {}
-            if "word" in saidas or "pptx" in saidas:
-                pasta = Path(next(iter(saidas.values()))).parent / "imagens"
-                pasta.mkdir(parents=True, exist_ok=True)
-                if "word" in saidas:
-                    serv = self._garantir_servico(dados, analise) if R.tem(cont, "desloc") else []
-                    pilha.enter_context(CD.congelado(self.proj))   # modelo fixo até o fim: hash 1× (não 1×/figura)
-                    figuras = self.imagens_memoria(pasta, combos, vistas, servico=serv,
-                                                   deformada=bool(dados.get("deformada_fig")),
-                                                   razao_limite=float(dados.get("razao_rotulo") or 0.80))
-            pilha.enter_context(CD.congelado(self.proj))          # sem Word: daqui (rodada 11 de tempo)
-            # fotos de cada análise em 4 ângulos: no PowerPoint, no Word (Apêndice B) e no SMath
-            pasta_an = Path(next(iter(saidas.values()))).parent / "imagens"
-            analises = self.imagens_pptx(pasta_an, combos, vistas) if vistas else []
-            feitos = {}
-            if "word" in saidas:
-                feitos["word"] = memoria_mc.gerar(self.proj, saidas["word"], res, figuras,
-                                                  aisc, dados, analise,
-                                                  analises=analises)
-            if "smath" in saidas:
-                feitos["smath"] = R.gerar_smath(self.proj, saidas["smath"], res, aisc=aisc, analises=analises,
-                                                passo=dados.get("passo", "pior"), dados=dados)
-            if "pptx" in saidas:
-                feitos["pptx"] = R.gerar_pptx(self.proj, saidas["pptx"], res, imagens, aisc=aisc, analises=analises,
-                                              passo=dados.get("passo", "pior"), dados=dados)
-        finally:
-            pilha.close()
-            from nucleo import png_fundo as PF
-            PF.soltar_bytes()                             # PNG guardados para o Word (r26)
-            if varias:
-                self.aisc = aisc_antes                    # a tela continua com a verificação de antes
-            QApplication.restoreOverrideCursor()
-            u = CD.uso(self.proj)
-            self.log(f"Memória: reaproveitado do cache ({CD.pasta(self.proj)}): {u.get('figuras', 0)} figura(s), "
-                     f"{u.get('rodadas', 0)} rodada(s), {u.get('verificacao', 0)} verificação(ões)")
-            if ativou:
-                CD.desativar(self.proj)
-        for k, a in feitos.items():
-            self.log(f"Relatório {k}: {a}")
-        return feitos
+        "verificar" (rodar a verificação pela norma se ainda não rodou). Devolve {formato: arquivo gerado}.
+        fundo=True (botão Relatório, 25/dez): figuras na tela com barra de progresso e os documentos em 2º plano
+        (interface/janela/relatorio_fundo) — devolve {} e o resultado vai para o log quando acabar."""
+        from interface.janela import relatorio_fundo as RF
+        if fundo:
+            RF.em_segundo_plano(self, saidas, combos, vistas, dados)
+            return {}
+        return RF.sincrono(self, saidas, combos, vistas, dados)
 
     def _verificar_normas(self, dados: dict, pilha, saidas: dict, analise) -> bool:
         """Normas marcadas no relatório diferentes da do modelo: verifica por cada uma (nucleo.comparacao, o mesmo

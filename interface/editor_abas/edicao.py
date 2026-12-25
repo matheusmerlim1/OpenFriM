@@ -148,6 +148,7 @@ class EdicaoMixin:
         if aba == "Norma":
             import copy
             self._norma_antes = (copy.deepcopy(self.m.verificacao), copy.deepcopy(self.m.preferencias_aco))
+            self._norma_combos = copy.deepcopy(self.m.combos)
         jan = self._janela_principal()
         if jan is not None and hasattr(jan, "abrir_edicao_modelo"):
             jan.abrir_edicao_modelo(self, aba)
@@ -188,11 +189,34 @@ class EdicaoMixin:
             self._marco_desfazer()
             EI.aplicar(self, item, v, mud)
             self._editou(True)
+        if aba == "Norma":
+            self._norma_desfazer()
         if fechar:
             self.fechar_edicao()
         else:
             self._preencher_painel(aba, item)
         return True
+
+    def _norma_desfazer(self) -> None:
+        """✓/Recarregar do painel Norma (os campos valem na hora): o estado de ANTES (norma, preferências do aço e
+        combinações geradas) vira um ponto de desfazer — 25/dez: o ✓ da Norma não deixava voltar com Ctrl+Z."""
+        import copy
+        antes, combos = getattr(self, "_norma_antes", None), getattr(self, "_norma_combos", None)
+        jan = self._janela_principal()
+        esb = getattr(jan, "esb", None) if jan is not None else None
+        if antes is None or combos is None or esb is None:
+            return
+        if (self.m.verificacao, self.m.preferencias_aco, self.m.combos) == (*antes, combos):
+            return
+        from nucleo.copia_rapida import copia
+        estado = copia(vars(self.m))
+        estado.update(verificacao=antes[0], preferencias_aco=antes[1], combos=combos)
+        esb.historico.append(estado)
+        del esb.historico[:-40]
+        esb.refazer.clear()
+        getattr(jan, "_atualizar_desfazer", lambda: None)()
+        self._norma_antes = (copy.deepcopy(self.m.verificacao), copy.deepcopy(self.m.preferencias_aco))
+        self._norma_combos = copy.deepcopy(self.m.combos)
 
     def cancelar_edicao(self):
         """✗: fecha sem aplicar o item. Norma: os campos (que valem na hora) voltam como estavam ao abrir."""

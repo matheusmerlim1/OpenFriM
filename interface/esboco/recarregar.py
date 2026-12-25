@@ -198,7 +198,11 @@ class RecarregarMixin:
     def recarregar(self, desenhar: bool = True) -> bool:
         """Botão Recarregar / Ctrl+B: aplica o painel aberto sem fechar. False se não há o que aplicar. A vista é
         desenhada UMA vez no fim (os passos de dentro — campos recarregados, prévia — não redesenham: modelo grande)."""
+        from PySide6.QtWidgets import QAbstractSpinBox, QApplication
         from interface.esboco.recarregar_aplicar import APLICAR
+        foco = QApplication.focusWidget()
+        if isinstance(foco, QAbstractSpinBox):                  # Ctrl+B com o número ainda sendo digitado (25/dez)
+            foco.interpretText()
         p = self.painel_aberto()
         if not self.pode_recarregar(p):
             if p is None:

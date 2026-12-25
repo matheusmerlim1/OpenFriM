@@ -20,9 +20,21 @@ def _cabecalho(titulo: str, ok, cancelar) -> tuple[QHBoxLayout, QLabel]:
         b = QToolButton()
         b.setIcon(icone(nome, 24))
         b.setToolTip(dica)
-        b.clicked.connect(lambda *_, s=sinal: s.emit())
+        b.clicked.connect(lambda *_, s=sinal, b=b: (confirmar_campos(b.parentWidget()), s.emit()))
         h.addWidget(b)
     return h, lb
+
+
+def confirmar_campos(painel):
+    """Confirma o número ainda sendo digitado nos campos do painel (25/dez): o ✓/Recarregar é QToolButton e o clique
+    não tira o foco do campo — com setKeyboardTracking(False) o valor digitado ("5" na distribuída) só entrava no
+    editingFinished, DEPOIS de o painel aplicar e fechar, e a carga saía com o valor anterior (1,0 kN/m)."""
+    from PySide6.QtWidgets import QAbstractSpinBox
+    if painel is None:
+        return
+    for w in painel.findChildren(QAbstractSpinBox):
+        if w.isVisibleTo(painel) and w.isEnabled() and not w.isReadOnly():
+            w.interpretText()
 
 
 DICA_RECARREGAR = "Recarregar — aplica as alterações no modelo sem fechar (Ctrl+B)"
@@ -39,7 +51,7 @@ def botao_recarregar(h: QHBoxLayout, sinal) -> QToolButton:
     b.setIcon(icone("recarregar", 24))
     b.setToolTip(DICA_RECARREGAR)
     acender_recarregar(b, False)
-    b.clicked.connect(lambda *_: sinal.emit())
+    b.clicked.connect(lambda *_: (confirmar_campos(b.parentWidget()), sinal.emit()))
     b.setText("Recarregar")                                 # só ícone na tela; título do balão animado
     b.setProperty("demo", "recarregar")                     # balão: campo muda, acende, aplica (interface.dica_cenas)
     from interface.dica_animada import instalar

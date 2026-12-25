@@ -17,11 +17,21 @@ def padroes_fora_das_combinacoes(m) -> list:
     return [k for k in com_carga if k not in usados]
 
 
+def _avisados(u) -> set:
+    """Padrões que o Verificar modelo aponta como fora de toda combinação (25/dez)."""
+    from nucleo import verificar_modelo as VM
+    return {k for x in VM.verificar(u.j.proj.sap, rigidez=False) if "fora de toda combinação" in x["texto"]
+            for k in u.j.proj.sap.padroes if f" {k} " in x["texto"]}
+
+
 def analise(u):
     u.etapa("analise")
     fora = padroes_fora_das_combinacoes(u.j.proj.sap)
-    u.confere(not fora, f"análise: padrão(ões) com carga fora de toda combinação: {fora} — as combinações foram "
-                        "geradas antes e não se atualizaram, e nada avisou")
+    calados = [k for k in fora if k not in _avisados(u)]
+    u.confere(not calados, f"análise: padrão(ões) com carga fora de toda combinação: {calados} — as combinações "
+                           "foram geradas antes e não se atualizaram, e nada avisou")
+    if fora:
+        u.achado("surpresa", f"análise: Verificar modelo avisa padrão(ões) fora de toda combinação: {fora}")
     u.comando("Verificar modelo")
 
     def escolher_combos(d):
