@@ -84,7 +84,7 @@ class ImagensFiguraMixin:
         prm = {"tamanho": tuple(tamanho), "marcar": marcar, "limpa": limpa, "escala_def": escala_def,
                "razao_limite": razao_limite, "setas": setas_memoria, "nos_apoio": nos_apoio, "caixa": caixa,
                "chumbadores": chumbadores, "metade": metade, **({"aparar": True} if aparar else {})}
-        chs = [CF.chave(self, combo, vista, {**prm, "camera": cam}) for _, cam in itens]
+        chs = CF.chaves(self, combo, vista, prm, [cam for _, cam in itens])   # r35: comum 1× por figura
         ultimas, off = [None] * len(itens), None
         try:
             for k, (a, _) in enumerate(itens):

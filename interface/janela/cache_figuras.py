@@ -135,22 +135,39 @@ def _filtro(j):
 
 def chave(j, combo: str, vista: str, parametros: dict) -> str | None:
     """Chave da figura (None = não guarda: cache desligado, câmera da tela ou algo sem hash estável)."""
-    proj = getattr(j, "proj", None)
-    if CD.pasta(proj) is None or not parametros.get("camera"):
+    if not parametros.get("camera"):
         return None
+    return _chaves(j, combo, vista, [parametros])[0]
+
+
+def chaves(j, combo: str, vista: str, parametros: dict, cameras: list) -> list:
+    """[chave(j, combo, vista, {**parametros, "camera": c}) for c in cameras], com o modelo, a rodada, a
+    verificação e o estado da tela lidos 1× (r35: os 4 ângulos do PowerPoint liam a tela 4×)."""
+    prms = [{**parametros, "camera": c} if c else None for c in cameras]
+    if not any(prms):
+        return [None] * len(prms)
+    return _chaves(j, combo, vista, prms)
+
+
+def _chaves(j, combo: str, vista: str, prms: list) -> list:
+    proj = getattr(j, "proj", None)
+    if CD.pasta(proj) is None:
+        return [None] * len(prms)
     try:
         mod = CD.chave_modelo(proj)
         if mod is None:
-            return None
+            return [None] * len(prms)
         rod = proj.rodadas.get((combo, j.cb_analise.currentData()))
         h_rod = _hash_obj(rod, (rod.combo, rod.analise, rod.motor, rod.passos, rod.atrito)) if rod else None
         aisc = getattr(j, "aisc", None) or None
         h_aisc = _hash_obj(aisc, (aisc,)) if aisc else None
         from nucleo.idioma import atual as _idioma           # legendas/títulos mudam com o idioma
-        return CD.hash_conteudo(CD.FORMATO, "figura", _idioma(), CD.chave_codigo("nucleo", "interface"), mod,
-                                Path(str(proj.arquivo)).name, combo, vista, parametros, h_rod, h_aisc, estado_tela(j))
+        comum = (CD.FORMATO, "figura", _idioma(), CD.chave_codigo("nucleo", "interface"), mod,
+                 Path(str(proj.arquivo)).name, combo, vista)
+        tela = estado_tela(j)
+        return [CD.hash_conteudo(*comum, p, h_rod, h_aisc, tela) if p else None for p in prms]
     except CD.NaoHashavel:
-        return None
+        return [None] * len(prms)
 
 
 def usar(j, ch: str | None, arq) -> bool:
