@@ -18,7 +18,12 @@ plano sem rótula, com cortante (A = J = 0 e I = 0 no plano rotulado: nada a mai
 do elemento da barra (o axial está todo nele; a flambagem usa a K e a KG do interno).
 U rotulado (24/dez): a rótula sai do elemento de flexão (o -release com -jntOffset ficava 0,2–0,3 % fora do interno,
 mesmo sem cortante) e vai num zeroLength de rigidez nula (opensees_molas, rotulas=True); o par fica sem -release
-(ramo lib de linhas só para quem chamar com lib=True)."""
+(ramo lib de linhas só para quem chamar com lib=True).
+U com JMod ≠ 1 (Secao.acop, erros-10): o interno multiplica a flexibilidade cruzada cortante–torção do balanço por
+acop (solver_lote.acoplamento_sap, como o SAP2000 26). Aqui o mesmo, exato e para qualquer comprimento, com o par de
+sempre (equivalente): centro de cisalhamento a acop·e e área de cortante 1/A' = 1/A + (1 − acop²)·e²/J — a
+flexibilidade cruzada e·L/GJ vira acop·e·L/GJ e a direta (L³/3EI + L/GA + e²L/GJ) fica a mesma. Com JMod > 1, A' é
+NEGATIVA quando e²·(acop² − 1)/J > 1/A (o elemento do SAP2000 também fica não definido em trecho curto)."""
 from __future__ import annotations
 
 import numpy as np
@@ -32,9 +37,25 @@ def acoplados(mod, analise: str) -> list:
     """Barras com centro de cisalhamento fora do centroide, na ordem de mod.barras: [(barra, ysc, zsc)]."""
     if analise in ("inel2", "2a-inelastica"):
         return []
-    sec = {s.id: s for s in mod.secoes}
+    sec = {s.id: equivalente(s) for s in mod.secoes}
     return [(b, sec[b.secao].ysc, sec[b.secao].zsc) for b in mod.barras
             if sec[b.secao].ysc or sec[b.secao].zsc or rotula_um_plano(b, sec[b.secao])]
+
+
+def equivalente(s):
+    """Seção com o acoplamento do SAP2000 (acop ≠ 1) no centro de cisalhamento e na área de cortante (cabeçalho);
+    acop = 1: a própria seção."""
+    a = float(getattr(s, "acop", 1.0) or 1.0)
+    if a == 1.0 or not (s.ysc or s.zsc) or not s.J:
+        return s
+    from dataclasses import replace
+    k = (1 - a * a) / s.J
+
+    def area(A, e):
+        inv = (1 / A if np.isfinite(A) and A else 0.0) + k * e * e
+        return np.inf if abs(inv) < 1e-300 else 1 / inv
+    return replace(s, ysc=a * s.ysc, zsc=a * s.zsc, Ayy=area(s.Ayy, s.zsc) if s.zsc else s.Ayy,
+                   Azz=area(s.Azz, s.ysc) if s.ysc else s.Azz, acop=1.0)
 
 
 def _codigos(b) -> tuple[int, int]:
@@ -68,6 +89,7 @@ def linhas_plano(b, ni, nj, s, m, L: float, num) -> list[str]:
 def linhas(b, ni, nj, s, m, R, vz, transf: str, lib: bool, num, L: float = 0.0) -> list[str]:
     """Tcl dos dois elementos da barra (a transformação do elemento axial, de número b.id, já foi escrita). L = comprimento
     (barra rotulada: o I do elemento de flexão leva a deformação por cortante, 24/dez)."""
+    s = equivalente(s)
     sc = s.ysc * R[1] + s.zsc * R[2]                    # centroide → centro de cisalhamento, eixos globais
     off = " ".join(repr(float(x)) for x in (*sc, *sc))
     t = BASE + b.id
