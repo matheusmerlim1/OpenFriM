@@ -108,8 +108,8 @@ class PainelFerramenta(QWidget):
                 w.setPlaceholderText(str(extra or ""))
                 w.setToolTip(str(extra or ""))
                 w.textChanged.connect(lambda _: self.mudou.emit())
-            elif tipo == "marcar":                              # caixa de marcar (21/dez)
-                w = QCheckBox()
+            elif tipo == "marcar":                              # caixa de marcar (21/dez); 25/dez: com o texto
+                w = QCheckBox(rotulo)                           # próprio — clicar no texto marca (alvo maior)
                 w.dado = extra
                 w.setChecked(valor == extra or valor is True)
                 w.toggled.connect(lambda _: self.mudou.emit())
@@ -137,8 +137,10 @@ class PainelFerramenta(QWidget):
                 w.currentIndexChanged.connect(lambda _: self.mudou.emit())
             if isinstance(w, QComboBox):                       # lista não alarga o painel (texto cortado, 15/dez)
                 estreitar(w)
-            lb = _Rotulo(rotulo)
-            self.form.addRow(lb, w)
+            if isinstance(w, QCheckBox):
+                self.form.addRow(w)                             # linha inteira: a caixa e o texto clicável
+            else:
+                self.form.addRow(_Rotulo(rotulo), w)
             self.campos[chave] = w
         self.grupo.setVisible(bool(campos))
         from interface.dica_campos import instalar

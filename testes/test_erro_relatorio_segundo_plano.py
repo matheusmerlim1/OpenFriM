@@ -53,7 +53,8 @@ def test_relatorio_em_segundo_plano_igual_ao_sincrono(j, tmp_path, monkeypatch):
     prog = j._progresso()
     assert prog.chamadas and any("figura" in e for _, e in prog.chamadas)
     _esperar(j)
-    assert (tmp_path / "b" / "mc.docx").exists() and _xml(tmp_path / "a" / "mc.docx") == _xml(tmp_path / "b" / "mc.docx")
+    a, b = tmp_path / "a" / "mc.docx", tmp_path / "b" / "mc.docx"
+    assert b.exists() and _xml(a) == _xml(b)
     assert any(t.startswith("Relatório word:") for t in log) and "Relatório pronto." in log
     assert all(linhas) and len(linhas) == 2 * n_sinc               # todo desenho do VTK na linha da tela
     assert j.ac_rodar.isEnabled() and "imagem_analise" not in j.__dict__ and not prog.barra.isVisible()
