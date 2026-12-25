@@ -17,7 +17,6 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 import time
 from pathlib import Path
 
@@ -78,7 +77,8 @@ def rodar_sap(s2k, saida) -> dict:
     with SAP(visivel=False) as s:
         meus = sorted(_pids_sap() - antes)
         saida.with_suffix(".pid.json").write_text(json.dumps({"pids": meus, "inicio": time.time()}))
-        copia = Path(tempfile.mkdtemp(prefix="usim_sap_")) / Path(s2k).name
+        from testes.usuarios.temporarias import nova
+        copia = nova("usim_sap_") / Path(s2k).name
         shutil.copy2(s2k, copia)                              # o SAP regrava o .$2k que abre: nunca o original
         s.abrir(copia)
         from System import Array, Double, String
@@ -110,6 +110,7 @@ def rodar_sap(s2k, saida) -> dict:
     for p in vivos:                                           # só a instância aberta aqui, nunca a do usuário
         subprocess.run(["taskkill", "/PID", str(p), "/F"], capture_output=True)
     saida.with_suffix(".pid.json").unlink(missing_ok=True)   # fechada: o PID não serve mais
+    shutil.rmtree(copia.parent, ignore_errors=True)           # a cópia que o SAP2000 regravou
     out = converter(T, combos)
     saida.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     return out

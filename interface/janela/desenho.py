@@ -18,9 +18,22 @@ class DesenhoMixin(DesenhoModeloMixin):
 
     @sem_gc_em                                            # coletor parado no desenho (nucleo.sem_gc)
     def desenhar(self, resetar_camera: bool = False, pl=None):
+        """Desenha a vista (ou o plotter pl das figuras). Na vista da tela, um Render só no fim (r35: cada
+        add_mesh/add_actor do pyvistaqt desenhava a janela — ~23 Render de ~9 ms num desenho do andaime com as
+        abraçadeiras na plataforma nativa; a imagem final é a mesma)."""
         if not self.proj:
             return
         pl = pl if pl is not None else self.vista
+        if pl is not self.vista or getattr(pl, "_suppress_rendering", True):
+            return self._desenhar_vista(resetar_camera, pl)
+        pl.suppress_rendering = True
+        try:
+            self._desenhar_vista(resetar_camera, pl)
+        finally:
+            pl.suppress_rendering = False
+        pl.render()
+
+    def _desenhar_vista(self, resetar_camera: bool, pl):
         cam = self.vista.camera_position
         if pl is self.vista:
             self._soltar_legenda()

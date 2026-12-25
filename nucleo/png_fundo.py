@@ -87,7 +87,9 @@ def soltar_bytes() -> None:
         _bytes.clear()
 
 
-def _tarefa(imagem, destinos: list, extras: list, aviso=None) -> None:
+def _tarefa(imagem, destinos: list, extras: list, aviso=None, preparar=None) -> None:
+    if preparar is not None:                           # r35: o recorte (aparar) também sai da linha do desenho
+        imagem = preparar(imagem)
     dados = codificar(imagem)
     _escrever(dados, destinos[0])
     guardar_bytes(destinos[0], dados)
@@ -104,19 +106,21 @@ def em_lote() -> bool:
     return _estado["nivel"] > 0
 
 
-def gravar(imagem, destino, extras=(), aviso=None) -> Future | None:
+def gravar(imagem, destino, extras=(), aviso=None, preparar=None, copiar: bool = True) -> Future | None:
     """Grava a imagem em `destino` (e nos `extras`, ex. o PNG do cache). Num lote: em segundo plano (Future);
-    fora: na hora (None). aviso(bytes do PNG), se dado, depois da compressão."""
+    fora: na hora (None). aviso(bytes do PNG), se dado, depois da compressão. preparar(imagem) → imagem a gravar
+    (na thread da gravação; r35); copiar=False: a imagem é nova e ninguém mais a usa (sem a cópia de segurança)."""
     destino = Path(destino)
     extras = [Path(x) for x in extras]
     if not em_lote():
-        _tarefa(imagem, [destino], extras, aviso)
+        _tarefa(imagem, [destino], extras, aviso, preparar)
         return None
     esperar(destino)                                   # o mesmo arquivo de novo: a gravação anterior termina antes
-    imagem = imagem.copy()                             # o array do VTK (ou a Image sobre ele) é reaproveitado
+    if copiar:
+        imagem = imagem.copy()                         # o array do VTK (ou a Image sobre ele) é reaproveitado
     _estado["vagas"].acquire()
     try:
-        fut = _estado["pool"].submit(_tarefa, imagem, [destino], extras, aviso)
+        fut = _estado["pool"].submit(_tarefa, imagem, [destino], extras, aviso, preparar)
     except BaseException:
         _estado["vagas"].release()
         raise
@@ -126,6 +130,26 @@ def gravar(imagem, destino, extras=(), aviso=None) -> Future | None:
         for x in extras:
             _estado["pend"][_chave(x)] = fut
     return fut
+
+
+def em_fundo(fn, *caminhos) -> None:
+    """fn() na thread das gravações (r35: os metadados do cache de figuras); fora de um lote, na hora. esperar(c)
+    de um dos `caminhos` espera por ela; erro sobe no esperar."""
+    if not em_lote():
+        fn()
+        return
+    for c in caminhos:
+        esperar(c)
+    _estado["vagas"].acquire()
+    try:
+        fut = _estado["pool"].submit(fn)
+    except BaseException:
+        _estado["vagas"].release()
+        raise
+    fut.add_done_callback(lambda _f: _estado["vagas"].release())
+    with _trava:
+        for c in caminhos:
+            _estado["pend"][_chave(c)] = fut
 
 
 def esperar(caminho=None) -> None:

@@ -36,6 +36,8 @@ def _rodar(app, roteiro, perfil, etapas):
     finally:
         j.modificado = False
         j.close()
+        from testes.usuarios.temporarias import limpar
+        limpar()                                    # a pasta usim_proj_ do projeto (o modelo continua em u.j.proj)
     return u
 
 
