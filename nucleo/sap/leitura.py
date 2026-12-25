@@ -4,7 +4,7 @@ from nucleo.sap import convencao_insercao as CI
 from pathlib import Path
 import numpy as np
 from nucleo.leitor_s2k import ler_tabelas
-from nucleo.sap.constantes import ACEL, G_SAP, MODS
+from nucleo.sap.constantes import ACEL, G_SAP, MODS, MODS_BARRA_SAP
 from nucleo.edicao.constantes import GEOMETRIA
 from nucleo.sap.modelo_sap import CargaBarra, CargaPonto, ModeloSAP, Padrao, _Rotulos, _geometria, _sim, _unidades, combos_analisaveis
 from nucleo.sap.areas_sap import _areas_nativas, _cargas_de_area
@@ -172,7 +172,8 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
         if not (_sim(r.get("AutoMesh", "Yes")) and _sim(r.get("AtJoints", "Yes"))):
             barras[rf(r["Frame"])]["malha_nos"] = False
     for r in T.get("FRAME PROPERTY MODIFIERS", []):
-        mods = {k: float(r[k]) for k in MODS if k in r and abs(float(r[k]) - 1) > 1e-12}
+        mods = {k: float(r[c]) for k, ks in zip(MODS, MODS_BARRA_SAP) for c in (ks, k)      # nome do SAP2000 ou
+                if c in r and abs(float(r[c]) - 1) > 1e-12}                                 # o antigo daqui
         if mods:
             barras[rf(r["Frame"])]["mod"] = mods
     if CI.precisa_traduzir(T):            # ponto de inserção/ângulo do SAP2000 → convenção do OpenFriM (19/dez)

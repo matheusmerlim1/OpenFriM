@@ -5,6 +5,7 @@ from functools import lru_cache
 from pathlib import Path
 import numpy as np
 from nucleo.conversor_sap import MODS, ModeloSAP
+from nucleo.sap.constantes import MODS_BARRA_SAP
 from nucleo.edicao.constantes import FORMAS, GEOMETRIA, REL_I, REL_J
 from nucleo.edicao.secoes import catalogo, secao_parametrica
 from nucleo.edicao.nos_barras import direcao_nome
@@ -143,8 +144,8 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
         [_linha(Frame=F(f), AutoMesh=b.get("malha_nos", True), AtJoints=b.get("malha_nos", True), AtFrames=False,
                 NumSegments=0, MaxLength=0, MaxDegrees=0) for f, b in sorted(m.barras.items())])
     tab("FRAME PROPERTY MODIFIERS",
-        [_linha(Frame=F(f), **{k: b["mod"].get(k, 1.0) for k in MODS}) for f, b in sorted(m.barras.items())
-         if b.get("mod")])
+        [_linha(Frame=F(f), **{ks: b["mod"].get(k, 1.0) for k, ks in zip(MODS, MODS_BARRA_SAP)})
+         for f, b in sorted(m.barras.items()) if b.get("mod")])
     for nome, linhas in tabelas_link(m):
         tab(nome, linhas)
     tab("GROUPS 1 - DEFINITIONS", [_linha(GroupName=g, Selection=True) for g in m.grupos])

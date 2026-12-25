@@ -105,3 +105,20 @@ def original(s):
 
 def lista(itens):
     return [texto(x) if isinstance(x, str) else x for x in itens]
+
+
+def formatar(modelo: str, *vals) -> str:
+    """modelo.format(*vals) no idioma (modelo com campos "{}"): o modelo é traduzido com marcas no lugar dos campos e
+    os valores entram depois — um valor com ". " ou ": " ("'Distância máx. entre…'") não desloca os campos do modelo
+    e campo vazio não impede a tradução (25/dez). Os valores de texto já vêm traduzidos por quem chama; o separador
+    decimal de cada valor é o do idioma."""
+    if not ativo():
+        return modelo.format(*vals)
+    marcas = [f"\u27e6{k}\u27e7" for k in range(len(vals))]
+    base = modelo.format(*marcas)
+    tr = t(base)
+    if any(tr.count(m) != 1 for m in marcas):
+        tr = base
+    for m, v in zip(marcas, vals):
+        tr = tr.replace(m, numeros(str(v)))
+    return tr

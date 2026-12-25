@@ -15,7 +15,7 @@ class _Ex:
     def submit(self, *a, **k):
         self.chamadas += 1
         f = Future()
-        f.set_result(("lam", "modos", 1.0))
+        f.set_result(("lam", "modos", 1.0, []))   # (λ, modos, pico, GDL de mecanismo)
         return f
 
 

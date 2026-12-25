@@ -1,20 +1,29 @@
 """Texto do diagnóstico (nucleo.diagnostico) em português claro: secoes(diag) → [(título, [parágrafos])], usado
 pela janela Diagnóstico (interface.janela.diagnostico), pelo log e pela seção DIAGNÓSTICO da memória de cálculo
-(nucleo.memoria_calculo.gerar → secao_word)."""
+(nucleo.memoria_calculo.gerar → secao_word). No en/es cada pedaço (onde, verificação, grandeza) é traduzido aqui, na
+montagem (25/dez: "— nó 4", "Falha por …" saíam em português)."""
 from __future__ import annotations
 
+from .idioma import t
 from .texto_br import num as _n
 
 TIPOS = {"barra": "Barra", "cortante": "Barra (cortante)", "tubo": "Tubo", "abracadeira": "Abraçadeira",
          "flecha": "Flecha"}
+PLURAIS = {"barra": "barras", "cortante": "barra (cortante)", "tubo": "tubos", "abracadeira": "abraçadeiras",
+           "flecha": "flechas"}
 
 
 def onde(x: dict) -> str:
     """'barra 12 (W150X22.5)' / 'nó 7'."""
     if x["tipo"] == "abracadeira":
-        return f"nó {x['nome']}"
+        return t(f"nó {x['nome']}")
     sec = f" ({x['secao']})" if x.get("secao") else ""
-    return f"barra {x['nome']}{sec}"
+    return t(f"barra {x['nome']}") + sec
+
+
+def _tipo(tp: str, n: int) -> str:
+    """'barras' / 'barra (cortante)' — traduzido (o plural montado com .lower() + 's' não tinha tradução)."""
+    return t(PLURAIS[tp] if n > 1 else TIPOS[tp][:1].lower() + TIPOS[tp][1:])
 
 
 def veredito(diag: dict) -> str:
@@ -38,7 +47,7 @@ def _veredito(diag: dict) -> str:
     cont = {}
     for x in fs:
         cont[x["tipo"]] = cont.get(x["tipo"], 0) + 1
-    partes = ", ".join(f"{n} {TIPOS[t].lower()}{'s' if n > 1 and t != 'cortante' else ''}" for t, n in cont.items())
+    partes = ", ".join(f"{n} {_tipo(tp, n)}" for tp, n in cont.items())
     return (f"A estrutura NÃO ATENDE: {len(fs)} item(ns) acima do limite ({partes}). Pior: {onde(p)}, razão "
                     f"{_n(p['razao'])} na combinação {p['combo']} — {p['verificacao']}.")
 
@@ -49,15 +58,15 @@ def secoes(diag: dict, max_falhas: int = 30) -> list[tuple[str, list[str]]]:
     out = [("Resumo", [veredito(diag)])]
     if diag["maximos"]:
         out.append(("Maiores esforços e deslocamentos", [
-            (f"{x['grandeza']}: {_n(x['valor'])} {x['unidade']} — {x['onde']}, combinação {x['combo']}.")
+            t(f"{t(x['grandeza'])}: {_n(x['valor'])} {x['unidade']} — {t(x['onde'])}, combinação {x['combo']}.")
             for x in diag["maximos"]]))
     fs = diag["falhas"]
     if fs:
         pars = []
         for x in fs[:max_falhas]:
-            pars.append((f"{TIPOS[x['tipo']]} — {onde(x)}: razão {_n(x['razao'])} ({x['combo']}). "
-                                 f"Falha por {x['verificacao']}."))
-            pars += [(f"   → {s['texto']}") for s in x.get("sugestoes", [])]
+            pars.append(t(f"{t(TIPOS[x['tipo']])} — {onde(x)}: razão {_n(x['razao'])} ({x['combo']}). "
+                          f"Falha por {t(x['verificacao'])}."))
+            pars += [(f"   → {t(s['texto'])}") for s in x.get("sugestoes", [])]
         if len(fs) > max_falhas:
             pars.append(f"(mais {len(fs) - max_falhas} item(ns) acima do limite — ver tabela da verificação)")
         out.append(("Onde a estrutura falha e o que fazer", pars))
