@@ -1,7 +1,8 @@
 """Figura de resultados da verificação (como nas memórias de cálculo): planta/elevação com cada barra colorida pela
 faixa do índice de utilização U (0–0,5 / 0,5–0,7 / 0,7–0,9 / 0,9–1,0 / > 1,0), o valor escrito na barra, apoios como
 triângulos, pilares verticais (que na planta viram ponto) como círculos, barra de cores em faixas à direita e a
-legenda embaixo. Uma ou mais vistas lado a lado (planta geral + detalhe da região mais solicitada)."""
+legenda embaixo. Uma ou mais vistas lado a lado (planta geral + detalhe da região mais solicitada).
+Fonte Arial (como nas memórias) só nesta figura: rcParams do processo intactos (_fonte, 25/dez)."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -170,17 +171,40 @@ def montar_figura(m, razoes: dict, vistas: list[dict] | None = None, plano: str 
                   metodo: str = "ASD", combos=(), opcoes: dict | None = None):
     """matplotlib Figure (sem pyplot: serve ao PNG e à tela do editor). Textos com gid: 'titulo', 'nota',
     'v<k>:titulo', valores 'v<k>:b<barra>'/'v<k>:p<x>_<y>'; eixos com gid 'v<k>'."""
+    with _fonte():
+        return _montar(m, razoes, vistas, plano, norma, metodo, combos, opcoes)
+
+
+def _fonte():
+    """Arial (como nas memórias do Word), se instalada, só dentro do bloco. Antes: rcParams["font.family"] global —
+    toda figura do matplotlib feita depois (escala de cores do Word/SMath, gráficos) mudava de fonte e o PNG da
+    escala guardado pelo conteúdo (nucleo/legenda_cache) saía diferente do feito na hora (25/dez)."""
     import matplotlib
     from matplotlib import font_manager
-    from matplotlib.cm import ScalarMappable
-    from matplotlib.colors import BoundaryNorm, ListedColormap
+    arial = any(f.name == "Arial" for f in font_manager.fontManager.ttflist)
+    return matplotlib.rc_context({"font.family": "Arial"} if arial else {})
+
+
+def _classe_figura():
     from matplotlib.figure import Figure
 
+    class _FiguraArial(Figure):
+        """Desenha (PNG, tela do editor) com a mesma fonte da montagem: marcas da barra de cores nascem no draw."""
+
+        def draw(self, renderer):
+            with _fonte():
+                return super().draw(renderer)
+    return _FiguraArial
+
+
+def _montar(m, razoes: dict, vistas, plano: str, norma: str, metodo: str, combos, opcoes):
+    from matplotlib.cm import ScalarMappable
+    from matplotlib.colors import BoundaryNorm, ListedColormap
+
+    Figure = _classe_figura()
     op = opcoes_completas(opcoes)
     if plano == "auto":
         plano = plano_automatico(m)
-    if any(f.name == "Arial" for f in font_manager.fontManager.ttflist):
-        matplotlib.rcParams["font.family"] = "Arial"                 # como nas memórias (Word)
     vistas = vistas_padrao(m, razoes, plano) if vistas is None else vistas
     n = max(len(vistas), 1)
     larg_cm = op["largura_cm"] or (6.2 * n + 1.4) * 2.54
