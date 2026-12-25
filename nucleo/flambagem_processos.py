@@ -58,14 +58,14 @@ def mb_por_processo(n_gdl: int) -> float:
 
 
 def processos(n_tarefas: int, n_gdl: int, ram_mb: float | None = None, nucleos: int | None = None) -> int:
-    """Quantos processos: 1/6 da RAM livre no total, um núcleo livre, até n_tarefas; 1 = serial (modelo pequeno,
-    navegador, OPENFRIM_SEM_PARALELO ou OPENFRIM_FLAMB_SERIAL)."""
+    """Quantos processos: 1/6 da RAM livre no total (ou o que resta no Job Object, se menor), um núcleo livre, até
+    n_tarefas; 1 = serial (modelo pequeno, navegador, OPENFRIM_SEM_PARALELO ou OPENFRIM_FLAMB_SERIAL)."""
     from . import paralelo as PA
     if (n_tarefas <= 1 or n_gdl < GDL_MIN or n_gdl * n_tarefas < TOTAL_MIN or sys.platform == "emscripten"
             or os.environ.get("OPENFRIM_SEM_PARALELO") or os.environ.get("OPENFRIM_FLAMB_SERIAL")):
         return 1
-    ram = PA.ram_livre_mb() if ram_mb is None else ram_mb
-    por_ram = int(ram / PA.FRACAO_RAM // mb_por_processo(n_gdl))
+    teto = PA.orcamento_mb() if ram_mb is None else ram_mb / PA.FRACAO_RAM   # com o teto do Job Object, se houver
+    por_ram = int(teto // mb_por_processo(n_gdl))
     nuc = (os.cpu_count() or 2) if nucleos is None else nucleos
     return max(1, min(n_tarefas, por_ram, nuc - 1))
 
