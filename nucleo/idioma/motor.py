@@ -8,6 +8,7 @@ Dicionário = {"exato": {pt: tr}, "modelos": {pt_com_{}: tr_com_{0}}}. Ordem de 
   5. sem tradução: o original. Por último, a vírgula decimal vira o separador do idioma (tabela DECIMAL)."""
 from __future__ import annotations
 
+import heapq
 import re
 
 DECIMAL = {"pt": ",", "en": ".", "es": ","}        # separador decimal exibido em cada idioma
@@ -166,7 +167,9 @@ class Tradutor:
         for k in range(min(_PREFIXO, len(s)), 0, -1):
             cands.extend(self._por_prefixo.get(s[:k], ()))
         cands.sort(key=lambda x: -x[0])
-        for _, rx, tr, fixas in [*cands, *self._sem_prefixo]:
+        # o mais específico primeiro também entre os que começam por campo ("{} — {}: razão {} ({}). Falha por {}."):
+        # antes eles vinham depois de todos os de prefixo e "Barra {}" pegava a frase do diagnóstico inteira (25/dez)
+        for _, rx, tr, fixas in heapq.merge(cands, self._sem_prefixo, key=lambda x: -x[0]):
             if not all(f in s for f in fixas):
                 continue
             m = rx.match(s)

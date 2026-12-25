@@ -41,7 +41,7 @@ def classificar(r: dict, sec=None, E=None, Fy=None) -> dict:
     frac = dom["valor"] / tot
     nome = dom["nome"]
     if frac < DOMINANTE:
-        partes = " + ".join(f"{t['nome'].split(' (')[0].lower()} ({_b(100 * t['valor'] / tot, 0)} %)"
+        partes = " + ".join(f"{_termo(t['nome'])} ({_b(100 * t['valor'] / tot, 0)} %)"
                             for t in sorted(termos, key=lambda t: -t["valor"]))
         return {**out, "modo": "combinada", "texto": f"flexo-{'compressão' if comp else 'tração'} combinada: {partes}"}
     if nome.startswith("Força normal"):
@@ -63,7 +63,15 @@ def classificar(r: dict, sec=None, E=None, Fy=None) -> dict:
             and str(dx.get("eq", "")).startswith("F2"):
         return {**out, "modo": "flambagem_lateral", "texto": f"flexão no eixo forte M33 com flambagem lateral com "
                 f"torção (L = {_b(r['L'], 0)} mm > Lp = {_b(dx['Lp'], 0)} mm) — {_b(100 * frac, 0)} % da razão"}
-    return {**out, "modo": "flexao_forte", "texto": f"{nome.split(' (')[0].lower()} ({_b(100 * frac, 0)} % da razão)"}
+    return {**out, "modo": "flexao_forte", "texto": f"{_termo(nome)} ({_b(100 * frac, 0)} % da razão)"}
+
+
+def _termo(nome: str) -> str:
+    """'Flexão M resultante (√…, tubo)' → 'flexão M resultante': traduzido ANTES e só a 1ª letra minúscula (25/dez:
+    o .lower() do texto inteiro não tinha tradução — "força normal", "flexão m resultante" no en/es)."""
+    from .idioma import t
+    n = t(nome.split(" (")[0])
+    return n[:1].lower() + n[1:]
 
 
 def _sugestoes_barra(proj, f: int, r: dict, modo: str, pts: dict) -> list[dict]:
@@ -241,9 +249,11 @@ def _gerais(proj, falhas: list, mx: list, andaime: bool = False) -> list[str]:
     altura = max(zs) - min(zs)
     deriva = bool(uh and altura > 0 and uh["valor"] > altura / 300)
     if pil or deriva:
-        motivo = (f"{len(pil)} pilar(es) falham por flexão/flambagem" if pil else "") + \
-                 (" e " if pil and deriva else "") + \
-                 (f"deslocamento horizontal {_b(uh['valor'], 1)} mm > H/300 = {_b(altura / 300, 1)} mm" if deriva else "")
+        from .idioma import t                         # pedaços traduzidos aqui: a frase montada não tinha tradução
+        motivo = (t(f"{len(pil)} pilar(es) falham por flexão/flambagem") if pil else "") + \
+                 (t(" e ") if pil and deriva else "")
+        if deriva:
+            motivo += t(f"deslocamento horizontal {_b(uh['valor'], 1)} mm > H/300 = {_b(altura / 300, 1)} mm")
         out.append(f"Acrescentar contraventamento (diagonais em X ou K) nos painéis dos pilares: {motivo}. A diagonal "
                    "leva a força horizontal por tração/compressão e tira o momento dos pilares.")
     if any(x["acao"] == "trocar_perfil" and x.get("perfil") for f in falhas for x in f.get("sugestoes", [])):
