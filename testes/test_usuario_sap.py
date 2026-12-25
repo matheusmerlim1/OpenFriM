@@ -48,8 +48,9 @@ def test_galpao_igual_ao_sap_sem_malha(tmp_path):
     assert of["lambda"][0] == pytest.approx(sap["lambda"][0], rel=TOL)
 
 
-@pytest.mark.xfail(reason="SAP2000 com AutoMesh 500 mm na treliça de diagonais rotuladas em X: reações +2,5 %, "
-                          "λ1 5,32 × 2,82 (sem malha 2,82 = OpenFriM) — investigar", strict=False)
+@pytest.mark.xfail(reason="artefato da malha automática do SAP2000: divide as diagonais em X ao meio e funde os dois "
+                          "pontos do cruzamento num nó (X ligado); o .$2k gravado não pede malha por comprimento e o "
+                          "SAP2000 sem ela = OpenFriM — prova em test_erro_sap_malha_x_cruzado", strict=True)
 def test_galpao_igual_ao_sap_malha_500(tmp_path):
     sap = _ref("galpao")
     of = _of("galpao", tmp_path)
