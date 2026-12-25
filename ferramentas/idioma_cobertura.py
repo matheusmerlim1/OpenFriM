@@ -28,12 +28,13 @@ _PT = re.compile(r"(^|\s)(de|da|do|das|dos|sem|com|para|no|na|nos|nas|um|uma|ou|
                  re.IGNORECASE)
 
 
-def _regras() -> tuple[list, set, set]:
+def _regras() -> tuple[list, set, set, dict]:
     try:
         d = json.loads((Path(__file__).resolve().parent / "idioma_ignorar.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return [], set(), set()
-    return ([re.compile(p) for p in d.get("padroes") or []], set(d.get("formatos") or []), set(d.get("exato") or []))
+        return [], set(), set(), {}
+    return ([re.compile(p) for p in d.get("padroes") or []], set(d.get("formatos") or []), set(d.get("exato") or []),
+            {a: re.compile(p) for a, p in (d.get("por_arquivo") or {}).items()})
 
 
 _IGN = _regras()
@@ -42,9 +43,11 @@ _IGN = _regras()
 def interno(s: str, arquivo: str = "") -> bool:
     """Texto interno (idioma_ignorar.json): nunca é mostrado traduzido — fica fora da cobertura. arquivo = caminho
     relativo à raiz com "/" (nos arquivos de formato, texto sem acento e sem palavra portuguesa comum é do formato)."""
-    pad, formatos, exato = _IGN
+    pad, formatos, exato, por_arq = _IGN
     s2 = s.replace("{}", "").strip()
     if s in exato or any(p.search(s2) or p.search(s) for p in pad):
+        return True
+    if arquivo in por_arq and por_arq[arquivo].search(s):
         return True
     return arquivo in formatos and not _ACENTO.search(s2) and not _PT.search(s2)
 

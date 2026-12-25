@@ -37,6 +37,9 @@ def test_arquivo_de_formato_so_ignora_texto_sem_portugues():
     assert cob.interno("Frame Loads Distributed", fmt) and cob.interno("LinStatic", fmt)
     assert not cob.interno("Frame Loads Distributed", "interface/tela.py")
     assert not cob.interno("seção sem material no arquivo", fmt) and not cob.interno("barra sem secao", fmt)
+    chaves = "nucleo/atalhos_sw_mapa.py"                     # chaves "Categoria/Nome" do diálogo de atalhos
+    assert cob.interno("Arquivo/Salvar como", chaves) and not cob.interno("Arquivo/Salvar como", "interface/x.py")
+    assert not cob.interno("removido no SOLIDWORKS (sem equivalente)", chaves)
 
 
 def test_textos_nao_lista_os_internos(tmp_path):

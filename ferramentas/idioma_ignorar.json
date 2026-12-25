@@ -164,5 +164,9 @@
   "σ > σadm",
   "σ ≤ σadm ✓"
  ],
- "_exato": "nomes do SAP2000 (tipos de padrão, de combinação, de seção, direções; ficam em inglês como no SAP2000), fontes, fabricantes"
+ "_exato": "nomes do SAP2000 (tipos de padrão, de combinação, de seção, direções; ficam em inglês como no SAP2000), fontes, fabricantes",
+ "por_arquivo": {
+  "nucleo/atalhos_sw_mapa.py": "^[^\\s/][^/]*/"
+ },
+ "_por_arquivo": "regex que vale só no arquivo: chaves internas (atalhos_sw_mapa: \"Categoria/Nome\" do diálogo de atalhos — a tela mostra o nome e a categoria do próprio diálogo)"
 }
