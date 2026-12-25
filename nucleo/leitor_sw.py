@@ -82,13 +82,15 @@ def _secao(m, membro: dict, material: str, mat_props, familia: str, cache: dict)
         aneis_e = P._transformar(aneis, lambda a: np.c_[-a[:, 0], a[:, 1]])
         esp = P.entrada("G", aneis_e, familia)
     base = nome_secao(membro.get("perfil", ""), membro.get("biblioteca", ""))
+    from .sap.props_sap import u_pelas_dimensoes          # U fora da biblioteca: pelas dimensões (erros-10)
+    sec = u_pelas_dimensoes(dict(secao_de_entrada(ent, base, material), Perfil=base), base)
     nome = base
     k = 2
     while nome in m.secoes and (m.secoes[nome].get("Material") != material or
-                                 abs(m.secoes[nome].get("Area", 0) - ent["A"]) > 1e-3 * ent["A"]):
+                                 abs(m.secoes[nome].get("Area", 0) - sec["Area"]) > 1e-3 * sec["Area"]):
         nome, k = f"{base}_{k}", k + 1
     if nome not in m.secoes:
-        m.secoes[nome] = secao_de_entrada(ent, nome, material)
+        m.secoes[nome] = dict(sec, SectionName=nome)
         m.secoes[nome]["Perfil"] = base
         m.secoes[nome]["Contorno"] = ent["contorno"]
     cache[chave] = (nome, ent, esp)

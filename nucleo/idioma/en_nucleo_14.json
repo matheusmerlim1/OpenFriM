@@ -1,5 +1,6 @@
 {
 "exato": {
+"  (F11-1, barra maciça)": "  (F11-1, solid bar)",
 " e ": " and ",
 "Flexão M resultante": "Resultant bending M",
 "Flexão no eixo principal menor": "Bending about the minor principal axis",
@@ -14,6 +15,7 @@
 },
 "modelos": {
 "Abraçadeiras que giram gravadas para o SAP2000: {} — partidas no meio, com o giro liberado em torno de cada tubo e torção nula (como no OpenFriM); aberto de novo no OpenFriM, o arquivo é lido com as abraçadeiras rígidas (o giro já está nas barras)": "Swivel couplers written to SAP2000: {0} — split at mid-length, with the rotation about each tube released and zero torsion (as in OpenFriM); reopened in OpenFriM, the file is read with rigid couplers (the rotation is already in the members)",
+"Perfis U fora da biblioteca do SAP2000 ({}): propriedades (A, I, J, S, Z, Cw e áreas de cortante) calculadas pelas dimensões da seção, sem raios de concordância, como no SAP2000 — na análise e na verificação.": "U channels outside the SAP2000 library ({0}): properties (A, I, J, S, Z, Cw and shear areas) calculated from the section dimensions, without fillet radii, as in SAP2000 — in the analysis and in the check.",
 "nó {}": "joint {0}",
 "barra {}": "member {0}"
 }

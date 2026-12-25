@@ -126,12 +126,14 @@ def de_projeto(s: dict, nome: str | None = None) -> dict:
     retangular, cantoneira, U…) = as recalculadas pelas dimensões, sem raio de concordância (A, I, J, S, Z, Cw).
     24/dez: W200X26.6-GERDAU com Z e J do catálogo dava razão 7 % abaixo da do SAP2000 (contra a segurança).
     Perfil I (conferido contra o SAP2000 26: W Gerdau igual a 0,01 %) e tubo retangular Box/Tube (24/dez: tubo do
-    catálogo com raio — A −2,2 %, Z −3,3 % — dava razão 3 % acima da do SAP2000); U, cantoneira e tubo circular
-    continuam com as do catálogo até serem conferidos (no catálogo do SOLIDWORKS a mudança passaria de 50 % em U).
+    catálogo com raio — A −2,2 %, Z −3,3 % — dava razão 3 % acima da do SAP2000); U fora da biblioteca pelas
+    dimensões (u_pelas_dimensoes, erros-10); cantoneira e tubo circular continuam com as do catálogo.
     Decisão do usuário (24/dez): perfil de MESA INCLINADA (I americano, S, IPN, J, RSJ…) e cartola/telha ficam com as
     propriedades do catálogo (o SAP2000 os superestima, a razão do pilar cairia até 57 %) — ver fora_do_sap."""
     if isinstance(s, dict) and s.get("Shape") == "Box/Tube" and not s.get("FromFile"):
         return _box_de_projeto(s)
+    if isinstance(s, dict) and s.get("Shape") == "Channel":
+        return u_pelas_dimensoes(s, nome)
     if not isinstance(s, dict) or s.get("Shape") != "I/Wide Flange" or fora_do_sap(s, nome):
         return s
     from nucleo.edicao.exportar_sap import secao_para_sap
@@ -145,6 +147,61 @@ def de_projeto(s: dict, nome: str | None = None) -> dict:
     out.update({k: p[k] for k in ("Area", "I33", "I22", "TorsConst", "AS2", "AS3", "S33Top", "S33Bot", "S22Left",
                                   "S22Right", "Z33", "Z22", "Cw", "S33", "S22") if k in p})
     return out
+
+
+CHAVES_U = ("Area", "I33", "I22", "TorsConst", "AS2", "AS3", "S33Top", "S33Bot", "S22Left", "S22Right", "Z33", "Z22",
+            "Cw")
+
+
+def u_pelas_dimensoes(s: dict, nome: str | None = None) -> dict:
+    """U (Channel) como o SAP2000 o tem: fora da biblioteca AISC16M, o SAP2000 calcula TODAS as propriedades pelas
+    dimensões (t3, t2, tf, tw; sem raio de concordância, mesas de espessura constante) — na análise e no
+    dimensionamento. Decisão do usuário (erros-10, 25/dez): o U de catálogo fora da biblioteca (UPE, UPN, PFC,
+    Gerdau, SOLIDWORKS, C150 com outro nome…) fica com essas propriedades, sem modificador (JMod = A2Mod = 1,
+    acoplamento cortante–torção de sempre). Antes ficava com as do catálogo e ia para o SAP2000 com modificadores
+    (JMod 1,1–1,26; dimensionamento do SAP2000 pelas dimensões: razão 1,7 % fora no pórtico de UPE200, I22 até
+    ±50 % nas famílias do SOLIDWORKS). Não mudam: perfil da biblioteca (FromFile), seção própria (Meus perfis,
+    editada, composta — e a paramétrica já é a das dimensões), cartola/telha (fora_do_sap). Devolve s ou a cópia."""
+    if not elegivel_u(s, nome):
+        return s
+    from nucleo.edicao.secoes import secao_parametrica
+    try:
+        p = secao_parametrica("x", "C", "-", _f(s, "t3"), _f(s, "t2"), _f(s, "tf"), _f(s, "tw"))
+    except ValueError:
+        return s
+    if all(abs(_f(s, k) - p[k]) <= 1e-6 * abs(p[k]) for k in CHAVES_U if p[k]):
+        return s                                            # já é (U paramétrico, arquivo do SAP2000): intacta
+    out = dict(s)
+    out.update({k: p[k] for k in CHAVES_U})
+    for k, v in (("S33", p["S33Top"]), ("S22", min(p["S22Left"], p["S22Right"]))):
+        if k in out:
+            out[k] = v
+    return out
+
+
+def elegivel_u(s: dict, nome: str | None = None) -> bool:
+    """U que o SAP2000 calcula pelas dimensões e que o programa passa a calcular igual (u_pelas_dimensoes)."""
+    if not isinstance(s, dict) or s.get("Shape") != "Channel" or s.get("Composto") or s.get("Editado"):
+        return False
+    from nucleo.edicao.exportar_sap import da_biblioteca
+    nm = str(s.get("Perfil") or nome or s.get("SectionName") or "")
+    if da_biblioteca(nm, s) or fora_do_sap(s, nome) or familia(s, nome).endswith("(Meus perfis)"):
+        return False
+    return props_sap(s) is not None
+
+
+def nota_u(m) -> str:
+    """Linha da memória/relatório: U de catálogo fora da biblioteca calculados pelas dimensões ("" se o modelo não
+    tem; o U paramétrico, sem perfil de catálogo, já era o das dimensões e não entra)."""
+    nomes = sorted(k for k, s in (getattr(m, "secoes", None) or {}).items() if elegivel_u(s, k) and familia(s, k))
+    if not nomes:
+        return ""
+    return NOTA_U.format(", ".join(nomes[:8]) + (" …" if len(nomes) > 8 else ""))
+
+
+NOTA_U = ("Perfis U fora da biblioteca do SAP2000 ({}): propriedades (A, I, J, S, Z, Cw e áreas de cortante) "
+          "calculadas pelas dimensões da seção, sem raios de concordância, como no SAP2000 — na análise e na "
+          "verificação.")
 
 
 def _box_de_projeto(s: dict) -> dict:

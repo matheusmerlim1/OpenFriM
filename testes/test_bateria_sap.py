@@ -22,6 +22,8 @@ from testes import bateria_sap_modelos as BM
 from testes import bateria_sap_util as BU
 
 SAP = json.loads((Path(__file__).with_name("bateria_sap_valores.json")).read_text(encoding="utf-8"))
+# trelica_u_*: C100X10.8/C75X6.1 com outro nome (fora da biblioteca) — desde a erros-10 pelas dimensões, como o SAP2000;
+# valores do SAP2000 refeitos sem modificadores (25/dez)
 TOL = {"trelica_l_1": 0.01, "releases_mola": 0.006, "trelica_u_1_7": 0.01, "trelica_u_2_8": 0.01}
 
 

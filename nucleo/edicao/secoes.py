@@ -130,6 +130,8 @@ def normalizar_como_sap(s: dict) -> dict:
                      Z22=e["Z"])
     elif forma == "Channel" and float(s.get("t2") or 0) > 0 and float(s.get("tf") or 0) > 0:
         s["AS3"] = as3_sap("C", float(s["t2"]), float(s["tf"]))
+        from nucleo.sap.props_sap import u_pelas_dimensoes      # U fora da biblioteca: tudo pelas dimensões
+        s.update(u_pelas_dimensoes(s, str(s.get("SectionName", ""))))   # (erros-10; arquivo de antes: catálogo)
     return s
 
 
@@ -272,8 +274,13 @@ def secao_para(m, perfil: str, material: str | None = None) -> str:
 
 
 def secao_catalogo(perfil: str, material: str) -> dict:
-    """Seção com as propriedades tabeladas (com raios de concordância; SOLIDWORKS: calculadas pelo contorno)."""
-    return secao_de_entrada(catalogo()[perfil], perfil, material)
+    """Seção com as propriedades tabeladas (com raios de concordância; SOLIDWORKS: calculadas pelo contorno); U fora
+    da biblioteca do SAP2000 com as das dimensões, como o SAP2000 (props_sap.u_pelas_dimensoes)."""
+    s = secao_de_entrada(catalogo()[perfil], perfil, material)
+    if s.get("Shape") == "Channel":                  # U fora da biblioteca do SAP2000: pelas dimensões (erros-10)
+        from nucleo.sap.props_sap import u_pelas_dimensoes
+        s = u_pelas_dimensoes(s, perfil)
+    return s
 
 
 def secao_de_entrada(p: dict, perfil: str, material: str) -> dict:

@@ -153,6 +153,8 @@ def flexao_forte(sec: Secao, E, G, Fy, Lb, Cb) -> tuple[float, dict]:
     Mp = Fy * sec.Zx
     if sec.forma == "Pipe":
         dt = sec.d / sec.tw
+        if dt <= 2.0 + 1e-9:        # barra redonda MACIÇA: F11-1, Mn = Mp ≤ 1,6·My (o SAP2000 a dimensiona como
+            return min(Mp, 1.6 * Fy * sec.Sx), {"eq": "F11-1"}       # Circle; Z/S = 1,70 → −6 %; erros-10)
         if dt <= 0.07 * E / Fy:
             return Mp, {"eq": "F8-1"}
         if dt <= 0.31 * E / Fy:

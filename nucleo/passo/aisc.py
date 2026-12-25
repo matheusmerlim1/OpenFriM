@@ -97,8 +97,15 @@ def flambagem_aisc(doc, sec, E, nu, Fy, L, Cb, norma="AISC 360-16", metodo="ASD"
     Mp = Fy * sec.Zx
     if sec.forma == "Pipe":
         dt = sec.d / sec.tw
-        _eq(doc, f"D/t = {_n(dt, 1)}; 0.07*E/F.y = {_n(0.07 * E / Fy, 1)}; 0.31*E/F.y = {_n(0.31 * E / Fy, 1)}")
-        if dt <= 0.07 * E / Fy:
+        if dt <= 2.0 + 1e-9:                               # barra redonda maciça (F11-1; erros-10)
+            Mn = min(Mp, 1.6 * Fy * sec.Sx)
+            _eq(doc, f"M.n = M.p = F.y*Z = {_n(Mp / 1e6, 2)}'kN*'m <= 1.6*F.y*S = "
+                     f"{_n(1.6 * Fy * sec.Sx / 1e6, 2)}'kN*'m → M.n = {_n(Mn / 1e6, 2)}'kN*'m", "  (F11-1, barra maciça)")
+        else:
+            _eq(doc, f"D/t = {_n(dt, 1)}; 0.07*E/F.y = {_n(0.07 * E / Fy, 1)}; 0.31*E/F.y = {_n(0.31 * E / Fy, 1)}")
+        if dt <= 2.0 + 1e-9:
+            pass
+        elif dt <= 0.07 * E / Fy:
             Mn = Mp
             _eq(doc, f"M.n = M.p = F.y*Z = {_n(Fy, 1)}*{_n(sec.Zx, 0)}/10^6 = {_n(Mn / 1e6, 2)}'kN*'m", "  (F8-1)")
         elif dt <= 0.31 * E / Fy:

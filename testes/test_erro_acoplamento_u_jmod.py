@@ -43,6 +43,8 @@ def _balanco(F, H, mud, nome, perfil="C150X12.2"):
     m = _base(0.0)
     _sec(m, nome, perfil)
     m.secoes[nome].update(mud)
+    if nome != perfil:
+        _como_catalogo(m, nome)
     a, b = NB.adicionar_no(m, 0, 0, 0), NB.adicionar_no(m, 0, 0, H)
     NB.adicionar_barra(m, a, b, nome)
     m.restricoes[a] = FIXO
@@ -50,6 +52,16 @@ def _balanco(F, H, mud, nome, perfil="C150X12.2"):
     p.nos.append((b, np.array(F, float)))
     m.padroes["P"] = p
     _combo(m, [("P", 1.0)])
+    return m
+
+
+def _como_catalogo(m, nome):
+    """C150 com outro nome: o SAP2000 rodou o .$2k de antes da erros-10 (dimensões + modificadores = catálogo). Desde
+    a erros-10 o U fora da biblioteca é o das dimensões; aqui o mesmo .$2k, com os modificadores explícitos na seção
+    (JMod ≠ 1 — o que estes testes conferem)."""
+    from nucleo.sap.props_sap import modificadores, props_sap, u_pelas_dimensoes
+    s = m.secoes[nome]
+    m.secoes[nome] = dict(u_pelas_dimensoes(s, nome), **modificadores(s, props_sap(s)))
     return m
 
 
@@ -99,6 +111,6 @@ def test_flambagem_com_k_nao_definida_densa_e_esparsa(monkeypatch):
     lam = {}
     for g in (600, 10):
         monkeypatch.setattr(S, "GDL_ESPARSO", g)
-        lam[g] = BU.resultados_of(B.portico_u(), Path(tempfile.mkdtemp()), True)["lambda"]
+        lam[g] = BU.resultados_of(_como_catalogo(B.portico_u(), "U"), Path(tempfile.mkdtemp()), True)["lambda"]
     assert lam[600] == pytest.approx([5.83906553139009, 9.331329039020853, 20.420596122129684], rel=2e-3)
     assert lam[10] == pytest.approx(lam[600], rel=1e-5)
