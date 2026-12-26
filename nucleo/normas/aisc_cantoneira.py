@@ -4,7 +4,7 @@ cantoneiras — antes a cantoneira era analisada mas ficava sem verificação).
 - Tração: D2 (escoamento da seção bruta, Fy·Ag; ruptura da seção líquida depende da ligação — não verificada).
 - Compressão: E3 no eixo principal fraco (r = rz, K = 1) e E4 (flexo-torção nos eixos principais, menor raiz da
   E4-4), como o SAP2000 — sem a E5 (esbeltez efetiva de cantoneira ligada por uma aba, que o SAP2000 não usa).
-  Aba esbelta: E7 (c1 = 0,22, c2 = 1,49).
+  Aba esbelta: E7 (c1 = 0,22, c2 = 1,49). Cw na E4 = t³·(b'³ + d'³)/36 (erros-19).
 - Flexão nos eixos PRINCIPAIS (o momento M2/M3 da análise é projetado em w e z pelo I23): F10-1 escoamento 1,5·My,
   F10-2/3 flambagem lateral no eixo maior (abas iguais: Mcr = 9·E·A·rz·t·Cb/(8·Lb); abas desiguais: F10-5 com βw = 0,
   aproximação) e F10-6/7 flambagem local da aba (Sc = módulo elástico até a ponta).
@@ -17,7 +17,9 @@ import math
 import numpy as np
 
 from nucleo.normas.aisc360_16 import _fcr_flexao as _fcr   # E3-2/E3-3 (a mesma de lá)
-from nucleo.normas.aisc_esbeltez import C2_MESA      # c2 = (1 − √(1 − 4·0,22))/0,44, como o SAP2000 (erros-18)
+# c2 da E7.1 na cantoneira simples = 1,49 da Tab. E7.1, como o SAP2000 26 (erros-19: com a expressão exata — 1,485, a
+# do I/U soldado, erros-18 — o Pc das abas esbeltas ficava 0,2 % abaixo do SAP2000 em todas as seis cantoneiras)
+C2_CANTONEIRA = 1.49
 
 
 def _contorno(sec):
@@ -48,6 +50,16 @@ def principais(sec, I23: float):
     return out
 
 
+def cw_cantoneira(sec) -> float:
+    """Cw da cantoneira: o da seção, ou t³·(b'³ + d'³)/36 com as abas pela linha média (b' = b − t/2) — o SAP2000 26
+    põe esse Cw na E4 (erros-19: com Cw = 0 o Fe da flexo-torção saía 2 a 13 % abaixo, mais nas abas largas e curtas,
+    e o Pc das abas esbeltas até 8 % abaixo do SAP2000)."""
+    if sec.Cw:
+        return sec.Cw
+    d, b, tf, tw = sec.d, sec.bf or sec.d, sec.tf or sec.tw, sec.tw or sec.tf
+    return (tw ** 3 * (d - tf / 2) ** 3 + tf ** 3 * (b - tw / 2) ** 3) / 36
+
+
 def _fe_flexo_torcao(sec, E, G, L, eixos) -> float:
     """Fe de flexo-torção (E4-4: menor raiz da cúbica; abas iguais = E4-3) nos eixos principais, com KL = L nos dois
     (o máximo de L22 e L33, como o SAP2000) e o centro de cisalhamento no encontro das linhas médias das abas."""
@@ -63,7 +75,7 @@ def _fe_flexo_torcao(sec, E, G, L, eixos) -> float:
     A = sec.A
     ro2 = xo ** 2 + yo ** 2 + (Iw + Iz) / A
     Fex, Fey = math.pi ** 2 * E * Iw / (A * L ** 2), math.pi ** 2 * E * Iz / (A * L ** 2)
-    Fez = (math.pi ** 2 * E * (sec.Cw or 0.0) / L ** 2 + G * sec.J) / (A * ro2)
+    Fez = (math.pi ** 2 * E * cw_cantoneira(sec) / L ** 2 + G * sec.J) / (A * ro2)
     cx, cy = xo ** 2 / ro2, yo ** 2 / ro2
     # (F − Fex)(F − Fey)(F − Fez) − F²(F − Fey)·cx − F²(F − Fex)·cy = 0
     p = np.polysub(np.polymul(np.polymul([1, -Fex], [1, -Fey]), [1, -Fez]),
@@ -87,7 +99,7 @@ def compressao(sec, E, Fy, L, rz, G=None, eixos=None) -> tuple[float, dict]:
     for b, t in ((sec.d, sec.tw), (sec.bf, sec.tf)):              # E7.1 elementos não enrijecidos (abas)
         lam = b / t
         if lam > lam_r * math.sqrt(Fy / Fcr):
-            Fel = (C2_MESA * lam_r / lam) ** 2 * Fy
+            Fel = (C2_CANTONEIRA * lam_r / lam) ** 2 * Fy
             be = b * (1 - 0.22 * math.sqrt(Fel / Fcr)) * math.sqrt(Fel / Fcr)
             Ae -= (b - be) * t
     dc = {"Fe": Fe, "Fcr": Fcr, "Ae": Ae, "modo": modo, "KL/r": klr}
