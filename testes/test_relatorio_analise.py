@@ -2,6 +2,7 @@ from pathlib import Path
 """Relatório da análise em Word, SMath e PowerPoint (09/dez: "botão relatório, com a opção de gerar um relatório em
 word e smath sobre a análise; opção de gerar um power point com imagens da análise")."""
 import os
+import re
 import xml.etree.ElementTree as ET
 
 import pytest
@@ -10,6 +11,14 @@ from nucleo import relatorio_analise as R
 from testes.test_resultados_tensao import L, P, SEC, _balanco
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+GUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+
+
+def sem_notacao_cientifica(xml: str) -> bool:
+    """Nenhum número em notação científica ("1e-05") — fora dos GUID do arquivo (o <id> do SMath é uuid4 novo a cada
+    relatório: "…e-0…" em ~0,8 % deles; erros-16, a falha "de vez em quando" de test_word_smath_pptx)."""
+    x = GUID.sub("", xml)
+    return "e-0" not in x and "e+0" not in x
 
 
 def test_resumo_tem_maximos_e_barra_critica(tmp_path):
@@ -36,7 +45,7 @@ def test_word_smath_pptx(tmp_path):
     raiz = ET.parse(sm).getroot()                                      # XML válido
     xml = sm.read_text(encoding="utf-8")
     assert "SMath" in xml and "σ" in xml and "f.y" in xml and ">MPa<" in xml
-    assert "e-0" not in xml and "e+0" not in xml                         # sem notação científica nos números
+    assert sem_notacao_cientifica(xml)                                   # sem notação científica nos números
     assert len(list(raiz.iter())) > 50
     import pyvista as pv
     png = tmp_path / "i.png"
