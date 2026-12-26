@@ -270,7 +270,7 @@ def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estaco
     if sec.forma == "Double Angle":                  # dupla cantoneira: E3/E4/E6/E7, F9 (aisc_dupla_cantoneira)
         from nucleo.normas.aisc_dupla_cantoneira import verificar as verificar_2l
         return verificar_2l(sec, E, nu, Fy, L * max(sec.kx, sec.ky, sec.kz), estacoes, fator, Resultado,
-                            _.get("a_conector"))
+                            _.get("a_conector"), edicao)
     if sec.forma == "Box/Tube":                      # tubo retangular: E3/E7, F7, G4, H3 (aisc_tubo_ret)
         from nucleo.normas.aisc_tubo_ret import verificar as verificar_box
         return verificar_box(sec, E, nu, Fy, L, estacoes, fator, Resultado, edicao)
