@@ -102,8 +102,8 @@ class DesenhoMixin(DesenhoModeloMixin):
         if resetar_camera or self._sem_camera:
             self.camera(self._camera, pl)
             self._sem_camera = False
-        else:
-            pl.camera_position = cam
+        elif pl is self.vista or not getattr(self, "_camera_depois", False):   # r42: imagem_analise põe a câmera
+            pl.camera_position = cam                                            # de cada ângulo logo depois
         if pl is self.vista and self.vista2 is not None:   # a 2ª vista acompanha (modelo, resultados, tema)
             try:
                 self.vista2.desenhar()

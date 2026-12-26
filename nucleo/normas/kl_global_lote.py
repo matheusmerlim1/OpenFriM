@@ -40,7 +40,7 @@ def _linha(p, cd, s):
         return lin.get(f(cd.nome))
     k, j = int(cd.ini[s]), int(cd.fim[s])
     if getattr(f, "m2", False):                      # ASD 89: Cm por eixo (precisa do M2 das pontas)
-        return f(cd.nome, cd.xs[k:j], cd.M3[k:j], cd.M2[k:j])
+        return f(cd.nome, cd.xs[k:j], cd.M3[k:j], cd.M2[k:j], seg=(cd, s))
     return f(cd.nome, cd.xs[k:j], cd.M3[k:j])
 
 

@@ -245,6 +245,12 @@ def cb(momentos: list[tuple[float, float]], L: float) -> float:
     return min(12.5 * Mmax / (2.5 * Mmax + 3 * MA + 4 * MB + 3 * MC), 3.0)
 
 
+def pares(xs, m3s) -> list:
+    """[(x, M3)] do cb com floats do Python (r42 de tempo): as fatias numpy do lote viravam np.float64 um a um e cada
+    conta do cb saía ~3× mais lenta. float64 do numpy e float do Python fazem as mesmas contas (o mesmo Cb)."""
+    return list(zip(xs.tolist() if hasattr(xs, "tolist") else xs, m3s.tolist() if hasattr(m3s, "tolist") else m3s))
+
+
 def _m_em(xs: list, ms: list, n1: int, x: float):
     """M3 interpolado em x: o 1º trecho [xs[k], xs[k+1]] que contém x (fora de todos: o último valor). Função fora
     do cb (18/dez: era recriada em cada chamada — 265 mil por verificação no modelo grande); a mesma conta."""
@@ -340,7 +346,7 @@ def preparar_lote(sec: Secao, E, nu, Fy, L, metodo: str = "ASD", gama_m: float |
         return (tubo, Pc_c, Pc_t, Mcx, Mcy) + (h1 or H1.NEUTRA) + SEM_TORCAO if Mcx else None
 
     def por_combo(combo, xs, m3s):
-        Cb = cb(list(zip(xs, m3s)), L)
+        Cb = cb(pares(xs, m3s), L)
         return linha(flexao_forte(sec, E, G, Fy, sec.kz * L, Cb)[0], H1.constantes(sec, E, G, Fy, L, Cb, fator,
                                                                                     metodo, gama_m))
     if sec.forma == "Pipe":                          # F8: Mnx não depende do Cb

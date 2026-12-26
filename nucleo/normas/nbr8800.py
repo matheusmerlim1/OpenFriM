@@ -21,7 +21,7 @@ import math
 
 import numpy as np
 
-from .aisc360_16 import Resultado, Secao, cb, eixo_fraco, faixa_momento as _faixa
+from .aisc360_16 import Resultado, Secao, cb, eixo_fraco, faixa_momento as _faixa, pares
 
 GAMA_A1 = {"Normais (γa1 = 1,10)": 1.10, "Excepcionais (γa1 = 1,00)": 1.00}
 
@@ -197,7 +197,7 @@ def preparar_lote(sec: Secao, E, nu, Fy, L, metodo: str = "Normais (γa1 = 1,10)
     if sec.forma == "Pipe":                          # G.2.7: não depende do Cb
         lin = linha(flexao_x(sec, E, G, Fy, sec.kz * L, 1.0, ga1)[0])
         return None if lin is None else (lin, None)
-    return None, lambda combo, xs, m3s: linha(flexao_x(sec, E, G, Fy, sec.kz * L, cb(list(zip(xs, m3s)), L), ga1)[0])
+    return None, lambda combo, xs, m3s: linha(flexao_x(sec, E, G, Fy, sec.kz * L, cb(pares(xs, m3s), L), ga1)[0])
 
 
 def razoes_lote(C, P, Mh, M2, M3):
