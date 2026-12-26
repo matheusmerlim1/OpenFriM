@@ -322,17 +322,21 @@ class MalhaLeve:
         return SR.resolver_1a_arrays(mod, est, restr, self.F.reshape(-1).copy(), self.pres.reshape(-1), self.w,
                                      tmp, tipo, self.dw if self.dw.any() else None)
 
-    def modelo(self):
-        """O Modelo completo da combinação (o mesmo de com_molde), montado uma vez."""
-        if self._modelo is None:
-            mod = self.molde["modelo"].copia()
-            mod.titulo = self.titulo
-            for no, c, r in zip(mod.nos, self.F.tolist(), self.pres.tolist()):
-                no.carga, no.recalque = tuple(c), tuple(r)
-            for b, w, dw, t in zip(mod.barras, self.w.tolist(), self.dw.tolist(), self.temp.tolist()):
-                b.carga_unif, b.carga_var, b.temperatura = tuple(w), tuple(dw), tuple(t)
+    def modelo(self, guardar: bool = True):
+        """O Modelo completo da combinação (o mesmo de com_molde), montado uma vez. guardar=False: o guardado, se
+        houver, ou um novo que não fica na malha leve (r37: flambagem de muitas combinações, ~33 MB cada no galpão
+        de 16 mil elementos)."""
+        if self._modelo is not None:
+            return self._modelo
+        mod = self.molde["modelo"].copia()
+        mod.titulo = self.titulo
+        for no, c, r in zip(mod.nos, self.F.tolist(), self.pres.tolist()):
+            no.carga, no.recalque = tuple(c), tuple(r)
+        for b, w, dw, t in zip(mod.barras, self.w.tolist(), self.dw.tolist(), self.temp.tolist()):
+            b.carga_unif, b.carga_var, b.temperatura = tuple(w), tuple(dw), tuple(t)
+        if guardar:
             self._modelo = mod
-        return self._modelo
+        return mod
 
 
 def completo(mod):
