@@ -191,13 +191,21 @@ class SelecaoMixin:
             pl.add_mesh(pv.line_segments_from_points(np.array(segs).reshape(-1, 3)), color=cor, line_width=6,
                         pickable=False)
 
+    def so_tela(self, pl) -> bool:
+        """pl é o plotter de uma figura (relatório, PowerPoint, "Adicionar figura": plotter próprio com _tema_render):
+        realces que são só da tela (seleção, prévia, item escolhido) não vão para ela (r44)."""
+        return pl is not getattr(self, "vista", None) and getattr(self, "_tema_render", None) is not None
+
     def _realces(self, pl):
-        """Seleção do PropertyManager (laranja) e item escolhido na árvore (ciano)."""
+        """Seleção do PropertyManager (laranja) e item escolhido na árvore (ciano) — só na tela; o içamento (conteúdo
+        do modelo) vai também para as figuras."""
         if not self.proj:
             return
         m = self.proj.sap
         self.cc_desenhar(pl)                                    # painel de cargas e Conferir entradas (17/dez)
         self.ic_desenhar(pl)                                    # Içamento: olhais, CG, gancho e lingas (18/dez)
+        if self.so_tela(pl):
+            return
         nos, barras, cor = [], [], "#ff6d00"
         if self.pm_ativo:
             if self.pm.modo == "area":                         # barras do contorno + prévia das áreas fechadas

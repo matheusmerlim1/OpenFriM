@@ -165,7 +165,7 @@ class CargaCliqueVistaMixin:
         """Seleção (laranja) e prévia (verde, com o valor) do painel de cargas; realce do Conferir entradas."""
         from interface.janela.conferir_entradas import desenhar_destaque
         desenhar_destaque(self, pl)
-        if not self.cc_ativo():
+        if not self.cc_ativo() or self.so_tela(pl):                 # figura: sem seleção/prévia do painel (r44)
             return
         import pyvista as pv
         m, tam = self.proj.sap, self._tam()

@@ -169,7 +169,7 @@ def desenhar_destaque(j, pl):
     d = j.destaque
     if not d or d[0] != "conferir":
         return
-    if pl is not getattr(j, "vista", None) and getattr(j, "_tema_render", None) is not None:
+    if j.so_tela(pl):
         return
     import pyvista as pv
     m = j.proj.sap
