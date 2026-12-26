@@ -124,6 +124,7 @@ class Projeto(ResultadosSAP):
         limpar_estacoes()
         self.__dict__["_versao"] = self.__dict__.get("_versao", 0) + 1    # flamb. em 2º plano (flambagem_fundo)
         self._malhas.clear()
+        self.__dict__.pop("_completos", None)
         self.__dict__["_moldes_conferir"] = True        # r28: os moldes ficam se só as cargas mudaram (_entrada)
         self._cargas.clear()
         self.rodadas.clear()
@@ -166,11 +167,17 @@ class Projeto(ResultadosSAP):
         return self._malhas[combo]
 
     def malha(self, combo: str) -> tuple[Modelo, dict]:
-        """Malha de cálculo da combinação (Modelo completo, guardado; o mapa é o mesmo objeto de mapa())."""
+        """Malha de cálculo da combinação (Modelo completo, guardado; o mapa é o mesmo objeto de mapa()). r36: o
+        completo fica ao lado (_completos, pela malha leve de que saiu) e _entrada continua com a malha leve — antes
+        a trocava pelo completo e, depois de uma 2ª ordem, a 1ª ordem do Verificar norma não ia mais em lote
+        (OpenSees em lote, superposição): 40 processos do OpenSees no andaime."""
         mod, mapa = self._entrada(combo)
-        if isinstance(mod, MalhaLeve):
-            self._malhas[combo] = (mod.modelo(), mapa)
-        return self._malhas[combo]
+        if not isinstance(mod, MalhaLeve):
+            return mod, mapa
+        feito = self.__dict__.setdefault("_completos", {}).get(combo)
+        if feito is None or feito[0] is not mod:
+            feito = self._completos[combo] = (mod, mod.modelo())
+        return feito[1], mapa
 
     def mapa(self, combo: str) -> dict:
         """Mapa SAP → malha da combinação, sem montar o Modelo completo."""
