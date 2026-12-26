@@ -1,0 +1,7 @@
+{
+ "exato": {},
+ "modelos": {
+  "Liberação instável nas duas pontas da barra: {} — o SAP2000 não aceita (a barra não tem rigidez nesse movimento); o programa parte a barra no meio e o nó do meio vira mecanismo. Tire a liberação de uma das pontas.": "Liberación inestable en los dos extremos de la barra: {0} — SAP2000 no la acepta (la barra no tiene rigidez en ese movimiento); el programa divide la barra en el medio y el nudo central se vuelve un mecanismo. Quite la liberación de uno de los extremos.",
+  "Estrutura instável: a carga empurra um mecanismo (nó e GDL: {}) — o GDL não tem rigidez. Como no SAP2000 (\"THE STRUCTURE IS UNSTABLE OR ILL-CONDITIONED\"), essa parcela da carga não entra nos esforços nem nas reações e o deslocamento desse GDL não vale (o SAP2000 mostra ~1e18). Prenda o GDL num apoio ou tire a liberação.": "Estructura inestable: la carga empuja un mecanismo (nudo y GDL: {0}) — el GDL no tiene rigidez. Como en SAP2000 (\"THE STRUCTURE IS UNSTABLE OR ILL-CONDITIONED\"), esa parte de la carga no entra en los esfuerzos ni en las reacciones y el desplazamiento de ese GDL no vale (SAP2000 muestra ~1e18). Fije el GDL en un apoyo o quite la liberación."
+ }
+}

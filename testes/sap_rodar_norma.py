@@ -9,7 +9,8 @@ Regras (o SAP2000 é a referência; ele não pode aparecer na tela do usuário):
 - AISC 360-16/22: SetPreference(3, 2.0) = ASD ou (3, 1.0) = LRFD.
 
     python -P -m testes.sap_rodar_norma <modelo.$2k> <saida.json> "AISC 360-16" [ASD|LRFD] [C1] [flamb]
-    [flamb] (código "nenhum" = só a análise; 6º argumento não vazio = também a flambagem). Saída: {tabela: [registros]} (N, mm) com forças, deslocamentos, reações,
+    [flamb] (código "nenhum" = só a análise; 6º argumento não vazio = também a flambagem). Saída: {tabela:
+    [registros]} (N, mm) com forças, deslocamentos, reações, LOG (avisos do log da análise),
     e todas as tabelas STEEL DESIGN da norma."""
 from __future__ import annotations
 
@@ -43,6 +44,8 @@ def validar(s2k) -> dict:
     m = ler_sap(s2k)
     erros += [f"aviso de leitura: {a}" for a in getattr(m, "avisos", [])]
     erros += [f"modelo: {e}" for e in validar_modelo(m)]
+    from nucleo.liberacoes_instaveis import barras as instaveis      # o SAP2000 recusa ao ler (janela modal)
+    erros += [f"liberação instável na barra {f}: {', '.join(c)}" for f, c in instaveis(m).items()]
     conhecidas = _tabelas_conhecidas()
     erros += [f"tabela desconhecida: {k}" for k in T if k not in conhecidas]
     erros += [f"linha com texto fora de Campo=valor: {ln.strip()[:80]}" for ln in _linhas_tortas(s2k)]
@@ -74,6 +77,17 @@ def _tabelas_conhecidas() -> set:
                                    "MATERIAL PROPERTIES 04 - DESIGN PROPERTIES", "LOAD PATTERN DEFINITIONS"}
 
 
+def _avisos_log(pasta) -> list[str]:
+    """Linhas de aviso do log da análise (.LOG ao lado do .sdb): instabilidade, mal condicionamento, perda de
+    dígitos (erros-22)."""
+    out = []
+    for arq in Path(pasta).glob("*.LOG"):
+        for ln in arq.read_text(encoding="latin-1", errors="replace").splitlines():
+            if any(p in ln.upper() for p in ("WARNING", "INSTAB", "UNSTABLE", "ILL-COND", "DIGITS", "ERROR")):
+                out.append(ln.strip())
+    return out
+
+
 def _filho(s2k, saida, codigo, metodo, combo, flamb=""):
     from nucleo.sap_api import SAP
     saida = Path(saida)
@@ -102,6 +116,7 @@ def _filho(s2k, saida, codigo, metodo, combo, flamb=""):
             (pasta / "sdb").mkdir()
             s.salvar(pasta / "sdb" / "m.sdb")
             m.Analyze.RunAnalysis()
+            T["LOG"] = _avisos_log(pasta / "sdb")
             s._mapa = None
             for k, nome in (("FORCAS", "ELEMENT FORCES - FRAMES"), ("DESLOC", "JOINT DISPLACEMENTS"),
                             ("REACOES", "JOINT REACTIONS")):
