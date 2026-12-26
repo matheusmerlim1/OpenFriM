@@ -29,7 +29,7 @@ def test_figuras_no_lote_iguais_e_feitas_uma_vez_por_modelo(j, tmp_path):
         memo = dict(j._memo_lote)
         assert len(j._plotters_lote) == 1
     assert {"tam", "geo_sap"} <= set(memo) and any(k.startswith("apoios:") for k in memo)
-    assert all(v[0] is j.proj.sap for v in memo.values())
+    assert all(v[0] is j.proj.sap for k, v in memo.items() if not k.startswith("atores:"))   # atores: por chave (r36)
     assert j._memo_lote == {} and j._plotters_lote is None
     for nome, _, _ in seq:
         a, b = _px(tmp_path / f"f_{nome}.png"), _px(tmp_path / f"l_{nome}.png")
