@@ -21,13 +21,15 @@ import numpy as np
 
 
 def molas(b) -> list[tuple[int, float]]:
-    """[(GDL local, k)] das pontas com 0 < k < ∞ (giros θy = 4 / θz = 5 em i, +6 em j)."""
-    return [(base + g, float(k)) for base, lig in ((0, b.lig_i), (6, b.lig_j)) for g, k in ((5, lig.kz), (4, lig.ky))
-            if 0 < k < math.inf]
+    """[(GDL local, k)] das pontas com 0 < k < ∞ (giros θy = 4 / θz = 5 em i, +6 em j; e P/V2/V3/T = 0–3 com a
+    mola de rigidez parcial — erros-22: a mesma condensação, o GDL interno ligado ao do nó pela mola)."""
+    return [(base + g, float(k)) for base, lig in ((0, b.lig_i), (6, b.lig_j))
+            for g, k in ((5, lig.kz), (4, lig.ky), *getattr(lig, "molas_ptv", ())) if 0 < k < math.inf]
 
 
 def tem(mod) -> bool:
-    return any(0 < k < math.inf for b in mod.barras for lig in (b.lig_i, b.lig_j) for k in (lig.kz, lig.ky))
+    return any(0 < k < math.inf for b in mod.barras for lig in (b.lig_i, b.lig_j) for k in (lig.kz, lig.ky)) or \
+        any(lig.molas_ptv for b in mod.barras for lig in (b.lig_i, b.lig_j))
 
 
 def _grande(k: np.ndarray, rel: list[int], ms: list[tuple[int, float]]):

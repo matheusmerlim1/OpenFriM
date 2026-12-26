@@ -68,6 +68,7 @@ class Ligacao:
     mpy: float = np.inf
     empenamento_restrito: bool = False
     soltos: tuple = ()          # GDL locais liberados além dos giros: 0 = P, 1 = V2, 2 = V3, 3 = T (erros-21)
+    molas_ptv: tuple = ()       # ((GDL 0–3, k), …): mola de rigidez parcial em P/V2/V3/T (erros-22)
 
     @property
     def rotulada(self) -> bool:

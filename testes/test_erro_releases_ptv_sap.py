@@ -46,8 +46,8 @@ def test_ligacao_com_gdl_soltos():
     assert lg.soltos == (0, 3) and lg.kz == 0 and lg.ky == float("inf")
     assert lg.zerados() == [5, 0, 3]
     assert _ligacao(("V2I", "V3I")).soltos == (1, 2)
-    with pytest.raises(NotImplementedError):
-        _ligacao(("TI",), {"TI": 1e6})                             # mola só em M2/M3
+    lg = _ligacao(("TI",), {"TI": 1e6})                            # mola em T (erros-22: era NotImplementedError)
+    assert lg.soltos == () and lg.molas_ptv == ((3, 1e6),)
 
 
 def test_outro_motor_roda_no_interno_com_aviso():

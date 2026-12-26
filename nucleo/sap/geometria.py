@@ -60,20 +60,20 @@ def nos_no_meio(m: ModeloSAP, tol: float = 1.0) -> dict[int, list[tuple[float, i
 
 
 def _ligacao(rel: tuple, molas: dict | None = None) -> Ligacao:
-    """Liberações de uma ponta (nomes do SAP2000) → Ligacao. molas = rigidez parcial (Partial Fixity, N·mm/rad) das
-    liberações M2/M3: liberação com mola = ligação semirrígida (k finito); sem mola = rótula (k = 0)."""
+    """Liberações de uma ponta (nomes do SAP2000) → Ligacao. molas = rigidez parcial (Partial Fixity, N·mm/rad; N/mm
+    em P/V2/V3) das liberações: liberação com mola = ligação semirrígida (k finito); sem mola = rótula (k = 0)."""
     if not rel:                               # sem liberação (quase todas): rígida nos dois eixos, sem as contas
         return Ligacao()
     molas = molas or {}
-    soltos = tuple(sorted(GDL_SOLTO[r[:-1]] for r in rel if r[:-1] in GDL_SOLTO))   # P/V2/V3/T (erros-21)
-    com_mola = [r for r in rel if r[:-1] in GDL_SOLTO and float(molas.get(r, 0.0) or 0.0)]
-    if com_mola:
-        raise NotImplementedError(f"mola de rigidez parcial em {', '.join(com_mola)} não suportada (só em M2/M3)")
+    ptv = [r for r in rel if r[:-1] in GDL_SOLTO]                                   # P/V2/V3/T (erros-21)
+    k_ptv = {GDL_SOLTO[r[:-1]]: float(molas.get(r, 0.0) or 0.0) for r in ptv}
+    soltos = tuple(sorted(g for g, kk in k_ptv.items() if kk == 0))
+    mol = tuple(sorted((g, kk) for g, kk in k_ptv.items() if 0 < kk < np.inf))      # rigidez parcial (erros-22)
 
     def k(eixo: str) -> float:
         r = next((r for r in rel if r.startswith(eixo)), None)
         return np.inf if r is None else float(molas.get(r, 0.0) or 0.0)
-    return Ligacao(kz=k("M3"), ky=k("M2"), soltos=soltos)
+    return Ligacao(kz=k("M3"), ky=k("M2"), soltos=soltos, molas_ptv=mol)
 
 
 def angulo_principal(s: dict) -> float:

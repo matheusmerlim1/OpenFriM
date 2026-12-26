@@ -55,7 +55,7 @@ def mecanismo_carregado():
     return m
 
 
-def molas_ptv():
+def molas_ptv(so=None):
     """Para cada mola (P, V2, V3 ou T numa ponta; V2 com M3 juntos): barras a–c (rígida) e c–b (com a mola), de 3 m
     cada, engastadas nas pontas de fora; carga distribuída nas duas direções e força/torsor no nó c."""
     m = _base(0.0)
@@ -64,6 +64,8 @@ def molas_ptv():
     casos = ((("PJ",), {"PJ": 5.0e4}), (("V2J",), {"V2J": 2.0e3}), (("V3I",), {"V3I": 1.0e3}),
              (("TI",), {"TI": 5.0e7}), (("V2J", "M3J"), {"V2J": 3.0e3, "M3J": 1.0e9}))
     for k, (rel, mola) in enumerate(casos):
+        if so is not None and k not in so:                    # só alguns casos (investigação)
+            continue
         y = 1000.0 * k
         a, c, b = (NB.adicionar_no(m, x, y, 0) for x in (0, 3000, 6000))
         NB.adicionar_barra(m, a, c, "V")
