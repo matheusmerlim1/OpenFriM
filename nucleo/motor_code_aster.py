@@ -52,14 +52,26 @@ def _versao(p: str) -> tuple:
         return (0,)
 
 
+_WHICH: dict = {}                  # (PATH, PATHEXT, pasta atual) → run_aster achado no PATH ou None (tempo r44)
+
+
+def _no_path() -> str | None:
+    """shutil.which dos três nomes (~11 ms: ~700 stat no PATH; cada janela nova perguntava). O PATH do processo não
+    muda sozinho: a resposta fica guardada por (PATH, PATHEXT, pasta atual); achado que sumiu é procurado de novo."""
+    chave = (os.environ.get("PATH", ""), os.environ.get("PATHEXT", ""), os.getcwd())
+    p = _WHICH.get(chave, False)
+    if p is False or (p and not os.path.exists(p)):
+        p = _WHICH[chave] = next((q for q in map(shutil.which, ("run_aster", "run_aster.bat", "as_run")) if q), None)
+    return p
+
+
 def procurar() -> Path | None:
     """run_aster definido pelo usuário, no PATH ou nas pastas de instalação comuns (Windows)."""
     if EXE and Path(EXE).exists():
         return Path(EXE)
-    for nome in ("run_aster", "run_aster.bat", "as_run"):
-        p = shutil.which(nome)
-        if p:
-            return Path(p)
+    p = _no_path()
+    if p:
+        return Path(p)
     for padrao in _PADROES:
         achados = glob.glob(padrao)
         if achados:
