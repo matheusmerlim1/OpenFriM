@@ -19,6 +19,7 @@ import numpy as np
 
 from . import aisc_h1 as H1
 from .aisc_esbeltez import _area_efetiva_alma, _largura_efetiva, _laminado, lr_mesa
+from .aisc_f4 import alma_nao_compacta, flexao_f4_f5
 
 REEXPORTADOS = (_largura_efetiva,)                  # passo a passo (nucleo.passo.aisc) lê por aqui
 OMEGA = {"t": 1.67, "c": 1.67, "b": 1.67, "v": 1.67, "v_laminado_I": 1.50}
@@ -55,7 +56,7 @@ class Secao:
     kz: float = 1.0            # torção / flexo-torção e flambagem lateral com torção (FLT)
     composto: dict | None = None   # perfil composto (General com as partes): CompostoDados (nucleo.normas.composto)
     dis: float = 0.0           # dupla cantoneira: afastamento entre as costas (mm)
-    soldado: bool = False      # U fora da biblioteca do SAP2000: mesa como perfil SOLDADO (Tab. B4.1b caso 11)
+    soldado: bool = False      # I/U fora da biblioteca do SAP2000: mesa como perfil SOLDADO (Tab. B4.1b caso 11)
 
     @property
     def rx(self):
@@ -82,6 +83,8 @@ class Secao:
             sec.composto = dados(s)
         if not sec.Cw and forma == "I/Wide Flange":
             sec.Cw = sec.Iy * (sec.d - sec.tf) ** 2 / 4          # .$2k sem Cw: perfil I duplamente simétrico
+        if forma == "I/Wide Flange":                              # I fora da biblioteca: SOLDADO (erros-14)
+            sec.soldado = not _laminado(s)
         if forma == "Channel":
             # x̄ (centroide a partir das costas da alma) e eo (centro de cisalhamento a partir do eixo da alma)
             b, tf, tw, d = sec.bf, sec.tf, sec.tw, sec.d
@@ -139,7 +142,7 @@ def compressao(sec: Secao, E, G, Fy, L) -> tuple[float, dict]:
 
 
 def flexao_forte(sec: Secao, E, G, Fy, Lb, Cb) -> tuple[float, dict]:
-    """Mnx: F2 (I e U compactos), F3 (mesa não compacta), F8 (tubo)."""
+    """Mnx: F2 (I e U compactos), F3 (mesa não compacta), F4/F5 (I com alma não compacta/esbelta), F8 (tubo)."""
     Mp = Fy * sec.Zx
     if sec.forma == "Pipe":
         dt = sec.d / sec.tw
@@ -150,6 +153,8 @@ def flexao_forte(sec: Secao, E, G, Fy, Lb, Cb) -> tuple[float, dict]:
         if dt <= 0.31 * E / Fy:
             return (0.021 * E / dt + Fy) * sec.Sx, {"eq": "F8-2"}
         return 0.33 * E / dt * sec.Sx, {"eq": "F8-3"}
+    if alma_nao_compacta(sec, E, Fy):                  # I com alma não compacta/esbelta: F4/F5 (erros-14)
+        return flexao_f4_f5(sec, E, Fy, Lb, Cb, 0.38 * math.sqrt(E / Fy), lr_mesa(sec, E, Fy))
     h0 = sec.d - sec.tf
     if sec.forma == "Channel":
         c = h0 / 2 * math.sqrt(sec.Iy / sec.Cw)
@@ -189,7 +194,8 @@ def eixo_fraco(sec: Secao) -> Secao:
     return replace(sec, Ix=sec.Iy, Sx=sec.Sy, Zx=sec.Zy) if sec.conjunto else sec
 
 
-def flexao_fraca(sec: Secao, E, Fy) -> tuple[float, dict]:
+def flexao_fraca(sec: Secao, E, Fy, edicao: int = 16) -> tuple[float, dict]:
+    """Mny pela F6; mesa esbelta Fcr = 0,69·E/λ² (360-16, F6-4) ou 0,70·E/λ² (360-22, como o SAP2000: erros-14)."""
     if sec.forma == "Pipe":
         return flexao_forte(eixo_fraco(sec), E, 0, Fy, 0, 1)
     lam = sec.bf / sec.tf if sec.forma == "Channel" else sec.bf / (2 * sec.tf)
@@ -199,7 +205,7 @@ def flexao_fraca(sec: Secao, E, Fy) -> tuple[float, dict]:
         return Mp, {"eq": "F6-1"}
     if lam <= lr:
         return Mp - (Mp - 0.7 * Fy * sec.Sy) * (lam - lp) / (lr - lp), {"eq": "F6-2"}
-    return 0.69 * E / lam**2 * sec.Sy, {"eq": "F6-3"}
+    return (0.69 if edicao < 22 else 0.70) * E / lam**2 * sec.Sy, {"eq": "F6-3"}
 
 
 def faixa_momento(lam, lp, lr, Mpl, Mr, Mcr_fn, Cb=1.0):
@@ -264,7 +270,7 @@ def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estaco
         return verificar_box(sec, E, nu, Fy, L, estacoes, fator, Resultado, edicao)
     Pnc, dc = compressao(sec, E, G, Fy, L)
     Pnt = Fy * sec.A
-    Mny, dy = flexao_fraca(sec, E, Fy)
+    Mny, dy = flexao_fraca(sec, E, Fy, edicao)
     Pc_c, Pc_t, Mcy = fator("c") * Pnc, fator("t") * Pnt, fator("b") * Mny
     melhor = Resultado()
     for combo, pts in estacoes.items():
@@ -313,7 +319,7 @@ def preparar_lote(sec: Secao, E, nu, Fy, L, metodo: str = "ASD", gama_m: float |
         return None
     G = E / (2 * (1 + nu))
     Pc_c, Pc_t = fator("c") * compressao(sec, E, G, Fy, L)[0], fator("t") * (Fy * sec.A)
-    Mcy = fator("b") * flexao_fraca(sec, E, Fy)[0]
+    Mcy = fator("b") * flexao_fraca(sec, E, Fy, edicao)[0]
     if not (Pc_c and Pc_t):
         return None
     tubo = 1.0 if sec.forma == "Pipe" and not sec.conjunto else 0.0

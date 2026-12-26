@@ -92,14 +92,16 @@ def cm_eixos(xs, m3s, m2s, cm: float) -> tuple[float, float]:
 
 
 def qs_u(sec: Secao, Fy) -> float:
-    """Apêndice B5 (A-B5-1 a A-B5-4): Qs da mesa esbelta do U, como o SAP2000 26 (erros-12, medido em 12 U
-    paramétricos). U SOLDADO (fora da biblioteca, Secao.soldado): b/t entre 95/√(Fy/kc) e 176/√(Fy/kc) →
+    """Apêndice B5 (A-B5-1 a A-B5-4): Qs da mesa esbelta do U e do I (b = bf/2; erros-14, 10 I paramétricos), como
+    o SAP2000 26 (erros-12, medido em 12 U paramétricos). U/I SOLDADO (fora da biblioteca, Secao.soldado): b/t
+    entre 95/√(Fy/kc) e 176/√(Fy/kc) →
     1,293 − 0,00309·(b/t)·√(Fy/kc), acima → 26 200·kc/(Fy·(b/t)²); kc = 4,05/(h/t)^0,46 se h/t > 70, senão 1,0
     (h = d − 2·tf). Laminado: 95/√Fy a 176/√Fy → 1,415 − 0,00437·(b/t)·√Fy, acima → 20 000/(Fy·(b/t)²). Fy em ksi.
-    O SAP2000 aplica o Qs nas tensões de flexão (0,60·Fy·Qs); 1,0 fora do U ou com a mesa não esbelta."""
-    if sec.forma != "Channel" or not sec.tf:
+    O SAP2000 aplica o Qs nas tensões de flexão (0,60·Fy·Qs) e no Fa (o I sem o Qa da alma); 1,0 fora do U/I ou com a
+    mesa não esbelta."""
+    if sec.forma not in ("Channel", "I/Wide Flange") or not sec.tf:
         return 1.0
-    fk, bt = Fy / KSI, sec.bf / sec.tf
+    fk, bt = Fy / KSI, sec.bf / sec.tf if sec.forma == "Channel" else sec.bf / (2 * sec.tf)
     if sec.soldado:
         ht = (sec.d - 2 * sec.tf) / sec.tw
         kc = 4.05 / ht**0.46 if ht > 70 else 1.0
@@ -128,9 +130,7 @@ def fb_x_asd(sec: Secao, E, Fy, Lb, Cb):
             return 0.60 * Fy * qs_u(sec, Fy), "F1-5"
         if compacta:
             return 0.66 * Fy, "F1-1"
-        if lam <= 95 / math.sqrt(fk):
-            return Fy * (0.79 - 0.002 * lam * math.sqrt(fk)), "F1-3"
-        return 0.60 * Fy, "F1-5"
+        return fb_i_nao_compacta(sec, Fy)
     f18 = 12e3 * Cb / (Lb * sec.d / Af) * KSI
     if sec.forma == "Channel":
         return min(f18, 0.60 * Fy * qs_u(sec, Fy)), "F1-8"
@@ -143,9 +143,10 @@ def fb_x_asd(sec: Secao, E, Fy, Lb, Cb):
         f67 = (2 / 3 - fk * lr**2 / (1530e3 * Cb)) * Fy
     else:
         f67 = 170e3 * Cb / lr**2 * KSI
+    teto = 0.60 * Fy * qs_u(sec, Fy)                 # mesa esbelta: 0,60·Fy·Qs (A-B5), como o SAP2000 (erros-14)
     if f67 >= f18:
-        return min(f67, 0.60 * Fy), "F1-6/F1-7"
-    return min(f18, 0.60 * Fy), "F1-8"
+        return min(f67, teto), "F1-6/F1-7"
+    return min(f18, teto), "F1-8"
 
 
 def fb_y_asd(sec: Secao, Fy):
@@ -157,9 +158,25 @@ def fb_y_asd(sec: Secao, Fy):
     lam = sec.bf / (2 * sec.tf)
     if lam <= 65 / math.sqrt(fk):
         return 0.75 * Fy, "F2-1"
-    if lam <= 95 / math.sqrt(fk):
-        return Fy * (1.075 - 0.005 * lam * math.sqrt(fk)), "F2-3"
-    return 0.60 * Fy, "F2-2"
+    f23 = Fy * (1.075 - 0.005 * lam * math.sqrt(fk))   # F2-3 também além de 95/√Fy, ≤ 0,60·Fy·Qs (SAP2000, erros-14)
+    q = qs_u(sec, Fy)
+    return (0.60 * Fy * q, "A-B5 (Qs)") if q < 1.0 and 0.60 * Fy * q < f23 else (f23, "F2-3")
+
+
+def fb_i_nao_compacta(sec: Secao, Fy):
+    """Fb do eixo forte do I com mesa não compacta ou esbelta (Lb ≤ Lc), como o SAP2000 26 (erros-14, 10 I
+    paramétricos): F1-3 (laminado) ou F1-4 (soldado, Fy·(0,79 − 0,002·(bf/2tf)·√(Fy/kc)), kc do Apêndice B5),
+    limitada a 0,60·Fy·Qs quando a mesa é esbelta. A alma não compacta não muda o Fb no SAP2000."""
+    fk, lam = Fy / KSI, sec.bf / (2 * sec.tf)
+    kc = 1.0
+    if sec.soldado:
+        ht = (sec.d - 2 * sec.tf) / sec.tw
+        kc = 4.05 / ht**0.46 if ht > 70 else 1.0
+    f = Fy * (0.79 - 0.002 * lam * math.sqrt(fk / kc))
+    q = qs_u(sec, Fy)
+    if q < 1.0 and 0.60 * Fy * q < f:
+        return 0.60 * Fy * q, "A-B5 (Qs)"
+    return f, ("F1-4" if sec.soldado else "F1-3")
 
 
 def tubo_api(sec: Secao, E, Fy):

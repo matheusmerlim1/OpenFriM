@@ -145,9 +145,9 @@ def flambagem_asd(doc, sec, E, nu, Fy, L, Cb, acrescimo=False, api=False) -> dic
             _eq(doc, f"K*L/r = pi*sqrt(E/F.e) = {_n(klr_ft, 1)}",
                 "  (flexo-torção do U: Fe da E4 da AISC 360 com o K do pórtico, como o SAP2000)")
             klr = klr_ft
-        if Q < 1:
-            _eq(doc, f"Q = Q.s = {_n(Q, 4)}", "  (Apêndice B5: mesa esbelta do U fora da biblioteca do SAP2000, como "
-                "perfil soldado)" if sec.soldado else "  (Apêndice B5: mesa esbelta do U laminado)")
+    if Q < 1:
+        _eq(doc, f"Q = Q.s = {_n(Q, 4)}", "  (Apêndice B5: mesa esbelta do perfil fora da biblioteca do SAP2000, como "
+            "soldado)" if sec.soldado else "  (Apêndice B5: mesa esbelta do perfil laminado)")
     Cc = math.sqrt(2 * math.pi**2 * E / (Q * fy_fa))
     _eq(doc, f"C.c = sqrt(2*pi^2*E/(Q*F.y)) = sqrt(2*pi^2*{_n(E, 0)}/({_n(Q, 4)}*{_n(fy_fa, 1)})) = {_n(Cc, 1)}")
     Fa, eq_a = S.fa_aisc(E, fy_fa, klr, Q)
@@ -188,8 +188,8 @@ def flambagem_asd(doc, sec, E, nu, Fy, L, Cb, acrescimo=False, api=False) -> dic
         _eq(doc, f"F.bx = {_n(Fbx, 1)}'MPa", f"  ({eqx}, ≤ 0,60·Fy)" if Lz > Lc else f"  ({eqx})")
         Fby, eqy = S.fb_y_asd(sec, Fy)
         _eq(doc, f"F.by = {_n(Fby, 1)}'MPa", f"  ({eqy})")
-        if sec.forma == "Channel" and Q < 1:
-            doc.par("U com mesa esbelta: tensões admissíveis de flexão × Qs (0,60·Fy·Qs), como o SAP2000.")
+        if Q < 1:
+            doc.par("Mesa esbelta: tensões admissíveis de flexão ≤ 0,60·Fy·Qs (Apêndice B5), como o SAP2000.")
         out["Fbx"], out["Fby"] = Fbx * k, Fby * k
     if k > 1:
         doc.par("Combinação com carga ambiental de projeto: tensões admissíveis × 4/3 (A5.2 / API 6.1.2).")
