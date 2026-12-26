@@ -114,31 +114,36 @@ def flexao(sec, E, Fy, Lb, Cb, I, S, maior: bool, rz, edicao: int = 16) -> tuple
     meia espessura (também na F10-1); Cb = 1 (em verificar)."""
     My = Fy * S
     Mn, eq = 1.5 * My, "F10-1"
+    info = {"My": My, "S": S, "S_ref": "extrema"}          # o My e o S da equação que governa (passo a passo)
     if maior:
         t = min(sec.tf, sec.tw)
+        ltb = info
         if edicao >= 22 and abs(sec.d - sec.bf) <= 1e-6 * sec.d:
-            My = Fy * sec.Sx
+            ltb = {"My": Fy * sec.Sx, "S": sec.Sx, "S_ref": "geometrico"}
             Mcr = 0.46 * E * sec.d ** 2 * t ** 2 * Cb / Lb
         elif abs(sec.d - sec.bf) <= 1e-6 * sec.d:   # 360-16, abas iguais: como o SAP2000 26 (erros-20)
             from .asd89_formas import eixos_l
-            My = Fy * I / eixos_l(sec)[0][1]                     # S até a ponta da aba na meia espessura
-            Mn = 1.5 * My                                         # F10-1 com o mesmo My (treliça de L, diagonais)
+            Sm = I / eixos_l(sec)[0][1]                          # S até a ponta da aba na meia espessura
+            info = ltb = {"My": Fy * Sm, "S": Sm, "S_ref": "meia"}
+            Mn = 1.5 * Fy * Sm                                    # F10-1 com o mesmo My (treliça de L, diagonais)
             Mcr = 0.46 * E * sec.d ** 2 * t ** 2 * Cb / Lb
         else:
             Iz = sec.A * rz ** 2
             Mcr = 4.9 * E * Iz * Cb / Lb ** 2 * math.sqrt(0.052 * (Lb * t / rz) ** 2)
-        Mltb = min((1.92 - 1.17 * math.sqrt(My / Mcr)) * My, Mn) if My / Mcr <= 1 else \
-            (0.92 - 0.17 * Mcr / My) * Mcr
+        Myl = ltb["My"]
+        Mltb = min((1.92 - 1.17 * math.sqrt(Myl / Mcr)) * Myl, Mn) if Myl / Mcr <= 1 else \
+            (0.92 - 0.17 * Mcr / Myl) * Mcr
         if Mltb < Mn:
-            Mn, eq = Mltb, "F10-2" if My / Mcr <= 1 else "F10-3"
-        My = Fy * S
+            Mn, eq, info = Mltb, "F10-2" if Myl / Mcr <= 1 else "F10-3", ltb
+        info = dict(info, Mcr=Mcr)
     lam = max(sec.d / sec.tw, sec.bf / sec.tf)
     lp, lr = 0.54 * math.sqrt(E / Fy), 0.91 * math.sqrt(E / Fy)
     if lam > lp:
         Mlb = Fy * S * (2.43 - 1.72 * lam * math.sqrt(Fy / E)) if lam <= lr else 0.71 * E / lam ** 2 * S
         if Mlb < Mn:
             Mn, eq = Mlb, "F10-6" if lam <= lr else "F10-7"
-    return Mn, {"eq": eq, "My": My, "I": I, "S": S}
+            info = dict(info, My=Fy * S, S=S, S_ref="extrema")
+    return Mn, {"eq": eq, "I": I, **info}
 
 
 def _m3_sem_ruido(pts) -> list:

@@ -11,6 +11,10 @@ from nucleo.passo.base import _eq, _fator_aisc, _n, _op_fator, _txt_valor
 ROTULO_F10 = {"F10-1": "escoamento, Mn = 1,5·My", "F10-2": "flambagem lateral, Mcr ≥ My",
               "F10-3": "flambagem lateral, Mcr < My", "F10-6": "flambagem local da aba não compacta",
               "F10-7": "flambagem local da aba esbelta"}
+# o S do My que entra no Mn (erros-21: na 360-16 de abas iguais o texto mostrava S até a ponta externa da aba)
+NOTA_S = {"extrema": "  (S até a fibra extrema no eixo principal)",
+          "meia": "  (S até a ponta da aba na meia espessura, como o SAP2000)",
+          "geometrico": "  (S do eixo geométrico, como o SAP2000)"}
 
 
 def flambagem_cantoneira(doc, sec, E, Fy, L, d: dict, norma="AISC 360-16", metodo="ASD") -> dict:
@@ -43,7 +47,9 @@ def flambagem_cantoneira(doc, sec, E, Fy, L, d: dict, norma="AISC 360-16", metod
             continue
         doc.par(f"{k}. Flexão no eixo principal {nome} (F10).", negrito=True)
         _eq(doc, f"M.y = F.y*S.{simb} = {_n(Fy, 1)}*{_n(f['S'], 0)}/10^6 = {_n(f['My'] / 1e6, 2)}'kN*'m",
-            "  (S até a fibra extrema no eixo principal)")
+            NOTA_S.get(f.get("S_ref"), NOTA_S["extrema"]))
+        if f.get("Mcr"):
+            _eq(doc, f"M.cr = {_n(f['Mcr'] / 1e6, 2)}'kN*'m", "  (momento crítico elástico, como o SAP2000)")
         Mc = d.get("Mcx" if chave == "flexao_x" else "Mcy")
         if Mc:
             Mn = Mc / fator("b")
