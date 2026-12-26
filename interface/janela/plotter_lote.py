@@ -17,12 +17,16 @@ custa ~0,3 s (contexto OpenGL) e fechá-lo ~0,14 s: eram 3 criações e 3 fecham
 imagens saem as mesmas (conferido nos usuários simulados: galpão, pórtico e andaime, todas as figuras).
 Rodada 40: o plotter livre não fecha no fim do lote — fica de reserva na janela (j.RESERVA_PLOTTER) para o próximo
 lote (fechar ~0,2 s no fim de cada relatório, criar ~0,3 s + 1º desenho ~0,08 s no seguinte); reservar() cria e
-desenha um enquanto o diálogo do relatório está aberto; liberar() fecha (ao fechar a janela)."""
+desenha um enquanto o diálogo do relatório está aberto; liberar() fecha (ao fechar a janela).
+Rodada 41: antes de fechar um plotter ou mudar o tamanho dele, a leitura de pixels pendente (captura.imagem_depois)
+é entregue."""
 from __future__ import annotations
 
 from contextlib import contextmanager
 
 import pyvista as pv
+
+from interface.janela import captura as CA
 
 
 @contextmanager
@@ -38,6 +42,7 @@ def lote(j):
     try:
         yield
     finally:
+        CA.terminar()
         pool, uso, j._plotters_lote, j._plotters_uso = j._plotters_lote, j._plotters_uso, None, []
         j._memo_lote = {}
         guardar = getattr(j, "RESERVA_PLOTTER", False)
@@ -79,6 +84,7 @@ def liberar(j) -> None:
     """Fecha o plotter de reserva (janela fechando)."""
     reserva = j.__dict__.pop("_plotter_reserva", None) if hasattr(j, "__dict__") else None
     if reserva is not None:
+        CA.terminar()
         reserva[1][0].close()
 
 
@@ -90,6 +96,7 @@ def novo(j, tamanho) -> pv.Plotter:
         return pv.Plotter(off_screen=True, window_size=tamanho)
     uso = j.__dict__.setdefault("_plotters_uso", [])
     if tam not in pool:
+        CA.terminar()                             # r41: a leitura pendente sai antes de fechar/redimensionar
         livre = None
         for t, v in list(pool.items()):           # um tamanho por vez: os livres dos outros tamanhos saem
             if not any(v[0] is p for p in uso):
@@ -115,6 +122,7 @@ def devolver(j, pl) -> None:
     pool = getattr(j, "_plotters_lote", None) or {}
     item = next((v for v in pool.values() if v[0] is pl), None)
     if item is None:
+        CA.terminar()
         pl.close()
         return
     uso = getattr(j, "_plotters_uso", None) or []
@@ -124,6 +132,7 @@ def devolver(j, pl) -> None:
     try:
         zerar(*item)
     except Exception:  # noqa: BLE001 — não voltou ao estado de novo: tira do lote e fecha
+        CA.terminar()
         for k, v in list(pool.items()):
             if v[0] is pl:
                 del pool[k]

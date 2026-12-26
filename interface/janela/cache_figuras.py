@@ -174,6 +174,8 @@ def usar(j, ch: str | None, arq) -> bool:
     """Copia a figura guardada para arq e repõe o que o desenho deixaria (ultima_imagem, faixa). False = não há."""
     if ch is None:
         return False
+    from interface.janela import captura as CA
+    CA.terminar()                                         # r41: a figura cujos pixels ainda vêm da GPU vai já
     from nucleo import png_fundo as PF
     PF.esperar(_meta(j, ch))                              # metadados ainda sendo gravados neste lote (r35)
     e = _na_sessao(j, ch)

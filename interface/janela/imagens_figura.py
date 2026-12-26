@@ -121,11 +121,10 @@ class ImagensFiguraMixin:
                 if self._faixa_fig is not None:           # a faixa mexeu no plotter: o ângulo seguinte desenha de novo
                     desenhado = None
                 from interface.janela import captura as CA   # r35: RGBA (mais rápido); recorte e PNG no 2º plano
-                img = CA.imagem(off)                      # os pixels do screenshot(arq) (vista do array novo)
-                self.ultima_imagem = {"arquivo": str(a), "cab": self._cab_fig, "legenda": self._legenda_dados}
                 from nucleo import png_fundo as PF        # r26: comprimida 1× (arquivo + cache), 2º plano no lote
-                PF.gravar(img, a, CF.destino(self, chs[k]), CF.ao_gravar(self, chs[k]),
-                          preparar=CA.aparada if aparar else CA.continua, copiar=False)
+                gr = (a, CF.destino(self, chs[k]), CF.ao_gravar(self, chs[k]), CA.aparada if aparar else CA.continua)
+                CA.imagem_depois(off, lambda img, g=gr: PF.gravar(img, g[0], g[1], g[2], preparar=g[3], copiar=False))
+                self.ultima_imagem = {"arquivo": str(a), "cab": self._cab_fig, "legenda": self._legenda_dados}
                 CF.guardar(self, chs[k], a)
                 ultimas[k] = (self.ultima_imagem, self._faixa_fig)
                 if desenhado is None:
@@ -161,7 +160,8 @@ class ImagensFiguraMixin:
     def imagens_pptx(self, pasta, combos: list[str], vistas: list[str]) -> list[dict]:
         """Imagens do PowerPoint (_imagens_pptx), com o plotter reaproveitado entre elas (plotter_lote)."""
         from nucleo import png_fundo as PF                # PNG em 2º plano; no fim, todos gravados (r26)
-        with PL.lote(self), PF.lote():
+        from interface.janela import captura as CA       # r41: pixels entregues na captura seguinte
+        with PL.lote(self), PF.lote(), CA.leituras():
             return self._imagens_pptx(pasta, combos, vistas)
 
     def _imagens_pptx(self, pasta, combos: list[str], vistas: list[str]) -> list[dict]:
@@ -187,7 +187,8 @@ class ImagensFiguraMixin:
     def imagens_memoria(self, pasta, combos: list[str], vistas: list[str], **kw) -> dict:
         """Figuras da memória (_imagens_memoria), com o plotter reaproveitado entre elas (plotter_lote)."""
         from nucleo import png_fundo as PF                # PNG em 2º plano; no fim, todos gravados (r26)
-        with PL.lote(self), PF.lote():
+        from interface.janela import captura as CA       # r41: pixels entregues na captura seguinte
+        with PL.lote(self), PF.lote(), CA.leituras():
             return self._imagens_memoria(pasta, combos, vistas, **kw)
 
     def _imagens_memoria(self, pasta, combos: list[str], vistas: list[str], deformada: bool = False,
