@@ -139,7 +139,9 @@ def verificar(sec, E: float, nu: float, Fy: float, L: float, estacoes: dict, fat
     melhor = resultado()
     for combo, pts in estacoes.items():
         Mw_x = [(p["x"], p["M2"] * nw[0] + p["M3"] * nw[1]) for p in pts]
-        Cb = min(cb(Mw_x, L), 1.5)                   # F10: Cb ≤ 1,5 (o SAP2000 limita assim)
+        # F10: Cb ≤ 1,5 (o SAP2000 limita assim); na 360-22 o SAP2000 26 tira o Cb do M3 (eixo geométrico, o mesmo do
+        # S33 da F10-2/F10-3), não do momento no eixo principal maior (erros-18: 13 de 39 barras da treliça de L)
+        Cb = min(cb([(p["x"], p["M3"]) for p in pts] if edicao >= 22 else Mw_x, L), 1.5)
         Mnw, dw = flexao(sec, E, Fy, L, Cb, Iw, Sw, True, rz, edicao)
         Mcw = fator("b") * Mnw
         for p, (_, mw) in zip(pts, Mw_x):
