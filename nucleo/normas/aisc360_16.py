@@ -254,7 +254,7 @@ def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estaco
     fator = _fator(metodo, gama_m)
     if sec.forma == "Angle":                         # cantoneira simples: eixos principais (aisc_cantoneira)
         from nucleo.normas.aisc_cantoneira import verificar
-        return verificar(sec, E, nu, Fy, L * max(sec.kx, sec.ky, sec.kz), estacoes, fator, Resultado, cb)
+        return verificar(sec, E, nu, Fy, L * max(sec.kx, sec.ky, sec.kz), estacoes, fator, Resultado, cb, edicao)
     if sec.forma == "Double Angle":                  # dupla cantoneira: E3/E4/E6/E7, F9 (aisc_dupla_cantoneira)
         from nucleo.normas.aisc_dupla_cantoneira import verificar as verificar_2l
         return verificar_2l(sec, E, nu, Fy, L * max(sec.kx, sec.ky, sec.kz), estacoes, fator, Resultado,
