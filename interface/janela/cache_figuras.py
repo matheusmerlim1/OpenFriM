@@ -23,7 +23,7 @@ from nucleo import cache_disco as CD
 VOLATEIS = {"modificado", "desenhando", "_cab_atual", "_cab_auto", "_faixa_atual", "_lim_camera", "_txt_deformacao",
             "_ponto_ini", "_tag_clique", "_tag_direito", "_procurador", "_w_legenda", "_aquecer", "_threads",
             "_i_pg", "ultima_imagem", "_cache_fig_usadas", "_faixa_fig", "_legenda_dados", "_cab_fig",
-            "_plotters_lote", "_memo_lote", "_plotters_uso",
+            "_plotters_lote", "_memo_lote", "_plotters_uso", "_camera_depois",
             "_solidos_base", "_solidos_conteudo", "_solidos_normais", "_solido_origem",
             "_solidos_fundidos",   # guardados, nunca simples
             # postos por imagem_analise a partir dos parâmetros da figura (já na chave) e zerados no fim: antes da 1ª
@@ -164,8 +164,8 @@ def _chaves(j, combo: str, vista: str, prms: list) -> list:
         from nucleo.idioma import atual as _idioma           # legendas/títulos mudam com o idioma
         comum = (CD.FORMATO, "figura", _idioma(), CD.chave_codigo("nucleo", "interface"), mod,
                  Path(str(proj.arquivo)).name, combo, vista)
-        tela = estado_tela(j)
-        return [CD.hash_conteudo(*comum, p, h_rod, h_aisc, tela) if p else None for p in prms]
+        base = CD.hash_conteudo(*comum, h_rod, h_aisc, estado_tela(j))   # r42: a tela 1× (não 1× por ângulo)
+        return [CD.hash_conteudo(base, p) if p else None for p in prms]
     except CD.NaoHashavel:
         return [None] * len(prms)
 

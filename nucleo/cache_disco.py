@@ -45,6 +45,8 @@ _trava = threading.Lock()
 def chave_codigo(*pastas: str, raiz: Path | None = None) -> str:
     """Hash dos .py do programa nas pastas (relativas à raiz do OpenFriM), sem os que só escrevem texto (SO_TEXTO).
     Sem os fontes (executável congelado), o próprio executável (tamanho e data). Calculado uma vez por execução."""
+    if not raiz and pastas in _codigo:            # r42: sem o Path.resolve() a cada consulta (~0,4 ms, 1× por figura)
+        return _codigo[pastas]
     raiz = Path(raiz) if raiz else Path(__file__).resolve().parent.parent
     if (raiz, pastas) in _codigo:
         return _codigo[(raiz, pastas)]
@@ -62,6 +64,8 @@ def chave_codigo(*pastas: str, raiz: Path | None = None) -> str:
         st = os.stat(sys.executable)
         h.update(f"{sys.executable}:{st.st_size}:{st.st_mtime_ns}".encode())
     _codigo[(raiz, pastas)] = h.hexdigest()
+    if raiz == Path(__file__).resolve().parent.parent:
+        _codigo[pastas] = _codigo[(raiz, pastas)]
     return _codigo[(raiz, pastas)]
 
 

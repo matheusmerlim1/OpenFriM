@@ -106,7 +106,11 @@ class ImagensFiguraMixin:
                 self._camera = cam_antes
                 if not desenhado:
                     off.set_background("white")
-                    self.desenhar(pl=off)
+                    self._camera_depois = True            # r42: a câmera da tela não vai ao plotter (vem a do ângulo)
+                    try:
+                        self.desenhar(pl=off)
+                    finally:
+                        self._camera_depois = False
                     if nos_apoio:
                         self._numeros_apoio(off)
                     desenhado = True
