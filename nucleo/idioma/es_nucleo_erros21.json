@@ -1,0 +1,11 @@
+{
+ "exato": {
+  "  (S até a ponta da aba na meia espessura, como o SAP2000)": "  (S hasta la punta del ala a media espesor, como el SAP2000)",
+  "  (S do eixo geométrico, como o SAP2000)": "  (S del eje geométrico, como el SAP2000)",
+  "  (momento crítico elástico, como o SAP2000)": "  (momento crítico elástico, como el SAP2000)",
+  "  (mesas retangulares, como o SAP2000)": "  (alas rectangulares, como el SAP2000)"
+ },
+ "modelos": {
+  "{}: o modelo tem liberação de força axial, cortante ou torção na ponta de barra (P, V2, V3, T) — rodado no solver interno": "{0}: el modelo tiene liberación de fuerza axial, cortante o torsión en el extremo de barra (P, V2, V3, T) — calculado con el solver interno"
+ }
+}

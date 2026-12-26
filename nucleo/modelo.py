@@ -67,10 +67,16 @@ class Ligacao:
     mpz: float = np.inf         # capacidade (rótula plástica na ligação)
     mpy: float = np.inf
     empenamento_restrito: bool = False
+    soltos: tuple = ()          # GDL locais liberados além dos giros: 0 = P, 1 = V2, 2 = V3, 3 = T (erros-21)
 
     @property
     def rotulada(self) -> bool:
         return self.kz == 0 and self.ky == 0
+
+    def zerados(self) -> list[int]:
+        """GDL locais (0–5) da ponta com rigidez nula: giros (5 = θz, 4 = θy, nessa ordem) e os liberados
+        P/V2/V3/T."""
+        return [g for g, k in ((5, self.kz), (4, self.ky)) if k == 0] + list(self.soltos)
 
 
 @dataclass

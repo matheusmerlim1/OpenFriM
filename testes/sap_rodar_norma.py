@@ -45,10 +45,26 @@ def validar(s2k) -> dict:
     erros += [f"modelo: {e}" for e in validar_modelo(m)]
     conhecidas = _tabelas_conhecidas()
     erros += [f"tabela desconhecida: {k}" for k in T if k not in conhecidas]
+    erros += [f"linha com texto fora de Campo=valor: {ln.strip()[:80]}" for ln in _linhas_tortas(s2k)]
     T2 = ler_tabelas(s2k)
     if {k: len(v) for k, v in T.items()} != {k: len(v) for k, v in T2.items()}:
         erros.append("releitura com contagens diferentes")
     return {"erros": erros, "nos": len(m.juntas), "barras": len(m.barras)}
+
+
+def _linhas_tortas(s2k) -> list[str]:
+    """Registros com pedaço que não é Campo=valor (ex.: Dir=Gravity Projected sem aspas — o leitor do programa
+    descarta o pedaço calado e o SAP2000 lê outra coisa)."""
+    import re
+    par = re.compile(r'(\w+)=("([^"]*)"|\S+)')
+    out = []
+    for ln in Path(s2k).read_text(encoding="utf-8", errors="replace").splitlines():
+        t = ln.strip()
+        if not t or t.startswith(("TABLE:", "File ", "END TABLE DATA")):
+            continue
+        if par.sub("", t).strip() not in ("", "_"):
+            out.append(ln)
+    return out
 
 
 def _tabelas_conhecidas() -> set:
@@ -82,6 +98,8 @@ def _filho(s2k, saida, codigo, metodo, combo):
             for k, nome in (("FORCAS", "ELEMENT FORCES - FRAMES"), ("DESLOC", "JOINT DISPLACEMENTS"),
                             ("REACOES", "JOINT REACTIONS")):
                 T[k] = [x for x in s.tabela(nome) if x.get("OutputCase") == combo]
+            for nome in ("FRAME LOADS - DISTRIBUTED", "FRAME LOADS - POINT"):   # como o SAP2000 leu as cargas
+                T[nome] = s.tabela(nome)
             if codigo != "nenhum":
                 m.DesignSteel.SetCode(codigo)
                 if codigo.startswith("AISC 360"):

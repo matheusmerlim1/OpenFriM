@@ -10,6 +10,8 @@ from nucleo.sap.modelo_sap import ModeloSAP
 from nucleo.sap.constantes import SINAL_ABAS_U
 
 
+# liberação do SAP2000 (sem a ponta I/J) → GDL local da ponta na malha: x' = eixo 1, y' = eixo 2, z' = eixo 3
+GDL_SOLTO = {"P": 0, "V2": 1, "V3": 2, "T": 3}
 _MEIO: dict = {}                 # último resultado de nos_no_meio (montar_mastan roda uma vez por combinação)
 
 
@@ -62,15 +64,16 @@ def _ligacao(rel: tuple, molas: dict | None = None) -> Ligacao:
     liberações M2/M3: liberação com mola = ligação semirrígida (k finito); sem mola = rótula (k = 0)."""
     if not rel:                               # sem liberação (quase todas): rígida nos dois eixos, sem as contas
         return Ligacao()
-    outros = set(rel) - {"M2I", "M3I", "M2J", "M3J"}
-    if outros:
-        raise NotImplementedError(f"liberação {outros} não suportada pelo MASTAN2")
     molas = molas or {}
+    soltos = tuple(sorted(GDL_SOLTO[r[:-1]] for r in rel if r[:-1] in GDL_SOLTO))   # P/V2/V3/T (erros-21)
+    com_mola = [r for r in rel if r[:-1] in GDL_SOLTO and float(molas.get(r, 0.0) or 0.0)]
+    if com_mola:
+        raise NotImplementedError(f"mola de rigidez parcial em {', '.join(com_mola)} não suportada (só em M2/M3)")
 
     def k(eixo: str) -> float:
         r = next((r for r in rel if r.startswith(eixo)), None)
         return np.inf if r is None else float(molas.get(r, 0.0) or 0.0)
-    return Ligacao(kz=k("M3"), ky=k("M2"))
+    return Ligacao(kz=k("M3"), ky=k("M2"), soltos=soltos)
 
 
 def angulo_principal(s: dict) -> float:
