@@ -7,7 +7,8 @@
   "  (Tab. B4.1b caso 15: alma não compacta, F4)": "  (Table B4.1b case 15: noncompact web, F4)",
   "  (Apêndice B5: mesa esbelta do perfil fora da biblioteca do SAP2000, como soldado)": "  (Appendix B5: slender flange of a shape outside the SAP2000 library, as welded)",
   "  (Apêndice B5: mesa esbelta do perfil laminado)": "  (Appendix B5: slender flange of a rolled shape)",
-  "Mesa esbelta: tensões admissíveis de flexão ≤ 0,60·Fy·Qs (Apêndice B5), como o SAP2000.": "Slender flange: allowable bending stresses ≤ 0.60·Fy·Qs (Appendix B5), as in SAP2000."
+  "Mesa esbelta: tensões admissíveis de flexão ≤ 0,60·Fy·Qs (Apêndice B5), como o SAP2000.": "Slender flange: allowable bending stresses ≤ 0.60·Fy·Qs (Appendix B5), as in SAP2000.",
+  "  (seção efetiva, f = 0,60·Fy: mesas no eixo x; almas no eixo y da API — fb e F'e, como o SAP2000)": "  (effective section, f = 0.60·Fy: flanges for the x axis; webs for the API y axis — fb and F'e, as in SAP2000)"
  },
  "modelos": {
   "b/t.f = {}; lambda.r*sqrt(F.y/F.cr) = {}": "b/t.f = {0}; lambda.r*sqrt(F.y/F.cr) = {1}",

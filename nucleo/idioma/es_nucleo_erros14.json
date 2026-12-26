@@ -7,7 +7,8 @@
   "  (Tab. B4.1b caso 15: alma não compacta, F4)": "  (Tab. B4.1b caso 15: alma no compacta, F4)",
   "  (Apêndice B5: mesa esbelta do perfil fora da biblioteca do SAP2000, como soldado)": "  (Apéndice B5: ala esbelta del perfil fuera de la biblioteca del SAP2000, como soldado)",
   "  (Apêndice B5: mesa esbelta do perfil laminado)": "  (Apéndice B5: ala esbelta del perfil laminado)",
-  "Mesa esbelta: tensões admissíveis de flexão ≤ 0,60·Fy·Qs (Apêndice B5), como o SAP2000.": "Ala esbelta: tensiones admisibles de flexión ≤ 0,60·Fy·Qs (Apéndice B5), como el SAP2000."
+  "Mesa esbelta: tensões admissíveis de flexão ≤ 0,60·Fy·Qs (Apêndice B5), como o SAP2000.": "Ala esbelta: tensiones admisibles de flexión ≤ 0,60·Fy·Qs (Apéndice B5), como el SAP2000.",
+  "  (seção efetiva, f = 0,60·Fy: mesas no eixo x; almas no eixo y da API — fb e F'e, como o SAP2000)": "  (sección efectiva, f = 0,60·Fy: alas en el eje x; almas en el eje y de la API — fb y F'e, como el SAP2000)"
  },
  "modelos": {
   "b/t.f = {}; lambda.r*sqrt(F.y/F.cr) = {}": "b/t.f = {0}; lambda.r*sqrt(F.y/F.cr) = {1}",

@@ -19,7 +19,12 @@ def flambagem_asd_formas(doc, sec, E, nu, Fy, L, acrescimo=False, api=False) -> 
         _eq(doc, f"K*L/r = max(L.x/r.x, L.y/r.y) = {_n(klr, 1)}")
         if Q < 1:
             _eq(doc, f"Q = Q.a = {_n(Q, 4)}", "  (Apêndice B5.2: largura efetiva das paredes esbeltas, f = 0,60·Fy)")
-        Fex, Fey = S._fe(E, Lx / sec.rx), S._fe(E, Ly / sec.ry)
+        Am, I33m, _i22, sxm, _s = F.efetiva_box(sec, Fy, False)
+        Aa, _i33, I22a, _s2, sya = F.efetiva_box(sec, Fy, True) if api else (Am, 0, sec.Iy, 0, sec.Sy)
+        Fex, Fey = S._fe(E, Lx / math.sqrt(I33m / Am)), S._fe(E, Ly / math.sqrt(I22a / Aa))
+        if Am < sec.A or (api and Aa < sec.A):
+            _eq(doc, f"S.x,ef = {_n(sxm, 0)}'mm^3; S.y,ef = {_n(sya, 0)}'mm^3",
+                "  (seção efetiva, f = 0,60·Fy: mesas no eixo x; almas no eixo y da API — fb e F'e, como o SAP2000)")
     elif sec.forma == "Angle":
         (_Iw, _cw, _nw), (Iz, _cz, _nz) = F.eixos_l(sec)
         rz = math.sqrt(Iz / sec.A)
@@ -45,8 +50,6 @@ def flambagem_asd_formas(doc, sec, E, nu, Fy, L, acrescimo=False, api=False) -> 
     if sec.forma == "Box/Tube":
         Fb, eq, _classe = F.fb_box(sec, Fy, sec.kz * L, -1.0, 0.0, api)
         _eq(doc, f"F.bx = F.by = {_n(Fb, 1)}'MPa", f"  ({eq}; sem compressão e M1/M2 = −1)")
-        if api and F.sy_api(sec, Fy) < sec.Sy:
-            _eq(doc, f"S.y,ef = {_n(F.sy_api(sec, Fy), 0)}'mm^3", "  (alma esbelta comprimida na largura efetiva, f = Fy)")
     elif sec.forma == "Angle":
         lam = max(sec.d / sec.tw, sec.bf / sec.tf)
         Fb = (0.66 if lam <= 65 / math.sqrt(fk) else 0.60 * Q) * Fy

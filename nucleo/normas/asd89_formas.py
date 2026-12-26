@@ -9,7 +9,8 @@ Tubo retangular (B5.1, F3, Apêndice B5.2):
 - Fb nos dois eixos = 0,66·Fy (F3-1) se compacto, d ≤ 6·bf, tf ≤ 2·tw e Lb ≤ Lc = (1 950 + 1 200·M1/M2)·b/Fy ≥
   1 200·b/Fy (M1/M2 = −1 com o momento do vão maior que o das pontas); senão 0,60·Fy (F3-3).
 - Fa: E2 com Q = Qa (A-B5-11): largura efetiva be = 253·t/√f·[1 − 50,3/((b/t)·√f)] com f = 0,60·Fy nas paredes
-  esbeltas (ASD 89: só as mesas; API: só as almas, largura livre d − 2·tf); API com alma esbelta: S22 efetivo (f = Fy).
+  esbeltas (ASD 89: só as mesas; API: só as almas, largura livre d − 2·tf); fb e F'e com a seção efetiva (f = 0,60·Fy,
+  efetiva_box: mesas no eixo 33, almas no 22 da API; erros-14).
 Cantoneira simples: Fa pela E2 com K·L/rz (eixo principal fraco); flexão nos eixos principais, fb = M/I × distância
 até a ponta da aba (meia espessura) no eixo maior e até o talão no menor; Fb = 0,66·Fy (aba b/t ≤ 65/√Fy) ou 0,60·Fy;
 F'e do eixo maior com o r33 geométrico (como o SAP2000) e do menor com rz; Cm = 1,0 na ASD 89 (0,85 na API).
@@ -58,18 +59,27 @@ def qa_box(sec, Fy, api: bool = False) -> float:
     return max(1.0 - 2 * (b - _be(b, t, 0.60 * Fy)) * t / sec.A, 0.0)
 
 
-def sy_api(sec, Fy) -> float:
-    """API, alma esbelta: módulo elástico do eixo 22 com a alma comprimida na largura efetiva (A-B5-7, f = Fy,
-    trecho tirado do meio da largura livre) — como o SAP2000 (tubo 300×150, tf 6, tw 3: fby igual em 0,01 %)."""
+def efetiva_box(sec, Fy, almas: bool) -> tuple[float, float, float, float, float]:
+    """(A, I33, I22, S33, S22) do tubo retangular com as duas mesas (almas=False) ou as duas almas esbeltas na
+    largura efetiva (A-B5-7, f = 0,60·Fy, trecho tirado do meio da largura livre) — como o SAP2000 26 (erros-14,
+    tubo K4 300×150, tf 3, tw 6): mesas → fb (com compressão) e F'e do eixo 33 (ASD 89: também F'e do 22, com o I22
+    cheio); almas (API) → fb e F'e do eixo 22. Parede não esbelta (b/t ≤ 238/√Fy): seção cheia."""
     rf = math.sqrt(Fy / KSI)
-    h, t, b = sec.d - 2 * sec.tf, sec.tw, sec.bf
-    if h / t <= 238 / rf * (1 + 1e-6):
-        return sec.Sy
-    tira = h - _be(h, t, Fy)
-    A, Iy = sec.A - tira * t, sec.Iy - tira * t * (b / 2 - t / 2) ** 2
-    xc = tira * t * (b / 2 - t / 2) / A                # centroide desloca para o lado da alma tracionada
-    Iy -= A * xc ** 2
-    return Iy / (b / 2 + xc)
+    A, I33, I22 = sec.A, sec.Ix, sec.Iy
+    if almas:
+        b, t, pos = sec.d - 2 * sec.tf, sec.tw, sec.bf / 2 - sec.tw / 2
+    else:
+        b, t, pos = sec.bf - 2 * sec.tw, sec.tf, sec.d / 2 - sec.tf / 2
+    if b / t > 238 / rf * (1 + 1e-6):
+        w = b - _be(b, t, 0.60 * Fy)                    # largura tirada de cada uma das duas paredes
+        A -= 2 * w * t
+        if almas:
+            I22 -= 2 * (w * t * pos ** 2 + w * t ** 3 / 12)
+            I33 -= 2 * t * w ** 3 / 12
+        else:
+            I33 -= 2 * (w * t * pos ** 2 + w * t ** 3 / 12)
+            I22 -= 2 * t * w ** 3 / 12
+    return A, I33, I22, I33 / (sec.d / 2), I22 / (sec.bf / 2)
 
 
 def _razao_m(pts) -> float:
@@ -135,9 +145,14 @@ def verificar_barra(sec, E, nu, Fy, L, estacoes, combos_13=(), cm: float = 0.85,
     fk = Fy / KSI
     if sec.forma == "Box/Tube":
         Q = qa_box(sec, Fy, api)
-        sy_box = sy_api(sec, Fy) if api else sec.Sy
+        Am, I33m, I22m, sx_box, _s22 = efetiva_box(sec, Fy, False)        # mesas efetivas: eixo 33 (erros-14)
+        if api:                                                            # almas efetivas: eixo 22
+            Aa, _i, I22a, _s, sy_box = efetiva_box(sec, Fy, True)
+            r22 = math.sqrt(I22a / Aa)
+        else:
+            sy_box, r22 = sec.Sy, math.sqrt(sec.Iy / Am)
         klr = max(sec.kx * L / sec.rx, sec.ky * L / sec.ry)
-        Fex, Fey = _fe(E, sec.kx * L / sec.rx), _fe(E, sec.ky * L / sec.ry)
+        Fex, Fey = _fe(E, sec.kx * L / math.sqrt(I33m / Am)), _fe(E, sec.ky * L / r22)
     elif sec.forma == "Angle":
         (Iw, cw, nw), (Iz, cz, nz) = eixos_l(sec)
         rz = math.sqrt(Iz / sec.A)
@@ -169,7 +184,8 @@ def verificar_barra(sec, E, nu, Fy, L, estacoes, combos_13=(), cm: float = 0.85,
             if sec.forma == "Box/Tube":
                 Fb, eq_b, classe = fb_box(sec, Fy, sec.kz * L, rm, fa if P < 0 else 0.0, api)
                 Fbx = Fby = Fb
-                fbx, fby = abs(p["M3"]) / sec.Sx, abs(p["M2"]) / (sy_box or 1e-9)
+                # S33 com as mesas efetivas só com compressão (viga sem força normal: S cheio, como o SAP2000)
+                fbx, fby = abs(p["M3"]) / (sx_box if P < 0 else sec.Sx), abs(p["M2"]) / (sy_box or 1e-9)
             elif sec.forma == "Angle":
                 Fbx = Fby = Fb_l
                 eq_b = "F1-1" if Fb_l >= 0.66 * Fy else "F1-5"
