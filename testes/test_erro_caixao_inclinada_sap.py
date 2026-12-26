@@ -2,7 +2,7 @@
 
 1. Tubo retangular e caixão (mesa ≠ alma) em balanço com axial, flexão biaxial e torção juntos: reações,
    deslocamentos, esforços, Pc, Mc nos dois eixos, Vn/Ω e razão (H1-1b / H3-6) iguais na AISC 360-16 ASD e LRFD.
-   (O Cb do caixão aparece 1 no programa e 1,67–3 no SAP2000 — o Mn da F7 não depende dele.)
+   (O Cb do caixão aparecia 1 no programa e 1,67–3 no SAP2000 — igual desde a erros-22: test_erro_cb_caixao_sap.)
 2. Barras inclinadas com carga distribuída em X global (vento), projetada (Grav/X/Y/Z Proj), nos eixos locais 1/2/3
    (trapezoidal parcial) e pontual local: o .$2k escrito como o SAP2000 grava (bateria_sap_erros21.inclinada_s2k)
    dá reações, deslocamentos e esforços iguais. O SAP2000 26 grava a direção projetada como "Grav Proj"/"X Proj".

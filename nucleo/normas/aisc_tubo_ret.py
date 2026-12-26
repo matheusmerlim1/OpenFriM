@@ -193,11 +193,13 @@ def razao_estacao(p: dict, c: dict) -> tuple[float, str, float]:
     return a / 2 + mx + my, "H1-1b", Pc
 
 
-def verificar(sec, E, nu, Fy, L, estacoes, fator, Resultado, edicao: int = 16):
-    """Maior razão entre as estações de todas as combinações (H1-1 ou H3-6), com os detalhes da barra."""
+def verificar(sec, E, nu, Fy, L, estacoes, fator, Resultado, edicao: int = 16, cb=None):
+    """Maior razão entre as estações de todas as combinações (H1-1 ou H3-6), com os detalhes da barra. cb(pares,
+    L) = Cb da F1-1 só para exibir (o Mn da F7 não depende dele), como o SAP2000 26 mostra (erros-22: era 1)."""
     c = capacidades(sec, E, Fy, L, fator, edicao)
     melhor = Resultado()
     for combo, pts in estacoes.items():
+        Cb = cb([(p["x"], p["M3"]) for p in pts], L) if cb and pts else 1.0
         for p in pts:
             r, eq, Pc = razao_estacao(p, c)
             if r > melhor.razao:
@@ -207,6 +209,6 @@ def verificar(sec, E, nu, Fy, L, estacoes, fator, Resultado, edicao: int = 16):
                     "Mry": abs(p["M2"]), "Mcy": c["Mcy"], "Tr": abs(p.get("T", 0.0)), "Tc": c["Tc"],
                     "Vr2": abs(p.get("V2", 0.0)), "Vc2": c["Vc2"], "Vr3": abs(p.get("V3", 0.0)), "Vc3": c["Vc3"],
                     "Vmax": c["Vmax"],
-                    "Cb": 1.0, "compressao": c["compressao"], "flexao_x": c["flexao_x"], "flexao_y": c["flexao_y"],
+                    "Cb": Cb, "compressao": c["compressao"], "flexao_x": c["flexao_x"], "flexao_y": c["flexao_y"],
                     "torcao": c["torcao"], "classe": classe(sec, E, Fy)})
     return melhor

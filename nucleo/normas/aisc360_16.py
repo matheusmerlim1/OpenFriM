@@ -284,7 +284,7 @@ def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estaco
                             _.get("a_conector"), edicao)
     if sec.forma == "Box/Tube":                      # tubo retangular: E3/E7, F7, G4, H3 (aisc_tubo_ret)
         from nucleo.normas.aisc_tubo_ret import verificar as verificar_box
-        return verificar_box(sec, E, nu, Fy, L, estacoes, fator, Resultado, edicao)
+        return verificar_box(sec, E, nu, Fy, L, estacoes, fator, Resultado, edicao, cb)
     Pnc, dc = compressao(sec, E, G, Fy, L)
     Pnt = Fy * sec.A
     Mny, dy = flexao_fraca(sec, E, Fy, edicao)
