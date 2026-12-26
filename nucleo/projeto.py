@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import temporarios_calculo as TC
+from . import reacoes_esparsas as _RE, temporarios_calculo as TC
 from . import cache_disco as CD, motor_code_aster as CA, motor_pynite as PN, opensees as O, pasta_trabalho as PT
 from .conversor_sap import ler_sap
 from .modelo import Modelo, Resultados
@@ -64,6 +64,12 @@ class Rodada:
     log: str = ""
     avisos: list = field(default_factory=list)      # o que a malha de cálculo aproximou (links com mola, gap…)
     atrito: dict = field(default_factory=dict)      # junta → (estado, μ, N, H) dos apoios com atrito (nucleo/atrito)
+
+    def __post_init__(self):
+        """Reações dos passos só nos nós com reação (tempo r44: no galpão grande eram 47 MB quase todos zero)."""
+        for r in self.passos:
+            if isinstance(r, Resultados):
+                _RE.guardar(r)
 
     @property
     def final(self) -> Resultados:
