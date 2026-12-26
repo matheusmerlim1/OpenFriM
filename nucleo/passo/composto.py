@@ -76,8 +76,9 @@ def _chi(e, l0, chi):
         e(f"chi = 0.877/lambda.0^2 = 0.877/{_n(l0, 3)}^2 = {_n(chi, 4)}", "  (λ0 > 1,5)")
 
 
-def _aef(e, sec, E, sigma, cd):
-    """Área efetiva pela largura efetiva (NBR 14762, 9.2.2.1): tabela das paredes e a soma das perdas."""
+def _aef(e, sec, E, sigma, cd, todas: bool = False):
+    """Área efetiva pela largura efetiva (NBR 14762, 9.2.2.1): tabela das paredes e a soma das perdas (todas: cada
+    parede n vezes, como na compressão — CE.area_efetiva_14762)."""
     lin, perdas = [], []
     for p in cd["paredes"]:
         if p["tipo"] not in ("AA", "AL") or not p["t"]:
@@ -88,15 +89,16 @@ def _aef(e, sec, E, sigma, cd):
         lin.append([f"{p['parte'] + 1} – {p['nome']}", p["tipo"], _c(p["b"], 2), _c(p["t"], 3), _c(k, 2), _c(lp, 3),
                     _c(bef, 2)])
         if lp > 0.673:
-            perdas.append((p["b"], bef, p["t"]))
+            perdas.append((p["b"], bef, p["t"], p.get("n", 1) if todas else 1))
     e.doc.tabela(f"Larguras efetivas (σ = {_c(sigma, 1)} MPa)", ["Parede", "Tipo", "b (mm)", "t (mm)", "k", "λp",
                                                                 "bef (mm)"], lin)
     e("lambda.p = (b/t)/(0.95*sqrt(k*E/sigma))", "  (9.2.2.1; AA: k = 4; AL: k = 0,43)")
     e("b.ef = b*(1 - 0.22/lambda.p)/lambda.p", "  (λp > 0,673; senão bef = b)")
-    Aef = CE.area_efetiva_14762(cd["paredes"], sec.A, E, sigma)
+    Aef = CE.area_efetiva_14762(cd["paredes"], sec.A, E, sigma, todas)
     if perdas:
         e(f"A.ef = A - Σ(b - b.ef)*t = {_n(sec.A, 1)} - (" + " + ".join(
-            f"({_n(b, 2)} - {_n(bf, 2)})*{_n(t, 3)}" for b, bf, t in perdas) + f") = {_n(Aef, 1)}'mm^2")
+            (f"{n}*" if n > 1 else "") + f"({_n(b, 2)} - {_n(bf, 2)})*{_n(t, 3)}" for b, bf, t, n in perdas)
+          + f") = {_n(Aef, 1)}'mm^2")
     else:
         e(f"A.ef = A = {_n(Aef, 1)}'mm^2", "  (todas as paredes com λp ≤ 0,673)")
     return Aef
@@ -141,7 +143,7 @@ def flambagem_composto(doc, sec, E, nu, fy, L, Cb, ga1=1.10) -> dict:
         _chi(e, l0, chi)
         sigma = chi * fy
         e(f"sigma = chi*f.y = {_n(chi, 4)}*{_n(fy, 1)} = {_n(sigma, 1)}'MPa")
-        Aef = _aef(e, sec, E, sigma, cd)
+        Aef = _aef(e, sec, E, sigma, cd, todas=True)
         e(f"N.cRd = chi*A.ef*f.y/gamma = {_n(chi, 4)}*{_n(Aef, 1)}*{_n(fy, 1)}/(1.2*1000) = {_n(Nc / 1e3, 2)}'kN",
           "  (9.7.2, γ = 1,20)")
         out["Pc_t"] = sec.A * fy / C.GAMA_14762["t"]

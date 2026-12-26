@@ -68,22 +68,13 @@ def test_interno_igual_ao_sap(tmp_path, nome, combo):
 
 
 @pytest.mark.parametrize("nome,combo", [("gradiente", "C3"), ("mola_ext_temp", "C1"), ("mola_ext_temp", "C2"),
-                                        ("recalque_mola", "C2")])
+                                        ("mola_ext_temp", "C3"), ("recalque_mola", "C2")])
 def test_opensees_igual_ao_sap(tmp_path, nome, combo):
     from nucleo import opensees as O
     if not O.OPENSEES.exists():
         pytest.skip("OpenSees.exe não instalado")
     d = diferencas(_of(nome, tmp_path, combo, "opensees"), SAP[nome][combo])
     assert max(v[0] for v in d.values()) <= 1e-3, d
-
-
-def test_opensees_recusa_temperatura_na_barra_com_mola(tmp_path):
-    """A carga equivalente iria no nó da estrutura, não no nó auxiliar da mola: recusa e indica o interno."""
-    from nucleo import opensees as O
-    if not O.OPENSEES.exists():
-        pytest.skip("OpenSees.exe não instalado")
-    with pytest.raises(ValueError, match="solver interno"):
-        _of("mola_ext_temp", tmp_path, "C3", "opensees")
 
 
 def test_gradiente_lido_e_gravado(tmp_path):

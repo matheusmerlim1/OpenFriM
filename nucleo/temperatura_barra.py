@@ -58,11 +58,12 @@ def tem(mod) -> bool:
     return any(b.temperatura[3] and any(b.temperatura[:3]) for b in mod.barras)
 
 
-def nodais_equivalentes(mod, T4=None) -> tuple[np.ndarray, np.ndarray]:
+def nodais_equivalentes(mod, T4=None, aux: dict | None = None) -> tuple[np.ndarray, np.ndarray]:
     """(F (n, 6) global, f (m, 12) local) da deformação imposta para os motores externos (OpenSees): f = forças de
     engastamento condensadas pelas rótulas e F = −Tᵀ·f nos nós (como nucleo.carga_linear.nodais_equivalentes); os
-    esforços de ponta voltam com + f (carga_linear.corrigir_esforcos). Ponta com mola (nó auxiliar no OpenSees): a
-    carga equivalente iria no nó da estrutura, não no auxiliar — ValueError (o solver interno tem a mola)."""
+    esforços de ponta voltam com + f (carga_linear.corrigir_esforcos). Ponta com mola: a barra termina no nó auxiliar
+    do zeroLength (nucleo.opensees_molas), então a parte dessa ponta vai em aux[(id da barra, 0/1)] (somada), não em
+    F (erros-17; a barra fica sem condensação, a mola está fora dela); aux None com mola → ValueError."""
     from .opensees_molas import tem_mola
     from .solver import _condensa, _k_local, eixos_locais
     T = np.asarray([b.temperatura for b in mod.barras] if T4 is None else T4, float).reshape(-1, 4)
@@ -72,7 +73,7 @@ def nodais_equivalentes(mod, T4=None) -> tuple[np.ndarray, np.ndarray]:
     idx = {no.id: k for k, no in enumerate(mod.nos)}
     for e in np.flatnonzero(E3.any(axis=1)):
         b = mod.barras[e]
-        if tem_mola(b.lig_i) or tem_mola(b.lig_j):
+        if aux is None and (tem_mola(b.lig_i) or tem_mola(b.lig_j)):
             raise ValueError(f"deformação imposta (temperatura) na barra {b.id} com mola na ponta (Partial Fixity): "
                              "use o solver interno")
         s, m = mod.secoes[b.secao - 1], mod.materiais[b.material - 1]
@@ -89,6 +90,15 @@ def nodais_equivalentes(mod, T4=None) -> tuple[np.ndarray, np.ndarray]:
                               rel)
         f[e] = fe
         g = np.kron(np.eye(4), eixos_locais(xi, xj, b.beta)).T @ fe
-        F[idx[b.ni]] -= g[:6]
-        F[idx[b.nj]] -= g[6:]
+        espalhar(F, idx, b, g, aux)
     return F, f
+
+
+def espalhar(F: np.ndarray, idx: dict, b, g: np.ndarray, aux: dict | None) -> None:
+    """F[nó] −= g (12, global) nas duas pontas; ponta com mola e aux dado: em aux[(b.id, 0/1)] (nó auxiliar)."""
+    from .opensees_molas import tem_mola
+    for k, (no, lig) in enumerate(((b.ni, b.lig_i), (b.nj, b.lig_j))):
+        if aux is not None and tem_mola(lig):
+            aux[(b.id, k)] = aux.get((b.id, k), 0.0) - g[6 * k:6 * k + 6]
+        else:
+            F[idx[no]] -= g[6 * k:6 * k + 6]

@@ -26,14 +26,15 @@ MARCA = "OPENFRIM_COMBINACAO"
 
 
 def padrao(ids_nos, restr: np.ndarray, F: np.ndarray, pres: np.ndarray, ids_el, w: np.ndarray,
-           temp: np.ndarray) -> list[str]:
+           temp: np.ndarray, aux: list | None = None) -> list[str]:
     """Linhas do padrão de cargas de opensees.tcl (timeSeries … "}") a partir dos arrays da combinação (F já com
-    as forças nodais equivalentes da carga linear, leve_padrao)."""
+    as forças nodais equivalentes da carga linear, leve_padrao; aux = linhas dos nós auxiliares das molas)."""
     num = O._num                                    # repr(float): com os floats de tolist(), repr direto (o mesmo)
     o = ["timeSeries Linear 1", "pattern Plain 1 1 {"]
     nz = np.flatnonzero((F != 0).any(axis=1))
     for k, v in zip(nz.tolist(), F[nz].tolist()):
         o.append(f"  load {ids_nos[k]} " + " ".join(map(repr, v)))
+    o += aux or []
     for k in np.flatnonzero((restr & (pres != 0)).any(axis=1)):
         for g in range(6):
             if restr[k, g] and pres[k, g]:
@@ -59,13 +60,13 @@ def chave(leve) -> tuple:
     return id(leve.molde), (restr & (leve.pres != 0)).tobytes()
 
 
-def _script(grupo: list, saidas: list[str], base: tuple) -> str:
+def _script(grupo: list, saidas: list[str], base: tuple, nos_aux: dict | None = None) -> str:
     """Script de várias combinações: modelo uma vez; por combinação, padrão + análise (saída própria)."""
     modelo, _, analise, nome_saida = base
     o = list(modelo)
     for k, (leve, sai) in enumerate(zip(grupo, saidas)):
         o.append(f'puts stderr "{MARCA} {k}"')
-        o += leve_padrao(leve)
+        o += leve_padrao(leve, nos_aux)
         resto = [x.replace(f'"{nome_saida}.', f'"{sai}.') for x in analise]   # recorders binários próprios
         if k:                                       # as listas e a análise já existem
             resto = [x for x in resto if not x.startswith(("set NOS ", "set ELS ", "set FIB "))]
@@ -76,22 +77,28 @@ def _script(grupo: list, saidas: list[str], base: tuple) -> str:
     return "\n".join(o) + "\n"
 
 
-def leve_padrao(leve) -> list[str]:
-    """Padrão de cargas da malha leve (com a parte Δw da carga linear nos nós, como opensees.tcl)."""
+def leve_padrao(leve, nos_aux: dict | None = None) -> list[str]:
+    """Padrão de cargas da malha leve (com a parte Δw da carga linear nos nós, como opensees.tcl). nos_aux = os nós
+    auxiliares das molas de ponta do script (opensees.tcl(info=…)): a parte dessas pontas vai neles (erros-17)."""
     geo = leve.geometria()
     F = leve.F
+    paux: dict = {}
     if leve.dw.any():
         from .carga_linear import nodais_equivalentes
-        F = F + nodais_equivalentes(geo, leve.dw)[0]
+        F = F + nodais_equivalentes(geo, leve.dw, aux=paux)[0]
     if (leve.temp[:, :3] * leve.temp[:, 3:4]).any():   # deformação imposta: forças equivalentes (erros-16)
         from .temperatura_barra import nodais_equivalentes as _temp_eq
-        F = F + _temp_eq(geo, leve.temp)[0]
+        F = F + _temp_eq(geo, leve.temp, aux=paux)[0]
+    if paux and nos_aux is None:                    # sem o script: os nós que opensees.tcl dá
+        inf: dict = {}
+        O.tcl(geo, "1a", Path("x.out"), info=inf)
+        nos_aux = inf["aux"]
     from .opensees_rotula import correcao           # carga uniforme em barra rotulada com cortante (como tcl)
     cr = correcao(geo, leve.w)
     if cr is not None:
         F = F + cr[0]
     return padrao([n.id for n in geo.nos], leve.restricoes(), F, leve.pres, [b.id for b in geo.barras],
-                  leve.w, leve.temp)
+                  leve.w, leve.temp, O.linhas_aux(paux, nos_aux) if paux else [])
 
 
 def _ler_leve(arq: Path, leve) -> list:
@@ -103,7 +110,7 @@ def _ler_leve(arq: Path, leve) -> list:
     if (leve.temp[:, :3] * leve.temp[:, 3:4]).any():   # + engaste da deformação imposta (erros-16)
         from .carga_linear import corrigir_esforcos
         from .temperatura_barra import nodais_equivalentes as _temp_eq
-        corrigir_esforcos(res, _temp_eq(leve.geometria(), leve.temp)[1])
+        corrigir_esforcos(res, _temp_eq(leve.geometria(), leve.temp, aux={})[1])
     from .opensees_rotula import correcao
     cr = correcao(leve.geometria(), leve.w)
     if cr is not None:
@@ -117,15 +124,16 @@ def rodar_grupo(grupo: list, nomes: list[str], pasta: Path, secoes_sap: dict | N
     """[(passos, log) ou None] por combinação do grupo (None = rodar sozinha). grupo = malhas leves com a mesma
     chave(); nomes = nomes seguros dos arquivos (Projeto._seguro)."""
     pasta.mkdir(parents=True, exist_ok=True)
-    ref = O.tcl(grupo[0].modelo(), "1a", Path(f"{nomes[0]} - 1a.out"), secoes_sap)
+    info: dict = {}
+    ref = O.tcl(grupo[0].modelo(), "1a", Path(f"{nomes[0]} - 1a.out"), secoes_sap, info=info)
     modelo, pad, analise = partes(ref)
-    if leve_padrao(grupo[0]) != pad:                # garantia: o padrão dos arrays é o do script completo
+    if leve_padrao(grupo[0], info["aux"]) != pad:   # garantia: o padrão dos arrays é o do script completo
         return [None] * len(grupo)
     saidas = [f"{n} - 1a.out" for n in nomes]
     for sai in saidas:                              # resto de uma rodada interrompida não passa por resultado
         OS.apagar(pasta / sai)
     script = pasta / f"{nomes[0]} - 1a - lote.tcl"
-    script.write_text(_script(grupo, saidas, (modelo, pad, analise, saidas[0])), encoding="utf-8")
+    script.write_text(_script(grupo, saidas, (modelo, pad, analise, saidas[0]), info["aux"]), encoding="utf-8")
     try:
         p = subprocess.run([str(O.OPENSEES), script.name], cwd=pasta, capture_output=True, text=True,
                            timeout=timeout)

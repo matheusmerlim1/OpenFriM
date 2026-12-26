@@ -90,7 +90,7 @@ def compressao(sec, E, G, fy, L, frio: bool, ga1: float = 1.10) -> tuple[float, 
         det["aviso"] = av
     if frio:
         chi = _chi(l0)
-        Aef = CE.area_efetiva_14762(cd["paredes"], sec.A, E, chi * fy)
+        Aef = CE.area_efetiva_14762(cd["paredes"], sec.A, E, chi * fy, todas=True)
         g = GAMA_14762["c"]
         det.update(lambda0=l0, chi=chi, Q=Aef / sec.A, Q_det=f"Aef = {Aef:.1f} mm² (9.2.2)", Aef=Aef, gama=g)
         return chi * Aef * fy / g, det

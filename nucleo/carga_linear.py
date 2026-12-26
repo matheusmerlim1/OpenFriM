@@ -88,12 +88,15 @@ def matriz(mod) -> np.ndarray:
     return np.array([getattr(b, "carga_var", (0.0, 0.0, 0.0)) for b in mod.barras], float).reshape(-1, 3)
 
 
-def nodais_equivalentes(mod, dw: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
+def nodais_equivalentes(mod, dw: np.ndarray | None = None, aux: dict | None = None) -> tuple[np.ndarray, np.ndarray]:
     """(F (n, 6) global, f (m, 12) local) da parte Δw de cada elemento: f = fef_var condensada pelas rótulas
     (solver._condensa, como na carga uniforme do interno) e F = −Tᵀ·f somada nos nós — as cargas nodais
     equivalentes para os motores externos (OpenSees, Code_Aster). Ligação semirrígida (mola): sem condensação (a
-    mola fica entre o nó auxiliar e o nó da malha; o erro é o da carga no trecho da mola). dw: (m, 3) ou carga_var."""
+    mola fica entre o nó auxiliar e o nó da malha); com aux (dict) a parte da ponta com mola vai em
+    aux[(id da barra, 0/1)], para o nó auxiliar (erros-17: no nó da malha o momento de engaste não passava pela
+    mola); sem aux, no nó da malha (Code_Aster, sem molas de ponta). dw: (m, 3) ou carga_var."""
     from .solver import _condensa, _k_local, eixos_locais
+    from .temperatura_barra import espalhar
     dw = matriz(mod) if dw is None else np.asarray(dw, float).reshape(-1, 3)
     F = np.zeros((len(mod.nos), 6))
     f = np.zeros((len(mod.barras), 12))
@@ -113,8 +116,7 @@ def nodais_equivalentes(mod, dw: np.ndarray | None = None) -> tuple[np.ndarray, 
         f[e] = fe
         R = eixos_locais(xi, xj, b.beta)
         g = np.kron(np.eye(4), R).T @ fe
-        F[idx[b.ni]] -= g[:6]
-        F[idx[b.nj]] -= g[6:]
+        espalhar(F, idx, b, g, aux)
     return F, f
 
 
