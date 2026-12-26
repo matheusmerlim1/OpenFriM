@@ -149,11 +149,12 @@ def atores(j, pl, nome: str, chave: tuple, fazer) -> None:
         fazer()
         return
     memo = j.__dict__.setdefault("_memo_lote", {})
+    sap = getattr(getattr(j, "proj", None), "sap", None)     # entrada do memo presa ao modelo, como as demais
     g = memo.get("atores:" + nome)
-    if g is not None and g[0] == chave:
-        for k, a in g[1]:
+    if g is not None and g[0] is sap and g[1] == chave:
+        for k, a in g[2]:
             pl.add_actor(a, reset_camera=False, name=k, pickable=bool(a.GetPickable()), render=False)
         return
     antes = dict(pl.renderer.actors)
     fazer()
-    memo["atores:" + nome] = (chave, [(k, a) for k, a in pl.renderer.actors.items() if antes.get(k) is not a])
+    memo["atores:" + nome] = (sap, chave, [(k, a) for k, a in pl.renderer.actors.items() if antes.get(k) is not a])
