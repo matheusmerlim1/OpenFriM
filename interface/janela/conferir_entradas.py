@@ -164,9 +164,12 @@ def destacar(j, item: dict):
 
 
 def desenhar_destaque(j, pl):
-    """Realce do item escolhido no Conferir entradas (magenta: barras grossas e nós grandes)."""
+    """Realce do item escolhido no Conferir entradas (magenta: barras grossas e nós grandes). Só na tela e no print
+    da janela: a figura do relatório/memória (plotter próprio com _tema_render) não o leva (r43 — saía nelas)."""
     d = j.destaque
     if not d or d[0] != "conferir":
+        return
+    if pl is not getattr(j, "vista", None) and getattr(j, "_tema_render", None) is not None:
         return
     import pyvista as pv
     m = j.proj.sap
