@@ -257,28 +257,36 @@ class Relatorio:
     def _figura(self, arq, left: int, topo: int, larg: int) -> tuple[int, int]:
         """Uma região de figura (PNG em base64) com no máximo `larg` px de largura. Devolve (largura, altura).
         r34: o tamanho sai do cabeçalho na hora (a posição das regiões seguintes depende dele); reduzir e comprimir
-        (~15 ms por figura, 800 no relatório do andaime) vai para threads e o texto entra no xml() — os mesmos
-        bytes de antes."""
+        (~15 ms por figura, 800 no andaime) vai para threads e o texto entra no xml() — os mesmos bytes de antes."""
         import io
         from PIL import Image
         from nucleo.png_fundo import tomar
+        from .figuras_antes import tomar as feita_antes
         dados = tomar(arq) or Path(arq).read_bytes()     # r37: o PNG recém-gravado vem da memória (sem antivírus)
-        with Image.open(io.BytesIO(dados)) as im:
-            largura, altura = im.size
-        w = min(larg, largura)
-        h = max(1, round(altura * w / largura))
-        n = self._threads_figura()
-        if n <= 1:
-            interno = _figura_b64(dados, w, h)
+        pre = feita_antes(arq, larg, dados)              # r39: reduzida e comprimida durante o Word
+        if pre is not None:
+            w, h, interno = pre
         else:
-            pend = self._pend
-            while pend and (pend[0].done() or len(pend) >= 2 * n):   # fila curta: os bytes lidos não acumulam
-                pend.popleft().result()
-            interno = self._pool_figura(n).submit(_figura_b64, dados, w, h)
-            pend.append(interno)
+            with Image.open(io.BytesIO(dados)) as im:
+                largura, altura = im.size
+            w = min(larg, largura)
+            h = max(1, round(altura * w / largura))
+            interno = self._comprimir(dados, w, h)
         self._pilha[-1].append(_Regiao(topo, h, interno, left=left, largura=w))
         self._tem_figura = True
         return w, h
+
+    def _comprimir(self, dados: bytes, w: int, h: int):
+        """O texto da região (ou o Future dele, nas threads das figuras)."""
+        n = self._threads_figura()
+        if n <= 1:
+            return _figura_b64(dados, w, h)
+        pend = self._pend
+        while pend and (pend[0].done() or len(pend) >= 2 * n):   # fila curta: os bytes lidos não acumulam
+            pend.popleft().result()
+        fut = self._pool_figura(n).submit(_figura_b64, dados, w, h)
+        pend.append(fut)
+        return fut
 
     def _threads_figura(self) -> int:
         if self._pool is not None:                     # já decidido na 1ª figura

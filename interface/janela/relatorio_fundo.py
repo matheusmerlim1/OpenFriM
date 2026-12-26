@@ -140,8 +140,14 @@ class Relatorio:
     def escrever(self) -> dict:
         """Os documentos (qualquer linha; figura adiada é desenhada na tela)."""
         from nucleo import png_fundo as PF
+        from nucleo.smath import figuras_antes as FA
         with PF.manter():                                  # r37: as figuras recém-gravadas para os três documentos
-            return self._escrever()
+            try:
+                if "smath" in self.saidas and "word" in self.saidas:   # r39: fotos do SMath durante o Word
+                    FA.antecipar(self.analises)
+                return self._escrever()
+            finally:
+                FA.soltar()
 
     def _escrever(self) -> dict:
         from nucleo import memoria_mc, relatorio_analise as R
