@@ -67,7 +67,21 @@ def _texto(shapes, x, y, w, h, txt, tam=11, negrito=False, alinhar=None, nome=No
 def legenda(slide, leg: dict, x, y, h):
     """Escala de cores como formas agrupadas: título, faixas, valores das marcas, '> 1' (fator) e máx./mín.
     r34: a caixa do grupo é recalculada uma vez, no fim (o python-pptx a refazia a cada forma, varrendo todas as
-    anteriores: ~2/3 do tempo do PowerPoint do andaime) — a mesma caixa, que só depende das formas."""
+    anteriores: ~2/3 do tempo do PowerPoint do andaime) — a mesma caixa, que só depende das formas. r38: a escala da
+    mesma forma de uma anterior sai do molde dela (nucleo/pptx_legenda_molde) — o mesmo XML."""
+    from pptx.util import Inches
+    from . import pptx_legenda_molde as LM
+    n = min(int(leg.get("n_cores") or 0) or 16, 24)
+    lo, hi = leg["lo"], leg["hi"]
+    linhas = LM.textos(leg, [(v, t) for v, t in sorted(leg["notas"].items()) if lo - 1e-9 <= v <= hi + 1e-9])
+    chave = LM.forma(leg, n, linhas, x, y, h) if linhas is not None else None
+    if chave is not None:
+        cores, topo, hf = _cores(leg["mapa"], n), y + Inches(0.75), int(h / n)
+        ys = [topo + int((hi - v) / ((hi - lo) or 1) * hf * n) - Inches(0.13) for v in sorted(leg["notas"])
+              if lo - 1e-9 <= v <= hi + 1e-9]
+        g = LM.copiar(slide, chave, linhas, ["%02X%02X%02X" % cores[n - 1 - k] for k in range(n)], ys)
+        if g is not None:
+            return g
     g = slide.shapes.add_group_shape()
     g.name = "Legenda (escala de cores)"
     sh = g.shapes
@@ -77,6 +91,8 @@ def legenda(slide, leg: dict, x, y, h):
     finally:
         del sh._recalculate_extents
         sh._recalculate_extents()
+    if chave is not None:
+        LM.guardar(chave, g)
     return g
 
 
