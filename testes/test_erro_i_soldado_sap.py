@@ -8,7 +8,8 @@ segurança).
   √(Fy/kc))) ≤ 0,60·Fy·Qs com a mesa esbelta; Fb da FLT ≤ 0,60·Fy·Qs; Fby = F2-3 (também além de 95/√Fy) ≤
   0,60·Fy·Qs; Fa com Q = Qs (A-B5-11, sem o Qa da alma).
 Valores do SAP2000 26 em erro_i_soldado_sap.json (pilares em balanço de 10 I paramétricos, curtos e longos).
-Pendente: Pc da AISC 360 0,05–0,2 % acima do SAP2000 (Fe/área efetiva), Fa do I10 (bf > d) 0,2 % acima."""
+Pc da AISC 360 (antes 0,05–0,2 % acima): c2 exato da Tab. E7.1 (erros-18, test_erro_aisc_c2_e7).
+Pendente: Fa do I10 (bf > d) 0,2 % acima."""
 import json
 from pathlib import Path
 
@@ -66,7 +67,7 @@ def test_aisc360_capacidades_e_razoes(of, caso, cod):
         d = r["detalhes"]
         assert d["Mcx"] == pytest.approx(s["Mcx"], rel=1e-4), (b, "Mcx")
         assert d["Mcy"] == pytest.approx(s["Mcy"], rel=1e-4), (b, "Mcy")
-        assert abs(d["Pc"]) == pytest.approx(s["Pc"], rel=2.5e-3), (b, "Pc")       # pendente ≤ 0,21 %
+        assert abs(d["Pc"]) == pytest.approx(s["Pc"], rel=1e-5), (b, "Pc")         # erros-18: c2 exato
         assert r["razao"] == pytest.approx(s["razao"], rel=1.5e-3), (b, "razão")   # antes até −19 %
 
 

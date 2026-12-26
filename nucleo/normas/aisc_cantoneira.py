@@ -17,6 +17,7 @@ import math
 import numpy as np
 
 from nucleo.normas.aisc360_16 import _fcr_flexao as _fcr   # E3-2/E3-3 (a mesma de lá)
+from nucleo.normas.aisc_esbeltez import C2_MESA      # c2 = (1 − √(1 − 4·0,22))/0,44, como o SAP2000 (erros-18)
 
 
 def _contorno(sec):
@@ -86,7 +87,7 @@ def compressao(sec, E, Fy, L, rz, G=None, eixos=None) -> tuple[float, dict]:
     for b, t in ((sec.d, sec.tw), (sec.bf, sec.tf)):              # E7.1 elementos não enrijecidos (abas)
         lam = b / t
         if lam > lam_r * math.sqrt(Fy / Fcr):
-            Fel = (1.49 * lam_r / lam) ** 2 * Fy
+            Fel = (C2_MESA * lam_r / lam) ** 2 * Fy
             be = b * (1 - 0.22 * math.sqrt(Fel / Fcr)) * math.sqrt(Fel / Fcr)
             Ae -= (b - be) * t
     dc = {"Fe": Fe, "Fcr": Fcr, "Ae": Ae, "modo": modo, "KL/r": klr}
