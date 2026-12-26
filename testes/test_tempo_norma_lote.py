@@ -100,6 +100,9 @@ def _antigo(sap, combos, norma, metodo, opc):
         saida[f] = {"secao": b["secao"], "L": L, "Lx": L, "Ly": L, "razao": r.razao, "eq": r.tipo, "combo": r.combo,
                     "estacao": r.estacao, "detalhes": r.detalhes, "metodo": metodo, "norma": norma}
         itens.append((sec, mat["E"], mat["nu"], mat["Fy"], L, f))
+    if norma in ("AISC ASD 1989", "API RP 2A-WSD"):   # fa ≥ F'e sem razão (erros-15): etapa comum, como no lote
+        from nucleo.normas.instavel import marcar
+        marcar(saida)
     if norma.startswith("AISC 360"):                  # cortante (cap. G): etapa comum depois da PMM, como no lote
         LT._cortante(saida, itens, [LT.Combo(n, e, c) for n, e, c in combos], metodo)
     return saida
