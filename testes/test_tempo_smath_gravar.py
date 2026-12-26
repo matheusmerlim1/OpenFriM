@@ -17,8 +17,8 @@ def _relatorio(tmp_path, marca=False):
     r = SR.Relatorio("Figuras & <teste>")
     r.texto("antes — com acento: ação\nduas linhas  com  espaços")
     with r.area("Imagens"):
-        r.imagens([(a, f"vista {k}" + (" @@openfrim-figura-7@@" if marca else "")) for k, a in enumerate(_pngs(tmp_path, 3))],
-                  colunas=2)
+        extra = " @@openfrim-figura-7@@" if marca else ""
+        r.imagens([(a, f"vista {k}{extra}") for k, a in enumerate(_pngs(tmp_path, 3))], colunas=2)
     r.texto("depois")
     return r
 
