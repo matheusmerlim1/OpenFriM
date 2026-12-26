@@ -16,6 +16,17 @@ def _laminado(s: dict) -> bool:
         return True
 
 
+def perfil_s(s: dict) -> bool:
+    """Perfil S (mesas inclinadas) da biblioteca AISC16M: o SAP2000 26 tira o Cw do r_ts da F2 das mesas retangulares
+    (tf·bf³·h0²/24), não da tabela (erros-21; no W/HP ele usa o tabelado)."""
+    from nucleo.edicao.secoes import catalogo
+    nome = str(s.get("SectInFile") or s.get("Perfil") or s.get("SectionName") or "")
+    try:
+        return catalogo().get(nome, {}).get("familia") == "S (AISC)" and _laminado(s)
+    except (OSError, ValueError):
+        return False
+
+
 def lr_mesa(sec, E, Fy) -> float:
     """λr da mesa não compacta na flexão em torno do eixo forte (Tab. B4.1b): laminado 1,0·√(E/Fy) (caso 10);
     U SOLDADO 0,95·√(kc·E/FL), FL = 0,7·Fy, kc = 4/√(h/tw) entre 0,35 e 0,76 (caso 11) — como o SAP2000: o U fora

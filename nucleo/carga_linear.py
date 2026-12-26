@@ -108,8 +108,7 @@ def nodais_equivalentes(mod, dw: np.ndarray | None = None, aux: dict | None = No
         xi, xj = np.array([ni.x, ni.y, ni.z]), np.array([nj.x, nj.y, nj.z])
         L = float(np.linalg.norm(xj - xi))
         fe = fef_var(dw[e], L, phi(m.E, m.G, s.Izz, s.Ayy, L), phi(m.E, m.G, s.Iyy, s.Azz, L))[0]
-        rel = [base + g for base, lig in ((0, b.lig_i), (6, b.lig_j)) for g, k in ((5, lig.kz), (4, lig.ky))
-               if k == 0]
+        rel = [base + g for base, lig in ((0, b.lig_i), (6, b.lig_j)) for g in lig.zerados()]
         if rel:
             k = _k_local(m.E, m.G, s.A, s.Izz, s.Iyy, s.J, L, s.Ayy, s.Azz, s.ysc, s.zsc, s.acop)
             _, fe = _condensa(k, fe, rel)

@@ -16,7 +16,7 @@ TOL_PIVO = 1e-14            # |U_ii| / |A_ii| abaixo disto: coluna dependente da
 # (trecho rígido 30× a maior barra) dá pivô legítimo de 8e-12 × a diagonal (a barra ao lado do trecho rígido) — virava
 # "mecanismo" falso com aviso na 1ª ordem e a flambagem perdia o 1º modo (24/dez, test_erro_flambagem_mecanismo)
 TOL_FORCA = 1e-6            # força nas molas do mecanismo / maior carga: acima disto a carga empurra o mecanismo
-EPS_ESPARSA = 1e-15         # regularização só para localizar os pivôs ~0 na LU esparsa (< TOL_PIVO; não entra na solução)
+EPS_ESPARSA = 1e-15         # regularização só para localizar os pivôs ~0 na LU esparsa (< TOL_PIVO; fora da solução)
 NOMES_GDL = ("UX", "UZ", "UY", "RX", "RZ", "RY")   # GDL da malha (X, Z, −Y) com os nomes do modelo (X, Y, Z)
 
 
@@ -57,11 +57,20 @@ def com_molas(A, idx: np.ndarray, k: np.ndarray):
     return B
 
 
+def _confere(A, x, b) -> bool:
+    """A·x ≈ b (resíduo ≤ 1e-6 × |b|) e x finito: a solução sem molas vale (matriz mal condicionada, não singular)."""
+    x = np.asarray(x)
+    if not np.all(np.isfinite(x)):
+        return False
+    r = np.asarray(A @ x) - np.asarray(b)
+    return float(np.abs(r).max(initial=0.0)) <= 1e-6 * max(float(np.abs(b).max(initial=0.0)), 1e-300)
+
+
 def travado(A, fatorar_fn, reserva=None):
     """Função b → x de A·x = b com os GDL do mecanismo travados por mola (fatorar_fn: A → resolve). Sem mecanismo
-    a localizar ou com carga no mecanismo → numpy.linalg.LinAlgError("Singular matrix"), como antes; reserva = a
-    solução sem molas (fatoração que passou só por arredondamento), usada no lugar do erro. A função devolvida tem
-    .travados (índices em A)."""
+    a localizar → numpy.linalg.LinAlgError("Singular matrix"); com carga no mecanismo: reserva = a solução sem molas
+    (fatoração que passou só por arredondamento) ou, sem ela, a solução com as molas e os GDL empurrados em
+    .empurrados (erros-22, como o SAP2000). A função devolvida tem .travados (índices em A)."""
     idx = np.zeros(0, int)
     B = A
     for _ in range(4):                          # uma passada costuma achar todos; as seguintes só conferem
@@ -79,12 +88,19 @@ def travado(A, fatorar_fn, reserva=None):
     def resolve(b):
         x = base(b)
         f = k.reshape((-1,) + (1,) * (np.ndim(x) - 1)) * np.asarray(x)[idx]
-        if np.abs(f).max(initial=0.0) > TOL_FORCA * max(float(np.abs(b).max(initial=0.0)), 1e-300):
-            if reserva is not None:                             # a carga empurra o "mecanismo": era só mal
-                return reserva(b)                               # condicionado — a solução de antes
-            raise np.linalg.LinAlgError("Singular matrix")      # a carga empurra o mecanismo: instável de verdade
+        fl = np.abs(f).reshape(len(idx), -1).max(axis=1)
+        empurra = fl > TOL_FORCA * max(float(np.abs(b).max(initial=0.0)), 1e-300)
+        if empurra.any() and reserva is not None:               # a carga empurra o "mecanismo": era só mal
+            xr = reserva(b)                                     # condicionado? — a solução de antes, se ela
+            if _confere(A, xr, b):                              # resolve o sistema (erros-22: sem conferir, o
+                return xr                                       # mecanismo com carga saía com ruído ~1e15)
+        # mecanismo exato com carga (erros-22): como o SAP2000 ("THE STRUCTURE IS UNSTABLE OR ILL-CONDITIONED"), a
+        # parcela da carga que empurra o mecanismo fica na mola (não entra nos esforços) e o resto sai igual; o GDL
+        # vai para resolve.empurrados (aviso). Antes: LinAlgError("Singular matrix") até a tela do usuário.
+        resolve.empurrados = idx[empurra].tolist()
         return x
     resolve.travados = idx
+    resolve.empurrados = []
     return resolve
 
 
@@ -97,3 +113,15 @@ def aviso(travados_malha: list[int], nome_no) -> list[str]:
     return [f"Mecanismo sem carga travado pelo programa (nó e GDL: {lista}): o GDL só se move como corpo "
             "rígido (ex.: barra com a torção livre nas duas pontas). Nenhuma carga o empurra, então os resultados "
             "são os do SAP2000; para tirar o aviso, prenda esse GDL num apoio."]
+
+
+def aviso_empurrado(gdl_malha: list[int], nome_no) -> list[str]:
+    """[texto] dos GDL sem rigidez (mecanismo) que recebem carga — erros-22, como o aviso do SAP2000."""
+    if not gdl_malha:
+        return []
+    gdl = [f"{nome_no(i // 6 + 1)} {NOMES_GDL[i % 6]}" for i in sorted(set(gdl_malha))]
+    lista = ", ".join(gdl[:8]) + (f", … (+{len(gdl) - 8})" if len(gdl) > 8 else "")
+    return [f"Estrutura instável: a carga empurra um mecanismo (nó e GDL: {lista}) — o GDL não tem rigidez. Como no "
+            "SAP2000 (\"THE STRUCTURE IS UNSTABLE OR ILL-CONDITIONED\"), essa parcela da carga não entra nos "
+            "esforços nem nas reações e o deslocamento desse GDL não vale (o SAP2000 mostra ~1e18). Prenda o GDL "
+            "num apoio ou tire a liberação."]

@@ -182,7 +182,7 @@ def _liberados(mod: Modelo, molas: bool = False) -> list[tuple]:
     for b in mod.barras:
         rel = []
         for base, lig in ((0, b.lig_i), (6, b.lig_j)):
-            if lig.kz == _INF and lig.ky == _INF:   # rígida (quase todas): nada liberado, sem o laço (rodada 9)
+            if lig.kz == _INF and lig.ky == _INF and not lig.soltos:   # rígida (quase todas): sem o laço (rodada 9)
                 continue
             for gdl, k in ((5, lig.kz), (4, lig.ky)):
                 if k == 0:
@@ -193,6 +193,7 @@ def _liberados(mod: Modelo, molas: bool = False) -> list[tuple]:
                     raise NotImplementedError(f"barra {b.id}: ligação semirrígida (mola k={k:g}) não suportada "
                                               "pelo solver interno — troque o motor para OpenSees (Analisar → Motor), "
                                               "que tem a mola")
+            rel += [base + g for g in lig.soltos]       # P/V2/V3/T liberados (erros-21)
         out.append(tuple(rel))
     return out
 

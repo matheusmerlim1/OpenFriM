@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from . import aisc_h1 as H1
-from .aisc_esbeltez import _area_efetiva_alma, _largura_efetiva, _laminado, lr_mesa
+from .aisc_esbeltez import _area_efetiva_alma, _largura_efetiva, _laminado, lr_mesa, perfil_s
 from .aisc_f4 import alma_nao_compacta, flexao_f4_f5
 
 REEXPORTADOS = (_largura_efetiva,)                  # passo a passo (nucleo.passo.aisc) lê por aqui
@@ -57,6 +57,7 @@ class Secao:
     composto: dict | None = None   # perfil composto (General com as partes): CompostoDados (nucleo.normas.composto)
     dis: float = 0.0           # dupla cantoneira: afastamento entre as costas (mm)
     soldado: bool = False      # I/U fora da biblioteca do SAP2000: mesa como perfil SOLDADO (Tab. B4.1b caso 11)
+    cw_mesas: bool = False     # perfil S da AISC16M: Cw do r_ts pelas mesas retangulares (cw_flt, erros-21)
 
     @property
     def rx(self):
@@ -85,6 +86,7 @@ class Secao:
             sec.Cw = sec.Iy * (sec.d - sec.tf) ** 2 / 4          # .$2k sem Cw: perfil I duplamente simétrico
         if forma == "I/Wide Flange":                              # I fora da biblioteca: SOLDADO (erros-14)
             sec.soldado = not _laminado(s)
+            sec.cw_mesas = perfil_s(s)
         if forma == "Channel":
             # x̄ (centroide a partir das costas da alma) e eo (centro de cisalhamento a partir do eixo da alma)
             b, tf, tw, d = sec.bf, sec.tf, sec.tw, sec.d
@@ -162,7 +164,7 @@ def flexao_forte(sec: Secao, E, G, Fy, Lb, Cb) -> tuple[float, dict]:
     else:
         c = 1.0
         lam_f = sec.bf / (2 * sec.tf)
-    rts = math.sqrt(math.sqrt(sec.Iy * sec.Cw) / sec.Sx)
+    rts = math.sqrt(math.sqrt(sec.Iy * cw_flt(sec, h0)) / sec.Sx)
     Lp = 1.76 * sec.ry * math.sqrt(E / Fy)
     jc = sec.J * c / (sec.Sx * h0)
     Lr = 1.95 * rts * E / (0.7 * Fy) * math.sqrt(jc + math.sqrt(jc**2 + 6.76 * (0.7 * Fy / E) ** 2))
@@ -216,6 +218,15 @@ def faixa_momento(lam, lp, lr, Mpl, Mr, Mcr_fn, Cb=1.0):
     if lam <= lr:
         return min(Cb * (Mpl - (Mpl - Mr) * (lam - lp) / (lr - lp)), Mpl)
     return min(Mcr_fn(lam), Mpl)
+
+
+def cw_flt(sec, h0: float) -> float:
+    """Cw do r_ts da F2. Perfil S da AISC16M: pelas mesas retangulares, tf·bf³·h0²/24, como o SAP2000 26 (erros-21:
+    com o Cw tabelado — mesas inclinadas, 21–24 % maior — o Mc da FLT elástica saía 5–6 % abaixo). W, HP, U e
+    perfis fora da biblioteca: o Cw da seção (o SAP2000 usa o tabelado / o das dimensões; test_razoes_sap)."""
+    if sec.cw_mesas and sec.tf > 0 and sec.bf > 0:
+        return sec.tf * sec.bf ** 3 * h0 ** 2 / 24
+    return sec.Cw
 
 
 def cb(momentos: list[tuple[float, float]], L: float) -> float:
@@ -273,7 +284,7 @@ def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estaco
                             _.get("a_conector"), edicao)
     if sec.forma == "Box/Tube":                      # tubo retangular: E3/E7, F7, G4, H3 (aisc_tubo_ret)
         from nucleo.normas.aisc_tubo_ret import verificar as verificar_box
-        return verificar_box(sec, E, nu, Fy, L, estacoes, fator, Resultado, edicao)
+        return verificar_box(sec, E, nu, Fy, L, estacoes, fator, Resultado, edicao, cb)
     Pnc, dc = compressao(sec, E, G, Fy, L)
     Pnt = Fy * sec.A
     Mny, dy = flexao_fraca(sec, E, Fy, edicao)

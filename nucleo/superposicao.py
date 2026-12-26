@@ -131,6 +131,8 @@ def resolver_interno(molde: dict, pats: list, plano: bool) -> list[tuple]:
     rhs = F[livre] - SR._k_livre_restr(est, restr, livre) @ D[restr]
     with est.trava:                              # SuperLU.solve não é garantidamente reentrante
         D[livre] = np.asarray(resolve(rhs)).reshape(-1, k)
+        emp = SR.empurrados(livre, sem, resolve, F)    # mecanismo com carga (erros-22): o aviso vai pelo molde
+    molde["_empurrados"] = emp
     R = est.K @ D - F
     R[livre] = 0.0
     R[sem] = 0.0
@@ -211,6 +213,8 @@ def _grupo(proj, itens: list, motor: str, rotulo: str) -> list[tuple] | None:
     lista = [pats[n] for n in usados]
     if motor == "interno":
         sols, log, tipo = resolver_interno(molde, lista, plano), "", "1a-elastica"
+        if molde.pop("_empurrados", None):       # carga num mecanismo (erros-22): as combinações vão inteiras,
+            return None                           # com o aviso do solver em cada uma
     else:
         r = resolver_opensees(proj, lista, rotulo)
         if r is None:

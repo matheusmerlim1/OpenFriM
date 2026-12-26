@@ -355,8 +355,12 @@ def avisos_solver(passos: list, mapa: dict, combo: str = "") -> list[str]:
     """Avisos do solver interno: GDL de mecanismo sem carga travados (nucleo/mecanismos), com os nomes das juntas
     do modelo (nó interno da malha quando não é junta), e 2ª ordem acima da carga crítica (nucleo/inercia)."""
     from .inercia import aviso as aviso_inercia
-    from .mecanismos import aviso
+    from .mecanismos import aviso, aviso_empurrado
     t = sorted({i for p in passos for i in getattr(p, "travados", None) or []})
+    e = sorted({i for p in passos for i in getattr(p, "empurrados", None) or []})   # com carga (erros-22)
     nomes = {n: str(j) for j, n in (mapa.get("juntas") or {}).items()}
     neg = max((getattr(p, "negativos", None) or 0 for p in passos), default=0)
-    return aviso(t, lambda n: nomes.get(n, f"nó interno {n}")) + aviso_inercia(neg, combo)
+
+    def nome(n):
+        return nomes.get(n, f"nó interno {n}")
+    return aviso(sorted(set(t) - set(e)), nome) + aviso_empurrado(e, nome) + aviso_inercia(neg, combo)

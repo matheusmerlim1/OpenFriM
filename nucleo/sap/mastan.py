@@ -12,6 +12,7 @@ from nucleo.sap.nos_meio_lote import comprimentos_barras
 from nucleo.sap import mastan_cargas as MC
 from nucleo.sap.areas_sap import _areas_na_malha, _tipo_area
 from nucleo.sap.constantes import SINAL_ABAS_U
+from nucleo import liberacoes_instaveis as LI
 from nucleo.sap.geometria import (_ligacao, _offset_cardinal, acoplamento_u, angulo_principal, centro_cisalhamento_u,
                                   deslocamentos_no, nos_no_meio)
 
@@ -113,6 +114,7 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
     from nucleo import links_mola as LM               # link de comprimento nulo com rigidez até o chão: mola
     lks_mola = LM.links(m) if m.links else {}
     links_barra, links_vinc, unir, mapa["avisos"] = _links_para_analise(m, lks_mola)
+    mapa["avisos"] += LI.aviso(m)                    # liberação instável (nucleo/liberacoes_instaveis)
     ligados |= {m.links[k][c] for k, _ in links_barra + links_vinc for c in ("i", "j")}
     ligados |= {j for par in lks_mola.values() for j in par}
     ligados |= {m.links[k][c] for k in m.links if m.links[k].get("cinta") for c in ("i", "j")}   # nucleo/cintas
@@ -317,6 +319,8 @@ def _cortes(b: dict, f: int, L: float, trecho_max: float, cargas_barra: dict, po
     """Pontos de corte da barra (grade regular + quebras de carga + nós no meio), em ordem, e por último a lista
     `meio` [(x, nó ou ("P", ponto da chapa))] que montar_mastan usa para ligar os nós."""
     nseg = 1 if b.get("cabo") else max(1, math.ceil(L / trecho_max))   # cabo: um elemento (sem flexão no vão)
+    if nseg == 1 and b.get("rel_i") and b.get("rel_j") and not b.get("cabo") and LI.instavel(b["rel_i"], b["rel_j"]):
+        nseg = 2                               # liberação instável: o mecanismo vai para o nó do meio (erros-22)
     cb = cargas_barra.get(f)
     if L / nseg > 1e-3 and not (pontuais.get(f) or internos.get(f) or nas_barras.get(f)) and (
             not cb or EM_LOTE and all(a in (0.0, L) and c in (0.0, L) for _, tr in cb for a, c, _, _ in tr)):

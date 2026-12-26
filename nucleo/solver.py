@@ -142,6 +142,7 @@ def _liberados(b: Barra) -> list[int]:
                 raise NotImplementedError(f"barra {b.id}: ligação semirrígida (mola k={k:g}) não suportada "
                                           "pelo solver interno — troque o motor para OpenSees (Analisar → Motor), "
                                           "que tem a mola")
+        rel += [base + g for g in lig.soltos]
     return rel
 
 
@@ -187,9 +188,7 @@ def _condensa_ponta(b: Barra, k: np.ndarray, f: np.ndarray):
     ms = molas(b)
     if not ms:
         return _condensa(k, f, _liberados(b))
-    return condensa(k, f, [base + g for base, lig in ((0, b.lig_i), (6, b.lig_j)) for g, kk in ((5, lig.kz),
-                                                                                             (4, lig.ky)) if kk == 0],
-                    ms)
+    return condensa(k, f, [base + g for base, lig in ((0, b.lig_i), (6, b.lig_j)) for g in lig.zerados()], ms)
 
 
 def _vinculos(mod: Modelo, K: np.ndarray, fator: float = 1e5) -> None:
@@ -309,8 +308,7 @@ def _kg_barra(mod: Modelo, b: Barra, N: float, torcao: bool = True) -> np.ndarra
     from .solver_molas_ponta import kg as _kg_molas, molas
     ms = molas(b)
     if ms:                                         # mola na ponta: q = T·u da condensação (erros-16)
-        return _kg_molas(k, kg, [base + g for base, lig in ((0, b.lig_i), (6, b.lig_j))
-                                 for g, kk in ((5, lig.kz), (4, lig.ky)) if kk == 0], ms)
+        return _kg_molas(k, kg, [base + g for base, lig in ((0, b.lig_i), (6, b.lig_j)) for g in lig.zerados()], ms)
     return _kg_condensada(k, kg, _liberados(b))
 
 

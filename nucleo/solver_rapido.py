@@ -201,12 +201,25 @@ def resolver_1a_arrays(mod, est: SL.Estrutura, restr: np.ndarray, F: np.ndarray,
     rhs = F[livre] - _k_livre_restr(est, restr, livre) @ d[restr]
     with est.trava:                              # SuperLU.solve não é garantidamente reentrante
         d[livre] = resolve(rhs)
+        emp = empurrados(livre, sem, resolve, F)
     R = est.K @ d - F
     R[livre] = 0.0
     R[sem] = 0.0
     n = est.n
-    return _travados(Resultados(tipo=tipo, fator_carga=1.0, desloc=d.reshape(n, 6), reacoes=R.reshape(n, 6),
-                                esforcos=est.esforcos(d, f)), livre, resolve)
+    res = _travados(Resultados(tipo=tipo, fator_carga=1.0, desloc=d.reshape(n, 6), reacoes=R.reshape(n, 6),
+                               esforcos=est.esforcos(d, f)), livre, resolve)
+    res.empurrados = emp
+    return res
+
+
+def empurrados(livre: np.ndarray, sem, resolve, F: np.ndarray) -> list[int]:
+    """GDL globais de mecanismo que recebem carga (erros-22): os empurrados na fatoração (nucleo/mecanismos) e os
+    sem rigidez (fora dos livres) com carga — a carga neles não entra no resultado, como no SAP2000 (aviso)."""
+    out = np.flatnonzero(livre)[list(getattr(resolve, "empurrados", None) or [])].tolist()
+    if sem is not None and np.any(sem):
+        a = np.abs(F).reshape(len(F), -1).max(axis=1)
+        out += np.flatnonzero(sem & (a > 1e-9 * max(float(a.max(initial=0.0)), 1e-300))).tolist()
+    return sorted(set(out))
 
 
 def _travados(res: Resultados, livre: np.ndarray, resolve) -> Resultados:
@@ -279,6 +292,7 @@ def resolver_2a(mod: Modelo, tol: float = 1e-6, max_iter: int = 50) -> Resultado
         resolve = None                  # a LU da iteração anterior sai antes da nova (r31: não ficam 2 juntas)
         resolve = fatorar(Kt, livre, esparsa)
         d[livre] = resolve(F[livre] - Kt[livre][:, ~livre] @ d[~livre])
+        emp = empurrados(livre, None, resolve, F)
         esf = est.esforcos(d, f, kg)
         N_novo = normais_medias(esf)
         if np.abs(N_novo - N).max(initial=0.0) <= tol * max(np.abs(N_novo).max(initial=0.0), 1.0):
@@ -290,6 +304,7 @@ def resolver_2a(mod: Modelo, tol: float = 1e-6, max_iter: int = 50) -> Resultado
     n = est.n
     res = _travados(Resultados(tipo="2a-elastica", fator_carga=1.0, desloc=d.reshape(n, 6),
                                reacoes=R.reshape(n, 6), esforcos=esf), livre, resolve)
+    res.empurrados = sorted(set(emp) | set(getattr(r1, "empurrados", None) or []))
     neg = getattr(resolve, "negativos", None)    # K + KG indefinida = acima da carga crítica (nucleo/inercia)
     res.negativos = neg() if neg is not None else None
     return res

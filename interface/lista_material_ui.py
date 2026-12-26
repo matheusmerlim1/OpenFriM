@@ -155,7 +155,9 @@ class JanelaLista(QDialog):
             vp += novo - self.width()
             self.resize(novo, self.height())
         for t, (_, cols, _) in zip(self.tabelas, self.tabs):
-            for nome, minimo in (("Especificação", 140), ("Título", 100)):
+            # 2ª passada com mínimos menores (erros-22): no estilo windows11 as células têm mais respiro e, numa tela
+            # estreita, 140/100 px ainda deixavam a lista de corte 13 px larga demais (as duas colunas quebram a linha)
+            for nome, minimo in (("Especificação", 140), ("Título", 100), ("Especificação", 80), ("Título", 60)):
                 sobra = larg(t) - vp
                 if sobra > 0 and I.t(nome) in cols:
                     c = cols.index(I.t(nome))

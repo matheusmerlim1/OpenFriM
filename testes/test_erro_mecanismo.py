@@ -1,7 +1,7 @@
 """Regressão (24/dez): "Singular matrix" no solver interno com mecanismo SEM carga — pilar com a torção livre nas
 duas pontas e só compressão (o SAP2000 resolve). O mecanismo é travado por mola com aviso (nucleo/mecanismos); com
-carga no mecanismo o erro continua. O caso "pilares_curtos" (mesmo apoio) não falhava porque o modelo é plano
-(barras e cargas no plano XZ): o solver trava os GDL fora do plano, entre eles a torção do pilar."""
+carga no mecanismo, desde a erros-22, roda com o aviso de estrutura instável (como o SAP2000). O caso
+"pilares_curtos" (mesmo apoio) não falhava porque o modelo é plano (barras e cargas no plano XZ): o solver trava os GDL fora do plano, entre eles a torção do pilar."""
 import json
 from pathlib import Path
 
@@ -46,12 +46,15 @@ def test_mistos_com_torcao_livre_resolve_igual_ao_sap2000(tmp_path):
         assert of[f] == pytest.approx(x["razao"], rel=5e-3), f
 
 
-def test_carga_no_mecanismo_continua_dando_erro(tmp_path):
+def test_carga_no_mecanismo_roda_com_aviso_como_o_sap(tmp_path):
+    """Erros-22: era LinAlgError("Singular matrix") até a tela; o SAP2000 roda com "THE STRUCTURE IS UNSTABLE OR
+    ILL-CONDITIONED", a carga do mecanismo fora dos esforços (testes/test_erro_mecanismo_sap.py)."""
     m = B.mistos()
     topo = next(j for j, r in m.restricoes.items() if r == TOPO_LIVRE)
     m.padroes["P"].nos.append((topo, np.array([0, 0, 0, 0, 0, 1000.0])))    # torção no pilar sem apoio à torção
-    with pytest.raises(np.linalg.LinAlgError):
-        _projeto(tmp_path, m).rodar("C1", "1a", "interno")
+    rod = _projeto(tmp_path, m).rodar("C1", "1a", "interno")
+    assert any(a.startswith("Estrutura instável") and "RZ" in a for a in rod.avisos)
+    assert not any(a.startswith("Mecanismo sem carga") for a in rod.avisos)
 
 
 def test_pilares_curtos_sem_aviso(tmp_path):
@@ -72,8 +75,9 @@ def test_fatorar_trava_mecanismo_sem_carga(esparsa):
     assert np.allclose(K @ x, b, atol=1e-12)
     b2 = np.zeros(len(K))
     b2[-1] = 1.0                                            # carga no corpo rígido: singular de verdade
-    with pytest.raises(np.linalg.LinAlgError):
-        r(b2)
+    assert r.empurrados == []
+    x2 = r(b2)                                              # erros-22: roda (como o SAP2000) e marca o GDL
+    assert np.all(np.isfinite(x2)) and r.empurrados == list(r.travados)
 
 
 def test_matriz_boa_nao_passa_pelo_mecanismo():

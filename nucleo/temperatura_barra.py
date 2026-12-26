@@ -82,8 +82,7 @@ def nodais_equivalentes(mod, T4=None, aux: dict | None = None) -> tuple[np.ndarr
         fe = np.zeros((1, 12))
         somar(fe, m.E, s.A, s.Izz, s.Iyy, E3[e][None])
         fe = fe[0]
-        rel = [base + g for base, lig in ((0, b.lig_i), (6, b.lig_j)) for g, k in ((5, lig.kz), (4, lig.ky))
-               if k == 0]
+        rel = [base + g for base, lig in ((0, b.lig_i), (6, b.lig_j)) for g in lig.zerados()]
         if rel:
             L = float(np.linalg.norm(xj - xi))
             _, fe = _condensa(_k_local(m.E, m.G, s.A, s.Izz, s.Iyy, s.J, L, s.Ayy, s.Azz, s.ysc, s.zsc, s.acop), fe,
