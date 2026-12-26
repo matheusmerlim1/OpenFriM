@@ -31,11 +31,10 @@ def _tela(pl, p):
 
 def _foto(j, nome):
     """Renderiza a vista num plotter fora da tela com o MESMO fundo e o MESMO desenho da janela (a janela fora da tela
-    dos testes não guarda pixels). Devolve (pixels, plotter já fechado não serve → devolve também as telas dos pontos)."""
+    dos testes não guarda pixels). Devolve (pixels, plotter — o mesmo do teste todo, fechado no fim dele)."""
     import os
 
-    import pyvista as pv
-    off = pv.Plotter(off_screen=True, window_size=(900, 650))
+    off = _plotter()
     FV.pintar(off, j.cfg, j.tema)
     j.desenhar(pl=off)
     off.view_xz()
@@ -46,6 +45,34 @@ def _foto(j, nome):
         from PIL import Image
         Image.fromarray(img).save(os.path.join(os.environ["OPENFRIM_FOTO_DIR"], nome))
     return img, off
+
+
+_PL: dict = {}                     # plotter fora da tela do teste em curso (tempo r44: 1 por teste, não 1 por foto)
+
+
+def _plotter():
+    """O plotter das fotos, como recém-criado: o 1º é criado, os seguintes voltam ao estado de novo pelo mesmo
+    plotter_lote.zerar das figuras do relatório (criar um a cada foto: ~50 ms × 62 fotos por teste)."""
+    import pyvista as pv
+    from vtkmodules.vtkRenderingCore import vtkCamera
+
+    from interface.janela import plotter_lote as PL
+    if "pl" not in _PL:
+        off = pv.Plotter(off_screen=True, window_size=(900, 650))
+        cam = vtkCamera()
+        cam.DeepCopy(off.renderer.GetActiveCamera())
+        _PL.update(pl=off, cam=cam, cs=off.renderer.camera_set, camadas=off.ren_win.GetNumberOfLayers())
+        return off
+    PL.zerar(_PL["pl"], _PL["cam"], _PL["cs"], _PL["camadas"])
+    return _PL["pl"]
+
+
+@pytest.fixture(autouse=True)
+def _fechar_plotter():
+    yield
+    if "pl" in _PL:
+        _PL.pop("pl").close()
+    _PL.clear()
 
 
 def _contraste_em(img, pl, p, normal):
@@ -96,7 +123,6 @@ def _medir(j, e, estados, sel=None, nome="x.png"):
         out.append((tipo, c, cl, cf))
     c, cl, cf = _contraste_em(img, pl, (1500, 0, -800), (0, -1))                # barra com perfil
     out.append(("barra", c, cl, cf))
-    pl.close()
     return out
 
 
