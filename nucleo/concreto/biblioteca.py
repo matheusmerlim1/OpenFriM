@@ -16,7 +16,8 @@ import re
 from types import SimpleNamespace
 
 from . import armadura as AR, materiais as MA, secoes as SC
-from .detalhamento import avisos
+from .detalhamento import avisos_ctx, contexto
+from .normas import norma
 
 NORMA = "Concreto armado"
 PILAR_RET, PILAR_CIRC, VIGA_RET = "Pilar retangular", "Pilar circular", "Viga retangular"
@@ -82,8 +83,8 @@ def _modelo_falso(fck: float):
     return SimpleNamespace(materiais={"C": MA.concreto(fck), "CA-50": MA.armadura("CA-50")}, verificacao={})
 
 
-def _problemas(s: dict, m) -> list:
-    return [a for a in avisos(s, m, NORMA_DET)
+def _problemas(ctx: dict, nm) -> list:
+    return [a for a in avisos_ctx(ctx, nm)
             if not (a.get("nivel") == "aviso" and a.get("item") in SO_DO_TAMANHO)]
 
 
@@ -115,11 +116,15 @@ def _estribo(c: dict, forma: str, b: float, h: float, m) -> bool:
     """Estribo de partida: para cada Ø (do menor) o maior s que passa (múltiplo de 10 mm até 300); fica o 1º Ø com
     s ≥ 12 cm (senão o de maior s). False = nenhum passa."""
     melhor = None
+    nm = norma(NORMA_DET)
     for d in AR.BITOLAS_ESTRIBO:
         c["estribo"]["d"] = d
+        # barras, As, d útil… não dependem do espaçamento: contexto 1× por Ø, só o s muda dentro dele (tempo r45)
+        ctx = contexto(SC.montar("x", forma, b, h, "C", c), m)
+        est = ctx["conc"]["estribo"]
         for s in range(300, 40, -10):
-            c["estribo"]["s"] = float(s)
-            if not _problemas(SC.montar("x", forma, b, h, "C", c), m):
+            c["estribo"]["s"] = est["s"] = float(s)
+            if not _problemas(ctx, nm):
                 if melhor is None or s > melhor[1]:
                     melhor = (d, s)
                 break

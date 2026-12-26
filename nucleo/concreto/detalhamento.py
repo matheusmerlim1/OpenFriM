@@ -76,7 +76,12 @@ def avisos(s: dict, m=None, nome_norma: str | None = None) -> list:
     """Avisos de detalhamento da seção pela norma (nome_norma; None = a do modelo)."""
     from .normas import norma_do_modelo
     nm = norma(nome_norma or (norma_do_modelo(m) if m is not None else None))
-    ctx = contexto(s, m)
+    return avisos_ctx(contexto(s, m), nm)
+
+
+def avisos_ctx(ctx: dict, nm) -> list:
+    """Avisos de um contexto já montado (contexto()) pela norma nm (módulo de nucleo.concreto.normas) — a busca da
+    biblioteca monta o contexto 1× por Ø de estribo e só troca o espaçamento em ctx["conc"]["estribo"]["s"]."""
     if not ctx["barras"]:
         return [aviso("erro", "—", "seção sem barras longitudinais")]
     out = nm.detalhar_pilar(ctx) if ctx["elemento"] == "pilar" else nm.detalhar_viga(ctx)
