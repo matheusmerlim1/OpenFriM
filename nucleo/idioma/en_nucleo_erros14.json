@@ -9,7 +9,8 @@
   "  (Apêndice B5: mesa esbelta do perfil laminado)": "  (Appendix B5: slender flange of a rolled shape)",
   "Mesa esbelta: tensões admissíveis de flexão ≤ 0,60·Fy·Qs (Apêndice B5), como o SAP2000.": "Slender flange: allowable bending stresses ≤ 0.60·Fy·Qs (Appendix B5), as in SAP2000.",
   "  (seção efetiva, f = 0,60·Fy: mesas no eixo x; almas no eixo y da API — fb e F'e, como o SAP2000)": "  (effective section, f = 0.60·Fy: flanges for the x axis; webs for the API y axis — fb and F'e, as in SAP2000)",
-  "  (Tab. E7.1, c1 = 0,18)": "  (Table E7.1, c1 = 0.18)"
+  "  (Tab. E7.1, c1 = 0,18)": "  (Table E7.1, c1 = 0.18)",
+  "  (torção do I: Fe da E4-4 da AISC 360 com o K do pórtico, como o SAP2000)": "  (torsional buckling of the I: Fe from AISC 360 E4-4 with the frame K, as in SAP2000)"
  },
  "modelos": {
   "b/t.f = {}; lambda.r*sqrt(F.y/F.cr) = {}": "b/t.f = {0}; lambda.r*sqrt(F.y/F.cr) = {1}",

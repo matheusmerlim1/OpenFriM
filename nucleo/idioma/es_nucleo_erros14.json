@@ -9,7 +9,8 @@
   "  (Apêndice B5: mesa esbelta do perfil laminado)": "  (Apéndice B5: ala esbelta del perfil laminado)",
   "Mesa esbelta: tensões admissíveis de flexão ≤ 0,60·Fy·Qs (Apêndice B5), como o SAP2000.": "Ala esbelta: tensiones admisibles de flexión ≤ 0,60·Fy·Qs (Apéndice B5), como el SAP2000.",
   "  (seção efetiva, f = 0,60·Fy: mesas no eixo x; almas no eixo y da API — fb e F'e, como o SAP2000)": "  (sección efectiva, f = 0,60·Fy: alas en el eje x; almas en el eje y de la API — fb y F'e, como el SAP2000)",
-  "  (Tab. E7.1, c1 = 0,18)": "  (Tabla E7.1, c1 = 0,18)"
+  "  (Tab. E7.1, c1 = 0,18)": "  (Tabla E7.1, c1 = 0,18)",
+  "  (torção do I: Fe da E4-4 da AISC 360 com o K do pórtico, como o SAP2000)": "  (pandeo torsional del I: Fe de la E4-4 de la AISC 360 con el K del pórtico, como el SAP2000)"
  },
  "modelos": {
   "b/t.f = {}; lambda.r*sqrt(F.y/F.cr) = {}": "b/t.f = {0}; lambda.r*sqrt(F.y/F.cr) = {1}",

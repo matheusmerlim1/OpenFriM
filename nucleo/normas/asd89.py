@@ -47,12 +47,19 @@ def fa_aisc(E, Fy, klr, Q: float = 1.0):
 def klr_u(sec: Secao, E, nu, L) -> float:
     """Esbeltez da compressão: a maior de K·L/r nos dois eixos e, no U, a equivalente da flambagem por flexo-torção
     π·√(E/Fe) (Fe da E4 da AISC 360 com Fex, Fey pelos K·L e Fez com K_torção·L) — como o SAP2000 26 (erros-12:
-    pilares curtos de U com Fa até 9 % acima do dele; o KL/r do U paramétrico da treliça, 63,8 × 65,0)."""
+    pilares curtos de U com Fa até 9 % acima do dele; o KL/r do U paramétrico da treliça, 63,8 × 65,0). No I,
+    a da torção pura π·√(E/Fez), Fez = (π²·E·Cw/(K·L)² + G·J)/(Ix + Iy): o SAP2000 26 também a usa (erros-18: I com
+    bf > d em pilar curto, KL/r 46,98 da flexão × 47,49 da torção, Fa 0,21 % acima do dele)."""
     klr = max(sec.kx * L / sec.rx, sec.ky * L / sec.ry)
-    if sec.forma != "Channel" or not sec.A:
+    if sec.forma not in ("Channel", "I/Wide Flange") or not sec.A:
         return klr
     kt = max(sec.kx, sec.ky) * sec.kz              # K da torção: o do pórtico (nos casos medidos Kx = Ky)
     G = E / (2 * (1 + nu))
+    if sec.forma == "I/Wide Flange":               # duplamente simétrico: torção pura (E4-4), erros-18
+        if not sec.Cw and not sec.J:
+            return klr
+        Fez = (math.pi**2 * E * sec.Cw / (kt * L) ** 2 + G * sec.J) / (sec.Ix + sec.Iy)
+        return max(klr, math.pi * math.sqrt(E / Fez))
     Fex = math.pi**2 * E / (sec.kx * L / sec.rx) ** 2
     ro2 = sec.xo**2 + (sec.Ix + sec.Iy) / sec.A
     H = 1 - sec.xo**2 / ro2

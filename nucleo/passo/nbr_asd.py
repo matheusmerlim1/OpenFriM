@@ -139,11 +139,13 @@ def flambagem_asd(doc, sec, E, nu, Fy, L, Cb, acrescimo=False, api=False) -> dic
     _eq(doc, f"K*L/r = max(L.x/r.x, L.y/r.y) = max({_n(Lx, 0)}/{_n(sec.rx, 2)}, {_n(Ly, 0)}/{_n(sec.ry, 2)}) = "
              f"{_n(klr, 1)}")
     Q = S.qs_u(sec, Fy)
-    if sec.forma == "Channel":
+    if sec.forma in ("Channel", "I/Wide Flange"):
         klr_ft = S.klr_u(sec, E, nu, L)
         if klr_ft > klr:
-            _eq(doc, f"K*L/r = pi*sqrt(E/F.e) = {_n(klr_ft, 1)}",
-                "  (flexo-torção do U: Fe da E4 da AISC 360 com o K do pórtico, como o SAP2000)")
+            nota = ("  (flexo-torção do U: Fe da E4 da AISC 360 com o K do pórtico, como o SAP2000)"
+                    if sec.forma == "Channel" else
+                    "  (torção do I: Fe da E4-4 da AISC 360 com o K do pórtico, como o SAP2000)")
+            _eq(doc, f"K*L/r = pi*sqrt(E/F.e) = {_n(klr_ft, 1)}", nota)
             klr = klr_ft
     if Q < 1:
         _eq(doc, f"Q = Q.s = {_n(Q, 4)}", "  (Apêndice B5: mesa esbelta do perfil fora da biblioteca do SAP2000, como "

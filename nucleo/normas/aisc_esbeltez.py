@@ -47,8 +47,8 @@ def _largura_efetiva(b, lam, lr, c1, c2, Fy, Fcr):
 
 
 def _area_efetiva_alma(sec, E, Fy, Fcr):
-    """E7.1: largura efetiva da alma esbelta (elemento enrijecido), c1 = 0,18, c2 = c2_e7(c1) ≈ 1,31; no U também as mesas
-    esbeltas (elemento não enrijecido, b = bf, Tab. E7.1 c: c1 = 0,22, c2 ≈ 1,49) com o λr da Tab. B4.1a — laminado
+    """E7.1: largura efetiva da alma esbelta (elemento enrijecido), c1 = 0,18, c2 = c2_e7(c1) ≈ 1,31; no U também as
+    mesas esbeltas (elemento não enrijecido, b = bf, Tab. E7.1 c: c1 = 0,22, c2 ≈ 1,49) com o λr da Tab. B4.1a — laminado
     0,56·√(E/Fy) (caso 1), U SOLDADO 0,64·√(kc·E/Fy) (caso 2): como o SAP2000 26 (erros-12: sem as mesas, a
     compressão do U fora da biblioteca saía até 50 % acima da dele)."""
     if sec.forma not in ("I/Wide Flange", "Channel"):
