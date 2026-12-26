@@ -3,7 +3,7 @@ erros-11 saía 7,4 % ABAIXO da do SAP2000 (contra a segurança): o momento resis
 SAP2000 na 360-22 é ≈ 0,65–0,70 × o da 360-16. Medido (erro_l_360_22_sap.json; Mc de 6 barras com Cb diferentes):
 abas iguais, F10-2/F10-3 com Mcr = 0,46·E·b²·t²·Cb/Lb e My = Fy × o módulo elástico do eixo GEOMÉTRICO (S33); a
 F10-1 continua 1,5·My principal; Cb ≤ 1,5. A 360-16 não muda (o SAP2000 usa a F10-4 e 1,5·My principal).
-Pendente: o Cb do SAP2000 difere do programa em ~1/3 das barras da treliça (projeção do momento no eixo principal)."""
+O Cb do SAP2000 (antes diferente em ~1/3 das barras) sai do M3 do eixo geométrico: erros-18, test_erro_cb_cantoneira_360_22."""
 import json
 from pathlib import Path
 

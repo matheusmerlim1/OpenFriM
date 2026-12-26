@@ -1,0 +1,47 @@
+{
+ "_nota": "SAP2000 26, instância própria oculta, malha 500 mm, C1, AISC 360-16 ASD (pref. 3 = 2,0): pilares em balanço de 600 mm de cantoneiras de abas iguais finas (testes/test_erro_cantoneira_esbelta_sap.modelo), 10 kN de compressão — PcComp (N), McMajor, McMinor (N·mm), SectClass (erros-18).",
+ "barras": {
+  "1": {
+   "Pc": 19367.02,
+   "McMajor": 2730713.48,
+   "McMinor": 1445355.23,
+   "razao": 0.516342,
+   "classe": "Slender"
+  },
+  "2": {
+   "Pc": 23748.47,
+   "McMajor": 1737423.53,
+   "McMinor": 906073.86,
+   "razao": 0.42108,
+   "classe": "Slender"
+  },
+  "3": {
+   "Pc": 62410.88,
+   "McMajor": 11210769.1,
+   "McMinor": 5370171.63,
+   "razao": 0.160228,
+   "classe": "Slender"
+  },
+  "4": {
+   "Pc": 9289.7,
+   "McMajor": 590024.26,
+   "McMinor": 343690.98,
+   "razao": 1.076461,
+   "classe": "Slender"
+  },
+  "5": {
+   "Pc": 38835.03,
+   "McMajor": 5532800.47,
+   "McMinor": 2749527.87,
+   "razao": 0.257499,
+   "classe": "Slender"
+  },
+  "6": {
+   "Pc": 115670.96,
+   "McMajor": 4778547.77,
+   "McMinor": 2124318.78,
+   "razao": 0.086452,
+   "classe": "Slender"
+  }
+ }
+}

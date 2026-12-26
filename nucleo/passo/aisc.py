@@ -2,6 +2,7 @@
 from __future__ import annotations
 import math
 from nucleo.normas import aisc360_16 as A
+from nucleo.normas.aisc_esbeltez import C2_ALMA, C2_MESA
 from nucleo.normas.aisc_f4 import alma_nao_compacta
 from nucleo.passo.aisc_f4 import passo_f4
 from nucleo.passo.base import _b, _eq, _fator_aisc, _n, _op_fator, _txt_valor
@@ -76,10 +77,11 @@ def flambagem_aisc(doc, sec, E, nu, Fy, L, Cb, norma="AISC 360-16", metodo="ASD"
         _eq(doc, f"h/t.w = {_n(h, 1)}/{_n(sec.tw, 2)} = {_n(lam, 1)}; lambda.r*sqrt(F.y/F.cr) = 1.49*sqrt(E/F.y)*"
                f"sqrt(F.y/F.cr) = {_n(lr * math.sqrt(Fy / Fcr), 1)}", "  (E7.1, alma)")
         Ae = A._area_efetiva_alma(sec, E, Fy, Fcr)
-        be = A._largura_efetiva(h, lam, lr, 0.18, 1.31, Fy, Fcr)
+        be = A._largura_efetiva(h, lam, lr, 0.18, C2_ALMA, Fy, Fcr)
         if be < h:
-            Fel = (1.31 * lr / lam) ** 2 * Fy
-            _eq(doc, f"F.el = (1.31*lambda.r/lambda)^2*F.y = {_n(Fel, 1)}'MPa", "  (E7-5)")
+            Fel = (C2_ALMA * lr / lam) ** 2 * Fy
+            _eq(doc, f"c.2 = (1 - sqrt(1 - 4*0.18))/(2*0.18) = {_n(C2_ALMA, 4)}", "  (Tab. E7.1, c1 = 0,18)")
+            _eq(doc, f"F.el = (c.2*lambda.r/lambda)^2*F.y = {_n(Fel, 1)}'MPa", "  (E7-5)")
             _eq(doc, f"b.e = h*(1 - 0.18*sqrt(F.el/F.cr))*sqrt(F.el/F.cr) = {_n(be, 1)}'mm", "  (E7-3)")
             _eq(doc, f"A.e = A - (h - b.e)*t.w = {_n(sec.A - (h - be) * sec.tw, 1)}'mm^2")
         else:
@@ -226,9 +228,10 @@ def _mesas_comprimidas(doc, sec, E, Fy, Fcr, Ae):
         lr = 0.56 * math.sqrt(E / Fy)
         _eq(doc, f"lambda.r = 0.56*sqrt(E/F.y) = {_n(lr, 2)}", "  (Tab. B4.1a caso 1, laminado)")
     _eq(doc, f"b/t.f = {_n(lam, 2)}; lambda.r*sqrt(F.y/F.cr) = {_n(lr * math.sqrt(Fy / Fcr), 2)}", "  (E7.1, mesas)")
-    be = A._largura_efetiva(b, lam, lr, 0.22, 1.49, Fy, Fcr)
+    be = A._largura_efetiva(b, lam, lr, 0.22, C2_MESA, Fy, Fcr)
     if be < b:
-        _eq(doc, f"b.e = b*(1 - 0.22*sqrt(F.el/F.cr))*sqrt(F.el/F.cr); F.el = (1.49*lambda.r/lambda)^2*F.y → "
+        _eq(doc, f"b.e = b*(1 - 0.22*sqrt(F.el/F.cr))*sqrt(F.el/F.cr); F.el = (c.2*lambda.r/lambda)^2*F.y; "
+                 f"c.2 = (1 - sqrt(1 - 4*0.22))/(2*0.22) = {_n(C2_MESA, 4)} → "
                  f"b.e = {_n(be, 1)}'mm", "  (E7-3, E7-5)")
         _eq(doc, f"A.e = {_n(Ae, 1)}'mm^2", "  (alma e mesas)")
     else:

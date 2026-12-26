@@ -135,15 +135,15 @@ def _marinheiro(perfil):
 @pytest.mark.parametrize("nome, perfil", [("marinheiro_gerdau", "U101.6X8.04-GERDAU"), ("marinheiro_upn", "UPN100")])
 def test_escada_marinheiro_de_u_igual_ao_sap2000(tmp_path, nome, perfil):
     """Alvo da erros-10 (λ 108 × 65 com JMod no U do catálogo): agora sem modificador, λ e razões = SAP2000 (≤ 0,5 %;
-    o degrau maciço só entra no SAP2000 desde test_erro_barra_macica_sap). Reações/deslocamentos ≤ 2 %: os suportes
-    são U da BIBLIOTECA (C100X6.7), cujo centro de cisalhamento no SAP2000 fica ~1 % fora do das dimensões (pendente,
-    sem o dado na AISC16M.xml)."""
+    o degrau maciço só entra no SAP2000 desde test_erro_barra_macica_sap). Reações/deslocamentos: antes ≤ 2 % (os
+    suportes são U da BIBLIOTECA, C100X6.7, com o centro de cisalhamento do SAP2000 2 % mais perto do centroide);
+    com o e medido da biblioteca (erros-18, test_erro_centro_cisalhamento_biblioteca) ≤ 0,1 %."""
     sap = SAP[nome]
     of = BU.resultados_of(_marinheiro(perfil), tmp_path / "a", True)
     of["razoes"] = BU.razoes_of(_marinheiro(perfil), tmp_path / "b")
     d = BU.diferencas(of, sap)
     assert max(d[k][0] for k in ("lambda1", "lambda2", "lambda3", "razao")) < 0.005, d
-    assert max(v[0] for v in d.values()) < 0.025, d
+    assert max(v[0] for v in d.values()) < 0.001, d
 
 
 def test_todos_os_casos_tem_valores_do_sap2000():

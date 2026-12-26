@@ -2,8 +2,8 @@
 de paredes (nucleo/normas/composto_elastico.paredes) tem uma mesa da U, uma meia-mesa do I e uma parede de cada lado
 do caixão. Na compressão a perda de largura de todas entra: na U de mesas esbeltas a área efetiva ficava maior que a
 real (contra a segurança). Agora cada parede leva n (2 mesas da U/T, 4 meias-mesas do I, 2 + 2 paredes do caixão) e a
-compressão (e o Qa do caixão) contam todas; a flexão (Wef = W·Aef/A) continua com uma de cada. Paredes não esbeltas
-(galpão: U 4 x 1/8 e U 3 x 1/8, λp ≤ 0,6 com σ = χ·fy) não mudam. Conta à mão independente."""
+compressão (e o Qa do caixão) contam todas; a flexão (Wef = W·Aef/A) uma de cada (I: duas meias-mesas, erros-18).
+Paredes não esbeltas (galpão: U 4 x 1/8 e U 3 x 1/8, λp ≤ 0,6 com σ = χ·fy) não mudam. Conta à mão independente."""
 import math
 
 import pytest

@@ -27,6 +27,17 @@ def lr_mesa(sec, E, Fy) -> float:
     return 0.95 * math.sqrt(kc * E / (0.7 * Fy))
 
 
+def c2_e7(c1: float) -> float:
+    """c2 = (1 − √(1 − 4·c1))/(2·c1), a expressão de onde saem os c2 da Tab. E7.1 — o SAP2000 26 usa a conta, não os
+    valores arredondados: 1,3079 (c1 = 0,18; tabela 1,31) e 1,4854 (c1 = 0,22; tabela 1,49). Com os da tabela o λ
+    efetivo ficava 1,00159 (alma) e 1,00308 (mesa) menor e o Pc do I/U soldado até 0,21 % acima do SAP2000
+    (erros-18, medido em testes/erro_i_soldado_sap.json)."""
+    return (1 - math.sqrt(1 - 4 * c1)) / (2 * c1)
+
+
+C2_ALMA, C2_MESA = c2_e7(0.18), c2_e7(0.22)
+
+
 def _largura_efetiva(b, lam, lr, c1, c2, Fy, Fcr):
     """E7-2/E7-3: largura efetiva de um elemento esbelto (b se λ ≤ λr·√(Fy/Fcr))."""
     if lam <= lr * math.sqrt(Fy / Fcr):
@@ -36,15 +47,15 @@ def _largura_efetiva(b, lam, lr, c1, c2, Fy, Fcr):
 
 
 def _area_efetiva_alma(sec, E, Fy, Fcr):
-    """E7.1: largura efetiva da alma esbelta (elemento enrijecido), c1 = 0,18, c2 = 1,31; no U também as mesas
-    esbeltas (elemento não enrijecido, b = bf, Tab. E7.1 c: c1 = 0,22, c2 = 1,49) com o λr da Tab. B4.1a — laminado
+    """E7.1: largura efetiva da alma esbelta (elemento enrijecido), c1 = 0,18, c2 = c2_e7(c1) ≈ 1,31; no U também as
+    mesas esbeltas (elemento não enrijecido, b = bf, Tab. E7.1 c: c1 = 0,22, c2 ≈ 1,49) com o λr da Tab. B4.1a — laminado
     0,56·√(E/Fy) (caso 1), U SOLDADO 0,64·√(kc·E/Fy) (caso 2): como o SAP2000 26 (erros-12: sem as mesas, a
     compressão do U fora da biblioteca saía até 50 % acima da dele)."""
     if sec.forma not in ("I/Wide Flange", "Channel"):
         return sec.A
     h = sec.d - 2 * sec.tf
     lr = 1.49 * math.sqrt(E / Fy)
-    A = sec.A - (h - _largura_efetiva(h, h / sec.tw, lr, 0.18, 1.31, Fy, Fcr)) * sec.tw
+    A = sec.A - (h - _largura_efetiva(h, h / sec.tw, lr, 0.18, C2_ALMA, Fy, Fcr)) * sec.tw
     if sec.tf:
         if sec.soldado:
             kc = min(max(4 / math.sqrt(h / sec.tw), 0.35), 0.76)
@@ -53,5 +64,5 @@ def _area_efetiva_alma(sec, E, Fy, Fcr):
             lrf = 0.56 * math.sqrt(E / Fy)
         b = sec.bf if sec.forma == "Channel" else sec.bf / 2      # I: 4 meias mesas (erros-14)
         n = 2 if sec.forma == "Channel" else 4
-        A -= n * (b - _largura_efetiva(b, b / sec.tf, lrf, 0.22, 1.49, Fy, Fcr)) * sec.tf
+        A -= n * (b - _largura_efetiva(b, b / sec.tf, lrf, 0.22, C2_MESA, Fy, Fcr)) * sec.tf
     return A

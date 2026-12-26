@@ -1,6 +1,9 @@
 """Funções geométricas: nós no meio, ângulo principal, offsets cardinais, trapézios."""
 from __future__ import annotations
+import json
 import math
+from functools import lru_cache
+from pathlib import Path
 import numpy as np
 from nucleo.modelo import Ligacao
 from nucleo.sap.modelo_sap import ModeloSAP
@@ -117,14 +120,40 @@ def centro_cisalhamento_u(s: dict) -> float:
     """Distância (mm) do centroide ao centro de cisalhamento do U (Channel), para o lado do dorso; 0 nas demais formas.
     Medida no SAP2000 26 (balanço com força na alma, 20/dez): o giro sai F·e·L/GJ com e = x̄ − tw/2 + 3·b'²·tf /
     (6·b'·tf + h'·tw), b' = t2 − tw/2, h' = t3 − tf (x̄ do dorso, seção de retângulos) — 76×38×3,2 → 22,803 mm,
-    102×38×3,2 → 20,358, 152×50×6×4 → 29,834, as três com 4 casas."""
+    102×38×3,2 → 20,358, 152×50×6×4 → 29,834, as três com 4 casas. U da biblioteca AISC16M (FromFile): o e que o
+    SAP2000 26 usa, medido perfil a perfil (nucleo/dados/centro_cisalhamento_aisc16m.json; a fórmula dá −2,0 a +0,34 %
+    dele, C150X12.2 29,893 × 29,596 — erros-18)."""
     if s.get("Shape") != "Channel" or not s.get("tf") or not s.get("tw"):
         return 0.0
+    e = _e_biblioteca(s)
+    if e is not None:
+        return e
     d, b, tf, tw = float(s["t3"]), float(s["t2"]), float(s["tf"]), float(s["tw"])
     a_f, a_w = b * tf, (d - 2 * tf) * tw
     xb = (a_f * b + a_w * tw / 2) / (2 * a_f + a_w)
     b1, h1 = b - tw / 2, d - tf
     return xb - tw / 2 + 3 * b1 ** 2 * tf / (6 * b1 * tf + h1 * tw)
+
+
+@lru_cache(maxsize=1)
+def _tabela_e_biblioteca() -> dict:
+    caminho = Path(__file__).resolve().parents[1] / "dados" / "centro_cisalhamento_aisc16m.json"
+    try:
+        return json.loads(caminho.read_text(encoding="utf-8"))["e"]
+    except (OSError, ValueError, KeyError):
+        return {}
+
+
+def _e_biblioteca(s: dict) -> float | None:
+    """e medido no SAP2000 do U da biblioteca AISC16M (a seção vai para o SAP2000 como FromFile); None nos demais."""
+    from nucleo.edicao.exportar_sap import secao_para_sap
+    try:
+        sp = secao_para_sap(str(s.get("SectionName", "")), s)
+    except (KeyError, TypeError, ValueError):
+        return None
+    if str(sp.get("FromFile", "")).lower() not in ("yes", "true"):
+        return None
+    return _tabela_e_biblioteca().get(str(sp.get("SectInFile") or s.get("SectionName", "")))
 
 
 def acoplamento_u(s: dict, zsc: float, as2: float, J: float) -> tuple[float, float]:

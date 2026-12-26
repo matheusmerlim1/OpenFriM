@@ -17,6 +17,7 @@ import math
 import numpy as np
 
 from nucleo.normas.aisc360_16 import _fcr_flexao as _fcr   # E3-2/E3-3 (a mesma de lá)
+from nucleo.normas.aisc_esbeltez import C2_MESA      # c2 = (1 − √(1 − 4·0,22))/0,44, como o SAP2000 (erros-18)
 
 
 def _contorno(sec):
@@ -86,7 +87,7 @@ def compressao(sec, E, Fy, L, rz, G=None, eixos=None) -> tuple[float, dict]:
     for b, t in ((sec.d, sec.tw), (sec.bf, sec.tf)):              # E7.1 elementos não enrijecidos (abas)
         lam = b / t
         if lam > lam_r * math.sqrt(Fy / Fcr):
-            Fel = (1.49 * lam_r / lam) ** 2 * Fy
+            Fel = (C2_MESA * lam_r / lam) ** 2 * Fy
             be = b * (1 - 0.22 * math.sqrt(Fel / Fcr)) * math.sqrt(Fel / Fcr)
             Ae -= (b - be) * t
     dc = {"Fe": Fe, "Fcr": Fcr, "Ae": Ae, "modo": modo, "KL/r": klr}
@@ -138,7 +139,9 @@ def verificar(sec, E: float, nu: float, Fy: float, L: float, estacoes: dict, fat
     melhor = resultado()
     for combo, pts in estacoes.items():
         Mw_x = [(p["x"], p["M2"] * nw[0] + p["M3"] * nw[1]) for p in pts]
-        Cb = min(cb(Mw_x, L), 1.5)                   # F10: Cb ≤ 1,5 (o SAP2000 limita assim)
+        # F10: Cb ≤ 1,5 (o SAP2000 limita assim); na 360-22 o SAP2000 26 tira o Cb do M3 (eixo geométrico, o mesmo do
+        # S33 da F10-2/F10-3), não do momento no eixo principal maior (erros-18: 13 de 39 barras da treliça de L)
+        Cb = min(cb([(p["x"], p["M3"]) for p in pts] if edicao >= 22 else Mw_x, L), 1.5)
         Mnw, dw = flexao(sec, E, Fy, L, Cb, Iw, Sw, True, rz, edicao)
         Mcw = fator("b") * Mnw
         for p, (_, mw) in zip(pts, Mw_x):
