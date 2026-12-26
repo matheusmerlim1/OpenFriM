@@ -74,14 +74,16 @@ def flambagem_aisc(doc, sec, E, nu, Fy, L, Cb, norma="AISC 360-16", metodo="ASD"
         _eq(doc, f"h/t.w = {_n(h, 1)}/{_n(sec.tw, 2)} = {_n(lam, 1)}; lambda.r*sqrt(F.y/F.cr) = 1.49*sqrt(E/F.y)*"
                f"sqrt(F.y/F.cr) = {_n(lr * math.sqrt(Fy / Fcr), 1)}", "  (E7.1, alma)")
         Ae = A._area_efetiva_alma(sec, E, Fy, Fcr)
-        if Ae < sec.A:
+        be = A._largura_efetiva(h, lam, lr, 0.18, 1.31, Fy, Fcr)
+        if be < h:
             Fel = (1.31 * lr / lam) ** 2 * Fy
-            be = h * (1 - 0.18 * math.sqrt(Fel / Fcr)) * math.sqrt(Fel / Fcr)
             _eq(doc, f"F.el = (1.31*lambda.r/lambda)^2*F.y = {_n(Fel, 1)}'MPa", "  (E7-5)")
             _eq(doc, f"b.e = h*(1 - 0.18*sqrt(F.el/F.cr))*sqrt(F.el/F.cr) = {_n(be, 1)}'mm", "  (E7-3)")
-            _eq(doc, f"A.e = A - (h - b.e)*t.w = {_n(Ae, 1)}'mm^2")
+            _eq(doc, f"A.e = A - (h - b.e)*t.w = {_n(sec.A - (h - be) * sec.tw, 1)}'mm^2")
         else:
             doc.par("Alma não esbelta: Ae = A.")
+        if sec.forma == "Channel":
+            _mesas_comprimidas(doc, sec, E, Fy, Fcr, Ae)
     Pn = Fcr * Ae
     _eq(doc, f"P.n = F.cr*A.e = {_n(Fcr, 1)}*{_n(Ae, 1)}/1000 = {_n(Pn / 1e3, 2)}'kN", "  (E3-1 / E7-1)")
     out["Pc_c"] = fator("c") * Pn
@@ -154,9 +156,12 @@ def flambagem_aisc(doc, sec, E, nu, Fy, L, Cb, norma="AISC 360-16", metodo="ASD"
         _eq(doc, f"M.LTB = min(M.p, F.cr*S.x) = min({_n(Mp / 1e6, 2)}, {_n(Fcr_l, 1)}*{_n(sec.Sx, 0)}/10^6) = "
                f"{_n(Mltb / 1e6, 2)}'kN*'m", "  (F2-3, ≤ Mp; Lb > Lr)")
     lam_f = sec.bf / sec.tf if sec.forma == "Channel" else sec.bf / (2 * sec.tf)
-    lp, lr = 0.38 * math.sqrt(E / Fy), 1.0 * math.sqrt(E / Fy)
+    lp, lr = 0.38 * math.sqrt(E / Fy), A.lr_mesa(sec, E, Fy)
+    txt_lr = "0.95*sqrt(k.c*E/(0.7*F.y))" if sec.soldado else "1.0*sqrt(E/F.y)"   # noqa: idioma (fórmula)
     _eq(doc, f"lambda.f = {'b.f/t.f' if sec.forma == 'Channel' else 'b.f/(2*t.f)'} = {_n(lam_f, 2)}; lambda.pf = "
-           f"0.38*sqrt(E/F.y) = {_n(lp, 2)}; lambda.rf = 1.0*sqrt(E/F.y) = {_n(lr, 2)}", "  (Tab. B4.1b)")
+           f"0.38*sqrt(E/F.y) = {_n(lp, 2)}; lambda.rf = {txt_lr} = {_n(lr, 2)}",
+        "  (Tab. B4.1b caso 11: U fora da biblioteca do SAP2000, como perfil soldado)" if sec.soldado
+        else "  (Tab. B4.1b)")
     if lam_f <= lp:
         Mflb = Mp
         _eq(doc, f"M.FLB = M.p = {_n(Mp / 1e6, 2)}'kN*'m", "  (mesa compacta: sem flambagem local da mesa)")
@@ -193,3 +198,25 @@ def flambagem_aisc(doc, sec, E, nu, Fy, L, Cb, norma="AISC 360-16", metodo="ASD"
     out["Mcy"] = fator("b") * Mny
     _eq(doc, f"M.cy = M.n{_op_fator(metodo, gm, 'b')} = {_n(out['Mcy'] / 1e6, 2)}'kN*'m")
     return out
+
+
+def _mesas_comprimidas(doc, sec, E, Fy, Fcr, Ae):
+    """E7.1 nas mesas do U (elemento não enrijecido, Tab. E7.1 c), como em aisc360_16._area_efetiva_alma."""
+    lam = sec.bf / sec.tf
+    if sec.soldado:
+        h = sec.d - 2 * sec.tf
+        kc = min(max(4 / math.sqrt(h / sec.tw), 0.35), 0.76)
+        lr = 0.64 * math.sqrt(kc * E / Fy)
+        _eq(doc, f"k.c = 4/sqrt(h/t.w) = {_n(kc, 3)}; lambda.r = 0.64*sqrt(k.c*E/F.y) = {_n(lr, 2)}",
+            "  (Tab. B4.1a caso 2: U fora da biblioteca do SAP2000, como perfil soldado)")
+    else:
+        lr = 0.56 * math.sqrt(E / Fy)
+        _eq(doc, f"lambda.r = 0.56*sqrt(E/F.y) = {_n(lr, 2)}", "  (Tab. B4.1a caso 1, laminado)")
+    _eq(doc, f"b.f/t.f = {_n(lam, 2)}; lambda.r*sqrt(F.y/F.cr) = {_n(lr * math.sqrt(Fy / Fcr), 2)}", "  (E7.1, mesas)")
+    be = A._largura_efetiva(sec.bf, lam, lr, 0.22, 1.49, Fy, Fcr)
+    if be < sec.bf:
+        _eq(doc, f"b.e = b.f*(1 - 0.22*sqrt(F.el/F.cr))*sqrt(F.el/F.cr); F.el = (1.49*lambda.r/lambda)^2*F.y → "
+                 f"b.e = {_n(be, 1)}'mm", "  (E7-3, E7-5)")
+        _eq(doc, f"A.e = {_n(Ae, 1)}'mm^2", "  (alma e as duas mesas)")
+    else:
+        doc.par("Mesas não esbeltas na compressão.")
