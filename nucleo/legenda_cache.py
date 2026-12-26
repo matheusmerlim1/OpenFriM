@@ -66,11 +66,17 @@ def _guardar_memo(ch: str, dados: bytes) -> bytes:
     return dados
 
 
-def gravar(ch: str | None, dados: bytes) -> None:
+def arquivo(ch: str | None):
+    """O PNG da escala no cache em disco (None = fora de ativa() ou sem chave)."""
+    return _pasta[0] / f"{ch}.png" if ch is not None and _pasta[0] is not None else None
+
+
+def gravar(ch: str | None, dados: bytes, disco: bool = True) -> None:
+    """Na memória da sessão e no disco (disco=False: já gravada lá — pelo processo das escalas, r39)."""
     if ch is None:
         return
     _guardar_memo(ch, dados)
-    if _pasta[0] is not None:
+    if disco and _pasta[0] is not None:
         from .png_fundo import _escrever
         try:
             _escrever(dados, _pasta[0] / f"{ch}.png")

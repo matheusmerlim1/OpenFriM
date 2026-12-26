@@ -181,7 +181,7 @@ class ImagensFiguraMixin:
                 info = self.ultima_imagem
                 out.append({"titulo": f"{c} — {v}", "cab": info.get("cab", ""), "vistas": vis,
                             "legenda": info.get("legenda")})
-                LP.antecipar(info.get("legenda"))           # r39: a escala em PNG, noutro processo, já
+                LP.antecipar_analise(out[-1])               # r39: a escala em PNG, noutro processo, já
         return out
 
     def imagens_memoria(self, pasta, combos: list[str], vistas: list[str], **kw) -> dict:

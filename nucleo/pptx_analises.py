@@ -184,13 +184,14 @@ def legenda_png(leg: dict, arq, altura_px: int = 520) -> str:
             _escrever(dados, Path(arq))
             guardar_bytes(arq, dados)                  # o Word pega daqui (png_fundo.tomar)
         return str(arq)
-    from . import legenda_processo as LP              # r39: desenhada antes, noutro processo, durante as figuras
-    dados = LP.tomar(ch)
+    from . import legenda_processo as LP              # r39: desenhada (e gravada) antes, noutro processo
+    dados, gravados = LP.tomar(ch)
     if dados is None:
         dados = bytes_legenda(leg, altura_px)
-    _escrever(dados, Path(arq))
+    if not LP.gravado(arq, gravados):
+        _escrever(dados, Path(arq))
     guardar_bytes(arq, dados)
-    LC.gravar(ch, dados)
+    LC.gravar(ch, dados, disco=not LP.gravado(LC.arquivo(ch), gravados))
     return str(arq)
 
 
@@ -275,12 +276,18 @@ def _eixos_legenda(altura_px: int, dpi: int):
     return e
 
 
-def legenda_da_analise(a: dict) -> str | None:
-    """PNG da escala de cores de uma análise ({"titulo", "vistas", "legenda"}), ao lado das imagens dela."""
+def arquivo_legenda(a: dict):
+    """Onde vai o PNG da escala de cores da análise (ao lado das fotos dela); None = sem escala."""
     import re
     from pathlib import Path
     if not a.get("legenda") or not a.get("vistas"):
         return None
     pasta = Path(a["vistas"][0][1]).parent
     nome = re.sub(r'[\/:*?"<>|]+', " ", a["titulo"]).strip()
-    return legenda_png(a["legenda"], pasta / f"{nome} - escala de cores.png")
+    return pasta / f"{nome} - escala de cores.png"
+
+
+def legenda_da_analise(a: dict) -> str | None:
+    """PNG da escala de cores de uma análise ({"titulo", "vistas", "legenda"}), ao lado das imagens dela."""
+    arq = arquivo_legenda(a)
+    return None if arq is None else legenda_png(a["legenda"], arq)

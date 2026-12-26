@@ -30,8 +30,12 @@ def _limpo(monkeypatch):
 
 
 def _esperar_todas():
-    for f in list(LP._estado.get("fut", {}).values()):
+    import time
+    for ch, f in list(LP._estado.get("fut", {}).items()):
         f.result(timeout=120)
+        t = time.perf_counter()
+        while ch not in LC._memo and time.perf_counter() - t < 10:   # a volta (_pronta) roda logo depois
+            time.sleep(0.005)
 
 
 def test_bytes_do_trabalhador_iguais_aos_daqui():
@@ -41,7 +45,7 @@ def test_bytes_do_trabalhador_iguais_aos_daqui():
         for g in LEGS:
             LP.antecipar(g)
         _esperar_todas()
-        de_la = [LP.tomar(LC.chave(g, LP.ALTURA_PX)) for g in LEGS]
+        de_la = [LP.tomar(LC.chave(g, LP.ALTURA_PX))[0] for g in LEGS]
     assert de_la == locais
     assert not LP.ativo()
 
@@ -55,7 +59,7 @@ def test_no_idioma_do_programa():
             for g in LEGS[:2]:
                 LP.antecipar(g)
             _esperar_todas()
-            de_la = [LP.tomar(LC.chave(g, LP.ALTURA_PX)) for g in LEGS[:2]]
+            de_la = [LP.tomar(LC.chave(g, LP.ALTURA_PX))[0] for g in LEGS[:2]]
     finally:
         I.definir(antes)
     assert de_la == locais
@@ -81,7 +85,7 @@ def test_legenda_png_igual_e_sem_desenhar_aqui(tmp_path, monkeypatch):
 
 def test_fora_do_bloco_e_poucas_analises(monkeypatch):
     LP.antecipar(LEGS[0])                              # fora do bloco: nada
-    assert LP.tomar(LC.chave(LEGS[0], LP.ALTURA_PX)) is None
+    assert LP.tomar(LC.chave(LEGS[0], LP.ALTURA_PX)) == (None, [])
     monkeypatch.setattr(LP, "MIN_ANALISES", 16)
     assert not LP.vale(15)
     with LP.antecipadas(3) as ok:
@@ -97,9 +101,30 @@ def test_trabalhador_que_falha_desenha_aqui(tmp_path):
         f = Future()
         f.set_exception(RuntimeError("processo caiu"))
         LP._estado["fut"][ch] = f
-        assert LP.tomar(ch) is None
+        assert LP.tomar(ch) == (None, [])
         LP._estado["fut"][ch] = f
         assert open(PA.legenda_png(LEGS[0], tmp_path / "x.png"), "rb").read() == esperado
         pendente = Future()                            # ainda na fila do trabalhador: cancelada, desenhada aqui
         LP._estado["fut"][ch] = pendente
-        assert LP.tomar(ch) is None and pendente.cancelled()
+        assert LP.tomar(ch) == (None, []) and pendente.cancelled()
+
+
+def test_gravada_no_destino_e_no_cache_sem_regravar(tmp_path, monkeypatch):
+    from nucleo import png_fundo as PF
+    esperado = [PA.bytes_legenda(g) for g in LEGS[:3]]
+    an = [{"titulo": f"C{k} — Esforço N", "vistas": [("Superior", str(tmp_path / f"f{k}.png"))], "legenda": g}
+          for k, g in enumerate(LEGS[:3])]
+    with LC.ativa(tmp_path / "cache"), LP.antecipadas(3):
+        for a in an:
+            LP.antecipar_analise(a)
+        _esperar_todas()
+        gravacoes = []
+        monkeypatch.setattr(PF, "_escrever", lambda d, p: gravacoes.append(p))
+        with PF.manter():
+            for a, b in zip(an, esperado):
+                arq = PA.legenda_da_analise(a)
+                assert arq == str(PA.arquivo_legenda(a)) and open(arq, "rb").read() == b
+                assert PF.tomar(arq) == b                  # o Word pega os bytes sem abrir o arquivo
+                assert (tmp_path / "cache" / "legendas" / f"{LC.chave(a['legenda'], LP.ALTURA_PX)}.png"
+                        ).read_bytes() == b
+        assert not gravacoes                               # nada regravado aqui
