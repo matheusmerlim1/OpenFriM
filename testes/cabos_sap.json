@@ -1,0 +1,27 @@
+{
+ "_nota": "SAP2000 26, instância própria oculta, malha 500 mm, caso estático NÃO linear 'NL' com as cargas de C1 (o limite de compressão 0 dos cabos só vale em caso não linear): pórtico 4 × 3 m W200X26.6 com X de cabos Ø 16 (testes/test_cabos_sap.modelo) — reações F1/F3 (N), força normal dos cabos (N), U1/U3 dos topos (mm) (erros-19).",
+ "reacoes": {
+  "1": [
+   -18812.33,
+   15000.0
+  ],
+  "2": [
+   -1184.32,
+   44997.48
+  ]
+ },
+ "cabos": {
+  "4": 22008.7,
+  "5": -0.02428
+ },
+ "desloc": {
+  "3": [
+   3.680885,
+   -0.124802
+  ],
+  "4": [
+   3.570022,
+   -0.199104
+  ]
+ }
+}
