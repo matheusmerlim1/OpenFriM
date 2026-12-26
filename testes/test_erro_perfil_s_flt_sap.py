@@ -1,5 +1,5 @@
-"""Erros-21: HP, S, MC e C da biblioteca AISC16M na AISC 360-16 ASD e LRFD × SAP2000 26 (pilares em balanço com
-flexão biaxial e vigas biapoiadas de 6 m com flambagem lateral).
+"""Erros-21: HP, S, MC e C da biblioteca AISC16M na AISC 360-16 ASD e LRFD (e 360-22 ASD) × SAP2000 26
+(pilares em balanço com flexão biaxial e vigas biapoiadas de 6 m com flambagem lateral).
 
 Erro: a FLT elástica (F2-3) do perfil S saía 5,2 % (S310X52) e 5,6 % (S200X27.4) ABAIXO do SAP2000 — razão até
 +5,5 %. O r_ts (F2-7) usava o Cw tabelado; o SAP2000 26 usa Cw = tf·bf³·h0²/24 (mesas retangulares) com o Iy da
@@ -16,20 +16,22 @@ import pytest
 SAP = json.loads(Path(__file__).with_name("erros21_sap.json").read_text(encoding="utf-8"))
 
 
-def _of(m, metodo):
+def _of(m, metodo, norma="AISC 360-16"):
     from nucleo.edicao.exportar_sap import escrever_s2k
     from nucleo.projeto import Projeto
     with tempfile.TemporaryDirectory() as t:
         pj = Projeto.abrir(escrever_s2k(m, Path(t) / "m.$2k", limpo=True), Path(t) / "p")
-        res = pj.verificar_aisc("1a", motor="interno", norma="AISC 360-16", metodo=metodo, combos=["C1"])
+        res = pj.verificar_aisc("1a", motor="interno", norma=norma, metodo=metodo, combos=["C1"])
         return {pj.sap.nome_barra(f): r for f, r in res.items()}
 
 
-@pytest.mark.parametrize("metodo", ["ASD", "LRFD"])
-def test_hp_s_mc_c_iguais_ao_sap(metodo):
+@pytest.mark.parametrize("metodo, norma, chave", [("ASD", "AISC 360-16", "perfis|ASD"),
+                                                  ("LRFD", "AISC 360-16", "perfis|LRFD"),
+                                                  ("ASD", "AISC 360-22", "perfis|ASD|360-22")])
+def test_hp_s_mc_c_iguais_ao_sap(metodo, norma, chave):
     from testes.bateria_sap_erros21 import perfis
-    of = _of(perfis(), metodo)
-    for fr, s in SAP["projeto"][f"perfis|{metodo}"].items():
+    of = _of(perfis(), metodo, norma)
+    for fr, s in SAP["projeto"][chave].items():
         d = of[fr]["detalhes"]
         assert d["Mcx"] == pytest.approx(s["McMajor"], rel=2e-4), (fr, s["DesignSect"], d["Mcx"], s["McMajor"])
         # Sy do catálogo (tabela AISC, 63 600) × S22 da AISC16M (I22/(bf/2) = 63 566): 1,6·Fy·Sy 0,05 % acima
