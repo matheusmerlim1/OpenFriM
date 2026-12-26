@@ -89,8 +89,8 @@ def _parcelas_h1(r, d, sec, Fy) -> dict:
         v = _parcela_torcao(d)
         termos = [_termo("Força normal", "Pr/Pc", a), _termo(nome_mx, "Mrx/Mcx", mx),
                   _termo("Flexão no eixo fraco (M22)", "Mry/Mcy", my),
-                  _termo("Cortante e torção", "(Vr2/Vc2 + Vr3/Vc3 + Tr/Tc)²", v * v)]
-        formula = "(Pr/Pc + Mrx/Mcx + Mry/Mcy) + (Vr2/Vc2 + Vr3/Vc3 + Tr/Tc)²  (H3-6, Tr > 0,2·Tc)"
+                  _termo("Cortante e torção", VT_MAX if d.get("Vmax") else VT_SOMA, v * v)]
+        formula = H36_MAX if d.get("Vmax") else H36_SOMA
     elif forte:
         termos = [_termo("Força normal", "Pr/Pc", a), _termo(nome_mx, "8/9·Mrx/Mcx", 8 / 9 * mx),
                   _termo("Flexão no eixo fraco (M22)", "8/9·Mry/Mcy", 8 / 9 * my)]
@@ -132,9 +132,15 @@ def _parcelas_h1(r, d, sec, Fy) -> dict:
     return _resultado(eq, formula, termos, r.get("razao", sum(t["valor"] for t in termos)), ent, notas)
 
 
+VT_SOMA, VT_MAX = "(Vr2/Vc2 + Vr3/Vc3 + Tr/Tc)²", "(máx(Vr2/Vc2; Vr3/Vc3) + Tr/Tc)²"
+H36_SOMA = "(Pr/Pc + Mrx/Mcx + Mry/Mcy) + (Vr2/Vc2 + Vr3/Vc3 + Tr/Tc)²  (H3-6, Tr > 0,2·Tc)"
+H36_MAX = "(Pr/Pc + Mrx/Mcx + Mry/Mcy) + (máx(Vr2/Vc2; Vr3/Vc3) + Tr/Tc)²  (H3-6 da 360-22, Tr > 0,2·Tc)"
+
+
 def _parcela_torcao(d: dict) -> float:
     """Vr2/Vc2 + Vr3/Vc3 + Tr/Tc da H3-6 (0 sem as resistências no detalhe)."""
-    return sum(d.get(r, 0.0) / d[c] for r, c in (("Vr2", "Vc2"), ("Vr3", "Vc3"), ("Tr", "Tc")) if d.get(c))
+    from nucleo.normas.aisc_tubo_ret import parcela_detalhe
+    return parcela_detalhe(d)
 
 
 def entradas_kl(d: dict) -> list:

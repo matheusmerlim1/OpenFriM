@@ -97,7 +97,8 @@ def _linha_torcao(d: dict, eq: str) -> list:
     """H3-6 (tubo retangular com torção significativa): a parcela (Vr2/Vc2 + Vr3/Vc3 + Tr/Tc)²."""
     if eq != "H3-6" or not d.get("Tc"):
         return []
-    v = d["Vr2"] / d["Vc2"] + d["Vr3"] / d["Vc3"] + d["Tr"] / d["Tc"]
+    from nucleo.normas.aisc_tubo_ret import parcela_detalhe
+    v = parcela_detalhe(d)
     return [["Cortante + torção", _b(d["Tr"] / 1e6, 3) + " kN·m", _b(d["Tc"] / 1e6, 3) + " kN·m",
              _b(d["Tr"] / d["Tc"], 3), _b(v * v, 3)]]
 

@@ -166,10 +166,12 @@ def _detalhe_aisc360(doc, sec, E, Fy, L, r, d, norma):
         doc.eq(f"P.r/P.c + M.rx/M.cx + M.ry/M.cy = {_n(a, 3)} + {_n(mx, 3)} + {_n(my, 3)} = {_n(r['razao'], 3)}",
                "  (H2-1; x, y = eixos principais w, z)")
     elif eq == "H3-6":                               # tubo retangular com torção significativa (H3.2)
-        v = sum(d.get(a_, 0.0) / d[c_] for a_, c_ in (("Vr2", "Vc2"), ("Vr3", "Vc3"), ("Tr", "Tc")) if d.get(c_))
+        from nucleo.normas.aisc_tubo_ret import parcela_detalhe
+        v = parcela_detalhe(d)
         doc.eq(f"T.r = {_n(d['Tr'] / 1e6, 3)}'kN*'m")
         doc.eq(f"T.c = {_n(d['Tc'] / 1e6, 3)}'kN*'m", "  (H3-1; Tr > 0,2·Tc)")
-        doc.eq(f"(P.r/P.c + M.rx/M.cx + M.ry/M.cy) + (V.r2/V.c2 + V.r3/V.c3 + T.r/T.c)^2 = ({_n(a, 3)} + {_n(mx, 3)} + "
+        vt = "(max(V.r2/V.c2, V.r3/V.c3) + T.r/T.c)" if d.get("Vmax") else "(V.r2/V.c2 + V.r3/V.c3 + T.r/T.c)"
+        doc.eq(f"(P.r/P.c + M.rx/M.cx + M.ry/M.cy) + {vt}^2 = ({_n(a, 3)} + {_n(mx, 3)} + "
                f"{_n(my, 3)}) + {_n(v, 3)}^2 = {_n(r['razao'], 3)}", "  (H3-6)")
     elif "H1-2" in eq:                               # H1.3b (fora do plano), M.cx = Cb·Mc com Cb = 1
         doc.eq(f"max(P.r/P.c*(1.5 - 0.5*P.r/P.c) + (M.rx/M.cx)^2, M.rx/M.cx) = max({_n(a, 3)}*(1.5 - 0.5*{_n(a, 3)}) + "

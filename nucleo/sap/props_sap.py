@@ -185,7 +185,9 @@ def elegivel_u(s: dict, nome: str | None = None) -> bool:
         return False
     from nucleo.edicao.exportar_sap import da_biblioteca
     nm = str(s.get("Perfil") or nome or s.get("SectionName") or "")
-    if da_biblioteca(nm, s) or fora_do_sap(s, nome) or familia(s, nome).endswith("(Meus perfis)"):
+    fam = familia(s, nome)
+    if da_biblioteca(nm, s) or fora_do_sap(s, nome) or fam.endswith("(Meus perfis)") or \
+            fam.lower().startswith(NAO_U):
         return False
     return props_sap(s) is not None
 
@@ -199,6 +201,26 @@ def nota_u(m) -> str:
     return NOTA_U.format(", ".join(nomes[:8]) + (" …" if len(nomes) > 8 else ""))
 
 
+def nota_dobras(m) -> str:
+    """Linha da memória: U do catálogo com dobras de enrijecimento ou contorno especial (U enrijecido, canaleta,
+    "square hss" do SOLIDWORKS) calculados como U simples, sem as dobras ("" se o modelo não tem)."""
+    nomes = sorted(k for k, s in (getattr(m, "secoes", None) or {}).items()
+                   if elegivel_u(s, k) and familia(s, k).lower().startswith(DOBRAS))
+    if not nomes:
+        return ""
+    return NOTA_DOBRAS.format(", ".join(nomes[:8]) + (" …" if len(nomes) > 8 else ""))
+
+
+# U do catálogo do SOLIDWORKS com contorno que não é o U simples: o SAP2000 só conhece o U simples (t3, t2, tf, tw)
+# e o programa calcula igual — decisão do usuário (erros-11, 25/dez). Ue (UDC enrijecido): A 4–13 % e I22 24–50 %
+# menores que as do contorno real; canaleta 30×30: A −3 %, I22 −7 %; "square hss" (U de abas grossas): ≤ 4 %.
+DOBRAS = ("perfil udc enrijecido", "canaleta", "square hss")
+# barra grega (Fiber): como U simples ficaria com tf (18 mm) > aba (13 mm) e A +30 %, I33 +101 % — contra a
+# segurança; fica com as propriedades do catálogo (como os de mesa inclinada) e vai com modificadores ao SAP2000.
+NAO_U = ("barra grega",)
+NOTA_DOBRAS = ("Perfis U enrijecidos e U de contorno especial do catálogo ({}): calculados como U simples — as dobras "
+               "de enrijecimento das abas e os demais detalhes do contorno foram desprezados, como no SAP2000 (que "
+               "só conhece o U simples).")
 NOTA_U = ("Perfis U fora da biblioteca do SAP2000 ({}): propriedades (A, I, J, S, Z, Cw e áreas de cortante) "
           "calculadas pelas dimensões da seção, sem raios de concordância, como no SAP2000 — na análise e na "
           "verificação.")

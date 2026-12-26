@@ -6,6 +6,13 @@
 "fbx/Fbx + fby/Fby  (H2-1: só a flexão, com a FLT)": "fbx/Fbx + fby/Fby  (H2-1: solo la flexión, con el PLT)",
 "fa/(0,60·Fy) + fbx/máx(Fbx; 0,60·Fy) + fby/máx(Fby; 0,60·Fy)": "fa/(0,60·Fy) + fbx/máx(Fbx; 0,60·Fy) + fby/máx(Fby; 0,60·Fy)",
 "fbx/máx(Fbx; 0,60·Fy)": "fbx/máx(Fbx; 0,60·Fy)",
-"fby/máx(Fby; 0,60·Fy)": "fby/máx(Fby; 0,60·Fy)"
+"fby/máx(Fby; 0,60·Fy)": "fby/máx(Fby; 0,60·Fy)",
+"  (F7-2 da 360-22, mesa não compacta)": "  (F7-2 de la 360-22, ala no compacta)",
+"  (F7-6 da 360-22, como o SAP2000)": "  (F7-6 de la 360-22, como el SAP2000)",
+"(máx(Vr2/Vc2; Vr3/Vc3) + Tr/Tc)²": "(máx(Vr2/Vc2; Vr3/Vc3) + Tr/Tc)²",
+"(Pr/Pc + Mrx/Mcx + Mry/Mcy) + (máx(Vr2/Vc2; Vr3/Vc3) + Tr/Tc)²  (H3-6 da 360-22, Tr > 0,2·Tc)": "(Pr/Pc + Mrx/Mcx + Mry/Mcy) + (máx(Vr2/Vc2; Vr3/Vc3) + Tr/Tc)²  (H3-6 de la 360-22, Tr > 0,2·Tc)"
+},
+"modelos": {
+"Perfis U enrijecidos e U de contorno especial do catálogo ({}): calculados como U simples — as dobras de enrijecimento das abas e os demais detalhes do contorno foram desprezados, como no SAP2000 (que só conhece o U simples).": "Perfiles U rigidizados y U de contorno especial del catálogo ({0}): calculados como U simples — los labios rigidizadores de las alas y los demás detalles del contorno se despreciaron, como en SAP2000 (que solo conoce el U simple)."
 }
 }

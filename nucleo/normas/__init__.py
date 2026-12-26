@@ -11,9 +11,10 @@ from . import aisc360_16, asd89, combinacoes, dnv_c101, nbr8800, nbr14762
 NORMAS = {
     "AISC 360-16": dict(func=aisc360_16.verificar_barra, metodos=["ASD", "LRFD"], titulo="ANSI/AISC 360-16",
                         nota="Capítulos E, F, G e H (igual ao Steel Frame Design do SAP2000)."),
-    "AISC 360-22": dict(func=aisc360_16.verificar_barra, metodos=["ASD", "LRFD"], titulo="ANSI/AISC 360-22",
+    "AISC 360-22": dict(func=partial(aisc360_16.verificar_barra, edicao=22), metodos=["ASD", "LRFD"],
+                        titulo="ANSI/AISC 360-22",
                         nota="Para perfis I, U e tubo circular as equações usadas (E3, E4, E7-7, F2, F3, F6, F8, "
-                             "H1-1) são as mesmas da 360-16."),
+                             "H1-1) são as mesmas da 360-16; tubo retangular com a F7 da 360-22."),
     "NBR 8800:2008": dict(func=nbr8800.verificar_barra, metodos=list(nbr8800.GAMA_A1), titulo="ABNT NBR 8800:2008",
                           nota="Estados-limites últimos (5.2, 5.3, 5.4, 5.5.1.2; Anexos E, F, G). Use combinações "
                                "ÚLTIMAS (majoradas pela NBR 8681)."),
@@ -66,7 +67,8 @@ for _n, _e in EXTRA.items():
     NORMAS[_n].update({"tensoes": False, "parametros": {}, "analise": None, **_e})
 # verificação em lote (nucleo.normas.lote): (preparar, razoes) de cada norma — 18/dez
 _AISC = (aisc360_16.preparar_lote, aisc360_16.razoes_lote)
-for _n, _l in {"AISC 360-16": _AISC, "AISC 360-22": _AISC,
+for _n, _l in {"AISC 360-16": _AISC, "AISC 360-22": (partial(aisc360_16.preparar_lote, edicao=22),
+                                                     aisc360_16.razoes_lote_22),
                "NBR 8800:2008": (nbr8800.preparar_lote, nbr8800.razoes_lote),
                "NBR 14762:2010": (None, None), "NBR 8800 + NBR 14762": (None, None),
                "AISC ASD 1989": (asd89.preparar_lote, asd89.razoes_lote),
