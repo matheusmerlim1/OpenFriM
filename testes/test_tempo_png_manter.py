@@ -67,3 +67,21 @@ def test_pptx_e_smath_iguais_da_memoria_e_do_disco(tmp_path):
             assert za.read(n) == zb.read(n), n
     with Image.open(io.BytesIO(za.read("ppt/media/image1.png"))) as im:
         assert im.size == (60, 40)
+
+
+def test_escala_de_cores_nao_regravada_no_mesmo_arquivo(tmp_path, monkeypatch):
+    from nucleo import pptx_analises as PA
+    leg = {"titulo": "Razão", "mapa": "jet", "lo": 0.0, "hi": 1.0, "n_cores": 8, "notas": {0.0: "0", 1.0: "1"},
+           "maxmin_txt": "máx. 0,9"}
+    arq = tmp_path / "e.png"
+    PF.soltar_bytes()
+    PA.legenda_png(leg, tmp_path / "x.png")                    # no cache das escalas
+    escritas = []
+    orig = PF._escrever
+    monkeypatch.setattr(PF, "_escrever", lambda d, p: (escritas.append(p), orig(d, p))[1])
+    with PF.manter():
+        PA.legenda_png(leg, arq)                               # o Word: grava
+        PA.legenda_png(leg, arq)                               # o SMath: o mesmo arquivo, já com estes bytes
+        assert len(escritas) == 1 and arq.read_bytes() == (tmp_path / "x.png").read_bytes()
+    PA.legenda_png(leg, arq)                                   # fora do bloco (bytes soltos): grava como antes
+    assert len(escritas) == 2

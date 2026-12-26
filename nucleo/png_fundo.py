@@ -83,6 +83,15 @@ def tomar(caminho) -> bytes | None:
     return e[0] if e is not None and _marca(caminho) == e[1] else None
 
 
+def ja_gravado(caminho, dados: bytes) -> bool:
+    """O arquivo já tem estes bytes (guardados por guardar_bytes e não regravado depois)? — r37: a escala de cores
+    do SMath é a mesma do Word, no mesmo arquivo, e era regravada (160 no andaime)."""
+    esperar(caminho)
+    with _trava:
+        e = _bytes.get(_chave(caminho))
+    return e is not None and e[0] == dados and _marca(caminho) == e[1]
+
+
 @contextmanager
 def manter():
     """Bloco em que tomar() não solta os bytes: o Word, o SMath e o PowerPoint do mesmo relatório leem as mesmas

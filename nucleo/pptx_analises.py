@@ -153,12 +153,13 @@ def legenda_png(leg: dict, arq, altura_px: int = 520) -> str:
     r26): os mesmos bytes."""
     from pathlib import Path
     from . import legenda_cache as LC
-    from .png_fundo import _escrever, guardar_bytes
+    from .png_fundo import _escrever, guardar_bytes, ja_gravado
     ch = LC.chave(leg, altura_px)
     dados = LC.ler(ch)
     if dados is not None:
-        _escrever(dados, Path(arq))
-        guardar_bytes(arq, dados)                      # o Word pega daqui (png_fundo.tomar)
+        if not ja_gravado(arq, dados):                 # r37: o mesmo arquivo do Word, no SMath: não regrava
+            _escrever(dados, Path(arq))
+            guardar_bytes(arq, dados)                  # o Word pega daqui (png_fundo.tomar)
         return str(arq)
     n = min(int(leg.get("n_cores") or 0) or 16, 24)
     cores = _cores(leg["mapa"], n)
