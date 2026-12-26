@@ -16,17 +16,16 @@ from pathlib import Path
 import numpy as np
 
 from . import cache_disco as CD, motor_code_aster as CA, motor_pynite as PN, opensees as O, pasta_trabalho as PT
-from . import opensees_cisalhamento as CC
 from .conversor_sap import ler_sap
 from .modelo import Modelo, Resultados
 from .normas import NORMAS, metodo_do_modelo, norma_do_modelo, opcoes_do_modelo
 from .sap.mastan_cargas import malha as malha_reaproveitada
-from .projeto_rodadas import com_pronto, flambagem_interna as _flambagem_interna, ordenar as ordenar_rodadas
+from .projeto_motores import executar as executar_motor
+from .projeto_rodadas import com_pronto, ordenar as ordenar_rodadas
 from .projeto_rodadas import rodar_varias
 from .projeto_resultados import ResultadosSAP
 from .normas.lote import combo_da_rodada, verificar_modelo
 from .sap.malha_leve import MalhaLeve, completo
-from .solver import resolver_1a_ordem, resolver_2a_ordem
 
 ANALISES = {"1a": "1ª ordem elástica", "2a": "2ª ordem elástica", "flamb": "Flambagem elástica",
             "inel2": "2ª ordem inelástica (fibras)"}
@@ -286,45 +285,8 @@ class Projeto(ResultadosSAP):
         return rodar_varias(self, combos, analise, motor, progresso)
 
     def _executar(self, mod: Modelo, combo: str, analise: str, motor: str) -> tuple[list, str, list]:
-        """Roda o motor na malha: (passos, log, avisos). Malha leve: 1ª ordem do interno direto nos arrays de
-        cargas; outro motor/análise monta o Modelo completo."""
-        avisos = []
-        log = ""
-        if isinstance(mod, MalhaLeve):
-            if (motor, analise) == ("interno", "1a"):
-                return [mod.resolver_1a()], log, avisos
-            mod = mod.modelo()
-        motor, avisos = CC.motor_para(mod, motor)      # U com centro de cisalhamento: PyNite/Code_Aster → interno
-        if motor == "opensees":
-            trab = self.pasta_calculo
-            passos = O.rodar(mod, analise, trab, self._seguro(combo), secoes_sap=self.sap.secoes)
-            arq_log = trab / f"{self._seguro(combo)} - {analise}.log"
-            log = arq_log.read_text(encoding="utf-8", errors="replace") if arq_log.exists() else ""
-            # já lidos; a inelástica deixa ~0,5 GB de texto
-            for ext in (".out", ".out.K", ".out.d", ".out.r", ".out.e", ".tcl", ".log"):
-                (trab / f"{self._seguro(combo)} - {analise}{ext}").unlink(missing_ok=True)
-        elif motor == "interno":
-            if analise == "1a":
-                passos = [resolver_1a_ordem(mod)]
-            elif analise == "2a":
-                passos = [resolver_2a_ordem(mod)]
-            elif analise == "flamb":
-                passos = [_flambagem_interna(mod)]
-            else:
-                raise ValueError("o solver interno só faz 1ª e 2ª ordem elástica e flambagem — a análise inelástica "
-                                 "é do OpenSees")
-        elif motor == "pynite":
-            passos, extra, log = PN.rodar(mod, analise)
-            avisos += extra
-        elif motor == "code_aster":
-            passos, log = CA.rodar(mod, analise, self.pasta_calculo / f"{self._seguro(combo)} - {analise} - aster")
-            if analise == "flamb":
-                avisos.append("Code_Aster: a rigidez geométrica inclui os momentos fletores (flambagem lateral com "
-                              "torção, sem empenamento) — pode dar fator menor que o solver interno, que usa só o "
-                              "esforço normal")
-        else:
-            raise ValueError(motor)
-        return passos, log, avisos
+        """Roda o motor na malha: (passos, log, avisos) — nucleo/projeto_motores.executar."""
+        return executar_motor(self, mod, combo, analise, motor)
 
     @staticmethod
     def _seguro(nome: str) -> str:
