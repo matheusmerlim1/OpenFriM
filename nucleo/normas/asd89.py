@@ -98,6 +98,30 @@ def cm_eixos(xs, m3s, m2s, cm: float) -> tuple[float, float]:
     return out[0], out[1]
 
 
+def cm_cb_listas(xs, m3s, m2s, cm: float, com_cb: bool) -> tuple:
+    """(Cmx, Cmy, Cb da F1.3 ou None) do lote com floats do Python (r42 de tempo) — as contas de cm_eixos e _cb_asd
+    na mesma ordem das estações (ordenação estável por x), sem arrays de 10 números e os dicts por estação. Com
+    NaN nos momentos ou em x (o max do numpy e o do Python diferem), cm_eixos/_cb_asd de sempre."""
+    xs, m3, m2 = (v.tolist() if hasattr(v, "tolist") else list(v) for v in (xs, m3s, m2s))
+    if not xs:
+        return cm, cm, (_cb_asd([]) if com_cb else None)
+    o = sorted(range(len(xs)), key=xs.__getitem__)
+    a3, a2 = [abs(m3[i]) for i in o], [abs(m2[i]) for i in o]
+    s = sum(a3) + sum(a2) + sum(xs)
+    if s != s:
+        return (*cm_eixos(xs, m3, m2, cm), (_cb_asd([{"x": x, "M3": m} for x, m in zip(xs, m3)]) if com_cb else None))
+    out = [1.0 if max(m[0], m[-1]) <= 1e-6 * max(max(m), 1.0) else cm for m in (a3, a2)]
+    if not com_cb:
+        return out[0], out[1], None
+    ms = [m3[i] for i in o]
+    a, b = ms[0], ms[-1]
+    if max(a3) > max(abs(a), abs(b)) + 1e-6 or max(abs(a), abs(b)) < 1e-9:
+        return out[0], out[1], 1.0
+    M1, M2 = (a, b) if abs(a) <= abs(b) else (b, a)
+    r = -M1 / M2
+    return out[0], out[1], min(1.75 + 1.05 * r + 0.3 * r**2, 2.3)
+
+
 def qs_u(sec: Secao, Fy) -> float:
     """Apêndice B5 (A-B5-1 a A-B5-4): Qs da mesa esbelta do U e do I (b = bf/2; erros-14, 10 I paramétricos), como
     o SAP2000 26 (erros-12, medido em 12 U paramétricos). U/I SOLDADO (fora da biblioteca, Secao.soldado): b/t
@@ -295,13 +319,15 @@ def preparar_lote(sec: Secao, E, nu, Fy, L, metodo: str = "", combos_13=(), cm: 
     Fbx_tubo = (Fb_tubo if tubo_api_ else fb_x_asd(sec, E, Fy, sec.kz * L, 1.0)[0]) if sec.forma == "Pipe" else None
 
     def por_combo(combo, xs, m3s, m2s):
-        cmx, cmy = (cm, cm) if api else cm_eixos(xs, m3s, m2s, cm)
+        pipe = sec.forma == "Pipe"
+        cmx, cmy, Cb = cm_cb_listas(xs, m3s, m2s, cm, not pipe)
+        if api:                                          # API RP 2A: o Cm da opção sempre
+            cmx = cmy = cm
         k = 4 / 3 if combo in combos_13 else 1.0
-        if sec.forma == "Pipe":                          # Fbx sem Cb; momento resultante: um Cm só
+        if pipe:                                         # Fbx sem Cb; momento resultante: um Cm só
             if not sec.conjunto:
                 cmx = cmy = max(cmx, cmy)
             return linha(k, Fbx_tubo, cmx, cmy)
-        Cb = _cb_asd([{"x": x, "M3": m} for x, m in zip(xs, m3s)])
         return linha(k, fb_x_asd(sec, E, Fy, sec.kz * L, Cb)[0], cmx, cmy)
     por_combo.m2 = True                                  # nucleo.normas.lote passa também o M2 das estações
     return None, por_combo

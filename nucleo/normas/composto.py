@@ -26,7 +26,7 @@ import math
 from functools import lru_cache
 
 from . import composto_elastico as CE
-from .aisc360_16 import Resultado, cb, faixa_momento as _faixa
+from .aisc360_16 import Resultado, cb, faixa_momento as _faixa, pares
 from .nbr8800 import _chi                 # χ da NBR 8800 (5.3.3): a mesma curva nos dois
 
 N14762 = "NBR 14762:2010"
@@ -200,6 +200,6 @@ def preparar_lote(sec, E, nu, Fy, L, ga1: float = 1.10):
         return None
 
     def linha(combo, xs, m3s):
-        M3r = flexao(sec, E, G, Fy, L, cb(list(zip(xs, m3s)), L), "3", False, ga1)[0]
+        M3r = flexao(sec, E, G, Fy, L, cb(pares(xs, m3s), L), "3", False, ga1)[0]
         return (0.0, Nc, Nt, M3r, M2r) if M3r else None
     return None, linha
