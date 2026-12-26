@@ -4,7 +4,8 @@ python-docx faz a cada figura/tabela/parágrafo (rodadas de tempo 11, 16 e 28; a
 - ids_rapidos: id da figura nova sem procurar o maior @id do XML;
 - imagens_rapidas: imagem nova sem o SHA1 de todas as já postas;
 - largura_rapida: largura útil da última seção (add_table) sem XPath nos parágrafos;
-- corpo_rapido: parágrafo/tabela nova no fim do corpo sem procurar a w:sectPr entre todos os filhos."""
+- corpo_rapido: parágrafo/tabela nova no fim do corpo sem procurar a w:sectPr entre todos os filhos;
+- rels_rapidas: relação da figura com o documento sem comparar com todas as relações já postas."""
 from __future__ import annotations
 
 
@@ -142,3 +143,39 @@ def corpo_rapido(doc) -> None:
                 b = self.__dict__["_corpo_rapido"] = _CorpoRapido(self._element.body, self)
             return b
     doc.__class__ = _DocCorpo
+
+
+def rels_rapidas(doc) -> None:
+    """Relação nova do documento (cada figura) sem a busca linear do python-docx (rodada 38 de tempo): get_or_add
+    compara o tipo e o destino com TODAS as relações já postas — O(n²) na memória (835 figuras do andaime: 311 mil
+    comparações, ~0,2 s). Índice (tipo, destino) → a 1ª relação, como no laço dele, posto em dia com as relações
+    novas (entram no fim); relação tirada ou trocada no meio → índice refeito. A parte do python-docx compara pela
+    identidade: fora do índice = nenhuma igual, a nova vai direto (add_relationship com o _next_rId, como ele). A
+    mesma relação e o mesmo rId."""
+    from itertools import islice
+    rels = doc.part.rels
+    base = type(rels)
+
+    class _Rels(base):
+        def get_or_add(self, reltype, target_part):
+            d = self.__dict__
+            n, ult = d.get("_n_idx", 0), d.get("_ult_idx")
+            if not n or n > len(self) or next(islice(self.values(), n - 1, None)) is not ult:
+                d["_idx"], n = {}, 0                                 # 1ª vez ou saiu alguma: recomeça
+            idx = d["_idx"]
+            for r in islice(self.values(), n, None):
+                if not r.is_external:
+                    idx.setdefault((r.reltype, id(r.target_part)), r)
+                ult = r
+            d["_n_idx"], d["_ult_idx"] = len(self), ult
+            r = idx.get((reltype, id(target_part)))
+            if r is None:                                            # nenhuma igual (a parte compara pela
+                r = self.add_relationship(reltype, target_part, self._next_rId)   # identidade): nova, como ele
+                idx[(reltype, id(target_part))] = r
+                d["_n_idx"], d["_ult_idx"] = len(self), r
+                return r
+            if r.target_part is target_part and self.get(r.rId) is r:
+                return r
+            d["_n_idx"] = 0                                          # imprevisto: o laço dele e índice refeito
+            return base.get_or_add(self, reltype, target_part)
+    rels.__class__ = _Rels

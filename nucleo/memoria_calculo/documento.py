@@ -2,7 +2,8 @@
 from __future__ import annotations
 from pathlib import Path
 from nucleo.equacao_word import bloco
-from nucleo.memoria_calculo.docx_rapido import corpo_rapido, ids_rapidos, imagens_rapidas, largura_rapida  # noqa: F401
+from nucleo.memoria_calculo.docx_rapido import (  # noqa: F401
+    corpo_rapido, ids_rapidos, imagens_rapidas, largura_rapida, rels_rapidas)
 from nucleo.memoria_calculo.tabela_layout import (
     _cabecalho_repetido, _fixar_larguras, _sem_quebra, _tabela_inteira, fonte_para_dividir, larguras_conteudo,
     LINHAS_CURTA, LINHAS_DUPLA_FOLHA, ordenar)
@@ -20,6 +21,7 @@ class _Doc:
         self.d = docx.Document()
         ids_rapidos(self.d)
         imagens_rapidas(self.d)
+        rels_rapidas(self.d)
         largura_rapida(self.d)
         corpo_rapido(self.d)
         st = self.d.styles["Normal"]
