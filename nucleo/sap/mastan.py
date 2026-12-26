@@ -148,6 +148,8 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
     mapa["inativos"] = sorted(j for j in m.juntas if not any(x in ligados for x in grupo[raiz(j)]))
     from nucleo.sapatas_molas import aplicar as _molas_sapatas      # sapata com molas: apoio elástico (22/dez)
     _molas_sapatas(m, mod, mapa)
+    from nucleo.molas_no import aplicar as _molas_no                # molas de nó do SAP2000 (erros-15)
+    _molas_no(m, mod, mapa)
     LM.aplicar(m, mod, mapa, lks_mola)
     for k, gdl in links_vinc:                        # link de comprimento nulo que não prende tudo: GDL iguais
         lk = m.links[k]

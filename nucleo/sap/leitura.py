@@ -75,8 +75,6 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
     restr = {j: r for j, r in restr.items() if any(r)}
     if T.get("JOINT LOCAL AXES ASSIGNMENTS 1 - TYPICAL"):
         aviso("eixos locais de nó ignorados: apoios e cargas nodais lidos nos eixos globais")
-    if T.get("JOINT SPRING ASSIGNMENTS 1 - UNCOUPLED") and not T.get("OPENSEES INTERFACE - SAPATAS"):
-        aviso(f"{len(T['JOINT SPRING ASSIGNMENTS 1 - UNCOUPLED'])} mola(s) de nó ignorada(s) — dar apoio equivalente")
     if T.get("JOINT CONSTRAINT ASSIGNMENTS") and not T.get("OPENSEES INTERFACE - SECOES DE AREA"):
         aviso(f"{len(T['JOINT CONSTRAINT ASSIGNMENTS'])} nó(s) com constraint (body/diaphragm) ignorado(s)")
     links, props_link, rotulos_link = _ler_links(T, rj, fF, fL, aviso)
@@ -241,6 +239,8 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
                   "(só a axial uniforme, Strain11, é lida)")
             continue
         m.padroes[r["LoadPat"]].deformacoes.append((rf(r["Frame"]), float(r.get("Strain", 0.0) or 0.0)))
+    from nucleo.sap.temperatura_sap import ler as _ler_temperatura      # ΔT uniforme → α·ΔT (erros-15)
+    _ler_temperatura(m, T, rf, aviso)
     from nucleo.so_tracao import limites_alheios           # cabos/lingas do programa: gravados por ele (22/dez)
     if limites_alheios(T):
         aviso("limites de tração/compressão de barra só valem em caso não linear no SAP2000 — nos casos lineares "
@@ -312,6 +312,8 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
     m.chumbadores = {j: c for j, c in _ler_chumb(T.get(_T_CHUMB), rj).items() if j in m.restricoes}
     from nucleo.sapatas_s2k import aplicar_leitura as _ler_sapatas    # sapatas (+ apoio original sob as molas)
     _ler_sapatas(m, T, rj)
+    from nucleo.molas_no import ler as _ler_molas_no                  # molas de nó do SAP2000 (erros-15)
+    _ler_molas_no(m, T, rj, fF, fL, aviso)
     from nucleo.cabos import TABELA as _T_CABOS, ler_s2k as _ler_cabos
     for f in _ler_cabos(T.get(_T_CABOS), rf):
         if f in m.barras:
