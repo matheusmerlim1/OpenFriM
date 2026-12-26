@@ -30,7 +30,8 @@ _SEG: dict = {}             # id(estrutura) → (estrutura, frames, ini, fim, po
 class Combo:
     """Esforços de uma combinação para a norma: colunas (N, N·mm) de todas as estações, as barras em ordem e as
     estações de cada uma contíguas (ini, fim)."""
-    __slots__ = ("nome", "xs", "P", "V2", "V3", "T", "M2", "M3", "frames", "fra", "ini", "fim", "pos", "seg", "_mh")
+    __slots__ = ("nome", "xs", "P", "V2", "V3", "T", "M2", "M3", "frames", "fra", "ini", "fim", "pos", "seg", "_mh",
+                 "_ext")
 
     def __init__(self, nome, est, cols):
         from ..saida_sap import COLS
@@ -49,7 +50,27 @@ class Combo:
             while len(_SEG) > 8:
                 _SEG.pop(next(iter(_SEG)))
         self.frames, self.fra, self.ini, self.fim, self.pos, self.seg = g[1:]
-        self._mh = None
+        self._mh = self._ext = None
+
+    def extremos(self):
+        """Por segmento, em listas: M3 da 1ª e da última estação, |M3| e |M2| delas, maior |M3| e |M2| e se há NaN
+        (asd89.cm_cb_segmento, r42) — o que cm_eixos/_cb_asd tiram das estações ordenadas por x; None se em algum
+        segmento x não está em ordem (aí a ordenação de cada barra, como antes). Guardado com os próprios M3/M2: a
+        cópia da sobrecarga alternada (outro M3) calcula de novo."""
+        if self._ext is None or self._ext[0] is not self.M3 or self._ext[1] is not self.M2:
+            ext = False
+            ini, fim, xs = self.ini, self.fim, np.asarray(self.xs, float)
+            if len(ini) and len(xs):
+                d = np.diff(xs)
+                dentro = np.ones(len(d), bool)
+                dentro[fim[:-1] - 1] = False                 # passagem de uma barra para a outra
+                if not (d[dentro] < 0).any():
+                    a3, a2, ult = np.abs(self.M3), np.abs(self.M2), fim - 1
+                    nan = np.logical_or.reduceat(np.isnan(a3) | np.isnan(a2) | np.isnan(xs), ini)
+                    ext = tuple(v.tolist() for v in (self.M3[ini], self.M3[ult], a3[ini], a3[ult], a2[ini], a2[ult],
+                                                     np.maximum.reduceat(a3, ini), np.maximum.reduceat(a2, ini), nan))
+            self._ext = (self.M3, self.M2, ext)
+        return self._ext[2] or None
 
     def mh(self) -> np.ndarray:
         """math.hypot(M2, M3) de cada estação (o momento resultante do tubo, o mesmo número da norma)."""
@@ -158,7 +179,7 @@ def _combo(cd: Combo, ci: int, frs, tab, porc, itens, preps, inteira, razoes, me
             continue
         k, j = int(cd.ini[s]), int(cd.fim[s])
         fn = preps[i][1]
-        lin = fn(cd.nome, cd.xs[k:j], cd.M3[k:j], cd.M2[k:j]) if getattr(fn, "m2", False) else \
+        lin = fn(cd.nome, cd.xs[k:j], cd.M3[k:j], cd.M2[k:j], seg=(cd, s)) if getattr(fn, "m2", False) else \
             fn(cd.nome, cd.xs[k:j], cd.M3[k:j])
         if lin is None:
             inteira[i] = True

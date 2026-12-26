@@ -122,6 +122,25 @@ def cm_cb_listas(xs, m3s, m2s, cm: float, com_cb: bool) -> tuple:
     return out[0], out[1], min(1.75 + 1.05 * r + 0.3 * r**2, 2.3)
 
 
+def cm_cb_segmento(seg, cm: float, com_cb: bool) -> tuple | None:
+    """cm_cb_listas pelos extremos do segmento já tirados da combinação inteira (lote.Combo.extremos, r42); None =
+    sem extremos (x fora de ordem) ou com NaN → cm_cb_listas."""
+    cd, s = seg
+    ext = cd.extremos() if hasattr(cd, "extremos") else None
+    if ext is None or ext[8][s]:
+        return None
+    f3, l3, a3f, a3l, a2f, a2l, mx3, mx2 = (v[s] for v in ext[:8])
+    cmx = 1.0 if max(a3f, a3l) <= 1e-6 * max(mx3, 1.0) else cm
+    cmy = 1.0 if max(a2f, a2l) <= 1e-6 * max(mx2, 1.0) else cm
+    if not com_cb:
+        return cmx, cmy, None
+    if mx3 > max(abs(f3), abs(l3)) + 1e-6 or max(abs(f3), abs(l3)) < 1e-9:
+        return cmx, cmy, 1.0
+    M1, M2 = (f3, l3) if abs(f3) <= abs(l3) else (l3, f3)
+    r = -M1 / M2
+    return cmx, cmy, min(1.75 + 1.05 * r + 0.3 * r**2, 2.3)
+
+
 def qs_u(sec: Secao, Fy) -> float:
     """Apêndice B5 (A-B5-1 a A-B5-4): Qs da mesa esbelta do U e do I (b = bf/2; erros-14, 10 I paramétricos), como
     o SAP2000 26 (erros-12, medido em 12 U paramétricos). U/I SOLDADO (fora da biblioteca, Secao.soldado): b/t
@@ -318,9 +337,10 @@ def preparar_lote(sec: Secao, E, nu, Fy, L, metodo: str = "", combos_13=(), cm: 
         return fixas + (Fa_, Fbx_, Fby_, F06, Fex_, Fey_, min(Fex_, Fey_), cmx, cmy)
     Fbx_tubo = (Fb_tubo if tubo_api_ else fb_x_asd(sec, E, Fy, sec.kz * L, 1.0)[0]) if sec.forma == "Pipe" else None
 
-    def por_combo(combo, xs, m3s, m2s):
+    def por_combo(combo, xs, m3s, m2s, seg=None):
         pipe = sec.forma == "Pipe"
-        cmx, cmy, Cb = cm_cb_listas(xs, m3s, m2s, cm, not pipe)
+        t = None if seg is None else cm_cb_segmento(seg, cm, not pipe)
+        cmx, cmy, Cb = cm_cb_listas(xs, m3s, m2s, cm, not pipe) if t is None else t
         if api:                                          # API RP 2A: o Cm da opção sempre
             cmx = cmy = cm
         k = 4 / 3 if combo in combos_13 else 1.0
