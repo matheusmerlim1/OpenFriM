@@ -72,6 +72,7 @@ class Janela(MenusMixin, BarraArquivoMixin, RibbonMixin, ArquivoMixin, AnaliseMi
              QMainWindow):
     """Janela principal. Cada assunto está num mixin de interface/janela/ (menus, arquivo, análise, desenho…);
     aqui ficam só a montagem (__init__) e os eventos de mostrar/fechar."""
+    RESERVA_PLOTTER = True                 # plotter das figuras guardado entre relatórios (plotter_lote, r40)
 
     def __init__(self, arquivo: str | None = None, fora_da_tela: bool = False):
         super().__init__()
@@ -226,6 +227,8 @@ class Janela(MenusMixin, BarraArquivoMixin, RibbonMixin, ArquivoMixin, AnaliseMi
                 if self.vista2 is not None:
                     self.vista2.fechar()
                 self.vista.close()                  # libera a janela de render do VTK (senão cai ao sair do Python)
+                from interface.janela.plotter_lote import liberar
+                liberar(self)                       # e a do plotter de reserva das figuras (r40)
             except Exception:  # noqa: BLE001
                 pass
         else:

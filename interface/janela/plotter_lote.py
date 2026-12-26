@@ -14,7 +14,10 @@ A memória faz as figuras do Word (1600 × 1000), depois as do PowerPoint (1400 
 de RAM da memória do galpão médio caiu ~100 MB, por ~0,1 s de um plotter recriado.
 Rodada 34: o plotter livre de outro tamanho não é fechado — muda de tamanho (window_size) e serve. Criar um plotter
 custa ~0,3 s (contexto OpenGL) e fechá-lo ~0,14 s: eram 3 criações e 3 fechamentos por relatório (~1,2 s); as
-imagens saem as mesmas (conferido nos usuários simulados: galpão, pórtico e andaime, todas as figuras)."""
+imagens saem as mesmas (conferido nos usuários simulados: galpão, pórtico e andaime, todas as figuras).
+Rodada 40: o plotter livre não fecha no fim do lote — fica de reserva na janela (j.RESERVA_PLOTTER) para o próximo
+lote (fechar ~0,2 s no fim de cada relatório, criar ~0,3 s + 1º desenho ~0,08 s no seguinte); reservar() cria e
+desenha um enquanto o diálogo do relatório está aberto; liberar() fecha (ao fechar a janela)."""
 from __future__ import annotations
 
 from contextlib import contextmanager
@@ -29,13 +32,54 @@ def lote(j):
         yield
         return
     j._plotters_lote, j._plotters_uso = {}, []
+    reserva = j.__dict__.pop("_plotter_reserva", None)      # r40: o do lote anterior (ou o do diálogo)
+    if reserva is not None:
+        j._plotters_lote[reserva[0]] = reserva[1]
     try:
         yield
     finally:
-        pool, j._plotters_lote, j._plotters_uso = j._plotters_lote, None, []
+        pool, uso, j._plotters_lote, j._plotters_uso = j._plotters_lote, j._plotters_uso, None, []
         j._memo_lote = {}
-        for pl, *_ in pool.values():
-            pl.close()
+        guardar = getattr(j, "RESERVA_PLOTTER", False)
+        for tam, item in pool.items():
+            if guardar and not any(item[0] is p for p in uso):      # livre (devolvido: já no estado de novo)
+                j._plotter_reserva, guardar = (tam, item), False
+            else:
+                item[0].close()
+
+
+def _criar(tamanho) -> tuple:
+    """Plotter novo e o que zerar() precisa para voltar a ele: (plotter, câmera, camera_set, nº de camadas)."""
+    pl = pv.Plotter(off_screen=True, window_size=tamanho)
+    from vtkmodules.vtkRenderingCore import vtkCamera   # não 'import vtk'
+    cam = vtkCamera()
+    cam.DeepCopy(pl.renderer.GetActiveCamera())
+    return pl, cam, pl.renderer.camera_set, pl.ren_win.GetNumberOfLayers()
+
+
+def reservar(j, tamanho=(1600, 1000)) -> None:
+    """Plotter de reserva pronto antes do relatório (r40, chamado com o diálogo aberto): criado e já desenhado uma
+    vez (contexto OpenGL) e de volta ao estado de novo (zerar, como o de um lote depois da 1ª figura). Só em
+    janela com RESERVA_PLOTTER, fora de um lote e sem reserva."""
+    if (not getattr(j, "RESERVA_PLOTTER", False) or getattr(j, "_plotters_lote", None) is not None
+            or getattr(j, "_plotter_reserva", None) is not None):
+        return
+    tam = tuple(int(x) for x in tamanho)
+    item = _criar(tam)
+    try:
+        item[0].ren_win.Render()
+        zerar(*item)
+    except Exception:  # noqa: BLE001 — sem reserva: o lote cria, como antes
+        item[0].close()
+        return
+    j._plotter_reserva = (tam, item)
+
+
+def liberar(j) -> None:
+    """Fecha o plotter de reserva (janela fechando)."""
+    reserva = j.__dict__.pop("_plotter_reserva", None) if hasattr(j, "__dict__") else None
+    if reserva is not None:
+        reserva[1][0].close()
 
 
 def novo(j, tamanho) -> pv.Plotter:
@@ -59,11 +103,7 @@ def novo(j, tamanho) -> pv.Plotter:
             pool[tam] = livre
             uso.append(livre[0])
             return livre[0]
-        pl = pv.Plotter(off_screen=True, window_size=tamanho)
-        from vtkmodules.vtkRenderingCore import vtkCamera   # não 'import vtk'
-        cam = vtkCamera()
-        cam.DeepCopy(pl.renderer.GetActiveCamera())
-        pool[tam] = (pl, cam, pl.renderer.camera_set, pl.ren_win.GetNumberOfLayers())
+        pool[tam] = _criar(tamanho)
     uso.append(pool[tam][0])
     return pool[tam][0]
 
