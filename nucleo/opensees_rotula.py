@@ -14,6 +14,20 @@ from __future__ import annotations
 
 import numpy as np
 
+# r38: as contas por chave (Δf) e por geometria (Tᵀ em blocos) guardadas ENTRE chamadas — as combinações de um lote
+# (andaime: 40 de 2ª ordem em threads, o Python segura o GIL) repetem as mesmas barras com as mesmas cargas; a conta é
+# a mesma, feita uma vez. Limitado (MAX_GUARDADOS): passou, esvazia.
+MAX_GUARDADOS = 50000
+_DF: dict = {}
+_T: dict = {}
+
+
+def _guardar(tab: dict, chave, valor):
+    if len(tab) >= MAX_GUARDADOS:
+        tab.clear()
+    tab[chave] = valor
+    return valor
+
 
 def correcao(mod, w: np.ndarray | None = None, analise: str = "1a") -> tuple[np.ndarray, np.ndarray] | None:
     """(F (n, 6) global a somar às cargas nodais, Δf (m, 12) local a somar aos esforços) ou None se não há o que
@@ -24,7 +38,7 @@ def correcao(mod, w: np.ndarray | None = None, analise: str = "1a") -> tuple[np.
     if w is None:
         w = np.array([b.carga_unif for b in mod.barras], float).reshape(-1, 3)
     F, df, idx, algum = None, None, None, False
-    feitos: dict = {}                               # mesmos dados → mesmo Δf (a mesma conta, feita uma vez)
+    feitos = _DF                                    # mesmos dados → mesmo Δf (a mesma conta, feita uma vez)
     for e in np.flatnonzero(np.asarray(w)[:, 1:].any(axis=1)):
         b = mod.barras[e]
         if not any(k == 0 for k in (b.lig_i.kz, b.lig_i.ky, b.lig_j.kz, b.lig_j.ky)):
@@ -42,8 +56,13 @@ def correcao(mod, w: np.ndarray | None = None, analise: str = "1a") -> tuple[np.
             if rel is None:
                 continue
         ni, nj = mod.no(b.ni), mod.no(b.nj)
-        xi, xj = np.array([ni.x, ni.y, ni.z]), np.array([nj.x, nj.y, nj.z])
-        L = float(np.linalg.norm(xj - xi))
+        kg = (ni.x, ni.y, ni.z, nj.x, nj.y, nj.z, b.beta)
+        geo = _T.get(kg)
+        if geo is None:                             # L e Tᵀ (4 blocos) da barra: as mesmas contas de antes
+            xi, xj = np.array([ni.x, ni.y, ni.z]), np.array([nj.x, nj.y, nj.z])
+            geo = _guardar(_T, kg, (float(np.linalg.norm(xj - xi)),
+                                    np.kron(np.eye(4), eixos_locais(xi, xj, b.beta)).T))
+        L, T = geo
         chave = (m.E, m.G, s.A, s.Izz, s.Iyy, s.J, L, s.Ayy, s.Azz, s.ysc, s.zsc, s.acop, u, tuple(rel),
                  *(float(v) for v in w[e]))
         d = feitos.get(chave)
@@ -52,7 +71,7 @@ def correcao(mod, w: np.ndarray | None = None, analise: str = "1a") -> tuple[np.
             _, ft = _condensa(_k_local(m.E, m.G, s.A, s.Izz, s.Iyy, s.J, L, s.Ayy, s.Azz, s.ysc, s.zsc, s.acop),
                               fe, rel)
             f0 = fe if u else _condensa(_k_local(m.E, m.G, s.A, s.Izz, s.Iyy, s.J, L), fe, rel)[1]
-            d = feitos[chave] = ft - f0
+            d = _guardar(feitos, chave, ft - f0)
         if not d.any():
             continue
         if not algum:
@@ -60,7 +79,7 @@ def correcao(mod, w: np.ndarray | None = None, analise: str = "1a") -> tuple[np.
             idx = {no.id: k for k, no in enumerate(mod.nos)}
             algum = True
         df[e] = d
-        g = np.kron(np.eye(4), eixos_locais(xi, xj, b.beta)).T @ d
+        g = T @ d
         F[idx[b.ni]] -= g[:6]
         F[idx[b.nj]] -= g[6:]
     return (F, df) if algum else None

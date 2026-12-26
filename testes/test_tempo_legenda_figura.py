@@ -69,8 +69,8 @@ def test_png_da_escala_igual_ao_de_antes(tmp_path, idioma):
             leg = _leg(k, acima)
             arq = PA.legenda_png(leg, tmp_path / f"l{k}.png", altura_px=alt)
             assert open(arq, "rb").read() == _antiga(leg, alt), (k, idioma)
-        fig, ax = PA._EIXOS[(520, 100)]
-        assert not ax.patches and not ax.texts                # a figura reaproveitada fica vazia
+        fig, ax, _ = PA._EIXOS[(520, 100)]                    # r38: os artistas ficam (só os da última forma)
+        assert len(ax.texts) == 1 + 3 + 1 and len(ax.patches) == 10 + 4 % 7      # a 5ª: sem "> 1"
     finally:
         I.definir(None)
         LC._memo.clear()
