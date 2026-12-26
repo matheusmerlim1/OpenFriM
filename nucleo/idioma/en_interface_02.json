@@ -57,7 +57,6 @@
   "ex.: 1,2 DEAD + 1,6 LIVE": "e.g.: 1.2 DEAD + 1.6 LIVE",
   "nós": "joints",
   "nó I e nó J iguais": "joint I and joint J are the same",
-  "Marque o grau de liberdade liberado na ponta. Rigidez vazia ou 0 = livre (rótula); valor > 0 = mola (ligação semirrígida, Partial Fixity do SAP2000). A análise com mola é a do OpenSees (giros M2/M3); o solver interno, o PyNite e o Code_Aster avisam. Tudo vai para o .$2k.": "Check the degree of freedom released at the end. Empty or 0 stiffness = free (hinge); value > 0 = spring (semi-rigid connection, SAP2000 Partial Fixity). Analysis with springs is OpenSees's (M2/M3 rotations); the internal solver, PyNite and Code_Aster warn. Everything goes to the .$2k.",
   "Liberações e molas da barra selecionada": "Releases and springs of the selected member",
   "Selecione uma barra na tabela (ou na vista).": "Select a member in the table (or in the view).",
   "grau de liberdade da ponta (eixos locais)": "degree of freedom at the end (local axes)",
@@ -432,7 +431,8 @@
   "Vão máx. / distância (compr.)": "Max. span / distance (length)",
   "Cada vão (compr.)": "Each span (length)",
   "ex.: 2000; 2500; 3000 (mm, a partir do 1º canto)": "e.g.: 2000; 2500; 3000 (mm, from the 1st corner)",
-  "Pilares na largura": "Columns across the width"
+  "Pilares na largura": "Columns across the width",
+  "Marque o grau de liberdade liberado na ponta. Rigidez vazia ou 0 = livre (rótula); valor > 0 = mola (ligação semirrígida, Partial Fixity do SAP2000). A análise com mola é a do OpenSees e a do solver interno (giros M2/M3); o PyNite e o Code_Aster avisam. Tudo vai para o .$2k.": "Check the degree of freedom released at the end. Empty or 0 stiffness = free (hinge); value > 0 = spring (semi-rigid connection, SAP2000 Partial Fixity). Analysis with springs is done by OpenSees and by the internal solver (M2/M3 rotations); PyNite and Code_Aster warn. Everything goes to the .$2k."
  },
  "modelos": {}
 }

@@ -31,6 +31,8 @@ import os
 
 import numpy as np
 
+from nucleo import temperatura_barra as TB
+
 ATIVA = True                   # False = toda combinação analisada inteira (como antes de 19/dez)
 TOL_CARGA = 1e-10              # cargas da combinação × Σ fator·padrão (relativa ao maior valor do array)
 MOTORES = ("interno", "opensees")
@@ -44,7 +46,7 @@ def ativa() -> bool:
 
 def _arrays(leve) -> tuple:
     """Cargas da malha leve que entram na análise: F, recalques, carga distribuída local e dT·α."""
-    return leve.F, leve.pres, leve.w, leve.temp[:, 0] * leve.temp[:, 3]
+    return leve.F, leve.pres, leve.w, TB.arrays(leve.temp)
 
 
 def _plano(leve) -> bool:
@@ -122,7 +124,7 @@ def resolver_interno(molde: dict, pats: list, plano: bool) -> list[tuple]:
     k = len(pats)
     F, D, fs = np.zeros((est.ndof, k)), np.zeros((est.ndof, k)), []
     for j, pl in enumerate(pats):
-        Fj, fj = est.cargas_arrays(pl.F.reshape(-1).copy(), pl.w, pl.temp[:, 0] * pl.temp[:, 3])
+        Fj, fj = est.cargas_arrays(pl.F.reshape(-1).copy(), pl.w, TB.arrays(pl.temp))
         F[:, j] = Fj
         fs.append(fj)
         D[restr, j] = pl.pres.reshape(-1)[restr]

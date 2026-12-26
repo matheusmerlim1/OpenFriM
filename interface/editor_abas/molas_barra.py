@@ -11,8 +11,8 @@ from nucleo import molas_unidades as MU
 from interface.editor_abas.util import fmt, num
 
 DICA = ("Marque o grau de liberdade liberado na ponta. Rigidez vazia ou 0 = livre (rótula); valor > 0 = mola "
-        "(ligação semirrígida, Partial Fixity do SAP2000). A análise com mola é a do OpenSees (giros M2/M3); o solver "
-        "interno, o PyNite e o Code_Aster avisam. Tudo vai para o .$2k.")
+        "(ligação semirrígida, Partial Fixity do SAP2000). A análise com mola é a do OpenSees e a do solver interno "
+        "(giros M2/M3); o PyNite e o Code_Aster avisam. Tudo vai para o .$2k.")
 
 
 class CaixaMolas(QGroupBox):

@@ -49,6 +49,7 @@ class Padrao:
     tipo: str = ""                                 # DesignType do SAP2000 (Dead, Live, Wind, Wave…); '' = não informado
     recalques: list = field(default_factory=list)  # [(junta, np.array(6))] deslocamento imposto no apoio (mm, rad)
     deformacoes: list = field(default_factory=list)  # [(barra, ε axial)] deformação imposta (Strain11)
+    curvaturas: list = field(default_factory=list)   # [(barra, a2, a3)] α·gradiente nos eixos 2/3 do SAP2000 (1/mm)
     areas: list = field(default_factory=list)      # [areas.CargaArea] carga uniforme em área (N/mm²)
     cor: str = ""                                  # cor das setas/da árvore escolhida pelo usuário ('' = paleta)
     grupos: list = field(default_factory=list)     # grupos do painel de cargas (nucleo/carga_grupos.py)

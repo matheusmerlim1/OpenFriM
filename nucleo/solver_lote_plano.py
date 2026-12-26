@@ -9,8 +9,10 @@ from .modelo import Modelo
 
 
 def pode(mod: Modelo) -> bool:
-    """O lote cobre o modelo? Cascas e diafragmas/corpo rígido seguem pela montagem densa do solver.py."""
-    return not getattr(mod, "cascas", None) and not getattr(mod, "restricoes_lin", None)
+    """O lote cobre o modelo? Cascas, diafragmas/corpo rígido e mola na ponta da barra (erros-16,
+    nucleo/solver_molas_ponta) seguem pela montagem barra a barra do solver.py."""
+    from .solver_molas_ponta import tem
+    return not getattr(mod, "cascas", None) and not getattr(mod, "restricoes_lin", None) and not tem(mod)
 
 
 def plano_geometrico(mod: Modelo) -> bool:

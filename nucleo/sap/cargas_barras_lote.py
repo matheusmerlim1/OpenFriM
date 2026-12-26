@@ -39,7 +39,7 @@ def aplicar_barras(mod, pend: list, cg: dict) -> None:
     Um, Uv, linha = _nos_eixos(pend, cg, onde, med, var)
     zero = np.zeros(3)
     for p, (f, ids, R, cortes, nos_b) in enumerate(pend):
-        tp = MC.temperatura(cg, f)
+        tp = MC.temperatura(cg, f, R)
         r0 = linha.get(p)
         if r0 is None:
             u0 = tuple((R @ (SAP_PARA_MASTAN @ zero)).tolist())   # carga_trecho sem entrada: R·(S·0)

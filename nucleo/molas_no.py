@@ -52,3 +52,49 @@ def aplicar(m, mod, mapa: dict) -> None:
 def juntas_reacao(m) -> list:
     """Juntas da tabela de reações: os apoios e os nós com mola (como no SAP2000)."""
     return sorted(set(m.restricoes) | {j for j in getattr(m, "molas_no", {}) if j in m.juntas})
+
+
+def gdl_com_mola(T: dict, junta) -> set:
+    """{(junta, GDL do SAP2000 0..5)} com mola na tabela de molas (nós e sapatas): o recalque nesses GDL vale
+    (erros-16)."""
+    from nucleo.sapatas_s2k import T_MOLAS
+    out = set()
+    for r in T.get(T_MOLAS, []) or []:
+        try:
+            j = junta(r["Joint"])
+        except (KeyError, ValueError, TypeError):
+            continue
+        out |= {(j, g) for g, nome in enumerate(GDL) if float(r.get(nome, 0.0) or 0.0)}
+    return out
+
+
+def recalque_pela_mola(mapa: dict, F, pres, restr) -> None:
+    """Recalque num GDL livre com mola (erros-16): como no SAP2000, o deslocamento é imposto na ponta da mola presa
+    ao chão — força k·δ no nó (F, pres, restr: (n, 6) da malha; F alterado) e a reação da mola passa a ser
+    −k·(d − δ) (mapa["recalque_molas"] = {nó: {GDL: δ}}, sapatas_molas.reacao). Antes era ignorado com aviso."""
+    rm = {}
+    for n, gk in (mapa.get("molas") or {}).items():
+        for g, k in gk:
+            dl = float(pres[n - 1][g])
+            if dl and not restr[n - 1][g]:
+                F[n - 1][g] += k * dl
+                rm.setdefault(n, {})[g] = dl
+    mapa["recalque_molas"] = rm
+
+
+def recalque_pela_mola_nos(mapa: dict, mod) -> None:
+    """recalque_pela_mola nos objetos No da malha (montagem completa, nucleo/sap/mastan)."""
+    nos = {n: mod.nos[n - 1] for n in (mapa.get("molas") or {})}
+    F = {n: list(no.carga) for n, no in nos.items()}
+    recalque_pela_mola(mapa, _PorNo(F), _PorNo({n: no.recalque for n, no in nos.items()}),
+                       _PorNo({n: no.restricao for n, no in nos.items()}))
+    for n, c in F.items():
+        if mapa["recalque_molas"].get(n):
+            nos[n].carga = tuple(c)
+
+
+class _PorNo(dict):
+    """x[n − 1] → valor do nó n (o índice das matrizes (n, 6))."""
+
+    def __getitem__(self, i):
+        return dict.__getitem__(self, i + 1)

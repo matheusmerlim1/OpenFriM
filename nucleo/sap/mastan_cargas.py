@@ -35,6 +35,7 @@ def cargas_da_combinacao(m, casos: list, cache: dict | None = None, barras: bool
     nodais = Nodais()
     recalques: dict[int, np.ndarray] = {}
     deformacoes: dict[int, float] = {}
+    curvaturas: dict = {}                        # barra → α·∇T global (eixos do SAP2000), 1/mm
     peso = 0.0
     for caso, fc in casos:
         p = _padrao(m, caso, cache)
@@ -49,6 +50,9 @@ def cargas_da_combinacao(m, casos: list, cache: dict | None = None, barras: bool
             recalques[j] = recalques.get(j, np.zeros(6)) + fc * U
         for f, e in getattr(p, "deformacoes", []):
             deformacoes[f] = deformacoes.get(f, 0.0) + fc * e
+        for f, a2, a3 in getattr(p, "curvaturas", []):           # gradiente de temperatura (erros-16)
+            _, e2, e3 = m.eixos_sap(f)
+            curvaturas[f] = curvaturas.get(f, 0.0) + fc * (a2 * e2 + a3 * e3)
     cargas_casca = (_cargas_area_analise(m, casos, cargas_barra, nodais, peso_padrao=lambda c: padrao(m, c))
                     if barras else {})
     if peso and barras:
@@ -60,7 +64,8 @@ def cargas_da_combinacao(m, casos: list, cache: dict | None = None, barras: bool
         for j, w in _pesos_acessorios(m):
             nodais[j] = nodais.get(j, np.zeros(6)) + np.r_[peso * w * GRAVIDADE, 0.0, 0.0, 0.0]
     return {"barra": cargas_barra if barras else None, "pontuais": pontuais, "nodais": nodais,
-            "recalques": recalques, "deformacoes": deformacoes, "casca": cargas_casca, "casos": list(casos),
+            "recalques": recalques, "deformacoes": deformacoes,
+            "curvaturas": curvaturas, "casca": cargas_casca, "casos": list(casos),
             "peso": peso, "pesos": _pesos_barras(m, cache) if peso and not barras else []}
 
 
@@ -196,16 +201,21 @@ def variacao_trecho(lst: list, R: np.ndarray, a: float, c: float) -> tuple:
     return tuple(float(v) for v in R @ (SAP_PARA_MASTAN @ q))
 
 
-def temperatura(cg: dict, f: int) -> tuple:
-    """Deformação imposta da barra no campo temperatura (dT = ε, α = 1)."""
+def temperatura(cg: dict, f: int, R: np.ndarray | None = None) -> tuple:
+    """Deformação imposta da barra no campo temperatura (dT = ε, α = 1); com gradiente (erros-16) o α·∇T global
+    nos eixos do elemento (R): grad y' = a·y', grad z' = a·z'."""
     e = cg["deformacoes"].get(f)
+    a = cg.get("curvaturas", {}).get(f)
+    if a is not None and R is not None:
+        loc = R @ (SAP_PARA_MASTAN @ a)
+        return (e or 0.0, float(loc[1]), float(loc[2]), 1.0)
     return (e, 0.0, 0.0, 1.0) if e else (0.0, 0.0, 0.0, 0.0)
 
 
 def aplicar_barra(mod, f: int, ids: list, R: np.ndarray, cortes: list, nos_b: list, cg: dict) -> None:
     """Carga de cada trecho, deformação imposta e forças pontuais (nó do corte mais próximo) da barra f."""
     lst = cg["barra"].get(f, [])
-    tp = temperatura(cg, f)
+    tp = temperatura(cg, f, R)
     for k, e in enumerate(ids):
         b = mod.barras[e - 1]
         b.carga_unif = carga_trecho(lst, R, cortes[k], cortes[k + 1])

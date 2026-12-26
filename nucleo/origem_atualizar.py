@@ -165,6 +165,7 @@ def _cargas(velho, novo, cas: Casamento, tol: float, av: list[str]) -> int:
     for nome, p in velho.padroes.items():
         q = copy.copy(p)
         q.nos, q.barras, q.pontos, q.recalques, q.deformacoes, q.areas = [], [], [], [], [], []
+        q.curvaturas = [(cas.barra[f][0], a2, a3) for f, a2, a3 in getattr(p, "curvaturas", []) if f in cas.barra]
         for j, F in p.nos:
             if j in cas.no:
                 q.nos.append((cas.no[j], F.copy()))

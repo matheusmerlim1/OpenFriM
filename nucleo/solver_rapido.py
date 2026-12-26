@@ -182,7 +182,8 @@ def resolver_1a(mod: Modelo, tipo: str = "1a-elastica", est: SL.Estrutura | None
     est = SL.estrutura(mod) if est is None else est
     F = np.array([c for no in mod.nos for c in no.carga], dtype=float)
     w = np.array([b.carga_unif for b in mod.barras], float).reshape(-1, 3)
-    tmp = np.array([b.temperatura[0] * b.temperatura[3] for b in mod.barras], float)
+    from .temperatura_barra import do_modelo
+    tmp = do_modelo(mod)                         # α·ΔT ou (m, 3) com o gradiente (erros-16)
     pres = np.array([v for no in mod.nos for v in no.recalque], float).reshape(-1)
     dw = np.array([b.carga_var for b in mod.barras], float).reshape(-1, 3)
     return resolver_1a_arrays(mod, est, _restricoes(mod, SL.plano(mod)), F, pres, w, tmp, tipo, dw)

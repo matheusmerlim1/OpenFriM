@@ -159,6 +159,9 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
     cargas_barra, pontuais, cargas_casca = cg["barra"], cg["pontuais"], cg["casca"]
     perdida = MC.aplicar_nodais(mod, mapa["juntas"], ligados, cg)
     mapa["recalques"] = len(cg["recalques"])
+    if cg["recalques"] and mapa.get("molas"):               # recalque em GDL com mola: pela mola (erros-16)
+        from nucleo.molas_no import recalque_pela_mola_nos
+        recalque_pela_mola_nos(mapa, mod)
     plano, pend = {}, []                                     # barra → (elementos, eixos, cortes, nós) para o molde
 
     # barras

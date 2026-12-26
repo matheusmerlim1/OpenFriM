@@ -43,6 +43,13 @@ def test_igual_ao_sap2000(tmp_path, nome):
     assert dif < TOL.get(nome, 0.005), f"{nome}: {chave} {dif:.3%} em {onde}"
 
 
+def test_releases_mola_no_solver_interno(tmp_path):
+    """erros-16: a mola na ponta da barra também no solver interno (nucleo/solver_molas_ponta) — antes só OpenSees."""
+    of = BU.resultados_of(BM.CASOS["releases_mola"](), tmp_path, "releases_mola" in BM.FLAMB, "interno")
+    chave, dif, onde = BU.pior(of, SAP["releases_mola"])
+    assert dif < TOL["releases_mola"], f"releases_mola (interno): {chave} {dif:.3%} em {onde}"
+
+
 def test_todos_os_casos_tem_valores_do_sap2000():
     assert set(BM.CASOS) <= set(SAP)
     assert all("lambda" in SAP[c] for c in BM.FLAMB)

@@ -221,6 +221,9 @@ def tcl(mod: Modelo, analise: str, saida: Path, secoes_sap: dict | None = None, 
     o += ["timeSeries Linear 1", "pattern Plain 1 1 {"]
     from . import carga_linear as CL                   # carga linear: a parte Δw vai nos nós (forças equivalentes)
     Feq = CL.nodais_equivalentes(mod)[0] if CL.tem(mod) else None
+    from . import temperatura_barra as TB              # deformação imposta: forças equivalentes (erros-16)
+    if TB.tem(mod):
+        Feq = TB.nodais_equivalentes(mod)[0] + (0.0 if Feq is None else Feq)
     from .opensees_rotula import correcao              # carga uniforme em barra rotulada com cortante
     cr = correcao(mod, analise=analise) if rotula is False else rotula
     if cr is not None:
@@ -233,8 +236,6 @@ def tcl(mod: Modelo, analise: str, saida: Path, secoes_sap: dict | None = None, 
         for g, (r, v) in enumerate(zip(n.restricao, n.recalque)):
             if r and v:
                 o.append(f"  sp {n.id} {g + 1} {_num(v)}")
-    if any(b.temperatura[0] * b.temperatura[3] for b in mod.barras):
-        raise ValueError("deformação imposta nas barras (Strain do SAP2000): use o solver interno (1ª/2ª ordem)")
     for b in mod.barras:
         wx, wy, wz = b.carga_unif
         if wx or wy or wz:
@@ -349,6 +350,9 @@ def _rodar(mod: Modelo, analise: str, pasta: Path, nome: str, secoes_sap: dict |
     from . import carga_linear as CL
     if CL.tem(mod):                                    # esforços de ponta + engaste da parte Δw (nucleo.carga_linear)
         CL.corrigir_esforcos(res, CL.nodais_equivalentes(mod)[1])
+    from . import temperatura_barra as TB
+    if TB.tem(mod):                                    # + engaste da deformação imposta (erros-16)
+        CL.corrigir_esforcos(res, TB.nodais_equivalentes(mod)[1])
     if cr is not None:
         CL.corrigir_esforcos(res, cr[1])
     if analise == "2a" and len(res) < passos[1]:
