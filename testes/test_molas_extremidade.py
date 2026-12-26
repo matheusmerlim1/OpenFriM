@@ -57,10 +57,19 @@ def test_ligacao_com_mola_do_sap():
 
 
 def test_motores_sem_mola_avisam_em_vez_de_rigida():
-    """Solver interno e Code_Aster não têm a mola: erro claro, nunca a ligação rígida calculada em silêncio."""
+    """Code_Aster não tem a mola: erro claro, nunca a ligação rígida calculada em silêncio."""
     from nucleo import motor_code_aster as CA
-    from nucleo.solver import resolver_1a_ordem
     with pytest.raises(ValueError, match="semirrígidas"):
         CA.comandos(_viga(Ligacao(kz=1e9)), "1a")
-    with pytest.raises(NotImplementedError, match="semirrígida"):
-        resolver_1a_ordem(_viga(Ligacao(kz=1e9)))
+
+
+@pytest.mark.parametrize("ordem", ["1a", "2a"])
+def test_solver_interno_tem_a_mola(ordem):
+    """erros-16: o solver interno condensa a mola (nucleo/solver_molas_ponta) — antes recusava (NotImplementedError)."""
+    from nucleo.solver import resolver_1a_ordem, resolver_2a_ordem
+    k = 3 * E * I / L
+    r = (resolver_1a_ordem if ordem == "1a" else resolver_2a_ordem)(_viga(Ligacao(kz=k)))
+    assert abs(r.reacoes[0, 5]) == pytest.approx(_momento_analitico(k), rel=1e-6)
+    assert abs(r.esforcos[0, 5]) == pytest.approx(_momento_analitico(k), rel=1e-6)   # o momento que passa na mola
+    th_b = W * L ** 3 / (24 * E * I) - _momento_analitico(k) * L / (6 * E * I)
+    assert abs(r.desloc[1, 5]) == pytest.approx(th_b, rel=1e-6)

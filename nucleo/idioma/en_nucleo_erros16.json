@@ -1,0 +1,6 @@
+{
+ "modelos": {
+  "{} carga(s) de temperatura com joint pattern ignorada(s) (só a variação uniforme e o gradiente são lidos)": "{0} temperature load(s) with joint pattern ignored (only the uniform change and the gradient are read)",
+  "deformação imposta (temperatura) na barra {} com mola na ponta (Partial Fixity): use o solver interno": "imposed strain (temperature) on member {0} with an end spring (Partial Fixity): use the internal solver"
+ }
+}

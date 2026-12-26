@@ -52,13 +52,15 @@ def chave(mod) -> str:
 
 
 def reacao(mapa: dict, n: int, R, d):
-    """Reação no nó n (malha) com a força das molas: R[g] = −k·d[g]."""
+    """Reação no nó n (malha) com a força das molas: R[g] = −k·(d[g] − δ[g]), δ = recalque imposto pela mola
+    (erros-16, molas_no.recalque_pela_mola; 0 sem recalque)."""
     ms = (mapa or {}).get("molas", {}).get(n)
     if not ms:
         return R
     R = R.copy()
+    dl = (mapa.get("recalque_molas") or {}).get(n)
     for g, k in ms:
-        R[g] = -k * d[g]
+        R[g] = -k * d[g] if not dl or g not in dl else -k * (d[g] - dl[g])
     return R
 
 

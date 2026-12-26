@@ -229,6 +229,8 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
          for p in m.padroes.values() for j, U in p.recalques])
     tab("FRAME LOADS - STRAIN", [_linha(Frame=F(f), LoadPat=p.nome, Component="Strain11", Strain=float(e),
                                         JtPattern="None") for p in m.padroes.values() for f, e in p.deformacoes])
+    from nucleo.sap.temperatura_sap import linhas_s2k as _gradientes      # gradiente de temperatura (erros-16)
+    tab("FRAME LOADS - TEMPERATURE", [_linha(**d) for d in _gradientes(m, F)])
     comb = []
     for c, d in m.combos.items():
         for k, (caso, fc) in enumerate(d["casos"]):

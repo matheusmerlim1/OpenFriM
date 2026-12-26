@@ -7,7 +7,6 @@
  "modelos": {
   "fa = {} MPa ≥ F'e = {} MPa: a amplificação 1/(1 − fa/F'e) não existe (barra instável): sem razão — a verificação não prossegue, como no SAP2000 (\"Design can not proceed\"); NÃO atende.": "fa = {0} MPa ≥ F'e = {1} MPa: la amplificación 1/(1 − fa/F'e) no existe (barra inestable): sin relación — la verificación no prosigue, como en SAP2000 (\"Design can not proceed\"); NO CUMPLE.",
   "Atenção: {} barra(s) instável(is) na H1-1 (fa ≥ F'e: {}) — sem razão, a verificação não prossegue, como no SAP2000 (\"Design can not proceed\"). Aumente o perfil ou trave a barra.": "Atención: {0} barra(s) inestable(s) en H1-1 (fa ≥ F'e: {1}) — sin relación, la verificación no prosigue, como en SAP2000 (\"Design can not proceed\"). Aumente el perfil o arriostre la barra.",
-  "mola do nó {} no sistema {} lida nos eixos globais": "resorte del nudo {0} en el sistema {1} leído en los ejes globales",
-  "{} carga(s) de temperatura com gradiente ou joint pattern ignorada(s) (só a variação uniforme é lida, como deformação axial α·ΔT)": "{0} carga(s) de temperatura con gradiente o joint pattern ignorada(s) (solo se lee la variación uniforme, como deformación axial α·ΔT)"
+  "mola do nó {} no sistema {} lida nos eixos globais": "resorte del nudo {0} en el sistema {1} leído en los ejes globales"
  }
 }

@@ -280,6 +280,10 @@ class MalhaLeve:
         for f, e in cg["deformacoes"].items():
             if e and f in barras:
                 temp[np.asarray(barras[f][0], int) - 1] = (e, 0.0, 0.0, 1.0)
+        for f in cg.get("curvaturas", {}):                 # gradiente (erros-16): = mastan_cargas.temperatura
+            from nucleo.sap import mastan_cargas as MC
+            if f in barras:
+                temp[np.asarray(barras[f][0], int) - 1] = MC.temperatura(cg, f, barras[f][1])
         for f in pr["frames"]:                             # forças pontuais, na ordem das barras do molde
             if f not in cg["pontuais"]:
                 continue
@@ -288,6 +292,9 @@ class MalhaLeve:
                 k = int(np.argmin([abs(cc - x) for cc in cortes]))
                 Fm = SAP_PARA_MASTAN @ Fp
                 F[nos_b[k] - 1] = np.add(F[nos_b[k] - 1], [Fm[0], Fm[1], Fm[2], 0.0, 0.0, 0.0])
+        if cg["recalques"] and mapa.get("molas"):           # recalque em GDL com mola: pela mola (erros-16)
+            from nucleo.molas_no import recalque_pela_mola
+            recalque_pela_mola(mapa, F, pres, pr["restr"].reshape(-1, 6))
         self.F, self.pres, self.temp = F, pres, temp
         mapa["carga_perdida"] = perdida.tolist()
         mapa["recalques"] = len(cg["recalques"])
@@ -311,6 +318,9 @@ class MalhaLeve:
         from nucleo import solver_lote as SL, solver_rapido as SR
         pr = preparo(self.molde)
         mod = self.molde["modelo"]
+        if not SL.pode(mod):                               # mola na ponta da barra (erros-16): barra a barra
+            from nucleo.solver import resolver_1a_ordem
+            return resolver_1a_ordem(self.modelo(guardar=False), tipo)
         est = SL.estrutura(mod, pr["chave"])
         plano = (pr["plano_geo"] and not (self.F[:, 2:5].any() or self.pres[:, 2:5].any())
                  and not SL.carga_fora_do_plano(mod, self.w, self.dw))
@@ -318,7 +328,8 @@ class MalhaLeve:
         if plano:
             for g in (2, 3, 4):
                 restr[g::6] = True
-        tmp = self.temp[:, 0] * self.temp[:, 3]
+        from nucleo.temperatura_barra import arrays
+        tmp = arrays(self.temp)
         return SR.resolver_1a_arrays(mod, est, restr, self.F.reshape(-1).copy(), self.pres.reshape(-1), self.w,
                                      tmp, tipo, self.dw if self.dw.any() else None)
 

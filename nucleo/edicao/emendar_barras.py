@@ -61,6 +61,8 @@ def motivo(m, n: int) -> str | None:
             return f"carga ou recalque no nó {n} (padrão {p.nome})"
         if sorted(e for k, e in p.deformacoes if k == f1) != sorted(e for k, e in p.deformacoes if k == f2):
             return f"deformação imposta diferente nas barras {f1} e {f2} (padrão {p.nome})"
+        if sorted(c[1:] for c in p.curvaturas if c[0] == f1) != sorted(c[1:] for c in p.curvaturas if c[0] == f2):
+            return f"deformação imposta diferente nas barras {f1} e {f2} (padrão {p.nome})"
         if _pares_no_no(p, f1, f2, L1) is None:
             return f"carga distribuída diferente nos dois lados do nó {n} (padrão {p.nome})"
     return None
@@ -113,6 +115,7 @@ def emendar(m, n: int) -> str | None:
             if c.barra == f2:
                 c.barra, c.dist = f1, c.dist + L1
         p.deformacoes = [(k, e) for k, e in p.deformacoes if k != f2]
+        p.curvaturas = [c for c in p.curvaturas if c[0] != f2]
     from nucleo.esboco import esboco_do_modelo
     for t in esboco_do_modelo(m).get("trelicas", []):
         if f2 in t.get("barras", []):

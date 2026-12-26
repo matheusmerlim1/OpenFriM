@@ -173,13 +173,23 @@ def dados_barra(mod: Modelo, b: Barra):
     if any(b.carga_var):                           # carga linear: parte Δw·(ξ − ½) (nucleo.carga_linear)
         from .carga_linear import fef_var, phi
         f = f + fef_var(b.carga_var, L, phi(m.E, m.G, s.Izz, s.Ayy, L), phi(m.E, m.G, s.Iyy, s.Azz, L))[0]
-    e0 = b.temperatura[0] * b.temperatura[3]       # deformação axial imposta (Strain11 do SAP2000 = α·ΔT)
-    if e0:                                         # engastada: comprime se alonga (força do apoio sobre a barra)
-        f = f.copy()
-        f[0] += m.E * s.A * e0
-        f[6] -= m.E * s.A * e0
-    k, f = _condensa(k, f, _liberados(b))
+    t = b.temperatura                              # deformação imposta: α·ΔT (Strain11) e gradiente (erros-16)
+    if t[3] and any(t[:3]):                        # engastada: comprime se alonga (força do apoio sobre a barra)
+        from .temperatura_barra import fef as _fef_temp
+        f = f + _fef_temp(t, m.E, s.A, s.Izz, s.Iyy)
+    k, f = _condensa_ponta(b, k, f)
     return k, f, T, L
+
+
+def _condensa_ponta(b: Barra, k: np.ndarray, f: np.ndarray):
+    """Rótulas (_condensa) e, com mola na ponta (Partial Fixity), a condensação de nucleo/solver_molas_ponta."""
+    from .solver_molas_ponta import condensa, molas
+    ms = molas(b)
+    if not ms:
+        return _condensa(k, f, _liberados(b))
+    return condensa(k, f, [base + g for base, lig in ((0, b.lig_i), (6, b.lig_j)) for g, kk in ((5, lig.kz),
+                                                                                             (4, lig.ky)) if kk == 0],
+                    ms)
 
 
 def _vinculos(mod: Modelo, K: np.ndarray, fator: float = 1e5) -> None:
@@ -295,8 +305,13 @@ def _kg_barra(mod: Modelo, b: Barra, N: float, torcao: bool = True) -> np.ndarra
                    float(phi(m.E, m.G, s.Iyy, s.Azz, L)))
     if not torcao:
         kg[[3, 3, 9, 9], [3, 9, 3, 9]] = 0.0
-    return _kg_condensada(_k_local(m.E, m.G, s.A, s.Izz, s.Iyy, s.J, L, s.Ayy, s.Azz, s.ysc, s.zsc, s.acop), kg,
-                         _liberados(b))
+    k = _k_local(m.E, m.G, s.A, s.Izz, s.Iyy, s.J, L, s.Ayy, s.Azz, s.ysc, s.zsc, s.acop)
+    from .solver_molas_ponta import kg as _kg_molas, molas
+    ms = molas(b)
+    if ms:                                         # mola na ponta: q = T·u da condensação (erros-16)
+        return _kg_molas(k, kg, [base + g for base, lig in ((0, b.lig_i), (6, b.lig_j))
+                                 for g, kk in ((5, lig.kz), (4, lig.ky)) if kk == 0], ms)
+    return _kg_condensada(k, kg, _liberados(b))
 
 
 def resolver_2a_ordem(mod: Modelo, tol: float = 1e-6, max_iter: int = 50, lote: bool = True) -> Resultados:

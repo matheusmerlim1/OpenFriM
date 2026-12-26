@@ -244,7 +244,7 @@ def _cargas(m, soltos: set) -> list[dict]:
 
 def _vazio(p) -> bool:
     return not (p.nos or p.barras or p.pontos or getattr(p, "areas", None) or p.peso_proprio or p.recalques
-                or p.deformacoes or p.gerado)
+                or p.deformacoes or getattr(p, "curvaturas", None) or p.gerado)
 
 
 def _casos(m) -> list[dict]:
@@ -285,7 +285,7 @@ def fora_das_combinacoes(m) -> list[str]:
 
 def _aplicada(p) -> bool:
     return bool(p.nos or p.barras or p.pontos or getattr(p, "areas", None) or p.recalques or p.deformacoes
-                or p.gerado)
+                or getattr(p, "curvaturas", None) or p.gerado)
 
 
 def _unidades(m) -> list[dict]:

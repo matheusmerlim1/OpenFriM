@@ -1,0 +1,94 @@
+"""Deformação imposta das barras da malha (campo Barra.temperatura = (dT, grad y', grad z', α)) — erros-16.
+
+Até a erros-15 só a parte axial (ε₀ = α·dT, o Strain11 do SAP2000) entrava no solver interno; o gradiente do .$2k
+(FRAME LOADS - TEMPERATURE, Type = Gradient2/Gradient3) era ignorado com aviso e o OpenSees recusava qualquer
+deformação imposta. Agora, como no SAP2000, a variação linear da temperatura na seção vira curvatura imposta:
+ε(y', z') = ε₀ + a_y·y' + a_z·z', com a = α·gradiente (°C/mm → 1/mm).
+
+Forças de engastamento perfeito (sobre o elemento, ordem local u v w θx θy θz em i e em j) = −k·d₀, com d₀ a forma
+livre do elemento (nó i parado): u_j = ε₀·L; plano x'y' (fibra +y' alonga → v'' = −a_y): v_j = −a_y·L²/2,
+θz_j = −a_y·L; plano x'z' (w'' = −a_z, θy = −w'): w_j = −a_z·L²/2, θy_j = a_z·L. Momento constante, sem cortante
+— vale também para Timoshenko — e só flexão (sem torção: o centro de cisalhamento não muda nada):
+f[0] = E·A·ε₀, f[6] = −E·A·ε₀; f[5] = −E·Iz·a_y, f[11] = E·Iz·a_y; f[4] = E·Iy·a_z, f[10] = −E·Iy·a_z.
+Rótula e ligação semirrígida: a condensação de quem chama trata (como na carga distribuída).
+
+tmp: (m,) = ε₀ quando nenhuma barra tem gradiente (o caminho de sempre, mesmas operações) ou (m, 3) = ε₀, a_y, a_z."""
+from __future__ import annotations
+
+import numpy as np
+
+
+def arrays(T4) -> np.ndarray:
+    """(m, 4) de Barra.temperatura → tmp: (m,) = dT·α sem gradiente; (m, 3) = α·(dT, grad y', grad z') com."""
+    T = np.asarray(T4, float).reshape(-1, 4)
+    if not T[:, 1:3].any():
+        return T[:, 0] * T[:, 3]
+    return T[:, :3] * T[:, 3:4]
+
+
+def do_modelo(mod) -> np.ndarray:
+    return arrays([b.temperatura for b in mod.barras])
+
+
+def somar(f: np.ndarray, E, A, Iz, Iy, tmp: np.ndarray) -> None:
+    """Soma em f (m, 12), no lugar, as forças de engastamento da deformação imposta tmp (arrays)."""
+    if tmp.ndim == 1:
+        ea = E * A * tmp
+        f[:, 0] += ea
+        f[:, 6] -= ea
+        return
+    ea = E * A * tmp[:, 0]
+    f[:, 0] += ea
+    f[:, 6] -= ea
+    mz, my = E * Iz * tmp[:, 1], E * Iy * tmp[:, 2]
+    f[:, 5] -= mz
+    f[:, 11] += mz
+    f[:, 4] += my
+    f[:, 10] -= my
+
+
+def fef(t, E: float, A: float, Iz: float, Iy: float) -> np.ndarray:
+    """f (12) de uma barra (Barra.temperatura t) — solver.dados_barra."""
+    f = np.zeros((1, 12))
+    somar(f, E, A, Iz, Iy, arrays([t]))
+    return f[0]
+
+
+def tem(mod) -> bool:
+    return any(b.temperatura[3] and any(b.temperatura[:3]) for b in mod.barras)
+
+
+def nodais_equivalentes(mod, T4=None) -> tuple[np.ndarray, np.ndarray]:
+    """(F (n, 6) global, f (m, 12) local) da deformação imposta para os motores externos (OpenSees): f = forças de
+    engastamento condensadas pelas rótulas e F = −Tᵀ·f nos nós (como nucleo.carga_linear.nodais_equivalentes); os
+    esforços de ponta voltam com + f (carga_linear.corrigir_esforcos). Ponta com mola (nó auxiliar no OpenSees): a
+    carga equivalente iria no nó da estrutura, não no auxiliar — ValueError (o solver interno tem a mola)."""
+    from .opensees_molas import tem_mola
+    from .solver import _condensa, _k_local, eixos_locais
+    T = np.asarray([b.temperatura for b in mod.barras] if T4 is None else T4, float).reshape(-1, 4)
+    E3 = T[:, :3] * T[:, 3:4]
+    F = np.zeros((len(mod.nos), 6))
+    f = np.zeros((len(mod.barras), 12))
+    idx = {no.id: k for k, no in enumerate(mod.nos)}
+    for e in np.flatnonzero(E3.any(axis=1)):
+        b = mod.barras[e]
+        if tem_mola(b.lig_i) or tem_mola(b.lig_j):
+            raise ValueError(f"deformação imposta (temperatura) na barra {b.id} com mola na ponta (Partial Fixity): "
+                             "use o solver interno")
+        s, m = mod.secoes[b.secao - 1], mod.materiais[b.material - 1]
+        ni, nj = mod.no(b.ni), mod.no(b.nj)
+        xi, xj = np.array([ni.x, ni.y, ni.z]), np.array([nj.x, nj.y, nj.z])
+        fe = np.zeros((1, 12))
+        somar(fe, m.E, s.A, s.Izz, s.Iyy, E3[e][None])
+        fe = fe[0]
+        rel = [base + g for base, lig in ((0, b.lig_i), (6, b.lig_j)) for g, k in ((5, lig.kz), (4, lig.ky))
+               if k == 0]
+        if rel:
+            L = float(np.linalg.norm(xj - xi))
+            _, fe = _condensa(_k_local(m.E, m.G, s.A, s.Izz, s.Iyy, s.J, L, s.Ayy, s.Azz, s.ysc, s.zsc, s.acop), fe,
+                              rel)
+        f[e] = fe
+        g = np.kron(np.eye(4), eixos_locais(xi, xj, b.beta)).T @ fe
+        F[idx[b.ni]] -= g[:6]
+        F[idx[b.nj]] -= g[6:]
+    return F, f

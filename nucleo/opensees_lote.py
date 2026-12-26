@@ -38,8 +38,6 @@ def padrao(ids_nos, restr: np.ndarray, F: np.ndarray, pres: np.ndarray, ids_el, 
         for g in range(6):
             if restr[k, g] and pres[k, g]:
                 o.append(f"  sp {ids_nos[k]} {g + 1} {num(pres[k, g])}")
-    if (temp[:, 0] * temp[:, 3]).any():
-        raise ValueError("deformação imposta nas barras (Strain do SAP2000): use o solver interno (1ª/2ª ordem)")
     nz = np.flatnonzero((w != 0).any(axis=1))
     for e, (wx, wy, wz) in zip(nz.tolist(), w[nz].tolist()):
         o.append(f"  eleLoad -ele {ids_el[e]} -type -beamUniform {wy!r} {wz!r} {wx!r}")
@@ -85,6 +83,9 @@ def leve_padrao(leve) -> list[str]:
     if leve.dw.any():
         from .carga_linear import nodais_equivalentes
         F = F + nodais_equivalentes(geo, leve.dw)[0]
+    if (leve.temp[:, :3] * leve.temp[:, 3:4]).any():   # deformação imposta: forças equivalentes (erros-16)
+        from .temperatura_barra import nodais_equivalentes as _temp_eq
+        F = F + _temp_eq(geo, leve.temp)[0]
     from .opensees_rotula import correcao           # carga uniforme em barra rotulada com cortante (como tcl)
     cr = correcao(geo, leve.w)
     if cr is not None:
@@ -99,6 +100,10 @@ def _ler_leve(arq: Path, leve) -> list:
     if leve.dw.any():
         from .carga_linear import corrigir_esforcos, nodais_equivalentes
         corrigir_esforcos(res, nodais_equivalentes(leve.geometria(), leve.dw)[1])
+    if (leve.temp[:, :3] * leve.temp[:, 3:4]).any():   # + engaste da deformação imposta (erros-16)
+        from .carga_linear import corrigir_esforcos
+        from .temperatura_barra import nodais_equivalentes as _temp_eq
+        corrigir_esforcos(res, _temp_eq(leve.geometria(), leve.temp)[1])
     from .opensees_rotula import correcao
     cr = correcao(leve.geometria(), leve.w)
     if cr is not None:

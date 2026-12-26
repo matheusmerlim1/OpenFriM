@@ -220,13 +220,15 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
         vet, fator = d
         m.padroes[r["LoadPat"]].barras.append(
             CargaBarra(f, vet, [(a, b, r["FOverLA"] * fF / fL * fator, r["FOverLB"] * fF / fL * fator)]))
+    from nucleo.molas_no import gdl_com_mola                       # recalque em GDL com mola: pela mola (erros-16)
+    com_mola = gdl_com_mola(T, rj) if T.get("JOINT LOADS - GROUND DISPLACEMENT") else set()
     for r in T.get("JOINT LOADS - GROUND DISPLACEMENT", []):
         if str(r.get("CoordSys", "GLOBAL")).upper() != "GLOBAL":
             aviso(f"recalque em sistema {r.get('CoordSys')} lido como global")
         j = rj(r["Joint"])
         U = np.array([float(r.get(k, 0.0) or 0.0) for k in ("U1", "U2", "U3", "R1", "R2", "R3")])
         U[:3] *= fL
-        livres = [k for k in range(6) if abs(U[k]) > 0 and not restr.get(j, (False,) * 6)[k]]
+        livres = [k for k in range(6) if abs(U[k]) > 0 and not restr.get(j, (False,) * 6)[k] and (j, k) not in com_mola]
         if livres:
             aviso("recalque em grau de liberdade sem apoio ignorado (no SAP2000 ele só age em apoio ou mola)")
             U[livres] = 0.0
@@ -240,7 +242,7 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
             continue
         m.padroes[r["LoadPat"]].deformacoes.append((rf(r["Frame"]), float(r.get("Strain", 0.0) or 0.0)))
     from nucleo.sap.temperatura_sap import ler as _ler_temperatura      # ΔT uniforme → α·ΔT (erros-15)
-    _ler_temperatura(m, T, rf, aviso)
+    _ler_temperatura(m, T, rf, aviso, fL)
     from nucleo.so_tracao import limites_alheios           # cabos/lingas do programa: gravados por ele (22/dez)
     if limites_alheios(T):
         aviso("limites de tração/compressão de barra só valem em caso não linear no SAP2000 — nos casos lineares "

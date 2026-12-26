@@ -9,7 +9,7 @@ erro_molas_temperatura_sap.json:
   e deslocamentos = SAP2000 em ≤ 10⁻⁴ (relativo ao máximo);
 - temperatura: ΔT = 40 °C uniforme na viga (α = 1,17·10⁻⁵ do A36) — = SAP2000 em ≤ 0,1 %;
 - mola_ext: mola de extremidade (Partial Fixity M3J = 2·10⁹ N·mm/rad) e recalque de apoio (já lidos; conferidos aqui
-  com o OpenSees — o solver interno não tem a ligação semirrígida e avisa)."""
+  com o OpenSees; o solver interno tem a mola desde a erros-16)."""
 import copy
 import json
 from pathlib import Path
@@ -120,8 +120,10 @@ def test_mola_lida_reacao_e_volta_no_arquivo(tmp_path):
     assert m2.molas_no == {}
 
 
-def test_temperatura_vira_deformacao_e_gradiente_avisa(tmp_path):
+def test_temperatura_vira_deformacao_e_gradiente_lido(tmp_path):
+    """Gradiente nulo (TempGrad2 = 0): lido sem aviso e sem curvatura (erros-16: o gradiente entra na análise —
+    test_erro_temperatura_molas_sap)."""
     from nucleo.conversor_sap import ler_sap
     m = ler_sap(_arquivo("temperatura", tmp_path))
     assert m.padroes["TEMP"].deformacoes == [(3, pytest.approx(1.17e-5 * 40))]
-    assert any("gradiente" in a for a in m.avisos)
+    assert m.padroes["TEMP"].curvaturas == [] and not any("gradiente" in a for a in m.avisos)

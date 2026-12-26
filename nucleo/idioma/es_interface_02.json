@@ -57,7 +57,6 @@
   "ex.: 1,2 DEAD + 1,6 LIVE": "ej.: 1,2 DEAD + 1,6 LIVE",
   "nós": "nudos",
   "nó I e nó J iguais": "nudo I y nudo J iguales",
-  "Marque o grau de liberdade liberado na ponta. Rigidez vazia ou 0 = livre (rótula); valor > 0 = mola (ligação semirrígida, Partial Fixity do SAP2000). A análise com mola é a do OpenSees (giros M2/M3); o solver interno, o PyNite e o Code_Aster avisam. Tudo vai para o .$2k.": "Marque el grado de libertad liberado en el extremo. Rigidez vacía o 0 = libre (rótula); valor > 0 = resorte (conexión semirrígida, Partial Fixity de SAP2000). El análisis con resorte es el de OpenSees (giros M2/M3); el solver interno, PyNite y Code_Aster avisan. Todo va al .$2k.",
   "Liberações e molas da barra selecionada": "Liberaciones y resortes de la barra seleccionada",
   "Selecione uma barra na tabela (ou na vista).": "Seleccione una barra en la tabla (o en la vista).",
   "grau de liberdade da ponta (eixos locais)": "grado de libertad del extremo (ejes locales)",
@@ -432,7 +431,8 @@
   "Vão máx. / distância (compr.)": "Vano máx. / distancia (long.)",
   "Cada vão (compr.)": "Cada vano (long.)",
   "ex.: 2000; 2500; 3000 (mm, a partir do 1º canto)": "ej.: 2000; 2500; 3000 (mm, a partir de la 1.ª esquina)",
-  "Pilares na largura": "Pilares en el ancho"
+  "Pilares na largura": "Pilares en el ancho",
+  "Marque o grau de liberdade liberado na ponta. Rigidez vazia ou 0 = livre (rótula); valor > 0 = mola (ligação semirrígida, Partial Fixity do SAP2000). A análise com mola é a do OpenSees e a do solver interno (giros M2/M3); o PyNite e o Code_Aster avisam. Tudo vai para o .$2k.": "Marque el grado de libertad liberado en el extremo. Rigidez vacía o 0 = libre (rótula); valor > 0 = resorte (conexión semirrígida, Partial Fixity de SAP2000). El análisis con resorte es el de OpenSees y el del solver interno (giros M2/M3); PyNite y Code_Aster avisan. Todo va al .$2k."
  },
  "modelos": {}
 }

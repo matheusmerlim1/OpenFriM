@@ -287,7 +287,8 @@ class Estrutura:
         """(F global, f de cada barra) da combinação — solver._fef_uniforme + temperatura + condensação, em lote."""
         F = np.array([c for no in mod.nos for c in no.carga], dtype=float)
         w = np.array([b.carga_unif for b in mod.barras], float).reshape(-1, 3)
-        tmp = np.array([b.temperatura[0] * b.temperatura[3] for b in mod.barras], float)
+        from .temperatura_barra import do_modelo
+        tmp = do_modelo(mod)                       # α·ΔT (m) ou, com gradiente, (m, 3) (erros-16)
         dw = np.array([b.carga_var for b in mod.barras], float).reshape(-1, 3)
         return self.cargas_arrays(F, w, tmp, dw if dw.any() else None)
 
@@ -306,9 +307,8 @@ class Estrutura:
         if dw is not None and dw.any():
             from .carga_linear import fef_var
             f += fef_var(dw, L, self.phy, self.phz)
-        ea = self.E * self.A * tmp
-        f[:, 0] += ea
-        f[:, 6] -= ea
+        from .temperatura_barra import somar
+        somar(f, self.E, self.A, self.Iz, self.Iy, np.asarray(tmp, float))
         for r, (es, c, Mf, _) in self.grupos.items():
             fe = f[es]
             ff = np.zeros_like(fe)
@@ -341,10 +341,12 @@ def sem_rigidez(diag: np.ndarray, ref: np.ndarray, livre: np.ndarray, pen: np.nd
 
 
 def referencia(mod: Modelo) -> np.ndarray:
-    """Referência local dos GDL (para o caminho denso do solver.py, com cascas)."""
+    """Referência local dos GDL (para o caminho denso do solver.py, com cascas). Mola na ponta (erros-16): a
+    referência é só a escala da rigidez — a ponta com mola entra como rígida."""
     if not mod.barras:
         return np.zeros(6 * len(mod.nos))
-    return Estrutura(mod, _liberados(mod)).ref
+    rel = [tuple(g for g in r if not isinstance(g, tuple)) for r in _liberados(mod, molas=True)]
+    return Estrutura(mod, rel).ref
 
 
 def chave(mod: Modelo, rel: list[tuple]) -> str:

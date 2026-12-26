@@ -48,12 +48,12 @@ def test_negativa_e_erro_e_texto_da_barra():
 
 
 def test_motores_sem_mola_sugerem_opensees():
+    """Code_Aster e PyNite sem a mola sugerem o OpenSees; o solver interno a tem desde a erros-16."""
     from nucleo import motor_code_aster as CA, motor_pynite as PN
     from nucleo.solver import resolver_1a_ordem
     from testes.test_molas_extremidade import _viga
     from nucleo.modelo import Ligacao
-    with pytest.raises(NotImplementedError, match="OpenSees"):
-        resolver_1a_ordem(_viga(Ligacao(kz=1e9)))
+    assert abs(resolver_1a_ordem(_viga(Ligacao(kz=1e9))).reacoes[0, 5]) > 0    # o interno tem a mola (erros-16)
     with pytest.raises(ValueError, match="OpenSees"):
         CA.comandos(_viga(Ligacao(kz=1e9)), "1a")
     if PN.disponivel():

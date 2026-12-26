@@ -697,7 +697,7 @@
   "nucleo/smath/__init__.py": "^(?:Relatorio)$",
   "nucleo/titulos_vista.py": "^(?:Titulo)$",
   "nucleo/trelica_s2k.py": "^(?:Linhas)$",
-  "nucleo/sap/temperatura_sap.py": "^(?:Temp)$"
+  "nucleo/sap/temperatura_sap.py": "^(?:Temp|Gradient[23]?)$"
  },
  "_por_arquivo": "regex que vale só no arquivo: chaves internas (atalhos_sw_mapa: \"Categoria/Nome\" do diálogo de atalhos — a tela mostra o nome e a categoria do próprio diálogo); chaves do .$2k/ini sem acento que parecem português (Peso, Secao, Padrao, Nao…) só nos arquivos onde são chave — em outro arquivo o mesmo texto volta a ser cobrado (25/dez)",
  "_padroes": "identificadores CamelCase sem espaço (chaves do QSettings/.$2k, métodos da API do SOLIDWORKS: TorsConst, GetBodies2, IcNorma), expressões do numpy.einsum, prefixo + chave ({}Peso); 24/dez"
