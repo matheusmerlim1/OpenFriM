@@ -32,7 +32,7 @@ def test_antigas_so_usim_e_paradas(tmp_path):
     t = time.time() - 7200
     for p in (velha, alheia, arquivo):
         os.utime(p, (t, t))
-    assert T.antigas(3600, raiz=tmp_path) == [velha]
+    assert T.antigas(3600, raiz=tmp_path, processos=lambda: []) == [velha]     # nome antigo, sem processo vivo
 
 
 @pytest.fixture(scope="module")

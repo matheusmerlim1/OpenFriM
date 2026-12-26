@@ -6,15 +6,14 @@ com `para_sap()`.
 """
 from __future__ import annotations
 
-import atexit
 import shutil
-import tempfile
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
 
+from . import temporarios_calculo as TC
 from . import cache_disco as CD, motor_code_aster as CA, motor_pynite as PN, opensees as O, pasta_trabalho as PT
 from .conversor_sap import ler_sap
 from .modelo import Modelo, Resultados
@@ -333,16 +332,17 @@ class Projeto(ResultadosSAP):
 
     @property
     def pasta_calculo(self) -> Path:
-        """Temporários dos motores (scripts, saídas): pasta temporária do sistema, apagada em limpar_trabalho e ao sair.
-        Antes era "<projeto> - opensees/trabalho", criada ao lado do arquivo do usuário a cada análise (18/dez)."""
+        """Temporários dos motores (scripts, saídas): pasta temporária do sistema, apagada em limpar_trabalho, quando
+        o Projeto deixa de existir e ao sair; as que um processo morto deixou somem na abertura seguinte da janela
+        (nucleo/temporarios_calculo, r43). Antes era "<projeto> - opensees/trabalho", ao lado do arquivo (18/dez)."""
         if self._calc is None:
-            self._calc = Path(tempfile.mkdtemp(prefix="openfrim-calculo-"))
-            atexit.register(shutil.rmtree, self._calc, True)
+            self._calc = TC.nova(dono=self)
         return self._calc
 
     def limpar_trabalho(self):
         if self._calc is not None:
             shutil.rmtree(self._calc, ignore_errors=True)
+            self._calc = None                       # o próximo uso cria outra (antes apontava para a apagada)
 
 
 def avisos_solver(passos: list, mapa: dict, combo: str = "") -> list[str]:
