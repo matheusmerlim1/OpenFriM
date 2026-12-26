@@ -102,7 +102,9 @@ def fator_q_8800(par: list[dict], A: float, E: float, fy: float) -> tuple[float,
 def area_efetiva_14762(par: list[dict], A: float, E: float, sigma: float, todas: bool = False) -> float:
     """Aef pelo método da largura efetiva (9.2.2.1): k = 4 (AA) ou 0,43 (AL); λp ≤ 0,673 → b inteira. todas: cada
     parede conta n vezes (compressão: as duas mesas da U, as quatro meias-mesas do I… — erros-17: contava uma só, a
-    favor da insegurança com mesa esbelta); sem: uma de cada (flexão, Wef = W·Aef/A, como antes)."""
+    favor da insegurança com mesa esbelta); sem: as do lado comprimido na flexão (Wef = W·Aef/A) — uma de cada, menos
+    as meias-mesas do I (n = 4), que são 2 (no eixo forte as duas da mesa comprimida, no fraco uma de cada mesa;
+    erros-18: contava uma, o MRd do I de mesa esbelta ficava até 11 % acima)."""
     perda = 0.0
     for p in par:
         if p["tipo"] not in ("AA", "AL") or not p["t"]:
@@ -110,8 +112,15 @@ def area_efetiva_14762(par: list[dict], A: float, E: float, sigma: float, todas:
         k = 4.0 if p["tipo"] == "AA" else 0.43
         lp = p["b"] / p["t"] / (0.95 * math.sqrt(k * E / sigma))
         if lp > 0.673:
-            perda += (p["b"] - p["b"] * (1 - 0.22 / lp) / lp) * p["t"] * (p.get("n", 1) if todas else 1)
+            perda += (p["b"] - p["b"] * (1 - 0.22 / lp) / lp) * p["t"] * n_parede(p, todas)
     return max(A - perda, 0.0)
+
+
+def n_parede(p: dict, todas: bool) -> int:
+    """Quantas vezes a parede entra na área efetiva: todas (compressão) → n; flexão → 2 nas meias-mesas do I, 1 nas
+    demais."""
+    n = int(p.get("n", 1))
+    return n if todas else (2 if n == 4 else 1)
 
 
 def eixos_principais(I33: float, I22: float, I23: float):

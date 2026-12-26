@@ -78,7 +78,7 @@ def _chi(e, l0, chi):
 
 def _aef(e, sec, E, sigma, cd, todas: bool = False):
     """Área efetiva pela largura efetiva (NBR 14762, 9.2.2.1): tabela das paredes e a soma das perdas (todas: cada
-    parede n vezes, como na compressão — CE.area_efetiva_14762)."""
+    parede n vezes, como na compressão; sem: o lado comprimido da flexão — CE.n_parede)."""
     lin, perdas = [], []
     for p in cd["paredes"]:
         if p["tipo"] not in ("AA", "AL") or not p["t"]:
@@ -89,7 +89,7 @@ def _aef(e, sec, E, sigma, cd, todas: bool = False):
         lin.append([f"{p['parte'] + 1} – {p['nome']}", p["tipo"], _c(p["b"], 2), _c(p["t"], 3), _c(k, 2), _c(lp, 3),
                     _c(bef, 2)])
         if lp > 0.673:
-            perdas.append((p["b"], bef, p["t"], p.get("n", 1) if todas else 1))
+            perdas.append((p["b"], bef, p["t"], CE.n_parede(p, todas)))
     e.doc.tabela(f"Larguras efetivas (σ = {_c(sigma, 1)} MPa)", ["Parede", "Tipo", "b (mm)", "t (mm)", "k", "λp",
                                                                 "bef (mm)"], lin)
     e("lambda.p = (b/t)/(0.95*sqrt(k*E/sigma))", "  (9.2.2.1; AA: k = 4; AL: k = 0,43)")
