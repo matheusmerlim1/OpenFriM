@@ -60,8 +60,9 @@ class AbracEditarMixin:
     def desenhar_abrac_edit(self, pl, cab: str) -> str:
         """Bolinha em cada abraçadeira e o tubo já escolhido realçado; devolve o cabeçalho da vista (o do modo)."""
         import pyvista as pv
-        if not self._abrac_visivel() or (pl is not self.vista and getattr(self, "_limpa_fig", False)):
-            return cab                                # imagem do relatório/PowerPoint: só o modelo
+        limpa = pl is not self.vista and getattr(self, "_limpa_fig", False)
+        if not self._abrac_visivel() or self.so_tela(pl) or limpa:
+            return cab                                # modo de edição: só na tela, nunca nas figuras (r45)
         lst = self.abrac_lista()
         for nome, cor, sel in (("abrac_edit", COR_EDITAVEL, True), ("abrac_edit_feat", COR_FEATURE, False)):
             pts = [x["ponto"] for x in lst if x["editavel"] == sel]
