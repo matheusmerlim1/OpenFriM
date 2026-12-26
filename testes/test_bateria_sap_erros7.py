@@ -11,10 +11,10 @@ from testes import bateria_sap_erros7 as B
 from testes import bateria_sap_util as BU
 
 SAP = json.loads((Path(__file__).with_name("bateria_sap_erros7.json")).read_text(encoding="utf-8"))
-# U (Channel) de catálogo fora da biblioteca do SAP2000 (aqui com o nome "U"): análise igual desde a erros-8
-# (acoplamento com JMod, test_erro_acoplamento_u_jmod); a RAZÃO não — o SAP2000 dimensiona pelas dimensões (I22
-# +23 %) e o programa pelo catálogo (props_sap.de_projeto; U de mesa inclinada → decisão do usuário): 1,375 × 1,245
-PENDENTE = {"portico_u"}
+# portico_u (C150 com o nome "U", fora da biblioteca do SAP2000): análise igual desde a erros-8 e a razão desde a
+# erros-10 — o U fora da biblioteca fica com as propriedades das dimensões, como o SAP2000 (props_sap.u_pelas_dimensoes;
+# valores do SAP2000 refeitos sem modificadores: razão 1,279 nos dois; antes 1,245 × 1,375)
+PENDENTE: set = set()
 
 
 def _caso(nome, pend=()):

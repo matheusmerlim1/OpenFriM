@@ -136,9 +136,10 @@ def test_seletor_tem_o_tipo_2lu(app):  # noqa: F811
 
 def test_solido_2l_no_eixo_nao_vai_ao_infinito():
     """Regressão (18/dez): na 2L e na 2LU os 2 anéis são peças, não externo + furo — o centroide da seção (inserção
-    no eixo, a padrão) dividia por área zero e o sólido ia para x ≈ 1e17. Tubo/caixão continuam com furo."""
+    no eixo, a padrão) dividia por área zero e o sólido ia para x ≈ 1e17. Tubo/caixão continuam com furo. 2L com as
+    abas horizontais em cima (+2, como o SAP2000; erros-10)."""
     from nucleo.perfil_3d import aneis, centroide_secao
-    for nome, c in (("2L 38.1x38.1x3.175+8", (0, -8.3516)), ("2LU 50x40x5", (-25 + 13375 / 850, 0)),
+    for nome, c in (("2L 38.1x38.1x3.175+8", (0, 8.3516)), ("2LU 50x40x5", (-25 + 13375 / 850, 0)),
                     ("SHS 50x3", (0, 0)), ("TUBO 48.3x3.2", (0, 0))):
         assert centroide_secao(aneis(TP.secao_dict(None, nome))) == pytest.approx(c, abs=1e-3), nome
     m, t = _nova(tubos=2, h0=300.0, p_banzo=U3, p_montante='2L 1.1/2"x1/8"', p_diagonal=L2U)

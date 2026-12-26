@@ -155,7 +155,9 @@ def _combo(cd: Combo, ci: int, frs, tab, porc, itens, preps, inteira, razoes, me
         if s is None or inteira[i]:
             continue
         k, j = int(cd.ini[s]), int(cd.fim[s])
-        lin = preps[i][1](cd.nome, cd.xs[k:j], cd.M3[k:j])
+        fn = preps[i][1]
+        lin = fn(cd.nome, cd.xs[k:j], cd.M3[k:j], cd.M2[k:j]) if getattr(fn, "m2", False) else \
+            fn(cd.nome, cd.xs[k:j], cd.M3[k:j])
         if lin is None:
             inteira[i] = True
         else:
@@ -197,11 +199,13 @@ def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> 
     from .composto import verificavel
     from ..sap.props_sap import AVISO_SAP, de_projeto, fora_do_sap     # propriedades com que o SAP2000 dimensiona
     from .destravado import fatores
+    from .fator_k import NORMAS_K, fatores_k
     formas = FORMAS_VERIFICADAS + (("Angle",) if norma.startswith("AISC 360") or "14762" in norma else ()) + \
         (("Double Angle",) if norma.startswith("AISC 360") else ()) + FORMAS_SO_AISC.get(norma[:8], ())
     com = set().union(*(cd.pos for cd in dados)) if dados else set()
     pelo_obj: set = set()
     ks = fatores(sap, pelo_obj)                      # comprimentos destravados por eixo, como o SAP2000 (19/dez)
+    kk = fatores_k(sap) if norma in NORMAS_K else {}    # K dos pilares deslocáveis (ASD 89 / API, como o SAP2000)
     itens, info, secs, fora = [], [], {}, set()
     for f, b in sorted(sap.barras.items()):
         if f not in com or b.get("linga"):           # linga (nucleo/lingas): cabo/corrente/cinta, não é perfil
@@ -211,7 +215,9 @@ def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> 
             continue
         mat = sap.materiais[s["Material"]]
         L = float(np.linalg.norm(sap.juntas[b["j"]] - sap.juntas[b["i"]]))
-        k = tuple(round(x, 6) for x in ks.get(f, (1.0, 1.0, 1.0)))
+        kx, ky, kz = ks.get(f, (1.0, 1.0, 1.0))
+        k33, k22 = kk.get(f, (1.0, 1.0))
+        k = tuple(round(x, 6) for x in (kx * k33, ky * k22, kz))
         if (b["secao"], k) not in secs:              # uma Secao por seção e fatores (ids iguais no lote)
             base = secs.get(b["secao"]) or Secao.do_sap(de_projeto(s, b["secao"]))
             if b["secao"] not in secs and fora_do_sap(s, b["secao"]):

@@ -1,0 +1,18 @@
+{
+"exato": {
+"1. Compressão — tensão admissível (AISC E2). Lx, Ly = K × comprimento destravado; K do pilar no pórtico deslocável (ábaco de alinhamento, como o SAP2000), 1,0 nas vigas e nos contraventamentos.": "1. Compression — allowable stress (AISC E2). Lx, Ly = K × unbraced length; K of the column in a sway frame (alignment chart, as SAP2000), 1.0 for beams and braces.",
+"Cm (eixo fraco)": "Cm (weak axis)",
+"KL/r (K do pórtico deslocável, como o SAP2000)": "KL/r (K of the sway frame, as SAP2000)",
+"fbx/Fbx + fby/Fby  (H2-1: só a flexão, com a FLT)": "fbx/Fbx + fby/Fby  (H2-1: bending only, with LTB)",
+"fa/(0,60·Fy) + fbx/máx(Fbx; 0,60·Fy) + fby/máx(Fby; 0,60·Fy)": "fa/(0.60·Fy) + fbx/max(Fbx; 0.60·Fy) + fby/max(Fby; 0.60·Fy)",
+"fbx/máx(Fbx; 0,60·Fy)": "fbx/max(Fbx; 0.60·Fy)",
+"fby/máx(Fby; 0,60·Fy)": "fby/max(Fby; 0.60·Fy)",
+"  (F7-2 da 360-22, mesa não compacta)": "  (F7-2 of 360-22, noncompact flange)",
+"  (F7-6 da 360-22, como o SAP2000)": "  (F7-6 of 360-22, as SAP2000)",
+"(máx(Vr2/Vc2; Vr3/Vc3) + Tr/Tc)²": "(max(Vr2/Vc2; Vr3/Vc3) + Tr/Tc)²",
+"(Pr/Pc + Mrx/Mcx + Mry/Mcy) + (máx(Vr2/Vc2; Vr3/Vc3) + Tr/Tc)²  (H3-6 da 360-22, Tr > 0,2·Tc)": "(Pr/Pc + Mrx/Mcx + Mry/Mcy) + (max(Vr2/Vc2; Vr3/Vc3) + Tr/Tc)²  (H3-6 of 360-22, Tr > 0.2·Tc)"
+},
+"modelos": {
+"Perfis U enrijecidos e U de contorno especial do catálogo ({}): calculados como U simples — as dobras de enrijecimento das abas e os demais detalhes do contorno foram desprezados, como no SAP2000 (que só conhece o U simples).": "Stiffened (lipped) U channels and U channels with a special outline from the catalogue ({0}): calculated as plain U channels — the edge stiffener lips of the flanges and the other details of the outline were disregarded, as in SAP2000 (which only knows the plain U channel)."
+}
+}

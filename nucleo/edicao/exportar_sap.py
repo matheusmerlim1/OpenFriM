@@ -47,12 +47,19 @@ def secao_para_sap(nm: str, s: dict) -> dict:
         s["SngAngWid"] = (float(s["t2"]) - float(s.get("dis", 0.0) or 0.0)) / 2
     if _sim_txt(s.get("FromFile")):
         return s
-    cat = catalogo().get(base)
-    if cat and str(cat.get("familia", "")).endswith("(AISC)"):
+    if s.get("Shape") == "Pipe" and 2 * float(s.get("tw") or 0) >= float(s.get("t3") or 0) > 0:
+        # barra redonda MACIÇA (degrau de marinheiro, cabo, linga): o SAP2000 recusa Pipe com t3 ≤ 2·tw ("record
+        # skipped") e as barras caíam na seção padrão dele — vai como Circle (t3 = Ø); os modificadores levam o
+        # círculo do SAP2000 (AS = 0,9·A) às propriedades do programa (erros-10)
+        s["Shape"] = "Circle"
+        s.pop("tw", None)
+    if da_biblioteca(base, s):
         lib = biblioteca_sap()
-        if base in lib or not lib:
-            s.update(FromFile=True, SectInFile=base, FileName=lib.get(base, "AISC16M.xml"))
-            return s
+        s.update(FromFile=True, SectInFile=base, FileName=lib.get(base, "AISC16M.xml"))
+        return s
+    if s.get("Shape") == "Channel":                  # U fora da biblioteca: pelas dimensões, como ao ler (erros-10)
+        from nucleo.sap.props_sap import u_pelas_dimensoes
+        s = u_pelas_dimensoes(s, base)
     from nucleo.sap.props_sap import modificadores, props_sap      # tubo, cantoneira, chapa, círculo… (22/dez)
     sap = props_sap(s)
     if sap is None:
@@ -71,6 +78,18 @@ def secao_para_sap(nm: str, s: dict) -> dict:
         if k in par:
             s[k] = par[k]
     return s
+
+
+def da_biblioteca(nm: str, s: dict) -> bool:
+    """A seção vai para o SAP2000 como perfil da biblioteca AISC16M (FromFile): marcada assim ou perfil AISC do
+    catálogo presente na biblioteca (sem SAP2000 instalado: todo perfil AISC). nm = perfil de origem."""
+    if _sim_txt(s.get("FromFile")):
+        return True
+    cat = catalogo().get(s.get("Perfil") or nm)
+    if not cat or not str(cat.get("familia", "")).endswith("(AISC)"):
+        return False
+    lib = biblioteca_sap()
+    return (s.get("Perfil") or nm) in lib or not lib
 
 
 PROPRIAS = "OPENSEES INTERFACE"         # prefixo das tabelas próprias do OpenFriM no .$2k
@@ -101,6 +120,9 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
     original do SAP2000; as propriedades exatas das seções ficam também na tabela própria OPENSEES INTERFACE - SECOES.
     limpo: só para o SAP2000 — sem as tabelas próprias (OPENSEES INTERFACE - …), que ele não conhece."""
     T: list[tuple[str, list[str]]] = []
+    if limpo:                                       # abraçadeira que gira: partida e liberada (cópia; erros-10)
+        from nucleo.abracadeira_sap import para_sap
+        m = para_sap(m)
     J, F = m.nome_junta, m.nome_barra
     if not limpo:                                   # gravado sobre o próprio documento de origem: sem vínculo com ele
         from nucleo.origem import desvincular_se_mesmo

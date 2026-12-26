@@ -27,30 +27,34 @@ def _est(P=0.0, M3=0.0, M2=0.0, L=500.0):
 
 def test_propriedades_da_2L_a_mao():
     """2 L 38,1 × 3,175 costas com costas (g = 0), cantos vivos: A = 2·(2·38,1 − 3,175)·3,175; centroide a 10,698 mm
-    da face das abas horizontais; Ix ≈ 64 737 mm⁴, Iy ≈ 117 809 mm⁴ (Steiner, à mão); J = 2·Σ b·t³/3·(1 − 0,63 t/b)."""
+    da face das abas horizontais; Ix ≈ 64 737 mm⁴, Iy ≈ 117 809 mm⁴ (Steiner, à mão); J = 2 × o J da cantoneira
+    como o SAP2000 (Roark, props_sap._cantoneira: 1 508,36 = GetSectProps do SAP2000 26 na 2L 1½"×⅛" + 8) e
+    Cw = 2·t³/36·(b'³ + d'³), b' = d' = 36,5125 (erros-10)."""
     s = _sec()
     assert s.A == pytest.approx(463.70875)
     assert s.Ix == pytest.approx(64737, rel=1e-4) and s.Iy == pytest.approx(117809, rel=1e-4)
-    assert s.J == pytest.approx(1472.8, rel=1e-3) and s.dis == 0.0
+    assert s.J == pytest.approx(1508.36, rel=1e-5) and s.dis == 0.0
+    assert s.Cw == pytest.approx(2 * 3.175 ** 3 / 36 * 2 * 36.5125 ** 3)
     g = D.geometria(s)
     assert g["yc"] == pytest.approx(10.698, abs=1e-3) and g["yo"] == pytest.approx(9.111, abs=1e-3)
 
 
 def test_compressao_conferida_a_mao_flexo_torcao_governa():
-    """L = 500 mm, K = 1. À mão: rx = 11,816, ry = 15,939 mm; Fex = 1 102 MPa → Fcrx = 227,36; Fey = 2 006 →
-    Fcry = 237,29; ro² = 9,111² + (Ix + Iy)/A = 476,67; H = 0,82586; G = 76 923; Fcrz = G·J/(A·ro²) = 512,5;
-    E4-2: Fcr = (Fcry + Fcrz)/(2H)·[1 − √(1 − 4·Fcry·Fcrz·H/(Fcry + Fcrz)²)] = 211,45 MPa < 227,36 → governa;
-    b/t = 12 < 0,45·√(E/Fy)·√(Fy/Fcr) = 13,8 (não esbelta) → Pn = 211,45 × 463,71 = 98,05 kN; ASD Pn/1,67 = 58,7 kN."""
+    """L = 500 mm, K = 1. À mão (AISC 360-16 E4, como o SAP2000 — erros-10; antes a E4-2 da 360-10 com Fcry/Fcrz
+    e sem Cw): rx = 11,816, ry = 15,939 mm; Fex = 1 102 MPa → Fcrx = 227,36; Fey = 2 006; ro² = 9,111² + (Ix + Iy)/A
+    = 476,67; H = 0,82586; G = 76 923; Fez = (π²·E·Cw/L² + G·J)/(A·ro²) = 531,1 (E4-9); Fe = (Fey + Fez)/(2H)·
+    [1 − √(1 − 4·Fey·Fez·H/(Fey + Fez)²)] = 501,9 (E4-6) → Fcr = 0,658^(Fy/Fe)·Fy = 202,96 MPa < 227,36 → governa;
+    b/t = 12 < 0,45·√(E/Fy)·√(Fy/Fcr) (não esbelta) → Pn = 202,96 × 463,71 = 94,11 kN; ASD Pn/1,67 = 56,4 kN."""
     s = _sec()
     Pn, d = D.compressao(s, E, E / (2 * (1 + NU)), FY, 500.0)
     assert d["Fcrx"] == pytest.approx(227.36, rel=1e-3) and d["Fcry"] == pytest.approx(237.29, rel=1e-3)
-    assert d["Fcrz"] == pytest.approx(512.5, rel=1e-3) and d["H"] == pytest.approx(0.82586, rel=1e-4)
-    assert d["Fcr"] == pytest.approx(211.45, rel=1e-3) and "E4" in d["modo"] and d["Ae"] == pytest.approx(s.A)
-    assert Pn == pytest.approx(98.05e3, rel=1e-3)
+    assert d["Fcrz"] == pytest.approx(531.1, rel=1e-3) and d["H"] == pytest.approx(0.82586, rel=1e-4)
+    assert d["Fcr"] == pytest.approx(202.96, rel=1e-4) and "E4" in d["modo"] and d["Ae"] == pytest.approx(s.A)
+    assert Pn == pytest.approx(94.11e3, rel=1e-3)
     assert "uma só" in d["nota"]                                     # sem espaçamento dos conectores: dito
     r = A.verificar_barra(s, E, NU, FY, 500.0, _est(P=-40e3), "ASD")
-    assert r.detalhes["Pc"] == pytest.approx(-98.05e3 / 1.67, rel=1e-3)
-    assert r.razao == pytest.approx(40e3 / (98.05e3 / 1.67), rel=1e-3) and r.tipo == "H1-1a"
+    assert r.detalhes["Pc"] == pytest.approx(-94.11e3 / 1.67, rel=1e-3)
+    assert r.razao == pytest.approx(40e3 / (94.11e3 / 1.67), rel=1e-3) and r.tipo == "H1-1a"
 
 
 def test_compressao_longa_governa_x_e_e6_com_conectores():
@@ -65,11 +69,17 @@ def test_tracao_e_flexao_pelo_sinal_de_M3():
     s = _sec()
     r = A.verificar_barra(s, E, NU, FY, 500.0, _est(P=50e3), "LRFD")
     assert r.razao == pytest.approx(50e3 / (0.9 * FY * s.A)) and r.tipo == "H1-1a"   # D2: φ·Fy·Ag
-    rp = A.verificar_barra(s, E, NU, FY, 500.0, _est(M3=1e5), "ASD")       # pontas das abas verticais comprimidas
+    # abas horizontais em cima (+2, como o SAP2000): M3 < 0 comprime as pontas das abas verticais (face −2)
     rn = A.verificar_barra(s, E, NU, FY, 500.0, _est(M3=-1e5), "ASD")
+    rp = A.verificar_barra(s, E, NU, FY, 500.0, _est(M3=1e5), "ASD")       # abas verticais tracionadas
     My = FY * s.Ix / (s.d - D.geometria(s)["yc"])
-    assert rp.detalhes["flexao_x"]["eq"] == "F9-5" and rp.detalhes["Mcx"] == pytest.approx(1.5 * My / 1.67)
-    assert rn.detalhes["flexao_x"]["eq"] == "F9-2" and rn.detalhes["Mcx"] == pytest.approx(1.6 * My / 1.67)
+    B = -2.3 * s.d / 500.0 * math.sqrt(s.Iy / s.J)                          # F9-12
+    Mcr = 1.95 * E / 500.0 * math.sqrt(s.Iy * s.J) * (B + math.sqrt(1 + B * B))
+    Mn = (1.92 - 1.17 * math.sqrt(My / Mcr)) * My                          # F10-2 (F9.2(b)(2))
+    assert rn.detalhes["flexao_x"]["eq"] == "F9-5/F10-2" and rn.detalhes["Mcx"] == pytest.approx(Mn / 1.67)
+    assert rn.tipo == "H2-1" and rn.razao == pytest.approx(1e5 / (Mn / 1.67))
+    assert rp.detalhes["flexao_x"]["eq"] == "F9-2" and rp.detalhes["Mcx"] == pytest.approx(1.6 * My / 1.67)
+    assert rp.tipo == "H1-1b"
     assert A.preparar_lote(s, E, NU, FY, 500.0) is None                    # sem lote: vai pela norma inteira
 
 

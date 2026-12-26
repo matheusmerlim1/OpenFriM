@@ -24,6 +24,12 @@ def barras(doc, num, proj, aisc: dict, dados: dict, figuras: dict, titulo_norma:
     from nucleo.sap.props_sap import resumo_aviso_sap     # mesa inclinada/cartola/telha (24/dez)
     if resumo_aviso_sap(aisc):
         doc.par(resumo_aviso_sap(aisc), italico=True)
+    from nucleo.sap.props_sap import nota_u               # U fora da biblioteca: pelas dimensões (erros-10)
+    if nota_u(getattr(proj, "sap", None)):
+        doc.par(nota_u(proj.sap), italico=True)
+    from nucleo.sap.props_sap import nota_dobras          # U enrijecido como U simples (erros-11)
+    if nota_dobras(getattr(proj, "sap", None)):
+        doc.par(nota_dobras(proj.sap), italico=True)
     lim_r = float(dados.get("razao_rotulo") or LIMITE_PADRAO)
     rot = rotuladas(aisc, lim_r)
     doc.figura(figuras.get("razao"), f"Razão de utilização — rótulo \"barra: razão\" nas barras com razão > "

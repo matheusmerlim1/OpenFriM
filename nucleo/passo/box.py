@@ -1,5 +1,5 @@
-"""Passo a passo do tubo retangular (Box/Tube) pela AISC 360-16 — as contas de nucleo/normas/aisc_tubo_ret escritas
-com os números da barra (compressão E3/E7, flexão F7 nos dois eixos, cortante G4 e torção H3)."""
+"""Passo a passo do tubo retangular (Box/Tube) pela AISC 360-16 e 360-22 — as contas de nucleo/normas/aisc_tubo_ret
+escritas com os números da barra (compressão E3/E7, flexão F7 nos dois eixos, cortante G4 e torção H3)."""
 from __future__ import annotations
 
 import math
@@ -51,8 +51,8 @@ def _compressao(doc, sec, E, Fy, L, fator, metodo, gm, txt_f) -> dict:
     return out
 
 
-def _flexao(doc, sec, E, Fy, eixo, fator, metodo, gm) -> float:
-    Mn, d = BX.flexao(sec, E, Fy, eixo)
+def _flexao(doc, sec, E, Fy, eixo, fator, metodo, gm, ed=16) -> float:
+    Mn, d = BX.flexao(sec, E, Fy, eixo, ed)
     nome, Z, S = ("maior (33)", sec.Zx, sec.Sx) if eixo == 3 else ("menor (22)", sec.Zy, sec.Sy)
     doc.par(f"{2 if eixo == 3 else 3}. Flexão no eixo {nome} — F7 (escoamento, flambagem local da mesa e da alma; "
             "o tubo retangular não tem flambagem lateral com torção no SAP2000).", negrito=True)
@@ -62,6 +62,9 @@ def _flexao(doc, sec, E, Fy, eixo, fator, metodo, gm) -> float:
              f"1.49*sqrt(E/F.y) = {_n(1.49 * s, 2)}", "  (mesa comprimida)")
     if d["lam_mesa"] <= 1.12 * s:
         _eq(doc, f"M.FLB = M.p = {_n(d['Mflb'] / 1e6, 2)}'kN*'m", "  (mesa compacta)")
+    elif d["lam_mesa"] <= 1.49 * s and ed >= 22:
+        _eq(doc, f"M.FLB = M.p - (M.p - F.y*S)*(lambda.f - lambda.pf)/(lambda.rf - lambda.pf) = "
+                 f"{_n(d['Mflb'] / 1e6, 2)}'kN*'m", "  (F7-2 da 360-22, mesa não compacta)")
     elif d["lam_mesa"] <= 1.49 * s:
         _eq(doc, f"M.FLB = M.p - (M.p - F.y*S)*(3.57*lambda.f*sqrt(F.y/E) - 4.0) = {_n(Fy, 1)}*{_n(S, 0)} → "
                  f"M.FLB = {_n(d['Mflb'] / 1e6, 2)}'kN*'m", "  (F7-2, mesa não compacta)")
@@ -71,6 +74,9 @@ def _flexao(doc, sec, E, Fy, eixo, fator, metodo, gm) -> float:
     _eq(doc, f"lambda.w = {_n(d['lam_alma'], 2)}; lambda.pw = 2.42*sqrt(E/F.y) = {_n(2.42 * s, 2)}", "  (alma)")
     if d["lam_alma"] <= 2.42 * s:
         _eq(doc, f"M.WLB = M.p = {_n(d['Mwlb'] / 1e6, 2)}'kN*'m", "  (alma compacta)")
+    elif ed >= 22:
+        _eq(doc, f"M.WLB = M.p - (M.p - F.y*S)*(lambda.w - lambda.pw)/(5.70*sqrt(E/F.y) - lambda.pw) = "
+                 f"{_n(d['Mwlb'] / 1e6, 2)}'kN*'m", "  (F7-6 da 360-22, como o SAP2000)")
     else:
         _eq(doc, f"M.WLB = M.p - (M.p - F.y*S)*(0.305*lambda.w*sqrt(F.y/E) - 0.738) = {_n(d['Mwlb'] / 1e6, 2)}"
                  "'kN*'m", "  (F7-5; o SAP2000 usa a mesma na alma esbelta)")
@@ -84,8 +90,9 @@ def flambagem_box(doc, sec, E, nu, Fy, L, norma="AISC 360-16", metodo="ASD") -> 
     """Contas do tubo retangular; devolve Pc_c, Pc_t, Mcx, Mcy, Vc2, Vc3 e Tc (os mesmos números da verificação)."""
     fator, txt_f, _, gm = _fator_aisc(norma, metodo)
     out = _compressao(doc, sec, E, Fy, L, fator, metodo, gm, txt_f)
-    out["Mcx"] = _flexao(doc, sec, E, Fy, 3, fator, metodo, gm)
-    out["Mcy"] = _flexao(doc, sec, E, Fy, 2, fator, metodo, gm)
+    ed = 22 if "22" in str(norma) else 16
+    out["Mcx"] = _flexao(doc, sec, E, Fy, 3, fator, metodo, gm, ed)
+    out["Mcy"] = _flexao(doc, sec, E, Fy, 2, fator, metodo, gm, ed)
     doc.par("4. Cortante — G4 (Aw = 2·h·t, kv = 5, Cv2 pela G2-9 a G2-11).", negrito=True)
     Vn2, Vn3 = BX.cortante(sec, E, Fy)
     out["Vc2"], out["Vc3"] = fator("v") * Vn2, fator("v") * Vn3

@@ -1,0 +1,227 @@
+File velho2l.$2k gravado pelo opensees-interface (N, mm)
+
+TABLE:  "PROGRAM CONTROL"
+   ProgramName=SAP2000   Version=24.0.0   CurrUnits="N, mm, C"   SteelCode="AISC 360-16"
+
+TABLE:  "JOINT COORDINATES"
+   Joint=1   CoordSys=GLOBAL   CoordType=Cartesian   XorR=0   Y=0   Z=-150   SpecialJt=Yes
+   Joint=2   CoordSys=GLOBAL   CoordType=Cartesian   XorR=500   Y=0   Z=-150   SpecialJt=Yes
+   Joint=3   CoordSys=GLOBAL   CoordType=Cartesian   XorR=1000   Y=0   Z=-150   SpecialJt=Yes
+   Joint=4   CoordSys=GLOBAL   CoordType=Cartesian   XorR=1500   Y=0   Z=-150   SpecialJt=Yes
+   Joint=5   CoordSys=GLOBAL   CoordType=Cartesian   XorR=2000   Y=0   Z=-150   SpecialJt=Yes
+   Joint=6   CoordSys=GLOBAL   CoordType=Cartesian   XorR=2500   Y=0   Z=-150   SpecialJt=Yes
+   Joint=7   CoordSys=GLOBAL   CoordType=Cartesian   XorR=3000   Y=0   Z=-150   SpecialJt=Yes
+   Joint=8   CoordSys=GLOBAL   CoordType=Cartesian   XorR=0   Y=0   Z=150   SpecialJt=Yes
+   Joint=9   CoordSys=GLOBAL   CoordType=Cartesian   XorR=500   Y=0   Z=150   SpecialJt=Yes
+   Joint=10   CoordSys=GLOBAL   CoordType=Cartesian   XorR=1000   Y=0   Z=150   SpecialJt=Yes
+   Joint=11   CoordSys=GLOBAL   CoordType=Cartesian   XorR=1500   Y=0   Z=150   SpecialJt=Yes
+   Joint=12   CoordSys=GLOBAL   CoordType=Cartesian   XorR=2000   Y=0   Z=150   SpecialJt=Yes
+   Joint=13   CoordSys=GLOBAL   CoordType=Cartesian   XorR=2500   Y=0   Z=150   SpecialJt=Yes
+   Joint=14   CoordSys=GLOBAL   CoordType=Cartesian   XorR=3000   Y=0   Z=150   SpecialJt=Yes
+
+TABLE:  "MATERIAL PROPERTIES 01 - GENERAL"
+   Material=A36   Type=Steel   SymType=Isotropic
+
+TABLE:  "MATERIAL PROPERTIES 02 - BASIC MECHANICAL PROPERTIES"
+   Material=A36   UnitWeight=7.69729e-05   UnitMass=7.849051409e-09   E1=199947.9788   G12=76903.06877   U12=0.3   A1=1.17e-05
+
+TABLE:  "MATERIAL PROPERTIES 03A - STEEL DATA"
+   Material=A36   Fy=248.2113   Fu=399.896   EffFy=273.03243   EffFu=439.8856
+
+TABLE:  "FRAME SECTION PROPERTIES 01 - GENERAL"
+   SectionName="2L 38.1x38.1x3.175+6"   Material=A36   Shape="Double Angle"   t3=38.1   t2=82.2   tf=3.175   tw=3.175   dis=6   Area=463.70875   I33=64736.45784   I22=151749.2387   I23=0   TorsConst=1472.798046   S33Top=2362.503866   S33Bot=6051.058289   S22Left=3692.195588   S22Right=3692.195588   Z33=4255.462339   Z22=6352.053828   AS2=241.935   AS3=241.935   Cw=0   CGOffset2=-8.351630435   CGOffset3=0   SngAngWid=38.1
+
+TABLE:  "CONNECTIVITY - FRAME"
+   Frame=1   JointI=1   JointJ=2   IsCurved=No
+   Frame=2   JointI=2   JointJ=3   IsCurved=No
+   Frame=3   JointI=3   JointJ=4   IsCurved=No
+   Frame=4   JointI=4   JointJ=5   IsCurved=No
+   Frame=5   JointI=5   JointJ=6   IsCurved=No
+   Frame=6   JointI=6   JointJ=7   IsCurved=No
+   Frame=7   JointI=8   JointJ=9   IsCurved=No
+   Frame=8   JointI=9   JointJ=10   IsCurved=No
+   Frame=9   JointI=10   JointJ=11   IsCurved=No
+   Frame=10   JointI=11   JointJ=12   IsCurved=No
+   Frame=11   JointI=12   JointJ=13   IsCurved=No
+   Frame=12   JointI=13   JointJ=14   IsCurved=No
+   Frame=13   JointI=1   JointJ=8   IsCurved=No
+   Frame=14   JointI=2   JointJ=9   IsCurved=No
+   Frame=15   JointI=3   JointJ=10   IsCurved=No
+   Frame=16   JointI=4   JointJ=11   IsCurved=No
+   Frame=17   JointI=5   JointJ=12   IsCurved=No
+   Frame=18   JointI=6   JointJ=13   IsCurved=No
+   Frame=19   JointI=7   JointJ=14   IsCurved=No
+   Frame=20   JointI=1   JointJ=9   IsCurved=No
+   Frame=21   JointI=9   JointJ=3   IsCurved=No
+   Frame=22   JointI=3   JointJ=11   IsCurved=No
+   Frame=23   JointI=11   JointJ=5   IsCurved=No
+   Frame=24   JointI=5   JointJ=13   IsCurved=No
+   Frame=25   JointI=13   JointJ=7   IsCurved=No
+
+TABLE:  "FRAME SECTION ASSIGNMENTS"
+   Frame=1   AutoSelect=N.A.   AnalSect="2L 38.1x38.1x3.175+6"   MatProp=Default
+   Frame=2   AutoSelect=N.A.   AnalSect="2L 38.1x38.1x3.175+6"   MatProp=Default
+   Frame=3   AutoSelect=N.A.   AnalSect="2L 38.1x38.1x3.175+6"   MatProp=Default
+   Frame=4   AutoSelect=N.A.   AnalSect="2L 38.1x38.1x3.175+6"   MatProp=Default
+   Frame=5   AutoSelect=N.A.   AnalSect="2L 38.1x38.1x3.175+6"   MatProp=Default
+   Frame=6   AutoSelect=N.A.   AnalSect="2L 38.1x38.1x3.175+6"   MatProp=Default
+   Frame=7   AutoSelect=N.A.   AnalSect="2L 38.1x38.1x3.175+6"   MatProp=Default
+   Frame=8   AutoSelect=N.A.   AnalSect="2L 38.1x38.1x3.175+6"   MatProp=Default
+   Frame=9   AutoSelect=N.A.   AnalSect="2L 38.1x38.1x3.175+6"   MatProp=Default
+   Frame=10   AutoSelect=N.A.   AnalSect="2L 38.1x38.1x3.175+6"   MatProp=Default
+   Frame=11   AutoSelect=N.A.   AnalSect="2L 38.1x38.1x3.175+6"   MatProp=Default
+   Frame=12   AutoSelect=N.A.   AnalSect="2L 38.1x38.1x3.175+6"   MatProp=Default
+   Frame=13   AutoSelect=N.A.   AnalSect="2L 38.1x38.1x3.175+6"   MatProp=Default
+   Frame=14   AutoSelect=N.A.   AnalSect="2L 38.1x38.1x3.175+6"   MatProp=Default
+   Frame=15   AutoSelect=N.A.   AnalSect="2L 38.1x38.1x3.175+6"   MatProp=Default
+   Frame=16   AutoSelect=N.A.   AnalSect="2L 38.1x38.1x3.175+6"   MatProp=Default
+   Frame=17   AutoSelect=N.A.   AnalSect="2L 38.1x38.1x3.175+6"   MatProp=Default
+   Frame=18   AutoSelect=N.A.   AnalSect="2L 38.1x38.1x3.175+6"   MatProp=Default
+   Frame=19   AutoSelect=N.A.   AnalSect="2L 38.1x38.1x3.175+6"   MatProp=Default
+   Frame=20   AutoSelect=N.A.   AnalSect="2L 38.1x38.1x3.175+6"   MatProp=Default
+   Frame=21   AutoSelect=N.A.   AnalSect="2L 38.1x38.1x3.175+6"   MatProp=Default
+   Frame=22   AutoSelect=N.A.   AnalSect="2L 38.1x38.1x3.175+6"   MatProp=Default
+   Frame=23   AutoSelect=N.A.   AnalSect="2L 38.1x38.1x3.175+6"   MatProp=Default
+   Frame=24   AutoSelect=N.A.   AnalSect="2L 38.1x38.1x3.175+6"   MatProp=Default
+   Frame=25   AutoSelect=N.A.   AnalSect="2L 38.1x38.1x3.175+6"   MatProp=Default
+
+TABLE:  "FRAME RELEASE ASSIGNMENTS 1 - GENERAL"
+   Frame=13   PI=No   V2I=No   V3I=No   TI=No   M2I=Yes   M3I=Yes   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes
+   Frame=14   PI=No   V2I=No   V3I=No   TI=No   M2I=Yes   M3I=Yes   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes
+   Frame=15   PI=No   V2I=No   V3I=No   TI=No   M2I=Yes   M3I=Yes   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes
+   Frame=16   PI=No   V2I=No   V3I=No   TI=No   M2I=Yes   M3I=Yes   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes
+   Frame=17   PI=No   V2I=No   V3I=No   TI=No   M2I=Yes   M3I=Yes   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes
+   Frame=18   PI=No   V2I=No   V3I=No   TI=No   M2I=Yes   M3I=Yes   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes
+   Frame=19   PI=No   V2I=No   V3I=No   TI=No   M2I=Yes   M3I=Yes   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes
+   Frame=20   PI=No   V2I=No   V3I=No   TI=No   M2I=Yes   M3I=Yes   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes
+   Frame=21   PI=No   V2I=No   V3I=No   TI=No   M2I=Yes   M3I=Yes   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes
+   Frame=22   PI=No   V2I=No   V3I=No   TI=No   M2I=Yes   M3I=Yes   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes
+   Frame=23   PI=No   V2I=No   V3I=No   TI=No   M2I=Yes   M3I=Yes   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes
+   Frame=24   PI=No   V2I=No   V3I=No   TI=No   M2I=Yes   M3I=Yes   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes
+   Frame=25   PI=No   V2I=No   V3I=No   TI=No   M2I=Yes   M3I=Yes   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes
+
+TABLE:  "OPENSEES INTERFACE - CONVENCAO"
+   Insercao=SAP2000
+
+TABLE:  "FRAME INSERTION POINT ASSIGNMENTS"
+   Frame=1   CardinalPt=2   Mirror2=No   Mirror3=No   StiffTransform=Yes   Transform=Yes
+   Frame=2   CardinalPt=2   Mirror2=No   Mirror3=No   StiffTransform=Yes   Transform=Yes
+   Frame=3   CardinalPt=2   Mirror2=No   Mirror3=No   StiffTransform=Yes   Transform=Yes
+   Frame=4   CardinalPt=2   Mirror2=No   Mirror3=No   StiffTransform=Yes   Transform=Yes
+   Frame=5   CardinalPt=2   Mirror2=No   Mirror3=No   StiffTransform=Yes   Transform=Yes
+   Frame=6   CardinalPt=2   Mirror2=No   Mirror3=No   StiffTransform=Yes   Transform=Yes
+   Frame=7   CardinalPt=2   Mirror2=No   Mirror3=No   StiffTransform=Yes   Transform=Yes
+   Frame=8   CardinalPt=2   Mirror2=No   Mirror3=No   StiffTransform=Yes   Transform=Yes
+   Frame=9   CardinalPt=2   Mirror2=No   Mirror3=No   StiffTransform=Yes   Transform=Yes
+   Frame=10   CardinalPt=2   Mirror2=No   Mirror3=No   StiffTransform=Yes   Transform=Yes
+   Frame=11   CardinalPt=2   Mirror2=No   Mirror3=No   StiffTransform=Yes   Transform=Yes
+   Frame=12   CardinalPt=2   Mirror2=No   Mirror3=No   StiffTransform=Yes   Transform=Yes
+   Frame=13   CardinalPt=2   Mirror2=No   Mirror3=No   StiffTransform=Yes   Transform=Yes
+   Frame=14   CardinalPt=2   Mirror2=No   Mirror3=No   StiffTransform=Yes   Transform=Yes
+   Frame=15   CardinalPt=2   Mirror2=No   Mirror3=No   StiffTransform=Yes   Transform=Yes
+   Frame=16   CardinalPt=2   Mirror2=No   Mirror3=No   StiffTransform=Yes   Transform=Yes
+   Frame=17   CardinalPt=2   Mirror2=No   Mirror3=No   StiffTransform=Yes   Transform=Yes
+   Frame=18   CardinalPt=2   Mirror2=No   Mirror3=No   StiffTransform=Yes   Transform=Yes
+   Frame=19   CardinalPt=2   Mirror2=No   Mirror3=No   StiffTransform=Yes   Transform=Yes
+   Frame=20   CardinalPt=2   Mirror2=No   Mirror3=No   StiffTransform=Yes   Transform=Yes
+   Frame=21   CardinalPt=2   Mirror2=No   Mirror3=No   StiffTransform=Yes   Transform=Yes
+   Frame=22   CardinalPt=2   Mirror2=No   Mirror3=No   StiffTransform=Yes   Transform=Yes
+   Frame=23   CardinalPt=2   Mirror2=No   Mirror3=No   StiffTransform=Yes   Transform=Yes
+   Frame=24   CardinalPt=2   Mirror2=No   Mirror3=No   StiffTransform=Yes   Transform=Yes
+   Frame=25   CardinalPt=2   Mirror2=No   Mirror3=No   StiffTransform=Yes   Transform=Yes
+
+TABLE:  "FRAME LOCAL AXES ASSIGNMENTS 1 - TYPICAL"
+   Frame=7   Angle=180   AdvanceAxes=No
+   Frame=8   Angle=180   AdvanceAxes=No
+   Frame=9   Angle=180   AdvanceAxes=No
+   Frame=10   Angle=180   AdvanceAxes=No
+   Frame=11   Angle=180   AdvanceAxes=No
+   Frame=12   Angle=180   AdvanceAxes=No
+   Frame=20   Angle=180   AdvanceAxes=No
+   Frame=21   Angle=180   AdvanceAxes=No
+   Frame=22   Angle=180   AdvanceAxes=No
+   Frame=23   Angle=180   AdvanceAxes=No
+   Frame=24   Angle=180   AdvanceAxes=No
+   Frame=25   Angle=180   AdvanceAxes=No
+
+TABLE:  "FRAME AUTO MESH ASSIGNMENTS"
+   Frame=1   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=2   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=3   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=4   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=5   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=6   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=7   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=8   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=9   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=10   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=11   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=12   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=13   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=14   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=15   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=16   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=17   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=18   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=19   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=20   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=21   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=22   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=23   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=24   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+   Frame=25   AutoMesh=Yes   AtJoints=Yes   AtFrames=No   NumSegments=0   MaxLength=0   MaxDegrees=0
+
+TABLE:  "LOAD PATTERN DEFINITIONS"
+   LoadPat=DEAD   DesignType=Dead   SelfWtMult=1
+
+TABLE:  "LOAD CASE DEFINITIONS"
+   Case=DEAD   Type=LinStatic   InitialCond=Zero   DesTypeOpt="Prog Det"   DesignType=Dead   RunCase=Yes
+
+TABLE:  "CASE - STATIC 1 - LOAD ASSIGNMENTS"
+   Case=DEAD   LoadType="Load pattern"   LoadName=DEAD   LoadSF=1
+
+TABLE:  "MASS SOURCE"
+   MassSource=MSSSRC1   Elements=Yes   Masses=No   Loads=No   IsDefault=Yes
+
+TABLE:  "PREFERENCES - STEEL DESIGN - AISC 360-16"
+   Provision=ASD   AnalMethod="Direct Analysis"
+
+TABLE:  "OPENSEES INTERFACE - ESBOCO LINHAS"
+   Linha=1   Plano=-   X1=0   Y1=0   Z1=0   X2=3000   Y2=0   Z2=0   Perfil=-   Id=1   Esboco=-   Construcao=Nao   RefPerfil=-   RefLinha=-   Membro=-   Grupo=-
+
+TABLE:  "OPENSEES INTERFACE - TRELICAS"
+   Nome=Treliça-1   Tipo=linha   Linhas=1   Barras=1;2;3;4;5;6;7;8;9;10;11;12;13;14;15;16;17;18;19;20;21;22;23;24;25   Removidos=-   Ajustes=-   Extras=-   Giros=-   Inverter=No   Rotuladas=Yes   Base=Yes   Linhas_tubo=No   Afastados=No   Mont_pontas=Yes   Tubos=2   B0=600   H0=300   B1=0   H1=0   Painel=500   Rot=0   Altura=6000   Nivel=2000   Vao_c=2500   Vao_l=1200   Diametro=48.3   Parede=3.2   Montantes=4   Env_raio=1000   Env_obj_d=600   Env_folga=150   Env_prolong=300   Env_giro=45   Env_base=0   Env_cx=0   Env_cy=0   Env_cz=0   Env_ux=0   Env_uy=0   Env_uz=1   Plat_giro=0   Plat_esp_t=1000   Plat_n_t=1   Plat_ponta=100   Plat_gc_h=1000   Plat_gc_meio=500   Plat_rodape=150   Pv_ax=0   Pv_ay=0   Pv_az=0   Pv_bx=6000   Pv_by=0   Pv_bz=0   Pv_d=310   Pv_bf=165   Pv_tf=9.65   Pv_tw=5.84   Pv_ang=0   Pv_card=10   Pv_ini=0   Pv_fim=0   Pv_n=3   Pv_esp=1000   Pv_proj=300   Pv_folga=0   Pv_folga_alma=10   Pv_long_n=1   Pv_long_y=0   Pv_long_esp=150   Pv_long_sobra=150   Pv_grampo=80   Pv_n_fora=1   Pv_n_dentro=1   Pv_n_long=1   Pv_n_mont=1   Pv_proj_dentro=0   Pv_mont_l=500   Pv_mont_ext=100   Pv_mont_y=0   Pv_mont_dx=0   Ponta=0   Mont_topo=0   N_long=1   N_trav=1   N_long_topo=0   N_trav_topo=0   Gc_h=1100   Gc_vao=2000   Gc_rodape=0   Gc_afast=0   Gc_w=0   Mf_comp=1500   Mf_dir=0   Mf_ox=0   Mf_oy=0   Mf_oz=0   Mf_altura=1500   Mf_angulo=45   Mf_ponto=0   Mf_n_viga=3   Mf_n_inc=3   Mf_passo=50   Mf_pendurais=1   Mf_n_pend=1   Mf_transv=1   Mf_n_transv=1   Mf_transv_recuo=100   Mf_transv_passo=500   Mf_balanco=300   Mf_qtd=2   Mf_dist=1500   Mf_largura=1200   Mf_alcance=300   Mf_sobra=100   Mf_inc_ini=0   Mf_anc_x=0   Mf_anc_y=0   Mf_anc_z=0   Mf_anc_dz=0   Mf_cabo_d=16   Mf_coluna=0   Mf_n_col=1   Mf_gc_h=0   Mf_gc_recuo=0   G_banzo=0   G_montante=0   G_diagonal=0   G_planta=0   E_banzo=0   E_montante=0   E_diagonal=0   E_planta=0   L2_banzo=0   L2_montante=0   L2_diagonal=0   L2_planta=0   L3_banzo=0   L3_montante=0   L3_diagonal=0   L3_planta=0   Planta_n=1   Recuo0=0   Recuo1=0   Pontas=nenhuma   Padrao=warren_m   Planta=nenhum   Apoio=nenhum   P_banzo="2L 38.1x38.1x3.175+6"   P_montante="2L 38.1x38.1x3.175+6"   P_diagonal="2L 38.1x38.1x3.175+6"   P_planta=Pipe50STD   Material=-   Diagonais=zigue   Faces=todas   Modo_c=iguais   Modo_l=iguais   Vaos_c=-   Vaos_l=-   Horiz=todas   Env_modo=raio   Plat_modo_t=espaco   Plat_gc=com   Pv_secao=-   Pv_forma=I   Pv_lado=baixo   Pv_modo=alma   Pv_long_lado=ambos   Pv_ligacao=rigido   Pv_long_pos=fora   Pv_mont_lado=nenhum   Lig_ext=nao   Trav_topo=cima   Gc_trav=-   Gc_analise=barras   P_poste=Pipe40STD   P_corrimao=Pipe40STD   P_travessao=Pipe25STD   P_rodape="CHATA 150x6"   Gc_padrao=-   Gc_cargas=-   Gc_partidos=-   Mf_inclinada=baixo   Mf_modo=altura   Mf_pend_pos=-   Mf_repetir=esq   Mf_faces=uma   Mf_ligacao=misto   Mf_alturas=-   Mf_pontos=-   Mf_suporte=inclinada   Mf_cabo_pos=-   Mf_transv_pos=-   Mf_transv_lado=cima   Mf_planta=nenhum   Mf_gc_alt=-   Mf_gc_onde=ponta   I_banzo=vertice   I_montante=vertice   I_diagonal=vertice   I_planta=eixo   Faces_d=todas   Ref_h=centro
+
+TABLE:  "OPENSEES INTERFACE - TEMPO"
+   Tipo=contador   Nome=-   T=26
+   Tipo=barra   Nome=1   T=1
+   Tipo=barra   Nome=2   T=1
+   Tipo=barra   Nome=3   T=1
+   Tipo=barra   Nome=4   T=1
+   Tipo=barra   Nome=5   T=1
+   Tipo=barra   Nome=6   T=1
+   Tipo=barra   Nome=7   T=1
+   Tipo=barra   Nome=8   T=1
+   Tipo=barra   Nome=9   T=1
+   Tipo=barra   Nome=10   T=1
+   Tipo=barra   Nome=11   T=1
+   Tipo=barra   Nome=12   T=1
+   Tipo=barra   Nome=13   T=1
+   Tipo=barra   Nome=14   T=1
+   Tipo=barra   Nome=15   T=1
+   Tipo=barra   Nome=16   T=1
+   Tipo=barra   Nome=17   T=1
+   Tipo=barra   Nome=18   T=1
+   Tipo=barra   Nome=19   T=1
+   Tipo=barra   Nome=20   T=1
+   Tipo=barra   Nome=21   T=1
+   Tipo=barra   Nome=22   T=1
+   Tipo=barra   Nome=23   T=1
+   Tipo=barra   Nome=24   T=1
+   Tipo=barra   Nome=25   T=1
+   Tipo=feature   Nome=Treliça-1   T=1
+
+TABLE:  "OPENSEES INTERFACE - SECOES"
+   SectionName="2L 38.1x38.1x3.175+6"   Material=A36   Shape="Double Angle"   t3=38.1   t2=82.2   tf=3.175   tw=3.175   dis=6   Area=463.70875   I33=64736.45784   I22=151749.2387   I23=0   TorsConst=1472.798046   S33Top=2362.503866   S33Bot=6051.058289   S22Left=3692.195588   S22Right=3692.195588   Z33=4255.462339   Z22=6352.053828   AS2=241.935   AS3=241.935   Cw=0   CGOffset2=-8.351630435   CGOffset3=0   Contorno=[[[-3.0,19.05],[-6.175,19.05],[-6.175,-15.875],[-41.1,-15.875],[-41.1,-19.05],[-3.0,-19.05]],[[3.0,-19.05],[41.1,-19.05],[41.1,-15.875],[6.175,-15.875],[6.175,19.05],[3.0,19.05]]]
+
+END TABLE DATA

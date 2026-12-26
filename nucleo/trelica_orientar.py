@@ -32,7 +32,7 @@ INSERCAO = {"eixo": "Eixo do perfil no nó (centroide)", "vertice": "Vértice / 
             "canto9": "U: canto do dorso no nó (alma para o outro lado do plano)",
             "cantoA": "U: canto do dorso — banzo de cima para um lado, o de baixo para o outro",
             "cantoB": "U: canto do dorso — banzo de cima para o outro lado, o de baixo para um"}
-CARDINAL = {"Angle": 1, "Channel": 6, "Double Angle": 2}
+CARDINAL = {"Angle": 1, "Channel": 6, "Double Angle": 8}   # 2L: dorso das abas horizontais, em cima (+2; SAP2000)
 # 22/dez: U com o nó num canto do dorso (como a linha do esboço no SOLIDWORKS — a alma toda de um lado do plano da
 # treliça); pontos cardinais 3 e 9 do SAP2000 (os dois cantos das costas da alma). Na treliça plana o lado é físico:
 # canto3 = alma para o lado + da normal do plano em TODAS as barras (banzo de cima e de baixo, virados 180° um em
@@ -149,7 +149,7 @@ def _na_face(geo: _Geo, sh: str, xi, xj, N) -> float:
     colineares desenhados em sentidos opostos saíam espelhados (18/dez). A aba da face vai sempre para p (sentido
     fixo da feature) e, na barra invertida, o par de abas é o mesmo com os eixos trocados (e3 = −p)."""
     if sh != "Angle":
-        return _angulo(xi, xj, e3=-N if sh == "Channel" else N)
+        return _angulo(xi, xj, e3=-N if sh in ("Channel", "Double Angle") else N)
     x1 = _un(xj - xi)
     p = _un(np.cross(x1, N))                                       # ⟂ à barra, no plano da face
     if p is None:
@@ -180,8 +180,8 @@ def automatico(geo: _Geo, f, papel: str, sh: str, xi, xj, angulo: bool = True) -
             return 0.0, fora
         if sh == "Channel":
             return _angulo(xi, xj, e3=n), fora
-        if sh == "Double Angle":
-            return _angulo(xi, xj, e2=n), fora
+        if sh == "Double Angle":                     # abas horizontais (+2) para fora da treliça
+            return _angulo(xi, xj, e2=-n), fora
         d1, d2 = geo.vizinhos(f, xi, xj)
         if d1 is None:
             return 0.0, fora

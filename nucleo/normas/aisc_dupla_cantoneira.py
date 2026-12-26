@@ -3,8 +3,9 @@ nucleo.trelica_perfis ou do .$2k), chamada por aisc360_16.verificar_barra (19/de
 treliça eram analisados mas ficavam sem razão).
 
 Seção (convenção de trelica_perfis._dupla_cantoneira e do SAP2000): abas d verticais (eixo 2 = eixo de simetria =
-"y" da norma), abas b horizontais embaixo (face −2); x da norma = eixo 3. M3 > 0 comprime a face +2 (nucleo.saida_sap)
-= pontas das abas verticais ("web legs" em compressão); M3 < 0 comprime as abas horizontais.
+"y" da norma), abas b horizontais EM CIMA (face +2, como o SAP2000 desenha a Double Angle; até 25/dez embaixo, e a
+F9 saía trocada — razão até 35 % abaixo da do SAP2000); x da norma = eixo 3. M3 > 0 comprime a face +2
+(nucleo.saida_sap) = abas horizontais; M3 < 0 comprime as pontas das abas verticais ("web legs" em compressão).
 
 - Tração: D2 (escoamento da seção bruta, Fy·Ag); ruptura da seção líquida depende da ligação — não verificada.
 - Compressão (K = 1, Lc = L): E3 em x (flexão no plano das abas verticais) e E4 (dupla cantoneira: flexo-torção em
@@ -13,9 +14,9 @@ Seção (convenção de trelica_perfis._dupla_cantoneira e do SAP2000): abas d v
   conectores a seção é tratada como UMA peça (soldada continuamente) — fica dito nos detalhes; com a_conector (mm)
   usa a esbeltez modificada (Lc/r)m = √((Lc/r)² + (Ki·a/ri)²), Ki = 0,50, se a/ri > 40. Abas esbeltas: E7.1
   (c1 = 0,22, c2 = 1,49; λr = 0,45√(E/Fy), aba horizontal em contato contínuo 0,56√(E/Fy)).
-- Flexão em x (F9, duplas cantoneiras), Cb = 1: abas verticais tracionadas (M3 < 0) — escoamento Mp = Fy·Zx ≤ 1,6·My
+- Flexão em x (F9, duplas cantoneiras), Cb = 1: abas verticais tracionadas (M3 > 0) — escoamento Mp = Fy·Zx ≤ 1,6·My
   (F9-2), FLT F9-6/F9-7 (Lp, Lr, Mcr de F9-8 a F9-11) e flambagem local das abas horizontais (F10-6/F10-7, Sc até a
-  face comprimida); abas verticais comprimidas (M3 > 0, ou em alguma estação da combinação) — Mp = 1,5·My (F9-5),
+  face comprimida); abas verticais comprimidas (M3 < 0, ou em alguma estação da combinação) — Mp = 1,5·My (F9-5),
   Mcr com B negativo (F9-10/F9-13) e flambagem local das abas verticais (F10, Sc até as pontas).
 - Flexão em y (M2, eixo de simetria): a norma não tem seção própria — aproximação min(Fy·Zy, 1,6·Fy·Sy) reduzida pela
   flambagem local das abas (F10-6/F10-7 com Sy).
@@ -30,7 +31,8 @@ KI = 0.50                    # E6: cantoneiras costas com costas
 
 
 def geometria(sec) -> dict:
-    """b (aba horizontal), g, t, yc (centroide acima da face de baixo), yo (centroide − centro de cisalhamento)."""
+    """b (aba horizontal), g, t, yc (centroide abaixo da face das abas horizontais), yo (centroide − centro de
+    cisalhamento)."""
     t = sec.tf or sec.tw
     g = float(getattr(sec, "dis", 0.0) or 0.0)
     b = (sec.bf - g) / 2
@@ -53,12 +55,15 @@ def compressao(sec, E, G, Fy, L, a_conector: float | None = None) -> tuple[float
             kly = math.sqrt(kly ** 2 + (KI * a_conector / ri) ** 2)
         nota = f"E6: a = {a_conector:g} mm, ri = {ri:.2f} mm, (Lc/r)m = {kly:.1f}"
     Fcrx = _fcr(Fy, math.pi ** 2 * E / klx ** 2)
-    Fcry = _fcr(Fy, math.pi ** 2 * E / kly ** 2)
+    Fey = math.pi ** 2 * E / kly ** 2
+    Fcry = _fcr(Fy, Fey)
     ro2 = geo["yo"] ** 2 + (sec.Ix + sec.Iy) / sec.A
     H = 1 - geo["yo"] ** 2 / ro2
-    Fcrz = G * sec.J / (sec.A * ro2)
-    s = Fcry + Fcrz
-    Fcr_ft = s / (2 * H) * (1 - math.sqrt(max(1 - 4 * Fcry * Fcrz * H / s ** 2, 0.0)))
+    Cw = float(getattr(sec, "Cw", 0.0) or 0.0)
+    Fcrz = (math.pi ** 2 * E * Cw / L ** 2 + G * sec.J) / (sec.A * ro2)       # Fez (E4-9)
+    s = Fey + Fcrz
+    Fe = s / (2 * H) * (1 - math.sqrt(max(1 - 4 * Fey * Fcrz * H / s ** 2, 0.0)))     # E4-3 (simetria em y)
+    Fcr_ft = _fcr(Fy, Fe)
     Fcr, modo = (Fcrx, "E3 (eixo x)") if Fcrx <= Fcr_ft else (Fcr_ft, "E4 (flexo-torção, dupla cantoneira)")
     Ae = sec.A
     raiz = math.sqrt(E / Fy)
@@ -101,13 +106,17 @@ def _mcr(E, sec, Lb, sinal: float) -> float:
 
 
 def flexao_x(sec, E, Fy, Lb, abas_v_comprimidas: bool, comprimidas_no_vao: bool = False) -> tuple[float, dict]:
-    """Mnx (F9). abas_v_comprimidas: M3 > 0 na estação; comprimidas_no_vao: em alguma estação da combinação."""
+    """Mnx (F9). abas_v_comprimidas: M3 < 0 na estação; comprimidas_no_vao: em alguma estação da combinação."""
     geo = geometria(sec)
-    St = sec.Ix / (sec.d - geo["yc"])                         # até as pontas das abas verticais (face +2)
-    Sb = sec.Ix / geo["yc"]                                   # até a face das abas horizontais (−2)
+    St = sec.Ix / (sec.d - geo["yc"])                         # até as pontas das abas verticais (face −2)
+    Sb = sec.Ix / geo["yc"]                                   # até a face das abas horizontais (+2)
     My = Fy * min(St, Sb)
-    if abas_v_comprimidas:
-        cands = [(1.5 * My, "F9-5"), (_mcr(E, sec, Lb, -1.0), "F9-10 (B < 0)")]
+    if abas_v_comprimidas:                                   # F9.2(b)(2): F10-2/F10-3 com Mcr (B < 0) e My da aba
+        Myc, Mcr = Fy * St, _mcr(E, sec, Lb, -1.0)
+        if Myc <= Mcr:
+            cands = [(min((1.92 - 1.17 * math.sqrt(Myc / Mcr)) * Myc, 1.5 * Myc), "F9-5/F10-2")]
+        else:
+            cands = [((0.92 - 0.17 * Mcr / Myc) * Mcr, "F10-3")]
         lb = _aba(Fy, E, sec.d / geo["t"], St)
     else:
         Mp = min(Fy * sec.Zx, 1.6 * My)
@@ -151,17 +160,20 @@ def verificar(sec, E: float, nu: float, Fy: float, L: float, estacoes: dict, fat
     melhor = resultado()
     for combo, pts in estacoes.items():
         mmax = max((abs(p["M3"]) for p in pts), default=0.0)
-        comp = any(p["M3"] > 1e-6 * mmax for p in pts) if mmax > 0 else False
+        comp = any(p["M3"] < -1e-6 * mmax for p in pts) if mmax > 0 else False
         Mpos, dpos = flexao_x(sec, E, Fy, L, True)
         Mneg, dneg = flexao_x(sec, E, Fy, L, False, comp)
         for p in pts:
             P = p["P"]
             Pr, Pc = (-P, Pc_c) if P < 0 else (P, Pc_t)
-            Mcx, dx = (fator("b") * Mpos, dpos) if p["M3"] > 0 else (fator("b") * Mneg, dneg)
+            Mcx, dx = (fator("b") * Mpos, dpos) if p["M3"] < 0 else (fator("b") * Mneg, dneg)
             Mrx, Mry = abs(p["M3"]), abs(p["M2"])
             a = Pr / Pc
             mx, my = Mrx / Mcx, Mry / Mcy
-            r, eq = (a + 8 / 9 * (mx + my), "H1-1a") if a >= 0.2 else (a / 2 + mx + my, "H1-1b")
+            if p["M3"] < 0:                                  # abas verticais comprimidas: H2-1 (como o SAP2000)
+                r, eq = a + mx + my, "H2-1"
+            else:
+                r, eq = (a + 8 / 9 * (mx + my), "H1-1a") if a >= 0.2 else (a / 2 + mx + my, "H1-1b")
             if r > melhor.razao:
                 melhor = resultado(r, eq, p["x"], combo, {
                     "Pr": P, "Pc": Pc * (-1 if P < 0 else 1), "Mrx": Mrx, "Mcx": Mcx, "Mry": Mry, "Mcy": Mcy,

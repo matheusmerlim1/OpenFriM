@@ -57,6 +57,21 @@ def _cb_asd(pts):
     return min(1.75 + 1.05 * r + 0.3 * r**2, 2.3)
 
 
+def cm_eixos(xs, m3s, m2s, cm: float) -> tuple[float, float]:
+    """(Cmx, Cmy) como o SAP2000 (H1): o Cm do pórtico deslocável (opção, 0,85) — ou 1,0 no eixo em que as pontas da
+    barra não têm momento (Mb = 0: viga biapoiada, pilar rotulado nesse plano). Erros-11: a viga biapoiada com
+    compressão saía com 0,85 e razão 13 % abaixo da do SAP2000. Na API RP 2A o SAP2000 usa o Cm da opção sempre."""
+    if not len(xs):
+        return cm, cm
+    o = np.argsort(np.asarray(xs, float), kind="stable")
+    out = []
+    for ms in (m3s, m2s):
+        m = np.abs(np.asarray(ms, float)[o])
+        topo = float(m.max()) if m.size else 0.0
+        out.append(1.0 if max(float(m[0]), float(m[-1])) <= 1e-6 * max(topo, 1.0) else cm)
+    return out[0], out[1]
+
+
 def fb_x_asd(sec: Secao, E, Fy, Lb, Cb):
     fk = Fy / KSI
     if sec.forma == "Pipe":
@@ -137,6 +152,10 @@ def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estaco
     melhor = Resultado()
     for combo, pts in estacoes.items():
         k = 4 / 3 if combo in combos_13 else 1.0
+        cmx, cmy = (cm, cm) if api else cm_eixos([p["x"] for p in pts], [p["M3"] for p in pts],
+                                                 [p["M2"] for p in pts], cm)
+        if sec.forma == "Pipe" and not sec.conjunto:
+            cmx = cmy = max(cmx, cmy)                    # momento resultante: um Cm só
         if tubo_api_:
             Fbx, eq_x, Cb = Fb_tubo, eq_tubo, 1.0
         else:
@@ -156,30 +175,32 @@ def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estaco
                 else:
                     if tubo_api_:
                         Fe = Fex * k
-                        r1 = fa / Fa_ + cm * fbx / ((1 - fa / Fe) * Fbx_) if fa < Fe else 9.99
+                        r1 = fa / Fa_ + cmx * fbx / ((1 - fa / Fe) * Fbx_) if fa < Fe else 9.99
                         r2 = fa / F06 + fbx / Fbx_
                         r, eq = (r1, "6.20") if r1 >= r2 else (r2, "6.21")
                     else:
                         Fex_, Fey_ = Fex * k, Fey * k
-                        r1 = (fa / Fa_ + cm * fbx / ((1 - fa / Fex_) * Fbx_) + cm * fby / ((1 - fa / Fey_) * Fby_)
+                        r1 = (fa / Fa_ + cmx * fbx / ((1 - fa / Fex_) * Fbx_) + cmy * fby / ((1 - fa / Fey_) * Fby_)
                               if fa < min(Fex_, Fey_) else 9.99)
                         r2 = fa / F06 + fbx / Fbx_ + fby / Fby_
                         r, eq = (r1, "H1-1") if r1 >= r2 else (r2, "H1-2")
-            else:                                        # tração
-                r = fa / F06 + fbx / Fbx_ + fby / Fby_
+            else:                                        # tração: Fb ≥ 0,60·Fy na 1ª (FLT não governa) ou só a
+                r = max(fa / F06 + fbx / max(Fbx_, F06) + fby / max(Fby_, F06),   # flexão (como o SAP2000, H2-1)
+                        fbx / Fbx_ + fby / Fby_)
                 eq = "6.21 (tração)" if tubo_api_ else "H2-1"
             if r > melhor.razao:
                 melhor = Resultado(r, eq, p["x"], combo, {
                     "fa": fa * (-1 if P < 0 else 1), "Fa": Fa_, "fbx": fbx, "Fbx": Fbx_, "fby": fby, "Fby": Fby_,
-                    "Cb": Cb, "Cm": cm, "acrescimo_1_3": k > 1, "eq_Fa": eq_a, "eq_Fbx": eq_x, "eq_Fby": eq_y,
-                    "Fy_local": fy_fa})
+                    "Cb": Cb, "Cm": cmx, "Cmy": cmy, "acrescimo_1_3": k > 1, "eq_Fa": eq_a, "eq_Fbx": eq_x,
+                    "eq_Fby": eq_y, "Fy_local": fy_fa, "Fex": Fex * k, "Fey": Fey * k,
+                    "KLr": max(sec.kx * L / rx, sec.ky * L / ry), "Kx": sec.kx, "Ky": sec.ky})
     return melhor
 
 
 def preparar_lote(sec: Secao, E, nu, Fy, L, metodo: str = "", combos_13=(), cm: float = 0.85, api: bool = False,
                   **_):
     """Constantes de cada combinação para nucleo.normas.lote: (tubo, tubo API, A, Sx, Sy, Fa, Fbx, Fby, 0,60·Fy, F'ex,
-    F'ey, menor F'e, Cm), já com o acréscimo de 1/3 — as contas de verificar_barra. None = sem lote."""
+    F'ey, menor F'e, Cmx, Cmy), já com o acréscimo de 1/3 — as contas de verificar_barra. None = sem lote."""
     if sec.forma not in ("I/Wide Flange", "Channel", "Pipe"):
         return None
     rx, ry = sec.rx, sec.ry
@@ -193,33 +214,39 @@ def preparar_lote(sec: Secao, E, nu, Fy, L, metodo: str = "", combos_13=(), cm: 
     tubo = 1.0 if sec.forma == "Pipe" and not sec.conjunto else 0.0
     fixas = (tubo, 1.0 if tubo_api_ else 0.0, sec.A, sec.Sx, sec.Sy or 1e-9)
 
-    def linha(k, Fbx):
+    def linha(k, Fbx, cmx, cmy):
         Fa_, Fbx_, Fby_, F06 = Fa * k, Fbx * k, Fby * k, 0.60 * Fy * k
         Fex_, Fey_ = Fex * k, Fey * k
         if not (Fa_ and Fbx_ and Fby_ and F06 and sec.Sx):
             return None
-        return fixas + (Fa_, Fbx_, Fby_, F06, Fex_, Fey_, min(Fex_, Fey_), cm)
-    if tubo_api_ or sec.forma == "Pipe":            # Fbx sem Cb: uma linha com e outra sem o acréscimo
-        Fbx = Fb_tubo if tubo_api_ else fb_x_asd(sec, E, Fy, sec.kz * L, 1.0)[0]
-        lin = {False: linha(1.0, Fbx), True: linha(4 / 3, Fbx)}
-        return None if None in lin.values() else (lin, combos_13.__contains__)     # a linha pela chave da combinação
+        return fixas + (Fa_, Fbx_, Fby_, F06, Fex_, Fey_, min(Fex_, Fey_), cmx, cmy)
+    Fbx_tubo = (Fb_tubo if tubo_api_ else fb_x_asd(sec, E, Fy, sec.kz * L, 1.0)[0]) if sec.forma == "Pipe" else None
 
-    def por_combo(combo, xs, m3s):
+    def por_combo(combo, xs, m3s, m2s):
+        cmx, cmy = (cm, cm) if api else cm_eixos(xs, m3s, m2s, cm)
+        k = 4 / 3 if combo in combos_13 else 1.0
+        if sec.forma == "Pipe":                          # Fbx sem Cb; momento resultante: um Cm só
+            if not sec.conjunto:
+                cmx = cmy = max(cmx, cmy)
+            return linha(k, Fbx_tubo, cmx, cmy)
         Cb = _cb_asd([{"x": x, "M3": m} for x, m in zip(xs, m3s)])
-        return linha(4 / 3 if combo in combos_13 else 1.0, fb_x_asd(sec, E, Fy, sec.kz * L, Cb)[0])
+        return linha(k, fb_x_asd(sec, E, Fy, sec.kz * L, Cb)[0], cmx, cmy)
+    por_combo.m2 = True                                  # nucleo.normas.lote passa também o M2 das estações
     return None, por_combo
 
 
 def razoes_lote(C, P, Mh, M2, M3):
     """H1/H2 (API 6.20–6.22) de cada estação, como no laço de verificar_barra (mesmas operações, mesma ordem)."""
-    tubo, api, A, Sx, Sy, Fa_, Fbx_, Fby_, F06, Fex_, Fey_, Fmin, cm = C
+    tubo, api, A, Sx, Sy, Fa_, Fbx_, Fby_, F06, Fex_, Fey_, Fmin, cmx, cmy = C
     t = tubo != 0
     fa = np.abs(P) / A
     fbx, fby = np.where(t, Mh, np.abs(M3)) / Sx, np.where(t, 0.0, np.abs(M2) / Sy)
     t1, t2, t3 = fa / Fa_, fbx / Fbx_, fby / Fby_
-    r1a = np.where(fa < Fex_, t1 + cm * fbx / ((1 - fa / Fex_) * Fbx_), 9.99)
+    r1a = np.where(fa < Fex_, t1 + cmx * fbx / ((1 - fa / Fex_) * Fbx_), 9.99)
     r2a = fa / F06 + t2
-    r1n = np.where(fa < Fmin, t1 + cm * fbx / ((1 - fa / Fex_) * Fbx_) + cm * fby / ((1 - fa / Fey_) * Fby_), 9.99)
+    r1n = np.where(fa < Fmin, t1 + cmx * fbx / ((1 - fa / Fex_) * Fbx_) + cmy * fby / ((1 - fa / Fey_) * Fby_),
+                   9.99)
     r2n = fa / F06 + t2 + t3
     flex = np.where(api != 0, np.where(r1a >= r2a, r1a, r2a), np.where(r1n >= r2n, r1n, r2n))
-    return np.where(P < 0, np.where(t1 <= 0.15, t1 + t2 + t3, flex), fa / F06 + t2 + t3)
+    tracao = np.maximum(fa / F06 + fbx / np.maximum(Fbx_, F06) + fby / np.maximum(Fby_, F06), t2 + t3)
+    return np.where(P < 0, np.where(t1 <= 0.15, t1 + t2 + t3, flex), tracao)

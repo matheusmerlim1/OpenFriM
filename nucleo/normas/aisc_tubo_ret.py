@@ -16,6 +16,7 @@ onde ele se afasta do texto da norma ou do manual dele:
 - cortante (G4): Vn = 0,6·Fy·(2·h·t)·Cv2, kv = 5 (G2-9 a G2-11), nos dois eixos;
 - torção (H3.1): Tn = Fcr·C, C = 2(B − t)(D − t)t − 4,5(4 − π)t³, Fcr pela maior entre h/t e b/t (H3-3 a H3-5);
   com Tr > 0,2·Tc a razão é a H3-6 com os dois eixos: (Pr/Pc + Mr33/Mc33 + Mr22/Mc22) + (Vr2/Vc2 + Vr3/Vc3 + Tr/Tc)²;
+  na 360-22 (SAP2000 26, erros-11) só o MAIOR dos dois cortantes: (… + máx(Vr2/Vc2; Vr3/Vc3) + Tr/Tc)²;
 - interação H1-1a/b (sem H1.3; na tração o SAP2000 escreve "H1.2", mas sem FLT o Mc não muda).
 """
 from __future__ import annotations
@@ -85,8 +86,11 @@ def _s_efetivo(D, B, tf, tw, rem) -> float:
     return Ie / (D / 2 - yc)
 
 
-def flexao(sec, E, Fy, eixo: int = 3) -> tuple[float, dict]:
-    """Mn (F7) em torno do eixo 3 (forte: mesas = paredes de largura B) ou 2 (fraco: papéis trocados)."""
+def flexao(sec, E, Fy, eixo: int = 3, edicao: int = 16) -> tuple[float, dict]:
+    """Mn (F7) em torno do eixo 3 (forte: mesas = paredes de largura B) ou 2 (fraco: papéis trocados).
+    edicao=22 (AISC 360-22, como o SAP2000 26 — erros-11): mesa e alma não compactas pela interpolação linear
+    Mp − (Mp − Fy·S)(λ − λp)/(λr − λp) (F7-2 e F7-6 da 360-22), com λr = 1,49 (mesa) e 5,70 (alma) √(E/Fy); a
+    F7-2 da 360-16 (3,57·λ·√(Fy/E) − 4,0) dava Mn 4 % menor no tubo 150 × 3,5."""
     D, B, tf, tw = paredes(sec)
     if eixo == 2:
         D, B, tf, tw = B, D, tw, tf
@@ -99,13 +103,17 @@ def flexao(sec, E, Fy, eixo: int = 3) -> tuple[float, dict]:
     lf, lw = b / tf, h / tw
     if lf <= 1.12 * s:
         Mf, eqf = Mp, "F7-1"
+    elif lf <= 1.49 * s and edicao >= 22:
+        Mf, eqf = min(Mp, Mp - (Mp - Fy * S) * (lf - 1.12 * s) / ((1.49 - 1.12) * s)), "F7-2"
     elif lf <= 1.49 * s:
         Mf, eqf = min(Mp, Mp - (Mp - Fy * S) * (3.57 * lf / s - 4.0)), "F7-2"
     else:
         be = min(b, 1.92 * tf * s * (1 - 0.34 / lf * s))
         Mf, eqf = Fy * _s_efetivo(D, B, tf, tw, b - be), "F7-3"
     Mw, eqw = Mp, "F7-1"
-    if lw > 2.42 * s:
+    if lw > 2.42 * s and edicao >= 22:
+        Mw, eqw = min(Mp, Mp - (Mp - Fy * S) * (lw - 2.42 * s) / ((5.70 - 2.42) * s)), "F7-6"
+    elif lw > 2.42 * s:
         Mw, eqw = min(Mp, Mp - (Mp - Fy * S) * (0.305 * lw / s - 0.738)), "F7-5"
     Mn = min(Mp, Mf, Mw)
     eq = "F7-1" if Mn == Mp else (eqf if Mf <= Mw else eqw)
@@ -142,16 +150,33 @@ def torcao(sec, E, Fy) -> tuple[float, dict]:
     return Fcr * C, {"C": C, "Fcr": Fcr, "h_t": ht}
 
 
-def capacidades(sec, E, Fy, L, fator) -> dict:
+def capacidades(sec, E, Fy, L, fator, edicao: int = 16) -> dict:
     """Resistências de cálculo (× φ ou ÷ Ω pelo `fator`) e os detalhes de cada estado-limite."""
     Pnc, dc = compressao(sec, E, Fy, L)
-    Mnx, dx = flexao(sec, E, Fy, 3)
-    Mny, dy = flexao(sec, E, Fy, 2)
+    Mnx, dx = flexao(sec, E, Fy, 3, edicao)
+    Mny, dy = flexao(sec, E, Fy, 2, edicao)
     Vn2, Vn3 = cortante(sec, E, Fy)
     Tn, dt = torcao(sec, E, Fy)
     return {"Pc_c": fator("c") * Pnc, "Pc_t": fator("t") * Fy * sec.A, "Mcx": fator("b") * Mnx,
             "Mcy": fator("b") * Mny, "Vc2": fator("v") * Vn2, "Vc3": fator("v") * Vn3, "Tc": fator("v") * Tn,
+            "Vmax": edicao >= 22,
             "compressao": dc, "flexao_x": dx, "flexao_y": dy, "torcao": dt}
+
+
+def parcela_vt(v2: float, v3: float, t: float, vmax: bool = False):
+    """Vr2/Vc2 + Vr3/Vc3 + Tr/Tc da H3-6; vmax (360-22, como o SAP2000 26): só o maior dos dois cortantes.
+    Aceita números ou vetores (numpy)."""
+    if vmax:
+        import numpy as np
+        return np.maximum(v2, v3) + t
+    return v2 + v3 + t
+
+
+def parcela_detalhe(d: dict) -> float:
+    """Parcela da H3-6 com o detalhe da barra (0 sem as resistências no detalhe)."""
+    v2, v3, t = (d.get(r, 0.0) / d[c] if d.get(c) else 0.0
+                 for r, c in (("Vr2", "Vc2"), ("Vr3", "Vc3"), ("Tr", "Tc")))
+    return float(parcela_vt(v2, v3, t, bool(d.get("Vmax"))))
 
 
 def razao_estacao(p: dict, c: dict) -> tuple[float, str, float]:
@@ -161,16 +186,16 @@ def razao_estacao(p: dict, c: dict) -> tuple[float, str, float]:
     a, mx, my = Pr / Pc, abs(p["M3"]) / c["Mcx"], abs(p["M2"]) / c["Mcy"]
     T = abs(p.get("T", 0.0))
     if T > 0.2 * c["Tc"]:                            # H3.2: torção significativa
-        v = abs(p.get("V2", 0.0)) / c["Vc2"] + abs(p.get("V3", 0.0)) / c["Vc3"] + T / c["Tc"]
-        return a + mx + my + v * v, "H3-6", Pc
+        v = parcela_vt(abs(p.get("V2", 0.0)) / c["Vc2"], abs(p.get("V3", 0.0)) / c["Vc3"], T / c["Tc"], c["Vmax"])
+        return float(a + mx + my + v * v), "H3-6", Pc
     if a >= 0.2:
         return a + 8 / 9 * (mx + my), "H1-1a", Pc
     return a / 2 + mx + my, "H1-1b", Pc
 
 
-def verificar(sec, E, nu, Fy, L, estacoes, fator, Resultado):
+def verificar(sec, E, nu, Fy, L, estacoes, fator, Resultado, edicao: int = 16):
     """Maior razão entre as estações de todas as combinações (H1-1 ou H3-6), com os detalhes da barra."""
-    c = capacidades(sec, E, Fy, L, fator)
+    c = capacidades(sec, E, Fy, L, fator, edicao)
     melhor = Resultado()
     for combo, pts in estacoes.items():
         for p in pts:
@@ -181,6 +206,7 @@ def verificar(sec, E, nu, Fy, L, estacoes, fator, Resultado):
                     "Pr": P, "Pc": Pc * (-1 if P < 0 else 1), "Mrx": abs(p["M3"]), "Mcx": c["Mcx"],
                     "Mry": abs(p["M2"]), "Mcy": c["Mcy"], "Tr": abs(p.get("T", 0.0)), "Tc": c["Tc"],
                     "Vr2": abs(p.get("V2", 0.0)), "Vc2": c["Vc2"], "Vr3": abs(p.get("V3", 0.0)), "Vc3": c["Vc3"],
+                    "Vmax": c["Vmax"],
                     "Cb": 1.0, "compressao": c["compressao"], "flexao_x": c["flexao_x"], "flexao_y": c["flexao_y"],
                     "torcao": c["torcao"], "classe": classe(sec, E, Fy)})
     return melhor

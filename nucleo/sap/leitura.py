@@ -344,6 +344,10 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
     _ler_giro(m, T.get(_T_GIRO), rf)                   # giro barra a barra (19/dez)
     from nucleo import carga_grupos_s2k as _GC         # grupos de carga/fixação e cor dos padrões (23/dez)
     _GC.ler_s2k(m, T.get(_GC.TABELA), rj, rf)
+    from nucleo.migrar_2l import migrar as _migrar_2l  # 2L de antes de 25/dez: abas horizontais em cima (SAP2000)
+    _migrar_2l(m)
+    from nucleo.abracadeira_sap import lido_com_giro   # .$2k para o SAP2000 com o giro já escrito (erros-10)
+    lido_com_giro(m)
     if m.esboco.get("chapas"):                         # furos e malha das chapas saem do esboço
         from nucleo.chapas import reconstruir
         reconstruir(m)

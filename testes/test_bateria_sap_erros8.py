@@ -13,13 +13,10 @@ from testes import bateria_sap_erros8 as B
 from testes import bateria_sap_util as BU
 
 SAP = json.loads((Path(__file__).with_name("bateria_sap_erros8.json")).read_text(encoding="utf-8"))
-# razões pendentes (análise igual):
-# - portico_upe: U de abas paralelas fora da biblioteca — o SAP2000 dimensiona pelas propriedades das dimensões, o
-#   programa pelas do catálogo (props_sap.de_projeto só faz isso no I): razão 1,7 % ABAIXO da do SAP2000;
-# - trelica_2l: o SAP2000 desenha a 2L com as abas horizontais em cima (CGOffset2 > 0) e o programa embaixo — a F9
-#   (abas verticais comprimidas ou tracionadas) sai trocada pelo sinal de M3: razão até 35 % abaixo da do SAP2000.
-PENDENTE = {"portico_upe": "U de abas paralelas: de_projeto pelo catálogo",
-            "trelica_2l": "2L com as abas horizontais embaixo (SAP2000: em cima)"}
+# (portico_upe passou na erros-10: U fora da biblioteca com as propriedades das dimensões, como o SAP2000 —
+#  props_sap.u_pelas_dimensoes; valores do SAP2000 refeitos sem modificadores; trelica_2l passou na erros-10: 2L com
+#  as abas horizontais em cima como o SAP2000 — test_erro_2l_como_sap)
+PENDENTE: dict = {}
 
 
 def _razao(nome):
