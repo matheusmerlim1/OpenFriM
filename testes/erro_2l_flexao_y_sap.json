@@ -1,0 +1,37 @@
+{
+ "_nota": "SAP2000 26, instância própria oculta, malha 500 mm, C1, AISC 360-16 ASD (pref. 3 = 2,0): balanços de 2L (test_erro_2l_flexao_sap.modelo_y: 40×3 a 100×8, 0,5 a 4 m), 100 N em Y no topo (momento só no eixo de simetria) e 500 N de compressão — McMinor (N·mm) e TotalRatio do detalhe PMM (erros-20).",
+ "barras": {
+  "1": {
+   "McMinor": 2492814.33,
+   "TotalRatio": 0.022599
+  },
+  "2": {
+   "McMinor": 2367741.35,
+   "TotalRatio": 0.04482
+  },
+  "3": {
+   "McMinor": 2026818.33,
+   "TotalRatio": 0.101975
+  },
+  "4": {
+   "McMinor": 2187716.49,
+   "TotalRatio": 0.047921
+  },
+  "5": {
+   "McMinor": 4364422.94,
+   "TotalRatio": 0.036026
+  },
+  "6": {
+   "McMinor": 6599471.97,
+   "TotalRatio": 0.046924
+  },
+  "7": {
+   "McMinor": 10759010.57,
+   "TotalRatio": 0.038489
+  },
+  "8": {
+   "McMinor": 711087.71,
+   "TotalRatio": 0.218758
+  }
+ }
+}

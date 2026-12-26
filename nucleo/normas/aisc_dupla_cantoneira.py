@@ -18,8 +18,8 @@ F9 saía trocada — razão até 35 % abaixo da do SAP2000); x da norma = eixo 3
   (F9-2), FLT F9-6/F9-7 (Lp, Lr, Mcr de F9-8 a F9-11) e flambagem local das abas horizontais (F10-6/F10-7, Sc até a
   face comprimida); abas verticais comprimidas (M3 < 0, ou em alguma estação da combinação) — Mp = 1,5·My (F9-5),
   Mcr com B negativo (F9-10/F9-13) e flambagem local das abas verticais (F10, Sc até as pontas).
-- Flexão em y (M2, eixo de simetria): a norma não tem seção própria — aproximação min(Fy·Zy, 1,6·Fy·Sy) reduzida pela
-  flambagem local das abas (F10-6/F10-7 com Sy).
+- Flexão em y (M2, eixo de simetria): 1,5·Fy·Sy, flambagem lateral (Mcr = π·√(E·Ix·G·J)/L) e local das abas
+  (F10-6, F6-3), como o SAP2000 26 (erros-20).
 - Interação H1-1 (x = eixo 3, y = eixo 2). Sem lote (nucleo.normas.lote: preparar_lote devolve None → norma inteira)."""
 from __future__ import annotations
 
@@ -140,38 +140,58 @@ def flexao_x(sec, E, Fy, Lb, abas_v_comprimidas: bool, comprimidas_no_vao: bool 
     return Mn, {"eq": eq, "My": My, "S": St if abas_v_comprimidas else Sb}
 
 
-def flexao_y(sec, E, Fy) -> tuple[float, dict]:
-    """Eixo de simetria (M2): aproximação sem seção própria na norma."""
+def flexao_y(sec, E, Fy, edicao: int = 16, L: float = 0.0, G: float = 0.0) -> tuple[float, dict]:
+    """Eixo de simetria (M2), como o SAP2000 26 (erros-20, balanços de 2L de 40×3 a 100×8, 0,5 a 4 m): My = Fy·Sy,
+    Mn = 1,5·My (F10-1); flambagem lateral com Mcr = π·√(E·Ix·G·J)/L e Cb = 1 na forma da F10-2/F10-3; aba (λ = b/t)
+    entre 0,54 e 0,91·√(E/Fy) F10-6, esbelta Fcr = 0,69·E/λ² (360-16) ou 0,70·E/λ² (360-22), a da F6. Antes:
+    min(Fy·Zy, 1,6·Fy·Sy) e F10-7, sem flambagem lateral — Mc 3 a 26 % ACIMA do SAP2000."""
     geo = geometria(sec)
-    Mn, eq = min(Fy * sec.Zy, 1.6 * Fy * sec.Sy), "Fy·Zy ≤ 1,6·My (aprox.)"
-    lb = _aba(Fy, E, max(sec.d, geo["b"]) / geo["t"], sec.Sy)
-    if lb is not None and lb[0] < Mn:
-        Mn, eq = lb
+    lam = geo["b"] / geo["t"]
+    r = math.sqrt(E / Fy)
+    My = Fy * sec.Sy
+    Mn, eq = 1.5 * My, "F10-1"
+    if L > 0 and G > 0 and sec.J > 0:
+        Mcr = math.pi / L * math.sqrt(E * sec.Ix * G * sec.J)
+        Mltb = (1.92 - 1.17 * math.sqrt(My / Mcr)) * My if My <= Mcr else (0.92 - 0.17 * Mcr / My) * Mcr
+        if Mltb < Mn:
+            Mn, eq = Mltb, "F10-2" if My <= Mcr else "F10-3"
+    if lam > 0.91 * r:
+        lb, eq_l = (0.69 if edicao < 22 else 0.70) * E / lam ** 2 * sec.Sy, "F6-3"
+    elif lam > 0.54 * r:
+        lb, eq_l = My * (2.43 - 1.72 * lam / r), "F10-6"
+    else:
+        lb, eq_l = math.inf, ""
+    if lb < Mn:
+        Mn, eq = lb, eq_l
     return Mn, {"eq": eq}
 
 
 def verificar(sec, E: float, nu: float, Fy: float, L: float, estacoes: dict, fator, resultado,
-              a_conector: float | None = None) -> object:
+              a_conector: float | None = None, edicao: int = 16) -> object:
     """Razão máxima (H1-1) da dupla cantoneira; fator(k) = 1/Ω, φ ou 1/γm; resultado = classe Resultado."""
     G = E / (2 * (1 + nu))
     Pnc, dc = compressao(sec, E, G, Fy, L, a_conector)
     Pc_c, Pc_t = fator("c") * Pnc, fator("t") * Fy * sec.A
-    Mny, dy = flexao_y(sec, E, Fy)
+    Mny, dy = flexao_y(sec, E, Fy, edicao, L, G)
     Mcy = fator("b") * Mny
     melhor = resultado()
     for combo, pts in estacoes.items():
         mmax = max((abs(p["M3"]) for p in pts), default=0.0)
-        comp = any(p["M3"] < -1e-6 * mmax for p in pts) if mmax > 0 else False
+        # M3 só de ruído da análise (≤ 10⁻⁹ × o maior |M2|, |M3|) = sem momento em x: H1 e abas verticais não
+        # comprimidas, como o SAP2000 26 (erros-20: com momento só em M2 o sinal do ruído escolhia a H2-1)
+        ruido = 1e-9 * max(mmax, max((abs(p["M2"]) for p in pts), default=0.0))
+        comp = any(p["M3"] < -max(1e-6 * mmax, ruido) for p in pts) if mmax > ruido else False
         Mpos, dpos = flexao_x(sec, E, Fy, L, True)
         Mneg, dneg = flexao_x(sec, E, Fy, L, False, comp)
         for p in pts:
             P = p["P"]
             Pr, Pc = (-P, Pc_c) if P < 0 else (P, Pc_t)
-            Mcx, dx = (fator("b") * Mpos, dpos) if p["M3"] < 0 else (fator("b") * Mneg, dneg)
+            neg = p["M3"] < -ruido
+            Mcx, dx = (fator("b") * Mpos, dpos) if neg else (fator("b") * Mneg, dneg)
             Mrx, Mry = abs(p["M3"]), abs(p["M2"])
             a = Pr / Pc
             mx, my = Mrx / Mcx, Mry / Mcy
-            if p["M3"] < 0:                                  # abas verticais comprimidas: H2-1 (como o SAP2000)
+            if neg:                                          # abas verticais comprimidas: H2-1 (como o SAP2000)
                 r, eq = a + mx + my, "H2-1"
             else:
                 r, eq = (a + 8 / 9 * (mx + my), "H1-1a") if a >= 0.2 else (a / 2 + mx + my, "H1-1b")
