@@ -45,11 +45,13 @@ def _area_efetiva_alma(sec, E, Fy, Fcr):
     h = sec.d - 2 * sec.tf
     lr = 1.49 * math.sqrt(E / Fy)
     A = sec.A - (h - _largura_efetiva(h, h / sec.tw, lr, 0.18, 1.31, Fy, Fcr)) * sec.tw
-    if sec.forma == "Channel" and sec.tf:
+    if sec.tf:
         if sec.soldado:
             kc = min(max(4 / math.sqrt(h / sec.tw), 0.35), 0.76)
             lrf = 0.64 * math.sqrt(kc * E / Fy)
         else:
             lrf = 0.56 * math.sqrt(E / Fy)
-        A -= 2 * (sec.bf - _largura_efetiva(sec.bf, sec.bf / sec.tf, lrf, 0.22, 1.49, Fy, Fcr)) * sec.tf
+        b = sec.bf if sec.forma == "Channel" else sec.bf / 2      # I: 4 meias mesas (erros-14)
+        n = 2 if sec.forma == "Channel" else 4
+        A -= n * (b - _largura_efetiva(b, b / sec.tf, lrf, 0.22, 1.49, Fy, Fcr)) * sec.tf
     return A

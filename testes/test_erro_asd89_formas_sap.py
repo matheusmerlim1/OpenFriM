@@ -15,8 +15,8 @@ import pytest
 from testes import bateria_sap_erros11 as B
 
 SAP = json.loads(Path(__file__).with_name("erro_asd89_formas_sap.json").read_text(encoding="utf-8"))
-# tubo K4 (300×150, tf 3 < tw 6, mesas e almas esbeltas): Fa/fb do SAP2000 não reproduzidos (pendente)
-PENDENTE = {("box_mistos", "5")}
+# tubo K4 (300×150, tf 3 < tw 6): reproduzido na erros-14 (seção efetiva no fb e no F'e, test_erro_box_k4_sap)
+PENDENTE: set = set()
 
 
 def _of(nome, codigo):

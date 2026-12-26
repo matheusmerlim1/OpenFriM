@@ -1,0 +1,18 @@
+{
+ "exato": {
+  "  (Tab. B4.1a caso 2: perfil fora da biblioteca do SAP2000, como soldado)": "  (Table B4.1a case 2: shape outside the SAP2000 library, as welded (built-up))",
+  "  (Tab. B4.1b caso 11: perfil fora da biblioteca do SAP2000, como soldado)": "  (Table B4.1b case 11: shape outside the SAP2000 library, as welded (built-up))",
+  "  (alma e mesas)": "  (web and flanges)",
+  "  (Tab. B4.1b caso 15: alma esbelta, F5)": "  (Table B4.1b case 15: slender web, F5)",
+  "  (Tab. B4.1b caso 15: alma não compacta, F4)": "  (Table B4.1b case 15: noncompact web, F4)",
+  "  (Apêndice B5: mesa esbelta do perfil fora da biblioteca do SAP2000, como soldado)": "  (Appendix B5: slender flange of a shape outside the SAP2000 library, as welded)",
+  "  (Apêndice B5: mesa esbelta do perfil laminado)": "  (Appendix B5: slender flange of a rolled shape)",
+  "Mesa esbelta: tensões admissíveis de flexão ≤ 0,60·Fy·Qs (Apêndice B5), como o SAP2000.": "Slender flange: allowable bending stresses ≤ 0.60·Fy·Qs (Appendix B5), as in SAP2000.",
+  "  (seção efetiva, f = 0,60·Fy: mesas no eixo x; almas no eixo y da API — fb e F'e, como o SAP2000)": "  (effective section, f = 0.60·Fy: flanges for the x axis; webs for the API y axis — fb and F'e, as in SAP2000)"
+ },
+ "modelos": {
+  "b/t.f = {}; lambda.r*sqrt(F.y/F.cr) = {}": "b/t.f = {0}; lambda.r*sqrt(F.y/F.cr) = {1}",
+  "b.e = b*(1 - 0.22*sqrt(F.el/F.cr))*sqrt(F.el/F.cr); F.el = (1.49*lambda.r/lambda)^2*F.y → b.e = {}'mm": "b.e = b*(1 - 0.22*sqrt(F.el/F.cr))*sqrt(F.el/F.cr); F.el = (1.49*lambda.r/lambda)^2*F.y → b.e = {0}'mm",
+  "h/t.w = {}; lambda.pw = 3.76*sqrt(E/F.y) = {}; lambda.rw = 5.70*sqrt(E/F.y) = {}": "h/t.w = {0}; lambda.pw = 3.76*sqrt(E/F.y) = {1}; lambda.rw = 5.70*sqrt(E/F.y) = {2}"
+ }
+}

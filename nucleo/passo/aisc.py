@@ -2,6 +2,8 @@
 from __future__ import annotations
 import math
 from nucleo.normas import aisc360_16 as A
+from nucleo.normas.aisc_f4 import alma_nao_compacta
+from nucleo.passo.aisc_f4 import passo_f4
 from nucleo.passo.base import _b, _eq, _fator_aisc, _n, _op_fator, _txt_valor
 
 
@@ -82,7 +84,7 @@ def flambagem_aisc(doc, sec, E, nu, Fy, L, Cb, norma="AISC 360-16", metodo="ASD"
             _eq(doc, f"A.e = A - (h - b.e)*t.w = {_n(sec.A - (h - be) * sec.tw, 1)}'mm^2")
         else:
             doc.par("Alma não esbelta: Ae = A.")
-        if sec.forma == "Channel":
+        if sec.forma in ("Channel", "I/Wide Flange") and sec.tf:
             _mesas_comprimidas(doc, sec, E, Fy, Fcr, Ae)
     Pn = Fcr * Ae
     _eq(doc, f"P.n = F.cr*A.e = {_n(Fcr, 1)}*{_n(Ae, 1)}/1000 = {_n(Pn / 1e3, 2)}'kN", "  (E3-1 / E7-1)")
@@ -120,62 +122,70 @@ def flambagem_aisc(doc, sec, E, nu, Fy, L, Cb, norma="AISC 360-16", metodo="ASD"
         out["Mcy"] = out["Mcx"]
         _eq(doc, f"M.c = {_n(out['Mcx'] / 1e6, 2)}'kN*'m", "  (tubo: M2 e M3 somados por SRSS)")
         return out
-    _eq(doc, f"M.p = F.y*Z.x = {_n(Fy, 1)}*{_n(sec.Zx, 0)}/10^6 = {_n(Mp / 1e6, 2)}'kN*'m", "  (F2-1)")
-    h0 = sec.d - sec.tf
-    _eq(doc, f"h.0 = d - t.f = {_n(sec.d, 1)} - {_n(sec.tf, 2)} = {_n(h0, 1)}'mm")
-    if sec.forma == "Channel":
-        c = h0 / 2 * math.sqrt(sec.Iy / sec.Cw)
-        _eq(doc, f"c = h.0/2*sqrt(I.y/C.w) = {_n(c, 3)}", "  (F2-8b)")
+    if alma_nao_compacta(sec, E, Fy):                 # I com alma não compacta/esbelta (erros-14)
+        Mn = passo_f4(doc, sec, E, Fy, Lz, Cb)
+        lp, lr = 0.38 * math.sqrt(E / Fy), A.lr_mesa(sec, E, Fy)
     else:
-        c = 1.0
-        _eq(doc, "c = 1", "  (perfil I duplamente simétrico, F2-8a)")
-    rts = math.sqrt(math.sqrt(sec.Iy * sec.Cw) / sec.Sx)
-    _eq(doc, f"r.ts = sqrt(sqrt(I.y*C.w)/S.x) = sqrt(sqrt({_n(sec.Iy, 0)}*{_n(sec.Cw, 0)})/{_n(sec.Sx, 0)}) = "
-           f"{_n(rts, 2)}'mm", "  (F2-7)")
-    Lp = 1.76 * sec.ry * math.sqrt(E / Fy)
-    _eq(doc, f"L.p = 1.76*r.y*sqrt(E/F.y) = 1.76*{_n(sec.ry, 2)}*sqrt({_n(E, 0)}/{_n(Fy, 1)}) = {_n(Lp, 0)}'mm", "  (F2-5)")
-    jc = sec.J * c / (sec.Sx * h0)
-    Lr = 1.95 * rts * E / (0.7 * Fy) * math.sqrt(jc + math.sqrt(jc**2 + 6.76 * (0.7 * Fy / E) ** 2))
-    _eq(doc, f"J*c/(S.x*h.0) = {_n(sec.J, 0)}*{_n(c, 3)}/({_n(sec.Sx, 0)}*{_n(h0, 1)}) = {_n(jc, 6)}")
-    _eq(doc, f"L.r = 1.95*r.ts*E/(0.7*F.y)*sqrt(J*c/(S.x*h.0) + sqrt((J*c/(S.x*h.0))^2 + 6.76*(0.7*F.y/E)^2)) = "
-           f"{_n(Lr, 0)}'mm", "  (F2-6)")
-    _eq(doc, f"L.b = L.cz = {_n(Lz, 0)}'mm; C.b = {_n(Cb, 3)}", "  (Cb pela F1-1 com os momentos a 1/4, 1/2 e 3/4)")
-    if Lz <= Lp:
-        Mltb = Mp
-        _eq(doc, f"M.LTB = M.p = {_n(Mp / 1e6, 2)}'kN*'m", "  (Lb ≤ Lp: sem flambagem lateral, F2-1)")
-    elif Lz <= Lr:
-        Mltb = min(Mp, Cb * (Mp - (Mp - 0.7 * Fy * sec.Sx) * (Lz - Lp) / (Lr - Lp)))
-        _eq(doc, f"M.LTB = min(M.p, C.b*(M.p - (M.p - 0.7*F.y*S.x)*(L.b - L.p)/(L.r - L.p))) = {_n(Cb, 3)}*({_n(Mp / 1e6, 2)} - "
-               f"({_n(Mp / 1e6, 2)} - 0.7*{_n(Fy, 1)}*{_n(sec.Sx, 0)}/10^6)*({_n(Lz, 0)} - {_n(Lp, 0)})/({_n(Lr, 0)} - "
-               f"{_n(Lp, 0)})) = {_n(Mltb / 1e6, 2)}'kN*'m", "  (F2-2, ≤ Mp; Lp < Lb ≤ Lr)")
-    else:
-        Fcr_l = Cb * math.pi**2 * E / (Lz / rts) ** 2 * math.sqrt(1 + 0.078 * jc * (Lz / rts) ** 2)
-        Mltb = min(Mp, Fcr_l * sec.Sx)
-        _eq(doc, f"F.cr = C.b*pi^2*E/(L.b/r.ts)^2*sqrt(1 + 0.078*J*c/(S.x*h.0)*(L.b/r.ts)^2) = {_n(Fcr_l, 1)}'MPa",
-               "  (F2-4)")
-        _eq(doc, f"M.LTB = min(M.p, F.cr*S.x) = min({_n(Mp / 1e6, 2)}, {_n(Fcr_l, 1)}*{_n(sec.Sx, 0)}/10^6) = "
-               f"{_n(Mltb / 1e6, 2)}'kN*'m", "  (F2-3, ≤ Mp; Lb > Lr)")
-    lam_f = sec.bf / sec.tf if sec.forma == "Channel" else sec.bf / (2 * sec.tf)
-    lp, lr = 0.38 * math.sqrt(E / Fy), A.lr_mesa(sec, E, Fy)
-    txt_lr = "0.95*sqrt(k.c*E/(0.7*F.y))" if sec.soldado else "1.0*sqrt(E/F.y)"   # noqa: idioma (fórmula)
-    _eq(doc, f"lambda.f = {'b.f/t.f' if sec.forma == 'Channel' else 'b.f/(2*t.f)'} = {_n(lam_f, 2)}; lambda.pf = "
-           f"0.38*sqrt(E/F.y) = {_n(lp, 2)}; lambda.rf = {txt_lr} = {_n(lr, 2)}",
-        "  (Tab. B4.1b caso 11: U fora da biblioteca do SAP2000, como perfil soldado)" if sec.soldado
-        else "  (Tab. B4.1b)")
-    if lam_f <= lp:
-        Mflb = Mp
-        _eq(doc, f"M.FLB = M.p = {_n(Mp / 1e6, 2)}'kN*'m", "  (mesa compacta: sem flambagem local da mesa)")
-    elif lam_f <= lr:
-        Mflb = Mp - (Mp - 0.7 * Fy * sec.Sx) * (lam_f - lp) / (lr - lp)
-        _eq(doc, f"M.FLB = M.p - (M.p - 0.7*F.y*S.x)*(lambda.f - lambda.pf)/(lambda.rf - lambda.pf) = {_n(Mflb / 1e6, 2)}'kN*'m",
-               "  (F3-1, mesa não compacta)")
-    else:
-        h = sec.d - 2 * sec.tf
-        kc = min(max(4 / math.sqrt(h / sec.tw), 0.35), 0.76)
-        Mflb = 0.9 * E * kc * sec.Sx / lam_f**2
-        _eq(doc, f"k.c = 4/sqrt(h/t.w) = {_n(kc, 3)}", "  (0,35 ≤ kc ≤ 0,76)")
-        _eq(doc, f"M.FLB = 0.9*E*k.c*S.x/lambda.f^2 = {_n(Mflb / 1e6, 2)}'kN*'m", "  (F3-2, mesa esbelta)")
-    Mn = min(Mltb, Mflb)
+        _eq(doc, f"M.p = F.y*Z.x = {_n(Fy, 1)}*{_n(sec.Zx, 0)}/10^6 = {_n(Mp / 1e6, 2)}'kN*'m", "  (F2-1)")
+        h0 = sec.d - sec.tf
+        _eq(doc, f"h.0 = d - t.f = {_n(sec.d, 1)} - {_n(sec.tf, 2)} = {_n(h0, 1)}'mm")
+        if sec.forma == "Channel":
+            c = h0 / 2 * math.sqrt(sec.Iy / sec.Cw)
+            _eq(doc, f"c = h.0/2*sqrt(I.y/C.w) = {_n(c, 3)}", "  (F2-8b)")
+        else:
+            c = 1.0
+            _eq(doc, "c = 1", "  (perfil I duplamente simétrico, F2-8a)")
+        rts = math.sqrt(math.sqrt(sec.Iy * sec.Cw) / sec.Sx)
+        _eq(doc, f"r.ts = sqrt(sqrt(I.y*C.w)/S.x) = sqrt(sqrt({_n(sec.Iy, 0)}*{_n(sec.Cw, 0)})/{_n(sec.Sx, 0)}) = "
+               f"{_n(rts, 2)}'mm", "  (F2-7)")
+        Lp = 1.76 * sec.ry * math.sqrt(E / Fy)
+        _eq(doc, f"L.p = 1.76*r.y*sqrt(E/F.y) = 1.76*{_n(sec.ry, 2)}*sqrt({_n(E, 0)}/{_n(Fy, 1)}) = "
+                 f"{_n(Lp, 0)}'mm", "  (F2-5)")
+        jc = sec.J * c / (sec.Sx * h0)
+        Lr = 1.95 * rts * E / (0.7 * Fy) * math.sqrt(jc + math.sqrt(jc**2 + 6.76 * (0.7 * Fy / E) ** 2))
+        _eq(doc, f"J*c/(S.x*h.0) = {_n(sec.J, 0)}*{_n(c, 3)}/({_n(sec.Sx, 0)}*{_n(h0, 1)}) = {_n(jc, 6)}")
+        _eq(doc, f"L.r = 1.95*r.ts*E/(0.7*F.y)*sqrt(J*c/(S.x*h.0) + sqrt((J*c/(S.x*h.0))^2 + 6.76*(0.7*F.y/E)^2)) = "
+               f"{_n(Lr, 0)}'mm", "  (F2-6)")
+        _eq(doc, f"L.b = L.cz = {_n(Lz, 0)}'mm; C.b = {_n(Cb, 3)}", "  (Cb pela F1-1 com os momentos a 1/4, 1/2 e 3/4)")
+        if Lz <= Lp:
+            Mltb = Mp
+            _eq(doc, f"M.LTB = M.p = {_n(Mp / 1e6, 2)}'kN*'m", "  (Lb ≤ Lp: sem flambagem lateral, F2-1)")
+        elif Lz <= Lr:
+            Mltb = min(Mp, Cb * (Mp - (Mp - 0.7 * Fy * sec.Sx) * (Lz - Lp) / (Lr - Lp)))
+            _eq(doc, f"M.LTB = min(M.p, C.b*(M.p - (M.p - 0.7*F.y*S.x)*(L.b - L.p)/(L.r - L.p))) = "
+                   f"{_n(Cb, 3)}*({_n(Mp / 1e6, 2)} - "
+                   f"({_n(Mp / 1e6, 2)} - 0.7*{_n(Fy, 1)}*{_n(sec.Sx, 0)}/10^6)*({_n(Lz, 0)} - {_n(Lp, 0)})/"
+                   f"({_n(Lr, 0)} - "
+                   f"{_n(Lp, 0)})) = {_n(Mltb / 1e6, 2)}'kN*'m", "  (F2-2, ≤ Mp; Lp < Lb ≤ Lr)")
+        else:
+            Fcr_l = Cb * math.pi**2 * E / (Lz / rts) ** 2 * math.sqrt(1 + 0.078 * jc * (Lz / rts) ** 2)
+            Mltb = min(Mp, Fcr_l * sec.Sx)
+            _eq(doc, f"F.cr = C.b*pi^2*E/(L.b/r.ts)^2*sqrt(1 + 0.078*J*c/(S.x*h.0)*(L.b/r.ts)^2) = {_n(Fcr_l, 1)}'MPa",
+                   "  (F2-4)")
+            _eq(doc, f"M.LTB = min(M.p, F.cr*S.x) = min({_n(Mp / 1e6, 2)}, {_n(Fcr_l, 1)}*{_n(sec.Sx, 0)}/10^6) = "
+                   f"{_n(Mltb / 1e6, 2)}'kN*'m", "  (F2-3, ≤ Mp; Lb > Lr)")
+        lam_f = sec.bf / sec.tf if sec.forma == "Channel" else sec.bf / (2 * sec.tf)
+        lp, lr = 0.38 * math.sqrt(E / Fy), A.lr_mesa(sec, E, Fy)
+        txt_lr = "0.95*sqrt(k.c*E/(0.7*F.y))" if sec.soldado else "1.0*sqrt(E/F.y)"   # noqa: idioma (fórmula)
+        _eq(doc, f"lambda.f = {'b.f/t.f' if sec.forma == 'Channel' else 'b.f/(2*t.f)'} = {_n(lam_f, 2)}; lambda.pf = "
+               f"0.38*sqrt(E/F.y) = {_n(lp, 2)}; lambda.rf = {txt_lr} = {_n(lr, 2)}",
+            "  (Tab. B4.1b caso 11: perfil fora da biblioteca do SAP2000, como soldado)" if sec.soldado
+            else "  (Tab. B4.1b)")
+        if lam_f <= lp:
+            Mflb = Mp
+            _eq(doc, f"M.FLB = M.p = {_n(Mp / 1e6, 2)}'kN*'m", "  (mesa compacta: sem flambagem local da mesa)")
+        elif lam_f <= lr:
+            Mflb = Mp - (Mp - 0.7 * Fy * sec.Sx) * (lam_f - lp) / (lr - lp)
+            _eq(doc, f"M.FLB = M.p - (M.p - 0.7*F.y*S.x)*(lambda.f - lambda.pf)/(lambda.rf - lambda.pf) = "
+                     f"{_n(Mflb / 1e6, 2)}'kN*'m",
+                   "  (F3-1, mesa não compacta)")
+        else:
+            h = sec.d - 2 * sec.tf
+            kc = min(max(4 / math.sqrt(h / sec.tw), 0.35), 0.76)
+            Mflb = 0.9 * E * kc * sec.Sx / lam_f**2
+            _eq(doc, f"k.c = 4/sqrt(h/t.w) = {_n(kc, 3)}", "  (0,35 ≤ kc ≤ 0,76)")
+            _eq(doc, f"M.FLB = 0.9*E*k.c*S.x/lambda.f^2 = {_n(Mflb / 1e6, 2)}'kN*'m", "  (F3-2, mesa esbelta)")
+        Mn = min(Mltb, Mflb)
     out["Mcx"] = fator("b") * Mn
     _eq(doc, f"M.n = min(M.LTB, M.FLB) = {_n(Mn / 1e6, 2)}'kN*'m")
     _eq(doc, f"M.cx = M.n{_op_fator(metodo, gm, 'b')} = {_n(out['Mcx'] / 1e6, 2)}'kN*'m",
@@ -193,30 +203,33 @@ def flambagem_aisc(doc, sec, E, nu, Fy, L, Cb, norma="AISC 360-16", metodo="ASD"
         _eq(doc, f"M.n = M.p - (M.p - 0.7*F.y*S.y)*(lambda.f - lambda.pf)/(lambda.rf - lambda.pf) = {_n(Mny / 1e6, 2)}'kN*'m",
                "  (F6-2)")
     else:
-        Mny = 0.69 * E / lam**2 * sec.Sy
-        _eq(doc, f"M.n = 0.69*E/lambda.f^2*S.y = {_n(Mny / 1e6, 2)}'kN*'m", "  (F6-3)")
+        c69 = 0.70 if "22" in norma else 0.69             # F6-4 da 360-22 (erros-14)
+        Mny = c69 * E / lam**2 * sec.Sy
+        _eq(doc, f"M.n = {_n(c69, 2)}*E/lambda.f^2*S.y = {_n(Mny / 1e6, 2)}'kN*'m", "  (F6-3)")
     out["Mcy"] = fator("b") * Mny
     _eq(doc, f"M.cy = M.n{_op_fator(metodo, gm, 'b')} = {_n(out['Mcy'] / 1e6, 2)}'kN*'m")
     return out
 
 
 def _mesas_comprimidas(doc, sec, E, Fy, Fcr, Ae):
-    """E7.1 nas mesas do U (elemento não enrijecido, Tab. E7.1 c), como em aisc360_16._area_efetiva_alma."""
-    lam = sec.bf / sec.tf
+    """E7.1 nas mesas do U e do I (elemento não enrijecido, Tab. E7.1 c; b = bf/2 no I), como em
+    aisc360_16._area_efetiva_alma."""
+    b = sec.bf if sec.forma == "Channel" else sec.bf / 2
+    lam = b / sec.tf
     if sec.soldado:
         h = sec.d - 2 * sec.tf
         kc = min(max(4 / math.sqrt(h / sec.tw), 0.35), 0.76)
         lr = 0.64 * math.sqrt(kc * E / Fy)
         _eq(doc, f"k.c = 4/sqrt(h/t.w) = {_n(kc, 3)}; lambda.r = 0.64*sqrt(k.c*E/F.y) = {_n(lr, 2)}",
-            "  (Tab. B4.1a caso 2: U fora da biblioteca do SAP2000, como perfil soldado)")
+            "  (Tab. B4.1a caso 2: perfil fora da biblioteca do SAP2000, como soldado)")
     else:
         lr = 0.56 * math.sqrt(E / Fy)
         _eq(doc, f"lambda.r = 0.56*sqrt(E/F.y) = {_n(lr, 2)}", "  (Tab. B4.1a caso 1, laminado)")
-    _eq(doc, f"b.f/t.f = {_n(lam, 2)}; lambda.r*sqrt(F.y/F.cr) = {_n(lr * math.sqrt(Fy / Fcr), 2)}", "  (E7.1, mesas)")
-    be = A._largura_efetiva(sec.bf, lam, lr, 0.22, 1.49, Fy, Fcr)
-    if be < sec.bf:
-        _eq(doc, f"b.e = b.f*(1 - 0.22*sqrt(F.el/F.cr))*sqrt(F.el/F.cr); F.el = (1.49*lambda.r/lambda)^2*F.y → "
+    _eq(doc, f"b/t.f = {_n(lam, 2)}; lambda.r*sqrt(F.y/F.cr) = {_n(lr * math.sqrt(Fy / Fcr), 2)}", "  (E7.1, mesas)")
+    be = A._largura_efetiva(b, lam, lr, 0.22, 1.49, Fy, Fcr)
+    if be < b:
+        _eq(doc, f"b.e = b*(1 - 0.22*sqrt(F.el/F.cr))*sqrt(F.el/F.cr); F.el = (1.49*lambda.r/lambda)^2*F.y → "
                  f"b.e = {_n(be, 1)}'mm", "  (E7-3, E7-5)")
-        _eq(doc, f"A.e = {_n(Ae, 1)}'mm^2", "  (alma e as duas mesas)")
+        _eq(doc, f"A.e = {_n(Ae, 1)}'mm^2", "  (alma e mesas)")
     else:
         doc.par("Mesas não esbeltas na compressão.")

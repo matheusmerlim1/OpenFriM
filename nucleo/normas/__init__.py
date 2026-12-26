@@ -14,7 +14,8 @@ NORMAS = {
     "AISC 360-22": dict(func=partial(aisc360_16.verificar_barra, edicao=22), metodos=["ASD", "LRFD"],
                         titulo="ANSI/AISC 360-22",
                         nota="Para perfis I, U e tubo circular as equações usadas (E3, E4, E7-7, F2, F3, F6, F8, "
-                             "H1-1) são as mesmas da 360-16; tubo retangular com a F7 da 360-22."),
+                             "H1-1) são as mesmas da 360-16; tubo retangular com a F7 e cantoneira simples com a F10 "
+                             "da 360-22."),
     "NBR 8800:2008": dict(func=nbr8800.verificar_barra, metodos=list(nbr8800.GAMA_A1), titulo="ABNT NBR 8800:2008",
                           nota="Estados-limites últimos (5.2, 5.3, 5.4, 5.5.1.2; Anexos E, F, G). Use combinações "
                                "ÚLTIMAS (majoradas pela NBR 8681)."),
@@ -30,8 +31,9 @@ NORMAS = {
                                "majoração); acréscimo de 1/3 nas combinações marcadas (A5.2)."),
     "API RP 2A-WSD": dict(func=partial(asd89.verificar_barra, api=True), metodos=["Tensões admissíveis"],
                           titulo="API RP 2A-WSD, 22ª ed. (2014)",
-                          nota="Tubos pela seção 6 (6.2, 6.3); perfis I e U pela AISC 335-89 (ASD 1989), como manda "
-                               "a 6.1.1. Acréscimo de 1/3 nas combinações com carga ambiental de projeto (6.1.2)."),
+                          nota="Tubos pela seção 6 (6.2, 6.3); perfis I, U, tubo retangular, cantoneira e dupla "
+                               "cantoneira pela AISC 335-89 (ASD 1989), como manda a 6.1.1. Acréscimo de 1/3 nas "
+                               "combinações com carga ambiental de projeto (6.1.2)."),
     "DNV-OS-C101 (LRFD)": dict(func=dnv_c101.verificar_barra, metodos=list(dnv_c101.GAMA_M), titulo="DNV-OS-C101",
                                nota="Cargas majoradas pela Tabela 1 (ULS a e b); resistência nominal da AISC 360 "
                                     "(Sec.4 1.3 aceita o AISC) ÷ γm da Tabela 2 (ULS 1,15; ALS 1,00)."),

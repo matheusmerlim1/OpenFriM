@@ -30,7 +30,8 @@
   "nucleo/edicao/exportar_sap.py",
   "nucleo/edicao/exportar_sap_tabelas.py",
   "nucleo/esboco.py",
-  "nucleo/materiais.py", "nucleo/migrar_2l.py",
+  "nucleo/materiais.py",
+  "nucleo/migrar_2l.py",
   "nucleo/motor_code_aster.py",
   "nucleo/opensees.py",
   "nucleo/opensees_cisalhamento.py",
@@ -668,7 +669,9 @@
   "λr,FLT",
   "σ > σadm",
   "σ ≤ σadm ✓",
-  "φ (LRFD)"
+  "φ (LRFD)",
+  "Rpg",
+  "Rpc"
  ],
  "_exato": "nomes do SAP2000 (tipos de padrão, de combinação, de seção, direções; ficam em inglês como no SAP2000), fontes, fabricantes; tabelas sintéticas @CARGAS GERADAS, regex de tubo, trecho procurado em mensagem (': seção '), nome de seção lida do SLDPRT (SEÇÃO {} {}), XML da lista de corte do SLDPRT sintético; 25/dez (triagem final do núcleo, sem acento nem palavra portuguesa): símbolos e fórmulas de norma (Mcx, Fcr, Npl,d, NSd/NRd…), comandos do SOLIDWORKS em inglês e teclas do registro, tabelas/colunas no padrão do SAP2000 (Frame, Station (mm), Lifting - Slings…, tipos de padrão/combinação), estilos/campos do Word, fontes, mapas de cor, sistemas de unidades, citações de norma e bibliografia em inglês, API do GitHub, nomes de treliça",
  "por_arquivo": {

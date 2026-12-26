@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from nucleo.estacao_meio import estacoes_saida, forcas_no_ponto, horizontal
 from nucleo.sap.geometria import centro_cisalhamento_u
 from nucleo.sap.modelo_sap import gira_180
 from nucleo.links_mola import reacao as reacao_chao
@@ -50,6 +51,7 @@ _ESTR: dict = {}               # id(mapa["barras"]) → (barras, barras SAP, est
 # pelas combinações refazia todas). ~50 bytes por estação: 64 MB = ~20 malhas de 60 mil estações
 MAX_MB_ESTR = 64
 COLS = ("P", "V2", "V3", "T", "M2", "M3")
+MEIO = True                    # estações de saída do SAP2000 (L/2…; erros-14); False = só as pontas dos elementos
 _PONTA_I = ((0, -1.0), (1, -1.0), (2, -1.0), (3, -1.0), (4, 1.0), (5, -1.0))     # (coluna de esforcos, sinal)
 _PONTA_J = ((6, 1.0), (7, 1.0), (8, 1.0), (9, 1.0), (10, -1.0), (11, 1.0))
 
@@ -62,22 +64,28 @@ def _estrutura(msap, mapa) -> dict:
     if g is not None and g[0] is barras and g[1] == fs:
         _ESTR[id(barras)] = g                  # a mais recente no fim
         return g[2]
-    fr, xs, el, lado, th, gu = [], [], [], [], [], []
+    fr, xs, el, lado, th, gu, meio = [], [], [], [], [], [], []
     for f in fs:
         info = barras[f]
         u = centro_cisalhamento_u(msap.secoes[msap.barras[f]["secao"]]) if gira_180(msap, f) else None
         est = info["estacoes"]
         ths = theta_elementos(info)
         saltos = info.get("saltos") or ()
+        extra: dict = {}                                 # estações de saída do SAP2000 entre nós da malha (erros-14)
+        if MEIO:
+            bf = msap.barras[f]
+            for k, a in estacoes_saida(est, horizontal(msap.juntas[bf["i"]], msap.juntas[bf["j"]])):
+                extra.setdefault(k, []).append((est[k] + a, 2))
         for k, e in enumerate(info["elementos"]):
-            for x, ld in ((est[k], 0), (est[k + 1], 1)):
+            for x, ld in [(est[k], 0)] + extra.get(k, []) + [(est[k + 1], 1)]:
                 if fr and fr[-1] == f and abs(xs[-1] - x) < 1e-6 and not any(abs(x - y) < 1e-6 for y in saltos):
                     continue          # estação interna repetida: mesmo valor dos dois lados; com força concentrada
                     # (pontual, nó intermediário) ficam as duas linhas, o lado de cá e o de lá, como no SAP2000
                 fr.append(f)
                 xs.append(x)
                 el.append(e - 1)
-                lado.append(ld)
+                lado.append(ld > 0)
+                meio.append((x - est[k], est[k + 1] - est[k]) if ld == 2 else None)
                 th.append(ths[k])
                 gu.append(u)
     trig = {t: (np.cos(t), np.sin(t)) for t in set(th) if t}
@@ -85,7 +93,11 @@ def _estrutura(msap, mapa) -> dict:
            "gira": np.array([bool(t) for t in th], bool), "u": np.array([e is not None for e in gu], bool),
            "e": np.array([e or 0.0 for e in gu], float),
            "c": np.array([trig[t][0] if t else 1.0 for t in th], float),
-           "s": np.array([trig[t][1] if t else 0.0 for t in th], float)}
+           "s": np.array([trig[t][1] if t else 0.0 for t in th], float),
+           "meio": np.array([m is not None for m in meio], bool)}
+    if est["meio"].any():
+        est["meio_a"] = np.array([m[0] for m in meio if m is not None], float)
+        est["meio_l"] = np.array([m[1] for m in meio if m is not None], float)
     _ESTR[id(barras)] = (barras, fs, est, sum(v.nbytes for v in est.values() if hasattr(v, "nbytes")) + 16 * len(xs))
     while len(_ESTR) > 1 and sum(g[3] for g in _ESTR.values()) > MAX_MB_ESTR * 1e6:
         _ESTR.pop(next(iter(_ESTR)))           # a usada há mais tempo
@@ -101,6 +113,9 @@ def esforcos_colunas(msap, mapa, res) -> tuple[dict, dict]:
     """(estrutura, colunas P V2 V3 T M2 M3 em kN e kN·m) da tabela de esforços — a mesma conta de antes, em lote."""
     est = _estrutura(msap, mapa)
     F = np.array(res.esforcos, float)[est["el"]]
+    m = est["meio"]
+    if m.any():                                # L/2 entre nós: equilíbrio do trecho até lá (nucleo.estacao_meio)
+        F[m] = forcas_no_ponto(F[m], est["meio_a"], est["meio_l"])
     g = est["gira"]
     if g.any():                                # eixos principais do elemento → eixos 2, 3 do SAP2000
         c, sn = est["c"][g], est["s"][g]
