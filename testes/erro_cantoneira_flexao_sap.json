@@ -1,0 +1,1039 @@
+{
+"_nota": "SAP2000 26, instância própria oculta (uma norma por instância), malha 500 mm, C1, ASD (pref. 3 = 2,0): balanços de 1 000 mm (test_erro_cantoneira_flexao_sap.modelo: L 100×3, 90×6, 60×4 e 2L dessas + 8 mm; 2 kN de compressão e 300 N no topo em ±X, ±Y, X+Y, −X+Y) e a treliça de L da bateria (AISC 360-16) — McMajor, McMinor (N·mm), Cb, TotalRatio e Equation do detalhe PMM (erros-20).",
+"balancos": {
+"AISC 360-16": {
+"1": {
+"DesignSect": "L1",
+"PcComp": 18850.29,
+"McMajor": 2385665.79,
+"McMinor": 1445355.23,
+"Cb": 1.0,
+"TotalRatio": 0.341787,
+"Equation": "(H2-1)",
+"MrMajorDsgn": 212132.03,
+"MrMinorDsgn": -212132.03
+},
+"2": {
+"DesignSect": "L1",
+"PcComp": 18850.29,
+"McMajor": 2385665.79,
+"McMinor": 1445355.23,
+"Cb": 1.0,
+"TotalRatio": 0.341787,
+"Equation": "(H2-1)",
+"MrMajorDsgn": -212132.03,
+"MrMinorDsgn": 212132.03
+},
+"3": {
+"DesignSect": "L1",
+"PcComp": 18850.29,
+"McMajor": 2385665.79,
+"McMinor": 1445355.23,
+"Cb": 1.0,
+"TotalRatio": 0.341787,
+"Equation": "(H2-1)",
+"MrMajorDsgn": 212132.03,
+"MrMinorDsgn": 212132.03
+},
+"4": {
+"DesignSect": "L1",
+"PcComp": 18850.29,
+"McMajor": 2385665.79,
+"McMinor": 1445355.23,
+"Cb": 1.0,
+"TotalRatio": 0.341787,
+"Equation": "(H2-1)",
+"MrMajorDsgn": -212132.03,
+"MrMinorDsgn": -212132.03
+},
+"5": {
+"DesignSect": "L1",
+"PcComp": 18850.29,
+"McMajor": 2385665.79,
+"McMinor": 1445355.23,
+"Cb": 1.0,
+"TotalRatio": 0.283938,
+"Equation": "(H2-1)",
+"MrMajorDsgn": 424264.07,
+"MrMinorDsgn": 0.0
+},
+"6": {
+"DesignSect": "L1",
+"PcComp": 18850.29,
+"McMajor": 2385665.79,
+"McMinor": 1445355.23,
+"Cb": 1.0,
+"TotalRatio": 0.399635,
+"Equation": "(H2-1)",
+"MrMajorDsgn": 9.604e-10,
+"MrMinorDsgn": 424264.07
+},
+"7": {
+"DesignSect": "L2",
+"PcComp": 114057.55,
+"McMajor": 4456711.82,
+"McMinor": 2124318.78,
+"Cb": 1.0,
+"TotalRatio": 0.164992,
+"Equation": "(H2-1)",
+"MrMajorDsgn": 212132.03,
+"MrMinorDsgn": -212132.03
+},
+"8": {
+"DesignSect": "L2",
+"PcComp": 114057.55,
+"McMajor": 4456711.82,
+"McMinor": 2124318.78,
+"Cb": 1.0,
+"TotalRatio": 0.164992,
+"Equation": "(H2-1)",
+"MrMajorDsgn": -212132.03,
+"MrMinorDsgn": 212132.03
+},
+"9": {
+"DesignSect": "L2",
+"PcComp": 114057.55,
+"McMajor": 4456711.82,
+"McMinor": 2124318.78,
+"Cb": 1.0,
+"TotalRatio": 0.164992,
+"Equation": "(H2-1)",
+"MrMajorDsgn": 212132.03,
+"MrMinorDsgn": 212132.03
+},
+"10": {
+"DesignSect": "L2",
+"PcComp": 114057.55,
+"McMajor": 4456711.82,
+"McMinor": 2124318.78,
+"Cb": 1.0,
+"TotalRatio": 0.164992,
+"Equation": "(H2-1)",
+"MrMajorDsgn": -212132.03,
+"MrMinorDsgn": -212132.03
+},
+"11": {
+"DesignSect": "L2",
+"PcComp": 114057.55,
+"McMajor": 4456711.82,
+"McMinor": 2124318.78,
+"Cb": 1.0,
+"TotalRatio": 0.112732,
+"Equation": "(H2-1)",
+"MrMajorDsgn": 424264.07,
+"MrMinorDsgn": 5.821e-11
+},
+"12": {
+"DesignSect": "L2",
+"PcComp": 114057.55,
+"McMajor": 4456711.82,
+"McMinor": 2124318.78,
+"Cb": 1.0,
+"TotalRatio": 0.217253,
+"Equation": "(H2-1)",
+"MrMajorDsgn": 1.077e-09,
+"MrMinorDsgn": 424264.07
+},
+"13": {
+"DesignSect": "L3",
+"PcComp": 47584.63,
+"McMajor": 1209977.39,
+"McMinor": 629427.79,
+"Cb": 1.0,
+"TotalRatio": 0.554373,
+"Equation": "(H2-1)",
+"MrMajorDsgn": 212132.03,
+"MrMinorDsgn": -212132.03
+},
+"14": {
+"DesignSect": "L3",
+"PcComp": 47584.63,
+"McMajor": 1209977.39,
+"McMinor": 629427.79,
+"Cb": 1.0,
+"TotalRatio": 0.554373,
+"Equation": "(H2-1)",
+"MrMajorDsgn": -212132.03,
+"MrMinorDsgn": 212132.03
+},
+"15": {
+"DesignSect": "L3",
+"PcComp": 47584.63,
+"McMajor": 1209977.39,
+"McMinor": 629427.79,
+"Cb": 1.0,
+"TotalRatio": 0.554373,
+"Equation": "(H2-1)",
+"MrMajorDsgn": 212132.03,
+"MrMinorDsgn": 212132.03
+},
+"16": {
+"DesignSect": "L3",
+"PcComp": 47584.63,
+"McMajor": 1209977.39,
+"McMinor": 629427.79,
+"Cb": 1.0,
+"TotalRatio": 0.554373,
+"Equation": "(H2-1)",
+"MrMajorDsgn": -212132.03,
+"MrMinorDsgn": -212132.03
+},
+"17": {
+"DesignSect": "L3",
+"PcComp": 47584.63,
+"McMajor": 1209977.39,
+"McMinor": 629427.79,
+"Cb": 1.0,
+"TotalRatio": 0.392668,
+"Equation": "(H2-1)",
+"MrMajorDsgn": 424264.07,
+"MrMinorDsgn": -5.53e-10
+},
+"18": {
+"DesignSect": "L3",
+"PcComp": 47584.63,
+"McMajor": 1209977.39,
+"McMinor": 629427.79,
+"Cb": 1.0,
+"TotalRatio": 0.716078,
+"Equation": "(H2-1)",
+"MrMajorDsgn": 6.694e-10,
+"MrMinorDsgn": 424264.07
+},
+"19": {
+"DesignSect": "D1",
+"PcComp": 35666.8,
+"McMajor": 3502302.28,
+"McMinor": 1621609.49,
+"Cb": 1.666667,
+"TotalRatio": 0.113695,
+"Equation": "(H1-1b)",
+"MrMajorDsgn": 300000.0,
+"MrMinorDsgn": 0.0
+},
+"20": {
+"DesignSect": "D1",
+"PcComp": 35666.8,
+"McMajor": 1405093.66,
+"McMinor": 1621609.49,
+"Cb": 1.666667,
+"TotalRatio": 0.269583,
+"Equation": "(H2-1)",
+"MrMajorDsgn": -300000.0,
+"MrMinorDsgn": 0.0
+},
+"21": {
+"DesignSect": "D1",
+"PcComp": 35666.8,
+"McMajor": 1984521.66,
+"McMinor": 1621609.49,
+"Cb": 1.0,
+"TotalRatio": 0.213039,
+"Equation": "(H1-1b)",
+"MrMajorDsgn": 0.0,
+"MrMinorDsgn": 300000.0
+},
+"22": {
+"DesignSect": "D1",
+"PcComp": 35666.8,
+"McMajor": 1984521.66,
+"McMinor": 1621609.49,
+"Cb": 1.0,
+"TotalRatio": 0.213039,
+"Equation": "(H1-1b)",
+"MrMajorDsgn": 0.0,
+"MrMinorDsgn": -300000.0
+},
+"23": {
+"DesignSect": "D1",
+"PcComp": 35666.8,
+"McMajor": 3502302.28,
+"McMinor": 1621609.49,
+"Cb": 1.666667,
+"TotalRatio": 0.298697,
+"Equation": "(H1-1b)",
+"MrMajorDsgn": 300000.0,
+"MrMinorDsgn": 300000.0
+},
+"24": {
+"DesignSect": "D1",
+"PcComp": 35666.8,
+"McMajor": 1405093.66,
+"McMinor": 1621609.49,
+"Cb": 1.666667,
+"TotalRatio": 0.454585,
+"Equation": "(H2-1)",
+"MrMajorDsgn": -300000.0,
+"MrMinorDsgn": 300000.0
+},
+"25": {
+"DesignSect": "D2",
+"PcComp": 222751.87,
+"McMajor": 6017462.18,
+"McMinor": 8003453.04,
+"Cb": 1.666667,
+"TotalRatio": 0.054344,
+"Equation": "(H1-1b)",
+"MrMajorDsgn": 300000.0,
+"MrMinorDsgn": 0.0
+},
+"26": {
+"DesignSect": "D2",
+"PcComp": 222751.87,
+"McMajor": 4875604.03,
+"McMinor": 8003453.04,
+"Cb": 1.666667,
+"TotalRatio": 0.070509,
+"Equation": "(H2-1)",
+"MrMajorDsgn": -300000.0,
+"MrMinorDsgn": 0.0
+},
+"27": {
+"DesignSect": "D2",
+"PcComp": 222751.87,
+"McMajor": 5641370.79,
+"McMinor": 8003453.04,
+"Cb": 1.0,
+"TotalRatio": 0.041973,
+"Equation": "(H1-1b)",
+"MrMajorDsgn": 0.0,
+"MrMinorDsgn": 300000.0
+},
+"28": {
+"DesignSect": "D2",
+"PcComp": 222751.87,
+"McMajor": 5641370.79,
+"McMinor": 8003453.04,
+"Cb": 1.0,
+"TotalRatio": 0.041973,
+"Equation": "(H1-1b)",
+"MrMajorDsgn": 0.0,
+"MrMinorDsgn": -300000.0
+},
+"29": {
+"DesignSect": "D2",
+"PcComp": 222751.87,
+"McMajor": 6017462.18,
+"McMinor": 8003453.04,
+"Cb": 1.666667,
+"TotalRatio": 0.091828,
+"Equation": "(H1-1b)",
+"MrMajorDsgn": 300000.0,
+"MrMinorDsgn": 300000.0
+},
+"30": {
+"DesignSect": "D2",
+"PcComp": 222751.87,
+"McMajor": 4875604.03,
+"McMinor": 8003453.04,
+"Cb": 1.666667,
+"TotalRatio": 0.107993,
+"Equation": "(H2-1)",
+"MrMajorDsgn": -300000.0,
+"MrMinorDsgn": 300000.0
+},
+"31": {
+"DesignSect": "D3",
+"PcComp": 96696.33,
+"McMajor": 1782951.76,
+"McMinor": 2367741.35,
+"Cb": 1.666667,
+"TotalRatio": 0.178602,
+"Equation": "(H1-1b)",
+"MrMajorDsgn": 300000.0,
+"MrMinorDsgn": 0.0
+},
+"32": {
+"DesignSect": "D3",
+"PcComp": 96696.33,
+"McMajor": 1430991.97,
+"McMinor": 2367741.35,
+"Cb": 1.666667,
+"TotalRatio": 0.230328,
+"Equation": "(H2-1)",
+"MrMajorDsgn": -300000.0,
+"MrMinorDsgn": 0.0
+},
+"33": {
+"DesignSect": "D3",
+"PcComp": 96696.33,
+"McMajor": 1671517.27,
+"McMinor": 2367741.35,
+"Cb": 1.0,
+"TotalRatio": 0.137045,
+"Equation": "(H1-1b)",
+"MrMajorDsgn": 0.0,
+"MrMinorDsgn": 300000.0
+},
+"34": {
+"DesignSect": "D3",
+"PcComp": 96696.33,
+"McMajor": 1671517.27,
+"McMinor": 2367741.35,
+"Cb": 1.0,
+"TotalRatio": 0.137045,
+"Equation": "(H1-1b)",
+"MrMajorDsgn": 0.0,
+"MrMinorDsgn": -300000.0
+},
+"35": {
+"DesignSect": "D3",
+"PcComp": 96696.33,
+"McMajor": 1782951.76,
+"McMinor": 2367741.35,
+"Cb": 1.666667,
+"TotalRatio": 0.305305,
+"Equation": "(H1-1b)",
+"MrMajorDsgn": 300000.0,
+"MrMinorDsgn": 300000.0
+},
+"36": {
+"DesignSect": "D3",
+"PcComp": 96696.33,
+"McMajor": 1430991.97,
+"McMinor": 2367741.35,
+"Cb": 1.666667,
+"TotalRatio": 0.357031,
+"Equation": "(H2-1)",
+"MrMajorDsgn": -300000.0,
+"MrMinorDsgn": 300000.0
+}
+},
+"AISC 360-22": {
+"1": {
+"DesignSect": "L1",
+"PcComp": 18850.29,
+"McMajor": 1742931.71,
+"McMinor": 1445355.23,
+"Cb": 1.5,
+"TotalRatio": 0.374577,
+"Equation": "(H2-1)",
+"MrMajorDsgn": 212132.03,
+"MrMinorDsgn": -212132.03
+},
+"2": {
+"DesignSect": "L1",
+"PcComp": 18850.29,
+"McMajor": 1742931.71,
+"McMinor": 1445355.23,
+"Cb": 1.5,
+"TotalRatio": 0.374577,
+"Equation": "(H2-1)",
+"MrMajorDsgn": -212132.03,
+"MrMinorDsgn": 212132.03
+},
+"3": {
+"DesignSect": "L1",
+"PcComp": 18850.29,
+"McMajor": 1615804.06,
+"McMinor": 1445355.23,
+"Cb": 1.0,
+"TotalRatio": 0.384153,
+"Equation": "(H2-1)",
+"MrMajorDsgn": 212132.03,
+"MrMinorDsgn": 212132.03
+},
+"4": {
+"DesignSect": "L1",
+"PcComp": 18850.29,
+"McMajor": 1615804.06,
+"McMinor": 1445355.23,
+"Cb": 1.0,
+"TotalRatio": 0.384153,
+"Equation": "(H2-1)",
+"MrMajorDsgn": -212132.03,
+"MrMinorDsgn": -212132.03
+},
+"5": {
+"DesignSect": "L1",
+"PcComp": 18850.29,
+"McMajor": 1742931.71,
+"McMinor": 1445355.23,
+"Cb": 1.5,
+"TotalRatio": 0.349519,
+"Equation": "(H2-1)",
+"MrMajorDsgn": 424264.07,
+"MrMinorDsgn": 0.0
+},
+"6": {
+"DesignSect": "L1",
+"PcComp": 18850.29,
+"McMajor": 1742931.71,
+"McMinor": 1445355.23,
+"Cb": 1.5,
+"TotalRatio": 0.399635,
+"Equation": "(H2-1)",
+"MrMajorDsgn": 9.604e-10,
+"MrMinorDsgn": 424264.07
+},
+"7": {
+"DesignSect": "L2",
+"PcComp": 114057.55,
+"McMajor": 2995858.45,
+"McMinor": 2124318.78,
+"Cb": 1.5,
+"TotalRatio": 0.188202,
+"Equation": "(H2-1)",
+"MrMajorDsgn": 212132.03,
+"MrMinorDsgn": -212132.03
+},
+"8": {
+"DesignSect": "L2",
+"PcComp": 114057.55,
+"McMajor": 2995858.45,
+"McMinor": 2124318.78,
+"Cb": 1.5,
+"TotalRatio": 0.188202,
+"Equation": "(H2-1)",
+"MrMajorDsgn": -212132.03,
+"MrMinorDsgn": 212132.03
+},
+"9": {
+"DesignSect": "L2",
+"PcComp": 114057.55,
+"McMajor": 2857726.01,
+"McMinor": 2124318.78,
+"Cb": 1.0,
+"TotalRatio": 0.191625,
+"Equation": "(H2-1)",
+"MrMajorDsgn": 212132.03,
+"MrMinorDsgn": 212132.03
+},
+"10": {
+"DesignSect": "L2",
+"PcComp": 114057.55,
+"McMajor": 2857726.01,
+"McMinor": 2124318.78,
+"Cb": 1.0,
+"TotalRatio": 0.191625,
+"Equation": "(H2-1)",
+"MrMajorDsgn": -212132.03,
+"MrMinorDsgn": -212132.03
+},
+"11": {
+"DesignSect": "L2",
+"PcComp": 114057.55,
+"McMajor": 2995858.45,
+"McMinor": 2124318.78,
+"Cb": 1.5,
+"TotalRatio": 0.159152,
+"Equation": "(H2-1)",
+"MrMajorDsgn": 424264.07,
+"MrMinorDsgn": 5.821e-11
+},
+"12": {
+"DesignSect": "L2",
+"PcComp": 114057.55,
+"McMajor": 2995858.45,
+"McMinor": 2124318.78,
+"Cb": 1.5,
+"TotalRatio": 0.217253,
+"Equation": "(H2-1)",
+"MrMajorDsgn": 1.077e-09,
+"MrMinorDsgn": 424264.07
+},
+"13": {
+"DesignSect": "L3",
+"PcComp": 47584.63,
+"McMajor": 846733.63,
+"McMinor": 629427.79,
+"Cb": 1.5,
+"TotalRatio": 0.629584,
+"Equation": "(H2-1)",
+"MrMajorDsgn": 212132.03,
+"MrMinorDsgn": -212132.03
+},
+"14": {
+"DesignSect": "L3",
+"PcComp": 47584.63,
+"McMajor": 846733.63,
+"McMinor": 629427.79,
+"Cb": 1.5,
+"TotalRatio": 0.629584,
+"Equation": "(H2-1)",
+"MrMajorDsgn": -212132.03,
+"MrMinorDsgn": 212132.03
+},
+"15": {
+"DesignSect": "L3",
+"PcComp": 47584.63,
+"McMajor": 796607.12,
+"McMinor": 629427.79,
+"Cb": 1.0,
+"TotalRatio": 0.645348,
+"Equation": "(H2-1)",
+"MrMajorDsgn": 212132.03,
+"MrMinorDsgn": 212132.03
+},
+"16": {
+"DesignSect": "L3",
+"PcComp": 47584.63,
+"McMajor": 796607.12,
+"McMinor": 629427.79,
+"Cb": 1.0,
+"TotalRatio": 0.645348,
+"Equation": "(H2-1)",
+"MrMajorDsgn": -212132.03,
+"MrMinorDsgn": -212132.03
+},
+"17": {
+"DesignSect": "L3",
+"PcComp": 47584.63,
+"McMajor": 846733.63,
+"McMinor": 629427.79,
+"Cb": 1.5,
+"TotalRatio": 0.54309,
+"Equation": "(H2-1)",
+"MrMajorDsgn": 424264.07,
+"MrMinorDsgn": -5.53e-10
+},
+"18": {
+"DesignSect": "L3",
+"PcComp": 47584.63,
+"McMajor": 846733.63,
+"McMinor": 629427.79,
+"Cb": 1.5,
+"TotalRatio": 0.716078,
+"Equation": "(H2-1)",
+"MrMajorDsgn": 6.694e-10,
+"MrMinorDsgn": 424264.07
+},
+"19": {
+"DesignSect": "D1",
+"PcComp": 35666.8,
+"McMajor": 3502302.28,
+"McMinor": 1645111.08,
+"Cb": 1.666667,
+"TotalRatio": 0.113695,
+"Equation": "(H1-1b)",
+"MrMajorDsgn": 300000.0,
+"MrMinorDsgn": 0.0
+},
+"20": {
+"DesignSect": "D1",
+"PcComp": 35666.8,
+"McMajor": 1405093.66,
+"McMinor": 1645111.08,
+"Cb": 1.666667,
+"TotalRatio": 0.269583,
+"Equation": "(H2-1)",
+"MrMajorDsgn": -300000.0,
+"MrMinorDsgn": 0.0
+},
+"21": {
+"DesignSect": "D1",
+"PcComp": 35666.8,
+"McMajor": 1984521.66,
+"McMinor": 1645111.08,
+"Cb": 1.0,
+"TotalRatio": 0.210396,
+"Equation": "(H1-1b)",
+"MrMajorDsgn": 0.0,
+"MrMinorDsgn": 300000.0
+},
+"22": {
+"DesignSect": "D1",
+"PcComp": 35666.8,
+"McMajor": 1984521.66,
+"McMinor": 1645111.08,
+"Cb": 1.0,
+"TotalRatio": 0.210396,
+"Equation": "(H1-1b)",
+"MrMajorDsgn": 0.0,
+"MrMinorDsgn": -300000.0
+},
+"23": {
+"DesignSect": "D1",
+"PcComp": 35666.8,
+"McMajor": 3502302.28,
+"McMinor": 1645111.08,
+"Cb": 1.666667,
+"TotalRatio": 0.296054,
+"Equation": "(H1-1b)",
+"MrMajorDsgn": 300000.0,
+"MrMinorDsgn": 300000.0
+},
+"24": {
+"DesignSect": "D1",
+"PcComp": 35666.8,
+"McMajor": 1405093.66,
+"McMinor": 1645111.08,
+"Cb": 1.666667,
+"TotalRatio": 0.451942,
+"Equation": "(H2-1)",
+"MrMajorDsgn": -300000.0,
+"MrMinorDsgn": 300000.0
+},
+"25": {
+"DesignSect": "D2",
+"PcComp": 222751.87,
+"McMajor": 6017462.18,
+"McMinor": 8003453.04,
+"Cb": 1.666667,
+"TotalRatio": 0.054344,
+"Equation": "(H1-1b)",
+"MrMajorDsgn": 300000.0,
+"MrMinorDsgn": 0.0
+},
+"26": {
+"DesignSect": "D2",
+"PcComp": 222751.87,
+"McMajor": 4875604.03,
+"McMinor": 8003453.04,
+"Cb": 1.666667,
+"TotalRatio": 0.070509,
+"Equation": "(H2-1)",
+"MrMajorDsgn": -300000.0,
+"MrMinorDsgn": 0.0
+},
+"27": {
+"DesignSect": "D2",
+"PcComp": 222751.87,
+"McMajor": 5641370.79,
+"McMinor": 8003453.04,
+"Cb": 1.0,
+"TotalRatio": 0.041973,
+"Equation": "(H1-1b)",
+"MrMajorDsgn": 0.0,
+"MrMinorDsgn": 300000.0
+},
+"28": {
+"DesignSect": "D2",
+"PcComp": 222751.87,
+"McMajor": 5641370.79,
+"McMinor": 8003453.04,
+"Cb": 1.0,
+"TotalRatio": 0.041973,
+"Equation": "(H1-1b)",
+"MrMajorDsgn": 0.0,
+"MrMinorDsgn": -300000.0
+},
+"29": {
+"DesignSect": "D2",
+"PcComp": 222751.87,
+"McMajor": 6017462.18,
+"McMinor": 8003453.04,
+"Cb": 1.666667,
+"TotalRatio": 0.091828,
+"Equation": "(H1-1b)",
+"MrMajorDsgn": 300000.0,
+"MrMinorDsgn": 300000.0
+},
+"30": {
+"DesignSect": "D2",
+"PcComp": 222751.87,
+"McMajor": 4875604.03,
+"McMinor": 8003453.04,
+"Cb": 1.666667,
+"TotalRatio": 0.107993,
+"Equation": "(H2-1)",
+"MrMajorDsgn": -300000.0,
+"MrMinorDsgn": 300000.0
+},
+"31": {
+"DesignSect": "D3",
+"PcComp": 96696.33,
+"McMajor": 1782951.76,
+"McMinor": 2367741.35,
+"Cb": 1.666667,
+"TotalRatio": 0.178602,
+"Equation": "(H1-1b)",
+"MrMajorDsgn": 300000.0,
+"MrMinorDsgn": 0.0
+},
+"32": {
+"DesignSect": "D3",
+"PcComp": 96696.33,
+"McMajor": 1430991.97,
+"McMinor": 2367741.35,
+"Cb": 1.666667,
+"TotalRatio": 0.230328,
+"Equation": "(H2-1)",
+"MrMajorDsgn": -300000.0,
+"MrMinorDsgn": 0.0
+},
+"33": {
+"DesignSect": "D3",
+"PcComp": 96696.33,
+"McMajor": 1671517.27,
+"McMinor": 2367741.35,
+"Cb": 1.0,
+"TotalRatio": 0.137045,
+"Equation": "(H1-1b)",
+"MrMajorDsgn": 0.0,
+"MrMinorDsgn": 300000.0
+},
+"34": {
+"DesignSect": "D3",
+"PcComp": 96696.33,
+"McMajor": 1671517.27,
+"McMinor": 2367741.35,
+"Cb": 1.0,
+"TotalRatio": 0.137045,
+"Equation": "(H1-1b)",
+"MrMajorDsgn": 0.0,
+"MrMinorDsgn": -300000.0
+},
+"35": {
+"DesignSect": "D3",
+"PcComp": 96696.33,
+"McMajor": 1782951.76,
+"McMinor": 2367741.35,
+"Cb": 1.666667,
+"TotalRatio": 0.305305,
+"Equation": "(H1-1b)",
+"MrMajorDsgn": 300000.0,
+"MrMinorDsgn": 300000.0
+},
+"36": {
+"DesignSect": "D3",
+"PcComp": 96696.33,
+"McMajor": 1430991.97,
+"McMinor": 2367741.35,
+"Cb": 1.666667,
+"TotalRatio": 0.357031,
+"Equation": "(H2-1)",
+"MrMajorDsgn": -300000.0,
+"MrMinorDsgn": 300000.0
+}
+}
+},
+"trelica_l": {
+"AISC 360-16": {
+"1": {
+"McMajor": 2308503.07,
+"McMinor": 1033251.78,
+"Cb": 1.0,
+"TotalRatio": 0.111039
+},
+"2": {
+"McMajor": 2308503.07,
+"McMinor": 1033251.78,
+"Cb": 1.0,
+"TotalRatio": 0.085291
+},
+"3": {
+"McMajor": 2308503.07,
+"McMinor": 1033251.78,
+"Cb": 1.0,
+"TotalRatio": 0.078957
+},
+"4": {
+"McMajor": 1008495.36,
+"McMinor": 502922.67,
+"Cb": 1.0,
+"TotalRatio": 0.392678
+},
+"5": {
+"McMajor": 1008495.36,
+"McMinor": 502922.67,
+"Cb": 1.0,
+"TotalRatio": 0.30834
+},
+"6": {
+"McMajor": 1016384.1,
+"McMinor": 502922.67,
+"Cb": 1.0,
+"TotalRatio": 0.033056
+},
+"7": {
+"McMajor": 2308503.07,
+"McMinor": 1033251.78,
+"Cb": 1.0,
+"TotalRatio": 0.132706
+},
+"8": {
+"McMajor": 2308503.07,
+"McMinor": 1033251.78,
+"Cb": 1.0,
+"TotalRatio": 0.101049
+},
+"9": {
+"McMajor": 2308503.07,
+"McMinor": 1033251.78,
+"Cb": 1.0,
+"TotalRatio": 0.261934
+},
+"10": {
+"McMajor": 1008495.36,
+"McMinor": 502922.67,
+"Cb": 1.0,
+"TotalRatio": 0.153057
+},
+"11": {
+"McMajor": 1008495.36,
+"McMinor": 502922.67,
+"Cb": 1.0,
+"TotalRatio": 0.080984
+},
+"12": {
+"McMajor": 1016384.1,
+"McMinor": 502922.67,
+"Cb": 1.0,
+"TotalRatio": 0.043942
+},
+"13": {
+"McMajor": 2308503.07,
+"McMinor": 1033251.78,
+"Cb": 1.0,
+"TotalRatio": 0.112402
+},
+"14": {
+"McMajor": 2308503.07,
+"McMinor": 1033251.78,
+"Cb": 1.0,
+"TotalRatio": 0.082344
+},
+"15": {
+"McMajor": 2308503.07,
+"McMinor": 1033251.78,
+"Cb": 1.0,
+"TotalRatio": 0.282625
+},
+"16": {
+"McMajor": 1008495.36,
+"McMinor": 502922.67,
+"Cb": 1.0,
+"TotalRatio": 0.055842
+},
+"17": {
+"McMajor": 1008495.36,
+"McMinor": 502922.67,
+"Cb": 1.0,
+"TotalRatio": 0.075002
+},
+"18": {
+"McMajor": 1016384.1,
+"McMinor": 502922.67,
+"Cb": 1.0,
+"TotalRatio": 0.033458
+},
+"19": {
+"McMajor": 2308503.07,
+"McMinor": 1033251.78,
+"Cb": 1.0,
+"TotalRatio": 0.035532
+},
+"20": {
+"McMajor": 2308503.07,
+"McMinor": 1033251.78,
+"Cb": 1.0,
+"TotalRatio": 0.067435
+},
+"21": {
+"McMajor": 2308503.07,
+"McMinor": 1033251.78,
+"Cb": 1.0,
+"TotalRatio": 0.300652
+},
+"22": {
+"McMajor": 1008495.36,
+"McMinor": 502922.67,
+"Cb": 1.0,
+"TotalRatio": 0.207214
+},
+"23": {
+"McMajor": 1008495.36,
+"McMinor": 502922.67,
+"Cb": 1.0,
+"TotalRatio": 0.205636
+},
+"24": {
+"McMajor": 1016384.1,
+"McMinor": 502922.67,
+"Cb": 1.0,
+"TotalRatio": 0.036861
+},
+"25": {
+"McMajor": 1154492.56,
+"McMinor": 502922.67,
+"Cb": 1.0,
+"TotalRatio": 0.134335
+},
+"26": {
+"McMajor": 1134389.85,
+"McMinor": 502922.67,
+"Cb": 1.0,
+"TotalRatio": 0.083595
+},
+"27": {
+"McMajor": 1134389.85,
+"McMinor": 502922.67,
+"Cb": 1.0,
+"TotalRatio": 0.068826
+},
+"28": {
+"McMajor": 1154492.56,
+"McMinor": 502922.67,
+"Cb": 1.0,
+"TotalRatio": 0.076768
+},
+"29": {
+"McMajor": 1134389.85,
+"McMinor": 502922.67,
+"Cb": 1.0,
+"TotalRatio": 0.102499
+},
+"30": {
+"McMajor": 1134389.85,
+"McMinor": 502922.67,
+"Cb": 1.0,
+"TotalRatio": 0.09972
+},
+"31": {
+"McMajor": 1154492.56,
+"McMinor": 502922.67,
+"Cb": 1.0,
+"TotalRatio": 0.033257
+},
+"32": {
+"McMajor": 1134389.85,
+"McMinor": 502922.67,
+"Cb": 1.0,
+"TotalRatio": 0.067252
+},
+"33": {
+"McMajor": 1134389.85,
+"McMinor": 502922.67,
+"Cb": 1.0,
+"TotalRatio": 0.076499
+},
+"34": {
+"McMajor": 1154492.56,
+"McMinor": 502922.67,
+"Cb": 1.0,
+"TotalRatio": 0.141984
+},
+"35": {
+"McMajor": 1134389.85,
+"McMinor": 502922.67,
+"Cb": 1.0,
+"TotalRatio": 0.17161
+},
+"36": {
+"McMajor": 1134389.85,
+"McMinor": 502922.67,
+"Cb": 1.0,
+"TotalRatio": 0.157584
+},
+"37": {
+"McMajor": 1154492.56,
+"McMinor": 502922.67,
+"Cb": 1.0,
+"TotalRatio": 0.109915
+},
+"38": {
+"McMajor": 1134389.85,
+"McMinor": 502922.67,
+"Cb": 1.0,
+"TotalRatio": 0.176519
+},
+"39": {
+"McMajor": 1134389.85,
+"McMinor": 502922.67,
+"Cb": 1.0,
+"TotalRatio": 0.200499
+}
+}
+}
+}

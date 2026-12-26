@@ -110,7 +110,8 @@ def flexao(sec, E, Fy, Lb, Cb, I, S, maior: bool, rz, edicao: int = 16) -> tuple
     """F10 no eixo principal maior (maior=True) ou menor. AISC 360-22 (edicao=22), cantoneira de abas iguais, como o
     SAP2000 26 (erros-12, medido: Mc no eixo maior ≈ 0,65–0,70 × o da 360-16, razão 7,4 % abaixo): Mcr =
     0,46·E·b²·t²·Cb/Lb e, na F10-2/F10-3, My = Fy × o módulo elástico do eixo geométrico (S33); F10-1 = 1,5·My
-    principal."""
+    principal. AISC 360-16, abas iguais (erros-20, SAP2000 26): o mesmo Mcr e My = Fy·Iw/c com c até a ponta da aba na
+    meia espessura (também na F10-1); Cb = 1 (em verificar)."""
     My = Fy * S
     Mn, eq = 1.5 * My, "F10-1"
     if maior:
@@ -118,8 +119,11 @@ def flexao(sec, E, Fy, Lb, Cb, I, S, maior: bool, rz, edicao: int = 16) -> tuple
         if edicao >= 22 and abs(sec.d - sec.bf) <= 1e-6 * sec.d:
             My = Fy * sec.Sx
             Mcr = 0.46 * E * sec.d ** 2 * t ** 2 * Cb / Lb
-        elif abs(sec.d - sec.bf) <= 1e-6 * sec.d:
-            Mcr = 9 * E * sec.A * rz * t * Cb / (8 * Lb)
+        elif abs(sec.d - sec.bf) <= 1e-6 * sec.d:   # 360-16, abas iguais: como o SAP2000 26 (erros-20)
+            from .asd89_formas import eixos_l
+            My = Fy * I / eixos_l(sec)[0][1]                     # S até a ponta da aba na meia espessura
+            Mn = 1.5 * My                                         # F10-1 com o mesmo My (treliça de L, diagonais)
+            Mcr = 0.46 * E * sec.d ** 2 * t ** 2 * Cb / Lb
         else:
             Iz = sec.A * rz ** 2
             Mcr = 4.9 * E * Iz * Cb / Lb ** 2 * math.sqrt(0.052 * (Lb * t / rz) ** 2)
@@ -137,6 +141,16 @@ def flexao(sec, E, Fy, Lb, Cb, I, S, maior: bool, rz, edicao: int = 16) -> tuple
     return Mn, {"eq": eq, "My": My, "I": I, "S": S}
 
 
+def _m3_sem_ruido(pts) -> list:
+    """[(x, M3)] com M3 = 0 quando ele é só ruído da análise (≤ 10⁻⁹ × o maior |M2|, |M3|) — erros-20: balanço de
+    cantoneira com momento só em M2 ficava com Cb 1,31 ou 1,5 tirado do ruído (~10⁻⁸ N·mm) e Mc até 6 % acima do
+    SAP2000 26, que dá Cb = 1."""
+    ref = max((max(abs(p["M2"]), abs(p["M3"])) for p in pts), default=0.0)
+    if max((abs(p["M3"]) for p in pts), default=0.0) <= 1e-9 * ref:
+        return [(p["x"], 0.0) for p in pts]
+    return [(p["x"], p["M3"]) for p in pts]
+
+
 def verificar(sec, E: float, nu: float, Fy: float, L: float, estacoes: dict, fator, resultado, cb,
               edicao: int = 16) -> object:
     """Razão máxima (H2-1 nos eixos principais) da cantoneira; fator(k) = 1/Ω ou φ; resultado = classe
@@ -152,8 +166,9 @@ def verificar(sec, E: float, nu: float, Fy: float, L: float, estacoes: dict, fat
     for combo, pts in estacoes.items():
         Mw_x = [(p["x"], p["M2"] * nw[0] + p["M3"] * nw[1]) for p in pts]
         # F10: Cb ≤ 1,5 (o SAP2000 limita assim); na 360-22 o SAP2000 26 tira o Cb do M3 (eixo geométrico, o mesmo do
-        # S33 da F10-2/F10-3), não do momento no eixo principal maior (erros-18: 13 de 39 barras da treliça de L)
-        Cb = min(cb([(p["x"], p["M3"]) for p in pts] if edicao >= 22 else Mw_x, L), 1.5)
+        # S33 da F10-2/F10-3), não do momento no eixo principal maior (erros-18: 13 de 39 barras da treliça de L); na
+        # 360-16 o SAP2000 26 usa Cb = 1 na cantoneira simples (erros-20: as 39 da treliça de L e 6 balanços)
+        Cb = min(cb(_m3_sem_ruido(pts), L), 1.5) if edicao >= 22 else 1.0
         Mnw, dw = flexao(sec, E, Fy, L, Cb, Iw, Sw, True, rz, edicao)
         Mcw = fator("b") * Mnw
         for p, (_, mw) in zip(pts, Mw_x):
