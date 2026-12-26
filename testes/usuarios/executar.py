@@ -26,6 +26,8 @@ def preparar_app():
     from PySide6.QtCore import Qt
     from PySide6.QtWidgets import QApplication, QDialog, QMenu, QWidget
     app = QApplication.instance() or QApplication(sys.argv[:1])
+    from interface import coletor_tela
+    coletor_tela.instalar(app)                              # como o programa (interface/app.py main; r36)
     if os.environ["QT_QPA_PLATFORM"] != "offscreen":            # nativa: nada aparece na tela do usuário
         orig = QWidget.show
 
@@ -83,7 +85,7 @@ def rodar(roteiro: str, perfil: str, pasta=None, prints: bool = False) -> dict:
     """Roda um roteiro com um perfil; devolve o dicionário gravado (passos, achados, resumo)."""
     from testes.usuarios.motor import NaoAchou, Usuario
     from testes.usuarios.perfis import PERFIS
-    preparar_app()
+    app = preparar_app()
     sub = Path(pasta) / f"{roteiro}_{perfil}" if pasta else None
     j = nova_janela(pasta_projeto=sub)                        # com --pasta o projeto (e o relatório) fica nela
     u = Usuario(j, PERFIS[perfil], roteiro, pasta=sub, prints=prints)
@@ -129,6 +131,8 @@ def rodar(roteiro: str, perfil: str, pasta=None, prints: bool = False) -> dict:
     j.deleteLater()
     QApplicationProc()
     temporarias.limpar()                                      # projeto, arquivos sem --pasta, cópia do SAP2000
+    from interface import coletor_tela
+    coletor_tela.soltar(app)                                  # a suíte segue com o coletor automático
     return dados
 
 
@@ -136,6 +140,9 @@ def main(argv=None):
     import faulthandler
     faulthandler.enable()
     limite = float(os.environ.get("USIM_LIMITE_S", "240"))   # por roteiro × perfil; travou: mostra onde e sai
+    # USIM_LIMITE_SAIR=0: só mostra (r36: sair pelo faulthandler num travamento com a vista nativa prendia o
+    # processo no ExitProcess, no driver de vídeo, sem como matar — quem roda mata de fora, TerminateProcess)
+    sair = os.environ.get("USIM_LIMITE_SAIR", "1") != "0"
     a = list(argv if argv is not None else sys.argv[1:])
     prints = "--prints" in a
     pasta = os.environ.get("OPENFRIM_USIM", "usim_saida")
@@ -147,7 +154,7 @@ def main(argv=None):
     ps = list(PERFIS) if len(pos) < 2 or pos[1] == "todos" else pos[1].split(",")
     for r in rs:
         for p in ps:
-            faulthandler.dump_traceback_later(limite, exit=True)
+            faulthandler.dump_traceback_later(limite, exit=sair)
             d = rodar(r, p, pasta, prints)
             faulthandler.cancel_dump_traceback_later()
             s = d["resumo"]

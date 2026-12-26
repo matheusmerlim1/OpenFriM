@@ -274,6 +274,8 @@ def main():
     from interface import icone_app
     icone_app.definir_id_windows()                 # antes da janela: a barra de tarefas usa o ícone do OpenFriM
     app = QApplication.instance() or QApplication(sys.argv)
+    from interface import coletor_tela
+    coletor_tela.instalar(app)                     # lixo cíclico só na linha da tela (r36: travamento do relatório)
     app.setApplicationName("opensees-interface")
     icone_app.aplicar(app)
     aplicar_estilo(app)
