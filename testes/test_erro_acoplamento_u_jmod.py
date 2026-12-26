@@ -35,7 +35,7 @@ CASOS = {
     "t_500": (FT, 500, {}, "U", -0.705044, 0.0212418),
 }
 # perfil da biblioteca do SAP2000 (FromFile): sem modificador → acoplamento de sempre; o SAP2000 usa um centro de
-# cisalhamento ~1 % mais perto do centroide que o das dimensões (29,60 × 29,89 mm; pendente)
+# cisalhamento ~1 % mais perto do centroide que o das dimensões (29,60 × 29,89 mm; medido, erros-18)
 BIBLIOTECA = {"v_biblioteca": (FV, -0.0377199), "t_biblioteca": (FT, -3.771992)}
 
 
@@ -79,7 +79,7 @@ def test_perfil_da_biblioteca_sem_fator(tmp_path, caso):
     m = _balanco(F, 3000, {}, "C150X12.2")
     d = BU.resultados_of(m, tmp_path)["desloc"]["2"]
     of = d[5] if caso.startswith("v") else d[0]
-    assert of == pytest.approx(ref, rel=0.011)          # ~1 %: centro de cisalhamento da biblioteca (pendente)
+    assert of == pytest.approx(ref, rel=1e-5)           # erros-18: e medido da biblioteca (antes 1 %)
 
 
 def _secoes_mastan(m):
