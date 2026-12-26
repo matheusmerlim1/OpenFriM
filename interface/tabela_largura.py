@@ -10,7 +10,7 @@ quebra a linha) e o sizeHint de verdade só é pedido aos textos mais largos (pe
 o menor, até nenhum restante poder passar do maior já achado. Resultado = o do Qt (teste test_tempo_tabela_largura).
 
 Só para modelos sem SizeHintRole, sem FontRole/DecorationRole/CheckStateRole por célula, sem spans e sem editores
-persistentes (TabelaResultados); fora disso, use a função do Qt."""
+persistentes (TabelaResultados; TabelaModelo do editor enquanto não tem caixa nas células); fora disso, a do Qt."""
 from __future__ import annotations
 
 from PySide6.QtGui import QFontMetrics

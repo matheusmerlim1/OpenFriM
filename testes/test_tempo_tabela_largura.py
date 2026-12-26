@@ -121,3 +121,31 @@ def test_mais_rapido_que_o_qt(app):
         _nova(t)
         melhor_novo = min(melhor_novo, time.perf_counter() - t0)
     assert melhor_novo < 0.8 * melhor_qt, (melhor_novo, melhor_qt)
+
+
+def _editor(n: int, semente: int = 2):
+    from interface.editor_abas.tabela_modelo import TabelaModelo
+    from interface.editor_abas.util import ComboAdiado
+    rnd = random.Random(semente)
+    t = TabelaModelo(["Barra", "Nó I", "Seção", "Rótula", "X (mm)"], formatos={4: lambda v: f"{v:.1f}"})
+    t.preencher([[str(i + 1), rnd.randint(1, 99999), rnd.choice(["W310X52", "TUBO 1-1/2 longo", ""]),
+                  ComboAdiado(["Nenhuma", "M2 e M3"], rnd.choice(["Nenhuma", "M2 e M3"])), rnd.uniform(-1e5, 1e5)]
+                 for i in range(n)])
+    return t
+
+
+@pytest.mark.parametrize("n", [0, 3, 2500])
+def test_editor_igual_ao_qt(app, n):
+    """Tabela do editor (r40): sem caixas, a conta própria; com caixas nas células (tabela pequena), a do Qt."""
+    t = _editor(n)
+    assert t._com_widgets == (0 < n <= 200)
+    assert _nova(t) == _qt(t)
+
+
+def test_editor_caixa_criada_ao_entrar_volta_ao_qt(app):
+    t = _editor(1500)
+    assert not t._com_widgets and _nova(t) == _qt(t)
+    t.setCurrentCell(7, 3)                                  # caixa criada ao entrar na célula
+    assert t._com_widgets and _nova(t) == _qt(t)
+    t.preencher([["1", 2, "W310X52", "Nenhuma", 1.0]] * 300)   # preencher de novo: sem caixas
+    assert not t._com_widgets and _nova(t) == _qt(t)
