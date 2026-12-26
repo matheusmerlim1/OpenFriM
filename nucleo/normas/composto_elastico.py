@@ -23,8 +23,12 @@ import numpy as np
 LIMITE_8800 = {"L": 0.45, "AL": 0.56, "T": 0.75, "AA": 1.49, "caixao": 1.40}
 
 
-def _parede(i, nome, b, t, tipo, grupo):
-    return {"parte": i, "nome": nome, "b": round(float(b), 3), "t": round(float(t), 3), "tipo": tipo, "grupo": grupo}
+def _parede(i, nome, b, t, tipo, grupo, n: int = 1):
+    """Parede; n = quantas iguais a ela a parte tem (só quando > 1: mesas da U, do I e do T, paredes do caixão)."""
+    p = {"parte": i, "nome": nome, "b": round(float(b), 3), "t": round(float(t), 3), "tipo": tipo, "grupo": grupo}
+    if n > 1:
+        p["n"] = n
+    return p
 
 
 def paredes(secs: list[dict]) -> list[dict]:
@@ -38,17 +42,17 @@ def paredes(secs: list[dict]) -> list[dict]:
         if sh == "Angle":
             out += [_parede(i, "aba vertical", d, tw, "AL", "L"), _parede(i, "aba horizontal", bf, tf, "AL", "L")]
         elif sh == "Channel":
-            out += [_parede(i, "mesa", bf, tf, "AL", "AL"), _parede(i, "alma", d - 2 * tf, tw, "AA", "AA")]
+            out += [_parede(i, "mesa", bf, tf, "AL", "AL", 2), _parede(i, "alma", d - 2 * tf, tw, "AA", "AA")]
         elif sh == "I/Wide Flange":
-            out += [_parede(i, "mesa", bf / 2, tf, "AL", "AL"), _parede(i, "alma", d - 2 * tf, tw, "AA", "AA")]
+            out += [_parede(i, "mesa", bf / 2, tf, "AL", "AL", 4), _parede(i, "alma", d - 2 * tf, tw, "AA", "AA")]
         elif sh == "Tee":
-            out += [_parede(i, "mesa", bf / 2, tf, "AL", "AL"), _parede(i, "alma", d - tf, tw, "AL", "T")]
+            out += [_parede(i, "mesa", bf / 2, tf, "AL", "AL", 2), _parede(i, "alma", d - tf, tw, "AL", "T")]
         elif sh == "Rectangular":
             b, t = max(d, bf), min(d, bf)
             out.append(_parede(i, "chapa", b / 2 if b / t > 2 else b, t, "AL", "AL"))
         elif sh == "Box":
-            out += [_parede(i, "parede", d - 3 * tf, tf, "AA", "caixao"), _parede(i, "parede", bf - 3 * tw, tw, "AA",
-                                                                                     "caixao")]
+            out += [_parede(i, "parede", d - 3 * tf, tf, "AA", "caixao", 2), _parede(i, "parede", bf - 3 * tw, tw,
+                                                                                        "AA", "caixao", 2)]
         elif sh == "Pipe":
             out.append(_parede(i, "tubo", d, tw, "tubo", "tubo"))
         elif sh not in ("Circle",):
@@ -86,7 +90,7 @@ def fator_q_8800(par: list[dict], A: float, E: float, fy: float) -> tuple[float,
         elif g in ("AA", "caixao") and bt > LIMITE_8800[g] * r:
             ca = 0.38 if g == "caixao" else 0.34
             bef = min(1.92 * p["t"] * r * (1 - ca / bt * r), p["b"])
-            perda += (p["b"] - bef) * p["t"]
+            perda += (p["b"] - bef) * p["t"] * p.get("n", 1)    # as 2 paredes iguais do caixão (erros-17)
         elif g == "tubo" and bt > 0.11 * E / fy:
             Qtubo = min(Qtubo, 0.038 * E / (fy * bt) + 2 / 3)
         elif g == "?":
@@ -95,8 +99,10 @@ def fator_q_8800(par: list[dict], A: float, E: float, fy: float) -> tuple[float,
     return Qs * Qa * Qtubo, f"Qs = {Qs:.3f}, Qa = {Qa:.3f}" + (f", Qtubo = {Qtubo:.3f}" if Qtubo < 1 else "")
 
 
-def area_efetiva_14762(par: list[dict], A: float, E: float, sigma: float) -> float:
-    """Aef pelo método da largura efetiva (9.2.2.1): k = 4 (AA) ou 0,43 (AL); λp ≤ 0,673 → b inteira."""
+def area_efetiva_14762(par: list[dict], A: float, E: float, sigma: float, todas: bool = False) -> float:
+    """Aef pelo método da largura efetiva (9.2.2.1): k = 4 (AA) ou 0,43 (AL); λp ≤ 0,673 → b inteira. todas: cada
+    parede conta n vezes (compressão: as duas mesas da U, as quatro meias-mesas do I… — erros-17: contava uma só, a
+    favor da insegurança com mesa esbelta); sem: uma de cada (flexão, Wef = W·Aef/A, como antes)."""
     perda = 0.0
     for p in par:
         if p["tipo"] not in ("AA", "AL") or not p["t"]:
@@ -104,7 +110,7 @@ def area_efetiva_14762(par: list[dict], A: float, E: float, sigma: float) -> flo
         k = 4.0 if p["tipo"] == "AA" else 0.43
         lp = p["b"] / p["t"] / (0.95 * math.sqrt(k * E / sigma))
         if lp > 0.673:
-            perda += (p["b"] - p["b"] * (1 - 0.22 / lp) / lp) * p["t"]
+            perda += (p["b"] - p["b"] * (1 - 0.22 / lp) / lp) * p["t"] * (p.get("n", 1) if todas else 1)
     return max(A - perda, 0.0)
 
 
