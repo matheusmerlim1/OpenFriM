@@ -11,7 +11,6 @@ import pytest
 
 from nucleo import modelador as M
 from nucleo import paralelo as PA
-from nucleo import projeto as PJ
 from nucleo import solver as S
 from nucleo import solver_lote as SL
 from nucleo.projeto import Projeto, motor_disponivel
@@ -57,7 +56,8 @@ def test_projeto_com_cabos_e_rotulas_igual_ao_de_antes(nome, tmp_path, monkeypat
     m = MODELOS[nome]()
     p = Projeto(tmp_path / "m.$2k", tmp_path / "trab", m)
     novos = {c: p.rodar(c, "1a", "interno") for c in p.combos}
-    monkeypatch.setattr(PJ, "resolver_1a_ordem", lambda mod: S.resolver_1a_ordem(mod, lote=False))
+    from nucleo import projeto_motores as PM          # a execução da malha saiu de nucleo/projeto (tempo r42)
+    monkeypatch.setattr(PM, "resolver_1a_ordem", lambda mod: S.resolver_1a_ordem(mod, lote=False))
     p2 = Projeto(tmp_path / "m.$2k", tmp_path / "trab", m)
     for c in p.combos:
         ref = p2.rodar(c, "1a", "interno")
