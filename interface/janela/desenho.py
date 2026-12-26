@@ -43,7 +43,8 @@ class DesenhoMixin(DesenhoModeloMixin):
             self._rotulos_vista = []                      # resultado anterior roubavam o clique na fixação/carga)
         self._limpar_camada_sobre(pl)
         rod = self.rodada()
-        passo = self.sl_passo.value() if rod else -1
+        passo = getattr(self, "_passo_fig", None) if pl is not self.vista else None   # figura de outra combinação
+        passo = (self.sl_passo.value() if passo is None else passo) if rod else -1
         self._txt_deformacao = ""
         lim = self.esb.limite_tempo() if getattr(self, "esb", None) is not None else None
         real = self.proj                                  # o Projeto e o modelo NUNCA são trocados (olho_vista)

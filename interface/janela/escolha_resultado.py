@@ -87,11 +87,7 @@ class EscolhaResultadoMixin:
         self.sl_passo.blockSignals(True)
         n = len(rod.passos) if rod else 1
         self.sl_passo.setRange(0, n - 1)
-        ini = n - 1
-        if rod and rod.analise == "inel2":              # abre na carga limite, não no colapso final
-            lim = rod.fator_limite()
-            ini = int(np.argmin([abs(r.fator_carga - lim) for r in rod.passos]))
-        self.sl_passo.setValue(ini)
+        self.sl_passo.setValue(passo_inicial(rod))
         self.sl_passo.blockSignals(False)
         self._atualizar_painel_resultados()
         self.desenhar()
@@ -120,3 +116,13 @@ class EscolhaResultadoMixin:
         un = self.grafico.unidade("comprimento")
         self.statusBar().showMessage(f"Nó {self.proj.sap.nome_junta(j)}: X = {x:.6g}, Y = {y:.6g}, Z = {z:.6g} {un}"
                                      .replace(".", ","), 8000)
+
+
+def passo_inicial(rod) -> int:
+    """Passo em que a rodada abre: o último ou, na inelástica de 2ª ordem, o da carga limite (não o colapso final).
+    Também o das figuras do relatório de outra combinação (r37: usavam o passo da barra da tela)."""
+    n = len(rod.passos) if rod else 1
+    if rod and rod.analise == "inel2":
+        lim = rod.fator_limite()
+        return int(np.argmin([abs(r.fator_carga - lim) for r in rod.passos]))
+    return n - 1

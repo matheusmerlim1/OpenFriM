@@ -166,15 +166,18 @@ class Projeto(ResultadosSAP):
             self._malhas[combo] = malha_reaproveitada(self.sap, combo, self._moldes, leve=True, cache=self._cargas)
         return self._malhas[combo]
 
-    def malha(self, combo: str) -> tuple[Modelo, dict]:
+    def malha(self, combo: str, guardar: bool = True) -> tuple[Modelo, dict]:
         """Malha de cálculo da combinação (Modelo completo, guardado; o mapa é o mesmo objeto de mapa()). r36: o
         completo fica ao lado (_completos, pela malha leve de que saiu) e _entrada continua com a malha leve — antes
         a trocava pelo completo e, depois de uma 2ª ordem, a 1ª ordem do Verificar norma não ia mais em lote
-        (OpenSees em lote, superposição): 40 processos do OpenSees no andaime."""
+        (OpenSees em lote, superposição): 40 processos do OpenSees no andaime. guardar=False (flambagem do interno):
+        o completo não fica guardado — eram ~33 MB por combinação no galpão de 16 mil elementos, 1,7 GB com 50."""
         mod, mapa = self._entrada(combo)
         if not isinstance(mod, MalhaLeve):
             return mod, mapa
         feito = self.__dict__.setdefault("_completos", {}).get(combo)
+        if not guardar and (feito is None or feito[0] is not mod):   # r37: um de uso único (flambagem em lote)
+            return mod.modelo(guardar=False), mapa
         if feito is None or feito[0] is not mod:
             feito = self._completos[combo] = (mod, mod.modelo())
         return feito[1], mapa
@@ -237,7 +240,7 @@ class Projeto(ResultadosSAP):
         para a 1ª rodada da malha sem mudança (cabos/cintas esticados); as outras rodam no motor."""
         from . import atrito as AT, cabos as CB, cintas as CI, equilibrio as EQ, so_tracao as ST
         leve = (motor, analise) == ("interno", "1a") or pronto is not None
-        mod, mapa = self._entrada(combo) if leve else self.malha(combo)
+        mod, mapa = self._entrada(combo) if leve else self.malha(combo, (motor, analise) != ("interno", "flamb"))
         avisos = list(mapa.get("avisos", []))
         t, aps = time.time(), AT.apoios(self.sap, mapa)
         estados = {}

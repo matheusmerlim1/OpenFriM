@@ -15,6 +15,7 @@ import io
 import os
 import threading
 from concurrent.futures import Future, ThreadPoolExecutor
+from contextlib import contextmanager
 from pathlib import Path
 
 MAX_FILA = 6                  # imagens esperando compressão (~3–5 MB cada)
@@ -74,12 +75,37 @@ def guardar_bytes(caminho, dados: bytes) -> None:
 
 
 def tomar(caminho) -> bytes | None:
-    """Bytes guardados do arquivo (e os solta); None = ler do disco (também se o arquivo foi regravado depois:
-    outro tamanho ou data). Espera a gravação pendente dele."""
+    """Bytes guardados do arquivo (e os solta, fora de manter()); None = ler do disco (também se o arquivo foi
+    regravado depois: outro tamanho ou data). Espera a gravação pendente dele."""
     esperar(caminho)
     with _trava:
-        e = _bytes.pop(_chave(caminho), None)
+        e = (_bytes.get if _estado.get("manter") else _bytes.pop)(_chave(caminho), None)
     return e[0] if e is not None and _marca(caminho) == e[1] else None
+
+
+def ja_gravado(caminho, dados: bytes) -> bool:
+    """O arquivo já tem estes bytes (guardados por guardar_bytes e não regravado depois)? — r37: a escala de cores
+    do SMath é a mesma do Word, no mesmo arquivo, e era regravada (160 no andaime)."""
+    esperar(caminho)
+    with _trava:
+        e = _bytes.get(_chave(caminho))
+    return e is not None and e[0] == dados and _marca(caminho) == e[1]
+
+
+@contextmanager
+def manter():
+    """Bloco em que tomar() não solta os bytes: o Word, o SMath e o PowerPoint do mesmo relatório leem as mesmas
+    figuras (r37: o SMath abria do disco as 800 do andaime, ~3 ms cada pelo antivírus: 2,5 s). No fim do bloco de
+    fora, todos os guardados saem (como soltar_bytes)."""
+    with _trava:
+        _estado["manter"] = _estado.get("manter", 0) + 1
+    try:
+        yield
+    finally:
+        with _trava:
+            _estado["manter"] -= 1
+            if not _estado["manter"]:
+                _bytes.clear()
 
 
 def soltar_bytes() -> None:

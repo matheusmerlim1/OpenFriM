@@ -117,9 +117,11 @@ def _legenda_formas(sh, leg: dict, x, y, h) -> None:
 
 def slide_analise(ap, titulo: str, cab: str, vistas: list[tuple[str, str]], leg: dict | None):
     """Um slide: título, linha do resultado, até 4 imagens (2×2) com legenda própria e a escala de cores à direita."""
+    import io
     from PIL import Image
     from pptx.enum.text import PP_ALIGN
     from pptx.util import Emu, Inches, Pt
+    from .png_fundo import tomar
     s = ap.slides.add_slide(ap.slide_layouts[5])          # só título
     s.shapes.title.text = titulo
     s.shapes.title.text_frame.paragraphs[0].font.size = Pt(26)
@@ -132,7 +134,8 @@ def slide_analise(ap, titulo: str, cab: str, vistas: list[tuple[str, str]], leg:
     leg_txt = Inches(0.3)
     for k, (nome, arq) in enumerate(vistas[:4]):
         cx, cy = x0 + (k % 2) * cw, y0 + (k // 2) * ch
-        with Image.open(arq) as im:
+        dados = tomar(str(arq))                           # r37: o PNG recém-gravado, da memória (sem antivírus)
+        with Image.open(io.BytesIO(dados) if dados else arq) as im:
             w, h = im.size
         esc = min((cw - Inches(0.1)) / w, (ch - leg_txt - Inches(0.05)) / h)
         lw, lh = int(w * esc), int(h * esc)
@@ -150,12 +153,13 @@ def legenda_png(leg: dict, arq, altura_px: int = 520) -> str:
     r26): os mesmos bytes."""
     from pathlib import Path
     from . import legenda_cache as LC
-    from .png_fundo import _escrever, guardar_bytes
+    from .png_fundo import _escrever, guardar_bytes, ja_gravado
     ch = LC.chave(leg, altura_px)
     dados = LC.ler(ch)
     if dados is not None:
-        _escrever(dados, Path(arq))
-        guardar_bytes(arq, dados)                      # o Word pega daqui (png_fundo.tomar)
+        if not ja_gravado(arq, dados):                 # r37: o mesmo arquivo do Word, no SMath: não regrava
+            _escrever(dados, Path(arq))
+            guardar_bytes(arq, dados)                  # o Word pega daqui (png_fundo.tomar)
         return str(arq)
     n = min(int(leg.get("n_cores") or 0) or 16, 24)
     cores = _cores(leg["mapa"], n)

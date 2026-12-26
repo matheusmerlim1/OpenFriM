@@ -140,6 +140,9 @@ def memo(j, nome: str, obj, fazer):
     return v
 
 
+ATORES_CHAVES = 16            # chaves guardadas por nome em atores() (r37); a mais antiga sai
+
+
 def atores(j, pl, nome: str, chave: tuple, fazer) -> None:
     """Atores que fazer() põe em pl, feitos uma vez por lote para a mesma chave (r36: marcas e rótulos das
     abraçadeiras refeitos em cada uma das 160 figuras do relatório do andaime, ~2,5 s). Na 2ª figura com a mesma
@@ -151,10 +154,15 @@ def atores(j, pl, nome: str, chave: tuple, fazer) -> None:
     memo = j.__dict__.setdefault("_memo_lote", {})
     sap = getattr(getattr(j, "proj", None), "sap", None)     # entrada do memo presa ao modelo, como as demais
     g = memo.get("atores:" + nome)
-    if g is not None and g[0] is sap and g[1] == chave:
-        for k, a in g[2]:
-            pl.add_actor(a, reset_camera=False, name=k, pickable=bool(a.GetPickable()), render=False)
-        return
+    if g is None or g[0] is not sap:
+        g = memo["atores:" + nome] = (sap, [])
+    feitos = g[1]                                           # r37: várias chaves (as vistas do PowerPoint se alternam)
+    for ch, lst in feitos:
+        if ch == chave:
+            for k, a in lst:
+                pl.add_actor(a, reset_camera=False, name=k, pickable=bool(a.GetPickable()), render=False)
+            return
     antes = dict(pl.renderer.actors)
     fazer()
-    memo["atores:" + nome] = (sap, chave, [(k, a) for k, a in pl.renderer.actors.items() if antes.get(k) is not a])
+    feitos.append((chave, [(k, a) for k, a in pl.renderer.actors.items() if antes.get(k) is not a]))
+    del feitos[:-ATORES_CHAVES]

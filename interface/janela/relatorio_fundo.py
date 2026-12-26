@@ -136,6 +136,11 @@ class Relatorio:
 
     def escrever(self) -> dict:
         """Os documentos (qualquer linha; figura adiada é desenhada na tela)."""
+        from nucleo import png_fundo as PF
+        with PF.manter():                                  # r37: as figuras recém-gravadas para os três documentos
+            return self._escrever()
+
+    def _escrever(self) -> dict:
         from nucleo import memoria_mc, relatorio_analise as R
         j, dados, saidas = self.j, self.dados, self.saidas
         feitos, n = {}, len(saidas)
