@@ -140,7 +140,8 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
     tab("JOINT RESTRAINT ASSIGNMENTS", [_linha(Joint=J(j), **dict(zip(("U1", "U2", "U3", "R1", "R2", "R3"),
                                                                       _SPS.restricao_exportada(m, j, r))))
                                         for j, r in sorted(m.restricoes.items()) if any(r)])
-    tab(_SPS.T_MOLAS, [_linha(**d) for d in _SPS.molas_s2k(m, J)])
+    from nucleo.molas_no import linhas_s2k as _molas_no            # molas de nó do SAP2000 (erros-15)
+    tab(_SPS.T_MOLAS, [_linha(**d) for d in _SPS.molas_s2k(m, J) + _molas_no(m, J)])
     from nucleo.concreto import s2k as _CO                         # aço, concreto e armadura (22/dez)
     for nome, linhas in _CO.tabelas_materiais(m, _linha):
         tab(nome, linhas)

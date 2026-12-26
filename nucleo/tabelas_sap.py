@@ -111,13 +111,16 @@ def tipo_projeto(proj, f) -> str:
 
 
 def _status(r) -> str:
+    from nucleo.normas.instavel import STATUS_SAP
+    if r.get("erro"):                                   # fa ≥ F'e (ASD 89/API): mensagem do SAP2000 (erros-15)
+        return STATUS_SAP
     return "No Messages" if r["razao"] <= 1.0 else "Overstressed"
 
 
 def aco_resumo(proj, aisc: dict):
     nm = next(iter(aisc.values()), {}).get("norma", "AISC 360-16")
-    lin = [[f, r["secao"], tipo_projeto(proj, f), _status(r), r["combo"], r["estacao"], r["razao"],
-            "PMM", r["eq"]] for f, r in sorted(aisc.items())]
+    lin = [[f, r["secao"], tipo_projeto(proj, f), _status(r), r["combo"], r["estacao"],
+            "" if r.get("erro") else r["razao"], "PMM", r["eq"]] for f, r in sorted(aisc.items())]
     return (f"Steel Design 1 - Summary Data - {nm}", ["Frame", "DesignSect", "DesignType", "Status", "Combo",
                                                        "Location (mm)", "Ratio", "RatioType", "Equation"], lin)
 

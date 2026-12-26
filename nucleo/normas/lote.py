@@ -246,6 +246,9 @@ def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> 
     for f, sc, _ in info:
         if sc in fora:
             out[f]["aviso_sap"] = AVISO_SAP
+    if norma in ("AISC ASD 1989", "API RP 2A-WSD"):     # fa ≥ F'e: sem razão, como o SAP2000 (erros-15)
+        from .instavel import marcar
+        marcar(out)
     if norma.startswith("AISC 360"):
         _cortante(out, itens, dados, metodo)
     if not isinstance(lams, dict):                   # com KL global o comprimento vem da flambagem, não do Lb do SAP

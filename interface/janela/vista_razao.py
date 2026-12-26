@@ -7,6 +7,7 @@ import numpy as np
 import pyvista as pv
 
 from interface.editor import fmt
+from nucleo.normas import instavel as IV
 from interface.janela import legenda_caixa as LC
 from interface.janela.constantes import FAIXAS_AISC, faixa_aisc
 
@@ -64,14 +65,14 @@ def desenhar_razao(j, pl, combo, pts, g, pts_s, elem_s, fs, tam, rot_p, rot_t) -
         for f, r in j._rotulos_razao:
             if f in pos:
                 rot_p.append(pos[f])
-                rot_t.append(f"{f}: {fmt(r, 2)}")
+                rot_t.append(f"{f}: {IV.texto(r, 2, fmt)}")
     elif j.ck_valores.isChecked():
         meio = pts_s[elem_s].mean(axis=1)
         raz = np.array([aisc.get(f, {}).get("razao", 0.0) for f in fs])
         for k in j._espalhar(meio, raz, 0.035 * tam):
             rot_p.append(meio[k])
-            rot_t.append(fmt(raz[k], 2) if raz[k] >= 0.005 else "0")
+            rot_t.append(IV.texto(raz[k], 2, fmt) if raz[k] >= 0.005 else "0")
     f_pior, pior = max(aisc.items(), key=lambda kv: kv[1]["razao"])
     cab = (f"Razão {pior.get('norma', 'AISC 360-16')} ({pior['metodo']}) — envoltória de "
-           f"{len(j.proj.combos_aco())} combinação(ões); máxima {fmt(pior['razao'], 2)} na barra {f_pior}")
+           f"{len(j.proj.combos_aco())} combinação(ões); máxima {IV.texto(pior, 2, fmt)} na barra {f_pior}")
     return cab, solidos is not None

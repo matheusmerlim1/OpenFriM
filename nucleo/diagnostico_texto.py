@@ -7,6 +7,12 @@ from __future__ import annotations
 from .idioma import t
 from .texto_br import num as _n
 
+
+def _raz(x: dict) -> str:
+    """Razão de um item do diagnóstico; barra instável da H1-1 (ASD 89/API) sem número, como o SAP2000 (erros-15)."""
+    from .normas import instavel
+    return instavel.ROTULO if x.get("tipo") == "barra" and x.get("erro") else _n(x["razao"])
+
 TIPOS = {"barra": "Barra", "cortante": "Barra (cortante)", "tubo": "Tubo", "abracadeira": "Abraçadeira",
          "flecha": "Flecha"}
 PLURAIS = {"barra": "barras", "cortante": "barra (cortante)", "tubo": "tubos", "abracadeira": "abraçadeiras",
@@ -49,7 +55,7 @@ def _veredito(diag: dict) -> str:
         cont[x["tipo"]] = cont.get(x["tipo"], 0) + 1
     partes = ", ".join(f"{n} {_tipo(tp, n)}" for tp, n in cont.items())
     return (f"A estrutura NÃO ATENDE: {len(fs)} item(ns) acima do limite ({partes}). Pior: {onde(p)}, razão "
-                    f"{_n(p['razao'])} na combinação {p['combo']} — {p['verificacao']}.")
+                    f"{_raz(p)} na combinação {p['combo']} — {p['verificacao']}.")
 
 
 def secoes(diag: dict, max_falhas: int = 30) -> list[tuple[str, list[str]]]:
@@ -64,7 +70,7 @@ def secoes(diag: dict, max_falhas: int = 30) -> list[tuple[str, list[str]]]:
     if fs:
         pars = []
         for x in fs[:max_falhas]:
-            pars.append(t(f"{t(TIPOS[x['tipo']])} — {onde(x)}: razão {_n(x['razao'])} ({x['combo']}). "
+            pars.append(t(f"{t(TIPOS[x['tipo']])} — {onde(x)}: razão {_raz(x)} ({x['combo']}). "
                           f"Falha por {t(x['verificacao'])}."))
             pars += [(f"   → {t(s['texto'])}") for s in x.get("sugestoes", [])]
         if len(fs) > max_falhas:

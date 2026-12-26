@@ -7,6 +7,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QTabWidget, QVBoxLayout, QWidget
 
 from nucleo.conversor_sap import expandir
+from nucleo.normas.instavel import ROTULO
 from nucleo.saida_sap import envoltoria_barras
 from interface.tabela_resultados import TabelaResultados
 
@@ -178,14 +179,15 @@ class PainelResultados(QWidget):
                 continue
             L = float(np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]]))
             e = env.get(f, {})
-            raz = aisc[f]["razao"] if f in aisc else ""
+            raz = (aisc[f]["razao"] if not aisc[f].get("erro") else ROTULO) if f in aisc else ""
             lin.append([f, b["secao"], round(L), qd, qp, *[e.get(k, 0.0) for k in ("P", "V2", "V3", "T", "M2", "M3")],
                         raz])
         ir = COL_BARRAS.index("Razão")
         _, cols, lin = converter_tabela(("", COL_BARRAS, lin), opc)
         self.t_barras.setHorizontalHeaderLabels(cols)
-        self.t_barras.preencher(lin, destaque=lambda i, j: j == ir and isinstance(lin[i][ir], float)
-                                and lin[i][ir] > 1)
+        self.t_barras.preencher(lin, destaque=lambda i, j: j == ir and (lin[i][ir] == ROTULO
+                                                                         or isinstance(lin[i][ir], float)
+                                                                         and lin[i][ir] > 1))
         txt = titulo or f"<b>{rod.combo}</b>"
         txt += (f" — {self.t_barras.rowCount()} barra(s), {self.t_nos.rowCount()} nó(s). Esforços = máximo absoluto "
                 f"ao longo da barra; cargas = resultante global da combinação (X/Y/Z). Unidades: "

@@ -99,7 +99,8 @@ def _detalhe_asd(doc, sec, E, Fy, L, r, d):
         doc.eq(f"C.m = {_n(cm, 2)}", "  (H1)")
         if fa >= min(Fex, Fey):
             doc.par(f"fa = {br(fa, 2)} MPa ≥ F'e = {br(min(Fex, Fey), 1)} MPa: a amplificação 1/(1 − fa/F'e) não existe "
-                    "(barra instável) → razão = 9,99 (convenção do programa: NÃO atende).", negrito=True)
+                    "(barra instável): sem razão — a verificação não prossegue, como no SAP2000 "
+                    "(\"Design can not proceed\"); NÃO atende.", negrito=True)
             return
         doc.eq(f"f.a/F.a + C.m*f.bx/((1 - f.a/F.ex')*F.bx) + C.m*f.by/((1 - f.a/F.ey')*F.by) = "
                f"{_n(fa, 2)}/{_n(Fa_, 1)} + {_n(cm, 2)}*{_n(fbx, 2)}/((1 - {_n(fa, 2)}/{_n(Fex, 1)})*{_n(Fbx_, 1)}) + "

@@ -1,0 +1,54 @@
+"""Molas de nó (JOINT SPRING ASSIGNMENTS 1 - UNCOUPLED do SAP2000) — erros-15. Antes a leitura do .$2k as
+ignorava ("mola(s) de nó ignorada(s)") e o nó ficava sem o apoio elástico: reações e deslocamentos diferentes dos do
+SAP2000. Agora m.molas_no = {junta: [U1 U2 U3 R1 R2 R3]} (N/mm, N·mm/rad, eixos globais) entra na malha como as molas
+das sapatas (nucleo/sapatas_molas: mod.molas, todos os motores), a reação da mola (−k·d) sai na tabela de reações
+(também em nó sem apoio, como no SAP2000) e o .$2k gravado leva a tabela de volta. Num GDL preso a mola não age
+(como no SAP2000: o apoio fixa o deslocamento). As linhas das sapatas com molas (tabela própria do programa) não
+entram aqui: são refeitas pelos dados da sapata."""
+from __future__ import annotations
+
+GDL = ("U1", "U2", "U3", "R1", "R2", "R3")
+SAP_PARA_MALHA = (0, 2, 1, 3, 5, 4)       # malha: X = U1, Y = U3, Z = −U2 (rigidez da mola não depende do sinal)
+
+
+def ler(m, T: dict, junta, fF: float = 1.0, fL: float = 1.0, aviso=lambda t: None) -> None:
+    """m.molas_no pela tabela do SAP2000 (sem as juntas das sapatas, lidas antes)."""
+    from nucleo.sapatas_s2k import T_MOLAS
+    m.molas_no = {}
+    for r in T.get(T_MOLAS, []) or []:
+        try:
+            j = junta(r["Joint"])
+        except (KeyError, ValueError, TypeError):
+            continue
+        if j not in m.juntas or j in getattr(m, "sapatas", {}):
+            continue
+        if str(r.get("CoordSys", "GLOBAL")).upper() not in ("GLOBAL", "LOCAL"):
+            aviso(f"mola do nó {r['Joint']} no sistema {r.get('CoordSys')} lida nos eixos globais")
+        k = [float(r.get(g, 0.0) or 0.0) * (fF / fL if n < 3 else fF * fL) for n, g in enumerate(GDL)]
+        if any(k):
+            m.molas_no[j] = k
+
+
+def linhas_s2k(m, nome_junta) -> list[dict]:
+    """Linhas da tabela do SAP2000 (N, mm)."""
+    return [{"Joint": nome_junta(j), "CoordSys": "GLOBAL", **dict(zip(GDL, map(float, k)))}
+            for j, k in sorted(getattr(m, "molas_no", {}).items()) if j in m.juntas]
+
+
+def aplicar(m, mod, mapa: dict) -> None:
+    """Soma em mod.molas / mapa["molas"] as molas dos GDL livres (depois das sapatas: mesmas listas)."""
+    for j, k in sorted(getattr(m, "molas_no", {}).items()):
+        if j not in mapa["juntas"]:
+            continue
+        n = mapa["juntas"][j]
+        presos = mod.nos[n - 1].restricao
+        for g_sap, kk in enumerate(k):
+            g = SAP_PARA_MALHA[g_sap]
+            if kk and not presos[g]:
+                mod.molas.append((n, g, float(kk)))
+                mapa["molas"].setdefault(n, []).append((g, float(kk)))
+
+
+def juntas_reacao(m) -> list:
+    """Juntas da tabela de reações: os apoios e os nós com mola (como no SAP2000)."""
+    return sorted(set(m.restricoes) | {j for j in getattr(m, "molas_no", {}) if j in m.juntas})

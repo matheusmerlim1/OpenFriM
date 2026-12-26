@@ -104,6 +104,7 @@ class ModeloSAP:
     grupos_fixacao: list = field(default_factory=list)   # grupos do painel Fixação (nucleo/carga_grupos.py)
     chumbadores: dict = field(default_factory=dict)   # junta → chumbador em concreto (nucleo/chumbadores.py)
     sapatas: dict = field(default_factory=dict)       # junta → sapata isolada (nucleo/sapatas.py)
+    molas_no: dict = field(default_factory=dict)      # junta → [k U1..R3] N/mm, N·mm/rad globais (nucleo/molas_no.py)
     fadiga: dict = field(default_factory=dict)        # blocos do espectro e categorias (nucleo/fadiga.py)
     tempo: dict = field(default_factory=dict)         # carimbos de criação (nucleo/linha_tempo.py)
 
