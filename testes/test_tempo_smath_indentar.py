@@ -10,7 +10,7 @@ import re
 import pytest
 
 from nucleo.smath import indentar as IN
-from nucleo.smath.relatorio import _indentar
+from nucleo.smath.regioes import _indentar
 
 
 def _antiga(xml: str) -> str:

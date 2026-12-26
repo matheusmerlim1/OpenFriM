@@ -32,7 +32,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 from .expressao import No, analisar
-from .regioes import _Regiao, _altura_texto, _como_unidade, _figura_b64, _grade, _indentar, _paragrafos
+from .regioes import _Regiao, _altura_texto, _como_unidade, _figura_b64, _grade, _paragrafos, gravar_indentado
 
 LARGURA_PAGINA = 750      # largura útil de uma A4 retrato com margens padrão
 ESPACO = 9                # espaço vertical entre regiões
@@ -325,6 +325,5 @@ class Relatorio:
         if caminho.suffix.lower() != ".sm":
             caminho = caminho.with_suffix(".sm")
         # O SMath não abre (folha vazia) XML sem a indentação que ele mesmo usa
-        texto = _indentar(self.xml())
-        caminho.write_text(texto, encoding="utf-8-sig")   # o SMath grava com BOM
+        gravar_indentado(caminho, self.xml())   # indentado e com BOM, as figuras fora da indentação (r43)
         return caminho

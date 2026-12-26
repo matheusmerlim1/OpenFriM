@@ -190,6 +190,19 @@ def _bloco_est(pr: dict, entradas: list):
     return _estrutura_arrays(pr, sl, np.zeros(len(sl), int), D, tra, nt), np.bincount(sl, minlength=len(pr["frames"]))
 
 
+_ZERO = np.zeros(())
+
+
+def compacto(a: np.ndarray) -> np.ndarray:
+    """O array, ou — se todo +0,0 (recalques, temperatura, Δw e cargas nodais de quase toda combinação) — uma vista
+    só de leitura de um zero (np.broadcast_to, 0 bytes) com a mesma forma e tipo. r43: a malha leve de cada
+    combinação guardava ~1,5 MB de zeros (galpão de 14 mil nós: ~100 MB nas 70 combinações). Os valores são os
+    mesmos, inclusive o sinal do zero (-0,0 fica como está); quem lê não percebe, e escrever nele dá erro."""
+    if a.dtype != np.float64 or not a.size or a.any() or np.signbit(a).any():
+        return a
+    return np.broadcast_to(_ZERO, a.shape)
+
+
 def cargas_distribuidas(pr: dict, est: dict | None, coef: np.ndarray, campo: str = "media",
                         _conta: bool = False) -> np.ndarray:
     """(m, 3) carga uniforme local de cada elemento — aplicar_barra (carga_trecho) + giro das abraçadeiras.
@@ -296,6 +309,8 @@ class MalhaLeve:
             from nucleo.molas_no import recalque_pela_mola
             recalque_pela_mola(mapa, F, pres, pr["restr"].reshape(-1, 6))
         self.F, self.pres, self.temp = F, pres, temp
+        for k in ("F", "pres", "temp", "w", "dw"):
+            setattr(self, k, compacto(getattr(self, k)))
         mapa["carga_perdida"] = perdida.tolist()
         mapa["recalques"] = len(cg["recalques"])
         self._modelo = None

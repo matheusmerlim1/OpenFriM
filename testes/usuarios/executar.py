@@ -150,6 +150,8 @@ def main(argv=None):
         pasta = a[a.index("--pasta") + 1]
     pos = [x for x in a if not x.startswith("--") and x != pasta]
     from testes.usuarios.perfis import PERFIS
+    from testes.usuarios.temporarias import limpar_antigas
+    limpar_antigas()                                      # r43: as de baterias mortas (processo dono não existe)
     rs = list(roteiros()) if pos[0] == "todos" else pos[0].split(",")
     ps = list(PERFIS) if len(pos) < 2 or pos[1] == "todos" else pos[1].split(",")
     for r in rs:
