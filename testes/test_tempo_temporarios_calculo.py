@@ -153,3 +153,19 @@ def test_nova_sem_dono_apaga_na_saida(tmp_path):
     from pathlib import Path
     p = Path(r.stdout.strip())
     assert p.name.startswith("openfrim_config_") and not p.exists()
+
+
+def test_sessao_do_pytest_nao_deixa_pasta():
+    """Uma sessão do pytest com o registro de erros instalado (falhas_graves.log aberto) apaga a pasta dela."""
+    import tempfile
+    from pathlib import Path
+    raiz = Path(tempfile.gettempdir())
+    antes = {p.name for p in raiz.glob("openfrim_teste_*")}
+    env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
+    codigo = ("import pytest, sys; rc = pytest.main(['-q', '-p', 'no:cacheprovider', "
+              "'testes/test_tempo_temporarios_calculo.py::test_pid_do_nome']); "
+              "import nucleo.registro_erros as R; R.instalar(); assert R._graves is not None; sys.exit(rc)")
+    r = subprocess.run([sys.executable, "-P", "-c", codigo], capture_output=True, text=True, env=env, cwd=os.getcwd())
+    assert r.returncode == 0, r.stdout[-500:] + r.stderr[-500:]
+    novas = {p.name for p in raiz.glob("openfrim_teste_*")} - antes
+    assert not novas

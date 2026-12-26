@@ -27,6 +27,23 @@ os.environ["OPENFRIM_TRABALHO"] = str(_SESSAO / "trabalho")
 os.environ["OPENFRIM_ERROS"] = str(_SESSAO / "erros")
 for _p in ("trabalho", "erros"):
     (_SESSAO / _p).mkdir()
+
+
+def _soltar_graves():
+    """Fecha o falhas_graves.log (registro_erros o deixa aberto para o faulthandler): aberto, o Windows não deixa
+    apagar a pasta erros/ da sessão. Registrado depois da pasta: roda antes do rmtree dela (atexit é LIFO)."""
+    import faulthandler
+    import sys
+    RE = sys.modules.get("nucleo.registro_erros")
+    g = getattr(RE, "_graves", None)
+    if g is not None:
+        faulthandler.disable()
+        g.close()
+        RE._graves = None
+
+
+import atexit  # noqa: E402
+atexit.register(_soltar_graves)
 _ANTIGOS = ("openfrim_teste_", "openfrim_trabalho_", "openfrim_erros_", "openfrim_config_")
 threading.Thread(target=_TC.limpar_orfas, kwargs=dict(idade_s=3600.0, prefixos=_ANTIGOS), daemon=True).start()
 # QT_QPA_PLATFORM=offscreen não acha fonte nenhuma sozinho: o texto saía com a métrica de reserva (~70 % mais largo
