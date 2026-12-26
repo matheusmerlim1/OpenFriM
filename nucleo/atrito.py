@@ -139,6 +139,11 @@ def resolver(base, aps: list[Apoio], rodar) -> tuple[list, list[str]]:
         # (arredondamento) e o solver devolvia deslocamento de 1e12 mm em vez do erro — o deslocamento absurdo
         # (≥ MECANISMO × tamanho do modelo) também é mecanismo
         d = getattr(r[-1], "desloc", None) if r else None
+        # erros-23: desde o erros-22 o solver resolve o mecanismo CARREGADO como o SAP2000 (aviso, GDL em
+        # .empurrados) em vez de parar — com apoio deslizando/levantando isso é o atrito que não segura
+        emp = sorted({i for p in r or [] for i in getattr(p, "empurrados", None) or []})
+        if emp and any(a.estado != "preso" for a in aps):
+            mecanismo(f"mecanismo carregado em {len(emp)} GDL")
         if d is not None and any(a.estado != "preso" for a in aps):
             dmax = float(np.abs(np.asarray(d, float)[:, :3]).max(initial=0.0))
             if not np.isfinite(dmax) or dmax >= limite:
