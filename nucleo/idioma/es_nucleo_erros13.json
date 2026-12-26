@@ -1,0 +1,15 @@
+{
+ "exato": {
+  "  (Apêndice B5: aba esbelta)": "  (Apéndice B5: ala esbelta)",
+  "  (Apêndice B5.2: largura efetiva das paredes esbeltas, f = 0,60·Fy)": "  (Apéndice B5.2: ancho efectivo de las paredes esbeltas, f = 0,60·Fy)",
+  "  (eixo principal fraco da cantoneira)": "  (eje principal débil del angular)",
+  "  (maior de L.x/r.x, L.y/r.y e da flexo-torção da E4 da AISC 360, como o SAP2000)": "  (mayor de L.x/r.x, L.y/r.y y del pandeo flexotorsional de la E4 de la AISC 360, como el SAP2000)",
+  "  (alma esbelta comprimida na largura efetiva, f = Fy)": "  (alma esbelta comprimida en el ancho efectivo, f = Fy)",
+  "1. Compressão — tensão admissível (AISC E2), como o SAP2000.": "1. Compresión — tensión admisible (AISC E2), como el SAP2000.",
+  "  (eixos principais w e z; Fy em ksi)": "  (ejes principales w y z; Fy en ksi)"
+ },
+ "modelos": {
+  "K*L/r = max(L.x/r.x, L.y/r.y) = {}": "K*L/r = max(L.x/r.x, L.y/r.y) = {0}",
+  "  ({}; sem compressão e M1/M2 = −1)": "  ({0}; sin compresión y M1/M2 = −1)"
+ }
+}

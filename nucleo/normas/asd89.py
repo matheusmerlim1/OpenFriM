@@ -179,8 +179,29 @@ def tubo_api(sec: Secao, E, Fy):
     return fy_ef, Fb, eq
 
 
+def razao_ponto(P, fa, fbx, fby, Fa_, Fbx_, Fby_, F06, Fex_, Fey_, cmx, cmy, tubo_api_=False):
+    """(razão, equação) de uma estação: H1-1/H1-2/H1-3 (API 6.20–6.22 no tubo) na compressão, H2-1 na tração (Fb ≥
+    0,60·Fy na 1ª — FLT não governa — ou só a flexão, como o SAP2000). Tensões já com o acréscimo de 1/3."""
+    if P < 0:                                            # compressão
+        if fa / Fa_ <= 0.15:
+            return fa / Fa_ + fbx / Fbx_ + fby / Fby_, ("6.22" if tubo_api_ else "H1-3")
+        if tubo_api_:
+            r1 = fa / Fa_ + cmx * fbx / ((1 - fa / Fex_) * Fbx_) if fa < Fex_ else 9.99
+            r2 = fa / F06 + fbx / Fbx_
+            return (r1, "6.20") if r1 >= r2 else (r2, "6.21")
+        r1 = (fa / Fa_ + cmx * fbx / ((1 - fa / Fex_) * Fbx_) + cmy * fby / ((1 - fa / Fey_) * Fby_)
+              if fa < min(Fex_, Fey_) else 9.99)
+        r2 = fa / F06 + fbx / Fbx_ + fby / Fby_
+        return (r1, "H1-1") if r1 >= r2 else (r2, "H1-2")
+    r = max(fa / F06 + fbx / max(Fbx_, F06) + fby / max(Fby_, F06), fbx / Fbx_ + fby / Fby_)
+    return r, ("6.21 (tração)" if tubo_api_ else "H2-1")
+
+
 def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estacoes: dict[str, list[dict]],
                     metodo: str = "", combos_13=(), cm: float = 0.85, api: bool = False, **_) -> Resultado:
+    if sec.forma in ("Box/Tube", "Angle", "Double Angle"):     # erros-13: como o SAP2000 (asd89_formas)
+        from .asd89_formas import verificar_barra as outras
+        return outras(sec, E, nu, Fy, L, estacoes, combos_13, cm, api)
     rx, ry = sec.rx, sec.ry
     tubo_api_ = api and sec.forma == "Pipe"
     fy_fa = Fy
@@ -213,25 +234,7 @@ def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estaco
             else:
                 fbx, fby = abs(p["M3"]) / sec.Sx, abs(p["M2"]) / (sec.Sy or 1e-9)
             Fa_, Fbx_, Fby_, F06 = Fa * k, Fbx * k, Fby * k, 0.60 * Fy * k
-            if P < 0:                                    # compressão
-                if fa / Fa_ <= 0.15:
-                    r, eq = fa / Fa_ + fbx / Fbx_ + fby / Fby_, ("6.22" if tubo_api_ else "H1-3")
-                else:
-                    if tubo_api_:
-                        Fe = Fex * k
-                        r1 = fa / Fa_ + cmx * fbx / ((1 - fa / Fe) * Fbx_) if fa < Fe else 9.99
-                        r2 = fa / F06 + fbx / Fbx_
-                        r, eq = (r1, "6.20") if r1 >= r2 else (r2, "6.21")
-                    else:
-                        Fex_, Fey_ = Fex * k, Fey * k
-                        r1 = (fa / Fa_ + cmx * fbx / ((1 - fa / Fex_) * Fbx_) + cmy * fby / ((1 - fa / Fey_) * Fby_)
-                              if fa < min(Fex_, Fey_) else 9.99)
-                        r2 = fa / F06 + fbx / Fbx_ + fby / Fby_
-                        r, eq = (r1, "H1-1") if r1 >= r2 else (r2, "H1-2")
-            else:                                        # tração: Fb ≥ 0,60·Fy na 1ª (FLT não governa) ou só a
-                r = max(fa / F06 + fbx / max(Fbx_, F06) + fby / max(Fby_, F06),   # flexão (como o SAP2000, H2-1)
-                        fbx / Fbx_ + fby / Fby_)
-                eq = "6.21 (tração)" if tubo_api_ else "H2-1"
+            r, eq = razao_ponto(P, fa, fbx, fby, Fa_, Fbx_, Fby_, F06, Fex * k, Fey * k, cmx, cmy, tubo_api_)
             if r > melhor.razao:
                 melhor = Resultado(r, eq, p["x"], combo, {
                     "fa": fa * (-1 if P < 0 else 1), "Fa": Fa_, "fbx": fbx, "Fbx": Fbx_, "fby": fby, "Fby": Fby_,

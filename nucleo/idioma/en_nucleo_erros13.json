@@ -1,0 +1,15 @@
+{
+ "exato": {
+  "  (Apêndice B5: aba esbelta)": "  (Appendix B5: slender leg)",
+  "  (Apêndice B5.2: largura efetiva das paredes esbeltas, f = 0,60·Fy)": "  (Appendix B5.2: effective width of the slender walls, f = 0.60·Fy)",
+  "  (eixo principal fraco da cantoneira)": "  (minor principal axis of the angle)",
+  "  (maior de L.x/r.x, L.y/r.y e da flexo-torção da E4 da AISC 360, como o SAP2000)": "  (largest of L.x/r.x, L.y/r.y and the flexural-torsional buckling of AISC 360 E4, as in SAP2000)",
+  "  (alma esbelta comprimida na largura efetiva, f = Fy)": "  (slender web in compression at its effective width, f = Fy)",
+  "1. Compressão — tensão admissível (AISC E2), como o SAP2000.": "1. Compression — allowable stress (AISC E2), as in SAP2000.",
+  "  (eixos principais w e z; Fy em ksi)": "  (principal axes w and z; Fy in ksi)"
+ },
+ "modelos": {
+  "K*L/r = max(L.x/r.x, L.y/r.y) = {}": "K*L/r = max(L.x/r.x, L.y/r.y) = {0}",
+  "  ({}; sem compressão e M1/M2 = −1)": "  ({0}; without compression and M1/M2 = −1)"
+ }
+}
