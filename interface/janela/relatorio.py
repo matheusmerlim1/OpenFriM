@@ -39,6 +39,9 @@ class RelatorioMixin(ImagensFiguraMixin):
         d = DialogoRelatorio(self, combos, VISTAS[3:], self.proj.pasta_trabalho / "relatorio", f"{nome} - relatório",
                              formatos or ("word", "smath", "pptx"), self._dados_relatorio(),
                              sem_analise=[c for c in todos if c and c not in combos], verificacoes=verifs)
+        from interface.janela.plotter_lote import reservar
+        from interface.temporizador import depois
+        depois(0, d, lambda: reservar(self))       # plotter das figuras criado enquanto o diálogo está aberto (r40)
         if d.exec() != QDialog.Accepted:
             return None
         self.cfg.setValue("relatorio/dados", json.dumps({k: v for k, v in d.dados().items() if k != "normas"},

@@ -122,6 +122,7 @@ class TabelaModelo(ComoTabelaWidget, QTableView):
         self.modelo.beginResetModel()
         self.modelo.linhas = [list(ln) for ln in linhas]
         self.modelo.endResetModel()
+        self._com_widgets = False                  # o reset tira as caixas (editores persistentes) das células
         self._adiadas = {}
         for i, ln in enumerate(self.modelo.linhas):
             for j, v in enumerate(ln):
@@ -149,6 +150,19 @@ class TabelaModelo(ComoTabelaWidget, QTableView):
 
     def setCellWidget(self, i: int, j: int, w) -> None:
         self.setIndexWidget(self.modelo.index(i, j), w)
+
+    def setIndexWidget(self, ix, w) -> None:  # noqa: N802 — nome do Qt
+        if w is not None:
+            self._com_widgets = True                   # caixa na célula: a largura vem do Qt (editor persistente)
+        super().setIndexWidget(ix, w)
+
+    def sizeHintForColumn(self, coluna: int) -> int:  # noqa: N802 — nome do Qt
+        """A mesma largura do Qt sem o sizeHint do delegado em cada uma das ~1 000 linhas (interface/tabela_largura,
+        r40); com alguma caixa na tabela, a do Qt (a caixa entra na largura)."""
+        if getattr(self, "_com_widgets", False) or not 0 <= coluna < self.modelo.columnCount():
+            return super().sizeHintForColumn(coluna)
+        from interface.tabela_largura import largura_coluna
+        return largura_coluna(self, coluna, self.modelo.texto)
 
     def _criar_adiada(self, i: int, j: int) -> None:
         v = self._adiadas.pop((i, j), None)

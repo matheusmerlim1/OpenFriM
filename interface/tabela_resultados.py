@@ -121,6 +121,13 @@ class TabelaResultados(ComoTabelaWidget, QTableView):
         from interface.tabela_colunas import ajustar
         ajustar(self)
 
+    def sizeHintForColumn(self, coluna: int) -> int:  # noqa: N802 — nome do Qt
+        """A mesma largura do Qt sem o sizeHint do delegado em cada uma das ~1 000 linhas (interface/tabela_largura)."""
+        if not 0 <= coluna < self.modelo.columnCount():
+            return super().sizeHintForColumn(coluna)
+        from interface.tabela_largura import largura_coluna
+        return largura_coluna(self, coluna, self.modelo.valor)
+
     def setHorizontalHeaderLabels(self, cols) -> None:
         self.modelo.colunas = list(cols)
         self.modelo.headerDataChanged.emit(Qt.Horizontal, 0, max(len(cols) - 1, 0))
