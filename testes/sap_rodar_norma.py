@@ -8,8 +8,8 @@ Regras (o SAP2000 é a referência; ele não pode aparecer na tela do usuário):
 - malha automática de 500 mm, o .sdb numa subpasta da cópia temporária (o original não é tocado);
 - AISC 360-16/22: SetPreference(3, 2.0) = ASD ou (3, 1.0) = LRFD.
 
-    python -P -m testes.sap_rodar_norma <modelo.$2k> <saida.json> "AISC 360-16" [ASD|LRFD] [C1]
-    (código "nenhum" = só a análise). Saída: {tabela: [registros]} (N, mm) com forças, deslocamentos, reações,
+    python -P -m testes.sap_rodar_norma <modelo.$2k> <saida.json> "AISC 360-16" [ASD|LRFD] [C1] [flamb]
+    [flamb] (código "nenhum" = só a análise; 6º argumento não vazio = também a flambagem). Saída: {tabela: [registros]} (N, mm) com forças, deslocamentos, reações,
     e todas as tabelas STEEL DESIGN da norma."""
 from __future__ import annotations
 
@@ -74,7 +74,7 @@ def _tabelas_conhecidas() -> set:
                                    "MATERIAL PROPERTIES 04 - DESIGN PROPERTIES", "LOAD PATTERN DEFINITIONS"}
 
 
-def _filho(s2k, saida, codigo, metodo, combo):
+def _filho(s2k, saida, codigo, metodo, combo, flamb=""):
     from nucleo.sap_api import SAP
     saida = Path(saida)
     pasta = Path(tempfile.mkdtemp(prefix="of_sap_"))
@@ -91,6 +91,14 @@ def _filho(s2k, saida, codigo, metodo, combo):
             m.SetModelIsLocked(False)
             for b in list(m.FrameObj.GetNameList(0, Array[String]([]))[2]):
                 m.FrameObj.SetAutoMesh(b, True, True, False, 0, MALHA_MM)
+            if flamb:                                       # flambagem com as cargas da combinação
+                from System import Double
+                r = m.RespCombo.GetCaseList(combo, 0, Array[s.S.eCNameType]([]), Array[String]([]),
+                                            Array[Double]([]))
+                nomes, fat = list(r[3]), list(r[4])
+                m.LoadCases.Buckling.SetCase("OF_FLAMB")
+                m.LoadCases.Buckling.SetLoads("OF_FLAMB", len(nomes), Array[String](["Load"] * len(nomes)),
+                                              Array[String](nomes), Array[Double](fat))
             (pasta / "sdb").mkdir()
             s.salvar(pasta / "sdb" / "m.sdb")
             m.Analyze.RunAnalysis()
@@ -98,6 +106,8 @@ def _filho(s2k, saida, codigo, metodo, combo):
             for k, nome in (("FORCAS", "ELEMENT FORCES - FRAMES"), ("DESLOC", "JOINT DISPLACEMENTS"),
                             ("REACOES", "JOINT REACTIONS")):
                 T[k] = [x for x in s.tabela(nome) if x.get("OutputCase") == combo]
+            if flamb:
+                T["FLAMB"] = [x for x in s.tabela("BUCKLING FACTORS") if x.get("OutputCase") == "OF_FLAMB"]
             for nome in ("FRAME LOADS - DISTRIBUTED", "FRAME LOADS - POINT"):   # como o SAP2000 leu as cargas
                 T[nome] = s.tabela(nome)
             if codigo != "nenhum":
@@ -119,14 +129,15 @@ def _filho(s2k, saida, codigo, metodo, combo):
     saida.write_text(json.dumps(T, ensure_ascii=False, indent=0), encoding="utf-8")
 
 
-def rodar(s2k, saida, codigo="AISC 360-16", metodo="ASD", combo="C1") -> dict:
-    """Valida e roda num processo filho com limite de 300 s; devolve as tabelas gravadas em `saida`."""
+def rodar(s2k, saida, codigo="AISC 360-16", metodo="ASD", combo="C1", flamb: str = "") -> dict:
+    """Valida e roda num processo filho com limite de 300 s; devolve as tabelas gravadas em `saida`. flamb não vazio:
+    também o caso de flambagem com as cargas da combinação (FLAMB = fatores)."""
     v = validar(s2k)
     if v["erros"]:
         raise ValueError("o .$2k não pode ir ao SAP2000: " + "; ".join(v["erros"][:8]))
     saida = Path(saida)
     cmd = [sys.executable, "-P", "-m", "testes.sap_rodar_norma", "--filho", str(s2k), str(saida), codigo, metodo,
-           combo]
+           combo, flamb]
     try:
         raiz = str(Path(__file__).resolve().parents[1])
         subprocess.run(cmd, timeout=LIMITE_S, check=True, cwd=raiz, env=dict(os.environ, PYTHONPATH=raiz))

@@ -30,6 +30,16 @@ def test_releases_parciais_iguais_ao_sap():
     assert d and max(v for v, _ in d.values()) < 1e-3, d          # antes: NotImplementedError ('TJ')
 
 
+def test_flambagem_com_releases_parciais_igual_ao_sap():
+    from nucleo.edicao.exportar_sap import escrever_s2k
+    from nucleo.projeto import Projeto
+    from testes.bateria_sap_erros21 import releases_parciais
+    with tempfile.TemporaryDirectory() as t:
+        pj = Projeto.abrir(escrever_s2k(releases_parciais(), Path(t) / "m.$2k", limpo=True), Path(t) / "p")
+        lam = [float(x) for x, _ in pj.rodar("C1", "flamb", "interno").modos][:3]
+    assert lam == pytest.approx(SAP["releases_parciais"]["lambda"], rel=1e-3)     # 24,79 / 88,4 / 108,9
+
+
 def test_ligacao_com_gdl_soltos():
     from nucleo.sap.geometria import _ligacao
     lg = _ligacao(("PJ", "TJ", "M3J"))
