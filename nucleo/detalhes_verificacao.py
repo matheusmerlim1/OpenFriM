@@ -175,8 +175,9 @@ def _parcelas_asd(r, d, sec, E, Fy) -> dict:
     total = r.get("razao", 0.0)
     if eq in ("H1-1", "6.20"):
         ta = _termo("Força normal", "fa/Fa", fa / Fa)
-        if total >= 9.99 - 1e-9:
-            termos = [_termo("Barra instável (fa ≥ F'e): convenção 9,99", "—", total)]
+        if r.get("erro"):                               # fa ≥ F'e: sem razão, como o SAP2000 (erros-15)
+            fe = min(d.get("Fex") or math.inf, d.get("Fey") or math.inf)
+            termos = [ta, _termo("Barra instável: fa ÷ menor F'e (≥ 1)", "fa/F'e", fa / fe if fe < math.inf else 0.0)]
         elif sec is not None and E and r.get("L"):
             fex = d.get("Fex") or 12 * math.pi ** 2 * E / (23 * (r["L"] / sec.rx) ** 2) * k
             fey = d.get("Fey") or 12 * math.pi ** 2 * E / (23 * (r["L"] / sec.ry) ** 2) * k
@@ -221,6 +222,8 @@ def _parcelas_asd(r, d, sec, E, Fy) -> dict:
     ent.append(("Acréscimo de 1/3 (carga ambiental)", "sim" if k > 1 else "não", ""))
     if Fy:
         ent.append(("Fy", Fy, "MPa"))
+    if r.get("erro"):
+        return {**_resultado(eq, formula, termos, total, ent, [r["erro"]]), "instavel": True}
     return _resultado(eq, formula, termos, total, ent)
 
 

@@ -37,7 +37,8 @@ def _por_secao(aisc: dict) -> list[list]:
     for f, r in aisc.items():
         if r["razao"] > pior.get(r["secao"], (-1, None))[0]:
             pior[r["secao"]] = (r["razao"], f)
-    return [[s, br(rz, 3), str(f), aisc[f]["combo"], "ATENDE" if rz <= 1 else "NÃO ATENDE"]
+    from nucleo.normas.instavel import texto                # fa ≥ F'e (ASD 89/API): sem número (erros-15)
+    return [[s, texto(aisc[f], 3, br), str(f), aisc[f]["combo"], "ATENDE" if rz <= 1 else "NÃO ATENDE"]
             for s, (rz, f) in sorted(pior.items(), key=lambda kv: -kv[1][0])]
 
 

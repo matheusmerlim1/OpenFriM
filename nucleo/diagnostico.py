@@ -16,6 +16,7 @@ from nucleo import diagnostico_sugestoes as SG
 from nucleo import projeto_rodadas as PR
 from nucleo.detalhes_barra import _sec_mat
 from nucleo.diagnostico_envoltoria import _b, _nome_barra, _nome_no, flechas, maximos, reacoes
+from nucleo.normas import instavel as IV
 
 LIMITE_ATENCAO = 0.90                    # razão a partir da qual a barra entra em "no limite"
 MAX_SUGESTOES = 20                       # barras (as piores) que recebem a busca de perfil no catálogo
@@ -80,7 +81,7 @@ def _sugestoes_barra(proj, f: int, r: dict, modo: str, pts: dict) -> list[dict]:
     p = SG.proximo_perfil(proj, f, r, pts)
     if p:
         out.append({"acao": "trocar_perfil", **p, "texto": f"trocar {r['secao']} por {p['perfil']} ({p['familia']}): "
-                    f"razão {_b(r['razao'], 2)} → {_b(p['razao'], 2)}, área +{_b(p['acrescimo'], 0)} %"})
+                    f"razão {IV.texto(r, 2, _b)} → {_b(p['razao'], 2)}, área +{_b(p['acrescimo'], 0)} %"})
     else:
         out.append({"acao": "trocar_perfil", "perfil": None, "texto": "nenhum perfil da mesma família do catálogo "
                     "passa com estes esforços: mudar de família (perfil mais alto/caixão) ou redistribuir a carga"})
@@ -102,7 +103,7 @@ def _falha_barra(proj, f: int, r: dict, pts: dict | None, sugerir: bool) -> dict
     c = classificar(r, sec, E, Fy)
     item = {"tipo": "barra", "barra": f, "nome": _nome_barra(proj.sap, f), "secao": r["secao"], "razao": r["razao"],
             "combo": r["combo"], "estacao": r["estacao"], "eq": r["eq"], "norma": r.get("norma", ""),
-            "modo": c["modo"], "verificacao": c["texto"],
+            "modo": c["modo"], "verificacao": c["texto"], "erro": r.get("erro", ""),
             "parcelas": [(t["nome"], t["valor"]) for t in c["parcelas"]["termos"]], "sugestoes": []}
     if sugerir:
         item["sugestoes"] = _sugestoes_barra(proj, f, r, c["modo"], pts if pts is not None else SG.estacoes_todas(proj, f))

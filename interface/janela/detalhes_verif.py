@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (QDialog, QHBoxLayout, QLabel, QPushButton, QScrol
                                QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget)
 
 from nucleo import detalhes_barra as DB
+from nucleo.normas import instavel as IV
 
 CORES_PARCELAS = ["#4e79a7", "#f28e2b", "#59a14f", "#e15759", "#b07aa1", "#9c755f"]
 
@@ -135,11 +136,14 @@ class PainelParcelas(QWidget):
 
     def mostrar(self, pc: dict, titulo: str = ""):
         tot = pc["total"]
-        self.lb_eq.setText(f"{titulo}{pc['equacao']}: {pc['formula']} = {_n(tot)}")
+        inst = bool(pc.get("instavel"))                    # fa ≥ F'e (ASD 89/API): sem razão (erros-15)
+        self.lb_eq.setText(f"{titulo}{pc['equacao']}: {pc['formula']} = {IV.ROTULO if inst else _n(tot)}")
+        if inst:
+            tot = sum(t["valor"] for t in pc["termos"])
         self.barra.definir(pc["termos"], tot)
         lin = [[t["nome"], t["expr"], t["valor"], f"{100 * t['valor'] / tot:.1f} %".replace(".", ",") if tot else "-"]
                for t in pc["termos"]]
-        lin.append(["Total (razão)", "", tot, "100,0 %" if tot else "-"])
+        lin.append(["Total (razão)", "", IV.ROTULO if inst else tot, "100,0 %" if tot and not inst else "-"])
         _preencher(self.t_termos, lin, [CORES_PARCELAS[k % len(CORES_PARCELAS)] for k in range(len(pc["termos"]))]
                    + [None])
         _preencher(self.t_ent, [[n, v, u] for n, v, u in pc["entradas"]])
@@ -178,9 +182,10 @@ class DialogoDetalhes(QDialog):
                f"L = {_n(i['L'], 0)} mm; nós {i['i']} → {i['j']}.")
         r = (d["norma"] or {}).get("resultado")
         if r:
-            txt += (f"\n{r.get('norma', '')} ({r.get('metodo', '')}): razão {_n(r['razao'])} — combinação {r['combo']}, "
+            txt += (f"\n{r.get('norma', '')} ({r.get('metodo', '')}): razão {IV.texto(r, 3, _n)} — "
+                    f"combinação {r['combo']}, "
                     f"estação {_n(r['estacao'], 0)} mm, equação {r['eq']}."
-                    + "".join(f"\n⚠ {r[k]}" for k in ("aviso", "aviso_sap") if r.get(k)))
+                    + "".join(f"\n⚠ {r[k]}" for k in ("erro", "aviso", "aviso_sap") if r.get(k)))
         self.lb_info.setText(txt)
         while self.abas.count():
             w = self.abas.widget(0)

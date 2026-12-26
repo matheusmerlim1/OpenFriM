@@ -302,12 +302,14 @@ class AnaliseMixin(EscolhaResultadoMixin):
         self._atualizar_painel_resultados()
         pior = max(aisc.items(), key=lambda kv: kv[1]["razao"])
         from interface.numero_tela import num                     # separador do idioma (UX A12)
+        from nucleo.normas import instavel as IV                   # fa ≥ F'e (ASD 89/API), como o SAP2000
         n_falha = sum(r["razao"] > 1 for r in aisc.values())
-        self.log(f"{pior[1].get('norma') or norma_do_modelo(self.proj.sap)}: maior razão {num(pior[1]['razao'])} "
+        self.log(f"{pior[1].get('norma') or norma_do_modelo(self.proj.sap)}: maior razão {IV.texto(pior[1], 3, num)} "
                  f"na barra {pior[0]} ({pior[1]['secao']}, "
                  f"{pior[1]['combo']}, {pior[1]['eq']}); {n_falha} barra(s) acima de 1,0")
         from nucleo.sap.props_sap import resumo_aviso_sap
-        for t in ("O que falha e o que fazer: botão Diagnóstico (aba 7 Resultados)." if n_falha else "",
+        falha = "O que falha e o que fazer: botão Diagnóstico (aba 7 Resultados)." if n_falha else ""
+        for t in (IV.resumo(aisc), falha,
                   DT.resumo_aviso(aisc), resumo_aviso_sap(aisc)):
             t and self.log(t)
         with sem_desenhar(self):                                  # a vista é desenhada 1× (eram 2)

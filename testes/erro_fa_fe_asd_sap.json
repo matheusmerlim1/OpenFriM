@@ -1,0 +1,230 @@
+{
+ "_fonte": "SAP2000 26, instância própria oculta, malha automática 500 mm, AISC-ASD89, combinação C1, trelica_u_param (testes/bateria_sap_modelos.py)",
+ "AISC-ASD89": {
+  "1": {
+   "Status": "No Messages",
+   "Ratio": 0.547537,
+   "ErrMsg": "No Messages",
+   "ffa": 49.695,
+   "Fa": 116.788,
+   "FeMajor": 1613.576,
+   "FeMinor": 253.214
+  },
+  "2": {
+   "Status": "No Messages",
+   "Ratio": 0.153466,
+   "ErrMsg": "No Messages",
+   "ffa": 1.488,
+   "Fa": 116.788,
+   "FeMajor": 1613.576,
+   "FeMinor": 253.214
+  },
+  "3": {
+   "Status": "See ErrMsg",
+   "Ratio": null,
+   "ErrMsg": "fa > Fe  (ASD H1); Design can not proceed",
+   "ffa": 122.625,
+   "Fa": 81.98,
+   "FeMajor": 559.18,
+   "FeMinor": 87.668
+  },
+  "4": {
+   "Status": "No Messages",
+   "Ratio": 0.702123,
+   "ErrMsg": "No Messages",
+   "ffa": 80.63,
+   "Fa": 116.788,
+   "FeMajor": 1613.576,
+   "FeMinor": 253.214
+  },
+  "5": {
+   "Status": "No Messages",
+   "Ratio": 0.589754,
+   "ErrMsg": "No Messages",
+   "ffa": 51.328,
+   "Fa": 116.788,
+   "FeMajor": 1613.576,
+   "FeMinor": 253.214
+  },
+  "6": {
+   "Status": "Overstressed",
+   "Ratio": 1.352667,
+   "ErrMsg": "No Messages",
+   "ffa": 74.589,
+   "Fa": 81.98,
+   "FeMajor": 559.18,
+   "FeMinor": 87.668
+  },
+  "7": {
+   "Status": "No Messages",
+   "Ratio": 0.740218,
+   "ErrMsg": "No Messages",
+   "ffa": 91.285,
+   "Fa": 116.788,
+   "FeMajor": 1613.576,
+   "FeMinor": 253.214
+  },
+  "8": {
+   "Status": "No Messages",
+   "Ratio": 0.809206,
+   "ErrMsg": "No Messages",
+   "ffa": 81.413,
+   "Fa": 116.788,
+   "FeMajor": 1613.576,
+   "FeMinor": 253.214
+  },
+  "9": {
+   "Status": "No Messages",
+   "Ratio": 0.379954,
+   "ErrMsg": "No Messages",
+   "ffa": 25.13,
+   "Fa": 81.98,
+   "FeMajor": 559.18,
+   "FeMinor": 87.668
+  },
+  "10": {
+   "Status": "No Messages",
+   "Ratio": 0.738345,
+   "ErrMsg": "No Messages",
+   "ffa": 91.313,
+   "Fa": 116.788,
+   "FeMajor": 1613.576,
+   "FeMinor": 253.214
+  },
+  "11": {
+   "Status": "No Messages",
+   "Ratio": 0.8217,
+   "ErrMsg": "No Messages",
+   "ffa": 81.495,
+   "Fa": 116.788,
+   "FeMajor": 1613.576,
+   "FeMinor": 253.214
+  },
+  "12": {
+   "Status": "No Messages",
+   "Ratio": 0.365491,
+   "ErrMsg": "No Messages",
+   "ffa": 25.001,
+   "Fa": 81.98,
+   "FeMajor": 559.18,
+   "FeMinor": 87.668
+  },
+  "13": {
+   "Status": "No Messages",
+   "Ratio": 0.698661,
+   "ErrMsg": "No Messages",
+   "ffa": 80.67,
+   "Fa": 116.788,
+   "FeMajor": 1613.576,
+   "FeMinor": 253.214
+  },
+  "14": {
+   "Status": "No Messages",
+   "Ratio": 0.587672,
+   "ErrMsg": "No Messages",
+   "ffa": 51.2,
+   "Fa": 116.788,
+   "FeMajor": 1613.576,
+   "FeMinor": 253.214
+  },
+  "15": {
+   "Status": "Overstressed",
+   "Ratio": 1.016325,
+   "ErrMsg": "No Messages",
+   "ffa": 74.811,
+   "Fa": 81.98,
+   "FeMajor": 559.18,
+   "FeMinor": 87.668
+  },
+  "16": {
+   "Status": "No Messages",
+   "Ratio": 0.566101,
+   "ErrMsg": "No Messages",
+   "ffa": 49.617,
+   "Fa": 116.788,
+   "FeMajor": 1613.576,
+   "FeMinor": 253.214
+  },
+  "17": {
+   "Status": "No Messages",
+   "Ratio": 0.150489,
+   "ErrMsg": "No Messages",
+   "ffa": 1.53,
+   "Fa": 116.788,
+   "FeMajor": 1613.576,
+   "FeMinor": 253.214
+  },
+  "18": {
+   "Status": "See ErrMsg",
+   "Ratio": null,
+   "ErrMsg": "fa > Fe  (ASD H1); Design can not proceed",
+   "ffa": 122.431,
+   "Fa": 81.98,
+   "FeMajor": 559.18,
+   "FeMinor": 87.668
+  },
+  "19": {
+   "Status": "Overstressed",
+   "Ratio": 1.173905,
+   "ErrMsg": "No Messages",
+   "ffa": 34.894,
+   "Fa": 56.178,
+   "FeMajor": 1146.389,
+   "FeMinor": 56.178
+  },
+  "20": {
+   "Status": "No Messages",
+   "Ratio": 0.67931,
+   "ErrMsg": "No Messages",
+   "ffa": 44.621,
+   "Fa": 112.687,
+   "FeMajor": 1276.755,
+   "FeMinor": 224.51
+  },
+  "21": {
+   "Status": "No Messages",
+   "Ratio": 0.293401,
+   "ErrMsg": "No Messages",
+   "ffa": 15.337,
+   "Fa": 112.687,
+   "FeMajor": 1276.755,
+   "FeMinor": 224.51
+  },
+  "22": {
+   "Status": "No Messages",
+   "Ratio": 0.013511,
+   "ErrMsg": "No Messages",
+   "ffa": 0.654,
+   "Fa": 112.687,
+   "FeMajor": 1276.755,
+   "FeMinor": 224.51
+  },
+  "23": {
+   "Status": "No Messages",
+   "Ratio": 0.297817,
+   "ErrMsg": "No Messages",
+   "ffa": 15.064,
+   "Fa": 112.687,
+   "FeMajor": 1276.755,
+   "FeMinor": 224.51
+  },
+  "24": {
+   "Status": "No Messages",
+   "Ratio": 0.661775,
+   "ErrMsg": "No Messages",
+   "ffa": 44.636,
+   "Fa": 112.687,
+   "FeMajor": 1276.755,
+   "FeMinor": 224.51
+  },
+  "25": {
+   "Status": "Overstressed",
+   "Ratio": 1.138664,
+   "ErrMsg": "No Messages",
+   "ffa": 34.877,
+   "Fa": 56.178,
+   "FeMajor": 1146.389,
+   "FeMinor": 56.178
+  }
+ }
+}
