@@ -9,9 +9,9 @@ Barra grega (Fiber) NÃO: como U simples ficaria com mesa (18 mm) mais grossa qu
 
 SAP2000 26 (instância própria oculta, malha 500 mm, AISC 360-16 ASD pref. 3 = 2,0) no pórtico da erros-10 com cada
 perfil (erro_u_enrijecido_sap.json): reações, deslocamentos, esforços e λ ≤ 0,2 %; razões da canaleta e do square hss
-≤ 0,05 %. Razões do Ue: 10–13 % ABAIXO do SAP2000 (xfail): o SAP2000 trata o U fora da biblioteca como SOLDADO na
-mesa não compacta (λr = 0,95·√(kc·E/(0,7·Fy)), kc = 4/√(h/tw) — 23,1 × 28,4 no Ue 300) — mudaria também o U do galpão
-(pendente, decisão do usuário)."""
+≤ 0,05 %. Razões do Ue: eram 10–13 % ABAIXO do SAP2000 — o SAP2000 trata o U fora da biblioteca como SOLDADO na mesa
+não compacta (λr = 0,95·√(kc·E/(0,7·Fy)), kc = 4/√(h/tw) — 23,1 × 28,4 no Ue 300); erros-12: igual ao SAP2000 nas
+normas AISC/ASD 89/API (test_erro_u_soldado_sap; o galpão, pela NBR, não muda)."""
 import json
 from pathlib import Path
 
@@ -55,12 +55,25 @@ def test_razoes_iguais_ao_sap2000(tmp_path, nome):
     assert dif < 0.0005, f"{nome}: razão {dif:.3%} na barra {onde}"
 
 
-@pytest.mark.xfail(strict=True, reason="mesa não compacta do U fora da biblioteca: λr de perfil soldado no SAP2000")
 @pytest.mark.parametrize("nome", ["ue300", "ue150"])
 def test_razoes_ue_iguais_ao_sap2000(tmp_path, nome):
     s = SAP[nome]
     of = {"razoes": BU.razoes_of(_portico_u(s["perfil"], s["f"]), tmp_path)}
-    assert BU.diferencas(of, s)["razao"][0] < 0.005
+    dif, onde = BU.diferencas(of, s)["razao"]
+    assert dif < 0.0005, f"{nome}: razão {dif:.3%} na barra {onde}"
+
+
+@pytest.mark.parametrize("nome", ["ue300", "ue150"])
+def test_razoes_ue_asd89_api_iguais_ao_sap2000(tmp_path, nome):
+    """ASD 89 e API RP 2A: Qs da mesa esbelta do U soldado (Apêndice B5), como o SAP2000 (erro_u_soldado_sap.json;
+    antes 1,4–4,4 % abaixo)."""
+    from testes import bateria_sap_erros11 as B
+    s = SAP[nome]
+    for cod, sap in json.loads(Path(__file__).with_name("erro_u_soldado_sap.json").read_text(
+            encoding="utf-8"))[nome].items():
+        of = B.razoes(_portico_u(s["perfil"], s["f"]), tmp_path / cod.replace(" ", "_"), cod)
+        dif, onde = B.pior(of, {b: v["razao"] for b, v in sap.items()})
+        assert dif < 0.0005, f"{nome} {cod}: {dif:.3%} na barra {onde}"
 
 
 def test_ue_como_u_simples_sem_as_dobras():

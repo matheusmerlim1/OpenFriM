@@ -78,7 +78,9 @@ def test_ficha_detalhes_e_memoria_com_h3_6(pj):
 
 
 def test_so_aisc_e_dnv_verificam_o_tubo_retangular(pj):
-    assert _res(pj, "NBR 8800:2008") == {} and _res(pj, "AISC ASD 1989") == {}
+    """NBR 8800 não verifica o tubo retangular; AISC ASD 89 / API desde a erros-13 (asd89_formas, como o SAP2000)."""
+    assert _res(pj, "NBR 8800:2008") == {}
+    assert all(r["eq"].startswith(("H1", "H2")) for r in _res(pj, "AISC ASD 1989").values())
     rl = _res(pj, "AISC 360-16", "LRFD")
     ra = _res(pj, "AISC 360-16", "ASD")
     assert all(rl[f]["razao"] < ra[f]["razao"] for f in ra)

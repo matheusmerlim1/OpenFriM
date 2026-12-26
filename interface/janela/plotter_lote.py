@@ -152,7 +152,11 @@ def atores(j, pl, nome: str, chave: tuple, fazer) -> None:
         fazer()
         return
     memo = j.__dict__.setdefault("_memo_lote", {})
-    feitos = memo.setdefault("atores:" + nome, [])      # r37: várias chaves (as vistas do PowerPoint se alternam)
+    sap = getattr(getattr(j, "proj", None), "sap", None)     # entrada do memo presa ao modelo, como as demais
+    g = memo.get("atores:" + nome)
+    if g is None or g[0] is not sap:
+        g = memo["atores:" + nome] = (sap, [])
+    feitos = g[1]                                           # r37: várias chaves (as vistas do PowerPoint se alternam)
     for ch, lst in feitos:
         if ch == chave:
             for k, a in lst:

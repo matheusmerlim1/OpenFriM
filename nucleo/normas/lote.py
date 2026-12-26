@@ -21,7 +21,9 @@ import numpy as np
 from .aisc360_16 import Resultado
 
 # formas verificadas só pela AISC 360 (e pela DNV, que usa as resistências dela): tubo retangular (aisc_tubo_ret)
-FORMAS_SO_AISC = {"AISC 360": ("Box/Tube",), "DNV-OS-C": ("Box/Tube",)}
+FORMAS_SO_AISC = {"AISC 360": ("Box/Tube",), "DNV-OS-C": ("Box/Tube",),
+                  "AISC ASD": ("Box/Tube", "Angle", "Double Angle"),   # ASD 89/API como o SAP2000 (erros-13)
+                  "API RP 2": ("Box/Tube", "Angle", "Double Angle")}
 _SEG: dict = {}             # id(estrutura) → (estrutura, frames, ini, fim, posição de cada frame, segmento da estação)
 
 

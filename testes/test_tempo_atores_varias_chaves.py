@@ -36,5 +36,5 @@ def test_chaves_limitadas(j, tmp_path):  # noqa: F811
         off = PL.novo(j, (200, 150))
         for k in range(PL.ATORES_CHAVES + 5):
             PL.atores(j, off, "x", (k,), lambda: None)
-        assert [c for c, _ in j._memo_lote["atores:x"]] == [(k,) for k in range(5, PL.ATORES_CHAVES + 5)]
+        assert [c for c, _ in j._memo_lote["atores:x"][1]] == [(k,) for k in range(5, PL.ATORES_CHAVES + 5)]
         PL.devolver(j, off)

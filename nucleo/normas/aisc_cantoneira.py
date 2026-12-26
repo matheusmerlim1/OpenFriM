@@ -93,20 +93,28 @@ def compressao(sec, E, Fy, L, rz, G=None, eixos=None) -> tuple[float, dict]:
     return Fcr * Ae, dc
 
 
-def flexao(sec, E, Fy, Lb, Cb, I, S, maior: bool, rz) -> tuple[float, dict]:
+def flexao(sec, E, Fy, Lb, Cb, I, S, maior: bool, rz, edicao: int = 16) -> tuple[float, dict]:
+    """F10 no eixo principal maior (maior=True) ou menor. AISC 360-22 (edicao=22), cantoneira de abas iguais, como o
+    SAP2000 26 (erros-12, medido: Mc no eixo maior ≈ 0,65–0,70 × o da 360-16, razão 7,4 % abaixo): Mcr =
+    0,46·E·b²·t²·Cb/Lb e, na F10-2/F10-3, My = Fy × o módulo elástico do eixo geométrico (S33); F10-1 = 1,5·My
+    principal."""
     My = Fy * S
     Mn, eq = 1.5 * My, "F10-1"
     if maior:
         t = min(sec.tf, sec.tw)
-        if abs(sec.d - sec.bf) <= 1e-6 * sec.d:
+        if edicao >= 22 and abs(sec.d - sec.bf) <= 1e-6 * sec.d:
+            My = Fy * sec.Sx
+            Mcr = 0.46 * E * sec.d ** 2 * t ** 2 * Cb / Lb
+        elif abs(sec.d - sec.bf) <= 1e-6 * sec.d:
             Mcr = 9 * E * sec.A * rz * t * Cb / (8 * Lb)
         else:
             Iz = sec.A * rz ** 2
             Mcr = 4.9 * E * Iz * Cb / Lb ** 2 * math.sqrt(0.052 * (Lb * t / rz) ** 2)
-        Mltb = min((1.92 - 1.17 * math.sqrt(My / Mcr)) * My, 1.5 * My) if My / Mcr <= 1 else \
+        Mltb = min((1.92 - 1.17 * math.sqrt(My / Mcr)) * My, Mn) if My / Mcr <= 1 else \
             (0.92 - 0.17 * Mcr / My) * Mcr
         if Mltb < Mn:
             Mn, eq = Mltb, "F10-2" if My / Mcr <= 1 else "F10-3"
+        My = Fy * S
     lam = max(sec.d / sec.tw, sec.bf / sec.tf)
     lp, lr = 0.54 * math.sqrt(E / Fy), 0.91 * math.sqrt(E / Fy)
     if lam > lp:
@@ -116,7 +124,8 @@ def flexao(sec, E, Fy, Lb, Cb, I, S, maior: bool, rz) -> tuple[float, dict]:
     return Mn, {"eq": eq, "My": My, "I": I, "S": S}
 
 
-def verificar(sec, E: float, nu: float, Fy: float, L: float, estacoes: dict, fator, resultado, cb) -> object:
+def verificar(sec, E: float, nu: float, Fy: float, L: float, estacoes: dict, fator, resultado, cb,
+              edicao: int = 16) -> object:
     """Razão máxima (H2-1 nos eixos principais) da cantoneira; fator(k) = 1/Ω ou φ; resultado = classe
     Resultado; cb = função Cb(momentos, L) de aisc360_16."""
     (Iw, Sw, nw), (Iz, Sz, nz) = principais(sec, getattr(sec, "I23", 0.0))
@@ -130,7 +139,7 @@ def verificar(sec, E: float, nu: float, Fy: float, L: float, estacoes: dict, fat
     for combo, pts in estacoes.items():
         Mw_x = [(p["x"], p["M2"] * nw[0] + p["M3"] * nw[1]) for p in pts]
         Cb = min(cb(Mw_x, L), 1.5)                   # F10: Cb ≤ 1,5 (o SAP2000 limita assim)
-        Mnw, dw = flexao(sec, E, Fy, L, Cb, Iw, Sw, True, rz)
+        Mnw, dw = flexao(sec, E, Fy, L, Cb, Iw, Sw, True, rz, edicao)
         Mcw = fator("b") * Mnw
         for p, (_, mw) in zip(pts, Mw_x):
             P = p["P"]

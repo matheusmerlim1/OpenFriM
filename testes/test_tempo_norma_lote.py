@@ -91,7 +91,7 @@ def _antigo(sap, combos, norma, metodo, opc):
             continue
         s = sap.secoes[b["secao"]]
         if str(s.get("Shape", "")) not in FORMAS_VERIFICADAS + (("Angle",) if norma.startswith("AISC 360") or "14762" in norma
-                                                                 else ()):
+                                                                 else ()) + LT.FORMAS_SO_AISC.get(norma[:8], ()):
             continue
         mat = sap.materiais[s["Material"]]
         L = float(np.linalg.norm(sap.juntas[b["j"]] - sap.juntas[b["i"]]))

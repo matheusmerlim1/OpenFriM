@@ -35,11 +35,30 @@ KSI = 6.894757          # MPa por ksi
 POL = 25.4              # mm por polegada
 
 
-def fa_aisc(E, Fy, klr):
-    Cc = math.sqrt(2 * math.pi**2 * E / Fy)
+def fa_aisc(E, Fy, klr, Q: float = 1.0):
+    """E2-1/E2-2; com Q < 1 (seção esbelta) a A-B5-11 do Apêndice B5: Cc' = √(2π²E/(Q·Fy)), Fa × Q."""
+    Cc = math.sqrt(2 * math.pi**2 * E / (Q * Fy))
     if klr < Cc:
-        return (1 - klr**2 / (2 * Cc**2)) * Fy / (5 / 3 + 3 / 8 * klr / Cc - klr**3 / (8 * Cc**3)), "E2-1"
+        return Q * (1 - klr**2 / (2 * Cc**2)) * Fy / (5 / 3 + 3 / 8 * klr / Cc - klr**3 / (8 * Cc**3)), \
+            ("E2-1" if Q == 1 else "A-B5-11")
     return 12 * math.pi**2 * E / (23 * klr**2), "E2-2"
+
+
+def klr_u(sec: Secao, E, nu, L) -> float:
+    """Esbeltez da compressão: a maior de K·L/r nos dois eixos e, no U, a equivalente da flambagem por flexo-torção
+    π·√(E/Fe) (Fe da E4 da AISC 360 com Fex, Fey pelos K·L e Fez com K_torção·L) — como o SAP2000 26 (erros-12:
+    pilares curtos de U com Fa até 9 % acima do dele; o KL/r do U paramétrico da treliça, 63,8 × 65,0)."""
+    klr = max(sec.kx * L / sec.rx, sec.ky * L / sec.ry)
+    if sec.forma != "Channel" or not sec.A:
+        return klr
+    kt = max(sec.kx, sec.ky) * sec.kz              # K da torção: o do pórtico (nos casos medidos Kx = Ky)
+    G = E / (2 * (1 + nu))
+    Fex = math.pi**2 * E / (sec.kx * L / sec.rx) ** 2
+    ro2 = sec.xo**2 + (sec.Ix + sec.Iy) / sec.A
+    H = 1 - sec.xo**2 / ro2
+    Fez = (math.pi**2 * E * sec.Cw / (kt * L) ** 2 + G * sec.J) / (sec.A * ro2)
+    Fexz = (Fex + Fez) / (2 * H) * (1 - math.sqrt(1 - 4 * Fex * Fez * H / (Fex + Fez) ** 2))
+    return max(klr, math.pi * math.sqrt(E / Fexz))
 
 
 def _fe(E, klr):
@@ -72,6 +91,28 @@ def cm_eixos(xs, m3s, m2s, cm: float) -> tuple[float, float]:
     return out[0], out[1]
 
 
+def qs_u(sec: Secao, Fy) -> float:
+    """Apêndice B5 (A-B5-1 a A-B5-4): Qs da mesa esbelta do U, como o SAP2000 26 (erros-12, medido em 12 U
+    paramétricos). U SOLDADO (fora da biblioteca, Secao.soldado): b/t entre 95/√(Fy/kc) e 176/√(Fy/kc) →
+    1,293 − 0,00309·(b/t)·√(Fy/kc), acima → 26 200·kc/(Fy·(b/t)²); kc = 4,05/(h/t)^0,46 se h/t > 70, senão 1,0
+    (h = d − 2·tf). Laminado: 95/√Fy a 176/√Fy → 1,415 − 0,00437·(b/t)·√Fy, acima → 20 000/(Fy·(b/t)²). Fy em ksi.
+    O SAP2000 aplica o Qs nas tensões de flexão (0,60·Fy·Qs); 1,0 fora do U ou com a mesa não esbelta."""
+    if sec.forma != "Channel" or not sec.tf:
+        return 1.0
+    fk, bt = Fy / KSI, sec.bf / sec.tf
+    if sec.soldado:
+        ht = (sec.d - 2 * sec.tf) / sec.tw
+        kc = 4.05 / ht**0.46 if ht > 70 else 1.0
+        x = bt * math.sqrt(fk / kc)
+        if x <= 95:
+            return 1.0
+        return 1.293 - 0.00309 * x if x < 176 else 26200 * kc / (fk * bt**2)
+    x = bt * math.sqrt(fk)
+    if x <= 95:
+        return 1.0
+    return 1.415 - 0.00437 * x if x < 176 else 20000 / (fk * bt**2)
+
+
 def fb_x_asd(sec: Secao, E, Fy, Lb, Cb):
     fk = Fy / KSI
     if sec.forma == "Pipe":
@@ -81,8 +122,10 @@ def fb_x_asd(sec: Secao, E, Fy, Lb, Cb):
     Af = sec.bf * sec.tf
     Lc = min(76 * sec.bf / POL / math.sqrt(fk), 20000 / ((sec.d / Af * POL) * fk)) * POL
     if Lb <= Lc:
-        if sec.forma == "Channel":
-            return 0.60 * Fy, "F1-5"
+        if sec.forma == "Channel":                   # mesa não compacta (b = bf): F1-3, como o SAP2000 (erros-12)
+            if 65 / math.sqrt(fk) < lam <= 95 / math.sqrt(fk) and sec.d / sec.tw <= 640 / math.sqrt(fk):
+                return Fy * (0.79 - 0.002 * lam * math.sqrt(fk)), "F1-3"
+            return 0.60 * Fy * qs_u(sec, Fy), "F1-5"
         if compacta:
             return 0.66 * Fy, "F1-1"
         if lam <= 95 / math.sqrt(fk):
@@ -90,7 +133,7 @@ def fb_x_asd(sec: Secao, E, Fy, Lb, Cb):
         return 0.60 * Fy, "F1-5"
     f18 = 12e3 * Cb / (Lb * sec.d / Af) * KSI
     if sec.forma == "Channel":
-        return min(f18, 0.60 * Fy), "F1-8"
+        return min(f18, 0.60 * Fy * qs_u(sec, Fy)), "F1-8"
     h = sec.d - 2 * sec.tf
     rT = math.sqrt((sec.tf * sec.bf**3 / 12) / (sec.bf * sec.tf + h * sec.tw / 6))
     lr = Lb / rT
@@ -110,7 +153,7 @@ def fb_y_asd(sec: Secao, Fy):
     if sec.forma == "Pipe":
         return (0.66 if sec.d / sec.tw <= 3300 / fk else 0.60) * Fy, "F3"
     if sec.forma == "Channel":
-        return 0.60 * Fy, "F2-2"
+        return 0.60 * Fy * qs_u(sec, Fy), "F2-2"
     lam = sec.bf / (2 * sec.tf)
     if lam <= 65 / math.sqrt(fk):
         return 0.75 * Fy, "F2-1"
@@ -136,14 +179,36 @@ def tubo_api(sec: Secao, E, Fy):
     return fy_ef, Fb, eq
 
 
+def razao_ponto(P, fa, fbx, fby, Fa_, Fbx_, Fby_, F06, Fex_, Fey_, cmx, cmy, tubo_api_=False):
+    """(razão, equação) de uma estação: H1-1/H1-2/H1-3 (API 6.20–6.22 no tubo) na compressão, H2-1 na tração (Fb ≥
+    0,60·Fy na 1ª — FLT não governa — ou só a flexão, como o SAP2000). Tensões já com o acréscimo de 1/3."""
+    if P < 0:                                            # compressão
+        if fa / Fa_ <= 0.15:
+            return fa / Fa_ + fbx / Fbx_ + fby / Fby_, ("6.22" if tubo_api_ else "H1-3")
+        if tubo_api_:
+            r1 = fa / Fa_ + cmx * fbx / ((1 - fa / Fex_) * Fbx_) if fa < Fex_ else 9.99
+            r2 = fa / F06 + fbx / Fbx_
+            return (r1, "6.20") if r1 >= r2 else (r2, "6.21")
+        r1 = (fa / Fa_ + cmx * fbx / ((1 - fa / Fex_) * Fbx_) + cmy * fby / ((1 - fa / Fey_) * Fby_)
+              if fa < min(Fex_, Fey_) else 9.99)
+        r2 = fa / F06 + fbx / Fbx_ + fby / Fby_
+        return (r1, "H1-1") if r1 >= r2 else (r2, "H1-2")
+    r = max(fa / F06 + fbx / max(Fbx_, F06) + fby / max(Fby_, F06), fbx / Fbx_ + fby / Fby_)
+    return r, ("6.21 (tração)" if tubo_api_ else "H2-1")
+
+
 def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estacoes: dict[str, list[dict]],
                     metodo: str = "", combos_13=(), cm: float = 0.85, api: bool = False, **_) -> Resultado:
+    if sec.forma in ("Box/Tube", "Angle", "Double Angle"):     # erros-13: como o SAP2000 (asd89_formas)
+        from .asd89_formas import verificar_barra as outras
+        return outras(sec, E, nu, Fy, L, estacoes, combos_13, cm, api)
     rx, ry = sec.rx, sec.ry
     tubo_api_ = api and sec.forma == "Pipe"
     fy_fa = Fy
     if tubo_api_:
         fy_fa, Fb_tubo, eq_tubo = tubo_api(sec, E, Fy)
-    Fa, eq_a = fa_aisc(E, fy_fa, max(sec.kx * L / rx, sec.ky * L / ry))
+    klr = klr_u(sec, E, nu, L)
+    Fa, eq_a = fa_aisc(E, fy_fa, klr, qs_u(sec, Fy))
     Fex, Fey = _fe(E, sec.kx * L / rx), _fe(E, sec.ky * L / ry)
     if tubo_api_:
         Fby, eq_y = Fb_tubo, eq_tubo
@@ -169,31 +234,13 @@ def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estaco
             else:
                 fbx, fby = abs(p["M3"]) / sec.Sx, abs(p["M2"]) / (sec.Sy or 1e-9)
             Fa_, Fbx_, Fby_, F06 = Fa * k, Fbx * k, Fby * k, 0.60 * Fy * k
-            if P < 0:                                    # compressão
-                if fa / Fa_ <= 0.15:
-                    r, eq = fa / Fa_ + fbx / Fbx_ + fby / Fby_, ("6.22" if tubo_api_ else "H1-3")
-                else:
-                    if tubo_api_:
-                        Fe = Fex * k
-                        r1 = fa / Fa_ + cmx * fbx / ((1 - fa / Fe) * Fbx_) if fa < Fe else 9.99
-                        r2 = fa / F06 + fbx / Fbx_
-                        r, eq = (r1, "6.20") if r1 >= r2 else (r2, "6.21")
-                    else:
-                        Fex_, Fey_ = Fex * k, Fey * k
-                        r1 = (fa / Fa_ + cmx * fbx / ((1 - fa / Fex_) * Fbx_) + cmy * fby / ((1 - fa / Fey_) * Fby_)
-                              if fa < min(Fex_, Fey_) else 9.99)
-                        r2 = fa / F06 + fbx / Fbx_ + fby / Fby_
-                        r, eq = (r1, "H1-1") if r1 >= r2 else (r2, "H1-2")
-            else:                                        # tração: Fb ≥ 0,60·Fy na 1ª (FLT não governa) ou só a
-                r = max(fa / F06 + fbx / max(Fbx_, F06) + fby / max(Fby_, F06),   # flexão (como o SAP2000, H2-1)
-                        fbx / Fbx_ + fby / Fby_)
-                eq = "6.21 (tração)" if tubo_api_ else "H2-1"
+            r, eq = razao_ponto(P, fa, fbx, fby, Fa_, Fbx_, Fby_, F06, Fex * k, Fey * k, cmx, cmy, tubo_api_)
             if r > melhor.razao:
                 melhor = Resultado(r, eq, p["x"], combo, {
                     "fa": fa * (-1 if P < 0 else 1), "Fa": Fa_, "fbx": fbx, "Fbx": Fbx_, "fby": fby, "Fby": Fby_,
                     "Cb": Cb, "Cm": cmx, "Cmy": cmy, "acrescimo_1_3": k > 1, "eq_Fa": eq_a, "eq_Fbx": eq_x,
                     "eq_Fby": eq_y, "Fy_local": fy_fa, "Fex": Fex * k, "Fey": Fey * k,
-                    "KLr": max(sec.kx * L / rx, sec.ky * L / ry), "Kx": sec.kx, "Ky": sec.ky})
+                    "KLr": klr, "Kx": sec.kx, "Ky": sec.ky})
     return melhor
 
 
@@ -208,7 +255,8 @@ def preparar_lote(sec: Secao, E, nu, Fy, L, metodo: str = "", combos_13=(), cm: 
     fy_fa = Fy
     if tubo_api_:
         fy_fa, Fb_tubo, _eq = tubo_api(sec, E, Fy)
-    Fa = fa_aisc(E, fy_fa, max(sec.kx * L / rx, sec.ky * L / ry))[0]
+    klr = klr_u(sec, E, nu, L)
+    Fa = fa_aisc(E, fy_fa, klr, qs_u(sec, Fy))[0]
     Fex, Fey = _fe(E, sec.kx * L / rx), _fe(E, sec.ky * L / ry)
     Fby = Fb_tubo if tubo_api_ else fb_y_asd(sec, Fy)[0]
     tubo = 1.0 if sec.forma == "Pipe" and not sec.conjunto else 0.0

@@ -16,10 +16,16 @@ import pytest
 from testes import bateria_sap_erros11 as B
 
 SAP = json.loads(Path(__file__).with_name("bateria_sap_erros11.json").read_text(encoding="utf-8"))
-# formas que o programa ainda não verifica pela ASD 89/API (o SAP2000 verifica): tubo retangular, L, 2L — pendente
-SEM_ASD = ("balanco_tubo_ret", "portico_tubo_ret", "box_mistos", "trelica_l", "trelica_2l")
-# U paramétrico na ASD 89: Fa do SAP2000 0,7 % menor (KL/r 65,0 × 63,8 com o mesmo r22) — causa não achada
-TOL = {"trelica_u_param": 0.005}
+# tubo retangular, L e 2L verificados pela ASD 89/API desde a erros-13 (nucleo/normas/asd89_formas.py)
+SEM_ASD = ()
+# U paramétrico na ASD 89: Fa do SAP2000 0,7 % menor (KL/r 65,0 × 63,8) — era a flambagem por flexo-torção do U, que
+# o SAP2000 considera no K·L/r (asd89.klr_u, erros-12): 0,37 % → 0,03 %
+# erros-13, pendentes: tubo 300×150 com tf 3 < tw 6 e as duas paredes esbeltas (box_mistos K4: S efetivo do SAP2000
+# não reproduzido — ASD 89 1,0 % abaixo, API 3,1 % acima); L e 2L: o SAP2000 tem a estação do MEIO da barra (L/2)
+# além dos nós da malha e o momento máximo do vão cai nela (0,3–0,5 %)
+TOL = {("box_mistos", "AISC-ASD89"): 0.011, ("box_mistos", "API RP2A-WSD2014"): 0.032,
+       ("trelica_l", "AISC-ASD89"): 0.003, ("trelica_l", "API RP2A-WSD2014"): 0.003,
+       ("trelica_2l", "AISC-ASD89"): 0.005, ("trelica_2l", "API RP2A-WSD2014"): 0.005}
 
 
 @pytest.mark.parametrize("nome", list(B.CASOS))
@@ -41,7 +47,7 @@ def test_k_dos_pilares_igual_ao_sap2000(nome):
 def test_razoes_iguais_ao_sap2000(tmp_path, nome, codigo):
     of = B.razoes(B.CASOS[nome](), tmp_path, codigo)
     dif, onde = B.pior(of, SAP[nome]["razoes"][codigo])
-    assert dif < TOL.get(nome, 0.0005), f"{nome} {codigo}: {dif:.3%} na barra {onde}"
+    assert dif < TOL.get((nome, codigo), 0.0005), f"{nome} {codigo}: {dif:.3%} na barra {onde}"
 
 
 def test_k_abaco_casos_conhecidos():
