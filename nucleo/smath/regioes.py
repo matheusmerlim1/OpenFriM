@@ -76,3 +76,30 @@ def _indentar(xml: str) -> str:
     cabecalho = xml.split("<worksheet", 1)[0].strip()
     xml = re.sub(r">\s+<", "><", xml)
     return cabecalho + "\n" + bonito(xml.encode("utf-8"))
+
+
+_RAW = re.compile(r'(<raw format="png" encoding="base64">)([^<]*)(</raw>)')
+_MARCA = re.compile(r"@@openfrim-figura-(\d+)@@")
+
+
+def gravar_indentado(caminho, xml: str) -> None:
+    """Grava _indentar(xml) com BOM (como o SMath) — r43: o base64 das figuras (~40 MB no galpão grande, quase todo o
+    arquivo) sai do XML antes da indentação e volta só na gravação, pedaço a pedaço. A indentação (re.sub, árvore
+    do expat, lista de linhas, join) e a codificação deixam de copiar as figuras ~6 vezes. Mesmo arquivo, byte a
+    byte (o base64 não tem ">", "<", "&" nem espaço; a marca é texto que a indentação não muda)."""
+    figs: list[str] = []
+    if "@@openfrim-figura-" in xml:                          # a marca já está no texto: como antes
+        with open(caminho, "w", encoding="utf-8-sig") as f:
+            f.write(_indentar(xml))
+        return
+
+    def tirar(m):
+        figs.append(m.group(2))
+        return f"{m.group(1)}@@openfrim-figura-{len(figs) - 1}@@{m.group(3)}"
+    leve = _RAW.sub(tirar, xml)
+    del xml
+    partes = _MARCA.split(_indentar(leve))
+    del leve
+    with open(caminho, "w", encoding="utf-8-sig") as f:      # o mesmo de Path.write_text (fim de linha do sistema)
+        for k, parte in enumerate(partes):
+            f.write(figs[int(parte)] if k % 2 else parte)
