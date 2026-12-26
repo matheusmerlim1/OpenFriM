@@ -13,10 +13,13 @@ import math
 
 from PySide6.QtWidgets import QStyledItemDelegate
 
+from nucleo import idioma as _idioma
+
 
 def _sep(s: str) -> str:
-    from nucleo.idioma import decimal
-    return s.replace(".", decimal())
+    """Ponto → separador do idioma atual (o módulo já importado: o 'from … import' a cada número passava pelo
+    gancho de import do shiboken, ~1 µs, e a tabela de resultados formata milhares por ajuste)."""
+    return s.replace(".", _idioma.decimal())
 
 
 def num(v, casas: int = 3) -> str:
