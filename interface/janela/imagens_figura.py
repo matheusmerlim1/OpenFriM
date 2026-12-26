@@ -167,6 +167,7 @@ class ImagensFiguraMixin:
     def _imagens_pptx(self, pasta, combos: list[str], vistas: list[str]) -> list[dict]:
         """Imagens do PowerPoint: cada resultado de cada combinação de 4 ângulos (superior, frontal, perspectiva,
         isométrica), sem cabeçalho nem legenda na imagem — o texto e a escala de cores vão como peças editáveis."""
+        from nucleo import legenda_processo as LP
         from nucleo.pptx_analises import ANGULOS, TAMANHO_IMAGEM
         pasta = Path(pasta)
         pasta.mkdir(parents=True, exist_ok=True)
@@ -180,6 +181,7 @@ class ImagensFiguraMixin:
                 info = self.ultima_imagem
                 out.append({"titulo": f"{c} — {v}", "cab": info.get("cab", ""), "vistas": vis,
                             "legenda": info.get("legenda")})
+                LP.antecipar_analise(out[-1])               # r39: a escala em PNG, noutro processo, já
         return out
 
     def imagens_memoria(self, pasta, combos: list[str], vistas: list[str], **kw) -> dict:

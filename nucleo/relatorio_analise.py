@@ -348,5 +348,6 @@ def gerar_pptx(proj: Projeto, saida, res: list[dict], imagens: list[tuple[str, s
     saida.parent.mkdir(parents=True, exist_ok=True)
     from nucleo.idioma.documentos import traduzir_pptx
     traduzir_pptx(ap)                                  # outro idioma (nucleo/idioma); português: nada
-    ap.save(str(saida))
+    from .pptx_salvar import salvar
+    salvar(ap, str(saida))                             # r39: fotos sem o zlib de novo (as partes iguais)
     return saida

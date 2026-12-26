@@ -55,12 +55,10 @@ def codificar(imagem) -> bytes:
 
 
 def _marca(caminho):
-    """(tamanho, data) do arquivo; None = não existe. stat não abre o arquivo (sem passar pelo antivírus)."""
-    try:
-        st = os.stat(caminho)
-    except OSError:
-        return None
-    return st.st_size, st.st_mtime_ns
+    """(tamanho, data) do arquivo; None = não existe. Sem abrir o arquivo (r39: nucleo/estado_arquivo — o os.stat do
+    Windows abre e fecha o arquivo; ~3 900 consultas no relatório do andaime)."""
+    from .estado_arquivo import marca
+    return marca(caminho)
 
 
 def guardar_bytes(caminho, dados: bytes) -> None:

@@ -107,6 +107,9 @@ class Relatorio:
             j.imagem_analise = self._figura(j.imagem_analise)
         pilha.enter_context(PL.lote(j))                    # figuras do Word e do PowerPoint: um plotter por tamanho
         pilha.enter_context(LC.ativa(CD.pasta(j.proj)))    # escalas de cores iguais: do cache (r26)
+        if "word" in saidas or "smath" in saidas:          # escalas em PNG desenhadas noutro processo (r39)
+            from nucleo import legenda_processo as LP
+            pilha.enter_context(LP.antecipadas(len(self.combos) * len(self.vistas)))
         self.varias = j._verificar_normas(dados, pilha, saidas, self.analise)   # normas do relatório (21/dez)
         if dados.get("verificar") and not getattr(j, "aisc", None) and "word" in saidas \
                 and R.tem(dados.get("conteudo"), "desloc"):
@@ -137,8 +140,14 @@ class Relatorio:
     def escrever(self) -> dict:
         """Os documentos (qualquer linha; figura adiada é desenhada na tela)."""
         from nucleo import png_fundo as PF
+        from nucleo.smath import figuras_antes as FA
         with PF.manter():                                  # r37: as figuras recém-gravadas para os três documentos
-            return self._escrever()
+            try:
+                if "smath" in self.saidas and "word" in self.saidas:   # r39: fotos do SMath durante o Word
+                    FA.antecipar(self.analises)
+                return self._escrever()
+            finally:
+                FA.soltar()
 
     def _escrever(self) -> dict:
         from nucleo import memoria_mc, relatorio_analise as R
