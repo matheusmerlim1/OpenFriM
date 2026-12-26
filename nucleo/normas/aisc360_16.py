@@ -18,7 +18,9 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from . import aisc_h1 as H1
+from .aisc_esbeltez import _area_efetiva_alma, _largura_efetiva, _laminado, lr_mesa
 
+REEXPORTADOS = (_largura_efetiva,)                  # passo a passo (nucleo.passo.aisc) lê por aqui
 OMEGA = {"t": 1.67, "c": 1.67, "b": 1.67, "v": 1.67, "v_laminado_I": 1.50}
 PHI = {"t": 0.90, "c": 0.90, "b": 0.90, "v": 0.90, "v_laminado_I": 1.00}
 
@@ -53,6 +55,7 @@ class Secao:
     kz: float = 1.0            # torção / flexo-torção e flambagem lateral com torção (FLT)
     composto: dict | None = None   # perfil composto (General com as partes): CompostoDados (nucleo.normas.composto)
     dis: float = 0.0           # dupla cantoneira: afastamento entre as costas (mm)
+    soldado: bool = False      # U fora da biblioteca do SAP2000: mesa como perfil SOLDADO (Tab. B4.1b caso 11)
 
     @property
     def rx(self):
@@ -87,6 +90,7 @@ class Secao:
             eo = 3 * bp**2 * tf / (6 * bp * tf + h * tw)
             xbar = (2 * b * tf * b / 2 + (d - 2 * tf) * tw * tw / 2) / (2 * b * tf + (d - 2 * tf) * tw)
             sec.xo = eo + (xbar - tw / 2)
+            sec.soldado = not _laminado(s)
         return sec
 
 
@@ -101,20 +105,6 @@ class Resultado:
 
 def _fcr_flexao(Fy, Fe):
     return Fy * 0.658 ** (Fy / Fe) if Fy / Fe <= 2.25 else 0.877 * Fe
-
-
-def _area_efetiva_alma(sec: Secao, E, Fy, Fcr):
-    """E7.1: largura efetiva da alma esbelta (elemento enrijecido), c1 = 0,18, c2 = 1,31."""
-    if sec.forma not in ("I/Wide Flange", "Channel"):
-        return sec.A
-    h = sec.d - 2 * sec.tf
-    lam = h / sec.tw
-    lr = 1.49 * math.sqrt(E / Fy)
-    if lam <= lr * math.sqrt(Fy / Fcr):
-        return sec.A
-    Fel = (1.31 * lr / lam) ** 2 * Fy
-    be = h * (1 - 0.18 * math.sqrt(Fel / Fcr)) * math.sqrt(Fel / Fcr)
-    return sec.A - (h - be) * sec.tw
 
 
 def compressao(sec: Secao, E, G, Fy, L) -> tuple[float, dict]:
@@ -179,7 +169,7 @@ def flexao_forte(sec: Secao, E, G, Fy, Lb, Cb) -> tuple[float, dict]:
         Mltb1, eq = math.pi**2 * E / (Lb / rts) ** 2 * math.sqrt(1 + 0.078 * jc * (Lb / rts) ** 2) * sec.Sx, "F2-3"
     Mltb = Mp if eq == "F2-1" else min(Mp, Cb * Mltb1)      # FLT com Cb = 1 (Mltb1) × Cb, limitada a Mp
     # flambagem local da mesa (F3)
-    lp, lr = 0.38 * math.sqrt(E / Fy), 1.0 * math.sqrt(E / Fy)
+    lp, lr = 0.38 * math.sqrt(E / Fy), lr_mesa(sec, E, Fy)
     Mflb = Mp
     if lam_f > lp:
         if lam_f <= lr:
@@ -203,7 +193,7 @@ def flexao_fraca(sec: Secao, E, Fy) -> tuple[float, dict]:
     if sec.forma == "Pipe":
         return flexao_forte(eixo_fraco(sec), E, 0, Fy, 0, 1)
     lam = sec.bf / sec.tf if sec.forma == "Channel" else sec.bf / (2 * sec.tf)
-    lp, lr = 0.38 * math.sqrt(E / Fy), 1.0 * math.sqrt(E / Fy)
+    lp, lr = 0.38 * math.sqrt(E / Fy), lr_mesa(sec, E, Fy)
     Mp = min(Fy * sec.Zy, 1.6 * Fy * sec.Sy)
     if lam <= lp:
         return Mp, {"eq": "F6-1"}

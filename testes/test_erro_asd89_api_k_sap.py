@@ -18,8 +18,9 @@ from testes import bateria_sap_erros11 as B
 SAP = json.loads(Path(__file__).with_name("bateria_sap_erros11.json").read_text(encoding="utf-8"))
 # formas que o programa ainda não verifica pela ASD 89/API (o SAP2000 verifica): tubo retangular, L, 2L — pendente
 SEM_ASD = ("balanco_tubo_ret", "portico_tubo_ret", "box_mistos", "trelica_l", "trelica_2l")
-# U paramétrico na ASD 89: Fa do SAP2000 0,7 % menor (KL/r 65,0 × 63,8 com o mesmo r22) — causa não achada
-TOL = {"trelica_u_param": 0.005}
+# U paramétrico na ASD 89: Fa do SAP2000 0,7 % menor (KL/r 65,0 × 63,8) — era a flambagem por flexo-torção do U, que
+# o SAP2000 considera no K·L/r (asd89.klr_u, erros-12): 0,37 % → 0,03 %
+TOL = {}
 
 
 @pytest.mark.parametrize("nome", list(B.CASOS))

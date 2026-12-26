@@ -136,14 +136,24 @@ def flambagem_asd(doc, sec, E, nu, Fy, L, Cb, acrescimo=False, api=False) -> dic
             _eq(doc, f"F.xe = 2*C*E*t/D = 2*0.3*{_n(E, 0)}/{_n(dt, 1)} = {_n(0.6 * E / dt, 1)}'MPa", "  (6.2.2-3)")
             _eq(doc, f"F.y' = min(F.xe, F.xc) = {_n(fy_fa, 1)}'MPa", "  (Fy usado em Fa)")
     klr = max(Lx / sec.rx, Ly / sec.ry)
-    Cc = math.sqrt(2 * math.pi**2 * E / fy_fa)
     _eq(doc, f"K*L/r = max(L.x/r.x, L.y/r.y) = max({_n(Lx, 0)}/{_n(sec.rx, 2)}, {_n(Ly, 0)}/{_n(sec.ry, 2)}) = "
              f"{_n(klr, 1)}")
-    _eq(doc, f"C.c = sqrt(2*pi^2*E/F.y) = sqrt(2*pi^2*{_n(E, 0)}/{_n(fy_fa, 1)}) = {_n(Cc, 1)}")
-    Fa, eq_a = S.fa_aisc(E, fy_fa, klr)
-    if eq_a == "E2-1":
-        _eq(doc, f"F.a = (1 - (K*L/r)^2/(2*C.c^2))*F.y/(5/3 + 3/8*(K*L/r)/C.c - (K*L/r)^3/(8*C.c^3)) = {_n(Fa, 1)}'MPa",
-               "  (E2-1, KL/r < Cc)")
+    Q = S.qs_u(sec, Fy)
+    if sec.forma == "Channel":
+        klr_ft = S.klr_u(sec, E, nu, L)
+        if klr_ft > klr:
+            _eq(doc, f"K*L/r = pi*sqrt(E/F.e) = {_n(klr_ft, 1)}",
+                "  (flexo-torção do U: Fe da E4 da AISC 360 com o K do pórtico, como o SAP2000)")
+            klr = klr_ft
+        if Q < 1:
+            _eq(doc, f"Q = Q.s = {_n(Q, 4)}", "  (Apêndice B5: mesa esbelta do U fora da biblioteca do SAP2000, como "
+                "perfil soldado)" if sec.soldado else "  (Apêndice B5: mesa esbelta do U laminado)")
+    Cc = math.sqrt(2 * math.pi**2 * E / (Q * fy_fa))
+    _eq(doc, f"C.c = sqrt(2*pi^2*E/(Q*F.y)) = sqrt(2*pi^2*{_n(E, 0)}/({_n(Q, 4)}*{_n(fy_fa, 1)})) = {_n(Cc, 1)}")
+    Fa, eq_a = S.fa_aisc(E, fy_fa, klr, Q)
+    if eq_a in ("E2-1", "A-B5-11"):
+        _eq(doc, f"F.a = Q*(1 - (K*L/r)^2/(2*C.c^2))*F.y/(5/3 + 3/8*(K*L/r)/C.c - (K*L/r)^3/(8*C.c^3)) = "
+                 f"{_n(Fa, 1)}'MPa", f"  ({eq_a}, KL/r < Cc)")
     else:
         _eq(doc, f"F.a = 12*pi^2*E/(23*(K*L/r)^2) = {_n(Fa, 1)}'MPa", "  (E2-2, KL/r ≥ Cc)")
     Fex, Fey = S._fe(E, Lx / sec.rx), S._fe(E, Ly / sec.ry)
@@ -178,6 +188,8 @@ def flambagem_asd(doc, sec, E, nu, Fy, L, Cb, acrescimo=False, api=False) -> dic
         _eq(doc, f"F.bx = {_n(Fbx, 1)}'MPa", f"  ({eqx}, ≤ 0,60·Fy)" if Lz > Lc else f"  ({eqx})")
         Fby, eqy = S.fb_y_asd(sec, Fy)
         _eq(doc, f"F.by = {_n(Fby, 1)}'MPa", f"  ({eqy})")
+        if sec.forma == "Channel" and Q < 1:
+            doc.par("U com mesa esbelta: tensões admissíveis de flexão × Qs (0,60·Fy·Qs), como o SAP2000.")
         out["Fbx"], out["Fby"] = Fbx * k, Fby * k
     if k > 1:
         doc.par("Combinação com carga ambiental de projeto: tensões admissíveis × 4/3 (A5.2 / API 6.1.2).")

@@ -1,0 +1,55 @@
+"""Esbeltez local das mesas e da alma de I e U na AISC 360 como o SAP2000 26 dimensiona (erros-12): U fora da
+biblioteca AISC16M = perfil SOLDADO (Tab. B4.1a caso 2 e B4.1b caso 11, com kc) e mesas esbeltas na compressão
+(E7.1, largura efetiva). Funções usadas por nucleo.normas.aisc360_16 e pelo passo a passo (nucleo.passo.aisc)."""
+from __future__ import annotations
+
+import math
+
+
+def _laminado(s: dict) -> bool:
+    """U da biblioteca AISC16M do SAP2000 (FromFile): laminado. Os demais (catálogo fora da biblioteca, paramétrico,
+    Meus perfis…) o SAP2000 26 dimensiona como SOLDADOS na mesa não compacta (erros-12, medido)."""
+    from nucleo.edicao.exportar_sap import da_biblioteca
+    try:
+        return da_biblioteca(str(s.get("Perfil") or s.get("SectionName") or ""), s)
+    except (KeyError, OSError, ValueError):
+        return True
+
+
+def lr_mesa(sec, E, Fy) -> float:
+    """λr da mesa não compacta na flexão em torno do eixo forte (Tab. B4.1b): laminado 1,0·√(E/Fy) (caso 10);
+    U SOLDADO 0,95·√(kc·E/FL), FL = 0,7·Fy, kc = 4/√(h/tw) entre 0,35 e 0,76 (caso 11) — como o SAP2000: o U fora
+    da biblioteca (Ue 300: 23,1 × 28,3) dava razões 10–15 % abaixo das dele (erros-12)."""
+    if not sec.soldado:
+        return 1.0 * math.sqrt(E / Fy)
+    h = sec.d - 2 * sec.tf
+    kc = min(max(4 / math.sqrt(h / sec.tw), 0.35), 0.76)
+    return 0.95 * math.sqrt(kc * E / (0.7 * Fy))
+
+
+def _largura_efetiva(b, lam, lr, c1, c2, Fy, Fcr):
+    """E7-2/E7-3: largura efetiva de um elemento esbelto (b se λ ≤ λr·√(Fy/Fcr))."""
+    if lam <= lr * math.sqrt(Fy / Fcr):
+        return b
+    Fel = (c2 * lr / lam) ** 2 * Fy
+    return b * (1 - c1 * math.sqrt(Fel / Fcr)) * math.sqrt(Fel / Fcr)
+
+
+def _area_efetiva_alma(sec, E, Fy, Fcr):
+    """E7.1: largura efetiva da alma esbelta (elemento enrijecido), c1 = 0,18, c2 = 1,31; no U também as mesas
+    esbeltas (elemento não enrijecido, b = bf, Tab. E7.1 c: c1 = 0,22, c2 = 1,49) com o λr da Tab. B4.1a — laminado
+    0,56·√(E/Fy) (caso 1), U SOLDADO 0,64·√(kc·E/Fy) (caso 2): como o SAP2000 26 (erros-12: sem as mesas, a
+    compressão do U fora da biblioteca saía até 50 % acima da dele)."""
+    if sec.forma not in ("I/Wide Flange", "Channel"):
+        return sec.A
+    h = sec.d - 2 * sec.tf
+    lr = 1.49 * math.sqrt(E / Fy)
+    A = sec.A - (h - _largura_efetiva(h, h / sec.tw, lr, 0.18, 1.31, Fy, Fcr)) * sec.tw
+    if sec.forma == "Channel" and sec.tf:
+        if sec.soldado:
+            kc = min(max(4 / math.sqrt(h / sec.tw), 0.35), 0.76)
+            lrf = 0.64 * math.sqrt(kc * E / Fy)
+        else:
+            lrf = 0.56 * math.sqrt(E / Fy)
+        A -= 2 * (sec.bf - _largura_efetiva(sec.bf, sec.bf / sec.tf, lrf, 0.22, 1.49, Fy, Fcr)) * sec.tf
+    return A
