@@ -59,6 +59,7 @@ class ImagensFiguraMixin:
         nome da vista: o texto do cabeçalho
         e os dados da legenda ficam em self.ultima_imagem (o PowerPoint os põe como texto e formas editáveis)."""
         antes = (self.cb_combo.currentText(), self.cb_vista.currentText())
+        rod_tela = self.rodada()
         cks = {k: getattr(self, f"ck_{k}") for k in (marcar or {})}
         ck_antes = {k: ck.isChecked() for k, ck in cks.items()}
         for cb, t in ((self.cb_combo, combo), (self.cb_vista, vista)):
@@ -67,6 +68,9 @@ class ImagensFiguraMixin:
         for k, ck in cks.items():
             ck.blockSignals(True)
             ck.setChecked(bool(marcar[k]))
+        from interface.janela.escolha_resultado import passo_inicial
+        rod = self.rodada()                               # outra rodada: o passo dela, não o da barra da tela (r37)
+        self._passo_fig = None if rod is rod_tela or rod is None else passo_inicial(rod)
         self._tema_render = "claro"
         cam_antes = self._camera
         self._limpa_fig = limpa
@@ -130,6 +134,7 @@ class ImagensFiguraMixin:
             self.ultima_imagem, self._faixa_fig = ultimas[-1]
         finally:
             self._camera = cam_antes
+            self._passo_fig = None
             self._tema_render = None
             self._limpa_fig = False
             self._titulo_fig = None

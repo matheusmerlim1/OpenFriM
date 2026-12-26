@@ -29,7 +29,7 @@ VOLATEIS = {"modificado", "desenhando", "_cab_atual", "_cab_auto", "_faixa_atual
             # postos por imagem_analise a partir dos parâmetros da figura (já na chave) e zerados no fim: antes da 1ª
             # figura não existiam e a 1ª chave da janela não batia com a das memórias seguintes (25/dez)
             "_tema_render", "_limpa_fig", "_titulo_fig", "_fator_fig", "_razao_limite_fig", "_tam_rotulo_fig",
-            "_setas_fig", "_chumb_fig", "_metade_fig"}
+            "_setas_fig", "_chumb_fig", "_metade_fig", "_passo_fig"}
 CFG_FORA = ("arquivos/", "pasta", "relatorio/", "novo/", "janela/", "geometria", "estado", "sw/")
 _memo: dict = {}                   # id(objeto) → (objeto, hash): rodada/verificação já hasheadas nesta sessão
 MAX_SESSAO = 256e6                 # bytes de PNG guardados na sessão
