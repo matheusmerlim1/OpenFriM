@@ -384,9 +384,9 @@ def _como_unidade(unidade: str) -> str:
 
 
 def _indentar(xml: str) -> str:
-    """Reformata o XML com indentação de 2 espaços, igual ao que o SMath grava."""
-    from xml.dom import minidom
+    """Reformata o XML com indentação de 2 espaços, igual ao que o SMath grava (r38: o mesmo texto do minidom pela
+    árvore leve do expat, nucleo/smath/indentar)."""
+    from .indentar import bonito
     cabecalho = xml.split("<worksheet", 1)[0].strip()
     xml = re.sub(r">\s+<", "><", xml)
-    corpo = minidom.parseString(xml.encode("utf-8")).documentElement.toprettyxml(indent="  ")
-    return cabecalho + "\n" + corpo.replace("/>", " />").replace("  />", " />")
+    return cabecalho + "\n" + bonito(xml.encode("utf-8"))
