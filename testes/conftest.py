@@ -121,6 +121,13 @@ def _esquecer_estilo_grafico():
         cfg.remove(k)
 
 
+def _app_qt():
+    """A QApplication, se o Qt já foi importado e ela existe (o conftest não importa o Qt por conta própria)."""
+    import sys
+    qw = sys.modules.get("PySide6.QtWidgets")
+    return qw.QApplication.instance() if qw is not None else None
+
+
 @pytest.fixture(autouse=True)
 def _fechar_janelas_abertas():
     """Fecha e APAGA (no fim do teste, na thread principal, com o objeto Python ainda vivo) toda janela do programa
@@ -128,13 +135,14 @@ def _fechar_janelas_abertas():
     não bastava (24/dez): as janelas fechadas ficavam com o apagamento adiado pendente e eram todas destruídas de uma
     vez no fim da sessão (sendPostedEvents em pytest_sessionfinish), já sem o objeto Python — access violation em
     ~2 de cada 3 execuções do lote 01 da suíte, depois de todos os testes passarem. Janela de fixture de módulo
-    (_ofm_fixture_modulo = True): só fecha aqui; a fixture dela apaga no fim (testes/janela_modulo.apagar)."""
+    (_ofm_fixture_modulo = True): só fecha aqui; a fixture dela apaga no fim (testes/janela_modulo.apagar).
+    Tempo r44: também apaga os widgets SEM PAI que o teste criou (editor, painéis, diálogos feitos soltos no teste):
+    ficavam vivos a sessão toda — ~1 000 por lote — e tudo que percorre os widgets da aplicação (tema, ajuste de
+    largura, idioma) ficava mais lento a cada teste (criar uma janela: 0,15 s isolada, 0,8 s no fim do lote)."""
+    app = _app_qt()
+    antes = {id(w) for w in app.topLevelWidgets()} if app is not None else set()
     yield
-    try:
-        from PySide6.QtWidgets import QApplication
-    except ImportError:
-        return
-    app = QApplication.instance()
+    app = _app_qt()
     if app is None:
         return
     from interface.app import Janela
@@ -144,6 +152,9 @@ def _fechar_janelas_abertas():
             w.close()
             if not getattr(w, "_ofm_fixture_modulo", False):     # janela de fixture de módulo: apaga no fim dela
                 w.deleteLater()
+        elif id(w) not in antes and w.parent() is None and not getattr(w, "_ofm_fixture_modulo", False):
+            w.close()
+            w.deleteLater()
     from PySide6.QtCore import QCoreApplication, QEvent
     for _ in range(2):                    # 2ª passada: painéis sem dono que a janela apaga quando é destruída (r33)
         QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)

@@ -42,7 +42,8 @@ class AbaAreas(QWidget):
         from interface.editor import Tabela, botao
         self.ed = editor
         v = QVBoxLayout(self)
-        self.form = QWidget()
+        self.form = QWidget(self)               # filho escondido: sem pai sobrevivia à janela (tempo r44)
+        self.form.hide()
         fv = QVBoxLayout(self.form)
         fv.setContentsMargins(0, 0, 0, 0)
         # ---- seções de área
