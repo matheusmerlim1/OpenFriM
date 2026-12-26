@@ -117,9 +117,11 @@ def _legenda_formas(sh, leg: dict, x, y, h) -> None:
 
 def slide_analise(ap, titulo: str, cab: str, vistas: list[tuple[str, str]], leg: dict | None):
     """Um slide: título, linha do resultado, até 4 imagens (2×2) com legenda própria e a escala de cores à direita."""
+    import io
     from PIL import Image
     from pptx.enum.text import PP_ALIGN
     from pptx.util import Emu, Inches, Pt
+    from .png_fundo import tomar
     s = ap.slides.add_slide(ap.slide_layouts[5])          # só título
     s.shapes.title.text = titulo
     s.shapes.title.text_frame.paragraphs[0].font.size = Pt(26)
@@ -132,7 +134,8 @@ def slide_analise(ap, titulo: str, cab: str, vistas: list[tuple[str, str]], leg:
     leg_txt = Inches(0.3)
     for k, (nome, arq) in enumerate(vistas[:4]):
         cx, cy = x0 + (k % 2) * cw, y0 + (k // 2) * ch
-        with Image.open(arq) as im:
+        dados = tomar(str(arq))                           # r37: o PNG recém-gravado, da memória (sem antivírus)
+        with Image.open(io.BytesIO(dados) if dados else arq) as im:
             w, h = im.size
         esc = min((cw - Inches(0.1)) / w, (ch - leg_txt - Inches(0.05)) / h)
         lw, lh = int(w * esc), int(h * esc)

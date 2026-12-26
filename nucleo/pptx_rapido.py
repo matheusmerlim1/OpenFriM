@@ -30,8 +30,11 @@ class _ImagensRapidas:
 
     def get_or_add_image_part(self, image_file):
         """A parte da imagem: a já existente com o mesmo SHA1 ou uma nova (como _ImageParts)."""
+        import os
         from pptx.parts.image import Image, ImagePart
-        imagem = Image.from_file(image_file)
+        from .png_fundo import tomar
+        dados = tomar(image_file) if isinstance(image_file, str) else None    # r37: PNG recém-gravado, da memória
+        imagem = Image.from_file(image_file) if dados is None else Image.from_blob(dados, os.path.basename(image_file))
         parte = self._por_sha1.get(imagem.sha1)
         if parte is None:
             parte = ImagePart.new(self._pacote, imagem)

@@ -261,7 +261,8 @@ class Relatorio:
         bytes de antes."""
         import io
         from PIL import Image
-        dados = Path(arq).read_bytes()                   # uma leitura só (a thread usa estes bytes)
+        from nucleo.png_fundo import tomar
+        dados = tomar(arq) or Path(arq).read_bytes()     # r37: o PNG recém-gravado vem da memória (sem antivírus)
         with Image.open(io.BytesIO(dados)) as im:
             largura, altura = im.size
         w = min(larg, largura)
