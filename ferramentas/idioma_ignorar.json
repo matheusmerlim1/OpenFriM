@@ -47,6 +47,7 @@
   "nucleo/sap_api.py",
   "nucleo/sldprt/propriedades.py",
   "nucleo/smath/indentar.py",
+  "nucleo/smath/regioes.py",
   "nucleo/smath/relatorio.py",
   "nucleo/sw_gravar.py",
   "nucleo/sw_membro.py",

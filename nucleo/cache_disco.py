@@ -5,7 +5,8 @@ autovalores do KL global), as rodadas das combinações das figuras e as ~200 im
 Com o cache ativo (ativar(proj, pasta) — o botão Relatório liga na pasta_padrao(saída)), cada resultado fica em
 disco com uma chave de CONTEÚDO:
 
-- rodada = (código do programa, modelo, combinação, análise, motor) → Rodada (deslocamentos, esforços, modos);
+- rodada = (código do programa, modelo sem as opções da norma, combinação, análise, motor) → Rodada (deslocamentos,
+  esforços, modos);
 - verificação = (código, modelo, análise, motor, norma, método, combinações, opções) → resultado da norma + as
   rodadas que ela usou (voltam para proj.rodadas, como se tivessem rodado agora);
 - figura = interface/janela/cache_figuras (modelo, rodada e verificação mostradas, parâmetros e estado da tela).
@@ -121,10 +122,23 @@ def chave_modelo(proj) -> str | None:
     fixo = proj.__dict__.get("_cache_modelo")
     if fixo is not None:
         return fixo
+    an = chave_analise(proj)            # r41: um hash pesado só — o modelo = (análise, o que só a norma lê)
+    if an is None:
+        return None
+    from .assinatura_analise import parte_norma
     try:
-        return hash_conteudo(campos_modelo(proj.sap))
+        return hash_conteudo("modelo", an, parte_norma(proj.sap))
     except NaoHashavel:
         return None
+
+
+def chave_analise(proj) -> str | None:
+    """Hash só do que a análise lê (nucleo.assinatura_analise: sem as opções da norma) — a chave das rodadas;
+    dentro de congelado() é calculado uma vez só."""
+    if "_cache_analise" in proj.__dict__:
+        return proj.__dict__["_cache_analise"]
+    from .assinatura_analise import assinatura
+    return assinatura(proj.sap)
 
 
 def campos_modelo(m, fora: tuple = ()) -> dict:
@@ -142,11 +156,13 @@ def congelado(proj):
     if pasta(proj) is None or "_cache_modelo" in proj.__dict__:
         yield
         return
+    proj.__dict__["_cache_analise"] = chave_analise(proj)
     proj.__dict__["_cache_modelo"] = chave_modelo(proj)
     try:
         yield
     finally:
         proj.__dict__.pop("_cache_modelo", None)
+        proj.__dict__.pop("_cache_analise", None)
 
 
 # ---- arquivos ----------------------------------------------------------------------------------------------------
@@ -246,7 +262,7 @@ def barata(proj, analise: str, motor: str) -> bool:
 def chave_rodada(proj, combo: str, analise: str, motor: str) -> str | None:
     if pasta(proj) is None or barata(proj, analise, motor):
         return None
-    mod = chave_modelo(proj)
+    mod = chave_analise(proj)                           # r41: outra norma, as mesmas rodadas
     return None if mod is None else hash_conteudo(FORMATO, "rodada", chave_codigo("nucleo"), mod, combo, analise,
                                                   _motor(motor))
 

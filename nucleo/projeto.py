@@ -118,7 +118,12 @@ class Projeto(ResultadosSAP):
         return escrever_s2k(self.sap, self.arquivo)
 
     def atualizar(self):
-        """Depois de editar o modelo: descarta malhas e resultados (ficaram velhos)."""
+        """Depois de editar o modelo: descarta malhas e resultados (ficaram velhos) — menos quando a edição foi só no
+        que a verificação lê (norma, preferências do aço, marca "Verificar aço": nucleo.assinatura_analise, r41)."""
+        from . import assinatura_analise as AA
+        if (self.rodadas or self._malhas) and AA.mesma(self):
+            return
+        self.__dict__.pop(AA.CHAVE, None)
         from .saida_sap import limpar as limpar_estacoes
         from .solver_lote import aparar
         limpar_estacoes()
@@ -154,7 +159,9 @@ class Projeto(ResultadosSAP):
         feitos)."""
         if combo not in self._malhas:
             if not self._malhas:
+                from .assinatura_analise import marcar
                 from .sap.mastan_cargas import assinatura_estrutural
+                marcar(self)                            # r41: a análise destas malhas (atualizar compara)
                 conferir = self.__dict__.pop("_moldes_conferir", False)
                 sig = assinatura_estrutural(self.sap)
                 if not (conferir and self._moldes and sig is not None and sig == self.__dict__.get("_moldes_sig")):
