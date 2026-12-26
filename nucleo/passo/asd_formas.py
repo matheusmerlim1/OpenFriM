@@ -31,8 +31,8 @@ def flambagem_asd_formas(doc, sec, E, nu, Fy, L, acrescimo=False, api=False) -> 
         Q = F.qs_aba(max(sec.d / sec.tw, sec.bf / sec.tf), Fy)
         klr = max(max(sec.kx, sec.ky) * L / rz, F.klr_l(sec, E, nu, L))       # flexo-torção (erros-20)
         if klr > max(sec.kx, sec.ky) * L / rz:
-            _eq(doc, f"K*L/r = {_n(klr, 1)}", "  (maior de L.x/r.x, L.y/r.y e da flexo-torção da E4 da AISC 360, como o "
-                                              "SAP2000)")
+            _eq(doc, f"K*L/r = {_n(klr, 1)}",
+                "  (maior de L.x/r.x, L.y/r.y e da flexo-torção da E4 da AISC 360, como o SAP2000)")
         else:
             _eq(doc, f"K*L/r.z = {_n(klr, 1)}", "  (eixo principal fraco da cantoneira)")
         Fex, Fey = S._fe(E, Lx / sec.rx), S._fe(E, Ly / rz)
