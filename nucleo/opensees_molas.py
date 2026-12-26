@@ -25,6 +25,7 @@ class Molas:
     def __init__(self, num):
         self.num = num                     # formatação dos números (opensees._num)
         self.prox = BASE
+        self.aux: dict = {}                # (id da barra, 0 = i / 1 = j) → nó auxiliar (cargas equivalentes, erros-17)
 
     def _id(self) -> int:
         self.prox += 1
@@ -59,4 +60,5 @@ class Molas:
                           f"-dir 1 2 3 4 5 6 -orient {' '.join(self.num(v) for v in x)} "
                           f"{' '.join(self.num(v) for v in y)}")
             nos[k] = aux
+            self.aux[(b.id, k)] = aux
         return nos[0], nos[1], linhas

@@ -125,9 +125,10 @@ def cortante_pdelta(res: list[Resultados], mod: Modelo) -> None:
 
 
 def tcl(mod: Modelo, analise: str, saida: Path, secoes_sap: dict | None = None, passos: tuple = (1.0, 1, 1.0),
-        transf: str | None = None, rotula=False) -> str:
+        transf: str | None = None, rotula=False, info: dict | None = None) -> str:
     """Script Tcl. passos = (incremento, nº máx. de incrementos, razão máx.). rotula = opensees_rotula.correcao(mod,
-    analise) já feita (r34: _rodar a usa de novo nos esforços; False = fazer aqui)."""
+    analise) já feita (r34: _rodar a usa de novo nos esforços; False = fazer aqui). info (dict): recebe "aux" =
+    {(id da barra, 0/1): nó auxiliar da mola} (opensees_lote monta o padrão de cada combinação com ele)."""
     if getattr(mod, "cascas", None) or getattr(mod, "restricoes_lin", None):
         raise ValueError("áreas de casca / diafragma / corpo rígido: rode com o motor interno")
     transf = transf or {"1a": "Linear", "2a": "PDelta", "flamb": "PDelta", "inel2": "Corotational"}[analise]
@@ -220,10 +221,13 @@ def tcl(mod: Modelo, analise: str, saida: Path, secoes_sap: dict | None = None, 
           for a, c, gdl in OS.pares_vinculo(mod)] + SM.linhas_opensees(mod, _num)   # + molas das sapatas
     o += ["timeSeries Linear 1", "pattern Plain 1 1 {"]
     from . import carga_linear as CL                   # carga linear: a parte Δw vai nos nós (forças equivalentes)
-    Feq = CL.nodais_equivalentes(mod)[0] if CL.tem(mod) else None
+    paux: dict = {}                                    # ponta com mola: a parte dela no nó auxiliar (erros-17)
+    Feq = CL.nodais_equivalentes(mod, aux=paux)[0] if CL.tem(mod) else None
     from . import temperatura_barra as TB              # deformação imposta: forças equivalentes (erros-16)
     if TB.tem(mod):
-        Feq = TB.nodais_equivalentes(mod)[0] + (0.0 if Feq is None else Feq)
+        Feq = TB.nodais_equivalentes(mod, aux=paux)[0] + (0.0 if Feq is None else Feq)
+    if info is not None:
+        info["aux"] = molas.aux
     from .opensees_rotula import correcao              # carga uniforme em barra rotulada com cortante
     cr = correcao(mod, analise=analise) if rotula is False else rotula
     if cr is not None:
@@ -232,6 +236,7 @@ def tcl(mod: Modelo, analise: str, saida: Path, secoes_sap: dict | None = None, 
         c = n.carga if Feq is None else tuple((np.asarray(n.carga, float) + Feq[k]).tolist())
         if any(c):
             o.append(f"  load {n.id} " + " ".join([repr(float(v)) for v in c]))
+    o += linhas_aux(paux, molas.aux)
     for n in mod.nos:
         for g, (r, v) in enumerate(zip(n.restricao, n.recalque)):
             if r and v:
@@ -295,6 +300,12 @@ def tcl(mod: Modelo, analise: str, saida: Path, secoes_sap: dict | None = None, 
     return "\n".join(o) + "\n"
 
 
+def linhas_aux(paux: dict, nos_aux: dict) -> list[str]:
+    """Linhas "load" das cargas equivalentes das pontas com mola, no nó auxiliar (ordem das pontas)."""
+    return [f"  load {nos_aux[k]} " + " ".join(repr(float(v)) for v in g) for k, g in sorted(paux.items())
+            if np.any(g)]
+
+
 def rodar(mod: Modelo, analise: str, pasta: Path, nome: str = "modelo", secoes_sap: dict | None = None,
           passos: tuple | None = None, timeout: float = 3600, transf: str | None = None) -> list[Resultados]:
     """Roda no OpenSees.exe; devolve um Resultados por passo gravado (o último = final). Para "flamb", o único
@@ -352,7 +363,7 @@ def _rodar(mod: Modelo, analise: str, pasta: Path, nome: str, secoes_sap: dict |
         CL.corrigir_esforcos(res, CL.nodais_equivalentes(mod)[1])
     from . import temperatura_barra as TB
     if TB.tem(mod):                                    # + engaste da deformação imposta (erros-16)
-        CL.corrigir_esforcos(res, TB.nodais_equivalentes(mod)[1])
+        CL.corrigir_esforcos(res, TB.nodais_equivalentes(mod, aux={})[1])
     if cr is not None:
         CL.corrigir_esforcos(res, cr[1])
     if analise == "2a" and len(res) < passos[1]:
