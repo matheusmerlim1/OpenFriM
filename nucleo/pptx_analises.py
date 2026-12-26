@@ -184,16 +184,24 @@ def legenda_png(leg: dict, arq, altura_px: int = 520) -> str:
             _escrever(dados, Path(arq))
             guardar_bytes(arq, dados)                  # o Word pega daqui (png_fundo.tomar)
         return str(arq)
+    from . import legenda_processo as LP              # r39: desenhada antes, noutro processo, durante as figuras
+    dados = LP.tomar(ch)
+    if dados is None:
+        dados = bytes_legenda(leg, altura_px)
+    _escrever(dados, Path(arq))
+    guardar_bytes(arq, dados)
+    LC.gravar(ch, dados)
+    return str(arq)
+
+
+def bytes_legenda(leg: dict, altura_px: int = 520) -> bytes:
+    """O PNG da escala de cores (sem cache) — aqui ou no processo das escalas (nucleo/legenda_processo, r39)."""
     n = min(int(leg.get("n_cores") or 0) or 16, 24)
     cores = _cores(leg["mapa"], n)
     lo, hi = leg["lo"], leg["hi"]
     dpi = 100
     with _TRAVA:                               # figura compartilhada: uma escala por vez (relatório em 2º plano)
-        dados = _desenhar_legenda(leg, altura_px, dpi, n, cores, lo, hi)
-    _escrever(dados, Path(arq))
-    guardar_bytes(arq, dados)
-    LC.gravar(ch, dados)
-    return str(arq)
+        return _desenhar_legenda(leg, altura_px, dpi, n, cores, lo, hi)
 
 
 def _desenhar_legenda(leg: dict, altura_px: int, dpi: int, n: int, cores: list, lo: float, hi: float) -> bytes:
