@@ -37,7 +37,9 @@ def _bits(v):
 
 
 @pytest.mark.parametrize("modelo", ["solto", "misto", "rotulas"])
-def test_tabela_igual_a_de_antes(modelo, tmp_path):
+def test_tabela_igual_a_de_antes(modelo, tmp_path, monkeypatch):
+    monkeypatch.setattr(SS, "MEIO", False)          # só as pontas dos elementos (as estações de saída: erros-14)
+    SS.limpar()
     m = {"solto": lambda: MG.andaime_solto(3, 1, 2, 3), "misto": MG.portico_misto,
          "rotulas": lambda: MG.andaime_grande(3, 1, 2, 3, rotulas=True)}[modelo]()
     p = Projeto(tmp_path / "m.$2k", tmp_path / "t", m)
