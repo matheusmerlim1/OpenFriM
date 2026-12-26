@@ -1,0 +1,183 @@
+{
+ "_nota": "SAP2000 26, instância própria oculta (uma norma por instância), malha 500 mm, C1: balanços de 600 mm (K = 2 do SAP2000) de cantoneira simples (test_erro_cantoneira_esbelta_sap.modelo) e dupla (modelo_2l), 10 kN de compressão — Fa, FeMajor, FeMinor (MPa), TotalRatio e SectClass do detalhe PMM (erros-20).",
+ "L": {
+  "AISC-ASD89": {
+   "1": {
+    "Fa": 33.302,
+    "FeMajor": 723.474,
+    "FeMinor": 289.872,
+    "TotalRatio": 0.508089,
+    "SectClass": "Slender"
+   },
+   "2": {
+    "Fa": 51.492,
+    "FeMajor": 459.676,
+    "FeMinor": 184.353,
+    "TotalRatio": 0.412322,
+    "SectClass": "Slender"
+   },
+   "3": {
+    "Fa": 41.669,
+    "FeMajor": 1622.564,
+    "FeMinor": 650.367,
+    "TotalRatio": 0.162703,
+    "SectClass": "Slender"
+   },
+   "4": {
+    "Fa": 40.25,
+    "FeMajor": 259.61,
+    "FeMinor": 104.059,
+    "TotalRatio": 1.052747,
+    "SectClass": "Slender"
+   },
+   "5": {
+    "Fa": 41.335,
+    "FeMajor": 1038.441,
+    "FeMinor": 416.235,
+    "TotalRatio": 0.25628,
+    "SectClass": "Slender"
+   },
+   "6": {
+    "Fa": 102.975,
+    "FeMajor": 565.914,
+    "FeMinor": 228.296,
+    "TotalRatio": 0.093018,
+    "SectClass": "Slender"
+   }
+  },
+  "API RP2A-WSD2014": {
+   "1": {
+    "Fa": 33.302,
+    "FeMajor": 723.474,
+    "FeMinor": 289.872,
+    "TotalRatio": 0.508089,
+    "SectClass": "Slender"
+   },
+   "2": {
+    "Fa": 51.492,
+    "FeMajor": 459.676,
+    "FeMinor": 184.353,
+    "TotalRatio": 0.412322,
+    "SectClass": "Slender"
+   },
+   "3": {
+    "Fa": 41.669,
+    "FeMajor": 1622.564,
+    "FeMinor": 650.367,
+    "TotalRatio": 0.162703,
+    "SectClass": "Slender"
+   },
+   "4": {
+    "Fa": 40.25,
+    "FeMajor": 259.61,
+    "FeMinor": 104.059,
+    "TotalRatio": 1.052747,
+    "SectClass": "Slender"
+   },
+   "5": {
+    "Fa": 41.335,
+    "FeMajor": 1038.441,
+    "FeMinor": 416.235,
+    "TotalRatio": 0.25628,
+    "SectClass": "Slender"
+   },
+   "6": {
+    "Fa": 102.975,
+    "FeMajor": 565.914,
+    "FeMinor": 228.296,
+    "TotalRatio": 0.093018,
+    "SectClass": "Slender"
+   }
+  }
+ },
+ "2L": {
+  "AISC-ASD89": {
+   "1": {
+    "Fa": 31.79,
+    "FeMajor": 723.474,
+    "FeMinor": 1372.451,
+    "TotalRatio": 0.266125,
+    "SectClass": "Slender"
+   },
+   "2": {
+    "Fa": 48.746,
+    "FeMajor": 459.676,
+    "FeMinor": 911.016,
+    "TotalRatio": 0.217776,
+    "SectClass": "Slender"
+   },
+   "3": {
+    "Fa": 40.209,
+    "FeMajor": 1622.564,
+    "FeMinor": 2967.825,
+    "TotalRatio": 0.084305,
+    "SectClass": "Slender"
+   },
+   "4": {
+    "Fa": 37.653,
+    "FeMajor": 259.61,
+    "FeMinor": 538.535,
+    "TotalRatio": 0.562675,
+    "SectClass": "Slender"
+   },
+   "5": {
+    "Fa": 39.652,
+    "FeMajor": 1038.441,
+    "FeMinor": 1939.574,
+    "TotalRatio": 0.133577,
+    "SectClass": "Slender"
+   },
+   "6": {
+    "Fa": 101.046,
+    "FeMajor": 565.914,
+    "FeMinor": 1156.161,
+    "TotalRatio": 0.047397,
+    "SectClass": "Slender"
+   }
+  },
+  "API RP2A-WSD2014": {
+   "1": {
+    "Fa": 31.79,
+    "FeMajor": 723.474,
+    "FeMinor": 1372.451,
+    "TotalRatio": 0.266125,
+    "SectClass": "Slender"
+   },
+   "2": {
+    "Fa": 48.746,
+    "FeMajor": 459.676,
+    "FeMinor": 911.016,
+    "TotalRatio": 0.217776,
+    "SectClass": "Slender"
+   },
+   "3": {
+    "Fa": 40.209,
+    "FeMajor": 1622.564,
+    "FeMinor": 2967.825,
+    "TotalRatio": 0.084305,
+    "SectClass": "Slender"
+   },
+   "4": {
+    "Fa": 37.653,
+    "FeMajor": 259.61,
+    "FeMinor": 538.535,
+    "TotalRatio": 0.562675,
+    "SectClass": "Slender"
+   },
+   "5": {
+    "Fa": 39.652,
+    "FeMajor": 1038.441,
+    "FeMinor": 1939.574,
+    "TotalRatio": 0.133577,
+    "SectClass": "Slender"
+   },
+   "6": {
+    "Fa": 101.046,
+    "FeMajor": 565.914,
+    "FeMinor": 1156.161,
+    "TotalRatio": 0.047397,
+    "SectClass": "Slender"
+   }
+  }
+ }
+}

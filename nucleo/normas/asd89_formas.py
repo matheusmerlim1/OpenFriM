@@ -11,8 +11,9 @@ Tubo retangular (B5.1, F3, Apêndice B5.2):
 - Fa: E2 com Q = Qa (A-B5-11): largura efetiva be = 253·t/√f·[1 − 50,3/((b/t)·√f)] com f = 0,60·Fy nas paredes
   esbeltas (ASD 89: só as mesas; API: só as almas, largura livre d − 2·tf); fb e F'e com a seção efetiva (f = 0,60·Fy,
   efetiva_box: mesas no eixo 33, almas no 22 da API; erros-14).
-Cantoneira simples: Fa pela E2 com K·L/rz (eixo principal fraco); flexão nos eixos principais, fb = M/I × distância
-até a ponta da aba (meia espessura) no eixo maior e até o talão no menor; Fb = 0,66·Fy (aba b/t ≤ 65/√Fy) ou 0,60·Fy;
+Cantoneira simples: Fa pela E2 com a maior de K·L/rz e a esbeltez da flexo-torção (E4, Cw pela linha média; erros-20);
+flexão nos eixos principais, fb = M/I × distância até a ponta da aba (meia espessura) no eixo maior e até o talão no
+menor; Fb = 0,66·Fy (aba b/t ≤ 65/√Fy) ou 0,60·Fy;
 F'e do eixo maior com o r33 geométrico (como o SAP2000) e do menor com rz; Cm = 1,0 na ASD 89 (0,85 na API).
 Dupla cantoneira: Fa pela E2 com a maior de K·L/r33 e a esbeltez equivalente da flexo-torção (E4 da AISC 360, Fey e
 Fez com o K do eixo 2); Fb = 0,60·Fy nos dois eixos; fb = M3/S33 mínimo, M2/S22.
@@ -126,6 +127,16 @@ def eixos_l(sec):
     return out
 
 
+def klr_l(sec, E, nu, L) -> float:
+    """Esbeltez equivalente π·√(E/Fe) da flexo-torção da cantoneira simples (E4 da AISC 360 nos eixos principais,
+    Cw = t³·(b'³ + d'³)/36, KL = L × o maior fator) — o SAP2000 26 a usa na ASD 89 e na API como na 360-16 (erros-20:
+    com só K·L/rz o Fa das abas esbeltas ficava até 59 % ACIMA do dele; Fa igual em 6 balanços, b/t 15 a 33)."""
+    from .aisc_cantoneira import _fe_flexo_torcao, principais
+    fe = _fe_flexo_torcao(sec, E, E / (2 * (1 + nu)), L * max(sec.kx, sec.ky, sec.kz),
+                          principais(sec, getattr(sec, "I23", 0.0)))
+    return math.pi * math.sqrt(E / fe) if math.isfinite(fe) else 0.0
+
+
 def klr_2l(sec, E, nu, L) -> float:
     from .aisc_dupla_cantoneira import geometria
     geo = geometria(sec)
@@ -157,7 +168,7 @@ def verificar_barra(sec, E, nu, Fy, L, estacoes, combos_13=(), cm: float = 0.85,
         (Iw, cw, nw), (Iz, cz, nz) = eixos_l(sec)
         rz = math.sqrt(Iz / sec.A)
         Q = qs_aba(max(sec.d / sec.tw, sec.bf / sec.tf), Fy)
-        klr = max(sec.kx, sec.ky) * L / rz
+        klr = max(max(sec.kx, sec.ky) * L / rz, klr_l(sec, E, nu, L))
         Fex, Fey = _fe(E, sec.kx * L / sec.rx), _fe(E, sec.ky * L / rz)
         lam = max(sec.d / sec.tw, sec.bf / sec.tf)
         Fb_l = (0.66 if lam <= 65 / math.sqrt(fk) else 0.60 * Q) * Fy
