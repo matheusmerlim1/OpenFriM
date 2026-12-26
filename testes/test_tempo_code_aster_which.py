@@ -11,7 +11,8 @@ def test_which_guardado_por_path(monkeypatch, tmp_path):
     exe.write_text("")
     monkeypatch.setattr(CA, "_WHICH", {})
     monkeypatch.setattr(CA, "EXE", None)
-    monkeypatch.setattr(CA.shutil, "which", lambda n: chamadas.append(n) or (str(exe) if n == "run_aster.bat" else None))
+    monkeypatch.setattr(CA.shutil, "which",
+                        lambda n: chamadas.append(n) or (str(exe) if n == "run_aster.bat" else None))
     monkeypatch.setenv("PATH", str(tmp_path))
     assert CA.procurar() == exe and chamadas == ["run_aster", "run_aster.bat"]
     assert CA.procurar() == exe and len(chamadas) == 2       # guardado
