@@ -83,10 +83,15 @@ def _nao_tocar_config_real():
 def _esquecer_estilo_grafico():
     """O .ini de teste vale para a sessão toda: o estilo dos resultados ("% do limite", fonte…) que um teste grava
     não pode passar para o seguinte (22/dez: a figura da memória herdava "escala até 80 % do limite"). Declarada
-    antes de _fechar_janelas_abertas para limpar depois que as janelas fecham (e gravam)."""
+    antes de _fechar_janelas_abertas para limpar depois que as janelas fecham (e gravam). Erros 17: também perfis ↔
+    linhas (vista/perfis, vista/perfis_res) — test_contrav_ui e test_filtro_resultado terminam com "Estrutura:
+    linhas" e a janela seguinte abria sem os sólidos (test_tempo_solidos_modelo: atores "perfil_" vazios, só no
+    lote grande)."""
     yield
     from interface import config_janela
-    config_janela.abrir().remove("grafico/opcoes")
+    cfg = config_janela.abrir()
+    for k in ("grafico/opcoes", "vista/perfis", "vista/perfis_res"):
+        cfg.remove(k)
 
 
 @pytest.fixture(autouse=True)
