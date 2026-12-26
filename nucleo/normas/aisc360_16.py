@@ -162,7 +162,7 @@ def flexao_forte(sec: Secao, E, G, Fy, Lb, Cb) -> tuple[float, dict]:
     else:
         c = 1.0
         lam_f = sec.bf / (2 * sec.tf)
-    rts = math.sqrt(math.sqrt(sec.Iy * sec.Cw) / sec.Sx)
+    rts = math.sqrt(math.sqrt(sec.Iy * cw_flt(sec, h0)) / sec.Sx)
     Lp = 1.76 * sec.ry * math.sqrt(E / Fy)
     jc = sec.J * c / (sec.Sx * h0)
     Lr = 1.95 * rts * E / (0.7 * Fy) * math.sqrt(jc + math.sqrt(jc**2 + 6.76 * (0.7 * Fy / E) ** 2))
@@ -216,6 +216,15 @@ def faixa_momento(lam, lp, lr, Mpl, Mr, Mcr_fn, Cb=1.0):
     if lam <= lr:
         return min(Cb * (Mpl - (Mpl - Mr) * (lam - lp) / (lr - lp)), Mpl)
     return min(Mcr_fn(lam), Mpl)
+
+
+def cw_flt(sec, h0: float) -> float:
+    """Cw do r_ts da F2. Perfil I: pelas mesas retangulares, tf·bf³·h0²/24, como o SAP2000 26 (erros-21: com o Cw
+    tabelado o perfil S da AISC16M — mesas inclinadas, Cw da tabela 21–24 % maior — tinha Mc da FLT elástica 5–6 %
+    abaixo; no W a diferença é ≤ 0,3 %). U: o tabelado (igual ao SAP2000)."""
+    if sec.forma == "I/Wide Flange" and sec.tf > 0 and sec.bf > 0:
+        return sec.tf * sec.bf ** 3 * h0 ** 2 / 24
+    return sec.Cw
 
 
 def cb(momentos: list[tuple[float, float]], L: float) -> float:

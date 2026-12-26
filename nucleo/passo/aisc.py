@@ -137,8 +137,11 @@ def flambagem_aisc(doc, sec, E, nu, Fy, L, Cb, norma="AISC 360-16", metodo="ASD"
         else:
             c = 1.0
             _eq(doc, "c = 1", "  (perfil I duplamente simétrico, F2-8a)")
-        rts = math.sqrt(math.sqrt(sec.Iy * sec.Cw) / sec.Sx)
-        _eq(doc, f"r.ts = sqrt(sqrt(I.y*C.w)/S.x) = sqrt(sqrt({_n(sec.Iy, 0)}*{_n(sec.Cw, 0)})/{_n(sec.Sx, 0)}) = "
+        cw = A.cw_flt(sec, h0)
+        if cw != sec.Cw:                              # perfil I: Cw pelas mesas, como o SAP2000 (erros-21)
+            _eq(doc, f"C.w = t.f*b.f^3*h.0^2/24 = {_n(cw, 0)}'mm^6", "  (mesas retangulares, como o SAP2000)")
+        rts = math.sqrt(math.sqrt(sec.Iy * cw) / sec.Sx)
+        _eq(doc, f"r.ts = sqrt(sqrt(I.y*C.w)/S.x) = sqrt(sqrt({_n(sec.Iy, 0)}*{_n(cw, 0)})/{_n(sec.Sx, 0)}) = "
                f"{_n(rts, 2)}'mm", "  (F2-7)")
         Lp = 1.76 * sec.ry * math.sqrt(E / Fy)
         _eq(doc, f"L.p = 1.76*r.y*sqrt(E/F.y) = 1.76*{_n(sec.ry, 2)}*sqrt({_n(E, 0)}/{_n(Fy, 1)}) = "
