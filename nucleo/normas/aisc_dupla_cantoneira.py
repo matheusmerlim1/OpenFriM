@@ -26,7 +26,7 @@ from __future__ import annotations
 import math
 
 from nucleo.normas.aisc360_16 import _fcr_flexao as _fcr   # E3-2/E3-3 (a mesma de lá)
-from nucleo.normas.aisc_esbeltez import C2_MESA      # c2 = (1 − √(1 − 4·0,22))/0,44, como o SAP2000 (erros-18)
+from nucleo.normas.aisc_cantoneira import C2_CANTONEIRA   # c2 = 1,49 da Tab. E7.1, como o SAP2000 26 (erros-19)
 
 KI = 0.50                    # E6: cantoneiras costas com costas
 
@@ -71,7 +71,7 @@ def compressao(sec, E, G, Fy, L, a_conector: float | None = None) -> tuple[float
     for larg, lam_r, n in ((sec.d, 0.45 * raiz, 2), (geo["b"], (0.56 if geo["g"] <= 0 else 0.45) * raiz, 2)):
         lam = larg / geo["t"]
         if lam > lam_r * math.sqrt(Fy / Fcr):                # E7.1, elemento não enrijecido
-            Fel = (C2_MESA * lam_r / lam) ** 2 * Fy
+            Fel = (C2_CANTONEIRA * lam_r / lam) ** 2 * Fy
             be = larg * (1 - 0.22 * math.sqrt(Fel / Fcr)) * math.sqrt(Fel / Fcr)
             Ae -= n * (larg - be) * geo["t"]
     return Fcr * Ae, {"Fcr": Fcr, "Ae": Ae, "modo": modo, "KL/r": max(klx, kly), "Fcrx": Fcrx, "Fcry": Fcry,

@@ -1,0 +1,29 @@
+{
+ "_nota": "SAP2000 26, instância própria oculta, malha 500 mm, C1, AISC 360-16 ASD (pref. 3 = 2,0): pilares em balanço de 600 mm de dupla cantoneira (2L d x t + 8, abas iguais finas; testes/test_erro_cantoneira_esbelta_sap.modelo_2l), 10 kN de compressão — PcComp (N), SectClass (erros-19).",
+ "barras": {
+  "1": {
+   "Pc": 36601.7,
+   "classe": "Slender"
+  },
+  "2": {
+   "Pc": 44290.0,
+   "classe": "Slender"
+  },
+  "3": {
+   "Pc": 119456.24,
+   "classe": "Slender"
+  },
+  "4": {
+   "Pc": 17025.54,
+   "classe": "Slender"
+  },
+  "5": {
+   "Pc": 73805.03,
+   "classe": "Slender"
+  },
+  "6": {
+   "Pc": 225502.01,
+   "classe": "Slender"
+  }
+ }
+}

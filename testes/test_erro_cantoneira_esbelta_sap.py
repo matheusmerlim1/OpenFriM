@@ -55,3 +55,36 @@ def test_cw_da_cantoneira_pela_linha_media():
     s.Cw = 123.0
     assert cw_cantoneira(s) == 123.0
     assert C2_CANTONEIRA == 1.49
+
+
+SAP_2L = json.loads(Path(__file__).with_name("erro_2l_esbelta_sap.json").read_text(encoding="utf-8"))["barras"]
+L2 = ["2L 100x3+8", "2L 80x3+8", "2L 150x5+8", "2L 60x2+8", "2L 120x4+8", "2L 90x6+8"]
+
+
+def modelo_2l(H=600.0):
+    """O mesmo com dupla cantoneira de abas iguais finas (8 mm entre as costas)."""
+    from nucleo import trelica_perfis as TP
+    m = _base(0.0)
+    p = Padrao("P", 0.0)
+    for k, nome in enumerate(L2):
+        nm = f"D{k + 1}"
+        m.secoes[nm] = dict(TP.secao_parametrica(nome, "A36"), SectionName=nm)
+        a, c = NB.adicionar_no(m, k * 2000.0, 0, 0), NB.adicionar_no(m, k * 2000.0, 0, H)
+        NB.adicionar_barra(m, a, c, nm)
+        m.restricoes[a] = FIXO
+        p.nos.append((c, np.array([0, 0, -10000.0, 0, 0, 0])))
+    m.padroes["P"] = p
+    _combo(m, [("P", 1.0)])
+    return m
+
+
+def test_pc_da_dupla_cantoneira_esbelta_igual_ao_sap(tmp_path):
+    """2L: com o c2 exato (erros-18) o Pc ficava 0,1 a 0,3 % abaixo do SAP2000 nas seis; com 1,49, −0,11 a +0,08 %."""
+    from nucleo.edicao.exportar_sap import escrever_s2k
+    from nucleo.projeto import Projeto
+    pj = Projeto.abrir(escrever_s2k(modelo_2l(), tmp_path / "m.$2k"), tmp_path / "p")
+    res = pj.verificar_aisc("1a", motor="interno", norma="AISC 360-16", metodo="ASD", combos=["C1"])
+    for f, r in res.items():
+        s = SAP_2L[pj.sap.nome_barra(f)]
+        assert abs(r["detalhes"]["Pc"]) / s["Pc"] == pytest.approx(1.0, abs=0.0015), pj.sap.nome_barra(f)
+        assert s["classe"] == "Slender"
