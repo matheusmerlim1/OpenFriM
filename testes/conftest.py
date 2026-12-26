@@ -13,12 +13,22 @@ if os.environ.get("TESTE_SAP2000") != "1":
 # a biblioteca de perfis do SOLIDWORKS importada nesta máquina não entra nos testes (resultado igual em toda máquina)
 os.environ["OPENFRIM_PERFIS_SW"] = os.path.join(os.path.dirname(__file__), "_sem_perfis_sw")
 # configurações da janela (QSettings) num .ini temporário — os testes não gravam no registro do usuário
+# r43: as três numa pasta só da sessão, com o PID, apagada na saída; antes eram três pastas por sessão que nunca
+# saíam de %TEMP% (~11 000 em uma semana). As de sessões mortas (> 1 h) são apagadas em 2º plano.
 import tempfile  # noqa: E402
-os.environ["OPENFRIM_CONFIG"] = os.path.join(tempfile.mkdtemp(prefix="openfrim_teste_"), "config.ini")
+import threading  # noqa: E402
+
+from nucleo import temporarios_calculo as _TC  # noqa: E402
+_SESSAO = _TC.nova(prefixo="openfrim_teste_")
+os.environ["OPENFRIM_CONFIG"] = str(_SESSAO / "config.ini")
 # pastas de trabalho (figuras/relatórios) numa temporária, nunca em %LOCALAPPDATA%\OpenFriM do usuário
-os.environ["OPENFRIM_TRABALHO"] = tempfile.mkdtemp(prefix="openfrim_trabalho_")
+os.environ["OPENFRIM_TRABALHO"] = str(_SESSAO / "trabalho")
 # registro de erros dos testes fica numa pasta temporária, nunca no registro real do usuário
-os.environ["OPENFRIM_ERROS"] = tempfile.mkdtemp(prefix="openfrim_erros_")
+os.environ["OPENFRIM_ERROS"] = str(_SESSAO / "erros")
+for _p in ("trabalho", "erros"):
+    (_SESSAO / _p).mkdir()
+_ANTIGOS = ("openfrim_teste_", "openfrim_trabalho_", "openfrim_erros_", "openfrim_config_")
+threading.Thread(target=_TC.limpar_orfas, kwargs=dict(idade_s=3600.0, prefixos=_ANTIGOS), daemon=True).start()
 # QT_QPA_PLATFORM=offscreen não acha fonte nenhuma sozinho: o texto saía com a métrica de reserva (~70 % mais largo
 # que a Segoe UI) e os testes de "texto cortado"/"compacto" mediam uma tela que não existe (18/dez). Com a pasta de
 # fontes do sistema, a janela fora da tela usa a mesma fonte da tela do usuário (interface.app.aplicar_estilo).

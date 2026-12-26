@@ -9,7 +9,6 @@
 from __future__ import annotations
 
 import os
-import tempfile
 
 ORG = APP = "opensees-interface"
 
@@ -24,7 +23,8 @@ def _fora_da_tela(fora_da_tela: bool) -> bool:
 def copia_temporaria():
     """QSettings num .ini temporário com tudo o que o usuário tem gravado (só leitura do registro)."""
     from PySide6.QtCore import QSettings
-    pasta = tempfile.mkdtemp(prefix="openfrim_config_")
+    from nucleo.temporarios_calculo import nova
+    pasta = str(nova(prefixo="openfrim_config_"))   # r43: com o PID e apagada na saída (antes ficava em %TEMP%)
     cfg = QSettings(os.path.join(pasta, "config.ini"), QSettings.IniFormat)
     real = QSettings(ORG, APP)
     for k in real.allKeys():

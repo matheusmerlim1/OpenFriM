@@ -10,6 +10,7 @@ pasta para sempre — ~1 900 em %TEMP% em uma semana. Agora:
   pasta ser criada. Só diretórios com o prefixo; nada fora disso é tocado."""
 from __future__ import annotations
 
+import atexit
 import os
 import re
 import shutil
@@ -25,11 +26,14 @@ _PID = re.compile(r"^(\d+)-")                      # depois do prefixo (mkdtemp 
 _DONOS = ("python", "pythonw", "openfrim")          # executáveis que podem ter criado a pasta (nome antigo)
 
 
-def nova(dono=None) -> Path:
-    """Cria a pasta (com o PID deste processo no nome). Com `dono`, ela some junto com ele (e na saída)."""
-    p = Path(tempfile.mkdtemp(prefix=f"{PREFIXO}{os.getpid()}-"))
+def nova(dono=None, prefixo: str = PREFIXO) -> Path:
+    """Cria a pasta (com o PID deste processo no nome). Com `dono`, ela some junto com ele (e na saída); sem dono,
+    na saída normal do processo (atexit). Outros prefixos: cópia da configuração da janela, sessão dos testes."""
+    p = Path(tempfile.mkdtemp(prefix=f"{prefixo}{os.getpid()}-"))
     if dono is not None:
         weakref.finalize(dono, shutil.rmtree, str(p), True)
+    else:
+        atexit.register(shutil.rmtree, str(p), True)
     return p
 
 
@@ -145,11 +149,11 @@ def orfas(raiz=None, idade_s: float = IDADE_S, vivo=inicio, processos=_processos
     return sorted(out)
 
 
-def limpar_orfas(raiz=None, idade_s: float = IDADE_S) -> int:
+def limpar_orfas(raiz=None, idade_s: float = IDADE_S, prefixos=(PREFIXO,)) -> int:
     """Apaga as pastas órfãs (ver `orfas`); devolve quantas sumiram. Nunca levanta."""
     n = 0
     try:
-        for p in orfas(raiz, idade_s):
+        for p in orfas(raiz, idade_s, prefixos=prefixos):
             shutil.rmtree(p, ignore_errors=True)
             n += not p.exists()
     except Exception:  # noqa: BLE001 — limpeza de cortesia: nunca atrapalha a janela

@@ -127,3 +127,29 @@ def test_usim_nome_com_pid_e_antigas_de_dono_morto(tmp_path):
     _envelhecer(a, 7200), _envelhecer(b, 7200)
     assert T.antigas(3600, raiz=tmp_path) == [a]
     assert T.limpar_antigas(3600, raiz=tmp_path) == 1 and not a.exists() and b.exists()
+
+
+def test_sessao_dos_testes_numa_pasta_so_com_pid():
+    from pathlib import Path
+    cfg, trab, err = (Path(os.environ[k]) for k in ("OPENFRIM_CONFIG", "OPENFRIM_TRABALHO", "OPENFRIM_ERROS"))
+    sessao = cfg.parent
+    assert sessao.name.startswith(f"openfrim_teste_{os.getpid()}-")
+    assert trab.parent == sessao and err.parent == sessao and trab.is_dir() and err.is_dir()
+
+
+def test_copia_da_configuracao_com_pid(monkeypatch):
+    import pytest
+    pytest.importorskip("PySide6")
+    from interface import config_janela as CJ
+    cfg = CJ.copia_temporaria()
+    from pathlib import Path
+    assert Path(cfg.fileName()).parent.name.startswith(f"openfrim_config_{os.getpid()}-")
+
+
+def test_nova_sem_dono_apaga_na_saida(tmp_path):
+    codigo = ("import sys; sys.path.insert(0, sys.argv[1]); from nucleo import temporarios_calculo as TC; "
+              "p = TC.nova(prefixo='openfrim_config_'); (p / 'a').write_text('1'); print(p)")
+    r = subprocess.run([sys.executable, "-P", "-c", codigo, os.getcwd()], capture_output=True, text=True)
+    from pathlib import Path
+    p = Path(r.stdout.strip())
+    assert p.name.startswith("openfrim_config_") and not p.exists()
