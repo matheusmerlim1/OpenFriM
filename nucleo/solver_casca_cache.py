@@ -62,7 +62,8 @@ def cascas_esparsa(mod, ndof: int):
     con = np.array([n for c in cascas for n in c["nos"]], np.int64)
     ncon = np.array([len(c["nos"]) for c in cascas], np.int64)
     props = np.array([[float(c["E"]), float(c["nu"]), float(c["t"])] for c in cascas], float)
-    tipos = "|".join(c["tipo"] for c in cascas).encode()
+    tipos = "|".join(c["tipo"] + (f"/f{c.get('fina', '')}/e{c.get('exc', '')}" if c.get("fina") or c.get("exc")
+                                  else "") for c in cascas).encode()     # Fina/deslocada (casca_formulacao)
     ch = _hash(np.array(nos, np.int64), xyz, con, ncon, props, np.frombuffer(tipos, np.uint8), np.array([ndof]))
     with _trava:
         if ch in _cascas:

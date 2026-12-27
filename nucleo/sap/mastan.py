@@ -109,7 +109,8 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
     from nucleo.sap.chapas_sap import malhas_areas, pontos_nas_barras
     malhas, juntas_malha = malhas_areas(m, float(getattr(m, "malha_area", 0) or trecho_max),
                                         lambda a: _tipo_area(m, a))
-    nas_barras = pontos_nas_barras(m, malhas)
+    from nucleo.casca_config import tolerancia as _tol_casca
+    nas_barras = pontos_nas_barras(m, malhas, _tol_casca(m))       # tolerância de união (CASCAS; senão TOL)
     ligados = {b[k] for b in m.barras.values() for k in ("i", "j")} | {j for v in internos.values() for _, j in v}
     from nucleo import links_mola as LM               # link de comprimento nulo com rigidez até o chão: mola
     lks_mola = LM.links(m) if m.links else {}
