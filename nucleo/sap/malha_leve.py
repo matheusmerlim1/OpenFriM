@@ -196,6 +196,17 @@ class MalhaLeve:
         """(n, 6) bool — apoios da malha (os do molde; a combinação não muda apoio)."""
         return preparo(self.molde)["restr"].reshape(-1, 6)
 
+    def pode_lote(self) -> bool:
+        """solver_lote.pode do Modelo do molde, guardado no molde (r55: as combinações da mesma malha têm o MESMO
+        Modelo do molde — o laço por todas as pontas de barra de solver_molas_ponta.tem rodava 1× por combinação:
+        andaime de 12 mil barras, 18 ms × 20 combinações no F5). Vale enquanto o Modelo do molde for o mesmo."""
+        from nucleo import solver_lote as SL
+        geo = self.molde["modelo"]
+        g = self.molde.get("_pode_lote")
+        if g is None or g[0] is not geo:
+            g = self.molde["_pode_lote"] = (geo, SL.pode(geo))
+        return g[1]
+
     def geometria(self):
         """O Modelo do molde: só a geometria vale (nós, elementos, seções, apoios); as cargas são de outra
         combinação."""
@@ -212,7 +223,7 @@ class MalhaLeve:
             if "_sistema" not in pr:
                 pr["_sistema"] = SCC.Chave()               # do molde: o sistema sai junto com ele
             return resolver_1a(self._modelo_leitura(), tipo, sistema=SCC.sistema(pr["_sistema"]))
-        if not SL.pode(mod):                               # mola na ponta da barra (erros-16): barra a barra
+        if not self.pode_lote():                           # mola na ponta da barra (erros-16): barra a barra
             from nucleo.solver import resolver_1a_ordem
             return resolver_1a_ordem(self.modelo(guardar=False), tipo)
         est = SL.estrutura(mod, pr["chave"])
