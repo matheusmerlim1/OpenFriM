@@ -109,6 +109,30 @@ def test_um_elemento_em_arrays_igual_ao_de_um_por_vez(n):
         assert np.array_equal(np.repeat(f[k][None], n, axis=0), ref), k
 
 
+def test_resolver_das_cascas_sem_copiar_as_cascas(tmp_path, monkeypatch):
+    """resolver_1a das cascas pelo molde: o Modelo de leitura (MalhaLeve._modelo_leitura) não faz Modelo.copia
+    (deepcopy das cascas) e o molde não muda; resultados = os da montagem completa (teste acima)."""
+    import copy
+    from nucleo.modelo import Modelo
+    copias = []
+    orig = Modelo.copia
+    monkeypatch.setattr(Modelo, "copia", lambda self: copias.append(len(self.cascas)) or orig(self))
+    m = _modelo()
+    pj, _ = _rodar(m, tmp_path / "a")
+    base = pj._moldes[0][2]["modelo"]
+    antes = copy.deepcopy((base.cascas, base.vinculos, base.restricoes_lin, [n.carga for n in base.nos]))
+    for c in pj.combos:
+        ml = pj._entrada(c)[0]
+        copias.clear()
+        r = ml.resolver_1a()
+        assert copias == [] and ml._modelo is None and np.array_equal(r.desloc, pj.rodar(c, "1a", "interno").final.desloc)
+        leit = ml._modelo_leitura()
+        assert leit.cascas is base.cascas and leit.nos[0] is not base.nos[0]
+        assert [n.carga for n in leit.nos] == [n.carga for n in ml.modelo(guardar=False).nos]
+    assert antes == (base.cascas, base.vinculos, base.restricoes_lin, [n.carga for n in base.nos])
+    _limpar()
+
+
 # ---- sistema guardado -----------------------------------------------------------------------------------------
 def test_segunda_combinacao_nao_monta_a_k(tmp_path, monkeypatch):
     from nucleo import solver_montagem as SM

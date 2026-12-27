@@ -12,6 +12,8 @@ O Modelo completo só é montado se alguém pedir (Projeto.malha → modelo()): 
 apoio com atrito. A geometria (nós, elementos, seções, apoios) é a do molde, que nunca é alterado."""
 from __future__ import annotations
 
+import copy
+
 import numpy as np
 
 from nucleo.sap.constantes import SAP_PARA_MASTAN
@@ -209,7 +211,7 @@ class MalhaLeve:
             from nucleo.solver_montagem import resolver_1a
             if "_sistema" not in pr:
                 pr["_sistema"] = SCC.Chave()               # do molde: o sistema sai junto com ele
-            return resolver_1a(self.modelo(guardar=False), tipo, sistema=SCC.sistema(pr["_sistema"]))
+            return resolver_1a(self._modelo_leitura(), tipo, sistema=SCC.sistema(pr["_sistema"]))
         if not SL.pode(mod):                               # mola na ponta da barra (erros-16): barra a barra
             from nucleo.solver import resolver_1a_ordem
             return resolver_1a_ordem(self.modelo(guardar=False), tipo)
@@ -231,14 +233,30 @@ class MalhaLeve:
         de 16 mil elementos)."""
         if self._modelo is not None:
             return self._modelo
-        mod = self.molde["modelo"].copia()
+        mod = self._com_cargas(self.molde["modelo"].copia())
+        if guardar:
+            self._modelo = mod
+        return mod
+
+    def _modelo_leitura(self):
+        """O Modelo da combinação para quem SÓ LÊ (solver_montagem.resolver_1a das cascas, r53): nós e barras
+        próprios (com as cargas), as outras listas (cascas, vínculos, diafragmas, molas) as do molde, sem cópia —
+        o deepcopy das 45 312 cascas do galpão levava ~0,35 s por combinação. O guardado, se houver."""
+        if self._modelo is not None:
+            return self._modelo
+        from nucleo.modelo import _rasas
+        base = self.molde["modelo"]
+        mod = copy.copy(base)
+        mod.nos, mod.barras, mod.resultados = _rasas(base.nos), _rasas(base.barras), list(base.resultados)
+        return self._com_cargas(mod)
+
+    def _com_cargas(self, mod):
+        """mod (cópia da malha do molde) com o título e as cargas da combinação."""
         mod.titulo = self.titulo
         for no, c, r in zip(mod.nos, self.F.tolist(), self.pres.tolist()):
             no.carga, no.recalque = tuple(c), tuple(r)
         for b, w, dw, t in zip(mod.barras, self.w.tolist(), self.dw.tolist(), self.temp.tolist()):
             b.carga_unif, b.carga_var, b.temperatura = tuple(w), tuple(dw), tuple(t)
-        if guardar:
-            self._modelo = mod
         return mod
 
 

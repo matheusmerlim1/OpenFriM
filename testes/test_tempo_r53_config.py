@@ -1,6 +1,6 @@
 """Rodada 53 de tempo: configuração das cascas e hash do guardado sem cópias.
 
-- casca_config.efetivo/geral: configuração geral guardada pelos valores crus — o mesmo dict de antes (efetivo é
+- casca_config.efetivo/geral/peso_area: configuração geral guardada pelos valores crus — o mesmo dict de antes (efetivo é
   chamado 2× por área; galpão em cascas, 45 312 cascas);
 - solver_casca_cache._hash com os bytes direto da memória do array = o hash de antes (tobytes + texto)."""
 import hashlib
@@ -38,7 +38,8 @@ def _efetivo_antes(m, k):
 def test_efetivo_e_geral_iguais_aos_de_antes():
     from types import SimpleNamespace as NS
     m = NS(verificacao={}, areas={1: {"secao": "S"}, 2: {"secao": "S", "chapa": "C1", "malha": 80.0}, 3: {}},
-           secoes_area={"S": {"espessura": 6.3, "Material": "A36"}}, malha_area=0)
+           secoes_area={"S": {"espessura": 6.3, "Material": "A36"}}, malha_area=0,
+           materiais={"A36": {"gama": 7.85e-5}, "X": {"gama": 2.5e-5}})
     valores = [{}, {CC.K_FORM: "fina", CC.K_REF: "topo"}, {CC.K_RAZAO: True}, {CC.K_RAZAO: 1}, {CC.K_RAZAO: "0,3"},
                {CC.K_RAZAO: 1.0, CC.K_TOL: "x"}, {CC.K_REF: "razao", CC.K_RAZAO: 0.25, CC.K_TOL: 2},
                {CC.K_FORM: None, CC.K_REF: ""}, {CC.K_TOL: [1, 2]}, {CC.K_TOL: 1e-9}]
@@ -59,6 +60,11 @@ def test_efetivo_e_geral_iguais_aos_de_antes():
                 assert CC.tolerancia(m) == CC.TOL_PADRAO
                 m.verificacao[CC.K_MODELO] = "cascas"
                 assert CC.tolerancia(m) == _geral_antes(m)["tol"]
+                for k in (1, 2, 3):                           # peso_area só com "t"/"mat" = o de efetivo inteiro
+                    s = m.secoes_area["S"]
+                    e0 = _efetivo_antes(m, k)
+                    p, p0 = CC.peso_area(m, k, s), (m.materiais.get(e0["mat"], {}).get("gama", 0.0), e0["t"])
+                    assert p == p0 and repr(p) == repr(p0), (malha, v, aj, k)
 
 
 def test_hash_sem_copia_igual_ao_de_antes():

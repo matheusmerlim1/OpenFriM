@@ -212,8 +212,11 @@ def peso_area(m, k: int, s: dict) -> tuple[float, float]:
     """(γ, t) do peso próprio da área: os da seção em BARRAS; com os ajustes em CASCAS."""
     if not em_cascas(m):
         return m.materiais.get(s.get("Material"), {}).get("gama", 0.0), float(s["espessura"])
-    e = efetivo(m, k)
-    return m.materiais.get(e["mat"], {}).get("gama", 0.0), e["t"]
+    a = m.areas.get(k) or {}                          # r53: só "t" e "mat" de efetivo(m, k), as mesmas contas
+    se = m.secoes_area.get(a.get("secao")) or {}
+    d = _todas(m).get(f"chapa:{a['chapa']}" if a.get("chapa") else f"area:{k}") or {}
+    t = float(d.get("t") or se.get("espessura") or 0.0)
+    return m.materiais.get(d.get("mat") or se.get("Material", ""), {}).get("gama", 0.0), t
 
 
 def aplicar(m, mod) -> None:
