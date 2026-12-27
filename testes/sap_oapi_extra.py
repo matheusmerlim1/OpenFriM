@@ -1,0 +1,62 @@
+"""Recursos criados pela OAPI no modelo já aberto pelo testes/sap_rodar_norma (erros-25) — nada disso vai no .$2k
+(recurso que o SAP2000 ainda não aceitou pelo arquivo não pode abrir janela modal de log de importação).
+
+JSON de operações (N, mm, graus):
+  {"eixos_no": {"nó": [a, b, c]},                    PointObj.SetLocalAxes (a em 3, b em 2, c em 1)
+   "restr": {"nó": [6 bool]},                         PointObj.SetRestraint (nos eixos locais do nó)
+   "carga_no": [["nó", "padrão", [F1 F2 F3 M1 M2 M3], "Local"|"GLOBAL"]],   PointObj.SetLoadForce
+   "links": [{"nome": "L1", "i": "nó", "j": "nó", "k": [6 rigidezes, null = livre], "ang": 0}],
+                                                      PropLink.SetLinear + LinkObj.AddByPoint (2 nós, mesmo lugar)
+   "matriz_no": ["nó"]}                               PointObj.GetTransformationMatrix → T["MATRIZ_NO"]
+"""
+from __future__ import annotations
+
+import json
+
+
+def aplicar(s, ops_json: str, T: dict) -> None:
+    from System import Array, Boolean, Double
+    ops = json.loads(ops_json) if ops_json.strip().startswith("{") else json.loads(open(ops_json).read())
+    m = s.m
+    for no, (a, b, c) in (ops.get("eixos_no") or {}).items():
+        _ok(m.PointObj.SetLocalAxes(str(no), float(a), float(b), float(c), s.S.eItemType.Objects), "SetLocalAxes")
+    for no, r in (ops.get("restr") or {}).items():
+        _ok(m.PointObj.SetRestraint(str(no), Array[Boolean]([bool(x) for x in r]), s.S.eItemType.Objects)[0],
+            "SetRestraint")
+    for no, pat, v, cs in ops.get("carga_no") or []:
+        _ok(m.PointObj.SetLoadForce(str(no), str(pat), Array[Double]([float(x) for x in v]), False, str(cs),
+                                    s.S.eItemType.Objects)[0], "SetLoadForce")
+    for lk in ops.get("links") or []:
+        k = lk["k"]
+        dof = [x is not None for x in k]
+        fixo = [x is True for x in k]
+        ke = [float(x) if x not in (None, True) else 0.0 for x in k]
+        prop = "OFP_" + lk["nome"]
+        r = m.PropLink.SetLinear(prop, Array[Boolean](dof), Array[Boolean](fixo), Array[Double](ke),
+                                 Array[Double]([0.0] * 6), 0.0, 0.0, False, False, "", "")
+        _ok(r[0] if isinstance(r, tuple) else r, "PropLink.SetLinear")
+        r = m.LinkObj.AddByPoint(str(lk["i"]), str(lk["j"]), "", False, prop, str(lk["nome"]))
+        _ok(r[0] if isinstance(r, tuple) else r, "LinkObj.AddByPoint")
+        if lk.get("ang"):
+            _ok(m.LinkObj.SetLocalAxes(str(lk["nome"]), float(lk["ang"]), s.S.eItemType.Objects), "Link.SetLocalAxes")
+    T["MATRIZ_NO"] = {}
+    for no in ops.get("matriz_no") or []:
+        r = m.PointObj.GetTransformationMatrix(str(no), Array[Double]([0.0] * 9), True)
+        _ok(r[0], "GetTransformationMatrix")
+        T["MATRIZ_NO"][str(no)] = [float(x) for x in r[1]]
+
+
+def coincidentes_ligados(erro: str, ops_json: str) -> bool:
+    """O aviso "par(es) de nós coincidentes (não ligados entre si): 2=3, …" fala só de pares que os links da OAPI
+    ligam? Então o modelo que vai ao SAP2000 os terá ligados (o validador do runner pode deixar passar)."""
+    if "nós coincidentes" not in erro or ":" not in erro.split("coincidentes", 1)[1]:
+        return False
+    ops = json.loads(ops_json) if ops_json.strip().startswith("{") else json.loads(open(ops_json).read())
+    ligados = {frozenset((str(lk["i"]), str(lk["j"]))) for lk in ops.get("links") or []}
+    pares = [frozenset(p.strip().split("=")) for p in erro.rsplit(":", 1)[1].split(",") if "=" in p]
+    return bool(pares) and all(p in ligados for p in pares) and "…" not in erro
+
+
+def _ok(r, nome: str) -> None:
+    if r != 0:
+        raise RuntimeError(f"OAPI {nome} devolveu {r}")

@@ -31,6 +31,10 @@ def _montar_esparsa(ndof: int, blocos: list, mod: Modelo, fator: float = 1e5, ex
                     pj += [ia, ib, ib, ia]
                     pv += [kp, kp, -kp, -kp]
         K = K + coo_matrix((pv, (pi, pj)), shape=(ndof, ndof)).tocsr()
+    from .molas_par import triplas as triplas_par
+    pi, pj, pv = triplas_par(mod, K.diagonal())          # molas entre nós e apoio local (erros-25)
+    if pv:
+        K = K + coo_matrix((pv, (pi, pj)), shape=(ndof, ndof)).tocsr()
     from .sapatas_molas import triplas
     mi, mj, mv = triplas(mod)                            # molas de apoio (sapatas, 22/dez)
     return K + coo_matrix((mv, (mi, mj)), shape=(ndof, ndof)).tocsr() if mv else K

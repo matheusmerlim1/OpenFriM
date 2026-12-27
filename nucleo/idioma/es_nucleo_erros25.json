@@ -1,0 +1,6 @@
+{
+ "exato": {},
+ "modelos": {
+  "{}: o modelo tem apoio nos eixos locais do nó ou link de comprimento nulo com mola entre dois nós — rodado no solver interno": "{0}: el modelo tiene un apoyo en los ejes locales del nudo o un link de longitud nula con resorte entre dos nudos — ejecutado con el solver interno"
+ }
+}
