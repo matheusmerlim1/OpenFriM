@@ -144,10 +144,11 @@ def filtrar(m):
     for nome, p in m.padroes.items():
         q = copy.copy(p)
         if nome in pads:
-            q.nos, q.barras, q.pontos, q.areas = [], [], [], []
+            q.nos, q.barras, q.pontos, q.areas, q.momentos = [], [], [], [], []
         else:
             q.barras = [c for c in p.barras if c.barra in v.barras]
             q.pontos = [c for c in p.pontos if c.barra in v.barras]
+            q.momentos = [c for c in getattr(p, "momentos", []) if c.barra in v.barras]
         v.padroes[nome] = q
     e0 = getattr(m, "esboco", None) or {}
     if e0 and (chs or acessorios_ocultos(m) or fora):

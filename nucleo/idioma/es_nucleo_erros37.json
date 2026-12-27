@@ -1,0 +1,6 @@
+{
+ "modelos": {
+  "Cascas: padrão {}: momento concentrado na barra {} não entra nas cascas": "Cáscaras: patrón {0}: el momento concentrado en la barra {1} no entra en las cáscaras",
+  "momento distribuído na barra {} lido como forças de mesmo trabalho: momentos, reações e deslocamentos como no SAP2000; o cortante dentro do trecho carregado difere pelo momento por comprimento": "momento distribuido en la barra {0} leído como fuerzas de igual trabajo: momentos, reacciones y desplazamientos como en SAP2000; el cortante dentro del tramo cargado difiere en el momento por longitud"
+ }
+}

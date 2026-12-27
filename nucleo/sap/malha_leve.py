@@ -175,6 +175,10 @@ class MalhaLeve:
                 k = int(np.argmin([abs(cc - x) for cc in cortes]))
                 Fm = SAP_PARA_MASTAN @ Fp
                 F[nos_b[k] - 1] = np.add(F[nos_b[k] - 1], [Fm[0], Fm[1], Fm[2], 0.0, 0.0, 0.0])
+            for x, M in cg.get("momentos", {}).get(f, []):     # erros-37: = mastan_cargas.aplicar_pontuais
+                k = int(np.argmin([abs(cc - x) for cc in cortes]))
+                Mm = SAP_PARA_MASTAN @ M
+                F[nos_b[k] - 1] = np.add(F[nos_b[k] - 1], [0.0, 0.0, 0.0, Mm[0], Mm[1], Mm[2]])
         if cg["recalques"] and mapa.get("molas"):           # recalque em GDL com mola: pela mola (erros-16)
             from nucleo.molas_no import recalque_pela_mola
             recalque_pela_mola(mapa, F, pres, pr["restr"].reshape(-1, 6))

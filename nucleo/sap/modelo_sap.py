@@ -54,6 +54,7 @@ class Padrao:
     temp_areas: list = field(default_factory=list)  # [(área, α·ΔT)] temperatura uniforme na área (erros-35)
     cor: str = ""                                  # cor das setas/da árvore escolhida pelo usuário ('' = paleta)
     grupos: list = field(default_factory=list)     # grupos do painel de cargas (nucleo/carga_grupos.py)
+    momentos: list = field(default_factory=list)   # [CargaPonto] momento concentrado na barra (P = N·mm; erros-37)
 
 
 GDL = ("U1", "U2", "U3", "R1", "R2", "R3")

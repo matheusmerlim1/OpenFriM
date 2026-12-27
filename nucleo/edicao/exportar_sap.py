@@ -224,6 +224,12 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
             for nome_d, fat in _componentes(c.direcao):
                 pont.append(_linha(Frame=F(c.barra), LoadPat=p.nome, CoordSys="GLOBAL", Type="Force", Dir=nome_d,
                                    DistType="AbsDist", RelDist=c.dist / L, AbsDist=float(c.dist), Force=c.P * fat))
+        for c in getattr(p, "momentos", []):                 # momento concentrado (erros-37)
+            b = m.barras[c.barra]
+            L = float(np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]]))
+            for nome_d, fat in _componentes(c.direcao):
+                pont.append(_linha(Frame=F(c.barra), LoadPat=p.nome, CoordSys="GLOBAL", Type="Moment", Dir=nome_d,
+                                   DistType="AbsDist", RelDist=c.dist / L, AbsDist=float(c.dist), Moment=c.P * fat))
     tab("FRAME LOADS - DISTRIBUTED", dist)
     tab("FRAME LOADS - POINT", pont)
     tab("JOINT LOADS - GROUND DISPLACEMENT",

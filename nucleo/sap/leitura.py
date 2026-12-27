@@ -221,6 +221,11 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
             m.padroes[r["LoadPat"]].nos.append((j, F.copy()))
     for r in T.get("FRAME LOADS - DISTRIBUTED", []):
         f = rf(r["Frame"])
+        if r.get("Type") == "Moment":                 # erros-37: forças de mesmo trabalho (nucleo/sap/momento_distribuido)
+            from nucleo.sap.momento_distribuido import ler as _momento_dist
+            _momento_dist(m, f, r, float(np.linalg.norm(juntas[barras[f]["j"]] - juntas[barras[f]["i"]])), fF, fL,
+                          aviso, sis)
+            continue
         d = _direcao(m, f, r, aviso, sis)
         if d is None:
             continue
@@ -263,12 +268,14 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
               "o resultado é o mesmo; aqui as barras trabalham nos dois sentidos")
     for r in T.get("FRAME LOADS - POINT", []):
         f = rf(r["Frame"])
-        d = _direcao(m, f, r, aviso, sis)
+        mom = r.get("Type") == "Moment"              # erros-37: momento concentrado (antes ignorado com aviso)
+        d = _direcao(m, f, dict(r, Type="Force") if mom else r, aviso, sis)
         if d is None:
             continue
         L = float(np.linalg.norm(juntas[barras[f]["j"]] - juntas[barras[f]["i"]]))
-        m.padroes[r["LoadPat"]].pontos.append(
-            CargaPonto(f, d[0], _distancias(r, L, fL, "AbsDist", "RelDist"), r["Force"] * fF))
+        c = CargaPonto(f, d[0], _distancias(r, L, fL, "AbsDist", "RelDist"),
+                       r["Moment"] * fF * fL if mom else r["Force"] * fF)
+        (m.padroes[r["LoadPat"]].momentos if mom else m.padroes[r["LoadPat"]].pontos).append(c)
     if T.get("OPENSEES INTERFACE - SECOES DE AREA") is not None or T.get("OPENSEES INTERFACE - AREAS"):
         _areas_nativas(m, T, rj, fF, fL)                 # gravado por este programa: áreas como objetos
     else:                                            # erros-33: cascas de terceiros com rigidez, o resto como antes

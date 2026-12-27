@@ -48,7 +48,7 @@ def validar(m: ModeloSAP) -> list[str]:
         for j, _ in p.nos:
             if j not in m.juntas:
                 err.append(f"padrão {p.nome}: carga no nó inexistente {j}")
-        for c in list(p.barras) + list(p.pontos):
+        for c in list(p.barras) + list(p.pontos) + list(getattr(p, "momentos", [])):
             if c.barra not in usados:
                 err.append(f"padrão {p.nome}: carga na barra inexistente {c.barra}")
         for c in getattr(p, "areas", []):

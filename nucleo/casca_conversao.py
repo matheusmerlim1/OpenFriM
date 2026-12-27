@@ -298,6 +298,9 @@ def _cargas(mc, f, x, J, P3, e1, L, Lj=None) -> None:
             mc.avisos_casca.append(f"Cascas: padrão {nome}: deformação/temperatura na barra {f} não entra nas cascas")
         p.barras = [c for c in p.barras if c.barra != f]
         p.pontos = [c for c in p.pontos if c.barra != f]
+        if any(c.barra == f for c in getattr(p, "momentos", [])):        # erros-37: momento concentrado
+            mc.avisos_casca.append(f"Cascas: padrão {nome}: momento concentrado na barra {f} não entra nas cascas")
+            p.momentos = [c for c in p.momentos if c.barra != f]
         p.deformacoes = [c for c in p.deformacoes if c[0] != f]
         if hasattr(p, "curvaturas"):
             p.curvaturas = [c for c in p.curvaturas if c[0] != f]

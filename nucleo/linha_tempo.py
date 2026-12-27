@@ -59,7 +59,7 @@ def ate(m, limite: int):
             v.padroes[nome] = p
         else:                                                  # padrão com carga posterior: vazio na vista
             q = copy.copy(p)
-            q.nos, q.barras, q.pontos, q.areas = [], [], [], []
+            q.nos, q.barras, q.pontos, q.areas, q.momentos = [], [], [], [], []
             v.padroes[nome] = q
     if e0:
         e = dict(e0)

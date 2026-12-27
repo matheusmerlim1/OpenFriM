@@ -111,7 +111,7 @@ def emendar(m, n: int) -> str | None:
         if novas or any(c.barra in (f1, f2) for c in p.barras):
             p.barras = [c for c in p.barras if c.barra not in (f1, f2)]
             p.barras += [CargaBarra(f1, d, [(a, b, qa, qb)]) for d, a, b, qa, qb in novas]
-        for c in p.pontos:
+        for c in p.pontos + getattr(p, "momentos", []):
             if c.barra == f2:
                 c.barra, c.dist = f1, c.dist + L1
         p.deformacoes = [(k, e) for k, e in p.deformacoes if k != f2]
