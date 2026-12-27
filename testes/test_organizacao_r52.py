@@ -119,3 +119,22 @@ def _modulo_constante(caminho: str, nome: str):
         if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == nome for t in n.targets):
             return ast.literal_eval(n.value)
     raise KeyError(nome)
+
+
+# ---------------------------------------------------------------- esboco/paineis (368) → + esboco/paineis_util
+PA_UTIL = ("_cabecalho", "confirmar_campos", "botao_recarregar", "acender_recarregar", "_spin", "_grupo", "combo",
+           "estreitar", "rolagem")
+
+
+def test_paineis_util_mesmo_texto_e_reexportado():
+    from interface.esboco import paineis as P, paineis_util as U
+    txt = _antes("interface/esboco/paineis.py")
+    for nome in PA_UTIL:
+        assert _fonte(getattr(U, nome)) in txt, nome
+        assert getattr(P, nome) is getattr(U, nome), nome
+    for nome in ("DICA_RECARREGAR", "ESTILO_RECARREGAR"):
+        assert getattr(P, nome) == getattr(U, nome) == _modulo_constante("interface/esboco/paineis.py", nome)
+    for nome in _nomes_def(txt):
+        assert hasattr(P, nome), nome
+    for cls in ("PainelEsboco", "PainelEscolherPlano"):           # as classes ficaram e são o mesmo texto
+        assert _fonte(getattr(P, cls)) in txt, cls
