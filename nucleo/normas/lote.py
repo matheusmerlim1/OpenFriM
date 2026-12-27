@@ -212,6 +212,10 @@ def razoes_estacoes(cd: Combo, C: np.ndarray, razoes) -> np.ndarray:
     return np.where(np.isnan(r), -np.inf, r)
 
 
+AVISO_CAP = ("capacidades sobrescritas no SAP2000 (Pnc, Pnt, Mn3, Mn2 / Fa, Ft, Fb3, Fb2) não aplicadas nesta forma "
+             "(cantoneira, dupla cantoneira, tubo retangular): razão com as capacidades do programa")
+
+
 def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> dict:
     """{barra: razão, equação, combinação…} de Projeto.verificar_aisc: as barras com estações em alguma combinação,
     em ordem, das formas verificadas pela norma (cantoneira simples e dupla só na AISC 360, sem lote)."""
@@ -230,7 +234,7 @@ def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> 
     pelo_obj: set = set()
     ks = fatores(sap, pelo_obj)                      # comprimentos destravados por eixo, como o SAP2000 (19/dez)
     kk = fatores_k(sap) if norma in NORMAS_K else {}    # K dos pilares deslocáveis (ASD 89 / API, como o SAP2000)
-    itens, info, secs, fora = [], [], {}, set()
+    itens, info, secs, fora, sem_cap = [], [], {}, set(), set()
     for f, b in sorted(sap.barras.items()):
         if f not in com or b.get("linga"):           # linga (nucleo/lingas): cabo/corrente/cinta, não é perfil
             continue
@@ -242,8 +246,8 @@ def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> 
         kx, ky, kz = ks.get(f, (1.0, 1.0, 1.0))
         k33, k22 = kk.get(f, (1.0, 1.0))
         ow = SO.da_barra(sap, norma, f)              # sobrescritas do SAP2000 (erros-28)
-        cbo = (ow.get("Cb", 0.0), ow["XLLTB"] if 0 < ow.get("XLLTB", 1.0) < 1 else 1.0,
-               ow.get("CmMajor", 0.0), ow.get("CmMinor", 0.0))
+        cbo = (ow.get("Cb", 0.0), SO.xl_cb(ow, norma in NORMAS_K),          # trecho do Cb (erros-28/29)
+               ow.get("CmMajor", 0.0), ow.get("CmMinor", 0.0)) + SO.cap(ow, norma in NORMAS_K)
         k = SO.fatores(ow, (kx, ky, kz), (k33, k22), norma in NORMAS_K) if ow else (kx * k33, ky * k22, kz)
         k = tuple(round(x, 6) for x in k)
         if (b["secao"], k, cbo) not in secs:         # uma Secao por seção e fatores (ids iguais no lote)
@@ -252,8 +256,10 @@ def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> 
                 fora.add(b["secao"])                 # mesa inclinada/cartola/telha: catálogo, com aviso (24/dez)
             secs.setdefault(b["secao"], base)
             secs[(b["secao"], k, cbo)] = replace(base, kx=k[0], ky=k[1], kz=k[2], cb_fixo=cbo[0], xl_cb=cbo[1],
-                                                   cm_fixo=cbo[2:])
-        itens.append((secs[(b["secao"], k, cbo)], mat["E"], mat["nu"], mat["Fy"], L, f))
+                                                   cm_fixo=cbo[2:4], cap_fixo=cbo[4:])
+        if any(cbo[4:]) and s.get("Shape") in ("Angle", "Double Angle", "Box/Tube"):
+            sem_cap.add(f)                           # capacidades sobrescritas só no I, U e tubo (erros-30)
+        itens.append((secs[(b["secao"], k, cbo)], mat["E"], mat["nu"], ow.get("Fy") or mat["Fy"], L, f))
         info.append((f, b["secao"], L))
         if ow:
             ks[f] = k
@@ -275,6 +281,8 @@ def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> 
     for f, sc, _ in info:
         if sc in fora:
             out[f]["aviso_sap"] = AVISO_SAP
+    for f in sem_cap & set(out):
+        out[f]["aviso"] = AVISO_CAP
     if norma in ("AISC ASD 1989", "API RP 2A-WSD"):     # fa ≥ F'e: sem razão, como o SAP2000 (erros-15)
         from .instavel import marcar
         marcar(out)

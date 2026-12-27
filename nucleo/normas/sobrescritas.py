@@ -11,6 +11,11 @@ Conferido no SAP2000 26 (sobrescritas pela OAPI, DesignSteel.AISC360_16.SetOverw
 - K2Major/K2Minor multiplicam os comprimentos de flambagem por flexão (cap. E); KLTB multiplica o da FLT e torção;
 - K1Major/K1Minor e CmMajor/CmMinor só entram no B1, que o SAP2000 deixa = 1 na AISC 360 (análise direta): não mudam
   a razão (o programa também não);
+- Fy (erros-29) substitui o Fy do material em todas as contas da barra (também a ASD 89/API);
+- capacidades (erros-30): na 360 Pnc/Mn3/Mn2 ÷ Ω (1,67) e Pnt ÷ 2,00; com Mn3 sem as regras H1.2/H1.3 (Mc direto);
+  na ASD 89/API Fa/Fb3/Fb2 substituem as admissíveis e Ft o 0,60·Fy do fa na tração (H2-1) — I, U e tubo circular;
+- B1/B2 (erros-29, só aviso): o SAP2000 26 não multiplica o momento da análise — separa M = Mnt + Mlt e P = Pnt + Plt
+  numa conta própria (B1 1,3 baixou o Mr de 14,19 para 14,18 kN·m; B2 1,4 levou 9,79 a 13,67, não a 13,71);
 - Cb substitui o Cb da eq. F1-1; com XLLTB < 1 o SAP2000 calcula o Cb num trecho de comprimento XLLTB·L CENTRADO no
   meio da barra (medido: vigas biapoiadas de 6 m com XLLTB 0,3/0,4/0,5/0,7 — Cb 1,012146/1,021798/1,034483/1,168328)."""
 from __future__ import annotations
@@ -18,10 +23,15 @@ from __future__ import annotations
 PREFIXO = "OVERWRITES - STEEL DESIGN - "
 CODIGO = {"AISC 360-16": "AISC 360-16", "AISC 360-22": "AISC 360-22",     # norma do programa → código do SAP2000
           "AISC ASD 1989": "AISC-ASD89", "API RP 2A-WSD": "API RP2A-WSD2014"}
-_360 = ("XLMajor", "XLMinor", "XLLTB", "K2Major", "K2Minor", "KLTB", "Cb")
-_ASD = ("XLMajor", "XLMinor", "XKMajor", "XKMinor", "CmMajor", "CmMinor", "Cb")
+# capacidades (erros-30): na 360 as nominais Pnc/Pnt/Mn3/Mn2 (o SAP2000 divide por Ω ou multiplica por φ), na ASD 89/API
+# as tensões admissíveis Fa/Ft/Fb3/Fb2 (direto) — na ordem (compressão, tração, flexão 33, flexão 22) de cap()
+CAP_360, CAP_ASD = ("Pnc", "Pnt", "Mn3", "Mn2"), ("Fa", "Ft", "Fb3", "Fb2")
+_360 = ("XLMajor", "XLMinor", "XLLTB", "K2Major", "K2Minor", "KLTB", "Cb", "Fy") + CAP_360
+_ASD = ("XLMajor", "XLMinor", "XKMajor", "XKMinor", "CmMajor", "CmMinor", "Cb", "Fy") + CAP_ASD
 APLICADOS = {"AISC 360-16": _360, "AISC 360-22": _360, "AISC-ASD89": _ASD, "API RP2A-WSD2014": _ASD}
-SEM_EFEITO = ("K1Major", "K1Minor", "CmMajor", "CmMinor")   # AISC 360: só no B1 (= 1 no SAP2000), razão igual
+# AISC 360: K1/Cm só no B1 (= 1 no SAP2000), razão igual; DCLimit: o SAP2000 26 não muda a razão nem o Status (medido
+# no erros-29: DCLimit 0,5 numa viga de razão 0,679 → "No Messages" e DCLimit 0,95 na PMM DETAILS)
+SEM_EFEITO = ("K1Major", "K1Minor", "CmMajor", "CmMinor", "DCLimit")
 CHAVE = ("Frame", "DesignSect")
 
 
@@ -51,6 +61,7 @@ def ler(m, T: dict, rf, aviso) -> None:
         if por:
             out[cod] = por
     m.sobrescritas_aco = out
+    m.codigo_aco_sap = str(((T.get("PROGRAM CONTROL") or [{}])[0]).get("SteelCode", "") or "")
     for cod, por in out.items():
         ap = set(APLICADOS.get(cod, ())) | (set(SEM_EFEITO) if cod.startswith("AISC 360") else set())
         cont: dict = {}
@@ -105,6 +116,51 @@ def cb_trecho(momentos, a: float, b: float) -> float:
     if Mmax < 1e-9:
         return 1.0
     return min(12.5 * Mmax / (2.5 * Mmax + 3 * v[1] + 4 * v[2] + 3 * v[3]), 3.0)
+
+
+def codigo_s2k(m) -> str:
+    """SteelCode do PROGRAM CONTROL ao gravar o .$2k. O SAP2000 26 só lê a tabela de sobrescritas do código corrente
+    (medido no erros-29: com SteelCode="AISC 360-16" as tabelas da 360-22, ASD 89 e API abrem sem log e se PERDEM):
+    o código lido do arquivo (se as sobrescritas forem dele ou não houver nenhuma); senão o único código das
+    sobrescritas; senão o lido ou a 360-16."""
+    lido = str(getattr(m, "codigo_aco_sap", "") or "")
+    cods = sorted((getattr(m, "sobrescritas_aco", None) or {}).keys())
+    if lido and (lido in cods or not cods):
+        return lido
+    if len(cods) == 1:
+        return cods[0]
+    return lido or "AISC 360-16"
+
+
+def cb_asd_trecho(xs, m3s, L: float, xl: float, api: bool = False) -> float:
+    """F1.3 no trecho destravado XLMinor·L CENTRADO no meio da barra (sobrescrita XLMinor < 1 do SAP2000; erros-29,
+    medido no SAP2000 26: pilar com XLMinor 0,6 → Cb 2,074 → 1,790; viga com XLMinor 0,5 e o máximo dentro → 1,0):
+    momentos interpolados nas pontas do trecho e as estações de dentro. API RP 2A: 1,0 (o SAP2000 26 dá Cb = 1 com
+    XLMinor < 1 — o mesmo pilar 1,0 na API e 1,790 na ASD 89; a favor da segurança)."""
+    if api:
+        return 1.0
+    import numpy as np
+    from .asd89 import _cb_asd
+    xs, ms = np.asarray(xs, float), np.asarray(m3s, float)
+    o = np.argsort(xs, kind="stable")
+    xs, ms = xs[o], ms[o]
+    a, b = L * (1 - xl) / 2, L * (1 + xl) / 2
+    dentro = (xs > a) & (xs < b)
+    pts = [{"x": a, "M3": float(np.interp(a, xs, ms))}] + \
+        [{"x": float(x), "M3": float(m)} for x, m in zip(xs[dentro], ms[dentro])] + \
+        [{"x": b, "M3": float(np.interp(b, xs, ms))}]
+    return _cb_asd(pts)
+
+
+def cap(ow: dict, asd: bool) -> tuple:
+    """(compressão, tração, flexão 33, flexão 22) sobrescritas da barra, 0,0 = do programa (CAP_360 / CAP_ASD)."""
+    return tuple(float(ow.get(k, 0.0)) for k in (CAP_ASD if asd else CAP_360))
+
+
+def xl_cb(ow: dict, asd: bool) -> float:
+    """Fração do trecho do Cb sobrescrita (XLLTB na AISC 360; XLMinor na ASD 89/API, sem XLLTB — erros-29); 1,0 sem."""
+    v = ow.get("XLMinor" if asd else "XLLTB", 1.0)
+    return v if 0 < v < 1 else 1.0
 
 
 def linhas_s2k(m, F) -> list[tuple[str, list[dict]]]:

@@ -140,7 +140,7 @@ def klr_l(sec, E, nu, L) -> float:
 def klr_2l(sec, E, nu, L) -> float:
     from .aisc_dupla_cantoneira import geometria
     geo = geometria(sec)
-    G = E / (2 * (1 + nu))
+    G = E / (2 * (1 + nu))                         # do material, como o SAP2000 26 na ASD 89 (erros-30, ν = 0,2)
     ro2 = geo["yo"] ** 2 + (sec.Ix + sec.Iy) / sec.A
     H = 1 - geo["yo"] ** 2 / ro2
     Fey = math.pi ** 2 * E / (sec.ky * L / sec.ry) ** 2

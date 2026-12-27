@@ -16,6 +16,9 @@ JSON de operações (N, mm, graus):
                                                       T["COORD_SYS"] (a tabela como o SAP2000 a mostra) — erros-26
    "overwrite_aco": [["barra", item, valor]]}         DesignSteel.<código>.SetOverwrite depois do SetCode (erros-28;
                                                       overwrites(): T["OVERWRITES"] = a tabela como o SAP2000 a grava)
+   "props_secao": ["seção"]                            PropFrame.GetSectProps → T["PROPS_SECAO"] (erros-29)
+   "ler_overwrite": [["barra", item]]                 DesignSteel.<código>.GetOverwrite → T["GET_OVERWRITE"] (erros-29:
+                                                      sobrescrita que veio no .$2k gravado pelo programa)
 """
 from __future__ import annotations
 
@@ -85,6 +88,12 @@ def aplicar(s, ops_json: str, T: dict) -> None:
         s._mapa = None
         T["LINK_TAB"] = {k: s.tabela(k) for k in ("LINK PROPERTY DEFINITIONS 01 - GENERAL",
                                                   "LINK PROPERTY DEFINITIONS 02 - LINEAR")}
+    T["PROPS_SECAO"] = {}                                  # erros-29: PropFrame.GetSectProps (A, AS2, AS3, J, I22, I33…)
+    for nome in ops.get("props_secao") or []:
+        r = m.PropFrame.GetSectProps(str(nome), *([0.0] * 12))
+        _ok(r[0], "PropFrame.GetSectProps")
+        T["PROPS_SECAO"][str(nome)] = dict(zip(("Area", "AS2", "AS3", "TorsConst", "I22", "I33", "S22", "S33", "Z22",
+                                                "Z33", "R22", "R33"), (float(x) for x in r[1:13])))
     T["MATRIZ_NO"] = {}
     for no in ops.get("matriz_no") or []:
         r = m.PointObj.GetTransformationMatrix(str(no), Array[Double]([0.0] * 9), True)
@@ -109,6 +118,13 @@ def overwrites(s, ops_json: str, codigo: str, T: dict) -> None:
         s._mapa = None
         T["OVERWRITES"] = {k: s.tabela(k) for k in s._chaves() if k.startswith("OVERWRITES - STEEL")}
         return
+    if ops.get("ler_overwrite"):                       # erros-29: sobrescritas lidas do .$2k (GetOverwrite)
+        T["GET_OVERWRITE"] = {}
+        for f, item in ops["ler_overwrite"]:
+            r = ds.GetOverwrite(str(f), int(item), 0.0, False)
+            T["GET_OVERWRITE"][f"{f}/{item}"] = [int(r[0]), float(r[1]), bool(r[2])]
+        s._mapa = None
+        T["OVERWRITES"] = {k: s.tabela(k) for k in s._chaves() if k.startswith("OVERWRITES - STEEL")}
     if not ops.get("overwrite_aco"):
         return
     for f, item, v in ops["overwrite_aco"]:

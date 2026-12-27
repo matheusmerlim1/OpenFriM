@@ -20,11 +20,13 @@ import numpy as np
 from . import aisc_h1 as H1
 from .aisc_esbeltez import _area_efetiva_alma, _largura_efetiva, _laminado, lr_mesa, perfil_s
 from .aisc_f4 import alma_nao_compacta, flexao_f4_f5
+from .g_torcao import G_AISC                        # G da torção (11 200 ksi) como o SAP2000 (erros-29/30)
 from .sobrescritas import cb_da_secao
 
 REEXPORTADOS = (_largura_efetiva,)                  # passo a passo (nucleo.passo.aisc) lê por aqui
-OMEGA = {"t": 1.67, "c": 1.67, "b": 1.67, "v": 1.67, "v_laminado_I": 1.50}
-PHI = {"t": 0.90, "c": 0.90, "b": 0.90, "v": 0.90, "v_laminado_I": 1.00}
+# "tr": ruptura da tração (D2-2) — o SAP2000 26 divide o Pnt SOBRESCRITO por 2,00 (erros-29/30, medido)
+OMEGA = {"t": 1.67, "c": 1.67, "b": 1.67, "v": 1.67, "v_laminado_I": 1.50, "tr": 2.00}
+PHI = {"t": 0.90, "c": 0.90, "b": 0.90, "v": 0.90, "v_laminado_I": 1.00, "tr": 0.75}
 
 
 @dataclass
@@ -62,6 +64,7 @@ class Secao:
     cb_fixo: float = 0.0       # Cb sobrescrito no SAP2000; xl_cb: XLLTB < 1 sobrescrito (nucleo/normas/sobrescritas)
     xl_cb: float = 1.0
     cm_fixo: tuple = (0.0, 0.0)  # (Cm33, Cm22) sobrescritos (ASD 89 / API; 0 = do programa)
+    cap_fixo: tuple = (0.0, 0.0, 0.0, 0.0)  # capacidades sobrescritas (sobrescritas.cap; 0 = do programa)
 
     @property
     def rx(self):
@@ -277,7 +280,7 @@ def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estaco
                     metodo: str = "ASD", gama_m: float | None = None, edicao: int = 16, **_) -> Resultado:
     """estacoes = {combo: [{"x", "P", "V2", "V3", "T", "M2", "M3"} em N, N·mm]} → razão PMM máxima (H1-1).
     gama_m: resistência nominal ÷ γm em todos os estados-limites (DNV-OS-C101 Tab. 2), no lugar de φ/Ω."""
-    G = E / (2 * (1 + nu))
+    G = E / (2 * (1 + nu)) if gama_m else G_AISC    # AISC: 11 200 ksi como o SAP2000 (erros-29); DNV: do material
     fator = _fator(metodo, gama_m)
     if sec.forma == "Angle":                         # cantoneira simples: eixos principais (aisc_cantoneira)
         from nucleo.normas.aisc_cantoneira import verificar
@@ -289,16 +292,16 @@ def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estaco
     if sec.forma == "Box/Tube":                      # tubo retangular: E3/E7, F7, G4, H3 (aisc_tubo_ret)
         from nucleo.normas.aisc_tubo_ret import verificar as verificar_box
         return verificar_box(sec, E, nu, Fy, L, estacoes, fator, Resultado, edicao, cb)
-    Pnc, dc = compressao(sec, E, G, Fy, L)
-    Pnt = Fy * sec.A
-    Mny, dy = flexao_fraca(sec, E, Fy, edicao)
-    Pc_c, Pc_t, Mcy = fator("c") * Pnc, fator("t") * Pnt, fator("b") * Mny
+    (Pnc, dc), (Mny, dy) = compressao(sec, E, G, Fy, L), flexao_fraca(sec, E, Fy, edicao)
+    cc, ct, c3, c2 = sec.cap_fixo                    # capacidades sobrescritas no SAP2000 (erros-30)
+    Pc_c, Pc_t = fator("c") * (cc or Pnc), (fator("tr") * ct if ct else fator("t") * Fy * sec.A)
+    Mcy = fator("b") * (c2 or Mny)
     melhor = Resultado()
     for combo, pts in estacoes.items():
         Cb = cb_da_secao(sec, [(p["x"], p["M3"]) for p in pts], L, cb)
         Mnx, dx = flexao_forte(sec, E, G, Fy, sec.kz * L, Cb)
-        Mcx = fator("b") * Mnx
-        h1 = H1.constantes(sec, E, G, Fy, L, Cb, fator, metodo, gama_m)    # perfil I: H1.2/H1.3 como o SAP2000
+        Mcx = fator("b") * (c3 or Mnx)
+        h1 = None if c3 else H1.constantes(sec, E, G, Fy, L, Cb, fator, metodo, gama_m, edicao)    # I: H1.2/H1.3
         for p in pts:
             P = p["P"]
             Pr, Pc = (-P, Pc_c) if P < 0 else (P, Pc_t)
@@ -338,21 +341,23 @@ def preparar_lote(sec: Secao, E, nu, Fy, L, metodo: str = "ASD", gama_m: float |
         return (0.0,) + lin[:4] + H1.NEUTRA + lin[4:], None
     if sec.forma not in ("I/Wide Flange", "Channel", "Pipe"):
         return None
-    G = E / (2 * (1 + nu))
-    Pc_c, Pc_t = fator("c") * compressao(sec, E, G, Fy, L)[0], fator("t") * (Fy * sec.A)
-    Mcy = fator("b") * flexao_fraca(sec, E, Fy, edicao)[0]
+    G = E / (2 * (1 + nu)) if gama_m else G_AISC    # AISC: 11 200 ksi como o SAP2000 (erros-29); DNV: do material
+    cc, ct, c3, c2 = sec.cap_fixo                    # capacidades sobrescritas no SAP2000 (erros-30)
+    Pc_c = fator("c") * (cc or compressao(sec, E, G, Fy, L)[0])
+    Pc_t = fator("tr") * ct if ct else fator("t") * Fy * sec.A
+    Mcy = fator("b") * (c2 or flexao_fraca(sec, E, Fy, edicao)[0])
     if not (Pc_c and Pc_t):
         return None
     tubo = 1.0 if sec.forma == "Pipe" and not sec.conjunto else 0.0
 
     def linha(Mnx, h1=None):
-        Mcx = fator("b") * Mnx
-        return (tubo, Pc_c, Pc_t, Mcx, Mcy) + (h1 or H1.NEUTRA) + SEM_TORCAO if Mcx else None
+        Mcx = fator("b") * (c3 or Mnx)                 # Mn3 sobrescrito: sem as regras H1.2/H1.3 (erros-30)
+        return (tubo, Pc_c, Pc_t, Mcx, Mcy) + ((not c3 and h1) or H1.NEUTRA) + SEM_TORCAO if Mcx else None
 
     def por_combo(combo, xs, m3s):
         Cb = cb_da_secao(sec, pares(xs, m3s), L, cb)
         return linha(flexao_forte(sec, E, G, Fy, sec.kz * L, Cb)[0], H1.constantes(sec, E, G, Fy, L, Cb, fator,
-                                                                                    metodo, gama_m))
+                                                                                    metodo, gama_m, edicao))
     if sec.forma == "Pipe":                          # F8: Mnx não depende do Cb
         lin = linha(flexao_forte(sec, E, G, Fy, sec.kz * L, 1.0)[0])
         return None if lin is None else (lin, None)

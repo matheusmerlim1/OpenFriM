@@ -1,0 +1,103 @@
+{
+"_nota": "SAP2000 26, XLMinor/XLMajor pela OAPI (bateria_sap_erros29 xl_*: OW_XL_ASD); PMM DETAILS",
+"xl_api": {
+"1": {
+"Cb": 1.0,
+"TotalRatio": 0.343961,
+"FbMajor": 148.927,
+"Fa": 123.706
+},
+"2": {
+"Cb": 1.75,
+"TotalRatio": 0.561217,
+"FbMajor": 148.927,
+"Fa": 32.198
+},
+"3": {
+"Cb": 2.3,
+"TotalRatio": 0.71967,
+"FbMajor": 148.927,
+"Fa": 97.191
+},
+"4": {
+"Cb": 1.75,
+"TotalRatio": 0.207947,
+"FbMajor": 148.927,
+"Fa": 32.198
+},
+"5": {
+"Cb": 1.0,
+"TotalRatio": 0.555191,
+"FbMajor": 109.245,
+"Fa": 57.697
+},
+"6": {
+"Cb": 2.144975,
+"TotalRatio": 0.85912,
+"FbMajor": 148.927,
+"Fa": 32.455
+},
+"7": {
+"Cb": 1.929469,
+"TotalRatio": 0.775518,
+"FbMajor": 148.927,
+"Fa": 57.697
+},
+"8": {
+"Cb": 1.0,
+"TotalRatio": 0.502225,
+"FbMajor": 102.417,
+"Fa": 50.71
+}
+},
+"xl_asd89": {
+"1": {
+"Cb": 1.790402,
+"TotalRatio": 0.343961,
+"FbMajor": 148.927,
+"Fa": 123.706
+},
+"2": {
+"Cb": 1.75,
+"TotalRatio": 0.561217,
+"FbMajor": 148.927,
+"Fa": 32.198
+},
+"3": {
+"Cb": 2.3,
+"TotalRatio": 0.71967,
+"FbMajor": 148.927,
+"Fa": 97.191
+},
+"4": {
+"Cb": 1.75,
+"TotalRatio": 0.207947,
+"FbMajor": 148.927,
+"Fa": 32.198
+},
+"5": {
+"Cb": 1.0,
+"TotalRatio": 0.555191,
+"FbMajor": 109.245,
+"Fa": 57.697
+},
+"6": {
+"Cb": 2.144975,
+"TotalRatio": 0.85912,
+"FbMajor": 148.927,
+"Fa": 32.455
+},
+"7": {
+"Cb": 1.929469,
+"TotalRatio": 0.775518,
+"FbMajor": 148.927,
+"Fa": 57.697
+},
+"8": {
+"Cb": 1.0,
+"TotalRatio": 0.502225,
+"FbMajor": 102.417,
+"Fa": 50.71
+}
+}
+}
