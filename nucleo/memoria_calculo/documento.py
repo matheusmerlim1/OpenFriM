@@ -17,6 +17,8 @@ class _Doc:
         import docx
         from docx.shared import Cm, Pt
         from nucleo.memoria_calculo import opcoes as OP
+        from nucleo import xpath_rapido
+        xpath_rapido.instalar()                        # r49: XPath do python-docx compilado 1× por expressão
         fm = {**OP.formato(None), **(formato or {})}
         self.d = docx.Document()
         ids_rapidos(self.d)

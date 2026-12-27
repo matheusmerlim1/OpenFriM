@@ -52,6 +52,8 @@ class _ImagensRapidas:
 
 def acelerar(apresentacao):
     """Liga o índice de imagens no pacote da apresentação (python-pptx). Devolve a própria apresentação."""
+    from nucleo import xpath_rapido
+    xpath_rapido.instalar()                           # r49: XPath do python-pptx compilado 1× por expressão
     pacote = apresentacao.part.package
     if not isinstance(pacote.__dict__.get("_image_parts"), _ImagensRapidas):
         rapidas = _ImagensRapidas(pacote)
