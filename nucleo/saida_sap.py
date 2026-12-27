@@ -31,9 +31,10 @@ def tabela_deslocamentos(msap, mapa, res, caso: str) -> list[dict]:
 def tabela_reacoes(msap, mapa, res, caso: str) -> list[dict]:
     lin = []
     from nucleo.molas_no import juntas_reacao
+    R = res.reacoes                                 # uma leitura (guardadas compactas: nucleo/reacoes_esparsas)
     for j in juntas_reacao(msap):                   # apoios e nós com mola (erros-15), como o SAP2000
         n = mapa["juntas"][j]
-        r = reacao(mapa, n, res.reacoes[n - 1], res.desloc[n - 1])                     # + molas das sapatas
+        r = reacao(mapa, n, R[n - 1], res.desloc[n - 1])                               # + molas das sapatas
         r = mastan_para_sap6(reacao_chao(mapa, n, r, res.desloc))                     # + molas dos links (chão)
         lin.append(dict(Joint=j, OutputCase=caso, F1=r[0] / 1e3, F2=r[1] / 1e3, F3=r[2] / 1e3,
                         M1=r[3] / 1e6, M2=r[4] / 1e6, M3=r[5] / 1e6))

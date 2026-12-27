@@ -29,7 +29,8 @@ class EdicaoMixin:
     def _form(self, aba: str) -> QVBoxLayout:
         """Caixa dos comandos de incluir/remover da aba (vai para o painel da esquerda)."""
         formularios = self.__dict__.setdefault("forms", {})
-        w = QWidget()
+        w = QWidget(self)                       # filho escondido (usar_extra mostra): sem pai ficava vivo depois da
+        w.hide()                                # janela fechada (tempo r44)
         v = QVBoxLayout(w)
         v.setContentsMargins(0, 0, 0, 0)
         formularios[aba] = w

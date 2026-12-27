@@ -57,7 +57,7 @@ class PainelRelacoes(QWidget):
         self.grade.setSpacing(2)
         self.bt_rel = {}
         for k, (tipo, nome) in enumerate(R.RELACOES.items()):
-            b = QToolButton()
+            b = QToolButton(self)                   # sem pai sobrevivia à janela (preso pela própria conexão; r44)
             b.setText(f"{R.GLIFO.get(tipo, '')}  {nome}")
             b.setToolTip(f"Adicionar relação: {nome}")
             b.setToolButtonStyle(Qt.ToolButtonTextOnly)

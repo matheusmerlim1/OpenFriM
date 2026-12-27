@@ -10,7 +10,20 @@ from interface.icones_otimizada import _icone_novo
 
 
 # ---- ícones desenhados (no estilo dos ícones do SOLIDWORKS: traço simples, ponto nas extremidades) --------------
+_FEITOS: dict = {}               # (nome, tam) → QPixmap já desenhado (tempo r44)
+
+
 def icone(nome: str, tam: int = 32) -> QIcon:
+    """Ícone do comando nome (tam × tam px). O desenho só depende de (nome, tam): sai 1× por sessão — cada janela
+    pedia ~220 (~19 ms de QPainter) e a árvore pede de novo a cada atualização. QIcon novo a cada chamada (quem o
+    alterar não muda o dos outros)."""
+    px = _FEITOS.get((nome, tam))
+    if px is None:
+        px = _FEITOS[(nome, tam)] = _desenhar(nome, tam)
+    return QIcon(px)
+
+
+def _desenhar(nome: str, tam: int) -> QPixmap:
     px = QPixmap(tam, tam)
     px.fill(Qt.transparent)
     p = QPainter(px)
@@ -266,4 +279,4 @@ def icone(nome: str, tam: int = 32) -> QIcon:
             not _icone_novo(nome, p, pen, ponto, azul, cinza, laranja):
         _icone_extra(nome, p, pen, ponto, azul, cinza, laranja)
     p.end()
-    return QIcon(px)
+    return px

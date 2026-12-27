@@ -12,6 +12,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from . import reacoes_esparsas as _RE
+
 GDL = ("UX", "UY", "UZ", "RX", "RY", "RZ")
 
 
@@ -106,6 +108,10 @@ class Resultados:
     esforcos: np.ndarray | None = None         # (n_barras, 12) locais: P Vy Vz T My Mz no nó i, idem no j (convenção MASTAN2)
     bimomento: np.ndarray | None = None        # (n_barras, 2)
     escoou: np.ndarray | None = None           # (n_barras, 2) bool — rótula plástica em i/j (inelástica)
+
+# reacoes guardada só nos nós com reação depois que a Rodada é criada (tempo r44, nucleo/reacoes_esparsas)
+Resultados.reacoes = _RE.PROPRIEDADE
+Resultados.__getstate__ = _RE.estado
 
 
 @dataclass
