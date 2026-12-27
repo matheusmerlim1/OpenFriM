@@ -5,3 +5,4 @@
 - próximo: (4) envoltórias/combinações com fator negativo × SAP; (5) flambagem mola V3 macia (xfail test_erro_mola_ptv_sap)
 - (4) envoltória marcada p/ aço = passos Max/Min do SAP (nucleo/normas/envoltoria_aco.py; combos_aco expande; antes verificava TODAS as combinações) + fatores negativos C1..C5 × SAP iguais: feito (test_erro_envoltoria_sap)
 - próximo: (5) flambagem mola V3 macia (xfail test_erro_mola_ptv_sap)
+- (5) mola V3 macia: INVESTIGADO, não corrigido (aguarda decisão). SAP não monótono em k; bate com K_G sem condensação (corda entre nós). Dados em erros23_sap.json mola_v3_varredura; xfail atualizado. Liberação V3 pura (k=0) também diverge: SAP +21,02/−15,82, OF 17,67.

@@ -64,7 +64,10 @@ def test_flambagem_com_mola_v2_e_t_igual_ao_sap(caso):
 
 
 @pytest.mark.xfail(reason="divergência em aberto (erros-22): mola de cortante V3 macia — SAP2000 λ1 = 44,36, "
-                          "programa 91,9 (90,9 com a condensação exata em λ); 1ª ordem igual", strict=False)
+                          "programa 91,9 (90,9 com a condensação exata em λ); 1ª ordem igual. Erros-23: o SAP2000 "
+                          "não é monótono em k (k = 0: 21,0; 10: 1,69; 1e3: 44,4; 1e5: 92,2 — erros23_sap.json "
+                          "mola_v3_varredura) e bate com K_G SEM condensação (corda entre os nós, a mola ignorada): "
+                          "1,41 / 40,4 / 92,17 sem malha; aguarda decisão", strict=False)
 def test_flambagem_com_mola_v3_igual_ao_sap():
     from nucleo.edicao.exportar_sap import escrever_s2k
     from nucleo.projeto import Projeto
