@@ -69,13 +69,37 @@ def _num(x, padrao: float) -> float:
 
 def geral(m) -> dict:
     """Configuração geral: {"form", "ref", "razao", "tol", "malha"} (malha = tamanho global do elemento, mm)."""
+    return dict(_geral_guardado(m))
+
+
+_GERAIS: dict = {}                    # r53: (valores crus) → configuração geral (efetivo é chamado 2× por área)
+
+
+def _geral_guardado(m) -> dict:
+    """A configuração geral pelos valores crus de que ela depende (os 4 de m.verificacao + m.malha_area) — a mesma
+    conta de antes, feita uma vez por combinação de valores. NÃO alterar o dict devolvido (geral() copia)."""
     v = _v(m)
+    cru = (v.get(K_FORM, "espessa"), v.get(K_REF, "meio"), v.get(K_RAZAO, 0.5), v.get(K_TOL),
+           getattr(m, "malha_area", 0))
+    chave = cru + tuple(type(x) for x in cru)          # True == 1 == 1.0 no dict, mas str(True) não vira número
+    try:
+        return _GERAIS[chave]
+    except TypeError:                                  # valor sem hash (lista lida de arquivo): sem guardar
+        return _geral_conta(v, cru[4])
+    except KeyError:
+        if len(_GERAIS) > 64:
+            _GERAIS.clear()
+        g = _GERAIS[chave] = _geral_conta(v, cru[4])
+        return g
+
+
+def _geral_conta(v: dict, malha_area) -> dict:
     form = str(v.get(K_FORM, "espessa") or "espessa")
     ref = str(v.get(K_REF, "meio") or "meio")
     return {"form": form if form in FORMULACOES else "espessa", "ref": ref if ref in REFERENCIAS else "meio",
             "razao": min(max(_num(v.get(K_RAZAO, 0.5), 0.5), 0.0), 1.0), "tol": max(_num(v.get(K_TOL), TOL_PADRAO),
                                                                                     1e-3),
-            "malha": float(getattr(m, "malha_area", 0) or 500.0)}
+            "malha": float(malha_area or 500.0)}
 
 
 def definir_geral(m, form: str | None = None, ref: str | None = None, razao: float | None = None,
@@ -104,7 +128,7 @@ def definir_geral(m, form: str | None = None, ref: str | None = None, razao: flo
 
 def tolerancia(m) -> float:
     """Tolerância de união casca–barra (mm): a de sempre (chapas_sap.TOL) em BARRAS."""
-    return geral(m)["tol"] if em_cascas(m) else TOL_PADRAO
+    return _geral_guardado(m)["tol"] if em_cascas(m) else TOL_PADRAO
 
 
 # ---- por área / chapa ---------------------------------------------------------------------------------------------
@@ -157,16 +181,21 @@ def definir_area(m, k: int, **campos) -> None:
         _v(m).pop(K_AREAS, None)
 
 
+_POS = {"meio": 0.5, "topo": 1.0, "fundo": 0.0}       # onde ficam os nós, de 0 (fundo) a 1 (topo)
+
+
 def efetivo(m, k: int) -> dict:
     """Propriedades da área k na análise em CASCAS: {"t", "mat", "form", "ref", "razao", "malha", "inv", "exc"}
-    (exc = distância do plano dos nós ao plano médio, ao longo da normal da área, mm)."""
+    (exc = distância do plano dos nós ao plano médio, ao longo da normal da área, mm). r53: geral guardado pelos
+    valores crus e os ajustes da área lidos sem cópia — as mesmas contas (galpão em cascas: 2 chamadas por área)."""
     a = m.areas.get(k) or {}
     s = m.secoes_area.get(a.get("secao")) or {}
-    g, d = geral(m), da_area(m, k)
+    g = _geral_guardado(m)
+    d = _todas(m).get(f"chapa:{a['chapa']}" if a.get("chapa") else f"area:{k}") or {}   # = da_area, sem copiar
     t = float(d.get("t") or s.get("espessura") or 0.0)
     ref = d.get("ref", g["ref"])
     razao = float(d.get("razao", g["razao"]))
-    pos = {"meio": 0.5, "topo": 1.0, "fundo": 0.0}.get(ref, razao)     # onde ficam os nós, de 0 (fundo) a 1 (topo)
+    pos = _POS.get(ref, razao)
     return {"t": t, "mat": d.get("mat") or s.get("Material", ""), "form": d.get("form", g["form"]), "ref": ref,
             "razao": razao, "malha": float(d.get("malha") or a.get("malha") or 0.0) or g["malha"],
             "inv": bool(d.get("inv", False)), "exc": (0.5 - pos) * t}

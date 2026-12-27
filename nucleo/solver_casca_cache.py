@@ -44,10 +44,14 @@ def _guardar(d: OrderedDict, ch, v):
 
 
 def _hash(*arrs) -> str:
+    """blake2b dos bytes + forma/tipo de cada array. r53: os bytes vão direto da memória do array (antes tobytes()
+    e a soma com o texto faziam 2 cópias — ~160 MB transitórios na matriz livre do galpão em cascas); o hash é o
+    mesmo (blake2b em partes = blake2b da concatenação)."""
     h = hashlib.blake2b(digest_size=20)
     for a in arrs:
         a = np.ascontiguousarray(a)
-        h.update(a.tobytes() + str((a.shape, a.dtype.str)).encode())
+        h.update(memoryview(a).cast("B") if a.size else b"")
+        h.update(str((a.shape, a.dtype.str)).encode())
     return h.hexdigest()
 
 
