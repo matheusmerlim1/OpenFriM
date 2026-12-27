@@ -209,6 +209,8 @@ def aplicar(m, mod) -> None:
             c["exc"] = -e["exc"] if e["inv"] else e["exc"]
         if e["inv"]:
             c["inv"] = True
+        if c["tipo"] in ("membrana", "casca"):
+            c["giro"] = True                          # giro normal relativo (casca_formulacao._giro_relativo)
 
 
 # ---- o que a análise em casca faz -----------------------------------------------------------------------------------

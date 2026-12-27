@@ -175,7 +175,12 @@ class Projeto(ResultadosSAP):
                     mo.pop("_leve", None)
                 self.__dict__["_moldes_sig"] = sig
                 self._cargas.clear()
-            self._malhas[combo] = malha_reaproveitada(self.sap, combo, self._moldes, leve=True, cache=self._cargas)
+                self.__dict__.pop("_sap_casca", None)    # análise em cascas: a cópia convertida é refeita
+            from .casca_conversao import modelo_analise
+            sap = modelo_analise(self)                  # BARRAS: o próprio self.sap; CASCAS: barras → cascas
+            self._malhas[combo] = malha_reaproveitada(sap, combo, self._moldes, leve=True, cache=self._cargas)
+            if sap is not self.sap and getattr(sap, "avisos_casca", None):
+                self._malhas[combo][1].setdefault("avisos", []).extend(sap.avisos_casca)
         return self._malhas[combo]
 
     def malha(self, combo: str, guardar: bool = True) -> tuple[Modelo, dict]:

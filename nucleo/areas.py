@@ -134,10 +134,10 @@ def equacoes(pts: np.ndarray, tipo: str) -> list[list[tuple[int, int, float]]]:
     return eqs
 
 
-def penalizar(K: np.ndarray, nos: list[int], eqs, fator: float = 1e5) -> None:
+def penalizar(K: np.ndarray, nos: list[int], eqs, fator: float = 1e5, diag=None) -> None:
     """Soma k·c·cᵀ de cada equação (nos = nº 1-based do nó para cada índice da equação); k = fator × o maior termo
     da diagonal de cada GDL da equação dividido pelo coeficiente² (erro relativo ~1/fator)."""
-    d = np.maximum(np.abs(np.diag(K)), 1.0)
+    d = np.maximum(np.abs(np.diag(K) if diag is None else diag), 1.0)     # diag: a de K antes de TODOS os grupos
     for e in eqs:
         idx = np.array([6 * (nos[i] - 1) + g for i, g, _ in e])
         c = np.array([v for _, _, v in e])
@@ -148,11 +148,14 @@ def penalizar(K: np.ndarray, nos: list[int], eqs, fator: float = 1e5) -> None:
         K[np.ix_(idx, idx)] += kp * np.outer(c, c)
 
 
-def penalidade_esparsa(K, nos: list[int], eqs, fator: float = 1e5):
+def penalidade_esparsa(K, nos: list[int], eqs, fator: float = 1e5, diag=None):
     """penalizar para a K esparsa (erros-28): a mesma k·c·cᵀ de cada equação (d = diagonal de K antes do grupo), em
     CSR para somar — com diafragma/corpo o solver não precisa mais da K densa nos modelos grandes."""
     from scipy.sparse import coo_matrix
-    d = np.maximum(np.abs(K.diagonal()), 1.0)
+    # diag = a de K antes de TODOS os grupos (27/dez): com a do grupo anterior, um nó em dois grupos (junta de duas
+    # barras em casca, dois corpos rígidos) recebia penalidade sobre penalidade (1e5 × 1e11…) e a solução perdia o
+    # equilíbrio (reações 15–70 % acima da carga)
+    d = np.maximum(np.abs(K.diagonal() if diag is None else diag), 1.0)
     I, J, V = [], [], []
     for e in eqs:
         idx = np.array([6 * (nos[i] - 1) + g for i, g, _ in e])

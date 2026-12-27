@@ -223,8 +223,9 @@ def _areas(mod: Modelo, K: np.ndarray) -> None:
     for c, k in zip(cascas or [], k_cascas_modelo(mod, cascas or [])):
         dofs = np.r_[[6 * (n - 1) + g for n in c["nos"] for g in range(6)]]
         np.add.at(K, (dofs[:, None], dofs[None, :]), k)        # nó repetido (triângulo) soma
+    d0 = np.diag(K).copy() if restr else None          # a mesma diagonal para todos os grupos (27/dez)
     for nos, eqs in restr or []:
-        AR.penalizar(K, nos, eqs)
+        AR.penalizar(K, nos, eqs, diag=d0)
 
 
 def _sem_rigidez(mod: Modelo, K: np.ndarray, livre: np.ndarray) -> np.ndarray:

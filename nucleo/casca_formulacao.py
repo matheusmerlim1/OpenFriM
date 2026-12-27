@@ -19,7 +19,28 @@ from .casca_config import FATOR_FINA
 
 
 def especial(c: dict) -> bool:
-    return bool(c.get("fina") or c.get("exc"))
+    return bool(c.get("fina") or c.get("exc") or c.get("giro"))
+
+
+GIRO_REL = 1e-2              # giro normal relativo: γ = GIRO_REL · G·t·A (Hughes–Brezzi simplificado)
+
+
+def _giro_relativo(Kl, xy, E, nu, t):
+    """Troca a mola do giro normal PRESA AO CHÃO (DRILL·E·t·A em cada nó — no modelo em barras só evita a matriz
+    singular) por uma mola RELATIVA: γ·Σ(θz_i − ω)², ω = ½(∂v/∂x − ∂u/∂y) no centro. Na casca de um perfil a alma
+    gira no próprio plano com a flexão da barra: a mola ao chão segurava esse giro (balanço de 6 m 12 % mais rígido)."""
+    _, det0, dx = AE._jac(xy, 0.0, 0.0)
+    A = abs(det0) * 4
+    Bw = np.zeros(24)
+    Bw[0::6][:4] = -0.5 * dx[1]
+    Bw[1::6][:4] = 0.5 * dx[0]
+    g = GIRO_REL * E / (2 * (1 + nu)) * t * A
+    for k in range(4):
+        Kl[6 * k + 5, 6 * k + 5] -= AE.DRILL * E * t * A
+        v = -Bw.copy()
+        v[6 * k + 5] += 1.0
+        Kl += g * np.outer(v, v)
+    return Kl
 
 
 def _placa(xy, E, nu, t, fator):
@@ -65,6 +86,10 @@ def k_elemento(xyz, c: dict) -> np.ndarray:
         K = Tl.T @ Kl @ Tl
     else:
         K = AE.k_casca(xyz, E, nu, t, tipo)
+    if c.get("giro") and tipo in ("membrana", "casca"):
+        xy, R = AE._local(xyz)
+        Tl = _bloco_rotacao(R)
+        K = Tl.T @ _giro_relativo(Tl @ K @ Tl.T, xy, E, nu, t) @ Tl
     if c.get("exc"):
         T = transformacao(xyz, c["exc"])
         K = T.T @ K @ T

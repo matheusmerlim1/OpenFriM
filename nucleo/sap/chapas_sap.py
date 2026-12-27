@@ -68,6 +68,9 @@ def malhas_areas(m, tamanho: float, tipo_de) -> tuple[dict, set]:
         if tipo_de(a) not in AR.COM_RIGIDEZ:
             continue
         P = AR.cantos(m, k)
+        if a.get("perfil"):                    # casca de perfil (nucleo/casca_conversao): já é o elemento da malha
+            out[k] = {"pts": P, "elem": [(0, 1, 2, 3)]}
+            continue
         c, e1, e2, e3 = AR.plano(P)
         B = np.array([e1, e2]).T
         furos = [np.asarray(f, float) for f in a.get("furos", []) or []]

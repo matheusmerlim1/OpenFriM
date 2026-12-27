@@ -123,6 +123,8 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
     ligados |= {m.links[k][c] for k in m.links if m.links[k].get("cinta") for c in ("i", "j")}   # nucleo/cintas
     ligados |= {j for par in unir for j in par}
     ligados |= {j for a in m.areas.values() if _tipo_area(m, a) in AR.COM_RIGIDEZ for j in a["nos"]}
+    if getattr(m, "casca_convertido", False):         # barras em cascas: a junta liga pelo corpo rígido das pontas
+        ligados |= {j for a in m.areas.values() if _tipo_area(m, a) in AR.RESTRICAO for j in a["nos"]}
     ligados |= juntas_malha
     rep = {j: j for j in m.juntas}                   # link rígido de comprimento nulo: os dois nós viram um só
 
