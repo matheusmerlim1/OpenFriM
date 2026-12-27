@@ -57,7 +57,9 @@ def validar(s2k, liberar: tuple = ()) -> dict:
     m = ler_sap(s2k)
     erros += [f"aviso de leitura: {a}" for a in getattr(m, "avisos", [])
               if "ficam só para gravar" not in a            # envoltória: limite do programa, o SAP2000 a lê
-              and not a.startswith("sobrescritas do dimensionamento")]   # erros-29: o SAP2000 as lê (NAO_TESTADAS)
+              and not a.startswith("sobrescritas do dimensionamento")    # erros-29: o SAP2000 as lê (NAO_TESTADAS)
+              and not a.startswith("carga de área")       # erros-32: aproximação do programa, não do arquivo
+              and "SEM verificação de norma" not in a]    # erros-33: limite do programa (o SAP2000 verifica)
     erros += [f"modelo: {e}" for e in validar_modelo(m)]
     from nucleo.liberacoes_instaveis import barras as instaveis      # o SAP2000 recusa ao ler (janela modal)
     erros += [f"liberação instável na barra {f}: {', '.join(c)}" for f, c in instaveis(m).items()]
@@ -103,6 +105,20 @@ def _avisos_log(pasta) -> list[str]:
             if any(p in ln.upper() for p in ("WARNING", "INSTAB", "UNSTABLE", "ILL-COND", "DIGITS", "ERROR")):
                 out.append(ln.strip())
     return out
+
+
+def so_combos_do_arquivo(s, T: dict) -> None:
+    """erros-32: o SAP2000 26 GERA combinações de projeto padrão (DSTL1…, ASCE 7) ao escolher a norma num modelo sem
+    elas — o "1,07 do Reduce Live" do erros-31 era a DSTL5 = (1 + 0,14·SDS)·D + 0,7·E (SDS 0,5 padrão) governando a
+    barra; no LRFD a DSTL1 = 1,4·D. Desliga a geração (SetComboAutoGenerate(False) já as apaga) e desmarca alguma
+    DSTL que sobre: só as combinações do .$2k (as marcadas pelo runner) entram no dimensionamento."""
+    from System import Array, String
+    ds = s.m.DesignSteel
+    ds.SetComboAutoGenerate(False)
+    nomes = list(ds.GetComboStrength(0, Array[String]([]))[2])
+    T["DSTL"] = [n for n in nomes if n.upper().startswith("DSTL")]      # [] no SAP2000 26
+    for n in T["DSTL"]:
+        ds.SetComboStrength(n, False)
 
 
 def _caso_pdelta(s, combo: str) -> str:
@@ -183,6 +199,7 @@ def _filho(s2k, saida, codigo, metodo, combo, flamb="", pdelta="", oapi=""):
                 if pdelta:                                  # só a 2ª ordem (a C1 sai marcada no .$2k)
                     m.DesignSteel.SetComboStrength(T["ORIGEM"], False)
                 m.DesignSteel.SetComboStrength(combo, True)
+                so_combos_do_arquivo(s, T)
                 m.DesignSteel.StartDesign()
                 s._mapa = None
                 for k in s._chaves():

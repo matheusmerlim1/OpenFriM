@@ -84,6 +84,10 @@ class Secao:
                   Aw2=s.get("AS2", 0.0), Aw3=s.get("AS3", 0.0), I23=float(s.get("I23", 0.0) or 0.0),
                   dis=float(s.get("dis", 0.0) or 0.0),
                   conjunto=str(s.get("Conjunto", "")).lower() in ("sim", "yes", "true", "1"))
+        if forma == "Circle":                     # barra redonda maciça = tubo de parede d/2 (F11-1, E3; erros-33)
+            sec.forma, sec.tw, sec.bf = "Pipe", sec.d / 2, sec.d
+        elif forma == "Double Channel":            # bf = largura de UMA U (SngChnWid do SAP2000)
+            sec.bf = float(s.get("SngChnWid") or (sec.bf - sec.dis) / 2)
         if forma == "General" and s.get("Composto"):
             from .composto import dados
             sec.composto = dados(s)
@@ -124,7 +128,7 @@ def compressao(sec: Secao, E, G, Fy, L) -> tuple[float, dict]:
     Fey = math.pi**2 * E / (Ly / sec.ry) ** 2
     Fe = min(Fex, Fey)
     modo = "E3"
-    if sec.forma == "I/Wide Flange" and sec.Cw > 0:
+    if sec.forma in ("I/Wide Flange", "Double Channel") and sec.Cw > 0:
         Fet = (math.pi**2 * E * sec.Cw / L**2 + G * sec.J) / (sec.Ix + sec.Iy)
         if Fet < Fe:
             Fe, modo = Fet, "E4 (torção)"
@@ -160,12 +164,16 @@ def flexao_forte(sec: Secao, E, G, Fy, Lb, Cb) -> tuple[float, dict]:
         if dt <= 0.31 * E / Fy:
             return (0.021 * E / dt + Fy) * sec.Sx, {"eq": "F8-2"}
         return 0.33 * E / dt * sec.Sx, {"eq": "F8-3"}
+    if sec.forma == "Rectangular":                     # barra retangular maciça: F11 (erros-33)
+        return _f11(sec, E, Fy, Lb, Cb, Mp)
     if alma_nao_compacta(sec, E, Fy):                  # I com alma não compacta/esbelta: F4/F5 (erros-14)
         return flexao_f4_f5(sec, E, Fy, Lb, Cb, 0.38 * math.sqrt(E / Fy), lr_mesa(sec, E, Fy))
     h0 = sec.d - sec.tf
     if sec.forma == "Channel":
         c = h0 / 2 * math.sqrt(sec.Iy / sec.Cw)
         lam_f = sec.bf / sec.tf
+    elif sec.forma == "Double Channel":                # duplamente simétrica (c = 1), mesa = a de uma U
+        c, lam_f = 1.0, sec.bf / sec.tf
     else:
         c = 1.0
         lam_f = sec.bf / (2 * sec.tf)
@@ -195,6 +203,22 @@ def flexao_forte(sec: Secao, E, G, Fy, Lb, Cb) -> tuple[float, dict]:
                 "Mflb": Mflb}
 
 
+def _f11(sec: Secao, E, Fy, Lb, Cb, Mp) -> tuple[float, dict]:
+    """Barra retangular maciça em torno do eixo forte (F11, d = altura t3, t = largura t2): Mp ≤ 1,6·My até
+    Lb·d/t² = 0,08·E/Fy, F11-2 até 1,9·E/Fy, F11-3 acima — Cb × a FLT, limitada a Mp (como o SAP2000 26)."""
+    My = Fy * sec.Sx
+    Mp = min(Mp, 1.6 * My)
+    lam = Lb * sec.d / sec.bf ** 2 if sec.d > sec.bf else 0.0     # em torno do eixo menor: sem FLT
+    if lam <= 0.08 * E / Fy:
+        Mltb1, eq = Mp, "F11-1"
+    elif lam <= 1.9 * E / Fy:
+        Mltb1, eq = (1.52 - 0.274 * lam * Fy / E) * My, "F11-2"
+    else:
+        Mltb1, eq = 1.9 * E / lam * sec.Sx, "F11-3"
+    Mn = Mp if eq == "F11-1" else min(Mp, Cb * Mltb1)
+    return Mn, {"eq": eq, "Cb": Cb, "Mp": Mp, "Mltb1": Mltb1, "Mflb": Mp}
+
+
 def eixo_fraco(sec: Secao) -> Secao:
     """Feixe em ação conjunta: a mesma seção com as propriedades do eixo 2 no lugar das do eixo 3."""
     from dataclasses import replace
@@ -205,7 +229,9 @@ def flexao_fraca(sec: Secao, E, Fy, edicao: int = 16) -> tuple[float, dict]:
     """Mny pela F6; mesa esbelta Fcr = 0,69·E/λ² (360-16, F6-4) ou 0,70·E/λ² (360-22, como o SAP2000: erros-14)."""
     if sec.forma == "Pipe":
         return flexao_forte(eixo_fraco(sec), E, 0, Fy, 0, 1)
-    lam = sec.bf / sec.tf if sec.forma == "Channel" else sec.bf / (2 * sec.tf)
+    if sec.forma == "Rectangular":                     # F11-1 (eixo menor: sem flambagem lateral)
+        return min(Fy * sec.Zy, 1.6 * Fy * sec.Sy), {"eq": "F11-1"}
+    lam = sec.bf / sec.tf if sec.forma in ("Channel", "Double Channel") else sec.bf / (2 * sec.tf)
     lp, lr = 0.38 * math.sqrt(E / Fy), lr_mesa(sec, E, Fy)
     Mp = min(Fy * sec.Zy, 1.6 * Fy * sec.Sy)
     if lam <= lp:
@@ -287,6 +313,9 @@ def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estaco
         from nucleo.normas.aisc_dupla_cantoneira import verificar as verificar_2l
         return verificar_2l(sec, E, nu, Fy, L * max(sec.kx, sec.ky, sec.kz), estacoes, fator, Resultado,
                             _.get("a_conector"), edicao)
+    if sec.forma == "Tee":                           # T: E3/E4/E7, F9, H2-1 (aisc_tee, erros-33)
+        from nucleo.normas.aisc_tee import verificar as verificar_t
+        return verificar_t(sec, E, nu, Fy, L, estacoes, fator, Resultado, edicao)
     if sec.forma == "Box/Tube":                      # tubo retangular: E3/E7, F7, G4, H3 (aisc_tubo_ret)
         from nucleo.normas.aisc_tubo_ret import verificar as verificar_box
         return verificar_box(sec, E, nu, Fy, L, estacoes, fator, Resultado, edicao, cb)

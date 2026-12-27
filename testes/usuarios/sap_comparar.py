@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -69,6 +70,19 @@ def _pids_sap() -> set:
     return {int(x.split('","')[1]) for x in r.stdout.splitlines() if x.startswith('"SAP2000')}
 
 
+def tem_combos_projeto(s2k) -> bool:
+    """O .$2k marca combinações de projeto de resistência próprias (SteelDesign=Strength em COMBINATION DEFINITIONS;
+    só Deflection não conta)? Sem elas o SAP2000 26
+    GERA as combinações padrão DSTL1… (ASCE 7) ao escolher a norma e as dimensiona junto (erros-32) — a razão do SAP
+    sai de uma combinação que o programa não tem. Com elas o SAP2000 não gera nada e o comportamento fica o de antes."""
+    txt = Path(s2k).read_text(encoding="utf-8", errors="replace")
+    i = txt.find('TABLE:  "COMBINATION DEFINITIONS"')
+    if i < 0:
+        return False
+    j = txt.find("TABLE:", i + 6)
+    return re.search(r'SteelDesign="?Strength', txt[i:j if j > 0 else None]) is not None
+
+
 def rodar_sap(s2k, saida) -> dict:
     """Roda no SAP2000 (instância própria e oculta) e grava o JSON no formato de resultados_of."""
     from nucleo.sap_api import SAP
@@ -103,6 +117,9 @@ def rodar_sap(s2k, saida) -> dict:
         m.DesignSteel.AISC360_16.SetPreference(3, 2.0)        # ASD
         for c in combos:
             m.DesignSteel.SetComboStrength(c, True)
+        if not tem_combos_projeto(s2k):                      # erros-33: sem DSTL geradas pelo SAP2000 (ASCE 7)
+            from testes.sap_rodar_norma import so_combos_do_arquivo
+            so_combos_do_arquivo(s, T)
         m.DesignSteel.StartDesign()
         s._mapa = None
         T["STEEL"] = s.tabela("STEEL DESIGN 1 - SUMMARY DATA - AISC 360-16")

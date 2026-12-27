@@ -235,4 +235,7 @@ def test_ler_s2k_nao_diz_que_barra_de_concreto_fica_sem_verificacao():
     m.secoes["R"].pop("Concreto")
     M.adicionar_barra(m, b, c, "R")
     _conferir_modelo(m, avisos.append)
-    assert any("SEM verificação" in t and "Rectangular (1)" in t for t in avisos)
+    assert not any("SEM verificação" in t for t in avisos)      # erros-33: barra retangular de aço = AISC 360
+    m.secoes["R"]["Shape"] = "General"
+    _conferir_modelo(m, avisos.append)
+    assert any("SEM verificação" in t and "General (1)" in t for t in avisos)

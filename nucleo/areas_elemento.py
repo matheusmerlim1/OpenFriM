@@ -10,6 +10,8 @@ import numpy as np
 
 KAPPA = 5.0 / 6.0
 DRILL = 1e-4                    # mola do giro normal = DRILL · E·t·A (só para não ficar singular)
+FORA = 1e-8                     # membrana: mola de w, θx, θy ao chão = FORA·E·t (·A nos giros), só contra a matriz
+#                                 singular — erros-33: era DRILL (1e-4) e levava 2,9 N de 8 kN do peso da chapa ao chão
 
 
 def plano(P: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
@@ -182,7 +184,7 @@ def _k_casca(xyz, E: float, nu: float, t: float, tipo: str = "casca") -> np.ndar
     if tipo == "membrana":                                  # sem flexão: mola pequena para w, θx, θy
         for k in range(4):
             for d in (2, 3, 4):
-                K[6 * k + d, 6 * k + d] += DRILL * E * t * A * (1 if d > 2 else 1 / A)
+                K[6 * k + d, 6 * k + d] += FORA * E * t * A * (1 if d > 2 else 1 / A)
     if tipo == "placa":
         for k in range(4):
             for d in (0, 1):

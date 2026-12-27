@@ -2,7 +2,7 @@
 from __future__ import annotations
 import numpy as np
 from nucleo.sap.modelo_sap import CargaBarra, GDL, ModeloSAP, Padrao, _Rotulos, _sim
-from nucleo.sap.constantes import DIRECOES, FORMAS_VERIFICADAS, GRAVIDADE
+from nucleo.sap.constantes import DIRECOES, FORMAS_VERIFICADAS, GRAVIDADE, SO_AISC360
 
 
 def _ler_links(T: dict, rj, fF: float, fL: float, aviso):
@@ -115,12 +115,14 @@ def _conferir_modelo(m: ModeloSAP, aviso, tol: float = 0.5):
     for f, b in m.barras.items():
         sec = m.secoes.get(b.get("secao"), {}) or {}
         sh = str(sec.get("Shape", ""))
-        if sh and sh not in FORMAS_VERIFICADAS + ("Box/Tube", "Angle", "Double Angle") and not sec.get("Concreto"):
-            # concreto: aba 4; cantoneira e 2L verificadas pela AISC 360, ASD 89 e API (erros-10..13)
+        if sh and sh not in FORMAS_VERIFICADAS + ("Box/Tube", "Angle", "Double Angle") + SO_AISC360 \
+                and not sec.get("Concreto") and not str(b.get("secao", "")).startswith("ABRACADEIRA"):
+            # concreto: aba 4; cantoneira e 2L verificadas pela AISC 360, ASD 89 e API (erros-10..13); T, barras
+            # maciças e dupla U só pela AISC 360 (erros-33); abraçadeira do andaime: EN 12811
             formas[sh] = formas.get(sh, 0) + 1
     if formas:
-        aviso("barras analisadas mas SEM verificação de norma (só I, U, tubo, tubo retangular, cantoneira e dupla "
-              "cantoneira): "
+        aviso("barras analisadas mas SEM verificação de norma (só I, U, tubo, tubo retangular, cantoneira, dupla "
+              "cantoneira e, na AISC 360, T, barra maciça e dupla U): "
               + ", ".join(f"{k} ({n})" for k, n in sorted(formas.items(), key=lambda x: -x[1])))
     for nome, p in m.padroes.items():
         for j, _ in p.recalques:

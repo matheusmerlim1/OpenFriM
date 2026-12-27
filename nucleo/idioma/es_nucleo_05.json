@@ -330,9 +330,9 @@
 ", nem espaço (SAP2000)": ", ni espacios (SAP2000)",
 "carga de área em borda sem barra foi para os nós dos cantos": "la carga de área en un borde sin barra pasó a los nudos de las esquinas",
 "carga uniforme em área-casca (sem barra para receber) distribuída às barras das bordas em duas direções": "carga uniforme en área-cáscara (sin barra que la reciba) distribuida a las barras de los bordes en dos direcciones",
-"carga de área Two way em área não retangular aproximada por metade em cada direção local": "carga de área Two way en área no rectangular aproximada como la mitad en cada dirección local",
+"carga de área Two way em área não convexa ou com mais de 4 nós aproximada por metade em cada direção local": "carga de área Two way en área no convexa o con más de 4 nudos aproximada como la mitad en cada dirección local",
 "Chapa": "Placa",
-"barras analisadas mas SEM verificação de norma (só I, U, tubo, tubo retangular, cantoneira e dupla cantoneira): ": "barras analizadas pero SIN verificación por norma (solo I, U, tubo, tubo rectangular, angular y doble angular): ",
+"barras analisadas mas SEM verificação de norma (só I, U, tubo, tubo retangular, cantoneira, dupla cantoneira e, na AISC 360, T, barra maciça e dupla U): ": "barras analizadas pero SIN verificación por norma (solo I, U, tubo, tubo rectangular, angular, doble angular y, en la AISC 360, T, barra maciza y doble U): ",
 "eixos locais de nó ignorados: apoios e cargas nodais lidos nos eixos globais": "ejes locales de nudo ignorados: apoyos y cargas nodales leídos en los ejes globales",
 "trechos rígidos de extremidade (end offsets) ignorados — a barra vai de nó a nó": "tramos rígidos de extremo (end offsets) ignorados — la barra va de nudo a nudo",
 "limites de tração/compressão de barra só valem em caso não linear no SAP2000 — nos casos lineares o resultado é o mesmo; aqui as barras trabalham nos dois sentidos": "los límites de tracción/compresión de barra solo valen en casos no lineales en SAP2000 — en los casos lineales el resultado es el mismo; aquí las barras trabajan en ambos sentidos"

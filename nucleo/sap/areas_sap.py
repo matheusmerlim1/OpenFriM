@@ -14,13 +14,25 @@ from nucleo.sap.constantes import DIRECOES, GRAVIDADE, SAP_PARA_MASTAN
                 _AB._dois_sentidos_retangulo, _AB._retangulo)
 
 
+def nos_das_areas(T: dict) -> dict:
+    """{área: [nós]} de CONNECTIVITY - AREA, juntando as linhas de continuação do SAP2000 (área com mais de 4 nós:
+    "Area=X Joint1=…" sem NumJoints, de 4 em 4 — erros-32; antes o 5º nó em diante se perdia ou dava KeyError)."""
+    out: dict = {}
+    for r in T.get("CONNECTIVITY - AREA", []):
+        nome = str(r["Area"])
+        js = [r[f"Joint{k}"] for k in range(1, 5) if f"Joint{k}" in r]
+        if "NumJoints" in r or nome not in out:
+            n = int(float(r.get("NumJoints", len(js)) or len(js)))
+            out[nome] = (n, [*js, *(r[f"Joint{k}"] for k in range(5, n + 1) if f"Joint{k}" in r)])
+        else:
+            out[nome][1].extend(js)
+    return {a: js[:n] for a, (n, js) in out.items()}
+
+
 def _cargas_de_area(m: ModeloSAP, T: dict, modo: str, rj=None, f_area: float = 1.0, aviso=lambda t: None,
                     fL: float = 1.0):
     rj = rj or (lambda x: int(float(x)))
-    areas = {}
-    for r in T.get("CONNECTIVITY - AREA", []):
-        n = int(r.get("NumJoints", 4))
-        areas[str(r["Area"])] = [rj(r[f"Joint{k}"]) for k in range(1, n + 1) if f"Joint{k}" in r]
+    areas = {a: [rj(j) for j in js] for a, js in nos_das_areas(T).items()}
     ang = {str(r["Area"]): float(r.get("Angle", 0.0) or 0.0) for r in T.get("AREA LOCAL AXES ASSIGNMENTS 1 - TYPICAL", [])}
     regs = [(r, r.get("DistType", "Two way")) for r in T.get("AREA LOADS - UNIFORM TO FRAME", [])]
     if T.get("AREA LOADS - UNIFORM"):
@@ -70,8 +82,11 @@ def _cargas_de_area(m: ModeloSAP, T: dict, modo: str, rj=None, f_area: float = 1
             perfis = _um_sentido(cantos, e1, e2, w)
         elif _retangulo(cantos):
             perfis = _dois_sentidos_retangulo(np.array(cantos), w)
+        elif _AB.two_way_do_sap(cantos):
+            perfis = _AB.dois_sentidos(cantos, w)
         else:
-            aviso("carga de área Two way em área não retangular aproximada por metade em cada direção local")
+            aviso("carga de área Two way em área não convexa ou com mais de 4 nós aproximada por metade em cada "
+                  "direção local")
             p1, p2 = _um_sentido(cantos, e1, e2, w / 2), _um_sentido(cantos, e2, e1, w / 2)
             perfis = {k: p1[k] + p2[k] for k in p1}
         for k, perfil in perfis.items():
@@ -98,16 +113,14 @@ def _areas_nativas(m: ModeloSAP, T: dict, rj, fF: float = 1.0, fL: float = 1.0) 
             elif str(r.get("Chapa", "-")) != "-":                # área de uma chapa (nucleo.chapas)
                 extra[str(r["Area"])] = {"chapa": str(r["Chapa"]), "malha": float(r.get("Malha", 0) or 0) * fL}
     ra = {}
-    for r in T.get("CONNECTIVITY - AREA", []):
-        n = int(float(r.get("NumJoints", 4)))
-        nome = str(r["Area"])
+    for nome, js in nos_das_areas(T).items():
         try:
             k = int(float(nome))
         except ValueError:
             k = max(m.areas, default=0) + 1
             m.rotulos.setdefault("areas", {})[k] = nome
         ra[nome] = k
-        m.areas[k] = {"nos": [rj(r[f"Joint{i}"]) for i in range(1, n + 1)], "secao": secao.get(nome, ""),
+        m.areas[k] = {"nos": [rj(j) for j in js], "secao": secao.get(nome, ""),
                       **extra.get(nome, {})}
     for tab in ("AREA LOADS - UNIFORM TO FRAME", "AREA LOADS - UNIFORM"):
         for r in T.get(tab, []):
@@ -156,6 +169,8 @@ def _cargas_area_analise(m: ModeloSAP, casos, cargas_barra: dict, nodais: dict, 
                 perfis = _um_sentido(list(P), e1, e2, q)
             elif _retangulo(list(P)):
                 perfis = _dois_sentidos_retangulo(np.array(P), q)
+            elif _AB.two_way_do_sap(list(P)):
+                perfis = _AB.dois_sentidos(list(P), q)
             else:
                 p1, p2 = _um_sentido(list(P), e1, e2, q / 2), _um_sentido(list(P), e2, e1, q / 2)
                 perfis = {k: p1[k] + p2[k] for k in p1}

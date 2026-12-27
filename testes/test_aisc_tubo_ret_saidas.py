@@ -92,9 +92,9 @@ def test_conferencia_nao_avisa_tubo_retangular():
     _conferir_modelo(B.torcao_varias(), avisos.append)
     assert not any("SEM verificação" in a for a in avisos)
     m = B.torcao_varias()
-    m.secoes["A"]["Shape"] = "Tee"
+    m.secoes["A"]["Shape"] = "General"              # erros-33: o T passou a ser verificado (AISC 360)
     _conferir_modelo(m, avisos.append)
-    assert any("SEM verificação" in a and "Tee" in a for a in avisos)
+    assert any("SEM verificação" in a and "General" in a for a in avisos)
 
 
 def test_diagnostico_sugere_tubo_retangular_do_catalogo(pj, monkeypatch):

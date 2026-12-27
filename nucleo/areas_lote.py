@@ -115,7 +115,7 @@ def _k_lote(xy, R, E, nu, t, tipo):
     if tipo == "membrana":
         for k in range(4):
             for d in (2, 3, 4):
-                K[:, 6 * k + d, 6 * k + d] += AR.DRILL * E * t * A * (1 if d > 2 else 1 / A)
+                K[:, 6 * k + d, 6 * k + d] += AR._AE.FORA * E * t * A * (1 if d > 2 else 1 / A)
     if tipo == "placa":
         for k in range(4):
             for d in (0, 1):

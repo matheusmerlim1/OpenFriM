@@ -16,9 +16,23 @@ JSON de operações (N, mm, graus):
                                                       T["COORD_SYS"] (a tabela como o SAP2000 a mostra) — erros-26
    "overwrite_aco": [["barra", item, valor]]}         DesignSteel.<código>.SetOverwrite depois do SetCode (erros-28;
                                                       overwrites(): T["OVERWRITES"] = a tabela como o SAP2000 a grava)
+   "secoes_oapi": [["Tee"|"DblChannel"|…, "seção", "material", d1, …]]   PropFrame.Set<tipo> (erros-33)
+   "secao_barra": {"barra": "seção"}                  FrameObj.SetSection → T["SECAO_TAB"] (FRAME SECTION PROPERTIES
+                                                      01 - GENERAL como o SAP2000 grava a seção criada)
    "props_secao": ["seção"]                            PropFrame.GetSectProps → T["PROPS_SECAO"] (erros-29)
    "ler_overwrite": [["barra", item]]                 DesignSteel.<código>.GetOverwrite → T["GET_OVERWRITE"] (erros-29:
                                                       sobrescrita que veio no .$2k gravado pelo programa)
+   "pontos_area": ["área"]                           AreaObj.GetPoints → T["PONTOS_AREA"], T["AREA_TAB"] (erros-32)
+   "area_oapi": [{"nome", "nos": ["nó", …]}]          AreaObj.AddByPoint (seção None) — antes de pontos_area
+   "malha_area": [["área", tipo, n1, n2, max1, max2]]  AreaObj.SetAutoMesh (erros-33; tipo 1 = n1 × n2 objetos,
+                                                      2 = tamanho máximo) → T["MALHA_AREA_TAB"] (AREA AUTO MESH
+                                                      ASSIGNMENTS)
+   "gravidade": [["barra"|"area", nome, padrão, x, y, z]]  FrameObj/AreaObj.SetLoadGravity (erros-33) → T["GRAV_TAB"]
+                                                      (FRAME/AREA LOADS - GRAVITY como o SAP2000 as grava)
+   "temp_area": [["área", padrão, ΔT]], "mod_area": {"área": [10 modificadores]}   AreaObj.SetLoadTemperature /
+                                                      SetModifiers (erros-33) → T["TAB_AREA"]: tabelas "AREA …"
+   "preferencia_aco": [[item, valor]], "ler_pref": [i0, i1]   DesignSteel.<código>.SetPreference/GetPreference
+                                                      (erros-32) → T["GET_PREF"], T["PREF_TAB"]
    "restricoes": [{"nome", "tipo": "Body"|"Diaphragm", "gdl": [6 bool] (Body), "eixo": "Auto"|"X"|"Y"|"Z"
                    (Diaphragm), "nos": ["nó", …]}]   ConstraintDef.SetBody/SetDiaphragm + PointObj.SetConstraint
                                                       (erros-31) → T["RESTR_TAB"]: as tabelas como o SAP2000 grava
@@ -94,13 +108,58 @@ def aplicar(s, ops_json: str, T: dict) -> None:
         s._mapa = None
         T["LINK_TAB"] = {k: s.tabela(k) for k in ("LINK PROPERTY DEFINITIONS 01 - GENERAL",
                                                   "LINK PROPERTY DEFINITIONS 02 - LINEAR")}
-    T["PROPS_SECAO"] = {}                                  # erros-29: PropFrame.GetSectProps (A, AS2, AS3, J, I22, I33…)
+    for tipo, nome, mat, *dims in ops.get("secoes_oapi") or []:     # erros-33: forma que o .$2k ainda não grava
+        fn, a = getattr(m.PropFrame, "Set" + str(tipo)), [str(nome), str(mat)] + [float(x) for x in dims]
+        try:
+            r = fn(*a)
+        except TypeError:                                  # pythonnet: opcionais (cor, notas, GUID) explícitos
+            r = fn(*a, -1, "", "")
+        _ok(r[0] if isinstance(r, tuple) else r, "PropFrame.Set" + str(tipo))
+    for f, sec in (ops.get("secao_barra") or {}).items():
+        r = m.FrameObj.SetSection(str(f), str(sec), s.S.eItemType.Objects)
+        _ok(r[0] if isinstance(r, tuple) else r, "FrameObj.SetSection")
+    if ops.get("secoes_oapi"):
+        s._mapa = None
+        T["SECAO_TAB"] = s.tabela("FRAME SECTION PROPERTIES 01 - GENERAL")
+    T["PROPS_SECAO"] = {}                         # erros-29: PropFrame.GetSectProps (A, AS2, AS3, J, I22, I33…)
     for nome in ops.get("props_secao") or []:
         r = m.PropFrame.GetSectProps(str(nome), *([0.0] * 12))
         _ok(r[0], "PropFrame.GetSectProps")
         T["PROPS_SECAO"][str(nome)] = dict(zip(("Area", "AS2", "AS3", "TorsConst", "I22", "I33", "S22", "S33", "Z22",
                                                 "Z33", "R22", "R33"), (float(x) for x in r[1:13])))
     _restricoes(s, ops.get("restricoes") or [], T)
+    from System import String
+    for a in ops.get("area_oapi") or []:                    # erros-32: área de n nós criada pela OAPI
+        r = m.AreaObj.AddByPoint(len(a["nos"]), Array[String]([str(x) for x in a["nos"]]), "", "None", str(a["nome"]))
+        _ok(r[0] if isinstance(r, tuple) else r, "AreaObj.AddByPoint")
+    for a, tipo, n1, n2, t1, t2 in ops.get("malha_area") or []:      # erros-33: malha automática da área
+        r = m.AreaObj.SetAutoMesh(str(a), int(tipo), int(n1), int(n2), float(t1), float(t2))
+        _ok(r[0] if isinstance(r, tuple) else r, "AreaObj.SetAutoMesh")
+    for tipo, nome, pat, x, y, z in ops.get("gravidade") or []:     # erros-33: carga de gravidade (× peso)
+        obj = m.FrameObj if tipo == "barra" else m.AreaObj
+        r = obj.SetLoadGravity(str(nome), str(pat), float(x), float(y), float(z), True, "Global",
+                               s.S.eItemType.Objects)
+        _ok(r[0] if isinstance(r, tuple) else r, "SetLoadGravity")
+    if ops.get("gravidade"):
+        s._mapa = None
+        T["GRAV_TAB"] = {k: s.tabela(k) for k in ("FRAME LOADS - GRAVITY", "AREA LOADS - GRAVITY")}
+    for a, pat, dt in ops.get("temp_area") or []:
+        _ok(m.AreaObj.SetLoadTemperature(str(a), str(pat), 1, float(dt), "", True, s.S.eItemType.Objects),
+            "AreaObj.SetLoadTemperature")
+    for a, v in (ops.get("mod_area") or {}).items():
+        r = m.AreaObj.SetModifiers(str(a), Array[Double]([float(x) for x in v]), s.S.eItemType.Objects)
+        _ok(r[0] if isinstance(r, tuple) else r, "AreaObj.SetModifiers")
+    if ops.get("temp_area") or ops.get("mod_area"):
+        s._mapa = None
+        T["TAB_AREA"] = {k: s.tabela(k) for k in s._chaves() if k.startswith("AREA") and ("LOAD" in k or "MODIF" in k)}
+    if ops.get("malha_area"):
+        s._mapa = None
+        T["MALHA_AREA_TAB"] = s.tabela("AREA AUTO MESH ASSIGNMENTS")
+    if ops.get("pontos_area"):                             # erros-32: como o SAP2000 leu a área (nós)
+        T["PONTOS_AREA"] = {a: [str(x) for x in m.AreaObj.GetPoints(str(a), 0, Array[String]([]))[2]]
+                            for a in ops["pontos_area"]}
+        s._mapa = None
+        T["AREA_TAB"] = s.tabela("CONNECTIVITY - AREA")
     T["MATRIZ_NO"] = {}
     for no in ops.get("matriz_no") or []:
         r = m.PointObj.GetTransformationMatrix(str(no), Array[Double]([0.0] * 9), True)
@@ -136,6 +195,7 @@ def overwrites(s, ops_json: str, codigo: str, T: dict) -> None:
     SAP2000 (ex.: AISC 360-16: 18–20 = XLMajor/XLMinor/XLLTB, 21–25 = K1/K2/KLTB, 26–27 = Cm, 28 = Cb)."""
     ops = json.loads(ops_json) if ops_json.strip().startswith("{") else json.loads(open(ops_json).read())
     ds = getattr(s.m.DesignSteel, INTERFACE_ACO[codigo])
+    _preferencias(s, ds, ops, codigo, T)
     if ops.get("sondar_overwrite"):                    # item da OAPI → campo da tabela (valor 0,5 + item/1000)
         f, i0, i1 = ops["sondar_overwrite"]
         T["SONDA"] = {}
@@ -157,6 +217,19 @@ def overwrites(s, ops_json: str, codigo: str, T: dict) -> None:
         _ok(ds.SetOverwrite(str(f), int(item), float(v), s.S.eItemType.Objects), "DesignSteel.SetOverwrite")
     s._mapa = None
     T["OVERWRITES"] = {k: s.tabela(k) for k in s._chaves() if k.startswith("OVERWRITES - STEEL")}
+
+
+def _preferencias(s, ds, ops: dict, codigo: str, T: dict) -> None:
+    """erros-32: "preferencia_aco": [[item, valor]] → SetPreference; "ler_pref": [i0, i1] → GetPreference de cada
+    item em T["GET_PREF"]; com qualquer dos dois, T["PREF_TAB"] = a tabela PREFERENCES - STEEL DESIGN do código."""
+    for item, v in ops.get("preferencia_aco") or []:
+        _ok(ds.SetPreference(int(item), float(v)), "DesignSteel.SetPreference")
+    if ops.get("ler_pref"):
+        i0, i1 = ops["ler_pref"]
+        T["GET_PREF"] = {it: [float(x) for x in ds.GetPreference(it, 0.0)] for it in range(int(i0), int(i1) + 1)}
+    if ops.get("preferencia_aco") or ops.get("ler_pref"):
+        s._mapa = None
+        T["PREF_TAB"] = s.tabela("PREFERENCES - STEEL DESIGN - " + codigo)
 
 
 def coincidentes_ligados(erro: str, ops_json: str) -> bool:
