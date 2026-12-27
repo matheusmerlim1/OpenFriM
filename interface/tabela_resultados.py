@@ -126,7 +126,8 @@ class TabelaResultados(ComoTabelaWidget, QTableView):
         if not 0 <= coluna < self.modelo.columnCount():
             return super().sizeHintForColumn(coluna)
         from interface.tabela_largura import largura_coluna
-        return largura_coluna(self, coluna, self.modelo.valor)
+        w = largura_coluna(self, coluna, self.modelo.valor)
+        return super().sizeHintForColumn(coluna) if w is None else w     # r48: delegado sem displayText
 
     def setHorizontalHeaderLabels(self, cols) -> None:
         self.modelo.colunas = list(cols)

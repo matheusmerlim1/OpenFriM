@@ -3,10 +3,8 @@ QTableView::sizeHintForColumn do Qt — mesmas linhas examinadas (visíveis, dep
 resizeContentsPrecision), linhas ocultas, ordenação, rolagem, casas das Opções do gráfico, idioma — e mais rápida."""
 from __future__ import annotations
 
-import math
 import os
 import random
-import time
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -16,6 +14,7 @@ from PySide6.QtWidgets import QApplication, QTableView  # noqa: E402
 from interface.resultados_painel import COL_BARRAS  # noqa: E402
 from interface.tabela_largura import linhas_amostra  # noqa: E402
 from interface.tabela_resultados import TabelaResultados  # noqa: E402
+from testes.cronometro import mais_rapida  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -112,15 +111,7 @@ def test_texto_nao_cortado_depois_do_ajuste(app):
 def test_mais_rapido_que_o_qt(app):
     t = TabelaResultados(COL_BARRAS)
     t.preencher(_linhas(3000, 9))
-    melhor_qt = melhor_novo = math.inf
-    for _ in range(3):
-        t0 = time.perf_counter()
-        _qt(t)
-        melhor_qt = min(melhor_qt, time.perf_counter() - t0)
-        t0 = time.perf_counter()
-        _nova(t)
-        melhor_novo = min(melhor_novo, time.perf_counter() - t0)
-    assert melhor_novo < 0.8 * melhor_qt, (melhor_novo, melhor_qt)
+    mais_rapida(lambda: _nova(t), lambda: _qt(t), fator=0.8)     # r48: intercaladas, mínimo, nova tentativa
 
 
 def _editor(n: int, semente: int = 2):

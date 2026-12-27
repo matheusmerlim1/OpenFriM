@@ -14,7 +14,7 @@ persistentes (TabelaResultados; TabelaModelo do editor enquanto não tem caixa n
 from __future__ import annotations
 
 from PySide6.QtGui import QFontMetrics
-from PySide6.QtWidgets import QStyleOptionViewItem
+from PySide6.QtWidgets import QStyledItemDelegate, QStyleOptionViewItem
 
 FOLGA = 3          # px: largura do texto no QTextLayout − horizontalAdvance (arredondamento, último glifo)
 
@@ -74,13 +74,21 @@ def linhas_amostra(tabela) -> list[int]:
     return saida
 
 
-def largura_coluna(tabela, coluna: int, valor) -> int:
-    """O que QTableView.sizeHintForColumn(coluna) devolveria. valor(linha_lógica, coluna) = DisplayRole da célula."""
+def largura_coluna(tabela, coluna: int, valor) -> int | None:
+    """O que QTableView.sizeHintForColumn(coluna) devolveria. valor(linha_lógica, coluna) = DisplayRole da célula.
+    r48 (AttributeError em displayText): sem delegado — itemDelegate() é None quando ele já foi destruído e a
+    tabela ainda pede a largura, como no fechamento da janela — devolve −1 (o que o Qt devolve sem modelo; o do
+    Qt sem delegado lê memória solta e derruba o programa); delegado que não é QStyledItemDelegate (próprio, pode
+    não ter displayText): None = use a do Qt."""
+    delegado = tabela.itemDelegate()
+    if delegado is None:
+        return -1
+    if not isinstance(delegado, QStyledItemDelegate):
+        return None
     tabela.ensurePolished()
     linhas = linhas_amostra(tabela)
     opc = QStyleOptionViewItem()
     tabela.initViewItemOption(opc)
-    delegado = tabela.itemDelegate()
     texto = delegado.displayText
     loc = opc.locale
     por_valor: dict = {}

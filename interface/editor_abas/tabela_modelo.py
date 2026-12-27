@@ -162,7 +162,8 @@ class TabelaModelo(ComoTabelaWidget, QTableView):
         if getattr(self, "_com_widgets", False) or not 0 <= coluna < self.modelo.columnCount():
             return super().sizeHintForColumn(coluna)
         from interface.tabela_largura import largura_coluna
-        return largura_coluna(self, coluna, self.modelo.texto)
+        w = largura_coluna(self, coluna, self.modelo.texto)
+        return super().sizeHintForColumn(coluna) if w is None else w     # r48: delegado sem displayText
 
     def _criar_adiada(self, i: int, j: int) -> None:
         v = self._adiadas.pop((i, j), None)
