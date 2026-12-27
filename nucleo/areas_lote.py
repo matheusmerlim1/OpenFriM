@@ -169,7 +169,10 @@ def k_cascas_modelo(mod, cascas: list) -> list:
     resto = [i for i in range(len(cascas)) if out[i] is None]
     for i0 in range(0, len(resto), BLOCO):
         _guardar_especiais(X, cascas, resto[i0:i0 + BLOCO])
+        _giros(X, cascas, resto[i0:i0 + BLOCO], out)
         for i in resto[i0:i0 + BLOCO]:
+            if out[i] is not None:
+                continue
             c = cascas[i]
             xyz = X[[n - 1 for n in c["nos"]]]
             if c.get("fina") or c.get("exc") or c.get("giro"):
@@ -201,3 +204,24 @@ def _guardar_especiais(X: np.ndarray, cascas: list, idx: list) -> None:
             AR._RIGIDEZES.obter(chaves[i], lambda j=j: K[j])
             AR._LOCAIS.obter(P[i].tobytes() + str(P[i].shape).encode(),
                              lambda j=j: AR._so_leitura(xy[j].copy(), R[j].copy()))
+
+
+def _giros(X: np.ndarray, cascas: list, idx: list, out: list) -> None:
+    """r52: k_elemento das cascas só com giro relativo (sem Fina nem deslocamento), em pilha
+    (casca_formulacao.giro_pilha) sobre a k e o plano guardados — bit a bit a conta de um por vez."""
+    from .casca_formulacao import giro_pilha
+    grupos: dict = {}
+    for i in idx:
+        c = cascas[i]
+        if (len(c["nos"]) == 4 and c.get("giro") and not (c.get("fina") or c.get("exc"))
+                and c["tipo"] in ("membrana", "casca")):
+            grupos.setdefault((float(c["E"]), float(c["nu"]), float(c["t"]), c["tipo"]), []).append(i)
+    for (E, nu, t, tipo), todos in grupos.items():
+        for j0 in range(0, len(todos), 1000):           # pilhas de 1 000: ~5 MB por matriz da conta
+            ids = todos[j0:j0 + 1000]
+            P = np.ascontiguousarray(X[np.array([cascas[i]["nos"] for i in ids]) - 1])
+            K = np.array([AR.k_casca(p, E, nu, t, tipo) for p in P])
+            loc = [AR._local(p) for p in P]
+            Kg = giro_pilha(K, np.array([a for a, _ in loc]), np.array([b for _, b in loc]), E, nu, t)
+            for j, i in enumerate(ids):
+                out[i] = Kg[j]

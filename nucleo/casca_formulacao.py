@@ -43,6 +43,29 @@ def _giro_relativo(Kl, xy, E, nu, t):
     return Kl
 
 
+def giro_pilha(K, xy, R, E, nu, t):
+    """k_elemento com giro relativo (sem Fina nem deslocamento) para a pilha K (m, 24, 24) de areas_pilha, com os
+    seus xy, R — as mesmas operações de _bloco_rotacao/_giro_relativo empilhadas, bit a bit (rodada 52)."""
+    from .areas_pilha import _jac
+    m = len(K)
+    Tl = np.zeros((m, 24, 24))
+    for k in range(8):
+        Tl[:, 3 * k:3 * k + 3, 3 * k:3 * k + 3] = R
+    Kl = Tl @ K @ Tl.transpose(0, 2, 1)
+    _, det0, dx = _jac(xy, 0.0, 0.0)
+    A = abs(det0) * 4
+    Bw = np.zeros((m, 24))
+    Bw[:, 0::6] = -0.5 * dx[:, 1]
+    Bw[:, 1::6] = 0.5 * dx[:, 0]
+    g = (GIRO_REL * E / (2 * (1 + nu)) * t * A)[:, None, None]
+    for k in range(4):
+        Kl[:, 6 * k + 5, 6 * k + 5] -= AE.DRILL * E * t * A
+        v = -Bw.copy()
+        v[:, 6 * k + 5] += 1.0
+        Kl += g * (v[:, :, None] * v[:, None, :])
+    return Tl.transpose(0, 2, 1) @ Kl @ Tl
+
+
 def _placa(xy, E, nu, t, fator):
     """AE._placa com a rigidez ao cortante × fator."""
     Db = E * t ** 3 / (12 * (1 - nu * nu)) * np.array([[1, nu, 0], [nu, 1, 0], [0, 0, (1 - nu) / 2]])
