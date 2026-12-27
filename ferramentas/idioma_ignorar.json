@@ -28,6 +28,7 @@
   "nucleo/chumbadores_s2k.py",
   "nucleo/concreto/s2k.py",
   "nucleo/edicao/exportar_sap.py",
+  "nucleo/normas/sobrescritas.py",
   "nucleo/edicao/exportar_sap_tabelas.py",
   "nucleo/esboco.py",
   "nucleo/materiais.py",

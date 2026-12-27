@@ -1,0 +1,7 @@
+{
+ "exato": {},
+ "modelos": {
+  "sobrescritas do dimensionamento de aço do SAP2000 ({}) não aplicadas pelo programa — as razões podem diferir das do SAP2000: {}": "SAP2000 steel design overwrites ({0}) not applied by the program — the ratios may differ from SAP2000's: {1}",
+  "sobrescritas do dimensionamento de aço do SAP2000 ({}) em {} barra(s) aplicadas na verificação por essa norma: {}": "SAP2000 steel design overwrites ({0}) on {1} frame(s) applied in the check by this code: {2}"
+ }
+}

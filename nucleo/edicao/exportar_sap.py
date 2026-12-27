@@ -246,6 +246,9 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
     from nucleo.combos_descricao import TABELA as _T_DESC, linhas_s2k as _desc_s2k
     tab(_T_DESC, [_linha(**d) for d in _desc_s2k(m)])
     tab("PREFERENCES - STEEL DESIGN - AISC 360-16", [_linha(**m.preferencias_aco)] if m.preferencias_aco else [])
+    from nucleo.normas.sobrescritas import linhas_s2k as _sobrescritas     # erros-28
+    for nome, linhas in _sobrescritas(m, F):
+        tab(nome, [_linha(**d) for d in linhas])
     from nucleo.esboco import tabelas_s2k
     for nome, linhas in tabelas_s2k(m):                          # tab() pula as vazias
         tab(nome, [_linha(**d) for d in linhas])

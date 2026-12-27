@@ -375,7 +375,9 @@ def _rodar(mod: Modelo, analise: str, pasta: Path, nome: str, secoes_sap: dict |
         cortante_pdelta(res, mod)
     if analise == "flamb":
         from .flambagem_esparsa import flambagem_normais, modos_por_no, normais
-        res[-1].modos = modos_por_no(*flambagem_normais(mod, normais(res[-1].esforcos[:len(mod.barras)])), len(mod.nos))
+        # desloc da 1ª ordem: P-Δ dos links de mola (nucleo/links_pdelta) como no solver interno (erros-28)
+        lam = flambagem_normais(mod, normais(res[-1].esforcos[:len(mod.barras)]), desloc=res[-1].desloc)
+        res[-1].modos = modos_por_no(*lam, len(mod.nos))
         if not res[-1].modos:
             raise RuntimeError("OpenSees: flambagem sem nenhum modo com fator de carga positivo")
         res[-1].fator_carga = res[-1].modos[0][0]

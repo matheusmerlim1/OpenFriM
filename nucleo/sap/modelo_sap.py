@@ -108,6 +108,7 @@ class ModeloSAP:
     molas_no: dict = field(default_factory=dict)      # junta → [k U1..R3] N/mm, N·mm/rad globais (nucleo/molas_no.py)
     fadiga: dict = field(default_factory=dict)        # blocos do espectro e categorias (nucleo/fadiga.py)
     tempo: dict = field(default_factory=dict)         # carimbos de criação (nucleo/linha_tempo.py)
+    sobrescritas_aco: dict = field(default_factory=dict)   # OVERWRITES - STEEL DESIGN (nucleo/normas/sobrescritas)
 
     def eixos(self, f: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Eixos locais 1, 2, 3 da barra (SAP2000): 2 padrão girado de b["ang"] graus em torno de 1."""

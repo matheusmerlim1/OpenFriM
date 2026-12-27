@@ -12,8 +12,10 @@ JSON de operações (N, mm, graus):
    "recalque": [["nó", "padrão", [U1 U2 U3 R1 R2 R3], "Local"|"GLOBAL"]],   PointObj.SetLoadDispl (erros-26)
    "carga_barra": [["barra", "padrão", "dist"|"ponto", "X"|"Y Proj"|…, d1, d2, v1, v2, "sistema"]],
                                                       FrameObj.SetLoadDistributed/SetLoadPoint (erros-27)
-   "sistemas": {"nome": [X, Y, Z, RZ, RY, RX]}}       CoordSys.SetCoordSys (antes das cargas) → T["MATRIZ_CS"],
+   "sistemas": {"nome": [X, Y, Z, RZ, RY, RX]},      CoordSys.SetCoordSys (antes das cargas) → T["MATRIZ_CS"],
                                                       T["COORD_SYS"] (a tabela como o SAP2000 a mostra) — erros-26
+   "overwrite_aco": [["barra", item, valor]]}         DesignSteel.<código>.SetOverwrite depois do SetCode (erros-28;
+                                                      overwrites(): T["OVERWRITES"] = a tabela como o SAP2000 a grava)
 """
 from __future__ import annotations
 
@@ -88,6 +90,31 @@ def aplicar(s, ops_json: str, T: dict) -> None:
         r = m.PointObj.GetTransformationMatrix(str(no), Array[Double]([0.0] * 9), True)
         _ok(r[0], "GetTransformationMatrix")
         T["MATRIZ_NO"][str(no)] = [float(x) for x in r[1]]
+
+
+INTERFACE_ACO = {"AISC 360-16": "AISC360_16", "AISC 360-22": "AISC360_22", "AISC-ASD89": "AISC_ASD89",
+                 "API RP2A-WSD2014": "API_RP2A_WSD2014"}
+
+
+def overwrites(s, ops_json: str, codigo: str, T: dict) -> None:
+    """Sobrescritas do dimensionamento de aço pela OAPI (o código já escolhido): item da tabela de SetOverwrite do
+    SAP2000 (ex.: AISC 360-16: 18–20 = XLMajor/XLMinor/XLLTB, 21–25 = K1/K2/KLTB, 26–27 = Cm, 28 = Cb)."""
+    ops = json.loads(ops_json) if ops_json.strip().startswith("{") else json.loads(open(ops_json).read())
+    ds = getattr(s.m.DesignSteel, INTERFACE_ACO[codigo])
+    if ops.get("sondar_overwrite"):                    # item da OAPI → campo da tabela (valor 0,5 + item/1000)
+        f, i0, i1 = ops["sondar_overwrite"]
+        T["SONDA"] = {}
+        for it in range(int(i0), int(i1) + 1):
+            T["SONDA"][it] = int(ds.SetOverwrite(str(f), it, 0.5 + it / 1000, s.S.eItemType.Objects))
+        s._mapa = None
+        T["OVERWRITES"] = {k: s.tabela(k) for k in s._chaves() if k.startswith("OVERWRITES - STEEL")}
+        return
+    if not ops.get("overwrite_aco"):
+        return
+    for f, item, v in ops["overwrite_aco"]:
+        _ok(ds.SetOverwrite(str(f), int(item), float(v), s.S.eItemType.Objects), "DesignSteel.SetOverwrite")
+    s._mapa = None
+    T["OVERWRITES"] = {k: s.tabela(k) for k in s._chaves() if k.startswith("OVERWRITES - STEEL")}
 
 
 def coincidentes_ligados(erro: str, ops_json: str) -> bool:

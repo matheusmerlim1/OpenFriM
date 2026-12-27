@@ -20,6 +20,7 @@ import numpy as np
 from . import aisc_h1 as H1
 from .aisc_esbeltez import _area_efetiva_alma, _largura_efetiva, _laminado, lr_mesa, perfil_s
 from .aisc_f4 import alma_nao_compacta, flexao_f4_f5
+from .sobrescritas import cb_da_secao
 
 REEXPORTADOS = (_largura_efetiva,)                  # passo a passo (nucleo.passo.aisc) lê por aqui
 OMEGA = {"t": 1.67, "c": 1.67, "b": 1.67, "v": 1.67, "v_laminado_I": 1.50}
@@ -58,6 +59,9 @@ class Secao:
     dis: float = 0.0           # dupla cantoneira: afastamento entre as costas (mm)
     soldado: bool = False      # I/U fora da biblioteca do SAP2000: mesa como perfil SOLDADO (Tab. B4.1b caso 11)
     cw_mesas: bool = False     # perfil S da AISC16M: Cw do r_ts pelas mesas retangulares (cw_flt, erros-21)
+    cb_fixo: float = 0.0       # Cb sobrescrito no SAP2000; xl_cb: XLLTB < 1 sobrescrito (nucleo/normas/sobrescritas)
+    xl_cb: float = 1.0
+    cm_fixo: tuple = (0.0, 0.0)  # (Cm33, Cm22) sobrescritos (ASD 89 / API; 0 = do programa)
 
     @property
     def rx(self):
@@ -291,7 +295,7 @@ def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estaco
     Pc_c, Pc_t, Mcy = fator("c") * Pnc, fator("t") * Pnt, fator("b") * Mny
     melhor = Resultado()
     for combo, pts in estacoes.items():
-        Cb = cb([(p["x"], p["M3"]) for p in pts], L)
+        Cb = cb_da_secao(sec, [(p["x"], p["M3"]) for p in pts], L, cb)
         Mnx, dx = flexao_forte(sec, E, G, Fy, sec.kz * L, Cb)
         Mcx = fator("b") * Mnx
         h1 = H1.constantes(sec, E, G, Fy, L, Cb, fator, metodo, gama_m)    # perfil I: H1.2/H1.3 como o SAP2000
@@ -346,7 +350,7 @@ def preparar_lote(sec: Secao, E, nu, Fy, L, metodo: str = "ASD", gama_m: float |
         return (tubo, Pc_c, Pc_t, Mcx, Mcy) + (h1 or H1.NEUTRA) + SEM_TORCAO if Mcx else None
 
     def por_combo(combo, xs, m3s):
-        Cb = cb(pares(xs, m3s), L)
+        Cb = cb_da_secao(sec, pares(xs, m3s), L, cb)
         return linha(flexao_forte(sec, E, G, Fy, sec.kz * L, Cb)[0], H1.constantes(sec, E, G, Fy, L, Cb, fator,
                                                                                     metodo, gama_m))
     if sec.forma == "Pipe":                          # F8: Mnx não depende do Cb

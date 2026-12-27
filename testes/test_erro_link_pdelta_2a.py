@@ -122,7 +122,7 @@ def test_montagem_densa_igual_a_esparsa(tmp_path):
 
 
 def test_opensees_vai_ao_interno_com_aviso(tmp_path):
-    """O OpenSees (zeroLength) não tem o P-Δ do link até o chão: 2ª ordem e flambagem vão ao solver interno, com
+    """O OpenSees (zeroLength) não tem o P-Δ do link até o chão: 2ª ordem vai ao solver interno, com
     aviso (en/es em nucleo/idioma/*_nucleo_erros27.json); a 1ª ordem fica no OpenSees (PyNite/Code_Aster já vão ao
     interno com as molas de apoio)."""
     motor = "opensees"
@@ -132,5 +132,7 @@ def test_opensees_vai_ao_interno_com_aviso(tmp_path):
     pj = Projeto.abrir(escrever_s2k(chao(), tmp_path / "m.$2k", limpo=True), tmp_path / "p")
     r = pj.rodar("C1", "flamb", motor)
     assert [float(x) for x, _ in r.modos][:3] == pytest.approx(_ref("chao")["lambda_sap"][:3], rel=1e-6)
-    assert any("P-Δ do link" in a for a in r.avisos), r.avisos
+    # erros-28: a flambagem fica no OpenSees (K/KG do interno com os deslocamentos da 1ª ordem dele), sem aviso
+    assert not any("P-Δ do link" in a for a in r.avisos), r.avisos
+    assert any("P-Δ do link" in a for a in pj.rodar("C1", "2a", motor).avisos)
     assert not any("P-Δ do link" in a for a in pj.rodar("C1", "1a", motor).avisos)
