@@ -302,6 +302,10 @@ def malha_analise(proj, combo: str, reaproveitada):
     r = reaproveitada(sap, combo, proj._moldes, leve=True, cache=proj._cargas)
     if sap is not proj.sap and getattr(sap, "avisos_casca", None):
         r[1].setdefault("avisos", []).extend(sap.avisos_casca)
+    if sap is not proj.sap and getattr(sap, "casca_rotulas", None):     # rótula na casca: o mecanismo que ela
+        from .verificar_rigidez import mecanismos                         # forma é o da barra (mesmas liberações;
+        avs = r[1].setdefault("avisos", [])                               # na casca o pivô não chega a ~0)
+        avs += [x["texto"] for x in mecanismos(proj.sap) or () if x["texto"] not in avs]
     if sap is not proj.sap and "casca_barras" not in r[1]:      # esforços integrados (nucleo/casca_esforcos)
         from .casca_esforcos import preparar
         preparar(sap, r[0].geometria() if hasattr(r[0], "geometria") else r[0], r[1])

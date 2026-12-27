@@ -38,7 +38,7 @@ def _modos(m, tmp):
     return out
 
 
-def _comparar(r, f, tol=0.01):
+def _comparar(r, f, tol=0.01, tol_razao=0.005):
     (xb, Fb), (xc, Fc) = r["barras"][0][f], r["cascas"][0][f]
     L = xb[-1]
     assert abs(xc[-1] - L) < 1e-6
@@ -51,7 +51,7 @@ def _comparar(r, f, tol=0.01):
         pior = max(pior, float(np.max(np.abs(vc - vb) / escala)))
     assert pior <= tol, pior
     vb, vc = r["barras"][1][f], r["cascas"][1][f]
-    assert vc["eq"] == vb["eq"] and abs(vc["razao"] - vb["razao"]) <= 0.005 * vb["razao"]
+    assert vc["eq"] == vb["eq"] and abs(vc["razao"] - vb["razao"]) <= tol_razao * vb["razao"]
     return pior
 
 
