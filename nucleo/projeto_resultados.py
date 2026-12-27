@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 
 from .projeto_rodadas import TENSOES, esforcos_guardados, tensao_elementos
-from .saida_sap import tabela_deslocamentos, tabela_esforcos, tabela_reacoes
+from .saida_sap import tabela_deslocamentos, tabela_esforcos, tabela_esforcos_barra, tabela_reacoes
 
 
 class ResultadosSAP:
@@ -18,8 +18,8 @@ class ResultadosSAP:
         return d[:, [0, 2, 1, 3, 5, 4]] * np.array([1.0, -1.0, 1.0, 1.0, -1.0, 1.0])
 
     def esforcos_barra(self, rod, frame: int, passo: int = -1) -> list[dict]:
-        mapa = self.mapa(rod.combo)
-        return [r for r in tabela_esforcos(self.sap, mapa, rod.passos[passo], rod.combo) if r["Frame"] == frame]
+        """Linhas da tabela de esforços só da barra (r55: sem montar as das outras; as mesmas linhas)."""
+        return tabela_esforcos_barra(self.sap, self.mapa(rod.combo), rod.passos[passo], rod.combo, frame)
 
     def esforcos(self, rod, passo: int = -1) -> list[dict]:
         """Tabela de esforços (padrão SAP2000) da rodada — guardada na rodada (nucleo/projeto_rodadas)."""
