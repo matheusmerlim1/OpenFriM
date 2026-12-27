@@ -145,8 +145,9 @@ class Projeto(ResultadosSAP):
 
     def combos_aco(self) -> list[str]:
         todas = self.combos                    # uma vez (antes: refeita para cada combinação — 18/dez)
-        c = [k for k, d in self.sap.combos.items() if d.get("aco") == "Strength" and k in todas]
-        return c or todas
+        from .normas.envoltoria_aco import marcadas
+        lin, envs = marcadas(self.sap, todas)               # envoltória marcada: as que ela envolve (erros-23)
+        return list(dict.fromkeys(lin + [c for mem in envs.values() for c in mem])) or todas
 
     def _entrada(self, combo: str) -> tuple:
         """(Modelo ou MalhaLeve, mapa) guardado da combinação. Combinações com os mesmos pontos de carga usam a malha
@@ -299,7 +300,11 @@ class Projeto(ResultadosSAP):
         """Razão de cada barra pela norma escolhida no modelo (aba Norma: AISC 360-16/-22, NBR 8800, AISC ASD 89,
         API RP 2A-WSD, DNV-OS-C101), com as combinações marcadas para verificação do aço. norma/metodo/combos/opcoes
         explícitos = outra norma sem mexer no modelo (comparação entre normas)."""
-        combos = self.combos_aco() if combos is None else combos
+        envs, diretas = {}, None
+        if combos is None:                                  # envoltória marcada: passos Max/Min (erros-23)
+            from .normas.envoltoria_aco import marcadas
+            diretas, envs = marcadas(self.sap, self.combos)
+            combos = self.combos_aco()
         norma = norma or norma_do_modelo(self.sap)
         if not metodo:
             metodo = metodo_do_modelo(self.sap) if norma == norma_do_modelo(self.sap) else NORMAS[norma]["metodos"][0]
@@ -321,9 +326,16 @@ class Projeto(ResultadosSAP):
             dados.append(combo_da_rodada(self, rod))
         from .normas import sobrecarga_alternada as SA     # 2º conjunto das vigas, como o SAP2000 (20/dez)
         from .normas.kl_global import preparar_opcoes
+        todos, passos = dados, []
+        if envs:
+            from .normas import envoltoria_aco as EA
+            passos, soltos = EA.passos(dados, envs)
+            dados = [cd for cd in dados if cd.nome in diretas or cd.nome in soltos]
         extra = SA.combos(self, dados, norma, motor)
-        opc = preparar_opcoes(self, dados, extra, opc)      # KL pela flambagem global (opção, 20/dez)
-        res = verificar_modelo(self.sap, dados + extra, norma, metodo, opc)
+        opc = preparar_opcoes(self, todos, extra, opc)      # KL pela flambagem global (opção, 20/dez)
+        if envs:
+            opc = EA.opcoes(opc, envs)
+        res = verificar_modelo(self.sap, dados + passos + extra, norma, metodo, opc)
         SA.desmarcar(res, SA.fator(self.sap))
         for f, r in res.items():
             if opc.get("kl_avisos") and r.get("combo") and "kl_global" not in (r.get("detalhes") or {}):

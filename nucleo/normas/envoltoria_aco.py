@@ -1,0 +1,96 @@
+"""Envoltória (Envelope) marcada para o aço, como o SAP2000 26 (erros-23).
+
+O SAP2000 dimensiona uma combinação do tipo Envelope pelos seus dois passos, Max e Min: em cada estação, o maior
+(e o menor) valor de CADA esforço entre as combinações envolvidas — P, V2, V3, T, M2 e M3 não concomitantes — e o
+Cb/Cm saem do diagrama do passo (envoltória de M3). Medido com o pórtico de testes/bateria_sap_erros23.envoltoria:
+pilar com Pmin de C1 e M3min de C2 (razão 0,8319, contra 0,7356 da pior combinação isolada) e viga com o Cb do
+diagrama mínimo (1,8846 em vez de 1,9020). Antes o programa ignorava a envoltória e verificava TODAS as
+combinações analisáveis (inclusive as de serviço, fora dela).
+
+marcadas(m, analisaveis) → (lineares marcadas, {envoltória: [lineares que ela envolve]}); passos(dados, envs) →
+Combo "<nome> Max" e "<nome> Min" de cada envoltória (None nos membros com estações diferentes: aí ficam os
+membros, cada um com seus esforços concomitantes)."""
+from __future__ import annotations
+
+import numpy as np
+
+from .lote import Combo
+
+PASSOS = ("Max", "Min")
+COLUNAS = ("P", "V2", "V3", "T", "M2", "M3")
+
+
+def marcadas(m, analisaveis) -> tuple[list[str], dict]:
+    """Combinações "Strength" analisáveis e as envoltórias "Strength" (recursivo: envoltória de envoltórias)."""
+    ok, lin, envs = set(analisaveis), [], {}
+
+    def _membros(nome, pilha):
+        d = m.combos.get(nome)
+        if nome in ok:
+            return [nome]
+        if not d or d.get("tipo") != "Envelope" or nome in pilha:
+            return []
+        return [x for caso, _f in d["casos"] for x in _membros(caso, pilha + (nome,))]
+
+    for k, d in m.combos.items():
+        if d.get("aco") != "Strength":
+            continue
+        if k in ok:
+            lin.append(k)
+        elif d.get("tipo") == "Envelope":
+            mem = list(dict.fromkeys(_membros(k, ())))
+            if mem:
+                envs[k] = mem
+    return list(dict.fromkeys(lin)), envs
+
+
+def _mesmas_estacoes(cds) -> bool:
+    a = cds[0]
+    return all(c.frames == a.frames and np.array_equal(np.asarray(c.xs, float), np.asarray(a.xs, float))
+               for c in cds[1:])
+
+
+def _copia(cd: Combo, nome: str) -> Combo:
+    novo = object.__new__(Combo)
+    for k in Combo.__slots__:
+        setattr(novo, k, getattr(cd, k))
+    novo.nome, novo._mh, novo._ext = nome, None, None
+    return novo
+
+
+def passos(dados: list, envs: dict) -> tuple[list, list[str]]:
+    """(Combo dos passos Max/Min de cada envoltória, membros que entram isolados — estações diferentes)."""
+    por_nome = {cd.nome: cd for cd in dados}
+    out, soltos = [], []
+    for env, mem in envs.items():
+        cds = [por_nome[c] for c in mem if c in por_nome]
+        if not cds:
+            continue
+        if len(cds) > 1 and not _mesmas_estacoes(cds):
+            soltos += [c.nome for c in cds]
+            continue
+        for passo, red in zip(PASSOS, (np.max, np.min)):
+            novo = _copia(cds[0], f"{env} {passo}")
+            for k in COLUNAS:
+                setattr(novo, k, red(np.vstack([getattr(c, k) for c in cds]), axis=0))
+            out.append(novo)
+    return out, list(dict.fromkeys(soltos))
+
+
+def opcoes(opc: dict, envs: dict) -> dict:
+    """Acréscimo de 1/3 (combos_13) e λ da flambagem global (kl_global) dos passos: os da envoltória / o menor λ
+    dos membros (o maior KL)."""
+    c13 = set(opc.get("combos_13") or ())
+    novo = {f"{e} {p}" for e in envs if e in c13 for p in PASSOS}
+    if novo:
+        opc = {**opc, "combos_13": tuple(sorted(c13 | novo))}
+    lams = opc.get("kl_global")
+    if isinstance(lams, dict):
+        extra = {}
+        for e, mem in envs.items():
+            vs = [lams[c] for c in mem if c in lams]
+            if vs:
+                v = min(vs) if all(isinstance(x, (int, float)) for x in vs) else vs[0]
+                extra.update({f"{e} {p}": v for p in PASSOS})
+        opc = {**opc, "kl_global": {**lams, **extra}}
+    return opc

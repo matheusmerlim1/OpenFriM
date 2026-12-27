@@ -13,6 +13,8 @@ Regras (o SAP2000 é a referência; ele não pode aparecer na tela do usuário):
     (erros-23): caso estático NÃO LINEAR P-Delta com as cargas da combinação, criado pela OAPI no modelo aberto
     (nada no .$2k: sem log de importação) e a combinação OF_PD_C = 1 × esse caso, que vira a combinação das
     tabelas e do dimensionamento (T["COMBO"]). A abertura tem ABERTURA_S: passou, a instância é morta na hora.
+    [C1] pode ser "ENV+C1+C2" (erros-23): a 1ª é marcada para o aço (as outras ficam como no .$2k) e as tabelas
+    trazem todas (com StepType Max/Min nas envoltórias).
     Saída: {tabela:
     [registros]} (N, mm) com forças, deslocamentos, reações, LOG (avisos do log da análise),
     e todas as tabelas STEEL DESIGN da norma."""
@@ -48,7 +50,8 @@ def validar(s2k) -> dict:
     erros = []
     T = ler_tabelas(s2k)
     m = ler_sap(s2k)
-    erros += [f"aviso de leitura: {a}" for a in getattr(m, "avisos", [])]
+    erros += [f"aviso de leitura: {a}" for a in getattr(m, "avisos", [])
+              if "ficam só para gravar" not in a]           # envoltória: limite do programa, o SAP2000 a lê
     erros += [f"modelo: {e}" for e in validar_modelo(m)]
     from nucleo.liberacoes_instaveis import barras as instaveis      # o SAP2000 recusa ao ler (janela modal)
     erros += [f"liberação instável na barra {f}: {', '.join(c)}" for f, c in instaveis(m).items()]
@@ -112,6 +115,7 @@ def _caso_pdelta(s, combo: str) -> str:
 
 def _filho(s2k, saida, codigo, metodo, combo, flamb="", pdelta=""):
     from nucleo.sap_api import SAP
+    combo, *outras = combo.split("+")
     saida = Path(saida)
     pasta = Path(tempfile.mkdtemp(prefix="of_sap_"))
     copia = pasta / Path(s2k).name
@@ -138,7 +142,7 @@ def _filho(s2k, saida, codigo, metodo, combo, flamb="", pdelta=""):
                                               Array[String](nomes), Array[Double](fat))
             if pdelta:
                 T["ORIGEM"], combo = combo, _caso_pdelta(s, combo)
-            T["COMBO"] = combo
+            T["COMBO"], casos = combo, {combo, *outras}
             (pasta / "sdb").mkdir()
             s.salvar(pasta / "sdb" / "m.sdb")
             m.Analyze.RunAnalysis()
@@ -146,7 +150,7 @@ def _filho(s2k, saida, codigo, metodo, combo, flamb="", pdelta=""):
             s._mapa = None
             for k, nome in (("FORCAS", "ELEMENT FORCES - FRAMES"), ("DESLOC", "JOINT DISPLACEMENTS"),
                             ("REACOES", "JOINT REACTIONS")):
-                T[k] = [x for x in s.tabela(nome) if x.get("OutputCase") == combo]
+                T[k] = [x for x in s.tabela(nome) if x.get("OutputCase") in casos]
             if flamb:
                 T["FLAMB"] = [x for x in s.tabela("BUCKLING FACTORS") if x.get("OutputCase") == "OF_FLAMB"]
             for nome in ("FRAME LOADS - DISTRIBUTED", "FRAME LOADS - POINT"):   # como o SAP2000 leu as cargas

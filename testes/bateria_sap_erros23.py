@@ -67,7 +67,8 @@ def pd_espacial(g: float = 250000.0):
 
 def envoltoria():
     """pd_plano com três padrões (G gravidade, Q sobrecarga na viga, W lateral) e combinações com fatores negativos
-    (C1 = G + Q + W; C2 = G − W; C3 = 0,6·G − 1,0·W; C4 = −1,0·Q) e ENV = envoltória de C1..C4."""
+    (C1 = G + Q + W; C2 = G − W; C3 = 0,6·G − 1,0·W; C4 = −1,0·Q) e ENV = envoltória de C1..C4, a única marcada
+    para o aço; C5 = 3·Q fora da envoltória e sem dimensionamento (não pode governar a razão)."""
     m = pd_plano(120000.0, 0.0)
     m.padroes.pop("P")
     c, d = (n for n in m.juntas if m.juntas[n][2] > 1.0)
@@ -80,7 +81,8 @@ def envoltoria():
     m.combos.clear()
     for nome, casos in (("C1", [("G", 1.0), ("Q", 1.0), ("W", 1.0)]), ("C2", [("G", 1.0), ("W", -1.0)]),
                         ("C3", [("G", 0.6), ("W", -1.0)]), ("C4", [("Q", -1.0)])):
-        m.combos[nome] = {"tipo": "Linear Add", "aco": "Strength", "casos": casos}
+        m.combos[nome] = {"tipo": "Linear Add", "aco": None, "casos": casos}
+    m.combos["C5"] = {"tipo": "Linear Add", "aco": None, "casos": [("Q", 3.0)]}
     m.combos["ENV"] = {"tipo": "Envelope", "aco": "Strength", "casos": [(c, 1.0) for c in ("C1", "C2", "C3", "C4")]}
     return m
 
