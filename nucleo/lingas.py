@@ -137,7 +137,8 @@ def dados_da_secao(m, nome: str, tipo: str = "cabo") -> dict:
 
 
 def lingas(m) -> list[int]:
-    return [f for f, b in sorted(m.barras.items()) if b.get("linga")]
+    """Barras que são lingas, em ordem (r55: filtra antes de ordenar — a vista chama a cada desenho)."""
+    return sorted(f for f, b in m.barras.items() if b.get("linga"))
 
 
 def _do_icamento(m, f: int) -> bool:

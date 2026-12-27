@@ -26,6 +26,8 @@ def n_tubos(s: dict | None) -> int:
 def tubos_por_barra(m) -> dict[int, int]:
     """{barra: nº de tubos} só das barras que são feixe (seção com 2 ou mais tubos)."""
     por_secao = {nome: n_tubos(s) for nome, s in m.secoes.items()}
+    if not any(n > 1 for n in por_secao.values()):    # r55: sem seção-feixe, sem passar por todas as barras
+        return {}
     return {f: por_secao[b.get("secao")] for f, b in m.barras.items() if por_secao.get(b.get("secao"), 1) > 1}
 
 

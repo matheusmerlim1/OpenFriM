@@ -73,7 +73,7 @@ def soma_linear(leve, pats: list, fcs: list) -> bool:
 
 def elegivel(proj, combo: str, motor: str):
     """(malha leve, [(padrão, fator)]) da combinação se ela pode ser superposta (regras do módulo); senão None."""
-    from . import atrito as AT, cabos as CB, solver_lote as SL
+    from . import atrito as AT, cabos as CB
     from .sap.malha_leve import MalhaLeve
     from .sap.modelo_sap import expandir
     try:
@@ -85,7 +85,7 @@ def elegivel(proj, combo: str, motor: str):
         return None
     if AT.apoios(proj.sap, mapa) or CB.elementos(proj.sap, mapa) or mapa.get("cintas"):
         return None
-    if motor == "interno" and not SL.pode(leve.geometria()):
+    if motor == "interno" and not leve.pode_lote():      # r55: guardado no molde (o mesmo Modelo)
         return None
     if motor == "opensees" and not _sem_impostos(leve):
         return None

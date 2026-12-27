@@ -45,8 +45,8 @@ def fatorar(K, livre: np.ndarray, esparsa: bool, fixa: bool = False):
     if not livre.any():
         return lambda b: np.zeros_like(b)
     if esparsa:
-        Kl = K[livre]
-        A = Kl[:, livre].tocsc()
+        from .molde_esparso import submatriz
+        A = submatriz(K, livre)                  # r55: = K[livre][:, livre].tocsc(); 2ª ordem: pelo molde
 
         def fn(a):                               # r51: a cópia de K[livre, livre] não fica guardada (refeita);
             if a is not A or not fixa:           # outra matriz (mecanismo travado por mola): guardada, como antes
@@ -310,6 +310,7 @@ def resolver_2a(mod: Modelo, tol: float = 1e-6, max_iter: int = 50) -> Resultado
     N = normais_medias(r1.esforcos)
     esparsa = est.ndof > SL.GDL_ESPARSO
     from .links_pdelta import iterar, somar as somar_links
+    from .molde_esparso import guardando
     N, d_lk = iterar(mod, est.K, N, r1.desloc)           # P-Δ dos links de mola (erros-27): P do link junto do N
     for _ in range(max_iter):
         kg = est.kg(normais(N[:len(mod.barras)], e_rig), torcao=False)     # sem a torção, como o SAP2000 (24/dez)
@@ -318,8 +319,10 @@ def resolver_2a(mod: Modelo, tol: float = 1e-6, max_iter: int = 50) -> Resultado
         d = np.zeros(est.ndof)
         d[~livre] = pres[~livre]
         resolve = None                  # a LU da iteração anterior sai antes da nova (r31: não ficam 2 juntas)
-        resolve = fatorar(Kt, livre, esparsa)
-        d[livre] = resolve(F[livre] - Kt[livre][:, ~livre] @ d[~livre])
+        with guardando():               # r55: o mesmo padrão volta na próxima iteração/combinação (molde_esparso)
+            resolve = fatorar(Kt, livre, esparsa)
+        # r55: sem recalque (d nos presos = 0) o produto é +0 em tudo e F − (+0) = F bit a bit: sem Kt[livre][:, ~livre]
+        d[livre] = resolve(F[livre] - Kt[livre][:, ~livre] @ d[~livre] if d[~livre].any() else F[livre])
         emp = empurrados(livre, None, resolve, F)
         esf = est.esforcos(d, f, kg)
         N_novo, d_lk = iterar(mod, est.K, normais_medias(esf), d)

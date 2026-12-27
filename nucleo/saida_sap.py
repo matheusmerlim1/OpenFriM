@@ -155,6 +155,16 @@ def tabela_esforcos(msap, mapa, res, caso: str) -> list[dict]:
             for f, x, P, V2, V3, T, M2, M3 in zip(est["frame"], est["x"], *vals)]
 
 
+def tabela_esforcos_barra(msap, mapa, res, caso: str, frame) -> list[dict]:
+    """As linhas de tabela_esforcos da barra `frame` (os mesmos valores e tipos, na mesma ordem), sem montar as das
+    outras barras (r55: selecionar uma barra no andaime de 12 mil barras montava ~60 mil linhas: 41 → ~5 ms)."""
+    est, cols = esforcos_colunas(msap, mapa, res)
+    fr, xs = est["frame"], est["x"]
+    return [{"Frame": fr[i], "Station": xs[i], "OutputCase": caso, "P": cols["P"][i], "V2": cols["V2"][i],
+             "V3": cols["V3"][i], "T": cols["T"][i], "M2": cols["M2"][i], "M3": cols["M3"][i]}
+            for i in [i for i, f in enumerate(fr) if f == frame]]
+
+
 _COLS_ENV = ("P", "V2", "V3", "T", "M2", "M3")
 ENV_LOTE = 2000                     # linhas a partir das quais a envoltória vai em numpy (r30)
 

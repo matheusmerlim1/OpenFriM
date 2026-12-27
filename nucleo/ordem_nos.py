@@ -86,11 +86,16 @@ class LUPermutada:
 
 def fatorar(A, splu, nos=None):
     """LU simétrica de A pela ordem dos nós (LUPermutada); None se ordem() não se aplica (quem chama faz a de
-    antes). RuntimeError do SuperLU (singular) sobe. nos: o de ordem()."""
-    p = ordem(A, splu, nos)
+    antes). RuntimeError do SuperLU (singular) sobe. nos: o de ordem(). r55: sem nos, ordem e A[p][:, p] guardadas
+    por padrão de termos (nucleo.ordem_nos_cache: iterações da 2ª ordem e combinações da mesma malha)."""
+    if nos is None:
+        from .ordem_nos_cache import permutada
+        p, Ap = permutada(A, lambda M: ordem(M, splu))
+    else:                                               # casca-3: grupos pelos nós, sem o cache por padrão
+        p = ordem(A, splu, nos)
+        Ap = None if p is None else A[p][:, p].tocsc()
     if p is None:
         return None
-    Ap = A[p][:, p].tocsc()
     Ap.eliminate_zeros()
     lu = splu(Ap, permc_spec="NATURAL", diag_pivot_thresh=0.0, options={"SymmetricMode": True})
     return LUPermutada(lu, p)
