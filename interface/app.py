@@ -64,6 +64,8 @@ from interface.janela.edicao_modelo import EdicaoModeloMixin
 pv.global_theme.allow_empty_mesh = True          # modelo só de cascas: malha de barras vazia
 from interface import msaa as _msaa  # noqa: E402
 _msaa.aplicar()                                  # r50: OPENFRIM_MSAA_AMOSTRAS (testes: 4, figuras iguais byte a byte)
+from interface import lut_rapida as _lut  # noqa: E402
+_lut.instalar()                                  # r51: tabela de cores 1× por mapa (mesmos bytes)
 
 
 class Janela(MenusMixin, BarraArquivoMixin, RibbonMixin, ArquivoMixin, AnaliseMixin, VistaMixin, SimbolosMixin,
