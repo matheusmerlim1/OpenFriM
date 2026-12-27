@@ -95,18 +95,33 @@ def _resolver(K: np.ndarray, F: np.ndarray) -> np.ndarray:
         raise np.linalg.LinAlgError(str(e)) from None
 
 
-def resolver_1a(mod: Modelo, tipo: str = "1a-elastica") -> Resultados:
+def resolver_1a(mod: Modelo, tipo: str = "1a-elastica", sistema: dict | None = None) -> Resultados:
+    """1ª ordem pela montagem barra a barra (cascas, diafragmas, molas na ponta). sistema (r53) = dict guardado
+    pela malha leve no molde das CASCAS (malha_leve.MalhaLeve.resolver_1a): combinações da mesma malha (mesma
+    geometria, apoios e elementos; só as cargas mudam) usam a K, os GDL livres e a fatoração da 1ª — sem montar
+    a K de novo, sem o hash das cascas e da matriz livre e sem as cópias de K (~0,8 s e ~0,6 GB transitórios no
+    galpão em cascas). As mesmas matrizes e as mesmas contas com as cargas: o mesmo resultado, bit a bit."""
     n = len(mod.nos)
     ndof = 6 * n
     esparsa = ndof > GDL_ESPARSO      # casca também (22/dez); diafragma/corpo também (erros-28: eram densas)
     F = np.array([c for no in mod.nos for c in no.carga], dtype=float)
+    plano = _plano(mod)
+    feito = sistema.get(plano) if sistema is not None and esparsa else None
     cache, blocos = [], []
     for b in mod.barras:
         k, f, T, L = dados_barra(mod, b)
         dofs = np.r_[6 * (b.ni - 1):6 * b.ni, 6 * (b.nj - 1):6 * b.nj]
-        blocos.append((dofs, T.T @ k @ T))
+        if feito is None:
+            blocos.append((dofs, T.T @ k @ T))
         F[dofs] -= T.T @ f
         cache.append((k, f, T, dofs))
+    pres = np.array([v for no in mod.nos for v in no.recalque])
+    if feito is not None:
+        K, livre, restr, sem_rig, Klr, resolve = feito
+        d = np.zeros(ndof)
+        d[restr] = pres[restr]
+        d[livre] = resolve(F[livre] - Klr @ d[restr])
+        return _fim(mod, tipo, K, d, F, livre, sem_rig, cache)
     if esparsa:                 # andaime com milhares de nós: a matriz cheia não cabe na memória (andaime real: 22 GB)
         from . import solver_casca_cache as CC     # cascas montadas e fatoração guardadas (rodada 5, 23/dez)
         K = _montar_esparsa(ndof, blocos, mod, extra=CC.cascas_esparsa(mod, ndof))
@@ -116,12 +131,12 @@ def resolver_1a(mod: Modelo, tipo: str = "1a-elastica") -> Resultados:
             K[np.ix_(dofs, dofs)] += kg
         _areas(mod, K)
         _vinculos(mod, K)
+    del blocos
     restr = np.array([r for no in mod.nos for r in no.restricao])
-    if _plano(mod):
+    if plano:
         restr = restr.copy()          # pórtico plano XY (como o MASTAN2): trava UZ, RX, RY
         for g in (2, 3, 4):
             restr[g::6] = True
-    pres = np.array([v for no in mod.nos for v in no.recalque])
     livre = ~restr
     # GDL sem rigidez (ex.: rotação de nó só com barras rotuladas) → trava para não ficar singular
     sem_rig = _sem_rigidez(mod, K, livre)
@@ -130,10 +145,42 @@ def resolver_1a(mod: Modelo, tipo: str = "1a-elastica") -> Resultados:
     d[restr] = pres[restr]
     if esparsa:
         Kl = K[livre]
-        d[livre] = CC.fatorada(Kl[:, livre].tocsc())(F[livre] - Kl[:, restr] @ d[restr])
+        Klr = Kl[:, restr]
+        A = Kl[:, livre].tocsc()
+        del Kl
+        resolve = CC.fatorada(A, *(_sem_copia(K, livre) if sistema is not None else ()))
+        del A
+        d[livre] = resolve(F[livre] - Klr @ d[restr])
+        if sistema is not None:
+            sistema[plano] = (K, livre, restr, sem_rig, Klr, resolve)
     else:
         Kff = K[np.ix_(livre, livre)]
         d[livre] = _resolver(Kff, F[livre] - K[np.ix_(livre, restr)] @ d[restr])
+    return _fim(mod, tipo, K, d, F, livre, sem_rig, cache)
+
+
+def _sem_copia(K, livre) -> tuple:
+    """(refazer, produto) de lu_simetrica pela K guardada no sistema: a fatoração não segura a cópia da matriz livre
+    (~120 MB no galpão em cascas). produto(x) = A·x pela K inteira com zeros nos GDL presos — a mesma soma, linha a
+    linha, na ordem das colunas (os termos a mais são ±0); só com a K canônica (colunas em ordem, sem repetidas)."""
+    if not getattr(K, "has_canonical_format", False):
+        return ()
+
+    def refazer():
+        A = K[livre][:, livre].tocsc()
+        A.sort_indices()
+        return A
+
+    def produto(x):
+        xc = np.zeros(K.shape[0])
+        xc[livre] = x
+        return (K @ xc)[livre]
+    return refazer, produto
+
+
+def _fim(mod: Modelo, tipo: str, K, d: np.ndarray, F: np.ndarray, livre, sem_rig, cache: list) -> Resultados:
+    """Reações e esforços das barras (o fim de resolver_1a)."""
+    n = len(mod.nos)
     R = K @ d - F
     R[livre] = 0.0
     R[sem_rig] = 0.0

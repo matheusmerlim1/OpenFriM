@@ -234,9 +234,15 @@ def aplicar_pontuais(mod, f: int, cortes: list, nos_b: list, cg: dict) -> None:
         n.carga = tuple(np.add(n.carga, [Fm[0], Fm[1], Fm[2], 0.0, 0.0, 0.0]))
 
 
-def molde_valido(mod, cg: dict) -> bool:
-    """Dá para reaproveitar esta malha? Cascas e cargas em casca ficam na montagem completa."""
-    return not mod.cascas and not cg["casca"]
+def molde_valido(mod, cg: dict, molde: dict | None = None) -> bool:
+    """Dá para reaproveitar esta malha? Sem cascas, sempre; com cascas (r53), se o molde sabe pôr as cargas delas
+    (nucleo.sap.malha_leve_casca.preparo: o nó de cada ponto da malha das áreas)."""
+    if not mod.cascas and not cg["casca"]:
+        return True
+    if molde is None or not mod.cascas:
+        return False
+    from nucleo.sap.malha_leve_casca import preparo
+    return preparo(molde, molde["sap"]) is not None
 
 
 def com_molde(molde: dict, cg: dict, titulo: str) -> tuple:
@@ -264,7 +270,8 @@ def malha(m, combo: str, moldes: list, leve: bool = False, cache: dict | None = 
     ch = chave_rapida(m, casos, cache) if leve and cache is not None else None
     if ch is not None:
         molde = cache.get(("molde", ch, opc))
-        if molde is not None and molde["sap"] is m and any(mo is molde for _, _, mo in moldes):
+        if (molde is not None and molde["sap"] is m and any(mo is molde for _, _, mo in moldes)
+                and not molde["modelo"].cascas):          # cargas leves não têm as das cascas (r53)
             ml = MalhaLeve(molde, cargas_da_combinacao(m, casos, cache, barras=False), dict(molde["mapa"]), titulo)
             return ml, ml.mapa
         ass = assinatura_rapida(m, casos, cache)   # chave nova: molde com a mesma assinatura, sem as listas por barra
@@ -276,21 +283,22 @@ def malha(m, combo: str, moldes: list, leve: bool = False, cache: dict | None = 
     cg = cargas_da_combinacao(m, casos, cache)
     ass = assinatura(cg)
     for a, o, molde in list(moldes):
-        if molde["sap"] is m and o == opc and a == ass and molde_valido(molde["modelo"], cg):
+        if molde["sap"] is m and o == opc and a == ass and molde_valido(molde["modelo"], cg, molde):
             if not leve:
                 return com_molde(molde, cg, titulo)
-            if ch is not None:
+            if ch is not None and not molde["modelo"].cascas:
                 cache[("molde", ch, opc)] = molde
             ml = MalhaLeve(molde, cg, dict(molde["mapa"]), titulo)
             return ml, ml.mapa
     reg: dict = {}
     mod, mapa = montar_mastan(m, combo, cargas=cg, registro=reg, cache=cache, **kw)   # geometria guardada
-    if molde_valido(mod, cg):
-        reg.update(modelo=mod if leve else mod.copia(), mapa=dict(mapa), sap=m)   # leve: a malha vira o molde
+    reg.update(modelo=mod, mapa=dict(mapa), sap=m)
+    if molde_valido(mod, cg, reg):
+        reg.update(modelo=mod if leve else mod.copia())   # leve: a malha vira o molde
         moldes.append((ass, opc, reg))
         del moldes[:-MAX_MOLDES]
         if leve:                                     # sem a cópia (~0,3 s em 30 mil elementos)
-            if ch is not None:
+            if ch is not None and not mod.cascas:
                 cache[("molde", ch, opc)] = reg
             ml = MalhaLeve(reg, cg, mapa, mod.titulo)
             return ml, ml.mapa

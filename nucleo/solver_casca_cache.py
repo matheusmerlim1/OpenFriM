@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import threading
+import weakref
 from collections import OrderedDict
 
 import numpy as np
@@ -17,6 +18,7 @@ import numpy as np
 MAX = 2                           # entradas de cada guardado (uma fatoração de laje grande: dezenas de MB)
 _cascas: OrderedDict = OrderedDict()
 _lus: OrderedDict = OrderedDict()
+_sistemas: OrderedDict = OrderedDict()     # r53: sistema da 1ª ordem por molde de cascas (sistema())
 _trava = threading.Lock()
 _fazendo: dict = {}             # chave → trava da fatoração em andamento
 
@@ -25,13 +27,14 @@ def limpar() -> None:
     with _trava:
         _cascas.clear()
         _lus.clear()
+        _sistemas.clear()
         _fazendo.clear()
 
 
 def aparar(n: int = 1) -> None:
     """Só as n entradas usadas por último de cada guardado (chaves por conteúdo; solver_lote.aparar)."""
     with _trava:
-        for d in (_cascas, _lus):
+        for d in (_cascas, _lus, _sistemas):
             while len(d) > n:
                 d.popitem(last=False)
 
@@ -53,6 +56,30 @@ def _hash(*arrs) -> str:
         h.update(memoryview(a).cast("B") if a.size else b"")
         h.update(str((a.shape, a.dtype.str)).encode())
     return h.hexdigest()
+
+
+class Chave:
+    """Chave de um sistema guardado (sistema()): quando o dono (o molde) a solta, o sistema sai do guardado."""
+
+    def __init__(self):
+        weakref.finalize(self, _soltar, id(self))
+
+
+def _soltar(i: int) -> None:
+    with _trava:
+        _sistemas.pop(i, None)
+
+
+def sistema(chave: Chave) -> dict:
+    """Guardado do sistema da 1ª ordem de uma malha de cascas (solver_montagem.resolver_1a, sistema=): K, GDL
+    livres e fatoração, por molde (chave = Chave guardada no molde). Só o último (cada um segura uma fatoração;
+    sai também quando o molde morre)."""
+    i = id(chave)
+    with _trava:
+        if i not in _sistemas:
+            _sistemas.clear()
+            _sistemas[i] = {}
+        return _sistemas[i]
 
 
 def cascas_esparsa(mod, ndof: int):
@@ -101,8 +128,9 @@ def cascas_esparsa(mod, ndof: int):
         return _guardar(_cascas, ch, K)
 
 
-def fatorada(A):
-    """b → A⁻¹·b (solver_rapido.lu_simetrica) guardada pelos bytes de A (CSC): a mesma matriz não é refatorada."""
+def fatorada(A, refazer=None, produto=None):
+    """b → A⁻¹·b (solver_rapido.lu_simetrica) guardada pelos bytes de A (CSC): a mesma matriz não é refatorada.
+    refazer/produto: os de lu_simetrica (a fatoração não segura a cópia de A)."""
     from .solver_rapido import lu_simetrica
     A.sort_indices()
     ch = _hash(A.data, A.indices, A.indptr, np.array(A.shape))
@@ -115,7 +143,7 @@ def fatorada(A):
         with _trava:                                 # 10): a 1ª fatora, as outras esperam e usam a dela
             if ch in _lus:
                 return _lus[ch]
-        resolve = lu_simetrica(A)
+        resolve = lu_simetrica(A, refazer=refazer, produto=produto)
         trava = threading.Lock()
 
         def seguro(b):

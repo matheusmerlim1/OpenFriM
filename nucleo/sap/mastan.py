@@ -303,5 +303,5 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
     mapa["origem"] = o.tolist()
     mapa["carga_perdida"] = perdida.tolist()
     if registro is not None:
-        registro.update(barras=plano, giros=giros, ligados=ligados)
+        registro.update(barras=plano, giros=giros, ligados=ligados, malhas=malhas, trecho=trecho_max)   # r53: cascas
     return mod, mapa

@@ -1,0 +1,143 @@
+"""Rodada 53 de tempo: análise em CASCAS sem refazer a malha nem a K a cada combinação.
+
+- molde com cascas (nucleo/sap/malha_leve_casca): as cargas das cascas sobre o molde = as de montar_mastan, bit a
+  bit; deslocamentos/reações das combinações = os da montagem completa, bit a bit;
+- solver_montagem.resolver_1a(sistema=): K, livres e fatoração da 1ª combinação (sem montar a K de novo);
+- o sistema guardado sai quando o molde morre (configuração e hash: test_tempo_r53_config)."""
+import gc
+
+import numpy as np
+import pytest
+
+from nucleo import casca_config as CC
+from nucleo import solver_casca_cache as SCC
+from nucleo.sap import mastan_cargas as MC
+
+
+# ---- molde com cascas ------------------------------------------------------------------------------------------
+def _modelo():
+    from nucleo import modelador as M
+    from testes import modelos_grandes as MG
+    m = MG.portico(4)
+    M.definir_secao_area(m, "CH", "casca", "A36", 8.0)
+    a = M.adicionar_area(m, [2, 3, M.adicionar_no(m, 4000, 1500, 3000), M.adicionar_no(m, 0, 1500, 3000)], "CH")
+    M.carga_area(m, "Q", a, M.DIRECOES["Gravity"], 0.003)
+    m.malha_area = 400.0                                    # a chapa: várias cascas numa área (o caminho geral)
+    CC.definir_modelo(m, "cascas")
+    return m
+
+
+def _limpar():
+    from nucleo import areas_elemento as AE
+    from nucleo import solver_lote as SL
+    AE._RIGIDEZES.d.clear()
+    AE._LOCAIS.d.clear()
+    SCC.limpar()
+    SL.limpar()
+
+
+def _rodar(m, pasta):
+    from nucleo.edicao.exportar_sap import escrever_s2k
+    from nucleo.projeto import Projeto
+    _limpar()
+    pasta.mkdir()
+    pj = Projeto.abrir(escrever_s2k(m, pasta / "m.$2k"), pasta / "calc")
+    out = {}
+    for c in pj.combos:
+        r = pj.rodar(c, "1a", "interno").final
+        out[c] = (np.array(r.desloc), np.array(r.reacoes))
+    return pj, out
+
+
+def test_molde_com_cascas_igual_a_montagem_completa(tmp_path, monkeypatch):
+    m = _modelo()
+    pj, novo = _rodar(m, tmp_path / "novo")
+    from nucleo.sap.malha_leve import MalhaLeve
+    assert all(isinstance(pj._entrada(c)[0], MalhaLeve) for c in pj.combos)     # uma malha só, 4 combinações
+    assert len(pj._moldes) == 1 and pj._moldes[0][2]["_casca"] is not None
+    monkeypatch.setattr(MC, "molde_valido", lambda mod, cg, molde=None: not mod.cascas and not cg["casca"])
+    _, antes = _rodar(m, tmp_path / "antes")
+    _limpar()
+    assert len(novo) == 4
+    for c in novo:
+        assert len(novo[c][0]) > 100
+        for x, y in zip(novo[c], antes[c]):
+            assert np.array_equal(x, y), c
+
+
+def test_cargas_das_cascas_iguais_as_de_montar_mastan(tmp_path):
+    """F da malha leve (nodais + cascas) = n.carga de montar_mastan, bit a bit, em cada combinação."""
+    from nucleo.casca_conversao import modelo_analise
+    from nucleo.sap.mastan import montar_mastan
+    from nucleo.sap.modelo_sap import expandir
+    m = _modelo()
+    pj, _ = _rodar(m, tmp_path / "a")
+    sap = modelo_analise(pj)
+    for c in pj.combos:
+        ml = pj._entrada(c)[0]
+        mod, _ = montar_mastan(sap, c, cargas=MC.cargas_da_combinacao(sap, expandir(sap, c)))
+        F = np.array([no.carga for no in mod.nos], float)
+        assert np.abs(F).max() > 0 and F.tobytes() == np.asarray(ml.F).tobytes(), c
+    _limpar()
+
+
+def test_ponto_fora_dos_elementos_sem_molde():
+    """Ponto da malha que nenhum elemento usa: o nó dele não se sabe — sem molde (montagem completa)."""
+    from types import SimpleNamespace as NS
+    from nucleo.sap.malha_leve_casca import preparo
+    P = np.array([[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [2, 2, 0]], float)
+    mod = NS(cascas=[{"nos": [1, 2, 3, 4]}])
+    reg = {"modelo": mod, "mapa": {"cascas": {7: [0]}}, "malhas": {7: {"pts": P, "elem": [(0, 1, 2, 3)]}},
+           "trecho": 500.0}
+    assert preparo(reg, NS(malha_area=0)) is None and "malhas" not in reg
+    reg = {"modelo": mod, "mapa": {"cascas": {7: [0]}}, "malhas": {7: {"pts": P[:4], "elem": [(0, 1, 2, 3)]}},
+           "trecho": 500.0}
+    pr = preparo(reg, NS(malha_area=0))
+    assert pr is not None and pr["idx"].tolist() == [0, 1, 2, 3]
+
+
+@pytest.mark.parametrize("n", (3, 4))
+def test_um_elemento_em_arrays_igual_ao_de_um_por_vez(n):
+    from nucleo import areas as AR
+    from nucleo.sap.malha_leve_casca import _um_elemento
+    r = np.random.default_rng(53 + n)
+    P = r.normal(0, 1, (400, n, 3)) * r.uniform(1e-3, 1e4, (400, 1, 1))
+    q = r.normal(0, 1e-3, (400, 3))
+    f = _um_elemento(P, q)
+    for k in range(400):
+        ref = AR.nodais_uniforme(P[k], [tuple(range(n))], q[k])
+        assert np.array_equal(np.repeat(f[k][None], n, axis=0), ref), k
+
+
+# ---- sistema guardado -----------------------------------------------------------------------------------------
+def test_segunda_combinacao_nao_monta_a_k(tmp_path, monkeypatch):
+    from nucleo import solver_montagem as SM
+    contar = []
+    orig = SM._montar_esparsa
+    monkeypatch.setattr(SM, "GDL_ESPARSO", 60)
+    monkeypatch.setattr(SM, "_montar_esparsa", lambda *a, **k: contar.append(1) or orig(*a, **k))
+    pj, _ = _rodar(_modelo(), tmp_path / "a")
+    assert len(contar) == 1 and len(SCC._sistemas) == 1
+    pj._moldes.clear()
+    pj._malhas.clear()
+    pj.__dict__.pop("_completos", None)
+    del pj
+    gc.collect()
+    assert not SCC._sistemas                            # o molde morreu: o sistema (e a fatoração) saem
+    _limpar()
+
+
+def test_produto_pela_k_inteira_igual_a_matriz_livre():
+    from scipy.sparse import random as sprandom, eye
+    from nucleo.solver_montagem import _sem_copia
+    K = sprandom(120, 120, density=0.08, random_state=3, format="csr")
+    K = (K + K.T + eye(120) * 5).tocsr()
+    livre = np.ones(120, bool)
+    livre[::7] = False
+    refazer, produto = _sem_copia(K, livre)
+    A = K[livre][:, livre].tocsc()
+    A.sort_indices()
+    x = np.random.default_rng(2).normal(size=livre.sum())
+    assert np.array_equal(produto(x), A @ x)
+    B = refazer()
+    assert all(np.array_equal(getattr(A, k), getattr(B, k)) for k in ("data", "indices", "indptr"))

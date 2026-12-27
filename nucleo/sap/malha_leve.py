@@ -176,6 +176,9 @@ class MalhaLeve:
         if cg["recalques"] and mapa.get("molas"):           # recalque em GDL com mola: pela mola (erros-16)
             from nucleo.molas_no import recalque_pela_mola
             recalque_pela_mola(mapa, F, pres, pr["restr"].reshape(-1, 6))
+        if mod.cascas:                                     # r53: cargas das cascas, por último (= montar_mastan)
+            from nucleo.sap.malha_leve_casca import preparo as preparo_casca, somar
+            somar(preparo_casca(molde, molde["sap"]), cg["casca"], F)
         self.F, self.pres, self.temp = F, pres, temp
         for k in ("F", "pres", "temp", "w", "dw"):
             setattr(self, k, compacto(getattr(self, k)))
@@ -201,6 +204,12 @@ class MalhaLeve:
         from nucleo import solver_lote as SL, solver_rapido as SR
         pr = preparo(self.molde)
         mod = self.molde["modelo"]
+        if mod.cascas:                                     # r53: cascas — K, livres e fatoração do molde
+            from nucleo import solver_casca_cache as SCC
+            from nucleo.solver_montagem import resolver_1a
+            if "_sistema" not in pr:
+                pr["_sistema"] = SCC.Chave()               # do molde: o sistema sai junto com ele
+            return resolver_1a(self.modelo(guardar=False), tipo, sistema=SCC.sistema(pr["_sistema"]))
         if not SL.pode(mod):                               # mola na ponta da barra (erros-16): barra a barra
             from nucleo.solver import resolver_1a_ordem
             return resolver_1a_ordem(self.modelo(guardar=False), tipo)

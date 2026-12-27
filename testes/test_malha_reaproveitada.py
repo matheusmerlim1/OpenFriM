@@ -68,14 +68,17 @@ def test_uma_montagem_por_assinatura(tmp_path, monkeypatch):
     assert feitas == ["K1", "K2", "K3", "K5"]
 
 
-def test_casca_sem_molde(tmp_path, monkeypatch):
-    """Malha com cascas: montagem completa a cada combinação, como antes."""
+def test_casca_com_molde(tmp_path, monkeypatch):
+    """Malha com cascas (r53): uma montagem completa por assinatura (cortes das barras); as outras combinações saem
+    do molde com as cargas das cascas (nucleo/sap/malha_leve_casca) — tudo igual ao de montar_mastan. Até a r52
+    era montagem completa a cada combinação. (Regressão: a chave rápida das cargas leves, sem as das cascas, não
+    pode levar ao molde.)"""
     feitas = _contar(monkeypatch)
     m = MG.portico_misto(casca=True)
     p = Projeto(tmp_path / "m.$2k", tmp_path / "t", m)
     for c in p.combos:
-        assert _iguais(_dados(*p.malha(c)), _dados(*montar_mastan(m, c)))
-    assert len(feitas) == len(p.combos) and not p._moldes
+        assert _iguais(_dados(*p.malha(c)), _dados(*montar_mastan(m, c))), c
+    assert feitas == ["K1", "K2", "K3", "K5"] and len(p._moldes) == 4 and len(p.combos) == 6
 
 
 def test_resultados_iguais_com_e_sem_molde(tmp_path):

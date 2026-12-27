@@ -27,7 +27,7 @@ def test_uma_fatoracao_e_igual_a_do_zero(tmp_path, monkeypatch):
     combos = ["C1", "K0", "K1", "K2"]
     feitas = []
     orig = SR.lu_simetrica
-    monkeypatch.setattr(SR, "lu_simetrica", lambda A: feitas.append(1) or orig(A))
+    monkeypatch.setattr(SR, "lu_simetrica", lambda A, **k: feitas.append(1) or orig(A, **k))   # r53: refazer
     CC.limpar()
     pn = Projeto(tmp_path / "n.$2k", tmp_path / "n", m)
     novas = pn.rodar_varias(combos, "1a", "interno")

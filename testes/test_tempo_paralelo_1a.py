@@ -73,10 +73,10 @@ def test_casca_em_threads_fatora_uma_vez(tmp_path, monkeypatch):
     feitas = []
     orig = SR.lu_simetrica
 
-    def lenta(A):                                 # devagar: as threads chegam juntas na mesma matriz
+    def lenta(A, **k):                            # devagar: as threads chegam juntas na mesma matriz
         feitas.append(1)
         time.sleep(0.3)
-        return orig(A)
+        return orig(A, **k)
     monkeypatch.setattr(SR, "lu_simetrica", lenta)
     monkeypatch.setattr(PA, "trabalhadores", lambda n, mb: 3)
     CC.limpar()
