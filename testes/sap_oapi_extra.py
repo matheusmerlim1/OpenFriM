@@ -21,6 +21,8 @@ JSON de operações (N, mm, graus):
                                                       sobrescrita que veio no .$2k gravado pelo programa)
    "pontos_area": ["área"]                           AreaObj.GetPoints → T["PONTOS_AREA"], T["AREA_TAB"] (erros-32)
    "area_oapi": [{"nome", "nos": ["nó", …]}]          AreaObj.AddByPoint (seção None) — antes de pontos_area
+   "malha_area": [["área", tipo, n1, n2, max1, max2]]  AreaObj.SetAutoMesh (erros-33; tipo 1 = n1 × n2 objetos, 2 = tamanho
+                                                      máximo) → T["MALHA_AREA_TAB"] (AREA AUTO MESH ASSIGNMENTS)
    "preferencia_aco": [[item, valor]], "ler_pref": [i0, i1]   DesignSteel.<código>.SetPreference/GetPreference
                                                       (erros-32) → T["GET_PREF"], T["PREF_TAB"]
    "restricoes": [{"nome", "tipo": "Body"|"Diaphragm", "gdl": [6 bool] (Body), "eixo": "Auto"|"X"|"Y"|"Z"
@@ -109,6 +111,12 @@ def aplicar(s, ops_json: str, T: dict) -> None:
     for a in ops.get("area_oapi") or []:                    # erros-32: área de n nós criada pela OAPI
         r = m.AreaObj.AddByPoint(len(a["nos"]), Array[String]([str(x) for x in a["nos"]]), "", "None", str(a["nome"]))
         _ok(r[0] if isinstance(r, tuple) else r, "AreaObj.AddByPoint")
+    for a, tipo, n1, n2, t1, t2 in ops.get("malha_area") or []:      # erros-33: malha automática da área
+        r = m.AreaObj.SetAutoMesh(str(a), int(tipo), int(n1), int(n2), float(t1), float(t2))
+        _ok(r[0] if isinstance(r, tuple) else r, "AreaObj.SetAutoMesh")
+    if ops.get("malha_area"):
+        s._mapa = None
+        T["MALHA_AREA_TAB"] = s.tabela("AREA AUTO MESH ASSIGNMENTS")
     if ops.get("pontos_area"):                             # erros-32: como o SAP2000 leu a área (nós)
         T["PONTOS_AREA"] = {a: [str(x) for x in m.AreaObj.GetPoints(str(a), 0, Array[String]([]))[2]]
                             for a in ops["pontos_area"]}

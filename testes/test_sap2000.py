@@ -344,11 +344,21 @@ TABLE:  "LOAD PATTERN DEFINITIONS"
     arq = tmp_path / "chapa.$2k"
     arq.write_text(txt, encoding="utf-8")
     m = ler_sap(arq)
-    # 4 m × 2 m × 0,01 m × 76,9729 kN/m³ × 1,3 = 8,0052 kN, para baixo
-    assert _total_vertical(m, "DEAD") == pytest.approx(-8 * 0.01 * 76972.9 * 1.3)
     assert _total_vertical(m, "LIVE") == pytest.approx(-17000)   # a chapa não entra nos outros padrões
     assert any("carga automática" in a and "W0" in a for a in m.avisos)
-    assert any("rigidez da chapa não entra" in a for a in m.avisos)
+    # erros-33: a chapa é área do programa (membrana, 1 elemento como no SAP2000) e o peso dela entra pela análise:
+    # 4 m × 2 m × 0,01 m × 76,9729 kN/m³ × 1,3 = 8,0052 kN + o peso das barras × 1,3
+    assert [m.secoes_area[a["secao"]]["tipo"] for a in m.areas.values()] == ["membrana"]
+    from nucleo.projeto import Projeto
+    from nucleo.saida_sap import tabela_reacoes
+    pj = Projeto.abrir(str(arq), tmp_path / "p")
+    r = pj.rodar("DEAD", "1a", "interno")
+    R = sum(float(x["F3"]) for x in tabela_reacoes(pj.sap, pj.mapa("DEAD"), r.final, "DEAD")) * 1000
+    barras = sum(m.secoes[b["secao"]]["Area"] * np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]])
+                 for b in m.barras.values()) * m.materiais["A36"]["gama"] * 1.3
+    # SAP2000 26 (o mesmo modelo gravado limpo pelo programa): 13 693,85 N = barras + chapa. Aqui faltam 2,9 N: a mola
+    # pequena de w/θ da membrana (DRILL·E·t, nucleo/areas_lote) vai ao chão e leva parte do peso — pendente (erros-33)
+    assert R == pytest.approx(barras + 8 * 0.01 * 76972.9 * 1.3, rel=3e-4)
 
 
 def test_combinacoes_aninhadas_expandem_rapido():

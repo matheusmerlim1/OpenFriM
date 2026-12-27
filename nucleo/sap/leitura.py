@@ -271,8 +271,11 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
             CargaPonto(f, d[0], _distancias(r, L, fL, "AbsDist", "RelDist"), r["Force"] * fF))
     if T.get("OPENSEES INTERFACE - SECOES DE AREA") is not None or T.get("OPENSEES INTERFACE - AREAS"):
         _areas_nativas(m, T, rj, fF, fL)                 # gravado por este programa: áreas como objetos
-    else:
-        _cargas_de_area(m, T, distribuicao_borda_livre, rj, fF / fL ** 2, aviso, fL)
+    else:                                            # erros-33: cascas de terceiros com rigidez, o resto como antes
+        from nucleo.sap.areas_terceiros import separar
+        from nucleo.sap.areas_sap import nos_das_areas
+        Ta = separar(m, T, nos_das_areas(T), rj, fF, fL, aviso)
+        _cargas_de_area(m, Ta, distribuicao_borda_livre, rj, fF / fL ** 2, aviso, fL)
     _cargas_geradas(m, T, rj, rf)
 
     casos_e_combinacoes(m, T, fL, aviso)

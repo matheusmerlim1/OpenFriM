@@ -1,0 +1,12 @@
+{
+ "exato": {
+  "material sobrescrito na área (MatProp) ignorado: vale o da seção": "material sobrescrito en el área (MatProp) ignorado: vale el de la sección",
+  "malha automática de área do SAP2000 lida como a malha geral do programa (tamanho máximo das cascas)": "malla automática de área del SAP2000 leída como la malla general del programa (tamaño máximo de las cáscaras)",
+  "malha automática de área do SAP2000 com tamanhos diferentes nas duas direções: usado o menor": "malla automática de área del SAP2000 con tamaños distintos en las dos direcciones: se usa el menor"
+ },
+ "modelos": {
+  "seção de área {} ({}) fora do que o programa analisa: entra só como peso": "sección de área {0} ({1}) fuera de lo que el programa analiza: entra solo como peso",
+  "seção de área {}: espessura de membrana ≠ de flexão — usada a de membrana": "sección de área {0}: espesor de membrana ≠ de flexión — se usa el de membrana",
+  "seção de área {}: modificadores de rigidez/massa/peso ignorados (1,0 na análise)": "sección de área {0}: modificadores de rigidez/masa/peso ignorados (1,0 en el análisis)"
+ }
+}
