@@ -139,3 +139,38 @@ def test_qn_guardado_igual():
         dx.qn("semprefixo")
     XR.desinstalar()
     assert dx.qn is qn_docx and px.qn is qn_pptx
+
+
+def test_primeiro_filho_igual_ao_original():
+    """Mesmo elemento do original, inclusive com filhos fora da ordem do esquema, repetidos e comentários."""
+    from lxml import etree
+    from docx.oxml.ns import nsdecls
+    from docx.oxml.parser import parse_xml
+    xml = (f'<w:pPr {nsdecls("w")}><w:jc/><!-- c --><w:keepNext/><w:spacing/><w:jc/><w:ind/>'
+           '<w:keepLines/><w:rPr/></w:pPr>')
+    casos = [("w:keepLines", "w:ind", "w:jc"), ("w:jc", "w:keepNext"), ("w:numPr",), ("w:rPr", "w:spacing"),
+             ("w:spacing", "w:spacing", "w:jc"), ()]
+    el = parse_xml(xml)
+    antes = [el.first_child_found_in(*c) for c in casos]
+    XR.instalar()
+    depois = [el.first_child_found_in(*c) for c in casos]
+    assert [a is b for a, b in zip(antes, depois)] == [True] * len(casos)
+    assert depois[2] is None and depois[-1] is None
+    assert isinstance(el[1], etree._Comment)
+
+
+def test_primeiro_filho_mais_rapido():
+    from docx.oxml.parser import OxmlElement
+    r = OxmlElement("w:rPr")
+    suc = tuple(f"w:x{k}" for k in range(30))
+    orig = type(r).first_child_found_in
+
+    def lenta():
+        for _ in range(300):
+            orig(r, *suc)
+    XR.instalar()
+
+    def rapida():
+        for _ in range(300):
+            r.first_child_found_in(*suc)
+    mais_rapida(rapida, lenta, fator=0.6)

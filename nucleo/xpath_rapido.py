@@ -12,7 +12,12 @@ diferentes; o lxml não garante o mesmo objeto XPath em duas linhas ao mesmo tem
 Também o `qn("w:rPr")` (nome com prefixo → nome Clark do lxml) usado pelo xmlchemy dos dois pacotes a cada filho
 lido ou inserido (first_child_found_in percorre todos os sucessores possíveis do filho novo): ~460 mil chamadas no
 Word do andaime. É função pura do texto: guardada num dicionário (o mesmo texto; nome sem prefixo continua dando o
-erro do original, que não é guardado)."""
+erro do original, que não é guardado).
+
+E o first_child_found_in(*sucessores) do insert_element_before (cada filho novo: rPr, pPr, keepNext, …): o original
+faz um find(qn(t)) para CADA sucessor possível (até ~40) até achar; agora os filhos existentes (poucos) são
+percorridos uma vez com a ordem de cada nome na lista — o filho do nome mais cedo na lista, o 1º desse nome no
+documento: o mesmo elemento que o original devolve."""
 from __future__ import annotations
 
 import threading
@@ -20,6 +25,7 @@ import threading
 _local = threading.local()
 _ORIGINAIS: dict = {}               # classe → xpath original (desinstalar, testes)
 _QN_ORIGINAIS: dict = {}            # módulo xmlchemy → qn original
+_FILHO_ORIGINAIS: dict = {}         # classe → first_child_found_in original
 
 
 def _modulos() -> list:
@@ -53,6 +59,32 @@ def _qn_guardado(original):
     return qn
 
 
+def _primeiro_filho(original, qn_mod):
+    ordens: dict = {}
+
+    def first_child_found_in(self, *tagnames):
+        """O filho do 1º nome de tagnames presente (nucleo/xpath_rapido): uma passada nos filhos."""
+        ordem = ordens.get(tagnames)
+        if ordem is None:
+            try:
+                ordem = {}
+                for k, t in enumerate(tagnames):
+                    ordem.setdefault(qn_mod.qn(t), k)
+            except Exception:  # noqa: BLE001 — nome inválido: o original (erro igual, na hora dele)
+                return original(self, *tagnames)
+            ordens[tagnames] = ordem
+        melhor, achado = len(tagnames), None
+        for filho in self:
+            k = ordem.get(filho.tag)
+            if k is not None and k < melhor:
+                melhor, achado = k, filho
+                if k == 0:
+                    break
+        return achado
+    first_child_found_in._ofm_rapido = True
+    return first_child_found_in
+
+
 def _compilado(pacote: str, expr: str, nsmap: dict):
     cache = getattr(_local, "cache", None)
     if cache is None:
@@ -74,7 +106,7 @@ def _fazer(pacote: str, nsmap: dict):
 
 
 def instalar() -> None:
-    """Troca BaseOxmlElement.xpath e o qn do xmlchemy dos dois pacotes (idempotente)."""
+    """Troca BaseOxmlElement.xpath/first_child_found_in e o qn do xmlchemy dos dois pacotes (idempotente)."""
     for mod, nsmap, pacote in _modulos():
         cls = mod.BaseOxmlElement
         atual = cls.__dict__.get("xpath")
@@ -84,6 +116,10 @@ def instalar() -> None:
         if not getattr(mod.qn, "_ofm_rapido", False):
             _QN_ORIGINAIS[mod] = mod.qn
             mod.qn = _qn_guardado(mod.qn)
+        atual = cls.__dict__.get("first_child_found_in")
+        if not getattr(atual, "_ofm_rapido", False):
+            _FILHO_ORIGINAIS[cls] = atual
+            cls.first_child_found_in = _primeiro_filho(atual, mod)
 
 
 def desinstalar() -> None:
@@ -94,3 +130,6 @@ def desinstalar() -> None:
     for mod, orig in list(_QN_ORIGINAIS.items()):
         mod.qn = orig
         del _QN_ORIGINAIS[mod]
+    for cls, orig in list(_FILHO_ORIGINAIS.items()):
+        cls.first_child_found_in = orig
+        del _FILHO_ORIGINAIS[cls]
