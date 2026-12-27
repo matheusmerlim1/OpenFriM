@@ -63,13 +63,15 @@ def _B(xy, base, r, s):
     return np.array([bxx, byy, bxy + byx]), det
 
 
-def placa_dkq(xy, E: float, nu: float, t: float) -> np.ndarray | None:
-    """Rigidez 12 × 12 (w, θx, θy por nó, eixos locais) da placa DKQ; None se o elemento é degenerado."""
+def placa_dkq(xy, E: float, nu: float, t: float, Db=None) -> np.ndarray | None:
+    """Rigidez 12 × 12 (w, θx, θy por nó, eixos locais) da placa DKQ; None se o elemento é degenerado. Db (3, 3):
+    D de flexão nos eixos do elemento com os modificadores m11, m22, m12 da área (erros-36); None = a isótropa."""
     xy = np.asarray(xy, float)
     base = _base(xy)
     if base is None:
         return None
-    Db = E * t ** 3 / (12 * (1 - nu * nu)) * np.array([[1, nu, 0], [nu, 1, 0], [0, 0, (1 - nu) / 2]])
+    if Db is None:
+        Db = E * t ** 3 / (12 * (1 - nu * nu)) * np.array([[1, nu, 0], [nu, 1, 0], [0, 0, (1 - nu) / 2]])
     K = np.zeros((12, 12))
     for r, s in _GAUSS:
         B, det = _B(xy, base, r, s)
@@ -78,7 +80,12 @@ def placa_dkq(xy, E: float, nu: float, t: float) -> np.ndarray | None:
 
 
 def curvatura_centro(xy, u12) -> np.ndarray | None:
-    """κ (3,) no centro do elemento DKQ para os 12 GDL locais u12 (w, θx, θy por nó); None se degenerado."""
+    """κ (3,) do elemento DKQ para os 12 GDL locais u12 (w, θx, θy por nó) como o SAP2000 o mostra: a média dos 4
+    pontos de Gauss (erros-36 — o SAP2000 extrapola os pontos de Gauss aos nós e a média dos nós é a deles; o κ do
+    ponto (0, 0) dava 8 % a mais no M12 do caso tens_mod de bateria_sap_erros36); None se degenerado."""
     xy = np.asarray(xy, float)
     base = _base(xy)
-    return None if base is None else _B(xy, base, 0.0, 0.0)[0] @ np.asarray(u12, float)
+    if base is None:
+        return None
+    u = np.asarray(u12, float)
+    return sum(_B(xy, base, r, s)[0] @ u for r, s in _GAUSS) / 4.0

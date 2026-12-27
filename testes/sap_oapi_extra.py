@@ -31,6 +31,7 @@ JSON de operações (N, mm, graus):
                                                       (FRAME/AREA LOADS - GRAVITY como o SAP2000 as grava)
    "temp_area": [["área", padrão, ΔT]], "mod_area": {"área": [10 modificadores]}   AreaObj.SetLoadTemperature /
                                                       SetModifiers (erros-33) → T["TAB_AREA"]: tabelas "AREA …"
+   "eixos_area": {"área": ângulo}                    AreaObj.SetLocalAxes (erros-36) → T["EIXOS_AREA_TAB"]
    "preferencia_aco": [[item, valor]], "ler_pref": [i0, i1]   DesignSteel.<código>.SetPreference/GetPreference
                                                       (erros-32) → T["GET_PREF"], T["PREF_TAB"]
    "restricoes": [{"nome", "tipo": "Body"|"Diaphragm", "gdl": [6 bool] (Body), "eixo": "Auto"|"X"|"Y"|"Z"
@@ -146,6 +147,12 @@ def aplicar(s, ops_json: str, T: dict) -> None:
     for a, pat, dt in ops.get("temp_area") or []:
         _ok(m.AreaObj.SetLoadTemperature(str(a), str(pat), 1, float(dt), "", True, s.S.eItemType.Objects),
             "AreaObj.SetLoadTemperature")
+    for a, ang in (ops.get("eixos_area") or {}).items():         # erros-36: ângulo do eixo local da área
+        r = m.AreaObj.SetLocalAxes(str(a), float(ang), s.S.eItemType.Objects)
+        _ok(r[0] if isinstance(r, tuple) else r, "AreaObj.SetLocalAxes")
+    if ops.get("eixos_area"):
+        s._mapa = None
+        T["EIXOS_AREA_TAB"] = s.tabela("AREA LOCAL AXES ASSIGNMENTS 1 - TYPICAL")
     for a, v in (ops.get("mod_area") or {}).items():
         r = m.AreaObj.SetModifiers(str(a), Array[Double]([float(x) for x in v]), s.S.eItemType.Objects)
         _ok(r[0] if isinstance(r, tuple) else r, "AreaObj.SetModifiers")

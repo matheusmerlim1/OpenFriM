@@ -92,7 +92,7 @@ def k_elemento(xyz, c: dict) -> np.ndarray:
     kd = None
     if c.get("dkq") and tipo in ("placa", "casca"):   # Shell-Thin/Plate-Thin do SAP2000: placa DKQ (erros-35)
         from .casca_dkq import placa_dkq
-        kd = placa_dkq(AE._local(xyz)[0], E, nu, t)  # None: triângulo (nó repetido) fica com a MITC4
+        kd = placa_dkq(AE._local(xyz)[0], E, nu, t, d_flexao(xyz, c))   # None: triângulo fica com a MITC4
     if (kd is not None or c.get("fina")) and tipo in ("placa", "casca"):   # troca só a placa, nos eixos locais
         xy, R = AE._local(xyz)
         Tl = _bloco_rotacao(R)
@@ -113,6 +113,18 @@ def k_elemento(xyz, c: dict) -> np.ndarray:
     return K
 
 
+def d_flexao(xyz, c: dict):
+    """D de flexão (3, 3) nos eixos do elemento com os modificadores m11, m22, m12 da área (c["modf"] = (m11, m22,
+    m12, eixo 1 da área nos eixos da malha) — erros-36, medido no SAP2000 26 na placa DKQ do Shell-Thin
+    (bateria_sap_erros36 placa_fina_mod/_ang: a regra da membrana, D11·m11, D22·m22, D12·√(m11·m22), D33·m12 nos
+    eixos 1-2 da área, a 3e-7); None sem modificador."""
+    if not c.get("modf"):
+        return None
+    t = float(c["t"])
+    mod = mods_locais([c["modf"]], AE._local(np.asarray(xyz, float))[1][None])
+    return CG.d_modificada(float(c["E"]), float(c["nu"]), t, mod)[0][0] * (t * t / 12.0)
+
+
 def _bloco_rotacao(R) -> np.ndarray:
     T = np.zeros((24, 24))
     for k in range(8):
@@ -121,11 +133,17 @@ def _bloco_rotacao(R) -> np.ndarray:
 
 
 def tensoes(xyz, d, c: dict, e0: float = 0.0) -> dict:
-    """AE.tensoes com o plano médio deslocado (exc) e as faces trocadas (inv); e0 = α·ΔT (erros-35)."""
+    """AE.tensoes com o plano médio deslocado (exc) e as faces trocadas (inv); e0 = α·ΔT (erros-35); membrana com
+    os modificadores da área (c["mod"], erros-36)."""
     d = np.asarray(d, float)
     if c.get("exc"):
         d = (transformacao(xyz, c["exc"]) @ d.reshape(-1)).reshape(d.shape)
-    out = AE.tensoes(xyz, d, c["E"], c["nu"], c["t"], c["tipo"], e0, bool(c.get("dkq")))
+    Dm = None
+    if c.get("mod") and c["tipo"] in ("membrana", "casca"):        # erros-36: tensões com a D modificada
+        mod = mods_locais([c["mod"]], AE._local(np.asarray(xyz, float))[1][None])
+        Dm = CG.d_modificada(c["E"], c["nu"], c["t"], mod)[0][0] / c["t"]
+    out = AE.tensoes(xyz, d, c["E"], c["nu"], c["t"], c["tipo"], e0, bool(c.get("dkq")), Dm,
+                     d_flexao(xyz, c) if c.get("dkq") else None)
     if c.get("inv"):
         for a in ("vm", "normal"):
             out[f"{a}_topo"], out[f"{a}_fundo"] = out[f"{a}_fundo"], out[f"{a}_topo"]
