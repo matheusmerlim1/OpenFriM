@@ -126,12 +126,13 @@ def verificar(proj, combos: list[str] | None = None, analise: str = "1a", gama_f
         gfs = {c: float(gama_f) for c in combos}
     out = {c["nome"]: {"razao": 0.0, "camada": "", "combo": "", "elemento": None, "Md": 0.0, "MRd": 0.0,
                        "avisos": avisos(m, c), "mrd": mrd(m, c), "norma": nm.NOME} for c in lajes}
+    from nucleo.casca_tensoes import cascas as cascas_lote
     de_area = {k: a.get("chapa") for k, a in m.areas.items()}
     for combo in combos:
         rod = proj.rodadas.get((combo, analise))
         if rod is None:
             continue
-        cs = proj.cascas(combo, rod)
+        cs = cascas_lote(proj, combo, rod)      # = proj.cascas, em lote (r54)
         if not cs or "m11" not in cs:
             continue
         for k, area in enumerate(cs["area"]):

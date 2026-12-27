@@ -6,6 +6,7 @@ from interface.editor import fmt
 from nucleo.projeto import ANALISES
 from nucleo.grafico import COR_ACIMA_FATOR
 from nucleo import registro_erros as R
+from nucleo.casca_tensoes import cascas as cascas_lote
 from nucleo.sem_gc import sem_gc_em
 from interface.janela.constantes import TENSAO_VISTA
 from interface.janela import sapata_vista as SV
@@ -218,7 +219,7 @@ class DesenhoMixin(DesenhoModeloMixin):
                         rot_p.append(pts[jn[k]])
                         rot_t.append(f"{og.texto(tot[k])} {un} (Uz {og.texto(dj[k, 2])})")
         solidos = None
-        cas = self.proj.cascas(combo, rod, passo) if rod is not None and vista != "Razão (norma)" else None
+        cas = cascas_lote(self.proj, combo, rod, passo) if rod is not None and vista != "Razão (norma)" else None
         sv = self._valores_casca(vista, cas, rod, passo)
         if sv is not None and vista in TENSAO_VISTA:
             cab += f" — casca: {self.face_casca().lower()}"
