@@ -19,6 +19,8 @@ JSON de operações (N, mm, graus):
    "props_secao": ["seção"]                            PropFrame.GetSectProps → T["PROPS_SECAO"] (erros-29)
    "ler_overwrite": [["barra", item]]                 DesignSteel.<código>.GetOverwrite → T["GET_OVERWRITE"] (erros-29:
                                                       sobrescrita que veio no .$2k gravado pelo programa)
+   "preferencia_aco": [[item, valor]], "ler_pref": [i0, i1]   DesignSteel.<código>.SetPreference/GetPreference
+                                                      (erros-32) → T["GET_PREF"], T["PREF_TAB"]
    "restricoes": [{"nome", "tipo": "Body"|"Diaphragm", "gdl": [6 bool] (Body), "eixo": "Auto"|"X"|"Y"|"Z"
                    (Diaphragm), "nos": ["nó", …]}]   ConstraintDef.SetBody/SetDiaphragm + PointObj.SetConstraint
                                                       (erros-31) → T["RESTR_TAB"]: as tabelas como o SAP2000 grava
@@ -133,6 +135,7 @@ def overwrites(s, ops_json: str, codigo: str, T: dict) -> None:
     SAP2000 (ex.: AISC 360-16: 18–20 = XLMajor/XLMinor/XLLTB, 21–25 = K1/K2/KLTB, 26–27 = Cm, 28 = Cb)."""
     ops = json.loads(ops_json) if ops_json.strip().startswith("{") else json.loads(open(ops_json).read())
     ds = getattr(s.m.DesignSteel, INTERFACE_ACO[codigo])
+    _preferencias(s, ds, ops, codigo, T)
     if ops.get("sondar_overwrite"):                    # item da OAPI → campo da tabela (valor 0,5 + item/1000)
         f, i0, i1 = ops["sondar_overwrite"]
         T["SONDA"] = {}
@@ -154,6 +157,19 @@ def overwrites(s, ops_json: str, codigo: str, T: dict) -> None:
         _ok(ds.SetOverwrite(str(f), int(item), float(v), s.S.eItemType.Objects), "DesignSteel.SetOverwrite")
     s._mapa = None
     T["OVERWRITES"] = {k: s.tabela(k) for k in s._chaves() if k.startswith("OVERWRITES - STEEL")}
+
+
+def _preferencias(s, ds, ops: dict, codigo: str, T: dict) -> None:
+    """erros-32: "preferencia_aco": [[item, valor]] → SetPreference; "ler_pref": [i0, i1] → GetPreference de cada
+    item em T["GET_PREF"]; com qualquer dos dois, T["PREF_TAB"] = a tabela PREFERENCES - STEEL DESIGN do código."""
+    for item, v in ops.get("preferencia_aco") or []:
+        _ok(ds.SetPreference(int(item), float(v)), "DesignSteel.SetPreference")
+    if ops.get("ler_pref"):
+        i0, i1 = ops["ler_pref"]
+        T["GET_PREF"] = {it: [float(x) for x in ds.GetPreference(it, 0.0)] for it in range(int(i0), int(i1) + 1)}
+    if ops.get("preferencia_aco") or ops.get("ler_pref"):
+        s._mapa = None
+        T["PREF_TAB"] = s.tabela("PREFERENCES - STEEL DESIGN - " + codigo)
 
 
 def coincidentes_ligados(erro: str, ops_json: str) -> bool:

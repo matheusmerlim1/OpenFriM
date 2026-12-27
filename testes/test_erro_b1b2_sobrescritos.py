@@ -4,8 +4,10 @@ B2Minor) eram só aviso — o programa verificava com os esforços da análise e
 normas/b1b2: Mr = B1·Mnt + B2·Mlt e Pr = Pnt + max(B2Major, B2Minor)·Plt, nt = padrões Dead/Super Dead/Live/Reduce
 Live/Roof Live/Snow, B1 só com compressão (medido no SAP2000 26: VARIANTES_B, valores em erros31_sap.json "b1b2").
 
-Fica de fora (registrado): o padrão "Reduce Live" — o SAP2000 26 multiplica P e M dele por 1,07 no dimensionamento
-(com ou sem sobrescrita; RLLF mostrado 1,0), o programa não; a barra 1 de TIPOS_B2 fica 6,5 % abaixo."""
+Erros-32: o "1,07 do Reduce Live" (barra 1 de TIPOS_B2 6,5 % abaixo) não era regra do dimensionamento — o SAP2000
+26 gerava as combinações padrão DSTL (ASCE 7) ao escolher a norma e a DSTL5 = (1 + 0,14·SDS)·D + 0,7·E (SDS 0,5)
+governava (Reduce Live entra nela como D). testes/sap_rodar_norma.so_combos_do_arquivo desliga a geração; b_rl e
+b_tipos2 medidos de novo: todas as barras = programa."""
 from __future__ import annotations
 
 import json
@@ -13,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from testes.bateria_sap_erros31 import TIPOS_B2, VARIANTES_B, modelo_b
+from testes.bateria_sap_erros31 import VARIANTES_B, modelo_b
 
 SAP = json.loads(Path(__file__).with_name("erros31_sap.json").read_text(encoding="utf-8"))["b1b2"]
 NOMES = {29: "B1Major", 30: "B1Minor", 31: "B2Major", 32: "B2Minor"}
@@ -35,9 +37,6 @@ def _razoes(tmp_path, nome, analise="1a"):
 def test_razao_igual_ao_sap(tmp_path, nome):
     res = _razoes(tmp_path, nome)
     for f, s in SAP[nome].items():
-        if VARIANTES_B[nome][1] is TIPOS_B2 and f == "1":
-            assert res[f]["razao"] / s["TotalRatio"] == pytest.approx(1 / 1.07, abs=2e-3)   # Reduce Live: pendente
-            continue
         assert res[f]["razao"] == pytest.approx(s["TotalRatio"], rel=2e-5), (nome, f)
 
 
@@ -55,3 +54,13 @@ def test_segunda_ordem_avisa(tmp_path):
     from nucleo.normas.b1b2 import AVISO
     res = _razoes(tmp_path, "b_b2", "2a")
     assert all(AVISO in (r.get("aviso") or "") for r in res.values())
+
+
+def test_reduce_live_sem_fator_e_runner_sem_dstl():
+    """Erros-32: Reduce Live = Live no dimensionamento (fator 1 na combinação do usuário); o runner do SAP2000 não deixa
+    as combinações padrão DSTL entrarem."""
+    import inspect
+    from testes import sap_rodar_norma as R
+    assert SAP["b_rl"]["1"]["PrDsgn"] == -50000.0 and SAP["b_rl"]["1"]["MrMajorDsgn"] == 30e6
+    assert SAP["b_tipos2"]["1"]["PrDsgn"] == -50000.0
+    assert "so_combos_do_arquivo(s, T)" in inspect.getsource(R._filho)

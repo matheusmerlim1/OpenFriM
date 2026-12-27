@@ -105,6 +105,20 @@ def _avisos_log(pasta) -> list[str]:
     return out
 
 
+def so_combos_do_arquivo(s, T: dict) -> None:
+    """erros-32: o SAP2000 26 GERA combinações de projeto padrão (DSTL1…, ASCE 7) ao escolher a norma num modelo sem
+    elas — o "1,07 do Reduce Live" do erros-31 era a DSTL5 = (1 + 0,14·SDS)·D + 0,7·E (SDS 0,5 padrão) governando a
+    barra; no LRFD a DSTL1 = 1,4·D. Desliga a geração (SetComboAutoGenerate(False) já as apaga) e desmarca alguma
+    DSTL que sobre: só as combinações do .$2k (as marcadas pelo runner) entram no dimensionamento."""
+    from System import Array, String
+    ds = s.m.DesignSteel
+    ds.SetComboAutoGenerate(False)
+    nomes = list(ds.GetComboStrength(0, Array[String]([]))[2])
+    T["DSTL"] = [n for n in nomes if n.upper().startswith("DSTL")]      # [] no SAP2000 26
+    for n in T["DSTL"]:
+        ds.SetComboStrength(n, False)
+
+
 def _caso_pdelta(s, combo: str) -> str:
     """Caso estático não linear P-Delta "OF_PD" com as cargas da combinação; combinação "OF_PD_C" = 1 × ele."""
     from System import Array, Double, String
@@ -180,6 +194,7 @@ def _filho(s2k, saida, codigo, metodo, combo, flamb="", pdelta="", oapi=""):
                 if pdelta:                                  # só a 2ª ordem (a C1 sai marcada no .$2k)
                     m.DesignSteel.SetComboStrength(T["ORIGEM"], False)
                 m.DesignSteel.SetComboStrength(combo, True)
+                so_combos_do_arquivo(s, T)
                 m.DesignSteel.StartDesign()
                 s._mapa = None
                 for k in s._chaves():
