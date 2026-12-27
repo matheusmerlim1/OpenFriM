@@ -11,6 +11,9 @@ Conferido no SAP2000 26 (sobrescritas pela OAPI, DesignSteel.AISC360_16.SetOverw
 - K2Major/K2Minor multiplicam os comprimentos de flambagem por flexão (cap. E); KLTB multiplica o da FLT e torção;
 - K1Major/K1Minor e CmMajor/CmMinor só entram no B1, que o SAP2000 deixa = 1 na AISC 360 (análise direta): não mudam
   a razão (o programa também não);
+- Fy (erros-29) substitui o Fy do material em todas as contas da barra (também a ASD 89/API);
+- B1/B2 (erros-29, só aviso): o SAP2000 26 não multiplica o momento da análise — separa M = Mnt + Mlt e P = Pnt + Plt
+  numa conta própria (B1 1,3 baixou o Mr de 14,19 para 14,18 kN·m; B2 1,4 levou 9,79 a 13,67, não a 13,71);
 - Cb substitui o Cb da eq. F1-1; com XLLTB < 1 o SAP2000 calcula o Cb num trecho de comprimento XLLTB·L CENTRADO no
   meio da barra (medido: vigas biapoiadas de 6 m com XLLTB 0,3/0,4/0,5/0,7 — Cb 1,012146/1,021798/1,034483/1,168328)."""
 from __future__ import annotations
@@ -18,10 +21,12 @@ from __future__ import annotations
 PREFIXO = "OVERWRITES - STEEL DESIGN - "
 CODIGO = {"AISC 360-16": "AISC 360-16", "AISC 360-22": "AISC 360-22",     # norma do programa → código do SAP2000
           "AISC ASD 1989": "AISC-ASD89", "API RP 2A-WSD": "API RP2A-WSD2014"}
-_360 = ("XLMajor", "XLMinor", "XLLTB", "K2Major", "K2Minor", "KLTB", "Cb")
-_ASD = ("XLMajor", "XLMinor", "XKMajor", "XKMinor", "CmMajor", "CmMinor", "Cb")
+_360 = ("XLMajor", "XLMinor", "XLLTB", "K2Major", "K2Minor", "KLTB", "Cb", "Fy")
+_ASD = ("XLMajor", "XLMinor", "XKMajor", "XKMinor", "CmMajor", "CmMinor", "Cb", "Fy")
 APLICADOS = {"AISC 360-16": _360, "AISC 360-22": _360, "AISC-ASD89": _ASD, "API RP2A-WSD2014": _ASD}
-SEM_EFEITO = ("K1Major", "K1Minor", "CmMajor", "CmMinor")   # AISC 360: só no B1 (= 1 no SAP2000), razão igual
+# AISC 360: K1/Cm só no B1 (= 1 no SAP2000), razão igual; DCLimit: o SAP2000 26 não muda a razão nem o Status (medido
+# no erros-29: DCLimit 0,5 numa viga de razão 0,679 → "No Messages" e DCLimit 0,95 na PMM DETAILS)
+SEM_EFEITO = ("K1Major", "K1Minor", "CmMajor", "CmMinor", "DCLimit")
 CHAVE = ("Frame", "DesignSect")
 
 

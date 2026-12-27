@@ -13,6 +13,12 @@ ABERTURA_CONTROLADA_S = 15            # abrir o pórtico pequeno leva ~1 s; pass
 # (barra, campo da tabela, item da SetOverwrite da AISC 360-16 / ASD 89) — uma sobrescrita só no teste controlado
 UMA_360 = (1, "XLMajor", 18)
 UMA_ASD = (1, "XLMajor", 17)
+# erros-29 (1): itens sondados no SAP2000 26 (sonda_360/sonda_asd89): 360-16/22: 29–32 = B1Major/B1Minor/B2Major/B2Minor,
+# 35 = Fy, 36 = Ry, 37–42 = Pnc/Pnt/Mn3/Mn2/Vn2/Vn3, 43 = DCLimit; ASD 89/API: 24 = Fy, 25–30 = Fa/Ft/Fb3/Fb2/Fv2/Fv3
+OW1_360 = [(1, 35, 300.0), (5, 35, 300.0), (6, 43, 0.5), (3, 29, 1.3), (3, 30, 1.2), (7, 31, 1.4), (8, 32, 1.5)]
+OW1_ASD = [(1, 24, 300.0), (5, 24, 300.0), (6, 24, 200.0)]
+OW_CAP_360 = [(2, 37, 400e3), (4, 39, 50e6), (6, 40, 8e6), (7, 38, 600e3)]
+OW_CAP_ASD = [(2, 25, 100.0), (4, 27, 120.0), (6, 28, 150.0)]
 CONTROLE = {"controle_360": "AISC 360-16", "controle_360_22": "AISC 360-22", "controle_asd89": "AISC-ASD89",
             "controle_api": "API RP2A-WSD2014"}
 
@@ -41,11 +47,38 @@ def sap_gravada(codigo: str, cod: str, campos: dict, ler: list) -> dict:
     return {k: v for k, v in T.items() if k.startswith(("STEEL DESIGN", "OVERWRITES", "GET_", "S2K", "LOG"))}
 
 
+def sap_oapi(codigo: str, ops: dict, nome: str = "portico") -> dict:
+    """Pórtico (ou vigas do erros-28) sem tabela no .$2k e operações da OAPI (sap_oapi_extra: overwrite_aco,
+    sondar_overwrite) no modelo aberto."""
+    from nucleo.edicao.exportar_sap import escrever_s2k
+    from testes.bateria_sap_erros28 import modelo
+    from testes.sap_rodar_norma import rodar
+    m = modelo(nome)
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        s2k = escrever_s2k(m, t / "s.$2k", limpo=True)
+        (t / "o.json").write_text(json.dumps(ops))
+        T = rodar(s2k, t / "out.json", codigo, "ASD", "C1", "", "", str(t / "o.json"))
+    return {k: v for k, v in T.items() if k.startswith(("STEEL DESIGN", "OVERWRITES", "SONDA", "LOG"))}
+
+
 if __name__ == "__main__":
     saida = Path(sys.argv[1])
     nomes = sys.argv[2].split(",") if len(sys.argv) > 2 else ["controle_360"]
     out = json.loads(saida.read_text(encoding="utf-8")) if saida.exists() else {}
     for n in nomes:
+        if n.startswith("sonda_"):                          # item da SetOverwrite → campo (valor 0,5 + item/1000)
+            cod = CONTROLE["controle_" + n[6:]]
+            out[n] = sap_oapi(cod, {"sondar_overwrite": ["1", 1, 50]})
+            saida.write_text(json.dumps(out, ensure_ascii=False, indent=0), encoding="utf-8")
+            continue
+        if n.startswith(("ow1_", "cap_")):                 # sobrescritas pela OAPI no pórtico (sem tabela no .$2k)
+            cod = CONTROLE["controle_" + n.split("_", 1)[1]]
+            ow = {"ow1": OW1_360 if cod.startswith("AISC 360") else OW1_ASD,
+                  "cap": OW_CAP_360 if cod.startswith("AISC 360") else OW_CAP_ASD}[n.split("_")[0]]
+            out[n] = sap_oapi(cod, {"overwrite_aco": [[str(f), it, v] for f, it, v in ow]})
+            saida.write_text(json.dumps(out, ensure_ascii=False, indent=0), encoding="utf-8")
+            continue
         cod = CONTROLE[n]
         f, campo, it = UMA_360 if cod.startswith("AISC 360") else UMA_ASD
         out[n] = sap_gravada(cod, cod, {f: {campo: 0.7}}, [(f, it)])

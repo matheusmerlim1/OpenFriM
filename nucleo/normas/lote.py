@@ -253,7 +253,7 @@ def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> 
             secs.setdefault(b["secao"], base)
             secs[(b["secao"], k, cbo)] = replace(base, kx=k[0], ky=k[1], kz=k[2], cb_fixo=cbo[0], xl_cb=cbo[1],
                                                    cm_fixo=cbo[2:])
-        itens.append((secs[(b["secao"], k, cbo)], mat["E"], mat["nu"], mat["Fy"], L, f))
+        itens.append((secs[(b["secao"], k, cbo)], mat["E"], mat["nu"], ow.get("Fy") or mat["Fy"], L, f))
         info.append((f, b["secao"], L))
         if ow:
             ks[f] = k
