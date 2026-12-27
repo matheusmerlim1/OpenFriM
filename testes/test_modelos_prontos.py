@@ -178,11 +178,11 @@ def test_pipe_rack_cargas_da_n2891():
 
 def test_verificacao_pula_secao_sem_norma(j):
     """Regressão (09/dez): barra chata (Shape Rectangular) quebrava a verificação (ZeroDivisionError em
-    flexao_fraca). Seções fora de I/U/tubo são analisadas mas não verificadas (o aviso da leitura já dizia isso)."""
+    flexao_fraca). Erros-33: a barra chata passou a ser verificada pela AISC 360 (F11), como o SAP2000."""
     j.novo("marinheiro")
     r = j.proj.verificar_aisc("1a", True, "interno")
     secoes = {x["secao"] for x in r.values()}
-    assert "RD22" in secoes and not any(s.startswith("BC") for s in secoes)
+    assert "RD22" in secoes and any(s.startswith("BC") for s in secoes)
     assert all(np.isfinite(x["razao"]) for x in r.values())
     j.novo("piperack")
     r = j.proj.verificar_aisc("1a", True, "interno")

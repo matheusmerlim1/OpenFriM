@@ -21,7 +21,8 @@ import numpy as np
 from .aisc360_16 import Resultado
 
 # formas verificadas só pela AISC 360 (e pela DNV, que usa as resistências dela): tubo retangular (aisc_tubo_ret)
-FORMAS_SO_AISC = {"AISC 360": ("Box/Tube",), "DNV-OS-C": ("Box/Tube",),
+FORMAS_SO_AISC = {"AISC 360": ("Box/Tube", "Tee", "Rectangular", "Circle", "Double Channel"),   # erros-33
+                  "DNV-OS-C": ("Box/Tube",),
                   "AISC ASD": ("Box/Tube", "Angle", "Double Angle"),   # ASD 89/API como o SAP2000 (erros-13)
                   "API RP 2": ("Box/Tube", "Angle", "Double Angle")}
 _SEG: dict = {}             # id(estrutura) → (estrutura, frames, ini, fim, posição de cada frame, segmento da estação)
@@ -236,9 +237,11 @@ def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> 
     kk = fatores_k(sap) if norma in NORMAS_K else {}    # K dos pilares deslocáveis (ASD 89 / API, como o SAP2000)
     itens, info, secs, fora, sem_cap = [], [], {}, set(), set()
     for f, b in sorted(sap.barras.items()):
-        if f not in com or b.get("linga"):           # linga (nucleo/lingas): cabo/corrente/cinta, não é perfil
-            continue
+        if f not in com or b.get("linga") or str(b["secao"]).startswith("ABRACADEIRA"):
+            continue                                 # linga: cabo/corrente/cinta; abraçadeira do andaime: EN 12811
         s = sap.secoes[b["secao"]]
+        if s.get("Concreto"):                        # concreto (Rectangular/Circle): aba 4
+            continue
         if str(s.get("Shape", "")) not in formas and not (norma.startswith("NBR") and verificavel(s)):
             continue
         mat = sap.materiais[s["Material"]]

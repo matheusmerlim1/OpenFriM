@@ -62,18 +62,19 @@ def _area_efetiva_alma(sec, E, Fy, Fcr):
     mesas esbeltas (elemento não enrijecido, b = bf, Tab. E7.1 c: c1 = 0,22, c2 ≈ 1,49) com o λr da Tab. B4.1a — laminado
     0,56·√(E/Fy) (caso 1), U SOLDADO 0,64·√(kc·E/Fy) (caso 2): como o SAP2000 26 (erros-12: sem as mesas, a
     compressão do U fora da biblioteca saía até 50 % acima da dele)."""
-    if sec.forma not in ("I/Wide Flange", "Channel"):
+    if sec.forma not in ("I/Wide Flange", "Channel", "Double Channel"):
         return sec.A
     h = sec.d - 2 * sec.tf
     lr = 1.49 * math.sqrt(E / Fy)
-    A = sec.A - (h - _largura_efetiva(h, h / sec.tw, lr, 0.18, C2_ALMA, Fy, Fcr)) * sec.tw
+    dupla = sec.forma == "Double Channel"            # 2 almas e 4 mesas de largura bf (a de uma U; erros-33)
+    A = sec.A - (2 if dupla else 1) * (h - _largura_efetiva(h, h / sec.tw, lr, 0.18, C2_ALMA, Fy, Fcr)) * sec.tw
     if sec.tf:
         if sec.soldado:
             kc = min(max(4 / math.sqrt(h / sec.tw), 0.35), 0.76)
             lrf = 0.64 * math.sqrt(kc * E / Fy)
         else:
             lrf = 0.56 * math.sqrt(E / Fy)
-        b = sec.bf if sec.forma == "Channel" else sec.bf / 2      # I: 4 meias mesas (erros-14)
+        b = sec.bf if sec.forma != "I/Wide Flange" else sec.bf / 2      # I: 4 meias mesas (erros-14)
         n = 2 if sec.forma == "Channel" else 4
         A -= n * (b - _largura_efetiva(b, b / sec.tf, lrf, 0.22, C2_MESA, Fy, Fcr)) * sec.tf
     return A

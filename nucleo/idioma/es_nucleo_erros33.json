@@ -4,13 +4,19 @@
   "malha automática de área do SAP2000 lida como a malha geral do programa (tamanho máximo das cascas)": "malla automática de área del SAP2000 leída como la malla general del programa (tamaño máximo de las cáscaras)",
   "malha automática de área do SAP2000 com tamanhos diferentes nas duas direções: usado o menor": "malla automática de área del SAP2000 con tamaños distintos en las dos direcciones: se usa el menor",
   "carga de gravidade em sistema de coordenadas próprio ignorada (só GLOBAL)": "carga de gravedad en sistema de coordenadas propio ignorada (solo GLOBAL)",
-  "modificadores de rigidez/massa/peso de área ignorados (1,0 na análise)": "modificadores de rigidez/masa/peso de área ignorados (1,0 en el análisis)"
+  "modificadores de rigidez/massa/peso de área ignorados (1,0 na análise)": "modificadores de rigidez/masa/peso de área ignorados (1,0 en el análisis)",
+  "perfil T (E3/E4/E7, F9, F6)": "perfil T (E3/E4/E7, F9, F6)",
+  "barra retangular maciça (E3, F11)": "barra rectangular maciza (E3, F11)",
+  "dupla U costas com costas (E3/E4/E7, F2/F3, F6)": "doble U espalda con espalda (E3/E4/E7, F2/F3, F6)",
+  "M.nx (alma tracionada)": "M.nx (alma traccionada)",
+  "M.nx (alma comprimida)": "M.nx (alma comprimida)"
  },
  "modelos": {
   "seção de área {} ({}) fora do que o programa analisa: entra só como peso": "sección de área {0} ({1}) fuera de lo que el programa analiza: entra solo como peso",
   "seção de área {}: espessura de membrana ≠ de flexão — usada a de membrana": "sección de área {0}: espesor de membrana ≠ de flexión — se usa el de membrana",
   "seção de área {}: modificadores de rigidez/massa/peso ignorados (1,0 na análise)": "sección de área {0}: modificadores de rigidez/masa/peso ignorados (1,0 en el análisis)",
   "{} carga(s) de temperatura em área ignorada(s) (a casca do programa não tem carga térmica)": "{0} carga(s) de temperatura en área ignorada(s) (la cáscara del programa no tiene carga térmica)",
-  "tabela(s) de carga do SAP2000 não lida(s): {}": "tabla(s) de carga del SAP2000 no leída(s): {0}"
+  "tabela(s) de carga do SAP2000 não lida(s): {}": "tabla(s) de carga del SAP2000 no leída(s): {0}",
+  "Resistências do {}, como o SAP2000 26. K = 1; Lc = comprimento destravado.": "Resistencias del {0}, como en SAP2000 26. K = 1; Lc = longitud no arriostrada."
  }
 }

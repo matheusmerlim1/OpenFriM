@@ -23,11 +23,12 @@ ALFA = {"ASD": 1.5, "LRFD": 1.0}
 ALFA_22 = {"ASD": 1.6, "LRFD": 1.0}                   # 360-22 no SAP2000 26 (erros-30)
 MY_H13 = 0.001                                         # Mry/Mcy acima disso: H1.1 (SAP2000 26)
 NEUTRA = (0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 1.0)          # linha sem as regras (U, tubo, DNV)
+FORMAS = ("I/Wide Flange", "Rectangular", "Double Channel")   # barra retangular e dupla U: como o I (erros-33)
 
 
 def constantes(sec, E, G, Fy, L, Cb, fator, metodo, gama_m, edicao: int = 16) -> tuple | None:
     """As 7 constantes da barra na combinação (Cb dela), ou None se as regras não valem."""
-    if sec.forma != "I/Wide Flange" or gama_m or metodo not in ALFA or sec.conjunto or sec.composto:
+    if sec.forma not in FORMAS or gama_m or metodo not in ALFA or sec.conjunto or sec.composto:
         return None
     from .aisc360_16 import flexao_forte
     d1 = flexao_forte(sec, E, G, Fy, sec.kz * L, 1.0)[1]

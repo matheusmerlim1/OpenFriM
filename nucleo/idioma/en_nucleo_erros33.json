@@ -4,13 +4,19 @@
   "malha automática de área do SAP2000 lida como a malha geral do programa (tamanho máximo das cascas)": "SAP2000 area auto mesh read as the program's general mesh (maximum shell size)",
   "malha automática de área do SAP2000 com tamanhos diferentes nas duas direções: usado o menor": "SAP2000 area auto mesh with different sizes in the two directions: the smaller one is used",
   "carga de gravidade em sistema de coordenadas próprio ignorada (só GLOBAL)": "gravity load in a user coordinate system ignored (GLOBAL only)",
-  "modificadores de rigidez/massa/peso de área ignorados (1,0 na análise)": "area stiffness/mass/weight modifiers ignored (1.0 in the analysis)"
+  "modificadores de rigidez/massa/peso de área ignorados (1,0 na análise)": "area stiffness/mass/weight modifiers ignored (1.0 in the analysis)",
+  "perfil T (E3/E4/E7, F9, F6)": "tee (E3/E4/E7, F9, F6)",
+  "barra retangular maciça (E3, F11)": "solid rectangular bar (E3, F11)",
+  "dupla U costas com costas (E3/E4/E7, F2/F3, F6)": "back-to-back double channel (E3/E4/E7, F2/F3, F6)",
+  "M.nx (alma tracionada)": "M.nx (stem in tension)",
+  "M.nx (alma comprimida)": "M.nx (stem in compression)"
  },
  "modelos": {
   "seção de área {} ({}) fora do que o programa analisa: entra só como peso": "area section {0} ({1}) outside what the program analyzes: included only as weight",
   "seção de área {}: espessura de membrana ≠ de flexão — usada a de membrana": "area section {0}: membrane thickness ≠ bending thickness — the membrane thickness is used",
   "seção de área {}: modificadores de rigidez/massa/peso ignorados (1,0 na análise)": "area section {0}: stiffness/mass/weight modifiers ignored (1.0 in the analysis)",
   "{} carga(s) de temperatura em área ignorada(s) (a casca do programa não tem carga térmica)": "{0} area temperature load(s) ignored (the program's shell has no thermal load)",
-  "tabela(s) de carga do SAP2000 não lida(s): {}": "SAP2000 load table(s) not read: {0}"
+  "tabela(s) de carga do SAP2000 não lida(s): {}": "SAP2000 load table(s) not read: {0}",
+  "Resistências do {}, como o SAP2000 26. K = 1; Lc = comprimento destravado.": "Strengths of the {0}, as in SAP2000 26. K = 1; Lc = unbraced length."
  }
 }

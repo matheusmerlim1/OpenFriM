@@ -16,13 +16,17 @@ JSON de operações (N, mm, graus):
                                                       T["COORD_SYS"] (a tabela como o SAP2000 a mostra) — erros-26
    "overwrite_aco": [["barra", item, valor]]}         DesignSteel.<código>.SetOverwrite depois do SetCode (erros-28;
                                                       overwrites(): T["OVERWRITES"] = a tabela como o SAP2000 a grava)
+   "secoes_oapi": [["Tee"|"DblChannel"|…, "seção", "material", d1, …]]   PropFrame.Set<tipo> (erros-33)
+   "secao_barra": {"barra": "seção"}                  FrameObj.SetSection → T["SECAO_TAB"] (FRAME SECTION PROPERTIES
+                                                      01 - GENERAL como o SAP2000 grava a seção criada)
    "props_secao": ["seção"]                            PropFrame.GetSectProps → T["PROPS_SECAO"] (erros-29)
    "ler_overwrite": [["barra", item]]                 DesignSteel.<código>.GetOverwrite → T["GET_OVERWRITE"] (erros-29:
                                                       sobrescrita que veio no .$2k gravado pelo programa)
    "pontos_area": ["área"]                           AreaObj.GetPoints → T["PONTOS_AREA"], T["AREA_TAB"] (erros-32)
    "area_oapi": [{"nome", "nos": ["nó", …]}]          AreaObj.AddByPoint (seção None) — antes de pontos_area
    "malha_area": [["área", tipo, n1, n2, max1, max2]]  AreaObj.SetAutoMesh (erros-33; tipo 1 = n1 × n2 objetos,
-                                                      2 = tamanho máximo) → T["MALHA_AREA_TAB"] (AREA AUTO MESH ASSIGNMENTS)
+                                                      2 = tamanho máximo) → T["MALHA_AREA_TAB"] (AREA AUTO MESH
+                                                      ASSIGNMENTS)
    "gravidade": [["barra"|"area", nome, padrão, x, y, z]]  FrameObj/AreaObj.SetLoadGravity (erros-33) → T["GRAV_TAB"]
                                                       (FRAME/AREA LOADS - GRAVITY como o SAP2000 as grava)
    "temp_area": [["área", padrão, ΔT]], "mod_area": {"área": [10 modificadores]}   AreaObj.SetLoadTemperature /
@@ -104,7 +108,20 @@ def aplicar(s, ops_json: str, T: dict) -> None:
         s._mapa = None
         T["LINK_TAB"] = {k: s.tabela(k) for k in ("LINK PROPERTY DEFINITIONS 01 - GENERAL",
                                                   "LINK PROPERTY DEFINITIONS 02 - LINEAR")}
-    T["PROPS_SECAO"] = {}                                  # erros-29: PropFrame.GetSectProps (A, AS2, AS3, J, I22, I33…)
+    for tipo, nome, mat, *dims in ops.get("secoes_oapi") or []:     # erros-33: forma que o .$2k ainda não grava
+        fn, a = getattr(m.PropFrame, "Set" + str(tipo)), [str(nome), str(mat)] + [float(x) for x in dims]
+        try:
+            r = fn(*a)
+        except TypeError:                                  # pythonnet: opcionais (cor, notas, GUID) explícitos
+            r = fn(*a, -1, "", "")
+        _ok(r[0] if isinstance(r, tuple) else r, "PropFrame.Set" + str(tipo))
+    for f, sec in (ops.get("secao_barra") or {}).items():
+        r = m.FrameObj.SetSection(str(f), str(sec), s.S.eItemType.Objects)
+        _ok(r[0] if isinstance(r, tuple) else r, "FrameObj.SetSection")
+    if ops.get("secoes_oapi"):
+        s._mapa = None
+        T["SECAO_TAB"] = s.tabela("FRAME SECTION PROPERTIES 01 - GENERAL")
+    T["PROPS_SECAO"] = {}                         # erros-29: PropFrame.GetSectProps (A, AS2, AS3, J, I22, I33…)
     for nome in ops.get("props_secao") or []:
         r = m.PropFrame.GetSectProps(str(nome), *([0.0] * 12))
         _ok(r[0], "PropFrame.GetSectProps")

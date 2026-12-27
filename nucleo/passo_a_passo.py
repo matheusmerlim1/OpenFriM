@@ -46,6 +46,9 @@ def flambagem(doc, proj, f: int, r: dict | None = None, norma: str | None = None
         return flambagem_asd_formas(doc, sec, E, nu, Fy, L, d.get("acrescimo_1_3", False), norma == "API RP 2A-WSD")
     if norma in ("AISC ASD 1989", "API RP 2A-WSD"):
         return flambagem_asd(doc, sec, E, nu, Fy, L, Cb, d.get("acrescimo_1_3", False), norma == "API RP 2A-WSD")
+    if sec.forma in ("Tee", "Rectangular", "Double Channel"):     # erros-33 (nucleo.passo.formas33)
+        from .passo.formas33 import flambagem_formas
+        return flambagem_formas(doc, sec, E, Fy, L, Cb, norma, metodo)
     if sec.forma == "Angle":                         # cantoneira simples (nucleo.normas.aisc_cantoneira), 25/dez
         from .passo.cantoneira import flambagem_cantoneira
         return flambagem_cantoneira(doc, sec, E, Fy, L, d, norma, metodo)

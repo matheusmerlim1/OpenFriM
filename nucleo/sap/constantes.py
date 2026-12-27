@@ -21,6 +21,7 @@ GDL = ("U1", "U2", "U3", "R1", "R2", "R3")
 LINK_NULO = 1e-3
 LINK_FATOR = 1000.0             # link com comprimento = barra rigido_fator × LINK_FATOR mais rígida que a maior          # mm: link mais curto que isso = comprimento nulo (dois nós no mesmo lugar)
 FORMAS_VERIFICADAS = ("I/Wide Flange", "Channel", "Pipe")
+SO_AISC360 = ("Tee", "Rectangular", "Circle", "Double Channel")    # verificadas só pela AISC 360 (erros-33)
 # GDL do link de comprimento nulo (eixos locais padrão do SAP2000: 1 = +Z, 2 = +X, 3 = +Y) → GDL MASTAN2
 # (X, Y = Z do SAP, Z = −Y do SAP; RX, RY = RZ do SAP, RZ = −RY do SAP)
 _GDL_NULO_MASTAN = (1, 0, 2, 4, 3, 5)
