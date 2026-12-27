@@ -694,6 +694,7 @@
   "nucleo/fadiga.py": "^(?:Bloco|Ciclos|Padrao)$",
   "nucleo/icamento_geo.py": "^(?:Cont|Diam|Lat|Local|Padroes)$",
   "nucleo/leitor_sw.py": "^(?:Local)$",
+  "nucleo/molas_no.py": "^(?:Local)$",
   "nucleo/lingas.py": "^(?:Antes|Peso)$",
   "nucleo/normas/aisc360_16.py": "^(?:Secao)$",
   "nucleo/origem.py": "^(?:Documento|Opcoes|Papel|Peca)$",

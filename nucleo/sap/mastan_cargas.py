@@ -168,8 +168,9 @@ def assinatura_rapida(m, casos: list, cache: dict | None) -> dict | None:
     return cache[k]
 
 
-def aplicar_nodais(mod, juntas: dict, ligados: set, cg: dict) -> np.ndarray:
-    """Cargas nodais e recalques (eixos MASTAN2) nos nós da malha; devolve a carga perdida (nó inativo)."""
+def aplicar_nodais(mod, juntas: dict, ligados: set, cg: dict, apoio_local: dict | None = None) -> np.ndarray:
+    """Cargas nodais e recalques (eixos MASTAN2) nos nós da malha; devolve a carga perdida (nó inativo). apoio_local =
+    mapa["apoio_local"]: o recalque do nó com apoio/mola nos eixos locais vai ao nó auxiliar preso (erros-26)."""
     perdida = np.zeros(3)
     for j, F in cg["nodais"].items():
         if j not in ligados:      # carga em nó inativo: o SAP2000 também não a aplica
@@ -179,7 +180,7 @@ def aplicar_nodais(mod, juntas: dict, ligados: set, cg: dict) -> np.ndarray:
         Fx, Fy, Fz, Mx, My, Mz = F
         n.carga = (Fx, Fz, -Fy, Mx, Mz, -My)
     for j, U in cg["recalques"].items():           # deslocamento imposto no apoio (eixos MASTAN2)
-        n = mod.no(juntas[j])
+        n = mod.no((apoio_local or {}).get(juntas[j], juntas[j]))
         n.recalque = (U[0], U[2], -U[1], U[3], U[5], -U[4])
     return perdida
 

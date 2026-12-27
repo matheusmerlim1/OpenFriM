@@ -227,16 +227,19 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
     com_mola = gdl_com_mola(T, rj) if T.get("JOINT LOADS - GROUND DISPLACEMENT") else set()
     for r in T.get("JOINT LOADS - GROUND DISPLACEMENT", []):
         j = rj(r["Joint"])
-        if str(r.get("CoordSys", "GLOBAL")).upper() != "GLOBAL":
+        cs = str(r.get("CoordSys", "GLOBAL")).upper()
+        if cs not in ("GLOBAL", "LOCAL"):
             aviso(f"recalque em sistema {r.get('CoordSys')} lido como global")
-        elif j in m.eixos_no:
-            aviso(f"recalque no nó {r['Joint']}, que tem eixos locais, lido nos eixos globais")
         U = np.array([float(r.get(k, 0.0) or 0.0) for k in ("U1", "U2", "U3", "R1", "R2", "R3")])
         U[:3] *= fL
-        livres = [k for k in range(6) if abs(U[k]) > 0 and not restr.get(j, (False,) * 6)[k] and (j, k) not in com_mola]
+        if _AL.eixos(m, j) is not None:          # eixos locais do nó (erros-26): nas direções locais presas/com mola
+            U, livres = _AL.recalque_local(m, j, U, cs, {g for jj, g in com_mola if jj == j})
+        else:
+            livres = [k for k in range(6) if abs(U[k]) > 0 and not restr.get(j, (False,) * 6)[k]
+                      and (j, k) not in com_mola]
+            U[livres] = 0.0
         if livres:
             aviso("recalque em grau de liberdade sem apoio ignorado (no SAP2000 ele só age em apoio ou mola)")
-            U[livres] = 0.0
         if np.any(U):
             m.padroes[r["LoadPat"]].recalques.append((j, U))
     for r in T.get("FRAME LOADS - STRAIN", []):

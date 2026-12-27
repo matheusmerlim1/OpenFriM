@@ -71,14 +71,19 @@ def para_local(M: np.ndarray | None, v6) -> np.ndarray:
 
 def aplicar(m, mod, mapa: dict, novo_no) -> None:
     """Apoio nos eixos locais: nó da malha livre + nó auxiliar preso + penalidade (nucleo/molas_par).
-    mapa["apoio_local"] = {nó da malha: nó auxiliar}. Restrição toda presa ou toda livre não depende dos eixos."""
+    mapa["apoio_local"] = {nó da malha: nó auxiliar}. Restrição toda presa ou toda livre não depende dos eixos.
+    Erros-26: mola do nó nos eixos locais (CoordSys=Local, m.molas_no_local) = mola acoplada do nó ao mesmo auxiliar
+    (só nas direções locais livres, como o SAP2000: no GDL preso a mola não age); o recalque vai ao auxiliar."""
     from nucleo.molas_par import adicionar, matriz as matriz_mola
     from nucleo.sap.constantes import SAP_PARA_MASTAN
     mapa["apoio_local"] = {}
+    locais = getattr(m, "molas_no_local", None) or set()
     for j in sorted(getattr(m, "eixos_no", None) or {}):
-        r = m.restricoes.get(j)
+        r = tuple(m.restricoes.get(j) or (False,) * 6)
         M = eixos(m, j)
-        if M is None or not r or all(r) or j not in mapa["juntas"]:
+        k = [float(x) if not r[g] else 0.0 for g, x in enumerate(getattr(m, "molas_no", {}).get(j) or [0.0] * 6)] \
+            if j in locais else [0.0] * 6
+        if M is None or all(r) or not (any(r) or any(k)) or j not in mapa["juntas"]:
             continue
         n = mapa["juntas"][j]
         if n in mapa["apoio_local"]:
@@ -86,9 +91,33 @@ def aplicar(m, mod, mapa: dict, novo_no) -> None:
         mod.nos[n - 1].restricao = (False,) * 6
         aux = novo_no(m.juntas[j])
         mod.nos[aux - 1].restricao = (True,) * 6
-        e_malha = [SAP_PARA_MASTAN @ M[:, k] for k in range(3)]
+        e_malha = [SAP_PARA_MASTAN @ M[:, c] for c in range(3)]
         adicionar(mod, n, aux, matriz_mola(e_malha, [1.0 if x else 0.0 for x in r]), penalidade=True)
+        adicionar(mod, n, aux, matriz_mola(e_malha, k))
         mapa["apoio_local"][n] = aux
+
+
+def mola_local(m, j) -> bool:
+    """A mola do nó j vale nos eixos locais dele (e já entrou em aplicar)?"""
+    return j in (getattr(m, "molas_no_local", None) or set()) and eixos(m, j) is not None
+
+
+def recalque_local(m, j, U, sistema: str, com_mola=()) -> tuple[np.ndarray, bool]:
+    """Recalque [U1 U2 U3 R1 R2 R3] do nó j com eixos locais → eixos globais, só nas direções locais presas ou com
+    mola (como o SAP2000; sistema "Local" = eixos do nó, "GLOBAL" = decomposto neles). (U global, algo ignorado)."""
+    M = eixos(m, j)
+    U = np.asarray(U, float)
+    loc = U if str(sistema).upper() == "LOCAL" else para_local(M, U)
+    r = tuple(m.restricoes.get(j) or (False,) * 6)
+    livre = [g for g in range(6) if abs(loc[g]) > 1e-9 and not r[g] and g not in com_mola]   # mm, rad
+    loc = loc.copy()
+    loc[livre] = 0.0
+    return np.concatenate([M @ loc[:3], M @ loc[3:]]), bool(livre)
+
+
+def no_recalque(mapa: dict, n: int) -> int:
+    """Nó da malha que recebe o recalque do nó n (o auxiliar do apoio local, ou o próprio) — erros-26."""
+    return (mapa or {}).get("apoio_local", {}).get(n, n)
 
 
 def no_reacao(mapa: dict, n: int) -> int:

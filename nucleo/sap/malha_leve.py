@@ -277,8 +277,8 @@ class MalhaLeve:
         if len(idx):
             u = _ultimos(idx)
             F[idx[u]] = val[u][:, [0, 2, 1, 3, 5, 4]] * np.array([1.0, 1.0, -1.0, 1.0, 1.0, -1.0])
-        for j, U in cg["recalques"].items():
-            pres[juntas[j] - 1] = (U[0], U[2], -U[1], U[3], U[5], -U[4])
+        for j, U in cg["recalques"].items():               # apoio local: no auxiliar (erros-26)
+            pres[mapa.get("apoio_local", {}).get(juntas[j], juntas[j]) - 1] = (U[0], U[2], -U[1], U[3], U[5], -U[4])
         if cg.get("barra") is None:                        # cargas leves (sem as listas por barra): dos padrões
             nomes = tuple(nome for nome, _ in cg["casos"])
             est = estrutura_casos(pr, molde["sap"], nomes, bool(cg["peso"]), cg["pesos"])

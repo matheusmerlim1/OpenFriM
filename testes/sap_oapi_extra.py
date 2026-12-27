@@ -7,7 +7,9 @@ JSON de operações (N, mm, graus):
    "carga_no": [["nó", "padrão", [F1 F2 F3 M1 M2 M3], "Local"|"GLOBAL"]],   PointObj.SetLoadForce
    "links": [{"nome": "L1", "i": "nó", "j": "nó", "k": [6 rigidezes, null = livre], "ang": 0}],
                                                       PropLink.SetLinear + LinkObj.AddByPoint (2 nós, mesmo lugar)
-   "matriz_no": ["nó"]}                               PointObj.GetTransformationMatrix → T["MATRIZ_NO"]
+   "matriz_no": ["nó"],                               PointObj.GetTransformationMatrix → T["MATRIZ_NO"]
+   "mola_no": {"nó": [[6 k], local]},                PointObj.SetSpring (erros-26; local = eixos do nó)
+   "recalque": [["nó", "padrão", [U1 U2 U3 R1 R2 R3], "Local"|"GLOBAL"]]}   PointObj.SetLoadDispl (erros-26)
 """
 from __future__ import annotations
 
@@ -26,6 +28,14 @@ def aplicar(s, ops_json: str, T: dict) -> None:
     for no, pat, v, cs in ops.get("carga_no") or []:
         _ok(m.PointObj.SetLoadForce(str(no), str(pat), Array[Double]([float(x) for x in v]), False, str(cs),
                                     s.S.eItemType.Objects)[0], "SetLoadForce")
+    for no, (k, local) in (ops.get("mola_no") or {}).items():
+        r = m.PointObj.SetSpring(str(no), Array[Double]([float(x) for x in k]), s.S.eItemType.Objects, bool(local),
+                                 True)
+        _ok(r[0] if isinstance(r, tuple) else r, "SetSpring")
+    for no, pat, v, cs in ops.get("recalque") or []:
+        r = m.PointObj.SetLoadDispl(str(no), str(pat), Array[Double]([float(x) for x in v]), False, str(cs),
+                                    s.S.eItemType.Objects)
+        _ok(r[0] if isinstance(r, tuple) else r, "SetLoadDispl")
     for lk in ops.get("links") or []:
         k = lk["k"]
         dof = [x is not None for x in k]
