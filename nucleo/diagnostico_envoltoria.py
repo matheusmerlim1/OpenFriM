@@ -15,17 +15,20 @@ def _nome_no(m, j) -> str:
     return m.nome_junta(j) if hasattr(m, "nome_junta") else str(j)
 
 
-def _primeiro_maior(v: np.ndarray, tol: float = 1e-12) -> list[int]:
-    """Posições em que o laço "se v > melhor + tol: melhor = v" (melhor começa em 0) troca o melhor, em ordem —
-    sem passar por todos: melhor ≥ (maior anterior) − tol sempre, então só concorrem os v acima disso."""
-    if not len(v):
-        return []
-    antes = np.fmax.accumulate(np.r_[0.0, v[:-1]])      # maior valor antes de cada posição (0 = o inicial)
-    out, melhor = [], 0.0
-    for k in np.flatnonzero(v > antes - tol).tolist():
-        if v[k] > melhor + tol:
-            melhor = v[k]
-            out.append(k)
+def _primeiro_maior(v: np.ndarray, tol: float = 1e-12, inicio: float = 0.0, melhor_fim: list | None = None
+                    ) -> list[int]:
+    """Posições em que o laço "se v > melhor + tol: melhor = v" (melhor começa em `inicio`, 0) troca o melhor, em
+    ordem — sem passar por todos: melhor ≥ (maior anterior) − tol sempre, então só concorrem os v acima disso.
+    melhor_fim (lista) recebe o melhor no fim: o laço continua no pedaço seguinte com inicio = ele (r45)."""
+    out, melhor = [], inicio
+    if len(v):
+        antes = np.fmax.accumulate(np.r_[inicio, v[:-1]])   # maior valor antes de cada posição (o inicial antes)
+        for k in np.flatnonzero(v > antes - tol).tolist():
+            if v[k] > melhor + tol:
+                melhor = v[k]
+                out.append(k)
+    if melhor_fim is not None:
+        melhor_fim[:] = [melhor]
     return out
 
 
@@ -37,34 +40,33 @@ def maximos(proj, rods: list) -> list[dict]:
     from .saida_sap import esforcos_colunas, mastan_para_sap6
     m = proj.sap
     best: dict = {}
-    seq: dict = {k: [] for k in ("comp", "trac", "V", "M3", "M2", "T", "U", "Uh")}
+    melhor = dict.fromkeys(("comp", "trac", "V", "M3", "M2", "T", "U", "Uh"), 0.0)
+
+    def seguir(k, a, on):
+        """O laço continua nesta rodada (r45: uma rodada por vez — antes as 8 grandezas de TODAS as rodadas
+        ficavam juntas e eram concatenadas: ~150 MB no relatório do galpão de 70 combinações); mesmo resultado."""
+        fim: list = []
+        ks = _primeiro_maior(np.asarray(a, float), inicio=melhor[k], melhor_fim=fim)
+        melhor[k] = fim[0]
+        if ks:
+            ids, xs, combo = on
+            i = ks[-1]
+            best[k] = ({"valor": float(a[i]), "no": ids[i], "combo": combo} if xs is None else
+                       {"valor": float(a[i]), "barra": ids[i], "estacao": xs[i], "combo": combo})
     for rod in rods:
         mapa, res = proj.mapa(rod.combo), rod.passos[-1]
         est, c = esforcos_colunas(m, mapa, res)
         on = (est["frame"], est["x"], rod.combo)
         for k, v in (("comp", -c["P"]), ("trac", c["P"]), ("V", np.hypot(c["V2"], c["V3"])), ("M3", np.abs(c["M3"])),
                      ("M2", np.abs(c["M2"])), ("T", np.abs(c["T"]))):
-            seq[k].append((v, on))
+            seguir(k, v, on)
+        del est, c, v
         js = sorted(m.juntas)
         d = mastan_para_sap6(res.desloc[np.array([mapa["juntas"][j] - 1 for j in js], int)].T)
         on = (js, None, rod.combo)
         q = [np.power(x, np.full_like(x, 2.0)) for x in d[:3]]   # x ** 2 do escalar (pow da libm, não x·x)
-        seq["U"].append((np.sqrt(q[0] + q[1] + q[2]), on))
-        seq["Uh"].append((np.hypot(d[0], d[1]), on))
-    for k, partes in seq.items():
-        if not partes:
-            continue
-        v = np.concatenate([np.asarray(a, float) for a, _ in partes])
-        ks = _primeiro_maior(v)
-        if not ks:
-            continue
-        i = ks[-1]
-        for a, (ids, xs, combo) in partes:              # a rodada e a linha da posição i
-            if i < len(a):
-                break
-            i -= len(a)
-        best[k] = ({"valor": float(a[i]), "no": ids[i], "combo": combo} if xs is None else
-                   {"valor": float(a[i]), "barra": ids[i], "estacao": xs[i], "combo": combo})
+        seguir("U", np.sqrt(q[0] + q[1] + q[2]), on)
+        seguir("Uh", np.hypot(d[0], d[1]), on)
     nomes = {"comp": ("Força normal de compressão", "kN"), "trac": ("Força normal de tração", "kN"),
              "V": ("Cortante resultante", "kN"), "M3": ("Momento fletor M3 (eixo forte)", "kN·m"),
              "M2": ("Momento fletor M2 (eixo fraco)", "kN·m"), "T": ("Torção", "kN·m"),
