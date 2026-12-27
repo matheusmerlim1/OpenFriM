@@ -197,6 +197,8 @@ def _vinculos(mod: Modelo, K: np.ndarray, fator: float = 1e5) -> None:
     translação ficava mal condicionada: 0,07 % de carga perdida no teste dos balanços rotulados (09/dez)."""
     from .sapatas_molas import somar_denso
     somar_denso(mod, K)                                  # molas de apoio (sapatas, 22/dez)
+    from .molas_par import somar_denso as _par
+    _par(mod, K)                                         # molas entre nós e apoio local (erros-25)
     if not getattr(mod, "vinculos", None):
         return
     d = np.abs(np.diag(K)).copy()
@@ -241,6 +243,8 @@ def _sem_rigidez(mod: Modelo, K: np.ndarray, livre: np.ndarray) -> np.ndarray:
         for g, v in enumerate(gdl):
             if v:
                 pen[6 * (a - 1) + g] = pen[6 * (b - 1) + g] = True
+    from .molas_par import penalizados
+    penalizados(mod, pen)
     return SL.sem_rigidez(diag, SL.referencia(mod), livre, pen)
 
 

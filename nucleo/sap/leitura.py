@@ -73,8 +73,6 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
     restr = {rj(r["Joint"]): tuple(_sim(r[k]) for k in ("U1", "U2", "U3", "R1", "R2", "R3"))
              for r in T.get("JOINT RESTRAINT ASSIGNMENTS", [])}
     restr = {j: r for j, r in restr.items() if any(r)}
-    if T.get("JOINT LOCAL AXES ASSIGNMENTS 1 - TYPICAL"):
-        aviso("eixos locais de nó ignorados: apoios e cargas nodais lidos nos eixos globais")
     if T.get("JOINT CONSTRAINT ASSIGNMENTS") and not T.get("OPENSEES INTERFACE - SECOES DE AREA"):
         aviso(f"{len(T['JOINT CONSTRAINT ASSIGNMENTS'])} nó(s) com constraint (body/diaphragm) ignorado(s)")
     links, props_link, rotulos_link = _ler_links(T, rj, fF, fL, aviso)
@@ -187,6 +185,8 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
     m.links, m.props_link = links, props_link
     m.unidades_origem = unid
     m.avisos = avisos
+    from nucleo import apoio_local as _AL                 # eixos locais de nó: apoio inclinado (erros-25)
+    _AL.ler(m, T, rj, aviso)
 
     # padrões e cargas
     m.padroes = {r["LoadPat"]: Padrao(r["LoadPat"], r.get("SelfWtMult", 0.0), tipo=str(r.get("DesignType", "") or ""))
@@ -201,7 +201,7 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
               f"{'…' if len(auto) > 6 else ''}")
     jl = T.get("JOINT LOADS - FORCE", [])
     for cs in dict.fromkeys(r.get("CoordSys", "GLOBAL") for r in jl):   # cada sistema uma vez, na ordem (rodada 8)
-        if str(cs).upper() != "GLOBAL":
+        if str(cs).upper() not in ("GLOBAL", "LOCAL"):          # Local = eixos do nó (erros-25)
             aviso(f"carga nodal em sistema {cs} lida como global")
     if jl:                                       # em lote (18/dez, 100 mil no modelo grande): as mesmas contas
         FF = np.array([[float(g("F1", 0.0)), float(g("F2", 0.0)), float(g("F3", 0.0)), float(g("M1", 0.0)),
@@ -209,7 +209,10 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
         FF[:, :3] *= fF
         FF[:, 3:] *= fF * fL
         for r, F in zip(jl, FF):
-            m.padroes[r["LoadPat"]].nos.append((rj(r["Joint"]), F.copy()))
+            j = rj(r["Joint"])
+            if m.eixos_no and str(r.get("CoordSys", "GLOBAL")).upper() == "LOCAL":
+                F = _AL.para_global(m, j, F, "Local")
+            m.padroes[r["LoadPat"]].nos.append((j, F.copy()))
     for r in T.get("FRAME LOADS - DISTRIBUTED", []):
         f = rf(r["Frame"])
         d = _direcao(m, f, r, aviso)
@@ -223,9 +226,11 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
     from nucleo.molas_no import gdl_com_mola                       # recalque em GDL com mola: pela mola (erros-16)
     com_mola = gdl_com_mola(T, rj) if T.get("JOINT LOADS - GROUND DISPLACEMENT") else set()
     for r in T.get("JOINT LOADS - GROUND DISPLACEMENT", []):
+        j = rj(r["Joint"])
         if str(r.get("CoordSys", "GLOBAL")).upper() != "GLOBAL":
             aviso(f"recalque em sistema {r.get('CoordSys')} lido como global")
-        j = rj(r["Joint"])
+        elif j in m.eixos_no:
+            aviso(f"recalque no nó {r['Joint']}, que tem eixos locais, lido nos eixos globais")
         U = np.array([float(r.get(k, 0.0) or 0.0) for k in ("U1", "U2", "U3", "R1", "R2", "R3")])
         U[:3] *= fL
         livres = [k for k in range(6) if abs(U[k]) > 0 and not restr.get(j, (False,) * 6)[k] and (j, k) not in com_mola]

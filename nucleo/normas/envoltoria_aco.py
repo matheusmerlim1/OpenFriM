@@ -7,6 +7,11 @@ pilar com Pmin de C1 e M3min de C2 (razão 0,8319, contra 0,7356 da pior combina
 diagrama mínimo (1,8846 em vez de 1,9020). Antes o programa ignorava a envoltória e verificava TODAS as
 combinações analisáveis (inclusive as de serviço, fora dela).
 
+Erros-25 (temperatura com sinais trocados nas combinações): o SAP2000 também cruza a força normal — P do passo Min
+com os momentos (e Cb/Cm) do passo Max e vice-versa. Pilar com gradiente: Pr −98,5 kN (Min) com M3 30,6 e M2 5,3
+kN·m (Max), Cb 2,3322 do diagrama Max, razão 0,9619 (antes 0,8951, só Max/Min); viga: Pr −17,0 kN (Min) com M3 24,0
+kN·m e Cb 1,2278 do diagrama Max, razão 1,0389 (antes 1,0112). Passos "MaxPmin" e "MinPmax".
+
 marcadas(m, analisaveis) → (lineares marcadas, {envoltória: [lineares que ela envolve]}); passos(dados, envs) →
 Combo "<nome> Max" e "<nome> Min" de cada envoltória (None nos membros com estações diferentes: aí ficam os
 membros, cada um com seus esforços concomitantes)."""
@@ -16,7 +21,7 @@ import numpy as np
 
 from .lote import Combo
 
-PASSOS = ("Max", "Min")
+PASSOS = ("Max", "Min", "MaxPmin", "MinPmax")   # cruzados (erros-25): P de um passo, o resto do outro
 COLUNAS = ("P", "V2", "V3", "T", "M2", "M3")
 
 
@@ -69,10 +74,12 @@ def passos(dados: list, envs: dict) -> tuple[list, list[str]]:
         if len(cds) > 1 and not _mesmas_estacoes(cds):
             soltos += [c.nome for c in cds]
             continue
-        for passo, red in zip(PASSOS, (np.max, np.min)):
+        ext = {k: (np.max(np.vstack([getattr(c, k) for c in cds]), axis=0),
+                   np.min(np.vstack([getattr(c, k) for c in cds]), axis=0)) for k in COLUNAS}
+        for passo, (i_p, i_m) in zip(PASSOS, ((0, 0), (1, 1), (1, 0), (0, 1))):
             novo = _copia(cds[0], f"{env} {passo}")
             for k in COLUNAS:
-                setattr(novo, k, red(np.vstack([getattr(c, k) for c in cds]), axis=0))
+                setattr(novo, k, ext[k][i_p if k == "P" else i_m])
             out.append(novo)
     return out, list(dict.fromkeys(soltos))
 
@@ -120,6 +127,10 @@ def texto_passo(m, combo) -> str:
     if not p:
         return ""
     env, passo, mem = p
+    if passo in ("MaxPmin", "MinPmax"):
+        return (f"{combo}: passo cruzado da envoltória {env} — força normal P do passo {passo[-3:].capitalize()} "
+                f"com os momentos e cortantes do passo {passo[:3]} entre {', '.join(mem)}, como o SAP2000; Cb/Cm "
+                "do diagrama dos momentos.")
     if passo == "Max":
         return (f"{combo}: passo Max da envoltória {env} — maior valor de cada esforço (P, V2, V3, T, M2, M3) entre "
                 f"{', '.join(mem)} em cada estação, não concomitantes, como o SAP2000; Cb/Cm do diagrama do passo.")

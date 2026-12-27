@@ -113,7 +113,7 @@ def _caso_pdelta(s, combo: str) -> str:
     return "OF_PD_C"
 
 
-def _filho(s2k, saida, codigo, metodo, combo, flamb="", pdelta=""):
+def _filho(s2k, saida, codigo, metodo, combo, flamb="", pdelta="", oapi=""):
     from nucleo.sap_api import SAP
     combo, *outras = combo.split("+")
     saida = Path(saida)
@@ -132,6 +132,9 @@ def _filho(s2k, saida, codigo, metodo, combo, flamb="", pdelta=""):
             m.SetModelIsLocked(False)
             for b in list(m.FrameObj.GetNameList(0, Array[String]([]))[2]):
                 m.FrameObj.SetAutoMesh(b, True, True, False, 0, MALHA_MM)
+            if oapi:                                        # erros-25: eixos de nó, cargas locais, links (OAPI)
+                from testes.sap_oapi_extra import aplicar
+                aplicar(s, oapi, T)
             if flamb:                                       # flambagem com as cargas da combinação
                 from System import Double
                 r = m.RespCombo.GetCaseList(combo, 0, Array[s.S.eCNameType]([]), Array[String]([]),
@@ -193,15 +196,20 @@ def _matar(saida: Path):
         pj.unlink(missing_ok=True)
 
 
-def rodar(s2k, saida, codigo="AISC 360-16", metodo="ASD", combo="C1", flamb: str = "", pdelta: str = "") -> dict:
+def rodar(s2k, saida, codigo="AISC 360-16", metodo="ASD", combo="C1", flamb: str = "", pdelta: str = "",
+          oapi: str = "") -> dict:
     """Valida e roda num processo filho com limite de 300 s; devolve as tabelas gravadas em `saida`. flamb não vazio:
-    também o caso de flambagem com as cargas da combinação (FLAMB = fatores); pdelta não vazio: caso P-Delta."""
+    também o caso de flambagem com as cargas da combinação (FLAMB = fatores); pdelta não vazio: caso P-Delta;
+    oapi = caminho de um json de operações feitas pela OAPI no modelo aberto (testes/sap_oapi_extra, erros-25)."""
     v = validar(s2k)
+    if oapi:                       # nós coincidentes que a OAPI liga por link (erros-25): o SAP2000 os aceita
+        from testes.sap_oapi_extra import coincidentes_ligados
+        v["erros"] = [e for e in v["erros"] if not coincidentes_ligados(e, oapi)]
     if v["erros"]:
         raise ValueError("o .$2k não pode ir ao SAP2000: " + "; ".join(v["erros"][:8]))
     saida = Path(saida)
     cmd = [sys.executable, "-P", "-m", "testes.sap_rodar_norma", "--filho", str(s2k), str(saida), codigo, metodo,
-           combo, flamb, pdelta]
+           combo, flamb, pdelta, str(oapi)]
     raiz = str(Path(__file__).resolve().parents[1])
     proc = subprocess.Popen(cmd, cwd=raiz, env=dict(os.environ, PYTHONPATH=raiz))
     t0 = time.time()

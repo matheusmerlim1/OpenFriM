@@ -26,6 +26,8 @@ def _penalizados(mod: Modelo, ndof: int) -> np.ndarray:
         for g, v in enumerate(gdl):
             if v:
                 pen[6 * (a - 1) + g] = pen[6 * (b - 1) + g] = True
+    from .molas_par import penalizados
+    penalizados(mod, pen)                        # apoio nos eixos locais do nó (erros-25)
     return pen
 
 

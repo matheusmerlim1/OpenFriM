@@ -1,0 +1,9 @@
+{
+ "exato": {},
+ "modelos": {
+  "{}: o modelo tem apoio nos eixos locais do nó ou link de comprimento nulo com mola entre dois nós — rodado no solver interno": "{0}: el modelo tiene un apoyo en los ejes locales del nudo o un link de longitud nula con resorte entre dos nudos — ejecutado con el solver interno",
+  "eixos locais avançados do nó {} ignorados (só os ângulos foram lidos)": "ejes locales avanzados del nudo {0} ignorados (solo se leyeron los ángulos)",
+  "recalque no nó {}, que tem eixos locais, lido nos eixos globais": "asentamiento en el nudo {0}, que tiene ejes locales, leído en los ejes globales",
+  "{}: passo cruzado da envoltória {} — força normal P do passo {} com os momentos e cortantes do passo {} entre {}, como o SAP2000; Cb/Cm do diagrama dos momentos.": "{0}: paso cruzado de la envolvente {1} — fuerza axial P del paso {2} con los momentos y cortantes del paso {3} entre {4}, como en SAP2000; Cb/Cm del diagrama de momentos."
+ }
+}

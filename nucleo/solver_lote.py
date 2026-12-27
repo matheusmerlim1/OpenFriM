@@ -268,6 +268,10 @@ class Estrutura:
                         pj += [ia, ib, ib, ia]
                         pv += [kp, kp, -kp, -kp]
             K = soma_com_zeros(K, coo_matrix((pv, (pi, pj)), shape=(self.ndof, self.ndof)).tocsr())
+        if mod is not None and getattr(mod, "molas_par", None):         # molas entre nós, apoio local (erros-25)
+            from .molas_par import triplas as triplas_par
+            pi, pj, pv = triplas_par(mod, K.diagonal(), fator)
+            K = soma_com_zeros(K, coo_matrix((pv, (pi, pj)), shape=(self.ndof, self.ndof)).tocsr())
         from .sapatas_molas import triplas
         mi, mj, mv = triplas(mod) if mod is not None else ([], [], [])      # molas de apoio (sapatas)
         return soma_com_zeros(K, coo_matrix((mv, (mi, mj)), shape=(self.ndof, self.ndof)).tocsr()) if mv else K
@@ -360,7 +364,7 @@ def chave(mod: Modelo, rel: list[tuple]) -> str:
               np.array([[mt.E, mt.nu] for mt in mod.materiais], float)):
         h.update(a.tobytes() + str(a.shape).encode())
     h.update(repr((rel, [(a, b, tuple(g)) for a, b, g in getattr(mod, "vinculos", None) or []],
-                   getattr(mod, "molas", None) or [])).encode())
+                   getattr(mod, "molas", None) or [], getattr(mod, "molas_par", None) or [])).encode())
     return h.hexdigest()
 
 

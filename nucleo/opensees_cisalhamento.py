@@ -141,6 +141,9 @@ def motor_para(mod, motor: str) -> tuple[str, list]:
     if motor != "interno" and any(lg.soltos or lg.molas_ptv for b in mod.barras for lg in (b.lig_i, b.lig_j)):
         return "interno", [f"{motor}: o modelo tem liberação ou mola de rigidez parcial de força axial, cortante ou "
                            "torção na ponta de barra (P, V2, V3, T) — rodado no solver interno"]
+    if motor != "interno" and getattr(mod, "molas_par", None):
+        return "interno", [f"{motor}: o modelo tem apoio nos eixos locais do nó ou link de comprimento nulo com mola "
+                           "entre dois nós — rodado no solver interno"]
     if motor in ("pynite", "code_aster") and getattr(mod, "molas", None):
         return "interno", [f"{motor}: o modelo tem sapata com molas (apoio elástico) — rodado no solver interno"]
     if motor in ("pynite", "code_aster") and any(s.ysc or s.zsc for s in mod.secoes):

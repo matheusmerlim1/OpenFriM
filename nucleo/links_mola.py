@@ -7,7 +7,11 @@ SAP2000 26 e M2 da base −8,75 contra −6,12 kN·m (campanha OpenFriM × SAP20
 o mesmo mod.molas das sapatas (nucleo/sapatas_molas: solver interno soma k na diagonal; OpenSees, zeroLength); GDL
 fixo (True) do link vira vínculo com o chão; livre (None), nada. A reação da mola (−k·d do nó livre) sai no nó do
 chão, como no SAP2000. Eixos do link de comprimento nulo: 1 = +Z, 2 = +X, 3 = +Y (ângulo só quando não muda nada:
-rigidezes iguais em U2/U3 e em R2/R3). O link entre dois nós livres continua rígido (com o aviso)."""
+rigidezes iguais em U2/U3 e em R2/R3).
+
+Erros-25: o link de comprimento nulo com rigidez finita entre dois nós livres (antes rígido, com o aviso "rigidez
+finita tratada como rígida") vira mola acoplada entre os dois nós (nucleo/molas_par), nos eixos locais do link com
+o ângulo; GDL fixo do link = penalidade na mesma direção; livre, nada."""
 from __future__ import annotations
 
 import numpy as np
@@ -71,6 +75,36 @@ def aplicar(m, mod, mapa: dict, lks: dict) -> None:
                 mapa["molas_chao"].setdefault(n_c, []).append((n_l, gm, float(g[gs])))
         if any(fixos):
             mod.vinculos.append((n_l, n_c, tuple(fixos)))
+
+
+def entre_nos(m, chao_: dict) -> list[int]:
+    """Nºs dos links de comprimento nulo, lineares, com alguma rigidez finita, entre dois nós (fora os de chão)."""
+    out = []
+    for k, lk in sorted(m.links.items()):
+        if k in chao_ or lk.get("cinta") or lk["i"] not in m.juntas or lk["j"] not in m.juntas:
+            continue
+        pr = m.props_link.get(lk.get("prop")) or {}
+        g = list(pr.get("gdl") or [])
+        if pr.get("tipo", "Linear") != "Linear" or len(g) != 6 or not any(_numero(v) for v in g):
+            continue
+        if float(np.linalg.norm(m.juntas[lk["j"]] - m.juntas[lk["i"]])) < LINK_NULO:
+            out.append(k)
+    return out
+
+
+def aplicar_entre(m, mod, mapa: dict, ks: list[int]) -> None:
+    """Molas acopladas (nucleo/molas_par) dos links de entre_nos: rigidez finita como mola, fixo por penalidade."""
+    from nucleo.molas_par import adicionar, matriz
+    from nucleo.sap.constantes import SAP_PARA_MASTAN
+    for k in ks:
+        lk = m.links[k]
+        a, b = mapa["juntas"][lk["i"]], mapa["juntas"][lk["j"]]
+        if a == b:
+            continue
+        eixos = [SAP_PARA_MASTAN @ e for e in m.eixos_link(k)]
+        g = m.props_link[lk["prop"]]["gdl"]
+        adicionar(mod, a, b, matriz(eixos, [float(v) if _numero(v) else 0.0 for v in g]))
+        adicionar(mod, a, b, matriz(eixos, [1.0 if v is True else 0.0 for v in g]), penalidade=True)
 
 
 def reacao(mapa: dict, n: int, R, desloc):

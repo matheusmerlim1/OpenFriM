@@ -113,10 +113,12 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
     ligados = {b[k] for b in m.barras.values() for k in ("i", "j")} | {j for v in internos.values() for _, j in v}
     from nucleo import links_mola as LM               # link de comprimento nulo com rigidez até o chão: mola
     lks_mola = LM.links(m) if m.links else {}
-    links_barra, links_vinc, unir, mapa["avisos"] = _links_para_analise(m, lks_mola)
+    lks_par = LM.entre_nos(m, lks_mola) if m.links else []          # mola entre dois nós livres (erros-25)
+    links_barra, links_vinc, unir, mapa["avisos"] = _links_para_analise(m, set(lks_mola) | set(lks_par))
     mapa["avisos"] += LI.aviso(m)                    # liberação instável (nucleo/liberacoes_instaveis)
     ligados |= {m.links[k][c] for k, _ in links_barra + links_vinc for c in ("i", "j")}
     ligados |= {j for par in lks_mola.values() for j in par}
+    ligados |= {m.links[k][c] for k in lks_par for c in ("i", "j")}
     ligados |= {m.links[k][c] for k in m.links if m.links[k].get("cinta") for c in ("i", "j")}   # nucleo/cintas
     ligados |= {j for par in unir for j in par}
     ligados |= {j for a in m.areas.values() if _tipo_area(m, a) in AR.COM_RIGIDEZ for j in a["nos"]}
@@ -149,11 +151,14 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
         if not any(x in ligados for x in grupo[r0]):   # nó sem barra (canto de área, ponto solto): inativo
             mod.nos[-1].restricao = (True,) * 6
     mapa["inativos"] = sorted(j for j in m.juntas if not any(x in ligados for x in grupo[raiz(j)]))
+    from nucleo.apoio_local import aplicar as _apoio_local          # apoio nos eixos locais do nó (erros-25)
+    _apoio_local(m, mod, mapa, novo_no)
     from nucleo.sapatas_molas import aplicar as _molas_sapatas      # sapata com molas: apoio elástico (22/dez)
     _molas_sapatas(m, mod, mapa)
     from nucleo.molas_no import aplicar as _molas_no                # molas de nó do SAP2000 (erros-15)
     _molas_no(m, mod, mapa)
     LM.aplicar(m, mod, mapa, lks_mola)
+    LM.aplicar_entre(m, mod, mapa, lks_par)
     for k, gdl in links_vinc:                        # link de comprimento nulo que não prende tudo: GDL iguais
         lk = m.links[k]
         mod.vinculos.append((mapa["juntas"][lk["i"]], mapa["juntas"][lk["j"]], gdl))
