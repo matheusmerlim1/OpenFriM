@@ -16,7 +16,7 @@ from nucleo.normas.aisc360_16 import Secao
 from testes.bateria_sap_box import tubo2
 
 RAIZ = Path(__file__).resolve().parent.parent
-ANTES = "d110e14"                      # último commit com o lote dentro de nucleo/normas/aisc360_16.py
+ANTES = "8781121"                      # memoria-tabelas-figuras com o lote dentro de nucleo/normas/aisc360_16.py
 E, NU, FY = 200000.0, 0.3, 345.0
 
 

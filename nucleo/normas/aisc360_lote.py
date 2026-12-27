@@ -32,20 +32,22 @@ def preparar_lote(sec, E, nu, Fy, L, metodo: str = "ASD", gama_m: float | None =
     if sec.forma not in ("I/Wide Flange", "Channel", "Pipe"):
         return None
     G = E / (2 * (1 + nu)) if gama_m else A.G_AISC  # AISC: 11 200 ksi como o SAP2000 (erros-29); DNV: do material
-    Pc_c, Pc_t = fator("c") * A.compressao(sec, E, G, Fy, L)[0], fator("t") * (Fy * sec.A)
-    Mcy = fator("b") * A.flexao_fraca(sec, E, Fy, edicao)[0]
+    cc, ct, c3, c2 = sec.cap_fixo                    # capacidades sobrescritas no SAP2000 (erros-30)
+    Pc_c = fator("c") * (cc or A.compressao(sec, E, G, Fy, L)[0])
+    Pc_t = fator("tr") * ct if ct else fator("t") * Fy * sec.A
+    Mcy = fator("b") * (c2 or A.flexao_fraca(sec, E, Fy, edicao)[0])
     if not (Pc_c and Pc_t):
         return None
     tubo = 1.0 if sec.forma == "Pipe" and not sec.conjunto else 0.0
 
     def linha(Mnx, h1=None):
-        Mcx = fator("b") * Mnx
-        return (tubo, Pc_c, Pc_t, Mcx, Mcy) + (h1 or H1.NEUTRA) + SEM_TORCAO if Mcx else None
+        Mcx = fator("b") * (c3 or Mnx)                 # Mn3 sobrescrito: sem as regras H1.2/H1.3 (erros-30)
+        return (tubo, Pc_c, Pc_t, Mcx, Mcy) + ((not c3 and h1) or H1.NEUTRA) + SEM_TORCAO if Mcx else None
 
     def por_combo(combo, xs, m3s):
         Cb = cb_da_secao(sec, A.pares(xs, m3s), L, A.cb)
         return linha(A.flexao_forte(sec, E, G, Fy, sec.kz * L, Cb)[0], H1.constantes(sec, E, G, Fy, L, Cb, fator,
-                                                                                    metodo, gama_m))
+                                                                                    metodo, gama_m, edicao))
     if sec.forma == "Pipe":                          # F8: Mnx não depende do Cb
         lin = linha(A.flexao_forte(sec, E, G, Fy, sec.kz * L, 1.0)[0])
         return None if lin is None else (lin, None)
