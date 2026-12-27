@@ -109,7 +109,8 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
     from nucleo.sap.chapas_sap import malhas_areas, pontos_nas_barras
     malhas, juntas_malha = malhas_areas(m, float(getattr(m, "malha_area", 0) or trecho_max),
                                         lambda a: _tipo_area(m, a))
-    nas_barras = pontos_nas_barras(m, malhas)
+    from nucleo.casca_config import tolerancia as _tol_casca
+    nas_barras = pontos_nas_barras(m, malhas, _tol_casca(m))       # tolerância de união (CASCAS; senão TOL)
     ligados = {b[k] for b in m.barras.values() for k in ("i", "j")} | {j for v in internos.values() for _, j in v}
     from nucleo import links_mola as LM               # link de comprimento nulo com rigidez até o chão: mola
     lks_mola = LM.links(m) if m.links else {}
@@ -122,6 +123,8 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
     ligados |= {m.links[k][c] for k in m.links if m.links[k].get("cinta") for c in ("i", "j")}   # nucleo/cintas
     ligados |= {j for par in unir for j in par}
     ligados |= {j for a in m.areas.values() if _tipo_area(m, a) in AR.COM_RIGIDEZ for j in a["nos"]}
+    if getattr(m, "casca_convertido", False):         # barras em cascas: a junta liga pelo corpo rígido das pontas
+        ligados |= {j for a in m.areas.values() if _tipo_area(m, a) in AR.RESTRICAO for j in a["nos"]}
     ligados |= juntas_malha
     rep = {j: j for j in m.juntas}                   # link rígido de comprimento nulo: os dois nós viram um só
 

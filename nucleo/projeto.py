@@ -175,7 +175,9 @@ class Projeto(ResultadosSAP):
                     mo.pop("_leve", None)
                 self.__dict__["_moldes_sig"] = sig
                 self._cargas.clear()
-            self._malhas[combo] = malha_reaproveitada(self.sap, combo, self._moldes, leve=True, cache=self._cargas)
+                self.__dict__.pop("_sap_casca", None)    # análise em cascas: a cópia convertida é refeita
+            from .casca_conversao import malha_analise      # BARRAS: self.sap; CASCAS: barras → cascas
+            self._malhas[combo] = malha_analise(self, combo, malha_reaproveitada)
         return self._malhas[combo]
 
     def malha(self, combo: str, guardar: bool = True) -> tuple[Modelo, dict]:
@@ -224,7 +226,7 @@ class Projeto(ResultadosSAP):
         cs = getattr(mod, "cascas", None)
         if not cs:
             return None
-        from . import areas as AR
+        from . import casca_formulacao as CF
         out = {"quads": np.array([[n - 1 for n in c["nos"]] for c in cs], int),
                "area": np.array([c["area"] for c in cs], int), "tipo": [c["tipo"] for c in cs]}
         if rod is not None and rod.passos[passo].desloc is not None:
@@ -232,7 +234,7 @@ class Projeto(ResultadosSAP):
             res = []
             for c in cs:
                 xyz = np.array([[mod.no(n).x, mod.no(n).y, mod.no(n).z] for n in c["nos"]])
-                res.append(AR.tensoes(xyz, d[[n - 1 for n in c["nos"]]], c["E"], c["nu"], c["t"], c["tipo"]))
+                res.append(CF.tensoes(xyz, d[[n - 1 for n in c["nos"]]], c))    # deslocamento/inversão das faces
             for k in res[0]:                                   # vm/normal (pior face), _topo, _fundo, _meio, σ, M
                 out[k] = np.array([r[k] for r in res])
         return out

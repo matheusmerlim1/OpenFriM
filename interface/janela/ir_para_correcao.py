@@ -267,7 +267,18 @@ ALVOS = {
     "areas": ("2 Perfil › painel Áreas", _areas),
     "link": ("5 Fixações e cargas › Link", _link),
     "abracadeira": ("3 Treliça e pau de carga › Analisar abraçadeiras, com a abraçadeira escolhida", _abracadeira),
+    "cascas": ("6 Análise e ajustes › Configurar cascas, com as cascas do problema", lambda j, item, p=None:
+               _cascas(j, item)),
 }
+
+
+def _cascas(j, item):
+    """Casca solta / quase encostada: realça os nós e abre o Configurar cascas (tolerância de união, excluir)."""
+    nos, barras = _ids(j, item)
+    _realcar(j, nos, barras)
+    _aba(j, "6")
+    from interface.janela.casca_ribbon import abrir_config
+    return abrir_config(j)
 
 
 def destino(item: dict) -> str:

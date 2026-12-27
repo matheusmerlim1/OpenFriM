@@ -173,8 +173,9 @@ def _cargas_area_analise(m: ModeloSAP, casos, cargas_barra: dict, nodais: dict, 
             for k, a in m.areas.items():
                 s = m.secoes_area.get(a["secao"]) or {}
                 if s.get("tipo") in AR.COM_RIGIDEZ:
-                    gama = m.materiais.get(s.get("Material"), {}).get("gama", 0.0)
-                    w = GRAVIDADE * gama * float(s["espessura"]) * p.peso_proprio * fc
+                    from nucleo.casca_config import peso_area
+                    gama, t = peso_area(m, k, s)              # CASCAS: espessura/material ajustados
+                    w = GRAVIDADE * gama * t * p.peso_proprio * fc
                     casca[k] = casca.get(k, np.zeros(3)) + w
     return casca
 
@@ -189,7 +190,8 @@ def _areas_na_malha(m: ModeloSAP, mod: Modelo, mapa: dict, novo_no, mat_id: dict
     if not m.areas:
         return
     from nucleo.sap.chapas_sap import Localizador, ligacao_rotulada
-    loc = Localizador()
+    from nucleo import casca_config as CC
+    loc = Localizador(CC.tolerancia(m))              # união casca–barra: tolerância das cascas (só em CASCAS)
     pre = {n.id for n in mod.nos}                     # nós das barras/juntas (antes das malhas)
     inat = {mapa["juntas"][j] for j in mapa.get("inativos", [])}
     for n in mod.nos:
@@ -245,3 +247,4 @@ def _areas_na_malha(m: ModeloSAP, mod: Modelo, mapa: dict, novo_no, mat_id: dict
                                "tipo": tipo, "area": k})
             lista.append(len(mod.cascas) - 1)
         mapa["cascas"][k] = lista
+    CC.aplicar(m, mod)                                # CASCAS: espessura, material, Fina, deslocamento (casca_config)

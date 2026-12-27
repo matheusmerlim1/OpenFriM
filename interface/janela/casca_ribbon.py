@@ -1,0 +1,122 @@
+"""Aba 6 (Análise e ajustes): "Modelo de análise" Barras | Cascas, "Configurar cascas…" e "Ver malha" (27/dez).
+
+Barras = a análise de sempre (nada muda). Cascas = as barras viram cascas pelas superfícies médias do perfil
+(nucleo/casca_conversao) e as áreas de casca do modelo entram com os ajustes (nucleo/casca_config); os combos
+Análise e Motor passam a listar só o que a casca faz (solver interno: 1ª ordem, 2ª ordem, flambagem). A escolha
+fica no projeto (.$2k, tabela VERIFICACAO) e na configuração da janela (modelo novo começa com a última)."""
+from __future__ import annotations
+
+from PySide6.QtWidgets import QComboBox
+
+from nucleo import casca_config as CC
+
+DICAS = {"barras": ("Barras (beam): cada membro é um elemento de barra com as propriedades do perfil — a análise de "
+                    "sempre, com todos os motores e análises e a verificação pela norma."),
+         "cascas": ("Cascas (shell): cada membro vira cascas pelas superfícies médias do perfil (mesas, alma, "
+                    "paredes do tubo), como o SOLIDWORKS; mostra tensões locais (von Mises por face) e a malha. Só "
+                    "o solver interno tem casca: 1ª ordem, 2ª ordem e flambagem. Ajuste em Configurar cascas…")}
+
+
+def combo_modelo(j, p) -> QComboBox:
+    """Combo "Modelo de análise" (antes do Análise)."""
+    from PySide6.QtCore import Qt
+    cb = j.cb_modelo = QComboBox()
+    for k, v in CC.MODELOS.items():
+        cb.addItem(v.split(" (")[0], k)                 # "Barras" / "Cascas" (a dica diz beam / shell)
+        cb.setItemData(cb.count() - 1, DICAS[k], Qt.ToolTipRole)
+    cb.setToolTip(DICAS["barras"])
+    cb.currentIndexChanged.connect(lambda _: mudar(j))
+    p.widget(cb, "Modelo")                              # "Modelo de análise" (curto: a faixa cabe em 1280 px)
+    return cb
+
+
+def botoes(j, p, c) -> None:
+    """Configurar cascas… e Ver malha (depois do Motor)."""
+    j.ac_cfg_casca = c("chapa", "Configurar cascas…", lambda: abrir_config(j),
+                       "Cascas da análise: cada barra (por parede) e cada área — espessura, material, Fina/Espessa, "
+                       "superfície de referência, tamanho da malha; editar uma, várias ou todas; criar, excluir, "
+                       "regerar automático")
+    j.ac_ver_malha = c("res_perfil", "Ver malha", lambda: None,
+                       "Mostra a malha da análise: elementos e nós das cascas (com a qualidade) e a divisão das "
+                       "barras em elementos (nós de junta e intermediários) — só na tela")
+    j.ac_ver_malha.setCheckable(True)
+    j.ac_ver_malha.toggled.connect(lambda on: _ver_malha(j, on))
+    p.coluna([j.ac_cfg_casca, j.ac_ver_malha])
+    _habilitar(j)
+
+
+def _ver_malha(j, on):
+    from interface.janela.casca_vista import alternar
+    alternar(j, on)
+
+
+def _habilitar(j) -> None:
+    cb = getattr(j, "cb_modelo", None)
+    if cb is not None and hasattr(j, "ac_cfg_casca"):
+        j.ac_cfg_casca.setEnabled(cb.currentData() == "cascas")
+        cb.setToolTip(DICAS.get(cb.currentData(), ""))
+
+
+def filtrar(j) -> None:
+    """Refaz Análise e Motor com o que o modelo de análise aceita (mantém a escolha quando ainda vale)."""
+    from nucleo.projeto import ANALISES, motores_instalados
+    modelo = j.cb_modelo.currentData() if hasattr(j, "cb_modelo") else "barras"
+    for cb, itens in ((j.cb_analise, CC.analises(modelo, ANALISES)), (j.cb_motor, CC.motores(modelo,
+                                                                                           motores_instalados()))):
+        atual = cb.currentData()
+        cb.blockSignals(True)
+        cb.clear()
+        for k, v in itens.items():
+            cb.addItem(v, k)
+        cb.setCurrentIndex(max(0, cb.findData(atual)))
+        cb.blockSignals(False)
+    from interface.dicas_analise import aplicar
+    aplicar(j.cb_analise)
+    aplicar(j.cb_motor, motor=True)
+    _habilitar(j)
+
+
+def mudar(j) -> None:
+    """Troca do combo: grava no modelo e na janela, refaz as listas e descarta as análises velhas."""
+    modelo = j.cb_modelo.currentData()
+    j.cfg.setValue("analise/modelo", modelo)
+    filtrar(j)
+    if not getattr(j, "proj", None) or CC.modelo(j.proj.sap) == modelo:
+        return
+    CC.definir_modelo(j.proj.sap, modelo)
+    j.proj.atualizar()
+    j.modificado = True
+    j.log(f"Modelo de análise: {CC.MODELOS[modelo]}" + (" — as barras viram cascas pelas superfícies médias do "
+                                                        "perfil; motor: solver interno" if modelo == "cascas" else ""))
+    j.desenhar()
+
+
+def sincronizar(j) -> None:
+    """Projeto carregado: o combo mostra o do arquivo; modelo novo (sem arquivo) começa com o da janela."""
+    if not hasattr(j, "cb_modelo") or not getattr(j, "proj", None):
+        return
+    m = j.proj.sap
+    if CC.K_MODELO not in (m.verificacao or {}) and not j.proj.arquivo.exists() and not m.barras:
+        if str(j.cfg.value("analise/modelo", "barras")) == "cascas":
+            CC.definir_modelo(m, "cascas")
+    j.cb_modelo.blockSignals(True)
+    j.cb_modelo.setCurrentIndex(max(0, j.cb_modelo.findData(CC.modelo(m))))
+    j.cb_modelo.blockSignals(False)
+    filtrar(j)
+
+
+def abrir_config(j, exec_: bool = False):
+    """Configurar cascas… (painel não modal)."""
+    if not getattr(j, "proj", None):
+        return None
+    from interface.casca_config_ui import DialogoCascas
+    d = getattr(j, "dlg_cascas", None)
+    if d is None:
+        d = j.dlg_cascas = DialogoCascas(j)
+    d.recarregar()
+    if exec_:
+        d.exec()
+    else:
+        d.show()
+        d.raise_()
+    return d

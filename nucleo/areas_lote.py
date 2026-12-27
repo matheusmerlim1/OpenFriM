@@ -151,7 +151,7 @@ def k_cascas_modelo(mod, cascas: list) -> list:
     out = [None] * len(cascas)
     grupos: dict = {}
     for i, c in enumerate(cascas):
-        if len(c["nos"]) == 4:
+        if len(c["nos"]) == 4 and not (c.get("fina") or c.get("exc") or c.get("giro")):   # casca_formulacao
             grupos.setdefault((float(c["E"]), float(c["nu"]), float(c["t"]), c["tipo"]), []).append(i)
     for (E, nu, t, tipo), idx in grupos.items():
         P = X[np.array([[n - 1 for n in cascas[i]["nos"]] for i in idx])]
@@ -160,5 +160,9 @@ def k_cascas_modelo(mod, cascas: list) -> list:
     for i, c in enumerate(cascas):
         if out[i] is None:
             xyz = X[[n - 1 for n in c["nos"]]]
-            out[i] = AR.k_casca(xyz, c["E"], c["nu"], c["t"], c["tipo"])
+            if c.get("fina") or c.get("exc") or c.get("giro"):
+                from .casca_formulacao import k_elemento
+                out[i] = k_elemento(xyz, c)
+            else:
+                out[i] = AR.k_casca(xyz, c["E"], c["nu"], c["t"], c["tipo"])
     return out

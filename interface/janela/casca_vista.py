@@ -1,0 +1,77 @@
+"""Ver malha (pedido de 27/dez, como o "Mostrar malha" do SOLIDWORKS Simulation): arestas dos elementos de casca da
+malha de análise (cinza; vermelho = elemento ruim pela razão de aspecto/jacobiano), nós das cascas, e a malha das
+barras (elementos em azul, nós de junta em preto e intermediários em azul), com a legenda das contagens e da
+qualidade (nucleo/casca_malha). Liga/desliga pelo botão; só na tela (as figuras do relatório não levam: so_tela)."""
+from __future__ import annotations
+
+import numpy as np
+
+COR_CASCA, COR_RUIM, COR_BARRA, COR_JUNTA = "#37474f", "#d32f2f", "#1565c0", "#000000"
+
+
+def ligado(j) -> bool:
+    a = getattr(j, "ac_ver_malha", None)
+    return bool(a is not None and a.isChecked())
+
+
+def dados(j):
+    """Dados da malha da combinação da vista (None sem projeto/combinação ou se a malha não monta)."""
+    if not getattr(j, "proj", None) or not j.proj.combos:
+        return None
+    from nucleo import casca_malha as CM
+    combo = j.cb_combo.currentText() if j.cb_combo.currentText() in j.proj.combos else j.proj.combos[0]
+    try:
+        return CM.dados(j.proj, combo)
+    except Exception:  # noqa: BLE001 — modelo incompleto: a vista continua; o log diz
+        from nucleo import registro_erros as R
+        R.anotar("ver malha")
+        return None
+
+
+def desenhar(j, pl) -> str | None:
+    """Desenha a malha na vista (pl) quando ligado; devolve o texto da legenda (None = nada desenhado)."""
+    if not ligado(j) or j.so_tela(pl):
+        return None
+    import pyvista as pv
+    d = dados(j)
+    if d is None:
+        return None
+    from nucleo import casca_malha as CM
+    P = np.asarray(d["pontos"], float)
+    q = np.asarray(d["quads"], int)
+    if len(q):
+        faces = np.hstack([np.full((len(q), 1), 4), q]).ravel()
+        malha = pv.PolyData(P, faces=faces)
+        pl.add_mesh(malha, style="wireframe", color=COR_CASCA, line_width=1, pickable=False, name="ver_malha_casca")
+        ruins = (d["ar"] > CM.AR_RUIM) | (d["jac"] < CM.JAC_RUIM)
+        if ruins.any():
+            r = q[ruins]
+            pl.add_mesh(pv.PolyData(P, faces=np.hstack([np.full((len(r), 1), 4), r]).ravel()), color=COR_RUIM,
+                        opacity=0.6, pickable=False, name="ver_malha_ruins")
+        nos = np.unique(q.reshape(-1))
+        pl.add_mesh(pv.PolyData(P[nos]), color=COR_CASCA, point_size=4, render_points_as_spheres=True,
+                    pickable=False, name="ver_malha_nos_casca")
+    E = np.asarray(d["barras"], int)
+    if len(E):
+        pl.add_mesh(j._linhas(P, E), color=COR_BARRA, line_width=3, pickable=False, name="ver_malha_barras")
+        inter = np.setdiff1d(d["nos_barra"], d["juntas"])
+        if len(inter):
+            pl.add_mesh(pv.PolyData(P[inter]), color=COR_BARRA, point_size=7, render_points_as_spheres=True,
+                        pickable=False, name="ver_malha_nos_barra")
+        if d["juntas"]:
+            pl.add_mesh(pv.PolyData(P[list(d["juntas"])]), color=COR_JUNTA, point_size=9,
+                        render_points_as_spheres=True, pickable=False, name="ver_malha_juntas")
+    txt = CM.resumo(d)
+    pl.add_text(txt, position="upper_right", font_size=9, color="#263238", name="ver_malha_legenda")
+    return txt
+
+
+def alternar(j, on: bool) -> None:
+    """Botão Ver malha: liga/desliga e registra no log a contagem."""
+    j.cfg.setValue("vista/ver_malha", "1" if on else "0")
+    if on:
+        d = dados(j)
+        if d is not None:
+            from nucleo import casca_malha as CM
+            j.log(CM.resumo(d).replace("\n", " · "))
+    j.desenhar()

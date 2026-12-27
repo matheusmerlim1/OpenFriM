@@ -131,7 +131,8 @@ class DialogoAnalise(QDialog):
         from interface.dicas_analise import aplicar as _dicas
         _dicas(self.cb_analise)                                  # o que é cada análise e quando usar
         self.cb_motor = QComboBox()
-        for k, nome in motores_instalados().items():
+        from nucleo.casca_config import modelo as _modelo, motores as _motores
+        for k, nome in _motores(_modelo(proj.sap), motores_instalados()).items():   # Cascas: só o interno
             self.cb_motor.addItem(nome, k)
         self.cb_motor.setCurrentIndex(max(0, self.cb_motor.findData(motor)))
         _dicas(self.cb_motor, motor=True)                       # o que é cada motor e quando usar

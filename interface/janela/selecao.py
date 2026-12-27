@@ -213,6 +213,8 @@ class SelecaoMixin:
             return
         m = self.proj.sap
         self.cc_desenhar(pl)                                    # painel de cargas e Conferir entradas (17/dez)
+        from interface.janela.casca_vista import desenhar as _ver_malha
+        _ver_malha(self, pl)                                    # Ver malha (27/dez; só na tela)
         self.ic_desenhar(pl)                                    # Içamento: olhais, CG, gancho e lingas (18/dez)
         if self.so_tela(pl):
             return

@@ -59,19 +59,24 @@ def _barra_por_dentro(linhas, P, c, B, furos) -> bool:
 
 
 def malhas_areas(m, tamanho: float, tipo_de) -> tuple[dict, set]:
-    """{área: {"pts": (n, 3) coordenadas SAP, "elem": [(a, b, c, d)]}} das áreas com rigidez, e as juntas do modelo
+    """Em CASCAS o tamanho da área pode vir do ajuste próprio (nucleo.casca_config.tamanho_area).
+    {área: {"pts": (n, 3) coordenadas SAP, "elem": [(a, b, c, d)]}} das áreas com rigidez, e as juntas do modelo
     que viraram nó de alguma malha (entram na análise como ligadas)."""
+    from nucleo.casca_config import tamanho_area
     out, usadas = {}, set()
     for k, a in sorted(m.areas.items()):
         if tipo_de(a) not in AR.COM_RIGIDEZ:
             continue
         P = AR.cantos(m, k)
+        if a.get("perfil"):                    # casca de perfil (nucleo/casca_conversao): já é o elemento da malha
+            out[k] = {"pts": P, "elem": [(0, 1, 2, 3)]}
+            continue
         c, e1, e2, e3 = AR.plano(P)
         B = np.array([e1, e2]).T
         furos = [np.asarray(f, float) for f in a.get("furos", []) or []]
         linhas, pontos, juntas = _no_plano(m, P, c, e3, furos)
         usadas |= set(juntas)
-        tam = float(a.get("malha") or 0.0) or tamanho        # tamanho próprio da chapa (controle de malha)
+        tam = tamanho_area(m, k, a, tamanho)               # tamanho próprio da chapa (controle de malha)
         if len(P) == 4 and not furos and not pontos and not _barra_por_dentro(linhas, P, c, B, furos):
             pts, elem = AR.malha(P, tam)
         else:
