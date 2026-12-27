@@ -19,11 +19,8 @@ def _montar_esparsa(ndof: int, blocos: list, mod: Modelo, fator: float = 1e5, ex
     K = coo_matrix((V, (I, J)), shape=(ndof, ndof)).tocsr()
     if extra is not None:
         K = K + extra
-    from .areas import penalidade_esparsa              # diafragma/corpo por penalidade, esparsa (erros-28)
-    d0 = K.diagonal().copy() if getattr(mod, "restricoes_lin", None) else None
-    for nos, eqs in getattr(mod, "restricoes_lin", None) or []:
-        pen = getattr(eqs, "esparsa", penalidade_esparsa)       # constraint de terceiros: a sua (erros-31)
-        K = pen(K, nos, eqs, fator, d0)                         # d0: a mesma diagonal para todos os grupos
+    if getattr(mod, "restricoes_lin", None):           # diafragma/corpo por penalidade, esparsa (erros-28)
+        K = _penalidades(K, mod.restricoes_lin, fator, K.diagonal().copy())
     if getattr(mod, "vinculos", None):
         d = np.abs(K.diagonal())
         pi, pj, pv = [], [], []
@@ -43,6 +40,31 @@ def _montar_esparsa(ndof: int, blocos: list, mod: Modelo, fator: float = 1e5, ex
     from .sapatas_molas import triplas
     mi, mj, mv = triplas(mod)                            # molas de apoio (sapatas, 22/dez)
     return K + coo_matrix((mv, (mi, mj)), shape=(ndof, ndof)).tocsr() if mv else K
+
+
+def _penalidades(K, grupos, fator: float, d0):
+    """K + a penalidade de cada grupo (areas.penalidade_esparsa; d0 = a mesma diagonal para todos), na ordem dos
+    grupos. r52: grupos seguidos sem GDL em comum são somados entre si antes e vão a K numa soma só — cada termo de K
+    recebe as mesmas parcelas na mesma ordem (bit a bit a soma grupo a grupo); eram ~90 cópias da K inteira no galpão
+    em cascas (45 312 cascas: 3,3 → ~0,1 s). Constraint de terceiros (eqs.esparsa, erros-31): a sua, sozinha."""
+    from .areas import penalidade_csr
+    lote, gdl = None, set()
+    for nos, eqs in grupos:
+        pen = getattr(eqs, "esparsa", None)
+        if pen is not None:
+            if lote is not None:
+                K, lote, gdl = K + lote, None, set()
+            K = pen(K, nos, eqs, fator, d0)
+            continue
+        A = penalidade_csr(K.shape, d0, nos, eqs, fator)
+        if A is None:
+            continue
+        g = {6 * (nos[i] - 1) + k for e in eqs for i, k, _ in e}
+        if lote is not None and not gdl.isdisjoint(g):
+            K, lote, gdl = K + lote, None, set()
+        lote = A if lote is None else lote + A
+        gdl |= g
+    return K if lote is None else K + lote
 
 
 def _resolver(K: np.ndarray, F: np.ndarray) -> np.ndarray:

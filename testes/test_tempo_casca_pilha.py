@@ -127,3 +127,30 @@ def test_portico_em_cascas_igual_a_conta_de_um_por_vez(tmp_path, monkeypatch):
     antes = rodar("antes")
     _limpar()
     assert len(novo) > 500 and np.array_equal(novo, antes)
+
+
+def test_penalidades_juntas_iguais_grupo_a_grupo():
+    """solver_montagem._penalidades (grupos sem GDL em comum somados antes) = K + penalidade_esparsa de cada grupo
+    na ordem, bit a bit (dados, índices e ponteiros da CSR) — com nós em dois grupos e constraint de terceiros."""
+    from scipy.sparse import eye, random as sprandom
+    from nucleo import solver_montagem as SM
+
+    class Terceiro(list):
+        def esparsa(self, K, nos, eqs, fator, d0):
+            return AR.penalidade_esparsa(K, nos, eqs, fator * 0.5, d0)
+    r = np.random.default_rng(9)
+    n = 40
+    K = sprandom(6 * n, 6 * n, density=0.05, random_state=1, format="csr")
+    K = (K + K.T + eye(6 * n) * 10).tocsr()
+    grupos = []
+    for k in range(25):
+        nos = [int(x) for x in r.choice(np.arange(1, n + 1), 3, replace=False)]
+        eqs = [[(0, g, 1.0), (i, g, -r.uniform(0.5, 2.0))] for i in (1, 2) for g in range(6)]
+        grupos.append((nos, Terceiro(eqs) if k == 7 else eqs))
+    d0 = K.diagonal().copy()
+    ref = K
+    for nos, eqs in grupos:
+        ref = getattr(eqs, "esparsa", AR.penalidade_esparsa)(ref, nos, eqs, 1e5, d0)
+    novo = SM._penalidades(K, grupos, 1e5, d0)
+    for a in ("data", "indices", "indptr"):
+        assert np.array_equal(getattr(novo, a), getattr(ref, a)), a

@@ -172,11 +172,18 @@ def penalizar(K: np.ndarray, nos: list[int], eqs, fator: float = 1e5, diag=None)
 def penalidade_esparsa(K, nos: list[int], eqs, fator: float = 1e5, diag=None):
     """penalizar para a K esparsa (erros-28): a mesma k·c·cᵀ de cada equação (d = diagonal de K antes do grupo), em
     CSR para somar — com diafragma/corpo o solver não precisa mais da K densa nos modelos grandes."""
-    from scipy.sparse import coo_matrix
     # diag = a de K antes de TODOS os grupos (27/dez): com a do grupo anterior, um nó em dois grupos (junta de duas
     # barras em casca, dois corpos rígidos) recebia penalidade sobre penalidade (1e5 × 1e11…) e a solução perdia o
     # equilíbrio (reações 15–70 % acima da carga)
-    d = np.maximum(np.abs(K.diagonal() if diag is None else diag), 1.0)
+    A = penalidade_csr(K.shape, K.diagonal() if diag is None else diag, nos, eqs, fator)
+    return K if A is None else K + A
+
+
+def penalidade_csr(forma, diag, nos: list[int], eqs, fator: float = 1e5):
+    """A CSR k·c·cᵀ de penalidade_esparsa (sem somar a K; None sem equação) — r52: o solver junta os grupos sem nó
+    em comum numa soma só (solver_montagem._penalidades)."""
+    from scipy.sparse import coo_matrix
+    d = np.maximum(np.abs(diag), 1.0)
     teto = inclinado(eqs)
     I, J, V = [], [], []
     for e in eqs:
@@ -187,8 +194,8 @@ def penalidade_esparsa(K, nos: list[int], eqs, fator: float = 1e5, diag=None):
         J.append(np.tile(idx, len(idx)))
         V.append((kp * np.outer(c, c)).ravel())
     if not V:
-        return K
-    return K + coo_matrix((np.concatenate(V), (np.concatenate(I), np.concatenate(J))), shape=K.shape).tocsr()
+        return None
+    return coo_matrix((np.concatenate(V), (np.concatenate(I), np.concatenate(J))), shape=forma).tocsr()
 
 
 def nodais_uniforme(P: np.ndarray, elem, q_vetor) -> np.ndarray:
