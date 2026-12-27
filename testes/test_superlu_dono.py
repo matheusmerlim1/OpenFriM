@@ -60,12 +60,12 @@ def test_erro_do_splu_sobe():
 
 @pytest.mark.skipif(sys.platform != "win32", reason="memória reservada medida pela API do Windows")
 def test_fatoracao_de_outra_thread_devolve_a_memoria():
-    A = _laplaciano(34)
+    A = _laplaciano(32)        # tempo r45: 34³ × 3 rodadas (~9 s) → 32³ × 2 (~5 s); splu direto ainda prende ~470 MB
 
     def rodadas(fatorar):
         gc.collect()
         antes = _reservada_mb()
-        for _ in range(3):
+        for _ in range(2):
             caixa = []
             t = threading.Thread(target=lambda: caixa.append(fatorar(A, **OPC)))
             t.start()
