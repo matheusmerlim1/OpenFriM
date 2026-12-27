@@ -11,6 +11,9 @@ blas_threads.limitar()
 if os.environ.get("TESTE_SAP2000") != "1":
     os.environ["OPENSEES_SEM_SAP"] = "1"
 # a biblioteca de perfis do SOLIDWORKS importada nesta máquina não entra nos testes (resultado igual em toda máquina)
+# r50: testes sem anti-aliasing — com MSAA (8 no programa; também 2 e 4, menos) cada desenho da mesma cena varia ±1 nos
+# pixels de borda (interface/msaa.py); sem ele duas renderizações iguais dão PNG iguais byte a byte
+os.environ.setdefault("OPENFRIM_MSAA_AMOSTRAS", "0")
 os.environ["OPENFRIM_PERFIS_SW"] = os.path.join(os.path.dirname(__file__), "_sem_perfis_sw")
 # configurações da janela (QSettings) num .ini temporário — os testes não gravam no registro do usuário
 # r43: as três numa pasta só da sessão, com o PID, apagada na saída; antes eram três pastas por sessão que nunca
