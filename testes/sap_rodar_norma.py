@@ -162,6 +162,9 @@ def _filho(s2k, saida, codigo, metodo, combo, flamb="", pdelta="", oapi=""):
             for k, nome in (("FORCAS", "ELEMENT FORCES - FRAMES"), ("DESLOC", "JOINT DISPLACEMENTS"),
                             ("REACOES", "JOINT REACTIONS")):
                 T[k] = [x for x in s.tabela(nome) if x.get("OutputCase") in casos]
+            if oapi:                                        # casca-2: tabelas de resultado pedidas (tensões de área)
+                from testes.sap_oapi_extra import tabelas_resultado
+                tabelas_resultado(s, oapi, T, casos)
             if flamb:
                 T["FLAMB"] = [x for x in s.tabela("BUCKLING FACTORS") if x.get("OutputCase") == "OF_FLAMB"]
                 if flamb == "modos":                        # erros-26: deslocamentos dos modos (nós do .$2k)

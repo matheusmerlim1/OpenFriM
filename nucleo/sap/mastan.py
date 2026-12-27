@@ -127,6 +127,8 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
     ligados |= {j for a in m.areas.values() if _tipo_area(m, a) in AR.COM_RIGIDEZ for j in a["nos"]}
     if getattr(m, "casca_convertido", False):         # barras em cascas: a junta liga pelo corpo rígido das pontas
         ligados |= {j for a in m.areas.values() if _tipo_area(m, a) in AR.RESTRICAO for j in a["nos"]}
+        from nucleo.casca_rotulas import juntas as _juntas_rotula
+        ligados |= _juntas_rotula(m)                 # rótula da barra em casca: junta ↔ nó mestre (molas)
     ligados |= juntas_malha
     rep = {j: j for j in m.juntas}                   # link rígido de comprimento nulo: os dois nós viram um só
 
@@ -164,6 +166,9 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
     _molas_no(m, mod, mapa)
     LM.aplicar(m, mod, mapa, lks_mola)
     LM.aplicar_entre(m, mod, mapa, lks_par)
+    if getattr(m, "casca_rotulas", None):           # rótula/liberação da barra em casca (nucleo/casca_rotulas)
+        from nucleo.casca_rotulas import aplicar as _rotulas_casca
+        _rotulas_casca(m, mod, mapa)
     for k, gdl in links_vinc:                        # link de comprimento nulo que não prende tudo: GDL iguais
         lk = m.links[k]
         mod.vinculos.append((mapa["juntas"][lk["i"]], mapa["juntas"][lk["j"]], gdl))

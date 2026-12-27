@@ -117,6 +117,10 @@ def limpar() -> None:
 
 def esforcos_colunas(msap, mapa, res) -> tuple[dict, dict]:
     """(estrutura, colunas P V2 V3 T M2 M3 em kN e kN·m) da tabela de esforços — a mesma conta de antes, em lote."""
+    cb = mapa.get("casca_barras")
+    if cb and any(f in cb and f not in mapa["barras"] for f in msap.barras):   # análise em CASCAS: integrados
+        from .casca_esforcos import colunas
+        return colunas(msap, mapa, res, esforcos_colunas)
     est = _estrutura(msap, mapa)
     F = np.array(res.esforcos, float)[est["el"]]
     m = est["meio"]
