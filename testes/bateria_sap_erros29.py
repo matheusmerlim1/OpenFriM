@@ -19,6 +19,8 @@ OW1_360 = [(1, 35, 300.0), (5, 35, 300.0), (6, 43, 0.5), (3, 29, 1.3), (3, 30, 1
 OW1_ASD = [(1, 24, 300.0), (5, 24, 300.0), (6, 24, 200.0)]
 OW_CAP_360 = [(2, 37, 400e3), (4, 39, 50e6), (6, 40, 8e6), (7, 38, 600e3)]
 OW_CAP_ASD = [(2, 25, 100.0), (4, 27, 120.0), (6, 28, 150.0)]
+# erros-29 (2): Cb com XLMinor < 1 (ASD 89 / API): só XLMinor no pilar 1 e na viga 8, só XLMajor no pilar 3
+OW_XL_ASD = [(1, 18, 0.6), (8, 18, 0.8), (3, 17, 0.7)]
 CONTROLE = {"controle_360": "AISC 360-16", "controle_360_22": "AISC 360-22", "controle_asd89": "AISC-ASD89",
             "controle_api": "API RP2A-WSD2014"}
 
@@ -72,9 +74,9 @@ if __name__ == "__main__":
             out[n] = sap_oapi(cod, {"sondar_overwrite": ["1", 1, 50]})
             saida.write_text(json.dumps(out, ensure_ascii=False, indent=0), encoding="utf-8")
             continue
-        if n.startswith(("ow1_", "cap_")):                 # sobrescritas pela OAPI no pórtico (sem tabela no .$2k)
+        if n.startswith(("ow1_", "cap_", "xl_")):                 # sobrescritas pela OAPI no pórtico (sem tabela no .$2k)
             cod = CONTROLE["controle_" + n.split("_", 1)[1]]
-            ow = {"ow1": OW1_360 if cod.startswith("AISC 360") else OW1_ASD,
+            ow = {"ow1": OW1_360 if cod.startswith("AISC 360") else OW1_ASD, "xl": OW_XL_ASD,
                   "cap": OW_CAP_360 if cod.startswith("AISC 360") else OW_CAP_ASD}[n.split("_")[0]]
             out[n] = sap_oapi(cod, {"overwrite_aco": [[str(f), it, v] for f, it, v in ow]})
             saida.write_text(json.dumps(out, ensure_ascii=False, indent=0), encoding="utf-8")

@@ -127,6 +127,32 @@ def codigo_s2k(m) -> str:
     return lido or "AISC 360-16"
 
 
+def cb_asd_trecho(xs, m3s, L: float, xl: float, api: bool = False) -> float:
+    """F1.3 no trecho destravado XLMinor·L CENTRADO no meio da barra (sobrescrita XLMinor < 1 do SAP2000; erros-29,
+    medido no SAP2000 26: pilar com XLMinor 0,6 → Cb 2,074 → 1,790; viga com XLMinor 0,5 e o máximo dentro → 1,0):
+    momentos interpolados nas pontas do trecho e as estações de dentro. API RP 2A: 1,0 (o SAP2000 26 dá Cb = 1 com
+    XLMinor < 1 — o mesmo pilar 1,0 na API e 1,790 na ASD 89; a favor da segurança)."""
+    if api:
+        return 1.0
+    import numpy as np
+    from .asd89 import _cb_asd
+    xs, ms = np.asarray(xs, float), np.asarray(m3s, float)
+    o = np.argsort(xs, kind="stable")
+    xs, ms = xs[o], ms[o]
+    a, b = L * (1 - xl) / 2, L * (1 + xl) / 2
+    dentro = (xs > a) & (xs < b)
+    pts = [{"x": a, "M3": float(np.interp(a, xs, ms))}] + \
+        [{"x": float(x), "M3": float(m)} for x, m in zip(xs[dentro], ms[dentro])] + \
+        [{"x": b, "M3": float(np.interp(b, xs, ms))}]
+    return _cb_asd(pts)
+
+
+def xl_cb(ow: dict, asd: bool) -> float:
+    """Fração do trecho do Cb sobrescrita (XLLTB na AISC 360; XLMinor na ASD 89/API, sem XLLTB — erros-29); 1,0 sem."""
+    v = ow.get("XLMinor" if asd else "XLLTB", 1.0)
+    return v if 0 < v < 1 else 1.0
+
+
 def linhas_s2k(m, F) -> list[tuple[str, list[dict]]]:
     """[(tabela, [linhas])] para gravar de volta no .$2k (Frame com o nome do SAP2000)."""
     out = []
