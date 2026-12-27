@@ -176,12 +176,15 @@ def matrizes(mod, N: np.ndarray, lote: bool = True, est=None, travados=None, int
         from .solver_rapido import matrizes_flambagem
         K, KG, livre = matrizes_flambagem(mod, N, est)
     else:
-        from .solver_montagem import _montar
-        K, _, _, cache = _montar(mod, None)
-        KG = np.zeros_like(K)
-        for e, b in enumerate(mod.barras):
-            _, _, _, T, dofs = cache[e]          # sem a torção: sem a rigidez ao empenamento (Cw) ela daria λ baixo
-            KG[np.ix_(dofs, dofs)] += T.T @ S._kg_barra(mod, b, N[e], torcao=False) @ T
+        from .solver_montagem import _montar, esparsa_2a
+        if esparsa_2a(mod):                      # erros-31: com diafragma/corpo/casca era sempre densa
+            K, KG, _, cache = _montar(mod, N, True)
+        else:
+            K, _, _, cache = _montar(mod, None)
+            KG = np.zeros_like(K)
+            for e, b in enumerate(mod.barras):
+                _, _, _, T, dofs = cache[e]      # sem a torção: sem a rigidez ao empenamento (Cw) ela daria λ baixo
+                KG[np.ix_(dofs, dofs)] += T.T @ S._kg_barra(mod, b, N[e], torcao=False) @ T
         livre = ~np.array([r for no in mod.nos for r in no.restricao])
         livre &= ~S._sem_rigidez(mod, K, livre)
     from .links_pdelta import somar as _links_pdelta

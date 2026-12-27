@@ -106,7 +106,17 @@ def resolver_1a(mod: Modelo, tipo: str = "1a-elastica") -> Resultados:
 
 
 
-def _montar(mod: Modelo, forcas_normais: np.ndarray | None):
+def esparsa_2a(mod: Modelo) -> bool:
+    """2ª ordem e flambagem da montagem barra a barra em matriz esparsa (erros-31: com diafragma/corpo/casca eram
+    sempre densas — memória n²)? Acima de GDL_ESPARSO e sem mola na ponta (flambagem_molas.estender é densa)."""
+    from .solver_molas_ponta import tem
+    return 6 * len(mod.nos) > GDL_ESPARSO and not tem(mod)
+
+
+def _montar(mod: Modelo, forcas_normais: np.ndarray | None, esparsa: bool = False):
+    """(K, KG, F, cache) barra a barra; esparsa=True: K pela _montar_esparsa (a da 1ª ordem esparsa) e KG em CSR."""
+    if esparsa:
+        return _montar_csr(mod, forcas_normais)
     n = len(mod.nos)
     K = np.zeros((6 * n, 6 * n))
     KG = np.zeros((6 * n, 6 * n))
@@ -125,6 +135,42 @@ def _montar(mod: Modelo, forcas_normais: np.ndarray | None):
     _areas(mod, K)
     _vinculos(mod, K)
     return K, KG, F, cache
+
+
+def _montar_csr(mod: Modelo, forcas_normais: np.ndarray | None):
+    from scipy.sparse import coo_matrix
+    from . import solver_casca_cache as CC
+    ndof = 6 * len(mod.nos)
+    F = np.array([c for no in mod.nos for c in no.carga], dtype=float)
+    cache, blocos, gi, gv = [], [], [], []
+    for e, b in enumerate(mod.barras):
+        k, f, T, L = dados_barra(mod, b)
+        dofs = np.r_[6 * (b.ni - 1):6 * b.ni, 6 * (b.nj - 1):6 * b.nj]
+        blocos.append((dofs, T.T @ k @ T))
+        F[dofs] -= T.T @ f
+        kg = np.zeros((12, 12))
+        if forcas_normais is not None:
+            kg = _kg_barra(mod, b, forcas_normais[e], torcao=False)
+            gi.append(dofs)
+            gv.append((T.T @ kg @ T).ravel())
+        cache.append((k, kg, f, T, dofs))
+    K = _montar_esparsa(ndof, blocos, mod, extra=CC.cascas_esparsa(mod, ndof))
+    I = np.concatenate([np.repeat(d, 12) for d in gi]) if gi else np.zeros(0, int)
+    J = np.concatenate([np.tile(d, 12) for d in gi]) if gi else np.zeros(0, int)
+    KG = coo_matrix((np.concatenate(gv) if gv else np.zeros(0), (I, J)), shape=(ndof, ndof)).tocsr()
+    return K, KG, F, cache
+
+
+def _resolver_livre(Kt, F: np.ndarray, d: np.ndarray, livre: np.ndarray) -> np.ndarray:
+    """d nos GDL livres de Kt·d = F (densa: _resolver; esparsa: LU esparsa)."""
+    if isinstance(Kt, np.ndarray):
+        return _resolver(Kt[np.ix_(livre, livre)], F[livre] - Kt[np.ix_(livre, ~livre)] @ d[~livre])
+    from scipy.sparse.linalg import splu
+    Kl = Kt[livre]
+    try:
+        return splu(Kl[:, livre].tocsc()).solve(F[livre] - Kl[:, ~livre] @ d[~livre])
+    except RuntimeError as e:
+        raise np.linalg.LinAlgError(str(e)) from None
 
 
 def _gdl_livres(mod: Modelo, K: np.ndarray):
@@ -149,13 +195,14 @@ def resolver_2a(mod: Modelo, tol: float = 1e-6, max_iter: int = 50) -> Resultado
     from .links_pdelta import iterar, somar
     N, d_lk = normais_medias(r1.esforcos), r1.desloc      # tração positiva; P-Δ dos links de mola (erros-27)
     nb = len(mod.barras)
+    esparsa = esparsa_2a(mod)                    # erros-31: K e KG esparsas nos modelos grandes
     for it in range(max_iter):
-        K, KG, F, cache = _montar(mod, normais(N[:nb], e_rig))
+        K, KG, F, cache = _montar(mod, normais(N[:nb], e_rig), esparsa)
         Kt = K + somar(mod, K, KG, d_lk)
         livre = _gdl_livres(mod, K)
         d = np.zeros(len(F))
         d[~livre] = pres[~livre]                 # recalques de apoio (zero nos demais GDL presos)
-        d[livre] = _resolver(Kt[np.ix_(livre, livre)], F[livre] - Kt[np.ix_(livre, ~livre)] @ d[~livre])
+        d[livre] = _resolver_livre(Kt, F, d, livre)
         esf = np.array([(k + kg) @ (T @ d[dofs]) + f for k, kg, f, T, dofs in cache])
         N_novo, d_lk = iterar(mod, K, normais_medias(esf), d)
         if len(N_novo) != len(N):
