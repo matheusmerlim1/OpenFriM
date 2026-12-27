@@ -26,6 +26,8 @@ def _projeto(tmp_path, nome, n_porticos=4, paineis=10, n_strength=3):
 
 
 def _flamb(proj, combos):
+    from nucleo import flambagem_memoria
+    flambagem_memoria.limpar()             # r56: a do outro projeto (mesmo modelo) viria da memória
     rods = proj.rodar_varias(combos, "flamb", "interno")
     assert not [r for r in rods if isinstance(r, Exception)], rods
     return rods

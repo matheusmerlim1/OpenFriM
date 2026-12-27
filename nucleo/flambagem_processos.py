@@ -35,6 +35,8 @@ TOL_LAMBDA = 1e-9               # diferença relativa de λ serial × processos 
 
 _ativo: dict = {}               # {"ex": ProcessPoolExecutor, "falhou": bool} do lote corrente
 _trava = threading.Lock()
+_ks: dict = {}                  # {chave: K} lembradas no lote corrente (_chave_k)
+_seq = [0]
 _picos: list = []               # pico de memória reservada (MB) de cada tarefa do último lote
 
 
@@ -81,10 +83,25 @@ def _aquecer() -> tuple[int, str | None]:
     return os.getpid(), os.environ.get("OPENBLAS_NUM_THREADS")
 
 
-def _tarefa(K, KG, livre, n_modos: int, gdl_esparso: int):
+_K_TRAB: dict = {}              # no trabalhador: {"chave", "K"} — a K da tarefa anterior (r56)
+SEM_K = "sem-K"                 # resposta do trabalhador que não tem a K da chave: o principal manda de novo com ela
+
+
+def _tarefa(K, KG, livre, n_modos: int, gdl_esparso: int, chave_k=None):
     """No trabalhador: autovalores (a função do processo principal) → (λ, modos, pico de memória reservada MB, GDL de
-    mecanismo achados só na flambagem — voltam para o aviso, como no serial)."""
+    mecanismo achados só na flambagem — voltam para o aviso, como no serial). r56: K = None + chave_k → a K guardada
+    da tarefa anterior com a mesma chave (SEM_K se não houver); a K livre e a LU dela também ficam
+    (flambagem_fatores.no_trabalhador)."""
+    from . import flambagem_fatores as FF
     from .flambagem_esparsa import autovalores
+    if K is None:
+        if chave_k is None or _K_TRAB.get("chave") != chave_k:
+            return SEM_K
+        K = _K_TRAB["K"]
+    elif chave_k is not None:
+        _K_TRAB.clear()
+        _K_TRAB.update(chave=chave_k, K=K)
+    FF.no_trabalhador(K)
     achados: list = []
     lam, modos = autovalores(K, KG, livre, n_modos, gdl_esparso, _local=True, achados=achados)
     return lam, modos, pico_memoria_mb()[1], achados
@@ -108,6 +125,8 @@ def pool(n: int):
     finally:
         _ativo.clear()
         ex.shutdown(wait=True, cancel_futures=True)
+        with _trava:
+            _ks.clear()
 
 
 def _abrir(n: int):
@@ -167,7 +186,11 @@ def resolver(K, KG, livre, n_modos: int, gdl_esparso: int, achados: list | None 
             _ativo["falhou"] = True
         return None
     try:
-        lam, modos, pico, mec = ex.submit(_tarefa, K, KG, livre, n_modos, gdl_esparso).result()
+        ch = _chave_k(K)
+        r = ex.submit(_tarefa, None, KG, livre, n_modos, gdl_esparso, ch).result()   # r56: só a KG, se o
+        if isinstance(r, str):                                                      # trabalhador já tem a K
+            r = ex.submit(_tarefa, K, KG, livre, n_modos, gdl_esparso, ch).result()
+        lam, modos, pico, mec = r
     except (BrokenExecutor, RuntimeError, OSError):   # pool quebrado/fechado: o resto do lote em série
         if _ativo.get("ex") is ex:                     # (fechado por outro lote que terminou: não marca o novo)
             _ativo["falhou"] = True
@@ -178,6 +201,24 @@ def resolver(K, KG, livre, n_modos: int, gdl_esparso: int, achados: list | None 
     if achados is not None:
         achados.extend(mec)
     return lam, modos
+
+
+MAX_KS = 4                      # Ks lembradas no lote (a mesma Estrutura em todas as combinações: 1)
+
+
+def _chave_k(K) -> int:
+    """Chave da K no lote: nº de ordem (nunca reaproveitado) da K, que fica guardada enquanto é lembrada — o mesmo
+    objeto K (Estrutura guardada do solver_lote) nas combinações da mesma malha tem a mesma chave."""
+    with _trava:
+        for ch, k in _ks.items():
+            if k is K:
+                return ch
+        _seq[0] += 1
+        ch = _seq[0]
+        _ks[ch] = K
+        while len(_ks) > MAX_KS:
+            _ks.pop(next(iter(_ks)))
+        return ch
 
 
 def picos_mb() -> list[float]:

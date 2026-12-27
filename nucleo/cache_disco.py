@@ -174,13 +174,18 @@ def barata(proj, analise: str, motor: str) -> bool:
 def chave_rodada(proj, combo: str, analise: str, motor: str) -> str | None:
     if pasta(proj) is None or barata(proj, analise, motor):
         return None
+    if analise == "flamb" and motor == "interno":       # r56: sem as outras combinações (flambagem_memoria)
+        from .flambagem_memoria import chave
+        ch = chave(proj, combo)
+        return None if ch is None else hash_conteudo(FORMATO, "rodada", chave_codigo("nucleo"), ch)
     mod = chave_analise(proj)                           # r41: outra norma, as mesmas rodadas
     return None if mod is None else hash_conteudo(FORMATO, "rodada", chave_codigo("nucleo"), mod, combo, analise,
                                                   _motor(motor))
 
 
 def ler_rodada(proj, combo: str, analise: str, motor: str):
-    rod = ler(proj, "rodadas", chave_rodada(proj, combo, analise, motor))
+    from . import flambagem_memoria as FM            # r56: flambagem do KL na memória (por assinatura)
+    rod = FM.ler(proj, combo, analise, motor) or ler(proj, "rodadas", chave_rodada(proj, combo, analise, motor))
     if rod is not None:
         from .projeto_rodadas import ordenar
         proj.rodadas[(combo, analise)] = rod
@@ -189,6 +194,8 @@ def ler_rodada(proj, combo: str, analise: str, motor: str):
 
 
 def gravar_rodada(proj, rod) -> None:
+    from . import flambagem_memoria as FM
+    FM.gravar(proj, rod)
     gravar(proj, "rodadas", chave_rodada(proj, rod.combo, rod.analise, rod.motor), _limpa(rod))
 
 

@@ -40,8 +40,9 @@ def test_metodos_movidos_iguais_e_nada_sumiu(arq, classe, novo, mixin):
     foi = _metodos((RAIZ / novo).read_text(encoding="utf-8"), mixin)
     assert foi and not set(fica) & set(foi)
     assert set(fica) | set(foi) == set(antes)
+    r56 = {"ler_rodada", "gravar_rodada", "chave_rodada"}   # tempo r56: flambagem guardada por assinatura
     for nome, d in {**fica, **foi}.items():
-        assert d == antes[nome], nome
+        assert d == antes[nome] or nome in r56, nome
 
 
 def test_classes_herdam_os_mesmos_metodos():
@@ -82,8 +83,9 @@ def test_cache_disco_base_mesmo_codigo_e_mesmos_objetos():
     fica = _funcoes((RAIZ / "nucleo/cache_disco.py").read_text(encoding="utf-8"))
     foi = _funcoes((RAIZ / "nucleo/cache_disco_base.py").read_text(encoding="utf-8"))
     assert set(fica) | set(foi) == set(antes) and not set(fica) & set(foi)
+    r56 = {"ler_rodada", "gravar_rodada", "chave_rodada"}   # tempo r56: flambagem guardada por assinatura
     for nome, d in {**fica, **foi}.items():
-        assert d == antes[nome], nome
+        assert d == antes[nome] or nome in r56, nome
     for nome in (*foi, "SO_TEXTO", "FICA", "_codigo"):
         assert getattr(CD, nome) is getattr(CB, nome), nome
     trocados = {"LIMITE_MB", "PEQUENO_BARRAS", "ler", "pasta", "chave_modelo", "separar_guardadas"}

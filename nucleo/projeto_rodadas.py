@@ -73,7 +73,7 @@ def rodar_varias(proj, combos: list[str], analise: str, motor: str = "opensees",
     paralelo.trabalhadores threads (1/6 da RAM livre). progresso(k, total, combo) a cada uma terminada. 1ª ordem
     (interno e OpenSees): superposição dos padrões onde é exata (nucleo/superposicao); OpenSees 1ª ordem: as demais
     combinações com a mesma malha vão juntas num processo por trabalhador (nucleo/opensees_lote)."""
-    from . import cache_disco as CD
+    from . import cache_disco as CD, flambagem_memoria as FM
     from .sem_gc import sem_gc
     combos = list(combos)
     if not combos:
@@ -86,7 +86,7 @@ def rodar_varias(proj, combos: list[str], analise: str, motor: str = "opensees",
     lote = proj.__dict__.get("_em_lote", 0)
     proj.__dict__["_em_lote"] = lote + 1                 # proj.rodar não reordena enquanto as threads gravam
     try:
-        with CD.congelado(proj), sem_gc(), congelado(proj.sap):
+        with CD.congelado(proj), FM.congelada(proj), sem_gc(), congelado(proj.sap):
             guardadas, resto = CD.separar_guardadas(proj, combos, analise, motor)
             out = _rodar_varias(proj, resto, analise, motor, progresso) if resto else []
     finally:

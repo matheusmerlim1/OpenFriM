@@ -88,6 +88,15 @@ def config_real() -> dict:
 
 
 @pytest.fixture(autouse=True)
+def _esquecer_flambagem_guardada():
+    """Tempo r56: a flambagem guardada na memória por assinatura (nucleo.flambagem_memoria) vale para o processo todo
+    — um teste que troca o solver (monkeypatch) e roda o mesmo modelo não pode receber a do teste anterior."""
+    from nucleo import flambagem_memoria
+    flambagem_memoria.limpar()
+    yield
+
+
+@pytest.fixture(autouse=True)
 def _nao_tocar_config_real():
     """Nenhum teste pode mudar as configurações reais do usuário (19/dez: a lista de recentes REAL tinha arquivos
     de pastas temporárias). O teste que mudar falha aqui, com as chaves alteradas — nada é desfeito nem apagado."""

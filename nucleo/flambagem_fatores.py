@@ -7,8 +7,10 @@ simetrizada e a fatoração simétrica dela — no galpão de 9 600 GDL, ~0,25 s
 (K, GDL livres) e as outras usam: a mesma matriz e a mesma fatoração (determinística) → os mesmos λ e modos, bit a
 bit. Só na thread que abriu o bloco; teto de memória: 1/6 da RAM livre no total das LU guardadas (acima, não
 guarda: faz como antes). Tudo é solto no fim do bloco.
-No trabalhador da flambagem em processos não se guarda: cada tarefa recebe uma K nova (pickle) e guardar a LU da
-anterior subia o pico do trabalhador (~395 → 425 MB no galpão de 4 mil GDL) para ganhar ~4 %."""
+No trabalhador da flambagem em processos (r56): a K é a mesma em todas as tarefas do lote (nucleo.
+flambagem_processos manda só a chave dela depois da 1ª vez) e a K livre e a LU da tarefa anterior ficam guardadas
+(no_trabalhador) — uma por vez: o pico do trabalhador é o de uma tarefa (K, K livre, LU, KG, ARPACK), sem K velha;
+galpão de 64 mil GDL: −0,09 s (13 %) por tarefa e só a KG vai por pickle."""
 from __future__ import annotations
 
 import threading
@@ -16,6 +18,7 @@ from contextlib import contextmanager
 
 import numpy as np
 
+_trab: dict = {}                # no trabalhador: {"K", "livre": bytes, "M", "fator"} (no_trabalhador)
 _estado: dict = {}              # {"thread", "itens": {(id K, bytes livre): (K, M, fator, MB)}, "mb", "teto", "usos"}
 _trava = threading.Lock()
 
@@ -54,6 +57,8 @@ def _mb(M, fator) -> float:
 def k_livre(K, livre: np.ndarray, idx: np.ndarray, livre_sim) -> tuple:
     """(K livre simetrizada M, fator_simetrico(M) ou None): a guardada se houver (mesmo objeto K, mesmos livres)."""
     from .solver_rapido import fator_simetrico
+    if _trab.get("K") is K:
+        return _do_trabalhador(K, livre, idx, livre_sim)
     e = _estado
     if not e or e.get("thread") != threading.get_ident():
         return livre_sim(K, idx, 1.0), None
@@ -70,3 +75,33 @@ def k_livre(K, livre: np.ndarray, idx: np.ndarray, livre_sim) -> tuple:
         e["mb"] += mb
     return M, fator
 
+
+
+def no_trabalhador(K) -> None:
+    """No processo trabalhador: a K desta tarefa; a K livre e a LU guardadas valem se for a mesma K (o mesmo objeto,
+    guardado entre as tarefas); K nova solta as anteriores."""
+    if _trab.get("K") is not K:
+        _trab.clear()
+        _trab["K"] = K
+
+
+def _do_trabalhador(K, livre, idx, livre_sim) -> tuple:
+    from .solver_rapido import fator_simetrico
+    ch = np.packbits(np.asarray(livre, bool)).tobytes()
+    if _trab.get("livre") == ch:
+        _estado_trab_usos[0] += 1
+        return _trab["M"], _trab["fator"]
+    for k in ("livre", "M", "fator"):                 # a anterior sai antes da nova (uma LU por vez)
+        _trab.pop(k, None)
+    M = livre_sim(K, idx, 1.0)
+    fator = fator_simetrico(M)
+    _trab.update(livre=ch, M=M, fator=fator)
+    return M, fator
+
+
+_estado_trab_usos = [0]
+
+
+def usos_trabalhador() -> int:
+    """Quantas vezes a K livre e a LU guardadas no trabalhador foram reaproveitadas (testes)."""
+    return _estado_trab_usos[0]
