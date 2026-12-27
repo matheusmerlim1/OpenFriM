@@ -97,8 +97,8 @@ class Estrutura:
         from .carga_linear import phi
         self.phy, self.phz = phi(mat[:, 0], mat[:, 1], sec[:, 1], sec[:, 4], self.L), phi(mat[:, 0], mat[:, 1],
                                                                                          sec[:, 2], sec[:, 5], self.L)
-        self.kraw = k_local(mat[:, 0], mat[:, 1], *sec[:, :4].T, self.L, sec[:, 4], sec[:, 5], sec[:, 6], sec[:, 7],
-                            sec[:, 8])
+        self._k_args = (mat, sec)                  # r51: a kraw das estruturas com rótula é refeita quando pedida
+        self._kraw = self._k_local()
         self.grupos = {}                       # rótulas → (barras, c, Mf = kcr·krr⁻¹, Tc da kg)
         por: dict[tuple, list] = {}
         for e, r in enumerate(rel):
@@ -121,8 +121,10 @@ class Estrutura:
             self.grupos[rt] = (es, c, kcr @ krr_inv, Tc)
         base = 6 * (con[:, :2] - 1)
         self.dofs = np.concatenate([base[:, :1] + np.arange(6), base[:, 1:] + np.arange(6)], axis=1)
-        self.K = self._esparsa(girar(self.R, self.k), mod)     # r47: a kgl não fica guardada (só monta a K)
         self.ref = self._referencia(mod)
+        if por:                                  # r51 (memória): com rótulas a k é outra matriz; a kraw (só das
+            self._kraw = None                    # referências) sai antes da K — 1 152 B por elemento (~80 mil: 94 MB)
+        self.K = self._esparsa(girar(self.R, self.k), mod)     # r47: a kgl não fica guardada (só monta a K)
         self.lu = None
         self.trava = threading.Lock()
 
@@ -134,6 +136,8 @@ class Estrutura:
         from scipy.sparse import coo_matrix
         from .solver_rapido import soma_com_zeros
         d = self.dofs
+        if self.ndof < 2**31 - 1:                # r51 (memória): índices já no int32 que o scipy usaria (a COO
+            d = d.astype(np.int32)               # convertia os int64: 4 cópias de 144 índices por elemento no pico)
         K = justa(coo_matrix((kgl.ravel(), (np.repeat(d, 12, axis=1).ravel(), np.tile(d, (1, 12)).ravel())),
                              shape=(self.ndof, self.ndof)).tocsr())
         if mod is not None and getattr(mod, "vinculos", None):
@@ -155,6 +159,16 @@ class Estrutura:
         from .sapatas_molas import triplas
         mi, mj, mv = triplas(mod) if mod is not None else ([], [], [])      # molas de apoio (sapatas)
         return soma_com_zeros(K, coo_matrix((mv, (mi, mj)), shape=(self.ndof, self.ndof)).tocsr()) if mv else K
+
+    def _k_local(self) -> np.ndarray:
+        mat, sec = self._k_args
+        return k_local(mat[:, 0], mat[:, 1], *sec[:, :4].T, self.L, sec[:, 4], sec[:, 5], sec[:, 6], sec[:, 7],
+                       sec[:, 8])
+
+    @property
+    def kraw(self) -> np.ndarray:
+        """(m, 12, 12) rigidez local de cada barra antes das rótulas (sem rótula, a própria k; com, refeita: r51)."""
+        return self._kraw if self._kraw is not None else self._k_local()
 
     @property
     def kgl(self) -> np.ndarray:
