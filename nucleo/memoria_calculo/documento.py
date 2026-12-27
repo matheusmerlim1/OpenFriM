@@ -291,12 +291,26 @@ def imagens_analise(doc: _Doc, a: dict):
         r.italic = True
         r.font.size = Pt(8)
     if leg:
-        c = t.cell(0, 2)
-        if linhas > 1:
-            c = c.merge(t.cell(linhas - 1, 2))
+        c = juntar_coluna(t, 2, linhas) if linhas > 1 else t.cell(0, 2)
         c.width = Cm(2.8)
         p = c.paragraphs[0]
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
         p.add_run().add_picture(leg, width=Cm(2.6))
     _tabela_inteira(t)
     doc.legenda("Figura", f"{a['titulo']} — vistas superior, frontal, em perspectiva e isométrica")
+
+
+def juntar_coluna(t, col: int, n: int):
+    """t.cell(0, col).merge(t.cell(n - 1, col)) numa coluna ainda vazia (r49): o merge do python-docx procura a
+    extensão da junção pelas células da tabela inteira (_span_dimensions, ~1 ms por figura de análise; 160 no Word do
+    andaime) e só põe w:vMerge "restart" na de cima e "continue" (<w:vMerge/>) nas demais — o conteúdo das de baixo,
+    vazias, não muda de lugar. Mesmo XML; com alguma célula da coluna já escrita, o merge dele."""
+    from docx.oxml.simpletypes import ST_Merge
+    from docx.table import _Cell
+    tcs = [t.cell(i, col)._tc for i in range(n)]
+    if any(tc.vMerge is not None or tc.grid_span != 1 for tc in tcs) or any(not tc._is_empty for tc in tcs[1:]):
+        return t.cell(0, col).merge(t.cell(n - 1, col))
+    tcs[0].vMerge = ST_Merge.RESTART
+    for tc in tcs[1:]:
+        tc.vMerge = ST_Merge.CONTINUE
+    return _Cell(tcs[0], t)
