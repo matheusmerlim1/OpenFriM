@@ -134,17 +134,38 @@ def equacoes(pts: np.ndarray, tipo: str) -> list[list[tuple[int, int, float]]]:
     return eqs
 
 
+TETO_RAYLEIGH = 1e7          # erros-31 (1c): penalidade ≤ isto × cᵀKc/|c|⁴ (o mesmo teto dos constraints de terceiros)
+
+
+def inclinado(eqs) -> bool:
+    """Grupo com o plano INCLINADO (erros-31, 1c): a equação de giro (só GDL de rotação) tem coeficiente do nó ≠
+    mestre fora de 0/±1 — a normal e3 do diafragma não é um eixo global. Corpo e diafragma horizontal/vertical: não."""
+    return any(all(g >= 3 for _, g, _ in e) and any(i and 1e-12 < abs(v) < 1 - 1e-12 for i, _, v in e) for e in eqs)
+
+
+def _kp(d: np.ndarray, idx: np.ndarray, c: np.ndarray, fator: float, teto: bool) -> float:
+    """fator × o maior dᵢ/cᵢ² da equação (regra das áreas). Erros-31 (1c): no diafragma de plano inclinado (teto) a
+    regra sozinha ia a ~1e10 × a diagonal e a solução perdia os dígitos (diafragma de área num andar com degrau de
+    300 mm: 0,87 % fora do SAP2000 26; agora 1e-5) — aí vale o teto TETO_RAYLEIGH × Σdᵢcᵢ²/|c|⁴ dos constraints de
+    terceiros. Corpo e diafragma horizontal/vertical: a regra de antes, mesmos números."""
+    ok = np.abs(c) > 1e-12
+    termo = fator * max(float(np.max(d[idx[ok]] / c[ok] ** 2)) if ok.any() else 1.0, 1.0)
+    if not teto:
+        return termo
+    return min(termo, TETO_RAYLEIGH * float(np.sum(d[idx] * c ** 2) / np.sum(c ** 2) ** 2)) or termo
+
+
 def penalizar(K: np.ndarray, nos: list[int], eqs, fator: float = 1e5, diag=None) -> None:
     """Soma k·c·cᵀ de cada equação (nos = nº 1-based do nó para cada índice da equação); k = fator × o maior termo
     da diagonal de cada GDL da equação dividido pelo coeficiente² (erro relativo ~1/fator)."""
     d = np.maximum(np.abs(np.diag(K) if diag is None else diag), 1.0)     # diag: a de K antes de TODOS os grupos
+    teto = inclinado(eqs)
     for e in eqs:
         idx = np.array([6 * (nos[i] - 1) + g for i, g, _ in e])
         c = np.array([v for _, _, v in e])
-        ok = np.abs(c) > 1e-12
         # k·cᵢ² ≥ fator·dᵢ em todo GDL da equação (o braço Δx do giro não pode inflar a penalidade: com fator × o
         # maior termo da diagonal a laje de 4 m ficava com 1e24 e a carga sumia — teste do diafragma, 09/dez)
-        kp = fator * max(float(np.max(d[idx[ok]] / c[ok] ** 2)) if ok.any() else 1.0, 1.0)
+        kp = _kp(d, idx, c, fator, teto)
         K[np.ix_(idx, idx)] += kp * np.outer(c, c)
 
 
@@ -156,12 +177,12 @@ def penalidade_esparsa(K, nos: list[int], eqs, fator: float = 1e5, diag=None):
     # barras em casca, dois corpos rígidos) recebia penalidade sobre penalidade (1e5 × 1e11…) e a solução perdia o
     # equilíbrio (reações 15–70 % acima da carga)
     d = np.maximum(np.abs(K.diagonal() if diag is None else diag), 1.0)
+    teto = inclinado(eqs)
     I, J, V = [], [], []
     for e in eqs:
         idx = np.array([6 * (nos[i] - 1) + g for i, g, _ in e])
         c = np.array([v for _, _, v in e])
-        ok = np.abs(c) > 1e-12
-        kp = fator * max(float(np.max(d[idx[ok]] / c[ok] ** 2)) if ok.any() else 1.0, 1.0)
+        kp = _kp(d, idx, c, fator, teto)
         I.append(np.repeat(idx, len(idx)))
         J.append(np.tile(idx, len(idx)))
         V.append((kp * np.outer(c, c)).ravel())
