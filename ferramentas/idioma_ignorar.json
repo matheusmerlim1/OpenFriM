@@ -45,6 +45,7 @@
   "nucleo/sap/constantes.py",
   "nucleo/sap/leitura.py",
   "nucleo/sap/leitura_casos.py",
+  "nucleo/sap/constraints_sap.py",
   "nucleo/sap/props_sap.py",
   "nucleo/sap_api.py",
   "nucleo/sldprt/propriedades.py",

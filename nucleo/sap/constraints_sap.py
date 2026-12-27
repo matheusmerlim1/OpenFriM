@@ -27,6 +27,11 @@ def _sim(v) -> bool:
     return str(v).strip().lower() in ("yes", "true", "1")
 
 
+def _rot(v) -> str:
+    """Rótulo como o exportador o escreve (o leitor devolve 1.0 para "1")."""
+    return str(int(v)) if isinstance(v, float) and v.is_integer() else str(v)
+
+
 def ler(T: dict, rj, aviso) -> dict:
     """Tabelas do .$2k → m.constraints. Os constraints que o próprio programa grava das áreas (DIAPH<área> e
     BODY<área>, com a tabela OPENSEES INTERFACE - SECOES DE AREA) ficam com as áreas."""
@@ -35,19 +40,19 @@ def ler(T: dict, rj, aviso) -> dict:
         return {}
     proprios = set()
     if T.get("OPENSEES INTERFACE - SECOES DE AREA") is not None:
-        proprios = {f"{p}{r['Area']}" for r in T.get("CONNECTIVITY - AREA", []) for p in ("DIAPH", "BODY")}
+        proprios = {f"{p}{_rot(r['Area'])}" for r in T.get("CONNECTIVITY - AREA", []) for p in ("DIAPH", "BODY")}
     defs = {}
     for r in T.get("CONSTRAINT DEFINITIONS - BODY", []):
-        defs[str(r["Name"])] = {"tipo": "corpo", "cs": str(r.get("CoordSys", "GLOBAL")),
+        defs[_rot(r["Name"])] = {"tipo": "corpo", "cs": str(r.get("CoordSys", "GLOBAL")),
                                 "gdl": [_sim(r.get(g, "Yes")) for g in GDL]}
     for r in T.get("CONSTRAINT DEFINITIONS - DIAPHRAGM", []):
         eixo = str(r.get("Axis", "Auto")).strip()
-        defs[str(r["Name"])] = {"tipo": "diafragma", "cs": str(r.get("CoordSys", "GLOBAL")),
+        defs[_rot(r["Name"])] = {"tipo": "diafragma", "cs": str(r.get("CoordSys", "GLOBAL")),
                                 "eixo": eixo.upper() if eixo.upper() in EIXOS else "Auto",
                                 "multinivel": _sim(r.get("MultiLevel", "No"))}
     out, outros, sem_def, cs = {}, {}, set(), set()
     for r in atrib:
-        nome, tipo = str(r["Constraint"]), str(r.get("Type", ""))
+        nome, tipo = _rot(r["Constraint"]), str(r.get("Type", ""))
         if nome in proprios:
             continue
         if tipo not in ("Body", "Diaphragm"):
@@ -113,12 +118,54 @@ def _base(e3: np.ndarray) -> np.ndarray:
     return np.array([e1, np.cross(e3, e1), e3])
 
 
+TETO_RAYLEIGH = 1e7          # penalidade ≤ isto × a rigidez do modelo na direção da equação (cᵀKc/|c|² por |c|²)
+
+
+def _kp(d: np.ndarray, idx: np.ndarray, c: np.ndarray, fator: float) -> float:
+    """Penalidade de uma equação: a regra das áreas (fator × o maior dᵢ/cᵢ², areas.penalizar) com teto em
+    TETO_RAYLEIGH × Σdᵢcᵢ²/|c|⁴. Com eixos inclinados (diafragma Auto num andar com degrau: normal com 0,04 em X) um
+    cᵢ pequeno num GDL rígido levava a regra das áreas a 1e10 × a diagonal e a solução perdia os dígitos (1,9 % fora
+    do SAP2000); com eixos globais o teto não age."""
+    ok = np.abs(c) > 1e-12
+    termo = fator * max(float(np.max(d[idx[ok]] / c[ok] ** 2)) if ok.any() else 1.0, 1.0)
+    return min(termo, TETO_RAYLEIGH * float(np.sum(d[idx] * c ** 2) / np.sum(c ** 2) ** 2)) or termo
+
+
+class Equacoes(list):
+    """Equações de um constraint de terceiros: o solver usa a penalidade daqui (penalizar / esparsa) no lugar da
+    das áreas (nucleo/solver._areas, nucleo/solver_montagem._montar_esparsa)."""
+
+    @staticmethod
+    def _partes(nos, eqs, d, fator):
+        for e in eqs:
+            idx = np.array([6 * (nos[i] - 1) + g for i, g, _ in e])
+            c = np.array([v for _, _, v in e])
+            yield idx, c, _kp(d, idx, c, fator)
+
+    def penalizar(self, K: np.ndarray, nos: list[int], eqs, fator: float = 1e5, diag=None) -> None:
+        d = np.maximum(np.abs(np.diag(K) if diag is None else diag), 1.0)
+        for idx, c, kp in self._partes(nos, eqs, d, fator):
+            K[np.ix_(idx, idx)] += kp * np.outer(c, c)
+
+    def esparsa(self, K, nos: list[int], eqs, fator: float = 1e5, diag=None):
+        from scipy.sparse import coo_matrix
+        d = np.maximum(np.abs(K.diagonal() if diag is None else diag), 1.0)
+        I, J, V = [], [], []
+        for idx, c, kp in self._partes(nos, eqs, d, fator):
+            I.append(np.repeat(idx, len(idx)))
+            J.append(np.tile(idx, len(idx)))
+            V.append((kp * np.outer(c, c)).ravel())
+        if not V:
+            return K
+        return K + coo_matrix((np.concatenate(V), (np.concatenate(I), np.concatenate(J))), shape=K.shape).tocsr()
+
+
 def equacoes(P: np.ndarray, E: np.ndarray, gdl) -> list[list[tuple[int, int, float]]]:
     """Equações (eqs. 5-1 nos eixos E, linhas = eixos 1, 2, 3 em coordenadas do modelo) entre o 1º nó e cada outro,
     só com os GDL marcados (giro omitido sai também das translações). Formato de nucleo.areas.equacoes."""
     P = np.asarray(P, float)
     tr, rot = list(gdl[:3]), list(gdl[3:])
-    eqs = []
+    eqs = Equacoes()
     for j in range(1, len(P)):
         dx = E @ (P[j] - P[0])                       # Δx nos eixos do constraint
         for a in range(3):

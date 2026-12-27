@@ -225,7 +225,7 @@ def _areas(mod: Modelo, K: np.ndarray) -> None:
         np.add.at(K, (dofs[:, None], dofs[None, :]), k)        # nó repetido (triângulo) soma
     d0 = np.diag(K).copy() if restr else None          # a mesma diagonal para todos os grupos (27/dez)
     for nos, eqs in restr or []:
-        AR.penalizar(K, nos, eqs, diag=d0)
+        getattr(eqs, "penalizar", AR.penalizar)(K, nos, eqs, diag=d0)     # constraint de terceiros (erros-31)
 
 
 def _sem_rigidez(mod: Modelo, K: np.ndarray, livre: np.ndarray) -> np.ndarray:

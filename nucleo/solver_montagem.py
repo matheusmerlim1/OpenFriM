@@ -22,7 +22,8 @@ def _montar_esparsa(ndof: int, blocos: list, mod: Modelo, fator: float = 1e5, ex
     from .areas import penalidade_esparsa              # diafragma/corpo por penalidade, esparsa (erros-28)
     d0 = K.diagonal().copy() if getattr(mod, "restricoes_lin", None) else None
     for nos, eqs in getattr(mod, "restricoes_lin", None) or []:
-        K = penalidade_esparsa(K, nos, eqs, fator, d0)          # d0: a mesma diagonal para todos os grupos
+        pen = getattr(eqs, "esparsa", penalidade_esparsa)       # constraint de terceiros: a sua (erros-31)
+        K = pen(K, nos, eqs, fator, d0)                         # d0: a mesma diagonal para todos os grupos
     if getattr(mod, "vinculos", None):
         d = np.abs(K.diagonal())
         pi, pj, pv = [], [], []

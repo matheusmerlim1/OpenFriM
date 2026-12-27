@@ -1,0 +1,8 @@
+{
+ "exato": {},
+ "modelos": {
+  "{} nó(s) com constraint {} ignorado(s) (só Body e Diaphragm são representados)": "{0} nudo(s) con constraint {1} ignorado(s) (solo se representan Body y Diaphragm)",
+  "constraint(s) {} em sistema de coordenadas próprio ignorado(s) (só GLOBAL)": "constraint(s) {0} en sistema de coordenadas propio ignorado(s) (solo GLOBAL)",
+  "constraint(s) {} sem definição: todos os GDL / eixo automático": "constraint(s) {0} sin definición: todos los GDL / eje automático"
+ }
+}
