@@ -59,13 +59,15 @@ class SimbolosMixin:
             return 0
         s, desce = self._tam_apoio(set(m.restricoes))
         em_previa = self.cc_nos_em_previa()                # painel de fixação aberto: a prévia fica no lugar
-        from interface.janela.plotter_lote import memo        # figuras de um lote: a malha dos símbolos 1× só
+        from interface.janela.plotter_lote import atores, memo   # figuras de um lote: a malha dos símbolos 1× só
         from interface.simbolos_apoio import COR_SAP, simbolos_linhas
-        todas, n = memo(self, f"apoios:{s!r}:{desce!r}:{sorted(em_previa)}", m, lambda: simbolos_linhas(
+        ch = f"apoios:{s!r}:{desce!r}:{sorted(em_previa)}"
+        todas, n = memo(self, ch, m, lambda: simbolos_linhas(
             [(r, m.juntas[j] - [0, 0, desce]) for j, r in m.restricoes.items() if j in m.juntas and j not in em_previa],
             s))
-        if todas is not None:                              # como simbolos_apoio.desenhar_sap
-            pl.add_mesh(todas, color=COR_SAP, line_width=1.6, pickable=False, name="apoios")
+        if todas is not None:                              # como simbolos_apoio.desenhar_sap; r48: o ator 1× por lote
+            atores(self, pl, "apoios", (ch,), lambda: pl.add_mesh(todas, color=COR_SAP, line_width=1.6,
+                                                                  pickable=False, name="apoios"))
         return n
 
     def _pontos_fixacao(self, pl):
