@@ -70,7 +70,7 @@
   "campos {}: use {}": "fields {0}: use {1}",
   "material {} não existe": "material {0} does not exist",
   "{} não pode ser negativo": "{0} cannot be negative",
-  "Cascas: rótula/liberação na ponta das barras {} não é representada (a seção da ponta fica presa à junta por corpo rígido)": "Shells: hinge/release at the end of members {0} is not represented (the end section is tied to the joint by a rigid body)",
+  "Cascas: liberação nas duas pontas das barras {} — a casca fica sem rigidez nesse movimento (mecanismo)": "Shells: release at both ends of members {0} — the shell has no stiffness for that movement (mechanism)",
   "campo {} inválido": "invalid field {0}",
   "{} tem de ser maior que zero": "{0} must be greater than zero",
   "Cascas: padrão {}: deformação/temperatura na barra {} não entra nas cascas": "Shells: pattern {0}: strain/temperature on member {1} is not applied to the shells",

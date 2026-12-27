@@ -70,7 +70,7 @@
   "campos {}: use {}": "campos {0}: use {1}",
   "material {} não existe": "el material {0} no existe",
   "{} não pode ser negativo": "{0} no puede ser negativo",
-  "Cascas: rótula/liberação na ponta das barras {} não é representada (a seção da ponta fica presa à junta por corpo rígido)": "Cáscaras: la rótula/liberación en el extremo de las barras {0} no se representa (la sección del extremo queda unida a la junta por cuerpo rígido)",
+  "Cascas: liberação nas duas pontas das barras {} — a casca fica sem rigidez nesse movimento (mecanismo)": "Cáscaras: liberación en los dos extremos de las barras {0} — la cáscara queda sin rigidez en ese movimiento (mecanismo)",
   "campo {} inválido": "campo {0} inválido",
   "{} tem de ser maior que zero": "{0} tiene que ser mayor que cero",
   "Cascas: padrão {}: deformação/temperatura na barra {} não entra nas cascas": "Cáscaras: patrón {0}: la deformación/temperatura en la barra {1} no entra en las cáscaras",
