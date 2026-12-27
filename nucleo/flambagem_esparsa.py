@@ -152,15 +152,19 @@ def flambagem_normais(mod, N: np.ndarray, n_modos: int = 5, lote: bool = True,
     """λ e modos com os esforços normais N (tração +, um por barra da malha) — K e KG esparsas do solver_lote quando
     o modelo cabe nele; senão a montagem densa do solver (modelos pequenos com o que o lote não trata)."""
     from . import solver as S
-    return autovalores(*matrizes(mod, N, lote, travados=travados), n_modos, S.GDL_ESPARSO)
+    K, KG, livre, _dono = matrizes(mod, N, lote, travados=travados, internos=True)
+    lam, vec = autovalores(K, KG, livre, n_modos, S.GDL_ESPARSO)
+    return lam, vec[:6 * len(mod.nos)]                  # sem os GDL internos das molas (flambagem_molas)
 
 
-def matrizes(mod, N: np.ndarray, lote: bool = True, est=None, travados=None) -> tuple:
+def matrizes(mod, N: np.ndarray, lote: bool = True, est=None, travados=None, internos: bool = False) -> tuple:
     """(K, KG, livre) da flambagem com os esforços normais N (as de flambagem_normais); trechos rígidos como no
     SAP2000 (nucleo/trecho_rigido). est = a Estrutura de mod (vale só se o trecho rígido não trocar o modelo).
     travados = GDL globais do mecanismo sem carga travados na 1ª ordem (Resultados.travados, nucleo/mecanismos): saem
     dos livres também aqui — com K e KG nulas neles o problema de autovalores ficava singular ("not positive
-    definite"/"Singular matrix"; pilar com a torção livre nas duas pontas, 24/dez). Sem mecanismo: nada muda."""
+    definite"/"Singular matrix"; pilar com a torção livre nas duas pontas, 24/dez). Sem mecanismo: nada muda.
+    internos=True → (K, KG, livre, dono): barras com mola na ponta com os GDL internos no fim (nucleo/
+    flambagem_molas, erros-24); dono = nó de cada GDL interno (vazio sem mola)."""
     from . import solver as S, solver_lote as SL
     novo, N = _sem_trecho_rigido(mod, N)
     est, mod = (est if novo is mod else None), novo
@@ -176,10 +180,14 @@ def matrizes(mod, N: np.ndarray, lote: bool = True, est=None, travados=None) -> 
             KG[np.ix_(dofs, dofs)] += T.T @ S._kg_barra(mod, b, N[e], torcao=False) @ T
         livre = ~np.array([r for no in mod.nos for r in no.restricao])
         livre &= ~S._sem_rigidez(mod, K, livre)
+    dono = np.zeros(0, np.int64)
+    if internos and not (lote and SL.pode(mod)):           # mola na ponta: GDL internos (erros-24)
+        from .flambagem_molas import estender
+        K, KG, livre, dono = estender(mod, K, KG, livre, cache, N)
     if travados is not None and len(travados):
         livre = np.array(livre, bool, copy=True)
         livre[np.asarray(travados, int)] = False
-    return K, KG, livre
+    return (K, KG, livre, dono) if internos else (K, KG, livre)
 
 
 def modos_por_no(lams: np.ndarray, modos: np.ndarray, n_nos: int, n: int = 5) -> list[tuple[float, np.ndarray]]:

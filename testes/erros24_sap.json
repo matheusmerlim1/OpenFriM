@@ -1,0 +1,21 @@
+{
+ "_nota": "erros-24: molas_ptv([2]) com a liberação trocada por M2I + mola k (N·mm/rad); λ do SAP2000 26 (malha 500 mm, instância própria oculta). 1ª ordem igual ao programa; λ do SAP bate com a K_G SEM condensação da mola (42,40 / 63,32) — mesma classe da mola V3: o programa mantém o cálculo físico (decisão do usuário 27/dez)",
+ "mola_m2_lambda": {
+  "1e7": [
+   41.734412,
+   -61.807438,
+   151.345679,
+   -156.531202,
+   264.616761,
+   -378.675046
+  ],
+  "1e8": [
+   62.943325,
+   -73.33117,
+   153.604234,
+   -156.918555,
+   307.969487,
+   -387.886667
+  ]
+ }
+}
