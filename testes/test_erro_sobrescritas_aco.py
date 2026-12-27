@@ -49,12 +49,12 @@ def test_razoes_iguais_ao_sap(tmp_path, caso, nome, ow):
 
 def test_pc_com_k2_e_xl(tmp_path):
     """Pilar 1: XLMajor 0,7 × K2Major 1,4 e XLMinor 0,6 × K2Minor 1,2 → Pc 543,56 kN (sem: 456,84 kN). Com os
-    comprimentos de flexão curtos governa a torção (E4, Lz = L): o programa dá 543,36 kN (−0,04 %) — o Fe da torção
-    do SAP2000 sai como Lz = 0,9983·L (diferença de propriedade de torção do perfil, não da sobrescrita)."""
+    comprimentos de flexão curtos governa a torção (E4, Lz = L). Erros-29: era 543,36 kN (−0,04 %) — o SAP2000 usa
+    G = 11 200 ksi na E4 (test_erro_g_torcao_aisc); agora igual."""
     _, res = _verificar(_com_sobrescritas("portico", B.OW_360), tmp_path)
     d = res["1"]["detalhes"]
     assert d["compressao"]["modo"] == "E4 (torção)"
-    assert abs(d["Pc"]) == pytest.approx(SAP["360-16"]["1"]["PcComp"], rel=5e-4)
+    assert abs(d["Pc"]) == pytest.approx(SAP["360-16"]["1"]["PcComp"], rel=2e-6)
 
 
 def test_aviso_e_regravacao(tmp_path):

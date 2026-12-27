@@ -21,6 +21,10 @@ OW_CAP_360 = [(2, 37, 400e3), (4, 39, 50e6), (6, 40, 8e6), (7, 38, 600e3)]
 OW_CAP_ASD = [(2, 25, 100.0), (4, 27, 120.0), (6, 28, 150.0)]
 # erros-29 (2): Cb com XLMinor < 1 (ASD 89 / API): só XLMinor no pilar 1 e na viga 8, só XLMajor no pilar 3
 OW_XL_ASD = [(1, 18, 0.6), (8, 18, 0.8), (3, 17, 0.7)]
+# erros-29 (3): Pc com a torção (E4) governando — XL curtos e KLTB 0,6/1,0/1,5/2,0 nos quatro pilares (mesma seção)
+OW_E4 = [(f, it, 0.3) for f in (1, 2, 3, 4) for it in (18, 19)] + [(1, 25, 0.6), (2, 25, 1.0), (3, 25, 1.5),
+                                                                  (4, 25, 2.0)]
+E_E4 = 210000.0                       # e4_360_e210: G constante (AISC) ou proporcional ao E?
 CONTROLE = {"controle_360": "AISC 360-16", "controle_360_22": "AISC 360-22", "controle_asd89": "AISC-ASD89",
             "controle_api": "API RP2A-WSD2014"}
 
@@ -49,19 +53,21 @@ def sap_gravada(codigo: str, cod: str, campos: dict, ler: list) -> dict:
     return {k: v for k, v in T.items() if k.startswith(("STEEL DESIGN", "OVERWRITES", "GET_", "S2K", "LOG"))}
 
 
-def sap_oapi(codigo: str, ops: dict, nome: str = "portico") -> dict:
+def sap_oapi(codigo: str, ops: dict, nome: str = "portico", E: float | None = None) -> dict:
     """Pórtico (ou vigas do erros-28) sem tabela no .$2k e operações da OAPI (sap_oapi_extra: overwrite_aco,
     sondar_overwrite) no modelo aberto."""
     from nucleo.edicao.exportar_sap import escrever_s2k
     from testes.bateria_sap_erros28 import modelo
     from testes.sap_rodar_norma import rodar
     m = modelo(nome)
+    for mat in m.materiais.values():                   # erros-29 (3): G da E4 com outro E
+        mat["E"] = E or mat["E"]
     with tempfile.TemporaryDirectory() as t:
         t = Path(t)
         s2k = escrever_s2k(m, t / "s.$2k", limpo=True)
         (t / "o.json").write_text(json.dumps(ops))
         T = rodar(s2k, t / "out.json", codigo, "ASD", "C1", "", "", str(t / "o.json"))
-    return {k: v for k, v in T.items() if k.startswith(("STEEL DESIGN", "OVERWRITES", "SONDA", "LOG"))}
+    return {k: v for k, v in T.items() if k.startswith(("STEEL DESIGN", "OVERWRITES", "SONDA", "LOG", "PROPS"))}
 
 
 if __name__ == "__main__":
@@ -74,11 +80,12 @@ if __name__ == "__main__":
             out[n] = sap_oapi(cod, {"sondar_overwrite": ["1", 1, 50]})
             saida.write_text(json.dumps(out, ensure_ascii=False, indent=0), encoding="utf-8")
             continue
-        if n.startswith(("ow1_", "cap_", "xl_")):                 # sobrescritas pela OAPI no pórtico (sem tabela no .$2k)
-            cod = CONTROLE["controle_" + n.split("_", 1)[1]]
-            ow = {"ow1": OW1_360 if cod.startswith("AISC 360") else OW1_ASD, "xl": OW_XL_ASD,
+        if n.startswith(("ow1_", "cap_", "xl_", "e4_")):                 # sobrescritas pela OAPI no pórtico (sem tabela no .$2k)
+            cod = CONTROLE["controle_" + n.split("_")[1]]
+            ow = {"ow1": OW1_360 if cod.startswith("AISC 360") else OW1_ASD, "xl": OW_XL_ASD, "e4": OW_E4,
                   "cap": OW_CAP_360 if cod.startswith("AISC 360") else OW_CAP_ASD}[n.split("_")[0]]
-            out[n] = sap_oapi(cod, {"overwrite_aco": [[str(f), it, v] for f, it, v in ow]})
+            out[n] = sap_oapi(cod, {"overwrite_aco": [[str(f), it, v] for f, it, v in ow], "props_secao": ["P", "V"]},
+                              E=E_E4 if n.endswith("_e210") else None)
             saida.write_text(json.dumps(out, ensure_ascii=False, indent=0), encoding="utf-8")
             continue
         cod = CONTROLE[n]

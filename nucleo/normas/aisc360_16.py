@@ -23,6 +23,10 @@ from .aisc_f4 import alma_nao_compacta, flexao_f4_f5
 from .sobrescritas import cb_da_secao
 
 REEXPORTADOS = (_largura_efetiva,)                  # passo a passo (nucleo.passo.aisc) lê por aqui
+# G da cap. E (E4): o SAP2000 26 usa o G da AISC (11 200 ksi = 77 221 MPa) fixo, não E/(2(1 + ν)) do material —
+# medido no erros-29 (bateria_sap_erros29 e4_*: Fe da torção com KLTB 0,6–2,0 → G 77 221 com E 200 000 e com 210 000)
+G_AISC = 11200 * 6.894757293168361
+
 OMEGA = {"t": 1.67, "c": 1.67, "b": 1.67, "v": 1.67, "v_laminado_I": 1.50}
 PHI = {"t": 0.90, "c": 0.90, "b": 0.90, "v": 0.90, "v_laminado_I": 1.00}
 
@@ -277,7 +281,7 @@ def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estaco
                     metodo: str = "ASD", gama_m: float | None = None, edicao: int = 16, **_) -> Resultado:
     """estacoes = {combo: [{"x", "P", "V2", "V3", "T", "M2", "M3"} em N, N·mm]} → razão PMM máxima (H1-1).
     gama_m: resistência nominal ÷ γm em todos os estados-limites (DNV-OS-C101 Tab. 2), no lugar de φ/Ω."""
-    G = E / (2 * (1 + nu))
+    G = E / (2 * (1 + nu)) if gama_m else G_AISC    # AISC: 11 200 ksi como o SAP2000 (erros-29); DNV: do material
     fator = _fator(metodo, gama_m)
     if sec.forma == "Angle":                         # cantoneira simples: eixos principais (aisc_cantoneira)
         from nucleo.normas.aisc_cantoneira import verificar
@@ -338,7 +342,7 @@ def preparar_lote(sec: Secao, E, nu, Fy, L, metodo: str = "ASD", gama_m: float |
         return (0.0,) + lin[:4] + H1.NEUTRA + lin[4:], None
     if sec.forma not in ("I/Wide Flange", "Channel", "Pipe"):
         return None
-    G = E / (2 * (1 + nu))
+    G = E / (2 * (1 + nu)) if gama_m else G_AISC    # AISC: 11 200 ksi como o SAP2000 (erros-29); DNV: do material
     Pc_c, Pc_t = fator("c") * compressao(sec, E, G, Fy, L)[0], fator("t") * (Fy * sec.A)
     Mcy = fator("b") * flexao_fraca(sec, E, Fy, edicao)[0]
     if not (Pc_c and Pc_t):
