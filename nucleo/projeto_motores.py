@@ -19,6 +19,10 @@ def executar(proj, mod: Modelo, combo: str, analise: str, motor: str) -> tuple[l
             return [mod.resolver_1a()], log, avisos
         mod = mod.modelo()
     motor, avisos = CC.motor_para(mod, motor)      # U com centro de cisalhamento: PyNite/Code_Aster → interno
+    if motor != "interno" and analise in ("2a", "flamb") and getattr(mod, "links_kg", None):
+        avisos.append(f"{motor}: o modelo tem link de mola com força axial (P-Δ do link, como o SAP2000) — 2ª ordem "
+                      "e flambagem rodadas no solver interno")       # erros-27: link até o chão (mod.molas)
+        motor = "interno"
     if motor == "opensees":
         trab = proj.pasta_calculo
         passos = O.rodar(mod, analise, trab, proj._seguro(combo), secoes_sap=proj.sap.secoes)
