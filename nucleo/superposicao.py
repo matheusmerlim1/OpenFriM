@@ -28,6 +28,7 @@ Desligar (comparação): superposicao.ATIVA = False ou a variável de ambiente O
 from __future__ import annotations
 
 import os
+import threading
 
 import numpy as np
 
@@ -36,6 +37,7 @@ from nucleo import temperatura_barra as TB
 ATIVA = True                   # False = toda combinação analisada inteira (como antes de 19/dez)
 TOL_CARGA = 1e-10              # cargas da combinação × Σ fator·padrão (relativa ao maior valor do array)
 MOTORES = ("interno", "opensees")
+ADIANTAR = True                # r56: fatoração do molde numa thread durante a malha leve (adiantar)
 GIRO_ABRACADEIRAS = True       # False = modelo com abraçadeiras que giram analisado inteiro (comparação)
 
 
@@ -108,6 +110,38 @@ def leve_padrao(proj, molde: dict, nome: str):
     return MalhaLeve(molde, cg, dict(molde["mapa"]), f"padrão {nome}")
 
 
+def _restr(pr: dict, plano: bool) -> np.ndarray:
+    """GDL restritos da malha leve (pórtico plano: + UZ/RX/RY de todos os nós)."""
+    restr = pr["restr"].copy()
+    if plano:
+        for g in (2, 3, 4):
+            restr[g::6] = True
+    return restr
+
+
+def adiantar(leve, motor: str):
+    """r56: monta a estrutura e fatora a rigidez do molde numa thread enquanto as outras combinações e os padrões
+    montam a malha leve (a LU do SuperLU solta o GIL). É a MESMA conta de resolver_interno, guardada nos mesmos
+    lugares (SL.estrutura, est.lu, com as travas deles): quem chega depois espera e reaproveita — resultado bit a
+    bit. Devolve a thread (rodar espera por ela no fim) ou None (OpenSees / ADIANTAR = False)."""
+    if motor != "interno" or not ADIANTAR:
+        return None
+    from . import solver_lote as SL, solver_rapido as SR
+    from .sap.malha_leve import preparo
+    molde = leve.molde
+    pr = preparo(molde)
+    mod, restr = molde["modelo"], _restr(pr, _plano(leve))
+
+    def trabalho():
+        try:
+            SR._fatoracao(mod, SL.estrutura(mod, pr["chave"]), restr)
+        except Exception:  # noqa: BLE001 — quem precisar refaz no caminho normal (e vê o erro lá)
+            pass
+    th = threading.Thread(target=trabalho, name="openfrim-fatoracao-molde", daemon=True)
+    th.start()
+    return th
+
+
 def resolver_interno(molde: dict, pats: list, plano: bool) -> list[tuple]:
     """[(desloc, reações, esforços)] de cada padrão no solver interno: a mesma conta de solver_rapido.
     resolver_1a_arrays, com a fatoração da estrutura (guardada) e todos os padrões num só resolver."""
@@ -116,10 +150,7 @@ def resolver_interno(molde: dict, pats: list, plano: bool) -> list[tuple]:
     pr = preparo(molde)
     mod = molde["modelo"]
     est = SL.estrutura(mod, pr["chave"])
-    restr = pr["restr"].copy()
-    if plano:
-        for g in (2, 3, 4):
-            restr[g::6] = True
+    restr = _restr(pr, plano)
     livre, sem, resolve = SR._fatoracao(mod, est, restr)
     k = len(pats)
     F, D, fs = np.zeros((est.ndof, k)), np.zeros((est.ndof, k)), []
@@ -268,9 +299,12 @@ def rodar(proj, combos: list[str], motor: str, progresso=None) -> dict:
         if (AG.preparar(proj.sap) or {}).get("giram"):
             return {}
     grupos: dict = {}
+    adiantada = None
     for c in combos:
         e = elegivel(proj, c, motor)
         if e is not None:
+            if adiantada is None:
+                adiantada = adiantar(e[0], motor) or False
             plano = motor == "interno" and _plano(e[0])
             grupos.setdefault((id(e[0].molde), plano), []).append((c,) + e)
     feitos: dict = {}
@@ -288,4 +322,6 @@ def rodar(proj, combos: list[str], motor: str, progresso=None) -> dict:
                 feitos[c] = e
             if progresso:
                 progresso(len(feitos), len(combos), c)
+    if adiantada:
+        adiantada.join()
     return feitos
