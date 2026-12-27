@@ -28,8 +28,16 @@ def molas(b) -> list[tuple[int, float]]:
 
 
 def tem(mod) -> bool:
-    return any(0 < k < math.inf for b in mod.barras for lig in (b.lig_i, b.lig_j) for k in (lig.kz, lig.ky)) or \
-        any(lig.molas_ptv for b in mod.barras for lig in (b.lig_i, b.lig_j))
+    """Alguma ponta com mola (0 < k < ∞ em θz/θy, ou mola de P/V2/V3/T)? Tempo r51: um laço só, sem geradores
+    (pode() a chama 1× por combinação: andaime de 86 mil elementos 32 → 9 ms por chamada); a mesma resposta de
+    any(0 < k < ∞ …) or any(molas_ptv …) — 0 < k < ∞ ⇔ k > 0 e k ≠ ∞ (NaN: falso nos dois)."""
+    inf = math.inf
+    for b in mod.barras:
+        for lig in (b.lig_i, b.lig_j):
+            kz, ky = lig.kz, lig.ky
+            if (kz > 0 and kz != inf) or (ky > 0 and ky != inf) or lig.molas_ptv:
+                return True
+    return False
 
 
 def _grande(k: np.ndarray, rel: list[int], ms: list[tuple[int, float]]):
