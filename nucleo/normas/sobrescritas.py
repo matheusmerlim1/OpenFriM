@@ -21,8 +21,11 @@ from __future__ import annotations
 PREFIXO = "OVERWRITES - STEEL DESIGN - "
 CODIGO = {"AISC 360-16": "AISC 360-16", "AISC 360-22": "AISC 360-22",     # norma do programa → código do SAP2000
           "AISC ASD 1989": "AISC-ASD89", "API RP 2A-WSD": "API RP2A-WSD2014"}
-_360 = ("XLMajor", "XLMinor", "XLLTB", "K2Major", "K2Minor", "KLTB", "Cb", "Fy")
-_ASD = ("XLMajor", "XLMinor", "XKMajor", "XKMinor", "CmMajor", "CmMinor", "Cb", "Fy")
+# capacidades (erros-30): na 360 as nominais Pnc/Pnt/Mn3/Mn2 (o SAP2000 divide por Ω ou multiplica por φ), na ASD 89/API
+# as tensões admissíveis Fa/Ft/Fb3/Fb2 (direto) — na ordem (compressão, tração, flexão 33, flexão 22) de cap()
+CAP_360, CAP_ASD = ("Pnc", "Pnt", "Mn3", "Mn2"), ("Fa", "Ft", "Fb3", "Fb2")
+_360 = ("XLMajor", "XLMinor", "XLLTB", "K2Major", "K2Minor", "KLTB", "Cb", "Fy") + CAP_360
+_ASD = ("XLMajor", "XLMinor", "XKMajor", "XKMinor", "CmMajor", "CmMinor", "Cb", "Fy") + CAP_ASD
 APLICADOS = {"AISC 360-16": _360, "AISC 360-22": _360, "AISC-ASD89": _ASD, "API RP2A-WSD2014": _ASD}
 # AISC 360: K1/Cm só no B1 (= 1 no SAP2000), razão igual; DCLimit: o SAP2000 26 não muda a razão nem o Status (medido
 # no erros-29: DCLimit 0,5 numa viga de razão 0,679 → "No Messages" e DCLimit 0,95 na PMM DETAILS)
@@ -145,6 +148,11 @@ def cb_asd_trecho(xs, m3s, L: float, xl: float, api: bool = False) -> float:
         [{"x": float(x), "M3": float(m)} for x, m in zip(xs[dentro], ms[dentro])] + \
         [{"x": b, "M3": float(np.interp(b, xs, ms))}]
     return _cb_asd(pts)
+
+
+def cap(ow: dict, asd: bool) -> tuple:
+    """(compressão, tração, flexão 33, flexão 22) sobrescritas da barra, 0,0 = do programa (CAP_360 / CAP_ASD)."""
+    return tuple(float(ow.get(k, 0.0)) for k in (CAP_ASD if asd else CAP_360))
 
 
 def xl_cb(ow: dict, asd: bool) -> float:

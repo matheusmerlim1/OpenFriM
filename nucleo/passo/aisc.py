@@ -10,14 +10,15 @@ from nucleo.passo.base import _b, _eq, _fator_aisc, _n, _op_fator, _txt_valor
 
 def flambagem_aisc(doc, sec, E, nu, Fy, L, Cb, norma="AISC 360-16", metodo="ASD") -> dict:
     fator, txt_f, _, gm = _fator_aisc(norma, metodo)
-    G = E / (2 * (1 + nu))
+    G = E / (2 * (1 + nu)) if gm else A.G_AISC      # AISC: 11 200 ksi como a verificação e o SAP2000 (erros-29/30)
     out = {}
     Lx, Ly, Lz = sec.kx * L, sec.ky * L, sec.kz * L
     doc.par("1. Compressão — flambagem (capítulo E). K = 1; Lc = comprimento destravado de cada eixo (membro entre "
             "nós travados, como o SAP2000: XLMajor, XLMinor, XLLTB).", negrito=True)
     _eq(doc, f"L = {_n(L, 0)}'mm; L.cx = {_n(sec.kx, 3)}*L = {_n(Lx, 0)}'mm; L.cy = {_n(sec.ky, 3)}*L = "
              f"{_n(Ly, 0)}'mm; L.cz = {_n(sec.kz, 3)}*L = {_n(Lz, 0)}'mm")
-    _eq(doc, f"G = E/(2*(1 + nu)) = {_n(E, 0)}/(2*(1 + {_n(nu, 2)})) = {_n(G, 0)}'MPa")
+    _eq(doc, f"G = E/(2*(1 + nu)) = {_n(E, 0)}/(2*(1 + {_n(nu, 2)})) = {_n(G, 0)}'MPa" if gm else
+        f"G = 11200'ksi = {_n(G, 0)}'MPa")
     _eq(doc, f"L.cx/r.x = {_n(Lx, 0)}/{_n(sec.rx, 2)} = {_n(Lx / sec.rx, 1)}")
     _eq(doc, f"L.cy/r.y = {_n(Ly, 0)}/{_n(sec.ry, 2)} = {_n(Ly / sec.ry, 1)}")
     esb = max(Lx / sec.rx, Ly / sec.ry)

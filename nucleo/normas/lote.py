@@ -243,7 +243,7 @@ def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> 
         k33, k22 = kk.get(f, (1.0, 1.0))
         ow = SO.da_barra(sap, norma, f)              # sobrescritas do SAP2000 (erros-28)
         cbo = (ow.get("Cb", 0.0), SO.xl_cb(ow, norma in NORMAS_K),          # trecho do Cb (erros-28/29)
-               ow.get("CmMajor", 0.0), ow.get("CmMinor", 0.0))
+               ow.get("CmMajor", 0.0), ow.get("CmMinor", 0.0)) + SO.cap(ow, norma in NORMAS_K)
         k = SO.fatores(ow, (kx, ky, kz), (k33, k22), norma in NORMAS_K) if ow else (kx * k33, ky * k22, kz)
         k = tuple(round(x, 6) for x in k)
         if (b["secao"], k, cbo) not in secs:         # uma Secao por seção e fatores (ids iguais no lote)
@@ -252,7 +252,7 @@ def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> 
                 fora.add(b["secao"])                 # mesa inclinada/cartola/telha: catálogo, com aviso (24/dez)
             secs.setdefault(b["secao"], base)
             secs[(b["secao"], k, cbo)] = replace(base, kx=k[0], ky=k[1], kz=k[2], cb_fixo=cbo[0], xl_cb=cbo[1],
-                                                   cm_fixo=cbo[2:])
+                                                   cm_fixo=cbo[2:4], cap_fixo=cbo[4:])
         itens.append((secs[(b["secao"], k, cbo)], mat["E"], mat["nu"], ow.get("Fy") or mat["Fy"], L, f))
         info.append((f, b["secao"], L))
         if ow:

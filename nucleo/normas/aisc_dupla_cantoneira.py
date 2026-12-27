@@ -26,6 +26,7 @@ from __future__ import annotations
 import math
 
 from nucleo.normas.aisc360_16 import _fcr_flexao as _fcr   # E3-2/E3-3 (a mesma de lá)
+from nucleo.normas.g_torcao import G_AISC
 from nucleo.normas.aisc_cantoneira import C2_CANTONEIRA   # c2 = 1,49 da Tab. E7.1, como o SAP2000 26 (erros-19)
 
 KI = 0.50                    # E6: cantoneiras costas com costas
@@ -169,7 +170,7 @@ def flexao_y(sec, E, Fy, edicao: int = 16, L: float = 0.0, G: float = 0.0) -> tu
 def verificar(sec, E: float, nu: float, Fy: float, L: float, estacoes: dict, fator, resultado,
               a_conector: float | None = None, edicao: int = 16) -> object:
     """Razão máxima (H1-1) da dupla cantoneira; fator(k) = 1/Ω, φ ou 1/γm; resultado = classe Resultado."""
-    G = E / (2 * (1 + nu))
+    G = G_AISC                                     # 11 200 ksi como o SAP2000 26 (erros-30; ν não muda nada)
     Pnc, dc = compressao(sec, E, G, Fy, L, a_conector)
     Pc_c, Pc_t = fator("c") * Pnc, fator("t") * Fy * sec.A
     Mny, dy = flexao_y(sec, E, Fy, edicao, L, G)

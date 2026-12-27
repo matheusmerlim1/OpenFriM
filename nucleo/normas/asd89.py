@@ -31,6 +31,7 @@ import numpy as np
 
 from . import sobrescritas as _SO
 from .aisc360_16 import Resultado, Secao
+from .g_torcao import G_ASD
 
 KSI = 6.894757          # MPa por ksi
 POL = 25.4              # mm por polegada
@@ -55,7 +56,7 @@ def klr_u(sec: Secao, E, nu, L) -> float:
     if sec.forma not in ("Channel", "I/Wide Flange") or not sec.A:
         return klr
     kt = max(sec.kx, sec.ky) * sec.kz              # K da torção: o do pórtico (nos casos medidos Kx = Ky)
-    G = E / (2 * (1 + nu))
+    G = G_ASD(E)                                   # E/2,6 como o SAP2000 26, sem o ν (erros-30)
     if sec.forma == "I/Wide Flange":               # duplamente simétrico: torção pura (E4-4), erros-18
         if not sec.Cw and not sec.J:
             return klr
@@ -282,6 +283,7 @@ def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estaco
         Fby, eq_y = Fb_tubo, eq_tubo
     else:
         Fby, eq_y = fb_y_asd(sec, Fy)
+    Fa, Fby = sec.cap_fixo[0] or Fa, sec.cap_fixo[3] or Fby       # Fa/Fb2 sobrescritas no SAP2000 (erros-30)
     melhor = Resultado()
     for combo, pts in estacoes.items():
         k = 4 / 3 if combo in combos_13 else 1.0
@@ -296,6 +298,7 @@ def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estaco
             Cb = sec.cb_fixo or (_SO.cb_asd_trecho([p["x"] for p in pts], [p["M3"] for p in pts], L, sec.xl_cb, api)
                                  if 0 < sec.xl_cb < 1 and pts else _cb_asd(pts))
             Fbx, eq_x = fb_x_asd(sec, E, Fy, sec.kz * L, Cb)
+        Fbx = sec.cap_fixo[2] or Fbx                                 # Fb3 sobrescrita (erros-30)
         for p in pts:
             P = p["P"]
             fa = abs(P) / sec.A
@@ -329,10 +332,12 @@ def preparar_lote(sec: Secao, E, nu, Fy, L, metodo: str = "", combos_13=(), cm: 
     Fa = fa_aisc(E, fy_fa, klr, qs_u(sec, Fy))[0]
     Fex, Fey = _fe(E, sec.kx * L / rx), _fe(E, sec.ky * L / ry)
     Fby = Fb_tubo if tubo_api_ else fb_y_asd(sec, Fy)[0]
+    Fa, Fby = sec.cap_fixo[0] or Fa, sec.cap_fixo[3] or Fby       # Fa/Fb2 sobrescritas no SAP2000 (erros-30)
     tubo = 1.0 if sec.forma == "Pipe" and not sec.conjunto else 0.0
     fixas = (tubo, 1.0 if tubo_api_ else 0.0, sec.A, sec.Sx, sec.Sy or 1e-9)
 
     def linha(k, Fbx, cmx, cmy):
+        Fbx = sec.cap_fixo[2] or Fbx                                 # Fb3 sobrescrita (erros-30)
         Fa_, Fbx_, Fby_, F06 = Fa * k, Fbx * k, Fby * k, 0.60 * Fy * k
         Fex_, Fey_ = Fex * k, Fey * k
         if not (Fa_ and Fbx_ and Fby_ and F06 and sec.Sx):

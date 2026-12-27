@@ -17,6 +17,7 @@ import math
 import numpy as np
 
 from nucleo.normas.aisc360_16 import _fcr_flexao as _fcr   # E3-2/E3-3 (a mesma de lá)
+from nucleo.normas.g_torcao import G_AISC
 # c2 da E7.1 na cantoneira simples = 1,49 da Tab. E7.1, como o SAP2000 26 (erros-19: com a expressão exata — 1,485, a
 # do I/U soldado, erros-18 — o Pc das abas esbeltas ficava 0,2 % abaixo do SAP2000 em todas as seis cantoneiras)
 C2_CANTONEIRA = 1.49
@@ -163,7 +164,7 @@ def verificar(sec, E: float, nu: float, Fy: float, L: float, estacoes: dict, fat
     (Iw, Sw, nw), (Iz, Sz, nz) = principais(sec, getattr(sec, "I23", 0.0))
     rz = math.sqrt(Iz / sec.A)
     eixos = principais(sec, getattr(sec, "I23", 0.0))
-    Pnc, dc = compressao(sec, E, Fy, L, rz, E / (2 * (1 + nu)), eixos)
+    Pnc, dc = compressao(sec, E, Fy, L, rz, G_AISC, eixos)     # G da AISC como o SAP2000 (erros-30)
     Pc_c, Pc_t = fator("c") * Pnc, fator("t") * Fy * sec.A
     Mnz, dz = flexao(sec, E, Fy, L, 1.0, Iz, Sz, False, rz)
     Mcz = fator("b") * Mnz
