@@ -6,7 +6,8 @@ Análise e Motor passam a listar só o que a casca faz (solver interno: 1ª orde
 fica no projeto (.$2k, tabela VERIFICACAO) e na configuração da janela (modelo novo começa com a última)."""
 from __future__ import annotations
 
-from PySide6.QtWidgets import QComboBox
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QComboBox, QSizePolicy, QVBoxLayout, QWidget
 
 from nucleo import casca_config as CC
 
@@ -18,20 +19,22 @@ DICAS = {"barras": ("Barras (beam): cada membro é um elemento de barra com as p
 
 
 def combo_modelo(j, p) -> QComboBox:
-    """Combo "Modelo de análise" (antes do Análise)."""
-    from PySide6.QtCore import Qt
+    """Combo "Modelo de análise" (antes do Análise; a faixa o põe em botoes())."""
     cb = j.cb_modelo = QComboBox()
     for k, v in CC.MODELOS.items():
         cb.addItem(v.split(" (")[0], k)                 # "Barras" / "Cascas" (a dica diz beam / shell)
         cb.setItemData(cb.count() - 1, DICAS[k], Qt.ToolTipRole)
     cb.setToolTip(DICAS["barras"])
     cb.currentIndexChanged.connect(lambda _: mudar(j))
-    p.widget(cb, "Modelo")                              # "Modelo de análise" (curto: a faixa cabe em 1280 px)
+    for x in (j.cb_analise, j.cb_motor):                # em CASCAS as listas são curtas: o combo encolhe junto
+        x.setSizeAdjustPolicy(QComboBox.AdjustToContents)
     return cb
 
 
 def botoes(j, p, c) -> None:
-    """Configurar cascas… e Ver malha (depois do Motor)."""
+    """Grupo "Modelo" (casca-2, 27/dez — a faixa da aba 6 compactava em 1280/1366 px com o combo e mais uma coluna de
+    2 botões): o combo com o Ver malha embaixo, na mesma coluna; Configurar cascas… numa coluna que só aparece em
+    CASCAS (em BARRAS não tem o que configurar)."""
     j.ac_cfg_casca = c("chapa", "Configurar cascas…", lambda: abrir_config(j),
                        "Cascas da análise: cada barra (por parede) e cada área — espessura, material, Fina/Espessa, "
                        "superfície de referência, tamanho da malha; editar uma, várias ou todas; criar, excluir, "
@@ -41,7 +44,16 @@ def botoes(j, p, c) -> None:
                        "barras em elementos (nós de junta e intermediários) — só na tela")
     j.ac_ver_malha.setCheckable(True)
     j.ac_ver_malha.toggled.connect(lambda on: _ver_malha(j, on))
-    p.coluna([j.ac_cfg_casca, j.ac_ver_malha])
+    grupo = QWidget()
+    v = QVBoxLayout(grupo)
+    v.setContentsMargins(0, 0, 0, 0)
+    v.setSpacing(1)
+    v.addWidget(j.cb_modelo)
+    bt = p._botao(j.ac_ver_malha, False)                # botão pequeno da faixa (compacta como os outros)
+    bt.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Preferred)
+    v.addWidget(bt, 0, Qt.AlignLeft)
+    p.widget(grupo, "Modelo")                           # "Modelo de análise" (curto: a faixa cabe em 1280 px)
+    j.col_cfg_casca = p.coluna([j.ac_cfg_casca])
     _habilitar(j)
 
 
@@ -53,8 +65,23 @@ def _ver_malha(j, on):
 def _habilitar(j) -> None:
     cb = getattr(j, "cb_modelo", None)
     if cb is not None and hasattr(j, "ac_cfg_casca"):
-        j.ac_cfg_casca.setEnabled(cb.currentData() == "cascas")
+        em = cb.currentData() == "cascas"
+        j.ac_cfg_casca.setEnabled(em)
         cb.setToolTip(DICAS.get(cb.currentData(), ""))
+        col = getattr(j, "col_cfg_casca", None)
+        if col is not None and col.isVisibleTo(col.parentWidget()) != em:
+            col.setVisible(em)
+            _recompactar(col)
+
+
+def _recompactar(w) -> None:
+    """A largura da aba mudou (coluna mostrada/escondida): a rolagem da faixa refaz o "só ícone" (command_manager)."""
+    from interface.command_manager import _Rolagem
+    while w is not None and not isinstance(w, _Rolagem):
+        w = w.parentWidget()
+    if w is not None:
+        w._livre = None
+        w.compactar()
 
 
 def filtrar(j) -> None:

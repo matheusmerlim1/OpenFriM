@@ -13,7 +13,8 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFormLayout,
-                               QGroupBox, QHBoxLayout, QLabel, QPushButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout)
+                               QGroupBox, QHBoxLayout, QHeaderView, QLabel, QPushButton, QTreeWidget, QTreeWidgetItem,
+                               QVBoxLayout)
 
 from nucleo import casca_config as CC
 from nucleo import casca_conversao as CV
@@ -35,7 +36,7 @@ class DialogoCascas(QDialog):
         super().__init__(j)
         self.j = j
         self.setWindowTitle("Configurar cascas")
-        self.setMinimumWidth(460)
+        self.setMinimumWidth(540)
         v = QVBoxLayout(self)
         g = QGroupBox("Geral (malha e padrões)")
         f = QFormLayout(g)
@@ -64,6 +65,11 @@ class DialogoCascas(QDialog):
         self.arvore.setHeaderLabels(["Casca", "Espessura", "Material", "Ajuste"])
         self.arvore.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.arvore.setMinimumHeight(180)
+        cab = self.arvore.header()                       # nomes inteiros ("Barra 12 — W200X26.6", "mesa superior
+        cab.setStretchLastSection(True)                  # (lado −3)"): colunas pelo conteúdo, rolagem se precisar
+        for k in range(3):
+            cab.setSectionResizeMode(k, QHeaderView.ResizeToContents)
+        self.arvore.setTextElideMode(Qt.ElideNone)
         gv.addWidget(self.arvore)
         h = QHBoxLayout()
         for txt, fn in (("Selecionar todas", self.arvore.selectAll), ("Nenhuma", self.arvore.clearSelection)):
@@ -134,7 +140,7 @@ class DialogoCascas(QDialog):
                                                                    else ("" if ps else "sem paredes: barra"))])
             it.setData(0, Qt.UserRole, ("barra", f))
             for p in ps:
-                filho = QTreeWidgetItem([p["nome"], f"{p['t']:g}", p["mat"],
+                filho = QTreeWidgetItem([p["nome"], f"{p['t']:g} mm", p["mat"],
                                          "excluída" if p["excluir"] else " ".join(x for x in (p["form"], p["ref"])
                                                                                   if x)])
                 filho.setData(0, Qt.UserRole, ("parede", p["chave"]))
@@ -145,7 +151,7 @@ class DialogoCascas(QDialog):
             if s.get("tipo") not in ("membrana", "placa", "casca"):
                 continue
             e = CC.efetivo(m, k)
-            it = QTreeWidgetItem([f"Área {k} — {a.get('chapa') or a.get('secao')}", f"{e['t']:g}", e["mat"],
+            it = QTreeWidgetItem([f"Área {k} — {a.get('chapa') or a.get('secao')}", f"{e['t']:g} mm", e["mat"],
                                   " ".join(str(x) for x in CC.da_area(m, k).values())])
             it.setData(0, Qt.UserRole, ("area", k))
             self.arvore.addTopLevelItem(it)
