@@ -150,7 +150,9 @@ class AnaliseMixin(EscolhaResultadoMixin):
         from interface.analise_ui import DialogoAnalise
         if not self._pode_rodar():
             return None
-        d = DialogoAnalise(self, self.proj, ANALISES, self.cb_analise.currentData(), self.cb_motor.currentData(),
+        from nucleo.casca_config import analises as _analises_modelo, modelo as _modelo
+        d = DialogoAnalise(self, self.proj, _analises_modelo(_modelo(self.proj.sap), ANALISES),
+                           self.cb_analise.currentData(), self.cb_motor.currentData(),
                            self.cb_combo.currentText())
         ok = escolher(d) if escolher is not None else d.exec() == QDialog.Accepted
         if d.criados:

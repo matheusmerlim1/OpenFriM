@@ -163,6 +163,8 @@ class ArquivoMixin:
             self.cb_motor.addItem(nome, k)
         self.cb_motor.setCurrentIndex(max(0, self.cb_motor.findData(atual)))
         self.cb_motor.blockSignals(False)
+        from interface.janela.casca_ribbon import filtrar
+        filtrar(self)                                      # em Cascas só o solver interno
 
     def abrir(self, arquivo: str):
         from PySide6.QtWidgets import QApplication
@@ -337,6 +339,8 @@ class ArquivoMixin:
         self._arvore_resultados()
         self._lim_camera = self._limites()
         self._lista_combos()
+        from interface.janela.casca_ribbon import sincronizar
+        sincronizar(self)                                  # Modelo de análise do arquivo (Barras | Cascas)
         self._info()
         self._titulo()
         passo(2, 4, "Desenhando")

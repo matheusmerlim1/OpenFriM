@@ -120,6 +120,9 @@ class RibbonMixin(PaineisMixin):
               "padrão, de onde vem) e criar só as escolhidas"),
             c("tabela", "Tabela de combinações", lambda: self.mostrar_aba("Combinações"),
               "Ver todas as combinações no painel Modelo (consulta; duplo clique edita à esquerda)")])
+        from interface.janela import casca_ribbon as _CR      # Modelo de análise Barras | Cascas (27/dez)
+        _CR.combo_modelo(self, p)
+        _CR.botoes(self, p, c)                                 # Configurar cascas…, Ver malha (junto do Modelo)
         p.widget(self.cb_analise, "Análise")
         p.widget(self.cb_motor, "Motor")
         p.separador()

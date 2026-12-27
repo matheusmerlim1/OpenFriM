@@ -78,6 +78,8 @@ def normais(esforcos: np.ndarray) -> np.ndarray:
     da ponta I: com carga distribuída na direção da barra (peso próprio do pilar) o N varia no elemento e o da ponta
     de baixo deixava o λ até ~1 % abaixo do SAP2000 (pórtico de tubos com peso próprio, 24/dez)."""
     esforcos = np.asarray(esforcos)
+    if esforcos.size == 0:                          # só cascas, sem barra (análise em casca, 27/dez)
+        return np.zeros(0)
     if esforcos.ndim != 2 or esforcos.shape[1] < 7:
         return -esforcos[:, 0]
     return 0.5 * (esforcos[:, 6] - esforcos[:, 0])
