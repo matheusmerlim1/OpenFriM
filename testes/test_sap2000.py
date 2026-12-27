@@ -298,7 +298,7 @@ END TABLE DATA
 
 @pytest.mark.parametrize("elementos, esperado", [("No", 10000.0), ("Yes", 12355.01)])
 def test_carga_de_aceleracao_como_no_sap2000(tmp_path, elementos, esperado):
-    """Casos 'Accel UX' (movimento de navio): 792 das 793 combinações de MC-3010.92 usavam. Ensaio no SAP2000 26
+    """Casos 'Accel UX' (movimento de navio): 792 das 793 combinações do modelo real usavam. Ensaio no SAP2000 26
     (08/dez), pilar com 10 kN de DEAD no topo e massa = cargas de DEAD: Accel UX 1 g → reação F1 = +10 000 N
     (Elements=No) e +12 355,01 N (Elements=Yes, massa específica × A × L)."""
     arq = tmp_path / "acel.$2k"
@@ -321,7 +321,7 @@ def test_carga_de_aceleracao_como_no_sap2000(tmp_path, elementos, esperado):
 
 def test_leitura_sdb_pede_todas_as_tabelas_que_o_conversor_usa():
     """Regressão: o .sdb (via API) vinha sem MASS SOURCE e FRAME AUTO MESH → cargas de aceleração e nós no meio
-    da barra divergiam do SAP2000 (MC-3010.92 V01)."""
+    da barra divergiam do SAP2000 (modelo real)."""
     import re
     from nucleo import conversor_sap, sap_api
     usadas = set(re.findall(r'"([A-Z][A-Z0-9 ()/-]* - [A-Z0-9 ()/-]*[A-Z0-9)]|MASS SOURCE|PROGRAM CONTROL|JOINT COORDINATES)"',
@@ -331,7 +331,7 @@ def test_leitura_sdb_pede_todas_as_tabelas_que_o_conversor_usa():
 
 
 def test_peso_proprio_de_area_com_secao_e_aviso_de_carga_automatica(tmp_path):
-    """Regressão (MC-3010.92 V01 .sdb): o DEAD do SAP2000 inclui o peso das chapas (área Shell/Membrane com espessura)
+    """Regressão (modelo real .sdb): o DEAD do SAP2000 inclui o peso das chapas (área Shell/Membrane com espessura)
     × SelfWtMult — o programa dava 42,19 kN contra 51,16 kN. Vento automático (API 4F) não é gerado → aviso."""
     txt = SAP_KN_M.replace('TABLE:  "LOAD PATTERN DEFINITIONS"', '''TABLE:  "AREA SECTION PROPERTIES"
    Section=CH10   Material=A36   AreaType=Shell   Type=Membrane   Thickness=0,01   WMod=1

@@ -161,7 +161,7 @@ def cargas_aplicadas(s: "SAP", padroes: list[str]) -> dict[str, list[dict]]:
     numa cópia (o modelo é alterado!) todos os nós são engastados e cada padrão roda num caso próprio. Com tudo
     engastado, a carga de cada elemento de barra sai do diagrama de esforços (q = −dV/dx, exato para carga linear
     por elemento) e a carga nos nós é o resto do equilíbrio (−reação + forças dos elementos no nó). Conferido no
-    SAP2000 26 (MC-3010.92: vento W0DEC/W45DEC e DEAD com peso de chapas).
+    SAP2000 26 (modelo real: vento W0DEC/W45DEC e DEAD com peso de chapas).
     Devolve as tabelas sintéticas "@CARGAS GERADAS - BARRAS" e "@CARGAS GERADAS - NOS" (N, mm)."""
     import collections
     import numpy as np

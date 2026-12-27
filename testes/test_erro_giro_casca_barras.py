@@ -5,7 +5,7 @@ elemento (casca_config.aplicar → casca_formulacao._giro_relativo) e a mola de 
 singular (areas_elemento.FORA = 1e-8 · E·t). × SAP2000 26 (|OF − SAP| / maior valor do SAP2000):
 - balanço/biapoiada de perfil em cascas com aranha rígida (o .$2k da casca2 lido em BARRAS; casca2_sap.json): flecha
   antes 1,6–17,5 % (tubo em balanço: −14 % no momento de engaste), agora ≤ 0,26 %, M2 do engaste exato;
-- chapa de membrana do MC-3010.92 (test_sap2000): o peso que faltava nas reações (2,9 N de 13,7 kN) → 0,0003 N;
+- chapa de membrana do modelo real (test_sap2000): o peso que faltava nas reações (2,9 N de 13,7 kN) → 0,0003 N;
 - laje 6 × 4 m sobre vigas com gravidade horizontal (erros33_sap.json): "gravh" (1 elemento) V3 das vigas
   4,5 % → 0,16 %; "gravhm" (a mesma área em 12 × 8 no SAP2000 e no programa) reações F1 0,024 → 0,009 %, V3 10,6 →
   7,0 %, M2 10,3 → 8,0 % (o resto é a formulação do giro do elemento do SAP2000, não a mola: γ do giro relativo de

@@ -38,7 +38,7 @@ END TABLE DATA
 
 
 def test_cantoneira_flexiona_nos_eixos_principais_como_o_sap2000(tmp_path):
-    """Regressão (MC-3010.92, 09/dez): o SAP2000 usa o produto de inércia I23 da cantoneira — balanço de L76X76X6.4
+    """Regressão (modelo real, dez): o SAP2000 usa o produto de inércia I23 da cantoneira — balanço de L76X76X6.4
     com carga vertical dá flecha lateral (SAP2000 26: U2 = −2,83 mm para U3 = −4,87 mm); o programa ignorava I23
     (U2 = 0). Resultado conferido com a flexão oblíqua: δ = PL³/3E · (I22, −I23)/(I22·I33 − I23²)."""
     from nucleo.projeto import Projeto
@@ -58,7 +58,7 @@ def test_cantoneira_flexiona_nos_eixos_principais_como_o_sap2000(tmp_path):
 
 def test_joint_offset_e_centroide_da_cantoneira(tmp_path):
     """Regressão: o SAP2000 grava JtOffsetXI/YI/ZI (o programa procurava JtOffset1I e ignorava os −133,5 mm das
-    cantoneiras do MC-3010.92); ponto cardinal de cantoneira usa CGOffset2/3 (centroide fora do centro da caixa)."""
+    cantoneiras do modelo real); ponto cardinal de cantoneira usa CGOffset2/3 (centroide fora do centro da caixa)."""
     from nucleo.conversor_sap import _offset_cardinal, deslocamentos_no
     arq = tmp_path / "l.$2k"
     arq.write_text(CANTONEIRA % (2, -133.5, -133.5), encoding="utf-8")
