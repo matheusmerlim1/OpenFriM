@@ -9,9 +9,10 @@ from .solver_lote_plano import plano as _plano   # pórtico plano XY: a mesma re
 from .solver import GDL_ESPARSO, _areas, _kg_barra, _sem_rigidez, _vinculos, dados_barra
 
 
-def _montar_esparsa(ndof: int, blocos: list, mod: Modelo, fator: float = 1e5, extra=None):
+def _montar_esparsa(ndof: int, blocos: list, mod: Modelo, fator: float = 1e5, extra=None, el=None):
     """K esparsa (CSR) das barras (+ extra: CSR das cascas já montada) + vínculos por penalidade (mesma regra de
-    _vinculos)."""
+    _vinculos). el = restricoes_mestre.Eliminacao (casca-3): as restrições eliminadas saem da penalidade, K vira
+    Tᵀ K T e vínculos/molas entre nós/molas de apoio entram depois, com a diagonal da K reduzida (transformados)."""
     from scipy.sparse import coo_matrix
     I = np.concatenate([np.repeat(d, len(d)) for d, _ in blocos]) if blocos else np.zeros(0, int)
     J = np.concatenate([np.tile(d, len(d)) for d, _ in blocos]) if blocos else np.zeros(0, int)
@@ -19,8 +20,16 @@ def _montar_esparsa(ndof: int, blocos: list, mod: Modelo, fator: float = 1e5, ex
     K = coo_matrix((V, (I, J)), shape=(ndof, ndof)).tocsr()
     if extra is not None:
         K = K + extra
-    if getattr(mod, "restricoes_lin", None):           # diafragma/corpo por penalidade, esparsa (erros-28)
-        K = _penalidades(K, mod.restricoes_lin, fator, K.diagonal().copy())
+    grupos = getattr(mod, "restricoes_lin", None) if el is None else el.restantes
+    if grupos:                                         # diafragma/corpo por penalidade, esparsa (erros-28)
+        K = _penalidades(K, grupos, fator, K.diagonal().copy())
+    if el is not None:
+        K = el.reduzir(K)
+        mod = el.modelo(mod)                           # vínculos/molas que ficaram na penalidade
+
+    def somar(K, pi, pj, pv):
+        A = coo_matrix((pv, (pi, pj)), shape=(ndof, ndof)).tocsr()
+        return K + (A if el is None else el.reduzir(A))
     if getattr(mod, "vinculos", None):
         d = np.abs(K.diagonal())
         pi, pj, pv = [], [], []
@@ -32,14 +41,14 @@ def _montar_esparsa(ndof: int, blocos: list, mod: Modelo, fator: float = 1e5, ex
                     pi += [ia, ib, ia, ib]
                     pj += [ia, ib, ib, ia]
                     pv += [kp, kp, -kp, -kp]
-        K = K + coo_matrix((pv, (pi, pj)), shape=(ndof, ndof)).tocsr()
+        K = somar(K, pi, pj, pv)
     from .molas_par import triplas as triplas_par
     pi, pj, pv = triplas_par(mod, K.diagonal())          # molas entre nós e apoio local (erros-25)
     if pv:
-        K = K + coo_matrix((pv, (pi, pj)), shape=(ndof, ndof)).tocsr()
+        K = somar(K, pi, pj, pv)
     from .sapatas_molas import triplas
     mi, mj, mv = triplas(mod)                            # molas de apoio (sapatas, 22/dez)
-    return K + coo_matrix((mv, (mi, mj)), shape=(ndof, ndof)).tocsr() if mv else K
+    return somar(K, mi, mj, mv) if mv else K
 
 
 def _penalidades(K, grupos, fator: float, d0):
@@ -117,27 +126,24 @@ def resolver_1a(mod: Modelo, tipo: str = "1a-elastica", sistema: dict | None = N
         cache.append((k, f, T, dofs))
     pres = np.array([v for no in mod.nos for v in no.recalque])
     if feito is not None:
-        K, livre, restr, sem_rig, Klr, resolve = feito
+        K, livre, restr, sem_rig, Klr, resolve, el = feito
+        F = F if el is None else el.forca(F)
         d = np.zeros(ndof)
         d[restr] = pres[restr]
         d[livre] = resolve(F[livre] - Klr @ d[restr])
-        return _fim(mod, tipo, K, d, F, livre, sem_rig, cache)
+        return _fim(mod, tipo, K, d if el is None else el.expandir(d), F, livre, sem_rig, cache)
+    restr = _presos(mod, plano)
+    el = _eliminacao(mod, restr)                 # casca-3: corpo rígido/diafragma por mestre-escravo
     if esparsa:                 # andaime com milhares de nós: a matriz cheia não cabe na memória (andaime real: 22 GB)
         from . import solver_casca_cache as CC     # cascas montadas e fatoração guardadas (rodada 5, 23/dez)
-        K = _montar_esparsa(ndof, blocos, mod, extra=CC.cascas_esparsa(mod, ndof))
+        K = _montar_esparsa(ndof, blocos, mod, extra=CC.cascas_esparsa(mod, ndof), el=el)
     else:
-        K = np.zeros((ndof, ndof))
-        for dofs, kg in blocos:
-            K[np.ix_(dofs, dofs)] += kg
-        _areas(mod, K)
-        _vinculos(mod, K)
+        K = _montar_densa(mod, blocos, ndof, el)
     del blocos
-    restr = np.array([r for no in mod.nos for r in no.restricao])
-    if plano:
-        restr = restr.copy()          # pórtico plano XY (como o MASTAN2): trava UZ, RX, RY
-        for g in (2, 3, 4):
-            restr[g::6] = True
     livre = ~restr
+    if el is not None:
+        livre &= ~el.escravo
+        F = el.forca(F)
     # GDL sem rigidez (ex.: rotação de nó só com barras rotuladas) → trava para não ficar singular
     sem_rig = _sem_rigidez(mod, K, livre)
     livre &= ~sem_rig
@@ -152,11 +158,45 @@ def resolver_1a(mod: Modelo, tipo: str = "1a-elastica", sistema: dict | None = N
         del A
         d[livre] = resolve(F[livre] - Klr @ d[restr])
         if sistema is not None:
-            sistema[plano] = (K, livre, restr, sem_rig, Klr, resolve)
+            sistema[plano] = (K, livre, restr, sem_rig, Klr, resolve, el)
     else:
         Kff = K[np.ix_(livre, livre)]
         d[livre] = _resolver(Kff, F[livre] - K[np.ix_(livre, restr)] @ d[restr])
-    return _fim(mod, tipo, K, d, F, livre, sem_rig, cache)
+    return _fim(mod, tipo, K, d if el is None else el.expandir(d), F, livre, sem_rig, cache)
+
+
+def _presos(mod: Modelo, plano: bool) -> np.ndarray:
+    """GDL presos em apoio (pórtico plano XY: + UZ, RX, RY, como o MASTAN2)."""
+    restr = np.array([r for no in mod.nos for r in no.restricao], bool)
+    if plano:
+        restr = restr.copy()
+        for g in (2, 3, 4):
+            restr[g::6] = True
+    return restr
+
+
+def _eliminacao(mod: Modelo, restr: np.ndarray):
+    """restricoes_mestre.Eliminacao das restrições lineares de mod (None sem elas: nada muda)."""
+    if not getattr(mod, "restricoes_lin", None):
+        return None
+    from .restricoes_mestre import preparar
+    return preparar(mod, restr)
+
+
+def _montar_densa(mod: Modelo, blocos: list, ndof: int, el=None) -> np.ndarray:
+    """K cheia: barras, cascas e restrições (_areas), vínculos/molas (_vinculos); com el (casca-3) as restrições
+    eliminadas saem da penalidade, K vira Tᵀ K T e os vínculos/molas entram transformados (diagonal reduzida)."""
+    K = np.zeros((ndof, ndof))
+    for dofs, kg in blocos:
+        K[np.ix_(dofs, dofs)] += kg
+    _areas(mod, K, None if el is None else el.restantes)
+    if el is None:
+        _vinculos(mod, K)
+        return K
+    K = el.reduzir(K)
+    P = K.copy()
+    _vinculos(el.modelo(mod), P)
+    return K + el.reduzir(P - K)
 
 
 def _sem_copia(K, livre) -> tuple:
@@ -187,7 +227,15 @@ def _fim(mod: Modelo, tipo: str, K, d: np.ndarray, F: np.ndarray, livre, sem_rig
     esf = np.zeros((len(mod.barras), 12))
     for e, (k, f, T, dofs) in enumerate(cache):
         esf[e] = k @ (T @ d[dofs]) + f
-    return Resultados(tipo=tipo, fator_carga=1.0, desloc=d.reshape(n, 6), reacoes=R.reshape(n, 6), esforcos=esf)
+    res = Resultados(tipo=tipo, fator_carga=1.0, desloc=d.reshape(n, 6), reacoes=R.reshape(n, 6), esforcos=esf)
+    res.conferir_exato = _exato(mod)
+    return res
+
+
+def _exato(mod) -> bool:
+    """Equilíbrio conferido a 1e-6 da carga (nucleo/equilibrio.exato): cascas e restrições lineares, que vão por
+    mestre-escravo desde a casca-3."""
+    return bool(getattr(mod, "cascas", None) or getattr(mod, "restricoes_lin", None))
 
 
 

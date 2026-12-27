@@ -113,6 +113,7 @@ def openfrim(caso: str, pasta: Path) -> dict:
     area = max(areas, key=lambda q: vm[q])
     limpo = escrever_s2k(mc, pasta / f"{caso}_sap.$2k", limpo=True)          # o do SAP2000: sem tabelas próprias
     return {"U3": float(np.mean([u[j] for j in medida])), "R": R, "area": int(area), "VM": vm[area],
+            "vms": {int(q): vm[q] for q in areas},
             "s2k": str(limpo), "medida": medida}
 
 

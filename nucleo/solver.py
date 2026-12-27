@@ -213,9 +213,11 @@ def _vinculos(mod: Modelo, K: np.ndarray, fator: float = 1e5) -> None:
                 K[ib, ia] -= kp
 
 
-def _areas(mod: Modelo, K: np.ndarray) -> None:
-    """Cascas (elemento plano de 4 nós) e restrições de diafragma/corpo (penalidade) — nucleo/areas.py."""
-    cascas, restr = getattr(mod, "cascas", None), getattr(mod, "restricoes_lin", None)
+def _areas(mod: Modelo, K: np.ndarray, grupos=None) -> None:
+    """Cascas (elemento plano de 4 nós) e restrições de diafragma/corpo (penalidade) — nucleo/areas.py. grupos = as
+    restrições que ficam na penalidade (casca-3: as outras vão por mestre-escravo, nucleo/restricoes_mestre)."""
+    cascas = getattr(mod, "cascas", None)
+    restr = getattr(mod, "restricoes_lin", None) if grupos is None else grupos
     if not cascas and not restr:
         return
     from . import areas as AR

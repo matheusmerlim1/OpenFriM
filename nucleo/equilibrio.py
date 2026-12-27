@@ -14,6 +14,7 @@ from __future__ import annotations
 import numpy as np
 
 TOL = {"1a": 1e-3, "2a": 1e-2}
+TOL_EXATO = 1e-6        # casca-3: solver interno exato (mestre-escravo) — resíduo relativo à CARGA, por direção
 PREFIXO = "Equilíbrio:"
 
 
@@ -78,6 +79,17 @@ def conferir(mod, res, analise: str = "1a") -> dict:
             "ok": bool(escala < 1e-9 or np.abs(r).max() <= tol)}
 
 
+def exato(mod, res) -> float:
+    """max |ΣR + ΣF| por direção ÷ |ΣF| (a carga resultante; ΣF ≈ 0 — cargas que se anulam — usa Σ|F|): a
+    conferência ABSOLUTA na carga (casca-3). A de conferir() é relativa a Σ|F| e a do lu_simetrica a ‖A‖‖x‖ — as
+    duas escondiam o galpão em cascas com 1 % de carga perdida nas penalidades."""
+    F, escala = cargas(mod)
+    r = reacoes(mod, res) + F
+    ref = float(np.linalg.norm(F))
+    ref = ref if ref > 1e-6 * escala else escala
+    return 0.0 if ref < 1e-12 else float(np.abs(r).max() / ref)
+
+
 def _txt(v) -> str:
     return "(" + ", ".join(f"{x:.4g}" for x in (v[0], -v[2], v[1])) + ")"    # malha (X, Z, −Y) → X, Y, Z
 
@@ -87,6 +99,12 @@ def avisos(mod, passos: list, analise: str, combo: str = "") -> list[str]:
     if analise not in TOL or not passos or passos[-1].reacoes is None:
         return []
     c = conferir(mod, passos[-1], analise)
+    if c["ok"] and getattr(passos[-1], "conferir_exato", False):
+        rel = exato(mod, passos[-1])
+        if rel > TOL_EXATO:
+            return [f"{PREFIXO} combinação {combo}: soma das reações {_txt(c['reacoes'])} difere da soma das cargas "
+                    f"{_txt(-c['cargas'])} em {rel:.1e} da carga (solver interno, tolerância 1e-6). A solução "
+                    "numérica não fecha o equilíbrio: confira restrições rígidas, vínculos e apoios."]
     if c["ok"]:
         return []
     return [f"{PREFIXO} combinação {combo}: soma das reações {_txt(c['reacoes'])} ≠ soma das cargas "

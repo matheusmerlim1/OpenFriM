@@ -1,0 +1,6 @@
+{
+ "exato": {},
+ "modelos": {
+  "{} combinação {}: soma das reações {} difere da soma das cargas {} em {} da carga (solver interno, tolerância 1e-6). A solução numérica não fecha o equilíbrio: confira restrições rígidas, vínculos e apoios.": "{0} combination {1}: sum of reactions {2} differs from the sum of loads {3} by {4} of the load (internal solver, tolerance 1e-6). The numerical solution does not close the equilibrium: check rigid constraints, links and supports."
+ }
+}
