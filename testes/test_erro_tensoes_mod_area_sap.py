@@ -143,4 +143,5 @@ def test_temperatura_com_modificadores_de_membrana(tmp_path):
     m.areas[list(m.areas)[0]]["mod"] = list(MEMB)
     of = resultados_of(m, tmp_path)["reacoes"]
     for k, i in enumerate(ids):
-        assert np.array(of[m.nome_junta(i)][:2]) * 1e3 == pytest.approx(SAP["temp_mod"]["reacoes"][str(k)][:2], rel=1e-6)
+        sap = SAP["temp_mod"]["reacoes"][str(k)][:2]
+        assert np.array(of[m.nome_junta(i)][:2]) * 1e3 == pytest.approx(sap, rel=1e-6)

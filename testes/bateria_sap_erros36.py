@@ -125,7 +125,8 @@ def _rodar_placa(nome: str) -> dict:
 
 if __name__ == "__main__":
     saida = Path(sys.argv[1])
-    nomes = sys.argv[2].split(",") if len(sys.argv) > 2 else [*TENS, *PLACAS, "peso_mod", "ang_s2k", "temp_mod", "grav_mod"]
+    todos = [*TENS, *PLACAS, "peso_mod", "ang_s2k", "temp_mod", "grav_mod"]
+    nomes = sys.argv[2].split(",") if len(sys.argv) > 2 else todos
     res = json.loads(saida.read_text(encoding="utf-8")) if saida.exists() else {}
     for n in nomes:
         res[n] = _rodar_placa(n) if n in PLACAS else _rodar_tens(n)
