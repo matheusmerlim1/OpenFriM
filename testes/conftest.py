@@ -128,6 +128,13 @@ def _app_qt():
     return qw.QApplication.instance() if qw is not None else None
 
 
+def _popup_de_completer(w) -> bool:
+    """A lista suspensa de um QCompleter: sem pai (janela Popup), mas o completer é o dono e a apaga ele mesmo."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QAbstractItemView
+    return isinstance(w, QAbstractItemView) and w.windowType() == Qt.Popup
+
+
 @pytest.fixture(autouse=True)
 def _fechar_janelas_abertas():
     """Fecha e APAGA (no fim do teste, na thread principal, com o objeto Python ainda vivo) toda janela do programa
@@ -138,7 +145,10 @@ def _fechar_janelas_abertas():
     (_ofm_fixture_modulo = True): só fecha aqui; a fixture dela apaga no fim (testes/janela_modulo.apagar).
     Tempo r44: também apaga os widgets SEM PAI que o teste criou (editor, painéis, diálogos feitos soltos no teste):
     ficavam vivos a sessão toda — ~1 000 por lote — e tudo que percorre os widgets da aplicação (tema, ajuste de
-    largura, idioma) ficava mais lento a cada teste (criar uma janela: 0,15 s isolada, 0,8 s no fim do lote)."""
+    largura, idioma) ficava mais lento a cada teste (criar uma janela: 0,15 s isolada, 0,8 s no fim do lote).
+    Tempo r45: menos a lista suspensa de um QCompleter (_popup_de_completer) — ela não tem pai, mas é do completer,
+    que a apaga quando é destruído: apagada aqui também, o Python caía ao sair (código 139, test_busca_perfil;
+    a metade final do lote 00 da suíte não rodava)."""
     app = _app_qt()
     antes = {id(w) for w in app.topLevelWidgets()} if app is not None else set()
     yield
@@ -152,7 +162,8 @@ def _fechar_janelas_abertas():
             w.close()
             if not getattr(w, "_ofm_fixture_modulo", False):     # janela de fixture de módulo: apaga no fim dela
                 w.deleteLater()
-        elif id(w) not in antes and w.parent() is None and not getattr(w, "_ofm_fixture_modulo", False):
+        elif id(w) not in antes and w.parent() is None and not getattr(w, "_ofm_fixture_modulo", False) \
+                and not _popup_de_completer(w):
             w.close()
             w.deleteLater()
     from PySide6.QtCore import QCoreApplication, QEvent
@@ -174,7 +185,8 @@ def pytest_sessionfinish(session, exitstatus):
     for w in app.topLevelWidgets():
         try:
             w.close()
-            w.deleteLater()
+            if not _popup_de_completer(w):         # r45: o completer dono a apaga
+                w.deleteLater()
         except RuntimeError:
             pass
     from PySide6.QtCore import QCoreApplication, QEvent
