@@ -10,3 +10,5 @@
   erros-29/30: o teste ainda procura ν) — não é do tempo-50.
 - limpar_plotter.limpar no zerar do lote (sem remove_actor por ator): 1,30 → 0,82 ms por limpeza de 43 atores;
   ~8 500 atores no relatório do andaime (~0,1 s). Figuras iguais byte a byte. Bateria figuras/relatório/organização 321 ok.
+- nucleo/normas/asd89.py (380) dividido: lote → asd89_lote (322 + 75). Teste test_tempo_asd89_lote_divisao (igual ao de 8bb1765).
+  Normas/lote: 1242 passed (só o test_memoria_mc antigo).
