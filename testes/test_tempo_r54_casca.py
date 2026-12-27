@@ -126,3 +126,32 @@ def test_paredes_da_barra_guardadas_pela_secao(monkeypatch):
     CV.definir(m, str(fs[1]), malha=40.0)                    # outro tamanho: outra chave
     CV.paredes_da_barra(m, fs[1])
     assert chamadas[-1] == 40.0 and len(chamadas) == 4
+
+
+def test_fatorada_hash_da_matriz_nova_junto_com_a_fatoracao(monkeypatch):
+    """Matriz nova (nenhuma guardada com a mesma forma/nnz): o hash vai numa thread enquanto fatora; a mesma matriz
+    de novo usa a guardada; outra matriz com a mesma forma e nnz é fatorada de novo (chave pelo conteúdo)."""
+    import threading
+
+    import scipy.sparse as sp
+
+    from nucleo import solver_casca_cache as SCC
+    from nucleo import solver_rapido as SR
+    n = 3000
+    A = (sp.diags([4.0] * n) - sp.diags([1.0] * (n - 1), 1) - sp.diags([1.0] * (n - 1), -1)).tocsc()
+    B = A.copy()
+    B.data = B.data * 2.0
+    SCC.limpar()
+    fatorou, onde = [], []
+    orig_lu, orig_hash = SR.lu_simetrica, SCC._hash
+    monkeypatch.setattr(SR, "lu_simetrica", lambda M, **k: fatorou.append(1) or orig_lu(M, **k))
+    monkeypatch.setattr(SCC, "_hash", lambda *a: onde.append(threading.current_thread().name) or orig_hash(*a))
+    b = np.arange(n, dtype=float)
+    x = SCC.fatorada(A)(b)
+    assert onde == ["openfrim-hash-lu"] and len(fatorou) == 1
+    assert np.array_equal(SCC.fatorada(A.copy())(b), x) and len(fatorou) == 1      # guardada (hash na thread
+    assert onde[-1] == threading.current_thread().name                              # de quem chamou)
+    y = SCC.fatorada(B)(b)
+    assert len(fatorou) == 2 and np.allclose(y, x / 2.0)
+    assert np.array_equal(x, orig_lu(A.copy())(b))
+    SCC.limpar()

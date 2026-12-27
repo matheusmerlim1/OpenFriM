@@ -21,6 +21,7 @@ _lus: OrderedDict = OrderedDict()
 _sistemas: OrderedDict = OrderedDict()     # r53: sistema da 1ª ordem por molde de cascas (sistema())
 _trava = threading.Lock()
 _fazendo: dict = {}             # chave → trava da fatoração em andamento
+_formas: dict = {}              # r54: (forma, nnz) → trava da fatoração de matriz nova em andamento
 
 
 def limpar() -> None:
@@ -29,6 +30,7 @@ def limpar() -> None:
         _lus.clear()
         _sistemas.clear()
         _fazendo.clear()
+        _formas.clear()
 
 
 def aparar(n: int = 1) -> None:
@@ -136,10 +138,30 @@ def cascas_esparsa(mod, ndof: int):
 
 def fatorada(A, refazer=None, produto=None):
     """b → A⁻¹·b (solver_rapido.lu_simetrica) guardada pelos bytes de A (CSC): a mesma matriz não é refatorada.
-    refazer/produto: os de lu_simetrica (a fatoração não segura a cópia de A)."""
+    refazer/produto: os de lu_simetrica (a fatoração não segura a cópia de A). r54: chave (forma, nnz, hash); sem
+    nenhuma guardada nem em andamento com a mesma forma e nnz a matriz é nova com certeza — o hash (~0,2 s na matriz
+    livre do galpão em cascas) é feito numa thread enquanto o SuperLU fatora (os dois soltam o GIL)."""
     from .solver_rapido import lu_simetrica
     A.sort_indices()
-    ch = _hash(A.data, A.indices, A.indptr, np.array(A.shape))
+    forma = (A.shape, A.nnz)
+    with _trava:
+        nova = forma not in _formas and not any(isinstance(k, tuple) and k[0] == forma for k in _lus)
+        if nova:
+            _formas[forma] = vez_forma = threading.Lock()
+            vez_forma.acquire()
+        else:
+            vez_forma = _formas.get(forma)
+    if nova:
+        try:
+            return _fatorar_nova(A, forma, refazer, produto)
+        finally:
+            with _trava:
+                _formas.pop(forma, None)
+            vez_forma.release()
+    if vez_forma is not None:                        # a mesma forma sendo fatorada por outra thread: espera
+        with vez_forma:
+            pass
+    ch = (forma, _hash(A.data, A.indices, A.indptr, np.array(A.shape)))
     with _trava:
         if ch in _lus:
             _lus.move_to_end(ch)
@@ -149,12 +171,37 @@ def fatorada(A, refazer=None, produto=None):
         with _trava:                                 # 10): a 1ª fatora, as outras esperam e usam a dela
             if ch in _lus:
                 return _lus[ch]
-        resolve = lu_simetrica(A, refazer=refazer, produto=produto)
-        trava = threading.Lock()
-
-        def seguro(b):
-            with trava:                              # SuperLU.solve não é garantidamente reentrante
-                return resolve(b)
+        resolve = _seguro(lu_simetrica(A, refazer=refazer, produto=produto))
         with _trava:
             _fazendo.pop(ch, None)
-            return _guardar(_lus, ch, seguro)
+            return _guardar(_lus, ch, resolve)
+
+
+def _fatorar_nova(A, forma, refazer, produto):
+    from .solver_rapido import lu_simetrica
+    saida: dict = {}
+
+    def calcular():
+        try:
+            saida["h"] = _hash(A.data, A.indices, A.indptr, np.array(A.shape))
+        except BaseException as e:  # noqa: BLE001 — sobe na thread de quem chamou
+            saida["e"] = e
+    t = threading.Thread(target=calcular, name="openfrim-hash-lu", daemon=True)
+    t.start()
+    try:
+        resolve = _seguro(lu_simetrica(A, refazer=refazer, produto=produto))
+    finally:
+        t.join()
+    if "e" in saida:
+        raise saida["e"]
+    with _trava:
+        return _guardar(_lus, (forma, saida["h"]), resolve)
+
+
+def _seguro(resolve):
+    trava = threading.Lock()
+
+    def seguro(b):
+        with trava:                                  # SuperLU.solve não é garantidamente reentrante
+            return resolve(b)
+    return seguro
