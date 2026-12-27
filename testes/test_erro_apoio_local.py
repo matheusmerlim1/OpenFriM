@@ -27,6 +27,15 @@ def test_apoio_local_e_carga_local_iguais_ao_sap():
     assert abs(fix["desloc"]["1"][1]) > 100 and abs(fix["desloc"]["1"][0]) < 1e-6   # desliza só no U2 local
 
 
+def test_flambagem_com_apoio_local_igual_ao_sap(tmp_path):
+    """λ positivos do SAP2000 26 (ele também dá os negativos, que o programa não lista)."""
+    from nucleo.projeto import Projeto
+    from testes.bateria_sap_erros25 import s2k_apoio_local
+    pj = Projeto.abrir(s2k_apoio_local(tmp_path), tmp_path / "p")
+    lam = [float(x) for x, _ in pj.rodar("C1", "flamb", "interno").modos][:3]
+    assert lam == pytest.approx([x for x in SAP["lambda_sap"] if x > 0][:3], rel=1e-5)
+
+
 def test_matriz_dos_eixos_igual_a_do_sap():
     from nucleo.apoio_local import matriz
     from testes.bateria_sap_erros25 import EIXOS
