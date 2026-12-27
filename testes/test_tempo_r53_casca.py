@@ -165,3 +165,23 @@ def test_produto_pela_k_inteira_igual_a_matriz_livre():
     assert np.array_equal(produto(x), A @ x)
     B = refazer()
     assert all(np.array_equal(getattr(A, k), getattr(B, k)) for k in ("data", "indices", "indptr"))
+
+
+def test_k_das_cascas_com_indices_int32_igual_a_de_antes(tmp_path, monkeypatch):
+    """cascas_esparsa com I/J já em int32 (sem as cópias da coo) = a CSR de antes (I/J em int64), bit a bit."""
+    from scipy.sparse import coo_matrix
+    from nucleo.areas_lote import k_cascas_modelo
+    pj, _ = _rodar(_modelo(), tmp_path / "a")
+    mod = pj._moldes[0][2]["modelo"]
+    ndof = 6 * len(mod.nos)
+    SCC.limpar()
+    K = SCC.cascas_esparsa(mod, ndof)
+    con = np.array([c["nos"] for c in mod.cascas], np.int64)
+    assert con.shape[1] == 4 and K.indices.dtype == np.int32
+    d = ((6 * (con - 1))[:, :, None] + np.arange(6)).reshape(len(con), 24)
+    V = np.concatenate([k.ravel() for k in k_cascas_modelo(mod, mod.cascas)])
+    K0 = coo_matrix((V, (np.repeat(d, 24, axis=1).ravel(), np.tile(d, (1, 24)).ravel())), shape=(ndof, ndof)).tocsr()
+    for k in ("data", "indices", "indptr"):
+        assert getattr(K, k).dtype == getattr(K0, k).dtype and np.array_equal(getattr(K, k), getattr(K0, k))
+    assert SCC._tipo_indice(10, 2**31) is np.int64
+    _limpar()

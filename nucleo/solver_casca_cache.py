@@ -82,6 +82,12 @@ def sistema(chave: Chave) -> dict:
         return _sistemas[i]
 
 
+def _tipo_indice(ndof: int, nnz: int):
+    """Tipo dos índices que a coo_matrix usaria (int32 enquanto cabe): I/J já nele, a coo não faz a cópia
+    (r53: galpão em cascas, 26 M triplas — I e J em int64 eram 2 × 209 MB, mais 2 × 104 MB da conversão)."""
+    return np.int32 if max(ndof, nnz) < np.iinfo(np.int32).max else np.int64
+
+
 def cascas_esparsa(mod, ndof: int):
     """K (CSR, ndof × ndof) só das cascas de mod — a mesma k de areas.k_casca (em lote, areas_lote); None sem
     casca."""
@@ -106,7 +112,7 @@ def cascas_esparsa(mod, ndof: int):
     ks = k_cascas_modelo(mod, cascas)
     if (ncon == 4).all():                # r52: as mesmas triplas, na mesma ordem, sem 3 listas de 1 array por casca
         d = (6 * (con.reshape(-1, 4) - 1))[:, :, None] + np.arange(6)
-        d = d.reshape(len(cascas), 24)
+        d = d.reshape(len(cascas), 24).astype(_tipo_indice(ndof, len(cascas) * 576))   # r53: int32 = o da coo
         I = np.repeat(d, 24, axis=1).ravel()
         J = np.tile(d, (1, 24)).ravel()
         V = np.empty(len(cascas) * 576)
