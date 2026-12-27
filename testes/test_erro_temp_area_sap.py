@@ -100,3 +100,10 @@ def test_leitura_da_tabela_do_sap2000():
     ler(m, T, av.append)
     assert m.padroes["PT"].temp_areas == [(k, pytest.approx(EPS))]
     assert len(av) == 1 and "gradiente" in av[0]
+
+
+def test_tabela_gravada_pelo_programa_no_sap2000():
+    """bateria_sap_erros35 "temp_s2k": a AREA LOADS - TEMPERATURE gravada pelo programa, aberta no SAP2000 26, dá as
+    mesmas reações da carga feita pela OAPI (erros-34)."""
+    s2k = json.loads(Path(__file__).with_name("erros35_sap.json").read_text(encoding="utf-8"))["temp_s2k"]["reacoes"]
+    assert [s2k[str(k)] for k in range(4)] == SAP["temp"]["FT"]

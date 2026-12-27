@@ -102,6 +102,10 @@ def _areas_nativas(m: ModeloSAP, T: dict, rj, fF: float = 1.0, fL: float = 1.0) 
         m.secoes_area[str(r["Secao"])] = AR.secao_area_padrao(str(r["Tipo"]), "" if mat == "-" else mat,
                                                               float(r.get("Espessura", 0.0) or 0.0) * fL,
                                                               str(r.get("Distribuicao", "Two way")))
+    for r in T.get("AREA SECTION PROPERTIES", []):    # Shell-Thin/Plate-Thin de volta (erros-35: placa DKQ)
+        s = m.secoes_area.get(str(r.get("Section", "")))
+        if s is not None and str(r.get("Type", "")) in FINAS and s["tipo"] in ("placa", "casca"):
+            s["sap_tipo"] = str(r["Type"])
     secao, extra = {}, {}
     for r in T.get("OPENSEES INTERFACE - AREAS", []):
         if str(r["Area"]) == "_malha":
@@ -132,6 +136,9 @@ def _areas_nativas(m: ModeloSAP, T: dict, rj, fF: float = 1.0, fL: float = 1.0) 
             if v is None:
                 continue
             m.padroes[r["LoadPat"]].areas.append(AR.CargaArea(k, np.array(v, float), float(r["UnifLoad"]) * fF / fL ** 2))
+
+
+FINAS = ("Shell-Thin", "Plate-Thin")     # flexão DKQ como o SAP2000 (nucleo/casca_dkq, erros-35)
 
 
 def _tipo_area(m: ModeloSAP, a: dict) -> str:
@@ -259,9 +266,10 @@ def _areas_na_malha(m: ModeloSAP, mod: Modelo, mapa: dict, novo_no, mat_id: dict
         lista = []
         from nucleo.sap import modificadores_area as MA                 # modificadores de membrana (erros-35)
         mo = MA.do_elemento(m, a, MA.eixo1(m, a)) if a.get("mod") else None
+        ex = dict({"mod": mo} if mo else {}, **({"dkq": True} if s.get("sap_tipo") in FINAS else {}))   # erros-35
         for e in elem:
             mod.cascas.append({"nos": [ids[i] for i in e], "E": mt["E"], "nu": mt["nu"], "t": float(s["espessura"]),
-                               "tipo": tipo, "area": k, **({"mod": mo} if mo else {})})
+                               "tipo": tipo, "area": k, **ex})
             lista.append(len(mod.cascas) - 1)
         mapa["cascas"][k] = lista
     CC.aplicar(m, mod)                                # CASCAS: espessura, material, Fina, deslocamento (casca_config)

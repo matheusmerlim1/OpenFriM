@@ -195,10 +195,11 @@ def _k_casca(xyz, E: float, nu: float, t: float, tipo: str = "casca") -> np.ndar
     return T.T @ K @ T
 
 
-def tensoes(xyz, d, E: float, nu: float, t: float, tipo: str = "casca", e0: float = 0.0) -> dict:
+def tensoes(xyz, d, E: float, nu: float, t: float, tipo: str = "casca", e0: float = 0.0, dkq: bool = False) -> dict:
     """Tensões no centro do elemento (MPa) a partir dos deslocamentos globais dos 4 nós (4, 6):
     membrana σ11, σ22, σ12; flexão M11, M22, M12 (N·mm/mm); von Mises e normal no topo, no fundo, no meio
-    (só membrana) e o pior das faces (vm, normal). e0 = α·ΔT da área (erros-35): σ = D·(ε − e0·[1, 1, 0])."""
+    (só membrana) e o pior das faces (vm, normal). e0 = α·ΔT da área (erros-35): σ = D·(ε − e0·[1, 1, 0]);
+    dkq = placa DKQ do Shell-Thin (nucleo/casca_dkq): a curvatura do centro com os incrementos dos lados."""
     xy, R = _local(xyz)
     d = np.asarray(d, float)
     dl = np.array([np.r_[R @ v[:3], R @ v[3:]] for v in d])
@@ -213,6 +214,10 @@ def tensoes(xyz, d, E: float, nu: float, t: float, tipo: str = "casca", e0: floa
     if tipo in ("placa", "casca"):
         u = np.r_[[x for v in dl for x in (v[2], v[3], v[4])]]
         kap = _B_flexao(dx) @ u
+        if dkq:
+            from .casca_dkq import curvatura_centro
+            kd = curvatura_centro(xy, u)
+            kap = kap if kd is None else kd
         Mv = E * t ** 3 / (12 * (1 - nu * nu)) * np.array([[1, nu, 0], [nu, 1, 0], [0, 0, (1 - nu) / 2]]) @ kap
         out.update(m11=Mv[0], m22=Mv[1], m12=Mv[2])
     fb = 6.0 / (t * t)

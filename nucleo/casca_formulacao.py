@@ -20,7 +20,7 @@ from .casca_config import FATOR_FINA
 
 
 def especial(c: dict) -> bool:
-    return bool(c.get("fina") or c.get("exc") or c.get("giro"))
+    return bool(c.get("fina") or c.get("exc") or c.get("giro") or c.get("dkq"))
 
 
 def mods_locais(mods, R) -> np.ndarray | None:
@@ -86,15 +86,19 @@ def transformacao(xyz, exc: float) -> np.ndarray:
 
 
 def k_elemento(xyz, c: dict) -> np.ndarray:
-    """Rigidez 24 × 24 global do elemento c ({"E", "nu", "t", "tipo", "fina"?, "exc"?})."""
+    """Rigidez 24 × 24 global do elemento c ({"E", "nu", "t", "tipo", "fina"?, "exc"?, "giro"?, "mod"?, "dkq"?})."""
     xyz = np.ascontiguousarray(xyz, float)
     E, nu, t, tipo = float(c["E"]), float(c["nu"]), float(c["t"]), c["tipo"]
-    if c.get("fina") and tipo in ("placa", "casca"):   # troca só a placa espessa pela fina, nos eixos locais
+    kd = None
+    if c.get("dkq") and tipo in ("placa", "casca"):   # Shell-Thin/Plate-Thin do SAP2000: placa DKQ (erros-35)
+        from .casca_dkq import placa_dkq
+        kd = placa_dkq(AE._local(xyz)[0], E, nu, t)  # None: triângulo (nó repetido) fica com a MITC4
+    if (kd is not None or c.get("fina")) and tipo in ("placa", "casca"):   # troca só a placa, nos eixos locais
         xy, R = AE._local(xyz)
         Tl = _bloco_rotacao(R)
         pla = [6 * k + d for k in range(4) for d in (2, 3, 4)]
         Kl = Tl @ AE._k_casca(xyz, E, nu, t, tipo) @ Tl.T
-        Kl[np.ix_(pla, pla)] += _placa(xy, E, nu, t, FATOR_FINA) - AE._placa(xy, E, nu, t)
+        Kl[np.ix_(pla, pla)] += (_placa(xy, E, nu, t, FATOR_FINA) if kd is None else kd) - AE._placa(xy, E, nu, t)
         K = Tl.T @ Kl @ Tl
     else:
         K = AE.k_casca(xyz, E, nu, t, tipo)
@@ -121,7 +125,7 @@ def tensoes(xyz, d, c: dict, e0: float = 0.0) -> dict:
     d = np.asarray(d, float)
     if c.get("exc"):
         d = (transformacao(xyz, c["exc"]) @ d.reshape(-1)).reshape(d.shape)
-    out = AE.tensoes(xyz, d, c["E"], c["nu"], c["t"], c["tipo"], e0)
+    out = AE.tensoes(xyz, d, c["E"], c["nu"], c["t"], c["tipo"], e0, bool(c.get("dkq")))
     if c.get("inv"):
         for a in ("vm", "normal"):
             out[f"{a}_topo"], out[f"{a}_fundo"] = out[f"{a}_fundo"], out[f"{a}_topo"]

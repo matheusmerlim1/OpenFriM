@@ -37,7 +37,8 @@ SAP = json.loads(Path(__file__).with_name("erros33_sap.json").read_text(encoding
 TOL = {"laje1": {"reacoes.F3": 1e-5, "desloc.R1": 4e-3, "desloc.R2": 1.5e-3, "pontas.V2": 1e-5, "pontas.M3": 1e-5},
        "laje12": {"reacoes.F3": 1e-6, "desloc.U3": 3.5e-3, "desloc.R1": 5.5e-3, "desloc.R2": 3.5e-3,
                   "pontas.V2": 0.66, "pontas.T": 6e-3, "pontas.M3": 0.1},
-       "placa8": {"reacoes.F3": 0.033, "desloc.U3": 4e-3, "desloc.R1": 9e-3, "desloc.R2": 9e-3},
+       # erros-35: Shell-Thin com a placa DKQ do SAP2000 (nucleo/casca_dkq) — antes MITC4: 3,2 % / 0,37 % / 0,87 %
+       "placa8": {"reacoes.F3": 1e-4, "desloc.U3": 1e-5, "desloc.R1": 5e-4, "desloc.R2": 5e-4},
        "laje1m": {"reacoes.F3": 1e-6, "desloc.R1": 3e-3, "desloc.R2": 1e-3, "pontas.V2": 0.66, "pontas.T": 6e-3,
                   "pontas.M3": 3.9},
        "laje1g": {"reacoes.F3": 1e-6, "desloc.R1": 3e-3, "desloc.R2": 1e-3, "pontas.V2": 0.66, "pontas.T": 6e-3,

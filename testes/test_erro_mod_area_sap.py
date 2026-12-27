@@ -101,3 +101,16 @@ def test_sem_modificador_de_membrana_nada_muda():
     from nucleo.sap.modificadores_area import do_elemento
     assert do_elemento(None, {"mod": [1, 1, 1, 0.4, 1, 1, 1, 1, 1, 1]}, (1, 0, 0)) is None
     assert do_elemento(None, {"mod": [0.5, 1, 1, 1, 1, 1, 1, 1, 1, 1]}, (1, 0, 0))[:3] == (0.5, 1.0, 1.0)
+
+
+def test_tabela_gravada_pelo_programa_no_sap2000(tmp_path):
+    """bateria_sap_erros35 "mod_s2k": a AREA STIFFNESS MODIFIERS gravada pelo programa, aberta no SAP2000 26 (nós 1 e 4
+    presos, 10 kN em x no nó 2 e em y no nó 3): deslocamentos iguais aos do programa (5–6 algarismos do SAP2000)."""
+    from testes.bateria_sap_erros35 import modelo_s2k
+    from testes.bateria_sap_util import resultados_of
+    sap = json.loads(Path(__file__).with_name("erros35_sap.json").read_text(encoding="utf-8"))["mod_s2k"]["desloc"]
+    m, ids = modelo_s2k("mod_s2k")
+    of = resultados_of(m, tmp_path)["desloc"]
+    for k, i in enumerate(ids):
+        assert of[m.nome_junta(i)][:2] == pytest.approx(sap[str(k)][:2], abs=2e-6)
+        assert of[m.nome_junta(i)][5] == pytest.approx(sap[str(k)][5], abs=1e-6)

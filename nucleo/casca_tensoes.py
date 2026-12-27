@@ -83,7 +83,7 @@ def tensoes(X: np.ndarray, cascas: list, desloc, e0=None) -> dict:
     feito = np.zeros(n, bool)
     grupos: dict = {}
     for i, c in enumerate(cascas):
-        if len(c["nos"]) == 4 and not c.get("exc"):
+        if len(c["nos"]) == 4 and not c.get("exc") and not c.get("dkq"):     # DKQ (erros-35): um por vez
             grupos.setdefault((float(c["E"]), float(c["nu"]), float(c["t"]), c["tipo"]), []).append(i)
     for (E, nu, t, tipo), idx in grupos.items():
         idx = np.asarray(idx)
