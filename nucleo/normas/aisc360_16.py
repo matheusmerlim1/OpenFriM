@@ -301,7 +301,7 @@ def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estaco
         Cb = cb_da_secao(sec, [(p["x"], p["M3"]) for p in pts], L, cb)
         Mnx, dx = flexao_forte(sec, E, G, Fy, sec.kz * L, Cb)
         Mcx = fator("b") * (c3 or Mnx)
-        h1 = None if c3 else H1.constantes(sec, E, G, Fy, L, Cb, fator, metodo, gama_m)    # I: H1.2/H1.3 (SAP2000)
+        h1 = None if c3 else H1.constantes(sec, E, G, Fy, L, Cb, fator, metodo, gama_m, edicao)    # I: H1.2/H1.3
         for p in pts:
             P = p["P"]
             Pr, Pc = (-P, Pc_c) if P < 0 else (P, Pc_t)
@@ -357,7 +357,7 @@ def preparar_lote(sec: Secao, E, nu, Fy, L, metodo: str = "ASD", gama_m: float |
     def por_combo(combo, xs, m3s):
         Cb = cb_da_secao(sec, pares(xs, m3s), L, cb)
         return linha(flexao_forte(sec, E, G, Fy, sec.kz * L, Cb)[0], H1.constantes(sec, E, G, Fy, L, Cb, fator,
-                                                                                    metodo, gama_m))
+                                                                                    metodo, gama_m, edicao))
     if sec.forma == "Pipe":                          # F8: Mnx não depende do Cb
         lin = linha(flexao_forte(sec, E, G, Fy, sec.kz * L, 1.0)[0])
         return None if lin is None else (lin, None)

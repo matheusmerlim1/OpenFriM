@@ -28,8 +28,8 @@ def test_sap_releu_a_sobrescrita(caso):
 
 @pytest.mark.parametrize("caso", sorted(B.CONTROLE))
 def test_razoes_iguais_ao_sap(tmp_path, caso):
-    """Razões do programa × SAP2000 com a sobrescrita vinda do arquivo. Viga 5 na 360-22: −0,018 % (0,437643 ×
-    0,437564), igual SEM a sobrescrita — divergência da 360-22 nessa viga, não da tabela."""
+    """Razões do programa × SAP2000 com a sobrescrita vinda do arquivo. Viga 5 na 360-22: era −0,018 % (0,437643 ×
+    0,437564) — o α da H1.2 (1,6 na 360-22 no SAP2000; erros-30, test_erro_h12_alfa_360_22)."""
     from nucleo.edicao.exportar_sap import escrever_s2k
     from nucleo.projeto import Projeto
     cod = B.CONTROLE[caso]
@@ -38,8 +38,7 @@ def test_razoes_iguais_ao_sap(tmp_path, caso):
     res = pj.verificar_aisc("1a", motor="interno", norma=NORMA[cod], metodo="ASD", combos=["C1"])
     r = {pj.sap.nome_barra(b): v["razao"] for b, v in res.items()}
     for b, s in SAP[caso]["razoes"].items():
-        tol = 1e-4 if (caso, b) == ("controle_360_22", "5") else 6e-6
-        assert r[b] == pytest.approx(s, abs=tol), b
+        assert r[b] == pytest.approx(s, abs=6e-6), b
 
 
 def test_steelcode_do_arquivo(tmp_path):

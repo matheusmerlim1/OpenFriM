@@ -1,8 +1,9 @@
 """Interação força normal × flexão da AISC 360-16 nos perfis I como o SAP2000 26 a aplica (24/dez, medido numa viga
 W200X26.6 biapoiada com força axial e momentos de extremidade; o SAP2000 é a referência do OpenFriM):
 
-- H1.2 (tração): Cb × √(1 + α·Pr/Pey), Pey = π²·E·Iy/Ly², α = 1,5 no ASD (o valor da edição 2005, que o SAP2000
-  mantém; 1,6 na 2016) e 1,0 no LRFD; Mn continua limitado a Mp e à flambagem local da mesa;
+- H1.2 (tração): Cb × √(1 + α·Pr/Pey), Pey = π²·E·Iy/Ly², α = 1,5 no ASD da 360-16 (o valor da edição 2005, que o
+  SAP2000 mantém; 1,6 na 2016), 1,6 no ASD da 360-22 (erros-30: viga 5 do pórtico r24 0,437643 → 0,437564 = SAP2000
+  26) e 1,0 no LRFD; Mn continua limitado a Mp e à flambagem local da mesa;
 - H1.3 (compressão ou força nula, M22 desprezível: Mry/Mcy ≤ MY_H13 = 0,001 — erros-23, medido no SAP2000 26:
   0,0010 → H1.3, 0,0011 → H1-1, igual com 3 níveis de Mrx; antes 0,05 e a razão saía menor):
   razão = min(H1.1, max(H1.3a, H1.3b)), com
@@ -19,11 +20,12 @@ import math
 import numpy as np
 
 ALFA = {"ASD": 1.5, "LRFD": 1.0}
+ALFA_22 = {"ASD": 1.6, "LRFD": 1.0}                   # 360-22 no SAP2000 26 (erros-30)
 MY_H13 = 0.001                                         # Mry/Mcy acima disso: H1.1 (SAP2000 26)
 NEUTRA = (0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 1.0)          # linha sem as regras (U, tubo, DNV)
 
 
-def constantes(sec, E, G, Fy, L, Cb, fator, metodo, gama_m) -> tuple | None:
+def constantes(sec, E, G, Fy, L, Cb, fator, metodo, gama_m, edicao: int = 16) -> tuple | None:
     """As 7 constantes da barra na combinação (Cb dela), ou None se as regras não valem."""
     if sec.forma != "I/Wide Flange" or gama_m or metodo not in ALFA or sec.conjunto or sec.composto:
         return None
@@ -31,7 +33,7 @@ def constantes(sec, E, G, Fy, L, Cb, fator, metodo, gama_m) -> tuple | None:
     d1 = flexao_forte(sec, E, G, Fy, sec.kz * L, 1.0)[1]
     Mp, Mcap = d1["Mp"], min(d1["Mp"], d1["Mflb"])
     Ly = sec.ky * L
-    kt = ALFA[metodo] * Ly ** 2 / (math.pi ** 2 * E * sec.Iy) if Ly > 0 and sec.Iy > 0 else 0.0
+    kt = (ALFA_22 if edicao >= 22 else ALFA)[metodo] * Ly ** 2 / (math.pi ** 2 * E * sec.Iy) if Ly > 0 and sec.Iy > 0 else 0.0
     fb = fator("b")
     return (1.0, Cb * d1["Mltb1"], Mcap, kt, fb * Mcap, Cb * fb * min(d1["Mltb1"], Mp), fb)
 
