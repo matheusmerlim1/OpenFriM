@@ -6,7 +6,8 @@ cantos com as translações presas, q = 5 kN/m² (Gravity) + peso próprio (viga
 - "placa8": placa 1 × 1 m em 8 × 8 áreas, Shell-Thin, bordas apoiadas, só q (o "p8_s_u_10" do erros-15, Thin);
 - "laje1m": a laje1 com malha automática da área no SAP2000 (12 × 8 objetos, pela OAPI: AreaObj.SetAutoMesh) — e
   como o SAP2000 grava a AREA AUTO MESH ASSIGNMENTS (MALHA_AREA_TAB);
-- "utf1": a laje1 sem peso próprio com a carga como Uniform to Frame (Two way) na área de casca.
+- "utf1": a laje1 sem peso próprio com a carga como Uniform to Frame (Two way) na área de casca;
+- "laje1g": a laje1 com a malha de 500 mm do programa — o .$2k leva a AREA AUTO MESH ASSIGNMENTS (Maximum Size).
 Valores em erros33_sap.json (reações, deslocamentos e pontas das barras de C1).
 
     python -P -m testes.bateria_sap_erros33 <saida.json> [caso,…]    (uma instância do SAP2000 por vez)"""
@@ -21,7 +22,7 @@ from testes.bateria_sap_modelos import _base, _combo, _sec
 
 PINO = (True, True, True, False, False, False)
 Q = 0.005                                                       # N/mm²
-CASOS = ("laje1", "laje12", "placa8", "laje1m", "utf1")
+CASOS = ("laje1", "laje12", "placa8", "laje1m", "utf1", "laje1g")
 OAPI = {"laje1m": {"malha_area": [["1", 1, 12, 8, 0.0, 0.0]]}}
 
 
@@ -37,10 +38,10 @@ def modelo(nome: str):
         m = _base(1.0)
         _sec(m, "V", "W200X35.9")
         EA.definir_secao_area(m, "CH", "casca", "A36", 10.0)
-        n = 12 if nome == "laje12" else 1                   # laje1, laje1m e utf1: uma área
+        n = 12 if nome == "laje12" else 1                   # laje1, laje1m, utf1 e laje1g: uma área
     nx, ny = (n, n) if nome == "placa8" else (n, max(1, n * 2 // 3))
     lx, ly = (a, a) if nome == "placa8" else (6000.0, 4000.0)
-    m.malha_area = lx / nx
+    m.malha_area = 500.0 if nome == "laje1g" else lx / nx
     ids = {(i, j): NB.adicionar_no(m, lx * i / nx, ly * j / ny, 0.0) for i in range(nx + 1) for j in range(ny + 1)}
     for i in range(nx):
         for j in range(ny):

@@ -18,6 +18,9 @@ SAP2000 26 (testes/bateria_sap_erros33, erros33_sap.json; o .$2k limpo é o que 
   das pontas é o do canto (1,26 kN·m no SAP2000, 6,04 no programa) — a mesma força de canto da placa;
 - utf1 (Uniform to Frame Two way na área de casca): o SAP2000 põe a carga nas vigas das bordas (trapézio, 40 kN na
   de 6 m), a casca só dá rigidez — igual (< 1e-7).
+- laje1g (a área única com a malha de 500 mm do programa): o .$2k não dizia a malha e o SAP2000 analisava a chapa
+  como UM elemento — flecha −0,875 mm (a da laje1) contra −545 mm do programa. Agora o exportador grava a AREA AUTO
+  MESH ASSIGNMENTS (Maximum Size = malha da área) e o SAP2000 dá a laje1m (−545,48 mm), igual ao programa.
 O teste segura: arquivo limpo = arquivo próprio (mesmos números) e essas diferenças com o SAP2000 (+ folga)."""
 from __future__ import annotations
 
@@ -37,6 +40,8 @@ TOL = {"laje1": {"reacoes.F3": 1e-5, "desloc.R1": 4e-3, "desloc.R2": 1.5e-3, "po
        "placa8": {"reacoes.F3": 0.033, "desloc.U3": 4e-3, "desloc.R1": 9e-3, "desloc.R2": 9e-3},
        "laje1m": {"reacoes.F3": 1e-6, "desloc.R1": 3e-3, "desloc.R2": 1e-3, "pontas.V2": 0.66, "pontas.T": 6e-3,
                   "pontas.M3": 3.9},
+       "laje1g": {"reacoes.F3": 1e-6, "desloc.R1": 3e-3, "desloc.R2": 1e-3, "pontas.V2": 0.66, "pontas.T": 6e-3,
+                  "pontas.M3": 3.9},
        "utf1": {"reacoes.F3": 1e-7, "desloc.R1": 1e-3, "desloc.R2": 1e-3, "pontas.V2": 1e-7, "pontas.M3": 1e-6}}
 
 
@@ -45,7 +50,7 @@ def _limpo(m, pasta):
     return _of(m, pasta, "1a")
 
 
-@pytest.mark.parametrize("caso", ["laje1", "laje12", "placa8"])
+@pytest.mark.parametrize("caso", ["laje1", "laje12", "placa8", "laje1g"])
 def test_arquivo_limpo_igual_ao_proprio_e_perto_do_sap(tmp_path, caso):
     a, b = _limpo(modelo(caso), tmp_path / "l"), resultados_of(modelo(caso), tmp_path / "p")
     for k in ("reacoes", "desloc"):
@@ -85,6 +90,13 @@ def test_malha_automatica_da_area_como_o_sap(tmp_path):
     assert m.areas[1]["malha"] == pytest.approx(500.0) and not m.avisos
     d = diferencas(of, SAP["laje1m"])
     assert {k: v for k, (v, _) in d.items() if v > TOL["laje1m"][k]} == {}
+
+
+def test_exportador_grava_a_malha_da_area(tmp_path):
+    from nucleo.leitor_s2k import ler_tabelas
+    T = ler_tabelas(s2k("laje1g", tmp_path))
+    assert [(r["Area"], r["MeshType"], r["Max1"], r["Max2"]) for r in T["AREA AUTO MESH ASSIGNMENTS"]] == \
+        [(1, "Maximum Size", 500, 500)]
 
 
 def test_uniform_to_frame_na_casca_vai_as_barras(tmp_path):

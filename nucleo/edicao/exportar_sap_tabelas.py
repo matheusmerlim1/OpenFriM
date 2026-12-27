@@ -72,6 +72,12 @@ def tabelas_area(m: ModeloSAP) -> list[tuple[str, list[str]]]:
     T.append(("AREA SECTION ASSIGNMENTS", [_linha(Area=A(k), Section=a["secao"] if (m.secoes_area.get(a["secao"]) or {})
                                                   .get("tipo") in AR.COM_RIGIDEZ else "None", MatProp="Default")
                                            for k, a in sorted(m.areas.items())]))
+    from nucleo.casca_config import tamanho_area                # erros-33: sem esta tabela o SAP2000 analisa a
+    T.append(("AREA AUTO MESH ASSIGNMENTS", [                   # área como UM elemento; o programa malha em
+        _linha(Area=A(k), MeshType="Maximum Size", MeshGroup="ALL", Max1=t, Max2=t, LocalEdge="No", LocalFace="No",
+               SuppEdge="No", SuppFace="No", SubMesh="No")      # elementos de lado ≤ malha
+        for k, a in sorted(m.areas.items()) if (m.secoes_area.get(a["secao"]) or {}).get("tipo") in AR.COM_RIGIDEZ
+        and not a.get("perfil") for t in [float(tamanho_area(m, k, a, m.malha_area))]]))
     frame, unif = [], []
     for p in m.padroes.values():
         for c in getattr(p, "areas", []):
