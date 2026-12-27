@@ -19,6 +19,9 @@ JSON de operações (N, mm, graus):
    "props_secao": ["seção"]                            PropFrame.GetSectProps → T["PROPS_SECAO"] (erros-29)
    "ler_overwrite": [["barra", item]]                 DesignSteel.<código>.GetOverwrite → T["GET_OVERWRITE"] (erros-29:
                                                       sobrescrita que veio no .$2k gravado pelo programa)
+   "restricoes": [{"nome", "tipo": "Body"|"Diaphragm", "gdl": [6 bool] (Body), "eixo": "Auto"|"X"|"Y"|"Z"
+                   (Diaphragm), "nos": ["nó", …]}]   ConstraintDef.SetBody/SetDiaphragm + PointObj.SetConstraint
+                                                      (erros-31) → T["RESTR_TAB"]: as tabelas como o SAP2000 grava
 """
 from __future__ import annotations
 
@@ -94,11 +97,31 @@ def aplicar(s, ops_json: str, T: dict) -> None:
         _ok(r[0], "PropFrame.GetSectProps")
         T["PROPS_SECAO"][str(nome)] = dict(zip(("Area", "AS2", "AS3", "TorsConst", "I22", "I33", "S22", "S33", "Z22",
                                                 "Z33", "R22", "R33"), (float(x) for x in r[1:13])))
+    _restricoes(s, ops.get("restricoes") or [], T)
     T["MATRIZ_NO"] = {}
     for no in ops.get("matriz_no") or []:
         r = m.PointObj.GetTransformationMatrix(str(no), Array[Double]([0.0] * 9), True)
         _ok(r[0], "GetTransformationMatrix")
         T["MATRIZ_NO"][str(no)] = [float(x) for x in r[1]]
+
+
+def _restricoes(s, lista: list, T: dict) -> None:
+    """Body/Diaphragm de terceiros criados pela OAPI (erros-31): o .$2k vai sem eles."""
+    from System import Array, Boolean
+    m = s.m
+    for c in lista:
+        if c["tipo"] == "Body":
+            r = m.ConstraintDef.SetBody(str(c["nome"]), Array[Boolean]([bool(x) for x in c["gdl"]]), "Global")
+        else:
+            r = m.ConstraintDef.SetDiaphragm(str(c["nome"]), getattr(s.S.eConstraintAxis, {"Auto": "AutoAxis"}.get(
+                c.get("eixo", "Auto"), c.get("eixo", "Auto"))), "Global")
+        _ok(r[0] if isinstance(r, tuple) else r, "ConstraintDef.Set" + c["tipo"])
+        for no in c["nos"]:
+            r = m.PointObj.SetConstraint(str(no), str(c["nome"]), s.S.eItemType.Objects, False)
+            _ok(r[0] if isinstance(r, tuple) else r, "PointObj.SetConstraint")
+    if lista:
+        s._mapa = None
+        T["RESTR_TAB"] = {k: s.tabela(k) for k in s._chaves() if "CONSTRAINT" in k}
 
 
 INTERFACE_ACO = {"AISC 360-16": "AISC360_16", "AISC 360-22": "AISC360_22", "AISC-ASD89": "AISC_ASD89",

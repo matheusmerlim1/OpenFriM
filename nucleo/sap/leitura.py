@@ -74,8 +74,6 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
     restr = {rj(r["Joint"]): tuple(_sim(r[k]) for k in ("U1", "U2", "U3", "R1", "R2", "R3"))
              for r in T.get("JOINT RESTRAINT ASSIGNMENTS", [])}
     restr = {j: r for j, r in restr.items() if any(r)}
-    if T.get("JOINT CONSTRAINT ASSIGNMENTS") and not T.get("OPENSEES INTERFACE - SECOES DE AREA"):
-        aviso(f"{len(T['JOINT CONSTRAINT ASSIGNMENTS'])} nó(s) com constraint (body/diaphragm) ignorado(s)")
     links, props_link, rotulos_link = _ler_links(T, rj, fF, fL, aviso)
 
     # materiais e seções
@@ -279,6 +277,8 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
 
     casos_e_combinacoes(m, T, fL, aviso)
 
+    from nucleo.sap.constraints_sap import ler as _ler_constraints     # Body/Diaphragm de terceiros (erros-31)
+    m.constraints = _ler_constraints(T, rj, aviso)
     _conferir_modelo(m, aviso)
     tabelas_proprias(m, T, rj, rf, fF, fL, tensao, aviso)
     return m

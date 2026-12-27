@@ -281,8 +281,14 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
     tab(_T_GIRO, [_linha(**d) for d in _giro_s2k(m, F)])              # giro barra a barra (19/dez)
     tab("OPENSEES INTERFACE - SECOES", [_linha(**s) for s in m.secoes.values()
                                          if not _iguais(secao_para_sap(s["SectionName"], s), s)])
+    from nucleo.sap.constraints_sap import linhas as _constraints        # Body/Diaphragm de terceiros (erros-31)
+    extra = dict(zip(("CONSTRAINT DEFINITIONS - DIAPHRAGM", "CONSTRAINT DEFINITIONS - BODY",
+                      "JOINT CONSTRAINT ASSIGNMENTS"), _constraints(m, _linha)))
     for nome, linhas in tabelas_area(m):
-        tab(nome, linhas)
+        tab(nome, linhas + extra.pop(nome, []))
+    for nome, linhas in extra.items():
+        if linhas:
+            tab(nome, linhas)
 
     if limpo:
         T = [(n, ls) for n, ls in T if not n.startswith(PROPRIAS)]

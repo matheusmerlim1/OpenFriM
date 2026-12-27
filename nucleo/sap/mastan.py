@@ -280,6 +280,8 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
     from nucleo.cintas import montar as _montar_cintas     # link-cinta: barra só axial (iterada à tração)
     _montar_cintas(m, mod, mapa, lambda j: mapa["juntas"][j])
     _areas_na_malha(m, mod, mapa, novo_no, mat_id, cargas_casca, trecho_max, malhas)
+    from nucleo.sap.constraints_sap import na_malha as _constraints     # Body/Diaphragm de terceiros (erros-31)
+    _constraints(m, mod, mapa)
     # Translada para perto da origem (canto mínimo → 0): o MASTAN2 enquadra a vista isométrica incluindo a origem
     # global (onde desenha o triedro) — com coordenadas de planta (X 18 m, EL 36 m) o modelo saía minúsculo nos
     # prints (03/dez). Não muda a análise; coordenada MASTAN2 + mapa["origem"] = coordenada original.
