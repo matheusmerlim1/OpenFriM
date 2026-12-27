@@ -1,5 +1,7 @@
 {
- "exato": {},
+ "exato": {
+  "B1/B2 sobrescritos no SAP2000: aplicados só na 1ª ordem com combinações lineares — nesta verificação a razão é a dos esforços da análise (B1 = B2 = 1)": "B1/B2 overwritten in SAP2000: applied only in 1st-order analysis with linear combinations — in this check the ratio uses the analysis forces (B1 = B2 = 1)"
+ },
  "modelos": {
   "{} nó(s) com constraint {} ignorado(s) (só Body e Diaphragm são representados)": "{0} joint(s) with constraint {1} ignored (only Body and Diaphragm are represented)",
   "constraint(s) {} em sistema de coordenadas próprio ignorado(s) (só GLOBAL)": "constraint(s) {0} in their own coordinate system ignored (GLOBAL only)",

@@ -112,7 +112,110 @@ def _rodar(nome: str, flamb: str, pdelta: str) -> dict:
     return out
 
 
+def membros_b(eixo: int = 0, p_viga: float = 0.0):
+    """Erros-31 (2): cinco barras W200X35.9 independentes para medir a separação Mnt/Mlt do SAP2000 com B1/B2
+    sobrescritos: 1 balanço com 10 kN lateral no topo; 2 balanço com 10 kN·m no topo; 3 viga biapoiada 4 m (em y = 2 m)
+    com 5 N/mm (p_viga N de compressão na ponta j); 4 pilar com o topo travado em X/Y e 3 N/mm lateral; 5 balanço com
+    3 N/mm lateral. Pilares com −50 kN. eixo 0: cargas laterais em X (eixo maior); 1: em Y (eixo menor)."""
+    from nucleo.edicao import nos_barras as NB
+    m = _base(0.0)
+    _sec(m, "P", "W200X35.9")
+    p = Padrao("P", 0.0)
+    fs = []
+    dirv = [1.0, 0.0, 0.0] if eixo == 0 else [0.0, 1.0, 0.0]
+    for k in range(5):
+        x = 3000.0 * k
+        if k == 2:
+            a, b = NB.adicionar_no(m, x, 2000.0, 0), NB.adicionar_no(m, x + 4000.0, 2000.0, 0)   # fora dos pilares
+            m.restricoes[a], m.restricoes[b] = (T, T, T, T, F, F), (F, T, T, F, F, F)
+            f = NB.adicionar_barra(m, a, b, "P")
+            p.barras.append(_dist(f, 5.0, L=4000.0))
+            if p_viga:
+                p.nos.append((b, np.array([-p_viga, 0, 0, 0, 0, 0])))
+        else:
+            a, b = NB.adicionar_no(m, x, 0, 0), NB.adicionar_no(m, x, 0, 3000.0)
+            m.restricoes[a] = FIXO
+            if k == 3:
+                m.restricoes[b] = (T, T, F, F, F, F)
+            f = NB.adicionar_barra(m, a, b, "P")
+            F_ = [0.0, 0, -50000.0, 0, 0, 0]
+            if k == 0:
+                F_[eixo] = 10000.0
+            if k == 1:
+                F_[4 - eixo] = 10e6 * (1 if eixo == 0 else -1)
+            p.nos.append((b, np.array(F_)))
+            if k in (3, 4):
+                p.barras.append(_dist(f, 3.0, L=3000.0, dirv=dirv))
+        fs.append(f)
+    m.padroes["P"] = p
+    _combo(m, [("P", 1.0)])
+    return m, fs
+
+
+TIPOS_B = ("Wind", "Live", "Dead", "Super Dead", "Other")
+TIPOS_B2 = ("Reduce Live", "Roof Live", "Live", "Snow", "Quake")
+TIPOS_B3 = ("Temperature", "Wave", "Notional", "Pattern Live", "Braking")
+
+
+def membros_tipos(tipos=TIPOS_B, **kw):
+    """membros_b com a carga de cada barra num padrão próprio de DesignType tipos[k] (C1 = soma de todos)."""
+    m, fs = membros_b(**kw)
+    p = m.padroes.pop("P")
+    for k, f in enumerate(fs):
+        q = Padrao(f"T{k}", 0.0)
+        q.tipo = tipos[k]
+        ns = {m.barras[f]["i"], m.barras[f]["j"]}
+        q.nos = [x for x in p.nos if x[0] in ns]
+        q.barras = [c for c in p.barras if c.barra == f]
+        m.padroes[q.nome] = q
+    _combo(m, [(f"T{k}", 1.0) for k in range(len(fs))])
+    return m, fs
+
+
+# variante → (sobrescritas [(item, valor)] em todas as barras, tipos ou None, kwargs de membros_b)
+# itens da OAPI: 29 B1Major, 30 B1Minor, 31 B2Major, 32 B2Minor
+VARIANTES_B = {
+    "b_sem": ([], None, {}), "b_b1": ([(29, 1.3)], None, {}), "b_b2": ([(31, 1.4)], None, {}),
+    "b_tipos": ([(29, 1.3), (31, 1.4)], TIPOS_B, {}),
+    "b_tipos2": ([(29, 1.3), (31, 1.4)], TIPOS_B2, {"p_viga": 50000.0}),
+    "b_tipos3": ([(29, 1.3), (31, 1.4)], TIPOS_B3, {}),
+    "b_menor": ([(30, 1.3), (32, 1.4)], TIPOS_B, {"eixo": 1}),
+    "b_b2m": ([(32, 1.4)], None, {}),
+    "b_b2dif": ([(31, 1.2), (32, 1.5)], None, {}),
+    "b_tracao": ([(29, 1.3)], TIPOS_B2, {"p_viga": -50000.0}),
+    "b_rl": ([], TIPOS_B2, {}),
+}
+
+
+def modelo_b(nome: str):
+    ow, tipos, kw = VARIANTES_B[nome]
+    return membros_tipos(tipos, **kw) if tipos else membros_b(**kw)
+
+
+def sap_b(nome: str) -> dict:
+    """A variante de VARIANTES_B no SAP2000 26 (AISC 360-16 ASD), sobrescritas pela OAPI em todas as barras."""
+    from nucleo.edicao.exportar_sap import escrever_s2k
+    from testes.sap_rodar_norma import rodar
+    m, fs = modelo_b(nome)
+    ops = {"overwrite_aco": [[m.nome_barra(f), it, v] for f in fs for it, v in VARIANTES_B[nome][0]]}
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        s2k = escrever_s2k(m, t / "s.$2k", limpo=True)
+        (t / "o.json").write_text(json.dumps(ops))
+        T = rodar(s2k, t / "out.json", "AISC 360-16", "ASD", "C1", "", "", str(t / "o.json"))
+    return {k: v for k, v in T.items() if k.startswith(("STEEL DESIGN 2", "FORCAS"))}
+
+
 if __name__ == "__main__":
+    if sys.argv[2].startswith("b_"):
+        saida = Path(sys.argv[1])
+        res = json.loads(saida.read_text(encoding="utf-8")) if saida.exists() else {}
+        for n in sys.argv[2].split(","):
+            res[n] = sap_b(n)
+            saida.write_text(json.dumps(res, ensure_ascii=False, indent=0), encoding="utf-8")
+            print(n, "ok", flush=True)
+        sys.exit(0)
+
     saida = Path(sys.argv[1])
     nomes = sys.argv[2].split(",") if len(sys.argv) > 2 else list(VARIANTES)
     res = json.loads(saida.read_text(encoding="utf-8")) if saida.exists() else {}

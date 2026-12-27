@@ -71,6 +71,20 @@ def combos(proj, dados: list, norma: str, motor: str) -> list:
     padroes = sorted({p for v in vivas.values() for p, _ in v})
     if not padroes:
         return []
+    unit = unitarios(proj, padroes, motor, next(iter(vivas)))
+    out = []
+    for cd in dados:
+        if cd.nome in vivas:
+            novo = _alternada(cd, vivas[cd.nome], unit, vig, fat)
+            if novo is not None:
+                out.append(novo)
+    return out
+
+
+def unitarios(proj, padroes: list, motor: str, combo_ref: str) -> dict:
+    """{padrão: Combo} da 1ª ordem de cada padrão com fator 1 (cache proj._vivos; da superposição das combinações da
+    malha de combo_ref quando guardado; senão rodado no motor e as rodadas tiradas de proj.rodadas no fim). Também
+    usado pelos B1/B2 sobrescritos (nucleo.normas.b1b2, erros-31)."""
     cache = proj.__dict__.setdefault("_vivos", {})    # (padrão, motor) → Combo; Projeto.atualizar esvazia
     faltam = [p for p in padroes if (p, motor) not in cache]
     if faltam:
@@ -78,7 +92,7 @@ def combos(proj, dados: list, norma: str, motor: str) -> list:
         from .lote import combo_da_rodada
         for p in faltam:                            # já resolvidos na superposição das combinações (r29)
             if (p, "1a") not in proj.rodadas:
-                cd = vivo_guardado(proj, p, motor, next(iter(vivas)))
+                cd = vivo_guardado(proj, p, motor, combo_ref)
                 if cd is not None:
                     cache[(p, motor)] = cd
         faltam = [p for p in faltam if (p, motor) not in cache]
@@ -92,14 +106,7 @@ def combos(proj, dados: list, norma: str, motor: str) -> list:
         finally:
             for k in set(proj.rodadas) - antes:
                 proj.rodadas.pop(k, None)
-    unit = {p: cache[(p, motor)] for p in padroes}
-    out = []
-    for cd in dados:
-        if cd.nome in vivas:
-            novo = _alternada(cd, vivas[cd.nome], unit, vig, fat)
-            if novo is not None:
-                out.append(novo)
-    return out
+    return {p: cache[(p, motor)] for p in padroes}
 
 
 def _faixas(k: np.ndarray, n: np.ndarray) -> np.ndarray:

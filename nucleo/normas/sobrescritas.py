@@ -14,8 +14,8 @@ Conferido no SAP2000 26 (sobrescritas pela OAPI, DesignSteel.AISC360_16.SetOverw
 - Fy (erros-29) substitui o Fy do material em todas as contas da barra (também a ASD 89/API);
 - capacidades (erros-30): na 360 Pnc/Mn3/Mn2 ÷ Ω (1,67) e Pnt ÷ 2,00; com Mn3 sem as regras H1.2/H1.3 (Mc direto);
   na ASD 89/API Fa/Fb3/Fb2 substituem as admissíveis e Ft o 0,60·Fy do fa na tração (H2-1) — I, U e tubo circular;
-- B1/B2 (erros-29, só aviso): o SAP2000 26 não multiplica o momento da análise — separa M = Mnt + Mlt e P = Pnt + Plt
-  numa conta própria (B1 1,3 baixou o Mr de 14,19 para 14,18 kN·m; B2 1,4 levou 9,79 a 13,67, não a 13,71);
+- B1/B2 (erros-31; eram só aviso no erros-29): o SAP2000 26 separa M = Mnt + Mlt e P = Pnt + Plt pelo DesignType
+  dos padrões e faz Mr = B1·Mnt + B2·Mlt, Pr = Pnt + B2·Plt (nucleo/normas/b1b2, aplicado em Projeto.verificar_aisc);
 - Cb substitui o Cb da eq. F1-1; com XLLTB < 1 o SAP2000 calcula o Cb num trecho de comprimento XLLTB·L CENTRADO no
   meio da barra (medido: vigas biapoiadas de 6 m com XLLTB 0,3/0,4/0,5/0,7 — Cb 1,012146/1,021798/1,034483/1,168328)."""
 from __future__ import annotations
@@ -26,7 +26,8 @@ CODIGO = {"AISC 360-16": "AISC 360-16", "AISC 360-22": "AISC 360-22",     # norm
 # capacidades (erros-30): na 360 as nominais Pnc/Pnt/Mn3/Mn2 (o SAP2000 divide por Ω ou multiplica por φ), na ASD 89/API
 # as tensões admissíveis Fa/Ft/Fb3/Fb2 (direto) — na ordem (compressão, tração, flexão 33, flexão 22) de cap()
 CAP_360, CAP_ASD = ("Pnc", "Pnt", "Mn3", "Mn2"), ("Fa", "Ft", "Fb3", "Fb2")
-_360 = ("XLMajor", "XLMinor", "XLLTB", "K2Major", "K2Minor", "KLTB", "Cb", "Fy") + CAP_360
+_360 = ("XLMajor", "XLMinor", "XLLTB", "K2Major", "K2Minor", "KLTB", "Cb", "Fy") + CAP_360 + \
+    ("B1Major", "B1Minor", "B2Major", "B2Minor")          # B1/B2: nos esforços (nucleo/normas/b1b2, erros-31)
 _ASD = ("XLMajor", "XLMinor", "XKMajor", "XKMinor", "CmMajor", "CmMinor", "Cb", "Fy") + CAP_ASD
 APLICADOS = {"AISC 360-16": _360, "AISC 360-22": _360, "AISC-ASD89": _ASD, "API RP2A-WSD2014": _ASD}
 # AISC 360: K1/Cm só no B1 (= 1 no SAP2000), razão igual; DCLimit: o SAP2000 26 não muda a razão nem o Status (medido

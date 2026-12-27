@@ -1,7 +1,7 @@
 """Erros-29 (1): sobrescritas Fy, DCLimit e B1/B2 do dimensionamento de aço (OVERWRITES - STEEL DESIGN) × SAP2000 26.
 Antes ficavam só no aviso "não aplicadas". Agora o Fy sobrescrito substitui o do material (AISC 360-16 e ASD 89);
-DCLimit não muda nada no SAP2000 (razão e Status iguais — medido) e sai do aviso; B1/B2 continuam com aviso: o SAP2000
-separa M = Mnt + Mlt numa conta própria (registrado abaixo). Valores do SAP2000 26 (sobrescritas pela OAPI) em
+DCLimit não muda nada no SAP2000 (razão e Status iguais — medido) e sai do aviso; B1/B2 (erros-31): o SAP2000
+separa M = Mnt + Mlt pelos tipos dos padrões (nucleo/normas/b1b2). Valores do SAP2000 26 (sobrescritas pela OAPI) em
 erros29_ow_sap.json."""
 from __future__ import annotations
 
@@ -34,8 +34,6 @@ def test_fy_e_dclimit_iguais_ao_sap(tmp_path, caso):
     viga 6 com DCLimit 0,5 (360-16): razão 0,678954 e Status "No Messages" no SAP2000, como sem a sobrescrita."""
     _, res = _razoes(tmp_path, caso)
     for f, s in SAP[caso]["pmm"].items():
-        if any(k.startswith("B") for k in SAP[caso]["ow"].get(f, {})):
-            continue                                       # B1/B2: test_b1_b2_continua_no_aviso
         assert res[f]["razao"] == pytest.approx(s["TotalRatio"], abs=2e-5), f
     if caso == "ow1_360":
         assert SAP[caso]["pmm"]["6"]["Status"] == "No Messages" and SAP[caso]["pmm"]["6"]["DCLimit"] == 0.95
@@ -51,17 +49,19 @@ def test_fy_muda_a_razao(tmp_path):
     assert sem["1"]["razao"] == pytest.approx(0.290552, abs=2e-6)
 
 
-def test_b1_b2_continua_no_aviso(tmp_path):
-    """B1/B2: o SAP2000 não multiplica o momento da análise (B1 1,3 baixou Mr; B2 1,4 deu 1,396·M e também mudou o
-    P) — o programa não aplica e avisa; DCLimit não aparece mais no aviso."""
+def test_b1_b2_iguais_ao_sap(tmp_path):
+    """B1/B2 (erros-31, eram só aviso): o SAP2000 separa M = Mnt + Mlt pelos tipos dos padrões (B1 1,3 chegou a
+    BAIXAR o Mr da barra 3: Mnt e Mlt com sinais opostos; B2 1,4 deu 1,396·M e mudou o P) — agora nucleo/normas/b1b2
+    faz a mesma conta e as razões das barras 3, 7 e 8 batem; sem aviso de "não aplicadas"."""
     from nucleo.edicao.exportar_sap import escrever_s2k
     from nucleo.sap.leitura import ler_sap
     from testes.bateria_sap_erros28 import modelo
     pm = SAP["ow1_360"]["pmm"]
     assert pm["3"]["MrMajorDsgn"] < pm["3"]["MrMajor"]                    # B1 = 1,3 e o Mr diminuiu
-    assert pm["7"]["MrMajorDsgn"] / pm["7"]["MrMajor"] == pytest.approx(1.39626, abs=1e-5)
-    assert pm["7"]["PrDsgn"] != pytest.approx(SAP["cap_360"]["pmm"]["7"]["Pr"])
+    _, res = _razoes(tmp_path / "r", "ow1_360")
+    for f in ("3", "7", "8"):
+        assert res[f]["razao"] == pytest.approx(pm[f]["TotalRatio"], abs=2e-6), f
     m = modelo("portico")
     m.sobrescritas_aco = {"AISC 360-16": {int(f): ow for f, ow in SAP["ow1_360"]["ow"].items() if ow}}
     av = " | ".join(ler_sap(escrever_s2k(m, tmp_path / "m.$2k")).avisos)
-    assert "B1Major (1)" in av and "B2Minor (1)" in av and "DCLimit" not in av and "Fy (" not in av
+    assert "não aplicadas" not in av and "B1Major" in av

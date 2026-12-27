@@ -63,7 +63,7 @@ def test_aviso_e_regravacao(tmp_path):
     from nucleo.leitor_s2k import ler_tabelas
     from nucleo.sap.leitura import ler_sap
     m = _com_sobrescritas("portico", B.OW_360)
-    m.sobrescritas_aco[COD][2] = {"Fy": 300.0, "DCLimit": 0.9, "B2Major": 1.4}     # erros-29: Fy aplicado
+    m.sobrescritas_aco[COD][2] = {"Fy": 300.0, "DCLimit": 0.9, "B2Major": 1.4, "Omega0": 3.0}  # erros-29/31: Fy, B2
     p = escrever_s2k(m, tmp_path / "m.$2k")
     T = ler_tabelas(p)
     linhas = T["OVERWRITES - STEEL DESIGN - " + COD]
@@ -71,7 +71,8 @@ def test_aviso_e_regravacao(tmp_path):
     m2 = ler_sap(p)
     assert m2.sobrescritas_aco[COD][1] == {"XLMajor": 0.7, "XLMinor": 0.6, "K2Major": 1.4, "K2Minor": 1.2}
     av = " | ".join(m2.avisos)
-    assert "não aplicadas pelo programa" in av and "B2Major (1)" in av and "Fy (1)" not in av
+    assert "não aplicadas pelo programa" in av and "Omega0 (1)" in av and "Fy (1)" not in av
+    assert "B2Major (1)" not in av                                 # erros-31: B1/B2 aplicados (nucleo/normas/b1b2)
     assert "aplicadas na verificação" in av
 
 

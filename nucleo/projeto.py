@@ -332,6 +332,8 @@ class Projeto(ResultadosSAP):
             if progresso:
                 progresso(k + 1, len(combos), c)
             dados.append(combo_da_rodada(self, rod))
+        from .normas import b1b2                           # B1/B2 sobrescritos: Mnt/Mlt como o SAP2000 (erros-31)
+        dados, sem_b12 = b1b2.aplicar(self, dados, norma, motor, analise)
         from .normas import sobrecarga_alternada as SA     # 2º conjunto das vigas, como o SAP2000 (20/dez)
         from .normas.kl_global import preparar_opcoes
         todos, passos = dados, []
@@ -345,6 +347,8 @@ class Projeto(ResultadosSAP):
             opc = EA.opcoes(opc, envs)
         res = verificar_modelo(self.sap, dados + passos + extra, norma, metodo, opc)
         SA.desmarcar(res, SA.fator(self.sap))
+        for f in sem_b12 & set(res):
+            res[f]["aviso"] = "; ".join(x for x in (res[f].get("aviso"), b1b2.AVISO) if x)
         for f, r in res.items():
             if opc.get("kl_avisos") and r.get("combo") and "kl_global" not in (r.get("detalhes") or {}):
                 r["aviso_kl"] = "; ".join(opc["kl_avisos"])
