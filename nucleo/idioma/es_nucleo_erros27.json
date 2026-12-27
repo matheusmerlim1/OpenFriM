@@ -1,0 +1,6 @@
+{
+ "exato": {},
+ "modelos": {
+  "{}: o modelo tem link de mola com força axial (P-Δ do link, como o SAP2000) — 2ª ordem e flambagem rodadas no solver interno": "{0}: el modelo tiene un link de resorte con fuerza axial (P-Δ del link, como en SAP2000) — segundo orden y pandeo ejecutados con el solver interno"
+ }
+}

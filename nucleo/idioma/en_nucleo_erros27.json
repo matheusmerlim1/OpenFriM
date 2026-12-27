@@ -1,0 +1,6 @@
+{
+ "exato": {},
+ "modelos": {
+  "{}: o modelo tem link de mola com força axial (P-Δ do link, como o SAP2000) — 2ª ordem e flambagem rodadas no solver interno": "{0}: the model has a spring link with axial force (link P-Δ, as in SAP2000) — second order and buckling run with the internal solver"
+ }
+}

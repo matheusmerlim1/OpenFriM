@@ -286,9 +286,12 @@ def resolver_2a(mod: Modelo, tol: float = 1e-6, max_iter: int = 50) -> Resultado
     pres = np.array([v for no in mod.nos for v in no.recalque], float).reshape(-1)
     N = normais_medias(r1.esforcos)
     esparsa = est.ndof > SL.GDL_ESPARSO
+    from .links_pdelta import iterar, somar as somar_links
+    N, d_lk = iterar(mod, est.K, N, r1.desloc)           # P-Δ dos links de mola (erros-27): P do link junto do N
     for _ in range(max_iter):
-        kg = est.kg(normais(N, e_rig), torcao=False)     # sem o termo de torção, como o SAP2000 (24/dez)
-        Kt = soma_com_zeros(est.K, est._esparsa(SL.girar(est.R, kg)), est.__dict__.setdefault("_soma_kg", {}))
+        kg = est.kg(normais(N[:len(mod.barras)], e_rig), torcao=False)     # sem a torção, como o SAP2000 (24/dez)
+        kgl = somar_links(mod, est.K, est._esparsa(SL.girar(est.R, kg)), d_lk)
+        Kt = soma_com_zeros(est.K, kgl, est.__dict__.setdefault("_soma_kg", {}))
         d = np.zeros(est.ndof)
         d[~livre] = pres[~livre]
         resolve = None                  # a LU da iteração anterior sai antes da nova (r31: não ficam 2 juntas)
@@ -296,7 +299,7 @@ def resolver_2a(mod: Modelo, tol: float = 1e-6, max_iter: int = 50) -> Resultado
         d[livre] = resolve(F[livre] - Kt[livre][:, ~livre] @ d[~livre])
         emp = empurrados(livre, None, resolve, F)
         esf = est.esforcos(d, f, kg)
-        N_novo = normais_medias(esf)
+        N_novo, d_lk = iterar(mod, est.K, normais_medias(esf), d)
         if np.abs(N_novo - N).max(initial=0.0) <= tol * max(np.abs(N_novo).max(initial=0.0), 1.0):
             N = N_novo
             break

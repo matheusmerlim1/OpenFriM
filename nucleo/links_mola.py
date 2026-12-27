@@ -75,6 +75,20 @@ def aplicar(m, mod, mapa: dict, lks: dict) -> None:
                 mapa["molas_chao"].setdefault(n_c, []).append((n_l, gm, float(g[gs])))
         if any(fixos):
             mod.vinculos.append((n_l, n_c, tuple(fixos)))
+        _pdelta_chao(m, mod, mapa, k, g, n_l)
+
+
+def _pdelta_chao(m, mod, mapa: dict, k: int, g, n_l: int) -> None:
+    """P-Δ do link até o chão (erros-27): o mesmo termo do link de comprimento nulo entre dois nós (nucleo/
+    links_pdelta), com o nó do chão preso — o SAP2000 26 o põe (pilar em balanço sobre o link: λ1 1,560797 com U1 de
+    mola, 1,56084 sem o termo). Eixo 1 = +Z; i → j do link (δ1 = u1j − u1i)."""
+    from nucleo.links_pdelta import registrar
+    from nucleo.sap.constantes import SAP_PARA_MASTAN
+    lk = m.links[k]
+    a, b = mapa["juntas"][lk["i"]], mapa["juntas"][lk["j"]]
+    e1 = SAP_PARA_MASTAN @ np.array([0.0, 0.0, 1.0])
+    gz = int(np.argmax(np.abs(e1)))
+    registrar(mod, a, b, e1, float(g[0]) if _numero(g[0]) else None, g[0] is True, 0.0, (6 * (n_l - 1) + gz, 1.0))
 
 
 def entre_nos(m, chao_: dict) -> list[int]:

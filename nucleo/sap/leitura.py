@@ -201,7 +201,7 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
               f"{'…' if len(auto) > 6 else ''}")
     jl = T.get("JOINT LOADS - FORCE", [])
     from nucleo import sistemas_coord as _SC                      # sistemas nomeados (erros-26)
-    sis = _SC.ler(T) if jl else {}
+    sis = _SC.ler(T) if jl or T.get("FRAME LOADS - DISTRIBUTED") or T.get("FRAME LOADS - POINT") else {}
     for cs in dict.fromkeys(r.get("CoordSys", "GLOBAL") for r in jl):   # cada sistema uma vez, na ordem (rodada 8)
         if str(cs).upper() not in ("GLOBAL", "LOCAL", *sis):    # cilíndrico/esférico ou sem definição
             aviso(f"carga nodal em sistema {cs} lida como global")
@@ -220,7 +220,7 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
             m.padroes[r["LoadPat"]].nos.append((j, F.copy()))
     for r in T.get("FRAME LOADS - DISTRIBUTED", []):
         f = rf(r["Frame"])
-        d = _direcao(m, f, r, aviso)
+        d = _direcao(m, f, r, aviso, sis)
         if d is None:
             continue
         L = float(np.linalg.norm(juntas[barras[f]["j"]] - juntas[barras[f]["i"]]))
@@ -262,7 +262,7 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
               "o resultado é o mesmo; aqui as barras trabalham nos dois sentidos")
     for r in T.get("FRAME LOADS - POINT", []):
         f = rf(r["Frame"])
-        d = _direcao(m, f, r, aviso)
+        d = _direcao(m, f, r, aviso, sis)
         if d is None:
             continue
         L = float(np.linalg.norm(juntas[barras[f]["j"]] - juntas[barras[f]["i"]]))

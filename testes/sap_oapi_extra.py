@@ -5,17 +5,21 @@ JSON de operações (N, mm, graus):
   {"eixos_no": {"nó": [a, b, c]},                    PointObj.SetLocalAxes (a em 3, b em 2, c em 1)
    "restr": {"nó": [6 bool]},                         PointObj.SetRestraint (nos eixos locais do nó)
    "carga_no": [["nó", "padrão", [F1 F2 F3 M1 M2 M3], "Local"|"GLOBAL"]],   PointObj.SetLoadForce
-   "links": [{"nome": "L1", "i": "nó", "j": "nó", "k": [6 rigidezes, null = livre], "ang": 0}],
+   "links": [{"nome": "L1", "i": "nó", "j": "nó", "k": [6 rigidezes, null = livre], "ang": 0, "dj": [DJ2, DJ3]}],
                                                       PropLink.SetLinear + LinkObj.AddByPoint (2 nós, mesmo lugar)
    "matriz_no": ["nó"],                               PointObj.GetTransformationMatrix → T["MATRIZ_NO"]
    "mola_no": {"nó": [[6 k], local]},                PointObj.SetSpring (erros-26; local = eixos do nó)
    "recalque": [["nó", "padrão", [U1 U2 U3 R1 R2 R3], "Local"|"GLOBAL"]],   PointObj.SetLoadDispl (erros-26)
+   "carga_barra": [["barra", "padrão", "dist"|"ponto", "X"|"Y Proj"|…, d1, d2, v1, v2, "sistema"]],
+                                                      FrameObj.SetLoadDistributed/SetLoadPoint (erros-27)
    "sistemas": {"nome": [X, Y, Z, RZ, RY, RX]}}       CoordSys.SetCoordSys (antes das cargas) → T["MATRIZ_CS"],
                                                       T["COORD_SYS"] (a tabela como o SAP2000 a mostra) — erros-26
 """
 from __future__ import annotations
 
 import json
+
+DIR_BARRA = {"X": 4, "Y": 5, "Z": 6, "X Proj": 7, "Y Proj": 8, "Z Proj": 9, "Gravity": 10}   # Dir da OAPI
 
 
 def aplicar(s, ops_json: str, T: dict) -> None:
@@ -40,6 +44,14 @@ def aplicar(s, ops_json: str, T: dict) -> None:
     for no, pat, v, cs in ops.get("carga_no") or []:
         _ok(m.PointObj.SetLoadForce(str(no), str(pat), Array[Double]([float(x) for x in v]), False, str(cs),
                                     s.S.eItemType.Objects)[0], "SetLoadForce")
+    for f, pat, tipo, d, d1, d2, v1, v2, cs in ops.get("carga_barra") or []:      # erros-27 (distâncias relativas)
+        if tipo == "dist":
+            r = m.FrameObj.SetLoadDistributed(str(f), str(pat), 1, DIR_BARRA[d], float(d1), float(d2), float(v1),
+                                              float(v2), str(cs), True, False, s.S.eItemType.Objects)
+        else:
+            r = m.FrameObj.SetLoadPoint(str(f), str(pat), 1, DIR_BARRA[d], float(d1), float(v1), str(cs), True, False,
+                                        s.S.eItemType.Objects)
+        _ok(r[0] if isinstance(r, tuple) else r, "FrameObj.SetLoad")
     if ops.get("sistemas"):                                # como o SAP2000 grava as cargas no sistema (erros-26)
         s._mapa = None
         T["JOINT_LOADS"] = s.tabela("JOINT LOADS - FORCE")
@@ -58,7 +70,8 @@ def aplicar(s, ops_json: str, T: dict) -> None:
         ke = [float(x) if x not in (None, True) else 0.0 for x in k]
         prop = "OFP_" + lk["nome"]
         r = m.PropLink.SetLinear(prop, Array[Boolean](dof), Array[Boolean](fixo), Array[Double](ke),
-                                 Array[Double]([0.0] * 6), 0.0, 0.0, False, False, "", "")
+                                 Array[Double]([0.0] * 6), *(float(x) for x in lk.get("dj") or (0.0, 0.0)),
+                                 False, False, "", "")
         _ok(r[0] if isinstance(r, tuple) else r, "PropLink.SetLinear")
         r = m.LinkObj.AddByPoint(str(lk["i"]), str(lk["j"]), "", False, prop, str(lk["nome"]))
         _ok(r[0] if isinstance(r, tuple) else r, "LinkObj.AddByPoint")
@@ -86,6 +99,15 @@ def coincidentes_ligados(erro: str, ops_json: str) -> bool:
     ligados = {frozenset((str(lk["i"]), str(lk["j"]))) for lk in ops.get("links") or []}
     pares = [frozenset(p.strip().split("=")) for p in erro.rsplit(":", 1)[1].split(",") if "=" in p]
     return bool(pares) and all(p in ligados for p in pares) and "…" not in erro
+
+
+def apoio_pela_oapi(erro: str, ops_json: str) -> bool:
+    """"nenhum apoio definido" num .$2k cujo apoio a OAPI cria (restr) — erros-27: o nó do chão de um link fica
+    sem barra, e o apoio num nó sem barra o validador do runner não manda pelo arquivo."""
+    if erro != "modelo: nenhum apoio definido":
+        return False
+    ops = json.loads(ops_json) if ops_json.strip().startswith("{") else json.loads(open(ops_json).read())
+    return any(any(r) for r in (ops.get("restr") or {}).values())
 
 
 def _ok(r, nome: str) -> None:
