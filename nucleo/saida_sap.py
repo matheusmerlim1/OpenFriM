@@ -122,29 +122,36 @@ def esforcos_colunas(msap, mapa, res) -> tuple[dict, dict]:
         from .casca_esforcos import colunas
         return colunas(msap, mapa, res, esforcos_colunas)
     est = _estrutura(msap, mapa)
-    F = np.array(res.esforcos, float)[est["el"]]
-    m = est["meio"]
+    return est, _colunas(est, res.esforcos, slice(None))
+
+
+def _colunas(est: dict, esforcos, sl: slice) -> dict:
+    """Colunas P V2 V3 T M2 M3 das linhas sl da estrutura de estações (contas linha a linha: as linhas de uma
+    barra só dão os mesmos bits que as mesmas linhas da tabela inteira)."""
+    F = np.array(esforcos, float)[est["el"][sl]]
+    m = est["meio"][sl]
     if m.any():                                # L/2 entre nós: equilíbrio do trecho até lá (nucleo.estacao_meio)
-        F[m] = forcas_no_ponto(F[m], est["meio_a"], est["meio_l"])
-    g = est["gira"]
+        q = slice(*(int(np.count_nonzero(est["meio"][:k])) for k in sl.indices(len(est["meio"]))[:2]))
+        F[m] = forcas_no_ponto(F[m], est["meio_a"][q], est["meio_l"][q])
+    g = est["gira"][sl]
     if g.any():                                # eixos principais do elemento → eixos 2, 3 do SAP2000
-        c, sn = est["c"][g], est["s"][g]
+        c, sn = est["c"][sl][g], est["s"][sl][g]
         Fg = F[g]
         for a, b in ((1, 2), (4, 5), (7, 8), (10, 11)):
             Fg[:, a], Fg[:, b] = c * Fg[:, a] - sn * Fg[:, b], sn * Fg[:, a] + c * Fg[:, b]
         F[g] = Fg
-    u = est["u"]
+    u = est["u"][sl]
     if u.any():                                # U: eixos 2 e 3 do SAP2000 = −2 e −3 daqui (ModeloSAP.eixos_sap)
         F[np.ix_(u, (1, 2, 4, 5, 7, 8, 10, 11))] *= -1.0
-        e = est["e"][u]                        # T no centro de cisalhamento (+3 do SAP2000, e do centroide), como
+        e = est["e"][sl][u]                    # T no centro de cisalhamento (+3 do SAP2000, e do centroide), como
         F[u, 3] += e * F[u, 1]                 # o SAP2000 26 dá: T = T(centroide) + e·V2, com ou sem acoplamento
         F[u, 9] += e * F[u, 7]
-    j = est["lado"]
+    j = est["lado"][sl]
     cols = {}
     for nome, (ci, si), (cj, sj), div in zip(COLS, _PONTA_I, _PONTA_J, (1e3, 1e3, 1e3, 1e6, 1e6, 1e6)):
         v = np.where(j, F[:, cj] if sj > 0 else -F[:, cj], F[:, ci] if si > 0 else -F[:, ci])
         cols[nome] = v / div
-    return est, cols
+    return cols
 
 
 def tabela_esforcos(msap, mapa, res, caso: str) -> list[dict]:
@@ -158,11 +165,31 @@ def tabela_esforcos(msap, mapa, res, caso: str) -> list[dict]:
 def tabela_esforcos_barra(msap, mapa, res, caso: str, frame) -> list[dict]:
     """As linhas de tabela_esforcos da barra `frame` (os mesmos valores e tipos, na mesma ordem), sem montar as das
     outras barras (r55: selecionar uma barra no andaime de 12 mil barras montava ~60 mil linhas: 41 → ~5 ms)."""
-    est, cols = esforcos_colunas(msap, mapa, res)
+    cb = mapa.get("casca_barras")
+    if cb and any(f in cb and f not in mapa["barras"] for f in msap.barras):   # cascas: a tabela inteira (r55)
+        est, cols = esforcos_colunas(msap, mapa, res)
+        fr, xs = est["frame"], est["x"]
+        return [{"Frame": fr[i], "Station": xs[i], "OutputCase": caso, "P": cols["P"][i], "V2": cols["V2"][i],
+                 "V3": cols["V3"][i], "T": cols["T"][i], "M2": cols["M2"][i], "M3": cols["M3"][i]}
+                for i in [i for i, f in enumerate(fr) if f == frame]]
+    est = _estrutura(msap, mapa)               # r56: só as linhas da barra (as estações vêm em ordem de barra)
+    a, b = _faixa(est).get(frame, (0, 0))
+    cols = _colunas(est, res.esforcos, slice(a, b))
     fr, xs = est["frame"], est["x"]
-    return [{"Frame": fr[i], "Station": xs[i], "OutputCase": caso, "P": cols["P"][i], "V2": cols["V2"][i],
-             "V3": cols["V3"][i], "T": cols["T"][i], "M2": cols["M2"][i], "M3": cols["M3"][i]}
-            for i in [i for i, f in enumerate(fr) if f == frame]]
+    return [{"Frame": fr[a + i], "Station": xs[a + i], "OutputCase": caso, "P": cols["P"][i],
+             "V2": cols["V2"][i], "V3": cols["V3"][i], "T": cols["T"][i], "M2": cols["M2"][i], "M3": cols["M3"][i]}
+            for i in range(b - a)]
+
+
+def _faixa(est: dict) -> dict:
+    """{barra: (1ª linha, última + 1)} das estações (guardado na própria estrutura)."""
+    g = est.get("_faixa")
+    if g is None:
+        g = est["_faixa"] = {}
+        for i, f in enumerate(est["frame"]):
+            a, _ = g.get(f, (i, i))
+            g[f] = (a, i + 1)
+    return g
 
 
 _COLS_ENV = ("P", "V2", "V3", "T", "M2", "M3")
