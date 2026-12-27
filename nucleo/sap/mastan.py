@@ -300,6 +300,9 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
         o = np.min([[n.x, n.y, n.z] for n in mod.nos], axis=0)
         for n in mod.nos:
             n.x, n.y, n.z = n.x - o[0], n.y - o[1], n.z - o[2]
+    if cg.get("casca_temp"):                         # temperatura nas áreas (erros-35): F = K·d_livre nos nós
+        from nucleo.sap.temperatura_area import aplicar as _temp_areas
+        _temp_areas(mod, mapa, cg["casca_temp"])
     mapa["origem"] = o.tolist()
     mapa["carga_perdida"] = perdida.tolist()
     if registro is not None:

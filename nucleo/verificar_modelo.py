@@ -39,7 +39,8 @@ def _apoios(m) -> list[dict]:
 
 def _tem_carga(p) -> bool:
     return bool(p.nos or p.barras or p.pontos or getattr(p, "areas", None) or p.recalques or p.deformacoes
-                or getattr(p, "curvaturas", None) or p.gerado)
+                or getattr(p, "curvaturas", None)
+                or getattr(p, "temp_areas", None) or p.gerado)
 
 
 def _cargas(m) -> list[dict]:

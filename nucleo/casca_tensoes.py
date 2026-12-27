@@ -29,7 +29,7 @@ def _maior(a, b):
     return np.where(b > a, b, a)
 
 
-def _grupo(P, d, E, nu, t, tipo):
+def _grupo(P, d, E, nu, t, tipo, e0=None):
     """(dict de arrays CHAVES, ok) — areas_elemento.tensoes de cada elemento de P (m, 4, 3), d (m, 4, 6)."""
     from . import areas_pilha as AP
     xy, R, ok = AP.local(P)
@@ -50,6 +50,8 @@ def _grupo(P, d, E, nu, t, tipo):
         eps[:, 0], eps[:, 1] = dot(dx[:, 0], u0), dot(dx[:, 1], u1)
         eps[:, 2] = dot(dx[:, 1], u0) + dot(dx[:, 0], u1)
         sig = ((E / (1 - nu * nu) * D) @ eps[:, :, None])[..., 0]
+        if e0 is not None:                           # temperatura na área (erros-35): σ = D·(ε − e0·[1, 1, 0])
+            sig[:, :2] -= (E * e0[ok] / (1.0 - nu))[:, None]
         out.update(s11=sig[:, 0], s22=sig[:, 1], s12=sig[:, 2])
     if tipo in ("placa", "casca"):
         from .areas_pilha import _B_flexao
@@ -71,9 +73,9 @@ def _grupo(P, d, E, nu, t, tipo):
     return out, ok
 
 
-def tensoes(X: np.ndarray, cascas: list, desloc) -> dict:
+def tensoes(X: np.ndarray, cascas: list, desloc, e0=None) -> dict:
     """{chave: (n,) array} das tensões de cada casca (X = coordenadas dos nós da malha, desloc = (nós, 6)) — as de
-    casca_formulacao.tensoes elemento a elemento."""
+    casca_formulacao.tensoes elemento a elemento. e0 = (n,) α·ΔT de cada casca (None: sem temperatura)."""
     from . import casca_formulacao as CF
     d = np.asarray(desloc, float)
     n = len(cascas)
@@ -81,12 +83,13 @@ def tensoes(X: np.ndarray, cascas: list, desloc) -> dict:
     feito = np.zeros(n, bool)
     grupos: dict = {}
     for i, c in enumerate(cascas):
-        if len(c["nos"]) == 4 and not c.get("exc"):
+        if len(c["nos"]) == 4 and not c.get("exc") and not c.get("dkq"):     # DKQ (erros-35): um por vez
             grupos.setdefault((float(c["E"]), float(c["nu"]), float(c["t"]), c["tipo"]), []).append(i)
     for (E, nu, t, tipo), idx in grupos.items():
         idx = np.asarray(idx)
         nos = np.array([cascas[i]["nos"] for i in idx]) - 1
-        r, ok = _grupo(np.ascontiguousarray(X[nos]), np.ascontiguousarray(d[nos]), E, nu, t, tipo)
+        r, ok = _grupo(np.ascontiguousarray(X[nos]), np.ascontiguousarray(d[nos]), E, nu, t, tipo,
+                       None if e0 is None or not e0[idx].any() else e0[idx])
         sel = idx[ok]
         for k in CHAVES:
             out[k][sel] = r[k]
@@ -94,7 +97,7 @@ def tensoes(X: np.ndarray, cascas: list, desloc) -> dict:
     for i in np.flatnonzero(~feito).tolist():
         c = cascas[i]
         q = np.asarray(c["nos"]) - 1
-        r = CF.tensoes(X[q], d[q], c)
+        r = CF.tensoes(X[q], d[q], c, 0.0 if e0 is None else float(e0[i]))
         for k in CHAVES:
             out[k][i] = r[k]
     inv = np.array([bool(c.get("inv")) for c in cascas]) & feito         # as do laço já vêm trocadas
@@ -114,5 +117,7 @@ def cascas(proj, combo: str, rod=None, passo: int = -1) -> dict | None:
            "area": np.array([c["area"] for c in cs], int), "tipo": [c["tipo"] for c in cs]}
     if rod is not None and rod.passos[passo].desloc is not None:
         X = np.array([[n.x, n.y, n.z] for n in mod.nos], float)
-        out.update(tensoes(X, cs, rod.passos[passo].desloc))
+        from .sap.temperatura_area import e0_elementos
+        e0 = e0_elementos(proj, combo, cs)
+        out.update(tensoes(X, cs, rod.passos[passo].desloc, e0 if e0.any() else None))
     return out

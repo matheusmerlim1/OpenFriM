@@ -20,26 +20,38 @@ from .casca_config import FATOR_FINA
 
 
 def especial(c: dict) -> bool:
-    return bool(c.get("fina") or c.get("exc") or c.get("giro"))
+    return bool(c.get("fina") or c.get("exc") or c.get("giro") or c.get("dkq"))
 
 
-def _giro_relativo(Kl, xy, E, nu, t):
+def mods_locais(mods, R) -> np.ndarray | None:
+    """(m, 4) f11, f22, f12 e o ângulo do eixo 1 da área nos eixos de cada elemento (R: m × 3 × 3) a partir de
+    c["mod"] = (f11, f22, f12, eixo 1 da área nos eixos da malha) — erros-35; None se nenhum tem modificador."""
+    if not any(mods):
+        return None
+    v = np.array([x if x else (1.0, 1.0, 1.0, 1.0, 0.0, 0.0) for x in mods], float)
+    a = v[:, 3:]
+    th = np.arctan2(np.einsum("mi,mi->m", a, R[:, 1]), np.einsum("mi,mi->m", a, R[:, 0]))
+    return np.column_stack([v[:, :3], th])
+
+
+def _giro_relativo(Kl, xy, E, nu, t, mod=None):
     """Troca a membrana Q4 e a mola do giro normal PRESA AO CHÃO (DRILL·E·t·A em cada nó — no modelo em barras só
     evita a matriz singular) pela membrana com giro normal do SAP2000 (nucleo/casca_giro, erros-34: Allman +
     bolha + penalidade γ = 0,4·G). Na casca de um perfil a alma gira no próprio plano com a flexão da barra: a mola
     ao chão segurava esse giro (balanço de 6 m 12 % mais rígido); a mola relativa simples de erros-33 deixava
     7–8 % no V3/M2 das vigas de uma laje com carga no plano."""
-    return CG.trocar_membrana(Kl, CG.membrana_giro(np.asarray(xy, float)[None], E, nu, t)[0])
+    return CG.trocar_membrana(Kl, CG.membrana_giro(np.asarray(xy, float)[None], E, nu, t, mod)[0])
 
 
-def giro_pilha(K, xy, R, E, nu, t):
+def giro_pilha(K, xy, R, E, nu, t, mod=None):
     """k_elemento com giro (sem Fina nem deslocamento) para a pilha K (m, 24, 24) de areas_pilha, com os seus xy,
-    R — as mesmas operações de _bloco_rotacao/_giro_relativo empilhadas, bit a bit (rodada 52)."""
+    R — as mesmas operações de _bloco_rotacao/_giro_relativo empilhadas, bit a bit (rodada 52). mod = o de
+    mods_locais (erros-35)."""
     m = len(K)
     Tl = np.zeros((m, 24, 24))
     for k in range(8):
         Tl[:, 3 * k:3 * k + 3, 3 * k:3 * k + 3] = R
-    Kl = CG.trocar_membrana(Tl @ K @ Tl.transpose(0, 2, 1), CG.membrana_giro(xy, E, nu, t))
+    Kl = CG.trocar_membrana(Tl @ K @ Tl.transpose(0, 2, 1), CG.membrana_giro(xy, E, nu, t, mod))
     return Tl.transpose(0, 2, 1) @ Kl @ Tl
 
 
@@ -74,22 +86,27 @@ def transformacao(xyz, exc: float) -> np.ndarray:
 
 
 def k_elemento(xyz, c: dict) -> np.ndarray:
-    """Rigidez 24 × 24 global do elemento c ({"E", "nu", "t", "tipo", "fina"?, "exc"?})."""
+    """Rigidez 24 × 24 global do elemento c ({"E", "nu", "t", "tipo", "fina"?, "exc"?, "giro"?, "mod"?, "dkq"?})."""
     xyz = np.ascontiguousarray(xyz, float)
     E, nu, t, tipo = float(c["E"]), float(c["nu"]), float(c["t"]), c["tipo"]
-    if c.get("fina") and tipo in ("placa", "casca"):   # troca só a placa espessa pela fina, nos eixos locais
+    kd = None
+    if c.get("dkq") and tipo in ("placa", "casca"):   # Shell-Thin/Plate-Thin do SAP2000: placa DKQ (erros-35)
+        from .casca_dkq import placa_dkq
+        kd = placa_dkq(AE._local(xyz)[0], E, nu, t)  # None: triângulo (nó repetido) fica com a MITC4
+    if (kd is not None or c.get("fina")) and tipo in ("placa", "casca"):   # troca só a placa, nos eixos locais
         xy, R = AE._local(xyz)
         Tl = _bloco_rotacao(R)
         pla = [6 * k + d for k in range(4) for d in (2, 3, 4)]
         Kl = Tl @ AE._k_casca(xyz, E, nu, t, tipo) @ Tl.T
-        Kl[np.ix_(pla, pla)] += _placa(xy, E, nu, t, FATOR_FINA) - AE._placa(xy, E, nu, t)
+        Kl[np.ix_(pla, pla)] += (_placa(xy, E, nu, t, FATOR_FINA) if kd is None else kd) - AE._placa(xy, E, nu, t)
         K = Tl.T @ Kl @ Tl
     else:
         K = AE.k_casca(xyz, E, nu, t, tipo)
     if c.get("giro") and tipo in ("membrana", "casca"):
         xy, R = AE._local(xyz)
         Tl = _bloco_rotacao(R)
-        K = Tl.T @ _giro_relativo(Tl @ K @ Tl.T, xy, E, nu, t) @ Tl
+        mod = mods_locais([c.get("mod")], R[None])                  # modificadores de membrana (erros-35)
+        K = Tl.T @ _giro_relativo(Tl @ K @ Tl.T, xy, E, nu, t, mod) @ Tl
     if c.get("exc"):
         T = transformacao(xyz, c["exc"])
         K = T.T @ K @ T
@@ -103,12 +120,12 @@ def _bloco_rotacao(R) -> np.ndarray:
     return T
 
 
-def tensoes(xyz, d, c: dict) -> dict:
-    """AE.tensoes com o plano médio deslocado (exc) e as faces trocadas (inv)."""
+def tensoes(xyz, d, c: dict, e0: float = 0.0) -> dict:
+    """AE.tensoes com o plano médio deslocado (exc) e as faces trocadas (inv); e0 = α·ΔT (erros-35)."""
     d = np.asarray(d, float)
     if c.get("exc"):
         d = (transformacao(xyz, c["exc"]) @ d.reshape(-1)).reshape(d.shape)
-    out = AE.tensoes(xyz, d, c["E"], c["nu"], c["t"], c["tipo"])
+    out = AE.tensoes(xyz, d, c["E"], c["nu"], c["t"], c["tipo"], e0, bool(c.get("dkq")))
     if c.get("inv"):
         for a in ("vm", "normal"):
             out[f"{a}_topo"], out[f"{a}_fundo"] = out[f"{a}_fundo"], out[f"{a}_topo"]

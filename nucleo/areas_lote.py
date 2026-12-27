@@ -10,6 +10,7 @@ from __future__ import annotations
 import numpy as np
 
 from . import areas as AR
+from .casca_formulacao import especial as CF_especial
 
 _DN = {rs: AR._dN(*rs) for rs in AR._GAUSS + [(0.0, 0.0), (0.0, 1.0), (0.0, -1.0), (-1.0, 0.0), (1.0, 0.0)]}
 BLOCO = 4000                  # elementos por lote guardado (cabe com folga no cache de 12 000 rigidezes)
@@ -160,7 +161,7 @@ def k_cascas_modelo(mod, cascas: list) -> list:
     out = [None] * len(cascas)
     grupos: dict = {}
     for i, c in enumerate(cascas):
-        if len(c["nos"]) == 4 and not (c.get("fina") or c.get("exc") or c.get("giro")):   # casca_formulacao
+        if len(c["nos"]) == 4 and not CF_especial(c):                   # casca_formulacao
             grupos.setdefault((float(c["E"]), float(c["nu"]), float(c["t"]), c["tipo"]), []).append(i)
     for (E, nu, t, tipo), idx in grupos.items():
         P = X[np.array([[n - 1 for n in cascas[i]["nos"]] for i in idx])]
@@ -175,7 +176,7 @@ def k_cascas_modelo(mod, cascas: list) -> list:
                 continue
             c = cascas[i]
             xyz = X[[n - 1 for n in c["nos"]]]
-            if c.get("fina") or c.get("exc") or c.get("giro"):
+            if CF_especial(c):
                 from .casca_formulacao import k_elemento
                 out[i] = k_elemento(xyz, c)
             else:
@@ -191,7 +192,7 @@ def _guardar_especiais(X: np.ndarray, cascas: list, idx: list) -> None:
     pre: dict = {}
     for i in idx:
         c = cascas[i]
-        if len(c["nos"]) == 4 and not (c.get("fina") and c["tipo"] in ("placa", "casca")):
+        if len(c["nos"]) == 4 and not ((c.get("fina") or c.get("dkq")) and c["tipo"] in ("placa", "casca")):
             pre.setdefault((float(c["E"]), float(c["nu"]), float(c["t"]), c["tipo"]), []).append(i)
     for (E, nu, t, tipo), ids in pre.items():
         P = np.ascontiguousarray(X[np.array([cascas[i]["nos"] for i in ids]) - 1])
@@ -213,15 +214,19 @@ def _giros(X: np.ndarray, cascas: list, idx: list, out: list) -> None:
     grupos: dict = {}
     for i in idx:
         c = cascas[i]
-        if (len(c["nos"]) == 4 and c.get("giro") and not (c.get("fina") or c.get("exc"))
+        if (len(c["nos"]) == 4 and c.get("giro") and not (c.get("fina") or c.get("exc") or c.get("dkq"))
                 and c["tipo"] in ("membrana", "casca")):
-            grupos.setdefault((float(c["E"]), float(c["nu"]), float(c["t"]), c["tipo"]), []).append(i)
-    for (E, nu, t, tipo), todos in grupos.items():
+            grupos.setdefault((float(c["E"]), float(c["nu"]), float(c["t"]), c["tipo"], bool(c.get("mod"))),
+                              []).append(i)
+    from .casca_formulacao import mods_locais
+    for (E, nu, t, tipo, com_mod), todos in grupos.items():
         for j0 in range(0, len(todos), 1000):           # pilhas de 1 000: ~5 MB por matriz da conta
             ids = todos[j0:j0 + 1000]
             P = np.ascontiguousarray(X[np.array([cascas[i]["nos"] for i in ids]) - 1])
             K = np.array([AR.k_casca(p, E, nu, t, tipo) for p in P])
             loc = [AR._local(p) for p in P]
-            Kg = giro_pilha(K, np.array([a for a, _ in loc]), np.array([b for _, b in loc]), E, nu, t)
+            R = np.array([b for _, b in loc])
+            mod = mods_locais([cascas[i].get("mod") for i in ids], R) if com_mod else None    # erros-35
+            Kg = giro_pilha(K, np.array([a for a, _ in loc]), R, E, nu, t, mod)
             for j, i in enumerate(ids):
                 out[i] = Kg[j]

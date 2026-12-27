@@ -230,11 +230,11 @@ class Projeto(ResultadosSAP):
         out = {"quads": np.array([[n - 1 for n in c["nos"]] for c in cs], int),
                "area": np.array([c["area"] for c in cs], int), "tipo": [c["tipo"] for c in cs]}
         if rod is not None and rod.passos[passo].desloc is not None:
-            d = rod.passos[passo].desloc
-            res = []
-            for c in cs:
+            from .sap.temperatura_area import e0_elementos             # α·ΔT da área (erros-35)
+            d, e0, res = rod.passos[passo].desloc, e0_elementos(self, combo, cs), []
+            for c, e in zip(cs, e0.tolist()):
                 xyz = np.array([[mod.no(n).x, mod.no(n).y, mod.no(n).z] for n in c["nos"]])
-                res.append(CF.tensoes(xyz, d[[n - 1 for n in c["nos"]]], c))    # deslocamento/inversão das faces
+                res.append(CF.tensoes(xyz, d[[n - 1 for n in c["nos"]]], c, e))    # deslocamento/inversão das faces
             for k in res[0]:                                   # vm/normal (pior face), _topo, _fundo, _meio, σ, M
                 out[k] = np.array([r[k] for r in res])
         return out

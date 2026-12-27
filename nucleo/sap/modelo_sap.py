@@ -51,6 +51,7 @@ class Padrao:
     deformacoes: list = field(default_factory=list)  # [(barra, ε axial)] deformação imposta (Strain11)
     curvaturas: list = field(default_factory=list)   # [(barra, a2, a3)] α·gradiente nos eixos 2/3 do SAP2000 (1/mm)
     areas: list = field(default_factory=list)      # [areas.CargaArea] carga uniforme em área (N/mm²)
+    temp_areas: list = field(default_factory=list)  # [(área, α·ΔT)] temperatura uniforme na área (erros-35)
     cor: str = ""                                  # cor das setas/da árvore escolhida pelo usuário ('' = paleta)
     grupos: list = field(default_factory=list)     # grupos do painel de cargas (nucleo/carga_grupos.py)
 

@@ -75,11 +75,35 @@ def _campos(xy, Cx, Cy, r, s):
     return B, W, det
 
 
-def membrana_giro(xy, E: float, nu: float, t: float) -> np.ndarray:
+def d_modificada(E: float, nu: float, t: float, mod) -> tuple[np.ndarray, np.ndarray]:
+    """(D (m, 3, 3) nos eixos do elemento, fator do giro (m,)) com os modificadores de membrana da área (erros-35,
+    AREA STIFFNESS MODIFIERS, medidos no SAP2000 26): nos eixos locais 1-2 da ÁREA D11·f11, D22·f22,
+    D12·√(f11·f22), D33·f12; a penalidade γ e a ampulheta do giro × f12. mod (m, 4) = f11, f22, f12 e o ângulo θ
+    do eixo 1 da área nos eixos do elemento; D_elemento = Tᵀ·D_área·T (ε_área = T·ε_elemento)."""
+    mod = np.asarray(mod, float)
+    f11, f22, f12, th = mod[:, 0], mod[:, 1], mod[:, 2], mod[:, 3]
+    k = E * t / (1 - nu * nu)
+    Da = np.zeros((len(mod), 3, 3))
+    Da[:, 0, 0], Da[:, 1, 1] = k * f11, k * f22
+    Da[:, 0, 1] = Da[:, 1, 0] = k * nu * np.sqrt(f11 * f22)
+    Da[:, 2, 2] = k * (1 - nu) / 2 * f12
+    c, s = np.cos(th), np.sin(th)
+    T = np.zeros_like(Da)
+    T[:, 0] = np.stack([c * c, s * s, c * s], 1)
+    T[:, 1] = np.stack([s * s, c * c, -c * s], 1)
+    T[:, 2] = np.stack([-2 * c * s, 2 * c * s, c * c - s * s], 1)
+    return T.transpose(0, 2, 1) @ Da @ T, f12
+
+
+def membrana_giro(xy, E: float, nu: float, t: float, mod=None) -> np.ndarray:
     """Rigidez (m, 12, 12) da membrana com giro normal de m elementos (xy: m × 4 × 2, eixos locais, nós no sentido
-    anti-horário); GDL por nó (u, v, θz)."""
+    anti-horário); GDL por nó (u, v, θz). mod (m, 4): modificadores de membrana (d_modificada); None = sem."""
     xy = np.ascontiguousarray(xy, float)
-    D = E * t / (1 - nu * nu) * np.array([[1, nu, 0], [nu, 1, 0], [0, 0, (1 - nu) / 2]])
+    if mod is None:
+        D, fg = E * t / (1 - nu * nu) * np.array([[1, nu, 0], [nu, 1, 0], [0, 0, (1 - nu) / 2]]), 1.0
+    else:
+        D, fg = d_modificada(E, nu, t, mod)
+        fg = fg[:, None, None]
     G = E / (2 * (1 + nu))
     Cx, Cy = _allman(xy)
     pts = [_campos(xy, Cx, Cy, r, s) for r, s in _PONTOS]
@@ -91,9 +115,9 @@ def membrana_giro(xy, E: float, nu: float, t: float) -> np.ndarray:
         K += B.transpose(0, 2, 1) @ D @ B * det[:, None, None]
     _, W0, det0 = _campos(xy, Cx, Cy, 0.0, 0.0)
     Om = np.abs(det0) * 4
-    K[:, :12, :12] += (GAMA * G * t * Om)[:, None, None] * (W0[:, :, None] * W0[:, None, :])
+    K[:, :12, :12] += fg * (GAMA * G * t * Om)[:, None, None] * (W0[:, :, None] * W0[:, None, :])
     K = K[:, :12, :12] - K[:, :12, 12:] @ np.linalg.solve(K[:, 12:, 12:], K[:, 12:, :12])
-    return K + (AMPULHETA * G * t * Om)[:, None, None] * np.outer(_H, _H)
+    return K + fg * (AMPULHETA * G * t * Om)[:, None, None] * np.outer(_H, _H)
 
 
 def trocar_membrana(Kl: np.ndarray, Km: np.ndarray) -> np.ndarray:

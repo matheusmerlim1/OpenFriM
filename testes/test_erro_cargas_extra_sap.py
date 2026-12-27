@@ -78,4 +78,5 @@ def test_avisos_das_tabelas_que_o_programa_nao_tem(tmp_path):
                                                "JtPattern": "None"}]}
     m, _ = _com("grav", tmp_path, tabs)
     av = " | ".join(m.avisos)
-    assert "temperatura em área" in av and "modificadores" in av and "AREA LOADS - SURFACE PRESSURE" in av
+    assert "modificadores" in av and "AREA LOADS - SURFACE PRESSURE" in av
+    assert "temperatura" not in av                     # erros-35: lida (testes/test_erro_temp_area_sap)
