@@ -89,13 +89,17 @@ def cat_sw(tmp_path, monkeypatch):
     PI._CACHE.clear()
 
 
+def _sem_contorno(cat):
+    return {n: {k: v for k, v in e.items() if k != "contorno"} for n, e in cat.items()}
+
+
 def _contar_leituras(monkeypatch):
     n = {"leituras": 0}
     orig = PI.ler_e_indexar
 
-    def ler(a):
+    def ler(*a, **k):
         n["leituras"] += 1
-        return orig(a)
+        return orig(*a, **k)
     monkeypatch.setattr(PI, "ler_e_indexar", ler)
     return n
 
@@ -104,7 +108,8 @@ def test_sem_indice_le_o_catalogo_inteiro_e_grava_o_indice(cat_sw, monkeypatch):
     n = _contar_leituras(monkeypatch)
     assert SE.entrada("P3_ç✓") == cat_sw["P3_ç✓"] and n["leituras"] == 1           # 1ª vez: como antes
     assert PI.arquivo_indice(P.ARQ_CATALOGO).exists()
-    assert P.carregar() == cat_sw                                                   # mesmo catálogo de sempre
+    assert P.carregar() == _sem_contorno(cat_sw)                     # o de sempre, sem o contorno (r47)
+    assert all(P.completo(k) == v for k, v in cat_sw.items())        # que vem pelo índice
 
 
 def test_com_indice_cada_perfil_sozinho_igual_ao_catalogo(cat_sw, monkeypatch):
@@ -119,7 +124,8 @@ def test_com_indice_cada_perfil_sozinho_igual_ao_catalogo(cat_sw, monkeypatch):
     assert n["leituras"] == 0 and M.catalogo.cache_info().currsize == 0      # nada do catálogo inteiro
     cheio = M.catalogo()
     for nome, v in vistos.items():
-        assert v == (cheio.get(nome) if isinstance(nome, (str, type(None))) else None), nome
+        assert v == (cheio.get(nome) if isinstance(nome, (str, type(None))) else None) or v == cat_sw[nome], nome
+        assert v == SE.entrada(nome), nome                         # o mesmo com o catálogo inteiro já lido
     assert vistos["W150X29.8"] == SE.catalogo_proprio()["W150X29.8"] != cat_sw["W150X29.8"]   # o próprio vale (precedência)
 
 
@@ -143,7 +149,8 @@ def test_meus_perfis_entram_como_no_catalogo(cat_sw, tmp_path, monkeypatch):
     M.catalogo.cache_clear()
     a, b = SE.entrada("MEU1"), SE.entrada("P2_ç✓")
     cheio = M.catalogo()
-    assert a == cheio["MEU1"] == {"d": 7.0} and b == cheio["P2_ç✓"] == cat_sw["P2_ç✓"]    # SW antes de Meus perfis
+    assert a == cheio["MEU1"] == {"d": 7.0} and b == SE.entrada("P2_ç✓") == cat_sw["P2_ç✓"]   # SW antes de Meus perfis
+    assert cheio["P2_ç✓"] == _sem_contorno(cat_sw)["P2_ç✓"]
 
 
 def test_contorno_3d_igual_com_indice(cat_sw):

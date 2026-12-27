@@ -19,9 +19,10 @@ class _Outro(Exception):
     """O texto não é um objeto JSON que este leitor cobre: quem decide é o json.loads."""
 
 
-def _objeto(s: str, pos: dict | None = None) -> dict:
+def _objeto(s: str, pos: dict | None = None, ajustar=None) -> dict:
     """Objeto JSON do topo, entrada a entrada (levanta _Outro se não der). pos: {chave: (início, fim)} do texto
-    do valor de cada entrada (a última, se a chave se repete — como no dicionário)."""
+    do valor de cada entrada (a última, se a chave se repete — como no dicionário). ajustar(chave, valor) → valor
+    guardado, logo depois de cada entrada lida (r47: o que se descarta sai antes da entrada seguinte)."""
     ws = WHITESPACE.match
     scan = _DEC.scan_once
     i = ws(s, 0).end()
@@ -44,7 +45,7 @@ def _objeto(s: str, pos: dict | None = None) -> dict:
                 v, i = scan(s, ini)
             except (StopIteration, ValueError) as ex:
                 raise _Outro from ex
-            out[k] = v
+            out[k] = v if ajustar is None else ajustar(k, v)
             if pos is not None:
                 pos[k] = (ini, i)
             i = ws(s, i).end()
@@ -60,12 +61,12 @@ def _objeto(s: str, pos: dict | None = None) -> dict:
     return out
 
 
-def loads_posicoes(texto: str) -> tuple:
+def loads_posicoes(texto: str, ajustar=None) -> tuple:
     """(json.loads(texto), {chave: (início, fim)} de cada valor do objeto do topo) — posições None se o texto não é
-    um objeto JSON simples."""
+    um objeto JSON simples (aí sem `ajustar`: o objeto vem inteiro do json.loads)."""
     pos: dict = {}
     try:
-        return _objeto(texto, pos), pos
+        return _objeto(texto, pos, ajustar), pos
     except _Outro:
         return json.loads(texto), None
 
