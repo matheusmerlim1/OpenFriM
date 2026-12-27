@@ -135,3 +135,16 @@ def test_relatorio_por_normas_de_novo_nao_refaz_a_flambagem(tmp_path, monkeypatc
     orig = PM._flambagem_interna
     monkeypatch.setattr(PM, "_flambagem_interna", lambda mod: (chamadas.append(1), orig(mod))[1])
     assert razoes() == r1 and not chamadas
+
+
+def test_primeira_ordem_nao_calcula_a_base(tmp_path, monkeypatch):
+    """A base (hash do modelo, ~0,4 s no andaime de 11 mil barras) só quando a flambagem pede — o F5 não paga."""
+    p, cs = _projeto(tmp_path, "a")
+    bases = []
+    orig = FM.hash_conteudo
+    monkeypatch.setattr(FM, "hash_conteudo", lambda *a: (bases.append(a[0]), orig(*a))[1])
+    p.rodar_varias(cs, "1a", "interno")
+    assert "flamb-base" not in bases
+    monkeypatch.setenv("OPENFRIM_FLAMB_SERIAL", "1")
+    p.rodar_varias(cs, "flamb", "interno")
+    assert bases.count("flamb-base") == 1                   # uma vez no lote (congelada)

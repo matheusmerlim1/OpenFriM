@@ -36,26 +36,30 @@ def vale(analise: str, motor: str) -> bool:
 
 
 def base(proj) -> str | None:
-    """Hash do que a análise lê do modelo, sem as combinações (nucleo.assinatura_analise.campos sem "combos")."""
+    """Hash do que a análise lê do modelo, sem as combinações (nucleo.assinatura_analise.campos sem "combos");
+    dentro de congelada() calculado só na 1ª vez que é pedido (a 1ª ordem não paga: andaime de 11 mil barras 0,4 s)."""
     fixo = proj.__dict__.get(CHAVE_BASE)
-    if fixo is not None:
-        return fixo
+    if fixo is not None and fixo.get("feito"):
+        return fixo["base"]
     from .assinatura_analise import campos
     try:
         c = campos(proj.sap)
         c.pop("combos", None)
-        return hash_conteudo("flamb-base", c)
+        b = hash_conteudo("flamb-base", c)
     except NaoHashavel:
-        return None
+        b = None
+    if fixo is not None:
+        fixo.update(base=b, feito=True)
+    return b
 
 
 @contextmanager
 def congelada(proj):
-    """O modelo não muda aqui dentro (rodar_varias): a base é calculada uma vez só."""
+    """O modelo não muda aqui dentro (rodar_varias): a base é calculada uma vez só, se for pedida."""
     if CHAVE_BASE in proj.__dict__:
         yield
         return
-    proj.__dict__[CHAVE_BASE] = base(proj)
+    proj.__dict__[CHAVE_BASE] = {"feito": False}
     try:
         yield
     finally:
