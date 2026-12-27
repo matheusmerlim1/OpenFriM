@@ -23,23 +23,35 @@ def especial(c: dict) -> bool:
     return bool(c.get("fina") or c.get("exc") or c.get("giro"))
 
 
-def _giro_relativo(Kl, xy, E, nu, t):
+def mods_locais(mods, R) -> np.ndarray | None:
+    """(m, 4) f11, f22, f12 e o ângulo do eixo 1 da área nos eixos de cada elemento (R: m × 3 × 3) a partir de
+    c["mod"] = (f11, f22, f12, eixo 1 da área nos eixos da malha) — erros-35; None se nenhum tem modificador."""
+    if not any(mods):
+        return None
+    v = np.array([x if x else (1.0, 1.0, 1.0, 1.0, 0.0, 0.0) for x in mods], float)
+    a = v[:, 3:]
+    th = np.arctan2(np.einsum("mi,mi->m", a, R[:, 1]), np.einsum("mi,mi->m", a, R[:, 0]))
+    return np.column_stack([v[:, :3], th])
+
+
+def _giro_relativo(Kl, xy, E, nu, t, mod=None):
     """Troca a membrana Q4 e a mola do giro normal PRESA AO CHÃO (DRILL·E·t·A em cada nó — no modelo em barras só
     evita a matriz singular) pela membrana com giro normal do SAP2000 (nucleo/casca_giro, erros-34: Allman +
     bolha + penalidade γ = 0,4·G). Na casca de um perfil a alma gira no próprio plano com a flexão da barra: a mola
     ao chão segurava esse giro (balanço de 6 m 12 % mais rígido); a mola relativa simples de erros-33 deixava
     7–8 % no V3/M2 das vigas de uma laje com carga no plano."""
-    return CG.trocar_membrana(Kl, CG.membrana_giro(np.asarray(xy, float)[None], E, nu, t)[0])
+    return CG.trocar_membrana(Kl, CG.membrana_giro(np.asarray(xy, float)[None], E, nu, t, mod)[0])
 
 
-def giro_pilha(K, xy, R, E, nu, t):
+def giro_pilha(K, xy, R, E, nu, t, mod=None):
     """k_elemento com giro (sem Fina nem deslocamento) para a pilha K (m, 24, 24) de areas_pilha, com os seus xy,
-    R — as mesmas operações de _bloco_rotacao/_giro_relativo empilhadas, bit a bit (rodada 52)."""
+    R — as mesmas operações de _bloco_rotacao/_giro_relativo empilhadas, bit a bit (rodada 52). mod = o de
+    mods_locais (erros-35)."""
     m = len(K)
     Tl = np.zeros((m, 24, 24))
     for k in range(8):
         Tl[:, 3 * k:3 * k + 3, 3 * k:3 * k + 3] = R
-    Kl = CG.trocar_membrana(Tl @ K @ Tl.transpose(0, 2, 1), CG.membrana_giro(xy, E, nu, t))
+    Kl = CG.trocar_membrana(Tl @ K @ Tl.transpose(0, 2, 1), CG.membrana_giro(xy, E, nu, t, mod))
     return Tl.transpose(0, 2, 1) @ Kl @ Tl
 
 
@@ -89,7 +101,8 @@ def k_elemento(xyz, c: dict) -> np.ndarray:
     if c.get("giro") and tipo in ("membrana", "casca"):
         xy, R = AE._local(xyz)
         Tl = _bloco_rotacao(R)
-        K = Tl.T @ _giro_relativo(Tl @ K @ Tl.T, xy, E, nu, t) @ Tl
+        mod = mods_locais([c.get("mod")], R[None])                  # modificadores de membrana (erros-35)
+        K = Tl.T @ _giro_relativo(Tl @ K @ Tl.T, xy, E, nu, t, mod) @ Tl
     if c.get("exc"):
         T = transformacao(xyz, c["exc"])
         K = T.T @ K @ T

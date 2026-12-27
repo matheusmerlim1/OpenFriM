@@ -257,9 +257,11 @@ def _areas_na_malha(m: ModeloSAP, mod: Modelo, mapa: dict, novo_no, mat_id: dict
                 c = n.carga
                 n.carga = (c[0] + fm[0], c[1] + fm[1], c[2] + fm[2], c[3] + 0.0, c[4] + 0.0, c[5] + 0.0)
         lista = []
+        from nucleo.sap import modificadores_area as MA                 # modificadores de membrana (erros-35)
+        mo = MA.do_elemento(m, a, MA.eixo1(m, a)) if a.get("mod") else None
         for e in elem:
             mod.cascas.append({"nos": [ids[i] for i in e], "E": mt["E"], "nu": mt["nu"], "t": float(s["espessura"]),
-                               "tipo": tipo, "area": k})
+                               "tipo": tipo, "area": k, **({"mod": mo} if mo else {})})
             lista.append(len(mod.cascas) - 1)
         mapa["cascas"][k] = lista
     CC.aplicar(m, mod)                                # CASCAS: espessura, material, Fina, deslocamento (casca_config)

@@ -215,13 +215,17 @@ def _giros(X: np.ndarray, cascas: list, idx: list, out: list) -> None:
         c = cascas[i]
         if (len(c["nos"]) == 4 and c.get("giro") and not (c.get("fina") or c.get("exc"))
                 and c["tipo"] in ("membrana", "casca")):
-            grupos.setdefault((float(c["E"]), float(c["nu"]), float(c["t"]), c["tipo"]), []).append(i)
-    for (E, nu, t, tipo), todos in grupos.items():
+            grupos.setdefault((float(c["E"]), float(c["nu"]), float(c["t"]), c["tipo"], bool(c.get("mod"))),
+                              []).append(i)
+    from .casca_formulacao import mods_locais
+    for (E, nu, t, tipo, com_mod), todos in grupos.items():
         for j0 in range(0, len(todos), 1000):           # pilhas de 1 000: ~5 MB por matriz da conta
             ids = todos[j0:j0 + 1000]
             P = np.ascontiguousarray(X[np.array([cascas[i]["nos"] for i in ids]) - 1])
             K = np.array([AR.k_casca(p, E, nu, t, tipo) for p in P])
             loc = [AR._local(p) for p in P]
-            Kg = giro_pilha(K, np.array([a for a, _ in loc]), np.array([b for _, b in loc]), E, nu, t)
+            R = np.array([b for _, b in loc])
+            mod = mods_locais([cascas[i].get("mod") for i in ids], R) if com_mod else None    # erros-35
+            Kg = giro_pilha(K, np.array([a for a, _ in loc]), R, E, nu, t, mod)
             for j, i in enumerate(ids):
                 out[i] = Kg[j]

@@ -5,7 +5,8 @@
 - AREA LOADS - GRAVITY (AreaObj.SetLoadGravity): o mesmo nas áreas com rigidez (γ·t na casca); área sem seção
   (None) não tem peso;
 - AREA LOADS - TEMPERATURE: variação uniforme lida em nucleo/sap/temperatura_area (erros-35);
-- AREA STIFFNESS MODIFIERS: a casca do programa não tem modificadores (aviso);
+- AREA STIFFNESS MODIFIERS: os de membrana lidos em nucleo/sap/modificadores_area (erros-35); flexão, massa e
+  peso: aviso;
 - qualquer outra tabela "… LOADS - …" com linhas e que o programa não lê: aviso com o nome.
 Campos como o SAP2000 26 grava (lidos pela OAPI no bateria_sap_erros33)."""
 from __future__ import annotations
@@ -17,7 +18,6 @@ from nucleo import areas as AR
 LIDAS = {"JOINT LOADS - FORCE", "JOINT LOADS - GROUND DISPLACEMENT", "FRAME LOADS - DISTRIBUTED", "FRAME LOADS - POINT",
          "FRAME LOADS - STRAIN", "FRAME LOADS - TEMPERATURE", "AREA LOADS - UNIFORM", "AREA LOADS - UNIFORM TO FRAME",
          "FRAME LOADS - GRAVITY", "AREA LOADS - GRAVITY", "AREA LOADS - TEMPERATURE"}
-MODS_AREA = ("f11", "f22", "f12", "m11", "m22", "m12", "v13", "v23", "MassMod", "WeightMod")
 
 
 def _nome(v) -> str:
@@ -66,9 +66,8 @@ def ler(m, T: dict, rf, aviso) -> None:
         m.padroes[r["LoadPat"]].areas.append(AR.CargaArea(k, v / np.linalg.norm(v), q))
     from nucleo.sap.temperatura_area import ler as _temp_areas      # erros-35: α·ΔT como o SAP2000
     _temp_areas(m, T, aviso)
-    if any(abs(float(r.get(c, 1.0) or 1.0) - 1.0) > 1e-12 for r in T.get("AREA STIFFNESS MODIFIERS", []) or []
-           for c in MODS_AREA):
-        aviso("modificadores de rigidez/massa/peso de área ignorados (1,0 na análise)")
+    from nucleo.sap.modificadores_area import ler as _mods_area     # erros-35: membrana como o SAP2000
+    _mods_area(m, T, aviso)
     fora = sorted(t for t, v in T.items() if " LOADS - " in t and v and t not in LIDAS)
     if fora:
         aviso(f"tabela(s) de carga do SAP2000 não lida(s): {', '.join(fora)}")

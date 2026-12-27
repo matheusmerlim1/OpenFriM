@@ -1,5 +1,6 @@
 {
  "modelos": {
-  "{} carga(s) de temperatura em área com gradiente ou joint pattern ignorada(s) (só a variação uniforme é lida)": "{0} carga(s) de temperatura en área con gradiente o joint pattern ignorada(s) (solo se lee la variación uniforme)"
+  "{} carga(s) de temperatura em área com gradiente ou joint pattern ignorada(s) (só a variação uniforme é lida)": "{0} carga(s) de temperatura en área con gradiente o joint pattern ignorada(s) (solo se lee la variación uniforme)",
+  "modificadores de área não usados na análise (1,0): {}": "modificadores de área no usados en el análisis (1,0): {0}"
  }
 }
