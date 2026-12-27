@@ -39,8 +39,9 @@ _INF = math.inf
 def limpar():
     with _trava:
         _cache.clear()
-    from . import solver_casca_cache
+    from . import ordem_nos_cache, solver_casca_cache
     solver_casca_cache.limpar()
+    ordem_nos_cache.limpar()                     # r55: padrões da ordem dos nós
 
 
 def aparar(n: int = 1):
