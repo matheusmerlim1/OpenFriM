@@ -90,6 +90,30 @@ def tamanho(m, f: int) -> float:
     return float(aj.get("malha") or 0.0) or geral or tamanho_auto(s)
 
 
+_CAMPOS_SECAO = ("Shape", "t3", "t2", "tf", "tw", "t2b", "tfb")     # os que casca_perfil.paredes/secao leem
+
+
+def _linhas(s: dict, tam: float) -> tuple:
+    """((nome, t), …) das paredes de secao(s, tam) — r54: guardadas pelos campos que secao lê e pelo tamanho (a árvore
+    do Configurar cascas pedia a seção de cada barra: pórtico de 2 046 barras, 0,49 → ~0,06 s); () sem paredes."""
+    try:
+        ch = (tuple(repr(s.get(k)) for k in _CAMPOS_SECAO), float(tam))
+    except (TypeError, ValueError):
+        ch = None
+    v = _LINHAS.get(ch) if ch is not None else None
+    if v is None:
+        g = secao(s, tam)
+        v = () if g is None else tuple((nome, t) for nome, _, t in g["linhas"])
+        if ch is not None:
+            if len(_LINHAS) > 256:
+                _LINHAS.clear()
+            _LINHAS[ch] = v
+    return v
+
+
+_LINHAS: dict = {}
+
+
 def paredes_da_barra(m, f: int) -> list[dict]:
     """[{"chave", "nome", "t", "mat", "form", "ref", "excluir"}] das paredes da barra (efetivas), [] se fica barra."""
     b = m.barras[f]
@@ -97,11 +121,8 @@ def paredes_da_barra(m, f: int) -> list[dict]:
     aj = ajustes(m)
     if (aj.get(str(f)) or {}).get("barra"):
         return []
-    g = secao(s, tamanho(m, f))
-    if g is None:
-        return []
     out = []
-    for nome, _, t in g["linhas"]:
+    for nome, t in _linhas(s, tamanho(m, f)):
         a = aj.get(f"{f}:{nome}") or {}
         out.append({"chave": f"{f}:{nome}", "nome": nome, "t": float(a.get("t") or t),
                     "mat": a.get("mat") or s.get("Material", ""), "form": a.get("form", ""), "ref": a.get("ref", ""),

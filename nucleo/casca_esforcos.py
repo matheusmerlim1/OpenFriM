@@ -54,6 +54,32 @@ def preparar(mc, geo, mapa) -> None:
         mapa[CHAVE] = out
 
 
+LOTE_K = 10000          # elementos por chamada de k_cascas_modelo em _k_todas (memória: 2 cópias de ~46 MB)
+
+
+def _k_todas(cb: dict) -> None:
+    """r54: K_e das barras convertidas ainda sem ela em poucas chamadas de k_cascas_modelo (lotes de ~LOTE_K
+    elementos, barras inteiras) — antes uma por barra, cada uma refazendo as coordenadas de TODOS os nós da malha
+    (galpão em cascas, 45 barras: 2,96 → ~1,6 s). A K de cada elemento não depende do lote (conta em pilha igual à
+    de um por vez: areas_pilha/casca_formulacao.giro_pilha): os mesmos números."""
+    from .areas_lote import k_cascas_modelo
+    geo = cb["_geo"]
+    falta = [f for f in cb if f != "_geo" and "_K" not in cb[f]]
+    while falta:
+        lote, n = [], 0
+        while falta and (not lote or n + len(cb[falta[0]]["el"]) <= LOTE_K):
+            lote.append(falta.pop(0))
+            n += len(cb[lote[-1]]["el"])
+        el = np.concatenate([cb[f]["el"] for f in lote])
+        K = k_cascas_modelo(geo, [geo.cascas[i] for i in el])
+        o = 0
+        for f in lote:
+            m = len(cb[f]["el"])
+            cb[f]["_K"] = np.array(K[o:o + m])
+            o += m
+        del K
+
+
 def _forcas(dados: dict, geo, desloc) -> np.ndarray:
     """(m, 4, 6) forças nodais dos elementos no SAP2000 (N, N·mm): K_e·u_e (K_e guardada no primeiro uso)."""
     K = dados.get("_K")
@@ -121,6 +147,7 @@ def colunas(msap, mapa, res, base) -> tuple[dict, dict]:
     from .sap.geometria import centro_cisalhamento_u
     from .sap.modelo_sap import gira_180
     cb = mapa[CHAVE]
+    _k_todas(cb)
     resto = copy.copy(msap)
     resto.barras = {f: b for f, b in msap.barras.items() if f in mapa["barras"]}
     partes = {}

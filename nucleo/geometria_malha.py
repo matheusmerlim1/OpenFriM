@@ -11,7 +11,8 @@ import numpy as np
 def _calcular(proj, combo: str) -> dict:
     mod, mapa = proj.malha_geo(combo), proj.mapa(combo)
     pts = proj.para_sap(combo, np.array([[n.x, n.y, n.z] for n in mod.nos]))
-    elem = np.array([[b.ni - 1, b.nj - 1] for b in mod.barras], int)
+    elem = np.array([[b.ni - 1, b.nj - 1] for b in mod.barras], int).reshape(-1, 2)   # (0, 2) sem barras (r54:
+    #                                                         modelo todo em CASCAS — a deformada caía no hstack)
     barra_de = np.zeros(len(mod.barras), int)
     for f, info in mapa["barras"].items():
         for e in info["elementos"]:
