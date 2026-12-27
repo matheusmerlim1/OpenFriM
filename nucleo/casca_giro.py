@@ -1,0 +1,105 @@
+"""Membrana de 4 nós com giro normal (drilling) como a do SAP2000 (erros-34): u, v e θz por nó, nos eixos locais.
+
+Formulação de Ibrahimbegović–Taylor–Wilson (1990) com a correção de Wilson ("Static and Dynamic Analysis of
+Structures", cap. 9 — o elemento do SAP2000):
+- deslocamento no plano = bilinear + termos de Allman nos meios dos lados (Δu_n = L/8 · (θj − θi) na normal externa
+  do lado ij, funções hierárquicas de meio de lado) + bolha (1 − r²)(1 − s²) em u e v, condensada;
+- a parte dos giros nas deformações tem a média do elemento retirada (passa no patch test);
+- rigidez por Gauss 2 × 2;
+- penalidade do giro: γ · Ω · (½(∂v/∂x − ∂u/∂y) − Σ Nᵢθᵢ)² no centro (1 ponto, sem a bolha), γ = 0,4·G;
+- estabilização do modo ampulheta dos giros (θ = +1, −1, +1, −1): 5e-5 · G·t·Ω.
+Conferida contra a matriz do elemento do SAP2000 26 (testes/bateria_sap_erros34, erros34_sap.json: retângulo,
+quadrado e quadrilátero torto, recalque unitário em cada GDL) — igual a ~1e-7.
+
+Tudo em pilha (m elementos): o elemento um a um (casca_formulacao.k_elemento) e a pilha (giro_pilha) fazem as
+MESMAS operações, bit a bit."""
+from __future__ import annotations
+
+import math
+
+import numpy as np
+
+GAMA = 0.4                                         # penalidade do giro: γ = GAMA · G
+AMPULHETA = 5e-5                                   # modo ampulheta dos giros: AMPULHETA · G·t·Ω
+I3 = np.array([6 * k + d for k in range(4) for d in (0, 1, 5)])      # u, v, θz de cada nó no bloco 24 × 24
+
+_G = 1 / math.sqrt(3)
+_PONTOS = [(-_G, -_G), (_G, -_G), (_G, _G), (-_G, _G)]
+_RN = np.array([-1.0, 1.0, 1.0, -1.0])
+_SN = np.array([-1.0, -1.0, 1.0, 1.0])
+_LADOS = [(0, 1), (1, 2), (2, 3), (3, 0)]          # lado k → funções de meio de lado N5..N8
+_H = np.zeros(12)
+_H[2::3] = [1.0, -1.0, 1.0, -1.0]
+
+
+def _dN(r, s):
+    return np.array([0.25 * _RN * (1 + _SN * s), 0.25 * _SN * (1 + _RN * r)])
+
+
+def _dNm(r, s):
+    """Derivadas em r, s das funções de meio de lado N5 = ½(1 − r²)(1 − s), N6 = ½(1 + r)(1 − s²),
+    N7 = ½(1 − r²)(1 + s), N8 = ½(1 − r)(1 − s²)."""
+    return np.array([[-r * (1 - s), 0.5 * (1 - s * s), -r * (1 + s), -0.5 * (1 - s * s)],
+                     [-0.5 * (1 - r * r), -s * (1 + r), 0.5 * (1 - r * r), -s * (1 - r)]])
+
+
+def _allman(xy):
+    """Cx, Cy (m, 4 lados, 4 nós): u_x(meio do lado) = Σ Cx·θ, u_y = Σ Cy·θ."""
+    m = len(xy)
+    Cx, Cy = np.zeros((m, 4, 4)), np.zeros((m, 4, 4))
+    for e, (i, j) in enumerate(_LADOS):
+        d = (xy[:, j] - xy[:, i]) / 8.0
+        Cx[:, e, j], Cx[:, e, i] = d[:, 1], -d[:, 1]
+        Cy[:, e, j], Cy[:, e, i] = -d[:, 0], d[:, 0]
+    return Cx, Cy
+
+
+def _campos(xy, Cx, Cy, r, s):
+    """B (m, 3, 14) — u, v, θ por nó e a bolha — e o jacobiano; giros do centro (W, m × 12) sem a bolha."""
+    m = len(xy)
+    J = _dN(r, s) @ xy
+    det = np.linalg.det(J)
+    dx = np.linalg.solve(J, np.broadcast_to(_dN(r, s), (m, 2, 4)))
+    dm = np.linalg.solve(J, np.broadcast_to(_dNm(r, s), (m, 2, 4)))
+    dux, duy = dm @ Cx, dm @ Cy                                    # (m, 2, 4): d/dx, d/dy da parte dos giros
+    db = np.linalg.solve(J, np.broadcast_to(np.array([[-2 * r * (1 - s * s)], [-2 * s * (1 - r * r)]]), (m, 2, 1)))
+    B = np.zeros((m, 3, 14))
+    B[:, 0, 0:12:3], B[:, 1, 1:12:3] = dx[:, 0], dx[:, 1]
+    B[:, 2, 0:12:3], B[:, 2, 1:12:3] = dx[:, 1], dx[:, 0]
+    B[:, 0, 2:12:3], B[:, 1, 2:12:3], B[:, 2, 2:12:3] = dux[:, 0], duy[:, 1], dux[:, 1] + duy[:, 0]
+    B[:, 0, 12], B[:, 1, 13] = db[:, 0, 0], db[:, 1, 0]
+    B[:, 2, 12], B[:, 2, 13] = db[:, 1, 0], db[:, 0, 0]
+    W = np.zeros((m, 12))
+    W[:, 0::3], W[:, 1::3] = -0.5 * dx[:, 1], 0.5 * dx[:, 0]
+    W[:, 2::3] = 0.5 * (duy[:, 0] - dux[:, 1]) - 0.25 * (1 + _RN * r) * (1 + _SN * s)
+    return B, W, det
+
+
+def membrana_giro(xy, E: float, nu: float, t: float) -> np.ndarray:
+    """Rigidez (m, 12, 12) da membrana com giro normal de m elementos (xy: m × 4 × 2, eixos locais, nós no sentido
+    anti-horário); GDL por nó (u, v, θz)."""
+    xy = np.ascontiguousarray(xy, float)
+    D = E * t / (1 - nu * nu) * np.array([[1, nu, 0], [nu, 1, 0], [0, 0, (1 - nu) / 2]])
+    G = E / (2 * (1 + nu))
+    Cx, Cy = _allman(xy)
+    pts = [_campos(xy, Cx, Cy, r, s) for r, s in _PONTOS]
+    soma = sum(det for _, _, det in pts)
+    media = sum(B[:, :, 2:12:3] * det[:, None, None] for B, _, det in pts) / soma[:, None, None]
+    K = np.zeros((len(xy), 14, 14))
+    for B, _, det in pts:
+        B[:, :, 2:12:3] -= media                                   # patch test (Wilson, eq. 9.8)
+        K += B.transpose(0, 2, 1) @ D @ B * det[:, None, None]
+    _, W0, det0 = _campos(xy, Cx, Cy, 0.0, 0.0)
+    Om = np.abs(det0) * 4
+    K[:, :12, :12] += (GAMA * G * t * Om)[:, None, None] * (W0[:, :, None] * W0[:, None, :])
+    K = K[:, :12, :12] - K[:, :12, 12:] @ np.linalg.solve(K[:, 12:, 12:], K[:, 12:, :12])
+    return K + (AMPULHETA * G * t * Om)[:, None, None] * np.outer(_H, _H)
+
+
+def trocar_membrana(Kl: np.ndarray, Km: np.ndarray) -> np.ndarray:
+    """Kl (…, 24, 24) local: o bloco u, v, θz (membrana Q4 + mola do giro) dá lugar a Km (…, 12, 12) — a membrana
+    não acopla com a placa no elemento plano."""
+    Kl[..., I3, :] = 0.0
+    Kl[..., :, I3] = 0.0
+    Kl[..., I3[:, None], I3[None, :]] = Km
+    return Kl

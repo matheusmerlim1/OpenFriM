@@ -112,7 +112,8 @@ def openfrim(caso: str, pasta: Path) -> dict:
     vm = {int(a): float(v) for a, v in zip(cs["area"], cs["vm"])}
     area = max(areas, key=lambda q: vm[q])
     limpo = escrever_s2k(mc, pasta / f"{caso}_sap.$2k", limpo=True)          # o do SAP2000: sem tabelas próprias
-    return {"U3": float(np.mean([u[j] for j in medida])), "R": R, "area": int(area), "VM": vm[area],
+    empate = sorted(int(q) for q in areas if vm[q] >= vm[area] * (1 - 1e-6))     # simétricas (mesma tensão)
+    return {"U3": float(np.mean([u[j] for j in medida])), "R": R, "area": int(area), "VM": vm[area], "empate": empate,
             "s2k": str(limpo), "medida": medida}
 
 
