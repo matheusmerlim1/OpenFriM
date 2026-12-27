@@ -75,6 +75,14 @@ def _fechar_plotter():
     _PL.clear()
 
 
+def _so_foto(desenhar):
+    """j.desenhar que só desenha no plotter da foto (pl=…): a vista da janela fora da tela não guarda pixels e a
+    foto desenha o mesmo estado (tempo r45: 3 de cada 4 desenhos eram da vista — ~3,5 s por teste)."""
+    def f(*a, **k):
+        return desenhar(*a, **k) if k.get("pl") is not None else None
+    return f
+
+
 def _contraste_em(img, pl, p, normal):
     """Pixel da linha (o mais diferente do fundo numa janela 7×7 em volta de p) contra o fundo a 28 px na normal."""
     h = img.shape[0]
@@ -160,6 +168,9 @@ def test_linhas_visiveis_em_todo_fundo_ao_trocar(j, tema, perfis):
         if estado_esb == "editando":
             j._arvore_editar(("plano", "Plano XZ (Y = 0)"))
         for chave, cor in FUNDOS + [("cor", c) for c in GRADE]:                                         # troca com o programa aberto
+            vista = j.desenhar
+            if (chave, cor) != FUNDOS[0]:          # tempo r45: só a 1ª troca de cada passada desenha a vista da
+                j.desenhar = _so_foto(vista)       # janela (sem pixels fora da tela); a foto desenha o mesmo
             FV.definir(j, chave, cor)
             sel = None
             if estado_esb == "editando":
@@ -183,6 +194,7 @@ def test_linhas_visiveis_em_todo_fundo_ao_trocar(j, tema, perfis):
                                   f"{por_tipo[b]}")
             if estado_esb == "editando":
                 j.esb.selecionar([])
+            j.desenhar = vista
         if estado_esb == "editando":
             j.esb.sair(True)
     assert not falhas, "\n".join(falhas)
