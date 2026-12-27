@@ -40,16 +40,18 @@ def rotulos_nos(mod, K) -> np.ndarray:
     return num[lab].astype(np.int64) if n else np.full(0, -1, np.int64)
 
 
-def lambdas(mod, K, KG, livre: np.ndarray, n_modos: int = 5) -> dict | None:
-    """{"no": parte de cada nó, "lambdas": [λ do 1º modo positivo de cada parte ou None]} — None com uma parte."""
+def lambdas(mod, K, KG, livre: np.ndarray, n_modos: int = 5, dono=None) -> dict | None:
+    """{"no": parte de cada nó, "lambdas": [λ do 1º modo positivo de cada parte ou None]} — None com uma parte.
+    dono = nó de cada GDL interno das molas de ponta, depois dos 6 por nó (flambagem_esparsa.matrizes internos)."""
     from . import solver as S
     from .flambagem_esparsa import autovalores
-    lab = rotulos_nos(mod, K)
+    n6 = 6 * len(mod.nos)
+    lab = rotulos_nos(mod, K[:n6, :n6] if K.shape[0] > n6 else K)
     n = int(lab.max()) + 1 if len(lab) else 0
     if n <= 1:
         return None
     lams = []
-    gdl = np.repeat(lab, 6)
+    gdl = np.concatenate([np.repeat(lab, 6), lab[np.asarray(dono if dono is not None else [], np.int64)]])
     for p in range(n):
         lam, _ = autovalores(K, KG, livre & (gdl == p), n_modos, S.GDL_ESPARSO)
         lams.append(float(lam[0]) if len(lam) else None)
@@ -71,14 +73,15 @@ def flambagem_e_1a(mod, n_modos: int = 5, lote: bool = True, est=None) -> tuple:
     if est is None and lote and SL.pode(mod):
         est = SL.estrutura(mod)
     r1 = resolver_1a_ordem(mod, lote=lote, est=est)
-    K, KG, livre = matrizes(mod, normais(r1.esforcos), lote, est, getattr(r1, "travados", None))
+    K, KG, livre, dono = matrizes(mod, normais(r1.esforcos), lote, est, getattr(r1, "travados", None), True)
     achados: list = []                          # mecanismo só da flambagem (ex.: torção no modelo plano): aviso
     lam, vec = autovalores(K, KG, livre, n_modos, GDL_ESPARSO, achados=achados)
+    n = 6 * len(mod.nos)                        # além: GDL internos das molas de ponta (flambagem_molas, erros-24)
     if achados:
         livre = livre.copy()
         livre[achados] = False
-        r1.travados = sorted({*(getattr(r1, "travados", None) or []), *achados})
-    return lam, vec, lambdas(mod, K, KG, livre, n_modos), r1
+        r1.travados = sorted({*(getattr(r1, "travados", None) or []), *(a for a in achados if a < n)})
+    return lam, vec[:n], lambdas(mod, K, KG, livre, n_modos, dono), r1
 
 
 def parte_das_barras(mod, mapa: dict, partes: dict) -> dict:

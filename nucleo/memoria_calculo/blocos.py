@@ -233,4 +233,6 @@ def tabela_combinacoes(doc, m, combos: list[str]):
             lin.append([c, expressao_combinacao(expandir(m, c))])
         except Exception:  # noqa: BLE001 — combinação não linear: só o nome
             lin.append([c, "—"])
+    from nucleo.normas.envoltoria_aco import linhas_tabela      # envoltória marcada para o aço (erros-24)
+    lin += linhas_tabela(m, combos)
     doc.tabela("Combinações (fatores dos carregamentos)", ["Combinação", "Fatores"], lin, fonte=8)

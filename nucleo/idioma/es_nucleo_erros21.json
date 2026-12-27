@@ -6,7 +6,8 @@
   "  (mesas retangulares, como o SAP2000)": "  (alas rectangulares, como el SAP2000)"
  },
  "modelos": {
-  "{}: o modelo tem liberação de força axial, cortante ou torção na ponta de barra (P, V2, V3, T) — rodado no solver interno": "{0}: el modelo tiene liberación de fuerza axial, cortante o torsión en el extremo de barra (P, V2, V3, T) — calculado con el solver interno",
+  "{}: o modelo tem liberação ou mola de rigidez parcial de força axial, cortante ou torção na ponta de barra (P, V2, V3, T) — rodado no solver interno": "{0}: el modelo tiene liberación o resorte de rigidez parcial de fuerza axial, cortante o torsión en el extremo de barra (P, V2, V3, T) — calculado con el solver interno",
+  "mecanismo carregado em {} GDL": "mecanismo cargado en {0} GDL",
   "mola de rigidez parcial em {} não suportada (só em M2/M3)": "resorte de rigidez parcial en {0} no soportado (solo en M2/M3)"
  }
 }

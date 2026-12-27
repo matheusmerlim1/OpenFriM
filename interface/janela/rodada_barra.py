@@ -15,6 +15,9 @@ def rodada_da_barra(j, frame: int):
         return rod, j.sl_passo.value()
     rodadas = getattr(j.proj, "rodadas", {}) or {}
     combo = (getattr(j, "aisc", {}) or {}).get(frame, {}).get("combo")
-    cands = [r for (c, _a), r in rodadas.items() if c == combo] + list(rodadas.values())
+    from nucleo.normas.envoltoria_aco import do_passo   # passo "ENV Max/Min": a 1ª combinação envolvida (erros-24)
+    env = do_passo(j.proj.sap, combo) if combo and getattr(j.proj, "sap", None) is not None else None
+    nomes = env[2] if env else [combo]
+    cands = [r for c in nomes for (c2, _a), r in rodadas.items() if c2 == c] + list(rodadas.values())
     rod = next((r for r in cands if _com_esforcos(r)), None)
     return (rod, -1) if rod is not None else (None, -1)

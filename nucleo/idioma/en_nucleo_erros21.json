@@ -6,7 +6,8 @@
   "  (mesas retangulares, como o SAP2000)": "  (rectangular flanges, as SAP2000)"
  },
  "modelos": {
-  "{}: o modelo tem liberação de força axial, cortante ou torção na ponta de barra (P, V2, V3, T) — rodado no solver interno": "{0}: the model has an axial force, shear or torsion release at a member end (P, V2, V3, T) — run with the internal solver",
+  "{}: o modelo tem liberação ou mola de rigidez parcial de força axial, cortante ou torção na ponta de barra (P, V2, V3, T) — rodado no solver interno": "{0}: the model has an axial force, shear or torsion release or partial fixity spring at a member end (P, V2, V3, T) — run with the internal solver",
+  "mecanismo carregado em {} GDL": "loaded mechanism in {0} DOF",
   "mola de rigidez parcial em {} não suportada (só em M2/M3)": "partial fixity spring on {0} not supported (only on M2/M3)"
  }
 }

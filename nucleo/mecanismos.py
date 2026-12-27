@@ -104,12 +104,18 @@ def travado(A, fatorar_fn, reserva=None):
     return resolve
 
 
+def _lista(gdl_malha: list[int], nome_no) -> str:
+    """"3 RX; nó interno 8 UZ; …" — separados por "; " (erros-23): o tradutor traduz cada pedaço ("nó interno {}"
+    → "internal joint {}"); com ", " o nó interno ficava em português no meio da frase en/es."""
+    gdl = [f"{nome_no(i // 6 + 1)} {NOMES_GDL[i % 6]}" for i in sorted(set(gdl_malha))]
+    return "; ".join(gdl[:8]) + (f"; … (+{len(gdl) - 8})" if len(gdl) > 8 else "")
+
+
 def aviso(travados_malha: list[int], nome_no) -> list[str]:
     """[texto] dos GDL travados (índices globais da malha: 6·(nó − 1) + g); nome_no(nó da malha) → nome."""
     if not travados_malha:
         return []
-    gdl = [f"{nome_no(i // 6 + 1)} {NOMES_GDL[i % 6]}" for i in sorted(set(travados_malha))]
-    lista = ", ".join(gdl[:8]) + (f", … (+{len(gdl) - 8})" if len(gdl) > 8 else "")   # sem palavra: vale em en/es
+    lista = _lista(travados_malha, nome_no)
     return [f"Mecanismo sem carga travado pelo programa (nó e GDL: {lista}): o GDL só se move como corpo "
             "rígido (ex.: barra com a torção livre nas duas pontas). Nenhuma carga o empurra, então os resultados "
             "são os do SAP2000; para tirar o aviso, prenda esse GDL num apoio."]
@@ -119,8 +125,7 @@ def aviso_empurrado(gdl_malha: list[int], nome_no) -> list[str]:
     """[texto] dos GDL sem rigidez (mecanismo) que recebem carga — erros-22, como o aviso do SAP2000."""
     if not gdl_malha:
         return []
-    gdl = [f"{nome_no(i // 6 + 1)} {NOMES_GDL[i % 6]}" for i in sorted(set(gdl_malha))]
-    lista = ", ".join(gdl[:8]) + (f", … (+{len(gdl) - 8})" if len(gdl) > 8 else "")
+    lista = _lista(gdl_malha, nome_no)
     return [f"Estrutura instável: a carga empurra um mecanismo (nó e GDL: {lista}) — o GDL não tem rigidez. Como no "
             "SAP2000 (\"THE STRUCTURE IS UNSTABLE OR ILL-CONDITIONED\"), essa parcela da carga não entra nos "
             "esforços nem nas reações e o deslocamento desse GDL não vale (o SAP2000 mostra ~1e18). Prenda o GDL "

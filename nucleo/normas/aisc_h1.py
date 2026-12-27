@@ -3,7 +3,9 @@ W200X26.6 biapoiada com força axial e momentos de extremidade; o SAP2000 é a r
 
 - H1.2 (tração): Cb × √(1 + α·Pr/Pey), Pey = π²·E·Iy/Ly², α = 1,5 no ASD (o valor da edição 2005, que o SAP2000
   mantém; 1,6 na 2016) e 1,0 no LRFD; Mn continua limitado a Mp e à flambagem local da mesa;
-- H1.3 (compressão ou força nula, M22 desprezível: Mry/Mcy < 0,05): razão = min(H1.1, max(H1.3a, H1.3b)), com
+- H1.3 (compressão ou força nula, M22 desprezível: Mry/Mcy ≤ MY_H13 = 0,001 — erros-23, medido no SAP2000 26:
+  0,0010 → H1.3, 0,0011 → H1-1, igual com 3 níveis de Mrx; antes 0,05 e a razão saía menor):
+  razão = min(H1.1, max(H1.3a, H1.3b)), com
   H1.3a = H1-1a/b com o Mc no plano da flexão (sem FLT: Mn com Lb = 0) e
   H1.3b = max(Pr/Pc·(1,5 − 0,5·Pr/Pc) + (Mrx/(Cb·Mc1))², Mrx/(Cb·Mc1)), Mc1 = FLT com Cb = 1 limitada a Mp
   (Cb·Mc1 pode passar de Mp) — o SAP2000 compara também só o termo do momento (transição suave com força quase nula).
@@ -17,6 +19,7 @@ import math
 import numpy as np
 
 ALFA = {"ASD": 1.5, "LRFD": 1.0}
+MY_H13 = 0.001                                         # Mry/Mcy acima disso: H1.1 (SAP2000 26)
 NEUTRA = (0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 1.0)          # linha sem as regras (U, tubo, DNV)
 
 
@@ -48,7 +51,7 @@ def razao(P, Mrx, Mry, Pc_c, Pc_t, Mcx, Mcy, c, Cb) -> tuple[float, str, float, 
         return r, eq, Mct, Cb * f
     a = -P / Pc_c
     r, eq = _h1(a, Mrx / Mcx, my)
-    if my >= 0.05 or (not Mcy and Mry):
+    if my > MY_H13 or (not Mcy and Mry):
         return r, eq, Mcx, Cb
     ra, eqa = _h1(a, Mrx / Mcxp, my)
     m1 = Mrx / CbMc1
@@ -72,5 +75,5 @@ def razoes(C, P, Mrx, Mry, Mcy, my, a0, r0):
         ra = np.where(a0 >= 0.2, a0 + 8 / 9 * (mxa + my), a0 / 2 + mxa + my)
         m1 = Mrx / CbMc1
         rb = np.maximum(a0 * (1.5 - 0.5 * a0) + m1 * m1, m1)
-        r3 = np.where((my >= 0.05) | ((Mcy == 0) & (Mry != 0)), r0, np.minimum(r0, np.maximum(ra, rb)))
+        r3 = np.where((my > MY_H13) | ((Mcy == 0) & (Mry != 0)), r0, np.minimum(r0, np.maximum(ra, rb)))
     return np.where(kI != 0, np.where(t, rt, r3), r0)
