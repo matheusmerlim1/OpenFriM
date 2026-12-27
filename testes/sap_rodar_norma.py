@@ -8,8 +8,12 @@ Regras (o SAP2000 é a referência; ele não pode aparecer na tela do usuário):
 - malha automática de 500 mm, o .sdb numa subpasta da cópia temporária (o original não é tocado);
 - AISC 360-16/22: SetPreference(3, 2.0) = ASD ou (3, 1.0) = LRFD.
 
-    python -P -m testes.sap_rodar_norma <modelo.$2k> <saida.json> "AISC 360-16" [ASD|LRFD] [C1] [flamb]
-    [flamb] (código "nenhum" = só a análise; 6º argumento não vazio = também a flambagem). Saída: {tabela:
+    python -P -m testes.sap_rodar_norma <modelo.$2k> <saida.json> "AISC 360-16" [ASD|LRFD] [C1] [flamb] [pdelta]
+    [flamb] (código "nenhum" = só a análise; 6º argumento não vazio = também a flambagem). [pdelta] não vazio
+    (erros-23): caso estático NÃO LINEAR P-Delta com as cargas da combinação, criado pela OAPI no modelo aberto
+    (nada no .$2k: sem log de importação) e a combinação OF_PD_C = 1 × esse caso, que vira a combinação das
+    tabelas e do dimensionamento (T["COMBO"]). A abertura tem ABERTURA_S: passou, a instância é morta na hora.
+    Saída: {tabela:
     [registros]} (N, mm) com forças, deslocamentos, reações, LOG (avisos do log da análise),
     e todas as tabelas STEEL DESIGN da norma."""
 from __future__ import annotations
@@ -24,6 +28,8 @@ import time
 from pathlib import Path
 
 LIMITE_S = 300
+ABERTURA_S = 40                                             # abrir um modelo pequeno leva poucos segundos
+TOL_PD = 1e-8                                               # convergência do caso P-Delta (deslocamento relativo)
 MALHA_MM = 500.0
 
 
@@ -88,7 +94,23 @@ def _avisos_log(pasta) -> list[str]:
     return out
 
 
-def _filho(s2k, saida, codigo, metodo, combo, flamb=""):
+def _caso_pdelta(s, combo: str) -> str:
+    """Caso estático não linear P-Delta "OF_PD" com as cargas da combinação; combinação "OF_PD_C" = 1 × ele."""
+    from System import Array, Double, String
+    m = s.m
+    r = m.RespCombo.GetCaseList(combo, 0, Array[s.S.eCNameType]([]), Array[String]([]), Array[Double]([]))
+    nomes, fat = list(r[3]), list(r[4])
+    nl = m.LoadCases.StaticNonlinear
+    nl.SetCase("OF_PD")
+    nl.SetLoads("OF_PD", len(nomes), Array[String](["Load"] * len(nomes)), Array[String](nomes), Array[Double](fat))
+    nl.SetGeometricNonlinearity("OF_PD", 1)                 # 1 = P-Delta
+    nl.SetSolControlParameters("OF_PD", 200, 50, 10, 100, TOL_PD, False, 0.01, 20, 0.1, 1.618)
+    m.RespCombo.Add("OF_PD_C", 0)
+    m.RespCombo.SetCaseList("OF_PD_C", s.S.eCNameType.LoadCase, "OF_PD", 1.0)
+    return "OF_PD_C"
+
+
+def _filho(s2k, saida, codigo, metodo, combo, flamb="", pdelta=""):
     from nucleo.sap_api import SAP
     saida = Path(saida)
     pasta = Path(tempfile.mkdtemp(prefix="of_sap_"))
@@ -100,6 +122,7 @@ def _filho(s2k, saida, codigo, metodo, combo, flamb=""):
             meus = sorted(_pids() - antes)
             saida.with_suffix(".pid.json").write_text(json.dumps({"pids": meus, "inicio": time.time()}))
             s.abrir(copia)
+            saida.with_suffix(".aberto").write_text("1")
             from System import Array, String
             m = s.m
             m.SetModelIsLocked(False)
@@ -113,6 +136,9 @@ def _filho(s2k, saida, codigo, metodo, combo, flamb=""):
                 m.LoadCases.Buckling.SetCase("OF_FLAMB")
                 m.LoadCases.Buckling.SetLoads("OF_FLAMB", len(nomes), Array[String](["Load"] * len(nomes)),
                                               Array[String](nomes), Array[Double](fat))
+            if pdelta:
+                T["ORIGEM"], combo = combo, _caso_pdelta(s, combo)
+            T["COMBO"] = combo
             (pasta / "sdb").mkdir()
             s.salvar(pasta / "sdb" / "m.sdb")
             m.Analyze.RunAnalysis()
@@ -130,6 +156,8 @@ def _filho(s2k, saida, codigo, metodo, combo, flamb=""):
                 if codigo.startswith("AISC 360"):
                     getattr(m.DesignSteel, "AISC360_" + codigo[-2:]).SetPreference(3, 1.0 if metodo == "LRFD"
                                                                                    else 2.0)
+                if pdelta:                                  # só a 2ª ordem (a C1 sai marcada no .$2k)
+                    m.DesignSteel.SetComboStrength(T["ORIGEM"], False)
                 m.DesignSteel.SetComboStrength(combo, True)
                 m.DesignSteel.StartDesign()
                 s._mapa = None
@@ -140,29 +168,50 @@ def _filho(s2k, saida, codigo, metodo, combo, flamb=""):
         for p in _pids() & set(meus):                       # só a instância aberta aqui
             subprocess.run(["taskkill", "/PID", str(p), "/F"], capture_output=True)
         saida.with_suffix(".pid.json").unlink(missing_ok=True)
+        saida.with_suffix(".aberto").unlink(missing_ok=True)
         shutil.rmtree(pasta, ignore_errors=True)
     saida.write_text(json.dumps(T, ensure_ascii=False, indent=0), encoding="utf-8")
 
 
-def rodar(s2k, saida, codigo="AISC 360-16", metodo="ASD", combo="C1", flamb: str = "") -> dict:
+def _inicio(saida: Path) -> float:
+    """Hora em que a instância própria subiu (do .pid.json); sem ele ainda (ou no meio da gravação), agora."""
+    try:
+        return float(json.loads(saida.with_suffix(".pid.json").read_text())["inicio"])
+    except (OSError, ValueError, KeyError):
+        return time.time()
+
+
+def _matar(saida: Path):
+    pj = saida.with_suffix(".pid.json")
+    if pj.exists():
+        for p in json.loads(pj.read_text())["pids"]:
+            subprocess.run(["taskkill", "/PID", str(p), "/F"], capture_output=True)
+        pj.unlink(missing_ok=True)
+
+
+def rodar(s2k, saida, codigo="AISC 360-16", metodo="ASD", combo="C1", flamb: str = "", pdelta: str = "") -> dict:
     """Valida e roda num processo filho com limite de 300 s; devolve as tabelas gravadas em `saida`. flamb não vazio:
-    também o caso de flambagem com as cargas da combinação (FLAMB = fatores)."""
+    também o caso de flambagem com as cargas da combinação (FLAMB = fatores); pdelta não vazio: caso P-Delta."""
     v = validar(s2k)
     if v["erros"]:
         raise ValueError("o .$2k não pode ir ao SAP2000: " + "; ".join(v["erros"][:8]))
     saida = Path(saida)
     cmd = [sys.executable, "-P", "-m", "testes.sap_rodar_norma", "--filho", str(s2k), str(saida), codigo, metodo,
-           combo, flamb]
-    try:
-        raiz = str(Path(__file__).resolve().parents[1])
-        subprocess.run(cmd, timeout=LIMITE_S, check=True, cwd=raiz, env=dict(os.environ, PYTHONPATH=raiz))
-    except subprocess.TimeoutExpired:
-        pj = saida.with_suffix(".pid.json")
-        if pj.exists():
-            for p in json.loads(pj.read_text())["pids"]:
-                subprocess.run(["taskkill", "/PID", str(p), "/F"], capture_output=True)
-            pj.unlink(missing_ok=True)
-        raise
+           combo, flamb, pdelta]
+    raiz = str(Path(__file__).resolve().parents[1])
+    proc = subprocess.Popen(cmd, cwd=raiz, env=dict(os.environ, PYTHONPATH=raiz))
+    t0 = time.time()
+    while proc.poll() is None:                              # vigia: abertura (janela modal?) e limite total
+        time.sleep(0.5)
+        travou = not saida.with_suffix(".aberto").exists() and time.time() - _inicio(saida) > ABERTURA_S
+        if travou or time.time() - t0 > LIMITE_S:
+            _matar(saida)
+            proc.kill()
+            proc.wait()
+            raise TimeoutError("SAP2000: " + ("a abertura não terminou em %d s" % ABERTURA_S if travou else
+                                              "limite de %d s" % LIMITE_S) + " — a instância própria foi fechada")
+    if proc.returncode:
+        raise subprocess.CalledProcessError(proc.returncode, cmd)
     return json.loads(saida.read_text(encoding="utf-8"))
 
 
