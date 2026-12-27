@@ -276,6 +276,8 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
         from nucleo.sap.areas_sap import nos_das_areas
         Ta = separar(m, T, nos_das_areas(T), rj, fF, fL, aviso)
         _cargas_de_area(m, Ta, distribuicao_borda_livre, rj, fF / fL ** 2, aviso, fL)
+    from nucleo.sap.cargas_extra_sap import ler as _cargas_extra    # gravidade; aviso das tabelas não lidas
+    _cargas_extra(m, T, rf, aviso)
     _cargas_geradas(m, T, rj, rf)
 
     casos_e_combinacoes(m, T, fL, aviso)

@@ -23,6 +23,10 @@ JSON de operações (N, mm, graus):
    "area_oapi": [{"nome", "nos": ["nó", …]}]          AreaObj.AddByPoint (seção None) — antes de pontos_area
    "malha_area": [["área", tipo, n1, n2, max1, max2]]  AreaObj.SetAutoMesh (erros-33; tipo 1 = n1 × n2 objetos, 2 = tamanho
                                                       máximo) → T["MALHA_AREA_TAB"] (AREA AUTO MESH ASSIGNMENTS)
+   "gravidade": [["barra"|"area", nome, padrão, x, y, z]]  FrameObj/AreaObj.SetLoadGravity (erros-33) → T["GRAV_TAB"]
+                                                      (FRAME/AREA LOADS - GRAVITY como o SAP2000 as grava)
+   "temp_area": [["área", padrão, ΔT]], "mod_area": {"área": [10 modificadores]}   AreaObj.SetLoadTemperature /
+                                                      SetModifiers (erros-33) → T["TAB_AREA"]: tabelas "AREA …"
    "preferencia_aco": [[item, valor]], "ler_pref": [i0, i1]   DesignSteel.<código>.SetPreference/GetPreference
                                                       (erros-32) → T["GET_PREF"], T["PREF_TAB"]
    "restricoes": [{"nome", "tipo": "Body"|"Diaphragm", "gdl": [6 bool] (Body), "eixo": "Auto"|"X"|"Y"|"Z"
@@ -114,6 +118,23 @@ def aplicar(s, ops_json: str, T: dict) -> None:
     for a, tipo, n1, n2, t1, t2 in ops.get("malha_area") or []:      # erros-33: malha automática da área
         r = m.AreaObj.SetAutoMesh(str(a), int(tipo), int(n1), int(n2), float(t1), float(t2))
         _ok(r[0] if isinstance(r, tuple) else r, "AreaObj.SetAutoMesh")
+    for tipo, nome, pat, x, y, z in ops.get("gravidade") or []:     # erros-33: carga de gravidade (× peso)
+        obj = m.FrameObj if tipo == "barra" else m.AreaObj
+        r = obj.SetLoadGravity(str(nome), str(pat), float(x), float(y), float(z), True, "Global",
+                               s.S.eItemType.Objects)
+        _ok(r[0] if isinstance(r, tuple) else r, "SetLoadGravity")
+    if ops.get("gravidade"):
+        s._mapa = None
+        T["GRAV_TAB"] = {k: s.tabela(k) for k in ("FRAME LOADS - GRAVITY", "AREA LOADS - GRAVITY")}
+    for a, pat, dt in ops.get("temp_area") or []:
+        _ok(m.AreaObj.SetLoadTemperature(str(a), str(pat), 1, float(dt), "", True, s.S.eItemType.Objects),
+            "AreaObj.SetLoadTemperature")
+    for a, v in (ops.get("mod_area") or {}).items():
+        r = m.AreaObj.SetModifiers(str(a), Array[Double]([float(x) for x in v]), s.S.eItemType.Objects)
+        _ok(r[0] if isinstance(r, tuple) else r, "AreaObj.SetModifiers")
+    if ops.get("temp_area") or ops.get("mod_area"):
+        s._mapa = None
+        T["TAB_AREA"] = {k: s.tabela(k) for k in s._chaves() if k.startswith("AREA") and ("LOAD" in k or "MODIF" in k)}
     if ops.get("malha_area"):
         s._mapa = None
         T["MALHA_AREA_TAB"] = s.tabela("AREA AUTO MESH ASSIGNMENTS")
