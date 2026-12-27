@@ -38,15 +38,20 @@ def livres(mod: Modelo, est: SL.Estrutura, restr: np.ndarray) -> tuple[np.ndarra
     return livre & ~sem, sem
 
 
-def fatorar(K, livre: np.ndarray, esparsa: bool):
+def fatorar(K, livre: np.ndarray, esparsa: bool, fixa: bool = False):
     """Função b → K[livre, livre]⁻¹·b. Mecanismo sem carga (pivô ~0) → GDL travado por mola (nucleo/mecanismos;
-    a função ganha .travados); singular de verdade → numpy.linalg.LinAlgError (como o numpy.linalg.solve/SuperLU)."""
+    a função ganha .travados); singular de verdade → numpy.linalg.LinAlgError (como o numpy.linalg.solve/SuperLU).
+    fixa = K não muda depois (a da Estrutura guardada): a cópia de K[livre, livre] não fica com a fatoração (r51)."""
     if not livre.any():
         return lambda b: np.zeros_like(b)
     if esparsa:
         Kl = K[livre]
         A = Kl[:, livre].tocsc()
-        fn = lu_simetrica
+
+        def fn(a):                               # r51: a cópia de K[livre, livre] não fica guardada (refeita);
+            if a is not A or not fixa:           # outra matriz (mecanismo travado por mola): guardada, como antes
+                return lu_simetrica(a)
+            return lu_simetrica(a, refazer=lambda: K[livre][:, livre].tocsc(), produto=lambda x: _produto(K, livre, x))
     else:
         Kd = K.toarray() if hasattr(K, "toarray") else K
         A = Kd[np.ix_(livre, livre)]
@@ -62,6 +67,13 @@ def fatorar(K, livre: np.ndarray, esparsa: bool):
         except np.linalg.LinAlgError:
             return resolve
     return resolve
+
+
+def _produto(K, livre: np.ndarray, x: np.ndarray) -> np.ndarray:
+    """K[livre, livre]·x sem a cópia de K[livre, livre]: (K·x completo, zero nos presos)[livre] (r51)."""
+    xc = np.zeros((K.shape[0],) + x.shape[1:], dtype=np.result_type(K.dtype, x.dtype))
+    xc[livre] = x
+    return (K @ xc)[livre]
 
 
 def _lu_densa(A):
@@ -107,7 +119,7 @@ def fator_simetrico(A) -> tuple:
     return lu, (float(abs(A).sum(axis=1).max()) if A.shape[0] else 0.0)
 
 
-def lu_simetrica(A, fator: tuple | None = None):
+def lu_simetrica(A, fator: tuple | None = None, refazer=None, produto=None):
     """Função b → A⁻¹·b da rigidez esparsa (simétrica): SuperLU em modo simétrico (ordem MMD de A + Aᵀ, pivô na
     diagonal) — 22/dez: o mesmo sistema com muito menos preenchimento (andaime de 57 mil GDL: 1,5 → 0,13 s; de 178
     mil: 17 s → ~1 s). Cada solução é conferida pelo resíduo (‖A·x − b‖ ≤ 1e-9·(‖A‖·‖x‖ + ‖b‖)); se não passar
@@ -116,15 +128,26 @@ def lu_simetrica(A, fator: tuple | None = None):
     e as seguintes só conferem se são finitas (r29: o A·x de cada iteração do ARPACK na flambagem, ~13 % do
     resolver). A diferença para a LU de antes é de arredondamento (~1e-11 relativo).
     Singular → numpy.linalg.LinAlgError, como antes. fator = fator_simetrico(A) já feito (o estado da volta à LU
-    antiga é sempre novo: igual a fatorar de novo)."""
+    antiga é sempre novo: igual a fatorar de novo). r51 (memória): com refazer() = a mesma A e produto(x) = A·x
+    feito sem ela, a cópia de A não fica com a fatoração (andaime de 19 mil barras: ~100 MB) — volta só se a LU
+    antiga for pedida."""
     from .superlu_dono import splu                 # feita e solta na mesma thread (memória volta; rodada 11)
     lu, norma_a = fator_simetrico(A) if fator is None else fator
-    estado = {"lu": lu, "antiga": None, "ok": 0}
+    estado = {"lu": lu, "antiga": None, "ok": 0, "A": A}
+    n = A.shape[0]
+    del A                                        # só em estado["A"] (as funções abaixo não guardam a matriz)
+    if refazer is not None and produto is not None:
+        estado["A"] = None
+
+    def matriz():
+        if estado["A"] is None:
+            estado["A"] = refazer()
+        return estado["A"]
 
     def antiga():
         if estado["antiga"] is None:
             try:
-                estado["antiga"] = splu(A)
+                estado["antiga"] = splu(matriz())
             except RuntimeError as e:
                 raise np.linalg.LinAlgError(str(e)) from None
             estado["lu"] = None
@@ -139,7 +162,7 @@ def lu_simetrica(A, fator: tuple | None = None):
             if np.all(np.isfinite(x)):
                 return x
             return antiga()(b)
-        r = A @ x - b
+        r = (produto(x) if produto is not None else matriz() @ x) - b
         bmax = float(np.abs(b).max(initial=0.0))
         lim = TOL_RESIDUO * (norma_a * float(np.abs(x).max(initial=0.0)) + bmax)
         if np.all(np.isfinite(x)) and float(np.abs(r).max(initial=0.0)) <= lim:
@@ -149,7 +172,7 @@ def lu_simetrica(A, fator: tuple | None = None):
     if estado["lu"] is None:
         antiga()                                 # singular: o erro sobe já na fatoração, como antes
     from .inercia import negativos_superlu
-    resolve.negativos = lambda: negativos_superlu(estado["lu"], A.shape[0])   # inércia, só quando pedida
+    resolve.negativos = lambda: negativos_superlu(estado["lu"], n)   # inércia, só quando pedida
     return resolve
 
 
@@ -161,7 +184,7 @@ def _fatoracao(mod: Modelo, est: SL.Estrutura, restr: np.ndarray):
             est.lu = {}
         if ch not in est.lu:
             livre, sem = livres(mod, est, restr)
-            est.lu[ch] = (livre, sem, fatorar(est.K, livre, est.ndof > SL.GDL_ESPARSO))
+            est.lu[ch] = (livre, sem, fatorar(est.K, livre, est.ndof > SL.GDL_ESPARSO, fixa=True))
             while len(est.lu) > 2:
                 est.lu.pop(next(iter(est.lu)))
         return est.lu[ch]

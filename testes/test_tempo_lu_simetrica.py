@@ -24,7 +24,8 @@ def _rodar(tmp_path, nome, sap):
     return p, rs, a
 
 
-def _antiga(A, fator=None):                      # fator: o da flambagem em série (r27) — a antiga refatora
+def _antiga(A, fator=None, **_):                 # fator: o da flambagem em série (r27) — a antiga refatora
+    # (**_: refazer/produto da cópia não guardada, r51 — a antiga guarda a própria A)
     try:
         lu = splu(A)
     except RuntimeError as e:
@@ -43,7 +44,7 @@ def test_resultados_iguais_a_lu_antiga(tmp_path, monkeypatch, modelo):
                                                                                      rotulas=True)
     usadas = []
     orig = SR.lu_simetrica
-    monkeypatch.setattr(SR, "lu_simetrica", lambda A, *f: usadas.append(A.shape) or orig(A, *f))
+    monkeypatch.setattr(SR, "lu_simetrica", lambda A, *f, **k: usadas.append(A.shape) or orig(A, *f, **k))
     _, novo, an = _rodar(tmp_path, "n", sap)
     assert usadas and usadas[0][0] > 600                     # caminho esparso de fato
     monkeypatch.setattr(SR, "lu_simetrica", _antiga)
