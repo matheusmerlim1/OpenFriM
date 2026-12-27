@@ -40,8 +40,11 @@ def _dx(xy: np.ndarray, r: float, s: float):
     return out, np.where(ok, det, 0.0)
 
 
-def forcas_membrana(X: np.ndarray, cascas: list, desloc) -> np.ndarray:
-    """(m, 3) Nx, Ny, Nxy (N/mm, tração +) no centro de cada casca, nos eixos locais (areas_pilha.local)."""
+def forcas_membrana(X: np.ndarray, cascas: list, desloc, e0=None) -> np.ndarray:
+    """(m, 3) Nx, Ny, Nxy (N/mm, tração +) no centro de cada casca, nos eixos locais (areas_pilha.local). Erros-36:
+    com os modificadores de membrana da área (c["mod"]) N = D_modificada·ε e com temperatura (e0 = α·ΔT de cada
+    casca) N = D·(ε − e0·[1, 1, 0]) — antes a placa com f11 = 0,5 flambava com a metade do λ do SAP2000 e a que
+    dilatava livre ganhava tração falsa (bateria_sap_erros36 flamb_mod / flamb_temp)."""
     m = len(cascas)
     out = np.zeros((m, 3))
     idx = [i for i, c in enumerate(cascas) if c["tipo"] in ("membrana", "casca") and len(c["nos"]) == 4]
@@ -64,6 +67,21 @@ def forcas_membrana(X: np.ndarray, cascas: list, desloc) -> np.ndarray:
     out[idx, 0] = c * (ex + nu * ey)
     out[idx, 1] = c * (nu * ex + ey)
     out[idx, 2] = c * (1 - nu) / 2 * gxy
+    e0 = None if e0 is None else np.asarray(e0, float)[idx]
+    if e0 is not None and e0.any():
+        out[idx, :2] -= (c * (1 + nu) * e0)[:, None]
+    esp = [k for k, i in enumerate(idx.tolist()) if cascas[i].get("mod")]
+    if esp:
+        from .casca_formulacao import mods_locais
+        from .casca_giro import d_modificada
+        k = np.asarray(esp)
+        for j, i in enumerate(idx[k].tolist()):
+            mo = mods_locais([cascas[i]["mod"]], R[k[j]][None])
+            D = d_modificada(float(E[k[j]]), float(nu[k[j]]), float(t[k[j]]), mo)[0][0]
+            eps = np.array([ex[k[j]], ey[k[j]], gxy[k[j]]])
+            if e0 is not None:
+                eps[:2] -= e0[k[j]]
+            out[i] = D @ eps
     return out
 
 
@@ -88,7 +106,7 @@ def kg_cascas(mod, desloc, ndof: int | None = None):
         return None
     ndof = 6 * len(mod.nos) if ndof is None else ndof
     X = np.array([[n.x, n.y, n.z] for n in mod.nos], float)
-    Nm = forcas_membrana(X, cascas, desloc)
+    Nm = forcas_membrana(X, cascas, desloc, getattr(mod, "casca_e0", None))
     ativos = np.flatnonzero(np.abs(Nm).max(axis=1) > 0)
     if not ativos.size:
         return coo_matrix((ndof, ndof)).tocsr()

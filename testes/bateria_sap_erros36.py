@@ -12,6 +12,8 @@ Casos (quadrado de 1 m de um elemento, Shell-Thin — placa DKQ = SAP2000, erros
 - "temp_mod": o quadrilátero torto (erros34 "quad"), 4 nós presos, ΔT 10 °C no DEAD e MEMB → reações (a força
   térmica usa a D modificada?);
 - "grav_mod": o quadrado com 4 nós presos, carga de gravidade (AreaObj.SetLoadGravity, z = −1) e WeightMod 0,5;
+- "flamb" / "flamb_mod" / "flamb_temp": placa 4 × 4 áreas comprimida (placa_flamb) → fatores de flambagem: sem nada,
+  com MEMB, com ΔT 50 °C (dilatação livre);
 - "peso_mod": os 4 nós presos, peso próprio (DEAD × 1) e MassMod 0,3, WeightMod 0,5 → reações.
 Valores em erros36_sap.json.
 
@@ -123,12 +125,56 @@ def _rodar_placa(nome: str) -> dict:
             "eixos": Tb.get("EIXOS_AREA_TAB"), "log": Tb.get("LOG")}
 
 
+FLAMB = {"flamb": (None, 0.0), "flamb_mod": (MEMB, 0.0), "flamb_temp": (None, 50.0)}
+
+
+def placa_flamb(nome: str, n: int = 4, a: float = 1000.0):
+    """Placa n × n áreas (um elemento cada, Shell-Thin, 10 mm) apoiada (U3) no contorno, U1 em x = 0, U2 no canto
+    (0, 0): compressão de 1 kN em x = a (nós da borda); flamb_mod: MEMB nas áreas; flamb_temp: ΔT nas áreas (a placa
+    dilata livre: tensão térmica nula). Modelo do programa = o do SAP2000."""
+    from nucleo.edicao import areas as EA
+    from nucleo.edicao import nos_barras as NB
+    from testes.bateria_sap_modelos import _base, _combo
+    m = _base(0.0)
+    EA.definir_secao_area(m, "CH", "casca", "A36", 10.0)
+    m.secoes_area["CH"]["sap_tipo"] = "Shell-Thin"
+    h = a / n
+    ids = {(i, j): NB.adicionar_no(m, i * h, j * h, 0.0) for j in range(n + 1) for i in range(n + 1)}
+    mod, dt = FLAMB[nome]
+    for j in range(n):
+        for i in range(n):
+            k = EA.adicionar_area(m, [ids[i, j], ids[i + 1, j], ids[i + 1, j + 1], ids[i, j + 1]], "CH")
+            if mod:
+                m.areas[k]["mod"] = list(mod)
+            if dt:
+                m.padroes["DEAD"].temp_areas.append((k, 1.17e-5 * dt))
+    m.malha_area = 1e6
+    for (i, j), q in ids.items():
+        borda = i in (0, n) or j in (0, n)
+        m.restricoes[q] = (i == 0, i == 0 and j == 0, borda, False, False, False)
+        if i == n:
+            m.padroes["DEAD"].nos.append((q, np.array([-1000.0 / n * (0.5 if j in (0, n) else 1.0), 0, 0, 0, 0, 0])))
+    _combo(m, [("DEAD", 1.0)])
+    return m, ids
+
+
+def _rodar_flamb(nome: str) -> dict:
+    from nucleo.edicao.exportar_sap import escrever_s2k
+    from testes.sap_rodar_norma import rodar
+    m, _ = placa_flamb(nome)
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        Tb = rodar(escrever_s2k(m, t / "s.$2k", limpo=True), t / "out.json", "nenhum", "ASD", "C1", flamb="1")
+    fat = sorted(float(x["ScaleFactor"]) for x in Tb["FLAMB"] if float(x["ScaleFactor"]) > 0)
+    return {"lam": fat[:3], "log": Tb.get("LOG")}
+
+
 if __name__ == "__main__":
     saida = Path(sys.argv[1])
-    todos = [*TENS, *PLACAS, "peso_mod", "ang_s2k", "temp_mod", "grav_mod"]
+    todos = [*TENS, *PLACAS, "peso_mod", "ang_s2k", "temp_mod", "grav_mod", *FLAMB]
     nomes = sys.argv[2].split(",") if len(sys.argv) > 2 else todos
     res = json.loads(saida.read_text(encoding="utf-8")) if saida.exists() else {}
     for n in nomes:
-        res[n] = _rodar_placa(n) if n in PLACAS else _rodar_tens(n)
+        res[n] = _rodar_placa(n) if n in PLACAS else _rodar_flamb(n) if n in FLAMB else _rodar_tens(n)
         saida.write_text(json.dumps(res, ensure_ascii=False, indent=0), encoding="utf-8")
         print(n, "ok", flush=True)

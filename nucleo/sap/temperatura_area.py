@@ -109,7 +109,15 @@ def forcas(mod, mapa: dict, temp: dict) -> np.ndarray | None:
 
 
 def aplicar(mod, mapa: dict, temp: dict) -> None:
-    """Montagem completa (nucleo.sap.mastan): soma forcas() nas cargas dos nós."""
+    """Montagem completa (nucleo.sap.mastan): soma forcas() nas cargas dos nós; mod.casca_e0 (α·ΔT de cada casca)
+    para a KG das cascas (nucleo/casca_kg: N = D·(ε − α·ΔT), erros-36) na 2ª ordem e na flambagem."""
+    if temp and getattr(mod, "cascas", None):
+        e0 = np.zeros(len(mod.cascas))
+        for k, e in temp.items():
+            for i in mapa.get("cascas", {}).get(k, ()):
+                if mod.cascas[i]["tipo"] in COM_MEMBRANA:
+                    e0[i] = e
+        mod.casca_e0 = e0
     F = forcas(mod, mapa, temp)
     if F is None:
         return
