@@ -155,3 +155,17 @@ def test_acoes_grupos_canto_mesmo_texto_e_mesma_resolucao():
         assert getattr(ControleEsboco, nome) is getattr(AC.AcoesCantoMembroMixin, nome), nome
     for nome in ("COR_OUTROS", "COR_DESTAQUE", "COR_BOLA", "COR_BOLA_OK", "COR_BOLA_ATIVA"):
         assert hasattr(AG, nome)
+
+
+# ---------------------------------------------------------------- otimizada_ui (365) → + otimizada_execucao
+def test_otimizada_execucao_mesmo_texto_e_mesma_resolucao():
+    from interface import otimizada_execucao as OE, otimizada_ui as OU
+    movidos, antes = _metodos_movidos("interface/otimizada_ui.py", "DialogoOtimizada", OE.ExecucaoOtimizadaMixin)
+    assert movidos == {"rodar", "cancelar", "_progresso", "_variante", "_terminou", "_falhou", "_fim_thread",
+                       "_mostrar", "aplicar", "gerar_relatorio"}
+    for nome in antes:
+        assert hasattr(OU.DialogoOtimizada, nome), nome
+    for nome in movidos:                               # o QDialog não passa à frente do mixin
+        assert getattr(OU.DialogoOtimizada, nome) is getattr(OE.ExecucaoOtimizadaMixin, nome), nome
+    assert OU._foto is OE._foto and _fonte(OE._foto) in _antes("interface/otimizada_ui.py")
+    assert OU.DialogoOtimizada.closeEvent.__qualname__ == "DialogoOtimizada.closeEvent"
