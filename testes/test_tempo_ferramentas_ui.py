@@ -39,6 +39,7 @@ def test_previa_so_redesenha_a_previa_e_a_imagem_e_igual(j, monkeypatch):
     t = _andaime(j, monkeypatch)
     off = _vista_fora_da_tela(j, monkeypatch)
     j.esb._editar_feature(t)
+    off.view_isometric()                      # em planta a altura quase não aparece (sem MSAA a imagem não mudava)
     n = []
     orig = type(j).desenhar
     monkeypatch.setattr(type(j), "desenhar", lambda self, *a, **k: (n.append(1), orig(self, *a, **k))[1])
