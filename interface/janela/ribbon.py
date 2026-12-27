@@ -122,9 +122,9 @@ class RibbonMixin(PaineisMixin):
               "Ver todas as combinações no painel Modelo (consulta; duplo clique edita à esquerda)")])
         from interface.janela import casca_ribbon as _CR      # Modelo de análise Barras | Cascas (27/dez)
         _CR.combo_modelo(self, p)
+        _CR.botoes(self, p, c)                                 # Configurar cascas…, Ver malha (junto do Modelo)
         p.widget(self.cb_analise, "Análise")
         p.widget(self.cb_motor, "Motor")
-        _CR.botoes(self, p, c)                                 # Configurar cascas…, Ver malha
         p.separador()
         botao_verificar(self, p, c)                            # Verificar modelo antes do Analisar (22/dez)
         self.ac_rodar = c("rodar", "Analisar", self.rodar, "Analisar: rodar a análise das combinações escolhidas", "F5")

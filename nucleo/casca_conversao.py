@@ -232,3 +232,13 @@ def modelo_analise(proj):
     if mc is None:
         mc = proj.__dict__["_sap_casca"] = converter(m)
     return mc
+
+
+def malha_analise(proj, combo: str, reaproveitada):
+    """Malha de cálculo da combinação sobre o modelo de análise (modelo_analise); em CASCAS os avisos da conversão
+    entram nos avisos da malha. `reaproveitada` = nucleo.sap.mastan_cargas.malha."""
+    sap = modelo_analise(proj)
+    r = reaproveitada(sap, combo, proj._moldes, leve=True, cache=proj._cargas)
+    if sap is not proj.sap and getattr(sap, "avisos_casca", None):
+        r[1].setdefault("avisos", []).extend(sap.avisos_casca)
+    return r
