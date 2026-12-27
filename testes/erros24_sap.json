@@ -17,5 +17,77 @@
    307.969487,
    -387.886667
   ]
+ },
+ "envoltoria_normas": {
+  "_nota": "bateria_sap_erros23.envoltoria() com ENV marcada (runner ENV+C1+C2+C3+C4), SAP2000 26: por barra ratio (null = 'fa > Fe (ASD H1); Design can not proceed'), Cb, e (ASD89/API) ffa/ffbMajor ou (360-22) Pr/MrMajor do PMM",
+  "AISC ASD 1989": {
+   "1": {
+    "ratio": null,
+    "erro": "fa > Fe  (ASD H1); Design can not proceed",
+    "Cb": 1.030041,
+    "a": 33.77,
+    "b": 79.649
+   },
+   "2": {
+    "ratio": null,
+    "erro": "fa > Fe  (ASD H1); Design can not proceed",
+    "Cb": 1.266255,
+    "a": 35.728,
+    "b": 68.308
+   },
+   "3": {
+    "ratio": 1.687776,
+    "erro": "No Messages",
+    "Cb": 1.400816,
+    "a": 5.879,
+    "b": 171.432
+   }
+  },
+  "API RP 2A-WSD": {
+   "1": {
+    "ratio": null,
+    "erro": "fa > Fe  (ASD H1); Design can not proceed",
+    "Cb": 1.030041,
+    "a": 33.77,
+    "b": 79.649
+   },
+   "2": {
+    "ratio": null,
+    "erro": "fa > Fe  (ASD H1); Design can not proceed",
+    "Cb": 1.266255,
+    "a": 35.728,
+    "b": 68.308
+   },
+   "3": {
+    "ratio": 1.687776,
+    "erro": "No Messages",
+    "Cb": 1.400816,
+    "a": 5.879,
+    "b": 171.432
+   }
+  },
+  "AISC 360-22": {
+   "1": {
+    "ratio": 0.831856,
+    "erro": "No Messages",
+    "Cb": 1.815157,
+    "a": -151606.41,
+    "b": -28549502.0
+   },
+   "2": {
+    "ratio": 1.069553,
+    "erro": "No Messages",
+    "Cb": 2.25771,
+    "a": -160393.59,
+    "b": -41985042.0
+   },
+   "3": {
+    "ratio": 1.166948,
+    "erro": "No Messages",
+    "Cb": 1.884647,
+    "a": -19637.59,
+    "b": -41985042.0
+   }
+  }
  }
 }
