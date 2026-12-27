@@ -154,3 +154,32 @@ def test_penalidades_juntas_iguais_grupo_a_grupo():
     novo = SM._penalidades(K, grupos, 1e5, d0)
     for a in ("data", "indices", "indptr"):
         assert np.array_equal(getattr(novo, a), getattr(ref, a)), a
+
+
+def test_cascas_esparsa_triplas_iguais_as_do_laco():
+    """solver_casca_cache.cascas_esparsa com as triplas vetorizadas (todas de 4 nós) = a montagem de antes (uma
+    lista de arrays por casca), bit a bit."""
+    from types import SimpleNamespace as NS
+    from scipy.sparse import coo_matrix
+    from nucleo import solver_casca_cache as SCC
+    r = np.random.default_rng(4)
+    P = _elementos(r, 40)
+    nos = [NS(x=x, y=y, z=z) for x, y, z in P.reshape(-1, 3)]
+    con = r.permutation(len(nos)).reshape(-1, 4) + 1
+    cascas = [{"nos": [int(n) for n in c], "E": 2e5, "nu": 0.3, "t": 6.3, "tipo": "casca",
+               **({"giro": True} if i % 2 else {})} for i, c in enumerate(con)]
+    mod = NS(nos=nos, cascas=cascas, no=lambda n: nos[n - 1])
+    ndof = 6 * len(nos)
+    _limpar()
+    K = SCC.cascas_esparsa(mod, ndof)
+    ks = AL.k_cascas_modelo(mod, cascas)
+    I, J, V = [], [], []
+    for c, k in zip(cascas, ks):
+        d = np.array([6 * (n - 1) + g for n in c["nos"] for g in range(6)])
+        I.append(np.repeat(d, len(d)))
+        J.append(np.tile(d, len(d)))
+        V.append(k.ravel())
+    ref = coo_matrix((np.concatenate(V), (np.concatenate(I), np.concatenate(J))), shape=(ndof, ndof)).tocsr()
+    _limpar()
+    for a in ("data", "indices", "indptr"):
+        assert np.array_equal(getattr(K, a), getattr(ref, a)), a

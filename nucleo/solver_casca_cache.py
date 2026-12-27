@@ -73,13 +73,26 @@ def cascas_esparsa(mod, ndof: int):
     from scipy.sparse import coo_matrix
     from .areas_lote import k_cascas_modelo
     ks = k_cascas_modelo(mod, cascas)
-    I, J, V = [], [], []
-    for c, k in zip(cascas, ks):
-        d = np.array([6 * (n - 1) + g for n in c["nos"] for g in range(6)])
-        I.append(np.repeat(d, len(d)))
-        J.append(np.tile(d, len(d)))
-        V.append(k.ravel())
-    K = coo_matrix((np.concatenate(V), (np.concatenate(I), np.concatenate(J))), shape=(ndof, ndof)).tocsr()
+    if (ncon == 4).all():                # r52: as mesmas triplas, na mesma ordem, sem 3 listas de 1 array por casca
+        d = (6 * (con.reshape(-1, 4) - 1))[:, :, None] + np.arange(6)
+        d = d.reshape(len(cascas), 24)
+        I = np.repeat(d, 24, axis=1).ravel()
+        J = np.tile(d, (1, 24)).ravel()
+        V = np.empty(len(cascas) * 576)
+        for e, k in enumerate(ks):
+            V[576 * e:576 * (e + 1)] = k.ravel()
+            ks[e] = None                 # cada k sai da memória ao ir para V
+        del d
+    else:
+        I, J, V = [], [], []
+        for c, k in zip(cascas, ks):
+            d = np.array([6 * (n - 1) + g for n in c["nos"] for g in range(6)])
+            I.append(np.repeat(d, len(d)))
+            J.append(np.tile(d, len(d)))
+            V.append(k.ravel())
+        I, J, V = np.concatenate(I), np.concatenate(J), np.concatenate(V)
+    del ks
+    K = coo_matrix((V, (I, J)), shape=(ndof, ndof)).tocsr()
     with _trava:
         return _guardar(_cascas, ch, K)
 
