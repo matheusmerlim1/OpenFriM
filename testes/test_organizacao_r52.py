@@ -88,3 +88,34 @@ def test_chumbador_mesmo_desenho():
         for W, H, medir in ((400, 380, None), (260, 500, lambda t: (6.5 * len(t), 12.0))):
             assert ES.esquema(v, W, H, medir) == velho.esquema(v, W, H, medir), kw
         assert ES.diametro(v) == velho.diametro(v)
+
+
+def _metodos_movidos(caminho: str, classe_antes: str, nova) -> tuple[set, set]:
+    """Os métodos da classe nova são o mesmo texto da classe de antes e nada da classe de antes sumiu."""
+    txt = _antes(caminho)
+    proprios = [n for n, v in vars(nova).items() if inspect.isfunction(v)]
+    assert proprios
+    for nome in proprios:
+        assert _fonte(getattr(nova, nome)) in txt, nome
+    return set(proprios), _nomes_def(txt, classe_antes)
+
+
+# ---------------------------------------------------------------- janela/arquivo (368) → + janela/arquivo_exportar
+def test_arquivo_exportar_mesmo_texto_e_mesma_resolucao():
+    from interface.app import Janela
+    from interface.janela import arquivo as A, arquivo_exportar as AE
+    movidos, antes = _metodos_movidos("interface/janela/arquivo.py", "ArquivoMixin", AE.ExportarMixin)
+    assert movidos == {"exportar_sap", "exportar_sw", "_sw_gravado"}
+    for nome in antes:
+        assert hasattr(A.ArquivoMixin, nome), nome
+    for nome in movidos:                               # nenhum outro mixin da Janela passa à frente
+        assert getattr(Janela, nome) is getattr(AE.ExportarMixin, nome), nome
+        assert nome not in vars(A.ArquivoMixin)
+    assert A.FILTROS_SALVAR == _modulo_constante("interface/janela/arquivo.py", "FILTROS_SALVAR")
+
+
+def _modulo_constante(caminho: str, nome: str):
+    for n in ast.parse(_antes(caminho)).body:
+        if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == nome for t in n.targets):
+            return ast.literal_eval(n.value)
+    raise KeyError(nome)
