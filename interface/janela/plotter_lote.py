@@ -27,6 +27,7 @@ from contextlib import contextmanager
 import pyvista as pv
 
 from interface.janela import captura as CA
+from interface.janela import limpar_plotter as LP
 
 
 @contextmanager
@@ -155,7 +156,7 @@ def recomecar_camera(j, pl) -> bool:
 
 def zerar(pl, cam, camera_set: bool, camadas: int) -> None:
     """O plotter volta ao estado de um pv.Plotter(off_screen=True) recém-criado (do que as figuras mudam)."""
-    pl.clear()
+    LP.limpar(pl)                         # r50: o pl.clear() sem tirar os atores um a um
     win, ren = pl.ren_win, pl.renderer
     if ren.axes_widget is not None:
         ren._remove_axes_widget()

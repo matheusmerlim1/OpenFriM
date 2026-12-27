@@ -4,3 +4,9 @@
 - f77b9d1 merge memoria-tabelas-figuras (casca 1–7, erros-30). aisc360_lote recebeu cap_fixo (erros-30) e edicao em
   H1.constantes; test_tempo_aisc_lote_divisao compara com 8781121. Testes de norma AISC: 482 passed.
 - Próximo: bateria casca/relatório/figuras; medir gargalos (cronometro.py); dividir arquivos perto de 400 linhas.
+- Perfil (usuário simulado andaime/andaime): comando Relatório 12,5 s = Render 8,3 s (691 × 12 ms, GPU/MSAA, necessário)
+  + desenhar 3,5–4,8 s (add_mesh/remove_actor/apply_cmap do pyvista) + leitura de pixels/cache. Análise 0,44 s, verificação
+  ~0,06 s no andaime — não são gargalo. test_memoria_mc[AISC 360-16] falha já em memoria-tabelas-figuras (G_AISC sem ν,
+  erros-29/30: o teste ainda procura ν) — não é do tempo-50.
+- limpar_plotter.limpar no zerar do lote (sem remove_actor por ator): 1,30 → 0,82 ms por limpeza de 43 atores;
+  ~8 500 atores no relatório do andaime (~0,1 s). Figuras iguais byte a byte. Bateria figuras/relatório/organização 321 ok.
