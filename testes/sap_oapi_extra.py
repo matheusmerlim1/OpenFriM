@@ -19,6 +19,8 @@ JSON de operações (N, mm, graus):
    "props_secao": ["seção"]                            PropFrame.GetSectProps → T["PROPS_SECAO"] (erros-29)
    "ler_overwrite": [["barra", item]]                 DesignSteel.<código>.GetOverwrite → T["GET_OVERWRITE"] (erros-29:
                                                       sobrescrita que veio no .$2k gravado pelo programa)
+   "pontos_area": ["área"]                           AreaObj.GetPoints → T["PONTOS_AREA"], T["AREA_TAB"] (erros-32)
+   "area_oapi": [{"nome", "nos": ["nó", …]}]          AreaObj.AddByPoint (seção None) — antes de pontos_area
    "preferencia_aco": [[item, valor]], "ler_pref": [i0, i1]   DesignSteel.<código>.SetPreference/GetPreference
                                                       (erros-32) → T["GET_PREF"], T["PREF_TAB"]
    "restricoes": [{"nome", "tipo": "Body"|"Diaphragm", "gdl": [6 bool] (Body), "eixo": "Auto"|"X"|"Y"|"Z"
@@ -100,6 +102,15 @@ def aplicar(s, ops_json: str, T: dict) -> None:
         T["PROPS_SECAO"][str(nome)] = dict(zip(("Area", "AS2", "AS3", "TorsConst", "I22", "I33", "S22", "S33", "Z22",
                                                 "Z33", "R22", "R33"), (float(x) for x in r[1:13])))
     _restricoes(s, ops.get("restricoes") or [], T)
+    from System import String
+    for a in ops.get("area_oapi") or []:                    # erros-32: área de n nós criada pela OAPI
+        r = m.AreaObj.AddByPoint(len(a["nos"]), Array[String]([str(x) for x in a["nos"]]), "", "None", str(a["nome"]))
+        _ok(r[0] if isinstance(r, tuple) else r, "AreaObj.AddByPoint")
+    if ops.get("pontos_area"):                             # erros-32: como o SAP2000 leu a área (nós)
+        T["PONTOS_AREA"] = {a: [str(x) for x in m.AreaObj.GetPoints(str(a), 0, Array[String]([]))[2]]
+                            for a in ops["pontos_area"]}
+        s._mapa = None
+        T["AREA_TAB"] = s.tabela("CONNECTIVITY - AREA")
     T["MATRIZ_NO"] = {}
     for no in ops.get("matriz_no") or []:
         r = m.PointObj.GetTransformationMatrix(str(no), Array[Double]([0.0] * 9), True)

@@ -35,6 +35,17 @@ def _linha(**kw) -> str:
 
 
 
+def conectividade_area(nome, nos, J=str) -> list[str]:
+    """Linhas de CONNECTIVITY - AREA como o SAP2000 26: até 4 nós na 1ª (NumJoints = todos) e os seguintes de 4 em 4
+    em linhas de continuação "Area=… Joint1=…" (erros-32: com Joint5 na mesma linha o SAP2000 lia só 4 nós — o
+    pentágono perdia o 5º canto e a carga de área ficava com 22/29 da área)."""
+    nos = [J(j) for j in nos]
+    out = [_linha(Area=nome, NumJoints=len(nos), **{f"Joint{i + 1}": j for i, j in enumerate(nos[:4])})]
+    for k in range(4, len(nos), 4):
+        out.append(_linha(Area=nome, **{f"Joint{i + 1}": j for i, j in enumerate(nos[k:k + 4])}))
+    return out
+
+
 def _dir_area(v) -> list[tuple[str, float]]:
     """Vetor unitário → [(Dir do SAP2000, fator)]: −Z = Gravity; senão componentes X, Y, Z."""
     v = np.asarray(v, float)
@@ -52,9 +63,8 @@ def tabelas_area(m: ModeloSAP) -> list[tuple[str, list[str]]]:
         return []
     A = lambda k: str(m.rotulos.get("areas", {}).get(k, k))     # noqa: E731
     J = m.nome_junta
-    T = [("CONNECTIVITY - AREA", [_linha(Area=A(k), NumJoints=len(a["nos"]),
-                                        **{f"Joint{i + 1}": J(j) for i, j in enumerate(a["nos"])})
-                                  for k, a in sorted(m.areas.items())])]
+    T = [("CONNECTIVITY - AREA", [ln for k, a in sorted(m.areas.items())
+                                  for ln in conectividade_area(A(k), a["nos"], J)])]
     T.append(("AREA SECTION PROPERTIES", [_linha(Section=nm, Material=s["Material"], MatAngle=0, AreaType="Shell",
                                                  Type=s.get("sap_tipo") or AR.SAP_TIPO[s["tipo"]], DrillDOF="Yes",
                                                  Thickness=s["espessura"], BendThick=s["espessura"])
