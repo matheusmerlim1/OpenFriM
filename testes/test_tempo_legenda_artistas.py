@@ -8,11 +8,10 @@ mudam; outra forma refaz os artistas na ordem de antes. O PNG tem de ser o mesmo
 mapa e nº de cores."""
 from __future__ import annotations
 
-import time
-
 import pytest
 
 from nucleo import pptx_analises as PA
+from testes.cronometro import mais_rapida
 from testes.test_tempo_legenda_figura import _antiga
 
 
@@ -75,17 +74,13 @@ def test_mais_rapido_que_refazer_os_artistas():
     legs = [_leg(k) for k in range(30)]
 
     def refazendo():
-        t = time.perf_counter()
         for leg in legs:
             PA._EIXOS[(520, 100)][2].clear()                 # forma esquecida: artistas refeitos (como antes)
             _png(leg)
-        return time.perf_counter() - t
 
     def reaproveitando():
-        t = time.perf_counter()
         for leg in legs:
             _png(leg)
-        return time.perf_counter() - t
     _png(legs[0])
-    lenta, rap = min(refazendo() for _ in range(3)), min(reaproveitando() for _ in range(3))
-    assert rap < 0.95 * lenta, (rap, lenta)
+    # r48: intercaladas, mínimo de cada e nova tentativa (testes/cronometro) — falhava sob carga
+    mais_rapida(reaproveitando, refazendo, fator=0.95)
