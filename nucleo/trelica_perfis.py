@@ -13,6 +13,7 @@ Nomes paramétricos (mm ou polegadas: 76.2, 76,2, 3", 1.1/2", 1-1/2", 1/8"; sepa
 O nome guardado na feature e o nome da seção no modelo são o nome canônico em mm (ex.: "U 76.2x38.1x3.175")."""
 from __future__ import annotations
 
+import copy
 import re
 
 import numpy as np
@@ -141,8 +142,25 @@ def _cantoneiras_em_u(nome: str, material: str, d: float, b: float, t: float) ->
     return s
 
 
+_FEITAS: dict = {}            # (nome, material) → seção paramétrica já calculada (r46); devolvida em cópia
+MAX_FEITAS = 256
+
+
 def secao_parametrica(nome: str, material: str) -> dict | None:
-    """Seção (campos do SAP2000) do perfil paramétrico, sem mexer no modelo; None se o nome não é paramétrico."""
+    """Seção (campos do SAP2000) do perfil paramétrico, sem mexer no modelo; None se o nome não é paramétrico.
+    Tempo r46: o módulo plástico do contorno (perfis_sw_geometria, por bisseção) custava ~6 ms por chamada e a prévia
+    da Treliça pedia a mesma seção ~10× a cada campo mudado — agora 1× por (nome, material) na sessão; cada chamada
+    recebe uma cópia profunda (quem a recebe pode mudá-la: secao() põe o SectionName e a guarda no modelo)."""
+    ch = (nome, material)
+    if ch not in _FEITAS:
+        if len(_FEITAS) >= MAX_FEITAS:
+            _FEITAS.clear()
+        _FEITAS[ch] = _secao_parametrica(nome, material)
+    s = _FEITAS[ch]
+    return None if s is None else copy.deepcopy(s)
+
+
+def _secao_parametrica(nome: str, material: str) -> dict | None:
     p = parametrico(nome)
     if p is None:
         return None
