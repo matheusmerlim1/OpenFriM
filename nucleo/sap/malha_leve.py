@@ -338,7 +338,7 @@ class MalhaLeve:
             return resolver_1a_ordem(self.modelo(guardar=False), tipo)
         est = SL.estrutura(mod, pr["chave"])
         plano = (pr["plano_geo"] and not (self.F[:, 2:5].any() or self.pres[:, 2:5].any())
-                 and not SL.carga_fora_do_plano(mod, self.w, self.dw))
+                 and not SL.carga_fora_do_plano(mod, self.w, self.dw, self.temp))
         restr = pr["restr"].copy()
         if plano:
             for g in (2, 3, 4):

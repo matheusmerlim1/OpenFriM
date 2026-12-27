@@ -36,7 +36,31 @@ def plano(mod: Modelo) -> bool:
             and not carga_fora_do_plano(mod))
 
 
-def carga_fora_do_plano(mod: Modelo, w=None, dw=None) -> bool:
+def carga_fora_do_plano(mod: Modelo, w=None, dw=None, temp=None) -> bool:
+    """Carga distribuída (ver _distribuida) ou gradiente de temperatura (temp: (m, 4) = Barra.temperatura) que
+    flete a barra fora do plano XY."""
+    return _distribuida(mod, w, dw) or gradiente_fora_do_plano(mod, temp)
+
+
+def gradiente_fora_do_plano(mod: Modelo, temp=None) -> bool:
+    """Gradiente de temperatura com curvatura fora do plano XY (erros-25): o atalho do pórtico plano travava RX/RY e
+    a curvatura do gradiente 3 de um pilar no plano virava momento constante, sem cortante (SAP2000 26: pilar
+    engastado e travado em Y no topo, M2 5,34 kN·m na base e ~0 no topo, V3 1,33 kN; antes 3,57 kN·m nas duas
+    pontas e reação M1 no topo, onde R1 é livre)."""
+    from .solver import eixos_locais
+    T = np.asarray([b.temperatura for b in mod.barras] if temp is None else temp, float).reshape(-1, 4)
+    ay, az = T[:, 1] * T[:, 3], T[:, 2] * T[:, 3]
+    tol = 1e-9 * max(float(np.abs(ay).max(initial=0.0)), float(np.abs(az).max(initial=0.0)))   # resto do giro
+    for k in np.flatnonzero((np.abs(ay) > tol) | (np.abs(az) > tol)):
+        b = mod.barras[k]
+        a, c = mod.no(b.ni), mod.no(b.nj)
+        R = eixos_locais(np.array([a.x, a.y, a.z]), np.array([c.x, c.y, c.z]), b.beta)
+        if (abs(ay[k]) > tol and np.abs(R[2, :2]).max() > 1e-9) or (abs(az[k]) > tol and np.abs(R[1, :2]).max() > 1e-9):
+            return True
+    return False
+
+
+def _distribuida(mod: Modelo, w=None, dw=None) -> bool:
     """Carga distribuída de barra com componente em Z global (fora do plano XY): aí o atalho do pórtico plano não
     vale. Antes só as cargas NODAIS contavam — o pilar desenhado no plano XZ do SAP2000 com vento em Y perdia a carga
     (deslocamento e giro 0 contra R1 = 0,000976 rad do SAP2000, 23/dez). w, dw: as cargas (local) por elemento,

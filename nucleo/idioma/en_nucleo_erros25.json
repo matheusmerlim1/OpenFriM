@@ -3,6 +3,7 @@
  "modelos": {
   "{}: o modelo tem apoio nos eixos locais do nó ou link de comprimento nulo com mola entre dois nós — rodado no solver interno": "{0}: the model has a support in the joint local axes or a zero-length link with a spring between two joints — run with the internal solver",
   "eixos locais avançados do nó {} ignorados (só os ângulos foram lidos)": "advanced local axes of joint {0} ignored (only the angles were read)",
-  "recalque no nó {}, que tem eixos locais, lido nos eixos globais": "ground displacement at joint {0}, which has local axes, read in the global axes"
+  "recalque no nó {}, que tem eixos locais, lido nos eixos globais": "ground displacement at joint {0}, which has local axes, read in the global axes",
+  "{}: passo cruzado da envoltória {} — força normal P do passo {} com os momentos e cortantes do passo {} entre {}, como o SAP2000; Cb/Cm do diagrama dos momentos.": "{0}: crossed step of envelope {1} — axial force P from the {2} step with the moments and shears of the {3} step among {4}, as in SAP2000; Cb/Cm from the moment diagram."
  }
 }

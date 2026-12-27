@@ -106,6 +106,36 @@ def oapi_apoio_local() -> dict:
             "matriz_no": [str(j) for j in EIXOS]}
 
 
+ALFA = 1.17e-5                                            # A1 do aço que o exportador grava (temperatura_sap)
+COMBOS_T = {"C1": [("G", 1.0), ("T", 1.0)], "C2": [("G", 1.0), ("T", -1.0)],
+            "C3": [("G", 1.2), ("T", 0.6), ("W", 1.0)], "C4": [("G", 0.9), ("T", -0.6), ("W", -1.0)]}
+
+
+def termica_env():
+    """Pórtico 6 m × 4 m engastado (pilares W200X35.9, viga W200X26.6, topo travado em Y): G = 10 N/mm na viga e
+    50 kN por topo; T = ΔT +40 °C na viga (α·ΔT) e gradiente de 0,2 °C/mm nos pilares (Gradient2 no esquerdo,
+    Gradient3 no direito); W = 15 kN lateral. C1..C4 com T de sinais trocados; ENV = envoltória de C1..C4, a única
+    marcada para o aço (sem dimensionamento nas outras)."""
+    from testes.bateria_sap_erros23 import pd_plano
+    m = pd_plano(0.0, 0.0)
+    m.padroes.clear()
+    c, d = (n for n in sorted(m.juntas) if m.juntas[n][2] > 1.0)
+    pil = sorted(f for f, b in m.barras.items() if abs(m.juntas[b["j"]][0] - m.juntas[b["i"]][0]) < 1.0)
+    viga = next(f for f in m.barras if f not in pil)
+    g, t, w = Padrao("G", 0.0), Padrao("T", 0.0), Padrao("W", 0.0)
+    g.barras.append(_dist(viga, 10.0, L=6000.0))
+    g.nos += [(c, np.array([0, 0, -50000.0, 0, 0, 0])), (d, np.array([0, 0, -50000.0, 0, 0, 0]))]
+    t.deformacoes.append((viga, ALFA * 40.0))
+    t.curvaturas += [(pil[0], ALFA * 0.2, 0.0), (pil[1], 0.0, ALFA * 0.2)]
+    w.nos.append((c, np.array([15000.0, 0, 0, 0, 0, 0])))
+    m.padroes.update({"G": g, "T": t, "W": w})
+    m.combos.clear()
+    for nome, casos in COMBOS_T.items():
+        m.combos[nome] = {"tipo": "Linear Add", "aco": None, "casos": casos}
+    m.combos["ENV"] = {"tipo": "Envelope", "aco": "Strength", "casos": [(k, 1.0) for k in COMBOS_T]}
+    return m
+
+
 def oapi_link() -> dict:
     """Os links de link_mola() pela OAPI (nós pelo nome do .$2k)."""
     m = link_mola(True)
