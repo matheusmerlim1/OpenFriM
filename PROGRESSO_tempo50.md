@@ -12,3 +12,7 @@
   ~8 500 atores no relatório do andaime (~0,1 s). Figuras iguais byte a byte. Bateria figuras/relatório/organização 321 ok.
 - nucleo/normas/asd89.py (380) dividido: lote → asd89_lote (322 + 75). Teste test_tempo_asd89_lote_divisao (igual ao de 8bb1765).
   Normas/lote: 1242 passed (só o test_memoria_mc antigo).
+- nucleo/opensees.py (384) dividido: eixos_z/eixos_lote/cortante_pdelta → opensees_eixos (329 + 67). Teste
+  test_tempo_opensees_divisao (igual ao de 0914bb5). opensees/equilíbrio/idioma/organização/web: 763 passed.
+- Pendências: test_memoria_mc[AISC 360-16] (ν na memória, de erros-29/30); Render das figuras (8 s) só cai com MSAA
+  menor (decisão do usuário); projeto.py (380) e sap/mastan.py (370) perto de 400, não divididos (casca-2/erros-31).
