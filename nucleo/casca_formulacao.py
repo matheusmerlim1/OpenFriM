@@ -103,12 +103,12 @@ def _bloco_rotacao(R) -> np.ndarray:
     return T
 
 
-def tensoes(xyz, d, c: dict) -> dict:
-    """AE.tensoes com o plano médio deslocado (exc) e as faces trocadas (inv)."""
+def tensoes(xyz, d, c: dict, e0: float = 0.0) -> dict:
+    """AE.tensoes com o plano médio deslocado (exc) e as faces trocadas (inv); e0 = α·ΔT (erros-35)."""
     d = np.asarray(d, float)
     if c.get("exc"):
         d = (transformacao(xyz, c["exc"]) @ d.reshape(-1)).reshape(d.shape)
-    out = AE.tensoes(xyz, d, c["E"], c["nu"], c["t"], c["tipo"])
+    out = AE.tensoes(xyz, d, c["E"], c["nu"], c["t"], c["tipo"], e0)
     if c.get("inv"):
         for a in ("vm", "normal"):
             out[f"{a}_topo"], out[f"{a}_fundo"] = out[f"{a}_fundo"], out[f"{a}_topo"]

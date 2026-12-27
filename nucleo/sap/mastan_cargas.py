@@ -29,6 +29,7 @@ def cargas_da_combinacao(m, casos: list, cache: dict | None = None, barras: bool
     from nucleo.sap.areas_sap import _cargas_area_analise
     from nucleo.sap.modelo_sap import padrao
     from nucleo.sap.nodais import Nodais, do_padrao
+    from nucleo.sap.temperatura_area import da_combinacao as _temp_areas
     _validar(m, cache)
     cargas_barra: dict[int, list] = {}
     pontuais: dict[int, list] = {}
@@ -66,6 +67,7 @@ def cargas_da_combinacao(m, casos: list, cache: dict | None = None, barras: bool
     return {"barra": cargas_barra if barras else None, "pontuais": pontuais, "nodais": nodais,
             "recalques": recalques, "deformacoes": deformacoes,
             "curvaturas": curvaturas, "casca": cargas_casca, "casos": list(casos),
+            "casca_temp": _temp_areas(m, casos) if barras else {},         # α·ΔT por área (erros-35)
             "peso": peso, "pesos": _pesos_barras(m, cache) if peso and not barras else []}
 
 

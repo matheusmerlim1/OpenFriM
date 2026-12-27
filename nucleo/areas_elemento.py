@@ -195,10 +195,10 @@ def _k_casca(xyz, E: float, nu: float, t: float, tipo: str = "casca") -> np.ndar
     return T.T @ K @ T
 
 
-def tensoes(xyz, d, E: float, nu: float, t: float, tipo: str = "casca") -> dict:
+def tensoes(xyz, d, E: float, nu: float, t: float, tipo: str = "casca", e0: float = 0.0) -> dict:
     """Tensões no centro do elemento (MPa) a partir dos deslocamentos globais dos 4 nós (4, 6):
     membrana σ11, σ22, σ12; flexão M11, M22, M12 (N·mm/mm); von Mises e normal no topo, no fundo, no meio
-    (só membrana) e o pior das faces (vm, normal)."""
+    (só membrana) e o pior das faces (vm, normal). e0 = α·ΔT da área (erros-35): σ = D·(ε − e0·[1, 1, 0])."""
     xy, R = _local(xyz)
     d = np.asarray(d, float)
     dl = np.array([np.r_[R @ v[:3], R @ v[3:]] for v in d])
@@ -207,6 +207,8 @@ def tensoes(xyz, d, E: float, nu: float, t: float, tipo: str = "casca") -> dict:
     if tipo in ("membrana", "casca"):
         eps = np.array([dx[0] @ dl[:, 0], dx[1] @ dl[:, 1], dx[1] @ dl[:, 0] + dx[0] @ dl[:, 1]])
         sig = E / (1 - nu * nu) * np.array([[1, nu, 0], [nu, 1, 0], [0, 0, (1 - nu) / 2]]) @ eps
+        if e0:
+            sig[:2] -= E * e0 / (1.0 - nu)
         out.update(s11=sig[0], s22=sig[1], s12=sig[2])
     if tipo in ("placa", "casca"):
         u = np.r_[[x for v in dl for x in (v[2], v[3], v[4])]]

@@ -93,6 +93,8 @@ def tabelas_area(m: ModeloSAP) -> list[tuple[str, list[str]]]:
                                         DistType=s.get("distribuicao", "Two way")))
     T.append(("AREA LOADS - UNIFORM TO FRAME", frame))
     T.append(("AREA LOADS - UNIFORM", unif))
+    from nucleo.sap.temperatura_area import TABELA as _TT, linhas_s2k as _temp_areas     # erros-35
+    T.append((_TT, [_linha(**d) for d in _temp_areas(m, A)]))
     diaf, corpo, atrib = [], [], []
     for k, a in sorted(m.areas.items()):
         tipo = (m.secoes_area.get(a["secao"]) or {}).get("tipo")

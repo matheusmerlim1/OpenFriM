@@ -181,6 +181,10 @@ class MalhaLeve:
         if mod.cascas:                                     # r53: cargas das cascas, por último (= montar_mastan)
             from nucleo.sap.malha_leve_casca import preparo as preparo_casca, somar
             somar(preparo_casca(molde, molde["sap"]), cg["casca"], F)
+            from nucleo.sap.temperatura_area import forcas as forcas_temp    # erros-35: = montar_mastan
+            Ft = forcas_temp(mod, mapa, cg.get("casca_temp"))
+            if Ft is not None:
+                F += Ft
         self.F, self.pres, self.temp = F, pres, temp
         for k in ("F", "pres", "temp", "w", "dw"):
             setattr(self, k, compacto(getattr(self, k)))
