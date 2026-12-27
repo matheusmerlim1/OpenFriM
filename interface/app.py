@@ -62,6 +62,8 @@ from interface.janela.arvore_flutuante import ArvoreFlutuanteMixin
 from interface.janela.titulo_vista import TituloVistaMixin
 from interface.janela.edicao_modelo import EdicaoModeloMixin
 pv.global_theme.allow_empty_mesh = True          # modelo só de cascas: malha de barras vazia
+from interface import msaa as _msaa  # noqa: E402
+_msaa.aplicar()                                  # r50: OPENFRIM_MSAA_AMOSTRAS (testes: 4, figuras iguais byte a byte)
 
 
 class Janela(MenusMixin, BarraArquivoMixin, RibbonMixin, ArquivoMixin, AnaliseMixin, VistaMixin, SimbolosMixin,
