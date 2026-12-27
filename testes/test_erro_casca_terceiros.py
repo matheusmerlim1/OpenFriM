@@ -82,10 +82,11 @@ def test_malha_automatica_da_area_como_o_sap(tmp_path):
     arq = s2k("laje1m", tmp_path)
     def val(k, v):
         return "1" if k == "Area" else (f'"{v}"' if " " in str(v) else str(v))
-    tab = "".join("   " + "   ".join(f"{k}={val(k, v)}" for k, v in r.items()) + "\n" for r in SAP["laje1m"]["malha_tab"])
+    tab = "".join("   " + "   ".join(f"{k}={val(k, v)}" for k, v in r.items()) + "\n"
+                  for r in SAP["laje1m"]["malha_tab"])
+    cargas = 'TABLE:  "AREA LOADS - UNIFORM"'
     arq.write_text(arq.read_text(encoding="utf-8").replace(
-        'TABLE:  "AREA LOADS - UNIFORM"', f'TABLE:  "AREA AUTO MESH ASSIGNMENTS"\n{tab}\nTABLE:  "AREA LOADS - UNIFORM"'),
-        encoding="utf-8")
+        cargas, f'TABLE:  "AREA AUTO MESH ASSIGNMENTS"\n{tab}\n{cargas}'), encoding="utf-8")
     m, of = _abrir(arq, tmp_path / "p")
     assert m.areas[1]["malha"] == pytest.approx(500.0) and not m.avisos
     d = diferencas(of, SAP["laje1m"])

@@ -21,8 +21,8 @@ JSON de operações (N, mm, graus):
                                                       sobrescrita que veio no .$2k gravado pelo programa)
    "pontos_area": ["área"]                           AreaObj.GetPoints → T["PONTOS_AREA"], T["AREA_TAB"] (erros-32)
    "area_oapi": [{"nome", "nos": ["nó", …]}]          AreaObj.AddByPoint (seção None) — antes de pontos_area
-   "malha_area": [["área", tipo, n1, n2, max1, max2]]  AreaObj.SetAutoMesh (erros-33; tipo 1 = n1 × n2 objetos, 2 = tamanho
-                                                      máximo) → T["MALHA_AREA_TAB"] (AREA AUTO MESH ASSIGNMENTS)
+   "malha_area": [["área", tipo, n1, n2, max1, max2]]  AreaObj.SetAutoMesh (erros-33; tipo 1 = n1 × n2 objetos,
+                                                      2 = tamanho máximo) → T["MALHA_AREA_TAB"] (AREA AUTO MESH ASSIGNMENTS)
    "gravidade": [["barra"|"area", nome, padrão, x, y, z]]  FrameObj/AreaObj.SetLoadGravity (erros-33) → T["GRAV_TAB"]
                                                       (FRAME/AREA LOADS - GRAVITY como o SAP2000 as grava)
    "temp_area": [["área", padrão, ΔT]], "mod_area": {"área": [10 modificadores]}   AreaObj.SetLoadTemperature /
