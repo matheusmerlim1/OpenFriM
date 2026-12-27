@@ -92,3 +92,37 @@ def test_k_das_barras_convertidas_em_lote(portico_cascas, monkeypatch):
         assert np.array_equal(novo[f]["_K"], um[f]), f
     CE._k_todas(novo)                                        # já feitas: nada de novo
     assert len(chamadas) == 2
+
+
+def test_geometria_sem_barras_tem_elementos_2d(portico_cascas):
+    """Modelo todo em CASCAS: elementos (0, 2) — a geometria cinza da deformada (GraficoMixin._linhas) caía."""
+    from interface.janela.grafico import GraficoMixin
+    pj, _, _ = portico_cascas
+    g = pj.geometria("DEAD")
+    assert g["elementos"].shape == (0, 2)
+    assert GraficoMixin._linhas(g["pontos"], g["elementos"]).n_lines == 0
+
+
+def test_paredes_da_barra_guardadas_pela_secao(monkeypatch):
+    from nucleo import casca_conversao as CV
+    from nucleo import modelador as MD
+    from nucleo.casca_perfil import secao
+    from nucleo.edicao.secoes import secao_para
+    m = MD.novo_modelo()
+    secoes = [secao_para(m, n, "A36") for n in ("W200X26.6", "C200X17.1", "Pipe100STD", "W200X26.6")]
+    nos = [MD.adicionar_no(m, 1000 * i, 0, 0) for i in range(len(secoes) * 2)]
+    fs = [MD.adicionar_barra(m, nos[2 * i], nos[2 * i + 1], s) for i, s in enumerate(secoes)]
+    CV._LINHAS.clear()
+    chamadas = []
+    monkeypatch.setattr(CV, "secao", lambda s, tam: chamadas.append(tam) or secao(s, tam))
+    for _ in range(3):
+        for f in fs:
+            ps = CV.paredes_da_barra(m, f)
+            g = secao(m.secoes[m.barras[f]["secao"]], CV.tamanho(m, f))
+            assert [(p["nome"], p["t"]) for p in ps] == [(n, t) for n, _, t in g["linhas"]]
+    assert len(chamadas) == 3                                # uma por seção diferente (a 4ª barra repete a 1ª)
+    CV.definir(m, f"{fs[0]}:alma", t=9.5)
+    assert [p["t"] for p in CV.paredes_da_barra(m, fs[0]) if p["nome"] == "alma"] == [9.5]
+    CV.definir(m, str(fs[1]), malha=40.0)                    # outro tamanho: outra chave
+    CV.paredes_da_barra(m, fs[1])
+    assert chamadas[-1] == 40.0 and len(chamadas) == 4
