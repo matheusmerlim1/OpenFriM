@@ -138,3 +138,20 @@ def test_paineis_util_mesmo_texto_e_reexportado():
         assert hasattr(P, nome), nome
     for cls in ("PainelEsboco", "PainelEscolherPlano"):           # as classes ficaram e são o mesmo texto
         assert _fonte(getattr(P, cls)) in txt, cls
+
+
+# ---------------------------------------------------------------- esboco/acoes_grupos (367) → + acoes_grupos_canto
+def test_acoes_grupos_canto_mesmo_texto_e_mesma_resolucao():
+    from interface.esboco import acoes_grupos as AG, acoes_grupos_canto as AC
+    from interface.esboco.controle import ControleEsboco
+    movidos, antes = _metodos_movidos("interface/esboco/acoes_grupos.py", "AcoesGruposMixin",
+                                      AC.AcoesCantoMembroMixin)
+    assert movidos == {"_de_linha", "bolinhas_membro", "valores_canto_membro", "clique_bolinha_membro",
+                       "abrir_canto_membro", "_popup_membro", "_pc_membro_mudou", "_pc_membro_ok",
+                       "_pc_membro_cancelar", "_fechar_popup_membro"}
+    for nome in antes:
+        assert hasattr(AG.AcoesGruposMixin, nome), nome
+    for nome in movidos:                               # nenhum outro mixin do ControleEsboco passa à frente
+        assert getattr(ControleEsboco, nome) is getattr(AC.AcoesCantoMembroMixin, nome), nome
+    for nome in ("COR_OUTROS", "COR_DESTAQUE", "COR_BOLA", "COR_BOLA_OK", "COR_BOLA_ATIVA"):
+        assert hasattr(AG, nome)
