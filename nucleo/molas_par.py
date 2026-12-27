@@ -39,41 +39,51 @@ def adicionar(mod, a: int, b: int, M: np.ndarray, penalidade=False) -> None:
     mod.molas_par.append((int(a), int(b), tuple(float(x) for x in np.asarray(M, float).ravel()), pen))
 
 
-def _blocos(mod, diag, fator: float):
+def _escala(diag, d0, dofs, fator: float) -> float:
+    """Escala da penalidade: fator × o maior termo da diagonal nos GDL. Com d0 (a diagonal ANTES das penalidades de
+    diafragma/corpo, erros-34) e esses GDL com rigidez própria, fator × d0 — senão (nó só de corpo rígido: junta e nó
+    mestre da rótula na casca) a diagonal já penalizada × 1. Antes era fator × a penalizada: 1e5 × 1e5 × … e a
+    solução perdia o equilíbrio (pórtico com viga rotulada em CASCAS: reações 44 % acima da carga)."""
+    if diag is None:
+        return fator
+    if d0 is not None:
+        r0 = float(np.max(np.abs(d0[dofs])))
+        return fator * r0 if r0 > 1.0 else max(float(np.max(np.abs(diag[dofs]))), 1.0)
+    return fator * max(float(np.max(np.abs(diag[dofs]))), 1.0)
+
+
+def _blocos(mod, diag, fator: float, d0=None):
     for a, b, Mt, pen in getattr(mod, "molas_par", None) or []:
         dofs = np.r_[6 * (a - 1):6 * a, 6 * (b - 1):6 * b]
         if len(Mt) == 144:                                  # link com comprimento (erros-26)
             B = np.array(Mt, float).reshape(12, 12)
             if pen:
                 idx = np.r_[0:3, 6:9] if pen == "t" else np.r_[3:6, 9:12]
-                ref = 1.0 if diag is None else max(float(np.max(np.abs(diag[dofs[idx]]))), 1.0)
-                B = B * (fator * ref)
+                B = B * _escala(diag, d0, dofs[idx], fator)
             yield dofs, B
             continue
         M = np.array(Mt, float).reshape(6, 6)
         if pen:
             for s in (slice(0, 3), slice(3, 6)):
-                ref = 1.0 if diag is None else max(float(np.max(np.abs(diag[dofs[s]]))),
-                                                   float(np.max(np.abs(diag[dofs[6:][s]]))), 1.0)
-                M[s, s] *= fator * ref
+                M[s, s] *= _escala(diag, d0, np.r_[dofs[s], dofs[6:][s]], fator)
         yield dofs, np.block([[M, -M], [-M, M]])
 
 
-def triplas(mod, diag=None, fator: float = 1e5) -> tuple[list, list, list]:
+def triplas(mod, diag=None, fator: float = 1e5, d0=None) -> tuple[list, list, list]:
     """(linhas, colunas, valores) das molas para somar numa matriz esparsa; diag = diagonal da K sem elas."""
     li, co, va = [], [], []
-    for dofs, B in _blocos(mod, diag, fator):
+    for dofs, B in _blocos(mod, diag, fator, d0):
         li += np.repeat(dofs, 12).tolist()
         co += np.tile(dofs, 12).tolist()
         va += B.ravel().tolist()
     return li, co, va
 
 
-def somar_denso(mod, K: np.ndarray, fator: float = 1e5) -> None:
+def somar_denso(mod, K: np.ndarray, fator: float = 1e5, d0=None) -> None:
     if not getattr(mod, "molas_par", None):
         return
     d = np.abs(np.diag(K)).copy()
-    for dofs, B in _blocos(mod, d, fator):
+    for dofs, B in _blocos(mod, d, fator, d0):
         K[np.ix_(dofs, dofs)] += B
 
 

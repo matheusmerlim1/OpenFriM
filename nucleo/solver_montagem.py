@@ -19,8 +19,10 @@ def _montar_esparsa(ndof: int, blocos: list, mod: Modelo, fator: float = 1e5, ex
     K = coo_matrix((V, (I, J)), shape=(ndof, ndof)).tocsr()
     if extra is not None:
         K = K + extra
+    d0 = None
     if getattr(mod, "restricoes_lin", None):           # diafragma/corpo por penalidade, esparsa (erros-28)
-        K = _penalidades(K, mod.restricoes_lin, fator, K.diagonal().copy())
+        d0 = K.diagonal().copy()
+        K = _penalidades(K, mod.restricoes_lin, fator, d0)
     if getattr(mod, "vinculos", None):
         d = np.abs(K.diagonal())
         pi, pj, pv = [], [], []
@@ -34,7 +36,7 @@ def _montar_esparsa(ndof: int, blocos: list, mod: Modelo, fator: float = 1e5, ex
                     pv += [kp, kp, -kp, -kp]
         K = K + coo_matrix((pv, (pi, pj)), shape=(ndof, ndof)).tocsr()
     from .molas_par import triplas as triplas_par
-    pi, pj, pv = triplas_par(mod, K.diagonal())          # molas entre nós e apoio local (erros-25)
+    pi, pj, pv = triplas_par(mod, K.diagonal(), d0=d0)   # molas entre nós e apoio local (erros-25; d0: erros-34)
     if pv:
         K = K + coo_matrix((pv, (pi, pj)), shape=(ndof, ndof)).tocsr()
     from .sapatas_molas import triplas
@@ -129,8 +131,7 @@ def resolver_1a(mod: Modelo, tipo: str = "1a-elastica", sistema: dict | None = N
         K = np.zeros((ndof, ndof))
         for dofs, kg in blocos:
             K[np.ix_(dofs, dofs)] += kg
-        _areas(mod, K)
-        _vinculos(mod, K)
+        _vinculos(mod, K, d0=_areas(mod, K))
     del blocos
     restr = np.array([r for no in mod.nos for r in no.restricao])
     if plano:
@@ -217,8 +218,7 @@ def _montar(mod: Modelo, forcas_normais: np.ndarray | None, esparsa: bool = Fals
             kg = _kg_barra(mod, b, forcas_normais[e], torcao=False)     # P-Δ do SAP2000: sem a torção
             KG[np.ix_(dofs, dofs)] += T.T @ kg @ T
         cache.append((k, kg, f, T, dofs))
-    _areas(mod, K)
-    _vinculos(mod, K)
+    _vinculos(mod, K, d0=_areas(mod, K))
     return K, KG, F, cache
 
 

@@ -15,6 +15,7 @@ from __future__ import annotations
 import numpy as np
 
 from . import areas_elemento as AE
+from . import casca_giro as CG
 from .casca_config import FATOR_FINA
 
 
@@ -22,47 +23,23 @@ def especial(c: dict) -> bool:
     return bool(c.get("fina") or c.get("exc") or c.get("giro"))
 
 
-GIRO_REL = 1e-2              # giro normal relativo: γ = GIRO_REL · G·t·A (Hughes–Brezzi simplificado)
-
-
 def _giro_relativo(Kl, xy, E, nu, t):
-    """Troca a mola do giro normal PRESA AO CHÃO (DRILL·E·t·A em cada nó — no modelo em barras só evita a matriz
-    singular) por uma mola RELATIVA: γ·Σ(θz_i − ω)², ω = ½(∂v/∂x − ∂u/∂y) no centro. Na casca de um perfil a alma
-    gira no próprio plano com a flexão da barra: a mola ao chão segurava esse giro (balanço de 6 m 12 % mais rígido)."""
-    _, det0, dx = AE._jac(xy, 0.0, 0.0)
-    A = abs(det0) * 4
-    Bw = np.zeros(24)
-    Bw[0::6][:4] = -0.5 * dx[1]
-    Bw[1::6][:4] = 0.5 * dx[0]
-    g = GIRO_REL * E / (2 * (1 + nu)) * t * A
-    for k in range(4):
-        Kl[6 * k + 5, 6 * k + 5] -= AE.DRILL * E * t * A
-        v = -Bw.copy()
-        v[6 * k + 5] += 1.0
-        Kl += g * np.outer(v, v)
-    return Kl
+    """Troca a membrana Q4 e a mola do giro normal PRESA AO CHÃO (DRILL·E·t·A em cada nó — no modelo em barras só
+    evita a matriz singular) pela membrana com giro normal do SAP2000 (nucleo/casca_giro, erros-34: Allman +
+    bolha + penalidade γ = 0,4·G). Na casca de um perfil a alma gira no próprio plano com a flexão da barra: a mola
+    ao chão segurava esse giro (balanço de 6 m 12 % mais rígido); a mola relativa simples de erros-33 deixava
+    7–8 % no V3/M2 das vigas de uma laje com carga no plano."""
+    return CG.trocar_membrana(Kl, CG.membrana_giro(np.asarray(xy, float)[None], E, nu, t)[0])
 
 
 def giro_pilha(K, xy, R, E, nu, t):
-    """k_elemento com giro relativo (sem Fina nem deslocamento) para a pilha K (m, 24, 24) de areas_pilha, com os
-    seus xy, R — as mesmas operações de _bloco_rotacao/_giro_relativo empilhadas, bit a bit (rodada 52)."""
-    from .areas_pilha import _jac
+    """k_elemento com giro (sem Fina nem deslocamento) para a pilha K (m, 24, 24) de areas_pilha, com os seus xy,
+    R — as mesmas operações de _bloco_rotacao/_giro_relativo empilhadas, bit a bit (rodada 52)."""
     m = len(K)
     Tl = np.zeros((m, 24, 24))
     for k in range(8):
         Tl[:, 3 * k:3 * k + 3, 3 * k:3 * k + 3] = R
-    Kl = Tl @ K @ Tl.transpose(0, 2, 1)
-    _, det0, dx = _jac(xy, 0.0, 0.0)
-    A = abs(det0) * 4
-    Bw = np.zeros((m, 24))
-    Bw[:, 0::6] = -0.5 * dx[:, 1]
-    Bw[:, 1::6] = 0.5 * dx[:, 0]
-    g = (GIRO_REL * E / (2 * (1 + nu)) * t * A)[:, None, None]
-    for k in range(4):
-        Kl[:, 6 * k + 5, 6 * k + 5] -= AE.DRILL * E * t * A
-        v = -Bw.copy()
-        v[:, 6 * k + 5] += 1.0
-        Kl += g * (v[:, :, None] * v[:, None, :])
+    Kl = CG.trocar_membrana(Tl @ K @ Tl.transpose(0, 2, 1), CG.membrana_giro(xy, E, nu, t))
     return Tl.transpose(0, 2, 1) @ Kl @ Tl
 
 

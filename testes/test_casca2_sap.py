@@ -21,7 +21,7 @@ TOL_U, TOL_VM = 0.004, 0.006
 def test_casca_do_perfil_igual_ao_sap(tmp_path, caso):
     of, sap = B.openfrim(caso, tmp_path), SAP[caso]
     assert abs(of["U3"] - sap["U3"]) / abs(sap["U3"]) <= TOL_U
-    assert of["area"] == sap["area"]
+    assert sap["area"] in of["empate"]          # erros-34: elementos simétricos com a mesma tensão (desempate)
     assert abs(of["VM"] - sap["VM"]) / sap["VM"] <= TOL_VM
     assert set(of["R"]) == set(sap["R"])
     for j, (F3, M2) in sap["R"].items():
