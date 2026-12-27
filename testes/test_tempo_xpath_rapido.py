@@ -123,3 +123,19 @@ def test_word_e_powerpoint_do_relatorio_instalam():
     XR.desinstalar()
     acelerar(Presentation())
     assert getattr(BP.__dict__["xpath"], "_ofm_rapido", False)
+
+
+def test_qn_guardado_igual():
+    from docx.oxml import xmlchemy as dx
+    from docx.oxml.ns import qn as qn_docx
+    from pptx.oxml import xmlchemy as px
+    from pptx.oxml.ns import qn as qn_pptx
+    XR.instalar()
+    assert dx.qn is not qn_docx and px.qn is not qn_pptx
+    for t in ("w:rPr", "w:p", "r:id", "w:rPr"):
+        assert dx.qn(t) == qn_docx(t)
+    assert px.qn("a:t") == qn_pptx("a:t")
+    with pytest.raises(ValueError):
+        dx.qn("semprefixo")
+    XR.desinstalar()
+    assert dx.qn is qn_docx and px.qn is qn_pptx

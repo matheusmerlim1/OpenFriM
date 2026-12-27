@@ -1,4 +1,4 @@
-"""XPath do python-docx e do python-pptx compilado uma vez por expressão (rodada 49 de tempo).
+"""XPath do python-docx e do python-pptx compilado uma vez por expressão e qn guardado (rodada 49 de tempo).
 
 Os dois pacotes chamam `elemento.xpath("./*[not(self::w:rPr)]")` (BaseOxmlElement.xpath → lxml com o nsmap) a cada
 texto de run, célula, linha de tabela e forma: o lxml compila a expressão de novo a cada chamada (~11 µs; a
@@ -7,31 +7,50 @@ compilada roda em ~1 µs). No relatório do andaime eram ~11 700 chamadas no Wor
 nsmap): a mesma máquina de XPath, o mesmo resultado (listas, textos e números iguais), o mesmo XML gravado.
 
 Os objetos XPath compilados ficam por linha de execução (o Word, o SMath e o PowerPoint podem rodar em linhas
-diferentes; o lxml não garante o mesmo objeto XPath em duas linhas ao mesmo tempo)."""
+diferentes; o lxml não garante o mesmo objeto XPath em duas linhas ao mesmo tempo).
+
+Também o `qn("w:rPr")` (nome com prefixo → nome Clark do lxml) usado pelo xmlchemy dos dois pacotes a cada filho
+lido ou inserido (first_child_found_in percorre todos os sucessores possíveis do filho novo): ~460 mil chamadas no
+Word do andaime. É função pura do texto: guardada num dicionário (o mesmo texto; nome sem prefixo continua dando o
+erro do original, que não é guardado)."""
 from __future__ import annotations
 
 import threading
 
 _local = threading.local()
 _ORIGINAIS: dict = {}               # classe → xpath original (desinstalar, testes)
+_QN_ORIGINAIS: dict = {}            # módulo xmlchemy → qn original
 
 
-def _classes() -> list:
-    """As BaseOxmlElement dos pacotes instalados (python-docx e python-pptx), com o nsmap de cada um."""
+def _modulos() -> list:
+    """(módulo xmlchemy, nsmap, nome) dos pacotes instalados (python-docx e python-pptx)."""
     out = []
     try:
         from docx.oxml import xmlchemy as dx
         from docx.oxml.ns import nsmap as ns_docx
-        out.append((dx.BaseOxmlElement, ns_docx, "docx"))
+        out.append((dx, ns_docx, "docx"))
     except ImportError:
         pass
     try:
         from pptx.oxml import xmlchemy as px
         from pptx.oxml.ns import _nsmap as ns_pptx
-        out.append((px.BaseOxmlElement, ns_pptx, "pptx"))
+        out.append((px, ns_pptx, "pptx"))
     except ImportError:
         pass
     return out
+
+
+def _qn_guardado(original):
+    nomes: dict = {}
+
+    def qn(tag: str) -> str:
+        """qn do pacote com os nomes já convertidos guardados (nucleo/xpath_rapido)."""
+        v = nomes.get(tag)
+        if v is None:
+            v = nomes[tag] = original(tag)
+        return v
+    qn._ofm_rapido = True
+    return qn
 
 
 def _compilado(pacote: str, expr: str, nsmap: dict):
@@ -55,13 +74,16 @@ def _fazer(pacote: str, nsmap: dict):
 
 
 def instalar() -> None:
-    """Troca BaseOxmlElement.xpath dos dois pacotes (idempotente)."""
-    for cls, nsmap, pacote in _classes():
+    """Troca BaseOxmlElement.xpath e o qn do xmlchemy dos dois pacotes (idempotente)."""
+    for mod, nsmap, pacote in _modulos():
+        cls = mod.BaseOxmlElement
         atual = cls.__dict__.get("xpath")
-        if getattr(atual, "_ofm_rapido", False):
-            continue
-        _ORIGINAIS[cls] = atual
-        cls.xpath = _fazer(pacote, nsmap)
+        if not getattr(atual, "_ofm_rapido", False):
+            _ORIGINAIS[cls] = atual
+            cls.xpath = _fazer(pacote, nsmap)
+        if not getattr(mod.qn, "_ofm_rapido", False):
+            _QN_ORIGINAIS[mod] = mod.qn
+            mod.qn = _qn_guardado(mod.qn)
 
 
 def desinstalar() -> None:
@@ -69,3 +91,6 @@ def desinstalar() -> None:
     for cls, orig in list(_ORIGINAIS.items()):
         cls.xpath = orig
         del _ORIGINAIS[cls]
+    for mod, orig in list(_QN_ORIGINAIS.items()):
+        mod.qn = orig
+        del _QN_ORIGINAIS[mod]
