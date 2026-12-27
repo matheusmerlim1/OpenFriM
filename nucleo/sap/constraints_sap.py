@@ -133,12 +133,19 @@ def equacoes(P: np.ndarray, E: np.ndarray, gdl) -> list[list[tuple[int, int, flo
                     co[(0, 3 + g)] = co.get((0, 3 + g), 0.0) - dx[c] * E[b][g]
                 if rot[c]:
                     co[(0, 3 + g)] = co.get((0, 3 + g), 0.0) + dx[b] * E[c][g]
-            eqs.append([(i, g, v) for (i, g), v in co.items() if abs(v) > 1e-15])
+            eqs.append(_limpa(co))
         for a in range(3):
             if rot[a]:
-                eqs.append([(j, 3 + g, E[a][g]) for g in range(3) if abs(E[a][g]) > 1e-15] +
-                           [(0, 3 + g, -E[a][g]) for g in range(3) if abs(E[a][g]) > 1e-15])
+                eqs.append(_limpa({**{(j, 3 + g): E[a][g] for g in range(3)},
+                                   **{(0, 3 + g): -E[a][g] for g in range(3)}}))
     return eqs
+
+
+def _limpa(co: dict) -> list[tuple[int, int, float]]:
+    """Coeficientes ~0 (resto de arredondamento dos eixos) saem: a penalidade (areas.penalizar) usa o maior
+    d/c² dos termos e um c de 1e-17 a levava a ~1e30 (resultado sem dígitos; diafragma Auto fora do plano)."""
+    cmax = max(abs(v) for v in co.values())
+    return [(i, g, v) for (i, g), v in co.items() if abs(v) > 1e-9 * cmax]
 
 
 def grupos(c: dict, P: np.ndarray, para_mastan: np.ndarray) -> list[tuple[list[int], np.ndarray, tuple]]:
