@@ -39,6 +39,8 @@ def aplicar(s, ops_json: str, T: dict) -> None:
         _ok(r[0] if isinstance(r, tuple) else r, "LinkObj.AddByPoint")
         if lk.get("ang"):
             _ok(m.LinkObj.SetLocalAxes(str(lk["nome"]), float(lk["ang"]), s.S.eItemType.Objects), "Link.SetLocalAxes")
+        r = m.PropLink.GetPDelta(prop, Array[Double]([0.0] * 4))      # erros-26: parâmetros de P-Δ do link
+        T.setdefault("PDELTA_LINK", {})[prop] = [int(r[0])] + [float(x) for x in r[1]]
     T["MATRIZ_NO"] = {}
     for no in ops.get("matriz_no") or []:
         r = m.PointObj.GetTransformationMatrix(str(no), Array[Double]([0.0] * 9), True)

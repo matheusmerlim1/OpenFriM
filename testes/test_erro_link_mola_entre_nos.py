@@ -30,16 +30,17 @@ def test_link_mola_entre_nos_igual_ao_sap():
 
 
 def test_flambagem_com_link_mola(tmp_path):
-    """SAP2000 26: λ 15,2385; 16,8457; 48,6804. O programa: 15,7592 (+3,4 %), 16,8457, 48,6804 — o 1º modo é do
-    conjunto com as 6 rigidezes finitas e ângulo de 30° (o outro conjunto, U1 fixo e sem ângulo, bate nos três
-    modos); a 1ª ordem bate nos dois. Divergência aberta (pendência da erros-25), não corrigida aqui."""
+    """SAP2000 26: λ 15,2385; 16,8457; 48,6804. Erros-26 (P-Δ do link, nucleo/links_pdelta): o 1º modo, do conjunto
+    com as 6 rigidezes finitas e ângulo de 30°, bate (era 15,7592, +3,4 %); o 2º, do conjunto com U1 FIXO, sai 16,3381
+    (−3,0 %) — o SAP2000 tira o P-Δ do link com U1 fixo mas não com U1 rígido de mola (decisão física,
+    test_erro_link_pdelta)."""
     from nucleo.edicao.exportar_sap import escrever_s2k
     from nucleo.projeto import Projeto
     from testes.bateria_sap_erros25 import link_mola
     pj = Projeto.abrir(escrever_s2k(link_mola(), tmp_path / "m.$2k", limpo=True), tmp_path / "p")
     lam = [float(x) for x, _ in pj.rodar("C1", "flamb", "interno").modos][:3]
-    assert lam[1:] == pytest.approx(SAP["lambda_sap"][1:3], rel=1e-5)
-    assert lam[0] == pytest.approx(SAP["lambda_sap"][0], rel=0.05)          # 3,4 % acima (ver docstring)
+    assert [lam[0], lam[2]] == pytest.approx([SAP["lambda_sap"][0], SAP["lambda_sap"][2]], rel=1e-5)
+    assert lam[1] == pytest.approx(16.3381, rel=1e-4) and lam[1] < SAP["lambda_sap"][1]      # U1 fixo (docstring)
 
 
 def test_link_mola_sem_aviso_de_rigido_e_matriz_da_mola():

@@ -334,4 +334,4 @@ def flambagem_elastica(mod: Modelo, n_modos: int = 5, lote: bool = True) -> tupl
     como a do OpenSees; a torção da barra fica para a verificação da norma. lote=False: montagem densa (testes)."""
     from .flambagem_esparsa import flambagem_normais, normais    # K e KG esparsas, autovalores com pouca memória
     r1 = resolver_1a_ordem(mod, lote=lote)
-    return flambagem_normais(mod, normais(r1.esforcos), n_modos, lote, getattr(r1, "travados", None))
+    return flambagem_normais(mod, normais(r1.esforcos), n_modos, lote, getattr(r1, "travados", None), r1.desloc)

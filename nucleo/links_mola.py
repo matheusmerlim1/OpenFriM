@@ -105,6 +105,8 @@ def aplicar_entre(m, mod, mapa: dict, ks: list[int]) -> None:
         g = m.props_link[lk["prop"]]["gdl"]
         adicionar(mod, a, b, matriz(eixos, [float(v) if _numero(v) else 0.0 for v in g]))
         adicionar(mod, a, b, matriz(eixos, [1.0 if v is True else 0.0 for v in g]), penalidade=True)
+        from nucleo.links_pdelta import registrar          # P-Δ do link na flambagem (erros-26)
+        registrar(mod, a, b, eixos[0], float(g[0]) if _numero(g[0]) else None, g[0] is True)
 
 
 def reacao(mapa: dict, n: int, R, desloc):

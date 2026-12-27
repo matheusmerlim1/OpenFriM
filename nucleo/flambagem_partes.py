@@ -73,7 +73,8 @@ def flambagem_e_1a(mod, n_modos: int = 5, lote: bool = True, est=None) -> tuple:
     if est is None and lote and SL.pode(mod):
         est = SL.estrutura(mod)
     r1 = resolver_1a_ordem(mod, lote=lote, est=est)
-    K, KG, livre, dono = matrizes(mod, normais(r1.esforcos), lote, est, getattr(r1, "travados", None), True)
+    K, KG, livre, dono = matrizes(mod, normais(r1.esforcos), lote, est, getattr(r1, "travados", None), True,
+                                  r1.desloc)
     achados: list = []                          # mecanismo só da flambagem (ex.: torção no modelo plano): aviso
     lam, vec = autovalores(K, KG, livre, n_modos, GDL_ESPARSO, achados=achados)
     n = 6 * len(mod.nos)                        # além: GDL internos das molas de ponta (flambagem_molas, erros-24)

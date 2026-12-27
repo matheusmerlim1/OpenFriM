@@ -156,6 +156,9 @@ def _filho(s2k, saida, codigo, metodo, combo, flamb="", pdelta="", oapi=""):
                 T[k] = [x for x in s.tabela(nome) if x.get("OutputCase") in casos]
             if flamb:
                 T["FLAMB"] = [x for x in s.tabela("BUCKLING FACTORS") if x.get("OutputCase") == "OF_FLAMB"]
+                if flamb == "modos":                        # erros-26: deslocamentos dos modos (nós do .$2k)
+                    T["FLAMB_MODOS"] = [x for x in s.tabela("JOINT DISPLACEMENTS") if x.get("OutputCase") == "OF_FLAMB"
+                                        and not str(x.get("Joint", "")).startswith("~")]
             for nome in ("FRAME LOADS - DISTRIBUTED", "FRAME LOADS - POINT"):   # como o SAP2000 leu as cargas
                 T[nome] = s.tabela(nome)
             if codigo != "nenhum":
