@@ -63,7 +63,7 @@ def k_livre(K, livre: np.ndarray, idx: np.ndarray, livre_sim) -> tuple:
         e["usos"] += 1
         return it[1], it[2]
     M = livre_sim(K, idx, 1.0)
-    fator = fator_simetrico(M)
+    fator = fator_simetrico(M, idx // 6)            # casca-3: ordem pelos nós quando os padrões não agrupam
     mb = _mb(M, fator)
     if e["mb"] + mb <= e["teto"]:
         e["itens"][ch] = (K, M, fator, mb)

@@ -7,6 +7,7 @@ import numpy as np
 from .modelo import Modelo, Resultados
 from .solver_lote_plano import plano as _plano   # pórtico plano XY: a mesma regra do solver em lote (r25)
 from .solver import GDL_ESPARSO, _areas, _kg_barra, _sem_rigidez, _vinculos, dados_barra
+from .solver_livre import negativos as _negativos, resolver as _resolver_livre
 
 
 def _montar_esparsa(ndof: int, blocos: list, mod: Modelo, fator: float = 1e5, extra=None, el=None):
@@ -154,7 +155,8 @@ def resolver_1a(mod: Modelo, tipo: str = "1a-elastica", sistema: dict | None = N
         Klr = Kl[:, restr]
         A = Kl[:, livre].tocsc()
         del Kl
-        resolve = CC.fatorada(A, *(_sem_copia(K, livre) if sistema is not None else ()))
+        resolve = CC.fatorada(A, *(_sem_copia(K, livre) if sistema is not None else (None, None)),
+                              nos=np.flatnonzero(livre) // 6)      # casca-3: ordem MMD no grafo dos nós
         del A
         d[livre] = resolve(F[livre] - Klr @ d[restr])
         if sistema is not None:
@@ -246,31 +248,36 @@ def esparsa_2a(mod: Modelo) -> bool:
     return 6 * len(mod.nos) > GDL_ESPARSO and not tem(mod)
 
 
-def _montar(mod: Modelo, forcas_normais: np.ndarray | None, esparsa: bool = False):
-    """(K, KG, F, cache) barra a barra; esparsa=True: K pela _montar_esparsa (a da 1ª ordem esparsa) e KG em CSR."""
+def _montar(mod: Modelo, forcas_normais: np.ndarray | None, esparsa: bool = False, el=None, desloc=None):
+    """(K, KG, F, cache) barra a barra; esparsa=True: K pela _montar_esparsa (a da 1ª ordem esparsa) e KG em CSR.
+    casca-3: el = restricoes_mestre.Eliminacao → K já reduzida (Tᵀ K T; KG e F NÃO: quem chama soma os links e
+    reduz); desloc (n, 6) → + KG das cascas pelas tensões de membrana (nucleo/casca_kg)."""
     if esparsa:
-        return _montar_csr(mod, forcas_normais)
-    n = len(mod.nos)
-    K = np.zeros((6 * n, 6 * n))
-    KG = np.zeros((6 * n, 6 * n))
-    F = np.array([c for no in mod.nos for c in no.carga], dtype=float)
-    cache = []
-    for e, b in enumerate(mod.barras):
-        k, f, T, L = dados_barra(mod, b)
-        dofs = np.r_[6 * (b.ni - 1):6 * b.ni, 6 * (b.nj - 1):6 * b.nj]
-        K[np.ix_(dofs, dofs)] += T.T @ k @ T
-        F[dofs] -= T.T @ f
-        kg = np.zeros((12, 12))
-        if forcas_normais is not None:
-            kg = _kg_barra(mod, b, forcas_normais[e], torcao=False)     # P-Δ do SAP2000: sem a torção
-            KG[np.ix_(dofs, dofs)] += T.T @ kg @ T
-        cache.append((k, kg, f, T, dofs))
-    _areas(mod, K)
-    _vinculos(mod, K)
+        K, KG, F, cache = _montar_csr(mod, forcas_normais, el)
+    else:
+        n = len(mod.nos)
+        KG = np.zeros((6 * n, 6 * n))
+        F = np.array([c for no in mod.nos for c in no.carga], dtype=float)
+        cache, blocos = [], []
+        for e, b in enumerate(mod.barras):
+            k, f, T, L = dados_barra(mod, b)
+            dofs = np.r_[6 * (b.ni - 1):6 * b.ni, 6 * (b.nj - 1):6 * b.nj]
+            blocos.append((dofs, T.T @ k @ T))
+            F[dofs] -= T.T @ f
+            kg = np.zeros((12, 12))
+            if forcas_normais is not None:
+                kg = _kg_barra(mod, b, forcas_normais[e], torcao=False)     # P-Δ do SAP2000: sem a torção
+                KG[np.ix_(dofs, dofs)] += T.T @ kg @ T
+            cache.append((k, kg, f, T, dofs))
+        K = _montar_densa(mod, blocos, 6 * n, el)
+    if desloc is not None and getattr(mod, "cascas", None):
+        from .casca_kg import kg_cascas
+        G = kg_cascas(mod, desloc, K.shape[0])
+        KG = KG + (G.toarray() if isinstance(KG, np.ndarray) else G)
     return K, KG, F, cache
 
 
-def _montar_csr(mod: Modelo, forcas_normais: np.ndarray | None):
+def _montar_csr(mod: Modelo, forcas_normais: np.ndarray | None, el=None):
     from scipy.sparse import coo_matrix
     from . import solver_casca_cache as CC
     ndof = 6 * len(mod.nos)
@@ -287,39 +294,26 @@ def _montar_csr(mod: Modelo, forcas_normais: np.ndarray | None):
             gi.append(dofs)
             gv.append((T.T @ kg @ T).ravel())
         cache.append((k, kg, f, T, dofs))
-    K = _montar_esparsa(ndof, blocos, mod, extra=CC.cascas_esparsa(mod, ndof))
+    K = _montar_esparsa(ndof, blocos, mod, extra=CC.cascas_esparsa(mod, ndof), el=el)
     I = np.concatenate([np.repeat(d, 12) for d in gi]) if gi else np.zeros(0, int)
     J = np.concatenate([np.tile(d, 12) for d in gi]) if gi else np.zeros(0, int)
     KG = coo_matrix((np.concatenate(gv) if gv else np.zeros(0), (I, J)), shape=(ndof, ndof)).tocsr()
     return K, KG, F, cache
 
 
-def _resolver_livre(Kt, F: np.ndarray, d: np.ndarray, livre: np.ndarray) -> np.ndarray:
-    """d nos GDL livres de Kt·d = F (densa: _resolver; esparsa: LU esparsa)."""
-    if isinstance(Kt, np.ndarray):
-        return _resolver(Kt[np.ix_(livre, livre)], F[livre] - Kt[np.ix_(livre, ~livre)] @ d[~livre])
-    from scipy.sparse.linalg import splu
-    Kl = Kt[livre]
-    try:
-        return splu(Kl[:, livre].tocsc()).solve(F[livre] - Kl[:, ~livre] @ d[~livre])
-    except RuntimeError as e:
-        raise np.linalg.LinAlgError(str(e)) from None
-
-
-def _gdl_livres(mod: Modelo, K: np.ndarray):
-    restr = np.array([r for no in mod.nos for r in no.restricao])
-    if _plano(mod):
-        restr = restr.copy()
-        for g in (2, 3, 4):
-            restr[g::6] = True
-    livre = ~restr
+def _gdl_livres(mod: Modelo, K: np.ndarray, el=None):
+    livre = ~_presos(mod, _plano(mod))
+    if el is not None:
+        livre &= ~el.escravo
     livre &= ~_sem_rigidez(mod, K, livre)
     return livre
 
 
 def resolver_2a(mod: Modelo, tol: float = 1e-6, max_iter: int = 50) -> Resultados:
     """2ª ordem elástica por iteração de P-Δ/P-δ (K + KG(N)) até convergir as forças normais (com recalques);
-    trechos rígidos como na flambagem (nucleo/trecho_rigido); KG sem o termo de torção (solver_rapido.resolver_2a)."""
+    trechos rígidos como na flambagem (nucleo/trecho_rigido); KG sem o termo de torção (solver_rapido.resolver_2a).
+    casca-3: restrições por mestre-escravo; cascas com a KG das tensões de membrana do passo anterior (critério
+    também nos deslocamentos — sem barra a lista de normais é vazia)."""
     from .flambagem_esparsa import normais as normais_medias   # média das pontas I e J (SAP2000)
     from .trecho_rigido import normais, preparar
     r1 = resolver_1a(mod)
@@ -329,23 +323,44 @@ def resolver_2a(mod: Modelo, tol: float = 1e-6, max_iter: int = 50) -> Resultado
     N, d_lk = normais_medias(r1.esforcos), r1.desloc      # tração positiva; P-Δ dos links de mola (erros-27)
     nb = len(mod.barras)
     esparsa = esparsa_2a(mod)                    # erros-31: K e KG esparsas nos modelos grandes
+    el = _eliminacao(mod, _presos(mod, _plano(mod)))
+    d_c = np.asarray(r1.desloc, float).reshape(-1) if getattr(mod, "cascas", None) else None
+    if d_c is not None:
+        from .solver_casca_cache import soltar_fatoradas
+        soltar_fatoradas()                       # a fatoração da 1ª ordem (centenas de MB no galpão) não serve aqui
+    K, ok, resolve = None, False, None
     for it in range(max_iter):
-        K, KG, F, cache = _montar(mod, normais(N[:nb], e_rig), esparsa)
-        Kt = K + somar(mod, K, KG, d_lk)
-        livre = _gdl_livres(mod, K)
+        if K is None or nb:                      # só cascas: K, F e cache não mudam entre iterações
+            K, KG, F, cache = _montar(mod, normais(N[:nb], e_rig), esparsa, el, d_c)
+            F = F if el is None else el.forca(F)
+            livre = _gdl_livres(mod, K, el)
+        else:
+            from .casca_kg import kg_cascas
+            KG = kg_cascas(mod, d_c, K.shape[0])
+            KG = KG.toarray() if isinstance(K, np.ndarray) else KG
+        KG = somar(mod, K, KG, d_lk)
+        Kt = K + (KG if el is None else el.reduzir(KG))
+        del KG
         d = np.zeros(len(F))
         d[~livre] = pres[~livre]                 # recalques de apoio (zero nos demais GDL presos)
-        d[livre] = _resolver_livre(Kt, F, d, livre)
+        d[livre], resolve = _resolver_livre(Kt, F, d, livre)
+        d = d if el is None else el.expandir(d)
         esf = np.array([(k + kg) @ (T @ d[dofs]) + f for k, kg, f, T, dofs in cache])
         N_novo, d_lk = iterar(mod, K, normais_medias(esf), d)
         if len(N_novo) != len(N):
             N = np.r_[N, np.zeros(len(N_novo) - len(N))]
-        if np.abs(N_novo - N).max() <= tol * max(np.abs(N_novo).max(), 1.0):
-            N = N_novo
-            break
+        ok = not len(N_novo) or np.abs(N_novo - N).max() <= tol * max(np.abs(N_novo).max(), 1.0)
+        if d_c is not None:
+            ok = ok and np.abs(d - d_c).max() <= tol * max(np.abs(d).max(), 1e-30)
+            d_c = d
         N = N_novo
+        if ok:
+            break
     R = Kt @ d - F
     R[livre] = 0.0
     n = len(mod.nos)
-    return Resultados(tipo="2a-elastica", fator_carga=1.0, desloc=d.reshape(n, 6), reacoes=R.reshape(n, 6),
-                      esforcos=esf)
+    res = Resultados(tipo="2a-elastica", fator_carga=1.0, desloc=d.reshape(n, 6), reacoes=R.reshape(n, 6),
+                     esforcos=esf.reshape(len(cache), -1) if len(cache) else np.zeros((0, 12)))
+    res.conferir_exato = _exato(mod)
+    res.negativos = _negativos(Kt, livre, resolve, ok)     # acima da carga crítica (nucleo/inercia)
+    return res

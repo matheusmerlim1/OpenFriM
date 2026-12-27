@@ -68,21 +68,22 @@ def flambagem_e_1a(mod, n_modos: int = 5, lote: bool = True, est=None) -> tuple:
     (projeto_rodadas.flambagem_interna a resolvia de novo: 24/dez). A Estrutura do solver_lote (est, ou a do cache)
     é buscada uma vez e vale para a 1ª ordem e para K/KG: o hash do modelo era refeito em cada uma (rodada 27)."""
     from . import solver_lote as SL
-    from .flambagem_esparsa import autovalores, matrizes, normais
+    from .flambagem_esparsa import autovalores, expandir, matrizes, normais
     from .solver import GDL_ESPARSO, resolver_1a_ordem
     if est is None and lote and SL.pode(mod):
         est = SL.estrutura(mod)
     r1 = resolver_1a_ordem(mod, lote=lote, est=est)
+    saida: dict = {}
     K, KG, livre, dono = matrizes(mod, normais(r1.esforcos), lote, est, getattr(r1, "travados", None), True,
-                                  r1.desloc)
+                                  r1.desloc, saida)
     achados: list = []                          # mecanismo só da flambagem (ex.: torção no modelo plano): aviso
-    lam, vec = autovalores(K, KG, livre, n_modos, GDL_ESPARSO, achados=achados)
+    lam, vec = autovalores(K, KG, livre, n_modos, GDL_ESPARSO, achados=achados, resolve=saida.get("resolve"))
     n = 6 * len(mod.nos)                        # além: GDL internos das molas de ponta (flambagem_molas, erros-24)
     if achados:
         livre = livre.copy()
         livre[achados] = False
         r1.travados = sorted({*(getattr(r1, "travados", None) or []), *(a for a in achados if a < n)})
-    return lam, vec[:n], lambdas(mod, K, KG, livre, n_modos, dono), r1
+    return lam, expandir(saida, vec[:n]), lambdas(mod, K, KG, livre, n_modos, dono), r1
 
 
 def parte_das_barras(mod, mapa: dict, partes: dict) -> dict:

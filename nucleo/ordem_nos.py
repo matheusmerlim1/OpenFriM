@@ -35,15 +35,19 @@ def grupos(A) -> np.ndarray:
     return g.ravel()
 
 
-def ordem(A, splu) -> np.ndarray | None:
+def ordem(A, splu, nos=None) -> np.ndarray | None:
     """Permutação p (A[p][:, p] fatorada na ordem natural) pela ordem MMD do grafo dos grupos; None se a matriz é
-    pequena ou não há grupos (cada coluna com padrão próprio: nada a ganhar)."""
+    pequena ou não há grupos (cada coluna com padrão próprio: nada a ganhar). nos = nó de cada coluna (casca-3): se
+    os padrões não agrupam (cascas: translação, giro e giro normal com padrões diferentes), os grupos são os nós."""
     from scipy.sparse import coo_matrix, diags
     n = A.shape[0]
     if n < MIN_GDL:
         return None
     g = grupos(A)
     ng = int(g.max()) + 1 if n else 0
+    if ng > n // 2 and nos is not None and len(nos) == n:
+        g = np.unique(np.asarray(nos), return_inverse=True)[1].ravel()
+        ng = int(g.max()) + 1 if n else 0
     if ng > n // 2:
         return None
     rep = np.empty(ng, np.int64)
@@ -80,10 +84,10 @@ class LUPermutada:
         return getattr(self._lu, nome)
 
 
-def fatorar(A, splu):
+def fatorar(A, splu, nos=None):
     """LU simétrica de A pela ordem dos nós (LUPermutada); None se ordem() não se aplica (quem chama faz a de
-    antes). RuntimeError do SuperLU (singular) sobe."""
-    p = ordem(A, splu)
+    antes). RuntimeError do SuperLU (singular) sobe. nos: o de ordem()."""
+    p = ordem(A, splu, nos)
     if p is None:
         return None
     Ap = A[p][:, p].tocsc()

@@ -1,0 +1,54 @@
+{
+ "coluna": {
+  "SAP": {
+   "lam": 714.019961,
+   "LOG": [
+    "USING THE ADVANCED SOLVER (PROVIDES LIMITED INSTABILITY INFORMATION)"
+   ]
+  },
+  "OF": {
+   "cascas": {
+    "lam": 717.1701361315706
+   },
+   "barras": {
+    "lam": 724.4334444890918
+   }
+  }
+ },
+ "flt": {
+  "SAP": {
+   "lam": 52.236162,
+   "LOG": [
+    "USING THE ADVANCED SOLVER (PROVIDES LIMITED INSTABILITY INFORMATION)"
+   ]
+  },
+  "OF": {
+   "cascas": {
+    "lam": 53.01360549626752
+   },
+   "barras": {
+    "lam": null
+   }
+  }
+ },
+ "balanco": {
+  "SAP": {
+   "LOG": [
+    "USING THE ADVANCED SOLVER (PROVIDES LIMITED INSTABILITY INFORMATION)",
+    "USING THE ADVANCED SOLVER (PROVIDES LIMITED INSTABILITY INFORMATION)"
+   ],
+   "U1_1a": 1.778325,
+   "U1_2a": 1.84344
+  },
+  "OF": {
+   "cascas": {
+    "U1_1a": 1.7745474129856957,
+    "U1_2a": 1.8397378423285715
+   },
+   "barras": {
+    "U1_1a": 1.7769094979605573,
+    "U1_2a": 1.8420114876524445
+   }
+  }
+ }
+}

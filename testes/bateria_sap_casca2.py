@@ -59,11 +59,26 @@ def viga(caso: str):
 def modelo(caso: str):
     """(modelo em barras do caso, cópia convertida com a aranha rígida em BARRAS para o SAP2000, nós de medida,
     áreas candidatas à tensão). A numeração de nós e áreas é a da conversão (a mesma da análise em CASCAS)."""
+    m, f, a, b = viga(caso)
+    mc = aranha(m)
+    mp = mc.casca_mapa[f]
+    J, n = mp["juntas"], len(mp["x"]) - 1
+    k = n // 2 if caso.endswith("_bi") else n // 4
+    medida = [int(j) for j in J[n // 2] if j in mc.juntas] if caso.endswith("_bi") else [b]
+    alvo = {int(j) for j in J[k]} | {int(j) for j in J[k + 1]}
+    areas = [q for q, x in mc.areas.items() if x.get("perfil") and set(x["nos"]) <= alvo]
+    for x in ("casca_mapa", "avisos_casca", "casca_convertido"):
+        mc.__dict__.pop(x, None)
+    return m, mc, medida, areas
+
+
+def aranha(m):
+    """A cópia convertida em cascas de m com o corpo rígido de cada ponta trocado pela aranha de barras rígidas
+    (o .$2k que vai ao SAP2000; casca_mapa fica para achar nós e áreas)."""
     from nucleo import casca_config as CC
     from nucleo import casca_conversao as CV
     from nucleo import modelador as MD
     from nucleo.edicao.secoes import secao_parametrica
-    m, f, a, b = viga(caso)
     mc = CV.converter(m)
     CC.definir_modelo(mc, "barras")                  # o .$2k é o modelo já convertido: nada a converter de novo
     mc.secoes["RIGIDO"] = secao_parametrica("RIGIDO", "Box", "A36", 300.0, 300.0, 60.0, 60.0)
@@ -79,15 +94,7 @@ def modelo(caso: str):
             else:
                 MD.adicionar_barra(mc, jt, n, "RIGIDO")
     mc.secoes_area.pop("CORPO_CASCA", None)
-    mp = mc.casca_mapa[f]
-    J, n = mp["juntas"], len(mp["x"]) - 1
-    k = n // 2 if caso.endswith("_bi") else n // 4
-    medida = [int(j) for j in J[n // 2] if j in mc.juntas] if caso.endswith("_bi") else [b]
-    alvo = {int(j) for j in J[k]} | {int(j) for j in J[k + 1]}
-    areas = [q for q, x in mc.areas.items() if x.get("perfil") and set(x["nos"]) <= alvo]
-    for x in ("casca_mapa", "avisos_casca", "casca_convertido"):
-        mc.__dict__.pop(x, None)
-    return m, mc, medida, areas
+    return mc
 
 
 def openfrim(caso: str, pasta: Path) -> dict:

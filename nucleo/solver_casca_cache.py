@@ -33,6 +33,13 @@ def limpar() -> None:
         _formas.clear()
 
 
+def soltar_fatoradas() -> None:
+    """Solta as fatorações guardadas (fatorada) — casca-3: a 2ª ordem/flambagem em cascas não usa a da 1ª ordem e
+    no galpão ela segura centenas de MB."""
+    with _trava:
+        _lus.clear()
+
+
 def aparar(n: int = 1) -> None:
     """Só as n entradas usadas por último de cada guardado (chaves por conteúdo; solver_lote.aparar)."""
     with _trava:
@@ -136,11 +143,12 @@ def cascas_esparsa(mod, ndof: int):
         return _guardar(_cascas, ch, K)
 
 
-def fatorada(A, refazer=None, produto=None):
+def fatorada(A, refazer=None, produto=None, nos=None):
     """b → A⁻¹·b (solver_rapido.lu_simetrica) guardada pelos bytes de A (CSC): a mesma matriz não é refatorada.
     refazer/produto: os de lu_simetrica (a fatoração não segura a cópia de A). r54: chave (forma, nnz, hash); sem
     nenhuma guardada nem em andamento com a mesma forma e nnz a matriz é nova com certeza — o hash (~0,2 s na matriz
-    livre do galpão em cascas) é feito numa thread enquanto o SuperLU fatora (os dois soltam o GIL)."""
+    livre do galpão em cascas) é feito numa thread enquanto o SuperLU fatora (os dois soltam o GIL). nos = nó de
+    cada coluna de A (casca-3): ordem de eliminação MMD no grafo dos nós (ordem_nos)."""
     from .solver_rapido import lu_simetrica
     A.sort_indices()
     forma = (A.shape, A.nnz)
@@ -153,7 +161,7 @@ def fatorada(A, refazer=None, produto=None):
             vez_forma = _formas.get(forma)
     if nova:
         try:
-            return _fatorar_nova(A, forma, refazer, produto)
+            return _fatorar_nova(A, forma, refazer, produto, nos)
         finally:
             with _trava:
                 _formas.pop(forma, None)
@@ -171,13 +179,32 @@ def fatorada(A, refazer=None, produto=None):
         with _trava:                                 # 10): a 1ª fatora, as outras esperam e usam a dela
             if ch in _lus:
                 return _lus[ch]
-        resolve = _seguro(lu_simetrica(A, refazer=refazer, produto=produto))
+        resolve = _seguro(lu_simetrica(A, fator=_fator(A, nos), refazer=refazer, produto=produto))
         with _trava:
             _fazendo.pop(ch, None)
             return _guardar(_lus, ch, resolve)
 
 
-def _fatorar_nova(A, forma, refazer, produto):
+def guardada(A):
+    """A fatorada de A já guardada (fatorada) ou None — sem fatorar (casca-3: flambagem com a LU da 1ª ordem)."""
+    A.sort_indices()
+    ch = ((A.shape, A.nnz), _hash(A.data, A.indices, A.indptr, np.array(A.shape)))
+    with _trava:
+        r = _lus.get(ch)
+        if r is not None:
+            _lus.move_to_end(ch)
+        return r
+
+
+def _fator(A, nos):
+    """fator_simetrico com a ordem pelos nós (None sem nos: lu_simetrica faz a de sempre)."""
+    if nos is None:
+        return None
+    from .solver_rapido import fator_simetrico
+    return fator_simetrico(A, nos)
+
+
+def _fatorar_nova(A, forma, refazer, produto, nos=None):
     from .solver_rapido import lu_simetrica
     saida: dict = {}
 
@@ -189,7 +216,7 @@ def _fatorar_nova(A, forma, refazer, produto):
     t = threading.Thread(target=calcular, name="openfrim-hash-lu", daemon=True)
     t.start()
     try:
-        resolve = _seguro(lu_simetrica(A, refazer=refazer, produto=produto))
+        resolve = _seguro(lu_simetrica(A, fator=_fator(A, nos), refazer=refazer, produto=produto))
     finally:
         t.join()
     if "e" in saida:

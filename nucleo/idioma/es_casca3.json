@@ -1,5 +1,7 @@
 {
- "exato": {},
+ "exato": {
+  "nenhum modo de flambagem: nenhuma casca ou barra comprimida nesta combinação": "ningún modo de pandeo: ninguna cáscara o barra comprimida en esta combinación"
+ },
  "modelos": {
   "{} combinação {}: soma das reações {} difere da soma das cargas {} em {} da carga (solver interno, tolerância 1e-6). A solução numérica não fecha o equilíbrio: confira restrições rígidas, vínculos e apoios.": "{0} combinación {1}: la suma de las reacciones {2} difiere de la suma de las cargas {3} en {4} de la carga (solver interno, tolerancia 1e-6). La solución numérica no cierra el equilibrio: revise las restricciones rígidas, los vínculos y los apoyos."
  }

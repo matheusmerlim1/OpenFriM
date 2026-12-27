@@ -16,6 +16,8 @@ def flambagem_interna(mod: Modelo) -> Resultados:
     from .flambagem_partes import flambagem_e_1a
     lam, vec, partes, res = flambagem_e_1a(mod)
     if not len(lam):
+        if getattr(mod, "cascas", None):                 # casca-3: a KG das cascas vem das tensões de membrana
+            raise RuntimeError("nenhum modo de flambagem: nenhuma casca ou barra comprimida nesta combinação")
         raise RuntimeError("nenhum modo de flambagem: nenhuma barra comprimida nesta combinação")
     modos = []
     for k, v in enumerate(lam):
