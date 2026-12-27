@@ -65,8 +65,10 @@ def test_memoria_completa_pela_janela(j, tmp_path, norma, marca, flamb):
     texto_normal = " ".join(re.findall(r"<m:t[^>]*>([^<]*)</m:t>", x))
     assert not re.search(r"[A-Za-z]\.[a-z]{1,3}", texto_normal)      # nenhuma fórmula caiu para texto cru (F.y)
     assert " nu" not in texto_normal
-    if "ASD" not in norma:
+    if "NBR" in norma:
         assert "ν" in texto_normal                                         # G = E/(2·(1 + ν))
+    elif "360" in norma:
+        assert "11 200  ksi" in texto_normal           # G = 11 200 ksi como o SAP2000 (erros-29/30)
     with zipfile.ZipFile(feitos["word"]) as z:
         figs = [n for n in z.namelist() if n.startswith("word/media/")]
         assert len(figs) >= 6 + 3 + len(combos)                         # modelo, apoios, cargas, resultados

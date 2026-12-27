@@ -106,3 +106,9 @@ def aplicar(proj, dados: list, norma: str, motor: str, analise: str) -> tuple[li
             novo.M2[k:j] = np.where(comp, b1m, 1.0) * M2nt + b2m * (cd.M2[k:j] - M2nt)
         out.append(novo)
     return out, aviso
+
+
+def avisar(res: dict, sem_b12: set) -> None:
+    """Aviso nas barras com B1/B2 sobrescritos que não puderam ser aplicados (2ª ordem / combinação não linear)."""
+    for f in sem_b12 & set(res):
+        res[f]["aviso"] = "; ".join(x for x in (res[f].get("aviso"), AVISO) if x)
