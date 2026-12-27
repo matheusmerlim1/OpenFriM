@@ -148,6 +148,25 @@ def penalizar(K: np.ndarray, nos: list[int], eqs, fator: float = 1e5) -> None:
         K[np.ix_(idx, idx)] += kp * np.outer(c, c)
 
 
+def penalidade_esparsa(K, nos: list[int], eqs, fator: float = 1e5):
+    """penalizar para a K esparsa (erros-28): a mesma k·c·cᵀ de cada equação (d = diagonal de K antes do grupo), em
+    CSR para somar — com diafragma/corpo o solver não precisa mais da K densa nos modelos grandes."""
+    from scipy.sparse import coo_matrix
+    d = np.maximum(np.abs(K.diagonal()), 1.0)
+    I, J, V = [], [], []
+    for e in eqs:
+        idx = np.array([6 * (nos[i] - 1) + g for i, g, _ in e])
+        c = np.array([v for _, _, v in e])
+        ok = np.abs(c) > 1e-12
+        kp = fator * max(float(np.max(d[idx[ok]] / c[ok] ** 2)) if ok.any() else 1.0, 1.0)
+        I.append(np.repeat(idx, len(idx)))
+        J.append(np.tile(idx, len(idx)))
+        V.append((kp * np.outer(c, c)).ravel())
+    if not V:
+        return K
+    return K + coo_matrix((np.concatenate(V), (np.concatenate(I), np.concatenate(J))), shape=K.shape).tocsr()
+
+
 def nodais_uniforme(P: np.ndarray, elem, q_vetor) -> np.ndarray:
     """Carga uniforme (vetor N/mm²) nos elementos da malha → forças nodais (k, 3) (consistente para Q4: ¼ por nó)."""
     F = np.zeros((len(P), 3))

@@ -19,6 +19,9 @@ def _montar_esparsa(ndof: int, blocos: list, mod: Modelo, fator: float = 1e5, ex
     K = coo_matrix((V, (I, J)), shape=(ndof, ndof)).tocsr()
     if extra is not None:
         K = K + extra
+    from .areas import penalidade_esparsa              # diafragma/corpo por penalidade, esparsa (erros-28)
+    for nos, eqs in getattr(mod, "restricoes_lin", None) or []:
+        K = penalidade_esparsa(K, nos, eqs, fator)
     if getattr(mod, "vinculos", None):
         d = np.abs(K.diagonal())
         pi, pj, pv = [], [], []
@@ -55,7 +58,7 @@ def _resolver(K: np.ndarray, F: np.ndarray) -> np.ndarray:
 def resolver_1a(mod: Modelo, tipo: str = "1a-elastica") -> Resultados:
     n = len(mod.nos)
     ndof = 6 * n
-    esparsa = ndof > GDL_ESPARSO and not getattr(mod, "restricoes_lin", None)   # casca também (22/dez)
+    esparsa = ndof > GDL_ESPARSO      # casca também (22/dez); diafragma/corpo também (erros-28: eram densas)
     F = np.array([c for no in mod.nos for c in no.carga], dtype=float)
     cache, blocos = [], []
     for b in mod.barras:
