@@ -156,16 +156,21 @@ def test_nova_sem_dono_apaga_na_saida(tmp_path):
 
 
 def test_sessao_do_pytest_nao_deixa_pasta():
-    """Uma sessão do pytest com o registro de erros instalado (falhas_graves.log aberto) apaga a pasta dela."""
+    """Uma sessão do pytest com o registro de erros instalado (falhas_graves.log aberto) apaga a pasta dela. Só as
+    pastas da sessão filha contam (openfrim_teste_<PID dela>-…): outro pytest rodando ao mesmo tempo cria as dele."""
+    import re
     import tempfile
     from pathlib import Path
     raiz = Path(tempfile.gettempdir())
-    antes = {p.name for p in raiz.glob("openfrim_teste_*")}
     env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
-    codigo = ("import pytest, sys; rc = pytest.main(['-q', '-p', 'no:cacheprovider', "
+    codigo = ("import os, pytest, sys; print('PID_FILHA', os.getpid(), flush=True); "
+              "rc = pytest.main(['-q', '-p', 'no:cacheprovider', "
               "'testes/test_tempo_temporarios_calculo.py::test_pid_do_nome']); "
+              "print('SESSAO_FILHA', os.environ['OPENFRIM_CONFIG'], flush=True); "
               "import nucleo.registro_erros as R; R.instalar(); assert R._graves is not None; sys.exit(rc)")
     r = subprocess.run([sys.executable, "-P", "-c", codigo], capture_output=True, text=True, env=env, cwd=os.getcwd())
     assert r.returncode == 0, r.stdout[-500:] + r.stderr[-500:]
-    novas = {p.name for p in raiz.glob("openfrim_teste_*")} - antes
-    assert not novas
+    sessao = Path(re.search(r"SESSAO_FILHA (.+)", r.stdout).group(1).strip()).parent
+    pid = int(re.search(r"PID_FILHA (\d+)", r.stdout).group(1))
+    assert pid != os.getpid() and sessao.name.startswith(f"openfrim_teste_{pid}-") and sessao.parent == raiz
+    assert not sessao.exists() and not list(raiz.glob(f"openfrim_teste_{pid}-*"))
