@@ -21,6 +21,9 @@ PERTO_MM = 100.0
 
 
 def _tem_casca(m) -> bool:
+    from .casca_config import em_cascas
+    if em_cascas(m) and m.barras:                    # análise em CASCAS: as barras viram cascas
+        return True
     return any((m.secoes_area.get(a.get("secao")) or {}).get("tipo") in COM_RIGIDEZ for a in m.areas.values())
 
 
@@ -74,6 +77,10 @@ def verificar(m) -> list[dict]:
         return []
     from . import casca_config as CC
     from .verificar_rigidez import _malha
+    orig = m
+    if CC.em_cascas(m):
+        from .casca_conversao import converter
+        m = converter(m)                              # a malha que a análise em cascas vai usar
     mod, mapa = _malha(m)
     if not mod.cascas:
         return []
@@ -92,12 +99,12 @@ def verificar(m) -> list[dict]:
             continue
         nos = sorted({int(n) for i in idx for n in mod.cascas[i]["nos"]})
         partes = {int(lab[n - 1]) for n in nos}
-        cantos = [j for j in m.areas[k]["nos"] if j in m.juntas]
+        cantos = [j for j in m.areas[k]["nos"] if j in orig.juntas]
         if len(partes) > 1:
             out.append(_casca("aviso", f"Área {k}: a malha da casca ficou em {len(partes)} pedaços sem ligação entre "
                               "si — confira o contorno (linhas que não fecham, furo que corta a área).", cantos, [k]))
         prox = None
-        if not partes & parte_barra and len(mod.barras):
+        if not partes & parte_barra and len(mod.barras) and not m.areas[k].get("perfil"):
             d, i = _dist_barras(X[np.array(nos) - 1], bar_a, bar_b)
             if d <= max(PERTO * tol, PERTO_MM):
                 prox = (d, barra_sap.get(i + 1))          # elemento i + 1 da malha → barra do modelo
@@ -105,6 +112,7 @@ def verificar(m) -> list[dict]:
             soltas.append((k, cantos, prox))
         elif prox:
             perto.append((k, cantos, *prox))
+    soltas = _por_barra(m, orig, soltas)
     if soltas:
         areas = [k for k, *_ in soltas]
         nos = sorted({j for _, c, _ in soltas for j in c})
@@ -135,3 +143,19 @@ def coberto(item: dict, cascas: list[dict]) -> bool:
         return False
     nos = {j for x in cascas if x["nivel"] == "erro" for j in x["nos"]}
     return bool(nos) and set(item["nos"]) <= nos and not item.get("barras")
+
+
+def _por_barra(m, orig, soltas: list) -> list:
+    """Cascas de perfil (barra convertida) soltas: uma entrada por BARRA ("barra <f>") com os nós dela."""
+    out, vistas = [], {}
+    for k, cantos, prox in soltas:
+        pf = (m.areas.get(k) or {}).get("perfil")
+        if not pf:
+            out.append((k, cantos, prox))
+            continue
+        f = int(str(pf).split(":")[0])
+        if f not in vistas:
+            vistas[f] = len(out)
+            b = orig.barras.get(f) or {}
+            out.append((f"barra {f}", [j for j in (b.get("i"), b.get("j")) if j is not None], prox))
+    return out

@@ -150,7 +150,8 @@ def converter(m):
             continue
         L = float(np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]]))
         e1, e2, e3 = m.eixos(f)
-        n = max(1, math.ceil(L / tamanho(m, f) - 1e-9))
+        n = max(2, math.ceil(L / tamanho(m, f) - 1e-9))
+        n += n % 2                                      # nº par: sempre há estação no meio do vão
         x = np.linspace(0.0, L, n + 1)
         P3 = np.outer(g["pts"][:, 0], e2) + np.outer(g["pts"][:, 1], e3)          # (n_pts, 3) a partir do eixo
         J = np.zeros((n + 1, len(P3)), int)

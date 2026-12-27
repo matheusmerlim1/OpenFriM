@@ -54,3 +54,15 @@ def test_laje_apoiada_mas_longe_das_barras_avisa_perto():
     itens = CS.verificar(m)
     assert [x["nivel"] for x in itens] == ["aviso"] and "20.0 mm" in itens[0]["texto"]
     assert itens[0]["barras"]
+
+
+def test_em_cascas_barra_convertida_apoiada_nao_acusa_e_laje_solta_acusa():
+    m = _quadro(z_laje=5.0)
+    CC.definir_modelo(m, "cascas")                          # as vigas viram cascas; a laje a 5 mm continua solta
+    itens = CS.verificar(m)
+    erro = [x for x in itens if x["nivel"] == "erro"]
+    assert len(erro) == 1 and "Casca solta" in erro[0]["texto"]
+    assert erro[0]["areas"] == list(m.areas)
+    m2 = _quadro(laje=False)
+    CC.definir_modelo(m2, "cascas")
+    assert CS.verificar(m2) == []
