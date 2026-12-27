@@ -39,9 +39,10 @@ _INF = math.inf
 def limpar():
     with _trava:
         _cache.clear()
-    from . import ordem_nos_cache, solver_casca_cache
+    from . import molde_esparso, ordem_nos_cache, solver_casca_cache
     solver_casca_cache.limpar()
-    ordem_nos_cache.limpar()                     # r55: padrões da ordem dos nós
+    ordem_nos_cache.limpar()                     # r55: moldes da 2ª ordem (ordem dos nós, submatriz dos livres)
+    molde_esparso.limpar()
 
 
 def aparar(n: int = 1):
