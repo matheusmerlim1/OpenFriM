@@ -49,12 +49,12 @@ def test_razoes_iguais_ao_sap(tmp_path, caso, nome, ow):
 
 def test_pc_com_k2_e_xl(tmp_path):
     """Pilar 1: XLMajor 0,7 × K2Major 1,4 e XLMinor 0,6 × K2Minor 1,2 → Pc 543,56 kN (sem: 456,84 kN). Com os
-    comprimentos de flexão curtos governa a torção (E4, Lz = L): o programa dá 543,36 kN (−0,04 %) — o Fe da torção
-    do SAP2000 sai como Lz = 0,9983·L (diferença de propriedade de torção do perfil, não da sobrescrita)."""
+    comprimentos de flexão curtos governa a torção (E4, Lz = L). Erros-29: era 543,36 kN (−0,04 %) — o SAP2000 usa
+    G = 11 200 ksi na E4 (test_erro_g_torcao_aisc); agora igual."""
     _, res = _verificar(_com_sobrescritas("portico", B.OW_360), tmp_path)
     d = res["1"]["detalhes"]
     assert d["compressao"]["modo"] == "E4 (torção)"
-    assert abs(d["Pc"]) == pytest.approx(SAP["360-16"]["1"]["PcComp"], rel=5e-4)
+    assert abs(d["Pc"]) == pytest.approx(SAP["360-16"]["1"]["PcComp"], rel=2e-6)
 
 
 def test_aviso_e_regravacao(tmp_path):
@@ -63,7 +63,7 @@ def test_aviso_e_regravacao(tmp_path):
     from nucleo.leitor_s2k import ler_tabelas
     from nucleo.sap.leitura import ler_sap
     m = _com_sobrescritas("portico", B.OW_360)
-    m.sobrescritas_aco[COD][2] = {"Fy": 300.0, "DCLimit": 0.9}
+    m.sobrescritas_aco[COD][2] = {"Fy": 300.0, "DCLimit": 0.9, "B2Major": 1.4}     # erros-29: Fy aplicado
     p = escrever_s2k(m, tmp_path / "m.$2k")
     T = ler_tabelas(p)
     linhas = T["OVERWRITES - STEEL DESIGN - " + COD]
@@ -71,7 +71,7 @@ def test_aviso_e_regravacao(tmp_path):
     m2 = ler_sap(p)
     assert m2.sobrescritas_aco[COD][1] == {"XLMajor": 0.7, "XLMinor": 0.6, "K2Major": 1.4, "K2Minor": 1.2}
     av = " | ".join(m2.avisos)
-    assert "não aplicadas pelo programa" in av and "DCLimit (1)" in av and "Fy (1)" in av
+    assert "não aplicadas pelo programa" in av and "B2Major (1)" in av and "Fy (1)" not in av
     assert "aplicadas na verificação" in av
 
 

@@ -29,6 +29,7 @@ import math
 
 import numpy as np
 
+from . import sobrescritas as _SO
 from .aisc360_16 import Resultado, Secao
 
 KSI = 6.894757          # MPa por ksi
@@ -292,7 +293,8 @@ def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estaco
         if tubo_api_:
             Fbx, eq_x, Cb = Fb_tubo, eq_tubo, 1.0
         else:
-            Cb = sec.cb_fixo or _cb_asd(pts)
+            Cb = sec.cb_fixo or (_SO.cb_asd_trecho([p["x"] for p in pts], [p["M3"] for p in pts], L, sec.xl_cb, api)
+                                 if 0 < sec.xl_cb < 1 and pts else _cb_asd(pts))
             Fbx, eq_x = fb_x_asd(sec, E, Fy, sec.kz * L, Cb)
         for p in pts:
             P = p["P"]
@@ -345,6 +347,8 @@ def preparar_lote(sec: Secao, E, nu, Fy, L, metodo: str = "", combos_13=(), cm: 
         if api:                                          # API RP 2A: o Cm da opção sempre
             cmx = cmy = cm
         cmx, cmy, Cb = sec.cm_fixo[0] or cmx, sec.cm_fixo[1] or cmy, sec.cb_fixo or Cb    # sobrescritas (erros-28)
+        if not (sec.cb_fixo or pipe) and 0 < sec.xl_cb < 1 and len(xs):        # XLMinor < 1 (erros-29)
+            Cb = _SO.cb_asd_trecho(xs, m3s, L, sec.xl_cb, api)
         k = 4 / 3 if combo in combos_13 else 1.0
         if pipe:                                         # Fbx sem Cb; momento resultante: um Cm só
             if not sec.conjunto:
