@@ -36,6 +36,28 @@ def _estacao(r: dict) -> dict:
             "M2": r["M2"] * 1e6, "M3": r["M3"] * 1e6}
 
 
+def _tabela_guardada(proj, rod) -> bool:
+    """A tabela de esforços do último passo já está guardada na rodada (projeto_rodadas.esforcos_guardados)?"""
+    g = rod.__dict__.get("_esforcos", {}).get(-1)
+    return g is not None and g[0] is proj.mapa(rod.combo) and g[1] is rod.passos[-1]
+
+
+def _faixa_colunas(proj, rod, f: int, fr, cols) -> list[dict] | None:
+    """As estações da barra f pelas colunas (as linhas de saida_sap.tabela_esforcos: Station = o mesmo item da lista
+    de estações, P… = o mesmo np.float64); None = barras fora de ordem (vale o índice de antes)."""
+    h = rod.__dict__.get("_faixas_col")
+    if h is None or h[0] is not fr:                     # 1× por rodada (as colunas são da mesma malha)
+        from nucleo.saida_sap import _estrutura
+        xs = _estrutura(proj.sap, proj.mapa(rod.combo))["x"]
+        h = rod.__dict__["_faixas_col"] = (fr, len(fr) == len(xs) and bool((np.diff(fr) >= 0).all()), xs)
+    if not h[1]:
+        return None
+    a, b = (int(np.searchsorted(fr, f, side=s)) for s in ("left", "right"))
+    xs, P, V2, V3, T, M2, M3 = h[2], cols["P"], cols["V2"], cols["V3"], cols["T"], cols["M2"], cols["M3"]
+    return [{"x": xs[k], "P": P[k] * 1e3, "V2": V2[k] * 1e3, "V3": V3[k] * 1e3, "T": T[k] * 1e6,
+             "M2": M2[k] * 1e6, "M3": M3[k] * 1e6} for k in range(a, b)]
+
+
 def estacoes_por_barra(proj, rod) -> dict:
     """{barra: [estações]} da rodada, montado UMA vez e guardado na rodada enquanto a tabela de esforços guardada
     (projeto_rodadas.esforcos_guardados) for a mesma. Antes cada barra filtrava a tabela inteira: o diagnóstico
@@ -57,14 +79,20 @@ def estacoes_barra(proj, f: int, rod) -> list[dict]:
     Cópias (quem chama pode mexer) do índice estacoes_por_barra — ou, sem o índice montado, só as linhas da barra
     (18/dez: o diagnóstico de 2 barras montava o índice de todas, ~1 s no modelo grande): a tabela tem as barras em
     ordem crescente e as estações de cada uma juntas, então a faixa sai por busca binária; as mesmas linhas, na
-    mesma ordem."""
+    mesma ordem. r45: sem a tabela de esforços já guardada na rodada, as linhas saem das colunas (numpy,
+    abracadeiras_lote.colunas) — a tabela de dicts não é montada nem fica presa na rodada só para isto (~120 MB
+    no relatório do andaime: o diagnóstico pedia as barras de cada combinação); os mesmos valores e tipos."""
     g = rod.__dict__.get("_estacoes")
     if g is None:
         from nucleo.abracadeiras_lote import colunas
+        fr, _x, cols = colunas(proj, rod)
+        if not _tabela_guardada(proj, rod):
+            linhas = _faixa_colunas(proj, rod, f, fr, cols)
+            if linhas is not None:
+                return linhas
         from nucleo.projeto_rodadas import esforcos_guardados
         from nucleo.saida_sap import tabela_esforcos
         tab = esforcos_guardados(proj, rod, -1, tabela_esforcos, copiar=False)
-        fr = colunas(proj, rod)[0]
         h = rod.__dict__.get("_faixas")
         if h is None or h[0] is not tab or h[1] is not fr:          # em ordem e do tamanho da tabela? (uma vez)
             h = rod.__dict__["_faixas"] = (tab, fr, len(fr) == len(tab) and bool((np.diff(fr) >= 0).all()))
