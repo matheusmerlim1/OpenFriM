@@ -78,7 +78,8 @@ def aplicar(m, mod, mapa: dict, lks: dict) -> None:
 
 
 def entre_nos(m, chao_: dict) -> list[int]:
-    """Nºs dos links de comprimento nulo, lineares, com alguma rigidez finita, entre dois nós (fora os de chão)."""
+    """Nºs dos links lineares com alguma rigidez finita entre dois nós (fora os de chão): de comprimento nulo
+    (erros-25) e, desde o erros-26, com comprimento (antes barra rígida, com aviso)."""
     out = []
     for k, lk in sorted(m.links.items()):
         if k in chao_ or lk.get("cinta") or lk["i"] not in m.juntas or lk["j"] not in m.juntas:
@@ -87,8 +88,7 @@ def entre_nos(m, chao_: dict) -> list[int]:
         g = list(pr.get("gdl") or [])
         if pr.get("tipo", "Linear") != "Linear" or len(g) != 6 or not any(_numero(v) for v in g):
             continue
-        if float(np.linalg.norm(m.juntas[lk["j"]] - m.juntas[lk["i"]])) < LINK_NULO:
-            out.append(k)
+        out.append(k)
     return out
 
 
@@ -96,6 +96,7 @@ def aplicar_entre(m, mod, mapa: dict, ks: list[int]) -> None:
     """Molas acopladas (nucleo/molas_par) dos links de entre_nos: rigidez finita como mola, fixo por penalidade."""
     from nucleo.molas_par import adicionar, matriz
     from nucleo.sap.constantes import SAP_PARA_MASTAN
+    from nucleo.links_comprimento import aplicar as com_comprimento
     for k in ks:
         lk = m.links[k]
         a, b = mapa["juntas"][lk["i"]], mapa["juntas"][lk["j"]]
@@ -103,10 +104,17 @@ def aplicar_entre(m, mod, mapa: dict, ks: list[int]) -> None:
             continue
         eixos = [SAP_PARA_MASTAN @ e for e in m.eixos_link(k)]
         g = m.props_link[lk["prop"]]["gdl"]
+        L = float(np.linalg.norm(m.juntas[lk["j"]] - m.juntas[lk["i"]]))
+        if L >= LINK_NULO:                                  # com comprimento (erros-26)
+            com_comprimento(mod, a, b, eixos, g, L, m.props_link[lk["prop"]].get("dj") or (0.0, 0.0))
+            continue
         adicionar(mod, a, b, matriz(eixos, [float(v) if _numero(v) else 0.0 for v in g]))
         adicionar(mod, a, b, matriz(eixos, [1.0 if v is True else 0.0 for v in g]), penalidade=True)
         from nucleo.links_pdelta import registrar          # P-Δ do link na flambagem (erros-26)
-        registrar(mod, a, b, eixos[0], float(g[0]) if _numero(g[0]) else None, g[0] is True)
+        Mp = matriz(eixos, [1.0 if v is True else 0.0 for v in g[:3]] + [0.0] * 3)
+        i = int(np.argmax(np.diag(Mp)[:3]))
+        registrar(mod, a, b, eixos[0], float(g[0]) if _numero(g[0]) else None, g[0] is True, 0.0,
+                  (6 * (a - 1) + i, float(Mp[i, i])))
 
 
 def reacao(mapa: dict, n: int, R, desloc):

@@ -7,6 +7,9 @@ Dois usos (nucleo/sap/mastan):
 - apoio nos eixos locais do nó (JOINT LOCAL AXES do SAP2000, apoio inclinado — nucleo/apoio_local): o nó fica livre
   e um nó auxiliar no mesmo lugar, todo preso, prende as direções locais por penalidade (M = Σ e·eᵀ das direções
   presas, penalidade=True). A reação sai no nó auxiliar (K·d − F, como a de qualquer apoio).
+Erros-26: entrada com a matriz 12×12 inteira (tupla de 144) = link COM comprimento e rigidez finita (nucleo/
+links_mola.aplicar_entre, molas no ponto de corte como no SAP2000); penalidade "t"/"r" = escala pela referência de
+translação/rotação só (a matriz já acopla os dois).
 Penalidade: M é escalada por fator × o maior termo da diagonal dos GDL de translação (ou de rotação) dos dois nós —
 a mesma regra dos vínculos (solver._vinculos, erro relativo ~1/fator). Só o solver interno monta estas molas
 (opensees_cisalhamento.motor_para: os outros motores passam para ele, com aviso)."""
@@ -26,18 +29,28 @@ def matriz(eixos, k6) -> np.ndarray:
     return M
 
 
-def adicionar(mod, a: int, b: int, M: np.ndarray, penalidade: bool = False) -> None:
+def adicionar(mod, a: int, b: int, M: np.ndarray, penalidade=False) -> None:
+    """M 6×6 ([[M, −M], [−M, M]]) ou 12×12 (inteira); penalidade False, True ou "t"/"r" (só a 12×12)."""
     if not np.any(M):
         return
     if getattr(mod, "molas_par", None) is None:
         mod.molas_par = []
-    mod.molas_par.append((int(a), int(b), tuple(float(x) for x in np.asarray(M, float).ravel()), bool(penalidade)))
+    pen = penalidade if isinstance(penalidade, str) else bool(penalidade)
+    mod.molas_par.append((int(a), int(b), tuple(float(x) for x in np.asarray(M, float).ravel()), pen))
 
 
 def _blocos(mod, diag, fator: float):
     for a, b, Mt, pen in getattr(mod, "molas_par", None) or []:
-        M = np.array(Mt, float).reshape(6, 6)
         dofs = np.r_[6 * (a - 1):6 * a, 6 * (b - 1):6 * b]
+        if len(Mt) == 144:                                  # link com comprimento (erros-26)
+            B = np.array(Mt, float).reshape(12, 12)
+            if pen:
+                idx = np.r_[0:3, 6:9] if pen == "t" else np.r_[3:6, 9:12]
+                ref = 1.0 if diag is None else max(float(np.max(np.abs(diag[dofs[idx]]))), 1.0)
+                B = B * (fator * ref)
+            yield dofs, B
+            continue
+        M = np.array(Mt, float).reshape(6, 6)
         if pen:
             for s in (slice(0, 3), slice(3, 6)):
                 ref = 1.0 if diag is None else max(float(np.max(np.abs(diag[dofs[s]]))),
@@ -67,7 +80,10 @@ def somar_denso(mod, K: np.ndarray, fator: float = 1e5) -> None:
 def penalizados(mod, pen: np.ndarray) -> None:
     """Marca em pen os GDL com penalidade (fora da referência dos GDL sem rigidez)."""
     for a, b, Mt, p in getattr(mod, "molas_par", None) or []:
-        if p:
+        if p and len(Mt) == 144:
+            M = np.abs(np.array(Mt, float).reshape(12, 12)).sum(axis=1) > 0
+            pen[np.r_[6 * (a - 1):6 * a, 6 * (b - 1):6 * b][M]] = True
+        elif p:
             M = np.abs(np.array(Mt, float).reshape(6, 6)).sum(axis=1) > 0
             for n in (a, b):
                 pen[6 * (n - 1) + np.flatnonzero(M)] = True

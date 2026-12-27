@@ -162,6 +162,62 @@ def sap_carga_sistema() -> dict:
     return out
 
 
+K_COMP = [3.0e4, 4.0e3, 6.0e3, 3.0e9, 1.2e9, 2.0e9]      # link com comprimento: U1 U2 U3 R1 R2 R3 (eixos do link)
+K_COMP_FIXOS = [True, 4.0e3, True, True, 1.2e9, None]
+
+
+def link_comprimento(com_link: bool = True, u1_rigido: float | None = None):
+    """Dois conjuntos pilar W200X35.9 (3 m, base engastada) + viga W200X26.6 (4 m até um apoio de 2º gênero com R1
+    preso) ligados por um link COM comprimento: no 1º horizontal (300 mm em X, ângulo 30°, as 6 rigidezes K_COMP),
+    no 2º inclinado (200 mm em X e 150 mm em Z; K_COMP_FIXOS: U1, U3, R1 fixos, R3 livre). Cargas: 10 N/mm na viga,
+    6 kN em X e 4 kN em Y e 3 kN·m em Z no nó da viga junto ao link. u1_rigido: U1 do 2º link como mola dessa
+    rigidez (N/mm) em vez de fixo — o limite do fixo (decisão física, nucleo/links_pdelta)."""
+    from nucleo.edicao import nos_barras as NB
+    from testes.bateria_sap_modelos import FIXO
+    m = _base(0.0)
+    _sec(m, "P", "W200X35.9")
+    _sec(m, "V", "W200X26.6")
+    p = Padrao("P", 0.0)
+    k2 = [u1_rigido] + K_COMP_FIXOS[1:] if u1_rigido else K_COMP_FIXOS
+    for x0, k, (dx, dz), ang in ((0.0, K_COMP, (300.0, 0.0), 30.0), (10000.0, k2, (200.0, 150.0), 0.0)):
+        a, t = NB.adicionar_no(m, x0, 0, 0), NB.adicionar_no(m, x0, 0, 3000)
+        v, e = NB.adicionar_no(m, x0 + dx, 0, 3000 + dz), NB.adicionar_no(m, x0 + dx + 4000, 0, 3000 + dz)
+        NB.adicionar_barra(m, a, t, "P")
+        vb = NB.adicionar_barra(m, v, e, "V")
+        m.restricoes[a] = FIXO
+        m.restricoes[e] = (True, True, True, True, False, False)
+        p.barras.append(_dist(vb, 10.0, L=4000.0))
+        p.nos.append((v, np.array([6000.0, 4000.0, 0, 0, 0, 3.0e6])))
+        if com_link:
+            adicionar_link(m, t, v, definir_prop_link(m, f"LK{int(x0)}", list(k)), ang)
+    m.padroes["P"] = p
+    _combo(m, [("P", 1.0)])
+    return m
+
+
+def oapi_link_comprimento(u1_rigido=None) -> dict:
+    m = link_comprimento(True, u1_rigido)
+    return {"links": [{"nome": f"L{k}", "i": m.nome_junta(lk["i"]), "j": m.nome_junta(lk["j"]),
+                       "k": list(m.props_link[lk["prop"]]["gdl"]), "ang": lk.get("ang", 0.0)}
+                      for k, lk in sorted(m.links.items())]}
+
+
+def sap_link_comprimento(u1_rigido=None) -> dict:
+    from nucleo.edicao.exportar_sap import escrever_s2k
+    from testes.sap_rodar_norma import rodar
+    from testes.usuarios.sap_comparar import converter
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        s2k = escrever_s2k(link_comprimento(False), t / "s.$2k", limpo=True)
+        (t / "o.json").write_text(json.dumps(oapi_link_comprimento(u1_rigido)))
+        T = rodar(s2k, t / "out.json", "nenhum", "ASD", "C1", "1", "", str(t / "o.json"))
+    r = converter({"JOINT REACTIONS": T["REACOES"], "JOINT DISPLACEMENTS": T["DESLOC"],
+                   "ELEMENT FORCES - FRAMES": T["FORCAS"]}, ["C1"])
+    out = {k: {n.split("|")[-1]: v for n, v in r[k].items()} for k in ("reacoes", "desloc", "pontas")}
+    out.update(lambda_sap=[float(x["ScaleFactor"]) for x in T["FLAMB"]][:4], tabelas_link=T.get("LINK_TAB"))
+    return out
+
+
 def _sap(nome: str) -> dict:
     from nucleo.edicao.exportar_sap import escrever_s2k
     from testes.sap_rodar_norma import rodar
@@ -177,9 +233,13 @@ def _sap(nome: str) -> dict:
 if __name__ == "__main__":
     saida = Path(sys.argv[1])
     res = json.loads(saida.read_text(encoding="utf-8")) if saida.exists() else {}
-    for nome in (sys.argv[2].split(",") if len(sys.argv) > 2 else [*VARIANTES, "mola_recalque", "carga_sistema"]):
+    for nome in (sys.argv[2].split(",") if len(sys.argv) > 2 else [*VARIANTES, "mola_recalque", "carga_sistema", "link_comprimento"]):
         if nome == "mola_recalque":
             res["mola_recalque"] = sap_mola_recalque()
+        elif nome == "link_comprimento":
+            res["link_comprimento"] = sap_link_comprimento()
+        elif nome == "link_comprimento_u1_2e8":
+            res[nome] = sap_link_comprimento(2.0e8)
         elif nome == "carga_sistema":
             res["carga_sistema"] = sap_carga_sistema()
         else:

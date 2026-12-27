@@ -105,7 +105,8 @@ def test_editar_pela_arvore_e_excluir(j):
 
 
 def test_analise_com_link_e_aviso_de_mola(j):
-    """A peça solta presa por link recebe a carga e leva ao apoio; mola no link aparece como atenção no log."""
+    """A peça solta presa por link recebe a carga e leva ao apoio. Erros-26: a mola do link com comprimento entra como
+    mola (nucleo/links_comprimento) — sem a atenção "rigidez finita tratada como rígida" no log."""
     m = j.proj.sap
     a, b = _solto(j)
     M.definir_prop_link(m, "MOLA", [100.0, True, True, True, True, True])
@@ -116,7 +117,7 @@ def test_analise_com_link_e_aviso_de_mola(j):
     combo = j.proj.combos[0]
     rod = j.proj.rodar(combo, "1a", "interno")
     j._rodou(rod)
-    assert any("rigidez finita" in t for t in j.logs)
+    assert not any("rigidez finita" in t for t in j.logs)
     _, mapa = j.proj.malha(combo)
     assert b not in mapa["inativos"]
     assert np.isfinite(rod.final.desloc).all()

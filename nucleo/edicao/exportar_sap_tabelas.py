@@ -128,7 +128,9 @@ def tabelas_link(m: ModeloSAP) -> list[tuple[str, list[str]]]:
                 gap.append(_linha(Link=p, DOF=GDL[k], Fixed=False, NonLinear=True, TransKE=kk, TransCE=0.0, TransK=kk,
                                   TransOpen=float((pr.get("abertura") or [0.0] * 6)[k])))
             else:
-                lin.append(_linha(Link=p, DOF=GDL[k], Fixed=v is True, **({} if v is True else rig)))
+                dj = (pr.get("dj") or (0.0, 0.0))[k - 1] if k in (1, 2) and v is not True else 0.0
+                lin.append(_linha(Link=p, DOF=GDL[k], Fixed=v is True, **({} if v is True else rig),
+                                  **({"DJ": float(dj)} if dj else {})))
     return [
         ("CONNECTIVITY - LINK", [_linha(Link=L(k), JointI=J(lk["i"]), JointJ=J(lk["j"]))
                                  for k, lk in sorted(m.links.items())]),

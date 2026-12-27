@@ -66,6 +66,10 @@ def aplicar(s, ops_json: str, T: dict) -> None:
             _ok(m.LinkObj.SetLocalAxes(str(lk["nome"]), float(lk["ang"]), s.S.eItemType.Objects), "Link.SetLocalAxes")
         r = m.PropLink.GetPDelta(prop, Array[Double]([0.0] * 4))      # erros-26: parâmetros de P-Δ do link
         T.setdefault("PDELTA_LINK", {})[prop] = [int(r[0])] + [float(x) for x in r[1]]
+    if ops.get("links"):                                   # como o SAP2000 grava o link (erros-26: DJ2/DJ3)
+        s._mapa = None
+        T["LINK_TAB"] = {k: s.tabela(k) for k in ("LINK PROPERTY DEFINITIONS 01 - GENERAL",
+                                                  "LINK PROPERTY DEFINITIONS 02 - LINEAR")}
     T["MATRIZ_NO"] = {}
     for no in ops.get("matriz_no") or []:
         r = m.PointObj.GetTransformationMatrix(str(no), Array[Double]([0.0] * 9), True)

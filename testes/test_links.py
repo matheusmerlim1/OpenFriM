@@ -139,7 +139,7 @@ def test_link_rotulado_com_comprimento_vira_rotula_na_ponta_j():
     assert sl.Izz == pytest.approx(sr.Izz * C.LINK_FATOR) and sl.J == pytest.approx(sr.J * C.LINK_FATOR)
 
 
-def test_mola_e_gap_viram_rigidos_com_aviso():
+def test_mola_vira_mola_e_gap_rigido_com_aviso():
     m = _base()
     a1, a2, b1 = M.adicionar_no(m, 0, 0, 0), M.adicionar_no(m, L, 0, 0), M.adicionar_no(m, L, 0, 100)
     M.adicionar_barra(m, a1, a2, SEC)
@@ -147,7 +147,7 @@ def test_mola_e_gap_viram_rigidos_com_aviso():
     M.definir_prop_link(m, "MOLA", [500.0, True, True, True, True, True])
     M.adicionar_link(m, a2, b1, "MOLA")
     _, mapa = C.montar_mastan(m, "C1")
-    assert any("rigidez finita" in a for a in mapa["avisos"])
+    assert not any("rigidez finita" in a for a in mapa["avisos"])   # erros-26: mola de verdade (links_comprimento)
     m.props_link["MOLA"]["tipo"] = "Gap"
     _, mapa = C.montar_mastan(m, "C1")
     assert any("gap" in a for a in mapa["avisos"])

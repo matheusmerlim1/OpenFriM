@@ -37,6 +37,10 @@ def _ler_links(T: dict, rj, fF: float, fL: float, aviso):
             elif "GAP" not in tab or pr["gdl"][k] is None:
                 kk = r.get("TransKE") if k < 3 else r.get("RotKE")
                 pr["gdl"][k] = float(kk or 0.0) * (fF / fL if k < 3 else fF * fL) or None
+            if k in (1, 2) and float(r.get("DJ", 0.0) or 0.0):     # mola de cortante longe da ponta J (erros-26)
+                dj = list(pr.get("dj") or (0.0, 0.0))
+                dj[k - 1] = float(r["DJ"]) * fL
+                pr["dj"] = tuple(dj)
     atrib = {str(r["Link"]): str(r.get("LinkProp", "")) for r in T.get("LINK PROPERTY ASSIGNMENTS", [])}
     ang = {str(r["Link"]): float(r.get("Angle", 0.0) or 0.0) for r in T.get("LINK LOCAL AXES ASSIGNMENTS 1 - TYPICAL", [])}
     links = {}
