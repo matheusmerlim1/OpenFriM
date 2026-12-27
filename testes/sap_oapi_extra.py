@@ -16,6 +16,8 @@ JSON de operações (N, mm, graus):
                                                       T["COORD_SYS"] (a tabela como o SAP2000 a mostra) — erros-26
    "overwrite_aco": [["barra", item, valor]]}         DesignSteel.<código>.SetOverwrite depois do SetCode (erros-28;
                                                       overwrites(): T["OVERWRITES"] = a tabela como o SAP2000 a grava)
+   "ler_overwrite": [["barra", item]]                 DesignSteel.<código>.GetOverwrite → T["GET_OVERWRITE"] (erros-29:
+                                                      sobrescrita que veio no .$2k gravado pelo programa)
 """
 from __future__ import annotations
 
@@ -109,6 +111,13 @@ def overwrites(s, ops_json: str, codigo: str, T: dict) -> None:
         s._mapa = None
         T["OVERWRITES"] = {k: s.tabela(k) for k in s._chaves() if k.startswith("OVERWRITES - STEEL")}
         return
+    if ops.get("ler_overwrite"):                       # erros-29: sobrescritas lidas do .$2k (GetOverwrite)
+        T["GET_OVERWRITE"] = {}
+        for f, item in ops["ler_overwrite"]:
+            r = ds.GetOverwrite(str(f), int(item), 0.0, False)
+            T["GET_OVERWRITE"][f"{f}/{item}"] = [int(r[0]), float(r[1]), bool(r[2])]
+        s._mapa = None
+        T["OVERWRITES"] = {k: s.tabela(k) for k in s._chaves() if k.startswith("OVERWRITES - STEEL")}
     if not ops.get("overwrite_aco"):
         return
     for f, item, v in ops["overwrite_aco"]:

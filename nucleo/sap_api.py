@@ -135,6 +135,10 @@ class SAP:
     def tabelas(self) -> dict[str, list[dict]]:
         T = {nome: self.tabela(nome) for nome in TABELAS}
         T["PROGRAM CONTROL"] = [{"CurrUnits": "N, mm, C"}]       # SetPresentUnits já pôs tudo em N, mm
+        try:                                                     # erros-29: as sobrescritas são do código corrente
+            T["PROGRAM CONTROL"][0]["SteelCode"] = str(self.m.DesignSteel.GetCode("")[1])
+        except Exception:
+            pass
         return {k: v for k, v in T.items() if v}
 
     def contagens(self) -> dict:

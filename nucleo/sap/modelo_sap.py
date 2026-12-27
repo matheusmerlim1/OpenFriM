@@ -109,6 +109,7 @@ class ModeloSAP:
     fadiga: dict = field(default_factory=dict)        # blocos do espectro e categorias (nucleo/fadiga.py)
     tempo: dict = field(default_factory=dict)         # carimbos de criação (nucleo/linha_tempo.py)
     sobrescritas_aco: dict = field(default_factory=dict)   # OVERWRITES - STEEL DESIGN (nucleo/normas/sobrescritas)
+    codigo_aco_sap: str = ""    # SteelCode do PROGRAM CONTROL lido (o SAP2000 só lê as sobrescritas desse código)
 
     def eixos(self, f: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Eixos locais 1, 2, 3 da barra (SAP2000): 2 padrão girado de b["ang"] graus em torno de 1."""

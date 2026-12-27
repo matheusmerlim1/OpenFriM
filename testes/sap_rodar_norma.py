@@ -33,6 +33,10 @@ LIMITE_S = 300
 ABERTURA_S = 40                                             # abrir um modelo pequeno leva poucos segundos
 TOL_PD = 1e-8                                               # convergência do caso P-Delta (deslocamento relativo)
 MALHA_MM = 500.0
+# tabelas conhecidas que o SAP2000 ainda NÃO abriu gravadas pelo programa: recusadas pelo validar() até um teste
+# controlado (abertura vigiada, valores relidos pela OAPI); liberar=(prefixo,) só nesse teste. Erros-29: as OVERWRITES -
+# STEEL DESIGN (360-16/22, ASD 89, API) passaram no teste (bateria_sap_erros29, abertura limpa) e saíram da lista
+NAO_TESTADAS: tuple = ()
 
 
 def _pids() -> set:
@@ -41,9 +45,10 @@ def _pids() -> set:
     return {int(x.split('","')[1]) for x in r.stdout.splitlines() if x.startswith('"SAP2000')}
 
 
-def validar(s2k) -> dict:
+def validar(s2k, liberar: tuple = ()) -> dict:
     """Erros que impedem mandar o .$2k ao SAP2000 (lista vazia em "erros" = pode). Lê, valida o modelo, confere as
-    tabelas contra as que o exportador do programa grava (as que o SAP2000 conhece) e relê."""
+    tabelas contra as que o exportador do programa grava (as que o SAP2000 conhece) e relê. Tabela de NAO_TESTADAS é
+    recusada, salvo se o prefixo dela vier em liberar (teste controlado)."""
     from nucleo.edicao.validacao import validar as validar_modelo
     from nucleo.leitor_s2k import ler_tabelas
     from nucleo.sap.leitura import ler_sap
@@ -51,12 +56,15 @@ def validar(s2k) -> dict:
     T = ler_tabelas(s2k)
     m = ler_sap(s2k)
     erros += [f"aviso de leitura: {a}" for a in getattr(m, "avisos", [])
-              if "ficam só para gravar" not in a]           # envoltória: limite do programa, o SAP2000 a lê
+              if "ficam só para gravar" not in a            # envoltória: limite do programa, o SAP2000 a lê
+              and not a.startswith("sobrescritas do dimensionamento")]   # erros-29: o SAP2000 as lê (NAO_TESTADAS)
     erros += [f"modelo: {e}" for e in validar_modelo(m)]
     from nucleo.liberacoes_instaveis import barras as instaveis      # o SAP2000 recusa ao ler (janela modal)
     erros += [f"liberação instável na barra {f}: {', '.join(c)}" for f, c in instaveis(m).items()]
     conhecidas = _tabelas_conhecidas()
     erros += [f"tabela desconhecida: {k}" for k in T if k not in conhecidas]
+    erros += [f"tabela ainda não testada no SAP2000: {k}" for k in T
+              if k.startswith(NAO_TESTADAS) and not k.startswith(tuple(liberar) or ("\0",))]
     erros += [f"linha com texto fora de Campo=valor: {ln.strip()[:80]}" for ln in _linhas_tortas(s2k)]
     T2 = ler_tabelas(s2k)
     if {k: len(v) for k, v in T.items()} != {k: len(v) for k, v in T2.items()}:
@@ -203,11 +211,12 @@ def _matar(saida: Path):
 
 
 def rodar(s2k, saida, codigo="AISC 360-16", metodo="ASD", combo="C1", flamb: str = "", pdelta: str = "",
-          oapi: str = "") -> dict:
+          oapi: str = "", liberar: tuple = (), abertura_s: float = ABERTURA_S) -> dict:
     """Valida e roda num processo filho com limite de 300 s; devolve as tabelas gravadas em `saida`. flamb não vazio:
     também o caso de flambagem com as cargas da combinação (FLAMB = fatores); pdelta não vazio: caso P-Delta;
-    oapi = caminho de um json de operações feitas pela OAPI no modelo aberto (testes/sap_oapi_extra, erros-25)."""
-    v = validar(s2k)
+    oapi = caminho de um json de operações feitas pela OAPI no modelo aberto (testes/sap_oapi_extra, erros-25);
+    liberar = prefixos de NAO_TESTADAS aceitos (teste controlado, erros-29) e abertura_s = vigia da abertura."""
+    v = validar(s2k, liberar)
     if oapi:                       # nós coincidentes que a OAPI liga por link (erros-25): o SAP2000 os aceita
         from testes.sap_oapi_extra import apoio_pela_oapi, coincidentes_ligados
         v["erros"] = [e for e in v["erros"] if not coincidentes_ligados(e, oapi) and not apoio_pela_oapi(e, oapi)]
@@ -221,12 +230,12 @@ def rodar(s2k, saida, codigo="AISC 360-16", metodo="ASD", combo="C1", flamb: str
     t0 = time.time()
     while proc.poll() is None:                              # vigia: abertura (janela modal?) e limite total
         time.sleep(0.5)
-        travou = not saida.with_suffix(".aberto").exists() and time.time() - _inicio(saida) > ABERTURA_S
+        travou = not saida.with_suffix(".aberto").exists() and time.time() - _inicio(saida) > abertura_s
         if travou or time.time() - t0 > LIMITE_S:
             _matar(saida)
             proc.kill()
             proc.wait()
-            raise TimeoutError("SAP2000: " + ("a abertura não terminou em %d s" % ABERTURA_S if travou else
+            raise TimeoutError("SAP2000: " + ("a abertura não terminou em %d s" % abertura_s if travou else
                                               "limite de %d s" % LIMITE_S) + " — a instância própria foi fechada")
     if proc.returncode:
         raise subprocess.CalledProcessError(proc.returncode, cmd)

@@ -132,8 +132,9 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
         if linhas:
             T.append((nome, linhas))
 
+    from nucleo.normas.sobrescritas import codigo_s2k as _codigo_aco       # erros-29: o das sobrescritas
     tab("PROGRAM CONTROL", [_linha(ProgramName="SAP2000", Version="24.0.0", CurrUnits="N, mm, C",
-                                   SteelCode="AISC 360-16")])
+                                   SteelCode=_codigo_aco(m))])
     tab("JOINT COORDINATES", [_linha(Joint=J(j), CoordSys="GLOBAL", CoordType="Cartesian", XorR=p[0], Y=p[1], Z=p[2],
                                      SpecialJt=True) for j, p in sorted(m.juntas.items())])
     from nucleo import sapatas_s2k as _SPS                      # sapata com molas: GDL soltos + JOINT SPRINGS

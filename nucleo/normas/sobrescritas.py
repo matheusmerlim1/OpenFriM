@@ -51,6 +51,7 @@ def ler(m, T: dict, rf, aviso) -> None:
         if por:
             out[cod] = por
     m.sobrescritas_aco = out
+    m.codigo_aco_sap = str(((T.get("PROGRAM CONTROL") or [{}])[0]).get("SteelCode", "") or "")
     for cod, por in out.items():
         ap = set(APLICADOS.get(cod, ())) | (set(SEM_EFEITO) if cod.startswith("AISC 360") else set())
         cont: dict = {}
@@ -105,6 +106,20 @@ def cb_trecho(momentos, a: float, b: float) -> float:
     if Mmax < 1e-9:
         return 1.0
     return min(12.5 * Mmax / (2.5 * Mmax + 3 * v[1] + 4 * v[2] + 3 * v[3]), 3.0)
+
+
+def codigo_s2k(m) -> str:
+    """SteelCode do PROGRAM CONTROL ao gravar o .$2k. O SAP2000 26 só lê a tabela de sobrescritas do código corrente
+    (medido no erros-29: com SteelCode="AISC 360-16" as tabelas da 360-22, ASD 89 e API abrem sem log e se PERDEM):
+    o código lido do arquivo (se as sobrescritas forem dele ou não houver nenhuma); senão o único código das
+    sobrescritas; senão o lido ou a 360-16."""
+    lido = str(getattr(m, "codigo_aco_sap", "") or "")
+    cods = sorted((getattr(m, "sobrescritas_aco", None) or {}).keys())
+    if lido and (lido in cods or not cods):
+        return lido
+    if len(cods) == 1:
+        return cods[0]
+    return lido or "AISC 360-16"
 
 
 def linhas_s2k(m, F) -> list[tuple[str, list[dict]]]:
