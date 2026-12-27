@@ -356,9 +356,9 @@ TABLE:  "LOAD PATTERN DEFINITIONS"
     R = sum(float(x["F3"]) for x in tabela_reacoes(pj.sap, pj.mapa("DEAD"), r.final, "DEAD")) * 1000
     barras = sum(m.secoes[b["secao"]]["Area"] * np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]])
                  for b in m.barras.values()) * m.materiais["A36"]["gama"] * 1.3
-    # SAP2000 26 (o mesmo modelo gravado limpo pelo programa): 13 693,85 N = barras + chapa. Aqui faltam 2,9 N: a mola
-    # pequena de w/θ da membrana (DRILL·E·t, nucleo/areas_lote) vai ao chão e leva parte do peso — pendente (erros-33)
-    assert R == pytest.approx(barras + 8 * 0.01 * 76972.9 * 1.3, rel=3e-4)
+    # SAP2000 26 (o mesmo modelo gravado limpo pelo programa): 13 693,85 N = barras + chapa. Faltavam 2,9 N: a mola de
+    # w/θ da membrana (DRILL·E·t) ia ao chão e levava parte do peso; erros-33: FORA = 1e-8 → 0,0003 N
+    assert R == pytest.approx(barras + 8 * 0.01 * 76972.9 * 1.3, rel=1e-7)
 
 
 def test_combinacoes_aninhadas_expandem_rapido():

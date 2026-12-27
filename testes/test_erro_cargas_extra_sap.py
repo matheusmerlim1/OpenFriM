@@ -9,7 +9,8 @@ no .$2k que o programa abre):
   são resíduo de ~0,005 kN·m nos cantos rotulados (11 % do maior, 0,001 kN·m) — casca × viga no canto, como na laje1;
 - gravh (também X numa viga, Y noutra, X na chapa): as resultantes F1, F2, F3 iguais (< 2e-6 kN); a repartição da
   carga NO PLANO da chapa difere (F1 de um apoio 1,7 %, R3 86 %, M2 25 % do maior): é o giro normal (drilling) da
-  casca — o SAP2000 tem rigidez de drilling real, o programa uma mola pequena (DRILL) — pendente, não é da leitura."""
+  casca — o SAP2000 tem rigidez de drilling real; desde erros-33 (7) o programa usa o giro relativo em BARRAS
+  (test_erro_giro_casca_barras: V3 4,5 → 0,16 %; o resto é a formulação do elemento, não da leitura)."""
 from __future__ import annotations
 
 import json
@@ -57,7 +58,9 @@ def test_gravidade_horizontal_resultantes_iguais(tmp_path):
         assert sum(v[i] for v in of["reacoes"].values()) == pytest.approx(
             sum(v[i] for v in SAP["gravh"]["reacoes"].values()), abs=2e-5)
     d = {k: v for k, (v, _) in diferencas(of, SAP["gravh"]).items()}
-    assert d["reacoes.F3"] < 1e-6 and d["reacoes.F1"] < 0.02 and d["reacoes.F2"] < 0.021    # drilling: pendente
+    # erros-33 (7): giro relativo em BARRAS — num elemento só a repartição F1/F2 fica 2,5/5,6 % (era 1,7/1,9 % com a
+    # mola ao chão); com a área em 12 × 8 (gravhm) 0,009/0,2 % (test_erro_giro_casca_barras)
+    assert d["reacoes.F3"] < 1e-6 and d["reacoes.F1"] < 0.03 and d["reacoes.F2"] < 0.06
 
 
 def test_sem_gravidade_a_carga_nao_existia(tmp_path):

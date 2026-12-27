@@ -26,9 +26,9 @@ def test_leitura_nao_avisa_cantoneira_sem_verificacao():
     _conferir_modelo(M.trelica_l(), avisos.append)
     assert not any("SEM verificação" in a for a in avisos)
     m = M.trelica_l()
-    m.secoes["LA"]["Shape"] = "Tee"
+    m.secoes["LA"]["Shape"] = "General"             # erros-33: o T passou a ser verificado (AISC 360)
     _conferir_modelo(m, avisos.append)
     a = next(a for a in avisos if "SEM verificação" in a)
-    assert "Tee" in a and "cantoneira" in a
+    assert "General" in a and "cantoneira" in a
     assert "angle" in traduzir("barras analisadas mas SEM verificação de norma (só I, U, tubo, tubo retangular, "
-                               "cantoneira e dupla cantoneira): ", "en")
+                               "cantoneira, dupla cantoneira e, na AISC 360, T, barra maciça e dupla U): ", "en")

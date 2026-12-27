@@ -10,7 +10,8 @@ cantos com as translações presas, q = 5 kN/m² (Gravity) + peso próprio (viga
 - "laje1g": a laje1 com a malha de 500 mm do programa — o .$2k leva a AREA AUTO MESH ASSIGNMENTS (Maximum Size);
 - "grav": a laje1 sem peso próprio nem carga de área, com cargas de gravidade (× peso próprio) pela OAPI
   (FrameObj/AreaObj.SetLoadGravity) verticais em 2 vigas e na chapa; as tabelas como o SAP2000 as grava em GRAV_TAB;
-- "gravh": o mesmo com multiplicadores também horizontais (X numa viga, Y noutra, X na chapa).
+- "gravh": o mesmo com multiplicadores também horizontais (X numa viga, Y noutra, X na chapa);
+- "gravhm": o gravh com a malha automática da área em 12 × 8 (giro normal da casca, erros-33).
 Valores em erros33_sap.json (reações, deslocamentos e pontas das barras de C1).
 
     python -P -m testes.bateria_sap_erros33 <saida.json> [caso,…]    (uma instância do SAP2000 por vez)"""
@@ -25,12 +26,13 @@ from testes.bateria_sap_modelos import _base, _combo, _sec
 
 PINO = (True, True, True, False, False, False)
 Q = 0.005                                                       # N/mm²
-CASOS = ("laje1", "laje12", "placa8", "laje1m", "utf1", "laje1g", "grav", "gravh")
+CASOS = ("laje1", "laje12", "placa8", "laje1m", "utf1", "laje1g", "grav", "gravh", "gravhm")
 OAPI = {"laje1m": {"malha_area": [["1", 1, 12, 8, 0.0, 0.0]]},
         "grav": {"gravidade": [["barra", "1", "DEAD", 0, 0, -1], ["barra", "2", "DEAD", 0, 0, -1.5],
                                ["area", "1", "DEAD", 0, 0, -2]]},
         "gravh": {"gravidade": [["barra", "1", "DEAD", 0, 0, -1], ["barra", "3", "DEAD", 0.5, 0, 0],
                                 ["barra", "2", "DEAD", 0, 0.2, -1.5], ["area", "1", "DEAD", 0.3, 0, -2]]}}
+OAPI["gravhm"] = dict(OAPI["gravh"], malha_area=[["1", 1, 12, 8, 0.0, 0.0]])      # gravh com a área em 12 × 8
 
 
 def modelo(nome: str):

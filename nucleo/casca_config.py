@@ -189,8 +189,13 @@ def peso_area(m, k: int, s: dict) -> tuple[float, float]:
 
 def aplicar(m, mod) -> None:
     """Depois da malha (areas_sap._areas_na_malha): em CASCAS, cada elemento recebe espessura, material, formulação
-    e deslocamento da superfície de referência efetivos da sua área. Em BARRAS não mexe em nada."""
-    if not em_cascas(m) or not getattr(mod, "cascas", None):
+    e deslocamento da superfície de referência efetivos da sua área. Em BARRAS só o giro normal relativo."""
+    if not getattr(mod, "cascas", None):
+        return
+    if not em_cascas(m):                              # erros-33: a mola do giro normal presa ao chão segurava a
+        for c in mod.cascas:                          # estrutura (balanço de tubo −14 % no engaste) — relativa
+            if c["tipo"] in ("membrana", "casca"):    # entre os nós do elemento, como na análise em CASCAS
+                c["giro"] = True
         return
     cache: dict = {}
     for c in mod.cascas:
