@@ -110,6 +110,58 @@ def sap_mola_recalque() -> dict:
     return out
 
 
+SISTEMAS = {"CSA": [0.0, 0.0, 0.0, 30.0, 15.0, 10.0], "CSB": [1000.0, 2000.0, 0.0, -40.0, 0.0, 0.0]}
+CARGAS_CS = [(2, "CSA", [5000.0, -3000.0, -20000.0, 1.0e6, 0.0, 2.0e6]), (6, "CSB", [8000.0, 0.0, 0.0, 0.0, 0.0, 0.0])]
+
+
+def carga_sistema(com_cs: bool = True):
+    """Os 4 pilares e vigas do apoio_local() do erros-25 sem eixos de nó (bases engastadas e as de RESTR_LOCAL nos
+    globais) e cargas nodais em sistemas de coordenadas nomeados (SISTEMAS, CARGAS_CS) — com_cs=False: sem elas."""
+    from testes.bateria_sap_erros25 import apoio_local
+    m = apoio_local(False)
+    if com_cs:
+        from nucleo.sistemas_coord import matriz
+        for j, cs, F in CARGAS_CS:
+            M = matriz(*SISTEMAS[cs][3:])
+            m.padroes["P"].nos.append((j, np.concatenate([M @ np.array(F[:3]), M @ np.array(F[3:])])))
+    return m
+
+
+def s2k_carga_sistema(pasta) -> str:
+    """.$2k de carga_sistema(False) + a tabela COORDINATE SYSTEMS e as CARGAS_CS em CoordSys=<nome> (para a leitura)."""
+    from nucleo.edicao.exportar_sap import escrever_s2k
+    from nucleo.sistemas_coord import linhas_s2k
+    m = carga_sistema(False)
+    p = Path(escrever_s2k(m, Path(pasta) / "carga_cs.$2k", limpo=True))
+    linhas = ['TABLE:  "COORDINATE SYSTEMS"'] + ["   " + "   ".join(f"{k}={v}" for k, v in d.items())
+                                                for d in linhas_s2k(SISTEMAS)]
+    linhas += ["", 'TABLE:  "JOINT LOADS - FORCE"'] + [
+        f"   Joint={m.nome_junta(j)}   LoadPat=P   CoordSys={cs}   " + "   ".join(
+            f"{k}={v}" for k, v in zip(("F1", "F2", "F3", "M1", "M2", "M3"), F)) for j, cs, F in CARGAS_CS]
+    txt = p.read_text(encoding="utf-8")
+    i = txt.rindex("END TABLE DATA")
+    p.write_text(txt[:i] + "\n".join(linhas) + "\n\n" + txt[i:], encoding="utf-8")
+    return str(p)
+
+
+def sap_carga_sistema() -> dict:
+    from nucleo.edicao.exportar_sap import escrever_s2k
+    from testes.sap_rodar_norma import rodar
+    from testes.usuarios.sap_comparar import converter
+    m = carga_sistema(False)
+    ops = {"sistemas": SISTEMAS, "carga_no": [[m.nome_junta(j), "P", F, cs] for j, cs, F in CARGAS_CS]}
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        s2k = escrever_s2k(m, t / "s.$2k", limpo=True)
+        (t / "o.json").write_text(json.dumps(ops))
+        T = rodar(s2k, t / "out.json", "nenhum", "ASD", "C1", "", "", str(t / "o.json"))
+    r = converter({"JOINT REACTIONS": T["REACOES"], "JOINT DISPLACEMENTS": T["DESLOC"],
+                   "ELEMENT FORCES - FRAMES": T["FORCAS"]}, ["C1"])
+    out = {k: {n.split("|")[-1]: v for n, v in r[k].items()} for k in ("reacoes", "desloc", "pontas")}
+    out.update(matriz_cs=T.get("MATRIZ_CS"), tabela_cs=T.get("COORD_SYS"), cargas=T.get("JOINT_LOADS"))
+    return out
+
+
 def _sap(nome: str) -> dict:
     from nucleo.edicao.exportar_sap import escrever_s2k
     from testes.sap_rodar_norma import rodar
@@ -125,9 +177,11 @@ def _sap(nome: str) -> dict:
 if __name__ == "__main__":
     saida = Path(sys.argv[1])
     res = json.loads(saida.read_text(encoding="utf-8")) if saida.exists() else {}
-    for nome in (sys.argv[2].split(",") if len(sys.argv) > 2 else [*VARIANTES, "mola_recalque"]):
+    for nome in (sys.argv[2].split(",") if len(sys.argv) > 2 else [*VARIANTES, "mola_recalque", "carga_sistema"]):
         if nome == "mola_recalque":
             res["mola_recalque"] = sap_mola_recalque()
+        elif nome == "carga_sistema":
+            res["carga_sistema"] = sap_carga_sistema()
         else:
             res.setdefault("link_pdelta", {})[nome] = _sap(nome)
         saida.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")

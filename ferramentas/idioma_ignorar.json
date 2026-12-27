@@ -699,6 +699,7 @@
   "nucleo/normas/aisc360_16.py": "^(?:Secao)$",
   "nucleo/origem.py": "^(?:Documento|Opcoes|Papel|Peca)$",
   "nucleo/sap/geometria.py": "^(?:Local)$",
+  "nucleo/sistemas_coord.py": "^(?:Cartesian)$",
   "nucleo/smath/__init__.py": "^(?:Relatorio)$",
   "nucleo/titulos_vista.py": "^(?:Titulo)$",
   "nucleo/trelica_s2k.py": "^(?:Linhas)$",

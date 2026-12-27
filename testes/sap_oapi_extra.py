@@ -9,7 +9,9 @@ JSON de operações (N, mm, graus):
                                                       PropLink.SetLinear + LinkObj.AddByPoint (2 nós, mesmo lugar)
    "matriz_no": ["nó"],                               PointObj.GetTransformationMatrix → T["MATRIZ_NO"]
    "mola_no": {"nó": [[6 k], local]},                PointObj.SetSpring (erros-26; local = eixos do nó)
-   "recalque": [["nó", "padrão", [U1 U2 U3 R1 R2 R3], "Local"|"GLOBAL"]]}   PointObj.SetLoadDispl (erros-26)
+   "recalque": [["nó", "padrão", [U1 U2 U3 R1 R2 R3], "Local"|"GLOBAL"]],   PointObj.SetLoadDispl (erros-26)
+   "sistemas": {"nome": [X, Y, Z, RZ, RY, RX]}}       CoordSys.SetCoordSys (antes das cargas) → T["MATRIZ_CS"],
+                                                      T["COORD_SYS"] (a tabela como o SAP2000 a mostra) — erros-26
 """
 from __future__ import annotations
 
@@ -20,6 +22,16 @@ def aplicar(s, ops_json: str, T: dict) -> None:
     from System import Array, Boolean, Double
     ops = json.loads(ops_json) if ops_json.strip().startswith("{") else json.loads(open(ops_json).read())
     m = s.m
+    T["MATRIZ_CS"] = {}
+    for nome, (x, y, z, rz, ry, rx) in (ops.get("sistemas") or {}).items():
+        _ok(m.CoordSys.SetCoordSys(str(nome), float(x), float(y), float(z), float(rz), float(ry), float(rx)),
+            "SetCoordSys")
+        r = m.CoordSys.GetTransformationMatrix(str(nome), Array[Double]([0.0] * 9))
+        _ok(r[0], "CoordSys.GetTransformationMatrix")
+        T["MATRIZ_CS"][str(nome)] = [float(v) for v in r[1]]
+    if ops.get("sistemas"):
+        s._mapa = None
+        T["COORD_SYS"] = s.tabela("COORDINATE SYSTEMS")
     for no, (a, b, c) in (ops.get("eixos_no") or {}).items():
         _ok(m.PointObj.SetLocalAxes(str(no), float(a), float(b), float(c), s.S.eItemType.Objects), "SetLocalAxes")
     for no, r in (ops.get("restr") or {}).items():
@@ -28,6 +40,9 @@ def aplicar(s, ops_json: str, T: dict) -> None:
     for no, pat, v, cs in ops.get("carga_no") or []:
         _ok(m.PointObj.SetLoadForce(str(no), str(pat), Array[Double]([float(x) for x in v]), False, str(cs),
                                     s.S.eItemType.Objects)[0], "SetLoadForce")
+    if ops.get("sistemas"):                                # como o SAP2000 grava as cargas no sistema (erros-26)
+        s._mapa = None
+        T["JOINT_LOADS"] = s.tabela("JOINT LOADS - FORCE")
     for no, (k, local) in (ops.get("mola_no") or {}).items():
         r = m.PointObj.SetSpring(str(no), Array[Double]([float(x) for x in k]), s.S.eItemType.Objects, bool(local),
                                  True)

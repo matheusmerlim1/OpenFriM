@@ -200,8 +200,10 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
               f"não são gerados pelo programa — ficam só com as cargas atribuídas à mão: {', '.join(auto[:6])}"
               f"{'…' if len(auto) > 6 else ''}")
     jl = T.get("JOINT LOADS - FORCE", [])
+    from nucleo import sistemas_coord as _SC                      # sistemas nomeados (erros-26)
+    sis = _SC.ler(T) if jl else {}
     for cs in dict.fromkeys(r.get("CoordSys", "GLOBAL") for r in jl):   # cada sistema uma vez, na ordem (rodada 8)
-        if str(cs).upper() not in ("GLOBAL", "LOCAL"):          # Local = eixos do nó (erros-25)
+        if str(cs).upper() not in ("GLOBAL", "LOCAL", *sis):    # cilíndrico/esférico ou sem definição
             aviso(f"carga nodal em sistema {cs} lida como global")
     if jl:                                       # em lote (18/dez, 100 mil no modelo grande): as mesmas contas
         FF = np.array([[float(g("F1", 0.0)), float(g("F2", 0.0)), float(g("F3", 0.0)), float(g("M1", 0.0)),
@@ -210,8 +212,11 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
         FF[:, 3:] *= fF * fL
         for r, F in zip(jl, FF):
             j = rj(r["Joint"])
-            if m.eixos_no and str(r.get("CoordSys", "GLOBAL")).upper() == "LOCAL":
+            cs = str(r.get("CoordSys", "GLOBAL")).upper()
+            if m.eixos_no and cs == "LOCAL":
                 F = _AL.para_global(m, j, F, "Local")
+            elif cs in sis:
+                F = _SC.para_global(sis, cs, F)
             m.padroes[r["LoadPat"]].nos.append((j, F.copy()))
     for r in T.get("FRAME LOADS - DISTRIBUTED", []):
         f = rf(r["Frame"])
