@@ -95,3 +95,43 @@ def test_sem_tabela_sem_aviso(tmp_path):
     m2 = ler_sap(escrever_s2k(B.modelo(), tmp_path / "m.$2k"))
     assert m2.sobrescritas_aco == {}
     assert not any("sobrescritas" in a for a in m2.avisos)
+
+
+ASD = {17: "XLMajor", 18: "XLMinor", 19: "XKMajor", 20: "XKMinor", 21: "CmMajor", 22: "CmMinor", 23: "Cb"}
+
+
+@pytest.mark.parametrize("caso,norma,cod", [("asd89", "AISC ASD 1989", "AISC-ASD89"),
+                                            ("api", "API RP 2A-WSD", "API RP2A-WSD2014"),
+                                            ("asd89_sem", "AISC ASD 1989", "AISC-ASD89")])
+def test_asd89_api_iguais_ao_sap(tmp_path, caso, norma, cod):
+    """ASD 89 / API (itens 17–23 da SetOverwrite): XL e XK substituem (XLMinor também na FLT: viga 5 sai de
+    BENDING 0,5552 para H2-1 0,4992), Cb e Cm sobrescritos. Fa, Fb33, K e razões iguais ao SAP2000."""
+    from nucleo.edicao.exportar_sap import escrever_s2k
+    from nucleo.projeto import Projeto
+    m = B.modelo()
+    if not caso.endswith("_sem"):
+        por: dict = {}
+        for f, it, v in B.OW_ASD:
+            por.setdefault(f, {})[ASD[it]] = v
+        m.sobrescritas_aco = {cod: por}
+    pj = Projeto.abrir(escrever_s2k(m, tmp_path / "m.$2k"), tmp_path / "t")
+    res = {pj.sap.nome_barra(f): r for f, r in pj.verificar_aisc("1a", motor="interno", norma=norma, metodo="ASD",
+                                                                  combos=["C1"]).items()}
+    for f, s in SAP[caso].items():
+        r = res[f]
+        assert r["razao"] == pytest.approx(s["TotalRatio"], abs=2e-5), f
+        d = r["detalhes"]
+        assert d["Fa"] == pytest.approx(s["Fa"], abs=1e-3), f          # SAP2000: 3 casas (MPa)
+        assert d["Fbx"] == pytest.approx(s["FbMajor"], abs=1e-3), f
+        assert d["Kx"] == pytest.approx(s["XKMajor"] * B_XL(caso, f, 17), rel=1e-4), f
+        if B_XL(caso, f, 21) != 1.0:                 # Cm33 sobrescrito (barras 2 e 3)
+            assert d["Cm"] == pytest.approx(s["CmMajor"]), f
+        if B_XL(caso, f, 23) != 1.0:                 # Cb sobrescrito (barras 3 e 6)
+            assert d["Cb"] == pytest.approx(s["Cb"]), f
+
+
+def B_XL(caso, f, item) -> float:
+    """XLMajor sobrescrito da barra (o Kx do programa = K × XL)."""
+    if caso.endswith("_sem"):
+        return 1.0
+    return next((v for b, it, v in B.OW_ASD if b == int(f) and it == item), 1.0)

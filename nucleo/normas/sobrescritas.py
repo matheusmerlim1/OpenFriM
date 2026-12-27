@@ -16,9 +16,11 @@ Conferido no SAP2000 26 (sobrescritas pela OAPI, DesignSteel.AISC360_16.SetOverw
 from __future__ import annotations
 
 PREFIXO = "OVERWRITES - STEEL DESIGN - "
-CODIGO = {"AISC 360-16": "AISC 360-16", "AISC 360-22": "AISC 360-22"}     # norma do programa → código do SAP2000
-APLICADOS = {"AISC 360-16": ("XLMajor", "XLMinor", "XLLTB", "K2Major", "K2Minor", "KLTB", "Cb"),
-             "AISC 360-22": ("XLMajor", "XLMinor", "XLLTB", "K2Major", "K2Minor", "KLTB", "Cb")}
+CODIGO = {"AISC 360-16": "AISC 360-16", "AISC 360-22": "AISC 360-22",     # norma do programa → código do SAP2000
+          "AISC ASD 1989": "AISC-ASD89", "API RP 2A-WSD": "API RP2A-WSD2014"}
+_360 = ("XLMajor", "XLMinor", "XLLTB", "K2Major", "K2Minor", "KLTB", "Cb")
+_ASD = ("XLMajor", "XLMinor", "XKMajor", "XKMinor", "CmMajor", "CmMinor", "Cb")
+APLICADOS = {"AISC 360-16": _360, "AISC 360-22": _360, "AISC-ASD89": _ASD, "API RP2A-WSD2014": _ASD}
 SEM_EFEITO = ("K1Major", "K1Minor", "CmMajor", "CmMinor")   # AISC 360: só no B1 (= 1 no SAP2000), razão igual
 CHAVE = ("Frame", "DesignSect")
 
@@ -50,7 +52,7 @@ def ler(m, T: dict, rf, aviso) -> None:
             out[cod] = por
     m.sobrescritas_aco = out
     for cod, por in out.items():
-        ap = set(APLICADOS.get(cod, ())) | (set(SEM_EFEITO) if cod in APLICADOS else set())
+        ap = set(APLICADOS.get(cod, ())) | (set(SEM_EFEITO) if cod.startswith("AISC 360") else set())
         cont: dict = {}
         for vals in por.values():
             for k in vals:
@@ -62,21 +64,25 @@ def ler(m, T: dict, rf, aviso) -> None:
                   f"podem diferir das do SAP2000: {lista}")
         if cod in APLICADOS:
             aviso(f"sobrescritas do dimensionamento de aço do SAP2000 ({cod}) em {len(por)} barra(s) aplicadas na "
-                  f"verificação por essa norma (comprimentos destravados, K e Cb)")
+                  f"verificação por essa norma: {', '.join(APLICADOS[cod])}")
 
 
 def da_barra(m, norma: str, f) -> dict:
     """{campo: valor} aplicáveis à barra f na norma do programa ({} sem sobrescrita)."""
     cod = CODIGO.get(norma)
     vals = ((getattr(m, "sobrescritas_aco", None) or {}).get(cod) or {}).get(f) or {}
-    return {k: float(v) for k, v in vals.items() if k in APLICADOS.get(norma, ())}
+    return {k: float(v) for k, v in vals.items() if k in APLICADOS.get(cod, ())}
 
 
-def fatores(ow: dict, k: tuple) -> tuple:
-    """(kx, ky, kz) do programa com as sobrescritas: XL* substituem, K2*/KLTB multiplicam."""
+def fatores(ow: dict, k: tuple, kk: tuple = (1.0, 1.0), asd: bool = False) -> tuple:
+    """(kx, ky, kz) com as sobrescritas; k = comprimentos destravados ÷ L do programa, kk = (K33, K22) do ábaco (ASD 89
+    / API). XL* e XK* substituem; K2*/KLTB (AISC 360) multiplicam. Na ASD 89/API (asd, sem XLLTB) o XLMinor é também
+    o da FLT — medido no SAP2000 26: viga com XLMinor 0,5 → Fb33 109,2 → 148,9 MPa."""
     kx, ky, kz = k
-    kx, ky, kz = ow.get("XLMajor", kx), ow.get("XLMinor", ky), ow.get("XLLTB", kz)
-    return kx * ow.get("K2Major", 1.0), ky * ow.get("K2Minor", 1.0), kz * ow.get("KLTB", 1.0)
+    kx, ky = ow.get("XLMajor", kx), ow.get("XLMinor", ky)
+    kz = ow.get("XLMinor", kz) if asd else ow.get("XLLTB", kz)
+    k33, k22 = ow.get("XKMajor", kk[0]), ow.get("XKMinor", kk[1])
+    return kx * k33 * ow.get("K2Major", 1.0), ky * k22 * ow.get("K2Minor", 1.0), kz * ow.get("KLTB", 1.0)
 
 
 def cb_da_secao(sec, momentos, L: float, cb) -> float:

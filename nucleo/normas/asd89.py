@@ -286,12 +286,13 @@ def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estaco
         k = 4 / 3 if combo in combos_13 else 1.0
         cmx, cmy = (cm, cm) if api else cm_eixos([p["x"] for p in pts], [p["M3"] for p in pts],
                                                  [p["M2"] for p in pts], cm)
+        cmx, cmy = (c or d for c, d in zip(sec.cm_fixo, (cmx, cmy)))     # sobrescritas do SAP2000 (erros-28)
         if sec.forma == "Pipe" and not sec.conjunto:
             cmx = cmy = max(cmx, cmy)                    # momento resultante: um Cm só
         if tubo_api_:
             Fbx, eq_x, Cb = Fb_tubo, eq_tubo, 1.0
         else:
-            Cb = _cb_asd(pts)
+            Cb = sec.cb_fixo or _cb_asd(pts)
             Fbx, eq_x = fb_x_asd(sec, E, Fy, sec.kz * L, Cb)
         for p in pts:
             P = p["P"]
@@ -343,6 +344,7 @@ def preparar_lote(sec: Secao, E, nu, Fy, L, metodo: str = "", combos_13=(), cm: 
         cmx, cmy, Cb = cm_cb_listas(xs, m3s, m2s, cm, not pipe) if t is None else t
         if api:                                          # API RP 2A: o Cm da opção sempre
             cmx = cmy = cm
+        cmx, cmy, Cb = sec.cm_fixo[0] or cmx, sec.cm_fixo[1] or cmy, sec.cb_fixo or Cb    # sobrescritas (erros-28)
         k = 4 / 3 if combo in combos_13 else 1.0
         if pipe:                                         # Fbx sem Cb; momento resultante: um Cm só
             if not sec.conjunto:

@@ -241,16 +241,18 @@ def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> 
         L = float(np.linalg.norm(sap.juntas[b["j"]] - sap.juntas[b["i"]]))
         kx, ky, kz = ks.get(f, (1.0, 1.0, 1.0))
         k33, k22 = kk.get(f, (1.0, 1.0))
-        k = (kx * k33, ky * k22, kz)
         ow = SO.da_barra(sap, norma, f)              # sobrescritas do SAP2000 (erros-28)
-        cbo = (ow.get("Cb", 0.0), ow["XLLTB"] if 0 < ow.get("XLLTB", 1.0) < 1 else 1.0)
-        k = tuple(round(x, 6) for x in (SO.fatores(ow, k) if ow else k))
+        cbo = (ow.get("Cb", 0.0), ow["XLLTB"] if 0 < ow.get("XLLTB", 1.0) < 1 else 1.0,
+               ow.get("CmMajor", 0.0), ow.get("CmMinor", 0.0))
+        k = SO.fatores(ow, (kx, ky, kz), (k33, k22), norma in NORMAS_K) if ow else (kx * k33, ky * k22, kz)
+        k = tuple(round(x, 6) for x in k)
         if (b["secao"], k, cbo) not in secs:         # uma Secao por seção e fatores (ids iguais no lote)
             base = secs.get(b["secao"]) or Secao.do_sap(de_projeto(s, b["secao"]))
             if b["secao"] not in secs and fora_do_sap(s, b["secao"]):
                 fora.add(b["secao"])                 # mesa inclinada/cartola/telha: catálogo, com aviso (24/dez)
             secs.setdefault(b["secao"], base)
-            secs[(b["secao"], k, cbo)] = replace(base, kx=k[0], ky=k[1], kz=k[2], cb_fixo=cbo[0], xl_cb=cbo[1])
+            secs[(b["secao"], k, cbo)] = replace(base, kx=k[0], ky=k[1], kz=k[2], cb_fixo=cbo[0], xl_cb=cbo[1],
+                                                   cm_fixo=cbo[2:])
         itens.append((secs[(b["secao"], k, cbo)], mat["E"], mat["nu"], mat["Fy"], L, f))
         info.append((f, b["secao"], L))
         if ow:

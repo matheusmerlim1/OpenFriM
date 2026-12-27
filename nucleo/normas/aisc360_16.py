@@ -61,6 +61,7 @@ class Secao:
     cw_mesas: bool = False     # perfil S da AISC16M: Cw do r_ts pelas mesas retangulares (cw_flt, erros-21)
     cb_fixo: float = 0.0       # Cb sobrescrito no SAP2000; xl_cb: XLLTB < 1 sobrescrito (nucleo/normas/sobrescritas)
     xl_cb: float = 1.0
+    cm_fixo: tuple = (0.0, 0.0)  # (Cm33, Cm22) sobrescritos (ASD 89 / API; 0 = do programa)
 
     @property
     def rx(self):

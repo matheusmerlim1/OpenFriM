@@ -100,9 +100,17 @@ def overwrites(s, ops_json: str, codigo: str, T: dict) -> None:
     """Sobrescritas do dimensionamento de aço pela OAPI (o código já escolhido): item da tabela de SetOverwrite do
     SAP2000 (ex.: AISC 360-16: 18–20 = XLMajor/XLMinor/XLLTB, 21–25 = K1/K2/KLTB, 26–27 = Cm, 28 = Cb)."""
     ops = json.loads(ops_json) if ops_json.strip().startswith("{") else json.loads(open(ops_json).read())
+    ds = getattr(s.m.DesignSteel, INTERFACE_ACO[codigo])
+    if ops.get("sondar_overwrite"):                    # item da OAPI → campo da tabela (valor 0,5 + item/1000)
+        f, i0, i1 = ops["sondar_overwrite"]
+        T["SONDA"] = {}
+        for it in range(int(i0), int(i1) + 1):
+            T["SONDA"][it] = int(ds.SetOverwrite(str(f), it, 0.5 + it / 1000, s.S.eItemType.Objects))
+        s._mapa = None
+        T["OVERWRITES"] = {k: s.tabela(k) for k in s._chaves() if k.startswith("OVERWRITES - STEEL")}
+        return
     if not ops.get("overwrite_aco"):
         return
-    ds = getattr(s.m.DesignSteel, INTERFACE_ACO[codigo])
     for f, item, v in ops["overwrite_aco"]:
         _ok(ds.SetOverwrite(str(f), int(item), float(v), s.S.eItemType.Objects), "DesignSteel.SetOverwrite")
     s._mapa = None

@@ -14,7 +14,9 @@ from pathlib import Path
 OW_360 = [(1, 18, 0.7), (1, 19, 0.6), (1, 23, 1.4), (1, 24, 1.2),       # XLMajor, XLMinor, K2Major, K2Minor
           (3, 21, 1.5), (3, 22, 1.3), (3, 28, 1.6), (3, 26, 0.6),       # K1Major, K1Minor, Cb, CmMajor
           (5, 20, 0.5), (5, 25, 1.3), (6, 28, 2.0), (6, 27, 0.7)]       # XLLTB, KLTB, Cb, CmMinor
-
+# AISC-ASD89 e API RP2A-WSD2014 (sondado: 17/18 = XLMajor/XLMinor, 19/20 = XKMajor/XKMinor, 21/22 = Cm, 23 = Cb)
+OW_ASD = [(1, 17, 0.7), (1, 18, 0.6), (1, 19, 1.4), (1, 20, 1.2), (2, 21, 0.4), (2, 22, 0.5),
+          (3, 21, 0.6), (3, 23, 1.6), (5, 18, 0.5), (6, 23, 2.0), (6, 22, 0.7), (4, 19, 0.8)]
 
 XLLTB = (0.5, 0.4, 0.3, 0.7)          # vigas()/OW_VIGAS: Cb do trecho destravado (XLLTB < 1)
 OW_VIGAS = [(k + 1, 20, v) for k, v in enumerate(XLLTB)]
@@ -77,6 +79,6 @@ if __name__ == "__main__":
         if n.endswith("_vigas"):
             out[n] = sap(cod, OW_VIGAS, "vigas")
         else:
-            out[n] = sap(cod, [] if n.endswith("_sem") else OW_360)
+            out[n] = sap(cod, [] if n.endswith("_sem") else OW_360 if n.startswith("360") else OW_ASD)
         saida.write_text(json.dumps(out, ensure_ascii=False, indent=0), encoding="utf-8")
         print(n, "ok", flush=True)
