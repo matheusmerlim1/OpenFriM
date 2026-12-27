@@ -196,14 +196,14 @@ def _k_casca(xyz, E: float, nu: float, t: float, tipo: str = "casca") -> np.ndar
 
 
 def tensoes(xyz, d, E: float, nu: float, t: float, tipo: str = "casca", e0: float = 0.0, dkq: bool = False,
-            Dm=None, Db=None) -> dict:
+            Dm=None, Db=None, eps_m=None) -> dict:
     """Tensões no centro do elemento (MPa) a partir dos deslocamentos globais dos 4 nós (4, 6):
     membrana σ11, σ22, σ12; flexão M11, M22, M12 (N·mm/mm); von Mises e normal no topo, no fundo, no meio
     (só membrana) e o pior das faces (vm, normal). e0 = α·ΔT da área (erros-35): σ = D·(ε − e0·[1, 1, 0]);
     dkq = placa DKQ do Shell-Thin (nucleo/casca_dkq): a curvatura do centro com os incrementos dos lados.
     Dm (3, 3): tensão por deformação da membrana nos eixos do elemento com os modificadores da área (erros-36: o
     SAP2000 dá F11..F12 e S11..S12 com a D modificada); σ = Dm·(ε − e0·[1, 1, 0]). Db (3, 3): D de flexão
-    modificada (m11, m22, m12 — DKQ, erros-36)."""
+    modificada (m11, m22, m12 — DKQ, erros-36). eps_m (3,): ε de membrana dada (casca_giro.deformacao_media)."""
     xy, R = _local(xyz)
     d = np.asarray(d, float)
     dl = np.array([np.r_[R @ v[:3], R @ v[3:]] for v in d])
@@ -211,6 +211,8 @@ def tensoes(xyz, d, E: float, nu: float, t: float, tipo: str = "casca", e0: floa
     out = {"s11": 0.0, "s22": 0.0, "s12": 0.0, "m11": 0.0, "m22": 0.0, "m12": 0.0}
     if tipo in ("membrana", "casca"):
         eps = np.array([dx[0] @ dl[:, 0], dx[1] @ dl[:, 1], dx[1] @ dl[:, 0] + dx[0] @ dl[:, 1]])
+        if eps_m is not None:                         # erros-36: a média dos Gauss com o giro (casca_giro)
+            eps = np.asarray(eps_m, float)
         if Dm is not None:
             sig = np.asarray(Dm, float) @ (eps - np.array([e0, e0, 0.0]))
         else:

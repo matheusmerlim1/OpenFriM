@@ -24,7 +24,8 @@ def _rodar(nome, tmp_path):
     mod, ang = TENS.get(nome, ([1.0] * 8 + [0.3, 0.5], 0.0))
     m, ids = modelo_tens(nome)
     a = m.areas[list(m.areas)[0]]
-    a["mod"] = list(mod)
+    if mod:
+        a["mod"] = list(mod)
     if ang:
         a["ang"] = ang
     pj = Projeto.abrir(escrever_s2k(m, tmp_path / "m.$2k"), tmp_path / "t")
@@ -49,13 +50,16 @@ def _sap(nome):
             [np.mean([x[k] for x in F]) for k in ("M11", "M22", "M12")])
 
 
-@pytest.mark.parametrize("nome", ["tens_mod", "tens_mod_ang", "tens_flex"])
+@pytest.mark.parametrize("nome", ["tens_mod", "tens_mod_ang", "tens_flex", "tens_quad"])
 def test_forcas_e_deslocamentos_iguais_aos_do_sap2000(nome, tmp_path):
+    """tens_quad (sem modificador, quadrilátero torto): a membrana como o SAP2000 = média dos pontos de Gauss do campo
+    com os giros (sem a bolha) — o centro do Q4 dava σ11 12 % acima; eixos do elemento (1º lado) girados para X."""
     from testes.bateria_sap_erros36 import TENS
     pj, ids, r = _rodar(nome, tmp_path)
     assert not any("modificadores" in str(a) for a in pj.sap.avisos)        # Thin: m11..m12 usados, v13/v23 sem efeito
     cs = pj.cascas("DEAD", r)
-    sig, mom = _area([float(cs[k][0]) for k in CH], TENS[nome][1])
+    ang = TENS[nome][1] - (math.degrees(math.atan2(500.0, 6000.0)) if nome == "tens_quad" else 0.0)
+    sig, mom = _area([float(cs[k][0]) for k in CH], ang)
     ss, ms = _sap(nome)
     assert sig == pytest.approx(ss, abs=2e-3)               # F do SAP2000 com 2 casas (N/mm) ÷ t
     assert mom == pytest.approx(ms, abs=0.02)
@@ -65,10 +69,12 @@ def test_forcas_e_deslocamentos_iguais_aos_do_sap2000(nome, tmp_path):
         assert of[pj.sap.nome_junta(i)] == pytest.approx(SAP[nome]["desloc"][str(k)], abs=2e-6, rel=1e-5)
 
 
-def test_lote_igual_ao_elemento_com_modificador(tmp_path):
-    """casca_tensoes (o lote do desenho) leva os elementos com modificador pela conta um a um: = Projeto.cascas."""
+@pytest.mark.parametrize("nome", ["tens_mod_ang", "tens_quad"])
+def test_lote_igual_ao_elemento(nome, tmp_path):
+    """casca_tensoes (o lote do desenho) = Projeto.cascas (elemento a elemento) bit a bit: com modificador (um a um) e
+    a média dos Gauss com o giro (no lote)."""
     from nucleo.casca_tensoes import cascas
-    pj, _, r = _rodar("tens_mod_ang", tmp_path)
+    pj, _, r = _rodar(nome, tmp_path)
     a, b = pj.cascas("DEAD", r), cascas(pj, "DEAD", r)
     for k in CH + ("vm",):
         assert float(a[k][0]) == float(b[k][0])

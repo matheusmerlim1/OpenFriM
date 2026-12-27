@@ -113,6 +113,24 @@ def k_elemento(xyz, c: dict) -> np.ndarray:
     return K
 
 
+def eps_membrana(xyz, d):
+    """ε de membrana do elemento com giro (casca_giro.deformacao_media, como o SAP2000); None se degenerado."""
+    if len(xyz) != 4:
+        return None
+    xy, R = AE._local(np.asarray(xyz, float))
+    d = np.asarray(d, float)
+    u = np.empty(12)
+    for k in range(4):
+        u[3 * k:3 * k + 2] = (R @ d[k, :3])[:2]
+        u[3 * k + 2] = (R @ d[k, 3:])[2]
+    with np.errstate(all="ignore"):
+        try:
+            e = CG.deformacao_media(xy[None], u[None])[0]
+        except np.linalg.LinAlgError:
+            return None
+    return e if np.isfinite(e).all() else None
+
+
 def d_flexao(xyz, c: dict):
     """D de flexão (3, 3) nos eixos do elemento com os modificadores m11, m22, m12 da área (c["modf"] = (m11, m22,
     m12, eixo 1 da área nos eixos da malha) — erros-36, medido no SAP2000 26 na placa DKQ do Shell-Thin
@@ -138,12 +156,15 @@ def tensoes(xyz, d, c: dict, e0: float = 0.0) -> dict:
     d = np.asarray(d, float)
     if c.get("exc"):
         d = (transformacao(xyz, c["exc"]) @ d.reshape(-1)).reshape(d.shape)
-    Dm = None
-    if c.get("mod") and c["tipo"] in ("membrana", "casca"):        # erros-36: tensões com a D modificada
-        mod = mods_locais([c["mod"]], AE._local(np.asarray(xyz, float))[1][None])
-        Dm = CG.d_modificada(c["E"], c["nu"], c["t"], mod)[0][0] / c["t"]
+    Dm = em = None
+    if c["tipo"] in ("membrana", "casca"):
+        mod = mods_locais([c["mod"]], AE._local(np.asarray(xyz, float))[1][None]) if c.get("mod") else None
+        if mod is not None:                                         # erros-36: tensões com a D modificada
+            Dm = CG.d_modificada(c["E"], c["nu"], c["t"], mod)[0][0] / c["t"]
+        if c.get("giro"):                                           # erros-36: média dos Gauss com o giro
+            em = eps_membrana(xyz, d)
     out = AE.tensoes(xyz, d, c["E"], c["nu"], c["t"], c["tipo"], e0, bool(c.get("dkq")), Dm,
-                     d_flexao(xyz, c) if c.get("dkq") else None)
+                     d_flexao(xyz, c) if c.get("dkq") else None, em)
     if c.get("inv"):
         for a in ("vm", "normal"):
             out[f"{a}_topo"], out[f"{a}_fundo"] = out[f"{a}_fundo"], out[f"{a}_topo"]

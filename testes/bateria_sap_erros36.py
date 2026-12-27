@@ -4,6 +4,7 @@ Casos (quadrado de 1 m de um elemento, Shell-Thin — placa DKQ = SAP2000, erros
 - "tens_mod": modificadores de membrana (f11 .5, f22 .7, f12 .3), nós 1 e 4 presos, Fx 10 kN + Fz 1 kN no nó 2,
   Fy 10 kN − Fz 0,5 kN no nó 3 → deslocamentos, ELEMENT FORCES / ELEMENT STRESSES - AREA SHELLS;
 - "tens_mod_ang": o mesmo com o eixo local da área girado de 30° (AreaObj.SetLocalAxes);
+- "tens_quad": o tens_mod sem modificadores no quadrilátero torto (erros34 "quad") — média dos Gauss × centro;
 - "tens_flex": os 10 modificadores de erros-34 (MOD: flexão m11 .4, m22 .6, m12 .8, v13 .9, v23 .2);
 - "placa_fina_mod" / "placa_fina_mod_ang" / "placa_fina_ang": K 12 × 12 de placa Shell-Thin (U3, R1, R2 por nó) com
   MOD, com MOD e 30°, e só com 30°;
@@ -32,14 +33,14 @@ ANG = 30.0
 DESL = ("U1", "U2", "U3", "R1", "R2", "R3")
 TENSOES = "ELEMENT STRESSES - AREA SHELLS"
 FORCAS = "ELEMENT FORCES - AREA SHELLS"
-TENS = {"tens_mod": (MEMB, 0.0), "tens_mod_ang": (MEMB, ANG), "tens_flex": (MOD, 0.0)}
+TENS = {"tens_mod": (MEMB, 0.0), "tens_mod_ang": (MEMB, ANG), "tens_flex": (MOD, 0.0), "tens_quad": (None, 0.0)}
 OUTROS = {"peso_mod": ([1.0] * 8 + [0.3, 0.5], 0.0), "grav_mod": ([1.0] * 9 + [0.5], 0.0), "temp_mod": (MEMB, 0.0)}
 PLACAS = {"placa_fina_mod": (MOD, 0.0), "placa_fina_mod_ang": (MOD, ANG), "placa_fina_ang": (None, ANG)}
 
 
 def modelo_tens(nome: str):
     """O modelo do caso tens_* (sem o ângulo, que vai pela OAPI; o teste do programa usa o mesmo)."""
-    m, ids = modelo("quadrado", [])
+    m, ids = modelo("quad" if nome == "tens_quad" else "quadrado", [])
     m.secoes_area["CH"]["sap_tipo"] = "Shell-Thin"
     if nome == "ang_s2k":
         m, ids = modelo_tens("tens_mod_ang")

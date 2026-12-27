@@ -127,3 +127,24 @@ def trocar_membrana(Kl: np.ndarray, Km: np.ndarray) -> np.ndarray:
     Kl[..., :, I3] = 0.0
     Kl[..., I3[:, None], I3[None, :]] = Km
     return Kl
+
+
+def deformacao_media(xy, u) -> np.ndarray:
+    """ε (m, 3) de membrana como o SAP2000 a mostra (erros-36): a média SIMPLES dos 4 pontos de Gauss (o SAP2000
+    extrapola os pontos de Gauss aos nós; a média dos nós é a deles) do campo bilinear + giros de Allman com a média
+    retirada, SEM a bolha (medido: com a bolha o F22 do quadrilátero torto saía 4 % acima; sem ela F11, F22 de cada
+    nó iguais aos do SAP2000 a 2 casas). xy (m, 4, 2) eixos locais; u (m, 12) = (u, v, θz) por nó. No quadrilátero
+    torto o centro do Q4 dava 12 % a mais no σ11 (bateria_sap_erros36 "tens_quad"). Em pilha: o elemento um a um e o
+    lote fazem as mesmas contas."""
+    xy = np.ascontiguousarray(xy, float)
+    Cx, Cy = _allman(xy)
+    pts = [_campos(xy, Cx, Cy, r, s) for r, s in _PONTOS]
+    soma = sum(det for _, _, det in pts)
+    media = sum(B[:, :, 2:12:3] * det[:, None, None] for B, _, det in pts) / soma[:, None, None]
+    u = np.ascontiguousarray(u, float)[:, :, None]
+    e = np.zeros((len(xy), 3))
+    for B, _, _ in pts:
+        Bu = np.ascontiguousarray(B[:, :, :12])
+        Bu[:, :, 2::3] -= media
+        e += (Bu @ u)[..., 0]
+    return e / 4.0
