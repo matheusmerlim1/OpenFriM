@@ -66,3 +66,28 @@ def test_tamanho_e_docstring(arq):
     txt = (RAIZ / arq).read_text(encoding="utf-8")
     assert len(txt.splitlines()) <= 300 and max(len(x) for x in txt.splitlines()) <= 120
     assert ast.get_docstring(ast.parse(txt))
+
+
+def _funcoes(txt: str) -> dict:
+    return {n.name: ast.dump(n) for n in ast.parse(txt).body if isinstance(n, ast.FunctionDef)}
+
+
+def test_cache_disco_base_mesmo_codigo_e_mesmos_objetos():
+    """nucleo/cache_disco.py (363) → cache_disco + cache_disco_base: as funções sem nome trocado pelos testes
+    (monkeypatch de LIMITE_MB, PEQUENO_BARRAS, ler, pasta, chave_modelo, separar_guardadas continua valendo: essas
+    ficaram em cache_disco)."""
+    from nucleo import cache_disco as CD
+    from nucleo import cache_disco_base as CB
+    antes = _funcoes(_antes("nucleo/cache_disco.py"))
+    fica = _funcoes((RAIZ / "nucleo/cache_disco.py").read_text(encoding="utf-8"))
+    foi = _funcoes((RAIZ / "nucleo/cache_disco_base.py").read_text(encoding="utf-8"))
+    assert set(fica) | set(foi) == set(antes) and not set(fica) & set(foi)
+    for nome, d in {**fica, **foi}.items():
+        assert d == antes[nome], nome
+    for nome in (*foi, "SO_TEXTO", "FICA", "_codigo"):
+        assert getattr(CD, nome) is getattr(CB, nome), nome
+    trocados = {"LIMITE_MB", "PEQUENO_BARRAS", "ler", "pasta", "chave_modelo", "separar_guardadas"}
+    for nome in foi:                                     # nada movido lê um nome que os testes trocam em CD
+        n = next(x for x in ast.parse((RAIZ / "nucleo/cache_disco_base.py").read_text(encoding="utf-8")).body
+                 if isinstance(x, ast.FunctionDef) and x.name == nome)
+        assert not {x.id for x in ast.walk(n) if isinstance(x, ast.Name)} & trocados, nome
