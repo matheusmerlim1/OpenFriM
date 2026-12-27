@@ -21,6 +21,7 @@ def _spd(n=40, seed=3):
 class _Contando:
     def __init__(self, A):
         self.A, self.n = A, 0
+        self.shape = A.shape                 # r51: lu_simetrica lê A.shape (a K não fica com a fatoração)
 
     def __matmul__(self, x):
         self.n += 1
