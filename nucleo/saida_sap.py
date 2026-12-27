@@ -14,6 +14,7 @@ from nucleo.sap.geometria import centro_cisalhamento_u
 from nucleo.sap.modelo_sap import gira_180
 from nucleo.links_mola import reacao as reacao_chao
 from nucleo.sapatas_molas import reacao
+from nucleo.apoio_local import eixos, no_reacao, para_local
 
 
 def mastan_para_sap6(v: np.ndarray) -> np.ndarray:
@@ -21,21 +22,24 @@ def mastan_para_sap6(v: np.ndarray) -> np.ndarray:
 
 
 def tabela_deslocamentos(msap, mapa, res, caso: str) -> list[dict]:
+    """Nos eixos globais; nó com eixos locais (erros-25), nos eixos dele, como o SAP2000."""
     lin = []
     for j in sorted(msap.juntas):
-        d = mastan_para_sap6(res.desloc[mapa["juntas"][j] - 1])
+        d = para_local(eixos(msap, j), mastan_para_sap6(res.desloc[mapa["juntas"][j] - 1]))
         lin.append(dict(Joint=j, OutputCase=caso, U1=d[0], U2=d[1], U3=d[2], R1=d[3], R2=d[4], R3=d[5]))
     return lin
 
 
 def tabela_reacoes(msap, mapa, res, caso: str) -> list[dict]:
+    """Reações nos eixos globais; apoio nos eixos locais do nó (erros-25): a do nó auxiliar, nos eixos do nó."""
     lin = []
     from nucleo.molas_no import juntas_reacao
     R = res.reacoes                                 # uma leitura (guardadas compactas: nucleo/reacoes_esparsas)
     for j in juntas_reacao(msap):                   # apoios e nós com mola (erros-15), como o SAP2000
         n = mapa["juntas"][j]
-        r = reacao(mapa, n, R[n - 1], res.desloc[n - 1])                               # + molas das sapatas
+        r = reacao(mapa, n, R[no_reacao(mapa, n) - 1], res.desloc[n - 1])             # + molas das sapatas
         r = mastan_para_sap6(reacao_chao(mapa, n, r, res.desloc))                     # + molas dos links (chão)
+        r = para_local(eixos(msap, j), r)
         lin.append(dict(Joint=j, OutputCase=caso, F1=r[0] / 1e3, F2=r[1] / 1e3, F3=r[2] / 1e3,
                         M1=r[3] / 1e6, M2=r[4] / 1e6, M3=r[5] / 1e6))
     return lin

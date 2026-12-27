@@ -1,6 +1,8 @@
 {
  "exato": {},
  "modelos": {
-  "{}: o modelo tem apoio nos eixos locais do nó ou link de comprimento nulo com mola entre dois nós — rodado no solver interno": "{0}: the model has a support in the joint local axes or a zero-length link with a spring between two joints — run with the internal solver"
+  "{}: o modelo tem apoio nos eixos locais do nó ou link de comprimento nulo com mola entre dois nós — rodado no solver interno": "{0}: the model has a support in the joint local axes or a zero-length link with a spring between two joints — run with the internal solver",
+  "eixos locais avançados do nó {} ignorados (só os ângulos foram lidos)": "advanced local axes of joint {0} ignored (only the angles were read)",
+  "recalque no nó {}, que tem eixos locais, lido nos eixos globais": "ground displacement at joint {0}, which has local axes, read in the global axes"
  }
 }

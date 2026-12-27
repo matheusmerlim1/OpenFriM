@@ -72,6 +72,6 @@ def test_cargas_nodais_e_sistema_local(tmp_path):
     assert [j for j, _ in nos_lidos] == [2, 2, 1, 1]
     assert np.array_equal(nos_lidos[0][1], [1.5, 0, -2000, 0, 0, 0])
     assert np.array_equal(nos_lidos[2][1], [7, 0, 0, 0, 0, 0.5])         # vírgula decimal
-    assert [a for a in m.avisos if "lida como global" in a] == ["carga nodal em sistema Local lida como global"]
+    assert [a for a in m.avisos if "lida como global" in a] == []     # Local sem eixos de nó = global (erros-25)
     assert any("comprimento zero" in a for a in m.avisos)
     assert any("nós coincidentes" in a for a in m.avisos)

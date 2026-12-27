@@ -22,7 +22,8 @@ def ler(m, T: dict, junta, fF: float = 1.0, fL: float = 1.0, aviso=lambda t: Non
             continue
         if j not in m.juntas or j in getattr(m, "sapatas", {}):
             continue
-        if str(r.get("CoordSys", "GLOBAL")).upper() not in ("GLOBAL", "LOCAL"):
+        if str(r.get("CoordSys", "GLOBAL")).upper() not in ("GLOBAL", "LOCAL") or \
+                j in (getattr(m, "eixos_no", None) or {}):        # eixos locais do nó (erros-25): não girada
             aviso(f"mola do nó {r['Joint']} no sistema {r.get('CoordSys')} lida nos eixos globais")
         k = [float(r.get(g, 0.0) or 0.0) * (fF / fL if n < 3 else fF * fL) for n, g in enumerate(GDL)]
         if any(k):
