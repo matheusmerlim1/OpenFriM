@@ -53,6 +53,6 @@ def test_mesma_imagem_que_um_ator_por_polilinha():
 
 
 def test_vista_cargas_usa_uma_malha_de_linhas_por_cor():
-    from interface.janela import simbolos
-    src = open(simbolos.__file__, encoding="utf-8").read()
+    from interface.janela import simbolos, simbolos_cargas        # r51: as setas das cargas em simbolos_cargas
+    src = "".join(open(m.__file__, encoding="utf-8").read() for m in (simbolos, simbolos_cargas))
     assert "pv.lines_from_points(lin)" not in src and "polilinhas(linhas)" in src
