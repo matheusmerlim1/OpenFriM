@@ -359,6 +359,7 @@ def resolver_2a(mod: Modelo, tol: float = 1e-6, max_iter: int = 50) -> Resultado
         del KG
         d = np.zeros(len(F))
         d[~livre] = pres[~livre]                 # recalques de apoio (zero nos demais GDL presos)
+        resolve = None                           # solta a LU anterior antes da nova (galpão: duas não cabem)
         d[livre], resolve = _resolver_livre(Kt, F, d, livre)
         d = d if el is None else el.expandir(d)
         esf = np.array([(k + kg) @ (T @ d[dofs]) + f for k, kg, f, T, dofs in cache])

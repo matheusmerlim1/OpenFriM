@@ -146,7 +146,7 @@ def autovalores(K, KG, livre: np.ndarray, n_modos: int = 5, gdl_esparso: int = 6
         M, fator = k_livre(K, livre, idx, _livre_sim)
         if fator is None:                               # a mesma LU que lu_simetrica faria (sem fatoração a mais)
             from .solver_rapido import fator_simetrico
-            fator = fator_simetrico(M, idx // 6)        # casca-3: ordem pelos nós (ordem_nos.ordem)
+            fator = fator_simetrico(M)
         du = _diag_u(fator[0])
         mec = _mecanismo(M, fator, du)
         if mec.size:

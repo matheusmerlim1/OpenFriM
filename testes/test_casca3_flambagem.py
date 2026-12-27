@@ -129,3 +129,43 @@ def test_flambagem_em_cascas_so_tracao_avisa_sem_excecao_estranha(tmp_path):
     pj = Projeto.abrir(escrever_s2k(m, tmp_path / "t.$2k"), tmp_path / "c")
     with pytest.raises(RuntimeError, match="nenhuma casca ou barra comprimida"):
         pj.rodar("C1", "flamb", "interno")
+
+
+def test_segunda_ordem_solta_a_lu_anterior_antes_de_fatorar(tmp_path, monkeypatch):
+    """Galpão em cascas (270 mil GDL): duas LU (~2,3 GB reservados cada) não cabiam juntas e a 2ª iteração do P-Delta
+    caía em MemoryError — a LU da iteração anterior tem de estar solta quando a próxima é fatorada."""
+    import gc
+    import weakref
+    from nucleo import casca_config as CC, solver_montagem as SM
+    from nucleo.edicao.exportar_sap import escrever_s2k
+    from nucleo.projeto import Projeto
+    from testes import bateria_sap_casca3 as B
+    vivas, chamadas = [], []
+    orig = SM._resolver_livre
+
+    def espia(*a):
+        gc.collect()
+        chamadas.append(sum(w() is not None for w in vivas))
+        x, r = orig(*a)
+        if r is not None:
+            vivas.append(weakref.ref(r))
+        return x, r
+    monkeypatch.setattr(SM, "_resolver_livre", espia)
+    m, _ = B.modelo("balanco")
+    CC.definir_modelo(m, "cascas")
+    pj = Projeto.abrir(escrever_s2k(m, tmp_path / "b.$2k"), tmp_path / "c")
+    pj.rodar("C1", "2a", "interno")
+    assert len(chamadas) >= 2 and vivas and max(chamadas) == 0
+
+
+def test_flambagem_em_barras_fatora_na_ordem_de_antes(tmp_path, monkeypatch):
+    """A ordem pelos nós (casca-3) vale só para as cascas: na flambagem em barras ela mudava o λ do galpão em 1e-10
+    (o galpão em barras não pode mudar) — fator_simetrico sem nos."""
+    from nucleo import solver_rapido as SR
+    from nucleo.projeto import Projeto
+    from testes.modelos_galpao import galpao
+    nos, orig = [], SR.fator_simetrico
+    monkeypatch.setattr(SR, "fator_simetrico", lambda A, n=None: nos.append(n) or orig(A, n))
+    pj = Projeto(tmp_path / "g.$2k", tmp_path / "g", galpao(4, 10, n_combos=1, n_strength=1))
+    pj.rodar(pj.combos[0], "flamb", "interno")
+    assert nos and all(n is None for n in nos)
