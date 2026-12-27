@@ -8,6 +8,9 @@ Casos (quadrado de 1 m de um elemento, Shell-Thin — placa DKQ = SAP2000, erros
 - "placa_fina_mod" / "placa_fina_mod_ang" / "placa_fina_ang": K 12 × 12 de placa Shell-Thin (U3, R1, R2 por nó) com
   MOD, com MOD e 30°, e só com 30°;
 - "ang_s2k": o tens_mod_ang com o ângulo e os modificadores GRAVADOS PELO PROGRAMA no .$2k (sem a OAPI);
+- "temp_mod": o quadrilátero torto (erros34 "quad"), 4 nós presos, ΔT 10 °C no DEAD e MEMB → reações (a força
+  térmica usa a D modificada?);
+- "grav_mod": o quadrado com 4 nós presos, carga de gravidade (AreaObj.SetLoadGravity, z = −1) e WeightMod 0,5;
 - "peso_mod": os 4 nós presos, peso próprio (DEAD × 1) e MassMod 0,3, WeightMod 0,5 → reações.
 Valores em erros36_sap.json.
 
@@ -30,6 +33,7 @@ DESL = ("U1", "U2", "U3", "R1", "R2", "R3")
 TENSOES = "ELEMENT STRESSES - AREA SHELLS"
 FORCAS = "ELEMENT FORCES - AREA SHELLS"
 TENS = {"tens_mod": (MEMB, 0.0), "tens_mod_ang": (MEMB, ANG), "tens_flex": (MOD, 0.0)}
+OUTROS = {"peso_mod": ([1.0] * 8 + [0.3, 0.5], 0.0), "grav_mod": ([1.0] * 9 + [0.5], 0.0), "temp_mod": (MEMB, 0.0)}
 PLACAS = {"placa_fina_mod": (MOD, 0.0), "placa_fina_mod_ang": (MOD, ANG), "placa_fina_ang": (None, ANG)}
 
 
@@ -41,12 +45,16 @@ def modelo_tens(nome: str):
         m, ids = modelo_tens("tens_mod_ang")
         m.areas[list(m.areas)[0]].update(mod=list(MEMB), ang=ANG)
         return m, ids
+    if nome == "temp_mod":
+        m, ids = modelo("quad", [])
+        m.padroes["DEAD"].temp_areas.append((list(m.areas)[0], 1.17e-5 * 10.0))
+        return m, ids
     if nome in TENS:
         for k, i in enumerate(ids):
             m.restricoes[i] = (True,) * 6 if k in (0, 3) else (False,) * 6
         m.padroes["DEAD"].nos += [(ids[1], np.array([10000.0, 0, 1000.0, 0, 0, 0])),
                                   (ids[2], np.array([0, 10000.0, -500.0, 0, 0, 0]))]
-    else:                                                    # peso_mod
+    elif nome == "peso_mod":
         m.padroes["DEAD"].peso_proprio = 1.0
     return m, ids
 
@@ -64,12 +72,14 @@ def _rodar_tens(nome: str) -> dict:
     from nucleo.edicao.exportar_sap import escrever_s2k
     from testes.sap_rodar_norma import rodar
     m, ids = modelo_tens(nome)
-    mod, ang = TENS.get(nome, (None, 0.0) if nome == "ang_s2k" else ([1.0] * 8 + [0.3, 0.5], 0.0))
+    mod, ang = TENS.get(nome, OUTROS.get(nome, (None, 0.0)))
+    extra = {"tabelas": {TENSOES: {"Area": [1]}, FORCAS: {"Area": [1]}}}
+    if nome == "grav_mod":
+        extra["gravidade"] = [["area", "1", "DEAD", 0, 0, -1]]
     with tempfile.TemporaryDirectory() as t:
         t = Path(t)
         arq = escrever_s2k(m, t / "s.$2k", limpo=True)
-        tabs = {TENSOES: {"Area": [1]}, FORCAS: {"Area": [1]}}
-        Tb = rodar(arq, t / "out.json", "nenhum", "ASD", "DEAD", oapi=_ops(mod, ang, {"tabelas": tabs}))
+        Tb = rodar(arq, t / "out.json", "nenhum", "ASD", "DEAD", oapi=_ops(mod, ang, extra))
     nj = [int(i) for i in ids]
     out = {"reacoes": {}, "desloc": {}, "log": Tb.get("LOG"), "tab": Tb.get("TAB_AREA"),
            "eixos": Tb.get("EIXOS_AREA_TAB"), "tensoes": Tb.get(TENSOES), "forcas": Tb.get(FORCAS)}
@@ -114,7 +124,7 @@ def _rodar_placa(nome: str) -> dict:
 
 if __name__ == "__main__":
     saida = Path(sys.argv[1])
-    nomes = sys.argv[2].split(",") if len(sys.argv) > 2 else [*TENS, *PLACAS, "peso_mod", "ang_s2k"]
+    nomes = sys.argv[2].split(",") if len(sys.argv) > 2 else [*TENS, *PLACAS, "peso_mod", "ang_s2k", "temp_mod", "grav_mod"]
     res = json.loads(saida.read_text(encoding="utf-8")) if saida.exists() else {}
     for n in nomes:
         res[n] = _rodar_placa(n) if n in PLACAS else _rodar_tens(n)

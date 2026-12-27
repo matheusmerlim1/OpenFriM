@@ -111,3 +111,30 @@ def test_tabela_de_eixos_gravada_pelo_programa_no_sap2000():
     """bateria_sap_erros36 "ang_s2k": ângulo e modificadores só no .$2k gravado pelo programa (sem a OAPI) → o
     SAP2000 26 dá os mesmos deslocamentos do caso feito pela OAPI."""
     assert SAP["ang_s2k"]["desloc"] == SAP["tens_mod_ang"]["desloc"]
+
+
+def test_gravidade_da_area_com_weightmod():
+    """AREA LOADS - GRAVITY × WeightMod (bateria_sap_erros36 "grav_mod": Σ reações = ½ γ·t·A, como o peso próprio).
+    Antes a gravidade ficava sem o modificador (o dobro)."""
+    from nucleo.sap.cargas_extra_sap import ler
+    from testes.bateria_sap_erros36 import modelo_tens
+    m, _ = modelo_tens("grav_mod")
+    T = {"AREA LOADS - GRAVITY": [{"Area": "1", "LoadPat": "DEAD", "CoordSys": "GLOBAL", "MultiplierX": 0.0,
+                                   "MultiplierY": 0.0, "MultiplierZ": -1.0}],
+         "AREA STIFFNESS MODIFIERS": [{"Area": "1", **{c: 1.0 for c in ("f11", "f22", "f12", "m11", "m22", "m12", "v13",
+                                                                        "v23", "MassMod")}, "WeightMod": 0.5}]}
+    ler(m, T, lambda x: int(float(x)), lambda t: None)
+    (c,) = m.padroes["DEAD"].areas
+    assert c.q * 1e6 == pytest.approx(sum(r[2] for r in SAP["grav_mod"]["reacoes"].values()), abs=0.05)
+
+
+def test_temperatura_com_modificadores_de_membrana(tmp_path):
+    """bateria_sap_erros36 "temp_mod": ΔT 10 °C no quadrilátero torto preso com f11 .5, f22 .7, f12 .3 — a força
+    térmica do SAP2000 usa a D modificada, como a K·d_livre do programa (reações a 6 algarismos)."""
+    from testes.bateria_sap_erros36 import MEMB, modelo_tens
+    from testes.bateria_sap_util import resultados_of
+    m, ids = modelo_tens("temp_mod")
+    m.areas[list(m.areas)[0]]["mod"] = list(MEMB)
+    of = resultados_of(m, tmp_path)["reacoes"]
+    for k, i in enumerate(ids):
+        assert np.array(of[m.nome_junta(i)][:2]) * 1e3 == pytest.approx(SAP["temp_mod"]["reacoes"][str(k)][:2], rel=1e-6)
