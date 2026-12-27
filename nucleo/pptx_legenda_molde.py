@@ -83,5 +83,32 @@ def copiar(slide, chave: tuple, linhas: list, cores_hex: list[str], ys_valores: 
     for e, c in zip(faixas, cores_hex):
         e.find("p:spPr/a:solidFill/a:srgbClr", _NS).set("val", c)
     arvore.insert_element_before(g, "p:extLst")
-    g.recalculate_extents()
+    caixa_grupo(g)
     return slide.shapes._shape_factory(g)
+
+
+def caixa_grupo(g) -> None:
+    """g.recalculate_extents() do python-pptx (off/ext e chOff/chExt do grupo = caixa dos filhos) lendo o XML
+    direto (r48: as propriedades do python-pptx custavam ~2 ms por escala — 0,34 s nas 160 do andaime). Só o caso
+    do molde: filhos p:sp com a:xfrm completo e o xfrm do grupo já com os 4 elementos; fora disso, o do python-pptx.
+    Mesmo XML (test_tempo_legenda_caixa)."""
+    filhos = [e for e in g if e.tag.endswith(("}sp", "}grpSp", "}pic", "}cxnSp", "}graphicFrame", "}contentPart"))]
+    gx = g.find("p:grpSpPr/a:xfrm", _NS)
+    partes = None if gx is None else [gx.find(f"a:{n}", _NS) for n in ("off", "ext", "chOff", "chExt")]
+    caixas = []
+    for e in filhos:
+        off, ext = e.find("p:spPr/a:xfrm/a:off", _NS), e.find("p:spPr/a:xfrm/a:ext", _NS)
+        if not e.tag.endswith("}sp") or off is None or ext is None:
+            caixas = None
+            break
+        caixas.append((int(off.get("x")), int(off.get("y")), int(ext.get("cx")), int(ext.get("cy"))))
+    if not caixas or partes is None or any(x is None for x in partes):
+        g.recalculate_extents()
+        return
+    x0, y0 = min(c[0] for c in caixas), min(c[1] for c in caixas)
+    cx, cy = max(c[0] + c[2] for c in caixas) - x0, max(c[1] + c[3] for c in caixas) - y0
+    off, ext, choff, chext = partes
+    for el, a, b, v, w in ((choff, "x", "y", x0, y0), (off, "x", "y", x0, y0), (chext, "cx", "cy", cx, cy),
+                           (ext, "cx", "cy", cx, cy)):
+        el.set(a, str(v))
+        el.set(b, str(w))

@@ -3,13 +3,13 @@ de copy.deepcopy (~0,25 → 0,12 s por marco no modelo grande, e o mesmo no desf
 IGUAL à do deepcopy: mesmos valores e tipos, objetos repetidos continuam repetidos (e os distintos, distintos),
 tupla só de imutáveis é a própria tupla, nada da cópia é o original (salvo imutáveis)."""
 import copy
-import time
 from dataclasses import dataclass, field
 
 import numpy as np
 
 from nucleo import modelador as M
 from nucleo.copia_rapida import copia
+from testes.cronometro import mais_rapida
 
 
 @dataclass
@@ -95,9 +95,5 @@ def test_mais_rapida_que_deepcopy():
     F = [np.arange(6.0) for _ in range(200)]
     estado = {"padroes": [_Carga(str(k), [(j, F[j % 200]) for j in range(2000)]) for k in range(8)],
               "barras": {k: {"i": k, "j": k + 1, "secao": "S", "ang": 0.0, "rel": (False,) * 12} for k in range(8000)}}
-    t0 = time.perf_counter()
-    copy.deepcopy(estado)
-    t1 = time.perf_counter()
-    copia(estado)
-    t2 = time.perf_counter()
-    assert t2 - t1 < (t1 - t0) * 1.2 + 0.05
+    # r48: medidas intercaladas, mínimo de cada e nova tentativa (testes/cronometro) — uma medida só falhava sob carga
+    mais_rapida(lambda: copia(estado), lambda: copy.deepcopy(estado), fator=1.2, folga=0.05)
