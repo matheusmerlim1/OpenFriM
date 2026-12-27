@@ -51,7 +51,10 @@ def _comparar(r, f, tol=0.01, tol_razao=0.005):
         pior = max(pior, float(np.max(np.abs(vc - vb) / escala)))
     assert pior <= tol, pior
     vb, vc = r["barras"][1][f], r["cascas"][1][f]
-    assert vc["eq"] == vb["eq"] and abs(vc["razao"] - vb["razao"]) <= tol_razao * vb["razao"]
+    # erros-34: com P = 0 a H1-1b e a H1.3b dão a MESMA razão; o P integrado das cascas é ruído (~1e-10 kN) e o
+    # sinal dele escolhe o nome — empate aceito só com a razão igual
+    assert vc["eq"] == vb["eq"] or abs(vc["razao"] - vb["razao"]) <= 1e-6 * vb["razao"], (vc["eq"], vb["eq"])
+    assert abs(vc["razao"] - vb["razao"]) <= tol_razao * vb["razao"]
     return pior
 
 

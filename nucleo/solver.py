@@ -191,14 +191,14 @@ def _condensa_ponta(b: Barra, k: np.ndarray, f: np.ndarray):
     return condensa(k, f, [base + g for base, lig in ((0, b.lig_i), (6, b.lig_j)) for g in lig.zerados()], ms)
 
 
-def _vinculos(mod: Modelo, K: np.ndarray, fator: float = 1e5) -> None:
+def _vinculos(mod: Modelo, K: np.ndarray, fator: float = 1e5, d0=None) -> None:
     """GDL iguais entre dois nós (link de comprimento nulo) por penalidade: mola de rigidez fator × o maior termo da
     diagonal DESSE GDL nos dois nós (erro relativo ~1/fator). Com o maior termo da matriz toda (rotação, ~1e10) a
     translação ficava mal condicionada: 0,07 % de carga perdida no teste dos balanços rotulados (09/dez)."""
     from .sapatas_molas import somar_denso
     somar_denso(mod, K)                                  # molas de apoio (sapatas, 22/dez)
     from .molas_par import somar_denso as _par
-    _par(mod, K)                                         # molas entre nós e apoio local (erros-25)
+    _par(mod, K, d0=d0)                                  # molas entre nós e apoio local (erros-25; d0: erros-34)
     if not getattr(mod, "vinculos", None):
         return
     d = np.abs(np.diag(K)).copy()
@@ -213,8 +213,9 @@ def _vinculos(mod: Modelo, K: np.ndarray, fator: float = 1e5) -> None:
                 K[ib, ia] -= kp
 
 
-def _areas(mod: Modelo, K: np.ndarray) -> None:
-    """Cascas (elemento plano de 4 nós) e restrições de diafragma/corpo (penalidade) — nucleo/areas.py."""
+def _areas(mod: Modelo, K: np.ndarray):
+    """Cascas (elemento plano de 4 nós) e restrições de diafragma/corpo (penalidade) — nucleo/areas.py. Devolve a
+    diagonal antes das penalidades (None sem diafragma/corpo) para as molas de _vinculos (erros-34)."""
     cascas, restr = getattr(mod, "cascas", None), getattr(mod, "restricoes_lin", None)
     if not cascas and not restr:
         return
@@ -226,6 +227,7 @@ def _areas(mod: Modelo, K: np.ndarray) -> None:
     d0 = np.diag(K).copy() if restr else None          # a mesma diagonal para todos os grupos (27/dez)
     for nos, eqs in restr or []:
         getattr(eqs, "penalizar", AR.penalizar)(K, nos, eqs, diag=d0)     # constraint de terceiros (erros-31)
+    return d0
 
 
 def _sem_rigidez(mod: Modelo, K: np.ndarray, livre: np.ndarray) -> np.ndarray:
