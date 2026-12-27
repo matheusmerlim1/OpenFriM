@@ -144,3 +144,10 @@ def preparar_opcoes(proj, dados: list, extra: list, opc: dict) -> dict:
     lams, avisos = lambdas(proj, [cd.nome for cd in dados])
     lams = {**lams, **{e.nome: lams[e.nome[: -len(MARCA)]] for e in extra if e.nome[: -len(MARCA)] in lams}}
     return {**opc, "kl_global": lams, "kl_avisos": avisos}
+
+
+def avisar(res: dict, opc: dict) -> None:
+    """Avisos do KL pela flambagem global nas barras que não receberam o KL global."""
+    for r in res.values():
+        if opc.get("kl_avisos") and r.get("combo") and "kl_global" not in (r.get("detalhes") or {}):
+            r["aviso_kl"] = "; ".join(opc["kl_avisos"])

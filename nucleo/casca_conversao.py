@@ -7,8 +7,13 @@ do modelo (o do usuário não muda) com:
   que se encontram (alma–mesa, cantos do tubo) dividem os nós da linha de encontro;
 - ligação nas juntas (regra): a seção da ponta da barra fica presa à junta por um CORPO RÍGIDO (Body constraint do
   SAP2000; "chapa de topo rígida") — apoios, molas, cargas nodais e as outras barras que chegam na junta agem por
-  ela. O empenamento da seção fica impedido nas pontas (como numa chapa de topo); rótula na ponta da barra não é
-  representada (aviso);
+  ela. O empenamento da seção fica impedido nas pontas (como numa chapa de topo). Rótula/liberação/mola parcial
+  na ponta: o corpo rígido vai a um nó mestre próprio, ligado à junta só nos graus que a barra transmite
+  (nucleo/casca_rotulas);
+- ponto de inserção (cardinal) e deslocamentos de nó (joint offsets): a casca fica no eixo deslocado, como a barra
+  na análise em barras (o corpo rígido da ponta faz o trecho rígido até a junta);
+- junta no meio do vão (outra barra, apoio ou carga nodal sobre a barra — nucleo.sap.geometria.nos_no_meio): uma
+  estação da malha passa por ela e a seção dessa estação fica presa à junta por corpo rígido;
 - cargas na barra (distribuídas e concentradas, direção global): forças nos nós da FACE onde a carga chega — os
   pontos da seção mais afastados no sentido contrário ao da carga (gravidade → mesa de cima; no tubo, a geratriz de
   cima), repartidas por igual entre eles; ao longo da barra pelas funções lineares de cada estação (forças
@@ -16,6 +21,7 @@ do modelo (o do usuário não muda) com:
 - peso próprio: o das cascas (γ·t de cada parede, nucleo/sap/areas_sap); temperatura/deformação imposta na barra
   convertida não entra (aviso).
 Barra sem paredes conhecidas (seção maciça, cabo…) ou marcada "manter como barra" continua barra, ligada à junta.
+Esforços da barra convertida: integrados nas seções de corte (nucleo/casca_esforcos) para a verificação de norma.
 
 Ajustes (Configurar cascas) em m.verificacao["CascaPerfis"]: {"<barra>": {"malha", "barra" (manter como barra)},
 "<barra>:<parede>": {"t", "mat", "form", "ref", "razao", "excluir"}} e "CascaTamPerfil" (0 = automático)."""
@@ -128,9 +134,47 @@ def _forcas_estacoes(x: np.ndarray, trechos, L: float) -> np.ndarray:
     return F
 
 
+def _estacoes(L: float, tam: float, meio: list) -> np.ndarray:
+    """Estações ao longo da barra: passo ≤ tam, nº par de trechos (sempre há estação no meio do vão) e uma estação
+    em cada junta do meio do vão (a estação mais perto vai até ela; perto de outra já usada, entra uma nova)."""
+    n = max(2, math.ceil(L / tam - 1e-9))
+    n += n % 2
+    x = np.linspace(0.0, L, n + 1)
+    if not meio:
+        return x
+    fixas = [0.0, L]                                    # estações que não podem sair do lugar
+    for c in sorted(meio):
+        k = int(np.argmin(np.abs(x - c)))
+        if abs(x[k] - c) > 1e-6 and min(abs(x[k] - v) for v in fixas) > 1e-6:
+            x[k] = c                                    # a estação mais perto vai até a junta
+        elif abs(x[k] - c) > 1e-6:
+            x = np.sort(np.r_[x, c])                    # a mais perto já é de outra junta: estação nova
+        fixas.append(float(c))
+    return np.sort(x)
+
+
+def _eixo(m, f: int, s: dict):
+    """(início, fim, e1, e2, e3) do eixo da casca: as juntas + ponto de inserção + deslocamentos de nó."""
+    from .sap.geometria import _offset_cardinal, deslocamentos_no
+    b = m.barras[f]
+    e1, e2, e3 = m.eixos(f)
+    xi, xj = np.asarray(m.juntas[b["i"]], float), np.asarray(m.juntas[b["j"]], float)
+    cp = int(b.get("cardinal", 10) or 10)
+    if cp in (10, 11) and not b.get("jt_off"):
+        return xi, xj, e1, e2, e3
+    card = _offset_cardinal(cp, s, e2, e3)
+    oi, oj = deslocamentos_no(m, f)
+    return xi + card + oi, xj + card + oj, e1, e2, e3
+
+
 def converter(m):
     """Cópia do modelo com as barras convertidas em cascas (ver o cabeçalho). Na cópia: casca_mapa = {barra:
-    {"x": estações, "juntas": (n_est, n_pts) juntas da malha, "pts": pontos da seção}} e avisos_casca."""
+    {"x": estações no eixo, "xs": as mesmas no comprimento da barra (juntas), "juntas": (n_est, n_pts) juntas da
+    malha, "pts": pontos da seção, "c": centroide de cada estação, "E": eixos 1, 2, 3, "areas": [(área, faixa)]}},
+    avisos_casca e casca_rotulas (nucleo/casca_rotulas)."""
+    from . import casca_rotulas as CR
+    from . import liberacoes_instaveis as LI
+    from .sap.geometria import nos_no_meio
     mc = copy.deepcopy(m)
     mc.casca_mapa, mc.avisos_casca, mc.casca_convertido = {}, [], True
     CC.definir_modelo(mc, "cascas")                  # a cópia é sempre a análise em cascas (ajustes de casca_config)
@@ -139,7 +183,8 @@ def converter(m):
     areas_cfg = dict(CC._todas(mc))
     if "CORPO_CASCA" not in mc.secoes_area:
         mc.secoes_area["CORPO_CASCA"] = AR.secao_area_padrao("corpo")
-    rotulas = []
+    meio_vao = nos_no_meio(m) if m.barras else {}
+    instaveis = {}
     for f in sorted(m.barras):
         b = m.barras[f]
         s = m.secoes.get(b.get("secao")) or {}
@@ -148,18 +193,21 @@ def converter(m):
         g = secao(s, tamanho(m, f))
         if g is None:
             continue
-        L = float(np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]]))
-        e1, e2, e3 = m.eixos(f)
-        n = max(2, math.ceil(L / tamanho(m, f) - 1e-9))
-        n += n % 2                                      # nº par: sempre há estação no meio do vão
-        x = np.linspace(0.0, L, n + 1)
+        A, B, e1, e2, e3 = _eixo(m, f, s)
+        Lj = float(np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]]))
+        L = float(np.linalg.norm(B - A))
+        meio = [(c * L / Lj, j) for c, j in meio_vao.get(f, ()) if 1e-6 < c < Lj - 1e-6]
+        x = _estacoes(L, tamanho(m, f), [c for c, _ in meio])
+        n = len(x) - 1
         P3 = np.outer(g["pts"][:, 0], e2) + np.outer(g["pts"][:, 1], e3)          # (n_pts, 3) a partir do eixo
+        C = A + np.outer(x / max(L, 1e-12), B - A)                                # centroide de cada estação
         J = np.zeros((n + 1, len(P3)), int)
         for k in range(n + 1):
             for i, p in enumerate(P3):
                 J[k, i] = prox[0]
-                mc.juntas[prox[0]] = m.juntas[b["i"]] + x[k] * e1 + p
+                mc.juntas[prox[0]] = C[k] + p
                 prox[0] += 1
+        lista = []
         for nome, ids, t in g["linhas"]:
             a = aj.get(f"{f}:{nome}") or {}
             if a.get("excluir"):
@@ -176,25 +224,38 @@ def converter(m):
                     extra = {c: a[c] for c in ("form", "ref", "razao") if a.get(c) not in (None, "")}
                     if extra:
                         areas_cfg[f"area:{prox[1]}"] = extra
+                    lista.append((prox[1], k))
                     prox[1] += 1
-        for k, jt in ((0, b["i"]), (n, b["j"])):                                   # corpo rígido na ponta
+        E = np.array([e1, e2, e3], float)
+        pontas = [(0, CR.mestre(mc, b["i"], b, "I", E, prox)), (n, CR.mestre(mc, b["j"], b, "J", E, prox))]
+        pontas += [(int(np.argmin(np.abs(x - c))), int(j)) for c, j in meio]
+        for k, jt in pontas:                                                      # corpo rígido na seção
             mc.areas[prox[1]] = {"nos": [int(jt), *map(int, J[k])], "secao": "CORPO_CASCA"}
             prox[1] += 1
-        if b.get("rel_i") or b.get("rel_j"):
-            rotulas.append(f)
-        _cargas(mc, f, x, J, P3, e1, L)
-        mc.casca_mapa[f] = {"x": x, "juntas": J, "pts": g["pts"]}
+        c_ = LI.instavel(b.get("rel_i"), b.get("rel_j"))
+        if c_:
+            instaveis[f] = c_
+        _cargas(mc, f, x, J, P3, e1, L, Lj)
+        mc.casca_mapa[f] = {"x": x, "xs": x * (Lj / max(L, 1e-12)), "juntas": J, "pts": g["pts"], "c": C, "E": E,
+                            "areas": lista}
         del mc.barras[f]
     if areas_cfg:
         CC._v(mc)[CC.K_AREAS] = areas_cfg
-    if rotulas:
-        mc.avisos_casca.append(f"Cascas: rótula/liberação na ponta das barras {', '.join(map(str, rotulas[:8]))} não é "
-                               "representada (a seção da ponta fica presa à junta por corpo rígido)")
+    if instaveis:
+        lista = ", ".join(f"{f} ({', '.join(c)})" for f, c in sorted(instaveis.items())[:8])
+        mc.avisos_casca.append(f"Cascas: liberação nas duas pontas das barras {lista} — a casca fica sem rigidez "
+                               "nesse movimento (mecanismo)")
     return mc
 
 
-def _cargas(mc, f, x, J, P3, e1, L) -> None:
-    """Cargas da barra f → forças nos nós da malha (regra no cabeçalho); tira as da barra."""
+def _cargas(mc, f, x, J, P3, e1, L, Lj=None) -> None:
+    """Cargas da barra f → forças nos nós da malha (regra no cabeçalho); tira as da barra. Lj = comprimento entre
+    as juntas (as distâncias das cargas são medidas nele; o eixo deslocado pode ter outro, L)."""
+    if Lj and abs(Lj - L) > 1e-9:
+        x, L = x * (Lj / L), Lj
+
+    def forca(k, i, F3):
+        return int(J[k, i]), np.r_[F3, np.zeros(3)]
     for nome, p in mc.padroes.items():
         novas = []
         for cb in [c for c in p.barras if c.barra == f]:
@@ -203,7 +264,7 @@ def _cargas(mc, f, x, J, P3, e1, L) -> None:
             F = _forcas_estacoes(x, cb.trechos, L)
             for k, Fk in enumerate(F):
                 for i in face:
-                    novas.append((int(J[k, i]), np.r_[d * Fk / len(face), np.zeros(3)]))
+                    novas.append(forca(k, i, d * Fk / len(face)))
         for cp in [c for c in p.pontos if c.barra == f]:
             d = np.asarray(cp.direcao, float)
             face = _face(P3, d, e1)
@@ -211,7 +272,7 @@ def _cargas(mc, f, x, J, P3, e1, L) -> None:
             r = (cp.dist - x[k]) / max(x[k + 1] - x[k], 1e-12)
             for kk, w in ((k, 1 - r), (k + 1, r)):
                 for i in face:
-                    novas.append((int(J[kk, i]), np.r_[d * cp.P * w / len(face), np.zeros(3)]))
+                    novas.append(forca(kk, i, d * cp.P * w / len(face)))
         if any(c[0] == f for c in list(p.deformacoes) + list(getattr(p, "curvaturas", []))):
             mc.avisos_casca.append(f"Cascas: padrão {nome}: deformação/temperatura na barra {f} não entra nas cascas")
         p.barras = [c for c in p.barras if c.barra != f]
@@ -241,4 +302,11 @@ def malha_analise(proj, combo: str, reaproveitada):
     r = reaproveitada(sap, combo, proj._moldes, leve=True, cache=proj._cargas)
     if sap is not proj.sap and getattr(sap, "avisos_casca", None):
         r[1].setdefault("avisos", []).extend(sap.avisos_casca)
+    if sap is not proj.sap and getattr(sap, "casca_rotulas", None):     # rótula na casca: o mecanismo que ela
+        from .verificar_rigidez import mecanismos                         # forma é o da barra (mesmas liberações;
+        avs = r[1].setdefault("avisos", [])                               # na casca o pivô não chega a ~0)
+        avs += [x["texto"] for x in mecanismos(proj.sap) or () if x["texto"] not in avs]
+    if sap is not proj.sap and "casca_barras" not in r[1]:      # esforços integrados (nucleo/casca_esforcos)
+        from .casca_esforcos import preparar
+        preparar(sap, r[0].geometria() if hasattr(r[0], "geometria") else r[0], r[1])
     return r

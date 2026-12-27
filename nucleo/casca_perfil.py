@@ -34,25 +34,25 @@ def paredes(s: dict) -> list[tuple] | None:
     if forma == "I/Wide Flange" and tf > 0 and tw > 0:
         bb, tfb = _f(s, "t2b") or b, _f(s, "tfb") or tf
         ys, yi = d / 2 - tf / 2, -(d / 2 - tfb / 2)
-        return [("mesa de cima (−3)", (ys, -b / 2), (ys, 0.0), tf), ("mesa de cima (+3)", (ys, 0.0), (ys, b / 2), tf),
-                ("mesa de baixo (−3)", (yi, -bb / 2), (yi, 0.0), tfb),
-                ("mesa de baixo (+3)", (yi, 0.0), (yi, bb / 2), tfb), ("alma", (yi, 0.0), (ys, 0.0), tw)]
+        return [("mesa superior (lado −3)", (ys, -b / 2), (ys, 0.0), tf), ("mesa superior (lado +3)", (ys, 0.0), (ys, b / 2), tf),
+                ("mesa inferior (lado −3)", (yi, -bb / 2), (yi, 0.0), tfb),
+                ("mesa inferior (lado +3)", (yi, 0.0), (yi, bb / 2), tfb), ("alma", (yi, 0.0), (ys, 0.0), tw)]
     if forma == "Channel" and tf > 0 and tw > 0:
         x = -b / 2 + tw / 2
         ys = d / 2 - tf / 2
-        return [("mesa de cima", (ys, x), (ys, b / 2), tf), ("mesa de baixo", (-ys, x), (-ys, b / 2), tf),
+        return [("mesa superior", (ys, x), (ys, b / 2), tf), ("mesa inferior", (-ys, x), (-ys, b / 2), tf),
                 ("alma", (-ys, x), (ys, x), tw)]
     if forma == "Angle" and tf > 0 and tw > 0:
         yb, xa = -d / 2 + tf / 2, b / 2 - tw / 2
         return [("aba horizontal", (yb, xa), (yb, -b / 2), tf), ("aba vertical", (yb, xa), (d / 2, xa), tw)]
     if forma == "Tee" and tf > 0 and tw > 0:
         ys = d / 2 - tf / 2
-        return [("mesa (−3)", (ys, -b / 2), (ys, 0.0), tf), ("mesa (+3)", (ys, 0.0), (ys, b / 2), tf),
+        return [("mesa (lado −3)", (ys, -b / 2), (ys, 0.0), tf), ("mesa (lado +3)", (ys, 0.0), (ys, b / 2), tf),
                 ("alma", (ys, 0.0), (-d / 2, 0.0), tw)]
     if forma == "Box/Tube" and tf > 0 and tw > 0:
         y, x = d / 2 - tf / 2, b / 2 - tw / 2
-        return [("parede de baixo", (-y, -x), (-y, x), tf), ("parede +3", (-y, x), (y, x), tw),
-                ("parede de cima", (y, x), (y, -x), tf), ("parede −3", (y, -x), (-y, -x), tw)]
+        return [("parede inferior", (-y, -x), (-y, x), tf), ("parede lateral (+3)", (-y, x), (y, x), tw),
+                ("parede superior", (y, x), (y, -x), tf), ("parede lateral (−3)", (y, -x), (-y, -x), tw)]
     if forma == "Pipe" and tw > 0:
         return [("tubo", None, None, tw)]            # o cilindro é feito em secao()
     return None
