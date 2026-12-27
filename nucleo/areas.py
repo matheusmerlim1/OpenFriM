@@ -195,6 +195,8 @@ def nodais_uniforme(P: np.ndarray, elem, q_vetor) -> np.ndarray:
     """Carga uniforme (vetor N/mm²) nos elementos da malha → forças nodais (k, 3) (consistente para Q4: ¼ por nó)."""
     F = np.zeros((len(P), 3))
     P, q = np.asarray(P, float), np.asarray(q_vetor)
+    if len(elem) == 1 and len(elem[0]) and q.shape == (3,):   # r52: um elemento (casca de perfil: 1 por área)
+        return _nodais_um(F, P, elem[0], q.tolist())
     grupos: dict = {}                                  # 22/dez: em lote por nº de nós distintos (era ~0,5 s por
     for i, e in enumerate(elem):                       # combinação numa laje de 3 600 elementos) — mesmas contas
         u = list(dict.fromkeys(e))
@@ -217,4 +219,28 @@ def nodais_uniforme(P: np.ndarray, elem, q_vetor) -> np.ndarray:
             val.append(np.repeat(f[j][None, :], n, axis=0))
     o = np.argsort(np.array(ordem), kind="stable")     # soma na ordem dos elementos, como o laço de antes
     np.add.at(F, np.concatenate([nos[k] for k in o]), np.concatenate([val[k] for k in o]))
+    return F
+
+
+def _nodais_um(F, P, e, q) -> np.ndarray:
+    """nodais_uniforme de UM elemento com as mesmas contas em floats do Python, na ordem do numpy (média: soma em
+    sequência e divisão; produto vetorial; norma (x² + y²) + z²) — o mesmo resultado bit a bit, sem a sobrecarga
+    dos arrays pequenos (rodada 52: pórtico em cascas, 4 302 áreas de 1 elemento, ~0,5 → ~0,05 s por combinação)."""
+    u = list(dict.fromkeys(e))
+    n = len(u)
+    Q = P[u].tolist()
+    c = [0.0, 0.0, 0.0]
+    for d in range(3):
+        v = Q[0][d]
+        for k in range(1, n):
+            v += Q[k][d]
+        c[d] = v / n
+    D = [[p[0] - c[0], p[1] - c[1], p[2] - c[2]] for p in Q]
+    s = [0.0, 0.0, 0.0]
+    for k in range(n):
+        a, b = D[k], D[(k + 1) % n]
+        x = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+        s = x if k == 0 else [s[0] + x[0], s[1] + x[1], s[2] + x[2]]
+    A = 0.5 * math.sqrt((s[0] * s[0] + s[1] * s[1]) + s[2] * s[2])
+    F[u] = [q[0] * A / n, q[1] * A / n, q[2] * A / n]
     return F

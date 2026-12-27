@@ -12,6 +12,7 @@ import numpy as np
 from . import areas as AR
 
 _DN = {rs: AR._dN(*rs) for rs in AR._GAUSS + [(0.0, 0.0), (0.0, 1.0), (0.0, -1.0), (-1.0, 0.0), (1.0, 0.0)]}
+BLOCO = 4000                  # elementos por lote guardado (cabe com folga no cache de 12 000 rigidezes)
 _NN = {rs: AR._N(*rs) for rs in ((0.0, 1.0), (0.0, -1.0), (-1.0, 0.0), (1.0, 0.0))}
 
 
@@ -128,6 +129,15 @@ def k_cascas(xyz: np.ndarray, E: float, nu: float, t: float, tipo: str = "casca"
     (_RIGIDEZES, _LOCAIS) pela mesma chave de areas.k_casca; as já guardadas não são refeitas. Cópias."""
     P = np.ascontiguousarray(xyz, float)
     E, nu, t = float(E), float(nu), float(t)
+    out = []
+    for i0 in range(0, len(P), BLOCO):      # r52: em blocos — o cache (12 000) não perde as do começo antes da cópia
+        _guardar(P[i0:i0 + BLOCO], E, nu, t, tipo)
+        out += [AR.k_casca(P[i], E, nu, t, tipo) for i in range(i0, min(i0 + BLOCO, len(P)))]
+    return out
+
+
+def _guardar(P: np.ndarray, E: float, nu: float, t: float, tipo: str) -> None:
+    """Calcula em lote e guarda (areas._RIGIDEZES/_LOCAIS) as rigidezes de P (m, 4, 3) que ainda não estão lá."""
     chaves = [(p.tobytes(), p.shape, E, nu, t, tipo) for p in P]
     out = [AR._RIGIDEZES.d.get(ch) for ch in chaves]
     novos = [i for i, k in enumerate(out) if k is None]
@@ -142,7 +152,6 @@ def k_cascas(xyz: np.ndarray, E: float, nu: float, t: float, tipo: str = "casca"
                 AR._RIGIDEZES.obter(chaves[i], lambda k=k: k)
                 AR._LOCAIS.obter(P[i].tobytes() + str(P[i].shape).encode(),
                                  lambda j=j: AR._so_leitura(xy[j].copy(), R[j].copy()))
-    return [AR.k_casca(P[i], E, nu, t, tipo) for i in range(len(P))]
 
 
 def k_cascas_modelo(mod, cascas: list) -> list:
@@ -157,8 +166,11 @@ def k_cascas_modelo(mod, cascas: list) -> list:
         P = X[np.array([[n - 1 for n in cascas[i]["nos"]] for i in idx])]
         for i, k in zip(idx, k_cascas(P, E, nu, t, tipo)):
             out[i] = k
-    for i, c in enumerate(cascas):
-        if out[i] is None:
+    resto = [i for i in range(len(cascas)) if out[i] is None]
+    for i0 in range(0, len(resto), BLOCO):
+        _guardar_especiais(X, cascas, resto[i0:i0 + BLOCO])
+        for i in resto[i0:i0 + BLOCO]:
+            c = cascas[i]
             xyz = X[[n - 1 for n in c["nos"]]]
             if c.get("fina") or c.get("exc") or c.get("giro"):
                 from .casca_formulacao import k_elemento
@@ -166,3 +178,26 @@ def k_cascas_modelo(mod, cascas: list) -> list:
             else:
                 out[i] = AR.k_casca(xyz, c["E"], c["nu"], c["t"], c["tipo"])
     return out
+
+
+def _guardar_especiais(X: np.ndarray, cascas: list, idx: list) -> None:
+    """r52: giro relativo/deslocamento (casca_formulacao.k_elemento) partem de areas.k_casca — a desses elementos é
+    feita em pilha (nucleo/areas_pilha: bit a bit a de um por vez; o giro relativo quase cancela a mola do giro e
+    ampliava a diferença do einsum para ~1e-8) e guardada antes; a Fina troca a placa e não usa a guardada."""
+    from . import areas_pilha as AP
+    pre: dict = {}
+    for i in idx:
+        c = cascas[i]
+        if len(c["nos"]) == 4 and not (c.get("fina") and c["tipo"] in ("placa", "casca")):
+            pre.setdefault((float(c["E"]), float(c["nu"]), float(c["t"]), c["tipo"]), []).append(i)
+    for (E, nu, t, tipo), ids in pre.items():
+        P = np.ascontiguousarray(X[np.array([cascas[i]["nos"] for i in ids]) - 1])
+        chaves = [(p.tobytes(), p.shape, E, nu, t, tipo) for p in P]
+        novos = [i for i, ch in enumerate(chaves) if ch not in AR._RIGIDEZES.d]
+        if not novos:
+            continue
+        K, xy, R, ok = AP.k_pilha(P[novos], E, nu, t, tipo)
+        for j, i in enumerate(np.asarray(novos)[ok]):
+            AR._RIGIDEZES.obter(chaves[i], lambda j=j: K[j])
+            AR._LOCAIS.obter(P[i].tobytes() + str(P[i].shape).encode(),
+                             lambda j=j: AR._so_leitura(xy[j].copy(), R[j].copy()))
