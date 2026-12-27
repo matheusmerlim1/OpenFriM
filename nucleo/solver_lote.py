@@ -219,12 +219,13 @@ class Estrutura:
                                                                                          sec[:, 2], sec[:, 5], self.L)
         self.kraw = k_local(mat[:, 0], mat[:, 1], *sec[:, :4].T, self.L, sec[:, 4], sec[:, 5], sec[:, 6], sec[:, 7],
                             sec[:, 8])
-        self.k = self.kraw.copy()
         self.grupos = {}                       # rótulas → (barras, c, Mf = kcr·krr⁻¹, Tc da kg)
         por: dict[tuple, list] = {}
         for e, r in enumerate(rel):
             if r:
                 por.setdefault(r, []).append(e)
+        # r47: sem rótula a k condensada é a própria kraw (nenhuma das duas muda depois): a cópia só com rótulas
+        self.k = self.kraw.copy() if por else self.kraw
         for rt, es in por.items():
             es, r = np.array(es), list(rt)
             c = [i for i in range(12) if i not in r]
@@ -240,8 +241,7 @@ class Estrutura:
             self.grupos[rt] = (es, c, kcr @ krr_inv, Tc)
         base = 6 * (con[:, :2] - 1)
         self.dofs = np.concatenate([base[:, :1] + np.arange(6), base[:, 1:] + np.arange(6)], axis=1)
-        self.kgl = girar(self.R, self.k)
-        self.K = self._esparsa(self.kgl, mod)
+        self.K = self._esparsa(girar(self.R, self.k), mod)     # r47: a kgl não fica guardada (só monta a K)
         self.ref = self._referencia(mod)
         self.lu = None
         self.trava = threading.Lock()
@@ -254,8 +254,8 @@ class Estrutura:
         from scipy.sparse import coo_matrix
         from .solver_rapido import soma_com_zeros
         d = self.dofs
-        K = coo_matrix((kgl.ravel(), (np.repeat(d, 12, axis=1).ravel(), np.tile(d, (1, 12)).ravel())),
-                       shape=(self.ndof, self.ndof)).tocsr()
+        K = justa(coo_matrix((kgl.ravel(), (np.repeat(d, 12, axis=1).ravel(), np.tile(d, (1, 12)).ravel())),
+                             shape=(self.ndof, self.ndof)).tocsr())
         if mod is not None and getattr(mod, "vinculos", None):
             dg = np.abs(K.diagonal())
             pi, pj, pv = [], [], []
@@ -275,6 +275,12 @@ class Estrutura:
         from .sapatas_molas import triplas
         mi, mj, mv = triplas(mod) if mod is not None else ([], [], [])      # molas de apoio (sapatas)
         return soma_com_zeros(K, coo_matrix((mv, (mi, mj)), shape=(self.ndof, self.ndof)).tocsr()) if mv else K
+
+    @property
+    def kgl(self) -> np.ndarray:
+        """(m, 12, 12) rigidez de cada barra nos eixos globais — refeita quando pedida (r47: ~17 MB por 15 mil
+        elementos que só serviam para montar a K)."""
+        return girar(self.R, self.k)
 
     def _referencia(self, mod: Modelo) -> np.ndarray:
         """Rigidez de referência de cada GDL: o maior termo da diagonal (antes das rótulas) das barras que chegam
@@ -335,6 +341,17 @@ class Estrutura:
         for es, _, _, Tc in self.grupos.values():
             kg[es] = np.swapaxes(Tc, 1, 2) @ kg[es] @ Tc
         return kg
+
+
+def justa(K):
+    """K (CSR) com data/indices do tamanho exato: o tocsr de uma COO com repetidos soma os repetidos e guarda um
+    pedaço (vista) dos arrays do tamanho da COO (r47: 2,26 → 1,64 milhão de termos no galpão de 15 mil elementos,
+    ~7 MB). Mesmos valores, na mesma ordem."""
+    for nome in ("data", "indices"):
+        a = getattr(K, nome)
+        if a.base is not None and a.base.nbytes > a.nbytes:
+            setattr(K, nome, a.copy())
+    return K
 
 
 def sem_rigidez(diag: np.ndarray, ref: np.ndarray, livre: np.ndarray, pen: np.ndarray) -> np.ndarray:
