@@ -184,12 +184,14 @@ class RelatorioMixin(ImagensFiguraMixin):
         """Rodada 13 de tempo: as ELS do Anexo C entram no modelo ANTES da verificação pela norma da memória — antes
         entravam depois, e a memória seguinte (modelo salvo com as ELS) não achava no cache a verificação nem as
         rodadas (chave do modelo sem as ELS): no andaime grande com o OpenSees eram mais de 4 min de novo. Só quando
-        as ELS não mudam as combinações verificadas (combos_aco: sem nenhuma "Strength" no modelo seriam todas)."""
+        as ELS não mudam as combinações verificadas (combos_aco: sem nenhuma "Strength" no modelo seriam todas) —
+        uma envoltória marcada para o aço conta (erros-24: antes só as lineares marcadas, e com a envoltória as ELS
+        entravam depois e a memória seguinte refazia a verificação)."""
         from nucleo.memoria_calculo import flecha_secao as FS
         if FS.criterio(dados) != "anexo_c":
             return
-        todas = self.proj.combos
-        if any(d.get("aco") == "Strength" and k in todas for k, d in self.proj.sap.combos.items()):
+        from nucleo.normas.envoltoria_aco import marcadas
+        if any(marcadas(self.proj.sap, self.proj.combos)):    # envoltória marcada também fixa as verificadas (erros-24)
             self._criar_servico()                         # sem "Strength", combos_aco = todas: as ELS entram depois
 
     def gerar_memoria(self, saida: str | None = None):

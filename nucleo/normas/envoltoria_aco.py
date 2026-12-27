@@ -94,3 +94,41 @@ def opcoes(opc: dict, envs: dict) -> dict:
                 extra.update({f"{e} {p}": v for p in PASSOS})
         opc = {**opc, "kl_global": {**lams, **extra}}
     return opc
+
+
+def do_passo(m, combo) -> tuple[str, str, list[str]] | None:
+    """(envoltória, "Max"/"Min", combinações que ela envolve) de um passo "<envoltória> Max|Min" do aço; None se o
+    nome não é passo de uma envoltória do modelo (erros-24: relatório e painel da barra)."""
+    nome, _, passo = str(combo or "").rpartition(" ")
+    if passo not in PASSOS or (m.combos.get(nome) or {}).get("tipo") != "Envelope":
+        return None
+    analisaveis = [k for k, d in m.combos.items() if d.get("tipo") != "Envelope"]
+    _lin, envs = marcadas(_SoEnv(m, nome), analisaveis)
+    return nome, passo, envs.get(nome, [])
+
+
+class _SoEnv:
+    """Modelo visto com só a envoltória nome marcada para o aço (membros de uma envoltória não marcada)."""
+
+    def __init__(self, m, nome):
+        self.combos = {k: ({**d, "aco": "Strength"} if k == nome else {**d, "aco": None}) for k, d in m.combos.items()}
+
+
+def texto_passo(m, combo) -> str:
+    """Frase que explica o passo Max/Min da envoltória no relatório ("" se combo não é passo de envoltória)."""
+    p = do_passo(m, combo)
+    if not p:
+        return ""
+    env, passo, mem = p
+    if passo == "Max":
+        return (f"{combo}: passo Max da envoltória {env} — maior valor de cada esforço (P, V2, V3, T, M2, M3) entre "
+                f"{', '.join(mem)} em cada estação, não concomitantes, como o SAP2000; Cb/Cm do diagrama do passo.")
+    return (f"{combo}: passo Min da envoltória {env} — menor valor de cada esforço (P, V2, V3, T, M2, M3) entre "
+            f"{', '.join(mem)} em cada estação, não concomitantes, como o SAP2000; Cb/Cm do diagrama do passo.")
+
+
+def linhas_tabela(m, combos) -> list[list[str]]:
+    """Linhas [envoltória, "Envoltória (passos Max e Min) de …"] das envoltórias marcadas para o aço cujas
+    combinações estão em combos (tabela de combinações da memória)."""
+    _lin, envs = marcadas(m, list(combos))
+    return [[e, f"Envoltória (passos Max e Min) de {', '.join(mem)}"] for e, mem in envs.items()]

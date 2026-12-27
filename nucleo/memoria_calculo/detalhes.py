@@ -26,6 +26,9 @@ def detalhe_barra(doc: _Doc, proj: Projeto, f: int, r: dict):
     norma = r.get("norma", "")
     doc.par(f"Barra {f} — {b['secao']} ({s['Material']}), L = {br(L, 0)} mm; combinação {r['combo']}, estação "
             f"{br(r['estacao'], 0)} mm; equação determinante {r['eq']}.", negrito=True)
+    from nucleo.normas.envoltoria_aco import texto_passo      # "ENV Max/Min": o que é o passo (erros-24)
+    if texto_passo(m, r["combo"]):
+        doc.par(texto_passo(m, r["combo"]))
     doc.eq(f"E = {_n(E, 0)}'MPa")
     doc.eq(f"F.y = {_n(Fy, 1)}'MPa")
     doc.eq(f"A = {_n(sec.A, 1)}'mm^2")

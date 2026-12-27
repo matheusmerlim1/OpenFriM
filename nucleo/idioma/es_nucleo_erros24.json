@@ -1,0 +1,8 @@
+{
+ "exato": {},
+ "modelos": {
+  "{}: passo Max da envoltória {} — maior valor de cada esforço (P, V2, V3, T, M2, M3) entre {} em cada estação, não concomitantes, como o SAP2000; Cb/Cm do diagrama do passo.": "{0}: paso Max de la envolvente {1} — mayor valor de cada esfuerzo (P, V2, V3, T, M2, M3) entre {2} en cada estación, no concomitantes, como en SAP2000; Cb/Cm del diagrama del paso.",
+  "{}: passo Min da envoltória {} — menor valor de cada esforço (P, V2, V3, T, M2, M3) entre {} em cada estação, não concomitantes, como o SAP2000; Cb/Cm do diagrama do passo.": "{0}: paso Min de la envolvente {1} — menor valor de cada esfuerzo (P, V2, V3, T, M2, M3) entre {2} en cada estación, no concomitantes, como en SAP2000; Cb/Cm del diagrama del paso.",
+  "Envoltória (passos Max e Min) de {}": "Envolvente (pasos Max y Min) de {0}"
+ }
+}
