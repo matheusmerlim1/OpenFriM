@@ -1,12 +1,14 @@
 """Ver malha (pedido de 27/dez, como o "Mostrar malha" do SOLIDWORKS Simulation): arestas dos elementos de casca da
 malha de análise (cinza; vermelho = elemento ruim pela razão de aspecto/jacobiano), nós das cascas, e a malha das
-barras (elementos em azul, nós de junta em preto e intermediários em azul), com a legenda das contagens e da
-qualidade (nucleo/casca_malha). Liga/desliga pelo botão; só na tela (as figuras do relatório não levam: so_tela)."""
+barras (elementos em azul, nós de junta em preto e intermediários em azul; em CASCAS a malha das barras do modelo
+— beam — em roxo pelo eixo, para comparar), com a legenda das contagens e da qualidade
+(nucleo/casca_malha). Liga/desliga pelo botão; só na tela (as figuras do relatório não levam: so_tela)."""
 from __future__ import annotations
 
 import numpy as np
 
 COR_CASCA, COR_RUIM, COR_BARRA, COR_JUNTA = "#37474f", "#d32f2f", "#1565c0", "#000000"
+COR_BEAM = "#8e24aa"                     # malha das barras (beam) em CASCAS: roxo, pelo eixo
 
 
 def ligado(j) -> bool:
@@ -61,9 +63,30 @@ def desenhar(j, pl) -> str | None:
         if d["juntas"]:
             pl.add_mesh(pv.PolyData(P[list(d["juntas"])]), color=COR_JUNTA, point_size=9,
                         render_points_as_spheres=True, pickable=False, name="ver_malha_juntas")
+    bm = d.get("beam")
+    if bm is not None and len(bm["barras"]):                    # CASCAS: a malha das barras (beam) pelo eixo
+        Pb = np.asarray(bm["pontos"], float)
+        pl.add_mesh(j._linhas(Pb, np.asarray(bm["barras"], int)), color=COR_BEAM, line_width=2, pickable=False,
+                    name="ver_malha_beam")
+        inter = np.setdiff1d(bm["nos"], bm["juntas"])
+        for nome, idx, cor, tam in (("ver_malha_beam_nos", inter, COR_BEAM, 6),
+                                    ("ver_malha_beam_juntas", bm["juntas"], COR_JUNTA, 8)):
+            if len(idx):
+                pl.add_mesh(pv.PolyData(Pb[np.asarray(idx, int)]), color=cor, point_size=tam,
+                            render_points_as_spheres=True, pickable=False, name=nome)
     txt = CM.resumo(d)
-    pl.add_text(txt, position="upper_right", font_size=9, color="#263238", name="ver_malha_legenda")
+    # um bloco só no canto de baixo à direita (12/27 casca-2): em cima à direita ficam a legenda dos perfis e os
+    # botões da câmera, que cobriam a 2ª linha; vtkCornerAnnotation alinha as linhas sem sobrepor
+    pl.add_text(txt, position="lower_right", font_size=max(8, j._fonte() - 4), color=_cor_texto(j),
+                name="ver_malha_legenda")
     return txt
+
+
+def _cor_texto(j) -> str:
+    try:
+        return j._cores()["texto"]
+    except Exception:  # noqa: BLE001 — janela sem tema (testes): cinza escuro
+        return "#263238"
 
 
 def alternar(j, on: bool) -> None:

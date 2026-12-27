@@ -22,6 +22,9 @@ JSON de operações (N, mm, graus):
    "restricoes": [{"nome", "tipo": "Body"|"Diaphragm", "gdl": [6 bool] (Body), "eixo": "Auto"|"X"|"Y"|"Z"
                    (Diaphragm), "nos": ["nó", …]}]   ConstraintDef.SetBody/SetDiaphragm + PointObj.SetConstraint
                                                       (erros-31) → T["RESTR_TAB"]: as tabelas como o SAP2000 grava
+   "tabelas": {"TABELA": {"campo": [valores]}}       tabela de resultado depois da análise, só as linhas do caso e
+                                                      com o campo num dos valores → T["TABELA"] (casca-2: ELEMENT
+                                                      STRESSES - AREA SHELLS das áreas escolhidas)
 """
 from __future__ import annotations
 
@@ -174,6 +177,20 @@ def apoio_pela_oapi(erro: str, ops_json: str) -> bool:
         return False
     ops = json.loads(ops_json) if ops_json.strip().startswith("{") else json.loads(open(ops_json).read())
     return any(any(r) for r in (ops.get("restr") or {}).values())
+
+
+def tabelas_resultado(s, ops_json: str, T: dict, casos: set) -> None:
+    """Tabelas de resultado pedidas em "tabelas" (filtradas pelo caso e pelos valores de um campo)."""
+    ops = json.loads(ops_json) if ops_json.strip().startswith("{") else json.loads(open(ops_json).read())
+    def chave(v):                                          # 349, "349" e 349.0 (a tabela dá float) são o mesmo
+        try:
+            return f"{float(v):g}"
+        except (TypeError, ValueError):
+            return str(v)
+    for nome, filtro in (ops.get("tabelas") or {}).items():
+        quer = {c: {chave(v) for v in vs} for c, vs in (filtro or {}).items()}
+        T[nome] = [x for x in s.tabela(nome) if x.get("OutputCase") in casos
+                   and all(chave(x.get(c)) in vs for c, vs in quer.items())]
 
 
 def _ok(r, nome: str) -> None:

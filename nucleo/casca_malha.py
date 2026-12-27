@@ -44,9 +44,32 @@ def qualidade(P: np.ndarray, quads: np.ndarray) -> tuple[np.ndarray, np.ndarray]
     return ar, jac
 
 
+def _beam(proj, combo: str) -> dict | None:
+    """Malha das BARRAS (beam) do modelo do usuário, para comparar com a de análise em CASCAS: pontos no sistema do
+    SAP2000, elementos, nós de junta (None em BARRAS — a malha de análise já é a das barras)."""
+    from . import casca_config as CC
+    m = proj.sap
+    if not CC.em_cascas(m) or not m.barras:
+        return None
+    guard = proj.__dict__.setdefault("_malha_beam", {})
+    ch = (combo, id(proj.__dict__.get("_sap_casca")))         # refeita quando a cópia convertida é refeita
+    if ch not in guard:
+        from .sap.mastan import montar_mastan
+        mod, mapa = montar_mastan(m, combo)
+        xyz = np.array([[n.x, n.y, n.z] for n in mod.nos], float) + np.asarray(mapa.get("origem") or (0, 0, 0))
+        P = np.column_stack([xyz[:, 0], -xyz[:, 2], xyz[:, 1]]) if len(xyz) else np.zeros((0, 3))
+        E = np.array([[b.ni - 1, b.nj - 1] for b in mod.barras], int).reshape(-1, 2)
+        nos = np.unique(E.reshape(-1)) if len(E) else np.zeros(0, int)
+        juntas = sorted({mapa["juntas"][j] - 1 for j in m.juntas if j in mapa["juntas"]} & set(nos.tolist()))
+        guard.clear()
+        guard[ch] = {"pontos": P, "barras": E, "nos": nos, "juntas": juntas}
+    return guard[ch]
+
+
 def dados(proj, combo: str) -> dict:
     """{"pontos" (n, 3) SAP, "quads" (e, 4), "barras" (b, 2), "nos_barra" [índices], "juntas" [índices],
-    "ar", "jac", "n_nos", "n_cascas", "n_barras", "n_nos_casca", "n_nos_barra", "ruins"}."""
+    "ar", "jac", "n_nos", "n_cascas", "n_barras", "n_nos_casca", "n_nos_barra", "ruins", "beam"} — "beam" (só em
+    CASCAS) = malha das barras do modelo (beam): {"pontos", "barras", "nos", "juntas"}."""
     g = proj.geometria(combo)
     P, E = g["pontos"], g["elementos"]
     cas = proj.cascas(combo)
@@ -58,17 +81,24 @@ def dados(proj, combo: str) -> dict:
     return {"pontos": P, "quads": quads, "barras": E, "nos_barra": nos_barra, "juntas": juntas,
             "ar": ar, "jac": jac, "n_nos": int(len(np.union1d(nos_barra, nos_casca))), "n_cascas": int(len(quads)),
             "n_barras": int(len(E)), "n_nos_casca": int(len(nos_casca)), "n_nos_barra": int(len(nos_barra)),
-            "ruins": int(((ar > AR_RUIM) | (jac < JAC_RUIM)).sum())}
+            "ruins": int(((ar > AR_RUIM) | (jac < JAC_RUIM)).sum()), "beam": _beam(proj, combo)}
 
 
 def resumo(d: dict) -> str:
-    """Texto da legenda: contagens e a qualidade (como as informações da malha do SOLIDWORKS)."""
+    """Texto da legenda, uma informação por linha (como as informações da malha do SOLIDWORKS): total, cascas e
+    qualidade, barras da análise e, em CASCAS, a malha das barras (beam) do modelo."""
     linhas = [f"Malha de análise: {d['n_nos']} nós"]
     if d["n_cascas"]:
-        linhas.append(f"Cascas: {d['n_cascas']} elementos, {d['n_nos_casca']} nós — razão de aspecto máx. "
-                      f"{float(d['ar'].max()):.2f}, jacobiano mín. {float(d['jac'].min()):.2f}"
-                      + (f"; {d['ruins']} elemento(s) ruim(ns)" if d["ruins"] else ""))
+        linhas.append(f"Cascas: {d['n_cascas']} elementos, {d['n_nos_casca']} nós")
+        linhas.append(f"Razão de aspecto máx. {float(d['ar'].max()):.2f}; jacobiano mín. {float(d['jac'].min()):.2f}")
+        if d["ruins"]:
+            linhas.append(f"{d['ruins']} elemento(s) ruim(ns) (em vermelho)")
     if d["n_barras"]:
-        linhas.append(f"Barras: {d['n_barras']} elementos, {d['n_nos_barra']} nós "
-                      f"({len(d['juntas'])} de junta, {d['n_nos_barra'] - len(d['juntas'])} intermediários)")
+        n, nj = d["n_nos_barra"], len(d["juntas"])
+        linhas.append(f"Barras: {d['n_barras']} elementos, {n} nós ({nj} de junta, {n - nj} intermediários)")
+    bm = d.get("beam")
+    if bm is not None:
+        n, nj = len(bm["nos"]), len(bm["juntas"])
+        linhas.append(f"Malha das barras (beam): {len(bm['barras'])} elementos, {n} nós ({nj} de junta, "
+                      f"{n - nj} intermediários)")
     return "\n".join(linhas)
