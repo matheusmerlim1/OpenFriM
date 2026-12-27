@@ -75,20 +75,15 @@ class SelecaoMixin:
         trocando |= {f for f, b in m.barras.items() if b.get("linga")}       # linga: cabo fino, sem sólido
         sel -= trocando
         base = self._base_solidos(m)
-
-        def fazer():
-            for k, (g, cor) in enumerate(cores_g.items()):
-                fs_g = [f for f in m.barras if CM.grupo_da_barra(m, f, md) == g and f not in sel and f not in trocando]
-                if not fs_g:
-                    continue
-                desenhar_solido(pl, None, CM.rgb(cor), nome=f"perfil_{k}", pronto=self._solido(m, fs_g, base),
-                                opacidade=self.OPACO_NAO_SEL if sel else 1.0)      # com seleção, o resto esmaece
-            if sel:                                                # selecionados: azul claro com arestas azuis
-                desenhar_solido(pl, None, COR_SEL_SOLIDO, arestas=COR_SEL_ARESTA, largura=2.0, nome="perfil_sel",
-                                pronto=self._solido(m, [f for f in sel if f in m.barras], base))
-        from interface.janela.plotter_lote import atores        # r49: no lote do relatório, os atores 1×
-        atores(self, pl, "perfis_3d", (md, tuple(cores_g.items()), tuple(sorted(sel, key=str)),
-                                       tuple(sorted(trocando, key=str)), self.OPACO_NAO_SEL), fazer)
+        for k, (g, cor) in enumerate(cores_g.items()):
+            fs_g = [f for f in m.barras if CM.grupo_da_barra(m, f, md) == g and f not in sel and f not in trocando]
+            if not fs_g:
+                continue
+            desenhar_solido(pl, None, CM.rgb(cor), nome=f"perfil_{k}", pronto=self._solido(m, fs_g, base),
+                            opacidade=self.OPACO_NAO_SEL if sel else 1.0)      # com seleção, o resto esmaece
+        if sel:                                                    # selecionados: azul claro com arestas azuis
+            desenhar_solido(pl, None, COR_SEL_SOLIDO, pronto=self._solido(m, [f for f in sel if f in m.barras], base),
+                            arestas=COR_SEL_ARESTA, largura=2.0, nome="perfil_sel")
 
     OPACO_CARGAS = 0.45
 
@@ -106,16 +101,11 @@ class SelecaoMixin:
         cores_g = CM.mapa(m, md, self._cores().get("barra_perfil"))
         fora = self.barras_ocultas() | {f for f, b in m.barras.items() if b.get("linga")}
         base = self._base_solidos(m)
-
-        def fazer():
-            for k, (g, cor) in enumerate(cores_g.items()):
-                fs_g = [f for f in m.barras if CM.grupo_da_barra(m, f, md) == g and f not in fora]
-                if fs_g:
-                    desenhar_solido(pl, None, CM.rgb(cor), opacidade=self.OPACO_CARGAS, nome=f"perfil_carga_{k}",
-                                    pronto=self._solido(m, fs_g, base))
-        from interface.janela.plotter_lote import atores        # r49: as 21 figuras de cargas do andaime: 1×
-        atores(self, pl, "perfis_cargas", (md, tuple(cores_g.items()), tuple(sorted(fora, key=str)),
-                                           self.OPACO_CARGAS), fazer)
+        for k, (g, cor) in enumerate(cores_g.items()):
+            fs_g = [f for f in m.barras if CM.grupo_da_barra(m, f, md) == g and f not in fora]
+            if fs_g:
+                desenhar_solido(pl, None, CM.rgb(cor), opacidade=self.OPACO_CARGAS, nome=f"perfil_carga_{k}",
+                                pronto=self._solido(m, fs_g, base))
 
     def _solido(self, m, fs, base=None):
         """perfil_ui.solido_pronto das barras fs. Rodada 16 de tempo: nas figuras de um lote (memória, PowerPoint)
