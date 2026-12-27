@@ -102,7 +102,8 @@ def resolver_1a(mod: Modelo, tipo: str = "1a-elastica", sistema: dict | None = N
     el = _eliminacao(mod, restr)                 # casca-3: corpo rígido/diafragma por mestre-escravo
     if esparsa:                 # andaime com milhares de nós: a matriz cheia não cabe na memória (andaime real: 22 GB)
         from . import solver_casca_cache as CC     # cascas montadas e fatoração guardadas (rodada 5, 23/dez)
-        K = _montar_esparsa(ndof, blocos, mod, extra=CC.cascas_esparsa(mod, ndof), el=el)
+        K = _montar_esparsa(ndof, blocos, mod, el=el,          # r56: com o sistema, a das cascas grande não fica
+                            extra=CC.cascas_esparsa(mod, ndof, True if sistema is None else None))
     else:
         K = _montar_densa(mod, blocos, ndof, el)
     del blocos

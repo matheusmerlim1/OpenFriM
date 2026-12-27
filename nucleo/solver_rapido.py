@@ -105,6 +105,7 @@ def fator_simetrico(A, nos=None) -> tuple:
     metade da memória reservada pelo SuperLU). nos = nó de cada coluna (casca-3, ordem_nos.ordem)."""
     from .ordem_nos import fatorar as fatorar_nos
     from .superlu_dono import splu
+    norma = float(abs(A).sum(axis=1).max()) if A.shape[0] else 0.0   # r56: antes da LU (a cópia |A| não soma ao pico)
     lu = None
     if ORDEM_NOS:
         try:
@@ -116,7 +117,7 @@ def fator_simetrico(A, nos=None) -> tuple:
             lu = splu(A, permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0, options={"SymmetricMode": True})
         except RuntimeError:
             lu = None
-    return lu, (float(abs(A).sum(axis=1).max()) if A.shape[0] else 0.0)
+    return lu, norma
 
 
 def lu_simetrica(A, fator: tuple | None = None, refazer=None, produto=None):

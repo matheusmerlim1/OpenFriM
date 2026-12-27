@@ -97,9 +97,11 @@ def _tipo_indice(ndof: int, nnz: int):
     return np.int32 if max(ndof, nnz) < np.iinfo(np.int32).max else np.int64
 
 
-def cascas_esparsa(mod, ndof: int):
+def cascas_esparsa(mod, ndof: int, guardar: bool | None = True):
     """K (CSR, ndof × ndof) só das cascas de mod — a mesma k de areas.k_casca (em lote, areas_lote); None sem
-    casca."""
+    casca. guardar=None (r56: 1ª ordem com o sistema guardado no molde, que já segura K e a fatoração): só fica no
+    guardado se for pequena (≤ FRACAO_GUARDAR do orçamento de memória) — no galpão em cascas eram ~500 MB a mais
+    durante a fatoração."""
     cascas = getattr(mod, "cascas", None) or []
     if not cascas:
         return None
@@ -116,31 +118,89 @@ def cascas_esparsa(mod, ndof: int):
         if ch in _cascas:
             _cascas.move_to_end(ch)
             return _cascas[ch]
-    from scipy.sparse import coo_matrix
-    from .areas_lote import k_cascas_modelo
-    ks = k_cascas_modelo(mod, cascas)
-    if (ncon == 4).all():                # r52: as mesmas triplas, na mesma ordem, sem 3 listas de 1 array por casca
-        d = (6 * (con.reshape(-1, 4) - 1))[:, :, None] + np.arange(6)
-        d = d.reshape(len(cascas), 24).astype(_tipo_indice(ndof, len(cascas) * 576))   # r53: int32 = o da coo
-        I = np.repeat(d, 24, axis=1).ravel()
-        J = np.tile(d, (1, 24)).ravel()
-        V = np.empty(len(cascas) * 576)
-        for e, k in enumerate(ks):
-            V[576 * e:576 * (e + 1)] = k.ravel()
-            ks[e] = None                 # cada k sai da memória ao ir para V
-        del d
+    if (ncon == 4).all():                # r56: a CSR direto, sem as triplas I, J, V (bit a bit a coo → csr)
+        K = _csr_quads(mod, cascas, con.reshape(-1, 4), ndof)
     else:
+        from scipy.sparse import coo_matrix
+        from .areas_lote import k_cascas_modelo
         I, J, V = [], [], []
-        for c, k in zip(cascas, ks):
+        for c, k in zip(cascas, k_cascas_modelo(mod, cascas)):
             d = np.array([6 * (n - 1) + g for n in c["nos"] for g in range(6)])
             I.append(np.repeat(d, len(d)))
             J.append(np.tile(d, len(d)))
             V.append(k.ravel())
         I, J, V = np.concatenate(I), np.concatenate(J), np.concatenate(V)
-    del ks
-    K = coo_matrix((V, (I, J)), shape=(ndof, ndof)).tocsr()
+        K = _justa(coo_matrix((V, (I, J)), shape=(ndof, ndof)).tocsr())
+    if guardar is None and _mb(K) > FRACAO_GUARDAR * _orcamento():
+        return K
     with _trava:
         return _guardar(_cascas, ch, K)
+
+
+FRACAO_GUARDAR = 0.1
+
+
+def _mb(K) -> float:
+    return (K.data.nbytes + K.indices.nbytes + K.indptr.nbytes) / 2 ** 20
+
+
+def _orcamento() -> float:
+    from .paralelo import orcamento_mb
+    return orcamento_mb()
+
+
+BLOCO_K = 32000                 # cascas por vez em _csr_quads (k, posições: ~450 MB; cada bloco relê os nós)
+
+
+def _csr_quads(mod, cascas: list, con: np.ndarray, ndof: int):
+    """K das cascas de 4 nós (CSR) = coo_matrix((V, (I, J))).tocsr() das triplas de sempre (k de cada casca, linha
+    a linha: I = repeat(d, 24), J = tile(d, 24)), bit a bit, sem montar I, J e V (r56: no galpão em cascas de 129
+    mil cascas eram 3 × ~600 MB ao lado da CSR e das 129 mil k guardadas ao mesmo tempo). Os termos vão direto à
+    posição que o coo_tocsr do SciPy daria (em cada linha, na ordem das triplas: casca a casca, coluna a coluna) e a
+    soma dos repetidos é a mesma (sum_duplicates). As k saem em blocos de BLOCO_K cascas."""
+    from scipy.sparse import csr_matrix
+    from .areas_lote import k_cascas_modelo
+    m = len(cascas)
+    nos = con - 1                                                   # (m, 4) 0-based
+    it = _tipo_indice(ndof, m * 576)
+    flat = nos.ravel()
+    ordem = np.argsort(flat, kind="stable")                         # ocorrências de cada nó, na ordem das cascas
+    cont = np.bincount(flat, minlength=ndof // 6)
+    ini = np.zeros(len(cont) + 1, np.int64)
+    np.cumsum(cont, out=ini[1:])
+    rank = np.empty(len(flat), np.int64)
+    rank[ordem] = np.arange(len(flat)) - ini[flat[ordem]]           # quantas cascas antes desta tocam o nó
+    del ordem, ini
+    indptr = np.zeros(ndof + 1, it)
+    np.cumsum(np.repeat(24 * cont, 6), out=indptr[1:])
+    del cont
+    indices = np.empty(m * 576, it)
+    data = np.empty(m * 576)
+    rank = np.repeat(rank.reshape(m, 4), 6, axis=1)                 # (m, 24): a da linha 6·nó + g
+    for e0 in range(0, m, BLOCO_K):
+        e1 = min(m, e0 + BLOCO_K)
+        d = (6 * nos[e0:e1])[:, :, None] + np.arange(6)
+        d = d.reshape(e1 - e0, 24)
+        pos = (indptr[d].astype(np.int64) + 24 * rank[e0:e1])[:, :, None] + np.arange(24)
+        indices[pos] = np.broadcast_to(d[:, None, :], pos.shape)
+        ks = k_cascas_modelo(mod, cascas[e0:e1])
+        data[pos] = np.stack(ks)
+        del ks, pos, d
+    K = csr_matrix((data, indices, indptr), shape=(ndof, ndof))
+    del indices, data
+    K.sum_duplicates()
+    return _justa(K)
+
+
+def _justa(K):
+    """K com data/indices do tamanho exato: o sum_duplicates do SciPy deixa vistas do vetor das triplas quando sobra
+    mais da metade (galpão em cascas: 74 M triplas → 42 M termos, ~380 MB a mais guardados no cache). Os mesmos
+    valores, só cópias justas."""
+    for nome in ("data", "indices"):
+        a = getattr(K, nome)
+        if a.base is not None and a.base.size > a.size:
+            setattr(K, nome, a.copy())
+    return K
 
 
 def fatorada(A, refazer=None, produto=None, nos=None):
