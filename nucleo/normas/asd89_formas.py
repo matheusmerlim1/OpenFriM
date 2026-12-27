@@ -24,8 +24,6 @@ import math
 
 import numpy as np
 
-from .g_torcao import G_ASD
-
 KSI = 6.894757
 POL = 25.4
 FORMAS = ("Box/Tube", "Angle", "Double Angle")
@@ -134,7 +132,7 @@ def klr_l(sec, E, nu, L) -> float:
     Cw = t³·(b'³ + d'³)/36, KL = L × o maior fator) — o SAP2000 26 a usa na ASD 89 e na API como na 360-16 (erros-20:
     com só K·L/rz o Fa das abas esbeltas ficava até 59 % ACIMA do dele; Fa igual em 6 balanços, b/t 15 a 33)."""
     from .aisc_cantoneira import _fe_flexo_torcao, principais
-    fe = _fe_flexo_torcao(sec, E, G_ASD(E), L * max(sec.kx, sec.ky, sec.kz),
+    fe = _fe_flexo_torcao(sec, E, E / (2 * (1 + nu)), L * max(sec.kx, sec.ky, sec.kz),
                           principais(sec, getattr(sec, "I23", 0.0)))
     return math.pi * math.sqrt(E / fe) if math.isfinite(fe) else 0.0
 
@@ -142,7 +140,7 @@ def klr_l(sec, E, nu, L) -> float:
 def klr_2l(sec, E, nu, L) -> float:
     from .aisc_dupla_cantoneira import geometria
     geo = geometria(sec)
-    G = G_ASD(E)                                   # E/2,6 como o SAP2000 26, sem o ν (erros-30)
+    G = E / (2 * (1 + nu))                         # do material, como o SAP2000 26 na ASD 89 (erros-30, ν = 0,2)
     ro2 = geo["yo"] ** 2 + (sec.Ix + sec.Iy) / sec.A
     H = 1 - geo["yo"] ** 2 / ro2
     Fey = math.pi ** 2 * E / (sec.ky * L / sec.ry) ** 2

@@ -4,7 +4,9 @@
   muda com o ν, ele usa o G fixo da AISC (11 200 ksi) na torção daquela forma/norma; se muda, o G do material;
 - cap2|<código>: capacidades sobrescritas pela OAPI (erros-29 cap_*) nos casos que faltavam: Mn3 numa viga
   tracionada (H1.2) e Ft (ASD 89/API) nas vigas tracionadas do pórtico r24;
-- capv|<código>: Mn3 sobrescrito nas vigas biapoiadas do erros-28 (H1.3: força nula, sem M22).
+- capv|<código>: Mn3 sobrescrito nas vigas biapoiadas do erros-28 (H1.3: força nula, sem M22);
+- esb|<modelo|modelo_2l>|<ν>: balanços curtos de L e 2L de abas esbeltas (test_erro_cantoneira_esbelta_sap) com
+  outro ν — o Pc da E4 muda com o ν no SAP2000?
 
     python -P -m testes.bateria_sap_erros30 <saida.json> [nome,…]    (roda no SAP2000, uma instância por vez)"""
 from __future__ import annotations
@@ -72,6 +74,13 @@ if __name__ == "__main__":
         if n in out:
             continue
         partes = n.split("|")
-        out[n] = caso_nu(partes[1], partes[2]) if partes[0] == "nu20" else caso_cap(partes[0], partes[1])
+        if partes[0] == "esb":
+            from testes import test_erro_cantoneira_esbelta_sap as TE
+            m = getattr(TE, partes[1])()
+            for mat in m.materiais.values():
+                mat["nu"] = float(partes[2])
+            out[n] = resumo(_tabelas(m, "AISC 360-16"))
+        else:
+            out[n] = caso_nu(partes[1], partes[2]) if partes[0] == "nu20" else caso_cap(partes[0], partes[1])
         saida.write_text(json.dumps(out, ensure_ascii=False, indent=0), encoding="utf-8")
         print(n, "ok", flush=True)

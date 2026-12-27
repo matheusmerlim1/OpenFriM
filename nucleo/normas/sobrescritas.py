@@ -12,6 +12,8 @@ Conferido no SAP2000 26 (sobrescritas pela OAPI, DesignSteel.AISC360_16.SetOverw
 - K1Major/K1Minor e CmMajor/CmMinor só entram no B1, que o SAP2000 deixa = 1 na AISC 360 (análise direta): não mudam
   a razão (o programa também não);
 - Fy (erros-29) substitui o Fy do material em todas as contas da barra (também a ASD 89/API);
+- capacidades (erros-30): na 360 Pnc/Mn3/Mn2 ÷ Ω (1,67) e Pnt ÷ 2,00; com Mn3 sem as regras H1.2/H1.3 (Mc direto);
+  na ASD 89/API Fa/Fb3/Fb2 substituem as admissíveis e Ft o 0,60·Fy do fa na tração (H2-1) — I, U e tubo circular;
 - B1/B2 (erros-29, só aviso): o SAP2000 26 não multiplica o momento da análise — separa M = Mnt + Mlt e P = Pnt + Plt
   numa conta própria (B1 1,3 baixou o Mr de 14,19 para 14,18 kN·m; B2 1,4 levou 9,79 a 13,67, não a 13,71);
 - Cb substitui o Cb da eq. F1-1; com XLLTB < 1 o SAP2000 calcula o Cb num trecho de comprimento XLLTB·L CENTRADO no

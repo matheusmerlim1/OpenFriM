@@ -171,6 +171,7 @@ def _parcelas_asd(r, d, sec, E, Fy) -> dict:
     fa, Fa, fbx, Fbx, fby, Fby = abs(d["fa"]), d["Fa"], d["fbx"], d["Fbx"], d["fby"], d.get("Fby") or 1e-9
     k = 4 / 3 if d.get("acrescimo_1_3") else 1.0
     F06 = 0.60 * (d.get("Fy_local") or Fy or 0.0) * k
+    Ft = d.get("Ft") or F06                             # Ft sobrescrito no SAP2000 (erros-30): só no fa da tração
     cm = d.get("Cm", 0.85)
     total = r.get("razao", 0.0)
     if eq in ("H1-1", "6.20"):
@@ -192,12 +193,12 @@ def _parcelas_asd(r, d, sec, E, Fy) -> dict:
         termos = [_termo("Força normal", "fa/Fa", fa / Fa), _termo("Flexão no eixo forte", "fbx/Fbx", fbx / Fbx),
                   _termo("Flexão no eixo fraco", "fby/Fby", fby / Fby)]
         formula = "fa/Fa + fbx/Fbx + fby/Fby  (fa/Fa ≤ 0,15)"
-    elif eq == "H2-1" and fa / F06 + fbx / max(Fbx, F06) + fby / max(Fby, F06) < fbx / Fbx + fby / Fby - 1e-12:
+    elif eq == "H2-1" and fa / Ft + fbx / max(Fbx, F06) + fby / max(Fby, F06) < fbx / Fbx + fby / Fby - 1e-12:
         termos = [_termo("Flexão no eixo forte", "fbx/Fbx", fbx / Fbx), _termo("Flexão no eixo fraco", "fby/Fby",
                                                                                fby / Fby)]
         formula = "fbx/Fbx + fby/Fby  (H2-1: só a flexão, com a FLT)"
     elif eq == "H2-1":                                  # tração: Fb ≥ 0,60·Fy (como o SAP2000)
-        termos = [_termo("Força normal", "fa/(0,60·Fy)", fa / F06 if F06 else 0.0),
+        termos = [_termo("Força normal", "fa/Ft" if d.get("Ft") else "fa/(0,60·Fy)", fa / Ft if Ft else 0.0),
                   _termo("Flexão no eixo forte", "fbx/máx(Fbx; 0,60·Fy)", fbx / max(Fbx, F06)),
                   _termo("Flexão no eixo fraco", "fby/máx(Fby; 0,60·Fy)", fby / max(Fby, F06))]
         formula = "fa/(0,60·Fy) + fbx/máx(Fbx; 0,60·Fy) + fby/máx(Fby; 0,60·Fy)"

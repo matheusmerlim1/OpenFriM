@@ -31,7 +31,6 @@ import numpy as np
 
 from . import sobrescritas as _SO
 from .aisc360_16 import Resultado, Secao
-from .g_torcao import G_ASD
 
 KSI = 6.894757          # MPa por ksi
 POL = 25.4              # mm por polegada
@@ -56,7 +55,7 @@ def klr_u(sec: Secao, E, nu, L) -> float:
     if sec.forma not in ("Channel", "I/Wide Flange") or not sec.A:
         return klr
     kt = max(sec.kx, sec.ky) * sec.kz              # K da torção: o do pórtico (nos casos medidos Kx = Ky)
-    G = G_ASD(E)                                   # E/2,6 como o SAP2000 26, sem o ν (erros-30)
+    G = E / (2 * (1 + nu))                         # do material, como o SAP2000 26 na ASD 89 (erros-30, ν = 0,2)
     if sec.forma == "I/Wide Flange":               # duplamente simétrico: torção pura (E4-4), erros-18
         if not sec.Cw and not sec.J:
             return klr
@@ -248,9 +247,10 @@ def tubo_api(sec: Secao, E, Fy):
     return fy_ef, Fb, eq
 
 
-def razao_ponto(P, fa, fbx, fby, Fa_, Fbx_, Fby_, F06, Fex_, Fey_, cmx, cmy, tubo_api_=False):
+def razao_ponto(P, fa, fbx, fby, Fa_, Fbx_, Fby_, F06, Fex_, Fey_, cmx, cmy, tubo_api_=False, Ft_=None):
     """(razão, equação) de uma estação: H1-1/H1-2/H1-3 (API 6.20–6.22 no tubo) na compressão, H2-1 na tração (Fb ≥
-    0,60·Fy na 1ª — FLT não governa — ou só a flexão, como o SAP2000). Tensões já com o acréscimo de 1/3."""
+    0,60·Fy na 1ª — FLT não governa — ou só a flexão, como o SAP2000). Tensões já com o acréscimo de 1/3. Ft_ = Ft
+    sobrescrito no SAP2000 (erros-30: substitui 0,60·Fy só no termo fa da tração)."""
     if P < 0:                                            # compressão
         if fa / Fa_ <= 0.15:
             return fa / Fa_ + fbx / Fbx_ + fby / Fby_, ("6.22" if tubo_api_ else "H1-3")
@@ -262,7 +262,7 @@ def razao_ponto(P, fa, fbx, fby, Fa_, Fbx_, Fby_, F06, Fex_, Fey_, cmx, cmy, tub
               if fa < min(Fex_, Fey_) else 9.99)
         r2 = fa / F06 + fbx / Fbx_ + fby / Fby_
         return (r1, "H1-1") if r1 >= r2 else (r2, "H1-2")
-    r = max(fa / F06 + fbx / max(Fbx_, F06) + fby / max(Fby_, F06), fbx / Fbx_ + fby / Fby_)
+    r = max(fa / (Ft_ or F06) + fbx / max(Fbx_, F06) + fby / max(Fby_, F06), fbx / Fbx_ + fby / Fby_)
     return r, ("6.21 (tração)" if tubo_api_ else "H2-1")
 
 
@@ -298,7 +298,6 @@ def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estaco
             Cb = sec.cb_fixo or (_SO.cb_asd_trecho([p["x"] for p in pts], [p["M3"] for p in pts], L, sec.xl_cb, api)
                                  if 0 < sec.xl_cb < 1 and pts else _cb_asd(pts))
             Fbx, eq_x = fb_x_asd(sec, E, Fy, sec.kz * L, Cb)
-        Fbx = sec.cap_fixo[2] or Fbx                                 # Fb3 sobrescrita (erros-30)
         for p in pts:
             P = p["P"]
             fa = abs(P) / sec.A
@@ -306,14 +305,15 @@ def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estaco
                 fbx, fby = math.hypot(p["M2"], p["M3"]) / sec.Sx, 0.0
             else:
                 fbx, fby = abs(p["M3"]) / sec.Sx, abs(p["M2"]) / (sec.Sy or 1e-9)
-            Fa_, Fbx_, Fby_, F06 = Fa * k, Fbx * k, Fby * k, 0.60 * Fy * k
-            r, eq = razao_ponto(P, fa, fbx, fby, Fa_, Fbx_, Fby_, F06, Fex * k, Fey * k, cmx, cmy, tubo_api_)
+            Fa_, Fbx_, Fby_, F06 = Fa * k, (sec.cap_fixo[2] or Fbx) * k, Fby * k, 0.60 * Fy * k   # Fb3 sobrescrita
+            r, eq = razao_ponto(P, fa, fbx, fby, Fa_, Fbx_, Fby_, F06, Fex * k, Fey * k, cmx, cmy, tubo_api_,
+                                sec.cap_fixo[1] * k)
             if r > melhor.razao:
                 melhor = Resultado(r, eq, p["x"], combo, {
                     "fa": fa * (-1 if P < 0 else 1), "Fa": Fa_, "fbx": fbx, "Fbx": Fbx_, "fby": fby, "Fby": Fby_,
                     "Cb": Cb, "Cm": cmx, "Cmy": cmy, "acrescimo_1_3": k > 1, "eq_Fa": eq_a, "eq_Fbx": eq_x,
                     "eq_Fby": eq_y, "Fy_local": fy_fa, "Fex": Fex * k, "Fey": Fey * k,
-                    "KLr": klr, "Kx": sec.kx, "Ky": sec.ky})
+                    "KLr": klr, "Kx": sec.kx, "Ky": sec.ky, **({"Ft": sec.cap_fixo[1] * k} if sec.cap_fixo[1] else {})})
     return melhor
 
 
@@ -331,8 +331,7 @@ def preparar_lote(sec: Secao, E, nu, Fy, L, metodo: str = "", combos_13=(), cm: 
     klr = klr_u(sec, E, nu, L)
     Fa = fa_aisc(E, fy_fa, klr, qs_u(sec, Fy))[0]
     Fex, Fey = _fe(E, sec.kx * L / rx), _fe(E, sec.ky * L / ry)
-    Fby = Fb_tubo if tubo_api_ else fb_y_asd(sec, Fy)[0]
-    Fa, Fby = sec.cap_fixo[0] or Fa, sec.cap_fixo[3] or Fby       # Fa/Fb2 sobrescritas no SAP2000 (erros-30)
+    Fa, Fby = sec.cap_fixo[0] or Fa, sec.cap_fixo[3] or (Fb_tubo if tubo_api_ else fb_y_asd(sec, Fy)[0])   # erros-30
     tubo = 1.0 if sec.forma == "Pipe" and not sec.conjunto else 0.0
     fixas = (tubo, 1.0 if tubo_api_ else 0.0, sec.A, sec.Sx, sec.Sy or 1e-9)
 
@@ -342,7 +341,7 @@ def preparar_lote(sec: Secao, E, nu, Fy, L, metodo: str = "", combos_13=(), cm: 
         Fex_, Fey_ = Fex * k, Fey * k
         if not (Fa_ and Fbx_ and Fby_ and F06 and sec.Sx):
             return None
-        return fixas + (Fa_, Fbx_, Fby_, F06, Fex_, Fey_, min(Fex_, Fey_), cmx, cmy)
+        return fixas + (Fa_, Fbx_, Fby_, F06, Fex_, Fey_, min(Fex_, Fey_), cmx, cmy, sec.cap_fixo[1] * k or F06)
     Fbx_tubo = (Fb_tubo if tubo_api_ else fb_x_asd(sec, E, Fy, sec.kz * L, 1.0)[0]) if sec.forma == "Pipe" else None
 
     def por_combo(combo, xs, m3s, m2s, seg=None):
@@ -366,7 +365,7 @@ def preparar_lote(sec: Secao, E, nu, Fy, L, metodo: str = "", combos_13=(), cm: 
 
 def razoes_lote(C, P, Mh, M2, M3):
     """H1/H2 (API 6.20–6.22) de cada estação, como no laço de verificar_barra (mesmas operações, mesma ordem)."""
-    tubo, api, A, Sx, Sy, Fa_, Fbx_, Fby_, F06, Fex_, Fey_, Fmin, cmx, cmy = C
+    tubo, api, A, Sx, Sy, Fa_, Fbx_, Fby_, F06, Fex_, Fey_, Fmin, cmx, cmy, Ft_ = C     # Ft_: 0,60·Fy ou o sobrescrito
     t = tubo != 0
     fa = np.abs(P) / A
     fbx, fby = np.where(t, Mh, np.abs(M3)) / Sx, np.where(t, 0.0, np.abs(M2) / Sy)
@@ -377,5 +376,5 @@ def razoes_lote(C, P, Mh, M2, M3):
                    9.99)
     r2n = fa / F06 + t2 + t3
     flex = np.where(api != 0, np.where(r1a >= r2a, r1a, r2a), np.where(r1n >= r2n, r1n, r2n))
-    tracao = np.maximum(fa / F06 + fbx / np.maximum(Fbx_, F06) + fby / np.maximum(Fby_, F06), t2 + t3)
+    tracao = np.maximum(fa / Ft_ + fbx / np.maximum(Fbx_, F06) + fby / np.maximum(Fby_, F06), t2 + t3)
     return np.where(P < 0, np.where(t1 <= 0.15, t1 + t2 + t3, flex), tracao)

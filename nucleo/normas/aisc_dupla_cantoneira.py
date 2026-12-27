@@ -27,7 +27,7 @@ import math
 
 from nucleo.normas.aisc360_16 import _fcr_flexao as _fcr   # E3-2/E3-3 (a mesma de lá)
 from nucleo.normas.g_torcao import G_AISC
-from nucleo.normas.aisc_cantoneira import C2_CANTONEIRA   # c2 = 1,49 da Tab. E7.1, como o SAP2000 26 (erros-19)
+from nucleo.normas.aisc_cantoneira import C2_CANTONEIRA   # c2 exato 1,4854 (erros-30; erros-19 era 1,49)
 
 KI = 0.50                    # E6: cantoneiras costas com costas
 
