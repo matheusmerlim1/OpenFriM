@@ -108,17 +108,31 @@ def _nao_tocar_config_real():
 
 @pytest.fixture(autouse=True)
 def _esquecer_estilo_grafico():
-    """O .ini de teste vale para a sessão toda: o estilo dos resultados ("% do limite", fonte…) que um teste grava
-    não pode passar para o seguinte (22/dez: a figura da memória herdava "escala até 80 % do limite"). Declarada
-    antes de _fechar_janelas_abertas para limpar depois que as janelas fecham (e gravam). Erros 17: também perfis ↔
-    linhas (vista/perfis, vista/perfis_res) — test_contrav_ui e test_filtro_resultado terminam com "Estrutura:
-    linhas" e a janela seguinte abria sem os sólidos (test_tempo_solidos_modelo: atores "perfil_" vazios, só no
-    lote grande)."""
-    yield
+    """O .ini de teste vale para a sessão toda: o que um teste grava nas configurações não pode passar para o
+    seguinte (22/dez: a figura da memória herdava "escala até 80 % do limite"; erros 17: "Estrutura: linhas" deixava
+    a janela seguinte sem os sólidos). Declarada antes de _fechar_janelas_abertas para limpar depois que as janelas
+    fecham (e gravam). Tempo r46: TODAS as chaves voltam ao que eram no início do teste (antes só grafico/opcoes,
+    vista/perfis e vista/perfis_res) — test_diagrama termina com o botão Diagrama desligado (vista/diagrama = 0) e o
+    test_erro_relatorio_segundo_plano, logo depois, comparava figuras de C1 e C2 sem o diagrama: iguais a menos do
+    ruído do renderizador, e o Word (que guarda uma imagem repetida uma vez só) dava o nome de outra figura."""
     from interface import config_janela
     cfg = config_janela.abrir()
-    for k in ("grafico/opcoes", "vista/perfis", "vista/perfis_res"):
-        cfg.remove(k)
+    antes = {k: cfg.value(k) for k in cfg.allKeys()}
+    yield
+    _restaurar_config(config_janela.abrir(), antes)
+
+
+def _restaurar_config(cfg, antes: dict) -> None:
+    """Configurações de volta a `antes` (chaves novas apagadas, mudadas regravadas)."""
+    for k in cfg.allKeys():
+        if k not in antes:
+            cfg.remove(k)
+        elif cfg.value(k) != antes[k]:
+            cfg.setValue(k, antes[k])
+    for k, v in antes.items():
+        if not cfg.contains(k):
+            cfg.setValue(k, v)
+    cfg.sync()
 
 
 def _app_qt():
