@@ -27,6 +27,10 @@ def test_realce_do_conferir_fora_das_figuras(j, tmp_path):  # noqa: F811
     barras = list(m.barras)[:2]
     nos = [m.barras[barras[0]]["i"]]
     j.destaque = None
+    # r53: 1ª figura da janela só para aquecer — a colocação dos rótulos usa os do quadro anterior (VTK
+    # LastLabelsPlaced) e o 1º quadro de uma janela nova não tem anterior; assim "sem" e "com" vêm ambas depois de
+    # um quadro da mesma figura (o teste falhava às vezes na bateria grande, passando sozinho)
+    j.imagem_analise(tmp_path / "aquece.png", "C1", "Esforço M3", (640, 400), camera="iso", escala_def=0.0)
     j.imagem_analise(tmp_path / "sem.png", "C1", "Esforço M3", (640, 400), camera="iso", escala_def=0.0)
     j.destaque = ("conferir", tuple(nos), tuple(barras))
     try:
@@ -35,12 +39,13 @@ def test_realce_do_conferir_fora_das_figuras(j, tmp_path):  # noqa: F811
                          escala_def=0.0)
         sem, com = _img(tmp_path / "sem.png"), _img(tmp_path / "com.png")
         assert _magenta(com) == 0 and _magenta(_img(tmp_path / "limpa.png")) == 0
-        assert np.abs(sem - com).max() <= 2
+        assert np.abs(sem - com).max() <= 2, (np.abs(sem - com).max(), int((np.abs(sem - com) > 2).any(axis=2).sum()))
         antes = len(j.vista.renderer.actors)          # na tela o realce continua: 2 atores a mais (barras e nós)
         j.desenhar()
         com_tela = len(j.vista.renderer.actors)
         j.destaque = None
         j.desenhar()
-        assert com_tela == len(j.vista.renderer.actors) + 2 and antes >= 0
+        assert com_tela == len(j.vista.renderer.actors) + 2 and antes >= 0, (antes, com_tela,
+                                                                             len(j.vista.renderer.actors))
     finally:
         j.destaque = None

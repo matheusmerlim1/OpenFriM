@@ -24,13 +24,17 @@ def j():
 
 def test_print_preenche_a_aba_atual(j, tmp_path):
     j.abrir(str(_grande(tmp_path)))
+    for _ in range(3):                         # r53: eventos adiados da abertura antes do estado de partida
+        QtWidgets.QApplication.processEvents()
     ed = j.editor
     ed.abas.setCurrentIndex(0)
-    assert ed.abas.tabText(0) == "Nós" and "Nós" in ed._pendentes and ed.t_nos.rowCount() == 0
+    assert ed.abas.tabText(0) == "Nós" and "Nós" in ed._pendentes and ed.t_nos.rowCount() == 0, (
+        sorted(ed._pendentes), ed.t_nos.rowCount(), ed.isVisible())
     saida = tmp_path / "janela.png"
     assert j.print_janela(str(saida)) == str(saida) and saida.exists()
-    assert "Nós" not in ed._pendentes and ed.t_nos.rowCount() == len(j.proj.sap.juntas)
-    assert {"Barras", "Cargas"} <= set(ed._pendentes)              # só a aba que sai no print
+    assert "Nós" not in ed._pendentes and ed.t_nos.rowCount() == len(j.proj.sap.juntas), (
+        sorted(ed._pendentes), ed.t_nos.rowCount(), ed.isVisibleTo(j))
+    assert {"Barras", "Cargas"} <= set(ed._pendentes), sorted(ed._pendentes)   # só a aba que sai no print
 
 
 def test_imprimir_linha_de_comando(tmp_path):
@@ -54,7 +58,7 @@ def test_imprimir_linha_de_comando(tmp_path):
     try:
         ed = j.editor
         atual = ed.abas.tabText(ed.abas.currentIndex())
-        assert atual not in ed._pendentes
+        assert atual not in ed._pendentes, (atual, sorted(ed._pendentes), ed.isVisibleTo(j))
         if atual == "Nós":
             assert ed.t_nos.rowCount() == len(j.proj.sap.juntas)
     finally:

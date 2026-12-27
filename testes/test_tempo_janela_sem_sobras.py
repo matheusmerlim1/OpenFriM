@@ -14,6 +14,16 @@ def app():
     return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
 
 
+def _assentar():
+    """r53: eventos adiados e apagamentos pendentes (deleteLater) processados e o coletor do Python rodado — a
+    contagem de widgets não depende de quando o laço/coletor rodou antes (o teste falhava às vezes na suíte)."""
+    import gc
+    for _ in range(3):
+        QCoreApplication.processEvents()
+        QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+        gc.collect()
+
+
 def _uma(tmp_path):
     from interface.app import Janela
     j = Janela(fora_da_tela=True)
@@ -24,6 +34,7 @@ def _uma(tmp_path):
     j.deleteLater()
     for _ in range(2):
         QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+    _assentar()
 
 
 def test_janela_apagada_nao_deixa_widgets(app, tmp_path):
@@ -32,7 +43,8 @@ def test_janela_apagada_nao_deixa_widgets(app, tmp_path):
     topo = {id(w) for w in QtWidgets.QApplication.topLevelWidgets()}
     _uma(tmp_path / "b")
     novos = [type(w).__name__ for w in QtWidgets.QApplication.topLevelWidgets() if id(w) not in topo]
-    assert novos == [] and len(QtWidgets.QApplication.allWidgets()) <= antes
+    depois = len(QtWidgets.QApplication.allWidgets())
+    assert novos == [] and depois <= antes, (novos, antes, depois)
 
 
 def test_formularios_e_botoes_filhos_escondidos(app, tmp_path):
