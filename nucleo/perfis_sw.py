@@ -216,15 +216,35 @@ def catalogo_de_brutos(bruto: dict, existentes=()) -> tuple[dict, list[str]]:
 _TRAVA = threading.Lock()
 
 
+def _sem_contorno(nome, ent):
+    """r47: o contorno (~1,2 milhão de pontos, ~150 MB como listas do Python num catálogo de 9 mil perfis) não fica
+    no catálogo inteiro — só quem desenha o perfil o usa, e lê o daquele perfil pelo índice (completo)."""
+    if isinstance(ent, dict):
+        ent.pop("contorno", None)
+    return ent
+
+
 @lru_cache(maxsize=1)
 def _ler() -> dict:
     from nucleo.sem_gc import sem_gc            # coletor de lixo parado na leitura: 0,9 → 0,45 s (18/dez)
     try:
         from nucleo.perfis_sw_indice import ler_e_indexar    # entrada a entrada (a janela responde) + índice
         with sem_gc():
-            return ler_e_indexar(ARQ_CATALOGO)
+            return ler_e_indexar(ARQ_CATALOGO, _sem_contorno)
     except (OSError, ValueError):
         return {}
+
+
+def completo(nome):
+    """Entrada `nome` do catálogo com o contorno (o catálogo inteiro vem sem ele: perfis_sw_indice lê só este
+    perfil); None se não está. Sem índice que valha (arquivo trocado por fora), a entrada sem o contorno."""
+    e = carregar().get(nome) if isinstance(nome, str) else None
+    if isinstance(e, dict) and "contorno" not in e:
+        from nucleo.perfis_sw_indice import entrada
+        c = entrada(ARQ_CATALOGO, nome)
+        if isinstance(c, dict):
+            return c
+    return e
 
 
 def carregar() -> dict:

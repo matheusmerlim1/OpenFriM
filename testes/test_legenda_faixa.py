@@ -2,6 +2,7 @@
 nas imagens do relatório/memória a legenda das seções ficava POR CIMA do modelo."""
 from __future__ import annotations
 
+import numpy as np
 import pytest
 from PySide6.QtGui import QImage
 
@@ -14,15 +15,15 @@ def _cruza(a, b) -> bool:
 
 
 def _pintados(png: str, caixa, H: int) -> int:
-    """Pixels não brancos dentro da caixa (x0, y0, x1, y1 em pixels VTK, origem embaixo)."""
-    im = QImage(png)
+    """Pixels não brancos (menor de R, G, B < 200) dentro da caixa (x0, y0, x1, y1 em pixels VTK, origem embaixo).
+    r47: pela imagem inteira num array (era pixelColor pixel a pixel, ~1 s por figura grande); mesma contagem."""
+    im = QImage(png).convertToFormat(QImage.Format.Format_RGBA8888)
+    w, h = im.width(), im.height()
+    rgba = np.frombuffer(im.constBits(), np.uint8, count=h * im.bytesPerLine()).reshape(h, im.bytesPerLine())
+    rgba = rgba[:, :4 * w].reshape(h, w, 4)
     x0, y0, x1, y1 = (int(round(v)) for v in caixa)
-    n = 0
-    for x in range(max(x0, 0), min(x1, im.width())):
-        for y in range(max(H - y1, 0), min(H - y0, im.height())):
-            c = im.pixelColor(x, y)
-            n += min(c.red(), c.green(), c.blue()) < 200
-    return n
+    sub = rgba[max(H - y1, 0):max(min(H - y0, h), 0), max(x0, 0):max(min(x1, w), 0), :3]
+    return int((sub.min(axis=2) < 200).sum()) if sub.size else 0
 
 
 def _confere(info, png=None, H=None):

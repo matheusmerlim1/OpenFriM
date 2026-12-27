@@ -29,9 +29,15 @@ def catalogo() -> dict:
 def entrada(nome):
     """= catalogo().get(nome), sem esperar o catálogo inteiro quando ele ainda não foi lido (rodada 8 de tempo):
     catálogo próprio, depois o do SOLIDWORKS pelo índice (nucleo.perfis_sw_indice), depois Meus perfis — a mesma
-    precedência do catalogo(). Sem índice válido, lê o catálogo inteiro (como antes)."""
+    precedência do catalogo(). Sem índice válido, lê o catálogo inteiro (como antes). Os perfis do SOLIDWORKS vêm
+    com o contorno, que o catálogo inteiro não guarda (r47, perfis_sw.completo)."""
     if catalogo.cache_info().currsize:
-        return catalogo().get(nome)
+        e = catalogo().get(nome)
+        if e is not None and isinstance(nome, str):
+            from nucleo import perfis_sw as PS           # r47: o do SOLIDWORKS com o contorno, pelo índice
+            if e is PS.carregar().get(nome):
+                return PS.completo(nome)
+        return e
     prop = catalogo_proprio()
     if nome in prop:
         return prop[nome]
@@ -39,7 +45,8 @@ def entrada(nome):
     from nucleo.perfis_sw_indice import SEM_INDICE, entrada as entrada_sw
     e = entrada_sw(PS.ARQ_CATALOGO, nome)
     if e is SEM_INDICE:
-        return catalogo().get(nome)
+        catalogo()                                       # lido (e indexado) agora: a resposta vem como acima
+        return entrada(nome)
     return e if e is not None else _meus_perfis().get(nome)
 
 
