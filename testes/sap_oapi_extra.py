@@ -10,12 +10,16 @@ JSON de operações (N, mm, graus):
    "matriz_no": ["nó"],                               PointObj.GetTransformationMatrix → T["MATRIZ_NO"]
    "mola_no": {"nó": [[6 k], local]},                PointObj.SetSpring (erros-26; local = eixos do nó)
    "recalque": [["nó", "padrão", [U1 U2 U3 R1 R2 R3], "Local"|"GLOBAL"]],   PointObj.SetLoadDispl (erros-26)
+   "carga_barra": [["barra", "padrão", "dist"|"ponto", "X"|"Y Proj"|…, d1, d2, v1, v2, "sistema"]],
+                                                      FrameObj.SetLoadDistributed/SetLoadPoint (erros-27)
    "sistemas": {"nome": [X, Y, Z, RZ, RY, RX]}}       CoordSys.SetCoordSys (antes das cargas) → T["MATRIZ_CS"],
                                                       T["COORD_SYS"] (a tabela como o SAP2000 a mostra) — erros-26
 """
 from __future__ import annotations
 
 import json
+
+DIR_BARRA = {"X": 4, "Y": 5, "Z": 6, "X Proj": 7, "Y Proj": 8, "Z Proj": 9, "Gravity": 10}   # Dir da OAPI
 
 
 def aplicar(s, ops_json: str, T: dict) -> None:
@@ -40,6 +44,14 @@ def aplicar(s, ops_json: str, T: dict) -> None:
     for no, pat, v, cs in ops.get("carga_no") or []:
         _ok(m.PointObj.SetLoadForce(str(no), str(pat), Array[Double]([float(x) for x in v]), False, str(cs),
                                     s.S.eItemType.Objects)[0], "SetLoadForce")
+    for f, pat, tipo, d, d1, d2, v1, v2, cs in ops.get("carga_barra") or []:      # erros-27 (distâncias relativas)
+        if tipo == "dist":
+            r = m.FrameObj.SetLoadDistributed(str(f), str(pat), 1, DIR_BARRA[d], float(d1), float(d2), float(v1),
+                                              float(v2), str(cs), True, False, s.S.eItemType.Objects)
+        else:
+            r = m.FrameObj.SetLoadPoint(str(f), str(pat), 1, DIR_BARRA[d], float(d1), float(v1), str(cs), True, False,
+                                        s.S.eItemType.Objects)
+        _ok(r[0] if isinstance(r, tuple) else r, "FrameObj.SetLoad")
     if ops.get("sistemas"):                                # como o SAP2000 grava as cargas no sistema (erros-26)
         s._mapa = None
         T["JOINT_LOADS"] = s.tabela("JOINT LOADS - FORCE")

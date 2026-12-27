@@ -77,6 +77,50 @@ def oapi_link_comprimento_dj(u1_rigido: float | None = None) -> dict:
     return ops
 
 
+CARGAS_BARRA_CS = [(5, "dist", "X", 0.0, 1.0, 5.0, 5.0, "CSA"),        # viga em X: 5 N/mm na direção X do CSA
+                   (6, "dist", "Y Proj", 0.2, 0.8, 3.0, 6.0, "CSB"),   # viga em Y: trapezoidal, projetada no Y do CSB
+                   (2, "ponto", "Z", 0.4, 0.0, 8000.0, 0.0, "CSA"),    # pilar: 8 kN no Z do CSA a 0,4 L
+                   (7, "ponto", "X", 0.5, 0.0, -4000.0, 0.0, "CSB")]
+
+
+def s2k_carga_barra_sistema(pasta) -> str:
+    """.$2k de bateria_sap_erros26.carga_sistema(False) + COORDINATE SYSTEMS e as CARGAS_BARRA_CS em CoordSys=<nome>
+    (linhas a mais nas tabelas FRAME LOADS, para a leitura girá-las)."""
+    from nucleo.edicao.exportar_sap import escrever_s2k
+    from nucleo.sistemas_coord import linhas_s2k
+    from testes.bateria_sap_erros26 import SISTEMAS, carga_sistema
+    m = carga_sistema(False)
+    p = Path(escrever_s2k(m, Path(pasta) / "carga_barra_cs.$2k", limpo=True))
+    txt = p.read_text(encoding="utf-8")
+    novas = {"FRAME LOADS - DISTRIBUTED": [], "FRAME LOADS - POINT": []}
+    for f, tipo, d, d1, d2, v1, v2, cs in CARGAS_BARRA_CS:
+        dq = f'"{d}"' if " " in d else d
+        base = f"   Frame={m.nome_barra(f)}   LoadPat=P   CoordSys={cs}   Type=Force   Dir={dq}   DistType=RelDist"
+        if tipo == "dist":
+            novas["FRAME LOADS - DISTRIBUTED"].append(f"{base}   RelDistA={d1}   RelDistB={d2}   FOverLA={v1}   "
+                                                      f"FOverLB={v2}")
+        else:
+            novas["FRAME LOADS - POINT"].append(f"{base}   RelDist={d1}   Force={v1}")
+    fim = ['TABLE:  "COORDINATE SYSTEMS"'] + ["   " + "   ".join(f"{k}={v}" for k, v in d.items())
+                                             for d in linhas_s2k(SISTEMAS)] + [""]
+    for nome, linhas in novas.items():
+        cab = f'TABLE:  "{nome}"\n'
+        if cab in txt:
+            txt = txt.replace(cab, cab + "\n".join(linhas) + "\n", 1)
+        else:
+            fim += [cab.rstrip("\n")] + linhas + [""]
+    i = txt.rindex("END TABLE DATA")
+    p.write_text(txt[:i] + "\n".join(fim) + "\n" + txt[i:], encoding="utf-8")
+    return str(p)
+
+
+def oapi_carga_barra_sistema() -> dict:
+    from testes.bateria_sap_erros26 import SISTEMAS, carga_sistema
+    m = carga_sistema(False)
+    return {"sistemas": SISTEMAS, "carga_barra": [[m.nome_barra(f), "P", t, d, d1, d2, v1, v2, cs]
+                                                  for f, t, d, d1, d2, v1, v2, cs in CARGAS_BARRA_CS]}
+
+
 def _rodar(m_sem, ops: dict, flamb: str, pdelta: str) -> dict:
     from nucleo.edicao.exportar_sap import escrever_s2k
     from testes.sap_rodar_norma import rodar
@@ -93,6 +137,9 @@ def _rodar(m_sem, ops: dict, flamb: str, pdelta: str) -> dict:
     if flamb:
         out["lambda_sap"] = [float(x["ScaleFactor"]) for x in T["FLAMB"]][:4]
     out["log"] = T.get("LOG")
+    for k in ("FRAME LOADS - DISTRIBUTED", "FRAME LOADS - POINT", "MATRIZ_CS"):
+        if T.get(k):
+            out[k] = T[k]
     if T.get("LINK_TAB"):
         out["tabelas_link"] = T["LINK_TAB"]
     return out
@@ -117,13 +164,16 @@ def sap(nome: str) -> dict:
     if nome == "chao_u1_2e8":
         k = [2.0e8] + K_CHAO[1:]
         return {"pdelta": _rodar(chao(k, False), oapi_chao(k), "1", "1")}
+    if nome == "carga_barra_cs":
+        from testes.bateria_sap_erros26 import carga_sistema
+        return _rodar(carga_sistema(False), oapi_carga_barra_sistema(), "", "")
     if nome == "dj_u1_2e8":
         return {"pdelta": _rodar(link_comprimento_dj(False), oapi_link_comprimento_dj(2.0e8), "1", "1")}
     raise KeyError(nome)
 
 
 NOMES = ["pd_link_nulo", "pd_link_comp", "pd_link_comp_u1_2e8", "chao", "chao_u1_fixo", "chao_u1_2e8", "dj",
-         "dj_u1_2e8"]
+         "dj_u1_2e8", "carga_barra_cs"]
 
 if __name__ == "__main__":
     saida = Path(sys.argv[1])

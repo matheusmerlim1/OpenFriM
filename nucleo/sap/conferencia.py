@@ -62,8 +62,10 @@ def _distancias(r, L, fL, abs_, rel):
     return float(r[rel]) * L
 
 
-def _direcao(m: ModeloSAP, f: int, r: dict, aviso):
-    """(vetor global unitário, fator de comprimento) da carga de barra; None se o programa não representa."""
+def _direcao(m: ModeloSAP, f: int, r: dict, aviso, sis: dict | None = None):
+    """(vetor global unitário, fator de comprimento) da carga de barra; None se o programa não representa. sis =
+    sistemas nomeados (nucleo/sistemas_coord.ler): Dir X/Y/Z (e X/Y/Z Proj) de CoordSys=<nome> giram para os globais
+    (erros-27; antes lidos como globais, com aviso); Gravity é sempre −Z global, como no SAP2000."""
     if r.get("Type", "Force") != "Force":
         aviso(f"carga de barra do tipo '{r.get('Type')}' (momento) ignorada")
         return None
@@ -71,12 +73,14 @@ def _direcao(m: ModeloSAP, f: int, r: dict, aviso):
     e1, e2, e3 = m.eixos_sap(f)                   # Dir 2/3: eixos do SAP2000 (no U, girados 180°)
     if cs == "LOCAL" or d in ("1", "2", "3", "1.0", "2.0", "3.0"):
         return {"1": e1, "2": e2, "3": e3}[d[0]], 1.0
-    if cs != "GLOBAL":
+    M = (sis or {}).get(cs) if cs != "GLOBAL" else None
+    if cs != "GLOBAL" and M is None:
         aviso(f"carga em sistema de coordenadas {cs} lida como global")
+    gir = {k: (v if M is None or k == "Gravity" else M @ v) for k, v in DIRECOES.items()}
     nome = d.replace(" Projected", " Proj").replace("Gravity Proj", "Grav Proj")
-    if nome in DIRECOES:
-        return DIRECOES[nome], 1.0
-    proj = {"Grav Proj": GRAVIDADE, "X Proj": DIRECOES["X"], "Y Proj": DIRECOES["Y"], "Z Proj": DIRECOES["Z"]}
+    if nome in gir:
+        return gir[nome], 1.0
+    proj = {"Grav Proj": GRAVIDADE, "X Proj": gir["X"], "Y Proj": gir["Y"], "Z Proj": gir["Z"]}
     if nome in proj:          # carga por comprimento projetado → por comprimento real: × seno do ângulo com a direção
         v = proj[nome]
         return v, float(np.sqrt(max(0.0, 1 - (e1 @ v) ** 2)))
