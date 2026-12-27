@@ -206,8 +206,8 @@ def rodar(s2k, saida, codigo="AISC 360-16", metodo="ASD", combo="C1", flamb: str
     oapi = caminho de um json de operações feitas pela OAPI no modelo aberto (testes/sap_oapi_extra, erros-25)."""
     v = validar(s2k)
     if oapi:                       # nós coincidentes que a OAPI liga por link (erros-25): o SAP2000 os aceita
-        from testes.sap_oapi_extra import coincidentes_ligados
-        v["erros"] = [e for e in v["erros"] if not coincidentes_ligados(e, oapi)]
+        from testes.sap_oapi_extra import apoio_pela_oapi, coincidentes_ligados
+        v["erros"] = [e for e in v["erros"] if not coincidentes_ligados(e, oapi) and not apoio_pela_oapi(e, oapi)]
     if v["erros"]:
         raise ValueError("o .$2k não pode ir ao SAP2000: " + "; ".join(v["erros"][:8]))
     saida = Path(saida)

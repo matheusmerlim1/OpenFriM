@@ -141,16 +141,20 @@ def resolver_2a(mod: Modelo, tol: float = 1e-6, max_iter: int = 50) -> Resultado
     r1 = resolver_1a(mod)
     mod, e_rig = preparar(mod)
     pres = np.array([v for no in mod.nos for v in no.recalque], float)
-    N = normais_medias(r1.esforcos)                       # tração positiva
+    from .links_pdelta import iterar, somar
+    N, d_lk = normais_medias(r1.esforcos), r1.desloc      # tração positiva; P-Δ dos links de mola (erros-27)
+    nb = len(mod.barras)
     for it in range(max_iter):
-        K, KG, F, cache = _montar(mod, normais(N, e_rig))
-        Kt = K + KG
+        K, KG, F, cache = _montar(mod, normais(N[:nb], e_rig))
+        Kt = K + somar(mod, K, KG, d_lk)
         livre = _gdl_livres(mod, K)
         d = np.zeros(len(F))
         d[~livre] = pres[~livre]                 # recalques de apoio (zero nos demais GDL presos)
         d[livre] = _resolver(Kt[np.ix_(livre, livre)], F[livre] - Kt[np.ix_(livre, ~livre)] @ d[~livre])
         esf = np.array([(k + kg) @ (T @ d[dofs]) + f for k, kg, f, T, dofs in cache])
-        N_novo = normais_medias(esf)
+        N_novo, d_lk = iterar(mod, K, normais_medias(esf), d)
+        if len(N_novo) != len(N):
+            N = np.r_[N, np.zeros(len(N_novo) - len(N))]
         if np.abs(N_novo - N).max() <= tol * max(np.abs(N_novo).max(), 1.0):
             N = N_novo
             break

@@ -5,7 +5,7 @@ JSON de operações (N, mm, graus):
   {"eixos_no": {"nó": [a, b, c]},                    PointObj.SetLocalAxes (a em 3, b em 2, c em 1)
    "restr": {"nó": [6 bool]},                         PointObj.SetRestraint (nos eixos locais do nó)
    "carga_no": [["nó", "padrão", [F1 F2 F3 M1 M2 M3], "Local"|"GLOBAL"]],   PointObj.SetLoadForce
-   "links": [{"nome": "L1", "i": "nó", "j": "nó", "k": [6 rigidezes, null = livre], "ang": 0}],
+   "links": [{"nome": "L1", "i": "nó", "j": "nó", "k": [6 rigidezes, null = livre], "ang": 0, "dj": [DJ2, DJ3]}],
                                                       PropLink.SetLinear + LinkObj.AddByPoint (2 nós, mesmo lugar)
    "matriz_no": ["nó"],                               PointObj.GetTransformationMatrix → T["MATRIZ_NO"]
    "mola_no": {"nó": [[6 k], local]},                PointObj.SetSpring (erros-26; local = eixos do nó)
@@ -58,7 +58,8 @@ def aplicar(s, ops_json: str, T: dict) -> None:
         ke = [float(x) if x not in (None, True) else 0.0 for x in k]
         prop = "OFP_" + lk["nome"]
         r = m.PropLink.SetLinear(prop, Array[Boolean](dof), Array[Boolean](fixo), Array[Double](ke),
-                                 Array[Double]([0.0] * 6), 0.0, 0.0, False, False, "", "")
+                                 Array[Double]([0.0] * 6), *(float(x) for x in lk.get("dj") or (0.0, 0.0)),
+                                 False, False, "", "")
         _ok(r[0] if isinstance(r, tuple) else r, "PropLink.SetLinear")
         r = m.LinkObj.AddByPoint(str(lk["i"]), str(lk["j"]), "", False, prop, str(lk["nome"]))
         _ok(r[0] if isinstance(r, tuple) else r, "LinkObj.AddByPoint")
@@ -86,6 +87,15 @@ def coincidentes_ligados(erro: str, ops_json: str) -> bool:
     ligados = {frozenset((str(lk["i"]), str(lk["j"]))) for lk in ops.get("links") or []}
     pares = [frozenset(p.strip().split("=")) for p in erro.rsplit(":", 1)[1].split(",") if "=" in p]
     return bool(pares) and all(p in ligados for p in pares) and "…" not in erro
+
+
+def apoio_pela_oapi(erro: str, ops_json: str) -> bool:
+    """"nenhum apoio definido" num .$2k cujo apoio a OAPI cria (restr) — erros-27: o nó do chão de um link fica
+    sem barra, e o apoio num nó sem barra o validador do runner não manda pelo arquivo."""
+    if erro != "modelo: nenhum apoio definido":
+        return False
+    ops = json.loads(ops_json) if ops_json.strip().startswith("{") else json.loads(open(ops_json).read())
+    return any(any(r) for r in (ops.get("restr") or {}).values())
 
 
 def _ok(r, nome: str) -> None:

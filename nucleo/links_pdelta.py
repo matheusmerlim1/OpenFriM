@@ -17,7 +17,10 @@ Link COM comprimento L (nucleo/links_comprimento): o SAP2000 26 usa a rigidez ge
 Decisão física (como a da mola de ponta, erros-24): o SAP2000 26 NÃO põe o termo quando U1 do link é FIXO (λ igual ao
 sem termo), mas põe com U1 de 2e8 N/mm — o λ não tende ao do fixo quando a mola endurece (salto de 3 %). Aqui o P do
 U1 fixo entra também (força da penalidade, s·(e1·Δ)): o fixo é o limite da mola rígida. Divergência registrada nos
-testes (test_erro_link_pdelta)."""
+testes (test_erro_link_pdelta).
+
+Erros-27: a 2ª ordem (P-Delta iterado, solver_rapido/solver_montagem.resolver_2a) soma o mesmo termo à K + KG das
+barras, com o P do link pelos deslocamentos da iteração anterior (iterar), como o caso P-Delta do SAP2000 26."""
 from __future__ import annotations
 
 import numpy as np
@@ -85,6 +88,15 @@ def triplas(mod, P: list[float]) -> tuple[list, list, list]:
                 bloco(t, r, sinal * C)
                 bloco(r, t, sinal * C.T)
     return li, co, va
+
+
+def iterar(mod, K, N, desloc):
+    """(N das barras com o P de cada link no fim — para o critério de convergência da 2ª ordem —, deslocamentos para
+    somar); sem link com termo: (N, None)."""
+    if not getattr(mod, "links_kg", None) or desloc is None:
+        return np.asarray(N, float), None
+    d = np.asarray(desloc, float).reshape(-1)
+    return np.r_[np.asarray(N, float), forcas(mod, K, d)], d
 
 
 def somar(mod, K, KG, desloc):
