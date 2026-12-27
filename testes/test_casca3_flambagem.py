@@ -4,9 +4,12 @@ tensões de membrana (nucleo/casca_kg). Antes: 2ª ordem caía em "zero-size arr
 
 Medido (W200X26.6; SAP2000 26 com o mesmo modelo convertido, testes/bateria_sap_casca3 → casca3_sap.json):
 - placa quadrada apoiada, compressão uniforme: σcr = 4·π²E/(12(1−ν²))·(t/b)² — malha 16 × 16 +0,33 %, 24 × 24 −0,04 %;
-- coluna birrotulada de 3 m: λ casca 717,2 × SAP 714,0 (+0,44 %) × barra 724,4 × Euler 728,0;
-- viga de 6 m com momento uniforme (FLT): λ casca 53,01 × SAP 52,24 (+1,5 %); a barra não tem FLT (só o normal);
-- pilar engastado com 50 kN + 1 kN: amplificação da 2ª ordem casca 1,03671 × SAP 1,03662 × barra 1,03664."""
+- coluna birrotulada de 3 m: λ casca 712,7 × SAP 714,0 (−0,18 %) × barra 724,4 (−1,6 %; o SAP em cascas também fica
+  1,4 % abaixo da barra: a alma flexível da casca) × Euler 728,0;
+- viga de 6 m com momento uniforme (FLT): λ casca 52,74 × SAP 52,24 (+0,96 %); a barra não tem FLT (só o normal);
+- pilar engastado com 50 kN + 1 kN: amplificação da 2ª ordem casca 1,03674 × SAP 1,03662 × barra 1,03664.
+(Com o giro normal do SAP2000 nas cascas — erros-34, nucleo/casca_giro — a coluna foi de 717,2 a 712,7 e a FLT de 53,01
+a 52,74: os dois mais perto do SAP.)"""
 import json
 from pathlib import Path
 
@@ -63,9 +66,9 @@ def test_flambagem_em_cascas_igual_ao_sap(tmp_path, caso):
     from testes import bateria_sap_casca3 as B
     of = B.openfrim(caso, tmp_path)["lam"]
     sap = SAP[caso]["SAP"]["lam"]
-    assert abs(of / sap - 1) <= (0.008 if caso == "coluna" else 0.02)
-    if caso == "coluna":                                        # e a barra (Euler, eixo fraco) a ~1 %
-        assert abs(of / SAP[caso]["OF"]["barras"]["lam"] - 1) <= 0.015
+    assert abs(of / sap - 1) <= (0.005 if caso == "coluna" else 0.015)
+    if caso == "coluna":                                        # e a barra (Euler, eixo fraco) a ~2 %
+        assert abs(of / SAP[caso]["OF"]["barras"]["lam"] - 1) <= 0.02
 
 
 def test_segunda_ordem_em_cascas_igual_ao_sap_e_a_barra(tmp_path):

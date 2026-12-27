@@ -22,8 +22,13 @@ def _montar_esparsa(ndof: int, blocos: list, mod: Modelo, fator: float = 1e5, ex
     if extra is not None:
         K = K + extra
     grupos = getattr(mod, "restricoes_lin", None) if el is None else el.restantes
+    d0 = None                                          # diagonal sem as penalidades: escala das molas (erros-34)
+    if el is not None and grupos and getattr(el.modelo(mod), "molas_par", None):
+        d0 = el.reduzir(K).diagonal().copy()           # a das molas que ficaram na penalidade, no espaço reduzido
     if grupos:                                         # diafragma/corpo por penalidade, esparsa (erros-28)
-        K = _penalidades(K, grupos, fator, K.diagonal().copy())
+        dp = K.diagonal().copy()
+        d0 = dp if el is None else d0
+        K = _penalidades(K, grupos, fator, dp)
     if el is not None:
         K = el.reduzir(K)
         mod = el.modelo(mod)                           # vínculos/molas que ficaram na penalidade
@@ -44,7 +49,7 @@ def _montar_esparsa(ndof: int, blocos: list, mod: Modelo, fator: float = 1e5, ex
                     pv += [kp, kp, -kp, -kp]
         K = somar(K, pi, pj, pv)
     from .molas_par import triplas as triplas_par
-    pi, pj, pv = triplas_par(mod, K.diagonal())          # molas entre nós e apoio local (erros-25)
+    pi, pj, pv = triplas_par(mod, K.diagonal(), d0=d0)   # molas entre nós e apoio local (erros-25; d0: erros-34)
     if pv:
         K = somar(K, pi, pj, pv)
     from .sapatas_molas import triplas
@@ -191,14 +196,25 @@ def _montar_densa(mod: Modelo, blocos: list, ndof: int, el=None) -> np.ndarray:
     K = np.zeros((ndof, ndof))
     for dofs, kg in blocos:
         K[np.ix_(dofs, dofs)] += kg
-    _areas(mod, K, None if el is None else el.restantes)
     if el is None:
-        _vinculos(mod, K)
+        _vinculos(mod, K, d0=_areas(mod, K))
         return K
+    d0 = None                                          # erros-34: as molas na penalidade pela diagonal sem ela
+    if el.restantes and getattr(el.modelo(mod), "molas_par", None):
+        _areas(mod, K, [])
+        d0 = np.diag(el.reduzir(K)).copy()
+        _areas(_SoRestricoes(), K, el.restantes)
+    else:
+        _areas(mod, K, el.restantes)
     K = el.reduzir(K)
     P = K.copy()
-    _vinculos(el.modelo(mod), P)
+    _vinculos(el.modelo(mod), P, d0=d0)
     return K + el.reduzir(P - K)
+
+
+class _SoRestricoes:
+    """Modelo sem cascas: _areas só com as penalidades dos grupos dados."""
+    cascas = None
 
 
 def _sem_copia(K, livre) -> tuple:

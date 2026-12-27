@@ -21,9 +21,7 @@ TOL_U, TOL_VM = 0.004, 0.006
 def test_casca_do_perfil_igual_ao_sap(tmp_path, caso):
     of, sap = B.openfrim(caso, tmp_path), SAP[caso]
     assert abs(of["U3"] - sap["U3"]) / abs(sap["U3"]) <= TOL_U
-    # a área do SAP2000 é a de maior tensão aqui também — a menos de empate por simetria (casca-3: com o corpo
-    # rígido por mestre-escravo o arredondamento troca qual das áreas simétricas vem primeiro no máximo)
-    assert of["vms"][sap["area"]] >= of["VM"] * (1 - 1e-6)
+    assert sap["area"] in of["empate"]          # erros-34: elementos simétricos com a mesma tensão (desempate)
     assert abs(of["VM"] - sap["VM"]) / sap["VM"] <= TOL_VM
     assert set(of["R"]) == set(sap["R"])
     for j, (F3, M2) in sap["R"].items():

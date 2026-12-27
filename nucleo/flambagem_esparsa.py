@@ -42,8 +42,8 @@ def _diag_u(lu):
 
 def _mecanismo(M, fator, du=False) -> np.ndarray:
     """Índices (em M) dos GDL de mecanismo da K livre M: densa → pivôs ~0 da LU (dgetrf, ~ms até GDL_ESPARSO);
-    esparsa → só olha a diagonal da LU simétrica (fator, a que vai para o eigsh) e, se ela falhou ou tem pivô ~0, localiza os
-    GDL com nucleo.mecanismos.gdl_mecanismo (só nesse caso uma fatoração a mais)."""
+    esparsa → só olha a diagonal da LU simétrica (fator, a que vai para o eigsh) e, se ela falhou ou tem pivô ~0,
+    localiza os GDL com nucleo.mecanismos.gdl_mecanismo (só nesse caso uma fatoração a mais)."""
     from . import mecanismos as MC
     if not hasattr(M, "tocsc"):
         from scipy.linalg.lapack import dgetrf

@@ -8,8 +8,8 @@ singular (areas_elemento.FORA = 1e-8 · E·t). × SAP2000 26 (|OF − SAP| / mai
 - chapa de membrana do modelo real (test_sap2000): o peso que faltava nas reações (2,9 N de 13,7 kN) → 0,0003 N;
 - laje 6 × 4 m sobre vigas com gravidade horizontal (erros33_sap.json): "gravh" (1 elemento) V3 das vigas
   4,5 % → 0,16 %; "gravhm" (a mesma área em 12 × 8 no SAP2000 e no programa) reações F1 0,024 → 0,009 %, V3 10,6 →
-  7,0 %, M2 10,3 → 8,0 % (o resto é a formulação do giro do elemento do SAP2000, não a mola: γ do giro relativo de
-  1e-3 a 10 não chega mais perto); lajes com carga vertical: iguais a antes."""
+  7,0 %, M2 10,3 → 8,0 %; lajes com carga vertical: iguais a antes. Erros-34: o resto era a formulação do giro do
+  elemento — com a membrana do SAP2000 (nucleo/casca_giro, test_erro_giro_sap) gravh e gravhm ficam < 5e-4."""
 import json
 import re
 from pathlib import Path
@@ -95,12 +95,12 @@ def test_gravidade_horizontal_na_laje_com_malha(tmp_path):
     m, of = _gravh("gravhm", tmp_path)
     assert m.areas[1]["malha"] == pytest.approx(500.0)
     d = {k: v for k, (v, _) in diferencas(of, SAP33["gravhm"]).items()}
-    assert d["reacoes.F1"] < 2e-4 and d["reacoes.F2"] < 2.5e-3 and d["pontas.P"] < 2.5e-3   # antes 2,4e-4
-    assert d["pontas.V3"] < 0.075 and d["pontas.M2"] < 0.085                  # antes 0,106 e 0,103
+    assert d["reacoes.F1"] < 1e-4 and d["reacoes.F2"] < 1e-4 and d["pontas.P"] < 1e-4   # erros-33: 9e-5/2e-3/2e-3
+    assert d["pontas.V3"] < 5e-4 and d["pontas.M2"] < 5e-4    # erros-34 (casca_giro); erros-33 0,07/0,08; antes 0,11/0,10
 
 
 def test_gravidade_horizontal_num_elemento(tmp_path):
     from testes.bateria_sap_util import diferencas
     _, of = _gravh("gravh", tmp_path)
     d = {k: v for k, (v, _) in diferencas(of, SAP33["gravh"]).items()}
-    assert d["pontas.V3"] < 0.002                                    # antes 0,045
+    assert d["pontas.V3"] < 1e-4 and d["pontas.M2"] < 1e-4           # erros-33 0,0016/0,17; antes 0,045/0,25
