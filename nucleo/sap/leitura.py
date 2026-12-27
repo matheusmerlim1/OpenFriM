@@ -187,6 +187,8 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
     m.avisos = avisos
     from nucleo import apoio_local as _AL                 # eixos locais de nó: apoio inclinado (erros-25)
     _AL.ler(m, T, rj, aviso)
+    from nucleo.normas import sobrescritas as _SO         # OVERWRITES - STEEL DESIGN (erros-28)
+    _SO.ler(m, T, rf, aviso)
 
     # padrões e cargas
     m.padroes = {r["LoadPat"]: Padrao(r["LoadPat"], r.get("SelfWtMult", 0.0), tipo=str(r.get("DesignType", "") or ""))

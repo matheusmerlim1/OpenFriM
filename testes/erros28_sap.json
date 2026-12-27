@@ -1,0 +1,218 @@
+{
+"_nota": "SAP2000 26, AISC 360-16 ASD, sobrescritas pela OAPI (testes/bateria_sap_erros28); STEEL DESIGN 2 - PMM DETAILS por barra",
+"360-16": {
+"1": {
+"TotalRatio": 0.287909,
+"PcComp": 543561.19,
+"McMajor": 55265634.11,
+"McMinor": 20896460.67,
+"Cb": 2.058205,
+"Location": 0.0
+},
+"2": {
+"TotalRatio": 0.387798,
+"PcComp": 456836.34,
+"McMajor": 55265634.11,
+"McMinor": 20896460.67,
+"Cb": 1.666667,
+"Location": 3500.0
+},
+"3": {
+"TotalRatio": 0.594421,
+"PcComp": 456836.34,
+"McMajor": 55265634.11,
+"McMinor": 20896460.67,
+"Cb": 1.6,
+"Location": 0.0
+},
+"4": {
+"TotalRatio": 0.127978,
+"PcComp": 456836.34,
+"McMajor": 55265634.11,
+"McMinor": 20896460.67,
+"Cb": 1.666667,
+"Location": 3500.0
+},
+"5": {
+"TotalRatio": 0.417382,
+"PcComp": 163457.78,
+"McMajor": 30984805.72,
+"McMinor": 6458502.47,
+"Cb": 1.088904,
+"Location": 1000.0
+},
+"6": {
+"TotalRatio": 0.678954,
+"PcComp": 91917.89,
+"McMajor": 32357166.92,
+"McMinor": 6458502.47,
+"Cb": 2.0,
+"Location": 1500.0
+},
+"7": {
+"TotalRatio": 0.646369,
+"PcComp": 163457.78,
+"McMajor": 32357166.92,
+"McMinor": 6458502.47,
+"Cb": 2.774919,
+"Location": 0.0
+},
+"8": {
+"TotalRatio": 0.390761,
+"PcComp": 91917.89,
+"McMajor": 25629259.8,
+"McMinor": 6458502.47,
+"Cb": 1.391827,
+"Location": 4000.0
+}
+},
+"360-16_sem": {
+"1": {
+"TotalRatio": 0.290552,
+"PcComp": 456836.34,
+"McMajor": 55265634.11,
+"McMinor": 20896460.67,
+"Cb": 2.058205,
+"Location": 0.0
+},
+"2": {
+"TotalRatio": 0.387798,
+"PcComp": 456836.34,
+"McMajor": 55265634.11,
+"McMinor": 20896460.67,
+"Cb": 1.666667,
+"Location": 3500.0
+},
+"3": {
+"TotalRatio": 0.594421,
+"PcComp": 456836.34,
+"McMajor": 55265634.11,
+"McMinor": 20896460.67,
+"Cb": 2.210416,
+"Location": 0.0
+},
+"4": {
+"TotalRatio": 0.127978,
+"PcComp": 456836.34,
+"McMajor": 55265634.11,
+"McMinor": 20896460.67,
+"Cb": 1.666667,
+"Location": 3500.0
+},
+"5": {
+"TotalRatio": 0.437643,
+"PcComp": 163457.78,
+"McMajor": 27451240.33,
+"McMinor": 6458502.47,
+"Cb": 1.167753,
+"Location": 1000.0
+},
+"6": {
+"TotalRatio": 0.678954,
+"PcComp": 91917.89,
+"McMajor": 32357166.92,
+"McMinor": 6458502.47,
+"Cb": 2.177121,
+"Location": 1500.0
+},
+"7": {
+"TotalRatio": 0.646369,
+"PcComp": 163457.78,
+"McMajor": 32357166.92,
+"McMinor": 6458502.47,
+"Cb": 2.774919,
+"Location": 0.0
+},
+"8": {
+"TotalRatio": 0.390761,
+"PcComp": 91917.89,
+"McMajor": 25629259.8,
+"McMinor": 6458502.47,
+"Cb": 1.391827,
+"Location": 4000.0
+}
+},
+"360-16_vigas": {
+"1": {
+"TotalRatio": 0.629084,
+"PcComp": 94705.5,
+"McMajor": 35766228.66,
+"McMinor": 11257047.18,
+"Cb": 1.034483,
+"Location": 3000.0
+},
+"2": {
+"TotalRatio": 0.592515,
+"PcComp": 94705.5,
+"McMajor": 37973672.25,
+"McMinor": 11257047.18,
+"Cb": 1.021798,
+"Location": 3000.0
+},
+"3": {
+"TotalRatio": 0.5592,
+"PcComp": 94705.5,
+"McMajor": 40235944.79,
+"McMinor": 11257047.18,
+"Cb": 1.012146,
+"Location": 3000.0
+},
+"4": {
+"TotalRatio": 0.582361,
+"PcComp": 94705.5,
+"McMajor": 34342912.18,
+"McMinor": 11257047.18,
+"Cb": 1.168328,
+"Location": 6000.0
+}
+},
+"tabela_360_16": [
+{
+"Frame": 1.0,
+"DesignSect": "Program Determined",
+"FrameType": "Program Determined",
+"Fy": 0.0,
+"RLLF": 0.0,
+"AreaRatio": 0.0,
+"XLMajor": 0.7,
+"XLMinor": 0.6,
+"XLLTB": 0.0,
+"K1Major": 0.0,
+"K1Minor": 0.0,
+"K2Major": 1.4,
+"K2Minor": 1.2,
+"KLTB": 0.0,
+"CmMajor": 0.0,
+"CmMinor": 0.0,
+"Cb": 0.0,
+"B1Major": 0.0,
+"B1Minor": 0.0,
+"B2Major": 0.0,
+"B2Minor": 0.0,
+"HSSReduceT": "Program Determined",
+"HSSWelding": "Program Determined",
+"Omega0": 0.0,
+"Ry": 0.0,
+"Pnc": 0.0,
+"Pnt": 0.0,
+"Mn3": 0.0,
+"Mn2": 0.0,
+"Vn2": 0.0,
+"Vn3": 0.0,
+"CheckDefl": "Program Determined",
+"DeflType": "Program Determined",
+"DLRat": 0.0,
+"SDLAndLLRat": 0.0,
+"LLRat": 0.0,
+"TotalRat": 0.0,
+"NetRat": 0.0,
+"DLAbs": 0.0,
+"SDLAndLLAbs": 0.0,
+"LLAbs": 0.0,
+"TotalAbs": 0.0,
+"NetAbs": 0.0,
+"SpecCamber": 0.0,
+"DCLimit": 0.0
+}
+]
+}

@@ -223,6 +223,7 @@ def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> 
     from ..sap.props_sap import AVISO_SAP, de_projeto, fora_do_sap     # propriedades com que o SAP2000 dimensiona
     from .destravado import fatores
     from .fator_k import NORMAS_K, fatores_k
+    from . import sobrescritas as SO
     formas = FORMAS_VERIFICADAS + (("Angle",) if norma.startswith("AISC 360") or "14762" in norma else ()) + \
         (("Double Angle",) if norma.startswith("AISC 360") else ()) + FORMAS_SO_AISC.get(norma[:8], ())
     com = set().union(*(cd.pos for cd in dados)) if dados else set()
@@ -240,15 +241,20 @@ def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> 
         L = float(np.linalg.norm(sap.juntas[b["j"]] - sap.juntas[b["i"]]))
         kx, ky, kz = ks.get(f, (1.0, 1.0, 1.0))
         k33, k22 = kk.get(f, (1.0, 1.0))
-        k = tuple(round(x, 6) for x in (kx * k33, ky * k22, kz))
-        if (b["secao"], k) not in secs:              # uma Secao por seção e fatores (ids iguais no lote)
+        k = (kx * k33, ky * k22, kz)
+        ow = SO.da_barra(sap, norma, f)              # sobrescritas do SAP2000 (erros-28)
+        cbo = (ow.get("Cb", 0.0), ow["XLLTB"] if 0 < ow.get("XLLTB", 1.0) < 1 else 1.0)
+        k = tuple(round(x, 6) for x in (SO.fatores(ow, k) if ow else k))
+        if (b["secao"], k, cbo) not in secs:         # uma Secao por seção e fatores (ids iguais no lote)
             base = secs.get(b["secao"]) or Secao.do_sap(de_projeto(s, b["secao"]))
             if b["secao"] not in secs and fora_do_sap(s, b["secao"]):
                 fora.add(b["secao"])                 # mesa inclinada/cartola/telha: catálogo, com aviso (24/dez)
             secs.setdefault(b["secao"], base)
-            secs[(b["secao"], k)] = replace(base, kx=k[0], ky=k[1], kz=k[2])
-        itens.append((secs[(b["secao"], k)], mat["E"], mat["nu"], mat["Fy"], L, f))
+            secs[(b["secao"], k, cbo)] = replace(base, kx=k[0], ky=k[1], kz=k[2], cb_fixo=cbo[0], xl_cb=cbo[1])
+        itens.append((secs[(b["secao"], k, cbo)], mat["E"], mat["nu"], mat["Fy"], L, f))
         info.append((f, b["secao"], L))
+        if ow:
+            ks[f] = k
     lams, lz = opc.get("kl_global"), opc.get("lz")
     opc = {k: v for k, v in opc.items() if k not in ("kl_global", "kl_avisos", "lz")}
     if lz:                                           # Lz fixo (torção travada nos nós): kz = Lz / L de cada barra

@@ -166,6 +166,9 @@ def _filho(s2k, saida, codigo, metodo, combo, flamb="", pdelta="", oapi=""):
                 if codigo.startswith("AISC 360"):
                     getattr(m.DesignSteel, "AISC360_" + codigo[-2:]).SetPreference(3, 1.0 if metodo == "LRFD"
                                                                                    else 2.0)
+                if oapi:                                    # erros-28: sobrescritas do aço (depois do código)
+                    from testes.sap_oapi_extra import overwrites
+                    overwrites(s, oapi, codigo, T)
                 if pdelta:                                  # só a 2ª ordem (a C1 sai marcada no .$2k)
                     m.DesignSteel.SetComboStrength(T["ORIGEM"], False)
                 m.DesignSteel.SetComboStrength(combo, True)
