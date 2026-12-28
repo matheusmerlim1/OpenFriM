@@ -103,18 +103,24 @@ def fator_simetrico(A, nos=None) -> tuple:
     com outro lado direito (flambagem de várias combinações da mesma malha, nucleo.flambagem_esparsa) não refatora.
     Matriz grande com nós: ordem MMD no grafo dos nós e a matriz sem os zeros explícitos (nucleo.ordem_nos, r32:
     metade da memória reservada pelo SuperLU). nos = nó de cada coluna (casca-3, ordem_nos.ordem)."""
-    from .ordem_nos import fatorar as fatorar_nos
+    from .ordem_nos import Caixa, fatorar as fatorar_nos, matriz
     from .superlu_dono import splu
-    norma = float(abs(A).sum(axis=1).max()) if A.shape[0] else 0.0   # r56: antes da LU (a cópia |A| não soma ao pico)
+    X = A                                          # tempo-57: Caixa (com nos) = A solta antes da LU grande
+    del A
+    if isinstance(X, Caixa) and nos is None:
+        X = X.matriz()
+    M = X.A if isinstance(X, Caixa) else X
+    norma = float(abs(M).sum(axis=1).max()) if M.shape[0] else 0.0   # r56: antes da LU (a cópia |A| não soma ao pico)
+    del M
     lu = None
     if ORDEM_NOS:
         try:
-            lu = fatorar_nos(A, splu, nos)
+            lu = fatorar_nos(X, splu, nos)
         except RuntimeError:                       # pivô nulo nessa ordem: a de antes decide
             lu = None
     if lu is None:
         try:
-            lu = splu(A, permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0, options={"SymmetricMode": True})
+            lu = splu(matriz(X), permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0, options={"SymmetricMode": True})
         except RuntimeError:
             lu = None
     return lu, norma

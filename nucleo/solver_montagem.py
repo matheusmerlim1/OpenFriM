@@ -8,6 +8,7 @@ from .modelo import Modelo, Resultados
 from .solver_lote_plano import plano as _plano   # pórtico plano XY: a mesma regra do solver em lote (r25)
 from .solver import GDL_ESPARSO, _areas, _kg_barra, _sem_rigidez, _vinculos, dados_barra
 from .solver_livre import negativos as _negativos, resolver as _resolver_livre
+from .ordem_nos import Caixa
 from .solver_penalidades import _penalidades  # noqa: F401 (r56: saiu daqui; testes leem SM._penalidades)
 
 
@@ -119,9 +120,12 @@ def resolver_1a(mod: Modelo, tipo: str = "1a-elastica", sistema: dict | None = N
     if esparsa:
         Kl = K[livre]
         Klr = Kl[:, restr]
+        ref_prod = _sem_copia(K, livre) if sistema is not None else ()
         A = Kl[:, livre].tocsc()
         del Kl
-        resolve = CC.fatorada(A, *(_sem_copia(K, livre) if sistema is not None else (None, None)),
+        if ref_prod:                             # tempo-57: a fatoração solta A depois da permutada (Caixa)
+            A = Caixa(A, ref_prod[0])
+        resolve = CC.fatorada(A, *(ref_prod or (None, None)),
                               nos=np.flatnonzero(livre) // 6)      # casca-3: ordem MMD no grafo dos nós
         del A
         d[livre] = resolve(F[livre] - Klr @ d[restr])
