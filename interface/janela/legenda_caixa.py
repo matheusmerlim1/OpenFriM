@@ -53,13 +53,26 @@ def _fundo_escuro(pl) -> bool:
     return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.4
 
 
+_FACES: dict = {}
+
+
+def _face(face):
+    """make_legend_face(face) — Tempo r60: a de um nome guardada (~2 ms cada: retângulo, transformações) e copiada
+    (a mesma geometria); a cada desenho eram 5 na legenda da razão."""
+    from pyvista.plotting.renderer import make_legend_face
+    if not isinstance(face, str):
+        return make_legend_face(face)
+    if face not in _FACES:
+        _FACES[face] = make_legend_face(face)
+    return _FACES[face]
+
+
 def cor_so_no_simbolo(leg, entradas, face: str, texto) -> None:
     """Símbolo com a cor da entrada (escalares RGB) e texto na cor do tema, legível em qualquer cor de entrada."""
     import numpy as np
     from pyvista import Color
-    from pyvista.plotting.renderer import make_legend_face
     for i, (_, cor) in enumerate(entradas):
-        simb = make_legend_face(face).copy()
+        simb = _face(face).copy()
         simb.point_data["cor"] = np.tile(np.array(Color(cor).int_rgb, dtype=np.uint8), (simb.n_points, 1))
         simb.point_data.active_scalars_name = "cor"
         leg.SetEntrySymbol(i, simb)

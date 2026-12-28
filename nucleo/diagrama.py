@@ -190,17 +190,14 @@ def _direcoes(U, cache: dict, chaves) -> np.ndarray:
     return W
 
 
-def diagrama_elementos(m, pontos, elementos, valores, barras, tamanho: float, fracao: float = 0.08):
-    """Diagrama preenchido de um resultado por trecho de barra (tensão, deslocamento…), como o "Frame stresses" do
-    SAP2000 em modo diagrama: em cada trecho, faixa no plano 1-2 da barra com altura proporcional ao valor (sinal
-    mantido). Devolve (pontos, faces, valores)."""
+def geometria_elementos(m, pontos, elementos, barras):
+    """A parte de diagrama_elementos que só depende da geometria (Tempo r60: guardada pela vista por versão do modelo
+    — interface.janela.diagrama_vista; trocar a combinação ou selecionar uma barra não refaz eixos e direções):
+    (k = trechos com comprimento, W = direção da faixa, b0, b1 = pontas, F = faces) ou None sem trechos."""
     P0 = np.asarray(pontos, float)
     E = np.asarray(elementos, int)
-    v = np.asarray(valores, float)
-    vmax = float(np.max(np.abs(v))) if len(v) else 0.0
-    escala = fracao * tamanho / vmax if vmax > 0 else 0.0
     if not len(E):
-        return np.zeros((0, 3)), np.zeros(0, int), np.zeros(0)
+        return None
     # em lote (23/dez: ~0,5 s por desenho no andaime de 37 mil elementos): cada trecho tem o mesmo valor nas duas
     # pontas, então faixa() dá sempre o retângulo b0, b1, b1 + v·e·w, b0 + v·e·w — as mesmas contas, por linha
     A, B = E[:, 0], E[:, 1]
@@ -212,8 +209,23 @@ def diagrama_elementos(m, pontos, elementos, valores, barras, tamanho: float, fr
     W = _direcoes(U, _eixos2(m, barras, k), np.asarray(barras)[k].tolist() if barras is not None else None)
     base = P0[A[k]]
     b0, b1 = base + 0.0 * U, base + L[k][:, None] * U
-    h = (v[k] * escala)[:, None] * W
-    P = np.stack([b0, b1, b1 + h, b0 + h], axis=1).reshape(-1, 3)
     n0 = 4 * np.arange(len(k))[:, None]
     F = (np.array([3, 0, 1, 2, 3, 0, 2, 3])[None, :] + n0 * np.array([0, 1, 1, 1, 0, 1, 1, 1])[None, :]).ravel()
-    return P, F.astype(int), np.repeat(v[k], 4)
+    return k, W, b0, b1, F.astype(int)
+
+
+def diagrama_elementos(m, pontos, elementos, valores, barras, tamanho: float, fracao: float = 0.08, geo=None):
+    """Diagrama preenchido de um resultado por trecho de barra (tensão, deslocamento…), como o "Frame stresses" do
+    SAP2000 em modo diagrama: em cada trecho, faixa no plano 1-2 da barra com altura proporcional ao valor (sinal
+    mantido). Devolve (pontos, faces, valores). geo = geometria_elementos(m, pontos, elementos, barras) já feita."""
+    v = np.asarray(valores, float)
+    vmax = float(np.max(np.abs(v))) if len(v) else 0.0
+    escala = fracao * tamanho / vmax if vmax > 0 else 0.0
+    if geo is None:
+        geo = geometria_elementos(m, pontos, elementos, barras)
+    if geo is None:
+        return np.zeros((0, 3)), np.zeros(0, int), np.zeros(0)
+    k, W, b0, b1, F = geo
+    h = (v[k] * escala)[:, None] * W
+    P = np.stack([b0, b1, b1 + h, b0 + h], axis=1).reshape(-1, 3)
+    return P, F.copy(), np.repeat(v[k], 4)
