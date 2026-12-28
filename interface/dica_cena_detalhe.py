@@ -249,14 +249,30 @@ def cota(q):
             q.texto(QPointF(80, 27), "6000", EXISTE, fundo=False)
 
 
+MODELO = Cena((("espera", 0.2), ("mostra", "troca", 0.9)), cursor=False)
+
+
+def modelo(q):
+    s = q.e.s("troca")
+    _folha(q, vis=1.0 - 0.6 * s)
+    if s > 0:
+        x0, y0 = 20 + 150 * 0.45, 10 + 110 - 26
+        _ret(q, x0, y0, 150 * 0.55, 26, AZUL, s=s)
+        for k in range(1, 3):
+            q.linha(QPointF(x0, y0 + 8.7 * k), QPointF(x0 + 150 * 0.55, y0 + 8.7 * k), AZUL, 1.0, s=s)
+        if s >= 1:
+            q.texto(QPointF(x0 + 40, y0 + 4), "$PRP", AZUL, fundo=False)
+
+
 CENAS = {"det_conjunto": (CONJUNTO, conjunto), "det_auto": (AUTO, auto), "det_tamanho": (TAMANHO, tamanho),
          "det_balao": (BALAO, balao), "det_nota": (NOTA, nota), "det_desfazer": (DESFAZER, desfazer),
          "det_refazer": (REFAZER, refazer), "det_apagar": (APAGAR, apagar), "det_ocultos": (OCULTOS, ocultos),
          "det_pdf": (PDF, pdf), "det_dxf": (DXF, dxf), "det_nova": (NOVA, nova), "det_inserir": (INSERIR, inserir),
-         "det_proj": (PROJ, proj), "det_ocultar": (OCULTAR, ocultar), "det_cota": (COTA, cota)}
+         "det_proj": (PROJ, proj), "det_ocultar": (OCULTAR, ocultar), "det_cota": (COTA, cota),
+         "det_modelo": (MODELO, modelo)}
 POR_NOME = {"Folha de conjunto": "det_conjunto", "Gerar automático": "det_auto", "Tamanho da folha": "det_tamanho",
             "Balão": "det_balao", "Nota": "det_nota", "Desfazer na folha": "det_desfazer",
             "Refazer na folha": "det_refazer", "Apagar da folha": "det_apagar", "Mostrar ocultos": "det_ocultos",
             "Exportar PDF": "det_pdf", "Exportar DXF": "det_dxf", "Nova folha": "det_nova",
             "Inserir vista": "det_inserir", "Vista projetada": "det_proj", "Ocultar barras": "det_ocultar",
-            "Cota inteligente": "det_cota"}
+            "Cota inteligente": "det_cota", "Modelo de folha": "det_modelo"}

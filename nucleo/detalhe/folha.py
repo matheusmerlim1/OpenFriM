@@ -63,6 +63,7 @@ class Folha:
     notas: list = field(default_factory=list)
     campos: dict = field(default_factory=dict)
     assinatura: dict | None = None        # {"png", "nome", "crea"} — só na exportação, depois da senha
+    modelo: dict | None = None            # modelo de folha (nucleo/detalhe/modelos_folha); None = o do OpenFriM
 
 
 @dataclass
@@ -75,8 +76,8 @@ class Desenho:
     estado: dict
 
 
-def _area_iso(formato: str, x_tab: float, proib: list) -> F.Ret:
-    r, c, g = F.moldura(formato), F.carimbo(formato), T.FOLGA
+def _area_iso(formato: str, x_tab: float, proib: list, mod=None) -> F.Ret:
+    r, c, g = F.moldura(formato, mod), F.carimbo(formato, mod), T.FOLGA
     alto = F.Ret(r.x + g, c.y2 + g, x_tab - r.x - 2 * g, r.y2 - c.y2 - 2 * g)
     cheio = F.Ret(r.x + g, r.y + g, min(x_tab, c.x) - r.x - 2 * g, r.h - 2 * g)
     a = max((alto, cheio), key=lambda q: q.w * q.h if q.w > 0 and q.h > 0 else -1)
@@ -90,10 +91,10 @@ def _vista_iso(geo, area: F.Ret, ed: dict, nome_conj: str, esc_folha=None) -> Vi
     return Vista("iso", tit, geo, n, (area.x + area.w / 2, area.y + area.h / 2 + 4), (x0 + x1) / 2, (y0 + y1) / 2)
 
 
-def _orto(geos: dict, formato: str, proib: list, ed: dict, esc_folha=None) -> list[Vista]:
+def _orto(geos: dict, formato: str, proib: list, ed: dict, esc_folha=None, mod=None) -> list[Vista]:
     """Frontal em cima à esquerda, superior embaixo dela, lateral à direita — menor 1:n em que cabem sem tocar no
     carimbo nem na imagem."""
-    r, g = F.moldura(formato), T.FOLGA
+    r, g = F.moldura(formato, mod), T.FOLGA
     fr, su, la = geos["frontal"], geos["superior"], geos["lateral"]
     X = (min(fr.caixa[0], su.caixa[0]), max(fr.caixa[2], su.caixa[2]))
     Z = (min(fr.caixa[1], la.caixa[1]), max(fr.caixa[3], la.caixa[3]))
@@ -226,7 +227,7 @@ def _do_modelo(m, cache):
 
 
 def _vistas_usuario(est: dict, fo: Folha, geos, ed: dict, esc_folha):
-    r = F.moldura(fo.formato)
+    r = F.moldura(fo.formato, fo.modelo)
     for u in est["vistas_usuario"]:
         if str(u.get("folha")) != fo.id or u.get("tipo") not in P.NOMES or (ed.get(u.get("id")) or {}).get("apagada"):
             continue
@@ -275,17 +276,19 @@ def gerar(m, est: dict | None = None, pref: dict | None = None, nome_conjunto: s
     folhas = []
     for r in FL.registros(est):
         fmt, esc = FL.formato(est, r), F.ler_escala(r.get("escala"))
-        fo = Folha(0, fmt, r["tipo"], id=str(r["id"]), escala=esc)
+        mod = est["modelos"].get(str(r.get("modelo"))) if r.get("modelo") else None
+        fo = Folha(0, fmt, r["tipo"], id=str(r["id"]), escala=esc, modelo=mod)
         folhas.append(fo)
         if r["tipo"] == "conjunto":
-            proib = [F.carimbo(fmt)]
-            dist = T.distribuir(F.moldura(fmt), proib, len(linhas), sum(ws))
+            proib = [F.carimbo(fmt, mod)]
+            dist = T.distribuir(F.moldura(fmt, mod), proib, len(linhas), sum(ws))
             fo.blocos = dist[0]
-            x_tab = min([b.ret.x for b in dist[0]], default=F.moldura(fmt).x2)
-            fo.vistas.append(_vista_iso(geos["iso"], _area_iso(fmt, x_tab, proib), ed, nome, esc))
-            folhas += [Folha(0, fmt, "lista", blocos=bl, id=f"{fo.id}.L{k + 1}") for k, bl in enumerate(dist[1:]) if bl]
+            x_tab = min([b.ret.x for b in dist[0]], default=F.moldura(fmt, mod).x2)
+            fo.vistas.append(_vista_iso(geos["iso"], _area_iso(fmt, x_tab, proib, mod), ed, nome, esc))
+            folhas += [Folha(0, fmt, "lista", blocos=bl, id=f"{fo.id}.L{k + 1}", modelo=mod)
+                       for k, bl in enumerate(dist[1:]) if bl]
         elif r["tipo"] == "vistas":
-            fo.vistas = _orto(geos, fmt, [F.carimbo(fmt)], ed, esc)
+            fo.vistas = _orto(geos, fmt, [F.carimbo(fmt, mod)], ed, esc, mod)
         _vistas_usuario(est, fo, geos, ed, esc)
     regs = {str(r["id"]): r for r in FL.registros(est)}
     for k, fo in enumerate(folhas):

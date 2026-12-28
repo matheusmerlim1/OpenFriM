@@ -2,7 +2,8 @@
 desenho do SOLIDWORKS. Ao abrir a aba, a área central troca a vista 3D pelo editor das folhas (interface/detalhe/
 editor); ao sair, volta a vista 3D. Mesma lógica das outras abas, grupos separados por traço, da esquerda para a
 direita:
-    Folha     — Folha de conjunto (gera/atualiza do modelo), Gerar automático, Nova folha, Tamanho da folha ▾
+    Folha     — Folha de conjunto (gera/atualiza do modelo), Gerar automático, Nova folha, Tamanho da folha ▾,
+                Modelo de folha ▾ (padrão, abrir .json/.dxf/.slddrt/.drwdot, salvar)
     Vistas    — Inserir vista ▾ (paleta), Vista projetada, Ocultar barras
     Anotação  — Cota inteligente ▾ (angular, cadeia, linha de base), Balão, Nota
     Editar    — Desfazer/Refazer na folha (Ctrl+Z/Ctrl+Y na folha), Apagar da folha, Mostrar ocultos
@@ -21,7 +22,7 @@ TITULO = "9 Detalhamento"
 DICA_ABA = ("Detalhamento: folhas de desenho do modelo (isométrica com a lista de corte e balões; vistas frontal, "
             "superior e lateral com as cotas), editáveis como no SOLIDWORKS; exporta PDF e DXF")
 GRUPOS = {
-    "Folha": ("Folha de conjunto", "Gerar automático", "Nova folha", "Tamanho da folha"),
+    "Folha": ("Folha de conjunto", "Gerar automático", "Nova folha", "Tamanho da folha", "Modelo de folha"),
     "Vistas": ("Inserir vista", "Vista projetada", "Ocultar barras"),
     "Anotação": ("Cota inteligente", "Balão", "Nota"),
     "Editar": ("Desfazer na folha", "Refazer na folha", "Apagar da folha", "Mostrar ocultos"),
@@ -149,6 +150,17 @@ def aba_detalhamento(j, cm, c):
     j.ac_det_tamanho = c("tabela", "Tamanho da folha", lambda: _no_editor(j, DG.propriedades_folha),
                          "Tamanho da folha atual: A0 a A4, paisagem ou retrato, escala da folha")
     p.grande(j.ac_det_tamanho, tam)
+    from interface.detalhe import modelos_ui as MU
+    mods = [c("tabela", "Modelo padrão do OpenFriM", lambda: _no_editor(j, lambda ed: MU.aplicar(ed, None)),
+              "Volta a folha atual para a moldura e o carimbo do OpenFriM"),
+            c("tabela", "Abrir modelo de folha", lambda: _no_editor(j, MU.abrir),
+              "Abre um modelo de folha: .json do OpenFriM, .dxf (formato de folha do SOLIDWORKS salvo como DXF) ou "
+              ".slddrt/.drwdot (convertido pelo SOLIDWORKS próprio do OpenFriM, fora da sua tela)"),
+            c("tabela", "Salvar modelo de folha", lambda: _no_editor(j, MU.salvar),
+              "Salva o modelo da folha atual num .json para usar em outros projetos")]
+    p.grande(c("tabela", "Modelo de folha", lambda: _no_editor(j, MU.abrir),
+               "Formato da folha (moldura + carimbo) como no SOLIDWORKS: abre .json, .dxf, .slddrt ou .drwdot — os "
+               "campos do carimbo ($PRP, SCALE, SHEET, WEIGHT, TITLE…) viram campos editáveis"), mods)
     p.separador()
     vis = [c("cota", P.NOMES[t].capitalize(), _ferr(j, "vista:" + t), "Clique na folha onde a vista vai")
            for t in P.TIPOS]

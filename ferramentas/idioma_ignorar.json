@@ -742,7 +742,9 @@
   "nucleo/detalhe/lista.py": "\\|",
   "nucleo/detalhe/formatos.py": "^Ret$",
   "nucleo/detalhe/primitivas.py": "^CREA $",
-  "interface/detalhe/aba.py": "^ - detalhamento$"
+  "interface/detalhe/aba.py": "^ - detalhamento$",
+  "nucleo/detalhe/modelos_folha.py": "^(?:\\$PRP|ÁÀÂÃ.*|AAAAE.*)$",
+  "interface/dica_cena_detalhe.py": "^\\$PRP$"
  },
  "_por_arquivo": "regex que vale só no arquivo: chaves internas (atalhos_sw_mapa: \"Categoria/Nome\" do diálogo de atalhos — a tela mostra o nome e a categoria do próprio diálogo); chaves do .$2k/ini sem acento que parecem português (Peso, Secao, Padrao, Nao…) só nos arquivos onde são chave — em outro arquivo o mesmo texto volta a ser cobrado (25/dez)",
  "_padroes": "identificadores CamelCase sem espaço (chaves do QSettings/.$2k, métodos da API do SOLIDWORKS: TorsConst, GetBodies2, IcNorma), expressões do numpy.einsum, prefixo + chave ({}Peso); 24/dez"

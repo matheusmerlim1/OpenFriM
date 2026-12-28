@@ -7,6 +7,8 @@ atualizam e as edições continuam valendo para o que ainda existe (cotas pelo i
                      automáticas)
     vistas_usuario — [{"id", "tipo", "folha", "pos", "pai"}] vistas inseridas (nucleo/detalhe/folhas)
     cotas_usuario  — [{"id", "vista", "tipo", "nos", ...}] cotas da Cota inteligente (nucleo/detalhe/cotas_usuario)
+    modelos        — {nome: modelo de folha} usados nas folhas ("modelo" do registro da folha) — vão junto com o
+                     projeto (nucleo/detalhe/modelos_folha)
     carimbo        — {campo: texto} (escala, folha e peso: automáticos se não escritos)
     vistas         — {vista: {"pos": [x, y] centro no papel, "escala": n de 1:n, "titulo", "ocultas": [barras],
                      "apagada", "alinhada"}}
@@ -35,7 +37,7 @@ PEDACO = 180
 
 def novo() -> dict:
     return {"v": 1, "formato": None, "carimbo": {}, "vistas": {}, "cotas": {}, "baloes": {}, "baloes_usuario": [],
-            "notas": [], "folhas": [], "vistas_usuario": [], "cotas_usuario": []}
+            "notas": [], "folhas": [], "vistas_usuario": [], "cotas_usuario": [], "modelos": {}}
 
 
 def normalizar(d) -> dict:

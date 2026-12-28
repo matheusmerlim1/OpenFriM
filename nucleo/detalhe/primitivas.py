@@ -111,7 +111,15 @@ def prims_responsavel(w: float, h: float, ass: dict | None) -> list:
     return out
 
 
-def _moldura(fmt: str) -> list:
+def _moldura_modelo(mod: dict) -> list:
+    """Linhas e textos fixos do modelo de folha importado/salvo (nucleo/detalhe/modelos_folha)."""
+    out = [("l", *ln[:4], FINA) for ln in mod.get("linhas") or []]
+    return out + [("t", x, y, h, t, al, 0.0) for x, y, h, t, al in mod.get("textos") or []]
+
+
+def _moldura(fmt: str, mod=None) -> list:
+    if isinstance(mod, dict) and not mod.get("padrao"):
+        return _moldura_modelo(mod)
     W, H = F.tamanho(fmt)
     r = F.moldura(fmt)
     nc, nl = F.zonas(fmt)
@@ -133,14 +141,17 @@ def _moldura(fmt: str) -> list:
 
 
 def _carimbo(fo) -> list[Grupo]:
-    c = F.carimbo(fo.formato)
-    gr = [("l", c.x, c.y2, c.x2, c.y2, GROSSA), ("l", c.x, c.y, c.x, c.y2, GROSSA)]
+    mod = fo.modelo if isinstance(fo.modelo, dict) and not fo.modelo.get("padrao") else None
+    c = F.carimbo(fo.formato, mod)
+    gr = [] if mod else [("l", c.x, c.y2, c.x2, c.y2, GROSSA), ("l", c.x, c.y, c.x, c.y2, GROSSA)]
     out = []
-    for k, r in F.celulas_carimbo(fo.formato):
-        gr += [("l", r.x, r.y, r.x2, r.y, FINA), ("l", r.x2, r.y, r.x2, r.y2, FINA), ("l", r.x, r.y2, r.x2, r.y2, FINA),
-               ("l", r.x, r.y, r.x, r.y2, FINA)]
+    for k, r in F.celulas_carimbo(fo.formato, mod):
+        if not mod:                                    # modelo de folha: as linhas e os rótulos são os dele
+            gr += [("l", r.x, r.y, r.x2, r.y, FINA), ("l", r.x2, r.y, r.x2, r.y2, FINA),
+                   ("l", r.x, r.y2, r.x2, r.y2, FINA), ("l", r.x, r.y, r.x, r.y2, FINA)]
         h = 3.5 if k in ("titulo", "projeto") else 2.0 if k.endswith("_data") else 2.5
-        rot = [("t", 1.0, r.h - 0.8 - 1.6, 1.6, I.t(F.CAMPOS[k]).upper(), "eb", 0.0)]
+        h = min(h, max(1.5, r.h - 1.2)) if mod else h
+        rot = [] if mod else [("t", 1.0, r.h - 0.8 - 1.6, 1.6, I.t(F.CAMPOS[k]).upper(), "eb", 0.0)]
         pr = rot + (prims_responsavel(r.w, r.h, fo.assinatura) if k == "responsavel" else
                     [("t", 1.5, (r.h - 2.6) / 2, h, fo.campos.get(k, ""), "em", 0.0)])
         out.append(Grupo("campo:" + k, "CARIMBO", (r.x, r.y), pr, "campo", dados={"chave": k, "w": r.w, "h": r.h}))
@@ -208,9 +219,9 @@ def _vista(v) -> list[Grupo]:
 def grupos(des, k: int) -> list[Grupo]:
     """Grupos da folha k (0 = folha 1), na ordem de desenho."""
     fo = des.folhas[k]
-    out = [Grupo("moldura", "MOLDURA", (0.0, 0.0), _moldura(fo.formato))] + _carimbo(fo) + _tabela(fo, des)
+    out = [Grupo("moldura", "MOLDURA", (0.0, 0.0), _moldura(fo.formato, fo.modelo))] + _carimbo(fo) + _tabela(fo, des)
     if fo.tipo == "lista":
-        r = F.moldura(fo.formato)
+        r = F.moldura(fo.formato, fo.modelo)
         out.append(Grupo("titulo_lista", "TEXTO", (r.x + T.FOLGA, r.y2 - T.FOLGA - 4),
                          [("t", 0, 0, 3.5, I.t("LISTA DE CORTE (continuação)"), "eb", 0.0)]))
     for v in fo.vistas:

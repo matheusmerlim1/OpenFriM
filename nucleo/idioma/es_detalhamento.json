@@ -127,7 +127,22 @@
   "Folha nova em branco (a aba \"+\" embaixo da folha faz o mesmo; clique direito na aba: renomear, duplicar, apagar)": "Hoja nueva en blanco (la pestaña \"+\" debajo de la hoja hace lo mismo; clic derecho en la pestaña: renombrar, duplicar, borrar)",
   "Vistas": "Vistas",
   "Comprimento entre nós (eixo das barras); o corte real desconta os encaixes nas outras peças": "Longitud entre nudos (eje de las barras); el corte real descuenta los encajes en las otras piezas",
-  "ESC.": "ESC."
+  "ESC.": "ESC.",
+  "Modelo padrão do OpenFriM": "Formato predeterminado de OpenFriM",
+  "Volta a folha atual para a moldura e o carimbo do OpenFriM": "Vuelve la hoja actual al marco y cajetín de OpenFriM",
+  "Abrir modelo de folha": "Abrir formato de hoja",
+  "Abre um modelo de folha: .json do OpenFriM, .dxf (formato de folha do SOLIDWORKS salvo como DXF) ou .slddrt/.drwdot (convertido pelo SOLIDWORKS próprio do OpenFriM, fora da sua tela)": "Abre un formato de hoja: .json de OpenFriM, .dxf (formato de hoja de SOLIDWORKS guardado como DXF) o .slddrt/.drwdot (convertido por el SOLIDWORKS propio de OpenFriM, fuera de su pantalla)",
+  "Salvar modelo de folha": "Guardar formato de hoja",
+  "Salva o modelo da folha atual num .json para usar em outros projetos": "Guarda el formato de la hoja actual en un .json para otros proyectos",
+  "Modelo de folha": "Formato de hoja",
+  "Formato da folha (moldura + carimbo) como no SOLIDWORKS: abre .json, .dxf, .slddrt ou .drwdot — os campos do carimbo ($PRP, SCALE, SHEET, WEIGHT, TITLE…) viram campos editáveis": "Formato de hoja (marco + cajetín) como en SOLIDWORKS: abre .json, .dxf, .slddrt o .drwdot — los campos del cajetín ($PRP, SCALE, SHEET, WEIGHT, TITLE…) se vuelven campos editables",
+  "Formato não reconhecido: use .json, .dxf, .slddrt ou .drwdot": "Formato no reconocido: use .json, .dxf, .slddrt o .drwdot",
+  "Não foi possível abrir o modelo de folha": "No se pudo abrir el formato de hoja",
+  "não é um modelo de folha do OpenFriM": "no es un formato de hoja de OpenFriM",
+  "DXF sem linhas nem textos": "DXF sin líneas ni textos",
+  "use um formato de folha (.slddrt) ou modelo de desenho (.drwdot) do SOLIDWORKS": "use un formato de hoja (.slddrt) o plantilla de dibujo (.drwdot) de SOLIDWORKS",
+  "o SOLIDWORKS não abriu o arquivo": "SOLIDWORKS no abrió el archivo",
+  "o SOLIDWORKS não salvou o DXF": "SOLIDWORKS no guardó el DXF"
  },
  "modelos": {
   "Detalhamento salvo em DXF: {}": "Detallado guardado en DXF: {0}",
@@ -136,6 +151,7 @@
   "Folha {} ({} × {} mm, paisagem)": "Hoja {0} ({1} × {2} mm, horizontal)",
   "{} folha(s) · {} item(ns) na lista de corte · {} kg": "{0} hoja(s) · {1} ítem(s) en la lista de corte · {2} kg",
   "{} nó(s) escolhido(s)": "{0} nudo(s) elegido(s)",
-  "Folha {} ({} × {} mm)": "Hoja {0} ({1} × {2} mm)"
+  "Folha {} ({} × {} mm)": "Hoja {0} ({1} × {2} mm)",
+  "Modelo de folha \"{}\": {} campo(s) do carimbo reconhecido(s)": "Formato de hoja \"{0}\": {1} campo(s) del cajetín reconocido(s)"
  }
 }

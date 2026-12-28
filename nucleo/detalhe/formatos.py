@@ -70,7 +70,17 @@ def margens(formato: str) -> tuple[float, float]:
     return 20.0, (10.0 if str(formato).rstrip("R") in ("A0", "A1", "A2") else 7.0)
 
 
-def moldura(formato: str) -> Ret:
+def _do_modelo(modelo, chave):
+    """Retângulo do modelo de folha (nucleo/detalhe/modelos_folha) — None no formato padrão."""
+    if isinstance(modelo, dict) and not modelo.get("padrao") and modelo.get(chave):
+        return Ret(*[float(v) for v in modelo[chave][:4]])
+    return None
+
+
+def moldura(formato: str, modelo=None) -> Ret:
+    r = _do_modelo(modelo, "moldura")
+    if r is not None:
+        return r
     W, H = tamanho(formato)
     e, m = margens(formato)
     return Ret(e, m, W - e - m, H - 2 * m)
@@ -82,16 +92,21 @@ def zonas(formato: str) -> tuple[int, int]:
     return max(2, 2 * round(r.w / 100)), max(2, 2 * round(r.h / 100))
 
 
-def carimbo(formato: str) -> Ret:
-    """Canto inferior direito; no A4 retrato (moldura de 183 mm) encolhe para caber."""
+def carimbo(formato: str, modelo=None) -> Ret:
+    """Canto inferior direito; no A4 retrato (moldura de 183 mm) encolhe para caber. Modelo de folha: o dele."""
+    c = _do_modelo(modelo, "carimbo")
+    if c is not None:
+        return c
     r = moldura(formato)
     w = min(LARG_CARIMBO, r.w)
     return Ret(r.x2 - w, r.y, w, ALT_CARIMBO)
 
 
-def celulas_carimbo(formato: str) -> list[tuple[str, Ret]]:
+def celulas_carimbo(formato: str, modelo=None) -> list[tuple[str, Ret]]:
     """[(chave do campo, retângulo)] — à esquerda 5 linhas: projeto | título | desenho, rev., escala, folha |
     material, peso | desenhado, verificado, aprovado (nome + data); à direita, a altura toda: responsável técnico."""
+    if _do_modelo(modelo, "carimbo") is not None:
+        return [(k, Ret(*[float(v) for v in r[:4]])) for k, r in (modelo.get("campos") or {}).items() if k in CAMPOS]
     c = carimbo(formato)
     s = c.w / LARG_CARIMBO                              # < 1 só no A4 retrato
     x, y, w = c.x, c.y, c.w - LARG_RESP * s

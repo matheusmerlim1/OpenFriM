@@ -127,7 +127,22 @@
   "Folha nova em branco (a aba \"+\" embaixo da folha faz o mesmo; clique direito na aba: renomear, duplicar, apagar)": "New blank sheet (the \"+\" tab below the sheet does the same; right-click the tab: rename, duplicate, delete)",
   "Vistas": "Views",
   "Comprimento entre nós (eixo das barras); o corte real desconta os encaixes nas outras peças": "Length between nodes (member axis); the actual cut deducts the fit-up to the other parts",
-  "ESC.": "SCALE"
+  "ESC.": "SCALE",
+  "Modelo padrão do OpenFriM": "OpenFriM default format",
+  "Volta a folha atual para a moldura e o carimbo do OpenFriM": "Returns the current sheet to the OpenFriM border and title block",
+  "Abrir modelo de folha": "Open sheet format",
+  "Abre um modelo de folha: .json do OpenFriM, .dxf (formato de folha do SOLIDWORKS salvo como DXF) ou .slddrt/.drwdot (convertido pelo SOLIDWORKS próprio do OpenFriM, fora da sua tela)": "Opens a sheet format: OpenFriM .json, .dxf (SOLIDWORKS sheet format saved as DXF) or .slddrt/.drwdot (converted by OpenFriM's own SOLIDWORKS, off your screen)",
+  "Salvar modelo de folha": "Save sheet format",
+  "Salva o modelo da folha atual num .json para usar em outros projetos": "Saves the current sheet format to a .json for other projects",
+  "Modelo de folha": "Sheet format",
+  "Formato da folha (moldura + carimbo) como no SOLIDWORKS: abre .json, .dxf, .slddrt ou .drwdot — os campos do carimbo ($PRP, SCALE, SHEET, WEIGHT, TITLE…) viram campos editáveis": "Sheet format (border + title block) as in SOLIDWORKS: opens .json, .dxf, .slddrt or .drwdot — the title block fields ($PRP, SCALE, SHEET, WEIGHT, TITLE…) become editable fields",
+  "Formato não reconhecido: use .json, .dxf, .slddrt ou .drwdot": "Unrecognized format: use .json, .dxf, .slddrt or .drwdot",
+  "Não foi possível abrir o modelo de folha": "Could not open the sheet format",
+  "não é um modelo de folha do OpenFriM": "not an OpenFriM sheet format",
+  "DXF sem linhas nem textos": "DXF without lines or texts",
+  "use um formato de folha (.slddrt) ou modelo de desenho (.drwdot) do SOLIDWORKS": "use a SOLIDWORKS sheet format (.slddrt) or drawing template (.drwdot)",
+  "o SOLIDWORKS não abriu o arquivo": "SOLIDWORKS did not open the file",
+  "o SOLIDWORKS não salvou o DXF": "SOLIDWORKS did not save the DXF"
  },
  "modelos": {
   "Detalhamento salvo em DXF: {}": "Detailing saved as DXF: {0}",
@@ -136,6 +151,7 @@
   "Folha {} ({} × {} mm, paisagem)": "Sheet {0} ({1} × {2} mm, landscape)",
   "{} folha(s) · {} item(ns) na lista de corte · {} kg": "{0} sheet(s) · {1} item(s) in the cut list · {2} kg",
   "{} nó(s) escolhido(s)": "{0} node(s) chosen",
-  "Folha {} ({} × {} mm)": "Sheet {0} ({1} × {2} mm)"
+  "Folha {} ({} × {} mm)": "Sheet {0} ({1} × {2} mm)",
+  "Modelo de folha \"{}\": {} campo(s) do carimbo reconhecido(s)": "Sheet format \"{0}\": {1} title block field(s) recognized"
  }
 }
