@@ -156,14 +156,19 @@ def _tabela(fo, des) -> list[Grupo]:
     for k, bl in enumerate(fo.blocos):
         r = bl.ret
         n = bl.fim - bl.ini
+        nota = isinstance(des.linhas[bl.fim - 1], str)          # rodapé: sem as divisões das colunas
+        y0 = T.H_LIN if nota else 0.0
         pr = [("l", 0, 0, r.w, 0, MEDIA), ("l", 0, r.h, r.w, r.h, MEDIA)]
-        pr += [("l", x, 0, x, r.h, FINA) for x in xs]
+        pr += [("l", x, y0, x, r.h, FINA) for x in xs[1:-1]] + [("l", x, 0, x, r.h, FINA) for x in (xs[0], xs[-1])]
         pr += [("l", 0, k2 * T.H_LIN, r.w, k2 * T.H_LIN, FINA) for k2 in range(1, n + 1)]
         for x, w, s in zip(xs, ws, des.cabecalho):
             pr.append(("t", x + w / 2, r.h - T.H_CAB / 2, T.H_TXT, s, "cm", 0.0))
         for i in range(n):
             lin = des.linhas[bl.ini + i]
             y = r.h - T.H_CAB - (i + 0.5) * T.H_LIN
+            if isinstance(lin, str):
+                pr.append(("t", T.PAD, y, T.H_TXT * 0.85, lin, "em", 0.0))
+                continue
             for c, (x, w, s) in enumerate(zip(xs, ws, lin)):
                 pr.append(("t", x + T.PAD, y, T.H_TXT, s, "em", 0.0) if c == 2 else
                           ("t", x + w / 2, y, T.H_TXT, s, "cm", 0.0))
@@ -172,12 +177,12 @@ def _tabela(fo, des) -> list[Grupo]:
 
 
 def titulo_vista(v) -> list:
+    """Como no SOLIDWORKS: uma linha embaixo da vista, "VISTA FRONTAL  ESC. 1:50" (isométrica maior)."""
     hw, hh = v.meia
-    esc = f"{I.t('Escala')} {F.escala_texto(v.escala)}"
-    if v.nome == "iso":
-        y = -hh - B.AFAST - 9.0
-        return [("t", 0.0, y, 5.0, v.titulo, "cb", 0.0), ("t", 0.0, y - 4.5, 2.5, esc, "cb", 0.0)]
-    return [("t", 0.0, -hh - 24.0, 3.5, v.titulo, "cb", 0.0), ("t", 0.0, -hh - 28.0, 2.5, esc, "cb", 0.0)]
+    t = f"{v.titulo}  {I.t('ESC.')} {F.escala_texto(v.escala)}"
+    if v.id == "iso":
+        return [("t", 0.0, -hh - B.AFAST - 9.0, 5.0, t, "cb", 0.0)]
+    return [("t", 0.0, -hh - (24.0 if v.cotas else 8.0), 3.5, t, "cb", 0.0)]
 
 
 def _vista(v) -> list[Grupo]:

@@ -46,6 +46,7 @@ class Geo3D:
     xi: np.ndarray                      # (n, 3)
     xj: np.ndarray
     aneis: list                         # contorno externo da seção na ponta i, no espaço (k, 3), ou None
+    tampas: list = field(default_factory=list)      # (ponta i, ponta j) fechadas? — False onde a peça continua
 
 
 @dataclass
@@ -83,10 +84,31 @@ def geo3d(m, barras=None) -> Geo3D:
             an.append(np.asarray(rs[0], float) if rs and len(rs[0]) else None)
         except (KeyError, ValueError, IndexError, TypeError, ZeroDivisionError, FloatingPointError):
             an.append(None)
-    return Geo3D(fs, xi, xj, an)
+    return Geo3D(fs, xi, xj, an, _tampas(m, fs))
 
 
-def _contorno(c0, a2, P2) -> list:
+def _tampas(m, fs) -> list:
+    """Ponta de barra que continua na mesma peça (trecho alinhado da mesma seção, lista_material.pecas "continuo")
+    não leva o traço de fechamento — a peça aparece inteira, como no SOLIDWORKS."""
+    from nucleo.lista_material import pecas
+    seg = {}
+    for g in pecas(m, "continuo"):
+        if len(g) > 1:
+            for f in g:
+                seg[f] = g
+    out = []
+    for f in fs:
+        g = seg.get(f)
+        if g is None:
+            out.append((True, True))
+            continue
+        b = m.barras[f]
+        nos = [m.barras[o][k] for o in g if o != f for k in ("i", "j")]
+        out.append((b["i"] not in nos, b["j"] not in nos))
+    return out
+
+
+def _contorno(c0, a2, P2, tampas=(True, True)) -> list:
     """Linhas do contorno de UMA barra na vista: 2 bordas + pontas; de topo, o anel da seção."""
     L = float(np.hypot(*a2))
     if P2 is None:
@@ -100,7 +122,7 @@ def _contorno(c0, a2, P2) -> list:
     if b - a < 0.05:
         return []
     p, q = c0 + a * n, c0 + b * n
-    return [(p, p + a2), (q, q + a2), (p, q), (p + a2, q + a2)]
+    return [(p, p + a2), (q, q + a2)] + ([(p, q)] if tampas[0] else []) + ([(p + a2, q + a2)] if tampas[1] else [])
 
 
 def projetar(g: Geo3D, nome: str) -> VistaGeo:
@@ -111,7 +133,8 @@ def projetar(g: Geo3D, nome: str) -> VistaGeo:
     linhas, dono = [], []
     for k in range(len(g.barras)):
         P = g.aneis[k]
-        ls = _contorno(i2[k], j2[k] - i2[k], None if P is None else P @ R)
+        ls = _contorno(i2[k], j2[k] - i2[k], None if P is None else P @ R,
+                       g.tampas[k] if k < len(g.tampas) else (True, True))
         linhas += ls
         dono += [k] * len(ls)
     cont = np.array(linhas, float).reshape(-1, 2, 2)

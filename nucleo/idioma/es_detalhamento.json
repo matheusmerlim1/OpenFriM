@@ -125,7 +125,9 @@
   "Ângulo: vértice, as 2 pontas e onde o arco fica": "Ángulo: vértice, los 2 extremos y donde va el arco",
   "Vista projetada: clique na vista-mãe e ao lado, acima ou abaixo dela — fica alinhada com a mãe": "Vista proyectada: haga clic en la vista madre y al lado, encima o debajo — queda alineada con la madre",
   "Folha nova em branco (a aba \"+\" embaixo da folha faz o mesmo; clique direito na aba: renomear, duplicar, apagar)": "Hoja nueva en blanco (la pestaña \"+\" debajo de la hoja hace lo mismo; clic derecho en la pestaña: renombrar, duplicar, borrar)",
-  "Vistas": "Vistas"
+  "Vistas": "Vistas",
+  "Comprimento entre nós (eixo das barras); o corte real desconta os encaixes nas outras peças": "Longitud entre nudos (eje de las barras); el corte real descuenta los encajes en las otras piezas",
+  "ESC.": "ESC."
  },
  "modelos": {
   "Detalhamento salvo em DXF: {}": "Detallado guardado en DXF: {0}",

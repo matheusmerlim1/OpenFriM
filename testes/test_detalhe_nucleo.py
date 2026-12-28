@@ -38,8 +38,9 @@ def test_escala_automatica():
 def test_lista_de_corte_agrupa(m):
     ls = lista_corte(m)
     tit = {(it.titulo, round(it.comprimento)): it.qtd for it in ls.itens}
-    assert tit[("Pilar I200", 3000)] == 6 and tit[("Viga I200", 4000)] == 2 and tit[("Viga I200", 2500)] == 3
-    assert sum(it.qtd for it in ls.itens) == len(m.barras)
+    # peça física (como no SOLIDWORKS): a viga de 4000 + 3000 passa por cima do pilar do meio → 1 peça de 7000
+    assert tit[("Pilar I200", 3000)] == 6 and tit[("Viga I200", 7000)] == 2 and tit[("Viga I200", 2500)] == 3
+    assert sum(len(it.barras) for it in ls.itens) == len(m.barras)
     assert ls.massa_total == pytest.approx(sum(it.massa_total for it in ls.itens))
     assert set(ls.por_barra) == set(m.barras)
     assert ls.linhas()[-1][2] == "Total" and len(ls.linhas()) == len(ls.itens) + 1

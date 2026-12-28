@@ -125,7 +125,9 @@
   "Ângulo: vértice, as 2 pontas e onde o arco fica": "Angle: vertex, the 2 ends and where the arc goes",
   "Vista projetada: clique na vista-mãe e ao lado, acima ou abaixo dela — fica alinhada com a mãe": "Projected view: click the parent view and beside, above or below it — it stays aligned with the parent",
   "Folha nova em branco (a aba \"+\" embaixo da folha faz o mesmo; clique direito na aba: renomear, duplicar, apagar)": "New blank sheet (the \"+\" tab below the sheet does the same; right-click the tab: rename, duplicate, delete)",
-  "Vistas": "Views"
+  "Vistas": "Views",
+  "Comprimento entre nós (eixo das barras); o corte real desconta os encaixes nas outras peças": "Length between nodes (member axis); the actual cut deducts the fit-up to the other parts",
+  "ESC.": "SCALE"
  },
  "modelos": {
   "Detalhamento salvo em DXF: {}": "Detailing saved as DXF: {0}",

@@ -52,7 +52,7 @@ def test_aba_depois_da_referencia_e_troca_a_vista(j, tmp_path):
     ed = _abrir(j, tmp_path)
     assert ed.isVisibleTo(j) and not j.divisor.isVisibleTo(j)
     assert ed.abas.count() == 3 and ed.abas.tabText(1) == "Folha 2" and ed.abas.tabText(2) == "+"
-    assert "vista:iso" in ed.cena.itens and len([k for k in ed.cena.itens if k.startswith("balao:")]) == 5
+    assert "vista:iso" in ed.cena.itens and len([k for k in ed.cena.itens if k.startswith("balao:")]) == 4
     j.cm.mostrar("7 Resultados")
     assert not ed.isVisibleTo(j) and j.divisor.isVisibleTo(j)
 
@@ -181,6 +181,9 @@ def test_textos_da_tabela_cabem_nas_celulas(j, tmp_path):
     from nucleo.detalhe import tabela as T
     ed = _abrir(j, tmp_path)
     for lin in [ed.des.cabecalho] + ed.des.linhas:
+        if isinstance(lin, str):                                       # rodapé: na largura da tabela
+            assert largura_texto(lin, T.H_TXT * 0.85) <= sum(ed.des.larguras) - T.PAD, lin
+            continue
         for s, w in zip(lin, ed.des.larguras):
             assert largura_texto(s, T.H_TXT) <= w - T.PAD, (s, w)
 

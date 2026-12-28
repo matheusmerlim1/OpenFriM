@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from nucleo import idioma as I
 from nucleo.detalhe import baloes as B, cotas as C, cotas_usuario as CU, estado as E, folhas as FL, formatos as F
 from nucleo.detalhe import projecao as P, tabela as T
-from nucleo.detalhe.lista import COLUNAS, lista_corte
+from nucleo.detalhe.lista import COLUNAS, NOTA, lista_corte
 
 PR_H = 2.5                 # mm: altura do texto das cotas (nucleo/detalhe/primitivas.H_COTA)
 PAD_VISTA = 20.0           # mm em volta da isométrica (balões)
@@ -268,6 +268,8 @@ def gerar(m, est: dict | None = None, pref: dict | None = None, nome_conjunto: s
     cab = [I.t(c) for c in COLUNAS]
     linhas = lista.linhas()
     ws = T.larguras(cab, linhas)
+    if linhas:
+        linhas.append(I.t(NOTA))                     # rodapé (texto corrido na largura da tabela)
     ed = est["vistas"]
     nome = est["carimbo"].get("titulo") or str(getattr(m, "titulo", "") or nome_conjunto or "")
     folhas = []
