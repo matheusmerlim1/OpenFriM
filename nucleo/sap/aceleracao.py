@@ -25,8 +25,9 @@ TABELA = "JOINT ADDED MASS ASSIGNMENTS"
 
 
 def ler(m, T: dict, junta, fF: float, fL: float, aviso) -> None:
-    """m.massas_no = {nó: {"sis": "GLOBAL"|"Local", "m": (M1, M2, M3) em N·s²/mm, "mmi": (MMI1, MMI2, MMI3)}}."""
-    m.massas_no = {}
+    """m.massas_no = {nó: {"sis": "GLOBAL"|"Local", "m": (M1, M2, M3) em N·s²/mm, "mmi": (MMI1, MMI2, MMI3)}} — só
+    quando há massa de nó (modelo sem elas fica sem o atributo, como antes)."""
+    out = {}
     for r in T.get(TABELA, []) or []:
         try:
             j = junta(r["Joint"])
@@ -39,7 +40,9 @@ def ler(m, T: dict, junta, fF: float, fL: float, aviso) -> None:
         mm = tuple(float(r.get(f"Mass{k}", 0.0) or 0.0) * fF / fL for k in "123")
         mmi = tuple(float(r.get(f"MMI{k}", 0.0) or 0.0) * fF * fL for k in "123")
         if j in m.juntas and any(mm + mmi):
-            m.massas_no[j] = {"sis": "Local" if sis.upper() == "LOCAL" else "GLOBAL", "m": mm, "mmi": mmi}
+            out[j] = {"sis": "Local" if sis.upper() == "LOCAL" else "GLOBAL", "m": mm, "mmi": mmi}
+    if out:
+        m.massas_no = out
 
 
 def linhas_s2k(m, nome_junta) -> list[dict]:
