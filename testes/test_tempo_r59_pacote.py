@@ -91,3 +91,30 @@ def test_memoria_em_pacote_e_outro_processo(j, tmp_path, monkeypatch):  # noqa: 
         CF.limpar_sessao()
         PK.esquecer()
         shutil.rmtree(cache.parent, ignore_errors=True)
+
+
+def test_escalas_em_pacote_e_soltas_de_antes(tmp_path, monkeypatch):
+    """Tempo r59 (4): as escalas de cores (nucleo/legenda_cache) também num pacote — a 2ª memória noutro processo
+    abria ~150 PNG recém-gravados (~0,45 s). As soltas de antes continuam valendo; os mesmos bytes."""
+    from nucleo import legenda_cache as LC
+    from nucleo import pptx_analises as PA
+    leg = {"titulo": "N (kN)", "mapa": "jet", "lo": -1.0, "hi": 2.0, "n_cores": 12, "acima": False,
+           "notas": {-1.0: "-1", 2.0: "2"}, "maxmin_txt": "Máx.: 2  Mín.: -1"}
+    LC._memo.clear()
+    PK.esquecer()
+    with LC.ativa(tmp_path / "c"):
+        PA.legenda_png(leg, tmp_path / "a.png")
+        LC.pronta("feita-no-processo", b"PNG")            # a do processo das escalas também vai ao pacote
+        assert LC.arquivo("x") is None                    # o processo não grava PNG solto
+    pasta = tmp_path / "c" / "legendas"
+    assert not list(pasta.glob("*.png")) and len(list(pasta.glob(f"*{PK.EXT}"))) == 1
+    LC._memo.clear()
+    PK.esquecer()                                         # "outro processo"
+    ch = LC.chave(leg, 520)
+    (pasta / "solta.png").write_bytes(b"antiga")
+    with LC.ativa(tmp_path / "c"):
+        assert LC.ler(ch) == (tmp_path / "a.png").read_bytes() and LC.ler("feita-no-processo") == b"PNG"
+        assert LC.ler("solta") == b"antiga"
+    assert len(list(pasta.glob(f"*{PK.EXT}"))) == 1       # nada novo: nenhum pacote a mais
+    LC._memo.clear()
+    PK.esquecer()

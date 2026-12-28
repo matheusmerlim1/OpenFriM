@@ -195,7 +195,7 @@ def _pronta(ch: str, destino, f) -> None:
         dados, ok = f.result()
         from . import legenda_cache as LC
         from .png_fundo import guardar_bytes
-        LC._guardar_memo(ch, dados)
+        LC.pronta(ch, dados)                          # memória (e o pacote, tempo-59)
         if destino is not None and _norm(destino) in {_norm(d) for d in ok}:
             guardar_bytes(destino, dados)
     except Exception:  # noqa: BLE001 — só um atalho: sem ele, legenda_png desenha/grava como antes
