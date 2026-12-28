@@ -3,6 +3,10 @@
   "Cascas: padrão {}: momento concentrado na barra {} não entra nas cascas": "Cáscaras: patrón {0}: el momento concentrado en la barra {1} no entra en las cáscaras",
   "momento distribuído na barra {} lido como forças de mesmo trabalho: momentos, reações e deslocamentos como no SAP2000; o cortante dentro do trecho carregado difere pelo momento por comprimento": "momento distribuido en la barra {0} leído como fuerzas de igual trabajo: momentos, reacciones y desplazamientos como en SAP2000; el cortante dentro del tramo cargado difiere en el momento por longitud",
   "{}: passo {} da combinação {} ({}) de {} — cada esforço pela regra do tipo (Absolute Add: soma dos valores absolutos; SRSS: raiz da soma dos quadrados; Range: soma dos positivos no Max e dos negativos no Min), como o SAP2000; Cb/Cm do diagrama dos momentos.": "{0}: paso {1} de la combinación {2} ({3}) de {4} — cada esfuerzo por la regla del tipo (Absolute Add: suma de los valores absolutos; SRSS: raíz de la suma de los cuadrados; Range: suma de los positivos en el Max y de los negativos en el Min), como el SAP2000; Cb/Cm del diagrama de momentos.",
-  "{} (passos Max e Min) de {}": "{0} (pasos Max y Min) de {1}"
+  "{} (passos Max e Min) de {}": "{0} (pasos Max y Min) de {1}",
+  "lida como a seção {}, prismática": "leída como la sección {0}, prismática",
+  "seção não prismática {} sem os trechos (tabela 05) ou com seção que falta: lida como a seção {}, prismática": "sección no prismática {0} sin los tramos (tabla 05) o con una sección que falta: leída como la sección {1}, prismática",
+  "seção não prismática {} sem os trechos (tabela 05): sem propriedades": "sección no prismática {0} sin los tramos (tabla 05): sin propiedades",
+  "end offset no nó {}": "end offset en el nudo {0}"
  }
 }

@@ -75,4 +75,5 @@ def ler(m, f: int, r: dict, L: float, fF: float, fL: float, aviso, sis: dict | N
     p.momentos += momentos
     if barras or pontos:
         aviso(f"momento distribuído na barra {m.nome_barra(f)} lido como forças de mesmo trabalho: momentos, reações e "
-              "deslocamentos como no SAP2000; o cortante dentro do trecho carregado difere pelo momento por comprimento")
+              "deslocamentos como no SAP2000; o cortante dentro do trecho carregado difere pelo momento por "
+              "comprimento")

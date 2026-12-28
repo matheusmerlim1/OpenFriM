@@ -117,6 +117,8 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
     from nucleo.edicao.secoes import normalizar_como_sap
     for s in secoes.values():                               # cortante e tubo como o SAP2000 recalcula (20/dez)
         normalizar_como_sap(s)
+    from nucleo.sap.nao_prismatica import ler as _nao_prismatica      # seções Nonprismatic (erros-37)
+    _nao_prismatica(T, secoes, aviso)
 
     # barras — seção "None" no SAP2000 = objeto sem propriedade, fora da análise: sai do modelo (com cargas, rótulas…)
     nulas = {str(r["Frame"]) for r in T.get("FRAME SECTION ASSIGNMENTS", []) if str(r.get("AnalSect")) == "None"}
@@ -161,8 +163,8 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
         barras[rf(r["Frame"])]["ang"] = float(r.get("Angle", 0.0) or 0.0)
         if _sim(r.get("AdvanceAxes", "No")):
             aviso("eixos locais avançados de barra ignorados (só o ângulo foi lido)")
-    if T.get("FRAME OFFSET ALONG LENGTH ASSIGNMENTS"):
-        aviso("trechos rígidos de extremidade (end offsets) ignorados — a barra vai de nó a nó")
+    from nucleo.sap.offsets_barra import ler as _ler_offsets           # end offsets (erros-37; antes ignorados)
+    _ler_offsets(T, barras, rf, fL)
     for r in T.get("FRAME AUTO MESH ASSIGNMENTS", []):
         if not (_sim(r.get("AutoMesh", "Yes")) and _sim(r.get("AtJoints", "Yes"))):
             barras[rf(r["Frame"])]["malha_nos"] = False

@@ -14,7 +14,7 @@ import numpy as np
 from nucleo.sap.modelo_sap import CargaBarra
 
 TOL = 1.0                                     # mm: colinearidade
-_PROPRIAS = {"i", "j", "rel_i", "rel_j", "t"}
+_PROPRIAS = {"i", "j", "rel_i", "rel_j", "t", "off"}
 
 
 def _inclinacao(t) -> float:
@@ -44,6 +44,9 @@ def motivo(m, n: int) -> str | None:
     b1, b2 = m.barras[f1], m.barras[f2]
     if b1.get("rel_j") or b2.get("rel_i"):
         return f"rótula no nó {n}"
+    o1, o2 = b1.get("off") or (0.0, 0.0, 0.0), b2.get("off") or (0.0, 0.0, 0.0)
+    if o1[1] > 0 or o2[0] > 0 or (o1[0] > 0 and o2[1] > 0 and o1[2] != o2[2]):
+        return f"end offset no nó {n}"                   # erros-37: o offset de I fica na 1ª, o de J vem da 2ª
     if any(b1.get(k) != b2.get(k) for k in (set(b1) | set(b2)) - _PROPRIAS):
         return f"barras {f1} e {f2} com propriedades diferentes"
     if any((f1 in g) != (f2 in g) for g in m.grupos.values()):
@@ -121,6 +124,9 @@ def emendar(m, n: int) -> str | None:
         if f2 in t.get("barras", []):
             t["barras"].remove(f2)
     b1["j"], b1["rel_j"] = b2["j"], b2["rel_j"]
+    o1, o2 = b1.pop("off", None), b2.get("off")
+    if o1 or o2:
+        b1["off"] = ((o1 or (0.0,))[0], (o2 or (0.0, 0.0))[1], (o1 if o1 and o1[0] > 0 else o2)[2])
     remover_barra(m, f2)
     remover_no(m, n, solto=True)
     return None

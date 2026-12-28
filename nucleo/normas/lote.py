@@ -246,6 +246,8 @@ def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> 
             continue
         mat = sap.materiais[s["Material"]]
         L = float(np.linalg.norm(sap.juntas[b["j"]] - sap.juntas[b["i"]]))
+        if b.get("off"):                             # end offsets: comprimento livre, entre as faces (erros-37)
+            L -= min(b["off"][0] + b["off"][1], 0.99 * L)
         kx, ky, kz = ks.get(f, (1.0, 1.0, 1.0))
         k33, k22 = kk.get(f, (1.0, 1.0))
         ow = SO.da_barra(sap, norma, f)              # sobrescritas do SAP2000 (erros-28)

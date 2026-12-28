@@ -18,6 +18,10 @@ JSON de operações (N, mm, graus):
    "overwrite_aco": [["barra", item, valor]]}         DesignSteel.<código>.SetOverwrite depois do SetCode (erros-28;
                                                       overwrites(): T["OVERWRITES"] = a tabela como o SAP2000 a grava)
    "secoes_oapi": [["Tee"|"DblChannel"|…, "seção", "material", d1, …]]   PropFrame.Set<tipo> (erros-33)
+   "nao_prismatica": [["seção", [início], [fim], [comprimento], [tipo 1/2], [EI33 1–3], [EI22 1–3]]]
+                                                      PropFrame.SetNonPrismatic (erros-37), antes da secao_barra
+   "offsets": {"barra": [auto, L1, L2, rz]}         FrameObj.SetEndLengthOffset (erros-37)
+   "tabelas_modelo": ["TABELA"]                       tabelas do modelo depois de tudo → T["TABELAS_MODELO"]
    "secao_barra": {"barra": "seção"}                  FrameObj.SetSection → T["SECAO_TAB"] (FRAME SECTION PROPERTIES
                                                       01 - GENERAL como o SAP2000 grava a seção criada)
    "props_secao": ["seção"]                            PropFrame.GetSectProps → T["PROPS_SECAO"] (erros-29)
@@ -46,11 +50,12 @@ from __future__ import annotations
 
 import json
 
-DIR_BARRA = {"1": 1, "2": 2, "3": 3, "X": 4, "Y": 5, "Z": 6, "X Proj": 7, "Y Proj": 8, "Z Proj": 9, "Gravity": 10}   # Dir da OAPI
+DIR_BARRA = {"1": 1, "2": 2, "3": 3, "X": 4, "Y": 5, "Z": 6, "X Proj": 7, "Y Proj": 8, "Z Proj": 9,   # Dir da OAPI
+             "Gravity": 10}
 
 
 def aplicar(s, ops_json: str, T: dict) -> None:
-    from System import Array, Boolean, Double
+    from System import Array, Boolean, Double, Int32, String
     ops = json.loads(ops_json) if ops_json.strip().startswith("{") else json.loads(open(ops_json).read())
     m = s.m
     T["MATRIZ_CS"] = {}
@@ -118,6 +123,12 @@ def aplicar(s, ops_json: str, T: dict) -> None:
         except TypeError:                                  # pythonnet: opcionais (cor, notas, GUID) explícitos
             r = fn(*a, -1, "", "")
         _ok(r[0] if isinstance(r, tuple) else r, "PropFrame.Set" + str(tipo))
+    for nome, ini, fim, comp, tipo, e33, e22 in ops.get("nao_prismatica") or []:     # erros-37
+        r = m.PropFrame.SetNonPrismatic(str(nome), len(ini), Array[String]([str(x) for x in ini]),
+                                        Array[String]([str(x) for x in fim]), Array[Double]([float(x) for x in comp]),
+                                        Array[Int32]([int(x) for x in tipo]), Array[Int32]([int(x) for x in e33]),
+                                        Array[Int32]([int(x) for x in e22]))
+        _ok(r[0] if isinstance(r, tuple) else r, "PropFrame.SetNonPrismatic")
     for f, sec in (ops.get("secao_barra") or {}).items():
         r = m.FrameObj.SetSection(str(f), str(sec), s.S.eItemType.Objects)
         _ok(r[0] if isinstance(r, tuple) else r, "FrameObj.SetSection")
@@ -131,7 +142,6 @@ def aplicar(s, ops_json: str, T: dict) -> None:
         T["PROPS_SECAO"][str(nome)] = dict(zip(("Area", "AS2", "AS3", "TorsConst", "I22", "I33", "S22", "S33", "Z22",
                                                 "Z33", "R22", "R33"), (float(x) for x in r[1:13])))
     _restricoes(s, ops.get("restricoes") or [], T)
-    from System import String
     for a in ops.get("area_oapi") or []:                    # erros-32: área de n nós criada pela OAPI
         r = m.AreaObj.AddByPoint(len(a["nos"]), Array[String]([str(x) for x in a["nos"]]), "", "None", str(a["nome"]))
         _ok(r[0] if isinstance(r, tuple) else r, "AreaObj.AddByPoint")
@@ -169,6 +179,12 @@ def aplicar(s, ops_json: str, T: dict) -> None:
                             for a in ops["pontos_area"]}
         s._mapa = None
         T["AREA_TAB"] = s.tabela("CONNECTIVITY - AREA")
+    for f, (auto, l1, l2, rz) in (ops.get("offsets") or {}).items():          # erros-37: end length offsets
+        r = m.FrameObj.SetEndLengthOffset(str(f), bool(auto), float(l1), float(l2), float(rz), s.S.eItemType.Objects)
+        _ok(r[0] if isinstance(r, tuple) else r, "FrameObj.SetEndLengthOffset")
+    if ops.get("tabelas_modelo"):
+        s._mapa = None
+        T["TABELAS_MODELO"] = {k: s.tabela(k) for k in ops["tabelas_modelo"]}
     T["MATRIZ_NO"] = {}
     for no in ops.get("matriz_no") or []:
         r = m.PointObj.GetTransformationMatrix(str(no), Array[Double]([0.0] * 9), True)

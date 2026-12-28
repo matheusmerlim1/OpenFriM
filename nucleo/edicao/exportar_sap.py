@@ -148,13 +148,21 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
     from nucleo.concreto import s2k as _CO                         # aço, concreto e armadura (22/dez)
     for nome, linhas in _CO.tabelas_materiais(m, _linha):
         tab(nome, linhas)
-    tab("FRAME SECTION PROPERTIES 01 - GENERAL", [_linha(**secao_para_sap(nm, s)) for nm, s in m.secoes.items()])
+    from nucleo.sap.nao_prismatica import TABELA as _T_NP, linhas_s2k as _np_s2k     # não prismáticas (erros-37)
+    np_linhas, np_nomes = _np_s2k(m)
+    tab("FRAME SECTION PROPERTIES 01 - GENERAL", [_linha(**(dict(SectionName=nm, Shape="Nonprismatic") if nm in np_nomes
+                                                            else secao_para_sap(nm, s))) for nm, s in m.secoes.items()])
+    tab(_T_NP, [_linha(**d) for d in np_linhas])
     for nome, linhas in _CO.tabelas_secoes(m, _linha):          # armadura (02/03 do SAP2000), lajes
         tab(nome, linhas)
     tab("CONNECTIVITY - FRAME", [_linha(Frame=F(f), JointI=J(b["i"]), JointJ=J(b["j"]), IsCurved=False)
                                  for f, b in sorted(m.barras.items())])
-    tab("FRAME SECTION ASSIGNMENTS", [_linha(Frame=F(f), AutoSelect="N.A.", AnalSect=b["secao"], MatProp="Default")
+    tab("FRAME SECTION ASSIGNMENTS", [_linha(Frame=F(f), AutoSelect="N.A.", AnalSect=b["secao"], MatProp="Default",
+                                             **({"SectionType": "Nonprismatic", "NPSectType": "Default"}
+                                                if b["secao"] in np_nomes else {}))
                                       for f, b in sorted(m.barras.items())])
+    from nucleo.sap.offsets_barra import TABELA as _T_OFF, linhas_s2k as _off_s2k     # end offsets (erros-37)
+    tab(_T_OFF, [_linha(**d) for d in _off_s2k(m, F)])
     tab("FRAME RELEASE ASSIGNMENTS 1 - GENERAL",
         [_linha(Frame=F(f), **{k: k in b["rel_i"] for k in REL_I}, **{k: k in b["rel_j"] for k in REL_J})
          for f, b in sorted(m.barras.items()) if b["rel_i"] or b["rel_j"]])
@@ -286,7 +294,7 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
     from nucleo.giro_barra import TABELA as _T_GIRO, linhas_s2k as _giro_s2k
     tab(_T_GIRO, [_linha(**d) for d in _giro_s2k(m, F)])              # giro barra a barra (19/dez)
     tab("OPENSEES INTERFACE - SECOES", [_linha(**s) for s in m.secoes.values()
-                                         if not _iguais(secao_para_sap(s["SectionName"], s), s)])
+                                         if not s.get("np") and not _iguais(secao_para_sap(s["SectionName"], s), s)])
     from nucleo.sap.constraints_sap import linhas as _constraints        # Body/Diaphragm de terceiros (erros-31)
     extra = dict(zip(("CONSTRAINT DEFINITIONS - DIAPHRAGM", "CONSTRAINT DEFINITIONS - BODY",
                       "JOINT CONSTRAINT ASSIGNMENTS"), _constraints(m, _linha)))
