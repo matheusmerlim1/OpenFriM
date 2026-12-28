@@ -120,7 +120,9 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
     from nucleo.casca_config import tolerancia as _tol_casca
     nas_barras = pontos_nas_barras(m, malhas, _tol_casca(m))       # tolerância de união (CASCAS; senão TOL)
     from nucleo.sap import cruzamentos as CZ                        # erros-42: AtFrames (nó comum no cruzamento)
-    nas_barras, comp = CZ.juntar(nas_barras, _guardado(cache, "cruzamentos", lambda: CZ.cruzamentos(m))), None
+    if any(b.get("malha_cruz") for b in m.barras.values()):
+        nas_barras = CZ.juntar(nas_barras, _guardado(cache, "cruzamentos", lambda: CZ.cruzamentos(m)))
+    comp = None
     ligados = {b[k] for b in m.barras.values() for k in ("i", "j")} | {j for v in internos.values() for _, j in v}
     from nucleo import links_mola as LM               # link de comprimento nulo com rigidez até o chão: mola
     lks_mola = LM.links(m) if m.links else {}
