@@ -54,6 +54,24 @@ def memo_modelo(j, nome: str, obj, fazer):
     return r
 
 
+def memo_varios(j, nome: str, objs: tuple, vals: tuple, fazer, n: int = 8):
+    """fazer() guardado por versão do modelo para os mesmos objetos (``is``) e os mesmos valores (``==``), até n
+    chaves por nome (tempo-58: o diagrama de esforço de cada combinação/esforço — trocar a combinação de volta ou
+    selecionar uma barra não o refaz). Fora das trocas só de vista a versão avança e tudo é refeito."""
+    v = versao(j)
+    g = j.__dict__.setdefault("_memo_versao", {})
+    lst = g.get(nome)
+    if lst is None or lst[0] != v:
+        lst = g[nome] = [v, []]
+    for o, k, r in lst[1]:
+        if k == vals and len(o) == len(objs) and all(a is b for a, b in zip(o, objs)):
+            return r
+    r = fazer()
+    lst[1].append((objs, vals, r))
+    del lst[1][:-n]
+    return r
+
+
 class VersaoModeloMixin:
     """``modificado`` como propriedade: marcar (ou desmarcar) avança a versão do modelo. (parte de Janela)."""
 

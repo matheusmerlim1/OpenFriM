@@ -125,6 +125,32 @@ def faixas_lote(B, U, W, ests: list, escala: float) -> tuple:
     return P, F.reshape(-1).astype(int), V
 
 
+def contorno(F, n_pontos: int):
+    """Linhas (formato VTK [2, a, b, …]) do contorno das faixas de faixas_lote/diagrama_elementos — as arestas de
+    borda que o extract_feature_edges(boundary_edges=True) do VTK acha (tempo-58: ~1/4 de cada desenho de esforço
+    no andaime), sem a busca de vizinhos: as faixas vêm em pares de triângulos sem pontos em comum entre os pares;
+    retângulo (a, b, c) + (a, c, d) → ab, bc, cd, da (a diagonal ac é interna); cruzando o zero, dois triângulos
+    soltos → as 6 arestas. Os mesmos segmentos (o VTK junta os pontos repetidos; aqui ficam os da malha) — a figura
+    é a mesma, pixel a pixel (teste). None = F fora desse formato (quem chama usa o VTK)."""
+    F = np.asarray(F)
+    if not len(F) or len(F) % 8:
+        return None
+    T = F.reshape(-1, 4)
+    if not (T[:, 0] == 3).all():
+        return None
+    t1, t2 = T[0::2, 1:], T[1::2, 1:]
+    ret = (t2[:, 0] == t1[:, 0]) & (t2[:, 1] == t1[:, 2])
+    r, c = np.flatnonzero(ret), np.flatnonzero(~ret)
+    usados = np.concatenate([t1[r].ravel(), t2[r, 2], t1[c].ravel(), t2[c].ravel()])
+    if len(usados) != n_pontos or usados.min() < 0 or usados.max() >= n_pontos \
+            or (np.bincount(usados, minlength=n_pontos) != 1).any():
+        return None                                       # algum ponto em dois pares: arestas vizinhas (VTK)
+    pares = [t1[r][:, [0, 1]], t1[r][:, [1, 2]], t2[r][:, [1, 2]], t2[r][:, [2, 0]]]
+    pares += [t[c][:, [i, j]] for t in (t1, t2) for i, j in ((0, 1), (1, 2), (2, 0))]
+    e = np.concatenate(pares)
+    return np.column_stack([np.full(len(e), 2), e]).ravel().astype(int)
+
+
 def _eixos2(m, barras, k) -> dict:
     """{barra: eixo 2 (ou None)} das barras dos trechos k: todas de uma vez (eixos_lote, igual bit a bit a m.eixos;
     rodada 6 de tempo: ~0,3 s por desenho no andaime de 17 mil barras); a que der erro sozinha fica sem eixos, como
