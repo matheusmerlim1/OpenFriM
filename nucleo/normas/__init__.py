@@ -109,8 +109,10 @@ def opcoes_do_modelo(m) -> dict:
         lz = float(str(v.get("Lz", "") or 0).replace(",", "."))
     except ValueError:
         lz = 0.0
+    from .sobrescritas import fatores_preferencias          # Ω/φ das preferências do SAP2000 (erros-40)
+    fat = fatores_preferencias(getattr(m, "preferencias_aco", None) or {})
     return {"combos_13": c13, "cm": cm, **({"kl_global": True} if _sim(v.get("KLGlobal")) else {}),
-            **({"lz": lz} if lz > 0 else {})}
+            **({"lz": lz} if lz > 0 else {}), **({"fatores": fat} if fat else {})}
 
 
 def estado_norma(m) -> tuple:

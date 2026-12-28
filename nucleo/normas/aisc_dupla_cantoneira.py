@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import math
 
-from nucleo.normas.aisc360_16 import _fcr_flexao as _fcr   # E3-2/E3-3 (a mesma de lá)
+from nucleo.normas.aisc360_16 import _fcr_flexao as _fcr, pc_tracao   # E3-2/E3-3 (a mesma de lá)
 from nucleo.normas.g_torcao import G_AISC
 from nucleo.normas.aisc_cantoneira import C2_CANTONEIRA   # c2 exato 1,4854 (erros-30; erros-19 era 1,49)
 
@@ -44,11 +44,13 @@ def geometria(sec) -> dict:
     return {"b": b, "g": g, "t": t, "yc": yc, "yo": yc - t / 2}
 
 
-def compressao(sec, E, G, Fy, L, a_conector: float | None = None) -> tuple[float, dict]:
-    """Pn (E3 em x, E4 de dupla cantoneira, E6 se houver espaçamento, E7 abas esbeltas) e os detalhes."""
+def compressao(sec, E, G, Fy, L, a_conector: float | None = None, Lx: float = 0.0,
+               Ly: float = 0.0) -> tuple[float, dict]:
+    """Pn (E3 em x, E4 de dupla cantoneira, E6 se houver espaçamento, E7 abas esbeltas) e os detalhes. Lx/Ly
+    (erros-40): comprimentos de flambagem por eixo (0 = L); a torção (Fez) com L."""
     geo = geometria(sec)
     rx, ry = math.sqrt(sec.Ix / sec.A), math.sqrt(sec.Iy / sec.A)
-    klx, kly = L / rx, L / ry
+    klx, kly = (Lx or L) / rx, (Ly or L) / ry
     nota = "peça composta tratada como uma só (soldada continuamente; E6 sem espaçamento dos conectores)"
     if a_conector:
         t, b, d = geo["t"], geo["b"], sec.d                  # ri = menor raio de UMA cantoneira (aprox. de abas)
@@ -169,10 +171,14 @@ def flexao_y(sec, E, Fy, edicao: int = 16, L: float = 0.0, G: float = 0.0) -> tu
 
 def verificar(sec, E: float, nu: float, Fy: float, L: float, estacoes: dict, fator, resultado,
               a_conector: float | None = None, edicao: int = 16) -> object:
-    """Razão máxima (H1-1) da dupla cantoneira; fator(k) = 1/Ω, φ ou 1/γm; resultado = classe Resultado."""
+    """Razão máxima (H1-1) da dupla cantoneira; fator(k) = 1/Ω, φ ou 1/γm; resultado = classe Resultado; L =
+    comprimento da barra. Comprimentos como o SAP2000 26 (erros-40, sobrescritas medidas uma a uma): compressão por
+    eixo L·kx e L·ky (XL·K2) e a torção com L·máx(kx, ky) (o KLTB não entra); flexão nos dois eixos com Lb = L·kz
+    (XLLTB·KLTB). Antes: L·máx(kx, ky, kz) em tudo — razão até 125 % acima com KLTB 1,5 e 11 % abaixo com XLLTB 0,5."""
     G = G_AISC                                     # 11 200 ksi como o SAP2000 26 (erros-30; ν não muda nada)
-    Pnc, dc = compressao(sec, E, G, Fy, L, a_conector)
-    Pc_c, Pc_t = fator("c") * Pnc, fator("t") * Fy * sec.A
+    Pnc, dc = compressao(sec, E, G, Fy, L * max(sec.kx, sec.ky), a_conector, L * sec.kx, L * sec.ky)
+    Pc_c, Pc_t = fator("c") * Pnc, pc_tracao(sec, Fy, fator)
+    L = L * sec.kz                                 # Lb da flexão (F9 e eixo de simetria)
     Mny, dy = flexao_y(sec, E, Fy, edicao, L, G)
     Mcy = fator("b") * Mny
     melhor = resultado()

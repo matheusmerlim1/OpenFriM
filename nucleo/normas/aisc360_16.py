@@ -18,13 +18,11 @@ from dataclasses import dataclass, field
 from . import aisc_h1 as H1
 from .aisc_esbeltez import _area_efetiva_alma, _largura_efetiva, _laminado, lr_mesa, perfil_s
 from .aisc_f4 import alma_nao_compacta, flexao_f4_f5
+from .aisc_fatores import OMEGA, PHI, _fator, pc_tracao   # Ω/φ, preferências e tração (erros-40)
 from .g_torcao import G_AISC                        # G da torção (11 200 ksi) como o SAP2000 (erros-29/30)
 from .sobrescritas import cb_da_secao
 
-REEXPORTADOS = (_largura_efetiva,)                  # passo a passo (nucleo.passo.aisc) lê por aqui
-# "tr": ruptura da tração (D2-2) — o SAP2000 26 divide o Pnt SOBRESCRITO por 2,00 (erros-29/30, medido)
-OMEGA = {"t": 1.67, "c": 1.67, "b": 1.67, "v": 1.67, "v_laminado_I": 1.50, "tr": 2.00}
-PHI = {"t": 0.90, "c": 0.90, "b": 0.90, "v": 0.90, "v_laminado_I": 1.00, "tr": 0.75}
+REEXPORTADOS = (_largura_efetiva, OMEGA, PHI)      # passo a passo (nucleo.passo.aisc) lê por aqui
 
 
 @dataclass
@@ -63,6 +61,8 @@ class Secao:
     xl_cb: float = 1.0
     cm_fixo: tuple = (0.0, 0.0)  # (Cm33, Cm22) sobrescritos (ASD 89 / API; 0 = do programa)
     cap_fixo: tuple = (0.0, 0.0, 0.0, 0.0)  # capacidades sobrescritas (sobrescritas.cap; 0 = do programa)
+    k2: tuple = (1.0, 1.0)     # K2Major/K2Minor sobrescritos (já em kx/ky): Lb da cantoneira = L·XL sem K (erros-40)
+    fu_an: float = 0.0         # Fu·AreaRatio (área líquida sobrescrita, erros-40): ruptura D2-2 Fu·An/2,00
     r33: float = 0.0           # raios de giração fixos (seção não prismática: R33/R22 lineares, como o SAP2000)
     r22: float = 0.0
 
@@ -295,26 +295,18 @@ def _m_em(xs: list, ms: list, n1: int, x: float):
     return ms[-1]
 
 
-def _fator(metodo: str, gama_m: float | None):
-    """Multiplicador da resistência nominal por estado-limite: 1/γm (DNV), 1/Ω (ASD) ou φ (LRFD)."""
-    if gama_m:
-        return lambda k: 1 / gama_m
-    return (lambda k: 1 / OMEGA[k]) if metodo == "ASD" else (lambda k: PHI[k])
-
-
 def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estacoes: dict[str, list[dict]],
                     metodo: str = "ASD", gama_m: float | None = None, edicao: int = 16, **_) -> Resultado:
     """estacoes = {combo: [{"x", "P", "V2", "V3", "T", "M2", "M3"} em N, N·mm]} → razão PMM máxima (H1-1).
     gama_m: resistência nominal ÷ γm em todos os estados-limites (DNV-OS-C101 Tab. 2), no lugar de φ/Ω."""
     G = E / (2 * (1 + nu)) if gama_m else G_AISC    # AISC: 11 200 ksi como o SAP2000 (erros-29); DNV: do material
-    fator = _fator(metodo, gama_m)
+    fator = _fator(metodo, gama_m, _.get("fatores", ()))
     if sec.forma == "Angle":                         # cantoneira simples: eixos principais (aisc_cantoneira)
         from nucleo.normas.aisc_cantoneira import verificar
-        return verificar(sec, E, nu, Fy, L * max(sec.kx, sec.ky, sec.kz), estacoes, fator, Resultado, cb, edicao)
+        return verificar(sec, E, nu, Fy, L, estacoes, fator, Resultado, cb, edicao)    # comprimentos lá (erros-40)
     if sec.forma == "Double Angle":                  # dupla cantoneira: E3/E4/E6/E7, F9 (aisc_dupla_cantoneira)
         from nucleo.normas.aisc_dupla_cantoneira import verificar as verificar_2l
-        return verificar_2l(sec, E, nu, Fy, L * max(sec.kx, sec.ky, sec.kz), estacoes, fator, Resultado,
-                            _.get("a_conector"), edicao)
+        return verificar_2l(sec, E, nu, Fy, L, estacoes, fator, Resultado, _.get("a_conector"), edicao)
     if sec.forma == "Tee":                           # T: E3/E4/E7, F9, H2-1 (aisc_tee, erros-33)
         from nucleo.normas.aisc_tee import verificar as verificar_t
         return verificar_t(sec, E, nu, Fy, L, estacoes, fator, Resultado, edicao)
@@ -323,7 +315,7 @@ def verificar_barra(sec: Secao, E: float, nu: float, Fy: float, L: float, estaco
         return verificar_box(sec, E, nu, Fy, L, estacoes, fator, Resultado, edicao, cb)
     (Pnc, dc), (Mny, dy) = compressao(sec, E, G, Fy, L), flexao_fraca(sec, E, Fy, edicao)
     cc, ct, c3, c2 = sec.cap_fixo                    # capacidades sobrescritas no SAP2000 (erros-30)
-    Pc_c, Pc_t = fator("c") * (cc or Pnc), (fator("tr") * ct if ct else fator("t") * Fy * sec.A)
+    Pc_c, Pc_t = fator("c") * (cc or Pnc), (fator("tr") * ct if ct else pc_tracao(sec, Fy, fator))
     Mcy = fator("b") * (c2 or Mny)
     melhor = Resultado()
     for combo, pts in estacoes.items():

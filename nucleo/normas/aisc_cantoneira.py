@@ -16,7 +16,7 @@ import math
 
 import numpy as np
 
-from nucleo.normas.aisc360_16 import _fcr_flexao as _fcr   # E3-2/E3-3 (a mesma de lá)
+from nucleo.normas.aisc360_16 import _fcr_flexao as _fcr, pc_tracao   # E3-2/E3-3 (a mesma de lá)
 from nucleo.normas.aisc_esbeltez import C2_MESA
 from nucleo.normas.g_torcao import G_AISC
 # c2 da E7.1 na cantoneira simples e dupla = a expressão exata (1,4854, c1 = 0,22), como no I/U soldado (erros-18).
@@ -125,6 +125,10 @@ def flexao(sec, E, Fy, Lb, Cb, I, S, maior: bool, rz, edicao: int = 16) -> tuple
         if edicao >= 22 and abs(sec.d - sec.bf) <= 1e-6 * sec.d:
             ltb = {"My": Fy * sec.Sx, "S": sec.Sx, "S_ref": "geometrico"}
             Mcr = 0.46 * E * sec.d ** 2 * t ** 2 * Cb / Lb
+            from .asd89_formas import eixos_l               # erros-40: o SAP2000 26 limita em My (meia espessura),
+            Sm = I / eixos_l(sec)[0][1]                      # não 1,5·My — balanço curto L 76×6,4 de 0,3 m: 1,0 %
+            info = {"My": Fy * Sm, "S": Sm, "S_ref": "meia"}
+            Mn, eq = Fy * Sm, "F10-1 (≤ My, 360-22)"
         elif abs(sec.d - sec.bf) <= 1e-6 * sec.d:   # 360-16, abas iguais: como o SAP2000 26 (erros-20)
             from .asd89_formas import eixos_l
             Sm = I / eixos_l(sec)[0][1]                          # S até a ponta da aba na meia espessura
@@ -163,13 +167,24 @@ def _m3_sem_ruido(pts) -> list:
 def verificar(sec, E: float, nu: float, Fy: float, L: float, estacoes: dict, fator, resultado, cb,
               edicao: int = 16) -> object:
     """Razão máxima (H2-1 nos eixos principais) da cantoneira; fator(k) = 1/Ω ou φ; resultado = classe
-    Resultado; cb = função Cb(momentos, L) de aisc360_16."""
+    Resultado; cb = função Cb(momentos, L) de aisc360_16; L = comprimento da barra. Comprimentos como o SAP2000 26
+    (erros-40, sobrescritas medidas uma a uma): compressão L·máx(kx, ky) (XL·K2; o KLTB e o XLLTB não entram), F10
+    Lb = L·máx(XLMajor, XLMinor) (sem K2, KLTB e XLLTB) e Cb sobrescrito usado também na 360-16 (antes: L·máx(kx, ky,
+    kz) em tudo e Cb = 1 — razões até 125 % acima com KLTB 1,5 e 7 % com Cb 1,6)."""
     (Iw, Sw, nw), (Iz, Sz, nz) = principais(sec, getattr(sec, "I23", 0.0))
     rz = math.sqrt(Iz / sec.A)
     eixos = principais(sec, getattr(sec, "I23", 0.0))
-    Pnc, dc = compressao(sec, E, Fy, L, rz, G_AISC, eixos)     # 11 200 ksi como o SAP2000 26 (erros-30)
-    Pc_c, Pc_t = fator("c") * Pnc, fator("t") * Fy * sec.A
-    Mnz, dz = flexao(sec, E, Fy, L, 1.0, Iz, Sz, False, rz)
+    k2 = getattr(sec, "k2", (1.0, 1.0))
+    Lc, Lb = L * max(sec.kx, sec.ky), L * max(sec.kx / k2[0], sec.ky / k2[1])
+    Pnc, dc = compressao(sec, E, Fy, Lc, rz, G_AISC, eixos)    # 11 200 ksi como o SAP2000 26 (erros-30)
+    Pc_c, Pc_t = fator("c") * Pnc, pc_tracao(sec, Fy, fator)
+    desigual = abs(sec.d - sec.bf) > 1e-6 * sec.d
+    if desigual:                                     # abas desiguais: fibras e F10 do SAP2000 (erros-40)
+        from .aisc_cantoneira_desigual import eixos as eixos_d, flexao as flexao_d
+        (_, cw_, _, pw), (_, cz_, _, pz) = eixos_d(sec)
+        Mnz, dz = flexao_d(sec, E, Fy, Lb, 1.0, Iz, cz_, pz, False, rz, edicao)
+    else:
+        Mnz, dz = flexao(sec, E, Fy, Lb, 1.0, Iz, Sz, False, rz)
     Mcz = fator("b") * Mnz
     melhor = resultado()
     for combo, pts in estacoes.items():
@@ -177,8 +192,17 @@ def verificar(sec, E: float, nu: float, Fy: float, L: float, estacoes: dict, fat
         # F10: Cb ≤ 1,5 (o SAP2000 limita assim); na 360-22 o SAP2000 26 tira o Cb do M3 (eixo geométrico, o mesmo do
         # S33 da F10-2/F10-3), não do momento no eixo principal maior (erros-18: 13 de 39 barras da treliça de L); na
         # 360-16 o SAP2000 26 usa Cb = 1 na cantoneira simples (erros-20: as 39 da treliça de L e 6 balanços)
-        Cb = min(cb(_m3_sem_ruido(pts), L), 1.5) if edicao >= 22 else 1.0
-        Mnw, dw = flexao(sec, E, Fy, L, Cb, Iw, Sw, True, rz, edicao)
+        if getattr(sec, "cb_fixo", 0.0):            # Cb sobrescrito: também na 360-16, sem o limite 1,5 (erros-40)
+            Cb = sec.cb_fixo
+        elif edicao >= 22:
+            from .sobrescritas import cb_da_secao     # XLLTB < 1: Cb no trecho centrado (erros-40, como o I)
+            Cb = min(cb_da_secao(sec, _m3_sem_ruido(pts), L, cb), 1.5)
+        else:
+            Cb = 1.0
+        if desigual:
+            Mnw, dw = flexao_d(sec, E, Fy, L * sec.kz, Cb, Iw, cw_, pw, True, rz, edicao)
+        else:
+            Mnw, dw = flexao(sec, E, Fy, Lb, Cb, Iw, Sw, True, rz, edicao)
         Mcw = fator("b") * Mnw
         for p, (_, mw) in zip(pts, Mw_x):
             P = p["P"]

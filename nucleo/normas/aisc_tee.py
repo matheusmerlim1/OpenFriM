@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import math
 
-from nucleo.normas.aisc360_16 import _fcr_flexao as _fcr
+from nucleo.normas.aisc360_16 import _fcr_flexao as _fcr, pc_tracao
 from nucleo.normas.aisc_cantoneira import C2_CANTONEIRA
 from nucleo.normas.aisc_dupla_cantoneira import _mcr
 from nucleo.normas.g_torcao import G_AISC
@@ -133,7 +133,7 @@ def verificar(sec, E: float, nu: float, Fy: float, L: float, estacoes: dict, fat
     """Razão máxima do T; fator(k) = 1/Ω, φ ou 1/γm; resultado = classe Resultado."""
     G = G_AISC
     Pnc, dc = compressao(sec, E, G, Fy, L)
-    Pc_c, Pc_t = fator("c") * Pnc, fator("t") * Fy * sec.A
+    Pc_c, Pc_t = fator("c") * Pnc, pc_tracao(sec, Fy, fator)
     Mny, dy = flexao_y(sec, E, Fy, edicao, sec.kz * L, G)
     Mcy = fator("b") * Mny
     Lb = sec.kz * L

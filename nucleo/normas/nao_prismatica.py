@@ -75,7 +75,7 @@ def verificar_barra(secoes: dict, s: dict, E, nu, Fy, L, estacoes: dict, k: tupl
     from . import cortante
     from .aisc360_16 import Resultado, _fator, cb
     from .sobrescritas import cb_da_secao
-    fator = _fator(metodo, None)
+    fator = _fator(metodo, None, opc.get("fatores", ()))
     kx, ky, kz = k
     melhor, corte = Resultado(), None
     for combo, pts in estacoes.items():

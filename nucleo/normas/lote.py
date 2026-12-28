@@ -252,7 +252,9 @@ def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> 
         k33, k22 = kk.get(f, (1.0, 1.0))
         ow = SO.da_barra(sap, norma, f)              # sobrescritas do SAP2000 (erros-28)
         cbo = (ow.get("Cb", 0.0), SO.xl_cb(ow, norma in NORMAS_K),          # trecho do Cb (erros-28/29)
-               ow.get("CmMajor", 0.0), ow.get("CmMinor", 0.0)) + SO.cap(ow, norma in NORMAS_K)
+               ow.get("CmMajor", 0.0), ow.get("CmMinor", 0.0)) + SO.cap(ow, norma in NORMAS_K) + \
+            (ow.get("K2Major", 1.0), ow.get("K2Minor", 1.0), mat.get("Fu", 0.0) * ow["AreaRatio"] if ow.get("AreaRatio")
+             else 0.0)
         k = SO.fatores(ow, (kx, ky, kz), (k33, k22), norma in NORMAS_K) if ow else (kx * k33, ky * k22, kz)
         k = tuple(round(x, 6) for x in k)
         if (b["secao"], k, cbo) not in secs:         # uma Secao por seção e fatores (ids iguais no lote)
@@ -261,8 +263,9 @@ def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> 
                 fora.add(b["secao"])                 # mesa inclinada/cartola/telha: catálogo, com aviso (24/dez)
             secs.setdefault(b["secao"], base)
             secs[(b["secao"], k, cbo)] = replace(base, kx=k[0], ky=k[1], kz=k[2], cb_fixo=cbo[0], xl_cb=cbo[1],
-                                                   cm_fixo=cbo[2:4], cap_fixo=cbo[4:])
-        if any(cbo[4:]) and s.get("Shape") in ("Angle", "Double Angle", "Box/Tube"):
+                                                   cm_fixo=cbo[2:4], cap_fixo=cbo[4:8], k2=cbo[8:10],
+                                                   fu_an=cbo[10])
+        if any(cbo[4:8]) and s.get("Shape") in ("Angle", "Double Angle", "Box/Tube"):
             sem_cap.add(f)                           # capacidades sobrescritas só no I, U e tubo (erros-30)
         itens.append((secs[(b["secao"], k, cbo)], mat["E"], mat["nu"], ow.get("Fy") or mat["Fy"], L, f))
         info.append((f, b["secao"], L))
@@ -292,7 +295,7 @@ def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> 
         from .instavel import marcar
         marcar(out)
     if norma.startswith("AISC 360"):
-        _cortante(out, itens, dados, metodo)
+        _cortante(out, itens, dados, metodo, opc.get("fatores", ()))
     if getattr(sap, "listas_auto", None) and not isinstance(lams, dict):    # lista Auto Select (erros-38)
         from .auto_select import escolher
         escolher(sap, out, itens, dados, norma, metodo, opc)
@@ -342,11 +345,11 @@ def vmax_cortante(dados: list[Combo]) -> dict:
             zip(ix, np.asarray(v2).tolist(), np.asarray(c2).tolist(), np.asarray(v3).tolist(), np.asarray(c3).tolist())}
 
 
-def _cortante(out: dict, itens: list, dados: list[Combo], metodo) -> None:
+def _cortante(out: dict, itens: list, dados: list[Combo], metodo, fatores: tuple = ()) -> None:
     """Cap. G (nucleo.normas.cortante): a razão da barra passa a ser o maior entre PMM e cortante, como no SAP2000."""
     from . import cortante
     from .aisc360_16 import _fator
-    fator = _fator(metodo, None)
+    fator = _fator(metodo, None, fatores)
     vmax = vmax_cortante(dados)
     for sec, E, _, Fy, L, f in itens:
         Vc, v = cortante.resistencias(sec, E, Fy, L, fator), vmax.get(f)

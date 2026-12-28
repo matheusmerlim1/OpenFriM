@@ -702,6 +702,7 @@
   "nucleo/normas/envoltoria_aco.py": "^(?:Range|Max|Min)$",
   "nucleo/passo/cantoneira.py": "^(?:S_ref|Mcr)$",
   "nucleo/normas/aisc_cantoneira.py": "^(?:S_ref)$",
+  "nucleo/normas/aisc_cantoneira_desigual.py": "^(?:S_ref)$",
   "nucleo/carga_grupos_s2k.py": "^(?:Fixacao|Padrao|Par)$",
   "nucleo/cintas.py": "^(?:Fixacao)$",
   "nucleo/combos_descricao.py": "^(?:Descricao)$",

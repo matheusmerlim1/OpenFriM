@@ -157,8 +157,9 @@ def capacidades(sec, E, Fy, L, fator, edicao: int = 16) -> dict:
     Mny, dy = flexao(sec, E, Fy, 2, edicao)
     Vn2, Vn3 = cortante(sec, E, Fy)
     Tn, dt = torcao(sec, E, Fy)
-    return {"Pc_c": fator("c") * Pnc, "Pc_t": fator("t") * Fy * sec.A, "Mcx": fator("b") * Mnx,
-            "Mcy": fator("b") * Mny, "Vc2": fator("v") * Vn2, "Vc3": fator("v") * Vn3, "Tc": fator("v") * Tn,
+    from .aisc_fatores import pc_tracao
+    return {"Pc_c": fator("c") * Pnc, "Pc_t": pc_tracao(sec, Fy, fator), "Mcx": fator("b") * Mnx,
+            "Mcy": fator("b") * Mny, "Vc2": fator("v") * Vn2, "Vc3": fator("v") * Vn3, "Tc": _fator_vt(fator) * Tn,
             "Vmax": edicao >= 22,
             "compressao": dc, "flexao_x": dx, "flexao_y": dy, "torcao": dt}
 
@@ -212,3 +213,11 @@ def verificar(sec, E, nu, Fy, L, estacoes, fator, Resultado, edicao: int = 16, c
                     "Cb": Cb, "compressao": c["compressao"], "flexao_x": c["flexao_x"], "flexao_y": c["flexao_y"],
                     "torcao": c["torcao"], "classe": classe(sec, E, Fy)})
     return melhor
+
+
+def _fator_vt(fator) -> float:
+    """Ω/φ da torção (OmegaVT/PhiVT das preferências, erros-40); fator de antes do erros-40 sem "vt" usa o do corte."""
+    try:
+        return fator("vt")
+    except KeyError:
+        return fator("v")

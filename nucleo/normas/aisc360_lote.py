@@ -21,7 +21,7 @@ def preparar_lote(sec, E, nu, Fy, L, metodo: str = "ASD", gama_m: float | None =
     de verificar_barra; Mcx de I e U depende do Cb de cada combinação. None = sem lote (cantoneira simples ou
     dupla, divisor nulo) → a barra vai pela verificar_barra inteira. Colunas 12–14: Vc2, Vc3, Tc do tubo retangular
     (H3-6 em razoes_lote; ∞ nas outras formas: a torção nunca é significativa)."""
-    fator = A._fator(metodo, gama_m)
+    fator = A._fator(metodo, gama_m, _.get("fatores", ()))
     if sec.forma == "Box/Tube":                      # tubo retangular (aisc_tubo_ret): linha fixa, H3-6 no lote
         from nucleo.normas.aisc_tubo_ret import capacidades
         c = capacidades(sec, E, Fy, L, fator, edicao)
@@ -34,7 +34,7 @@ def preparar_lote(sec, E, nu, Fy, L, metodo: str = "ASD", gama_m: float | None =
     G = E / (2 * (1 + nu)) if gama_m else A.G_AISC  # AISC: 11 200 ksi como o SAP2000 (erros-29); DNV: do material
     cc, ct, c3, c2 = sec.cap_fixo                    # capacidades sobrescritas no SAP2000 (erros-30)
     Pc_c = fator("c") * (cc or A.compressao(sec, E, G, Fy, L)[0])
-    Pc_t = fator("tr") * ct if ct else fator("t") * Fy * sec.A
+    Pc_t = fator("tr") * ct if ct else A.pc_tracao(sec, Fy, fator)
     Mcy = fator("b") * (c2 or A.flexao_fraca(sec, E, Fy, edicao)[0])
     if not (Pc_c and Pc_t):
         return None

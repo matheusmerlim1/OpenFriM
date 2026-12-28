@@ -27,7 +27,8 @@ CODIGO = {"AISC 360-16": "AISC 360-16", "AISC 360-22": "AISC 360-22",     # norm
 # as tensões admissíveis Fa/Ft/Fb3/Fb2 (direto) — na ordem (compressão, tração, flexão 33, flexão 22) de cap()
 CAP_360, CAP_ASD = ("Pnc", "Pnt", "Mn3", "Mn2"), ("Fa", "Ft", "Fb3", "Fb2")
 _360 = ("XLMajor", "XLMinor", "XLLTB", "K2Major", "K2Minor", "KLTB", "Cb", "Fy") + CAP_360 + \
-    ("B1Major", "B1Minor", "B2Major", "B2Minor")          # B1/B2: nos esforços (nucleo/normas/b1b2, erros-31)
+    ("B1Major", "B1Minor", "B2Major", "B2Minor") + \
+    ("AreaRatio",)            # B1/B2 nos esforços (b1b2, erros-31); AreaRatio: ruptura Fu·An (pc_tracao, erros-40)
 _ASD = ("XLMajor", "XLMinor", "XKMajor", "XKMinor", "CmMajor", "CmMinor", "Cb", "Fy") + CAP_ASD
 APLICADOS = {"AISC 360-16": _360, "AISC 360-22": _360, "AISC-ASD89": _ASD, "API RP2A-WSD2014": _ASD}
 # AISC 360: K1/Cm só no B1 (= 1 no SAP2000), razão igual; DCLimit: o SAP2000 26 não muda a razão nem o Status (medido
@@ -175,3 +176,27 @@ def linhas_s2k(m, F) -> list[tuple[str, list[dict]]]:
         if linhas:
             out.append((PREFIXO + cod, linhas))
     return out
+
+
+# Ω/φ das PREFERENCES - STEEL DESIGN - AISC 360-16 (Omega… no ASD, Phi… no LRFD; itens 6–12 da SetPreference) →
+# chave de aisc360_16.OMEGA/PHI. Erros-40: o programa usava sempre os da norma — com OmegaB 1,80 a razão do SAP2000
+# 26 sai 7,2 % acima (balanços de W, U, tubo, L, 2L e T em ASD e LRFD, testes/bateria_sap_erros40 pref_a/pref_l).
+PREF_FATORES = {"B": "b", "C": "c", "TY": "t", "TF": "tr", "V": "v", "VRolledI": "v_laminado_I", "VT": "vt"}
+
+
+def fatores_preferencias(pref: dict) -> tuple:
+    """((método, ((chave, valor), …)), …) dos Ω (ASD) e φ (LRFD) das preferências diferentes dos padrão."""
+    from .aisc360_16 import OMEGA, PHI
+    out = []
+    for met, pre, pad in (("ASD", "Omega", OMEGA), ("LRFD", "Phi", PHI)):
+        vals = []
+        for suf, k in PREF_FATORES.items():
+            try:
+                v = float(pref.get(pre + suf))
+            except (TypeError, ValueError):
+                continue
+            if v > 0 and abs(v - pad[k]) > 1e-9:
+                vals.append((k, v))
+        if vals:
+            out.append((met, tuple(vals)))
+    return tuple(out)

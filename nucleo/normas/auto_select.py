@@ -50,7 +50,8 @@ def escolher(sap, out: dict, itens: list, dados: list, norma: str, metodo, opc: 
             s = sap.secoes[nm]
             mat = sap.materiais[s["Material"]]
             sc = replace(Secao.do_sap(de_projeto(s, nm)), kx=sec.kx, ky=sec.ky, kz=sec.kz, cb_fixo=sec.cb_fixo,
-                         xl_cb=sec.xl_cb, cm_fixo=sec.cm_fixo, cap_fixo=sec.cap_fixo)
+                         xl_cb=sec.xl_cb, cm_fixo=sec.cm_fixo, cap_fixo=sec.cap_fixo, k2=sec.k2,
+                         fu_an=sec.fu_an)
             it = (sc, mat["E"], mat["nu"], mat["Fy"], L, f)
             r = verificar(func, preparar, razoes, [it], dados, metodo, opc)[0]
             o = {f: {**out[f], "secao": nm, "razao": r.razao, "eq": r.tipo, "combo": r.combo, "estacao": r.estacao,

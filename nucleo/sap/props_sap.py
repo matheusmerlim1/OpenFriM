@@ -16,7 +16,11 @@ Fórmulas (eixo 2 = altura t3, eixo 3 = largura t2), conferidas contra o GetSect
   K1 = a·t³·[1/3 − 0,21·(t/a)·(1 − t⁴/(12a⁴))] na aba mais grossa inteira e K2 = c·t³·[1/3 − 0,105·(t/c)·
   (1 − t⁴/(192c⁴))] na outra sem a espessura (conferido na L 50,8 × 4,76; abas de espessura diferente pela mesma
   fórmula, não conferidas);
-- I/Wide Flange e Channel: nucleo.edicao.secoes.secao_parametrica (mesas iguais).
+- I/Wide Flange e Channel: nucleo.edicao.secoes.secao_parametrica (mesas iguais);
+- Tee (erros-40; mesa bf × tf em cima, alma tw até a ponta): A, I pelos retângulos, AS2 = d·tw, AS3 = 5/6·bf·tf,
+  J = K1 (mesa inteira, 0,21) + K2 (alma de d − tf, 0,105) + 0,15·(t_menor/t_maior)·t_maior⁴ e, no dimensionamento,
+  Cw = tf³·bf³/144 + tw³·(d − tf/2)³/36 (conferidos no GetSectProps do SAP2000 26: T 150×150×10×8, 200×100×8×5 e
+  120×200×6×8 — antes J = Σb·t³/3 +3 % e Cw = 0, Pc do pilar de T 0,3 % acima do SAP2000).
 """
 from __future__ import annotations
 
@@ -56,6 +60,25 @@ def _cantoneira(d: float, b: float, tf: float, tw: float) -> dict:
     return dict(Area=A, I33=I33, I22=I22, TorsConst=J, AS2=d * tw, AS3=b * tf)
 
 
+def _tee(d: float, b: float, tf: float, tw: float) -> dict:
+    a1, a2 = b * tf, (d - tf) * tw                           # mesa (em cima) e alma
+    A = a1 + a2
+    y1, y2 = d - tf / 2, (d - tf) / 2
+    yc = (a1 * y1 + a2 * y2) / A
+    c = d - tf
+    k1 = b * tf ** 3 * (1 / 3 - 0.21 * tf / b * (1 - tf ** 4 / (12 * b ** 4)))
+    k2 = c * tw ** 3 * (1 / 3 - 0.105 * tw / c * (1 - tw ** 4 / (192 * c ** 4)))
+    t0, t1 = sorted((tf, tw))
+    return dict(Area=A, I33=b * tf ** 3 / 12 + a1 * (y1 - yc) ** 2 + tw * c ** 3 / 12 + a2 * (y2 - yc) ** 2,
+                I22=(tf * b ** 3 + c * tw ** 3) / 12, TorsConst=k1 + k2 + 0.15 * t0 / t1 * t1 ** 4, AS2=d * tw,
+                AS3=5 / 6 * b * tf)
+
+
+def cw_tee(d: float, b: float, tf: float, tw: float) -> float:
+    """Cw do T como o SAP2000 26 (erros-40): tf³·bf³/144 + tw³·(d − tf/2)³/36."""
+    return tf ** 3 * b ** 3 / 144 + tw ** 3 * (d - tf / 2) ** 3 / 36
+
+
 def props_sap(s: dict) -> dict | None:
     """{Area, AS2, AS3, TorsConst, I22, I33} como o SAP2000 calcula pelas dimensões, ou None (forma que o SAP2000
     não recalcula — General, biblioteca, composto — ou dimensões faltando/inválidas)."""
@@ -89,6 +112,8 @@ def props_sap(s: dict) -> dict | None:
                     TorsConst=J, AS2=2 * d * tw, AS3=2 * b * tf)
     if forma == "Angle":
         return _cantoneira(d, b, tf, tw) if tf < d and tw < b else None
+    if forma == "Tee":
+        return _tee(d, b, tf, tw) if tf < d and tw < b else None
     if forma in ("I/Wide Flange", "Channel"):
         for k, v in (("t2b", b), ("tfb", tf)):              # mesas diferentes: fora (o SAP2000 tem outra conta)
             if s.get(k) not in (None, "") and abs(_f(s, k) - v) > 1e-9:
@@ -134,6 +159,8 @@ def de_projeto(s: dict, nome: str | None = None) -> dict:
         return _box_de_projeto(s)
     if isinstance(s, dict) and s.get("Shape") == "Channel":
         return u_pelas_dimensoes(s, nome)
+    if isinstance(s, dict) and s.get("Shape") == "Tee":
+        return _tee_de_projeto(s, nome)
     if not isinstance(s, dict) or s.get("Shape") != "I/Wide Flange" or fora_do_sap(s, nome):
         return s
     from nucleo.edicao.exportar_sap import secao_para_sap
@@ -224,6 +251,23 @@ NOTA_DOBRAS = ("Perfis U enrijecidos e U de contorno especial do catálogo ({}):
 NOTA_U = ("Perfis U fora da biblioteca do SAP2000 ({}): propriedades (A, I, J, S, Z, Cw e áreas de cortante) "
           "calculadas pelas dimensões da seção, sem raios de concordância, como no SAP2000 — na análise e na "
           "verificação.")
+
+
+def _tee_de_projeto(s: dict, nome: str | None) -> dict:
+    """T fora da biblioteca como o SAP2000 o dimensiona (erros-40): J de props_sap e Cw de cw_tee quando os da seção
+    diferem dos dele (T do programa: Σb·t³/3 e Cw = 0); a seção lida do SAP2000 (os dele, arredondados) fica igual."""
+    from nucleo.edicao.exportar_sap import da_biblioteca
+    if da_biblioteca(nome or str(s.get("SectionName", "")), s):
+        return s
+    p = props_sap(s)
+    if p is None:
+        return s
+    d, b, tf, tw = _f(s, "t3"), _f(s, "t2"), _f(s, "tf"), _f(s, "tw")
+    out = dict(s)
+    for k, v in (("TorsConst", p["TorsConst"]), ("Cw", cw_tee(d, b, tf, tw))):
+        if abs(_f(s, k) - v) > 1e-6 * v:
+            out[k] = v
+    return out
 
 
 def _box_de_projeto(s: dict) -> dict:
