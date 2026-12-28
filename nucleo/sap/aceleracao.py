@@ -14,7 +14,8 @@ nós intermediários com a malha "AtJoints" e as divisões NumSegments/MaxLength
 barra sem divisão leva toda a massa às pontas), pela regra da alavanca em cada trecho, como o SAP2000 (a força
 distribuída dava até 14 % de diferença nos esforços das pontas com a malha de 500 mm).
 Antes: massas de nó e das cascas fora (aviso), cargas de área fora e o peso próprio das barras sem o WeightMod
-(perfis de catálogo: o exportador grava AMod/WMod — 1,7 % a menos na massa do W200X26.6)."""
+(perfis de catálogo: o exportador grava AMod/WMod — 1,7 % a menos na massa do W200X26.6). Erros-43: barra com AtFrames
+também recebe massa no nó do cruzamento (nucleo/sap/cruzamentos), como o SAP2000 (antes 1,9 % nos esforços)."""
 from __future__ import annotations
 
 import numpy as np
@@ -101,8 +102,7 @@ def pontos_malha(m, f: int, b: dict, meio: dict) -> list[float]:
     SAP2000."""
     L = _comprimento(m, b)
     pts = {0.0, L}
-    if b.get("malha_nos", True):
-        pts |= {float(d) for d, _ in meio.get(f, [])}
+    pts |= {float(d) for d, x in meio.get(f, []) if b.get("malha_nos", True) or isinstance(x, tuple)}
     n, lmax = b.get("malha_div") or (0, 0.0)
     if n and n > 1:
         pts |= {L * k / n for k in range(1, int(n))}
@@ -148,6 +148,9 @@ def _concentrar(m, p) -> None:
     from nucleo.sap.geometria import nos_no_meio
     from nucleo.sap.modelo_sap import CargaPonto
     meio = nos_no_meio(m) if p.barras or p.pontos else {}
+    if (p.barras or p.pontos) and any(b.get("malha_cruz") for b in m.barras.values()):   # erros-43: cruzamento
+        from nucleo.sap import cruzamentos as CZ
+        meio = CZ.juntar(meio, CZ.cruzamentos(m))
     por: dict = {}
     for c in p.barras:
         por.setdefault((c.barra, tuple(c.direcao)), ([], []))[0].extend(c.trechos)
