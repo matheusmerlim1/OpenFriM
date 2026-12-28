@@ -88,6 +88,24 @@ def _cobertos(J, A, B, h, r, tol) -> dict[int, list[int]]:
     return out
 
 
+def _linha_igual(J, A, B) -> np.ndarray:
+    """Barras com as pontas byte a byte iguais às de uma linha (em qualquer ordem) de comprimento > 0 e finita: para
+    essas _cobre é verdadeiro sem conta (ponta sobre ponta: s = 0 ou L, d = 0) — é o caso de todo projeto salvo
+    (cada barra já tem a sua linha). tempo-59: andaime de 11 mil barras, _cobertos 30 ms → ~3 ms."""
+    out = np.zeros(len(J), bool)
+    if not len(A) or not len(J):
+        return out
+    ok = np.all(np.isfinite(A), axis=1) & np.all(np.isfinite(B), axis=1) & np.any(A != B, axis=1)
+    tipo = np.dtype((np.void, 48))
+
+    def chaves(X):
+        return np.ascontiguousarray(X, dtype=float).view(tipo).ravel().tolist()
+    conj = set(chaves(np.concatenate([A[ok], B[ok]], axis=1)))
+    for X in (J.reshape(-1, 6), J[:, ::-1].reshape(-1, 6)):
+        out |= np.fromiter((k in conj for k in chaves(X)), bool, len(J))
+    return out
+
+
 def linhas_das_barras(m, tol: float = 1.0) -> int:
     """Toda barra do modelo (aberta do SAP2000, criada na aba Barras, importada) passa a ter uma linha de esboço
     com o perfil dela — assim dá para selecionar, trocar o perfil ou apagar pelo esboço. Devolve quantas entraram."""
@@ -103,8 +121,10 @@ def linhas_das_barras(m, tol: float = 1.0) -> int:
     com = [ln for ln in ls if ln["perfil"]]
     A0 = np.array([ln["a"] for ln in com], float).reshape(-1, 3)
     B0 = np.array([ln["b"] for ln in com], float).reshape(-1, 3)
-    ja = np.zeros(nb, bool)                              # já cobertas pelas linhas com perfil de antes
-    ja[list(_cobertos(J, A0, B0, h, r, tol))] = True
+    ja = _linha_igual(J, A0, B0)                         # já cobertas pelas linhas com perfil de antes
+    resto = np.flatnonzero(~ja)
+    if len(resto):
+        ja[resto[list(_cobertos(J[resto], A0, B0, h, r, tol))]] = True
     sem = [ln for ln in ls if not ln["perfil"]]
     SA = np.array([ln["a"] for ln in sem], float).reshape(-1, 3)
     SB = np.array([ln["b"] for ln in sem], float).reshape(-1, 3)

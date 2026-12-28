@@ -7,9 +7,26 @@ from nucleo.relacoes.operacoes import _mover_nos
 from nucleo.relacoes.referencias import coord, eh_ponto, garantir
 
 
+def _so_membros(e: dict) -> dict | None:
+    """Esboço só de linhas de membro (perfil, aresta ou convertida), sem arco, ponto, relação nem cota — o de todo
+    modelo aberto (barras → linhas, adotar): toda ponta é fixa no Sistema, nenhum grupo livre, nenhum resíduo de
+    relação/cota → o mesmo resultado do Sistema, sem montá-lo (andaime de 11 mil barras: 0,14 s na 1ª abertura,
+    tempo-59). None se não for esse caso."""
+    if e["arcos"] or e["pontos"] or e["relacoes"] or e["cotas"]:
+        return None
+    for o in e["linhas"]:
+        if not (o.get("perfil") or o.get("ref_perfil") or o.get("ref_linha")) or "a" not in o or "b" not in o:
+            return None
+    return {"gl": 0, "conflitos": [], "linhas": dict.fromkeys(range(len(e["linhas"])), "def"), "arcos": {},
+            "pontos": {}, "texto": "Totalmente definido"}
+
+
 def estado(m) -> dict:
     """{'gl': graus de liberdade, 'texto', 'linhas'/'arcos'/'pontos': {índice: 'sub'|'def'|'conf'}, 'conflitos'}."""
     e = garantir(m.esboco)
+    rapido = _so_membros(e)
+    if rapido is not None:
+        return rapido
     S = Sistema(m)
     st = S.estado()
     conf_refs = set()
@@ -66,7 +83,11 @@ def assinatura(m) -> bytes:
 def estado_guardado(m) -> dict:
     """estado(m), guardado pela assinatura: a árvore e a vista do esboço pedem o mesmo estado a cada desenho
     (abrir, Ctrl+Z, ✓ de feature: ~0,2–0,4 s cada no modelo grande, 18/dez). Guarda os últimos _N_GUARDADOS esboços:
-    desfazer/refazer volta a um estado já calculado (rodada 9). Quem recebe não altera o dicionário."""
+    desfazer/refazer volta a um estado já calculado (rodada 9). Quem recebe não altera o dicionário.
+    Esboço só de membros (_so_membros): direto, sem a assinatura (pickle de todas as linhas, ~25 ms no andaime)."""
+    rapido = _so_membros(garantir(m.esboco))
+    if rapido is not None:
+        return rapido
     try:
         a = assinatura(m)
     except Exception:  # noqa: BLE001 — algo no esboço que o pickle não grava: calcula sem guardar

@@ -153,7 +153,8 @@ def test_lote_das_ja_cobertas_igual_ao_antigo():
 
 
 def test_reabrir_nao_testa_barra_a_barra(monkeypatch):
-    """Modelo com esboço completo (reaberto): uma busca em lote só (contra as linhas de antes), nenhuma outra."""
+    """Modelo com esboço completo (reaberto): nenhuma busca em lote — tempo-59: as barras com linha de pontas iguais
+    saem por _linha_igual (antes, 1 busca contra as linhas de antes)."""
     m = andaime_grande(6, 3, 4, n_combos=1)
     MB.linhas_das_barras(m)
     n = {"lote": 0}
@@ -164,7 +165,7 @@ def test_reabrir_nao_testa_barra_a_barra(monkeypatch):
         return orig(*a)
     monkeypatch.setattr(MB, "_cobertos", lote)
     assert MB.linhas_das_barras(m) == 0
-    assert n == {"lote": 1}
+    assert n == {"lote": 0}
 
 
 def test_pares_caixa_contem_todos_os_pares_da_caixa():
