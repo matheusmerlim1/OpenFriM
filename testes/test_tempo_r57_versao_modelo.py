@@ -99,3 +99,30 @@ def test_figura_igual_com_os_guardados(j):
 def test_versao_fora_da_chave_das_figuras():
     from interface.janela.cache_figuras import VOLATEIS
     assert {"_modificado", "_versao_modelo", "_memo_versao", "_so_vista"} <= VOLATEIS
+
+
+def test_limite_da_deformada_com_o_comprimento_guardado(j):
+    from nucleo.grafico import limite_resultado
+    m = j.proj.sap
+    og = j.grafico
+    v = np.linspace(0.0, 3.0, len(m.barras))
+    fs = np.array(sorted(m.barras))
+    a = limite_resultado(m, "Deformada", v, fs, og)
+    b = limite_resultado(m, "Deformada", v, fs, og, j._comp_max)
+    assert a == b and j._comp_max() == j._comp_max()
+
+
+def test_lingas_por_versao(j):
+    from interface import lingas_ui as LU
+    import pyvista as pv
+    m = j.proj.sap
+    off = pv.Plotter(off_screen=True, window_size=(200, 200))
+    try:
+        assert LU.desenhar(j, off) == 0
+        f = sorted(m.barras)[0]
+        m.barras[f]["linga"] = {"tipo": "cabo"}
+        j.modificado = True                                 # a edição marca o projeto: a linga aparece
+        with VM.so_vista(j):
+            assert LU.desenhar(j, off) == 1
+    finally:
+        off.close()

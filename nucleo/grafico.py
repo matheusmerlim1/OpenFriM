@@ -260,10 +260,10 @@ def fy_barra(m, f) -> float:
     return float(m.materiais.get(s.get("Material"), {}).get("Fy", 0.0) or 0.0)
 
 
-def flecha_admissivel(m, div: float, L: float = 0.0) -> tuple[float, float]:
-    """(δ adm em mm, L usado): L / div; L = 0 → a barra mais longa."""
+def flecha_admissivel(m, div: float, L: float = 0.0, comp_max=None) -> tuple[float, float]:
+    """(δ adm em mm, L usado): L / div; L = 0 → a barra mais longa (comp_max() = ela já guardada, tempo-57)."""
     if not L:
-        L = max(comprimentos(m).tolist(), default=0.0)
+        L = comp_max() if comp_max is not None else max(comprimentos(m).tolist(), default=0.0)
     return (L / div if div else 0.0), L
 
 
@@ -278,7 +278,8 @@ def comprimentos(m) -> np.ndarray:
     return entre([J[b["i"]] for b in bs], [J[b["j"]] for b in bs])
 
 
-def limite_resultado(m, vista: str, valores, barra_elem, opc: "OpcoesGrafico") -> tuple[float | None, str]:
+def limite_resultado(m, vista: str, valores, barra_elem, opc: "OpcoesGrafico",
+                     comp_max=None) -> tuple[float | None, str]:
     """Limite (na unidade da vista) e texto explicando de onde vem. Tensão e esforço: o da barra com o maior valor
     (fy dela, esforço de escoamento do perfil dela); deformada: flecha admissível; razão: 1,0."""
     v = np.abs(np.asarray(valores, float))
@@ -305,7 +306,7 @@ def limite_resultado(m, vista: str, valores, barra_elem, opc: "OpcoesGrafico") -
         return (lim or None), f"{comp} de escoamento = {nome[comp]} = {opc.texto(lim)} {opc.unidade(gr)} " \
                               f"({m.barras[int(f)]['secao']}, barra {f})"
     if vista == "Deformada":
-        d, L = flecha_admissivel(m, opc.flecha_div, opc.flecha_L)
+        d, L = flecha_admissivel(m, opc.flecha_div, opc.flecha_L, comp_max)
         lim = float(opc.converter(d, "desloc"))
         return (lim or None), f"δ adm = L/{opc.flecha_div:g} = {opc.texto(lim)} {opc.unidade('desloc')} (L = {L:.0f} mm)"
     return None, "sem limite para este resultado"

@@ -282,7 +282,9 @@ def desenhar(j, pl, rod=None) -> int:
     """Lingas como cabo fino (marrom); frouxas na rodada mostrada: tracejado cinza. Devolve o nº de lingas."""
     import pyvista as pv
     m = j.proj.sap
-    fs = [f for f in LG.lingas(m) if m.barras[f]["i"] in m.juntas and m.barras[f]["j"] in m.juntas]
+    from interface.janela.versao_modelo import memo_modelo         # tempo-57: por versão do modelo (~1,7 ms)
+    fs = memo_modelo(j, "lingas", m, lambda: [f for f in LG.lingas(m)
+                                              if m.barras[f]["i"] in m.juntas and m.barras[f]["j"] in m.juntas])
     if not fs:
         return 0
     sem = frouxas(j.proj, rod)

@@ -16,6 +16,14 @@ from interface.janela.desenho_modelo import DesenhoModeloMixin
 class DesenhoResultadoMixin(DesenhoModeloMixin):
     """Resultados na vista 3D (parte de Janela, por DesenhoMixin)."""
 
+    def _comp_max(self) -> float:
+        """A barra mais longa (flecha admissível L = 0), guardada por versão do modelo (tempo-57: ~3 ms por desenho
+        da deformada no andaime de 11 mil barras)."""
+        from interface.janela.versao_modelo import memo_modelo
+        from nucleo.grafico import comprimentos
+        sap = self.proj.sap
+        return memo_modelo(self, "comp_max", sap, lambda: max(comprimentos(sap).tolist(), default=0.0))
+
     def _desenhar(self, pl, vista, combo, rod, passo) -> str:
         pts_s, elem_s, fs, ids = self._geo_sap()
         if not len(elem_s) and not self.proj.sap.areas:
@@ -168,7 +176,7 @@ class DesenhoResultadoMixin(DesenhoModeloMixin):
                 malha.cell_data[titulo] = escalares
                 est = og.estilo(vista)
                 from nucleo.grafico import limite_resultado
-                lim, txt_lim = limite_resultado(self.proj.sap, vista, escalares, g["barra"], og)
+                lim, txt_lim = limite_resultado(self.proj.sap, vista, escalares, g["barra"], og, self._comp_max)
                 lim_res = lim                                  # tempo-57: o da legenda (a mesma conta, 1×)
                 if lim is None and sv is not None and vista.startswith("Tensão"):
                     lim, txt_lim = self._fy_casca(cas, sv, og)
