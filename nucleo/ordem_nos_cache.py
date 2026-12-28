@@ -10,7 +10,8 @@ fatoração recebe arrays idênticos aos de antes → resultado igual bit a bit.
 
 Galpão sintético de 1 913 barras (64 mil GDL), uma iteração: ordem 22 ms + permutação 10 ms → ~5 ms.
 Só guarda dentro de molde_esparso.guardando() (a 2ª ordem). Memória: até 2 padrões de até 4 milhões de termos
-(indptr, indices e a origem de cada termo da permutada: ~16 bytes por termo; galpão de 1,2 milhão de termos ≈ 20 MB); o mais antigo sai."""
+(r60: ou mais, se couberem em 10 % do orçamento de memória — molde_esparso.Moldes.guardavel) — indptr, indices
+e a origem de cada termo da permutada (int32 desde a r60: ~12 bytes por termo); o mais antigo sai."""
 from __future__ import annotations
 
 from .molde_esparso import Moldes, ativo, aplicar, molde
