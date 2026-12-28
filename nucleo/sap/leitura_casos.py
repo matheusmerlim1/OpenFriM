@@ -34,11 +34,6 @@ def casos_e_combinacoes(m, T: dict, fL: float, aviso) -> None:
         m.massa = {"elementos": _sim(regs[0].get("Elements", "Yes")),
                    "cargas": [(r["LoadPat"], float(r.get("Multiplier", 1.0))) for r in regs if r.get("LoadPat")]
                    if _sim(regs[0].get("Loads", "No")) else []}
-        if _sim(regs[0].get("Masses", "No")) and T.get("JOINT ADDED MASS ASSIGNMENTS"):
-            aviso("massas adicionais de nó ignoradas nas cargas de aceleração")
-    if m.massa.get("elementos") and T.get("AREA SECTION ASSIGNMENTS") and any(
-            ACEL in str(n) for d in m.casos.values() for n, _ in d["cargas"]):
-        aviso("massa própria das áreas (chapas) não entra nas cargas de aceleração — só a das barras")
     nl = [c for c, d in m.casos.items() if d["tipo"] == "NonStatic" and d["cargas"]]
     if nl:
         aviso(f"{len(nl)} caso(s) não linear(es) do SAP2000 ({', '.join(nl[:5])}{'…' if len(nl) > 5 else ''}) "

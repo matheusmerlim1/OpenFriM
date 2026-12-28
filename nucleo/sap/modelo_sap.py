@@ -4,7 +4,7 @@ import math
 import re
 from dataclasses import dataclass, field
 import numpy as np
-from nucleo.sap.constantes import ACEL, COMPRIMENTO, DIRECOES, FORCA, G_SAP, cruz, eixo2_padrao
+from nucleo.sap.constantes import ACEL, COMPRIMENTO, FORCA, cruz, eixo2_padrao
 
 
 def _geometria(txt: str):
@@ -204,46 +204,12 @@ def _expandir1(m, nome, _pilha, _memo):
 
 
 def padrao(m: ModeloSAP, nome: str) -> Padrao:
-    """Padrão de carga pelo nome; "@acel:UX" = carga de aceleração UNITÁRIA (1 mm/s²) na direção: força = −massa · a
-    (conferido no SAP2000 26: Accel UX +1 g → reação F1 = +m·g), massa pela MASS SOURCE (elementos: massa
-    específica × A; cargas: componente vertical dos padrões ÷ g × multiplicador)."""
+    """Padrão de carga pelo nome; "@acel:UX" = carga de aceleração UNITÁRIA (1 mm/s²) na direção, com a massa da
+    MASS SOURCE (nucleo/sap/aceleracao, erros-41)."""
     if not nome.startswith(ACEL):
         return m.padroes[nome]
-    e = {"UX": DIRECOES["X"], "UY": DIRECOES["Y"], "UZ": DIRECOES["Z"]}[nome[len(ACEL):]]
-    p = Padrao(nome)
-    menos_e = -e
-    if m.massa.get("elementos"):
-        for f, b in m.barras.items():
-            s = m.secoes[b["secao"]]
-            mt = m.materiais[s["Material"]]
-            L = float(np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]]))
-            mm = float(s.get("MMod", 1.0) or 1.0) * b.get("mod", {}).get("MMod", 1.0)
-            q = mt.get("massa", mt.get("gama", 0.0) / G_SAP) * s["Area"] * mm
-            if q:
-                p.barras.append(CargaBarra(f, menos_e, [(0.0, L, q, q)]))
-    for nm, mult in m.massa.get("cargas", []):
-        if nm not in m.padroes:
-            continue
-        P = m.padroes[nm]
-        k = mult / G_SAP
-        for j, F in P.nos:
-            if F[2]:
-                p.nos.append((j, np.r_[menos_e * (-F[2] * k), 0, 0, 0]))
-        for c in P.barras:
-            if c.direcao[2]:
-                p.barras.append(CargaBarra(c.barra, menos_e, [(a, b, -c.direcao[2] * qa * k, -c.direcao[2] * qb * k)
-                                                              for a, b, qa, qb in c.trechos]))
-        for c in P.pontos:
-            if c.direcao[2]:
-                p.pontos.append(CargaPonto(c.barra, menos_e, c.dist, -c.direcao[2] * c.P * k))
-        if P.peso_proprio:
-            for f, b in m.barras.items():
-                s = m.secoes[b["secao"]]
-                L = float(np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]]))
-                q = P.peso_proprio * m.materiais[s["Material"]]["gama"] * s["Area"] * k
-                if q:
-                    p.barras.append(CargaBarra(f, menos_e, [(0.0, L, q, q)]))
-    return p
+    from nucleo.sap.aceleracao import padrao as _acel
+    return _acel(m, nome)
 
 
 def _somar(lst):

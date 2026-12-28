@@ -143,6 +143,8 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
                                         for j, r in sorted(m.restricoes.items()) if any(r)])
     from nucleo.apoio_local import TABELA as _T_EIXOS_NO, linhas_s2k as _eixos_no    # eixos de nó (erros-25)
     tab(_T_EIXOS_NO, [_linha(**d) for d in _eixos_no(m, J)])
+    from nucleo.sap.aceleracao import TABELA as _T_MASSA_NO, linhas_s2k as _massas_no     # erros-41
+    tab(_T_MASSA_NO, [_linha(**d) for d in _massas_no(m, J)])
     from nucleo.molas_no import linhas_s2k as _molas_no            # molas de nó do SAP2000 (erros-15)
     tab(_SPS.T_MOLAS, [_linha(**d) for d in _SPS.molas_s2k(m, J) + _molas_no(m, J)])
     from nucleo.concreto import s2k as _CO                         # aço, concreto e armadura (22/dez)
@@ -188,8 +190,10 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
     tab("FRAME LOCAL AXES ASSIGNMENTS 1 - TYPICAL",
         [_linha(Frame=F(f), Angle=float(b["ang"]), AdvanceAxes=False) for f, b in sorted(bs.items()) if b.get("ang")])
     tab("FRAME AUTO MESH ASSIGNMENTS",
-        [_linha(Frame=F(f), AutoMesh=b.get("malha_nos", True), AtJoints=b.get("malha_nos", True), AtFrames=False,
-                NumSegments=0, MaxLength=0, MaxDegrees=0) for f, b in sorted(m.barras.items())])
+        [_linha(Frame=F(f), AutoMesh=b.get("malha_nos", True) or bool(b.get("malha_div")),
+                AtJoints=b.get("malha_nos", True), AtFrames=False,
+                NumSegments=b.get("malha_div", (0, 0))[0], MaxLength=b.get("malha_div", (0, 0))[1], MaxDegrees=0)
+         for f, b in sorted(m.barras.items())])
     tab("FRAME PROPERTY MODIFIERS",
         [_linha(Frame=F(f), **{ks: b["mod"].get(k, 1.0) for k, ks in zip(MODS, MODS_BARRA_SAP)})
          for f, b in sorted(m.barras.items()) if b.get("mod")])
@@ -222,7 +226,8 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
                                                    if tipo_caso[c] == "NonStatic" and d.get("geo")])   # erros-39
     ms = getattr(m, "massa", None) or {"elementos": True, "cargas": []}
     regs = [dict(LoadPat=p, Multiplier=k) for p, k in ms["cargas"] if p in m.padroes] or [{}]
-    ms0 = {"Elements": ms["elementos"], "Masses": False, "Loads": bool(ms["cargas"]), "IsDefault": True}
+    ms0 = {"Elements": ms["elementos"], "Masses": ms["elementos"], "Loads": bool(ms["cargas"]),   # SAP2000 26: as
+           "IsDefault": True}                                     # massas de nó seguem os elementos (erros-41)
     tab("MASS SOURCE", [_linha(MassSource="MSSSRC1", **(ms0 if k == 0 else {}), **r) for k, r in enumerate(regs)])
     from nucleo.edicao.exportar_rapido import linhas_cargas_nos      # = _linha de cada carga, mais rápido (18/dez)
     tab("JOINT LOADS - FORCE", linhas_cargas_nos(m, J))

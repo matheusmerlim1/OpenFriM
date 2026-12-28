@@ -170,6 +170,9 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
     for r in T.get("FRAME AUTO MESH ASSIGNMENTS", []):
         if not (_sim(r.get("AutoMesh", "Yes")) and _sim(r.get("AtJoints", "Yes"))):
             barras[rf(r["Frame"])]["malha_nos"] = False
+        div = (int(float(r.get("NumSegments", 0) or 0)), float(r.get("MaxLength", 0) or 0) * fL)
+        if _sim(r.get("AutoMesh", "Yes")) and (div[0] > 1 or div[1] > 0):   # erros-41: onde o SAP2000 concentra a massa
+            barras[rf(r["Frame"])]["malha_div"] = div
     for r in T.get("FRAME PROPERTY MODIFIERS", []):
         mods = {k: float(r[c]) for k, ks in zip(MODS, MODS_BARRA_SAP) for c in (ks, k)      # nome do SAP2000 ou
                 if c in r and abs(float(r[c]) - 1) > 1e-12}                                 # o antigo daqui
@@ -190,6 +193,8 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
     m.avisos = avisos
     from nucleo import apoio_local as _AL                 # eixos locais de nó: apoio inclinado (erros-25)
     _AL.ler(m, T, rj, aviso)
+    from nucleo.sap.aceleracao import ler as _ler_massas_no      # massas adicionais de nó (erros-41)
+    _ler_massas_no(m, T, rj, fF, fL, aviso)
     from nucleo.normas import sobrescritas as _SO         # OVERWRITES - STEEL DESIGN (erros-28)
     _SO.ler(m, T, rf, aviso)
 
