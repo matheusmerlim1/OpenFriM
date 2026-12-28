@@ -297,7 +297,7 @@ class MouseMixin(TecladoMixin):
         self.lb_barra.setText(txt)
         self.bt_passo.setEnabled(frame in self.aisc)
         self.bt_detalhes.setEnabled(tem_detalhes(self, frame))
-        self.desenhar()
+        self.desenhar_so_vista()                          # tempo-57: selecionar não mexe no modelo
 
     def passo_a_passo(self, frame: int | None = None):
         """Passo a passo da verificação da barra (a selecionada): ficha do SAP2000, flambagem e interação."""

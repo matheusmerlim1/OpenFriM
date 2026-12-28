@@ -169,6 +169,7 @@ class DesenhoResultadoMixin(DesenhoModeloMixin):
                 est = og.estilo(vista)
                 from nucleo.grafico import limite_resultado
                 lim, txt_lim = limite_resultado(self.proj.sap, vista, escalares, g["barra"], og)
+                lim_res = lim                                  # tempo-57: o da legenda (a mesma conta, 1×)
                 if lim is None and sv is not None and vista.startswith("Tensão"):
                     lim, txt_lim = self._fy_casca(cas, sv, og)
                 self._txt_limite[vista] = (f"{est.pct:g} % de {txt_lim}" if lim else txt_lim)
@@ -231,8 +232,7 @@ class DesenhoResultadoMixin(DesenhoModeloMixin):
                                        **({"above_color": COR_ACIMA_FATOR} if est.modo == "fator" else {}),
                                        **({"smooth_shading": True, "ambient": 0.3, "diffuse": 0.7,
                                            "name": "perfil_resultado"} if solidos is not None else {}))
-                    lim_tot = (None if est.modo == "fator" else
-                               limite_resultado(self.proj.sap, vista, escalares, g["barra"], og)[0])
+                    lim_tot = None if est.modo == "fator" else lim_res
                     self._legenda(pl, ator, vista, titulo, est, (larg, alt), fs_leg, lo, hi, lim_tot,
                                   (float(np.min(todos)), float(np.max(todos))))
                 if cas is not None:

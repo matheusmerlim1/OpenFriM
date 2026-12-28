@@ -5,6 +5,7 @@ from __future__ import annotations
 from PySide6.QtWidgets import QMenu, QToolBar, QToolButton
 
 from interface.icones_arquivo import icone_arquivo
+from interface.janela.versao_modelo import avancar
 
 
 class BarraArquivoMixin:
@@ -52,17 +53,20 @@ class BarraArquivoMixin:
 
     # ---- desfazer / refazer (a pilha é a do esboço: guarda o modelo inteiro antes de cada operação)
     def desfazer(self):
+        avancar(self)                                     # tempo-57: guardados por versão do modelo
         r = self.esb.desfazer()
         self._atualizar_desfazer()
         return r
 
     def refazer(self):
+        avancar(self)
         r = self.esb.refazer_()
         self._atualizar_desfazer()
         return r
 
     def marco(self):
         """Guarda o modelo antes de uma alteração feita fora do esboço (cargas, vento, árvore…)."""
+        avancar(self)
         if getattr(self, "esb", None) is not None and self.proj:
             self.esb.marco()
             self._atualizar_desfazer()

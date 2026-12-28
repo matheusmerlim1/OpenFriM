@@ -61,6 +61,7 @@ from interface.janela.sem_solidworks import SemSolidworksMixin
 from interface.janela.arvore_flutuante import ArvoreFlutuanteMixin
 from interface.janela.titulo_vista import TituloVistaMixin
 from interface.janela.edicao_modelo import EdicaoModeloMixin
+from interface.janela.versao_modelo import VersaoModeloMixin
 pv.global_theme.allow_empty_mesh = True          # modelo só de cascas: malha de barras vazia
 from interface import msaa as _msaa  # noqa: E402
 _msaa.aplicar()                                  # r50: OPENFRIM_MSAA_AMOSTRAS (testes: 4, figuras iguais byte a byte)
@@ -68,11 +69,11 @@ from interface import lut_rapida as _lut  # noqa: E402
 _lut.instalar()                                  # r51: tabela de cores 1× por mapa (mesmos bytes)
 
 
-class Janela(MenusMixin, BarraArquivoMixin, RibbonMixin, ArquivoMixin, AnaliseMixin, VistaMixin, SimbolosMixin,
-             DesenhoMixin, CascasMixin, LegendaMixin, GraficoMixin, LayoutMixin, MouseMixin, CargasMixin, PerfisMixin,
-             SelecaoMixin, FigurasMixin, RelatorioMixin, FadigaIcamentoMixin, AbracadeirasMixin, MemoriaAndaimeMixin,
-             OrigemMixin, AnimacaoMixin, RecentesMixin, SemSolidworksMixin, ArvoreFlutuanteMixin, BarraUnicaMixin,
-             TituloVistaMixin, CargaCliqueMixin, EdicaoModeloMixin,
+class Janela(VersaoModeloMixin, MenusMixin, BarraArquivoMixin, RibbonMixin, ArquivoMixin, AnaliseMixin, VistaMixin,
+             SimbolosMixin, DesenhoMixin, CascasMixin, LegendaMixin, GraficoMixin, LayoutMixin, MouseMixin,
+             CargasMixin, PerfisMixin, SelecaoMixin, FigurasMixin, RelatorioMixin, FadigaIcamentoMixin,
+             AbracadeirasMixin, MemoriaAndaimeMixin, OrigemMixin, AnimacaoMixin, RecentesMixin, SemSolidworksMixin,
+             ArvoreFlutuanteMixin, BarraUnicaMixin, TituloVistaMixin, CargaCliqueMixin, EdicaoModeloMixin,
              QMainWindow):
     """Janela principal. Cada assunto está num mixin de interface/janela/ (menus, arquivo, análise, desenho…);
     aqui ficam só a montagem (__init__) e os eventos de mostrar/fechar."""

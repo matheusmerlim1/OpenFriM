@@ -85,13 +85,31 @@ class ArvoreEstudo(ArvoreAdiadaMixin, MenuArvoreMixin, QTreeWidget):
             return None
         from nucleo.arvore_modelo import chave_membro
         ch = ("membro",) + chave_membro(self.m, f)
-        it = next((i for i in self._todos() if i.data(0, Qt.UserRole) == ch), None)
+        it = self._item_membro(ch)
         if it is not None:
             self.blockSignals(True)
             self.setCurrentItem(it)
             self.blockSignals(False)
             self.scrollToItem(it)
         return ch
+
+    def _item_membro(self, ch):
+        """O 1º item com a chave ch na ordem de _todos (a busca de antes), por um índice (tempo-57: a busca linear
+        nos itens custava ~3 ms por seleção no andaime de 11 mil barras). O item do índice vale se ainda está nesta
+        árvore com a mesma chave; senão (ou se ch não está nele) o índice é refeito, numa passada como a de antes."""
+        ind = self.__dict__.get("_ind_membros")
+        it = ind.get(ch) if ind is not None else None
+        try:
+            if it is not None and it.treeWidget() is self and it.data(0, Qt.UserRole) == ch:
+                return it
+        except RuntimeError:                                   # item já apagado pelo Qt
+            pass
+        ind = self.__dict__["_ind_membros"] = {}
+        for i in self._todos():
+            k = i.data(0, Qt.UserRole)
+            if isinstance(k, tuple) and k and k[0] == "membro":
+                ind.setdefault(k, i)
+        return ind.get(ch)
 
     def leaveEvent(self, ev):
         self.passou.emit(None)

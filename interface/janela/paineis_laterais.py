@@ -70,7 +70,7 @@ class PaineisMixin:
         self.filtro.mudou.connect(self.desenhar)
         f.addRow(self.filtro)
         for s in (self.cb_vista.currentIndexChanged, self.cb_modo.currentIndexChanged, self.sl_passo.valueChanged):
-            s.connect(lambda _: self.desenhar())
+            s.connect(lambda _: self.desenhar_so_vista())    # tempo-57: só de vista (versao_modelo)
         self.sl_passo.valueChanged.connect(lambda _: self._atualizar_painel_resultados())
         for ck in (self.ck_valores, self.ck_legenda, self.ck_rotulos, self.ck_apoios, self.ck_perfis,
                    self.ck_perfis_res):

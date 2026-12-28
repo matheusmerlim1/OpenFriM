@@ -15,8 +15,8 @@ class SimbolosMixin(SimbolosCargasMixin):
     def _geo_sap(self):
         """Barras do SAP (sem subdivisão): pontos, pares de índices, ids das barras, ids dos nós. Nas figuras de um
         lote, feito 1× por modelo (plotter_lote.memo), com os arrays só de leitura e a lista de nós copiada."""
-        from interface.janela.plotter_lote import memo
-        pts, elem, fs, ids = memo(self, "geo_sap", self.proj.sap, self._geo_sap_fixo)
+        from interface.janela.versao_modelo import memo_modelo       # tempo-57: também fora do lote, por versão
+        pts, elem, fs, ids = memo_modelo(self, "geo_sap", self.proj.sap, self._geo_sap_fixo)
         return pts, elem, fs, list(ids)
 
     def _geo_sap_fixo(self):
@@ -60,10 +60,11 @@ class SimbolosMixin(SimbolosCargasMixin):
             return 0
         s, desce = self._tam_apoio(set(m.restricoes))
         em_previa = self.cc_nos_em_previa()                # painel de fixação aberto: a prévia fica no lugar
-        from interface.janela.plotter_lote import atores, memo   # figuras de um lote: a malha dos símbolos 1× só
+        from interface.janela.plotter_lote import atores         # figuras de um lote: a malha dos símbolos 1× só
+        from interface.janela.versao_modelo import memo_modelo  # tempo-57: fora do lote, por versão do modelo
         from interface.simbolos_apoio import COR_SAP, simbolos_linhas
         ch = f"apoios:{s!r}:{desce!r}:{sorted(em_previa)}"
-        todas, n = memo(self, ch, m, lambda: simbolos_linhas(
+        todas, n = memo_modelo(self, ch, m, lambda: simbolos_linhas(
             [(r, m.juntas[j] - [0, 0, desce]) for j, r in m.restricoes.items() if j in m.juntas and j not in em_previa],
             s))
         if todas is not None:                              # como simbolos_apoio.desenhar_sap; r48: o ator 1× por lote

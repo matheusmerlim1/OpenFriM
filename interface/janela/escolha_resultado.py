@@ -90,7 +90,7 @@ class EscolhaResultadoMixin:
         self.sl_passo.setValue(passo_inicial(rod))
         self.sl_passo.blockSignals(False)
         self._atualizar_painel_resultados()
-        self.desenhar()
+        self.desenhar_so_vista()                          # tempo-57: troca de combinação não mexe no modelo
 
     def _atualizar_painel_resultados(self):
         """Aba Resultados do painel Modelo: nós (deslocamento, reação) e barras (cargas, esforços, razão)."""

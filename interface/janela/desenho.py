@@ -17,6 +17,8 @@ class DesenhoMixin(DesenhoResultadoMixin):
         abraçadeiras na plataforma nativa; a imagem final é a mesma)."""
         if not self.proj:
             return
+        from interface.janela.versao_modelo import desenho
+        desenho(self)                                     # fora de uma troca só de vista: a versão do modelo avança
         pl = pl if pl is not None else self.vista
         if pl is not self.vista or getattr(pl, "_suppress_rendering", True):
             return self._desenhar_vista(resetar_camera, pl)
