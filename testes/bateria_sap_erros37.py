@@ -9,7 +9,9 @@
 - "mola_incl": barra espacial inclinada (girada 20°) com liberações parciais com mola em M2J/M3J e V2I/PI na viga
   seguinte (Partial Fixity), cargas nodais e distribuídas;
 - "casos": casos de carga com vários padrões e fatores (CG = 1,0 G + 0,5 Q; CW = −0,8 W) e a combinação C1 deles,
-  mais combinações Absolute Add, SRSS e Range dos mesmos casos (o SAP2000 dá Max/Min).
+  mais combinações Absolute Add, SRSS e Range dos mesmos casos (o SAP2000 dá Max/Min);
+- "aco_ABS" / "aco_SRSS" / "aco_RNG": o modelo "casos" com essa combinação marcada para o aço (AISC 360-16 ASD) →
+  razões, esforços Max/Min e as tabelas STEEL DESIGN.
 Valores em erros37_sap.json.
 
     python -P -m testes.bateria_sap_erros37 <saida.json> [caso,…]    (uma instância do SAP2000 por vez)"""
@@ -159,6 +161,14 @@ def rodar(nome: str) -> dict:
             out = _tabelas_runner(Tb, ["C1"])["C1"]
             out["tabelas"] = {k: Tb.get(k) for k in TABELAS}
             return out
+        if nome.startswith("aco_"):               # aco_ABS…: a combinação marcada para o aço (AISC 360-16 ASD)
+            c = nome[4:]
+            combos = [c] + [x for x in ("C1", *COMBOS_EXTRA) if x != c]
+            Tb = rodar_sap(escrever_s2k(casos(), t / "s.$2k", limpo=True), t / "out.json", "AISC 360-16", "ASD",
+                           "+".join(combos))
+            return {"razoes": _tabelas_runner(Tb, [c])[c]["razoes"], "forcas": [x for x in Tb.get("FORCAS", [])
+                                                                              if x.get("OutputCase") == c],
+                    "aco": {k: v for k, v in Tb.items() if k.startswith("STEEL DESIGN")}}
         m = mola_incl() if nome == "mola_incl" else casos()
         combos = ["C1", *COMBOS_EXTRA] if nome == "casos" else ["C1"]
         Tb = rodar_sap(escrever_s2k(m, t / "s.$2k", limpo=True), t / "out.json", "nenhum", "ASD", "+".join(combos))

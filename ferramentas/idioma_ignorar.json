@@ -699,7 +699,7 @@
   "interface/tradutor_qt.py": "^",
   "nucleo/atalhos_sw_mapa.py": "^[^\\s/][^/]*/",
   "nucleo/acessorios.py": "^(?:Direcao)$",
-  "nucleo/normas/envoltoria_aco.py": "^(?:Max|Min)$",
+  "nucleo/normas/envoltoria_aco.py": "^(?:Range|Max|Min)$",
   "nucleo/passo/cantoneira.py": "^(?:S_ref|Mcr)$",
   "nucleo/normas/aisc_cantoneira.py": "^(?:S_ref)$",
   "nucleo/carga_grupos_s2k.py": "^(?:Fixacao|Padrao|Par)$",

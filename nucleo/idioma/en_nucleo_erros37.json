@@ -1,6 +1,8 @@
 {
  "modelos": {
   "Cascas: padrão {}: momento concentrado na barra {} não entra nas cascas": "Shells: pattern {0}: concentrated moment on member {1} does not go into the shells",
-  "momento distribuído na barra {} lido como forças de mesmo trabalho: momentos, reações e deslocamentos como no SAP2000; o cortante dentro do trecho carregado difere pelo momento por comprimento": "distributed moment on member {0} read as forces of equal work: moments, reactions and displacements as in SAP2000; the shear inside the loaded span differs by the moment per length"
+  "momento distribuído na barra {} lido como forças de mesmo trabalho: momentos, reações e deslocamentos como no SAP2000; o cortante dentro do trecho carregado difere pelo momento por comprimento": "distributed moment on member {0} read as forces of equal work: moments, reactions and displacements as in SAP2000; the shear inside the loaded span differs by the moment per length",
+  "{}: passo {} da combinação {} ({}) de {} — cada esforço pela regra do tipo (Absolute Add: soma dos valores absolutos; SRSS: raiz da soma dos quadrados; Range: soma dos positivos no Max e dos negativos no Min), como o SAP2000; Cb/Cm do diagrama dos momentos.": "{0}: step {1} of combination {2} ({3}) of {4} — each force by the rule of the type (Absolute Add: sum of absolute values; SRSS: square root of the sum of squares; Range: sum of the positives in Max and of the negatives in Min), as SAP2000; Cb/Cm from the moment diagram.",
+  "{} (passos Max e Min) de {}": "{0} (Max and Min steps) of {1}"
  }
 }
