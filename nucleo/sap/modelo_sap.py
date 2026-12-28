@@ -192,7 +192,8 @@ def _expandir1(m, nome, _pilha, _memo):
             cs = m.casos[nome]
             if not cs.get("cargas"):
                 raise ValueError(f"caso {nome} ({cs.get('tipo')}) não é estático")
-            return _somar(list(cs["cargas"]))
+            ini = cs.get("inicial") if cs.get("tipo") == "NonStatic" else None   # erros-39: continua do inicial
+            return _somar(list(cs["cargas"]) + (expandir(m, ini, 1.0, _pilha + (nome,), _memo) if ini else []))
         if nome in m.padroes or nome.startswith(ACEL):
             return [(nome, 1.0)]
         raise ValueError(f"caso '{nome}' não existe")

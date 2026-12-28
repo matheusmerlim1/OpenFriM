@@ -1,0 +1,10 @@
+{
+ "modelos": {
+  "{} pressão(ões) de superfície em face desconhecida ignorada(s)": "{0} surface pressure(s) on an unknown face ignored",
+  "{} pressão(ões) de superfície em área sem rigidez ignorada(s) (o SAP2000 não as leva às barras)": "{0} surface pressure(s) on an area without stiffness ignored (SAP2000 does not take them to the members)",
+  "{} caso(s) linear(es) com a rigidez do fim de um caso não linear ({}): o programa usa a rigidez da análise escolhida, sem a do caso inicial": "{0} linear case(s) with the stiffness at the end of a nonlinear case ({1}): the program uses the stiffness of the chosen analysis, without the initial case",
+  "caso {}: condição inicial '{}' não existe (ignorada)": "case {0}: initial condition '{1}' does not exist (ignored)",
+  "deformação imposta '{}' ignorada (só a axial, Strain11, é lida)": "imposed strain '{0}' ignored (only the axial one, Strain11, is read)",
+  "{} gradiente(s) de temperatura com joint pattern ignorado(s) (só a variação uniforme e o gradiente sem padrão são lidos)": "{0} temperature gradient(s) with joint pattern ignored (only the uniform change and the gradient without pattern are read)"
+ }
+}

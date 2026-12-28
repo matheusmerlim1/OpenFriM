@@ -16,7 +16,8 @@ from nucleo import areas as AR
 
 LIDAS = {"JOINT LOADS - FORCE", "JOINT LOADS - GROUND DISPLACEMENT", "FRAME LOADS - DISTRIBUTED", "FRAME LOADS - POINT",
          "FRAME LOADS - STRAIN", "FRAME LOADS - TEMPERATURE", "AREA LOADS - UNIFORM", "AREA LOADS - UNIFORM TO FRAME",
-         "FRAME LOADS - GRAVITY", "AREA LOADS - GRAVITY", "AREA LOADS - TEMPERATURE"}
+         "FRAME LOADS - GRAVITY", "AREA LOADS - GRAVITY", "AREA LOADS - TEMPERATURE",
+         "AREA LOADS - SURFACE PRESSURE"}               # erros-39: nucleo/sap/pressao_area (lida depois)
 
 
 def _nome(v) -> str:

@@ -208,7 +208,8 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
     for c, d in casos.items():
         t = d.get("tipo") or "LinStatic"
         tipo_caso[c] = t if t in ("LinStatic", "NonStatic") else "LinStatic"
-    tab("LOAD CASE DEFINITIONS", [_linha(Case=c, Type=tipo_caso[c], InitialCond="Zero", DesTypeOpt="Prog Det",
+    ini = {c: d["inicial"] if d.get("inicial") in casos else "Zero" for c, d in casos.items()}    # erros-39
+    tab("LOAD CASE DEFINITIONS", [_linha(Case=c, Type=tipo_caso[c], InitialCond=ini[c], DesTypeOpt="Prog Det",
                                          DesignType="Dead" if any(m.padroes[p].peso_proprio for p, _ in d["cargas"]
                                                                   if p in m.padroes) else "Other", RunCase=True)
                                   for c, d in casos.items()])
@@ -217,6 +218,8 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
         [_linha(Case=c, LoadType="Accel", LoadName="Accel " + p[len(ACEL):], TransAccSF=fc) if p.startswith(ACEL) else
          _linha(Case=c, LoadType="Load pattern", LoadName=p, LoadSF=fc)
          for c, d in casos.items() for p, fc in d["cargas"]])
+    tab("CASE - STATIC 4 - NONLINEAR PARAMETERS", [_linha(Case=c, GeoNonLin=d["geo"]) for c, d in casos.items()
+                                                   if tipo_caso[c] == "NonStatic" and d.get("geo")])   # erros-39
     ms = getattr(m, "massa", None) or {"elementos": True, "cargas": []}
     regs = [dict(LoadPat=p, Multiplier=k) for p, k in ms["cargas"] if p in m.padroes] or [{}]
     ms0 = {"Elements": ms["elementos"], "Masses": False, "Loads": bool(ms["cargas"]), "IsDefault": True}

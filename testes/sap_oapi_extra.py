@@ -40,6 +40,18 @@ JSON de operações (N, mm, graus):
                                                       (FRAME/AREA LOADS - GRAVITY como o SAP2000 as grava)
    "temp_area": [["área", padrão, ΔT]], "mod_area": {"área": [10 modificadores]}   AreaObj.SetLoadTemperature /
                                                       SetModifiers (erros-33) → T["TAB_AREA"]: tabelas "AREA …"
+   "padrao_nos": {"padrão": {"nó": valor}}            PatternDef.SetPattern + PointObj.SetPatternByXYZ (D = valor;
+                                                      erros-39: Joint Pattern)
+   "pressao_area": [["área", "padrão", face, valor, "padrão de nós"|""]]   AreaObj.SetLoadSurfacePressure (erros-39;
+                                                      face −1 base, −2 topo, 1… bordas) → T["PRESSAO_TAB"]
+   "temp_barra": [["barra", "padrão", "temp"|"strain", valor, "padrão de nós"|""]]   FrameObj.SetLoadTemperature
+                                                      / SetLoadStrain (DOF 1) com Joint Pattern (erros-39)
+   "unif_area": [["área", "padrão", valor, dir 1–11, "Local"|"Global"]]   AreaObj.SetLoadUniform (erros-39) →
+                                                      T["PRESSAO_TAB"] também
+   "casos_nl": [{"nome", "tipo": "nl"|"lin"|"estagios", "cargas": [[padrão, fator]], "inicial": "caso"|"",
+                 "pdelta": bool, "estagios": [[[op, "Group", "ALL", "Load"|"", padrão|"", fator], …], …]}]
+                                                      LoadCases.StaticNonlinear(Staged)/StaticLinear (erros-39:
+                                                      InitialCond e estágios) → T["CASOS_TAB"] (tabelas "CASE")
    "eixos_area": {"área": ângulo}                    AreaObj.SetLocalAxes (erros-36) → T["EIXOS_AREA_TAB"]
    "preferencia_aco": [[item, valor]], "ler_pref": [i0, i1]   DesignSteel.<código>.SetPreference/GetPreference
                                                       (erros-32) → T["GET_PREF"], T["PREF_TAB"]
@@ -173,6 +185,8 @@ def aplicar(s, ops_json: str, T: dict) -> None:
     for a, pat, dt in ops.get("temp_area") or []:
         _ok(m.AreaObj.SetLoadTemperature(str(a), str(pat), 1, float(dt), "", True, s.S.eItemType.Objects),
             "AreaObj.SetLoadTemperature")
+    _pressao(s, ops, T)
+    _casos_nl(s, ops.get("casos_nl") or [], T)
     for a, ang in (ops.get("eixos_area") or {}).items():         # erros-36: ângulo do eixo local da área
         r = m.AreaObj.SetLocalAxes(str(a), float(ang), s.S.eItemType.Objects)
         _ok(r[0] if isinstance(r, tuple) else r, "AreaObj.SetLocalAxes")
@@ -207,6 +221,74 @@ def aplicar(s, ops_json: str, T: dict) -> None:
         r = m.PointObj.GetTransformationMatrix(str(no), Array[Double]([0.0] * 9), True)
         _ok(r[0], "GetTransformationMatrix")
         T["MATRIZ_NO"][str(no)] = [float(x) for x in r[1]]
+
+
+def _pressao(s, ops: dict, T: dict) -> None:
+    """erros-39: padrões de nós (Joint Patterns) e pressão de superfície nas áreas."""
+    m = s.m
+    for pad, vals in (ops.get("padrao_nos") or {}).items():
+        _ok(m.PatternDef.SetPattern(str(pad)), "PatternDef.SetPattern")
+        for no, v in vals.items():
+            r = m.PointObj.SetPatternByXYZ(str(no), str(pad), 0.0, 0.0, 0.0, float(v), s.S.eItemType.Objects, 0, True)
+            _ok(r[0] if isinstance(r, tuple) else r, "PointObj.SetPatternByXYZ")
+    for a, pat, face, v, pn in ops.get("pressao_area") or []:
+        r = m.AreaObj.SetLoadSurfacePressure(str(a), str(pat), int(face), float(v), str(pn or ""), False,
+                                             s.S.eItemType.Objects)
+        _ok(r[0] if isinstance(r, tuple) else r, "AreaObj.SetLoadSurfacePressure")
+    for f, pat, tipo, v, pn in ops.get("temp_barra") or []:
+        if tipo == "temp":
+            r = m.FrameObj.SetLoadTemperature(str(f), str(pat), 1, float(v), str(pn or ""), False,
+                                              s.S.eItemType.Objects)
+        else:
+            r = m.FrameObj.SetLoadStrain(str(f), str(pat), 1, float(v), False, str(pn or ""), s.S.eItemType.Objects)
+        _ok(r[0] if isinstance(r, tuple) else r, "FrameObj.SetLoad" + tipo)
+    if ops.get("temp_barra"):
+        s._mapa = None
+        T["TEMP_TAB"] = {k: s.tabela(k) for k in ("FRAME LOADS - TEMPERATURE", "FRAME LOADS - STRAIN",
+                                                  "JOINT PATTERN ASSIGNMENTS")}
+    for a, pat, v, d, cs in ops.get("unif_area") or []:
+        r = m.AreaObj.SetLoadUniform(str(a), str(pat), float(v), int(d), False, str(cs), s.S.eItemType.Objects)
+        _ok(r[0] if isinstance(r, tuple) else r, "AreaObj.SetLoadUniform")
+    if ops.get("pressao_area") or ops.get("padrao_nos") or ops.get("unif_area"):
+        s._mapa = None
+        T["PRESSAO_TAB"] = {k: s.tabela(k) for k in s._chaves() if "PATTERN" in k or k.startswith("AREA LOADS")
+                            or k.startswith("AREA LOCAL AXES")}
+
+
+def _casos_nl(s, lista: list, T: dict) -> None:
+    """erros-39: casos estáticos não lineares (com caso inicial e P-Δ), lineares com a rigidez do fim de um não linear
+    e com estágios (StaticNonlinearStaged) sobre casos que o .$2k já criou."""
+    from System import Array, Boolean, Double, Int32, String
+    lc = s.m.LoadCases
+    for c in lista:
+        nome, tipo = str(c["nome"]), c.get("tipo", "nl")
+        obj = lc.StaticLinear if tipo == "lin" else lc.StaticNonlinearStaged if tipo == "estagios" else \
+            lc.StaticNonlinear
+        _ok(obj.SetCase(nome), "SetCase")
+        if c.get("inicial"):
+            _ok(obj.SetInitialCase(nome, str(c["inicial"])), "SetInitialCase")
+        if tipo != "lin":
+            _ok(obj.SetGeometricNonlinearity(nome, 1 if c.get("pdelta") else 0), "SetGeometricNonlinearity")
+        if tipo != "estagios":
+            ps = c.get("cargas") or []
+            r = obj.SetLoads(nome, len(ps), Array[String](["Load"] * len(ps)), Array[String]([str(p) for p, _ in ps]),
+                             Array[Double]([float(f) for _, f in ps]))
+            _ok(r[0] if isinstance(r, tuple) else r, "SetLoads")
+            continue
+        ests = c["estagios"]
+        n = len(ests)
+        r = obj.SetStageDefinitions_2(nome, n, Array[Double]([1.0] * n), Array[Boolean]([True] * n),
+                                      Array[String]([""] * n), Array[String]([""] * n))
+        _ok(r[0] if isinstance(r, tuple) else r, "SetStageDefinitions_2")
+        for k, ops in enumerate(ests, start=1):
+            r = obj.SetStageData_2(nome, k, len(ops), Array[Int32]([int(o[0]) for o in ops]),
+                                   Array[String]([str(o[1]) for o in ops]), Array[String]([str(o[2]) for o in ops]),
+                                   Array[Double]([0.0] * len(ops)), Array[String]([str(o[3]) for o in ops]),
+                                   Array[String]([str(o[4]) for o in ops]), Array[Double]([float(o[5]) for o in ops]))
+            _ok(r[0] if isinstance(r, tuple) else r, "SetStageData_2")
+    if lista:
+        s._mapa = None
+        T["CASOS_TAB"] = {k: s.tabela(k) for k in s._chaves() if "CASE" in k and "COMBINATION" not in k}
 
 
 def _restricoes(s, lista: list, T: dict) -> None:

@@ -257,15 +257,18 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
             aviso("recalque em grau de liberdade sem apoio ignorado (no SAP2000 ele só age em apoio ou mola)")
         if np.any(U):
             m.padroes[r["LoadPat"]].recalques.append((j, U))
+    from nucleo.sap.temperatura_sap import fator_padrao as _fjp        # erros-39: com joint pattern (média)
+    from nucleo.sap.pressao_area import padroes_nos
+    jp = padroes_nos(T, rj)
     for r in T.get("FRAME LOADS - STRAIN", []):
         comp = str(r.get("Component", "Strain11"))
-        if comp != "Strain11" or str(r.get("JtPattern", "None")) not in ("None", ""):
-            aviso(f"deformação imposta '{comp}'{' com joint pattern' if comp == 'Strain11' else ''} ignorada "
-                  "(só a axial uniforme, Strain11, é lida)")
+        if comp != "Strain11":
+            aviso(f"deformação imposta '{comp}' ignorada (só a axial, Strain11, é lida)")
             continue
-        m.padroes[r["LoadPat"]].deformacoes.append((rf(r["Frame"]), float(r.get("Strain", 0.0) or 0.0)))
+        f = rf(r["Frame"])
+        m.padroes[r["LoadPat"]].deformacoes.append((f, float(r.get("Strain", 0.0) or 0.0) * _fjp(m, jp, f, r)))
     from nucleo.sap.temperatura_sap import ler as _ler_temperatura      # ΔT uniforme → α·ΔT (erros-15)
-    _ler_temperatura(m, T, rf, aviso, fL)
+    _ler_temperatura(m, T, rf, aviso, fL, jp)
     from nucleo.so_tracao import limites_alheios           # cabos/lingas do programa: gravados por ele (22/dez)
     if limites_alheios(T):
         aviso("limites de tração/compressão de barra só valem em caso não linear no SAP2000 — nos casos lineares "
@@ -281,7 +284,7 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
                        r["Moment"] * fF * fL if mom else r["Force"] * fF)
         (m.padroes[r["LoadPat"]].momentos if mom else m.padroes[r["LoadPat"]].pontos).append(c)
     if T.get("OPENSEES INTERFACE - SECOES DE AREA") is not None or T.get("OPENSEES INTERFACE - AREAS"):
-        _areas_nativas(m, T, rj, fF, fL)                 # gravado por este programa: áreas como objetos
+        _areas_nativas(m, T, rj, fF, fL, aviso)                 # gravado por este programa: áreas como objetos
     else:                                            # erros-33: cascas de terceiros com rigidez, o resto como antes
         from nucleo.sap.areas_terceiros import separar
         from nucleo.sap.areas_sap import nos_das_areas
@@ -289,6 +292,8 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
         _cargas_de_area(m, Ta, distribuicao_borda_livre, rj, fF / fL ** 2, aviso, fL)
     from nucleo.sap.cargas_extra_sap import ler as _cargas_extra    # gravidade; aviso das tabelas não lidas
     _cargas_extra(m, T, rf, aviso)
+    from nucleo.sap.pressao_area import ler as _pressao             # erros-39: pressão de superfície (Joint Pattern)
+    _pressao(m, T, rj, aviso, fF / fL ** 2)
     _cargas_geradas(m, T, rj, rf)
 
     casos_e_combinacoes(m, T, fL, aviso)

@@ -95,7 +95,7 @@ def tabelas_area(m: ModeloSAP) -> list[tuple[str, list[str]]]:
     for p in m.padroes.values():
         for c in getattr(p, "areas", []):
             a = m.areas.get(c.area)
-            if a is None:
+            if a is None or getattr(c, "face", None):      # erros-39: pressão de superfície na tabela própria
                 continue
             s = m.secoes_area.get(a["secao"]) or {}
             for d, f in _dir_area(c.direcao):
@@ -106,6 +106,8 @@ def tabelas_area(m: ModeloSAP) -> list[tuple[str, list[str]]]:
                                         DistType=s.get("distribuicao", "Two way")))
     T.append(("AREA LOADS - UNIFORM TO FRAME", frame))
     T.append(("AREA LOADS - UNIFORM", unif))
+    from nucleo.sap.pressao_area import linhas_s2k as _pressao      # erros-39: SURFACE PRESSURE e Joint Patterns
+    T += [(t, [_linha(**d) for d in ls]) for t, ls in _pressao(m, A, J)]
     from nucleo.sap.temperatura_area import TABELA as _TT, linhas_s2k as _temp_areas     # erros-35
     T.append((_TT, [_linha(**d) for d in _temp_areas(m, A)]))
     from nucleo.sap.modificadores_area import EIXOS as _TE, TABELA as _TM, linhas_eixos as _eixos

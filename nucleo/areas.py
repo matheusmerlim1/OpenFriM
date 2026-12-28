@@ -54,6 +54,9 @@ class CargaArea:
     area: int
     direcao: np.ndarray             # unitário, eixos globais SAP
     q: float                        # N/mm² (por área real)
+    fatores: tuple | None = None    # erros-39: valor do padrão de nós em cada canto (ordem dos nós)
+    face: str | None = None         # erros-39: pressão de superfície do SAP2000 (Bottom/Top; nucleo/sap/pressao_area)
+    jp: str | None = None           # erros-39: nome do padrão de nós (Joint Pattern) de onde vieram os fatores
 
 
 def secao_area_padrao(tipo: str = "carga", material: str = "", espessura: float = 0.0,
@@ -200,6 +203,8 @@ def penalidade_csr(forma, diag, nos: list[int], eqs, fator: float = 1e5):
 
 def nodais_uniforme(P: np.ndarray, elem, q_vetor) -> np.ndarray:
     """Carga uniforme (vetor N/mm²) nos elementos da malha → forças nodais (k, 3) (consistente para Q4: ¼ por nó)."""
+    if hasattr(q_vetor, "nodais"):                     # erros-39: carga variável (sap/pressao_area.CargaVariavel)
+        return q_vetor.nodais(P, elem)
     F = np.zeros((len(P), 3))
     P, q = np.asarray(P, float), np.asarray(q_vetor)
     if len(elem) == 1 and len(elem[0]) and q.shape == (3,):   # r52: um elemento (casca de perfil: 1 por área)
