@@ -14,6 +14,8 @@ def casos_e_combinacoes(m, T: dict, fL: float, aviso) -> None:
     tipos = {r["Case"]: r.get("Type", "LinStatic") for r in T.get("LOAD CASE DEFINITIONS", [])}
     for c, t in tipos.items():
         m.casos[c] = {"tipo": t, "cargas": []}
+    from nucleo.sap.caso_inicial import ler as _ler_inicial          # erros-39: InitialCond (caso não linear)
+    _ler_inicial(m, T, aviso)
     for r in T.get("CASE - STATIC 1 - LOAD ASSIGNMENTS", []):
         if r["Case"] not in m.casos:
             continue

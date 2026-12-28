@@ -281,7 +281,7 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
                        r["Moment"] * fF * fL if mom else r["Force"] * fF)
         (m.padroes[r["LoadPat"]].momentos if mom else m.padroes[r["LoadPat"]].pontos).append(c)
     if T.get("OPENSEES INTERFACE - SECOES DE AREA") is not None or T.get("OPENSEES INTERFACE - AREAS"):
-        _areas_nativas(m, T, rj, fF, fL)                 # gravado por este programa: áreas como objetos
+        _areas_nativas(m, T, rj, fF, fL, aviso)                 # gravado por este programa: áreas como objetos
     else:                                            # erros-33: cascas de terceiros com rigidez, o resto como antes
         from nucleo.sap.areas_terceiros import separar
         from nucleo.sap.areas_sap import nos_das_areas
@@ -289,6 +289,8 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
         _cargas_de_area(m, Ta, distribuicao_borda_livre, rj, fF / fL ** 2, aviso, fL)
     from nucleo.sap.cargas_extra_sap import ler as _cargas_extra    # gravidade; aviso das tabelas não lidas
     _cargas_extra(m, T, rf, aviso)
+    from nucleo.sap.pressao_area import ler as _pressao             # erros-39: pressão de superfície (Joint Pattern)
+    _pressao(m, T, rj, aviso, fF / fL ** 2)
     _cargas_geradas(m, T, rj, rf)
 
     casos_e_combinacoes(m, T, fL, aviso)

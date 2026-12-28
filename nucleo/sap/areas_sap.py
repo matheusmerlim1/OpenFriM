@@ -5,7 +5,7 @@ from nucleo import areas as AR
 from nucleo.modelo import Modelo
 from nucleo.sap.modelo_sap import ModeloSAP, Padrao
 from nucleo.sap import areas_sap_bordas as _AB
-from nucleo.sap.constantes import DIRECOES, GRAVIDADE, SAP_PARA_MASTAN
+from nucleo.sap.constantes import GRAVIDADE, SAP_PARA_MASTAN
 
 
 # bordas e repartição da carga: em nucleo/sap/areas_sap_bordas (rodada 21); os mesmos nomes aqui
@@ -66,17 +66,12 @@ def _cargas_de_area(m: ModeloSAP, T: dict, modo: str, rj=None, f_area: float = 1
         w = float(r["UnifLoad"]) * (1.0 if r.get("_convertida") else f_area)
         nome = str(r.get("Dir", "Gravity"))
         e1, e2, e3 = eixos_area(cantos, ang.get(str(r["Area"]), 0.0))
-        if nome in DIRECOES:
-            dirg = DIRECOES[nome]
-        elif nome in ("1", "2", "3"):
-            dirg = {"1": e1, "2": e2, "3": e3}[nome]
-        else:
-            proj = {"Grav Proj": GRAVIDADE, "X Proj": DIRECOES["X"], "Y Proj": DIRECOES["Y"], "Z Proj": DIRECOES["Z"]}
-            if nome not in proj:
-                aviso(f"carga de área na direção '{nome}' ignorada")
-                continue
-            dirg = proj[nome]
-            w *= abs(e3 @ dirg)                       # por área projetada → por área real
+        from nucleo.sap.areas_terceiros import direcao      # erros-39: Dir=3 lido como 3.0 também
+        x = direcao(nome, cantos, ang.get(str(r["Area"]), 0.0))
+        if x is None:
+            aviso(f"carga de área na direção '{nome}' ignorada")
+            continue
+        dirg, w = np.asarray(x[0], float), w * x[1]         # projetada: por área projetada → por área real
         pad = m.padroes[r["LoadPat"]]
         if tipo == "One way":
             perfis = _um_sentido(cantos, e1, e2, w)
@@ -95,7 +90,7 @@ def _cargas_de_area(m: ModeloSAP, T: dict, modo: str, rj=None, f_area: float = 1
                 _aplicar_borda(m, pad, dirg, pa, pb, perfil, (nos[k], nos[(k + 1) % len(nos)]), modo, aviso, geo)
 
 
-def _areas_nativas(m: ModeloSAP, T: dict, rj, fF: float = 1.0, fL: float = 1.0) -> None:
+def _areas_nativas(m: ModeloSAP, T: dict, rj, fF: float = 1.0, fL: float = 1.0, aviso=lambda t: None) -> None:
     """Áreas gravadas por escrever_s2k: seções (tipo do programa), conectividade, seção de cada área e cargas."""
     for r in T.get("OPENSEES INTERFACE - SECOES DE AREA", []):
         mat = str(r.get("Material", "-"))
@@ -126,16 +121,19 @@ def _areas_nativas(m: ModeloSAP, T: dict, rj, fF: float = 1.0, fL: float = 1.0) 
         ra[nome] = k
         m.areas[k] = {"nos": [rj(j) for j in js], "secao": secao.get(nome, ""),
                       **extra.get(nome, {})}
+    from nucleo.sap.areas_terceiros import direcao                  # erros-39: eixos locais e projetadas também
+    ang = {str(r["Area"]): float(r.get("Angle", 0.0) or 0.0) for r in T.get("AREA LOCAL AXES ASSIGNMENTS 1 - TYPICAL", [])}
     for tab in ("AREA LOADS - UNIFORM TO FRAME", "AREA LOADS - UNIFORM"):
         for r in T.get(tab, []):
             k = ra.get(str(r["Area"]))
             if k is None or r["LoadPat"] not in m.padroes:
                 continue
-            d = str(r.get("Dir", "Gravity"))
-            v = GRAVIDADE if d == "Gravity" else DIRECOES.get(d)
-            if v is None:
+            x = direcao(str(r.get("Dir", "Gravity")), AR.cantos(m, k), ang.get(str(r["Area"]), 0.0))
+            if x is None:
+                aviso(f"carga de área na direção '{r.get('Dir')}' ignorada")
                 continue
-            m.padroes[r["LoadPat"]].areas.append(AR.CargaArea(k, np.array(v, float), float(r["UnifLoad"]) * fF / fL ** 2))
+            m.padroes[r["LoadPat"]].areas.append(AR.CargaArea(k, np.array(x[0], float),
+                                                              float(r["UnifLoad"]) * x[1] * fF / fL ** 2))
 
 
 FINAS = ("Shell-Thin", "Plate-Thin")     # flexão DKQ como o SAP2000 (nucleo/casca_dkq, erros-35)
@@ -162,6 +160,9 @@ def _cargas_area_analise(m: ModeloSAP, casos, cargas_barra: dict, nodais: dict, 
             tipo = _tipo_area(m, a)
             w = np.asarray(ca.direcao, float) * ca.q * fc
             if tipo in AR.COM_RIGIDEZ:
+                if getattr(ca, "fatores", None) or str(getattr(ca, "face", None) or "").isdigit():   # erros-39
+                    from nucleo.sap.pressao_area import vetor
+                    w = vetor(m, ca, fc)
                 casca[ca.area] = casca.get(ca.area, np.zeros(3)) + w
                 continue
             if geo is None:

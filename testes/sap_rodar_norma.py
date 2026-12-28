@@ -59,7 +59,8 @@ def validar(s2k, liberar: tuple = ()) -> dict:
               if "ficam só para gravar" not in a            # envoltória: limite do programa, o SAP2000 a lê
               and not a.startswith("sobrescritas do dimensionamento")    # erros-29: o SAP2000 as lê (NAO_TESTADAS)
               and not a.startswith("carga de área")       # erros-32: aproximação do programa, não do arquivo
-              and "SEM verificação de norma" not in a]    # erros-33: limite do programa (o SAP2000 verifica)
+              and "SEM verificação de norma" not in a    # erros-33: limite do programa (o SAP2000 verifica)
+              and "entram como soma dos padrões" not in a]   # erros-39: o SAP2000 lê o NonStatic (InitialCond)
     erros += [f"modelo: {e}" for e in validar_modelo(m)]
     from nucleo.liberacoes_instaveis import barras as instaveis      # o SAP2000 recusa ao ler (janela modal)
     erros += [f"liberação instável na barra {f}: {', '.join(c)}" for f, c in instaveis(m).items()]

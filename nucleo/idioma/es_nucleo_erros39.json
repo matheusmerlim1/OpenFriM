@@ -1,0 +1,8 @@
+{
+ "modelos": {
+  "{} pressão(ões) de superfície em face desconhecida ignorada(s)": "{0} presión(es) de superficie en cara desconocida ignorada(s)",
+  "{} pressão(ões) de superfície em área sem rigidez ignorada(s) (o SAP2000 não as leva às barras)": "{0} presión(es) de superficie en área sin rigidez ignorada(s) (SAP2000 no las lleva a las barras)",
+  "{} caso(s) linear(es) com a rigidez do fim de um caso não linear ({}): o programa usa a rigidez da análise escolhida, sem a do caso inicial": "{0} caso(s) lineal(es) con la rigidez del final de un caso no lineal ({1}): el programa usa la rigidez del análisis elegido, sin la del caso inicial",
+  "caso {}: condição inicial '{}' não existe (ignorada)": "caso {0}: condición inicial '{1}' no existe (ignorada)"
+ }
+}

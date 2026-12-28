@@ -110,23 +110,36 @@ def separar(m, T: dict, nos: dict, rj, fF: float, fL: float, aviso) -> dict:
 
 
 def _cargas(m, T: dict, num: dict, ang: dict, f_area: float, aviso) -> None:
-    from nucleo.sap.areas_sap_bordas import eixos_area
     for r in T.get("AREA LOADS - UNIFORM", []):
         a = str(r.get("Area"))
         if a not in num or r.get("LoadPat") not in m.padroes:
             continue
         k = num[a]
-        e1, e2, e3 = eixos_area([m.juntas[j] for j in m.areas[k]["nos"]], ang.get(a, 0.0))
         d, q = str(r.get("Dir", "Gravity")), float(r.get("UnifLoad", 0.0) or 0.0) * f_area
-        if d in DIRECOES:
-            v = DIRECOES[d]
-        elif d in ("1", "2", "3"):
-            v = {"1": e1, "2": e2, "3": e3}[d]
-        elif d in ("Grav Proj", "X Proj", "Y Proj", "Z Proj"):
-            v = GRAVIDADE if d == "Grav Proj" else DIRECOES[d[0]]
-            q *= abs(float(e3 @ v))                       # por área projetada → por área real
-        else:
+        x = direcao(d, [m.juntas[j] for j in m.areas[k]["nos"]], ang.get(a, 0.0))
+        if x is None:
             aviso(f"carga de área na direção '{d}' ignorada")
             continue
-        if q:
-            m.padroes[r["LoadPat"]].areas.append(AR.CargaArea(k, np.array(v, float), q))
+        if q * x[1]:
+            m.padroes[r["LoadPat"]].areas.append(AR.CargaArea(k, np.array(x[0], float), q * x[1]))
+
+
+def direcao(d: str, P, ang: float = 0.0):
+    """(vetor unitário global, fator da carga) da direção Dir do SAP2000 na área de cantos P: X/Y/Z/Gravity,
+    eixos locais 1/2/3 (com o ângulo da área) e as projetadas (por área projetada → por área real); None = outra."""
+    from nucleo.sap.areas_sap_bordas import eixos_area
+    try:                                       # o leitor dá Dir=3 como 3.0 (erros-39: era ignorada)
+        d = str(int(float(d)))
+    except ValueError:
+        pass
+    if d == "Gravity":
+        return GRAVIDADE, 1.0
+    if d in DIRECOES:
+        return DIRECOES[d], 1.0
+    e1, e2, e3 = eixos_area(P, ang)
+    if d in ("1", "2", "3"):
+        return {"1": e1, "2": e2, "3": e3}[d], 1.0
+    if d in ("Grav Proj", "X Proj", "Y Proj", "Z Proj"):
+        v = GRAVIDADE if d == "Grav Proj" else DIRECOES[d[0]]
+        return v, abs(float(e3 @ np.asarray(v, float)))
+    return None

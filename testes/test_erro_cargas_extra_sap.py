@@ -75,8 +75,10 @@ def test_avisos_das_tabelas_que_o_programa_nao_tem(tmp_path):
             "AREA STIFFNESS MODIFIERS": [{"Area": 1, "f11": 0.5, "f22": 1, "f12": 1, "m11": 0.7, "m22": 1, "m12": 1,
                                           "v13": 1, "v23": 1, "MassMod": 1, "WeightMod": 1}],
             "AREA LOADS - SURFACE PRESSURE": [{"Area": 1, "LoadPat": "DEAD", "Face": "Top", "Pressure": 0.001,
-                                               "JtPattern": "None"}]}
+                                               "JtPattern": "None"}],
+            "AREA LOADS - ROTATE": [{"Area": 1, "LoadPat": "DEAD", "AngVel": 1.0}]}
     m, _ = _com("grav", tmp_path, tabs)
     av = " | ".join(m.avisos)
-    assert "modificadores" in av and "AREA LOADS - SURFACE PRESSURE" in av
+    assert "modificadores" in av and "AREA LOADS - ROTATE" in av
+    assert "SURFACE PRESSURE" not in av                # erros-39: lida (testes/test_erro_pressao_area_sap)
     assert "temperatura" not in av                     # erros-35: lida (testes/test_erro_temp_area_sap)
