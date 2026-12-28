@@ -6,7 +6,9 @@ com o padrão G (gravidade forte nos nós do topo, para o P-Δ pesar). Casos: NL
 NL2 = LV (NonStatic, mesma não linearidade geométrica), LVC = LV (LinStatic), WC = W (LinStatic). Variantes:
 - "pd": sem limite, NL e NL2 com P-Δ (OpenFriM: análise "2a");
 - "lim": compressão 0 nas diagonais, sem P-Δ (OpenFriM: "1a");
-- "limpd": compressão 0 e P-Δ ("2a").
+- "limpd": compressão 0 e P-Δ ("2a");
+- "pdt": "pd" com a tolerância de convergência dos casos NL em 1e-8 pela OAPI (a padrão do SAP2000 é 1e-4: os
+  momentos pequenos dos pilares do "pd" ficam entre a 1ª e a 2ª ordem).
 Combinações: C1 = 1 × NL; CF = 1,5 × NL + 0,9 × LVC; CN = 1 × C1 + 1 × LVC (combinação dentro de combinação);
 C2 = 1 × NL + 1 × NL2 (dois não lineares); CW = 0,8 × NL + 1 × WC − 0,5 × LVC.
 Valores do SAP2000 26 em erros43_sap.json.
@@ -23,16 +25,16 @@ import numpy as np
 
 from nucleo.conversor_sap import Padrao
 
-VARIANTES = ("pd", "lim", "limpd")
+VARIANTES = ("pd", "lim", "limpd", "pdt")
 COMBOS = ("C1", "CF", "CN", "C2", "CW")
 ABERTURA = 120.0
-ANALISE = {"pd": "2a", "lim": "1a", "limpd": "2a"}
+ANALISE = {"pd": "2a", "lim": "1a", "limpd": "2a", "pdt": "2a"}
 
 
 def modelo(var: str):
     from testes.bateria_sap_erros42 import modelo as torre
     m = torre("pd" if var != "lim" else "nl0")
-    if var == "pd":
+    if var in ("pd", "pdt"):
         for b in m.barras.values():
             b.pop("limite", None)
     topo = sorted(m.juntas, key=lambda j: -m.juntas[j][2])[:4]
@@ -61,9 +63,13 @@ def _rodar(var: str) -> dict:
     from testes.usuarios.sap_comparar import converter
     with tempfile.TemporaryDirectory() as t:
         t = Path(t)
-        Tb = rodar(s2k(var, t), t / "out.json", "nenhum", "ASD", "+".join(COMBOS), "", "",
-                   json.dumps({"tabelas_modelo": ["FRAME TENSION AND COMPRESSION LIMITS",
-                                                  "CASE - STATIC 4 - NONLINEAR PARAMETERS"]}), abertura_s=ABERTURA)
+        ops = {"tabelas_modelo": ["FRAME TENSION AND COMPRESSION LIMITS", "CASE - STATIC 4 - NONLINEAR PARAMETERS"]}
+        if var == "pdt":
+            m = modelo(var)
+            ops["casos_nl"] = [{"nome": c, "pdelta": True, "tol": 1e-8, "cargas": m.casos[c]["cargas"]}
+                               for c in ("NL", "NL2")]
+        Tb = rodar(s2k(var, t), t / "out.json", "nenhum", "ASD", "+".join(COMBOS), "", "", json.dumps(ops),
+                   abertura_s=ABERTURA)
     r = converter({"JOINT REACTIONS": Tb["REACOES"], "JOINT DISPLACEMENTS": Tb["DESLOC"],
                    "ELEMENT FORCES - FRAMES": Tb["FORCAS"]}, list(COMBOS))
     out = {k: r[k] for k in ("reacoes", "desloc", "pontas")}

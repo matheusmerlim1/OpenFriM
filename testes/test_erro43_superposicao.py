@@ -23,7 +23,7 @@ def _pior(of: dict, sap: dict, grandeza: str, combo: str, comp=slice(None)) -> f
     return float((np.abs(a - b) / np.maximum(np.abs(b).max(axis=0), 1e-9)).max())
 
 
-@pytest.mark.parametrize("var", ["lim", "limpd"])
+@pytest.mark.parametrize("var", ["lim", "limpd", "pdt"])
 def test_soma_dos_casos_igual_ao_sap(var, tmp_path):
     of, sap = resultados_of(var, tmp_path), SAP[var]
     for c in COMBOS:
@@ -36,8 +36,9 @@ def test_soma_dos_casos_igual_ao_sap(var, tmp_path):
 
 
 def test_pdelta_sem_limite(tmp_path):
-    """P-Δ sem limite: reações e deslocamentos iguais; nos esforços fica o resíduo do caso NL sozinho (C1, sem
-    combinação: momentos pequenos dos pilares, ~7 % da escala de 1,4 kN·m) — antes CW chegava a 21 %."""
+    """P-Δ sem limite com a tolerância PADRÃO do SAP2000 (1e-4): reações e deslocamentos iguais; nos esforços fica o
+    resíduo do caso NL sozinho (C1: momentos pequenos dos pilares, ~7 % da escala de 1,4 kN·m, entre a 1ª e a 2ª
+    ordem) — é a convergência do SAP2000: com 1e-8 ("pdt") dá 0,00 %. Antes CW chegava a 21 %."""
     of, sap = resultados_of("pd", tmp_path), SAP["pd"]
     c1 = _pior(of, sap, "pontas", "C1")
     for c in COMBOS:
