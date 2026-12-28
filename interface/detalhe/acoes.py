@@ -1,0 +1,179 @@
+"""Edições do detalhamento (todas desfazíveis, pelo EditorDetalhe.editar): o que o arrastar, o duplo clique, o
+Delete e os botões da faixa fazem no estado de edição (nucleo/detalhe/estado)."""
+from __future__ import annotations
+
+from nucleo import idioma as I
+from nucleo.detalhe import formatos as F
+
+
+def _id_nota(e: dict) -> int:
+    return 1 + max([int(n.get("id", 0)) for n in e["notas"]] + [0])
+
+
+def _id_balao(e: dict) -> int:
+    return 1 + max([int(b.get("id", 0)) for b in e["baloes_usuario"]] + [0])
+
+
+def mover_vista(ed, vid: str, centro):
+    ed.editar(I.t("Mover vista"), lambda e: e["vistas"].setdefault(vid, {}).update(pos=[float(centro[0]),
+                                                                                        float(centro[1])]))
+
+
+def escala_vista(ed, vid: str, n: float | None):
+    def f(e):
+        v = e["vistas"].setdefault(vid, {})
+        if n:
+            v["escala"] = float(n)
+        else:
+            v.pop("escala", None)
+    ed.editar(I.t("Escala da vista"), f)
+
+
+def afastar_cota(ed, cid: str, lado: float):
+    ed.editar(I.t("Mover cota"), lambda e: e["cotas"].setdefault(cid, {}).update(lado=float(lado)))
+
+
+def texto_cota(ed, cid: str, texto: str):
+    def f(e):
+        c = e["cotas"].setdefault(cid, {})
+        if texto.strip():
+            c["texto"] = texto.strip()
+        else:
+            c.pop("texto", None)
+    ed.editar(I.t("Texto da cota"), f)
+
+
+def mover_balao(ed, bid: str, pos):
+    pos = [float(pos[0]), float(pos[1])]
+
+    def f(e):
+        if bid.startswith("u:"):
+            for b in e["baloes_usuario"]:
+                if "u:" + str(b.get("id")) == bid:
+                    b["pos"] = pos
+        else:
+            e["baloes"].setdefault(bid[2:], {})["pos"] = pos
+    ed.editar(I.t("Mover balão"), f)
+
+
+def balao_usuario(ed, vista: str, barra, pos):
+    def f(e):
+        e["baloes_usuario"].append({"id": _id_balao(e), "vista": vista, "barra": barra,
+                                    "pos": [float(pos[0]), float(pos[1])]})
+    ed.editar(I.t("Balão"), f)
+
+
+def nova_nota(ed, folha: int, pos, texto: str):
+    if not str(texto).strip():
+        return
+    ed.editar(I.t("Nota"), lambda e: e["notas"].append({"id": _id_nota(e), "folha": int(folha),
+                                                        "pos": [float(pos[0]), float(pos[1])], "texto": texto}))
+
+
+def _nota(e, nid):
+    return next((n for n in e["notas"] if "nota:" + str(n.get("id")) == nid), None)
+
+
+def mover_nota(ed, nid: str, pos):
+    ed.editar(I.t("Mover nota"), lambda e: (_nota(e, nid) or {}).update(pos=[float(pos[0]), float(pos[1])]))
+
+
+def texto_nota(ed, nid: str, texto: str):
+    def f(e):
+        n = _nota(e, nid)
+        if n is None:
+            return
+        if texto.strip():
+            n["texto"] = texto
+        else:
+            e["notas"].remove(n)
+    ed.editar(I.t("Texto da nota"), f)
+
+
+def campo(ed, chave: str, texto: str):
+    def f(e):
+        if str(texto).strip():
+            e["carimbo"][chave] = str(texto).strip()
+        else:
+            e["carimbo"].pop(chave, None)
+    ed.editar(I.t("Carimbo"), f)
+
+
+def formato(ed, fmt: str):
+    if fmt in F.FORMATOS:
+        ed.editar(I.t("Formato da folha"), lambda e: e.update(formato=fmt))
+
+
+def ocultar(ed, itens):
+    """Delete: cota e balão automático ficam ocultos (Mostrar ocultos traz de volta); balão do usuário e nota saem."""
+    alvo = [(it.tipo, it.g.id, dict(it.dados)) for it in itens if it.tipo in ("cota", "balao", "nota")]
+    if not alvo:
+        return
+
+    def f(e):
+        for tp, gid, d in alvo:
+            if tp == "cota":
+                e["cotas"].setdefault(d["id"], {})["oculta"] = True
+            elif tp == "balao" and d.get("usuario"):
+                e["baloes_usuario"] = [b for b in e["baloes_usuario"] if "u:" + str(b.get("id")) != d["id"]]
+            elif tp == "balao":
+                e["baloes"].setdefault(d["chave"], {})["oculto"] = True
+            elif tp == "nota":
+                n = _nota(e, gid)
+                if n is not None:
+                    e["notas"].remove(n)
+    ed.editar(I.t("Apagar"), f)
+
+
+def mostrar_ocultos(ed):
+    def f(e):
+        for c in e["cotas"].values():
+            c["oculta"] = False
+        for b in e["baloes"].values():
+            b.pop("oculto", None)
+    ed.editar(I.t("Mostrar ocultos"), f)
+
+
+def automatico(ed):
+    """Gerar automático: volta a folha ao automático (posições, escalas, cotas e balões), mantendo o carimbo, as
+    notas e os balões colocados pelo usuário."""
+    def f(e):
+        e["vistas"], e["cotas"], e["baloes"] = {}, {}, {}
+    ed.editar(I.t("Gerar automático"), f)
+
+
+# ---- avisos da cena -----------------------------------------------------------------------------------------
+def soltou(ed, it):
+    d = it.dados
+    if it.tipo == "vista":
+        mover_vista(ed, d["id"], it.posicao_papel())
+    elif it.tipo == "cota":
+        afastar_cota(ed, d["id"], d["lado"])
+    elif it.tipo == "balao":
+        mover_balao(ed, d["id"], d["pos"])
+    elif it.tipo == "nota":
+        mover_nota(ed, it.g.id, it.posicao_papel())
+
+
+def duplo(ed, it):
+    d = it.dados
+    if it.tipo == "campo":
+        if d["chave"] == "responsavel":
+            return
+        k = d["chave"]
+        t = ed.texto(I.t("Carimbo"), I.t(F.CAMPOS[k]), ed.des.folhas[ed.k].campos.get(k, ""))
+        if t is not None:
+            campo(ed, k, t)
+    elif it.tipo == "cota":
+        t = ed.texto(I.t("Texto da cota"), I.t("Texto (vazio = a medida)"), d["texto"])
+        if t is not None:
+            texto_cota(ed, d["id"], "" if t.strip() == d.get("auto") else t)
+    elif it.tipo == "nota":
+        t = ed.texto(I.t("Nota"), I.t("Texto (vazio = apagar)"), d.get("texto", ""))
+        if t is not None:
+            texto_nota(ed, it.g.id, t)
+    elif it.tipo == "vista":
+        t = ed.texto(I.t("Escala da vista"), I.t("Escala (ex.: 1:50; vazio = automática)"),
+                     F.escala_texto(d["escala"]))
+        if t is not None:
+            escala_vista(ed, d["id"], F.ler_escala(t) if t.strip() else None)

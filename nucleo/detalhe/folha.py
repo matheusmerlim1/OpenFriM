@@ -186,16 +186,33 @@ def _campos(m, est: dict, pref: dict, lista, n_folha: int, total: int, escala: f
     return out
 
 
+def chave_modelo(m) -> int:
+    """Muda quando a geometria, as seções ou os materiais mudam (o que as vistas e a lista usam)."""
+    bs = tuple((f, b["i"], b["j"], b.get("secao"), b.get("ang"), b.get("cardinal")) for f, b in sorted(m.barras.items()))
+    js = tuple((n, tuple(map(float, p))) for n, p in sorted(m.juntas.items()))
+    return hash((bs, js, repr(sorted(m.secoes.items(), key=lambda kv: kv[0])), repr(m.materiais)))
+
+
+def _do_modelo(m, cache):
+    if cache is None:
+        return P.vistas(m), lista_corte(m)
+    ch = chave_modelo(m)
+    if cache.get("chave") != ch:
+        cache.clear()
+        cache.update(chave=ch, geos=P.vistas(m), lista=lista_corte(m))
+    return cache["geos"], cache["lista"]
+
+
 def gerar(m, est: dict | None = None, pref: dict | None = None, nome_conjunto: str = "",
-          assinatura: dict | None = None) -> Desenho:
+          assinatura: dict | None = None, cache: dict | None = None) -> Desenho:
     """Folhas do modelo com as edições do estado (None = o do modelo). assinatura = {"png", "nome", "crea"} da
     assinatura protegida (nucleo/assinatura_senha.para_impressao, depois da senha): vai no campo Responsável técnico
-    do carimbo; None = o campo sai em branco (só a linha)."""
+    do carimbo; None = o campo sai em branco (só a linha). cache = {} guardado por quem chama (editor): vistas e lista
+    refeitas só quando o modelo muda (chave_modelo)."""
     est = E.normalizar(E.do_modelo(m) if est is None else est)
     pref = E.prefs() if pref is None else pref
     fmt = est["formato"] if est["formato"] in F.FORMATOS else F.PADRAO
-    geos = P.vistas(m)
-    lista = lista_corte(m)
+    geos, lista = _do_modelo(m, cache)
     cab = [I.t(c) for c in COLUNAS]
     linhas = lista.linhas()
     ws = T.larguras(cab, linhas)

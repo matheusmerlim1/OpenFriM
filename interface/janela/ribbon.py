@@ -233,6 +233,8 @@ class RibbonMixin(PaineisMixin):
             p.grande(c("norma", _n, lambda n=_n: self.abrir_referencia(n),
                        f"{_NORMAS[_n]['titulo']}: fatores, equações e o passo a passo da barra mais solicitada"))
         # EN 12811-1 (norma de andaime) foi para a aba 3, grupo Norma (23/dez); a janela de referência lista todas
+        from interface.detalhe.aba import aba_detalhamento
+        aba_detalhamento(self, cm, c)                          # 9) DETALHAMENTO: folhas de desenho (28/dez)
         tr = QToolBar("CommandManager", objectName="command_manager")
         tr.setMovable(False)
         tr.addWidget(cm)
