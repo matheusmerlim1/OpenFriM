@@ -268,7 +268,7 @@ def atualizar(velho, novo, tol: float = 5.0, resumo: dict | None = None, perfis_
     novo.casos = {**novo.casos, **copy.deepcopy(velho.casos)}
     if getattr(velho, "massa", None):
         novo.massa = copy.deepcopy(velho.massa)
-    for nome in ("preferencias_aco", "verificacao", "cores", "titulos_vista"):
+    for nome in ("preferencias_aco", "verificacao", "cores", "titulos_vista", "detalhamento"):
         if getattr(velho, nome, None):
             setattr(novo, nome, copy.deepcopy(getattr(velho, nome)))
     novo.materiais.update({k: copy.deepcopy(v) for k, v in velho.materiais.items() if k not in novo.materiais})

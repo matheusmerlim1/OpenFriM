@@ -1,0 +1,222 @@
+"""Primitivas de desenho das folhas (linhas, textos, círculos, polígonos, imagem), em grupos — a mesma descrição
+serve à tela (interface/detalhe), ao PDF e ao DXF (nucleo/detalhe/dxf.py).
+
+Grupo = o que se edita junto: moldura, carimbo, cada campo do carimbo, cada bloco da tabela, cada vista (com as
+linhas das barras e o título) e, filhos da vista (movem com ela), cada cota e cada balão; notas soltas na folha.
+Coordenadas das primitivas relativas à âncora do grupo; âncora relativa à do pai (vista) ou à folha.
+Primitivas: ("l", x1, y1, x2, y2, espessura) · ("ls", array (k, 2, 2), espessura) · ("t", x, y, altura, texto,
+alinhamento "hv" (h: e/c/d, v: b/m), ângulo) · ("c", x, y, raio, espessura) · ("p", [(x, y)…], cheio) ·
+("img", x, y, w, h, caminho ou bytes PNG)."""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+
+from nucleo import idioma as I
+from nucleo.detalhe import baloes as B, formatos as F, tabela as T
+
+FINA, MEDIA, GROSSA = 0.13, 0.25, 0.5
+H_COTA = 2.5
+SETA = 2.5
+VERMELHO = "#c62828"
+CAMADAS = ("MOLDURA", "CARIMBO", "VISTAS", "COTAS", "BALOES", "TABELA", "TEXTO")
+
+
+@dataclass
+class Grupo:
+    id: str
+    camada: str
+    ancora: tuple
+    prims: list
+    tipo: str = "fixo"                    # fixo, vista, cota, balao, nota, campo, tabela
+    pai: str | None = None
+    dados: dict = field(default_factory=dict)
+    cor: str | None = None
+
+
+def _seta(x, y, dx, dy) -> tuple:
+    """Seta cheia com a ponta em (x, y) apontando para (dx, dy)."""
+    n = math.hypot(dx, dy) or 1.0
+    ux, uy = dx / n, dy / n
+    bx, by = x - ux * SETA, y - uy * SETA
+    return ("p", [(x, y), (bx - uy * 0.45, by + ux * 0.45), (bx + uy * 0.45, by - ux * 0.45)], True)
+
+
+def prims_cota(c: dict, hw: float, hh: float, escala: float, cx: float, cy: float) -> list:
+    """Cota automática (h: horizontal embaixo da vista; v: vertical à esquerda; el: elevação à direita), no papel
+    relativo ao centro da vista."""
+    lado, t = float(c["lado"]), c["texto"]
+    if c["tipo"] == "el":
+        y = (c["a"] - cy) / escala
+        x1 = hw + lado
+        return [("l", hw + 1.0, y, x1 + 18.0, y, FINA),
+                ("p", [(x1 + 1.5, y + 2.6), (x1 + 4.5, y + 2.6), (x1 + 3.0, y)], False),
+                ("t", x1 + 6.0, y + 0.8, H_COTA, t, "eb", 0.0)]
+    if c["tipo"] == "v":
+        a, b = (c["a"] - cy) / escala, (c["b"] - cy) / escala
+        pos = -hw - lado
+    else:
+        a, b = (c["a"] - cx) / escala, (c["b"] - cx) / escala
+        pos = -hh - lado
+    out = []
+    fora = abs(b - a) < 2.4 * SETA
+    for v, s in ((a, -1.0), (b, 1.0)):
+        sd = -s if fora else s
+        if c["tipo"] == "h":
+            out += [("l", v, -hh - 1.0, v, pos - 1.5, FINA), _seta(v, pos, sd, 0.0)]
+        else:
+            out += [("l", -hw - 1.0, v, pos - 1.5, v, FINA), _seta(pos, v, 0.0, sd)]
+    if c["tipo"] == "h":
+        out += [("l", a, pos, b, pos, FINA), ("t", (a + b) / 2, pos + 0.7, H_COTA, t, "cb", 0.0)]
+    else:
+        out += [("l", pos, a, pos, b, FINA), ("t", pos - 0.7, (a + b) / 2, H_COTA, t, "cb", 90.0)]
+    return out
+
+
+def prims_balao(b: dict) -> list:
+    px, py = b["ponta"]
+    x, y = b["pos"]
+    r = B.D_BALAO / 2
+    d = math.hypot(x - px, y - py)
+    out = [("p", [(px + 0.6 * math.cos(k * math.pi / 4), py + 0.6 * math.sin(k * math.pi / 4)) for k in range(8)],
+            True)]
+    if d > r:
+        out.append(("l", px, py, x - (x - px) * r / d, y - (y - py) * r / d, FINA))
+    num = "?" if b.get("orfao") or b.get("numero") is None else str(b["numero"])
+    return out + [("c", x, y, r, MEDIA), ("t", x, y, B.H_TXT, num, "cm", 0.0)]
+
+
+def prims_nota(texto: str, h: float = 3.5) -> list:
+    return [("t", 0.0, -k * h * 1.5, h, s, "eb", 0.0) for k, s in enumerate(str(texto).split("\n"))]
+
+
+def prims_responsavel(w: float, h: float, ass: dict | None) -> list:
+    """Campo do responsável técnico: a assinatura (imagem) sobre a linha e, embaixo, nome e registro centralizados
+    (o que vier preenchido). Sem assinatura (sem a senha): só a linha em branco."""
+    linha = 11.0
+    out = [("l", 5.0, linha, w - 5.0, linha, FINA)]
+    if not ass:
+        return out
+    if ass.get("png"):
+        out.append(("img", 5.0, linha + 0.5, w - 10.0, h - linha - 4.0, ass["png"]))
+    if ass.get("nome"):
+        out.append(("t", w / 2, linha - 3.5, 2.2, str(ass["nome"]), "cm", 0.0))
+    if ass.get("crea"):
+        crea = str(ass["crea"]).strip()
+        out.append(("t", w / 2, linha - 7.0, 2.0, crea if crea.upper().startswith("CREA") else "CREA " + crea,
+                     "cm", 0.0))
+    return out
+
+
+def _moldura(fmt: str) -> list:
+    W, H = F.tamanho(fmt)
+    r = F.moldura(fmt)
+    nc, nl = F.zonas(fmt)
+    out = [("l", 0, 0, W, 0, FINA), ("l", W, 0, W, H, FINA), ("l", W, H, 0, H, FINA), ("l", 0, H, 0, 0, FINA),
+           ("l", r.x, r.y, r.x2, r.y, GROSSA), ("l", r.x2, r.y, r.x2, r.y2, GROSSA),
+           ("l", r.x2, r.y2, r.x, r.y2, GROSSA), ("l", r.x, r.y2, r.x, r.y, GROSSA)]
+    m = F.margens(fmt)[1]
+    for k in range(nc):
+        x = r.x + (k + 0.5) * r.w / nc
+        out += [("t", x, r.y2 + m / 2, 2.5, str(k + 1), "cm", 0.0), ("t", x, r.y - m / 2, 2.5, str(k + 1), "cm", 0.0)]
+        if k:
+            xs = r.x + k * r.w / nc
+            out += [("l", xs, r.y2, xs, r.y2 + m * 0.6, FINA), ("l", xs, r.y, xs, r.y - m * 0.6, FINA)]
+    for k in range(nl):
+        y = r.y2 - (k + 0.5) * r.h / nl
+        le = chr(ord("A") + k)
+        out += [("t", r.x - 4, y, 2.5, le, "cm", 0.0), ("t", r.x2 + m / 2, y, 2.5, le, "cm", 0.0)]
+    return out
+
+
+def _carimbo(fo) -> list[Grupo]:
+    c = F.carimbo(fo.formato)
+    gr = [("l", c.x, c.y2, c.x2, c.y2, GROSSA), ("l", c.x, c.y, c.x, c.y2, GROSSA)]
+    out = []
+    for k, r in F.celulas_carimbo(fo.formato):
+        gr += [("l", r.x, r.y, r.x2, r.y, FINA), ("l", r.x2, r.y, r.x2, r.y2, FINA), ("l", r.x, r.y2, r.x2, r.y2, FINA),
+               ("l", r.x, r.y, r.x, r.y2, FINA)]
+        h = 3.5 if k in ("titulo", "projeto") else 2.0 if k.endswith("_data") else 2.5
+        rot = [("t", 1.0, r.h - 0.8 - 1.6, 1.6, I.t(F.CAMPOS[k]).upper(), "eb", 0.0)]
+        pr = rot + (prims_responsavel(r.w, r.h, fo.assinatura) if k == "responsavel" else
+                    [("t", 1.5, (r.h - 2.6) / 2, h, fo.campos.get(k, ""), "em", 0.0)])
+        out.append(Grupo("campo:" + k, "CARIMBO", (r.x, r.y), pr, "campo", dados={"chave": k, "w": r.w, "h": r.h}))
+    return [Grupo("carimbo", "CARIMBO", (0.0, 0.0), gr)] + out
+
+
+def _tabela(fo, des) -> list[Grupo]:
+    out = []
+    ws = des.larguras
+    xs = [0.0]
+    for w in ws:
+        xs.append(xs[-1] + w)
+    for k, bl in enumerate(fo.blocos):
+        r = bl.ret
+        n = bl.fim - bl.ini
+        pr = [("l", 0, 0, r.w, 0, MEDIA), ("l", 0, r.h, r.w, r.h, MEDIA)]
+        pr += [("l", x, 0, x, r.h, FINA) for x in xs]
+        pr += [("l", 0, k2 * T.H_LIN, r.w, k2 * T.H_LIN, FINA) for k2 in range(1, n + 1)]
+        for x, w, s in zip(xs, ws, des.cabecalho):
+            pr.append(("t", x + w / 2, r.h - T.H_CAB / 2, T.H_TXT, s, "cm", 0.0))
+        for i in range(n):
+            lin = des.linhas[bl.ini + i]
+            y = r.h - T.H_CAB - (i + 0.5) * T.H_LIN
+            for c, (x, w, s) in enumerate(zip(xs, ws, lin)):
+                pr.append(("t", x + T.PAD, y, T.H_TXT, s, "em", 0.0) if c == 2 else
+                          ("t", x + w / 2, y, T.H_TXT, s, "cm", 0.0))
+        out.append(Grupo(f"tabela:{k}", "TABELA", (r.x, r.y), pr, "tabela"))
+    return out
+
+
+def titulo_vista(v) -> list:
+    hw, hh = v.meia
+    esc = f"{I.t('Escala')} {F.escala_texto(v.escala)}"
+    if v.nome == "iso":
+        y = -hh - B.AFAST - 9.0
+        return [("t", 0.0, y, 5.0, v.titulo, "cb", 0.0), ("t", 0.0, y - 4.5, 2.5, esc, "cb", 0.0)]
+    return [("t", 0.0, -hh - 24.0, 3.5, v.titulo, "cb", 0.0), ("t", 0.0, -hh - 28.0, 2.5, esc, "cb", 0.0)]
+
+
+def _vista(v) -> list[Grupo]:
+    hw, hh = v.meia
+    n = v.escala
+    eixos = (v.geo.eixos - [v.cx, v.cy]) / n
+    cont = (v.geo.contorno - [v.cx, v.cy]) / n
+    gid = "vista:" + v.id
+    g = [Grupo(gid, "VISTAS", v.centro, [("ls", eixos, FINA), ("ls", cont, MEDIA)] + titulo_vista(v), "vista",
+               dados={"id": v.id, "nome": v.nome, "escala": n})]
+    for c in v.cotas:
+        if not c.get("oculta"):
+            g.append(Grupo("cota:" + c["id"], "COTAS", (0.0, 0.0), prims_cota(c, hw, hh, n, v.cx, v.cy), "cota",
+                           gid, dados=dict(c, hw=hw, hh=hh, escala=n, cx=v.cx, cy=v.cy)))
+    for b in v.baloes:
+        if not b.get("oculto"):
+            g.append(Grupo("balao:" + b["id"], "BALOES", (0.0, 0.0), prims_balao(b), "balao", gid, dados=dict(b),
+                           cor=VERMELHO if b.get("orfao") else None))
+    return g
+
+
+def grupos(des, k: int) -> list[Grupo]:
+    """Grupos da folha k (0 = folha 1), na ordem de desenho."""
+    fo = des.folhas[k]
+    out = [Grupo("moldura", "MOLDURA", (0.0, 0.0), _moldura(fo.formato))] + _carimbo(fo) + _tabela(fo, des)
+    if fo.tipo == "lista":
+        r = F.moldura(fo.formato)
+        out.append(Grupo("titulo_lista", "TEXTO", (r.x + T.FOLGA, r.y2 - T.FOLGA - 4),
+                         [("t", 0, 0, 3.5, I.t("LISTA DE CORTE (continuação)"), "eb", 0.0)]))
+    for v in fo.vistas:
+        out += _vista(v)
+    for nt in fo.notas:
+        p = nt.get("pos") or (50.0, 50.0)
+        out.append(Grupo("nota:" + str(nt.get("id")), "TEXTO", (float(p[0]), float(p[1])),
+                         prims_nota(nt.get("texto", "")), "nota", dados=dict(nt)))
+    return out
+
+
+def absolutas(gs: list[Grupo]):
+    """(grupo, deslocamento absoluto da âncora) de cada grupo, somando a âncora do pai."""
+    anc = {}
+    for g in gs:
+        base = anc.get(g.pai, (0.0, 0.0)) if g.pai else (0.0, 0.0)
+        anc[g.id] = (base[0] + g.ancora[0], base[1] + g.ancora[1])
+        yield g, anc[g.id]

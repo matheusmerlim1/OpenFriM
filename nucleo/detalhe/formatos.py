@@ -1,0 +1,118 @@
+"""Formatos de folha (A1 a A4, paisagem), margens, zonas, carimbo e escalas padrão do detalhamento.
+
+Margens como a NBR 10068: 20 mm à esquerda (encadernação), 10 mm (A1/A2) ou 7 mm (A3/A4) nas demais. Zonas de
+referência (números em cima e embaixo, letras nas laterais) de ~50 mm. O carimbo fica no canto inferior direito da
+moldura; cada campo é uma célula com rótulo pequeno e o texto editável (chave em CAMPOS)."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+FORMATOS = {"A1": (841.0, 594.0), "A2": (594.0, 420.0), "A3": (420.0, 297.0), "A4": (297.0, 210.0)}
+PADRAO = "A3"
+ESCALAS = (1, 2, 5, 10, 20, 25, 50, 75, 100, 125, 200, 250, 500, 1000)   # 1:n que o usuário pode escolher
+AUTO = (10, 20, 25, 50, 75, 100, 125, 200, 250, 500, 1000)            # escolha automática (acima de 1:200: reserva)
+LARG_CARIMBO = 190.0
+ALT_CARIMBO = 42.0
+LARG_RESP = 60.0           # coluna da direita do carimbo: responsável técnico (assinatura, nome, registro)
+# campos do carimbo: chave → rótulo (o texto é o que o usuário escreve; folha/escala/peso saem da geração)
+CAMPOS = {"projeto": "Projeto", "titulo": "Título", "desenho": "Desenho nº", "rev": "Rev.", "escala": "Escala",
+          "folha": "Folha", "material": "Material", "peso": "Peso total",
+          "desenhado": "Desenhado", "desenhado_data": "Data", "verificado": "Verificado",
+          "verificado_data": "Data", "aprovado": "Aprovado", "aprovado_data": "Data",
+          "responsavel": "Responsável técnico"}
+AUTOMATICOS = ("escala", "folha", "peso")          # preenchidos pela geração (o usuário pode sobrescrever)
+
+
+@dataclass(frozen=True)
+class Ret:
+    """Retângulo no papel (x, y = canto inferior esquerdo)."""
+    x: float
+    y: float
+    w: float
+    h: float
+
+    @property
+    def x2(self) -> float:
+        return self.x + self.w
+
+    @property
+    def y2(self) -> float:
+        return self.y + self.h
+
+    def cruza(self, o: "Ret", folga: float = 0.0) -> bool:
+        return not (self.x2 + folga <= o.x or o.x2 + folga <= self.x or self.y2 + folga <= o.y
+                    or o.y2 + folga <= self.y)
+
+    def contem(self, o: "Ret", tol: float = 1e-6) -> bool:
+        return (o.x >= self.x - tol and o.y >= self.y - tol and o.x2 <= self.x2 + tol and o.y2 <= self.y2 + tol)
+
+
+def tamanho(formato: str) -> tuple[float, float]:
+    return FORMATOS.get(formato, FORMATOS[PADRAO])
+
+
+def margens(formato: str) -> tuple[float, float]:
+    """(esquerda, demais) em mm."""
+    return 20.0, (10.0 if formato in ("A1", "A2") else 7.0)
+
+
+def moldura(formato: str) -> Ret:
+    W, H = tamanho(formato)
+    e, m = margens(formato)
+    return Ret(e, m, W - e - m, H - 2 * m)
+
+
+def zonas(formato: str) -> tuple[int, int]:
+    """(colunas, linhas) das zonas de referência: ~50 mm cada, número par."""
+    r = moldura(formato)
+    return max(2, 2 * round(r.w / 100)), max(2, 2 * round(r.h / 100))
+
+
+def carimbo(formato: str) -> Ret:
+    r = moldura(formato)
+    return Ret(r.x2 - LARG_CARIMBO, r.y, LARG_CARIMBO, ALT_CARIMBO)
+
+
+def celulas_carimbo(formato: str) -> list[tuple[str, Ret]]:
+    """[(chave do campo, retângulo)] — à esquerda 5 linhas: projeto | título | desenho, rev., escala, folha |
+    material, peso | desenhado, verificado, aprovado (nome + data); à direita, a altura toda: responsável técnico."""
+    c = carimbo(formato)
+    x, y, w = c.x, c.y, c.w - LARG_RESP
+    h = c.h / 5
+    out = [("projeto", Ret(x, y + 4 * h, w, h)), ("titulo", Ret(x, y + 3 * h, w, h))]
+    for k, (a, b) in zip(("desenho", "rev", "escala", "folha"), ((0, 50), (50, 65), (65, 95), (95, 130))):
+        out.append((k, Ret(x + a, y + 2 * h, b - a, h)))
+    out += [("material", Ret(x, y + h, 85, h)), ("peso", Ret(x + 85, y + h, w - 85, h))]
+    p = w / 3
+    for k, a in zip(("desenhado", "verificado", "aprovado"), (0, p, 2 * p)):
+        out += [(k, Ret(x + a, y, p - 16, h)), (k + "_data", Ret(x + a + p - 16, y, 16, h))]
+    out.append(("responsavel", Ret(x + w, y, LARG_RESP, c.h)))
+    return out
+
+
+def escala_texto(n: float) -> str:
+    n = float(n)
+    return f"1:{int(n)}" if n >= 1 and abs(n - round(n)) < 1e-9 else f"{1 / n:g}:1" if n < 1 else f"1:{n:g}"
+
+
+def ler_escala(txt) -> float | None:
+    """"1:50" → 50; "2:1" → 0,5; número → ele; inválido → None."""
+    if isinstance(txt, (int, float)):
+        return float(txt) if txt > 0 else None
+    s = str(txt or "").replace(" ", "").replace(",", ".")
+    try:
+        if ":" in s:
+            a, b = (float(v) for v in s.split(":", 1))
+            return b / a if a > 0 and b > 0 else None
+        v = float(s)
+        return v if v > 0 else None
+    except ValueError:
+        return None
+
+
+def escala_que_cabe(larg_mod: float, alt_mod: float, larg_pap: float, alt_pap: float) -> float:
+    """Menor 1:n da lista padrão em que (larg_mod × alt_mod)/n cabe em larg_pap × alt_pap (mm)."""
+    for n in AUTO:
+        if larg_mod / n <= larg_pap and alt_mod / n <= alt_pap:
+            return float(n)
+    return float(max(AUTO[-1], larg_mod / max(larg_pap, 1.0), alt_mod / max(alt_pap, 1.0)))
