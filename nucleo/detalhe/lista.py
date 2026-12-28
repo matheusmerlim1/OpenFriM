@@ -1,0 +1,97 @@
+"""Lista de corte da folha de conjunto: a mesma da Lista de material (nucleo/lista_material: peças iguais — mesmo
+perfil, material e comprimento a menos de 1 mm — num item só), nas colunas da folha:
+Item | Qtd. | Título | Comprimento (mm) | Material | Massa (kg) (massa de UMA peça, como a lista do SOLIDWORKS) e uma
+linha de total com a massa de tudo (a mesma do carimbo).
+
+Cada item tem uma chave estável (perfil + comprimento, ou tipo + título) para os balões: se o modelo mudar e o item
+continuar existindo, o balão editado pelo usuário continua no mesmo item, mesmo que o número mude."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from nucleo import idioma as I
+
+COLUNAS = ("Item", "Qtd.", "Título", "Comprimento (mm)", "Material", "Massa (kg)")
+# rodapé da tabela: o SOLIDWORKS dá o comprimento cortado (aparado nos encaixes); aqui é o do eixo, entre nós
+NOTA = "Comprimento entre nós (eixo das barras); o corte real desconta os encaixes nas outras peças"
+
+
+@dataclass
+class ItemCorte:
+    numero: int
+    chave: str
+    qtd: int
+    titulo: str
+    comprimento: float | None
+    material: str
+    massa: float | None                     # de uma peça
+    massa_total: float | None
+    barras: list = field(default_factory=list)
+
+
+@dataclass
+class ListaCorte:
+    itens: list
+    massa_total: float
+    por_barra: dict                         # barra → número do item
+
+    def linhas(self) -> list[list[str]]:
+        """Linhas de texto da tabela (sem cabeçalho), com a de total no fim."""
+        out = [[str(it.numero), str(it.qtd), it.titulo, _comp(it.comprimento), it.material, _num(it.massa, 1)]
+               for it in self.itens]
+        if out:
+            out.append(["", "", I.t("Total"), "", "", _num(self.massa_total, 1)])
+        return out
+
+    def item(self, chave: str) -> ItemCorte | None:
+        return next((it for it in self.itens if it.chave == chave), None)
+
+
+def _num(v, casas: int) -> str:
+    if v is None:
+        return ""
+    return f"{float(v):.{casas}f}".replace(".", I.decimal())
+
+
+def _comp(v) -> str:
+    """Comprimento como na lista do SOLIDWORKS: inteiro sem casas ("2500"), senão 1 casa ("860,2")."""
+    if v is None:
+        return ""
+    return str(round(float(v))) if abs(float(v) - round(float(v))) < 0.05 else _num(v, 1)
+
+
+def _sem_repetir(t: str) -> str:
+    """"Perfil U U 3 x 1/8" → "Perfil U 3 x 1/8" (a forma repetida no nome do perfil)."""
+    ps = t.split(" ")
+    return " ".join(p for k, p in enumerate(ps) if k == 0 or p != ps[k - 1])
+
+
+def chave_item(it: dict) -> str:
+    if it["tipo"] == "perfil":
+        return f"perfil|{it['secao']}|{it['nome']}|{round(float(it['L']))}"
+    from nucleo.lista_material_tabela import titulo
+    L = it.get("L")
+    return f"{it['tipo']}|{titulo(it)}|{'' if L is None else round(float(L))}"
+
+
+def lista_corte(m, barras=None) -> ListaCorte:
+    """Itens de corte do modelo (barras = só estas; None = todas)."""
+    from nucleo.lista_material import lista
+    from nucleo.lista_material_tabela import titulo
+    res = lista(m, juntar="continuo")             # peças físicas: o pilar contínuo é uma peça (como no SOLIDWORKS)
+    sel = None if barras is None else set(barras)
+    itens, por_barra, total = [], {}, 0.0
+    for it in res["itens"]:
+        bs = list(it.get("barras") or [])
+        if sel is not None:
+            if it["tipo"] != "perfil" or not sel.intersection(bs):
+                continue
+        n = len(itens) + 1
+        mt = it.get("massa_total")
+        total += float(mt or 0.0)
+        mat = str(it.get("material") or "")
+        itens.append(ItemCorte(n, chave_item(it), int(it["qtd"]), _sem_repetir(titulo(it)), it.get("L"), mat,
+                               it.get("massa"), mt, bs))
+        for f in bs:
+            por_barra[f] = n
+    return ListaCorte(itens, total, por_barra)

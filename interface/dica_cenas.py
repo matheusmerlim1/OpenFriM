@@ -79,6 +79,15 @@ def _referencias():
 _referencias()
 
 
+def _detalhamento():
+    from interface import dica_cena_detalhe as DT                # aba 9 Detalhamento (28/dez)
+    CENAS.update(DT.CENAS)
+    POR_NOME.update(DT.POR_NOME)
+
+
+_detalhamento()
+
+
 def tem_cena(chave) -> bool:
     return bool(chave) and chave in CENAS
 

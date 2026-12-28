@@ -107,9 +107,11 @@ def barras_de_perfil(m) -> list:
             if b.get("secao") in m.secoes and not b.get("linga") and not b.get("cinta")]
 
 
-def pecas(m, juntar: bool = True) -> list[list[int]]:
+def pecas(m, juntar: bool | str = True) -> list[list[int]]:
     """Grupos de barras que formam uma peça: trechos alinhados da mesma seção e ângulo, num nó onde só os dois
-    chegam com essa seção (juntar=False: cada barra é uma peça)."""
+    chegam com essa seção (juntar=False: cada barra é uma peça). juntar="continuo" (detalhamento, como a peça
+    física do SOLIDWORKS): também passa por nó onde chegam outras barras da mesma seção, se só UM par está alinhado
+    (o pilar continua; a viga que chega nele termina ali)."""
     fs = barras_de_perfil(m)
     pai = {f: f for f in fs}
 
@@ -124,14 +126,17 @@ def pecas(m, juntar: bool = True) -> list[list[int]]:
             b = m.barras[f]
             for n in (b["i"], b["j"]):
                 por_no.setdefault((n, b["secao"]), []).append(f)
-        for (_, _), par in por_no.items():
-            if len(par) != 2 or par[0] == par[1]:
-                continue
-            a, c = par
-            if (abs(float(_direcao(m, a) @ _direcao(m, c))) > 0.99999
+        def alinhadas(a, c):
+            return (a != c and abs(float(_direcao(m, a) @ _direcao(m, c))) > 0.99999
                     and float(m.barras[a].get("ang", 0) or 0) == float(m.barras[c].get("ang", 0) or 0)
-                    and bool(m.barras[a].get("cabo")) == bool(m.barras[c].get("cabo"))):
-                pai[raiz(a)] = raiz(c)
+                    and bool(m.barras[a].get("cabo")) == bool(m.barras[c].get("cabo")))
+        for (_, _), par in por_no.items():
+            if len(par) == 2 and alinhadas(*par):
+                pai[raiz(par[0])] = raiz(par[1])
+            elif len(par) > 2 and juntar == "continuo":
+                pares = [(a, c) for k, a in enumerate(par) for c in par[k + 1:] if alinhadas(a, c)]
+                if len(pares) == 1:
+                    pai[raiz(pares[0][0])] = raiz(pares[0][1])
     grupos: dict = {}
     for f in fs:
         grupos.setdefault(raiz(f), []).append(f)

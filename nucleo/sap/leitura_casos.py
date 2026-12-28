@@ -84,6 +84,8 @@ def tabelas_proprias(m, T: dict, rj, rf, fF: float, fL: float, tensao: float, av
         m.cores = _ler_cores(T["OPENSEES INTERFACE - CORES"])
     from nucleo.titulos_vista import TABELA as _T_TIT, ler_s2k as _ler_tit
     m.titulos_vista = _ler_tit(T.get(_T_TIT))
+    from nucleo.detalhe import estado as _DET                 # edições do detalhamento (aba 9, 28/dez)
+    _DET.ler_s2k(m, T.get(_DET.TABELA))
     from nucleo.visibilidade import TABELA as _T_VIS, ler_s2k as _ler_vis
     m.ocultos_vista = _ler_vis(T.get(_T_VIS))
     from nucleo.origem import TABELA as _T_ORIGEM, ler_s2k as _ler_origem
