@@ -10,7 +10,10 @@ Casos (a placa girada/inclinada para os elementos NÃO terem os eixos da área):
 - "ax_torta": horizontal com os nós internos fora da grade (elementos tortos);
 - "placa8": a placa 8 × 8 do erros-33 (eixos iguais: nada muda), com a tabela de forças;
 - "mdist": o "momento_dist" do erros-37 (momentos distribuídos: uniforme local 3, trapezoidais local 1 e 2) com as
-  ESTAÇÕES da tabela de esforços (V e T dentro do trecho carregado).
+  ESTAÇÕES da tabela de esforços (V e T dentro do trecho carregado);
+- "np_pilar" / "np_viga": seção NÃO PRISMÁTICA (W200X35.9 → W200X26.6, EI33 parabólico) verificada pelo AISC 360-16
+  ASD no SAP2000 — o pilar cônico do erros-37 e uma viga biapoiada de 6 m (5 N/mm, 20 kN de compressão) → razões,
+  estações e as tabelas STEEL DESIGN.
 ELEMENT FORCES - AREA SHELLS (média dos nós de cada área) e deslocamentos. Valores em erros38_sap.json.
 
     python -P -m testes.bateria_sap_erros38 <saida.json> [caso,…]    (uma instância do SAP2000 por vez)"""
@@ -94,9 +97,99 @@ def _rodar_mdist() -> dict:
     return out
 
 
+def np_viga():
+    from nucleo.conversor_sap import CargaBarra, Padrao
+    from nucleo.edicao import nos_barras as NB
+    from testes.bateria_sap_modelos import _sec
+    m = _base(0.0)
+    _sec(m, "P", "W200X35.9")
+    _sec(m, "V", "W200X26.6")
+    a, b = NB.adicionar_no(m, 0, 0, 0), NB.adicionar_no(m, 6000, 0, 0)
+    f = NB.adicionar_barra(m, a, b, "P")
+    m.restricoes[a] = (True, True, True, True, False, False)
+    m.restricoes[b] = (False, True, True, False, False, False)
+    p = Padrao("P", 0.0)
+    p.barras.append(CargaBarra(f, np.array([0.0, 0.0, -1.0]), [(0.0, 6000.0, 5.0, 5.0)]))
+    p.nos.append((b, np.array([-20000.0, 0, 0, 0, 0, 0])))
+    m.padroes["P"] = p
+    _combo(m, [("P", 1.0)])
+    return m
+
+
+def np_s2k(pasta, nome: str, sap: dict) -> Path:
+    """.$2k do programa de "np_pilar"/"np_viga" com a seção NP e a atribuição como o SAP2000 as gravou."""
+    from nucleo.edicao.exportar_sap import escrever_s2k
+    from testes.bateria_sap_erros37 import _trocar_tabelas, conica
+    arq = escrever_s2k(conica() if nome == "np_pilar" else np_viga(), Path(pasta) / f"{nome}.$2k", limpo=True)
+    return _trocar_tabelas(arq, {k: [{c: v for c, v in r.items() if v not in (None, "") and c != "GUID"}
+                                     for r in sap["tabelas"][k] if r.get("SectionName", r.get("AnalSect")) == "NP"
+                                     or k == "FRAME SECTION ASSIGNMENTS"] for k in sap["tabelas"]},
+                           anexar=("FRAME SECTION PROPERTIES 01 - GENERAL",))
+
+
+def _rodar_np(nome: str) -> dict:
+    from nucleo.edicao.exportar_sap import escrever_s2k
+    from testes.bateria_sap_erros37 import NAO_PRISMATICA, _tabelas_runner, conica
+    from testes.sap_rodar_norma import rodar
+    m = conica() if nome == "np_pilar" else np_viga()
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        Tb = rodar(escrever_s2k(m, t / "s.$2k", limpo=True), t / "out.json", "AISC 360-16", "ASD", "C1",
+                   oapi=json.dumps(NAO_PRISMATICA))
+    out = _tabelas_runner(Tb, ["C1"])["C1"]
+    out["tabelas"] = Tb.get("TABELAS_MODELO")
+    out["forcas"] = [x for x in Tb.get("FORCAS", []) if x.get("OutputCase") == "C1"]
+    out["aco"] = {k: v for k, v in Tb.items() if k.startswith("STEEL DESIGN")}
+    return out
+
+
+K_LINHA = 0.05                 # N/mm/mm
+
+
+def mola_linha(n: int = 2, L: float = 6000.0):
+    """Viga W200X35.9 de L (6 m) em n barras sobre base elástica: mola de linha (Line Spring) vertical k = 0,05 N/mm/mm
+    em todas, só U1/U2/R1 presos no nó 1 e U2 no último (Z só pelas molas), 20 kN para baixo no meio e 2 N/mm
+    distribuídos na 1ª barra."""
+    from nucleo.conversor_sap import CargaBarra, Padrao
+    from nucleo.edicao import nos_barras as NB
+    from testes.bateria_sap_modelos import _sec
+    m = _base(0.0)
+    _sec(m, "P", "W200X35.9")
+    nos = [NB.adicionar_no(m, L * k / n, 0, 0) for k in range(n + 1)]
+    fs = [NB.adicionar_barra(m, a, b, "P") for a, b in zip(nos, nos[1:])]
+    m.restricoes[nos[0]] = (True, True, False, True, False, False)
+    m.restricoes[nos[-1]] = (False, True, False, False, False, False)
+    p = Padrao("P", 0.0)
+    p.nos.append((nos[n // 2], np.array([0, 0, -20000.0, 0, 0, 0])))
+    p.barras.append(CargaBarra(fs[0], np.array([0.0, 0.0, -1.0]), [(0.0, L / n, 2.0, 2.0)]))
+    m.padroes["P"] = p
+    _combo(m, [("P", 1.0)])
+    return m, fs
+
+
+def _rodar_mola(nome: str) -> dict:
+    from nucleo.edicao.exportar_sap import escrever_s2k
+    from testes.bateria_sap_erros37 import _tabelas_runner
+    from testes.sap_rodar_norma import rodar
+    m, fs = mola_linha(*(float(x) if k else int(x) for k, x in enumerate(nome.split("_")[2:])))
+    ops = {"mola_linha": [[str(f), 1, K_LINHA, 2] for f in fs]}
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        Tb = rodar(escrever_s2k(m, t / "s.$2k", limpo=True), t / "out.json", "nenhum", "ASD", "C1",
+                   oapi=json.dumps(ops))
+    out = _tabelas_runner(Tb, ["C1"])["C1"]
+    out["tabelas"] = Tb.get("TABELAS_MOLA")
+    out["forcas"] = [x for x in Tb.get("FORCAS", []) if x.get("OutputCase") == "C1"]
+    return out
+
+
 def _rodar(nome: str) -> dict:
     if nome == "mdist":
         return _rodar_mdist()
+    if nome.startswith("np_"):
+        return _rodar_np(nome)
+    if nome.startswith("mola_linha"):
+        return _rodar_mola(nome)
     from nucleo.edicao.exportar_sap import escrever_s2k
     from testes.sap_rodar_norma import rodar
     m, areas = modelo_eixos(nome)
@@ -118,7 +211,7 @@ def _rodar(nome: str) -> dict:
 
 if __name__ == "__main__":
     saida = Path(sys.argv[1])
-    nomes = sys.argv[2].split(",") if len(sys.argv) > 2 else [*EIXOS, "placa8", "mdist"]
+    nomes = sys.argv[2].split(",") if len(sys.argv) > 2 else [*EIXOS, "placa8", "mdist", "np_pilar", "np_viga"]
     res = json.loads(saida.read_text(encoding="utf-8")) if saida.exists() else {}
     for n in nomes:
         res[n] = _rodar(n)

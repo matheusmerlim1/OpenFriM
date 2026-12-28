@@ -63,14 +63,16 @@ class Secao:
     xl_cb: float = 1.0
     cm_fixo: tuple = (0.0, 0.0)  # (Cm33, Cm22) sobrescritos (ASD 89 / API; 0 = do programa)
     cap_fixo: tuple = (0.0, 0.0, 0.0, 0.0)  # capacidades sobrescritas (sobrescritas.cap; 0 = do programa)
+    r33: float = 0.0           # raios de giração fixos (seção não prismática: R33/R22 lineares, como o SAP2000)
+    r22: float = 0.0
 
     @property
     def rx(self):
-        return math.sqrt(self.Ix / self.A)
+        return self.r33 or math.sqrt(self.Ix / self.A)
 
     @property
     def ry(self):
-        return math.sqrt(self.Iy / self.A)
+        return self.r22 or math.sqrt(self.Iy / self.A)
 
     @classmethod
     def do_sap(cls, s: dict) -> "Secao":

@@ -299,6 +299,8 @@ def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> 
             out[f]["aviso"] = AVISO
     from ..concreto.verificacao import verificar as verificar_concreto     # barras de concreto (22/dez)
     out.update(verificar_concreto(sap, dados, norma, metodo))
+    from .nao_prismatica import verificar as verificar_np                 # seção não prismática (erros-38)
+    out.update(verificar_np(sap, dados, norma, metodo, opc, ks, formas))
     return out
 
 

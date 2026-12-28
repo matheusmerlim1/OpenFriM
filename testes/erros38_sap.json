@@ -3150,5 +3150,4249 @@
 "ElemStation": 500.0
 }
 ]
+},
+"np_pilar": {
+"reacoes": {
+"1": [
+-10.0,
+-4.0,
+50.0,
+16.0,
+-40.0,
+0.0
+]
+},
+"desloc": {
+"1": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"2": [
+33.691306,
+66.524482,
+-0.253121,
+-0.026682,
+0.012783,
+0.0
+],
+"~1": [
+0.756264,
+1.297105,
+-0.027803,
+-0.005099,
+0.002771,
+0.0
+],
+"~2": [
+2.827362,
+5.063418,
+-0.05655,
+-0.009867,
+0.005255,
+0.0
+],
+"~3": [
+6.064711,
+11.119365,
+-0.086306,
+-0.014245,
+0.007431,
+0.0
+],
+"~4": [
+10.308333,
+19.253117,
+-0.117145,
+-0.018162,
+0.009275,
+0.0
+],
+"~5": [
+15.385908,
+29.21103,
+-0.149149,
+-0.021521,
+0.010761,
+0.0
+],
+"~6": [
+21.11173,
+40.683875,
+-0.182409,
+-0.024194,
+0.011862,
+0.0
+],
+"~7": [
+27.285548,
+53.286267,
+-0.217028,
+-0.026001,
+0.012547,
+0.0
+]
+},
+"pontas": {
+"1": [
+[
+-50.0,
+10.0,
+4.0,
+0.0,
+16.0,
+40.0
+],
+[
+-50.0,
+10.0,
+4.0,
+0.0,
+2.328e-13,
+-5.588e-15
+]
+]
+},
+"razoes": {
+"1": 1.55091
+},
+"log": [
+"USING THE ADVANCED SOLVER (PROVIDES LIMITED INSTABILITY INFORMATION)"
+],
+"tabelas": {
+"FRAME SECTION PROPERTIES 01 - GENERAL": [
+{
+"SectionName": "NP",
+"Shape": "Nonprismatic",
+"Color": "Cyan",
+"TotalWt": 1225.41,
+"TotalMass": 0.125
+},
+{
+"SectionName": "P",
+"Material": "A36",
+"Shape": "I/Wide Flange",
+"t3": 201.0,
+"t2": 165.0,
+"tf": 10.2,
+"tw": 6.22,
+"t2b": 165.0,
+"tfb": 10.2,
+"FilletRadius": 0.0,
+"Area": 4489.33,
+"TorsConst": 126358.98,
+"I33": 33716937.86,
+"I22": 7640234.16,
+"I23": 0.0,
+"AS2": 1250.22,
+"AS3": 2805.0,
+"S33Top": 335491.92,
+"S33Bot": 335491.92,
+"S22Left": 92608.9,
+"S22Right": 92608.9,
+"Z33": 371834.84,
+"Z22": 140594.28,
+"R33": 86.663,
+"R22": 41.254,
+"CGOffset3": 0.0,
+"CGOffset2": 0.0,
+"EccV2": 0.0,
+"EccV3": 0.0,
+"Cw": 69500000000.0,
+"ConcCol": "No",
+"ConcBeam": "No",
+"Color": "Red",
+"TotalWt": 0.0,
+"TotalMass": 0.0,
+"FromFile": "No",
+"AMod": 1.017969,
+"A2Mod": 1.0,
+"A3Mod": 1.0,
+"JMod": 1.13961,
+"I2Mod": 0.997352,
+"I3Mod": 1.020259,
+"MMod": 1.017969,
+"WMod": 1.017969,
+"GUID": "4289af76-0b3a-4a01-8bef-4ce0cc333290",
+"Notes": "Added 28/12/2026 07:27:49"
+},
+{
+"SectionName": "V",
+"Material": "A36",
+"Shape": "I/Wide Flange",
+"t3": 207.0,
+"t2": 133.0,
+"tf": 8.38,
+"tw": 5.84,
+"t2b": 133.0,
+"tfb": 8.38,
+"FilletRadius": 0.0,
+"Area": 3340.08,
+"TorsConst": 62493.57,
+"I33": 25348004.97,
+"I22": 3289007.29,
+"I23": 0.0,
+"AS2": 1208.88,
+"AS3": 1857.57,
+"S33Top": 244908.26,
+"S33Bot": 244908.26,
+"S22Left": 49458.76,
+"S22Right": 49458.76,
+"Z33": 274209.17,
+"Z22": 75738.97,
+"R33": 87.115,
+"R22": 31.38,
+"CGOffset3": 0.0,
+"CGOffset2": 0.0,
+"EccV2": 0.0,
+"EccV3": 0.0,
+"Cw": 32410000000.0,
+"ConcCol": "No",
+"ConcBeam": "No",
+"Color": "Yellow",
+"TotalWt": 0.0,
+"TotalMass": 0.0,
+"FromFile": "No",
+"AMod": 1.014945,
+"A2Mod": 1.0,
+"A3Mod": 1.0,
+"JMod": 1.145718,
+"I2Mod": 1.009423,
+"I3Mod": 1.017832,
+"MMod": 1.014945,
+"WMod": 1.014945,
+"GUID": "4a8914e8-67c2-42fa-90bf-7956d4b0a737",
+"Notes": "Added 28/12/2026 07:27:49"
+}
+],
+"FRAME SECTION PROPERTIES 05 - NONPRISMATIC": [
+{
+"SectionName": "NP",
+"NumSegments": 1.0,
+"SegmentNum": 1.0,
+"StartSect": "P",
+"EndSect": "V",
+"LengthType": "Variable",
+"VarLength": 1.0,
+"EI33Var": "Parabolic",
+"EI22Var": "Linear"
+}
+],
+"FRAME SECTION ASSIGNMENTS": [
+{
+"Frame": 1.0,
+"SectionType": "Nonprismatic",
+"AutoSelect": "N.A.",
+"AnalSect": "NP",
+"DesignSect": "N.A.",
+"MatProp": "Default",
+"NPSectType": "Default"
+}
+]
+},
+"forcas": [
+{
+"Frame": 1.0,
+"Station": 0.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": -50000.0,
+"V2": 10000.0,
+"V3": 4000.0,
+"T": 0.0,
+"M2": 16000000.0,
+"M3": 40000000.0,
+"FrameElem": "1-1",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": -50000.0,
+"V2": 10000.0,
+"V3": 4000.0,
+"T": 0.0,
+"M2": 14000000.0,
+"M3": 35000000.0,
+"FrameElem": "1-1",
+"ElemStation": 500.0
+},
+{
+"Frame": 1.0,
+"Station": 500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": -50000.0,
+"V2": 10000.0,
+"V3": 4000.0,
+"T": 0.0,
+"M2": 14000000.0,
+"M3": 35000000.0,
+"FrameElem": "1-2",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 1000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": -50000.0,
+"V2": 10000.0,
+"V3": 4000.0,
+"T": 0.0,
+"M2": 12000000.0,
+"M3": 30000000.0,
+"FrameElem": "1-2",
+"ElemStation": 500.0
+},
+{
+"Frame": 1.0,
+"Station": 1000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": -50000.0,
+"V2": 10000.0,
+"V3": 4000.0,
+"T": 0.0,
+"M2": 12000000.0,
+"M3": 30000000.0,
+"FrameElem": "1-3",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 1500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": -50000.0,
+"V2": 10000.0,
+"V3": 4000.0,
+"T": 0.0,
+"M2": 10000000.0,
+"M3": 25000000.0,
+"FrameElem": "1-3",
+"ElemStation": 500.0
+},
+{
+"Frame": 1.0,
+"Station": 1500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": -50000.0,
+"V2": 10000.0,
+"V3": 4000.0,
+"T": 0.0,
+"M2": 10000000.0,
+"M3": 25000000.0,
+"FrameElem": "1-4",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 2000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": -50000.0,
+"V2": 10000.0,
+"V3": 4000.0,
+"T": 0.0,
+"M2": 8000000.0,
+"M3": 20000000.0,
+"FrameElem": "1-4",
+"ElemStation": 500.0
+},
+{
+"Frame": 1.0,
+"Station": 2000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": -50000.0,
+"V2": 10000.0,
+"V3": 4000.0,
+"T": 0.0,
+"M2": 8000000.0,
+"M3": 20000000.0,
+"FrameElem": "1-5",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 2500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": -50000.0,
+"V2": 10000.0,
+"V3": 4000.0,
+"T": 0.0,
+"M2": 6000000.0,
+"M3": 15000000.0,
+"FrameElem": "1-5",
+"ElemStation": 500.0
+},
+{
+"Frame": 1.0,
+"Station": 2500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": -50000.0,
+"V2": 10000.0,
+"V3": 4000.0,
+"T": 0.0,
+"M2": 6000000.0,
+"M3": 15000000.0,
+"FrameElem": "1-6",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 3000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": -50000.0,
+"V2": 10000.0,
+"V3": 4000.0,
+"T": 0.0,
+"M2": 4000000.0,
+"M3": 10000000.0,
+"FrameElem": "1-6",
+"ElemStation": 500.0
+},
+{
+"Frame": 1.0,
+"Station": 3000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": -50000.0,
+"V2": 10000.0,
+"V3": 4000.0,
+"T": 0.0,
+"M2": 4000000.0,
+"M3": 10000000.0,
+"FrameElem": "1-7",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 3500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": -50000.0,
+"V2": 10000.0,
+"V3": 4000.0,
+"T": 0.0,
+"M2": 2000000.0,
+"M3": 5000000.0,
+"FrameElem": "1-7",
+"ElemStation": 500.0
+},
+{
+"Frame": 1.0,
+"Station": 3500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": -50000.0,
+"V2": 10000.0,
+"V3": 4000.0,
+"T": 0.0,
+"M2": 2000000.0,
+"M3": 5000000.0,
+"FrameElem": "1-8",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 4000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": -50000.0,
+"V2": 10000.0,
+"V3": 4000.0,
+"T": 0.0,
+"M2": 2.328e-07,
+"M3": -5.588e-09,
+"FrameElem": "1-8",
+"ElemStation": 500.0
+}
+],
+"aco": {
+"STEEL DESIGN 1 - SUMMARY DATA - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "NP",
+"DesignType": "Column",
+"Status": "Overstressed",
+"Ratio": 1.55091,
+"RatioType": "PMM",
+"Combo": "C1",
+"Location": 0.0,
+"ErrMsg": "No Messages",
+"WarnMsg": "No Messages"
+}
+],
+"STEEL DESIGN 2 - PMM DETAILS - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "NP",
+"DesignType": "Column",
+"Status": "Overstressed",
+"Combo": "C1",
+"Location": 0.0,
+"Pr": -50000.0,
+"MrMajor": 40000000.0,
+"MrMinor": 16000000.0,
+"VrMajor": 10000.0,
+"VrMinor": 4000.0,
+"Tr": 0.0,
+"Equation": "(H1-1b)",
+"TotalRatio": 1.55091,
+"PRatio": 0.061453,
+"MMajRatio": 0.723777,
+"MMinRatio": 0.76568,
+"DCLimit": 0.95,
+"PrDsgn": -50000.0,
+"PcComp": 406813.62,
+"PcTension": 667247.26,
+"MrMajorDsgn": 40000000.0,
+"McMajor": 55265634.11,
+"MrMinorDsgn": 16000000.0,
+"McMinor": 20896460.67,
+"XLMajor": 1.0,
+"XLMinor": 1.0,
+"XLLTB": 1.0,
+"K1Major": 1.0,
+"K1Minor": 1.0,
+"K2Major": 1.0,
+"K2Minor": 1.0,
+"KLTB": 1.0,
+"CmMajor": 0.6,
+"CmMinor": 0.6,
+"Cb": 1.666667,
+"B1Major": 1.0,
+"B1Minor": 1.0,
+"B2Major": 1.0,
+"B2Minor": 1.0,
+"Fy": 248.21,
+"E": 200000.0,
+"Length": 4000.0,
+"MajAxisAng": 0.0,
+"RLLF": 1.0,
+"SectClass": "Compact",
+"FramingType": "Special Moment Frame",
+"SDC": "D",
+"Omega0": 3.0,
+"SystemCd": 5.5,
+"ErrMsg": "No Messages",
+"WarnMsg": "No Messages"
+}
+],
+"STEEL DESIGN 3 - SHEAR DETAILS - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "NP",
+"DesignType": "Column",
+"Status": "No Messages",
+"VMajorCombo": "C1",
+"VMajorLoc": 4000.0,
+"VMajorRatio": 0.09276,
+"VrMajDsgn": 10000.0,
+"VnMajOmega": 107805.15,
+"TrMajor": 0.0,
+"VMinorCombo": "C1",
+"VMinorLoc": 4000.0,
+"VMinorRatio": 0.020122,
+"VrMinDsgn": 4000.0,
+"VnMinOmega": 198784.26,
+"TrMinor": 0.0,
+"DCLimit": 0.95,
+"RLLF": 1.0,
+"FramingType": "Special Moment Frame",
+"ErrMsg": "No Messages",
+"WarnMsg": "No Messages"
+}
+],
+"STEEL DESIGN 9 - DECISION PARAMETERS - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "NP",
+"AlphaPrOPy": 0.092517,
+"aPrOPyGT05": "No",
+"AlphaPrOPeL": 0.174993,
+"aPrOPeGT015": "Yes",
+"Taub": 1.0,
+"EAmodifier": 0.8,
+"EImodifier": 0.8
+}
+]
+}
+},
+"np_viga": {
+"reacoes": {
+"1": [
+20.0,
+0.0,
+15.0,
+0.0,
+0.0,
+0.0
+],
+"2": [
+0.0,
+0.0,
+15.0,
+0.0,
+0.0,
+0.0
+]
+},
+"desloc": {
+"1": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.007321,
+0.0
+],
+"2": [
+-0.151873,
+0.0,
+0.0,
+0.0,
+-0.007753,
+0.0
+],
+"~1": [
+-0.01106,
+0.0,
+-3.688113,
+0.0,
+0.00706,
+0.0
+],
+"~2": [
+-0.022367,
+0.0,
+-7.110861,
+0.0,
+0.006323,
+0.0
+],
+"~3": [
+-0.03393,
+0.0,
+-10.048691,
+0.0,
+0.005185,
+0.0
+],
+"~4": [
+-0.045763,
+0.0,
+-12.320545,
+0.0,
+0.003725,
+0.0
+],
+"~5": [
+-0.057877,
+0.0,
+-13.786759,
+0.0,
+0.002029,
+0.0
+],
+"~6": [
+-0.070287,
+0.0,
+-14.352168,
+0.0,
+0.00019,
+0.0
+],
+"~7": [
+-0.083008,
+0.0,
+-13.96944,
+0.0,
+-0.001693,
+0.0
+],
+"~8": [
+-0.096055,
+0.0,
+-12.642659,
+0.0,
+-0.003515,
+0.0
+],
+"~9": [
+-0.109445,
+0.0,
+-10.431171,
+0.0,
+-0.005159,
+0.0
+],
+"~10": [
+-0.123198,
+0.0,
+-7.453725,
+0.0,
+-0.006503,
+0.0
+],
+"~11": [
+-0.137333,
+0.0,
+-3.89292,
+0.0,
+-0.007415,
+0.0
+]
+},
+"pontas": {
+"1": [
+[
+-20.0,
+-15.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+[
+-20.0,
+15.0,
+0.0,
+0.0,
+0.0,
+-6.286e-15
+]
+]
+},
+"razoes": {
+"1": 0.636128
+},
+"log": [
+"USING THE ADVANCED SOLVER (PROVIDES LIMITED INSTABILITY INFORMATION)"
+],
+"tabelas": {
+"FRAME SECTION PROPERTIES 01 - GENERAL": [
+{
+"SectionName": "NP",
+"Shape": "Nonprismatic",
+"Color": "Cyan",
+"TotalWt": 1838.11,
+"TotalMass": 0.187
+},
+{
+"SectionName": "P",
+"Material": "A36",
+"Shape": "I/Wide Flange",
+"t3": 201.0,
+"t2": 165.0,
+"tf": 10.2,
+"tw": 6.22,
+"t2b": 165.0,
+"tfb": 10.2,
+"FilletRadius": 0.0,
+"Area": 4489.33,
+"TorsConst": 126358.98,
+"I33": 33716937.86,
+"I22": 7640234.16,
+"I23": 0.0,
+"AS2": 1250.22,
+"AS3": 2805.0,
+"S33Top": 335491.92,
+"S33Bot": 335491.92,
+"S22Left": 92608.9,
+"S22Right": 92608.9,
+"Z33": 371834.84,
+"Z22": 140594.28,
+"R33": 86.663,
+"R22": 41.254,
+"CGOffset3": 0.0,
+"CGOffset2": 0.0,
+"EccV2": 0.0,
+"EccV3": 0.0,
+"Cw": 69500000000.0,
+"ConcCol": "No",
+"ConcBeam": "No",
+"Color": "Red",
+"TotalWt": 0.0,
+"TotalMass": 0.0,
+"FromFile": "No",
+"AMod": 1.017969,
+"A2Mod": 1.0,
+"A3Mod": 1.0,
+"JMod": 1.13961,
+"I2Mod": 0.997352,
+"I3Mod": 1.020259,
+"MMod": 1.017969,
+"WMod": 1.017969,
+"GUID": "2b399c33-3126-456e-acd1-2c3999a475b7",
+"Notes": "Added 28/12/2026 07:28:19"
+},
+{
+"SectionName": "V",
+"Material": "A36",
+"Shape": "I/Wide Flange",
+"t3": 207.0,
+"t2": 133.0,
+"tf": 8.38,
+"tw": 5.84,
+"t2b": 133.0,
+"tfb": 8.38,
+"FilletRadius": 0.0,
+"Area": 3340.08,
+"TorsConst": 62493.57,
+"I33": 25348004.97,
+"I22": 3289007.29,
+"I23": 0.0,
+"AS2": 1208.88,
+"AS3": 1857.57,
+"S33Top": 244908.26,
+"S33Bot": 244908.26,
+"S22Left": 49458.76,
+"S22Right": 49458.76,
+"Z33": 274209.17,
+"Z22": 75738.97,
+"R33": 87.115,
+"R22": 31.38,
+"CGOffset3": 0.0,
+"CGOffset2": 0.0,
+"EccV2": 0.0,
+"EccV3": 0.0,
+"Cw": 32410000000.0,
+"ConcCol": "No",
+"ConcBeam": "No",
+"Color": "Yellow",
+"TotalWt": 0.0,
+"TotalMass": 0.0,
+"FromFile": "No",
+"AMod": 1.014945,
+"A2Mod": 1.0,
+"A3Mod": 1.0,
+"JMod": 1.145718,
+"I2Mod": 1.009423,
+"I3Mod": 1.017832,
+"MMod": 1.014945,
+"WMod": 1.014945,
+"GUID": "4657b4b0-3af6-4589-90b6-8a676b47b1ab",
+"Notes": "Added 28/12/2026 07:28:19"
+}
+],
+"FRAME SECTION PROPERTIES 05 - NONPRISMATIC": [
+{
+"SectionName": "NP",
+"NumSegments": 1.0,
+"SegmentNum": 1.0,
+"StartSect": "P",
+"EndSect": "V",
+"LengthType": "Variable",
+"VarLength": 1.0,
+"EI33Var": "Parabolic",
+"EI22Var": "Linear"
+}
+],
+"FRAME SECTION ASSIGNMENTS": [
+{
+"Frame": 1.0,
+"SectionType": "Nonprismatic",
+"AutoSelect": "N.A.",
+"AnalSect": "NP",
+"DesignSect": "N.A.",
+"MatProp": "Default",
+"NPSectType": "Default"
+}
+]
+},
+"forcas": [
+{
+"Frame": 1.0,
+"Station": 0.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": -20000.0,
+"V2": -15000.0,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 0.0,
+"FrameElem": "1-1",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": -20000.0,
+"V2": -12500.0,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 6875000.0,
+"FrameElem": "1-1",
+"ElemStation": 500.0
+},
+{
+"Frame": 1.0,
+"Station": 500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": -20000.0,
+"V2": -12500.0,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 6875000.0,
+"FrameElem": "1-2",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 1000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": -20000.0,
+"V2": -10000.0,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 12500000.0,
+"FrameElem": "1-2",
+"ElemStation": 500.0
+},
+{
+"Frame": 1.0,
+"Station": 1000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": -20000.0,
+"V2": -10000.0,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 12500000.0,
+"FrameElem": "1-3",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 1500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": -20000.0,
+"V2": -7500.0,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 16875000.0,
+"FrameElem": "1-3",
+"ElemStation": 500.0
+},
+{
+"Frame": 1.0,
+"Station": 1500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": -20000.0,
+"V2": -7500.0,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 16875000.0,
+"FrameElem": "1-4",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 2000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": -20000.0,
+"V2": -5000.0,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 20000000.0,
+"FrameElem": "1-4",
+"ElemStation": 500.0
+},
+{
+"Frame": 1.0,
+"Station": 2000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": -20000.0,
+"V2": -5000.0,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 20000000.0,
+"FrameElem": "1-5",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 2500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": -20000.0,
+"V2": -2500.0,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 21875000.0,
+"FrameElem": "1-5",
+"ElemStation": 500.0
+},
+{
+"Frame": 1.0,
+"Station": 2500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": -20000.0,
+"V2": -2500.0,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 21875000.0,
+"FrameElem": "1-6",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 3000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": -20000.0,
+"V2": 4.657e-10,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 22500000.0,
+"FrameElem": "1-6",
+"ElemStation": 500.0
+},
+{
+"Frame": 1.0,
+"Station": 3000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": -20000.0,
+"V2": -4.657e-10,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 22500000.0,
+"FrameElem": "1-7",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 3500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": -20000.0,
+"V2": 2500.0,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 21875000.0,
+"FrameElem": "1-7",
+"ElemStation": 500.0
+},
+{
+"Frame": 1.0,
+"Station": 3500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": -20000.0,
+"V2": 2500.0,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 21875000.0,
+"FrameElem": "1-8",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 4000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": -20000.0,
+"V2": 5000.0,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 20000000.0,
+"FrameElem": "1-8",
+"ElemStation": 500.0
+},
+{
+"Frame": 1.0,
+"Station": 4000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": -20000.0,
+"V2": 5000.0,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 20000000.0,
+"FrameElem": "1-9",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 4500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": -20000.0,
+"V2": 7500.0,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 16875000.0,
+"FrameElem": "1-9",
+"ElemStation": 500.0
+},
+{
+"Frame": 1.0,
+"Station": 4500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": -20000.0,
+"V2": 7500.0,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 16875000.0,
+"FrameElem": "1-10",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 5000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": -20000.0,
+"V2": 10000.0,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 12500000.0,
+"FrameElem": "1-10",
+"ElemStation": 500.0
+},
+{
+"Frame": 1.0,
+"Station": 5000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": -20000.0,
+"V2": 10000.0,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 12500000.0,
+"FrameElem": "1-11",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 5500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": -20000.0,
+"V2": 12500.0,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 6875000.0,
+"FrameElem": "1-11",
+"ElemStation": 500.0
+},
+{
+"Frame": 1.0,
+"Station": 5500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": -20000.0,
+"V2": 12500.0,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 6875000.0,
+"FrameElem": "1-12",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 6000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": -20000.0,
+"V2": 15000.0,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -6.286e-09,
+"FrameElem": "1-12",
+"ElemStation": 500.0
+}
+],
+"aco": {
+"STEEL DESIGN 1 - SUMMARY DATA - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "NP",
+"DesignType": "Beam",
+"Status": "No Messages",
+"Ratio": 0.636128,
+"RatioType": "PMM",
+"Combo": "C1",
+"Location": 3500.0,
+"ErrMsg": "No Messages",
+"WarnMsg": "No Messages"
+}
+],
+"STEEL DESIGN 2 - PMM DETAILS - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "NP",
+"DesignType": "Beam",
+"Status": "No Messages",
+"Combo": "C1",
+"Location": 3500.0,
+"Pr": -20000.0,
+"MrMajor": 21875000.0,
+"MrMinor": 0.0,
+"VrMajor": 2500.0,
+"VrMinor": 0.0,
+"Tr": 0.0,
+"Equation": "(H1.3b,H1-2,M)",
+"TotalRatio": 0.636128,
+"PRatio": 0.0,
+"MMajRatio": 0.636128,
+"MMinRatio": 0.0,
+"DCLimit": 0.95,
+"PrDsgn": -20000.0,
+"PcComp": 138536.49,
+"PcTension": 567606.62,
+"MrMajorDsgn": 21875000.0,
+"McMajor": 34387657.43,
+"MrMinorDsgn": 0.0,
+"McMinor": 15273469.47,
+"XLMajor": 1.0,
+"XLMinor": 1.0,
+"XLLTB": 1.0,
+"K1Major": 1.0,
+"K1Minor": 1.0,
+"K2Major": 1.0,
+"K2Minor": 1.0,
+"KLTB": 1.0,
+"CmMajor": 1.0,
+"CmMinor": 1.0,
+"Cb": 1.136364,
+"B1Major": 1.0,
+"B1Minor": 1.0,
+"B2Major": 1.0,
+"B2Minor": 1.0,
+"Fy": 248.21,
+"E": 200000.0,
+"Length": 6000.0,
+"MajAxisAng": 0.0,
+"RLLF": 1.0,
+"SectClass": "Compact",
+"FramingType": "Special Moment Frame",
+"SDC": "D",
+"Omega0": 3.0,
+"SystemCd": 5.5,
+"ErrMsg": "No Messages",
+"WarnMsg": "No Messages"
+}
+],
+"STEEL DESIGN 3 - SHEAR DETAILS - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "NP",
+"DesignType": "Beam",
+"Status": "No Messages",
+"VMajorCombo": "C1",
+"VMajorLoc": 6000.0,
+"VMajorRatio": 0.13914,
+"VrMajDsgn": 15000.0,
+"VnMajOmega": 107805.15,
+"TrMajor": 0.0,
+"VMinorCombo": "C1",
+"VMinorLoc": 0.0,
+"VMinorRatio": 0.0,
+"VrMinDsgn": 0.0,
+"VnMinOmega": 300172.18,
+"TrMinor": 0.0,
+"DCLimit": 0.95,
+"RLLF": 1.0,
+"FramingType": "Special Moment Frame",
+"ErrMsg": "No Messages",
+"WarnMsg": "No Messages"
+}
+],
+"STEEL DESIGN 7 - BEAM SHEAR FORCES - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "NP",
+"ComboLeft": "C1",
+"VMajorLeft": 15000.0,
+"ComboRight": "C1",
+"VMajorRight": 15000.0
+}
+],
+"STEEL DESIGN 9 - DECISION PARAMETERS - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "NP",
+"AlphaPrOPy": 0.037523,
+"aPrOPyGT05": "No",
+"AlphaPrOPeL": 0.163794,
+"aPrOPeGT015": "Yes",
+"Taub": 1.0,
+"EAmodifier": 0.8,
+"EImodifier": 0.8
+}
+]
+}
+},
+"mola_linha_2": {
+"reacoes": {
+"1": [
+0.0,
+0.0,
+1.41571,
+0.0,
+0.0,
+0.0
+],
+"2": [
+0.0,
+0.0,
+2.2182199999999996,
+0.0,
+0.0,
+0.0
+],
+"3": [
+0.0,
+0.0,
+0.67699,
+0.0,
+0.0,
+0.0
+],
+"~1": [
+0.0,
+0.0,
+2.73598,
+0.0,
+0.0,
+0.0
+],
+"~2": [
+0.0,
+0.0,
+2.64017,
+0.0,
+0.0,
+0.0
+],
+"~3": [
+0.0,
+0.0,
+2.54279,
+0.0,
+0.0,
+0.0
+],
+"~4": [
+0.0,
+0.0,
+2.4418800000000003,
+0.0,
+0.0,
+0.0
+],
+"~5": [
+0.0,
+0.0,
+2.3348,
+0.0,
+0.0,
+0.0
+],
+"~6": [
+0.0,
+0.0,
+2.0871999999999997,
+0.0,
+0.0,
+0.0
+],
+"~7": [
+0.0,
+0.0,
+1.94725,
+0.0,
+0.0,
+0.0
+],
+"~8": [
+0.0,
+0.0,
+1.8017999999999998,
+0.0,
+0.0,
+0.0
+],
+"~9": [
+0.0,
+0.0,
+1.65341,
+0.0,
+0.0,
+0.0
+],
+"~10": [
+0.0,
+0.0,
+1.5038099999999999,
+0.0,
+0.0,
+0.0
+]
+},
+"desloc": {
+"1": [
+0.0,
+0.0,
+-113.257185,
+0.0,
+-0.007639,
+0.0
+],
+"2": [
+0.0,
+0.0,
+-88.728847,
+0.0,
+-0.009902,
+0.0
+],
+"3": [
+0.0,
+0.0,
+-54.159568,
+0.0,
+-0.011983,
+0.0
+],
+"~1": [
+0.0,
+0.0,
+-109.439102,
+0.0,
+-0.007658,
+0.0
+],
+"~2": [
+0.0,
+0.0,
+-105.606637,
+0.0,
+-0.007743,
+0.0
+],
+"~3": [
+0.0,
+0.0,
+-101.711403,
+0.0,
+-0.007953,
+0.0
+],
+"~4": [
+0.0,
+0.0,
+-97.675213,
+0.0,
+-0.008348,
+0.0
+],
+"~5": [
+0.0,
+0.0,
+-93.39184,
+0.0,
+-0.008981,
+0.0
+],
+"~6": [
+0.0,
+0.0,
+-83.487949,
+0.0,
+-0.010802,
+0.0
+],
+"~7": [
+0.0,
+0.0,
+-77.889821,
+0.0,
+-0.011387,
+0.0
+],
+"~8": [
+0.0,
+0.0,
+-72.071938,
+0.0,
+-0.011733,
+0.0
+],
+"~9": [
+0.0,
+0.0,
+-66.136381,
+0.0,
+-0.011906,
+0.0
+],
+"~10": [
+0.0,
+0.0,
+-60.152492,
+0.0,
+-0.011971,
+0.0
+],
+"1~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"~1~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"~2~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"~3~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"~4~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"~5~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"2~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"~6~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"~7~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"~8~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"~9~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"~10~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"3~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"pontas": {
+"1": [
+[
+0.0,
+-1.41571,
+0.0,
+0.0,
+0.0,
+0.0
+],
+[
+0.0,
+-8.11132,
+0.0,
+0.0,
+0.0,
+14.79087615
+]
+],
+"2": [
+[
+0.0,
+9.670459999999999,
+0.0,
+0.0,
+0.0,
+14.79087615
+],
+[
+0.0,
+0.67699,
+0.0,
+0.0,
+0.0,
+-1.0279999999999999e-12
+]
+]
+},
+"razoes": {},
+"log": [
+"USING THE ADVANCED SOLVER (PROVIDES LIMITED INSTABILITY INFORMATION)"
+],
+"tabelas": {
+"FRAME SPRING ASSIGNMENTS": [
+{
+"Frame": 1.0,
+"Type": "Simple",
+"Stiffness": 0.05,
+"SimpleType": "Tension and Compression",
+"Dir1Type": "Object Axes",
+"Dir": 2.0
+},
+{
+"Frame": 2.0,
+"Type": "Simple",
+"Stiffness": 0.05,
+"SimpleType": "Tension and Compression",
+"Dir1Type": "Object Axes",
+"Dir": 2.0
+}
+]
+},
+"forcas": [
+{
+"Frame": 1.0,
+"Station": 0.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -1415.71,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 0.0,
+"FrameElem": "1-1",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -415.71,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 457857.41,
+"FrameElem": "1-1",
+"ElemStation": 500.0
+},
+{
+"Frame": 1.0,
+"Station": 500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -3151.69,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 457857.41,
+"FrameElem": "1-2",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 1000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -2151.69,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 1783703.6,
+"FrameElem": "1-2",
+"ElemStation": 500.0
+},
+{
+"Frame": 1.0,
+"Station": 1000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -4791.86,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 1783703.6,
+"FrameElem": "1-3",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 1500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -3791.86,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 3929632.75,
+"FrameElem": "1-3",
+"ElemStation": 500.0
+},
+{
+"Frame": 1.0,
+"Station": 1500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -6334.64,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 3929632.75,
+"FrameElem": "1-4",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 2000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -5334.64,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 6846954.44,
+"FrameElem": "1-4",
+"ElemStation": 500.0
+},
+{
+"Frame": 1.0,
+"Station": 2000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -7776.52,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 6846954.44,
+"FrameElem": "1-5",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 2500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -6776.52,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 10485216.3,
+"FrameElem": "1-5",
+"ElemStation": 500.0
+},
+{
+"Frame": 1.0,
+"Station": 2500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -9111.32,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 10485216.3,
+"FrameElem": "1-6",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 3000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -8111.32,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 14790876.15,
+"FrameElem": "1-6",
+"ElemStation": 500.0
+},
+{
+"Frame": 2.0,
+"Station": 0.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": 9670.46,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 14790876.15,
+"FrameElem": "2-1",
+"ElemStation": 0.0
+},
+{
+"Frame": 2.0,
+"Station": 500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": 9670.46,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 9955646.6,
+"FrameElem": "2-1",
+"ElemStation": 500.0
+},
+{
+"Frame": 2.0,
+"Station": 500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": 7583.26,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 9955646.6,
+"FrameElem": "2-2",
+"ElemStation": 0.0
+},
+{
+"Frame": 2.0,
+"Station": 1000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": 7583.26,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 6164016.4,
+"FrameElem": "2-2",
+"ElemStation": 500.0
+},
+{
+"Frame": 2.0,
+"Station": 1000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": 5636.01,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 6164016.4,
+"FrameElem": "2-3",
+"ElemStation": 0.0
+},
+{
+"Frame": 2.0,
+"Station": 1500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": 5636.01,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 3346008.97,
+"FrameElem": "2-3",
+"ElemStation": 500.0
+},
+{
+"Frame": 2.0,
+"Station": 1500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": 3834.22,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 3346008.97,
+"FrameElem": "2-4",
+"ElemStation": 0.0
+},
+{
+"Frame": 2.0,
+"Station": 2000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": 3834.22,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 1428900.75,
+"FrameElem": "2-4",
+"ElemStation": 500.0
+},
+{
+"Frame": 2.0,
+"Station": 2000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": 2180.81,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 1428900.75,
+"FrameElem": "2-5",
+"ElemStation": 0.0
+},
+{
+"Frame": 2.0,
+"Station": 2500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": 2180.81,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 338497.3,
+"FrameElem": "2-5",
+"ElemStation": 500.0
+},
+{
+"Frame": 2.0,
+"Station": 2500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": 676.99,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 338497.3,
+"FrameElem": "2-6",
+"ElemStation": 0.0
+},
+{
+"Frame": 2.0,
+"Station": 3000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": 676.99,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -1.028e-06,
+"FrameElem": "2-6",
+"ElemStation": 500.0
+}
+]
+},
+"mola_linha_6": {
+"reacoes": {
+"1": [
+0.0,
+0.0,
+1.08938,
+0.0,
+0.0,
+0.0
+],
+"2": [
+0.0,
+0.0,
+2.08912,
+0.0,
+0.0,
+0.0
+],
+"3": [
+0.0,
+0.0,
+1.99482,
+0.0,
+0.0,
+0.0
+],
+"4": [
+0.0,
+0.0,
+1.88011,
+0.0,
+0.0,
+0.0
+],
+"5": [
+0.0,
+0.0,
+1.72167,
+0.0,
+0.0,
+0.0
+],
+"6": [
+0.0,
+0.0,
+1.54143,
+0.0,
+0.0,
+0.0
+],
+"7": [
+0.0,
+0.0,
+0.67787,
+0.0,
+0.0,
+0.0
+],
+"~1": [
+0.0,
+0.0,
+2.13406,
+0.0,
+0.0,
+0.0
+],
+"~2": [
+0.0,
+0.0,
+2.04319,
+0.0,
+0.0,
+0.0
+],
+"~3": [
+0.0,
+0.0,
+1.9415799999999999,
+0.0,
+0.0,
+0.0
+],
+"~4": [
+0.0,
+0.0,
+1.80511,
+0.0,
+0.0,
+0.0
+],
+"~5": [
+0.0,
+0.0,
+1.63298,
+0.0,
+0.0,
+0.0
+],
+"~6": [
+0.0,
+0.0,
+1.4487,
+0.0,
+0.0,
+0.0
+]
+},
+"desloc": {
+"1": [
+0.0,
+0.0,
+-87.150111,
+0.0,
+-0.003577,
+0.0
+],
+"2": [
+0.0,
+0.0,
+-83.564624,
+0.0,
+-0.003646,
+0.0
+],
+"3": [
+0.0,
+0.0,
+-79.792952,
+0.0,
+-0.004092,
+0.0
+],
+"4": [
+0.0,
+0.0,
+-75.204304,
+0.0,
+-0.00546,
+0.0
+],
+"5": [
+0.0,
+0.0,
+-68.866784,
+0.0,
+-0.006859,
+0.0
+],
+"6": [
+0.0,
+0.0,
+-61.657298,
+0.0,
+-0.007359,
+0.0
+],
+"7": [
+0.0,
+0.0,
+-54.229378,
+0.0,
+-0.007434,
+0.0
+],
+"~1": [
+0.0,
+0.0,
+-85.362248,
+0.0,
+-0.003591,
+0.0
+],
+"~2": [
+0.0,
+0.0,
+-81.727672,
+0.0,
+-0.00379,
+0.0
+],
+"~3": [
+0.0,
+0.0,
+-77.663051,
+0.0,
+-0.004625,
+0.0
+],
+"~4": [
+0.0,
+0.0,
+-72.204334,
+0.0,
+-0.006303,
+0.0
+],
+"~5": [
+0.0,
+0.0,
+-65.319066,
+0.0,
+-0.00719,
+0.0
+],
+"~6": [
+0.0,
+0.0,
+-57.947923,
+0.0,
+-0.007422,
+0.0
+],
+"1~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"~1~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"2~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"~2~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"3~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"~3~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"4~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"~4~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"5~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"~5~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"6~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"~6~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"7~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"pontas": {
+"1": [
+[
+0.0,
+-1.08938,
+0.0,
+0.0,
+0.0,
+0.0
+],
+[
+0.0,
+-1.22343,
+0.0,
+0.0,
+0.0,
+1.15640449
+]
+],
+"2": [
+[
+0.0,
+-3.3125500000000003,
+0.0,
+0.0,
+0.0,
+1.15640449
+],
+[
+0.0,
+-5.35574,
+0.0,
+0.0,
+0.0,
+5.4905485800000005
+]
+],
+"3": [
+[
+0.0,
+-7.350560000000001,
+0.0,
+0.0,
+0.0,
+5.4905485800000005
+],
+[
+0.0,
+-9.29214,
+0.0,
+0.0,
+0.0,
+13.8119005
+]
+],
+"4": [
+[
+0.0,
+8.82775,
+0.0,
+0.0,
+0.0,
+13.8119005
+],
+[
+0.0,
+7.02264,
+0.0,
+0.0,
+0.0,
+5.88670234
+]
+],
+"5": [
+[
+0.0,
+5.30097,
+0.0,
+0.0,
+0.0,
+5.88670234
+],
+[
+0.0,
+3.668,
+0.0,
+0.0,
+0.0,
+1.40221627
+]
+],
+"6": [
+[
+0.0,
+2.12657,
+0.0,
+0.0,
+0.0,
+1.40221627
+],
+[
+0.0,
+0.67787,
+0.0,
+0.0,
+0.0,
+-8.568e-14
+]
+]
+},
+"razoes": {},
+"log": [
+"USING THE ADVANCED SOLVER (PROVIDES LIMITED INSTABILITY INFORMATION)"
+],
+"tabelas": {
+"FRAME SPRING ASSIGNMENTS": [
+{
+"Frame": 1.0,
+"Type": "Simple",
+"Stiffness": 0.05,
+"SimpleType": "Tension and Compression",
+"Dir1Type": "Object Axes",
+"Dir": 2.0
+},
+{
+"Frame": 2.0,
+"Type": "Simple",
+"Stiffness": 0.05,
+"SimpleType": "Tension and Compression",
+"Dir1Type": "Object Axes",
+"Dir": 2.0
+},
+{
+"Frame": 3.0,
+"Type": "Simple",
+"Stiffness": 0.05,
+"SimpleType": "Tension and Compression",
+"Dir1Type": "Object Axes",
+"Dir": 2.0
+},
+{
+"Frame": 4.0,
+"Type": "Simple",
+"Stiffness": 0.05,
+"SimpleType": "Tension and Compression",
+"Dir1Type": "Object Axes",
+"Dir": 2.0
+},
+{
+"Frame": 5.0,
+"Type": "Simple",
+"Stiffness": 0.05,
+"SimpleType": "Tension and Compression",
+"Dir1Type": "Object Axes",
+"Dir": 2.0
+},
+{
+"Frame": 6.0,
+"Type": "Simple",
+"Stiffness": 0.05,
+"SimpleType": "Tension and Compression",
+"Dir1Type": "Object Axes",
+"Dir": 2.0
+}
+]
+},
+"forcas": [
+{
+"Frame": 1.0,
+"Station": 0.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -1089.38,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 0.0,
+"FrameElem": "1-1",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -89.38,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 294688.2,
+"FrameElem": "1-1",
+"ElemStation": 500.0
+},
+{
+"Frame": 1.0,
+"Station": 500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -2223.43,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 294688.2,
+"FrameElem": "1-2",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 1000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -1223.43,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 1156404.49,
+"FrameElem": "1-2",
+"ElemStation": 500.0
+},
+{
+"Frame": 2.0,
+"Station": 0.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -3312.55,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 1156404.49,
+"FrameElem": "2-1",
+"ElemStation": 0.0
+},
+{
+"Frame": 2.0,
+"Station": 500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -3312.55,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 2812678.58,
+"FrameElem": "2-1",
+"ElemStation": 500.0
+},
+{
+"Frame": 2.0,
+"Station": 500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -5355.74,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 2812678.58,
+"FrameElem": "2-2",
+"ElemStation": 0.0
+},
+{
+"Frame": 2.0,
+"Station": 1000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -5355.74,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 5490548.58,
+"FrameElem": "2-2",
+"ElemStation": 500.0
+},
+{
+"Frame": 3.0,
+"Station": 0.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -7350.56,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 5490548.58,
+"FrameElem": "3-1",
+"ElemStation": 0.0
+},
+{
+"Frame": 3.0,
+"Station": 500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -7350.56,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 9165830.47,
+"FrameElem": "3-1",
+"ElemStation": 500.0
+},
+{
+"Frame": 3.0,
+"Station": 500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -9292.14,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 9165830.47,
+"FrameElem": "3-2",
+"ElemStation": 0.0
+},
+{
+"Frame": 3.0,
+"Station": 1000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -9292.14,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 13811900.5,
+"FrameElem": "3-2",
+"ElemStation": 500.0
+},
+{
+"Frame": 4.0,
+"Station": 0.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": 8827.75,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 13811900.5,
+"FrameElem": "4-1",
+"ElemStation": 0.0
+},
+{
+"Frame": 4.0,
+"Station": 500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": 8827.75,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 9398024.33,
+"FrameElem": "4-1",
+"ElemStation": 500.0
+},
+{
+"Frame": 4.0,
+"Station": 500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": 7022.64,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 9398024.33,
+"FrameElem": "4-2",
+"ElemStation": 0.0
+},
+{
+"Frame": 4.0,
+"Station": 1000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": 7022.64,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 5886702.34,
+"FrameElem": "4-2",
+"ElemStation": 500.0
+},
+{
+"Frame": 5.0,
+"Station": 0.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": 5300.97,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 5886702.34,
+"FrameElem": "5-1",
+"ElemStation": 0.0
+},
+{
+"Frame": 5.0,
+"Station": 500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": 5300.97,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 3236215.14,
+"FrameElem": "5-1",
+"ElemStation": 500.0
+},
+{
+"Frame": 5.0,
+"Station": 500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": 3668.0,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 3236215.14,
+"FrameElem": "5-2",
+"ElemStation": 0.0
+},
+{
+"Frame": 5.0,
+"Station": 1000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": 3668.0,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 1402216.27,
+"FrameElem": "5-2",
+"ElemStation": 500.0
+},
+{
+"Frame": 6.0,
+"Station": 0.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": 2126.57,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 1402216.27,
+"FrameElem": "6-1",
+"ElemStation": 0.0
+},
+{
+"Frame": 6.0,
+"Station": 500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": 2126.57,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 338933.61,
+"FrameElem": "6-1",
+"ElemStation": 500.0
+},
+{
+"Frame": 6.0,
+"Station": 500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": 677.87,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 338933.61,
+"FrameElem": "6-2",
+"ElemStation": 0.0
+},
+{
+"Frame": 6.0,
+"Station": 1000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": 677.87,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -8.568e-08,
+"FrameElem": "6-2",
+"ElemStation": 500.0
+}
+]
+},
+"mola_linha_1_2600": {
+"reacoes": {
+"1": [
+0.0,
+0.0,
+6.8424,
+0.0,
+0.0,
+0.0
+],
+"2": [
+0.0,
+0.0,
+-2.63271,
+0.0,
+0.0,
+0.0
+],
+"~1": [
+0.0,
+0.0,
+10.517,
+0.0,
+0.0,
+0.0
+],
+"~2": [
+0.0,
+0.0,
+7.3532,
+0.0,
+0.0,
+0.0
+],
+"~3": [
+0.0,
+0.0,
+4.194229999999999,
+0.0,
+0.0,
+0.0
+],
+"~4": [
+0.0,
+0.0,
+1.03926,
+0.0,
+0.0,
+0.0
+],
+"~5": [
+0.0,
+0.0,
+-2.1133800000000003,
+0.0,
+0.0,
+0.0
+]
+},
+"desloc": {
+"1": [
+0.0,
+0.0,
+-631.605854,
+0.0,
+-0.337318,
+0.0
+],
+"2": [
+0.0,
+0.0,
+243.019103,
+0.0,
+-0.335739,
+0.0
+],
+"~1": [
+0.0,
+0.0,
+-485.399947,
+0.0,
+-0.337134,
+0.0
+],
+"~2": [
+0.0,
+0.0,
+-339.378387,
+0.0,
+-0.336712,
+0.0
+],
+"~3": [
+0.0,
+0.0,
+-193.579762,
+0.0,
+-0.33627,
+0.0
+],
+"~4": [
+0.0,
+0.0,
+-47.965953,
+0.0,
+-0.335943,
+0.0
+],
+"~5": [
+0.0,
+0.0,
+97.540502,
+0.0,
+-0.335779,
+0.0
+],
+"1~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"~1~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"~2~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"~3~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"~4~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"~5~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"2~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"pontas": {
+"1": [
+[
+0.0,
+13.1576,
+0.0,
+0.0,
+0.0,
+1.907e-12
+],
+[
+0.0,
+-2.63271,
+0.0,
+0.0,
+0.0,
+-1.344e-12
+]
+]
+},
+"razoes": {},
+"log": [
+"USING THE ADVANCED SOLVER (PROVIDES LIMITED INSTABILITY INFORMATION)"
+],
+"tabelas": {
+"FRAME SPRING ASSIGNMENTS": [
+{
+"Frame": 1.0,
+"Type": "Simple",
+"Stiffness": 0.05,
+"SimpleType": "Tension and Compression",
+"Dir1Type": "Object Axes",
+"Dir": 2.0
+}
+]
+},
+"forcas": [
+{
+"Frame": 1.0,
+"Station": 0.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": 13157.6,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 1.907e-06,
+"FrameElem": "1-1",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 433.33,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": 14024.27,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -5889405.85,
+"FrameElem": "1-1",
+"ElemStation": 433.33
+},
+{
+"Frame": 1.0,
+"Station": 433.33,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": 3507.27,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -5889405.85,
+"FrameElem": "1-2",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 866.67,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": 4373.94,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -7597001.09,
+"FrameElem": "1-2",
+"ElemStation": 433.33
+},
+{
+"Frame": 1.0,
+"Station": 866.67,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -2979.26,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -7597001.09,
+"FrameElem": "1-3",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 1300.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -2112.59,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -6493765.91,
+"FrameElem": "1-3",
+"ElemStation": 433.33
+},
+{
+"Frame": 1.0,
+"Station": 1300.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -6306.82,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -6493765.91,
+"FrameElem": "1-4",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 1733.33,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -5440.16,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -3948587.41,
+"FrameElem": "1-4",
+"ElemStation": 433.33
+},
+{
+"Frame": 1.0,
+"Station": 1733.33,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -6479.42,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -3948587.41,
+"FrameElem": "1-5",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 2166.67,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -5612.75,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -1328617.46,
+"FrameElem": "1-5",
+"ElemStation": 433.33
+},
+{
+"Frame": 1.0,
+"Station": 2166.67,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -3499.37,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -1328617.46,
+"FrameElem": "1-6",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 2600.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -2632.71,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -1.344e-06,
+"FrameElem": "1-6",
+"ElemStation": 433.33
+}
+]
+},
+"mola_linha_1_9000": {
+"reacoes": {
+"1": [
+0.0,
+0.0,
+2.94531,
+0.0,
+0.0,
+0.0
+],
+"2": [
+0.0,
+0.0,
+-0.43006,
+0.0,
+0.0,
+0.0
+],
+"~1": [
+0.0,
+0.0,
+5.37874,
+0.0,
+0.0,
+0.0
+],
+"~2": [
+0.0,
+0.0,
+4.87502,
+0.0,
+0.0,
+0.0
+],
+"~3": [
+0.0,
+0.0,
+4.38544,
+0.0,
+0.0,
+0.0
+],
+"~4": [
+0.0,
+0.0,
+3.91419,
+0.0,
+0.0,
+0.0
+],
+"~5": [
+0.0,
+0.0,
+3.46392,
+0.0,
+0.0,
+0.0
+],
+"~6": [
+0.0,
+0.0,
+3.03599,
+0.0,
+0.0,
+0.0
+],
+"~7": [
+0.0,
+0.0,
+2.6306,
+0.0,
+0.0,
+0.0
+],
+"~8": [
+0.0,
+0.0,
+2.24706,
+0.0,
+0.0,
+0.0
+],
+"~9": [
+0.0,
+0.0,
+1.88393,
+0.0,
+0.0,
+0.0
+],
+"~10": [
+0.0,
+0.0,
+1.5392000000000001,
+0.0,
+0.0,
+0.0
+],
+"~11": [
+0.0,
+0.0,
+1.21045,
+0.0,
+0.0,
+0.0
+],
+"~12": [
+0.0,
+0.0,
+0.89504,
+0.0,
+0.0,
+0.0
+],
+"~13": [
+0.0,
+0.0,
+0.5902200000000001,
+0.0,
+0.0,
+0.0
+],
+"~14": [
+0.0,
+0.0,
+0.2933,
+0.0,
+0.0,
+0.0
+],
+"~15": [
+0.0,
+0.0,
+0.00175,
+0.0,
+0.0,
+0.0
+],
+"~16": [
+0.0,
+0.0,
+-0.2866,
+0.0,
+0.0,
+0.0
+],
+"~17": [
+0.0,
+0.0,
+-0.57351,
+0.0,
+0.0,
+0.0
+]
+},
+"desloc": {
+"1": [
+0.0,
+0.0,
+-235.624918,
+0.0,
+-0.040873,
+0.0
+],
+"2": [
+0.0,
+0.0,
+34.404546,
+0.0,
+-0.022934,
+0.0
+],
+"~1": [
+0.0,
+0.0,
+-215.14944,
+0.0,
+-0.040557,
+0.0
+],
+"~2": [
+0.0,
+0.0,
+-195.000898,
+0.0,
+-0.039683,
+0.0
+],
+"~3": [
+0.0,
+0.0,
+-175.417588,
+0.0,
+-0.0384,
+0.0
+],
+"~4": [
+0.0,
+0.0,
+-156.567431,
+0.0,
+-0.036841,
+0.0
+],
+"~5": [
+0.0,
+0.0,
+-138.556881,
+0.0,
+-0.03512,
+0.0
+],
+"~6": [
+0.0,
+0.0,
+-121.439489,
+0.0,
+-0.033335,
+0.0
+],
+"~7": [
+0.0,
+0.0,
+-105.224091,
+0.0,
+-0.031567,
+0.0
+],
+"~8": [
+0.0,
+0.0,
+-89.882578,
+0.0,
+-0.029883,
+0.0
+],
+"~9": [
+0.0,
+0.0,
+-75.357264,
+0.0,
+-0.028336,
+0.0
+],
+"~10": [
+0.0,
+0.0,
+-61.567851,
+0.0,
+-0.026963,
+0.0
+],
+"~11": [
+0.0,
+0.0,
+-48.418019,
+0.0,
+-0.025792,
+0.0
+],
+"~12": [
+0.0,
+0.0,
+-35.801687,
+0.0,
+-0.024835,
+0.0
+],
+"~13": [
+0.0,
+0.0,
+-23.608981,
+0.0,
+-0.024094,
+0.0
+],
+"~14": [
+0.0,
+0.0,
+-11.731955,
+0.0,
+-0.023561,
+0.0
+],
+"~15": [
+0.0,
+0.0,
+-0.070126,
+0.0,
+-0.023215,
+0.0
+],
+"~16": [
+0.0,
+0.0,
+11.464139,
+0.0,
+-0.023024,
+0.0
+],
+"~17": [
+0.0,
+0.0,
+22.940326,
+0.0,
+-0.022948,
+0.0
+],
+"1~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"~1~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"~2~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"~3~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"~4~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"~5~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"~6~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"~7~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"~8~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"~9~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"~10~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"~11~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"~12~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"~13~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"~14~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"~15~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"~16~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"~17~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"2~Link": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"pontas": {
+"1": [
+[
+0.0,
+17.054689999999997,
+0.0,
+0.0,
+0.0,
+0.0
+],
+[
+0.0,
+-0.43006,
+0.0,
+0.0,
+0.0,
+2.235e-14
+]
+]
+},
+"razoes": {},
+"log": [
+"USING THE ADVANCED SOLVER (PROVIDES LIMITED INSTABILITY INFORMATION)"
+],
+"tabelas": {
+"FRAME SPRING ASSIGNMENTS": [
+{
+"Frame": 1.0,
+"Type": "Simple",
+"Stiffness": 0.05,
+"SimpleType": "Tension and Compression",
+"Dir1Type": "Object Axes",
+"Dir": 2.0
+}
+]
+},
+"forcas": [
+{
+"Frame": 1.0,
+"Station": 0.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": 17054.69,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 0.0,
+"FrameElem": "1-1",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": 18054.69,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -8777344.26,
+"FrameElem": "1-1",
+"ElemStation": 500.0
+},
+{
+"Frame": 1.0,
+"Station": 500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": 12675.95,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -8777344.26,
+"FrameElem": "1-2",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 1000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": 13675.95,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -15365320.5,
+"FrameElem": "1-2",
+"ElemStation": 500.0
+},
+{
+"Frame": 1.0,
+"Station": 1000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": 8800.93,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -15365320.5,
+"FrameElem": "1-3",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 1500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": 9800.93,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -20015785.6,
+"FrameElem": "1-3",
+"ElemStation": 500.0
+},
+{
+"Frame": 1.0,
+"Station": 1500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": 5415.49,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -20015785.6,
+"FrameElem": "1-4",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 2000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": 6415.49,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -22973530.8,
+"FrameElem": "1-4",
+"ElemStation": 500.0
+},
+{
+"Frame": 1.0,
+"Station": 2000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": 2501.3,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -22973530.8,
+"FrameElem": "1-5",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 2500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": 3501.3,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -24474183.0,
+"FrameElem": "1-5",
+"ElemStation": 500.0
+},
+{
+"Frame": 1.0,
+"Station": 2500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": 37.38,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -24474183.0,
+"FrameElem": "1-6",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 3000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": 1037.38,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -24742874.3,
+"FrameElem": "1-6",
+"ElemStation": 500.0
+},
+{
+"Frame": 1.0,
+"Station": 3000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -1998.6,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -24742874.3,
+"FrameElem": "1-7",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 3500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -998.6,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -23993572.0,
+"FrameElem": "1-7",
+"ElemStation": 500.0
+},
+{
+"Frame": 1.0,
+"Station": 3500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -3629.21,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -23993572.0,
+"FrameElem": "1-8",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 4000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -2629.21,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -22428968.5,
+"FrameElem": "1-8",
+"ElemStation": 500.0
+},
+{
+"Frame": 1.0,
+"Station": 4000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -4876.27,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -22428968.5,
+"FrameElem": "1-9",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 4500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -3876.27,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -20240832.9,
+"FrameElem": "1-9",
+"ElemStation": 500.0
+},
+{
+"Frame": 1.0,
+"Station": 4500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -5760.2,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -20240832.9,
+"FrameElem": "1-10",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 5000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -4760.2,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -17610731.4,
+"FrameElem": "1-10",
+"ElemStation": 500.0
+},
+{
+"Frame": 1.0,
+"Station": 5000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -6299.4,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -17610731.4,
+"FrameElem": "1-11",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 5500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -5299.4,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -14711031.8,
+"FrameElem": "1-11",
+"ElemStation": 500.0
+},
+{
+"Frame": 1.0,
+"Station": 5500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -6509.85,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -14711031.8,
+"FrameElem": "1-12",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 6000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -5509.85,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -11706106.9,
+"FrameElem": "1-12",
+"ElemStation": 500.0
+},
+{
+"Frame": 1.0,
+"Station": 6000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -6404.89,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -11706106.9,
+"FrameElem": "1-13",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 6500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -5404.89,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -8753660.96,
+"FrameElem": "1-13",
+"ElemStation": 500.0
+},
+{
+"Frame": 1.0,
+"Station": 6500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -5995.12,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -8753660.96,
+"FrameElem": "1-14",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 7000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -4995.12,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -6006102.76,
+"FrameElem": "1-14",
+"ElemStation": 500.0
+},
+{
+"Frame": 1.0,
+"Station": 7000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -5288.42,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -6006102.76,
+"FrameElem": "1-15",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 7500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -4288.42,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -3611895.11,
+"FrameElem": "1-15",
+"ElemStation": 500.0
+},
+{
+"Frame": 1.0,
+"Station": 7500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -4290.17,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -3611895.11,
+"FrameElem": "1-16",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 8000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -3290.17,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -1716810.9,
+"FrameElem": "1-16",
+"ElemStation": 500.0
+},
+{
+"Frame": 1.0,
+"Station": 8000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -3003.56,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -1716810.9,
+"FrameElem": "1-17",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 8500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -2003.56,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -465028.41,
+"FrameElem": "1-17",
+"ElemStation": 500.0
+},
+{
+"Frame": 1.0,
+"Station": 8500.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -1430.06,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": -465028.41,
+"FrameElem": "1-18",
+"ElemStation": 0.0
+},
+{
+"Frame": 1.0,
+"Station": 9000.0,
+"OutputCase": "C1",
+"CaseType": "Combination",
+"P": 0.0,
+"V2": -430.06,
+"V3": 0.0,
+"T": 0.0,
+"M2": 0.0,
+"M3": 2.235e-08,
+"FrameElem": "1-18",
+"ElemStation": 500.0
+}
+]
 }
 }

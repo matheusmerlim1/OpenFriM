@@ -112,9 +112,12 @@ def _conferir_modelo(m: ModeloSAP, aviso, tol: float = 0.5):
             aviso(f"{len(pares)} par(es) de nós coincidentes (não ligados entre si): "
                   + ", ".join(f"{m.nome_junta(a)}={m.nome_junta(b)}" for a, b in pares[:6]))
     formas = {}
+    from nucleo.normas.nao_prismatica import verificavel     # não prismática de I/U/…: AISC 360 (erros-38)
     for f, b in m.barras.items():
         sec = m.secoes.get(b.get("secao"), {}) or {}
         sh = str(sec.get("Shape", ""))
+        if sec.get("np") and verificavel(m.secoes, sec, FORMAS_VERIFICADAS):
+            continue
         if sh and sh not in FORMAS_VERIFICADAS + ("Box/Tube", "Angle", "Double Angle") + SO_AISC360 \
                 and not sec.get("Concreto") and not str(b.get("secao", "")).startswith("ABRACADEIRA"):
             # concreto: aba 4; cantoneira e 2L verificadas pela AISC 360, ASD 89 e API (erros-10..13); T, barras

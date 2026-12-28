@@ -9,6 +9,8 @@ JSON de operações (N, mm, graus):
                                                       PropLink.SetLinear + LinkObj.AddByPoint (2 nós, mesmo lugar)
    "matriz_no": ["nó"],                               PointObj.GetTransformationMatrix → T["MATRIZ_NO"]
    "mola_no": {"nó": [[6 k], local]},                PointObj.SetSpring (erros-26; local = eixos do nó)
+   "mola_linha": [["barra", tipo 1–3, k (N/mm/mm), dir ±1–3]]   FrameObj.SetSpring simples (erros-38; tipo 1 =
+                                                      tração e compressão) → T["TABELAS_MOLA"] (tabelas "…SPRING…")
    "recalque": [["nó", "padrão", [U1 U2 U3 R1 R2 R3], "Local"|"GLOBAL"]],   PointObj.SetLoadDispl (erros-26)
    "carga_barra": [["barra", "padrão", "dist"|"ponto", "X"|"Y Proj"|"1"|…, d1, d2, v1, v2, "sistema"(, 2)]],
                                                       FrameObj.SetLoadDistributed/SetLoadPoint (erros-27; 11º
@@ -92,6 +94,13 @@ def aplicar(s, ops_json: str, T: dict) -> None:
         r = m.PointObj.SetSpring(str(no), Array[Double]([float(x) for x in k]), s.S.eItemType.Objects, bool(local),
                                  True)
         _ok(r[0] if isinstance(r, tuple) else r, "SetSpring")
+    for f, tipo, k, d in ops.get("mola_linha") or []:        # erros-38: mola de linha (Line Spring)
+        r = m.FrameObj.SetSpring(str(f), 1, float(k), int(tipo), "", 1, int(d), 0.0, Array[Double]([0.0] * 3), 0.0,
+                                 True, "Local", s.S.eItemType.Objects)
+        _ok(r[0] if isinstance(r, tuple) else r, "FrameObj.SetSpring")
+    if ops.get("mola_linha"):
+        s._mapa = None
+        T["TABELAS_MOLA"] = {k: s.tabela(k) for k in s._chaves() if "SPRING" in k}
     for no, pat, v, cs in ops.get("recalque") or []:
         r = m.PointObj.SetLoadDispl(str(no), str(pat), Array[Double]([float(x) for x in v]), False, str(cs),
                                     s.S.eItemType.Objects)
