@@ -7,7 +7,8 @@ V3 = 13,86 kN, Vc = 21,73 kN → 0,638 no SAP2000 contra 0,129 só de PMM).
 
 Resistências nominais (Vn) por eixo local:
 - I e U, eixo 2 (alma, G2.1): Vn = 0,6 Fy Aw Cv1, Aw = d·tw, kv = 5,34; I laminado com h/tw ≤ 2,24 √(E/Fy):
-  Cv1 = 1 e φ = 1,00 / Ω = 1,50 (G2.1(a)); demais φ = 0,90 / Ω = 1,67.
+  Cv1 = 1 e φ = 1,00 / Ω = 1,50 (G2.1(a)); demais φ = 0,90 / Ω = 1,67. Erros-38: I fora da biblioteca do SAP2000
+  (soldado, FromFile = No) também vai pelo G2.1(b), Ω = 1,67 (medido: W200X35.9 do catálogo, Vc 111,5 kN).
 - I e U, eixo 3 (mesas, G6): Vn = 0,6 Fy (2 bf tf) Cv2, kv = 1,2, b/t = bf/tf (U) ou bf/(2 tf) (I).
 - Tubo retangular (G4): Vn = 0,6 Fy (2 h t) Cv2, kv = 5, h = D − 2t (eixo 2) ou B − 2t (eixo 3), como o SAP2000.
 - Tubo (G5): Vn = Fcr·A/2, Fcr = máx(1,60E/(√(Lv/D)(D/t)^1,25); 0,78E/(D/t)^1,5) ≤ 0,6 Fy, Lv = comprimento da barra.
@@ -33,7 +34,7 @@ def resistencias(sec, E: float, Fy: float, L: float, fator) -> tuple | None:
     if sec.forma in ("I/Wide Flange", "Channel"):
         h = sec.d - 2 * sec.tf
         hw = h / sec.tw if sec.tw else math.inf
-        if sec.forma == "I/Wide Flange" and hw <= 2.24 * math.sqrt(E / Fy):
+        if sec.forma == "I/Wide Flange" and hw <= 2.24 * math.sqrt(E / Fy) and not sec.soldado:
             V2, eq2 = fator("v_laminado_I") * 0.6 * Fy * sec.d * sec.tw, "G2-1 (G2.1a)"
         else:
             V2, eq2 = fator("v") * 0.6 * Fy * sec.d * sec.tw * _cv(hw, 5.34, E, Fy), "G2-1"

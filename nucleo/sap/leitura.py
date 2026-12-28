@@ -165,6 +165,8 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
             aviso("eixos locais avançados de barra ignorados (só o ângulo foi lido)")
     from nucleo.sap.offsets_barra import ler as _ler_offsets           # end offsets (erros-37; antes ignorados)
     _ler_offsets(T, barras, rf, fL)
+    from nucleo.sap.molas_linha import ler as _ler_molas_linha         # mola de linha (erros-38; antes ignorada)
+    _ler_molas_linha(T, barras, rf, fF, fL, aviso)
     for r in T.get("FRAME AUTO MESH ASSIGNMENTS", []):
         if not (_sim(r.get("AutoMesh", "Yes")) and _sim(r.get("AtJoints", "Yes"))):
             barras[rf(r["Frame"])]["malha_nos"] = False
@@ -293,6 +295,8 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
 
     from nucleo.sap.constraints_sap import ler as _ler_constraints     # Body/Diaphragm de terceiros (erros-31)
     m.constraints = _ler_constraints(T, rj, aviso)
+    from nucleo.sap.auto_select import ler as _auto_select              # lista Auto Select (erros-38)
+    _auto_select(m, T, rf, aviso)
     _conferir_modelo(m, aviso)
     tabelas_proprias(m, T, rj, rf, fF, fL, tensao, aviso)
     return m

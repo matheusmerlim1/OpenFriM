@@ -724,6 +724,9 @@
   "nucleo/sap/temperatura_sap.py": "^(?:Temp|Gradient[23]?)$",
   "nucleo/sap/momento_distribuido.py": "^(?:MOverLA|MOverLB|Moment)$",
   "nucleo/tabelas_maxmin.py": "^(?:Range|Max|Min|Combination|Joint Reactions|Joint Displacements|Element Forces - Frames)$",
+  "nucleo/sap/molas_linha.py": "^(?:Tension and Compression|Simple|Object Axes|Stiffness)$",
+  "nucleo/sap/auto_select.py": "^(?:Auto Select|Steel|ListName|N.A.|AutoSelect|SectionName|Shape|AutoType|Area|Material|FRAME SECTION ASSIGNMENTS)$",
+  "nucleo/normas/auto_select.py": "^(?:SRatioLimit|SRatioLim|StressRatioLim)$",
   "nucleo/sap/nao_prismatica.py": "^(?:Parabolic|Cubic|Nonprismatic|Absolute|EI33Var|EI22Var|Variable|Linear|StartSect|EndSect|LengthType|VarLength|AbsLength|SegmentNum|NumSegments|SectionName)$",
   "nucleo/sap/offsets_barra.py": "^(?:User|Length1|Length2|LengthI|LengthJ|RigidFactor)$"
  },

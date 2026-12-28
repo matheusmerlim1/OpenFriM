@@ -7394,5 +7394,3305 @@
 "ElemStation": 500.0
 }
 ]
+},
+"auto_ini": {
+"reacoes": {
+"1": [
+20.0,
+0.0,
+36.0,
+0.0,
+0.0,
+0.0
+],
+"2": [
+0.0,
+0.0,
+36.0,
+0.0,
+0.0,
+0.0
+]
+},
+"desloc": {
+"1": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.02093,
+0.0
+],
+"2": [
+-0.176991,
+0.0,
+0.0,
+0.0,
+-0.02093,
+0.0
+],
+"~1": [
+-0.014749,
+0.0,
+-10.503261,
+0.0,
+0.020107,
+0.0
+],
+"~2": [
+-0.029499,
+0.0,
+-20.186954,
+0.0,
+0.017829,
+0.0
+],
+"~3": [
+-0.044248,
+0.0,
+-28.39701,
+0.0,
+0.01439,
+0.0
+],
+"~4": [
+-0.058997,
+0.0,
+-34.624707,
+0.0,
+0.010078,
+0.0
+],
+"~5": [
+-0.073746,
+0.0,
+-38.506675,
+0.0,
+0.005184,
+0.0
+],
+"~6": [
+-0.088496,
+0.0,
+-39.824889,
+0.0,
+1.838e-19,
+0.0
+],
+"~7": [
+-0.103245,
+0.0,
+-38.506675,
+0.0,
+-0.005184,
+0.0
+],
+"~8": [
+-0.117994,
+0.0,
+-34.624707,
+0.0,
+-0.010078,
+0.0
+],
+"~9": [
+-0.132743,
+0.0,
+-28.39701,
+0.0,
+-0.01439,
+0.0
+],
+"~10": [
+-0.147493,
+0.0,
+-20.186954,
+0.0,
+-0.017829,
+0.0
+],
+"~11": [
+-0.162242,
+0.0,
+-10.503261,
+0.0,
+-0.020107,
+0.0
+]
+},
+"pontas": {
+"1": [
+[
+-20.0,
+-36.0,
+0.0,
+0.0,
+0.0,
+-5.959999999999999e-14
+],
+[
+-20.0,
+36.0,
+0.0,
+0.0,
+0.0,
+-5.914e-14
+]
+]
+},
+"razoes": {
+"1": 1.228107
+},
+"log": [
+"USING THE ADVANCED SOLVER (PROVIDES LIMITED INSTABILITY INFORMATION)"
+],
+"tabelas": {
+"AUTO WAVE 3 - WAVE CHARACTERISTICS - GENERAL": [
+{
+"WaveChar": "Default",
+"WaveType": "From Theory",
+"KinFactor": 1.0,
+"SWaterDepth": 45000.0,
+"WaveHeight": 18000.0,
+"WavePeriod": 12.0,
+"WaveTheory": "Linear"
+}
+],
+"FRAME AUTO MESH ASSIGNMENTS": [
+{
+"Frame": 1.0,
+"AutoMesh": "Yes",
+"AtJoints": "Yes",
+"AtFrames": "No",
+"NumSegments": 0.0,
+"MaxLength": 500.0,
+"MaxDegrees": 0.0
+}
+],
+"FRAME SECTION ASSIGNMENTS": [
+{
+"Frame": 1.0,
+"SectionType": "I/Wide Flange",
+"AutoSelect": "AUTO",
+"AnalSect": "V",
+"DesignSect": "N.A.",
+"MatProp": "Default"
+}
+],
+"FRAME SECTION PROPERTIES 01 - GENERAL": [
+{
+"SectionName": "AUTO",
+"Shape": "Auto Select",
+"AutoType": "Steel",
+"Color": "Magenta"
+},
+{
+"SectionName": "P",
+"Material": "A36",
+"Shape": "I/Wide Flange",
+"t3": 201.0,
+"t2": 165.0,
+"tf": 10.2,
+"tw": 6.22,
+"t2b": 165.0,
+"tfb": 10.2,
+"FilletRadius": 0.0,
+"Area": 4489.33,
+"TorsConst": 126358.98,
+"I33": 33716937.86,
+"I22": 7640234.16,
+"I23": 0.0,
+"AS2": 1250.22,
+"AS3": 2805.0,
+"S33Top": 335491.92,
+"S33Bot": 335491.92,
+"S22Left": 92608.9,
+"S22Right": 92608.9,
+"Z33": 371834.84,
+"Z22": 140594.28,
+"R33": 86.663,
+"R22": 41.254,
+"CGOffset3": 0.0,
+"CGOffset2": 0.0,
+"EccV2": 0.0,
+"EccV3": 0.0,
+"Cw": 69500000000.0,
+"ConcCol": "No",
+"ConcBeam": "No",
+"Color": "Red",
+"TotalWt": 0.0,
+"TotalMass": 0.0,
+"FromFile": "No",
+"AMod": 1.017969,
+"A2Mod": 1.0,
+"A3Mod": 1.0,
+"JMod": 1.13961,
+"I2Mod": 0.997352,
+"I3Mod": 1.020259,
+"MMod": 1.017969,
+"WMod": 1.017969,
+"GUID": "6f9c5890-1735-4989-a859-b3b7cd408093",
+"Notes": "Added 28/12/2026 07:45:39"
+},
+{
+"SectionName": "Q",
+"Material": "A36",
+"Shape": "I/Wide Flange",
+"t3": 259.0,
+"t2": 146.0,
+"tf": 9.14,
+"tw": 6.1,
+"t2b": 146.0,
+"tfb": 9.14,
+"FilletRadius": 0.0,
+"Area": 4137.27,
+"TorsConst": 89310.13,
+"I33": 48763772.17,
+"I22": 4745373.75,
+"I23": 0.0,
+"AS2": 1579.9,
+"AS3": 2224.07,
+"S33Top": 376554.23,
+"S33Bot": 376554.23,
+"S22Left": 65005.12,
+"S22Right": 65005.12,
+"Z33": 421791.01,
+"Z22": 99653.42,
+"R33": 108.565,
+"R22": 33.867,
+"CGOffset3": 0.0,
+"CGOffset2": 0.0,
+"EccV2": 0.0,
+"EccV3": 0.0,
+"Cw": 73990000000.0,
+"ConcCol": "No",
+"ConcBeam": "No",
+"Color": "Blue",
+"TotalWt": 0.0,
+"TotalMass": 0.0,
+"FromFile": "No",
+"AMod": 1.012745,
+"A2Mod": 1.0,
+"A3Mod": 1.0,
+"JMod": 1.114095,
+"I2Mod": 1.000975,
+"I3Mod": 1.006895,
+"MMod": 1.012745,
+"WMod": 1.012745,
+"GUID": "94bb571d-2e58-46b4-adfc-d22e2accf692",
+"Notes": "Added 28/12/2026 07:45:39"
+},
+{
+"SectionName": "V",
+"Material": "A36",
+"Shape": "I/Wide Flange",
+"t3": 207.0,
+"t2": 133.0,
+"tf": 8.38,
+"tw": 5.84,
+"t2b": 133.0,
+"tfb": 8.38,
+"FilletRadius": 0.0,
+"Area": 3340.08,
+"TorsConst": 62493.57,
+"I33": 25348004.97,
+"I22": 3289007.29,
+"I23": 0.0,
+"AS2": 1208.88,
+"AS3": 1857.57,
+"S33Top": 244908.26,
+"S33Bot": 244908.26,
+"S22Left": 49458.76,
+"S22Right": 49458.76,
+"Z33": 274209.17,
+"Z22": 75738.97,
+"R33": 87.115,
+"R22": 31.38,
+"CGOffset3": 0.0,
+"CGOffset2": 0.0,
+"EccV2": 0.0,
+"EccV3": 0.0,
+"Cw": 32410000000.0,
+"ConcCol": "No",
+"ConcBeam": "No",
+"Color": "Yellow",
+"TotalWt": 1565.63,
+"TotalMass": 0.16,
+"FromFile": "No",
+"AMod": 1.014945,
+"A2Mod": 1.0,
+"A3Mod": 1.0,
+"JMod": 1.145718,
+"I2Mod": 1.009423,
+"I3Mod": 1.017832,
+"MMod": 1.014945,
+"WMod": 1.014945,
+"GUID": "b0f0616b-4214-4d00-9356-9bf83b9d9e6e",
+"Notes": "Added 28/12/2026 07:45:39"
+}
+],
+"FRAME SECTION PROPERTIES 04 - AUTO SELECT": [
+{
+"ListName": "AUTO",
+"SectionName": "V"
+},
+{
+"ListName": "AUTO",
+"SectionName": "Q"
+},
+{
+"ListName": "AUTO",
+"SectionName": "P"
+}
+],
+"FRAME SECTION PROPERTIES 13 - TIME DEPENDENT": [
+{
+"SectionName": "P",
+"TypeSize": "Auto",
+"AutoValSize": 12.48,
+"AutoSFSize": 1.0
+},
+{
+"SectionName": "Q",
+"TypeSize": "Auto",
+"AutoValSize": 10.37,
+"AutoSFSize": 1.0
+},
+{
+"SectionName": "V",
+"TypeSize": "Auto",
+"AutoValSize": 10.0,
+"AutoSFSize": 1.0
+}
+]
+},
+"aco": {
+"STEEL DESIGN 1 - SUMMARY DATA - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "P",
+"DesignType": "Beam",
+"Status": "Overstressed",
+"Ratio": 1.228107,
+"RatioType": "PMM",
+"Combo": "C1",
+"Location": 3000.0,
+"ErrMsg": "No Messages",
+"WarnMsg": "No Messages"
+}
+],
+"STEEL DESIGN 2 - PMM DETAILS - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "P",
+"DesignType": "Beam",
+"Status": "Overstressed",
+"Combo": "C1",
+"Location": 3000.0,
+"Pr": -20000.0,
+"MrMajor": 54000000.0,
+"MrMinor": 0.0,
+"VrMajor": -9.313e-10,
+"VrMinor": 0.0,
+"Tr": 0.0,
+"Equation": "(H1-1b)",
+"TotalRatio": 1.228107,
+"PRatio": 0.045455,
+"MMajRatio": 1.182652,
+"MMinRatio": 0.0,
+"DCLimit": 0.95,
+"PrDsgn": -20000.0,
+"PcComp": 219997.14,
+"PcTension": 667247.26,
+"MrMajorDsgn": 54000000.0,
+"McMajor": 45660085.31,
+"MrMinorDsgn": 0.0,
+"McMinor": 20896460.67,
+"XLMajor": 1.0,
+"XLMinor": 1.0,
+"XLLTB": 1.0,
+"K1Major": 1.0,
+"K1Minor": 1.0,
+"K2Major": 1.0,
+"K2Minor": 1.0,
+"KLTB": 1.0,
+"CmMajor": 1.0,
+"CmMinor": 1.0,
+"Cb": 1.136364,
+"B1Major": 1.0,
+"B1Minor": 1.0,
+"B2Major": 1.0,
+"B2Minor": 1.0,
+"Fy": 248.21,
+"E": 200000.0,
+"Length": 6000.0,
+"MajAxisAng": 0.0,
+"RLLF": 1.0,
+"SectClass": "Compact",
+"FramingType": "Special Moment Frame",
+"SDC": "D",
+"Omega0": 3.0,
+"SystemCd": 5.5,
+"ErrMsg": "No Messages",
+"WarnMsg": "No Messages"
+}
+],
+"STEEL DESIGN 3 - SHEAR DETAILS - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "P",
+"DesignType": "Beam",
+"Status": "No Messages",
+"VMajorCombo": "C1",
+"VMajorLoc": 0.0,
+"VMajorRatio": 0.322894,
+"VrMajDsgn": 36000.0,
+"VnMajOmega": 111491.76,
+"TrMajor": 0.0,
+"VMinorCombo": "C1",
+"VMinorLoc": 0.0,
+"VMinorRatio": 0.0,
+"VrMinDsgn": 0.0,
+"VnMinOmega": 300172.18,
+"TrMinor": 0.0,
+"DCLimit": 0.95,
+"RLLF": 1.0,
+"FramingType": "Special Moment Frame",
+"ErrMsg": "No Messages",
+"WarnMsg": "No Messages"
+}
+],
+"STEEL DESIGN 7 - BEAM SHEAR FORCES - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "P",
+"ComboLeft": "C1",
+"VMajorLeft": 36000.0,
+"ComboRight": "C1",
+"VMajorRight": 36000.0
+}
+],
+"STEEL DESIGN 9 - DECISION PARAMETERS - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "P",
+"AlphaPrOPy": 0.028718,
+"aPrOPyGT05": "No",
+"AlphaPrOPeL": 0.076386,
+"aPrOPeGT015": "No",
+"Taub": 1.0,
+"EAmodifier": 0.8,
+"EImodifier": 0.8
+}
+]
+}
+},
+"auto_med": {
+"reacoes": {
+"1": [
+20.0,
+0.0,
+36.0,
+0.0,
+0.0,
+0.0
+],
+"2": [
+0.0,
+0.0,
+36.0,
+0.0,
+0.0,
+0.0
+]
+},
+"desloc": {
+"1": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.010998,
+0.0
+],
+"2": [
+-0.143198,
+0.0,
+0.0,
+0.0,
+-0.010998,
+0.0
+],
+"~1": [
+-0.011933,
+0.0,
+-5.561557,
+0.0,
+0.010565,
+0.0
+],
+"~2": [
+-0.023866,
+0.0,
+-10.684733,
+0.0,
+0.009369,
+0.0
+],
+"~3": [
+-0.0358,
+0.0,
+-15.025841,
+0.0,
+0.007561,
+0.0
+],
+"~4": [
+-0.047733,
+0.0,
+-18.317569,
+0.0,
+0.005295,
+0.0
+],
+"~5": [
+-0.059666,
+0.0,
+-20.36898,
+0.0,
+0.002724,
+0.0
+],
+"~6": [
+-0.071599,
+0.0,
+-21.065513,
+0.0,
+-8.401e-18,
+0.0
+],
+"~7": [
+-0.083532,
+0.0,
+-20.36898,
+0.0,
+-0.002724,
+0.0
+],
+"~8": [
+-0.095465,
+0.0,
+-18.317569,
+0.0,
+-0.005295,
+0.0
+],
+"~9": [
+-0.107399,
+0.0,
+-15.025841,
+0.0,
+-0.007561,
+0.0
+],
+"~10": [
+-0.119332,
+0.0,
+-10.684733,
+0.0,
+-0.009369,
+0.0
+],
+"~11": [
+-0.131265,
+0.0,
+-5.561557,
+0.0,
+-0.010565,
+0.0
+]
+},
+"pontas": {
+"1": [
+[
+-20.0,
+-36.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+[
+-20.0,
+36.0,
+0.0,
+0.0,
+0.0,
+3.586e-14
+]
+]
+},
+"razoes": {
+"1": 1.228107
+},
+"log": [
+"USING THE ADVANCED SOLVER (PROVIDES LIMITED INSTABILITY INFORMATION)"
+],
+"tabelas": {
+"AUTO WAVE 3 - WAVE CHARACTERISTICS - GENERAL": [
+{
+"WaveChar": "Default",
+"WaveType": "From Theory",
+"KinFactor": 1.0,
+"SWaterDepth": 45000.0,
+"WaveHeight": 18000.0,
+"WavePeriod": 12.0,
+"WaveTheory": "Linear"
+}
+],
+"FRAME AUTO MESH ASSIGNMENTS": [
+{
+"Frame": 1.0,
+"AutoMesh": "Yes",
+"AtJoints": "Yes",
+"AtFrames": "No",
+"NumSegments": 0.0,
+"MaxLength": 500.0,
+"MaxDegrees": 0.0
+}
+],
+"FRAME SECTION ASSIGNMENTS": [
+{
+"Frame": 1.0,
+"SectionType": "I/Wide Flange",
+"AutoSelect": "AUTO",
+"AnalSect": "Q",
+"DesignSect": "N.A.",
+"MatProp": "Default"
+}
+],
+"FRAME SECTION PROPERTIES 01 - GENERAL": [
+{
+"SectionName": "AUTO",
+"Shape": "Auto Select",
+"AutoType": "Steel",
+"Color": "Blue"
+},
+{
+"SectionName": "P",
+"Material": "A36",
+"Shape": "I/Wide Flange",
+"t3": 201.0,
+"t2": 165.0,
+"tf": 10.2,
+"tw": 6.22,
+"t2b": 165.0,
+"tfb": 10.2,
+"FilletRadius": 0.0,
+"Area": 4489.33,
+"TorsConst": 126358.98,
+"I33": 33716937.86,
+"I22": 7640234.16,
+"I23": 0.0,
+"AS2": 1250.22,
+"AS3": 2805.0,
+"S33Top": 335491.92,
+"S33Bot": 335491.92,
+"S22Left": 92608.9,
+"S22Right": 92608.9,
+"Z33": 371834.84,
+"Z22": 140594.28,
+"R33": 86.663,
+"R22": 41.254,
+"CGOffset3": 0.0,
+"CGOffset2": 0.0,
+"EccV2": 0.0,
+"EccV3": 0.0,
+"Cw": 69500000000.0,
+"ConcCol": "No",
+"ConcBeam": "No",
+"Color": "Red",
+"TotalWt": 0.0,
+"TotalMass": 0.0,
+"FromFile": "No",
+"AMod": 1.017969,
+"A2Mod": 1.0,
+"A3Mod": 1.0,
+"JMod": 1.13961,
+"I2Mod": 0.997352,
+"I3Mod": 1.020259,
+"MMod": 1.017969,
+"WMod": 1.017969,
+"GUID": "b81155ec-0c11-486c-b9bd-5712e2b81435",
+"Notes": "Added 28/12/2026 07:46:14"
+},
+{
+"SectionName": "Q",
+"Material": "A36",
+"Shape": "I/Wide Flange",
+"t3": 259.0,
+"t2": 146.0,
+"tf": 9.14,
+"tw": 6.1,
+"t2b": 146.0,
+"tfb": 9.14,
+"FilletRadius": 0.0,
+"Area": 4137.27,
+"TorsConst": 89310.13,
+"I33": 48763772.17,
+"I22": 4745373.75,
+"I23": 0.0,
+"AS2": 1579.9,
+"AS3": 2224.07,
+"S33Top": 376554.23,
+"S33Bot": 376554.23,
+"S22Left": 65005.12,
+"S22Right": 65005.12,
+"Z33": 421791.01,
+"Z22": 99653.42,
+"R33": 108.565,
+"R22": 33.867,
+"CGOffset3": 0.0,
+"CGOffset2": 0.0,
+"EccV2": 0.0,
+"EccV3": 0.0,
+"Cw": 73990000000.0,
+"ConcCol": "No",
+"ConcBeam": "No",
+"Color": "Blue",
+"TotalWt": 1935.1,
+"TotalMass": 0.197,
+"FromFile": "No",
+"AMod": 1.012745,
+"A2Mod": 1.0,
+"A3Mod": 1.0,
+"JMod": 1.114095,
+"I2Mod": 1.000975,
+"I3Mod": 1.006895,
+"MMod": 1.012745,
+"WMod": 1.012745,
+"GUID": "ad48e254-f85c-454e-a6a6-5495257dbdca",
+"Notes": "Added 28/12/2026 07:46:14"
+},
+{
+"SectionName": "V",
+"Material": "A36",
+"Shape": "I/Wide Flange",
+"t3": 207.0,
+"t2": 133.0,
+"tf": 8.38,
+"tw": 5.84,
+"t2b": 133.0,
+"tfb": 8.38,
+"FilletRadius": 0.0,
+"Area": 3340.08,
+"TorsConst": 62493.57,
+"I33": 25348004.97,
+"I22": 3289007.29,
+"I23": 0.0,
+"AS2": 1208.88,
+"AS3": 1857.57,
+"S33Top": 244908.26,
+"S33Bot": 244908.26,
+"S22Left": 49458.76,
+"S22Right": 49458.76,
+"Z33": 274209.17,
+"Z22": 75738.97,
+"R33": 87.115,
+"R22": 31.38,
+"CGOffset3": 0.0,
+"CGOffset2": 0.0,
+"EccV2": 0.0,
+"EccV3": 0.0,
+"Cw": 32410000000.0,
+"ConcCol": "No",
+"ConcBeam": "No",
+"Color": "Yellow",
+"TotalWt": 0.0,
+"TotalMass": 0.0,
+"FromFile": "No",
+"AMod": 1.014945,
+"A2Mod": 1.0,
+"A3Mod": 1.0,
+"JMod": 1.145718,
+"I2Mod": 1.009423,
+"I3Mod": 1.017832,
+"MMod": 1.014945,
+"WMod": 1.014945,
+"GUID": "eb131dd9-fbc0-4168-9993-476eb7dadb0d",
+"Notes": "Added 28/12/2026 07:46:14"
+}
+],
+"FRAME SECTION PROPERTIES 04 - AUTO SELECT": [
+{
+"ListName": "AUTO",
+"SectionName": "V"
+},
+{
+"ListName": "AUTO",
+"SectionName": "Q"
+},
+{
+"ListName": "AUTO",
+"SectionName": "P"
+}
+],
+"FRAME SECTION PROPERTIES 13 - TIME DEPENDENT": [
+{
+"SectionName": "P",
+"TypeSize": "Auto",
+"AutoValSize": 12.48,
+"AutoSFSize": 1.0
+},
+{
+"SectionName": "Q",
+"TypeSize": "Auto",
+"AutoValSize": 10.37,
+"AutoSFSize": 1.0
+},
+{
+"SectionName": "V",
+"TypeSize": "Auto",
+"AutoValSize": 10.0,
+"AutoSFSize": 1.0
+}
+]
+},
+"aco": {
+"STEEL DESIGN 1 - SUMMARY DATA - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "P",
+"DesignType": "Beam",
+"Status": "Overstressed",
+"Ratio": 1.228107,
+"RatioType": "PMM",
+"Combo": "C1",
+"Location": 3000.0,
+"ErrMsg": "No Messages",
+"WarnMsg": "No Messages"
+}
+],
+"STEEL DESIGN 2 - PMM DETAILS - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "P",
+"DesignType": "Beam",
+"Status": "Overstressed",
+"Combo": "C1",
+"Location": 3000.0,
+"Pr": -20000.0,
+"MrMajor": 54000000.0,
+"MrMinor": 0.0,
+"VrMajor": -4.657e-10,
+"VrMinor": 0.0,
+"Tr": 0.0,
+"Equation": "(H1-1b)",
+"TotalRatio": 1.228107,
+"PRatio": 0.045455,
+"MMajRatio": 1.182652,
+"MMinRatio": 0.0,
+"DCLimit": 0.95,
+"PrDsgn": -20000.0,
+"PcComp": 219997.14,
+"PcTension": 667247.26,
+"MrMajorDsgn": 54000000.0,
+"McMajor": 45660085.31,
+"MrMinorDsgn": 0.0,
+"McMinor": 20896460.67,
+"XLMajor": 1.0,
+"XLMinor": 1.0,
+"XLLTB": 1.0,
+"K1Major": 1.0,
+"K1Minor": 1.0,
+"K2Major": 1.0,
+"K2Minor": 1.0,
+"KLTB": 1.0,
+"CmMajor": 1.0,
+"CmMinor": 1.0,
+"Cb": 1.136364,
+"B1Major": 1.0,
+"B1Minor": 1.0,
+"B2Major": 1.0,
+"B2Minor": 1.0,
+"Fy": 248.21,
+"E": 200000.0,
+"Length": 6000.0,
+"MajAxisAng": 0.0,
+"RLLF": 1.0,
+"SectClass": "Compact",
+"FramingType": "Special Moment Frame",
+"SDC": "D",
+"Omega0": 3.0,
+"SystemCd": 5.5,
+"ErrMsg": "No Messages",
+"WarnMsg": "No Messages"
+}
+],
+"STEEL DESIGN 3 - SHEAR DETAILS - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "P",
+"DesignType": "Beam",
+"Status": "No Messages",
+"VMajorCombo": "C1",
+"VMajorLoc": 0.0,
+"VMajorRatio": 0.322894,
+"VrMajDsgn": 36000.0,
+"VnMajOmega": 111491.76,
+"TrMajor": 0.0,
+"VMinorCombo": "C1",
+"VMinorLoc": 0.0,
+"VMinorRatio": 0.0,
+"VrMinDsgn": 0.0,
+"VnMinOmega": 300172.18,
+"TrMinor": 0.0,
+"DCLimit": 0.95,
+"RLLF": 1.0,
+"FramingType": "Special Moment Frame",
+"ErrMsg": "No Messages",
+"WarnMsg": "No Messages"
+}
+],
+"STEEL DESIGN 7 - BEAM SHEAR FORCES - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "P",
+"ComboLeft": "C1",
+"VMajorLeft": 36000.0,
+"ComboRight": "C1",
+"VMajorRight": 36000.0
+}
+],
+"STEEL DESIGN 9 - DECISION PARAMETERS - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "P",
+"AlphaPrOPy": 0.028718,
+"aPrOPyGT05": "No",
+"AlphaPrOPeL": 0.076386,
+"aPrOPeGT015": "No",
+"Taub": 1.0,
+"EAmodifier": 0.8,
+"EImodifier": 0.8
+}
+]
+}
+},
+"auto_med7": {
+"reacoes": {
+"1": [
+20.0,
+0.0,
+21.0,
+0.0,
+0.0,
+0.0
+],
+"2": [
+0.0,
+0.0,
+21.0,
+0.0,
+0.0,
+0.0
+]
+},
+"desloc": {
+"1": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.006415,
+0.0
+],
+"2": [
+-0.143198,
+0.0,
+0.0,
+0.0,
+-0.006415,
+0.0
+],
+"~1": [
+-0.011933,
+0.0,
+-3.244242,
+0.0,
+0.006163,
+0.0
+],
+"~2": [
+-0.023866,
+0.0,
+-6.232761,
+0.0,
+0.005465,
+0.0
+],
+"~3": [
+-0.0358,
+0.0,
+-8.765074,
+0.0,
+0.004411,
+0.0
+],
+"~4": [
+-0.047733,
+0.0,
+-10.685248,
+0.0,
+0.003089,
+0.0
+],
+"~5": [
+-0.059666,
+0.0,
+-11.881905,
+0.0,
+0.001589,
+0.0
+],
+"~6": [
+-0.071599,
+0.0,
+-12.288216,
+0.0,
+-4.982e-18,
+0.0
+],
+"~7": [
+-0.083532,
+0.0,
+-11.881905,
+0.0,
+-0.001589,
+0.0
+],
+"~8": [
+-0.095465,
+0.0,
+-10.685248,
+0.0,
+-0.003089,
+0.0
+],
+"~9": [
+-0.107399,
+0.0,
+-8.765074,
+0.0,
+-0.004411,
+0.0
+],
+"~10": [
+-0.119332,
+0.0,
+-6.232761,
+0.0,
+-0.005465,
+0.0
+],
+"~11": [
+-0.131265,
+0.0,
+-3.244242,
+0.0,
+-0.006163,
+0.0
+]
+},
+"pontas": {
+"1": [
+[
+-20.0,
+-21.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+[
+-20.0,
+21.0,
+0.0,
+0.0,
+0.0,
+-6.752e-15
+]
+]
+},
+"razoes": {
+"1": 0.941281
+},
+"log": [
+"USING THE ADVANCED SOLVER (PROVIDES LIMITED INSTABILITY INFORMATION)"
+],
+"tabelas": {
+"AUTO WAVE 3 - WAVE CHARACTERISTICS - GENERAL": [
+{
+"WaveChar": "Default",
+"WaveType": "From Theory",
+"KinFactor": 1.0,
+"SWaterDepth": 45000.0,
+"WaveHeight": 18000.0,
+"WavePeriod": 12.0,
+"WaveTheory": "Linear"
+}
+],
+"FRAME AUTO MESH ASSIGNMENTS": [
+{
+"Frame": 1.0,
+"AutoMesh": "Yes",
+"AtJoints": "Yes",
+"AtFrames": "No",
+"NumSegments": 0.0,
+"MaxLength": 500.0,
+"MaxDegrees": 0.0
+}
+],
+"FRAME SECTION ASSIGNMENTS": [
+{
+"Frame": 1.0,
+"SectionType": "I/Wide Flange",
+"AutoSelect": "AUTO",
+"AnalSect": "Q",
+"DesignSect": "N.A.",
+"MatProp": "Default"
+}
+],
+"FRAME SECTION PROPERTIES 01 - GENERAL": [
+{
+"SectionName": "AUTO",
+"Shape": "Auto Select",
+"AutoType": "Steel",
+"Color": "Blue"
+},
+{
+"SectionName": "P",
+"Material": "A36",
+"Shape": "I/Wide Flange",
+"t3": 201.0,
+"t2": 165.0,
+"tf": 10.2,
+"tw": 6.22,
+"t2b": 165.0,
+"tfb": 10.2,
+"FilletRadius": 0.0,
+"Area": 4489.33,
+"TorsConst": 126358.98,
+"I33": 33716937.86,
+"I22": 7640234.16,
+"I23": 0.0,
+"AS2": 1250.22,
+"AS3": 2805.0,
+"S33Top": 335491.92,
+"S33Bot": 335491.92,
+"S22Left": 92608.9,
+"S22Right": 92608.9,
+"Z33": 371834.84,
+"Z22": 140594.28,
+"R33": 86.663,
+"R22": 41.254,
+"CGOffset3": 0.0,
+"CGOffset2": 0.0,
+"EccV2": 0.0,
+"EccV3": 0.0,
+"Cw": 69500000000.0,
+"ConcCol": "No",
+"ConcBeam": "No",
+"Color": "Red",
+"TotalWt": 0.0,
+"TotalMass": 0.0,
+"FromFile": "No",
+"AMod": 1.017969,
+"A2Mod": 1.0,
+"A3Mod": 1.0,
+"JMod": 1.13961,
+"I2Mod": 0.997352,
+"I3Mod": 1.020259,
+"MMod": 1.017969,
+"WMod": 1.017969,
+"GUID": "b4ad64a3-0502-4b46-a43c-684f84bd7a40",
+"Notes": "Added 28/12/2026 07:47:12"
+},
+{
+"SectionName": "Q",
+"Material": "A36",
+"Shape": "I/Wide Flange",
+"t3": 259.0,
+"t2": 146.0,
+"tf": 9.14,
+"tw": 6.1,
+"t2b": 146.0,
+"tfb": 9.14,
+"FilletRadius": 0.0,
+"Area": 4137.27,
+"TorsConst": 89310.13,
+"I33": 48763772.17,
+"I22": 4745373.75,
+"I23": 0.0,
+"AS2": 1579.9,
+"AS3": 2224.07,
+"S33Top": 376554.23,
+"S33Bot": 376554.23,
+"S22Left": 65005.12,
+"S22Right": 65005.12,
+"Z33": 421791.01,
+"Z22": 99653.42,
+"R33": 108.565,
+"R22": 33.867,
+"CGOffset3": 0.0,
+"CGOffset2": 0.0,
+"EccV2": 0.0,
+"EccV3": 0.0,
+"Cw": 73990000000.0,
+"ConcCol": "No",
+"ConcBeam": "No",
+"Color": "Blue",
+"TotalWt": 1935.1,
+"TotalMass": 0.197,
+"FromFile": "No",
+"AMod": 1.012745,
+"A2Mod": 1.0,
+"A3Mod": 1.0,
+"JMod": 1.114095,
+"I2Mod": 1.000975,
+"I3Mod": 1.006895,
+"MMod": 1.012745,
+"WMod": 1.012745,
+"GUID": "817dede3-76a9-46a0-9250-c2164a15581c",
+"Notes": "Added 28/12/2026 07:47:12"
+},
+{
+"SectionName": "V",
+"Material": "A36",
+"Shape": "I/Wide Flange",
+"t3": 207.0,
+"t2": 133.0,
+"tf": 8.38,
+"tw": 5.84,
+"t2b": 133.0,
+"tfb": 8.38,
+"FilletRadius": 0.0,
+"Area": 3340.08,
+"TorsConst": 62493.57,
+"I33": 25348004.97,
+"I22": 3289007.29,
+"I23": 0.0,
+"AS2": 1208.88,
+"AS3": 1857.57,
+"S33Top": 244908.26,
+"S33Bot": 244908.26,
+"S22Left": 49458.76,
+"S22Right": 49458.76,
+"Z33": 274209.17,
+"Z22": 75738.97,
+"R33": 87.115,
+"R22": 31.38,
+"CGOffset3": 0.0,
+"CGOffset2": 0.0,
+"EccV2": 0.0,
+"EccV3": 0.0,
+"Cw": 32410000000.0,
+"ConcCol": "No",
+"ConcBeam": "No",
+"Color": "Yellow",
+"TotalWt": 0.0,
+"TotalMass": 0.0,
+"FromFile": "No",
+"AMod": 1.014945,
+"A2Mod": 1.0,
+"A3Mod": 1.0,
+"JMod": 1.145718,
+"I2Mod": 1.009423,
+"I3Mod": 1.017832,
+"MMod": 1.014945,
+"WMod": 1.014945,
+"GUID": "61d1fcc0-2b7a-40b2-955d-e90f0482d721",
+"Notes": "Added 28/12/2026 07:47:12"
+}
+],
+"FRAME SECTION PROPERTIES 04 - AUTO SELECT": [
+{
+"ListName": "AUTO",
+"SectionName": "V"
+},
+{
+"ListName": "AUTO",
+"SectionName": "Q"
+},
+{
+"ListName": "AUTO",
+"SectionName": "P"
+}
+],
+"FRAME SECTION PROPERTIES 13 - TIME DEPENDENT": [
+{
+"SectionName": "P",
+"TypeSize": "Auto",
+"AutoValSize": 12.48,
+"AutoSFSize": 1.0
+},
+{
+"SectionName": "Q",
+"TypeSize": "Auto",
+"AutoValSize": 10.37,
+"AutoSFSize": 1.0
+},
+{
+"SectionName": "V",
+"TypeSize": "Auto",
+"AutoValSize": 10.0,
+"AutoSFSize": 1.0
+}
+]
+},
+"aco": {
+"STEEL DESIGN 1 - SUMMARY DATA - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "Q",
+"DesignType": "Beam",
+"Status": "No Messages",
+"Ratio": 0.941281,
+"RatioType": "PMM",
+"Combo": "C1",
+"Location": 3000.0,
+"ErrMsg": "No Messages",
+"WarnMsg": "No Messages"
+}
+],
+"STEEL DESIGN 2 - PMM DETAILS - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "Q",
+"DesignType": "Beam",
+"Status": "No Messages",
+"Combo": "C1",
+"Location": 3000.0,
+"Pr": -20000.0,
+"MrMajor": 31500000.0,
+"MrMinor": 0.0,
+"VrMajor": -4.657e-10,
+"VrMinor": 0.0,
+"Tr": 0.0,
+"Equation": "(H1-1b)",
+"TotalRatio": 0.941281,
+"PRatio": 0.073185,
+"MMajRatio": 0.868096,
+"MMinRatio": 0.0,
+"DCLimit": 0.95,
+"PrDsgn": -20000.0,
+"PcComp": 136640.92,
+"PcTension": 614920.76,
+"MrMajorDsgn": 31500000.0,
+"McMajor": 36286300.74,
+"MrMinorDsgn": 0.0,
+"McMinor": 14811439.75,
+"XLMajor": 1.0,
+"XLMinor": 1.0,
+"XLLTB": 1.0,
+"K1Major": 1.0,
+"K1Minor": 1.0,
+"K2Major": 1.0,
+"K2Minor": 1.0,
+"KLTB": 1.0,
+"CmMajor": 1.0,
+"CmMinor": 1.0,
+"Cb": 1.136364,
+"B1Major": 1.0,
+"B1Minor": 1.0,
+"B2Major": 1.0,
+"B2Minor": 1.0,
+"Fy": 248.21,
+"E": 200000.0,
+"Length": 6000.0,
+"MajAxisAng": 0.0,
+"RLLF": 1.0,
+"SectClass": "Compact",
+"FramingType": "Special Moment Frame",
+"SDC": "D",
+"Omega0": 3.0,
+"SystemCd": 5.5,
+"ErrMsg": "No Messages",
+"WarnMsg": "No Messages"
+}
+],
+"STEEL DESIGN 3 - SHEAR DETAILS - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "Q",
+"DesignType": "Beam",
+"Status": "No Messages",
+"VMajorCombo": "C1",
+"VMajorLoc": 0.0,
+"VMajorRatio": 0.14905,
+"VrMajDsgn": 21000.0,
+"VnMajOmega": 140891.87,
+"TrMajor": 0.0,
+"VMinorCombo": "C1",
+"VMinorLoc": 0.0,
+"VMinorRatio": 0.0,
+"VrMinDsgn": 0.0,
+"VnMinOmega": 238004.61,
+"TrMinor": 0.0,
+"DCLimit": 0.95,
+"RLLF": 1.0,
+"FramingType": "Special Moment Frame",
+"ErrMsg": "No Messages",
+"WarnMsg": "No Messages"
+}
+],
+"STEEL DESIGN 7 - BEAM SHEAR FORCES - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "Q",
+"ComboLeft": "C1",
+"VMajorLeft": 21000.0,
+"ComboRight": "C1",
+"VMajorRight": 21000.0
+}
+],
+"STEEL DESIGN 9 - DECISION PARAMETERS - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "Q",
+"AlphaPrOPy": 0.031161,
+"aPrOPyGT05": "No",
+"AlphaPrOPeL": 0.122985,
+"aPrOPeGT015": "No",
+"Taub": 1.0,
+"EAmodifier": 0.8,
+"EImodifier": 0.8
+}
+]
+}
+},
+"auto_med4": {
+"reacoes": {
+"1": [
+20.0,
+0.0,
+12.0,
+0.0,
+0.0,
+0.0
+],
+"2": [
+0.0,
+0.0,
+12.0,
+0.0,
+0.0,
+0.0
+]
+},
+"desloc": {
+"1": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.003666,
+0.0
+],
+"2": [
+-0.143198,
+0.0,
+0.0,
+0.0,
+-0.003666,
+0.0
+],
+"~1": [
+-0.011933,
+0.0,
+-1.853852,
+0.0,
+0.003522,
+0.0
+],
+"~2": [
+-0.023866,
+0.0,
+-3.561578,
+0.0,
+0.003123,
+0.0
+],
+"~3": [
+-0.0358,
+0.0,
+-5.008614,
+0.0,
+0.00252,
+0.0
+],
+"~4": [
+-0.047733,
+0.0,
+-6.105856,
+0.0,
+0.001765,
+0.0
+],
+"~5": [
+-0.059666,
+0.0,
+-6.78966,
+0.0,
+0.000908,
+0.0
+],
+"~6": [
+-0.071599,
+0.0,
+-7.021838,
+0.0,
+-2.857e-18,
+0.0
+],
+"~7": [
+-0.083532,
+0.0,
+-6.78966,
+0.0,
+-0.000908,
+0.0
+],
+"~8": [
+-0.095465,
+0.0,
+-6.105856,
+0.0,
+-0.001765,
+0.0
+],
+"~9": [
+-0.107399,
+0.0,
+-5.008614,
+0.0,
+-0.00252,
+0.0
+],
+"~10": [
+-0.119332,
+0.0,
+-3.561578,
+0.0,
+-0.003123,
+0.0
+],
+"~11": [
+-0.131265,
+0.0,
+-1.853852,
+0.0,
+-0.003522,
+0.0
+]
+},
+"pontas": {
+"1": [
+[
+-20.0,
+-12.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+[
+-20.0,
+12.0,
+0.0,
+0.0,
+0.0,
+1.118e-14
+]
+]
+},
+"razoes": {
+"1": 0.883671
+},
+"log": [
+"USING THE ADVANCED SOLVER (PROVIDES LIMITED INSTABILITY INFORMATION)"
+],
+"tabelas": {
+"AUTO WAVE 3 - WAVE CHARACTERISTICS - GENERAL": [
+{
+"WaveChar": "Default",
+"WaveType": "From Theory",
+"KinFactor": 1.0,
+"SWaterDepth": 45000.0,
+"WaveHeight": 18000.0,
+"WavePeriod": 12.0,
+"WaveTheory": "Linear"
+}
+],
+"FRAME AUTO MESH ASSIGNMENTS": [
+{
+"Frame": 1.0,
+"AutoMesh": "Yes",
+"AtJoints": "Yes",
+"AtFrames": "No",
+"NumSegments": 0.0,
+"MaxLength": 500.0,
+"MaxDegrees": 0.0
+}
+],
+"FRAME SECTION ASSIGNMENTS": [
+{
+"Frame": 1.0,
+"SectionType": "I/Wide Flange",
+"AutoSelect": "AUTO",
+"AnalSect": "Q",
+"DesignSect": "N.A.",
+"MatProp": "Default"
+}
+],
+"FRAME SECTION PROPERTIES 01 - GENERAL": [
+{
+"SectionName": "AUTO",
+"Shape": "Auto Select",
+"AutoType": "Steel",
+"Color": "Blue"
+},
+{
+"SectionName": "P",
+"Material": "A36",
+"Shape": "I/Wide Flange",
+"t3": 201.0,
+"t2": 165.0,
+"tf": 10.2,
+"tw": 6.22,
+"t2b": 165.0,
+"tfb": 10.2,
+"FilletRadius": 0.0,
+"Area": 4489.33,
+"TorsConst": 126358.98,
+"I33": 33716937.86,
+"I22": 7640234.16,
+"I23": 0.0,
+"AS2": 1250.22,
+"AS3": 2805.0,
+"S33Top": 335491.92,
+"S33Bot": 335491.92,
+"S22Left": 92608.9,
+"S22Right": 92608.9,
+"Z33": 371834.84,
+"Z22": 140594.28,
+"R33": 86.663,
+"R22": 41.254,
+"CGOffset3": 0.0,
+"CGOffset2": 0.0,
+"EccV2": 0.0,
+"EccV3": 0.0,
+"Cw": 69500000000.0,
+"ConcCol": "No",
+"ConcBeam": "No",
+"Color": "Red",
+"TotalWt": 0.0,
+"TotalMass": 0.0,
+"FromFile": "No",
+"AMod": 1.017969,
+"A2Mod": 1.0,
+"A3Mod": 1.0,
+"JMod": 1.13961,
+"I2Mod": 0.997352,
+"I3Mod": 1.020259,
+"MMod": 1.017969,
+"WMod": 1.017969,
+"GUID": "71f8526b-959c-47ae-8076-12d4e12ef5b5",
+"Notes": "Added 28/12/2026 07:47:44"
+},
+{
+"SectionName": "Q",
+"Material": "A36",
+"Shape": "I/Wide Flange",
+"t3": 259.0,
+"t2": 146.0,
+"tf": 9.14,
+"tw": 6.1,
+"t2b": 146.0,
+"tfb": 9.14,
+"FilletRadius": 0.0,
+"Area": 4137.27,
+"TorsConst": 89310.13,
+"I33": 48763772.17,
+"I22": 4745373.75,
+"I23": 0.0,
+"AS2": 1579.9,
+"AS3": 2224.07,
+"S33Top": 376554.23,
+"S33Bot": 376554.23,
+"S22Left": 65005.12,
+"S22Right": 65005.12,
+"Z33": 421791.01,
+"Z22": 99653.42,
+"R33": 108.565,
+"R22": 33.867,
+"CGOffset3": 0.0,
+"CGOffset2": 0.0,
+"EccV2": 0.0,
+"EccV3": 0.0,
+"Cw": 73990000000.0,
+"ConcCol": "No",
+"ConcBeam": "No",
+"Color": "Blue",
+"TotalWt": 1935.1,
+"TotalMass": 0.197,
+"FromFile": "No",
+"AMod": 1.012745,
+"A2Mod": 1.0,
+"A3Mod": 1.0,
+"JMod": 1.114095,
+"I2Mod": 1.000975,
+"I3Mod": 1.006895,
+"MMod": 1.012745,
+"WMod": 1.012745,
+"GUID": "fd119514-53f1-4cf7-885c-491efb3eca4f",
+"Notes": "Added 28/12/2026 07:47:44"
+},
+{
+"SectionName": "V",
+"Material": "A36",
+"Shape": "I/Wide Flange",
+"t3": 207.0,
+"t2": 133.0,
+"tf": 8.38,
+"tw": 5.84,
+"t2b": 133.0,
+"tfb": 8.38,
+"FilletRadius": 0.0,
+"Area": 3340.08,
+"TorsConst": 62493.57,
+"I33": 25348004.97,
+"I22": 3289007.29,
+"I23": 0.0,
+"AS2": 1208.88,
+"AS3": 1857.57,
+"S33Top": 244908.26,
+"S33Bot": 244908.26,
+"S22Left": 49458.76,
+"S22Right": 49458.76,
+"Z33": 274209.17,
+"Z22": 75738.97,
+"R33": 87.115,
+"R22": 31.38,
+"CGOffset3": 0.0,
+"CGOffset2": 0.0,
+"EccV2": 0.0,
+"EccV3": 0.0,
+"Cw": 32410000000.0,
+"ConcCol": "No",
+"ConcBeam": "No",
+"Color": "Yellow",
+"TotalWt": 0.0,
+"TotalMass": 0.0,
+"FromFile": "No",
+"AMod": 1.014945,
+"A2Mod": 1.0,
+"A3Mod": 1.0,
+"JMod": 1.145718,
+"I2Mod": 1.009423,
+"I3Mod": 1.017832,
+"MMod": 1.014945,
+"WMod": 1.014945,
+"GUID": "f657a230-f3bd-4bfd-a68d-e0197d20c846",
+"Notes": "Added 28/12/2026 07:47:44"
+}
+],
+"FRAME SECTION PROPERTIES 04 - AUTO SELECT": [
+{
+"ListName": "AUTO",
+"SectionName": "V"
+},
+{
+"ListName": "AUTO",
+"SectionName": "Q"
+},
+{
+"ListName": "AUTO",
+"SectionName": "P"
+}
+],
+"FRAME SECTION PROPERTIES 13 - TIME DEPENDENT": [
+{
+"SectionName": "P",
+"TypeSize": "Auto",
+"AutoValSize": 12.48,
+"AutoSFSize": 1.0
+},
+{
+"SectionName": "Q",
+"TypeSize": "Auto",
+"AutoValSize": 10.37,
+"AutoSFSize": 1.0
+},
+{
+"SectionName": "V",
+"TypeSize": "Auto",
+"AutoValSize": 10.0,
+"AutoSFSize": 1.0
+}
+]
+},
+"aco": {
+"STEEL DESIGN 1 - SUMMARY DATA - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "V",
+"DesignType": "Beam",
+"Status": "No Messages",
+"Ratio": 0.883671,
+"RatioType": "PMM",
+"Combo": "C1",
+"Location": 3000.0,
+"ErrMsg": "No Messages",
+"WarnMsg": "No Messages"
+}
+],
+"STEEL DESIGN 2 - PMM DETAILS - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "V",
+"DesignType": "Beam",
+"Status": "No Messages",
+"Combo": "C1",
+"Location": 3000.0,
+"Pr": -20000.0,
+"MrMajor": 18000000.0,
+"MrMinor": 0.0,
+"VrMajor": -2.328e-10,
+"VrMinor": 0.0,
+"Tr": 0.0,
+"Equation": "(H1.3b,H1-2)",
+"TotalRatio": 0.883671,
+"PRatio": 0.294473,
+"MMajRatio": 0.589198,
+"MMinRatio": 0.0,
+"DCLimit": 0.95,
+"PrDsgn": -20000.0,
+"PcComp": 94705.5,
+"PcTension": 496434.73,
+"MrMajorDsgn": 18000000.0,
+"McMajor": 23449948.78,
+"MrMinorDsgn": 0.0,
+"McMinor": 11257047.18,
+"XLMajor": 1.0,
+"XLMinor": 1.0,
+"XLLTB": 1.0,
+"K1Major": 1.0,
+"K1Minor": 1.0,
+"K2Major": 1.0,
+"K2Minor": 1.0,
+"KLTB": 1.0,
+"CmMajor": 1.0,
+"CmMinor": 1.0,
+"Cb": 1.136364,
+"B1Major": 1.0,
+"B1Minor": 1.0,
+"B2Major": 1.0,
+"B2Minor": 1.0,
+"Fy": 248.21,
+"E": 200000.0,
+"Length": 6000.0,
+"MajAxisAng": 0.0,
+"RLLF": 1.0,
+"SectClass": "Compact",
+"FramingType": "Special Moment Frame",
+"SDC": "D",
+"Omega0": 3.0,
+"SystemCd": 5.5,
+"ErrMsg": "No Messages",
+"WarnMsg": "No Messages"
+}
+],
+"STEEL DESIGN 3 - SHEAR DETAILS - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "V",
+"DesignType": "Beam",
+"Status": "No Messages",
+"VMajorCombo": "C1",
+"VMajorLoc": 0.0,
+"VMajorRatio": 0.111312,
+"VrMajDsgn": 12000.0,
+"VnMajOmega": 107805.15,
+"TrMajor": 0.0,
+"VMinorCombo": "C1",
+"VMinorLoc": 0.0,
+"VMinorRatio": 0.0,
+"VrMinDsgn": 0.0,
+"VnMinOmega": 198784.26,
+"TrMinor": 0.0,
+"DCLimit": 0.95,
+"RLLF": 1.0,
+"FramingType": "Special Moment Frame",
+"ErrMsg": "No Messages",
+"WarnMsg": "No Messages"
+}
+],
+"STEEL DESIGN 7 - BEAM SHEAR FORCES - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "V",
+"ComboLeft": "C1",
+"VMajorLeft": 12000.0,
+"ComboRight": "C1",
+"VMajorRight": 12000.0
+}
+],
+"STEEL DESIGN 9 - DECISION PARAMETERS - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "V",
+"AlphaPrOPy": 0.038599,
+"aPrOPyGT05": "No",
+"AlphaPrOPeL": 0.177443,
+"aPrOPeGT015": "Yes",
+"Taub": 1.0,
+"EAmodifier": 0.8,
+"EImodifier": 0.8
+}
+]
+}
+},
+"auto_curta": {
+"reacoes": {
+"1": [
+20.0,
+0.0,
+225.0,
+0.0,
+0.0,
+0.0
+],
+"2": [
+0.0,
+0.0,
+225.0,
+0.0,
+0.0,
+0.0
+]
+},
+"desloc": {
+"1": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.004296,
+0.0
+],
+"2": [
+-0.0358,
+0.0,
+0.0,
+0.0,
+-0.004296,
+0.0
+],
+"~1": [
+-0.011933,
+0.0,
+-2.367382,
+0.0,
+0.002068,
+0.0
+],
+"~2": [
+-0.023866,
+0.0,
+-2.367382,
+0.0,
+-0.002068,
+0.0
+]
+},
+"pontas": {
+"1": [
+[
+-20.0,
+-225.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+[
+-20.0,
+225.0,
+0.0,
+0.0,
+0.0,
+0.0
+]
+]
+},
+"razoes": {
+"1": 2.018086
+},
+"log": [
+"USING THE ADVANCED SOLVER (PROVIDES LIMITED INSTABILITY INFORMATION)"
+],
+"tabelas": {
+"AUTO WAVE 3 - WAVE CHARACTERISTICS - GENERAL": [
+{
+"WaveChar": "Default",
+"WaveType": "From Theory",
+"KinFactor": 1.0,
+"SWaterDepth": 45000.0,
+"WaveHeight": 18000.0,
+"WavePeriod": 12.0,
+"WaveTheory": "Linear"
+}
+],
+"FRAME AUTO MESH ASSIGNMENTS": [
+{
+"Frame": 1.0,
+"AutoMesh": "Yes",
+"AtJoints": "Yes",
+"AtFrames": "No",
+"NumSegments": 0.0,
+"MaxLength": 500.0,
+"MaxDegrees": 0.0
+}
+],
+"FRAME SECTION ASSIGNMENTS": [
+{
+"Frame": 1.0,
+"SectionType": "I/Wide Flange",
+"AutoSelect": "AUTO",
+"AnalSect": "Q",
+"DesignSect": "N.A.",
+"MatProp": "Default"
+}
+],
+"FRAME SECTION PROPERTIES 01 - GENERAL": [
+{
+"SectionName": "AUTO",
+"Shape": "Auto Select",
+"AutoType": "Steel",
+"Color": "Blue"
+},
+{
+"SectionName": "P",
+"Material": "A36",
+"Shape": "I/Wide Flange",
+"t3": 201.0,
+"t2": 165.0,
+"tf": 10.2,
+"tw": 6.22,
+"t2b": 165.0,
+"tfb": 10.2,
+"FilletRadius": 0.0,
+"Area": 4489.33,
+"TorsConst": 126358.98,
+"I33": 33716937.86,
+"I22": 7640234.16,
+"I23": 0.0,
+"AS2": 1250.22,
+"AS3": 2805.0,
+"S33Top": 335491.92,
+"S33Bot": 335491.92,
+"S22Left": 92608.9,
+"S22Right": 92608.9,
+"Z33": 371834.84,
+"Z22": 140594.28,
+"R33": 86.663,
+"R22": 41.254,
+"CGOffset3": 0.0,
+"CGOffset2": 0.0,
+"EccV2": 0.0,
+"EccV3": 0.0,
+"Cw": 69500000000.0,
+"ConcCol": "No",
+"ConcBeam": "No",
+"Color": "Red",
+"TotalWt": 0.0,
+"TotalMass": 0.0,
+"FromFile": "No",
+"AMod": 1.017969,
+"A2Mod": 1.0,
+"A3Mod": 1.0,
+"JMod": 1.13961,
+"I2Mod": 0.997352,
+"I3Mod": 1.020259,
+"MMod": 1.017969,
+"WMod": 1.017969,
+"GUID": "0e36747b-9f69-4527-9a62-6682071040af",
+"Notes": "Added 28/12/2026 07:50:11"
+},
+{
+"SectionName": "Q",
+"Material": "A36",
+"Shape": "I/Wide Flange",
+"t3": 259.0,
+"t2": 146.0,
+"tf": 9.14,
+"tw": 6.1,
+"t2b": 146.0,
+"tfb": 9.14,
+"FilletRadius": 0.0,
+"Area": 4137.27,
+"TorsConst": 89310.13,
+"I33": 48763772.17,
+"I22": 4745373.75,
+"I23": 0.0,
+"AS2": 1579.9,
+"AS3": 2224.07,
+"S33Top": 376554.23,
+"S33Bot": 376554.23,
+"S22Left": 65005.12,
+"S22Right": 65005.12,
+"Z33": 421791.01,
+"Z22": 99653.42,
+"R33": 108.565,
+"R22": 33.867,
+"CGOffset3": 0.0,
+"CGOffset2": 0.0,
+"EccV2": 0.0,
+"EccV3": 0.0,
+"Cw": 73990000000.0,
+"ConcCol": "No",
+"ConcBeam": "No",
+"Color": "Blue",
+"TotalWt": 483.77,
+"TotalMass": 0.049,
+"FromFile": "No",
+"AMod": 1.012745,
+"A2Mod": 1.0,
+"A3Mod": 1.0,
+"JMod": 1.114095,
+"I2Mod": 1.000975,
+"I3Mod": 1.006895,
+"MMod": 1.012745,
+"WMod": 1.012745,
+"GUID": "9079c552-a857-4e3a-b4e3-fb2f3d3622ca",
+"Notes": "Added 28/12/2026 07:50:11"
+},
+{
+"SectionName": "V",
+"Material": "A36",
+"Shape": "I/Wide Flange",
+"t3": 207.0,
+"t2": 133.0,
+"tf": 8.38,
+"tw": 5.84,
+"t2b": 133.0,
+"tfb": 8.38,
+"FilletRadius": 0.0,
+"Area": 3340.08,
+"TorsConst": 62493.57,
+"I33": 25348004.97,
+"I22": 3289007.29,
+"I23": 0.0,
+"AS2": 1208.88,
+"AS3": 1857.57,
+"S33Top": 244908.26,
+"S33Bot": 244908.26,
+"S22Left": 49458.76,
+"S22Right": 49458.76,
+"Z33": 274209.17,
+"Z22": 75738.97,
+"R33": 87.115,
+"R22": 31.38,
+"CGOffset3": 0.0,
+"CGOffset2": 0.0,
+"EccV2": 0.0,
+"EccV3": 0.0,
+"Cw": 32410000000.0,
+"ConcCol": "No",
+"ConcBeam": "No",
+"Color": "Yellow",
+"TotalWt": 0.0,
+"TotalMass": 0.0,
+"FromFile": "No",
+"AMod": 1.014945,
+"A2Mod": 1.0,
+"A3Mod": 1.0,
+"JMod": 1.145718,
+"I2Mod": 1.009423,
+"I3Mod": 1.017832,
+"MMod": 1.014945,
+"WMod": 1.014945,
+"GUID": "5fd6d67c-7d29-4efd-bd21-a5aec3efd6d0",
+"Notes": "Added 28/12/2026 07:50:11"
+}
+],
+"FRAME SECTION PROPERTIES 04 - AUTO SELECT": [
+{
+"ListName": "AUTO",
+"SectionName": "V"
+},
+{
+"ListName": "AUTO",
+"SectionName": "Q"
+},
+{
+"ListName": "AUTO",
+"SectionName": "P"
+}
+],
+"FRAME SECTION PROPERTIES 13 - TIME DEPENDENT": [
+{
+"SectionName": "P",
+"TypeSize": "Auto",
+"AutoValSize": 12.48,
+"AutoSFSize": 1.0
+},
+{
+"SectionName": "Q",
+"TypeSize": "Auto",
+"AutoValSize": 10.37,
+"AutoSFSize": 1.0
+},
+{
+"SectionName": "V",
+"TypeSize": "Auto",
+"AutoValSize": 10.0,
+"AutoSFSize": 1.0
+}
+]
+},
+"aco": {
+"STEEL DESIGN 1 - SUMMARY DATA - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "P",
+"DesignType": "Beam",
+"Status": "Overstressed",
+"Ratio": 2.018086,
+"RatioType": "Major Shear",
+"Combo": "C1",
+"Location": 0.0,
+"ErrMsg": "No Messages",
+"WarnMsg": "No Messages"
+}
+],
+"STEEL DESIGN 2 - PMM DETAILS - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "P",
+"DesignType": "Beam",
+"Status": "Overstressed",
+"Combo": "C1",
+"Location": 500.0,
+"Pr": -20000.0,
+"MrMajor": 75000000.0,
+"MrMinor": 0.0,
+"VrMajor": -75000.0,
+"VrMinor": 0.0,
+"Tr": 0.0,
+"Equation": "(H1-1b)",
+"TotalRatio": 1.373149,
+"PRatio": 0.016067,
+"MMajRatio": 1.357082,
+"MMinRatio": 0.0,
+"DCLimit": 0.95,
+"PrDsgn": -20000.0,
+"PcComp": 622397.32,
+"PcTension": 667247.26,
+"MrMajorDsgn": 75000000.0,
+"McMajor": 55265634.11,
+"MrMinorDsgn": 0.0,
+"McMinor": 20896460.67,
+"XLMajor": 1.0,
+"XLMinor": 1.0,
+"XLLTB": 1.0,
+"K1Major": 1.0,
+"K1Minor": 1.0,
+"K2Major": 1.0,
+"K2Minor": 1.0,
+"KLTB": 1.0,
+"CmMajor": 1.0,
+"CmMinor": 1.0,
+"Cb": 1.136364,
+"B1Major": 1.0,
+"B1Minor": 1.0,
+"B2Major": 1.0,
+"B2Minor": 1.0,
+"Fy": 248.21,
+"E": 200000.0,
+"Length": 1500.0,
+"MajAxisAng": 0.0,
+"RLLF": 1.0,
+"SectClass": "Compact",
+"FramingType": "Special Moment Frame",
+"SDC": "D",
+"Omega0": 3.0,
+"SystemCd": 5.5,
+"ErrMsg": "No Messages",
+"WarnMsg": "No Messages"
+}
+],
+"STEEL DESIGN 3 - SHEAR DETAILS - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "P",
+"DesignType": "Beam",
+"Status": "Overstressed",
+"VMajorCombo": "C1",
+"VMajorLoc": 0.0,
+"VMajorRatio": 2.018086,
+"VrMajDsgn": 225000.0,
+"VnMajOmega": 111491.76,
+"TrMajor": 0.0,
+"VMinorCombo": "C1",
+"VMinorLoc": 0.0,
+"VMinorRatio": 0.0,
+"VrMinDsgn": 0.0,
+"VnMinOmega": 300172.18,
+"TrMinor": 0.0,
+"DCLimit": 0.95,
+"RLLF": 1.0,
+"FramingType": "Special Moment Frame",
+"ErrMsg": "No Messages",
+"WarnMsg": "No Messages"
+}
+],
+"STEEL DESIGN 7 - BEAM SHEAR FORCES - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "P",
+"ComboLeft": "C1",
+"VMajorLeft": 225000.0,
+"ComboRight": "C1",
+"VMajorRight": 225000.0
+}
+],
+"STEEL DESIGN 9 - DECISION PARAMETERS - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "P",
+"AlphaPrOPy": 0.028718,
+"aPrOPyGT05": "No",
+"AlphaPrOPeL": 0.004774,
+"aPrOPeGT015": "No",
+"Taub": 1.0,
+"EAmodifier": 0.8,
+"EImodifier": 0.8
+}
+]
+}
+},
+"auto_curta_r": {
+"reacoes": {
+"1": [
+20.0,
+0.0,
+225.0,
+0.0,
+0.0,
+0.0
+],
+"2": [
+0.0,
+0.0,
+225.0,
+0.0,
+0.0,
+0.0
+]
+},
+"desloc": {
+"1": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.004296,
+0.0
+],
+"2": [
+-0.0358,
+0.0,
+0.0,
+0.0,
+-0.004296,
+0.0
+],
+"~1": [
+-0.011933,
+0.0,
+-2.367382,
+0.0,
+0.002068,
+0.0
+],
+"~2": [
+-0.023866,
+0.0,
+-2.367382,
+0.0,
+-0.002068,
+0.0
+]
+},
+"pontas": {
+"1": [
+[
+-20.0,
+-225.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+[
+-20.0,
+225.0,
+0.0,
+0.0,
+0.0,
+0.0
+]
+]
+},
+"razoes": {
+"1": 2.018086
+},
+"log": [
+"USING THE ADVANCED SOLVER (PROVIDES LIMITED INSTABILITY INFORMATION)"
+],
+"tabelas": {
+"AUTO WAVE 3 - WAVE CHARACTERISTICS - GENERAL": [
+{
+"WaveChar": "Default",
+"WaveType": "From Theory",
+"KinFactor": 1.0,
+"SWaterDepth": 45000.0,
+"WaveHeight": 18000.0,
+"WavePeriod": 12.0,
+"WaveTheory": "Linear"
+}
+],
+"FRAME AUTO MESH ASSIGNMENTS": [
+{
+"Frame": 1.0,
+"AutoMesh": "Yes",
+"AtJoints": "Yes",
+"AtFrames": "No",
+"NumSegments": 0.0,
+"MaxLength": 500.0,
+"MaxDegrees": 0.0
+}
+],
+"FRAME SECTION ASSIGNMENTS": [
+{
+"Frame": 1.0,
+"SectionType": "I/Wide Flange",
+"AutoSelect": "AUTO",
+"AnalSect": "Q",
+"DesignSect": "N.A.",
+"MatProp": "Default"
+}
+],
+"FRAME SECTION PROPERTIES 01 - GENERAL": [
+{
+"SectionName": "AUTO",
+"Shape": "Auto Select",
+"AutoType": "Steel",
+"Color": "Blue"
+},
+{
+"SectionName": "P",
+"Material": "A36",
+"Shape": "I/Wide Flange",
+"t3": 201.0,
+"t2": 165.0,
+"tf": 10.2,
+"tw": 6.22,
+"t2b": 165.0,
+"tfb": 10.2,
+"FilletRadius": 0.0,
+"Area": 4489.33,
+"TorsConst": 126358.98,
+"I33": 33716937.86,
+"I22": 7640234.16,
+"I23": 0.0,
+"AS2": 1250.22,
+"AS3": 2805.0,
+"S33Top": 335491.92,
+"S33Bot": 335491.92,
+"S22Left": 92608.9,
+"S22Right": 92608.9,
+"Z33": 371834.84,
+"Z22": 140594.28,
+"R33": 86.663,
+"R22": 41.254,
+"CGOffset3": 0.0,
+"CGOffset2": 0.0,
+"EccV2": 0.0,
+"EccV3": 0.0,
+"Cw": 69500000000.0,
+"ConcCol": "No",
+"ConcBeam": "No",
+"Color": "Red",
+"TotalWt": 0.0,
+"TotalMass": 0.0,
+"FromFile": "No",
+"AMod": 1.017969,
+"A2Mod": 1.0,
+"A3Mod": 1.0,
+"JMod": 1.13961,
+"I2Mod": 0.997352,
+"I3Mod": 1.020259,
+"MMod": 1.017969,
+"WMod": 1.017969,
+"GUID": "7b631591-a4ed-4018-8fa8-96ea85166217",
+"Notes": "Added 28/12/2026 07:50:57"
+},
+{
+"SectionName": "Q",
+"Material": "A36",
+"Shape": "I/Wide Flange",
+"t3": 259.0,
+"t2": 146.0,
+"tf": 9.14,
+"tw": 6.1,
+"t2b": 146.0,
+"tfb": 9.14,
+"FilletRadius": 0.0,
+"Area": 4137.27,
+"TorsConst": 89310.13,
+"I33": 48763772.17,
+"I22": 4745373.75,
+"I23": 0.0,
+"AS2": 1579.9,
+"AS3": 2224.07,
+"S33Top": 376554.23,
+"S33Bot": 376554.23,
+"S22Left": 65005.12,
+"S22Right": 65005.12,
+"Z33": 421791.01,
+"Z22": 99653.42,
+"R33": 108.565,
+"R22": 33.867,
+"CGOffset3": 0.0,
+"CGOffset2": 0.0,
+"EccV2": 0.0,
+"EccV3": 0.0,
+"Cw": 73990000000.0,
+"ConcCol": "No",
+"ConcBeam": "No",
+"Color": "Blue",
+"TotalWt": 483.77,
+"TotalMass": 0.049,
+"FromFile": "No",
+"AMod": 1.012745,
+"A2Mod": 1.0,
+"A3Mod": 1.0,
+"JMod": 1.114095,
+"I2Mod": 1.000975,
+"I3Mod": 1.006895,
+"MMod": 1.012745,
+"WMod": 1.012745,
+"GUID": "58fb5a5d-8220-4347-a619-840538f14805",
+"Notes": "Added 28/12/2026 07:50:57"
+},
+{
+"SectionName": "V",
+"Material": "A36",
+"Shape": "I/Wide Flange",
+"t3": 207.0,
+"t2": 133.0,
+"tf": 8.38,
+"tw": 5.84,
+"t2b": 133.0,
+"tfb": 8.38,
+"FilletRadius": 0.0,
+"Area": 3340.08,
+"TorsConst": 62493.57,
+"I33": 25348004.97,
+"I22": 3289007.29,
+"I23": 0.0,
+"AS2": 1208.88,
+"AS3": 1857.57,
+"S33Top": 244908.26,
+"S33Bot": 244908.26,
+"S22Left": 49458.76,
+"S22Right": 49458.76,
+"Z33": 274209.17,
+"Z22": 75738.97,
+"R33": 87.115,
+"R22": 31.38,
+"CGOffset3": 0.0,
+"CGOffset2": 0.0,
+"EccV2": 0.0,
+"EccV3": 0.0,
+"Cw": 32410000000.0,
+"ConcCol": "No",
+"ConcBeam": "No",
+"Color": "Yellow",
+"TotalWt": 0.0,
+"TotalMass": 0.0,
+"FromFile": "No",
+"AMod": 1.014945,
+"A2Mod": 1.0,
+"A3Mod": 1.0,
+"JMod": 1.145718,
+"I2Mod": 1.009423,
+"I3Mod": 1.017832,
+"MMod": 1.014945,
+"WMod": 1.014945,
+"GUID": "6c186312-648a-4117-8084-4e1480f90c21",
+"Notes": "Added 28/12/2026 07:50:57"
+}
+],
+"FRAME SECTION PROPERTIES 04 - AUTO SELECT": [
+{
+"ListName": "AUTO",
+"SectionName": "P"
+},
+{
+"ListName": "AUTO",
+"SectionName": "Q"
+},
+{
+"ListName": "AUTO",
+"SectionName": "V"
+}
+],
+"FRAME SECTION PROPERTIES 13 - TIME DEPENDENT": [
+{
+"SectionName": "P",
+"TypeSize": "Auto",
+"AutoValSize": 12.48,
+"AutoSFSize": 1.0
+},
+{
+"SectionName": "Q",
+"TypeSize": "Auto",
+"AutoValSize": 10.37,
+"AutoSFSize": 1.0
+},
+{
+"SectionName": "V",
+"TypeSize": "Auto",
+"AutoValSize": 10.0,
+"AutoSFSize": 1.0
+}
+]
+},
+"aco": {
+"STEEL DESIGN 1 - SUMMARY DATA - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "P",
+"DesignType": "Beam",
+"Status": "Overstressed",
+"Ratio": 2.018086,
+"RatioType": "Major Shear",
+"Combo": "C1",
+"Location": 0.0,
+"ErrMsg": "No Messages",
+"WarnMsg": "No Messages"
+}
+],
+"STEEL DESIGN 2 - PMM DETAILS - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "P",
+"DesignType": "Beam",
+"Status": "Overstressed",
+"Combo": "C1",
+"Location": 500.0,
+"Pr": -20000.0,
+"MrMajor": 75000000.0,
+"MrMinor": 0.0,
+"VrMajor": -75000.0,
+"VrMinor": 0.0,
+"Tr": 0.0,
+"Equation": "(H1-1b)",
+"TotalRatio": 1.373149,
+"PRatio": 0.016067,
+"MMajRatio": 1.357082,
+"MMinRatio": 0.0,
+"DCLimit": 0.95,
+"PrDsgn": -20000.0,
+"PcComp": 622397.32,
+"PcTension": 667247.26,
+"MrMajorDsgn": 75000000.0,
+"McMajor": 55265634.11,
+"MrMinorDsgn": 0.0,
+"McMinor": 20896460.67,
+"XLMajor": 1.0,
+"XLMinor": 1.0,
+"XLLTB": 1.0,
+"K1Major": 1.0,
+"K1Minor": 1.0,
+"K2Major": 1.0,
+"K2Minor": 1.0,
+"KLTB": 1.0,
+"CmMajor": 1.0,
+"CmMinor": 1.0,
+"Cb": 1.136364,
+"B1Major": 1.0,
+"B1Minor": 1.0,
+"B2Major": 1.0,
+"B2Minor": 1.0,
+"Fy": 248.21,
+"E": 200000.0,
+"Length": 1500.0,
+"MajAxisAng": 0.0,
+"RLLF": 1.0,
+"SectClass": "Compact",
+"FramingType": "Special Moment Frame",
+"SDC": "D",
+"Omega0": 3.0,
+"SystemCd": 5.5,
+"ErrMsg": "No Messages",
+"WarnMsg": "No Messages"
+}
+],
+"STEEL DESIGN 3 - SHEAR DETAILS - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "P",
+"DesignType": "Beam",
+"Status": "Overstressed",
+"VMajorCombo": "C1",
+"VMajorLoc": 0.0,
+"VMajorRatio": 2.018086,
+"VrMajDsgn": 225000.0,
+"VnMajOmega": 111491.76,
+"TrMajor": 0.0,
+"VMinorCombo": "C1",
+"VMinorLoc": 0.0,
+"VMinorRatio": 0.0,
+"VrMinDsgn": 0.0,
+"VnMinOmega": 300172.18,
+"TrMinor": 0.0,
+"DCLimit": 0.95,
+"RLLF": 1.0,
+"FramingType": "Special Moment Frame",
+"ErrMsg": "No Messages",
+"WarnMsg": "No Messages"
+}
+],
+"STEEL DESIGN 7 - BEAM SHEAR FORCES - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "P",
+"ComboLeft": "C1",
+"VMajorLeft": 225000.0,
+"ComboRight": "C1",
+"VMajorRight": 225000.0
+}
+],
+"STEEL DESIGN 9 - DECISION PARAMETERS - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "P",
+"AlphaPrOPy": 0.028718,
+"aPrOPyGT05": "No",
+"AlphaPrOPeL": 0.004774,
+"aPrOPeGT015": "No",
+"Taub": 1.0,
+"EAmodifier": 0.8,
+"EImodifier": 0.8
+}
+]
+}
+},
+"auto_med4_r": {
+"reacoes": {
+"1": [
+20.0,
+0.0,
+12.0,
+0.0,
+0.0,
+0.0
+],
+"2": [
+0.0,
+0.0,
+12.0,
+0.0,
+0.0,
+0.0
+]
+},
+"desloc": {
+"1": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.003666,
+0.0
+],
+"2": [
+-0.143198,
+0.0,
+0.0,
+0.0,
+-0.003666,
+0.0
+],
+"~1": [
+-0.011933,
+0.0,
+-1.853852,
+0.0,
+0.003522,
+0.0
+],
+"~2": [
+-0.023866,
+0.0,
+-3.561578,
+0.0,
+0.003123,
+0.0
+],
+"~3": [
+-0.0358,
+0.0,
+-5.008614,
+0.0,
+0.00252,
+0.0
+],
+"~4": [
+-0.047733,
+0.0,
+-6.105856,
+0.0,
+0.001765,
+0.0
+],
+"~5": [
+-0.059666,
+0.0,
+-6.78966,
+0.0,
+0.000908,
+0.0
+],
+"~6": [
+-0.071599,
+0.0,
+-7.021838,
+0.0,
+-2.857e-18,
+0.0
+],
+"~7": [
+-0.083532,
+0.0,
+-6.78966,
+0.0,
+-0.000908,
+0.0
+],
+"~8": [
+-0.095465,
+0.0,
+-6.105856,
+0.0,
+-0.001765,
+0.0
+],
+"~9": [
+-0.107399,
+0.0,
+-5.008614,
+0.0,
+-0.00252,
+0.0
+],
+"~10": [
+-0.119332,
+0.0,
+-3.561578,
+0.0,
+-0.003123,
+0.0
+],
+"~11": [
+-0.131265,
+0.0,
+-1.853852,
+0.0,
+-0.003522,
+0.0
+]
+},
+"pontas": {
+"1": [
+[
+-20.0,
+-12.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+[
+-20.0,
+12.0,
+0.0,
+0.0,
+0.0,
+1.118e-14
+]
+]
+},
+"razoes": {
+"1": 0.883671
+},
+"log": [
+"USING THE ADVANCED SOLVER (PROVIDES LIMITED INSTABILITY INFORMATION)"
+],
+"tabelas": {
+"AUTO WAVE 3 - WAVE CHARACTERISTICS - GENERAL": [
+{
+"WaveChar": "Default",
+"WaveType": "From Theory",
+"KinFactor": 1.0,
+"SWaterDepth": 45000.0,
+"WaveHeight": 18000.0,
+"WavePeriod": 12.0,
+"WaveTheory": "Linear"
+}
+],
+"FRAME AUTO MESH ASSIGNMENTS": [
+{
+"Frame": 1.0,
+"AutoMesh": "Yes",
+"AtJoints": "Yes",
+"AtFrames": "No",
+"NumSegments": 0.0,
+"MaxLength": 500.0,
+"MaxDegrees": 0.0
+}
+],
+"FRAME SECTION ASSIGNMENTS": [
+{
+"Frame": 1.0,
+"SectionType": "I/Wide Flange",
+"AutoSelect": "AUTO",
+"AnalSect": "Q",
+"DesignSect": "N.A.",
+"MatProp": "Default"
+}
+],
+"FRAME SECTION PROPERTIES 01 - GENERAL": [
+{
+"SectionName": "AUTO",
+"Shape": "Auto Select",
+"AutoType": "Steel",
+"Color": "Blue"
+},
+{
+"SectionName": "P",
+"Material": "A36",
+"Shape": "I/Wide Flange",
+"t3": 201.0,
+"t2": 165.0,
+"tf": 10.2,
+"tw": 6.22,
+"t2b": 165.0,
+"tfb": 10.2,
+"FilletRadius": 0.0,
+"Area": 4489.33,
+"TorsConst": 126358.98,
+"I33": 33716937.86,
+"I22": 7640234.16,
+"I23": 0.0,
+"AS2": 1250.22,
+"AS3": 2805.0,
+"S33Top": 335491.92,
+"S33Bot": 335491.92,
+"S22Left": 92608.9,
+"S22Right": 92608.9,
+"Z33": 371834.84,
+"Z22": 140594.28,
+"R33": 86.663,
+"R22": 41.254,
+"CGOffset3": 0.0,
+"CGOffset2": 0.0,
+"EccV2": 0.0,
+"EccV3": 0.0,
+"Cw": 69500000000.0,
+"ConcCol": "No",
+"ConcBeam": "No",
+"Color": "Red",
+"TotalWt": 0.0,
+"TotalMass": 0.0,
+"FromFile": "No",
+"AMod": 1.017969,
+"A2Mod": 1.0,
+"A3Mod": 1.0,
+"JMod": 1.13961,
+"I2Mod": 0.997352,
+"I3Mod": 1.020259,
+"MMod": 1.017969,
+"WMod": 1.017969,
+"GUID": "6b32804b-510b-4c4a-85d9-1152b81c2b05",
+"Notes": "Added 28/12/2026 07:51:30"
+},
+{
+"SectionName": "Q",
+"Material": "A36",
+"Shape": "I/Wide Flange",
+"t3": 259.0,
+"t2": 146.0,
+"tf": 9.14,
+"tw": 6.1,
+"t2b": 146.0,
+"tfb": 9.14,
+"FilletRadius": 0.0,
+"Area": 4137.27,
+"TorsConst": 89310.13,
+"I33": 48763772.17,
+"I22": 4745373.75,
+"I23": 0.0,
+"AS2": 1579.9,
+"AS3": 2224.07,
+"S33Top": 376554.23,
+"S33Bot": 376554.23,
+"S22Left": 65005.12,
+"S22Right": 65005.12,
+"Z33": 421791.01,
+"Z22": 99653.42,
+"R33": 108.565,
+"R22": 33.867,
+"CGOffset3": 0.0,
+"CGOffset2": 0.0,
+"EccV2": 0.0,
+"EccV3": 0.0,
+"Cw": 73990000000.0,
+"ConcCol": "No",
+"ConcBeam": "No",
+"Color": "Blue",
+"TotalWt": 1935.1,
+"TotalMass": 0.197,
+"FromFile": "No",
+"AMod": 1.012745,
+"A2Mod": 1.0,
+"A3Mod": 1.0,
+"JMod": 1.114095,
+"I2Mod": 1.000975,
+"I3Mod": 1.006895,
+"MMod": 1.012745,
+"WMod": 1.012745,
+"GUID": "1c43e704-7b4e-4ef7-9c8c-876fb1f3452a",
+"Notes": "Added 28/12/2026 07:51:30"
+},
+{
+"SectionName": "V",
+"Material": "A36",
+"Shape": "I/Wide Flange",
+"t3": 207.0,
+"t2": 133.0,
+"tf": 8.38,
+"tw": 5.84,
+"t2b": 133.0,
+"tfb": 8.38,
+"FilletRadius": 0.0,
+"Area": 3340.08,
+"TorsConst": 62493.57,
+"I33": 25348004.97,
+"I22": 3289007.29,
+"I23": 0.0,
+"AS2": 1208.88,
+"AS3": 1857.57,
+"S33Top": 244908.26,
+"S33Bot": 244908.26,
+"S22Left": 49458.76,
+"S22Right": 49458.76,
+"Z33": 274209.17,
+"Z22": 75738.97,
+"R33": 87.115,
+"R22": 31.38,
+"CGOffset3": 0.0,
+"CGOffset2": 0.0,
+"EccV2": 0.0,
+"EccV3": 0.0,
+"Cw": 32410000000.0,
+"ConcCol": "No",
+"ConcBeam": "No",
+"Color": "Yellow",
+"TotalWt": 0.0,
+"TotalMass": 0.0,
+"FromFile": "No",
+"AMod": 1.014945,
+"A2Mod": 1.0,
+"A3Mod": 1.0,
+"JMod": 1.145718,
+"I2Mod": 1.009423,
+"I3Mod": 1.017832,
+"MMod": 1.014945,
+"WMod": 1.014945,
+"GUID": "52a36827-7151-4e40-8cb5-d70911613968",
+"Notes": "Added 28/12/2026 07:51:30"
+}
+],
+"FRAME SECTION PROPERTIES 04 - AUTO SELECT": [
+{
+"ListName": "AUTO",
+"SectionName": "P"
+},
+{
+"ListName": "AUTO",
+"SectionName": "Q"
+},
+{
+"ListName": "AUTO",
+"SectionName": "V"
+}
+],
+"FRAME SECTION PROPERTIES 13 - TIME DEPENDENT": [
+{
+"SectionName": "P",
+"TypeSize": "Auto",
+"AutoValSize": 12.48,
+"AutoSFSize": 1.0
+},
+{
+"SectionName": "Q",
+"TypeSize": "Auto",
+"AutoValSize": 10.37,
+"AutoSFSize": 1.0
+},
+{
+"SectionName": "V",
+"TypeSize": "Auto",
+"AutoValSize": 10.0,
+"AutoSFSize": 1.0
+}
+]
+},
+"aco": {
+"STEEL DESIGN 1 - SUMMARY DATA - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "V",
+"DesignType": "Beam",
+"Status": "No Messages",
+"Ratio": 0.883671,
+"RatioType": "PMM",
+"Combo": "C1",
+"Location": 3000.0,
+"ErrMsg": "No Messages",
+"WarnMsg": "No Messages"
+}
+],
+"STEEL DESIGN 2 - PMM DETAILS - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "V",
+"DesignType": "Beam",
+"Status": "No Messages",
+"Combo": "C1",
+"Location": 3000.0,
+"Pr": -20000.0,
+"MrMajor": 18000000.0,
+"MrMinor": 0.0,
+"VrMajor": -2.328e-10,
+"VrMinor": 0.0,
+"Tr": 0.0,
+"Equation": "(H1.3b,H1-2)",
+"TotalRatio": 0.883671,
+"PRatio": 0.294473,
+"MMajRatio": 0.589198,
+"MMinRatio": 0.0,
+"DCLimit": 0.95,
+"PrDsgn": -20000.0,
+"PcComp": 94705.5,
+"PcTension": 496434.73,
+"MrMajorDsgn": 18000000.0,
+"McMajor": 23449948.78,
+"MrMinorDsgn": 0.0,
+"McMinor": 11257047.18,
+"XLMajor": 1.0,
+"XLMinor": 1.0,
+"XLLTB": 1.0,
+"K1Major": 1.0,
+"K1Minor": 1.0,
+"K2Major": 1.0,
+"K2Minor": 1.0,
+"KLTB": 1.0,
+"CmMajor": 1.0,
+"CmMinor": 1.0,
+"Cb": 1.136364,
+"B1Major": 1.0,
+"B1Minor": 1.0,
+"B2Major": 1.0,
+"B2Minor": 1.0,
+"Fy": 248.21,
+"E": 200000.0,
+"Length": 6000.0,
+"MajAxisAng": 0.0,
+"RLLF": 1.0,
+"SectClass": "Compact",
+"FramingType": "Special Moment Frame",
+"SDC": "D",
+"Omega0": 3.0,
+"SystemCd": 5.5,
+"ErrMsg": "No Messages",
+"WarnMsg": "No Messages"
+}
+],
+"STEEL DESIGN 3 - SHEAR DETAILS - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "V",
+"DesignType": "Beam",
+"Status": "No Messages",
+"VMajorCombo": "C1",
+"VMajorLoc": 0.0,
+"VMajorRatio": 0.111312,
+"VrMajDsgn": 12000.0,
+"VnMajOmega": 107805.15,
+"TrMajor": 0.0,
+"VMinorCombo": "C1",
+"VMinorLoc": 0.0,
+"VMinorRatio": 0.0,
+"VrMinDsgn": 0.0,
+"VnMinOmega": 198784.26,
+"TrMinor": 0.0,
+"DCLimit": 0.95,
+"RLLF": 1.0,
+"FramingType": "Special Moment Frame",
+"ErrMsg": "No Messages",
+"WarnMsg": "No Messages"
+}
+],
+"STEEL DESIGN 7 - BEAM SHEAR FORCES - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "V",
+"ComboLeft": "C1",
+"VMajorLeft": 12000.0,
+"ComboRight": "C1",
+"VMajorRight": 12000.0
+}
+],
+"STEEL DESIGN 9 - DECISION PARAMETERS - AISC 360-16": [
+{
+"Frame": 1.0,
+"DesignSect": "V",
+"AlphaPrOPy": 0.038599,
+"aPrOPyGT05": "No",
+"AlphaPrOPeL": 0.177443,
+"aPrOPeGT015": "Yes",
+"Taub": 1.0,
+"EAmodifier": 0.8,
+"EImodifier": 0.8
+}
+]
+}
 }
 }

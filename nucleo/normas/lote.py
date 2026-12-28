@@ -293,6 +293,9 @@ def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> 
         marcar(out)
     if norma.startswith("AISC 360"):
         _cortante(out, itens, dados, metodo)
+    if getattr(sap, "listas_auto", None) and not isinstance(lams, dict):    # lista Auto Select (erros-38)
+        from .auto_select import escolher
+        escolher(sap, out, itens, dados, norma, metodo, opc)
     if not isinstance(lams, dict):                   # com KL global o comprimento vem da flambagem, não do Lb do SAP
         from .destravado import AVISO
         for f in pelo_obj & set(out):                # Lb do objeto no SAP2000: pode estar sem travamento real (20/dez)

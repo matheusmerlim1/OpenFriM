@@ -6,8 +6,7 @@ bateria_sap_erros38 "np_pilar"/"np_viga", W200X35.9 → W200X26.6), cada ESTAÇ�
   interpoladas LINEARMENTE no x da estação (A, S, Z, J, Cw, AS…); I33/I22 com I^(1/n) linear (EI33Var/EI22Var);
 - raios de giração R33/R22 interpolados linearmente (não √(I/A)): o SAP2000 usa assim no Pc (E3) e no Lp (F2);
 - Cb (F1-1) do diagrama da barra inteira; comprimentos destravados da barra (como as prismáticas);
-- cortante (cap. G) também com a seção da estação, sem o Ω = 1,50 / φ = 1,00 do I laminado (G2.1a): o SAP2000 dá
-  Vc2 = 0,6·Fy·d·tw/1,67 na barra cônica; a razão da barra é a maior das estações.
+- cortante (cap. G) também com a seção da estação; a razão da barra é a maior das estações.
 Só seções em que todos os trechos ligam perfis da mesma forma verificada (ex. I com I); as outras continuam sem
 verificação. Fy e E do material da seção do início."""
 from __future__ import annotations
@@ -77,7 +76,6 @@ def verificar_barra(secoes: dict, s: dict, E, nu, Fy, L, estacoes: dict, k: tupl
     from .aisc360_16 import Resultado, _fator, cb
     from .sobrescritas import cb_da_secao
     fator = _fator(metodo, None)
-    fv = (lambda c: fator("v" if c == "v_laminado_I" else c))           # sem o G2.1(a) do I laminado
     kx, ky, kz = k
     melhor, corte = Resultado(), None
     for combo, pts in estacoes.items():
@@ -88,9 +86,9 @@ def verificar_barra(secoes: dict, s: dict, E, nu, Fy, L, estacoes: dict, k: tupl
             r = func(sec, E, nu, Fy, L, {combo: [p]}, metodo, **opc)
             if r.razao > melhor.razao:
                 melhor = r
-            Vc = cortante.resistencias(sec, E, Fy, L, fv)
+            Vc = cortante.resistencias(sec, E, Fy, L, fator)
             if Vc is not None:
-                rv = cortante.razao((Vc[0], Vc[1], Vc[2].replace(" (G2.1a)", ""), Vc[3]), p["V2"], p["V3"])
+                rv = cortante.razao(Vc, p["V2"], p["V3"])
                 if corte is None or rv[0] > corte[0]:
                     corte = (*rv, combo, float(p["x"]))
     return melhor, corte

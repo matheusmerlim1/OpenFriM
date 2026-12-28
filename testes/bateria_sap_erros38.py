@@ -97,19 +97,19 @@ def _rodar_mdist() -> dict:
     return out
 
 
-def np_viga():
+def np_viga(L: float = 6000.0):
     from nucleo.conversor_sap import CargaBarra, Padrao
     from nucleo.edicao import nos_barras as NB
     from testes.bateria_sap_modelos import _sec
     m = _base(0.0)
     _sec(m, "P", "W200X35.9")
     _sec(m, "V", "W200X26.6")
-    a, b = NB.adicionar_no(m, 0, 0, 0), NB.adicionar_no(m, 6000, 0, 0)
+    a, b = NB.adicionar_no(m, 0, 0, 0), NB.adicionar_no(m, L, 0, 0)
     f = NB.adicionar_barra(m, a, b, "P")
     m.restricoes[a] = (True, True, True, True, False, False)
     m.restricoes[b] = (False, True, True, False, False, False)
     p = Padrao("P", 0.0)
-    p.barras.append(CargaBarra(f, np.array([0.0, 0.0, -1.0]), [(0.0, 6000.0, 5.0, 5.0)]))
+    p.barras.append(CargaBarra(f, np.array([0.0, 0.0, -1.0]), [(0.0, L, 5.0, 5.0)]))
     p.nos.append((b, np.array([-20000.0, 0, 0, 0, 0, 0])))
     m.padroes["P"] = p
     _combo(m, [("P", 1.0)])
@@ -183,6 +183,51 @@ def _rodar_mola(nome: str) -> dict:
     return out
 
 
+AUTO = {"auto_ini": ("V", 12.0, 6000.0), "auto_med": ("Median", 12.0, 6000.0), "auto_med7": ("Median", 7.0, 6000.0),
+        "auto_med4": ("Median", 4.0, 6000.0), "auto_curta": ("Median", 300.0, 1500.0),   # início, q (N/mm), L (mm)
+        "auto_med4_r": ("Median", 4.0, 6000.0), "auto_curta_r": ("Median", 300.0, 1500.0)}   # _r: lista invertida
+LISTA_AUTO = ["V", "Q", "P"]
+
+
+def auto_viga(nome: str):
+    """Viga biapoiada (a do np_viga: 20 kN de compressão) de L com q do caso e as seções V (W200X26.6), Q
+    (W250X32.7) e P (W200X35.9); "auto_curta": nenhuma passa e a de menor razão (Q) não é a mais pesada (P)."""
+    from testes.bateria_sap_modelos import _sec
+    _, q, L = AUTO[nome]
+    m = np_viga(L)
+    _sec(m, "Q", "W250X32.7")
+    m.padroes["P"].barras[0].trechos[0] = (0.0, L, q, q)
+    return m
+
+
+def auto_s2k(pasta, nome: str, sap: dict) -> Path:
+    """.$2k do programa do caso auto_* com a lista AUTO e a atribuição como o SAP2000 as gravou."""
+    from nucleo.edicao.exportar_sap import escrever_s2k
+    from testes.bateria_sap_erros37 import _trocar_tabelas
+    tb = sap["tabelas"]
+    arq = escrever_s2k(auto_viga(nome), Path(pasta) / f"{nome}.$2k", limpo=True)
+    return _trocar_tabelas(arq, {"FRAME SECTION PROPERTIES 01 - GENERAL": [r for r in tb[
+        "FRAME SECTION PROPERTIES 01 - GENERAL"] if r["SectionName"] == "AUTO"],
+        "FRAME SECTION PROPERTIES 04 - AUTO SELECT": tb["FRAME SECTION PROPERTIES 04 - AUTO SELECT"],
+        "FRAME SECTION ASSIGNMENTS": tb["FRAME SECTION ASSIGNMENTS"]}, anexar=("FRAME SECTION PROPERTIES 01 - GENERAL",))
+
+
+def _rodar_auto(nome: str) -> dict:
+    from nucleo.edicao.exportar_sap import escrever_s2k
+    from testes.bateria_sap_erros37 import _tabelas_runner
+    from testes.sap_rodar_norma import rodar
+    ops = {"auto_select": [["AUTO", LISTA_AUTO[::-1] if nome.endswith("_r") else LISTA_AUTO, AUTO[nome][0]]],
+           "secao_barra": {"1": "AUTO"}, "tabelas_com": ["AUTO", "FRAME SECTION"]}
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        Tb = rodar(escrever_s2k(auto_viga(nome), t / "s.$2k", limpo=True), t / "out.json", "AISC 360-16", "ASD", "C1",
+                   oapi=json.dumps(ops))
+    out = _tabelas_runner(Tb, ["C1"])["C1"]
+    out["tabelas"] = Tb.get("TABELAS_COM")
+    out["aco"] = {k: v for k, v in Tb.items() if k.startswith("STEEL DESIGN")}
+    return out
+
+
 def _rodar(nome: str) -> dict:
     if nome == "mdist":
         return _rodar_mdist()
@@ -190,6 +235,8 @@ def _rodar(nome: str) -> dict:
         return _rodar_np(nome)
     if nome.startswith("mola_linha"):
         return _rodar_mola(nome)
+    if nome in AUTO:
+        return _rodar_auto(nome)
     from nucleo.edicao.exportar_sap import escrever_s2k
     from testes.sap_rodar_norma import rodar
     m, areas = modelo_eixos(nome)

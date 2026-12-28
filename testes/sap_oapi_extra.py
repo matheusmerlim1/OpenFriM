@@ -22,6 +22,8 @@ JSON de operações (N, mm, graus):
    "secoes_oapi": [["Tee"|"DblChannel"|…, "seção", "material", d1, …]]   PropFrame.Set<tipo> (erros-33)
    "nao_prismatica": [["seção", [início], [fim], [comprimento], [tipo 1/2], [EI33 1–3], [EI22 1–3]]]
                                                       PropFrame.SetNonPrismatic (erros-37), antes da secao_barra
+   "auto_select": [["lista", ["seção", …], "início"]]  PropFrame.SetAutoSelectSteel (erros-38), antes da secao_barra
+   "tabelas_com": ["TEXTO"]                           tabelas do modelo cujo nome contém o texto → T["TABELAS_COM"]
    "offsets": {"barra": [auto, L1, L2, rz]}         FrameObj.SetEndLengthOffset (erros-37)
    "tabelas_modelo": ["TABELA"]                       tabelas do modelo depois de tudo → T["TABELAS_MODELO"]
    "secao_barra": {"barra": "seção"}                  FrameObj.SetSection → T["SECAO_TAB"] (FRAME SECTION PROPERTIES
@@ -138,6 +140,9 @@ def aplicar(s, ops_json: str, T: dict) -> None:
                                         Array[Int32]([int(x) for x in tipo]), Array[Int32]([int(x) for x in e33]),
                                         Array[Int32]([int(x) for x in e22]))
         _ok(r[0] if isinstance(r, tuple) else r, "PropFrame.SetNonPrismatic")
+    for nome, lista, ini in ops.get("auto_select") or []:      # erros-38: lista de seleção automática
+        r = m.PropFrame.SetAutoSelectSteel(str(nome), len(lista), Array[String]([str(x) for x in lista]), str(ini))
+        _ok(r[0] if isinstance(r, tuple) else r, "PropFrame.SetAutoSelectSteel")
     for f, sec in (ops.get("secao_barra") or {}).items():
         r = m.FrameObj.SetSection(str(f), str(sec), s.S.eItemType.Objects)
         _ok(r[0] if isinstance(r, tuple) else r, "FrameObj.SetSection")
@@ -191,6 +196,9 @@ def aplicar(s, ops_json: str, T: dict) -> None:
     for f, (auto, l1, l2, rz) in (ops.get("offsets") or {}).items():          # erros-37: end length offsets
         r = m.FrameObj.SetEndLengthOffset(str(f), bool(auto), float(l1), float(l2), float(rz), s.S.eItemType.Objects)
         _ok(r[0] if isinstance(r, tuple) else r, "FrameObj.SetEndLengthOffset")
+    if ops.get("tabelas_com"):
+        s._mapa = None
+        T["TABELAS_COM"] = {k: s.tabela(k) for k in s._chaves() if any(x in k for x in ops["tabelas_com"])}
     if ops.get("tabelas_modelo"):
         s._mapa = None
         T["TABELAS_MODELO"] = {k: s.tabela(k) for k in ops["tabelas_modelo"]}

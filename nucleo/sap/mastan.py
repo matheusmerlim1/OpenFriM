@@ -17,6 +17,7 @@ from nucleo.sap.geometria import (_ligacao, _offset_cardinal, acoplamento_u, ang
                                   deslocamentos_no, nos_no_meio)
 from nucleo.sap import mastan_trechos as MT
 from nucleo.sap import offsets_barra as OB
+from nucleo.sap import molas_linha as ML
 from nucleo.sap.mastan_trechos import (EM_LOTE, _cortes, _guardado, _nos_adiados,  # noqa: F401 — r51
                                        para_mastan)
 
@@ -228,6 +229,8 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
         cortes = _cortes(b, f, L, trecho_max / NP_DIV if s.get("np") else trecho_max, cargas_barra, pontuais, internos,
                          nas_barras)                       # não prismática: trechos de 1/4 (erros-37: 0,3 % → 0,02 %)
         meio = cortes.pop()
+        if b.get("mola_linha"):                            # mola de linha (erros-38): pontos da divisão do SAP2000
+            cortes = ML.cortes(L, cortes)
         if b.get("off"):                                   # end offsets (erros-37): faces e trechos rígidos
             cortes = OB.cortes(b, L, cortes)
         no_meio = {x: j for x, j in meio}
@@ -292,6 +295,7 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
         if adiados and adiados[-1][1] == ib:
             desl[ib] = (xi, xj, di, dj)
     _nos_adiados(nos_mod, adiados, desl)
+    ML.aplicar(m, mod, mapa, plano, novo_no)
     from nucleo.sap.cargas_barras_lote import aplicar_barras
     aplicar_barras(mod, pend, cg)                    # cargas dos trechos (em lote) e pontuais, na ordem das barras
     giros = []

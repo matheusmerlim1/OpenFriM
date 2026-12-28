@@ -150,19 +150,26 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
         tab(nome, linhas)
     from nucleo.sap.nao_prismatica import TABELA as _T_NP, linhas_s2k as _np_s2k     # não prismáticas (erros-37)
     np_linhas, np_nomes = _np_s2k(m)
+    from nucleo.sap.auto_select import TABELA as _T_AUTO, linhas_s2k as _auto_s2k    # listas Auto Select (erros-38)
+    auto01, auto04 = _auto_s2k(m)
     tab("FRAME SECTION PROPERTIES 01 - GENERAL", [_linha(**(dict(SectionName=nm, Shape="Nonprismatic") if nm in np_nomes
-                                                            else secao_para_sap(nm, s))) for nm, s in m.secoes.items()])
+                                                            else secao_para_sap(nm, s))) for nm, s in m.secoes.items()]
+        + [_linha(**d) for d in auto01])
     tab(_T_NP, [_linha(**d) for d in np_linhas])
+    tab(_T_AUTO, [_linha(**d) for d in auto04])
     for nome, linhas in _CO.tabelas_secoes(m, _linha):          # armadura (02/03 do SAP2000), lajes
         tab(nome, linhas)
     tab("CONNECTIVITY - FRAME", [_linha(Frame=F(f), JointI=J(b["i"]), JointJ=J(b["j"]), IsCurved=False)
                                  for f, b in sorted(m.barras.items())])
-    tab("FRAME SECTION ASSIGNMENTS", [_linha(Frame=F(f), AutoSelect="N.A.", AnalSect=b["secao"], MatProp="Default",
+    tab("FRAME SECTION ASSIGNMENTS", [_linha(Frame=F(f), AutoSelect=b.get("auto", "N.A."), AnalSect=b["secao"],
+                                             MatProp="Default",
                                              **({"SectionType": "Nonprismatic", "NPSectType": "Default"}
                                                 if b["secao"] in np_nomes else {}))
                                       for f, b in sorted(m.barras.items())])
     from nucleo.sap.offsets_barra import TABELA as _T_OFF, linhas_s2k as _off_s2k     # end offsets (erros-37)
     tab(_T_OFF, [_linha(**d) for d in _off_s2k(m, F)])
+    from nucleo.sap.molas_linha import TABELA as _T_ML, linhas_s2k as _ml_s2k          # mola de linha (erros-38)
+    tab(_T_ML, [_linha(**d) for d in _ml_s2k(m, F)])
     tab("FRAME RELEASE ASSIGNMENTS 1 - GENERAL",
         [_linha(Frame=F(f), **{k: k in b["rel_i"] for k in REL_I}, **{k: k in b["rel_j"] for k in REL_J})
          for f, b in sorted(m.barras.items()) if b["rel_i"] or b["rel_j"]])

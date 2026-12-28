@@ -59,8 +59,10 @@ def aplicar(m, mod, mapa: dict) -> None:
 
 
 def juntas_reacao(m) -> list:
-    """Juntas da tabela de reações: os apoios e os nós com mola (como no SAP2000)."""
-    return sorted(set(m.restricoes) | {j for j in getattr(m, "molas_no", {}) if j in m.juntas})
+    """Juntas da tabela de reações: os apoios e os nós com mola (como no SAP2000), também os das pontas das barras
+    com mola de linha (erros-38)."""
+    from nucleo.sap.molas_linha import juntas
+    return sorted(set(m.restricoes) | {j for j in getattr(m, "molas_no", {}) if j in m.juntas} | juntas(m))
 
 
 def gdl_com_mola(T: dict, junta) -> set:
