@@ -127,13 +127,23 @@ def parciais(m, vg, vid: str, lado: float, maximo: int = 24) -> list[dict]:
 
 
 def rotulos_barras(m, vg, vid: str, por_barra: dict) -> dict | None:
-    """Um texto por barra (nº do item da lista de corte e comprimento em m) — opção "Rótulos das barras"."""
-    its = []
-    for k, f in enumerate(vg.barras):
-        b = m.barras[f]
-        L = float(np.linalg.norm(np.asarray(m.juntas[b["j"]], float) - np.asarray(m.juntas[b["i"]], float)))
-        (x1, y1), (x2, y2) = vg.eixos[k]
-        n = por_barra.get(f)
+    """Um texto por peça (nº do item da lista de corte e comprimento em m; a peça contínua — banzo, pilar — é uma
+    só, como na lista) — opção "Rótulos das barras"."""
+    from nucleo.lista_material import pecas
+    idx = {f: k for k, f in enumerate(vg.barras)}
+    its, feitas = [], set()
+    for g in pecas(m, "continuo"):
+        ks = [idx[f] for f in g if f in idx]
+        if not ks or g[0] in feitas:
+            continue
+        feitas.update(g)
+        pts = vg.eixos[ks].reshape(-1, 2)
+        L = sum(float(np.linalg.norm(np.asarray(m.juntas[m.barras[f]["j"]], float)
+                                     - np.asarray(m.juntas[m.barras[f]["i"]], float))) for f in g)
+        a = vg.eixos[ks[0]][1] - vg.eixos[ks[0]][0]
+        s = pts @ (a / (np.linalg.norm(a) or 1.0))
+        (x1, y1), (x2, y2) = pts[int(np.argmin(s))], pts[int(np.argmax(s))]
+        n = por_barra.get(g[0])
         t = (f"{n}  " if n is not None else "") + f"{L / 1000:.2f} m".replace(".", I.decimal())
         its.append((float(x1), float(y1), float(x2), float(y2), t))
     if not its:
@@ -193,6 +203,7 @@ def prims(c: dict, hw: float, hh: float, escala: float, cx: float, cy: float) ->
         h = min(H_COTA, max(1.2, abs(b - a) / max(1, len(c["texto"])) * 1.6))
         return out + [("l", a, pos, b, pos, FINA), ("t", (a + b) / 2, pos + 0.7, h, c["texto"], "cb", 0.0)]
     if tp == "rot":
+        postos: list = []                                  # (x, y, texto) já escritos: peças sobrepostas na vista
         for x1, y1, x2, y2, t in c["itens"]:
             p1 = ((x1 - cx) / escala, (y1 - cy) / escala)
             p2 = ((x2 - cx) / escala, (y2 - cy) / escala)
@@ -204,6 +215,9 @@ def prims(c: dict, hw: float, hh: float, escala: float, cx: float, cy: float) ->
                 ang += -180.0 if ang > 0 else 180.0
             nx, ny = -math.sin(math.radians(ang)), math.cos(math.radians(ang))
             mx, my = (p1[0] + p2[0]) / 2 + nx * lado, (p1[1] + p2[1]) / 2 + ny * lado
+            if any(tt == t and math.hypot(mx - xx, my - yy) < 4 * H_ROT for xx, yy, tt in postos):
+                continue
+            postos.append((mx, my, t))
             out.append(("t", mx, my, H_ROT, t, "cb", ang))
         return out
     return out

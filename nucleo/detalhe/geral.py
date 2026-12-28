@@ -52,7 +52,8 @@ def cores_barras(m) -> dict:
 
 
 def quantidades(m, lista) -> list[dict]:
-    """Por perfil (seção): comprimento total (m) e peso total (kg); demais peças pelo título, só o peso."""
+    """Por perfil (seção): comprimento total (m) e peso total (kg); demais peças pelo título (com a quantidade),
+    só o peso."""
     por: dict = {}
     for it in lista.itens:
         ps = it.chave.split("|")
@@ -61,11 +62,15 @@ def quantidades(m, lista) -> list[dict]:
             k = I.nome(str(s.get("Perfil") or ps[1]))
             fam = familia(m, ps[1])
         else:
-            k, fam = f"{it.titulo} ({it.qtd} {I.t('pç')})", None
-        q = por.setdefault(k, {"perfil": k, "L": None, "massa": 0.0, "familia": fam})
+            k, fam = it.titulo, None
+        q = por.setdefault(k, {"perfil": k, "L": None, "massa": 0.0, "familia": fam, "qtd": 0})
+        q["qtd"] += int(it.qtd)
         if it.comprimento is not None and ps[0] == "perfil":
             q["L"] = (q["L"] or 0.0) + it.qtd * float(it.comprimento) / 1000.0
         q["massa"] += float(it.massa_total or 0.0)
+    for q in por.values():
+        if q["familia"] is None:
+            q["perfil"] = f"{q['perfil']} ({q['qtd']} {I.t('pç')})"
     return sorted(por.values(), key=lambda q: (q["L"] is None, q["perfil"]))
 
 
