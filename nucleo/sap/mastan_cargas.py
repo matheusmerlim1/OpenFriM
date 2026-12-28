@@ -72,7 +72,13 @@ def cargas_da_combinacao(m, casos: list, cache: dict | None = None, barras: bool
             "recalques": recalques, "deformacoes": deformacoes,
             "curvaturas": curvaturas, "casca": cargas_casca, "casos": list(casos),
             "casca_temp": _temp_areas(m, casos) if barras else {},         # α·ΔT por área (erros-35)
-            "peso": peso, "pesos": _pesos_barras(m, cache) if peso and not barras else []}
+            "peso": peso, "pesos": _pesos_barras(m, cache) if peso and not barras else [],
+            "momentos_dist": _momentos_dist(m, casos, lambda c: _padrao(m, c, cache))}   # erros-38
+
+
+def _momentos_dist(m, casos, padrao) -> dict:
+    from nucleo.sap.momento_distribuido import da_combinacao
+    return da_combinacao(m, casos, padrao)
 
 
 SO_CARGAS = ("padroes", "combos", "casos")   # campos do ModeloSAP que só têm cargas (a malha não depende deles)

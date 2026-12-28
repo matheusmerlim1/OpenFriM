@@ -722,7 +722,8 @@
   "nucleo/titulos_vista.py": "^(?:Titulo)$",
   "nucleo/trelica_s2k.py": "^(?:Linhas)$",
   "nucleo/sap/temperatura_sap.py": "^(?:Temp|Gradient[23]?)$",
-  "nucleo/sap/momento_distribuido.py": "^(?:MOverLA|MOverLB)$",
+  "nucleo/sap/momento_distribuido.py": "^(?:MOverLA|MOverLB|Moment)$",
+  "nucleo/tabelas_maxmin.py": "^(?:Range|Max|Min|Combination|Joint Reactions|Joint Displacements|Element Forces - Frames)$",
   "nucleo/sap/nao_prismatica.py": "^(?:Parabolic|Cubic|Nonprismatic|Absolute|EI33Var|EI22Var|Variable|Linear|StartSect|EndSect|LengthType|VarLength|AbsLength|SegmentNum|NumSegments|SectionName)$",
   "nucleo/sap/offsets_barra.py": "^(?:User|Length1|Length2|LengthI|LengthJ|RigidFactor)$"
  },

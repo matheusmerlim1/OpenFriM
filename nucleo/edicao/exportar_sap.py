@@ -217,8 +217,11 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
     from nucleo.edicao.exportar_rapido import linhas_cargas_nos      # = _linha de cada carga, mais rápido (18/dez)
     tab("JOINT LOADS - FORCE", linhas_cargas_nos(m, J))
     dist, pont = [], []
+    from nucleo.sap.momento_distribuido import para_s2k as _mom_dist
     for p in m.padroes.values():
-        for c in p.barras:
+        md, fora = _mom_dist(m, p, F, _linha)                  # erros-38: momento distribuído (Type=Moment)
+        dist += md
+        for c in [c for c in p.barras if id(c) not in fora]:
             b = m.barras[c.barra]
             L = float(np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]]))
             for nome_d, fat in _componentes(c.direcao):
@@ -226,13 +229,13 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
                     dist.append(_linha(Frame=F(c.barra), LoadPat=p.nome, CoordSys="GLOBAL", Type="Force", Dir=nome_d,
                                        DistType="AbsDist", RelDistA=a / L, RelDistB=bb / L, AbsDistA=float(a),
                                        AbsDistB=float(bb), FOverLA=float(qa) * fat, FOverLB=float(qb) * fat))
-        for c in p.pontos:
+        for c in [c for c in p.pontos if id(c) not in fora]:
             b = m.barras[c.barra]
             L = float(np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]]))
             for nome_d, fat in _componentes(c.direcao):
                 pont.append(_linha(Frame=F(c.barra), LoadPat=p.nome, CoordSys="GLOBAL", Type="Force", Dir=nome_d,
                                    DistType="AbsDist", RelDist=c.dist / L, AbsDist=float(c.dist), Force=c.P * fat))
-        for c in getattr(p, "momentos", []):                 # momento concentrado (erros-37)
+        for c in [c for c in p.momentos if id(c) not in fora]:     # momento concentrado (erros-37)
             b = m.barras[c.barra]
             L = float(np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]]))
             for nome_d, fat in _componentes(c.direcao):

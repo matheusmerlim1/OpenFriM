@@ -144,6 +144,9 @@ def esforcos_colunas(msap, mapa, res) -> tuple[dict, dict]:
     for nome, (ci, si), (cj, sj), div in zip(COLS, _PONTA_I, _PONTA_J, (1e3, 1e3, 1e3, 1e6, 1e6, 1e6)):
         v = np.where(j, F[:, cj] if sj > 0 else -F[:, cj], F[:, ci] if si > 0 else -F[:, ci])
         cols[nome] = v / div
+    if mapa.get("momento_dist"):                 # erros-38: V e T do momento distribuído (sap/momento_distribuido)
+        from .sap.momento_distribuido import corrigir
+        corrigir(msap, mapa, est, cols, res)
     return est, cols
 
 

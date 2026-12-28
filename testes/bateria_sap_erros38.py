@@ -8,7 +8,9 @@ Casos (a placa girada/inclinada para os elementos NÃO terem os eixos da área):
 - "ax_incl": inclinada de 35° em torno de X e girada de 30° (regra "2 para cima" do SAP2000);
 - "ax_vertical": parede vertical (plano a 30° de XZ);
 - "ax_torta": horizontal com os nós internos fora da grade (elementos tortos);
-- "placa8": a placa 8 × 8 do erros-33 (eixos iguais: nada muda), com a tabela de forças.
+- "placa8": a placa 8 × 8 do erros-33 (eixos iguais: nada muda), com a tabela de forças;
+- "mdist": o "momento_dist" do erros-37 (momentos distribuídos: uniforme local 3, trapezoidais local 1 e 2) com as
+  ESTAÇÕES da tabela de esforços (V e T dentro do trecho carregado).
 ELEMENT FORCES - AREA SHELLS (média dos nós de cada área) e deslocamentos. Valores em erros38_sap.json.
 
     python -P -m testes.bateria_sap_erros38 <saida.json> [caso,…]    (uma instância do SAP2000 por vez)"""
@@ -78,7 +80,23 @@ def modelo_eixos(nome: str, n: int = 4, a: float = 1000.0):
     return m, areas
 
 
+def _rodar_mdist() -> dict:
+    from nucleo.edicao.exportar_sap import escrever_s2k
+    from testes.bateria_sap_erros37 import MOMENTO_DIST, TABELAS, _tabelas_runner, momento_base
+    from testes.sap_rodar_norma import rodar
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        Tb = rodar(escrever_s2k(momento_base(), t / "s.$2k", limpo=True), t / "out.json", "nenhum", "ASD", "C1",
+                   oapi=json.dumps({"carga_barra": MOMENTO_DIST}))
+    out = _tabelas_runner(Tb, ["C1"])["C1"]
+    out["tabelas"] = {k: Tb.get(k) for k in TABELAS}
+    out["forcas"] = [x for x in Tb.get("FORCAS", []) if x.get("OutputCase") == "C1"]
+    return out
+
+
 def _rodar(nome: str) -> dict:
+    if nome == "mdist":
+        return _rodar_mdist()
     from nucleo.edicao.exportar_sap import escrever_s2k
     from testes.sap_rodar_norma import rodar
     m, areas = modelo_eixos(nome)
@@ -100,7 +118,7 @@ def _rodar(nome: str) -> dict:
 
 if __name__ == "__main__":
     saida = Path(sys.argv[1])
-    nomes = sys.argv[2].split(",") if len(sys.argv) > 2 else [*EIXOS, "placa8"]
+    nomes = sys.argv[2].split(",") if len(sys.argv) > 2 else [*EIXOS, "placa8", "mdist"]
     res = json.loads(saida.read_text(encoding="utf-8")) if saida.exists() else {}
     for n in nomes:
         res[n] = _rodar(n)

@@ -194,6 +194,8 @@ class MalhaLeve:
             setattr(self, k, compacto(getattr(self, k)))
         mapa["carga_perdida"] = perdida.tolist()
         mapa["recalques"] = len(cg["recalques"])
+        if cg.get("momentos_dist"):                          # erros-38: = montar_mastan
+            mapa["momento_dist"] = cg["momentos_dist"]
         self._modelo = None
 
     def escala_cargas(self) -> float:

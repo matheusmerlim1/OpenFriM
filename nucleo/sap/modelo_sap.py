@@ -55,6 +55,7 @@ class Padrao:
     cor: str = ""                                  # cor das setas/da árvore escolhida pelo usuário ('' = paleta)
     grupos: list = field(default_factory=list)     # grupos do painel de cargas (nucleo/carga_grupos.py)
     momentos: list = field(default_factory=list)   # [CargaPonto] momento concentrado na barra (P = N·mm; erros-37)
+    momentos_dist: list = field(default_factory=list)   # [MomentoDist] momento distribuído (sap/momento_distribuido)
 
 
 GDL = ("U1", "U2", "U3", "R1", "R2", "R3")

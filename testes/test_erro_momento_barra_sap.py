@@ -4,9 +4,8 @@ aviso) — o modelo de testes/bateria_sap_erros37 "momento" dava 100 % de difere
 1. Momento concentrado (eixos locais 1/2/3 e globais Y/Z, várias posições) → Padrao.momentos: o corte da barra no
    ponto e o momento no nó dele (nucleo/sap/mastan_cargas, malha_leve). Reações, deslocamentos e esforços nas pontas
    = SAP2000 26 a 3e-4. O exportador grava (Type=Moment) e a edição (partir, remover, emendar) leva junto.
-2. Momento distribuído → forças de mesmo trabalho (flexão) e momentos concentrados de torção (nucleo/sap/
-   momento_distribuido): reações, deslocamentos, P, T, M2 e M3 a 1,2 %; o cortante dentro do trecho carregado
-   difere pelo próprio momento por comprimento (aviso na leitura).
+2. Momento distribuído (nucleo/sap/momento_distribuido): erros-37 forças de mesmo trabalho (1,2 %, V do trecho
+   pelo m(x)); erros-38 momentos concentrados em pedaços + correção das estações: tudo a 2e-4 do SAP2000.
 3. Sem mudança (cobertura nova): mola parcial em barra inclinada e caso com vários padrões e fatores = SAP2000.
 Valores em erros37_sap.json."""
 import json
@@ -49,14 +48,14 @@ def test_momento_concentrado_igual_ao_sap():
 
 
 def test_momento_distribuido_flexao_e_torcao():
+    """Erros-38: momentos concentrados em pedaços (agem no giro, como o SAP2000) e esforços corrigidos nas estações
+    (test_erro_momento_distribuido_sap) — sem aviso; antes 1,1 % (desloc.) e 135 % no V2 das pontas."""
     from testes.bateria_sap_erros37 import momento_s2k
     with tempfile.TemporaryDirectory() as t:
         of = _of(momento_s2k(t, SAP["momento_dist"]), t)
-    assert any("momento distribuído" in a for a in of["avisos"])
+    assert not any("momento distribuído" in a for a in of["avisos"])
     d = diferencas(of, SAP["momento_dist"])
-    fora = {k: v for k, v in d.items() if k not in ("pontas.V2", "pontas.V3")}
-    assert max(v for v, _ in fora.values()) < 1.5e-2, fora
-    assert max(v for k, (v, _) in d.items() if not k.startswith("desloc.R")) < 1.5, d   # V2: m(x) = 1 kN
+    assert max(v for v, _ in d.values()) < 3e-4, d
 
 
 def test_momento_concentrado_exporta_e_edicao():
