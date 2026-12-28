@@ -1,0 +1,9 @@
+{
+ "exato": {},
+ "modelos": {
+  "Cascas: malha automática ajustada para caber na memória — elemento {}× o automático (mín. {} ao longo da barra), {} cascas (pedido: {}), ~{} GB estimados de {} GB livres": "Shells: automatic mesh adjusted to fit in memory — element {0}× the automatic size (min. {1} along the member), {2} shells (requested: {3}), ~{4} GB estimated of {5} GB free",
+  "Cascas: a malha não cabe na memória nem no tamanho máximo automático ({} cascas, ~{} GB estimados, {} GB livres) — use a análise em barras, configure malhas maiores em Configurar cascas ou analise uma parte do modelo": "Shells: the mesh does not fit in memory even at the largest automatic size ({0} shells, ~{1} GB estimated, {2} GB free) — use the frame analysis, set larger meshes in Configure shells or analyze a part of the model",
+  "Malha ajustada à memória: elemento {}× o automático, {} cascas (pedido: {}), ~{} GB estimados": "Mesh adjusted to memory: element {0}× the automatic size, {1} shells (requested: {2}), ~{3} GB estimated",
+  "Memória insuficiente para fatorar a matriz de rigidez ({} equações) — feche outros programas, use malhas maiores (Configurar cascas) ou a análise em barras": "Not enough memory to factor the stiffness matrix ({0} equations) — close other programs, use larger meshes (Configure shells) or the frame analysis"
+ }
+}

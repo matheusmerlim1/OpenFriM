@@ -1,0 +1,9 @@
+{
+ "exato": {},
+ "modelos": {
+  "Cascas: malha automática ajustada para caber na memória — elemento {}× o automático (mín. {} ao longo da barra), {} cascas (pedido: {}), ~{} GB estimados de {} GB livres": "Cáscaras: malla automática ajustada para caber en la memoria — elemento {0}× el automático (mín. {1} a lo largo de la barra), {2} cáscaras (pedido: {3}), ~{4} GB estimados de {5} GB libres",
+  "Cascas: a malha não cabe na memória nem no tamanho máximo automático ({} cascas, ~{} GB estimados, {} GB livres) — use a análise em barras, configure malhas maiores em Configurar cascas ou analise uma parte do modelo": "Cáscaras: la malla no cabe en la memoria ni con el tamaño automático máximo ({0} cáscaras, ~{1} GB estimados, {2} GB libres) — use el análisis en barras, configure mallas mayores en Configurar cáscaras o analice una parte del modelo",
+  "Malha ajustada à memória: elemento {}× o automático, {} cascas (pedido: {}), ~{} GB estimados": "Malla ajustada a la memoria: elemento {0}× el automático, {1} cáscaras (pedido: {2}), ~{3} GB estimados",
+  "Memória insuficiente para fatorar a matriz de rigidez ({} equações) — feche outros programas, use malhas maiores (Configurar cascas) ou a análise em barras": "Memoria insuficiente para factorizar la matriz de rigidez ({0} ecuaciones) — cierre otros programas, use mallas mayores (Configurar cáscaras) o el análisis en barras"
+ }
+}

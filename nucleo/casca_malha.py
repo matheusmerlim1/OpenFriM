@@ -68,7 +68,7 @@ def _beam(proj, combo: str) -> dict | None:
 
 def dados(proj, combo: str) -> dict:
     """{"pontos" (n, 3) SAP, "quads" (e, 4), "barras" (b, 2), "nos_barra" [índices], "juntas" [índices],
-    "ar", "jac", "n_nos", "n_cascas", "n_barras", "n_nos_casca", "n_nos_barra", "ruins", "beam"} — "beam" (só em
+    "ar", "jac", "n_nos", "n_cascas", "n_barras", "n_nos_casca", "n_nos_barra", "ruins", "beam", "ajuste"} — "beam" (em
     CASCAS) = malha das barras do modelo (beam): {"pontos", "barras", "nos", "juntas"}."""
     g = proj.geometria(combo)
     P, E = g["pontos"], g["elementos"]
@@ -81,7 +81,8 @@ def dados(proj, combo: str) -> dict:
     return {"pontos": P, "quads": quads, "barras": E, "nos_barra": nos_barra, "juntas": juntas,
             "ar": ar, "jac": jac, "n_nos": int(len(np.union1d(nos_barra, nos_casca))), "n_cascas": int(len(quads)),
             "n_barras": int(len(E)), "n_nos_casca": int(len(nos_casca)), "n_nos_barra": int(len(nos_barra)),
-            "ruins": int(((ar > AR_RUIM) | (jac < JAC_RUIM)).sum()), "beam": _beam(proj, combo)}
+            "ruins": int(((ar > AR_RUIM) | (jac < JAC_RUIM)).sum()), "beam": _beam(proj, combo),
+            "ajuste": getattr(proj.__dict__.get("_sap_casca"), "casca_ajuste", None)}
 
 
 def resumo(d: dict) -> str:
@@ -96,6 +97,10 @@ def resumo(d: dict) -> str:
     if d["n_barras"]:
         n, nj = d["n_nos_barra"], len(d["juntas"])
         linhas.append(f"Barras: {d['n_barras']} elementos, {n} nós ({nj} de junta, {n - nj} intermediários)")
+    aj = d.get("ajuste")
+    if aj and aj.get("ajustada"):                       # malha automática engrossada para caber (casca_malha_auto)
+        linhas.append(f"Malha ajustada à memória: elemento {aj['fator']:g}× o automático, {aj['cascas']} cascas "
+                      f"(pedido: {aj['cascas_pedido']}), ~{aj['mb'] / 1024:.1f} GB estimados")
     bm = d.get("beam")
     if bm is not None:
         n, nj = len(bm["nos"]), len(bm["juntas"])

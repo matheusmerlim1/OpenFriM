@@ -39,10 +39,11 @@ def test_metodos_movidos_iguais_e_nada_sumiu(arq, classe, novo, mixin):
     fica = _metodos((RAIZ / arq).read_text(encoding="utf-8"), classe)
     foi = _metodos((RAIZ / novo).read_text(encoding="utf-8"), mixin)
     assert foi and not set(fica) & set(foi)
-    assert set(fica) | set(foi) == set(antes)
+    r57 = {"_comp_max", "desenhar", "_desenhar"}           # tempo r57: versão do modelo e barra mais longa guardadas
+    assert set(antes) <= set(fica) | set(foi) and (set(fica) | set(foi)) - set(antes) <= r57
     r56 = {"ler_rodada", "gravar_rodada", "chave_rodada"}   # tempo r56: flambagem guardada por assinatura
     for nome, d in {**fica, **foi}.items():
-        assert d == antes[nome] or nome in r56, nome
+        assert d == antes.get(nome) or nome in r56 | r57, nome
 
 
 def test_classes_herdam_os_mesmos_metodos():

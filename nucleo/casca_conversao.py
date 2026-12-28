@@ -80,14 +80,25 @@ def regerar(m) -> None:
     CC._v(m).pop(K_PERFIS, None)
 
 
-def tamanho(m, f: int) -> float:
+def tam_geral(m) -> float:
+    try:
+        return float(CC._v(m).get(K_TAM) or 0.0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def tamanho(m, f: int, ajuste: dict | None = None, L: float = 0.0) -> float:
+    """Tamanho do elemento da barra: o da mão (barra ou geral) ou o automático — este com o ajuste de memória
+    (nucleo/casca_malha_auto; sem ajuste ou fator 1 = o automático exato)."""
     aj = ajustes(m).get(str(f)) or {}
     s = m.secoes.get(m.barras[f].get("secao")) or {}
-    try:
-        geral = float(CC._v(m).get(K_TAM) or 0.0)
-    except (TypeError, ValueError):
-        geral = 0.0
-    return float(aj.get("malha") or 0.0) or geral or tamanho_auto(s)
+    mao = float(aj.get("malha") or 0.0) or tam_geral(m)
+    if mao:
+        return mao
+    if ajuste and ajuste.get("fator", 1.0) > 1.0:
+        from .casca_malha_auto import tamanho as tam_aj
+        return tam_aj(tamanho_auto(s), L, ajuste["fator"], ajuste["n_min"])
+    return tamanho_auto(s)
 
 
 _CAMPOS_SECAO = ("Shape", "t3", "t2", "tf", "tw", "t2b", "tfb")     # os que casca_perfil.paredes/secao leem
@@ -188,16 +199,21 @@ def _eixo(m, f: int, s: dict):
     return xi + card + oi, xj + card + oj, e1, e2, e3
 
 
-def converter(m):
+def converter(m, ajuste: dict | None = None):
     """Cópia do modelo com as barras convertidas em cascas (ver o cabeçalho). Na cópia: casca_mapa = {barra:
     {"x": estações no eixo, "xs": as mesmas no comprimento da barra (juntas), "juntas": (n_est, n_pts) juntas da
     malha, "pts": pontos da seção, "c": centroide de cada estação, "E": eixos 1, 2, 3, "areas": [(área, faixa)]}},
-    avisos_casca e casca_rotulas (nucleo/casca_rotulas)."""
+    avisos_casca, casca_rotulas (nucleo/casca_rotulas) e casca_ajuste (malha automática que cabe na memória,
+    nucleo/casca_malha_auto; ajuste=None calcula)."""
+    from . import casca_malha_auto as CMA
+    if ajuste is None:
+        ajuste = CMA.ajuste(m)
     from . import casca_rotulas as CR
     from . import liberacoes_instaveis as LI
     from .sap.geometria import nos_no_meio
     mc = copy.deepcopy(m)
-    mc.casca_mapa, mc.avisos_casca, mc.casca_convertido = {}, [], True
+    mc.casca_mapa, mc.avisos_casca, mc.casca_convertido = {}, list(CMA.textos(ajuste)), True
+    mc.casca_ajuste = ajuste
     CC.definir_modelo(mc, "cascas")                  # a cópia é sempre a análise em cascas (ajustes de casca_config)
     prox = [max([0, *mc.juntas]) + 1, max([0, *mc.areas]) + 1]
     aj = ajustes(m)
@@ -211,14 +227,15 @@ def converter(m):
         s = m.secoes.get(b.get("secao")) or {}
         if (aj.get(str(f)) or {}).get("barra"):
             continue
-        g = secao(s, tamanho(m, f))
+        Lj = float(np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]]))
+        tam = tamanho(m, f, ajuste, Lj)
+        g = secao(s, tam)
         if g is None:
             continue
         A, B, e1, e2, e3 = _eixo(m, f, s)
-        Lj = float(np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]]))
         L = float(np.linalg.norm(B - A))
         meio = [(c * L / Lj, j) for c, j in meio_vao.get(f, ()) if 1e-6 < c < Lj - 1e-6]
-        x = _estacoes(L, tamanho(m, f), [c for c, _ in meio])
+        x = _estacoes(L, tam, [c for c, _ in meio])
         n = len(x) - 1
         P3 = np.outer(g["pts"][:, 0], e2) + np.outer(g["pts"][:, 1], e3)          # (n_pts, 3) a partir do eixo
         C = A + np.outer(x / max(L, 1e-12), B - A)                                # centroide de cada estação
@@ -312,8 +329,16 @@ def modelo_analise(proj):
         return m
     mc = proj.__dict__.get("_sap_casca")
     if mc is None:
-        mc = proj.__dict__["_sap_casca"] = converter(m)
+        mc = converter(m)
+        aj = mc.casca_ajuste
+        if aj is not None and not aj["cabe"]:            # nem a malha mais grossa cabe: aviso, nunca MemoryError
+            raise MalhaNaoCabe(mc.avisos_casca[0])
+        proj.__dict__["_sap_casca"] = mc
     return mc
+
+
+class MalhaNaoCabe(RuntimeError):
+    """A malha das cascas não cabe na memória nem no tamanho automático máximo (texto traduzível)."""
 
 
 def malha_analise(proj, combo: str, reaproveitada):

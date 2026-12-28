@@ -123,9 +123,26 @@ def splu(A, **kw):
     d = _escolher()
     try:
         return LU(d.rodar(lambda: _splu(A, **kw)), d)
+    except (MemoryError, RuntimeError) as e:
+        if isinstance(e, RuntimeError) and "MALLOC" not in str(e).upper():
+            raise                                       # pivô nulo (singular): quem chama decide
+        raise SemMemoria(A.shape[0]) from e
     finally:
         with _trava:
             d.ocupada -= 1
+
+
+class SemMemoria(MemoryError):
+    """Falta de memória na fatoração, com texto claro (tempo-57): o SuperLU acusava MemoryError sem texto
+    ("malloc fails for local dworkptr[]" só no console) ou RuntimeError "SUPERLU_MALLOC fails …", que passava por
+    pivô nulo e caía na outra ordem (mais memória). O SuperLU não devolve o que reservou antes de falhar: não se
+    tenta de novo no mesmo processo."""
+
+    def __init__(self, n: int):
+        from . import idioma as I
+        super().__init__(I.formatar("Memória insuficiente para fatorar a matriz de rigidez ({} equações) — feche "
+                                    "outros programas, use malhas maiores (Configurar cascas) ou a análise em "
+                                    "barras", n))
 
 
 def esperar() -> None:
