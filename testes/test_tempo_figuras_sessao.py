@@ -42,7 +42,7 @@ def test_segunda_memoria_sem_abrir_o_cache_em_disco(j, tmp_path, monkeypatch):  
         assert "figuras" not in abertos and cache not in abertos and not desenhos
         assert img2 == img1                                          # os mesmos bytes
         assert CD.uso(j.proj)["figuras"] >= len(CF._sessao)
-        for a in cache.glob("*.pkl"):        # cache em disco apagado: desenha de novo
+        for a in [*cache.glob("*.pkl"), *cache.glob("*.ofp")]:   # cache em disco apagado (tempo-59: pacotes)
             a.unlink()
         monkeypatch.undo()
         n = []

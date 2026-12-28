@@ -125,6 +125,9 @@ def test_gravada_no_destino_e_no_cache_sem_regravar(tmp_path, monkeypatch):
                 arq = PA.legenda_da_analise(a)
                 assert arq == str(PA.arquivo_legenda(a)) and open(arq, "rb").read() == b
                 assert PF.tomar(arq) == b                  # o Word pega os bytes sem abrir o arquivo
-                assert (tmp_path / "cache" / "legendas" / f"{LC.chave(a['legenda'], LP.ALTURA_PX)}.png"
-                        ).read_bytes() == b
         assert not gravacoes                               # nada regravado aqui
+    from nucleo import pacote_cache as PK                  # tempo-59: no cache, num pacote
+    PK.esquecer()
+    for a, b in zip(an, esperado):
+        assert PK.ler(tmp_path / "cache" / "legendas", LC.chave(a["legenda"], LP.ALTURA_PX)) == (b,)
+    PK.esquecer()

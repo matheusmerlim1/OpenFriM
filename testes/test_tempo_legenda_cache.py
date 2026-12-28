@@ -34,8 +34,10 @@ def test_pasta_ativa_vale_entre_sessoes(tmp_path, monkeypatch):
     LC._memo.clear()
     with LC.ativa(tmp_path / "cache"):
         PA.legenda_png(LEG, tmp_path / "a.png")
-    assert len(list((tmp_path / "cache" / "legendas").glob("*.png"))) == 1
+    assert len(list((tmp_path / "cache" / "legendas").glob("*.ofp"))) == 1   # tempo-59: num pacote
     LC._memo.clear()                                       # outra sessão
+    from nucleo import pacote_cache as PK
+    PK.esquecer()
     n = _contar(monkeypatch)
     with LC.ativa(tmp_path / "cache"):
         PA.legenda_png(LEG, tmp_path / "b.png")

@@ -99,6 +99,8 @@ class Relatorio:
         if self.ativou:
             CD.ativar(j.proj, CD.pasta_padrao(next(iter(saidas.values()))))
         CD.uso(j.proj, zerar=True)
+        from interface.janela import cache_figuras as CF
+        pilha.enter_context(CF.pacote(j))                  # figuras novas num arquivo só (tempo-59)
         QApplication.setOverrideCursor(Qt.WaitCursor)
         self.cursor = True
         self._tot_fig = 12 + len(j.proj.sap.padroes) + len(self.combos) * len(self.vistas)
