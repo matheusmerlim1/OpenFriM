@@ -246,6 +246,8 @@ def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> 
             continue
         mat = sap.materiais[s["Material"]]
         L = float(np.linalg.norm(sap.juntas[b["j"]] - sap.juntas[b["i"]]))
+        if b.get("off"):                             # end offsets: comprimento livre, entre as faces (erros-37)
+            L -= min(b["off"][0] + b["off"][1], 0.99 * L)
         kx, ky, kz = ks.get(f, (1.0, 1.0, 1.0))
         k33, k22 = kk.get(f, (1.0, 1.0))
         ow = SO.da_barra(sap, norma, f)              # sobrescritas do SAP2000 (erros-28)
@@ -291,12 +293,17 @@ def verificar_modelo(sap, dados: list[Combo], norma: str, metodo, opc: dict) -> 
         marcar(out)
     if norma.startswith("AISC 360"):
         _cortante(out, itens, dados, metodo)
+    if getattr(sap, "listas_auto", None) and not isinstance(lams, dict):    # lista Auto Select (erros-38)
+        from .auto_select import escolher
+        escolher(sap, out, itens, dados, norma, metodo, opc)
     if not isinstance(lams, dict):                   # com KL global o comprimento vem da flambagem, não do Lb do SAP
         from .destravado import AVISO
         for f in pelo_obj & set(out):                # Lb do objeto no SAP2000: pode estar sem travamento real (20/dez)
             out[f]["aviso"] = AVISO
     from ..concreto.verificacao import verificar as verificar_concreto     # barras de concreto (22/dez)
     out.update(verificar_concreto(sap, dados, norma, metodo))
+    from .nao_prismatica import verificar as verificar_np                 # seção não prismática (erros-38)
+    out.update(verificar_np(sap, dados, norma, metodo, opc, ks, formas))
     return out
 
 

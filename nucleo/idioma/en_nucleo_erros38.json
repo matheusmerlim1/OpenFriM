@@ -1,0 +1,7 @@
+{
+ "modelos": {
+  "mola de linha da barra {} ({}, {}) ignorada: só a simples nos eixos da barra": "member {0} line spring ({1}, {2}) ignored: only the simple one along the member axes",
+  "mola de linha da barra {} '{}' lida como tração e compressão": "member {0} line spring '{1}' read as tension and compression",
+  "lista de seleção automática {} sem seções: barra {} com a seção {}": "automatic selection list {0} without sections: member {1} with section {2}"
+ }
+}

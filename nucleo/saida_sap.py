@@ -122,7 +122,11 @@ def esforcos_colunas(msap, mapa, res) -> tuple[dict, dict]:
         from .casca_esforcos import colunas
         return colunas(msap, mapa, res, esforcos_colunas)
     est = _estrutura(msap, mapa)
-    return est, _colunas(est, res.esforcos, slice(None))
+    cols = _colunas(est, res.esforcos, slice(None))
+    if mapa.get("momento_dist"):                 # erros-38: V e T do momento distribuído (sap/momento_distribuido)
+        from .sap.momento_distribuido import corrigir
+        corrigir(msap, mapa, est, cols, res)
+    return est, cols
 
 
 def _colunas(est: dict, esforcos, sl: slice) -> dict:
@@ -166,7 +170,8 @@ def tabela_esforcos_barra(msap, mapa, res, caso: str, frame) -> list[dict]:
     """As linhas de tabela_esforcos da barra `frame` (os mesmos valores e tipos, na mesma ordem), sem montar as das
     outras barras (r55: selecionar uma barra no andaime de 12 mil barras montava ~60 mil linhas: 41 → ~5 ms)."""
     cb = mapa.get("casca_barras")
-    if cb and any(f in cb and f not in mapa["barras"] for f in msap.barras):   # cascas: a tabela inteira (r55)
+    if mapa.get("momento_dist") or (cb and any(f in cb and f not in mapa["barras"] for f in msap.barras)):
+        # cascas ou momento distribuído (erros-38): a tabela inteira (r55)
         est, cols = esforcos_colunas(msap, mapa, res)
         fr, xs = est["frame"], est["x"]
         return [{"Frame": fr[i], "Station": xs[i], "OutputCase": caso, "P": cols["P"][i], "V2": cols["V2"][i],

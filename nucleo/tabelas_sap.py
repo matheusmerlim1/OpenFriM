@@ -231,7 +231,8 @@ def todas(proj, rodadas: list | None = None, aisc: dict | None = None, limite_fl
     if estat and getattr(proj.sap, "sapatas", None):         # sapatas: verificações (22/dez)
         from .sapatas import tabela as tabela_sapatas
         tabs.append(tabela_sapatas(proj, estat))
-    return _junta(tabs)
+    from .tabelas_maxmin import juntar, tabelas as maxmin       # Envelope/ABS/SRSS/Range: Max e Min (erros-38)
+    return juntar(_junta(tabs), maxmin(proj, estat) if estat else {})
 
 
 def _num(v):

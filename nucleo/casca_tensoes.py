@@ -29,7 +29,7 @@ def _maior(a, b):
     return np.where(b > a, b, a)
 
 
-def _grupo(P, d, E, nu, t, tipo, e0=None):
+def _grupo(P, d, E, nu, t, tipo, e0=None, giro=False):
     """(dict de arrays CHAVES, ok) — areas_elemento.tensoes de cada elemento de P (m, 4, 3), d (m, 4, 6)."""
     from . import areas_pilha as AP
     xy, R, ok = AP.local(P)
@@ -49,6 +49,14 @@ def _grupo(P, d, E, nu, t, tipo, e0=None):
         eps = np.empty((m, 3))
         eps[:, 0], eps[:, 1] = dot(dx[:, 0], u0), dot(dx[:, 1], u1)
         eps[:, 2] = dot(dx[:, 1], u0) + dot(dx[:, 0], u1)
+        if giro:                                     # erros-36: média dos Gauss com o giro, como o SAP2000
+            from .casca_giro import deformacao_media
+            u = np.empty((m, 12))
+            u[:, 0::3], u[:, 1::3], u[:, 2::3] = dl[:, :, 0], dl[:, :, 1], dl[:, :, 5]
+            with np.errstate(all="ignore"):
+                em = deformacao_media(xy, u)
+            bom = np.isfinite(em).all(axis=1)
+            eps[bom] = em[bom]
         sig = ((E / (1 - nu * nu) * D) @ eps[:, :, None])[..., 0]
         if e0 is not None:                           # temperatura na área (erros-35): σ = D·(ε − e0·[1, 1, 0])
             sig[:, :2] -= (E * e0[ok] / (1.0 - nu))[:, None]
@@ -83,13 +91,14 @@ def tensoes(X: np.ndarray, cascas: list, desloc, e0=None) -> dict:
     feito = np.zeros(n, bool)
     grupos: dict = {}
     for i, c in enumerate(cascas):
-        if len(c["nos"]) == 4 and not c.get("exc") and not c.get("dkq"):     # DKQ (erros-35): um por vez
-            grupos.setdefault((float(c["E"]), float(c["nu"]), float(c["t"]), c["tipo"]), []).append(i)
-    for (E, nu, t, tipo), idx in grupos.items():
+        if len(c["nos"]) == 4 and not c.get("exc") and not c.get("dkq") and not c.get("mod"):   # DKQ/mod: um a um
+            grupos.setdefault((float(c["E"]), float(c["nu"]), float(c["t"]), c["tipo"], bool(c.get("giro"))),
+                              []).append(i)
+    for (E, nu, t, tipo, giro), idx in grupos.items():
         idx = np.asarray(idx)
         nos = np.array([cascas[i]["nos"] for i in idx]) - 1
         r, ok = _grupo(np.ascontiguousarray(X[nos]), np.ascontiguousarray(d[nos]), E, nu, t, tipo,
-                       None if e0 is None or not e0[idx].any() else e0[idx])
+                       None if e0 is None or not e0[idx].any() else e0[idx], giro)
         sel = idx[ok]
         for k in CHAVES:
             out[k][sel] = r[k]
@@ -100,6 +109,8 @@ def tensoes(X: np.ndarray, cascas: list, desloc, e0=None) -> dict:
         r = CF.tensoes(X[q], d[q], c, 0.0 if e0 is None else float(e0[i]))
         for k in CHAVES:
             out[k][i] = r[k]
+    from .casca_eixos_area import girar_lote
+    girar_lote(out, X, cascas, feito)                                   # erros-38: eixos da área (o laço já vem)
     inv = np.array([bool(c.get("inv")) for c in cascas]) & feito         # as do laço já vêm trocadas
     for a in ("vm", "normal"):
         t_, f_ = out[f"{a}_topo"], out[f"{a}_fundo"]

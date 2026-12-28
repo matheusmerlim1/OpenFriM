@@ -1,0 +1,7 @@
+{
+ "modelos": {
+  "mola de linha da barra {} ({}, {}) ignorada: só a simples nos eixos da barra": "resorte lineal de la barra {0} ({1}, {2}) ignorado: solo el simple en los ejes de la barra",
+  "mola de linha da barra {} '{}' lida como tração e compressão": "resorte lineal de la barra {0} '{1}' leído como tracción y compresión",
+  "lista de seleção automática {} sem seções: barra {} com a seção {}": "lista de selección automática {0} sin secciones: barra {1} con la sección {2}"
+ }
+}

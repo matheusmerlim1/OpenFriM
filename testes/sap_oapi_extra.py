@@ -9,14 +9,23 @@ JSON de operações (N, mm, graus):
                                                       PropLink.SetLinear + LinkObj.AddByPoint (2 nós, mesmo lugar)
    "matriz_no": ["nó"],                               PointObj.GetTransformationMatrix → T["MATRIZ_NO"]
    "mola_no": {"nó": [[6 k], local]},                PointObj.SetSpring (erros-26; local = eixos do nó)
+   "mola_linha": [["barra", tipo 1–3, k (N/mm/mm), dir ±1–3]]   FrameObj.SetSpring simples (erros-38; tipo 1 =
+                                                      tração e compressão) → T["TABELAS_MOLA"] (tabelas "…SPRING…")
    "recalque": [["nó", "padrão", [U1 U2 U3 R1 R2 R3], "Local"|"GLOBAL"]],   PointObj.SetLoadDispl (erros-26)
-   "carga_barra": [["barra", "padrão", "dist"|"ponto", "X"|"Y Proj"|…, d1, d2, v1, v2, "sistema"]],
-                                                      FrameObj.SetLoadDistributed/SetLoadPoint (erros-27)
+   "carga_barra": [["barra", "padrão", "dist"|"ponto", "X"|"Y Proj"|"1"|…, d1, d2, v1, v2, "sistema"(, 2)]],
+                                                      FrameObj.SetLoadDistributed/SetLoadPoint (erros-27; 11º
+                                                      campo 2 = momento, erros-37; "1"/"2"/"3" = eixos locais)
    "sistemas": {"nome": [X, Y, Z, RZ, RY, RX]},      CoordSys.SetCoordSys (antes das cargas) → T["MATRIZ_CS"],
                                                       T["COORD_SYS"] (a tabela como o SAP2000 a mostra) — erros-26
    "overwrite_aco": [["barra", item, valor]]}         DesignSteel.<código>.SetOverwrite depois do SetCode (erros-28;
                                                       overwrites(): T["OVERWRITES"] = a tabela como o SAP2000 a grava)
    "secoes_oapi": [["Tee"|"DblChannel"|…, "seção", "material", d1, …]]   PropFrame.Set<tipo> (erros-33)
+   "nao_prismatica": [["seção", [início], [fim], [comprimento], [tipo 1/2], [EI33 1–3], [EI22 1–3]]]
+                                                      PropFrame.SetNonPrismatic (erros-37), antes da secao_barra
+   "auto_select": [["lista", ["seção", …], "início"]]  PropFrame.SetAutoSelectSteel (erros-38), antes da secao_barra
+   "tabelas_com": ["TEXTO"]                           tabelas do modelo cujo nome contém o texto → T["TABELAS_COM"]
+   "offsets": {"barra": [auto, L1, L2, rz]}         FrameObj.SetEndLengthOffset (erros-37)
+   "tabelas_modelo": ["TABELA"]                       tabelas do modelo depois de tudo → T["TABELAS_MODELO"]
    "secao_barra": {"barra": "seção"}                  FrameObj.SetSection → T["SECAO_TAB"] (FRAME SECTION PROPERTIES
                                                       01 - GENERAL como o SAP2000 grava a seção criada)
    "props_secao": ["seção"]                            PropFrame.GetSectProps → T["PROPS_SECAO"] (erros-29)
@@ -31,6 +40,7 @@ JSON de operações (N, mm, graus):
                                                       (FRAME/AREA LOADS - GRAVITY como o SAP2000 as grava)
    "temp_area": [["área", padrão, ΔT]], "mod_area": {"área": [10 modificadores]}   AreaObj.SetLoadTemperature /
                                                       SetModifiers (erros-33) → T["TAB_AREA"]: tabelas "AREA …"
+   "eixos_area": {"área": ângulo}                    AreaObj.SetLocalAxes (erros-36) → T["EIXOS_AREA_TAB"]
    "preferencia_aco": [[item, valor]], "ler_pref": [i0, i1]   DesignSteel.<código>.SetPreference/GetPreference
                                                       (erros-32) → T["GET_PREF"], T["PREF_TAB"]
    "restricoes": [{"nome", "tipo": "Body"|"Diaphragm", "gdl": [6 bool] (Body), "eixo": "Auto"|"X"|"Y"|"Z"
@@ -44,11 +54,12 @@ from __future__ import annotations
 
 import json
 
-DIR_BARRA = {"X": 4, "Y": 5, "Z": 6, "X Proj": 7, "Y Proj": 8, "Z Proj": 9, "Gravity": 10}   # Dir da OAPI
+DIR_BARRA = {"1": 1, "2": 2, "3": 3, "X": 4, "Y": 5, "Z": 6, "X Proj": 7, "Y Proj": 8, "Z Proj": 9,   # Dir da OAPI
+             "Gravity": 10}
 
 
 def aplicar(s, ops_json: str, T: dict) -> None:
-    from System import Array, Boolean, Double
+    from System import Array, Boolean, Double, Int32, String
     ops = json.loads(ops_json) if ops_json.strip().startswith("{") else json.loads(open(ops_json).read())
     m = s.m
     T["MATRIZ_CS"] = {}
@@ -69,12 +80,13 @@ def aplicar(s, ops_json: str, T: dict) -> None:
     for no, pat, v, cs in ops.get("carga_no") or []:
         _ok(m.PointObj.SetLoadForce(str(no), str(pat), Array[Double]([float(x) for x in v]), False, str(cs),
                                     s.S.eItemType.Objects)[0], "SetLoadForce")
-    for f, pat, tipo, d, d1, d2, v1, v2, cs in ops.get("carga_barra") or []:      # erros-27 (distâncias relativas)
+    for f, pat, tipo, d, d1, d2, v1, v2, cs, *mt in ops.get("carga_barra") or []:   # erros-27 (dist. relativas)
+        mt = int(mt[0]) if mt else 1                       # erros-37: 2 = momento
         if tipo == "dist":
-            r = m.FrameObj.SetLoadDistributed(str(f), str(pat), 1, DIR_BARRA[d], float(d1), float(d2), float(v1),
+            r = m.FrameObj.SetLoadDistributed(str(f), str(pat), mt, DIR_BARRA[d], float(d1), float(d2), float(v1),
                                               float(v2), str(cs), True, False, s.S.eItemType.Objects)
         else:
-            r = m.FrameObj.SetLoadPoint(str(f), str(pat), 1, DIR_BARRA[d], float(d1), float(v1), str(cs), True, False,
+            r = m.FrameObj.SetLoadPoint(str(f), str(pat), mt, DIR_BARRA[d], float(d1), float(v1), str(cs), True, False,
                                         s.S.eItemType.Objects)
         _ok(r[0] if isinstance(r, tuple) else r, "FrameObj.SetLoad")
     if ops.get("sistemas"):                                # como o SAP2000 grava as cargas no sistema (erros-26)
@@ -84,6 +96,13 @@ def aplicar(s, ops_json: str, T: dict) -> None:
         r = m.PointObj.SetSpring(str(no), Array[Double]([float(x) for x in k]), s.S.eItemType.Objects, bool(local),
                                  True)
         _ok(r[0] if isinstance(r, tuple) else r, "SetSpring")
+    for f, tipo, k, d in ops.get("mola_linha") or []:        # erros-38: mola de linha (Line Spring)
+        r = m.FrameObj.SetSpring(str(f), 1, float(k), int(tipo), "", 1, int(d), 0.0, Array[Double]([0.0] * 3), 0.0,
+                                 True, "Local", s.S.eItemType.Objects)
+        _ok(r[0] if isinstance(r, tuple) else r, "FrameObj.SetSpring")
+    if ops.get("mola_linha"):
+        s._mapa = None
+        T["TABELAS_MOLA"] = {k: s.tabela(k) for k in s._chaves() if "SPRING" in k}
     for no, pat, v, cs in ops.get("recalque") or []:
         r = m.PointObj.SetLoadDispl(str(no), str(pat), Array[Double]([float(x) for x in v]), False, str(cs),
                                     s.S.eItemType.Objects)
@@ -115,6 +134,15 @@ def aplicar(s, ops_json: str, T: dict) -> None:
         except TypeError:                                  # pythonnet: opcionais (cor, notas, GUID) explícitos
             r = fn(*a, -1, "", "")
         _ok(r[0] if isinstance(r, tuple) else r, "PropFrame.Set" + str(tipo))
+    for nome, ini, fim, comp, tipo, e33, e22 in ops.get("nao_prismatica") or []:     # erros-37
+        r = m.PropFrame.SetNonPrismatic(str(nome), len(ini), Array[String]([str(x) for x in ini]),
+                                        Array[String]([str(x) for x in fim]), Array[Double]([float(x) for x in comp]),
+                                        Array[Int32]([int(x) for x in tipo]), Array[Int32]([int(x) for x in e33]),
+                                        Array[Int32]([int(x) for x in e22]))
+        _ok(r[0] if isinstance(r, tuple) else r, "PropFrame.SetNonPrismatic")
+    for nome, lista, ini in ops.get("auto_select") or []:      # erros-38: lista de seleção automática
+        r = m.PropFrame.SetAutoSelectSteel(str(nome), len(lista), Array[String]([str(x) for x in lista]), str(ini))
+        _ok(r[0] if isinstance(r, tuple) else r, "PropFrame.SetAutoSelectSteel")
     for f, sec in (ops.get("secao_barra") or {}).items():
         r = m.FrameObj.SetSection(str(f), str(sec), s.S.eItemType.Objects)
         _ok(r[0] if isinstance(r, tuple) else r, "FrameObj.SetSection")
@@ -128,7 +156,6 @@ def aplicar(s, ops_json: str, T: dict) -> None:
         T["PROPS_SECAO"][str(nome)] = dict(zip(("Area", "AS2", "AS3", "TorsConst", "I22", "I33", "S22", "S33", "Z22",
                                                 "Z33", "R22", "R33"), (float(x) for x in r[1:13])))
     _restricoes(s, ops.get("restricoes") or [], T)
-    from System import String
     for a in ops.get("area_oapi") or []:                    # erros-32: área de n nós criada pela OAPI
         r = m.AreaObj.AddByPoint(len(a["nos"]), Array[String]([str(x) for x in a["nos"]]), "", "None", str(a["nome"]))
         _ok(r[0] if isinstance(r, tuple) else r, "AreaObj.AddByPoint")
@@ -146,6 +173,12 @@ def aplicar(s, ops_json: str, T: dict) -> None:
     for a, pat, dt in ops.get("temp_area") or []:
         _ok(m.AreaObj.SetLoadTemperature(str(a), str(pat), 1, float(dt), "", True, s.S.eItemType.Objects),
             "AreaObj.SetLoadTemperature")
+    for a, ang in (ops.get("eixos_area") or {}).items():         # erros-36: ângulo do eixo local da área
+        r = m.AreaObj.SetLocalAxes(str(a), float(ang), s.S.eItemType.Objects)
+        _ok(r[0] if isinstance(r, tuple) else r, "AreaObj.SetLocalAxes")
+    if ops.get("eixos_area"):
+        s._mapa = None
+        T["EIXOS_AREA_TAB"] = s.tabela("AREA LOCAL AXES ASSIGNMENTS 1 - TYPICAL")
     for a, v in (ops.get("mod_area") or {}).items():
         r = m.AreaObj.SetModifiers(str(a), Array[Double]([float(x) for x in v]), s.S.eItemType.Objects)
         _ok(r[0] if isinstance(r, tuple) else r, "AreaObj.SetModifiers")
@@ -160,6 +193,15 @@ def aplicar(s, ops_json: str, T: dict) -> None:
                             for a in ops["pontos_area"]}
         s._mapa = None
         T["AREA_TAB"] = s.tabela("CONNECTIVITY - AREA")
+    for f, (auto, l1, l2, rz) in (ops.get("offsets") or {}).items():          # erros-37: end length offsets
+        r = m.FrameObj.SetEndLengthOffset(str(f), bool(auto), float(l1), float(l2), float(rz), s.S.eItemType.Objects)
+        _ok(r[0] if isinstance(r, tuple) else r, "FrameObj.SetEndLengthOffset")
+    if ops.get("tabelas_com"):
+        s._mapa = None
+        T["TABELAS_COM"] = {k: s.tabela(k) for k in s._chaves() if any(x in k for x in ops["tabelas_com"])}
+    if ops.get("tabelas_modelo"):
+        s._mapa = None
+        T["TABELAS_MODELO"] = {k: s.tabela(k) for k in ops["tabelas_modelo"]}
     T["MATRIZ_NO"] = {}
     for no in ops.get("matriz_no") or []:
         r = m.PointObj.GetTransformationMatrix(str(no), Array[Double]([0.0] * 9), True)

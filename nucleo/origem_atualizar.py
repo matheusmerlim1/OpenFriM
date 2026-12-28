@@ -75,7 +75,7 @@ def _inverter(m, g: int):
         for c in p.barras:
             if c.barra == g:
                 c.trechos = [(L - bb, L - a, qb, qa) for a, bb, qa, qb in c.trechos]
-        for c in p.pontos:
+        for c in p.pontos + getattr(p, "momentos", []):
             if c.barra == g:
                 c.dist = L - c.dist
 
@@ -165,6 +165,7 @@ def _cargas(velho, novo, cas: Casamento, tol: float, av: list[str]) -> int:
     for nome, p in velho.padroes.items():
         q = copy.copy(p)
         q.nos, q.barras, q.pontos, q.recalques, q.deformacoes, q.areas = [], [], [], [], [], []
+        q.momentos = []
         q.curvaturas = [(cas.barra[f][0], a2, a3) for f, a2, a3 in getattr(p, "curvaturas", []) if f in cas.barra]
         for j, F in p.nos:
             if j in cas.no:
@@ -192,7 +193,7 @@ def _cargas(velho, novo, cas: Casamento, tol: float, av: list[str]) -> int:
             else:
                 perdidas += 1
                 av.append(f"{nome}: carga na barra {c.barra} não levada (a barra mudou)")
-        for c in p.pontos:
+        for c, lst in [(c, q.pontos) for c in p.pontos] + [(c, q.momentos) for c in getattr(p, "momentos", [])]:
             if c.barra in cas.barra:
                 alvo = (cas.barra[c.barra][0], c.dist)
             else:
@@ -205,7 +206,7 @@ def _cargas(velho, novo, cas: Casamento, tol: float, av: list[str]) -> int:
             else:
                 c2 = copy.deepcopy(c)
                 c2.barra, c2.dist = alvo
-                q.pontos.append(c2)
+                lst.append(c2)
         if getattr(p, "areas", None):
             perdidas += len(p.areas)
             av.append(f"{nome}: {len(p.areas)} carga(s) de área não levada(s) — refaça nas áreas do modelo novo")

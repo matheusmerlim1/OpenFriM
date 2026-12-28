@@ -82,10 +82,11 @@ def dividir_barra(m: ModeloSAP, f: int, partes: int) -> list[int]:
         novas[k] = adicionar_barra(m, nos[k], nos[k + 1], b["secao"])
         _herdar(m.barras[novas[k]], b)
     m.barras[novas[-1]]["rel_j"] = rel_j
+    _offsets_partidos(m.barras[f], m.barras[novas[-1]])
     for p in m.padroes.values():
         p.deformacoes += [(n, e) for k, e in p.deformacoes if k == f for n in novas[1:]]
         p.curvaturas += [(n, a2, a3) for k, a2, a3 in p.curvaturas if k == f for n in novas[1:]]
-        for c in [c for c in p.pontos if c.barra == f]:
+        for c in [c for c in p.pontos + p.momentos if c.barra == f]:
             k = min(int(c.dist / (L / partes)), partes - 1)
             c.barra, c.dist = novas[k], c.dist - L * k / partes
         velhas = [c for c in p.barras if c.barra == f]
@@ -116,12 +117,23 @@ def _herdar(nova: dict, b: dict):
             nova[k] = dict(b[k]) if k == "mod" else b[k]
 
 
+def _offsets_partidos(primeira: dict, ultima: dict) -> None:
+    """End offsets (erros-37) da barra partida: o de I fica na 1ª parte, o de J vai para a última."""
+    off = primeira.pop("off", None)
+    if off:
+        if off[0] > 0:
+            primeira["off"] = (off[0], 0.0, off[2])
+        if off[1] > 0:
+            ultima["off"] = (0.0, off[1], off[2])
+
+
 def remover_barra(m: ModeloSAP, f: int):
     m.barras.pop(f)
     m.rotulos.get("barras", {}).pop(f, None)
     for p in m.padroes.values():
         p.barras = [c for c in p.barras if c.barra != f]
         p.pontos = [c for c in p.pontos if c.barra != f]
+        p.momentos = [c for c in p.momentos if c.barra != f]
         p.deformacoes = [(k, e) for k, e in p.deformacoes if k != f]
         p.curvaturas = [c for c in p.curvaturas if c[0] != f]
     for g in m.grupos.values():
@@ -166,10 +178,11 @@ def partir_barra(m: ModeloSAP, f: int, no: int) -> int:
     nova = adicionar_barra(m, no, j_velho, b["secao"])
     m.barras[nova]["rel_j"] = rel_j
     _herdar(m.barras[nova], b)
+    _offsets_partidos(b, m.barras[nova])
     for p in m.padroes.values():
         p.deformacoes += [(nova, e) for k, e in p.deformacoes if k == f]
         p.curvaturas += [(nova, a2, a3) for k, a2, a3 in p.curvaturas if k == f]
-        for c in [c for c in p.pontos if c.barra == f and c.dist > s]:
+        for c in [c for c in p.pontos + p.momentos if c.barra == f and c.dist > s]:
             c.barra, c.dist = nova, c.dist - s
         velhas = [c for c in p.barras if c.barra == f]
         p.barras = [c for c in p.barras if c.barra != f]

@@ -16,6 +16,8 @@ from nucleo import liberacoes_instaveis as LI
 from nucleo.sap.geometria import (_ligacao, _offset_cardinal, acoplamento_u, angulo_principal, centro_cisalhamento_u,
                                   deslocamentos_no, nos_no_meio)
 from nucleo.sap import mastan_trechos as MT
+from nucleo.sap import offsets_barra as OB
+from nucleo.sap import molas_linha as ML
 from nucleo.sap.mastan_trechos import (EM_LOTE, _cortes, _guardado, _nos_adiados,  # noqa: F401 — r51
                                        para_mastan)
 
@@ -23,6 +25,9 @@ from nucleo.sap.mastan_trechos import (EM_LOTE, _cortes, _guardado, _nos_adiados
 _ZERO3 = np.zeros(3)             # offset nulo (só leitura): card + 0,0, a mesma conta de deslocamentos_no
 
 RIGIDO_FATOR = 30.0      # trecho rígido = 30 × a maior barra (a flambagem usa flambagem_esparsa.RIGIDO_FLAMB)
+
+
+NP_DIV = 4                     # barra não prismática: trechos ÷ 4 (seção constante equivalente em cada um)
 
 
 def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool = False,
@@ -51,11 +56,12 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
     # seções
     sec_id, sem_mod = {}, {}
 
-    def secao_de(nm: str, mb: dict | None = None) -> int:
-        """Seção do MASTAN2 com os modificadores da seção × os da barra (uma por combinação diferente)."""
+    def secao_de(nm: str, mb: dict | None = None, s: dict | None = None) -> int:
+        """Seção do MASTAN2 com os modificadores da seção × os da barra (uma por combinação diferente). s = a seção
+        já pronta (trecho de barra não prismática, nome próprio: erros-37)."""
         if not mb and nm in sem_mod:            # barra sem modificador: a mesma conta de antes, guardada por seção
             return sem_mod[nm]
-        s = m.secoes[nm]
+        s = m.secoes[nm] if s is None else s
         md = {k: float(s.get(k, 1.0) or 1.0) * (mb or {}).get(k, 1.0) for k in MODS}
         for k in ("A2Mod", "A3Mod"):            # área de cortante × 0 = sem deformação por cortante (SAP2000)
             if s.get(k) is not None and float(s[k]) == 0.0:
@@ -177,6 +183,8 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
     cargas_barra, pontuais, cargas_casca = cg["barra"], cg["pontuais"], cg["casca"]
     perdida = MC.aplicar_nodais(mod, mapa["juntas"], ligados, cg, mapa.get("apoio_local"))
     mapa["recalques"] = len(cg["recalques"])
+    if cg.get("momentos_dist"):                              # erros-38: esforços do momento distribuído
+        mapa["momento_dist"] = cg["momentos_dist"]
     if cg["recalques"] and mapa.get("molas"):               # recalque em GDL com mola: pela mola (erros-16)
         from nucleo.molas_no import recalque_pela_mola_nos
         recalque_pela_mola_nos(mapa, mod)
@@ -218,8 +226,13 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
                 rigidas.append(len(barras_mod))
         else:
             ni, nj = ni_j, nj_j
-        cortes = _cortes(b, f, L, trecho_max, cargas_barra, pontuais, internos, nas_barras)
+        cortes = _cortes(b, f, L, trecho_max / NP_DIV if s.get("np") else trecho_max, cargas_barra, pontuais, internos,
+                         nas_barras)                       # não prismática: trechos de 1/4 (erros-37: 0,3 % → 0,02 %)
         meio = cortes.pop()
+        if b.get("mola_linha"):                            # mola de linha (erros-38): pontos da divisão do SAP2000
+            cortes = ML.cortes(L, cortes)
+        if b.get("off"):                                   # end offsets (erros-37): faces e trechos rígidos
+            cortes = OB.cortes(b, L, cortes)
         no_meio = {x: j for x, j in meio}
         nos_b = [ni]
         for c in cortes[1:-1]:
@@ -254,21 +267,35 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
         lig_i0 = _ligacao(AG.liberacoes(m, f, "i", giro), b.get("mola")) if b.get("rel_i") else Ligacao()
         lig_j0 = _ligacao(AG.liberacoes(m, f, "j", giro), b.get("mola")) if b.get("rel_j") else Ligacao()
         ids = []
+        rig, k0, k1 = OB.faixas(b, L, cortes) if b.get("off") else ((), 0, ult)
+        if s.get("np"):                                    # não prismática (erros-37): seção de cada trecho
+            from nucleo.sap.nao_prismatica import props_trecho
+            secs = [secao_de(f"{b['secao']} @{f}.{k}", b.get("mod"),
+                             props_trecho(m.secoes, s, L, cortes[k], cortes[k + 1])) for k in range(ult + 1)]
         for k in range(ult + 1):
-            lig_i, lig_j = lig_i0 if k == 0 else Ligacao(), lig_j0 if k == ult else Ligacao()
-            mod.barras.append(Barra(len(mod.barras) + 1, nos_b[k], nos_b[k + 1], sec_b, mat_b, beta=beta,
+            lig_i, lig_j = lig_i0 if k == k0 else Ligacao(), lig_j0 if k == k1 else Ligacao()
+            sec_k = OB.secao_rigida(mod, sec_b, maior.Izz * rigido_fator, maior.Zzz * rigido_fator) if k in rig \
+                else secs[k] if s.get("np") else sec_b
+            mod.barras.append(Barra(len(mod.barras) + 1, nos_b[k], nos_b[k + 1], sec_k, mat_b, beta=beta,
                                     lig_i=lig_i, lig_j=lig_j))
             ids.append(len(mod.barras))
+            if k in rig:
+                rigidas.append(len(mod.barras))
         # saltos: estações internas com força concentrada (pontual na barra, nó intermediário) — a tabela de esforços
         # dá os dois lados aí, como o SAP2000 (23/dez)
         saltos = sorted({c for c in [min(max(float(x), 0.0), L) for x, _ in pontuais.get(f, [])] + [x for x, _ in meio]
                          if 1e-6 < c < L - 1e-6})
-        mapa["barras"][f] = {"elementos": ids, "estacoes": cortes, "theta": theta, "saltos": saltos}
+        if b.get("off"):                                   # esforços só no comprimento livre (erros-37)
+            mapa["barras"][f] = {"elementos": ids[k0:k1 + 1], "estacoes": cortes[k0:k1 + 2], "theta": theta,
+                                 "saltos": [x for x in saltos if cortes[k0] < x < cortes[k1 + 1]]}
+        else:
+            mapa["barras"][f] = {"elementos": ids, "estacoes": cortes, "theta": theta, "saltos": saltos}
         plano[f] = (list(ids), R, list(cortes), list(nos_b))
         pend.append((f, ids, R, cortes, nos_b))
         if adiados and adiados[-1][1] == ib:
             desl[ib] = (xi, xj, di, dj)
     _nos_adiados(nos_mod, adiados, desl)
+    ML.aplicar(m, mod, mapa, plano, novo_no)
     from nucleo.sap.cargas_barras_lote import aplicar_barras
     aplicar_barras(mod, pend, cg)                    # cargas dos trechos (em lote) e pontuais, na ordem das barras
     giros = []

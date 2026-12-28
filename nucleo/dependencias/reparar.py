@@ -182,6 +182,7 @@ def _reparar_cargas(m, item) -> bool:
         pad.barras = [c for c in pad.barras if c.barra in m.barras]
     elif item[0] == "pontual":
         pad.pontos = [c for c in pad.pontos if c.barra in m.barras]
+        pad.momentos = [c for c in getattr(pad, "momentos", []) if c.barra in m.barras]
     else:
         pad.areas = [c for c in getattr(pad, "areas", []) if c.area in m.areas]
     return True

@@ -20,13 +20,19 @@ def info_secao(m, f: int) -> dict:
             "tubos": max(1, int(s.get("Tubos", 1) or 1)), "L": L, "i": b["i"], "j": b["j"]}
 
 
-def _sec_mat(m, f: int):
-    """(Secao, E, nu, Fy) da barra, ou (None, None, None, None) se a seção não é verificável."""
-    s = m.secoes.get(m.barras[f]["secao"])
+def _sec_mat(m, f: int, x: float = 0.0, nome: str | None = None):
+    """(Secao, E, nu, Fy) da barra, ou (None, None, None, None) se a seção não é verificável; seção não prismática:
+    a do ponto x (mm) da barra (nucleo.normas.nao_prismatica); nome: a seção verificada (lista Auto Select)."""
+    nome = nome if nome in m.secoes else m.barras[f]["secao"]
+    s = m.secoes.get(nome)
     mat = m.materiais.get((s or {}).get("Material"), {})
     try:
+        if (s or {}).get("np"):
+            from nucleo.normas import nao_prismatica as NP
+            mat = NP.material(m, s)
+            return NP.secao_norma(m.secoes, s, info_secao(m, f)["L"], x), mat["E"], mat.get("nu", 0.3), mat["Fy"]
         from nucleo.sap.props_sap import de_projeto
-        return Secao.do_sap(de_projeto(s, m.barras[f]["secao"])), mat["E"], mat.get("nu", 0.3), mat["Fy"]
+        return Secao.do_sap(de_projeto(s, nome)), mat["E"], mat.get("nu", 0.3), mat["Fy"]
     except (KeyError, TypeError):
         return None, None, None, None
 
@@ -110,7 +116,7 @@ def por_combo(proj, f: int, r: dict, analise: str = "1a") -> list[dict]:
     if norma not in NORMAS:
         return []
     m = proj.sap
-    sec, E, nu, Fy = _sec_mat(m, f)
+    sec, E, nu, Fy = _sec_mat(m, f, nome=r.get("secao"))
     if sec is None:
         return []
     from dataclasses import replace
@@ -125,6 +131,13 @@ def por_combo(proj, f: int, r: dict, analise: str = "1a") -> list[dict]:
             continue
         pts = estacoes_barra(proj, f, rod)
         if not pts:
+            continue
+        if m.secoes[m.barras[f]["secao"]].get("np"):      # não prismática: seção por estação (erros-38)
+            from nucleo.normas import nao_prismatica as NP
+            rc = NP.resultado(*NP.verificar_barra(m.secoes, m.secoes[m.barras[f]["secao"]], E, nu, Fy, L, {c: pts},
+                                                  k, func, metodo, opc), L=L, norma=norma, metodo=metodo)
+            sec_c = _sec_mat(m, f, rc["estacao"])[0]
+            out.append({**rc, "razao": float(rc["razao"]), "parcelas": DV.parcelas_norma(rc, sec_c, E, Fy)})
             continue
         res = func(sec, E, nu, Fy, L, {c: pts}, metodo, **opc)
         rc = {"razao": res.razao, "eq": res.tipo, "combo": c, "estacao": res.estacao, "detalhes": res.detalhes,
@@ -144,7 +157,7 @@ def detalhes(proj, f: int, aisc: dict | None = None, abrac_res: dict | None = No
     if r and DC.e_concreto(r):                           # barra de concreto: parcelas próprias (22/dez)
         out["norma"] = {"resultado": r, "parcelas": DC.parcelas(r), "combos": []}
     elif r:
-        sec, E, _, Fy = _sec_mat(m, f)
+        sec, E, _, Fy = _sec_mat(m, f, r.get("estacao") or 0.0, r.get("secao"))
         out["norma"] = {"resultado": r, "parcelas": DV.parcelas_norma(r, sec, E, Fy),
                         "combos": por_combo(proj, f, r) if combos else []}
     te = (abrac_res or {}).get("tubos_en") or {}

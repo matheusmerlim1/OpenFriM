@@ -197,7 +197,8 @@ def _cargas_area_analise(m: ModeloSAP, casos, cargas_barra: dict, nodais: dict, 
                 if s.get("tipo") in AR.COM_RIGIDEZ:
                     from nucleo.casca_config import peso_area
                     gama, t = peso_area(m, k, s)              # CASCAS: espessura/material ajustados
-                    w = GRAVIDADE * gama * t * p.peso_proprio * fc
+                    from nucleo.sap.modificadores_area import peso as _wmod
+                    w = GRAVIDADE * gama * t * p.peso_proprio * fc * _wmod(a)     # WeightMod (erros-36)
                     casca[k] = casca.get(k, np.zeros(3)) + w
     return casca
 
@@ -265,8 +266,13 @@ def _areas_na_malha(m: ModeloSAP, mod: Modelo, mapa: dict, novo_no, mat_id: dict
                 n.carga = (c[0] + fm[0], c[1] + fm[1], c[2] + fm[2], c[3] + 0.0, c[4] + 0.0, c[5] + 0.0)
         lista = []
         from nucleo.sap import modificadores_area as MA                 # modificadores de membrana (erros-35)
-        mo = MA.do_elemento(m, a, MA.eixo1(m, a)) if a.get("mod") else None
+        e1 = MA.eixo1(m, a)
+        mo = MA.do_elemento(m, a, e1) if a.get("mod") else None
         ex = dict({"mod": mo} if mo else {}, **({"dkq": True} if s.get("sap_tipo") in FINAS else {}))   # erros-35
+        ex["e1a"] = tuple(map(float, e1))             # erros-38: tensões/momentos saem nos eixos da área
+        mf = MA.flexao_do_elemento(a, e1) if a.get("mod") and ex.get("dkq") else None
+        if mf:
+            ex["modf"] = mf                           # erros-36: m11, m22, m12 na placa DKQ
         for e in elem:
             mod.cascas.append({"nos": [ids[i] for i in e], "E": mt["E"], "nu": mt["nu"], "t": float(s["espessura"]),
                                "tipo": tipo, "area": k, **ex})

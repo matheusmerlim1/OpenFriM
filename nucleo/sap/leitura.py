@@ -117,6 +117,8 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
     from nucleo.edicao.secoes import normalizar_como_sap
     for s in secoes.values():                               # cortante e tubo como o SAP2000 recalcula (20/dez)
         normalizar_como_sap(s)
+    from nucleo.sap.nao_prismatica import ler as _nao_prismatica      # seções Nonprismatic (erros-37)
+    _nao_prismatica(T, secoes, aviso)
 
     # barras — seção "None" no SAP2000 = objeto sem propriedade, fora da análise: sai do modelo (com cargas, rótulas…)
     nulas = {str(r["Frame"]) for r in T.get("FRAME SECTION ASSIGNMENTS", []) if str(r.get("AnalSect")) == "None"}
@@ -161,8 +163,10 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
         barras[rf(r["Frame"])]["ang"] = float(r.get("Angle", 0.0) or 0.0)
         if _sim(r.get("AdvanceAxes", "No")):
             aviso("eixos locais avançados de barra ignorados (só o ângulo foi lido)")
-    if T.get("FRAME OFFSET ALONG LENGTH ASSIGNMENTS"):
-        aviso("trechos rígidos de extremidade (end offsets) ignorados — a barra vai de nó a nó")
+    from nucleo.sap.offsets_barra import ler as _ler_offsets           # end offsets (erros-37; antes ignorados)
+    _ler_offsets(T, barras, rf, fL)
+    from nucleo.sap.molas_linha import ler as _ler_molas_linha         # mola de linha (erros-38; antes ignorada)
+    _ler_molas_linha(T, barras, rf, fF, fL, aviso)
     for r in T.get("FRAME AUTO MESH ASSIGNMENTS", []):
         if not (_sim(r.get("AutoMesh", "Yes")) and _sim(r.get("AtJoints", "Yes"))):
             barras[rf(r["Frame"])]["malha_nos"] = False
@@ -221,6 +225,11 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
             m.padroes[r["LoadPat"]].nos.append((j, F.copy()))
     for r in T.get("FRAME LOADS - DISTRIBUTED", []):
         f = rf(r["Frame"])
+        if r.get("Type") == "Moment":                 # erros-37: forças de mesmo trabalho (nucleo/sap/momento_distribuido)
+            from nucleo.sap.momento_distribuido import ler as _momento_dist
+            _momento_dist(m, f, r, float(np.linalg.norm(juntas[barras[f]["j"]] - juntas[barras[f]["i"]])), fF, fL,
+                          aviso, sis)
+            continue
         d = _direcao(m, f, r, aviso, sis)
         if d is None:
             continue
@@ -263,12 +272,14 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
               "o resultado é o mesmo; aqui as barras trabalham nos dois sentidos")
     for r in T.get("FRAME LOADS - POINT", []):
         f = rf(r["Frame"])
-        d = _direcao(m, f, r, aviso, sis)
+        mom = r.get("Type") == "Moment"              # erros-37: momento concentrado (antes ignorado com aviso)
+        d = _direcao(m, f, dict(r, Type="Force") if mom else r, aviso, sis)
         if d is None:
             continue
         L = float(np.linalg.norm(juntas[barras[f]["j"]] - juntas[barras[f]["i"]]))
-        m.padroes[r["LoadPat"]].pontos.append(
-            CargaPonto(f, d[0], _distancias(r, L, fL, "AbsDist", "RelDist"), r["Force"] * fF))
+        c = CargaPonto(f, d[0], _distancias(r, L, fL, "AbsDist", "RelDist"),
+                       r["Moment"] * fF * fL if mom else r["Force"] * fF)
+        (m.padroes[r["LoadPat"]].momentos if mom else m.padroes[r["LoadPat"]].pontos).append(c)
     if T.get("OPENSEES INTERFACE - SECOES DE AREA") is not None or T.get("OPENSEES INTERFACE - AREAS"):
         _areas_nativas(m, T, rj, fF, fL)                 # gravado por este programa: áreas como objetos
     else:                                            # erros-33: cascas de terceiros com rigidez, o resto como antes
@@ -284,6 +295,8 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
 
     from nucleo.sap.constraints_sap import ler as _ler_constraints     # Body/Diaphragm de terceiros (erros-31)
     m.constraints = _ler_constraints(T, rj, aviso)
+    from nucleo.sap.auto_select import ler as _auto_select              # lista Auto Select (erros-38)
+    _auto_select(m, T, rf, aviso)
     _conferir_modelo(m, aviso)
     tabelas_proprias(m, T, rj, rf, fF, fL, tensao, aviso)
     return m

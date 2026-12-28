@@ -33,6 +33,7 @@ def cargas_da_combinacao(m, casos: list, cache: dict | None = None, barras: bool
     _validar(m, cache)
     cargas_barra: dict[int, list] = {}
     pontuais: dict[int, list] = {}
+    momentos: dict[int, list] = {}               # erros-37: momento concentrado na barra (vetor global, N·mm)
     nodais = Nodais()
     recalques: dict[int, np.ndarray] = {}
     deformacoes: dict[int, float] = {}
@@ -47,6 +48,9 @@ def cargas_da_combinacao(m, casos: list, cache: dict | None = None, barras: bool
             cargas_barra.setdefault(cb.barra, []).append((fc * cb.direcao, cb.trechos))
         for cp in getattr(p, "pontos", []):
             pontuais.setdefault(cp.barra, []).append((cp.dist, fc * cp.P * cp.direcao))
+        for cp in getattr(p, "momentos", []):        # o corte vem de uma força nula; o momento vai ao nó dele
+            pontuais.setdefault(cp.barra, []).append((cp.dist, np.zeros(3)))
+            momentos.setdefault(cp.barra, []).append((cp.dist, fc * cp.P * cp.direcao))
         for j, U in getattr(p, "recalques", []):
             recalques[j] = recalques.get(j, np.zeros(6)) + fc * U
         for f, e in getattr(p, "deformacoes", []):
@@ -64,11 +68,17 @@ def cargas_da_combinacao(m, casos: list, cache: dict | None = None, barras: bool
         from nucleo.acessorios import pesos as _pesos_acessorios
         for j, w in _pesos_acessorios(m):
             nodais[j] = nodais.get(j, np.zeros(6)) + np.r_[peso * w * GRAVIDADE, 0.0, 0.0, 0.0]
-    return {"barra": cargas_barra if barras else None, "pontuais": pontuais, "nodais": nodais,
+    return {"barra": cargas_barra if barras else None, "pontuais": pontuais, "momentos": momentos, "nodais": nodais,
             "recalques": recalques, "deformacoes": deformacoes,
             "curvaturas": curvaturas, "casca": cargas_casca, "casos": list(casos),
             "casca_temp": _temp_areas(m, casos) if barras else {},         # α·ΔT por área (erros-35)
-            "peso": peso, "pesos": _pesos_barras(m, cache) if peso and not barras else []}
+            "peso": peso, "pesos": _pesos_barras(m, cache) if peso and not barras else [],
+            "momentos_dist": _momentos_dist(m, casos, lambda c: _padrao(m, c, cache))}   # erros-38
+
+
+def _momentos_dist(m, casos, padrao) -> dict:
+    from nucleo.sap.momento_distribuido import da_combinacao
+    return da_combinacao(m, casos, padrao)
 
 
 SO_CARGAS = ("padroes", "combos", "casos")   # campos do ModeloSAP que só têm cargas (a malha não depende deles)
@@ -114,7 +124,8 @@ def chave_rapida(m, casos: list, cache: dict | None) -> tuple | None:
     peso = 0.0
     for _, fc, p in ps:
         peso += fc * p.peso_proprio
-    return frozenset(n for n, _, p in ps if p.barras or getattr(p, "pontos", None)), bool(peso)
+    return frozenset(n for n, _, p in ps if p.barras or getattr(p, "pontos", None) or getattr(p, "momentos", None)), \
+        bool(peso)
 
 
 def _pesos_barras(m, cache: dict | None) -> list:
@@ -161,7 +172,7 @@ def assinatura_rapida(m, casos: list, cache: dict | None) -> dict | None:
             p = _padrao(m, nome, cache)
             for cb in p.barras:
                 out.setdefault(cb.barra, set()).update(x for a, c, _, _ in cb.trechos for x in (a, c))
-            for cp in getattr(p, "pontos", []):
+            for cp in getattr(p, "pontos", []) + getattr(p, "momentos", []):
                 out.setdefault(cp.barra, set()).add(("P", float(cp.dist)))
         if ch[1]:
             for f, L, _ in _pesos_barras(m, cache):
@@ -234,6 +245,11 @@ def aplicar_pontuais(mod, f: int, cortes: list, nos_b: list, cg: dict) -> None:
         n = mod.no(nos_b[k])
         Fm = SAP_PARA_MASTAN @ F
         n.carga = tuple(np.add(n.carga, [Fm[0], Fm[1], Fm[2], 0.0, 0.0, 0.0]))
+    for x, M in cg.get("momentos", {}).get(f, []):  # momento concentrado (erros-37) → nó do corte
+        k = int(np.argmin([abs(c - x) for c in cortes]))
+        n = mod.no(nos_b[k])
+        Mm = SAP_PARA_MASTAN @ M
+        n.carga = tuple(np.add(n.carga, [0.0, 0.0, 0.0, Mm[0], Mm[1], Mm[2]]))
 
 
 def molde_valido(mod, cg: dict, molde: dict | None = None) -> bool:

@@ -103,6 +103,9 @@ def cb_da_secao(sec, momentos, L: float, cb) -> float:
     if getattr(sec, "cb_fixo", 0.0):
         return sec.cb_fixo
     xl = getattr(sec, "xl_cb", 1.0)
+    if momentos and momentos[0][0] > 1e-9:            # end offsets: estações desde o nó I; Cb no livre (erros-37)
+        x0 = momentos[0][0]
+        momentos = [(x - x0, mm) for x, mm in momentos]
     if 0 < xl < 1 and momentos:
         return cb_trecho(momentos, L * (1 - xl) / 2, L * (1 + xl) / 2)
     return cb(momentos, L)

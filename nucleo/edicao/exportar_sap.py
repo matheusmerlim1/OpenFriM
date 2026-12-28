@@ -148,13 +148,28 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
     from nucleo.concreto import s2k as _CO                         # aço, concreto e armadura (22/dez)
     for nome, linhas in _CO.tabelas_materiais(m, _linha):
         tab(nome, linhas)
-    tab("FRAME SECTION PROPERTIES 01 - GENERAL", [_linha(**secao_para_sap(nm, s)) for nm, s in m.secoes.items()])
+    from nucleo.sap.nao_prismatica import TABELA as _T_NP, linhas_s2k as _np_s2k     # não prismáticas (erros-37)
+    np_linhas, np_nomes = _np_s2k(m)
+    from nucleo.sap.auto_select import TABELA as _T_AUTO, linhas_s2k as _auto_s2k    # listas Auto Select (erros-38)
+    auto01, auto04 = _auto_s2k(m)
+    tab("FRAME SECTION PROPERTIES 01 - GENERAL", [_linha(**(dict(SectionName=nm, Shape="Nonprismatic") if nm in np_nomes
+                                                            else secao_para_sap(nm, s))) for nm, s in m.secoes.items()]
+        + [_linha(**d) for d in auto01])
+    tab(_T_NP, [_linha(**d) for d in np_linhas])
+    tab(_T_AUTO, [_linha(**d) for d in auto04])
     for nome, linhas in _CO.tabelas_secoes(m, _linha):          # armadura (02/03 do SAP2000), lajes
         tab(nome, linhas)
     tab("CONNECTIVITY - FRAME", [_linha(Frame=F(f), JointI=J(b["i"]), JointJ=J(b["j"]), IsCurved=False)
                                  for f, b in sorted(m.barras.items())])
-    tab("FRAME SECTION ASSIGNMENTS", [_linha(Frame=F(f), AutoSelect="N.A.", AnalSect=b["secao"], MatProp="Default")
+    tab("FRAME SECTION ASSIGNMENTS", [_linha(Frame=F(f), AutoSelect=b.get("auto", "N.A."), AnalSect=b["secao"],
+                                             MatProp="Default",
+                                             **({"SectionType": "Nonprismatic", "NPSectType": "Default"}
+                                                if b["secao"] in np_nomes else {}))
                                       for f, b in sorted(m.barras.items())])
+    from nucleo.sap.offsets_barra import TABELA as _T_OFF, linhas_s2k as _off_s2k     # end offsets (erros-37)
+    tab(_T_OFF, [_linha(**d) for d in _off_s2k(m, F)])
+    from nucleo.sap.molas_linha import TABELA as _T_ML, linhas_s2k as _ml_s2k          # mola de linha (erros-38)
+    tab(_T_ML, [_linha(**d) for d in _ml_s2k(m, F)])
     tab("FRAME RELEASE ASSIGNMENTS 1 - GENERAL",
         [_linha(Frame=F(f), **{k: k in b["rel_i"] for k in REL_I}, **{k: k in b["rel_j"] for k in REL_J})
          for f, b in sorted(m.barras.items()) if b["rel_i"] or b["rel_j"]])
@@ -209,8 +224,11 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
     from nucleo.edicao.exportar_rapido import linhas_cargas_nos      # = _linha de cada carga, mais rápido (18/dez)
     tab("JOINT LOADS - FORCE", linhas_cargas_nos(m, J))
     dist, pont = [], []
+    from nucleo.sap.momento_distribuido import para_s2k as _mom_dist
     for p in m.padroes.values():
-        for c in p.barras:
+        md, fora = _mom_dist(m, p, F, _linha)                  # erros-38: momento distribuído (Type=Moment)
+        dist += md
+        for c in [c for c in p.barras if id(c) not in fora]:
             b = m.barras[c.barra]
             L = float(np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]]))
             for nome_d, fat in _componentes(c.direcao):
@@ -218,12 +236,18 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
                     dist.append(_linha(Frame=F(c.barra), LoadPat=p.nome, CoordSys="GLOBAL", Type="Force", Dir=nome_d,
                                        DistType="AbsDist", RelDistA=a / L, RelDistB=bb / L, AbsDistA=float(a),
                                        AbsDistB=float(bb), FOverLA=float(qa) * fat, FOverLB=float(qb) * fat))
-        for c in p.pontos:
+        for c in [c for c in p.pontos if id(c) not in fora]:
             b = m.barras[c.barra]
             L = float(np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]]))
             for nome_d, fat in _componentes(c.direcao):
                 pont.append(_linha(Frame=F(c.barra), LoadPat=p.nome, CoordSys="GLOBAL", Type="Force", Dir=nome_d,
                                    DistType="AbsDist", RelDist=c.dist / L, AbsDist=float(c.dist), Force=c.P * fat))
+        for c in [c for c in p.momentos if id(c) not in fora]:     # momento concentrado (erros-37)
+            b = m.barras[c.barra]
+            L = float(np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]]))
+            for nome_d, fat in _componentes(c.direcao):
+                pont.append(_linha(Frame=F(c.barra), LoadPat=p.nome, CoordSys="GLOBAL", Type="Moment", Dir=nome_d,
+                                   DistType="AbsDist", RelDist=c.dist / L, AbsDist=float(c.dist), Moment=c.P * fat))
     tab("FRAME LOADS - DISTRIBUTED", dist)
     tab("FRAME LOADS - POINT", pont)
     tab("JOINT LOADS - GROUND DISPLACEMENT",
@@ -280,7 +304,7 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
     from nucleo.giro_barra import TABELA as _T_GIRO, linhas_s2k as _giro_s2k
     tab(_T_GIRO, [_linha(**d) for d in _giro_s2k(m, F)])              # giro barra a barra (19/dez)
     tab("OPENSEES INTERFACE - SECOES", [_linha(**s) for s in m.secoes.values()
-                                         if not _iguais(secao_para_sap(s["SectionName"], s), s)])
+                                         if not s.get("np") and not _iguais(secao_para_sap(s["SectionName"], s), s)])
     from nucleo.sap.constraints_sap import linhas as _constraints        # Body/Diaphragm de terceiros (erros-31)
     extra = dict(zip(("CONSTRAINT DEFINITIONS - DIAPHRAGM", "CONSTRAINT DEFINITIONS - BODY",
                       "JOINT CONSTRAINT ASSIGNMENTS"), _constraints(m, _linha)))

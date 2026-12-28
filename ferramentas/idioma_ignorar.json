@@ -699,7 +699,7 @@
   "interface/tradutor_qt.py": "^",
   "nucleo/atalhos_sw_mapa.py": "^[^\\s/][^/]*/",
   "nucleo/acessorios.py": "^(?:Direcao)$",
-  "nucleo/normas/envoltoria_aco.py": "^(?:Max|Min)$",
+  "nucleo/normas/envoltoria_aco.py": "^(?:Range|Max|Min)$",
   "nucleo/passo/cantoneira.py": "^(?:S_ref|Mcr)$",
   "nucleo/normas/aisc_cantoneira.py": "^(?:S_ref)$",
   "nucleo/carga_grupos_s2k.py": "^(?:Fixacao|Padrao|Par)$",
@@ -721,7 +721,14 @@
   "nucleo/smath/__init__.py": "^(?:Relatorio)$",
   "nucleo/titulos_vista.py": "^(?:Titulo)$",
   "nucleo/trelica_s2k.py": "^(?:Linhas)$",
-  "nucleo/sap/temperatura_sap.py": "^(?:Temp|Gradient[23]?)$"
+  "nucleo/sap/temperatura_sap.py": "^(?:Temp|Gradient[23]?)$",
+  "nucleo/sap/momento_distribuido.py": "^(?:MOverLA|MOverLB|Moment)$",
+  "nucleo/tabelas_maxmin.py": "^(?:Range|Max|Min|Combination|Joint Reactions|Joint Displacements|Element Forces - Frames)$",
+  "nucleo/sap/molas_linha.py": "^(?:Tension and Compression|Simple|Object Axes|Stiffness)$",
+  "nucleo/sap/auto_select.py": "^(?:Auto Select|Steel|ListName|N.A.|AutoSelect|SectionName|Shape|AutoType|Area|Material|FRAME SECTION ASSIGNMENTS)$",
+  "nucleo/normas/auto_select.py": "^(?:SRatioLimit|SRatioLim|StressRatioLim)$",
+  "nucleo/sap/nao_prismatica.py": "^(?:Parabolic|Cubic|Nonprismatic|Absolute|EI33Var|EI22Var|Variable|Linear|StartSect|EndSect|LengthType|VarLength|AbsLength|SegmentNum|NumSegments|SectionName)$",
+  "nucleo/sap/offsets_barra.py": "^(?:User|Length1|Length2|LengthI|LengthJ|RigidFactor)$"
  },
  "_por_arquivo": "regex que vale só no arquivo: chaves internas (atalhos_sw_mapa: \"Categoria/Nome\" do diálogo de atalhos — a tela mostra o nome e a categoria do próprio diálogo); chaves do .$2k/ini sem acento que parecem português (Peso, Secao, Padrao, Nao…) só nos arquivos onde são chave — em outro arquivo o mesmo texto volta a ser cobrado (25/dez)",
  "_padroes": "identificadores CamelCase sem espaço (chaves do QSettings/.$2k, métodos da API do SOLIDWORKS: TorsConst, GetBodies2, IcNorma), expressões do numpy.einsum, prefixo + chave ({}Peso); 24/dez"

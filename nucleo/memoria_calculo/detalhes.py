@@ -17,14 +17,20 @@ def detalhe_barra(doc: _Doc, proj: Projeto, f: int, r: dict):
     """Verificação desenvolvida da barra (a mais solicitada de cada seção), com os valores substituídos."""
     m = proj.sap
     b = m.barras[f]
-    s = m.secoes[b["secao"]]
+    s = m.secoes.get(r.get("secao")) or m.secoes[b["secao"]]      # lista Auto Select: a escolhida (erros-38)
     mat = m.materiais[s["Material"]]
     E, Fy, nu = mat["E"], mat["Fy"], mat.get("nu", 0.3)
-    sec = _secao_norma(s)
     L = r["L"]
+    if s.get("np"):                                   # não prismática: a seção da estação (erros-38)
+        from nucleo.normas.nao_prismatica import material, secao_norma
+        sec, mat = secao_norma(m.secoes, s, L, r["estacao"]), material(m, s)
+        E, Fy, nu = mat["E"], mat["Fy"], mat.get("nu", 0.3)
+    else:
+        sec = _secao_norma(s)
     d = r["detalhes"]
     norma = r.get("norma", "")
-    doc.par(f"Barra {f} — {b['secao']} ({s['Material']}), L = {br(L, 0)} mm; combinação {r['combo']}, estação "
+    nm = r.get("secao") or b["secao"]
+    doc.par(f"Barra {f} — {nm} ({s['Material']}), L = {br(L, 0)} mm; combinação {r['combo']}, estação "
             f"{br(r['estacao'], 0)} mm; equação determinante {r['eq']}.", negrito=True)
     from nucleo.normas.envoltoria_aco import texto_passo      # "ENV Max/Min": o que é o passo (erros-24)
     if texto_passo(m, r["combo"]):
@@ -34,8 +40,12 @@ def detalhe_barra(doc: _Doc, proj: Projeto, f: int, r: dict):
     doc.eq(f"A = {_n(sec.A, 1)}'mm^2")
     doc.eq(f"S.x = {_n(sec.Sx, 0)}'mm^3")
     doc.eq(f"S.y = {_n(sec.Sy, 0)}'mm^3")
-    doc.eq(f"r.x = sqrt(I.x/A) = sqrt({_n(sec.Ix, 0)}/{_n(sec.A, 1)}) = {_n(sec.rx, 2)}'mm")
-    doc.eq(f"r.y = sqrt(I.y/A) = sqrt({_n(sec.Iy, 0)}/{_n(sec.A, 1)}) = {_n(sec.ry, 2)}'mm")
+    if sec.r33 or sec.r22:                            # não prismática: R33/R22 lineares entre as pontas
+        doc.eq(f"r.x = {_n(sec.rx, 2)}'mm")
+        doc.eq(f"r.y = {_n(sec.ry, 2)}'mm")
+    else:
+        doc.eq(f"r.x = sqrt(I.x/A) = sqrt({_n(sec.Ix, 0)}/{_n(sec.A, 1)}) = {_n(sec.rx, 2)}'mm")
+        doc.eq(f"r.y = sqrt(I.y/A) = sqrt({_n(sec.Iy, 0)}/{_n(sec.A, 1)}) = {_n(sec.ry, 2)}'mm")
     _kl_global(doc, sec, E, L, d.get("kl_global"))
     if norma in ("AISC ASD 1989", "API RP 2A-WSD"):
         _detalhe_asd(doc, sec, E, Fy, L, r, d)
