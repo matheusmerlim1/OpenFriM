@@ -734,6 +734,7 @@
   "nucleo/sap/pressao_area.py": "^(?:Value|Pressure|Pattern|Bottom|Top|JP|None|JtPattern|Face|Joint|Area|LoadPat)$",
   "nucleo/sap/caso_inicial.py": "^(?:Case|Zero|InitialCond)$",
   "nucleo/sap/limites_barra.py": "^(?:Tension)$",
+  "nucleo/sap/eixos_avancados.py": "^(?:Two Joints|User Vector|Coord Dir|GLOBAL|X|Y|Z)$",
   "nucleo/sap/aceleracao.py": "^(Local|GLOBAL|Mass([123]|{})|MMI([123]|{}))$"
  },
  "_por_arquivo": "regex que vale só no arquivo: chaves internas (atalhos_sw_mapa: \"Categoria/Nome\" do diálogo de atalhos — a tela mostra o nome e a categoria do próprio diálogo); chaves do .$2k/ini sem acento que parecem português (Peso, Secao, Padrao, Nao…) só nos arquivos onde são chave — em outro arquivo o mesmo texto volta a ser cobrado (25/dez)",

@@ -210,6 +210,8 @@ def aplicar(s, ops_json: str, T: dict) -> None:
     for f, (auto, l1, l2, rz) in (ops.get("offsets") or {}).items():          # erros-37: end length offsets
         r = m.FrameObj.SetEndLengthOffset(str(f), bool(auto), float(l1), float(l2), float(rz), s.S.eItemType.Objects)
         _ok(r[0] if isinstance(r, tuple) else r, "FrameObj.SetEndLengthOffset")
+    from testes.sap_oapi_eixos import aplicar as _eixos                # erros-42: eixos avançados de barra
+    _eixos(s, ops, T)
     if ops.get("tabelas_com"):
         s._mapa = None
         T["TABELAS_COM"] = {k: s.tabela(k) for k in s._chaves() if any(x in k for x in ops["tabelas_com"])}

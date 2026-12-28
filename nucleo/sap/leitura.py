@@ -161,8 +161,8 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
             aviso("ponto de inserção sem 'Transform' lido como com 'Transform'")
     for r in T.get("FRAME LOCAL AXES ASSIGNMENTS 1 - TYPICAL", []):
         barras[rf(r["Frame"])]["ang"] = float(r.get("Angle", 0.0) or 0.0)
-        if _sim(r.get("AdvanceAxes", "No")):
-            aviso("eixos locais avançados de barra ignorados (só o ângulo foi lido)")
+    from nucleo.sap.eixos_avancados import ler as _ler_eixos_av        # erros-42: antes ignorados com aviso
+    _ler_eixos_av(T, barras, juntas, rf, rj, aviso)
     from nucleo.sap.offsets_barra import ler as _ler_offsets           # end offsets (erros-37; antes ignorados)
     _ler_offsets(T, barras, rf, fL)
     from nucleo.sap.molas_linha import ler as _ler_molas_linha         # mola de linha (erros-38; antes ignorada)
