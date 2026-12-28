@@ -60,7 +60,8 @@ def validar(s2k, liberar: tuple = ()) -> dict:
               and not a.startswith("sobrescritas do dimensionamento")    # erros-29: o SAP2000 as lê (NAO_TESTADAS)
               and not a.startswith("carga de área")       # erros-32: aproximação do programa, não do arquivo
               and "SEM verificação de norma" not in a    # erros-33: limite do programa (o SAP2000 verifica)
-              and "entram como soma dos padrões" not in a]   # erros-39: o SAP2000 lê o NonStatic (InitialCond)
+              and "entram como soma dos padrões" not in a    # erros-39: o SAP2000 lê o NonStatic (InitialCond)
+              and "cargas de aceleração" not in a]           # erros-41: limite do programa (o SAP2000 lê as massas)
     erros += [f"modelo: {e}" for e in validar_modelo(m)]
     from nucleo.liberacoes_instaveis import barras as instaveis      # o SAP2000 recusa ao ler (janela modal)
     erros += [f"liberação instável na barra {f}: {', '.join(c)}" for f, c in instaveis(m).items()]
@@ -247,8 +248,18 @@ def rodar(s2k, saida, codigo="AISC 360-16", metodo="ASD", combo="C1", flamb: str
     cmd = [sys.executable, "-P", "-m", "testes.sap_rodar_norma", "--filho", str(s2k), str(saida), codigo, metodo,
            combo, flamb, pdelta, str(oapi)]
     raiz = str(Path(__file__).resolve().parents[1])
+    from testes.sap_janela import vigiar                  # erros-41: janelas do SAP2000 → área de trabalho 3 (aqui,
+    vigia = vigiar(_pids())                               # não no filho: a OAPI prende o GIL na abertura)
     proc = subprocess.Popen(cmd, cwd=raiz, env=dict(os.environ, PYTHONPATH=raiz))
     t0 = time.time()
+    try:
+        _esperar(proc, saida, t0, abertura_s, cmd)
+    finally:
+        vigia.set()
+    return json.loads(saida.read_text(encoding="utf-8"))
+
+
+def _esperar(proc, saida: Path, t0: float, abertura_s: float, cmd) -> None:
     while proc.poll() is None:                              # vigia: abertura (janela modal?) e limite total
         time.sleep(0.5)
         travou = not saida.with_suffix(".aberto").exists() and time.time() - _inicio(saida) > abertura_s
@@ -260,7 +271,6 @@ def rodar(s2k, saida, codigo="AISC 360-16", metodo="ASD", combo="C1", flamb: str
                                               "limite de %d s" % LIMITE_S) + " — a instância própria foi fechada")
     if proc.returncode:
         raise subprocess.CalledProcessError(proc.returncode, cmd)
-    return json.loads(saida.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":
