@@ -66,6 +66,41 @@ def _campos(s: str, memo: dict) -> dict | None:
     return reg
 
 
+def _simples(v: str) -> bool:
+    if v[0] == '"':
+        return len(v) > 1 and v[-1] == '"' and '"' not in v[1:-1]
+    sp = v.split()
+    return '"' not in v and len(sp) == 1 and sp[0] == v           # nenhum espaço (nem \xa0, \v…) no valor
+
+
+def _campos_aspas(s: str, memo: dict, simples: dict) -> dict | None:
+    """Linha com aspas (seção "TUBO 48.3x3.2", plano "Esboço 3D": 2 linhas por barra num projeto salvo) separada
+    pelos 3 espaços que o SAP2000 e o OpenFriM põem entre os campos: cada pedaço tem de ser um 'Nome=valor' inteiro
+    (valor entre aspas sem outra aspa dentro, ou sem espaço nem aspa) — aí os campos são os mesmos, na mesma ordem,
+    de _PAR.findall. None (quem chama usa a expressão) em qualquer outro caso (tempo-59: ~25 % a menos na leitura
+    do andaime de 11 mil barras salvo). simples: valor cru → _simples(valor), um por arquivo (como o memo)."""
+    reg: dict = {}
+    for tok in s.split("   "):
+        if not tok:
+            continue
+        tok = tok.strip()
+        if not tok:
+            continue
+        c, _, v = tok.partition("=")
+        if not v:
+            return None
+        ok = _CHAVES.get(c)
+        if ok is None:
+            ok = _CHAVES[c] = _CHAVE(c) is not None
+        bom = simples.get(v)
+        if bom is None:
+            bom = simples[v] = _simples(v)
+        if not (ok and bom):
+            return None
+        reg[c] = memo[v]
+    return reg
+
+
 def ler_tabelas(caminho: str | Path, progresso=None) -> dict[str, list[dict]]:
     """Tabelas do arquivo. progresso(k, n, etapa): chamado a cada 20 000 linhas (barra da janela, 17/dez)."""
     texto = Path(caminho).read_text(encoding="utf-8", errors="replace")
@@ -75,6 +110,7 @@ def ler_tabelas(caminho: str | Path, progresso=None) -> dict[str, list[dict]]:
     linhas = texto.splitlines()
     n = len(linhas)
     memo = _Memo()
+    simples: dict = {}
     for k, linha in enumerate(linhas):
         if progresso is not None and not k % 20000:
             progresso(k, n, "Lendo as tabelas")
@@ -92,7 +128,7 @@ def ler_tabelas(caminho: str | Path, progresso=None) -> dict[str, list[dict]]:
         pendente = ""
         if not s.strip():
             continue
-        reg = _campos(s, memo) if '"' not in s else None
+        reg = _campos(s, memo) if '"' not in s else _campos_aspas(s, memo, simples)
         if reg is None:
             reg = {c: memo[v] for c, v, _ in _PAR.findall(s)}
         if reg:
