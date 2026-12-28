@@ -109,6 +109,8 @@ def tensoes(X: np.ndarray, cascas: list, desloc, e0=None) -> dict:
         r = CF.tensoes(X[q], d[q], c, 0.0 if e0 is None else float(e0[i]))
         for k in CHAVES:
             out[k][i] = r[k]
+    from .casca_eixos_area import girar_lote
+    girar_lote(out, X, cascas, feito)                                   # erros-38: eixos da área (o laço já vem)
     inv = np.array([bool(c.get("inv")) for c in cascas]) & feito         # as do laço já vêm trocadas
     for a in ("vm", "normal"):
         t_, f_ = out[f"{a}_topo"], out[f"{a}_fundo"]

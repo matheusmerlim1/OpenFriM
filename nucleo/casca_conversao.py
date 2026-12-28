@@ -241,7 +241,7 @@ def converter(m):
             for k in range(n):
                 for i, j in zip(ids, ids[1:]):
                     mc.areas[prox[1]] = {"nos": [int(J[k, i]), int(J[k + 1, i]), int(J[k + 1, j]), int(J[k, j])],
-                                         "secao": sec, "perfil": f"{f}:{nome}"}
+                                         "secao": sec, "perfil": f"{f}:{nome}", "eixo1": "lado"}
                     extra = {c: a[c] for c in ("form", "ref", "razao") if a.get(c) not in (None, "")}
                     if extra:
                         areas_cfg[f"area:{prox[1]}"] = extra

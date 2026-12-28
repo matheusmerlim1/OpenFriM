@@ -97,7 +97,15 @@ def peso(a: dict) -> float:
 
 def eixo1(m, a: dict) -> np.ndarray:
     """Eixo local 1 da área (SAP2000: 2 para cima, área horizontal 2 = +Y; girado do ângulo da área, erros-36) nos
-    eixos da malha (MASTAN2)."""
+    eixos da malha (MASTAN2). a["eixo1"] = "lado" (paredes das barras convertidas em cascas, erros-38): o 1º lado da
+    área — ao longo da barra."""
     from nucleo.sap.areas_sap_bordas import eixos_area
     from nucleo.sap.constantes import SAP_PARA_MASTAN
-    return SAP_PARA_MASTAN @ eixos_area([m.juntas[j] for j in a["nos"]], float(a.get("ang") or 0.0))[0]
+    P = [m.juntas[j] for j in a["nos"]]
+    e1, _, e3 = eixos_area(P, float(a.get("ang") or 0.0))
+    if a.get("eixo1") == "lado":
+        d = np.asarray(P[1], float) - np.asarray(P[0], float)
+        d -= (d @ e3) * e3
+        if np.linalg.norm(d) > 1e-12:
+            e1 = d / np.linalg.norm(d)
+    return SAP_PARA_MASTAN @ e1

@@ -16,7 +16,7 @@ FORA = 1e-8                     # membrana: mola de w, θx, θy ao chão = FORA�
 
 def plano(P: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """(centro, e1, e2, e3) do plano médio: e3 = normal (regra da mão direita na ordem dos nós), e1 ao longo do
-    1º lado — eixos locais da área como os do SAP2000 (1 e 2 no plano, 3 normal)."""
+    1º lado — eixos do ELEMENTO (o cálculo é feito neles; a saída gira para os eixos da área: casca_eixos_area)."""
     P = np.asarray(P, float)
     c = P.mean(axis=0)
     n = np.zeros(3)

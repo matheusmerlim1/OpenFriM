@@ -165,6 +165,9 @@ def tensoes(xyz, d, c: dict, e0: float = 0.0) -> dict:
             em = eps_membrana(xyz, d)
     out = AE.tensoes(xyz, d, c["E"], c["nu"], c["t"], c["tipo"], e0, bool(c.get("dkq")), Dm,
                      d_flexao(xyz, c) if c.get("dkq") else None, em)
+    if c.get("e1a") is not None:                                    # erros-38: saída nos eixos da área
+        from .casca_eixos_area import girar_um
+        out = girar_um(out, xyz, c)
     if c.get("inv"):
         for a in ("vm", "normal"):
             out[f"{a}_topo"], out[f"{a}_fundo"] = out[f"{a}_fundo"], out[f"{a}_topo"]

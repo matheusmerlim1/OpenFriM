@@ -5,7 +5,8 @@
     {"armadura": {"1_inf": [Ø, s], "2_inf": [Ø, s], "1_sup": [Ø, s], "2_sup": [Ø, s]} (Ø e s em mm; Ø 0 = sem),
      "cobrimento": 25, "uso": "Piso (sem balanço)" (espessura mínima), "fina": False, "aco": "CA-50"}
 
-Direções 1 e 2 = eixos locais da área (1 ao longo do 1º lado, como no SAP2000); a armadura da direção 1 fica por fora
+Direções 1 e 2 = eixos locais da ÁREA como no SAP2000 (erros-38: laje horizontal → 1 = X, girado do ângulo da área;
+inclinada → 1 horizontal, 2 para cima; antes os do elemento da malha); a armadura da direção 1 fica por fora
 (mais perto da face). Verificação à flexão por direção com os momentos da casca pelo método de Wood–Armer
 simplificado (momentos de cálculo m1 ± |m12| e m2 ± |m12| em cada face, só os que tracionam a face), contra o
 momento resistente por metro da norma de concreto (laje_mrd); mais a espessura mínima e as taxas/espaçamentos

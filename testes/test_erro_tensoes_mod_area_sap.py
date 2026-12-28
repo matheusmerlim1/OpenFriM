@@ -33,15 +33,10 @@ def _rodar(nome, tmp_path):
     return pj, ids, r
 
 
-def _area(of, ang):
-    """σ e M do programa (eixos do elemento = X, Y no quadrado) nos eixos da área girados de ang; M com o sinal do
-    SAP2000."""
-    c, s = math.cos(math.radians(ang)), math.sin(math.radians(ang))
-
-    def rot(a, b, t):
-        return [a * c * c + b * s * s + 2 * t * c * s, a * s * s + b * c * c - 2 * t * c * s,
-                (b - a) * c * s + t * (c * c - s * s)]
-    return rot(*of[:3]), [-x for x in rot(*of[3:])]
+def _area(of):
+    """σ e M do programa — erros-38: já nos eixos da área, como o SAP2000 (antes nos do elemento, e o teste os
+    girava); M com o sinal do SAP2000."""
+    return list(of[:3]), [-x for x in of[3:]]
 
 
 def _sap(nome):
@@ -53,13 +48,12 @@ def _sap(nome):
 @pytest.mark.parametrize("nome", ["tens_mod", "tens_mod_ang", "tens_flex", "tens_quad"])
 def test_forcas_e_deslocamentos_iguais_aos_do_sap2000(nome, tmp_path):
     """tens_quad (sem modificador, quadrilátero torto): a membrana como o SAP2000 = média dos pontos de Gauss do campo
-    com os giros (sem a bolha) — o centro do Q4 dava σ11 12 % acima; eixos do elemento (1º lado) girados para X."""
-    from testes.bateria_sap_erros36 import TENS
+    com os giros (sem a bolha) — o centro do Q4 dava σ11 12 % acima. Erros-38: comparação DIRETA (eixos da área: X no
+    tens_quad, 30° no tens_mod_ang); antes o teste girava os do elemento."""
     pj, ids, r = _rodar(nome, tmp_path)
     assert not any("modificadores" in str(a) for a in pj.sap.avisos)        # Thin: m11..m12 usados, v13/v23 sem efeito
     cs = pj.cascas("DEAD", r)
-    ang = TENS[nome][1] - (math.degrees(math.atan2(500.0, 6000.0)) if nome == "tens_quad" else 0.0)
-    sig, mom = _area([float(cs[k][0]) for k in CH], ang)
+    sig, mom = _area([float(cs[k][0]) for k in CH])
     ss, ms = _sap(nome)
     assert sig == pytest.approx(ss, abs=2e-3)               # F do SAP2000 com 2 casas (N/mm) ÷ t
     assert mom == pytest.approx(ms, abs=0.02)
