@@ -167,6 +167,11 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
     _ler_offsets(T, barras, rf, fL)
     from nucleo.sap.molas_linha import ler as _ler_molas_linha         # mola de linha (erros-38; antes ignorada)
     _ler_molas_linha(T, barras, rf, fF, fL, aviso)
+    cruz = sum(1 for r in T.get("FRAME AUTO MESH ASSIGNMENTS", []) if _sim(r.get("AutoMesh", "Yes"))
+               and _sim(r.get("AtFrames", "No")))                      # erros-42: era ignorada sem aviso
+    if cruz:
+        aviso(f"malha automática nos cruzamentos com outras barras (AtFrames) ignorada em {cruz} barra(s): barras "
+              "que se cruzam sem nó comum não ficam ligadas aqui (o SAP2000 as liga)")
     for r in T.get("FRAME AUTO MESH ASSIGNMENTS", []):
         if not (_sim(r.get("AutoMesh", "Yes")) and _sim(r.get("AtJoints", "Yes"))):
             barras[rf(r["Frame"])]["malha_nos"] = False
@@ -274,10 +279,8 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
         m.padroes[r["LoadPat"]].deformacoes.append((f, float(r.get("Strain", 0.0) or 0.0) * _fjp(m, jp, f, r)))
     from nucleo.sap.temperatura_sap import ler as _ler_temperatura      # ΔT uniforme → α·ΔT (erros-15)
     _ler_temperatura(m, T, rf, aviso, fL, jp)
-    from nucleo.so_tracao import limites_alheios           # cabos/lingas do programa: gravados por ele (22/dez)
-    if limites_alheios(T):
-        aviso("limites de tração/compressão de barra só valem em caso não linear no SAP2000 — nos casos lineares "
-              "o resultado é o mesmo; aqui as barras trabalham nos dois sentidos")
+    from nucleo.sap.limites_barra import ler as _ler_limites    # erros-42: só tração/compressão (caso não linear)
+    _ler_limites(m, T, rf, fF, aviso)
     for r in T.get("FRAME LOADS - POINT", []):
         f = rf(r["Frame"])
         mom = r.get("Type") == "Moment"              # erros-37: momento concentrado (antes ignorado com aviso)

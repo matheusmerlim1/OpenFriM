@@ -1,0 +1,10 @@
+{
+ "exato": {
+  " (limite axial)": " (límite axial)"
+ },
+ "modelos": {
+  "Limites de tração/compressão (caso não linear): {} elemento(s), {} iteração(ões), {} no limite": "Límites de tracción/compresión (caso no lineal): {0} elemento(s), {1} iteración(es), {2} en el límite",
+  "Combinação {}: o SAP2000 soma os resultados de cada caso (o não linear analisado sozinho); aqui a combinação roda numa análise só, com as cargas somadas — com barras de limite de tração/compressão o resultado difere (defina um caso não linear com todas as cargas)": "Combinación {0}: SAP2000 suma los resultados de cada caso (el no lineal analizado solo); aquí la combinación se ejecuta en un solo análisis, con las cargas sumadas — con barras con límite de tracción/compresión el resultado difiere (defina un caso no lineal con todas las cargas)",
+  "malha automática nos cruzamentos com outras barras (AtFrames) ignorada em {} barra(s): barras que se cruzam sem nó comum não ficam ligadas aqui (o SAP2000 as liga)": "malla automática en los cruces con otras barras (AtFrames) ignorada en {0} barra(s): las barras que se cruzan sin nudo común no quedan unidas aquí (SAP2000 las une)"
+ }
+}

@@ -252,14 +252,14 @@ class Projeto(ResultadosSAP):
         "code_aster" (run_aster instalado pelo usuário: 1a, 2a e flamb) — ver MOTORES / ANALISES_MOTOR. pronto =
         (passos, log) da 1ª ordem da malha da combinação já rodada (OpenSees em lote, nucleo/opensees_lote): vale
         para a 1ª rodada da malha sem mudança (cabos/cintas esticados); as outras rodam no motor."""
-        from . import atrito as AT, cabos as CB, cintas as CI, equilibrio as EQ, so_tracao as ST
+        from . import atrito as AT, equilibrio as EQ, so_tracao as ST
         leve = (motor, analise) == ("interno", "1a") or pronto is not None
         mod, mapa = self._entrada(combo) if leve else self.malha(combo, (motor, analise) != ("interno", "flamb"))
         avisos = list(mapa.get("avisos", []))
         t, aps = time.time(), AT.apoios(self.sap, mapa)
         estados = {}
         executar = self._executar if pronto is None else com_pronto(self._executar, mod, pronto)
-        executar_motor = CI.envolver(CB.envolver(executar, CB.elementos(self.sap, mapa)), self.sap, mapa)  # só tração
+        executar_motor = ST.envolver(executar, self.sap, mapa, combo)   # cabos, cintas; limites (caso não linear)
         if not aps:
             passos, log, extra = executar_motor(mod, combo, analise, motor)
             avisos += extra

@@ -31,7 +31,9 @@ def barras(m) -> list[int]:
 
 
 def linhas_s2k(m, nome_barra) -> list[dict]:
-    return [{"Frame": nome_barra(f), "TensLimit": False, "CompLimit": True, "Compression": 0.0} for f in barras(m)]
+    from nucleo.sap.limites_barra import linhas_s2k as _limites          # erros-42: barras de terceiros
+    return [{"Frame": nome_barra(f), "TensLimit": False, "CompLimit": True, "Compression": 0.0}
+            for f in barras(m)] + _limites(m, nome_barra)
 
 
 def proprias_s2k(T: dict) -> set[str]:
@@ -85,3 +87,11 @@ def avisos(m, mapa: dict, passos: list, analise: str) -> list[str]:
     txt = ", ".join(f"{m.nome_barra(f)} ({P / 1e3:.3g} kN)" for f, P in c[:8]) + ("…" if len(c) > 8 else "")
     return [f"Linga/cabo comprimido na análise linear: {txt} — elemento só de tração (o cabo real afrouxa): o "
             "arranjo não funciona assim (gancho baixo, olhal mal posicionado) ou a barra devia ser cabo iterado"]
+
+
+def envolver(executar, m, mapa: dict, combo: str):
+    """O executar do Projeto com os cabos/lingas (nucleo/cabos), as cintas (nucleo/cintas) e os limites de
+    tração/compressão das barras de terceiros na rodada não linear (nucleo/sap/limites_barra, erros-42) iterados."""
+    from nucleo import cabos as CB, cintas as CI
+    from nucleo.sap.limites_barra import envolver as _env
+    return _env(CI.envolver(CB.envolver(executar, CB.elementos(m, mapa)), m, mapa), m, mapa, combo)

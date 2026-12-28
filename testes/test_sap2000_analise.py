@@ -117,7 +117,7 @@ def test_recalque_e_deformacao_imposta(tmp_path):
     assert any("coincidentes" in a and "2=3" in a for a in m.avisos)          # nó 3 em cima do 2, solto
     assert any("sem apoio ignorado" in a for a in m.avisos)                   # recalque no nó 3 (sem apoio)
     assert not any("SEM verificação" in a for a in m.avisos)      # erros-33: o T é verificado pela AISC 360
-    assert any("tração/compressão" in a for a in m.avisos)
+    assert [b.get("limite") for b in m.barras.values()] == [(None, 0.0)]     # erros-42: lido (era só aviso)
     E, I, A, L, d = 200000.0, 1800000.0, 1900.0, 4000.0, 10.0
     for motor in ("interno",):
         rod = pj.rodar("REC", "1a", motor=motor)

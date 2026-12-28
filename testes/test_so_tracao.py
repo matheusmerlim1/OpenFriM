@@ -37,7 +37,9 @@ def test_lingas_e_cabos_saem_com_limite_de_compressao_zero(tmp_path):
     assert ST.barras(m2) == ST.barras(n)
 
 
-def test_limite_de_outro_programa_continua_avisando(tmp_path):
+def test_limite_de_outro_programa_lido(tmp_path):
+    """erros-42: antes só avisava; agora a barra guarda o limite (vale nas rodadas de caso não linear,
+    test_erro42_limites)."""
     m, _ = _estrado()
     arq = tmp_path / "x.$2k"
     escrever_s2k(m, arq, limpo=True)
@@ -45,7 +47,10 @@ def test_limite_de_outro_programa_continua_avisando(tmp_path):
         "END TABLE DATA", f'TABLE:  "{ST.TABELA}"\n   Frame=1   TensLimit=No   CompLimit=Yes   Compression=0\n\n'
         "END TABLE DATA")
     arq.write_text(txt, encoding="utf-8")
-    assert any("tração/compressão" in x for x in ler_sap(arq).avisos)
+    lido = ler_sap(arq)
+    assert not any("tração/compressão" in x for x in lido.avisos)
+    assert [f for f, b in lido.barras.items() if b.get("limite") == (None, 0.0)] == [next(
+        f for f in lido.barras if lido.nome_barra(f) == "1")]
 
 
 def test_aviso_de_linga_comprimida_na_analise_linear(tmp_path):
