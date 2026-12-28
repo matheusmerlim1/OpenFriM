@@ -1,8 +1,10 @@
 """Folhas do detalhamento como as abas de folha do SOLIDWORKS e as vistas que o usuário insere nelas.
 
 Folhas (estado "folhas", na ordem das abas): [{"id", "tipo", "nome", "formato", "escala"}]
-    tipo     — "conjunto" (isométrica + lista de corte + balões), "vistas" (frontal, superior e lateral cotadas) ou
-               "branca" (só o que o usuário insere); estado sem folhas = as 2 automáticas (f1 conjunto, f2 vistas)
+    tipo     — "conjunto" (isométrica + lista de corte + balões), "vistas" (frontal, superior e lateral cotadas),
+               "geral" (prancha geral: pórtico, isométrica, superior, lateral, eixos e quantidades — nucleo/detalhe/
+               geral) ou "branca" (só o que o usuário insere); estado sem folhas = as 3 automáticas (f1 conjunto,
+               f2 vistas, f3 geral)
     nome     — o da aba ("" = "Folha n")
     formato  — "A0" … "A4", sufixo R = retrato ("A3R"); None = o padrão do detalhamento
     escala   — escala da folha (1:n): a das vistas sem escala própria; None = automática
@@ -18,8 +20,10 @@ import numpy as np
 
 from nucleo.detalhe import formatos as F, projecao as P
 
-TIPOS_FOLHA = ("conjunto", "vistas", "branca")
-PADRAO = ({"id": "f1", "tipo": "conjunto"}, {"id": "f2", "tipo": "vistas"})
+TIPOS_FOLHA = ("conjunto", "vistas", "geral", "branca")
+PADRAO = ({"id": "f1", "tipo": "conjunto"}, {"id": "f2", "tipo": "vistas"}, {"id": "f3", "tipo": "geral"})
+# nome da folha no carimbo quando o usuário não deu nome (a aba continua "Folha n")
+NOME_TIPO = {"conjunto": "Conjunto", "vistas": "Vistas ortogonais", "geral": "Prancha geral", "lista": "Lista de corte"}
 PAIS_AUTO = {"superior": "frontal", "lateral": "frontal"}      # alinhadas com a frontal na folha 2
 # Vista projetada (1º diedro): (tipo do pai, lado onde se clica) → tipo da vista nova
 PROJETADA = {("frontal", "d"): "lateral", ("frontal", "e"): "lateral_dir", ("frontal", "b"): "superior",
@@ -60,6 +64,12 @@ def formato(est: dict, r: dict) -> str:
 def nome(r: dict, numero: int) -> str:
     from nucleo import idioma as I
     return str(r.get("nome") or "").strip() or f"{I.t('Folha')} {numero}"
+
+
+def titulo(r: dict, tipo: str) -> str:
+    """Nome da folha no carimbo: o dado pelo usuário ou o do tipo."""
+    from nucleo import idioma as I
+    return str(r.get("nome") or "").strip() or (I.t(NOME_TIPO[tipo]) if tipo in NOME_TIPO else "")
 
 
 def lado(dx: float, dy: float) -> str:

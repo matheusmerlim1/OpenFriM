@@ -8,7 +8,9 @@
                        vertical, na diagonal = alinhada); clicar 2× o mesmo nó = cota de elevação (EL)
     cota_ang         — Cota angular: vértice e as 2 pontas, depois onde o arco fica
     cadeia / base    — Cota em cadeia / de linha de base: clique os nós (2 ou mais) e, longe dos nós, onde ela fica
-    ocultar_barras   — clique nas barras de uma vista para escondê-las nela"""
+    ocultar_barras   — clique nas barras de uma vista para escondê-las nela
+    detalhe          — Chamada de detalhe: clique no que se detalha (círculo + símbolo com o nº do detalhe)
+    chamada          — Nota com chamada: clique onde a seta aponta e escreva o texto (arg = cor, ex. vermelha)"""
 from __future__ import annotations
 
 import numpy as np
@@ -28,7 +30,9 @@ AJUDA = {"balao": "Balão: clique numa barra de uma vista (Esc sai)",
          "cota_ang": "Cota angular: clique o vértice, as 2 pontas e onde o arco fica (Esc sai)",
          "cadeia": "Cota em cadeia: clique os nós e, longe deles, onde a cota fica (Esc sai)",
          "base": "Cota de linha de base: clique os nós (o 1º é a base) e, longe deles, onde a cota fica (Esc sai)",
-         "ocultar_barras": "Ocultar barras: clique nas barras da vista (Esc sai)"}
+         "ocultar_barras": "Ocultar barras: clique nas barras da vista (Esc sai)",
+         "detalhe": "Chamada de detalhe: clique no que vai ser detalhado (Esc sai)",
+         "chamada": "Nota com chamada: clique onde a seta aponta (Esc sai)"}
 
 
 class Ferramentas:
@@ -86,6 +90,12 @@ class Ferramentas:
                 AF.ocultar_barras(ed, achou[0].id, [achou[1]])
         elif a in ("cota", "cota_ang", "cadeia", "base"):
             self._cota(x, y)
+        elif a == "detalhe":
+            acoes.nova_chamada(ed, self.folha.id, "detalhe", (x, y))
+        elif a == "chamada":
+            t = ed.texto(I.t("Nota com chamada"), I.t("Texto da nota"), "")
+            if t:
+                acoes.nova_chamada(ed, self.folha.id, "nota", (x, y), t, self.arg)
 
     def _projetada(self, x, y):
         from interface.detalhe import acoes_folhas as AF

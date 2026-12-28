@@ -3,7 +3,8 @@
 Folha 1: vista isométrica grande à esquerda (título "VISTA ISOMÉTRICA — <conjunto>"), lista de corte à direita em
 colunas acima do carimbo e balões dos itens na isométrica. Folha 2: vistas frontal, superior (abaixo da frontal) e
 lateral esquerda (à direita da frontal) — 1º diedro, mesma escala, alinhadas — com as cotas características. Folhas
-seguintes: continuação da lista de corte, se não couber na 1.
+seguintes: continuação da lista de corte, se não couber na 1. Folha 3: prancha geral (nucleo/detalhe/geral) —
+pórtico, isométrica, superior e lateral, cada uma com a sua escala, com malha de eixos, níveis e quantidades.
 
 As edições (nucleo/detalhe/estado.py) entram por cima do automático: posição e escala de cada vista, afastamento,
 texto e visibilidade das cotas, posição e visibilidade dos balões, balões do usuário, notas e campos do carimbo."""
@@ -12,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from nucleo import idioma as I
 from nucleo.detalhe import baloes as B, cotas as C, cotas_usuario as CU, estado as E, folhas as FL, formatos as F
-from nucleo.detalhe import projecao as P, tabela as T
+from nucleo.detalhe import geral as GE, projecao as P, tabela as T
 from nucleo.detalhe.lista import COLUNAS, NOTA, lista_corte
 
 PR_H = 2.5                 # mm: altura do texto das cotas (nucleo/detalhe/primitivas.H_COTA)
@@ -35,6 +36,8 @@ class Vista:
     id: str = ""
     pai: str | None = None                # vista de onde foi projetada (alinhada com ela)
     trava: str | None = None              # "x"/"y": coordenada presa pelo alinhamento (só move na outra)
+    estilo: str = ""                      # "geral": título em 2 linhas (VISTA X / ESCALA 1:N)
+    cores: dict | None = None             # barra → cor do perfil (opção "cores"); None = preto
 
     def __post_init__(self):
         self.id = self.id or self.nome
@@ -64,6 +67,8 @@ class Folha:
     campos: dict = field(default_factory=dict)
     assinatura: dict | None = None        # {"png", "nome", "crea"} — só na exportação, depois da senha
     modelo: dict | None = None            # modelo de folha (nucleo/detalhe/modelos_folha); None = o do OpenFriM
+    titulo: str = ""                      # nome da folha no carimbo (o do usuário ou o do tipo)
+    extras: dict = field(default_factory=dict)       # prancha geral: faixa da obra, tabela de quantidades, eixos
 
 
 @dataclass
@@ -137,14 +142,14 @@ def _escalonar_el(cs: list, escala: float):
     ultimo = None
     for c in sorted((c for c in cs if c["tipo"] == "el"), key=lambda c: c["a"]):
         y = c["a"] / escala
-        if ultimo is not None and y - ultimo < 1.5 * PR_H:
+        if ultimo is not None and y - ultimo < (2.8 if c.get("nome") else 1.5) * PR_H:   # com nome: 2 linhas
             c["oculta_auto"] = True
             continue
         ultimo = y
 
 
-def _cotas(m, v: Vista, est: dict):
-    cs = C.cotas_vista(m, v.geo)
+def _cotas(m, v: Vista, est: dict, cs: list | None = None):
+    cs = C.cotas_vista(m, v.geo) if cs is None else cs
     _escalonar_el(cs, v.escala)
     for c in cs:
         e = est["cotas"].get(c["id"]) or {}
@@ -187,6 +192,7 @@ def _baloes_usuario(v: Vista, lista, est: dict):
 def _campos(m, est: dict, pref: dict, lista, n_folha: int, total: int, escala: float | None) -> dict:
     mats = sorted({it.material for it in lista.itens if it.material})
     auto = {"titulo": str(getattr(m, "titulo", "") or ""), "escala": F.escala_texto(escala) if escala else "",
+            "numero": f"{n_folha:02d}",
             "folha": f"{n_folha} {I.t('de')} {total}", "peso": f"{lista.massa_total:.1f} kg".replace(".", I.decimal()),
             "material": ", ".join(mats[:3]) + ("…" if len(mats) > 3 else "")}
     out = {k: "" for k in F.CAMPOS}
@@ -210,6 +216,7 @@ class _Geos(dict):
     def __init__(self, m):
         super().__init__()
         self.g3d = P.geo3d(m)
+        self.extra: dict = {}                 # prancha geral: eixos e pórtico (nucleo/detalhe/geral)
 
     def __missing__(self, tipo):
         self[tipo] = P.projetar(self.g3d, tipo)
@@ -289,17 +296,26 @@ def gerar(m, est: dict | None = None, pref: dict | None = None, nome_conjunto: s
                        for k, bl in enumerate(dist[1:]) if bl]
         elif r["tipo"] == "vistas":
             fo.vistas = _orto(geos, fmt, [F.carimbo(fmt, mod)], ed, esc, mod)
+        elif r["tipo"] == "geral":
+            GE.compor(fo, m, geos, lista, esc)
         _vistas_usuario(est, fo, geos, ed, esc)
     regs = {str(r["id"]): r for r in FL.registros(est)}
+    cores = GE.cores_barras(m) if (est.get("opcoes") or {}).get("cores") else None
     for k, fo in enumerate(folhas):
         fo.numero = k + 1
         fo.nome = FL.nome(regs.get(fo.id, {}), fo.numero)
+        fo.titulo = FL.titulo(regs.get(fo.id, {}), fo.tipo)
         _editar_vistas(fo, ed)
+        if cores and fo.tipo == "geral":
+            fo.extras["paleta"] = GE.paleta(m)
         for v in fo.vistas:
+            v.cores = cores
             if v.id == "iso":
                 _baloes(v, lista, est)
             elif v.id in ("frontal", "superior", "lateral"):
                 _cotas(m, v, est)
+            elif v.id in GE.IDS:
+                _cotas(m, v, est, GE.anotar(m, v, lista, est, fo.extras.get("rotulos") or {}))
             else:
                 _baloes_usuario(v, lista, est)
         fo.notas = [n for n in est["notas"] if str(n.get("folha")) in (fo.id, str(fo.numero))]

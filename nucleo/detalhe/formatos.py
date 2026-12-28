@@ -22,8 +22,8 @@ CAMPOS = {"projeto": "Projeto", "titulo": "Título", "desenho": "Desenho nº", "
           "folha": "Folha", "material": "Material", "peso": "Peso total",
           "desenhado": "Desenhado", "desenhado_data": "Data", "verificado": "Verificado",
           "verificado_data": "Data", "aprovado": "Aprovado", "aprovado_data": "Data",
-          "responsavel": "Responsável técnico"}
-AUTOMATICOS = ("escala", "folha", "peso")          # preenchidos pela geração (o usuário pode sobrescrever)
+          "responsavel": "Responsável técnico", "numero": "Folha nº"}
+AUTOMATICOS = ("escala", "folha", "peso", "numero")          # preenchidos pela geração (o usuário pode sobrescrever)
 
 
 @dataclass(frozen=True)
@@ -103,15 +103,18 @@ def carimbo(formato: str, modelo=None) -> Ret:
 
 
 def celulas_carimbo(formato: str, modelo=None) -> list[tuple[str, Ret]]:
-    """[(chave do campo, retângulo)] — à esquerda 5 linhas: projeto | título | desenho, rev., escala, folha |
-    material, peso | desenhado, verificado, aprovado (nome + data); à direita, a altura toda: responsável técnico."""
+    """[(chave do campo, retângulo)] — à esquerda 5 linhas: projeto | título (com o nº da folha grande e o nome dela
+    à direita das 2) | desenho, rev., escala, folha | material, peso | desenhado, verificado, aprovado (nome + data);
+    à direita, a altura toda: responsável técnico."""
     if _do_modelo(modelo, "carimbo") is not None:
         return [(k, Ret(*[float(v) for v in r[:4]])) for k, r in (modelo.get("campos") or {}).items() if k in CAMPOS]
     c = carimbo(formato)
     s = c.w / LARG_CARIMBO                              # < 1 só no A4 retrato
     x, y, w = c.x, c.y, c.w - LARG_RESP * s
     h = c.h / 5
-    out = [("projeto", Ret(x, y + 4 * h, w, h)), ("titulo", Ret(x, y + 3 * h, w, h))]
+    wn = 35 * s                                         # nº da folha grande + nome da folha
+    out = [("projeto", Ret(x, y + 4 * h, w - wn, h)), ("titulo", Ret(x, y + 3 * h, w - wn, h)),
+           ("numero", Ret(x + w - wn, y + 3 * h, wn, 2 * h))]
     for k, (a, b) in zip(("desenho", "rev", "escala", "folha"), ((0, 50), (50, 65), (65, 95), (95, 130))):
         out.append((k, Ret(x + a * s, y + 2 * h, (b - a) * s, h)))
     out += [("material", Ret(x, y + h, 85 * s, h)), ("peso", Ret(x + 85 * s, y + h, w - 85 * s, h))]

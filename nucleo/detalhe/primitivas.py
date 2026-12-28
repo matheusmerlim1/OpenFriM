@@ -4,7 +4,8 @@ serve à tela (interface/detalhe), ao PDF e ao DXF (nucleo/detalhe/dxf.py).
 Grupo = o que se edita junto: moldura, carimbo, cada campo do carimbo, cada bloco da tabela, cada vista (com as
 linhas das barras e o título) e, filhos da vista (movem com ela), cada cota e cada balão; notas soltas na folha.
 Coordenadas das primitivas relativas à âncora do grupo; âncora relativa à do pai (vista) ou à folha.
-Primitivas: ("l", x1, y1, x2, y2, espessura) · ("ls", array (k, 2, 2), espessura) · ("t", x, y, altura, texto,
+Primitivas: ("l", x1, y1, x2, y2, espessura) · ("ls", array (k, 2, 2), espessura) · ("lc", array (k, 2, 2),
+espessura, cor "#rrggbb") (lote de linhas com cor própria: perfis coloridos por família) · ("t", x, y, altura, texto,
 alinhamento "hv" (h: e/c/d, v: b/m), ângulo) · ("c", x, y, raio, espessura) · ("p", [(x, y)…], cheio) ·
 ("img", x, y, w, h, caminho ou bytes PNG)."""
 from __future__ import annotations
@@ -48,13 +49,18 @@ def prims_cota(c: dict, hw: float, hh: float, escala: float, cx: float, cy: floa
     if c.get("usuario"):
         from nucleo.detalhe import cotas_usuario as CU
         return CU.prims(c)
+    from nucleo.detalhe import eixos as EX
+    if c["tipo"] in EX.TIPOS:
+        return EX.prims(c, hw, hh, escala, cx, cy)
     lado, t = float(c["lado"]), c["texto"]
     if c["tipo"] == "el":
         y = (c["a"] - cy) / escala
         x1 = hw + lado
-        return [("l", hw + 1.0, y, x1 + 18.0, y, FINA),
-                ("p", [(x1 + 1.5, y + 2.6), (x1 + 4.5, y + 2.6), (x1 + 3.0, y)], False),
-                ("t", x1 + 6.0, y + 0.8, H_COTA, t, "eb", 0.0)]
+        nome = str(c.get("nome") or "")
+        out = [("l", hw + 1.0, y, x1 + (6.0 + 0.62 * 2.2 * len(nome) if nome else 18.0), y, FINA),
+               ("p", [(x1 + 1.5, y + 2.6), (x1 + 4.5, y + 2.6), (x1 + 3.0, y)], bool(nome)),
+               ("t", x1 + 6.0, y + 0.8, H_COTA, t, "eb", 0.0)]
+        return out + ([("t", x1 + 6.0, y - 3.0, 2.2, nome, "eb", 0.0)] if nome else [])
     if c["tipo"] == "v":
         a, b = (c["a"] - cy) / escala, (c["b"] - cy) / escala
         pos = -hw - lado
@@ -152,8 +158,13 @@ def _carimbo(fo) -> list[Grupo]:
         h = 3.5 if k in ("titulo", "projeto") else 2.0 if k.endswith("_data") else 2.5
         h = min(h, max(1.5, r.h - 1.2)) if mod else h
         rot = [] if mod else [("t", 1.0, r.h - 0.8 - 1.6, 1.6, I.t(F.CAMPOS[k]).upper(), "eb", 0.0)]
-        pr = rot + (prims_responsavel(r.w, r.h, fo.assinatura) if k == "responsavel" else
-                    [("t", 1.5, (r.h - 2.6) / 2, h, fo.campos.get(k, ""), "em", 0.0)])
+        if k == "numero":                              # nº da folha grande e o nome dela embaixo
+            hn = min(9.0, r.h * 0.5)
+            pr = rot + [("t", r.w / 2, r.h * 0.5, hn, fo.campos.get(k, ""), "cm", 0.0),
+                        ("t", r.w / 2, r.h * 0.13, min(2.2, r.h * 0.15), getattr(fo, "titulo", ""), "cm", 0.0)]
+        else:
+            pr = rot + (prims_responsavel(r.w, r.h, fo.assinatura) if k == "responsavel" else
+                        [("t", 1.5, (r.h - 2.6) / 2, h, fo.campos.get(k, ""), "em", 0.0)])
         out.append(Grupo("campo:" + k, "CARIMBO", (r.x, r.y), pr, "campo", dados={"chave": k, "w": r.w, "h": r.h}))
     return [Grupo("carimbo", "CARIMBO", (0.0, 0.0), gr)] + out
 
@@ -191,9 +202,26 @@ def titulo_vista(v) -> list:
     """Como no SOLIDWORKS: uma linha embaixo da vista, "VISTA FRONTAL  ESC. 1:50" (isométrica maior)."""
     hw, hh = v.meia
     t = f"{v.titulo}  {I.t('ESC.')} {F.escala_texto(v.escala)}"
+    if getattr(v, "estilo", "") == "geral":           # prancha geral: "VISTA X" sublinhado / "ESCALA 1:N"
+        y = -hh - (26.0 if v.cotas else 6.0) if v.nome != "iso" else -hh - 6.0
+        w = 0.62 * 3.5 * len(v.titulo) / 2
+        return [("t", 0.0, y, 3.5, v.titulo, "cb", 0.0), ("l", -w, y - 1.0, w, y - 1.0, MEDIA),
+                ("t", 0.0, y - 5.0, 2.5, f"{I.t('ESCALA')} {F.escala_texto(v.escala)}", "cb", 0.0)]
     if v.id == "iso":
         return [("t", 0.0, -hh - B.AFAST - 9.0, 5.0, t, "cb", 0.0)]
     return [("t", 0.0, -hh - (24.0 if v.cotas else 8.0), 3.5, t, "cb", 0.0)]
+
+
+def _contornos(v, cont) -> list:
+    """Contorno dos perfis: preto ("ls") ou, com a opção de cores, um lote por cor de família ("lc")."""
+    cores = getattr(v, "cores", None)
+    if not cores or not len(cont) or len(v.geo.dono) != len(cont):
+        return [("ls", cont, MEDIA)]
+    cs = [cores.get(f) for f in v.geo.barras]
+    por: dict = {}
+    for k, d in enumerate(v.geo.dono):
+        por.setdefault(cs[int(d)], []).append(k)
+    return [("ls", cont[ks], MEDIA) if c is None else ("lc", cont[ks], MEDIA, c) for c, ks in por.items()]
 
 
 def _vista(v) -> list[Grupo]:
@@ -202,7 +230,8 @@ def _vista(v) -> list[Grupo]:
     eixos = (v.geo.eixos - [v.cx, v.cy]) / n
     cont = (v.geo.contorno - [v.cx, v.cy]) / n
     gid = "vista:" + v.id
-    g = [Grupo(gid, "VISTAS", v.centro, [("ls", eixos, FINA), ("ls", cont, MEDIA)] + titulo_vista(v), "vista",
+    linhas = [("ls", eixos, FINA)] + _contornos(v, cont)
+    g = [Grupo(gid, "VISTAS", v.centro, linhas + titulo_vista(v), "vista",
                dados={"id": v.id, "nome": v.nome, "escala": n, "pai": v.pai, "titulo": v.titulo,
                       "trava": getattr(v, "trava", None)})]
     for c in v.cotas:
@@ -224,8 +253,13 @@ def grupos(des, k: int) -> list[Grupo]:
         r = F.moldura(fo.formato, fo.modelo)
         out.append(Grupo("titulo_lista", "TEXTO", (r.x + T.FOLGA, r.y2 - T.FOLGA - 4),
                          [("t", 0, 0, 3.5, I.t("LISTA DE CORTE (continuação)"), "eb", 0.0)]))
+    if fo.tipo == "geral":
+        from nucleo.detalhe import geral as GE
+        out += GE.grupos(fo, (getattr(fo, "extras", None) or {}).get("paleta"))
     for v in fo.vistas:
         out += _vista(v)
+    from nucleo.detalhe import chamadas as CH
+    out += CH.grupos(fo, des.estado)
     for nt in fo.notas:
         p = nt.get("pos") or (50.0, 50.0)
         out.append(Grupo("nota:" + str(nt.get("id")), "TEXTO", (float(p[0]), float(p[1])),

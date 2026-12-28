@@ -51,7 +51,7 @@ def test_aba_depois_da_referencia_e_troca_a_vista(j, tmp_path):
     assert _grupos_na_faixa(j.cm.paginas[A.TITULO]) == [list(v) for v in A.GRUPOS.values()]
     ed = _abrir(j, tmp_path)
     assert ed.isVisibleTo(j) and not j.divisor.isVisibleTo(j)
-    assert ed.abas.count() == 3 and ed.abas.tabText(1) == "Folha 2" and ed.abas.tabText(2) == "+"
+    assert ed.abas.count() == 4 and ed.abas.tabText(1) == "Folha 2" and ed.abas.tabText(3) == "+"
     assert "vista:iso" in ed.cena.itens and len([k for k in ed.cena.itens if k.startswith("balao:")]) == 4
     j.cm.mostrar("7 Resultados")
     assert not ed.isVisibleTo(j) and j.divisor.isVisibleTo(j)
@@ -145,9 +145,9 @@ def test_pdf_paginas_texto_e_assinatura_so_com_senha(j, tmp_path, monkeypatch):
     acoes.campo(ed, "projeto", "PROJETO PDF")
     sem = A.exportar_pdf(j, str(tmp_path / "sem.pdf"), pedir_senha=lambda: "")
     doc = fitz.open(sem)
-    assert doc.page_count == len(ed.des.folhas) == 2
+    assert doc.page_count == len(ed.des.folhas) == 3
     txt = doc[0].get_text()
-    assert "PROJETO PDF" in txt and "1 de 2" in txt and "Comprimento (mm)" in txt
+    assert "PROJETO PDF" in txt and "1 de 3" in txt and "Comprimento (mm)" in txt
     assert abs(doc[0].rect.width / 72 * 25.4 - 420) < 0.5 and abs(doc[0].rect.height / 72 * 25.4 - 297) < 0.5
     assert not doc[0].get_images()
     from PySide6.QtCore import QBuffer, QByteArray, QIODevice

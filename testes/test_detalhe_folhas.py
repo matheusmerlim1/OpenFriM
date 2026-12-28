@@ -27,7 +27,7 @@ def test_formatos_a0_e_retrato():
 def test_folhas_padrao_branca_ordem_formato_e_escala():
     m = portico()
     est = E.novo()
-    assert [f.tipo for f in FO.gerar(m, est, pref={}).folhas] == ["conjunto", "vistas"]
+    assert [f.tipo for f in FO.gerar(m, est, pref={}).folhas] == ["conjunto", "vistas", "geral"]
     est["folhas"] = [{"id": "f2", "tipo": "vistas", "formato": "A2", "escala": 20},
                      {"id": "f3", "tipo": "branca", "nome": "DETALHES", "formato": "A4R"},
                      {"id": "f1", "tipo": "conjunto"}]

@@ -16,6 +16,9 @@ atualizam e as edições continuam valendo para o que ainda existe (cotas pelo i
     baloes         — {chave do item: {"pos": [x, y] relativo à vista, "oculto": bool}}
     baloes_usuario — [{"id", "vista", "barra", "pos", "ponta"}] balões colocados clicando numa barra
     notas          — [{"id", "folha" (id da folha), "pos", "texto"}]
+    chamadas       — [{"id", "folha", "tipo" (detalhe | nota), "ponta", "pos", "texto", "numero", "cor"}]
+                     (nucleo/detalhe/chamadas)
+    opcoes         — {"cores": perfis coloridos por família, "rotulos": item e comprimento nas barras do pórtico}
 Gravado no .$2k do projeto (m.detalhamento) na tabela própria OPENSEES INTERFACE - DETALHAMENTO, em pedaços de JSON
 codificados (%XX, prefixo "~", como os títulos da vista: o leitor do .$2k separa campos por espaço). O SAP2000
 ignora a tabela; arquivo antigo, sem ela, abre sem edições.
@@ -37,7 +40,8 @@ PEDACO = 180
 
 def novo() -> dict:
     return {"v": 1, "formato": None, "carimbo": {}, "vistas": {}, "cotas": {}, "baloes": {}, "baloes_usuario": [],
-            "notas": [], "folhas": [], "vistas_usuario": [], "cotas_usuario": [], "modelos": {}}
+            "notas": [], "folhas": [], "vistas_usuario": [], "cotas_usuario": [], "modelos": {},
+            "chamadas": [], "opcoes": {}}
 
 
 def normalizar(d) -> dict:

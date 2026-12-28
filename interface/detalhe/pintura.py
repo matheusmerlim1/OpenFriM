@@ -63,7 +63,7 @@ def retangulo(prims, caminhos: dict) -> QRectF:
         if t == "l":
             xs += [p[1], p[3]]
             ys += [-p[2], -p[4]]
-        elif t == "ls":
+        elif t in ("ls", "lc"):
             r = caminhos[k].boundingRect()
             if not r.isEmpty() or r.width() or r.height():
                 xs += [r.left(), r.right()]
@@ -106,7 +106,8 @@ def _texto(pt, p, cor):
     pt.restore()
 
 
-def pintar(pt, prims, caminhos: dict, cor: QColor):
+def pintar(pt, prims, caminhos: dict, cor: QColor, realce: bool = False):
+    """realce = item selecionado: tudo na cor de seleção (inclusive os lotes com cor própria "lc")."""
     for k, p in enumerate(prims):
         t = p[0]
         if t == "t":
@@ -120,13 +121,13 @@ def pintar(pt, prims, caminhos: dict, cor: QColor):
                 w, h = img.width() * s, img.height() * s
                 pt.drawImage(QRectF(r.x() + (r.width() - w) / 2, r.y() + (r.height() - h) / 2, w, h), img)
             continue
-        esp = p[-1] if t in ("l", "ls", "c") else 0.18
-        caneta = QPen(cor, esp)
+        esp = p[-1] if t in ("l", "ls", "c") else p[2] if t == "lc" else 0.18
+        caneta = QPen(QColor(p[3]) if t == "lc" and not realce else cor, esp)
         caneta.setCapStyle(Qt.FlatCap)
         pt.setPen(caneta)
         if t == "l":
             pt.drawLine(QPointF(p[1], -p[2]), QPointF(p[3], -p[4]))
-        elif t == "ls":
+        elif t in ("ls", "lc"):
             pt.drawPath(caminhos[k])
         elif t == "c":
             pt.setBrush(Qt.NoBrush)
@@ -138,7 +139,7 @@ def pintar(pt, prims, caminhos: dict, cor: QColor):
 
 
 def caminhos(prims) -> dict:
-    return {k: caminho_lote(p[1]) for k, p in enumerate(prims) if p[0] == "ls"}
+    return {k: caminho_lote(p[1]) for k, p in enumerate(prims) if p[0] in ("ls", "lc")}
 
 
 def distancia(a, b) -> float:

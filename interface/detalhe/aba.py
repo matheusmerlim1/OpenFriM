@@ -2,10 +2,11 @@
 desenho do SOLIDWORKS. Ao abrir a aba, a área central troca a vista 3D pelo editor das folhas (interface/detalhe/
 editor); ao sair, volta a vista 3D. Mesma lógica das outras abas, grupos separados por traço, da esquerda para a
 direita:
-    Folha     — Folha de conjunto (gera/atualiza do modelo), Gerar automático, Nova folha, Tamanho da folha ▾,
-                Modelo de folha ▾ (padrão, abrir .json/.dxf/.slddrt/.drwdot, salvar)
-    Vistas    — Inserir vista ▾ (paleta), Vista projetada, Ocultar barras
-    Anotação  — Cota inteligente ▾ (angular, cadeia, linha de base), Balão, Nota
+    Folha     — Folha de conjunto (gera/atualiza do modelo), Gerar automático, Nova folha ▾ (em branco, prancha
+                geral), Tamanho da folha ▾, Modelo de folha ▾ (padrão, abrir .json/.dxf/.slddrt/.drwdot, salvar)
+    Vistas    — Inserir vista ▾ (paleta), Vista projetada, Ocultar barras, Cores por perfil, Rótulos das barras
+    Anotação  — Cota inteligente ▾ (angular, cadeia, linha de base), Balão, Nota, Chamada de detalhe, Nota com
+                chamada ▾ (vermelha)
     Editar    — Desfazer/Refazer na folha (Ctrl+Z/Ctrl+Y na folha), Apagar da folha, Mostrar ocultos
     Exportar  — Exportar PDF, Exportar DXF"""
 from __future__ import annotations
@@ -23,8 +24,8 @@ DICA_ABA = ("Detalhamento: folhas de desenho do modelo (isométrica com a lista 
             "superior e lateral com as cotas), editáveis como no SOLIDWORKS; exporta PDF e DXF")
 GRUPOS = {
     "Folha": ("Folha de conjunto", "Gerar automático", "Nova folha", "Tamanho da folha", "Modelo de folha"),
-    "Vistas": ("Inserir vista", "Vista projetada", "Ocultar barras"),
-    "Anotação": ("Cota inteligente", "Balão", "Nota"),
+    "Vistas": ("Inserir vista", "Vista projetada", "Ocultar barras", "Cores por perfil", "Rótulos das barras"),
+    "Anotação": ("Cota inteligente", "Balão", "Nota", "Chamada de detalhe", "Nota com chamada"),
     "Editar": ("Desfazer na folha", "Refazer na folha", "Apagar da folha", "Mostrar ocultos"),
     "Exportar": ("Exportar PDF", "Exportar DXF"),
 }
@@ -150,7 +151,11 @@ def aba_detalhamento(j, cm, c):
                "Volta vistas, escalas, cotas e balões ao automático (carimbo, notas e balões colocados ficam)"))
     p.grande(c("tabela", "Nova folha", lambda: _no_editor(j, lambda ed: AF.nova_folha(
         ed, "branca", ed.des.folhas[ed.k].formato)), "Folha nova em branco (a aba \"+\" embaixo da folha faz o "
-                                                    "mesmo; clique direito na aba: renomear, duplicar, apagar)"))
+                                                    "mesmo; clique direito na aba: renomear, duplicar, apagar)"),
+             [c("tabela", "Prancha geral", lambda: _no_editor(j, lambda ed: AF.nova_folha(
+                 ed, "geral", ed.des.folhas[ed.k].formato)),
+                "Folha com o pórtico, a isométrica, a superior e a lateral (cada uma com a sua escala), malha de "
+                "eixos com bolhas, níveis e a tabela de quantidades consolidadas")])
     tam = [c("tabela", f"Folha {f}", lambda f=f: _no_editor(j, lambda ed: acoes.formato(ed, f)),
              f"Folha {f} ({F.BASE[f][0]:.0f} × {F.BASE[f][1]:.0f} mm)") for f in F.BASE]
     tam += [c("tabela", "Paisagem", lambda: _no_editor(j, lambda ed: acoes.formato(ed, ed.des.folhas[ed.k].formato,
@@ -180,6 +185,11 @@ def aba_detalhamento(j, cm, c):
                 "Vista projetada: clique na vista-mãe e ao lado, acima ou abaixo dela — fica alinhada com a mãe"),
               c("cota", "Ocultar barras", _ferr(j, "ocultar_barras"),
                 "Esconde numa vista as barras clicadas (propriedades da vista: mostrar de novo)")])
+    p.coluna([c("cota", "Cores por perfil", lambda: _no_editor(j, lambda ed: acoes.opcao(ed, "cores")),
+                "Liga/desliga as cores por família de perfil (tubo, perfil U, cantoneira…) em todas as vistas, com a "
+                "cor na tabela de quantidades; desligado = preto e branco (PDF e DXF saem como na tela)"),
+              c("cota", "Rótulos das barras", lambda: _no_editor(j, lambda ed: acoes.opcao(ed, "rotulos")),
+                "Liga/desliga o nº do item e o comprimento (m) ao longo de cada barra do pórtico da prancha geral")])
     p.separador()
     cts = [c("cota", "Cota angular", _ferr(j, "cota_ang"), "Ângulo: vértice, as 2 pontas e onde o arco fica"),
            c("cota", "Cota em cadeia", _ferr(j, "cadeia"), "Cotas sucessivas entre os nós clicados"),
@@ -195,6 +205,13 @@ def aba_detalhamento(j, cm, c):
                 "se nenhuma estiver selecionada)")])
     p.grande(c("cota", "Nota", _ferr(j, "nota"),
                "Nota de texto: clique onde ela vai e escreva (duplo clique edita; arraste para mover)"))
+    p.coluna([c("cota", "Chamada de detalhe", _ferr(j, "detalhe"),
+                "Chamada de detalhe: clique no que vai ser detalhado — círculo em volta e o símbolo com o nº do "
+                "detalhe (arraste o símbolo; duplo clique troca o número)")])
+    p.grande(c("cota", "Nota com chamada", _ferr(j, "chamada"),
+               "Nota com seta: clique onde a seta aponta e escreva o texto (arraste o texto; duplo clique edita)"),
+             [c("cota", "Nota com chamada vermelha", _ferr(j, "chamada", "#c62828"),
+                "Nota com seta em vermelho (observação de revisão)")])
     p.separador()
     p.coluna([c("tabela", "Desfazer na folha", lambda: _no_editor(j, lambda ed: ed.desfazer()),
                 "Desfazer a última edição da folha"),

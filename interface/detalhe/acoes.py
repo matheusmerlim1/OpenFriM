@@ -91,6 +91,55 @@ def texto_nota(ed, nid: str, texto: str):
     ed.editar(I.t("Texto da nota"), f)
 
 
+# ---- chamadas (detalhe e nota com chamada) e opções da prancha ----------------------------------------------------
+def nova_chamada(ed, folha: str, tipo: str, ponta, texto: str = "", cor: str | None = None):
+    """Chamada na folha (nucleo/detalhe/chamadas): ponta = onde se clicou; o símbolo/texto fica acima, à direita."""
+    from nucleo.detalhe import chamadas as CH
+    if tipo == "nota" and not str(texto).strip():
+        return
+
+    def f(e):
+        c = {"id": CH.novo_id(e), "folha": str(folha), "tipo": tipo, "ponta": [float(ponta[0]), float(ponta[1])],
+             "pos": [float(ponta[0]) + (16.0 if tipo == "detalhe" else 12.0), float(ponta[1]) + 12.0]}
+        if tipo == "detalhe":
+            c["numero"] = CH.proximo_numero(e)
+        else:
+            c["texto"] = str(texto)
+        if cor:
+            c["cor"] = cor
+        e["chamadas"].append(c)
+    ed.editar(I.t("Chamada de detalhe") if tipo == "detalhe" else I.t("Nota com chamada"), f)
+
+
+def _chamada(e, cid):
+    return next((c for c in e["chamadas"] if "chamada:" + str(c.get("id")) == cid), None)
+
+
+def mover_chamada(ed, cid: str, pos):
+    ed.editar(I.t("Mover chamada"), lambda e: (_chamada(e, cid) or {}).update(pos=[float(pos[0]), float(pos[1])]))
+
+
+def texto_chamada(ed, cid: str, texto: str):
+    """Nota: o texto (vazio = apagar); detalhe: o número/letra do detalhe."""
+    def f(e):
+        c = _chamada(e, cid)
+        if c is None:
+            return
+        chave = "numero" if c.get("tipo") == "detalhe" else "texto"
+        if str(texto).strip():
+            c[chave] = str(texto).strip() if chave == "numero" else texto
+        elif chave == "texto":
+            e["chamadas"].remove(c)
+    ed.editar(I.t("Texto da chamada"), f)
+
+
+def opcao(ed, chave: str, valor: bool | None = None):
+    """Liga/desliga uma opção do desenho ("cores": perfis por família; "rotulos": item e comprimento nas barras)."""
+    atual = bool((ed.estado.get("opcoes") or {}).get(chave))
+    novo = (not atual) if valor is None else bool(valor)
+    ed.editar(I.t("Opções do desenho"), lambda e: e.setdefault("opcoes", {}).update({chave: novo}))
+
+
 def campo(ed, chave: str, texto: str):
     def f(e):
         if str(texto).strip():
@@ -117,7 +166,8 @@ def formato(ed, fmt: str, retrato: bool | None = None):
 
 def ocultar(ed, itens):
     """Delete: cota e balão automático ficam ocultos (Mostrar ocultos traz de volta); balão do usuário e nota saem."""
-    alvo = [(it.tipo, it.g.id, dict(it.dados)) for it in itens if it.tipo in ("cota", "balao", "nota", "vista")]
+    alvo = [(it.tipo, it.g.id, dict(it.dados)) for it in itens
+            if it.tipo in ("cota", "balao", "nota", "vista", "chamada")]
     if not alvo:
         return
     from interface.detalhe import acoes_folhas as AF
@@ -139,6 +189,10 @@ def ocultar(ed, itens):
                 n = _nota(e, gid)
                 if n is not None:
                     e["notas"].remove(n)
+            elif tp == "chamada":
+                c = _chamada(e, gid)
+                if c is not None:
+                    e["chamadas"].remove(c)
     ed.pilha.beginMacro(I.t("Apagar"))
     if len(alvo) > len(vistas):
         ed.editar(I.t("Apagar"), f)
@@ -180,6 +234,8 @@ def soltou(ed, it):
         mover_balao(ed, d["id"], d["pos"])
     elif it.tipo == "nota":
         mover_nota(ed, it.g.id, it.posicao_papel())
+    elif it.tipo == "chamada":
+        mover_chamada(ed, it.g.id, d["pos"])
 
 
 def duplo(ed, it):
@@ -202,6 +258,13 @@ def duplo(ed, it):
         t = ed.texto(I.t("Nota"), I.t("Texto (vazio = apagar)"), d.get("texto", ""))
         if t is not None:
             texto_nota(ed, it.g.id, t)
+    elif it.tipo == "chamada":
+        det = d.get("tipo") == "detalhe"
+        t = ed.texto(I.t("Chamada de detalhe") if det else I.t("Nota com chamada"),
+                     I.t("Número do detalhe") if det else I.t("Texto (vazio = apagar)"),
+                     str(d.get("numero") if det else d.get("texto", "")))
+        if t is not None:
+            texto_chamada(ed, it.g.id, t)
     elif it.tipo == "vista":
         from interface.detalhe import dialogos as DG
         DG.propriedades_vista(ed, d)

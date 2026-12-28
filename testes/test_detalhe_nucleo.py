@@ -93,10 +93,11 @@ def test_baloes_um_por_item_fora_da_vista(m):
 def test_folhas_e_carimbo(m):
     m.titulo = "PORTICO DE TESTE"
     d = folha.gerar(m, E.novo(), {"carimbo": {"desenhado": "Fulano", "peso": "999"}})
-    assert [f.tipo for f in d.folhas] == ["conjunto", "vistas"]
+    assert [f.tipo for f in d.folhas] == ["conjunto", "vistas", "geral"]
     assert [v.nome for v in d.folhas[1].vistas] == ["frontal", "superior", "lateral"]
     c = d.folhas[1].campos
-    assert c["folha"] == "2 de 2" and c["desenhado"] == "Fulano" and c["peso"].endswith("kg")   # peso: automático
+    assert c["folha"] == "2 de 3" and c["numero"] == "02"
+    assert c["desenhado"] == "Fulano" and c["peso"].endswith("kg")   # peso: automático
     assert c["escala"] == F.escala_texto(d.folhas[1].vistas[0].escala)
     assert "PORTICO DE TESTE" in d.folhas[0].vistas[0].titulo
     fr, su, la = d.folhas[1].vistas

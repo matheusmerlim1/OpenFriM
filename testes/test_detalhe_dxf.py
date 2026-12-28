@@ -26,13 +26,13 @@ def test_dxf_camadas_entidades_e_reabre(tmp_path):
         assert por.get(cam), cam
     textos = [e.dxf.text for e in msp.query("TEXT")]
     assert "PROJETO TESTE" in textos and "NOTA GERAL" in textos
-    assert "1 de 2" in textos and "2 de 2" in textos
+    assert "1 de 3" in textos and "2 de 3" in textos
     assert {"4000", "3000", "7000", "EL +3000"} <= set(textos)
     assert {str(it.numero) for it in d.lista.itens} <= {e.dxf.text for e in por["BALOES"] if e.dxftype() == "TEXT"}
     assert len([e for e in por["BALOES"] if e.dxftype() == "CIRCLE"]) == len(d.lista.itens)
     # folha 2 começa à direita da 1
     W = F.tamanho("A3")[0]
-    xs = [e.dxf.insert.x for e in msp.query("TEXT") if e.dxf.text == "2 de 2"]
+    xs = [e.dxf.insert.x for e in msp.query("TEXT") if e.dxf.text == "2 de 3"]
     assert xs and min(xs) > W
     # vistas: linhas de eixo + contorno na camada VISTAS
     assert len(msp.query('LINE[layer=="VISTAS"]')) >= 3 * len(m.barras)

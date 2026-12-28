@@ -4,7 +4,8 @@ Arrastar como no SOLIDWORKS:
   vista  — move a vista inteira (cotas e balões são filhos: vão junto);
   cota   — muda só o afastamento da linha de cota (horizontal: para cima/baixo; vertical e EL: para os lados);
   balão  — move o círculo; a ponta da linha de chamada fica na barra;
-  nota   — move a nota.
+  nota   — move a nota;
+  chamada — move o símbolo do detalhe / o texto da nota com chamada (a ponta fica).
 Ao soltar, a cena avisa o editor (ouvinte.soltou(item)), que grava a edição (com desfazer) e refaz a folha. Duplo
 clique: ouvinte.duplo(item) (editar texto/escala)."""
 from __future__ import annotations
@@ -18,7 +19,7 @@ from nucleo.detalhe import primitivas as PR
 
 PRETO = QColor("#111111")
 AZUL = QColor("#1565c0")
-MOVEIS = ("vista", "cota", "balao", "nota")
+MOVEIS = ("vista", "cota", "balao", "nota", "chamada")
 
 
 class ItemGrupo(QGraphicsItem):
@@ -36,7 +37,7 @@ class ItemGrupo(QGraphicsItem):
         self.setFlag(QGraphicsItem.ItemIsSelectable, sel)
         self.setFlag(QGraphicsItem.ItemIsMovable, g.tipo in ("vista", "nota"))
         self.setAcceptHoverEvents(sel)
-        if g.tipo in ("cota", "balao", "nota", "campo"):
+        if g.tipo in ("cota", "balao", "nota", "campo", "chamada"):
             self.setZValue(2)
         self.cor = QColor(g.cor) if g.cor else PRETO
         if g.tipo == "vista" and self.dados.get("trava"):
@@ -62,7 +63,7 @@ class ItemGrupo(QGraphicsItem):
 
     def paint(self, pt, opcao, widget=None):
         cor = AZUL if self.isSelected() else self.cor
-        PT.pintar(pt, self.prims, self.caminhos, cor)
+        PT.pintar(pt, self.prims, self.caminhos, cor, self.isSelected())
 
     # ---- arrastar ----------------------------------------------------------------------------------------------
     def mousePressEvent(self, ev):
@@ -82,6 +83,11 @@ class ItemGrupo(QGraphicsItem):
             p = self._ini_dados["pos"]
             self.dados["pos"] = (p[0] + dx, p[1] + dy)
             self._prims(PR.prims_balao(self.dados))
+        elif self.tipo == "chamada":
+            from nucleo.detalhe import chamadas as CH
+            p = self._ini_dados.get("pos") or (0.0, 0.0)
+            self.dados["pos"] = [p[0] + dx, p[1] + dy]
+            self._prims(CH.prims(self.dados))
         else:
             super().mouseMoveEvent(ev)
 
@@ -92,7 +98,8 @@ class ItemGrupo(QGraphicsItem):
             nx, ny = CU.normal(c)
             self.dados["lado"] = c["lado"] + dx * nx + dy * ny
         else:
-            self.dados["lado"] = max(1.0, c["lado"] + {"h": -dy, "v": -dx, "el": dx}[c["tipo"]])
+            from nucleo.detalhe.eixos import ARRASTO
+            self.dados["lado"] = max(1.0, c["lado"] + ARRASTO.get(c["tipo"], lambda a, b: 0.0)(dx, dy))
         self._prims(PR.prims_cota(self.dados, c["hw"], c["hh"], c["escala"], c["cx"], c["cy"]))
 
     def mouseReleaseEvent(self, ev):

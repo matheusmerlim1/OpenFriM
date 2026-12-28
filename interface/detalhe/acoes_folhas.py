@@ -7,8 +7,18 @@ import copy
 from nucleo import idioma as I
 from nucleo.detalhe import folhas as FL, formatos as F, projecao as P
 
-AUTO_VISTAS = ("iso", "frontal", "superior", "lateral")
-VISTAS_DA_FOLHA = {"conjunto": ("iso",), "vistas": ("frontal", "superior", "lateral")}
+AUTO_VISTAS = ("iso", "frontal", "superior", "lateral", "g:portico", "g:iso", "g:superior", "g:lateral")
+VISTAS_DA_FOLHA = {"conjunto": ("iso",), "vistas": ("frontal", "superior", "lateral"),
+                   "geral": ("g:portico", "g:iso", "g:superior", "g:lateral")}
+
+
+def _tipo_vista(ed, vid: str) -> str:
+    """Tipo de projeção de uma vista automática (as da prancha geral: o da vista gerada; o pórtico é uma lateral
+    ou frontal)."""
+    if vid in P.NOMES:
+        return vid
+    v = next((v for fo in ed.des.folhas for v in fo.vistas if v.id == vid), None)
+    return v.nome if v is not None else "iso"
 
 
 def _id_cota(e: dict) -> str:
@@ -95,6 +105,7 @@ def apagar_folha(ed, fid: str) -> bool:
         vs |= set(VISTAS_DA_FOLHA.get(r["tipo"], ()))
         e["vistas_usuario"] = [v for v in e["vistas_usuario"] if str(v["id"]) not in vs]
         e["notas"] = [n for n in e["notas"] if str(n.get("folha")) != str(fid)]
+        e["chamadas"] = [c for c in e["chamadas"] if str(c.get("folha")) != str(fid)]
         e["cotas_usuario"] = [c for c in e["cotas_usuario"] if str(c.get("vista")) not in vs]
         e["baloes_usuario"] = [b for b in e["baloes_usuario"] if str(b.get("vista")) not in vs]
     ed.editar(I.t("Apagar folha"), f)
@@ -118,7 +129,8 @@ def duplicar_folha(ed, fid: str) -> str | None:
         fs.insert(fs.index(r) + 1, c)
         mapa = {}
         origem = [dict(v) for v in e["vistas_usuario"] if str(v.get("folha")) == str(fid)]
-        origem += [{"id": t, "tipo": t, "pai": FL.PAIS_AUTO.get(t)} for t in VISTAS_DA_FOLHA.get(r["tipo"], ())
+        origem += [{"id": t, "tipo": _tipo_vista(ed, t), "pai": FL.PAIS_AUTO.get(t)}
+                   for t in VISTAS_DA_FOLHA.get(r["tipo"], ())
                    if not (e["vistas"].get(t) or {}).get("apagada")]
         for v in origem:
             mapa[str(v["id"])] = _proximo(e, mapa)
@@ -141,6 +153,9 @@ def duplicar_folha(ed, fid: str) -> str | None:
         for n in [n for n in e["notas"] if str(n.get("folha")) == str(fid)]:
             e["notas"].append(dict(copy.deepcopy(n), id=kn, folha=nid))
             kn += 1
+        from nucleo.detalhe import chamadas as CH
+        for c in [c for c in e["chamadas"] if str(c.get("folha")) == str(fid)]:
+            e["chamadas"].append(dict(copy.deepcopy(c), id=CH.novo_id(e), folha=nid))
         novo["id"] = nid
     ed.editar(I.t("Duplicar folha"), f)
     if novo.get("id"):

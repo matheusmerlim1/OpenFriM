@@ -14,11 +14,15 @@ from nucleo.detalhe import formatos as F, primitivas as PR
 ALINHA = {"eb": "BOTTOM_LEFT", "cb": "BOTTOM_CENTER", "db": "BOTTOM_RIGHT", "em": "MIDDLE_LEFT",
           "cm": "MIDDLE_CENTER", "dm": "MIDDLE_RIGHT"}
 PESO = {PR.FINA: 13, PR.MEDIA: 25, PR.GROSSA: 50}
+PESOS_DXF = (0, 5, 9, 13, 15, 18, 20, 25, 30, 35, 40, 50, 53, 60, 70, 80, 90, 100, 106, 120, 140, 158, 200, 211)
 ESPACO_FOLHAS = 50.0
 
 
 def _peso(e: float) -> int:
-    return PESO.get(e, max(5, int(round(e * 100))))
+    if e in PESO:
+        return PESO[e]
+    v = e * 100                                         # o DXF só aceita os pesos padrão
+    return min(PESOS_DXF[1:], key=lambda p: abs(p - v))
 
 
 def _prims(msp, g, ox, oy):
@@ -30,10 +34,12 @@ def _prims(msp, g, ox, oy):
         t = p[0]
         if t == "l":
             msp.add_line((ox + p[1], oy + p[2]), (ox + p[3], oy + p[4]), dxfattribs=dict(at, lineweight=_peso(p[5])))
-        elif t == "ls":
-            lw = _peso(p[2])
+        elif t in ("ls", "lc"):
+            a2 = dict(at, lineweight=_peso(p[2]))
+            if t == "lc":                                   # lote com cor própria (perfil colorido por família)
+                a2["true_color"] = int(str(p[3]).lstrip("#"), 16)
             for (x1, y1), (x2, y2) in p[1].reshape(-1, 2, 2):
-                msp.add_line((ox + x1, oy + y1), (ox + x2, oy + y2), dxfattribs=dict(at, lineweight=lw))
+                msp.add_line((ox + x1, oy + y1), (ox + x2, oy + y2), dxfattribs=a2)
         elif t == "t":
             if not str(p[4]):
                 continue

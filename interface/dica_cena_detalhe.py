@@ -4,8 +4,12 @@
 - Gerar automático: a vista arrastada volta para o lugar;  Tamanho da folha: a folha cresce de A4 para A3;
 - Balão: o clique na barra põe o balão com o número do item;  Nota: o texto aparece onde se clicou;
 - Desfazer/Refazer na folha: a vista volta / vai de novo;  Apagar da folha: a cota selecionada some;
-- Mostrar ocultos: a cota volta;  Exportar PDF/DXF: a folha vira o arquivo."""
+- Mostrar ocultos: a cota volta;  Exportar PDF/DXF: a folha vira o arquivo;
+- Cores por perfil: os perfis ganham a cor da família;  Rótulos das barras: item e comprimento nas barras;
+- Chamada de detalhe: círculo no nó e o símbolo com o nº;  Nota com chamada: seta e texto vermelhos."""
 from __future__ import annotations
+
+import math
 
 from PySide6.QtCore import QPointF
 
@@ -264,15 +268,91 @@ def modelo(q):
             q.texto(QPointF(x0 + 40, y0 + 4), "$PRP", AZUL, fundo=False)
 
 
+def _circulo(q, c: QPointF, r: float, cor, w=1.2, s=1.0):
+    if s <= 0:
+        return
+    pts = [QPointF(c.x() + r * s * math.cos(k * math.pi / 12), c.y() + r * s * math.sin(k * math.pi / 12))
+           for k in range(24)]
+    q.poligono(pts, "#ffffff", alfa=0, borda=cor, w=w)
+
+
+CORES = Cena((("espera", 0.2), ("mostra", "cor", 0.9)), cursor=False)
+
+
+def cores(q):
+    """Os perfis passam do preto para uma cor por família (tubo azul, perfil U laranja)."""
+    s = q.e.s("cor")
+    _folha(q)
+    pil, vig = ("#1565c0", "#e65100") if s >= 0.5 else (EXISTE, EXISTE)
+    for x in (45, 115):
+        q.linha(QPointF(x, 100), QPointF(x, 45), pil, 2.4)
+    q.linha(QPointF(45, 45), QPointF(115, 45), vig, 2.4)
+    if s >= 1:
+        q.linha(QPointF(125, 100), QPointF(135, 100), "#1565c0", 4.0)
+        q.linha(QPointF(125, 108), QPointF(135, 108), "#e65100", 4.0)
+
+
+ROTULOS = Cena((("espera", 0.2), ("mostra", "rot", 0.9)), cursor=False)
+
+
+def rotulos(q):
+    """O nº do item e o comprimento aparecem ao longo das barras do pórtico."""
+    _folha(q)
+    for x in (45, 115):
+        q.linha(QPointF(x, 100), QPointF(x, 45), EXISTE, 2.0)
+    q.linha(QPointF(45, 45), QPointF(115, 45), EXISTE, 2.0)
+    if q.e.s("rot") > 0.3:
+        q.texto(QPointF(80, 38), "2  7,00 m", AZUL, fundo=False)
+    if q.e.s("rot") >= 1:
+        q.texto(QPointF(70, 72), "1  3,00 m", AZUL, alinh="e", fundo=False)
+
+
+CHAMADA_DET = Cena((("espera", 0.2), ("mostra", "clique", 0.3), ("mostra", "simbolo", 0.7)), cursor=False)
+
+
+def chamada_det(q):
+    """Clique no nó: círculo em volta dele e o símbolo com o nº do detalhe."""
+    e = q.e
+    _folha(q)
+    _iso(q)
+    if e.tem("clique"):
+        q.ponto(QPointF(70, 55), "#ef6c00", 3.0, e.s("clique"))
+        _circulo(q, QPointF(70, 55), 12, EXISTE, s=e.s("clique"))
+    if e.tem("simbolo"):
+        s = e.s("simbolo")
+        q.linha(QPointF(79, 47), QPointF(111, 30), EXISTE, 1.0, s=s)
+        _circulo(q, QPointF(118, 27), 8, EXISTE, 1.6, s=s)
+        if s >= 1:
+            q.texto(QPointF(118, 27), "1", EXISTE, fundo=False, negrito=True)
+
+
+CHAMADA_NOTA = Cena((("espera", 0.2), ("mostra", "seta", 0.4), ("mostra", "texto", 0.7)), cursor=False)
+
+
+def chamada_nota(q):
+    """Seta apontando a barra e o texto da nota (vermelho, como as observações de revisão)."""
+    e = q.e
+    _folha(q)
+    _iso(q)
+    if e.tem("seta"):
+        q.seta(QPointF(112, 32), QPointF(85, 55), "#c62828", 1.4, s=e.s("seta"))
+        q.linha(QPointF(112, 32), QPointF(122, 32), "#c62828", 1.4, s=e.s("seta"))
+    if e.s("texto") >= 1:
+        q.texto(QPointF(125, 32), "VER DETALHE 1", "#c62828", alinh="e", fundo=False)
+
+
 CENAS = {"det_conjunto": (CONJUNTO, conjunto), "det_auto": (AUTO, auto), "det_tamanho": (TAMANHO, tamanho),
          "det_balao": (BALAO, balao), "det_nota": (NOTA, nota), "det_desfazer": (DESFAZER, desfazer),
          "det_refazer": (REFAZER, refazer), "det_apagar": (APAGAR, apagar), "det_ocultos": (OCULTOS, ocultos),
          "det_pdf": (PDF, pdf), "det_dxf": (DXF, dxf), "det_nova": (NOVA, nova), "det_inserir": (INSERIR, inserir),
          "det_proj": (PROJ, proj), "det_ocultar": (OCULTAR, ocultar), "det_cota": (COTA, cota),
-         "det_modelo": (MODELO, modelo)}
+         "det_modelo": (MODELO, modelo), "det_cores": (CORES, cores), "det_rotulos": (ROTULOS, rotulos),
+         "det_chamada": (CHAMADA_DET, chamada_det), "det_chamada_nota": (CHAMADA_NOTA, chamada_nota)}
 POR_NOME = {"Folha de conjunto": "det_conjunto", "Gerar automático": "det_auto", "Tamanho da folha": "det_tamanho",
             "Balão": "det_balao", "Nota": "det_nota", "Desfazer na folha": "det_desfazer",
             "Refazer na folha": "det_refazer", "Apagar da folha": "det_apagar", "Mostrar ocultos": "det_ocultos",
             "Exportar PDF": "det_pdf", "Exportar DXF": "det_dxf", "Nova folha": "det_nova",
             "Inserir vista": "det_inserir", "Vista projetada": "det_proj", "Ocultar barras": "det_ocultar",
-            "Cota inteligente": "det_cota", "Modelo de folha": "det_modelo"}
+            "Cota inteligente": "det_cota", "Modelo de folha": "det_modelo", "Cores por perfil": "det_cores",
+            "Rótulos das barras": "det_rotulos", "Chamada de detalhe": "det_chamada",
+            "Nota com chamada": "det_chamada_nota"}

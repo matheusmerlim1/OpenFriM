@@ -48,31 +48,31 @@ def test_abas_de_folha_mais_renomear_duplicar_apagar_reordenar(j, tmp_path):
     ed.menu_sem_exec = True
     assert ed.abas.tabText(ed.abas.count() - 1) == "+"
     ed.abas.setCurrentIndex(ed.abas.count() - 1)                # aba "+": nova folha em branco
-    assert len(ed.des.folhas) == 3 and ed.k == 2 and ed.des.folhas[2].tipo == "branca"
+    assert len(ed.des.folhas) == 4 and ed.k == 3 and ed.des.folhas[3].tipo == "branca"
     ed.pedir_texto = lambda *a: "DETALHES"
-    _acao(menus.menu_folha(ed, 2), "Renomear folha").trigger()
-    assert ed.abas.tabText(2) == "DETALHES"
+    _acao(menus.menu_folha(ed, 3), "Renomear folha").trigger()
+    assert ed.abas.tabText(3) == "DETALHES"
     _acao(menus.menu_folha(ed, 1), "Duplicar folha").trigger()  # cópia da folha de vistas, logo depois dela
-    assert [f.tipo for f in ed.des.folhas] == ["conjunto", "vistas", "branca", "branca"] and ed.k == 2
+    assert [f.tipo for f in ed.des.folhas] == ["conjunto", "vistas", "branca", "geral", "branca"] and ed.k == 2
     assert [v.nome for v in ed.des.folhas[2].vistas] == ["frontal", "superior", "lateral"]
-    ed._moveu_aba(3, 0)                                         # arrastar a aba DETALHES para o começo
+    ed._moveu_aba(4, 0)                                         # arrastar a aba DETALHES para o começo
     assert ed.des.folhas[0].nome == "DETALHES"
     _acao(menus.menu_folha(ed, 0), "Apagar folha").trigger()
-    assert len(ed.des.folhas) == 3
+    assert len(ed.des.folhas) == 4
     ed.pedir_form = lambda t, v: {"tamanho": "A2", "retrato": True, "escala": "1:20", "nome": ""}
     _acao(menus.menu_folha(ed, 0), "Propriedades da folha").trigger()
     fo = ed.des.folhas[0]
     assert fo.formato == "A2R" and fo.escala == 20 and fo.vistas[0].escala == 20
     while ed.pilha.canUndo():
         ed.desfazer()
-    assert [f.tipo for f in ed.des.folhas] == ["conjunto", "vistas"]
+    assert [f.tipo for f in ed.des.folhas] == ["conjunto", "vistas", "geral"]
 
 
 def test_arvore_e_menu_do_clique_direito(j, tmp_path):
     ed = _U._abrir(j, tmp_path)
     ed.menu_sem_exec = True
     raiz = ed.arvore.topLevelItem(1)
-    assert ed.arvore.topLevelItemCount() == 2 and raiz.childCount() == 3
+    assert ed.arvore.topLevelItemCount() == 3 and raiz.childCount() == 3
     ed.arvore._clicou(raiz.child(0))                            # vista frontal na árvore → folha 2, selecionada
     assert ed.k == 1 and [it.g.id for it in ed.selecionados()] == ["vista:frontal"]
     m = menus.menu_cena(ed, None, None)
@@ -97,11 +97,11 @@ def test_vista_projetada_alinhada_e_ocultar_barras(j, tmp_path):
     AF.nova_folha(ed)
     ed.ferramentas.ativar("vista:frontal")
     ed.ferramentas.clique_papel(120, 200)
-    fr = ed.des.folhas[2].vistas[0]
+    fr = ed.des.folhas[3].vistas[0]
     ed.ferramentas.ativar("projetada")
     ed.ferramentas.clique_papel(*fr.centro)                      # a vista-mãe
     ed.ferramentas.clique_papel(fr.centro[0] + 5, 70)            # abaixo: superior (1º diedro)
-    vs = ed.des.folhas[2].vistas
+    vs = ed.des.folhas[3].vistas
     assert [v.nome for v in vs] == ["frontal", "superior"] and vs[1].centro[0] == fr.centro[0]
     it = ed.cena.itens["vista:" + vs[1].id]
     x0 = it.pos().x()
@@ -110,12 +110,12 @@ def test_vista_projetada_alinhada_e_ocultar_barras(j, tmp_path):
     diag = next(f for f, b in m.barras.items() if b["secao"] == "T60" and m.juntas[b["i"]][1] == 0)
     p = (np.asarray(m.juntas[m.barras[diag]["i"]]) + np.asarray(m.juntas[m.barras[diag]["j"]])) / 2
     from nucleo.detalhe import projecao as P
-    v = ed.des.folhas[2].vistas[0]
+    v = ed.des.folhas[3].vistas[0]
     lx, ly = v.local(*P.ponto_vista("frontal", p))
     ed.ferramentas.ativar("ocultar_barras", v.id)
     ed.ferramentas.clique_papel(v.centro[0] + lx, v.centro[1] + ly)
     assert diag in ed.estado["vistas"][v.id]["ocultas"]
-    assert diag not in ed.des.folhas[2].vistas[0].geo.barras
+    assert diag not in ed.des.folhas[3].vistas[0].geo.barras
 
 
 def test_cota_inteligente_na_folha(j, tmp_path):

@@ -84,15 +84,15 @@ def menu_cena(ed, glob=None, p=None) -> QMenu:
                  lambda: AF.alinhar_vista(ed, d["id"], solta))
         m.addSeparator()
         _add(m, "Apagar vista", lambda: AF.apagar_vista(ed, d["id"]))
-    elif len(sel) == 1 and sel[0].tipo in ("cota", "nota", "balao", "campo"):
+    elif len(sel) == 1 and sel[0].tipo in ("cota", "nota", "balao", "campo", "chamada"):
         it = sel[0]
         rot = {"cota": "Propriedades da cota" if it.dados.get("usuario") else "Texto da cota", "nota": "Editar nota",
-               "balao": None, "campo": "Editar campo"}[it.tipo]
+               "balao": None, "campo": "Editar campo", "chamada": "Editar chamada"}[it.tipo]
         if rot:
             _add(m, rot, lambda: acoes.duplo(ed, it))
         if it.tipo != "campo":
             _add(m, "Apagar", lambda: acoes.ocultar(ed, [it]))
-    elif sel and tipos <= {"cota", "balao", "nota", "vista"}:
+    elif sel and tipos <= {"cota", "balao", "nota", "vista", "chamada"}:
         _add(m, "Apagar", lambda: acoes.ocultar(ed, sel))
     else:
         _inserir(ed, m, p)
