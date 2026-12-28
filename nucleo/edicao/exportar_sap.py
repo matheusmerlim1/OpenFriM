@@ -190,8 +190,8 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
     tab("FRAME LOCAL AXES ASSIGNMENTS 1 - TYPICAL",
         [_linha(Frame=F(f), Angle=float(b["ang"]), AdvanceAxes=False) for f, b in sorted(bs.items()) if b.get("ang")])
     tab("FRAME AUTO MESH ASSIGNMENTS",
-        [_linha(Frame=F(f), AutoMesh=b.get("malha_nos", True) or bool(b.get("malha_div")),
-                AtJoints=b.get("malha_nos", True), AtFrames=False,
+        [_linha(Frame=F(f), AutoMesh=b.get("malha_nos", True) or bool(b.get("malha_div") or b.get("malha_cruz")),
+                AtJoints=b.get("malha_nos", True), AtFrames=bool(b.get("malha_cruz")),     # erros-42: cruzamentos
                 NumSegments=b.get("malha_div", (0, 0))[0], MaxLength=b.get("malha_div", (0, 0))[1], MaxDegrees=0)
          for f, b in sorted(m.barras.items())])
     tab("FRAME PROPERTY MODIFIERS",

@@ -64,7 +64,8 @@ def _cortes(b: dict, f: int, L: float, trecho_max: float, cargas_barra: dict, po
     nb = nas_barras.get(f)
     if nb:
         xs_j = [x for x, _ in meio]
-        meio = [(x, ("P", q)) for x, q in nb if all(abs(x - y) > 1e-3 for y in xs_j)] + meio
+        meio = [(x, q if isinstance(q, tuple) else ("P", q)) for x, q in nb   # ("X", q): cruzamento (erros-42)
+                if all(abs(x - y) > 1e-3 for y in xs_j)] + meio
     for x, _ in meio:                          # malha automática nos nós intermediários (AtJoints)
         cortes = {c for c in cortes if abs(c - x) > 1e-3} | {x}
     cortes = sorted(c for c in cortes if -1e-9 <= c <= L + 1e-9)

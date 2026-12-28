@@ -112,7 +112,8 @@ def _herdar(nova: dict, b: dict):
         nova["jt_off"] = b["jt_off"]
     if b.get("cabo"):                                   # pedaço de cabo continua cabo
         nova["cabo"] = True
-    for k in ("ang", "giro", "mod", "malha_nos", "malha_div", "t"):                 # t: o pedaço fica no mesmo ponto da linha do tempo
+    # t: o pedaço fica no mesmo ponto da linha do tempo; malha_cruz: AtFrames (erros-42)
+    for k in ("ang", "giro", "mod", "malha_nos", "malha_div", "malha_cruz", "t"):
         if k in b:
             nova[k] = dict(b[k]) if k == "mod" else b[k]
 

@@ -156,8 +156,12 @@ def _filho(s2k, saida, codigo, metodo, combo, flamb="", pdelta="", oapi=""):
             from System import Array, String
             m = s.m
             m.SetModelIsLocked(False)
+            from nucleo.leitor_s2k import ler_tabelas            # erros-42: AtFrames do arquivo (cruzamentos)
+            from nucleo.sap.modelo_sap import _sim
+            cruz = {str(r.get("Frame")).removesuffix(".0") for r in ler_tabelas(copia).get(
+                "FRAME AUTO MESH ASSIGNMENTS", []) if _sim(r.get("AtFrames", "No"))}
             for b in list(m.FrameObj.GetNameList(0, Array[String]([]))[2]):
-                m.FrameObj.SetAutoMesh(b, True, True, False, 0, MALHA_MM)
+                m.FrameObj.SetAutoMesh(b, True, True, str(b) in cruz, 0, MALHA_MM)
             if oapi:                                        # erros-25: eixos de nó, cargas locais, links (OAPI)
                 from testes.sap_oapi_extra import aplicar
                 aplicar(s, oapi, T)

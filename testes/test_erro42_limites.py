@@ -51,11 +51,3 @@ def test_leitura_e_gravacao(tmp_path):
     assert len(lim) == 16 and all(x == (None, 15000.0) for x in lim)
     assert not any("dois sentidos" in a for a in m.avisos)
 
-
-def test_aviso_malha_nos_cruzamentos(tmp_path):
-    """AtFrames = Yes na FRAME AUTO MESH ASSIGNMENTS era ignorada sem aviso (o SAP2000 liga as barras que se cruzam)."""
-    from nucleo.sap.leitura import ler_sap
-    p = s2k("nl0", tmp_path)
-    assert not any("AtFrames" in a for a in ler_sap(p).avisos)
-    p.write_text(p.read_text(encoding="utf-8").replace("AtFrames=No", "AtFrames=Yes"), encoding="utf-8")
-    assert any("AtFrames) ignorada em 32 barra(s)" in a for a in ler_sap(p).avisos)

@@ -167,14 +167,11 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
     _ler_offsets(T, barras, rf, fL)
     from nucleo.sap.molas_linha import ler as _ler_molas_linha         # mola de linha (erros-38; antes ignorada)
     _ler_molas_linha(T, barras, rf, fF, fL, aviso)
-    cruz = sum(1 for r in T.get("FRAME AUTO MESH ASSIGNMENTS", []) if _sim(r.get("AutoMesh", "Yes"))
-               and _sim(r.get("AtFrames", "No")))                      # erros-42: era ignorada sem aviso
-    if cruz:
-        aviso(f"malha automática nos cruzamentos com outras barras (AtFrames) ignorada em {cruz} barra(s): barras "
-              "que se cruzam sem nó comum não ficam ligadas aqui (o SAP2000 as liga)")
     for r in T.get("FRAME AUTO MESH ASSIGNMENTS", []):
         if not (_sim(r.get("AutoMesh", "Yes")) and _sim(r.get("AtJoints", "Yes"))):
             barras[rf(r["Frame"])]["malha_nos"] = False
+        if _sim(r.get("AutoMesh", "Yes")) and _sim(r.get("AtFrames", "No")):   # erros-42: nucleo/sap/cruzamentos
+            barras[rf(r["Frame"])]["malha_cruz"] = True
         div = (int(float(r.get("NumSegments", 0) or 0)), float(r.get("MaxLength", 0) or 0) * fL)
         if _sim(r.get("AutoMesh", "Yes")) and (div[0] > 1 or div[1] > 0):   # erros-41: onde o SAP2000 concentra a massa
             barras[rf(r["Frame"])]["malha_div"] = div

@@ -119,6 +119,8 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
                                         lambda a: _tipo_area(m, a))
     from nucleo.casca_config import tolerancia as _tol_casca
     nas_barras = pontos_nas_barras(m, malhas, _tol_casca(m))       # tolerância de união (CASCAS; senão TOL)
+    from nucleo.sap import cruzamentos as CZ                        # erros-42: AtFrames (nó comum no cruzamento)
+    nas_barras, comp = CZ.juntar(nas_barras, _guardado(cache, "cruzamentos", lambda: CZ.cruzamentos(m))), None
     ligados = {b[k] for b in m.barras.values() for k in ("i", "j")} | {j for v in internos.values() for _, j in v}
     from nucleo import links_mola as LM               # link de comprimento nulo com rigidez até o chão: mola
     lks_mola = LM.links(m) if m.links else {}
@@ -238,12 +240,14 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
         for c in cortes[1:-1]:
             j = no_meio.get(c)
             if isinstance(j, tuple):                       # nó da malha de uma chapa sobre a barra
+                comp = comp or CZ.Compartilhados(novo_no)  # cruzamento ("X"): o mesmo nó nas duas barras
                 if tem_desloc:                             # barra fora do eixo: barra rígida até o nó da chapa
                     nos_b.append(novo_no(xi + di + (xj + dj - xi - di) * (c / L)))
-                    barras_mod.append(Barra(len(barras_mod) + 1, novo_no(j[1]), nos_b[-1], sec_rigida, mat_b))
+                    nq = comp.no(j[1]) if j[0] == "X" else novo_no(j[1])
+                    barras_mod.append(Barra(len(barras_mod) + 1, nq, nos_b[-1], sec_rigida, mat_b))
                     rigidas.append(len(barras_mod))
                 else:
-                    nos_b.append(novo_no(j[1]))
+                    nos_b.append(comp.no(j[1]) if j[0] == "X" else novo_no(j[1]))
                 continue
             if j is not None and not tem_desloc:
                 nos_b.append(mj[j])                        # o nó do SAP2000 que está sobre a barra
