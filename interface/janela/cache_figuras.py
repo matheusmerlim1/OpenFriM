@@ -9,15 +9,21 @@ de novo. Sem câmera explícita (a da tela) não guarda.
 Sessão (rodada 29 de tempo): os metadados e os bytes do PNG de cada figura gravada ou lida ficam também na memória
 do processo (até MAX_SESSAO bytes, as mais antigas saem) — a memória seguinte na mesma sessão não abre o .pkl nem o
 .png do cache: arquivos recém-gravados passam pelo antivírus na 1ª leitura (~3 ms cada; galpão de 624 figuras:
-6,8 s). O que vale é o mesmo do disco: a figura só é usada se o .pkl dela ainda existe no cache."""
+6,8 s). O que vale é o mesmo do disco: a figura só é usada se o .pkl dela (ou o pacote) ainda existe no cache.
+
+Pacote (tempo-59, nucleo/pacote_cache): dentro de pacote(j) — o relatório — as figuras novas não viram 2 arquivos
+cada (.pkl + .png) e sim itens de UM arquivo por relatório, com índice: a 2ª geração noutro processo abria 1 892
+arquivos novos, ~4,5 ms cada pelo antivírus (~12 s no andaime do usuário simulado). Os mesmos bytes e metadados."""
 from __future__ import annotations
 
 import pickle
 import threading
 from collections import OrderedDict
+from contextlib import contextmanager
 from pathlib import Path
 
 from nucleo import cache_disco as CD
+from nucleo import pacote_cache as PK
 
 # o que é resultado do último desenho/interação (não muda a figura seguinte) ou da sessão, fora da chave
 VOLATEIS = {"modificado", "desenhando", "_cab_atual", "_cab_auto", "_faixa_atual", "_lim_camera", "_txt_deformacao",
@@ -58,6 +64,42 @@ def _na_sessao(j, ch: str, meta: bytes | None = None, dados: bytes | None = None
                 _, velho = _sessao.popitem(last=False)
                 total -= len(velho[1] or b"")
         return e
+
+
+_pacote: dict = {"esc": None, "pasta": None, "arq": {}}   # escritor do relatório, a pasta dele, chave → PNG da figura
+
+
+def _pasta_fig(j) -> Path | None:
+    p = CD.pasta(getattr(j, "proj", None))
+    return None if p is None else p / "figuras"
+
+
+def _escritor(j):
+    """Escritor do pacote do relatório em curso, se for o da pasta do cache deste projeto."""
+    esc = _pacote["esc"]
+    return esc if esc is not None and _pacote["pasta"] == _pasta_fig(j) else None
+
+
+@contextmanager
+def pacote(j):
+    """Bloco (o relatório) em que as figuras novas vão para um pacote só (nucleo/pacote_cache); no fim, o pacote é
+    fechado depois de todas as gravações em 2º plano. Sem cache ativo, nada muda."""
+    pasta = _pasta_fig(j)
+    if pasta is None or _pacote["esc"] is not None:
+        yield
+        return
+    PK.esquecer(pasta)                                    # pacotes de outros processos desde a última vez
+    _pacote.update(esc=PK.Escritor(pasta, 2), pasta=pasta, arq={})
+    try:
+        yield
+    finally:
+        from nucleo import png_fundo as PF
+        try:
+            PF.esperar()                                  # os PNG ainda sendo comprimidos entram no pacote
+        finally:
+            esc = _pacote["esc"]
+            _pacote.update(esc=None, pasta=None, arq={})
+            esc.fechar()
 
 
 def limpar_sessao() -> None:
@@ -179,11 +221,23 @@ def usar(j, ch: str | None, arq) -> bool:
     CA.terminar()                                         # r41: a figura cujos pixels ainda vêm da GPU vai já
     from nucleo import png_fundo as PF
     PF.esperar(_meta(j, ch))                              # metadados ainda sendo gravados neste lote (r35)
+    esc, pasta = _escritor(j), _pasta_fig(j)
+    if esc is not None and ch in _pacote["arq"]:
+        PF.esperar(_pacote["arq"][ch])                    # o PNG desta figura ainda sendo comprimido (pacote)
     e = _na_sessao(j, ch)
-    if e is not None and e[0] is not None and e[1] is not None and CD.existe(j.proj, "figuras", ch):
+    if e is not None and e[0] is not None and e[1] is not None and (
+            CD.existe(j.proj, "figuras", ch) or (esc is not None and esc.tem(ch)) or PK.tem(pasta, ch)):
         meta, dados = pickle.loads(e[0]), e[1]
         CD.contar(j.proj, "figuras")
         PF.esperar(arq)
+    elif (pk := PK.ler(pasta, ch)) is not None:          # num pacote (tempo-59)
+        try:
+            meta, dados = pickle.loads(pk[0]), pk[1]
+        except (pickle.PickleError, EOFError, AttributeError, ImportError, TypeError, ValueError):
+            return False
+        CD.contar(j.proj, "figuras")
+        PF.esperar(arq)
+        _na_sessao(j, ch, pk[0], dados)
     else:
         meta = CD.ler(j.proj, "figuras", ch)
         png = CD.pasta(j.proj) / "figuras" / f"{ch}.png"
@@ -206,12 +260,18 @@ def ao_gravar(j, ch: str | None):
     """Função que guarda na sessão os bytes do PNG da figura nova (png_fundo.gravar(…, aviso=)); None = não guarda."""
     if ch is None or CD.pasta(j.proj) is None:
         return None
+    esc = _escritor(j)
+    if esc is not None:                                   # pacote: os bytes vão também para ele
+        def aviso(dados):
+            _na_sessao(j, ch, dados=dados)
+            esc.parte(ch, 1, dados)
+        return aviso
     return lambda dados: _na_sessao(j, ch, dados=dados)
 
 
 def destino(j, ch: str | None) -> list:
     """[PNG do cache] onde a figura nova é gravada junto com o arquivo dela (nucleo.png_fundo; [] = não guarda)."""
-    if ch is None or CD.pasta(j.proj) is None:
+    if ch is None or CD.pasta(j.proj) is None or _escritor(j) is not None:   # pacote: sem o .png solto
         return []
     return [CD.pasta(j.proj) / "figuras" / f"{ch}.png"]
 
@@ -226,6 +286,16 @@ def guardar(j, ch: str | None, arq) -> None:
         return
     from nucleo import png_fundo as PF
     meta = {"ultima": dict(j.ultima_imagem), "faixa": getattr(j, "_faixa_fig", None)}
+    esc = _escritor(j)
+    if esc is not None:                                   # pacote (tempo-59): sem o .pkl solto
+        try:
+            m = pickle.dumps(meta, protocol=5)
+        except (pickle.PicklingError, TypeError, AttributeError):
+            return
+        _pacote["arq"][ch] = arq
+        _na_sessao(j, ch, meta=m)
+        esc.parte(ch, 0, m)
+        return
     proj = j.proj                                         # r35: o .pkl vai na thread das gravações (num lote)
     PF.em_fundo(lambda: CD.gravar(proj, "figuras", ch, meta), _meta(j, ch))
     try:
