@@ -142,7 +142,11 @@
   "DXF sem linhas nem textos": "DXF sin líneas ni textos",
   "use um formato de folha (.slddrt) ou modelo de desenho (.drwdot) do SOLIDWORKS": "use un formato de hoja (.slddrt) o plantilla de dibujo (.drwdot) de SOLIDWORKS",
   "o SOLIDWORKS não abriu o arquivo": "SOLIDWORKS no abrió el archivo",
-  "o SOLIDWORKS não salvou o DXF": "SOLIDWORKS no guardó el DXF"
+  "o SOLIDWORKS não salvou o DXF": "SOLIDWORKS no guardó el DXF",
+  "Autobalão": "Globo automático",
+  "Autobalão: um balão por item da lista de corte na vista selecionada (todas as vistas da folha, se nenhuma estiver selecionada)": "Globo automático: un globo por ítem de la lista de corte en la vista seleccionada (todas las vistas de la hoja si no hay ninguna seleccionada)",
+  "PDF sem assinatura": "PDF sin firma",
+  "Salva o PDF com o campo de assinatura em branco, sem pedir a senha": "Guarda el PDF con el campo de firma en blanco, sin pedir la contraseña"
  },
  "modelos": {
   "Detalhamento salvo em DXF: {}": "Detallado guardado en DXF: {0}",

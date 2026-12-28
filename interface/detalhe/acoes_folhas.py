@@ -245,6 +245,29 @@ def restaurar_vistas(ed):
     ed.editar(I.t("Mostrar vistas"), f)
 
 
+def autobalao(ed, vid: str) -> int:
+    """Autobalão do SOLIDWORKS numa vista: um balão por item da lista de corte visível nela, fora da vista e
+    espaçados (os da isométrica automática já existem). → quantos foram postos."""
+    from nucleo.detalhe import baloes as B
+    v = next((v for fo in ed.des.folhas for v in fo.vistas if v.id == vid), None)
+    if v is None:
+        return 0
+    loc = {f: v.local(*p) for f, p in v.geo.meio.items()}
+    hw, hh = v.meia
+    its = [(it.numero, it.chave, it.barras) for it in ed.des.lista.itens]
+    ja = {(b.get("vista"), b.get("barra")) for b in ed.estado["baloes_usuario"]}
+    novos = [b for b in B.automaticos(its, loc, hw, hh) if (vid, b["barra"]) not in ja]
+
+    def f(e):
+        k = 1 + max([int(b.get("id", 0)) for b in e["baloes_usuario"]] + [0])
+        for b in novos:
+            e["baloes_usuario"].append({"id": k, "vista": vid, "barra": b["barra"],
+                                        "pos": [float(b["pos"][0]), float(b["pos"][1])]})
+            k += 1
+    ed.editar(I.t("Autobalão"), f)
+    return len(novos)
+
+
 # ---- cotas do usuário ---------------------------------------------------------------------------------------------
 def nova_cota(ed, vid: str, tipo: str, nos: list, modo: str = "a", lado: float = 10.0, serie: str | None = None):
     def f(e):

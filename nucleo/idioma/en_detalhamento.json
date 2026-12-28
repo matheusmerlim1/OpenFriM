@@ -142,7 +142,11 @@
   "DXF sem linhas nem textos": "DXF without lines or texts",
   "use um formato de folha (.slddrt) ou modelo de desenho (.drwdot) do SOLIDWORKS": "use a SOLIDWORKS sheet format (.slddrt) or drawing template (.drwdot)",
   "o SOLIDWORKS não abriu o arquivo": "SOLIDWORKS did not open the file",
-  "o SOLIDWORKS não salvou o DXF": "SOLIDWORKS did not save the DXF"
+  "o SOLIDWORKS não salvou o DXF": "SOLIDWORKS did not save the DXF",
+  "Autobalão": "Auto balloon",
+  "Autobalão: um balão por item da lista de corte na vista selecionada (todas as vistas da folha, se nenhuma estiver selecionada)": "Auto balloon: one balloon per cut-list item in the selected view (all views of the sheet if none is selected)",
+  "PDF sem assinatura": "PDF without signature",
+  "Salva o PDF com o campo de assinatura em branco, sem pedir a senha": "Saves the PDF with the signature field blank, without asking for the password"
  },
  "modelos": {
   "Detalhamento salvo em DXF: {}": "Detailing saved as DXF: {0}",

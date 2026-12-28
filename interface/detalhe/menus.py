@@ -75,6 +75,7 @@ def menu_cena(ed, glob=None, p=None) -> QMenu:
             _add(m, "Vista projetada", lambda: ed.ferramentas.ativar("projetada", d["id"]))
         _add(m, "Cota inteligente", lambda: ed.ferramentas.ativar("cota"))
         _add(m, "Ocultar barras", lambda: ed.ferramentas.ativar("ocultar_barras", d["id"]))
+        _add(m, "Autobalão", lambda: AF.autobalao(ed, d["id"]))
         e = ed.estado["vistas"].get(d["id"]) or {}
         _add(m, "Mostrar barras ocultas", lambda: AF.mostrar_barras(ed, d["id"]), bool(e.get("ocultas")))
         if d.get("pai"):

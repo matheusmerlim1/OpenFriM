@@ -125,6 +125,16 @@ def exportar_dxf(j, arquivo: str | None = None):
     return r
 
 
+def _autobalao(ed):
+    from interface.detalhe import acoes_folhas as AF
+    sel = [it.dados["id"] for it in ed.selecionados() if it.tipo == "vista"]
+    vs = sel or [v.id for v in ed.des.folhas[ed.k].vistas if v.id != "iso"]
+    ed.pilha.beginMacro(I.t("Autobalão"))
+    for vid in vs:
+        AF.autobalao(ed, vid)
+    ed.pilha.endMacro()
+
+
 def _ferr(j, nome, arg=None):
     return lambda: _no_editor(j, lambda ed: ed.ferramentas.ativar(nome, arg))
 
@@ -179,7 +189,10 @@ def aba_detalhamento(j, cm, c):
                "diagonal = alinhada); o mesmo nó 2× = elevação — mede o modelo e acompanha as mudanças"), cts)
     p.grande(c("cota", "Balão", _ferr(j, "balao"),
                "Balão: clique numa barra de uma vista — o número é o do item da lista de corte daquela barra "
-               "(arraste para mover; Delete apaga)"))
+               "(arraste para mover; Delete apaga)"),
+             [c("cota", "Autobalão", lambda: _no_editor(j, _autobalao),
+                "Autobalão: um balão por item da lista de corte na vista selecionada (todas as vistas da folha, "
+                "se nenhuma estiver selecionada)")])
     p.grande(c("cota", "Nota", _ferr(j, "nota"),
                "Nota de texto: clique onde ela vai e escreva (duplo clique edita; arraste para mover)"))
     p.separador()
@@ -193,7 +206,9 @@ def aba_detalhamento(j, cm, c):
                 "Mostra de novo as cotas, os balões e as vistas automáticas apagados")])
     p.separador()
     p.grande(c("tabela", "Exportar PDF", lambda: exportar_pdf(j),
-               "Salva todas as folhas num PDF (vetorial); a senha da assinatura é opcional"))
+               "Salva todas as folhas num PDF (vetorial); a senha da assinatura é opcional"),
+             [c("tabela", "PDF sem assinatura", lambda: exportar_pdf(j, pedir_senha=lambda: None),
+                "Salva o PDF com o campo de assinatura em branco, sem pedir a senha")])
     p.grande(c("tabela", "Exportar DXF", lambda: exportar_dxf(j),
                "Salva as folhas num DXF (mm; camadas moldura, carimbo, vistas, cotas, balões, tabela, texto)"))
     cm.abas.currentChanged.connect(lambda _k: entrar(j) if cm.atual() == TITULO else sair(j))

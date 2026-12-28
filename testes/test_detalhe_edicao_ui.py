@@ -176,3 +176,16 @@ def test_esc_cancela_ferramenta(j, tmp_path):
     assert ed.vista.ferramenta == "cota"
     ed._tecla(Qt.Key_Escape)
     assert ed.ferramentas.ativa is None and ed.vista.ferramenta is None
+
+
+def test_autobalao_na_vista_e_pdf_sem_assinatura(j, tmp_path):
+    from interface.detalhe import aba as A
+    ed = _U._abrir(j, tmp_path)
+    ed.mostrar_folha(1)
+    n = AF.autobalao(ed, "frontal")
+    bs = [b for b in ed.estado["baloes_usuario"] if b["vista"] == "frontal"]
+    assert n == len(bs) > 0 and AF.autobalao(ed, "frontal") == 0          # 2ª vez: nada repetido
+    nums = {it.dados["numero"] for k, it in ed.cena.itens.items() if k.startswith("balao:u:")}
+    assert None not in nums and nums <= {it.numero for it in ed.des.lista.itens}
+    r = A.exportar_pdf(j, str(tmp_path / "s.pdf"), pedir_senha=lambda: None)
+    assert os.path.getsize(r) > 1000
