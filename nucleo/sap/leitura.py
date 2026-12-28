@@ -257,15 +257,18 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
             aviso("recalque em grau de liberdade sem apoio ignorado (no SAP2000 ele só age em apoio ou mola)")
         if np.any(U):
             m.padroes[r["LoadPat"]].recalques.append((j, U))
+    from nucleo.sap.temperatura_sap import fator_padrao as _fjp        # erros-39: com joint pattern (média)
+    from nucleo.sap.pressao_area import padroes_nos
+    jp = padroes_nos(T, rj)
     for r in T.get("FRAME LOADS - STRAIN", []):
         comp = str(r.get("Component", "Strain11"))
-        if comp != "Strain11" or str(r.get("JtPattern", "None")) not in ("None", ""):
-            aviso(f"deformação imposta '{comp}'{' com joint pattern' if comp == 'Strain11' else ''} ignorada "
-                  "(só a axial uniforme, Strain11, é lida)")
+        if comp != "Strain11":
+            aviso(f"deformação imposta '{comp}' ignorada (só a axial, Strain11, é lida)")
             continue
-        m.padroes[r["LoadPat"]].deformacoes.append((rf(r["Frame"]), float(r.get("Strain", 0.0) or 0.0)))
+        f = rf(r["Frame"])
+        m.padroes[r["LoadPat"]].deformacoes.append((f, float(r.get("Strain", 0.0) or 0.0) * _fjp(m, jp, f, r)))
     from nucleo.sap.temperatura_sap import ler as _ler_temperatura      # ΔT uniforme → α·ΔT (erros-15)
-    _ler_temperatura(m, T, rf, aviso, fL)
+    _ler_temperatura(m, T, rf, aviso, fL, jp)
     from nucleo.so_tracao import limites_alheios           # cabos/lingas do programa: gravados por ele (22/dez)
     if limites_alheios(T):
         aviso("limites de tração/compressão de barra só valem em caso não linear no SAP2000 — nos casos lineares "

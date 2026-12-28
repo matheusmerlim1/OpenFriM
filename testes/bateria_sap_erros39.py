@@ -23,7 +23,8 @@ engastado, PA = 300 kN para baixo e PB = 10 kN em X no topo; C1 = 1 × o caso do
 - "estagios": CS com estágios (1: Add ALL + PA; 2: PB), sem não linearidade geométrica; "estagios_pd": com P-Δ.
 Carga uniforme nas eixos locais/projetada (AreaObj.SetLoadUniform): "ul3" 5 kPa em 3 local na placa horizontal;
 "ul1_incl" 2 N/mm² em 1 local na inclinada (no plano) com ângulo de 20° nas áreas; "ul_gproj_incl" 5 kPa Gravity
-projetada na inclinada. Valores em erros39_sap.json.
+projetada na inclinada. "temp_jp" / "def_jp": o pórtico plano do erros-7 (sem as cargas dele) com ΔT = 30 °C /
+deformação axial 5e-4 × padrão de nós (1; 0,5; 2; 3 nos nós) nas 3 barras. Valores em erros39_sap.json.
 
     python -P -m testes.bateria_sap_erros39 <saida.json> [caso,…]    (uma instância do SAP2000 por vez)"""
 from __future__ import annotations
@@ -176,12 +177,44 @@ def _rodar_nl(nome: str) -> dict:
     return out
 
 
+PADRAO_PORTICO = (1.0, 0.5, 2.0, 3.0)
+
+
+def portico_jp():
+    """O pórtico plano (testes/bateria_sap_modelos.portico_plano) só com o peso próprio no DEAD."""
+    from testes.bateria_sap_modelos import portico_plano
+    m = portico_plano()
+    m.padroes["P"].barras.clear()
+    m.padroes["P"].nos.clear()
+    return m
+
+
+def _rodar_temp(nome: str) -> dict:
+    from nucleo.edicao.exportar_sap import escrever_s2k
+    from testes.bateria_sap_erros37 import _tabelas_runner
+    from testes.sap_rodar_norma import rodar
+    m = portico_jp()
+    jp = {str(m.nome_junta(j)): v for j, v in zip(sorted(m.juntas), PADRAO_PORTICO)}
+    tipo, v = ("temp", 30.0) if nome == "temp_jp" else ("strain", 5e-4)
+    ops = {"padrao_nos": {"JP1": jp}, "temp_barra": [[str(m.nome_barra(f)), "P", tipo, v, "JP1"] for f in m.barras]}
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        Tb = rodar(escrever_s2k(m, t / "s.$2k", limpo=True), t / "out.json", "nenhum", "ASD", "C1",
+                   oapi=json.dumps(ops))
+    out = _tabelas_runner(Tb, ["C1"])["C1"]
+    out["tabelas"] = Tb.get("TEMP_TAB")
+    out["forcas"] = [x for x in Tb.get("FORCAS", []) if x.get("OutputCase") == "C1"]
+    return out
+
+
 ITEM_LIM = 25                      # item da SetPreference do limite de razão (SRatioLimit; medido: 0,95 no 25)
 
 
 def _rodar(nome: str) -> dict:
     if nome in NL:
         return _rodar_nl(nome)
+    if nome in ("temp_jp", "def_jp"):
+        return _rodar_temp(nome)
     if nome.startswith("auto_lim_"):
         return _rodar_auto(nome)
     from nucleo.edicao.exportar_sap import escrever_s2k

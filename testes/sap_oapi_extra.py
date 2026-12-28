@@ -44,6 +44,8 @@ JSON de operações (N, mm, graus):
                                                       erros-39: Joint Pattern)
    "pressao_area": [["área", "padrão", face, valor, "padrão de nós"|""]]   AreaObj.SetLoadSurfacePressure (erros-39;
                                                       face −1 base, −2 topo, 1… bordas) → T["PRESSAO_TAB"]
+   "temp_barra": [["barra", "padrão", "temp"|"strain", valor, "padrão de nós"|""]]   FrameObj.SetLoadTemperature
+                                                      / SetLoadStrain (DOF 1) com Joint Pattern (erros-39)
    "unif_area": [["área", "padrão", valor, dir 1–11, "Local"|"Global"]]   AreaObj.SetLoadUniform (erros-39) →
                                                       T["PRESSAO_TAB"] também
    "casos_nl": [{"nome", "tipo": "nl"|"lin"|"estagios", "cargas": [[padrão, fator]], "inicial": "caso"|"",
@@ -233,6 +235,17 @@ def _pressao(s, ops: dict, T: dict) -> None:
         r = m.AreaObj.SetLoadSurfacePressure(str(a), str(pat), int(face), float(v), str(pn or ""), False,
                                              s.S.eItemType.Objects)
         _ok(r[0] if isinstance(r, tuple) else r, "AreaObj.SetLoadSurfacePressure")
+    for f, pat, tipo, v, pn in ops.get("temp_barra") or []:
+        if tipo == "temp":
+            r = m.FrameObj.SetLoadTemperature(str(f), str(pat), 1, float(v), str(pn or ""), False,
+                                              s.S.eItemType.Objects)
+        else:
+            r = m.FrameObj.SetLoadStrain(str(f), str(pat), 1, float(v), False, str(pn or ""), s.S.eItemType.Objects)
+        _ok(r[0] if isinstance(r, tuple) else r, "FrameObj.SetLoad" + tipo)
+    if ops.get("temp_barra"):
+        s._mapa = None
+        T["TEMP_TAB"] = {k: s.tabela(k) for k in ("FRAME LOADS - TEMPERATURE", "FRAME LOADS - STRAIN",
+                                                  "JOINT PATTERN ASSIGNMENTS")}
     for a, pat, v, d, cs in ops.get("unif_area") or []:
         r = m.AreaObj.SetLoadUniform(str(a), str(pat), float(v), int(d), False, str(cs), s.S.eItemType.Objects)
         _ok(r[0] if isinstance(r, tuple) else r, "AreaObj.SetLoadUniform")
