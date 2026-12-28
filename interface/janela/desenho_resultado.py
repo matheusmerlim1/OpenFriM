@@ -194,8 +194,8 @@ class DesenhoResultadoMixin(DesenhoModeloMixin):
                 fs_leg = int(est.tam_fonte) or self._fonte()
                 alvo = malha
                 if diag_geral:
-                    from nucleo.diagrama import diagrama_elementos
-                    Pd, Fd, Vd = diagrama_elementos(self.proj.sap, pts, g["elementos"], escalares, g["barra"], tam)
+                    from interface.janela.diagrama_vista import diagrama    # r60: geometria guardada
+                    Pd, Fd, Vd = diagrama(self, pts, g, escalares, tam)
                     pl.add_mesh(malha, color=self._cores()["texto"], line_width=2, pickable=True)
                     if len(Fd):
                         alvo = pv.PolyData(Pd, faces=Fd)

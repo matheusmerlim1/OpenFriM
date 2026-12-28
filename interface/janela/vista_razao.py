@@ -26,21 +26,38 @@ def _rgb(valores) -> np.ndarray:
     return cores[inv.reshape(-1)]
 
 
+def _memo(j, nome, objs, vals, fazer):
+    """Tempo r60: contas da razão guardadas por versão do modelo (interface.janela.versao_modelo.memo_varios) para
+    os mesmos objetos (modelo, geometria, verificação) — trocar a combinação ou selecionar uma barra na vista Razão
+    não as refaz (andaime de 11 mil barras: ~200 ms por troca)."""
+    from interface.janela.versao_modelo import memo_varios
+    return memo_varios(j, nome, objs, vals, fazer, 4)
+
+
 def desenhar_razao(j, pl, combo, pts, g, pts_s, elem_s, fs, tam, rot_p, rot_t) -> tuple[str, bool]:
     """Desenha a razão da norma; devolve (cabeçalho, se os perfis 3D foram desenhados)."""
     aisc = j.aisc
-    raz_e = np.array([aisc.get(f, {}).get("razao", 0.0) for f in g["barra"]])
+
+    def cores():
+        r = np.array([aisc.get(f, {}).get("razao", 0.0) for f in g["barra"]])
+        return r, _rgb(r)
+    gk = (g["barra"].tobytes(), g["elementos"].tobytes(), pts.tobytes())     # geometria() devolve cópias: pelo valor
+    raz_e, rgb_e = _memo(j, "razao_cores", (j.proj.sap, aisc), gk[:1], cores)
     malha = j._linhas(pts, g["elementos"])
     malha.cell_data["barra"] = g["barra"]
-    malha.cell_data["cor"] = _rgb(raz_e)
+    malha.cell_data["cor"] = rgb_e.copy()
     solidos = None
     if j.ac_diagrama.isChecked():                       # razão como diagrama (faixa com as cores do SAP)
-        from nucleo.diagrama import diagrama_elementos
-        Pd, Fd, Vd = diagrama_elementos(j.proj.sap, pts, g["elementos"], raz_e, g["barra"], tam)
+        from interface.janela.diagrama_vista import diagrama
+
+        def diag():
+            P, F, V = diagrama(j, pts, g, raz_e, tam)
+            return P, F, V, _rgb(V)
+        Pd, Fd, Vd, rgb_d = _memo(j, "razao_diagrama", (j.proj.sap, aisc), gk + (tam,), diag)
         pl.add_mesh(malha, color=j._cores()["texto"], line_width=2, pickable=True)
         if len(Fd):
-            dg = pv.PolyData(Pd, faces=Fd)
-            dg.point_data["cor"] = _rgb(Vd)
+            dg = pv.PolyData(Pd.copy(), faces=Fd.copy())
+            dg.point_data["cor"] = rgb_d.copy()
             pl.add_mesh(dg, scalars="cor", rgb=True, opacity=0.9, pickable=False, name="diagrama")
     else:
         if j.ck_perfis_res.isChecked():
@@ -70,12 +87,15 @@ def desenhar_razao(j, pl, combo, pts, g, pts_s, elem_s, fs, tam, rot_p, rot_t) -
                 rot_p.append(pos[f])
                 rot_t.append(f"{f}: {IV.texto(r, 2, fmt)}")
     elif j.ck_valores.isChecked():
-        meio = pts_s[elem_s].mean(axis=1)
-        raz = np.array([aisc.get(f, {}).get("razao", 0.0) for f in fs])
-        for k in j._espalhar(meio, raz, 0.035 * tam):
-            rot_p.append(meio[k])
-            rot_t.append(IV.texto(raz[k], 2, fmt) if raz[k] >= 0.005 else "0")
-    f_pior, pior = max(aisc.items(), key=lambda kv: kv[1]["razao"])
+        def valores():
+            meio = pts_s[elem_s].mean(axis=1)
+            raz = np.array([aisc.get(f, {}).get("razao", 0.0) for f in fs])
+            ks = j._espalhar(meio, raz, 0.035 * tam)
+            return [meio[k] for k in ks], [IV.texto(raz[k], 2, fmt) if raz[k] >= 0.005 else "0" for k in ks]
+        vp, vt = _memo(j, "razao_valores", (j.proj.sap, pts_s, elem_s, fs, aisc), (tam,), valores)
+        rot_p.extend(vp)
+        rot_t.extend(vt)
+    f_pior, pior = _memo(j, "razao_pior", (aisc,), (), lambda: max(aisc.items(), key=lambda kv: kv[1]["razao"]))
     cab = (f"Razão {pior.get('norma', 'AISC 360-16')} ({pior['metodo']}) — envoltória de "
            f"{len(j.proj.combos_aco())} combinação(ões); máxima {IV.texto(pior, 2, fmt)} na barra {f_pior}")
     return cab, solidos is not None

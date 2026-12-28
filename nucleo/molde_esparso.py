@@ -45,8 +45,14 @@ def molde(A, operacao):
     T = operacao(marca)
     origem = T.data.astype(np.int64) - 1
     if T.nnz > n or not np.array_equal(T.data, origem + 1.0) or origem.min(initial=0) < 0 or \
-            np.unique(origem).size != T.nnz:
+            origem.max(initial=-1) >= n:
         return None
+    visto = np.zeros(n, bool)                # r60: todos distintos sem np.unique (o de hash do numpy 2: 1,6 s
+    visto[origem] = True                     # em 5 milhões de termos; isto ~10 ms)
+    if int(np.count_nonzero(visto)) != T.nnz:
+        return None
+    if n < 2 ** 31:                          # r60: metade da memória do molde (os mesmos índices)
+        origem = origem.astype(np.int32)
     return T.indptr.copy(), T.indices.copy(), origem, T.shape, T.__class__
 
 
@@ -60,7 +66,9 @@ class Moldes:
         self._trava = threading.Lock()
 
     def guardavel(self, A) -> bool:
-        return self.guardar > 0 and A.format in ("csr", "csc") and 0 < A.nnz <= self.max_termos
+        if not (self.guardar > 0 and A.format in ("csr", "csc") and 0 < A.nnz):
+            return False
+        return A.nnz <= self.max_termos or A.nnz <= _termos_memoria()
 
     def achar(self, A, extra: bytes = b""):
         with self._trava:
@@ -84,6 +92,21 @@ class Moldes:
     def limpar(self) -> None:
         with self._trava:
             self.itens.clear()
+
+
+BYTES_TERMO = 24             # por termo guardado: índices do padrão (4) + os do resultado (4) + origem (4), × 2 padrões
+FRACAO_ORCAMENTO = 0.1       # r60: acima de max_termos, guarda se os moldes cabem em 10 % do orçamento de memória
+
+
+def _termos_memoria() -> float:
+    """Termos que cabem em FRACAO_ORCAMENTO do orçamento de memória (paralelo.orcamento_mb: 1/6 da RAM livre) —
+    r60: o andaime de 11 mil barras (253 mil GDL, 5,1 milhões de termos) ficava sem molde pelo teto fixo de 4 milhões
+    e pagava a ordem e as indexações (~0,4 s) em cada iteração da 2ª ordem."""
+    from . import paralelo as PA
+    try:
+        return PA.orcamento_mb() * 2 ** 20 * FRACAO_ORCAMENTO / BYTES_TERMO
+    except Exception:  # noqa: BLE001 — sem a medida: só o teto fixo
+        return 0.0
 
 
 def aplicar(A, m):
