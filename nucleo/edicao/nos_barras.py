@@ -268,8 +268,21 @@ def importar_linhas(m: ModeloSAP, linhas, secao: str, tol: float = 1.0) -> list[
     return novas
 
 
+_NOMES_DIRECAO: dict = {}      # (x, y, z) → nome (ou None: sem nome) — tempo-58
+
+
 def direcao_nome(v) -> str:
-    for k, d in DIRECOES.items():
-        if np.allclose(d, v):
-            return k
-    raise ValueError(f"direção {v} sem nome no SAP2000")
+    """Nome do SAP2000 da direção (np.allclose com cada uma de DIRECOES). tempo-58: guardado por (x, y, z) — o
+    allclose custava ~0,15 ms e cada carga de barra pedia o nome ao salvar e ao desenhar a árvore."""
+    try:
+        ch = tuple(float(x) for x in v)
+    except (TypeError, ValueError):
+        ch = None
+    k = _NOMES_DIRECAO.get(ch, False) if ch is not None and len(ch) == 3 else False
+    if k is False:
+        k = next((n for n, d in DIRECOES.items() if np.allclose(d, v)), None)
+        if ch is not None and len(ch) == 3 and len(_NOMES_DIRECAO) < 4096:
+            _NOMES_DIRECAO[ch] = k
+    if k is None:
+        raise ValueError(f"direção {v} sem nome no SAP2000")
+    return k

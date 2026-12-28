@@ -31,7 +31,20 @@ def _v(x) -> str:
 
 
 def _linha(**kw) -> str:
-    return "   " + "   ".join(f"{k}={_v(v)}" for k, v in kw.items())
+    """Uma linha da tabela. tempo-58: float/int/str simples formatados aqui mesmo (o texto de _v; ~400 mil campos
+    ao salvar o andaime de 11 mil barras), o resto por _v."""
+    p = []
+    for k, x in kw.items():
+        t = type(x)
+        if t is float:
+            p.append(f"{k}={x:.10g}")
+        elif t is int:
+            p.append(f"{k}={x}")
+        elif t is str and x and " " not in x:
+            p.append(f"{k}={x}")
+        else:
+            p.append(f"{k}={_v(x)}")
+    return "   " + "   ".join(p)
 
 
 
