@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from nucleo.equacao_word import bloco
 from nucleo.memoria_calculo.docx_rapido import (  # noqa: F401
-    corpo_rapido, ids_rapidos, imagens_rapidas, largura_rapida, rels_rapidas)
+    corpo_rapido, figuras_rapidas, ids_rapidos, imagens_rapidas, largura_rapida, rels_rapidas)
 from nucleo.memoria_calculo.tabela_layout import (
     _cabecalho_repetido, _fixar_larguras, _sem_quebra, _tabela_inteira, fonte_para_dividir, larguras_conteudo,
     LINHAS_CURTA, LINHAS_DUPLA_FOLHA, ordenar)
@@ -26,6 +26,7 @@ class _Doc:
         rels_rapidas(self.d)
         largura_rapida(self.d)
         corpo_rapido(self.d)
+        figuras_rapidas(self.d)                        # tempo-58: XML da figura de um molde
         st = self.d.styles["Normal"]
         st.font.name = fm["fonte"]
         st.font.size = Pt(float(fm["fonte_tam"]))
@@ -266,7 +267,8 @@ def imagens_analise(doc: _Doc, a: dict):
     from docx.enum.text import WD_ALIGN_PARAGRAPH
     from docx.shared import Cm, Pt
     from nucleo.pptx_analises import legenda_da_analise
-    vistas = [(n, arq) for n, arq in a.get("vistas", []) if arq and Path(arq).exists()]
+    from nucleo.estado_arquivo import existe
+    vistas = [(n, arq) for n, arq in a.get("vistas", []) if arq and existe(arq)]
     if not vistas:
         return
     doc.titulo(a["titulo"], 2)

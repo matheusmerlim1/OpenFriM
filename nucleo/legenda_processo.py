@@ -81,8 +81,11 @@ def antecipadas(n_analises: int):
         yield True
     finally:
         with _trava:
+            th = _estado.get("th")
             _estado.clear()
         ex.shutdown(wait=True, cancel_futures=True)
+        if th is not None:
+            th.shutdown(wait=True)
 
 
 def _abrir():
@@ -120,7 +123,12 @@ def antecipar(leg: dict | None, altura_px: int = ALTURA_PX, destino=None) -> Non
     from . import legenda_cache as LC
     from .idioma import atual
     ch = LC.chave(leg, altura_px)
-    if ch is None or ch in _estado.get("fut", {}) or LC.ler(ch) is not None:
+    if ch is None:
+        return
+    pend = _estado.get("fut", {}).get(ch)
+    if pend is not None or LC.ler(ch) is not None:
+        if destino is not None:                       # a mesma escala de outra análise: o arquivo dela também
+            _copiar(ch, destino, pend)
         return
     destinos = [str(d) for d in (destino, LC.arquivo(ch)) if d is not None]
     with _trava:
@@ -133,6 +141,50 @@ def antecipar(leg: dict | None, altura_px: int = ALTURA_PX, destino=None) -> Non
             return
         _estado["fut"][ch] = f
     f.add_done_callback(lambda f, ch=ch, destino=destino: _pronta(ch, destino, f))
+
+
+def _copiar(ch: str, destino, pend) -> None:
+    """Grava a escala `ch` também em `destino` numa thread (tempo-58: a mesma escala de outra análise era gravada
+    pelo Word, ~2 ms cada — 224 no andaime): espera a do trabalhador (pend) ou a pega do cache; os bytes vão ao
+    png_fundo (legenda_png a acha gravada). esperar_copia(destino) espera por ela."""
+    k = _norm(destino)
+    with _trava:
+        if "ex" not in _estado or k in _estado.setdefault("copias", {}):
+            return
+        th = _estado.get("th")
+        if th is None:
+            from concurrent.futures import ThreadPoolExecutor
+            th = _estado["th"] = ThreadPoolExecutor(1, thread_name_prefix="escala_copia")
+        _estado["copias"][k] = th.submit(_gravar_copia, ch, str(destino), pend)
+
+
+def _gravar_copia(ch: str, destino: str, pend) -> None:
+    from pathlib import Path
+    from . import legenda_cache as LC
+    from .png_fundo import _escrever, guardar_bytes
+    dados = None
+    if pend is not None:
+        try:
+            dados = pend.result(timeout=ESPERA_S)[0]
+        except Exception:  # noqa: BLE001 — cancelada, demorou ou falhou: o Word grava, como antes
+            return
+    dados = dados if isinstance(dados, bytes) else LC.ler(ch)
+    if dados is not None:
+        _escrever(dados, Path(destino))
+        guardar_bytes(destino, dados)
+
+
+def esperar_copia(destino) -> None:
+    """Espera a cópia da escala para `destino` (se mandada); erro: nada (quem chama grava)."""
+    if not _estado:
+        return
+    with _trava:
+        f = _estado.get("copias", {}).pop(_norm(destino), None)
+    if f is not None:
+        try:
+            f.result(timeout=2 * ESPERA_S)
+        except Exception:  # noqa: BLE001
+            pass
 
 
 def _pronta(ch: str, destino, f) -> None:

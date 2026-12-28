@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import os
 import threading
-from pathlib import Path
 
 LARGURA_LEGENDA = 130          # a escala de cores à direita (gerar_smath: lateral=(leg, 130))
 COLUNAS = 2
@@ -46,6 +45,7 @@ def medidas(dados: bytes, larg: int) -> tuple[int, int]:
 def antecipar(analises: list[dict] | None) -> int:
     """Manda às threads as fotos das análises (até 4 por análise) cujos bytes o png_fundo guarda; devolve quantas."""
     from nucleo import paralelo as PA
+    from nucleo.estado_arquivo import existe
     from nucleo.png_fundo import tomar
     from .relatorio import MAX_THREADS_FIGURA, MB_FIGURA, _figura_b64
     if not analises or _estado:
@@ -58,7 +58,7 @@ def antecipar(analises: list[dict] | None) -> int:
     fut: dict = {}
     for a in analises:
         larg = largura_vista(bool(a.get("legenda")))
-        for _, arq in [v for v in a.get("vistas", []) if v[1] and Path(v[1]).exists()][:4]:
+        for _, arq in [v for v in a.get("vistas", []) if v[1] and existe(v[1])][:4]:
             ch = _chave(arq, larg)
             dados = None if ch in fut else tomar(arq)  # dentro de manter(): não solta os bytes
             if dados:

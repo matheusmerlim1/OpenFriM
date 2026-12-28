@@ -8,7 +8,6 @@ from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QTabWidget, QVBoxL
 
 from nucleo.conversor_sap import expandir
 from nucleo.normas.instavel import ROTULO
-from nucleo.saida_sap import envoltoria_barras
 from interface.tabela_resultados import TabelaResultados
 
 _Tab = TabelaResultados                                  # nome antigo da tabela (testes, 17/dez)
@@ -51,6 +50,24 @@ def cargas_combinacao(m, combo: str) -> tuple[dict, dict, dict, list[str]]:
         for j, v in p.nos:
             nos[j] = nos.get(j, np.zeros(6)) + f * np.asarray(v, float)
     return dist, pont, nos, pp
+
+
+def _normas(lin: list, a: int, destino: int) -> None:
+    """lin[k][destino] = ‖lin[k][a:a+3]‖ de todas as linhas numa conta (tempo-58: np.linalg.norm linha a linha era
+    ~1/4 do painel no andaime); norm(axis=1) dá os mesmos bits que a de cada vetor (teste)."""
+    if lin:
+        n = np.linalg.norm(np.array([x[a:a + 3] for x in lin], float), axis=1).tolist()
+        for x, v in zip(lin, n):
+            x[destino] = v
+
+
+def _comprimentos(m, lin: list) -> None:
+    """Coluna L (mm, arredondada) de cada barra das linhas, numa conta (como _normas)."""
+    if lin:
+        J, B = m.juntas, m.barras
+        d = np.array([J[B[x[0]]["j"]] for x in lin], float) - np.array([J[B[x[0]]["i"]] for x in lin], float)
+        for x, v in zip(lin, np.linalg.norm(d, axis=1).tolist()):
+            x[2] = round(v)
 
 
 def _grande(proj) -> bool:
@@ -163,12 +180,13 @@ class PainelResultados(QWidget):
                 continue
             u = [d["U1"], d["U2"], d["U3"]]
             reac = [r[k] for k in ("F1", "F2", "F3", "M1", "M2", "M3")] if r else [""] * 6
-            lin.append([j, *u, float(np.linalg.norm(u)), d["R1"], d["R2"], d["R3"], *reac, carga])
+            lin.append([j, *u, 0.0, d["R1"], d["R2"], d["R3"], *reac, carga])
+        _normas(lin, 1, 4)                                    # |U| de todas numa conta (tempo-58)
         _, cols, lin = converter_tabela(("", COL_NOS, lin), opc)
         self.t_nos.setHorizontalHeaderLabels(cols)
         self.t_nos.preencher(lin)
 
-        env = {f: e for (f, _), e in envoltoria_barras(proj.esforcos(rod, passo)).items()}
+        env = {f: e for (f, _), e in proj.envoltoria_leitura(rod, passo).items()}   # guardada (tempo-58)
         aisc = aisc or {}
         lin = []
         for f in sorted(m.barras):
@@ -177,11 +195,11 @@ class PainelResultados(QWidget):
             qp = _vetor(pont[f], ff) if f in pont else ""
             if so and not qd and not qp:
                 continue
-            L = float(np.linalg.norm(m.juntas[b["j"]] - m.juntas[b["i"]]))
             e = env.get(f, {})
             raz = (aisc[f]["razao"] if not aisc[f].get("erro") else ROTULO) if f in aisc else ""
-            lin.append([f, b["secao"], round(L), qd, qp, *[e.get(k, 0.0) for k in ("P", "V2", "V3", "T", "M2", "M3")],
+            lin.append([f, b["secao"], 0, qd, qp, *[e.get(k, 0.0) for k in ("P", "V2", "V3", "T", "M2", "M3")],
                         raz])
+        _comprimentos(m, lin)
         ir = COL_BARRAS.index("Razão")
         _, cols, lin = converter_tabela(("", COL_BARRAS, lin), opc)
         self.t_barras.setHorizontalHeaderLabels(cols)

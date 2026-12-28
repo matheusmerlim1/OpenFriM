@@ -200,8 +200,8 @@ class DesenhoResultadoMixin(DesenhoModeloMixin):
                     if len(Fd):
                         alvo = pv.PolyData(Pd, faces=Fd)
                         alvo.point_data[titulo] = Vd
-                        pl.add_mesh(alvo.extract_feature_edges(boundary_edges=True, feature_edges=False,
-                                                               manifold_edges=False, non_manifold_edges=False),
+                        from interface.janela.cascas import borda_diagrama     # tempo-58: sem o VTK
+                        pl.add_mesh(borda_diagrama(Pd, Fd, Vd, titulo),
                                     color="#37474f", line_width=1, pickable=False, name="diagrama_contorno")
                     cab += " — diagrama"
                 if solidos is not None:

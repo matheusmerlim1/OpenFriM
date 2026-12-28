@@ -36,6 +36,19 @@ def _chave_ordem(v):
     return (0 if v == "" else 2, 0, v)
 
 
+def _ordem_crescente(linhas: list, coluna: int, desc: bool) -> list[int] | None:
+    """Coluna de inteiros distintos já em ordem crescente (as linhas vêm por nº de nó/barra): a ordem do sort é a
+    própria ou a inversa (chaves distintas: o mesmo resultado do sort estável) — tempo-58, sem a chave de cada linha
+    a cada troca de combinação. None = ordenar de verdade."""
+    ant = None
+    for x in linhas:
+        v = x[coluna]
+        if type(v) is not int or (ant is not None and v <= ant):
+            return None
+        ant = v
+    return list(range(len(linhas) - 1, -1, -1)) if desc else list(range(len(linhas)))
+
+
 class _Modelo(QAbstractTableModel):
     def __init__(self, tabela, colunas):
         super().__init__(tabela)
@@ -69,7 +82,11 @@ class _Modelo(QAbstractTableModel):
         if not 0 <= coluna < len(self.colunas):
             return
         self.layoutAboutToBeChanged.emit()
-        self.ordem.sort(key=lambda i: _chave_ordem(valor_celula(self.linhas[i][coluna])), reverse=ordem == _DESC)
+        rapida = _ordem_crescente(self.linhas, coluna, ordem == _DESC)
+        if rapida is not None:
+            self.ordem = rapida
+        else:
+            self.ordem.sort(key=lambda i: _chave_ordem(valor_celula(self.linhas[i][coluna])), reverse=ordem == _DESC)
         self.layoutChanged.emit()
 
 

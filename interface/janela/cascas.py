@@ -177,10 +177,20 @@ class CascasMixin:
         og = self.grafico
         gr = grandeza_do_componente(comp)
         un = og.unidade(gr)
-        P, F, V, ext = diagrama(self.proj.sap, self.proj.esforcos(rod, passo), comp, tam)
-        fator_un = float(og.converter(np.array([1.0]), gr)[0]) if len(V) else 1.0
-        V = V * fator_un
         titulo = f"{comp} ({un})"
+
+        def calc():                                       # tempo-58: guardado por versão do modelo (versao_modelo)
+            P, F, V, ext = diagrama(self.proj.sap, self.proj.esforcos_leitura(rod, passo), comp, tam)
+            fator_un = float(og.converter(np.array([1.0]), gr)[0]) if len(V) else 1.0
+            V = V * fator_un
+            borda = None
+            if len(F):
+                borda = borda_diagrama(P, F, V, titulo)
+            return P, F, V, ext, fator_un, borda
+        from interface.janela.versao_modelo import memo_varios
+        P, F, V, ext, fator_un, borda = memo_varios(
+            self, "diagrama_esforco", (self.proj, self.proj.sap, rod, rod.passos[passo], og),
+            (comp, passo, tam, un), calc)
         cab = f"{rod.combo} — {ANALISES[rod.analise]} — diagrama de {comp} ({un})"
         if not len(F):
             return cab + " — sem esforço"
@@ -192,8 +202,7 @@ class CascasMixin:
         est = og.estilo(f"Esforço {comp}")
         ator = pl.add_mesh(malha, scalars=titulo, cmap=est.mapa, clim=(lo, hi), n_colors=est.n_cores or 256,
                            show_scalar_bar=False, opacity=0.9, pickable=False, name="diagrama")
-        pl.add_mesh(malha.extract_feature_edges(boundary_edges=True, feature_edges=False, manifold_edges=False,
-                                                non_manifold_edges=False), color=self._cores().get("traco", "#37474f"), line_width=1,
+        pl.add_mesh(borda.copy(deep=False), color=self._cores().get("traco", "#37474f"), line_width=1,
                     pickable=False, name="diagrama_contorno")
         from nucleo.grafico import LEGENDA
         larg, alt = LEGENDA.get(est.legenda, LEGENDA["Média"])
@@ -208,3 +217,19 @@ class CascasMixin:
                 rot_t.append(og.texto(ve[k]))
         k = int(np.argmax(np.abs(V)))
         return cab + f"; máximo {og.texto(V[k])} {un}"
+
+
+def borda_diagrama(P, F, V, titulo: str):
+    """Contorno do diagrama: as arestas de borda (nucleo/diagrama.contorno; tempo-58) ou, fora do formato das
+    faixas, o extract_feature_edges do VTK de antes."""
+    from nucleo.diagrama import contorno
+    linhas = contorno(F, len(P))
+    if linhas is not None:
+        b = pv.PolyData(P, lines=linhas)
+    else:
+        m = pv.PolyData(P, F)
+        m.point_data[titulo] = V
+        return m.extract_feature_edges(boundary_edges=True, feature_edges=False, manifold_edges=False,
+                                       non_manifold_edges=False)
+    b.point_data[titulo] = V
+    return b

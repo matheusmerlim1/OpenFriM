@@ -7,7 +7,7 @@ import pickle
 import numpy as np
 import pytest
 
-from nucleo import reacoes_esparsas as RE
+from nucleo import flambagem_memoria as FM, reacoes_esparsas as RE
 from nucleo.modelador import escrever_s2k
 from nucleo.modelo import Resultados
 from nucleo.projeto import Projeto, Rodada
@@ -83,5 +83,6 @@ def test_resultados_iguais_aos_sem_compactar(tmp_path, monkeypatch):
     novo = _rodar(tmp_path, "a")
     assert novo[3] > 0                                     # houve reações compactadas
     monkeypatch.setattr(RE, "compactar", lambda a: a)
+    FM.limpar()            # r56: a flambagem do mesmo modelo viria da memória (as mesmas Rodadas, já compactadas)
     antes = _rodar(tmp_path, "b")
     assert antes[3] == 0 and novo[:3] == antes[:3]

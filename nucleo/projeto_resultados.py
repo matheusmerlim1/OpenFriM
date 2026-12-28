@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 
 from .projeto_rodadas import TENSOES, esforcos_guardados, tensao_elementos
-from .saida_sap import tabela_deslocamentos, tabela_esforcos, tabela_esforcos_barra, tabela_reacoes
+from .saida_sap import envoltoria_barras, tabela_deslocamentos, tabela_esforcos, tabela_esforcos_barra, tabela_reacoes
 
 
 class ResultadosSAP:
@@ -24,6 +24,21 @@ class ResultadosSAP:
     def esforcos(self, rod, passo: int = -1) -> list[dict]:
         """Tabela de esforços (padrão SAP2000) da rodada — guardada na rodada (nucleo/projeto_rodadas)."""
         return esforcos_guardados(self, rod, passo, tabela_esforcos)
+
+    def esforcos_leitura(self, rod, passo: int = -1) -> list[dict]:
+        """A tabela de esforços guardada, sem cópia — só para ler (tempo-58: o diagrama e o painel de resultados
+        copiavam as ~50 mil linhas do andaime a cada troca de combinação)."""
+        return esforcos_guardados(self, rod, passo, tabela_esforcos, copiar=False)
+
+    def envoltoria_leitura(self, rod, passo: int = -1) -> dict:
+        """envoltoria_barras da tabela guardada, guardada junto com ela na rodada (só para ler): voltar a uma
+        combinação já vista não refaz a envoltória (tempo-58)."""
+        linhas = self.esforcos_leitura(rod, passo)
+        guard = rod.__dict__.setdefault("_envoltoria", {})
+        g = guard.get(passo)
+        if g is None or g[0] is not linhas:
+            g = guard[passo] = (linhas, envoltoria_barras(linhas))
+        return g[1]
 
     def reacoes(self, rod, passo: int = -1) -> list[dict]:
         mapa = self.mapa(rod.combo)

@@ -62,3 +62,8 @@ def marca(caminho) -> tuple[int, int] | None:
     t = (d.gravado.dwHighDateTime << 32) | d.gravado.dwLowDateTime
     return (d.tam_alto << 32) | d.tam_baixo, (t - _EPOCA_100NS) * 100
 
+
+def existe(caminho) -> bool:
+    """Path(caminho).exists() sem abrir o arquivo (tempo-58: ~0,2 → ~0,05 ms; o Word e o SMath conferiam as ~900
+    fotos das análises do andaime cada um)."""
+    return marca(caminho) is not None
