@@ -177,6 +177,8 @@ def legenda_png(leg: dict, arq, altura_px: int = 520) -> str:
     from pathlib import Path
     from . import legenda_cache as LC
     from .png_fundo import _escrever, guardar_bytes, ja_gravado
+    from . import legenda_processo as LP              # tempo-58: a cópia da escala para este arquivo (outra
+    LP.esperar_copia(arq)                              # análise, mesma escala), se mandada, termina antes
     ch = LC.chave(leg, altura_px)
     dados = LC.ler(ch)
     if dados is not None:
@@ -184,7 +186,6 @@ def legenda_png(leg: dict, arq, altura_px: int = 520) -> str:
             _escrever(dados, Path(arq))
             guardar_bytes(arq, dados)                  # o Word pega daqui (png_fundo.tomar)
         return str(arq)
-    from . import legenda_processo as LP              # r39: desenhada (e gravada) antes, noutro processo
     dados, gravados = LP.tomar(ch)
     if dados is None:
         dados = bytes_legenda(leg, altura_px)

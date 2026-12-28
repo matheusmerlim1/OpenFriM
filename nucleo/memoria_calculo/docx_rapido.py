@@ -5,7 +5,8 @@ python-docx faz a cada figura/tabela/parágrafo (rodadas de tempo 11, 16 e 28; a
 - imagens_rapidas: imagem nova sem o SHA1 de todas as já postas;
 - largura_rapida: largura útil da última seção (add_table) sem XPath nos parágrafos;
 - corpo_rapido: parágrafo/tabela nova no fim do corpo sem procurar a w:sectPr entre todos os filhos;
-- rels_rapidas: relação da figura com o documento sem comparar com todas as relações já postas."""
+- rels_rapidas: relação da figura com o documento sem comparar com todas as relações já postas;
+- figuras_rapidas: o XML de cada figura (w:inline + pic:pic) copiado de um molde já lido (tempo-58)."""
 from __future__ import annotations
 
 
@@ -179,3 +180,51 @@ def rels_rapidas(doc) -> None:
             d["_n_idx"] = 0                                          # imprevisto: o laço dele e índice refeito
             return base.get_or_add(self, reltype, target_part)
     rels.__class__ = _Rels
+
+
+_MOLDES: dict = {}
+
+
+def _molde(nome: str, xml):
+    """Cópia do elemento lido 1× de xml() (deepcopy do lxml: a mesma classe do python-docx, o mesmo XML)."""
+    import copy
+    m = _MOLDES.get(nome)
+    if m is None:
+        from docx.oxml.parser import parse_xml
+        m = _MOLDES[nome] = parse_xml(xml())
+    return copy.deepcopy(m)
+
+
+def _inline(shape_id: int, rId: str, filename: str, cx, cy):
+    """CT_Inline.new_pic_inline do python-docx com os dois parse_xml trocados por cópias do molde — as mesmas
+    atribuições, na mesma ordem (o mesmo XML; testes/test_tempo_r58_relatorio)."""
+    from docx.oxml.shape import CT_Inline, CT_Picture
+    pic = _molde("pic", CT_Picture._pic_xml)
+    pic.nvPicPr.cNvPr.id = 0                      # pic_id: "Word doesn't seem to use this, but does not omit it"
+    pic.nvPicPr.cNvPr.name = filename
+    pic.blipFill.blip.embed = rId
+    pic.spPr.cx = cx
+    pic.spPr.cy = cy
+    inline = _molde("inline", CT_Inline._inline_xml)
+    inline.extent.cx = cx
+    inline.extent.cy = cy
+    inline.docPr.id = shape_id
+    inline.docPr.name = "Picture %d" % shape_id
+    inline.graphic.graphicData.uri = "http://schemas.openxmlformats.org/drawingml/2006/picture"
+    inline.graphic.graphicData._insert_pic(pic)
+    return inline
+
+
+def figuras_rapidas(doc) -> None:
+    """Figura nova sem ler o XML do w:inline e do pic:pic a cada uma (tempo-58: 2 parse_xml por figura, ~1 150
+    figuras no Word do andaime). Mesmo id, nome, rId e tamanho que o new_pic_inline do python-docx."""
+    parte = doc.part
+    base = type(parte)
+
+    class _ParteFiguras(base):
+        def new_pic_inline(self, image_descriptor, width=None, height=None):
+            rId, image = self.get_or_add_image(image_descriptor)
+            cx, cy = image.scaled_dimensions(width, height)
+            shape_id, filename = self.next_id, image.filename
+            return _inline(shape_id, rId, filename, cx, cy)
+    parte.__class__ = _ParteFiguras

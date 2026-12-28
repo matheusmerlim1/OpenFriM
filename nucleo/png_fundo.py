@@ -24,7 +24,32 @@ MAX_BYTES = 300e6             # PNG recém-gravados guardados para o Word não o
 
 _trava = threading.Lock()
 _estado: dict = {"pool": None, "nivel": 0, "pend": {}, "vagas": None}
-_bytes: dict = {}             # caminho → (bytes do PNG gravado, (tamanho, data) do arquivo) (lido 1× por tomar; r26)
+class _Guardados(dict):
+    """{caminho: (bytes, marca)} com a soma dos bytes em dia (tempo-58: guardar_bytes somava todos a cada PNG —
+    O(n²); ~240 mil somas no Word do andaime)."""
+    total = 0
+
+    def __setitem__(self, k, v):
+        self.pop(k, None)
+        super().__setitem__(k, v)
+        self.total += len(v[0])
+
+    def pop(self, k, *padrao):
+        if k in self:
+            v = super().pop(k)
+            self.total -= len(v[0])
+            return v
+        return padrao[0] if padrao else super().pop(k)
+
+    def clear(self):
+        super().clear()
+        self.total = 0
+
+
+_bytes: dict = _Guardados()   # caminho → (bytes do PNG gravado, (tamanho, data) do arquivo) (lido 1× por tomar; r26)
+
+
+_pastas: set = set()          # pastas já criadas por _escrever neste processo
 
 
 def _chave(p) -> str:
@@ -34,10 +59,18 @@ def _chave(p) -> str:
 def _escrever(dados: bytes, destino: Path) -> None:
     """Grava atômico (.tmp e troca) — um PNG lido por outro nunca está pela metade."""
     destino = Path(destino)
-    destino.parent.mkdir(parents=True, exist_ok=True)
+    pasta = str(destino.parent)
+    if pasta not in _pastas:                           # tempo-58: o mkdir de uma pasta que já existe custa ~0,5 ms
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        _pastas.add(pasta)
     tmp = destino.with_name(f"{destino.name}.{os.getpid()}.{threading.get_ident()}.tmp")
     try:
-        with open(tmp, "wb") as f:
+        try:
+            f = open(tmp, "wb")
+        except FileNotFoundError:                      # a pasta saiu depois: cria de novo
+            destino.parent.mkdir(parents=True, exist_ok=True)
+            f = open(tmp, "wb")
+        with f:
             f.write(dados)
         os.replace(tmp, destino)
     except OSError:
@@ -68,7 +101,7 @@ def guardar_bytes(caminho, dados: bytes) -> None:
     with _trava:
         _bytes.pop(k, None)
         if marca is not None and marca[0] == len(dados) and \
-                sum(len(v[0]) for v in _bytes.values()) + len(dados) <= MAX_BYTES:
+                _bytes.total + len(dados) <= MAX_BYTES:
             _bytes[k] = (dados, marca)
 
 

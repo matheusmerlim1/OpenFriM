@@ -256,10 +256,11 @@ def gerar_smath(proj: Projeto, saida, res: list[dict], titulo: str = "Relatório
         from .diagnostico_texto import secao_smath
         secao_smath(r, "Diagnóstico", _diagnostico(proj, aisc, dados))
     if analises and tem(conteudo, "imagens"):
+        from .estado_arquivo import existe
         from .pptx_analises import legenda_da_analise
         r.titulo("Imagens das análises", nivel=1)
         for a in analises:
-            vistas = [(arq, nome) for nome, arq in a.get("vistas", []) if arq and Path(arq).exists()]
+            vistas = [(arq, nome) for nome, arq in a.get("vistas", []) if arq and existe(arq)]
             if not vistas:
                 continue
             r.titulo(a["titulo"], nivel=2)
