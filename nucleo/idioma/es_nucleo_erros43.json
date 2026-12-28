@@ -1,0 +1,7 @@
+{
+ "exato": {},
+ "modelos": {
+  "Combinação {}: resultados de cada caso somados, como o SAP2000 (não linear: {}; casos lineares em 1ª ordem)": "Combinación {0}: resultados de cada caso sumados, como en SAP2000 (no lineal: {1}; casos lineales en 1er orden)",
+  "Combinação {}: resultados de cada caso somados, como o SAP2000 (não linear: {})": "Combinación {0}: resultados de cada caso sumados, como en SAP2000 (no lineal: {1})"
+ }
+}

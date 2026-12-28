@@ -271,6 +271,9 @@ def _casos_nl(s, lista: list, T: dict) -> None:
             _ok(obj.SetInitialCase(nome, str(c["inicial"])), "SetInitialCase")
         if tipo != "lin":
             _ok(obj.SetGeometricNonlinearity(nome, 1 if c.get("pdelta") else 0), "SetGeometricNonlinearity")
+        if c.get("tol"):                                   # erros-43: tolerância de convergência (padrão 1e-4)
+            _ok(obj.SetSolControlParameters(nome, 200, 50, 10, 100, float(c["tol"]), False, 0.01, 20, 0.1, 1.618),
+                "SetSolControlParameters")
         if tipo != "estagios":
             ps = c.get("cargas") or []
             r = obj.SetLoads(nome, len(ps), Array[String](["Load"] * len(ps)), Array[String]([str(p) for p, _ in ps]),
