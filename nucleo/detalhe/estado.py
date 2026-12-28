@@ -2,13 +2,18 @@
 
 Só as edições são guardadas — o desenho é refeito do modelo a cada vez, então, se o modelo mudar, as vistas se
 atualizam e as edições continuam valendo para o que ainda existe (cotas pelo id, balões pela chave do item):
-    formato        — "A1" … "A4" (None = padrão A3)
+    formato        — "A0" … "A4", "A3R" = retrato (None = padrão A3) — o das folhas sem formato próprio
+    folhas         — [{"id", "tipo", "nome", "formato", "escala"}] abas de folha (nucleo/detalhe/folhas; [] = as 2
+                     automáticas)
+    vistas_usuario — [{"id", "tipo", "folha", "pos", "pai"}] vistas inseridas (nucleo/detalhe/folhas)
+    cotas_usuario  — [{"id", "vista", "tipo", "nos", ...}] cotas da Cota inteligente (nucleo/detalhe/cotas_usuario)
     carimbo        — {campo: texto} (escala, folha e peso: automáticos se não escritos)
-    vistas         — {vista: {"pos": [x, y] centro no papel, "escala": n de 1:n}}
+    vistas         — {vista: {"pos": [x, y] centro no papel, "escala": n de 1:n, "titulo", "ocultas": [barras],
+                     "apagada", "alinhada"}}
     cotas          — {id: {"lado": afastamento (mm), "texto": texto escrito, "oculta": bool}}
     baloes         — {chave do item: {"pos": [x, y] relativo à vista, "oculto": bool}}
     baloes_usuario — [{"id", "vista", "barra", "pos", "ponta"}] balões colocados clicando numa barra
-    notas          — [{"id", "folha", "pos", "texto"}]
+    notas          — [{"id", "folha" (id da folha), "pos", "texto"}]
 Gravado no .$2k do projeto (m.detalhamento) na tabela própria OPENSEES INTERFACE - DETALHAMENTO, em pedaços de JSON
 codificados (%XX, prefixo "~", como os títulos da vista: o leitor do .$2k separa campos por espaço). O SAP2000
 ignora a tabela; arquivo antigo, sem ela, abre sem edições.
@@ -30,7 +35,7 @@ PEDACO = 180
 
 def novo() -> dict:
     return {"v": 1, "formato": None, "carimbo": {}, "vistas": {}, "cotas": {}, "baloes": {}, "baloes_usuario": [],
-            "notas": []}
+            "notas": [], "folhas": [], "vistas_usuario": [], "cotas_usuario": []}
 
 
 def normalizar(d) -> dict:
@@ -49,6 +54,8 @@ def do_modelo(m) -> dict:
     if not isinstance(d, dict) or "baloes" not in d:
         d = normalizar(d)
         m.detalhamento = d
+    for k, v in novo().items():                      # estado de versão anterior: chaves novas
+        d.setdefault(k, v)
     return d
 
 

@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QGraphicsView
 class VistaFolha(QGraphicsView):
     clicou = Signal(QPointF)            # clique com ferramenta ativa (posição na cena)
     tecla = Signal(int)
+    menu = Signal(object, QPointF)      # clique direito: (posição global QPoint, posição na cena)
 
     def __init__(self, cena, parent=None):
         super().__init__(cena, parent)
@@ -36,6 +37,15 @@ class VistaFolha(QGraphicsView):
         if ev.button() == Qt.MiddleButton:
             self._pan = ev.position()
             self.setCursor(Qt.ClosedHandCursor)
+            return
+        if ev.button() == Qt.RightButton:
+            it = self.itemAt(ev.position().toPoint())
+            while it is not None and not hasattr(it, "g"):
+                it = it.parentItem()
+            if it is not None and getattr(it, "g", None) is not None and it.g.id != "raiz" and not it.isSelected():
+                self.scene().clearSelection()
+                it.setSelected(True)
+            self.menu.emit(ev.globalPosition().toPoint(), self.mapToScene(ev.position().toPoint()))
             return
         if ev.button() == Qt.LeftButton and self.ferramenta:
             self.clicou.emit(self.mapToScene(ev.position().toPoint()))

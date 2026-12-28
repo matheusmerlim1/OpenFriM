@@ -171,11 +171,92 @@ def dxf(q):
     _arquivo(q, "DXF", "#2e7d32")
 
 
+NOVA = Cena((("espera", 0.2), ("mostra", "aba", 0.8)), cursor=False)
+
+
+def nova(q):
+    s = q.e.s("aba")
+    _folha(q, w=150, h=95)
+    for k, rot in enumerate(("1", "2")):
+        q.texto(QPointF(35 + 30 * k, 122), rot, EXISTE)
+    q.texto(QPointF(95, 122), "+", AZUL, negrito=True)
+    if s > 0:
+        q.linha(QPointF(185 - 10 * (1 - s), 15), QPointF(235, 15), AZUL, 1.4, s=s)
+        q.linha(QPointF(235, 15), QPointF(235, 85), AZUL, 1.4, s=s)
+        if s >= 1:
+            q.texto(QPointF(210, 100), "3", AZUL, negrito=True)
+
+
+INSERIR = Cena((("espera", 0.2), ("mostra", "clique", 0.3), ("mostra", "vista", 0.7)), cursor=False)
+
+
+def inserir(q):
+    e = q.e
+    _folha(q)
+    if e.tem("clique"):
+        q.ponto(QPointF(70, 60), "#ef6c00", 3.0, e.s("clique"))
+    if e.tem("vista"):
+        _iso(q, s=e.s("vista"))
+
+
+PROJ = Cena((("espera", 0.2), ("mostra", "filha", 0.8)), cursor=False)
+
+
+def _ret(q, x0, y0, w, h, cor, s=1.0):
+    P = [QPointF(x0, y0), QPointF(x0 + w, y0), QPointF(x0 + w, y0 + h), QPointF(x0, y0 + h)]
+    for k in range(4):
+        q.linha(P[k], P[(k + 1) % 4], cor, 1.6, s=s)
+
+
+def proj(q):
+    _folha(q)
+    _ret(q, 35, 25, 50, 35, AZUL)
+    s = q.e.s("filha")
+    if s > 0:
+        q.linha(QPointF(60, 25), QPointF(60, 75), "#9e9e9e", 0.8, s=s)
+        _ret(q, 35, 75, 50, 25, AZUL, s=s)
+        if s >= 1:
+            q.linha(QPointF(85, 42), QPointF(115, 42), "#9e9e9e", 0.8)
+            _ret(q, 115, 25, 25, 35, AZUL)
+
+
+OCULTAR = Cena((("espera", 0.2), ("mostra", "some", 0.8)), cursor=False)
+
+
+def ocultar(q):
+    _folha(q)
+    _ret(q, 40, 30, 80, 60, AZUL)
+    q.linha(QPointF(40, 30), QPointF(120, 90), SEL if q.e.s("some") < 1 else AZUL, 1.6, s=1 - q.e.s("some"))
+
+
+COTA = Cena((("espera", 0.2), ("mostra", "p1", 0.3), ("mostra", "p2", 0.3), ("mostra", "cota", 0.6)), cursor=False)
+
+
+def cota(q):
+    e = q.e
+    _folha(q)
+    _ret(q, 40, 50, 80, 45, AZUL)
+    for k, x in (("p1", 40), ("p2", 120)):
+        if e.tem(k):
+            q.ponto(QPointF(x, 50), "#ef6c00", 3.0, e.s(k))
+    if e.tem("cota"):
+        s = e.s("cota")
+        for x in (40, 120):
+            q.linha(QPointF(x, 48), QPointF(x, 32), EXISTE, 1.0, s=s)
+        q.seta(QPointF(80, 35), QPointF(40, 35), EXISTE, 1.2, s=s)
+        q.seta(QPointF(80, 35), QPointF(120, 35), EXISTE, 1.2, s=s)
+        if s >= 1:
+            q.texto(QPointF(80, 27), "6000", EXISTE, fundo=False)
+
+
 CENAS = {"det_conjunto": (CONJUNTO, conjunto), "det_auto": (AUTO, auto), "det_tamanho": (TAMANHO, tamanho),
          "det_balao": (BALAO, balao), "det_nota": (NOTA, nota), "det_desfazer": (DESFAZER, desfazer),
          "det_refazer": (REFAZER, refazer), "det_apagar": (APAGAR, apagar), "det_ocultos": (OCULTOS, ocultos),
-         "det_pdf": (PDF, pdf), "det_dxf": (DXF, dxf)}
+         "det_pdf": (PDF, pdf), "det_dxf": (DXF, dxf), "det_nova": (NOVA, nova), "det_inserir": (INSERIR, inserir),
+         "det_proj": (PROJ, proj), "det_ocultar": (OCULTAR, ocultar), "det_cota": (COTA, cota)}
 POR_NOME = {"Folha de conjunto": "det_conjunto", "Gerar automático": "det_auto", "Tamanho da folha": "det_tamanho",
             "Balão": "det_balao", "Nota": "det_nota", "Desfazer na folha": "det_desfazer",
             "Refazer na folha": "det_refazer", "Apagar da folha": "det_apagar", "Mostrar ocultos": "det_ocultos",
-            "Exportar PDF": "det_pdf", "Exportar DXF": "det_dxf"}
+            "Exportar PDF": "det_pdf", "Exportar DXF": "det_dxf", "Nova folha": "det_nova",
+            "Inserir vista": "det_inserir", "Vista projetada": "det_proj", "Ocultar barras": "det_ocultar",
+            "Cota inteligente": "det_cota"}

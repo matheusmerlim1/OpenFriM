@@ -56,6 +56,7 @@ class VistaGeo:
     barras: list                        # barra de cada linha de eixo
     meio: dict = field(default_factory=dict)          # barra → ponto médio (x, y) da vista
     caixa: tuple = (0.0, 0.0, 1.0, 1.0)               # xmin, ymin, xmax, ymax (eixos e contornos)
+    dono: np.ndarray = field(default_factory=lambda: np.zeros(0, int))   # barra (índice) de cada linha do contorno
 
     @property
     def largura(self) -> float:
@@ -107,16 +108,18 @@ def projetar(g: Geo3D, nome: str) -> VistaGeo:
     R = np.stack([r, u], axis=1)                          # (3, 2)
     i2, j2 = g.xi @ R, g.xj @ R
     eixos = np.stack([i2, j2], axis=1) if len(g.barras) else np.zeros((0, 2, 2))
-    linhas = []
+    linhas, dono = [], []
     for k in range(len(g.barras)):
         P = g.aneis[k]
-        linhas += _contorno(i2[k], j2[k] - i2[k], None if P is None else P @ R)
+        ls = _contorno(i2[k], j2[k] - i2[k], None if P is None else P @ R)
+        linhas += ls
+        dono += [k] * len(ls)
     cont = np.array(linhas, float).reshape(-1, 2, 2)
     todos = np.concatenate([eixos.reshape(-1, 2), cont.reshape(-1, 2)]) if len(g.barras) else np.zeros((1, 2))
     lo, hi = todos.min(axis=0), todos.max(axis=0)
     meio = {f: tuple((i2[k] + j2[k]) / 2) for k, f in enumerate(g.barras)}
     return VistaGeo(nome, eixos, cont, list(g.barras), meio, (float(lo[0]), float(lo[1]), float(hi[0]),
-                                                                float(hi[1])))
+                                                                float(hi[1])), np.array(dono, int))
 
 
 def vistas(m, barras=None) -> dict[str, VistaGeo]:

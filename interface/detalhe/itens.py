@@ -39,6 +39,15 @@ class ItemGrupo(QGraphicsItem):
         if g.tipo in ("cota", "balao", "nota", "campo"):
             self.setZValue(2)
         self.cor = QColor(g.cor) if g.cor else PRETO
+        if g.tipo == "vista" and self.dados.get("trava"):
+            self.setFlag(QGraphicsItem.ItemSendsGeometryChanges, True)
+
+    def itemChange(self, mudanca, valor):
+        """Vista alinhada (projetada): só anda na direção livre, como no SOLIDWORKS."""
+        if mudanca == QGraphicsItem.ItemPositionChange and self.tipo == "vista" and self.dados.get("trava"):
+            p0 = self.pos()
+            return QPointF(p0.x(), valor.y()) if self.dados["trava"] == "x" else QPointF(valor.x(), p0.y())
+        return super().itemChange(mudanca, valor)
 
     def _prims(self, prims):
         self.prepareGeometryChange()
@@ -78,8 +87,12 @@ class ItemGrupo(QGraphicsItem):
 
     def arrastar_cota(self, dx, dy):
         c = self._ini_dados
-        lado = c["lado"] + {"h": -dy, "v": -dx, "el": dx}[c["tipo"]]
-        self.dados["lado"] = max(1.0, lado)
+        if c.get("usuario"):                                 # Cota inteligente: na direção normal à cota
+            from nucleo.detalhe import cotas_usuario as CU
+            nx, ny = CU.normal(c)
+            self.dados["lado"] = c["lado"] + dx * nx + dy * ny
+        else:
+            self.dados["lado"] = max(1.0, c["lado"] + {"h": -dy, "v": -dx, "el": dx}[c["tipo"]])
         self._prims(PR.prims_cota(self.dados, c["hw"], c["hh"], c["escala"], c["cx"], c["cy"]))
 
     def mouseReleaseEvent(self, ev):

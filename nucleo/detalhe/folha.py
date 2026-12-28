@@ -11,7 +11,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from nucleo import idioma as I
-from nucleo.detalhe import baloes as B, cotas as C, estado as E, formatos as F, projecao as P, tabela as T
+from nucleo.detalhe import baloes as B, cotas as C, cotas_usuario as CU, estado as E, folhas as FL, formatos as F
+from nucleo.detalhe import projecao as P, tabela as T
 from nucleo.detalhe.lista import COLUNAS, lista_corte
 
 PR_H = 2.5                 # mm: altura do texto das cotas (nucleo/detalhe/primitivas.H_COTA)
@@ -32,6 +33,8 @@ class Vista:
     cotas: list = field(default_factory=list)
     baloes: list = field(default_factory=list)
     id: str = ""
+    pai: str | None = None                # vista de onde foi projetada (alinhada com ela)
+    trava: str | None = None              # "x"/"y": coordenada presa pelo alinhamento (só move na outra)
 
     def __post_init__(self):
         self.id = self.id or self.nome
@@ -51,7 +54,10 @@ class Vista:
 class Folha:
     numero: int
     formato: str
-    tipo: str                             # "conjunto", "vistas" ou "lista"
+    tipo: str                             # "conjunto", "vistas", "branca" ou "lista" (continuação)
+    id: str = ""                          # da folha no estado (nucleo/detalhe/folhas)
+    nome: str = ""                        # o da aba
+    escala: float | None = None           # escala da folha (vistas sem escala própria)
     vistas: list = field(default_factory=list)
     blocos: list = field(default_factory=list)
     notas: list = field(default_factory=list)
@@ -77,15 +83,14 @@ def _area_iso(formato: str, x_tab: float, proib: list) -> F.Ret:
     return a
 
 
-def _vista_iso(geo, area: F.Ret, ed: dict, nome_conj: str) -> Vista:
-    n = F.escala_que_cabe(geo.largura, geo.altura, area.w - 2 * PAD_VISTA, area.h - 2 * PAD_VISTA - 8)
-    n = float((ed.get("iso") or {}).get("escala") or n)
+def _vista_iso(geo, area: F.Ret, ed: dict, nome_conj: str, esc_folha=None) -> Vista:
+    n = esc_folha or F.escala_que_cabe(geo.largura, geo.altura, area.w - 2 * PAD_VISTA, area.h - 2 * PAD_VISTA - 8)
     x0, y0, x1, y1 = geo.caixa
     tit = f"{I.t(P.NOMES['iso'])} — {nome_conj}".upper() if nome_conj else I.t(P.NOMES["iso"])
     return Vista("iso", tit, geo, n, (area.x + area.w / 2, area.y + area.h / 2 + 4), (x0 + x1) / 2, (y0 + y1) / 2)
 
 
-def _orto(geos: dict, formato: str, proib: list, ed: dict) -> list[Vista]:
+def _orto(geos: dict, formato: str, proib: list, ed: dict, esc_folha=None) -> list[Vista]:
     """Frontal em cima à esquerda, superior embaixo dela, lateral à direita — menor 1:n em que cabem sem tocar no
     carimbo nem na imagem."""
     r, g = F.moldura(formato), T.FOLGA
@@ -95,17 +100,17 @@ def _orto(geos: dict, formato: str, proib: list, ed: dict) -> list[Vista]:
     Yv, Yl = (su.caixa[1], su.caixa[3]), (la.caixa[0], la.caixa[2])
     pw, ph = PAD["e"] + PAD["d"], PAD["b"] + PAD["c"]
     esc = None
-    for n in F.AUTO:
+    for n in ([esc_folha] if esc_folha else F.AUTO):
         wf, hf = (X[1] - X[0]) / n + pw, (Z[1] - Z[0]) / n + ph
         hs, wl = (Yv[1] - Yv[0]) / n + ph, (Yl[1] - Yl[0]) / n + pw
         bf = F.Ret(r.x + g, r.y2 - g - hf, wf, hf)
         bs = F.Ret(bf.x, bf.y - hs, wf, hs)
         bl = F.Ret(bf.x2, bf.y, wl, hf)
-        if bs.y >= r.y + g and bl.x2 <= r.x2 - g and not any(b.cruza(p) for b in (bs, bl) for p in proib):
+        if esc_folha or bs.y >= r.y + g and bl.x2 <= r.x2 - g and not any(b.cruza(p) for b in (bs, bl) for p in proib):
             esc = (n, bf, bs, bl)
             break
     if esc is None:
-        n = float(F.AUTO[-1])
+        n = float(esc_folha or F.AUTO[-1])
         esc = (n, F.Ret(r.x + g, r.y2 / 2, 1, 1), F.Ret(r.x + g, r.y + g, 1, 1), F.Ret(r.x2 / 2, r.y2 / 2, 1, 1))
     n, bf, bs, bl = esc
 
@@ -115,13 +120,12 @@ def _orto(geos: dict, formato: str, proib: list, ed: dict) -> list[Vista]:
     for nome, geo, b, cx, cy in (("frontal", fr, bf, sum(X) / 2, sum(Z) / 2), ("superior", su, bs, sum(X) / 2,
                                                                                   sum(Yv) / 2),
                                  ("lateral", la, bl, sum(Yl) / 2, sum(Z) / 2)):
-        nn = float((ed.get(nome) or {}).get("escala") or n)
-        out.append(Vista(nome, I.t(P.NOMES[nome]), geo, nn, centro(b), cx, cy))
+        out.append(Vista(nome, I.t(P.NOMES[nome]), geo, float(n), centro(b), cx, cy, pai=FL.PAIS_AUTO.get(nome)))
     return out
 
 
 def _aplicar_vista(v: Vista, ed: dict):
-    e = ed.get(v.nome) or {}
+    e = ed.get(v.id) or {}
     if isinstance(e.get("pos"), (list, tuple)) and len(e["pos"]) == 2:
         v.centro = (float(e["pos"][0]), float(e["pos"][1]))
 
@@ -162,8 +166,13 @@ def _baloes(v: Vista, lista, est: dict):
             b["pos"] = (float(e["pos"][0]), float(e["pos"][1]))
         b["oculto"], b["id"], b["usuario"], b["orfao"] = bool(e.get("oculto")), "a:" + b["chave"], False, False
         v.baloes.append(b)
+    _baloes_usuario(v, lista, est)
+
+
+def _baloes_usuario(v: Vista, lista, est: dict):
+    loc = {f: v.local(*p) for f, p in v.geo.meio.items()}
     for u in est["baloes_usuario"]:
-        if u.get("vista") != v.nome:
+        if u.get("vista") != v.id:
             continue
         f = u.get("barra")
         orfao = f not in loc
@@ -188,52 +197,109 @@ def _campos(m, est: dict, pref: dict, lista, n_folha: int, total: int, escala: f
 
 def chave_modelo(m) -> int:
     """Muda quando a geometria, as seções ou os materiais mudam (o que as vistas e a lista usam)."""
-    bs = tuple((f, b["i"], b["j"], b.get("secao"), b.get("ang"), b.get("cardinal")) for f, b in sorted(m.barras.items()))
+    bs = tuple((f, b["i"], b["j"], b.get("secao"), b.get("ang"), b.get("cardinal"))
+               for f, b in sorted(m.barras.items()))
     js = tuple((n, tuple(map(float, p))) for n, p in sorted(m.juntas.items()))
     return hash((bs, js, repr(sorted(m.secoes.items(), key=lambda kv: kv[0])), repr(m.materiais)))
 
 
+class _Geos(dict):
+    """Vistas projetadas do modelo por tipo, calculadas na 1ª vez que alguma folha pede."""
+
+    def __init__(self, m):
+        super().__init__()
+        self.g3d = P.geo3d(m)
+
+    def __missing__(self, tipo):
+        self[tipo] = P.projetar(self.g3d, tipo)
+        return self[tipo]
+
+
 def _do_modelo(m, cache):
     if cache is None:
-        return P.vistas(m), lista_corte(m)
+        return _Geos(m), lista_corte(m)
     ch = chave_modelo(m)
     if cache.get("chave") != ch:
         cache.clear()
-        cache.update(chave=ch, geos=P.vistas(m), lista=lista_corte(m))
+        cache.update(chave=ch, geos=_Geos(m), lista=lista_corte(m))
     return cache["geos"], cache["lista"]
+
+
+def _vistas_usuario(est: dict, fo: Folha, geos, ed: dict, esc_folha):
+    r = F.moldura(fo.formato)
+    for u in est["vistas_usuario"]:
+        if str(u.get("folha")) != fo.id or u.get("tipo") not in P.NOMES or (ed.get(u.get("id")) or {}).get("apagada"):
+            continue
+        geo = geos[u["tipo"]]
+        n = esc_folha or F.escala_que_cabe(geo.largura, geo.altura, r.w / 2.5, r.h / 2.5)
+        p = u.get("pos") or (r.x + r.w / 2, r.y + r.h / 2)
+        x0, y0, x1, y1 = geo.caixa
+        fo.vistas.append(Vista(u["tipo"], I.t(P.NOMES[u["tipo"]]), geo, float(n), (float(p[0]), float(p[1])),
+                               (x0 + x1) / 2, (y0 + y1) / 2, id=str(u["id"]), pai=u.get("pai")))
+
+
+def _editar_vistas(fo: Folha, ed: dict):
+    """Edições de cada vista: apagada, barras ocultas, título, escala e posição; depois o alinhamento com o pai."""
+    vs = []
+    for v in fo.vistas:
+        e = ed.get(v.id) or {}
+        if e.get("apagada"):
+            continue
+        v.geo = FL.filtrar(v.geo, e.get("ocultas"))
+        if str(e.get("titulo") or "").strip():
+            v.titulo = str(e["titulo"])
+        if e.get("escala"):
+            v.escala = float(e["escala"])
+        _aplicar_vista(v, ed)
+        vs.append(v)
+    FL.alinhar(vs, ed)
+    fo.vistas = vs
 
 
 def gerar(m, est: dict | None = None, pref: dict | None = None, nome_conjunto: str = "",
           assinatura: dict | None = None, cache: dict | None = None) -> Desenho:
-    """Folhas do modelo com as edições do estado (None = o do modelo). assinatura = {"png", "nome", "crea"} da
-    assinatura protegida (nucleo/assinatura_senha.para_impressao, depois da senha): vai no campo Responsável técnico
-    do carimbo; None = o campo sai em branco (só a linha). cache = {} guardado por quem chama (editor): vistas e lista
-    refeitas só quando o modelo muda (chave_modelo)."""
+    """Folhas do modelo com as edições do estado (None = o do modelo), na ordem das abas (nucleo/detalhe/folhas).
+    assinatura = {"png", "nome", "crea"} da assinatura protegida (nucleo/assinatura_senha.para_impressao, depois da
+    senha): vai no campo Responsável técnico do carimbo; None = o campo sai em branco (só a linha). cache = {}
+    guardado por quem chama (editor): vistas e lista refeitas só quando o modelo muda (chave_modelo)."""
     est = E.normalizar(E.do_modelo(m) if est is None else est)
     pref = E.prefs() if pref is None else pref
-    fmt = est["formato"] if est["formato"] in F.FORMATOS else F.PADRAO
     geos, lista = _do_modelo(m, cache)
     cab = [I.t(c) for c in COLUNAS]
     linhas = lista.linhas()
     ws = T.larguras(cab, linhas)
-    proib = [F.carimbo(fmt)]
-    dist = T.distribuir(F.moldura(fmt), proib, len(linhas), sum(ws))
-    x_tab = min([b.ret.x for b in dist[0]], default=F.moldura(fmt).x2)
     ed = est["vistas"]
     nome = est["carimbo"].get("titulo") or str(getattr(m, "titulo", "") or nome_conjunto or "")
-    f1 = Folha(1, fmt, "conjunto", blocos=dist[0])
-    f1.vistas.append(_vista_iso(geos["iso"], _area_iso(fmt, x_tab, proib), ed, nome))
-    f2 = Folha(2, fmt, "vistas", vistas=_orto(geos, fmt, proib, ed))
-    folhas = [f1, f2] + [Folha(3 + k, fmt, "lista", blocos=bl) for k, bl in enumerate(dist[1:]) if bl]
-    for fo in folhas:
+    folhas = []
+    for r in FL.registros(est):
+        fmt, esc = FL.formato(est, r), F.ler_escala(r.get("escala"))
+        fo = Folha(0, fmt, r["tipo"], id=str(r["id"]), escala=esc)
+        folhas.append(fo)
+        if r["tipo"] == "conjunto":
+            proib = [F.carimbo(fmt)]
+            dist = T.distribuir(F.moldura(fmt), proib, len(linhas), sum(ws))
+            fo.blocos = dist[0]
+            x_tab = min([b.ret.x for b in dist[0]], default=F.moldura(fmt).x2)
+            fo.vistas.append(_vista_iso(geos["iso"], _area_iso(fmt, x_tab, proib), ed, nome, esc))
+            folhas += [Folha(0, fmt, "lista", blocos=bl, id=f"{fo.id}.L{k + 1}") for k, bl in enumerate(dist[1:]) if bl]
+        elif r["tipo"] == "vistas":
+            fo.vistas = _orto(geos, fmt, [F.carimbo(fmt)], ed, esc)
+        _vistas_usuario(est, fo, geos, ed, esc)
+    regs = {str(r["id"]): r for r in FL.registros(est)}
+    for k, fo in enumerate(folhas):
+        fo.numero = k + 1
+        fo.nome = FL.nome(regs.get(fo.id, {}), fo.numero)
+        _editar_vistas(fo, ed)
         for v in fo.vistas:
-            _aplicar_vista(v, ed)
-            if v.nome == "iso":
+            if v.id == "iso":
                 _baloes(v, lista, est)
-            else:
+            elif v.id in ("frontal", "superior", "lateral"):
                 _cotas(m, v, est)
-        fo.notas = [n for n in est["notas"] if int(n.get("folha", 1)) == fo.numero]
+            else:
+                _baloes_usuario(v, lista, est)
+        fo.notas = [n for n in est["notas"] if str(n.get("folha")) in (fo.id, str(fo.numero))]
         fo.assinatura = assinatura
-        esc = fo.vistas[0].escala if fo.vistas else None
-        fo.campos = _campos(m, est, pref, lista, fo.numero, len(folhas), esc)
+        e1 = fo.escala or (fo.vistas[0].escala if fo.vistas else None)
+        fo.campos = _campos(m, est, pref, lista, fo.numero, len(folhas), e1)
+    CU.aplicar(m, folhas, est)
     return Desenho(folhas, lista, cab, linhas, ws, est)

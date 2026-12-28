@@ -44,7 +44,10 @@ def _seta(x, y, dx, dy) -> tuple:
 
 def prims_cota(c: dict, hw: float, hh: float, escala: float, cx: float, cy: float) -> list:
     """Cota automática (h: horizontal embaixo da vista; v: vertical à esquerda; el: elevação à direita), no papel
-    relativo ao centro da vista."""
+    relativo ao centro da vista. Cota do usuário (Cota inteligente): nucleo/detalhe/cotas_usuario.prims."""
+    if c.get("usuario"):
+        from nucleo.detalhe import cotas_usuario as CU
+        return CU.prims(c)
     lado, t = float(c["lado"]), c["texto"]
     if c["tipo"] == "el":
         y = (c["a"] - cy) / escala
@@ -184,7 +187,8 @@ def _vista(v) -> list[Grupo]:
     cont = (v.geo.contorno - [v.cx, v.cy]) / n
     gid = "vista:" + v.id
     g = [Grupo(gid, "VISTAS", v.centro, [("ls", eixos, FINA), ("ls", cont, MEDIA)] + titulo_vista(v), "vista",
-               dados={"id": v.id, "nome": v.nome, "escala": n})]
+               dados={"id": v.id, "nome": v.nome, "escala": n, "pai": v.pai, "titulo": v.titulo,
+                      "trava": getattr(v, "trava", None)})]
     for c in v.cotas:
         if not c.get("oculta"):
             g.append(Grupo("cota:" + c["id"], "COTAS", (0.0, 0.0), prims_cota(c, hw, hh, n, v.cx, v.cy), "cota",

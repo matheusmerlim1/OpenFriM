@@ -1,4 +1,5 @@
-"""Formatos de folha (A1 a A4, paisagem), margens, zonas, carimbo e escalas padrão do detalhamento.
+"""Formatos de folha (A0 a A4, paisagem ou retrato — sufixo "R": "A4R"), margens, zonas, carimbo e escalas padrão do
+detalhamento.
 
 Margens como a NBR 10068: 20 mm à esquerda (encadernação), 10 mm (A1/A2) ou 7 mm (A3/A4) nas demais. Zonas de
 referência (números em cima e embaixo, letras nas laterais) de ~50 mm. O carimbo fica no canto inferior direito da
@@ -7,7 +8,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-FORMATOS = {"A1": (841.0, 594.0), "A2": (594.0, 420.0), "A3": (420.0, 297.0), "A4": (297.0, 210.0)}
+BASE = {"A0": (1189.0, 841.0), "A1": (841.0, 594.0), "A2": (594.0, 420.0), "A3": (420.0, 297.0),
+        "A4": (297.0, 210.0)}
+FORMATOS = {**BASE, **{k + "R": (h, w) for k, (w, h) in BASE.items()}}      # "A3R" = A3 retrato
 PADRAO = "A3"
 ESCALAS = (1, 2, 5, 10, 20, 25, 50, 75, 100, 125, 200, 250, 500, 1000)   # 1:n que o usuário pode escolher
 AUTO = (10, 20, 25, 50, 75, 100, 125, 200, 250, 500, 1000)            # escolha automática (acima de 1:200: reserva)
@@ -51,9 +54,20 @@ def tamanho(formato: str) -> tuple[float, float]:
     return FORMATOS.get(formato, FORMATOS[PADRAO])
 
 
+def nome(formato: str, retrato: bool) -> str:
+    """("A3", True) → "A3R"."""
+    b = str(formato or PADRAO).rstrip("R")
+    b = b if b in BASE else PADRAO
+    return b + ("R" if retrato else "")
+
+
+def retrato(formato: str) -> bool:
+    return str(formato).endswith("R") and formato in FORMATOS
+
+
 def margens(formato: str) -> tuple[float, float]:
     """(esquerda, demais) em mm."""
-    return 20.0, (10.0 if formato in ("A1", "A2") else 7.0)
+    return 20.0, (10.0 if str(formato).rstrip("R") in ("A0", "A1", "A2") else 7.0)
 
 
 def moldura(formato: str) -> Ret:
@@ -69,24 +83,27 @@ def zonas(formato: str) -> tuple[int, int]:
 
 
 def carimbo(formato: str) -> Ret:
+    """Canto inferior direito; no A4 retrato (moldura de 183 mm) encolhe para caber."""
     r = moldura(formato)
-    return Ret(r.x2 - LARG_CARIMBO, r.y, LARG_CARIMBO, ALT_CARIMBO)
+    w = min(LARG_CARIMBO, r.w)
+    return Ret(r.x2 - w, r.y, w, ALT_CARIMBO)
 
 
 def celulas_carimbo(formato: str) -> list[tuple[str, Ret]]:
     """[(chave do campo, retângulo)] — à esquerda 5 linhas: projeto | título | desenho, rev., escala, folha |
     material, peso | desenhado, verificado, aprovado (nome + data); à direita, a altura toda: responsável técnico."""
     c = carimbo(formato)
-    x, y, w = c.x, c.y, c.w - LARG_RESP
+    s = c.w / LARG_CARIMBO                              # < 1 só no A4 retrato
+    x, y, w = c.x, c.y, c.w - LARG_RESP * s
     h = c.h / 5
     out = [("projeto", Ret(x, y + 4 * h, w, h)), ("titulo", Ret(x, y + 3 * h, w, h))]
     for k, (a, b) in zip(("desenho", "rev", "escala", "folha"), ((0, 50), (50, 65), (65, 95), (95, 130))):
-        out.append((k, Ret(x + a, y + 2 * h, b - a, h)))
-    out += [("material", Ret(x, y + h, 85, h)), ("peso", Ret(x + 85, y + h, w - 85, h))]
-    p = w / 3
+        out.append((k, Ret(x + a * s, y + 2 * h, (b - a) * s, h)))
+    out += [("material", Ret(x, y + h, 85 * s, h)), ("peso", Ret(x + 85 * s, y + h, w - 85 * s, h))]
+    p, d = w / 3, 16 * s
     for k, a in zip(("desenhado", "verificado", "aprovado"), (0, p, 2 * p)):
-        out += [(k, Ret(x + a, y, p - 16, h)), (k + "_data", Ret(x + a + p - 16, y, 16, h))]
-    out.append(("responsavel", Ret(x + w, y, LARG_RESP, c.h)))
+        out += [(k, Ret(x + a, y, p - d, h)), (k + "_data", Ret(x + a + p - d, y, d, h))]
+    out.append(("responsavel", Ret(x + w, y, c.w - w, c.h)))
     return out
 
 

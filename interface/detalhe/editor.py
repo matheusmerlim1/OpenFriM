@@ -1,5 +1,7 @@
-"""Editor das folhas do detalhamento (área central da aba 9 Detalhamento): abas das folhas em cima, a folha numa
-QGraphicsView (zoom, pan, seleção, arrastar) e as edições como no SOLIDWORKS, com desfazer/refazer (QUndoStack).
+"""Editor das folhas do detalhamento (área central da aba 9 Detalhamento), como o ambiente de desenho do SOLIDWORKS:
+à esquerda a árvore (Folhas → Vistas → anotações, interface/detalhe/arvore), no meio a folha numa QGraphicsView
+(zoom, pan, seleção, arrastar, menu do clique direito) e embaixo as abas das folhas ("+" = nova folha; arrastar a
+aba reordena; clique direito: renomear, duplicar, apagar, propriedades). Edições com desfazer/refazer (QUndoStack).
 
 Toda edição troca o ESTADO de edição do modelo (m.detalhamento, nucleo/detalhe/estado) por uma cópia alterada —
 o comando guarda o antes e o depois — e a folha é refeita (nucleo/detalhe/folha.gerar, com as vistas e a lista
@@ -8,10 +10,11 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QUndoCommand, QUndoStack
-from PySide6.QtWidgets import QLabel, QTabBar, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QSplitter, QTabBar, QVBoxLayout, QWidget
 
 from interface.detalhe.cena import CenaFolha
 from interface.detalhe.vista_folha import VistaFolha
+from nucleo import idioma as I
 from nucleo.detalhe import estado as E, folha as FO
 
 
@@ -41,20 +44,36 @@ class EditorDetalhe(QWidget):
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(0)
-        self.abas = QTabBar()
-        self.abas.setExpanding(False)
-        self.abas.currentChanged.connect(self._trocou_folha)
-        v.addWidget(self.abas)
+        from interface.detalhe.arvore import Arvore
         self.cena = CenaFolha(self)
         self.cena.ouvinte = self
-        self.cena.selectionChanged.connect(lambda: self.selecao.emit(self.selecionados()))
+        self.cena.selectionChanged.connect(self._selecao_cena)
         self.vista = VistaFolha(self.cena)
         self.vista.clicou.connect(self._clique_ferramenta)
         self.vista.tecla.connect(self._tecla)
-        v.addWidget(self.vista, 1)
+        self.vista.menu.connect(self._menu)
+        self.arvore = Arvore(self)
+        self.divisor = QSplitter(Qt.Horizontal)
+        self.divisor.addWidget(self.arvore)
+        self.divisor.addWidget(self.vista)
+        self.divisor.setStretchFactor(1, 1)
+        self.divisor.setSizes([220, 900])
+        v.addWidget(self.divisor, 1)
+        baixo = QHBoxLayout()
+        baixo.setContentsMargins(0, 0, 0, 0)
+        self.abas = QTabBar()
+        self.abas.setExpanding(False)
+        self.abas.setMovable(True)
+        self.abas.setShape(QTabBar.RoundedSouth)
+        self.abas.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.abas.currentChanged.connect(self._trocou_folha)
+        self.abas.tabMoved.connect(self._moveu_aba)
+        self.abas.customContextMenuRequested.connect(self._menu_aba)
+        baixo.addWidget(self.abas)
         self.lb_status = QLabel("")
-        self.lb_status.setWordWrap(True)
-        v.addWidget(self.lb_status)
+        baixo.addWidget(self.lb_status, 1)
+        v.addLayout(baixo)
+        self.pedir_form = None           # (título, {chave: valor}) → dict | None; os testes trocam (dialogos)
         self.pedir_texto = None          # (título, rótulo, texto) → str | None; os testes trocam
         self.ferramentas = None          # interface/detalhe/ferramentas.Ferramentas (cliques na folha)
 
@@ -76,37 +95,79 @@ class EditorDetalhe(QWidget):
             return
         self.des = FO.gerar(self.m, self.estado, cache=self._cache)
         n = len(self.des.folhas)
-        self.k = min(self.k, n - 1)
+        self.k = max(0, min(self.k, n - 1))
         self.abas.blockSignals(True)
-        while self.abas.count() > n:
-            self.abas.removeTab(self.abas.count() - 1)
-        for i in range(n):
-            t = f"Folha {i + 1}"
-            if i < self.abas.count():
-                self.abas.setTabText(i, t)
-            else:
-                self.abas.addTab(t)
+        while self.abas.count():
+            self.abas.removeTab(0)
+        for fo in self.des.folhas:
+            self.abas.addTab(fo.nome if fo.tipo != "lista" else f"{fo.nome} ({I.t('lista')})")
+        self.abas.addTab("+")
+        self.abas.setTabToolTip(n, I.t("Nova folha"))
         self.abas.setCurrentIndex(self.k)
         self.abas.blockSignals(False)
         self.cena.montar(self.des, self.k)
         if ajustar:
             self.vista.ajustar()
+        self.arvore.atualizar()
         self.lb_status.setText(self._resumo())
 
     def _resumo(self) -> str:
         ls = self.des.lista
-        return (f"{len(self.des.folhas)} folha(s) · {len(ls.itens)} item(ns) na lista de corte · "
-                f"{ls.massa_total:.1f} kg").replace(".", ",")
+        return I.t("{} folha(s) · {} item(ns) na lista de corte · {} kg").format(
+            len(self.des.folhas), len(ls.itens), f"{ls.massa_total:.1f}".replace(".", I.decimal()))
 
     def _trocou_folha(self, k):
         if self.des is None or k < 0:
             return
+        if k >= len(self.des.folhas):                    # aba "+": nova folha em branco
+            from interface.detalhe import acoes_folhas as AF
+            self.abas.blockSignals(True)
+            self.abas.setCurrentIndex(self.k)
+            self.abas.blockSignals(False)
+            AF.nova_folha(self, "branca", self.des.folhas[self.k].formato)
+            return
         self.k = k
         self.cena.montar(self.des, k)
         self.vista.ajustar()
+        self.arvore.atualizar()
 
     def mostrar_folha(self, k: int):
         self.abas.setCurrentIndex(k)
+
+    def mostrar_id(self, fid: str):
+        for k, fo in enumerate(self.des.folhas if self.des else ()):
+            if fo.id == str(fid):
+                self.mostrar_folha(k)
+                return
+
+    def _moveu_aba(self, de, para):
+        """Arrastou a aba: nova ordem das folhas (as de continuação da lista seguem a folha de conjunto)."""
+        from interface.detalhe import acoes_folhas as AF
+        n = len(self.des.folhas)
+        if de >= n or para >= n:
+            self.regenerar()
+            return
+        ids = [f.id for f in self.des.folhas]
+        ids.insert(para, ids.pop(de))
+        atual = self.des.folhas[de].id
+        AF.reordenar_folhas(self, [i for i in ids if ".L" not in i])
+        self.mostrar_id(atual)
+
+    def _menu_aba(self, p):
+        k = self.abas.tabAt(p)
+        if self.des is None or k < 0 or k >= len(self.des.folhas):
+            return
+        from interface.detalhe import menus
+        menus.menu_folha(self, k, self.abas.mapToGlobal(p))
+
+    def _menu(self, glob, p):
+        from interface.detalhe import menus
+        menus.menu_cena(self, glob, p)
+
+    def _selecao_cena(self):
+        sel = self.selecionados()
+        self.arvore.marcar(sel)
+        self.selecao.emit(sel)
 
     # ---- edição com desfazer -----------------------------------------------------------------------------------
     def _aplicar(self, est: dict):

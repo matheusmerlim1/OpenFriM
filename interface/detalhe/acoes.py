@@ -63,10 +63,11 @@ def balao_usuario(ed, vista: str, barra, pos):
     ed.editar(I.t("Balão"), f)
 
 
-def nova_nota(ed, folha: int, pos, texto: str):
+def nova_nota(ed, folha: str, pos, texto: str):
+    """folha = id da folha (nucleo/detalhe/folhas)."""
     if not str(texto).strip():
         return
-    ed.editar(I.t("Nota"), lambda e: e["notas"].append({"id": _id_nota(e), "folha": int(folha),
+    ed.editar(I.t("Nota"), lambda e: e["notas"].append({"id": _id_nota(e), "folha": str(folha),
                                                         "pos": [float(pos[0]), float(pos[1])], "texto": texto}))
 
 
@@ -99,20 +100,36 @@ def campo(ed, chave: str, texto: str):
     ed.editar(I.t("Carimbo"), f)
 
 
-def formato(ed, fmt: str):
-    if fmt in F.FORMATOS:
-        ed.editar(I.t("Formato da folha"), lambda e: e.update(formato=fmt))
+def formato(ed, fmt: str, retrato: bool | None = None):
+    """Tamanho da folha atual (A0–A4; retrato None = mantém a orientação dela)."""
+    from nucleo.detalhe import folhas as FL
+    fo = ed.des.folhas[ed.k]
+    fid = fo.id.split(".L")[0]                       # continuação da lista: a folha de conjunto
+    ret = F.retrato(fo.formato) if retrato is None else retrato
+    fmt = F.nome(fmt, ret)
+
+    def f(e):
+        r = next((r for r in FL.fixar(e) if str(r["id"]) == fid), None)
+        if r is not None:
+            r["formato"] = fmt
+    ed.editar(I.t("Formato da folha"), f)
 
 
 def ocultar(ed, itens):
     """Delete: cota e balão automático ficam ocultos (Mostrar ocultos traz de volta); balão do usuário e nota saem."""
-    alvo = [(it.tipo, it.g.id, dict(it.dados)) for it in itens if it.tipo in ("cota", "balao", "nota")]
+    alvo = [(it.tipo, it.g.id, dict(it.dados)) for it in itens if it.tipo in ("cota", "balao", "nota", "vista")]
     if not alvo:
         return
+    from interface.detalhe import acoes_folhas as AF
+    vistas = [d["id"] for tp, _g, d in alvo if tp == "vista"]
 
     def f(e):
         for tp, gid, d in alvo:
-            if tp == "cota":
+            if tp == "vista":
+                continue
+            if tp == "cota" and d.get("usuario"):
+                e["cotas_usuario"] = [c for c in e["cotas_usuario"] if str(c.get("id")) != str(d["rid"])]
+            elif tp == "cota":
                 e["cotas"].setdefault(d["id"], {})["oculta"] = True
             elif tp == "balao" and d.get("usuario"):
                 e["baloes_usuario"] = [b for b in e["baloes_usuario"] if "u:" + str(b.get("id")) != d["id"]]
@@ -122,7 +139,12 @@ def ocultar(ed, itens):
                 n = _nota(e, gid)
                 if n is not None:
                     e["notas"].remove(n)
-    ed.editar(I.t("Apagar"), f)
+    ed.pilha.beginMacro(I.t("Apagar"))
+    if len(alvo) > len(vistas):
+        ed.editar(I.t("Apagar"), f)
+    for vid in vistas:
+        AF.apagar_vista(ed, vid)
+    ed.pilha.endMacro()
 
 
 def mostrar_ocultos(ed):
@@ -131,6 +153,8 @@ def mostrar_ocultos(ed):
             c["oculta"] = False
         for b in e["baloes"].values():
             b.pop("oculto", None)
+        for v in e["vistas"].values():
+            v.pop("apagada", None)
     ed.editar(I.t("Mostrar ocultos"), f)
 
 
@@ -147,6 +171,9 @@ def soltou(ed, it):
     d = it.dados
     if it.tipo == "vista":
         mover_vista(ed, d["id"], it.posicao_papel())
+    elif it.tipo == "cota" and d.get("usuario"):
+        from interface.detalhe import acoes_folhas as AF
+        AF.afastar_cota_usuario(ed, d)
     elif it.tipo == "cota":
         afastar_cota(ed, d["id"], d["lado"])
     elif it.tipo == "balao":
@@ -164,6 +191,9 @@ def duplo(ed, it):
         t = ed.texto(I.t("Carimbo"), I.t(F.CAMPOS[k]), ed.des.folhas[ed.k].campos.get(k, ""))
         if t is not None:
             campo(ed, k, t)
+    elif it.tipo == "cota" and d.get("usuario"):
+        from interface.detalhe import dialogos as DG
+        DG.propriedades_cota(ed, d)
     elif it.tipo == "cota":
         t = ed.texto(I.t("Texto da cota"), I.t("Texto (vazio = a medida)"), d["texto"])
         if t is not None:
@@ -173,7 +203,5 @@ def duplo(ed, it):
         if t is not None:
             texto_nota(ed, it.g.id, t)
     elif it.tipo == "vista":
-        t = ed.texto(I.t("Escala da vista"), I.t("Escala (ex.: 1:50; vazio = automática)"),
-                     F.escala_texto(d["escala"]))
-        if t is not None:
-            escala_vista(ed, d["id"], F.ler_escala(t) if t.strip() else None)
+        from interface.detalhe import dialogos as DG
+        DG.propriedades_vista(ed, d)

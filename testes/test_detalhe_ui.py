@@ -51,7 +51,7 @@ def test_aba_depois_da_referencia_e_troca_a_vista(j, tmp_path):
     assert _grupos_na_faixa(j.cm.paginas[A.TITULO]) == [list(v) for v in A.GRUPOS.values()]
     ed = _abrir(j, tmp_path)
     assert ed.isVisibleTo(j) and not j.divisor.isVisibleTo(j)
-    assert ed.abas.count() == 2 and ed.abas.tabText(1) == "Folha 2"
+    assert ed.abas.count() == 3 and ed.abas.tabText(1) == "Folha 2" and ed.abas.tabText(2) == "+"
     assert "vista:iso" in ed.cena.itens and len([k for k in ed.cena.itens if k.startswith("balao:")]) == 5
     j.cm.mostrar("7 Resultados")
     assert not ed.isVisibleTo(j) and j.divisor.isVisibleTo(j)
@@ -100,7 +100,7 @@ def test_cota_carimbo_nota_e_delete(j, tmp_path):
     ed.ferramentas.ativar("nota")
     ed.pedir_texto = lambda *a: "NOTA 1"
     ed.ferramentas.clique(QPointF(60, 60))
-    assert [n["texto"] for n in ed.estado["notas"]] == ["NOTA 1"] and ed.estado["notas"][0]["folha"] == 2
+    assert [n["texto"] for n in ed.estado["notas"]] == ["NOTA 1"] and ed.estado["notas"][0]["folha"] == "f2"
     ed.cena.clearSelection()
     ed.cena.itens[cid].setSelected(True)
     ed._tecla(0x01000007)                                         # Delete
