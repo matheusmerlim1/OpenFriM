@@ -83,6 +83,61 @@ def _valor(t):
     return t[1]
 
 
+def eixos_barras(m, fs: list) -> tuple:
+    """(X1, E2, E3, B) das barras fs: eixos do SAP2000 (eixos_sap_lote) e o ponto I — só dependem do modelo."""
+    from nucleo.sap.eixos_lote import eixos_sap_lote
+    X1, E2, E3 = eixos_sap_lote(m, fs)        # = m.eixos_sap(f) barra a barra (SAP2000: no U, 2 e 3 invertidos)
+    return X1, E2, E3, np.array([m.juntas[m.barras[f]["i"]] for f in fs], float).reshape(-1, 3)
+
+
+def diagrama_colunas(m, frames, xs, vs, comp: str, tamanho: float, fracao: float = 0.08, eixos=None):
+    """diagrama() com a tabela em colunas (barra, estação e o esforço de cada linha, na ordem da tabela) — Tempo
+    r60: sem as ~50 mil linhas em dict, o dict por barra nem o max/min do Python por barra (andaime de 11 mil
+    barras: ~130 → ~40 ms por combinação nova). O mesmo resultado bit a bit (valores não finitos: pela conta de
+    antes). eixos(fs) = eixos_barras(m, fs) (a vista o guarda por versão do modelo)."""
+    if comp not in PLANO:
+        raise ValueError(f"esforço '{comp}' sem diagrama")
+    fr = np.asarray(frames, np.int64)
+    xs, vs = np.asarray(xs, float), np.asarray(vs, float)
+    if not np.all(np.isfinite(vs)) or not np.all(np.isfinite(xs)):
+        linhas = [{"Frame": f, "Station": x, comp: v} for f, x, v in zip(fr.tolist(), xs.tolist(), vs.tolist())]
+        return diagrama(m, linhas, comp, tamanho, fracao)
+    o = np.argsort(fr, kind="stable")                  # estações de cada barra na ordem da tabela
+    fr, xs, vs = fr[o], xs[o], vs[o]
+    vmax = float(np.abs(vs).max()) if len(vs) else 0.0
+    escala = fracao * tamanho / vmax if vmax > 0 else 0.0
+    eixo, lado = PLANO[comp]
+    uni, ini, cont = np.unique(fr, return_index=True, return_counts=True)
+    sel = np.array([c >= 2 and f in m.barras for f, c in zip(uni.tolist(), cont.tolist())], bool).reshape(-1)
+    uni, ini, cont = uni[sel], ini[sel], cont[sel]
+    fs = uni.tolist()
+    X1, E2, E3, B = (eixos or (lambda fs: eixos_barras(m, fs)))(fs)
+    W = lado * (E2 if eixo == 2 else E3)
+    linha = np.concatenate([np.arange(a, a + c) for a, c in zip(ini.tolist(), cont.tolist())]) if fs else \
+        np.zeros(0, np.int64)
+    xg, vg = xs[linha], vs[linha]
+    ext = []
+    if fs:
+        g0 = np.r_[0, np.cumsum(cont)[:-1]]
+        grupo = np.repeat(np.arange(len(fs)), cont)
+        pos = np.arange(len(vg))
+        big = len(vg)
+        imax = np.minimum.reduceat(np.where(vg == np.maximum.reduceat(vg, g0)[grupo], pos, big), g0)
+        imin = np.minimum.reduceat(np.where(vg == np.minimum.reduceat(vg, g0)[grupo], pos, big), g0)
+        lim = 0.05 * vmax
+        xl, vl = xg.tolist(), vg.tolist()
+        for ib, a, b in zip(range(len(fs)), imax.tolist(), imin.tolist()):   # o 1º máximo e o 1º mínimo, como
+            if abs(vl[a]) > lim or abs(vl[b]) > lim:                          # max/min do Python, num set
+                for x, v in {(xl[a], vl[a]), (xl[b], vl[b])}:
+                    if abs(v) > lim:
+                        ext.append((ib, x, v, fs[ib]))
+    if ext:
+        ib, x, v = (np.array(c) for c in list(zip(*ext))[:3])
+        pts = B[ib] + x[:, None] * X1[ib] + (v * escala)[:, None] * W[ib]
+        ext = [(p, e[2], e[3]) for p, e in zip(pts, ext)]
+    return _faixas(B, X1, W, cont, xg, vg, escala) + (ext,)
+
+
 def faixas_lote(B, U, W, ests: list, escala: float) -> tuple:
     """faixa() de todas as barras de uma vez (rodada 6 de tempo, 23/dez: ~0,6 s por desenho de esforço no andaime
     de 17 mil barras): (pontos, faces VTK, valores) iguais aos da faixa de cada barra em sequência — as mesmas
@@ -92,7 +147,12 @@ def faixas_lote(B, U, W, ests: list, escala: float) -> tuple:
     n_est = np.array([len(e) for e in ests], int)
     xs = np.array([x for e in ests for x, _ in e], float)
     vs = np.array([v for e in ests for _, v in e], float)
-    barra = np.repeat(np.arange(len(ests)), n_est)
+    return _faixas(B, U, W, n_est, xs, vs, escala)
+
+
+def _faixas(B, U, W, n_est, xs, vs, escala: float) -> tuple:
+    """faixas_lote com as estações já em arrays: n_est por barra, xs e vs de todas em sequência (r60)."""
+    barra = np.repeat(np.arange(len(n_est)), n_est)
     s = np.flatnonzero(barra[:-1] == barra[1:]) if len(barra) > 1 else np.zeros(0, int)
     x0, x1, v0, v1, b = xs[s], xs[s + 1], vs[s], vs[s + 1], barra[s]
     ok = ~(np.abs(x1 - x0) < 1e-9)                       # salto (carga concentrada): só a linha vertical

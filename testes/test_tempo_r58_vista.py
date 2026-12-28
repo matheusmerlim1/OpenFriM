@@ -176,12 +176,12 @@ def j(tmp_path, monkeypatch):
 def test_diagrama_guardado_so_de_vista(j, monkeypatch):
     from nucleo import diagrama as D
     n = [0]
-    orig = D.diagrama
+    orig = D.diagrama_colunas                                   # r60: a vista monta pelas colunas da tabela
 
     def conta(*a, **k):
         n[0] += 1
         return orig(*a, **k)
-    monkeypatch.setattr(D, "diagrama", conta)
+    monkeypatch.setattr(D, "diagrama_colunas", conta)
     c0, c1 = j._combos_teste
     j.cb_combo.setCurrentText(c0)
     j.cb_combo.setCurrentText(c1)

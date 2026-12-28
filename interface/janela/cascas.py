@@ -172,7 +172,8 @@ class CascasMixin:
     def _diagrama_esforco(self, pl, rod, comp: str, passo: int, tam: float, rot_p: list, rot_t: list) -> str:
         """Diagrama do esforço como o SAP2000: faixa preenchida em cada barra (largura ∝ valor, momento do lado
         tracionado), cores pelo valor com sinal, legenda e o máximo/mínimo de cada barra escritos na ponta."""
-        from nucleo.diagrama import diagrama
+        from nucleo.diagrama import diagrama_colunas
+        from interface.janela.diagrama_vista import eixos_vista
         from nucleo.grafico import grandeza_do_componente
         og = self.grafico
         gr = grandeza_do_componente(comp)
@@ -180,7 +181,10 @@ class CascasMixin:
         titulo = f"{comp} ({un})"
 
         def calc():                                       # tempo-58: guardado por versão do modelo (versao_modelo)
-            P, F, V, ext = diagrama(self.proj.sap, self.proj.esforcos_leitura(rod, passo), comp, tam)
+            from nucleo.saida_sap import esforcos_colunas    # r60: em colunas (a tabela de esforcos_leitura)
+            est, cols = esforcos_colunas(self.proj.sap, self.proj.mapa(rod.combo), rod.passos[passo])
+            P, F, V, ext = diagrama_colunas(self.proj.sap, est["frame"], est["x"], cols[comp], comp, tam,
+                                            eixos=lambda fs: eixos_vista(self, fs))     # r60: guardados
             fator_un = float(og.converter(np.array([1.0]), gr)[0]) if len(V) else 1.0
             V = V * fator_un
             borda = None
