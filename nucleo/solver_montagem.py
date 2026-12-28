@@ -8,6 +8,7 @@ from .modelo import Modelo, Resultados
 from .solver_lote_plano import plano as _plano   # pórtico plano XY: a mesma regra do solver em lote (r25)
 from .solver import GDL_ESPARSO, _areas, _kg_barra, _sem_rigidez, _vinculos, dados_barra
 from .solver_livre import negativos as _negativos, resolver as _resolver_livre
+from . import matriz_disco as MD
 from .ordem_nos import Caixa
 from .solver_penalidades import _penalidades  # noqa: F401 (r56: saiu daqui; testes leem SM._penalidades)
 
@@ -21,8 +22,11 @@ def _montar_esparsa(ndof: int, blocos: list, mod: Modelo, fator: float = 1e5, ex
     J = np.concatenate([np.tile(d, len(d)) for d, _ in blocos]) if blocos else np.zeros(0, int)
     V = np.concatenate([kg.ravel() for _, kg in blocos]) if blocos else np.zeros(0)
     K = coo_matrix((V, (I, J)), shape=(ndof, ndof)).tocsr()
+    del I, J, V
+    extra = extra() if callable(extra) else extra      # tempo-57: as cascas montadas aqui (só esta referência)
     if extra is not None:
         K = K + extra
+    del extra                                          # a das cascas sai já (galpão em cascas: ~1 GB)
     grupos = getattr(mod, "restricoes_lin", None) if el is None else el.restantes
     d0 = None                                          # diagonal sem as penalidades: escala das molas (erros-34)
     if el is not None and grupos and getattr(el.modelo(mod), "molas_par", None):
@@ -32,7 +36,12 @@ def _montar_esparsa(ndof: int, blocos: list, mod: Modelo, fator: float = 1e5, ex
         d0 = dp if el is None else d0
         K = _penalidades(K, grupos, fator, dp)
     if el is not None:
-        K = el.reduzir(K)
+        TK = el._Tt @ K                                # = el.reduzir(K), com a K solta depois de Tᵀ·K (tempo-57:
+        del K                                          # eram K, TᵀK e TᵀKT vivas ao mesmo tempo)
+        K = (TK @ el.T).tocsr()
+        del TK
+        K.sum_duplicates()
+        K.sort_indices()
         mod = el.modelo(mod)                           # vínculos/molas que ficaram na penalidade
 
     def somar(K, pi, pj, pv):
@@ -104,7 +113,7 @@ def resolver_1a(mod: Modelo, tipo: str = "1a-elastica", sistema: dict | None = N
     if esparsa:                 # andaime com milhares de nós: a matriz cheia não cabe na memória (andaime real: 22 GB)
         from . import solver_casca_cache as CC     # cascas montadas e fatoração guardadas (rodada 5, 23/dez)
         K = _montar_esparsa(ndof, blocos, mod, el=el,          # r56: com o sistema, a das cascas grande não fica
-                            extra=CC.cascas_esparsa(mod, ndof, True if sistema is None else None))
+                            extra=lambda: CC.cascas_esparsa(mod, ndof, True if sistema is None else None))
     else:
         K = _montar_densa(mod, blocos, ndof, el)
     del blocos
@@ -120,9 +129,11 @@ def resolver_1a(mod: Modelo, tipo: str = "1a-elastica", sistema: dict | None = N
     if esparsa:
         Kl = K[livre]
         Klr = Kl[:, restr]
-        ref_prod = _sem_copia(K, livre) if sistema is not None else ()
         A = Kl[:, livre].tocsc()
         del Kl
+        if sistema is not None and MD.vale(K):   # tempo-57: K (só lida depois da LU) num arquivo mapeado
+            K = MD.em_disco(K)
+        ref_prod = _sem_copia(K, livre) if sistema is not None else ()
         if ref_prod:                             # tempo-57: a fatoração solta A depois da permutada (Caixa)
             A = Caixa(A, ref_prod[0])
         resolve = CC.fatorada(A, *(ref_prod or (None, None)),

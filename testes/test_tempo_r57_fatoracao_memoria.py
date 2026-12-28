@@ -88,3 +88,32 @@ def test_caixa_volta_a_lu_antiga_pelo_refazer():
         lu = "falhou"
     assert lu == "falhou" and caixa.A is None
     assert ON.matriz(caixa).nnz == C.nnz and feitas == [1]
+
+
+def test_k_em_disco_mesmos_bytes_e_contas():
+    from nucleo import matriz_disco as MD
+    K = sp.random(3000, 3000, density=0.01, format="csr", random_state=np.random.default_rng(5))
+    D = MD.em_disco(K)
+    for a, b in ((K.data, D.data), (K.indices, D.indices), (K.indptr, D.indptr)):
+        assert a.dtype == b.dtype and a.tobytes() == b.tobytes()
+    x = np.random.default_rng(6).random(3000)
+    assert (K @ x).tobytes() == (D @ x).tobytes()
+    assert D.has_canonical_format and not D.data.flags.writeable
+
+
+def test_primeira_ordem_com_k_em_disco_igual(tmp_path, monkeypatch):
+    """resolver_1a com o sistema e a K no arquivo mapeado = com a K na memória, bit a bit (também a 2ª combinação,
+    que usa o sistema guardado)."""
+    from nucleo import matriz_disco as MD
+    mod = _mod(tmp_path)
+    res = {}
+    for fr in (1e9, 0.0):
+        monkeypatch.setattr(MD, "FRACAO", fr)
+        SCC.limpar()
+        sis = {}
+        r1 = SM.resolver_1a(mod, sistema=sis)
+        r2 = SM.resolver_1a(mod, sistema=sis)
+        K = next(iter(sis.values()))[0]
+        assert isinstance(K.data, np.memmap) == (fr == 0.0)
+        res[fr] = [np.asarray(x).tobytes() for r in (r1, r2) for x in (r.desloc, r.reacoes)]
+    assert res[1e9] == res[0.0]
