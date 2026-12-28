@@ -83,6 +83,17 @@ def carregar(senha, pasta=None, atraso=ATRASO_ERRO):
     return {"png": base64.b64decode(d["png"]), "nome": d["nome"], "crea": d["crea"]}
 
 
+def para_impressao(senha, pasta=None, atraso=ATRASO_ERRO):
+    """Assinatura para PDF/impressão: com a senha certa devolve os dados; sem senha, senha errada ou sem cadastro
+    devolve None — o documento é gerado normalmente, só que SEM a assinatura (nunca bloqueia a exportação)."""
+    if not senha:
+        return None
+    try:
+        return carregar(senha, pasta, atraso)
+    except (SenhaErrada, SemAssinatura):
+        return None
+
+
 def trocar_senha(antiga, nova, pasta=None):
     """Troca a senha (precisa da antiga)."""
     d = carregar(antiga, pasta)

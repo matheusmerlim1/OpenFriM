@@ -86,3 +86,12 @@ def test_limpar_fundo_deixa_transparente_e_recorta():
 def test_girar_90():
     im = Image.open(io.BytesIO(A.girar(_png(), 90)))
     assert im.size == (120, 300)
+
+
+def test_impressao_sem_senha_sai_sem_assinatura(tmp_path):
+    A.salvar(_png(), "N", "C", "certa", tmp_path)
+    assert A.para_impressao("", tmp_path) is None              # sem senha: imprime sem assinatura
+    assert A.para_impressao(None, tmp_path) is None
+    assert A.para_impressao("errada", tmp_path, atraso=0) is None
+    assert A.para_impressao("certa", tmp_path)["nome"] == "N"
+    assert A.para_impressao("certa", tmp_path / "vazio") is None   # sem cadastro: também não bloqueia
