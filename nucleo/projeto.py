@@ -259,7 +259,7 @@ class Projeto(ResultadosSAP):
         t, aps = time.time(), AT.apoios(self.sap, mapa)
         estados = {}
         executar = self._executar if pronto is None else com_pronto(self._executar, mod, pronto)
-        executar_motor = ST.envolver(executar, self.sap, mapa, combo)   # cabos, cintas; limites (caso não linear)
+        executar_motor = ST.envolver(executar, self.sap, mapa, combo, None if aps else self._entrada(combo)[0])
         if not aps:
             passos, log, extra = executar_motor(mod, combo, analise, motor)
             avisos += extra

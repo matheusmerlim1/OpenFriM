@@ -30,8 +30,10 @@ def test_combinacao_do_caso_nao_linear_igual_ao_sap(var, tmp_path):
     assert _pior(of, sap, "desloc", "C1", slice(0, 3)) < 1e-3       # giros: o SAP2000 grava 3 algarismos
     if var != "lin":
         assert any("Limites de tração/compressão" in a for a in of["log"]["C1"])
-        assert any("soma os resultados de cada caso" in a for a in of["log"]["CB"])
-        assert not any("soma os resultados" in a for a in of["log"]["C1"])
+        assert any("resultados de cada caso somados" in a for a in of["log"]["CB"])     # erros-43: como o SAP2000
+        assert not any("somados" in a or "soma os resultados" in a for a in of["log"]["C1"])
+        assert _pior(of, sap, "reacoes", "CB") < 1e-3 and _pior(of, sap, "pontas", "CB") < 2e-3
+        assert _pior(of, sap, "desloc", "CB", slice(0, 3)) < 1e-3
 
 
 def test_lin_sem_iteracao(tmp_path):

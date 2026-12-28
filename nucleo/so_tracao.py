@@ -89,9 +89,13 @@ def avisos(m, mapa: dict, passos: list, analise: str) -> list[str]:
             "arranjo não funciona assim (gancho baixo, olhal mal posicionado) ou a barra devia ser cabo iterado"]
 
 
-def envolver(executar, m, mapa: dict, combo: str):
+def envolver(executar, m, mapa: dict, combo: str, leve=None):
     """O executar do Projeto com os cabos/lingas (nucleo/cabos), as cintas (nucleo/cintas) e os limites de
-    tração/compressão das barras de terceiros na rodada não linear (nucleo/sap/limites_barra, erros-42) iterados."""
+    tração/compressão das barras de terceiros na rodada não linear (nucleo/sap/limites_barra, erros-42) iterados.
+    leve = malha leve da combinação: caso não linear somado a outros → soma dos resultados de cada caso, como o
+    SAP2000 (nucleo/sap/superposicao_casos, erros-43)."""
     from nucleo import cabos as CB, cintas as CI
     from nucleo.sap.limites_barra import envolver as _env
-    return _env(CI.envolver(CB.envolver(executar, CB.elementos(m, mapa)), m, mapa), m, mapa, combo)
+    from nucleo.sap.superposicao_casos import envolver as _somar
+    base = CI.envolver(CB.envolver(executar, CB.elementos(m, mapa)), m, mapa)
+    return _somar(lambda nome: _env(base, m, mapa, nome), m, combo, leve)
