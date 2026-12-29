@@ -10,6 +10,18 @@ from pathlib import Path
 
 _PAR = re.compile(r'(\w+)=("((?:[^"]|"")*)"|\S+)')         # "" dentro das aspas = uma aspa (erros-46)
 
+# Campos que são NOMES (texto) no SAP2000: o valor sem aspas fica texto — antes "12", "007", "1,5", "inf" viravam
+# 12.0, 7.0, 1.5, inf (erros-47): a seção "1,5" gravada sem aspas na barra e com aspas na tabela de seções não abria
+# ("seção '1.5' não existe"), "007" voltava "7" e "12" e "DEAD" misturavam float e texto nas chaves dos padrões
+TEXTO = frozenset(("LoadPat", "LoadName", "Case", "CaseName", "OutputCase", "Combo", "ComboName", "SectionName",
+                   "AnalSect", "DesignSect", "StartSect", "EndSect", "Material", "MatProp", "RebarMatL", "RebarMatC",
+                   "GroupName", "Pattern", "JtPattern", "LinkProp", "CoordSys", "PlCoordSys", "Name"))
+
+
+def _campo(c: str, v: str, memo: dict):
+    """Valor do campo c (texto cru v): nome sem aspas fica como está; o resto pelo memo (_valor)."""
+    return v if c in TEXTO and v[0] != '"' else memo[v]
+
 
 def _valor(txt: str):
     t = txt.strip()
@@ -62,7 +74,7 @@ def _campos(s: str, memo: dict) -> dict | None:
             ok = _CHAVES[c] = _CHAVE(c) is not None
         if not ok:
             return None
-        reg[c] = memo[v]
+        reg[c] = _campo(c, v, memo)
     return reg
 
 
@@ -97,7 +109,7 @@ def _campos_aspas(s: str, memo: dict, simples: dict) -> dict | None:
             bom = simples[v] = _simples(v)
         if not (ok and bom):
             return None
-        reg[c] = memo[v]
+        reg[c] = _campo(c, v, memo)
     return reg
 
 
@@ -143,7 +155,7 @@ def ler_tabelas(caminho: str | Path, progresso=None) -> dict[str, list[dict]]:
             continue
         reg = _campos(s, memo) if '"' not in s else _campos_aspas(s, memo, simples)
         if reg is None:
-            reg = {c: memo[v] for c, v, _ in _PAR.findall(s)}
+            reg = {c: _campo(c, v, memo) for c, v, _ in _PAR.findall(s)}
         if reg:
             tabelas[atual].append(reg)
     return tabelas

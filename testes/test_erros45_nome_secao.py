@@ -19,13 +19,14 @@ def test_motivo_nome():
     assert not motivo_nome("TUBO 2 pol A") and not motivo_nome("P30X50-C30")
 
 
-def test_aspas_no_arquivo_mudam_o_nome(tmp_path):
-    """O motivo: o leitor não tem como saber onde termina um texto entre aspas com aspas dentro."""
+def test_aspas_no_arquivo_voltam_iguais(tmp_path):
+    """Era o motivo da recusa (o leitor não sabia onde terminava um texto entre aspas com aspas dentro); desde o
+    erros-46 a aspa de dentro vai dobrada ("") e o nome volta igual — o teste afirmava o defeito e falhava."""
     from nucleo.edicao.exportar_sap_tabelas import _linha
     from nucleo.leitor_s2k import ler_tabelas
     arq = tmp_path / "x.$2k"
     arq.write_text('TABLE:  "X"\n' + _linha(Frame=1, AnalSect='TUBO 2" A') + "\n", encoding="utf-8")
-    assert ler_tabelas(arq)["X"][0]["AnalSect"] != 'TUBO 2" A'
+    assert ler_tabelas(arq)["X"][0]["AnalSect"] == 'TUBO 2" A'
 
 
 def test_concreto_criar_recusa_nome_novo_ruim():
