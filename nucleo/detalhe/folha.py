@@ -347,6 +347,6 @@ def _montar(r, est, geos, lista, m, tabs, nome):
     elif r["tipo"] == "vistas":
         fo.vistas = _orto(geos, fmt, [F.carimbo(fmt, mod)], est["vistas"], esc, mod)
     elif r["tipo"] == "geral":
-        GE.compor(fo, m, geos, lista, esc)
+        fo = GE.compor_formato(fo, m, geos, lista, esc, not (r.get("formato") or est.get("formato") or mod))
     return fo, [Folha(0, fmt, "lista", blocos=bl, id=f"{fo.id}.L{k + 1}", modelo=mod)
                 for k, bl in enumerate(cont) if bl]

@@ -74,6 +74,17 @@ def chave_item(it: dict) -> str:
     return f"{it['tipo']}|{titulo(it)}|{'' if L is None else round(float(L))}"
 
 
+def _titulo(it: dict, titulo) -> str:
+    """Perfil com nome nominal em polegadas: "Tubo Ø 1.1/2\" x 3/16\"" (nucleo/detalhe/nominal); senão o da Lista de
+    material, sem a forma repetida."""
+    if it["tipo"] == "perfil":
+        from nucleo.detalhe.nominal import nominal
+        dim = nominal(it.get("forma"), it.get("perfil"), float(it.get("t3") or 0), float(it.get("tw") or 0))
+        if dim:
+            return _sem_repetir(f"{I.t(it['nome'])} {dim}")
+    return _sem_repetir(titulo(it))
+
+
 def lista_corte(m, barras=None) -> ListaCorte:
     """Itens de corte do modelo (barras = só estas; None = todas)."""
     from nucleo.lista_material import lista
@@ -90,7 +101,7 @@ def lista_corte(m, barras=None) -> ListaCorte:
         mt = it.get("massa_total")
         total += float(mt or 0.0)
         mat = str(it.get("material") or "")
-        itens.append(ItemCorte(n, chave_item(it), int(it["qtd"]), _sem_repetir(titulo(it)), it.get("L"), mat,
+        itens.append(ItemCorte(n, chave_item(it), int(it["qtd"]), _titulo(it, titulo), it.get("L"), mat,
                                it.get("massa"), mt, bs))
         for f in bs:
             por_barra[f] = n
@@ -103,4 +114,9 @@ def titulo_secao(m, secao: str) -> str:
     s = m.secoes.get(secao) or {}
     g = {"tipo": "perfil", "forma": str(s.get("Shape") or ""), "perfil": str(s.get("Perfil") or secao),
          "t3": float(s.get("t3") or 0.0), "tw": float(s.get("tw") or 0.0)}
+    from nucleo.lista_material import NOMES_FORMA
+    from nucleo.detalhe.nominal import nominal
+    dim = nominal(g["forma"], g["perfil"], g["t3"], g["tw"])
+    if dim:
+        return _sem_repetir(f"{I.t(NOMES_FORMA.get(g['forma'], 'Perfil'))} {dim}")
     return _sem_repetir(titulo_consolidado(g))

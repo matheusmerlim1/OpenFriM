@@ -30,6 +30,8 @@ PAD_SUP = (36.0, 6.0, 32.0, 14.0)
 PAD_ISO = (6.0, 6.0, 16.0, 6.0)
 PALETA = ("#1565c0", "#e65100", "#2e7d32", "#6a1b9a", "#00838f", "#ad1457", "#5d4037", "#9e9d24", "#37474f")
 IDS = ("g:portico", "g:iso", "g:superior", "g:lateral")
+ESC_MAX_AUTO = 100                  # prancha geral sem formato escolhido: maior 1:n aceito antes de passar a A2/A1
+FORMATOS_AUTO = ("A2", "A1")
 TIPO_ID = {"g:iso": "iso", "g:superior": "superior", "g:lateral": "lateral"}
 
 
@@ -59,7 +61,9 @@ def quantidades(m, lista) -> list[dict]:
         ps = it.chave.split("|")
         if ps[0] == "perfil":
             s = m.secoes.get(ps[1]) or {}
-            k = I.nome(str(s.get("Perfil") or ps[1]))
+            from nucleo.detalhe.nominal import nominal              # 'Ø 1" x 3/16"' quando o nome confere
+            k = nominal(str(s.get("Shape") or ""), str(s.get("Perfil") or ""), float(s.get("t3") or 0),
+                        float(s.get("tw") or 0)) or I.nome(str(s.get("Perfil") or ps[1]))
             fam = familia(m, ps[1])
         else:
             k, fam = it.titulo, None
@@ -180,6 +184,21 @@ def compor(fo, m, geos, lista, esc_folha=None):
     cs, cl = _lado_a_lado(cb, (su, PAD_SUP), (la, PAD_ELEV), esc_folha)
     fo.vistas.append(_encaixar(Vista, "superior", "g:superior", I.t(P.NOMES["superior"]), su, cs, PAD_SUP, esc_folha))
     fo.vistas.append(_encaixar(Vista, "lateral", "g:lateral", I.t(P.NOMES["lateral"]), la, cl, PAD_ELEV, esc_folha))
+
+
+def compor_formato(fo, m, geos, lista, esc_folha=None, auto: bool = False):
+    """compor; auto (folha sem formato escolhido, sem escala e sem modelo de folha): A3 → A2 → A1, o primeiro em que
+    nenhuma vista fica menor que 1:ESC_MAX_AUTO (senão o A1). → a folha composta (outra Folha no formato novo)."""
+    from dataclasses import replace
+    compor(fo, m, geos, lista, esc_folha)
+    if not auto or esc_folha:
+        return fo
+    for fmt in FORMATOS_AUTO:
+        if max((v.escala for v in fo.vistas), default=0) <= ESC_MAX_AUTO:
+            break
+        fo = replace(fo, formato=fmt, vistas=[], extras={})
+        compor(fo, m, geos, lista, esc_folha)
+    return fo
 
 
 def anotar(m, v, lista, est, rot) -> list[dict]:
