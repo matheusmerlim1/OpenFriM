@@ -72,7 +72,8 @@ _AISC = (aisc360_16.preparar_lote, aisc360_16.razoes_lote)
 for _n, _l in {"AISC 360-16": _AISC, "AISC 360-22": (partial(aisc360_16.preparar_lote, edicao=22),
                                                      aisc360_16.razoes_lote_22),
                "NBR 8800:2008": (nbr8800.preparar_lote, nbr8800.razoes_lote),
-               "NBR 14762:2010": (None, None), "NBR 8800 + NBR 14762": (None, None),
+               "NBR 14762:2010": (nbr14762.preparar_lote, nbr8800.razoes_lote),      # só os não formados a frio
+               "NBR 8800 + NBR 14762": (nbr14762.preparar_lote, nbr8800.razoes_lote),
                "AISC ASD 1989": (asd89.preparar_lote, asd89.razoes_lote),
                "API RP 2A-WSD": (partial(asd89.preparar_lote, api=True), asd89.razoes_lote),
                "DNV-OS-C101 (LRFD)": (dnv_c101.preparar_lote, aisc360_16.razoes_lote)}.items():

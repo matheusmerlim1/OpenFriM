@@ -89,3 +89,13 @@ def verificar_ambas(sec, E: float, nu: float, Fy: float, L: float, estacoes: dic
     r.detalhes = {**(r.detalhes or {}), "razoes_normas": rz,
                   "norma_governante": C.N14762 if r is r14 else C.N8800}
     return r
+
+
+def preparar_lote(sec, E: float, nu: float, Fy: float, L: float, metodo: str = "", **opc):
+    """Lote (nucleo.normas.lote) das formas que não são formadas a frio (tubo, I laminado…): vão só pela NBR 8800 —
+    a mesma razão em verificar_barra e verificar_ambas —, então o lote da NBR 8800 escolhe a combinação que governa;
+    o Resultado sai da norma inteira chamada só com ela. Formado a frio (U, cantoneira, composto): None, o laço
+    barra a barra de antes (tempo r62)."""
+    if secao_frio(sec) is not None:
+        return None
+    return nbr8800.preparar_lote(sec, E, nu, Fy, L, metodo, **opc)
