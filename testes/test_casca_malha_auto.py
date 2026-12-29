@@ -108,6 +108,7 @@ def test_nem_a_mais_grossa_cabe_aviso_sem_memoryerror(monkeypatch, tmp_path):
     from nucleo.projeto import Projeto
     m = _galpao()
     monkeypatch.setattr(A, "orcamento_mb", lambda: 10.0)
+    monkeypatch.setattr(A, "uso_processo_mb", lambda: 0.0)   # sem depender do que o processo da suíte já ocupa
     pj = Projeto(os.path.join(tmp_path, "g.$2k"), os.path.join(tmp_path, "g"), m)
     with pytest.raises(CV.MalhaNaoCabe) as e:
         CV.modelo_analise(pj)
