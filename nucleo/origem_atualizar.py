@@ -80,6 +80,47 @@ def _inverter(m, g: int):
                 c.dist = L - c.dist
 
 
+LOCAIS = ("curvaturas", "distorcoes", "curvaturas_var")    # cargas em eixos locais 2/3 (e 1) da barra
+
+
+def _eixos_locais(novo, gs) -> dict:
+    """Eixos (como o SAP2000 os vê) das barras gs que têm deformação imposta em eixo local nos padrões do documento."""
+    com = {c[0] for p in novo.padroes.values() for n in LOCAIS for c in getattr(p, n, [])} & set(gs)
+    return {g: novo.eixos_sap(g) for g in com}
+
+
+def _reorientar(novo, ax0: dict, inv: set):
+    """erros-48: gradiente, distorção e torção impostos dos padrões do documento acompanham a barra virada (I↔J) ou
+    girada (ângulo do modelo): a curvatura média (a2·e2 + a3·e3) é a mesma em eixos globais; a distorção
+    (γ12·e2 + γ13·e3), a torção (κ1·e1) e a variação a(j) − a(i) trocam de sinal com I↔J. Antes só as distâncias
+    das cargas viravam e γ12, a3 etc. ficavam com o sinal do documento (outra deformação)."""
+    if not ax0:
+        return
+    ax1 = {g: novo.eixos_sap(g) for g in ax0}
+
+    def proj(g, v):
+        return float(v @ ax1[g][1]), float(v @ ax1[g][2])
+
+    def vet(g, a2, a3, s=1.0):
+        return s * (a2 * ax0[g][1] + a3 * ax0[g][2])
+
+    for p in novo.padroes.values():
+        if getattr(p, "curvaturas", None):
+            p.curvaturas = [(f, *proj(f, vet(f, a2, a3))) if f in ax0 else (f, a2, a3) for f, a2, a3 in p.curvaturas]
+        if getattr(p, "curvaturas_var", None):
+            p.curvaturas_var = [(f, *proj(f, vet(f, a2, a3, -1.0 if f in inv else 1.0))) if f in ax0 else (f, a2, a3)
+                                for f, a2, a3 in p.curvaturas_var]
+        if getattr(p, "distorcoes", None):
+            novas = []
+            for f, g2, g3, k1 in p.distorcoes:
+                if f in ax0:
+                    s = -1.0 if f in inv else 1.0
+                    g2, g3 = proj(f, vet(f, g2, g3, s))
+                    k1 = float(s * k1 * ax0[f][0] @ ax1[f][0])
+                novas.append((f, g2, g3, k1))
+            p.distorcoes = novas
+
+
 def _ponto_em_barra(novo, pt, tol: float):
     """(barra, distância a partir de I) do modelo novo que passa pelo ponto; None se nenhuma (contas em lote)."""
     if not novo.barras:
@@ -253,11 +294,13 @@ def atualizar(velho, novo, tol: float = 5.0, resumo: dict | None = None, perfis_
     perfil_do_arquivo=True e perfil_do_modelo conta as barras que mudaram de perfil)."""
     av: list[str] = []
     cas = Casamento(velho, novo, tol)
+    ax0 = _eixos_locais(novo, [g for g, _ in cas.barra.values()])
     for _f, (g, inv) in cas.barra.items():
         if inv:
             _inverter(novo, g)
     antes = {g: novo.barras[g].get("secao") for g, _ in cas.barra.values()}
     outro = _barras(velho, novo, cas, perfis_do_arquivo)
+    _reorientar(novo, ax0, {g for g, inv in cas.barra.values() if inv})
     _perfil_no_esboco(novo, [g for g, s in antes.items() if novo.barras[g].get("secao") != s], tol)
     for n, r in velho.restricoes.items():
         if n in cas.no:
