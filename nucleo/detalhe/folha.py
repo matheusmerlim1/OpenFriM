@@ -12,7 +12,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from nucleo import idioma as I
-from nucleo.detalhe import ampliado as AM, baloes as B, consolidada as CO, cotas as C, cotas_usuario as CU, estado as E
+from nucleo.detalhe import ampliado as AM, baloes as B, consolidada as CO, corte as CT, cotas as C
+from nucleo.detalhe import cotas_usuario as CU, estado as E
 from nucleo.detalhe import folhas as FL, formatos as F, geral as GE, projecao as P, tabela as T, unica as UN
 from nucleo.detalhe.lista import COLUNAS, NOTA, lista_corte
 
@@ -300,6 +301,7 @@ def gerar(m, est: dict | None = None, pref: dict | None = None, nome_conjunto: s
         fo.titulo = FL.titulo(regs.get(fo.id, {}), fo.tipo)
         _editar_vistas(fo, ed)
         AM.vistas(fo, est)                           # vistas de detalhe das chamadas ligadas
+        CT.vistas(fo, est, geos.g3d)                 # vistas em corte das linhas de corte
         if cores and fo.tipo == "geral":
             fo.extras["paleta"] = GE.paleta(m)
         for v in fo.vistas:

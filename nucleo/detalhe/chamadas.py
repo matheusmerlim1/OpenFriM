@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import math
 
-TIPOS = ("detalhe", "nota")
+TIPOS = ("detalhe", "nota", "corte")
 R_SIMBOLO = 5.0
 H_NUM = 3.5
 H_TXT = 3.0
@@ -29,9 +29,9 @@ def proximo_numero(est: dict) -> int:
     return 1 + max(ns + [0])
 
 
-def proxima_letra(est: dict) -> str:
-    """Letra do próximo detalhe, como no SOLIDWORKS (A, B, … Z, AA, AB…): a primeira que ainda não foi usada."""
-    usadas = {str(c.get("numero") or "").upper() for c in est.get("chamadas") or [] if c.get("tipo") == "detalhe"}
+def proxima_letra(est: dict, tipo: str = "detalhe") -> str:
+    """Letra do próximo detalhe (ou corte), como no SOLIDWORKS (A, B, … Z, AA, AB…): a primeira ainda livre."""
+    usadas = {str(c.get("numero") or "").upper() for c in est.get("chamadas") or [] if c.get("tipo") == tipo}
     k = 0
     while True:
         n, t = k, ""
@@ -63,6 +63,8 @@ def _ate(px, py, x, y, r):
 
 def prims(c: dict) -> list:
     from nucleo.detalhe.primitivas import FINA, MEDIA, _seta
+    if c.get("tipo") == "corte":                       # linha de corte: as primitivas vêm de nucleo/detalhe/corte
+        return list(c.get("_prims") or [])
     px, py = (float(v) for v in c.get("ponta") or (0.0, 0.0))
     x, y = (float(v) for v in c.get("pos") or (px + 15.0, py + 10.0))
     if c.get("tipo") == "detalhe":
@@ -91,9 +93,14 @@ def grupos(fo, est: dict) -> list:
     from nucleo.detalhe import ampliado as AM
     from nucleo.detalhe.primitivas import Grupo
     out = []
+    from nucleo.detalhe import corte as CT
     for c in da_folha(est, fo.id, fo.numero):
         cr = AM.circulo(fo, c) if c.get("tipo") == "detalhe" else None
         d = dict(c) if cr is None else dict(c, ponta=list(cr[0]), raio=cr[1])
+        if c.get("tipo") == "corte":
+            d["_prims"] = CT.prims(fo, c)
+            if not d["_prims"]:
+                continue
         out.append(Grupo("chamada:" + str(c.get("id")), "TEXTO", (0.0, 0.0), prims(d), "chamada", dados=d,
                          cor=c.get("cor") or None))
     return out

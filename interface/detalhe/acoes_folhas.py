@@ -225,8 +225,8 @@ def vista_projetada(ed, pai, pos) -> str | None:
 def apagar_vista(ed, vid: str):
     """Vista automática fica apagada (Mostrar ocultos traz); a do usuário sai; a de detalhe sai com a chamada."""
     def f(e):
-        if vid.startswith("d:"):
-            e["chamadas"] = [c for c in e["chamadas"] if "d:" + str(c.get("id")) != vid]
+        if vid.startswith(("d:", "s:")):                        # detalhe/corte: sai a chamada
+            e["chamadas"] = [c for c in e["chamadas"] if vid[:2] + str(c.get("id")) != vid]
             e["vistas"].pop(vid, None)
         elif vid in AUTO_VISTAS:
             e["vistas"].setdefault(vid, {})["apagada"] = True

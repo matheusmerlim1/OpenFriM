@@ -117,6 +117,21 @@ def nova_chamada(ed, folha: str, tipo: str, ponta, texto: str = "", cor: str | N
     ed.editar(I.t("Chamada de detalhe") if tipo == "detalhe" else I.t("Nota com chamada"), f)
 
 
+def novo_corte(ed, folha: str, vista, a, b):
+    """Linha de corte a → b (papel) na vista ortogonal "vista": vista em corte "CORTE A-A" olhando para a esquerda
+    de a → b (nucleo/detalhe/corte). False se a linha não dá uma vista padrão."""
+    from nucleo.detalhe import ampliado as AM, chamadas as CH, corte as CT
+    if vista is None:
+        return False
+    pa, pb = AM.do_papel(vista, *a), AM.do_papel(vista, *b)
+    if not CT.direcoes(vista.nome, pa, pb):
+        return False
+    ed.editar(I.t("Vista em corte"), lambda e: e["chamadas"].append(
+        {"id": CH.novo_id(e), "folha": str(folha), "tipo": "corte", "vista": vista.id, "a": list(pa), "b": list(pb),
+         "numero": CH.proxima_letra(e, "corte")}))
+    return True
+
+
 def _chamada(e, cid):
     return next((c for c in e["chamadas"] if "chamada:" + str(c.get("id")) == cid), None)
 

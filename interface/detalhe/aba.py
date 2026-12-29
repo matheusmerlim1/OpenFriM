@@ -25,7 +25,8 @@ DICA_ABA = ("Detalhamento: folhas de desenho do modelo (isométrica com a lista 
 GRUPOS = {
     "Folha": ("Folha de conjunto", "Gerar automático", "Nova folha", "Tamanho da folha", "Modelo de folha"),
     "Vistas": ("Inserir vista", "Vista projetada", "Ocultar barras", "Cores por perfil", "Rótulos das barras"),
-    "Anotação": ("Cota inteligente", "Balão", "Nota", "Chamada de detalhe", "Nota com chamada"),
+    "Anotação": ("Cota inteligente", "Balão", "Nota", "Chamada de detalhe", "Vista em corte",
+                  "Nota com chamada"),
     "Editar": ("Desfazer na folha", "Refazer na folha", "Apagar da folha", "Mostrar ocultos"),
     "Exportar": ("Exportar PDF", "Exportar DXF"),
 }
@@ -212,7 +213,11 @@ def aba_detalhamento(j, cm, c):
     p.coluna([c("cota", "Chamada de detalhe", _ferr(j, "detalhe"),
                 "Chamada de detalhe: clique no que vai ser detalhado numa vista — círculo em volta, o símbolo com a "
                 "letra e a vista ampliada DETALHE A num lugar livre (arraste a vista ou o símbolo; duplo clique troca "
-                "a letra; clique direito no símbolo: raio da região)")])
+                "a letra; clique direito no símbolo: raio da região)"),
+              c("cota", "Vista em corte", _ferr(j, "corte"),
+                "Vista em corte: clique o início e o fim da linha de corte numa vista ortogonal (horizontal ou "
+                "vertical) — a vista CORTE A-A olha para o lado das setas (à esquerda do traço; desenhe ao contrário "
+                "para inverter) e mostra só o que está além do plano")])
     p.grande(c("cota", "Nota com chamada", _ferr(j, "chamada"),
                "Nota com seta: clique onde a seta aponta e escreva o texto (arraste o texto; duplo clique edita)"),
              [c("cota", "Nota com chamada vermelha", _ferr(j, "chamada", "#c62828"),

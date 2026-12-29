@@ -190,7 +190,12 @@
   "Chamada de detalhe: clique no que vai ser detalhado numa vista — círculo em volta, o símbolo com a letra e a vista ampliada DETALHE A num lugar livre (arraste a vista ou o símbolo; duplo clique troca a letra; clique direito no símbolo: raio da região)": "Detail callout: click what is to be detailed in a view — circle around it, the symbol with the letter and the enlarged view DETAIL A in a free spot (drag the view or the symbol; double-click changes the letter; right-click the symbol: radius of the region)",
   "DETALHE": "DETAIL",
   "Raio do detalhe": "Detail radius",
-  "Raio da região (mm do modelo)": "Radius of the region (model mm)"
+  "Raio da região (mm do modelo)": "Radius of the region (model mm)",
+  "Vista em corte": "Section view",
+  "Vista em corte: clique o início e o fim da linha de corte numa vista ortogonal (horizontal ou vertical) — a vista CORTE A-A olha para o lado das setas (à esquerda do traço; desenhe ao contrário para inverter) e mostra só o que está além do plano": "Section view: click the start and end of the section line in an orthographic view (horizontal or vertical) — the SECTION A-A view looks toward the arrows (left of the stroke; draw it backwards to flip) and shows only what lies beyond the plane",
+  "Vista em corte: clique o início e o fim da linha de corte numa vista ortogonal (Esc sai)": "Section view: click the start and end of the section line in an orthographic view (Esc exits)",
+  "Essa linha não dá uma vista padrão: desenhe na horizontal ou vertical": "This line does not give a standard view: draw it horizontal or vertical",
+  "CORTE": "SECTION"
  },
  "modelos": {
   "Detalhamento salvo em DXF: {}": "Detailing saved as DXF: {0}",

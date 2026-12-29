@@ -10,7 +10,8 @@
     cadeia / base    — Cota em cadeia / de linha de base: clique os nós (2 ou mais) e, longe dos nós, onde ela fica
     ocultar_barras   — clique nas barras de uma vista para escondê-las nela
     detalhe          — Chamada de detalhe: clique no que se detalha (círculo + símbolo com o nº do detalhe)
-    chamada          — Nota com chamada: clique onde a seta aponta e escreva o texto (arg = cor, ex. vermelha)"""
+    chamada          — Nota com chamada: clique onde a seta aponta e escreva o texto (arg = cor, ex. vermelha)
+    corte            — Vista em corte: 2 cliques na vista ortogonal (linha horizontal/vertical; setas à esquerda)"""
 from __future__ import annotations
 
 import numpy as np
@@ -32,7 +33,8 @@ AJUDA = {"balao": "Balão: clique numa barra de uma vista (Esc sai)",
          "base": "Cota de linha de base: clique os nós (o 1º é a base) e, longe deles, onde a cota fica (Esc sai)",
          "ocultar_barras": "Ocultar barras: clique nas barras da vista (Esc sai)",
          "detalhe": "Chamada de detalhe: clique no que vai ser detalhado (Esc sai)",
-         "chamada": "Nota com chamada: clique onde a seta aponta (Esc sai)"}
+         "chamada": "Nota com chamada: clique onde a seta aponta (Esc sai)",
+         "corte": "Vista em corte: clique o início e o fim da linha de corte numa vista ortogonal (Esc sai)"}
 
 
 class Ferramentas:
@@ -92,10 +94,27 @@ class Ferramentas:
             self._cota(x, y)
         elif a == "detalhe":
             acoes.nova_chamada(ed, self.folha.id, "detalhe", (x, y), vista=vista_no_ponto(self.folha, x, y))
+        elif a == "corte":
+            self._corte(x, y)
         elif a == "chamada":
             t = ed.texto(I.t("Nota com chamada"), I.t("Texto da nota"), "")
             if t:
                 acoes.nova_chamada(ed, self.folha.id, "nota", (x, y), t, self.arg)
+
+    def _corte(self, x, y):
+        """1º clique: início (numa vista); 2º: fim — a linha fica horizontal ou vertical (a maior direção)."""
+        if not self.pontos:
+            v = vista_no_ponto(self.folha, x, y)
+            if v is None or v.nome == "iso":
+                self.ed.lb_status.setText(I.t("Clique numa vista ortogonal (a vista-mãe)"))
+                return
+            self.pontos = [(v, (x, y))]
+            return
+        v, (x0, y0) = self.pontos[0]
+        self.pontos = []
+        b = (x, y0) if abs(x - x0) >= abs(y - y0) else (x0, y)
+        if not acoes.novo_corte(self.ed, self.folha.id, v, (x0, y0), b):
+            self.ed.lb_status.setText(I.t("Essa linha não dá uma vista padrão: desenhe na horizontal ou vertical"))
 
     def _projetada(self, x, y):
         from interface.detalhe import acoes_folhas as AF
