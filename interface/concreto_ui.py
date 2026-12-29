@@ -289,6 +289,16 @@ class DialogoSecaoConcreto(QDialog):
                                "clique no desenho para pôr ou tirar uma barra")
         self.avisos.definir(DT.avisos(s, self.m))
 
+    def accept(self):
+        """OK: nome que não pode ir para o .$2k (aspas, ;, |, só número…) avisa e o diálogo fica aberto (erros-45)."""
+        from nucleo.renomear import motivo_nome
+        nome = self.nome()
+        if nome != self.nome_original and motivo_nome(nome):
+            from PySide6.QtWidgets import QMessageBox
+            QMessageBox.warning(self, self.windowTitle(), motivo_nome(nome))
+            return
+        super().accept()
+
     def aplicar(self, barras=()) -> str:
         """Grava a seção no modelo e atribui às barras dadas; devolve o nome."""
         s = self.secao()
