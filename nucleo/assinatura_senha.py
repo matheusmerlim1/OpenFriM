@@ -1,8 +1,8 @@
 """Assinatura do engenheiro (imagem, nome completo e CREA) guardada criptografada com senha.
 
-O arquivo fica só na máquina do usuário (~/.openfrim/assinatura.ofs), nunca no projeto nem no repositório. A chave sai da
-senha por Scrypt (sal aleatório) e os dados são cifrados com AES-GCM: sem a senha certa nada é lido, e o arquivo não tem
-a imagem, o nome nem o CREA em claro. A senha não é guardada. Cada uso pede a senha de novo (carregar).
+O arquivo fica só na máquina do usuário (~/.openfrim/assinatura.ofs), nunca no projeto nem no repositório. A chave
+sai da senha por Scrypt (sal aleatório) e os dados são cifrados com AES-GCM: sem a senha certa nada é lido, e o arquivo
+não tem a imagem, o nome nem o CREA em claro. A senha não é guardada. Cada uso pede a senha de novo (carregar).
 """
 import base64
 import io
@@ -112,7 +112,8 @@ def apagar(senha, pasta=None):
 def limpar_fundo(imagem, cor=(20, 40, 120), limiar=25.0, faixa=45.0, margem=10):
     """Foto/scan da assinatura → PNG com fundo transparente, tinta numa cor só, recortado na tinta.
 
-    A tinta é o que fica bem mais escuro que o fundo local (papel com sombra): compara cada pixel com o borrão do entorno.
+    A tinta é o que fica bem mais escuro que o fundo local (papel com sombra): compara cada pixel com o borrão do
+    entorno.
     """
     import numpy as np
     from PIL import Image, ImageFilter

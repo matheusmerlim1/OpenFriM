@@ -190,12 +190,12 @@ def anotar(m, v, lista, est, rot) -> list[dict]:
     if v.nome == "superior":
         return cs + EX.grade(v.nome, v.id, rot, 6.0, 26.0)
     cs += EX.niveis(m, v.id, v.geo.barras)
-    hs = EX.parciais(m, v.geo, v.id, 6.0) if v.id == "g:portico" else []
+    hs = EX.parciais(m, v.geo, v.id, 6.0) if v.id.endswith("g:portico") else []
     cs += hs + EX.grade(v.nome, v.id, rot, 16.0 if hs else 6.0, 26.0)
     for c in hs:                                        # vão curto demais para o texto: começa oculto
         if abs(c["b"] - c["a"]) / v.escala < 0.62 * 2.5 * len(c["texto"]) + 1.0:
             c["oculta_auto"] = True
-    if (est.get("opcoes") or {}).get("rotulos") and v.id == "g:portico":
+    if (est.get("opcoes") or {}).get("rotulos") and v.id.endswith("g:portico"):
         r = EX.rotulos_barras(m, v.geo, v.id, lista.por_barra)
         if r:
             cs.append(r)

@@ -100,9 +100,12 @@ def apagar_folha(ed, fid: str) -> bool:
 
     def f(e):
         r = _reg(e, fid)
+        pre = FL.prefixos(e["folhas"]).get(str(fid), "")
         e["folhas"] = [x for x in e["folhas"] if x is not r]
         vs = {str(v["id"]) for v in e["vistas_usuario"] if str(v.get("folha")) == str(fid)}
-        vs |= set(VISTAS_DA_FOLHA.get(r["tipo"], ()))
+        vs |= {pre + t for t in VISTAS_DA_FOLHA.get(r["tipo"], ())}
+        for t in vs if pre else ():                     # edições das vistas próprias da folha apagada
+            e["vistas"].pop(t, None)
         e["vistas_usuario"] = [v for v in e["vistas_usuario"] if str(v["id"]) not in vs]
         e["notas"] = [n for n in e["notas"] if str(n.get("folha")) != str(fid)]
         e["chamadas"] = [c for c in e["chamadas"] if str(c.get("folha")) != str(fid)]
@@ -129,9 +132,11 @@ def duplicar_folha(ed, fid: str) -> str | None:
         fs.insert(fs.index(r) + 1, c)
         mapa = {}
         origem = [dict(v) for v in e["vistas_usuario"] if str(v.get("folha")) == str(fid)]
-        origem += [{"id": t, "tipo": _tipo_vista(ed, t), "pai": FL.PAIS_AUTO.get(t)}
+        pre = FL.prefixos(fs).get(str(fid), "")
+        origem += [{"id": pre + t, "tipo": _tipo_vista(ed, pre + t),
+                    "pai": pre + FL.PAIS_AUTO[t] if t in FL.PAIS_AUTO else None}
                    for t in VISTAS_DA_FOLHA.get(r["tipo"], ())
-                   if not (e["vistas"].get(t) or {}).get("apagada")]
+                   if not (e["vistas"].get(pre + t) or {}).get("apagada")]
         for v in origem:
             mapa[str(v["id"])] = _proximo(e, mapa)
         for v in origem:
@@ -208,7 +213,7 @@ def vista_projetada(ed, pai, pos) -> str | None:
 
 def apagar_vista(ed, vid: str):
     def f(e):
-        if vid in AUTO_VISTAS:
+        if FL.base(vid) in AUTO_VISTAS:                 # automática (também a de uma 2ª folha: "<id>/g:iso")
             e["vistas"].setdefault(vid, {})["apagada"] = True
         else:
             e["vistas_usuario"] = [v for v in e["vistas_usuario"] if str(v["id"]) != vid]

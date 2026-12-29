@@ -129,7 +129,7 @@ def exportar_dxf(j, arquivo: str | None = None):
 def _autobalao(ed):
     from interface.detalhe import acoes_folhas as AF
     sel = [it.dados["id"] for it in ed.selecionados() if it.tipo == "vista"]
-    vs = sel or [v.id for v in ed.des.folhas[ed.k].vistas if v.id != "iso"]
+    vs = sel or [v.id for v in ed.des.folhas[ed.k].vistas if v.id.rsplit("/", 1)[-1] != "iso"]
     ed.pilha.beginMacro(I.t("Autobalão"))
     for vid in vs:
         AF.autobalao(ed, vid)

@@ -149,7 +149,10 @@ def _escalonar_el(cs: list, escala: float):
 
 
 def _cotas(m, v: Vista, est: dict, cs: list | None = None):
-    cs = C.cotas_vista(m, v.geo) if cs is None else cs
+    if cs is None:
+        cs = C.cotas_vista(m, v.geo)
+        if v.id != v.nome:                               # vista de uma 2ª folha "vistas": cotas com ids próprios
+            cs = [dict(c, id=v.id + c["id"][len(v.nome):]) for c in cs]
     _escalonar_el(cs, v.escala)
     for c in cs:
         e = est["cotas"].get(c["id"]) or {}
@@ -281,6 +284,7 @@ def gerar(m, est: dict | None = None, pref: dict | None = None, nome_conjunto: s
     ed = est["vistas"]
     nome = est["carimbo"].get("titulo") or str(getattr(m, "titulo", "") or nome_conjunto or "")
     folhas = []
+    pre = FL.prefixos(FL.registros(est))
     for r in FL.registros(est):
         fmt, esc = FL.formato(est, r), F.ler_escala(r.get("escala"))
         mod = est["modelos"].get(str(r.get("modelo"))) if r.get("modelo") else None
@@ -298,6 +302,8 @@ def gerar(m, est: dict | None = None, pref: dict | None = None, nome_conjunto: s
             fo.vistas = _orto(geos, fmt, [F.carimbo(fmt, mod)], ed, esc, mod)
         elif r["tipo"] == "geral":
             GE.compor(fo, m, geos, lista, esc)
+        for v in fo.vistas if pre.get(fo.id) else ():  # 2ª folha do mesmo tipo: vistas com ids próprios
+            v.id, v.pai = pre[fo.id] + v.id, (pre[fo.id] + v.pai if v.pai else None)
         _vistas_usuario(est, fo, geos, ed, esc)
     regs = {str(r["id"]): r for r in FL.registros(est)}
     cores = GE.cores_barras(m) if (est.get("opcoes") or {}).get("cores") else None
@@ -308,13 +314,15 @@ def gerar(m, est: dict | None = None, pref: dict | None = None, nome_conjunto: s
         _editar_vistas(fo, ed)
         if cores and fo.tipo == "geral":
             fo.extras["paleta"] = GE.paleta(m)
+        auto = {pre.get(fo.id, "") + i for i in ("iso", "frontal", "superior", "lateral") + GE.IDS}
         for v in fo.vistas:
             v.cores = cores
-            if v.id == "iso":
+            b = FL.base(v.id) if v.id in auto else None
+            if b == "iso":
                 _baloes(v, lista, est)
-            elif v.id in ("frontal", "superior", "lateral"):
+            elif b in ("frontal", "superior", "lateral"):
                 _cotas(m, v, est)
-            elif v.id in GE.IDS:
+            elif b in GE.IDS:
                 _cotas(m, v, est, GE.anotar(m, v, lista, est, fo.extras.get("rotulos") or {}))
             else:
                 _baloes_usuario(v, lista, est)

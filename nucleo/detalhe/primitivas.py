@@ -207,7 +207,7 @@ def titulo_vista(v) -> list:
         w = 0.62 * 3.5 * len(v.titulo) / 2
         return [("t", 0.0, y, 3.5, v.titulo, "cb", 0.0), ("l", -w, y - 1.0, w, y - 1.0, MEDIA),
                 ("t", 0.0, y - 5.0, 2.5, f"{I.t('ESCALA')} {F.escala_texto(v.escala)}", "cb", 0.0)]
-    if v.id == "iso":
+    if v.id.rsplit("/", 1)[-1] == "iso":                # o da folha de conjunto (2ª folha: "<id>/iso")
         return [("t", 0.0, -hh - B.AFAST - 9.0, 5.0, t, "cb", 0.0)]
     return [("t", 0.0, -hh - (24.0 if v.cotas else 8.0), 3.5, t, "cb", 0.0)]
 
