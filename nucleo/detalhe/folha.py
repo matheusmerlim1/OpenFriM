@@ -203,11 +203,13 @@ def _campos(m, est: dict, pref: dict, lista, n_folha: int, total: int, escala: f
 
 
 def chave_modelo(m) -> int:
-    """Muda quando a geometria, as seções ou os materiais mudam (o que as vistas e a lista usam)."""
+    """Muda quando a geometria, as seções, os materiais ou os apoios mudam (o que as vistas, a lista e os
+    eixos/níveis da prancha geral usam)."""
     bs = tuple((f, b["i"], b["j"], b.get("secao"), b.get("ang"), b.get("cardinal"))
                for f, b in sorted(m.barras.items()))
     js = tuple((n, tuple(map(float, p))) for n, p in sorted(m.juntas.items()))
-    return hash((bs, js, repr(sorted(m.secoes.items(), key=lambda kv: kv[0])), repr(m.materiais)))
+    rs = repr(sorted((getattr(m, "restricoes", None) or {}).items(), key=lambda kv: str(kv[0])))
+    return hash((bs, js, repr(sorted(m.secoes.items(), key=lambda kv: kv[0])), repr(m.materiais), rs))
 
 
 class _Geos(dict):
@@ -273,6 +275,11 @@ def gerar(m, est: dict | None = None, pref: dict | None = None, nome_conjunto: s
     est = E.normalizar(E.do_modelo(m) if est is None else est)
     pref = E.prefs() if pref is None else pref
     geos, lista = _do_modelo(m, cache)
+    with C.guardando({} if cache is None else cache.setdefault("cotas", {})):
+        return _gerar(m, est, pref, nome_conjunto, assinatura, geos, lista)
+
+
+def _gerar(m, est, pref, nome_conjunto, assinatura, geos, lista) -> Desenho:
     cab = [I.t(c) for c in COLUNAS]
     linhas = lista.linhas()
     ws = T.larguras(cab, linhas)

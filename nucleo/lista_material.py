@@ -126,8 +126,16 @@ def pecas(m, juntar: bool | str = True) -> list[list[int]]:
             b = m.barras[f]
             for n in (b["i"], b["j"]):
                 por_no.setdefault((n, b["secao"]), []).append(f)
+        dirs: dict = {}                     # direção de cada barra 1× (os pares de um nó cheio a pediam de novo)
+
+        def direcao(f):
+            d = dirs.get(f)
+            if d is None:
+                d = dirs[f] = _direcao(m, f)
+            return d
+
         def alinhadas(a, c):
-            return (a != c and abs(float(_direcao(m, a) @ _direcao(m, c))) > 0.99999
+            return (a != c and abs(float(direcao(a) @ direcao(c))) > 0.99999
                     and float(m.barras[a].get("ang", 0) or 0) == float(m.barras[c].get("ang", 0) or 0)
                     and bool(m.barras[a].get("cabo")) == bool(m.barras[c].get("cabo")))
         for (_, _), par in por_no.items():

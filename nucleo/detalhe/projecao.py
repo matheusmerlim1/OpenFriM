@@ -13,6 +13,7 @@ Vistas (base direita r, cima u; v = de onde se olha):
   lateral_dir, inferior, posterior — as demais do 1º diedro (inseridas pelo usuário)."""
 from __future__ import annotations
 
+import functools
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -150,8 +151,16 @@ def vistas(m, barras=None) -> dict[str, VistaGeo]:
     return {n: projetar(g, n) for n in VISTAS}
 
 
+@functools.lru_cache(maxsize=None)
+def _base_fixa(nome: str) -> tuple[np.ndarray, np.ndarray]:
+    """base(nome) 1× por vista (só leitura: ponto_vista a pedia a cada ponto)."""
+    r, u = base(nome)
+    r.flags.writeable = u.flags.writeable = False
+    return r, u
+
+
 def ponto_vista(nome: str, p) -> tuple[float, float]:
     """Ponto do espaço → (x, y) da vista (mm do modelo)."""
-    r, u = base(nome)
+    r, u = _base_fixa(nome)
     p = np.asarray(p, float)
     return float(p @ r), float(p @ u)
