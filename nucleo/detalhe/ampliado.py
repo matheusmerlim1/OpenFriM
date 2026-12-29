@@ -22,6 +22,7 @@ DIAM = 80.0                   # mm no papel do círculo ampliado (escala automá
 PAD = (10.0, 10.0, 16.0, 6.0)  # (esq, dir, baixo, cima) em volta do círculo: título embaixo
 PASSO = 5.0                   # mm da busca do lugar livre
 PAD_VISTA = 8.0               # mm em volta das outras vistas
+PESO_CARIMBO = 10.0           # sem lugar livre: cobrir o carimbo pesa mais que cobrir uma vista
 
 
 def ligadas(fo, est) -> list[dict]:
@@ -124,8 +125,15 @@ def _ocupados(fo, extra=()) -> list:
     return out
 
 
-def lugar(fo, r_papel: float, perto, extra=()) -> tuple[float, float] | None:
-    """Centro livre mais perto de "perto" para um círculo de raio r_papel com o título embaixo (None = não há)."""
+def _sobra(q: F.Ret, o: F.Ret) -> float:
+    w = min(q.x2, o.x2) - max(q.x, o.x)
+    h = min(q.y2, o.y2) - max(q.y, o.y)
+    return w * h if w > 0 and h > 0 else 0.0
+
+
+def lugar(fo, r_papel: float, perto, extra=(), aceitar: bool = False) -> tuple[float, float] | None:
+    """Centro livre mais perto de "perto" para um círculo de raio r_papel com o título embaixo. Sem lugar livre:
+    None, ou (aceitar) o de menor área por cima de outras coisas (o usuário arrasta)."""
     mol = F.moldura(fo.formato, fo.modelo)
     g = T.FOLGA
     pe, pd, pb, pc = PAD
@@ -139,9 +147,13 @@ def lugar(fo, r_papel: float, perto, extra=()) -> tuple[float, float] | None:
             q = F.Ret(float(x), float(y), w, h)
             cx, cy = x + pe + r_papel, y + pb + r_papel
             d = (cx - perto[0]) ** 2 + (cy - perto[1]) ** 2
-            if (melhor is None or d < melhor[0]) and not any(q.cruza(o) for o in oc):
-                melhor = (d, (float(cx), float(cy)))
-    return melhor[1] if melhor else None
+            if melhor is not None and melhor[0] == 0.0 and d >= melhor[1]:
+                continue
+            area = (sum(_sobra(q, o) * (PESO_CARIMBO if k == 0 else 1.0) for k, o in enumerate(oc)) if aceitar
+                    else (0.0 if not any(q.cruza(o) for o in oc) else None))
+            if area is not None and (melhor is None or (area, d) < melhor[:2]):
+                melhor = (area, d, (float(cx), float(cy)))
+    return melhor[2] if melhor and (aceitar or melhor[0] == 0.0) else None
 
 
 def vistas(fo, est) -> None:
@@ -172,12 +184,15 @@ def vistas(fo, est) -> None:
 
 def _posicionar(fo, R, n, mae, extra, auto: bool):
     """(centro, 1:n): o lugar livre mais perto da mãe; não havendo, com escala automática, a próxima escala
-    padrão menor (até 2/3 da mãe); senão ao lado do símbolo."""
-    for k in [n] + ([x for x in F.ESCALAS if n < x <= mae.escala / 1.5] if auto else []):
+    padrão menor (até 2/3 da mãe); senão, na menor delas, o lugar de menor sobreposição."""
+    ks = [n] + ([x for x in F.ESCALAS if n < x <= mae.escala / 1.5] if auto else [])
+    for k in ks:
         p = lugar(fo, R / k, mae.centro, extra)
         if p is not None:
             return p, float(k)
-    return (mae.centro[0] + mae.meia[0] + R / n, mae.centro[1]), n
+    k = float(ks[-1])
+    return lugar(fo, R / k, mae.centro, extra, aceitar=True) or (mae.centro[0] + mae.meia[0] + R / k,
+                                                                   mae.centro[1]), k
 
 
 def _caixa(v) -> F.Ret:

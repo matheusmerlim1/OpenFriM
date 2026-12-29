@@ -15,6 +15,7 @@ from nucleo.detalhe import projecao as P
 
 PREFIXO = "s:"
 SETA = 6.0                  # mm do papel: comprimento das setas da linha de corte
+MAX_RED = 4.0               # sem lugar livre: reduz até 4× a escala da mãe
 PONTA = 5.0                 # mm do traço grosso nas pontas
 OLHAR = {"frontal": (0, 1.0, 0), "posterior": (0, -1.0, 0), "lateral": (1.0, 0, 0), "lateral_dir": (-1.0, 0, 0),
          "superior": (0, 0, -1.0), "inferior": (0, 0, 1.0)}          # direção para onde quem vê olha
@@ -95,18 +96,18 @@ def vistas(fo, est, g3d) -> None:
 
 def _colocar(fo, v, mae, auto: bool):
     """Lugar livre mais perto da mãe na escala dela; não havendo (escala automática), a escala padrão seguinte, até
-    2× a da mãe; senão ao lado da mãe."""
+    MAX_RED× a da mãe; senão, na menor delas, o lugar de menor sobreposição (o usuário arrasta)."""
     from nucleo.detalhe import ampliado as AM, formatos as F
     n0 = v.escala
-    for n in [n0] + ([x for x in F.ESCALAS if n0 < x <= 2 * n0] if auto else []):
+    for n in [n0] + ([x for x in F.ESCALAS if n0 < x <= MAX_RED * n0] if auto else []):
         v.escala = float(n)
         hw, hh = v.meia
         p = AM.lugar(fo, max(hw, hh), mae.centro)
         if p is not None:
             v.centro = p
             return
-    v.escala = n0
-    v.centro = (mae.centro[0] + mae.meia[0] + v.meia[0] + 20.0, mae.centro[1])
+    v.centro = AM.lugar(fo, max(v.meia), mae.centro, aceitar=True) or (mae.centro[0] + mae.meia[0] + v.meia[0] + 20.0,
+                                                                     mae.centro[1])
 
 
 def prims(fo, c: dict) -> list | None:
