@@ -1,5 +1,6 @@
 """Chamadas na folha do detalhamento (estado "chamadas"): [{"id", "folha", "tipo", "ponta", "pos", "texto", "numero",
-"cor", "raio"}] — ponta e pos no papel (mm, absolutos).
+"cor", "raio"}] — ponta e pos no papel (mm, absolutos); a de detalhe ligada a uma vista (vista, centro, raio_mod)
+tem o círculo preso à vista-mãe e a vista ampliada "DETALHE X" (nucleo/detalhe/ampliado).
 
     detalhe — chamada de detalhe como no SOLIDWORKS: círculo fino em volta do que se detalha (centro na ponta, raio
               "raio") e, ligado a ele, o símbolo com o número do detalhe (círculo com o nº)
@@ -26,6 +27,32 @@ def proximo_numero(est: dict) -> int:
     ns = [int(c.get("numero") or 0) for c in est.get("chamadas") or [] if c.get("tipo") == "detalhe"
           and str(c.get("numero") or "").isdigit()]
     return 1 + max(ns + [0])
+
+
+def proxima_letra(est: dict) -> str:
+    """Letra do próximo detalhe, como no SOLIDWORKS (A, B, … Z, AA, AB…): a primeira que ainda não foi usada."""
+    usadas = {str(c.get("numero") or "").upper() for c in est.get("chamadas") or [] if c.get("tipo") == "detalhe"}
+    k = 0
+    while True:
+        n, t = k, ""
+        while True:
+            t = chr(ord("A") + n % 26) + t
+            n = n // 26 - 1
+            if n < 0:
+                break
+        if t not in usadas:
+            return t
+        k += 1
+
+
+def ligar(c: dict, v) -> None:
+    """Liga a chamada de detalhe à vista v (a do clique): centro e raio da região em mm do modelo."""
+    from nucleo.detalhe import ampliado as AM
+    if v is None or str(v.id).startswith(AM.PREFIXO):
+        return
+    c["vista"] = v.id
+    c["centro"] = list(AM.do_papel(v, *c["ponta"]))
+    c["raio_mod"] = float(c.get("raio") or RAIO) * v.escala
 
 
 def _ate(px, py, x, y, r):
@@ -60,6 +87,13 @@ def da_folha(est: dict, fid: str, numero: int) -> list[dict]:
 
 
 def grupos(fo, est: dict) -> list:
+    """Chamada de detalhe ligada a uma vista (nucleo/detalhe/ampliado): o círculo segue a vista-mãe."""
+    from nucleo.detalhe import ampliado as AM
     from nucleo.detalhe.primitivas import Grupo
-    return [Grupo("chamada:" + str(c.get("id")), "TEXTO", (0.0, 0.0), prims(c), "chamada", dados=dict(c),
-                  cor=c.get("cor") or None) for c in da_folha(est, fo.id, fo.numero)]
+    out = []
+    for c in da_folha(est, fo.id, fo.numero):
+        cr = AM.circulo(fo, c) if c.get("tipo") == "detalhe" else None
+        d = dict(c) if cr is None else dict(c, ponta=list(cr[0]), raio=cr[1])
+        out.append(Grupo("chamada:" + str(c.get("id")), "TEXTO", (0.0, 0.0), prims(d), "chamada", dados=d,
+                         cor=c.get("cor") or None))
+    return out

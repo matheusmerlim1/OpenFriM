@@ -91,7 +91,7 @@ class Ferramentas:
         elif a in ("cota", "cota_ang", "cadeia", "base"):
             self._cota(x, y)
         elif a == "detalhe":
-            acoes.nova_chamada(ed, self.folha.id, "detalhe", (x, y))
+            acoes.nova_chamada(ed, self.folha.id, "detalhe", (x, y), vista=vista_no_ponto(self.folha, x, y))
         elif a == "chamada":
             t = ed.texto(I.t("Nota com chamada"), I.t("Texto da nota"), "")
             if t:

@@ -92,8 +92,10 @@ def texto_nota(ed, nid: str, texto: str):
 
 
 # ---- chamadas (detalhe e nota com chamada) e opções da prancha ----------------------------------------------------
-def nova_chamada(ed, folha: str, tipo: str, ponta, texto: str = "", cor: str | None = None):
-    """Chamada na folha (nucleo/detalhe/chamadas): ponta = onde se clicou; o símbolo/texto fica acima, à direita."""
+def nova_chamada(ed, folha: str, tipo: str, ponta, texto: str = "", cor: str | None = None, vista=None):
+    """Chamada na folha (nucleo/detalhe/chamadas): ponta = onde se clicou; o símbolo/texto fica acima, à direita.
+    Detalhe com a vista do clique (vista): ligado a ela, com a vista ampliada "DETALHE X" (nucleo/detalhe/
+    ampliado); a letra é a próxima livre (A, B…), como no SOLIDWORKS."""
     from nucleo.detalhe import chamadas as CH
     if tipo == "nota" and not str(texto).strip():
         return
@@ -101,8 +103,12 @@ def nova_chamada(ed, folha: str, tipo: str, ponta, texto: str = "", cor: str | N
     def f(e):
         c = {"id": CH.novo_id(e), "folha": str(folha), "tipo": tipo, "ponta": [float(ponta[0]), float(ponta[1])],
              "pos": [float(ponta[0]) + (16.0 if tipo == "detalhe" else 12.0), float(ponta[1]) + 12.0]}
+        r = F.moldura(ed.des.folhas[ed.k].formato, ed.des.folhas[ed.k].modelo) if ed.des else None
+        if r is not None and c["pos"][1] > r.y2 - 8.0:                 # o símbolo não sai da moldura
+            c["pos"][1] = float(ponta[1]) - 12.0
         if tipo == "detalhe":
-            c["numero"] = CH.proximo_numero(e)
+            c["numero"] = CH.proxima_letra(e)
+            CH.ligar(c, vista)
         else:
             c["texto"] = str(texto)
         if cor:
@@ -131,6 +137,13 @@ def texto_chamada(ed, cid: str, texto: str):
         elif chave == "texto":
             e["chamadas"].remove(c)
     ed.editar(I.t("Texto da chamada"), f)
+
+
+def raio_detalhe(ed, cid: str, raio_mod: float):
+    """Raio (mm do modelo) da região da chamada de detalhe ligada a uma vista: a vista ampliada acompanha."""
+    if not raio_mod or float(raio_mod) <= 0:
+        return
+    ed.editar(I.t("Raio do detalhe"), lambda e: (_chamada(e, cid) or {}).update(raio_mod=float(raio_mod)))
 
 
 def opcao(ed, chave: str, valor: bool | None = None):

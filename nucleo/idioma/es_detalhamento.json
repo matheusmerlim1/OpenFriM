@@ -186,7 +186,11 @@
   "Conjunto e vistas": "Conjunto y vistas",
   "LISTA DE DETALHAMENTO": "LISTA DE DETALLE",
   "Folha única": "Hoja única",
-  "LISTA CONSOLIDADA": "LISTA CONSOLIDADA"
+  "LISTA CONSOLIDADA": "LISTA CONSOLIDADA",
+  "Chamada de detalhe: clique no que vai ser detalhado numa vista — círculo em volta, o símbolo com a letra e a vista ampliada DETALHE A num lugar livre (arraste a vista ou o símbolo; duplo clique troca a letra; clique direito no símbolo: raio da região)": "Llamada de detalle: haga clic en lo que se va a detallar en una vista — círculo alrededor, el símbolo con la letra y la vista ampliada DETALLE A en un lugar libre (arrastre la vista o el símbolo; doble clic cambia la letra; clic derecho en el símbolo: radio de la región)",
+  "DETALHE": "DETALLE",
+  "Raio do detalhe": "Radio del detalle",
+  "Raio da região (mm do modelo)": "Radio de la región (mm del modelo)"
  },
  "modelos": {
   "Detalhamento salvo em DXF: {}": "Detallado guardado en DXF: {0}",

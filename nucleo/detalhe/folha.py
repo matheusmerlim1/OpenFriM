@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from nucleo import idioma as I
-from nucleo.detalhe import baloes as B, consolidada as CO, cotas as C, cotas_usuario as CU, estado as E
+from nucleo.detalhe import ampliado as AM, baloes as B, consolidada as CO, cotas as C, cotas_usuario as CU, estado as E
 from nucleo.detalhe import folhas as FL, formatos as F, geral as GE, projecao as P, tabela as T, unica as UN
 from nucleo.detalhe.lista import COLUNAS, NOTA, lista_corte
 
@@ -38,6 +38,7 @@ class Vista:
     trava: str | None = None              # "x"/"y": coordenada presa pelo alinhamento (só move na outra)
     estilo: str = ""                      # "geral": título em 2 linhas (VISTA X / ESCALA 1:N)
     cores: dict | None = None             # barra → cor do perfil (opção "cores"); None = preto
+    circulo: float | None = None          # vista de detalhe: raio (mm do modelo) do círculo de limite
 
     def __post_init__(self):
         self.id = self.id or self.nome
@@ -298,6 +299,7 @@ def gerar(m, est: dict | None = None, pref: dict | None = None, nome_conjunto: s
         fo.nome = FL.nome(regs.get(fo.id, {}), fo.numero)
         fo.titulo = FL.titulo(regs.get(fo.id, {}), fo.tipo)
         _editar_vistas(fo, ed)
+        AM.vistas(fo, est)                           # vistas de detalhe das chamadas ligadas
         if cores and fo.tipo == "geral":
             fo.extras["paleta"] = GE.paleta(m)
         for v in fo.vistas:

@@ -77,16 +77,16 @@ def test_chamadas_colocar_arrastar_editar_apagar(j, tmp_path):
     ed.ferramentas.clique_papel(100.0, 150.0)
     ed.ferramentas.clique_papel(140.0, 150.0)
     ch = ed.estado["chamadas"]
-    assert [c["numero"] for c in ch] == [1, 2] and ch[0]["folha"] == ed.des.folhas[k].id
+    assert [c["numero"] for c in ch] == ["A", "B"] and ch[0]["folha"] == ed.des.folhas[k].id   # letras, como no SW
     it = ed.cena.itens["chamada:1"]
     it._ini_dados = dict(it.dados)
     it.dados["pos"] = [it.dados["pos"][0] + 10, it.dados["pos"][1] + 5]
     ed.soltou(it)
     assert ed.estado["chamadas"][0]["pos"] == pytest.approx([126.0, 167.0])
     assert ed.estado["chamadas"][0]["ponta"] == pytest.approx([100.0, 150.0])       # a ponta fica
-    ed.pedir_texto = lambda *a: "A"
+    ed.pedir_texto = lambda *a: "C"
     ed.duplo(ed.cena.itens["chamada:1"])
-    assert ed.estado["chamadas"][0]["numero"] == "A"
+    assert ed.estado["chamadas"][0]["numero"] == "C"
     ed.ferramentas.ativar("chamada", "#c62828")
     ed.pedir_texto = lambda *a: "VER DETALHE A"
     ed.ferramentas.clique_papel(60.0, 60.0)

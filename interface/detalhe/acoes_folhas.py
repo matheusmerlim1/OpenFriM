@@ -166,7 +166,12 @@ def duplicar_folha(ed, fid: str) -> str | None:
             kn += 1
         from nucleo.detalhe import chamadas as CH
         for c in [c for c in e["chamadas"] if str(c.get("folha")) == str(fid)]:
-            e["chamadas"].append(dict(copy.deepcopy(c), id=CH.novo_id(e), folha=nid))
+            nc = dict(copy.deepcopy(c), id=CH.novo_id(e), folha=nid)
+            if str(c.get("vista")) in mapa:                      # detalhe ligado: na cópia da vista-mãe
+                nc["vista"] = mapa[str(c["vista"])]
+                if e["vistas"].get(f"d:{c['id']}"):
+                    e["vistas"][f"d:{nc['id']}"] = copy.deepcopy(e["vistas"][f"d:{c['id']}"])
+            e["chamadas"].append(nc)
         novo["id"] = nid
     ed.editar(I.t("Duplicar folha"), f)
     if novo.get("id"):
@@ -218,8 +223,12 @@ def vista_projetada(ed, pai, pos) -> str | None:
 
 
 def apagar_vista(ed, vid: str):
+    """Vista automática fica apagada (Mostrar ocultos traz); a do usuário sai; a de detalhe sai com a chamada."""
     def f(e):
-        if vid in AUTO_VISTAS:
+        if vid.startswith("d:"):
+            e["chamadas"] = [c for c in e["chamadas"] if "d:" + str(c.get("id")) != vid]
+            e["vistas"].pop(vid, None)
+        elif vid in AUTO_VISTAS:
             e["vistas"].setdefault(vid, {})["apagada"] = True
         else:
             e["vistas_usuario"] = [v for v in e["vistas_usuario"] if str(v["id"]) != vid]

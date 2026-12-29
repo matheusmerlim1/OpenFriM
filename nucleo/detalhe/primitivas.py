@@ -236,6 +236,8 @@ def _vista(v) -> list[Grupo]:
     cont = (v.geo.contorno - [v.cx, v.cy]) / n
     gid = "vista:" + v.id
     linhas = [("ls", eixos, FINA)] + _contornos(v, cont)
+    if getattr(v, "circulo", None):                    # vista de detalhe: círculo de limite
+        linhas.append(("c", 0.0, 0.0, v.circulo / n, FINA))
     g = [Grupo(gid, "VISTAS", v.centro, linhas + titulo_vista(v), "vista",
                dados={"id": v.id, "nome": v.nome, "escala": n, "pai": v.pai, "titulo": v.titulo,
                       "trava": getattr(v, "trava", None)})]

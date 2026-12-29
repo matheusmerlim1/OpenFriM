@@ -186,7 +186,11 @@
   "Conjunto e vistas": "Assembly and views",
   "LISTA DE DETALHAMENTO": "DETAIL LIST",
   "Folha única": "Single sheet",
-  "LISTA CONSOLIDADA": "CONSOLIDATED LIST"
+  "LISTA CONSOLIDADA": "CONSOLIDATED LIST",
+  "Chamada de detalhe: clique no que vai ser detalhado numa vista — círculo em volta, o símbolo com a letra e a vista ampliada DETALHE A num lugar livre (arraste a vista ou o símbolo; duplo clique troca a letra; clique direito no símbolo: raio da região)": "Detail callout: click what is to be detailed in a view — circle around it, the symbol with the letter and the enlarged view DETAIL A in a free spot (drag the view or the symbol; double-click changes the letter; right-click the symbol: radius of the region)",
+  "DETALHE": "DETAIL",
+  "Raio do detalhe": "Detail radius",
+  "Raio da região (mm do modelo)": "Radius of the region (model mm)"
  },
  "modelos": {
   "Detalhamento salvo em DXF: {}": "Detailing saved as DXF: {0}",

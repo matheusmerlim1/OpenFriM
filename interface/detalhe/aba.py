@@ -210,8 +210,9 @@ def aba_detalhamento(j, cm, c):
     p.grande(c("cota", "Nota", _ferr(j, "nota"),
                "Nota de texto: clique onde ela vai e escreva (duplo clique edita; arraste para mover)"))
     p.coluna([c("cota", "Chamada de detalhe", _ferr(j, "detalhe"),
-                "Chamada de detalhe: clique no que vai ser detalhado — círculo em volta e o símbolo com o nº do "
-                "detalhe (arraste o símbolo; duplo clique troca o número)")])
+                "Chamada de detalhe: clique no que vai ser detalhado numa vista — círculo em volta, o símbolo com a "
+                "letra e a vista ampliada DETALHE A num lugar livre (arraste a vista ou o símbolo; duplo clique troca "
+                "a letra; clique direito no símbolo: raio da região)")])
     p.grande(c("cota", "Nota com chamada", _ferr(j, "chamada"),
                "Nota com seta: clique onde a seta aponta e escreva o texto (arraste o texto; duplo clique edita)"),
              [c("cota", "Nota com chamada vermelha", _ferr(j, "chamada", "#c62828"),

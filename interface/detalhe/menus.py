@@ -90,6 +90,8 @@ def menu_cena(ed, glob=None, p=None) -> QMenu:
                "balao": None, "campo": "Editar campo", "chamada": "Editar chamada"}[it.tipo]
         if rot:
             _add(m, rot, lambda: acoes.duplo(ed, it))
+        if it.tipo == "chamada" and it.dados.get("vista"):
+            _add(m, "Raio do detalhe", lambda: _raio(ed, it))
         if it.tipo != "campo":
             _add(m, "Apagar", lambda: acoes.ocultar(ed, [it]))
     elif sel and tipos <= {"cota", "balao", "nota", "vista", "chamada"}:
@@ -104,3 +106,13 @@ def menu_cena(ed, glob=None, p=None) -> QMenu:
         _add(m, "Mostrar ocultos", lambda: acoes.mostrar_ocultos(ed))
     _abrir(ed, m, glob)
     return m
+
+
+def _raio(ed, it):
+    """Raio da região do detalhe em mm do modelo (vazio/inválido = mantém)."""
+    from interface.detalhe import acoes
+    from nucleo.detalhe import formatos as F
+    t = ed.texto(I.t("Raio do detalhe"), I.t("Raio da região (mm do modelo)"), f"{it.dados.get('raio_mod', 0):.0f}")
+    v = F.ler_escala(t) if t else None
+    if v:
+        acoes.raio_detalhe(ed, it.g.id, v)
