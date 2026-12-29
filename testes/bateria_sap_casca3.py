@@ -64,6 +64,8 @@ def openfrim(caso: str, pasta: Path, tipo: str = "cascas") -> dict:
         try:
             return {"lam": float(pj.rodar("C1", "flamb", "interno").final.modos[0][0])}
         except RuntimeError:                          # barras: a KG só tem o esforço normal (sem a FLT)
+            if tipo != "barras":                      # erros-48: em cascas é erro de verdade (antes virava None)
+                raise
             return {"lam": None}
     out = {}
     for an in ("1a", "2a"):

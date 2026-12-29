@@ -74,6 +74,7 @@ def test_ajuste_uniforme_e_malha_manual(monkeypatch):
     f_mao = sorted(m.barras)[0]
     CV.definir(m, str(f_mao), malha=150.0)
     pedido = A.ajuste(m, 1e9)
+    monkeypatch.setattr(A, "uso_processo_mb", lambda: 0.0)          # processo "vazio": a base inteira conta
     monkeypatch.setattr(A, "orcamento_mb", lambda: (A.MB_BASE + A.MB_POR_GDL * pedido["gdl"] / 3) / A.FOLGA)
     mc = CV.converter(m)
     aj = mc.casca_ajuste
