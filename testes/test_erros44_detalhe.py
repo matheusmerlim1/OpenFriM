@@ -50,3 +50,17 @@ def test_sem_a_folha_padrao_a_primeira_do_tipo_fica_sem_prefixo(m):
     d = folha.gerar(m, est, {})
     assert _vistas(d, "f4")["g:iso"].centro == (70.0, 80.0) and "f6/g:iso" in _vistas(d, "f6")
     assert FL.base("f6/g:iso") == "g:iso" and FL.base("frontal") == "frontal"
+
+
+def test_balao_do_usuario_aparece_nas_vistas_automaticas(m):
+    """Autobalão / ferramenta Balão na folha 2 (frontal…) e na prancha geral gravava os balões no estado, mas só as
+    vistas inseridas pelo usuário os desenhavam — na frontal automática ficavam invisíveis."""
+    f = next(iter(m.barras))
+    est = E.novo()
+    est["baloes_usuario"] = [{"id": 1, "vista": "frontal", "barra": f, "pos": [10.0, 10.0]},
+                             {"id": 2, "vista": "g:superior", "barra": f, "pos": [5.0, 5.0]}]
+    d = folha.gerar(m, est, {})
+    fr, su = _vistas(d, "f2")["frontal"], _vistas(d, "f3")["g:superior"]
+    assert [b["id"] for b in fr.baloes] == ["u:1"] and [b["id"] for b in su.baloes] == ["u:2"]
+    assert fr.baloes[0]["numero"] == d.lista.por_barra[f] and fr.cotas
+    assert all(not v.baloes for v in _vistas(d, "f2").values() if v.id != "frontal")

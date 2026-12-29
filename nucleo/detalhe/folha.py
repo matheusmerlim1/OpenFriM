@@ -320,12 +320,12 @@ def gerar(m, est: dict | None = None, pref: dict | None = None, nome_conjunto: s
             b = FL.base(v.id) if v.id in auto else None
             if b == "iso":
                 _baloes(v, lista, est)
-            elif b in ("frontal", "superior", "lateral"):
+                continue
+            if b in ("frontal", "superior", "lateral"):
                 _cotas(m, v, est)
             elif b in GE.IDS:
                 _cotas(m, v, est, GE.anotar(m, v, lista, est, fo.extras.get("rotulos") or {}))
-            else:
-                _baloes_usuario(v, lista, est)
+            _baloes_usuario(v, lista, est)          # também nas ortogonais automáticas (Autobalão na folha 2)
         fo.notas = [n for n in est["notas"] if str(n.get("folha")) in (fo.id, str(fo.numero))]
         fo.assinatura = assinatura
         e1 = fo.escala or (fo.vistas[0].escala if fo.vistas else None)

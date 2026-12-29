@@ -186,6 +186,6 @@ def test_autobalao_na_vista_e_pdf_sem_assinatura(j, tmp_path):
     bs = [b for b in ed.estado["baloes_usuario"] if b["vista"] == "frontal"]
     assert n == len(bs) > 0 and AF.autobalao(ed, "frontal") == 0          # 2ª vez: nada repetido
     nums = {it.dados["numero"] for k, it in ed.cena.itens.items() if k.startswith("balao:u:")}
-    assert None not in nums and nums <= {it.numero for it in ed.des.lista.itens}
+    assert nums and None not in nums and nums <= {it.numero for it in ed.des.lista.itens}   # erros-44: aparecem
     r = A.exportar_pdf(j, str(tmp_path / "s.pdf"), pedir_senha=lambda: None)
     assert os.path.getsize(r) > 1000
