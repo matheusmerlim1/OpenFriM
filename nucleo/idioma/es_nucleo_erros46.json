@@ -1,0 +1,5 @@
+{
+ "modelos": {
+  "deformação imposta '{}' ignorada (só a axial, Strain11, e as curvaturas 2/3 sem joint pattern são lidas)": "deformación impuesta '{0}' ignorada (solo se leen la axial, Strain11, y las curvaturas 2/3 sin joint pattern)"
+ }
+}

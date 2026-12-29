@@ -209,11 +209,13 @@ def _campos(m, est: dict, pref: dict, lista, n_folha: int, total: int, escala: f
 
 
 def chave_modelo(m) -> int:
-    """Muda quando a geometria, as seções ou os materiais mudam (o que as vistas e a lista usam)."""
+    """Muda quando a geometria, as seções, os materiais ou os apoios mudam (o que as vistas, a lista e os
+    eixos/níveis da prancha geral usam)."""
     bs = tuple((f, b["i"], b["j"], b.get("secao"), b.get("ang"), b.get("cardinal"))
                for f, b in sorted(m.barras.items()))
     js = tuple((n, tuple(map(float, p))) for n, p in sorted(m.juntas.items()))
-    return hash((bs, js, repr(sorted(m.secoes.items(), key=lambda kv: kv[0])), repr(m.materiais)))
+    rs = repr(sorted((getattr(m, "restricoes", None) or {}).items(), key=lambda kv: str(kv[0])))
+    return hash((bs, js, repr(sorted(m.secoes.items(), key=lambda kv: kv[0])), repr(m.materiais), rs))
 
 
 class _Geos(dict):
@@ -231,15 +233,18 @@ class _Geos(dict):
 
 def _do_modelo(m, cache, eixo: bool = False):
     """(projeções, lista de corte) — guardadas no cache até o modelo mudar; eixo = comprimento entre nós."""
+    from nucleo.lista_material import guardando_pecas
     if cache is None:
-        return _Geos(m), lista_corte(m, eixo=eixo)
+        with guardando_pecas():                         # peças contínuas 1× (pontas das vistas e lista de corte)
+            return _Geos(m), lista_corte(m, eixo=eixo)
     ch = chave_modelo(m)
-    if cache.get("chave") != ch:
-        cache.clear()
-        cache.update(chave=ch, geos=_Geos(m))
     k = "lista_eixo" if eixo else "lista"
-    if k not in cache:
-        cache[k] = lista_corte(m, eixo=eixo)
+    if cache.get("chave") != ch or k not in cache:
+        with guardando_pecas():
+            if cache.get("chave") != ch:
+                cache.clear()
+                cache.update(chave=ch, geos=_Geos(m))
+            cache[k] = lista_corte(m, eixo=eixo)
     return cache["geos"], cache[k]
 
 
@@ -284,6 +289,11 @@ def gerar(m, est: dict | None = None, pref: dict | None = None, nome_conjunto: s
     pref = E.prefs() if pref is None else pref
     eixo = bool((est.get("opcoes") or {}).get("eixo"))
     geos, lista = _do_modelo(m, cache, eixo)
+    with C.guardando({} if cache is None else cache.setdefault("cotas", {})):
+        return _gerar(m, est, pref, nome_conjunto, assinatura, geos, lista, eixo)
+
+
+def _gerar(m, est, pref, nome_conjunto, assinatura, geos, lista, eixo=False) -> Desenho:
     cab = [I.t(c) for c in COLUNAS]
     linhas = lista.linhas()
     ws = T.larguras(cab, linhas)

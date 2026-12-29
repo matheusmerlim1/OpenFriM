@@ -113,13 +113,13 @@ class Projeto(ResultadosSAP):
 
     def salvar(self, arquivo: str | Path | None = None) -> Path:
         from .modelador import escrever_s2k
-        if arquivo:
-            arquivo = Path(arquivo)
-            if arquivo != self.arquivo:
-                self.pasta_trabalho = PT.padrao(arquivo)
-            self.arquivo = arquivo
-        self.arquivo.parent.mkdir(parents=True, exist_ok=True)
-        return escrever_s2k(self.sap, self.arquivo)
+        novo = Path(arquivo) if arquivo else self.arquivo
+        novo.parent.mkdir(parents=True, exist_ok=True)
+        p = escrever_s2k(self.sap, novo)          # erros-46: o projeto só passa ao arquivo novo depois de gravado
+        if novo != self.arquivo:
+            self.pasta_trabalho = PT.padrao(novo)
+        self.arquivo = novo
+        return p
 
     def atualizar(self):
         """Depois de editar o modelo: descarta malhas e resultados (ficaram velhos) — menos quando a edição foi só no

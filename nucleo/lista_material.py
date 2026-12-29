@@ -18,6 +18,8 @@ peças iguais agrupadas como acima. Textos em português; as tabelas para a tela
 decimal) estão em nucleo/lista_material_tabela.py."""
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import math
 import re
 
@@ -107,7 +109,31 @@ def barras_de_perfil(m) -> list:
             if b.get("secao") in m.secoes and not b.get("linga") and not b.get("cinta")]
 
 
+_PECAS: contextvars.ContextVar = contextvars.ContextVar("pecas_memo", default=None)
+
+
+@contextlib.contextmanager
+def guardando_pecas():
+    """Dentro do bloco (modelo parado), pecas(m, juntar) é calculado 1× por juntar e as chamadas seguintes recebem
+    cópias (o detalhamento pede as peças contínuas para a lista de corte e para as pontas das vistas)."""
+    tok = _PECAS.set({})
+    try:
+        yield
+    finally:
+        _PECAS.reset(tok)
+
+
 def pecas(m, juntar: bool | str = True) -> list[list[int]]:
+    memo = _PECAS.get()
+    if memo is None:
+        return _pecas(m, juntar)
+    ch = (id(m), juntar)
+    if ch not in memo:
+        memo[ch] = _pecas(m, juntar)
+    return [list(g) for g in memo[ch]]
+
+
+def _pecas(m, juntar: bool | str = True) -> list[list[int]]:
     """Grupos de barras que formam uma peça: trechos alinhados da mesma seção e ângulo, num nó onde só os dois
     chegam com essa seção (juntar=False: cada barra é uma peça). juntar="continuo" (detalhamento, como a peça
     física do SOLIDWORKS): também passa por nó onde chegam outras barras da mesma seção, se só UM par está alinhado
@@ -126,8 +152,16 @@ def pecas(m, juntar: bool | str = True) -> list[list[int]]:
             b = m.barras[f]
             for n in (b["i"], b["j"]):
                 por_no.setdefault((n, b["secao"]), []).append(f)
+        dirs: dict = {}                     # direção de cada barra 1× (os pares de um nó cheio a pediam de novo)
+
+        def direcao(f):
+            d = dirs.get(f)
+            if d is None:
+                d = dirs[f] = _direcao(m, f)
+            return d
+
         def alinhadas(a, c):
-            return (a != c and abs(float(_direcao(m, a) @ _direcao(m, c))) > 0.99999
+            return (a != c and abs(float(direcao(a) @ direcao(c))) > 0.99999
                     and float(m.barras[a].get("ang", 0) or 0) == float(m.barras[c].get("ang", 0) or 0)
                     and bool(m.barras[a].get("cabo")) == bool(m.barras[c].get("cabo")))
         for (_, _), par in por_no.items():

@@ -197,7 +197,7 @@ def compor(fo, m, geos, lista, esc_folha=None, arranjo: str = "coluna"):
     pt = ex.get("portico")
     if pt is None:
         info = portico(m, geos.g3d.barras, rot)
-        pt = ex["portico"] = (info, P.projetar(P.geo3d(m, info[1]), info[0]) if info else None)
+        pt = ex["portico"] = (info, P.projetar(P.parte(m, geos.g3d, info[1]), info[0]) if info else None)
 
     def h_min(g, pad):
         return g.altura / F.AUTO[-1] + pad[2] + pad[3]
