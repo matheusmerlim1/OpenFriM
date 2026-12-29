@@ -67,12 +67,28 @@ def tamanho_gerais(texto: str) -> tuple[float, float]:
 
 
 def lugar_gerais(fo, texto: str) -> tuple[float, float]:
-    """Âncora padrão do bloco: acima do carimbo, alinhado à esquerda dele, sem sair da moldura."""
+    """Âncora padrão do bloco: acima do carimbo, alinhado à esquerda dele, sem sair da moldura. erros-48: se ali há
+    vista, lista ou tabela (na prancha geral a tabela de quantidades fica logo acima do carimbo — o bloco caía por
+    cima dela), o lugar livre da folha mais perto desse (como a vista de detalhe, nucleo/detalhe/ampliado)."""
+    import numpy as np
+
     from nucleo.detalhe import formatos as F
+    from nucleo.detalhe.ampliado import PASSO, _ocupados
     c = F.carimbo(fo.formato, getattr(fo, "modelo", None))
     r = F.moldura(fo.formato, getattr(fo, "modelo", None))
     w, h = tamanho_gerais(texto)
-    x = min(c.x + 2.0, r.x2 - w - 2.0)
+    x = max(r.x + 2.0, min(c.x + 2.0, r.x2 - w - 2.0))
     y = min(c.y2 + 4.0 + h - H_TIT, r.y2 - H_TIT - 2.0)
-    return max(r.x + 2.0, x), y
 
+    def ret(ax, ay):
+        return F.Ret(ax, ay + H_TIT - h, w, h)
+    oc = _ocupados(fo)
+    if not any(ret(x, y).cruza(o) for o in oc):
+        return x, y
+    melhor = None
+    for ax in np.arange(r.x + 2.0, r.x2 - w - 2.0 + 1e-6, PASSO):
+        for ay in np.arange(r.y + h - H_TIT + 2.0, r.y2 - H_TIT - 2.0 + 1e-6, PASSO):
+            d = (ax - x) ** 2 + (ay - y) ** 2
+            if (melhor is None or d < melhor[0]) and not any(ret(ax, ay).cruza(o) for o in oc):
+                melhor = (d, float(ax), float(ay))
+    return (melhor[1], melhor[2]) if melhor else (x, y)

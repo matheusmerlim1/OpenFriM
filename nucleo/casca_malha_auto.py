@@ -15,6 +15,7 @@ ajuste(m) → dict {"fator", "n_min", "cascas", "cascas_pedido", "gdl", "mb", "o
 from __future__ import annotations
 
 import math
+import sys
 
 # memória FÍSICA da 1ª ordem em cascas: pico do conjunto de trabalho (MB) medido em galpões em cascas de 51 mil a
 # 782 mil GDL (28/dez; montagem + K + LU do SuperLU com ~190 termos por GDL + modelo convertido): 381, 768, 1 337,
@@ -38,6 +39,41 @@ def orcamento_mb() -> float:
 
 def mb_estimado(gdl: int) -> float:
     return MB_BASE + MB_POR_GDL * gdl
+
+
+def uso_processo_mb() -> float:
+    """Conjunto de trabalho atual deste processo (MB); 0 se não der para saber (vale a estimativa inteira)."""
+    try:
+        if sys.platform == "win32":
+            import ctypes
+            import ctypes.wintypes as w
+
+            class _PMC(ctypes.Structure):
+                _fields_ = [("cb", w.DWORD), ("PageFaultCount", w.DWORD)] + [(f"x{i}", ctypes.c_size_t)
+                                                                             for i in range(8)]
+            c = _PMC()
+            c.cb = ctypes.sizeof(_PMC)
+            k = ctypes.windll.kernel32
+            k.GetCurrentProcess.restype = ctypes.c_void_p
+            if ctypes.windll.psapi.GetProcessMemoryInfo(ctypes.c_void_p(k.GetCurrentProcess()), ctypes.byref(c), c.cb):
+                return c.x1 / 2 ** 20                     # WorkingSetSize
+            return 0.0
+        with open("/proc/self/status", encoding="ascii") as fh:
+            for linha in fh:
+                if linha.startswith("VmRSS:"):
+                    return int(linha.split()[1]) / 1024
+    except Exception:  # noqa: BLE001 — sem a medida, a estimativa inteira (como antes)
+        pass
+    return 0.0
+
+
+def mb_a_mais(mb: float, uso: float) -> float:
+    """erros-48: o que a análise ainda vai PEDIR além do que o processo já ocupa. mb (MB_BASE + MB_POR_GDL·GDL) é o
+    pico do processo inteiro (Python, numpy, scipy e o modelo já carregados estão nos 300 MB da base), mas o
+    orçamento (RAM livre / resto do Job Object) já desconta o que o processo usa — comparar mb com ele contava a
+    base duas vezes: com o processo ocupando ~1,8 GB num teto de 2,2 GB, uma coluna de 20 cascas (~2 MB a mais)
+    era recusada ("~0,3 GB estimados, 0,4 GB livres")."""
+    return mb - min(max(uso, 0.0), MB_BASE)
 
 
 def tamanho(t0: float, L: float, fator: float, n_min: int) -> float:
@@ -96,6 +132,7 @@ def ajuste(m, orcamento: float | None = None) -> dict:
     barras = _barras(m)
     nos_base = len(m.juntas) + sum(len((a or {}).get("nos", ())) for a in m.areas.values())
     orc = orcamento_mb() if orcamento is None else float(orcamento)
+    uso = uso_processo_mb()
     pedido = info = None
     for n_min in N_MIN:
         anterior = None
@@ -108,7 +145,7 @@ def ajuste(m, orcamento: float | None = None) -> dict:
             gdl = 6 * (nn + nos_base)
             mb = mb_estimado(gdl)
             info = {"fator": fator, "n_min": n_min, "cascas": nc, "cascas_pedido": pedido, "gdl": gdl, "mb": mb,
-                    "orcamento": orc, "cabe": mb <= FOLGA * orc, "ajustada": fator > 1.0}
+                    "orcamento": orc, "cabe": mb_a_mais(mb, uso) <= FOLGA * orc, "ajustada": fator > 1.0}
             if info["cabe"]:
                 return info
             if fator > 1.0 and nc == anterior:          # nada mais engrossa (todas no mínimo)
