@@ -199,7 +199,7 @@ def compor(fo, m, geos, lista, esc_folha=None):
     pt = ex.get("portico")
     if pt is None:
         info = portico(m, geos.g3d.barras, rot)
-        pt = ex["portico"] = (info, P.projetar(P.geo3d(m, info[1]), info[0]) if info else None)
+        pt = ex["portico"] = (info, P.projetar(P.parte(m, geos.g3d, info[1]), info[0]) if info else None)
     if pt[0] is not None:
         tipo, _fs, t = pt[0]
         tit = f"{I.t('PÓRTICO')} — {I.t('EIXO')} {t}"

@@ -13,6 +13,7 @@ Vistas (base direita r, cima u; v = de onde se olha):
   lateral_dir, inferior, posterior — as demais do 1º diedro (inseridas pelo usuário)."""
 from __future__ import annotations
 
+import functools
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -87,6 +88,18 @@ def geo3d(m, barras=None) -> Geo3D:
     return Geo3D(fs, xi, xj, an, _tampas(m, fs))
 
 
+def parte(m, g: Geo3D, barras) -> Geo3D:
+    """geo3d(m, barras) tirado do g do modelo inteiro (as mesmas linhas: anéis e pontas não dependem das outras
+    barras pedidas); barra fora de g = calculado de novo."""
+    fs = [f for f in barras if f in m.barras]
+    ix = {f: k for k, f in enumerate(g.barras)}
+    if any(f not in ix for f in fs) or len(g.tampas) != len(g.barras):
+        return geo3d(m, barras)
+    k = np.array([ix[f] for f in fs], int)
+    return Geo3D(fs, g.xi[k].reshape(-1, 3), g.xj[k].reshape(-1, 3), [g.aneis[i] for i in k.tolist()],
+                 [g.tampas[i] for i in k.tolist()])
+
+
 def _tampas(m, fs) -> list:
     """Ponta de barra que continua na mesma peça (trecho alinhado da mesma seção, lista_material.pecas "continuo")
     não leva o traço de fechamento — a peça aparece inteira, como no SOLIDWORKS."""
@@ -150,8 +163,16 @@ def vistas(m, barras=None) -> dict[str, VistaGeo]:
     return {n: projetar(g, n) for n in VISTAS}
 
 
+@functools.lru_cache(maxsize=None)
+def _base_fixa(nome: str) -> tuple[np.ndarray, np.ndarray]:
+    """base(nome) 1× por vista (só leitura: ponto_vista a pedia a cada ponto)."""
+    r, u = base(nome)
+    r.flags.writeable = u.flags.writeable = False
+    return r, u
+
+
 def ponto_vista(nome: str, p) -> tuple[float, float]:
     """Ponto do espaço → (x, y) da vista (mm do modelo)."""
-    r, u = base(nome)
+    r, u = _base_fixa(nome)
     p = np.asarray(p, float)
     return float(p @ r), float(p @ u)
