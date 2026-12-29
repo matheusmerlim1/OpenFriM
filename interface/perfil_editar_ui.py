@@ -230,6 +230,10 @@ class DialogoEditarPerfil(QDialog):
         if not nome:
             self.lb_erro.setText("Dê um nome à seção.")
             return
+        from nucleo.renomear import motivo_nome
+        if motivo_nome(nome):                      # erros-45: 'TUBO 2" A' reabria como 'TUBO 2'
+            self.lb_erro.setText(motivo_nome(nome))
+            return
         if nome != self.permitir and (nome == self.nome_original or nome in self.ocupados):
             self.lb_erro.setText(f"Já existe um perfil {nome}. O perfil editado é salvo como um perfil NOVO (o "
                                  f"existente não muda) — use outro nome, ex.: {self._sugerir(nome)}.")

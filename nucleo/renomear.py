@@ -93,6 +93,19 @@ def _usados(m, chave) -> set[str]:
     return {x["nome"] for x in _lista(m, t)}
 
 
+def motivo_nome(novo: str) -> str:
+    """Por que o nome não pode ir para o .$2k ("" se pode): aspas/;/|/tabulação/quebra de linha, mais de TAMANHO
+    caracteres ou só um número. Erros-45: também na seção nova (Editar perfil, Pilar/Viga de concreto), que aceitava
+    'TUBO 2" A' — salvo e reaberto, virava "TUBO 2" e as barras ficavam sem a seção."""
+    if any(c in novo for c in PROIBIDOS):
+        return 'O nome não pode ter aspas ("), ponto e vírgula (;) nem barra vertical (|).'
+    if len(novo) > TAMANHO:
+        return f"O nome pode ter no máximo {TAMANHO} caracteres."
+    if _numero(novo):
+        return "O nome não pode ser só um número (o arquivo .$2k o leria como número)."
+    return ""
+
+
 def validar(m, chave, novo: str) -> str:
     """Nome limpo (sem espaços nas pontas) ou ValueError com a mensagem para o usuário."""
     if chave and chave[0] in RC.TIPOS:
@@ -106,12 +119,9 @@ def validar(m, chave, novo: str) -> str:
         raise ValueError("O nome não pode ficar vazio.")
     if novo == antigo:
         return novo
-    if any(c in novo for c in PROIBIDOS):
-        raise ValueError('O nome não pode ter aspas ("), ponto e vírgula (;) nem barra vertical (|).')
-    if len(novo) > TAMANHO:
-        raise ValueError(f"O nome pode ter no máximo {TAMANHO} caracteres.")
-    if _numero(novo):
-        raise ValueError("O nome não pode ser só um número (o arquivo .$2k o leria como número).")
+    m_ = motivo_nome(novo)
+    if m_:
+        raise ValueError(m_)
     if novo in RESERVADOS:
         raise ValueError(f'"{novo}" é um nome reservado do programa.')
     if novo in _usados(m, chave) - {antigo}:

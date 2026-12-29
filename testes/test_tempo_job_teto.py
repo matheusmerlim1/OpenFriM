@@ -28,13 +28,13 @@ def test_processos_e_trabalhadores_respeitam_o_job(monkeypatch):
     monkeypatch.delenv("OPENFRIM_SEM_PARALELO", raising=False)
     monkeypatch.delenv("OPENFRIM_FLAMB_SERIAL", raising=False)
     monkeypatch.setattr(PA.os, "cpu_count", lambda: 20)
-    monkeypatch.setattr(PA, "ram_livre_mb", lambda: 18000.0)            # 1/6 = 3 GB
+    monkeypatch.setattr(PA, "ram_livre_mb", lambda: 30000.0)            # 1/6 = 5 GB
     g = 27684
-    mb = FPR.mb_por_processo(g)
+    mb = FPR.mb_por_lugar(g)
     monkeypatch.setattr(PA, "job_livre_mb", lambda: None)
     assert FPR.processos(7, g, nucleos=20) == 7
     monkeypatch.setattr(PA, "job_livre_mb", lambda: 1085.0)             # medido dentro do limitador
-    assert FPR.processos(7, g, nucleos=20) == int(1085.0 // mb) == 4
+    assert FPR.processos(7, g, nucleos=20) == int(1085.0 // mb) == 1    # erros-45: com a thread do principal
     assert PA.trabalhadores(10, 300.0) == 3
     assert FPR.processos(7, g, ram_mb=6 * mb * 3.5, nucleos=20) == 3    # ram_mb explícito (testes): só ele
 

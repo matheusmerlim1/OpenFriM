@@ -62,7 +62,7 @@ def test_numero_de_processos_pela_ram_nucleos_e_tamanho(monkeypatch):
     for v in ("OPENFRIM_SEM_PARALELO", "OPENFRIM_FLAMB_SERIAL"):
         monkeypatch.delenv(v, raising=False)
     g = 64000
-    mb = FPR.mb_por_processo(g)
+    mb = FPR.mb_por_lugar(g)
     assert FPR.processos(7, g, ram_mb=6 * mb * 3.5, nucleos=20) == 3      # 1/6 da RAM livre no total
     assert FPR.processos(7, g, ram_mb=1e9, nucleos=4) == 3                 # um núcleo livre
     assert FPR.processos(2, g, ram_mb=1e9, nucleos=20) == 2                # nunca mais que as combinações

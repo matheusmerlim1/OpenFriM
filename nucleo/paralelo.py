@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import os
 import sys
-from concurrent.futures import ThreadPoolExecutor
 
 FRACAO_RAM = 6                  # no máximo 1/6 da RAM livre
 
@@ -122,25 +121,68 @@ def trabalhadores(n_tarefas: int, mb: float) -> int:
 
 def mapear(func, itens: list, n: int, progresso=None) -> list:
     """[func(item)] na ordem dos itens, com n threads; a exceção de um item volta no lugar do resultado (as outras
-    seguem). progresso(k, total, item) a cada item terminado."""
+    seguem). progresso(k, total, item) a cada item terminado, nesta thread. Erros-45: threads próprias no lugar do
+    ThreadPoolExecutor — sem memória, o MemoryError saía dentro do próprio executor (future.set_result), a thread
+    morria com o item sem resultado e quem chamou esperava para sempre; aqui o item de uma thread que morreu (ou que
+    nem abriu) é refeito em série no fim."""
     out: list = [None] * len(itens)
+    feito = [False] * len(itens)
 
     def um(k):
         try:
             out[k] = func(itens[k])
         except Exception as e:  # noqa: BLE001 — devolvida para quem chamou decidir
             out[k] = e
-        return k
-    if n <= 1:
-        for k in range(len(itens)):
+        feito[k] = True
+    total, contados = len(itens), [0]
+
+    def contar(k):
+        contados[0] += 1
+        if progresso:
+            progresso(contados[0], total, itens[k])
+    if n > 1 and total > 1:
+        _em_threads(um, total, min(n, total), contar)
+    for k in range(total):                       # em série (n ≤ 1) ou o que as threads não terminaram
+        if not feito[k]:
             um(k)
-            if progresso:
-                progresso(k + 1, len(itens), itens[k])
-        return out
-    feitos = 0
-    with ThreadPoolExecutor(max_workers=n) as ex:
-        for k in ex.map(um, range(len(itens))):
-            feitos += 1
-            if progresso:
-                progresso(feitos, len(itens), itens[k])
+            contar(k)
     return out
+
+
+def _em_threads(um, total: int, n: int, contar) -> None:
+    import queue
+    import threading
+    prox, trava, prontos = iter(range(total)), threading.Lock(), queue.SimpleQueue()
+
+    def laco():
+        while True:
+            with trava:
+                k = next(prox, None)
+            if k is None:
+                return
+            um(k)
+            prontos.put(k)
+    ths = []
+    for i in range(n):
+        t = threading.Thread(target=laco, name=f"openfrim-rodadas-{i}", daemon=True)
+        try:
+            t.start()
+        except RuntimeError:                     # sem memória para outra thread: as que abriram seguem
+            break
+        ths.append(t)
+    vistos = 0
+    while vistos < total and ths:
+        try:
+            k = prontos.get(timeout=0.5)
+        except queue.Empty:
+            if any(t.is_alive() for t in ths):
+                continue
+            while True:                          # todas acabaram: o que ficou na fila e o resto vai em série
+                try:
+                    k = prontos.get_nowait()
+                except queue.Empty:
+                    return
+                vistos += 1
+                contar(k)
+        vistos += 1
+        contar(k)

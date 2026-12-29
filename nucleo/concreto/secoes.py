@@ -51,6 +51,9 @@ def criar(m, nome: str, forma: str, b: float, h: float, material: str, conc: dic
           fissurada: str | None = None) -> str:
     """Põe a seção no modelo (substitui se já existe; as barras que a usam continuam nela) e dá a cor de concreto."""
     from .materiais import e_concreto as mat_concreto, garantir_armadura
+    from nucleo.renomear import motivo_nome
+    if nome not in m.secoes and motivo_nome(nome):  # erros-45: 'V 20"' salvava e reabria como 'V 20'
+        raise ValueError(motivo_nome(nome))
     if not mat_concreto(m.materiais.get(material)):
         raise ValueError(f"material '{material}' não é concreto")
     for k in ("aco_long", "aco_estribo"):
