@@ -1,0 +1,12 @@
+{
+ "exato": {
+  "senha vazia": "empty password",
+  "VISTA FRONTAL": "FRONT VIEW",
+  "VISTA SUPERIOR": "TOP VIEW",
+  "VISTA LATERAL ESQUERDA": "LEFT SIDE VIEW",
+  "VISTA LATERAL DIREITA": "RIGHT SIDE VIEW",
+  "VISTA INFERIOR": "BOTTOM VIEW",
+  "VISTA POSTERIOR": "REAR VIEW"
+ },
+ "modelos": {}
+}

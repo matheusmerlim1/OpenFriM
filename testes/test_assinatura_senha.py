@@ -95,3 +95,20 @@ def test_impressao_sem_senha_sai_sem_assinatura(tmp_path):
     assert A.para_impressao("errada", tmp_path, atraso=0) is None
     assert A.para_impressao("certa", tmp_path)["nome"] == "N"
     assert A.para_impressao("certa", tmp_path / "vazio") is None   # sem cadastro: também não bloqueia
+
+
+@pytest.mark.parametrize("conteudo", ["{quebrado", "{}", '{"sal": "!!", "nonce": "AA==", "dados": "AA=="}', "[]"])
+def test_arquivo_corrompido_nao_bloqueia_impressao(tmp_path, conteudo):
+    """erros-44: assinatura.ofs corrompido (JSON quebrado, campo faltando, base64 inválido) → o PDF sai sem
+    assinatura (None), nunca uma exceção que interrompa a exportação."""
+    A.salvar(_png(), "N", "C", "x", tmp_path)
+    (tmp_path / A.ARQUIVO).write_text(conteudo, encoding="utf-8")
+    assert A.para_impressao("x", tmp_path, atraso=0) is None
+
+
+def test_pasta_pela_variavel_de_ambiente(tmp_path, monkeypatch):
+    """erros-44: OPENFRIM_ASSINATURA aponta a pasta (os testes nunca tocam a assinatura real do usuário)."""
+    monkeypatch.setenv("OPENFRIM_ASSINATURA", str(tmp_path / "alt"))
+    assert A.pasta_padrao() == tmp_path / "alt" and not A.existe()
+    A.salvar(_png(), "N", "C", "x")
+    assert (tmp_path / "alt" / A.ARQUIVO).is_file() and A.para_impressao("x")["nome"] == "N"

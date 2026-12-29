@@ -105,7 +105,8 @@ def test_nova_prancha_geral_e_duplicar(j, tmp_path):
     acoes.nova_chamada(ed, ed.des.folhas[k].id, "detalhe", (90.0, 90.0))
     fid = AF.nova_folha(ed, "geral")
     assert ed.des.folhas[ed.k].tipo == "geral" and ed.des.folhas[ed.k].id == fid
-    assert [v.id for v in ed.des.folhas[ed.k].vistas][:2] == ["g:portico", "g:iso"]
+    # erros-44: a 2ª prancha tem vistas próprias (antes as mesmas "g:…" da folha 3 — editar uma mexia na outra)
+    assert [v.id for v in ed.des.folhas[ed.k].vistas][:2] == [f"{fid}/g:portico", f"{fid}/g:iso"]
     nid = AF.duplicar_folha(ed, ed.des.folhas[k].id)               # cópia: vistas do usuário com o mesmo tipo
     fo = next(f for f in ed.des.folhas if f.id == nid)
     assert fo.tipo == "branca" and [v.nome for v in fo.vistas] == ["lateral", "iso", "superior", "lateral"]

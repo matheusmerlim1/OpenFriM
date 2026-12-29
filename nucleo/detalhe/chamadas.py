@@ -47,8 +47,8 @@ def proxima_letra(est: dict, tipo: str = "detalhe") -> str:
 
 def ligar(c: dict, v) -> None:
     """Liga a chamada de detalhe à vista v (a do clique): centro e raio da região em mm do modelo."""
-    from nucleo.detalhe import ampliado as AM
-    if v is None or str(v.id).startswith(AM.PREFIXO):
+    from nucleo.detalhe import ampliado as AM, corte as CT, folhas as FL
+    if v is None or FL.base(v.id).startswith((AM.PREFIXO, CT.PREFIXO)):
         return
     c["vista"] = v.id
     c["centro"] = list(AM.do_papel(v, *c["ponta"]))

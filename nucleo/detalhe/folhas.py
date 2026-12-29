@@ -42,6 +42,32 @@ def registros(est: dict, padrao=None) -> list[dict]:
     return fs or [dict(f) for f in (padrao or PADRAO)]
 
 
+def prefixos(regs: list[dict]) -> dict:
+    """{id da folha: prefixo dos ids das suas vistas automáticas}. A folha padrão do tipo (f1 conjunto, f2 vistas,
+    f3 geral; sem ela, a 1ª do tipo) fica sem prefixo; as outras do mesmo tipo (ex.: Nova folha › Prancha geral com
+    a f3 já aberta) usam "<id>/" — sem isso as duas tinham as mesmas vistas ("g:iso"…) e mover, mudar a escala,
+    editar cotas ou apagar a vista de uma mexia na outra (erros-44)."""
+    pad = {f["tipo"]: f["id"] for f in PADRAO + PADRAO_UNICA}
+    tem = {str(r.get("id")) for r in regs}
+    livre = {t for t, i in pad.items() if i not in tem}
+    out = {}
+    for r in regs:
+        fid, t = str(r.get("id")), r.get("tipo")
+        if t not in pad or fid == pad[t]:
+            out[fid] = ""
+        elif t in livre:
+            livre.discard(t)
+            out[fid] = ""
+        else:
+            out[fid] = f"{fid}/"
+    return out
+
+
+def base(vid) -> str:
+    """Id da vista automática sem o prefixo da folha ("f4/g:iso" → "g:iso")."""
+    return str(vid).rsplit("/", 1)[-1]
+
+
 def fixar(est: dict, padrao=None) -> list[dict]:
     """Antes de mexer nas folhas: grava a lista padrão no estado (se ainda não estava) e a devolve."""
     rs = registros(est, padrao)

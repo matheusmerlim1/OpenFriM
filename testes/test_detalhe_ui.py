@@ -3,8 +3,6 @@ folhas; arrastar vista/cota/balão, editar carimbo/cota/nota pelo duplo clique, 
 item da barra clicada), desfazer/refazer, gravar no projeto e reabrir, PDF (páginas, texto, assinatura só com a
 senha) e textos da tabela cabendo nas células com a fonte real."""
 import os
-import sys
-import types
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import pytest  # noqa: E402
@@ -160,12 +158,11 @@ def test_pdf_paginas_texto_e_assinatura_so_com_senha(j, tmp_path, monkeypatch):
     buf = QBuffer(ba)
     buf.open(QIODevice.WriteOnly)
     img.save(buf, "PNG")
-    falso = types.ModuleType("nucleo.assinatura_senha")
-    falso.existe = lambda: True
-    falso.para_impressao = lambda s: {"png": bytes(ba), "nome": "ENG. TESTE", "crea": "000"} if s == "ok" else None
-    monkeypatch.setitem(sys.modules, "nucleo.assinatura_senha", falso)
-    import nucleo                                               # o módulo real já importado fica no pacote
-    monkeypatch.setattr(nucleo, "assinatura_senha", falso, raising=False)
+    # erros-44: assinatura falsa cifrada de verdade numa pasta temporária (antes um módulo falso em sys.modules, que
+    # o import já feito do módulo real ignorava — o teste abria a pasta real do usuário e falhava)
+    from nucleo import assinatura_senha as AS
+    monkeypatch.setenv("OPENFRIM_ASSINATURA", str(tmp_path / "ass"))
+    AS.salvar(bytes(ba), "ENG. TESTE", "000", "ok")
     errada = fitz.open(A.exportar_pdf(j, str(tmp_path / "errada.pdf"), pedir_senha=lambda: "x"))
     assert not errada[0].get_images() and "ENG. TESTE" not in errada[0].get_text()
     com = fitz.open(A.exportar_pdf(j, str(tmp_path / "com.pdf"), pedir_senha=lambda: "ok"))

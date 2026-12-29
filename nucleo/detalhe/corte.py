@@ -69,11 +69,12 @@ def ligados(fo, est) -> list[dict]:
 
 def vistas(fo, est, g3d) -> None:
     """Acrescenta à folha as vistas em corte das linhas de corte (com as edições de vista delas)."""
+    from nucleo.detalhe import ampliado as AM
     from nucleo.detalhe.folha import Vista
     ed = est["vistas"]
     vs = {v.id: v for v in fo.vistas}
     for c in ligados(fo, est):
-        vid = PREFIXO + str(c.get("id"))
+        vid = AM.id_vista(c)
         e = ed.get(vid) or {}
         if e.get("apagada"):
             continue

@@ -152,7 +152,10 @@ def _escalonar_el(cs: list, escala: float):
 
 
 def _cotas(m, v: Vista, est: dict, cs: list | None = None):
-    cs = C.cotas_vista(m, v.geo) if cs is None else cs
+    if cs is None:
+        cs = C.cotas_vista(m, v.geo)
+        if v.id != v.nome:                               # vista de uma 2ª folha "vistas": cotas com ids próprios
+            cs = [dict(c, id=v.id + c["id"][len(v.nome):]) for c in cs]
     _escalonar_el(cs, v.escala)
     for c in cs:
         e = est["cotas"].get(c["id"]) or {}
@@ -289,8 +292,11 @@ def gerar(m, est: dict | None = None, pref: dict | None = None, nome_conjunto: s
         if f1.extras.get("cabe"):
             regs_l, pre["f1"] = [dict(f) for f in FL.PADRAO_UNICA], (f1, cont)
     folhas = []
+    pfx = FL.prefixos(regs_l)
     for r in regs_l:
         fo, cont = pre.get(str(r["id"])) or _montar(r, est, geos, lista, m, tabs, nome)
+        for v in fo.vistas if pfx.get(fo.id) else ():  # 2ª folha do mesmo tipo: vistas com ids próprios
+            v.id, v.pai = pfx[fo.id] + v.id, (pfx[fo.id] + v.pai if v.pai else None)
         folhas += [fo] + cont
         _vistas_usuario(est, fo, geos, ed, fo.escala)
     regs = {str(r["id"]): r for r in regs_l}
@@ -304,18 +310,20 @@ def gerar(m, est: dict | None = None, pref: dict | None = None, nome_conjunto: s
         CT.vistas(fo, est, geos.g3d)                 # vistas em corte das linhas de corte
         if cores and fo.tipo == "geral":
             fo.extras["paleta"] = GE.paleta(m)
+        auto = {pfx.get(fo.id, "") + i for i in ("iso", "frontal", "superior", "lateral") + UN.IDS + GE.IDS}
         for v in fo.vistas:
             v.cores = cores
-            if v.id in ("iso", "u:iso"):
+            b = FL.base(v.id) if v.id in auto else None
+            if b in ("iso", "u:iso"):
                 _baloes(v, lista, est)
-            elif v.id in ("frontal", "superior", "lateral"):
+                continue
+            if b in ("frontal", "superior", "lateral"):
                 _cotas(m, v, est)
-            elif v.id in UN.ORTO:
+            elif b in UN.ORTO:
                 _cotas(m, v, est, UN.cotas(m, v))
-            elif v.id in GE.IDS:
+            elif b in GE.IDS:
                 _cotas(m, v, est, GE.anotar(m, v, lista, est, fo.extras.get("rotulos") or {}))
-            else:
-                _baloes_usuario(v, lista, est)
+            _baloes_usuario(v, lista, est)          # também nas ortogonais automáticas (Autobalão na folha 2)
         fo.notas = [n for n in est["notas"] if str(n.get("folha")) in (fo.id, str(fo.numero))]
         fo.assinatura = assinatura
         e1 = fo.escala or next((v.escala for v in fo.vistas if v.nome != "iso"),       # a das ortogonais

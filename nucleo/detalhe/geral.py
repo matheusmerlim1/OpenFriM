@@ -28,6 +28,9 @@ H_TIT = 6.0
 PAD_ELEV = (22.0, 44.0, 32.0, 22.0)
 PAD_SUP = (36.0, 6.0, 32.0, 14.0)
 PAD_ISO = (6.0, 6.0, 16.0, 6.0)
+MAX_TAB = 0.5                       # fração da altura acima do carimbo que a tabela de quantidades pode ocupar
+LARG_MIN_TAB = 90.0                 # mm: largura mínima de cada coluna da tabela de quantidades dividida
+MIN_COLUNA = 40.0                   # mm: coluna à esquerda do carimbo mais estreita que isto → faixas (folha em pé)
 PALETA = ("#1565c0", "#e65100", "#2e7d32", "#6a1b9a", "#00838f", "#ad1457", "#5d4037", "#9e9d24", "#37474f")
 IDS = ("g:portico", "g:iso", "g:superior", "g:lateral")
 ESC_MAX_AUTO = 100                  # prancha geral sem formato escolhido: maior 1:n aceito antes de passar a A2/A1
@@ -114,19 +117,41 @@ def portico(m, barras, rot) -> tuple | None:
     return None
 
 
+def colunas_tabela(n_lin: int, w: float, h_max: float) -> int:
+    """Em quantas colunas lado a lado a tabela de quantidades se divide: a menor que não passa de h_max, com cada
+    coluna de pelo menos LARG_MIN_TAB mm (muitos perfis: antes a tabela passava da moldura no A4 deitado e espremia a
+    isométrica no A3)."""
+    nc = 1
+    while (H_TIT + T.H_CAB + -(-n_lin // nc) * T.H_LIN > h_max and nc < n_lin
+           and w / (nc + 1) >= LARG_MIN_TAB):
+        nc += 1
+    return nc
+
+
 def _celulas(fo, n_lin: int):
     """Retângulos: faixa da obra, tabela de quantidades, pórtico, isométrica, superior e lateral."""
     mod = fo.modelo
     r, c, g = F.moldura(fo.formato, mod), F.carimbo(fo.formato, mod), T.FOLGA
     topo = r.y2 - H_OBRA
-    th = H_TIT + T.H_CAB + n_lin * T.H_LIN
+    nc = colunas_tabela(n_lin, c.w, MAX_TAB * (topo - c.y2 - 2 * g))
+    th = H_TIT + T.H_CAB + -(-n_lin // nc) * T.H_LIN
     tab = F.Ret(c.x, c.y2 + g, c.w, th)
+    obra = F.Ret(r.x, topo, r.w, H_OBRA)
+    if F.retrato(fo.formato) or c.x - r.x - 2 * g < MIN_COLUNA:
+        # folha em pé (carimbo na largura toda): sem coluna à esquerda — faixas da largura toda acima da tabela,
+        # pórtico em cima, isométrica no meio, superior e lateral embaixo (erros-44: antes a coluna tinha largura
+        # negativa ou de poucos mm e as vistas saíam a 1:1000, umas por cima das outras)
+        y0 = tab.y2 + g
+        h = max(topo - g - y0, 30.0)
+        hp, hi = 0.4 * h, 0.3 * h
+        x, w = r.x + g, r.w - 2 * g
+        return (obra, tab, F.Ret(x, y0 + h - hp, w, hp), F.Ret(x, y0 + h - hp - hi, w, hi),
+                F.Ret(x, y0, w, h - hp - hi))
     base = r.y + g if c.x > r.x + 0.5 * r.w else c.y2 + g
     esq = F.Ret(r.x + g, base, c.x - r.x - 2 * g, topo - base - g)
     iso = F.Ret(c.x, tab.y2 + g, c.w, topo - tab.y2 - 2 * g)
     h1 = esq.h * 0.5
-    return (F.Ret(r.x, topo, r.w, H_OBRA), tab, F.Ret(esq.x, esq.y + esq.h - h1, esq.w, h1), iso,
-            F.Ret(esq.x, esq.y, esq.w, esq.h - h1))
+    return (obra, tab, F.Ret(esq.x, esq.y + esq.h - h1, esq.w, h1), iso, F.Ret(esq.x, esq.y, esq.w, esq.h - h1))
 
 
 def _encaixar(V, tipo, vid, titulo, geo, cel, pad, esc_folha, estilo="geral"):
@@ -209,12 +234,12 @@ def anotar(m, v, lista, est, rot) -> list[dict]:
     if v.nome == "superior":
         return cs + EX.grade(v.nome, v.id, rot, 6.0, 26.0)
     cs += EX.niveis(m, v.id, v.geo.barras)
-    hs = EX.parciais(m, v.geo, v.id, 6.0) if v.id == "g:portico" else []
+    hs = EX.parciais(m, v.geo, v.id, 6.0) if v.id.endswith("g:portico") else []
     cs += hs + EX.grade(v.nome, v.id, rot, 16.0 if hs else 6.0, 26.0)
     for c in hs:                                        # vão curto demais para o texto: começa oculto
         if abs(c["b"] - c["a"]) / v.escala < 0.62 * 2.5 * len(c["texto"]) + 1.0:
             c["oculta_auto"] = True
-    if (est.get("opcoes") or {}).get("rotulos") and v.id == "g:portico":
+    if (est.get("opcoes") or {}).get("rotulos") and v.id.endswith("g:portico"):
         r = EX.rotulos_barras(m, v.geo, v.id, lista.por_barra)
         if r:
             cs.append(r)
@@ -241,17 +266,30 @@ def grupos(fo, pal: dict | None) -> list:
 
 
 def _tabela(t, qs, pal) -> list:
-    from nucleo.detalhe.primitivas import FINA, MEDIA
+    """Tabela de quantidades no retângulo t; mais alta que t: em colunas lado a lado (cabeçalho repetido)."""
+    from nucleo.detalhe.primitivas import MEDIA
     lin = linhas_quantidades(qs)
-    w = t.w
-    xs = [0.0, w * 0.5, w * 0.75, w]
+    por = max(1, int(round((t.h - H_TIT - T.H_CAB) / T.H_LIN)))
+    nc = -(-len(lin) // por)
+    w = t.w / nc
+    yc = por * T.H_LIN                                  # base do cabeçalho
+    pr = [("l", 0, 0, t.w, 0, MEDIA), ("l", 0, t.h, t.w, t.h, MEDIA), ("l", 0, 0, 0, t.h, MEDIA),
+          ("l", t.w, 0, t.w, t.h, MEDIA), ("t", t.w / 2, yc + T.H_CAB + H_TIT / 2, 3.0, I.t(TITULO_TAB), "cm", 0.0)]
+    for k in range(nc):
+        pr += _coluna(k * w, w, yc, lin[k * por:(k + 1) * por], qs[k * por:(k + 1) * por], pal, k == nc - 1,
+                      (0.5, 0.75) if nc == 1 else (0.44, 0.74))
+    return pr
+
+
+def _coluna(x, w, yc, lin, qs, pal, ultima, fr) -> list:
+    """Uma coluna da tabela (cabeçalho + linhas); fr = frações da largura onde começam Comprimento e Peso."""
+    from nucleo.detalhe.primitivas import FINA, MEDIA
+    xs = [x, x + w * fr[0], x + w * fr[1], x + w]
     hl, hc = T.H_LIN, T.H_CAB
-    yc = len(lin) * hl                                  # base do cabeçalho
-    pr = [("l", 0, 0, w, 0, MEDIA), ("l", 0, t.h, w, t.h, MEDIA), ("l", 0, 0, 0, t.h, MEDIA),
-          ("l", w, 0, w, t.h, MEDIA), ("l", 0, yc + hc, w, yc + hc, MEDIA),
-          ("t", w / 2, yc + hc + H_TIT / 2, 3.0, I.t(TITULO_TAB), "cm", 0.0)]
-    pr += [("l", x, 0, x, yc + hc, FINA) for x in xs[1:-1]]
-    pr += [("l", 0, k * hl, w, k * hl, FINA if k < len(lin) - 1 else MEDIA) for k in range(1, len(lin) + 1)]
+    pr = [("l", x, 0, x, yc + hc, MEDIA), ("l", x, yc + hc, x + w, yc + hc, MEDIA)]
+    pr += [("l", xx, yc - len(lin) * hl, xx, yc + hc, FINA) for xx in xs[1:-1]]
+    pr += [("l", x, yc - k * hl, x + w, yc - k * hl, MEDIA if ultima and k == len(lin) - 1 else FINA)
+           for k in range(0, len(lin) + 1)]
     for x0, x1, s in zip(xs[:-1], xs[1:], COLUNAS):
         pr.append(("t", (x0 + x1) / 2, yc + hc / 2, T.H_TXT, I.t(s), "cm", 0.0))
     for i, row in enumerate(lin):
@@ -259,8 +297,8 @@ def _tabela(t, qs, pal) -> list:
         q = qs[i] if i < len(qs) else None
         dx = 0.0
         if pal and q is not None and q.get("familia") in pal:
-            pr.append(("lc", np.array([[[T.PAD, y], [T.PAD + 4.0, y]]]), 2.4, pal[q["familia"]]))
+            pr.append(("lc", np.array([[[x + T.PAD, y], [x + T.PAD + 4.0, y]]]), 2.4, pal[q["familia"]]))
             dx = 6.0
-        pr.append(("t", T.PAD + dx, y, T.H_TXT, row[0], "em", 0.0))
+        pr.append(("t", x + T.PAD + dx, y, T.H_TXT, row[0], "em", 0.0))
         pr += [("t", (x0 + x1) / 2, y, T.H_TXT, s, "cm", 0.0) for x0, x1, s in zip(xs[1:-1], xs[2:], row[1:])]
     return pr

@@ -5,7 +5,7 @@ from __future__ import annotations
 import copy
 
 from nucleo import idioma as I
-from nucleo.detalhe import folhas as FL, formatos as F, projecao as P
+from nucleo.detalhe import ampliado as AM, corte as CT, folhas as FL, formatos as F, projecao as P
 
 AUTO_VISTAS = ("iso", "frontal", "superior", "lateral", "g:portico", "g:iso", "g:superior", "g:lateral", "u:iso",
                "u:frontal", "u:superior", "u:lateral")
@@ -111,9 +111,12 @@ def apagar_folha(ed, fid: str) -> bool:
 
     def f(e):
         r = _reg(ed, e, fid)
+        pre = FL.prefixos(e["folhas"]).get(str(fid), "")
         e["folhas"] = [x for x in e["folhas"] if x is not r]
         vs = {str(v["id"]) for v in e["vistas_usuario"] if str(v.get("folha")) == str(fid)}
-        vs |= set(VISTAS_DA_FOLHA.get(r["tipo"], ()))
+        vs |= {pre + t for t in VISTAS_DA_FOLHA.get(r["tipo"], ())}
+        for t in vs if pre else ():                     # edições das vistas próprias da folha apagada
+            e["vistas"].pop(t, None)
         e["vistas_usuario"] = [v for v in e["vistas_usuario"] if str(v["id"]) not in vs]
         e["notas"] = [n for n in e["notas"] if str(n.get("folha")) != str(fid)]
         e["chamadas"] = [c for c in e["chamadas"] if str(c.get("folha")) != str(fid)]
@@ -140,9 +143,11 @@ def duplicar_folha(ed, fid: str) -> str | None:
         fs.insert(fs.index(r) + 1, c)
         mapa = {}
         origem = [dict(v) for v in e["vistas_usuario"] if str(v.get("folha")) == str(fid)]
-        origem += [{"id": t, "tipo": _tipo_vista(ed, t), "pai": FL.PAIS_AUTO.get(t)}
+        pre = FL.prefixos(fs).get(str(fid), "")
+        origem += [{"id": pre + t, "tipo": _tipo_vista(ed, pre + t),
+                    "pai": pre + FL.PAIS_AUTO[t] if t in FL.PAIS_AUTO else None}
                    for t in VISTAS_DA_FOLHA.get(r["tipo"], ())
-                   if not (e["vistas"].get(t) or {}).get("apagada")]
+                   if not (e["vistas"].get(pre + t) or {}).get("apagada")]
         for v in origem:
             mapa[str(v["id"])] = _proximo(e, mapa)
         for v in origem:
@@ -169,8 +174,8 @@ def duplicar_folha(ed, fid: str) -> str | None:
             nc = dict(copy.deepcopy(c), id=CH.novo_id(e), folha=nid)
             if str(c.get("vista")) in mapa:                      # detalhe ligado: na cópia da vista-mãe
                 nc["vista"] = mapa[str(c["vista"])]
-                if e["vistas"].get(f"d:{c['id']}"):
-                    e["vistas"][f"d:{nc['id']}"] = copy.deepcopy(e["vistas"][f"d:{c['id']}"])
+                if e["vistas"].get(AM.id_vista(c)):
+                    e["vistas"][AM.id_vista(nc)] = copy.deepcopy(e["vistas"][AM.id_vista(c)])
             e["chamadas"].append(nc)
         novo["id"] = nid
     ed.editar(I.t("Duplicar folha"), f)
@@ -225,10 +230,11 @@ def vista_projetada(ed, pai, pos) -> str | None:
 def apagar_vista(ed, vid: str):
     """Vista automática fica apagada (Mostrar ocultos traz); a do usuário sai; a de detalhe sai com a chamada."""
     def f(e):
-        if vid.startswith(("d:", "s:")):                        # detalhe/corte: sai a chamada
-            e["chamadas"] = [c for c in e["chamadas"] if vid[:2] + str(c.get("id")) != vid]
+        if FL.base(vid).startswith((AM.PREFIXO, CT.PREFIXO)):   # detalhe/corte: sai a chamada
+            cid = FL.base(vid)[len(AM.PREFIXO):]
+            e["chamadas"] = [c for c in e["chamadas"] if str(c.get("id")) != cid]
             e["vistas"].pop(vid, None)
-        elif vid in AUTO_VISTAS:
+        elif FL.base(vid) in AUTO_VISTAS:               # automática (também a de uma 2ª folha: "<id>/g:iso")
             e["vistas"].setdefault(vid, {})["apagada"] = True
         else:
             e["vistas_usuario"] = [v for v in e["vistas_usuario"] if str(v["id"]) != vid]

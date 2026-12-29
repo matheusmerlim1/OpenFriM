@@ -1,8 +1,8 @@
 """Assinatura do engenheiro (imagem, nome completo e CREA) guardada criptografada com senha.
 
-O arquivo fica só na máquina do usuário (~/.openfrim/assinatura.ofs), nunca no projeto nem no repositório. A chave sai da
-senha por Scrypt (sal aleatório) e os dados são cifrados com AES-GCM: sem a senha certa nada é lido, e o arquivo não tem
-a imagem, o nome nem o CREA em claro. A senha não é guardada. Cada uso pede a senha de novo (carregar).
+O arquivo fica só na máquina do usuário (~/.openfrim/assinatura.ofs), nunca no projeto nem no repositório. A chave
+sai da senha por Scrypt (sal aleatório) e os dados são cifrados com AES-GCM: sem a senha certa nada é lido, e o arquivo
+não tem a imagem, o nome nem o CREA em claro. A senha não é guardada. Cada uso pede a senha de novo (carregar).
 """
 import base64
 import io
@@ -26,8 +26,10 @@ class SemAssinatura(Exception):
 
 
 def pasta_padrao():
-    """Pasta de preferências do usuário (~/.openfrim)."""
-    return Path.home() / ".openfrim"
+    """Pasta de preferências do usuário (~/.openfrim; OPENFRIM_ASSINATURA muda a pasta — os testes usam uma
+    temporária e nunca leem a assinatura real)."""
+    alt = os.environ.get("OPENFRIM_ASSINATURA")
+    return Path(alt) if alt else Path.home() / ".openfrim"
 
 
 def _caminho(pasta=None):
@@ -85,12 +87,13 @@ def carregar(senha, pasta=None, atraso=ATRASO_ERRO):
 
 def para_impressao(senha, pasta=None, atraso=ATRASO_ERRO):
     """Assinatura para PDF/impressão: com a senha certa devolve os dados; sem senha, senha errada ou sem cadastro
-    devolve None — o documento é gerado normalmente, só que SEM a assinatura (nunca bloqueia a exportação)."""
+    devolve None — o documento é gerado normalmente, só que SEM a assinatura (nunca bloqueia a exportação). Arquivo
+    corrompido ou ilegível (JSON quebrado, campo faltando, base64 inválido, sem permissão) também devolve None."""
     if not senha:
         return None
     try:
         return carregar(senha, pasta, atraso)
-    except (SenhaErrada, SemAssinatura):
+    except (SenhaErrada, SemAssinatura, OSError, ValueError, KeyError, TypeError):
         return None
 
 
@@ -109,7 +112,8 @@ def apagar(senha, pasta=None):
 def limpar_fundo(imagem, cor=(20, 40, 120), limiar=25.0, faixa=45.0, margem=10):
     """Foto/scan da assinatura → PNG com fundo transparente, tinta numa cor só, recortado na tinta.
 
-    A tinta é o que fica bem mais escuro que o fundo local (papel com sombra): compara cada pixel com o borrão do entorno.
+    A tinta é o que fica bem mais escuro que o fundo local (papel com sombra): compara cada pixel com o borrão do
+    entorno.
     """
     import numpy as np
     from PIL import Image, ImageFilter

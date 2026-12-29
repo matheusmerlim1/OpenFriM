@@ -15,7 +15,7 @@ from __future__ import annotations
 import numpy as np
 
 from nucleo import idioma as I
-from nucleo.detalhe import formatos as F, projecao as P, tabela as T
+from nucleo.detalhe import folhas as FL, formatos as F, projecao as P, tabela as T
 
 PREFIXO = "d:"
 DIAM = 80.0                   # mm no papel do círculo ampliado (escala automática)
@@ -23,6 +23,13 @@ PAD = (10.0, 10.0, 16.0, 6.0)  # (esq, dir, baixo, cima) em volta do círculo: t
 PASSO = 5.0                   # mm da busca do lugar livre
 PAD_VISTA = 8.0               # mm em volta das outras vistas
 PESO_CARIMBO = 10.0           # sem lugar livre: cobrir o carimbo pesa mais que cobrir uma vista
+
+
+def id_vista(c: dict) -> str:
+    """Id da vista de detalhe/corte da chamada c: o prefixo da folha da vista-mãe ("f4/" numa 2ª folha do mesmo tipo,
+    nucleo/detalhe/folhas.prefixos) + "d:" (detalhe) ou "s:" (corte) + id da chamada."""
+    mae = str(c.get("vista") or "")
+    return mae[:len(mae) - len(FL.base(mae))] + ("s:" if c.get("tipo") == "corte" else PREFIXO) + str(c.get("id"))
 
 
 def ligadas(fo, est) -> list[dict]:
@@ -163,7 +170,7 @@ def vistas(fo, est) -> None:
     ed = est["vistas"]
     novas = []
     for c in ligadas(fo, est):
-        vid = PREFIXO + str(c.get("id"))
+        vid = id_vista(c)
         e = ed.get(vid) or {}
         if e.get("apagada"):
             continue
