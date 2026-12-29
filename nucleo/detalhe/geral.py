@@ -28,6 +28,7 @@ H_TIT = 6.0
 PAD_ELEV = (22.0, 44.0, 32.0, 22.0)
 PAD_SUP = (36.0, 6.0, 32.0, 14.0)
 PAD_ISO = (6.0, 6.0, 16.0, 6.0)
+MIN_COLUNA = 40.0                   # mm: coluna à esquerda do carimbo mais estreita que isto → faixas (folha em pé)
 PALETA = ("#1565c0", "#e65100", "#2e7d32", "#6a1b9a", "#00838f", "#ad1457", "#5d4037", "#9e9d24", "#37474f")
 IDS = ("g:portico", "g:iso", "g:superior", "g:lateral")
 TIPO_ID = {"g:iso": "iso", "g:superior": "superior", "g:lateral": "lateral"}
@@ -117,12 +118,22 @@ def _celulas(fo, n_lin: int):
     topo = r.y2 - H_OBRA
     th = H_TIT + T.H_CAB + n_lin * T.H_LIN
     tab = F.Ret(c.x, c.y2 + g, c.w, th)
+    obra = F.Ret(r.x, topo, r.w, H_OBRA)
+    if F.retrato(fo.formato) or c.x - r.x - 2 * g < MIN_COLUNA:
+        # folha em pé (carimbo na largura toda): sem coluna à esquerda — faixas da largura toda acima da tabela,
+        # pórtico em cima, isométrica no meio, superior e lateral embaixo (erros-44: antes a coluna tinha largura
+        # negativa ou de poucos mm e as vistas saíam a 1:1000, umas por cima das outras)
+        y0 = tab.y2 + g
+        h = max(topo - g - y0, 30.0)
+        hp, hi = 0.4 * h, 0.3 * h
+        x, w = r.x + g, r.w - 2 * g
+        return (obra, tab, F.Ret(x, y0 + h - hp, w, hp), F.Ret(x, y0 + h - hp - hi, w, hi),
+                F.Ret(x, y0, w, h - hp - hi))
     base = r.y + g if c.x > r.x + 0.5 * r.w else c.y2 + g
     esq = F.Ret(r.x + g, base, c.x - r.x - 2 * g, topo - base - g)
     iso = F.Ret(c.x, tab.y2 + g, c.w, topo - tab.y2 - 2 * g)
     h1 = esq.h * 0.5
-    return (F.Ret(r.x, topo, r.w, H_OBRA), tab, F.Ret(esq.x, esq.y + esq.h - h1, esq.w, h1), iso,
-            F.Ret(esq.x, esq.y, esq.w, esq.h - h1))
+    return (obra, tab, F.Ret(esq.x, esq.y + esq.h - h1, esq.w, h1), iso, F.Ret(esq.x, esq.y, esq.w, esq.h - h1))
 
 
 def _encaixar(V, tipo, vid, titulo, geo, cel, pad, esc_folha, estilo="geral"):

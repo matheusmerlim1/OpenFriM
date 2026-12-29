@@ -64,3 +64,24 @@ def test_balao_do_usuario_aparece_nas_vistas_automaticas(m):
     assert [b["id"] for b in fr.baloes] == ["u:1"] and [b["id"] for b in su.baloes] == ["u:2"]
     assert fr.baloes[0]["numero"] == d.lista.por_barra[f] and fr.cotas
     assert all(not v.baloes for v in _vistas(d, "f2").values() if v.id != "frontal")
+
+
+@pytest.mark.parametrize("fmt", ["A4R", "A3R", "A2R", "A1R", "A3", "A2"])
+def test_prancha_geral_em_pe_sem_vistas_sobrepostas(m, fmt):
+    """Folha em pé: o carimbo ocupa a largura toda e a coluna à esquerda dele ficava com largura negativa (A4R) ou de
+    poucos mm — vistas a 1:500/1:1000, a isométrica por cima do pórtico e da superior."""
+    from nucleo.detalhe import formatos as F
+    est = E.novo()
+    est["formato"] = fmt
+    fo = next(f for f in folha.gerar(m, est, {}).folhas if f.tipo == "geral")
+    mol, car, tab = F.moldura(fmt), F.carimbo(fmt), fo.extras["tabela"]
+    caixas = []
+    for v in fo.vistas:
+        hw, hh = v.meia
+        r = F.Ret(v.centro[0] - hw, v.centro[1] - hh, 2 * hw, 2 * hh)
+        assert mol.contem(r) and not r.cruza(car) and not r.cruza(tab), (fmt, v.id)
+        assert v.escala <= (500 if fmt == "A4R" else 250), (fmt, v.id, v.escala)       # antes: 1:1000
+        caixas.append((v.id, r))
+    for i, (a, ra) in enumerate(caixas):
+        for b, rb in caixas[i + 1:]:
+            assert not ra.cruza(rb), (fmt, a, b)
