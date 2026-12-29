@@ -8,6 +8,15 @@ import numpy as np
 from nucleo.conversor_sap import GDL, ModeloSAP
 
 
+def _txt(x: str) -> str:
+    """Texto do campo (erros-46): entre aspas quando tem espaço de qualquer tipo (tab, \\xa0 — o leitor separa os campos
+    por eles), está vazio ou começa com aspas; aspas dentro vão dobradas ("") — antes 'TUBO 1"' voltava 'TUBO 1' e
+    '"abc"' voltava 'abc'. Sem espaço e sem aspas no começo, vai cru (como antes: a"b, 1/2")."""
+    if x and x[0] != '"' and len(x.split()) == 1 and x.split()[0] == x:
+        return x
+    return '"' + x.replace('"', '""') + '"'
+
+
 def _v(x) -> str:
     """Campo do .$2k; float/int/str pelo tipo exato (mesmo texto do caminho geral; 1,4 milhão no modelo grande)."""
     t = type(x)
@@ -16,7 +25,7 @@ def _v(x) -> str:
     if t is int:
         return str(x)
     if t is str:
-        return f'"{x}"' if (" " in x or not x) else x
+        return _txt(x)
     if isinstance(x, (dict, list, tuple)):         # JSON compacto (sem espaço: o leitor separa campos por espaço)
         import json
         return json.dumps(x, separators=(",", ":"), ensure_ascii=True).replace(" ", "\\u0020")  # espaço em nome
@@ -26,8 +35,7 @@ def _v(x) -> str:
         return str(int(x))
     if isinstance(x, (float, np.floating)):
         return f"{float(x):.10g}"
-    s = str(x)
-    return f'"{s}"' if (" " in s or not s) else s
+    return _txt(str(x))
 
 
 def _linha(**kw) -> str:
@@ -40,7 +48,7 @@ def _linha(**kw) -> str:
             p.append(f"{k}={x:.10g}")
         elif t is int:
             p.append(f"{k}={x}")
-        elif t is str and x and " " not in x:
+        elif t is str and x and " " not in x and x[0] != '"' and x.isprintable() and "\xa0" not in x:
             p.append(f"{k}={x}")
         else:
             p.append(f"{k}={_v(x)}")

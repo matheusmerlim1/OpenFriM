@@ -1,6 +1,7 @@
 """Exportação para o SAP2000 (.$2k): seções, áreas, links e tabelas."""
 from __future__ import annotations
 from nucleo.sap import convencao_insercao as CI
+import os
 from functools import lru_cache
 from pathlib import Path
 import numpy as np
@@ -331,7 +332,13 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
     for nome, linhas in T:
         txt += [f'TABLE:  "{nome}"', *linhas, ""]
     txt.append("END TABLE DATA")
-    caminho.write_text("\n".join(txt) + "\n", encoding="utf-8")
+    tmp = caminho.with_name(caminho.name + ".gravando")      # erros-46: falha no meio (disco cheio, rede caiu) não
+    try:                                                    # trunca mais o projeto que já existia
+        tmp.write_text("\n".join(txt) + "\n", encoding="utf-8")
+        os.replace(tmp, caminho)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
     if not limpo:
         m.arquivo = str(caminho)
     return caminho

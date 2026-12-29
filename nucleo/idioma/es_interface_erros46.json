@@ -1,0 +1,8 @@
+{
+ "exato": {
+  "Erro ao salvar o modelo": "Error al guardar el modelo"
+ },
+ "modelos": {
+  "O modelo não foi gravado (continua aberto, com as alterações; o arquivo anterior não mudou):\n\n{}": "El modelo no se guardó (sigue abierto, con los cambios; el archivo anterior no cambió):\n\n{0}"
+ }
+}

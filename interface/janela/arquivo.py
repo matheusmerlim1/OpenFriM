@@ -288,7 +288,13 @@ class ArquivoMixin(ExportarMixin):
                 return self.exportar_sw(arq)
             if ext in (".s2k", ".sdb"):              # cópia só para o SAP2000 (sem as tabelas do OpenFriM)
                 return self.exportar_sap(arq)
-        p = self.lembrar_arquivo(self.proj.salvar(arq))
+        try:
+            p = self.lembrar_arquivo(self.proj.salvar(arq))
+        except OSError as e:                     # erros-46: sem acesso, disco cheio, rede — antes caía no registro de
+            QMessageBox.critical(self, "Erro ao salvar o modelo",   # erros e o fechar da janela seguia sem salvar
+                                 "O modelo não foi gravado (continua aberto, com as alterações; o arquivo anterior "
+                                 f"não mudou):\n\n{e}")
+            return None
         self.modificado = False
         self._titulo()
         self.log(f"Modelo salvo: {p}  (abre no SAP2000: File › Import › SAP2000 .s2k; para uma cópia só do SAP2000 "

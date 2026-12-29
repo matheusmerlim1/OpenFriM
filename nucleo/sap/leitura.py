@@ -213,7 +213,8 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
               f"{'…' if len(auto) > 6 else ''}")
     jl = T.get("JOINT LOADS - FORCE", [])
     from nucleo import sistemas_coord as _SC                      # sistemas nomeados (erros-26)
-    sis = _SC.ler(T) if jl or T.get("FRAME LOADS - DISTRIBUTED") or T.get("FRAME LOADS - POINT") else {}
+    sis = _SC.ler(T) if jl or T.get("FRAME LOADS - DISTRIBUTED") or T.get("FRAME LOADS - POINT") \
+        or T.get("JOINT LOADS - GROUND DISPLACEMENT") else {}
     for cs in dict.fromkeys(r.get("CoordSys", "GLOBAL") for r in jl):   # cada sistema uma vez, na ordem (rodada 8)
         if str(cs).upper() not in ("GLOBAL", "LOCAL", *sis):    # cilíndrico/esférico ou sem definição
             aviso(f"carga nodal em sistema {cs} lida como global")
@@ -250,10 +251,12 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
     for r in T.get("JOINT LOADS - GROUND DISPLACEMENT", []):
         j = rj(r["Joint"])
         cs = str(r.get("CoordSys", "GLOBAL")).upper()
-        if cs not in ("GLOBAL", "LOCAL"):
-            aviso(f"recalque em sistema {r.get('CoordSys')} lido como global")
         U = np.array([float(r.get(k, 0.0) or 0.0) for k in ("U1", "U2", "U3", "R1", "R2", "R3")])
         U[:3] *= fL
+        if cs in sis:                            # sistema nomeado → globais, como a carga nodal (erros-46: era global)
+            U, cs = _SC.para_global(sis, cs, U), "GLOBAL"
+        elif cs not in ("GLOBAL", "LOCAL"):
+            aviso(f"recalque em sistema {r.get('CoordSys')} lido como global")
         if _AL.eixos(m, j) is not None:          # eixos locais do nó (erros-26): nas direções locais presas/com mola
             U, livres = _AL.recalque_local(m, j, U, cs, {g for jj, g in com_mola if jj == j})
         else:
@@ -269,10 +272,17 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
     jp = padroes_nos(T, rj)
     for r in T.get("FRAME LOADS - STRAIN", []):
         comp = str(r.get("Component", "Strain11"))
-        if comp != "Strain11":
-            aviso(f"deformação imposta '{comp}' ignorada (só a axial, Strain11, é lida)")
-            continue
         f = rf(r["Frame"])
+        if comp in ("Curvature2", "Curvature3") and str(r.get("JtPattern", "None")) in ("None", ""):
+            # erros-46 (SAP2000 26, bateria_sap_erros46): Curvature3 = −a2 e Curvature2 = −a3 do gradiente (α·∇T)
+            k = -float(r.get("Curvature", 0.0) or 0.0) / fL
+            if k:
+                m.padroes[r["LoadPat"]].curvaturas.append((f, k, 0.0) if comp == "Curvature3" else (f, 0.0, k))
+            continue
+        if comp != "Strain11":
+            aviso(f"deformação imposta '{comp}' ignorada (só a axial, Strain11, e as curvaturas 2/3 sem joint pattern "
+                  "são lidas)")
+            continue
         m.padroes[r["LoadPat"]].deformacoes.append((f, float(r.get("Strain", 0.0) or 0.0) * _fjp(m, jp, f, r)))
     from nucleo.sap.temperatura_sap import ler as _ler_temperatura      # ΔT uniforme → α·ΔT (erros-15)
     _ler_temperatura(m, T, rf, aviso, fL, jp)
