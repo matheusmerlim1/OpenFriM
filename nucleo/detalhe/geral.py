@@ -36,6 +36,7 @@ IDS = ("g:portico", "g:iso", "g:superior", "g:lateral")
 ESC_MAX_AUTO = 100                  # prancha geral sem formato escolhido: maior 1:n aceito antes de passar a A2/A1
 FORMATOS_AUTO = ("A2", "A1")
 TIPO_ID = {"g:iso": "iso", "g:superior": "superior", "g:lateral": "lateral"}
+PADS = {"g:portico": PAD_ELEV, "g:iso": PAD_ISO, "g:superior": PAD_SUP, "g:lateral": PAD_ELEV}
 
 
 def familia(m, secao) -> str:
@@ -128,32 +129,6 @@ def colunas_tabela(n_lin: int, w: float, h_max: float) -> int:
     return nc
 
 
-def _celulas(fo, n_lin: int):
-    """Retângulos: faixa da obra, tabela de quantidades, pórtico, isométrica, superior e lateral."""
-    mod = fo.modelo
-    r, c, g = F.moldura(fo.formato, mod), F.carimbo(fo.formato, mod), T.FOLGA
-    topo = r.y2 - H_OBRA
-    nc = colunas_tabela(n_lin, c.w, MAX_TAB * (topo - c.y2 - 2 * g))
-    th = H_TIT + T.H_CAB + -(-n_lin // nc) * T.H_LIN
-    tab = F.Ret(c.x, c.y2 + g, c.w, th)
-    obra = F.Ret(r.x, topo, r.w, H_OBRA)
-    if F.retrato(fo.formato) or c.x - r.x - 2 * g < MIN_COLUNA:
-        # folha em pé (carimbo na largura toda): sem coluna à esquerda — faixas da largura toda acima da tabela,
-        # pórtico em cima, isométrica no meio, superior e lateral embaixo (erros-44: antes a coluna tinha largura
-        # negativa ou de poucos mm e as vistas saíam a 1:1000, umas por cima das outras)
-        y0 = tab.y2 + g
-        h = max(topo - g - y0, 30.0)
-        hp, hi = 0.4 * h, 0.3 * h
-        x, w = r.x + g, r.w - 2 * g
-        return (obra, tab, F.Ret(x, y0 + h - hp, w, hp), F.Ret(x, y0 + h - hp - hi, w, hi),
-                F.Ret(x, y0, w, h - hp - hi))
-    base = r.y + g if c.x > r.x + 0.5 * r.w else c.y2 + g
-    esq = F.Ret(r.x + g, base, c.x - r.x - 2 * g, topo - base - g)
-    iso = F.Ret(c.x, tab.y2 + g, c.w, topo - tab.y2 - 2 * g)
-    h1 = esq.h * 0.5
-    return (obra, tab, F.Ret(esq.x, esq.y + esq.h - h1, esq.w, h1), iso, F.Ret(esq.x, esq.y, esq.w, esq.h - h1))
-
-
 def _encaixar(V, tipo, vid, titulo, geo, cel, pad, esc_folha, estilo="geral"):
     pe, pd, pb, pc = pad
     w, h = max(cel.w - pe - pd, 10.0), max(cel.h - pb - pc, 10.0)
@@ -186,43 +161,108 @@ def _lado_a_lado(cel, a, b, esc_folha=None):
     return F.Ret(cel.x, cel.y, wa, cel.h), F.Ret(cel.x + wa, cel.y, cel.w - wa, cel.h)
 
 
-def compor(fo, m, geos, lista, esc_folha=None):
-    """Vistas e blocos da prancha geral (fo.vistas, fo.extras)."""
+def _fila(cel, itens, esc_folha=None, vertical: bool = False) -> list:
+    """Divide a célula em len(itens) lado a lado (vertical: de cima para baixo; itens = [(geo, pad)]) na mesma
+    escala, a menor em que todas cabem; a sobra é dividida igualmente. Nenhuma escala serve: tamanhos proporcionais
+    à necessidade em 1:1000."""
+    def larg(g, pad, n):
+        return g.largura / n + pad[0] + pad[1]
+
+    def alt(g, pad, n):
+        return g.altura / n + pad[2] + pad[3]
+    ao, tr, L = (alt, larg, cel.h) if vertical else (larg, alt, cel.w)
+    ns = [esc_folha] if esc_folha else list(F.AUTO)
+    n = next((k for k in ns if sum(ao(*a, k) for a in itens) <= L
+              and max(tr(*a, k) for a in itens) <= (cel.w if vertical else cel.h)), ns[-1])
+    ws = [ao(*a, n) for a in itens]
+    tot = sum(ws)
+    ws = [w + (L - tot) / len(ws) for w in ws] if tot <= L else [w * L / tot for w in ws]
+    if vertical:
+        ys = cel.y2 - np.cumsum(ws)
+        return [F.Ret(cel.x, float(y), cel.w, h) for y, h in zip(ys, ws)]
+    xs = np.cumsum([cel.x] + ws)
+    return [F.Ret(float(x), cel.y, w, cel.h) for x, w in zip(xs, ws)]
+
+
+def compor(fo, m, geos, lista, esc_folha=None, arranjo: str = "coluna"):
+    """Vistas e blocos da prancha geral (fo.vistas, fo.extras) no arranjo dado (nucleo/detalhe/arranjo_geral).
+    → False se o arranjo não serve nesta folha."""
+    from nucleo.detalhe import arranjo_geral as AR
     from nucleo.detalhe.folha import Vista
     ex = geos.extra                                     # guardados com as projeções (cache do editor)
     rot = ex.get("rotulos")
     if rot is None:
         rot = ex["rotulos"] = EX.rotulos(m, geos.g3d.barras)
     qs = quantidades(m, lista)
-    obra, tab, cp, ci, cb = _celulas(fo, len(linhas_quantidades(qs)))
-    fo.extras = {"obra": obra, "tabela": tab, "quantidades": qs, "rotulos": rot}
     pt = ex.get("portico")
     if pt is None:
         info = portico(m, geos.g3d.barras, rot)
         pt = ex["portico"] = (info, P.projetar(P.geo3d(m, info[1]), info[0]) if info else None)
+
+    def h_min(g, pad):
+        return g.altura / F.AUTO[-1] + pad[2] + pad[3]
+    mins = (h_min(pt[1], PAD_ELEV) if pt[0] else 0.0, h_min(geos["iso"], PAD_ISO),
+            max(h_min(geos["superior"], PAD_SUP), h_min(geos["lateral"], PAD_ELEV)))
+    cel = AR.celulas(fo, len(linhas_quantidades(qs)), arranjo, mins)
+    if cel is None:
+        return False
+    obra, tab, grupos_cel = cel
+    fo.vistas, fo.extras = [], {"obra": obra, "tabela": tab, "quantidades": qs, "rotulos": rot, "arranjo": arranjo}
+    tits = {"g:iso": I.t(P.NOMES["iso"]), "g:superior": I.t(P.NOMES["superior"]),
+            "g:lateral": I.t(P.NOMES["lateral"])}
+    geo = {"g:iso": geos["iso"], "g:superior": geos["superior"], "g:lateral": geos["lateral"]}
     if pt[0] is not None:
-        tipo, _fs, t = pt[0]
-        tit = f"{I.t('PÓRTICO')} — {I.t('EIXO')} {t}"
-        fo.vistas.append(_encaixar(Vista, tipo, "g:portico", tit, pt[1], cp, PAD_ELEV, esc_folha))
-    fo.vistas.append(_encaixar(Vista, "iso", "g:iso", I.t(P.NOMES["iso"]), geos["iso"], ci, PAD_ISO, esc_folha))
-    su, la = geos["superior"], geos["lateral"]
-    cs, cl = _lado_a_lado(cb, (su, PAD_SUP), (la, PAD_ELEV), esc_folha)
-    fo.vistas.append(_encaixar(Vista, "superior", "g:superior", I.t(P.NOMES["superior"]), su, cs, PAD_SUP, esc_folha))
-    fo.vistas.append(_encaixar(Vista, "lateral", "g:lateral", I.t(P.NOMES["lateral"]), la, cl, PAD_ELEV, esc_folha))
+        tits["g:portico"] = f"{I.t('PÓRTICO')} — {I.t('EIXO')} {pt[0][2]}"
+        geo["g:portico"] = pt[1]
+    lugar = {}
+    for ret, ids, vert in grupos_cel:
+        ids = [i for i in ids if i in geo]
+        if not ids:
+            continue
+        its = [(geo[i], PADS[i]) for i in ids]
+        if len(ids) == 2 and not vert:              # o de sempre (coluna/faixas: superior + lateral)
+            rs = _lado_a_lado(ret, *its, esc_folha)
+        else:
+            rs = [ret] if len(ids) == 1 else _fila(ret, its, esc_folha, vert)
+        lugar.update(zip(ids, rs))
+    for vid in IDS:
+        if vid in lugar:
+            tipo = pt[0][0] if vid == "g:portico" else TIPO_ID[vid]
+            fo.vistas.append(_encaixar(Vista, tipo, vid, tits[vid], geo[vid], lugar[vid], PADS[vid], esc_folha))
+    return True
+
+
+def _melhor(fo, m, geos, lista, esc_folha):
+    """Compõe a folha no 1º arranjo sem cruzamento e sem vista menor que 1:ESC_MAX_AUTO; senão no melhor.
+    → a nota do arranjo escolhido (arranjo_geral.nota)."""
+    from nucleo.detalhe import arranjo_geral as AR
+    melhor = None
+    for a in AR.ARRANJOS:
+        if not compor(fo, m, geos, lista, esc_folha, a):
+            continue
+        nt = AR.nota(fo)
+        if not nt[0] and nt[1] <= ESC_MAX_AUTO:
+            return nt
+        if melhor is None or nt < melhor[0]:
+            melhor = (nt, a)
+    compor(fo, m, geos, lista, esc_folha, melhor[1])
+    return melhor[0]
 
 
 def compor_formato(fo, m, geos, lista, esc_folha=None, auto: bool = False):
-    """compor; auto (folha sem formato escolhido, sem escala e sem modelo de folha): A3 → A2 → A1, o primeiro em que
-    nenhuma vista fica menor que 1:ESC_MAX_AUTO (senão o A1). → a folha composta (outra Folha no formato novo)."""
+    """Prancha geral no melhor arranjo (_melhor); auto (folha sem formato escolhido, sem escala e sem modelo de
+    folha): A3 → A2 → A1, o primeiro em que nada se cruza e nenhuma vista fica menor que 1:ESC_MAX_AUTO (senão o
+    A1). Formato fixo: muda o arranjo, nunca sobrepõe se algum arranjo couber. → a folha composta (outra Folha no
+    formato novo)."""
     from dataclasses import replace
-    compor(fo, m, geos, lista, esc_folha)
+    nt = _melhor(fo, m, geos, lista, esc_folha)
     if not auto or esc_folha:
         return fo
     for fmt in FORMATOS_AUTO:
-        if max((v.escala for v in fo.vistas), default=0) <= ESC_MAX_AUTO:
+        if not nt[0] and nt[1] <= ESC_MAX_AUTO:
             break
         fo = replace(fo, formato=fmt, vistas=[], extras={})
-        compor(fo, m, geos, lista, esc_folha)
+        nt = _melhor(fo, m, geos, lista, esc_folha)
     return fo
 
 

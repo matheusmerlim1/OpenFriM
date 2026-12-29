@@ -1,5 +1,6 @@
-"""Prancha geral com formato automático na interface: a aba mostra a folha no formato escolhido (A2 no pórtico de
-teste); Tamanho da folha A3 fixa o formato; desfazer volta ao automático (nucleo/detalhe/geral.compor_formato)."""
+"""Prancha geral com formato automático na interface: a aba mostra a folha no formato escolhido (A3 no pórtico de
+teste, com o arranjo "largo" a 1:100 ou maior — nucleo/detalhe/arranjo_geral); Tamanho da folha A2 fixa o formato;
+desfazer volta ao automático (nucleo/detalhe/geral.compor_formato)."""
 import os
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -21,10 +22,11 @@ def test_formato_automatico_na_tela(j, tmp_path):
     ed = _U._abrir(j, tmp_path)
     k = [f.tipo for f in ed.des.folhas].index("geral")
     ed.mostrar_folha(k)
+    fo = ed.des.folhas[k]
+    assert fo.formato == "A3" and max(v.escala for v in fo.vistas) <= 100
+    acoes.formato(ed, "A2")                                      # Tamanho da folha: o do usuário fica
     assert ed.des.folhas[k].formato == "A2"
     W, _H = F.tamanho("A2")
     assert ed.cena.sceneRect().width() >= W                       # a folha na tela é a A2
-    acoes.formato(ed, "A3")                                      # Tamanho da folha: o do usuário fica
-    assert ed.des.folhas[k].formato == "A3"
     ed.desfazer()
-    assert ed.des.folhas[k].formato == "A2"
+    assert ed.des.folhas[k].formato == "A3"
