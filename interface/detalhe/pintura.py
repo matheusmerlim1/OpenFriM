@@ -34,13 +34,38 @@ def largura_texto(s: str, h: float) -> float:
     return metricas().horizontalAdvance(str(s)) * h / BASE
 
 
-def caminho_lote(arr) -> QPainterPath:
+# Tempo: caminhos dos lotes grandes guardados pelo conteúdo (trocar de folha, arrastar, desfazer e o PDF refazem os
+# mesmos lotes das vistas); teto de memória dos bytes guardados — passou, esvazia
+_LOTES: dict = {}
+LOTE_MIN = 256                      # segmentos: lote menor é feito na hora
+LOTES_MAX_BYTES = 96 * 2 ** 20
+_lotes_bytes = [0]
+
+
+def _caminho(a) -> QPainterPath:
     p = QPainterPath()
-    a = np.asarray(arr, float).reshape(-1, 2, 2)
-    for (x1, y1), (x2, y2) in a:
+    for x1, y1, x2, y2 in a.reshape(-1, 4).tolist():  # floats do Python: os mesmos valores, sem escalar do numpy
         p.moveTo(x1, -y1)
         p.lineTo(x2, -y2)
     return p
+
+
+def caminho_lote(arr) -> QPainterPath:
+    a = np.ascontiguousarray(np.asarray(arr, float).reshape(-1, 2, 2))
+    if len(a) < LOTE_MIN:
+        return _caminho(a)
+    b = a.tobytes()
+    ch = (a.shape, hash(b))
+    g = _LOTES.get(ch)
+    if g is not None and g[0] == b:
+        return QPainterPath(g[1])                        # cópia implícita (compartilhada até alguém mudar)
+    p = _caminho(a)
+    if _lotes_bytes[0] + len(b) > LOTES_MAX_BYTES:
+        _LOTES.clear()
+        _lotes_bytes[0] = 0
+    _LOTES[ch] = (b, p)
+    _lotes_bytes[0] += len(b)
+    return QPainterPath(p)
 
 
 def _imagem(fonte_img):
