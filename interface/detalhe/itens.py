@@ -5,7 +5,8 @@ Arrastar como no SOLIDWORKS:
   cota   — muda só o afastamento da linha de cota (horizontal: para cima/baixo; vertical e EL: para os lados);
   balão  — move o círculo; a ponta da linha de chamada fica na barra;
   nota   — move a nota;
-  chamada — move o símbolo do detalhe / o texto da nota com chamada (a ponta fica).
+  chamada — move o símbolo do detalhe / o texto da nota com chamada (a ponta fica); pegando a borda do círculo do
+            detalhe, muda o raio (a vista ampliada acompanha).
 Ao soltar, a cena avisa o editor (ouvinte.soltou(item)), que grava a edição (com desfazer) e refaz a folha. Duplo
 clique: ouvinte.duplo(item) (editar texto/escala)."""
 from __future__ import annotations
@@ -70,7 +71,20 @@ class ItemGrupo(QGraphicsItem):
         self._ini = ev.scenePos()
         self._ini_pos = self.pos()
         self._ini_dados = dict(self.dados)
+        self.dados.pop("_arrasto", None)
+        if self.tipo == "chamada" and self.dados.get("tipo") == "detalhe" and self.na_borda(ev.scenePos()):
+            self.dados["_arrasto"] = "raio"
         super().mousePressEvent(ev)
+
+    def na_borda(self, p: QPointF, tol: float = 1.5) -> bool:
+        """Ponto (cena) sobre a borda do círculo da chamada de detalhe (mm do papel), fora do símbolo."""
+        import math
+        from nucleo.detalhe import chamadas as CH
+        x, y = p.x(), -p.y()
+        px, py = (float(v) for v in self.dados.get("ponta") or (0.0, 0.0))
+        sx, sy = (float(v) for v in self.dados.get("pos") or (px + 15.0, py + 10.0))
+        ra = float(self.dados.get("raio") or CH.RAIO)
+        return abs(math.hypot(x - px, y - py) - ra) <= tol and math.hypot(x - sx, y - sy) > CH.R_SIMBOLO
 
     def mouseMoveEvent(self, ev):
         if self._ini is None:
@@ -83,6 +97,13 @@ class ItemGrupo(QGraphicsItem):
             p = self._ini_dados["pos"]
             self.dados["pos"] = (p[0] + dx, p[1] + dy)
             self._prims(PR.prims_balao(self.dados))
+        elif self.tipo == "chamada" and self.dados.get("_arrasto") == "raio":
+            import math
+            from nucleo.detalhe import chamadas as CH
+            px, py = (float(v) for v in self.dados.get("ponta") or (0.0, 0.0))
+            q = ev.scenePos()
+            self.dados["raio"] = max(1.0, math.hypot(q.x() - px, -q.y() - py))
+            self._prims(CH.prims(self.dados))
         elif self.tipo == "chamada":
             from nucleo.detalhe import chamadas as CH
             p = self._ini_dados.get("pos") or (0.0, 0.0)

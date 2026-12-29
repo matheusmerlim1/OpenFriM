@@ -242,6 +242,9 @@ def _vista(v) -> list[Grupo]:
     if len(v.geo.ocultas):                             # "Linhas ocultas visíveis": finas e tracejadas
         from nucleo.detalhe.ocultas import tracejar
         linhas.append(("ls", tracejar((v.geo.ocultas - [v.cx, v.cy]) / n), FINA))
+    if v.geo.secoes:                                   # vista em corte: seções cortadas hachuradas
+        from nucleo.detalhe.hachura import prims as hachura
+        linhas += hachura(v.geo.secoes, v.cx, v.cy, n)
     if getattr(v, "circulo", None):                    # vista de detalhe: círculo de limite
         linhas.append(("c", 0.0, 0.0, v.circulo / n, FINA))
     g = [Grupo(gid, "VISTAS", v.centro, linhas + titulo_vista(v), "vista",

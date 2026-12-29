@@ -161,6 +161,16 @@ def raio_detalhe(ed, cid: str, raio_mod: float):
     ed.editar(I.t("Raio do detalhe"), lambda e: (_chamada(e, cid) or {}).update(raio_mod=float(raio_mod)))
 
 
+def raio_chamada(ed, cid: str, raio: float, raio0: float, raio_mod: float = 0.0):
+    """Círculo do detalhe arrastado pela borda: raio no papel; ligada a uma vista, o raio da região (mm do modelo)
+    na mesma proporção."""
+    if not raio or float(raio) <= 0 or not raio0:
+        return
+    if raio_mod:
+        return raio_detalhe(ed, cid, float(raio_mod) * float(raio) / float(raio0))
+    ed.editar(I.t("Raio do detalhe"), lambda e: (_chamada(e, cid) or {}).update(raio=float(raio)))
+
+
 def opcao(ed, chave: str, valor: bool | None = None):
     """Liga/desliga uma opção do desenho ("cores": perfis por família; "rotulos": item e comprimento nas barras)."""
     atual = bool((ed.estado.get("opcoes") or {}).get(chave))
@@ -271,6 +281,9 @@ def soltou(ed, it):
         mover_balao(ed, d["id"], d["pos"])
     elif it.tipo == "nota":
         mover_nota(ed, it.g.id, it.posicao_papel())
+    elif it.tipo == "chamada" and d.get("_arrasto") == "raio":
+        from nucleo.detalhe.chamadas import RAIO
+        raio_chamada(ed, it.g.id, d.get("raio"), (it._ini_dados or {}).get("raio") or RAIO, d.get("raio_mod") or 0.0)
     elif it.tipo == "chamada":
         mover_chamada(ed, it.g.id, d["pos"])
 

@@ -48,6 +48,7 @@ class Geo3D:
     xj: np.ndarray
     aneis: list                         # contorno externo da seção na ponta i, no espaço (k, 3), ou None
     tampas: list = field(default_factory=list)      # (ponta i, ponta j) fechadas? — False onde a peça continua
+    furos: list = field(default_factory=list)       # demais anéis da seção na ponta i (vazio do tubo; hachura)
 
 
 @dataclass
@@ -64,6 +65,7 @@ class VistaGeo:
     eixos_vis: np.ndarray | None = None
     ocultas: np.ndarray = field(default_factory=lambda: np.zeros((0, 2, 2)))
     fonte: object = None
+    secoes: list = field(default_factory=list)       # vista em corte: anéis da seção cortada (nucleo/detalhe/hachura)
 
     @property
     def largura(self) -> float:
@@ -83,14 +85,16 @@ def geo3d(m, barras=None) -> Geo3D:
     xi = np.array([m.juntas[m.barras[f]["i"]] for f in fs], float).reshape(-1, 3)
     xj = np.array([m.juntas[m.barras[f]["j"]] for f in fs], float).reshape(-1, 3)
     locais: dict = {}
-    an = []
+    an, fu = [], []
     for f in fs:
         try:
             rs, _ = solido(m, f, locais)
             an.append(np.asarray(rs[0], float) if rs and len(rs[0]) else None)
+            fu.append([np.asarray(r, float) for r in rs[1:]] if rs else [])
         except (KeyError, ValueError, IndexError, TypeError, ZeroDivisionError, FloatingPointError):
             an.append(None)
-    return Geo3D(fs, xi, xj, an, _tampas(m, fs))
+            fu.append([])
+    return Geo3D(fs, xi, xj, an, _tampas(m, fs), fu)
 
 
 def parte(m, g: Geo3D, barras) -> Geo3D:
@@ -98,11 +102,11 @@ def parte(m, g: Geo3D, barras) -> Geo3D:
     barras pedidas); barra fora de g = calculado de novo."""
     fs = [f for f in barras if f in m.barras]
     ix = {f: k for k, f in enumerate(g.barras)}
-    if any(f not in ix for f in fs) or len(g.tampas) != len(g.barras):
+    if any(f not in ix for f in fs) or len(g.tampas) != len(g.barras) or len(g.furos) != len(g.barras):
         return geo3d(m, barras)
     k = np.array([ix[f] for f in fs], int)
     return Geo3D(fs, g.xi[k].reshape(-1, 3), g.xj[k].reshape(-1, 3), [g.aneis[i] for i in k.tolist()],
-                 [g.tampas[i] for i in k.tolist()])
+                 [g.tampas[i] for i in k.tolist()], [g.furos[i] for i in k.tolist()])
 
 
 def _tampas(m, fs) -> list:

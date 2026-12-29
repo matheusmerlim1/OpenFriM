@@ -1,6 +1,6 @@
 """Vista em corte simples, como o "Vista de seção" do SOLIDWORKS: uma linha de corte A–A desenhada numa vista
 ortogonal (2 cliques) gera a vista "CORTE A-A" olhando na direção das setas, só com o que está além do plano de corte
-(barras que cruzam o plano são cortadas nele; a de topo aparece com o contorno da seção).
+(barras que cruzam o plano são cortadas nele; a seção no plano sai hachurada — nucleo/detalhe/hachura).
 
 Chamada (estado "chamadas", tipo "corte"): {"id", "folha", "tipo": "corte", "vista" (mãe), "a", "b" (pontas da
 linha em mm do modelo nas coordenadas da mãe), "numero" (letra), "pos" (não usado)}. As setas apontam para a
@@ -11,7 +11,7 @@ from __future__ import annotations
 import numpy as np
 
 from nucleo import idioma as I
-from nucleo.detalhe import projecao as P
+from nucleo.detalhe import hachura as H, projecao as P
 
 PREFIXO = "s:"
 SETA = 6.0                  # mm do papel: comprimento das setas da linha de corte
@@ -39,16 +39,18 @@ def direcoes(mae: str, a, b):
 def recortar(g: P.Geo3D, p0, olhar) -> P.Geo3D:
     """Só o que está além do plano (p - p0)·olhar ≥ 0; barra que cruza é cortada no plano."""
     p0, o = np.asarray(p0, float), np.asarray(olhar, float)
-    fs, xi, xj, an, tp = [], [], [], [], []
+    fs, xi, xj, an, tp, fu = [], [], [], [], [], []
+    furos = g.furos if len(g.furos) == len(g.barras) else [[]] * len(g.barras)
     for k, f in enumerate(g.barras):
         a, b = g.xi[k], g.xj[k]
         sa, sb = float((a - p0) @ o), float((b - p0) @ o)
         if sa < 0 and sb < 0:
             continue
-        anel = g.aneis[k]
+        anel, fk = g.aneis[k], furos[k]
         if sa < 0:
             novo = a + (b - a) * (sa / (sa - sb))
             anel = None if anel is None else anel + (novo - a)
+            fk = [q + (novo - a) for q in fk]
             a = novo
         elif sb < 0:
             b = a + (b - a) * (sa / (sa - sb))
@@ -57,7 +59,8 @@ def recortar(g: P.Geo3D, p0, olhar) -> P.Geo3D:
         xj.append(b)
         an.append(anel)
         tp.append(g.tampas[k] if k < len(g.tampas) else (True, True))
-    return P.Geo3D(fs, np.array(xi, float).reshape(-1, 3), np.array(xj, float).reshape(-1, 3), an, tp)
+        fu.append(fk)
+    return P.Geo3D(fs, np.array(xi, float).reshape(-1, 3), np.array(xj, float).reshape(-1, 3), an, tp, fu)
 
 
 def ligados(fo, est) -> list[dict]:
@@ -85,6 +88,7 @@ def vistas(fo, est, g3d) -> None:
         g = recortar(g3d, p0, olhar)
         geo = P.projetar(g, tipo)
         geo.fonte = g                                    # linhas ocultas com as barras cortadas no plano
+        geo.secoes = H.secoes(g3d, p0, olhar, tipo)      # seções no plano: hachura
         n = float(e.get("escala") or mae.escala)
         x0, y0, x1, y1 = geo.caixa
         letra = str(c.get("numero") or "?")
