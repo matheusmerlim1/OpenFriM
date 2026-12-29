@@ -226,12 +226,15 @@ class _Geos(dict):
 
 
 def _do_modelo(m, cache):
+    from nucleo.lista_material import guardando_pecas
     if cache is None:
-        return _Geos(m), lista_corte(m)
+        with guardando_pecas():                         # peças contínuas 1× (pontas das vistas e lista de corte)
+            return _Geos(m), lista_corte(m)
     ch = chave_modelo(m)
     if cache.get("chave") != ch:
         cache.clear()
-        cache.update(chave=ch, geos=_Geos(m), lista=lista_corte(m))
+        with guardando_pecas():
+            cache.update(chave=ch, geos=_Geos(m), lista=lista_corte(m))
     return cache["geos"], cache["lista"]
 
 

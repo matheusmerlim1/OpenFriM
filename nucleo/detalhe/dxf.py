@@ -30,21 +30,24 @@ def _peso(e: float) -> int:
 
 
 class _Lotes(list):
-    """[(handle da 1ª linha, [(handle, x1, y1, x2, y2), …])] das linhas que vão como texto no arquivo."""
+    """[(handle da 1ª linha, handle da 2ª (int), [[x1, y1, x2, y2], …] das demais)] das linhas que vão como texto
+    no arquivo; os handles das demais são reservados de uma vez (os mesmos que o ezdxf daria, na ordem)."""
 
     def guardar(self, msp, segs, ox, oy, at) -> bool:
         if len(segs) < 2:
             return False
         xy = (segs.reshape(-1, 4) + (ox, oy, ox, oy)).tolist()
         e = msp.add_line(xy[0][:2], xy[0][2:], dxfattribs=at)
-        prox = msp.doc.entitydb.handles.next
-        self.append((e.dxf.handle, [(prox(), *c) for c in xy[1:]]))
+        hs = msp.doc.entitydb.handles
+        h1 = int(str(hs), 16)
+        hs.reset("%X" % (h1 + len(xy) - 1))
+        self.append((e.dxf.handle, h1, xy[1:]))
         return True
 
     def inserir(self, s: str) -> str | None:
         """Texto do DXF com as linhas dos lotes logo depois da 1ª de cada um; None = formato inesperado."""
         partes, cur = [], 0
-        for h0, resto in self:
+        for h0, h1, resto in self:
             cab = f"  0\nLINE\n  5\n{h0}\n"
             i = s.find(cab, cur)
             j = s.find("\n  0\n", i) + 1
@@ -55,8 +58,8 @@ class _Lotes(list):
             if k < 13 or not ent.endswith(" 31\n0.0\n"):
                 return None
             meio = ent[len(cab):k]
-            partes += [s[cur:j], "".join(f"  0\nLINE\n  5\n{h}\n{meio} 10\n{a}\n 20\n{b}\n 30\n0.0\n 11\n{c}\n"
-                                         f" 21\n{d}\n 31\n0.0\n" for h, a, b, c, d in resto)]
+            partes += [s[cur:j], "".join(f"  0\nLINE\n  5\n{h:X}\n{meio} 10\n{a}\n 20\n{b}\n 30\n0.0\n 11\n{c}\n"
+                                         f" 21\n{d}\n 31\n0.0\n" for h, (a, b, c, d) in enumerate(resto, h1))]
             cur = j
         return "".join(partes + [s[cur:]])
 

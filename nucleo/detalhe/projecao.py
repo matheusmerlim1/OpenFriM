@@ -88,6 +88,18 @@ def geo3d(m, barras=None) -> Geo3D:
     return Geo3D(fs, xi, xj, an, _tampas(m, fs))
 
 
+def parte(m, g: Geo3D, barras) -> Geo3D:
+    """geo3d(m, barras) tirado do g do modelo inteiro (as mesmas linhas: anéis e pontas não dependem das outras
+    barras pedidas); barra fora de g = calculado de novo."""
+    fs = [f for f in barras if f in m.barras]
+    ix = {f: k for k, f in enumerate(g.barras)}
+    if any(f not in ix for f in fs) or len(g.tampas) != len(g.barras):
+        return geo3d(m, barras)
+    k = np.array([ix[f] for f in fs], int)
+    return Geo3D(fs, g.xi[k].reshape(-1, 3), g.xj[k].reshape(-1, 3), [g.aneis[i] for i in k.tolist()],
+                 [g.tampas[i] for i in k.tolist()])
+
+
 def _tampas(m, fs) -> list:
     """Ponta de barra que continua na mesma peça (trecho alinhado da mesma seção, lista_material.pecas "continuo")
     não leva o traço de fechamento — a peça aparece inteira, como no SOLIDWORKS."""

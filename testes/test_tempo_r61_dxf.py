@@ -31,7 +31,7 @@ def test_dxf_igual_byte_a_byte_ao_do_ezdxf(tmp_path, fixo, cores):
     assert a == b
     lotes = dxf._Lotes()
     dxf.documento(d, lotes)
-    assert lotes and sum(len(r) for _, r in lotes) > 0                  # o caminho rápido foi usado
+    assert lotes and sum(len(r) for _, _, r in lotes) > 0                  # o caminho rápido foi usado
 
 
 def test_formato_inesperado_volta_ao_ezdxf(tmp_path, fixo, monkeypatch):
