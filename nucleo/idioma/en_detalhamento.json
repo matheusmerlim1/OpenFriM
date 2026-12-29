@@ -195,7 +195,10 @@
   "Vista em corte: clique o início e o fim da linha de corte numa vista ortogonal (horizontal ou vertical) — a vista CORTE A-A olha para o lado das setas (à esquerda do traço; desenhe ao contrário para inverter) e mostra só o que está além do plano": "Section view: click the start and end of the section line in an orthographic view (horizontal or vertical) — the SECTION A-A view looks toward the arrows (left of the stroke; draw it backwards to flip) and shows only what lies beyond the plane",
   "Vista em corte: clique o início e o fim da linha de corte numa vista ortogonal (Esc sai)": "Section view: click the start and end of the section line in an orthographic view (Esc exits)",
   "Essa linha não dá uma vista padrão: desenhe na horizontal ou vertical": "This line does not give a standard view: draw it horizontal or vertical",
-  "CORTE": "SECTION"
+  "CORTE": "SECTION",
+  "Comprimento no eixo": "Length on axis",
+  "Lista de detalhamento com o comprimento entre nós (eixo das barras) em vez do comprimento de corte (aparado na face das peças em que a barra chega, como o SOLIDWORKS); a Lista de material não muda": "Detailing list with the length between nodes (member axis) instead of the cut length (trimmed at the face of the members it meets, as in SOLIDWORKS); the Bill of materials does not change",
+  "Comprimento de corte: aparado na face da peça em que a barra chega (fibra mais longa)": "Cut length: trimmed at the face of the member it meets (longest fiber)"
  },
  "modelos": {
   "Detalhamento salvo em DXF: {}": "Detailing saved as DXF: {0}",

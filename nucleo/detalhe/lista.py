@@ -12,8 +12,10 @@ from dataclasses import dataclass, field
 from nucleo import idioma as I
 
 COLUNAS = ("Item", "Qtd.", "Título", "Comprimento (mm)", "Material", "Massa (kg)")
-# rodapé da tabela: o SOLIDWORKS dá o comprimento cortado (aparado nos encaixes); aqui é o do eixo, entre nós
-NOTA = "Comprimento entre nós (eixo das barras); o corte real desconta os encaixes nas outras peças"
+# rodapé da tabela: comprimento de corte (como o SOLIDWORKS: aparado nos encaixes — nucleo/detalhe/comprimento_corte)
+# ou, com a opção "eixo", o do eixo entre nós (o da Lista de material)
+NOTA = "Comprimento de corte: aparado na face da peça em que a barra chega (fibra mais longa)"
+NOTA_EIXO = "Comprimento entre nós (eixo das barras); o corte real desconta os encaixes nas outras peças"
 
 
 @dataclass
@@ -85,14 +87,16 @@ def _titulo(it: dict, titulo) -> str:
     return _sem_repetir(titulo(it))
 
 
-def lista_corte(m, barras=None) -> ListaCorte:
-    """Itens de corte do modelo (barras = só estas; None = todas)."""
+def lista_corte(m, barras=None, eixo: bool = False) -> ListaCorte:
+    """Itens de corte do modelo (barras = só estas; None = todas). eixo = comprimento entre nós (o da Lista de
+    material); senão o de corte (aparado nos encaixes: peças iguais só com o mesmo comprimento de corte)."""
     from nucleo.lista_material import lista
     from nucleo.lista_material_tabela import titulo
     res = lista(m, juntar="continuo")             # peças físicas: o pilar contínuo é uma peça (como no SOLIDWORKS)
+    its = res["itens"] if eixo else _itens_corte(m, res["pecas"])
     sel = None if barras is None else set(barras)
     itens, por_barra, total = [], {}, 0.0
-    for it in res["itens"]:
+    for it in its:
         bs = list(it.get("barras") or [])
         if sel is not None:
             if it["tipo"] != "perfil" or not sel.intersection(bs):
@@ -106,6 +110,24 @@ def lista_corte(m, barras=None) -> ListaCorte:
         for f in bs:
             por_barra[f] = n
     return ListaCorte(itens, total, por_barra)
+
+
+def _itens_corte(m, pecas: list[dict]) -> list[dict]:
+    """Itens da lista com o comprimento de corte de cada peça de perfil (massa e área na mesma proporção)."""
+    from nucleo.detalhe.comprimento_corte import recuos
+    from nucleo.lista_material import agrupar
+    perf = [p for p in pecas if p["tipo"] == "perfil"]
+    novas = []
+    for p, r in zip(perf, recuos(m, [p["barras"] for p in perf])):
+        L = float(p["L"] or 0.0)
+        Lc = max(L - r, 0.1 * L)
+        k = Lc / L if L > 0 else 1.0
+        novas.append(dict(p, L=Lc, massa=p["massa"] * k, area=p["area"] * k))
+    its = agrupar(novas + [p for p in pecas if p["tipo"] != "perfil"])
+    for it in its:
+        q = it["qtd"]
+        it["massa_total"] = None if it.get("massa") is None else it["massa"] * q
+    return its
 
 
 def titulo_secao(m, secao: str) -> str:

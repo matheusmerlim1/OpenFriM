@@ -38,7 +38,7 @@ def test_escala_automatica():
 
 
 def test_lista_de_corte_agrupa(m):
-    ls = lista_corte(m)
+    ls = lista_corte(m, eixo=True)          # entre nós (o de corte: test_detalhe_comprimento_corte)
     tit = {(it.titulo, round(it.comprimento)): it.qtd for it in ls.itens}
     # peça física (como no SOLIDWORKS): a viga de 4000 + 3000 passa por cima do pilar do meio → 1 peça de 7000
     assert tit[("Pilar I200", 3000)] == 6 and tit[("Viga I200", 7000)] == 2 and tit[("Viga I200", 2500)] == 3

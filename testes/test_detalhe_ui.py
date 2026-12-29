@@ -52,7 +52,8 @@ def test_aba_depois_da_referencia_e_troca_a_vista(j, tmp_path):
     ed = _abrir(j, tmp_path)
     assert ed.isVisibleTo(j) and not j.divisor.isVisibleTo(j)
     assert ed.abas.count() == 4 and ed.abas.tabText(1) == "Folha 2" and ed.abas.tabText(3) == "+"
-    assert "vista:iso" in ed.cena.itens and len([k for k in ed.cena.itens if k.startswith("balao:")]) == 4
+    # 5 itens de corte: pilar do meio aparado na viga que passa (2900), vigas aparadas nos pilares dos cantos
+    assert "vista:iso" in ed.cena.itens and len([k for k in ed.cena.itens if k.startswith("balao:")]) == 5
     j.cm.mostrar("7 Resultados")
     assert not ed.isVisibleTo(j) and j.divisor.isVisibleTo(j)
 

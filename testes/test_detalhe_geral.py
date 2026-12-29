@@ -87,7 +87,7 @@ def test_cumeeira_parciais_e_rotulos():
 def test_quantidades_cores_e_dxf(tmp_path):
     m = portico()
     est = E.novo()
-    est["opcoes"] = {"cores": True}
+    est["opcoes"] = {"cores": True, "eixo": True}      # comprimento entre nós
     d, k, fo = _geral(m, est)
     qs = fo.extras["quantidades"]
     assert sum(q["massa"] for q in qs) == pytest.approx(d.lista.massa_total)

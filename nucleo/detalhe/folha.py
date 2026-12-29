@@ -15,7 +15,7 @@ from nucleo import idioma as I
 from nucleo.detalhe import ampliado as AM, baloes as B, consolidada as CO, corte as CT, cotas as C
 from nucleo.detalhe import cotas_usuario as CU, estado as E
 from nucleo.detalhe import folhas as FL, formatos as F, geral as GE, projecao as P, tabela as T, unica as UN
-from nucleo.detalhe.lista import COLUNAS, NOTA, lista_corte
+from nucleo.detalhe.lista import COLUNAS, NOTA, NOTA_EIXO, lista_corte
 
 PR_H = 2.5                 # mm: altura do texto das cotas (nucleo/detalhe/primitivas.H_COTA)
 PAD_VISTA = 20.0           # mm em volta da isométrica (balões)
@@ -229,14 +229,18 @@ class _Geos(dict):
         return self[tipo]
 
 
-def _do_modelo(m, cache):
+def _do_modelo(m, cache, eixo: bool = False):
+    """(projeções, lista de corte) — guardadas no cache até o modelo mudar; eixo = comprimento entre nós."""
     if cache is None:
-        return _Geos(m), lista_corte(m)
+        return _Geos(m), lista_corte(m, eixo=eixo)
     ch = chave_modelo(m)
     if cache.get("chave") != ch:
         cache.clear()
-        cache.update(chave=ch, geos=_Geos(m), lista=lista_corte(m))
-    return cache["geos"], cache["lista"]
+        cache.update(chave=ch, geos=_Geos(m))
+    k = "lista_eixo" if eixo else "lista"
+    if k not in cache:
+        cache[k] = lista_corte(m, eixo=eixo)
+    return cache["geos"], cache[k]
 
 
 def _vistas_usuario(est: dict, fo: Folha, geos, ed: dict, esc_folha):
@@ -278,12 +282,13 @@ def gerar(m, est: dict | None = None, pref: dict | None = None, nome_conjunto: s
     guardado por quem chama (editor): vistas e lista refeitas só quando o modelo muda (chave_modelo)."""
     est = E.normalizar(E.do_modelo(m) if est is None else est)
     pref = E.prefs() if pref is None else pref
-    geos, lista = _do_modelo(m, cache)
+    eixo = bool((est.get("opcoes") or {}).get("eixo"))
+    geos, lista = _do_modelo(m, cache, eixo)
     cab = [I.t(c) for c in COLUNAS]
     linhas = lista.linhas()
     ws = T.larguras(cab, linhas)
     if linhas:
-        linhas.append(I.t(NOTA))                     # rodapé (texto corrido na largura da tabela)
+        linhas.append(I.t(NOTA_EIXO if eixo else NOTA))   # rodapé (texto corrido na largura da tabela)
     ed = est["vistas"]
     nome = est["carimbo"].get("titulo") or str(getattr(m, "titulo", "") or nome_conjunto or "")
     regs_l, pre, tabs = FL.registros(est), {}, (linhas, ws, CO.tabela(m, lista))

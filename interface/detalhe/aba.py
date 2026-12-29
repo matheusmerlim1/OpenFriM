@@ -24,7 +24,8 @@ DICA_ABA = ("Detalhamento: folhas de desenho do modelo (isométrica com a lista 
             "superior e lateral com as cotas), editáveis como no SOLIDWORKS; exporta PDF e DXF")
 GRUPOS = {
     "Folha": ("Folha de conjunto", "Gerar automático", "Nova folha", "Tamanho da folha", "Modelo de folha"),
-    "Vistas": ("Inserir vista", "Vista projetada", "Ocultar barras", "Cores por perfil", "Rótulos das barras"),
+    "Vistas": ("Inserir vista", "Vista projetada", "Ocultar barras", "Cores por perfil", "Rótulos das barras",
+               "Comprimento no eixo"),
     "Anotação": ("Cota inteligente", "Balão", "Nota", "Chamada de detalhe", "Vista em corte",
                   "Nota com chamada"),
     "Editar": ("Desfazer na folha", "Refazer na folha", "Apagar da folha", "Mostrar ocultos"),
@@ -194,7 +195,10 @@ def aba_detalhamento(j, cm, c):
                 "Liga/desliga as cores por família de perfil (tubo, perfil U, cantoneira…) em todas as vistas, com a "
                 "cor na tabela de quantidades; desligado = preto e branco (PDF e DXF saem como na tela)"),
               c("cota", "Rótulos das barras", lambda: _no_editor(j, lambda ed: acoes.opcao(ed, "rotulos")),
-                "Liga/desliga o nº do item e o comprimento (m) ao longo de cada barra do pórtico da prancha geral")])
+                "Liga/desliga o nº do item e o comprimento (m) ao longo de cada barra do pórtico da prancha geral"),
+              c("cota", "Comprimento no eixo", lambda: _no_editor(j, lambda ed: acoes.opcao(ed, "eixo")),
+                "Lista de detalhamento com o comprimento entre nós (eixo das barras) em vez do comprimento de corte "
+                "(aparado na face das peças em que a barra chega, como o SOLIDWORKS); a Lista de material não muda")])
     p.separador()
     cts = [c("cota", "Cota angular", _ferr(j, "cota_ang"), "Ângulo: vértice, as 2 pontas e onde o arco fica"),
            c("cota", "Cota em cadeia", _ferr(j, "cadeia"), "Cotas sucessivas entre os nós clicados"),

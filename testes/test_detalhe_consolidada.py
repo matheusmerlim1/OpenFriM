@@ -11,7 +11,7 @@ from testes.detalhe_modelos import portico
 
 def test_linhas_por_especificacao():
     m = portico()
-    ls = lista_corte(m)
+    ls = lista_corte(m, eixo=True)                                    # comprimento entre nós
     qs = CO.itens(m, ls)
     esp = [q["espec"] for q in qs]
     assert len(esp) == len(set(esp)) == 2                             # I200 (pilar e viga juntos) e o tubo
