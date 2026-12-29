@@ -16,7 +16,8 @@ com K = 1 e aviso.
 from __future__ import annotations
 
 import math
-from dataclasses import replace
+
+from .kl_global_lote import _com_k
 
 AVISO_SEM_LAMBDA = ("combinação sem autovalor positivo de flambagem global: K = 1 (comprimento do objeto) — "
                     "autovalores negativos (carga invertida) são ignorados")
@@ -89,7 +90,7 @@ def verificar(func, itens: list, dados: list, metodo, opc: dict, lams: dict, lz:
     from .aisc360_16 import Resultado
     esc = None
     if lote and lote[0] is not None and len(dados) > 1:
-        from .kl_global_lote import _com_k, escolher
+        from .kl_global_lote import escolher
         esc = escolher(lote[0], lote[1], itens, dados, metodo, opc, lams, lz, fatores, _lam)
     if esc is None:
         return [_laco(func, it, dados, metodo, opc, lams, lz) for it in itens]
@@ -126,7 +127,7 @@ def _laco(func, item, dados: list, metodo, opc: dict, lams: dict, lz):
         k = fatores(sec, E, L, lam, N, lz)
         if k is not None and extra:
             k.update(extra)
-        sc = sec if k is None else replace(sec, kx=k["kx"], ky=k["ky"], kz=k["kz"])
+        sc = sec if k is None else _com_k(sec, k)       # = replace(sec, kx=…, ky=…, kz=…), sem o __init__ (r62)
         r = func(sc, E, nu, Fy, L, {cd.nome: pts}, metodo, **opc)
         if r.razao > melhor.razao:
             melhor, kl_m = r, k

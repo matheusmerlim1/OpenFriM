@@ -225,7 +225,38 @@ def resistencias(ch: dict, f: dict) -> dict:
 def _ressalto(ch, f, out, da, abrg, pre) -> dict:
     """Lateral (por chumbador, "lateral_vet") e borda ao corte (pior fila de cada face) no ressalto e na laje."""
     P = f["P"]
-    out["lateral"] = None
+    chave = _chave_fixos(ch, P, da, abrg, pre)
+    fixos = _FIXOS.get(chave) if chave is not None else None
+    if fixos is None:
+        fixos = _fixos_ressalto(ch, P, da, abrg, pre)
+        if chave is not None:
+            if len(_FIXOS) > 256:
+                _FIXOS.clear()
+            _FIXOS[chave] = fixos
+    out.update(fixos)
+    if "lateral_vet" in fixos:
+        out["lateral_vet"] = fixos["lateral_vet"].copy()
+    return out
+
+
+# Lateral, borda ao corte e pryout do ressalto dependem só do chumbador e das posições, não das forças (tempo r62:
+# eram refeitos para cada combinação — 24 apoios × 87 combinações = 1,2 s a cada resultado novo dos chumbadores).
+_FIXOS: dict = {}
+
+
+def _chave_fixos(ch: dict, P: np.ndarray, da, abrg, pre):
+    """Chave exata (repr de cada valor, com o tipo); None = algum valor que não é escalar simples (sem guardar)."""
+    itens = []
+    for k, v in sorted(ch.items()):
+        if not (v is None or isinstance(v, (bool, int, float, str))):
+            return None
+        itens.append((k, type(v).__name__, repr(v)))
+    P = np.ascontiguousarray(P)
+    return tuple(itens), P.dtype.str, P.shape, P.tobytes(), repr(da), repr(abrg), bool(pre)
+
+
+def _fixos_ressalto(ch, P, da, abrg, pre) -> dict:
+    out = {"lateral": None}
     if pre and abrg > 0:                                            # vergalhão (sem cabeça): não se aplica
         vet = lateral_ressalto(ch, P, abrg)
         if np.isfinite(vet).any():

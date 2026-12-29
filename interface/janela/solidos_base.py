@@ -183,9 +183,11 @@ def deformados(b: dict, D: np.ndarray, escalares, _indices: bool = False) -> pv.
     (com_origem: de onde cada ponto fundido copia o valor)."""
     t = b["t"]
     pts = b["V"] + D[b["ni"]] * (1 - t) + D[b["nj"]] * t
+    res = np.arange(len(pts), dtype=float) if _indices else _valores(b, escalares)
+    if b["partes"] > 1:           # os trechos já estão juntos: só funde os pontos, como o merge do vtk (r62)
+        from interface.janela.solidos_fundir import fundir
+        return fundir(pts, b["F"], res, b["elem_c"])
     sol = pv.PolyData(pts, faces=b["F"])
-    sol.point_data["resultado"] = np.arange(len(pts), dtype=float) if _indices else _valores(b, escalares)
+    sol.point_data["resultado"] = res
     sol.cell_data["elem"] = b["elem_c"]
-    if b["partes"] == 1:
-        return sol
-    return sol.merge([])          # os trechos já estão juntos: só funde os pontos (vtkAppendFilter), como antes
+    return sol

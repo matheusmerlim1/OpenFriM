@@ -16,7 +16,10 @@ def _rgb(valores) -> np.ndarray:
     """Cor da faixa da razão (como no SAP2000) de cada valor, em RGB de 0 a 255 — a cor de cada valor DISTINTO uma vez
     (22/dez: era um pv.Color por ponto do sólido, ~3 s por desenho num prédio de 438 barras) e um pv.Color por
     COR (r55: as faixas são 5 — andaime de 12 mil barras, ~13 mil razões distintas: 0,17 s → ~0,01 s)."""
-    v = np.asarray([float(x) for x in valores], float).reshape(-1)
+    if isinstance(valores, np.ndarray) and valores.dtype == np.float64:
+        v = valores.reshape(-1)                         # r62: já são floats (o sólido: ~280 mil pontos, 30 ms)
+    else:
+        v = np.asarray([float(x) for x in valores], float).reshape(-1)
     if not len(v):
         return np.zeros((0, 3), np.uint8)
     uni, inv = np.unique(v, return_inverse=True)
@@ -64,8 +67,8 @@ def desenhar_razao(j, pl, combo, pts, g, pts_s, elem_s, fs, tam, rot_p, rot_t) -
             solidos = j.solidos_deformados(combo, pts, raz_e)
         if solidos is not None:                         # linhas finas só para o clique; o sólido mostra a razão
             pl.add_mesh(malha, color="#455a64", line_width=1, opacity=0.25, pickable=True)
-            sol = solidos.compute_normals(split_vertices=True, feature_angle=30.0, auto_orient_normals=False,
-                                          consistent_normals=False)
+            from interface.janela.solidos_base import com_normais
+            sol = com_normais(j, solidos)               # r62: geometria das normais guardada, como nas outras vistas
             sol.point_data["cor"] = _rgb(sol.point_data["resultado"])
             pl.add_mesh(sol, scalars="cor", rgb=True, smooth_shading=True, ambient=0.3, diffuse=0.7,
                         pickable=False, name="perfil_resultado")
