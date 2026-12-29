@@ -25,7 +25,7 @@ DICA_ABA = ("Detalhamento: folhas de desenho do modelo (isométrica com a lista 
 GRUPOS = {
     "Folha": ("Folha de conjunto", "Gerar automático", "Nova folha", "Tamanho da folha", "Modelo de folha"),
     "Vistas": ("Inserir vista", "Vista projetada", "Ocultar barras", "Cores por perfil", "Rótulos das barras",
-               "Comprimento no eixo"),
+               "Comprimento no eixo", "Linhas ocultas"),
     "Anotação": ("Cota inteligente", "Balão", "Nota", "Chamada de detalhe", "Vista em corte",
                   "Nota com chamada"),
     "Editar": ("Desfazer na folha", "Refazer na folha", "Apagar da folha", "Mostrar ocultos"),
@@ -199,6 +199,15 @@ def aba_detalhamento(j, cm, c):
               c("cota", "Comprimento no eixo", lambda: _no_editor(j, lambda ed: acoes.opcao(ed, "eixo")),
                 "Lista de detalhamento com o comprimento entre nós (eixo das barras) em vez do comprimento de corte "
                 "(aparado na face das peças em que a barra chega, como o SOLIDWORKS); a Lista de material não muda")])
+    p.grande(c("cota", "Linhas ocultas", lambda: _no_editor(j, acoes.ocultas),
+               "Linhas ocultas nas vistas ortogonais (a barra atrás de outra): removidas, tracejadas ou visíveis — "
+               "clique troca; a seta escolhe"),
+             [c("cota", "Ocultas removidas", lambda: _no_editor(j, lambda ed: acoes.ocultas(ed, "removidas")),
+                "O trecho de barra atrás de outra não é desenhado (como \"Linhas ocultas removidas\" do SOLIDWORKS)"),
+              c("cota", "Ocultas tracejadas", lambda: _no_editor(j, lambda ed: acoes.ocultas(ed, "tracejadas")),
+                "O trecho de barra atrás de outra sai fino e tracejado (\"Linhas ocultas visíveis\")"),
+              c("cota", "Todas visíveis", lambda: _no_editor(j, lambda ed: acoes.ocultas(ed, "visiveis")),
+                "Tudo desenhado, sem esconder nada (como antes)")])
     p.separador()
     cts = [c("cota", "Cota angular", _ferr(j, "cota_ang"), "Ângulo: vértice, as 2 pontas e onde o arco fica"),
            c("cota", "Cota em cadeia", _ferr(j, "cadeia"), "Cotas sucessivas entre os nós clicados"),

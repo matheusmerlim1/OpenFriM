@@ -2,7 +2,7 @@
 
 Cada barra vira: a linha de eixo (fina) e o contorno do perfil em projeção — as 2 linhas paralelas nas bordas da
 seção (largura aparente do perfil naquela vista) fechadas nas pontas; barra vista de topo (pilar na planta) aparece
-com o contorno da seção. Sem remoção de linhas ocultas (como o "Linhas ocultas visíveis" do SOLIDWORKS).
+com o contorno da seção. As linhas ocultas saem depois, por vista (nucleo/detalhe/ocultas).
 
 Vistas (base direita r, cima u; v = de onde se olha):
   superior  — de cima (+Z), X para a direita, Y para cima;
@@ -59,6 +59,11 @@ class VistaGeo:
     meio: dict = field(default_factory=dict)          # barra → ponto médio (x, y) da vista
     caixa: tuple = (0.0, 0.0, 1.0, 1.0)               # xmin, ymin, xmax, ymax (eixos e contornos)
     dono: np.ndarray = field(default_factory=lambda: np.zeros(0, int))   # barra (índice) de cada linha do contorno
+    # linhas ocultas (nucleo/detalhe/ocultas): trechos de eixo que se desenham (None = eixos), trechos de contorno
+    # ocultos (desenhados tracejados) e a geometria 3D de onde a vista saiu quando não é a do modelo (corte)
+    eixos_vis: np.ndarray | None = None
+    ocultas: np.ndarray = field(default_factory=lambda: np.zeros((0, 2, 2)))
+    fonte: object = None
 
     @property
     def largura(self) -> float:

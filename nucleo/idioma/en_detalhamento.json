@@ -198,7 +198,15 @@
   "CORTE": "SECTION",
   "Comprimento no eixo": "Length on axis",
   "Lista de detalhamento com o comprimento entre nós (eixo das barras) em vez do comprimento de corte (aparado na face das peças em que a barra chega, como o SOLIDWORKS); a Lista de material não muda": "Detailing list with the length between nodes (member axis) instead of the cut length (trimmed at the face of the members it meets, as in SOLIDWORKS); the Bill of materials does not change",
-  "Comprimento de corte: aparado na face da peça em que a barra chega (fibra mais longa)": "Cut length: trimmed at the face of the member it meets (longest fiber)"
+  "Comprimento de corte: aparado na face da peça em que a barra chega (fibra mais longa)": "Cut length: trimmed at the face of the member it meets (longest fiber)",
+  "Linhas ocultas": "Hidden lines",
+  "Linhas ocultas nas vistas ortogonais (a barra atrás de outra): removidas, tracejadas ou visíveis — clique troca; a seta escolhe": "Hidden lines in the orthographic views (a member behind another): removed, dashed or visible — click cycles; the arrow chooses",
+  "Ocultas removidas": "Hidden lines removed",
+  "O trecho de barra atrás de outra não é desenhado (como \"Linhas ocultas removidas\" do SOLIDWORKS)": "The part of a member behind another is not drawn (like SOLIDWORKS \"Hidden lines removed\")",
+  "Ocultas tracejadas": "Hidden lines dashed",
+  "O trecho de barra atrás de outra sai fino e tracejado (\"Linhas ocultas visíveis\")": "The part of a member behind another is drawn thin and dashed (\"Hidden lines visible\")",
+  "Todas visíveis": "All visible",
+  "Tudo desenhado, sem esconder nada (como antes)": "Everything drawn, nothing hidden (as before)"
  },
  "modelos": {
   "Detalhamento salvo em DXF: {}": "Detailing saved as DXF: {0}",

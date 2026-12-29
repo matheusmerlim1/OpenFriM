@@ -168,6 +168,15 @@ def opcao(ed, chave: str, valor: bool | None = None):
     ed.editar(I.t("Opções do desenho"), lambda e: e.setdefault("opcoes", {}).update({chave: novo}))
 
 
+def ocultas(ed, modo: str | None = None):
+    """Linhas ocultas das vistas ortogonais: "removidas", "tracejadas" ou "visiveis" (None = a seguinte da lista)."""
+    from nucleo.detalhe import ocultas as OC
+    if modo not in OC.MODOS:
+        atual = OC.modo(ed.estado)
+        modo = OC.MODOS[(OC.MODOS.index(atual) + 1) % len(OC.MODOS)]
+    ed.editar(I.t("Linhas ocultas"), lambda e: e.setdefault("opcoes", {}).update({"ocultas": modo}))
+
+
 def campo(ed, chave: str, texto: str):
     def f(e):
         if str(texto).strip():

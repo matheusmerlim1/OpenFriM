@@ -82,7 +82,9 @@ def vistas(fo, est, g3d) -> None:
         tipo, olhar, _ = direcoes(mae.nome, c["a"], c["b"])
         r, u = P.base(mae.nome)
         p0 = r * float(c["a"][0]) + u * float(c["a"][1])
-        geo = P.projetar(recortar(g3d, p0, olhar), tipo)
+        g = recortar(g3d, p0, olhar)
+        geo = P.projetar(g, tipo)
+        geo.fonte = g                                    # linhas ocultas com as barras cortadas no plano
         n = float(e.get("escala") or mae.escala)
         x0, y0, x1, y1 = geo.caixa
         letra = str(c.get("numero") or "?")

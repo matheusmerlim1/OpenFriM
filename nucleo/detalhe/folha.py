@@ -323,6 +323,7 @@ def _gerar(m, est, pref, nome_conjunto, assinatura, geos, lista, eixo=False) -> 
         _editar_vistas(fo, ed)
         AM.vistas(fo, est)                           # vistas de detalhe das chamadas ligadas
         CT.vistas(fo, est, geos.g3d)                 # vistas em corte das linhas de corte
+        _ocultas(fo, est, geos)
         if cores and fo.tipo == "geral":
             fo.extras["paleta"] = GE.paleta(m)
         auto = {pfx.get(fo.id, "") + i for i in ("iso", "frontal", "superior", "lateral") + UN.IDS + GE.IDS}
@@ -346,6 +347,19 @@ def _gerar(m, est, pref, nome_conjunto, assinatura, geos, lista, eixo=False) -> 
         fo.campos = _campos(m, est, pref, lista, fo.numero, len(folhas), e1)
     CU.aplicar(m, folhas, est)
     return Desenho(folhas, lista, cab, linhas, ws, est, padrao=None if est["folhas"] else regs_l)
+
+
+def _ocultas(fo, est, geos):
+    """Linhas ocultas das vistas ortogonais (nucleo/detalhe/ocultas), com cache junto das projeções."""
+    from nucleo.detalhe import ocultas as OC
+    md = OC.modo(est)
+    if md == "visiveis":
+        return
+    ca = geos.extra.setdefault("ocultas", {})
+    if len(ca) > 64:                                     # vistas de detalhe/corte arrastadas: não acumula
+        ca.clear()
+    for v in fo.vistas:
+        v.geo = OC.aplicar(v.geo, geos.g3d, md, ca)
 
 
 def _montar(r, est, geos, lista, m, tabs, nome):

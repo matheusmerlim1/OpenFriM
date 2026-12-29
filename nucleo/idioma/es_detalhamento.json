@@ -198,7 +198,15 @@
   "CORTE": "CORTE",
   "Comprimento no eixo": "Longitud en el eje",
   "Lista de detalhamento com o comprimento entre nós (eixo das barras) em vez do comprimento de corte (aparado na face das peças em que a barra chega, como o SOLIDWORKS); a Lista de material não muda": "Lista de detalle con la longitud entre nudos (eje de las barras) en lugar de la longitud de corte (recortada en la cara de las piezas a las que llega la barra, como en SOLIDWORKS); la Lista de materiales no cambia",
-  "Comprimento de corte: aparado na face da peça em que a barra chega (fibra mais longa)": "Longitud de corte: recortada en la cara de la pieza a la que llega la barra (fibra más larga)"
+  "Comprimento de corte: aparado na face da peça em que a barra chega (fibra mais longa)": "Longitud de corte: recortada en la cara de la pieza a la que llega la barra (fibra más larga)",
+  "Linhas ocultas": "Líneas ocultas",
+  "Linhas ocultas nas vistas ortogonais (a barra atrás de outra): removidas, tracejadas ou visíveis — clique troca; a seta escolhe": "Líneas ocultas en las vistas ortogonales (la barra detrás de otra): eliminadas, discontinuas o visibles — el clic alterna; la flecha elige",
+  "Ocultas removidas": "Líneas ocultas eliminadas",
+  "O trecho de barra atrás de outra não é desenhado (como \"Linhas ocultas removidas\" do SOLIDWORKS)": "El tramo de barra detrás de otra no se dibuja (como \"Líneas ocultas eliminadas\" de SOLIDWORKS)",
+  "Ocultas tracejadas": "Líneas ocultas discontinuas",
+  "O trecho de barra atrás de outra sai fino e tracejado (\"Linhas ocultas visíveis\")": "El tramo de barra detrás de otra sale fino y discontinuo (\"Líneas ocultas visibles\")",
+  "Todas visíveis": "Todas visibles",
+  "Tudo desenhado, sem esconder nada (como antes)": "Todo dibujado, sin ocultar nada (como antes)"
  },
  "modelos": {
   "Detalhamento salvo em DXF: {}": "Detallado guardado en DXF: {0}",

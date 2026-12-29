@@ -13,6 +13,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
+import numpy as np
+
 from nucleo import idioma as I
 from nucleo.detalhe import baloes as B, formatos as F, tabela as T
 
@@ -232,10 +234,14 @@ def _contornos(v, cont) -> list:
 def _vista(v) -> list[Grupo]:
     hw, hh = v.meia
     n = v.escala
-    eixos = (v.geo.eixos - [v.cx, v.cy]) / n
+    ev = v.geo.eixos if v.geo.eixos_vis is None else v.geo.eixos_vis      # sem os trechos ocultos
+    eixos = (np.asarray(ev, float).reshape(-1, 2, 2) - [v.cx, v.cy]) / n
     cont = (v.geo.contorno - [v.cx, v.cy]) / n
     gid = "vista:" + v.id
     linhas = [("ls", eixos, FINA)] + _contornos(v, cont)
+    if len(v.geo.ocultas):                             # "Linhas ocultas visíveis": finas e tracejadas
+        from nucleo.detalhe.ocultas import tracejar
+        linhas.append(("ls", tracejar((v.geo.ocultas - [v.cx, v.cy]) / n), FINA))
     if getattr(v, "circulo", None):                    # vista de detalhe: círculo de limite
         linhas.append(("c", 0.0, 0.0, v.circulo / n, FINA))
     g = [Grupo(gid, "VISTAS", v.centro, linhas + titulo_vista(v), "vista",

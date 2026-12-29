@@ -19,7 +19,8 @@ atualizam e as edições continuam valendo para o que ainda existe (cotas pelo i
     chamadas       — [{"id", "folha", "tipo" (detalhe | nota), "ponta", "pos", "texto", "numero", "cor"}]
                      (nucleo/detalhe/chamadas)
     opcoes         — {"cores": perfis coloridos por família, "rotulos": item e comprimento nas barras do pórtico,
-                      "eixo": lista com o comprimento entre nós (sem: o de corte, nucleo/detalhe/comprimento_corte)}
+                      "eixo": lista com o comprimento entre nós (sem: o de corte, nucleo/detalhe/comprimento_corte),
+                      "ocultas": linhas ocultas das ortogonais — removidas (padrão), tracejadas, visiveis}
 Gravado no .$2k do projeto (m.detalhamento) na tabela própria OPENSEES INTERFACE - DETALHAMENTO, em pedaços de JSON
 codificados (%XX, prefixo "~", como os títulos da vista: o leitor do .$2k separa campos por espaço). O SAP2000
 ignora a tabela; arquivo antigo, sem ela, abre sem edições.
