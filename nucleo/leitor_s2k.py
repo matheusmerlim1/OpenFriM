@@ -8,13 +8,13 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-_PAR = re.compile(r'(\w+)=("([^"]*)"|\S+)')
+_PAR = re.compile(r'(\w+)=("((?:[^"]|"")*)"|\S+)')         # "" dentro das aspas = uma aspa (erros-46)
 
 
 def _valor(txt: str):
     t = txt.strip()
-    if t.startswith('"') and t.endswith('"'):
-        return t[1:-1]
+    if len(t) > 1 and t.startswith('"') and t.endswith('"'):
+        return t[1:-1].replace('""', '"')
     try:
         return float(t.replace(",", "."))
     except ValueError:
