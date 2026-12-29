@@ -80,10 +80,11 @@ def verificar_ambas(sec, E: float, nu: float, Fy: float, L: float, estacoes: dic
     if sec.composto is None and sec.forma == "Angle":    # 24/dez: nbr8800 não tem cantoneira (dava razão ∞) —
         s88 = _cantoneira_8800(sec)                      # paredes pelo Anexo F, como o perfil composto
     r88 = nbr8800.verificar_barra(s88, E, nu, Fy, L, estacoes, metodo, **opc)
-    if secao_frio(sec) is None:
+    sf = secao_frio(sec)
+    if sf is None:
         r88.detalhes = {**(r88.detalhes or {}), "razoes_normas": {C.N8800: r88.razao}}
         return r88
-    r14 = verificar_barra(sec, E, nu, Fy, L, estacoes, metodo, **opc)
+    r14 = C.verificar_barra(sf, E, nu, Fy, L, estacoes, metodo, nbr8800.GAMA_A1.get(metodo, 1.10))  # = verificar_barra
     rz = {C.N8800: r88.razao, C.N14762: r14.razao}
     r = r14 if r14.razao > r88.razao else r88
     r.detalhes = {**(r.detalhes or {}), "razoes_normas": rz,

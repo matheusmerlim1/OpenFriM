@@ -64,3 +64,29 @@ def test_ne_mesmo_resultado_e_mais_rapido():
     mais_rapida(lambda: [_cubica_nova(*args) for _ in range(300)], lambda: [_cubica_antiga(*args) for _ in range(300)])
     mais_rapida(lambda: [_com_k(sec, {"kx": 1.0, "ky": 1.0, "kz": 1.0}) for _ in range(300)],
                 lambda: [replace(sec, kx=1.0, ky=1.0, kz=1.0) for _ in range(300)])
+
+
+def _ambas_antiga(sec, E, nu, Fy, L, estacoes, metodo=""):
+    from nucleo.normas import composto as C, nbr8800
+    r88 = nbr8800.verificar_barra(sec, E, nu, Fy, L, estacoes, metodo)
+    r14 = N.verificar_barra(sec, E, nu, Fy, L, estacoes, metodo)
+    r = r14 if r14.razao > r88.razao else r88
+    r.detalhes = {**(r.detalhes or {}), "razoes_normas": {C.N8800: r88.razao, C.N14762: r14.razao},
+                  "norma_governante": C.N14762 if r is r14 else C.N8800}
+    return r
+
+
+def test_ambas_secao_frio_uma_vez_mesmo_resultado(monkeypatch):
+    """verificar_ambas faz a Secao de formado a frio 1× (antes: 1× para saber se é frio e outra na verificar_barra)."""
+    sec = _u()
+    rnd = random.Random(7)
+    for _ in range(30):
+        est = {"C1": [{"x": x, "P": rnd.uniform(-9e4, 3e4), "M2": rnd.uniform(-2e5, 2e5), "M3": rnd.uniform(-2e6, 2e6),
+                       "V2": 0.0, "V3": 0.0, "T": 0.0} for x in (0.0, 600.0, 1200.0)]}
+        assert repr(N.verificar_ambas(sec, 2e5, 0.3, 250.0, 1200.0, est)) == \
+            repr(_ambas_antiga(sec, 2e5, 0.3, 250.0, 1200.0, est))
+    n = []
+    orig = N._dados_aberto
+    monkeypatch.setattr(N, "_dados_aberto", lambda s: (n.append(1), orig(s))[1])
+    N.verificar_ambas(sec, 2e5, 0.3, 250.0, 1200.0, est)
+    assert len(n) == 1
