@@ -17,11 +17,9 @@ def _indices(F: np.ndarray) -> np.ndarray:
     if c is not None and c[0] is F:
         return c[1]
     F = np.asarray(F)
-    conta = np.zeros(len(F), bool)
-    k = 0
-    while k < len(F):                               # só uma vez por malha
-        conta[k] = True
-        k += int(F[k]) + 1
+    off = pv.convert_array(pv.CellArray(F).GetOffsetsArray())     # início de cada face na conectividade (r62 (8):
+    conta = np.zeros(len(F), bool)                                 # era um laço em Python, 42 ms no galpão)
+    conta[np.asarray(off[:-1], np.int64) + np.arange(len(off) - 1)] = True
     _POS.clear()
     _POS[id(F)] = (F, ~conta)
     return ~conta

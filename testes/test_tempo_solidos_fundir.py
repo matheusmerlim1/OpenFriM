@@ -72,3 +72,25 @@ def test_solidos_dos_modelos_iguais_ao_merge(tmp_path):
                 a, c = fundir(pts, b["F"], res, b["elem_c"]), _vtk(pts, b["F"], res, b["elem_c"])
                 _iguais(a, c)
                 _iguais(a.compute_normals(**SB.NORMAIS), c.compute_normals(**SB.NORMAIS))
+
+
+def _indices_laco(F):
+    conta = np.zeros(len(F), bool)
+    k = 0
+    while k < len(F):
+        conta[k] = True
+        k += int(F[k]) + 1
+    return ~conta
+
+
+def test_posicoes_dos_indices_iguais_ao_laco():
+    """r62 (8): as posições dos índices de ponto no vetor de faces saem dos inícios de face do vtk (era um laço)."""
+    from interface.janela import solidos_fundir as SF
+    r = np.random.default_rng(8)
+    F = []
+    for _ in range(500):
+        n = int(r.integers(1, 9))
+        F += [n] + list(r.integers(0, 40, n))
+    for f in (np.array(F), np.array([3, 0, 1, 2]), np.zeros(0, np.int64)):
+        SF._POS.clear()
+        assert np.array_equal(SF._indices(f), _indices_laco(f))
