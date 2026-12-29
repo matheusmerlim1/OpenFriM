@@ -47,12 +47,21 @@ def _cantoneira_8800(sec):
     return replace(s, Zx=sec.Zx if sec.Zx > 0 else z33, Zy=sec.Zy if sec.Zy > 0 else z22)
 
 
+def _com_composto(sec, cd: dict):
+    """replace(sec, composto=cd) sem o __init__ (a Secao não tem __post_init__) — a verificação chama isto a cada
+    barra × combinação (tempo r62)."""
+    s = object.__new__(type(sec))
+    s.__dict__.update(sec.__dict__)
+    s.composto = cd
+    return s
+
+
 def secao_frio(sec):
     """Secao com os dados de formado a frio (None se a forma não é formada a frio)."""
     if sec.composto is not None:
-        return replace(sec, composto={**sec.composto, "formado_frio": True})
+        return _com_composto(sec, {**sec.composto, "formado_frio": True})
     cd = _dados_aberto(sec)
-    return None if cd is None else replace(sec, composto=cd)
+    return None if cd is None else _com_composto(sec, cd)
 
 
 def verificar_barra(sec, E: float, nu: float, Fy: float, L: float, estacoes: dict, metodo: str = "", **opc):
@@ -67,7 +76,7 @@ def verificar_barra(sec, E: float, nu: float, Fy: float, L: float, estacoes: dic
 
 def verificar_ambas(sec, E: float, nu: float, Fy: float, L: float, estacoes: dict, metodo: str = "", **opc):
     """Pelas duas normas; vale a mais desfavorável, com as duas razões em detalhes["razoes_normas"]."""
-    s88 = sec if sec.composto is None else replace(sec, composto={**sec.composto, "formado_frio": False})
+    s88 = sec if sec.composto is None else _com_composto(sec, {**sec.composto, "formado_frio": False})
     if sec.composto is None and sec.forma == "Angle":    # 24/dez: nbr8800 não tem cantoneira (dava razão ∞) —
         s88 = _cantoneira_8800(sec)                      # paredes pelo Anexo F, como o perfil composto
     r88 = nbr8800.verificar_barra(s88, E, nu, Fy, L, estacoes, metodo, **opc)

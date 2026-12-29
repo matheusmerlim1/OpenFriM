@@ -160,9 +160,10 @@ def _ne(sec, E: float, G: float, L3: float, L2: float, Lz: float, x0: float, y0:
     r02 = (ps[0][0] + ps[1][0]) / sec.A + x0 ** 2 + y0 ** 2
     Nez = (math.pi ** 2 * E * sec.Cw / Lz ** 2 + G * sec.J) / r02
     (N1, s1), (N2, s2) = comps
-    P = np.polymul(np.polymul([1, -N1], [1, -N2]), [1, -Nez])
-    P = np.polysub(P, np.polymul([1, 0, 0], np.polyadd(np.multiply([1, -N1], (s1 ** 2) / r02),
-                                                        np.multiply([1, -N2], (s2 ** 2) / r02))))
+    # np.convolve = np.polymul sem o poly1d (coeficientes iniciais ≠ 0: os mesmos números; tempo r62)
+    P = np.convolve(np.convolve([1, -N1], [1, -N2]), [1, -Nez])
+    P = np.polysub(P, np.convolve([1, 0, 0], np.polyadd(np.multiply([1, -N1], (s1 ** 2) / r02),
+                                                         np.multiply([1, -N2], (s2 ** 2) / r02))))
     raizes = [r.real for r in np.roots(P) if abs(r.imag) <= 1e-7 * abs(r) and r.real > 0]
     Ne = min(raizes) if raizes else min(N1, N2, Nez)
     cand = [(N1, nomes[0]), (N2, nomes[1]), (Nez, "torção")]
