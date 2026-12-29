@@ -28,8 +28,13 @@ GDL_MIN = 5000                  # problema (GDL livres) menor que isso roda no p
 TOTAL_MIN = 60000               # GDL × combinações abaixo disso: serial (galpão, 7 combinações: 6 852 GDL empata,
                                 # 2,3 → 1,05 s com 11 460 GDL; abrir 7 processos aquecidos ~0,5 s)
 MB_BASE = 60.0                  # processo com numpy + scipy carregados (medido: 39 MB de memória reservada)
-MB_POR_GDL = 0.0075             # K e KG recebidas, LU simétrica de K, ARPACK: galpão de 64 mil GDL 395 MB de pico
-                                # medido (5,5 kB/GDL acima da base) → 540 MB estimados, ~35 % de folga
+MB_POR_GDL = 0.015              # K e KG recebidas, LU simétrica de K, ARPACK e (r56) a K e a LU guardadas da tarefa
+                                # anterior: galpão de 18 mil GDL ~270 MB de pico por trabalhador (erros-45; 12,6 kB/GDL
+                                # acima da base; antes 7,5 kB/GDL, medido sem a K guardada) → 333 MB, ~23 % de folga
+MB_PRINCIPAL_POR_GDL = 0.005    # erros-45: no processo principal, a thread de cada trabalhador monta K e KG e as manda
+                                # por pickle — ~4 kB/GDL medidos (16 threads: +1,16 GB no galpão de 18 mil GDL); antes
+                                # fora da conta, o lote passava 1,7× do 1/6 da RAM e, no limitador, faltava memória
+                                # dentro do ThreadPoolExecutor (MemoryError em set_result): o lote travava para sempre
 AQUECER_S = 120.0               # espera máxima pela abertura dos processos (antivírus, exe sem freeze_support)
 TOL_LAMBDA = 1e-9               # diferença relativa de λ serial × processos aceita nos testes
 
@@ -62,6 +67,11 @@ def mb_por_processo(n_gdl: int) -> float:
     return MB_BASE + MB_POR_GDL * n_gdl
 
 
+def mb_por_lugar(n_gdl: int) -> float:
+    """Memória de um lugar do lote: o trabalhador e a thread do principal que o alimenta (erros-45)."""
+    return mb_por_processo(n_gdl) + MB_PRINCIPAL_POR_GDL * n_gdl
+
+
 def processos(n_tarefas: int, n_gdl: int, ram_mb: float | None = None, nucleos: int | None = None) -> int:
     """Quantos processos: 1/6 da RAM livre no total (ou o que resta no Job Object, se menor), um núcleo livre, até
     n_tarefas; 1 = serial (modelo pequeno, navegador, OPENFRIM_SEM_PARALELO ou OPENFRIM_FLAMB_SERIAL)."""
@@ -70,7 +80,7 @@ def processos(n_tarefas: int, n_gdl: int, ram_mb: float | None = None, nucleos: 
             or os.environ.get("OPENFRIM_SEM_PARALELO") or os.environ.get("OPENFRIM_FLAMB_SERIAL")):
         return 1
     teto = PA.orcamento_mb() if ram_mb is None else ram_mb / PA.FRACAO_RAM   # com o teto do Job Object, se houver
-    por_ram = int(teto // mb_por_processo(n_gdl))
+    por_ram = int(teto // mb_por_lugar(n_gdl))
     nuc = (os.cpu_count() or 2) if nucleos is None else nucleos
     return max(1, min(n_tarefas, por_ram, nuc - 1))
 
