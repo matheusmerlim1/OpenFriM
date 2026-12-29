@@ -185,7 +185,8 @@
   "senha vazia": "empty password",
   "Conjunto e vistas": "Assembly and views",
   "LISTA DE DETALHAMENTO": "DETAIL LIST",
-  "Folha única": "Single sheet"
+  "Folha única": "Single sheet",
+  "LISTA CONSOLIDADA": "CONSOLIDATED LIST"
  },
  "modelos": {
   "Detalhamento salvo em DXF: {}": "Detailing saved as DXF: {0}",

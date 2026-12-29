@@ -95,3 +95,12 @@ def lista_corte(m, barras=None) -> ListaCorte:
         for f in bs:
             por_barra[f] = n
     return ListaCorte(itens, total, por_barra)
+
+
+def titulo_secao(m, secao: str) -> str:
+    """Título do perfil sem o nome da peça ("Tubo Ø 101,6 × 2", "Perfil U 3 x 1/8") — lista consolidada."""
+    from nucleo.lista_material_tabela import titulo_consolidado
+    s = m.secoes.get(secao) or {}
+    g = {"tipo": "perfil", "forma": str(s.get("Shape") or ""), "perfil": str(s.get("Perfil") or secao),
+         "t3": float(s.get("t3") or 0.0), "tw": float(s.get("tw") or 0.0)}
+    return _sem_repetir(titulo_consolidado(g))

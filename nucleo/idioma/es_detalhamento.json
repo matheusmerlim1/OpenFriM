@@ -185,7 +185,8 @@
   "senha vazia": "contraseña vacía",
   "Conjunto e vistas": "Conjunto y vistas",
   "LISTA DE DETALHAMENTO": "LISTA DE DETALLE",
-  "Folha única": "Hoja única"
+  "Folha única": "Hoja única",
+  "LISTA CONSOLIDADA": "LISTA CONSOLIDADA"
  },
  "modelos": {
   "Detalhamento salvo em DXF: {}": "Detallado guardado en DXF: {0}",

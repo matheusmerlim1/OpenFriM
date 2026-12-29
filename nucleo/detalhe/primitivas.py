@@ -258,6 +258,9 @@ def grupos(des, k: int) -> list[Grupo]:
         r = F.moldura(fo.formato, fo.modelo)
         out.append(Grupo("titulo_lista", "TEXTO", (r.x + T.FOLGA, r.y2 - T.FOLGA - 4),
                          [("t", 0, 0, 3.5, I.t("LISTA DE CORTE (continuação)"), "eb", 0.0)]))
+    if (getattr(fo, "extras", None) or {}).get("consolidada"):
+        from nucleo.detalhe import consolidada as CO
+        out.append(CO.grupo(*fo.extras["consolidada"]))
     if fo.tipo == "geral":
         from nucleo.detalhe import geral as GE
         out += GE.grupos(fo, (getattr(fo, "extras", None) or {}).get("paleta"))

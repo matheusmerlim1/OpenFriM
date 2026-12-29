@@ -82,22 +82,32 @@ def arranjo(geos, r: F.Ret, proib: list, esc_folha=None):
     return None
 
 
-def compor(fo, geos, larg_tab: float, n_linhas: int, nome: str, esc_folha=None, extras=()) -> list:
-    """Vistas e blocos da folha única (fo.vistas, fo.blocos); fo.extras["cabe"] = entra sozinha (lista inteira e
-    escalas até MAX_ORTO/MAX_ISO). extras = retângulos já ocupados (listas além da de detalhamento).
-    → blocos das folhas de continuação da lista."""
+def ocupados(blocos) -> list:
+    """Retângulos dos blocos da lista de detalhamento (o 1º com o título em cima)."""
+    return [F.Ret(b.ret.x, b.ret.y, b.ret.w, b.ret.h + (T.H_TIT if k == 0 else 0.0)) for k, b in enumerate(blocos)]
+
+
+def compor(fo, geos, larg_tab: float, n_linhas: int, nome: str, esc_folha=None, ct=None) -> list:
+    """Vistas e blocos da folha única (fo.vistas, fo.blocos, fo.extras["consolidada"]); fo.extras["cabe"] = entra
+    sozinha (as 2 listas inteiras e escalas até MAX_ORTO/MAX_ISO). ct = lista consolidada (nucleo/detalhe/
+    consolidada.tabela). → blocos das folhas de continuação da lista."""
+    from nucleo.detalhe import consolidada as CO
     from nucleo.detalhe.folha import PAD, Vista
     mod = fo.modelo
     r, c = F.moldura(fo.formato, mod), F.carimbo(fo.formato, mod)
     dist = T.distribuir(r, [c], n_linhas, larg_tab, LARG_TAB, T.H_TIT)
     fo.blocos = dist[0]
-    tabs = [F.Ret(b.ret.x, b.ret.y, b.ret.w, b.ret.h + (T.H_TIT if k == 0 else 0.0)) for k, b in enumerate(dist[0])]
-    arr = arranjo(geos, r, [c] + tabs + list(extras), esc_folha)
+    tabs = ocupados(dist[0])
+    rc = CO.colocar(r, c, tabs, ct["w"], ct["h"]) if ct else None
+    if rc is not None:
+        fo.extras["consolidada"] = (rc, ct)
+        tabs.append(rc)
+    arr = arranjo(geos, r, [c] + tabs, esc_folha)
     if arr is None:
         fo.extras["cabe"] = False
         return dist[1:]
     n, (bf, bs, bl), X, Z, (ni, qi) = arr
-    fo.extras["cabe"] = len(dist) == 1 and n <= MAX_ORTO and ni <= MAX_ISO
+    fo.extras["cabe"] = len(dist) == 1 and (rc is not None or not ct) and n <= MAX_ORTO and ni <= MAX_ISO
 
     def centro(b):
         return (b.x + PAD["e"] + (b.w - PAD["e"] - PAD["d"]) / 2, b.y + PAD["b"] + (b.h - PAD["b"] - PAD["c"]) / 2)

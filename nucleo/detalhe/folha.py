@@ -12,8 +12,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from nucleo import idioma as I
-from nucleo.detalhe import baloes as B, cotas as C, cotas_usuario as CU, estado as E, folhas as FL, formatos as F
-from nucleo.detalhe import geral as GE, projecao as P, tabela as T, unica as UN
+from nucleo.detalhe import baloes as B, consolidada as CO, cotas as C, cotas_usuario as CU, estado as E
+from nucleo.detalhe import folhas as FL, formatos as F, geral as GE, projecao as P, tabela as T, unica as UN
 from nucleo.detalhe.lista import COLUNAS, NOTA, lista_corte
 
 PR_H = 2.5                 # mm: altura do texto das cotas (nucleo/detalhe/primitivas.H_COTA)
@@ -281,14 +281,14 @@ def gerar(m, est: dict | None = None, pref: dict | None = None, nome_conjunto: s
         linhas.append(I.t(NOTA))                     # rodapé (texto corrido na largura da tabela)
     ed = est["vistas"]
     nome = est["carimbo"].get("titulo") or str(getattr(m, "titulo", "") or nome_conjunto or "")
-    regs_l, pre = FL.registros(est), {}
+    regs_l, pre, tabs = FL.registros(est), {}, (linhas, ws, CO.tabela(m, lista))
     if not est["folhas"] and est["opcoes"].get("unica", UN.AUTOMATICA):    # folha única quando tudo cabe
-        f1, cont = _montar(FL.PADRAO_UNICA[0], est, geos, lista, m, linhas, ws, nome)
+        f1, cont = _montar(FL.PADRAO_UNICA[0], est, geos, lista, m, tabs, nome)
         if f1.extras.get("cabe"):
             regs_l, pre["f1"] = [dict(f) for f in FL.PADRAO_UNICA], (f1, cont)
     folhas = []
     for r in regs_l:
-        fo, cont = pre.get(str(r["id"])) or _montar(r, est, geos, lista, m, linhas, ws, nome)
+        fo, cont = pre.get(str(r["id"])) or _montar(r, est, geos, lista, m, tabs, nome)
         folhas += [fo] + cont
         _vistas_usuario(est, fo, geos, ed, fo.escala)
     regs = {str(r["id"]): r for r in regs_l}
@@ -321,8 +321,10 @@ def gerar(m, est: dict | None = None, pref: dict | None = None, nome_conjunto: s
     return Desenho(folhas, lista, cab, linhas, ws, est, padrao=None if est["folhas"] else regs_l)
 
 
-def _montar(r, est, geos, lista, m, linhas, ws, nome):
-    """Folha de um registro (sem as edições) e as de continuação da lista de corte que ela tiver."""
+def _montar(r, est, geos, lista, m, tabs, nome):
+    """Folha de um registro (sem as edições) e as de continuação da lista de corte que ela tiver. tabs = (linhas e
+    larguras da lista de detalhamento, lista consolidada)."""
+    linhas, ws, ct = tabs
     fmt, esc = FL.formato(est, r), F.ler_escala(r.get("escala"))
     mod = est["modelos"].get(str(r.get("modelo"))) if r.get("modelo") else None
     fo = Folha(0, fmt, r["tipo"], id=str(r["id"]), escala=esc, modelo=mod)
@@ -332,10 +334,14 @@ def _montar(r, est, geos, lista, m, linhas, ws, nome):
         dist = T.distribuir(F.moldura(fmt, mod), proib, len(linhas), sum(ws), reserva=T.H_TIT)
         fo.blocos = dist[0]
         x_tab = min([b.ret.x for b in dist[0]], default=F.moldura(fmt, mod).x2)
+        rc = CO.colocar(F.moldura(fmt, mod), proib[0], UN.ocupados(dist[0]), ct["w"], ct["h"]) if ct else None
+        if rc is not None:
+            fo.extras["consolidada"] = (rc, ct)
+            x_tab = min(x_tab, rc.x)
         fo.vistas.append(_vista_iso(geos["iso"], _area_iso(fmt, x_tab, proib, mod), est["vistas"], nome, esc))
         cont = dist[1:]
     elif r["tipo"] == "unica":
-        cont = UN.compor(fo, geos, sum(ws), len(linhas), nome, esc)
+        cont = UN.compor(fo, geos, sum(ws), len(linhas), nome, esc, ct)
     elif r["tipo"] == "vistas":
         fo.vistas = _orto(geos, fmt, [F.carimbo(fmt, mod)], est["vistas"], esc, mod)
     elif r["tipo"] == "geral":
