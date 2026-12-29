@@ -85,3 +85,24 @@ def test_prancha_geral_em_pe_sem_vistas_sobrepostas(m, fmt):
     for i, (a, ra) in enumerate(caixas):
         for b, rb in caixas[i + 1:]:
             assert not ra.cruza(rb), (fmt, a, b)
+
+
+@pytest.mark.parametrize("cod", ["en", "es"])
+def test_nomes_das_vistas_traduzidos(cod, m):
+    """Em inglês o PDF saía com "VISTA FRONTAL", "VISTA LATERAL ESQUERDA"… (só a isométrica tinha tradução); em
+    espanhol, "ESQUERDA"/"DIREITA"."""
+    from nucleo import idioma as I
+    from nucleo.detalhe import primitivas as PR, projecao as P
+    antes = I.atual()
+    try:
+        I.definir(cod)
+        nomes = [I.t(s) for s in P.NOMES.values()]
+        assert not any(w in s for s in nomes for w in ("ESQUERDA", "DIREITA"))
+        if cod == "en":
+            assert not any("VISTA" in s for s in nomes)
+            d = folha.gerar(m, E.novo(), {})
+            txt = [str(p[4]) for k in range(len(d.folhas)) for g, _ in PR.absolutas(PR.grupos(d, k)) for p in g.prims
+                   if p[0] == "t"]
+            assert not [s for s in txt if "VISTA" in s or "ESQUERDA" in s]
+    finally:
+        I.definir(antes)

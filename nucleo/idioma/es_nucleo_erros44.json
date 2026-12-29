@@ -1,6 +1,12 @@
 {
  "exato": {
-  "senha vazia": "contraseña vacía"
+  "senha vazia": "contraseña vacía",
+  "VISTA FRONTAL": "VISTA FRONTAL",
+  "VISTA SUPERIOR": "VISTA SUPERIOR",
+  "VISTA LATERAL ESQUERDA": "VISTA LATERAL IZQUIERDA",
+  "VISTA LATERAL DIREITA": "VISTA LATERAL DERECHA",
+  "VISTA INFERIOR": "VISTA INFERIOR",
+  "VISTA POSTERIOR": "VISTA POSTERIOR"
  },
  "modelos": {}
 }
