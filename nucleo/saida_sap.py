@@ -71,9 +71,13 @@ def _estrutura(msap, mapa) -> dict:
         _ESTR[id(barras)] = g                  # a mais recente no fim
         return g[2]
     fr, xs, el, lado, th, gu, meio = [], [], [], [], [], [], []
+    us: dict = {}                             # e do U por seção (r62: ~2 ms cada, a consulta à biblioteca)
     for f in fs:
         info = barras[f]
-        u = centro_cisalhamento_u(msap.secoes[msap.barras[f]["secao"]]) if gira_180(msap, f) else None
+        u = None
+        if gira_180(msap, f):
+            sec = msap.barras[f]["secao"]
+            u = us[sec] if sec in us else us.setdefault(sec, centro_cisalhamento_u(msap.secoes[sec]))
         est = info["estacoes"]
         ths = theta_elementos(info)
         saltos = info.get("saltos") or ()
