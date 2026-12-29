@@ -86,6 +86,8 @@ def dividir_barra(m: ModeloSAP, f: int, partes: int) -> list[int]:
     for p in m.padroes.values():
         p.deformacoes += [(n, e) for k, e in p.deformacoes if k == f for n in novas[1:]]
         p.curvaturas += [(n, a2, a3) for k, a2, a3 in p.curvaturas if k == f for n in novas[1:]]
+        p.distorcoes += [(n, *c[1:]) for c in p.distorcoes if c[0] == f for n in novas[1:]]
+        _partir_curvatura(p, f, [(n, k / partes, (k + 1) / partes) for k, n in enumerate(novas)])
         for c in [c for c in p.pontos + p.momentos if c.barra == f]:
             k = min(int(c.dist / (L / partes)), partes - 1)
             c.barra, c.dist = novas[k], c.dist - L * k / partes
@@ -137,6 +139,8 @@ def remover_barra(m: ModeloSAP, f: int):
         p.momentos = [c for c in p.momentos if c.barra != f]
         p.deformacoes = [(k, e) for k, e in p.deformacoes if k != f]
         p.curvaturas = [c for c in p.curvaturas if c[0] != f]
+        p.distorcoes = [c for c in p.distorcoes if c[0] != f]
+        p.curvaturas_var = [c for c in p.curvaturas_var if c[0] != f]
     for g in m.grupos.values():
         if f in g:
             g.remove(f)
@@ -183,6 +187,8 @@ def partir_barra(m: ModeloSAP, f: int, no: int) -> int:
     for p in m.padroes.values():
         p.deformacoes += [(nova, e) for k, e in p.deformacoes if k == f]
         p.curvaturas += [(nova, a2, a3) for k, a2, a3 in p.curvaturas if k == f]
+        p.distorcoes += [(nova, *c[1:]) for c in p.distorcoes if c[0] == f]
+        _partir_curvatura(p, f, [(f, 0.0, s / L), (nova, s / L, 1.0)])
         for c in [c for c in p.pontos + p.momentos if c.barra == f and c.dist > s]:
             c.barra, c.dist = nova, c.dist - s
         velhas = [c for c in p.barras if c.barra == f]
@@ -300,3 +306,8 @@ def direcao_nome(v) -> str:
     if k is None:
         raise ValueError(f"direção {v} sem nome no SAP2000")
     return k
+
+
+def _partir_curvatura(p, f: int, pedacos: list) -> None:
+    from nucleo.sap.curvatura_linear import partir                   # curvatura linear (erros-47)
+    partir(p, f, pedacos)

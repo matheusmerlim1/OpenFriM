@@ -50,7 +50,7 @@ def preparo(molde: dict) -> dict:
         "R": np.array(R, float).reshape(-1, 3, 3), "slot": np.array(slot, int),
         "w0": np.array([b.carga_unif for b in mod.barras], float).reshape(-1, 3),
         "dw0": np.array([b.carga_var for b in mod.barras], float).reshape(-1, 3),
-        "t0": np.array([b.temperatura for b in mod.barras], float).reshape(-1, 4),
+        "t0": _t0(mod),
         "restr": np.array([r for no in mod.nos for r in no.restricao], bool).reshape(-1),
         "plano_geo": SL.plano_geometrico(mod),
         "giro_e": np.array([g[0] for g in giros], int) - 1, "giro_f": np.array([g[1] for g in giros], int) - 1,
@@ -158,15 +158,23 @@ class MalhaLeve:
         self.w = cargas_distribuidas(pr, est, coef)
         self.dw = cargas_distribuidas(pr, est, coef, "var")         # carga linear (Δw); zeros se tudo uniforme
         temp = pr["t0"].copy()                             # deformação imposta (= mastan_cargas.temperatura)
+        if (cg.get("distorcoes") or cg.get("curv_var")) and temp.shape[1] == 4:   # distorção/torção (erros-47)
+            from nucleo.temperatura_barra import matriz
+            temp = matriz(temp)
         temp[pr["el"]] = 0.0
         barras = molde["barras"]
+        nt = temp.shape[1]
         for f, e in cg["deformacoes"].items():
             if e and f in barras:
-                temp[np.asarray(barras[f][0], int) - 1] = (e, 0.0, 0.0, 1.0)
-        for f in cg.get("curvaturas", {}):                 # gradiente (erros-16): = mastan_cargas.temperatura
+                temp[np.asarray(barras[f][0], int) - 1] = (e, 0.0, 0.0, 1.0) + (0.0,) * (nt - 4)
+        for f in {**cg.get("curvaturas", {}), **cg.get("distorcoes", {})}:   # = mastan_cargas.aplicar_barra
             from nucleo.sap import mastan_cargas as MC
+            from nucleo.sap.curvatura_linear import rigidos, temperaturas
             if f in barras:
-                temp[np.asarray(barras[f][0], int) - 1] = MC.temperatura(cg, f, barras[f][1])
+                ids, R, cortes = barras[f][0], barras[f][1], barras[f][2]
+                tps = temperaturas(cg, f, R, cortes, len(ids), MC.temperatura(cg, f, R), rigidos(molde["modelo"], ids))
+                for e, t in zip(ids, tps):
+                    temp[e - 1] = tuple(t) + (0.0,) * (nt - len(t))
         for f in pr["frames"]:                             # forças pontuais, na ordem das barras do molde
             if f not in cg["pontuais"]:
                 continue
@@ -279,6 +287,13 @@ class MalhaLeve:
         for b, w, dw, t in zip(mod.barras, self.w.tolist(), self.dw.tolist(), self.temp.tolist()):
             b.carga_unif, b.carga_var, b.temperatura = tuple(w), tuple(dw), tuple(t)
         return mod
+
+
+def _t0(mod) -> np.ndarray:
+    """Barra.temperatura da malha do molde: (m, 4), ou (m, 7) se alguma tem distorção/torção (erros-47)."""
+    from nucleo.temperatura_barra import matriz
+    t = matriz([b.temperatura for b in mod.barras])
+    return t if t[:, 4:].any() else t[:, :4].copy()
 
 
 def completo(mod):

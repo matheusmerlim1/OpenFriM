@@ -263,8 +263,16 @@ def escrever_s2k(m: ModeloSAP, caminho: str | Path, limpo: bool = False) -> Path
         [_linha(Joint=J(j), LoadPat=p.nome, CoordSys="GLOBAL", **dict(zip(("U1", "U2", "U3", "R1", "R2", "R3"),
                                                                        map(float, U))))
          for p in m.padroes.values() for j, U in p.recalques])
-    tab("FRAME LOADS - STRAIN", [_linha(Frame=F(f), LoadPat=p.nome, Component="Strain11", Strain=float(e),
-                                        JtPattern="None") for p in m.padroes.values() for f, e in p.deformacoes])
+    from nucleo.sap.curvatura_linear import linhas_s2k as _curv_var          # curvatura linear (erros-47)
+    cv, jpd, jpa = _curv_var(m, F, J)
+    tab("JOINT PATTERN DEFINITIONS", [_linha(**d) for d in jpd])
+    tab("JOINT PATTERN ASSIGNMENTS", [_linha(**d) for d in jpa])
+    tab("FRAME LOADS - STRAIN", [_linha(**d) for d in cv]
+        + [_linha(Frame=F(f), LoadPat=p.nome, Component="Strain11", Strain=float(e), JtPattern="None")
+           for p in m.padroes.values() for f, e in p.deformacoes]
+        + [_linha(Frame=F(c[0]), LoadPat=p.nome, Component=nm, **{"Curvature" if k == 3 else "Strain": float(c[k])},
+                  JtPattern="None") for p in m.padroes.values() for c in getattr(p, "distorcoes", [])
+           for k, nm in ((1, "Strain12"), (2, "Strain13"), (3, "Curvature1")) if c[k]])     # erros-47
     from nucleo.sap.temperatura_sap import linhas_s2k as _gradientes      # gradiente de temperatura (erros-16)
     tab("FRAME LOADS - TEMPERATURE", [_linha(**d) for d in _gradientes(m, F)])
     comb = []

@@ -50,6 +50,8 @@ class Padrao:
     recalques: list = field(default_factory=list)  # [(junta, np.array(6))] deslocamento imposto no apoio (mm, rad)
     deformacoes: list = field(default_factory=list)  # [(barra, ε axial)] deformação imposta (Strain11)
     curvaturas: list = field(default_factory=list)   # [(barra, a2, a3)] α·gradiente nos eixos 2/3 do SAP2000 (1/mm)
+    distorcoes: list = field(default_factory=list)   # [(barra, γ12, γ13, κ1)] Strain12/13, Curvature1 (erros-47)
+    curvaturas_var: list = field(default_factory=list)   # [(barra, Δa2, Δa3)] a(j) − a(i) (sap/curvatura_linear)
     areas: list = field(default_factory=list)      # [areas.CargaArea] carga uniforme em área (N/mm²)
     temp_areas: list = field(default_factory=list)  # [(área, α·ΔT)] temperatura uniforme na área (erros-35)
     cor: str = ""                                  # cor das setas/da árvore escolhida pelo usuário ('' = paleta)

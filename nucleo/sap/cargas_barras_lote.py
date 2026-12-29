@@ -16,6 +16,7 @@ def aplicar_barras(mod, pend: list, cg: dict) -> None:
     """mastan_cargas.aplicar_barra de cada (f, ids, R, cortes, nos_b) de pend, na ordem."""
     from nucleo.carga_linear import variacoes_lote
     from nucleo.sap import mastan_cargas as MC
+    from nucleo.sap.curvatura_linear import rigidos, temperaturas
     from nucleo.sap.malha_leve import _medias
     A, C, TR, NT, onde = [], [], [], [], []
     for p, (f, ids, R, cortes, nos_b) in enumerate(pend):
@@ -39,7 +40,7 @@ def aplicar_barras(mod, pend: list, cg: dict) -> None:
     Um, Uv, linha = _nos_eixos(pend, cg, onde, med, var)
     zero = np.zeros(3)
     for p, (f, ids, R, cortes, nos_b) in enumerate(pend):
-        tp = MC.temperatura(cg, f, R)
+        tps = temperaturas(cg, f, R, cortes, len(ids), MC.temperatura(cg, f, R), rigidos(mod, ids))   # erros-47
         r0 = linha.get(p)
         if r0 is None:
             u0 = tuple((R @ (SAP_PARA_MASTAN @ zero)).tolist())   # carga_trecho sem entrada: R·(S·0)
@@ -49,7 +50,7 @@ def aplicar_barras(mod, pend: list, cg: dict) -> None:
                 b.carga_unif, b.carga_var = tuple(Um[r0 + k]), tuple(Uv[r0 + k])
             else:
                 b.carga_unif, b.carga_var = u0, (0.0, 0.0, 0.0)
-            b.temperatura = tp
+            b.temperatura = tps[k]
         if cg["pontuais"].get(f):
             MC.aplicar_pontuais(mod, f, cortes, nos_b, cg)
 

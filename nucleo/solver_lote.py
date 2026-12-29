@@ -221,6 +221,10 @@ class Estrutura:
             ff = np.zeros_like(fe)
             ff[:, c] = fe[:, c] - np.einsum("mij,mj->mi", Mf, fe[:, list(r)])
             f[es] = ff
+        from .temperatura_barra import d0
+        d = d0(np.asarray(tmp, float), L)              # distorção/torção imposta (erros-47): −k_condensada·d₀
+        if d is not None:
+            f -= np.einsum("mij,mj->mi", self.k, d)
         F -= np.bincount(self.dofs.ravel(), para_global(self.R, f, self.Rt).ravel(), minlength=self.ndof)
         return F, f
 

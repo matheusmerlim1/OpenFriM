@@ -20,7 +20,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import opensees as O, opensees_saida as OS
+from . import opensees as O, opensees_saida as OS, temperatura_barra as TB
 
 MARCA = "OPENFRIM_COMBINACAO"
 
@@ -86,7 +86,7 @@ def leve_padrao(leve, nos_aux: dict | None = None) -> list[str]:
     if leve.dw.any():
         from .carga_linear import nodais_equivalentes
         F = F + nodais_equivalentes(geo, leve.dw, aux=paux)[0]
-    if (leve.temp[:, :3] * leve.temp[:, 3:4]).any():   # deformação imposta: forças equivalentes (erros-16)
+    if TB.ativa(leve.temp):                          # deformação imposta: forças equivalentes (erros-16)
         from .temperatura_barra import nodais_equivalentes as _temp_eq
         F = F + _temp_eq(geo, leve.temp, aux=paux)[0]
     if paux and nos_aux is None:                    # sem o script: os nós que opensees.tcl dá
@@ -107,7 +107,7 @@ def _ler_leve(arq: Path, leve) -> list:
     if leve.dw.any():
         from .carga_linear import corrigir_esforcos, nodais_equivalentes
         corrigir_esforcos(res, nodais_equivalentes(leve.geometria(), leve.dw)[1])
-    if (leve.temp[:, :3] * leve.temp[:, 3:4]).any():   # + engaste da deformação imposta (erros-16)
+    if TB.ativa(leve.temp):                          # + engaste da deformação imposta (erros-16, 47)
         from .carga_linear import corrigir_esforcos
         from .temperatura_barra import nodais_equivalentes as _temp_eq
         corrigir_esforcos(res, _temp_eq(leve.geometria(), leve.temp, aux={})[1])
