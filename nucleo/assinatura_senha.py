@@ -26,8 +26,10 @@ class SemAssinatura(Exception):
 
 
 def pasta_padrao():
-    """Pasta de preferências do usuário (~/.openfrim)."""
-    return Path.home() / ".openfrim"
+    """Pasta de preferências do usuário (~/.openfrim; OPENFRIM_ASSINATURA muda a pasta — os testes usam uma
+    temporária e nunca leem a assinatura real)."""
+    alt = os.environ.get("OPENFRIM_ASSINATURA")
+    return Path(alt) if alt else Path.home() / ".openfrim"
 
 
 def _caminho(pasta=None):
@@ -85,12 +87,13 @@ def carregar(senha, pasta=None, atraso=ATRASO_ERRO):
 
 def para_impressao(senha, pasta=None, atraso=ATRASO_ERRO):
     """Assinatura para PDF/impressão: com a senha certa devolve os dados; sem senha, senha errada ou sem cadastro
-    devolve None — o documento é gerado normalmente, só que SEM a assinatura (nunca bloqueia a exportação)."""
+    devolve None — o documento é gerado normalmente, só que SEM a assinatura (nunca bloqueia a exportação). Arquivo
+    corrompido ou ilegível (JSON quebrado, campo faltando, base64 inválido, sem permissão) também devolve None."""
     if not senha:
         return None
     try:
         return carregar(senha, pasta, atraso)
-    except (SenhaErrada, SemAssinatura):
+    except (SenhaErrada, SemAssinatura, OSError, ValueError, KeyError, TypeError):
         return None
 
 

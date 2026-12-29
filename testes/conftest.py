@@ -28,6 +28,10 @@ os.environ["OPENFRIM_CONFIG"] = str(_SESSAO / "config.ini")
 os.environ["OPENFRIM_TRABALHO"] = str(_SESSAO / "trabalho")
 # registro de erros dos testes fica numa pasta temporária, nunca no registro real do usuário
 os.environ["OPENFRIM_ERROS"] = str(_SESSAO / "erros")
+# erros-44: assinatura com senha e preferências do detalhamento numa pasta da sessão — os testes nunca leem (nem
+# tentam abrir) a assinatura real do usuário nem os textos padrão do carimbo dele
+os.environ["OPENFRIM_ASSINATURA"] = str(_SESSAO / "assinatura")
+os.environ["OPENFRIM_DETALHE_PREFS"] = str(_SESSAO / "detalhamento.json")
 for _p in ("trabalho", "erros"):
     (_SESSAO / _p).mkdir()
 
