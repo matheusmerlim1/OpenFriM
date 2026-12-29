@@ -92,6 +92,8 @@ def menu_cena(ed, glob=None, p=None) -> QMenu:
             _add(m, rot, lambda: acoes.duplo(ed, it))
         if it.tipo == "chamada" and it.dados.get("vista"):
             _add(m, "Raio do detalhe", lambda: _raio(ed, it))
+        if it.tipo == "chamada" and it.dados.get("tipo") == "solda":
+            _add(m, "Solda em todo o contorno", lambda: acoes.contorno_solda(ed, it.g.id))
         if it.tipo != "campo":
             _add(m, "Apagar", lambda: acoes.ocultar(ed, [it]))
     elif sel and tipos <= {"cota", "balao", "nota", "vista", "chamada"}:

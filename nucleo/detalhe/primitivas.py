@@ -98,6 +98,13 @@ def prims_balao(b: dict) -> list:
     return out + [("c", x, y, r, MEDIA), ("t", x, y, B.H_TXT, num, "cm", 0.0)]
 
 
+def _nota(nt: dict) -> list:
+    if nt.get("gerais"):                               # bloco de notas gerais: título + linhas
+        from nucleo.detalhe.anotacoes import prims_gerais
+        return prims_gerais(nt.get("texto", ""))
+    return prims_nota(nt.get("texto", ""))
+
+
 def prims_nota(texto: str, h: float = 3.5) -> list:
     return [("t", 0.0, -k * h * 1.5, h, s, "eb", 0.0) for k, s in enumerate(str(texto).split("\n"))]
 
@@ -282,7 +289,7 @@ def grupos(des, k: int) -> list[Grupo]:
     for nt in fo.notas:
         p = nt.get("pos") or (50.0, 50.0)
         out.append(Grupo("nota:" + str(nt.get("id")), "TEXTO", (float(p[0]), float(p[1])),
-                         prims_nota(nt.get("texto", "")), "nota", dados=dict(nt)))
+                         _nota(nt), "nota", dados=dict(nt)))
     return out
 
 

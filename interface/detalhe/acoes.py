@@ -97,7 +97,7 @@ def nova_chamada(ed, folha: str, tipo: str, ponta, texto: str = "", cor: str | N
     Detalhe com a vista do clique (vista): ligado a ela, com a vista ampliada "DETALHE X" (nucleo/detalhe/
     ampliado); a letra é a próxima livre (A, B…), como no SOLIDWORKS."""
     from nucleo.detalhe import chamadas as CH
-    if tipo == "nota" and not str(texto).strip():
+    if tipo in ("nota", "solda") and not str(texto).strip():
         return
 
     def f(e):
@@ -114,7 +114,28 @@ def nova_chamada(ed, folha: str, tipo: str, ponta, texto: str = "", cor: str | N
         if cor:
             c["cor"] = cor
         e["chamadas"].append(c)
-    ed.editar(I.t("Chamada de detalhe") if tipo == "detalhe" else I.t("Nota com chamada"), f)
+    ed.editar(I.t({"detalhe": "Chamada de detalhe", "solda": "Símbolo de solda"}.get(tipo, "Nota com chamada")), f)
+
+
+def contorno_solda(ed, cid: str):
+    """Liga/desliga a solda em todo o contorno (círculo na quebra da linha) do símbolo de solda."""
+    def f(e):
+        c = _chamada(e, cid)
+        if c is not None:
+            c["contorno"] = not c.get("contorno")
+    ed.editar(I.t("Solda em todo o contorno"), f)
+
+
+def notas_gerais(ed, folha: str):
+    """Bloco NOTAS GERAIS na folha (texto padrão genérico, acima do carimbo); se já há um, só o seleciona."""
+    from nucleo.detalhe import anotacoes as AN
+    fo = next((f for f in ed.des.folhas if f.id == str(folha)), ed.des.folhas[ed.k])
+    if any(n.get("gerais") for n in fo.notas):
+        return
+    t = AN.texto_padrao()
+    pos = AN.lugar_gerais(fo, t)
+    ed.editar(I.t("Notas gerais"), lambda e: e["notas"].append(
+        {"id": _id_nota(e), "folha": str(folha), "pos": [float(pos[0]), float(pos[1])], "texto": t, "gerais": True}))
 
 
 def novo_corte(ed, folha: str, vista, a, b):
@@ -305,14 +326,16 @@ def duplo(ed, it):
         if t is not None:
             texto_cota(ed, d["id"], "" if t.strip() == d.get("auto") else t)
     elif it.tipo == "nota":
-        t = ed.texto(I.t("Nota"), I.t("Texto (vazio = apagar)"), d.get("texto", ""))
+        t = ed.texto(I.t("Notas gerais") if d.get("gerais") else I.t("Nota"), I.t("Texto (vazio = apagar)"),
+                     d.get("texto", ""))
         if t is not None:
             texto_nota(ed, it.g.id, t)
     elif it.tipo == "chamada":
         det = d.get("tipo") == "detalhe"
-        t = ed.texto(I.t("Chamada de detalhe") if det else I.t("Nota com chamada"),
-                     I.t("Número do detalhe") if det else I.t("Texto (vazio = apagar)"),
-                     str(d.get("numero") if det else d.get("texto", "")))
+        sol = d.get("tipo") == "solda"
+        t = ed.texto(I.t("Chamada de detalhe") if det else I.t("Símbolo de solda") if sol else I.t("Nota com chamada"),
+                     I.t("Número do detalhe") if det else I.t("Dimensão do filete (mm; vazio = apagar)") if sol
+                     else I.t("Texto (vazio = apagar)"), str(d.get("numero") if det else d.get("texto", "")))
         if t is not None:
             texto_chamada(ed, it.g.id, t)
     elif it.tipo == "vista":

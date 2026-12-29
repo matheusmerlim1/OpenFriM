@@ -206,7 +206,22 @@
   "Ocultas tracejadas": "Hidden lines dashed",
   "O trecho de barra atrás de outra sai fino e tracejado (\"Linhas ocultas visíveis\")": "The part of a member behind another is drawn thin and dashed (\"Hidden lines visible\")",
   "Todas visíveis": "All visible",
-  "Tudo desenhado, sem esconder nada (como antes)": "Everything drawn, nothing hidden (as before)"
+  "Tudo desenhado, sem esconder nada (como antes)": "Everything drawn, nothing hidden (as before)",
+  "Símbolo de solda": "Weld symbol",
+  "Solda em todo o contorno": "Weld all around",
+  "Notas gerais": "General notes",
+  "NOTAS GERAIS": "GENERAL NOTES",
+  "Dimensão do filete (mm)": "Fillet size (mm)",
+  "Dimensão do filete (mm; vazio = apagar)": "Fillet size (mm; empty = delete)",
+  "Símbolo de solda: clique na junta para onde a seta aponta (Esc sai)": "Weld symbol: click the joint the arrow points to (Esc exits)",
+  "Bloco NOTAS GERAIS acima do carimbo, com um texto padrão genérico (duplo clique edita; arraste para mover)": "GENERAL NOTES block above the title block, with a generic default text (double-click edits; drag to move)",
+  "Símbolo de solda de filete: clique na junta (a seta aponta) e escreva a dimensão (perna, mm) — arraste a linha de referência; duplo clique edita; clique direito: todo o contorno": "Fillet weld symbol: click the joint (the arrow points to it) and type the size (leg, mm) — drag the reference line; double-click edits; right-click: all around",
+  "Dimensões em milímetros, exceto onde indicado.": "Dimensions in millimeters unless otherwise noted.",
+  "Elevações (EL) em milímetros.": "Elevations (EL) in millimeters.",
+  "Material dos perfis conforme a lista de material.": "Profile material as per the bill of materials.",
+  "Soldas de filete contínuas, com a perna indicada no símbolo.": "Continuous fillet welds, with the leg shown in the symbol.",
+  "Remover rebarbas e cantos vivos.": "Remove burrs and sharp edges.",
+  "Acabamento e pintura conforme a especificação do projeto.": "Finish and painting as per the project specification."
  },
  "modelos": {
   "Detalhamento salvo em DXF: {}": "Detailing saved as DXF: {0}",

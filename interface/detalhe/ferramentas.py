@@ -11,7 +11,8 @@
     ocultar_barras   — clique nas barras de uma vista para escondê-las nela
     detalhe          — Chamada de detalhe: clique no que se detalha (círculo + símbolo com o nº do detalhe)
     chamada          — Nota com chamada: clique onde a seta aponta e escreva o texto (arg = cor, ex. vermelha)
-    corte            — Vista em corte: 2 cliques na vista ortogonal (linha horizontal/vertical; setas à esquerda)"""
+    corte            — Vista em corte: 2 cliques na vista ortogonal (linha horizontal/vertical; setas à esquerda)
+    solda            — Símbolo de solda: clique na junta (a seta aponta) e escreva a dimensão do filete"""
 from __future__ import annotations
 
 import numpy as np
@@ -34,7 +35,8 @@ AJUDA = {"balao": "Balão: clique numa barra de uma vista (Esc sai)",
          "ocultar_barras": "Ocultar barras: clique nas barras da vista (Esc sai)",
          "detalhe": "Chamada de detalhe: clique no que vai ser detalhado (Esc sai)",
          "chamada": "Nota com chamada: clique onde a seta aponta (Esc sai)",
-         "corte": "Vista em corte: clique o início e o fim da linha de corte numa vista ortogonal (Esc sai)"}
+         "corte": "Vista em corte: clique o início e o fim da linha de corte numa vista ortogonal (Esc sai)",
+         "solda": "Símbolo de solda: clique na junta para onde a seta aponta (Esc sai)"}
 
 
 class Ferramentas:
@@ -100,6 +102,10 @@ class Ferramentas:
             t = ed.texto(I.t("Nota com chamada"), I.t("Texto da nota"), "")
             if t:
                 acoes.nova_chamada(ed, self.folha.id, "nota", (x, y), t, self.arg)
+        elif a == "solda":
+            t = ed.texto(I.t("Símbolo de solda"), I.t("Dimensão do filete (mm)"), "5")
+            if t and t.strip():
+                acoes.nova_chamada(ed, self.folha.id, "solda", (x, y), t.strip())
 
     def _corte(self, x, y):
         """1º clique: início (numa vista); 2º: fim — a linha fica horizontal ou vertical (a maior direção)."""

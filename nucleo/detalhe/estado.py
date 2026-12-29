@@ -15,8 +15,9 @@ atualizam e as edições continuam valendo para o que ainda existe (cotas pelo i
     cotas          — {id: {"lado": afastamento (mm), "texto": texto escrito, "oculta": bool}}
     baloes         — {chave do item: {"pos": [x, y] relativo à vista, "oculto": bool}}
     baloes_usuario — [{"id", "vista", "barra", "pos", "ponta"}] balões colocados clicando numa barra
-    notas          — [{"id", "folha" (id da folha), "pos", "texto"}]
-    chamadas       — [{"id", "folha", "tipo" (detalhe | nota), "ponta", "pos", "texto", "numero", "cor"}]
+    notas          — [{"id", "folha" (id da folha), "pos", "texto", "gerais": bloco NOTAS GERAIS}]
+    chamadas       — [{"id", "folha", "tipo" (detalhe | nota | corte | solda), "ponta", "pos", "texto", "numero",
+                     "cor", "contorno"}]
                      (nucleo/detalhe/chamadas)
     opcoes         — {"cores": perfis coloridos por família, "rotulos": item e comprimento nas barras do pórtico,
                       "eixo": lista com o comprimento entre nós (sem: o de corte, nucleo/detalhe/comprimento_corte),

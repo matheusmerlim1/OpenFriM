@@ -206,7 +206,22 @@
   "Ocultas tracejadas": "Líneas ocultas discontinuas",
   "O trecho de barra atrás de outra sai fino e tracejado (\"Linhas ocultas visíveis\")": "El tramo de barra detrás de otra sale fino y discontinuo (\"Líneas ocultas visibles\")",
   "Todas visíveis": "Todas visibles",
-  "Tudo desenhado, sem esconder nada (como antes)": "Todo dibujado, sin ocultar nada (como antes)"
+  "Tudo desenhado, sem esconder nada (como antes)": "Todo dibujado, sin ocultar nada (como antes)",
+  "Símbolo de solda": "Símbolo de soldadura",
+  "Solda em todo o contorno": "Soldadura en todo el contorno",
+  "Notas gerais": "Notas generales",
+  "NOTAS GERAIS": "NOTAS GENERALES",
+  "Dimensão do filete (mm)": "Dimensión del filete (mm)",
+  "Dimensão do filete (mm; vazio = apagar)": "Dimensión del filete (mm; vacío = borrar)",
+  "Símbolo de solda: clique na junta para onde a seta aponta (Esc sai)": "Símbolo de soldadura: haga clic en la junta a la que apunta la flecha (Esc sale)",
+  "Bloco NOTAS GERAIS acima do carimbo, com um texto padrão genérico (duplo clique edita; arraste para mover)": "Bloque NOTAS GENERALES sobre el rótulo, con un texto estándar genérico (doble clic edita; arrastre para mover)",
+  "Símbolo de solda de filete: clique na junta (a seta aponta) e escreva a dimensão (perna, mm) — arraste a linha de referência; duplo clique edita; clique direito: todo o contorno": "Símbolo de soldadura de filete: haga clic en la junta (la flecha apunta) y escriba la dimensión (cateto, mm) — arrastre la línea de referencia; doble clic edita; clic derecho: todo el contorno",
+  "Dimensões em milímetros, exceto onde indicado.": "Dimensiones en milímetros, salvo indicación.",
+  "Elevações (EL) em milímetros.": "Elevaciones (EL) en milímetros.",
+  "Material dos perfis conforme a lista de material.": "Material de los perfiles según la lista de materiales.",
+  "Soldas de filete contínuas, com a perna indicada no símbolo.": "Soldaduras de filete continuas, con el cateto indicado en el símbolo.",
+  "Remover rebarbas e cantos vivos.": "Eliminar rebabas y aristas vivas.",
+  "Acabamento e pintura conforme a especificação do projeto.": "Acabado y pintura según la especificación del proyecto."
  },
  "modelos": {
   "Detalhamento salvo em DXF: {}": "Detallado guardado en DXF: {0}",

@@ -6,12 +6,14 @@ tem o círculo preso à vista-mãe e a vista ampliada "DETALHE X" (nucleo/detalh
               "raio") e, ligado a ele, o símbolo com o número do detalhe (círculo com o nº)
     nota    — nota com chamada (leader): seta na ponta, linha até o texto, com um trecho horizontal antes dele;
               cor "#c62828" = vermelha (observações de revisão), None = preta
+    solda   — símbolo de solda de filete (nucleo/detalhe/anotacoes): seta na junta, linha de referência, triângulo
+              e a dimensão ("texto"); "contorno" = solda em todo o contorno
 Arrastar move o símbolo/texto (a ponta fica); duplo clique edita o texto ou o número; Delete apaga."""
 from __future__ import annotations
 
 import math
 
-TIPOS = ("detalhe", "nota", "corte")
+TIPOS = ("detalhe", "nota", "corte", "solda")
 R_SIMBOLO = 5.0
 H_NUM = 3.5
 H_TXT = 3.0
@@ -65,6 +67,9 @@ def prims(c: dict) -> list:
     from nucleo.detalhe.primitivas import FINA, MEDIA, _seta
     if c.get("tipo") == "corte":                       # linha de corte: as primitivas vêm de nucleo/detalhe/corte
         return list(c.get("_prims") or [])
+    if c.get("tipo") == "solda":                       # símbolo de solda: nucleo/detalhe/anotacoes
+        from nucleo.detalhe.anotacoes import prims_solda
+        return prims_solda(c)
     px, py = (float(v) for v in c.get("ponta") or (0.0, 0.0))
     x, y = (float(v) for v in c.get("pos") or (px + 15.0, py + 10.0))
     if c.get("tipo") == "detalhe":

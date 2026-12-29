@@ -1,0 +1,78 @@
+"""Anotações de fabricação da folha: símbolo de solda simples e bloco de notas gerais (vão à tela, ao PDF e ao DXF).
+
+Símbolo de solda (chamada tipo "solda", nucleo/detalhe/chamadas): seta na ponta (a junta), linha de chamada até a
+linha de referência horizontal e, embaixo dela (lado da seta), o triângulo do filete com a dimensão (perna, mm) à
+esquerda — como o símbolo básico de filete da AWS A2.4 / ISO 2553. {"texto": dimensão, "contorno": bool (círculo
+de solda em todo o contorno na quebra da linha)}. Arrastar move a linha de referência (a seta fica); duplo clique
+edita a dimensão.
+
+Notas gerais (nota com "gerais": True): título "NOTAS GERAIS" e o texto (linhas numeradas, editável); o texto
+padrão é genérico (unidades, material pela lista, filetes, acabamento) — cada projeto ajusta o seu."""
+from __future__ import annotations
+
+from nucleo import idioma as I
+
+REF = 14.0                  # mm do papel: linha de referência
+TRI = 3.0                   # perna do triângulo do filete
+H_DIM = 2.5
+R_CONTORNO = 1.5
+H_TIT = 3.5
+H_NOTA = 2.5
+NOTAS_PADRAO = ("Dimensões em milímetros, exceto onde indicado.",
+                "Elevações (EL) em milímetros.",
+                "Material dos perfis conforme a lista de material.",
+                "Soldas de filete contínuas, com a perna indicada no símbolo.",
+                "Remover rebarbas e cantos vivos.",
+                "Acabamento e pintura conforme a especificação do projeto.")
+
+
+def texto_padrao() -> str:
+    return "\n".join(f"{k}. {I.t(t)}" for k, t in enumerate(NOTAS_PADRAO, 1))
+
+
+def prims_solda(c: dict) -> list:
+    """Primitivas do símbolo de solda no papel (absolutas)."""
+    from nucleo.detalhe.primitivas import FINA, MEDIA, _seta
+    px, py = (float(v) for v in c.get("ponta") or (0.0, 0.0))
+    x, y = (float(v) for v in c.get("pos") or (px + 12.0, py + 12.0))
+    s = 1.0 if x >= px else -1.0
+    out = [("l", px, py, x, y, FINA), _seta(px, py, px - x, py - y), ("l", x, y, x + s * REF, y, MEDIA)]
+    a = x + s * REF * 0.5                                  # perna vertical do triângulo no meio da referência
+    out.append(("p", [(a, y), (a, y - TRI), (a + s * TRI, y)], False))
+    dim = str(c.get("texto") or "").strip()
+    if dim:
+        out.append(("t", a - s * 0.8, y - TRI / 2, H_DIM, dim, "dm" if s > 0 else "em", 0.0))
+    if c.get("contorno"):
+        out.append(("c", x, y, R_CONTORNO, FINA))
+    return out
+
+
+def largura_texto(t: str, h: float) -> float:
+    return 0.6 * h * len(t)
+
+
+def prims_gerais(texto: str) -> list:
+    """Título e linhas das notas gerais, relativos ao canto de cima à esquerda (âncora da nota)."""
+    out = [("t", 0.0, 0.0, H_TIT, I.t("NOTAS GERAIS"), "eb", 0.0)]
+    for k, s in enumerate(str(texto).split("\n"), 1):
+        out.append(("t", 0.0, -H_TIT * 0.6 - k * H_NOTA * 1.6, H_NOTA, s, "eb", 0.0))
+    return out
+
+
+def tamanho_gerais(texto: str) -> tuple[float, float]:
+    """(largura, altura) aproximadas do bloco, mm do papel."""
+    ls = str(texto).split("\n")
+    w = max([largura_texto(I.t("NOTAS GERAIS"), H_TIT)] + [largura_texto(s, H_NOTA) for s in ls])
+    return w, H_TIT + H_TIT * 0.6 + len(ls) * H_NOTA * 1.6
+
+
+def lugar_gerais(fo, texto: str) -> tuple[float, float]:
+    """Âncora padrão do bloco: acima do carimbo, alinhado à esquerda dele, sem sair da moldura."""
+    from nucleo.detalhe import formatos as F
+    c = F.carimbo(fo.formato, getattr(fo, "modelo", None))
+    r = F.moldura(fo.formato, getattr(fo, "modelo", None))
+    w, h = tamanho_gerais(texto)
+    x = min(c.x + 2.0, r.x2 - w - 2.0)
+    y = min(c.y2 + 4.0 + h - H_TIT, r.y2 - H_TIT - 2.0)
+    return max(r.x + 2.0, x), y
+

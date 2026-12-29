@@ -5,8 +5,8 @@ direita:
     Folha     — Folha de conjunto (gera/atualiza do modelo), Gerar automático, Nova folha ▾ (em branco, prancha
                 geral), Tamanho da folha ▾, Modelo de folha ▾ (padrão, abrir .json/.dxf/.slddrt/.drwdot, salvar)
     Vistas    — Inserir vista ▾ (paleta), Vista projetada, Ocultar barras, Cores por perfil, Rótulos das barras
-    Anotação  — Cota inteligente ▾ (angular, cadeia, linha de base), Balão, Nota, Chamada de detalhe, Nota com
-                chamada ▾ (vermelha)
+    Anotação  — Cota inteligente ▾ (angular, cadeia, linha de base), Balão, Nota ▾ (notas gerais), Chamada de
+                detalhe, Vista em corte, Símbolo de solda, Nota com chamada ▾ (vermelha)
     Editar    — Desfazer/Refazer na folha (Ctrl+Z/Ctrl+Y na folha), Apagar da folha, Mostrar ocultos
     Exportar  — Exportar PDF, Exportar DXF"""
 from __future__ import annotations
@@ -27,7 +27,7 @@ GRUPOS = {
     "Vistas": ("Inserir vista", "Vista projetada", "Ocultar barras", "Cores por perfil", "Rótulos das barras",
                "Comprimento no eixo", "Linhas ocultas"),
     "Anotação": ("Cota inteligente", "Balão", "Nota", "Chamada de detalhe", "Vista em corte",
-                  "Nota com chamada"),
+                  "Símbolo de solda", "Nota com chamada"),
     "Editar": ("Desfazer na folha", "Refazer na folha", "Apagar da folha", "Mostrar ocultos"),
     "Exportar": ("Exportar PDF", "Exportar DXF"),
 }
@@ -138,6 +138,10 @@ def _autobalao(ed):
     ed.pilha.endMacro()
 
 
+def _notas_gerais(ed):
+    acoes.notas_gerais(ed, ed.des.folhas[ed.k].id)
+
+
 def _ferr(j, nome, arg=None):
     return lambda: _no_editor(j, lambda ed: ed.ferramentas.ativar(nome, arg))
 
@@ -222,7 +226,10 @@ def aba_detalhamento(j, cm, c):
                 "Autobalão: um balão por item da lista de corte na vista selecionada (todas as vistas da folha, "
                 "se nenhuma estiver selecionada)")])
     p.grande(c("cota", "Nota", _ferr(j, "nota"),
-               "Nota de texto: clique onde ela vai e escreva (duplo clique edita; arraste para mover)"))
+               "Nota de texto: clique onde ela vai e escreva (duplo clique edita; arraste para mover)"),
+             [c("cota", "Notas gerais", lambda: _no_editor(j, _notas_gerais),
+                "Bloco NOTAS GERAIS acima do carimbo, com um texto padrão genérico (duplo clique edita; arraste "
+                "para mover)")])
     p.coluna([c("cota", "Chamada de detalhe", _ferr(j, "detalhe"),
                 "Chamada de detalhe: clique no que vai ser detalhado numa vista — círculo em volta, o símbolo com a "
                 "letra e a vista ampliada DETALHE A num lugar livre (arraste a vista ou o símbolo; duplo clique troca "
@@ -230,7 +237,10 @@ def aba_detalhamento(j, cm, c):
               c("cota", "Vista em corte", _ferr(j, "corte"),
                 "Vista em corte: clique o início e o fim da linha de corte numa vista ortogonal (horizontal ou "
                 "vertical) — a vista CORTE A-A olha para o lado das setas (à esquerda do traço; desenhe ao contrário "
-                "para inverter) e mostra só o que está além do plano")])
+                "para inverter) e mostra só o que está além do plano"),
+              c("cota", "Símbolo de solda", _ferr(j, "solda"),
+                "Símbolo de solda de filete: clique na junta (a seta aponta) e escreva a dimensão (perna, mm) — "
+                "arraste a linha de referência; duplo clique edita; clique direito: todo o contorno")])
     p.grande(c("cota", "Nota com chamada", _ferr(j, "chamada"),
                "Nota com seta: clique onde a seta aponta e escreva o texto (arraste o texto; duplo clique edita)"),
              [c("cota", "Nota com chamada vermelha", _ferr(j, "chamada", "#c62828"),
