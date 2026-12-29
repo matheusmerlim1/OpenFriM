@@ -167,6 +167,8 @@ def _cargas(velho, novo, cas: Casamento, tol: float, av: list[str]) -> int:
         q.nos, q.barras, q.pontos, q.recalques, q.deformacoes, q.areas = [], [], [], [], [], []
         q.momentos = []
         q.curvaturas = [(cas.barra[f][0], a2, a3) for f, a2, a3 in getattr(p, "curvaturas", []) if f in cas.barra]
+        q.distorcoes = [(cas.barra[c[0]][0], *c[1:]) for c in getattr(p, "distorcoes", []) if c[0] in cas.barra]
+        q.curvaturas_var = [(cas.barra[c[0]][0], *c[1:]) for c in getattr(p, "curvaturas_var", []) if c[0] in cas.barra]
         for j, F in p.nos:
             if j in cas.no:
                 q.nos.append((cas.no[j], F.copy()))

@@ -44,7 +44,7 @@ def test_recalque_em_sistema_nomeado(of):
 
 
 def _so(nos: set, barras: set) -> dict:
-    """SAP só com os nós/barras escolhidos (as outras deformações impostas — Strain12/13, Curvature1 — seguem fora)."""
+    """SAP só com os nós/barras escolhidos (Strain12/13 e Curvature1: test_erros47_distorcao)."""
     return {g: {k: v for k, v in SAP[g].items() if k.split("|")[1].split(".")[0] in (barras if g == "pontas" else nos)}
             for g in ("reacoes", "desloc", "pontas")}
 
@@ -52,7 +52,6 @@ def _so(nos: set, barras: set) -> dict:
 def test_curvaturas_2_e_3(of):
     """Curvature2/Curvature3 (antes ignoradas com aviso): barras 6 e 7 (nós 11–14)."""
     assert not any("Curvature2" in a or "Curvature3" in a for a in of["avisos"])
-    assert any("Curvature1" in a for a in of["avisos"])
     sap = _so({"11", "12", "13", "14"}, {"6", "7"})
     assert abs(sap["reacoes"]["CS|13"][4]) > 10 and len(sap["pontas"]) == 4
     _confere(of, "CS", sap=sap)

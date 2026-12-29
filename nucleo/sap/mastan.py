@@ -280,7 +280,8 @@ def montar_mastan(m: ModeloSAP, combo: str, trecho_max: float = 500.0, dam: bool
                              props_trecho(m.secoes, s, L, cortes[k], cortes[k + 1])) for k in range(ult + 1)]
         for k in range(ult + 1):
             lig_i, lig_j = lig_i0 if k == k0 else Ligacao(), lig_j0 if k == k1 else Ligacao()
-            sec_k = OB.secao_rigida(mod, sec_b, maior.Izz * rigido_fator, maior.Zzz * rigido_fator) if k in rig \
+            # erros-47: trecho rígido do offset com a rigidez do link (30× a maior barra cedia: com carga 0,2 % fora)
+            sec_k = OB.secao_rigida(mod, sec_b, maior.Izz * f_link, maior.Zzz * f_link) if k in rig \
                 else secs[k] if s.get("np") else sec_b
             mod.barras.append(Barra(len(mod.barras) + 1, nos_b[k], nos_b[k + 1], sec_k, mat_b, beta=beta,
                                     lig_i=lig_i, lig_j=lig_j))

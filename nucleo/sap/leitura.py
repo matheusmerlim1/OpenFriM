@@ -267,23 +267,10 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
             aviso("recalque em grau de liberdade sem apoio ignorado (no SAP2000 ele só age em apoio ou mola)")
         if np.any(U):
             m.padroes[r["LoadPat"]].recalques.append((j, U))
-    from nucleo.sap.temperatura_sap import fator_padrao as _fjp        # erros-39: com joint pattern (média)
     from nucleo.sap.pressao_area import padroes_nos
+    from nucleo.sap.strain_sap import ler as _ler_strain     # FRAME LOADS - STRAIN (erros-39/46/47)
     jp = padroes_nos(T, rj)
-    for r in T.get("FRAME LOADS - STRAIN", []):
-        comp = str(r.get("Component", "Strain11"))
-        f = rf(r["Frame"])
-        if comp in ("Curvature2", "Curvature3") and str(r.get("JtPattern", "None")) in ("None", ""):
-            # erros-46 (SAP2000 26, bateria_sap_erros46): Curvature3 = −a2 e Curvature2 = −a3 do gradiente (α·∇T)
-            k = -float(r.get("Curvature", 0.0) or 0.0) / fL
-            if k:
-                m.padroes[r["LoadPat"]].curvaturas.append((f, k, 0.0) if comp == "Curvature3" else (f, 0.0, k))
-            continue
-        if comp != "Strain11":
-            aviso(f"deformação imposta '{comp}' ignorada (só a axial, Strain11, e as curvaturas 2/3 sem joint pattern "
-                  "são lidas)")
-            continue
-        m.padroes[r["LoadPat"]].deformacoes.append((f, float(r.get("Strain", 0.0) or 0.0) * _fjp(m, jp, f, r)))
+    _ler_strain(m, T, rf, jp, fL, aviso)
     from nucleo.sap.temperatura_sap import ler as _ler_temperatura      # ΔT uniforme → α·ΔT (erros-15)
     _ler_temperatura(m, T, rf, aviso, fL, jp)
     from nucleo.sap.limites_barra import ler as _ler_limites    # erros-42: só tração/compressão (caso não linear)

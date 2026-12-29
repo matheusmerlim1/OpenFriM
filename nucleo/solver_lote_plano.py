@@ -48,8 +48,12 @@ def gradiente_fora_do_plano(mod: Modelo, temp=None) -> bool:
     engastado e travado em Y no topo, M2 5,34 kN·m na base e ~0 no topo, V3 1,33 kN; antes 3,57 kN·m nas duas
     pontas e reação M1 no topo, onde R1 é livre)."""
     from .solver import eixos_locais
-    T = np.asarray([b.temperatura for b in mod.barras] if temp is None else temp, float).reshape(-1, 4)
-    ay, az = T[:, 1] * T[:, 3], T[:, 2] * T[:, 3]
+    from .temperatura_barra import matriz
+    T = matriz([b.temperatura for b in mod.barras] if temp is None else temp)
+    if T[:, 6].any():                            # torção imposta (erros-47): giro em torno do eixo, sempre fora
+        return True
+    ay = np.abs(T[:, 1] * T[:, 3]) + np.abs(T[:, 4])           # distorção γy'/γz': no plano da curvatura a_y/a_z
+    az = np.abs(T[:, 2] * T[:, 3]) + np.abs(T[:, 5])
     tol = 1e-9 * max(float(np.abs(ay).max(initial=0.0)), float(np.abs(az).max(initial=0.0)))   # resto do giro
     for k in np.flatnonzero((np.abs(ay) > tol) | (np.abs(az) > tol)):
         b = mod.barras[k]

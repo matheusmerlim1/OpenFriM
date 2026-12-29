@@ -27,6 +27,9 @@
  "formatos": [
   "nucleo/chumbadores_s2k.py",
   "nucleo/concreto/s2k.py",
+  "nucleo/leitor_s2k.py",
+  "nucleo/sap/curvatura_linear.py",
+  "nucleo/sap/strain_sap.py",
   "nucleo/edicao/exportar_sap.py",
   "nucleo/normas/sobrescritas.py",
   "nucleo/edicao/exportar_sap_tabelas.py",

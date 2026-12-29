@@ -75,7 +75,7 @@ def nao_suportado(mod: Modelo) -> list[str]:
                 if k != 0 and not np.isinf(k):
                     faltas.append(f"ligação semirrígida (barra {b.id})")
                     break
-        if any(b.temperatura[:3]) and b.temperatura[3]:
+        if (any(b.temperatura[:3]) and b.temperatura[3]) or any(b.temperatura[4:]):
             faltas.append(f"temperatura (barra {b.id})")
     return list(dict.fromkeys(faltas))
 

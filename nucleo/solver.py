@@ -179,6 +179,9 @@ def dados_barra(mod: Modelo, b: Barra):
         from .temperatura_barra import fef as _fef_temp
         f = f + _fef_temp(t, m.E, s.A, s.Izz, s.Iyy)
     k, f = _condensa_ponta(b, k, f)
+    if any(t[4:]):                                 # distorção/torção imposta (erros-47): −k_condensada·d₀
+        from .temperatura_barra import arrays, d0
+        f = f - k @ d0(arrays([t]), L)[0]
     return k, f, T, L
 
 

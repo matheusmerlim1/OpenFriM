@@ -38,6 +38,7 @@ def cargas_da_combinacao(m, casos: list, cache: dict | None = None, barras: bool
     recalques: dict[int, np.ndarray] = {}
     deformacoes: dict[int, float] = {}
     curvaturas: dict = {}                        # barra → α·∇T global (eixos do SAP2000), 1/mm
+    distorcoes: dict = {}                        # barra → (γ·direção, κ1·e1, e1) globais (erros-47)
     peso = 0.0
     for caso, fc in casos:
         p = _padrao(m, caso, cache)
@@ -58,6 +59,10 @@ def cargas_da_combinacao(m, casos: list, cache: dict | None = None, barras: bool
         for f, a2, a3 in getattr(p, "curvaturas", []):           # gradiente de temperatura (erros-16)
             _, e2, e3 = m.eixos_sap(f)
             curvaturas[f] = curvaturas.get(f, 0.0) + fc * (a2 * e2 + a3 * e3)
+        for f, g2, g3, k1 in getattr(p, "distorcoes", []):        # distorção/torção imposta (erros-47)
+            e1, e2, e3 = m.eixos_sap(f)
+            v = distorcoes.get(f, np.zeros(9))
+            distorcoes[f] = np.r_[v[:6] + fc * np.r_[g2 * e2 + g3 * e3, k1 * e1], e1]
     cargas_casca = (_cargas_area_analise(m, casos, cargas_barra, nodais, peso_padrao=lambda c: padrao(m, c))
                     if barras else {})
     if peso and barras:
@@ -70,10 +75,16 @@ def cargas_da_combinacao(m, casos: list, cache: dict | None = None, barras: bool
             nodais[j] = nodais.get(j, np.zeros(6)) + np.r_[peso * w * GRAVIDADE, 0.0, 0.0, 0.0]
     return {"barra": cargas_barra if barras else None, "pontuais": pontuais, "momentos": momentos, "nodais": nodais,
             "recalques": recalques, "deformacoes": deformacoes,
-            "curvaturas": curvaturas, "casca": cargas_casca, "casos": list(casos),
+            "curvaturas": curvaturas, "distorcoes": distorcoes, "casca": cargas_casca, "casos": list(casos),
             "casca_temp": _temp_areas(m, casos) if barras else {},         # α·ΔT por área (erros-35)
             "peso": peso, "pesos": _pesos_barras(m, cache) if peso and not barras else [],
-            "momentos_dist": _momentos_dist(m, casos, lambda c: _padrao(m, c, cache))}   # erros-38
+            "momentos_dist": _momentos_dist(m, casos, lambda c: _padrao(m, c, cache)),   # erros-38
+            "curv_var": _curv_var(m, casos, lambda c: _padrao(m, c, cache))}             # erros-47
+
+
+def _curv_var(m, casos, padrao) -> dict:
+    from nucleo.sap.curvatura_linear import da_combinacao
+    return da_combinacao(m, casos, padrao)
 
 
 def _momentos_dist(m, casos, padrao) -> dict:
@@ -220,6 +231,12 @@ def temperatura(cg: dict, f: int, R: np.ndarray | None = None) -> tuple:
     nos eixos do elemento (R): grad y' = a·y', grad z' = a·z'."""
     e = cg["deformacoes"].get(f)
     a = cg.get("curvaturas", {}).get(f)
+    d = cg.get("distorcoes", {}).get(f)
+    if d is not None and R is not None:          # erros-47: + (γy', γz', κx') — sentido da barra no elemento (sg)
+        t0 = temperatura(dict(cg, distorcoes={}), f, R)
+        sg = 1.0 if (R @ (SAP_PARA_MASTAN @ d[6:]))[0] >= 0 else -1.0
+        g, k = sg * (R @ (SAP_PARA_MASTAN @ d[:3])), sg * (R @ (SAP_PARA_MASTAN @ d[3:6]))
+        return (t0[0], t0[1], t0[2], 1.0, float(g[1]), float(g[2]), float(k[0]))
     if a is not None and R is not None:
         loc = R @ (SAP_PARA_MASTAN @ a)
         return (e or 0.0, float(loc[1]), float(loc[2]), 1.0)
@@ -229,12 +246,13 @@ def temperatura(cg: dict, f: int, R: np.ndarray | None = None) -> tuple:
 def aplicar_barra(mod, f: int, ids: list, R: np.ndarray, cortes: list, nos_b: list, cg: dict) -> None:
     """Carga de cada trecho, deformação imposta e forças pontuais (nó do corte mais próximo) da barra f."""
     lst = cg["barra"].get(f, [])
-    tp = temperatura(cg, f, R)
+    from nucleo.sap.curvatura_linear import rigidos, temperaturas
+    tps = temperaturas(cg, f, R, cortes, len(ids), temperatura(cg, f, R), rigidos(mod, ids))   # erros-47
     for k, e in enumerate(ids):
         b = mod.barras[e - 1]
         b.carga_unif = carga_trecho(lst, R, cortes[k], cortes[k + 1])
         b.carga_var = variacao_trecho(lst, R, cortes[k], cortes[k + 1]) if lst else (0.0, 0.0, 0.0)
-        b.temperatura = tp
+        b.temperatura = tps[k]
     aplicar_pontuais(mod, f, cortes, nos_b, cg)
 
 

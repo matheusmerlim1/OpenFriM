@@ -311,7 +311,8 @@ def _cargas(mc, f, x, J, P3, e1, L, Lj=None) -> None:
             for kk, w in ((k, 1 - r), (k + 1, r)):
                 for i in face:
                     novas.append(forca(kk, i, d * cp.P * w / len(face)))
-        if any(c[0] == f for c in list(p.deformacoes) + list(getattr(p, "curvaturas", []))):
+        if any(c[0] == f for c in list(p.deformacoes) + list(getattr(p, "curvaturas", []))
+               + list(getattr(p, "distorcoes", []))):
             mc.avisos_casca.append(f"Cascas: padrão {nome}: deformação/temperatura na barra {f} não entra nas cascas")
         p.barras = [c for c in p.barras if c.barra != f]
         p.pontos = [c for c in p.pontos if c.barra != f]
@@ -321,6 +322,9 @@ def _cargas(mc, f, x, J, P3, e1, L, Lj=None) -> None:
         p.deformacoes = [c for c in p.deformacoes if c[0] != f]
         if hasattr(p, "curvaturas"):
             p.curvaturas = [c for c in p.curvaturas if c[0] != f]
+        if hasattr(p, "distorcoes"):
+            p.distorcoes = [c for c in p.distorcoes if c[0] != f]
+            p.curvaturas_var = [c for c in p.curvaturas_var if c[0] != f]
         p.nos = list(p.nos) + novas
 
 
