@@ -19,6 +19,8 @@ from nucleo.detalhe import estado as E  # noqa: E402
 from testes.detalhe_modelos import portico  # noqa: E402
 from testes import test_interface_solidworks as _TIS  # noqa: E402
 
+pytestmark = pytest.mark.usefixtures("folhas_separadas")    # folha única: test_detalhe_unica
+
 app, j = _TIS.app, _TIS.j                                   # fixtures
 
 
@@ -162,6 +164,8 @@ def test_pdf_paginas_texto_e_assinatura_so_com_senha(j, tmp_path, monkeypatch):
     falso.existe = lambda: True
     falso.para_impressao = lambda s: {"png": bytes(ba), "nome": "ENG. TESTE", "crea": "000"} if s == "ok" else None
     monkeypatch.setitem(sys.modules, "nucleo.assinatura_senha", falso)
+    import nucleo                                               # o módulo real já importado fica no pacote
+    monkeypatch.setattr(nucleo, "assinatura_senha", falso, raising=False)
     errada = fitz.open(A.exportar_pdf(j, str(tmp_path / "errada.pdf"), pedir_senha=lambda: "x"))
     assert not errada[0].get_images() and "ENG. TESTE" not in errada[0].get_text()
     com = fitz.open(A.exportar_pdf(j, str(tmp_path / "com.pdf"), pedir_senha=lambda: "ok"))

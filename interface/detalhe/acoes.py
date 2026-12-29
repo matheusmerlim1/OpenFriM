@@ -158,7 +158,7 @@ def formato(ed, fmt: str, retrato: bool | None = None):
     fmt = F.nome(fmt, ret)
 
     def f(e):
-        r = next((r for r in FL.fixar(e) if str(r["id"]) == fid), None)
+        r = next((r for r in FL.fixar(e, getattr(ed.des, "padrao", None)) if str(r["id"]) == fid), None)
         if r is not None:
             r["formato"] = fmt
     ed.editar(I.t("Formato da folha"), f)

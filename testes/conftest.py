@@ -219,3 +219,11 @@ def pytest_sessionfinish(session, exitstatus):
     QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
     app.processEvents()
     gc.collect()
+
+
+@pytest.fixture
+def folhas_separadas(monkeypatch):
+    """Detalhamento: testes das folhas automáticas separadas (conjunto, vistas, geral) — sem a folha única, que
+    entraria no lugar delas nos modelos pequenos de teste (nucleo/detalhe/unica.AUTOMATICA)."""
+    from nucleo.detalhe import unica
+    monkeypatch.setattr(unica, "AUTOMATICA", False)

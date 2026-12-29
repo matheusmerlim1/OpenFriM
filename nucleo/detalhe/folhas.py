@@ -3,8 +3,9 @@
 Folhas (estado "folhas", na ordem das abas): [{"id", "tipo", "nome", "formato", "escala"}]
     tipo     — "conjunto" (isométrica + lista de corte + balões), "vistas" (frontal, superior e lateral cotadas),
                "geral" (prancha geral: pórtico, isométrica, superior, lateral, eixos e quantidades — nucleo/detalhe/
-               geral) ou "branca" (só o que o usuário insere); estado sem folhas = as 3 automáticas (f1 conjunto,
-               f2 vistas, f3 geral)
+               geral), "unica" (ortogonais + isométrica + listas numa folha só — nucleo/detalhe/unica) ou
+               "branca" (só o que o usuário insere); estado sem folhas = as automáticas: f1 conjunto, f2 vistas,
+               f3 geral (PADRAO) ou, quando tudo cabe numa folha, f1 única + f3 geral (PADRAO_UNICA)
     nome     — o da aba ("" = "Folha n")
     formato  — "A0" … "A4", sufixo R = retrato ("A3R"); None = o padrão do detalhamento
     escala   — escala da folha (1:n): a das vistas sem escala própria; None = automática
@@ -20,10 +21,12 @@ import numpy as np
 
 from nucleo.detalhe import formatos as F, projecao as P
 
-TIPOS_FOLHA = ("conjunto", "vistas", "geral", "branca")
+TIPOS_FOLHA = ("conjunto", "vistas", "geral", "branca", "unica")
 PADRAO = ({"id": "f1", "tipo": "conjunto"}, {"id": "f2", "tipo": "vistas"}, {"id": "f3", "tipo": "geral"})
+PADRAO_UNICA = ({"id": "f1", "tipo": "unica"}, {"id": "f3", "tipo": "geral"})
 # nome da folha no carimbo quando o usuário não deu nome (a aba continua "Folha n")
-NOME_TIPO = {"conjunto": "Conjunto", "vistas": "Vistas ortogonais", "geral": "Prancha geral", "lista": "Lista de corte"}
+NOME_TIPO = {"conjunto": "Conjunto", "vistas": "Vistas ortogonais", "geral": "Prancha geral", "lista": "Lista de corte",
+             "unica": "Conjunto e vistas"}
 PAIS_AUTO = {"superior": "frontal", "lateral": "frontal"}      # alinhadas com a frontal na folha 2
 # Vista projetada (1º diedro): (tipo do pai, lado onde se clica) → tipo da vista nova
 PROJETADA = {("frontal", "d"): "lateral", ("frontal", "e"): "lateral_dir", ("frontal", "b"): "superior",
@@ -32,15 +35,16 @@ PROJETADA = {("frontal", "d"): "lateral", ("frontal", "e"): "lateral_dir", ("fro
              ("posterior", "e"): "lateral", ("superior", "c"): "frontal", ("inferior", "b"): "frontal"}
 
 
-def registros(est: dict) -> list[dict]:
+def registros(est: dict, padrao=None) -> list[dict]:
+    """Folhas do estado; sem folhas, as automáticas (padrao = a lista que a geração escolheu, Desenho.padrao)."""
     fs = [f for f in est.get("folhas") or [] if isinstance(f, dict) and f.get("id")
           and f.get("tipo") in TIPOS_FOLHA]
-    return fs or [dict(f) for f in PADRAO]
+    return fs or [dict(f) for f in (padrao or PADRAO)]
 
 
-def fixar(est: dict) -> list[dict]:
+def fixar(est: dict, padrao=None) -> list[dict]:
     """Antes de mexer nas folhas: grava a lista padrão no estado (se ainda não estava) e a devolve."""
-    rs = registros(est)
+    rs = registros(est, padrao)
     if rs != est.get("folhas"):
         est["folhas"] = rs
     return est["folhas"]                    # o mesmo objeto a cada chamada (quem guardou a lista continua valendo)

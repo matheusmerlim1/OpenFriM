@@ -65,7 +65,7 @@ def propriedades_folha(ed, k: int | None = None):
     k = ed.k if k is None else k
     fo = ed.des.folhas[k]
     fid = fo.id.split(".L")[0]
-    r = next((r for r in FL.registros(ed.estado) if str(r["id"]) == fid), {})
+    r = next((r for r in FL.registros(ed.estado, ed.des.padrao) if str(r["id"]) == fid), {})
     esc = F.escala_texto(fo.escala) if fo.escala else ""
     res = formulario(ed, I.t("Propriedades da folha"), [
         ("nome", "Nome", r.get("nome", ""), None),

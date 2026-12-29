@@ -17,6 +17,8 @@ from PySide6.QtCore import QPointF  # noqa: E402
 from interface.detalhe import acoes, acoes_folhas as AF, menus  # noqa: E402
 from testes import test_detalhe_ui as _U  # noqa: E402
 
+pytestmark = pytest.mark.usefixtures("folhas_separadas")    # folha única: test_detalhe_unica
+
 app, j = _U.app, _U.j                                       # fixtures
 
 

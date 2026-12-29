@@ -12,6 +12,8 @@ pytest.importorskip("pyvistaqt")
 from interface.detalhe import acoes, acoes_folhas as AF  # noqa: E402
 from testes import test_detalhe_ui as _U  # noqa: E402
 
+pytestmark = pytest.mark.usefixtures("folhas_separadas")    # folha única: test_detalhe_unica
+
 app, j = _U.app, _U.j                                       # fixtures
 
 

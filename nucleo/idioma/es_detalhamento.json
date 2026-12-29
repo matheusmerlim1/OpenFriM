@@ -180,7 +180,12 @@
   "TOPO DA ESTRUTURA": "TOPE DE LA ESTRUCTURA",
   "Conjunto": "Conjunto",
   "Folha nº": "Hoja nº",
-  "Folha com o pórtico, a isométrica, a superior e a lateral (cada uma com a sua escala), malha de eixos com bolhas, níveis e a tabela de quantidades consolidadas": "Hoja con el pórtico, la isométrica, la superior y la lateral (cada una con su escala), malla de ejes con burbujas, niveles y la tabla de cantidades consolidadas"
+  "Folha com o pórtico, a isométrica, a superior e a lateral (cada uma com a sua escala), malha de eixos com bolhas, níveis e a tabela de quantidades consolidadas": "Hoja con el pórtico, la isométrica, la superior y la lateral (cada una con su escala), malla de ejes con burbujas, niveles y la tabla de cantidades consolidadas",
+  "Vistas frontal, superior, lateral e isométrica com a lista de detalhamento e a consolidada numa folha só (escala de cada vista escolhida para caber)": "Vistas frontal, superior, lateral e isométrica con la lista de detalle y la consolidada en una sola hoja (escala de cada vista elegida para caber)",
+  "senha vazia": "contraseña vacía",
+  "Conjunto e vistas": "Conjunto y vistas",
+  "LISTA DE DETALHAMENTO": "LISTA DE DETALLE",
+  "Folha única": "Hoja única"
  },
  "modelos": {
   "Detalhamento salvo em DXF: {}": "Detallado guardado en DXF: {0}",

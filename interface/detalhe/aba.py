@@ -155,7 +155,11 @@ def aba_detalhamento(j, cm, c):
              [c("tabela", "Prancha geral", lambda: _no_editor(j, lambda ed: AF.nova_folha(
                  ed, "geral", ed.des.folhas[ed.k].formato)),
                 "Folha com o pórtico, a isométrica, a superior e a lateral (cada uma com a sua escala), malha de "
-                "eixos com bolhas, níveis e a tabela de quantidades consolidadas")])
+                "eixos com bolhas, níveis e a tabela de quantidades consolidadas"),
+              c("tabela", "Folha única", lambda: _no_editor(j, lambda ed: AF.nova_folha(
+                  ed, "unica", ed.des.folhas[ed.k].formato)),
+                "Vistas frontal, superior, lateral e isométrica com a lista de detalhamento e a consolidada numa folha "
+                "só (escala de cada vista escolhida para caber)")])
     tam = [c("tabela", f"Folha {f}", lambda f=f: _no_editor(j, lambda ed: acoes.formato(ed, f)),
              f"Folha {f} ({F.BASE[f][0]:.0f} × {F.BASE[f][1]:.0f} mm)") for f in F.BASE]
     tam += [c("tabela", "Paisagem", lambda: _no_editor(j, lambda ed: acoes.formato(ed, ed.des.folhas[ed.k].formato,

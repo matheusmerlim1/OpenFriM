@@ -7,6 +7,8 @@ import pytest
 from nucleo.detalhe import chamadas as CH, eixos as EX, estado as E, folha as FO, geral as GE, primitivas as PR
 from testes.detalhe_modelos import portico
 
+pytestmark = pytest.mark.usefixtures("folhas_separadas")    # folha única: test_detalhe_unica
+
 
 def _geral(m, est=None):
     d = FO.gerar(m, est or E.novo(), pref={})

@@ -20,6 +20,7 @@ FINA, MEDIA, GROSSA = 0.13, 0.25, 0.5
 H_COTA = 2.5
 SETA = 2.5
 VERMELHO = "#c62828"
+TITULO_LISTA = "LISTA DE DETALHAMENTO"
 CAMADAS = ("MOLDURA", "CARIMBO", "VISTAS", "COTAS", "BALOES", "TABELA", "TEXTO")
 
 
@@ -194,6 +195,10 @@ def _tabela(fo, des) -> list[Grupo]:
             for c, (x, w, s) in enumerate(zip(xs, ws, lin)):
                 pr.append(("t", x + T.PAD, y, T.H_TXT, s, "em", 0.0) if c == 2 else
                           ("t", x + w / 2, y, T.H_TXT, s, "cm", 0.0))
+        if k == 0 and fo.tipo in ("conjunto", "unica"):     # título da lista em cima do 1º bloco (como no SW)
+            ht = r.h + T.H_TIT
+            pr += [("l", 0, r.h, 0, ht, MEDIA), ("l", r.w, r.h, r.w, ht, MEDIA), ("l", 0, ht, r.w, ht, MEDIA),
+                   ("t", r.w / 2, r.h + T.H_TIT / 2, 3.0, I.t(TITULO_LISTA), "cm", 0.0)]
         out.append(Grupo(f"tabela:{k}", "TABELA", (r.x, r.y), pr, "tabela"))
     return out
 

@@ -6,6 +6,8 @@ from nucleo.detalhe import baloes as B, cotas as C, estado as E, folha, formatos
 from nucleo.detalhe.lista import lista_corte
 from testes.detalhe_modelos import portico
 
+pytestmark = pytest.mark.usefixtures("folhas_separadas")    # folha única: test_detalhe_unica
+
 
 @pytest.fixture()
 def m():

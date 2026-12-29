@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from nucleo import idioma as I
 from nucleo.detalhe import baloes as B, cotas as C, cotas_usuario as CU, estado as E, folhas as FL, formatos as F
-from nucleo.detalhe import geral as GE, projecao as P, tabela as T
+from nucleo.detalhe import geral as GE, projecao as P, tabela as T, unica as UN
 from nucleo.detalhe.lista import COLUNAS, NOTA, lista_corte
 
 PR_H = 2.5                 # mm: altura do texto das cotas (nucleo/detalhe/primitivas.H_COTA)
@@ -79,6 +79,7 @@ class Desenho:
     linhas: list
     larguras: list
     estado: dict
+    padrao: list | None = None            # folhas automáticas escolhidas (estado sem folhas): FL.fixar(est, padrao)
 
 
 def _area_iso(formato: str, x_tab: float, proib: list, mod=None) -> F.Ret:
@@ -280,26 +281,17 @@ def gerar(m, est: dict | None = None, pref: dict | None = None, nome_conjunto: s
         linhas.append(I.t(NOTA))                     # rodapé (texto corrido na largura da tabela)
     ed = est["vistas"]
     nome = est["carimbo"].get("titulo") or str(getattr(m, "titulo", "") or nome_conjunto or "")
+    regs_l, pre = FL.registros(est), {}
+    if not est["folhas"] and est["opcoes"].get("unica", UN.AUTOMATICA):    # folha única quando tudo cabe
+        f1, cont = _montar(FL.PADRAO_UNICA[0], est, geos, lista, m, linhas, ws, nome)
+        if f1.extras.get("cabe"):
+            regs_l, pre["f1"] = [dict(f) for f in FL.PADRAO_UNICA], (f1, cont)
     folhas = []
-    for r in FL.registros(est):
-        fmt, esc = FL.formato(est, r), F.ler_escala(r.get("escala"))
-        mod = est["modelos"].get(str(r.get("modelo"))) if r.get("modelo") else None
-        fo = Folha(0, fmt, r["tipo"], id=str(r["id"]), escala=esc, modelo=mod)
-        folhas.append(fo)
-        if r["tipo"] == "conjunto":
-            proib = [F.carimbo(fmt, mod)]
-            dist = T.distribuir(F.moldura(fmt, mod), proib, len(linhas), sum(ws))
-            fo.blocos = dist[0]
-            x_tab = min([b.ret.x for b in dist[0]], default=F.moldura(fmt, mod).x2)
-            fo.vistas.append(_vista_iso(geos["iso"], _area_iso(fmt, x_tab, proib, mod), ed, nome, esc))
-            folhas += [Folha(0, fmt, "lista", blocos=bl, id=f"{fo.id}.L{k + 1}", modelo=mod)
-                       for k, bl in enumerate(dist[1:]) if bl]
-        elif r["tipo"] == "vistas":
-            fo.vistas = _orto(geos, fmt, [F.carimbo(fmt, mod)], ed, esc, mod)
-        elif r["tipo"] == "geral":
-            GE.compor(fo, m, geos, lista, esc)
-        _vistas_usuario(est, fo, geos, ed, esc)
-    regs = {str(r["id"]): r for r in FL.registros(est)}
+    for r in regs_l:
+        fo, cont = pre.get(str(r["id"])) or _montar(r, est, geos, lista, m, linhas, ws, nome)
+        folhas += [fo] + cont
+        _vistas_usuario(est, fo, geos, ed, fo.escala)
+    regs = {str(r["id"]): r for r in regs_l}
     cores = GE.cores_barras(m) if (est.get("opcoes") or {}).get("cores") else None
     for k, fo in enumerate(folhas):
         fo.numero = k + 1
@@ -310,17 +302,43 @@ def gerar(m, est: dict | None = None, pref: dict | None = None, nome_conjunto: s
             fo.extras["paleta"] = GE.paleta(m)
         for v in fo.vistas:
             v.cores = cores
-            if v.id == "iso":
+            if v.id in ("iso", "u:iso"):
                 _baloes(v, lista, est)
             elif v.id in ("frontal", "superior", "lateral"):
                 _cotas(m, v, est)
+            elif v.id in UN.ORTO:
+                _cotas(m, v, est, UN.cotas(m, v))
             elif v.id in GE.IDS:
                 _cotas(m, v, est, GE.anotar(m, v, lista, est, fo.extras.get("rotulos") or {}))
             else:
                 _baloes_usuario(v, lista, est)
         fo.notas = [n for n in est["notas"] if str(n.get("folha")) in (fo.id, str(fo.numero))]
         fo.assinatura = assinatura
-        e1 = fo.escala or (fo.vistas[0].escala if fo.vistas else None)
+        e1 = fo.escala or next((v.escala for v in fo.vistas if v.nome != "iso"),       # a das ortogonais
+                               fo.vistas[0].escala if fo.vistas else None)
         fo.campos = _campos(m, est, pref, lista, fo.numero, len(folhas), e1)
     CU.aplicar(m, folhas, est)
-    return Desenho(folhas, lista, cab, linhas, ws, est)
+    return Desenho(folhas, lista, cab, linhas, ws, est, padrao=None if est["folhas"] else regs_l)
+
+
+def _montar(r, est, geos, lista, m, linhas, ws, nome):
+    """Folha de um registro (sem as edições) e as de continuação da lista de corte que ela tiver."""
+    fmt, esc = FL.formato(est, r), F.ler_escala(r.get("escala"))
+    mod = est["modelos"].get(str(r.get("modelo"))) if r.get("modelo") else None
+    fo = Folha(0, fmt, r["tipo"], id=str(r["id"]), escala=esc, modelo=mod)
+    cont = []
+    if r["tipo"] == "conjunto":
+        proib = [F.carimbo(fmt, mod)]
+        dist = T.distribuir(F.moldura(fmt, mod), proib, len(linhas), sum(ws), reserva=T.H_TIT)
+        fo.blocos = dist[0]
+        x_tab = min([b.ret.x for b in dist[0]], default=F.moldura(fmt, mod).x2)
+        fo.vistas.append(_vista_iso(geos["iso"], _area_iso(fmt, x_tab, proib, mod), est["vistas"], nome, esc))
+        cont = dist[1:]
+    elif r["tipo"] == "unica":
+        cont = UN.compor(fo, geos, sum(ws), len(linhas), nome, esc)
+    elif r["tipo"] == "vistas":
+        fo.vistas = _orto(geos, fmt, [F.carimbo(fmt, mod)], est["vistas"], esc, mod)
+    elif r["tipo"] == "geral":
+        GE.compor(fo, m, geos, lista, esc)
+    return fo, [Folha(0, fmt, "lista", blocos=bl, id=f"{fo.id}.L{k + 1}", modelo=mod)
+                for k, bl in enumerate(cont) if bl]

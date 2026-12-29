@@ -9,6 +9,8 @@ from nucleo.detalhe import cotas_usuario as CU, estado as E, folha as FO, folhas
 from nucleo.detalhe import primitivas as PR, projecao as P
 from testes.detalhe_modelos import portico
 
+pytestmark = pytest.mark.usefixtures("folhas_separadas")    # folha única: test_detalhe_unica
+
 
 def _no(m, x, y, z):
     return next(n for n, p in m.juntas.items() if np.allclose(p, (x, y, z)))

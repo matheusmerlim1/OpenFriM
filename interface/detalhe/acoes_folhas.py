@@ -7,9 +7,11 @@ import copy
 from nucleo import idioma as I
 from nucleo.detalhe import folhas as FL, formatos as F, projecao as P
 
-AUTO_VISTAS = ("iso", "frontal", "superior", "lateral", "g:portico", "g:iso", "g:superior", "g:lateral")
+AUTO_VISTAS = ("iso", "frontal", "superior", "lateral", "g:portico", "g:iso", "g:superior", "g:lateral", "u:iso",
+               "u:frontal", "u:superior", "u:lateral")
 VISTAS_DA_FOLHA = {"conjunto": ("iso",), "vistas": ("frontal", "superior", "lateral"),
-                   "geral": ("g:portico", "g:iso", "g:superior", "g:lateral")}
+                   "geral": ("g:portico", "g:iso", "g:superior", "g:lateral"),
+                   "unica": ("u:iso", "u:frontal", "u:superior", "u:lateral")}
 
 
 def _tipo_vista(ed, vid: str) -> str:
@@ -34,7 +36,7 @@ def nova_folha(ed, tipo: str = "branca", formato: str | None = None, escala=None
     fid = {}
 
     def f(e):
-        fs = FL.fixar(e)
+        fs = _fixar(ed, e)
         fid["id"] = FL.novo_id(e)
         r = {"id": fid["id"], "tipo": tipo if tipo in FL.TIPOS_FOLHA else "branca"}
         if formato in F.FORMATOS:
@@ -49,13 +51,22 @@ def nova_folha(ed, tipo: str = "branca", formato: str | None = None, escala=None
     return fid["id"]
 
 
-def _reg(e, fid):
-    return next((r for r in FL.fixar(e) if str(r["id"]) == str(fid)), None)
+def _pad(ed):
+    """Folhas automáticas que a geração escolheu (folha única ou conjunto + vistas) — nucleo/detalhe/folhas."""
+    return getattr(getattr(ed, "des", None), "padrao", None)
+
+
+def _fixar(ed, e):
+    return FL.fixar(e, _pad(ed))
+
+
+def _reg(ed, e, fid):
+    return next((r for r in _fixar(ed, e) if str(r["id"]) == str(fid)), None)
 
 
 def renomear_folha(ed, fid: str, nome: str):
     def f(e):
-        r = _reg(e, fid)
+        r = _reg(ed, e, fid)
         if r is not None:
             if str(nome).strip():
                 r["nome"] = str(nome).strip()
@@ -67,7 +78,7 @@ def renomear_folha(ed, fid: str, nome: str):
 def propriedades_folha(ed, fid: str, formato: str | None = None, escala=None, nome: str | None = None):
     """Tamanho (A0–A4, sufixo R = retrato), escala da folha (None = automática) e nome."""
     def f(e):
-        r = _reg(e, fid)
+        r = _reg(ed, e, fid)
         if r is None:
             return
         if formato in F.FORMATOS:
@@ -86,7 +97,7 @@ def propriedades_folha(ed, fid: str, formato: str | None = None, escala=None, no
 
 def reordenar_folhas(ed, ids: list):
     def f(e):
-        fs = FL.fixar(e)
+        fs = _fixar(ed, e)
         pos = {str(i): k for k, i in enumerate(ids)}
         fs.sort(key=lambda r: pos.get(str(r["id"]), len(pos)))
     ed.editar(I.t("Reordenar folhas"), f)
@@ -95,11 +106,11 @@ def reordenar_folhas(ed, ids: list):
 def apagar_folha(ed, fid: str) -> bool:
     """Apaga a folha (fica pelo menos uma) com as vistas, notas, cotas e balões que estavam só nela."""
     est = ed.estado
-    if len(FL.registros(est)) <= 1 or _reg(copy.deepcopy(est), fid) is None:
+    if len(FL.registros(est, _pad(ed))) <= 1 or _reg(ed, copy.deepcopy(est), fid) is None:
         return False
 
     def f(e):
-        r = _reg(e, fid)
+        r = _reg(ed, e, fid)
         e["folhas"] = [x for x in e["folhas"] if x is not r]
         vs = {str(v["id"]) for v in e["vistas_usuario"] if str(v.get("folha")) == str(fid)}
         vs |= set(VISTAS_DA_FOLHA.get(r["tipo"], ()))
@@ -118,8 +129,8 @@ def duplicar_folha(ed, fid: str) -> str | None:
     novo = {}
 
     def f(e):
-        fs = FL.fixar(e)
-        r = _reg(e, fid)
+        fs = _fixar(ed, e)
+        r = _reg(ed, e, fid)
         if r is None:
             return
         nid = FL.novo_id(e)
@@ -188,7 +199,7 @@ def inserir_vista(ed, fid: str, tipo: str, pos, pai: str | None = None) -> str |
     novo = {}
 
     def f(e):
-        FL.fixar(e)
+        _fixar(ed, e)
         vid = FL.novo_id(e, "v")
         e["vistas_usuario"].append({"id": vid, "tipo": tipo, "folha": str(fid), "pai": pai,
                                     "pos": [float(pos[0]), float(pos[1])]})

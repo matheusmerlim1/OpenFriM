@@ -180,7 +180,12 @@
   "TOPO DA ESTRUTURA": "TOP OF STRUCTURE",
   "Conjunto": "Assembly",
   "Folha nº": "Sheet no.",
-  "Folha com o pórtico, a isométrica, a superior e a lateral (cada uma com a sua escala), malha de eixos com bolhas, níveis e a tabela de quantidades consolidadas": "Sheet with the frame, the isometric, top and side views (each at its own scale), grid with bubbles, levels and the consolidated quantities table"
+  "Folha com o pórtico, a isométrica, a superior e a lateral (cada uma com a sua escala), malha de eixos com bolhas, níveis e a tabela de quantidades consolidadas": "Sheet with the frame, the isometric, top and side views (each at its own scale), grid with bubbles, levels and the consolidated quantities table",
+  "Vistas frontal, superior, lateral e isométrica com a lista de detalhamento e a consolidada numa folha só (escala de cada vista escolhida para caber)": "Front, top, side and isometric views with the detail list and the consolidated list on a single sheet (scale of each view chosen to fit)",
+  "senha vazia": "empty password",
+  "Conjunto e vistas": "Assembly and views",
+  "LISTA DE DETALHAMENTO": "DETAIL LIST",
+  "Folha única": "Single sheet"
  },
  "modelos": {
   "Detalhamento salvo em DXF: {}": "Detailing saved as DXF: {0}",

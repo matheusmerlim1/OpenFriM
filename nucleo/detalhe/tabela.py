@@ -15,6 +15,7 @@ from nucleo.detalhe.formatos import Ret
 H_TXT = 2.0               # mm: altura do texto das células
 H_LIN = 4.0               # mm: altura da linha
 H_CAB = 6.0               # mm: altura do cabeçalho
+H_TIT = 6.0               # mm: linha do título ("LISTA DE DETALHAMENTO") em cima do 1º bloco da folha
 PAD = 1.2                 # mm: folga de cada lado do texto na célula
 LARG_CHAR = 0.62          # largura média de um caractere / altura do texto (com folga para maiúsculas e algarismos)
 FOLGA = 4.0               # mm entre a tabela e a moldura / o carimbo / outro bloco
@@ -40,13 +41,14 @@ class Bloco:
     fim: int                       # 1 + índice da última
 
 
-def dividir(moldura: Ret, proibidos: list[Ret], n_linhas: int, larg_bloco: float, x_min: float) -> tuple[list, int]:
-    """Blocos da direita para a esquerda sem cruzar os proibidos e sem passar de x_min. → (blocos, linhas que
-    couberam)."""
+def dividir(moldura: Ret, proibidos: list[Ret], n_linhas: int, larg_bloco: float, x_min: float,
+            reserva: float = 0.0) -> tuple[list, int]:
+    """Blocos da direita para a esquerda sem cruzar os proibidos e sem passar de x_min; reserva = altura livre em
+    cima do 1º bloco (o título da lista). → (blocos, linhas que couberam)."""
     blocos, k = [], 0
     x2 = moldura.x2 - FOLGA
-    topo = moldura.y2 - FOLGA
     while k < n_linhas:
+        topo = moldura.y2 - FOLGA - (reserva if not blocos else 0.0)
         x0 = x2 - larg_bloco
         if x0 < x_min - 1e-6:
             break
@@ -63,13 +65,15 @@ def dividir(moldura: Ret, proibidos: list[Ret], n_linhas: int, larg_bloco: float
     return blocos, k
 
 
-def distribuir(moldura: Ret, proibidos: list[Ret], n_linhas: int, larg_bloco: float) -> list[list[Bloco]]:
-    """Blocos de cada folha: [folha 1 (até LARG_MAX_TABELA da largura), continuação 1, …]."""
+def distribuir(moldura: Ret, proibidos: list[Ret], n_linhas: int, larg_bloco: float,
+               larg_max: float = LARG_MAX_TABELA, reserva: float = 0.0) -> list[list[Bloco]]:
+    """Blocos de cada folha: [folha 1 (até larg_max da largura; reserva em cima do 1º bloco = título), continuação
+    1, …]."""
     folhas = []
-    x_min = moldura.x2 - LARG_MAX_TABELA * moldura.w
+    x_min = moldura.x2 - larg_max * moldura.w
     feitas = 0
     while True:
-        bl, k = dividir(moldura, proibidos, n_linhas - feitas, larg_bloco, x_min)
+        bl, k = dividir(moldura, proibidos, n_linhas - feitas, larg_bloco, x_min, reserva if not folhas else 0.0)
         for b in bl:
             b.ini += feitas
             b.fim += feitas

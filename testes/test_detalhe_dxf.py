@@ -7,6 +7,8 @@ ezdxf = pytest.importorskip("ezdxf")
 from nucleo.detalhe import dxf, estado as E, folha, formatos as F, primitivas as PR  # noqa: E402
 from testes.detalhe_modelos import portico  # noqa: E402
 
+pytestmark = pytest.mark.usefixtures("folhas_separadas")    # folha única: test_detalhe_unica
+
 
 def test_dxf_camadas_entidades_e_reabre(tmp_path):
     m = portico()

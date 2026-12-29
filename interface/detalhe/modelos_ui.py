@@ -23,7 +23,7 @@ def aplicar(ed, mod: dict | None, todas: bool = False):
     alvo = None if todas else _fid(ed)
 
     def f(e):
-        for r in FL.fixar(e):
+        for r in FL.fixar(e, getattr(ed.des, "padrao", None)):
             if alvo is not None and str(r["id"]) != alvo:
                 continue
             if mod is None or MF.e_padrao(mod):
