@@ -287,8 +287,9 @@ def resultados(proj, rodadas: list | None = None) -> list[dict]:
                     "cargas": cargas})
     from nucleo import chumbadores_grupo as GR
     GR.aplicar(out, chs)                                            # apoios no mesmo ressalto: também juntos
-    _CACHE.clear()
     _CACHE[chave] = out
+    while len(_CACHE) > 4:              # r62: tela e memória pedem listas de rodadas em ordens diferentes (eram 1)
+        _CACHE.pop(next(iter(_CACHE)))
     return out
 
 
