@@ -213,7 +213,8 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
               f"{'…' if len(auto) > 6 else ''}")
     jl = T.get("JOINT LOADS - FORCE", [])
     from nucleo import sistemas_coord as _SC                      # sistemas nomeados (erros-26)
-    sis = _SC.ler(T) if jl or T.get("FRAME LOADS - DISTRIBUTED") or T.get("FRAME LOADS - POINT") else {}
+    sis = _SC.ler(T) if jl or T.get("FRAME LOADS - DISTRIBUTED") or T.get("FRAME LOADS - POINT") \
+        or T.get("JOINT LOADS - GROUND DISPLACEMENT") else {}
     for cs in dict.fromkeys(r.get("CoordSys", "GLOBAL") for r in jl):   # cada sistema uma vez, na ordem (rodada 8)
         if str(cs).upper() not in ("GLOBAL", "LOCAL", *sis):    # cilíndrico/esférico ou sem definição
             aviso(f"carga nodal em sistema {cs} lida como global")
@@ -250,10 +251,12 @@ def modelo_de_tabelas(T: dict, caminho: str | Path = "", distribuicao_borda_livr
     for r in T.get("JOINT LOADS - GROUND DISPLACEMENT", []):
         j = rj(r["Joint"])
         cs = str(r.get("CoordSys", "GLOBAL")).upper()
-        if cs not in ("GLOBAL", "LOCAL"):
-            aviso(f"recalque em sistema {r.get('CoordSys')} lido como global")
         U = np.array([float(r.get(k, 0.0) or 0.0) for k in ("U1", "U2", "U3", "R1", "R2", "R3")])
         U[:3] *= fL
+        if cs in sis:                            # sistema nomeado → globais, como a carga nodal (erros-46: era global)
+            U, cs = _SC.para_global(sis, cs, U), "GLOBAL"
+        elif cs not in ("GLOBAL", "LOCAL"):
+            aviso(f"recalque em sistema {r.get('CoordSys')} lido como global")
         if _AL.eixos(m, j) is not None:          # eixos locais do nó (erros-26): nas direções locais presas/com mola
             U, livres = _AL.recalque_local(m, j, U, cs, {g for jj, g in com_mola if jj == j})
         else:
