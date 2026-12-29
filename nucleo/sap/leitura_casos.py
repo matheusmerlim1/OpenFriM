@@ -47,7 +47,8 @@ def casos_e_combinacoes(m, T: dict, fL: float, aviso) -> None:
     m.combos = combos
     from nucleo.combos_descricao import TABELA as _T_DESC, ler_s2k as _ler_desc
     _ler_desc(m, T.get(_T_DESC))                       # descrição das combinações (tabela própria; antigo: sem)
-    fora = [c for c in combos if c not in combos_analisaveis(m)]
+    ok = set(combos_analisaveis(m))                   # r62: 1× (era 1× por combinação: 672 → 8 s num modelo real)
+    fora = [c for c in combos if c not in ok]
     if fora:
         aviso(f"{len(fora)} combinação(ões) não linear(es) ou com caso não estático ficam só para gravar "
               f"(não analisadas): {', '.join(fora[:8])}{'…' if len(fora) > 8 else ''}")
